@@ -1506,3 +1506,15 @@ details.ahead p b {
     flex-shrink: 1;
   }
 }
+
+/* 창 제목이 길어도 '닫기'는 제목 옆에 남는다. */
+#inside > .space {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+#inside > .space > h2 {
+  min-width: 0;
+}
+#inside > .space > button {
+  flex: none;
+}

@@ -311,7 +311,7 @@ try {
       check('고스트 슬러거 opens offline (PRESS START drawn, every picture from the cache)', ghost.colours > 8
         && ghost.assets.count >= 40 && ghost.assets.missing.length === 0, JSON.stringify(ghost));
       await page.goto(base + 'k-ipsi/');
-      await page.waitForFunction('Object.values(gallery).every(img=>img.naturalWidth>0)');
+      await page.waitForFunction(() => Object.values(gallery).every(img => img.naturalWidth > 0));
       await page.evaluate(() => document.fonts.ready);
       check('K-입시 opens offline with the Galmuri font', await page.evaluate(() => document.fonts.check('16px Gal'))
         && await page.getByRole('button', { name: /^처음부터 시작하기/ }).isVisible());
@@ -475,14 +475,14 @@ try {
       site.down = true;
       await direct.setOffline(true);
       const reply = await tab.reload();
-      await tab.waitForFunction('Object.values(gallery).every(img=>img.naturalWidth>0)');
+      await tab.waitForFunction(() => Object.values(gallery).every(img => img.naturalWidth > 0));
       check('K-입시 direct link opens offline', reply?.fromServiceWorker());
       // 이름을 짓고 집과 동네까지 고른 뒤 첫날 이야기를 넘기면 가족이 저장된다.
       await tab.getByRole('button', { name: /^처음부터 시작하기/ }).click();
       await tab.getByRole('textbox', { name: '아이 이름' }).fill('하람');
       for (let step = 0; step < 3; step++) await tab.locator('.st-next').click();
       await tab.getByRole('button', { name: /^건너뛰기/ }).click();
-      await tab.waitForFunction("view!=='start'&&!!localStorage.getItem(slot)");
+      await tab.waitForFunction(() => view !== 'start' && !!localStorage.getItem(slot));
       const chosen = await tab.evaluate('s.name+"/"+s.turn');
       await tab.reload();
       const resume = tab.getByRole('button', { name: /^이어하기/ });

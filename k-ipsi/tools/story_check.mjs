@@ -172,7 +172,7 @@ function livedState(turn, i, { seen, flags }) {
   seen.forEach((id, k) => coin(k) && (s.seen[id] = turn - 2 - (k % 5)))
   // met 은 앞에 키운 아이가 겪은 일의 목록이라 따로 둔다.
   // 이사와 전학은 언제였는지를 적는 이름표라 참이 아니라 달로 넣는다.
-  flags.forEach((name, k) => name !== 'met' && coin(k + 50) && (s.flags[name] = /^(moved|newSchool)$/.test(name) ? turn - 1 - (i % 6) : true))
+  flags.forEach((name, k) => name !== 'met' && coin(k + 50) && (s.flags[name] = /^(moved|movedFar|newSchool)$/.test(name) ? turn - 1 - (i % 6) : true))
   if (turn >= 116 && i % 3 === 1) s.registered = 0
   if (turn >= 120) {
     s.repeatMode = i % 4
@@ -182,7 +182,7 @@ function livedState(turn, i, { seen, flags }) {
     s.lastMock = test(56)
   }
   if (i % 5 === 2) s.board = ['academy:1', 'academy:0', 'tutor:2', 'live:1', 'self:1', 'hobby:3', 'family']
-  if (i % 7 === 3) s.부부 = 30
+  if (i % 7 === 3) s.부부 = 20
   return s
 }
 const prelude = `
@@ -197,6 +197,7 @@ const mainTrack = (s) => s.interests.indexOf(Math.max(...s.interests))
 function randomAt(seed, key) { let h = seed | 0; for (const ch of String(key)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); h = Math.imul(h ^ (h >>> 16), 0x7feb352d); h = Math.imul(h ^ (h >>> 15), 0x846ca68b); return ((h ^ (h >>> 16)) >>> 0) / 4294967296 }
 const roll = (s, key, t = s.turn) => randomAt(s.seed, t + '/' + key)
 const pickOne = (s, key, pool, t = s.turn) => pool[Math.floor(roll(s, key, t) * pool.length)]
+const juniorWon = () => false, landed = (s) => s.registered != null
 const lessonFee = { academy: [16, 19, 24, 24], tutor: [30, 36, 45, 45], live: [0, 0, 34, 34], study: [2, 2, 2, 2], online: [4, 4, 5, 5] }
 const monthsSince = (s, role) => (s.role === role ? 0 : s.turn - (s.tended?.[role] ?? s.turn - 9))
 const tookBefore = (s, kind, from = 0, to = s.turn) => s.history.some((h) => h.turn >= from && h.turn < to && h.board.some((k) => kind.split('|').includes(k.split(':')[0])))

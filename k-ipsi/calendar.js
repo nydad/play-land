@@ -65,6 +65,10 @@ function scheduledTasks(s, turn = s.turn) {
     tasks = [],
     task = (kind, week) => tasks.push({ kind, week })
   if (y < 9 && m === 7) task('holiday', 3)
+  // 다녀온 사진은 방학이 끝나는 8월 넷째 주에 앨범에 끼운다.
+  if (y < 9 && m === 8 && (turn !== s.turn || s.holiday)) task('summer', 3)
+  // 무대 신청서는 9월 첫째 주에 온다. 저녁을 정하기 전에 와야 그 저녁이 연습이 된다.
+  if (y < 9 && m === 9) task('stageform', 0)
   if (y < 9 && m === 10) task('stageday', y >= 4 ? 3 : 2)
   if (y < 9 && m === 2) task('photo', 3)
   // 고2 4월 발표는 7월 성적표의 사회 수행평가로 돌아온다.
@@ -136,6 +140,8 @@ function milestone(s) {
 const agendaNames = {
   season: '방향 정하기',
   holiday: '여름방학 계획',
+  summer: '여름방학 사진',
+  stageform: '가을 무대 신청서',
   stageday: '가을 무대',
   photo: '올해의 사진 고르기',
   rubric: '수행평가 발표',
@@ -344,7 +350,7 @@ function issueMonth(s) {
   // 벌써 여러 번 멈추는 달에는 꼭 겪을 일만 더한다. 지난달이 바빴으면 이번 달은 한 번이면 넉넉하다.
   // 고3은 원서와 시험만으로도 바빠서 세 번까지 받는다. 모의고사는 다달이 치르는 일이라 세지 않는다.
   const crowded = () =>
-    s.queue.filter((q) => !['season', 'mock'].includes(q.kind)).length >=
+    s.queue.filter((q) => !['season', 'mock', 'summer', 'stageform'].includes(q.kind)).length >=
     (y === 9 ? 3 : (s.stops || []).at(-1) >= 2 ? 1 : 2)
   const planned = (storyBook().fixed.get(s.turn) || [])
     .slice()
@@ -362,7 +368,7 @@ function issueMonth(s) {
       add({ kind: 'story', id: e.id, week: storyWeek(s, e) })
     }
   // 멈추는 횟수를 석 달 치로 맞춘다. 지난 두 달이 바빴으면 이번 달은 흘려보내고, 조용했으면 하나를 더 부른다.
-  const busy = sum(s.queue.map((q) => (q.kind === 'season' ? 0.5 : 1))),
+  const busy = sum(s.queue.map((q) => (['season', 'summer', 'stageform'].includes(q.kind) ? 0.5 : 1))),
     past = s.stops || [],
     calm = past.length
       ? past.slice(-2).reduce((a, b) => a + b, 0) + (2 - past.length) * stopsWanted(s)
@@ -399,7 +405,8 @@ function issueMonth(s) {
   if (stops.length) s.lastStop = s.turn * 4 + Math.max(...stops)
   if (s.queue.some((q) => q.kind === 'story')) s.lastStory = s.turn
   // 시험 전날 밤 이야기는 같은 주의 시험보다 먼저 온다. eve 가 클수록 앞이다.
-  const eve = (q) => storyOf(q.id)?.eve || 0
+  // 무대 신청서는 가을 저녁을 정하는 화면보다 앞에 온다.
+  const eve = (q) => (q.kind === 'stageform' ? 9 : storyOf(q.id)?.eve || 0)
   s.queue = s.queue
     .map((q, i) => [q, i])
     .sort((a, b) => a[0].week - b[0].week || eve(b[0]) - eve(a[0]) || a[1] - b[1])
@@ -806,6 +813,8 @@ function choose(s, item, i, his = false) {
   const learned = cares ? learn(s, p.mark) : null
   s.style[p.mark] = (s.style[p.mark] || 0) + 1
   putFlags(s, r.flag)
+  // 집주인에게 더 맡긴 보증금은 이사할 때 돌아온다.
+  if (r.deposit) s.보증금 += r.deposit
   if (r.magnet != null) s.magnet = r.magnet
   if (p.fund != null) openFund(s, p.fund)
   if (s.fund) fundMoved(s, moved, view.title.replace(/[“”]/g, ''))
@@ -1180,14 +1189,24 @@ function takeHoliday(s, i) {
     said = v.lines[Math.min(stage(s), v.lines.length - 1)],
     again = s.holidayHistory.filter((h) => h.kind === i && stage(h) === stage(s)).length,
     text = tell(s, said[again % said.length])
-  s.holiday = { kind: i, turn: s.turn + 1 }
+  s.holiday = { kind: i, turn: s.turn + 1, text }
   s.holidayHistory.push({ turn: s.turn, kind: i })
-  // 앨범 사진에 그날 있던 사람을 세운다.
-  Object.assign(note(s, '여름방학: ' + v.title, text, v.place, true), {
-    who: i !== 4 ? 'child' : on(s, 'separate') ? 'me' : 'family',
-    face: 'giggle',
-  })
   return { title: v.title, text, moved, place: v.place }
+}
+// 방학이 끝나는 8월 넷째 주. 다녀온 얘기는 이때 듣고, 사진도 이때 앨범에 끼운다. 다시 열어도 한 장만 남는다.
+function endHoliday(s) {
+  const h = s.holiday
+  if (!h?.text || h.turn !== s.turn) return null
+  const v = vacationTypes[h.kind]
+  if (!h.kept) {
+    h.kept = true
+    // 앨범 사진에 그날 있던 사람을 세운다.
+    Object.assign(note(s, '여름방학: ' + v.title, h.text, v.place, true), {
+      who: h.kind !== 4 ? 'child' : on(s, 'separate') ? 'me' : 'family',
+      face: 'giggle',
+    })
+  }
+  return { i: h.kind, title: v.title, text: h.text, place: v.place }
 }
 // 화면 없이 혼자 진행한다. '고1부터 시작하기'와 밸런스 시험이 함께 쓴다.
 const plainPolicy = {
@@ -1219,6 +1238,9 @@ function autoItem(s, item, policy = plainPolicy) {
       takeHoliday(s, (policy.holiday?.(s, open) ?? open[Math.floor(roll(s, 'auto/holiday') * open.length)]).i)
       break
     }
+    case 'summer':
+      endHoliday(s)
+      break
     case 'stageday': {
       const day = stageDayOf(s)
       if (day) playStage(s, day.acts[Math.floor(roll(s, 'auto/stage') * day.acts.length)].key)

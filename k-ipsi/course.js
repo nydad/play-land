@@ -619,7 +619,7 @@ function forecast(s, choice = {}, weeks = 12) {
       .sort((a, b) => b[1] - a[1])[0]
     warns.push(
       money.net >= 1 && big
-        ? `보통 달에는 ${Math.round(money.net)}만 원이 남는데, ${big[0]}에 ${big[1]}만 원이 나가서 ${months > 3 ? '한 해를' : '석 달을'} 합치면 모자라요.`
+        ? `달마다 ${Math.round(money.net)}만 원 남아도 ${big[0]}에 ${big[1]}만 원을 쓰면 모자라요.`
         : `매달 ${-net}만 원씩 통장이 줄어요.`,
     )
   }
@@ -1529,10 +1529,17 @@ function wantedDir(s) {
   if (s.현금 < 250 && y >= 5) pool.push('save')
   return pickOne(s, 'wishDir', pool)
 }
-const talkLines = (kind) => (typeof seasonTalk === 'undefined' ? [] : seasonTalk[kind] || [])
+const talkBase = (kind) => (typeof seasonTalk === 'undefined' ? [] : seasonTalk[kind] || [])
+const talkMore = (kind) => (typeof moreTalk === 'undefined' ? [] : moreTalk[kind] || [])
+const talkLines = (kind) => [...talkBase(kind), ...talkMore(kind)]
+// 저장에 적어 두는 이름표. once.js 에 더한 말은 x 를 붙여, 앞 표에 줄이 늘어도 번호가 밀리지 않는다.
+function talkId(kind, row) {
+  const at = talkBase(kind).indexOf(row)
+  return kind + (at < 0 ? 'x' + talkMore(kind).indexOf(row) : at)
+}
 // 한 번 한 말은 다른 말이 떨어질 때까지 다시 하지 않는다. 보기만 해서는 아무것도 바뀌지 않고, 계절을 정할 때 remember 가 적어 둔다.
 function freshLine(s, kind, list) {
-  const when = (r) => s.said?.[kind + talkLines(kind).indexOf(r)] ?? -1,
+  const when = (r) => s.said?.[talkId(kind, r)] ?? -1,
     now = list.find((r) => when(r) === s.turn)
   if (now || !list.length) return now || null
   const oldest = Math.min(...list.map(when))
@@ -1551,7 +1558,7 @@ const talkRow = (s, kind, test) =>
 const openRow = (s) => talkRow(s, 'open', (r) => r.season === seasonOf(s))
 const wishRow = (s) => talkRow(s, 'wish', (r) => r.dir === s.wishDir)
 function remember(s, kind, row) {
-  if (row) (s.said ||= {})[kind + talkLines(kind).indexOf(row)] = s.turn
+  if (row) (s.said ||= {})[talkId(kind, row)] = s.turn
   return row
 }
 // 이번 계절에 내밀 방향 다섯 장. 한정 카드가 있으면 가장 못한 카드 한 장이 자리를 내준다.
@@ -1863,6 +1870,10 @@ function relocate(s, index, loan) {
   const q = relocation(s, index, loan)
   if (!q.eligible) return false
   s.flags.moved = s.turn
+  // 회사가 있는 권역을 벗어난 집인지 적어 둔다. 직장 이야기와 줄(crises.js h-far-office, feed-home.js 끝)이 본다.
+  s.flags.office ??= s.area
+  if (nearby(s.flags.office, index)) delete s.flags.movedFar
+  else s.flags.movedFar = s.turn
   s.debt = q.debt
   s.현금 = q.after
   s.area = index

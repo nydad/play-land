@@ -281,6 +281,9 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
       '“할머니한테 전화하자. 지금.”',
       '“선생님이 나 보고 웃었어. 이래서였구나.”',
       '“이제 {과목} 싫다는 말 취소.”',
+      '“{점}점. 소리 내서 한 번만 읽어 줘.” 읽어 줬다.',
+      '“옆자리 애가 내 점수를 두 번 봤어.”',
+      '{아이}이/가 시험지로 부채질을 했다. 덥지도 않은데.',
     ],
     up: [
       '“이건 좀 봤어.”',
@@ -293,6 +296,11 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
       '“이 선생님은 문제를 착하게 내.”',
       '{아이}이/가 별일 아니라는 얼굴을 했다. 귀가 빨갛다.',
       '“{차}점이면 떡볶이 {차}인분이지.”',
+      '“이거 봐. 여기 별표 문제 맞혔어.”',
+      '“이제 {과목}은/는 안 무서워.”',
+      '“찍은 것도 하나 맞았어.”',
+      '“떨어진 줄 알았는데.” {아이}이/가 시험지를 다시 봤다.',
+      '“서술형을 다 채웠어. 끝까지.”',
     ],
     same: [
       '“{과목}은/는 늘 이 정도야.”',
@@ -305,6 +313,17 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
       '{아이}이/가 고개를 끄덕이고 다음 장을 봤다.',
       '“이 점수는 이제 외웠어.”',
       '“여기서 두 개만 더 맞히면 되는데.”',
+      '“아는 건 다 맞혔어. 모르는 건 다 틀렸고.”',
+      '“이건 박수 반만 쳐.” 반만 쳤다.',
+      '“공부도 지난번만큼 했어.”',
+      '“이거 잘 본 거야, 못 본 거야?” 나한테 되묻는다.',
+      '{아이}이/가 어깨를 으쓱했다.',
+      '“이건 {나}도 별로 안 궁금했지?”',
+      '“한 문제 차이야. 진짜 한 문제.”',
+      '“여기까진 괜찮아.”',
+      '“선생님도 그대로네, 하셨어.”',
+      '“조금 올랐나? 그대로인가?” 지난번 시험지를 찾아왔다.',
+      '“이건 원래 내 점수야.”',
     ],
     down: [
       '“이건 좀 어려웠어.”',
@@ -317,6 +336,11 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
       '{아이}이/가 시험지 모서리를 접었다.',
       '“서술형을 하나 비웠어.”',
       '“이건 {나}가 웃어 주면 안 돼?”',
+      '“마지막 장을 급하게 풀었어.”',
+      '“‘아닌 것’을 고르는 문제였는데 맞는 걸 골랐어.”',
+      '“다음엔 올라.” {아이}이/가 먼저 말했다.',
+      '“이거 반 평균도 떨어졌어. 진짜야.”',
+      '“둘 중에 고민하다가 딴 걸 썼어.”',
     ],
     down2: [
       '{아이}이/가 시험지는 안 보고 내 얼굴을 봤다.',
@@ -327,6 +351,12 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
       '“나도 이럴 줄은 몰랐어.”',
       '아무도 말을 안 했다. 냉장고 소리만 났다.',
       '“…미안.” 미안할 일은 아니라고 했다.',
+      '“그날 배가 아팠어.” 그날은 그런 말이 없었다.',
+      '“빨리 지나가자.”',
+      '{아이}이/가 시험지를 도로 엎었다. 내가 다시 뒤집었다.',
+      '“화났어?” 아니라고 했다. “그럼 왜 말이 없어?”',
+      '“서술형을 통째로 비웠어.”',
+      '“{차}점 떨어졌네.” {아이}이/가 먼저 계산했다.',
     ],
     // 견줄 지난 점수가 없는 첫 시험
     good: [
@@ -346,6 +376,8 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
       '“반 애들이 다 어렵대.”',
       '{아이}이/가 점수를 손가락으로 가렸다.',
       '“{과목}은/는 원래 이런 거야?”',
+      '“초등학교 때 시험이 쉬웠던 거였어.”',
+      '“이제 알았으니까 다음엔 돼.”',
     ],
   }
   // 마지막 한 장을 앞두고
@@ -384,7 +416,7 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
       // 약속을 못 지킨 날에는 듣고 나서 정한다
       lost: [
         '정하기 전에 {과목} 얘기부터 듣는다',
-        '“{과목}은/는 어디서 막혔어?” 하고 먼저 묻는다',
+        '“{과목} 얘기부터 해 볼까?”',
         '혼내지 않고 {과목} 얘기부터 듣는다',
       ],
     },
@@ -731,8 +763,11 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
     if (key === 'study') put(p.sub, p.add)
     if (key === 'sleep') sleepBack(s, tired).forEach((n, k) => put(k, n))
     s.eve = { turn: s.turn, pick: key, ...(p.sub == null ? {} : { sub: p.sub }), plus }
-    note(s, '시험 전날 밤', then, nightScenes[key].place)
-    return { title: '시험 전날 밤', say, then, moved, ...nightScenes[key] }
+    // 문이 열리고 아이가 나온 밤에는 닫힌 방문을 그리지 않는다.
+    const met = key === 'fruit' && /냉장고 앞|들고 나온|반씩/.test(then),
+      scene = met ? { place: 'kitchenNight', who: 'me', face: 'home', light: 'night' } : nightScenes[key]
+    note(s, '시험 전날 밤', then, scene.place)
+    return { title: '시험 전날 밤', say, then, moved, ...scene }
   }
 
   // ── 점수 나온 날의 셈 ─────────────────────────────────
@@ -866,7 +901,7 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
       .map((key, d) => (key === was[d] ? '' : weekdays[d] + '요일 저녁은 이제 ' + slotName(s, key) + '이에요/예요'))
       .filter(Boolean)
       .map((t) => t.replace(/([가-힣A-Za-z]+)이에요\/예요$/, (_, w) => w + particle(w, '이에요/예요')))
-    const more = nightsOf(s, k).length > was.filter((key) => slotSubject(key) === k && !key.startsWith('hobby')).length
+    const more = nightsOf(s, k).length > nightsOf({ board: was }, k).length
     const then = fresh(s, more ? 'evening' : 'other', more ? eveningThen : otherThen, { 과목: slip.rows[k].sub })
     note(s, '점수 나온 날', then, 'paper')
     return {
@@ -1004,12 +1039,15 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
   }).join('')
   const things = {
     study:
-      'k 0 6 23 13;w 1 7 10 11;w 12 7 10 11;d 11 7 1 11;d 3 9 6 1;y 3 11 6 2;d 3 14 5 1;d 3 16 6 1;d 14 14 6 1;' +
+      'k 0 6 23 13;w 1 7 10 11;w 12 7 10 11;d 11 7 1 11;d 3 9 6 1;y 3 11 6 2;d 3 14 5 1;' +
+      'd 3 16 6 1;d 14 14 6 1;' +
       'd 14 16 4 1' +
       pencil,
     sleep:
-      'k 0 5 3 14;n 0 6 2 12;k 21 11 3 8;n 22 12 2 6;k 2 11 20 6;w 3 12 18 4;k 3 8 7 5;w 4 9 5 3;k 6 6 5 6;n 7 8 4 4;' +
-      'p 8 9 3 3;k 10 9 12 8;b 11 10 10 6;m 11 10 10 1;m 13 13 2 1;m 17 13 2 1;y 18 0 3 1;y 19 1 3 1;y 20 2 3 3;' +
+      'k 0 5 3 14;n 0 6 2 12;k 21 11 3 8;n 22 12 2 6;k 2 11 20 6;w 3 12 18 4;k 3 8 7 5;w 4 9 5 3;' +
+      'k 6 6 5 6;n 7 8 4 4;' +
+      'p 8 9 3 3;k 10 9 12 8;b 11 10 10 6;m 11 10 10 1;m 13 13 2 1;m 17 13 2 1;y 18 0 3 1;' +
+      'y 19 1 3 1;y 20 2 3 3;' +
       'y 19 5 3 1;y 18 6 3 1;v 12 1 4 1;v 14 2 1 1;v 13 3 1 1;v 12 4 4 1',
     // 껍질째 썬 사과 네 쪽
     fruit:
@@ -1022,23 +1060,30 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
       ]
         .map(
           ([x, y]) =>
-            `k ${x} ${y} 6 7;w ${x + 1} ${y + 1} 4 4;r ${x} ${y + 5} 6 2;r ${x} ${y + 2} 1 4;d ${x + 2} ${y + 2} 2 1`,
+            `k ${x} ${y} 6 7;w ${x + 1} ${y + 1} 4 4;r ${x} ${y + 5} 6 2;` +
+            `r ${x} ${y + 2} 1 4;d ${x + 2} ${y + 2} 2 1`,
         )
         .join(';'),
     evening:
-      'k 2 2 20 17;r 3 3 18 3;w 3 7 18 11;k 6 0 2 4;k 16 0 2 4;d 5 9 3 2;d 10 9 3 2;d 15 9 3 2;d 5 13 3 2;' +
+      'k 2 2 20 17;r 3 3 18 3;w 3 7 18 11;k 6 0 2 4;k 16 0 2 4;d 5 9 3 2;d 10 9 3 2;d 15 9 3 2;' +
+      'd 5 13 3 2;' +
       'y 9 12 5 4;r 11 12 1 4;r 9 13 5 1;d 15 13 3 2',
     hear:
       'k 1 1 22 13;w 2 2 20 11;k 5 13 6 5;w 6 12 4 4;k 6 16 2 2;v 6 7 2 2;v 11 7 2 2;v 16 7 2 2',
     fridge:
-      'k 4 0 16 20;m 5 1 14 18;g 17 1 2 18;k 5 7 14 1;k 6 3 1 3;k 6 9 1 5;w 9 9 7 8;d 9 16 7 1;r 11 11 3 1;' +
+      'k 4 0 16 20;m 5 1 14 18;g 17 1 2 18;k 5 7 14 1;k 6 3 1 3;k 6 9 1 5;w 9 9 7 8;d 9 16 7 1;' +
+      'r 11 11 3 1;' +
       'r 11 13 3 1;y 12 8 1 2;y 9 2 3 2;p 13 3 3 2',
     chicken:
-      'o 5 3 6 6;o 11 2 7 7;n 6 7 5 2;n 12 7 5 2;y 7 4 2 1;y 13 3 2 1;w 18 1 4 2;w 20 0 2 1;k 4 9 16 2;w 5 9 14 1;' +
+      'o 5 3 6 6;o 11 2 7 7;n 6 7 5 2;n 12 7 5 2;y 7 4 2 1;y 13 3 2 1;w 18 1 4 2;w 20 0 2 1;' +
+      'k 4 9 16 2;w 5 9 14 1;' +
       'k 5 11 14 8;w 6 11 12 7;r 7 11 2 7;r 11 11 2 7;r 15 11 2 7',
     forgive:
-      'k 4 2 16 16;y 5 3 14 14;o 14 13 5 4;w 15 14 5 4;n 7 6 8 1;n 7 9 6 1;r 8 12 2 2;r 11 12 2 2;r 8 13 5 1;r 9 14 3 1;r 10 15 1 1',
-    keep: 'k 8 0 8 7;n 9 1 6 6;o 10 1 2 5;k 4 7 16 6;n 5 8 14 4;o 5 8 14 1;r 5 13 14 1;r 3 16 18 1;r 3 19 18 1;r 3 16 1 4;r 20 16 1 4;r 7 17 3 2;r 14 17 3 2',
+      'k 4 2 16 16;y 5 3 14 14;o 14 13 5 4;w 15 14 5 4;n 7 6 8 1;n 7 9 6 1;r 8 12 2 2;r 11 12 2 2;' +
+      'r 8 13 5 1;r 9 14 3 1;r 10 15 1 1',
+    keep:
+      'k 8 0 8 7;n 9 1 6 6;o 10 1 2 5;k 4 7 16 6;n 5 8 14 4;o 5 8 14 1;r 5 13 14 1;r 3 16 18 1;' +
+      'r 3 19 18 1;r 3 16 1 4;r 20 16 1 4;r 7 17 3 2;r 14 17 3 2',
   }
   function picture(name) {
     return (
@@ -1059,13 +1104,14 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
     picks
       .map((p, i) =>
         btn(
-          `<span class="ed-thing">${picture(p.art)}<i>${i + 1}</i></span><span class="ed-say"><b>${quoted(p.say)}</b>` +
+          `<span class="ed-thing">${picture(p.art)}<i>${i + 1}</i></span>` +
+            `<span class="ed-say"><b>${quoted(p.say)}</b>` +
             (p.hint ? `<small>${p.hint}</small>` : '') +
             (p.board ? `<span class="fl-tag">${icon('calendar', 16)} ${p.board}</span>` : '') +
             (p.chips?.length ? chipRow(mainChips(p.chips)) : '') +
             '</span>',
           (e) => p.go(e),
-          'fl-pick ed-pick' + ((p.chips?.length || 0) + (p.hint || p.board ? 1 : 0) > 2 ? ' ed-wide' : ''),
+          'fl-pick ed-pick' + (p.hint || p.board || sum((p.chips || []).map((c) => c.level)) > 2 ? ' ed-wide' : ''),
         ),
       )
       .join('') +
@@ -1083,6 +1129,16 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
     setTimeout(() => row?.isConnected && next(), calm() ? 0 : ms * Math.min(1, pace()) * flow.warp)
   }
   const speed = () => (flow.speed > 1 ? 14 : 26)
+  // 작은 휴대폰에서는 셋째 물건이 맨 아래 가족 줄에 걸린다. 걸린 만큼만 화면을 올린다.
+  function seeAll(again = true) {
+    fitStage()
+    const last = [...document.querySelectorAll('.ed-pick')].at(-1)
+    // 가족 줄은 조금 늦게 자리를 잡는다.
+    if (again === true) setTimeout(() => last?.isConnected && seeAll(false), 420)
+    if (!last || !matchMedia('(max-width: 810px)').matches) return
+    const over = last.getBoundingClientRect().bottom + 6 - $('paper').getBoundingClientRect().top
+    if (over > 0 && over < 120) window.scrollBy(0, over)
+  }
 
   function eveView(item) {
     if (!examName(s)) return done()
@@ -1103,7 +1159,8 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
     $('time').textContent = stamp(s) + ' ' + weekNames[s.week]
     $('week').innerHTML = ''
     $('stamp').innerHTML =
-      '<div class="ed-night"><div class="ed-clock" aria-hidden="true"><i class="h"></i><i class="m"></i><i class="s"></i></div></div>'
+      '<div class="ed-night"><div class="ed-clock" aria-hidden="true">' +
+      '<i class="h"></i><i class="m"></i><i class="s"></i></div></div>'
     const text = revealed(quoted(item.says.open), speed()),
       part = /중간/.test(examName(s)) ? ['1~3', '1~2', '1~4', '1~3', '1~2'] : ['4~6', '3~5', '5~8', '4~6', '3~5']
     $('caption').innerHTML =
@@ -1134,20 +1191,23 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
         const night = $('stamp').firstElementChild
         night.classList.add(p.key)
         sfx(p.key === 'study' ? 'page' : p.key === 'sleep' ? 'pick' : 'step')
-        if (p.key === 'study') countUp($('caption').querySelector(`[data-k="${p.sub}"]`), sheet.rows[p.sub].guess, p.add)
+        if (p.key === 'study')
+          countUp($('caption').querySelector(`[data-k="${p.sub}"]`), sheet.rows[p.sub].guess, p.add)
         leave(n, 1150, () => resultView(r, () => done()))
       }
     })
     $('under').innerHTML = thingRow(picks, Math.min(2400, text.ms * 0.7))
     write(typeof familyPanel === 'function' ? familyPanel(s) : '')
     hintPicks(picks)
+    requestAnimationFrame(() => seeAll())
     tune('night')
     flowSync()
     ticking(9)
   }
   // 약속한 점수에 연필로 친 동그라미
   const ring =
-    '<svg viewBox="0 0 64 40" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M41 4C24 0 5 7 4 20s17 18 33 16 25-10 23-20S40 2 22 6"/></svg>'
+    '<svg viewBox="0 0 64 40" preserveAspectRatio="none" aria-hidden="true">' +
+    '<path pathLength="1" d="M41 4C24 0 5 7 4 20s17 18 33 16 25-10 23-20S40 2 22 6"/></svg>'
   // 방 안에 시계 소리만 난다. 오래 두면 시끄러워서 몇 번만 울린다.
   function ticking(n) {
     if (n && !calm()) flowWait(1000, () => (sfx('tick'), ticking(n - 1)))
@@ -1202,18 +1262,22 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
   const swayed = (d) => (d == null || !Math.round(d) ? 'same' : d > 0 ? 'up' : 'down')
   function paperSheet(r, k, i, open, fn) {
     const move =
-      r.diff == null ? '전교 평균 ' + Math.round(r.avg) + '점' : r.diff ? `지난번보다 ${Math.abs(r.diff)}점 ${r.diff > 0 ? '올랐어요' : '내렸어요'}` : '지난번과 같아요'
-    const note = r.diff == null ? `평균 ${Math.round(r.avg)}` : arrow(r.diff)
+        r.diff == null
+          ? `전교 평균 ${Math.round(r.avg)}점`
+          : r.diff
+            ? `지난번보다 ${Math.abs(r.diff)}점 ${r.diff > 0 ? '올랐어요' : '내렸어요'}`
+            : '지난번과 같아요',
+      note = r.diff == null ? `평균 ${Math.round(r.avg)}` : arrow(r.diff),
+      said = `${r.sub} ${r.score}점, ${move}`,
+      name = open ? said : r.sub + ' 시험지 뒤집기'
     return btn(
-      `<span class="ed-turn"><span class="ed-back"><b>${r.sub}</b></span><span class="ed-front"><b>${r.sub}</b>` +
+      `<span class="ed-turn"><span class="ed-back"><b>${r.sub}</b></span>` +
+        `<span class="ed-front"><b>${r.sub}</b>` +
         `<strong>${r.score}</strong><em class="${swayed(r.diff)}">${note}</em></span></span>`,
       fn,
       `ed-paper p${i}` + (open ? ' open' : ''),
       open,
-    ).replace(
-      '<button',
-      `<button data-k="${k}" data-said="${r.sub} ${r.score}점, ${move}" aria-label="${open ? `${r.sub} ${r.score}점, ${move}` : r.sub + ' 시험지 뒤집기'}"`,
-    )
+    ).replace('<button', `<button data-k="${k}" data-said="${said}" aria-label="${name}"`)
   }
 
   function marksView(item) {
@@ -1334,19 +1398,22 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
         talk(`<p class="fl-text"><b class="ed-sub">${r.sub} ${r.score}점</b> ${quoted(said)}</p>`)
       })
       const rest = left().length
-      wait(roll + (rest ? 700 + said.length * 34 : 1300) * pace(), rest ? '다음 장 뒤집기' : '다 봤다')
+      wait(roll + (rest ? 600 + said.length * 28 : 1300) * pace(), rest ? '다음 장 뒤집기' : '다 봤다')
     }
 
     function total() {
       flowClear()
-      const lost = bet && !won,
-        fell = slip.rows[low]
+      const lost = bet && !won
       if (won && !day.won) {
         day.won = winBet(s, slip)
         if (typeof familyPanel === 'function') write(familyPanel(s))
         if (typeof panelMoved === 'function') panelMoved(day.won.moved)
       }
-      day.line ||= won ? day.won.then : lost ? fresh(s, 'bet-lost', betSaid.lost, betWords(slip, bet)) : slip.line
+      day.line ||= won
+        ? day.won.then
+        : lost
+          ? fresh(s, 'bet-lost', betSaid.lost, betWords(slip, bet))
+          : slip.line
       const seal = won
         ? ['good', '약속', '지켰다']
         : lost
@@ -1358,11 +1425,12 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
       if (first) {
         table.classList.add('all')
         sfx('stamp')
-        setTimeout(() => table.isConnected && sfx(won || tone === 'good' ? 'success' : lost ? 'fail' : 'page'), 260)
+        const cry = won || tone === 'good' ? 'success' : lost ? 'fail' : 'page'
+        setTimeout(() => table.isConnected && sfx(cry), 260)
         scene(won ? 'cheer' : lost ? 'quiet' : { good: 'proud', even: 'home', bad: 'uneasy' }[tone])
         tune(tone === 'good' ? 'warm' : tone === 'bad' ? 'sad' : seasonTune(s))
       }
-      day.says ||= saysFor(tone, low, high, lost)
+      day.says ||= saysFor(lost)
       save()
       const heard = day.heard,
         words = heard ? heard.then : day.line,
@@ -1374,7 +1442,8 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
           (gap == null
             ? `<em class="same">전교 평균 ${mean(slip.avg)}</em>`
             : `<em class="${swayed(gap)}">${slip.than || '지난 시험보다'} ${arrow(gap)}</em>`) +
-          `<i class="ed-seal ${seal[0]}"${first ? '' : ' style="animation:none"'}>${seal[1]}<br>${seal[2]}</i></p><p class="fl-text">${text.html}</p>` +
+          `<i class="ed-seal ${seal[0]}"${first ? '' : ' style="animation:none"'}>${seal[1]}<br>${seal[2]}</i>` +
+          `</p><p class="fl-text">${text.html}</p>` +
           (heard
             ? `<div class="ed-learnt">${chipRow(movedChips(s, heard.moved))}` +
               (heard.tip ? `<p class="fl-extra learn">${icon('hand', 18)} <span>${heard.tip}</span></p>` : '') +
@@ -1383,13 +1452,13 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
               ? chipRow(movedChips(s, day.won.moved))
               : ''),
       )
-      const picks = lost ? lostPicks(heard) : dayPicks(tone, low, high, star, fell)
+      const picks = lost ? lostPicks(heard) : dayPicks()
       $('under').innerHTML = thingRow(picks, Math.min(2200, text.ms * 0.6 + (first ? 500 : 0)))
       hintPicks(picks)
-      requestAnimationFrame(fitStage)
+      requestAnimationFrame(() => seeAll())
       flowSync()
     }
-    function saysFor(tone, low, high, lost) {
+    function saysFor(lost) {
       const face = tone === 'good' ? 'good' : 'bad',
         about = { 과목: slip.rows[tone === 'good' ? high : low].sub }
       return {
@@ -1462,7 +1531,7 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
         {
           art: 'forgive',
           say: '“이번만 봐준다”',
-          hint: times ? `지금까지 ${count[times]} 번 봐줬어요.` : '',
+          hint: times ? `지금까지 ${count[times] || '여러'} 번 봐줬어요.` : '',
           chips: effectChips(s, forgiveFx(s, slip)),
           go: leaveWith(first.length, 'forgive', () => loseBet(s, slip, true, '“이번만 봐준다”')),
         },

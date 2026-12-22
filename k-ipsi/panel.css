@@ -97,8 +97,16 @@
     --zc: 88px;
     --zp: 70px;
   }
+  .fp .fp-top {
+    row-gap: 0;
+  }
   .fp .fp-top .fp-bars {
-    gap: 2px;
+    gap: 1px;
+  }
+  /* 낮은 창에서는 아이와 짝을 잇는 줄이 이 줄 왼쪽 끝을 지나간다. 오른쪽으로 붙인다. */
+  .fp .fp-top .fp-plan {
+    justify-content: end;
+    grid-template-columns: auto auto;
   }
   .fp .fp-say:has(.fp-why b) {
     padding: 4px 8px 5px;
@@ -900,15 +908,19 @@ button.fp-next:hover:enabled {
     --zc: 84px;
     --zp: 70px;
     --gap: 28px;
-    --head: 112px;
+    --head: calc(112px + var(--told, 0px));
     --nudge: 6px;
+  }
+  /* 아이 숫자의 까닭은 이번 계절의 방향 아래에 한 줄을 따로 쓴다. 나란히 두면 둘이 붙는다. */
+  .fp-home:has(.fp-say .fp-why b) {
+    --told: 19px;
   }
   .fp-tag {
     max-width: calc(30cqw - 28px);
   }
   .fp-top {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
-    grid-template-rows: 74px 22px calc(var(--zc) + 16px);
+    grid-template-rows: 74px calc(22px + var(--told, 0px)) calc(var(--zc) + 16px);
     gap: 0 12px;
     height: auto;
   }
@@ -926,7 +938,7 @@ button.fp-next:hover:enabled {
     content: "";
     position: absolute;
     left: calc(50% - 6px);
-    top: 97px;
+    top: calc(97px + var(--told, 0px));
     width: 9px;
     height: 9px;
     background: #fffdf1;
@@ -950,6 +962,7 @@ button.fp-next:hover:enabled {
   }
   .fp-top > .fp-plan {
     grid-area: 2/1/3/3;
+    align-self: start;
     padding-left: 12px;
   }
   .fp-top > .fp-child {
@@ -974,16 +987,15 @@ button.fp-next:hover:enabled {
     white-space: normal;
     word-break: keep-all;
   }
-  /* 아이의 까닭은 이번 계절의 방향 옆 빈자리로 내려온다. */
   .fp-top > .fp-say {
     position: static;
   }
   .fp-say .fp-why {
     position: absolute;
+    left: 12px;
     right: 11px;
-    top: 78px;
+    top: 98px;
     display: block;
-    max-width: calc(100% - 160px);
     margin: 0;
     padding: 0;
     white-space: nowrap;
@@ -1051,13 +1063,16 @@ button.fp-next:hover:enabled {
       --zc: 72px;
       --zp: 62px;
       --gap: 25px;
-      --head: 104px;
+      --head: calc(104px + var(--told, 0px));
     }
     .fp-top {
-      grid-template-rows: 68px 20px calc(var(--zc) + 16px);
+      grid-template-rows: 68px calc(20px + var(--told, 0px)) calc(var(--zc) + 16px);
     }
     .fp-top:after {
-      top: 89px;
+      top: calc(89px + var(--told, 0px));
+    }
+    .fp-say .fp-why {
+      top: 90px;
     }
     .fp-full {
       gap: 8px;
@@ -1213,13 +1228,13 @@ button.fp-next:hover:enabled {
 .fp-strip {
   --zf: 42px;
   --zh: 30px;
-  --cut: 11px;
-  --drop: 7px;
+  --cut: 6px;
+  --drop: 13px;
   --more: block;
 }
 .fp-chain {
   display: grid;
-  grid-template-columns: var(--zf) var(--zh) 50px calc(var(--zh) + 9px) var(--zf) var(--zh);
+  grid-template-columns: var(--zf) var(--zh) 50px calc(var(--zh) + 14px) var(--zf) var(--zh);
   align-items: start;
   gap: 4px;
 }
@@ -1305,9 +1320,9 @@ button.fp-next:hover:enabled {
   margin-top: 1px;
   white-space: nowrap;
   font:
-    400 11.5px/1.2 Gal,
+    400 10.5px/1.3 Gal,
     monospace;
-  letter-spacing: -0.6px;
+  letter-spacing: -0.8px;
 }
 .fp-purse {
   container-type: inline-size;
@@ -1372,13 +1387,14 @@ button.fp-next:hover:enabled {
   background: var(--own);
   border-radius: 3px;
 }
-/* 이야기를 읽고 고르는 화면과 낮은 화면에서는 글과 단추가 먼저라 줄이 얇아진다. */
+/* 이야기를 읽고 고르는 화면과 낮은 화면에서는 글과 단추가 먼저라 줄이 얇아진다.
+   얇아도 이름표는 턱 밑에 둔다. 가장 오래 보는 줄이라 표정이 보여야 한다. */
 @media (max-width: 810px) {
   #book:not([data-view="flow"]) .fp:not([data-open="true"]) .fp-strip {
     --zf: 34px;
     --zh: 28px;
-    --cut: 13px;
-    --drop: 4px;
+    --cut: 5px;
+    --drop: 13px;
     --more: none;
     padding-block: 5px 4px;
   }
@@ -1388,8 +1404,8 @@ button.fp-next:hover:enabled {
   #book .fp:not([data-open="true"]) .fp-strip {
     --zf: 34px;
     --zh: 28px;
-    --cut: 13px;
-    --drop: 4px;
+    --cut: 5px;
+    --drop: 13px;
     --more: none;
     padding-block: 5px 4px;
   }
@@ -1409,6 +1425,9 @@ button.fp-next:hover:enabled {
 @media (max-width: 430px) and (min-height: 836px), (max-width: 810px) and (min-height: 980px) {
   [data-view="flow"] .fp-line {
     display: grid;
+  }
+  [data-view="flow"] .fp-line + .fp-line {
+    margin-top: 4px;
   }
 }
 /* 세로로 세운 태블릿 */
@@ -1443,7 +1462,7 @@ button.fp-next:hover:enabled {
     --zh: 27px;
   }
   .fp-chain {
-    grid-template-columns: var(--zf) var(--zh) 46px calc(var(--zh) + 9px) var(--zf) var(--zh);
+    grid-template-columns: var(--zf) var(--zh) 44px calc(var(--zh) + 14px) var(--zf) var(--zh);
     gap: 3px;
   }
   .fp-chain .fp-n {

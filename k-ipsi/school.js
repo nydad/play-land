@@ -869,13 +869,14 @@ function freezeRegular(s) {
 }
 // 해마다 붙는 점수가 얼마나 흔들리나. 학교 성적으로만 뽑는 교과전형은 작년과 비슷하고, 서류와 면접, 실기, 논술은 까 봐야 안다.
 // 실기는 학교마다 하루씩, 같은 아이도 어제와 오늘이 다르다.
-const swayOf = (c, regular) => (regular ? 4 : { 교과: 4, 종합: 10, 논술: 16, 실기: 18 }[c.kind])
+const swayOf = (c, regular) => (regular ? 5 : { 교과: 6, 종합: 14, 논술: 18, 실기: 18 }[c.kind])
 const fitNames = ['무리', '소신', '적정', '안정']
 // 같은 3점이라도 전형마다 뜻이 다르다. 많이 흔들리는 전형일수록 넉넉히 남아야 안정이다.
-// 정시는 한 점 차이가 커서 다섯 점 넘게 모자라면 무리다.
+// 이름은 정말 붙는 만큼만 붙인다(추가 합격까지): 안정은 거의 다, 적정은 열에 여섯이나 일곱,
+// 소신은 한둘, 무리는 거의 없다.
 const fitLevel = (c, delta, regular) => {
   const w = swayOf(c, regular) / 2
-  return delta >= w + 1 ? 3 : delta >= -w * 0.6 ? 2 : delta >= (regular ? -5 : -12) ? 1 : 0
+  return delta >= w + 0.5 ? 3 : delta >= -w * 0.6 ? 2 : delta >= -(w + 2.5) ? 1 : 0
 }
 // 담임 선생님이 짚는 자리. 점수에 지난 모의고사로 본 수능 최저까지 따져 0 무리부터 3 안정까지 준다.
 function fitAt(s, c, regular = false) {
@@ -893,7 +894,7 @@ function teacherPicks(s, have = [], wish = null) {
     all = colleges.filter((c) => suits(s, c)).map((c) => ({ c, ...fitAt(s, c) })),
     mine = mainTrack(s)
   if (wish != null && open(wish)) list.push(wish)
-  const rank = ({ c, delta }) =>
+  const rank = ({ c, delta, level }) =>
     // 예체능 아이가 다른 쪽을 쓴다면 기계나 간호보다 글과 사회 쪽이 먼저다.
     (c.field === mine ? 0 : mine === 3 && c.field ? 11 : 7) +
     // 같은 학과만 늘어서지 않게 한 번 나온 학과는 뒤로 미룬다.
@@ -902,6 +903,8 @@ function teacherPicks(s, have = [], wish = null) {
     (offerCosts(s, c).local ? 0 : 2) +
     Math.max(0, delta - 14) * 0.3 -
     c.cut * 0.16 +
+    // 소신도 아무 데나 지르지 않는다. 모자란 점수가 적은 데부터 권한다.
+    (level === 1 ? -delta * 0.8 : 0) +
     // 면접과 논술은 같은 날에 잡힐 수 있어서 한꺼번에 넣지 않는다.
     (c.kind === '논술' && list.some((id) => colleges[id].kind === '종합') ? 12 : 0)
   const count = (level) => list.filter((id) => all.find((r) => r.c.id === id)?.level === level).length
@@ -1130,7 +1133,8 @@ function listFinalists(s) {
     const c = colleges[i]
     if (!hasInterview(c) || eligibility(s, c)) return false
     const record = s.scoreFreeze?.[i] ?? earlyScore(s, c)
-    return record >= c.bar - 7 + roll(s, '서류' + i) * 2
+    // 뽑을 사람의 서너 배를 부른다. 조금 모자라는 아이도 면접까지는 가 본다.
+    return record >= c.bar - 10 + roll(s, '서류' + i) * 3
   })
 }
 function eligibleForTest(s, i) {
@@ -1567,7 +1571,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     const rows = five.map((sub, k) => {
       const [raw, avg, band] = (high ? highScore : middleScore)(s, k, name)
       // 전날 밤에 같이 본 과목은 몇 점 더 나온다.
-      const score = limit(raw + (s.eve?.turn === s.turn ? s.eve.plus?.[k] || 0 : 0))
+      const score = Math.round(limit(raw + (s.eve?.turn === s.turn ? s.eve.plus?.[k] || 0 : 0)))
       const before = last?.rows.find((r) => r.sub === sub)
       return {
         sub,

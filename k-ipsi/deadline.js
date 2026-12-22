@@ -57,8 +57,8 @@ function deadlineView(item) {
       rest = Math.max(0, s[item.regular ? 'regular' : 'picks'].length - 2)
     show(
       {
-        // 노트북 그림은 처음 한 번만. 그다음은 셋의 얼굴이 보이는 책상이다.
-        place: got ? 'desk' : 'screen',
+        // 노트북 그림은 한밤이라 오후 다섯 시에 안 맞는다. 처음부터 셋이 붙어 앉은 책상이다.
+        place: 'desk',
         who: 'family',
         face: got ? 'home' : 'startled',
         tone: got ? 'smile' : 'upset',
@@ -341,7 +341,13 @@ function deadlineView(item) {
     const won = item.won,
       left = s[item.regular ? 'regular' : 'picks'].length
     show(
-      { place: 'desk', who: 'family', face: won ? 'cheer' : 'quiet', tone: won ? 'smile' : 'awkward' },
+      // 못 낸 날 무슨 말을 들었느냐에 따라 아이 얼굴이 달라진다.
+      K.mood(item, {
+        place: 'desk',
+        who: 'family',
+        face: won ? 'cheer' : 'quiet',
+        tone: won ? 'smile' : 'awkward',
+      }),
       T('{이름}'),
       T(
         won

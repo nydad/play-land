@@ -355,6 +355,8 @@ const viewTable = () => ({
   story: storyView,
   receipt: receiptView,
   holiday: holidayView,
+  summer: summerView,
+  stageform: stageFormView,
   stageday: stageDayView,
   photo: photoView,
   move: () => {

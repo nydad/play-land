@@ -458,10 +458,15 @@ const storiesC = (() => {
       ],
     },
     // ── 고1, 정해진 달과 거기서 이어지는 일
+    // 고1 4월은 첫 시험 전날 밤과 시험으로 차 있어서, 집마다 하나씩 받는 학교 이야기(lot school)는 그해 안의 조용한 달에 온다.
+    // 정해진 집에서만 나올 수 있으니 뽑힐 무게를 크게 둔다.
     {
+      // 고등학교 첫날은 처음 키우는 집이면 다 겪는다. 다음 아이 때는 셋에 한 집만.
       id: 'c-first-day',
       at: '고1-3',
       week: 0,
+      must: true,
+      if: (s) => !s.flags.met?.includes('c-first-day') || lot(s, 'first', 3) === 0,
       topic: '폰',
       place: 'office',
       who: 'meOnly',
@@ -1566,7 +1571,10 @@ const storiesC = (() => {
     // ── 고1에 뽑는 일: 학교
     {
       id: 'c-yaja',
-      at: '고1-4',
+      from: '고1-4',
+      to: '고1-12',
+      months: [4, 5, 6, 9, 10, 11],
+      weight: 9,
       if: (s) => lot(s, 'school', 8) === 3,
       week: 0,
       topic: '학교',
@@ -1698,7 +1706,9 @@ const storiesC = (() => {
     },
     {
       id: 'c-club',
-      at: '고1-4',
+      from: '고1-4',
+      to: '고1-5',
+      weight: 9,
       if: (s) => lot(s, 'school', 8) === 4,
       week: 0,
       topic: '놀이',
@@ -1815,7 +1825,10 @@ const storiesC = (() => {
     },
     {
       id: 'c-record',
-      at: '고1-4',
+      from: '고1-4',
+      to: '고1-12',
+      months: [4, 5, 6, 9, 10, 11],
+      weight: 9,
       if: (s) => lot(s, 'school', 8) === 2,
       topic: '꿈',
       place: 'desk',
@@ -1875,7 +1888,10 @@ const storiesC = (() => {
     },
     {
       id: 'c-mock',
-      at: '고1-4',
+      from: '고1-4',
+      to: '고1-11',
+      months: [4, 7, 11],
+      weight: 9,
       if: (s) => !on(s, 'separate') && lot(s, 'school', 8) === 1,
       topic: '입시',
       place: 'chat',
@@ -1913,7 +1929,9 @@ const storiesC = (() => {
     },
     {
       id: 'c-cheat',
-      at: '고1-4',
+      from: '고1-4',
+      to: '고1-12',
+      weight: 9,
       if: (s) => lot(s, 'school', 8) === 7,
       week: 'exam',
       topic: '학교',
@@ -1922,7 +1940,7 @@ const storiesC = (() => {
       face: 'uneasy',
       tone: 'listen',
       title: '그 애 손바닥에 뭐가 있었다',
-      text: '“시험 볼 때 걔가 손바닥 보는 거, 나만 봤어.” 이를 닦던 {아이}이/가 말했다. 3월 모의고사에서 {아이} 바로 앞 등수였던 애다. “말하면 고자질이고, 안 말하면 나 오늘 못 자.”',
+      text: '“시험 볼 때 걔가 손바닥 보는 거, 나만 봤어.” 이를 닦던 {아이}이/가 말했다. 지난 모의고사에서 {아이} 바로 앞 등수였던 애다. “말하면 고자질이고, 안 말하면 나 오늘 못 자.”',
       pick: [
         {
           say: '“본 것만 선생님께 말씀드려”',
@@ -2029,7 +2047,10 @@ const storiesC = (() => {
     },
     {
       id: 'c-income',
-      at: '고1-4',
+      from: '고1-4',
+      to: '고1-12',
+      months: [4, 5, 6, 9, 10, 11],
+      weight: 9,
       if: (s) => lot(s, 'school', 8) === 6,
       week: 1,
       photo: true,
@@ -3324,7 +3345,10 @@ const storiesC = (() => {
     // ── 휴대폰과 말
     {
       id: 'c-fakephone',
-      at: '고1-4',
+      from: '고1-4',
+      to: '고1-12',
+      months: [4, 5, 6, 9, 10, 11],
+      weight: 9,
       if: (s) => lot(s, 'school', 8) === 0,
       topic: '폰',
       place: 'office',

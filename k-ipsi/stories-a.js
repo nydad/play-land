@@ -1,5 +1,7 @@
 'use strict'
 // 초5~초6 이야기. 정해진 달, 이어지는 일, 뽑기 차례로 둔다.
+// 정해진 달의 이야기를 다섯 집에 세 집쯤만 겪게 한다. 집집이 다 겪으면 뽑는 이야기 쉰여덟 개가 들어올 달이 없다.
+const someHomes = (id) => (s) => roll(s, 'some/' + id, 0) < 0.6
 const storiesA = [
   // 정해진 달 · 초5
   {
@@ -203,7 +205,8 @@ const storiesA = [
   },
   {
     id: 'a-open',
-    at: '초5-5',
+    // 5월에는 a-hand 와 겹쳐 밀리는 집이 많다. 그런 집은 가을 공개수업에서 겪는다.
+    at: ['초5-5', '초5-10'],
     if: (s) => !on(s, 'separate'),
     topic: '학교',
     place: 'classroom',
@@ -2734,7 +2737,7 @@ const storiesA = [
     id: 'a-braces',
     from: '초5-6',
     to: '초6-2',
-    weight: 0.6,
+    weight: 1.6,
     topic: '몸',
     place: 'clinic',
     tag: '치과',
@@ -2750,6 +2753,7 @@ const storiesA = [
         mark: '묻기',
         need: '현금>=300',
         fx: '현금-280 신뢰+7 의욕+3',
+        flag: 'braces',
         place: 'living',
         tone: 'listen',
         then: '“나 사진 찍을 때 입 안 벌려. 몰랐어?” 집에 와서 앨범을 넘겨 봤다. 2학년 때부터 다 입을 꼭 다물고 있었다. 다음 날 첫 번째 치과에 전화했다. {짝}은/는 그날부터 점심을 싸 다닌다.',
@@ -2771,11 +2775,10 @@ const storiesA = [
     ],
   },
   {
+    // 고2까지 이어지는 이야기(a-cat-night, d-cat)라 뽑기에 맡기지 않는다.
     id: 'a-cat',
-    from: '초5-9',
-    to: '초6-10',
-    if: (s) => !on(s, 'cat'),
-    weight: 1.4,
+    at: ['초5-10', '초6-10', '초6-12'],
+    if: (s) => someHomes('a-cat')(s) && !on(s, 'cat'),
     topic: '가족',
     place: 'living',
     who: 'family',
@@ -3718,6 +3721,7 @@ const storiesA = [
   {
     id: 'a-teacher-call',
     at: ['초5-10', '초6-12'],
+    if: someHomes('a-teacher-call'),
     topic: '학교',
     place: 'office',
     who: 'meOnly',
@@ -3814,6 +3818,7 @@ const storiesA = [
   {
     id: 'a-search',
     at: ['초5-1', '초6-6', '초6-8'],
+    if: someHomes('a-search'),
     topic: '가족',
     place: 'kitchen',
     who: 'meOnly',
@@ -4696,7 +4701,7 @@ const storiesA = [
   {
     id: 'a-swim',
     at: ['초5-9', '초6-6'],
-    if: (s) => s.area !== 5 && !has(s, 'hobby:3') && !on(s, 'separate'),
+    if: (s) => someHomes('a-swim')(s) && s.area !== 5 && !has(s, 'hobby:3') && !on(s, 'separate'),
     topic: '놀이',
     place: 'street',
     tag: '체육센터 앞',
@@ -4798,7 +4803,7 @@ const storiesA = [
   {
     id: 'a-replay',
     at: ['초5-12', '초6-4'],
-    if: (s) => has(s, 'academy'),
+    if: (s) => someHomes('a-replay')(s) && has(s, 'academy'),
     topic: '폰',
     place: 'screen',
     who: 'child',

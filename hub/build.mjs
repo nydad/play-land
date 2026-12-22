@@ -3,7 +3,13 @@
 // Usage (from hub/): npm run site   |   npm run app
 //   Needs each game's packages first (npm ci in ../acorn-guard, ../tuna-land and ../ghost-slugger).
 //   PLAY_LAND_APK_DIR=<folder>  takes the APK files from there instead of hub/apk/ (neither is committed).
-//   PLAY_LAND_KEEP=<folder>     live games from origin/gh-pages with their versions and cards intact.
+//   PLAY_LAND_KEEP=<folder>     a copy of the live site (deploy-pages.sh --web-only and --k-ipsi extract origin/gh-pages there).
+//                               Site build only: every game but the one being deployed (PLAY_LAND_GAME) is taken from it as it
+//                               is, not rebuilt: its folder, its version (from that copy's sw.js first line) and its hub card
+//                               (from that copy's index.html). So a deploy never rolls back a game deployed from elsewhere.
+//                               A live game this branch does not know yet (its sw.js names it, hub/ here does not) is kept
+//                               too, and then the live hub is the newer one: its page, style, script, manifest and icons
+//                               are used, with only the deployed game's card from here.
 //   PLAY_LAND_GAME=<folder>     game to rebuild in that mode (ghost-slugger by default, or k-ipsi).
 //
 // site-dist/
@@ -76,13 +82,22 @@ if (KEEP && !SITE_ONLY.includes(BUILT_WHEN_KEPT[0])) fail('PLAY_LAND_GAME must b
 const kept = KEEP ? GAMES.filter(game => !BUILT_WHEN_KEPT.includes(game)) : [];
 const keptHeader = KEEP ? read(path.join(KEEP, 'sw.js')).split('\n')[0] : '';
 const keptIndex = KEEP ? read(path.join(KEEP, 'index.html')) : '';
+// Live games this branch has no folder for, in the live order.
+const extra = [...keptHeader.matchAll(/ · ([a-z][a-z0-9-]*) [0-9]+\.[^ ]*(?= )/g)].map(m => m[1])
+  .filter(game => !GAMES.includes(game));
+const SHOWN = [...GAMES, ...extra];
+// Where the hub's own files come from.
+const hubFrom = extra.length ? KEEP : hub;
+// A game renamed since the live hub was built: the live page and manifest still say its old name.
+const RENAMED = { 'k-ipsi': ['K-입시', '학부모 1회차'] };
+const renamed = text => BUILT_WHEN_KEPT.reduce((all, game) => RENAMED[game] ? all.replaceAll(...RENAMED[game]) : all, text);
 const cardOf = (html, game) => html.match(new RegExp(`\\n *<li class="game ${game}">[\\s\\S]*?</li>`, 'g')) || [];
 
 // 1. The games, each with its own Vite (npx vite build) or its own build script, and the site flag.
 const versions = {};
-for (const game of GAMES) {
+for (const game of SHOWN) {
   const dir = path.join(root, game);
-  if (kept.includes(game)) {
+  if (kept.includes(game) || extra.includes(game)) {
     // Live as it is: its page already links the hub's manifest.
     if (!existsSync(path.join(KEEP, game, 'index.html'))) fail(`PLAY_LAND_KEEP: no ${game}/index.html in ${KEEP}`);
     versions[game] = keptHeader.match(new RegExp(` · ${game} ([0-9][^ ]*) `))?.[1];
@@ -146,6 +161,23 @@ let index = read(path.join(hub, 'index.html')).replace(/\{\{(\w+)\}\}/g, (match,
   if (!(name in tokens)) fail(`index.html: unknown {{${name}}}`);
   return tokens[name];
 });
+if (extra.length) {
+  // The live hub, back to its unversioned links, with this build's 고스트 슬러거 card.
+  let live = keptIndex;
+  for (const name of VERSIONED) {
+    const found = live.match(new RegExp(`"\\./${name.replace('.', '\\.')}\\?v=[0-9a-f]{12}"`, 'g')) || [];
+    if (found.length !== 1) fail(`PLAY_LAND_KEEP: expected one versioned ${name} in the live hub, found ${found.length}`);
+    live = live.replace(found[0], `"./${name}"`);
+  }
+  for (const game of BUILT_WHEN_KEPT) {
+    const [mine, old] = [cardOf(index, game), cardOf(live, game)];
+    if (mine.length !== 1 || old.length !== 1) fail(`PLAY_LAND_KEEP: expected one ${game} card here and live, found ${mine.length} and ${old.length}`);
+    live = live.replace(old[0], () => mine[0]);
+  }
+  for (const game of extra) if (cardOf(live, game).length !== 1) fail(`PLAY_LAND_KEEP: the live hub has no single ${game} card`);
+  index = renamed(live);
+  console.log(`\n▶ hub: the live page and style, which also hold ${extra.join(', ')}`);
+}
 // Kept games keep the card the live hub shows for them.
 for (const game of kept) {
   const [mine, live] = [cardOf(index, game), cardOf(keptIndex, game)];
@@ -165,13 +197,16 @@ if (APP) {
 // './hub.css' → './hub.css?v=<hash>' on the page and in the worker's list (the app has neither cache).
 const versioned = {};
 if (!APP) for (const name of VERSIONED) {
-  versioned[name] = `${name}?v=${hashOf(readFileSync(path.join(hub, name)))}`;
+  versioned[name] = `${name}?v=${hashOf(readFileSync(path.join(hubFrom, name)))}`;
   index = swap(index, `"./${name}"`, `"./${versioned[name]}"`, 1);
 }
 writeFileSync(path.join(out, 'index.html'), index);
-for (const name of HUB_FILES) copyFileSync(path.join(hub, name), path.join(out, name));
+for (const name of HUB_FILES) {
+  if (extra.length && name === 'manifest.webmanifest') writeFileSync(path.join(out, name), renamed(read(path.join(hubFrom, name))));
+  else copyFileSync(path.join(hubFrom, name), path.join(out, name));
+}
 const hubVersion = versionOf(hub);
-const built = `play land ${hubVersion}, ${GAMES.map(game => `${game} ${versions[game]}`).join(', ')}`;
+const built = `play land ${hubVersion}, ${SHOWN.map(game => `${game} ${versions[game]}`).join(', ')}`;
 
 if (APP) {
   const files = filesUnder(out);
@@ -194,9 +229,9 @@ if (APP) {
   const sw = read(path.join(hub, 'sw.js'));
   if (!/^const PRECACHE = .*;$/m.test(sw)) fail('sw.js: no PRECACHE line');
   writeFileSync(path.join(out, 'sw.js'),
-    `// play land ${hubVersion} · ${GAMES.map(game => `${game} ${versions[game]}`).join(' · ')} · build ${build} (hub/build.mjs)\n`
+    `// play land ${hubVersion} · ${SHOWN.map(game => `${game} ${versions[game]}`).join(' · ')} · build ${build} (hub/build.mjs)\n`
     + sw.replace(/^const PRECACHE = .*;$/m, () => `const PRECACHE = ${JSON.stringify(precache)};`));
 
   const bytes = files.reduce((sum, file) => sum + statSync(path.join(out, file)).size, 0);
-  console.log(`\n✓ site-dist/: ${built}${kept.length ? ` (kept live: ${kept.join(', ')})` : ''}\n  precache ${precache.length} files, ${mb(bytes)}, build ${build}; APK ${apks.length ? apks.join(', ') : 'none'}`);
+  console.log(`\n✓ site-dist/: ${built}${kept.length ? ` (kept live: ${[...kept, ...extra].join(', ')})` : ''}\n  precache ${precache.length} files, ${mb(bytes)}, build ${build}; APK ${apks.length ? apks.join(', ') : 'none'}`);
 }

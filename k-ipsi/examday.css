@@ -261,7 +261,7 @@
 }
 
 /* 점수 나온 날: 식탁에 엎어 둔 시험지 다섯 장 */
-#caption:has(> .ed-table) {
+#book[data-view='story'] #caption:has(> .ed-table.ed-table) {
   padding-top: 0;
 }
 .ed-table {
@@ -274,7 +274,6 @@
     linear-gradient(#e0a368, #e0a368) 0 0 / 100% 3px no-repeat,
     linear-gradient(#6b3f2c, #6b3f2c) 0 100% / 100% 4px no-repeat,
     repeating-linear-gradient(#a8683f 0 17px, #9c5d37 17px 19px, #ad6d43 19px 31px, #94572f 31px 33px);
-  transition: height 0.3s;
 }
 .ed-papers {
   position: absolute;
@@ -595,6 +594,7 @@
   }
   .low .ed-table {
     height: 128px;
+    margin-inline: -16px;
   }
   .low .ed-table.all {
     height: 88px;
@@ -634,7 +634,7 @@
   }
   .ed-table {
     height: 124px;
-    margin-inline: -16px;
+    margin-inline: -13px;
   }
   .ed-table.all {
     height: 84px;

@@ -290,7 +290,8 @@ const {
     write(
       `<div class="yr-leave"><div class="yr-ticket"><i class="yr-magnet"></i>${pic(summerPlace(i))}` +
         `<b>${title}</b><small>${grades[year(s)]} 여름</small><em>방학<br>시작</em></div>` +
-        `<div class="yr-bye"><div class="yr-said">${face('child', look.face === 'sleepy' ? 'sulky' : 'giggle', narrow() ? 56 : 72)}` +
+        '<div class="yr-bye"><div class="yr-said">' +
+        face('child', look.face === 'sleepy' ? 'sulky' : 'giggle', narrow() ? 56 : 72) +
         `<q>“${tell(s, lines[Math.min(lines.length - 1, Math.max(level(), sofar ? 1 : 0))])}”</q></div>` +
         `<p>방학 동안 이렇게 달라져요</p>${movedRow(moved)}` +
         `${btn(answer, () => done(), 'yr-go')}</div></div>`,
@@ -306,7 +307,8 @@ const {
       lines = aftermath[r.i] || [''],
       // 같은 여름을 두 번 보내도 뒷이야기는 다르다.
       nth =
-        level() + pastSummers().filter((h) => h.kind === r.i && h.turn < s.turn - 1 && stage(h) === stage(s)).length
+        level() +
+        pastSummers().filter((h) => h.kind === r.i && h.turn < s.turn - 1 && stage(h) === stage(s)).length
     enter('photo', {
       place: summerPlace(r.i),
       who: look.who || 'child',
@@ -3255,6 +3257,7 @@ const {
       fund = cost('대학 통장에 넣기'),
       // ‘설날 세뱃돈과 차례상’은 칸이 좁아 ‘설날’만 적는다.
       extraBill = only ? [only[0].split(/과 |와 | 세뱃| 차례/)[0], only[1]] : ['', 0]
+    const rest = m.spent - rent - living - lesson - fees - debt - fund - extraBill[1]
     const parts = [
       ['월세', rent],
       // 생활비는 동네를 고를 때 본 그 숫자다. 취미와 차비를 섞으면 첫 달부터 다른 돈이 된다.
@@ -3262,7 +3265,7 @@ const {
       ['학원비', lesson],
       ['등록금', fees],
       // 칸이 여덟이면 긴 이름이 한 줄에 못 선다.
-      [fees && debt && fund ? '그 밖에' : '취미와 차비', m.spent - rent - living - lesson - fees - debt - fund - extraBill[1]],
+      [fees && debt && fund ? '그 밖에' : '취미와 차비', rest],
       ['대학 통장', fund],
       ['빚 갚기', debt],
       extraBill,
@@ -3303,7 +3306,8 @@ const {
       `<div class="yr-slip yr-exam"><h3>${slip.name || '성적표'}</h3>` +
       (slip.mean == null
         ? ''
-        : `<p class="yr-mean"><i>평균</i> <b>${Math.round(slip.mean)}</b><span>${mark(gap, rows.length)}${than}</span></p>`) +
+        : `<p class="yr-mean"><i>평균</i> <b>${Math.round(slip.mean)}</b>` +
+          `<span>${mark(gap, rows.length)}${than}</span></p>`) +
       (seal ? `<i class="yr-ink"${gap < 0 || slip.mean < 50 ? ' data-low' : ''}>${seal}</i>` : '') +
       `<ul>${rows
         .map((r, i) => {

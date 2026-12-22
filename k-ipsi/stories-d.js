@@ -4,8 +4,10 @@ const storiesD = (() => {
   // {짝}이 집에 있어야 말이 되는 이야기가 많다. 따로 지내는 동안에는 이런 이야기가 오지 않는다.
   const together = (s) => !on(s, 'separate')
   const warm = (s) => together(s) && s.부부 >= 40
+  // 헤어지자는 말이 나올 만큼 틀어진 집. 서먹한 정도로는 그 말까지 가지 않는다.
+  const broken = (s) => together(s) && s.부부 < 18
   // 한 달에 하나만 와야 하는 이야기들. [id, 뽑힐 무게, 올 수 있는 집]
-  // 10월에 부부 사이가 틀어진 집(부부 40 미만)에는 이 표의 이야기 대신 d-until 이 온다.
+  // 10월에 부부 사이가 틀어진 집(broken)에는 이 표의 이야기 대신 d-until 이 온다.
   const turns = {
     '1월': [
       ['d-lasttrip', 2, together],
@@ -39,10 +41,10 @@ const storiesD = (() => {
     ],
     '10월': [
       ['d-chicken-car', 3, warm],
-      ['d-goodnight', 2, warm],
+      ['d-goodnight', 2, (s) => together(s) && !broken(s)],
       ['d-banner', 2, warm],
-      ['d-clock', 1, warm],
-      ['d-bucket', 2, (s) => warm(s) || !together(s)],
+      ['d-clock', 1, (s) => together(s) && !broken(s)],
+      ['d-bucket', 2, (s) => !broken(s)],
     ],
   }
   // 이번 달이 이 이야기 차례인가. 앞서 키운 아이가 겪은 이야기는 빼고, 다 겪었으면 처음부터 다시 고른다.
@@ -1830,7 +1832,7 @@ const storiesD = (() => {
       id: 'd-until',
       at: '고3-10',
       week: 2,
-      if: (s) => s.부부 < 40 && together(s),
+      if: broken,
       topic: '부부',
       place: 'kitchenNight',
       who: 'family',
@@ -2470,7 +2472,8 @@ const storiesD = (() => {
     },
     {
       id: 'd-trip',
-      at: '고2-4',
+      // 4월은 시험과 발표로 차 있어서 못 겪는 집은 5월에 간다.
+      at: ['고2-4', '고2-5'],
       week: 1,
       topic: '돈',
       place: 'living',
@@ -2582,8 +2585,8 @@ const storiesD = (() => {
       topic: '사랑',
       place: 'carsNight',
       tag: '비 오는 학교 앞',
-      who: 'me',
-      face: 'startled',
+      who: 'crush',
+      face: 'shy',
       tone: 'awkward',
       alarm: 'talk',
       photo: true,

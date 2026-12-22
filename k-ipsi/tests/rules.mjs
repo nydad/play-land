@@ -1025,6 +1025,74 @@ test('대학 통장: 다달이 들어가고, 모자란 달은 거르고, 졸업�
   const rows = e.fundRows(s)
   assert.equal(rows.at(-1).have, 0, '통장에 찍힌 마지막 줄이 남은 돈과 같다')
 })
+// ── 시험날 ──
+// 시험 전날 밤과 점수 나온 날. 점수는 한 번만 매기고, 약속은 한 번만 갚는다.
+test('시험날: 학년의 첫 시험과 약속이 걸린 시험은 멈추고, 시험이 없는 달과 재수하는 해에는 안 멈춘다', () => {
+  const s = e.makeFamily({}, 3),
+    list = []
+  for (s.turn = e.START; s.turn < 132; s.turn++) if (e.examPlanned(s)) list.push(s.turn)
+  same(list, [55, 61, 73, 85, 97, 109])
+  s.turn = 64
+  s.bet = { sub: 1, goal: 70, turn: 64, name: e.examName(s) }
+  assert(e.examPlanned(s), '약속이 걸린 시험')
+  s.turn = 63
+  s.bet.turn = 63
+  assert(!e.examPlanned(s), '시험이 없는 달에는 약속이 있어도 안 멈춘다')
+})
+test('시험날: 전날 밤에 고른 몫은 그 시험에 한 번만 들어간다', () => {
+  for (const pick of ['study', 'sleep', 'fruit']) {
+    const s = at(85, 5),
+      plain = copy(s)
+    s.queue = [{ kind: 'eve', week: 0 }]
+    for (let i = 0; i < 3; i++) e.autoExamDay(s, s.queue[0], { exam: () => pick })
+    assert.equal(s.eve.pick, pick)
+    const [now, was] = [s, plain].map((z) => e.sitExam(z, e.examName(z)).rows.map((r) => r.score))
+    const up = now.map((n, k) => n - was[k])
+    if (pick === 'study') assert(up[s.eve.sub] >= 0 && up[s.eve.sub] <= 5, '같이 본 과목 ' + up)
+    if (pick === 'sleep') assert(up.every((n) => n >= -1 && n <= 7), '푹 잔 날 ' + up)
+    const score = JSON.stringify(s.marksLog)
+    e.sitExam(s, e.examName(s))
+    assert.equal(JSON.stringify(s.marksLog), score, '다시 매겨도 그대로다')
+  }
+})
+test('시험날: 점수 나온 날은 다시 열려도 한 번만 셈하고, 약속은 한 줄로 갚는다', () => {
+  for (const [goal, won] of [[5, true], [100, false]]) {
+    const s = at(85, 9)
+    s.week = e.examWeek(s)
+    s.queue = []
+    s.bet = { sub: 1, goal, turn: 85, name: e.examName(s) }
+    e.weekTick(s)
+    const item = s.queue.find((q) => q.kind === 'marks')
+    assert(item, '약속이 걸린 시험은 점수 나온 날 멈춘다')
+    e.autoExamDay(s, item, { exam: (z, when, keys) => keys[1] })
+    const once = JSON.stringify(s)
+    e.autoExamDay(s, JSON.parse(JSON.stringify(item)), { exam: (z, when, keys) => keys[0] })
+    assert.equal(JSON.stringify(s), once, '다시 불러도 그대로다')
+    same(s.betLog.filter((r) => r.turn === 85).map((r) => r.won), [won])
+    assert(!s.bet, '갚은 약속은 뗀다')
+    assert.equal(s.flags.childPicks, won ? 87 : undefined, '이기면 다음 계절 한 칸은 아이가 정한다')
+  }
+})
+test('시험날: 봐주기는 두 번까지 싸고, 그다음부터 꾸준함이 깎인다', () => {
+  const s = at(85, 9),
+    lost = []
+  for (let i = 0; i < 4; i++) {
+    const rows = e.skills.slice(0, 5).map((sub) => ({ sub, score: 50, diff: 0, avg: 60 })),
+      slip = { name: '시험', turn: 85 + i, rows, mean: 50, avg: 60, diff: 0, bet: { sub: 1, goal: 60 } },
+      was = s.성실
+    e.autoExamDay(s, { kind: 'marks', slip }, { exam: () => 'forgive' })
+    lost.push(e.round(s.성실 - was))
+  }
+  same(lost, [0, 0, -4, -4])
+})
+test('시험날: 한 판에 멈추는 시험은 여섯 번이 넘고 열다섯 번을 넘지 않는다', () => {
+  for (const seed of [11, 14, 17]) {
+    const s = e.startFamily({}, seed)
+    e.fastForward(s, 119)
+    const stops = s.marksLog.filter((r) => r.stop).length
+    assert(stops >= 6 && stops <= 15, `${stops}번`)
+  }
+})
 test('저장했다가 다시 열어도 앞날이 같다', () => {
   for (const turn of [24, 47, 83, 113, 118]) {
     const s = e.fastForward(e.startFamily({ name: '솔' }, 77), turn),

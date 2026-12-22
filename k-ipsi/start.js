@@ -1885,11 +1885,20 @@ const { home, prologue, help, careerStep } = (() => {
     return z
   }
   const pastName = (r) => tell(recordFamily(r), '{아이}')
+  const gainNames = {
+    ...{ 다른신뢰: '사이', 신뢰: '사이', 부부: '사이', 현금: '', 정보: '입시 정보' },
+    ...{ 예민: '짜증', 피로: '피곤함', 열정: '의욕', 자율: '스스로 하기' },
+  }
   const gainOf = (z, [k, n]) => {
-    const who = { 다른신뢰: `${z.name}<u>♥</u>${tell(z, '{짝}')}`, 신뢰: `${z.name}<u>♥</u>나`, 부부: '우리 부부', 현금: '통장' }[k]
-    const what = { 다른신뢰: '사이', 신뢰: '사이', 부부: '사이', 현금: '', 정보: '입시 정보', 예민: '짜증', 피로: '피곤함', 열정: '의욕', 자율: '스스로 하기' }[k] ?? k
-    const mine = ['정보', '체력', '예민'].includes(k)
-    return `<i>${who || (mine ? '나' : z.name)}</i>${what} <b>${n > 0 ? '+' : '−'}${Math.abs(n)}${k === '현금' ? '만' : ''}</b>`
+    const who = {
+      다른신뢰: `${z.name}<u>♥</u>${tell(z, '{짝}')}`,
+      신뢰: `${z.name}<u>♥</u>나`,
+      부부: '우리 부부',
+      현금: '통장',
+    }[k]
+    const mine = ['정보', '체력', '예민'].includes(k),
+      by = `${n > 0 ? '+' : '−'}${Math.abs(n)}${k === '현금' ? '만' : ''}`
+    return `<i>${who || (mine ? '나' : z.name)}</i>${gainNames[k] ?? k} <b>${by}</b>`
   }
   // 넷째 걸음. 식탁에 지난번 증명서를 펴 놓고, 할 줄 아는 일 셋 가운데 하나에 도장을 찍는다.
   function stepCareer(go = begin, back) {

@@ -55,8 +55,16 @@ function fundMoved(s, moved, why) {
   if (n && s.fund) fundBook(s, n, why, n < 0 ? 'out' : 'back')
 }
 const fundLines = {
-  at100: ['bank', 'couple', '대학 통장이 100만 원을 넘었다. {짝}이/가 화면을 찍어서 나한테 보냈다. 같은 식탁에 앉아 있었다.'],
-  at300: ['kitchenNight', 'me', '대학 통장이 300만 원을 넘었다. 은행 앱이 축하한다면서 적금을 하나 더 들라고 했다.'],
+  at100: [
+    'bank',
+    'couple',
+    '대학 통장이 100만 원을 넘었다. {짝}이/가 화면을 찍어서 나한테 보냈다. 같은 식탁에 앉아 있었다.',
+  ],
+  at300: [
+    'kitchenNight',
+    'me',
+    '대학 통장이 300만 원을 넘었다. 은행 앱이 축하한다면서 적금을 하나 더 들라고 했다.',
+  ],
   at500: [
     'dinner',
     'family',
@@ -67,7 +75,11 @@ const fundLines = {
     'couple',
     '대학 통장이 천만 원을 넘었다. {짝}이/가 케이크를 사 왔다. 케이크 값은 어디서 났냐고 물으니 대답을 안 한다.',
   ],
-  at1500: ['kitchenNight', 'couple', '대학 통장이 1,500만 원을 넘었다. {짝}과/와 악수를 했다. 월급날에도 안 하던 악수다.'],
+  at1500: [
+    'kitchenNight',
+    'couple',
+    '대학 통장이 1,500만 원을 넘었다. {짝}과/와 악수를 했다. 월급날에도 안 하던 악수다.',
+  ],
   at2000: [
     'kitchenNight',
     'couple',
@@ -83,13 +95,21 @@ const fundLines = {
     'meOnly',
     '월급날 대학 통장으로 갈 돈이 모자랐다. 문자가 왔다. ‘보내는 분: 나. 받는 분: 나. 잔액이 부족합니다.’',
   ],
-  miss3: ['kitchenNight', 'meOnly', '대학 통장에 석 달째 못 넣었다. 은행 앱을 열었더니 ‘오랜만이에요!’ 하고 반겨 준다.'],
+  miss3: [
+    'kitchenNight',
+    'meOnly',
+    '대학 통장에 석 달째 못 넣었다. 은행 앱을 열었더니 ‘오랜만이에요!’ 하고 반겨 준다.',
+  ],
   gift: [
     'living',
     'child',
     '{아이}이/가 세뱃돈 봉투에서 10만 원을 세어 대학 통장에 넣으라고 줬다. “반만이야. 반은 지금이 더 급해.”',
   ],
-  lump: ['kitchenNight', 'couple', '남은 돈을 대학 통장으로 옮겼다. {짝}이/가 “잘했어” 하고는 방금 담은 장바구니를 비웠다.'],
+  lump: [
+    'kitchenNight',
+    'couple',
+    '남은 돈을 대학 통장으로 옮겼다. {짝}이/가 “잘했어” 하고는 방금 담은 장바구니를 비웠다.',
+  ],
   dip: [
     'kitchenNight',
     'meOnly',
@@ -103,7 +123,11 @@ function fundLine(s) {
   const key = s.fund.say
   s.fund.say = ''
   // 같은 줄은 한 번만. 못 넣은 달은 한 해쯤 지나면 다시 말한다.
-  if (s.fund.told[key] != null && s.turn - s.fund.told[key] < (/^at/.test(key) ? 999 : key === 'gift' ? 30 : 14)) return null
+  if (
+    s.fund.told[key] != null &&
+    s.turn - s.fund.told[key] < (/^at/.test(key) ? 999 : key === 'gift' ? 30 : 14)
+  )
+    return null
   s.fund.told[key] = s.turn
   const [place, who, text] = row
   return {
@@ -164,7 +188,9 @@ function fundEnding(s) {
   const f = s.fund?.closed
   if (!f || !f.had) return ''
   if (!f.need)
-    return f.had >= 100 ? `대학 통장에는 ${fundMan(f.had)} 원이 그대로 있다. 어디에 쓸지는 {아이}이/가 정하기로 했다.` : ''
+    return f.had >= 100
+      ? `대학 통장에는 ${fundMan(f.had)} 원이 그대로 있다. 어디에 쓸지는 {아이}이/가 정하기로 했다.`
+      : ''
   if (f.loan) return '대학 통장을 다 털고도 모자랐다.'
   const reach = fundReach(f.left)
   return reach
@@ -482,7 +508,7 @@ const storiesFund = [
         fx: '스트레스-3 체력-4',
         who: 'couple',
         tone: 'tired',
-        then: '{아이}이/가 자러 간 뒤에 {짝}과/와 통장을 다시 폈다. 못 넣은 달이 눈에 먼저 들어왔다. {짝}이/가 말했다. “그달에 {아이} 이 교정했잖아.” 안 했다. 둘 다 이유를 모른다.',
+        then: '{아이}이/가 자러 간 뒤에 {짝}과/와 통장을 다시 폈다. 몇 번을 더해도 찍힌 그대로였다. {짝}이/가 통장을 거꾸로 들고 흔들었다. 아무것도 안 떨어졌다. 둘이 조금 웃고 불을 껐다.',
       },
       {
         say: '이번 달부터 술과 배달을 끊고 더 넣는다',
@@ -545,7 +571,9 @@ function fundBar(have) {
     `<div class="fd-bar" role="img" aria-label="등록금 ${fundReach(have)?.[1] || '첫 학기'} 치${fundReach(have) ? '가 모였다' : '까지 아직'}">` +
     `<i style="width:${at(have)}%"></i>` +
     fundGoals
-      .map(([v, name]) => `<span class="${have >= v ? 'on' : ''}" style="left:${at(v)}%"><b>${name}</b></span>`)
+      .map(
+        ([v, name]) => `<span class="${have >= v ? 'on' : ''}" style="left:${at(v)}%"><b>${name}</b></span>`,
+      )
       .join('') +
     '</div>'
   )
@@ -629,7 +657,13 @@ function fundView() {
     sfx(paid.loan ? 'bad' : 'stamp')
     const text = tell(s, fundLast(s, c, paid))
     $('caption').querySelector('.fl-text').textContent = text
-    setScene(s, { place: 'bank', who: 'family', face: paid.loan ? 'quiet' : 'home', tone: paid.loan ? 'awkward' : 'smile', text })
+    setScene(s, {
+      place: 'bank',
+      who: 'family',
+      face: paid.loan ? 'quiet' : 'home',
+      tone: paid.loan ? 'awkward' : 'smile',
+      text,
+    })
     note(s, '통장 정리', text, 'bank', true)
     paid.seen = true
     save()
@@ -662,8 +696,8 @@ function fundLast(s, c, paid) {
     return `${place}을 내고 나니 대학 통장에 0원이 찍혔다. 모자란 ${fundMan(paid.cash)} 원은 살림 통장에서 보탰다. 맨 앞 장에도 0원이라고 찍혀 있었다. {짝}이/가 두 장을 번갈아 넘겨 봤다.`
   const reach = fundReach(paid.left),
     asked = s.fund.book.some((r) => r.kind === 'miss')
-      ? '“여기 못 넣은 달은 왜 그랬어?” 그냥 바빴다고 했다.'
-      : '“한 달도 안 빠졌네?” {짝}과/와 나는 자동이체라고 했다.'
+      ? '“이때는 왜 몇 달 동안 돈을 안 넣었어?” 그때 우리 집에 돈이 없었다고 말해 줬다.'
+      : '“매달 하루도 안 늦고 넣었네?” 자동이체라서 그렇다고 {짝}이/가 바로 말했다.'
   return reach
     ? `${place}을 내고도 ${fundMan(paid.left)} 원이 남았다. ${reach[1]} 등록금이 더 있는 셈이다. {아이}이/가 통장을 받아 들고 물었다. ${asked}`
     : `${place}을 대학 통장에서 냈다. ${fundMan(paid.left)} 원이 남았다. {짝}이/가 기계에서 나온 통장을 후 불었다. 잉크가 마를 때까지 셋이 서 있었다.`

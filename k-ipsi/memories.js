@@ -190,7 +190,13 @@ const {
       const missed = onceDirs.find((d) => d.key === key)?.missed,
         text = typeof missed === 'function' ? missed({ ...s, turn }) : missed
       return text
-        ? [{ grade: Math.floor(turn / 12), when: `${grades[Math.floor(turn / 12)]} ${seasons[seasonOf({ turn })]}`, text: tell(s, text) }]
+        ? [
+            {
+              grade: Math.floor(turn / 12),
+              when: `${grades[Math.floor(turn / 12)]} ${seasons[seasonOf({ turn })]}`,
+              text: tell(s, text),
+            },
+          ]
         : []
     })
   }

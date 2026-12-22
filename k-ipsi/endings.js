@@ -266,9 +266,9 @@ const {
       (m.bond - 60) * 0.14 +
       (home.heard - 0.4) * 6 -
       Math.max(0, m.stress - 44) * 0.22
-    // 한 번 나갔다 돌아온 집은 같이 산다. 가방을 두 번 쌌고 끝까지 차갑던 집만 그 뒤에 따로 산다.
+    // 한 번 나갔다 돌아온 집은 대개 같이 산다. 끝까지 말을 안 한 집만 그 뒤에 따로 산다.
     const left = s.count?.['h-separate'] || 0
-    if (home.apart || (left >= 2 && m.bond < 26 && m.self >= 42)) return 'twohomes'
+    if (home.apart || (left && m.bond < (left > 1 ? 26 : 21) && m.self >= 42)) return 'twohomes'
     // 나와는 멀어도 짝과 가까우면 아이는 짝에게 전화한다. 공부로 밀어붙이느라 멀어진 집은 다르다.
     // 아직 말은 하는 사이면 성적 말고 할 얘기를 다시 찾고, 그것도 안 되면 합격 소식이나 반찬통만 오간다.
     if (gap > 16 && m.partner >= 56) {
@@ -2213,7 +2213,7 @@ const {
 
   // 냉장고 사진을 고르던 날, 아이가 속으로 고른 사진이 따로 있었는지에 따라 할 말이 달라진다.
   function photoTalk(s, sad) {
-    const kept = s.keepsakes.filter((r) => r.title && r.grade < 9)
+    const kept = s.keepsakes.map(photoRecord).filter((r) => r.title && r.grade < 9)
     const kinds = [
       [
         kept.filter((r) => r.left && !dull(r.left)),
@@ -2247,7 +2247,7 @@ const {
           ]),
       ],
       [
-        kept.filter((r) => photoRecord(r).said),
+        kept.filter((r) => r.said),
         (r) =>
           `${grades[r.grade]} 때 {나}이/가 “${r.said}”라고 했던 거, 나 아직 기억해. 요즘은 {나}이/가 그런 말도 잘 안 해.`,
         (r) =>
@@ -2371,7 +2371,11 @@ const {
       lost = all.filter((r) => !r.won),
       eased = lost.filter((r) => r.forgave).length
     if (!all.length) return ''
-    if (eased) return `약속한 점수 못 넘었을 때 {나}이/가 ${['', '한', '두', '세', '네'][eased] || '몇'} 번 봐줬잖아. 나 다 세고 있었어. 그때 못 한 말 여기에 쓸게. 고마워.`
+    if (eased)
+      return (
+        `약속한 점수 못 넘었을 때 {나}이/가 ${['', '한', '두', '세', '네'][eased] || '몇'} 번 봐줬잖아. ` +
+        '나 다 세고 있었어. 그때 못 한 말 여기에 쓸게. 고마워.'
+      )
     if (lost.length)
       return `${subjectName(lost[0].sub)} ${lost[0].goal}점 못 넘었다고 진짜로 저녁 하나 가져갔잖아. 그날 방에서 {나} 욕했어. 미안.`
     return '시험 점수 걸고 한 약속은 내가 다 이겼어. {나}, 이제 다른 걸로 하나 걸자.'
@@ -3182,7 +3186,9 @@ const {
             `<section><h3>${grades[grade]}</h3>` +
             (kept?.title ? `${photoWithUs(kept, z)}<b>${kept.title}</b>` : '') +
             (kept?.line ? `<p>${kept.line}</p>` : '') +
-            (skipped(grade) ? `<p class="skipped"><small>${skipped(grade).when}, 안 한 것</small>${skipped(grade).text}</p>` : '') +
+            (skipped(grade)
+              ? `<p class="skipped"><small>${skipped(grade).when}, 안 한 것</small>${skipped(grade).text}</p>`
+              : '') +
             (word ? `<p class="mine"><small>${tell(z, '{나}')}, ${word[1]}</small>“${word[2]}”</p>` : '') +
             (gate?.grade === grade
               ? `<p class="mine"><small>${tell(z, '{나}')}, 수능 날 교문 앞</small>${gate.word}<br>${gate.end}</p>`

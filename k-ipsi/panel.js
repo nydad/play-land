@@ -1240,12 +1240,13 @@ const {
   // 휴대폰에서 접혀 있는 한 줄. 펼친 판처럼 아이가 가운데고 내가 왼쪽, 짝이 오른쪽이다.
   function strip(s) {
     const v = seenValue(s, '현금'),
+      kid = s.name.length > 2 ? '아이' : s.name,
       both = (key, name) => `<span class="fp-both">${heart(s, key)}<i>${name}</i></span>`
     return (
       '<button type="button" class="fp-strip" data-fp="fold" ' +
       'aria-expanded="false" aria-controls="fp-full" aria-label="가족 판 펼치기">' +
-      `<span class="fp-chain">${mini(s, 'me', 44)}${both('신뢰', '나와')}` +
-      `${mini(s, 'child', 44)}${both('다른신뢰', tell(s, '{짝}과/와'))}` +
+      `<span class="fp-chain">${mini(s, 'me', 44)}${both('신뢰', '나·' + kid)}` +
+      `${mini(s, 'child', 44)}${both('다른신뢰', kid + '·' + tell(s, '{짝}'))}` +
       `${mini(s, 'partner', 44)}${both('부부', '부부')}</span>` +
       `<span class="fp-purse" data-k="현금" data-lv="${state('현금', v)}"><i>통장</i>` +
       `<b class="fp-n" data-cash style="--len:${man(v).length}">${man(v)}</b><em></em></span>` +

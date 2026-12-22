@@ -205,11 +205,6 @@
   .snapCard em {
     -webkit-line-clamp: 2;
   }
-  .snap.big.drop {
-    max-width: 232px;
-    margin: 16px auto 10px;
-    padding: 9px 9px 10px;
-  }
 }
 /* 휴대폰은 움직이는 동안 삐져나온 폭만큼 화면 전체를 줄여 버린다. 종이 밖으로 나간 부분은 잘라 낸다. */
 #paper:has(.snap.drop),
@@ -1903,6 +1898,18 @@ button.jumpCard {
 .low .snap.big {
   max-width: 318px;
   margin-bottom: 12px;
+}
+/* 냉장고에 막 붙인 사진은 글을 옆에 둔다. 글이 다섯 줄이어도 문 닫는 버튼이 화면 안에 있다. */
+@media (min-width: 811px) and (max-height: 740px) {
+  .low .snap.big.drop {
+    display: grid;
+    grid-template-columns: 236px minmax(0, 1fr);
+    gap: 14px;
+    align-items: center;
+    max-width: 520px;
+    margin: 16px auto 12px;
+    padding: 10px 14px 10px 10px;
+  }
 }
 .low .finDots {
   margin-bottom: 10px;

@@ -1,4 +1,4 @@
-// play land 4.0.0 · acorn-guard 4.0.0 · tuna-land 4.1.0 · ghost-slugger 7.0.0 · k-ipsi 1.0.1 · boom 1.0.0 · build 0acef94cffa9 (hub/build.mjs)
+// play land 4.0.0 · acorn-guard 4.0.0 · tuna-land 5.0.0 · ghost-slugger 7.0.0 · k-ipsi 1.0.1 · boom 1.0.0 · build e954ff43eb97 (hub/build.mjs)
 // play land: one service worker for the hub and the games (scope ./, the site root).
 // Pages are network first, so a new deploy reaches players at once; offline, after 4 s without an answer, or when
 // the server answers with an error, the last copy opens. The site's other files come from the cache and are

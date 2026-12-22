@@ -232,7 +232,7 @@ export class WhaleDirector {
     return p.x >= B.x0 && p.x <= B.x1 && p.z >= B.z0 && p.z <= B.z1;
   }
 
-  // 첫 고래 문턱: gateStep마디(3단계 둘째 마디 정어리 그물·가두리 1호를 다 산 뒤). 22마디(다리를 산 순간)는 섬이 솟는 연출과 겹쳐 하나 뒤
+  // 첫 고래 문턱: gateStep마디(3단계 둘째 마디 정어리 그물·가두리 1호를 다 산 뒤). 19마디(다리를 산 순간)는 섬이 솟는 연출과 겹쳐 하나 뒤
   gateOpen() {
     return this.game.stepNow() >= W.gateStep;
   }

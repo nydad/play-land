@@ -302,7 +302,7 @@ export function initPlanUI({ getGame, onToggle }) {
     pd.icon.src = iconURL(s.icon);
     pd.icon.className = `pi ${kindOf(s).split(' ').pop()}`;
     pd.name.textContent = s.name;
-    pd.desc.textContent = s.desc;
+    pd.desc.textContent = s.along && s.along.length ? `${s.desc} (같이 와요: ${s.along.join(', ')})` : s.desc;
     let st = '';
     let need = '';
     const price = `$${MONEY.format(s.remaining)}`;

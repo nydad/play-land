@@ -41,22 +41,14 @@ export const ECON_CORE = {
   idle: { capMin: 3, lateCapMin: 5, floor: 2000, awaySec: 90 },
 };
 
-// 해금은 마디 순서로 둔다. config.js가 제 마디 맨 뒤에 끼운다.
-// 나눔 일꾼: 15마디(3번 레이저·강철 작살과 함께), 본 캠프 가운데 자리.
-// 캠프 조 승진은 19마디(크레인·회전 초밥과 함께)에 일꾼 고용 패드 자리에서 뜬다.
-// 시장 조 승진: 22마디(정어리 그물·가두리 1호와 함께). 항구 큰길(3번 더미 → 포장대 쟁반)에서 벗어나게
-// 3번 더미 북쪽과 쟁반 서쪽 끝 사이에 둔다(tests/tree.mjs '항구 큰길 위에 그 뒤 마디의 패드가 없다').
-// 시장 입구 → 초밥 재료 칸 길이 지날 수 있어 길목 패드처럼 0.6초
+// 일손 해금 셋. 저마다 다른 해금에 묶여 같이 온다(in: config.js BUNDLES). pad는 나눔 일꾼이 걸어 나오는 자리다.
+// 나눔 일꾼: 3번 레이저와 함께 · 캠프 조 승진: 항구 크레인과 함께 · 시장 조 승진: 참치 왕국과 함께.
 export const UNLOCKS_CORE6 = [
-  { id: 'hauler', step: 15, name: '나눔 일꾼', desc: '많은 더미에서 모자란 더미로 날라 줘요', cost: 6000, pad: [-3.6, 0.8], requires: ['lineB', 'market'], icon: 'hauler' },
-  { id: 'promo1', step: 19, name: '캠프 조 승진', desc: '비싼 요리 몫부터 챙겨요 · 더 많이 들어요', cost: 15000, pad: [-5.8, 1.1], requires: ['worker1', 'worker2', 'prep'], icon: 'promo1' },
-  // 3단계 해금은 왕국에 기댄다(선행을 거슬러 가면 박람회가 있다: tests/tree.mjs)
-  { id: 'promo2', step: 22, name: '시장 조 승진', desc: '상자를 미리 쌓아 두고 · 배가 더 많이 실어요', cost: 100000, pad: [19.7, -6.9], requires: ['worker3', 'packhand', 'kingdom'], icon: 'promo2', dwell: 0.6 },
+  { id: 'hauler', in: 'lineC', name: '나눔 일꾼', pad: [-3.6, 0.8], requires: ['lineB', 'market'], icon: 'hauler' },
+  { id: 'promo1', in: 'crane', name: '캠프 조 승진', pad: [-5.8, 1.1], requires: ['worker1', 'worker2', 'prep'], icon: 'promo1' },
+  { id: 'promo2', in: 'kingdom', name: '시장 조 승진', pad: [19.7, -6.9], requires: ['worker3', 'packhand', 'kingdom'], icon: 'promo2' },
 ];
 export const CORE6_IDS = new Set(UNLOCKS_CORE6.map((u) => u.id));
-
-// 추천 차례는 이 해금과 그 바로 앞에 권하는 해금을 짝으로 둔다.
-export const RECOMMEND_CORE6 = { hauler: 'lineC', promo1: 'crane', promo2: 'pen' };
 
 // 승진하는 일꾼(crew → 일꾼 이름표 label)과 그 해금
 export const CREWS = {

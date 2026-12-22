@@ -156,6 +156,8 @@ export class Seal {
     this.path = this.trail();
     this.s = 0;
     this.head = this.path[0].a;
+    // 깬 순간에 본 쪽만 본다(플레이어는 곧 발밑을 지나간다). 누워 자던 물범은 그대로 튀어 오른다
+    this.eye = this.back ? this.yaw : this.gaze();
     this.gain = 0;
     this.teach = !g.firsts.has('seal1');
     g.firsts.add('seal1');
@@ -226,10 +228,10 @@ export class Seal {
     const k = Math.min(1, this.t / SEAL.wake);
     const P = this.path;
     if (k < 1) {
-      // 깜짝 놀라 튀어 오르며 플레이어를 보고, 이내 갈 쪽으로 돈다
+      // 깜짝 놀라 튀어 오르고, 이내 갈 쪽으로 돈다
       const top = this.pile.stack.count ? this.top() : DECK_Y;
       this.y += (top - this.y) * Math.min(1, dt * 12);
-      const to = k < 0.6 ? this.gaze() : P[0].a;
+      const to = k < 0.6 ? this.eye : P[0].a;
       this.yaw = turn(this.yaw, to, 1 - Math.exp(-dt * 16));
       return;
     }

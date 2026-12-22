@@ -930,6 +930,33 @@ test('결말 글에는 이름표나 빈 값이 남지 않는다', () => {
   }
 })
 
+test('우리 집 약속: 고르면 냉장고에 붙고, 다달이 값을 하다가 기한이 되면 한 줄을 남기고 떨어진다', () => {
+  const s = e.fastForward(e.startFamily({ name: '솔' }, 11), 40)
+  s.rules = []
+  for (const row of e.homeRules) {
+    const from = e.storyOf(row.id)
+    assert(from?.pick[row.pick], `${row.id} ${row.pick}번 보기가 없다`)
+    const paid = e.readEffects(row.keep)
+    assert(paid.length && paid.every(([k, n]) => k && n), row.id + ' ' + row.keep)
+    assert(row.months >= 2 && row.months <= 12 && row.rule.length <= 24, row.id)
+    for (const text of [row.rule, row.line, row.fade])
+      assert(!/[{}]|[가-힣]\/[가-힣]|undefined/.test(e.tell(s, text)), row.id + ' ' + e.tell(s, text))
+  }
+  const [first, second, third, fourth] = e.homeRules
+  for (const r of [first, second, third, fourth]) e.addRule(s, r.id, r.pick)
+  same(s.rules.map((r) => r.id), [second.id, third.id, fourth.id], '셋까지만 붙고 오래된 것이 떨어진다')
+  s.rules = []
+  e.addRule(s, first.id, first.pick)
+  for (let m = 0; m < first.months; m++) {
+    assert.equal(e.rulesOf(s)[0].left, first.months - m)
+    e.tickRules(s)
+    s.turn++
+  }
+  same([s.rules.length, s.ruleEnd.id], [0, first.id])
+  assert.equal(e.ruleLine(s).text, e.tell(s, first.fade))
+  assert.equal(s.ruleEnd, null)
+})
+
 // ── 저장 ──
 test('저장했다가 다시 열어도 앞날이 같다', () => {
   for (const turn of [24, 47, 83, 113, 118]) {

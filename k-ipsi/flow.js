@@ -14,7 +14,7 @@ const sfx = (name) => typeof Sound !== 'undefined' && Sound.sfx(name)
 const tune = (name) => typeof Sound !== 'undefined' && Sound.bgm(name)
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const seasonTune = (z) =>
-  year(z) >= 9 && !z.sat && [9, 10, 11].includes(month(z)) ? 'tense' : ['spring', 'summer', 'autumn', 'winter'][seasonOf(z)]
+  year(z) >= 9 && !z.sat && [9, 10, 11].includes(month(z)) ? 'exam' : ['spring', 'summer', 'autumn', 'winter'][seasonOf(z)]
 
 // 기다림을 한곳에 모아, 멈춤 단추 하나로 전부 얼렸다가 이어 간다.
 function flowWait(ms, fn) {
@@ -202,7 +202,10 @@ function runWeek() {
   const slips = [...beat.slips]
   if (beat.month) slips.push({ kind: 'month', ...beat.month })
   for (const slip of slips) {
-    const stay = ({ month: 1500, height: 2300, note: 3400 }[slip.kind] || 2900) * (flow.speed === 1 ? 1 : flow.speed === 2 ? 0.62 : 0.34)
+    // 점수 다섯 칸에 한마디까지 있으면 읽을 틈을 더 준다.
+    const words = String(slip.line || slip.text || '').length,
+      base = { month: 1500, height: 1700 }[slip.kind] || 1500 + (slip.rows?.length || 0) * 160
+    const stay = (base + words * 58) * (flow.speed === 1 ? 1 : flow.speed === 2 ? 0.62 : 0.34)
     flowWait(at, () => showSlip(slip, stay))
     at += stay
   }
@@ -217,6 +220,8 @@ function showSlip(slip, stay) {
     height: typeof heightSlip === 'function' && heightSlip,
   }[slip.kind]
   if (!make) return
+  // 점수를 받아 든 얼굴이 종이 뒤에 보인다.
+  if (slip.mood) runScene({ place: 'living', who: 'child', face: slip.mood })
   $('stamp').innerHTML = `<div class="fl-slip" style="--stay:${stay}ms">${make(slip)}</div>`
   if (slip.kind === 'month') {
     sfx(slip.net >= 0 ? 'coin' : 'spend')
@@ -249,15 +254,15 @@ function endWeek(beat) {
 }
 // 일이 찾아오는 순간. 화면이 바뀌기 전에 소리와 표시가 먼저 온다.
 const alarmWords = {
-  talk: ['talk', 'pop', (z) => tell(z, '{아이}이/가 부른다')],
+  talk: ['talk', 'talk', (z) => tell(z, '{아이}이/가 부른다')],
   bell: ['bell', 'bell', () => '초인종이 울렸다'],
   phone: ['phone', 'phone', () => '전화가 왔다'],
   chat: ['chat', 'chat', () => '카톡!'],
   letter: ['letter', 'letter', () => '종이 한 장이 왔다'],
   knock: ['knock', 'knock', () => '똑똑똑'],
-  calendar: ['calendar', 'page', () => '달력에 동그라미가 있다'],
-  pay: ['pay', 'coin', () => '문자가 왔다. 돈 이야기다'],
-  academy: ['academy', 'chat', () => '학원에서 연락이 왔다'],
+  calendar: ['calendar', 'calendar', () => '달력에 동그라미가 있다'],
+  pay: ['pay', 'pay', () => '문자가 왔다. 돈 이야기다'],
+  academy: ['academy', 'academy', () => '학원에서 연락이 왔다'],
   alert: ['alert', 'alert', () => '급한 연락이다'],
 }
 function arrive(item) {

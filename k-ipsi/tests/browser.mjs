@@ -16,8 +16,9 @@ const types = {
   '.png': 'image/png',
 }
 // 폴더 하나를 빈 포트에 띄운다. index.html 이 부르는데 아직 없는 파일은 빈 파일로 대신하고 이름을 적어 둔다.
-export async function serve(dir = root) {
-  const blanks = new Set()
+export async function serve(folder = root) {
+  const dir = resolve(folder),
+    blanks = new Set()
   const server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname),
       file = resolve(dir, '.' + (path.endsWith('/') ? path + 'index.html' : path))
@@ -46,9 +47,9 @@ export const launch = () => playwright().chromium.launch()
 
 export const sizes = { PC: { width: 1280, height: 800 }, 휴대폰: { width: 390, height: 844 } }
 // 한 창에서 벌어지는 일을 지켜본다. faults 는 고쳐야 할 것, hints 는 눈으로 확인해 볼 것이다.
-export async function watch(browser, name, shots = '') {
-  const size = sizes[name],
-    phone = name === '휴대폰',
+export async function watch(browser, name, { shots = '', kind = name } = {}) {
+  const size = sizes[kind],
+    phone = kind === '휴대폰',
     context = await browser.newContext({ viewport: size, deviceScaleFactor: 1, hasTouch: phone, isMobile: phone }),
     page = await context.newPage()
   const faults = ledger(),
@@ -68,7 +69,7 @@ export async function watch(browser, name, shots = '') {
   if (shots) mkdirSync(shots, { recursive: true })
   const shoot = async (label) => {
     if (!shots) return
-    const file = `${name}-${String(++count).padStart(2, '0')}-${label.replace(/[^\w가-힣]+/g, '-')}.png`
+    const file = `${name.replace(/ /g, '-')}-${String(++count).padStart(2, '0')}-${label.replace(/[^\w가-힣]+/g, '-')}.png`
     await page.screenshot({ path: join(shots, file) })
   }
   // 지금 화면의 글과 자리를 살핀다. 움직이다 만 것까지 잘못으로 세지 않게, 넘친 것은 두 번 봐서 그대로일 때만 적는다.
@@ -136,7 +137,8 @@ function survey(width) {
   }
 }
 
-// 게임 규칙을 모르는 사람처럼 눈에 보이는 단추만 보고 누른다. 앞으로 가는 단추를 조금 더 좋아한다.
+// 게임 규칙을 모르는 사람처럼 눈에 보이는 단추만 보고 누른다. 이것저것 눌러 보다가 앞으로 가는 단추를 누른다.
+const onward = /^(다음|계속|이대로|이렇게|시작|확인|끝|좋아)|보낸다|할게요|시작하기|끼우기|정했어/
 const leave = /^(◀|뒤로|처음으로|처음 화면|수첩|하는 법|소리|아래로|닫기|접기|멈춤|흐르기|보통|빠르게|아주 빠르게|끼어들기|저녁 바꾸기|그냥 시작)/
 export function player(w, seed = 7) {
   const { page } = w
@@ -144,6 +146,7 @@ export function player(w, seed = 7) {
   const dice = () => (x = (x * 16807) % 2147483647) / 2147483647
   const tried = new Map(),
     blocked = new Map()
+  let steps = 0
   // 지금 누를 수 있는 단추들. 창이 떠 있으면 그 안의 것만 보고, 이야기가 나올 때는 옆에 붙은 가족 판을 뺀다.
   const buttons = () =>
     page.evaluate(() => {
@@ -158,7 +161,7 @@ export function player(w, seed = 7) {
         return {
           i,
           text: (n.innerText || n.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim(),
-          main: /\b(gold|primary|wide|fl-pick|fl-next|sn-main|sn-card|yr-|st-go|st-next)/.test(n.className),
+          big: /\b(gold|primary|wide)\b|-(pick|card|main|next|go)\b/.test(n.className),
           below: Math.round(box.bottom - innerHeight),
           inside: !!pop,
         }
@@ -171,6 +174,21 @@ export function player(w, seed = 7) {
     forget() {
       tried.clear()
       blocked.clear()
+      steps = 0
+    },
+    // 이름이 똑같은 단추를 바로 누른다. 흐르는 화면은 금방 바뀌므로 기다리지 않는다. 없으면 false.
+    async tapOn(name) {
+      const spot = await page.evaluate((name) => {
+        const n = [...document.querySelectorAll('button')].find(
+          (n) => !n.disabled && n.offsetWidth && (n.innerText.trim() || n.getAttribute('aria-label')) === name,
+        )
+        if (!n) return null
+        n.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+        const box = n.getBoundingClientRect()
+        return [box.left + box.width / 2, box.top + box.height / 2]
+      }, name)
+      if (spot) await w.tap(...spot)
+      return !!spot
     },
     // 단추가 아직 없을 때 글이 있는 자리를 눌러 재촉한다.
     async hurry() {
@@ -193,9 +211,10 @@ export function player(w, seed = 7) {
       // 더 고를 것이 없는 창은 닫고 나온다.
       const pool = (liked.length ? liked : list.length ? list : all.filter((b) => b.inside)).map((b) => ({
         ...b,
-        weight: (b.main ? 6 : 1) / (1 + 3 * (tried.get(b.text) || 0)),
+        weight: ((b.big ? 5 : 1) + (onward.test(b.text) ? steps * 8 : 0)) / (1 + 3 * (tried.get(b.text) || 0)),
       }))
       if (!pool.length) return null
+      steps++
       let at = dice() * pool.reduce((n, b) => n + b.weight, 0)
       const pick = pool.find((b) => (at -= b.weight) <= 0) || pool.at(-1)
       tried.set(pick.text, (tried.get(pick.text) || 0) + 1)

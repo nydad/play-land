@@ -1,15 +1,17 @@
 {
   "name": "k-ipsi",
-  "description": "K-입시 — Road to Univ. 초3부터 대입까지 가족이 함께 쓰는 달력",
-  "version": "1.0.1",
+  "description": "K-입시 — Road to Univ. 초5 봄부터 대학 원서까지, 한국 학부모로 사는 육성 게임",
+  "version": "2.0.0",
   "type": "module",
   "private": true,
   "scripts": {
+    "check": "node web.mjs --check",
     "build": "node web.mjs",
     "single": "node build.mjs",
-    "test": "node tests/rules.mjs && node tests/contracts.mjs",
-    "test:paths": "node tests/paths.mjs 360",
-    "test:balance": "node tests/balance.mjs 100",
-    "test:recovery": "node tests/balance.mjs 100 --recovery"
+    "card": "node tools/card.mjs",
+    "test": "node web.mjs --check && node tests/names.mjs && node tests/build.mjs && node tests/rules.mjs && node tools/story_check.mjs && node tests/words.mjs && node tests/flow.mjs 8",
+    "test:flow": "node tests/flow.mjs",
+    "test:balance": "node tests/balance.mjs",
+    "test:smoke": "node tests/smoke.mjs"
   }
 }

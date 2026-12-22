@@ -1,18 +1,18 @@
 // 처음 온 사람처럼 게임을 켜서 몇 달을 살아 본다. 게임 규칙은 모르고, 눈에 보이는 단추만 누른다.
 //   node tests/smoke.mjs [달 수=12]
 //     --from 고3-6    시작 화면을 건너뛰고 그달부터. 그 앞은 셈으로만 빨리 지나간다
-//     --only 휴대폰   한 크기만 (PC 또는 휴대폰). 보통은 둘을 나란히 돌린다
+//     --only 휴대폰   하나만. 보통은 PC, 휴대폰, 그리고 1.0 저장을 이어 하는 '예전 저장'을 나란히 돌린다
 //     --seconds 55    이만큼 지나면 간 데까지만 보고 끝낸다
 //     --seed 3        다른 집, 다른 손버릇으로
 //     --built         빌드한 결과물로. 내용 보안 규칙까지 함께 본다
 //     --site          허브에 올릴 모양으로. 게임 목록으로 돌아가는 링크까지 함께 본다
 //     --url 주소      이미 떠 있는 게임으로
 //     --shots 폴더    지나가는 화면을 찍어 둔다
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { build } from '../web.mjs'
-import { launch, player, serve, sizes, watch } from './browser.mjs'
+import { launch, player, serve, watch } from './browser.mjs'
 import { countArg, stop } from './kit.mjs'
 
 const has = (flag) => process.argv.includes(flag),
@@ -22,9 +22,7 @@ const months = countArg(12),
   seed = Number(after('--seed')) || 1,
   began = Date.now(),
   limit = (Number(after('--seconds')) || 55) * 1000,
-  shots = after('--shots') && resolve(after('--shots')),
-  names = Object.keys(sizes).filter((n) => !has('--only') || after('--only') === n)
-if (!names.length) stop(`--only 뒤에는 ${Object.keys(sizes).join(', ')} 가운데 하나를 적는다.`)
+  shots = after('--shots') && resolve(after('--shots'))
 
 // 띄울 폴더를 정한다. 빌드한 것으로 볼 때는 임시 폴더에 만들고 끝나면 지운다.
 const temp = join(tmpdir(), 'k-ipsi-smoke-' + process.pid)
@@ -92,13 +90,15 @@ async function begin(w, p) {
   w.wrong('시작 화면에서 게임으로 들어가지 못했다. 보이는 단추: ' + (await listOf(p)))
 }
 // 흐르는 날의 단추가 제 일을 하는지. 멈추면 정말 멈추는지, 수첩과 저녁표를 열었다 닫을 수 있는지 본다.
-async function controls(w) {
+// 누르려는 사이에 일이 먼저 찾아왔으면 false 를 돌려주고 다음 기회를 기다린다.
+async function controls(w, p) {
   const { page } = w,
-    button = (name) => page.getByRole('button', { name, exact: true }).first(),
-    shown = (b) => b.isVisible().catch(() => false)
-  if (!(await shown(button('멈춤')))) return w.wrong('흐르는 날에 멈춤 단추가 없다')
-  await button('멈춤').click()
-  const one = await stand(page)
+    pop = page.getByRole('dialog'),
+    opened = () => pop.isVisible().catch(() => false)
+  const tapped = await p.tapOn('멈춤'),
+    one = await stand(page)
+  if (one.view !== 'flow') return false
+  if (!tapped) return w.wrong('흐르는 날에 멈춤 단추가 없다') || true
   await page.waitForTimeout(700)
   const two = await stand(page)
   if (two.playing) w.wrong('멈춤을 눌러도 멈추지 않는다')
@@ -106,15 +106,13 @@ async function controls(w) {
   await w.inspect()
   await w.shoot('흐르는-날')
   for (const name of ['수첩', '저녁 바꾸기']) {
-    if (!(await shown(button(name)))) {
+    w.at(name)
+    if (!(await p.tapOn(name))) {
       w.hint(`'${name}' 단추가 없다`)
       continue
     }
-    w.at(name)
-    await button(name).click()
-    const pop = page.getByRole('dialog')
     await page.waitForTimeout(350)
-    if (!(await shown(pop))) {
+    if (!(await opened())) {
       w.wrong(`'${name}' 을 눌러도 아무것도 열리지 않는다`)
       continue
     }
@@ -122,26 +120,44 @@ async function controls(w) {
     await w.shoot(name)
     // 갈피가 있으면 하나씩 넘겨 본다.
     const tabs = pop.locator('[role=tab], [aria-pressed]')
-    for (let i = 1; name === '수첩' && i < Math.min(6, await tabs.count()); i++) {
-      await tabs.nth(i).click()
+    for (let i = 1; name === '수첩' && i < Math.min(5, await tabs.count()); i++) {
+      await tabs.nth(i).click({ timeout: 3000 })
       await page.waitForTimeout(300)
       await w.inspect()
       await w.shoot(`${name}-${i + 1}`)
     }
     await page.keyboard.press('Escape')
-    await page.waitForTimeout(80)
-    if (await shown(pop)) w.wrong(`'${name}' 이 닫히지 않는다`)
+    await page.waitForTimeout(100)
+    if (await opened()) w.wrong(`'${name}' 이 닫히지 않는다`)
   }
-  if (await shown(button('흐르기'))) await button('흐르기').click()
-  else w.wrong('멈춘 뒤에 다시 흐르게 하는 단추가 없다')
-  if (!(await stand(page)).playing) w.wrong('흐르기를 눌러도 다시 흐르지 않는다')
+  // 가장 빠르게까지 올려 두고 다시 흐르게 한다.
+  w.at('다시 흐르기')
+  for (const name of ['보통', '빠르게']) await p.tapOn(name)
+  if (!(await p.tapOn('흐르기'))) w.wrong('멈춘 뒤에 다시 흐르게 하는 단추가 없다')
+  else if (!(await stand(page)).playing) w.wrong('흐르기를 눌러도 다시 흐르지 않는다')
+  return true
 }
-// 단추를 다 살펴본 뒤로는 기다리는 시간을 당긴다. 셈과 순서는 그대로다.
-const hurry = (page) =>
-  page.evaluate(() => {
-    flow.warp = 0.06
-    flow.speed = 3
-  })
+// 페이지의 시계. 새 집의 번호는 시계에서 오므로 같은 집을 다시 불러낼 수 있게 날짜를 세워 두고,
+// 재촉하면 기다리는 시간과 놀이의 제한 시간이 여덟 배로 빨리 간다. 셈과 순서는 그대로다.
+function clockwork(seed) {
+  const now = performance.now.bind(performance)
+  let k = 1,
+    base = 0,
+    since = 0
+  Date.now = () => 1772323200000 + seed
+  performance.now = () => base + (now() - since) * k
+  for (const name of ['setTimeout', 'setInterval']) {
+    const real = window[name].bind(window)
+    window[name] = (work, ms = 0, ...rest) => real(work, ms / k, ...rest)
+  }
+  // 게임의 이름과 겹치지 않게 window 에만 달아 둔다.
+  window['시험 시계'] = (n) => {
+    base = performance.now()
+    since = now()
+    k = n
+  }
+}
+const hurry = (page) => page.evaluate(() => window['시험 시계'](8))
 // 날짜가 흐르게 두고, 멈추면 고른다. 목표한 달이나 졸업까지 간다. 갇히면 false 를 돌려준다.
 async function live(w, p, until, share, stops) {
   const { page } = w,
@@ -160,7 +176,7 @@ async function live(w, p, until, share, stops) {
       moved = Date.now()
       p.forget()
     }
-    const label = at.kind || '흐르는 날'
+    const label = at.kind || (at.view === 'flow' ? '흐르는 날' : at.view)
     w.at(`${at.stamp} ${label}${at.id ? ' ' + at.id : ''}`)
     if (Date.now() - moved > 25000 || step > 90) {
       w.wrong(`'${label}' 화면에서 빠져나오지 못했다. 보이는 단추: ` + (await listOf(p)))
@@ -168,11 +184,7 @@ async function live(w, p, until, share, stops) {
       return false
     }
     if (at.view === 'flow') {
-      if (!w.checked) {
-        w.checked = true
-        await controls(w)
-        await hurry(page)
-      }
+      if (!w.checked && (w.checked = await controls(w, p))) await hurry(page)
       await page.waitForTimeout(50)
       continue
     }
@@ -206,14 +218,16 @@ async function reopen(w) {
   await page.waitForTimeout(600)
   await w.inspect()
   await w.shoot('다시-연-첫-화면')
+  if ((await page.evaluate(() => localStorage.getItem(slot))) !== before) w.wrong('다시 열기만 했는데 저장한 내용이 달라졌다')
   const resume = page.getByRole('button', { name: /이어하기|이어서/ }).first()
   if (!(await resume.isVisible().catch(() => false))) return w.wrong('다시 열었는데 이어하기 단추가 없다')
   await resume.click()
-  const [a, b] = [before, await page.evaluate(() => JSON.stringify(s))].map((t) => JSON.parse(t) || {})
-  for (const key of ['name', 'seed', 'turn', 'week', '현금', '신뢰', '수학', 'board'])
-    if (JSON.stringify(a[key]) !== JSON.stringify(b[key])) w.wrong(`다시 열었더니 ${key} 가 달라졌다: ${a[key]} → ${b[key]}`)
-  const jobs = (z) => (z.queue || []).map((q) => q.id || q.kind).join()
-  if (jobs(a) !== jobs(b)) w.wrong(`다시 열었더니 남은 일이 달라졌다: ${jobs(a)} → ${jobs(b)}`)
+  // 이어 하자마자 날짜가 흐르기 시작하므로, 같은 집인지와 때가 이어지는지만 본다.
+  const now = await page.evaluate(() => s && { name: s.name, seed: s.seed, week: s.turn * 4 + s.week }),
+    old = JSON.parse(before),
+    gap = now ? now.week - (old.turn * 4 + old.week) : -1
+  if (now?.name !== old.name || now?.seed !== old.seed) w.wrong('이어하기를 눌렀더니 다른 집이 나왔다')
+  else if (gap < 0 || gap > 2) w.wrong(`이어하기를 눌렀더니 때가 ${gap}주 달라졌다`)
 }
 // 졸업한 뒤의 화면들도 몇 번 넘겨 본다.
 async function finale(w, p) {
@@ -230,58 +244,98 @@ async function finale(w, p) {
   }
 }
 
-async function play(browser, url, name) {
-  const w = await watch(browser, name, shots),
-    { page } = w,
-    p = player(w, seed * 1000 + name.length),
+const told = (stops) => {
+  const list = Object.entries(stops).map(([k, n]) => `${k} ${n}`)
+  return list.length ? ' · 멈춘 일 ' + list.join(', ') : ''
+}
+
+// 새 가족으로 몇 달을 산다.
+async function play(w, p, url) {
+  const { page } = w,
     stops = {}
-  // 새 집의 번호는 시계에서 온다. 같은 집을 다시 불러낼 수 있게 시계를 세워 둔다.
-  await page.addInitScript((n) => (Date.now = () => 1772323200000 + n), seed)
   await page.goto(url)
   await page.waitForTimeout(700)
   w.at('시작 화면')
   if (has('--site') && !(await page.getByRole('link', { name: /play land/i }).first().isVisible().catch(() => false)))
-    w.hint('첫 화면에 게임 목록으로 돌아가는 링크가 보이지 않는다')
+    w.wrong('첫 화면에 게임 목록으로 돌아가는 링크가 보이지 않는다')
   if (from)
     await page.evaluate(
       ([text, n]) => {
-        const turn = /^\d+$/.test(text) ? +text : turnOf(text)
         s = startFamily({ name: '하람', girl: n % 2, mom: 1 }, 20260301 + n)
-        fastForward(s, turn)
+        fastForward(s, /^\d+$/.test(text) ? +text : turnOf(text))
         view = 'game'
         render()
       },
       [from, seed],
     )
   else await begin(w, p)
-  const first = await stand(page)
-  let line = '시작하지 못했다'
-  if (first.turn >= 0) {
-    const goal = first.turn + months
-    let going = await live(w, p, first.turn + Math.ceil(months / 2), 0.6, stops)
-    if (going && !(await stand(page)).end) {
-      await reopen(w)
-      await hurry(page)
-      going = (await stand(page)).turn >= 0 && (await live(w, p, goal, 1, stops))
-    }
-    const at = await stand(page),
-      list = Object.entries(stops).map(([k, n]) => `${k} ${n}`)
-    if (going && at.end) await finale(w, p)
-    line = `${first.stamp}부터 ${at.stamp || '?'}까지` + (going && !at.end && at.turn < goal ? ` (시간이 다 됐다. ${goal - at.turn}달을 남겼다)` : '')
-    if (list.length) line += ' · 멈춘 일 ' + list.join(', ')
+  const first = await stand(page),
+    goal = first.turn + months
+  if (first.turn < 0) return '시작하지 못했다'
+  let going = await live(w, p, first.turn + Math.ceil(months / 2), 0.6, stops)
+  if (going && !(await stand(page)).end) {
+    await reopen(w)
+    await hurry(page)
+    going = (await stand(page)).turn >= 0 && (await live(w, p, goal, 1, stops))
+  }
+  const at = await stand(page)
+  if (going && at.end) await finale(w, p)
+  const short = going && !at.end && at.turn < goal ? ` (시간이 다 됐다. ${goal - at.turn}달을 남겼다)` : ''
+  return `${first.stamp}부터 ${at.stamp || '?'}까지${short}${told(stops)}`
+}
+// 1.0 에서 하던 집도 이어서 할 수 있어야 한다. 공개된 1.0.1 의 엔진으로 초6 7월까지 굴린 저장을 넣고 연다.
+async function adopt(w, p, url) {
+  const { page } = w,
+    stops = {},
+    text = readFileSync(new URL('./old-save.json', import.meta.url), 'utf8').trim(),
+    old = JSON.parse(text)
+  await page.addInitScript((save) => localStorage.setItem('kipsi-diaries-2', save), text)
+  await page.goto(url)
+  await page.waitForTimeout(700)
+  w.at('시작 화면')
+  await w.shoot('시작')
+  const resume = page.getByRole('button', { name: /이어하기|이어서/ }).first()
+  if (!(await resume.isVisible().catch(() => false))) {
+    w.wrong('1.0 저장이 있는데 이어하기 단추가 없다')
+    return '이어 하지 못했다'
+  }
+  await resume.click()
+  const now = await page.evaluate(() => (s ? { version: s.version, name: s.name, turn: s.turn, 수학: s.수학, 현금: s.현금 } : {}))
+  for (const [key, want] of Object.entries({ version: 3, name: old.name, turn: old.turn, 수학: old.수학, 현금: old.현금 }))
+    if (now[key] !== want) w.wrong(`1.0 저장을 옮겼더니 ${key} 가 ${now[key]} 이다. ${want} 이어야 한다`)
+  if (!now.version) return '이어 하지 못했다'
+  w.checked = true
+  await hurry(page)
+  await live(w, p, old.turn + 2, 1, stops)
+  return `${old.name}네를 이어받아 ${(await stand(page)).stamp || '?'}까지${told(stops)}`
+}
+// 창 하나를 열어 맡긴 일을 하고 닫는다. 도중에 시험이 넘어져도 거기까지 본 것은 남긴다.
+async function visit(browser, url, name) {
+  const [kind, work] = plays[name],
+    w = await watch(browser, name, { shots, kind })
+  let line
+  try {
+    await w.page.addInitScript(clockwork, seed)
+    line = await work(w, player(w, seed * 1000 + name.length), url)
+  } catch (error) {
+    line = '도중에 넘어졌다'
+    w.wrong('시험이 넘어졌다: ' + String(error.message).split('\n').slice(0, 2).join(' '))
+    await w.shoot('넘어진-곳').catch(() => {})
   }
   await w.context.close()
   return { ...w, line }
 }
 
+const plays = { PC: ['PC', play], 휴대폰: ['휴대폰', play], '예전 저장': ['PC', adopt] }
+const names = Object.keys(plays).filter((n) => (has('--only') ? n.startsWith(after('--only')) : !from || plays[n][1] === play))
+if (!names.length) stop(`--only 뒤에는 ${Object.keys(plays).join(', ')} 가운데 하나를 적는다.`)
 mkdirSync(temp, { recursive: true })
 let browser, server
 try {
   server = await open()
   browser = await launch()
-  const all = await Promise.all(names.map((name) => play(browser, server.url, name)))
   let broken = 0
-  for (const { name, size, line, faults, hints } of all) {
+  for (const { name, size, line, faults, hints } of await Promise.all(names.map((name) => visit(browser, server.url, name)))) {
     console.log(`${name} ${size.width}x${size.height}: ${line}`)
     if (faults.size) {
       broken += faults.size

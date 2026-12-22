@@ -147,13 +147,18 @@ function poolPick(s, taken, salt) {
       fits(s, e),
   )
   if (!ready.length) return null
-  const weight = ({ e, b }) =>
-    (e.weight || 1) *
-    (s.topics.slice(-4).includes(e.topic) ? 0.35 : 1) *
-    (e.if ? 1.35 : 1) *
-    (b - s.turn < 3 ? 1.6 : 1) *
-    (e.months ? 1.4 : 1) *
-    (s.flags.met?.includes(e.id) ? 0.15 : 1)
+  // 앞으로 나올 수 있는 달이 얼마 안 남은 이야기를 먼저 꺼낸다. 설날 이야기는 한 해에 한 번뿐이다.
+  const chances = ({ e, b }) => {
+    let n = 0
+    for (let turn = s.turn; turn <= b && n < 6; turn++) if (!e.months || e.months.includes(month({ turn }))) n++
+    return n
+  }
+  const weight = (r) =>
+    (r.e.weight || 1) *
+    (s.topics.slice(-4).includes(r.e.topic) ? 0.35 : 1) *
+    (r.e.if ? 1.35 : 1) *
+    ([0, 2.6, 1.9, 1.5, 1.25, 1.1][chances(r)] || 1) *
+    (s.flags.met?.includes(r.e.id) ? 0.15 : 1)
   let at = roll(s, 'pool/' + salt) * sum(ready.map(weight))
   for (const r of ready) if ((at -= weight(r)) <= 0) return r.e
   return ready.at(-1).e
@@ -314,6 +319,9 @@ function effectChips(s, fx) {
 }
 const needWords = { 신뢰: '{아이}와의 사이', 정보: '입시 정보', 부부: '부부 사이', 현금: '통장', 자율: '{이름} 스스로 하기', 열정: '{이름} 의욕', 친구: '{이름} 친구 사이', 체력: '내 체력', 성실: '{이름} 꾸준함', 집중: '{이름} 집중력', 다른신뢰: '{이름}·{짝} 사이' }
 function pickReason(s, p) {
+  // no: 숫자로 잴 수 없는 까닭으로 못 고르는 때. 까닭을 글로 돌려준다.
+  const no = p.no?.(s)
+  if (no) return tell(s, no)
   if (p.need) {
     const [, raw, sign, value] = /^([가-힣]+)(>=|<=)(-?\d+)$/.exec(p.need) || []
     const key = effectAlias[raw] || raw,
@@ -532,7 +540,7 @@ function playStage(s, key) {
 const vacationTypes = [
   { title: '동네에서 빈둥거리기', cost: 0, place: 'playground', effect: '피로-12 스트레스-8 스스로+3 집중-2', hint: '푹 쉬어요. 대신 공부는 멈춰요.', line: '“{나}, 나 오늘 하루 종일 아무것도 안 했다? 진짜 대단하지.”' },
   { title: '구청 영어 캠프', cost: 28, place: 'classroom', effect: '영어+2 표현+1 친구+3 피로+4', hint: '영어와 친구가 늘어요.', line: '“원어민 선생님이 내 이름을 못 불러서 그냥 ‘제이’가 됐어.”' },
-  { title: '방학 특강 4주', cost: 96, place: 'academy', effect: '피로+12 스트레스+8 의욕-3', weak: 3, hint: '모자란 과목이 확 늘어요. 많이 지쳐요.', line: '“방학인데 왜 학기 중보다 일찍 일어나?”' },
+  { title: '방학 특강 4주', cost: 96, byStage: [64, 96, 150], place: 'academy', effect: '피로+12 스트레스+8 의욕-3', weak: 3, hint: '모자란 과목이 확 늘어요. 많이 지쳐요.', line: '“방학인데 왜 학기 중보다 일찍 일어나?”' },
   { title: '2주 해외 어학연수', cost: 640, place: 'airport', effect: '영어+4 스스로+6 표현+2 피로+5 신뢰-2', hint: '영어와 혼자 하는 힘이 자라요. 많이 비싸요.', line: '“영어는 모르겠고, 라면 끓이는 건 확실히 늘었어.”' },
   { title: '가족 여행 2박 3일', cost: 110, place: 'train', effect: '부부+6 신뢰+6 피로-8 스트레스-8', hint: '셋이 가까워져요.', line: '“사진 찍을 때 {나} 배 집어넣는 거 다 봤어.”' },
   { title: '할머니 댁에서 일주일', cost: 12, place: 'grandma', effect: '피로-9 신뢰+2 스스로+3 스트레스-6 집중-2', hint: '돈이 적게 들고 살이 쪄서 와요.', line: '“할머니가 밥을 네 번 줬어. 하루에.”' },
@@ -551,9 +559,11 @@ function holidayChoices(s) {
   const first = s.현금 < 60 ? 0 : pickOne(s, 'holiday/cheap', cheap)
   const others = rest.map((i) => [roll(s, 'holiday/' + i), i]).sort((a, b) => a[0] - b[0]).map(([, i]) => i)
   return [first, ...others.slice(0, 2)].map((i) => {
+    // 특강은 학년이 오를수록 비싸다.
     const v = vacationTypes[i],
-      fx = v.effect + (v.weak ? ' ' + skills[weakOrder(s)[0]] + '+' + v.weak : '') + (v.cost ? ' 현금-' + v.cost : '')
-    return { i, title: v.title, place: v.place, cost: v.cost, hint: v.hint, chips: effectChips(s, fx), fx, why: pickReason(s, { fx }) }
+      cost = v.byStage?.[stage(s)] ?? v.cost,
+      fx = v.effect + (v.weak ? ' ' + skills[weakOrder(s)[0]] + '+' + v.weak : '') + (cost ? ' 현금-' + cost : '')
+    return { i, title: v.title, place: v.place, cost, hint: v.hint, chips: effectChips(s, fx), fx, why: pickReason(s, { fx }) }
   })
 }
 function takeHoliday(s, i) {

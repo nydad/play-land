@@ -234,7 +234,7 @@ function verificationView(item) {
     ]),
     tag: '단톡방',
     title: '이 말, 진짜일까?',
-    rule: '올라오는 말이 맞는 말인지 아닌지 골라요. 세 개만 보면 돼요.',
+    rule: '올라오는 말 세 개가 맞는 말인지 아닌지 골라요.',
     start: '단톡방을 연다',
     go: start,
     skip: '읽지 않고 알림을 끈다',
@@ -273,7 +273,7 @@ function pickupPlan(s, snack, drive = {}) {
     .join(' ')
   return { raining: roll(s, 'rain') < 0.4, food, minutes, margin, arrive, fine, cost, fx }
 }
-// 이사하면 다달이 드는 돈과 학교 가는 길이 어떻게 바뀌는지, 옮기지 않고 미리 본다.
+// 이사하면 다달이 남는 돈과 학교 가는 길이 어떻게 바뀌는지, 옮기지 않고 미리 본다.
 function relocationPreview(s, index, loan) {
   const info = relocation(s, index, loan)
   if (!info.eligible) return null
@@ -281,8 +281,8 @@ function relocationPreview(s, index, loan) {
   if (!relocate(copy, index, loan)) return null
   return {
     info,
-    before: budget(s),
-    after: budget(copy),
+    before: monthMoney(s, true).net,
+    after: monthMoney(copy, true).net,
     school: copy.school || '아직 정해지지 않았어요',
     commute: copy.commute,
     signUp: copy.registered,

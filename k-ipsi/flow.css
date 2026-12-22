@@ -178,7 +178,7 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.fl-lines li:not(.now) .chipRow {
+.fl-lines li:not(.now) :is(.chipRow, em) {
   display: none;
 }
 .fl-lines .now {
@@ -580,8 +580,7 @@
   }
 }
 .held .fl-next:after,
-.held .fl-slip,
-.held .fl-lines .now {
+.held .fl-slip {
   animation-play-state: paused;
 }
 /* 글을 누르면 기다리지 않고 다 보여 준다 */

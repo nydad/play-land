@@ -105,13 +105,16 @@ const { photoRecord, photoChoices, keepPhoto, photoView, fridgeStrip, keepsakesP
     ),
   )
 
+  // 학원 등록이나 학교 배정처럼 앨범에는 남아도 두고두고 꺼내 볼 날은 아닌 것. 다른 사진이 없을 때만 내놓는다.
+  const paperwork = /특강|배정$|원서|모의고사|수행평가|등록|^내년에 들을/
   // 일지에는 '고른 말 → 벌어진 일'로 적힌다. 사진 밑에는 벌어진 일만 쓰고, 내가 한 말은 편지와 자막에서 다시 꺼낸다.
   function photoRecord(r) {
     const text = String(r.body || ''),
-      at = text.indexOf(' → ')
-    if (at < 0) return r
+      at = text.indexOf(' → '),
+      dull = paperwork.test(r.title) ? { dull: true } : {}
+    if (at < 0) return { ...r, ...dull }
     const chosen = text.slice(0, at)
-    return { ...r, body: text.slice(at + 3), [/다$/.test(chosen) ? 'did' : 'said']: chosen }
+    return { ...r, ...dull, body: text.slice(at + 3), [/다$/.test(chosen) ? 'did' : 'said']: chosen }
   }
 
   // 그해 일이 셋도 안 되면 채워 넣는 평범한 날들. 아무 일 없는 해에도 냉장고는 비지 않는다.
@@ -140,7 +143,9 @@ const { photoRecord, photoChoices, keepPhoto, photoView, fridgeStrip, keepsakesP
     const hard = new Set((typeof crises === 'undefined' ? [] : crises).filter((e) => e.level > 1).map((e) => tell(s, e.title)))
     const thisYear = (rows) => rows.filter((r) => r.turn >= from && r.turn <= s.turn)
     const calmDays = thisYear(s.log).filter((r) => !sorePlaces.has(String(r.place)) && !hard.has(r.title))
-    for (const rows of [thisYear(s.album), calmDays]) {
+    const album = thisYear(s.album),
+      nice = (r) => !paperwork.test(r.title)
+    for (const rows of [album.filter(nice), calmDays.filter(nice), album]) {
       const parts = [0, 1, 2].map((part) =>
         rows.filter((r) => Math.floor((r.turn - from) / 4) === part && !seen.has(r.title)),
       )
@@ -369,7 +374,7 @@ const { photoRecord, photoChoices, keepPhoto, photoView, fridgeStrip, keepsakesP
       (r) => r.diff >= 6.5,
       [
         '“작년에 산 바지 어디 갔냐고? 반바지 됐어.”',
-        '“나 이제 냉장고 위가 보여. 저기 먼지 장난 아니야.”',
+        '“나 이제 찬장에 손 닿아. {나} 여기다 과자 숨겼었네?”',
         '“무릎이 밤마다 아프더니 이거였네.”',
         '“{친구}한테 전화해야지. 걔가 작년에 나보다 컸거든.”',
       ],

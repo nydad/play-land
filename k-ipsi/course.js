@@ -44,9 +44,12 @@ function slotName(s, key, long = false) {
   if (type === 'academy' && long && n < 5) return sub + ' 학원 ' + classNames[classLevel(s, +n)]
   return sub + ' ' + acts[type].name
 }
+// 취미는 하는 일이 바로 보이게 저마다 다른 그림을 쓴다. 순서는 base.js 의 hobbies 와 같다.
+const hobbyIcons = ['rest', '친구', '과학', 'hobby', '국어', 'camera', 'self', 'ride']
 const slotIcon = (key) => {
   const [type, n] = splitSlot(key)
-  return type === 'hobby' ? 'hobby' : n == null ? type : { academy: subjectName(+n) === '예체능' ? '표현' : skills[n] }[type] || type
+  if (type === 'hobby') return hobbyIcons[n] || 'hobby'
+  return n == null ? type : { academy: subjectName(+n) === '예체능' ? '표현' : skills[n] }[type] || type
 }
 function slotCost(s, key) {
   const [type, n] = splitSlot(key)
@@ -375,7 +378,8 @@ function monthMoney(s, plain = false) {
     jobless = on(s, 'jobless')
   const salary = [s.salary[0], Math.round(s.salary[1] * (jobless ? 0.5 : 1))]
   const side = s.role === 'work' ? 45 : 0,
-    partnerSide = s.partner.mode === 'work' && !jobless ? 22 : 0
+    partnerSide = s.partner.mode === 'work' && !jobless ? 22 : 0,
+    weekend = on(s, 'moonlight') ? 64 : 0
   const living =
     s.living +
     [0, 12, 24, 24][st] +
@@ -383,8 +387,10 @@ function monthMoney(s, plain = false) {
     (on(s, 'cat') ? 6 : 0) +
     (on(s, 'separate') ? 42 : 0) +
     (s.role === 'us' ? 8 : 0) -
-    (s.dir === 'save' ? 15 : 0)
-  const housing = town[2] + (s.flags.bump >= s.turn ? s.flags.bumpBy || 5 : 0)
+    (s.dir === 'save' ? 15 : 0) -
+    (on(s, 'tight') ? 22 : 0)
+  // small: 같은 동네에서 방 하나를 줄여 옮긴 집
+  const housing = Math.round(town[2] * (s.flags.small ? 0.62 : 1)) + (s.flags.bump >= s.turn ? s.flags.bumpBy || 5 : 0)
   const paid = s.board.filter((k) => acts[splitSlot(k)[0]].paid || ['study', 'online'].includes(splitSlot(k)[0]))
   const boarding = s.repeatMode === 3 && y === 10
   const tuition = sum(paid.map((k) => slotCost(s, k))),
@@ -394,13 +400,14 @@ function monthMoney(s, plain = false) {
   const repay = Math.min(20, s.debt),
     interest = Math.ceil(s.debt * 0.004) + (s.현금 < 0 ? Math.ceil(-s.현금 * 0.008) : 0)
   const bill = plain ? null : yearlyBills[month(s)]
-  const income = salary[0] + salary[1] + side + partnerSide
+  const income = salary[0] + salary[1] + side + partnerSide + weekend
   const spent = living + housing + tuition + play + rides + repeat + repay + interest + (bill?.[1] || 0)
   return {
     income,
     salary,
     side,
     partnerSide,
+    weekend,
     living,
     housing,
     tuition,
@@ -415,6 +422,7 @@ function monthMoney(s, plain = false) {
       ['월급', salary[0] + salary[1]],
       ['내 야근과 주말 일', side],
       ['{짝} 야근', partnerSide],
+      ['둘 다 나가는 주말 일', weekend],
       ['생활비', -living],
       ['월세와 관리비', -housing],
       ['학원과 과외', -tuition],
@@ -463,21 +471,30 @@ function countStreaks(s) {
   mark('red', s.현금 < 0)
   mark('good', s.피로 <= 45 && s.신뢰 >= 65 && s.열정 >= 60)
 }
+// 줄이 천 개가 넘어 매주 다 훑으면 느리다. 하는 일별로 한 번만 나눠 둔다.
+let feedShelves = null
+function feedOf(act) {
+  if (!feedShelves) {
+    feedShelves = {}
+    feedLines.forEach((r, i) => (feedShelves[r.act] ||= []).push([r, i]))
+  }
+  return feedShelves[act] || []
+}
 // 흐르는 화면의 한 줄. 이미 본 줄은 되도록 다시 쓰지 않는다.
 function feedLine(s, act, extra = {}) {
   if (typeof feedLines === 'undefined') return null
   const st = stage(s),
     m = month(s)
   let best = null
-  feedLines.forEach((r, i) => {
-    if (r.act !== act || (r.st && !r.st.includes(st)) || (r.months && !r.months.includes(m))) return
-    if (extra.out != null && r.out != null && r.out !== extra.out) return
-    if (r.sub != null && r.sub !== extra.sub) return
-    if (r.when != null && ![r.when].flat().includes(extra.when)) return
-    if (r.hob != null && r.hob !== extra.hob) return
-    if (r.if && !r.if(s)) return
+  for (const [r, i] of feedOf(act)) {
+    if ((r.st && !r.st.includes(st)) || (r.months && !r.months.includes(m))) continue
+    if (extra.out != null && r.out != null && r.out !== extra.out) continue
+    if (r.sub != null && r.sub !== extra.sub) continue
+    if (r.when != null && ![r.when].flat().includes(extra.when)) continue
+    if (r.hob != null && r.hob !== extra.hob) continue
+    if (r.if && !r.if(s)) continue
     const last = s.feed[i]
-    if (last != null && s.turn - last < 14) return
+    if (last != null && s.turn - last < 14) continue
     const score =
       roll(s, 'feed/' + s.week + '/' + act + i) +
       (last == null ? 2 : 0) +
@@ -485,7 +502,7 @@ function feedLine(s, act, extra = {}) {
       (r.if || r.months ? 0.35 : 0) +
       (r.st ? 0.15 : 0)
     if (!best || score > best.score) best = { r, i, score }
-  })
+  }
   if (!best) return null
   const { r, i } = best
   s.feed[i] = s.turn
@@ -606,6 +623,9 @@ function representPlan(s) {
 }
 // 마이너스 통장에는 한도가 있다. 끝까지 차면 비싼 수업부터 카드가 안 긁힌다.
 const overdraft = (s) => [3000, 1500, 700][s.family.diff]
+// 수업을 다 끊어도 다달이 모자라는 집. 이때는 집안 전체가 정할 일이 찾아온다.
+const broke = (s) =>
+  s.현금 < -overdraft(s) && !s.sat && !(year(s) === 10 && s.repeatMode === 3) && monthMoney(s, true).net < 0
 function cutLessons(s) {
   const names = []
   if (s.현금 >= -overdraft(s)) return names
@@ -626,9 +646,10 @@ function closeMonth(s) {
   s.costs.학비 += money.tuition + money.repeat
   s.costs.이동 += money.rides
   s.costs.여가 += money.play
-  s.costs.추가소득 += money.side + money.partnerSide
+  s.costs.추가소득 += money.side + money.partnerSide + money.weekend
   const effect = { off: '짝체력+6', work: '짝체력-3 짝신뢰-1', study: '정보+1', care: '피로-2 짝신뢰+1', talk: '스트레스-2 짝신뢰+2' }
   applyEffects(s, effect[s.partner.mode])
+  if (on(s, 'moonlight')) applyEffects(s, '체력-3 짝체력-3 신뢰-1')
   adjust(s, '정보', 0.3 + towns[s.area][7] * 0.5 + (s.role === 'info' ? 2.6 : 0) - s.정보 * 0.008)
   // 승진과 이직은 이야기에서 깃발로 온다. 한 번만 월급에 더한다.
   if (s.flags.raise && !s.flags.raiseDone) {
@@ -638,6 +659,10 @@ function closeMonth(s) {
   if (s.flags.raise2 && !s.flags.raise2Done) {
     s.salary[1] += 18
     s.flags.raise2Done = true
+  }
+  if (s.flags.small && !s.flags.smallDone) {
+    s.보증금 = Math.max(0, s.보증금 - 600)
+    s.flags.smallDone = true
   }
   for (const key of ['burnout', 'debt', 'separate']) if (on(s, key)) s.flags['past_' + key] = true
   if (s.현금 < 0) s.flags.past_debt = true
@@ -677,7 +702,7 @@ function closeMonth(s) {
     s.flags.cutNames = [...new Set(cut)].slice(0, 3).join(', ')
     s.count.cut = (s.count.cut || 0) + 1
     s.due.push({ turn: s.turn + 1, id: 'h-limit' })
-  }
+  } else if (broke(s) && s.turn - (s.seen['h-broke'] ?? -9) >= 6) s.due.push({ turn: s.turn + 1, id: 'h-broke' })
   const closed = { turn: s.turn, stamp: stamp(s), ...money, cash: s.현금, cut }
   s.turn++
   s.week = 0
@@ -918,6 +943,8 @@ function relocate(s, index, loan) {
   s.현금 = q.after
   s.area = index
   s.보증금 = towns[index][1]
+  delete s.flags.small
+  delete s.flags.smallDone
   afterRelocation(s, index)
   applyEffects(s, '친구-9 피로+6 짝체력-8 체력-6')
   note(s, towns[index][0] + '에서 맞은 첫날', '이사비로 ' + q.cost + '만 원이 들었다. 짜장면은 네 그릇을 시켰다.', 'moving', true)

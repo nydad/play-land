@@ -16,6 +16,25 @@ main[data-view='start'] header > * {
 main[data-view='start'] nav {
   margin-left: auto;
 }
+/* 벚꽃 위에서도 읽히게 소리 단추와 목록으로 가는 링크에 바탕을 깐다 */
+main[data-view='start'] :is(nav button, .hubLink) {
+  min-height: 38px;
+  padding: 4px 11px 6px;
+  font: 700 13px/1.4 Gal, monospace;
+  color: #fff4d7;
+  background: #3a3058;
+  border: 0;
+  border-radius: 0;
+  box-shadow:
+    inset 0 2px #6b5a94,
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33;
+}
+main[data-view='start'] :is(nav button, .hubLink):hover {
+  background: #53446d;
+}
 main:is([data-view='start'], [data-view='prologue']) #paper {
   padding: 0;
   border: 0;
@@ -248,7 +267,7 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
   filter: drop-shadow(0 8px 0 #2a1b3340);
 }
 .st-logo canvas {
-  width: min(640px, 48vw, 88vh);
+  width: min(896px, 50vw, 88vh);
   height: auto;
 }
 .st-menu {
@@ -731,6 +750,10 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
   border-radius: 0;
   box-shadow: none;
 }
+.st-label input::selection {
+  color: #27408f;
+  background: #ffd98a;
+}
 .st-label input::placeholder {
   color: #746f98;
   opacity: 0.75;
@@ -926,7 +949,7 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
 /* 셋째 걸음: 지도 */
 .st-make[data-step='2'] .st-set {
   display: grid;
-  grid-template: auto auto 1fr / minmax(0, 590px) minmax(0, 440px);
+  grid-template: auto auto 1fr / minmax(0, calc(min(66vh, 100vh - 243px) * 1.069)) minmax(0, 440px);
   justify-content: center;
   align-content: start;
   gap: 18px 34px;
@@ -935,11 +958,9 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
 .st-map {
   position: relative;
   grid-row: 1 / 4;
+  align-self: start;
+  width: 100%;
   aspect-ratio: 124 / 116;
-  height: min(100%, 66vh);
-  min-height: 330px;
-  max-width: 100%;
-  justify-self: end;
   box-shadow:
     0 0 0 3px #2a1b33,
     0 0 0 12px #f4e6c6,
@@ -951,32 +972,39 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
   height: 100%;
   image-rendering: pixelated;
 }
-.st-pin {
+/* 누르는 자리는 44px, 보이는 이름표는 그보다 작다 */
+.st-pin,
+.st-pin:hover:enabled {
   position: absolute;
+  display: grid;
+  place-items: center;
   min-width: 52px;
   min-height: 44px;
-  padding: 6px 8px 8px;
+  padding: 0;
   font-size: 17px;
   line-height: 1.3;
   white-space: nowrap;
+  background: none;
   border: 0;
   border-radius: 0;
-  background: none;
   box-shadow: none;
   transform: translate(-50%, -50%);
+  filter: none;
 }
-.st-pin,
-.st-pin:hover:enabled {
+.st-pin span {
+  display: flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 8px 2px;
   background: #fffdf3;
   box-shadow:
     0 -2px #2a1b33,
     0 2px #2a1b33,
     -2px 0 #2a1b33,
-    2px 0 #2a1b33;
-  transform: translate(-50%, -50%);
-  filter: none;
+    2px 0 #2a1b33,
+    0 5px #2a1b3344;
 }
-.st-pin:hover:enabled {
+.st-pin:hover:enabled span {
   background: #ffeeb9;
 }
 .st-pin i,
@@ -985,10 +1013,12 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
   font-style: normal;
   font-size: 0.8em;
 }
-.st-pin[aria-pressed='true'],
-.st-pin[aria-pressed='true']:hover:enabled {
+.st-pin[aria-pressed='true'] {
   z-index: 2;
-  padding-left: 46px;
+}
+.st-pin[aria-pressed='true'] span,
+.st-pin[aria-pressed='true']:hover:enabled span {
+  padding-left: 42px;
   background: var(--sun);
   box-shadow:
     0 -3px #2a1b33,
@@ -1012,9 +1042,9 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
 .st-token {
   position: absolute;
   z-index: 3;
-  width: 36px;
-  height: 36px;
-  margin: -18px 0 0 5px;
+  width: 32px;
+  height: 32px;
+  margin: -16px 0 0 4px;
   background: #ffe9c6;
   box-shadow: 0 0 0 2px #2a1b33;
   pointer-events: none;
@@ -1036,7 +1066,7 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
   align-content: start;
   margin-top: -12px;
   gap: 0;
-  padding: 0 0 14px;
+  padding: 0 0 11px;
   color: var(--ink);
   background: #fffaea;
   box-shadow:
@@ -1049,13 +1079,13 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
 }
 .st-shot canvas {
   width: 100%;
-  height: 210px;
+  height: clamp(150px, 100vh - 577px, 248px);
   object-fit: cover;
   object-position: 50% 80%;
   image-rendering: pixelated;
 }
 .st-about {
-  padding: 15px 20px 0;
+  padding: 11px 20px 0;
 }
 .st-about h2 {
   margin: 0;
@@ -1067,12 +1097,12 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
   line-height: 1.6;
 }
 .st-ride {
-  margin: 13px 20px 0;
+  margin: 9px 20px 0;
   font-size: 16px;
 }
 .st-ride canvas {
   width: 100%;
-  height: 63px;
+  height: 56px;
   image-rendering: pixelated;
 }
 .st-ride p {
@@ -1082,8 +1112,8 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
 .st-cost {
   display: grid;
   gap: 1px;
-  margin: 12px 20px 0;
-  padding: 11px 0 0;
+  margin: 9px 20px 0;
+  padding: 9px 0 0;
   border-top: 2px dashed #d4ae85;
   font-size: 15px;
 }
@@ -1094,7 +1124,7 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
 .st-cost .st-net {
   font-size: 21px;
 }
-.st-cost small {
+.st-cost > small {
   font-size: 14px;
   color: #7a3328;
 }
@@ -1498,7 +1528,100 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
   font-size: 15px;
 }
 
+/* 큰 모니터에서는 글과 카드도 함께 키운다 */
+@media (min-width: 1500px) and (min-height: 900px) {
+  .st-menu {
+    zoom: 1.25;
+  }
+  .st-say,
+  .st-post {
+    font-size: 23px;
+    max-width: 370px;
+  }
+  .st-homes {
+    zoom: 1.24;
+  }
+  .st-tip {
+    font-size: 19px;
+  }
+  .st-make[data-step='0'] .st-set {
+    grid-template-columns: minmax(0, 1fr) 600px minmax(0, 1fr);
+    --bust: min(29vw, 47vh, 520px);
+    width: min(1580px, 100%);
+  }
+  .st-book,
+  .st-pair {
+    zoom: 1.25;
+  }
+  .st-den {
+    bottom: 108px;
+  }
+  .st-edge {
+    bottom: 96px;
+  }
+  .st-make[data-step='2'] .st-set {
+    grid-template-columns: minmax(0, calc(66vh * 1.069)) 540px;
+  }
+  .st-town {
+    zoom: 1.2;
+  }
+  .st-pin,
+  .st-pin:hover:enabled {
+    font-size: 20px;
+  }
+  .st-pin span {
+    height: 44px;
+  }
+  .st-tell {
+    width: 1120px;
+  }
+  .st-tell p {
+    font-size: 27px;
+  }
+}
+/* 주소창과 작업 표시줄을 뺀 노트북. 세로가 짧으니 사진을 줄이고 엽서를 글 옆에 놓는다. */
+@media (min-width: 811px) and (max-height: 759px) {
+  .st-ask {
+    margin-top: 2px;
+    margin-bottom: 8px;
+  }
+  .st-book {
+    width: 400px;
+  }
+  .st-photo canvas {
+    height: 24vh;
+    object-fit: cover;
+    object-position: 50% 35%;
+  }
+  .st-home:nth-child(2) canvas {
+    object-position: 50% 85%;
+  }
+  .st-tip {
+    margin-top: 26px;
+  }
+  .st-town {
+    grid-template-columns: 168px 1fr;
+  }
+  .st-shot {
+    box-shadow:
+      0 3px #2a1b33,
+      3px 0 #2a1b33;
+  }
+  .st-shot canvas {
+    height: 100%;
+  }
+  .st-about {
+    padding: 11px 16px 10px 19px;
+  }
+  .st-ride,
+  .st-cost {
+    grid-column: 1 / 3;
+  }
+}
 @media (max-width: 810px) {
+  main[data-view='start'] :is(nav button, .hubLink) {
+    min-height: 44px;
+  }
   .st-world {
     height: calc(100% - var(--menu, 220px) + 6px);
   }
@@ -1509,13 +1632,14 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
     --wide: max(124vw, calc((100vh - var(--menu, 220px)) * 1.79));
   }
   .st-actors {
-    width: 100%;
+    right: calc(50% - min(50vw, 270px));
+    width: min(100vw, 540px);
     height: calc(100% - var(--sky, 240px) - 12px);
-    max-height: 430px;
+    max-height: 520px;
   }
   .st-kid {
     right: -9%;
-    height: min(80%, 86vw);
+    height: min(80%, 86vw, 420px);
   }
   .st-kid .st-say {
     right: max(16%, calc(9vw + 14px));
@@ -1523,7 +1647,7 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
   .st-me,
   .st-year[data-gap] .st-me {
     left: -17%;
-    height: min(66%, 68vw);
+    height: min(66%, 68vw, 340px);
   }
   .st-say {
     font-size: 16px;
@@ -1602,7 +1726,7 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
   }
   .st-book {
     grid-area: 2 / 1 / 3 / 3;
-    width: calc(100% - 38px);
+    width: min(calc(100% - 38px), 500px);
     margin: -34px auto 10px;
   }
   .st-subject {
@@ -1709,33 +1833,37 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
   .st-map {
     grid-row: auto;
     justify-self: center;
-    width: calc(100% - 12px);
+    width: min(calc(100% - 12px), max(366px, calc((100vh - 490px) * 1.069)));
     margin-top: 6px;
-    height: auto;
-    min-height: 0;
     box-shadow:
       0 0 0 3px #2a1b33,
       0 0 0 7px #f4e6c6,
       0 0 0 10px #2a1b33;
   }
-  .st-pin {
-    padding: 5px 5px 7px;
+  .st-pin,
+  .st-pin:hover:enabled {
     font-size: 14px;
+  }
+  .st-pin span {
+    height: 30px;
+    padding: 0 6px 1px;
   }
   .st-key {
     font-size: 13px;
   }
-  .st-pin[aria-pressed='true'],
-  .st-pin[aria-pressed='true']:hover:enabled {
-    padding-left: 35px;
+  .st-pin[aria-pressed='true'] span,
+  .st-pin[aria-pressed='true']:hover:enabled span {
+    padding-left: 32px;
   }
   .st-token {
-    width: 28px;
-    height: 28px;
-    margin: -14px 0 0 3px;
+    width: 24px;
+    height: 24px;
+    margin: -12px 0 0 3px;
   }
   .st-town {
     grid-template-columns: 118px 1fr;
+    justify-self: center;
+    width: min(100%, 640px);
     margin: 0;
     padding: 0 0 11px;
   }
@@ -1785,10 +1913,10 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
     --tall: min(43vh, 82vw);
   }
   .st-role.left {
-    left: -22vw;
+    left: calc(25% - var(--tall) * 0.57);
   }
   .st-role.right {
-    right: -22vw;
+    right: calc(25% - var(--tall) * 0.57);
   }
   .st-role .st-say {
     left: 34%;
@@ -1811,8 +1939,8 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
     padding: 16px 20px 32px;
   }
   .st-tell p {
-    font-size: 19px;
-    line-height: 1.6;
+    font-size: 18px;
+    line-height: 1.65;
   }
   .st-tale > .st-stage {
     bottom: 206px;
@@ -1830,17 +1958,28 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
   .st-form .ink {
     font-size: 38px;
   }
+  /* 두 사람 얼굴이 단추에 가리지 않게 제목 화면처럼 아래에 단추 자리를 따로 둔다 */
+  .st-tale.last {
+    --menu: 118px;
+    background: #2c2947;
+  }
+  .last .st-shots {
+    bottom: var(--menu);
+    box-shadow:
+      0 4px #2a1b33,
+      0 7px #6b5a86;
+  }
   .last .st-shots:after {
     background: linear-gradient(#2a1b33b3, transparent 52%);
   }
   .last .st-actors {
     height: 62vh;
-    max-height: none;
+    max-height: 640px;
   }
   .st-last {
     justify-content: space-between;
     align-items: stretch;
-    padding: 15vh 18px max(30px, env(safe-area-inset-bottom));
+    padding: 13vh 18px max(24px, env(safe-area-inset-bottom));
     text-align: center;
   }
   .st-last small {
@@ -1872,6 +2011,219 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
   }
   .st-help p {
     font-size: 14px;
+  }
+}
+/* 가로로 눕힌 휴대폰 */
+@media (min-width: 811px) and (max-height: 560px) {
+  .st-ask {
+    margin: 4px 16px 6px;
+    font-size: 19px;
+  }
+  .st-foot {
+    padding: 6px 18px 10px;
+    background: inherit;
+    box-shadow: 0 -3px #4b2c2a;
+  }
+  .st-next {
+    min-height: 48px;
+    padding: 4px 20px 8px;
+  }
+  .st-make[data-step='0'] .st-set {
+    grid-template: minmax(120px, 1fr) auto / minmax(0, 1fr) 330px minmax(0, 1fr);
+    --bust: 33vh;
+  }
+  .st-seat .st-say {
+    padding: 4px 11px 6px;
+    font-size: 15px;
+  }
+  .st-book {
+    width: 318px;
+    margin-bottom: 14px;
+  }
+  .st-cover {
+    height: 168px;
+    object-fit: cover;
+    object-position: 0 60%;
+  }
+  .st-subject {
+    font-size: 30px;
+  }
+  .st-label {
+    padding: 3px 11px 6px;
+  }
+  .st-den {
+    bottom: 60px;
+  }
+  .st-edge {
+    bottom: 48px;
+  }
+  .st-pair {
+    padding: 14px 0 6px;
+  }
+  .st-photo canvas {
+    height: 92px;
+    object-fit: cover;
+  }
+  .st-words {
+    padding-top: 9px;
+    gap: 0;
+  }
+  .st-tip {
+    margin: 12px 16px 8px;
+  }
+  .st-make[data-step='2'] .st-set {
+    grid-template-columns: 400px minmax(0, 390px);
+  }
+  .st-pin,
+  .st-pin:hover:enabled {
+    font-size: 14px;
+  }
+  .st-pin span {
+    height: 30px;
+    padding: 0 6px 1px;
+  }
+  .st-pin[aria-pressed='true'] span,
+  .st-pin[aria-pressed='true']:hover:enabled span {
+    padding-left: 32px;
+  }
+  .st-token {
+    width: 24px;
+    height: 24px;
+    margin: -12px 0 0 3px;
+  }
+  .st-tell {
+    min-height: 84px;
+    bottom: 12px;
+  }
+  .st-role,
+  .st-role.left,
+  .st-role.right {
+    --tall: 74vh;
+    bottom: 60px;
+  }
+  .st-role .st-say {
+    bottom: 62%;
+    left: 70%;
+    padding: 6px 10px 8px;
+    font-size: 15px;
+  }
+  .st-role.right .st-say {
+    right: 66%;
+  }
+  .st-tale > .st-stage {
+    bottom: 100px;
+  }
+  .st-eight {
+    align-self: start;
+    margin-top: 14px;
+  }
+  .st-form {
+    padding: 10px 24px 14px;
+  }
+  .st-form p {
+    min-height: 44px;
+  }
+  .st-shoe {
+    bottom: 100px;
+    width: 104px;
+    height: 60px;
+  }
+}
+/* 주소창이 떠 있는 휴대폰. 고를 것이 단추 밑에 숨지 않게 줄인다. */
+@media (max-width: 810px) and (max-height: 740px) {
+  .st-top {
+    padding-top: max(7px, env(safe-area-inset-top));
+  }
+  .st-ask {
+    margin: 7px 10px 3px;
+    font-size: 19px;
+  }
+  .st-foot {
+    padding: 9px 18px max(14px, env(safe-area-inset-bottom));
+    background: inherit;
+    box-shadow: 0 -3px #4b2c2a;
+  }
+  .st-next {
+    min-height: 58px;
+  }
+  .st-make[data-step='0'] .st-set {
+    --bust: min(42vw, 23.5vh);
+  }
+  .st-cover {
+    height: 172px;
+    object-fit: cover;
+    object-position: 0 60%;
+  }
+  .st-subject {
+    font-size: 31px;
+  }
+  .st-label {
+    padding: 4px 11px 7px;
+  }
+  .st-pair {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 12px 0 10px;
+  }
+  .st-pair i {
+    flex-basis: auto;
+    margin: 0;
+  }
+  .st-pair button {
+    min-width: 53px;
+    padding: 0 4px;
+  }
+  .st-seat .st-bust {
+    margin-bottom: 28px;
+  }
+  .st-den {
+    bottom: 222px;
+  }
+  .st-edge {
+    bottom: 210px;
+  }
+  .st-homes {
+    flex: 0 0 auto;
+    gap: 17px;
+    padding-top: 6px;
+  }
+  .st-home {
+    padding: 6px 12px 6px 7px;
+  }
+  .st-photo {
+    min-height: 98px;
+  }
+  .st-words {
+    gap: 0;
+  }
+  .st-tip {
+    margin: 13px 16px 10px;
+  }
+  .st-town {
+    grid-template-columns: 1fr;
+  }
+  .st-shot {
+    display: none;
+  }
+  .st-town > div {
+    grid-column: 1;
+  }
+  .st-ride {
+    order: 2;
+  }
+  .st-cost {
+    grid-template-columns: auto 1fr;
+    align-items: baseline;
+    margin-top: 6px;
+    padding-top: 5px;
+  }
+  .st-cost .st-net {
+    justify-self: end;
+    font-size: 16px;
+    white-space: nowrap;
+  }
+  .st-cost > small {
+    grid-column: 1 / 3;
   }
 }
 @media (prefers-reduced-motion: reduce) {

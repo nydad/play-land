@@ -233,6 +233,9 @@
 .mini-page .wide {
   min-height: 54px;
 }
+.mini-shelf + .mini-say {
+  margin-top: 10px;
+}
 .mini-say {
   min-height: 46px;
   margin: 0 0 6px;
@@ -899,11 +902,47 @@ button.mini-pedal.down {
   margin: 0;
   font-size: 16px;
 }
+/* 단추 위에 떠오르는 말이 엉뚱한 자리로 가지 않게 붙잡는다. */
+#paper [data-m='act'] {
+  position: relative;
+}
+/* 말하는 동안 볼 것은 얼굴 하나뿐이라, 자리가 있으면 크게 둔다. */
+.mini-listen.near {
+  grid-template-columns: 190px 1fr;
+}
+.mini-listen.near .mini-line {
+  font-size: 18px;
+}
+@media (max-width: 470px) {
+  .mini-listen.near {
+    grid-template-columns: 1fr;
+  }
+  .mini-listen.near > div {
+    width: 214px;
+    margin: 0 auto;
+  }
+}
 .mini-reply {
   min-height: 74px;
 }
 .mini-reply .option {
   grid-column: 1 / -1;
+}
+.mini-reply button {
+  position: relative;
+}
+.mini-reply button.itch {
+  z-index: 2;
+  background: #ffc4b0;
+  animation: mini-itch 0.24s steps(2) infinite;
+}
+@keyframes mini-itch {
+  0% {
+    transform: scale(var(--itch, 1)) translateX(-1px);
+  }
+  100% {
+    transform: scale(var(--itch, 1)) translateX(2px);
+  }
 }
 .mini-poses {
   display: grid;
@@ -978,7 +1017,7 @@ button.mini-pedal.down {
   padding-right: 4px;
 }
 /* 발표 연습: 글자가 곧 목소리다 */
-.mini-listen .mini-small {
+.mini-listen .mini-line.mini-small {
   font-size: 11px;
   color: #cbbfd6;
 }
@@ -1044,7 +1083,8 @@ button.mini-pedal.down {
   list-style: none;
 }
 .mini-notes li {
-  min-height: 54px;
+  position: relative;
+  min-height: 70px;
   padding: 5px 4px;
   border: 2px dashed #c9a87f;
   border-radius: 4px;

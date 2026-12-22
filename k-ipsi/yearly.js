@@ -10,7 +10,8 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   const face = (who, mood, size, z = s) =>
     `<span class="yr-face">${typeof avatar === 'function' ? avatar(z, who, mood, size) : ''}</span>`
   const sign = (name, size = 18) => (typeof icon === 'function' ? icon(name, size) : '')
-  const pic = (place) => `<span class="yr-pic">${typeof photo === 'function' ? photo(place) : ''}</span>`
+  const pic = (place, look = '') =>
+    `<span class="yr-pic" style="${look}">${typeof photo === 'function' ? photo(place, s) : ''}</span>`
   const chips = (list) => (list?.length && typeof chipRow === 'function' ? chipRow(list) : '')
   const movedRow = (list) => (typeof movedChips === 'function' ? chips(movedChips(s, list || [])) : '')
   const comma = (n) => Math.abs(Math.round(n)).toLocaleString('ko-KR')
@@ -89,7 +90,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       '자리는 열람실에 맡아 놓고 매점에 있었다. 거기서 {친구}도 만났다.',
     ],
   ]
-  const summerAsk = ['방학 때 뭐 해? 하나만 골라 줘!', '이번 방학엔 뭐 해? 하나만 시켜.', '방학 3주래. 하나밖에 못 해.']
+  const summerAsk = ['방학 때 뭐 해? 하나만 골라 줘!', '또 학원이야? 하나만 해.', '방학 3주래. 하나밖에 못 해.']
   function holidayView(item = {}) {
     if (item.taken) return holidayPhoto(item)
     enter('fridge', { place: 'fridge', who: 'child', face: 'cheer' })
@@ -141,7 +142,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   }
 
   // ── 남들 앞에 서는 날 ─────────────────────────────────
-  const outdoor = ['field', 'playground', 'river', 'riverBike', 'gate']
+  const outdoor = ['field', 'playground', 'river', 'riverBike', 'gate', 'hallway']
   const skinOf = (place) => (outdoor.includes(place) ? 'field' : ['hall', 'gym'].includes(place) ? 'curtain' : 'door')
   const stageAsk = ['나 뭐 나갈까? 하나만 골라 줘!', '뭐가 제일 덜 창피해?', '빨리 끝나는 걸로 골라 줘. 농담이고.']
   // stageHint 는 말로만 알려 주므로 그 말에서 얼굴과 자신감 칸을 고른다.
@@ -154,8 +155,8 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     const old = (s.flags.stages || []).filter((r) => r.turn < s.turn).at(-1)
     const line = {
       win: '지난번 {무대}에서는 {한일}으로/로 박수를 제일 많이 받았다. 그 얘기를 아직도 한다.',
-      ok: '지난번 {무대}에서는 {한일}을/를 무사히 마쳤다. 내려와서 물을 세 컵 마셨다.',
-      fail: '지난번 {무대}에서는 {한일}을/를 하다가 얼어붙었다. 본인은 다 잊었다고 한다.',
+      ok: '지난번 {무대}의 {한일} 얘기가 나오면 본인은 완벽했다고 한다. 내 기억은 좀 다르다.',
+      fail: '지난번 {무대}의 {한일} 얘기는 아직 식탁에서 금지다.',
     }[old?.grade]
     return line ? tell(s, line, { 무대: tell(s, old.name), 한일: tell(s, old.act) }) : ''
   }
@@ -171,17 +172,19 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       (old ? `<p class="yr-old">${sign('album', 18)}<span>${old}</span></p>` : '')
     write(
       `<div class="yr-acts">${say('child', 'uneasy', narrow() ? 52 : 64, stageAsk[level()])}` +
-        day.acts.map((act) => actCard(act, () => startShow(item, day, act))).join('') +
+        day.acts.map((act, n) => actCard(act, n, () => startShow(item, day, act))).join('') +
         '</div>',
     )
   }
-  function actCard(act, fn) {
+  function actCard(act, k, fn) {
     const hint = stageHint(s, act),
-      [n, mood, lines] = nerves[hint] || nerves['해 볼 만해요']
+      [n, mood, lines] = nerves[hint] || nerves['해 볼 만해요'],
+      // 셋이 같은 표정이어도 같은 말을 두 번 하지는 않는다.
+      said = lines[(Math.floor(roll(s, 'yr/act') * lines.length) + k) % lines.length]
     return btn(
       face('child', mood, narrow() ? 48 : 60) +
         `<span class="yr-body"><b>${tell(s, act.name)}</b>` +
-        `<q>“${tell(s, pickOne(s, 'yr/act/' + act.key, lines))}”</q></span>` +
+        `<q>“${tell(s, said)}”</q></span>` +
         `<span class="yr-nerve" data-n="${n}"><i></i><i></i><i></i><small>${hint}</small></span>`,
       fn,
       'yr-act',
@@ -197,23 +200,29 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     sound('schoolbell')
     cameraView(item, day)
   }
+  // 아이 둘레에 떠다닐 것. 이름이 없는 순서는 과목을 보고 고른다.
+  const flairs = {
+    song: 'note', drum: 'note', baton: 'note', piano: 'note', lyrics: 'note', relay: 'run', magic: 'card',
+    foam: 'bubble', bake: 'bread', ghost: 'ghost', food: 'cup', cafe: 'coffee',
+  }
   const flairOf = (act) =>
-    act.hob === 3 || ['체력', '성실', '피로'].includes(act.stat)
+    flairs[act.key] ||
+    (act.hob === 3 || ['체력', '성실'].includes(act.stat)
       ? 'run'
-      : ['과학', '수학'].includes(act.stat)
-        ? 'lab'
-        : ['국어', '영어', '사회', '친구', '자율'].includes(act.stat)
-          ? 'talk'
-          : 'song'
+      : act.stat === '과학'
+        ? 'bubble'
+        : act.stat === '표현'
+          ? 'note'
+          : 'talk')
 
   // 부모석. 앞사람이 비킬 때 셔터를 누른다. 석 장뿐이다.
-  const SHOW = 6.8,
-    CRISIS = [4, 4.8],
-    POSE = [4.8, 6]
+  const SHOW = 6.6,
+    CRISIS = [3.9, 4.7],
+    POSE = [4.7, 5.9]
   const crowdLines = {
     open: ['“거기 태블릿 좀 내려 주세요.”', '“안 보여요, 앞에!”', '“우리 애 어디 있어?”', '“배터리 3퍼센트야, 어떡해.”'],
     mid: ['“쟤가 누구 집 애야?”', '“어머, 많이 컸다.”', '“쉿, 시작했어.”', '“{이웃}은/는 언제 나와요?”'],
-    win: ['“앙코르!”', '“쟤 누구야? 너무 잘한다.”'],
+    win: ['“와아아아!”', '“쟤 누구야? 너무 잘한다.”'],
     ok: ['“잘한다!”', '“아이고, 예뻐라.”'],
     fail: ['“괜찮아! 괜찮아!”', '“천천히 해!”'],
   }
@@ -259,7 +268,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
         '<i class="yr-wing"></i><i class="yr-wing"></i><i class="yr-flash"></i>' +
         '<div class="yr-hud"><span class="yr-beat"><i></i><b>86</b><small>내 심장</small></span>' +
         '<span class="yr-clock"><i></i></span></div><p class="yr-say"></p>' +
-        `<p class="yr-tip"><small>다음 순서, ${act}</small><b>앞사람이 비킬 때 찰칵!</b></p></div>` +
+        `<p class="yr-tip"><small>곧 시작해요, ${act}</small><b>앞사람이 비킬 때 찰칵!</b></p></div>` +
         `<div class="yr-keys"><div class="yr-shots">${'<span><canvas width="132" height="132"></canvas><b></b></span>'.repeat(3)}` +
         `</div>${btn('찰칵', () => {}, 'yr-shutter')}` +
         `${btn('폰 내리고<br>그냥 보기', () => finish(true), 'yr-skip')}</div></div>`,
@@ -272,7 +281,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       path = blockerPath(),
       shots = [],
       mine = visit
-    let t = still() ? -0.6 : -1.5,
+    let t = still() ? -0.6 : -1.4,
       last = 0,
       beatAt = -1,
       said = 0,
@@ -285,7 +294,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     const lines = [
       [0.4, 'open'],
       [2.6, 'mid'],
-      [5.2, grade],
+      [5, grade],
     ]
     function snap() {
       if (over || t < 0 || shots.length > 2) return
@@ -329,7 +338,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
         tense = at > CRISIS[0] && at < CRISIS[1]
       drawStage(g, { t: at, x: path(at), mood: moodAt(at, grade), grade, flair })
       // 심장은 위기까지 빨라졌다가 풀린다.
-      const bpm = Math.round(84 + at * 3 + Math.max(0, 1 - Math.abs(at - 4.5) / 2.4) * 34)
+      const bpm = Math.round(84 + at * 3 + Math.max(0, 1 - Math.abs(at - 4.4) / 2.4) * 34)
       if (Math.floor(now / 250) !== beatAt) {
         beatAt = Math.floor(now / 250)
         find('.yr-beat b').textContent = bpm
@@ -422,50 +431,71 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     if (!clean) crowd(g, w, h, t, x, grade)
   }
   function drawKid(g, mood, x, y, size) {
-    const sheet = typeof gallery !== 'undefined' && gallery[mood]?.naturalWidth ? gallery[mood] : null
+    // 그 표정 그림이 아직 안 왔으면 먼저 온 얼굴로 그린다. 무대에 아무도 없는 것보다 낫다.
+    const sheet =
+      typeof gallery !== 'undefined' && [mood, 'kids', 'cheer'].map((n) => gallery[n]).find((p) => p?.naturalWidth)
     if (!sheet) return
     const cw = sheet.naturalWidth / 4,
       ch = sheet.naturalHeight / 2,
       col = year(s) < 4 ? 1 : year(s) < 7 ? 2 : 3
     g.drawImage(sheet, col * cw + 4, (s.family.girl ? 0 : ch) + 6, cw - 8, ch - 10, x, y, size, size)
   }
-  // 무엇을 하는 중인지 아이 둘레에 띄운다. 노래는 음표, 말은 말풍선, 실험은 거품, 달리기는 바람.
+  // 아이 둘레에 띄우는 작은 도트. 글자 하나가 도트 하나다.
+  const ink = { k: '#2a1b33', w: '#fffdf3', r: '#e4543f', o: '#f2a03d', t: '#c98a4e', T: '#7a4a2b', y: '#ffe08a', b: '#5b9bea' }
+  const floats = {
+    ghost: ['..kkkk..', '.kwwwwk.', 'kwwwwwwk', 'kwkwwkwk', 'kwkwwkwk', 'kwwwwwwk', 'kwwwwwwk', 'kwkwwkwk', '.k.kk.k.'],
+    card: ['.kkkkkk.', 'kwwwwwwk', 'kwrwwrwk', 'kwrrrrwk', 'kwrrrrwk', 'kwwrrwwk', 'kwwwwwwk', '.kkkkkk.'],
+    bread: ['...kkkk...', '.kkttttkk.', 'kttTttTttk', 'ktTttTtttk', 'kttttttttk', 'kTTTTTTTTk', '.kkkkkkkk.'],
+    cup: ['......TT..', '..kk.TTk..', '.krrkTorrk', 'krrorrrork', 'krorrrorrk', 'kwwwwwwwwk', '.kwrrrrwk.', '.kwwwwwwk.', '..kwwwwk..', '..kkkkkk..'],
+    coffee: ['....kbk.', '....kbk.', 'kkkkkbkk', 'kwwwwwwk', '.kTTTTk.', '.kTTTTk.', '.kTTTTk.', '..kkkk..'],
+  }
+  function stampDots(g, rows, x, y, k) {
+    rows.forEach((row, j) =>
+      [...row].forEach((c, i) => {
+        if (!ink[c]) return
+        g.fillStyle = ink[c]
+        g.fillRect(Math.round(x + (i - row.length / 2) * k), Math.round(y + (j - rows.length / 2) * k), k, k)
+      }),
+    )
+  }
+  // 무엇을 하는 중인지 아이 둘레에 띄운다. 노래는 음표, 말은 말풍선, 달리기는 바람.
   function drawFlair(g, w, h, t, kind, size, bottom) {
     const cx = w / 2,
       top = bottom - size * 0.72
     g.lineWidth = 8
-    g.strokeStyle = '#2a1b33'
+    g.strokeStyle = ink.k
     g.textAlign = 'center'
     if (kind === 'talk') {
-      const say = Math.floor(t * 4) % 5
+      const turn = Math.floor(t * 4) % 5
       for (const [side, k] of [
         [1, 0],
         [-1, 2],
       ]) {
-        if ((say + k) % 5 < 2) continue
+        if ((turn + k) % 5 < 2) continue
         const x = cx + side * size * 0.62 - 62,
           y = top - 30 + k * 12
-        g.fillStyle = '#2a1b33'
+        g.fillStyle = ink.k
         g.fillRect(x - 5, y - 5, 134, 74)
-        g.fillStyle = '#fffdf3'
+        g.fillStyle = ink.w
         g.fillRect(x, y, 124, 64)
         g.fillStyle = '#8a6a78'
-        for (let i = 0; i < 3; i++) g.fillRect(x + 14, y + 14 + i * 15, [94, 70, 46][(i + say) % 3], 6)
+        for (let i = 0; i < 3; i++) g.fillRect(x + 14, y + 14 + i * 15, [94, 70, 46][(i + turn) % 3], 6)
       }
       return
     }
     for (let i = 0; i < 6; i++) {
-      const life = (t * 0.5 + i / 6) % 1,
+      const life = (t * (kind === 'ghost' ? 0.28 : 0.5) + i / 6) % 1,
         side = i % 2 ? 1 : -1,
         x = cx + side * size * (0.42 + life * 0.26) + Math.sin(life * 9 + i) * 10,
         y = top + size * 0.3 - life * size * 0.62
-      g.globalAlpha = Math.min(1, (1 - life) * 2.4)
-      if (kind === 'song') {
+      g.globalAlpha = Math.min(1, (1 - life) * 2.4, life * 8)
+      if (floats[kind]) stampDots(g, floats[kind], x, y, i % 3 ? 6 : 8)
+      else if (kind === 'note') {
         g.font = `700 ${i % 3 ? 44 : 58}px Gal, monospace`
         g.strokeText('♪', x, y)
         g.fillStyle = ['#ffe58a', '#ffb3c4', '#a8e6cf'][i % 3]
         g.fillText('♪', x, y)
-      } else if (kind === 'lab') {
+      } else if (kind === 'bubble') {
         const r = 8 + (i % 3) * 7 + life * 8
         g.fillStyle = ['#8fe3c0', '#ff9fc6', '#a9d4ff'][i % 3]
         g.beginPath()
@@ -596,15 +626,30 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     g.restore()
   }
 
-  // 막이 내린 뒤
+  // 막이 내린 뒤. 제목은 객석에서 들린 소리이고, 단추는 부모가 하는 말이다. 클수록 모르는 척해 줘야 한다.
   const bows = {
-    win: { seal: '환호', title: '목이 쉬도록 소리를 질렀다', go: '“우리 {딸}이에요/예요!” 하고 자랑하기', noise: 'cheer' },
-    ok: { seal: '박수', title: '손바닥이 빨개지도록 박수를 쳤다', go: '“잘했어!” 세 번 말하기', noise: 'success' },
-    fail: { seal: '토닥', title: '제일 먼저 일어나서 박수를 쳤다', go: '떡볶이 먹고 들어가기', noise: 'heart' },
+    win: {
+      seal: '환호',
+      title: '“와아아아!”',
+      go: ['“우리 {딸}이에요/예요!” 하고 자랑하기', '모르는 척 엄지만 들기', '“고생했어.” 한마디만 하기'],
+      noise: 'cheer',
+    },
+    ok: {
+      seal: '박수',
+      title: '짝짝짝짝짝!',
+      go: ['“잘했어!” 세 번 말하기', '“뭐, 잘하던데?” 하기', '“고생했어.” 한마디만 하기'],
+      noise: 'success',
+    },
+    fail: {
+      seal: '토닥',
+      title: '“괜찮아! 괜찮아!”',
+      go: ['떡볶이 먹고 들어가기', '아무 말 없이 치킨 시키기', '“뭐 먹고 싶어?” 하기'],
+      noise: 'heart',
+    },
   }
   const shotLines = {
     best: '{짝}이/가 이 사진으로 프로필을 바꿨다. 10분 만이었다.',
-    clear: '{짝}에게 보냈더니 하트가 세 개 왔다. 한 장 건졌으면 됐다.',
+    clear: '옆에 있는 {짝}에게 보냈더니 하트가 세 개 왔다. 말로 해도 되는데.',
     half: '반은 {아이}, 반은 앞사람 태블릿이다.',
     head: '앞사람 태블릿이 아주 선명하다. 자세히 보면 그 안에 {아이}이/가 있다.',
     late: '언제 누를지 재다가 끝났다. 그래도 눈으로는 다 봤다.',
@@ -619,11 +664,11 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     write(
       `<div class="yr-bow" data-grade="${r.grade}">` +
         (r.grade === 'win' && !still() ? `<div class="yr-confetti" aria-hidden="true">${confetti()}</div>` : '') +
-        `<figure class="yr-shot"${eyes ? ' data-eyes' : ''}><canvas width="640" height="${narrow() ? 460 : 540}" role="img" ` +
+        `<figure class="yr-shot"${eyes ? ' data-eyes' : ''}><canvas width="640" height="${narrow() ? 400 : 540}" role="img" ` +
         `aria-label="${tell(s, '무대에 선 {아이}')}"></canvas><b class="yr-seal">${by.seal}</b>` +
         `<figcaption>${quote(tell(s, shotLines[shot.kind]))}</figcaption></figure>` +
-        `<div class="yr-news"><div class="tag">${r.name}, ${r.act}</div><h1>${by.title}</h1>` +
-        `<p>${quote(r.text)}</p>${movedRow(r.moved)}${btn(tell(s, by.go), () => done(), 'yr-go')}</div></div>`,
+        `<div class="yr-news"><div class="yr-lead"><div class="tag">${r.name}, ${r.act}</div><h1>${by.title}</h1></div>` +
+        `<p>${quote(r.text)}</p>${movedRow(r.moved)}${btn(tell(s, by.go[level()]), () => done(), 'yr-go')}</div></div>`,
     )
     const g = $('paper').querySelector('canvas').getContext('2d')
     // 그림이 늦게 오는 휴대폰을 위해 몇 번 다시 그린다.
@@ -637,7 +682,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   }
   const confetti = () =>
     Array.from({ length: 34 }, (_, i) => {
-      const x = (i * 37 + 11) % 100,
+      const x = (i * 37 + 11) % 95,
         col = ['#ffce72', '#f0604a', '#90d4b5', '#8fb6ff', '#ffb3c4'][i % 5]
       return `<i style="left:${x}%;background:${col};animation-delay:${((i * 53) % 90) / 100}s"></i>`
     }).join('')
@@ -647,74 +692,97 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   const townOrder = [0, 7, 2, 1, 3, 8, 9, 4, 10, 6, 5]
   const townPics =
     'regions:1 regions:2 regions:3 regions:5 regions:7 regions:9 regions:8 regions:4 regions:6 moments3:8 moments3:9'.split(' ')
+  // 동네 그림이 오기 전에는 넉 장을 열한 동네가 나눠 쓴다. 저마다 다른 데를 당겨 보여 같은 사진 같지 않게 한다.
+  const townCrops = {
+    1: [2.1, '20% 34%'],
+    2: [2.3, '55% 84%'],
+    3: [2.1, '4% 82%'],
+    4: [1.8, '6% 30%'],
+    5: [2.4, '80% 48%'],
+    6: [2, '100% 34%'],
+    7: [2.2, '100% 88%'],
+    8: [1.7, '74% 30%'],
+    9: [2, '0% 0%'],
+    10: [2.1, '96% 62%'],
+  }
+  function townPic(i) {
+    const sheet = townPics[i].split(':')[0],
+      here =
+        typeof packedArt !== 'undefined' ? packedArt[sheet] : typeof extraArt !== 'undefined' && extraArt.includes(sheet),
+      [zoom, at] = (!here && townCrops[i]) || [1, '50% 50%']
+    return pic(townPics[i], `--zoom:${zoom};--at:${at}`)
+  }
   function moveView() {
     if (year(s) >= 9) return stayPut()
-    const now = towns[s.area]
     enter('town', { place: 'living', who: 'none' })
+    // 휴대폰에서는 {짝}의 말이 유리창 위로 올라간다. 무엇을 하면 되는지가 맨 먼저 보여야 한다.
     write(
-      '<div class="yr-window"><div class="yr-sign"><b>두꺼비 부동산</b>' +
-        `<span>지금 우리 집은 ${townShort(s.area)}, 월 ${now[2]}만 원, 학원가까지 ${now[3]}분</span></div>` +
+      `<div class="yr-first">${moveAsk(50)}</div>` +
+        '<div class="yr-window"><div class="yr-sign"><b>두꺼비 부동산</b>' +
+        `<span>지금 우리 집은 ${townShort(s.area)}, 월 ${rent()}만 원, 학원가까지 ${towns[s.area][3]}분</span></div>` +
         `<div class="yr-houses">${townOrder.map(houseCard).join('')}` +
         '<span class="yr-lunch" aria-hidden="true">점심 먹고<br>올게요<small>2시까지</small></span></div></div>' +
         `<div class="yr-deal">${dealIntro()}</div>`,
     )
   }
+  // 같은 동네에서 방을 줄여 옮긴 집은 월세가 싸다. 표에 적힌 월세가 아니라 진짜로 내는 돈을 견준다.
+  const rent = () => monthMoney(s, true).housing
   const versus = (n) => (n ? `<i class="yr-${n > 0 ? 'worse' : 'better'}">${n > 0 ? '▲' : '▼'}${comma(n)}</i>` : '')
   function houseCard(i) {
-    const now = towns[s.area],
-      to = towns[i],
+    const to = towns[i],
       ours = i === s.area
     return btn(
-      `${pic(townPics[i])}<b>${townShort(i)}</b>` +
+      `${townPic(i)}<b>${townShort(i)}</b>` +
         (ours
           ? '<span class="yr-line">지금 우리 집</span>'
-          : `<span class="yr-line">월 ${to[2]}만${versus(to[2] - now[2])}</span><span class="yr-line">학원가 ${to[3]}분</span>`),
+          : `<span class="yr-line">월 ${to[2]}만${versus(to[2] - rent())}</span><span class="yr-line">학원가 ${to[3]}분</span>`),
       () => openTown(i),
       'yr-house' + (ours ? ' yr-ours' : ''),
       ours,
     )
   }
+  const moveAsk = (size) => say('partner', 'smile', size, '한 집만 물어보고 가자. 묻는 건 공짜잖아.')
   const dealIntro = () =>
-    say('partner', 'smile', narrow() ? 50 : 64, '보기만 하자. 보는 건 공짜잖아.') +
+    moveAsk(64) +
     '<p class="yr-blank">유리창에서 동네를 하나 눌러 보세요.<br>이사하면 통장에 얼마가 남는지 바로 나와요.</p>' +
     btn('“그냥 여기 살자.”', () => render(), 'pale wide')
-  function openTown(i) {
-    sound('page')
+  function pressTown(i) {
     $('paper')
       .querySelectorAll('.yr-house')
       .forEach((n, k) => n.setAttribute('aria-pressed', String(townOrder[k] === i)))
-    const deal = $('paper').querySelector('.yr-deal')
+    return $('paper').querySelector('.yr-deal')
+  }
+  function openTown(i) {
+    sound('page')
+    const deal = pressTown(i)
     deal.innerHTML = dealPaper(i)
     deal.dataset.open = '1'
     deal.scrollTop = 0
   }
   function closeTown() {
-    delete $('paper').querySelector('.yr-deal').dataset.open
+    const deal = pressTown(-1)
+    deal.innerHTML = dealIntro()
+    delete deal.dataset.open
   }
   function dealPaper(i) {
     const cash = relocation(s, i, false),
       loan = relocation(s, i, true),
-      now = towns[s.area],
-      to = towns[i],
       plain = cash.after >= 0,
-      deal = plain ? cash : loan
-    // 이사 뒤의 보통 달. 진짜로 옮기지 않고 복사본에서만 셈한다.
-    const after = structuredClone(s)
-    after.area = i
-    after.debt = deal.debt
-    const why = blockedMove(cash, loan)
+      deal = plain ? cash : loan,
+      why = blockedMove(cash, loan),
+      later = why ? null : laterMonth(i, deal)
     const line = (name, n, cls = '') => `<p class="${cls}"><span>${name}</span><b>${n}</b></p>`
     return (
       btn('접기', closeTown, 'yr-close') +
-      `<div class="yr-spot">${pic(townPics[i])}<h1>${townShort(i)}</h1></div><p class="yr-word">${to[6]}</p>` +
+      `<div class="yr-spot">${townPic(i)}<h1>${townShort(i)}</h1></div><p class="yr-word">${towns[i][6]}</p>` +
       '<div class="yr-facts">' +
-      line('학원가까지', `${now[3]}분 → ${to[3]}분`) +
-      line('월세와 관리비', `${now[2]}만 → ${to[2]}만`) +
-      `<p>${tell(s, moveSchool(i))}</p></div>` +
+      line('학원가까지', `${towns[s.area][3]}분 → ${towns[i][3]}분`) +
+      line('월세와 관리비', `${rent()}만 → ${towns[i][2]}만`) +
+      `<p>${tell(s, moveSchool(i))}</p></div>${why ? '' : moveToll(i, !plain)}` +
       '<div class="yr-sum">' +
       line('지금 통장', comma(s.현금) + '만') +
       line('돌려받는 보증금', signed(s.보증금)) +
-      line('새 집 보증금', signed(-to[1])) +
+      line('새 집 보증금', signed(-towns[i][1])) +
       line('이삿짐과 복비', signed(-cash.cost)) +
       (deal.draw ? line('은행에서 빌리는 돈', signed(deal.draw)) : '') +
       line(
@@ -725,16 +793,42 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       '</div>' +
       (why
         ? `<p class="yr-why">${why}</p>`
-        : `<p class="yr-month">${monthWords(monthMoney(s, true).net, monthMoney(after, true).net, deal)}</p>` +
-          btn(plain ? '이 집으로 계약하기' : comma(loan.draw) + '만 원 빌려서 계약하기', () => sealDeal(i, !plain), 'yr-go')) +
+        : `<div class="yr-facts yr-later">${laterLines(later, deal, line)}</div>` +
+          btn(
+            plain ? '이 집으로 계약하기' : comma(loan.draw) + '만 원 빌려서 계약하기',
+            () => sealDeal(i, !plain, later.warn),
+            'yr-go',
+          )) +
       btn('“그냥 여기 살자.”', () => render(), 'text wide')
     )
   }
-  function monthWords(before, after, deal) {
-    const was = before < 0 ? `다달이 ${comma(before)}만 원 모자라던` : `다달이 ${comma(before)}만 원 남던`,
-      now = after < 0 ? `${comma(after)}만 원씩 <b class="yr-worse">모자라요</b>` : `${comma(after)}만 원씩 남아요`
-    return `${was} 살림이 ${now}.` + (deal.draw ? ` 이자가 다달이 ${deal.interest}만 원이에요.` : '')
+  // 이사하면 누가 얼마나 힘든지. 복사본을 먼저 이사시켜 보고 달라진 것만 칩으로 보여 준다.
+  const moveKeys = ['현금', '친구', '피로', '체력', '배우자']
+  const movedFrom = (old, now) => moveKeys.map((k) => [k, round(now[k] - old[k])]).filter(([, d]) => d)
+  function moveToll(i, loan) {
+    const copy = structuredClone(s)
+    if (typeof effectChips !== 'function' || !relocate(copy, i, loan)) return ''
+    const toll = movedFrom(s, copy).filter(([k]) => k !== '현금')
+    return chips(effectChips(s, toll.map(([k, d]) => k + (d > 0 ? '+' : '') + d).join(' ')))
   }
+  // 이사 뒤의 보통 달. 진짜로 옮기지 않고 복사본에서만 셈한다. 몇 달이나 버티는지가 진짜로 궁금한 것이다.
+  const months = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열']
+  function laterMonth(i, deal) {
+    const after = structuredClone(s)
+    Object.assign(after, { area: i, debt: deal.debt, 현금: deal.after })
+    delete after.flags.small
+    const m = monthMoney(after, true),
+      last = m.net < 0 ? Math.floor(deal.after / -m.net) : 99
+    m.warn = last > 24 ? '' : `이대로면 통장이 ${last ? (months[last] || last) + ' 달 만에 바닥나요' : '한 달을 못 버텨요'}.`
+    return m
+  }
+  const laterLines = (m, deal, line) =>
+    line(
+      '그다음부터 다달이',
+      `${signed(monthMoney(s, true).net)} → <span class="yr-${m.net < 0 ? 'worse' : 'better'}">${signed(m.net)}</span>`,
+    ) +
+    (deal.debt ? line(`은행에 다달이 갚는 돈 <small>이자 ${m.interest}만</small>`, comma(m.repay + m.interest) + '만') : '') +
+    (m.warn ? `<p class="yr-worse">${m.warn}</p>` : '')
   function blockedMove(cash, loan) {
     if (s.flags.moved === s.turn) return '이번 달에 벌써 한 번 이사했어요. 이삿짐센터도 말려요.'
     if (cash.after >= 0 || loan.eligible) return ''
@@ -746,21 +840,21 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       : nearby(s.area, i)
         ? '학교는 그대로 다녀요.'
         : '전학을 가야 해요.'
-  function sealDeal(i, loan) {
+  function sealDeal(i, loan, warn) {
     ask(
       tell(s, '{새동네}으로/로 이사할까요?', { 새동네: townShort(i) }),
-      tell(s, '{아이}은/는 {친구}과/와 멀어지고, 도장을 찍으면 물릴 수 없어요.') + (loan ? ' 빚도 생겨요.' : ''),
+      tell(s, '{아이}은/는 {친구}과/와 멀어지고, 도장을 찍으면 물릴 수 없어요.') +
+        (warn ? ' ' + warn : loan ? ' 빚도 생겨요.' : ''),
       () => moveHouse(i, loan),
       '도장 찍기',
     )
   }
-  const moveKeys = ['현금', '친구', '피로', '체력', '배우자']
   function moveHouse(i, loan) {
-    const before = moveKeys.map((k) => s[k])
+    const before = { ...s }
     if (!relocate(s, i, loan)) return moveView()
     save()
     sound('stamp')
-    noodleView(moveKeys.map((k, n) => [k, round(s[k] - before[n])]).filter(([, d]) => d))
+    noodleView(movedFrom(before, s))
   }
   const noodleSaid = ['여기 내 방이야? {나}, 나 창문 쪽!', '그래서 와이파이 비밀번호 뭐야?', '학교까지 몇 분 걸려? 아, 나 방금 {나} 같았다.']
   function noodleView(moved) {

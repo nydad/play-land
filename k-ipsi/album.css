@@ -426,7 +426,7 @@ button.fridgeStrip:hover:enabled {
   padding: 19px 18px 16px;
   border: 1px solid #dcc59c;
   background:
-    repeating-linear-gradient(transparent 0 30px, #cfdde0 30px 31px) 0 14px,
+    repeating-linear-gradient(transparent 0 28px, #cfdde0 28px 29px) 0 14px,
     #fffef7;
   box-shadow:
     0 2px 0 #e3cda6,
@@ -436,11 +436,10 @@ button.fridgeStrip:hover:enabled {
   margin: 0;
   color: #3d3350;
   font-size: 16px;
-  line-height: 31px;
+  line-height: 29px;
   text-indent: 0.9em;
 }
 .finLetter .finPs {
-  margin-top: 31px;
   color: #5f5470;
   font-size: 15px;
   text-indent: 0;
@@ -453,7 +452,7 @@ button.fridgeStrip:hover:enabled {
   border-color: #d3c9b8;
   background:
     linear-gradient(90deg, transparent 33px, #e7b3a8 33px 34px, transparent 34px),
-    repeating-linear-gradient(transparent 0 30px, #d9dcd6 30px 31px) 0 14px,
+    repeating-linear-gradient(transparent 0 28px, #d9dcd6 28px 29px) 0 14px,
     linear-gradient(174deg, #f7f3e6 0 47%, #ece6d4 47.4%, #f6f1e2 48.4%);
 }
 .finLetter.drawer p {
@@ -463,6 +462,24 @@ button.fridgeStrip:hover:enabled {
   margin: 0 0 14px;
   padding-left: 12px;
   border-left: 3px solid var(--line);
+}
+
+/* 다음 장과 앞 장. 앞 장 단추는 작게 옆에 붙인다. */
+.finNav {
+  display: flex;
+  gap: 9px;
+  margin-top: 12px;
+}
+.finNav button {
+  flex: 1;
+  min-height: 50px;
+  margin: 0;
+}
+.finNav .finBack {
+  flex: 0 0 50px;
+  padding: 0;
+  font-size: 24px;
+  line-height: 1;
 }
 
 /* 넓은 화면에서 그림 아래에 놓는 곁들임 */

@@ -58,14 +58,17 @@ const nameTags = {
 }
 const townShort = (i) =>
   ['은평구', '대치동', '목동', '분당', '수성구', '남해', '해운대', '중계동', '평촌', '둔산동', '봉선동'][i]
+// 짝을 적지 않은 '{짝}이었다'도 받침을 보고 '아내였다'로 바로잡는다.
 const tagPattern =
-  /\{([가-힣]+)\}(이에요\/예요|이랑\/랑|으로\/로|이네\/네|이야\/야|이라\/라|이다\/다|이\/가|은\/는|을\/를|과\/와|아\/야)?/g
+  /\{([가-힣]+)\}(?:(이에요\/예요|이랑\/랑|으로\/로|이네\/네|이야\/야|이라\/라|이다\/다|이\/가|은\/는|을\/를|과\/와|아\/야)|(이었|이에요|이예요|이고|이지|이면|이든|이나|이니|이잖|이야(?!기)|이네|이라|이랑|이다)(?!\/))?/g
+const openEnd = { 이었: '였', 이에요: '예요', 이예요: '예요' }
 // extra 는 그 자리에서만 쓰는 이름표다. 예: tell(s, '{과목} 학원', { 과목: '수학' })
 function tell(s, text, extra = null) {
   const body = typeof text === 'function' ? text(s) : text
-  return String(body ?? '').replace(tagPattern, (whole, tag, pair) => {
+  return String(body ?? '').replace(tagPattern, (whole, tag, pair, stem) => {
     const word = extra?.[tag] ?? nameTags[tag]?.(s)
     if (word == null) return whole
+    if (stem) return word + (hasTail(word) ? stem : (openEnd[stem] ?? stem.slice(1)))
     return word + (pair ? particle(word, pair) : '')
   })
 }

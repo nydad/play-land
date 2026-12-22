@@ -39,10 +39,27 @@ const shots = homes.map((home, h) => {
   }
   return list
 })
+// 살다가 드물게 닿는 형편. 동네를 바꾸거나 한 군데를 끝까지 몰아 본다.
+const crammed = ['academy:1', 'academy:2', 'tutor:0', 'academy:1', 'academy:4', 'tutor:1', 'academy:3']
+const corners = [
+  ...e.towns.map((_, area) => ({ area })),
+  { 피로: 94, 스트레스: 90, 체력: 12, board: crammed },
+  { 신뢰: 12, 다른신뢰: 12, 스트레스: 88 },
+  { 부부: 12, 예민: 92, 배우자: 12 },
+  { 현금: -900, debt: 2600, board: crammed },
+  { 열정: 8, 성실: 12, 집중: 12, board: Array(7).fill('rest') },
+  { 친구: 8, 자율: 12 },
+  { 현금: 9000, 신뢰: 95, 부부: 95, 열정: 95, 자율: 95, 친구: 95 },
+  { board: Array(7).fill('online:1') },
+]
 // 그 달에 가장 가까운 상태. 조건이 있으면 조건에 맞는 것을 먼저 찾는다.
 function stateFor(list, turn, test) {
   const near = [...list].sort((a, b) => Math.abs(a.turn - turn) - Math.abs(b.turn - turn))
-  if (test) for (const shot of near) if (safe(() => test({ ...shot, turn }))) return { ...shot, turn }
+  if (test) {
+    for (const shot of near) if (safe(() => test({ ...shot, turn }))) return { ...shot, turn }
+    for (const shot of near.slice(0, 6))
+      for (const corner of corners) if (safe(() => test({ ...shot, turn, ...corner }))) return { ...shot, turn, ...corner }
+  }
   return { ...near[0], turn, forced: !!test }
 }
 function safe(work) {
@@ -66,7 +83,7 @@ function particleFlaws(s, raw, extra) {
     const word = extra?.[tag] ?? e.nameTags[tag]?.(s)
     if (word != null && e.particle(word, bare[tail]) !== tail) found.push(`'${whole}' 은 이름에 따라 '${word}${tail}' 이 된다. '${bare[tail]}' 로 적는다`)
   }
-  const twice = /\{(아이|이름|친구|친구이름|그애|그애이름|이웃|이웃이름)\}이(가|는|를|와|랑|도|만|한테|의|네)(?![가-힣])/.exec(raw)
+  const twice = /\{(아이|이름|친구|친구이름|그애|그애이름|이웃|이웃이름)\}이(가|는|를|와|랑|도|만|한테|의|네)(?![가-힣/])/.exec(raw)
   if (twice) found.push(`'${twice[0]}' 는 이름에 따라 '이' 가 겹치거나 남는다`)
   return found
 }

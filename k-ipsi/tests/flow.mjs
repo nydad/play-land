@@ -6,7 +6,7 @@ import { resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { root } from '../web.mjs'
 import { engine as e, familyOf, policyOf, sayMissing, ways } from './engine.mjs'
-import { countArg, flaws, ledger } from './kit.mjs'
+import { countArg, flaws, ledger, stop } from './kit.mjs'
 
 const wanted = countArg(24)
 const flag = (name, def) => {
@@ -34,10 +34,14 @@ for (const file of readdirSync(root).filter((f) => f.endsWith('.js'))) {
 
 // 2. 상태가 온전한지. 숫자는 0~100, 통장과 빚만 다르다.
 const numbers = [...e.bodyKeys, ...e.skills]
-const itemKinds = new Set([
-  ...Object.keys(e.agendaNames),
-  ...'story receipt notice shortlist deadline winterStage retake clash additional pray clinic talk route boxes wait'.split(' '),
-])
+// 화면이 열 줄 아는 일. game.js 의 viewTable 에 없는 일은 화면에서 소리 없이 버려진다.
+const table = /const viewTable = \(\) => \(\{([\s\S]*?)\n\}\)/.exec(readFileSync(resolve(root, 'game.js'), 'utf8'))
+const itemKinds = new Set([...(table?.[1] || '').matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]))
+if (itemKinds.size < 20) stop('game.js 에서 viewTable 을 읽지 못했다. 이 시험이 보는 자리가 바뀌었다.')
+for (const story of book.all.values())
+  for (const p of story.pick || [])
+    for (const mini of [p.mini, p.risk?.mini])
+      if (mini && !itemKinds.has(mini)) faults.add(`화면이 모르는 놀이 '${mini}' 를 부른다`, `${story.id} 의 “${p.say}”`)
 function inspect(s, where) {
   for (const k of numbers) {
     const v = s[k]
@@ -50,7 +54,7 @@ function inspect(s, where) {
   if (s.board.length !== 7) faults.add(`저녁이 ${s.board.length}칸이다`, where())
   for (const key of s.board) if (!e.acts[key.split(':')[0]]) faults.add(`모르는 저녁 '${key}'`, where())
   for (const q of s.queue) {
-    if (!itemKinds.has(q.kind)) faults.add(`모르는 일 '${q.kind}'`, where())
+    if (!itemKinds.has(q.kind)) faults.add(`화면이 모르는 일 '${q.kind}'`, where())
     if (q.kind === 'story' && !e.storyOf(q.id)) faults.add(`없는 이야기 '${q.id}' 가 줄에 있다`, where())
   }
   for (const d of s.due) {

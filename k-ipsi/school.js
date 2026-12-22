@@ -835,6 +835,8 @@ const { sitExam, middleReport, elementaryNote } = (() => {
   const five = skills.slice(0, 5)
   const letter = (score) => 'ABCDE'[[90, 80, 70, 60].findIndex((x) => score >= x)] || 'E'
   const worn = (s) => Math.max(0, s.피로 - 55) * 0.16 + Math.max(0, s.스트레스 - 55) * 0.12
+  // 화면에는 평균을 정수로 적는다. 차이도 정수끼리 빼야 89점과 65점 사이가 23점이 되지 않는다.
+  const whole = Math.round
   const shake = (s, key, width) => (roll(s, key) - 0.5) * width
   // 평균 언저리에서는 실력 차이가 점수로 크게 벌어지고, 100점에 가까울수록 한 문제가 어렵다.
   // 못 본 쪽은 덜 가파르다. 찍은 것도 몇 개는 맞는다.
@@ -1242,7 +1244,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
       }
     })
     const average = round(mean(rows.map((r) => r.score))),
-      diff = last ? round(average - last.mean) : null
+      diff = last ? whole(average) - whole(last.mean) : null
     const by = (key) => [...rows].sort((a, b) => (key(a) ?? 0) - (key(b) ?? 0))
     const low = by((r) => r.score)[0],
       top = by((r) => r.score).at(-1),
@@ -1284,10 +1286,10 @@ const { sitExam, middleReport, elementaryNote } = (() => {
       내린차: Math.abs(down.diff ?? 0),
       틀린: gone(down),
       과학틀린: gone(rows[4]),
-      평균: Math.round(average),
-      지난: Math.round(last?.mean ?? 0),
-      차: Math.abs(Math.round(diff ?? 0)),
-      전교: Math.round(x.avg),
+      평균: whole(average),
+      지난: whole(last?.mean ?? 0),
+      차: Math.abs(diff ?? 0),
+      전교: whole(x.avg),
       학원수: ['', '한', '두', '세', '네', '다섯', '여섯', '일곱'][lessonsOf(s)],
       부름: s.family.mom ? '어머님' : '아버님',
     })
@@ -1354,7 +1356,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
       t: '점수 옆에 전교 평균이 나온다. {최저} {최저점}점, 평균 {최저평균}점. 눈이 자꾸 옆 칸으로 간다.',
     },
     {
-      if: (x) => x.rows.some((r) => r.grade === 'C'),
+      if: (x) => x.count < 3 && x.rows.some((r) => r.grade === 'C'),
       t: '“C가 몇 등이냐?” 등수는 없다고 했다. “그럼 잘한 거네.” 할머니 셈이 제일 좋다.',
     },
     {
@@ -1434,7 +1436,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
       diff: since('예체능', Math.round(skill)),
     }
     const average = round(mean(rows.map((r) => r.score))),
-      diff = last ? round(average - last.mean) : null
+      diff = last ? whole(average) - whole(last.mean) : null
     const by = (key) => [...rows].sort((a, b) => key(b) - key(a))[0]
     const lift = by((r) => r.score - r.paper),
       sink = by((r) => r.paper - r.score),
@@ -1457,7 +1459,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
       최저: low.sub,
       최저점: low.score,
       최저평균: low.avg,
-      차: Math.abs(Math.round(diff ?? 0)),
+      차: Math.abs(diff ?? 0),
     })
     const result = {
       turn: s.turn,

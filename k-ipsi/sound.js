@@ -5,8 +5,8 @@
 // 가락 적는 법: '음이름+옥타브:길이'. 길이는 16분음표 몇 개인지이고, 안 적으면 앞 음과 같다.
 // '-' 는 쉼표, '@box' 는 여기부터 그 악기, '|' 는 읽기 쉬우라고 그은 마디줄이다. 화음도 같은 식으로 적는다.
 //
-// 곡은 모두 학교 종 네 음 '미 시 도 솔'에서 나왔다. 봄은 이 네 음을 거꾸로 부르고, 시험은 단조로 부르고,
-// 발표를 기다리는 곡은 마지막 한 음을 끝내 치지 않는다. 합격 소리와 결말이 그 빈 음을 채운다.
+// 제목, 봄, 겨울, 시험, 기다림, 결말은 학교 종 네 음 '미 시 도 솔'을 나눠 쓴다. 봄은 거꾸로, 시험은 단조로 부르고,
+// 기다림은 마지막 한 음을 끝내 치지 않는다. 합격 소리가 그 빈 음을 채운다. 가락을 고칠 때 이 네 음은 남겨 둔다.
 const Sound = (() => {
   const songs = {
     title: {
@@ -378,6 +378,8 @@ const Sound = (() => {
     wokeAt = 0
   let master, music, effectsBus, noise, waves, vibrato
   let wanted = 'none',
+    tonic = 0,
+    clearAt = 0,
     layers = []
   const memo = {},
     last = {}
@@ -413,7 +415,7 @@ const Sound = (() => {
     o.frequency.setValueAtTime(hz, t)
     return o
   }
-  // 다 울린 마디는 끊어 준다. 이어 두면 한 시간 뒤에 수만 개가 쌓인다.
+  // 다 울린 음은 떼어 낸다. 이어 두면 한 시간 뒤에 수만 개가 쌓인다.
   function tidy(source, ...nodes) {
     source.onended = () => {
       for (const n of [source, ...nodes]) n.disconnect()
@@ -526,7 +528,7 @@ const Sound = (() => {
     g.gain.setTargetAtTime(0, t + a + hold, len / 4)
     shake(o, [g], t, t + a + hold + len * 1.7, trem)
   }
-  // 소리를 이어 붙여 울리고 끊는다. trem 은 [1초에 떠는 횟수, 깊이].
+  // 소리 하나를 이어 울리고, 끝나면 떼어 낸다. trem 은 [1초에 떠는 횟수, 깊이].
   function shake(source, chain, t, end, trem) {
     if (!trem) source.connect(chain[0])
     else {
@@ -591,7 +593,10 @@ const Sound = (() => {
     const song = songs[name],
       past = memo[name],
       out = gain(music, 0)
-    const tone = filter(gain(out, song.vol || 0.2), 'lowpass', song.cut || 4200, 0.5)
+    const tone = filter(gain(out, song.vol), 'lowpass', 4200, 0.5)
+    // 음이 울리다 말다 하면 들어오는 채널 수가 바뀌어 필터가 튄다. 처음부터 둘로 못 박는다.
+    tone.channelCount = 2
+    tone.channelCountMode = 'explicit'
     const side = (to, x) => {
       if (!ctx.createStereoPanner) return to
       const n = ctx.createStereoPanner()
@@ -627,8 +632,10 @@ const Sound = (() => {
       from = 0
       layer.score = arrange(song, ++layer.turn)
     }
+    layer.at = from
     layer.i = layer.score.list.filter((e) => e.at < from).length
-    layer.zero = now + 0.1 - clock(song, from)
+    // 합격 소리나 학교 종이 아직 울리면 끝날 때까지 첫 음을 미룬다. 조가 다른 두 가락이 부딪히지 않게.
+    layer.zero = Math.max(now + 0.1, clearAt) - clock(song, from)
     swell(layer, 1)
     return layer
   }
@@ -690,7 +697,7 @@ const Sound = (() => {
       else if (!l.end) {
         l.end = now + fade
         swell(l, 0)
-        memo[l.name] = { turn: l.turn, bar: (l.at || 0) / l.score.bar, at: now }
+        memo[l.name] = { turn: l.turn, bar: l.at / l.score.bar, at: now }
       }
     if (same?.end) {
       same.end = 0
@@ -705,6 +712,8 @@ const Sound = (() => {
   function bgm(name = 'none') {
     if (name === wanted || (name !== 'none' && !Object.hasOwn(songs, name))) return
     wanted = name
+    // 곡을 끈 뒤에도 조는 남겨 둔다. 기다리던 곡의 빈 음을 합격 소리가 같은 조에서 채운다.
+    tonic = songs[name]?.key ?? tonic
     if (on && ctx && !hidden()) follow()
   }
   function duck(ms = 800, depth = 0.35) {
@@ -720,8 +729,7 @@ const Sound = (() => {
   // ---------- 효과음 ----------
   // 흐르는 곡과 부딪히지 않게 효과음을 그 곡의 으뜸화음이나 버금딸림화음 자리로 옮긴다. 가까운 쪽을 고른다.
   function shift() {
-    const key = songs[wanted]?.key ?? 0
-    const near = [key, key + 5].map((n) => ((n + 5) % 12) - 5)
+    const near = [tonic, tonic + 5].map((n) => ((n + 5) % 12) - 5)
     return Math.abs(near[0]) <= Math.abs(near[1]) ? near[0] : near[1]
   }
   let size = 1
@@ -988,6 +996,7 @@ const Sound = (() => {
     past.at = t
     const [volume, hush] = manner[name]
     if (hush) duck(hush)
+    if (hush > 1500) clearAt = now + hush / 1000
     size = volume
     effects[name](t, past.n, past.times++)
     size = 1

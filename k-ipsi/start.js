@@ -549,6 +549,7 @@ const { home, prologue, help } = (() => {
 
   // 화살표로도 옮겨 다닌다. 그쪽에서 가장 가까운 단추를 찾으므로 지도에서도 방향대로 간다.
   addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('pop').open && !e.isComposing) return document.querySelector('.st-back-step')?.click()
     const way = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key],
       el = document.querySelector('.st:not(.st-tale)')
     if (!way || !el || $('pop').open || (way[0] && e.target.matches('input'))) return
@@ -630,16 +631,27 @@ const { home, prologue, help } = (() => {
     fit(el)
     music('title')
   }
-  // 인물이 설 자리를 로고 아래와 단추 위 사이로 맞춘다.
+  // 인물이 설 자리를 로고 아래와 단추 위 사이로 맞춘다. 로고는 도트가 고르게 보이는 배수로 맞춘다.
   function fit(el) {
     const logo = el.querySelector('.st-logo'),
-      menu = el.querySelector('.st-menu')
+      menu = el.querySelector('.st-menu'),
+      c = logo.querySelector('canvas')
+    let wide = 0
     const measure = () => {
+      if (wide !== innerWidth + innerHeight / 9999) {
+        wide = innerWidth + innerHeight / 9999
+        c.style.width = ''
+        const dots = (c.offsetWidth * devicePixelRatio) / LW,
+          even = (Math.floor(dots) * LW) / devicePixelRatio
+        if (Math.floor(dots) > dots * 0.88) c.style.width = even + 'px'
+      }
       el.style.setProperty('--sky', logo.offsetTop + logo.offsetHeight + 'px')
       el.style.setProperty('--menu', menu.offsetHeight + 'px')
     }
     measure()
-    new ResizeObserver(measure).observe(menu)
+    const eye = new ResizeObserver(measure)
+    eye.observe(menu)
+    eye.observe(el)
   }
   // ── 우리 집 만들기 ────────────────────────────────────
   // 세 걸음 모두 같은 식탁 위에서 벌어진다. 책, 사진, 지도를 차례로 펴 놓는다.
@@ -671,7 +683,7 @@ const { home, prologue, help } = (() => {
     const back = [() => home(true), stepName, stepHome][n]
     const el = paint(
       `<div class="st st-make" data-step="${n}">
-        <div class="st-top">${btn('◀ 뒤로', () => back(), 'st-small')}
+        <div class="st-top">${btn('◀ 뒤로', () => back(), 'st-small st-back-step')}
           <ol class="st-road" aria-label="세 걸음 가운데 ${n + 1}번째">${stepNames
             .map((v, i) => `<li class="${i < n ? 'past' : ''}"${i === n ? ' aria-current="step"' : ''}>${v}</li>`)
             .join('')}</ol>
@@ -802,7 +814,11 @@ const { home, prologue, help } = (() => {
     input.addEventListener('input', () => typed())
     input.addEventListener('focus', () => input.select())
     input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.isComposing) el.querySelector('.st-next').focus()
+      if (e.key !== 'Enter' || e.isComposing) return
+      e.preventDefault()
+      // 휴대폰에서는 자판부터 내려 이름이 써진 책을 보여 준다.
+      if (matchMedia('(pointer: fine)').matches) el.querySelector('.st-next').click()
+      else input.blur()
     })
     input.addEventListener('blur', suggest)
     el.querySelectorAll('[data-mom]').forEach((b) =>
@@ -1110,7 +1126,7 @@ const { home, prologue, help } = (() => {
             (v, i) =>
               `<button type="button" class="st-pin" data-town="${i}" style="left:${
                 ((pins[i][0] + pins[i][2]) / MW) * 100
-              }%;top:${((pins[i][1] + pins[i][3]) / MH) * 100}%"><i class="${nets[i] < 0 ? 'down' : 'up'}">${nets[i] < 0 ? '▼' : '▲'}</i>${v[0]}</button>`,
+              }%;top:${((pins[i][1] + pins[i][3]) / MH) * 100}%"><span><i class="${nets[i] < 0 ? 'down' : 'up'}">${nets[i] < 0 ? '▼' : '▲'}</i>${v[0]}</span></button>`,
           )
           .join('')}
         <p class="st-key"><span><i class="up">▲</i> 다달이 남아요</span><span><i class="down">▼</i> 모자라요</span></p>
@@ -1565,25 +1581,25 @@ const { home, prologue, help } = (() => {
       shoe: 1,
       noise: 'bell',
       turns: ['mid'],
-      text: '“{나}, 나 이제 5학년이야! 위에 6학년밖에 없어!” 신발 한 짝은 벌써 거실까지 날아갔다.',
+      text: '“{나}, 나 이제 5학년이야! 위에 6학년밖에 없어!”\n신발 한 짝은 벌써 거실까지 날아갔다.',
     },
     {
       back: ['after', 1],
       art: ['moments', 5],
       form: 1,
       noise: 'page',
-      text: '가방에서 나온 가정통신문이 열한 장, 전부 내일까지다. 부모 칸은 {짝}이/가 벌써 볼펜으로 써 놨다.',
+      text: '가방에서 나온 가정통신문이 열한 장, 전부 내일까지다.\n부모 칸은 {짝}이/가 볼펜으로 써 놨다.',
     },
     {
       ...couple,
       turns: ['left', 'right', 'left'],
-      text: '“여보, 옆 동 {이웃} 엄마가 그러는데 지금 시작해도 늦었대.” “뭘?” “…그건 못 물어봤어.”',
+      text: '“여보, 옆 동 {이웃} 엄마가 그러는데 지금 시작해도 늦었대.”\n“뭘?” “…그건 못 물어봤어.”',
     },
     {
       ...couple,
       years: 1,
       both: { left: '8년밖에 안 남았네.', right: '8년이나 남았네.' },
-      text: '고3까지 손가락을 접어 보니 여덟 개였다. 둘이 동시에 말했다.',
+      text: '고3까지 손가락을 꼽으니 여덟 개였다.\n둘이 동시에 말했다.',
     },
     {
       back: ['town', 1],
@@ -1591,7 +1607,7 @@ const { home, prologue, help } = (() => {
       cast: [['kids', 1, 5, 'mid']],
       noise: 'knock',
       turns: ['mid'],
-      text: '밤 열 시에 방문이 열렸다. “{나}, 나 내일 리코더 가져가야 돼.”',
+      text: '밤 열 시에 방문이 열렸다.\n“{나}, 나 내일 리코더 가져가야 돼.”',
     },
   ]
   const eight = ['초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3']
@@ -1706,6 +1722,7 @@ const { home, prologue, help } = (() => {
       line.innerHTML = words
         .replace(/“[^”]*”/g, (q) => `<q>${q}</q>`)
         .replace(/[^<>\s](?![^<]*>)/g, (c) => `<i>${c}</i>`)
+        .replace(/\n/g, ' <br />')
       const marks = [...line.querySelectorAll('i')],
         quotes = [...line.querySelectorAll('q')]
       let n = 0
@@ -1775,7 +1792,8 @@ const { home, prologue, help } = (() => {
       el.append(end)
       noise('jingle')
       end.querySelector('button').addEventListener('click', leave)
-      end.querySelector('button').focus({ preventScroll: true })
+      // 넘기던 손이 마지막 물음까지 눌러 버리지 않게 잠깐 뒤에 초점을 준다.
+      later(600, () => end.querySelector('button').focus({ preventScroll: true }))
     }
     const next = () => {
       el.querySelector('.st-card')?.remove()

@@ -5,6 +5,7 @@ function award(title, body, fx, scene, next = null, keep = false) {
   const head = tell(s, title),
     text = tell(s, body)
   miniRun = null
+  if (typeof seasonTune === 'function') miniKit.song(seasonTune(s))
   // 끝난 놀이판의 단추가 남아 두 번 눌리지 않게 먼저 지운다.
   write('')
   note(s, head, text, scene.place, keep)
@@ -38,7 +39,37 @@ const miniKit = (() => {
   const t = (text) => tell(s, text)
   const el = (key) => document.querySelector('#paper [data-m="' + key + '"]')
   const sfx = (name) => typeof Sound !== 'undefined' && Sound.sfx(name)
-  const talk = (scene, name, line) => show(scene, t(name), t(line))
+  // 놀이 동안만 트는 음악. 끝나면 award 가 계절 음악으로 돌려놓는다.
+  const song = (name) => typeof tune === 'function' && tune(name)
+  // 고르기 전에 무엇이 움직일지 보여 준다. 이야기의 선택지와 같은 표를 쓴다.
+  const tips = (fx) =>
+    typeof effectChips === 'function' && typeof chipRow === 'function' ? chipRow(effectChips(s, fx)) : ''
+  // 놀이 화면은 그림도 종이도 창 높이에 맞춰 키운다. 표시는 다음 화면이 열릴 때 resetView 가 지운다.
+  const wide = matchMedia('(min-width: 811px)')
+  function grow() {
+    const book = $('book'),
+      paper = $('paper')
+    if (book.dataset.mood !== 'mini') return
+    book.style.setProperty('--mini-top', $('shell').offsetTop + 'px')
+    paper.style.setProperty('--mini-size', 1)
+    if (wide.matches) {
+      const room = innerHeight / (+getComputedStyle(book).zoom || 1) - $('shell').offsetTop - 24,
+        full = paper.offsetHeight,
+        size = Math.floor(limit((room - 58) / (full - 58), 0.86, 1.22) * 50) / 50
+      paper.style.setProperty('--mini-size', size)
+    } else if (view === 'race') {
+      // 휴대폰에서 놀이판이 화면 밖으로 밀리면 판 머리까지 올려 준다.
+      const box = paper.getBoundingClientRect()
+      if (box.bottom > innerHeight) scrollTo(0, scrollY + Math.min(box.top - 8, box.bottom - innerHeight + 8))
+    }
+  }
+  new MutationObserver(grow).observe(document.getElementById('paper'), { childList: true })
+  addEventListener('resize', grow)
+  function scenery(scene, name, line, opts) {
+    show(scene, t(name), t(line), '', opts)
+    $('book').dataset.mood = 'mini'
+  }
+  const talk = (scene, name, line) => scenery(scene, name, line)
   // 놀이 앞의 한 장: 누가 뭐라고 했는지, 규칙 한 문장, 시작하는 방법.
   function intro(o) {
     miniRun = null
@@ -61,7 +92,7 @@ const miniKit = (() => {
   }
   // 놀이판. 좁은 화면에서는 그림을 접어 한눈에 들어오게 한다.
   function play(scene, name, line) {
-    show(scene, t(name), t(line), '', { view: 'race' })
+    scenery(scene, name, line, { view: 'race' })
     miniRun = { clock: miniClock() }
   }
   function loop(step, key) {
@@ -80,12 +111,18 @@ const miniKit = (() => {
     requestAnimationFrame(tick)
     return run
   }
-  // 놀이를 그만두거나 다른 화면으로 가면 뒤늦게 터지지 않는다.
+  // 놀이를 그만두거나 다른 화면으로 가면 뒤늦게 터지지 않는다. 수첩을 읽는 동안은 같이 기다린다.
   function after(ms, fn) {
-    const run = miniRun
-    setTimeout(() => {
-      if (miniRun === run && view === 'race') fn()
-    }, ms)
+    const run = miniRun,
+      clock = run?.clock || miniClock(),
+      end = clock.now() + ms
+    const check = () => {
+      if (miniRun !== run || view !== 'race') return
+      const rest = end - clock.now()
+      if (rest > 0) setTimeout(check, Math.max(30, rest))
+      else fn()
+    }
+    setTimeout(check, ms)
   }
   function pop(key, text, kind = '') {
     const box = typeof key === 'string' ? el(key) : key
@@ -233,6 +270,8 @@ const miniKit = (() => {
     t,
     el,
     sfx,
+    song,
+    tips,
     talk,
     intro,
     play,
@@ -264,8 +303,9 @@ for (const type of ['keydown', 'keyup'])
     if (!e.repeat) miniRun.key(e.key, type === 'keydown')
   })
 // 현강 접수. 10시 정각에 한 번, 기다리는 동안은 참기, 들어가면 빨리.
-function rushView() {
-  const { t, el, sfx, talk, intro, play, loop, after, pop, flash, shake, mix, keyHint, sir } = miniKit
+// 마흔 자리가 눈앞에서 하나씩 찬다. 신청서 앞을 막는 것은 해마다 다르다.
+function rushView(item = {}) {
+  const { t, el, sfx, song, tips, talk, intro, play, loop, after, pop, flash, shake, mix, keyHint, sir } = miniKit
   const dorm = s.repeatMode === 3 && s.turn % 12 < 10,
     again10 = year(s) > 9
   // 국어, 수학, 영어 가운데 제일 뒤처진 과목의 반을 찾는다.
@@ -302,18 +342,46 @@ function rushView() {
     [mine + ' 오전 개념반']: '개념반이에요. 작년에 두 번 들은 수업이에요.',
   }
   const classes = mix([goal, ...Object.keys(wrong)], 'rushRow')
-  const openFor = 12500
+  // 신청서 앞을 막는 것: 고1 환불 규정, 고2 보안 글자, 고3 광고 창, 재수 때는 둘 다.
+  const traps = [['rules'], ['letters'], ['ads'], ['ads', 'letters']][limit(year(s) - 7, 0, 3)]
+  const pictures = mix(
+    [
+      ['오답', '오담', '요답', '모답'],
+      ['특강', '툭강', '특깅', '특광'],
+      ['기출', '기줄', '기춤', '개출'],
+      ['주말', '주밀', '추말', '주발'],
+    ],
+    'letters'
+  )
+  const ads = [
+    ['겨울 설명회 안내', '선착순 300명, 자리에 물도 드려요', '일정 자세히 보기'],
+    ['친구를 데려오세요', '친구 한 명에 문제집 한 권!', '친구 데려오기'],
+    ['오늘만 이 가격', '작년에도 오늘만이었어요', '지금 바로 결제하기'],
+  ]
+  const openFor = 12500,
+    // 자리는 앞줄부터 차례로 차지 않는다.
+    order = mix(
+      Array.from({ length: 40 }, (_, i) => i),
+      'seat'
+    )
   let time = -6400,
     stage = 'wait',
     slow = false,
     busy = 0,
     queue = 0,
     waited = 0,
-    lead = 0,
+    lead = -1,
     agreed = false,
     chances = 3,
     lastSecond = null,
-    said = 0
+    full = 0,
+    trap = 0,
+    ad = 0,
+    round = 0,
+    turnedAt = 0,
+    chatAt = 0,
+    over = false
+  const told = new Set()
   const left = () =>
     slow ? chances : time < 0 ? 40 : Math.ceil(40 * Math.max(0, 1 - time / openFor) ** 1.25)
   const crowd = () => (1204 + Math.max(0, Math.floor((time + 6400) / 160)) * 13).toLocaleString('ko-KR')
@@ -323,31 +391,102 @@ function rushView() {
       .map((n) => String(n).padStart(2, '0'))
       .join(':')
   }
+  // 옆에서 거드는 사람과 약 올리는 사람. 같은 말은 한 번만 한다.
   const chat = (who, text) => {
     const box = el('chat')
-    if (!box) return
+    if (!box || told.has(text)) return
+    told.add(text)
+    chatAt = time
     sfx('chat')
     box.innerHTML = '<b>' + t(who) + '</b><span>' + t(text) + '</span>'
-    box.classList.add('on')
+    box.className = 'mini-toast on' + (who === '{짝}' ? ' mate' : '')
+    flash(box, 'mini-hit', 260)
   }
+  // 떨어져 사는 짝은 옆에서 같이 누르지 않는다.
+  const mate = (text) => on(s, 'separate') || chat('{짝}', text)
   const say = (text, bad) => {
     const box = el('say')
     if (!box) return
     box.innerHTML = t(text)
     box.className = 'mini-say' + (bad ? ' bad' : '')
   }
-  function page(next) {
-    stage = next
+  // 화면이 막 바뀐 순간의 헛손질은 치지 않는다.
+  const tap = (fn) => () => {
+    if (!over && miniRun?.clock.now() - turnedAt > 180) fn()
+  }
+  const forms = {
+    rules: () =>
+      '<p data-m="say" class="mini-say">신청서를 확인해 주세요.</p>' +
+      btn(
+        (agreed ? '☑' : '☐') + ' 환불 규정을 읽었어요',
+        tap(agree),
+        'mini-check wide' + (agreed ? ' on' : '')
+      ) +
+      btn('신청하기', tap(apply), 'gold primary wide'),
+    letters: () => {
+      const set = pictures[round % pictures.length]
+      return (
+        '<p data-m="say" class="mini-say">사람이 맞는지 볼게요. 그림과 같은 글자를 눌러요.</p>' +
+        '<div class="mini-letters" aria-label="' +
+        set[0] +
+        '"><i>' +
+        [...set[0]].join('</i><i>') +
+        '</i></div><div class="mini-pair mini-words">' +
+        mix(set, 'word' + round)
+          .map((word) =>
+            btn(
+              word,
+              tap(() => read(word === set[0])),
+              'gold'
+            )
+          )
+          .join('') +
+        '</div>'
+      )
+    },
+    ads: () => {
+      const [head, text, bait] = ads[ad] || []
+      const form =
+        '<p data-m="say" class="mini-say">신청서를 확인해 주세요.</p>' +
+        btn('신청하기', tap(next), 'gold primary wide', !!head)
+      if (!head) return form
+      const cross = btn(
+        '✕ 닫기',
+        tap(() => shut(true)),
+        'mini-cross'
+      )
+      return (
+        form +
+        '<div class="mini-ad" data-n="' +
+        ad +
+        '">' +
+        cross +
+        '<b>' +
+        head +
+        '</b><span>' +
+        text +
+        '</span>' +
+        btn(
+          bait,
+          tap(() => shut(false)),
+          'gold wide'
+        ) +
+        '</div>'
+      )
+    },
+  }
+  function page(to) {
+    stage = to
+    turnedAt = miniRun?.clock.now() ?? 0
     const pages = {
       wait: () =>
         '<h2>' +
         what +
-        ' 접수</h2><p data-m="say" class="mini-say">아직 접수 시간이 아니에요.</p>' +
-        '<div class="mini-seat"><small>남은 자리</small><b>40</b></div>' +
+        ' 접수</h2><p data-m="say" class="mini-say">10시 정각에 새로고침을 눌러요. 그 전에는 안 열려요.</p>' +
         '<div class="mini-seat"><small>지금 이 화면을 보는 사람</small><b data-m="crowd">' +
         crowd() +
         '</b></div>' +
-        btn('새로고침', refresh, 'gold primary wide'),
+        btn('새로고침', tap(refresh), 'gold primary wide mini-tall'),
       busy: () =>
         '<h2>' +
         what +
@@ -355,11 +494,12 @@ function rushView() {
         '<p data-m="say" class="mini-say">불러오는 중이에요.</p>' +
         btn('새로고침', () => {}, 'wide', true),
       queue: () =>
-        '<h2>접속한 사람이 많아요</h2><p class="mini-say">내 앞에</p>' +
-        '<div class="mini-count" data-m="count">' +
+        '<h2>접속한 사람이 많아요</h2><p class="mini-say">' +
+        (lead < 3000 ? (lead / 1000).toFixed(2) + '초 만에 눌렀어요. ' : '') +
+        '내 앞에</p><div class="mini-count" data-m="count">' +
         queue +
         '명</div><div class="mini-bar"><i data-m="bar"></i></div>' +
-        btn('새로고침<small>누르면 맨 뒤로 가요</small>', again, 'pale wide'),
+        btn('새로고침<small>누르면 맨 뒤로 가요</small>', tap(again), 'pale wide'),
       list: () =>
         '<h2>반을 골라 주세요</h2><p data-m="say" class="mini-say">신청할 반: <b>' +
         goal +
@@ -368,43 +508,66 @@ function rushView() {
           .map((name, i) =>
             btn(
               '<span>' + name + '</span><i data-m="seat' + i + '">' + seatText(name, i) + '</i>',
-              () => choose(name),
+              tap(() => choose(name)),
               'mini-class'
             )
           )
           .join('') +
         '</div>',
-      form: () =>
+      form: () => '<h2>' + goal + '</h2>' + forms[traps[trap]](),
+      sure: () =>
+        '<h2>신청을 마칠까요?</h2>' +
+        '<p data-m="say" class="mini-say">창을 닫으면 처음부터 다시 해야 해요.</p>' +
+        btn(
+          '신청 마치기',
+          tap(() => finish(true)),
+          'pale wide'
+        ) +
+        btn('처음으로', tap(back), 'gold primary wide'),
+      seated: () =>
         '<h2>' +
         goal +
-        '</h2><div class="mini-seat"><small>남은 자리</small><b data-m="left">' +
-        left() +
-        '</b></div><p data-m="say" class="mini-say">신청서를 확인해 주세요.</p>' +
-        btn(
-          (agreed ? '☑' : '☐') + ' 환불 규정을 읽었어요',
-          agree,
-          'mini-check wide' + (agreed ? ' on' : '')
-        ) +
-        btn('신청하기', apply, 'gold primary wide'),
-      sure: () =>
-        '<h2>신청을 마칠까요?</h2><div class="mini-seat"><small>남은 자리</small><b data-m="left">' +
-        left() +
-        '</b></div><p data-m="say" class="mini-say">창을 닫으면 처음부터 다시 해야 해요.</p>' +
-        btn('신청 마치기', () => finish(true), 'pale wide') +
-        btn('처음으로', back, 'gold primary wide'),
+        '</h2><div class="mini-paid"><b>신청 완료</b><span>' +
+        (41 - Math.max(1, left())) +
+        '번째 자리</span></div>',
       closed: () =>
         '<h2>접수가 끝났어요</h2><div class="mini-count">마감</div>' +
         '<p class="mini-say bad">방금 마지막 자리가 나갔어요.</p>',
     }
-    el('page').innerHTML = pages[next]()
+    el('page').innerHTML = pages[to]()
   }
   const seatText = (name, i) =>
     '남은 자리 ' + (name === goal ? left() : 18 + Math.floor(roll(s, 'seat' + i) * 40))
+  // 나간 만큼 자리판을 채운다. 열 자리가 남으면 하나 나갈 때마다 소리가 난다.
+  function fill() {
+    const rest = left(),
+      seats = el('seats')
+    if (40 - rest === full) return
+    for (; full < 40 - rest; full++) seats.children[order[full]].className = 'off'
+    el('left').textContent = rest
+    if (slow || rest > 10) return
+    el('left').className = 'low'
+    seats.classList.add('low')
+    if (!over && stage !== 'queue') sfx('tick')
+    if (rest) flash('left', 'mini-beat', 260)
+    if (rest && !over) chat(rival, '어머, 벌써 ' + rest + '자리네요. 저희는 됐어요 ㅎㅎ')
+    told.add('low')
+  }
+  function lose(text) {
+    sfx('bad')
+    shake('web')
+    if (slow) chances--
+    else time += 900
+    pop('page', text || (slow ? '자리 하나가 나갔어요' : '-0.9초'), 'bad')
+    fill()
+    if (slow && !chances) finish(false)
+  }
   function refresh() {
     lead = time
     busy = 850
     sfx('tap')
     page('busy')
+    if (lead >= 0) pop('page', (lead / 1000).toFixed(2) + '초!', lead < 450 ? 'good' : '')
   }
   function again() {
     queue += 240
@@ -412,35 +575,52 @@ function rushView() {
     sfx('bad')
     shake('web')
     pop('page', '+240명', 'bad')
-    said || chat(rival, '새로고침 계속 누르면 들어가져요!! 저는 그랬어요 ㅎㅎ')
-    said = 1
+    chat(rival, '새로고침 계속 누르면 들어가져요!! 저는 그랬어요 ㅎㅎ')
   }
   function choose(name) {
     if (name === goal) {
       sfx('good')
+      trap = 0
+      ad = 0
       return page('form')
     }
-    sfx('bad')
-    shake('web')
-    if (slow) chances--
-    else time += 900
-    pop('page', slow ? '자리 하나가 나갔어요' : '-0.9초', 'bad')
+    lose()
     say(wrong[name], true)
-    if (slow && !chances) finish(false)
+    mate(name.includes('오후') ? '거기 오후잖아!!' : name.includes('개념') ? '개념 말고 오답!!' : '요일!! 요일!!')
+  }
+  function next() {
+    sfx('tap')
+    trap++
+    page(trap < traps.length ? 'form' : 'sure')
   }
   function agree() {
     agreed = !agreed
     sfx('tap')
     page('form')
+    turnedAt = 0
   }
   function apply() {
-    if (agreed) {
-      sfx('tap')
-      return page('sure')
-    }
+    if (agreed) return next()
     sfx('bad')
     shake('web')
     say('환불 규정에 체크해 주세요.', true)
+  }
+  function read(right) {
+    if (right) return next()
+    round++
+    page('form')
+    lose()
+    say('그림과 달라요. 다시 볼게요.', true)
+    mate('안경 써, 안경')
+  }
+  function shut(closed) {
+    if (closed) {
+      ad++
+      sfx('pop')
+      return page('form')
+    }
+    lose()
+    mate('그걸 왜 눌러!!')
   }
   function back() {
     sfx('bad')
@@ -448,20 +628,26 @@ function rushView() {
     agreed = false
     page('list')
     say('처음 화면으로 돌아왔어요. 신청할 반: <b>' + goal + '</b>', true)
+    mate('왜 처음으로 가!!')
   }
   function finish(ok) {
-    if (stage === 'done') return
+    if (over) return
+    over = true
+    item.out = ok ? 'seat' : 'closed'
+    save()
     if (!ok) {
       page('closed')
       sfx('fail')
       shake('web')
-      stage = 'done'
-      return after(1100, waiting)
+      mate('나는 이제 900명 남았는데…')
+      return after(1500, waiting)
     }
-    stage = 'done'
+    const rest = left()
+    page('seated')
+    el('seats').children[order[Math.min(39, full)]].className = 'mine'
     sfx('success')
-    pop('page', '신청했어요!', 'good')
-    after(700, () => seated(slow ? '' : left()))
+    mate('됐어???? 나 아직 앞에 1,100명 있어')
+    after(1500, () => seated(slow ? 0 : rest))
   }
   function start(calm) {
     slow = calm
@@ -472,33 +658,43 @@ function rushView() {
         ? '“여기서는 휴대폰도 못 써. {나}이/가 대신 눌러 줘. ' + goal + '.”'
         : '“' + goal + '이야. 오후는 안 돼, {친구}이랑/랑 약속 있어.”'
     )
+    song('tense')
     write(
       '<div class="mini-web" data-m="web"><div class="mini-url"><i></i><i></i><i></i><span>' +
         (dorm ? '기숙 학원 특강 신청' : '학원 수강 신청') +
-        '</span></div>' +
+        '</span></div><div class="mini-server">' +
         (slow
           ? ''
-          : '<div class="mini-server"><small>서버 시각</small><b data-m="clock">' +
+          : '<small>서버 시각</small><b data-m="clock">' +
             clockText() +
-            '</b><span><i data-m="sec"></i></span></div>') +
-        '<div class="mini-page" data-m="page"></div></div>' +
+            '</b><span><i data-m="sec"></i></span>') +
+        '<div class="mini-seats" data-m="seats" aria-hidden="true">' +
+        '<i></i>'.repeat(40) +
+        '</div><small>남은 자리</small><b data-m="left">' +
+        left() +
+        '</b></div><div class="mini-page" data-m="page"></div></div>' +
         '<div class="mini-toast" data-m="chat"></div>' +
-        btn('그만두고 나가기', () => skip(), 'text wide mini-quit')
+        btn('그만두고 나가기', () => over || skip(), 'text wide mini-quit')
     )
-    if (slow) return page('list')
+    if (slow) {
+      page('list')
+      return fill()
+    }
     page('wait')
     loop(step, (key, down) => {
       if (!down) return
-      if (stage === 'list' && '1234'.includes(key)) choose(classes[+key - 1])
+      const press = (sel, n = 0) => el('page').querySelectorAll(sel)[n]?.click()
+      if ('1234'.includes(key)) press(stage === 'list' ? '.mini-class' : '.mini-words button', +key - 1)
       else if (['Enter', ' '].includes(key)) {
-        if (stage === 'wait') refresh()
-        else if (stage === 'form') agreed ? apply() : agree()
-        else if (stage === 'sure') finish(true)
+        if (stage === 'wait') press('button')
+        else if (stage === 'form' && traps[trap] === 'rules') press(agreed ? '.gold' : '.mini-check')
+        else if (stage === 'form' && traps[trap] === 'ads') press(ads[ad] ? '.mini-cross' : '.gold')
+        else if (stage === 'sure') press('.pale')
       }
     })
   }
   function step(dt) {
-    if (stage === 'done') return
+    if (over) return
     time += dt
     const second = Math.floor(time / 1000)
     el('clock').textContent = clockText()
@@ -506,22 +702,27 @@ function rushView() {
     if (second !== lastSecond) {
       lastSecond = second
       if (second < 0) sfx('tick')
+      if (second >= -3 && second < 0) flash('clock', 'mini-beat', 300)
       if (second === 0) {
         sfx('schoolbell')
         el('clock').classList.add('open')
         if (stage === 'wait') say('접수가 시작됐어요. 새로고침을 눌러요!')
       }
       if (second === -4) chat(rival, '저는 벌써 들어왔는데요? ㅎㅎ')
+      if (second === -2) mate('나도 옆에서 누를게. 하나, 둘 하면 눌러?')
     }
+    fill()
     if (time > 0 && !left()) return finish(false)
+    if (time - chatAt > 3600) el('chat').classList.remove('on')
     if (stage === 'busy' && (busy -= dt) <= 0) {
       if (lead < 0) {
         page('wait')
-        say(time < 0 ? '아직 접수 시간이 아니에요. 조금 빨랐어요.' : '너무 빨리 눌렀어요. 다시 눌러요!', true)
+        say(time < 0 ? '조금 빨랐어요. 10시 정각에 다시 눌러요.' : '너무 빨리 눌렀어요. 다시 눌러요!', true)
       } else {
         queue = 40 + Math.floor(lead * 0.24)
         waited = 0
         page('queue')
+        mate('내 앞에 1,204명이래. 이거 많은 거야?')
       }
     }
     if (stage === 'queue') {
@@ -544,13 +745,17 @@ function rushView() {
     }
     if (stage === 'wait') el('crowd').textContent = crowd()
     if (stage === 'list') el('seat' + classes.indexOf(goal)).textContent = seatText(goal)
-    if (el('left')) el('left').textContent = left()
   }
   function seated(rest) {
+    song(seasonTune(s))
     talk(
       { place: dorm ? 'bootcamp' : 'academy', who: 'child', face: 'cheer' },
       '{이름}',
-      '“됐어? 진짜? ' + (rest ? rest + '자리 남았을 때 들어간 거야?' : '한 번에?') + '”'
+      rest && rest < 6
+        ? '“' + rest + '자리 남았을 때 들어갔다고? 나 소름 돋았어. 여기 팔 봐.”'
+        : lead >= 0 && lead < 350
+          ? '“됐어? ' + (lead / 1000).toFixed(2) + '초 만에 눌렀다고? {나}, 게임하면 나보다 잘하겠다.”'
+          : '“됐어? 진짜? ' + (rest ? rest + '자리 남았을 때 들어간 거야?' : '한 번에?') + '”'
     )
     const price = fee ? ' 한 달에 ' + fee + '만 원이에요.' : ''
     write(
@@ -561,8 +766,8 @@ function rushView() {
           : '등록하면 여섯 달 동안 ' + mine + '마다 ' + skills[weak] + ' 현강이 있어요.' + price) +
         '</p>' +
         stack(
-          btn('등록하고 다닌다', () => join(0), 'gold primary') +
-            btn(t('이 자리를 ' + pal + '에게 넘긴다'), give, 'mint')
+          btn('등록하고 다닌다' + tips('열정+3 피로+2'), () => join(0), 'gold primary') +
+            btn(t('이 자리를 ' + pal + '에게 넘긴다') + tips('친구+4 피로-3'), give, 'mint')
         )
     )
   }
@@ -611,6 +816,7 @@ function rushView() {
   }
   // 대기 번호의 배신. 줄어들던 숫자가 재원생 앞에서 다시 늘어난다.
   function waiting() {
+    song(seasonTune(s))
     talk(
       { place: 'academyDesk', who: desk, tone: 'awkward', alarm: 'academy' },
       clerk,
@@ -622,7 +828,7 @@ function rushView() {
         stack(
           btn('순서가 올 때까지 기다린다', line, 'gold primary') +
             btn(clerk + (dorm ? '에' : '에게') + ' 전화해 본다', call, 'option') +
-            btn('이번에는 접는다', skip, 'pale')
+            btn('이번에는 접는다' + tips('자율+2 피로-2'), skip, 'pale')
         )
     )
   }
@@ -645,7 +851,7 @@ function rushView() {
       after(1900, () => {
         if (lucky) turn('0번', '전화가 울려요.', 'phone')
         else turn('14번', first + '이 먼저예요.', 'fail', true)
-        after(1700, () => (lucky ? seated('') : betrayed()))
+        after(1700, () => (lucky ? seated(0) : betrayed()))
       })
     })
   }
@@ -663,8 +869,12 @@ function rushView() {
           : '통장이 비어 있어요.') +
         '</p>' +
         stack(
-          btn('9만 원을 내고 등록한다', () => join(9), 'gold primary', s.현금 < 9) +
-            btn('“교재만 따로 사면 안 되나요?”', betrayed, 'option')
+          btn(
+            '9만 원을 내고 등록한다' + tips('열정+3 피로+2 현금-9'),
+            () => join(9),
+            'gold primary',
+            s.현금 < 9
+          ) + btn('“교재만 따로 사면 안 되나요?”', betrayed, 'option')
         )
     )
   }
@@ -683,6 +893,8 @@ function rushView() {
       { place: 'academyDesk', who: desk, tone: 'awkward' }
     )
   }
+  // 결과를 보고 나갔다 와도 다시 누를 수는 없다.
+  if (item.out) return item.out === 'seat' ? seated(0) : waiting()
   intro({
     scene,
     name: '{이름}',
@@ -690,15 +902,15 @@ function rushView() {
       ? '“여기서는 휴대폰도 못 써. {나}이/가 대신 눌러 줘. ' + goal + '이야.”'
       : '“' + skills[weak] + ' 현강, 꼭 ' + mine + ' 오전이야. 오후는 안 돼, {친구}이랑/랑 약속 있어.”',
     tag: '수강 신청',
-    title: '아침 10시에 열려요',
-    rule: '10시가 되는 순간 새로고침을 누르고, ‘' + goal + '’을 찾아 끝까지 신청해요.',
+    title: '아침 10시, 마흔 자리',
+    rule: '10시가 되는 순간 새로고침을 누르고, 자리가 다 차기 전에 ‘' + goal + '’을 신청해요.',
     start: '시계 보며 신청하기',
     go: () => start(false),
     slowNote: '시계 없이 반부터 골라요',
     slow: () => start(true),
     skip: '이번에는 신청하지 않는다',
     pass: skip,
-    art: keyHint('글쇠로 할 때는 스페이스가 큰 단추, 숫자 1~4가 반 고르기예요.'),
+    art: keyHint('글쇠로 할 때는 스페이스가 큰 단추, 숫자 1~4가 고르기예요.'),
   })
 }
 // 수능 날은 부모의 하루다. 새벽 부엌, 아침 교문, 기다리는 낮, 저녁 교문.
@@ -1391,7 +1603,7 @@ function examView(item) {
         )
     )
   }
-  // 시계는 시험 시간표대로 흐른다. 마음은 세 번만 보낼 수 있다.
+  // 시계는 시험 시간표대로 흐른다. 응원은 세 번만 할 수 있다.
   const periods = [
     ['1교시 국어', 520, 600],
     ['2교시 수학', 630, 730],
@@ -1422,11 +1634,14 @@ function examView(item) {
       now = -2,
       blocked = null,
       taps = 0,
-      met = 0
+      met = 0,
+      mate = false,
+      pinged = false,
+      glance = 0
     play(
       { place: spot.place, who: spot.who, tone: 'listen' },
       '기다리는 하루',
-      '휴대폰은 꺼져 있다. {아이} 것도, 오늘은.'
+      '{아이} 휴대폰은 꺼져 있다. 오늘 하루는 무슨 일이 있어도 연락이 안 된다.'
     )
     const inside = () => periods.findIndex(([, a, b]) => minute >= a && minute < b)
     const rowsHtml = periods
@@ -1461,18 +1676,42 @@ function examView(item) {
         '<div class="mini-act" data-m="act"></div>'
     )
     const heartText = () =>
-      '지금 마음 보내기<small>' +
+      '속으로 응원하기<small>' +
       (left ? '♥'.repeat(left) + ' ' + left + '번 남았어요' : '다 보냈어요') +
       '</small>'
+    // 쉬는 시간에 짝에게서 문자가 온다. 오늘 종일 시계만 보는 사람이 하나 더 있다.
+    function reply() {
+      mate = false
+      day.mate = true
+      sfx('heart')
+      button()
+      pop('act', t('{짝}: “ㅋㅋㅋ”'), 'good')
+    }
+    // 응원을 다 쓴 뒤에는 시계를 볼 때마다 시간이 조금 더 간다.
+    function look() {
+      minute += 6
+      sfx('tick')
+      flash('wait', 'mini-hit', 300)
+      pop('wait', ['1분 지났다', '아까 그 1분이다', '고장 난 줄 알았다', '초침은 간다'][glance++ % 4])
+    }
     const button = () => {
-      el('act').innerHTML = blocked
+      el('act').innerHTML = mate
+        ? '<div class="mini-block mate"><b>' +
+          t('{짝}') +
+          '</b><span>“4교시 아직 멀었어? 내 시계 고장 났나?”</span></div><div class="mini-pair">' +
+          btn('“내 것도 그래.”', reply, 'gold') +
+          btn('“밥은 먹었어?”', reply, 'gold') +
+          '</div>'
+        : blocked
         ? '<div class="mini-block"><b>' +
           blocked[0] +
           '</b><span>' +
           blocked[1] +
           '</span></div>' +
           btn(blocked[2] + '<small>' + (3 - taps) + '번 눌러요</small>', clear, 'deep wide mini-tall')
-        : btn(heartText(), send, 'gold wide mini-tall', !left) +
+        : (left || day.slow
+            ? btn(heartText(), send, 'gold wide mini-tall', !left)
+            : btn('시계를 또 본다<small>볼 때마다 시간이 조금 더 가요</small>', look, 'gold wide mini-tall')) +
           (day.slow ? btn('다음 시간으로', next, 'pale wide') : '')
     }
     function clear() {
@@ -1512,7 +1751,10 @@ function examView(item) {
         sfx('schoolbell')
         el('line').innerHTML = t(spot.lines[i])
       }
-      if (day.slow) button()
+      if (day.slow) {
+        mate = i === 4 && !day.mate
+        button()
+      }
     }
     function hands() {
       el('hour').textContent = hourText(Math.floor(minute / 5) * 5)
@@ -1536,18 +1778,24 @@ function examView(item) {
     }
     button()
     hands()
-    el('line').textContent = '8시 40분에 1교시가 시작돼요.'
+    el('line').textContent = '8시 40분에 1교시가 시작돼요. 응원은 시험 시간에만, 하루에 세 번이에요.'
     loop(
       (dt) => {
         minute += dt * 0.0168
         hands()
         show(inside())
-        // 방해는 1교시와 4교시 중간에 온다. 비켜 주지 않으면 마음을 보낼 수 없다.
+        // 방해는 1교시와 4교시 중간에 온다. 비켜 주지 않으면 응원할 수 없다.
         if (met < 2 && minute > [560, 925][met]) {
           blocked = spot.block[met]
           met++
           taps = 0
           sfx('alert')
+          button()
+        }
+        if (!pinged && minute > 862) {
+          pinged = true
+          mate = true
+          sfx('chat')
           button()
         }
         if (minute >= 1015) {
@@ -1557,7 +1805,7 @@ function examView(item) {
           el('act').innerHTML = btn('교문으로 간다', goodbye, 'gold wide mini-tall')
         }
       },
-      (key, down) => down && ['Enter', ' '].includes(key) && (blocked ? clear() : send())
+      (key, down) => down && ['Enter', ' '].includes(key) && (mate ? reply() : blocked ? clear() : left ? send() : look())
     )
   }
 
@@ -1835,7 +2083,8 @@ function examView(item) {
         ' 스트레스-' +
         (how === 'ask' ? 1 : 5) +
         ' ' +
-        places[day.place].fx,
+        places[day.place].fx +
+        (day.mate ? ' 부부+2' : ''),
       { place: 'wayHome', who: 'me', face: how === 'ask' ? 'sulky' : 'giggle' },
       null,
       true
@@ -2955,7 +3204,7 @@ function clinicView() {
   })
 }
 // 거실에서 하는 발표 연습. 글자가 곧 목소리다: 작아지고, 빨라지고, 종이만 본다.
-function rubricView() {
+function rubricView(item = {}) {
   const { t, el, sfx, play, loop, pop, shake, flash, bust, mix, keyHint } = miniKit
   const age = year(s) < 4 ? 0 : year(s) < 7 ? 1 : 2,
     scene = { place: 'living', who: 'me', face: 'focus', tone: 'listen' }
@@ -2965,8 +3214,8 @@ function rubricView() {
       [
         '안녕하세요. 저는 우리 동네 치킨집을 조사했습니다.',
         '걸어서 10분 안에 치킨집이 열한 개 있습니다.',
-        '그중 제가 먹어 본 곳은 아홉 개입니다.',
-        '두 개는 {나}이/가 비싸다고 했습니다.',
+        '맛은 {친구}이/가 봤습니다. 아홉 개까지 먹었습니다.',
+        '나머지 두 개는 용돈이 모자랐습니다.',
         '제일 오래된 집은 19년 됐습니다. 저보다 어른입니다.',
         '사장님은 하루에 닭을 마흔 마리 튀기십니다.',
         '다음에는 떡볶이집을 조사하겠습니다.',
@@ -3141,16 +3390,24 @@ function rubricView() {
     scene,
     name: '거실에 선 {이름}',
     line: '“들어 봐. 웃지 말고. 고칠 데 있으면 손짓만 해. 잘하면 그냥 있어.”',
-    tag: '수행평가 전날',
+    tag: age ? '수행평가 전날' : '모둠 발표 전날',
     title: '거실에서 하는 발표',
     rule: '글자가 작아지면 ‘크게’, 빨라지면 ‘천천히’, 종이만 보면 ‘앞 보고’를 눌러요.',
     art: keyHint('숫자 1, 2, 3으로도 돼요.'),
     start: '소파에 앉는다',
     go: () => board(false),
     slow: () => board(true),
-    skip: '“{나}은/는 못 들어 줘. 거울 보고 해”',
+    // 이야기에서 들어 주기로 하고 왔으면, 못 들어 준다는 말은 어울리지 않는다.
+    skip: item.from ? '“한 번만 듣고 밥 먹자”고 한다' : '“{나}은/는 못 들어 줘. 거울 보고 해”',
     pass: () => {
       s.flags.presentation = 1
+      if (item.from)
+        return award(
+          '한 번만 들은 발표',
+          '끝나자마자 셋이 박수를 치고 식탁으로 돌아왔다. “{나} 중간에 찌개 봤지?” 들켰다. 둘째 줄부터 봤다.',
+          '표현+1 성실+1',
+          { place: 'dinner', who: 'family', face: 'sulky' }
+        )
       if (year(s) > 6) s.portfolio += 0.33
       award(
         '거울 앞에서 한 발표 연습',
@@ -3824,7 +4081,7 @@ function boxesView() {
       if (held < 0 || held === i) {
         held = held === i ? -1 : i
         sfx('tap')
-      } else if (!box[held]) {
+      } else if (!box[held] || box[i] > 11) {
         sfx('bad')
         shake('boxes')
       } else {
@@ -3947,7 +4204,8 @@ function calmView(site) {
   const [, place, spot, line, lit] = praySites[site] || praySites[3],
     scene = { place, who: 'meOnly', tone: 'listen' }
   const kept = s.keepsakes?.at(-1),
-    photo = kept?.title?.length < 15 ? '‘' + kept.title + '’ 사진' : '배냇저고리 냄새'
+    name = kept?.title?.replace(/[“”‘’]/g, ''),
+    photo = name?.length < 15 ? '‘' + name + '’ 사진' : '배냇저고리 냄새'
   const junk = [
       '가스 불 껐나?',
       '점심 뭐 먹지',
@@ -3971,7 +4229,8 @@ function calmView(site) {
   let right = 0,
     noise = 0
   const finish = () => {
-    const hits = Math.round((right / thoughts.length) * 4)
+    // 아무거나 다 눌러 터는 손에는 운이 덜 붙는다.
+    const hits = Math.max(0, 4 - noise)
     s.flags.prayerOffered = true
     award(
       noise > 3 ? '반은 딴생각이었던 기도' : '딴생각이 적었던 기도',
@@ -4045,10 +4304,15 @@ function calmView(site) {
   // 생각은 아래에서 떠올라 위로 사라진다. 딴생각이 끝까지 올라가면 소음이 된다.
   const live = []
   let time = 0,
-    next = 0
+    next = 0,
+    due = 0
+  // 가스 불은 한 번 털어도 돌아온다.
+  const again = { '가스 불 껐나?': '진짜 껐나?', '진짜 껐나?': '밸브는 잠갔나?' }
   loop((dt) => {
     time += dt
-    if (next < thoughts.length && time > next * 1350) {
+    if (next < thoughts.length && time > due) {
+      // 뒤로 갈수록 생각이 빨리 떠오른다.
+      due = time + Math.max(700, 1250 - next * 45)
       const [text, good] = thoughts[next],
         lane = next % 2,
         node = document.createElement('button')
@@ -4056,7 +4320,7 @@ function calmView(site) {
       node.className = 'mini-thought'
       node.textContent = text
       node.style.left = lane ? '51%' : '2%'
-      const bit = { node, good, y: 0, done: false }
+      const bit = { node, text, good, y: 0, done: false }
       node.addEventListener('pointerdown', (e) => {
         e.preventDefault()
         touch(bit)
@@ -4094,7 +4358,8 @@ function calmView(site) {
     } else {
       right++
       sfx('pop')
-      pop('sky', '털었다', 'good')
+      pop('sky', again[bit.text] ? '털었는데…' : '털었다', 'good')
+      if (again[bit.text]) thoughts.splice(Math.min(next + 2, thoughts.length), 0, [again[bit.text], 0])
     }
     bit.node.remove()
   }

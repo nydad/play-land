@@ -177,7 +177,7 @@ const {
     examRoom: ['시험장', 27],
     interviewRoom: ['면접장', 5, 'campus:8', 'd'],
     dawn: ['수능 날 새벽', 28, 'moments:1', 'c', { light: 'dawn' }],
-    lunchbox: ['수능 전날 밤', 21, 'moments2:5', 'l', { light: 'lamp' }],
+    lunchbox: ['도시락 싸는 부엌', 21, 'moments2:5', 'l', { light: 'lamp' }],
     graduation: ['졸업식', 28, 'moments:4', 'd'],
     univ: ['대학 교정', 8],
     univSpring: ['봄의 대학 캠퍼스', 35],

@@ -968,6 +968,16 @@ export class Voyage {
     const want = Math.atan2(tx - b.x, Math.max(0.6, Math.min(look, left + 2)));
     steerBoat(b, want, 1, dt, { v: this.homeV * slow, turn: 5.5, boost: 2.2 });
     if (b.z > L.pick - 14 && !far) b.x += clamp(tx - b.x, -1, 1) * dt * 3;
+    // 돌아오는 배는 부딪히지 않는다: 얼음과 해파리가 뱃머리에서 비켜 준다
+    for (const o of [...this.floes, ...this.jellies]) {
+      const dx = o.x - b.x;
+      const dz = o.z - b.z;
+      const d = Math.hypot(dx, dz) || 1;
+      const near = (o.r || HAZARD.jelly.r) + 2.2 - d;
+      if (near <= 0) continue;
+      o.x += (dx / d) * near;
+      o.z += (dz / d) * near;
+    }
     this.rope.move(b.x, b.z, b.a);
     this.rope.p.length = 0;
     const P = this.picks;

@@ -60,7 +60,7 @@ const dyn = (n, size) => {
 
 // ───────────── 물 위의 표식 ─────────────
 // 네모 한 장을 인스턴스로 깔고 모양은 셰이더가 그린다. begin → put… → end를 프레임마다 부른다
-export const MARK = { strip: 0, disc: 1, ring: 2, arc: 3, lane: 4, dots: 5, glow: 6, dot: 7, ripple: 8, foam: 9, whirl: 10 };
+export const MARK = { strip: 0, disc: 1, ring: 2, arc: 3, lane: 4, dots: 5, glow: 6, dot: 7, ripple: 8, whirl: 9 };
 const MARK_VS = /* glsl */ `
 attribute vec4 a0;
 attribute vec4 a1;
@@ -144,7 +144,7 @@ void main() {
     float edge = (1.0 - smoothstep(0.0, 0.07, abs(f))) * step(0.01, k);
     // 빗금이 흘러 멈춘 그림이 아니라 '곧 온다'로 읽힌다
     float bars = smoothstep(0.42, 0.5, abs(fract((p.x + p.y) * 0.55 - uTime * 0.9 * v3.w) - 0.5) * 2.0);
-    a = in0 * (0.26 + 0.10 * bars + full * 0.42 + hot * 0.16);
+    a = in0 * (0.58 + 0.10 * bars + full * 0.26 + hot * 0.12);
     col = mix(vC, vC * 1.35 + 0.12, full * 0.7);
     col = mix(col, vec3(1.0, 0.95, 0.82), edge * in0 * 0.8);
     float late = smoothstep(0.9, 1.0, k);
@@ -166,10 +166,11 @@ void main() {
     }
     float R = 0.15 * (1.0 + 0.12 * sin(uTime * 4.0) * v3.w) * (1.0 + lead * 0.55);
     a = 1.0 - smoothstep(R - px, R + px, dd);
-    col = mix(vC, vec3(1.0, 0.98, 0.9), lead);
-    float halo = exp(-abs(len - r) * 3.2) * (0.16 + 0.3 * lead);
+    float dotA = a;
+    col = mix(vC, vec3(1.0, 0.98, 0.9), lead * dotA);
+    float halo = exp(-abs(len - r) * 3.2) * (0.16 + 0.3 * lead * smoothstep(3.0, 1.0, abs(len - r)));
     // k: 바닥을 채우는 옅은 빛(거인의 빛나는 자리)
-    float fill = k * 0.3 * (1.0 - smoothstep(r - 0.1, r, len)) * (0.45 + 0.55 * len / r);
+    float fill = k * 0.42 * (1.0 - smoothstep(r - 0.1, r, len)) * (0.45 + 0.55 * len / r);
     a = max(a, max(halo, fill));
   } else if (kind == 6) {
     float q = saturate(1.0 - len / r);
@@ -188,7 +189,7 @@ void main() {
     th *= 0.45 + br;
     a = (1.0 - smoothstep(th * 0.6 - px, th + px, abs(len - R))) * smoothstep(k * 0.62 - 0.12, k * 0.62 + 0.16, br);
     a = max(a, (1.0 - smoothstep(0.0, R + 0.01, len)) * 0.18 * (1.0 - k));
-  } else if (kind == 10) {
+  } else if (kind == 9) {
     // 소용돌이: 안으로 감기는 거품 팔, 가운데로 갈수록 깊은 물빛. k: 열린 정도
     float q = len / r;
     float sp = ang * 3.0 + log(q + 0.06) * 5.5 + uTime * 5.0;
@@ -614,6 +615,7 @@ uniform float uTime;
 uniform float uT;
 uniform float uBig;
 uniform vec3 uTint;
+uniform vec3 uMid;
 varying vec4 vU;
 varying vec2 vW;
 ${NOISE}
@@ -635,7 +637,8 @@ void main() {
   float ray = pow(0.5 + 0.5 * sin(vU.y * 6.2832 * 14.0 + uT * 3.0), 3.0) * inner * uBig * (1.0 - smoothstep(0.1, 0.6, uT));
   float a = saturate(rim * 1.25 + head * 1.3 * exp(-abs(e - 1.0) * 12.0) + swell * 0.72 + ray * 0.45);
   // 안쪽은 물빛 그대로 환해지고, 금빛은 줄과 빛살에만 둔다(파란 물에 노란 빛을 얇게 펴면 탁해진다)
-  vec3 water = mix(vec3(0.55, 1.0, 0.98), uTint, 0.22) * 1.1;
+  // 폭풍과 밤의 물은 어두워서 물빛만 올리면 잿빛이 된다: 떼를 비추는 청록까지는 밝힌다
+  vec3 water = mix(max(uMid * 1.9, vec3(0.04, 0.40, 0.48)) + vec3(0.10, 0.20, 0.18), uTint, 0.16);
   vec3 col = mix(water, mix(uTint, vec3(1.25, 1.2, 1.0), saturate(rim + head)), saturate(rim * 1.4 + head + ray));
   if (a < 0.004) discard;
   gl_FragColor = vec4(col, a);
@@ -661,7 +664,7 @@ export class LoopFx {
         idx.push(a, b, a + 1, b, b + 1, a + 1);
       }
       g.setIndex(idx);
-      const u = { uT: { value: 0 }, uBig: { value: 0 }, uTint: { value: new THREE.Color() } };
+      const u = { uT: { value: 0 }, uBig: { value: 0 }, uTint: { value: new THREE.Color() }, uMid: sea.uniforms.uMid };
       const mesh = new THREE.Mesh(g, overlay(sea, { vs: RIBBON_VS, fs: `#define saturate(a) clamp(a, 0.0, 1.0)\n${LOOP_FS}`, uniforms: u }));
       mesh.frustumCulled = false;
       mesh.renderOrder = 6;

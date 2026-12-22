@@ -5,8 +5,9 @@
 // - 첫 물고기는 나간 지 5초 안에 잡히고, 첫 항해는 잃을 수 없다
 // - 쏟은 무게는 떠 있는 물고기의 합과 같고 한도를 넘지 않는다. 막아 주는 것이 있으면 잃지 않는다
 // - 값: 캠프 벌이에 맞춰 크고, 바닥과 천장이 있고, 무게를 따라 는다
+// - 문은 소용돌이나 얼음 위에 서지 않는다
 // - 영구 강화는 끝까지 다 얻을 수 있고, 두고 간 것이 다시 나온다
-import { SEA, ROPE, FISH, PAY, PICKS, HEARTS, SPILL, BAIT, CLOCK, HARPOON, DEEP } from '../src/config/sail.js';
+import { SEA, ROPE, FISH, PAY, PICKS, HEARTS, SPILL, BAIT, CLOCK, HARPOON, DEEP, GATE } from '../src/config/sail.js';
 import { polyArea, inPoly, Rope, Voyage, botStick, payFor, nextPicks, nextGifts, bonusOf, deepNeed, deepTime, wrap } from '../src/sailcore.js';
 
 const results = [];
@@ -224,6 +225,24 @@ const HANDS = { 봇: undefined, '떨리는 손': shaky, 가만히: () => ({ x: 0
     if (two[0]) run[two[0]] = (run[two[0]] || 0) + 1;
   }
   check('문은 다 모으면 더 나오지 않는다', nextGifts({ more: 2, quick: 3, glass: 2, rope: 2, fast: 2, bolt: 2, lure: 1, guard: 2 }).length === 0);
+}
+
+// ───── 문 자리 ─────
+{
+  // 소용돌이와 얼음이 가득해도 두 문은 트인 쪽에 선다
+  let worst = 9;
+  for (let seed = 1; seed <= 40; seed++) {
+    const rnd = seeded(seed * 101);
+    const v = new Voyage({ sea: 3, voyage: 6 });
+    v.boat.x = 4;
+    v.boat.z = -50;
+    const straight = Math.PI - 0.35;
+    v.whirls.push({ x: 4 + Math.sin(straight) * GATE.ahead + rnd() - 0.5, z: -50 + Math.cos(straight) * GATE.ahead + rnd() - 0.5, r: 3, t: 0 });
+    const a = v.clearWay(straight);
+    const w = v.whirls[0];
+    worst = Math.min(worst, Math.hypot(w.x - 4 - Math.sin(a) * GATE.ahead, w.z + 50 - Math.cos(a) * GATE.ahead) - w.r);
+  }
+  check('문은 소용돌이 위에 서지 않는다', worst > 1, `가장 가까워도 ${worst.toFixed(1)}칸`);
 }
 
 // ───── 바다 자리 ─────

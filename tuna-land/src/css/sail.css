@@ -15,12 +15,17 @@
   opacity: 1;
   visibility: visible;
 }
-/* 배를 모는 동안 캠프의 글은 쉰다 */
-body.piloting :is(#money, #status, #goal, #btn-plan) {
+/* 바다에 있는 동안 캠프의 글은 쉰다 */
+body.sailing :is(#money, #status, #goal, #btn-plan, #toast) {
   opacity: 0 !important;
   pointer-events: none;
 }
 
+/* 돌아와 내릴 때는 캠프의 돈이 다시 보이게 위쪽 글만 걷는다 */
+#sail.done .s-top {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
 .s-top {
   position: absolute;
   top: calc(var(--safe-t) + 10px);
@@ -36,7 +41,7 @@ body.piloting :is(#money, #status, #goal, #btn-plan) {
   height: 58px;
   border-radius: 50%;
   background: var(--ink-glass);
-  transition: opacity 0.3s;
+  transition: opacity 0.12s;
 }
 .s-clock.off,
 .s-bar.off {
@@ -314,9 +319,9 @@ body.piloting :is(#money, #status, #goal, #btn-plan) {
     left: 10px;
     transform: none;
   }
-  /* 아래는 엄지가 가린다: 시계 밑에 둔다 */
+  /* 위는 다음 떼와 문이, 아래는 엄지가 쓴다: 배와 엄지 사이에 둔다 */
   .s-say {
-    top: calc(var(--safe-t) + 112px);
+    top: 63%;
     bottom: auto;
   }
   .s-clock {
@@ -328,6 +333,10 @@ body.piloting :is(#money, #status, #goal, #btn-plan) {
   }
   .s-kg {
     min-width: 104px;
+  }
+  .s-fin {
+    width: 32px;
+    height: 32px;
   }
   .s-num b {
     font-size: 27px;

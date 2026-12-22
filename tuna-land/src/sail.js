@@ -5,7 +5,7 @@
 //   sea 1~3, voyage 몇 번째 항해, hearts [a, b, c], friends 바다에 나온 친구 수, ups { twin, reel, rudder, prow, sail }, bait [a, b, c], deep,
 //   onReveal(), onHeart(key, n), onFriend(key, sail) → true면 끝맺음(sail.goHome())을 맡는다는 뜻, onPick(id),
 //   onHome({ kg, best, loops, biggest, money, bait, depth, sea, why }) 배가 닿는 순간. 돈은 host가 준다. onEnd() 땅에 내린 뒤
-//   first: 새 친구를 데려온 항해로 친다(값 계산), haulTo: { x, y, z } 잡은 것이 날아가는 곳 }
+//   first: 새 친구를 데려온 항해로 친다(값 계산), haulTo: { x, y, z } 잡은 것이 날아가는 곳, shore: { x, z } 내릴 자리(없으면 탄 자리) }
 //
 // 거인: registerFight(key, Cls). key는 'whale' | 'octo' | 'ribbon' | 'reveal'(첫 항해에 섬이 눈을 뜨는 장면). new Cls(sail, key)가 갖출 것:
 //   start(center), update(dt, t), onLoop(poly, area) → 마음을 얻었으면 true, target(boat) → { x, y?, z, hit() } | null,
@@ -34,7 +34,7 @@ const C = {
   light: tint('#ffe9a8', 1.2),
   ice: tint('#a8ecff', 1.2),
   pink: tint('#ff8fc4', 1.2),
-  heart: tint('#ff7d9b', 1.2),
+  heart: tint('#ffa3bd', 1.35),
   deep: tint('#0e7fb8', 0.9),
   shoal: tint('#4fd8e6', 1),
 };
@@ -51,6 +51,7 @@ export function seaKit(game) {
 
 function buildKit(game) {
   const scene = game.scene;
+  const old = new Set(scene.children);
   const sea = game.world.sea.mat;
   const marks = new Marks(scene, sea);
   const kit = {
@@ -71,10 +72,18 @@ function buildKit(game) {
     moored: false,
     t: 0,
   };
+  // 효과의 셰이더를 첫 프레임에 미리 짓게 한다(첫 동그라미가 묶이는 순간에 짓느라 멈칫하지 않게). 그릴 것은 아직 없다
+  let warm = [];
+  for (const o of scene.children) if (!old.has(o)) o.traverse((m) => m.isMesh && !m.visible && warm.push(m));
+  let frames = 0;
   scene.add(kit.boat.root);
   kit.boat.root.visible = false;
   // 바다에 나가 있지 않을 때 부두에 묶인 배가 저 혼자 까딱인다
   game.drawHooks.push(() => {
+    if (frames < 2) {
+      for (const m of warm) m.visible = frames === 0;
+      if (++frames === 2) warm = null;
+    }
     if (game.pilot instanceof Sail || !kit.moored) return;
     const dt = clamp(game.t - kit.t, 0, 0.1);
     kit.t = game.t;
@@ -119,7 +128,6 @@ export class Sail {
     this.lean = 0;
     this.lift = 0;
     this.dip = 0;
-    this.look = { x: 0, z: 0 };
     this.fx = {
       splash: (x, z, k = 1) => this.splash(x, z, k),
       hearts: (x, y, z, n = 1, k = 1) => this.puff(x, y, z, n, k),
@@ -295,7 +303,7 @@ export class Sail {
     if (s === 'out') {
       g.mood.cover(v.deep ? 'seaAurora' : MOOD_OF[v.sea], 3);
       this.sound.bell();
-      if (v.deep) this.say(`깊은 바다로 나가요`, 2.4);
+      if (v.deep) this.say('깊은 바다로 나가요', 2.4);
     } else if (s === 'hunt' && v.teach) this.teach('spear', '앞에 있으면 작살이 나가요', 2.6);
     else if (s === 'giant' || s === 'reveal') {
       const b = this.boat;
@@ -305,6 +313,7 @@ export class Sail {
       this.sound.rumble();
       this.startFight(s === 'reveal' ? 'reveal' : GIANT[v.sea], { x, z });
     } else if (s === 'dive') {
+      this.cutRope();
       this.sound.rumble(1.2);
       this.jolt(0.3);
     } else if (s === 'pay') this.land();
@@ -444,6 +453,10 @@ export class Sail {
     this.teach('jelly', '해파리는 빼고 둘러요');
   }
 
+  on_near() {
+    this.nearMiss();
+  }
+
   on_bump(d) {
     this.sound.bump();
     this.jolt(0.22);
@@ -576,7 +589,7 @@ export class Sail {
     if (v.state === 'dock') k = 1 - clamp(v.st / 0.42, 0, 1);
     else if (v.state === 'pay' && v.st > CLOCK.pay - 0.5) {
       k = clamp((v.st - CLOCK.pay + 0.5) / 0.42, 0, 1);
-      ground = { ...(this.host.shore || SEA.shore), y: this.from.y };
+      ground = { ...(this.host.shore || this.from), y: this.from.y };
     }
     p.root.position.set(_a.x + (ground.x - _a.x) * k, _a.y + (ground.y - _a.y) * k + Math.sin(k * Math.PI) * 1.1, _a.z + (ground.z - _a.z) * k);
     if (k > 0) p.root.rotation.set(0, Math.atan2(_a.x - ground.x, _a.z - ground.z) + (v.state === 'pay' ? Math.PI : 0), 0);
@@ -647,7 +660,7 @@ export class Sail {
     }
     K.spears.end();
     K.props.update(v, dt, t);
-    this.clearCamp(v.playing);
+    this.clearCamp(v.playing || v.state === 'reveal');
     K.loop.update(dt);
     K.drops.update(dt);
     K.hearts.update(dt);
@@ -661,7 +674,11 @@ export class Sail {
 
   // 캠프의 큰 참치는 바다 떼와 헷갈린다: 사냥하는 동안 먼바다 쪽의 것은 감춘다
   clearCamp(on) {
-    for (const f of this.game.school.fish) f.mesh.visible = !(on && f.state === 'swim' && f.z < -17);
+    for (const f of this.game.school.fish) {
+      const far = on && (f.state === 'swim' || f.state === 'jump') && f.z < -17;
+      f.mesh.visible = !far;
+      if (far) f.ripT = 1; // 안 보이는 물고기의 물결도 일지 않게
+    }
   }
 
   // 물 위의 표식 한 벌
@@ -776,6 +793,7 @@ export class Sail {
     this.game.mood.cover(null, 2.5);
     if (H.onHome) H.onHome(this.result);
     if (this.game.ui.headless) return;
+    this.kit.hud.ashore();
     const n = Math.min(40, Math.ceil(kg / 14));
     const to = H.haulTo || { x: -3, y: 0.7, z: -2 };
     for (let i = 0; i < n; i++) this.haul.push({ t: -0.15 - (i / n) * 1.05, dur: spread(0.75, 0.9), to: { x: to.x + spread(-1.6, 1.6), y: to.y, z: to.z + spread(-1.2, 1.2) }, top: spread(3.4, 5.2), ph: rnd() * 6, len: spread(1.2, 1.6), x: 0, y: -9, z: 0, yaw: 0, pitch: 0, roll: 0, i });
@@ -784,6 +802,8 @@ export class Sail {
   }
 
   carry(dt) {
+    const boat = this.kit.boat;
+    boat.root.localToWorld(_a.copy(boat.deck));
     let w = 0;
     for (const o of this.haul) {
       const was = o.t;
@@ -797,7 +817,7 @@ export class Sail {
       if (was < 0) {
         o.x0 = _a.x;
         o.z0 = _a.z;
-        this.kit.boat.setPile(1 - o.i / this.haul.length);
+        boat.setPile(1 - o.i / this.haul.length);
       }
       const k = o.t / o.dur;
       const dx = o.to.x - o.x0;
@@ -826,8 +846,11 @@ export class Sail {
     const shot = { x: b.x + b.vx * ahead, y: 0.3, z: b.z + b.vz * ahead, zoom: mix(v.state === 'giant' ? CAM.giant : CAM.zoom), rate: calm ? 2 : hard ? CAM.still : CAM.rate, zoomRate: 2 };
     if (v.state === 'dock') Object.assign(shot, { zoom: 0.95, rate: 4 });
     else if (v.state === 'out') Object.assign(shot, { z: shot.z - 2.5, zoomRate: 1.5 });
-    else if (v.state === 'home') Object.assign(shot, { zoom: mix([1.15, 1.3]), rate: 6, z: b.z + clamp(b.vz * 0.3, 0, 5) });
-    else if (v.state === 'pay') Object.assign(shot, { x: b.x + 2.4, z: b.z + 4.5, zoom: 1.05, rate: 3 });
+    else if (v.state === 'home') {
+      // 두 부표가 나란히 보이게 물길 가운데로 옮겨 간다
+      const k = clamp((b.z - SEA.lane.pick + 22) / 12, 0, 1);
+      Object.assign(shot, { zoom: mix([1.1, 1.25]), rate: 6, x: shot.x + (SEA.lane.x - shot.x) * k, z: b.z + clamp(b.vz * 0.3, 0, 5) });
+    } else if (v.state === 'pay') Object.assign(shot, { x: b.x + 2.4, z: b.z + 4.5, zoom: 1.05, rate: 3 });
     if (this.fight && this.fight.camera) Object.assign(shot, this.fight.camera(shot) || null);
     if (this.pushT > 0) {
       this.pushT -= dt;
@@ -850,7 +873,7 @@ export class Sail {
     this.kit.hud.show(false);
     this.clearCamp(false);
     this.quietDown();
-    const s = this.host.shore || SEA.shore;
+    const s = this.host.shore || this.from;
     p.x = s.x;
     p.z = s.z;
     p.root.position.set(s.x, this.from.y, s.z);

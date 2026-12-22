@@ -338,7 +338,8 @@ export class Voyage {
   // 막대가 다 차면 그 바다의 거인이 온다. 첫 항해에는 섬이 눈을 뜬다
   meet() {
     if (this.voyage === 1 && this.sea === 1 && !this.hearts) {
-      if (this.kg < CLOCK.reveal.kg && this.huntT < CLOCK.reveal.sec) return false;
+      const W = CLOCK.reveal;
+      if (this.huntT < W.least || (this.kg < W.kg && this.huntT < W.sec)) return false;
       this.dropGates();
       this.go('reveal');
       return true;
@@ -682,7 +683,14 @@ export class Voyage {
     for (const j of this.jellies) {
       j.x += j.vx * dt;
       j.z += j.vz * dt;
-      if (Math.hypot(j.x - b.x, j.z - b.z) < H.jelly.r + BOAT.r && b.safe <= 0) {
+      const d = Math.hypot(j.x - b.x, j.z - b.z) - H.jelly.r - BOAT.r;
+      // 닿을 듯 지나쳤다
+      if (d < 0.5) j.close = true;
+      else if (d > 1 && j.close) {
+        j.close = false;
+        if (b.v > 4) this.on('near', j);
+      }
+      if (d < 0 && b.safe <= 0) {
         // 한 번 놀란 해파리는 가라앉는다(같은 무리에 거푸 걸리지 않게)
         this.spill(j.x, j.z);
         j.gone = true;
@@ -693,7 +701,7 @@ export class Voyage {
     // 소용돌이: 끌어당긴다. 가장자리를 타면 던져 주고, 한가운데는 쏟는다
     this.whirls = this.whirls.filter((w) => (w.t += dt) < 14 && !far(w, 6));
     this.whirlT -= dt;
-    if (whirl && this.whirlT <= 0) {
+    if (whirl && this.whirlT <= 0 && !this.gates) {
       this.whirlT = H.whirl.every;
       const p = this.fish.spot(12, 18, 2);
       if (p) this.whirls.push({ x: p.x, z: p.z, r: H.whirl.r, t: 0, rideT: 0 });
@@ -732,6 +740,7 @@ export class Voyage {
       // 화면 위쪽 13칸 앞. 바다 끝이 가까우면 가운데 쪽으로 돌린다
       let a = Math.PI - 0.35;
       if (b.z - GATE.ahead < SEA.box.z0 + 3) a = Math.atan2(SEA.center.x - b.x, SEA.center.z - b.z);
+      a = this.clearWay(a);
       const dx = Math.sin(a);
       const dz = Math.cos(a);
       const x = b.x + dx * GATE.ahead;
@@ -769,6 +778,24 @@ export class Voyage {
       this.gateAt = this.huntT + GATE.again;
       this.on('gates', null);
     }
+  }
+
+  // 얼음·해파리·소용돌이 위에 문이 서지 않게: 바라는 방향에서 조금씩 틀어 보며 가장 트인 쪽을 고른다
+  clearWay(a) {
+    const b = this.boat;
+    let best = a;
+    let room = -1;
+    for (const turn of [0, 0.4, -0.4, 0.75, -0.75]) {
+      const x = b.x + Math.sin(a + turn) * GATE.ahead;
+      const z = b.z + Math.cos(a + turn) * GATE.ahead;
+      let free = 5;
+      for (const o of [...this.floes, ...this.jellies, ...this.whirls]) free = Math.min(free, Math.hypot(o.x - x, o.z - z) - (o.r || HAZARD.jelly.r));
+      if (free > room + 0.01) {
+        room = free;
+        best = a + turn;
+      }
+    }
+    return best;
   }
 
   dropGates() {

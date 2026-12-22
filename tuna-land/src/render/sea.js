@@ -209,8 +209,9 @@ void main() {
   float tw = texture2D(uPat, p * 0.63 + t * vec2(0.03, 0.022)).b * texture2D(uPat, p.yx * 0.47 - t * vec2(0.026, 0.031)).b;
   col += uSunCol * smoothstep(0.50, 0.62, tw) * 0.55 * pow(nh, 14.0);
   // 파도 마루의 흰 물결(너울이 있을 때만)
-  float cap = smoothstep(0.62, 1.05, vSlope.z / max(0.2, uSwell) + (c.b - 0.5) * 0.9) * smoothstep(0.1, 0.4, uSwell);
-  col = mix(col, uFoam, cap * smoothstep(0.34, 0.1, w1) * 0.8);
+  // 그물눈이 통째로 드러나면 벌집처럼 보여 물고기를 이긴다: 잔무늬로 끊어 옅은 조각만 남긴다
+  float cap = smoothstep(0.7, 1.15, vSlope.z / max(0.2, uSwell) + (c.b - 0.5) * 0.9) * smoothstep(0.1, 0.4, uSwell);
+  col = mix(col, uFoam, cap * smoothstep(0.26, 0.05, w1) * smoothstep(0.44, 0.66, b.b * 0.6 + c.b * 0.4) * 0.6);
   // 물가: 밀려왔다 빠지는 흰 거품 + 그물처럼 풀어지는 거품
   float wob = (b.b - 0.5) * 0.55 + (c.b - 0.5) * 0.3;
   float swash = 0.16 + 0.12 * sin(t * 0.9 + a.b * 5.0);

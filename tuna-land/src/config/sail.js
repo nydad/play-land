@@ -9,7 +9,6 @@ export const SEA = {
   push: 6.5,
   // 배가 묶이는 자리와 나가고 들어오는 물길
   dock: { x: -9, z: -12.9 },
-  shore: { x: -9, z: -9.4 },
   lane: { x: -9, start: -30, pick: -24, half: 3 },
   center: { x: 4, z: -52 },
 };
@@ -113,7 +112,8 @@ export const CLOCK = {
   pay: 2,
   cap: 170,
   teach: 15, // 첫 항해: 첫 동그라미를 기다려 주는 시간
-  reveal: { kg: 120, sec: 45 },
+  // 섬이 눈을 뜨는 때: kg를 채웠거나 sec초가 지났다. 첫 문을 지나 볼 틈(least초)은 준다
+  reveal: { kg: 120, sec: 45, least: 20 },
 };
 export const BAIT = { 1: 250, 2: 400, 3: 600 };
 export const HEARTS = { 1: 2, 2: 3, 3: 3 };

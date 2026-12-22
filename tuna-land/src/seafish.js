@@ -323,6 +323,7 @@ function seaMaterial(gold, sea) {
   // 위에서 내려다보면 남색 등이 물에 묻힌다: 은빛을 섞어 떼가 반짝이는 덩어리로 읽히게 한다
   float up = saturate(dot(normal, normalize(mat3(viewMatrix) * vec3(0.0, 1.0, 0.0))));
   outgoingLight = mix(outgoingLight, vec3(0.62, 0.92, 1.0) * (0.55 + 0.6 * up), vSea.w);
+  outgoingLight += vec3(0.05, 0.12, 0.15);
   outgoingLight = mix(outgoingLight, mix(uMid, uDeep, smoothstep(0.2, 0.9, vUnder)), under);
   // 물 위로 나온 등에 물가 거품이 한 줄 걸린다
   outgoingLight += vec3(0.75, 0.95, 1.0) * (1.0 - smoothstep(0.0, 0.05, abs(vUnder - 0.005))) * 0.7;

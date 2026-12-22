@@ -1,5 +1,5 @@
 // 항해의 화면 글: 시계, 무게와 먹이 막대, 연속, 거인의 하트, 한 줄 말, 물 위에 뜨는 숫자, 화면 밖 떼를 가리키는 지느러미.
-// 캠프의 글은 body.piloting 동안 쉰다(sail.css). 값이 바뀐 것만 DOM에 쓴다.
+// 캠프의 글은 body.sailing 동안 쉰다(sail.css). 값이 바뀐 것만 DOM에 쓴다.
 import * as THREE from 'three';
 import './css/sail.css';
 
@@ -47,6 +47,8 @@ export class SailHud {
 
   show(on) {
     this.el.classList.toggle('on', on);
+    this.el.classList.remove('done');
+    document.body.classList.toggle('sailing', on);
     if (on) return;
     this.clear();
     this.world.textContent = '';
@@ -54,6 +56,12 @@ export class SailHud {
     this.kg = 0;
     this.kgBox.style.transform = '';
     for (const f of this.fins) f.style.opacity = 0;
+  }
+
+  // 배가 닿았다: 캠프의 글을 돌려준다(떠오르는 글은 남는다)
+  ashore() {
+    this.el.classList.add('done');
+    document.body.classList.remove('sailing');
   }
 
   clear() {

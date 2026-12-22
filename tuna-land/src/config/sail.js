@@ -32,9 +32,10 @@ export const BOAT = {
 // 그물 줄: 배가 지나온 길이 그대로 줄이다
 export const ROPE = {
   step: 0.3,
-  len: 30,
-  more: 8, // 긴 그물 한 단계
-  close: 2, // 뱃머리가 이만큼 다가오면 묶인다
+  len: 36,
+  more: 6, // 긴 그물 한 단계
+  close: 2.8, // 뱃머리가 이만큼 다가오면 묶인다
+  closePoor: 3.4, // 거푸 두 번 헛돌면 잘 두를 때까지 더 멀리서도 묶인다
   closeFriend: 4, // 먹돌이가 친구면
   back: 9, // 줄을 따라 이만큼 뒤의 자리부터 묶을 수 있다
   area: 6,
@@ -42,7 +43,7 @@ export const ROPE = {
   grab: 2.5, // 먹돌이가 줄 밖에서 던져 넣는 폭
   bolt: 3, // 번개 그물이 닿는 폭
   // 묶기 도움: 이만큼 돌았고, 이만큼 가깝고, 뱃머리에서 이 각 안이면 조종의 k만큼을 그쪽으로 섞는다
-  help: { turn: deg(190), dist: 5, cone: deg(86), k: 0.45 },
+  help: { turn: deg(190), dist: 5, cone: deg(86), k: 0.5 },
 };
 
 export const HARPOON = { range: 6, cone: deg(52), every: 0.5, v: 26, pull: 0.35, bias: 0.64 };
@@ -112,10 +113,12 @@ export const CLOCK = {
   pay: 2,
   cap: 170,
   teach: 15, // 첫 항해: 첫 동그라미를 기다려 주는 시간
-  // 섬이 눈을 뜨는 때: kg를 채웠거나 sec초가 지났다. 첫 문을 지나 볼 틈(least초)은 준다
-  reveal: { kg: 120, sec: 45, least: 20 },
+  // 이야기 장면(섬이 눈을 뜬다·문어가 왕관을 가져간다)의 때: fish마리를 채웠거나 sec초가 지났다. 첫 문을 지나 볼 틈(least초)은 준다
+  scene: { fish: 20, sec: 45, least: 20, max: 22 },
+  finale: 24, // 거인의 시계가 끝난 뒤 하트·작별·귀항에 남겨 두는 초
 };
-export const BAIT = { 1: 250, 2: 400, 3: 600 };
+// 거인을 부르는 마릿수. 무게와 보너스와는 상관없다: 누구나 비슷한 때에 만난다
+export const BAIT = { 1: 25, 2: 30, 3: 35 };
 export const HEARTS = { 1: 2, 2: 3, 3: 3 };
 // 바다마다 만나는 친구. 놀이기구 해금 이름은 'ride' + 열쇠다
 export const GIANT = { 1: 'whale', 2: 'octo', 3: 'ribbon' };

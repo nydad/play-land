@@ -23,6 +23,7 @@ import { SeaSound } from './sailsound.js';
 import { quiet } from './fx.js';
 
 const TAU = Math.PI * 2;
+const THEME = { 1: 'sea', 2: 'storm', 3: 'stars' };
 const FIGHTS = new Map();
 export const registerFight = (key, Cls) => FIGHTS.set(key, Cls);
 
@@ -192,6 +193,11 @@ export class Sail {
 
   goal() {}
 
+  theme() {
+    const s = this.v.state;
+    return [this.v.deep ? 'stars' : THEME[this.v.sea], s === 'giant' ? 0.9 : s === 'reveal' ? 0.5 : 0];
+  }
+
   // ── 거인 ──
   startFight(key, center) {
     const Cls = FIGHTS.get(key) || (key === 'reveal' ? Reveal : PracticeFight);
@@ -311,7 +317,7 @@ export class Sail {
       const x = clamp(b.x + Math.sin(b.h) * 10, -22, 42);
       const z = clamp(b.z + Math.cos(b.h) * 10, -62, -42);
       this.sound.rumble();
-      this.startFight(s === 'reveal' ? 'reveal' : GIANT[v.sea], { x, z });
+      this.startFight(s === 'reveal' ? v.scene : GIANT[v.sea], { x, z });
     } else if (s === 'dive') {
       this.cutRope();
       this.sound.rumble(1.2);

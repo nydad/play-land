@@ -76,13 +76,18 @@ const lessonCount = (board) => board.filter(lessonKind).length
 const comfort = (s) => [3, 4, 4, 4][stage(s)] + (s.temper.resilient ? 1 : 0) - (s.temper.sensitive ? 1 : 0)
 const isVacation = (s) => year(s) < 10 && [1, 8].includes(month(s))
 // 정기시험. 중학교는 1학년 2학기부터 본다.
-function examName(s) {
+// 달마다 [몇째 주, 시험 이름]. 중3은 고등학교 원서에 넣을 성적을 11월에 마감하느라 2학기 시험이 한 달씩 이르다.
+const examTable = { 4: [3, '1학기 중간고사'], 7: [0, '1학기 기말고사'], 10: [1, '2학기 중간고사'], 12: [0, '2학기 기말고사'] },
+  lastMiddleTable = { 4: examTable[4], 7: examTable[7], 9: [3, examTable[10][1]], 11: [0, examTable[12][1]] }
+function examOf(s) {
   const y = year(s),
     m = month(s)
-  if (y < 4 || (y === 4 && m < 9) || y > 9 || (y === 9 && m > 8)) return ''
-  return { 4: '1학기 중간고사', 7: '1학기 기말고사', 10: '2학기 중간고사', 12: '2학기 기말고사' }[m] || ''
+  // 중1 1학기는 자유학기라 시험이 없고, 고3은 1학기까지만 본다.
+  if (y < 4 || (y === 4 && m < 9) || y > 9 || (y === 9 && m > 8)) return null
+  return (y === 6 ? lastMiddleTable : examTable)[m] || null
 }
-const examWeek = (s) => ({ 4: 3, 7: 0, 10: 1, 12: 0 })[month(s)] ?? -1
+const examName = (s) => examOf(s)?.[1] || '',
+  examWeek = (s) => examOf(s)?.[0] ?? -1
 // 시험 앞(-1), 시험 치는 주(0), 시험 끝난 뒤 한 주(1). 그 밖의 때는 null.
 function examPhase(s) {
   const next = { turn: s.turn + 1 }

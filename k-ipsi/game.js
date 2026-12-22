@@ -199,9 +199,12 @@ function show(scene, who, line, extra = '', opts = {}) {
     'jump',
   )
   $('caption').innerHTML = `<div class="capHead">${who} ${quick}</div>${line}`
-  $('under').innerHTML = extra
+  $('under').innerHTML = extra || homeLine()
   if (s && view !== 'start') flowRoad()
 }
+// 시험이나 원서 화면에는 가족 판이 없다. 자리가 넉넉하면 그림 아래에 세 식구의 형편을 한 줄로 보여 준다.
+const roomy = matchMedia('(min-width: 1100px) and (min-height: 740px)')
+const homeLine = () => (s && !s.end && view === 'game' && roomy.matches && typeof familyStrip === 'function' ? familyStrip(s) : '')
 // 지금 일을 마치고 다음으로. front 를 주면 그 일이 바로 이어진다.
 function done(front) {
   s.queue.shift()

@@ -149,6 +149,8 @@ function poolPick(s, taken, salt) {
       !s.seen[e.id] &&
       !taken.includes(e.id) &&
       (!e.months || e.months.includes(m)) &&
+      // 시험 앞뒤의 이야기는 시험이 있는 달에만 온다.
+      (typeof e.week !== 'string' || examWeek(s) >= 0) &&
       !s.due.some((d) => d.id === e.id) &&
       fits(s, e),
   )

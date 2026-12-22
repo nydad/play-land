@@ -1020,20 +1020,25 @@ function guardWard(w, e, x, y, sc) {
 // the height of the drawing, including the headdress, not the collision
 // box. Use one stance height across poses to avoid a pulse on each hit.
 const stature = new WeakMap()
-function bodyProjection(w, e) {
-  const scale = e.scale || 1
-  if (!w.belt || (!e.def.boss && !e.bounty)) return { sc: scale, z: e.z }
-  if (!stature.has(e.def)) {
-    let height = e.def.h
-    for (const key of e.def.sprite) {
+function statureOf(def) {
+  if (!stature.has(def)) {
+    let height = def.h
+    for (const key of def.sprite) {
       const frame = g.frameOf(key)
       if (frame) height = Math.max(height, frame[5] / (frame[6] || 1))
     }
-    stature.set(e.def, height)
+    stature.set(def, height)
   }
+  return stature.get(def)
+}
+// ...and as it is drawn where it stands: what a close-up leaves room for (view/closeup.js)
+export const stands = (w, e) => statureOf(e.def) * bodyProjection(w, e).sc
+function bodyProjection(w, e) {
+  const scale = e.scale || 1
+  if (!w.belt || (!e.def.boss && !e.bounty)) return { sc: scale, z: e.z }
   // The bar and its margin are screen pixels, independent of the field of view.
   const space = e.y - w.cam.y - 36 / ZOOM
-  const tall = stature.get(e.def) * scale
+  const tall = statureOf(e.def) * scale
   // The king jumps towards the viewer. The wolf leaves the stage
   // vertically before the falling silhouette takes over the reticle.
   const jump = e.z > 0 && e.st === 'mv'
@@ -2439,9 +2444,7 @@ function drawFx(w) {
         break
       case 'warn': {
         if (Math.floor(f.t * 14) % 2) break
-        // a tall one's mark would sit under the HUD (the top band is 30 px of screen, 54 with the
-        // boss's or the bounty's slot under it): keep it just below
-        const yy = Math.max(y - 6, w.cam.y + (w.foe ? 54 : 30) / ZOOM + 13)
+        const yy = markRow(w, y - 6)
         g.rect(x - 4, yy - 12, 8, 16, INK)
         g.rect(x - 3, yy - 11, 6, 9, f.color)
         g.rect(x - 3, yy, 6, 3, f.color)
@@ -2450,6 +2453,10 @@ function drawFx(w) {
     }
   }
 }
+
+// The row a red ! hangs at (it reaches 12 units up from there). A tall one's would sit under the HUD (the
+// top band is 30 px of screen, 54 with the boss's or the bounty's slot under it): it is kept just below.
+export const markRow = (w, y) => Math.max(y, g.topOf(w, (w.foe ? 54 : 30) / ZOOM) + 13)
 
 // Words and numbers are drawn after the camera is switched off (no shake, crisp), so they place
 // themselves with these: world units to screen pixels through the fight camera.

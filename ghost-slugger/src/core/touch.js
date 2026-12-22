@@ -11,8 +11,10 @@ export function attachTouch(game, canvas, root, fit) {
   }
   let padOn = false
   canvas.addEventListener('pointerdown', (e) => {
+    const was = game.touchMode
     if (e.pointerType === 'touch') game.touchMode = true
     else if (e.pointerType === 'mouse') game.touchMode = false
+    if (game.touchMode !== was) fit() // a phone after a key press, or no longer one
     game.chip.ensure()
     // with the pad up the picture is not a button, but a label printed on it still is
     const p = toGame(e)

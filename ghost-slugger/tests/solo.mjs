@@ -452,7 +452,9 @@ try {
     [1024, 768, false],
     [1366, 1024, false],
     [1170, 532, false],
-    [960, 540, true],
+    [1024, 600, true],
+    [1080, 500, true],
+    [960, 540, true], // (the size the rest of this file taps at)
   ]) {
     await page.setViewportSize({ width, height })
     const failures = await page.evaluate(async (phone) => {
@@ -488,7 +490,7 @@ try {
     assert.deepEqual(failures, [], 'virtual controls ' + width + 'x' + height)
   }
   console.log(
-    'PASS  Ten phone and tablet sizes, every button at least 44 px and clear of the HUD and the fight'
+    'PASS  Twelve phone and tablet sizes, every button at least 44 px and clear of the HUD and the fight'
   )
   await page.locator('#pad .b-a').tap({ timeout: 4000 })
   await tick(2)

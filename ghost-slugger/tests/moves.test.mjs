@@ -420,7 +420,8 @@ test('the coin runner runs ahead of a running batter, sheds coins, and is caught
         }
       }
       const at = char + ' ' + stage
-      assert.ok(lead / 60 > 6, at + ' ahead ' + lead / 60)
+      // the last of the road belongs to the two treasures
+      assert.ok(lead / 60 > 5, at + ' ahead ' + lead / 60)
       assert.ok(behind / 60 < 1.6, at + ' behind ' + behind / 60)
       assert.ok(coins >= 5 && coins <= 11, at + ' coins ' + coins)
       assert.ok(named != null && named < 60, at)

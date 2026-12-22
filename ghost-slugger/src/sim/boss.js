@@ -10,18 +10,18 @@ import { STAGES } from '../data/stages.js'
 // The night's rule for a boss, like a boss blind: one is rolled onto each boss node (sim/run.js
 // makeMap) and named on the map and the WARNING card. Each bends a move the boss already has.
 export const RULES = {
-  hide: { en: 'THICK HIDE', kr: '잘 안 열린다. 열리면 오래 간다.' }, // POISE x1.3, OPENING 2.0 s
+  hide: { en: 'THICK HIDE', kr: '틈이 드물다. 열리면 오래 간다.' }, // POISE x1.3, OPENING 2.0 s
   fuse: { en: 'SHORT FUSE', kr: 'RAGE가 일찍 온다.' }, // 70% (HEUKBEOM 75% and 40%)
   tempo: { en: 'QUICK TEMPO', kr: '자주 친다. 대신 가볍다.' }, // moves 20% sooner, hits -15%
   muster: { en: 'MUSTER', kr: '졸개를 두 번 부른다.' }, // at 75% as well as at RAGE
-  aftershock: { en: 'AFTERSHOCK', kr: '발구르기가 처음부터 두 번.' },
+  aftershock: { en: 'AFTERSHOCK', kr: '발구르기가 늘 두 번.' },
   hotcorner: { en: 'HOT CORNER', kr: '처음부터 불을 던진다.' },
-  highfly: { en: 'HIGH FLY', kr: '내려찍기 원이 더 오래 따라온다.' },
+  highfly: { en: 'HIGH FLY', kr: '내려찍기가 오래 따라온다.' },
   volley: { en: 'FULL VOLLEY', kr: '귀불이 처음부터 다섯 발.' },
   homing: { en: 'HOMING PILLARS', kr: '기둥이 발을 따라온다.' },
   curtain: { en: 'TIGHT CURTAIN', kr: '탄막에 빈 줄이 하나뿐.' },
   fed: { en: 'FED', kr: '한 번 먹고 왔다.' }, // starts one size up
-  gut: { en: 'IRON GUT', kr: '고철 한 입에 두 배로 낫는다.' },
+  gut: { en: 'IRON GUT', kr: '고철을 먹으면 확 낫는다.' },
   pack: { en: 'PACK HUNT', kr: '늑대를 처음부터 부른다.' }, // and again at RAGE
   brakes: { en: 'NO BRAKES', kr: 'RAGE부터 두 번 돌진한다.' },
 }
@@ -312,7 +312,7 @@ const BOSSES = {
       club: { cond: (e, p, dx) => dx < 72, w: 3 },
       tackle: { cond: (e, p, dx) => dx > 80, w: 2 },
       leap: { w: 1.4 },
-      fire: { cond: (e, p, dx) => (e.phase >= 2 || rule(e, 'hotcorner')) && dx > 90, w: 2 },
+      fire: { cond: (e, p, dx) => (rule(e, 'hotcorner') ? dx > 40 : e.phase >= 2 && dx > 90), w: 2 },
     },
     rules: ['hotcorner', 'highfly', 'tempo'],
     run: {
@@ -804,7 +804,7 @@ const BOSSES = {
     tells: [1.12, 0.88, 0.7],
     moves: {
       claw: { cond: (e, p, dx) => dx < 70, w: 3 },
-      rush: { cond: (e, p, dx) => dx > 70, w: 2.4 },
+      rush: { cond: (e, p, dx) => dx > (rule(e, 'brakes') ? 40 : 70), w: 2.4 },
       pounce: { w: 1.6 },
       roar: { cond: (e, p, dx) => dx < 110, w: 1.2 },
       fire: { cond: (e) => e.phase >= 3, w: 2 },

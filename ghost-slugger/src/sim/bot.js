@@ -3,7 +3,7 @@
 // (Taejin's FLYING KNEE), jump attacks (Taejin's AIR x2), POUND/SLAM, GRAB and the throws, DODGE
 // ATTACK, items, props and SPECIAL. A tier is how often it reaches for each of these and how well it
 // does them, not only how fast it reacts. Every choice comes off its own seeded rng.
-import { readStreet, readShowdown, readRelay, readLanding, takeLane } from './tactics.js'
+import { readStreet, readShowdown, readRelay, readLanding, takeLane, lean } from './tactics.js'
 import { crossed } from './weave.js'
 import { ahead } from './path.js'
 import { onBeat } from './rally.js'
@@ -94,7 +94,7 @@ const AIR = ['jump', 'airswing', 'airatk']
 
 export class Bot {
   constructor(skill = 'average', seed = 1) {
-    this.s = typeof skill === 'string' ? SKILLS[skill] : skill
+    this.base = this.s = typeof skill === 'string' ? SKILLS[skill] : skill
     this.rng = new Rng(seed)
     this.prev = { a: false, b: false, c: false, d: false }
     this.seen = new Map() // threat -> time first noticed
@@ -107,11 +107,13 @@ export class Bot {
   }
   frame(w) {
     const p = w.player
+    if (this.kit !== w.b) this.s = lean(this.base, (this.kit = w.b).has)
     const s = this.s
     const out = { x: 0, y: 0, a: false, b: false, c: false, d: false }
     const t = w.time
     // ----- threats -----
     let threat = null
+    let wait = false // PAPER CRANE: bat down, letting the blow come for the JUST DODGE
     const notice = (key) => {
       if (!this.seen.has(key))
         this.seen.set(key, { t, ok: this.rng.chance(s.dodge), perfect: this.rng.chance(s.perfect) })
@@ -135,6 +137,7 @@ export class Bot {
           const left = e.tell - e.t
           if (!n.perfect || left < 0.09)
             threat = { e, dir: Math.sign(p.x - e.x) || 1, rush: e.kind !== 'melee' }
+          else if (w.b.has.has('crane') && left < 0.4) wait = true
         }
       }
       // a lieutenant's own move (sim/bounty.js) is read like a wind-up: dodge out of the way
@@ -285,7 +288,10 @@ export class Bot {
         else if (Math.abs(dx) < 44) threat = { e: d, rush: true }
       }
     }
-    const ctr = !jump && this.counterRead(w, p)
+    const ctr = !jump && !wait && this.counterRead(w, p)
+    // nothing hit in a quarter of a minute: rolling a lane away from every hop of the last frog would
+    // go on for ever, so it stands its ground
+    if (threat?.rush && t - this.dmgAt > 15) threat = null
     // ----- respond -----
     const free = ['idle', 'walk', 'atk', 'charge'].includes(p.st)
     const reading =
@@ -328,6 +334,8 @@ export class Bot {
         out.x = 0
       } else if (threat.shot) out.y = this.rng.chance(0.5) ? -1 : 1
       else out.x = away
+    } else if (wait && !threat && free) {
+      this.plan = this.chg = null
     } else if (swing && free && p.st !== 'atk') {
       out.x = swing
       this.press(out)
@@ -380,7 +388,7 @@ export class Bot {
         }
       }
     }
-    if (w.belt?.fork && !threat && !jump) takeLane(this, w, out)
+    if (w.belt && !threat && !jump) takeLane(this, w, out)
     // edges
     const f = {
       x: out.x,
@@ -456,6 +464,8 @@ export class Bot {
   }
   fight(w, p, out) {
     const s = this.s
+    // a bat made for the big swing comes back more often, and a CORKED one is back in half the time
+    const leaned = w.b.has.has('cork') || w.b.has.has('mitt') || w.b.has.has('ball')
     // CHARGE in hand: see it through
     if (this.chg && this.chargeStep(w, p, out)) return
     if (p.st === 'charge') {
@@ -465,6 +475,11 @@ export class Bot {
     }
     if (w.belt && p.st === 'atk' && p.hitSet?.size) {
       const a = p.atk
+      // WORK GLOVES: the string only opens it up; let go of ATTACK and walk into it
+      const soft = w.b.has.has('gloves') && !this.plan && !a.fin && !p.z
+      const body =
+        soft && [...p.hitSet].find((e) => e.def && !e.def.boss && e.st === 'hurt' && w.targetable(e))
+      if (body && this.chance(p.hitSet, 'hands', s.grab * 0.6)) this.plan = { kind: 'grab', f: 0, tg: body }
       // Commit to a branch once per swing. A novice will often notice
       // the launch too late, and a good player can still dodge out.
       // Prefer a spare dodge. A single-roll slugger can risk one on a hit. Attack from a sidestep in a
@@ -494,6 +509,7 @@ export class Bot {
         if (p.bounceAt != null && this.chance(p.hitSet, 'rebat', s.aim)) this.press(out)
         return
       }
+      if (this.plan?.kind === 'grab') return
       if ((a.rise || a.chase || a.volley) && followable(p) && this.chance(p.hitSet, 'follow', s.aim)) {
         // on the beat when it can (rally.js onBeat), the way it plays the string's branch below
         const f = p.t * 60 * w.b.atkSpeed
@@ -523,7 +539,7 @@ export class Bot {
           !p.z &&
           !rear &&
           (p.setup.foe.hp > 47 || p.hitSet.size > 1) &&
-          this.chance(p.hitSet, 'hold', s.safe * 0.38)
+          this.chance(p.hitSet, 'hold', s.safe * (leaned ? 0.7 : 0.38))
         ) {
           this.startCharge(w, p, out, p.setup.foe)
           this.chg.drive = false
@@ -640,6 +656,9 @@ export class Bot {
       tg = hittable.reduce((a, b) =>
         Math.hypot(a.x - p.x, (a.y - p.y) * 2) < Math.hypot(b.x - p.x, (b.y - p.y) * 2) ? a : b
       )
+    // SPIKED CLEATS: the body on the floor is worth more than whoever stands over it
+    if (w.b.has.has('spikes') && !tg.def.boss)
+      tg = hittable.find((e) => e.st === 'down' && Math.hypot(e.x - p.x, (e.y - p.y) * 2) < 130) || tg
     // a ghost a charm has lit, a few steps off: go and hit that one
     const lit = hittable.find(
       (e) => e.loaded > 0.3 && e.st === 'hurt' && Math.abs(e.x - p.x) < 100 && Math.abs(e.y - p.y) < 36
@@ -677,7 +696,13 @@ export class Bot {
         out.x = Math.sign(dx)
         return
       }
-      if (tg.st === 'stagger' && !tg.opening?.spent && tg.t < 0.8 && this.chance(tg, 'chargeDown', s.aim)) {
+      // a CORKED BAT gets a second one into the same OPENING
+      const again = w.b.has.has('cork') && tg.t < 1.4
+      if (
+        tg.st === 'stagger' &&
+        (again || (!tg.opening?.spent && tg.t < 0.8)) &&
+        this.chance(tg, 'chargeDown', s.aim)
+      ) {
         this.startCharge(w, p, out, tg)
         this.chg.drive = false
         return
@@ -719,13 +744,33 @@ export class Bot {
           (Math.abs(e.x - p.x) < 70 || (e.st === 'tell' && Math.abs(e.x - p.x) < 110))
       )
     const careful = this.chance(tg, 'look', s.safe)
+    const has = w.b.has
+    // WORK GLOVES: hands first, and nobody is too big
+    if (has.has('gloves') && !boss && !derby && adx < 90 && this.grabs(w, p, out, tg, dx, dy, reach + 40))
+      return true
+    // a roll to spare (STRAW SANDALS) or knives to throw out of one (THROWING KNIFE): roll in
+    if (
+      p.dodges > 1 &&
+      (has.has('sandals') || has.has('kunai')) &&
+      tg.st === 'move' &&
+      adx > 60 &&
+      adx < 150 &&
+      Math.abs(dy) < 12 &&
+      this.chance(tg, 'rollIn', s.dodgeAtk)
+    ) {
+      out.c = !this.prev.c
+      out.x = Math.sign(dx)
+      return true
+    }
     // CHARGE: on an OPENING, on a foe walking in, or while a batted one gets up off the floor; a
     // boss is only wound up for on its OPENING, it hits back too often otherwise
-    if (Math.abs(dy) < 24 && !(careful && crowded) && !this.stale) {
+    if (Math.abs(dy) < 24 && !(careful && crowded && !has.has('cork')) && !this.stale) {
       let want = 0
       // a boss on its last legs is worth a HOME RUN to finish it (CLUB SEIZED on DUEOKSINI)
       const last = boss && tg.hp < tg.max * 0.08
-      if ((open || last) && adx < (boss ? 90 : 100)) want = s.charge * 1.2
+      // half a CHARGE is quick enough for a CORKED BAT to fit into the end of a boss's move
+      const gap = boss && has.has('cork') && tg.mv?.punish
+      if ((open || last || gap) && adx < (boss ? 90 : 100)) want = s.charge * 1.2
       else if (!boss && tg.st === 'move' && adx > reach + 6 && adx < reach + 110 && Math.abs(dy) < 16)
         want = derby ? Math.min(1, s.charge * 1.6 + 0.1) : s.charge * 0.6
       else if (tg.st === 'air' && tg.fly && adx > 50 && !boss) want = s.charge * 0.5
@@ -748,25 +793,30 @@ export class Bot {
     // a jump attack: up into a juggled body, or down on one walking in
     const juggled = tg.st === 'air' && tg.z > 8 && adx < 56 && Math.abs(dy) < 10
     const walkIn = tg.st === 'move' && !boss && adx > 40 && adx < 80 && Math.abs(dy) < 8
-    if ((juggled && this.chance(tg, 'air', s.air)) || (walkIn && this.chance(tg, 'air', s.air * 0.35))) {
+    if (
+      (juggled && this.chance(tg, 'air', s.air)) ||
+      (walkIn && this.chance(tg, 'air', s.air * (has.has('beads') ? 0.9 : 0.35)))
+    ) {
       this.plan = { kind: 'air', f: 1, dir: Math.sign(dx), swingAt: this.rng.range(0.03, 0.2) }
       out.b = true
       out.x = Math.sign(dx)
       return true
     }
-    // GRAB: a light foe close in the lane
-    // (a boss only on its OPENING: two knees and the SLAM)
+    return !derby && this.grabs(w, p, out, tg, dx, dy, reach + 14)
+  }
+  // GRAB: a light foe close in the lane (a boss only on its OPENING: two knees and the SLAM)
+  grabs(w, p, out, tg, dx, dy, reach) {
     const grabbable =
-      (boss ? tg.st === 'stagger' : !tg.def.heavy && !tg.loaded && (tg.st === 'move' || tg.st === 'hurt')) &&
+      (tg.def.boss
+        ? tg.st === 'stagger'
+        : (!tg.def.heavy || w.b.has.has('gloves')) && !tg.loaded && (tg.st === 'move' || tg.st === 'hurt')) &&
       (!tg.bounty || tg.open) &&
       !(tg.z > 2) &&
-      adx < reach + 14 &&
+      Math.abs(dx) < reach &&
       Math.abs(dy) < 10
-    if (grabbable && !derby && this.chance(tg, 'grab', s.grab)) {
-      this.plan = { kind: 'grab', f: 0, tg }
-      return this.grabWalk(w, p, out, tg, dx, dy)
-    }
-    return false
+    if (!grabbable || !this.chance(tg, 'grab', this.s.grab)) return false
+    this.plan = { kind: 'grab', f: 0, tg }
+    return this.grabWalk(w, p, out, tg, dx, dy)
   }
   // ----- CHARGE -----
   startCharge(w, p, out, tg) {
@@ -776,7 +826,8 @@ export class Bot {
     this.chg = {
       tg,
       f: 0,
-      rel: Math.max(0, 0.04 + s.react * 0.3 + g * s.sweet),
+      // (with no SWEET SPOT to wait for, a CORKED BAT goes as soon as it can)
+      rel: w.b.sweetWin ? Math.max(0, 0.04 + s.react * 0.3 + g * s.sweet) : 0,
       early: this.rng.chance(s.early) ? this.rng.range(0.34, 0.72) : null,
       max: this.rng.range(1.6, 2.4),
       drive:
@@ -895,7 +946,11 @@ export class Bot {
       return false
     }
     out.x = Math.sign(dx) || p.dir
-    if (Math.abs(dy) > 1) out.y = Math.sign(dy)
+    // a step up or down is a pass, not a grab (player.js tryGrab): in GLOVES it squares up once, then
+    // pushes straight
+    if (Math.abs(dy) < 2) pl.square = w.b.has.has('gloves')
+    else if (Math.abs(dy) > 6) pl.square = false
+    if (Math.abs(dy) > 1 && !pl.square) out.y = Math.sign(dy)
     return true
   }
   grabStep(w, p, out, threat) {
@@ -982,10 +1037,11 @@ export class Bot {
       if (p.buf.a < 0) this.press(out)
       return
     }
-    const tg = w.nearest(p.x, p.y, null, 64)
+    // the knives reach down the lane
+    const tg = w.nearest(p.x, p.y, null, w.b.has.has('kunai') ? 170 : 64)
     if (this.dodgeGo == null) {
       if (!tg && !p.perfected) return
-      this.dodgeGo = this.rng.chance(this.s.dodgeAtk * (p.perfected ? 1 : 0.5))
+      this.dodgeGo = this.rng.chance(this.s.dodgeAtk * (p.perfected || w.b.has.has('kunai') ? 1 : 0.5))
     }
     if (!this.dodgeGo) return
     if (tg) out.x = Math.sign(tg.x - p.x) || p.dir
@@ -1062,7 +1118,8 @@ export class Bot {
   useItems(w, p, out, live) {
     const near = live.reduce((m, e) => Math.min(m, Math.hypot(e.x - p.x, (e.y - p.y) * 2)), 1e9)
     if (p.held) return this.useHeld(w, p, out, live, near)
-    if (near < 56) return false
+    // DUCT TAPE: worth a stoop with somebody near, and worth using crowded in
+    if (near < (w.b.has.has('tape') ? 34 : 56)) return false
     // the manhole goes the way she faces: only worth lifting with someone to send it at
     const it = w.items.find(
       (i) =>
@@ -1099,7 +1156,7 @@ export class Bot {
   useHeld(w, p, out, live, near) {
     const kind = p.held.kind
     if (near < 56) {
-      if (!this.rng.chance(this.s.special * 0.03)) return false
+      if (!this.rng.chance(this.s.special * (w.b.has.has('tape') ? 0.12 : 0.03))) return false
       const tg = live.reduce((a, b) => (Math.abs(a.x - p.x) < Math.abs(b.x - p.x) ? a : b))
       out.x = Math.sign(tg.x - p.x) || p.dir
       out.y = p.y - 6 <= w.floor[0] ? 1 : -1

@@ -355,13 +355,15 @@ export function drawCrossings(w, curb) {
   }
 }
 
-export function drawDirection(w, me) {
+// `aside`: the road's signs hold the right edge and point ahead already, so only a climb or a way
+// down is left to say, on the other side
+export function drawDirection(w, me, aside) {
   const hint = directionCue(w)
-  if (!hint) return
+  if (!hint || (aside && !hint.y)) return
   const { x, y, open } = hint
   const k = Math.floor(w.time * 6) % 3
   // Leave a clear gap even for the long bat pose. The GO lettering never overlaps the batter.
-  const xx = me && me.x1 > W - 65 ? 26 : W - 26
+  const xx = aside || (me && me.x1 > W - 65) ? 26 : W - 26
   const yy = y === 1 ? 215 : y === -1 ? 88 : 131
   const key = open ? GOLD : AQUA
   const len = open ? 9 : 6

@@ -35,7 +35,7 @@ import { drawDirection } from './corners.js'
 import { drawPassSign } from './passage.js'
 import { drawLoaded, drawAsh, loadedFlash, sentColor } from './loaded.js'
 import { drawStreet } from './streetscape.js'
-import { drawPickup, floorGear } from './pickups.js'
+import { drawPickup, floorGear, roadSigns, treasurePop, paperCrane } from './pickups.js'
 import { hudBoxes, showMod } from './hud.js'
 import { drawPlate, alarmBoxes } from './warning.js'
 import {
@@ -216,6 +216,7 @@ export function drawWorld(w, o = {}) {
   if (w.phase !== 'clear' && !(w.phase === 'go' && w.phaseT > 0.16)) drawNums(w, words, o.paused)
   drawOffscreen(w)
   if (w.belt?.fork) signpost(w)
+  else if (roadSigns(w)) drawDirection(w, null, true)
   else drawGo(w)
   if (w.trans) {
     const t = w.trans.t
@@ -2155,6 +2156,12 @@ function drawFx(w) {
         break
       case 'silk':
         silkRing(f, k)
+        break
+      case 'treasure':
+        treasurePop(w, f)
+        break
+      case 'crane':
+        paperCrane(w, f)
         break
       case 'fault':
         fault(f, k)

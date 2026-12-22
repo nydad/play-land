@@ -10,6 +10,7 @@ import { featById } from '../data/feats.js'
 import { procMul, STREET } from '../data/charms.js'
 import { regular } from './loaded.js'
 import { SET_TIME } from './marks.js'
+import { felt, flock } from './treasures.js'
 
 const has = (w, k) => w.b.has.has(k)
 const val = (w, k) => w.b.v[k] || 0
@@ -440,6 +441,7 @@ export function perfectDodge(w, src, direct = true) {
   w.pop(p.x, p.y - 84, 'JUST DODGE', '#ffe14d', { big: true })
   w.sfx('just')
   w.addFx({ type: 'ring', x: p.x, y: p.y, z: 30, life: 0.4, color: '#ffe14d', r: 30 })
+  flock(w)
   p.dodges = Math.min(w.b.dodges, p.dodges + 1)
   // bosses: a just dodge chips their poise; on a rush it leaves them wide open
   if (direct && src?.bounty && (src.sig?.rush || src.sig?.id === 'lash') && !src.dead) openUp(w, src)
@@ -450,11 +452,23 @@ export function perfectDodge(w, src, direct = true) {
 }
 export function dropWave(w, p) {
   const r = 30 * w.b.wave
-  w.addFx({ type: 'ring', x: p.x, y: p.y, z: 0, life: 0.3, color: '#fff6e0', r, flat: true })
+  felt(w, 'beads')
+  // PRAYER BEADS: wider both ways, as the ring is drawn
+  const wide = has(w, 'beads')
+  w.addFx({
+    type: 'ring',
+    x: p.x,
+    y: p.y,
+    z: 0,
+    life: 0.3,
+    color: wide ? '#ffcf3f' : '#fff6e0',
+    r,
+    flat: true,
+  })
   w.shake = Math.max(w.shake, 3)
   for (const e of w.enemies) {
     if (e.dead || p.hitSet?.has(e)) continue
-    if (Math.abs(e.x - p.x) < r + bodyW(e) && Math.abs(e.y - p.y) < 13 && (e.z || 0) < 10)
+    if (Math.abs(e.x - p.x) < r + bodyW(e) && Math.abs(e.y - p.y) < (wide ? 22 : 13) && (e.z || 0) < 10)
       w.hit(e, {
         dmg: 8,
         kind: 'air',
@@ -468,6 +482,7 @@ export function dropWave(w, p) {
 }
 // KUNAI: a pair of blades on every attack out of a roll. No school and no curve: 10 is 10 everywhere.
 export function kunai(w, p) {
+  felt(w, 'kunai')
   for (const dy of [-6, 6])
     w.shots.push({
       owner: 'p',

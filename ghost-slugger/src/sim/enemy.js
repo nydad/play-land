@@ -11,6 +11,7 @@ import { GRAV } from './world.js'
 import { updateBoss, bossInit } from './boss.js'
 import { makeBounty, bountyStep } from './bounty.js'
 import * as procs from './procs.js'
+import { rebound } from './treasures.js'
 import { hitStall, stallInReach, raidSpot } from './mods.js'
 import { loadedStep, landLoaded } from './loaded.js'
 
@@ -361,9 +362,7 @@ function move(w, e, dt) {
       e.x = right ? wr : wl
       if (w.device) bumper(w, e, right)
       if (w.b.has.has('ball') && !e.fly.bounced) {
-        e.fly.bounced = true
-        e.vx = -e.vx * 0.85
-        e.fly.hits = new Set([e])
+        rebound(w, e)
       } else if (Math.abs(e.vx) > 160) {
         // wall splat: the body comes back off the wall toward the fight
         const speed = Math.abs(e.vx)

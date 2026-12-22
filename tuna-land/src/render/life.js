@@ -293,7 +293,7 @@ export class Life {
         if (Math.abs(l.x - T.x) > 30 || Math.abs(l.z - T.z) > 40 || (l.on && !l.on())) continue;
         const f = 0.94 + 0.06 * Math.sin(t * 7 + l.x * 3 + l.z);
         this.haloPos.setXYZW(k, l.x, l.y, l.z, (l.halo ?? 1.15) * f);
-        this.haloCol.setXYZW(k, l.c[0], l.c[1], l.c[2], Math.min(1.3, l.w) * gain * 0.85);
+        this.haloCol.setXYZW(k, l.c[0], l.c[1], l.c[2], Math.min(1.3, l.w) * gain * 0.85 * g.mood.lit(l.x, l.z));
         k++;
       }
       this.halo.geometry.instanceCount = k;

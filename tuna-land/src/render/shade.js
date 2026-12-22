@@ -8,7 +8,8 @@
 import * as THREE from 'three';
 
 export const LAMPS = 8;
-const SLOTS = 8 + LAMPS * 2;
+export const POOLS = 5;
+const SLOTS = 8 + LAMPS * 2 + POOLS;
 export const MOOD = new Float32Array(SLOTS * 4);
 
 // 칸 이름. 한 칸은 vec4다
@@ -18,8 +19,22 @@ export const M_FOG = 8; //   rgb: 안개 색, w: 가장 짙을 때
 export const M_FOGR = 12; // x: 시작 거리, y: 끝 거리, z: 빛을 안 받는 재질(표식)의 밝기, w: 켠 등불 수
 export const M_SHADE = 16; // rgb: 그늘에 섞는 색, w: 세기
 export const M_SUN = 20; //  xyz: 해 방향(월드), w: 눈 반짝임 세기
+export const M_DARK = 24; // x: 온 땅의 불이 꺼진 정도(개장의 밤). 그래도 밝은 자리는 M_POOL
 export const M_LAMP = 32; // 등불 여덟: xyz 자리, w 세기
 export const M_LAMPC = 32 + LAMPS * 4; // 등불 색 rgb, w 반경
+export const M_POOL = M_LAMPC + LAMPS * 4; // 불이 꺼진 땅에서 밝은 둥근 자리: x, z, 반경, 세기
+
+// 월드 자리 w에 남은 빛(0~1). 하늘 높이 뜬 것은 별빛을 받아 늘 보인다. uMood를 선언한 셰이더에 끼워 쓴다
+export const MOOD_LIT = /* glsl */ `
+float moodLit(vec3 w) {
+  float lit = smoothstep(6.0, 10.0, w.y);
+  for (int i = 0; i < ${POOLS}; i++) {
+    vec4 q = uMood[${M_POOL / 4} + i];
+    lit = max(lit, q.w * (1.0 - smoothstep(q.z * 0.66, q.z + 0.01, distance(w.xz, q.xy))));
+  }
+  return 1.0 - uMood[${M_DARK / 4}].x * (1.0 - lit);
+}
+`;
 
 const PARS = /* glsl */ `uniform vec4 uMood[${SLOTS}];
 float moodCloud(vec2 p) {
@@ -33,7 +48,7 @@ vec3 moodFog(vec3 c) {
   float z = 1.0 / gl_FragCoord.w;
   return mix(c, uMood[2].rgb, smoothstep(uMood[3].x, uMood[3].y, z) * uMood[2].w);
 }
-`;
+${MOOD_LIT}`;
 
 let done = false;
 export function installShade() {
@@ -94,6 +109,7 @@ export function installShade() {
     'opaque_fragment',
     'gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
     /* glsl */ `#ifdef STANDARD
+if (uMood[6].x > 0.0) outgoingLight *= mix(vec3(0.09, 0.12, 0.23), vec3(1.0), moodLit(cameraPosition - vViewPosition * mat3(viewMatrix)));
 gl_FragColor = vec4( moodFog( outgoingLight ), diffuseColor.a );
 #elif defined( MOOD_BASIC )
 gl_FragColor = vec4( moodFog( outgoingLight * uMood[3].z ), diffuseColor.a );

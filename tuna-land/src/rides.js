@@ -48,8 +48,8 @@ const DOCK = [
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28];
 // 별 등을 이만큼 주우면 '신나요!'
 const HAPPY = 0.7;
-// 놀이기구 화면의 안개[시작, 끝]
-const FOG = [42, 124];
+// 놀이기구 화면의 안개[시작, 끝]. 더 멀리서 보는 장면은 park.fog를 바꾼다
+export const FOG = [42, 124];
 // 발판에 이만큼 서 있으면 탄다
 const STAND = 0.6;
 
@@ -68,7 +68,7 @@ const MEMORY = [
 ];
 
 // 사람(플레이어든 손님이든)을 자리에 놓는다
-function put(who, p, yaw, pitch = 0, roll = 0) {
+export function put(who, p, yaw, pitch = 0, roll = 0) {
   who.root.position.copy(p);
   who.root.rotation.set(pitch, yaw, roll, 'YXZ');
 }
@@ -76,7 +76,7 @@ function put(who, p, yaw, pitch = 0, roll = 0) {
 // 화면 스틱 → 월드 방향
 const worldStick = (g, iv, out) => out.set(g.camRight.x * iv.x + g.camForward.x * iv.y, 0, g.camRight.z * iv.x + g.camForward.z * iv.y);
 
-const portrait = (g) => g.camera.aspect < 0.8;
+export const portrait = (g) => g.camera.aspect < 0.8;
 
 // ───────────── 친구의 마음 ─────────────
 // 곁에 온 플레이어를 눈으로 좇고, 가까이 오면 웃고, 태우기 시작할 때 한쪽 눈을 찡긋한다. 아무도 없으면 calm(졸거나 딴청)이다
@@ -202,6 +202,10 @@ export class Sequence {
     return shot;
   }
 
+  theme() {
+    return this.cur && this.cur.theme ? this.cur.theme() : null;
+  }
+
   goal(t, dt) {
     const c = this.cur;
     const ui = this.g.ui;
@@ -224,7 +228,7 @@ export class Sequence {
 }
 
 // 지금 자리에서 to까지 폴짝 뛴다
-class Hop {
+export class Hop {
   constructor(park, to, { dur = 0.7, high = 1.6, zoom = 1.15 } = {}) {
     this.park = park;
     this.to = to;
@@ -495,6 +499,7 @@ class Show {
     this.on = false;
     this.riders = [];
     this.at = new THREE.Vector3();
+    this.hail = 0;
   }
 
   // 플레이어와 같이 타는 손님 수
@@ -574,7 +579,7 @@ class Show {
   setup() {}
   took() {}
 
-  // 아무도 안 탄 동안
+  // 아무도 안 탄 동안. hail(0~1)은 개장의 밤에 부르는 소리에 대답하는 몸짓이다
   idle(dt, t) {
     this.rest(dt, t);
   }
@@ -644,7 +649,7 @@ class SpoutShow extends Show {
   // 쉬는 동안 달님이는 튜브를 물줄기에 얹어 공처럼 까불린다. 가끔 높이 던졌다 받는다
   idle(dt, t) {
     const toss = Math.max(0, Math.sin(t * 0.62)) ** 8 * 2.6;
-    this.place(dt, t, damp(this.h, 0.8 + 0.25 * Math.sin(t * 1.7) + toss, 4, dt));
+    this.place(dt, t, damp(this.h, 0.8 + 0.25 * Math.sin(t * 1.7) + toss + this.hail * 5, 4, dt));
     if (this.h > 1.2) this.spray(dt * 0.35);
   }
 
@@ -927,7 +932,7 @@ class SwingShow extends Show {
     O.root.rotation.set(0, 0, 0);
     const lead = this.lead && this.on;
     for (let i = 0; i < 8; i++) {
-      const wave = SWING.low + k * (0.95 + Math.sin(t * 2.1 + i * 1.7) * 0.75);
+      const wave = lerp(SWING.low + k * (0.95 + Math.sin(t * 2.1 + i * 1.7) * 0.75), SWING.high + Math.sin(t * 5 + i) * 0.12, this.hail);
       const want = lead && i === 0 && this.phase === 'run' ? this.mine : wave;
       this.lift[i] = damp(this.lift[i], want, lead && i === 0 ? 14 : 4, dt || 1);
     }
@@ -1102,7 +1107,7 @@ class TrainShow extends Show {
     // 레일의 기울기와 같은 만큼만 눕고(track.js banking), 레일을 벗어나게 꿈틀대지 않는다
     R.bank = 1.9;
     R.life = 0.12;
-    R.glow = damp(R.glow, 0.45 + this.v * 0.07, 3, dt || 1);
+    R.glow = damp(R.glow, 0.45 + this.v * 0.07 + this.hail, 3, dt || 1);
     R.root.updateMatrixWorld();
     R.update(dt, t);
     frameAt(T, this.s - TRAIN.seat, this.f);
@@ -1453,8 +1458,10 @@ export class Park {
     this.lettersOn = 0;
     this.line = null;
     this.rail = null;
+    this.night = null; // 「개장의 밤」(grandnight.js)
     this.track3 = null;
     this.trackLamps = [];
+    this.fog = FOG;
     this.giants = {};
     this.hearts = [];
     this.shows = [];
@@ -1465,7 +1472,7 @@ export class Park {
     this.kits = [];
     this.world = null;
     // 지금 사람을 태워 나르는 친구의 번호(0 없음). 그동안 그 친구의 몸은 조종 쪽이 움직이고, 놀이기구는 쉰다
-    this.mover = 0;
+    this.away = new Set(); // 이동이나 개장의 밤이 데리고 나간 친구(1 달님이, 2 먹돌이, 3 은비)
     this.shadowTick = 0;
     game.drawHooks.push(() => this.beforeDraw());
   }
@@ -1523,7 +1530,7 @@ export class Park {
     if (stage.length) this.stage = stage;
     if (delay) {
       // 무대 둘레의 불은 태엽을 감는 만큼 켜진다(WindUp)
-      const lit = ids.map((id, i) => [id, kit.bulbs[i]]).filter(([, b]) => !(b.stage && this.mover === 2));
+      const lit = ids.map((id, i) => [id, kit.bulbs[i]]).filter(([, b]) => !(b.stage && this.away.has(2)));
       lit.forEach(([id, b], i) => g.after(delay + (i / lit.length) * 1.4, () => this.bulbs.setOn(id, b.on ?? 1)));
     }
     for (const l of kit.lamps) g.mood.addLamp({ ...l, y: l.y + DECK_Y });
@@ -1848,7 +1855,7 @@ export class Park {
     R.bank = 0.55;
     R.life = 1;
     // 사람이 앉으니 볏은 눕힌다
-    R.crest = damp(R.crest, this.mover === 3 ? 0.18 : 1, 5, dt);
+    R.crest = damp(R.crest, this.away.has(3) ? 0.18 : 1, 5, dt);
     R.glow = damp(R.glow, 0.9, 3, dt);
     R.update(dt, t);
   }
@@ -1914,7 +1921,7 @@ export class Park {
     if (this.busy()) return false;
     this.prepare();
     this.giant(n);
-    this.mover = n;
+    this.away.add(n);
     this.hearts[n - 1].heed = false;
     const steps = [null, this.ferry1, this.ferry2, this.ferry3][n].call(this);
     this.g.setPilot(new Sequence(this, [...steps, this.lazyShow(n)], onDone));
@@ -1927,7 +1934,7 @@ export class Park {
     return {
       start() {
         this.show = park.shows[n - 1];
-        park.mover = 0;
+        park.away.delete(n);
         park.hearts[n - 1].heed = true;
         if (this.show.on) park.clear(this.show);
         this.show.start();
@@ -2174,8 +2181,8 @@ export class Park {
     this.hazy = true;
     // 바다와 벌판의 끝은 안개에 완전히 녹인다. 하늘 돔도 그만큼 내려 앉혀 지평선의 빛띠가 안개 바로 위에서 시작하게 한다
     // (돔의 지평선은 눈높이인데 바다는 백 걸음 앞에서 끝나, 그대로 두면 그 사이에 검푸른 띠가 뜬다)
-    MOOD[M_FOGR] = lerp(MOOD[M_FOGR], FOG[0], k);
-    MOOD[M_FOGR + 1] = lerp(MOOD[M_FOGR + 1], FOG[1], k);
+    MOOD[M_FOGR] = lerp(MOOD[M_FOGR], this.fog[0], k);
+    MOOD[M_FOGR + 1] = lerp(MOOD[M_FOGR + 1], this.fog[1], k);
     const c = g.mood.cur;
     const sky = g.world.skyDome.mesh;
     const haze = sky.material.uniforms.uFogC.value;
@@ -2185,12 +2192,12 @@ export class Park {
     MOOD[M_FOG + 1] = haze.g;
     MOOD[M_FOG + 2] = haze.b;
     MOOD[M_FOG + 3] = lerp(c.fogM[0], 1, k);
-    sky.position.y -= (g.camera.position.y / FOG[1]) * 180 * 0.82 * k;
+    sky.position.y -= (g.camera.position.y / this.fog[1]) * 180 * 0.82 * k;
     sky.updateMatrixWorld();
     if (!this.viewOn || g.lowGeo) return;
     g.renderer.shadowMap.autoUpdate = false;
-    // 온 캠프가 보이는 물기둥 위에서는 그림자를 세 프레임에 한 번, 나머지는 두 프레임에 한 번 그린다
-    this.shadowTick = (this.shadowTick + 1) % (this.shows[0].on ? 3 : 2);
+    // 그림자는 두 프레임에 한 번, 온 캠프가 보이는 물기둥 위에서는 세 프레임에 한 번, 온 땅이 보이는 개장의 밤 끝 장면에서는 여섯 프레임에 한 번 그린다
+    this.shadowTick = (this.shadowTick + 1) % (this.fog !== FOG ? 6 : this.shows[0].on ? 3 : 2);
     g.renderer.shadowMap.needsUpdate = this.shadowTick === 1;
   }
 
@@ -2204,7 +2211,7 @@ export class Park {
     this.rest(dt, t);
     this.steer(dt);
     this.shows.forEach((S, i) => {
-      if (!S || this.mover === i + 1 || (g.pilot && S.lead && S.on) || (i === 2 && !this.rail)) return;
+      if (!S || this.away.has(i + 1) || (g.pilot && S.lead && S.on) || (i === 2 && !this.rail)) return;
       if (S.on) S.step(dt, t, null);
       else {
         this.waits[i] -= dt;
@@ -2225,13 +2232,14 @@ export class Park {
       }
       c.a.update(dt, 0, false);
     }
+    if (this.night) this.night.update(dt, t);
   }
 
   // 놀이기구가 쉬는 동안의 친구들. 문어와 은비의 몸은 놀이기구(Show)가 움직인다
   rest(dt, t) {
     const { whale, ribbon } = this.giants;
     const H = this.hearts;
-    if (whale && this.mover !== 1) {
+    if (whale && !this.away.has(1)) {
       const S = this.shows[0];
       whale.root.position.set(PARK.whale[0], seaHeight(...PARK.whale) * 1.5, PARK.whale[1]);
       whale.root.rotation.set(Math.sin(t * 0.8) * 0.012, 0, Math.sin(t * 0.6) * 0.02, 'YXZ');
@@ -2240,8 +2248,8 @@ export class Park {
       whale.root.updateMatrixWorld();
       whale.update(dt, t);
     }
-    if (ribbon && this.mover !== 3 && !this.rail) this.ribbonIdle(dt, t);
-    if (this.tube) this.tube.visible = this.mover !== 1;
+    if (ribbon && !this.away.has(3) && !this.rail) this.ribbonIdle(dt, t);
+    if (this.tube) this.tube.visible = this.column.mesh.visible = !this.away.has(1);
     if (H[0]) H[0].update(dt, PARK.whale[0], PARK.whale[1] + 5);
     if (H[1]) H[1].update(dt, PARK.swing[0], PARK.swing[1] + 2);
     if (H[2] && this.trail.log.length) {

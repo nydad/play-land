@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { DECK_Y } from '../config.js';
 import { frameAt, makeFrame } from '../track.js';
-import { MOOD, MOOD_PARS } from '../render/shade.js';
+import { MOOD, MOOD_LIT, MOOD_PARS } from '../render/shade.js';
 import { merge, lathe, smoothProfile, sphere, capsule } from './geo.js';
 import { vcolor, mixHex, propMaterial } from './props.js';
 import { PAL } from './palette.js';
@@ -184,6 +184,7 @@ uniform vec4 uMood[${MOOD.length / 4}];
 varying vec2 vQ;
 varying vec3 vCol;
 varying vec3 vK;
+${MOOD_LIT}
 void main() {
   float t = uMood[0].z;
   float w = 1.0;
@@ -198,7 +199,8 @@ void main() {
   vQ = position.xy * halo;
   vCol = iCol.rgb;
   float fog = smoothstep(uMood[3].x, uMood[3].y, d) * uMood[2].w;
-  vK = vec3(iCol.a * w, fog, iFx.y > 2.5 ? 1.0 : 0.0);
+  // 켜기(a)가 1을 넘는 불은 손님이 든 불처럼 온 땅이 꺼져도 남는다
+  vK = vec3((iCol.a > 1.5 ? iCol.a - 1.0 : iCol.a * moodLit(iPos.xyz)) * w, fog, iFx.y > 2.5 ? 1.0 : 0.0);
   gl_Position = projectionMatrix * mv;
 }`;
 const BULB_FS = /* glsl */ `

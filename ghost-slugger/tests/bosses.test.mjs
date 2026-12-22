@@ -5,13 +5,14 @@ import { VW } from '../src/core/util.js'
 import { Run } from '../src/sim/run.js'
 import { StreetWorld } from '../src/sim/street.js'
 import { LEFT } from '../src/sim/world.js'
-import { duelDamage, GUARD, guardOf, gloatOf } from '../src/sim/duel.js'
+import { duelDamage, GUARD, guardOf, gloatOf, hasRead, READS, wouldCatch, READ_C } from '../src/sim/duel.js'
+import { duelLine } from '../src/view/hudplan.js'
 import { READ_HOLD } from '../src/sim/boss.js'
 import { openingTime } from '../src/sim/knockdown.js'
 
 // the boss of a stage, standing in its arena with its opening play under way
-function arena(stage) {
-  const w = new StreetWorld(new Run({ stage, seed: 37, char: 'danbi', arcade: true }))
+function arena(stage, char = 'danbi') {
+  const w = new StreetWorld(new Run({ stage, seed: 37, char, arcade: true }))
   const r = w.blocks.at(-1)
   w.cam.x = r.at
   w.left = w.cam.x + LEFT
@@ -44,6 +45,190 @@ test('a boss on its feet shrugs off loose swings; its own counter lays it open',
   assert.equal(duelDamage(w, e, { kind: 'bat' }, 100), 100 * GUARD.read)
   assert.ok(GUARD.read / GUARD.guard >= 3)
   assert.equal(duelDamage(w, e, { kind: 'bat', precise: true }, 100), 100 * GUARD.aimed)
+})
+
+test('a boss on its feet takes two CHARGEs in a row, then catches them until another blow lands', () => {
+  for (let stage = 0; stage < 6; stage++) {
+    const w = arena(stage),
+      e = w.boss
+    const stand = (o) =>
+      Object.assign(e, { st: 'move', t: 0, mv: null, gloat: false, moveCd: 2, hp: 9e5, ...o })
+    const at = (info) => {
+      const i = { ...info }
+      return [duelDamage(w, e, i, 100), !!i.caught]
+    }
+    const charge = { kind: 'charge', crit: true, precise: true }
+    stand({ reads: 0 })
+    for (let i = 0; i < READS; i++) assert.deepEqual(at(charge), [100, false], 'stage ' + stage)
+    assert.ok(hasRead(e))
+    // caught: the guard holds and its own move comes at once
+    const [bite, held] = at(charge)
+    assert.ok(held && bite < 100 * guardOf(e))
+    assert.ok(e.moveCd <= 0.1)
+    // a jab changes nothing, nor does a charm
+    at({ kind: 'bat', atk: { next: 'j2' } })
+    at({ kind: 'proc', proc: true })
+    assert.ok(at(charge)[1])
+    // what it cannot help it does not catch
+    for (const o of [{ counter: true }, { returned: true }, { atk: { drive: 'comet' } }]) {
+      e.reads = READS
+      assert.ok(!at({ ...charge, ...o })[1])
+      assert.ok(!hasRead(e))
+    }
+    e.reads = READS
+    stand({ mv: { id: 'x', punish: 1 }, st: 'mv' })
+    assert.ok(!at(charge)[1] && hasRead(e))
+    stand({ st: 'stagger', opening: { cue: null, extra: false, spent: true } })
+    assert.ok(!at(charge)[1] && hasRead(e))
+    // any other blow makes it look elsewhere
+    for (const info of [
+      { kind: 'bat', fin: true, atk: {} },
+      { kind: 'air', atk: {} },
+      { kind: 'fly', proc: true },
+      { kind: 'throw' },
+      { kind: 'item' },
+      { kind: 'special' },
+      { kind: 'bat', precise: true, atk: { next: 'j2' } },
+    ]) {
+      stand({ reads: READS })
+      at(info)
+      assert.ok(!hasRead(e), info.kind)
+      assert.deepEqual(at(charge), [100, false])
+    }
+  }
+})
+
+test('a boss that has read the swing stops laughing and stands its guard', () => {
+  const w = arena(0),
+    e = w.boss,
+    p = w.player
+  p.hp = 9999
+  e.reads = READS
+  for (let i = 0; i < 1500 && !(e.st === 'move' && w.stats.hurt); i++) w.step(blankFrame())
+  assert.ok(w.stats.hurt && e.st === 'move')
+  assert.ok(!e.gloat && e.moveCd < 1.4)
+  // the second CHARGE lands on a laughing one, and that is the end of the joke
+  Object.assign(e, { gloat: true, reads: READS - 1, mv: null })
+  assert.equal(duelDamage(w, e, { kind: 'charge' }, 100), 100 * GUARD.aimed)
+  assert.ok(!e.gloat && hasRead(e))
+})
+
+test('a caught CHARGE clanks: no SWEET SPOT, no gold number, no push', () => {
+  const w = arena(1),
+    e = w.boss,
+    p = w.player
+  Object.assign(e, { st: 'move', mv: null, reads: READS, x: p.x + 40, y: p.y, vx: 0, moveCd: 2, poise: 0 })
+  w.fx.length = 0
+  w.sounds.length = 0
+  const info = {
+    kind: 'charge',
+    crit: true,
+    precise: true,
+    homer: true,
+    dmg: 60,
+    dir: 1,
+    launch: [200, 200],
+    atk: {},
+  }
+  assert.ok(w.hit(e, info))
+  assert.ok(info.caught)
+  assert.ok(w.sounds.some(([n]) => n === 'clank') && !w.sounds.some(([n]) => n === 'sweetcrack'))
+  assert.ok(!w.fx.some((f) => f.type === 'num'))
+  assert.deepEqual(
+    w.fx.filter((f) => f.type === 'spark').map((f) => f.color),
+    [READ_C]
+  )
+  assert.ok(e.vx <= 30 && e.poise < e.poiseMax * 0.1)
+  assert.equal(w.run.tally.readCatch, 1)
+})
+
+// Hold ATTACK by the clock on a boss pinned `far` away, let go when `when` says, and list the blows.
+function letGo(w, far, when, pin = {}) {
+  const e = w.boss,
+    p = w.player,
+    blows = []
+  w.enemies = [e]
+  p.y = e.y
+  p.x = w.left + 170
+  p.dir = 1
+  const hit = w.hit.bind(w)
+  w.hit = (o, info) => {
+    const hp = o.hp
+    const ok = hit(o, info)
+    if (ok && o === e) blows.push({ kind: info.kind, caught: !!info.caught, dmg: hp - o.hp })
+    return ok
+  }
+  let held = true
+  for (let i = 0; i < 260; i++) {
+    Object.assign(e, { st: 'move', t: 0.1, mv: null, moveCd: 9, vx: 0, vy: 0, poise: 0, y: p.y }, pin)
+    if (held) {
+      Object.assign(e, { x: p.x + far, reads: pin.reads ?? READS })
+      blows.length = 0
+    }
+    p.inv = 9
+    const go = held && p.st === 'charge' && when(p)
+    w.step({ ...blankFrame(), a: held && !go, pa: i === 0, ra: go })
+    if (go) held = false
+  }
+  assert.ok(!held)
+  return blows
+}
+
+test("no batter's DRIVE is ever caught, near or far, and it wipes the boss's memory", () => {
+  for (const char of ['danbi', 'taejin', 'sori', 'gangsoe'])
+    for (const far of [40, 90]) {
+      const w = arena(0, char)
+      w.player.sp = 100
+      const blows = letGo(w, far, (p) => p.focus === 1, { hp: 9e5 })
+      assert.ok(blows.length || far > 40, char + far)
+      assert.ok(!blows.some((b) => b.caught), char + ' ' + far)
+      if (blows.length) assert.ok(!hasRead(w.boss), char + ' ' + far)
+    }
+})
+
+test('the last blow of a fight can be caught too: no HOME RUN for it, no LIFE back', () => {
+  const w = arena(1),
+    p = w.player
+  p.hp = 40
+  p.claim = 30
+  const blows = letGo(w, 45, (q) => q.chargeLvl === 2 && q.sweetT > 0.04, { hp: 5 })
+  assert.ok(blows.some((b) => b.caught))
+  assert.ok(w.boss.dead)
+  assert.ok(!w.run.tally.homer && !w.run.tally.sweetHomer && !w.shot)
+  assert.equal(p.hp, 40)
+})
+
+test('steel says caught: before the DRIVE is full, behind her back, never over an opening', () => {
+  const w = arena(2),
+    e = w.boss,
+    p = w.player
+  w.enemies = [e]
+  Object.assign(e, { st: 'move', mv: null, reads: READS, x: p.x + 50, y: p.y })
+  Object.assign(p, { st: 'charge', dir: 1, focus: 0 })
+  const line = () => duelLine(w).tone === 'read'
+  assert.ok(wouldCatch(w, p) && line())
+  p.focus = 0.5
+  assert.ok(wouldCatch(w, p))
+  p.focus = 1
+  assert.ok(!wouldCatch(w, p))
+  p.focus = 0
+  p.dir = -1
+  assert.ok(wouldCatch(w, p))
+  for (const o of [{ st: 'stagger' }, { st: 'mv', mv: { id: 'x', punish: 1 } }]) {
+    Object.assign(e, { st: 'move', mv: null }, o)
+    assert.ok(!wouldCatch(w, p) && !line(), JSON.stringify(o))
+  }
+  Object.assign(e, { st: 'move', mv: null, x: p.x + 200 })
+  assert.ok(!wouldCatch(w, p) && line())
+  // a SLAM is another blow, and a new batter brings a new swing
+  Object.assign(e, { st: 'grabbed', reads: READS })
+  duelDamage(w, e, { kind: 'throw' }, 100)
+  assert.ok(!hasRead(e))
+  e.reads = READS
+  w.continueWith('danbi')
+  assert.ok(hasRead(e))
+  w.continueWith('gangsoe')
+  assert.ok(!hasRead(e))
 })
 
 test('a boss whose move landed gloats with its guard down until the next one', () => {

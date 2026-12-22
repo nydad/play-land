@@ -3,7 +3,7 @@
 // A flight of steps has side walls above the kerb and a walkable foot:
 // the next horizontal street is visible *through* the opening.
 import * as g from '../core/gfx.js'
-import { W, H, VW, ZOOM, clamp } from '../core/util.js'
+import { W, H, ZOOM, clamp } from '../core/util.js'
 import { crossings, directionCue, px as dx } from './wayfinding.js'
 import { ripples } from './passage.js'
 import { repeats, flights, seam } from './scenery.js'
@@ -227,14 +227,15 @@ function lift(w, x0, x1, curb, left, q, scroll) {
     bar(x - 2, curb - 21, 7, 25, INK)
     bar(x, curb - 20, 3, 23, '#e1964d')
   }
-  const cx = clamp(240, x0 + 41, x1 - 41)
+  const cx = clamp(Math.round(g.colUnder(240)), x0 + 41, x1 - 41),
+    cy = Math.round(g.rowUnder(52))
   if (x1 - x0 > 88) {
-    bar(cx - 27, 52, 54, 19, INK)
-    bar(cx - 25, 54, 50, 15, '#411722')
+    bar(cx - 27, cy, 54, 19, INK)
+    bar(cx - 25, cy + 2, 50, 15, '#411722')
     g.text(
       '↑ ' + String(1 + Math.floor((11 * rise) / total)).padStart(2, '0') + 'F',
       w.cam.x + cx / ZOOM,
-      w.cam.y + 56 / ZOOM,
+      w.cam.y + (cy + 4) / ZOOM,
       { c: GOLD, f: 'm', align: 'center' }
     )
   }
@@ -350,8 +351,8 @@ export function drawCrossings(w, curb) {
       const y = Math.floor((i * 43 + w.time * 212) % H)
       bar((i * 79) % W, y, 1, 6, 'rgba(153,220,255,.64)')
     }
-    for (const x of [21, VW - 22])
-      g.spr(w.trial?.brake > 0 ? 'tale:1' : 'tale:0', w.cam.x + x, w.floor[0] + 21, { scale: 0.76 })
+    for (const x of [g.leftOf(w, 21), g.rightOf(w, 22)])
+      g.spr(w.trial?.brake > 0 ? 'tale:1' : 'tale:0', x, w.floor[0] + 21, { scale: 0.76 })
   }
 }
 
@@ -363,8 +364,11 @@ export function drawDirection(w, me, aside) {
   const { x, y, open } = hint
   const k = Math.floor(w.time * 6) % 3
   // Leave a clear gap even for the long bat pose. The GO lettering never overlaps the batter.
-  const xx = aside || (me && me.x1 > W - 65) ? 26 : W - 26
   const yy = y === 1 ? 215 : y === -1 ? 88 : 131
+  // (in from the edge a phone's controls lie over)
+  const left = 26 + (yy + 12 > g.rim.ly ? g.rim.l : 0),
+    right = W - 26 - (yy + 12 > g.rim.ry ? g.rim.r : 0)
+  const xx = aside || (me && me.x1 > right - 39) ? left : right
   const key = open ? GOLD : AQUA
   const len = open ? 9 : 6
   const norm = 1 / Math.hypot(x, y),

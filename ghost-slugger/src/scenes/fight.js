@@ -9,7 +9,8 @@ import { StreetWorld } from '../sim/street.js'
 import { captureStreet, restoreStreet } from '../sim/checkpoint.js'
 import { rememberBall, syncFeats } from '../save.js'
 import { drawItinerary } from '../view/itinerary.js'
-import { drawWorld } from '../view/world.js'
+import { drawWorld, stands } from '../view/world.js'
+import { Closeup } from '../view/closeup.js'
 import { trackMisses } from '../view/footwork.js'
 import { drawHud, tipPlate, toastPlate, gimPlate } from '../view/hud.js'
 import { drawTapes, tape, plate, finalWord } from '../view/warning.js'
@@ -52,6 +53,7 @@ export class Fight {
     // { ready: false } starts the world at once (a test or a tool that drives the fight itself).
     this.ready = node.kind === 'street' && !this.demo && o.ready !== false ? 0 : -1
     this.back = !!o.snapshot
+    this.close = new Closeup(stands)
   }
   checkpoint(game) {
     const w = this.w
@@ -118,6 +120,7 @@ export class Fight {
       game.music(null)
     }
     learn(w)
+    if (this.up(game)) this.close.step(w, 1 / 60, game.under)
     if (w.belt && !this.demo) {
       if (w.belt.edition >= 7) this.misses = trackMisses(w, this.misses)
       if (this.room !== w.room) {
@@ -241,13 +244,30 @@ export class Fight {
     }
     this.pmenu.update(game)
   }
+  // the close-up a phone gets, unless PHONE VIEW says WIDE; on anything bigger there is none
+  up(game) {
+    return !this.demo && !!game.phone && game.touchMode && game.settings.close !== false
+  }
+  // its window for this picture. It moves with the fight (update), so a pause holds it still; the
+  // HOW TO pages over one have worlds of their own
+  window(game) {
+    if (!this.up(game)) return (this.close.w = null)
+    if (this.paused && this.help) return null
+    if (this.close.w !== this.w) this.close.step(this.w, 0, game.under)
+    return this.close.window()
+  }
   draw(game) {
     const w = this.w
     const free = !this.paused && !this.demo && !w.banner && !calling(w) && !toastPlate(w, this.run)
     const tip = free && fightTip(game, w)
     const half = tip && Math.ceil(g.measure(tip.text, 'm') / 2) + 10
     w.tipBox = tip ? tipPlate(w, 2 * half) : null
-    drawWorld(w, { hit: btn(game, 'a'), shake: game.settings.shake, paused: this.paused })
+    drawWorld(w, {
+      hit: btn(game, 'a'),
+      shake: game.settings.shake,
+      paused: this.paused,
+      close: this.window(game),
+    })
     // over the street, under the HUD: a chain still counting is not cut in half
     drawTapes(w)
     if (this.demo) return

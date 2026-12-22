@@ -1,4 +1,4 @@
-import { clamp, VW } from '../core/util.js'
+import { clamp } from '../core/util.js'
 import * as g from '../core/gfx.js'
 
 const rim = '#140d22',
@@ -79,7 +79,7 @@ export function drawJar(w, k, x, y) {
     g.rect(u - 2, y - 34, 5, 3, fill ? gold : '#64517a')
   }
   if (!f && t < 4.2 && Math.abs(w.player.x - k.x) < 130 && !w.belt.fork && !w.belt.orb) {
-    g.text('걸으면 간식  ·  쳐서 셋 맞히기', clamp(x, w.cam.x + 67, w.cam.x + VW - 67), y - 49, {
+    g.text('걸으면 간식  ·  쳐서 셋 맞히기', clamp(x, g.leftOf(w, 67), g.rightOf(w, 67)), y - 49, {
       f: 's',
       align: 'center',
       ol: rim,

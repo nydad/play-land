@@ -759,7 +759,10 @@ export class World {
     }
     if (info.breaks && e.def.shield && !(e.guardBroken && this.time < e.guardT)) this.breakGuard(e)
     if (e.affix?.has('iron') && !info.proc) dmg *= 0.7
-    if (this.belt && e.def.boss) dmg = duelDamage(this, e, info, dmg)
+    if (this.belt && e.def.boss) {
+      dmg = duelDamage(this, e, info, dmg)
+      if (info.caught) crit = false
+    }
     // a fire or a twister bites in small ticks: on the street what rounding leaves over goes into
     // the next one, so they add up to the number on the card
     if (info.tick && regular(this, e)) {
@@ -795,7 +798,12 @@ export class World {
     this.stats.damage += dmg
     // Digits only for the hits worth reading: a crit (SWEET SPOT, JUST), a counter, a CHARGE
     // swing, a throw. A jab string reads in the bar, the pose and the freeze, not in numbers.
-    const worth = crit || info.counter || info.returned || info.kind === 'charge' || info.kind === 'throw'
+    const worth =
+      crit ||
+      info.counter ||
+      info.returned ||
+      (info.kind === 'charge' && !info.caught) ||
+      info.kind === 'throw'
     // OPTIONS: false shows none, 'all' every hit (scenes/meta.js)
     if ((worth || this.run.settings?.numbers === 'all') && this.run.settings?.numbers !== false) {
       // one running total per enemy, so a string reads as one number climbing, not a pile
@@ -845,7 +853,8 @@ export class World {
       this.addCombo()
       this.score(10 + own)
       const mastery =
-        info.kind === 'charge' || info.kind === 'throw' || info.precise || info.kind === 'reflect'
+        !info.caught &&
+        (info.kind === 'charge' || info.kind === 'throw' || info.precise || info.kind === 'reflect')
       const energy = mastery ? 9 : info.kind === 'fly' || info.kind === 'air' ? 3 : info.fin ? 2 : 1
       this.spirit(info.kind === 'special' || info.spent ? 0 : this.belt ? energy : 4)
     }
@@ -919,19 +928,21 @@ export class World {
         this.sfx(
           e.flashC
             ? 'enemyhit'
-            : sweet
-              ? 'sweetcrack'
-              : info.counter
-                ? 'crack'
-                : info.sent
-                  ? 'sent'
-                  : info.atk?.sound
-                    ? info.atk.sound
-                    : info.fin || info.kind === 'special'
-                      ? 'crack'
-                      : info.kind === 'air' || info.kind === 'fly'
-                        ? 'heavy'
-                        : 'hit',
+            : info.caught
+              ? 'clank'
+              : sweet
+                ? 'sweetcrack'
+                : info.counter
+                  ? 'crack'
+                  : info.sent
+                    ? 'sent'
+                    : info.atk?.sound
+                      ? info.atk.sound
+                      : info.fin || info.kind === 'special'
+                        ? 'crack'
+                        : info.kind === 'air' || info.kind === 'fly'
+                          ? 'heavy'
+                          : 'hit',
           o
         )
       }
@@ -985,7 +996,7 @@ export class World {
           this.pop(e.x, e.y - e.def.h * (e.scale || 1) - 4, 'BODY SHOT', '#ffcf3f')
         }
       }
-      if (info.launch && (info.kind === 'charge' || info.kind === 'special') && !e.armor) {
+      if (info.launch && (info.kind === 'charge' || info.kind === 'special') && !e.armor && !info.caught) {
         e.vx = dir * 80
       }
       // every hit shows: a flinch outside armoured moves, a shudder inside them
@@ -1407,6 +1418,8 @@ export class World {
       for (const k of Object.keys(p)) delete p[k]
       makePlayer(this, p)
       Object.assign(p, { x, y, dir })
+      // a new batter, a swing the boss has not seen
+      if (this.boss) this.boss.reads = 0
     }
     this.respawn()
     this.player.sp = this.run.sp

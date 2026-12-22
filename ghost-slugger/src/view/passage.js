@@ -135,8 +135,11 @@ export function drawPassSign(w) {
     bright = open && w.player.inp.y !== dir
   const u = Math.floor(w.time * 6) % 3
   const y = dir < 0 ? 70 : 224
-  for (const x of [21, W - 21]) {
-    if (Math.abs((w.player.x - w.cam.x) * ZOOM - x) < 43) continue
+  // (in from the edges a phone's controls lie over)
+  const l = y > g.rim.ly ? g.rim.l : 0,
+    r = y > g.rim.ry ? g.rim.r : 0
+  for (const x of [21 + l, W - 21 - r]) {
+    if (Math.abs(g.atX(w, w.player.x) - x) < 43 * g.lens.z) continue
     g.alpha(bright ? 1 : 0.77)
     if (bright) g.text('GO', x, y - dir * 17 - 6, { f: 'm', c: GOLD, align: 'center', ol: INK })
     for (let k = 0; k < 3; k++) {
@@ -177,9 +180,11 @@ function freightCar(w, q, scroll) {
   if (g.img.steps11) g.ctx.drawImage(g.img.steps11, -12, top + 4)
   const total = Math.abs(w.blocks[q.last].y1 - w.blocks[q.first].y0) * ZOOM
   const level = Math.floor(1 + (11 * scroll) / total + 0.001)
-  line(214, 44, 52, 21, INK)
-  line(216, 46, 48, 17, '#3b1321')
-  g.text('↑  ' + String(level).padStart(2, '0') + 'F', w.cam.x + VW / 2, w.cam.y + 40, {
+  const at = Math.round(g.colUnder(W / 2)),
+    y = Math.round(g.rowUnder(44))
+  line(at - 26, y, 52, 21, INK)
+  line(at - 24, y + 2, 48, 17, '#3b1321')
+  g.text('↑  ' + String(level).padStart(2, '0') + 'F', w.cam.x + at / ZOOM, w.cam.y + (y + 4) / ZOOM, {
     c: '#ffbf5a',
     f: 'm',
     align: 'center',
@@ -211,6 +216,6 @@ function trainRoof(w, plate, offset) {
     line(x, y, 1, 5, 'rgba(170,223,255,0.59)')
     line(x - 1, y + 5, 1, 4, 'rgba(177,225,255,0.42)')
   }
-  for (const x of [21, VW - 22])
-    g.spr(v?.brake > 0 ? 'tale:1' : 'tale:0', w.cam.x + x, w.floor[0] + 21, { scale: 0.76 })
+  for (const x of [g.leftOf(w, 21), g.rightOf(w, 22)])
+    g.spr(v?.brake > 0 ? 'tale:1' : 'tale:0', x, w.floor[0] + 21, { scale: 0.76 })
 }

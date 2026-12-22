@@ -21,6 +21,7 @@ import * as g from '../core/gfx.js'
 import { W, H, VW, ZOOM, clamp, bodyW } from '../core/util.js'
 import { playPose } from '../sim/showdowns.js'
 import { sweetAtRelease, counterStar } from '../sim/player.js'
+import { wouldCatch, READ_C } from '../sim/duel.js'
 import { BLAST, BLAST_FUSE } from '../sim/enemy.js'
 import { guardUp, markDepth, pillarLive, tracking, SHOT_DEPTH } from '../sim/marks.js'
 import { AFFIXES } from '../data/enemies.js'
@@ -53,7 +54,9 @@ import {
 const INK = '#05040e'
 const r = Math.random
 
+// o.close: the window a phone's close-up shows it through (view/closeup.js); none is the whole view
 export function drawWorld(w, o = {}) {
+  g.closeup(o.close)
   const ctx = g.ctx
   drawClock(w)
   // the sim decides the shake offset once per frame (see World.kick); here it is only scaled
@@ -208,6 +211,7 @@ export function drawWorld(w, o = {}) {
   g.camera(null)
   ctx.restore()
   g.shift(0, 0)
+  g.overlay()
   // under CONTINUE and GAME OVER nobody is playing: the street alone, none of the signs over it
   if (o.quiet) return
   if (w.belt && p.st === 'charge' && !o.paused) chargeStrip(w, p, sweetAtRelease(p, w.b, 1 / 60))
@@ -268,16 +272,18 @@ function drawGo(w) {
 
 // Arrows on the screen edge for anyone outside the view: red while they wind up.
 function drawOffscreen(w) {
-  const c = w.cam
+  const l = g.leftOf(w, -2),
+    r = g.rightOf(w, -2)
   for (const e of w.enemies) {
     if (e.dead || e.hidden || e.ally) continue
-    const left = e.x < c.x - 2,
-      right = e.x > c.x + VW + 2
+    const left = e.x < l,
+      right = e.x > r
     if (!left && !right) continue
     const telling = e.st === 'tell' || (e.def.boss && e.st === 'mv')
     if (!telling && e.st === 'enter') continue
-    const y = clamp(Math.round((e.y - e.z - e.def.h * (e.scale || 1) * 0.5 - c.y) * ZOOM), 44, H - 14)
-    const x = left ? 3 : W - 4
+    const y = clamp(scrY(w, e.y - e.z - e.def.h * (e.scale || 1) * 0.5), 44, H - 14)
+    // (in from under a phone's controls)
+    const x = left ? 3 + (y > g.rim.ly - 5 ? g.rim.l : 0) : W - 4 - (y > g.rim.ry - 5 ? g.rim.r : 0)
     const d = left ? 1 : -1
     const col = telling
       ? Math.floor(w.time * 14) % 2
@@ -421,12 +427,12 @@ function edgeBand(x, y, bw, bh, al, me) {
   g.alpha(al * 0.2)
   g.rect(ix0, iy0, ix1 - ix0, iy1 - iy0, '#ff3040')
 }
-// her sprite's box on the screen, a little padded
-function meScreen(w, p) {
+// her sprite's box on the screen, a little padded; in the world pass, in the picture's own pixels
+function meScreen(w, p, X = scrX, Y = scrY) {
   if (p.st === 'out') return null
   const b = sprBox(playerKey(p), meX(w, p), p.y - p.z, p.dir < 0)
   if (!b) return null
-  return { x0: scrX(w, b.x0) - 3, x1: scrX(w, b.x1) + 3, y0: scrY(w, b.y0) - 3, y1: scrY(w, b.y1) + 6 }
+  return { x0: X(w, b.x0) - 3, x1: X(w, b.x1) + 3, y0: Y(w, b.y0) - 3, y1: Y(w, b.y1) + 6 }
 }
 
 // ---------------- actors ----------------
@@ -540,20 +546,29 @@ function drawPlayer(w, p) {
   }
   if (p.st === 'charge') {
     const lvl = p.chargeLvl
+    // white says let go: a boss that has read the CHARGE turns it steel (sim/duel.js)
+    const steel = wouldCatch(w, p)
     const sweet = sweetAtRelease(p, w.b, 1 / 60)
-    const c = sweet
-      ? '#ffffff'
-      : p.focus > 0
-        ? '#e49dff'
-        : lvl === 2
-          ? '#ffcf3f'
-          : lvl === 1
-            ? '#fff6e0'
-            : '#8a86a8'
+    const c = steel
+      ? READ_C
+      : sweet
+        ? '#ffffff'
+        : p.focus > 0
+          ? '#e49dff'
+          : lvl === 2
+            ? '#ffcf3f'
+            : lvl === 1
+              ? '#fff6e0'
+              : '#8a86a8'
     g.ring(x, p.y - 2, 16 + Math.sin(w.time * 30) * 2, 5, c)
     if (lvl >= 1) for (let i = 0; i < 3; i++) g.rect(x + (r() - 0.5) * 30, y - r() * 60, 1, 2 + lvl, c)
     if (p.focus > 0) focusRings(w, p, x, y)
-    g.sprRim(key, x, y, c, { flip: p.dir < 0, alpha: blink ? 0.8 : 1, flash: sweet ? 0.6 : 0, hue: pal })
+    g.sprRim(key, x, y, c, {
+      flip: p.dir < 0,
+      alpha: blink ? 0.8 : 1,
+      flash: sweet && !steel ? 0.6 : 0,
+      hue: pal,
+    })
     return
   }
   if (p.shield > 0 && (!p.ironUntil || p.ironUntil - w.time > 0.45 || w.frames % 6 < 4))
@@ -1015,20 +1030,25 @@ function guardWard(w, e, x, y, sc) {
 // the height of the drawing, including the headdress, not the collision
 // box. Use one stance height across poses to avoid a pulse on each hit.
 const stature = new WeakMap()
-function bodyProjection(w, e) {
-  const scale = e.scale || 1
-  if (!w.belt || (!e.def.boss && !e.bounty)) return { sc: scale, z: e.z }
-  if (!stature.has(e.def)) {
-    let height = e.def.h
-    for (const key of e.def.sprite) {
+function statureOf(def) {
+  if (!stature.has(def)) {
+    let height = def.h
+    for (const key of def.sprite) {
       const frame = g.frameOf(key)
       if (frame) height = Math.max(height, frame[5] / (frame[6] || 1))
     }
-    stature.set(e.def, height)
+    stature.set(def, height)
   }
+  return stature.get(def)
+}
+// ...and as it is drawn where it stands: what a close-up leaves room for (view/closeup.js)
+export const stands = (w, e) => statureOf(e.def) * bodyProjection(w, e).sc
+function bodyProjection(w, e) {
+  const scale = e.scale || 1
+  if (!w.belt || (!e.def.boss && !e.bounty)) return { sc: scale, z: e.z }
   // The bar and its margin are screen pixels, independent of the field of view.
   const space = e.y - w.cam.y - 36 / ZOOM
-  const tall = stature.get(e.def) * scale
+  const tall = statureOf(e.def) * scale
   // The king jumps towards the viewer. The wolf leaves the stage
   // vertically before the falling silhouette takes over the reticle.
   const jump = e.z > 0 && e.st === 'mv'
@@ -1764,7 +1784,7 @@ function drawStrikeMarks(w) {
   if (mv?.strike && !mv.hit && !w.boss.dead) {
     const b = mv.strike,
       color = mv.step % 2 ? HOT : EDGE
-    const x = clamp(b.x + b.dir * b.len, w.cam.x + 3, w.cam.x + VW - 3)
+    const x = clamp(b.x + b.dir * b.len, g.leftOf(w, 3), g.rightOf(w, 3))
     for (const side of [-1, 1]) {
       const y = b.y + side * b.depth
       g.rect(x - (b.dir > 0 ? 8 : 0), y, 9, 1, color)
@@ -1847,8 +1867,9 @@ function drawWind(w) {
   }
   if (!strong && Math.floor(w.time * 6) % 2) {
     // three fat chevrons on the side it blows from, pointing downwind
-    const ay = 132
-    for (let i = 0; i < 3; i++) chevron(d > 0 ? 14 + i * 14 : W - 14 - i * 14, ay, d, '#ffb8d8')
+    const ay = 132,
+      side = Math.round(g.colUnder(d > 0 ? 0 : W))
+    for (let i = 0; i < 3; i++) chevron(side + d * (14 + i * 14), ay, d, '#ffb8d8')
   }
   g.camera(cam)
 }
@@ -1867,7 +1888,8 @@ function laneArrow(w, h) {
   const cam = drawWorld.cam
   const y = g.toScreenY(h.y - 20)
   g.camera(null)
-  for (let i = 0; i < 2; i++) chevron(h.dir > 0 ? 8 + i * 12 : W - 8 - i * 12, y, h.dir, '#ff4a5a')
+  const side = Math.round(g.colUnder(h.dir > 0 ? 0 : W))
+  for (let i = 0; i < 2; i++) chevron(side + h.dir * (8 + i * 12), y, h.dir, '#ff4a5a')
   g.camera(cam)
 }
 function drawHazardActor(w, h) {
@@ -2432,9 +2454,7 @@ function drawFx(w) {
         break
       case 'warn': {
         if (Math.floor(f.t * 14) % 2) break
-        // a tall one's mark would sit under the HUD (the top band is 30 px of screen, 54 with the
-        // boss's or the bounty's slot under it): keep it just below
-        const yy = Math.max(y - 6, w.cam.y + (w.foe ? 54 : 30) / ZOOM + 13)
+        const yy = markRow(w, y - 6)
         g.rect(x - 4, yy - 12, 8, 16, INK)
         g.rect(x - 3, yy - 11, 6, 9, f.color)
         g.rect(x - 3, yy, 6, 3, f.color)
@@ -2444,10 +2464,14 @@ function drawFx(w) {
   }
 }
 
+// The row a red ! hangs at (it reaches 12 units up from there). A tall one's would sit under the HUD (the
+// top band is 30 px of screen, 54 with the boss's or the bounty's slot under it): it is kept just below.
+export const markRow = (w, y) => Math.max(y, g.topOf(w, (w.foe ? 54 : 30) / ZOOM) + 13)
+
 // Words and numbers are drawn after the camera is switched off (no shake, crisp), so they place
 // themselves with these: world units to screen pixels through the fight camera.
-const scrX = (w, x) => Math.round((x - w.cam.x) * ZOOM)
-const scrY = (w, y) => Math.round((y - w.cam.y) * ZOOM)
+const scrX = (w, x) => Math.round(g.atX(w, x))
+const scrY = (w, y) => Math.round(g.atY(w, y))
 
 // ---------------- damage numbers ----------------
 // One running number per enemy (sim World.hit). In a crowd they pile up, so they get lanes too:
@@ -2508,7 +2532,8 @@ function noGo(w, paused) {
   if (!p.dying && p.st !== 'out' && p.st !== 'down') {
     const x = scrX(w, p.x)
     const feet = scrY(w, p.y - p.z)
-    no.push({ x0: x - 30, x1: x + 30, y0: feet - 123, y1: feet - 64 })
+    const z = g.lens.z // she is that much taller up close
+    no.push({ x0: x - 30 * z, x1: x + 30 * z, y0: feet - 123 * z, y1: feet - 64 * z })
   }
   if (w.phase === 'go' && w.phaseT >= 0.4) no.push({ x0: W - 100, x1: W, y0: 86, y1: 123 })
   if (w.tipBox) no.push(w.tipBox)
@@ -2552,7 +2577,7 @@ function drawPops(w, paused) {
     const wx = f.at ? p.x : f.x,
       wy = f.at ? p.y - p.z - f.dy : f.y
     let cx = scrX(w, wx)
-    const y = scrY(w, wy) - rise - (f.at ? 36 : 0)
+    const y = scrY(w, wy) - rise - (f.at ? Math.round(36 * g.lens.z) : 0)
     const box = (x, y0) => {
       const x0 = clamp(Math.round(x - tw / 2), 2, W - 2 - tw)
       return { x0, x1: x0 + tw, y0, y1: y0 + th }
@@ -2561,8 +2586,8 @@ function drawPops(w, paused) {
     if (f.at && no.some((n) => hits(b, n))) {
       // no headroom over her: beside her head, toward the middle of the screen
       const side = scrX(w, p.x) < W / 2 ? 1 : -1
-      cx = scrX(w, p.x) + side * (tw / 2 + 38)
-      b = box(cx, scrY(w, p.y - p.z) - 96 - rise)
+      cx = scrX(w, p.x) + side * (tw / 2 + 38 * g.lens.z)
+      b = box(cx, scrY(w, p.y - p.z) - Math.round(96 * g.lens.z) - rise)
     }
     // make way: up a line at a time past whatever is there, then down if the ceiling stops it
     let ok = clear(b)
@@ -2743,7 +2768,12 @@ function drawBlackout(w) {
   d.drawImage(m, Math.round(g.toScreenX(p.x) - m.width / 2), Math.round(g.toScreenY(p.y - 18) - m.height / 2))
   // Keep the circle at her feet for lane reads. A second, smaller pool follows
   // the actual pose and the height of a jump, including the tip of a raised bat.
-  const box = meScreen(w, p)
+  const box = meScreen(
+    w,
+    p,
+    (_, x) => g.toScreenX(x),
+    (_, y) => g.toScreenY(y)
+  )
   if (box) {
     const x = (box.x0 + box.x1) / 2,
       y = (box.y0 + box.y1) / 2

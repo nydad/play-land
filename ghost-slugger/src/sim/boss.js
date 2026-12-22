@@ -1,5 +1,5 @@
 // Six bosses. Shared rule: JUST DODGE a rush and the boss is left open (stagger).
-import { opening, holdOf, gloatOf } from './duel.js'
+import { opening, holdOf, gloatOf, hasRead } from './duel.js'
 import { callPlay, SIGNATURE } from './showdowns.js'
 import { clamp, approach } from '../core/util.js'
 import { startFall, fallStep, openingTime } from './knockdown.js'
@@ -1260,7 +1260,8 @@ export function updateBoss(w, e, dt) {
           (w.run.casual ? 1.4 : 1)
         // a move that landed: it takes a breath before the next one, and gloats through it with
         // its guard down (duel.js gloatOf)
-        const landed = w.stats.hurt > m.hurt0
+        // (one that has read the swing keeps its guard up instead)
+        const landed = w.stats.hurt > m.hurt0 && !hasRead(e)
         e.gloat = landed && gloatOf(e) > 0
         e.gloatHit = false
         // (a bigger word up at the time: the next one says it)

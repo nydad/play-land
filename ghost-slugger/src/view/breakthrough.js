@@ -8,7 +8,7 @@ export function standard(w, e, scale) {
   const side = e.dir
   const x = e.x - side * 18 * scale,
     y = e.y - e.z - e.def.h * scale * 0.61
-  const top = Math.max(w.cam.y + 24, y - 40)
+  const top = Math.max(g.topOf(w, 24), y - 40)
   g.line(x + side * 3, y + 23, x, top + 19, INK, 3)
   g.line(x + side * 3, y + 23, x, top + 19, '#d58834')
   g.sprRim('tale:' + (4 + ((e.standard - 1) % 4)), x, top + 39, GOLD, {

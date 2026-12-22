@@ -64,6 +64,7 @@ export class Game {
   }
   draw() {
     this.taps = []
+    g.closeup() // a fight asks for its own as it draws
     this.scene?.draw(this)
     const tr = this.trans
     if (tr) {

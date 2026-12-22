@@ -45,6 +45,7 @@ export function launchDrive(w, p, a) {
 function pulse(w, e, dir, dmg, launch, hs, fin) {
   return w.hit(e, {
     kind: 'charge',
+    drive: true, // (an SP bar's worth: no boss catches it, duel.js)
     proc: true,
     combo: true,
     juice: true,

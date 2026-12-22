@@ -1593,7 +1593,7 @@ function strike(w, p, a) {
         if (a.chase) w.run.count('chases')
         if (a.spike) w.run.count('spikes')
       }
-      if (sweet && !p.hitSet.size) {
+      if (sweet && !info.caught && !p.hitSet.size) {
         w.sweetAt = w.time // (the first lesson of the night reads it: teach.js)
         if (!w.belt || !e.dead) w.pop(p.x, p.y - 88, 'SWEET SPOT', '#ffe14d')
       }

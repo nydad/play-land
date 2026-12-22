@@ -2,7 +2,7 @@
 // lines in the top bar's middle and the short pops in the kit slot. view/hud.js draws from it,
 // and the tests read it in node. View only: nothing here writes to the run or the world.
 import { PLAYS } from '../sim/showdowns.js'
-import { duelCue } from '../sim/duel.js'
+import { duelCue, hasRead, standing } from '../sim/duel.js'
 import { ACTS } from '../data/passages.js'
 import { CHARMS, DUOS } from '../data/charms.js'
 import { RELICS } from '../data/relics.js'
@@ -263,7 +263,11 @@ export function duelLine(w, sl = slotOf(w), keys = {}) {
   const name = foe.bounty?.kr || foe.def.name
   if (foe.dead) return { title: 'K.O.', cue: '', tone: 'name' }
   const s = learnDuel(w, foe)
-  const plain = { title: name, cue: sl.name, tone: 'name' }
+  // nothing to answer: its name in English, or, on its feet, that it has read the CHARGE
+  const plain =
+    hasRead(foe) && standing(foe)
+      ? { title: name, cue: '읽혔다  ·  다른 공격', tone: 'read' }
+      : { title: name, cue: sl.name, tone: 'name' }
   // down with the heavy cash-in still there (HOW TO: DOWN, 잡기 · CHARGE)
   if (foe.st === 'stagger')
     return foe.opening?.spent ? plain : { title: name, cue: 'GRAB / CHARGE', tone: 'open' }

@@ -136,6 +136,8 @@ function fitStage() {
     small = fold && !reading ? 84 : two || over || fold ? 112 : 150,
     least = phone ? small : height < 700 ? 150 : height > 800 ? 210 : 172,
     stage = Math.round(Math.max(least, Math.min(full, room + over)))
+  // 줄어들 때는 바로 줄인다. 서서히 줄면 그동안 화면이 넘쳐 스크롤 막대가 번쩍인다.
+  frame.style.transition = stage < frame.offsetHeight ? 'none' : ''
   frame.style.setProperty('--stage', stage + 'px')
   // 그림을 다 키우고도 자리가 남으면 접힌 가족 줄을 화면 맨 아래로 내린다.
   if (fold) $('paper').style.setProperty('--rest', Math.max(0, Math.floor(room - stage) - (reading ? 10 : 3)) + 'px')

@@ -295,7 +295,8 @@ const {
     if (key === 'busStop') return light === 'day' && o.area !== 5 ? 'places:1' : ''
     if (key === 'beach') return cold ? 'moments4:5' : m > 5 && m < 10 ? 'moments4:6' : ''
     if (key === 'chat') return light === 'day' ? 'moments4:4' : ''
-    if (key === 'carBack') return light === 'night' ? 'moments4:1' : ''
+    // 뒷자리에서 자는 그림은 두꺼운 겉옷을 입고 있다.
+    if (key === 'carBack') return light === 'night' && (m > 9 || m < 4) ? 'moments4:1' : ''
     return ''
   }
   // 동네 번호(0 은평 … 10 봉선)를 동네 그림의 칸으로
@@ -5892,7 +5893,7 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
     if (!artOf(who, { key: 'living', face: '' }, o, '').length)
       who = (casts[oldWho[who] || who] || '').split(' ')[0] || who
     const adult = who === 'me' || who === 'partner'
-    const t = { key: 'living', face: adult ? '' : oldMood[face] || face }
+    const t = { key: who === 'teacher' ? 'counsel' : 'living', face: adult ? '' : oldMood[face] || face }
     // 어른이 된 아이는 표정이 하나라서 표정 자리에 옷 번호를 받는다.
     if (who === 'later' && face !== '') t.job = face
     // 얼굴만 보이니 갈아입은 그림은 얼굴이 온 칸을 그대로 자른다.

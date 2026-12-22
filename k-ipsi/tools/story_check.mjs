@@ -169,9 +169,16 @@ function livedState(turn, i, { seen, flags }) {
     coin = (k) => (Math.abs(Math.sin(i * 41.17 + k * 9.73 + turn)) * 1000) % 1 < 0.5
   seen.forEach((id, k) => coin(k) && (s.seen[id] = turn - 2 - (k % 5)))
   // met 은 앞에 키운 아이가 겪은 일의 목록이라 따로 둔다.
-  flags.forEach((name, k) => name !== 'met' && coin(k + 50) && (s.flags[name] = true))
+  // 이사와 전학은 언제였는지를 적는 이름표라 참이 아니라 달로 넣는다.
+  flags.forEach((name, k) => name !== 'met' && coin(k + 50) && (s.flags[name] = /^(moved|newSchool)$/.test(name) ? turn - 1 - (i % 6) : true))
   if (turn >= 116 && i % 3 === 1) s.registered = 0
-  if (turn >= 120) s.repeatMode = i % 4
+  if (turn >= 120) {
+    s.repeatMode = i % 4
+    // 작년과 올해 모의고사가 있어야 두 번째 여름 이야기의 조건을 본다
+    const test = (mean) => [{ turn: turn - 1, mean, scores: Array.from({ length: 6 }, (_, k) => ({ grade: 1 + ((i + k) % 6) })) }]
+    s.mock = test(50 + (i % 5) * 8)
+    s.lastMock = test(56)
+  }
   if (i % 5 === 2) s.board = ['academy:1', 'academy:0', 'tutor:2', 'live:1', 'self:1', 'hobby:3', 'family']
   if (i % 7 === 3) s.부부 = 30
   return s
@@ -275,7 +282,7 @@ function checkKey(where, name, value, optional = true) {
     return
   }
   // 요청서의 그림 한 칸을 바로 부르는 자리('moments3:2')도 쓸 수 있다.
-  if (name === 'place' && /^(moments[23]|works|regions):[1-9]$/.test(value)) return
+  if (name === 'place' && /^(moments[234]|works|regions|house|places):[1-9]$/.test(value)) return
   if (!keys[name].has(value)) errors.push(`${where}: ${name} 열쇠말이 아니다 '${value}'`)
 }
 let quoted = 0,

@@ -79,7 +79,13 @@ const {
   const face = (s, who, look, size) => (typeof avatar === 'function' ? avatar(s, who, look, size) : '')
   const pic = (name, size) => (typeof icon === 'function' ? icon(name, size) : '')
   // 달 번호를 함께 주면 그 철의 사진이 나온다.
-  const snap = (r) => (typeof albumImage === 'function' ? albumImage(r.place, r.turn) : '')
+  // 앨범과 같은 사진이다. 그날 있던 사람이 함께 선다.
+  const snap = (r) =>
+    typeof photoWithUs === 'function' && s
+      ? photoWithUs(r, s)
+      : typeof albumImage === 'function'
+        ? albumImage(r.place, r.turn)
+        : ''
   const still = () =>
     typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -2120,7 +2126,7 @@ const {
       .join('')
     // 수능 등급은 성적표가 오는 12월부터 보인다.
     const sats = [s.lastExam, month(s) === 11 ? null : s.sat].filter(Boolean)
-    const rows = [...(s.lastMock || []), ...s.mock, ...sats]
+    const rows = [...(s.trials || []), ...(s.lastMock || []), ...s.mock, ...sats]
       .sort((a, b) => b.turn - a.turn)
       .map((t) => [
         `${grades[year(t)]} ${sats.includes(t) ? '수능' : month(t) + '월'}`,
@@ -2128,7 +2134,7 @@ const {
       ])
     const mocks = rows.length
       ? `<div class="fp-wide">${table(['시험', '국어', '수학', '영어', '사회', '과학'], rows)}</div>`
-      : soft('고3 6월 모의고사부터 등급이 여기에 쌓여요.')
+      : soft('고1 3월 모의고사부터 등급이 여기에 쌓여요.')
     const way = typeof roadmap === 'function' && s.academic.length ? roadmap(s) : null
     const power = way
       ? section(

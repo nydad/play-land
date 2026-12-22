@@ -957,7 +957,7 @@ const { home, prologue, help } = (() => {
     ]
     const go = () => {
       clearFlow()
-      s = old
+      s = mendSave(old)
       preview = false
       miniRun = null
       view = 'game'

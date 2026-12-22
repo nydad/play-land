@@ -227,7 +227,7 @@ function showSlips(at) {
   for (const slip of [...(s.papers || [])]) {
     // 점수 다섯 칸에 한마디까지 있으면 읽을 틈을 더 준다.
     const words = String(slip.line || slip.text || '').length,
-      base = { month: 1500, height: 1700 }[slip.kind] || 1500 + (slip.rows?.length || 0) * 160
+      base = { month: 2600, height: 1700 }[slip.kind] || 1500 + (slip.rows?.length || 0) * 160
     const stay = (base + words * 58) * reading()
     flowWait(at, () => showSlip(slip, stay))
     at += stay

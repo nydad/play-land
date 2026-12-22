@@ -894,14 +894,6 @@
   .fl-picks {
     gap: 9px;
   }
-  /* 좁은 화면에서는 “서윤이가 좋아한다” 대신 “좋아한다”만 남긴다 */
-  .fl-tag i {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .fl-text .w,

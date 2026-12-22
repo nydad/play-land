@@ -37,9 +37,7 @@ const menus = [
 ]
 function schoolOptions(s) {
   const local = towns[s.area][5]
-  return cityZone(s.area)
-    ? [towns.filter((_, i) => cityZone(i)).flatMap((row) => row[5]), local]
-    : [local]
+  return cityZone(s.area) ? [towns.filter((_, i) => cityZone(i)).flatMap((row) => row[5]), local] : [local]
 }
 // 자사고에 붙어 등록한 집(이야기 c-pass)이 다니는 학교. 이 이름이 있어야 면접에 붙는 집이 나온다(stories-c.js 의 jasaIn).
 const jasaSchool = '별마루고'
@@ -305,7 +303,8 @@ function csat(s, mod = 'real', override) {
   // 그해 문제가 쉬웠는지는 모두에게 같다. 영어와 한국사는 점수로, 나머지는 다른 아이들과 견줘 등급을 준다.
   const condition = limit((s.열정 + s.집중 + s.성실 - s.스트레스 - s.피로 - 120) * 0.035, -4, 2.5)
   const fortuity = real ? (roll(s, 'luckyDay') < Math.min(0.68, 0.06 + s.행운 * 0.01) ? 1.2 : 0) : 0
-  const skillBonus = Math.min(3, s.examPractice * 0.45) + (real ? (roll(s, '그날') + roll(s, '그날 아침') - 1) * 4 : 0)
+  const skillBonus =
+    Math.min(3, s.examPractice * 0.45) + (real ? (roll(s, '그날') + roll(s, '그날 아침') - 1) * 4 : 0)
   const scores = mockSubjects.map((name, k) => {
     const rawBase = k === 5 ? Math.min(100, s.사회 * 0.64 + s.국어 * 0.36 + 5) : s[skills[k]]
     const coping = type === 2 ? (s.집중 - 48) * 0.04 : type === 0 ? (s.성실 - 55) * 0.035 : 0
@@ -359,12 +358,80 @@ function mockTest(s) {
   )
   return r
 }
+// 고1과 고2에 학교에서 보는 모의고사. 원서에는 안 쓰이고, 전국에서 어디쯤인지만 처음 알게 된다.
+const trialDays = { 84: 3, 90: 0, 99: 0 }
+const trialLines = [
+  {
+    turn: 84,
+    if: (x) => x.grade <= 2.4,
+    t: '“전국에서 이 정도래.” {아이}이/가 성적표를 냉장고에 붙이려다 말았다. “너무 잘난 척 같지?” 내가 붙였다.',
+  },
+  {
+    turn: 84,
+    if: (x) => x.grade <= 4.4,
+    t: '전국 등수가 찍힌 종이를 처음 받았다. {아이}은/는 앞면을 보고 나는 뒷면까지 봤다. 뒷면은 답안지 쓰는 법이었다.',
+  },
+  { turn: 84, t: '전국 학생들하고 처음 같이 본 시험이다. {아이}이/가 종이를 접은 채로 줬다. “앉아서 봐.”' },
+  {
+    turn: 90,
+    if: (x) => x.gain >= 0.4,
+    t: '3월보다 올랐다. {아이}은/는 별일 아니라는 얼굴로 성적표를 식탁 한가운데 놓고 갔다.',
+  },
+  {
+    turn: 90,
+    if: (x) => x.gain <= -0.4,
+    t: '“3월에는 다들 덜 배워서 잘 나온 거래.” {아이}이/가 등급 하나를 손가락으로 가리고 보여 줬다.',
+  },
+  {
+    turn: 90,
+    t: '3월하고 거의 같다. “나 열심히 했는데.” “다들 열심히 했나 봐.” 말하고 보니 위로가 아니었다.',
+  },
+  {
+    turn: 99,
+    if: (x) => x.gain >= 0.4,
+    t: '성적표를 보던 내가 손가락을 꼽기 시작했다. “이대로 오르면 수능 때는….” {아이}이/가 내 손을 도로 접었다.',
+  },
+  {
+    turn: 99,
+    if: (x) => x.gain <= -0.4,
+    t: '{아이}이/가 성적표를 가방에 사흘 넣고 다녔다. 언제 말할지 생각했다고 한다. 모서리가 다 닳아 있었다.',
+  },
+  {
+    turn: 99,
+    if: (x) => x.grade <= 3,
+    t: '지난번하고 똑같은 등급이다. 나는 안 떨어졌다고 좋아하고, {아이}은/는 안 올랐다고 방에 들어갔다.',
+  },
+  { turn: 99, t: '“수능까지 일 년 반이나 남았대.” {아이}이/가 말했다. 나는 ‘일 년 반밖에’로 들었다.' },
+]
+function sitTrial(s) {
+  const done = s.trials.find((r) => r.turn === s.turn)
+  if (done) return done
+  // 같은 학년끼리 보는 시험이라, 수능 날과 견줘 또래가 아직 덜 배운 만큼을 더해 준다.
+  const ahead = normOf({ ...s, turn: 116 }) - normOf(s),
+    peer = { ...s, ...Object.fromEntries(skills.map((k) => [k, limit(s[k] + ahead)])) }
+  const r = csat(peer, 'trial' + s.turn, 1),
+    last = s.trials.at(-1),
+    of = (t) => mean(t.scores.slice(0, 5).map((q) => q.grade))
+  const x = { grade: of(r), gain: last ? of(last) - of(r) : 0 }
+  const says = trialLines.find((v) => v.turn === s.turn && (!v.if || v.if(x)))
+  s.trials.push(r)
+  return {
+    turn: s.turn,
+    name: month(s) + '월 모의고사',
+    rows: r.scores.slice(0, 5).map((q, k) => ({
+      sub: q.name,
+      score: q.grade,
+      grade: '등급',
+      diff: last ? last.scores[k].grade - q.grade : null,
+    })),
+    mood: x.gain >= 0.4 ? 'cheer' : x.gain <= -0.4 ? 'uneasy' : x.grade <= 2.4 ? 'proud' : 'home',
+    line: says ? tell(s, says.t) : '',
+  }
+}
 // 졸업하면 학교 성적과 기록은 그대로 굳는다. 재수로 바뀌는 건 수능 점수뿐이다.
 function completedSchool(s) {
   const 내신 = round(mean(s.marks))
-  const 학종 = round(
-    내신 * 0.72 + s.표현 * 0.1 + s.성실 * 0.09 + s.자율 * 0.09 + Math.min(s.portfolio, 7),
-  )
+  const 학종 = round(내신 * 0.72 + s.표현 * 0.1 + s.성실 * 0.09 + s.자율 * 0.09 + Math.min(s.portfolio, 7))
   return { 내신, 학종, 성실: s.성실, fields: patterns.map((t) => mean(t.map((k) => s[skills[k]]))) }
 }
 function roadmap(s) {
@@ -641,13 +708,10 @@ function earlyScore(s, c) {
     fit = s.subjects.some((i) => menus[i].field === c.field) ? 2 : 0
   const record = year(s) === 10 ? s.transcript : null
   const field =
-    record && ['종합', '교과'].includes(c.kind)
-      ? record.fields[c.field]
-      : mean(t.map((k) => s[skills[k]]))
+    record && ['종합', '교과'].includes(c.kind) ? record.fields[c.field] : mean(t.map((k) => s[skills[k]]))
   if (c.special && c.kind === '교과')
     return placed(
-      profile.내신 * 0.8 +
-        (0.4 * field + 0.35 * profile.내신 + 0.25 * (record?.성실 ?? s.성실) + fit) * 0.2,
+      profile.내신 * 0.8 + (0.4 * field + 0.35 * profile.내신 + 0.25 * (record?.성실 ?? s.성실) + fit) * 0.2,
       73,
     )
   if (c.kind === '교과') return placed(profile.내신 * 0.84 + field * 0.16, 73)
@@ -690,8 +754,7 @@ function regularParts(s, c, exam = s.sat) {
     74,
   )
   const type = regularType(c)
-  const threshold =
-    type === '단계형' ? round(c.cut - 5 + roll(s, '정시1단계' + c.id, year(s)) * 2) : null
+  const threshold = type === '단계형' ? round(c.cut - 5 + roll(s, '정시1단계' + c.id, year(s)) * 2) : null
   return {
     test,
     file,
@@ -990,7 +1053,9 @@ const { sitExam, middleReport, elementaryNote } = (() => {
   // 처음과 마지막 시험처럼 한 번뿐인 날(first: 2)은 그보다 더 먼저다.
   function sayOnce(s, box, key, list, x) {
     const used = (s.flags[box] ??= []),
-      open = list.map((r, i) => ({ ...r, i })).filter((r) => (!r.if || r.if(x, s)) && !(s.flags.separate >= s.turn && /[{]짝/.test(r.t)))
+      open = list
+        .map((r, i) => ({ ...r, i }))
+        .filter((r) => (!r.if || r.if(x, s)) && !(s.flags.separate >= s.turn && /[{]짝/.test(r.t)))
     const fresh = open.filter((r) => !used.includes(r.i)),
       pool = fresh.length ? fresh : open
     const most = Math.max(...pool.map((r) => +(r.first || 0)))

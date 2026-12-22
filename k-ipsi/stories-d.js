@@ -2366,7 +2366,7 @@ const storiesD = (() => {
           mark: '맡기기',
           need: '스스로>=45',
           fx: '스스로+8 신뢰+5 스트레스-5 정보-5',
-          board: '-academy -academy -academy -tutor -tutor -live -live',
+          board: '-academy -academy -academy -academy -academy -academy -academy -tutor -tutor -tutor -live -live -live',
           next: 'd-quitall-after:2',
           place: 'living',
           face: 'home',

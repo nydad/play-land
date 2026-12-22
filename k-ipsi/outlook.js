@@ -22,7 +22,8 @@ function outlook(s, pace = s.pace ?? 1.5) {
     again = year(s) >= 10
   let mid, left
   // 수능을 본 뒤로는 시험 점수가 말한다. 재수하는 해에는 올해 본 모의고사가 먼저다.
-  const exam = (again || s.sat) && ([...s.mock].reverse().find((m) => again && m.turn >= 120) || s.sat || s.mock.at(-1))
+  const exam =
+    (again || s.sat) && ([...s.mock].reverse().find((m) => again && m.turn >= 120) || s.sat || s.mock.at(-1))
   if (exam) {
     // 정시 기준은 수시보다 석 점쯤 높다.
     mid = mean(colleges.filter((c) => c.regular === '수능').map((c) => regularScore(s, c, exam))) - 3.5
@@ -30,8 +31,7 @@ function outlook(s, pace = s.pace ?? 1.5) {
     return { mid, high: mid + 1 + left * 1.3, low: mid - 1 - left * 0.5, left }
   }
   left = Math.max(0, 114 - t)
-  if (s.marks.length)
-    mid = 73 - Math.max(0, t - 93) * 0.2 + 1.95 * (mean(s.marks) - 73) + 0.8 * (pace - 1.3)
+  if (s.marks.length) mid = 73 - Math.max(0, t - 93) * 0.2 + 1.95 * (mean(s.marks) - 73) + 0.8 * (pace - 1.3)
   else
     mid =
       65.8 +
@@ -65,7 +65,9 @@ function ladder(s, pace) {
     now = rungOf(mid),
     top = rungOf(high),
     // 원서를 낸 뒤로는 낸 곳과 붙은 곳이 보인다.
-    sent = (year(s) >= 10 && s.regular?.length ? s.regular : [...(s.picks || []), ...(s.regular || [])]).map((id) => colleges[id]).filter(Boolean),
+    sent = (year(s) >= 10 && s.regular?.length ? s.regular : [...(s.picks || []), ...(s.regular || [])])
+      .map((id) => colleges[id])
+      .filter(Boolean),
     home = colleges[s.registered]
   return {
     mid,
@@ -84,7 +86,15 @@ function ladder(s, pace) {
       name,
       mail: sent.filter((c) => rungOf(c.bar) === i).length,
       won: !!home && rungOf(home.bar) === i,
-      state: home ? (rungOf(home.bar) === i ? 'lit' : 'off') : i > top ? 'off' : (rungs[i + 1]?.[1] ?? 200) <= low ? 'safe' : 'lit',
+      state: home
+        ? rungOf(home.bar) === i
+          ? 'lit'
+          : 'off'
+        : i > top
+          ? 'off'
+          : (rungs[i + 1]?.[1] ?? 200) <= low
+            ? 'safe'
+            : 'lit',
     })),
   }
 }
@@ -93,16 +103,20 @@ function checkLamps(s) {
   if (finished(s) || year(s) >= 10 || !pinned(s)) return
   const top = rungOf(outlook(s).high),
     was = s.lamp ?? top
+  // 두 칸 사이에서 다달이 깜박이는 집이 있다. 한 번 알린 불은 넉 달 뒤에도 달라져 있을 때만 다시 알린다.
+  s.lamp = was
+  if (top === was || s.turn - (s.lampTold ?? -9) < 4) return
   s.lamp = top
-  if (top !== was) s.lampNews = { from: was, to: top, turn: s.turn }
+  s.lampTold = s.turn
+  s.lampNews = { from: was, to: top, turn: s.turn }
 }
 const lampLines = {
   off: [
     ['‘{칸}’ 칸의 불이 꺼졌다. 내 자석은 아직 거기 붙어 있다.', 'worry', 'me', (s, k) => wishRung(s) === k],
     ['‘{칸}’ 칸의 불이 꺼졌다. 냉장고 문을 열 때마다 보인다.', 'worry', 'me'],
     ['‘{칸}’ 칸의 불이 꺼졌다. {짝}이/가 냉장고 앞에 오래 서 있었다. 물은 안 꺼냈다.', 'tired', 'partner'],
-    ['배치표에서 ‘{칸}’이 어두워졌다. {아이}은/는 못 본 것 같다. 나만 두 번 봤다.', 'worry', 'me'],
-    ['배치표에서 ‘{칸}’이 어두워졌다. {아이}이/가 그 위에 피자 쿠폰을 붙였다.', 'calm', 'child'],
+    ['배치표에서 ‘{칸}’ 칸이 어두워졌다. {아이}은/는 못 본 것 같다. 나만 두 번 봤다.', 'worry', 'me'],
+    ['배치표에서 ‘{칸}’ 칸이 어두워졌다. {아이}이/가 그 위에 피자 쿠폰을 붙였다.', 'calm', 'child'],
     ['‘{칸}’ 불이 꺼진 걸 {짝}도 봤다. 저녁 먹는 동안 우리 둘 다 그 얘기는 안 했다.', 'calm', 'partner'],
   ],
   on: [

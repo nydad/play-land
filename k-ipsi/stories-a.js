@@ -2634,7 +2634,7 @@ const storiesA = [
     months: [4, 5, 6, 9, 10, 11],
     weight: 2.6,
     topic: '부부',
-    place: 'kitchenNight',
+    place: 'house:8',
     who: 'couple',
     tone: 'awkward',
     alarm: 'letter',

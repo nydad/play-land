@@ -166,7 +166,7 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
       if (worth(old) && worth(old) >= worth(read(previousKey))) put(previousKey, old)
       // 같은 아이를 다시 키울 때 지난 판의 마지막 줄이 첫 화면에 남지 않게 한다.
       if (typeof flow !== 'undefined') flow.seed = null
-      s = z
+      s = mendSave(z)
       if (typeof setup !== 'undefined')
         setup = { ...setup, ...z.family, name: z.name, area: z.area, random: false }
       view = 'game'

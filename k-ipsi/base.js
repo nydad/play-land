@@ -373,6 +373,7 @@ function makeFamily(options, seed) {
     keepsakes: [],
     heights: [],
     marksLog: [],
+    trials: [],
     residences: [],
     recommendations: [],
     schoolArea: null,

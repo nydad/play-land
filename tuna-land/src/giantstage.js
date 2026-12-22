@@ -1,20 +1,18 @@
 // 거인과 이야기 장면이 함께 쓰는 무대: 한 번 지은 그림의 곳간, 셈(giantcore.js)에 그림을 입히는 틀, 화면 잡기, 왕관.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RING } from './config/giants.js';
 import { clamp } from './sailcore.js';
 import { makeMotherWhale, makeOctopus, makeRibbon } from './art/giants.js';
 import { makeWhale } from './art/whale.js';
 import { crownMesh } from './art/kingdom.js';
-import { mergeStatic } from './art/merge.js';
 import { MARK, tint } from './render/ropefx.js';
-import { seaHeight } from './render/sea.js';
 import { aside } from './fx.js';
 
 const TAU = Math.PI * 2;
 export const C = {
   heart: tint('#ff8fb0', 1.3),
   gold: tint('#ffd257', 1.35),
-  white: tint('#ffffff', 1.1),
   foam: tint('#eafcff', 1.05),
   shade: tint('#04204a', 0.8),
   ink: tint('#1a0f33', 1),
@@ -30,15 +28,27 @@ const BUILD = {
   baby: () => aside(makeWhale),
 };
 
-// 왕관은 문어 머리에서도 읽히게 크게 짓는다
+// 왕관은 문어 머리에서도 읽히게 크게 짓는다. 금과 보석을 꼭짓점 색으로 구워 한 번에 그리고, 어두운 폭풍 속에서도 금빛으로 읽히게 스스로 조금 빛난다
+function buildCrown() {
+  const g = crownMesh(0.92, 0.62);
+  g.updateMatrixWorld(true);
+  const parts = [];
+  g.traverse((o) => {
+    if (!o.isMesh) return;
+    const q = o.geometry.clone().applyMatrix4(o.matrixWorld);
+    const n = q.attributes.position.count;
+    const c = o.material.color;
+    q.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).map((_, i) => [c.r, c.g, c.b][i % 3]), 3));
+    parts.push(q);
+  });
+  const m = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.4, emissive: '#ffb52e', emissiveIntensity: 0.42 }));
+  m.castShadow = true;
+  return m;
+}
+
 function buildOcto() {
   const o = makeOctopus();
-  o.crown = aside(() => mergeStatic(crownMesh(0.92, 0.62), undefined, { exact: true }));
-  // 어두운 폭풍 속에서도 금빛으로 읽히게 스스로 조금 빛난다(재질은 사본)
-  for (const m of o.crown.children) {
-    m.material = m.material.clone();
-    m.material.emissive.copy(m.material.color).multiplyScalar(0.55);
-  }
+  o.crown = aside(buildCrown);
   o.crownSlot.add(o.crown);
   return o;
 }
@@ -296,5 +306,3 @@ const TIPS = {
   skip: '은비가 뛸 때 밑으로 지나가요',
   wrap: '열린 쪽으로 빠져나가요',
 };
-
-export const waterY = (x, z) => seaHeight(x, z);

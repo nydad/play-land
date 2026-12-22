@@ -5,7 +5,8 @@ import { Whale, Octo, Ribbon, DOWN } from './giantcore.js';
 import { wrap, clamp } from './sailcore.js';
 import { ribbonLine, RIBBON_POINTS } from './art/giants.js';
 import { MARK, rnd, spread } from './render/ropefx.js';
-import { staged, model, prepare, smooth, mix, track, setCrown, crownSpot, waterY, C } from './giantstage.js';
+import { seaHeight } from './render/sea.js';
+import { staged, model, prepare, smooth, mix, track, setCrown, crownSpot, C } from './giantstage.js';
 import { IslandScene, TheftScene, Companions } from './seascenes.js';
 import { Curtain } from './render/curtain.js';
 
@@ -86,7 +87,7 @@ class WhaleFight extends staged(Whale) {
     const S = this.state;
     if (S === 'enter') this.feel(this.t < 1.5 ? 'asleep' : 'open', 7);
     else if (S === 'weak') this.feel(this.kind === 'doze' ? 'asleep' : 'dizzy');
-    else if (S === 'attack') this.feel(this.pose === 'yawn' ? 'sleepy' : this.pose === 'raise' ? 'focus' : this.wave && !this.wave.done ? 'surprised' : 'open');
+    else if (S === 'attack') this.feel(this.pose === 'yawn' ? 'asleep' : this.pose === 'raise' ? 'focus' : this.wave && !this.wave.done ? 'surprised' : 'open');
     else this.feel('happy');
   }
 
@@ -104,8 +105,8 @@ class WhaleFight extends staged(Whale) {
       S.kit.drops.add(x, 0.15, z, (G.x - x) * 1.5, spread(0.6, 1.6), (G.z - z) * 1.5, spread(0.07, 0.15), 0.6, '#e8fbff', 3);
     }
     if (this.state === 'weak' && this.kind === 'doze' && this.once(0.9 + 2.2 * Math.floor((this.t - 0.9) / 2.2))) {
-      _v.set(1.6, 3.4, 5.4).applyMatrix4(this.root.matrixWorld);
-      S.pop(_v.x, _v.y, _v.z, '<span>쿨…</span>', 't0', 1.6);
+      _v.copy(this.art.spots.head).applyMatrix4(this.root.matrixWorld);
+      S.pop(_v.x + 2.6, _v.y + 1.4, _v.z, '<span>쿨…</span>', 't1', 1.6);
       S.sound.whale(-40, 96, 1.2);
     }
     if (this.state === 'weak' && this.kind === 'stand' && this.puffT <= 0) {
@@ -258,7 +259,7 @@ class WhaleFight extends staged(Whale) {
       this.S.sound.whale(130, 300, 0.4);
     }
     B.root.visible = q > 0.8;
-    B.root.position.set(A.x, y + waterY(A.x, A.z) * 0.5, A.z);
+    B.root.position.set(A.x, y + seaHeight(A.x, A.z) * 0.5, A.z);
     B.root.rotation.set(-0.55 * cos(u * Math.PI) * (u < 1 ? 1 : 0), this.yaw + 0.5, 0, 'YXZ');
     B.tail.rotation.x = 0.35 * sin(this.now * 9);
   }
@@ -386,7 +387,7 @@ class OctoFight extends staged(Octo) {
       H.y = track(T, [[0.5, -9], [1.7, 0.6], [2.2, 0]]);
       p.rest(-1, 4);
       // 물에 비친 제 모습을 본다
-      if (T > 1.9) Object.assign(H, { tilt: 0.3, lean: 0.14 * sin(t * 5) });
+      if (T > 1.9) Object.assign(H, { tilt: -0.05, lean: 0.16 * sin(t * 5) });
       mood = 'happy';
     } else if (S === 'attack') mood = this.press(H);
     else if (S === 'weak') mood = this.dizzy(H);
@@ -591,7 +592,7 @@ class OctoFight extends staged(Octo) {
   }
 
   labelAt() {
-    return { x: this.c.x, y: 8.4, z: this.c.z };
+    return { x: this.c.x, y: 9.6, z: this.c.z };
   }
 
   frame() {
@@ -600,6 +601,10 @@ class OctoFight extends staged(Octo) {
     if (this.spot) list.push([this.spot.x, this.spot.z, 0, this.spot.r + 2]);
     for (const q of this.slams) if (q.t > 0 && !q.hit) list.push([x + sin(q.a) * 6, z + cos(q.a) * 6, 0, 1]);
     return list;
+  }
+
+  reach() {
+    return [1.7, 2.15];
   }
 
   dispose() {

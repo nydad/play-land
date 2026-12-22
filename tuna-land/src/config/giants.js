@@ -33,7 +33,7 @@ export const GIANTS = {
     lie: deg(54), // 화면 아래쪽에서 이만큼 비껴 눕는다: 얼굴과 꼬리가 다 보이고 세로 화면에도 들어온다
     turn: 2.6,
     sigh: { tell: 1.3, r0: 4, r1: 17, v: 7, w: 1.5, gap: deg(56), off: [deg(15), deg(42)], push: 23 },
-    tail: { tell: 1.75, w: 4.5, l: 12, mid: 7, side: deg(50), lead: 0.9 },
+    tail: { tell: 1.75, w: 4.5, l: 12, mid: 7, side: deg(50), back: deg(118), lead: 0.9 },
     yawn: { tell: 0.7, sec: 3, pull: 4, reach: 13, r: 2.7, mouth: 7.6, push: 26 },
     // 꼬리만 물 밖으로 나온 물구나무 / 턱을 들고 꾸벅꾸벅
     stand: { r: 1.8, solid: 1.6 },

@@ -38,6 +38,27 @@ export function pushOut(b, solids, dt) {
   }
 }
 
+// 큰 몸이 배 곁에 자리를 잡는다. 화면 위쪽에서 배를 내려다보는 자리를 좋아한다: 얼굴이 보이고, 좁은 화면에서도 몸이 옆으로 잘리지 않는다.
+// 배를 가로지르지 않고 둘레를 따라 돈다. 자리는 바다 한가운데를 지킨다
+export function sidle(c, s, near, v, dt) {
+  const b = s.boat;
+  const d = far(c, b);
+  const at = dirTo(b, c);
+  const wide = clamp((s.v.halfW - 5) / 8, 0.4, 1.15);
+  const off = wrap(at - DOWN - Math.PI);
+  const side = Math.abs(off) - wide;
+  if (d <= near && side <= 0) return;
+  const to = at - Math.sign(off) * clamp(side, 0, 0.6);
+  const r = Math.max(Math.min(d, near), near * 0.8);
+  const x = b.x + sin(to) * r - c.x;
+  const z = b.z + cos(to) * r - c.z;
+  const gap = Math.hypot(x, z) || 1;
+  const k = (Math.min(v, gap * 1.4) * dt) / gap;
+  const B = SEA.box;
+  c.x = clamp(c.x + x * k, B.x0 + 13, B.x1 - 13);
+  c.z = clamp(c.z + z * k, B.z0 + 13, B.z1 - 12);
+}
+
 export class Fight {
   // s: 항해가 내주는 손잡이 { v(Voyage), boat, tells, spill, push, slow, nearMiss, befriend }
   constructor(s, key) {
@@ -198,26 +219,9 @@ export class Fight {
   leave() {}
 
   // ── 몸 ──
-  // 숨을 고르는 동안 배 곁에 자리를 잡는다. 화면 위쪽에서 배를 내려다보는 자리를 좋아한다: 얼굴이 보이고, 좁은 화면에서도 몸이 옆으로 잘리지 않는다.
-  // 배를 가로지르지 않고 둘레를 따라 돈다. 자리는 바다 한가운데를 지킨다
+  // 숨을 고르는 동안 배 곁에 자리를 잡는다
   approach(dt, near, v) {
-    const b = this.s.boat;
-    const d = far(this.c, b);
-    const at = dirTo(b, this.c);
-    const wide = clamp((this.s.v.halfW - 5) / 8, 0.4, 1.15);
-    const off = wrap(at - DOWN - Math.PI);
-    const side = Math.abs(off) - wide;
-    if (d <= near && side <= 0) return 0;
-    const to = at - Math.sign(off) * clamp(side, 0, 0.6);
-    const r = Math.max(Math.min(d, near), near * 0.8);
-    const x = b.x + sin(to) * r;
-    const z = b.z + cos(to) * r;
-    const k = Math.min(v, Math.hypot(x - this.c.x, z - this.c.z) * 1.4) * dt;
-    const a = Math.atan2(x - this.c.x, z - this.c.z);
-    const B = SEA.box;
-    this.c.x = clamp(this.c.x + sin(a) * k, B.x0 + 13, B.x1 - 13);
-    this.c.z = clamp(this.c.z + cos(a) * k, B.z0 + 13, B.z1 - 12);
-    return k / dt;
+    sidle(this.c, this.s, near, v, dt);
   }
 
   move() {}
@@ -400,7 +404,8 @@ export class Whale extends Fight {
     const N = this.N.tail;
     const p = this.ahead(N.lead);
     let off = wrap(dirTo(this.c, p) - DOWN);
-    if (Math.abs(off) < N.side) off = (off < 0 ? -1 : 1) * N.side;
+    // 화면 앞으로 곧장 치면 얼굴이 안 보이고, 뒤로 곧장 치면 큰 몸이 예고를 가린다
+    off = (off < 0 ? -1 : 1) * clamp(Math.abs(off), N.side, N.back);
     const a = DOWN + off;
     this.aim = wrap(a + Math.PI);
     this.pose = 'raise';
@@ -496,6 +501,8 @@ export class Octo extends Fight {
 
   move(dt) {
     if (this.state === 'attack' && !this.act) this.approach(dt, this.N.near, this.N.swim);
+    // 왕관을 돌려줄 때는 배 곁까지 바짝 온다
+    else if (this.state === 'heart' || this.state === 'friend') this.approach(dt, this.N.near, this.N.swim * 1.8);
     this.solids = [{ x: this.c.x, z: this.c.z, r: this.N.solid }];
     const N = this.N.ink;
     const b = this.s.boat;

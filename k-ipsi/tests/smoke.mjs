@@ -101,6 +101,8 @@ async function controls(w, p) {
   const { page } = w,
     pop = page.getByRole('dialog'),
     opened = () => pop.isVisible().catch(() => false)
+  // 펼쳐 둔 가족 판이 멈춤 단추를 덮고 있을 수 있다. 먼저 접는다.
+  if (await p.tapOn('', '.fp-strip[aria-expanded="true"]')) await page.waitForTimeout(350)
   const tapped = await p.tapOn('멈춤'),
     one = await stand(page)
   if (one.view !== 'flow') return false
@@ -140,7 +142,7 @@ async function controls(w, p) {
   }
   // 가장 빠르게까지 올려 두고 다시 흐르게 한다.
   w.at('다시 계속 가기')
-  for (const name of ['빠르기', '빠르기']) await p.tapOn(name)
+  for (let i = 0; i < 2; i++) await p.tapOn('', '.fl-bar button[class*="speed"]')
   if (!(await p.tapOn('계속 가기'))) w.wrong('멈춘 뒤에 다시 흐르게 하는 단추가 없다')
   else if (!(await stand(page)).playing) w.wrong('계속 가기를 눌러도 다시 흐르지 않는다')
   return true

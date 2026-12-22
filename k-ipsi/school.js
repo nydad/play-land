@@ -1221,8 +1221,11 @@ const { sitExam, middleReport, elementaryNote } = (() => {
   }
   const gone = (row) => Math.max(1, Math.round((100 - row.score) / 4))
   // 저녁 시간표에 그 과목이 있는가. 점수가 왜 움직였는지 부모가 짚을 수 있게 한다.
+  // 새 계절이 막 시작한 달의 시험은 지난 계절에 한 공부로 본 것이다. 그래서 지난달 시간표로 센다.
+  const studied = (s) => (month(s) % 3 === 0 && s.history?.at(-1)?.board) || s.board || []
+  const taught = (s) => lessonsOf({ board: studied(s) })
   const evenings = (s, row, kinds) =>
-    (s.board || []).filter((key) => {
+    studied(s).filter((key) => {
       const [type, n] = key.split(':')
       return skills[n] === row.sub && kinds.includes(type)
     }).length
@@ -1278,7 +1281,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     {
       first: true,
-      if: (x, s) => x.diff < 3 && x.down.diff <= -7 && !evenings(s, x.down, studyKinds) && lessonsOf(s) > 0,
+      if: (x, s) => x.diff < 3 && x.down.diff <= -7 && !evenings(s, x.down, studyKinds) && taught(s) > 0,
       t: '{내린}이/가 {내린차}점 떨어졌다. 월요일부터 일요일까지 {내린} 하는 날이 하루도 없었다. 시간표는 내가 짰다.',
     },
     {
@@ -1288,12 +1291,12 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     {
       first: true,
-      if: (x, s) => steadyDay(x) && lessonsOf(s) >= 4,
+      if: (x, s) => steadyDay(x) && taught(s) >= 4,
       t: '일주일에 {학원수} 번을 돈 내고 배우는데 점수는 그대로다. 최 실장은 “하나만 더 들으면 올라요” 한다.',
     },
     {
       first: true,
-      if: (x, s) => x.diff >= 3 && lessonsOf(s) === 0,
+      if: (x, s) => x.diff >= 3 && taught(s) === 0,
       t: '“나 학원 안 다니고 올랐지?” {아이}이/가 세 번 물었다. 세 번 다 그렇다고 해 줬다.',
     },
     // 점수보다 아이를 먼저 볼 날
@@ -1324,7 +1327,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
       t: '“자랑 아니고 그냥 말하는 거야.” {오른}이/가 {오른차}점 올랐다. {짝}이/가 들어오자 그냥 한 번 더 말했다.',
     },
     {
-      if: (x, s) => x.diff >= 4 && lessonsOf(s) > 0,
+      if: (x, s) => x.diff >= 4 && taught(s) > 0,
       t: '평균이 {차}점 올랐다. {짝}이/가 “학원 덕인가?” 했다. {아이}이/가 “내 덕인데” 했다.',
     },
     {
@@ -1431,7 +1434,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
       t: '“떨어지진 않았네.” 내가 말했다. {아이}이/가 방에 들어가면서 물었다. “그거 칭찬이야?”',
     },
     {
-      if: (x, s) => steadyDay(x) && lessonsOf(s) > 1,
+      if: (x, s) => steadyDay(x) && taught(s) > 1,
       t: '문제집 여섯 권을 풀었는데 지난번과 같다. {짝}은/는 “안 풀었으면 떨어졌지” 한다.',
     },
     {
@@ -1632,7 +1635,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
       지난: whole(last?.mean ?? 0),
       차: Math.abs(diff ?? 0),
       전교: whole(x.avg),
-      학원수: ['', '한', '두', '세', '네', '다섯', '여섯', '일곱'][lessonsOf(s)],
+      학원수: ['', '한', '두', '세', '네', '다섯', '여섯', '일곱'][taught(s)],
       부름: s.family.mom ? '어머님' : '아버님',
     })
     const well = average - x.avg,

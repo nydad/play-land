@@ -324,6 +324,8 @@ const { seasonView, seasonSheet } = (() => {
   const passed = () => finished(s) || examIn() < 1
   // 새 가족과 재수 첫 달에는 되풀이할 지난 계절이 없다.
   const repeats = () => !v.first && s.turn !== 120
+  // 지난 석 달을 한정 카드로 보냈으면 그 이름. 이번에는 그 카드가 없으니 ‘지난여름처럼’이라고 하지 않는다.
+  const lastOnce = () => (typeof onceNow === 'function' ? onceNow(s) : null)
   const kindOf = (key) => (lessonKind(key) ? 'lesson' : /^(study|online|self)/.test(key) ? 'self' : 'free')
   // 자리가 끝난 현강처럼 이제 넣을 수 없는 저녁은 쉬는 저녁으로 바꿔 보여 준다. 수능 뒤에는 공부하던 저녁이 다 빈다.
   const usable = (board) =>
@@ -470,17 +472,20 @@ const { seasonView, seasonSheet } = (() => {
   const groans = {
     화: ['sulky', ['자꾸 화가 나.', '머리가 꽉 찼어.', '나 너무 답답해.']],
     탈: ['sleepy', ['나 언제 자?', '코피 날 것 같아.', '나 언제 쉬어?']],
-    잠: ['sleepy', ['학교에서 졸았어.', '아침마다 졸려.', '하품이 안 멈춰.']],
+    잠: ['sleepy', ['학교에서 졸 것 같아.', '아침마다 졸려.', '하품이 안 멈춰.']],
     싫: ['sulky', ['다 하기 싫어.', '이거 왜 해야 돼?', '하기 싫은데.']],
-    벅: ['uneasy', ['조금 답답해.', '요즘 좀 예민해.', '나 좀 벅차.']],
+    벅: ['uneasy', ['조금 답답해.', '짜증 날 것 같은데.', '나 좀 벅차.']],
+    맘: ['uneasy', ['왠지 기분이 별로야.', '그냥 그래.', '나 혼자 있고 싶어.']],
     곤: ['uneasy', ['좀 피곤하긴 해.', '조금 졸리긴 해.', '일찍 자고 싶어.']],
   }
-  function groan({ after, change }) {
+  function groan({ after, change, lessons, comfort }) {
     if (after.피로 >= 72) return '탈'
     if (after.스트레스 >= tense) return '화'
     if (after.피로 >= danger) return '잠'
     if (after.열정 < 35) return '싫'
-    if (after.스트레스 >= 52 || change.스트레스 >= 8) return '벅'
+    if (after.스트레스 >= 52 || change.스트레스 >= 8) 
+      // 넉넉히 쉬는 시간표를 보고 벅차다고 하면 시간표 탓으로 읽힌다.
+      return lessons < comfort && after.피로 < 45 ? '맘' : '벅'
     return after.피로 >= 52 ? '곤' : ''
   }
   function murmur(board) {
@@ -603,9 +608,9 @@ const { seasonView, seasonSheet } = (() => {
       const edge = (k) => marks[i][k] - usual[k],
         alone = (k, sign) => marks.every((m, j) => j === i || (marks[i][k] - m[k]) * sign > 0.04),
         find = (words, sign) => {
-          // 내 카드에는 아이 성적을 나쁜 점으로 적지 않는다. 내가 고른 일이 성적을 깎는 것처럼 읽힌다.
+          // 내 카드의 나쁜 점은 내 몸과 사이뿐이다. 아이 성적이나 학원비는 앞에서 고른 카드 탓인데 이 카드 탓으로 읽힌다.
           const strong = keys.filter(
-            (k) => words[k] && k !== used && edge(k) * sign > 0.01 && !(kind === 'role' && ['성적', '재주'].includes(k)),
+            (k) => words[k] && k !== used && edge(k) * sign > 0.01 && !(kind === 'role' && sign < 0 && !['신뢰', '부부', '체력'].includes(k)),
           )
           for (const k of strong.sort((a, b) => (edge(b) - edge(a)) * sign)) {
             const text = words[k](f, alone(k, sign))
@@ -625,7 +630,9 @@ const { seasonView, seasonSheet } = (() => {
         good = plainGood(key, f, seen)
         used = goodAbout[key]
       }
-      return { good, bad: find(blame, -1) || say(plainBad(key, f, seen, used)) }
+      // 쓰러질 만큼 지치는 카드는 다른 무엇보다 그 말부터 적는다.
+      const faint = kind === 'dir' && f.after.피로 >= 72 && '쓰러질 만큼 지쳐요'
+      return { good, bad: faint || find(blame, -1) || say(plainBad(key, f, seen, used)) }
     })
   }
   // 눈에 띄게 나은 것도 못한 것도 없는 카드. 손으로 적어 둔 말은 그 말이 참일 때만 적는다.
@@ -700,7 +707,7 @@ const { seasonView, seasonSheet } = (() => {
     if (passed()) return ['smile', '이제 성적표는 안 와요.']
     if (easing()) return ['heart', hard().name + ', 이러면 한 계절 만에 끝나요.']
     if (f.lessons > f.comfort || f.after.피로 >= 52) return ['피로', '버티기는 해요. 여기서 학원을 하나만 더 넣으면 탈이 나요.']
-    if (f.change.스트레스 >= 8) return ['피로', say('{아이}이/가 몸은 버티는데 스트레스가 쌓여요. 금요일쯤이면 별일 아닌 데도 화를 내요.')]
+    if (f.change.스트레스 >= 8) return ['피로', say('{아이} 몸은 버티는데 스트레스가 쌓여요. 금요일쯤이면 별일 아닌데도 화를 내요.')]
     if (sum(f.growth) < 3.2) return ['rest', say('{아이} 몸은 편해요. 성적은 제자리걸음이에요.')]
     if (f.after.피로 <= 30) return ['smile', say('{아이}은/는 힘이 남아요. 학원을 하루쯤 더 넣어도 버텨요.')]
     return ['smile', '이 정도면 탈 없이 지나가요.']
@@ -730,6 +737,7 @@ const { seasonView, seasonSheet } = (() => {
       <div class="sn-lamps" role="img">${rungs.map(([name]) => `<i>${name.replace(' ', '')}</i>`).join('')}<u class="sn-pin"></u></div></div>
     <div class="sn-cells">
       ${cell('us', 'sn-bond', say('{아이}과/와 나'), pairFrame())}
+      ${cell('mood', 'sn-bond', say('{이름} 의욕'), '')}
       ${cell('couple', 'sn-bond', '우리 부부', pairFrame())}
       ${cell('body', 'sn-body', '내 체력', '<span class="sn-bar"><i></i></span>')}
       ${cell('info', 'sn-news', '내 입시 정보', '<span class="sn-papers"></span>')}
@@ -818,6 +826,13 @@ const { seasonView, seasonSheet } = (() => {
       ? `▼▼▼ <span>${f.after.체력 < falls ? '쓰러져요' : '바닥나요'}</span>`
       : `${arrow(f.change.체력, [3, 12, 20])} <span>${bodyWords[way(f.change.체력, 3)]}</span>`
     drawInfo(box, f)
+    // 휴대폰에는 제목 줄이 없어 의욕이 안 보인다. 의욕이 사이보다 크게 움직이면 그 칸에 의욕을 적는다.
+    const spirit = box.querySelector('[data-cell="mood"]'),
+      loud = phone() && box.dataset.step === 'child' && Math.abs(f.change.열정) / 2 > Math.max(1, Math.abs(f.change.신뢰))
+    spirit.hidden = !loud
+    if (loud) box.querySelector('[data-cell="us"]').hidden = true
+    spirit.dataset.way = will
+    spirit.querySelector('b').textContent = arrow(f.change.열정)
     const cash = box.querySelector('[data-cell="cash"]')
     cash.dataset.way = f.net < 0 ? 'down' : 'up'
     // 화살표를 붙이면 '모자란 돈이 줄었다'로도 읽힌다. 남는지 모자라는지 말로 적는다.
@@ -910,6 +925,12 @@ const { seasonView, seasonSheet } = (() => {
     row.querySelector('.sn-aim').innerHTML = look.clear
       ? `<span>이대로 가면 </span>원서 쓸 때 <b>${rungs[look.now][0]}쯤</b>`
       : '원서 쓸 때 <b>노란 칸까지 갈 수 있어요</b>'
+    // 정보가 모자라면 냉장고 배치표처럼 등수를 숨긴다.
+    if (!look.clear) {
+      rank.dataset.way = ''
+      rank.innerHTML = '<span>정보가 모자라 </span>등수는 아직 몰라요'
+      return
+    }
     rank.dataset.way = way(look.rank - look.then, 1)
     rank.innerHTML =
       `<span>또래 </span>${crowd}명 중 ` +
@@ -952,7 +973,7 @@ const { seasonView, seasonSheet } = (() => {
       fact = v.facts[i] || {},
       wishWord = cardWords[stage(s)][Math.floor(s.turn / 3) % cardWords[stage(s)].length],
       kind = slotOf(),
-      was = repeats() && v.o.now[kind] === c.key && !c.only,
+      was = repeats() && v.o.now[kind] === c.key && !c.only && !(kind === 'dir' && lastOnce()),
       late = kind === 'role' && !passed() && c.since > 5,
       helps = eases(kind, c.key)
     if (c.only) return onceHtml(c, fact, i)
@@ -1253,7 +1274,7 @@ const { seasonView, seasonSheet } = (() => {
     return nay ? `<em class="sn-pang">${pangs(now)[0]}</em>${small}` : small
   }
   const sameKnob = () =>
-    repeats() ? knob('sn-side sn-same', 'same', '', `<span>지난${pastSeason()}처럼</span>${lastTime()}`) : ''
+    repeats() ? knob('sn-side sn-same', 'same', '', `<span>${lastOnce() ? '한정 카드만 빼고' : `지난${pastSeason()}처럼`}</span>${lastTime()}`) : ''
   function drawActs() {
     const ready = v.day >= 0 || (v.step === 'child' ? !!v.dir : !v.dir || !!v.role)
     let side = ''
@@ -1301,6 +1322,8 @@ const { seasonView, seasonSheet } = (() => {
     refresh()
     if (!v.sheet) centerCard()
     showWeek()
+    // 저녁 칸은 그림이 놓이면서 조금 더 자란다. 다 자란 뒤에 안내 줄까지 보이게 한 번 더 맞춘다.
+    setTimeout(() => v.root?.isConnected && v.day < 0 && showWeek(), 380)
   }
   function goStep(step) {
     v.step = step
@@ -1374,6 +1397,11 @@ const { seasonView, seasonSheet } = (() => {
     if (r.mine) return `<p class="sn-word sn-told" data-won="1"><small>내가 바꾼 저녁</small>${r.mine}</p>`
     return `<p class="sn-word">${reviewLine(r)}</p>`
   }
+  // 고3 겨울처럼 방향을 정하지 않고 지나온 계절이 있으면 석 달이 아니라 그만큼 긴 이야기다.
+  const pastTitle = () => {
+    const gap = s.turn - (s.since?.turn ?? s.turn - 3)
+    return gap > 3 && count[gap] ? `지난 ${count[gap]} 달` : '지난' + pastSeason()
+  }
   function reportHtml(r) {
     const [sub, grown] = r.best
     const mood = r.피로 >= 6 ? 'sleepy' : r.신뢰 < -2 ? 'sulky' : 'home'
@@ -1393,7 +1421,7 @@ const { seasonView, seasonSheet } = (() => {
     const fit = r.fit && `<span><small>새로 알았다</small><b>${r.fit.text}</b></span>`
     const why = whyNow()
     return `<div class="sn-past" data-sn="next" data-key="">
-      <h1>지난${pastSeason()}, 우리 집</h1>
+      <h1>${pastTitle()}, 우리 집</h1>
       ${why ? `<p class="sn-why">${why}</p>` : ''}
       <ul class="sn-tiles">
         ${

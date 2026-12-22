@@ -6079,7 +6079,7 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
   }
   const roads = new Map()
   const milestones = [
-    [46, '중학교', '중학교 배정', '#8fd0a8'],
+    [46, '중학교 배정', '중학교 배정', '#8fd0a8'],
     [55, '첫 시험', '첫 중간고사', '#ffd35c'],
     [81, '고입', '고등학교 원서', '#7fb6f2'],
     [114, '수시', '수시 원서', '#ff9db0'],
@@ -6250,7 +6250,7 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
       }
       if (narrow) continue
       // 이름은 깃발 위 하늘에 적는다. 다음 고비가 먼저 자리를 잡고, 겹치는 이름은 적지 않는다.
-      const text = goal === v.next ? `${name}${t > o.turn ? `까지 ${t - o.turn}달` : ' 이번 달'}` : name
+      const text = goal === v.next ? `${name}${t > o.turn ? `까지 ${t - o.turn}달` : ' 이번 달'}` : name.replace(' 배정', '')
       g.font = `${goal === v.next ? 700 : 400} ${Math.round(12 * dpr)}px Gal, sans-serif`
       const w = g.measureText(text).width,
         ahead = t % 12 === 6 || (goal === v.next && x > v.right - w),

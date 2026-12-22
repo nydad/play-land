@@ -1374,9 +1374,9 @@ function mockView(item = s.queue[0]) {
       K.small(
         ['시험이 쉬웠대요.', '시험은 평소만큼 어려웠대요.', '시험이 어려웠대요.'][t.type] +
           (last
-            ? again && first
-              ? ' 화살표는 작년 수능과 비교한 거예요.'
-              : ' 화살표는 지난번과 비교한 거예요.'
+            ? (/[▲▼]/.test(tiles) ? ' 화살표는 ' : ' 등급은 ') +
+              (again && first ? '작년 수능' : '지난번') +
+              (/[▲▼]/.test(tiles) ? '과 비교한 거예요.' : '과 같아요.')
             : '') +
           (first && !again && item.said?.say !== options[2].say
             ? ''
@@ -1923,7 +1923,7 @@ function applicationDesk(regular) {
     const gist = (v) =>
       v.floor === false
         ? '수능 최저를 아직 못 맞춰요. '
-        : K.gapLine(v).replace('작년 합격 점수와', '작년과').replace('작년 합격 점수', '작년') + '. '
+        : K.gapLine(v).replace('작년 합격 점수와', '작년 합격선과').replace('작년 합격 점수', '작년 합격선') + '. '
     const where = (v) => (v.near ? '집에서 다녀요.' : '집에서 못 다녀요.')
     const mateLine = !mine
       ? ''

@@ -402,6 +402,12 @@ function issueMonth(s) {
     }
     item.week = [0, 1, 2, 3].reduce((a, b) => (score(b) > score(a) ? b : a))
   }
+  // 어학연수를 간 앞 두 주에는 아이가 집에 없다. 아이가 나오는 이야기는 돌아온 뒤로 미룬다.
+  if (s.holiday?.kind === 3 && s.holiday.turn === s.turn) {
+    const on = (w) => s.queue.filter((q) => q.week === w).length
+    for (const q of s.queue)
+      if (q.kind === 'story' && q.week < 2 && !adultsOnly.has(castOf(s, storyOf(q.id)))) q.week = on(3) < on(2) ? 3 : 2
+  }
   const stops = s.queue.filter((q) => q.kind !== 'season').map((q) => q.week)
   if (stops.length) s.lastStop = s.turn * 4 + Math.max(...stops)
   if (s.queue.some((q) => q.kind === 'story')) s.lastStory = s.turn
@@ -883,6 +889,7 @@ function choose(s, item, i, his = false) {
     !!e.photo,
   )
   if (e.photo) Object.assign(entry, { who: r.who || castOf(s, e), face: r.face || p.face || e.face || '' })
+  if (typeof onceTold === 'function') onceTold(s, e, view.title, then)
   const at = s.queue.indexOf(item)
   if (at >= 0) s.queue.splice(at, 1)
   const mini = slipped ? p.risk.mini : p.mini
@@ -913,7 +920,7 @@ function choose(s, item, i, his = false) {
 function findCrisis(s) {
   if (typeof crises === 'undefined') return null
   // 첫 두 달은 이 집을 알아 가는 때다. 겪지도 않은 일을 겪은 사람 취급하지 않는다.
-  if (s.turn < START + 2 || atCamp(s)) return null
+  if (s.turn < START + 2 || awayNow(s)) return null
   // 수능을 앞둔 몇 주에는 다른 고비가 끼어들지 않는다.
   if (year(s) >= 9 && !s.sat && (monthInSchool(s) === 8 || (monthInSchool(s) === 7 && s.week > 1)))
     return null

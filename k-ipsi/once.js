@@ -397,8 +397,14 @@ function settleOnce(s, key) {
   const moved = applyEffects(s, [c.fx, c.price && '현금-' + c.price].filter(Boolean).join(' '))
   const id = typeof c.back === 'function' ? c.back(s) : c.back
   queueKey(s, id, c.after || 2, { title: '이번 ' + seasons[seasonOf(s)] + '에만', say: c.name, turn: s.turn })
-  note(s, '이번 ' + seasons[seasonOf(s)] + '에만', tell(s, c.line), c.place || 'gym', true)
+  note(s, c.name, tell(s, c.line), c.place || 'gym', true).once = id
   return { card: c, moved }
+}
+
+// 뒷이야기까지 겪고 나면 앨범 사진에는 계획이 아니라 그날 있었던 일을 적는다.
+function onceTold(s, e, title, then) {
+  const photo = s.album.find((n) => n.once === e.id)
+  if (photo) Object.assign(photo, { title, body: then, once: '' })
 }
 
 // ── 아이가 거는 조건 ───────────────────────────────────

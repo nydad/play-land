@@ -2304,6 +2304,10 @@ dialog:has(.sn-none) {
   }
 }
 @media (min-width: 811px) and (max-height: 703px) {
+  /* 약속은 냉장고에도 붙어 있다. 낮은 화면에서는 단추에 반쯤 가리느니 적지 않는다. */
+  .sn-vow {
+    display: none;
+  }
   .sn-hand {
     min-height: 214px;
     padding-bottom: 8px;

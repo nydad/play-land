@@ -115,7 +115,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     like: ['{아이} 마음이 먼저라서', '{아이} 말을 들어주려고', '{아이}한테 맞춰 주려고'],
     easy: ['쉬엄쉬엄 가려고', '서두를 일이 아니라서', '마음 편한 게 먼저라서'],
     save: ['한 푼이라도 아끼려고', '돈 안 드는 쪽으로', '나중에 돈 들 일을 생각해서'],
-    heart: ['오늘은 마음이 그래서', '오늘은 이러고 싶어서', '왠지 이게 좋아서'],
+    heart: ['왠지 마음이 그래서', '지금은 이러고 싶어서', '왠지 이게 좋아서'],
   }
   const markWords = {
     나서기: ['이럴 때는 내가 나서야 해서', '보고만 있을 수 없어서', '내가 해야 할 일이라서'],
@@ -251,7 +251,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
   const vague = new Set(['신뢰', '부부', '스트레스', '좋아함']),
     aside = new Set(['부부', '배우자', '다른신뢰', '친구', '체력', '예민']),
     silent = new Set(['버릇', '기분', '방식', '약속'])
-  function topCause(s, best, rows, key) {
+  function topCause(s, best, rows, key, topic) {
     const rest = rows.filter((r) => r !== best),
       cats = new Set(rows.flatMap((r) => Object.keys(r.put)))
     const causes = []
@@ -262,6 +262,8 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       // 덤으로 붙은 것을 까닭으로 대면 엉뚱하게 들린다. 아이 얘기를 다 들어 준 날에 부부 사이 때문이라고 하지 않는다.
       if (aside.has(cat) && (best.p.chips?.[0]?.key !== cat || mine < Math.max(...Object.keys(best.put).filter((k) => !silent.has(k)).map((k) => best.put[k])))) continue
       if (cat === '싫어함' && mark) continue
+      // 부부 사이는 부부 이야기에서만 까닭이 된다.
+      if (['부부', '배우자'].includes(cat) && topic && topic !== '부부') continue
       // 돈 얘기는 돈을 아끼는 보기에만 한다.
       if (cat === '현금' && ['묻기', '맡기기', '웃기', '함께', '나서기', '쉬게'].includes(mark)) continue
       const
@@ -277,7 +279,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     let at = roll(s, 'mind/cause/' + key) * sum(near.map((c) => c[1]))
     return (near.find((c) => (at -= c[1]) <= 0) || near[0])[0]
   }
-  function chooseFrom(s, picks, asked, key) {
+  function chooseFrom(s, picks, asked, key, topic) {
     const way = wayNow(s, asked, key),
       t = troubleOf(s),
       open = picks.filter((p) => !p.why)
@@ -291,12 +293,12 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     if (s.현금 < 0 && free.length) rows = free
     const best = rows.reduce((a, b) => (b.total > a.total ? b : a)),
       all = open.map((p) => rows.find((r) => r.p === p) || weigh(s, p, way, t, key))
-    const cause = rows.length < 2 ? '현금' : topCause(s, best, all, key),
+    const cause = rows.length < 2 ? '현금' : topCause(s, best, all, key, topic),
       cheap = !best.cost && all.some((r) => r.cost)
     return { p: best.p, why: reasonFor(s, key, cause, { t, way, asked: asked || way, mark: best.p.mark, free: cheap, chips: best.p.chips }) }
   }
   function autoPick(s, v, asked) {
-    const { p, why } = chooseFrom(s, v.picks, asked, v.id + '/' + (s.count?.[v.id] || 0))
+    const { p, why } = chooseFrom(s, v.picks, asked, v.id + '/' + (s.count?.[v.id] || 0), v.topic)
     return { i: p.i, why }
   }
 

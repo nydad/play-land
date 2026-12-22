@@ -439,7 +439,7 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
 
   const daySay = {
     evening: {
-      good: ['“이참에 {과목} 하는 날도 만들까?”', '잘된 김에 {과목} 하는 저녁을 하루 늘린다', '“{과목} 하는 날만 하루 늘리면 되겠다”'],
+      good: ['“이참에 {과목} 하는 저녁을 하루 늘릴까?”', '잘된 김에 {과목} 하는 저녁을 하루 늘린다', '“{과목} 하는 날만 하루 늘리면 되겠다”'],
       bad: ['{과목} 하는 저녁을 하루 늘린다', '“{과목} 하는 저녁을 늘려 보자”', '저녁 시간표를 펴고 {과목}을/를 넣는다'],
     },
     hear: {
@@ -771,7 +771,7 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
         key: 'sleep',
         fx: '피로-8',
         hint: worn
-          ? '지금 푹 자면 훨씬 덜 틀려요.'
+          ? '지금 푹 자면 졸다가 틀리는 게 줄어요.'
           : s.피로 >= 44
             ? '졸다가 틀리는 게 줄어요.'
             : '별로 안 지쳐서 점수는 비슷해요.',
@@ -808,7 +808,7 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
     s.eve = { turn: s.turn, pick: key, ...(p.add && { sub: p.sub, add: p.add }), ...(back && { back }), plus }
     const tip = {
       study: `내일 ${x.과목}은/는 ${p.add}점쯤 더 나와요.`,
-      sleep: tired >= 56 ? '푹 자서 내일은 훨씬 덜 틀려요.' : tired >= 44 ? '내일은 졸다가 틀리는 게 줄어요.' : '',
+      sleep: tired >= 44 ? '푹 자서 내일은 졸다가 틀리는 게 줄어요.' : '',
     }[key]
     // 문이 열리고 아이가 나온 밤에는 닫힌 방문을 그리지 않는다.
     const met = key === 'fruit' && /냉장고 앞|들고 나온|반씩/.test(then),

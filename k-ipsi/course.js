@@ -582,7 +582,7 @@ function forecast(s, choice = {}, weeks = 12) {
   // 이번에 새로 넣어 보는 한정 카드의 값도 석 달 안에 나갈 돈이다.
   const only = z.once !== s.once && typeof onceNow === 'function' ? onceNow(z)?.price || 0 : 0
   const due = [...Array(months).keys()].map((i) => yearlyBills[month({ turn: s.turn + i })]).filter(Boolean)
-  if (only) due.push(['이번 계절 카드값', only])
+  if (only) due.push(['한정 카드', only])
   const bills = sum(due.map(([, n]) => n))
   // 명절과 보험료처럼 그동안 나갈 돈까지 넣어 다달이 얼마가 남는지 말한다.
   const net = Math.round(money.net - bills / months)
@@ -592,7 +592,9 @@ function forecast(s, choice = {}, weeks = 12) {
   const lessons = lessonCount(z.board),
     ok = comfort(s),
     leak = learningPower(z) < 0.7
-  // 급한 것부터 적는다. 화면에는 앞의 둘만 보인다.
+  // 급한 것부터 적는다. 화면에는 앞의 둘만 보인다. 아이가 쓰러지는 일은 돈보다 먼저다.
+  if (z.피로 >= 72) warns.push('이대로면 아이가 코피를 쏟거나 쓰러질 수 있어요.')
+  if (z.스트레스 >= 65) warns.push('아이 스트레스가 너무 심해요. 학원을 빠지거나 문을 잠글 수 있어요.')
   if (lessons > ok + 1)
     warns.push(
       leak
@@ -611,11 +613,9 @@ function forecast(s, choice = {}, weeks = 12) {
         ? Math.max(1, Math.ceil(s.현금 / -net)) + '달이면 통장이 비어요.'
         : '석 달 안에 통장이 마이너스가 돼요.',
     )
-  if (z.피로 >= 72) warns.push('이대로면 아이가 코피를 쏟거나 쓰러질 수 있어요.')
-  else if (leak && lessons <= ok + 1)
+  if (z.피로 < 72 && leak && lessons <= ok + 1)
     warns.push(z.피로 >= 50 ? '너무 지쳐서 배워도 절반은 흘려들어요.' : '아이 마음이 딴 데 가 있어서 배워도 절반은 흘려들어요.')
-  else if (z.피로 >= 62) warns.push('아이가 많이 지쳐요. 시험 기간이 겹치면 탈이 나요.')
-  if (z.스트레스 >= 65) warns.push('아이 스트레스가 너무 심해요. 학원을 빠지거나 문을 잠글 수 있어요.')
+  else if (z.피로 >= 62 && z.피로 < 72) warns.push('아이가 많이 지쳐요. 시험 기간이 겹치면 탈이 나요.')
   if (z.체력 < 38) warns.push(z.체력 < 27 ? '내가 먼저 쓰러지겠어요.' : '내 체력이 바닥나요. 나도 하루는 쉬어야 해요.')
   if (![2, 3].includes(s.repeatMode) && z.board.filter((k) => /^(self|online)/.test(k)).length > 4)
     warns.push('혼자 공부하는 저녁이 너무 많아요. 금방 지루해져요.')
@@ -1530,7 +1530,7 @@ function changeBoard(s, ops) {
         .sort((a, b) => easy.indexOf(splitSlot(s.board[a])[0]) - easy.indexOf(splitSlot(s.board[b])[0]))
       if (days.length && !slotReason(s, key, days[0])) {
         const free = days[0],
-          day = on == null || slotReason(s, key, +on) ? free : +on,
+          day = on == null || s.board[+on] === key || slotReason(s, key, +on) ? free : +on,
           was = s.board[day]
         // 그날 하던 것이 제일 비우기 쉬운 저녁이면 그 자리에 바로 넣고, 아니면 자리를 맞바꾼다.
         const move = day !== free && easy.indexOf(splitSlot(was)[0]) > easy.indexOf(splitSlot(s.board[free])[0])
@@ -1834,21 +1834,31 @@ function lookBack(s) {
 // 석 달 동안 변한 것을 통째로 그 저녁 탓으로 돌리면, 놀게 해서 지쳤다는 엉뚱한 말이 된다.
 function swapsOf(s, plan, mine) {
   const end = forecast(s, { board: s.board })
+  // 견줄 것은 화면에 놓여 있던 저녁(was)이다. 다니던 시간표를 이어 가는 계절에는 새로 짠 추천과 다르다.
   return (mine || [])
-    .filter(({ day, key }) => s.board[day] === key && plan[day] && plan[day] !== key)
-    .map(({ day, key }) => {
-      const board = s.board.map((k, d) => (d === day ? plan[day] : k)),
+    .map((m) => ({ ...m, was: m.was || plan[m.day] }))
+    .filter(({ day, key, was }) => s.board[day] === key && was && was !== key)
+    .map(({ day, key, was }) => {
+      const board = s.board.map((k, d) => (d === day ? was : k)),
         rest = forecast(s, { board }),
-        subs = [...new Set([key, plan[day]].filter((k) => !k.startsWith('hobby')).map(slotSubject))]
+        subs = [...new Set([key, was].filter((k) => !k.startsWith('hobby')).map(slotSubject))]
       const by = { 피로: end.after.피로 - rest.after.피로, 스트레스: end.after.스트레스 - rest.after.스트레스 }
       for (const i of subs) if (i != null) by[skills[i]] = round(end.growth[i] - rest.growth[i])
-      return { day, key, was: plan[day], by }
+      return { day, key, was, by }
     })
 }
 // 여럿을 바꿨으면 가장 크게 달라진 저녁 하나만 말한다. 달라진 것이 작으면 아무 말도 하지 않는다.
 function myEvening(s) {
-  const words = (k, n) => {
-    const up = s[k] - s.since[k] >= 0
+  const than = '그대로 뒀을 때보다 '
+  // unit: 점수에만 붙는 ‘점’. 그대로 뒀으면 거꾸로 움직였을 때는 더, 덜이 아니라 견준 말로 적는다.
+  const words = (k, n, unit) => {
+    const move = s[k] - s.since[k],
+      up = move >= 0,
+      size = Math.round(Math.abs(n)) + unit + '쯤 '
+    if (up !== move - n >= 0) return than + size + (n > 0 ? '높다' : '낮다')
+    return size + side(k, n, up)
+  }
+  const side = (k, n, up) => {
     if (!skills.includes(k)) return n > 0 ? (up ? '더 쌓였다' : '덜 풀렸다') : up ? '덜 쌓였다' : '더 풀렸다'
     return n > 0 ? (up ? '더 올랐다' : '덜 떨어졌다') : up ? '덜 올랐다' : '더 떨어졌다'
   }
@@ -1860,7 +1870,7 @@ function myEvening(s) {
           const skill = skills.includes(k),
             size = Math.round(Math.abs(n)),
             name = skill ? subjectName(skills.indexOf(k)) + ' 점수' : { 피로: '피곤함', 스트레스: '스트레스' }[k]
-          return { good: skill ? n > 0 : n < 0, big: skill ? size : size / 3, name, text: `${size}${skill ? '점' : ''}쯤 ${words(k, n)}` }
+          return { good: skill ? n > 0 : n < 0, big: skill ? size : size / 3, name, text: words(k, n, skill ? '점' : '') }
         })
         .filter((r) => r.big >= 1)
         .sort((a, b) => b.big - a.big)
@@ -1871,7 +1881,7 @@ function myEvening(s) {
         did = key === 'rest' ? '쉬게 했더니' : fixParticles(slotName(s, key) + '을/를 넣었더니')
       const text =
         `${weekdays[day]}요일에 ${slotName(s, was)} 대신 ${did} ${first.name}${particle(first.name, '이/가')} ${first.text}.` +
-        (other ? ` ${other.name}${particle(other.name, '은/는')} ${other.text}.` : '')
+        (other ? ` ${other.name}${particle(other.name, '은/는')} ${first.text.startsWith(than) ? other.text.replace(than, '') : other.text}.` : '')
       return { n: first.big, text }
     })
     .filter(Boolean)

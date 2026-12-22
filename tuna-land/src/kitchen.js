@@ -25,18 +25,18 @@ const _p = new THREE.Vector3();
 
 // ───────────── 덮밥 강화 단계 ─────────────
 // 덮밥 강화 Lv L의 값(순수 함수, ECON.core.don에서만 셈한다. L 0은 config.js의 ECON.pot·counter와 같다).
-//   simmer: 한 그릇 짓는 초(simmer × simmerMul^L, simmerMin 아래로는 안 내려간다. 큰 가마솥은 Pot.speed로 또 나눈다)
-//   tray: 솥 받침 구이 칸, shelf: 솥 선반 덮밥 칸(big: 4단계 큰 가마솥이면 그 위에 bigpotShelf칸 더), counter: 창구 덮밥 칸
+//   simmer: 한 그릇 짓는 초(simmer × simmerMul^L, simmerMin 아래로는 안 내려간다.)
+//   tray: 솥 받침 구이 칸, shelf: 솥 선반 덮밥 칸, counter: 창구 덮밥 칸
 //   diner: 보통 손님이 덮밥 한 그릇을 더 사는 확률(창구에 dinerKeep그릇 넘게 있을 때만), gourmetMax: 줄에 함께 설 수 있는 미식가 수
 //   cols: 솥 선반의 사발 탑 줄 수(Lv.2·4에 한 줄씩: art/kitchen.js potShelf)
-export function donStats(L, big = false) {
+export function donStats(L) {
   const D = ECON.core.don;
   const lv = Math.max(0, Math.floor(Number(L)) || 0);
   return {
     lv,
     simmer: Math.max(D.simmerMin, D.simmer * D.simmerMul ** lv),
     tray: Math.min(D.trayMax, D.tray + D.trayPerLv * lv),
-    shelf: Math.min(D.shelfMax, D.shelf + D.shelfPerLv * lv) + (big ? D.bigpotShelf : 0),
+    shelf: Math.min(D.shelfMax, D.shelf + D.shelfPerLv * lv),
     counter: Math.min(D.counterMax, D.counter + D.counterPerLv * lv),
     diner: Math.min(D.dinerMax, D.dinerChance + D.dinerPerLv * lv),
     gourmetMax: D.gourmetMaxBase + Math.floor(lv / 2),
@@ -152,7 +152,8 @@ export class Grill {
     this.grate = new Stack(game, seat(md.anchors.grate), layouts.grid(2, 1, 0.9, 0, STEAK_H, 0.15, 0, 0.012), ECON.gui.steaks);
     this.out = new Stack(game, seat(md.anchors.out), layouts.grid(2, 1, 0.9, 0, DISH_H, 0.06, 0, 0.012), ECON.grill.outCap);
     // 바닥 칸: 넣는 곳은 흰 테, 꺼내는 곳은 금빛 테
-    this.decals = [game.zoneDecal(G.in, DECAL.in, animate), game.zoneDecal(G.out, DECAL.out, animate)];
+    game.zoneDecal(G.in, DECAL.in, animate);
+    game.zoneDecal(G.out, DECAL.out, animate);
     this.sink = {
       kind: 'steak',
       zone: ZONES.grillIn,
@@ -164,8 +165,7 @@ export class Grill {
       canAccept: (k) => k === 'steak' && !this.in.full,
       push: (m) => this.in.add(m, { dur: 0.3, arc: 0.8 }),
     };
-    // 4단계 문부터 구이 깃발이 선다(game.foodFlags: 구이는 모둠 재료)
-    this.source = { kind: 'gui', zone: ZONES.grillOut, stack: this.out, stand: G.outStand, flag: 'gui' };
+    this.source = { kind: 'gui', zone: ZONES.grillOut, stack: this.out, stand: G.outStand };
     game.sinks.push(this.sink);
     game.sources.push(this.source);
     // 요리사를 고용하기 전에는 그릴 뒤 발판을 밟고 있어야 굽는다(그물 윈치와 같은 손맛)
@@ -174,8 +174,6 @@ export class Grill {
     this.btn.position.set(G.spot.x, DECK_Y, G.spot.z);
     game.scene.add(this.btn);
     this.cookHired = false;
-    // 4단계 모둠 접시대의 쌍화덕이면 2배 빨리(굽는 시간을 이것으로 나눈다)
-    this.speed = 1;
     // 요리사가 제자리에 섰나(걸어 들어오는 동안에는 굽지 않는다)
     this.cookReady = false;
     this.pressed = false;
@@ -190,28 +188,6 @@ export class Grill {
       game.popIn(this.root);
       game.popIn(this.btn);
     }
-  }
-
-  // 4단계 '쌍화덕'(제자리 업그레이드): 같은 자리에 화덕 둘·석쇠 둘·돌 굴뚝 모형으로 갈아 끼우고 mult배 빨리 굽는다.
-  // 받침·석쇠·선반에 있던 것은 새 모형의 같은 자리로 옮긴다(불러온 판은 바로)
-  setTwin(mult, animate) {
-    if (this.twin) return;
-    this.twin = true;
-    this.speed = mult;
-    const g = this.game;
-    const old = this.root;
-    const md = makeGrill({ twin: true });
-    md.root.position.copy(old.position);
-    md.root.rotation.copy(old.rotation);
-    g.scene.add(md.root);
-    old.removeFromParent();
-    this.md = md;
-    this.root = md.root;
-    this.in.reparent(seat(md.anchors.in));
-    this.grate.reparent(seat(md.anchors.grate));
-    this.out.reparent(seat(md.anchors.out));
-    this.md.setHeat(this.heat);
-    if (animate) g.popIn(this.root, 0.5);
   }
 
   // 지금 굽고 있을 수 있나(요리사가 섰거나 플레이어가 발판을 밟았다)
@@ -245,10 +221,8 @@ export class Grill {
       if (this.pressed) p.faceTo(this.root.position.x, this.root.position.z);
     }
     const run = this.running;
-    const party = g.mods.party;
-    const target = party && !party.partyTime?.preparing && !party.partyTime?.live ? ECON.party.stock.grill : this.out.capacity;
     if (this.state === 'idle') {
-      if (run && this.in.count >= ECON.gui.steaks && this.out.count < target) {
+      if (run && this.in.count >= ECON.gui.steaks && !this.out.full) {
         this.gold = false;
         for (let i = 0; i < ECON.gui.steaks; i++) {
           const m = this.in.take();
@@ -261,7 +235,7 @@ export class Grill {
     } else if (run) {
       // 발판에서 내려오면 그대로 멈춘다(석쇠 위 고기는 잃지 않는다)
       this.t += dt;
-      if (this.t >= (this.cookHired ? E.cookTime : E.selfTime) / this.speed) this.serve();
+      if (this.t >= (this.cookHired ? E.cookTime : E.selfTime)) this.serve();
     }
     const cooking = this.state === 'cook';
     // 불씨: 굽는 동안 활활, 멈추면 사그라든다
@@ -273,7 +247,7 @@ export class Grill {
     if (this.pressed && cooking) {
       _p.copy(this.root.position);
       _p.y += 2.4;
-      g.ui.bubble('grill-bar', _p, workBar('gui', (this.t * this.speed) / E.selfTime), 'order work');
+      g.ui.bubble('grill-bar', _p, workBar('gui', this.t / E.selfTime), 'order work');
     }
     if (cooking && run) {
       this.smokeT -= dt;
@@ -329,16 +303,15 @@ export class Pot {
     this.game = game;
     this.kitchen = kitchen;
     const don = kitchen.don;
-    // 선반 사발 탑 줄 수(덮밥 강화 Lv.2·4에 늘어 솥 모형을 갈아 끼운다: rebuild). 4단계 큰 가마솥이면 big
+    // 선반 사발 탑 줄 수(덮밥 강화 Lv.2·4에 늘어 솥 모형을 갈아 끼운다: rebuild).
     this.cols = don.cols;
-    this.big = false;
-    const md = makePot({ cols: this.cols });
+    const md = makePot(this.cols);
     this.md = md;
     this.root = md.root;
     this.root.position.set(P.body.x, DECK_Y, P.body.z);
     game.scene.add(this.root);
     game.obstacles.push({ x: P.body.x, z: P.body.z, r: P.body.r });
-    // 선반 판마다 막는 칸(덮밥 강화로 넓어지고 4단계 큰 가마솥이 두 줄 선반으로 넓힌다: setShelfObstacles)
+    // 선반 판마다 막는 칸(덮밥 강화로 넓어진다: setShelfObstacles)
     this.shelfObs = [];
     this.setShelfObstacles(md.shelf);
     // 구이 받침: 판 둘을 나란히 세 겹(0.5배 자리라 구이 도마가 받침 판에 들어간다). 덮밥 강화로 칸이 늘면 더 높이 쌓인다
@@ -347,7 +320,8 @@ export class Pot {
     this.pan = new Stack(game, md.anchors.pan, layouts.tower(DISH_H * 0.3), ECON.jeon.gui);
     // 덮밥 사발(지름 0.74)은 선반 탑마다 고르게 쌓는다(md.shelf.layout: 탑 줄 수는 덮밥 강화 단계)
     this.out = new Stack(game, seat(md.anchors.out), md.shelf.layout, don.shelf);
-    this.decals = [game.zoneDecal(P.in, DECAL.in, animate), game.zoneDecal(P.out, DECAL.out, animate)];
+    game.zoneDecal(P.in, DECAL.in, animate);
+    game.zoneDecal(P.out, DECAL.out, animate);
     this.sink = {
       kind: 'gui',
       zone: ZONES.potIn,
@@ -388,9 +362,6 @@ export class Pot {
     this.blubT = 0;
     this.gold = false;
     this.fire = 0.2;
-    // 4단계 '큰 가마솥'을 사면 2배 빨리(짓는 시간을 이것으로 나눈다). 김이 오르는 자리 차례(큰 가마솥은 두 곳을 번갈아)
-    this.speed = 1;
-    this.steamI = 0;
     // 덮밥 강화 말풍선(levelUp: 남은 초와 글), 선반이 넓어질 때 솥이 한 번 튀는 시계
     this.upT = 0;
     this.upText = '';
@@ -432,12 +403,12 @@ export class Pot {
     return true;
   }
 
-  // 솥 모형을 지금 모양(큰 가마솥 · 선반 탑 줄)으로 새로 짓는다. 받침·솥 안·선반에 있던 것은 새 모형의 같은 자리로 날아가고,
+  // 솥 모형을 지금 선반 탑 줄로 새로 짓는다. 받침·솥 안·선반에 있던 것은 새 모형의 같은 자리로 날아가고,
   // 막는 칸도 새 판에 맞춘다. 장식이라 three의 uuid 난수는 quiet 안에서 쓴다(산 때·불러온 판의 게임 난수 차례를 밀지 않게). 떼어 낸 모형은 버린다
   rebuild() {
     const g = this.game;
     const old = this.root;
-    const md = quiet(() => makePot({ big: this.big, cols: this.cols }));
+    const md = quiet(() => makePot(this.cols));
     md.root.position.copy(old.position);
     md.root.rotation.copy(old.rotation);
     g.scene.add(md.root);
@@ -476,58 +447,15 @@ export class Pot {
     this.upT = POT_UP_T;
   }
 
-  // 지금 한 그릇 짓는 초(덮밥 강화 단계 · 큰 가마솥)
+  // 지금 한 그릇 짓는 초(덮밥 강화 단계)
   simmerTime() {
-    return this.kitchen.don.simmer / this.speed;
-  }
-
-  // 김이 오르는 자리(큰 가마솥은 두 뚜껑을 번갈아)
-  steamAt() {
-    const T = this.md.steamTops;
-    if (!T || T.length < 2) return this.md.steamTop;
-    this.steamI = (this.steamI + 1) % T.length;
-    return T[this.steamI];
-  }
-
-  // 4단계 문(참치 파티): 솥이 쉰다. 뚜껑을 닫고 불을 줄이며, 받는 칸·집는 칸을 걷는다. 남은 구이·덮밥을 돌려준다(부르는 쪽이 옮기거나 판다).
-  // 불러온 판은 Kitchen.restore가 칸을 다시 채우므로 다시 불러 그것도 돌려준다
-  retire() {
-    const g = this.game;
-    if (!this.retired) {
-      this.retired = true;
-      for (const o of [this.sink, this.back]) {
-        const i = g.sinks.indexOf(o);
-        if (i >= 0) g.sinks.splice(i, 1);
-        // 옛 일판을 쥔 일꾼도 더 넣지 못한다(다른 곳으로 돌린다)
-        o.canAccept = () => false;
-      }
-      const j = g.sources.indexOf(this.source);
-      if (j >= 0) g.sources.splice(j, 1);
-      for (const d of this.decals) d.visible = false;
-      this.state = 'idle';
-    }
-    const out = [];
-    for (const st of [this.in, this.pan, this.out]) {
-      while (st.count) {
-        const m = st.take();
-        m.visible = true;
-        out.push(m);
-      }
-    }
-    return out;
+    return this.kitchen.don.simmer;
   }
 
   update(dt, t) {
     const g = this.game;
     const K = this.kitchen;
     const need = ECON.jeon.gui;
-    if (this.retired) {
-      this.open += (0 - this.open) * Math.min(1, dt * 8);
-      this.md.setLid(this.open, 0);
-      this.fire += (0 - this.fire) * Math.min(1, dt * 4);
-      this.md.setSimmer(this.fire, t);
-      return;
-    }
     // 덮밥 강화 한 단계의 몫을 재는 기록: 선반이 꽉 차 쉰 초(구이는 있다), 받침에 다음 그릇 구이가 밀린 채 짓던 초
     if (this.in.count >= need) {
       if (this.state === 'idle' && this.out.full) K.log.add('block', dt);
@@ -551,7 +479,7 @@ export class Pot {
       if (this.blubT <= 0) {
         this.blubT = ECON.pot.blub;
         g.audio.blub(KITCHEN.pot.body.x, KITCHEN.pot.body.z);
-        this.steamAt().getWorldPosition(_p);
+        this.md.steamTop.getWorldPosition(_p);
         K.puffs.emit(_p, { count: 1, size: 0.16, life: 1.4, up: 1.3, spread: 0.25 });
       }
       if (this.t >= this.simmerTime()) this.serve();
@@ -590,7 +518,7 @@ export class Pot {
     g.scene.add(dish);
     this.out.add(dish, { dur: 0.45, arc: 0.9 });
     g.audio.bell();
-    this.steamAt().getWorldPosition(_p);
+    this.md.steamTop.getWorldPosition(_p);
     this.kitchen.puffs.emit(_p, { count: 4, size: 0.2, life: 1.5, up: 1.5, spread: 0.4 });
     g.stats.potted++;
     this.kitchen.log.add('made', 1);
@@ -640,7 +568,6 @@ export class DinerCounter {
     this.jeonOnce = st.jeongol > 0 || st.gourmets > 0;
     this.shop = new Shop(game, {
       id: C.id,
-      facility: 'diner',
       model: { root: outer, anchor: b.anchor },
       kinds: ['gui', 'jeon'],
       stacks: this.stacks,
@@ -658,8 +585,7 @@ export class DinerCounter {
       // 미식가 수만큼 떼어 두면 단계가 오를수록 구이 손님 줄이 줄어 창구 구이 장사가 멎는다. 빈자리가 있으면 미식가가 그만큼 더 선다
       gourmet: {
         kind: 'jeon',
-        // 4단계 문부터는 솥이 쉬어 미식가가 오지 않는다
-        active: () => game.unlocked.has('pot') && !game.unlocked.has('partygate'),
+        active: () => game.unlocked.has('pot'),
         chance: () => (game.unlocked.has('festival') ? D.gourmetChanceFest : D.gourmetChance),
         max: () => kitchen.don.gourmetMax,
         reserve: DON.gourmetMaxBase,
@@ -677,7 +603,7 @@ export class DinerCounter {
       // 창구에 dinerKeep그릇 넘게 있을 때만(미식가 몫은 늘 남긴다). 값만 내고 팁은 없다(shop.js pay)
       extra: {
         kind: 'jeon',
-        chance: () => (game.unlocked.has('pot') && !game.unlocked.has('partygate') ? kitchen.don.diner : 0),
+        chance: () => (game.unlocked.has('pot') ? kitchen.don.diner : 0),
         keep: () => DON.dinerKeep,
         seen: (had, p) => kitchen.logDiner(had, p),
       },
@@ -853,14 +779,6 @@ export class Kitchen {
     this.stands.potOut = KITCHEN.pot.outStand;
   }
 
-  // 4단계 문: 덮밥 솥이 쉰다(Pot.retire). 솥에 남은 구이·덮밥 물건 목록을 돌려준다(없으면 [])
-  retirePot() {
-    if (!this.pot) return [];
-    this.stands.potIn = null;
-    this.stands.potOut = null;
-    return this.pot.retire();
-  }
-
   // ── 덮밥 강화 ──
   // 단계 lv로 맞춘다(donStats). 선반 탑 줄이 바뀌면(Lv.2·4) 솥 모형을 갈아 끼운다. 단계가 내려가는 일은 없지만(손댄 저장도 mastery.restore가 자른다)
   // 내려가도 칸만 줄고 든 것은 그대로 둔다(꽉 찬 칸은 손님이 사 갈 때까지 더 받지 않는다).
@@ -878,9 +796,9 @@ export class Kitchen {
     return st;
   }
 
-  // 지금 단계·큰 가마솥으로 값을 다시 셈한다(this.don)
+  // 지금 단계로 값을 다시 셈한다(this.don)
   refreshDon() {
-    this.don = donStats(this.donLv, !!(this.pot && this.pot.big));
+    this.don = donStats(this.donLv);
     return this.don;
   }
 
@@ -892,13 +810,10 @@ export class Kitchen {
     return parts.join(' · ');
   }
 
-  // 저장 접기 상한(지금 판의 칸: 덮밥 강화 단계·큰 가마솥 선반). foldKitchen에 넘긴다
+  // 저장 접기 상한(지금 판의 칸: 덮밥 강화 단계). foldKitchen에 넘긴다
   saveCaps() {
     const P = this.pot;
-    const grillOut = this.grill.out;
-    // 예전 구이 레인 위에 있던 접시도 그릴에서 다시 집는다.
-    const laneReturn = this.game.unlocked.has('partygate') ? 12 : 0;
-    return { potIn: P ? P.in.capacity : 0, potOut: P ? P.out.capacity : 0, counterJeon: this.don.counter, grillOut: grillOut.capacity + laneReturn };
+    return { potIn: P ? P.in.capacity : 0, potOut: P ? P.out.capacity : 0, counterJeon: this.don.counter, grillOut: this.grill.out.capacity };
   }
 
   // 덮밥 손님 기록(DinerCounter extra.seen): 계산하던 보통 손님이 창구에 미식가 몫보다 많은 덮밥을 봤나(had), 그 손님의 확률 p.
@@ -925,10 +840,10 @@ export class Kitchen {
     const w = this.log.window();
     if (!P || !w || !(w.secs > 0)) return null;
     const a = this.don;
-    const b = donStats(this.donLv + 1, P.big);
+    const b = donStats(this.donLv + 1);
     const perMin = (v) => (v / w.secs) * 60;
-    const rateA = (60 * P.speed) / a.simmer;
-    const rateB = (60 * P.speed) / b.simmer;
+    const rateA = 60 / a.simmer;
+    const rateB = 60 / b.simmer;
     const supply = (w.block / w.secs) * rateA + (w.backlog / w.secs) * Math.max(0, rateB - rateA);
     const demand = perMin(w.reg) * Math.max(0, b.diner - a.diner) + perMin(w.unmet);
     return { bowls: Math.max(0, Math.min(supply, demand)) };
@@ -1030,7 +945,7 @@ export class Kitchen {
           kind: 'gui',
           zone: ZONES.potIn,
           stand: KITCHEN.pot.inStand,
-          canAccept: () => !pot.retired && !pot.in.full,
+          canAccept: () => !pot.in.full,
           push: (m) => pot.sink.push(m),
           // 솥 출구가 꽉 차 솥이 멈췄으면(덮밥을 비울 일손이 바로 이 일꾼이다) 든 구이는 창구로 돌린다: 서로 기다리다 멎지 않게
           divert: () => (pot.out.full && pot.state === 'idle' && toCounter.canAccept() ? toCounter : null),

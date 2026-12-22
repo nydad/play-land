@@ -302,8 +302,6 @@ export class NetWinch {
             this.load.add(f);
             this.caught.push(f);
           }
-          // 참치 나라(nation.js)가 netCatch를 받아 참치 떼가 몰릴 때 큰 그물에 참치를 더 담는다.
-          if (g.emit) g.emit('netCatch', this, n, chance);
         }
         break;
       }

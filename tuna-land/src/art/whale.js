@@ -1,5 +1,5 @@
 // 대왕 고래(src/whale.js)의 그림: 고래(정점 색 한 덩어리 + 꼬리 관절 하나), 물기둥(8각 원뿔), 밧줄(인스턴스 마디), 밧줄 발판 고리(인스턴스),
-// 다리 난간 소라 줄(인스턴스), 5단계에서 해금하는 고래 감개(나무 틀과 도는 북)를 그린다.
+// 다리 난간 소라 줄(인스턴스)을 그린다.
 // 그리기 예산에 맞춰 빛·패스·투명 재질을 더하지 않는다: 보통 메시는 정점 색 MeshStandard 하나(숲·소품과 같은 셰이더), 인스턴스 셋(밧줄·고리·소라)은
 // 인스턴스 색 MeshStandard 하나(파티클과 같은 셰이더). 두 재질은 서로 나눠 쓰지 않는다(three가 프레임마다 프로그램을 다시 고른다). 그림자 없음.
 // three는 uuid를 Math.random으로 짓는다: 부르는 쪽(whale.js)이 전부 quiet 안에서 부른다(게임 난수 차례를 밀지 않게)
@@ -117,7 +117,7 @@ function bodyParts(P) {
     const blush = new THREE.SphereGeometry(0.15, 8, 4);
     blush.scale(0.5, 0.62, 1.0);
     blush.translate(p.x, p.y, p.z);
-    parts.push(vcolor(blush, () => [P.blush || BLUSH, 1]));
+    parts.push(vcolor(blush, () => [BLUSH, 1]));
     // 지느러미: 옆구리 아래에서 뒤로 비스듬히
     const fin = new THREE.SphereGeometry(1, 8, 4);
     fin.scale(0.6, 0.08, 0.28);
@@ -200,18 +200,10 @@ function twoTone(build) {
   return { geo, blue, gold };
 }
 
-function paint(t, gold, plain = false) {
+function paint(t, gold) {
   const c = t.geo.attributes.color;
-  c.array.set(plain && t.plainBlue ? (gold ? t.plainGold : t.plainBlue) : gold ? t.gold : t.blue);
+  c.array.set(gold ? t.gold : t.blue);
   c.needsUpdate = true;
-}
-
-// 5단계(참치 나라)부터 잡는 고래는 웃는 입·분홍 볼을 둘레 색으로 덮는다. 같은 꼴에 색 배열만 바꿔 쓴다.
-// 처음 부를 때 한 번 짓는다(3·4단계 판은 짓지 않는다)
-function plainTone(t) {
-  if (t.plainBlue) return;
-  t.plainBlue = mergeVC(bodyParts({ ...BLUE, mouth: BLUE.belly, blush: BLUE.side })).attributes.color.array.slice();
-  t.plainGold = mergeVC(bodyParts({ ...GOLD, mouth: GOLD.belly, blush: GOLD.side })).attributes.color.array.slice();
 }
 
 // 고래 한 마리. root: 머리 가운데(물에 뜬 높이는 부르는 쪽이 정한다), 앞이 +z. tail: 꼬리 관절(rotation.x가 +면 꼬리가 든다)
@@ -236,18 +228,9 @@ export function makeWhale() {
     tail,
     tris: (body.geo.attributes.position.count + tailT.geo.attributes.position.count) / 3,
     setGold(gold) {
-      this.gold = !!gold;
-      paint(body, gold, this.plain);
+      paint(body, gold);
       paint(tailT, gold);
     },
-    // 5단계부터 색 배열을 바꿔 웃는 입과 분홍 볼을 덮는다.
-    setPlain(on) {
-      this.plain = !!on;
-      if (on) plainTone(body);
-      paint(body, this.gold, this.plain);
-    },
-    gold: false,
-    plain: false,
   };
 }
 
@@ -327,42 +310,4 @@ export function makeConches(n) {
   m.castShadow = false;
   m.receiveShadow = false;
   return m;
-}
-
-// 5단계에서 해금하는 고래 감개다. 다리 어귀 북쪽 난간 곁에 나무 틀과 손잡이를 두고 밧줄을 감은 북을 x축으로 돌린다. root는 틀 밑 가운데다.
-export function makeWinch() {
-  const mat = whaleMaterial();
-  const wood = '#c98d5e';
-  const dark = '#8a5638';
-  const parts = [];
-  const box = (w, h, d, x, y, z, col) => {
-    const b = new THREE.BoxGeometry(w, h, d);
-    b.translate(x, y, z);
-    parts.push(vcolor(b, (p, n) => [n.y > 0.5 ? mixHex(col, '#ffffff', 0.12) : col, 1]));
-  };
-  // 받침 판과 양쪽 기둥(위가 둥근 받침), 기둥 사이 가로대
-  box(0.95, 0.1, 0.62, 0, 0.05, 0, dark);
-  for (const x of [-0.36, 0.36]) {
-    box(0.12, 0.72, 0.16, x, 0.46, 0, wood);
-    box(0.16, 0.1, 0.36, x, 0.12, 0, dark);
-  }
-  box(0.84, 0.07, 0.08, 0, 0.2, -0.24, dark);
-  // 손잡이(동쪽): 바깥 팔과 쥐는 막대
-  box(0.05, 0.3, 0.06, 0.47, 0.66, 0.08, dark);
-  box(0.16, 0.06, 0.06, 0.53, 0.53, 0.08, '#e3c27a');
-  const frame = new THREE.Mesh(mergeVC(parts), mat);
-  frame.castShadow = false;
-  frame.receiveShadow = true;
-  // 북: 감은 밧줄 줄무늬(정점 색)
-  const drum = new THREE.CylinderGeometry(0.17, 0.17, 0.6, 10, 6);
-  drum.rotateZ(Math.PI / 2);
-  vcolor(drum, (p) => [Math.abs(p.x) > 0.27 ? dark : Math.floor((p.x + 0.3) * 20) % 2 ? '#e2c48d' : '#cfa86a', 1]);
-  const dm = new THREE.Mesh(mergeVC([drum]), mat);
-  dm.position.set(0, 0.66, 0);
-  dm.castShadow = false;
-  dm.receiveShadow = true;
-  const root = new THREE.Group();
-  root.add(frame);
-  root.add(dm);
-  return { root, drum: dm };
 }

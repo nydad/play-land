@@ -1,14 +1,16 @@
 // 개편: 1단계(꼬치 화로·덮밥 솥·화물 썰매·대왕 참치·추천 띠·마디 공개)와 2단계(부두 시장 → 박람회, 제자리 업그레이드)
-import { UNLOCKS, STAGE2_IDS, STAGE3_IDS, LAST_STEP2, ECON } from '../../src/config.js';
+import { UNLOCKS, STAGE2_IDS, STAGE_PADS, STEPS, LAST_STEP2, ECON } from '../../src/config.js';
 
 export const title = 'X. 1단계 개편과 2단계 부두 시장';
 
 // 2단계 해금(표의 차례대로). 규칙 5부터 줄기마다 늘어서(덮밥 일꾼·회전 초밥, 항구 등) 표에서 읽는다
 const STAGE2 = [...STAGE2_IDS];
-// 3단계부터(박람회 뒤) 해금 수: 박람회 전에는 해금 칩의 전체에 세지 않는다(4·5단계는 그 앞 단계 끝 뒤에)
-const S3N = UNLOCKS.filter((u) => u.step > LAST_STEP2).length;
-// 3단계부터(박람회 뒤) 해금: 1단계 판을 만들 때 뺀다(4·5단계 해금도 함께)
+// 어떤 패드를 산 다음 마디에 뜨는 패드들(마디표에서 읽는다)
+const nextOf = (id) => STEPS[UNLOCKS.find((u) => u.id === id).step];
+// 3단계부터(박람회 뒤) 해금: 1단계 판을 만들 때 뺀다(4단계 해금도 함께)
 const STAGE3 = UNLOCKS.filter((u) => u.step > LAST_STEP2).map((u) => u.id);
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export default async function ({ open, check }) {
   // ───── 1단계 ─────
@@ -34,7 +36,7 @@ export default async function ({ open, check }) {
     });
     check('X: 튜토리얼 뒤 바닥에는 로봇팔 하나만, 로봇팔을 사면 다음 마디 셋(주문 썰매·일꾼·썰매)만 뜬다', rec.first.join() === 'armA' && rec.vis.sort().join() === 'orders,sled,worker1' && rec.step === 2, JSON.stringify(rec));
     check('X: 추천 띠는 바닥에 하나, 계획 화면 추천 칸과 같은 패드(주문 썰매)', rec.tags.length === 1 && rec.tags[0] === 'orders:추천' && rec.st.join() === 'orders', JSON.stringify(rec));
-    check(`X: 축제 전 해금 칩의 전체는 1단계 해금 수(2단계 ${STAGE2.length}개는 축제 뒤에, 3단계부터 ${S3N}개는 박람회 뒤에 단계마다 더한다)`, rec.total === rec.n - STAGE2.length - S3N, JSON.stringify(rec));
+    check(`X: 축제 전 해금 칩의 전체는 1단계 패드 수 ${STAGE_PADS[1]}(2단계 ${STAGE_PADS[2]}개는 축제 뒤에, 3단계 ${STAGE_PADS[3]}개는 박람회 뒤에 더한다. 묶여 오는 해금은 세지 않는다)`, rec.total === STAGE_PADS[1], JSON.stringify(rec));
     // 꼬치 화로: 진열대의 스테이크가 그 자리에서 꼬치가 되고, 일꾼은 하던 대로 스테이크를 나른다
     const sk = await ev(() => {
       const g = window.tunaDock.game;
@@ -234,7 +236,6 @@ export default async function ({ open, check }) {
       r.stillWaiting = O.state === 'waiting' && O.tLeft < r.tLeft;
       return r;
     });
-    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     check(
       'X: 주문 도중 저장하면 다시 열어도 같은 주문이 남은 시간·실은 짐째로 기다린다(새로 고침으로 주문을 넘길 수 없다)',
       before.state === 'waiting' && after.state === 'waiting' && same(after.need, before.need) && same(after.got, before.got) && after.bed === 2 && after.gold === 1 && after.tLeft <= before.tLeft && before.tLeft - after.tLeft < 0.5 && after.cash === before.cash && after.rev === before.rev && after.stillWaiting,
@@ -282,7 +283,7 @@ export default async function ({ open, check }) {
       };
     });
     check('X: 축제 뒤 완성 카드 단추가 2단계로 안내하고, 닫으면 2단계 알림이 뜬다', /2단계/.test(btn) && s1.toast, JSON.stringify({ btn, s1 }));
-    check('X: 축제 뒤 북동쪽 문이 열려 부두 어귀에 부두 시장 패드 하나만 뜨고 추천된다', s1.vis.join() === 'market' && s1.landing && s1.rec === 'market' && s1.total === s1.n - S3N, JSON.stringify(s1));
+    check('X: 축제 뒤 북동쪽 문이 열려 부두 어귀에 부두 시장 패드 하나만 뜨고 추천된다', s1.vis.join() === 'market' && s1.landing && s1.rec === 'market' && s1.total === STAGE_PADS[1] + STAGE_PADS[2], JSON.stringify(s1));
     check('X: 부두 자리의 구경꾼은 시장 동쪽으로 옮기고, 부두 남쪽은 무대 전까지 비워 둔다(부두 패드 값표를 안 가린다)', s1.crowd0 === 0 && s1.moved > 20 && s1.wharf === 0, JSON.stringify(s1));
     const s2 = await ev(() => {
       const g = window.tunaDock.game;
@@ -312,18 +313,56 @@ export default async function ({ open, check }) {
         walk: [g.walkable(9, -6.5, 0.38), g.walkable(20, -6, 0.38), g.walkable(26.9, -6.5, 0.38)],
         path: !!path && path.length > 3,
         spawn: g.tables[0].shop.cfg.spawn[0],
-        prep: g.pads.find((p) => p.def.id === 'prep').def.pad,
-        bowl: g.pads.find((p) => p.def.id === 'bowl').def.pad,
+        early: !!g.kitchen.prep || !!g.kitchen.bowl,
       };
     });
     check('X: 시장을 사면 부두·시장을 걸을 수 있고 본 캠프에서 시장 끝까지 길이 난다', s2.walk.every(Boolean) && s2.path, JSON.stringify(s2));
-    // 규칙 5: 시장 다음 마디에 요리 마당 일손 둘이 함께 뜬다(주방 보조는 서빙 일꾼 자리, 덮밥 일꾼은 요리 마당 패드 자리)
-    check('X: 시장 뒤에는 다음 마디 셋(초밥 바·주방 보조·덮밥 일꾼)만 뜨고, 마당 일손 패드는 마당 곁(지난 패드 자리)이다', s2.vis.sort().join() === 'bowl,prep,sushi' && s2.prep.join() === '-8.9,11' && s2.bowl.join() === '-6.8,8.6' && s2.spawn >= 40, JSON.stringify(s2));
-    check('X: 첫 안내가 있는 설비(부두 시장)로 마디를 끝내도 알림 아랫줄이 새로 뜬 설비 수를 함께 말한다', s2.mtoast[0] === '부두 시장 완료!' && s2.mtoast[1] === '부두를 따라 오른쪽으로 가요 · 새 설비 3개', JSON.stringify(s2.mtoast));
+    const afterMarket = nextOf('market');
+    check(`X: 시장 뒤에는 다음 마디(${afterMarket.join('·')})만 뜨고, 초밥 바에 묶인 마당 일손 둘은 아직 없다`, s2.vis.sort().join() === [...afterMarket].sort().join() && !s2.early && s2.spawn >= 40, JSON.stringify(s2));
+    check('X: 첫 안내가 있는 설비(부두 시장)로 마디를 끝내도 알림 아랫줄이 새로 뜬 설비 수를 함께 말한다', s2.mtoast[0] === '부두 시장 완료!' && s2.mtoast[1] === `부두를 따라 오른쪽으로 가요 · 새 설비 ${afterMarket.length}개`, JSON.stringify(s2.mtoast));
+    // 초밥 바를 사는 순간 주방 보조와 덮밥 일꾼이 마당 곁에서 걸어 나온다
+    const hands = await ev(() => {
+      const T = window.tunaDock;
+      const g = T.game;
+      const K = g.kitchen;
+      const at = (h) => (h ? [h.root.position.x, h.root.position.z] : null);
+      const pad = (id) => g.padById.get(id).def.pad;
+      T.teleport(20, -6);
+      g.unlock('sushi', true);
+      const out = { prep: at(K.prep), bowl: at(K.bowl), prepPad: pad('prep'), bowlPad: pad('bowl'), shown: ['prep', 'bowl'].map((id) => g.padById.get(id).visible) };
+      // 주방 보조: 2번 더미 스테이크를 그릴 입구로(플레이어는 그 자리에 없다). 더미를 미리 채우지 않는다: 레이저가 한 장씩
+      // 놓는 족족 일꾼 2호도 집어 가니, 둘이 번갈아 받아야 둘 다 나른다(한쪽에 늘 먼저 주면
+      // 다른 쪽이 0장이 된다)
+      const w2 = g.helpers.find((h) => h.label === 'worker2') || null;
+      const c0 = g.stats.cooked;
+      let prepGot = 0;
+      let w2Got = 0;
+      let pPrev = K.prep.carry.count;
+      let wPrev = w2 ? w2.carry.count : 0;
+      // 2번 더미 탑 자리(x -3.5~-0.5, z 6.3~8.3): 보조는 처음 걸어 나올 때도 이 안을 지나지 않는다
+      let crossedHeap = false;
+      for (let i = 0; i < 160; i++) {
+        g.simulate(0.25);
+        const pp = K.prep.root.position;
+        if (pp.x > -3.5 && pp.x < -0.5 && pp.z > 6.3 && pp.z < 8.3) crossedHeap = true;
+        const p = K.prep.carry.count;
+        const w = w2 ? w2.carry.count : 0;
+        if (p > pPrev) prepGot += p - pPrev;
+        if (w > wPrev) w2Got += w - wPrev;
+        pPrev = p;
+        wPrev = w;
+      }
+      const ps = K.prep.source.stand;
+      const ws = w2 ? w2.source.stand : [99, 99];
+      return { ...out, crossedHeap, standGap: Math.hypot(ps[0] - ws[0], ps[1] - ws[1]), prepGot, w2Got, w2: !!w2, cooked: g.stats.cooked - c0 };
+    });
+    check('X: 초밥 바를 사면 주방 보조·덮밥 일꾼이 패드 없이 마당 곁(제 자리)에서 같이 나온다', same(hands.prep, hands.prepPad) && same(hands.bowl, hands.bowlPad) && !hands.shown.some(Boolean), JSON.stringify(hands));
+    check('X: 주방 보조: 일꾼이 2번 더미의 스테이크를 그릴에 넣어 플레이어 없이도 구이가 나온다', hands.cooked >= 4, JSON.stringify(hands));
+    check('X: 주방 보조와 일꾼 2호가 2번 더미를 번갈아 받는다(40초 동안 둘 다 8장 넘게 나른다)', hands.w2 && hands.prepGot >= 8 && hands.w2Got >= 8, JSON.stringify(hands));
+    check('X: 주방 보조는 2번 더미 탑을 가로지르지 않고(마당 북쪽 길로 돈다), 일꾼 2호와 다른 자리에 선다', !hands.crossedHeap && hands.standGap >= 0.5, JSON.stringify(hands));
     const s3 = await ev(() => {
       const T = window.tunaDock;
       const g = T.game;
-      g.unlock('sushi', false);
       const M = g.market;
       // 장인 전: 재료를 놓고 도마 발판에 서야 썬다
       for (let i = 0; i < 4; i++) M.sushi.sink.push(g.pools.steak(false));
@@ -333,12 +372,36 @@ export default async function ({ open, check }) {
       T.teleport(27.2, -4.85);
       g.simulate(5);
       const self = M.sushi.made;
-      for (const id of ['harpoon2', 'lineC', 'stage', 'chef', 'worker3', 'tour']) g.unlock(id, false);
+      for (const id of ['stage', 'lineC']) g.unlock(id, false);
+      const skewer = () => g.priceOf({ userData: { kind: 'skewer', gold: false } });
+      const speeds = () => g.arms.map((a) => a.speed);
+      // 초밥 장인에는 양념 꼬치가, 강철 작살에는 쌍집게 로봇팔이 묶여 온다: 사기 앞뒤의 꼬치 값과 로봇팔 빠르기
+      const up = { sk0: skewer(), speed0: speeds() };
+      g.unlock('chef', true);
+      up.sk1 = skewer();
+      up.speedMid = speeds();
+      g.unlock('harpoon2', true);
+      up.speed1 = speeds();
+      up.troughs = g.tables.map((t) => !!(t.trough && t.trough.sauced && t.trough.sauce.visible));
+      up.twin = g.arms.every((a) => a.twin);
+      // 시장 마디의 마지막 설비(관광 썰매): 사는 순간 항구 패드가 뜬다
+      // (박람회는 항구 마디 뒤. 항구 쪽은 맨 아래 '2단계 항구' 구역이 따로 본다)
+      const hl = g.ui.headless;
+      g.ui.headless = false;
+      g.ui.toastQueue.length = 0;
+      g.ui.toastNow = null;
+      g.unlock('tour', true);
+      const text = (q) => (document.querySelector(q) ? document.querySelector(q).textContent : '');
+      up.tourToast = [text('#toast b'), text('#toast span')];
+      g.ui.headless = hl;
+      g.refreshPads(false);
+      up.vis = g.pads.filter((p) => p.visible && !p.done).map((p) => p.def.id);
       for (let i = 0; i < 12; i++) M.sushi.sink.push(g.pools.steak(i % 4 === 0));
       T.teleport(20, -6);
       g.simulate(40);
       const wharf = g.crowd.filter((c) => c.block === 5);
       return {
+        up,
         idle,
         self,
         made: M.sushi.made,
@@ -355,77 +418,11 @@ export default async function ({ open, check }) {
     check('X: 해체쇼 무대를 지으면 부두 남쪽에 구경꾼 일곱이 모인다(강철 작살 패드 앞은 비운다)', s3.wharf === 7 && s3.wharfX < 9.2, JSON.stringify(s3));
     check('X: 초밥 바: 장인 전에는 도마 발판에 서 있을 때만 썬다', s3.idle === 0 && s3.self >= 3, JSON.stringify(s3));
     check('X: 장인·일꾼 3호·3번 손질대가 서고, 초밥 손님이 사 가 돈이 초밥 바 돈다발에 쌓인다', s3.chef && s3.w3 && s3.lines === 3 && s3.sold > 0 && s3.cash > 0 && s3.price >= 50, JSON.stringify(s3));
-    // 제자리 업그레이드: 1단계 설비가 그 자리에서 올라간다(양념 꼬치·주방 보조·쌍집게 로봇팔)
-    const up = await ev((STAGE2) => {
-      const T = window.tunaDock;
-      const g = T.game;
-      const sk0 = g.priceOf({ userData: { kind: 'skewer', gold: false } });
-      const speed0 = g.arms.map((a) => a.speed);
-      g.unlock('sauce', true);
-      g.unlock('twin', true);
-      // 주방 보조가 시장 마디(16까지)의 마지막 설비다(장인·3번 손질대·일꾼 3호·관광 썰매는 위에서 샀다): 사는 순간 항구 패드가 뜬다
-      // (박람회는 항구 마디 뒤. 항구 쪽은 맨 아래 '2단계 항구' 구역이 따로 본다)
-      const hl = g.ui.headless;
-      g.ui.headless = false;
-      g.ui.toastQueue.length = 0;
-      g.ui.toastNow = null;
-      // 규칙 5: 13~16마디의 나머지(덮밥 일꾼 등)를 먼저 조용히 사서, 주방 보조가 시장 마디의 마지막이 되게 한다
-      for (const p of g.pads) if (p.def.step >= 13 && p.def.step <= 16 && p.def.id !== 'prep' && !g.unlocked.has(p.def.id)) g.unlock(p.def.id, false);
-      g.unlock('prep', true);
-      const tb = document.querySelector('#toast b');
-      const ts = document.querySelector('#toast span');
-      const prepToast = [tb ? tb.textContent : '', ts ? ts.textContent : ''];
-      g.ui.headless = hl;
-      const K = g.kitchen;
-      // 주방 보조: 2번 더미 스테이크를 그릴 입구로(플레이어는 그 자리에 없다). 더미를 미리 채우지 않는다: 레이저가 한 장씩
-      // 놓는 족족 일꾼 2호도 집어 가니, 둘이 번갈아 받아야 둘 다 나른다(한쪽에 늘 먼저 주면
-      // 다른 쪽이 0장이 된다)
-      T.teleport(20, -6);
-      const w2 = g.helpers.find((h) => h.label === 'worker2') || null;
-      const c0 = g.stats.cooked;
-      let prepGot = 0;
-      let w2Got = 0;
-      let pPrev = K.prep.carry.count;
-      let wPrev = w2 ? w2.carry.count : 0;
-      // 2번 더미 탑 자리(x -3.5~-0.5, z 6.3~8.3): 보조는 패드에서 처음 걸어 나올 때도 이 안을 지나지 않는다
-      let crossedHeap = false;
-      for (let i = 0; i < 160; i++) {
-        g.simulate(0.25);
-        const pp = K.prep.root.position;
-        if (pp.x > -3.5 && pp.x < -0.5 && pp.z > 6.3 && pp.z < 8.3) crossedHeap = true;
-        const p = K.prep.carry.count;
-        const w = w2 ? w2.carry.count : 0;
-        if (p > pPrev) prepGot += p - pPrev;
-        if (w > wPrev) w2Got += w - wPrev;
-        pPrev = p;
-        wPrev = w;
-      }
-      const ps = K.prep.source.stand;
-      const ws = w2 ? w2.source.stand : [99, 99];
-      return {
-        prepToast,
-        crossedHeap,
-        standGap: Math.hypot(ps[0] - ws[0], ps[1] - ws[1]),
-        prepGot,
-        w2Got,
-        w2: !!w2,
-        sk0,
-        sk1: g.priceOf({ userData: { kind: 'skewer', gold: false } }),
-        troughs: g.tables.map((t) => !!(t.trough && t.trough.sauced && t.trough.sauce.visible)),
-        speed0,
-        speed1: g.arms.map((a) => a.speed),
-        twin: g.arms.every((a) => a.twin),
-        arms: g.arms.length,
-        prep: !!K.prep,
-        cooked: g.stats.cooked - c0,
-      };
-    }, STAGE2);
-    check('X: 양념 꼬치: 두 판매대 화로에 양념 단지가 서고 꼬치 값이 1.5배', up.sk1 === up.sk0 * 1.5 && up.troughs.every(Boolean) && up.troughs.length === 2, JSON.stringify(up));
-    check('X: 쌍집게 로봇팔: 로봇팔 셋이 모두 1.5배 빨라진다', up.twin && up.arms === 3 && up.speed1.every((s, i) => Math.abs(s - up.speed0[i] * 1.5) < 1e-9), JSON.stringify(up));
-    check('X: 주방 보조: 일꾼이 2번 더미의 스테이크를 그릴에 넣어 플레이어 없이도 구이가 나온다', up.prep && up.cooked >= 4, JSON.stringify(up));
-    check('X: 주방 보조와 일꾼 2호가 2번 더미를 번갈아 받는다(40초 동안 둘 다 8장 넘게 나른다)', up.w2 && up.prepGot >= 8 && up.w2Got >= 8, JSON.stringify({ prepGot: up.prepGot, w2Got: up.w2Got, cooked: up.cooked }));
-    check('X: 주방 보조는 2번 더미 탑을 가로지르지 않고(마당 북쪽 길로 돈다), 일꾼 2호와 다른 자리에 선다', !up.crossedHeap && up.standGap >= 0.5, JSON.stringify({ crossedHeap: up.crossedHeap, standGap: up.standGap }));
-    check('X: 시장 마디 마지막 설비를 사는 순간 알림 아랫줄이 다음 설비(항구) 하나가 생겼다고 말한다', up.prepToast[0] === '주방 보조 완료!' && up.prepToast[1] === '다음 설비 1개 · 화살표를 따라가요', JSON.stringify(up.prepToast));
+    // 제자리 업그레이드: 1단계 설비가 그 자리에서 올라간다(양념 꼬치·쌍집게 로봇팔)
+    const { up } = s3;
+    check('X: 양념 꼬치(초밥 장인과 같이 온다): 두 판매대 화로에 양념 단지가 서고 꼬치 값이 1.5배', up.sk1 === up.sk0 * 1.5 && up.troughs.every(Boolean) && up.troughs.length === 2, JSON.stringify(up));
+    check('X: 쌍집게 로봇팔(강철 작살과 같이 온다): 로봇팔 셋이 모두 1.5배 빨라진다', up.twin && up.speed1.length === 3 && same(up.speed0, up.speedMid) && up.speed1.every((s, i) => Math.abs(s - up.speed0[i] * 1.5) < 1e-9), JSON.stringify(up));
+    check('X: 시장 마디 마지막 설비(관광 썰매)를 사는 순간 알림 아랫줄이 새 설비(항구) 하나가 생겼다고 말한다', up.tourToast[0] === '관광 썰매 완료!' && up.tourToast[1] === '관광 썰매가 곧 와요 · 새 설비 1개' && up.vis.join() === 'harbor', JSON.stringify(up));
     const s4 = await ev(() => {
       const T = window.tunaDock;
       const g = T.game;
@@ -459,9 +456,18 @@ export default async function ({ open, check }) {
     check('X: 관광 썰매가 서면 러시가 시작되고(관광객은 썰매에서 내린다) 관광객이 초밥을 산다', s5.state === 'rush' && /몰려와요/.test(s5.chip || '') && s5.spawn < 40 && s5.tourists > 0 && s5.spawnAfter >= 40, JSON.stringify(s5));
     const s6 = await ev((STEP_EXPO) => {
       const g = window.tunaDock.game;
-      // 항구 마디(17~19)를 다 사야 박람회가 뜬다(3단계 해금은 박람회 뒤라 사지 않는다)
-      for (const id of ['harbor', 'packer', 'ship', 'packhand', 'crane']) g.unlock(id, false);
-      // 규칙 5: 19마디의 회전 초밥까지(박람회 말고 전부)
+      // 항구 마디를 다 사야 박람회가 뜬다(3단계 해금은 박람회 뒤라 사지 않는다)
+      g.unlock('harbor', false);
+      g.unlock('ship', false);
+      // 할 일이 따로 없는 설비(회전 초밥)로 마디를 끝내면 아랫줄은 다음 설비 수만 말한다
+      const hl = g.ui.headless;
+      g.ui.headless = false;
+      g.ui.toastQueue.length = 0;
+      g.ui.toastNow = null;
+      g.unlock('belt', true);
+      const text = (q) => (document.querySelector(q) ? document.querySelector(q).textContent : '');
+      const beltToast = [text('#toast b'), text('#toast span')];
+      g.ui.headless = hl;
       for (const p of g.pads) if (p.def.id !== 'expo' && p.def.step < STEP_EXPO && !g.unlocked.has(p.def.id)) g.unlock(p.def.id, false);
       g.refreshPads(false);
       const expo = g.pads.find((p) => p.def.id === 'expo');
@@ -479,8 +485,9 @@ export default async function ({ open, check }) {
       const open = g.padOpen(expo);
       g.addMoney(expo.def.cost);
       g.unlock('expo', true);
-      return { vis, locked, open, toast: g.firsts.has('needs-expo') };
+      return { vis, locked, open, toast: g.firsts.has('needs-expo'), beltToast };
     }, LAST_STEP2);
+    check('X: 할 일이 따로 없는 설비(회전 초밥)로 마디를 끝내면 알림 아랫줄이 다음 설비(크레인) 하나가 생겼다고 말한다', s6.beltToast[0] === '회전 초밥 완료!' && s6.beltToast[1] === '다음 설비 1개 · 화살표를 따라가요', JSON.stringify(s6.beltToast));
     await page.waitForSelector('#finale2:not([hidden])', { timeout: 60000 });
     const card = await ev(() => {
       const el = document.getElementById('finale2');
@@ -554,14 +561,12 @@ export default async function ({ open, check }) {
       g.refreshPads(false);
       const next = g.pads.filter((p) => p.visible && !p.done).map((p) => p.def.id).sort();
       // 부두 위(가운데·서북쪽)는 걷고, 부두 북쪽 끝 너머(바다)는 못 걷는다
-      return { lone, next, walk: [g.walkable(25, -10, 0.38), g.walkable(21, -11.5, 0.38), g.walkable(25, -12.5, 0.38)], zb: g.view.bounds.zHarbor };
+      return { lone, next, packer: !!g.harbor.packer, walk: [g.walkable(25, -10, 0.38), g.walkable(21, -11.5, 0.38), g.walkable(25, -12.5, 0.38)], zb: g.view.bounds.zHarbor };
     });
-    // 18마디는 포장대·수출선·포장 일꾼(캠프 조 승진은 19마디로: 회전 초밥이 늘 포장 일꾼 뒤에 오게)
-    check('X 항구: 일꾼 3호 마디 뒤 항구 패드가 혼자 뜨고, 사면 부두를 걸을 수 있고 포장대·수출선·포장 일꾼 패드가 뜬다', h1.lone.join() === 'harbor' && h1.next.join() === 'packer,packhand,ship' && h1.walk[0] && h1.walk[1] && !h1.walk[2] && h1.zb < -10, JSON.stringify(h1));
+    check('X 항구: 시장 마디 뒤 항구 패드가 혼자 뜨고, 사면 부두를 걸을 수 있고 포장대가 같이 서며 다음 마디(수출선·회전 초밥)가 뜬다', h1.lone.join() === 'harbor' && h1.packer && h1.next.join() === [...nextOf('harbor')].sort().join() && h1.walk[0] && h1.walk[1] && !h1.walk[2] && h1.zb < -10, JSON.stringify(h1));
     const h2 = await ev(() => {
       const T = window.tunaDock;
       const g = T.game;
-      g.unlock('packer', false);
       g.unlock('ship', false);
       const H = g.harbor;
       const P = H.packer;
@@ -596,7 +601,6 @@ export default async function ({ open, check }) {
     const h3 = await ev(() => {
       const T = window.tunaDock;
       const g = T.game;
-      g.unlock('packhand', false);
       g.unlock('crane', false);
       const H = g.harbor;
       const P = H.packer;

@@ -7,7 +7,8 @@ import { paint, merge, lathe, smoothProfile, fluff, sphere, capsule, torus, at }
 import { sendPrefix, inView, boundsOf } from '../fx.js';
 
 export const PART = { body: 0, head: 1, armL: 2, armR: 3, legL: 4, legR: 5, foreL: 6, foreR: 7 };
-export const SLOT = { fixed: 0, coat: 1, hat: 2, pants: 3, skin: 4 };
+// blink: 눈꺼풀이 감기는 것(눈·눈 반짝임), smile: 환호할 때 크게 벌어지는 입
+export const SLOT = { fixed: 0, coat: 1, hat: 2, pants: 3, skin: 4, blink: 5, smile: 6 };
 
 // 관절 위치(모델 공간: 발바닥 0, 모자 꼭대기 ≈ 0.94, 방울 끝 ≈ 1.02)
 // 비율: 머리(모자 포함)가 키의 1/3, 어깨 너비가 머리의 1.7배, 코트 아래로 다리와 부츠가 보인다.
@@ -21,6 +22,8 @@ export const HIP_Y = 0.3;
 export const NECK_Y = 0.655;
 const HEAD_Y = 0.778;
 const HEAD_R = 0.132;
+const EYE_Y = HEAD_Y - 0.002;
+const MOUTH_Y = HEAD_Y - 0.05;
 // 자세 셰이더와 게임 쪽 받침 위치가 같이 쓰는 값
 const HOLD_UPPER = 0.5; // 품에 안을 때 위팔을 앞으로 내미는 각
 const HOLD_BEND = 0.36; // 그때 팔꿈치 굽힘
@@ -190,29 +193,33 @@ export function buildSurvivor(variant = 'beanie', detail = 1, headDetail = detai
     // 턱 밑은 칼라 그늘, 이마는 모자 그늘
     shade: (p) => (0.8 + 0.2 * sm(p.y, HEAD_Y - 0.125, HEAD_Y - 0.03)) * (0.9 + 0.1 * (1 - sm(p.y, HEAD_Y + 0.005, HEAD_Y + 0.05))),
   });
-  // 얼굴: 눈, 눈 반짝임, 볼, 코, 입
+  // 얼굴: 크고 까만 눈과 반짝임 둘, 볼, 코, 웃는 입. 화면에서 머리가 스무 픽셀 남짓이라 눈이 크게 읽혀야 표정이 산다
   const fz = HEAD_R * 0.97;
   for (const s of [-1, 1]) {
-    const eye = sphere(1, S(10), S(8));
-    eye.scale(0.017, 0.0235, 0.009);
-    eye.rotateY(s * 0.38);
-    add(at(eye, s * 0.047, HEAD_Y + 0.004, fz * 0.925), { part: PART.head, color: PAL.eye });
+    const eye = sphere(1, S(12), S(9));
+    eye.scale(0.0255, 0.0355, 0.0115);
+    eye.rotateY(s * 0.4);
+    add(at(eye, s * 0.051, EYE_Y, fz * 0.905), { part: PART.head, slot: SLOT.blink, color: PAL.eye });
+    const hl = sphere(0.0098, lo ? 4 : 7, lo ? 3 : 5);
+    add(at(hl, s * 0.049 + 0.009, EYE_Y + 0.0135, fz * 0.905 + 0.0095), { part: PART.head, slot: SLOT.blink, color: '#ffffff' });
     if (!lo) {
-      const hl = sphere(0.0062, 6, 5);
-      add(at(hl, s * 0.047 + 0.006, HEAD_Y + 0.012, fz * 0.925 + 0.008), { part: PART.head, color: '#ffffff' });
+      const low = sphere(0.0048, 5, 4);
+      add(at(low, s * 0.052 - 0.008, EYE_Y - 0.0145, fz * 0.905 + 0.0095), { part: PART.head, slot: SLOT.blink, color: '#d8e6ff' });
+      const brow = capsule(0.0042, 0.021, 2, 5);
+      brow.rotateZ(Math.PI / 2 + s * 0.16);
+      brow.rotateY(s * 0.4);
+      add(at(brow, s * 0.053, EYE_Y + 0.043, fz * 0.905 + 0.002), { part: PART.head, color: '#5b4136' });
     }
     const cheek = sphere(1, S(10), S(6));
-    cheek.scale(0.024, 0.0145, 0.008);
-    cheek.rotateY(s * 0.66);
-    add(at(cheek, s * 0.08, HEAD_Y - 0.031, fz * 0.79), { part: PART.head, color: PAL.cheek });
+    cheek.scale(0.026, 0.0165, 0.008);
+    cheek.rotateY(s * 0.7);
+    add(at(cheek, s * 0.086, HEAD_Y - 0.04, fz * 0.745), { part: PART.head, color: PAL.cheek });
   }
-  const nose = sphere(0.014, S(10), S(8));
-  add(at(nose, 0, HEAD_Y - 0.018, fz + 0.004), { part: PART.head, slot: SLOT.skin, shade: () => 0.84 });
-  if (!lo) {
-    const mouth = new THREE.TorusGeometry(0.013, 0.0033, 4, 10, Math.PI);
-    mouth.rotateZ(Math.PI);
-    add(at(mouth, 0, HEAD_Y - 0.041, fz * 0.94), { part: PART.head, color: '#8a3b3e' });
-  }
+  const nose = sphere(0.0125, S(10), S(8));
+  add(at(nose, 0, HEAD_Y - 0.026, fz + 0.003), { part: PART.head, slot: SLOT.skin, shade: () => 0.84 });
+  const mouth = new THREE.TorusGeometry(0.0155, lo ? 0.0044 : 0.0036, lo ? 3 : 5, lo ? 5 : 12, Math.PI);
+  mouth.rotateZ(Math.PI);
+  add(at(mouth, 0, MOUTH_Y, fz * 0.925), { part: PART.head, slot: SLOT.smile, color: '#8a3b3e' });
 
   // 머리카락: 모자 밑으로 보이는 뒤통수와 옆머리(맨살이 드러나지 않게)
   const hair = new THREE.SphereGeometry(HEAD_R * 1.035, SH(22), S(10), Math.PI * 0.9, Math.PI * 1.2, Math.PI * 0.3, Math.PI * 0.4);
@@ -464,10 +471,21 @@ void computePose() {
   bodyR = upperBody > 0.5 ? rX(lean) * rZ(sw * 0.035 * walk) : mat3(1.0);
 }
 vec3 poseP(vec3 p) {
+  // 눈 깜빡임(사람마다 시각이 달라 같이 감지 않는다), 환호할 때 활짝 벌어지는 입
+  if (slot > 5.5) p.y = ${f3(MOUTH_Y)} + (p.y - ${f3(MOUTH_Y)}) * (1.0 + 1.1 * iAnim.w);
+  else if (slot > 4.5) {
+    float b = fract(iAnim2.x * 0.23);
+    p.y = mix(p.y, ${f3(EYE_Y)} - 0.004 + (p.y - ${f3(EYE_Y)}) * 0.12, step(0.965, b) + step(0.9, b) * step(b, 0.93) * step(0.5, fract(iAnim2.x * 0.0575)));
+  }
   if (isFore > 0.5) p = elbowR * (p - elbowPiv) + elbowPiv;
   p = poseR * (p - posePiv) + posePiv;
   p = bodyR * (p - vec3(0.0, ${f3(HIP_Y)}, 0.0)) + vec3(0.0, ${f3(HIP_Y)}, 0.0);
-  return p + poseOff;
+  p += poseOff;
+  // 통통: 떠 있을 때 살짝 늘어나고 발이 닿을 때 눌린다. 품에 든 짐은 CPU가 정한 높이에 있으니 4% 안쪽만
+  float q = 1.0 + 0.55 * poseOff.y - 0.03 * clamp(iAnim.y, 0.0, 1.0) * (1.0 - abs(sin(iAnim.x)));
+  p.y *= q;
+  p.xz *= inversesqrt(q);
+  return p;
 }
 vec3 poseN(vec3 n) {
   if (isFore > 0.5) n = elbowR * n;
@@ -478,7 +496,7 @@ vec3 slotTint() {
   if (slot < 1.5) return iCoat;
   if (slot < 2.5) return iHat;
   if (slot < 3.5) return iPants;
-  return iSkin;
+  return slot < 4.5 ? iSkin : vec3(1.0);
 }
 `;
 
@@ -661,6 +679,9 @@ const chopArm = (t) => -1.3 + Math.sin(t * 14) * 0.4;
 
 // 게임 쪽은 root, carry, update(dt, speed, carrying), play(key), setActivity(name)을 쓴다.
 export class Survivor {
+  // 한 걸음마다 부르는 것(발자국: render/life.js). 그림만 남긴다
+  static onStep = null;
+
   constructor(batch, lk, { size = H } = {}) {
     this.root = new THREE.Group();
     this.carry = new THREE.Group();
@@ -702,7 +723,9 @@ export class Survivor {
     const target = speed < 0.3 ? 0 : speed < 3.6 ? Math.min(1, speed / 2.2) : 1 + Math.min(1, (speed - 3.6) / 2);
     this.walk += (target - this.walk) * Math.min(1, dt * 10);
     // 보폭: 키에 비례
+    const foot = Math.floor(this.phase / Math.PI);
     this.phase += dt * (speed / (this.size * 0.55)) * 1.7;
+    if (speed > 0.6 && Survivor.onStep && Math.floor(this.phase / Math.PI) !== foot) Survivor.onStep(this.root, this.phase, this.size);
     if (speed < 0.3) this.phase += (Math.round(this.phase / Math.PI) * Math.PI - this.phase) * Math.min(1, dt * 8);
     // 이어 가는 동작의 세기(act)는 동작을 시작하기 전까지 0이다.
     let act = 0;

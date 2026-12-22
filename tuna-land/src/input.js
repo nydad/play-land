@@ -26,6 +26,8 @@ export class Input {
     this.touch = null;
     this.override = null; // 자동 플레이/테스트용
     this.onFirst = null;
+    // 짧게 톡 누른 것(끌지 않고 0.22초 안에 뗀 손가락, 스페이스). 게임이 프레임마다 한 번 걷어 간다(takeTap)
+    this.tapped = false;
     this.radius = R_MIN;
     // 터치 화면이면 쉬는 조이스틱을 띄운다. 처음에는 기기 정보로 짐작하고, 손가락이 한 번이라도 닿으면 그때부터 켠다
     this.touchUI = media('(pointer: coarse)') || media('(any-pointer: coarse)');
@@ -38,13 +40,16 @@ export class Input {
       if (e.button > 0) return;
       e.preventDefault();
       // 두 번째 손가락이 조이스틱을 빼앗지 않게. 새 주 포인터면 이전 터치가 끝난 것을 놓친 것이니 받는다
-      if (this.touch && this.touch.id !== e.pointerId && !e.isPrimary) return;
+      if (this.touch && this.touch.id !== e.pointerId && !e.isPrimary) {
+        this.tapped = true;
+        return;
+      }
       if (e.pointerType === 'touch' && !this.touchUI) {
         this.touchUI = true;
         this.layout();
       }
       if (this.onFirst) this.onFirst();
-      this.touch = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };
+      this.touch = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: e.timeStamp };
       try {
         el.setPointerCapture(e.pointerId);
       } catch {
@@ -83,6 +88,8 @@ export class Input {
     el.addEventListener('pointerup', (e) => {
       // iOS는 touchend/click에서만 오디오를 다시 깨울 수 있다
       if (this.onFirst) this.onFirst();
+      const t = this.touch;
+      if (t && t.id === e.pointerId && e.timeStamp - t.at < 220 && Math.hypot(e.clientX - t.x0, e.clientY - t.y0) < this.dead()) this.tapped = true;
       end(e);
     });
     el.addEventListener('pointercancel', end);
@@ -100,6 +107,7 @@ export class Input {
       if (e.metaKey) return;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
       if (this.onFirst) this.onFirst();
+      if (e.code === 'Space' && !e.repeat) this.tapped = true;
       this.keys.add(e.code);
     });
     window.addEventListener('keyup', (e) => {
@@ -144,9 +152,16 @@ export class Input {
 
   // 탭을 떠나거나 창이 포커스를 잃으면 누르고 있던 키·손가락을 놓은 것으로 친다
   reset() {
+    this.tapped = false;
     this.keys.clear();
     this.touch = null;
     this.ui.hideJoystick();
+  }
+
+  takeTap() {
+    const t = this.tapped;
+    this.tapped = false;
+    return t;
   }
 
   get() {

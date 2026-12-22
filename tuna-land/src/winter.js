@@ -36,10 +36,10 @@ export function snowNormalTexture() {
   const img = g.createImageData(N, N);
   for (let y = 0; y < N; y++) {
     for (let x = 0; x < N; x++) {
-      // 타일링되는 잔물결 + 알갱이
+      // 이어 붙는 알갱이: 원 둘(가로·세로)을 도는 fbm. 큰 결은 셰이더가 따로 그린다(render/ground.js dressSnow)
       const u = (x / N) * Math.PI * 2;
       const v = (y / N) * Math.PI * 2;
-      const n = fbm2(Math.cos(u) * 3 + 10, Math.sin(u) * 3 + Math.cos(v) * 3, 3) * 0.7 + fbm2(Math.sin(v) * 6 + 4, Math.cos(u) * 6, 2) * 0.3;
+      const n = fbm2(Math.cos(u) * 7 + Math.cos(v) * 5 + 20, Math.sin(u) * 7 + Math.sin(v) * 5 + 20, 4) * 0.6 + fbm2(Math.cos(u + v) * 13 + 40, Math.sin(u - v) * 13 + 40, 2) * 0.4;
       const k = Math.max(0, Math.min(255, n * 255));
       const i = (y * N + x) * 4;
       img.data[i] = img.data[i + 1] = img.data[i + 2] = k;

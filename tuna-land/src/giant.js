@@ -2,14 +2,14 @@
 // 잡으면 부두에 끌어올려 해체한다. 스테이크(G.steaks, G.goldEvery장마다 황금)가 모자란 더미로 쏟아진다(조각마다
 // (더미 수 + 오는 몫)/상한이 가장 낮은 지어진 더미, 같으면 앞 번호. 다 찼으면 그 라인의 밀린 몫).
 // 대왕 참치는 로봇팔을 산 뒤에도 작살에 손이 갈 까닭을 만든다.
+// 모두 '완벽'으로 맞히면(harpoon.js 겨눔) 황금 대왕 참치: 끌려 나오며 공중에서 한 바퀴 돌아 황금이 되고, 스테이크가 모두 황금이다.
 // 2단계에서 해체쇼 무대를 샀으면 끌어올린 대왕 참치를 무대로 보내 큰돈을 받는다(market.js가 onCatch를 바꿔 끼운다).
 // 진행 중인 출몰은 저장하지 않는다(다음 출몰까지의 시간만 events.giantIn).
 import * as THREE from 'three';
-import { DECK_Y, ECON, HARPOONS } from './config.js';
+import { CAMERA, DECK_Y, ECON, HARPOONS } from './config.js';
 import { makeTuna, disposeTuna } from './art/tunaProxy.js';
-import { ease, quiet } from './fx.js';
+import { ease, aside } from './fx.js';
 import { clock } from './tide.js';
-import { ladderStage, pickTier } from './bait.js';
 
 const G = ECON.giant;
 
@@ -71,6 +71,10 @@ const SWIM_Y = -0.05;
 const HAUL_T = 1.1;
 const CUT_T = 1.0;
 const GONE_T = 2.2;
+// 황금 대왕 참치의 공중돌기: 끌려 나오는 동안(0~1)의 언제부터 언제까지 도나, 그사이 황금으로 바뀌는 때(머리를 들고 등을 보이는 때).
+// arc: 이때는 조금 낮게 난다. 가로로 긴 화면에서 꼬리가 위로 잘리지 않게
+const TURN = { from: 0.24, to: 0.72, gold: 0.58, arc: 2.4 };
+const GOLDS = ['#ffd23a', '#fff0b0', '#f6a81c'];
 // 다시 열었을 때 다음 출몰이 다시 안 열었을 때보다 한 프레임이라도 일찍 오지 않게 더하는 여유(초: 단계가 프레임 끝에서 넘어가는 몫)
 const RESUME_SAFE = 0.1;
 
@@ -82,6 +86,9 @@ export class GiantTuna {
     this.state = 'off';
     this.t = G.firstDelay;
     this.hits = 0;
+    // 그 가운데 완벽으로 맞힌 수, 황금 대왕 참치인가(마지막 한 방에 정해진다)
+    this.nails = 0;
+    this.gold = false;
     this.mesh = null;
     this.ang = 0;
     const [hx, hz] = HARPOONS.main.pos;
@@ -131,15 +138,17 @@ export class GiantTuna {
   }
 
   need() {
-    return (this.game.unlocked.has('harpoon2') ? G.hits2 : G.hits) + (this.tier?.hits || 0);
+    return this.game.unlocked.has('harpoon2') ? G.hits2 : G.hits;
   }
 
-  dur() {
-    return G.dur + (this.tier?.dur || 0);
+  // 여태 모두 완벽인가
+  get chain() {
+    return this.nails === this.hits;
   }
 
-  baitRefund() {
-    return this.state === 'warn' || this.state === 'on' ? this.tier?.bait || 0 : 0;
+  // 황금 스테이크가 몇 장마다 하나인가
+  get goldEvery() {
+    return this.gold ? 1 : G.goldEvery;
   }
 
   dropMesh() {
@@ -148,20 +157,27 @@ export class GiantTuna {
     this.mesh = null;
   }
 
-  // 작살 한 방(작살 발판 harpoon.js)
-  hit() {
+  // 작살 한 방(작살 발판 harpoon.js). perfect: 겨눔 고리에 딱 맞춰 던졌다
+  hit(perfect = false) {
     if (this.state !== 'on' || !this.mesh) return;
     const g = this.game;
     this.hits++;
     this.flinch = 1;
     const m = this.mesh.position;
+    if (perfect) {
+      this.nails++;
+      g.punch(0.07, 0.03);
+      g.audio.thunk(m.x, m.z);
+    }
     g.splash(m.x, m.z, 1.5);
     g.audio.chop(m.x, m.z);
     g.buzz([20, 30, 20]);
     const need = this.need();
-    g.ui.floatText(_p.set(m.x, DECK_Y + 2.2, m.z), this.hits < need ? `${this.hits}/${need}` : '잡았어요!', 'money tip big');
+    // 이어진 완벽은 '완벽! ●○○'(harpoon.js nail)가 이미 셈을 말했다
+    if (!perfect || !this.chain) g.ui.floatText(_p.set(m.x, DECK_Y + 2.2, m.z), this.hits < need ? `${this.hits}/${need}` : '잡았어요!', 'money tip big');
     if (this.hits >= need) {
       this.state = 'haul';
+      this.gold = this.chain;
       this.k = 0;
       this.from.copy(this.mesh.position);
       g.hitstop = Math.max(g.hitstop || 0, 0.12);
@@ -177,36 +193,19 @@ export class GiantTuna {
     switch (this.state) {
       case 'off':
         // 대왕 고래(3단계부터, whale.js)가 와 있는 동안은 기다린다(사건이 겹치지 않게). 1·2단계에는 고래가 없어(g.whale null) 그대로다
-        if (this.t <= 0 && this.roastBlocked()) {
-          this.t = 0;
-          break;
-        }
-        const royal = g.kingdom?.royal;
-        const royalBusy = g.unlocked.has('partygate') && royal && royal.state !== 'off';
-        if (this.t <= 0 && this.firstReady() && !royalBusy && !(g.whale && g.whaleCall('busy'))) {
+        if (this.t <= 0 && this.firstReady() && !(g.whale && g.whaleCall('busy'))) {
           this.gated = false;
           this.state = 'warn';
           this.t = G.warn;
-          this.hits = 0;
+          this.hits = this.nails = 0;
           this.dropMesh();
-          if (g.bait) {
-            const stage = ladderStage(g);
-            this.tier = pickTier(ECON.ladder.giant, 'bait', g.bait.n, stage);
-            if (this.tier) {
-              g.bait.take(this.tier.bait);
-              this.bounty = g.rateReward(this.tier.bounty[stage], ECON.whale.rewardRate.giant[this.tier.tier]);
-            }
-          }
-          this.mesh = this.tier ? quiet(() => makeTuna(SCALE * (this.tier.scale || 1), true)) : makeTuna(SCALE, false);
+          this.mesh = makeTuna(SCALE, false);
           g.scene.add(this.mesh);
           this.ang = Math.random() * Math.PI * 2;
           this.from.set(this.cx + 9, -0.7, this.cz - 7);
           this.mesh.position.copy(this.from);
           // 큰 사건 배너(줄은 선다: 다른 배너가 떠 있으면 그 뒤에. 다가오기 warn초 + 맴돌기 dur초라 늦게 떠도 할 일은 그대로다).
-          // 6단계 통구이 무대가 비어 있으면 잡은 참치가 통구이 코스가 된다고 덧붙인다(통구이 무대는 6단계에만 있다: 2~5단계 배너는 그대로)
-          const plates = this.roastForCatch() ? ECON.fest.roast.plates : 0;
-          if (this.tier) g.announce(`${this.tier.name}!`, `작살 발판에 서서 ${this.need()}번 맞혀요 · 고래 미끼 ${this.tier.lure}개${plates ? ' · 황금 통구이' : ''}`, 'giant');
-          else g.announce('대왕 참치가 나타났어요!', `작살 발판에 서서 ${this.need()}번 맞혀요${plates ? ` · 통구이 ${plates}접시` : ''}`, 'giant');
+          g.announce('대왕 참치가 나타났어요!', `작살 발판에 서서 ${this.need()}번 맞혀요`, 'giant');
           g.audio.tide();
           g.buzz([30, 40, 30]);
         }
@@ -223,7 +222,7 @@ export class GiantTuna {
         this.ripples(dt, 0.35);
         if (this.t <= 0) {
           this.state = 'on';
-          this.t = this.dur();
+          this.t = G.dur;
         }
         break;
       }
@@ -238,7 +237,8 @@ export class GiantTuna {
         // 머리 위 말풍선: 몇 번 맞혔는지와 남은 시간(가까이 있을 때 읽힌다. 멀면 상태 딱지가 같은 말을 한다)
         _p.set(m.position.x, DECK_Y + 2.0, m.position.z);
         const need = this.need();
-        g.ui.bubble('giant', _p, `<b>${this.tier?.name || '대왕 참치'}</b>&nbsp;${'●'.repeat(this.hits)}${'○'.repeat(Math.max(0, need - this.hits))}`, 'order now');
+        // 여태 모두 완벽이면 맞힌 점이 금빛이다
+        g.ui.bubble('giant', _p, `<b>대왕 참치</b>&nbsp;<span${this.chain ? ' style="color:#e89a00"' : ''}>${'●'.repeat(this.hits)}</span>${'○'.repeat(Math.max(0, need - this.hits))}`, 'order now');
         if (this.t <= 0) {
           this.state = 'gone';
           this.t = GONE_T;
@@ -255,10 +255,11 @@ export class GiantTuna {
         const e = ease.inOutCubic(k);
         const m = this.mesh;
         m.position.lerpVectors(this.from, this.land, e);
-        m.position.y += Math.sin(k * Math.PI) * 3.2;
+        m.position.y += Math.sin(k * Math.PI) * (this.gold ? TURN.arc : 3.2);
         m.rotation.set(Math.sin(t * 18) * 0.35 * (1 - k), -Math.atan2(this.land.z - this.from.z, this.land.x - this.from.x), Math.sin(t * 14) * 0.25 * (1 - k));
         m.userData.tail.rotation.y = Math.sin(t * 28) * 0.6;
         if (Math.random() < dt * 18) g.particles.emit(m.position, { count: 3, colors: ['#ffffff', '#cdeffa'], speed: 1.6, up: 2.5, size: 0.08, life: 0.6 });
+        if (this.gold) this.turnGold(k, dt);
         if (k >= 1) {
           this.state = 'cut';
           this.cutT = 0;
@@ -274,14 +275,15 @@ export class GiantTuna {
         // 부두에서 해체: 몇 번 썰고 나서 터지듯 스테이크가 쏟아진다(CUT_T초)
         this.k += dt;
         const m = this.mesh;
-        m.rotation.set(0, m.rotation.y, Math.PI / 2 - 0.15);
+        // 황금이면 흰 배 대신 금빛 옆구리와 등이 보이게 선다
+        m.rotation.set(0, this.gold ? CAMERA.yaw + 2.1 : m.rotation.y, Math.PI / 2 - 0.15);
         m.position.y = this.land.y - 0.15;
         m.userData.tail.rotation.y = Math.sin(t * 20) * 0.2 * Math.max(0, 1 - this.k);
         this.cutT -= dt;
         if (this.cutT <= 0 && this.k < 0.9) {
           this.cutT = 0.22;
           g.audio.chop(this.land.x, this.land.z);
-          g.particles.emit(m.position, { count: 6, colors: ['#ef7742', '#ffd0b0', '#ffffff'], speed: 2, up: 3, size: 0.08, life: 0.6 });
+          g.particles.emit(m.position, { count: 6, colors: this.gold ? GOLDS : ['#ef7742', '#ffd0b0', '#ffffff'], speed: 2, up: 3, size: 0.08, life: 0.6 });
         }
         if (this.k >= CUT_T) this.burst();
         break;
@@ -302,6 +304,35 @@ export class GiantTuna {
     }
   }
 
+  // 황금 대왕 참치: 물 위로 솟아 크게 한 바퀴 도는 사이 번쩍하며 황금이 되고, 금빛을 흘리며 부두로 온다
+  turnGold(k, dt) {
+    const g = this.game;
+    const m = this.mesh;
+    const { x, y, z } = m.position;
+    if (!g.reduceMotion) m.rotation.z -= Math.PI * 2 * ease.inOutCubic(Math.max(0, Math.min(1, (k - TURN.from) / (TURN.to - TURN.from))));
+    if (k < TURN.gold) return;
+    if (!m.userData.gold) {
+      this.mesh = aside(() => makeTuna(SCALE, true));
+      this.mesh.position.copy(m.position);
+      this.mesh.quaternion.copy(m.quaternion);
+      g.scene.add(this.mesh);
+      disposeTuna(m);
+      this.rippleT = 0;
+      // 번쩍임은 몸에 가리지 않게 카메라 쪽으로 당긴다
+      _p.subVectors(g.camera.position, m.position).setLength(2.5).add(m.position);
+      g.juice.star(_p.x, _p.y, _p.z, 6, '#fff0b0', { dur: 0.45 });
+      g.juice.ring(x, 0.05, z, 5, '#ffd23a', { add: 1, dur: 0.6 });
+      g.juice.puffs(x, y, z, { n: 12, r: 1, size: 0.45, color: '#ffd23a', out: 4, up: 1 });
+      g.punch(0.14, 0.05);
+      g.buzz([16, 30, 60]);
+      g.audio.sparkle();
+    }
+    this.rippleT -= dt;
+    if (this.rippleT > 0) return;
+    this.rippleT = 0.07;
+    g.juice.puffs(x, y, z, { n: 3, r: 0.8, size: 0.3, color: '#ffd23a', out: 0.8, dur: 0.7 });
+  }
+
   // 물 위 금빛 물결 대신 흰 물살(등지느러미가 가르는 자국)
   ripples(dt, every) {
     this.rippleT -= dt;
@@ -311,58 +342,31 @@ export class GiantTuna {
     this.game.ripples.spawn(m.x, m.z, 1.8, 1.1);
   }
 
-  roastForCatch() {
-    const roast = this.game.mods?.fest?.roast;
-    return roast?.state === 'idle' ? roast : null;
-  }
-
+  // 잡은 참치를 보낼 해체쇼 무대(없으면 null)
   showForCatch() {
-    const g = this.game;
-    // 통구이 중인 무대의 일반 참치는 스테이크만 쏟는다.
-    return this.tier || (this.onCatch && !g.mods?.fest?.roast) ? g.market?.stage : null;
+    return this.onCatch ? this.game.market?.stage : null;
   }
 
   burst() {
-    const g = this.game;
     const at = this.land.clone();
     this.dropMesh();
-    const roast = this.roastForCatch();
-    const show = roast ? null : this.showForCatch();
-    if (roast) roast.begin(!!this.tier);
-    else if (!show) this.spill(at);
-    else if (this.tier) show.show(show.top);
-    else this.onCatch(at);
-    if (this.tier) {
-      const stage = g.market?.stage;
-      const cash = stage?.cash || g.tables[0].cash;
-      quiet(() => cash.addBill(this.bounty, stage?.top || at, 0, false, true));
-      g.stats[this.tier.stat]++;
-      g.addRevenue(this.bounty);
-      g.whale?.addLure(this.tier.lure);
-      g.ui.floatText(_p.copy(stage?.top || at).setY(DECK_Y + 3.7), `현상금 +$${this.bounty.toLocaleString('en-US')}`, 'money tip big');
-    }
-    g.stats.giants++;
+    if (this.showForCatch()) this.onCatch(at);
+    else this.spill(at);
+    this.game.stats.giants++;
     this.rest();
   }
 
-  // 스테이크로 해체해 모자란 더미로 쏟는다(spillPlan: 조각마다 가장 덜 찬 더미, 다 찼으면 파티 문부터 초과분을 판다).
+  // 스테이크로 해체해 모자란 더미로 쏟는다(spillPlan: 조각마다 가장 덜 찬 더미, 다 찼으면 그 라인의 밀린 몫).
   // 먼 더미일수록 높이, 오래 날아간다. 더미가 둘 이상이면 받은 더미마다 '+n'
   spill(at) {
     const g = this.game;
-    const steaks = this.tier?.steaks || G.steaks;
-    const plan = spillPlan(heapRows(g), steaks, this.tier?.allGold || G.goldEvery);
+    const plan = spillPlan(heapRows(g), G.steaks, this.goldEvery);
     const got = new Map();
-    const overflow = new Map();
-    const late = g.unlocked.has('partygate');
     let gold = 0;
     plan.forEach(({ i, gold: isGold }, k) => {
       if (isGold) gold++;
       const line = g.lines[i];
       const heap = line.laser.heap;
-      if (heap.full && late) {
-        overflow.set(i, (overflow.get(i) || 0) + g.steakOverflowValue(isGold));
-        return;
-      }
       got.set(i, (got.get(i) || 0) + 1);
       if (heap.full) {
         line.backlog.push(isGold ? 1 : 0);
@@ -374,11 +378,11 @@ export class GiantTuna {
       const d = Math.hypot(line.heap[0] - at.x, line.heap[1] - at.z);
       heap.add(s, { dur: 0.45 + Math.min(1.1, d * 0.045) + jitter(k) * 0.2, arc: 2.2 + Math.min(4, d * 0.15), delay: k * 0.03 });
     });
-    for (const value of overflow.values()) g.mods.party?.sellSteakOverflow(value);
     g.stats.caught++;
     g.stats.gold += gold > 0 ? 1 : 0;
-    g.particles.emit(at, { count: 60, colors: ['#ef5a3c', '#f6c344', '#ffffff', '#ffd0b0'], speed: 4.5, up: 6, size: 0.12, life: 1.3, gravity: -9, flat: true, floor: DECK_Y + 0.02 });
-    g.ui.floatText(_p.copy(at).setY(DECK_Y + 2.6), `${this.tier?.name || '대왕 참치'}! 스테이크 ${steaks}장`, 'money tip big');
+    g.particles.emit(at, { count: 60, colors: this.gold ? GOLDS : ['#ef5a3c', '#f6c344', '#ffffff', '#ffd0b0'], speed: 4.5, up: 6, size: 0.12, life: 1.3, gravity: -9, flat: true, floor: DECK_Y + 0.02 });
+    // 폰에서 잘리지 않게 두 줄. 높이는 한 줄로 둔다: 글은 제 높이에 맞춰 떠올라, 두 줄 높이면 위에 뜬 '해체쇼!'(market.js)를 따라잡는다
+    g.ui.floatText(_p.copy(at).setY(DECK_Y + 1.6), `<div style="height:1.2em;text-align:center">${this.gold ? '황금 ' : ''}대왕 참치!<br>스테이크 ${G.steaks}장</div>`, 'money tip big');
     // 더미가 둘 이상이면 받은 더미 위에 몇 장이 왔는지(조각이 내려앉을 즈음). 먼 더미는 화면 밖이면 뜨지 않는다
     if (g.lines.filter(Boolean).length > 1) {
       for (const [i, n] of got) {
@@ -401,58 +405,40 @@ export class GiantTuna {
   // heapNeed의 오는 몫(일판에 잡힌 몫 + 밀린 몫)을 더해 고른다. 접은 몫(pending)을 돌려준다(없으면 null): 통계·해체쇼 접기가 쓴다
   foldPending(heaps) {
     const gp = this.pending();
-    if (!gp || gp.roast || !Array.isArray(heaps) || !heaps.length) return gp;
+    if (!gp || !Array.isArray(heaps) || !heaps.length) return gp;
     const rows = heapRows(this.game)
       .filter((r) => Array.isArray(heaps[r.i]))
       .map((r) => ({ ...r, count: heaps[r.i].length }));
     const plan = spillPlan(rows, gp.steaks, gp.goldEvery);
     if (!plan.length) for (let j = 0; j < gp.steaks; j++) heaps[0].push(j % gp.goldEvery === 0 ? 1 : 0);
-    const late = this.game.unlocked.has('partygate');
-    const overflow = new Map();
-    for (const p of plan) {
-      if (late && heaps[p.i].length >= this.game.heapCapOf(p.i)) overflow.set(p.i, (overflow.get(p.i) || 0) + this.game.steakOverflowValue(p.gold));
-      else heaps[p.i].push(p.gold ? 1 : 0);
-    }
-    if (overflow.size) gp.overflow = overflow;
+    for (const p of plan) heaps[p.i].push(p.gold ? 1 : 0);
     return gp;
   }
 
   rest() {
     this.dropMesh();
-    if (this.tier) this.tier = null;
     this.state = 'off';
-    this.hits = 0;
+    this.hits = this.nails = 0;
+    this.gold = false;
     const ev = this.everyRange();
     this.t = ev[0] + Math.random() * (ev[1] - ev[0]);
   }
 
-  // 다음 출몰까지의 간격 [짧게, 길게]: 해체쇼 무대 뒤 everyStage, 6단계 통구이 무대 뒤 ECON.fest.roast.giantEvery
+  // 다음 출몰까지의 간격 [짧게, 길게]: 해체쇼 무대 뒤에는 everyStage
   everyRange() {
-    const g = this.game;
-    const H = ECON.fest && ECON.fest.roast && ECON.fest.roast.giantEvery;
-    if (H && g.unlocked.has('roaststage')) return H;
-    return g.unlocked.has('stage') ? G.everyStage : G.every;
-  }
-
-  roastBlocked() {
-    const roast = this.game.mods.fest?.roast;
-    return !!roast && !roast.hasBatchRoom();
-  }
-
-  waitText() {
-    return this.state === 'off' && this.t <= 0 && this.roastBlocked() ? '통구이 선반에 자리가 나면 대왕 참치' : null;
+    return this.game.unlocked.has('stage') ? G.everyStage : G.every;
   }
 
   // 상태 칩 문구(null이면 숨김)
   statusText() {
-    if (this.state === 'warn') return `${this.tier?.name || '대왕 참치'}가 와요`;
-    if (this.state === 'on') return `${this.tier?.name || '대왕 참치'} ${this.hits}/${this.need()} · ${clock(this.t)}`;
-    return this.waitText();
+    if (this.state === 'warn') return '대왕 참치가 와요';
+    if (this.state === 'on') return `대왕 참치 ${this.hits}/${this.need()} · ${clock(this.t)}`;
+    return null;
   }
 
   // 저장에는 다음 출몰까지 남은 초를 적는다. 출몰 중에 다시 열어도 그냥 기다린 것보다 일찍 오지 않게 간격의 긴 끝을 쓴다(왕실 행차처럼).
   // 출몰 중이면 이번 출몰이 끝나기까지 남은 시간(다가오기·맴돌기 남은 초 + 돌아가는 GONE_T초, 끌려 나오기·해체 남은 초, 돌아가는 남은 초)에
-  // 간격의 긴 끝(every[1], 무대 뒤 everyStage[1], 통구이 무대 뒤 ECON.fest.roast.giantEvery[1])과 RESUME_SAFE초를 더한다.
+  // 간격의 긴 끝(every[1], 무대 뒤 everyStage[1])과 RESUME_SAFE초를 더한다.
   // 그냥 기다리면 출몰이 끝난 뒤 rest가 이 범위에서 간격을 굴린다.
   serialize() {
     const ev = this.everyRange()[1] + RESUME_SAFE;
@@ -461,7 +447,7 @@ export class GiantTuna {
       case 'off':
         return t;
       case 'warn':
-        return t + this.dur() + GONE_T + ev;
+        return t + G.dur + GONE_T + ev;
       case 'on':
         return t + GONE_T + ev;
       case 'haul':
@@ -475,18 +461,14 @@ export class GiantTuna {
     }
   }
 
-  // 끌어올리거나 해체 중에 저장하면 통구이 작업이나 해체 몫을 미리 적는다.
+  // 끌어올리거나 해체 중에 저장하면 해체 몫을 미리 적는다.
   pending() {
     if (this.state !== 'haul' && this.state !== 'cut') return null;
-    if (this.roastForCatch()) return { roast: true, steaks: 0, show: 0, tier: this.tier, bounty: this.tier ? this.bounty : 0 };
-    const show = this.showForCatch()?.tips() ?? 0;
-    if (this.tier) return { steaks: this.tier.steaks, goldEvery: this.tier.allGold, show, tier: this.tier, bounty: this.bounty };
-    return { steaks: G.steaks, goldEvery: G.goldEvery, show };
+    return { steaks: G.steaks, goldEvery: this.goldEvery, show: this.showForCatch()?.tips() ?? 0 };
   }
 
   restore(v) {
     const [a, b] = G.resumeClamp;
-    const min = this.game.unlocked.has('roaststage') ? 0 : a;
-    this.t = typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(min, v)) : G.resumeIn;
+    this.t = typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : G.resumeIn;
   }
 }

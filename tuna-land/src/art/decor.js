@@ -210,11 +210,11 @@ function snowman() {
 
 // 소품 배치표: [종류, x, z, 회전, 장애물 반지름]
 const LAYOUT = [
-  // 1번 라인 북서쪽 구석: 상자 더미
-  ['crate', -9.2, -7.15, 0.1, 0.55],
-  ['crate', -8.35, -7.3, -0.2, 0.55],
-  ['crateTop', -9.0, -7.2, 0.25, 0],
-  ['barrel', -9.35, -6.25, 0, 0.4],
+  // 1번 라인 북서쪽 구석: 상자 더미. 'nw': 대관식 때 치운다(그 자리에 4단계 문 패드 '출항'이 뜬다)
+  ['crate', -9.2, -7.15, 0.1, 0.55, 'nw'],
+  ['crate', -8.35, -7.3, -0.2, 0.55, 'nw'],
+  ['crateTop', -9.0, -7.2, 0.25, 0, 'nw'],
+  ['barrel', -9.35, -6.25, 0, 0.4, 'nw'],
   // 서쪽 울타리 안쪽: 생선 상자, 통, 밧줄. 'w': 3단계 참치 왕국을 열 때 치운다(그 자리가 섬으로 가는 다리 어귀다)
   ['fishCrate', -9.1, -3.9, Math.PI / 2, 0.7],
   ['barrel', -9.35, -2.7, 0, 0.4, 'w'],
@@ -234,7 +234,8 @@ const LAYOUT = [
   ['lantern', 3.75, 2.75, -Math.PI * 0.75, 0.15],
   // 울타리 밖 남서쪽 눈밭(요리 마당 남쪽 울타리 z 14.5에서 3 넘게 떨어뜨린다: 바로 뒤에 서면 화면에서 마당 남쪽 끝을 가린다)
   // 남쪽 배경 전나무 사이(카메라 쪽 앞을 나무가 가리지 않는 자리)
-  ['snowman', -7.5, 18.0, -0.3, 0],
+  // 'park': 4단계 공원 터를 고를 때 치운다
+  ['snowman', -7.5, 18.0, -0.3, 0, 'park'],
 ];
 
 // 부두 시장이 열린 뒤 보이는 소품: 북동쪽 구석(초밥 재료 칸 북쪽)의 상자·통, 시장 모서리 랜턴.
@@ -290,7 +291,8 @@ function make(kind, seed) {
 }
 
 // pick(줄): 이 줄을 세울지(없으면 다). 순번은 목록 전체의 순번 그대로라 골라 세워도 모양(씨앗)이 같다
-function build(list, obstacles, pick = null) {
+// game을 주면 등불 기둥의 불을 분위기(render/mood.js)에 등록한다: 노을부터 둘레를 비춘다
+function build(list, obstacles, pick = null, game = null) {
   const root = new THREE.Group();
   list.forEach((row, i) => {
     if (pick && !pick(row)) return;
@@ -300,6 +302,7 @@ function build(list, obstacles, pick = null) {
     o.rotation.y = ry;
     root.add(o);
     if (r) obstacles.push({ x, z, r });
+    if (game && kind === 'lantern') game.mood.addLamp({ x: x + Math.cos(ry) * 0.38, y: DECK_Y + 1.92, z: z - Math.sin(ry) * 0.38, w: 1.1, r: 5.8 });
   });
   root.traverse((o) => {
     if (o.isMesh) {
@@ -339,7 +342,7 @@ export function buildDecor(game) {
   // 같은 씨앗의 1~3단계 판이 그대로이게 짓는 차례와 묶음을 지킨다. three 물체의 uuid는 Math.random을 쓰고
   // 장애물 차례는 미끄러지는 길을 정한다. 'w'(3단계 다리 어귀) 소품도 처음에는 바탕 묶음에 넣는다.
   const baseObs = [];
-  let base = build(LAYOUT, baseObs, (row) => row[5] !== 'ne');
+  let base = build(LAYOUT, baseObs, (row) => row[5] !== 'ne', game);
   game.scene.add(base);
   game.obstacles.push(...baseObs);
   // 축제 때 치우는 북동쪽 구석 소품(생선 상자): 따로 세우고 장애물도 따로 들고 있다
@@ -348,10 +351,34 @@ export function buildDecor(game) {
   game.scene.add(ne);
   game.obstacles.push(...neObs);
   let neGone = false;
-  // 3단계 참치 왕국 때 치우는 서쪽 울타리 다리 어귀 소품(통 둘·생선 상자)의 장애물
-  const wRows = LAYOUT.filter((row) => row[5] === 'w');
-  const wObs = baseObs.filter((o) => wRows.some((row) => row[1] === o.x && row[2] === o.z));
-  let wGone = false;
+  // 바탕 묶음에서 이미 뺀 표시. 바탕 묶음은 하나로 합쳐져 있어 몇 개만 뺄 수 없다: 그것을 뺀 바탕을 새로 짓고, 뺀 것은 따로 지어
+  // 제자리에서 줄어들며 사라지게 한다. 게임 난수 차례를 지키도록 새 묶음은 quiet 안에서 짓는다.
+  const goneTags = new Set(['ne']);
+  const strip = (tag, animate) => {
+    if (goneTags.has(tag)) return;
+    goneTags.add(tag);
+    const rows = LAYOUT.filter((row) => row[5] === tag);
+    const obs = baseObs.filter((o) => rows.some((row) => row[1] === o.x && row[2] === o.z));
+    if (obs.length) game.obstacles = game.obstacles.filter((o) => !obs.includes(o));
+    const fresh = quiet(() => build(LAYOUT, [], (row) => !goneTags.has(row[5])));
+    game.scene.add(fresh);
+    base.removeFromParent();
+    base = fresh;
+    if (!animate) return;
+    // 뺀 것들의 가운데를 축으로 줄인다(묶음 원점이 월드 원점이라 그대로 줄이면 캠프 가운데로 끌려간다)
+    const cx = rows.reduce((a, row) => a + row[1], 0) / rows.length;
+    const cz = rows.reduce((a, row) => a + row[2], 0) / rows.length;
+    const gone = quiet(() => {
+      const g = build(LAYOUT, [], (row) => row[5] === tag);
+      const pivot = new THREE.Group();
+      pivot.position.set(cx, 0, cz);
+      g.position.set(-cx, 0, -cz);
+      pivot.add(g);
+      return pivot;
+    });
+    game.scene.add(gone);
+    game.tweens.animate(0.35, (k) => gone.scale.setScalar(Math.max(0.01, 1 - k)), { onDone: () => gone.removeFromParent() });
+  };
   return {
     get base() {
       return base;
@@ -366,48 +393,35 @@ export function buildDecor(game) {
       }
       game.tweens.animate(0.35, (k) => ne.scale.setScalar(Math.max(0.01, 1 - k)), { onDone: () => ne.removeFromParent() });
     },
-    // 바탕 묶음은 하나로 합쳐져 있어 그 셋만 뺄 수 없다: 셋을 뺀 바탕을 새로 짓고, 셋은 따로 지어 제자리에서 줄어들며 사라지게 한다.
-    // 게임 난수 차례를 지키도록 새 묶음은 quiet 안에서 짓는다.
+    // 3단계: 서쪽 다리 어귀의 통 둘과 생선 상자
     removeW(animate) {
-      if (wGone) return;
-      wGone = true;
-      game.obstacles = game.obstacles.filter((o) => !wObs.includes(o));
-      const fresh = quiet(() => build(LAYOUT, [], (row) => row[5] !== 'ne' && row[5] !== 'w'));
-      game.scene.add(fresh);
-      base.removeFromParent();
-      base = fresh;
-      if (!animate) return;
-      // 셋의 가운데를 축으로 줄인다(묶음 원점이 월드 원점이라 그대로 줄이면 캠프 가운데로 끌려간다)
-      const cx = wRows.reduce((a, row) => a + row[1], 0) / wRows.length;
-      const cz = wRows.reduce((a, row) => a + row[2], 0) / wRows.length;
-      const gone = quiet(() => {
-        const g = build(LAYOUT, [], (row) => row[5] === 'w');
-        const pivot = new THREE.Group();
-        pivot.position.set(cx, 0, cz);
-        g.position.set(-cx, 0, -cz);
-        pivot.add(g);
-        return pivot;
-      });
-      game.scene.add(gone);
-      game.tweens.animate(0.35, (k) => gone.scale.setScalar(Math.max(0.01, 1 - k)), { onDone: () => gone.removeFromParent() });
+      strip('w', animate);
+    },
+    // 대관식: 북서쪽 구석의 상자 더미와 통(출항 패드 자리)
+    removeNW(animate) {
+      strip('nw', animate);
+    },
+    // 4단계: 공원 터의 눈사람
+    removePark(animate) {
+      strip('park', animate);
     },
     // 남쪽 마당이 열릴 때 소품을 붙인다
     addYard(animate) {
-      const y = build(YARD, game.obstacles);
+      const y = build(YARD, game.obstacles, null, game);
       game.scene.add(y);
       if (animate) game.popIn(y, 0.6);
       return y;
     },
     // 부두 시장이 열릴 때 구석에 상자·통·랜턴을 둔다
     addMarket(animate) {
-      const y = build(MARKET_PROPS, game.obstacles);
+      const y = build(MARKET_PROPS, game.obstacles, null, game);
       game.scene.add(y);
       if (animate) game.popIn(y, 0.6);
       return y;
     },
     // 요리 마당이 열릴 때 새 울타리 모서리에 랜턴을 세운다
     addYard2(animate) {
-      const y = build(YARD2, game.obstacles);
+      const y = build(YARD2, game.obstacles, null, game);
       game.scene.add(y);
       if (animate) game.popIn(y, 0.6);
       return y;

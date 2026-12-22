@@ -1,6 +1,7 @@
 // W. 폰 다듬기: 알림(토스트)의 크기와 자리, 안내 띠 문구 길이, 오래 떠 있는 경고 말풍선 접기
 import fs from 'node:fs';
 import path from 'node:path';
+import { STAGES, UNLOCKS } from '../../src/config.js';
 
 export const title = 'W. 폰 다듬기(알림·안내 띠·경고 말풍선)';
 
@@ -32,9 +33,9 @@ const TOASTS = [
   // 첫 공개판의 '아직 없음'에 속은 저장에 패드가 뜰 때
   ['3단계가 진짜로 생겼어요!', '시장의 보라색 패드를 밟아 보세요', ''],
   ['3단계: 참치 왕국!', '임금님의 섬나라가 떠올랐어요 · 왼쪽 다리로 가요 · 새 설비 3개', ''],
-  ['3단계 목표: 대관식!', '설비를 다 짓고 대뱃살 300접시 · 왕실 만족 3번 · 강화 12단계를 채우면 열려요', ''],
+  ['3단계 목표: 대관식!', '설비를 다 짓고 대뱃살 300접시 · 왕실 만족 2번 · 강화 6단계를 채우면 열려요', ''],
   // 부제가 두 줄로 접히는 가장 긴 목표 알림(2단계)
-  ['2단계 목표: 참치 박람회!', '설비를 다 짓고 초밥 150접시 · 해체쇼 2번 · 가득 실은 수출선 3척 · 강화 6단계를 채우면 열려요', ''],
+  ['2단계 목표: 참치 박람회!', '설비를 다 짓고 초밥 150접시 · 해체쇼 2번 · 가득 실은 수출선 3척 · 강화 3단계를 채우면 열려요', ''],
   ['왕실 행차!', '임금님 발판에 서서 대뱃살 20접시를 바쳐요', 'royal'],
   ['왕실 만족!', '왕관까지 2/3', 'royal'],
   ['왕실 만족!', '임금님이 $145,600 줬어요', 'royal'],
@@ -56,14 +57,13 @@ const TOASTS = [
   ['쾌속 썰매 완료!', '이제 32개 들고 더 빨리 달려요 · 새 설비 3개', ''],
   // 황금 그물을 산 뒤의 금빛 물결은 짧은 배너(제목만)라 부제는 띄우지 않지만, 같은 문구를 알림 크기로도 본다
   ['금빛 물결!', '10초 뒤 · 황금 그물이 혼자 던져요', 'tide'],
-  // 4~6단계 끝 조건의 강화 줄 하나(mastery.js levelUp: 그 단계 줄 말)
-  ['모둠 강화 Lv.2!', '왕의 파티까지 모둠 강화 Lv.2/2', ''],
-  // 4~6단계 사건 패드를 산 알림(game.js EVENT_BUY_TITLE: '완료!'가 '사건이 끝났다'로 읽히지 않게)
-  ['파티 타임을 열었어요!', '50초 뒤 파티 손님! · 대성공 2번이 왕의 파티에 필요해요', ''],
-  ['손님 배를 불렀어요!', '손님 배 만족 4번이 참치 나라의 날에 필요해요', ''],
-  ['임금님 시식회를 열었어요!', '시식회가 곧 열려요 · 만점 3번이 대연회에 필요해요', ''],
-  ['고래 강화 Lv.1!', '참치 나라의 날까지 고래 강화 Lv.1/2', ''],
-  ['코스 강화 Lv.1!', '대연회까지 코스 강화 Lv.1/2', ''],
+  // 4단계(문 이름은 단계 이름으로, 놀아서 여는 해금도 같은 꼴로 알린다)
+  ['4단계가 열렸어요!', '캠프 왼쪽 위 바닷가의 출항 패드를 밟아요', ''],
+  ['4단계: 참치랜드!', '배를 타고 바다로 나가요', ''],
+  ['4단계 목표: 개장의 밤!', '바다 친구 3마리를 사귀면 열려요', ''],
+  ['개장의 밤 준비 완료!', '이제 개장의 밤을 열 수 있어요', ''],
+  // 4.1.0 저장을 접은 뒤 한 번
+  ['4단계부터 새로 바뀌었어요!', '예전 4~6단계에 낸 $201,074,500를 돌려받았어요', ''],
 ];
 // 큰 글씨(처음 배우는 순간)로 뜨는 안내: 튜토리얼 네 줄과 새 설비의 첫 안내. ${…} 자리는 두 자리 숫자로 본다
 // 규칙 4: 덮밥 솥은 구이를 받는다. 첫 대왕 참치와 초밥 바(2단계)의 첫 안내도 큰 글씨다
@@ -94,18 +94,8 @@ function hintLines() {
   return { lines: [...out], hints: hints ? [...hints[1].matchAll(/:\s*'/g)].length : 0 };
 }
 
-// 4~6단계 큰 글씨 안내(규칙 7): 단계 첫 화면 한 줄(config STAGES first·접힌 뒤 줄)과 단계 모듈의 첫 안내(src/party.js·nation.js·festival.js에서
-// 큰 글씨 열쇠 pt1~pt4·nt1~nt4·ft1~ft4 바로 뒤의 글: 그 단계 갈래가 채운다). ${…}는 두 자리 숫자로 본다
-function lateTeachLines() {
-  const out = new Set();
-  const cfg = ['stage4', 'stage5', 'stage6'].map((f) => fs.readFileSync(path.resolve(`src/config/${f}.js`), 'utf8')).join('\n');
-  for (const m of cfg.matchAll(/\b(?:first|folded): '([^']+)'/g)) out.add(m[1]);
-  for (const f of ['party', 'nation', 'festival']) {
-    const src = fs.readFileSync(path.resolve(`src/${f}.js`), 'utf8');
-    for (const m of src.matchAll(/'(?:pt|nt|ft)\d',\s*(?:'([^']+)'|`([^`]+)`)/g)) out.add((m[1] || m[2]).replace(/\$\{[^}]*\}/g, '88'));
-  }
-  return [...out];
-}
+// 4단계 큰 글씨 안내: 문을 산 뒤의 첫 줄(config STAGES first)
+const lateTeachLines = () => STAGES.filter((s) => s.n >= 4).map((s) => s.first);
 
 // 마지막 단계 카드(판 전체 기록)를 띄운다: 한 시간이 넘는 구간 둘(1:02:03 · 1:10:45)과 59:59가 있는 판
 function showRunCard() {
@@ -114,12 +104,10 @@ function showRunCard() {
   s.festTime = 3723;
   s.expoTime = s.festTime + 1500;
   s.coroTime = s.expoTime + 4245;
-  s.time4 = s.coroTime + 900;
-  s.time5 = s.time4 + 3599;
-  s.time6 = s.time5 + 1200;
-  s.time = s.time6;
-  g.showStageCard(6);
-  const el = document.getElementById('finale6');
+  s.landTime = s.coroTime + 3599;
+  s.time = s.landTime;
+  g.showStageCard(4);
+  const el = document.getElementById('finale4');
   for (const a of el.getAnimations({ subtree: true })) a.finish();
   return !el.hidden;
 }
@@ -300,11 +288,11 @@ export default async function ({ open, check, browser, base }) {
   const over = fit.filter((x) => x.sw > x.cw + 0.5);
   const tight = fit.reduce((a, x) => (x.sw / x.cw > a.r ? { r: x.sw / x.cw, s: x.s } : a), { r: 0, s: '' });
   check('안내 띠 문구가 320px 화면에서 잘리지 않는다', over.length === 0, over.map((x) => `${x.s} ${x.sw}/${x.cw}`).join(' | ') || `가장 긴 줄 ${Math.round(tight.r * 100)}%: ${tight.s}`);
-  // 4~6단계 큰 글씨 안내: 320px 화면에서 잘리지 않는다. 띠 폭을 넘는 긴 안내는 한 단계 작은 글씨(15px)로
+  // 4단계 큰 글씨 안내: 320px 화면에서 잘리지 않는다. 띠 폭을 넘는 긴 안내는 한 단계 작은 글씨(15px)로
   // 들어가고(ui.js fitGoal), 들어가는 안내는 그대로 16px이다(긴 안내 뒤에 와도)
-  const L45 = lateTeachLines();
-  check('4~6단계 큰 글씨 안내 문구를 찾았다(단계 첫 줄 셋과 접힌 뒤 줄 이상)', L45.length >= 4, L45.join(' | '));
-  const fit45 = await page.evaluate(async (lines) => {
+  const LATE = lateTeachLines();
+  check('4단계 큰 글씨 안내 문구를 찾았다(문을 산 뒤의 첫 줄)', LATE.length === STAGES.length - 3 && LATE.every(Boolean), LATE.join(' | '));
+  const fitLate = await page.evaluate(async (lines) => {
     const D = window.tunaDock;
     const g = D.game;
     D.freeze(true);
@@ -318,9 +306,9 @@ export default async function ({ open, check, browser, base }) {
     g.ui.setGoal('', 23, 23, 'w-late-end', false);
     D.freeze(false);
     return out;
-  }, L45);
-  const over45 = fit45.filter((x) => x.sw > x.cw + 0.5);
-  check('4~6단계 큰 글씨 첫 안내가 320px 화면에서 잘리지 않는다(긴 안내는 15px, 들어가는 안내는 16px 그대로: U7)', over45.length === 0 && fit45.every((x) => x.font >= 15) && fit45.filter((x) => x.font === 16).length >= fit45.length - 2, over45.map((x) => `${x.s} ${x.sw}/${x.cw} ${x.font}px`).join(' | ') || fit45.map((x) => `${x.font}px ${x.sw}/${x.cw} ${x.s}`).join(' | '));
+  }, LATE);
+  const overLate = fitLate.filter((x) => x.sw > x.cw + 0.5);
+  check('4단계 큰 글씨 첫 안내가 320px 화면에서 잘리지 않는다(긴 안내는 15px, 들어가는 안내는 16px 그대로: U7)', overLate.length === 0 && fitLate.every((x) => x.font >= 15), overLate.map((x) => `${x.s} ${x.sw}/${x.cw} ${x.font}px`).join(' | ') || fitLate.map((x) => `${x.font}px ${x.sw}/${x.cw} ${x.s}`).join(' | '));
 
   // ── 3. 경고 말풍선: 처음엔 글 그대로, 멀리 있으면 몇 초 뒤 느낌표로 접히고(깜빡이지 않게), 다가오면 다시 펼친다
   const warn = await page.evaluate((MID) => {
@@ -427,9 +415,9 @@ export default async function ({ open, check, browser, base }) {
   check('W: 콘솔 에러 없음', errors.length === 0, errors.slice(0, 3).join(' | '));
   await ctx.close();
 
-  // ── 4. 마지막 카드: 판 전체 시간줄(트로피 · 처음부터 끝까지 · 여섯 단계 시간)이 네 화면에서 늘 펼쳐 있고, 카드가 스크롤 없이 들어간다.
+  // ── 4. 마지막 카드: 판 전체 시간줄(트로피 · 처음부터 끝까지 · 네 단계 시간)이 네 화면에서 늘 펼쳐 있고, 카드가 스크롤 없이 들어간다.
   //       시간은 한 꼴(12:34 · 1:02:03)로 쓰고 '끝까지 함께해 줘서 고마워요!'로 맺는다. 한 시간이 넘는 구간도 칸을 넘지 않는다.
-  //       3·4단계 카드 단추가 다음 단계를 가리키고, 소문 줄은 들어가면 보인다. 메뉴의 닉네임 안내는 덩어리로 줄을 바꾼다
+  //       3단계 카드 단추가 다음 단계를 가리키고, 소문 줄은 들어가면 보인다. 메뉴의 닉네임 안내는 덩어리로 줄을 바꾼다
   for (const [w, h] of [[320, 568], [390, 844], [844, 390], [1280, 720]]) {
     const tag = `${w}×${h}`;
     const cx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: 'reduce' });
@@ -447,7 +435,7 @@ export default async function ({ open, check, browser, base }) {
     await tick();
     const look = () =>
       pg.evaluate(() => {
-        const el = document.getElementById('finale6');
+        const el = document.getElementById('finale4');
         for (const a of el.getAnimations({ subtree: true })) a.finish();
         const card = el.querySelector('.card');
         const rec = el.querySelector('.run-rec');
@@ -461,7 +449,7 @@ export default async function ({ open, check, browser, base }) {
           toggle: !!el.querySelector('.run-toggle'),
           total: el.querySelector('[data-k="runTotal"]').textContent,
           cells: [...rec.querySelectorAll('.run-splits li')].map((li) => ({ t: li.querySelector('b').textContent, sw: li.scrollWidth, cw: li.clientWidth, v: vis(li) })),
-          dup: ['total', 'prev', 'split', 'parties'].filter((k) => el.querySelector(`[data-k="${k}"]`)),
+          dup: ['total', 'prev', 'split', 'friends'].filter((k) => el.querySelector(`[data-k="${k}"]`)),
           best: el.querySelector('[data-k="best"]').textContent,
           feats: el.querySelector('[data-k="feats"]').textContent,
           thanks: (el.querySelector('.run-thanks') || {}).textContent || '',
@@ -473,44 +461,40 @@ export default async function ({ open, check, browser, base }) {
     const clock = /^(\d+:)?\d{1,2}:\d\d$/;
     const fits = (x) => x.sh <= x.ch + 1 && x.inView;
     check(
-      `${tag}: 마지막 카드는 판 전체 시간줄(트로피·처음부터 끝까지·여섯 단계)이 늘 펼쳐 있고(접기 단추 없음), 되풀이 칸이 없고, 시간은 한 꼴, '끝까지 함께해 줘서 고마워요!'로 맺고, 스크롤 없이 들어간다(X1)`,
-      shown && m.rec && !m.toggle && m.cells.length === 6 && m.cells.every((c) => c.v && clock.test(c.t)) && clock.test(m.total) && m.total === '4:12:47' && m.dup.length === 0 && m.thanks === '끝까지 함께해 줘서 고마워요!' && fits(m) && (m.rumor || m.tight),
+      `${tag}: 마지막 카드는 판 전체 시간줄(트로피·처음부터 끝까지·네 단계)이 늘 펼쳐 있고(접기 단추 없음), 되풀이 칸이 없고, 시간은 한 꼴, '끝까지 함께해 줘서 고마워요!'로 맺고, 스크롤 없이 들어간다(X1)`,
+      shown && m.rec && !m.toggle && m.cells.length === 4 && m.cells.every((c) => c.v && clock.test(c.t)) && clock.test(m.total) && m.total === '3:37:47' && m.dup.length === 0 && m.thanks === '끝까지 함께해 줘서 고마워요!' && fits(m) && (m.rumor || m.tight),
       JSON.stringify(m),
     );
     check(`${tag}: 한 시간이 넘는 구간(1:02:03)도 시간줄 칸을 넘지 않는다(U10)`, m.cells.some((c) => c.t.length > 5) && m.cells.every((c) => c.sw <= c.cw + 0.5), JSON.stringify(m.cells));
-    // 3·4단계 카드 단추는 다음 단계 문 패드가 뜬 판이면 그 단계를 가리킨다(문을 이미 샀으면 '계속 장사하기'), 소문 줄은 들어가면 보인다
+    // 3단계 카드 단추는 다음 단계 문 패드가 뜬 판이면 그 단계를 가리킨다(문을 이미 샀으면 '계속 장사하기'), 소문 줄은 들어가면 보인다
     const nx = await pg.evaluate(() => {
       const T = window.tunaDock;
       const g = T.game;
-      const out = {};
-      for (const k of [3, 4]) {
-        for (const id of ['finale', 'finale2', 'finale3', 'finale4', 'finale5', 'finale6']) document.getElementById(id).hidden = true;
-        g.paused = false;
-        T.jump(k + 1);
-        g.showStageCardFor(k);
-        const el = document.getElementById(k === 3 ? 'finale3' : 'finale4');
-        for (const an of el.getAnimations({ subtree: true })) an.finish();
-        const card = el.querySelector('.card');
-        const rumor = el.querySelector('.rumor');
-        out[k] = { btn: document.getElementById(`btn-continue${k}`).textContent, rumor: getComputedStyle(rumor).display !== 'none' && !!rumor.textContent, tight: card.classList.contains('tight'), sh: card.scrollHeight, ch: card.clientHeight };
-        // 다음 단계 문을 이미 산 판(다시 띄운 카드)은 '계속 장사하기'
-        const door = k === 3 ? 'partygate' : 'nationgate';
-        if (!g.unlocked.has(door)) g.unlock(door, false);
-        g.showStageCardFor(k);
-        out[k].after = document.getElementById(`btn-continue${k}`).textContent;
-      }
+      for (const el of document.querySelectorAll('.screen[id^="finale"]')) el.hidden = true;
+      g.paused = false;
+      T.jump(4);
+      g.showStageCardFor(3);
+      const el = document.getElementById('finale3');
+      for (const an of el.getAnimations({ subtree: true })) an.finish();
+      const card = el.querySelector('.card');
+      const rumor = el.querySelector('.rumor');
+      const out = { btn: document.getElementById('btn-continue3').textContent, rumor: getComputedStyle(rumor).display !== 'none' && !!rumor.textContent, tight: card.classList.contains('tight'), sh: card.scrollHeight, ch: card.clientHeight };
+      // 다음 단계 문을 이미 산 판(다시 띄운 카드)은 '계속 장사하기'
+      if (!g.unlocked.has('seagate')) g.unlock('seagate', false);
+      g.showStageCardFor(3);
+      out.after = document.getElementById('btn-continue3').textContent;
       return out;
     });
     check(
-      `${tag}: 3·4단계 카드 단추가 다음 단계를 가리키고('4단계: 참치 파티로'·'5단계: 참치 나라로', 문을 산 판은 '계속 장사하기'), 소문 줄은 카드가 넘치지 않으면 보인다(X3)`,
-      nx[3].btn === '4단계: 참치 파티로' && nx[4].btn === '5단계: 참치 나라로' && nx[3].after === '계속 장사하기' && nx[4].after === '계속 장사하기' && [3, 4].every((k) => (nx[k].rumor || nx[k].tight) && nx[k].sh <= nx[k].ch + 1) && (w !== 320 || nx[3].rumor),
+      `${tag}: 3단계 카드 단추가 다음 단계를 가리키고('4단계: 참치랜드로', 문을 산 판은 '계속 장사하기'), 소문 줄은 카드가 넘치지 않으면 보인다(X3)`,
+      nx.btn === '4단계: 참치랜드로' && nx.after === '계속 장사하기' && (nx.rumor || nx.tight) && nx.sh <= nx.ch + 1 && (w !== 320 || nx.rumor),
       JSON.stringify(nx),
     );
     // 메뉴 닉네임 안내는 '이름이에요 ·'를 한 덩어리로 둔다(줄이 '·'로 시작하지 않게)
     if (w === 390) {
       const glue = await pg.evaluate(() => {
         const T = window.tunaDock;
-        for (const id of ['finale', 'finale2', 'finale3', 'finale4', 'finale5', 'finale6']) document.getElementById(id).hidden = true;
+        for (const el of document.querySelectorAll('.screen[id^="finale"]')) el.hidden = true;
         if (!T.game.started) T.start();
         // 안내 글은 메뉴를 열 때 채운다
         document.getElementById('btn-menu').click();
@@ -539,8 +523,8 @@ export default async function ({ open, check, browser, base }) {
       const T = window.tunaDock;
       T.start();
       T.game.tut = 4;
-      T.jump(5);
-      for (const id of ['finale', 'finale2', 'finale3', 'finale4', 'finale5', 'finale6']) document.getElementById(id).hidden = true;
+      T.jump(4);
+      for (const el of document.querySelectorAll('.screen[id^="finale"]')) el.hidden = true;
       T.game.paused = false;
       T.game.simulate(0.2);
       if (document.fonts) await document.fonts.ready;
@@ -549,8 +533,8 @@ export default async function ({ open, check, browser, base }) {
       page.evaluate(
         ({ v, hour }) => {
           const g = window.tunaDock.game;
-          // 시계: 4단계 끝 기록에 서 있다(5단계 문을 사기 전). 한 시간 넘는 판 끝 무렵이면 1:13:45
-          g.stats.time4 = hour ? 4425 : 600;
+          // 시계: 대관식 기록에 서 있다(4단계 문을 사기 전). 한 시간 넘는 판 끝 무렵이면 1:13:45
+          g.stats.coroTime = hour ? 4425 : 600;
           g.updateGoal(g.t, 0);
           g.money = v;
           g.ui.shown = v;
@@ -588,38 +572,39 @@ export default async function ({ open, check, browser, base }) {
     await ctx.close();
   }
 
-  // ── 6. 4~6단계 안내 띠: 왕의 파티·참치 나라의 날·대연회 조건 줄(남은 칸의 모든 묶음)이
-  //    320·390px에서 말줄임 없이 들어간다. 수는 그 줄이 실제로 가질 수 있는 가장 긴 꼴. 사건 줄(파티 타임·손님 배·시식회)은 그 단계 갈래 구역이 본다
+  // ── 6. 4단계 안내 띠: 개장의 밤 조건 줄과 놀아서 여는 해금의 줄(바다 친구 n/3)이
+  //    320·390px에서 말줄임 없이 들어간다
   {
     const { ctx, page, errors } = await open('?nosave&nofx&fixed');
     await page.waitForFunction(() => !document.getElementById('btn-start').disabled, null, { timeout: 240000 });
-    const built = await page.evaluate(() => {
+    const plays = UNLOCKS.filter((u) => u.by === 'play').map((u) => u.id);
+    const built = await page.evaluate((plays) => {
       const T = window.tunaDock;
       const g = T.game;
       g.ui.headless = true;
       T.start();
       g.tut = 4;
-      T.jump(6);
-      for (const id of ['finale', 'finale2', 'finale3', 'finale4', 'finale5', 'finale6']) document.getElementById(id).hidden = true;
+      T.jump(4);
+      for (const el of document.querySelectorAll('.screen[id^="finale"]')) el.hidden = true;
       g.paused = false;
+      g.unlock('seagate', false);
       g.simulate(0.2);
       g.ui.headless = false;
-      const out = [];
-      // 끝 패드 조건 줄: 남은 칸의 모든 묶음(채운 수는 목표 - 1)
+      const out = plays.map((id) => ({ text: g.mods.land.playGoal(id).text, teach: false }));
+      // 끝 패드 조건 줄: 남은 칸의 모든 묶음(채운 수는 목표 - 1)과, 조건이 모자랄 때 모듈이 말하는 줄
       const nv = g.needValue.bind(g);
-      for (const id of ['kingparty', 'nationday', 'banquet']) {
-        const pad = g.padById.get(id);
-        const n = pad.def.needs;
-        const keys = Object.keys(n);
-        for (let mask = 1; mask < 1 << keys.length; mask++) {
-          g.needValue = (k) => (keys.includes(k) ? (mask & (1 << keys.indexOf(k)) ? n[k] - 1 : n[k]) : nv(k));
-          g.strip.pad = null;
-          out.push({ text: g.needsStrip(pad).text, teach: false });
-        }
-        g.needValue = nv;
+      const pad = g.padById.get('grandnight');
+      const n = pad.def.needs;
+      const keys = Object.keys(n);
+      out.push({ text: g.needsTarget(n).text, teach: false });
+      for (let mask = 1; mask < 1 << keys.length; mask++) {
+        g.needValue = (k) => (keys.includes(k) ? (mask & (1 << keys.indexOf(k)) ? n[k] - 1 : n[k]) : nv(k));
+        g.strip.pad = null;
+        out.push({ text: g.needsStrip(pad).text, teach: false });
       }
+      g.needValue = nv;
       return { lines: out };
-    });
+    }, plays);
     const lines = built.lines;
     const measure = () =>
       page.evaluate(async (lines) => {
@@ -642,13 +627,13 @@ export default async function ({ open, check, browser, base }) {
     const r390 = await measure();
     const cut = (r) => r.filter((x) => x.sw > x.cw + 0.5).map((x) => `${x.s} ${x.sw}/${x.cw}`);
     const tight = r320.reduce((a, x) => (x.sw / x.cw > a.r ? { r: x.sw / x.cw, s: x.s } : a), { r: 0, s: '' });
-    check(`4~6단계 끝 조건 줄 ${lines.length}개가 320·390px에서 잘리지 않는다(P5)`, lines.length >= 21 && cut(r320).length === 0 && cut(r390).length === 0, [...cut(r320).map((s) => `320 ${s}`), ...cut(r390).map((s) => `390 ${s}`)].slice(0, 6).join(' | ') || `320 가장 긴 줄 ${Math.round(tight.r * 100)}%: ${tight.s}`);
-    check('W-6: 콘솔 에러 없음(4~6단계 안내 띠)', errors.length === 0, errors.slice(0, 3).join(' | '));
+    check(`4단계 안내 줄 ${lines.length}개(놀아서 여는 해금·끝 조건)가 320·390px에서 잘리지 않는다(P5)`, lines.length >= plays.length + 2 && lines.every((x) => x.text) && cut(r320).length === 0 && cut(r390).length === 0, [...cut(r320).map((s) => `320 ${s}`), ...cut(r390).map((s) => `390 ${s}`)].slice(0, 6).join(' | ') || `320 가장 긴 줄 ${Math.round(tight.r * 100)}%: ${tight.s}`);
+    check('W-6: 콘솔 에러 없음(4단계 안내 띠)', errors.length === 0, errors.slice(0, 3).join(' | '));
     await ctx.close();
   }
 
-  // ── 7. 4~6단계 화면 정리: 대왕 고래가 화면 밖이면 가장자리에 노란 '이쪽!' 핀이 HUD에 걸리지 않고 화면 안에 붙는다.
-  //    1~3단계 설비의 경고는 접힌 채 뜨고 가까이 가면 펼친다(1~3단계 판에서는 글 그대로 뜬다). 사건 패드를 산 알림은 '완료!'가 아니다
+  // ── 7. 4단계 화면 정리: 대왕 고래가 화면 밖이면 가장자리에 노란 '이쪽!' 핀이 HUD에 걸리지 않고 화면 안에 붙는다.
+  //    1~3단계 설비의 경고는 접힌 채 뜨고 가까이 가면 펼친다(1~3단계 판에서는 글 그대로 뜬다)
   {
     const { ctx, page, errors } = await open('?nosave&nofx&fixed');
     await page.setViewportSize({ width: 390, height: 844 });
@@ -672,8 +657,9 @@ export default async function ({ open, check, browser, base }) {
       g.ui.used.clear();
       g.ui.endFrame();
       g.ui.headless = true;
-      T.jump(5);
-      for (const id of ['finale', 'finale2', 'finale3', 'finale4', 'finale5', 'finale6']) document.getElementById(id).hidden = true;
+      T.jump(4);
+      g.unlock('seagate', false);
+      for (const el of document.querySelectorAll('.screen[id^="finale"]')) el.hidden = true;
       g.paused = false;
       g.simulate(1);
       g.ui.headless = false;
@@ -698,22 +684,16 @@ export default async function ({ open, check, browser, base }) {
       g.ui.endFrame();
       const far = g.ui.bubbles.get('grill-far');
       out.farOld = far ? { mini: far.classList.contains('mini'), vis: far.style.visibility, ok: far._ok } : null;
-      out.toast = [];
-      const toast = g.ui.toast.bind(g.ui);
-      g.ui.toast = (t, ...rest) => (out.toast.push(t), toast(t, ...rest));
-      g.unlock('fleet', true);
-      g.ui.toast = toast;
       return out;
     });
     check('W-7: 대왕 고래가 화면 밖이면 가장자리에 노란 핀이 HUD에 걸리지 않고 화면 안에 보인다', !!r.pin && r.pin.edge && r.pin.vis === 'visible' && r.pin.inside && !r.pin.hud, JSON.stringify(r.pin));
-    check('W-7: 4~6단계에서 1~3단계 설비 경고는 접힌 채 뜨고 가까이 가면 펼친다(1~3단계 판은 글 그대로)', r.early === false && r.late === true && r.near === false, JSON.stringify(r));
-    check('W-7: 4~6단계에서 화면 밖의 접힌 1~3단계 경고는 가장자리 느낌표로도 안 남는다', !!r.farOld && r.farOld.ok === false, JSON.stringify(r.farOld));
-    check("W-7: 사건 패드(손님 배)를 산 알림은 '완료!'가 아니다", r.toast[0] === '손님 배를 불렀어요!', JSON.stringify(r.toast));
-    check('W-7: 콘솔 에러 없음(4~6단계 화면 정리)', errors.length === 0, errors.slice(0, 3).join(' | '));
+    check('W-7: 4단계에서 1~3단계 설비 경고는 접힌 채 뜨고 가까이 가면 펼친다(1~3단계 판은 글 그대로)', r.early === false && r.late === true && r.near === false, JSON.stringify(r));
+    check('W-7: 4단계에서 화면 밖의 접힌 1~3단계 경고는 가장자리 느낌표로도 안 남는다', !!r.farOld && r.farOld.ok === false, JSON.stringify(r.farOld));
+    check('W-7: 콘솔 에러 없음(4단계 화면 정리)', errors.length === 0, errors.slice(0, 3).join(' | '));
     await ctx.close();
   }
 
-  // ── 8. 말풍선이 HUD 밑에 깔리지 않는다(390x844: 5단계 손님 배·고래, 4단계 파티). 4~6단계는 HUD에 걸린 가장자리 말풍선을
+  // ── 8. 말풍선이 HUD 밑에 깔리지 않는다(390x844). 4단계는 HUD에 걸린 가장자리 말풍선을
   //    그 밑으로 내리고 나머지는 감춘다. 1~3단계는 걸린 동안 감춘다(가장자리 말풍선도 내리지 않는다).
   //    움직임 줄이기(open의 reducedMotion)에서 말풍선에 전환이 걸리지 않는다: 걸리면 새 말풍선이 화면 왼쪽 위(돈 밑)에, 다시 보인 말풍선이 속이 빈 채 그려진다
   {
@@ -771,11 +751,12 @@ export default async function ({ open, check, browser, base }) {
         T.start();
         g.tut = 4;
         if (n > 1) T.jump(n);
-        for (const id of ['finale', 'finale2', 'finale3', 'finale4', 'finale5', 'finale6']) document.getElementById(id).hidden = true;
+        if (n === 4) g.unlock('seagate', false);
+        for (const el of document.querySelectorAll('.screen[id^="finale"]')) el.hidden = true;
         g.paused = false;
         g.simulate(1);
         ui.headless = false;
-        // 딱지 줄(4~6단계 statusLate)과 HUD는 화면이 있는 update가 쓴다
+        // 딱지 줄(4단계 statusLate)과 HUD는 화면이 있는 update가 쓴다
         for (let i = 0; i < 3; i++) {
           g.update(1 / 30);
           ui.endFrame();
@@ -789,7 +770,7 @@ export default async function ({ open, check, browser, base }) {
       prep(1);
       res.early = look();
       res.earlyLate = !!ui.statusLate;
-      prep(5);
+      prep(4);
       res.late = look();
       res.lateLate = !!ui.statusLate;
       // 감춘 말풍선을 다시 보이게 해도 속(아이콘·숫자)이 같이 보인다
@@ -804,8 +785,8 @@ export default async function ({ open, check, browser, base }) {
     const l = r.late;
     const vis = Object.entries(l).filter(([, b]) => b.vis === 'visible');
     check('W-8: 1~3단계는 HUD에 걸린 말풍선을 예전처럼 감춘다(가장자리 말풍선도 내리지 않는다)', !r.earlyLate && e['w8-money']?.vis === 'hidden' && e['w8-btn']?.vis === 'hidden' && e['w8-edge']?.edge === 'edge-l' && e['w8-edge'].vis === 'hidden' && e['w8-edge'].hud, JSON.stringify(e));
-    check('W-8: 4~6단계에서 보이는 말풍선은 HUD 밑에 깔리지 않고 화면 안에 다 들어온다(아래 끝 포함)', r.lateLate && vis.length >= 4 && vis.every(([, b]) => !b.hud && b.inside), JSON.stringify(l));
-    check('W-8: 4~6단계에서 HUD에 걸린 가장자리 말풍선은 HUD 밑으로 내려와 보이고, 걸린 보통 말풍선은 감춘다', l['w8-edge']?.edge === 'edge-l' && l['w8-edge'].vis === 'visible' && l['w8-money']?.vis === 'hidden' && l['w8-btn']?.vis === 'hidden', JSON.stringify({ edge: l['w8-edge'], money: l['w8-money'], btn: l['w8-btn'] }));
+    check('W-8: 4단계에서 보이는 말풍선은 HUD 밑에 깔리지 않고 화면 안에 다 들어온다(아래 끝 포함)', r.lateLate && vis.length >= 4 && vis.every(([, b]) => !b.hud && b.inside), JSON.stringify(l));
+    check('W-8: 4단계에서 HUD에 걸린 가장자리 말풍선은 HUD 밑으로 내려와 보이고, 걸린 보통 말풍선은 감춘다', l['w8-edge']?.edge === 'edge-l' && l['w8-edge'].vis === 'visible' && l['w8-money']?.vis === 'hidden' && l['w8-btn']?.vis === 'hidden', JSON.stringify({ edge: l['w8-edge'], money: l['w8-money'], btn: l['w8-btn'] }));
     check('W-8: 움직임 줄이기에서도 말풍선은 전환 없이 endFrame이 쓴 자리에 그려진다(왼쪽 위 0,0에 남지 않는다)', [...Object.values(e), ...Object.values(l)].every((b) => b.placed && b.anim === 0), JSON.stringify(Object.fromEntries(Object.entries(l).map(([k, b]) => [k, [b.placed, b.anim]]))));
     check('W-8: 다시 보인 말풍선은 속(아이콘·숫자)도 바로 보인다(빈 풍선이 아니다)', r.back.vis === 'visible' && r.back.kids.length > 0 && r.back.kids.every((v) => v === 'visible'), JSON.stringify(r.back));
     check('W-8: 콘솔 에러 없음(말풍선과 HUD)', errors.length === 0, errors.slice(0, 3).join(' | '));

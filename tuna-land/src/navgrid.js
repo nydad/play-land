@@ -1,8 +1,7 @@
-import { islandOn } from './config.js';
+import { islandOn, PARK } from './config.js';
 
-// 4~6단계 걷기 격자: 5단계 새 부두(x 30~38, 손님 배 싣는 칸 x 31~37.9, 여객선 2호 싣는 칸 36.9) 너머까지(1~3단계 격자는 x 30.5에서
-// 끝나 부두에 못 닿는다). 1~3단계 격자와 칸 자리가 같게 원점은 그대로, 동쪽 끝만 늘린다
-const LATE_X1 = 43.4;
+// 4단계 걷기 격자는 공원 터(캠프 남쪽) 끝까지 간다. 1~3단계 격자와 칸 자리가 같게 원점은 그대로, 남쪽 끝만 늘린다
+const LATE_Z1 = PARK.z1 + 0.5;
 
 // 0.4 단위 격자 위 A* 길찾기. 봇과 나눔 일꾼이 함께 쓴다
 export class NavGrid {
@@ -14,12 +13,12 @@ export class NavGrid {
     this.x0 = this.island ? -38.6 : -10.5;
     // 2단계 항구의 부두(북쪽 끝 z -12.2)까지
     this.z0 = -12.6;
-    // 4~6단계 모듈이 지어진 판(late)만 격자와 길찾기 한도(search)를 넓힌다: 1~3단계 판의 길이 그대로이게
+    // 4단계 모듈이 지어진 판(late)만 격자와 길찾기 한도(search)를 넓힌다: 1~3단계 판의 길이 그대로이게
     this.late = late;
     // 2단계 부두 시장(동쪽 끝 x 30)까지
-    this.nx = Math.ceil(((this.late ? LATE_X1 : 30.5) - this.x0) / this.cs) + 1;
+    this.nx = Math.ceil((30.5 - this.x0) / this.cs) + 1;
     // 요리 마당까지(울타리 z 14.5): 격자가 마당까지 닿지 않으면 마당 안쪽이 전부 벽으로 잡힌다
-    this.nz = Math.ceil((15.0 - this.z0) / this.cs) + 1;
+    this.nz = Math.ceil(((this.late ? LATE_Z1 : 15.0) - this.z0) / this.cs) + 1;
     this.walk = new Uint8Array(this.nx * this.nz);
     this.t = 0;
     this.g = new Float32Array(this.nx * this.nz);
@@ -34,7 +33,7 @@ export class NavGrid {
     for (let j = 0; j < nz; j++) {
       for (let i = 0; i < nx; i++) this.walk[j * nx + i] = game.walkable(this.x0 + i * cs, this.z0 + j * cs, 0.4) ? 1 : 0;
     }
-    // 막아 둔 칸(banToward, 4~6단계만 생긴다): 때가 지난 것은 푼다
+    // 막아 둔 칸(banToward, 4단계만 생긴다): 때가 지난 것은 푼다
     if (this.ban.size) {
       const now = game.stats.time;
       for (const [k, until] of this.ban) {
@@ -99,8 +98,8 @@ export class NavGrid {
     return -1;
   }
 
-  // 4~6단계 출발 칸: 가장 가까운 걷는 칸 가운데 지금 자리에서 곧장 갈 수 있는 칸(clear). 격자 칸(반지름 0.4로 봄)이 없는 좁은 틈(반지름 0.38인
-  // 몸은 선다: ㄷ 북동 모서리 쪽문 골목)에 서 있으면 가장 가까운 칸이 벽 너머 마당 칸일 수 있어, 그 칸에서 찾은 길은 몸이 따라갈 수 없다
+  // 4단계 출발 칸: 가장 가까운 걷는 칸 가운데 지금 자리에서 곧장 갈 수 있는 칸(clear). 격자 칸(반지름 0.4로 봄)이 없는 좁은 틈(반지름 0.38인
+  // 몸은 선다)에 서 있으면 가장 가까운 칸이 벽 너머 칸일 수 있어, 그 칸에서 찾은 길은 몸이 따라갈 수 없다
   nearestReach(sx, sz) {
     const k = this.idx(sx, sz);
     const i0 = k % this.nx;
@@ -132,7 +131,7 @@ export class NavGrid {
     const r = this.search(s, goal);
     if (r.found) return this.trace(s, goal, sx, sz);
     if (!this.late) return null;
-    // 4~6단계: 못 닿는 곳(ㄷ 남동 구석 썰매 문 싣는 칸처럼 0.4 격자로는 막힌 좁은 칸)이면 닿는 칸 가운데 가장 가까운 칸까지 간다(마지막
+    // 4단계: 못 닿는 곳(0.4 격자로는 막힌 좁은 칸)이면 닿는 칸 가운데 가장 가까운 칸까지 간다(마지막
     // 걸음은 update가 목표로 곧장: 칸 안에 들면 싣는다). 발밑 칸이 갇혔으면(비스듬히 미끄러져 들어온 구석) 곁 칸(3칸 안, 가까운 여섯)에서 다시 찾아
     // 그 칸을 첫 걸음으로 둔다. 목표로 곧장 걸으면 그 구석에서 빠져나오지 못한다
     const cell = (k) => [k % nx, Math.floor(k / nx)];
@@ -211,8 +210,8 @@ export class NavGrid {
     let guard = 0;
     let best = s;
     let bestH = Infinity;
-    // 한도: 1~3단계는 20000번. 4~6단계는 격자 전체(칸마다 이웃 여덟 번까지 들어온다): ㄷ자 가판·시장을 돌아가는 길(시장 안 →
-    // 썰매 문)이 한도에서 끊기면 봇이 목표로 곧장 걷다 시장 남쪽 구석에 끼인다
+    // 한도: 1~3단계는 20000번. 4단계는 격자 전체(칸마다 이웃 여덟 번까지 들어온다): 먼 길이 한도에서
+    // 끊기면 봇이 목표로 곧장 걷다 구석에 끼인다
     const limit = this.late ? this.nx * this.nz * 8 : 20000;
     while (heap.length && guard++ < limit) {
       const [, k] = pop();

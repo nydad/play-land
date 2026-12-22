@@ -102,7 +102,7 @@ function steakTexture(gold) {
   return t;
 }
 
-export function steakGeometry() {
+function steakGeometry() {
   const geo = new THREE.ExtrudeGeometry(steakShape(), {
     depth: DEPTH,
     bevelEnabled: true,
@@ -245,7 +245,7 @@ export class ItemLayer {
     let n = 0;
     for (const o of this.items) {
       if (live >= this.capacity) break;
-      if (!o.parent || !o.visible) continue;
+      if (!o.parent || !o.visible || !o.parent.visible) continue;
       live++;
       if (!inView(o.matrixWorld, this.sphere)) continue;
       this.mesh.setMatrixAt(n, o.matrixWorld);

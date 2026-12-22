@@ -7,8 +7,8 @@
 // 다시 밟아야 다음 단계에 돈이 들어간다(서 있는 채로 다음 단계까지 빨려 들어가지 않게).
 // 값: 한 단계마다 그 요리 바탕값의 MASTERY.step씩 더(game.dishMult). 박람회 조건 expoNeeds.mastery는 세 패드 단계의 합이다(total).
 // 설비 위 별 줄(crest)은 1~5단계에 금별 1~5개, 6~10단계에 붉은 별, 11~15단계에 푸른 별, 그 뒤로는 푸른 별 다섯이다.
-// 요리 그림은 단계 문턱에서만 바뀐다(보이는 성장: Lv.1 그 요리의 특별 색 · Lv.3 금테 · Lv.5 금박, art/dishes.js upgradeDish·styleDish,
-// 4~6단계 줄(모둠·고래·코스)은 그 단계 모듈의 setMasteryLv가 그린다). 문턱 사이 단계에는 새 텍스처를 만들지 않는다.
+// 요리 그림은 단계 문턱에서만 바뀐다(보이는 성장: Lv.1 그 요리의 특별 색 · Lv.3 금테 · Lv.5 금박, art/dishes.js upgradeDish·styleDish.
+// 4단계 모듈이 더한 줄은 그 모듈의 setMasteryLv가 그린다). 문턱 사이 단계에는 새 텍스처를 만들지 않는다.
 import * as THREE from 'three';
 import { DECK_Y, CAMERA, MASTERY, LAST_STEP1, MONEY_MAX, saveNum, trackCost, stageOf, STAGES } from './config.js';
 import { Pad } from './pads.js';
@@ -17,10 +17,9 @@ import { quiet } from './fx.js';
 import { money } from './money.js';
 
 // 대뱃살 강화 줄은 3단계 대뱃살 바 해금(omakase)을 기다린다.
-// 줄이 속한 단계는 when 해금 가운데 가장 늦은 단계다. 3단계부터의 줄(대뱃살·4~6단계 줄)은 1·2단계 판의 난수 차례를 밀지 않게 quiet 안에서 짓는다.
+// 줄이 속한 단계는 when 해금 가운데 가장 늦은 단계다. 3단계부터의 줄(대뱃살)은 1·2단계 판의 난수 차례를 밀지 않게 quiet 안에서 짓는다.
 const trackStage = (t) => Math.max(1, ...t.when.map((id) => stageOf(id)));
 const lateTrack = (t) => trackStage(t) >= 3;
-// 4단계 문(참치 파티)부터 패드를 걷는 요리 줄(그 요리는 4단계부터 팔지 않는다: 단계·값 배율은 남는다)
 
 // 사라지지 않는 패드의 바닥 칠: 살 수 없을 때 남보랏빛 바탕에 금빛 괄호(보통 패드는 회색 바탕에 흰 괄호)
 const LOOK = { bg: 'rgba(62,46,112,0.6)', edge: '#ffd86a' };
@@ -204,7 +203,7 @@ export class Mastery {
     return `한 단계 더 올리면 1분 +$${r.toLocaleString('en-US')}쯤`;
   }
 
-  // 강화 줄 하나(track id: moduum·whale·course …)의 단계. 그 줄이 없으면 0(4~6단계 끝 조건 'moduumLv'·'whaleLv'·'courseLv')
+  // 강화 줄 하나(track id: gui·don·sushi·otoro)의 단계. 그 줄이 없으면 0
   levelOf(id) {
     for (const p of this.pads) if (p.track.id === id) return p.level;
     return 0;
@@ -223,52 +222,15 @@ export class Mastery {
     return 1;
   }
 
-  // 패드가 뜰 때인가: 1단계를 다 지었고(마디 공개: 1단계 패드와 함께 뜨지 않는다) when 해금을 다 갖췄다. 쉬는 요리 줄은 숨는다
+  // 패드가 뜰 때인가: 1단계를 다 지었고(마디 공개: 1단계 패드와 함께 뜨지 않는다) when 해금을 다 갖췄다
   ready(track) {
     const g = this.game;
-    return g.stepNow() > LAST_STEP1 && track.when.every((id) => g.unlocked.has(id)) && !this.retired(track);
+    return g.stepNow() > LAST_STEP1 && track.when.every((id) => g.unlocked.has(id));
   }
 
-  // 쉬는 요리 줄인가(단계와 값 배율은 그대로 남는다)
-  retired(track) {
-    return !!track.retireAt && this.game.unlocked.has(track.retireAt);
-  }
-
-  announceRetirement(door) {
-    const names = this.pads.filter((p) => p.track.retireAt === door).map((p) => p.track.name.replace(/ 강화$/, ''));
-    if (!names.length) return;
-    const pot = door === 'partygate' && this.game.unlocked.has('pot') ? '덮밥 솥과 ' : '';
-    this.game.notifyOnce(`retire-${door}`, `${pot}${names.join('·')} 강화는 이제 쉬어요`, '올린 값은 그대로예요');
-  }
-
-  capped(pad) {
-    return !!pad.track.costs && pad.level >= pad.track.costs.length;
-  }
-
-  // 뜰 때가 된 패드를 띄우고, 쉬는 줄의 패드는 걷는다(game.refreshPads가 부른다. 뜬 수는 '새 설비 N개' 알림에 세지 않는다)
+  // 뜰 때가 된 패드를 띄운다(game.refreshPads가 부른다. 뜬 수는 '새 설비 N개' 알림에 세지 않는다)
   refresh(animate = true) {
-    for (const p of this.pads) {
-      if (!p.visible && this.ready(p.track) && !this.capped(p)) p.show(animate, animate ? 0.4 : 0);
-      else if (p.visible && (this.retired(p.track) || this.capped(p))) {
-        p.visible = false;
-        p.mesh.visible = false;
-        p.setCharge(0);
-        this.refundRetired(p, animate);
-      }
-    }
-  }
-
-  // 쉬는 줄 패드에 나눠 낸 돈은 다시 낼 길이 없다: 단계는 두고 낸 돈만 돌려준다(한 번: paid가 0이 된다)
-  refundRetired(p, animate) {
-    const g = this.game;
-    const v = Math.floor(p.paid || 0);
-    p.paid = 0;
-    if (v <= 0) return;
-    g.money = Math.min(MONEY_MAX, g.money + v);
-    if (g.ui) {
-      g.ui.shown = g.money;
-      if (animate) g.ui.toast('쉬는 강화의 넣다 만 돈', `${p.track.dish} ${money(v)} 돌려받았어요`);
-    }
+    for (const p of this.pads) if (!p.visible && this.ready(p.track)) p.show(animate, animate ? 0.4 : 0);
   }
 
   // 지금 바닥에 뜬 패드 가운데 다음 단계가 가장 싼 것(같으면 가까운 것). 없으면 null(자동 진행·박람회 조건 안내가 쓴다)
@@ -299,7 +261,6 @@ export class Mastery {
   // 한 단계 올린다(패드에 값을 다 냈을 때)
   levelUp(pad) {
     const g = this.game;
-    if (this.capped(pad) || this.retired(pad.track)) return;
     const tr = pad.track;
     const before = this.priceNow(tr);
     pad.setLevel(Math.min(MASTERY.maxLevel, pad.level + 1));
@@ -322,30 +283,23 @@ export class Mastery {
     g.buzz([20, 30, 20]);
     if (!g.reduceMotion) g.shake = Math.max(g.shake || 0, 0.3);
     // 알림은 처음엔 패드의 쓰임, 단계 끝 조건을 채우는 동안은 강화 단계, 그 뒤엔 오른 값을 보여 준다.
-    // 박람회·대관식은 강화 합을, 4~6단계 끝은 그 강화 줄 하나의 단계를 보여 준다('왕의 파티까지 모둠 강화 Lv.1/2').
     const lv = pad.level;
     const after = this.priceNow(tr);
     const need = this.expoNeed();
     const total = this.total();
-    // 이 강화 줄 하나의 단계가 아직 안 연 단계 끝의 조건인가('moduumLv'·'whaleLv'·'courseLv')
-    const lvKey = `${tr.id}Lv`;
-    const lvNeed = g.needGoal(lvKey);
     // 처음 한 번의 안내는 실제로 뜰 때 적는다(ui.toast의 once: 줄에서 버려지면 다음 단계 때 다시). 이미 줄에서 기다리면 다시 달지 않는다
     const first = g.canNotifyOnce('mastery');
     let sub;
     if (first) sub = '강화 패드는 사라지지 않아요 · 계속 올릴 수 있어요';
     else if (need && total <= need) sub = `${g.finaleName(g.needGoalId('mastery'))}까지 강화 ${total}/${need}`;
-    else if (lvNeed && lv <= lvNeed) sub = `${g.finaleName(g.needGoalId(lvKey))}까지 ${g.needCell(lvKey, lvNeed)}`;
     else sub = `${tr.dish} ${tr.unit} $${before.toLocaleString('en-US')} → $${after.toLocaleString('en-US')}`;
     g.ui.toast(`${tr.name} Lv.${lv}!`, sub, '', first ? 'mastery' : null);
     // 좋아진 설비 위에 한 개 값의 변화와 모양 문턱(showoff.js level)
     if (g.showoff) g.showoff.level(tr, lv, before, after);
-    if (this.capped(pad)) this.refresh(false);
     g.save();
   }
 
-  // 아직 열지 않은 단계 끝(박람회, 그 뒤로는 대관식)의 강화 합 조건(없거나 다 열었으면 0). 4~6단계 끝은
-  // 강화 줄 하나의 단계('moduumLv' 등)를 본다(levelUp)
+  // 아직 열지 않은 단계 끝(박람회, 그 뒤로는 대관식)의 강화 합 조건(없거나 다 열었으면 0)
   expoNeed() {
     return this.game.needGoal('mastery');
   }
@@ -359,7 +313,7 @@ export class Mastery {
     if (!p || p.level <= 0) return;
     upgradeDish(p.track.kind);
     // 단계 문턱의 요리 모양(보이는 성장): Lv.3 금테, Lv.5 금박. 그림만이라 styleDish가 quiet 안에서 짓는다.
-    // 4~6단계 줄(모둠·고래·코스)은 그 단계 모듈이 그린다(src/stages.js setMasteryLv, 그림만이라 quiet 안에서).
+    // 4단계 모듈이 더한 줄은 그 모듈이 그린다(src/stages.js setMasteryLv, 그림만이라 quiet 안에서).
     const look = { rim: p.level >= 3, leaf: p.level >= 5 };
     styleDish(p.track.kind, look);
     const M = trackStage(p.track) >= 4 ? g.modFor(p.track.when[0]) : null;
@@ -427,11 +381,6 @@ export class Mastery {
       const v = ok ? saveNum(e.paid) : NaN;
       p.paid = v > 0 ? Math.min(p.def.cost - 1, Math.floor(v)) : 0;
       if (Number.isFinite(v) && v > p.paid && v <= MONEY_MAX) refund += Math.floor(v - p.paid);
-      // 쉬는 줄과 상한에 닿은 줄의 낸 돈은 다 돌려준다
-      if ((this.retired(p.track) || this.capped(p)) && p.paid > 0) {
-        refund += p.paid;
-        p.paid = 0;
-      }
     }
     for (const p of this.pads) this.apply(p.track.id, false);
     return refund;
@@ -440,7 +389,7 @@ export class Mastery {
   // 계획 화면의 '강화' 줄(treeui.js). 칸 모양은 treeState 한 칸과 같고 mastery·level·now가 더 있다
   treeState() {
     const g = this.game;
-    // 3단계부터의 줄(대뱃살 강화, 4~6단계 줄)은 그 단계 문을 연 뒤에만 보인다(1·2단계 계획 화면은 세 줄).
+    // 3단계부터의 줄(대뱃살 강화)은 그 단계 문을 연 뒤에만 보인다(1·2단계 계획 화면은 세 줄).
     return this.pads.filter((p) => { const s = trackStage(p.track); return s < 3 || g.unlocked.has(STAGES[s - 1].door); }).map((p) => {
       const t = p.track;
       const visible = p.visible;

@@ -1,4 +1,4 @@
-// 이 기기에서 6단계 대연회까지 끝낸 판 수만큼 시작 화면에 금빛 참치가 나타난다.
+// 이 기기에서 마지막 단계(4단계 '개장의 밤')까지 끝낸 판 수만큼 시작 화면에 금빛 참치가 나타난다.
 // 금빛 참치는 TITLE_MAX마리까지 바다를 돌다가 게임을 시작하면 물속으로 들어간다.
 // game.js의 celebrate는 마지막 단계에서 stageResult().fair인 판만 addFinal로 센다.
 import { TunaBatch } from './art/tuna.js';

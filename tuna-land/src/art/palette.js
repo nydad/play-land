@@ -30,13 +30,13 @@ export const PAL = {
   boot: '#6a4634',
   bootSole: '#3f2e27',
   strap: '#80533a',
-  playerCoat: '#4a92d2',
-  playerHat: '#d9564c',
+  playerCoat: '#e4452f',
+  playerHat: '#ffd23a',
   playerPants: '#3a4668',
   helperCoat: '#e39a52',
   helperHat: '#3a4668',
   // 요리 마당 사람들: 서빙 일꾼(흰 웃옷·연두 모자), 미식가(보라 코트·금빛 모자), 썰매꾼(주황 파카).
-  // 서빙 모자는 다른 일꾼·플레이어(빨강) 모자와 겹치지 않아야 한다(빨간 모자면 그릴 옆에 플레이어가 둘로 보인다)
+  // 서빙 모자는 다른 일꾼·플레이어(노랑) 모자와 겹치지 않아야 한다(빨간 모자면 그릴 옆에 플레이어가 둘로 보인다)
   serverCoat: '#f4f2ee',
   serverHat: '#86c440',
   gourmetCoat: '#6b4fa0',
@@ -52,15 +52,15 @@ export const PAL = {
   crowdHats: ['#9fb4d2', '#a8bcd8', '#96accb', '#b0c3dd', '#a3b7d4', '#9ab0d0', '#dfe5ee'],
   crowdPants: ['#4a679f', '#44619a', '#506ca4'],
   // 구경꾼 파카 색은 people.js의 makeCrowd가 별도 난수로 섞어 인파가 한 가지 색으로 보이지 않게 한다.
-  crowdMix: ['#d0574b', '#e2b14d', '#4f9e8f', '#7aa65a', '#9a7cc0', '#e0874a', '#d9788f', '#5aa0c8', '#b5654a', '#e9dcc0'],
-  crowdMixHats: ['#f4ecdc', '#d4473a', '#f6c344', '#9fb4d2', '#5c8f6a'],
+  crowdMix: ['#a8574b', '#e2b14d', '#4f9e8f', '#7aa65a', '#9a7cc0', '#e0874a', '#d9788f', '#5aa0c8', '#b5654a', '#e9dcc0'],
+  crowdMixHats: ['#f4ecdc', '#b0604a', '#f6c344', '#9fb4d2', '#5c8f6a'],
   // 참치
-  tunaBack: '#3a4f78',
-  tunaBlue: '#5676a8',
-  tunaSilver: '#aab6c9',
-  tunaBelly: '#cfd7e2',
+  tunaBack: '#27416f',
+  tunaBlue: '#3f73b6',
+  tunaSilver: '#bccbe0',
+  tunaBelly: '#edf3fa',
   tunaFin: '#2f3c5e',
-  tunaFinlet: '#e0c060',
+  tunaFinlet: '#ffcf3f',
   tunaOutline: '#16203b',
   // 스테이크
   steakMeat: '#d86e42',

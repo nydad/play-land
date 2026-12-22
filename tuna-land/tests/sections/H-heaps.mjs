@@ -8,8 +8,8 @@ import { UNLOCKS, LAST_STEP1 } from '../../src/config.js';
 
 export const title = 'H. 더미 고르기(대왕 참치 고기 · 나눔 일꾼)';
 
-// 2단계 16차례까지(시장 ~ 일꾼 3호·관광 썰매·쌍집게). 나눔 일꾼은 따로
-const STAGE2 = UNLOCKS.filter((u) => u.step > LAST_STEP1 && u.step <= 16 && u.id !== 'hauler').map((u) => u.id);
+// 2단계 항구 앞까지(시장 ~ 일꾼 3호·관광 썰매·쌍집게). 나눔 일꾼은 따로
+const STAGE2 = UNLOCKS.filter((u) => u.step > LAST_STEP1 && u.step < UNLOCKS.find((v) => v.id === 'harbor').step && u.id !== 'hauler').map((u) => u.id);
 
 // 씨앗 난수(mulberry32)와 프레임 멈춤: 같은 씨앗이면 같은 판
 const seedScript = (seed) =>
@@ -31,7 +31,11 @@ const HELPERS = `window.__h = {
     g.ui.headless = true;
     T.start();
     T.jump(2);
+    // 나눔 일꾼은 3번 레이저와 같이 온다(묶음). 있는 판과 없는 판을 견주려고, 이미 있는 것으로 적어 두었다가 지운다: 묶음이 세우지 않는다
+    g.unlocked.add('hauler');
     for (const id of ids) g.unlock(id, false);
+    g.unlocked.delete('hauler');
+    if (g.hauler) throw new Error('나눔 일꾼이 벌써 섰다');
     if (hauler) g.unlock('hauler', false);
     // 첫 대왕 참치는 이미 본 판(첫 출몰 문턱 없이)
     g.stats.giants = Math.max(1, g.stats.giants);

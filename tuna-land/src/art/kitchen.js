@@ -175,10 +175,7 @@ export const GRILL = {
   cook: [0, -0.45],
 };
 
-// twin: 4단계 '쌍화덕'(제자리 업그레이드). 발자국은 같고 화덕이 둘로 갈라진다(돌 고리 둘·석쇠 둘·불꽃 두 무리), 굴뚝은 돌로 쌓은
-// 높은 굴뚝(2.3)이 된다. 석쇠 자리(grate)는 그대로 하나: 두 장이 한 장씩 두 석쇠 위에 놓인다(배치 간격이 석쇠 사이와 같다)
-const TWIN = { cx: 0.32, rx: 0.3, chimneyTop: 2.3 };
-export function makeGrill({ twin = false } = {}) {
+export function makeGrill() {
   const root = new THREE.Group();
   const parts = [];
   const r = rng(11);
@@ -194,23 +191,16 @@ export function makeGrill({ twin = false } = {}) {
     return [inner ? mixHex(tone, PAL.soot, 0.6) : tone, 0.72 + 0.28 * sm(0, 0.45, p.y)];
   };
   // 화덕 돌: 뒤·양끝은 석쇠를 받치게 높고, 앞은 낮아 숯불이 보인다.
-  // 쌍화덕은 고리 둘(x ±TWIN.cx)에 일곱씩, 가운데 칸막이 돌은 두 고리가 같이 쓴다(겹치는 자리는 하나만)
-  const rings = twin ? [[-TWIN.cx, TWIN.rx, 7], [TWIN.cx, TWIN.rx, 7]] : [[0, H.rx, 10]];
-  let si = 0;
-  for (const [ox, rx, cnt] of rings) {
-    ellipseSpots(rx, H.rz, cnt, 0).forEach((s) => {
-      if (twin && ((ox < 0 && s.x > rx * 0.7) || (ox > 0 && s.x < -rx * 0.95))) return;
-      const i = si++;
-      const front = s.z > 0.05;
-      const h = (front ? GRILL.frontY : 0.5) + (r() - 0.5) * 0.03;
-      const g = new RoundedBoxGeometry((twin ? 0.24 : 0.3) + r() * 0.04, h, 0.2, 2, 0.07);
-      lumpy(g, i + 1);
-      g.translate(0, h / 2, 0);
-      g.rotateY(s.yaw);
-      g.translate(H.x + ox + s.x, 0, H.z + s.z);
-      put(parts, g, stoneColor(i));
-    });
-  }
+  ellipseSpots(H.rx, H.rz, 10, 0).forEach((s, i) => {
+    const front = s.z > 0.05;
+    const h = (front ? GRILL.frontY : 0.5) + (r() - 0.5) * 0.03;
+    const g = new RoundedBoxGeometry(0.3 + r() * 0.04, h, 0.2, 2, 0.07);
+    lumpy(g, i + 1);
+    g.translate(0, h / 2, 0);
+    g.rotateY(s.yaw);
+    g.translate(H.x + s.x, 0, H.z + s.z);
+    put(parts, g, stoneColor(i));
+  });
   // 숯 덩이: 빛나는 숯불 위에 반쯤 덮여 "불 위의 숯"으로 읽힌다
   for (let i = 0; i < 7; i++) {
     const g = new THREE.IcosahedronGeometry(0.055 + r() * 0.025, 0);
@@ -219,13 +209,11 @@ export function makeGrill({ twin = false } = {}) {
     put(parts, g, PAL.coal);
   }
 
-  // 무쇠 석쇠: 양끝 돌 위에 걸친다(쌍화덕은 가운데 0.08 틈을 둔 둘). 앞 테두리가 선반의 구이와 닿지 않게 깊이는 ±0.15
+  // 무쇠 석쇠: 양끝 돌 위에 걸친다. 앞 테두리가 선반의 구이와 닿지 않게 깊이는 ±0.15
   const gy = GRILL.grateY - 0.016;
-  for (const [x0, x1] of twin ? [[-0.6, -0.04], [0.04, 0.6]] : [[-0.6, 0.6]]) {
-    for (const dz of [-0.11, -0.055, 0, 0.055, 0.11]) put(parts, rod(new THREE.Vector3(x0, gy, H.z + dz), new THREE.Vector3(x1, gy, H.z + dz), 0.014, 0.014, 6), ironColor());
-    for (const dz of [-0.15, 0.15]) put(parts, rod(new THREE.Vector3(x0 - 0.03, gy, H.z + dz), new THREE.Vector3(x1 + 0.03, gy, H.z + dz), 0.02, 0.02, 6), ironColor());
-    for (const dx of [x0 - 0.02, x1 + 0.02]) put(parts, rod(new THREE.Vector3(dx, gy, H.z - 0.16), new THREE.Vector3(dx, gy, H.z + 0.16), 0.02, 0.02, 6), ironColor());
-  }
+  for (const dz of [-0.11, -0.055, 0, 0.055, 0.11]) put(parts, rod(new THREE.Vector3(-0.6, gy, H.z + dz), new THREE.Vector3(0.6, gy, H.z + dz), 0.014, 0.014, 6), ironColor());
+  for (const dz of [-0.15, 0.15]) put(parts, rod(new THREE.Vector3(-0.63, gy, H.z + dz), new THREE.Vector3(0.63, gy, H.z + dz), 0.02, 0.02, 6), ironColor());
+  for (const dx of [-0.62, 0.62]) put(parts, rod(new THREE.Vector3(dx, gy, H.z - 0.16), new THREE.Vector3(dx, gy, H.z + 0.16), 0.02, 0.02, 6), ironColor());
 
   // 앞(남) 선반: 낮은 앞돌 위와 통나무 다리 둘에 걸친 판자. 구이가 여기 쌓인다
   {
@@ -258,37 +246,22 @@ export function makeGrill({ twin = false } = {}) {
     lumpy(base, 23);
     base.translate(C.x, 0.23, C.z);
     put(parts, base, stoneColor(5, false));
-    if (twin) {
-      // 쌍화덕: 돌을 쌓아 올린 높은 굴뚝(돌 다섯 켜, 위로 갈수록 좁다)과 눈 얹은 갓
-      for (let k = 0; k < 5; k++) {
-        const w = 0.3 - k * 0.025;
-        const st = new RoundedBoxGeometry(w, 0.36, w, 1, 0.06);
-        lumpy(st, 60 + k);
-        st.rotateY(k * 0.5);
-        st.translate(C.x, 0.46 + 0.18 + k * 0.34, C.z);
-        put(parts, st, stoneColor(7 + k, false));
-      }
-      const lid = new RoundedBoxGeometry(0.3, 0.06, 0.3, 1, 0.02);
-      lid.translate(C.x, TWIN.chimneyTop - 0.03, C.z);
-      put(parts, lid, (p, n) => (n.y > 0.5 ? [PAL.snow, 1] : [PAL.stoneDark, 0.85]));
-    } else {
-      const pipe = new THREE.CylinderGeometry(0.085, 0.095, 1.34, 12, 4);
-      pipe.translate(C.x, 0.43 + 0.67, C.z);
-      // 함석: 위로 갈수록 그을음
-      put(parts, pipe, (p, n) => [mixHex(mixHex(PAL.tin, PAL.tinDark, n.x < 0 ? 0.4 : 0), PAL.soot, sm(1.3, 1.78, p.y) * 0.6), 1]);
-      for (const y of [0.75, 1.3]) {
-        const band = new THREE.TorusGeometry(0.097, 0.014, 4, 10);
-        band.rotateX(Math.PI / 2);
-        band.translate(C.x, y, C.z);
-        put(parts, band, PAL.tinDark);
-      }
-      const neck = new THREE.CylinderGeometry(0.03, 0.03, 0.1, 6);
-      neck.translate(C.x, 1.8, C.z);
-      put(parts, neck, PAL.tinDark);
-      const cap = new THREE.ConeGeometry(0.19, 0.1, 12);
-      cap.translate(C.x, C.top - 0.05, C.z);
-      put(parts, cap, (p, n) => (n.y > 0.5 ? [PAL.snow, 1] : [PAL.tinDark, 0.85]));
+    const pipe = new THREE.CylinderGeometry(0.085, 0.095, 1.34, 12, 4);
+    pipe.translate(C.x, 0.43 + 0.67, C.z);
+    // 함석: 위로 갈수록 그을음
+    put(parts, pipe, (p, n) => [mixHex(mixHex(PAL.tin, PAL.tinDark, n.x < 0 ? 0.4 : 0), PAL.soot, sm(1.3, 1.78, p.y) * 0.6), 1]);
+    for (const y of [0.75, 1.3]) {
+      const band = new THREE.TorusGeometry(0.097, 0.014, 4, 10);
+      band.rotateX(Math.PI / 2);
+      band.translate(C.x, y, C.z);
+      put(parts, band, PAL.tinDark);
     }
+    const neck = new THREE.CylinderGeometry(0.03, 0.03, 0.1, 6);
+    neck.translate(C.x, 1.8, C.z);
+    put(parts, neck, PAL.tinDark);
+    const cap = new THREE.ConeGeometry(0.19, 0.1, 12);
+    cap.translate(C.x, C.top - 0.05, C.z);
+    put(parts, cap, (p, n) => (n.y > 0.5 ? [PAL.snow, 1] : [PAL.tinDark, 0.85]));
   }
   // 서남쪽 장작 셋
   for (const [x, y] of [[-0.94, 0.06], [-0.82, 0.06], [-0.88, 0.17]]) log(parts, new THREE.Vector3(x, y, 0.3), new THREE.Vector3(x, y, 0.7), 0.06, 0.06, 8, 0.93);
@@ -301,14 +274,7 @@ export function makeGrill({ twin = false } = {}) {
   embers.position.set(H.x, 0.02, H.z);
   root.add(embers);
   const flameMat = flameMaterial();
-  const flames = new THREE.Mesh(
-    flameGeometry(
-      twin
-        ? [[-0.44, 0.03, 0.9, 1.0], [-0.26, -0.03, 1.05, 1.1], [-0.16, 0.03, 0.7, 0.95], [0.18, 0.02, 0.9, 1.0], [0.34, -0.03, 1.05, 1.1], [0.46, 0.03, 0.75, 0.95]]
-        : [[-0.3, 0.03, 1, 1.0], [-0.06, -0.03, 1.15, 1.1], [0.18, 0.03, 1.05, 1.0], [0.36, -0.02, 0.85, 0.95], [0.06, 0.03, 0.6, 1.25]],
-    ),
-    flameMat,
-  );
+  const flames = new THREE.Mesh(flameGeometry([[-0.3, 0.03, 1, 1.0], [-0.06, -0.03, 1.15, 1.1], [0.18, 0.03, 1.05, 1.0], [0.36, -0.02, 0.85, 0.95], [0.06, 0.03, 0.6, 1.25]]), flameMat);
   flames.position.set(H.x, 0.11, H.z);
   flames.renderOrder = 3;
   root.add(flames);
@@ -322,7 +288,7 @@ export function makeGrill({ twin = false } = {}) {
     out: anchor(root, 0, GRILL.shelfY, GRILL.shelfZ + 0.04),
   };
   const chimneyTop = new THREE.Group();
-  chimneyTop.position.set(GRILL.chimney.x, twin ? TWIN.chimneyTop : 1.78, GRILL.chimney.z);
+  chimneyTop.position.set(GRILL.chimney.x, 1.78, GRILL.chimney.z);
   root.add(chimneyTop);
 
   // k: 0(꺼짐) ~ 1(활활). t를 넘기면 불꽃이 일렁인다
@@ -446,28 +412,17 @@ const POT = {
   tray: { r: 0.6, a: -20, y: 0.4 },
 };
 
-// big: 4단계 '큰 가마솥'(제자리 업그레이드). 발자국은 같고 솥이 넓어지며 뚜껑·김 자리가 둘(번갈아 들썩인다),
-// 구이 받침은 넓어진 솥을 비켜 밖으로, 덮밥 선반은 두 줄이다(부르는 쪽이 선반 배치를 두 줄로 바꾼다)
-const BIG_POT = { k: 1.22, footR: 0.78, apexY: 1.1, lidX: 0.25, lidK: 0.6, trayR: 0.76, shelfZ: 1.3, shelfD: 0.9 };
-
 // ── 덮밥 선반 모양(덮밥 강화에 따라 사발 탑이 늘어난다) ──
 // cols: 탑 줄 수(kitchen.js donStats가 정한다). 사발은 0.8배 자리에 탑마다 쌓는다.
 //   2줄은 보통 판(1.3 × 0.5). 3줄은 판을 서쪽으로만(덮밥 강화 패드 앞까지) 넓힌다: 덮밥 일꾼이 솥 받침에서 선반 앞으로 곧게 걷는 길을 비킨다.
 //   4줄은 판 앞에 한 칸 낮은 디딤판과 탑 하나를 더한다(낮아서 뒷줄 탑을 가리지 않고, 서쪽 절반에만 있어 일꾼 길을 막지 않는다).
-//   큰 가마솥: 두 줄 선반에 2 × 2, 3줄부터 넓힌 판에 3 × 2.
 // 판(planks)과 탑(towers)은 솥 가운데 기준 [x, z, 받침 윗면 높이]. 부르는 쪽(kitchen.js Pot)이 판마다 막는 칸을 세운다
 const SHELF = { scale: 0.8, gap: 0.58, wideW: 1.75, wideX: -0.175, stepX: -0.465, stepY: 0.36, stepW: 0.72, stepD: 0.5 };
-export function potShelf({ big = false, cols = 2 } = {}) {
+export function potShelf(cols = 2) {
   const y = POT.shelf.y;
   const wide = cols >= 3;
   const xs = wide ? [-1, 0, 1].map((k) => SHELF.wideX + k * SHELF.gap) : [-0.32, 0.32];
   const plank = (z, d) => ({ x: wide ? SHELF.wideX : 0, z, w: wide ? SHELF.wideW : 1.3, d, y });
-  if (big) {
-    const z = BIG_POT.shelfZ;
-    const towers = [];
-    for (const dz of [-0.205, 0.205]) for (const x of xs) towers.push([x, z + dz, y]);
-    return { cols, big, planks: [plank(z, BIG_POT.shelfD)], towers };
-  }
   const z = POT.shelf.z;
   const towers = xs.map((x) => [x, z, y]);
   const planks = [plank(z, 0.5)];
@@ -476,7 +431,7 @@ export function potShelf({ big = false, cols = 2 } = {}) {
     planks.push({ x: SHELF.stepX, z: fz, w: SHELF.stepW, d: SHELF.stepD, y: SHELF.stepY });
     towers.push([SHELF.stepX, fz, SHELF.stepY]);
   }
-  return { cols, big, planks, towers };
+  return { cols, planks, towers };
 }
 
 // 선반 탑 배치(Stack 배치 함수, anchor 단위): 한 층을 탑마다 하나씩 채우고 올라간다.
@@ -503,15 +458,12 @@ export function disposeModel(root) {
   });
 }
 
-export function makePot({ big = false, cols = 2 } = {}) {
+export function makePot(cols = 2) {
   const root = new THREE.Group();
   const parts = [];
-  // 큰 가마솥이면 솥 반지름을 kp배(옆 모양은 그대로)
-  const kp = big ? BIG_POT.k : 1;
-  const apex = new THREE.Vector3(0, big ? BIG_POT.apexY : POT.apexY, 0);
+  const apex = new THREE.Vector3(0, POT.apexY, 0);
   for (const a of POT.legs) {
-    const footR = big ? BIG_POT.footR : POT.footR;
-    const foot = new THREE.Vector3(Math.cos(a * DEG) * footR, 0, Math.sin(a * DEG) * footR);
+    const foot = new THREE.Vector3(Math.cos(a * DEG) * POT.footR, 0, Math.sin(a * DEG) * POT.footR);
     const dir = new THREE.Vector3().subVectors(apex, foot).normalize();
     // 꼭대기에서 조금 더 뻗어 셋이 엇갈린다(끝이 1.1을 넘지 않게)
     log(parts, foot, apex.clone().addScaledVector(dir, 0.06), 0.052, 0.04, 8, 0.8);
@@ -544,7 +496,7 @@ export function makePot({ big = false, cols = 2 } = {}) {
     lumpy(g, i + 40);
     g.translate(0, panBottom / 2, 0);
     g.rotateY(-a + Math.PI / 2);
-    g.translate(Math.cos(a) * 0.36 * kp, 0, Math.sin(a) * 0.36 * kp);
+    g.translate(Math.cos(a) * 0.36, 0, Math.sin(a) * 0.36);
     put(parts, g, (p, n) => [n.y > 0.65 ? mixHex(PAL.stone, PAL.soot, 0.5) : mixHex(PAL.stone, PAL.stoneDark, 0.2 + 0.2 * Math.sin(i * 1.7)), 0.75 + 0.25 * sm(0, panBottom, p.y)]);
   }
   // 장작 두 개(받침돌 사이로 삐져나온다)
@@ -566,25 +518,24 @@ export function makePot({ big = false, cols = 2 } = {}) {
       [0.375, 0.332],
       [0.36, POT.brothY],
       [0, POT.brothY],
-    ].map(([x, y]) => new THREE.Vector2(x * kp, y));
-    const pan = new THREE.LatheGeometry(prof, big ? 30 : 24);
+    ].map(([x, y]) => new THREE.Vector2(x, y));
+    const pan = new THREE.LatheGeometry(prof, 24);
     put(parts, pan, (p, n) => {
-      const rr = Math.hypot(p.x, p.z) / kp;
+      const rr = Math.hypot(p.x, p.z);
       if (p.y < POT.brothY + 0.004 && rr < 0.362 && n.y > 0.8) return [mixHex('#f7f2e6', '#e3dbc8', 0.3 + 0.3 * Math.sin(p.x * 61) * Math.sin(p.z * 47)), 1];
       if (rr < 0.386 && p.y > POT.brothY - 0.004) return [PAL.jeonIronDark, 0.9];
       return [mixHex(PAL.iron, PAL.ironLight, sm(0.3, POT.rimY, p.y) * 0.7), 0.8 + 0.2 * Math.max(0, n.y)];
     });
     // 밥 면 가운데가 살짝 봉긋하다(뚜껑이 들릴 때 보인다)
-    const mound = new THREE.SphereGeometry(0.26 * kp, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+    const mound = new THREE.SphereGeometry(0.26, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2);
     mound.scale(1, 0.12, 1);
     mound.translate(0, POT.brothY - 0.004, 0);
     put(parts, mound, (p) => [mixHex('#faf6ec', '#e6dfcd', 0.25 + 0.25 * Math.sin(p.x * 70) * Math.sin(p.z * 53)), 1]);
   }
   // 동북동쪽 구이 받침: 그루터기 위 작은 판(냄비 테와 다리 사이)
   const T = POT.tray;
-  const tr = big ? BIG_POT.trayR : T.r;
-  const tx = Math.cos(T.a * DEG) * tr;
-  const tz = Math.sin(T.a * DEG) * tr;
+  const tx = Math.cos(T.a * DEG) * T.r;
+  const tz = Math.sin(T.a * DEG) * T.r;
   {
     const g = new RoundedBoxGeometry(0.3, 0.05, 0.5, 1, 0.02);
     g.rotateY(-T.a * DEG);
@@ -593,7 +544,7 @@ export function makePot({ big = false, cols = 2 } = {}) {
     log(parts, new THREE.Vector3(tx, 0, tz), new THREE.Vector3(tx, T.y - 0.05, tz), 0.1, 0.09, 9, 2);
   }
   // 남쪽 덮밥 선반(potShelf): 판자 + 받침 둘. 사발이 판 끝에 걸쳐 보이지 않게 장애물보다 양끝이 0.05 길다
-  const shelf = potShelf({ big, cols });
+  const shelf = potShelf(cols);
   for (const pl of shelf.planks) {
     const g = new RoundedBoxGeometry(pl.w, 0.06, pl.d, 1, 0.025);
     g.translate(pl.x, pl.y - 0.03, pl.z);
@@ -603,24 +554,17 @@ export function makePot({ big = false, cols = 2 } = {}) {
       leg.translate(pl.x + s * (pl.w / 2 - 0.15), (pl.y - 0.06) / 2, pl.z);
       put(parts, leg, woodColor(PAL.woodDark, PAL.logSideDark));
     }
-    // 큰 가마솥: 두 줄 선반(판 가운데 줄에 낮은 칸막이)
-    if (big) {
-      const div = new RoundedBoxGeometry(pl.w - 0.06, 0.04, 0.04, 1, 0.012);
-      div.translate(pl.x, pl.y + 0.02, pl.z);
-      put(parts, div, woodColor(PAL.woodDark, PAL.logSideDark));
-    }
     // 판 양끝에 쌓인 눈
     for (const s of [-1, 1]) {
       const g2 = new THREE.SphereGeometry(0.07, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2);
-      g2.scale(1.1, 0.45, pl.d > 0.6 ? 4.6 : 2.6);
+      g2.scale(1.1, 0.45, 2.6);
       g2.translate(pl.x + s * (pl.w / 2 - 0.08), pl.y, pl.z);
       put(parts, g2, PAL.snow);
     }
   }
   root.add(bodyMesh(parts));
 
-  // 뚜껑(움직이는 부품): 무쇠 테를 두른 나무 뚜껑 + 고리 손잡이. 큰 가마솥은 작은 뚜껑 둘(lids)
-  const makeLid = () => {
+  // 뚜껑(움직이는 부품): 무쇠 테를 두른 나무 뚜껑 + 고리 손잡이
   const lid = new THREE.Group();
   lid.userData.dynamic = true;
   {
@@ -648,16 +592,6 @@ export function makePot({ big = false, cols = 2 } = {}) {
   }
   lid.position.y = POT.lidY;
   root.add(lid);
-  return lid;
-  };
-  const lids = big ? [-1, 1].map((sx) => {
-    const l = makeLid();
-    l.scale.setScalar(BIG_POT.lidK);
-    l.position.x = sx * BIG_POT.lidX;
-    l.rotation.y = sx * 0.3;
-    return l;
-  }) : [makeLid()];
-  const lid = lids[0];
 
   // 장작불: 냄비 밑에서만 보인다
   const emberMat = emberMaterial();
@@ -665,7 +599,7 @@ export function makePot({ big = false, cols = 2 } = {}) {
   embers.position.y = 0.01;
   root.add(embers);
   const flameMat = flameMaterial();
-  const flames = new THREE.Mesh(flameGeometry(big ? [[-0.16, 0.02, 0.62, 1], [0.0, -0.04, 0.7, 1.05], [0.16, 0.03, 0.62, 1], [0.04, 0.09, 0.5, 1.1]] : [[-0.08, 0.02, 0.62, 1], [0.08, -0.03, 0.66, 1], [0.0, 0.07, 0.5, 1.1]]), flameMat);
+  const flames = new THREE.Mesh(flameGeometry([[-0.08, 0.02, 0.62, 1], [0.08, -0.03, 0.66, 1], [0.0, 0.07, 0.5, 1.1]]), flameMat);
   flames.position.y = 0.05;
   flames.renderOrder = 3;
   root.add(flames);
@@ -681,16 +615,8 @@ export function makePot({ big = false, cols = 2 } = {}) {
   shelf.layout = shelfLayout(shelf, [0, shelf.planks[0].z, POT.shelf.y]);
   anchors.in.rotation.y = -T.a * DEG;
   const steamTop = new THREE.Group();
-  steamTop.position.set(big ? -BIG_POT.lidX : 0, POT.rimY + 0.2, 0);
+  steamTop.position.set(0, POT.rimY + 0.2, 0);
   root.add(steamTop);
-  // 김이 오르는 자리(큰 가마솥은 두 뚜껑 위)
-  const steamTops = [steamTop];
-  if (big) {
-    const s2 = new THREE.Group();
-    s2.position.set(BIG_POT.lidX, POT.rimY + 0.2, 0);
-    root.add(s2);
-    steamTops.push(s2);
-  }
 
   // k: 0 ~ 1 불 세기. t를 넘기면 일렁인다
   const setSimmer = (k, t = 0) => {
@@ -704,15 +630,11 @@ export function makePot({ big = false, cols = 2 } = {}) {
   const setLid = (open, wobble = 0) => {
     const o = Math.max(0, Math.min(1, open));
     const w = Math.max(-1, Math.min(1, wobble)) * (1 - o);
-    // 큰 가마솥의 두 뚜껑은 번갈아 들썩인다
-    lids.forEach((l, i) => {
-      const wi = i ? -w : w;
-      l.position.y = POT.lidY + POT.lidLift * o + 0.012 * Math.abs(wi);
-      l.rotation.set(0.06 * wi, big ? (i ? 0.3 : -0.3) : 0, 0.04 * wi);
-    });
+    lid.position.y = POT.lidY + POT.lidLift * o + 0.012 * Math.abs(w);
+    lid.rotation.set(0.06 * w, 0, 0.04 * w);
   };
   setSimmer(0.3);
-  return { root, lid, anchors, shelf, steamTop, steamTops, setSimmer, setLid };
+  return { root, lid, anchors, shelf, steamTop, setSimmer, setLid };
 }
 
 // ───────────── 남쪽 울타리 쪽문(요리 마당 자리) ─────────────

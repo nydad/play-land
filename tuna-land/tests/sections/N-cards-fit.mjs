@@ -1,3 +1,5 @@
+import { STAGES } from '../../src/config.js';
+
 export const title = 'N. 완성 카드 화면 맞춤';
 
 // 1단계 해금을 다 사고 축제를 연다(t초에)
@@ -41,33 +43,31 @@ export default async function ({ open, check }) {
     check('N5: 콘솔 에러 없음(노트북 축제 카드)', errors.length === 0, errors.slice(0, 3).join(' | '));
     await ctx.close();
 
-    // 여섯 카드 × 네 화면에서 긴 통계와 최고 기록 줄이 있는 경우까지 잰다
+    // 단계마다의 카드 × 네 화면에서 긴 통계와 최고 기록 줄이 있는 경우까지 잰다
     const sizes = [[1280, 720], [844, 390], [390, 844], [320, 568]];
     const o = await boot('?nosave&nofx&fixed');
-    await o.page.evaluate(async () => {
+    await o.page.evaluate(async (N) => {
       const T = window.tunaDock;
       const g = T.game;
       g.ui.headless = true;
       T.start();
       g.tut = 4;
-      T.jump(6);
+      T.jump(N);
       const s = g.stats;
-      Object.assign(s, { festTime: 3723, giants: 12, gold: 342, whales: 6, parties: 7, fleets: 4, revenue: 15097120, caught: 12345, sold: 9876, dishes: 1234, jeongol: 567, gourmets: 89, orders: 12, sushi: 1234, shows: 12, tourists: 345, otoro: 1234, royals: 9, bluefin: 123, moduum: 234, kimbap: 3456, boats: 21, whalesteak: 345, feasted: 88, roastFed: 64, tastings: 4, roast: 120 });
+      Object.assign(s, { festTime: 3723, giants: 12, gold: 342, whales: 6, friends: 3, revenue: 15097120, caught: 12345, sold: 9876, dishes: 1234, jeongol: 567, gourmets: 89, orders: 12, sushi: 1234, shows: 12, tourists: 345, otoro: 1234, royals: 9, bluefin: 123 });
       s.expoTime = s.festTime + 1500;
       s.coroTime = s.expoTime + 4245;
-      s.time4 = s.coroTime + 900;
-      s.time5 = s.time4 + 3599;
-      s.time6 = s.time5 + 1200;
-      s.time = s.time6;
+      s.landTime = s.coroTime + 3599;
+      s.time = s.landTime;
       if (document.fonts) await document.fonts.ready;
-    });
-    const BESTS = { 'tuna-camp-best-v5': { time: 4523, fest: 3723, at: 1, prev: 4600 }, 'tuna-camp-best3-v1': { time: 8768, expo: 4523, split: 4245, prev: 9000, at: 1 }, 'tuna-camp-best4-v2': { time: 9668, prevEnd: 8768, split: 3599, prev: 9700, at: 1 }, 'tuna-camp-best5-v2': { time: 13267, prevEnd: 9668, split: 3599, prev: 13300, at: 1 }, 'tuna-camp-best6-v1': { time: 14467, prevEnd: 13267, split: 1200, prev: 14500, at: 1 } };
+    }, STAGES.length);
+    const BESTS = { 'tuna-camp-best-v5': { time: 4523, fest: 3723, at: 1, prev: 4600 }, 'tuna-camp-best3-v1': { time: 8768, expo: 4523, split: 4245, prev: 9000, at: 1 }, 'tuna-camp-best4-v3': { time: 12367, prevEnd: 8768, split: 3599, prev: 12400, at: 1 } };
     const fits = {};
     for (const [w, h] of sizes) {
       await o.page.setViewportSize({ width: w, height: h });
       await o.page.waitForTimeout(300);
       fits[`${w}x${h}`] = await o.page.evaluate(
-        async (bests) => {
+        async ([bests, ids]) => {
           const g = window.tunaDock.game;
           const finish = () => {
             for (const a of document.getAnimations()) {
@@ -95,8 +95,8 @@ export default async function ({ open, check }) {
               if (best) localStorage.setItem(k, JSON.stringify(v));
               else localStorage.removeItem(k);
             }
-            for (let n = 1; n <= 6; n++) {
-              const el = document.getElementById(['finale', 'finale2', 'finale3', 'finale4', 'finale5', 'finale6'][n - 1]);
+            for (let n = 1; n <= ids.length; n++) {
+              const el = document.getElementById(ids[n - 1]);
               if (n <= 3) g.showStageCardFor(n);
               else g.showStageCard(n);
               await new Promise((r) => setTimeout(r, 0));
@@ -118,7 +118,7 @@ export default async function ({ open, check }) {
           }
           return out;
         },
-        BESTS,
+        [BESTS, STAGES.map((s) => s.card)],
       );
     }
     const fitsCard = (m) => m.over <= 1 && m.inView && m.shareIn;
@@ -126,8 +126,8 @@ export default async function ({ open, check }) {
       cards.filter(({ best, bestLine, practice, fair }) => !!bestLine !== best || !fitsCard(practice) || (fair && !fitsCard(fair)))
         .map((card) => `${k} 카드${card.n}${card.best ? '(기록 줄)' : ''} ${JSON.stringify(card)}`),
     );
-    check('N5: 완성 카드 여섯이 1280×720·844×390·390×844·320×568에서 최고 기록 줄이 있든 없든 기록 자랑하기 단추까지 스크롤 없이 들어간다', bad.length === 0 && Object.keys(fits).length === 4 && Object.values(fits).every((v) => v.length === 12), bad.join(' | '));
-    check('N5: 콘솔 에러 없음(카드 여섯 × 네 화면)', o.errors.length === 0, o.errors.slice(0, 3).join(' | '));
+    check('N5: 완성 카드 넷이 1280×720·844×390·390×844·320×568에서 최고 기록 줄이 있든 없든 기록 자랑하기 단추까지 스크롤 없이 들어간다', bad.length === 0 && Object.keys(fits).length === 4 && Object.values(fits).every((v) => v.length === STAGES.length * 2), bad.join(' | '));
+    check('N5: 콘솔 에러 없음(카드 넷 × 네 화면)', o.errors.length === 0, o.errors.slice(0, 3).join(' | '));
     await o.ctx.close();
   }
 }

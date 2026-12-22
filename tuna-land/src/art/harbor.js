@@ -133,7 +133,7 @@ function crateTexture(gold) {
 }
 
 function crateGeometry() {
-  const geo = new RoundedBoxGeometry(CRATE_W, CRATE_H, CRATE_D, 1, 0.03).toNonIndexed();
+  const geo = new RoundedBoxGeometry(CRATE_W, CRATE_H, CRATE_D, 1, 0.03);
   for (const k of Object.keys(geo.attributes)) if (k !== 'position' && k !== 'normal') geo.deleteAttribute(k);
   const pos = geo.attributes.position;
   const nrm = geo.attributes.normal;
@@ -510,15 +510,13 @@ export function makeCargoShip() {
   // 배 이름판(남쪽 뱃전, 카메라 쪽)
   const [c, ctx] = makeCanvas(256, 64);
   const tex = canvasTexture(c);
-  // 배 이름(5단계에 '화물선'으로 바뀐다: setName)
-  let label = '참치 1호';
   const draw = () => {
     ctx.clearRect(0, 0, 256, 64);
     ctx.fillStyle = '#fff8ea';
     ctx.font = `44px ${FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(label, 128, 34);
+    ctx.fillText('참치 1호', 128, 34);
     tex.needsUpdate = true;
   };
   draw();
@@ -529,11 +527,7 @@ export function makeCargoShip() {
   bed.position.set(-0.6, SHIP.deck + 0.05 + CRATE_H / 2, 0);
   root.add(bed);
   mergeStatic(root, (o) => o === name || o === upper);
-  const setName = (t) => {
-    label = t;
-    draw();
-  };
-  return { root, bed, funnelTop, redraw: draw, setName };
+  return { root, bed, funnelTop, redraw: draw };
 }
 
 // ───────────── 항구 크레인 ─────────────

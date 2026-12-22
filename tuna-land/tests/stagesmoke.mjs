@@ -1,11 +1,11 @@
 // 모든 단계 빠른 연기 검사(몇 분): 가장 뒤의 준비된 단계 시작(tunaDock.jump) → 지금 바닥에 뜬 패드만 마디 차례로
 // 다 사고(사람처럼: 준비 안 된 단계 패드는 뜨지 않아 사지 않는다) → 봇 2분(놀아서 여는 해금 by: 'play'는 패드가 없어 봇이 놀아서 연다)
 // → 그사이 뜬 패드를 마저 사고 → 저장(serialize)을 새 페이지의 localStorage에 넣고 다시 연다.
-// 기대: 다 지음(allBuilt), 준비된 단계 모두 끝, 해금 수 = 총수, 모듈 훅 오류(hookErrors) 0, 페이지 에러 0, 다시 열어도 같은 해금 수.
+// 기대: 다 지음(allBuilt), 준비된 단계 모두 끝, 산 패드 수 = 총수, 묶여 오는 것까지 해금이 다 있음, 모듈 훅 오류(hookErrors) 0, 페이지 에러 0, 다시 열어도 같은 해금 수.
 // 사용: npx vite build && OFFLINE=1 node tests/stagesmoke.mjs [dist/index.html]
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { STAGES } from '../src/config.js';
+import { STAGES, UNLOCKS } from '../src/config.js';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -72,6 +72,7 @@ const r = await page.evaluate((NS) => {
     bought: bought.length,
     boughtBad: bought.filter((b) => b.includes('!')),
     size: g.unlocked.size,
+    pads: g.pads.filter((p) => !p.def.in && p.done).length,
     total: g.unlockTotal(),
     allBuilt: g.allBuilt(),
     done: ready.map((n) => g.stageDone(n)),
@@ -82,7 +83,7 @@ const r = await page.evaluate((NS) => {
 const { saved, ...show } = r;
 console.log('RUN', JSON.stringify(show));
 check('가장 뒤 단계까지 남은 패드를 사는 동안 예외 없음', r.boughtBad.length === 0, r.boughtBad.join(', '));
-check('해금 수 = 총수, 다 지음', r.size === r.total && r.allBuilt, `${r.size}/${r.total}`);
+check('산 패드 수 = 총수, 묶여 오는 해금까지 다 있음, 다 지음', r.pads === r.total && r.size === UNLOCKS.length && r.allBuilt, `패드 ${r.pads}/${r.total} · 해금 ${r.size}/${UNLOCKS.length}`);
 check('준비된 단계가 모두 끝', r.done.every(Boolean), JSON.stringify(r.done));
 check('모듈 훅 오류 0', r.hookErrors === 0, String(r.hookErrors));
 await page.close();

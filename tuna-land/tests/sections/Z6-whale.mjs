@@ -1,4 +1,4 @@
-// 대왕 고래(3단계부터 다리에 놀러 오는 사건, src/whale.js): 문턱(왕국 전에는 없다, 23마디 전에는 안 온다: 왕실 만족은
+// 대왕 고래(3단계부터 다리에 놀러 오는 사건, src/whale.js): 문턱(왕국 전에는 없다, 섬 첫 차례를 다 사기 전에는 안 온다: 왕실 만족은
 // 문턱이 아니다, 다른 큰 사건·대왕 참치·단계 끝 축하 중에는 기다린다), 상태 기계 전부(예고 → 쫓기 → 줄다리기 → 이김 · 밧줄 풀림 · 놓침), 황금 고래
 // 규칙(셋째로 이기는 고래·이긴 수·금빛 물결·보통 고래 수·물결 당김·가짜 거품), 그린 판과 머리 없는 판이 같다(같은 씨앗 → 같은 발판·시각·돈),
 // 보물 값, 줄다리기 숫자 가림(ui.floatMute)·말풍선 맨 위, 소라 상한, 상태마다 저장·불러오기(일찍 다시 오지 않는다: 그냥 기다린 것보다도,
@@ -104,8 +104,8 @@ export default async function ({ open, check }) {
       window.__step(1);
       out.royalOnly = { state: W.state, gated: W.gated };
       g.stats.royals = 0;
-      // 22마디(정어리 그물·가두리 1호·시장 조 승진)를 다 사면 23마디가 열린다: 그때부터 firstDelay초 뒤 첫 고래
-      for (const id of ['sardine', 'pen', 'promo2']) if (!g.unlocked.has(id)) g.unlock(id, false);
+      // 섬 첫 마디(정어리 그물·가두리 1호)를 다 사면 문턱 마디(gateStep)가 열린다: 그때부터 firstDelay초 뒤 첫 고래
+      for (const id of ['sardine', 'pen']) g.unlock(id, false);
       out.step2 = g.stepNow();
       window.__step(0.1);
       out.opened = { gated: W.gated, t: +W.t.toFixed(2) };
@@ -589,11 +589,21 @@ export default async function ({ open, check }) {
       W.forceStart(false);
       window.__until(() => W.state === 'tug' && W.phase === 'rest', 'bot', 80);
       g.ui.headless = false;
-      // 가진 돈만큼 품에 돈다발이 쌓인다(24장까지)
-      window.__step(1.2, () => window.__play());
+      // 가진 돈만큼 품에 돈다발이 쌓인다(보이는 수의 끝까지: player.js CASH_SHOWN)
+      window.__step(1, () => window.__play());
+      const early = P.cash.count;
+      window.__step(0.2, () => window.__play());
       const deck = P.root.position.y;
       const b1 = g.ui.bubbles.get('whale-tug');
-      out.rest = { state: W.state, phase: W.phase, cash: P.cash.count, carry: P.carry.count, sled: !!P.sled, y: b1 ? +(b1._pos.y - deck).toFixed(2) : null };
+      out.rest = { state: W.state, phase: W.phase, cash: P.cash.count, full: P.cash.count === early, carry: P.carry.count, sled: !!P.sled, y: b1 ? +(b1._pos.y - deck).toFixed(2) : null };
+      // 탑이 더 높아져도 그만큼 올라간다: 돈다발 칸을 가득(24장) 채운 수로 셈만 물어본다
+      out.high = { cap: P.cash.capacity, y: 0 };
+      const items = P.cash.items;
+      P.cash.items = Array(P.cash.capacity).fill(items[0]);
+      out.high.count = P.cash.count;
+      out.high.y = +W.bubbleY(2.25).toFixed(2);
+      out.high.deck = +deck.toFixed(2);
+      P.cash.items = items;
       window.__until(() => W.phase === 'tell', null, 20);
       window.__step(2 / 30);
       const b2 = g.ui.bubbles.get('whale-tug');
@@ -605,7 +615,7 @@ export default async function ({ open, check }) {
     });
     check(
       'X4: 줄다리기 말풍선은 품의 돈다발 위로 뜨고(썰매에 실린 요리 더미는 세지 않는다), 버둥대기 예고의 내려설 자리 화살표는 바닥 고리 안에 작게 선다(플레이어 머리·돈다발을 덮지 않는다)',
-      x4.rest.y !== null && x4.rest.cash >= 20 && x4.rest.y >= 1.6 + x4.rest.cash * 0.085 - 0.01 && x4.rest.y <= 1.6 + Math.max(x4.rest.cash * 0.085, x4.rest.sled ? 0 : x4.rest.carry * 0.2) + 0.01 && x4.tell.phase === 'tell' && x4.tell.y !== null && x4.tell.y >= 2.25 && x4.tell.arrow && x4.tell.ay < 0.5 && x4.tell.as < 0.7 && x4.tell.d < 2.5,
+      x4.rest.y !== null && x4.rest.cash > 0 && x4.rest.full && x4.high.count === x4.high.cap && Math.abs(x4.high.y - x4.high.deck - (1.6 + x4.high.cap * 0.085)) < 0.06 && x4.rest.y >= 1.6 + x4.rest.cash * 0.085 - 0.01 && x4.rest.y <= 1.6 + Math.max(x4.rest.cash * 0.085, x4.rest.sled ? 0 : x4.rest.carry * 0.2) + 0.01 && x4.tell.phase === 'tell' && x4.tell.y !== null && x4.tell.y >= 2.25 && x4.tell.arrow && x4.tell.ay < 0.5 && x4.tell.as < 0.7 && x4.tell.d < 2.5,
       JSON.stringify(x4),
     );
     // 소라 상한 · 그림 예산(고래 1,800삼각형 안쪽, 그림자 없음, 투명 재질 없음, 재질 둘)

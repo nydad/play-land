@@ -1,6 +1,8 @@
 // T. 해금 순서 무작위: 해금을 아무 순서로 열어도 설비가 맞게 서는지(무작위 순서 여럿) + 옛 v2 저장이 지금 표에서도 다 서는지.
 // 바닥에는 마디 차례로 패드가 뜨지만(지금 마디의 2~3개), 옛 규칙의 저장은 자유 테크트리로 산 판이라 해금이
 // 듬성듬성하다: 그런 판도 설비가 맞게 서야 한다. 그래서 여기서는 패드를 밟지 않고 해금을 직접 연다(g.unlock).
+// 다른 해금에 묶여 오는 것(in)도 순서에 따로 넣는다: 그것이 제 패드이던 때의 저장은 host 없이 그것만 가진 판이 있다.
+// host를 열면 묶인 것이 같이 서야 하고(선행이 아직 없으면 그것이 생길 때), 이미 온 것은 건너뛴다.
 // 순서마다 새 페이지에서 위상 순서 하나를 골라(씨앗 고정) 하나씩 열고, 사이사이 몇 초씩 돌린다. 그동안 봇은 빈 순서(route [])로
 // 일만 하고 아무것도 사지 않는다(사거나 돈을 넣으면 실패: 봇 순서 규칙과 패드 dwell 검사를 겸한다).
 // 단계마다: 페이지 에러 없음, 돈이 숫자, 보이는 패드 = 지금 마디(안 산 패드가 남은 첫 마디)의 선행을 갖춘 안 산 패드, 보이는 패드끼리
@@ -9,6 +11,7 @@
 // 3단계 섬 설비가 산 것만큼.
 // 순서마다 중간 한 곳에서 저장 → 새 페이지에서 불러오기도 한다(불러온 뒤에도 같은 검사).
 import { UNLOCKS, LEGACY_REQUIRES, ECON, PARK, STAGES, STEPS } from '../../src/config.js';
+import { withBundles } from '../bundles.mjs';
 
 export const title = 'T. 해금 순서 무작위·예전 저장(자유 테크트리)';
 
@@ -191,8 +194,8 @@ function inspect({ applied, req, E, legacyFest, steps }) {
     }
     const ready = requires.every(has);
     const waived = !!legacyFest && id === 'festival' && g.prepWaived && legacyFest.every(has);
-    // 놀아서 여는 해금(by: 'play')은 바닥에 패드가 뜨지 않는다
-    const exp = !has(id) && p.def.by !== 'play' && ((ready && p.def.step === cur) || waived);
+    // 놀아서 여는 해금(by: 'play')과 묶여 오는 해금(in)은 바닥에 패드가 뜨지 않는다
+    const exp = !has(id) && p.def.by !== 'play' && !p.def.in && ((ready && p.def.step === cur) || waived);
     want(`패드 ${id} 보임`, p.visible === exp && p.done === has(id), `${p.visible}/${p.done} (마디 ${p.def.step}, 지금 ${cur})`);
   }
   const shown = g.pads.filter((p) => p.visible && !p.done);
@@ -354,7 +357,7 @@ export default async function ({ open, check, browser, base }) {
   const runOrders = PART === '1' ? orders.slice(0, half) : PART === '2' ? orders.slice(half) : orders;
   for (const o of runOrders.filter((o) => o.valid)) {
     const r = rng(o.seed * 7919);
-    // 중간 저장 시점(6~20번째 해금 뒤). 짝수 씨앗은 사는 순간을 그리듯(animate) 연다, 나머지는 불러오기처럼 바로
+    // 중간 저장 시점(해금 6~20개를 넘긴 때). 짝수 씨앗은 사는 순간을 그리듯(animate) 연다, 나머지는 불러오기처럼 바로
     const cut = 6 + Math.floor(r() * 15);
     const animate = o.seed % 2 === 0 || o.seed >= 100;
     const { ctx, page, errors } = await open('?nosave&nofx&fixed', STOP);
@@ -366,12 +369,14 @@ export default async function ({ open, check, browser, base }) {
       T.game.tut = 4;
       T.bot(true, 'full', []);
     });
-    const applied = [];
+    let applied = [];
     const fails = [];
     let save = null;
+    let part = null;
     for (let i = 0; i < o.list.length; i++) {
       const id = o.list[i];
-      applied.push(id);
+      if (applied.includes(id)) continue;
+      applied = withBundles([...applied, id]);
       await page.evaluate(([id, an, sec]) => {
         const g = window.tunaDock.game;
         // 단계 끝(축제·박람회·대관식·개장의 밤)은 그리지 않고 연다(완성 카드가 뜨면 게임이 멈춘다: 축제 연출은 C 구역,
@@ -381,7 +386,10 @@ export default async function ({ open, check, browser, base }) {
       }, [id, animate && !finales.includes(id), STEP_SEC]);
       const bad = await page.evaluate(inspect, { applied, req: REQ, E, legacyFest: null, steps });
       if (bad.length) fails.push(`${i + 1}.${id}: ${bad.length}건 ${bad.slice(0, 4).join(' | ')}`);
-      if (i + 1 === cut) save = await page.evaluate(() => JSON.parse(JSON.stringify(window.tunaDock.game.serialize())));
+      if (!save && applied.length >= cut) {
+        save = await page.evaluate(() => JSON.parse(JSON.stringify(window.tunaDock.game.serialize())));
+        part = applied;
+      }
     }
     // 다 산 뒤 보통 봇으로 30초
     const end = await page.evaluate((sec) => {
@@ -398,7 +406,6 @@ export default async function ({ open, check, browser, base }) {
     await ctx.close();
 
     // 중간 저장을 새 페이지에서 불러온다: 불러온 뒤에도 같은 해금과 같은 검사, 그리고 몇 초 돌려도 에러가 없다
-    const part = o.list.slice(0, cut);
     const second = await open('?nosave&nofx&fixed', `${STOP}window.claude = { hot: { data: { save: ${JSON.stringify(save)} } } };`);
     await second.page.waitForFunction(() => !document.getElementById('btn-start').disabled, null, { timeout: 120000 });
     const back = await second.page.evaluate(inspect, { applied: part, req: REQ, E, legacyFest: null, steps });
@@ -411,7 +418,7 @@ export default async function ({ open, check, browser, base }) {
       return { money: T.game.money, n: T.game.unlocked.size };
     });
     const back2 = await second.page.evaluate(inspect, { applied: part, req: REQ, E, legacyFest: null, steps });
-    check(`T: ${o.name} — ${cut}번째 해금 뒤 저장 → 불러오기가 그대로 선다`, back.length === 0 && back2.length === 0 && second.errors.length === 0 && run.n === cut, `${[...back, ...back2].slice(0, 3).join(' | ')} ${second.errors.slice(0, 2).join(' | ')} ${part.join(',')}`);
+    check(`T: ${o.name} — 해금 ${part.length}개에서 저장 → 불러오기가 그대로 선다`, back.length === 0 && back2.length === 0 && second.errors.length === 0 && run.n === part.length, `${[...back, ...back2].slice(0, 3).join(' | ')} ${second.errors.slice(0, 2).join(' | ')} ${part.join(',')}`);
     await second.ctx.close();
   }
 

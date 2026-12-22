@@ -1,5 +1,5 @@
 import * as g from '../core/gfx.js'
-import { W, clamp } from '../core/util.js'
+import { W, clamp, commas } from '../core/util.js'
 import { routeMap } from './wayfinding.js'
 import { talisman } from './ui.js'
 import { coin } from './coin.js'
@@ -67,13 +67,23 @@ export function drawItinerary(w, touch) {
   }
 }
 
-// The kit the fight HUD no longer carries: the four charm slots, the coins and the cards, in a
-// row over the map's right end (clear of the PAUSE menu in the middle).
+// The kit the fight HUD no longer carries, in a row over the map (clear of the PAUSE menu in the
+// middle): the coins against what the next first aid costs and the SCORE the next one-up comes at
+// on the left, the four charm slots and the cards on the right.
 function drawKit(run, y) {
+  const own = String(run.coins),
+    fee = '/' + run.toll,
+    up = 'NEXT 1UP ' + commas(run.oneUpAt)
+  const mid = 20 + g.measure(own, 's'),
+    end = mid + g.measure(fee, 's') + 8
+  g.rect(4, y - 1, end + g.measure(up, 's') - 2, 19, 'rgba(9,6,25,.94)')
+  coin(12, y + 9, 9)
+  g.text(own, 20, y + 4, { f: 's', c: GOLD })
+  g.text(fee, mid, y + 4, { f: 's', c: PALE })
+  g.text(up, end, y + 4, { f: 's', c: PALE })
   const cards = run.cards || []
   const count = cards.filter(Boolean).length
-  const coins = String(run.coins)
-  const width = 4 * 13 + 8 + 12 + g.measure(coins, 's') + (count ? 8 + 37 + g.measure(count + '/5', 's') : 0)
+  const width = 4 * 13 + (count ? 8 + 37 + g.measure(count + '/5', 's') : 0)
   let x = W - 8 - width
   g.rect(x - 4, y - 1, width + 8, 19, 'rgba(9,6,25,.94)')
   for (const slot of Object.keys(SLOTS)) {
@@ -93,12 +103,8 @@ function drawKit(run, y) {
     }
     x += 13
   }
-  x += 8
-  coin(x + 4, y + 9, 9)
-  g.text(coins, x + 12, y + 4, { f: 's', c: GOLD })
-  x += 12 + g.measure(coins, 's') + 8
   if (count) {
-    cardRow(x, y + 4, cards)
-    g.text(count + '/5', x + 37, y + 4, { f: 's', c: PALE })
+    cardRow(x + 8, y + 4, cards)
+    g.text(count + '/5', x + 45, y + 4, { f: 's', c: PALE })
   }
 }

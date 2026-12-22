@@ -59,9 +59,9 @@ test('digits are no words: they add up, keep to two, and stay when the word besi
   for (const fee of [80, 100, 120, 140]) {
     w.fx = []
     w.pop(X(w), 100, 'BREAK!', '#fff', { big: true })
-    w.pop(X(w, 90), 100, 'COIN -' + fee, '#ffcf3f')
+    w.pop(X(w, 90), 100, '-' + fee, '#ffcf3f')
     w.pop(X(w, 90), 100, '+12', '#7dff9a')
-    assert.deepEqual(words(w), ['BREAK!', 'COIN -' + fee, '+12'])
+    assert.deepEqual(words(w), ['BREAK!', '-' + fee, '+12'])
   }
 })
 

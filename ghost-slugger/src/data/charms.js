@@ -298,8 +298,8 @@ export const DUOS = [
     name: '피뢰침',
     en: 'LIGHTNING ROD',
     dmg: 30,
-    desc: '맞으면 주변 적 넷에게 번개 # · 받는 피해 -20%',
-    street: '맞으면 적 넷에게 번개 · 받는 피해 -20%',
+    desc: '내가 맞으면 주변 적 넷에게 번개 # · 받는 피해 -20%',
+    street: '내가 맞으면 넷에게 번개 · 받는 피해 -20%',
   },
   {
     id: 'thunderrun',

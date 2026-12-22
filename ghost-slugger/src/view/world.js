@@ -2544,7 +2544,7 @@ function drawPops(w, paused) {
   list.sort((a, b) => a.t - b.t || b.prio - a.prio)
   for (const f of list) {
     const font = f.big ? 'l' : 'm'
-    const icon = f.meal == null ? 0 : 18
+    const icon = f.meal != null ? 18 : f.coin ? 12 : 0
     const tw = g.measure(f.text, font) + 2 + icon,
       th = Math.max(icon, g.lineH(font) + 1)
     const k = f.t / f.life
@@ -2593,12 +2593,17 @@ function drawPops(w, paused) {
     placed.push(shown)
     if (k > 0.8 && Math.floor(f.t * 30) % 2) continue
     if (hits(shown, no[0])) continue
-    if (icon) {
+    if (f.coin) coin(b.x0 + 5, Math.round(f.sy) + 7, 11)
+    else if (icon) {
       const key = 'meal:' + f.meal
       const [, , sw, sh] = g.frameOf(key)
       g.spr(key, b.x0 + 8, Math.round(f.sy) + 16, { scale: 16 / Math.max(sw, sh) })
     }
-    g.text(f.text, b.x0 + 1 + icon, Math.round(f.sy) + (icon ? 3 : 0), { f: font, c: f.color, ol: INK })
+    g.text(f.text, b.x0 + 1 + icon, Math.round(f.sy) + (f.meal != null ? 3 : 0), {
+      f: font,
+      c: f.color,
+      ol: INK,
+    })
   }
   return placed
 }

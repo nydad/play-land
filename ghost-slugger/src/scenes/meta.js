@@ -762,11 +762,13 @@ export class HowTo {
         ['RED RIM', 'DODGE', '못 친다', true],
         ['RED FLOOR', 'MOVE', '공격 예고', true],
         ['AMBER HP', 'HIT BACK', '6초 안에'],
+        ['GLOWING FOE', 'HIT IT', '꺼지기 전에'],
+        ['BOSS LAUGHS', 'HIT BACK', '가드가 풀린다'],
       ],
       32,
-      20
+      18
     )
-    g.text('흰빛은 지금 · 빨강은 피하기', W / 2, 198, { f: 'm', c: C.dim, align: 'center' })
+    g.text('흰빛은 지금 · 빨강은 피하기', W / 2, 218, { f: 'm', c: C.dim, align: 'center' })
   }
   bosses(b, touch) {
     helpRows(

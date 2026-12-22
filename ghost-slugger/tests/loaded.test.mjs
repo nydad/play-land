@@ -610,7 +610,9 @@ test('the first glow gets one line, once per profile, and one sent off ends it o
   a.w.hit(a.e, { kind: 'bat', dmg: 5, dir: 1 })
   assert.equal(a.say(60), '빛나면 날려라')
   assert.ok(!bankLessons(s, a.run) && !s.taught.loaded)
-  assert.equal(a.say(60), undefined)
+  assert.equal(a.say(60), '빛나면 날려라')
+  a.run.tally.sent++
+  assert.equal(a.say(1), undefined)
   assert.ok(bankLessons(s, a.run) && s.taught.loaded)
   const b = lit(s)
   b.hit()

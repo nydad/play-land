@@ -353,7 +353,7 @@ export function teachTip(w, k, o = {}) {
   const crowded = next === 'special' && l.clock - l.full > TEACH.crowd
   if (next !== 'reflect' && next !== 'loaded' && !crowded && !opening(w) && !clearAround(w, TEACH.lull))
     return null
-  l.on = { id: next, vis: 0, seen: l.clock }
+  l.on = { id: next, vis: 0, seen: l.clock, sent: run.tally.sent || 0 }
   return showLine(w, l, keys, sweet)
 }
 // Draw the line up and count the frame; READ seconds on screen make it taught.
@@ -425,7 +425,8 @@ function retired(w, id) {
   if (id === 'dodge') return l.dodge
   if (id === 'reflect') return l.reflect
   if (id === 'special') return run.tally.spells > 0 || run.tally.greatSpells > 0
-  if (id === 'loaded') return l.shown?.loaded != null && run.tally.sent > 0
+  // two sent off since the line came up: the first is mostly a jab already on its way
+  if (id === 'loaded') return l.shown?.loaded != null && run.tally.sent >= (l.on?.sent || 0) + 2
   return false
 }
 function lineOf(w, id, k, sweet) {

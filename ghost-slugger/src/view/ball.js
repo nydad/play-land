@@ -419,7 +419,8 @@ export function ballCue(w, hit) {
     return 'CROWN  ' + time + (incoming ? '  ·  ' + hit + ' ON COIN' : '')
   }
   const a = w.belt.orb
-  const fresh = !knows(w.run, 'returns')
+  // (or six serves of it: the ◆ and the gold ring go on saying it)
+  const fresh = !knows(w.run, 'returns') && (w.run.tally.serves || 0) <= 6
   if (a && (a.phase === 'out' || a.phase === 'back') && fresh) return 'STAND ON ◆  ·  ' + hit + ' ON GOLD'
   // the result stays: it is a score call, not an instruction
   if (a?.phase === 'gold' && a.precise) return a.bank ? 'JUST HIT  ·  WALL BANK' : 'JUST HIT'

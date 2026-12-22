@@ -235,6 +235,11 @@ export class Run {
   get best() {
     return Math.max(this.peak, this.score)
   }
+  // the SCORE the next one-up comes at, in the HUD's own count: the GATE bonus and the points that
+  // never count toward it are in there
+  get oneUpAt() {
+    return this.score + Math.ceil((this.extendAt - (this.extScore || 0)) * (1 + this.gate * 0.1))
+  }
   // Once a street run has missed the next Gate (third continue), put
   // three more substitutes on the bench. The cost of getting hit stays
   // the same. Never change a ranked, daily or first-credit attempt.

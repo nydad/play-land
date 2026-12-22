@@ -62,7 +62,7 @@ export const RELICS = [
     en: 'OFF THE WALL',
     desc: '날린 적이 화면 끝에서 튕겨 돌아온다',
     price: 170,
-    street: '날린 적이 벽에서 튕겨 온다',
+    street: '날린 적이 벽에서 튕겨 나온다',
     road: { move: 'launch', fans: ['danbi', 'gangsoe'] },
   },
   {
@@ -81,7 +81,7 @@ export const RELICS = [
     en: 'PAPER CRANE',
     desc: 'JUST DODGE 판정 +60%',
     price: 150,
-    street: '구르는 내내 JUST DODGE · 더 느려진다',
+    street: '구르는 내내 JUST DODGE · 슬로우가 길다',
     road: { move: 'dodge', off: ['sandals'], fans: ['taejin', 'sori'] },
   },
   {
@@ -120,7 +120,7 @@ export const RELICS = [
     en: "CATCHER'S MITT",
     desc: 'SWEET SPOT 판정 2배 · CHARGE 속도 +25%',
     price: 160,
-    street: 'SWEET SPOT 2배 · CHARGE가 빠르다',
+    street: 'SWEET SPOT이 길다 · CHARGE가 빠르다',
     road: { move: 'charge', off: ['cork'], fans: ['danbi', 'sori'] },
   },
   {

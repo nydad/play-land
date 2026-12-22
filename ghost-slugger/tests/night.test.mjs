@@ -664,7 +664,7 @@ test('a top-up on the street costs more each time on one credit, and a CONTINUE 
   }
   assert.deepEqual([buy(), buy(), buy()], [TOLL.first, TOLL.first + TOLL.step, TOLL.first + 2 * TOLL.step])
   // and says what it took
-  assert.ok(w.fx.some((f) => f.text === 'COIN -' + (TOLL.first + 2 * TOLL.step)))
+  assert.ok(w.fx.some((f) => f.text === '-' + (TOLL.first + 2 * TOLL.step)))
   // one coin short buys nothing
   w.player.hp = 30
   run.coins = run.toll - 1

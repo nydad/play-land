@@ -442,7 +442,7 @@ check('초밥 재료 쟁반은 화물 썰매 한 번(24장)보다 작지 않다'
     costs.slice(0, 10).join(', '),
   );
   // 줄마다 값 배율(회수 기간 실측): 줄마다 값이 단계마다 오르고, 2단계 줄(구이·덮밥·초밥)의 Lv.1~2는 바탕 사다리 그대로라
-  // 박람회 조건(강화 6)을 가장 싸게 채우는 값이 $48,000 그대로다(2단계 기록 조건). 대뱃살은 많이 팔려 3.5배
+  // 박람회 조건(강화 3)을 가장 싸게 채우는 값이 $18,000이다(2단계 기록 조건). 대뱃살은 많이 팔려 3.5배
   const S2T = MASTERY.tracks.filter((t) => ['gui', 'don', 'sushi'].includes(t.id));
   const ladders = MASTERY.tracks.map((t) => Array.from({ length: t.costs?.length || 12 }, (_, i) => trackCost(t, i + 1)));
   const cheapest = (need, tracks) => {
@@ -475,8 +475,8 @@ check('초밥 재료 쟁반은 화물 썰매 한 번(24장)보다 작지 않다'
     );
   }
   check(
-    '강화 줄 값: 줄마다 단계가 오를수록 비싸고, 구이·덮밥·초밥 Lv.1~2는 바탕 사다리 그대로라 박람회 조건을 가장 싸게 채우는 값이 $48,000이다',
-    ladders.every((l) => l.every((v, i) => i === 0 || v > l[i - 1])) && S2T.every((t) => trackCost(t, 1) === masteryCost(1) && trackCost(t, 2) === masteryCost(2)) && cheapest(expoNeed, S2T) === 48000,
+    '강화 줄 값: 줄마다 단계가 오를수록 비싸고, 구이·덮밥·초밥 Lv.1~2는 바탕 사다리 그대로라 박람회 조건을 가장 싸게 채우는 값이 $18,000이다',
+    ladders.every((l) => l.every((v, i) => i === 0 || v > l[i - 1])) && S2T.every((t) => trackCost(t, 1) === masteryCost(1) && trackCost(t, 2) === masteryCost(2)) && cheapest(expoNeed, S2T) === 18000,
     MASTERY.tracks.map((t, i) => `${t.id} ${ladders[i].slice(0, 5).join('/')}`).join(' · ') + ` · 박람회 강화 ${expoNeed} = $${cheapest(expoNeed, S2T)}`,
   );
   const mids = MASTERY.tracks.map((t) => t.id);

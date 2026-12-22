@@ -142,7 +142,7 @@ export default async function ({ open, check }) {
 
   // ───── 2. 저장 → 불러오기: 바다의 진행(하트·먹이·강화·이야기·기다리는 친구·선로)이 그대로, 돈은 늘지도 줄지도 않는다. 계산 전 바구니의 스테이크는 판매대로 한 번만 ─────
   const SAVES = [
-    { n: 0, d: { voyages: 2, hearts: [1, 0, 0], bait: [3, 0, 0], ups: { bow: 1 }, isle: true, theft: false, owed: 0 } },
+    { n: 0, d: { voyages: 2, hearts: [1, 0, 0], bait: [3, 0, 0], ups: { prow: 1 }, isle: true, theft: false, owed: 0 } },
     { n: 0, d: { voyages: 3, hearts: [HEARTS[1], 0, 0], bait: [0, 0, 0], ups: {}, isle: true, theft: false, owed: 1 } }, // 태워 오는 길에 창을 닫은 판
     { n: 2, d: { voyages: 7, hearts: [HEARTS[1], HEARTS[2], 1], bait: [0, 0, 2], ups: {}, isle: true, theft: true, owed: 0 } },
   ];
@@ -233,7 +233,7 @@ export default async function ({ open, check }) {
       L.home({ money: 5, depth: 812.4 }, { sea: 3, deep: true });
       L.home({ money: 5, depth: 300 }, { sea: 3, deep: true });
       out.deep = [L.deep, localStorage.getItem('tuna-camp-deep-v1'), L.todo()[0].text];
-      const bad = [null, 7, { hearts: 'x', bait: [NaN, -3, 1e9], ups: { bow: 99, nope: 3, __proto__: { hook: 5 } }, voyages: 'a', owed: 2, isle: 1, theft: 'y', track: { p: 'no' } }];
+      const bad = [null, 7, { hearts: 'x', bait: [NaN, -3, 1e9], ups: { twin: 99, nope: 3, __proto__: { hook: 5 } }, voyages: 'a', owed: 2, isle: 1, theft: 'y', track: { p: 'no' } }];
       out.bad = bad.map((d) => {
         L.restore(d);
         const { hearts, bait, ups, voyages, owed, friends } = L;
@@ -246,7 +246,7 @@ export default async function ({ open, check }) {
     check('Z4 항해 결과: 값은 받은 만큼, 먹이는 상한까지, 장면이 끝나기 전에 돌아와도 이야기는 본 것이 된다', r.home.join() === `777,${BAIT[1]},true`, JSON.stringify(r.home));
     check('Z4 왕관: 문어가 가져가면 머리에서 사라지고, 친구가 된 순간부터 돌아온다', r.theft.join() === 'true,true,false' && r.given === true, JSON.stringify([r.theft, r.given]));
     check('Z4 깊은 바다: 가장 깊은 기록만 남고, 저장하지 않는 판은 기기에 적지 않는다', r.deep[0] === 812 && r.deep[1] === null && /812m/.test(r.deep[2]), JSON.stringify(r.deep));
-    check('Z4 손댄 저장: 모르는 값은 버리고 상한 안으로 들인다', r.bad.every((b) => b.friends === 3 && b.owed === 0 && b.voyages === 0 && b.hearts.join() === '0,0,0' && b.bait.every((v, i) => v >= 0 && v <= BAIT[i + 1]) && !('nope' in b.ups) && !(b.ups.bow > 9)) && r.he === 0, JSON.stringify(r.bad));
+    check('Z4 손댄 저장: 모르는 값은 버리고 상한 안으로 들인다', r.bad.every((b) => b.friends === 3 && b.owed === 0 && b.voyages === 0 && b.hearts.join() === '0,0,0' && b.bait.every((v, i) => v >= 0 && v <= BAIT[i + 1]) && !('nope' in b.ups) && !(b.ups.twin > 1)) && r.he === 0, JSON.stringify(r.bad));
     check('Z4-2-1: 콘솔 에러 없음', errors.length === 0, errors.slice(0, 3).join(' | '));
     await ctx.close();
   }

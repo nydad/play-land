@@ -41,6 +41,7 @@ import { GiantTuna } from './giant.js';
 import { Market } from './market.js';
 import { Harbor } from './harbor.js';
 import { Kingdom } from './kingdom.js';
+import { Seal } from './seal.js';
 import { WhaleDirector } from './whale.js';
 import { makeBoardwalk, makeShopBanner } from './art/market.js';
 import { installHookBatch, installButtonBatch } from './art/machines.js';
@@ -188,12 +189,15 @@ const FIRSTS = ['orders', 'yard', 'k1', 'k2', 'k3', 'p1', 'p2', 'gourmet', 'need
   // tier3는 안내 띠가 처음 캠프 쪽 가게의 왕실 등급을 권할 때의 알림이다.
   'tier3',
   // pickStand: 집는 칸을 걸어서 지나간 첫 순간의 '잠깐 서면 실려요' 알림(interact)
-  'pickStand'];
+  'pickStand',
+  // 1~3단계의 작은 재미: 꼬마 왕자(prince.js)와 낮잠 물범(seal.js)이 처음 나온 순간의 한 줄
+  'prince1', 'seal1'];
 // 3단계 왕실 등급 패드는 config의 TIERS에서 왕실 줄을 읽는다. 안내 띠가 처음 이 가운데 하나를 권하면 tier3 알림을 띄운다.
 const ROYAL_TIER_IDS = Object.values(TIERS.find((t) => t.key === 'royal').ids);
 // 해금 알림에 붙이는 한 줄. 설명은 패드 위에서 이미 읽었으니, 사자마자 새로 할 일이 생기는 것만 적는다
 // 방향은 화면 기준(위·아래·왼쪽·오른쪽)으로 말한다: 화면 위쪽이 북쪽쯤이라 '북동쪽'보다 '오른쪽 위'가 바로 읽힌다
 const UNLOCK_SUB = {
+  sled: '빈 썰매는 타고 달려요',
   expand1: '새 마당에 2번 판매대가 섰어요',
   netA: '발판을 밟아 보세요',
   lineB: '로봇팔 2호가 참치를 대 줘요',
@@ -295,6 +299,9 @@ const HINTS = {
   // 이 줄은 그 뒤(덤으로 오는 행차) 캠프 쪽에서 가만히 있을 때만
   royal: '왕실 행차! 섬으로 가요',
   jeonBack: '남는 덮밥을 솥 선반에 놓아요',
+  // 작은 재미
+  coins: '동전을 따라가요',
+  prince: '꼬마 왕자를 데려와요',
 };
 const media = (q) => {
   try {
@@ -581,6 +588,10 @@ export class Game {
     this.tables = [];
     this.arms = [];
     this.nets = [];
+    // 1~3단계의 작은 재미(썰매 타기·물범·꼬마 왕자·황금 대왕 참치). 끄면 그 넷이 없던 판과 똑같이 돈다
+    this.fun = opts.fun !== false;
+    this.spots = { key: '', list: [] };
+    this.seal = this.fun ? new Seal(this) : null;
     this.camBias = new THREE.Vector2();
     // 시작 화면 구도가 섞인 정도(1: 타이틀 카메라, 0: 플레이 카메라). 시작하면 0으로 미끄러진다
     this.titleK = 1;
@@ -2978,6 +2989,34 @@ export class Game {
     }
   }
 
+  // 썰매 타기(player.js)가 비켜 갈 일터 자리: 집고 놓는 칸, 돈다발, 서서 일하는 발판, 지금 뜬 패드. 산 것이나 뜬 패드가 바뀔 때만 다시 모은다
+  rideSpots() {
+    let pads = 0;
+    for (const p of this.pads) if (p.visible && !p.done) pads = (pads * 31 + p.def.step + 1) % 1e9;
+    const royal = this.kingdom && this.kingdom.royal;
+    const live = !!royal && royal.live;
+    const key = `${this.unlocked.size}|${pads}|${this.sources.length}|${this.sinks.length}|${live}`;
+    if (key !== this.spots.key) {
+      const zones = new Set();
+      for (const s of this.sources) zones.add(s.zone);
+      for (const s of this.sinks) zones.add(s.zone);
+      for (const p of this.cashPiles()) zones.add(p.zone);
+      for (const n of this.nets) zones.add(n.zone);
+      if (this.harpoon) zones.add(this.harpoon.zone);
+      if (this.kitchen) zones.add(ZONES.cookSpot);
+      if (this.market && this.unlocked.has('sushi')) zones.add(ZONES.sushiSpot);
+      if (this.kingdom) {
+        if (this.kingdom.net) zones.add(this.kingdom.net.zone);
+        if (this.kingdom.bar) zones.add(KINGDOM.spot);
+        if (live) zones.add(KINGDOM.royalServe);
+      }
+      for (const p of this.pads) if (p.visible && !p.done) zones.add({ x: p.x, z: p.z, r: 1 });
+      zones.delete(undefined);
+      this.spots = { key, list: [...zones] };
+    }
+    return this.spots.list;
+  }
+
   // 플레이어가 집는 곳 src에서 지금 하나 집을 수 있나(서 있기 문턱은 따로 본다)
   pickable(src) {
     const c = this.player.carry;
@@ -4124,7 +4163,12 @@ export class Game {
     document.body.classList.toggle('piloting', !!p);
     // 배와 놀이기구에서는 든 짐과 돈다발을 감춘다(셈은 그대로다): 키보다 높은 탑이 풍경을 가린다
     this.player.avatar.carry.visible = !p;
-    if (!p) {
+    if (p) {
+      // 하던 작은 재미는 치우고 나간다
+      if (this.seal) this.seal.reset();
+      const royal = this.kingdom && this.kingdom.royal;
+      if (royal && royal.prince) royal.prince.reset();
+    } else {
       const q = this.player;
       q.vx = q.vz = q.speed = 0;
       if (q.sled) q.updateSled(true);
@@ -4388,6 +4432,8 @@ export class Game {
       // 항구는 시장 뒤에: 3번 더미를 같이 쓰는 일꾼 3호(시장)가 먼저 움직인다(포장 일꾼과 번갈아 받는 셈이 그 차례에 기댄다)
       if (this.harbor) this.harbor.update(dt, t);
       if (this.kingdom) this.kingdom.update(dt, t);
+      // 돈더미 위의 낮잠 물범(seal.js)
+      if (here && this.seal) this.seal.update(dt, t);
       // 참치 왕 차림(왕홀)이 몸을 따라간다
       this.outfit.update();
       // 대왕 고래(왕국 뒤): 튜토리얼이 끝난 판에서만(왕국은 늘 그 뒤다)

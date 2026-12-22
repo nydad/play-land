@@ -17,6 +17,9 @@ const O = ECON.orders;
 const S = ORDER_STATION;
 // 주문 종류. 주문·짐칸·저장은 이 셋을 다 돈다(없는 종류는 0)
 export const ORDER_KINDS = ['steak', 'gui', 'jeon'];
+// 부두 시장을 연 뒤에는 플레이어가 캠프(x HOME)에 있을 때 썰매가 나선다: 보지 않는 사이에 왔다 그냥 가지 않게. 그래도 HOLD초 넘게는 기다리지 않는다
+const HOME = [-10, 4];
+const HOLD = 90;
 const zero = () => ({ steak: 0, gui: 0, jeon: 0 });
 const _p = new THREE.Vector3();
 
@@ -127,6 +130,8 @@ export class OrderDesk {
     this.tLeft = 0;
     this.tTotal = 0;
     this.gapNext = 0;
+    // 플레이어를 기다린 시간(HOLD까지)
+    this.held = 0;
     this.byeT = 0;
     // 마지막으로 똑딱 소리를 낸 남은 초(5초 안으로 들어오면 초마다 한 번)
     this.tickSec = 0;
@@ -268,7 +273,12 @@ export class OrderDesk {
     switch (this.state) {
       case 'away':
         this.t -= dt;
+        if (this.t < 1 && g.market && this.held < HOLD && (g.player.x < HOME[0] || g.player.x > HOME[1])) {
+          this.t = 1;
+          this.held += dt;
+        }
         if (this.t <= 0) {
+          this.held = 0;
           this.state = 'arriving';
           this.k = 0;
           this.root.position.x = S.laneFrom;

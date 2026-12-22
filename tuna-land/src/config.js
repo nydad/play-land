@@ -439,7 +439,7 @@ export const ECON = {
   // 한 바퀴에 cycle × batch초가 걸리므로 상자 한 개를 싣는 빠르기는 cycle로 정한다.
   crane: { cycle: 0.6, batch: 2 },
   // 참치 박람회(2단계 끝)를 열 조건. ships: 가득 실어 보낸 수출선. mastery: 강화 패드 셋의 단계를 합친 수(어느 요리를 키울지는 고르기 나름: MASTERY)
-  expoNeeds: { sushi: 150, shows: 2, ships: 3, mastery: 6 },
+  expoNeeds: { sushi: 150, shows: 2, ships: 3, mastery: 3 },
   // ── 3단계 참치 왕국 ──
   // 정어리 그물: 한 번 던져 catch마리(상자 boxCap마리까지). 기계 빠르기는 1단계 그물 윈치와 같은 자세(던지기·뜨기·끌기·쏟기)
   // 가두리: 먹이 칸 feedCap마리, eat초에 한 마리씩 먹는다. perFish마리를 먹으면 참다랑어 한 마리가 grow초에 자란다(한 번에 하나씩).
@@ -497,7 +497,7 @@ export const ECON = {
     fullWarn: 2,
   },
   // 대관식(3단계 끝)을 열 조건. otoro: 판 대뱃살 접시, royals: 왕실 만족(다 받은 행차), mastery: 강화 패드 넷의 단계 합
-  coronationNeeds: { otoro: 300, royals: 2, mastery: 12 },
+  coronationNeeds: { otoro: 300, royals: 2, mastery: 6 },
   // 양념 비법은 구이·덮밥에 recipeMult를 곱한다. 요리 매출은 손으로 대는 스테이크 수에 묶인다.
   recipeMult: 1.5,
   grill: { cookTime: 1.2, selfTime: 1.4, inCap: 24, outCap: 16, emptyWarn: 3, fullWarn: 2 },
@@ -781,7 +781,7 @@ export const MASTERY = {
   dwell: 0.6,
   tracks: [
     // costMult는 costFrom 단계부터 붙는 값 배율이다. 요리마다 팔리는 양이 달라 줄마다 배율을 둔다.
-    // 박람회 조건인 강화 6단계를 세 줄에서 Lv.2씩 채우는 값은 바탕 사다리 그대로다.
+    // 박람회 조건인 강화 3단계를 세 줄에서 Lv.1씩 채우는 값은 바탕 사다리 그대로다.
     { id: 'gui', name: '구이 강화', dish: '구이', unit: '한 판', kind: 'gui', icon: 'gui', desc: '구이 값을 더 받아요', pad: [0.88, 11.2], when: ['market', 'cook'], crest: [-2.6, 2.3, 10.45], dwell: 1.0, costMult: 0.6, costFrom: 3 },
     // 뒤 단계에서 덮밥 강화를 Lv.4에서 Lv.5로 올릴 때 늘어나는 매출에 맞춰 costLate로 값을 더 곱한다.
     // 박람회·대관식 조건을 가장 싸게 채우는 길은 Lv.4까지라 이 배율이 붙지 않는다.

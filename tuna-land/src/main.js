@@ -36,6 +36,8 @@ const opts = {
   // 0 이하·아주 작은 값은 그림판이 0px이 되거나 뷰포트가 음수가 된다
   dpr: params.has('dpr') ? clampDpr(parseFloat(params.get('dpr'))) : undefined,
   fixedQuality: params.has('fixed'),
+  // ?nofun: 1~3단계의 작은 재미(썰매 타기·물범·꼬마 왕자·황금 대왕 참치)를 끈 판. 검사가 판이 그대로인지 견줄 때 쓴다
+  fun: !params.has('nofun'),
 };
 
 const $ = (id) => document.getElementById(id);

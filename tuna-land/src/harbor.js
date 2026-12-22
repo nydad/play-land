@@ -638,12 +638,11 @@ class CargoShip {
     this.state = 'moored';
     g.audio.shipHorn(this.root.position.x, this.root.position.z);
     g.buzz([30, 40, 30]);
-    // 첫 수출선만 큰 배너로(잦은 배너가 다른 사건 배너를 묻지 않게). 4단계 문부터는 배너 없이 뱃고동과 딱지만
-    if (g.isLate()) return;
-    if (!g.firsts.has('ship1')) {
+    // 첫 수출선만 배너로 알린다. 그 뒤로는 뱃고동과 딱지만(배는 1분마다 오고 포장 일꾼이 싣는다)
+    if (!g.isLate() && !g.firsts.has('ship1')) {
       g.firsts.add('ship1');
       g.announce('수출선이 왔어요!', `상자 ${this.want}개를 실어요 · 가득 실으면 ${ECON.ship.fullMult}배`, 'ship');
-    } else g.announce('수출선이 왔어요!', '', 'ship', { compact: true });
+    }
   }
 
   // 떠난다: 실은 상자 값을 받는다(가득이면 1.5배). 가득 실은 배만 stats.ships로 센다

@@ -642,8 +642,14 @@ export class Autopilot {
       const KD = g.kingdom;
       const B = KD.bar;
       const stock = !!B && (!!B.onBoard || B.shop.stack.count > 0 || KD.pens.some((pn) => pn && (!!pn.rail.load || pn.ripe.length > 0 || pn.growing)));
-      if (stock) return at(KD.serveSpot(), 'royal');
+      // 꼬마 왕자가 뛰어다니면 데리러 가고, 목말을 태웠으면 발판으로 데려다준다
+      const P = RY.prince;
+      if (P && P.loose) return at([P.position.x, P.position.z], 'prince');
+      if (stock || (P && P.out)) return at(KD.serveSpot(), 'royal');
     }
+    // 0-0. 물범이 흘린 동전이 곁에 있으면 따라가 줍는다(seal.js)
+    const coin = full && !kind && g.seal ? g.seal.target() : null;
+    if (coin && Math.hypot(coin.x - g.player.x, coin.z - g.player.z) < 8) return at([coin.x, coin.z], 'coins');
 
     // 0-1. 4단계 사건: 모듈이 맡는다(botIntents 'urgent').
     // 사건 할 일이 집기인데(모듈이 startPick을 불렀다) 품에 그 종류 자리가 없으면 버린다: 갈 수는 있어도 못 집고 그 자리에 선다.

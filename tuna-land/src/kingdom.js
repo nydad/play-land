@@ -34,6 +34,7 @@ import { mergeStatic } from './art/merge.js';
 import { workBar, ICON } from './ui.js';
 import { DECAL } from './textures.js';
 import { clock } from './tide.js';
+import { Prince } from './prince.js';
 
 
 const K = KINGDOM;
@@ -816,6 +817,8 @@ class RoyalDirector {
     this.btn.visible = false;
     g.scene.add(this.btn);
     this.pullT = 0;
+    // 임금님의 아들(prince.js): 기다리는 동안 썰매에서 뛰어내려 광장을 돌아다닌다
+    this.prince = g.fun ? new Prince(g, this) : null;
     // 발판 위 말풍선 글(받은 수가 바뀔 때만 다시 짓는다)
     this.padLine = { got: -1, need: -1, html: '' };
     void animate;
@@ -835,11 +838,16 @@ class RoyalDirector {
     return this.live && inZone(K.royalServe, p.x, p.z);
   }
 
+  // 왕을 모시는 중인가: 발판에 섰거나, 섬에서 꼬마 왕자를 데리러 다니는 중이다(노느라 접시를 잃는 일이 없게)
+  get tended() {
+    return this.onPad || (!!this.prince && this.prince.out && this.live && this.game.player.x <= K.floor.x1 + 1);
+  }
+
   // 지금 썬 대뱃살이 왕에게 가나: 왕이 더 받고 싶고, 플레이어가 임금님 발판에 섰거나 장인 전이라 해체 발판에서 직접 썬다.
   // 해체대의 canPlate()·plate()가 이 하나로 묻는다(둘이 다르게 보면 장인이 꽉 찬 카운터 위로 썰거나 왕 몫이 카운터로 간다)
   serving() {
     const bar = this.kingdom.bar;
-    return this.wants() && (this.onPad || (!!bar && bar.pressed));
+    return this.wants() && (this.tended || (!!bar && bar.pressed));
   }
 
   // 한 접시 받는다. 접시마다 음이 한 칸씩 올라가고 폰이 짧게 떤다
@@ -922,7 +930,7 @@ class RoyalDirector {
         // 마지막 접시를 받으면 그 자리에서 만족으로 끝난다(아래 시간 끝과 겹치지 않게 state를 다시 본다)
         const bar = this.kingdom.bar;
         this.pullT -= dt;
-        if (this.pullT <= 0 && this.onPad && this.wants()) {
+        if (this.pullT <= 0 && this.tended && this.wants()) {
           const dish = bar?.shop.stack.count ? bar.shop.stack.take() : null;
           if (dish) {
             this.pullT = PULL;
@@ -968,6 +976,7 @@ class RoyalDirector {
       pressFootButton(this.btn, on, dt, t);
       if (on) g.player.faceTo(this.stop.x, this.stop.z);
     }
+    if (this.prince) this.prince.update(dt, t);
   }
 
   // full: 다 받았다(왕실 만족). 받은 접시 값(만족이면 payMult배 + 팁)을 카운터 돈다발로.

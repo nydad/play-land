@@ -1597,7 +1597,7 @@ const storiesD = (() => {
     {
       id: 'd-laundry',
       at: '고3-9',
-      week: 0,
+      week: 1,
       if: turnOf('d-laundry'),
       must: true,
       topic: '입시',
@@ -1654,7 +1654,7 @@ const storiesD = (() => {
     {
       id: 'd-wonseo-moms',
       at: '고3-9',
-      week: 2,
+      week: 3,
       if: turnOf('d-wonseo-moms'),
       must: true,
       topic: '이웃',
@@ -3565,7 +3565,7 @@ const storiesD = (() => {
       ],
     },
     {
-      // 5월은 6월 모의고사 앞, 8월은 9월 모의고사 앞이다
+      // 5월은 6월 모의고사 앞, 8월은 8월 말 모의고사 앞이다
       id: 'd-wedding',
       from: '고3-5',
       to: '고3-8',

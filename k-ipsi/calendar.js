@@ -63,11 +63,10 @@ function scheduledTasks(s, turn = s.turn) {
   if (y === 9 && m === 5) task('recommend', 2)
   if (y >= 9) {
     if (m === 6) task('mock', 0)
+    // 2028학년도부터 하반기 모의평가는 8월 말, 수시 원서는 성적표가 나온 뒤인 9월 하순이다.
+    if (m === 8) task('mock', 3)
+    if (m === 9) task('apply', 2)
     if (m === 10) task('pray', 2)
-    if (m === 9) {
-      task('mock', 0)
-      task('apply', 1)
-    }
     if (m === 11) {
       task('exam', 2)
       const kinds = (s.picks || []).filter((i) => eligibleForTest(s, i)).map((i) => colleges[i].kind)
@@ -90,11 +89,12 @@ const milestones = [
   [90, '고2 선택과목 정하기', 2],
   [102, '고3 선택과목 정하기', 2],
   [111, '6월 모의고사', 0],
-  [114, '수시 원서', 1],
+  [113, '8월 모의고사', 3],
+  [114, '수시 원서', 2],
   [116, '수능', 2],
   [117, '합격자 발표', 2],
   [119, '졸업', 3],
-  [126, '두 번째 원서', 1],
+  [126, '두 번째 원서', 2],
   [128, '두 번째 수능', 2],
   [131, '두 번째 봄', 3],
 ]

@@ -647,7 +647,7 @@ test('정해진 날은 제달에 온다', () => {
   const days = {
     28: ['holiday'], 31: ['stageday'], 35: ['photo'], 62: ['rubric'], 81: ['school'], 83: ['placement'], 87: ['experiment'],
     88: ['term'], 90: ['course'], 93: ['term'], 100: ['term'], 102: ['course'], 105: ['term'], 110: ['recommend'], 111: ['mock'],
-    112: ['term'], 114: ['mock', 'apply'], 116: ['exam'], 117: ['decisions'], 118: ['regular'], 123: ['mock'], 126: ['mock', 'apply'], 128: ['exam'], 129: ['decisions'], 130: ['regular'],
+    112: ['term'], 113: ['mock'], 114: ['apply'], 116: ['exam'], 117: ['decisions'], 118: ['regular'], 123: ['mock'], 125: ['mock'], 126: ['apply'], 128: ['exam'], 129: ['decisions'], 130: ['regular'],
   }
   for (const [turn, kinds] of Object.entries(days)) {
     const s = at(+turn)

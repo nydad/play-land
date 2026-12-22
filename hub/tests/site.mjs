@@ -26,6 +26,10 @@ const packageVersion = game => JSON.parse(readFileSync(path.join(root, game, 'pa
 // kept a live game as it is (deploy-pages.sh --web-only).
 const builtHeader = existsSync(path.join(dist, 'sw.js')) ? readFileSync(path.join(dist, 'sw.js'), 'utf8').split('\n')[0] : '';
 const versionOf = game => builtHeader.match(new RegExp(` · ${game} ([0-9][^ ]*) `))?.[1];
+// Every game of this site, in order. A web-only build also keeps live games this branch does not know (hub/build.mjs).
+const SITE_GAMES = [...builtHeader.matchAll(/ · ([a-z][a-z0-9-]*) [0-9]+\.[^ ]*(?= )/g)].map(m => m[1]);
+const OWN_GAMES = ['acorn-guard', 'tuna-land', 'ghost-slugger'];
+const EXTRA_GAMES = SITE_GAMES.filter(game => !OWN_GAMES.includes(game));
 
 let fails = 0;
 function check(name, ok, detail = '') {
@@ -124,7 +128,7 @@ const ghostAssets = page => page.evaluate(async () => {
 
 try {
   await section('site files', async () => {
-    for (const game of ['acorn-guard', 'tuna-land', 'ghost-slugger']) {
+    for (const game of OWN_GAMES) {
       const html = readFileSync(path.join(dist, game, 'index.html'), 'utf8');
       check(`${game} page: the hub's manifest, iPhone icon and name`, html.includes('rel="manifest" href="../manifest.webmanifest"')
         && html.includes('rel="apple-touch-icon" href="../apple-touch-icon.png"') && html.includes('name="apple-mobile-web-app-title" content="play land"'));
@@ -168,7 +172,7 @@ try {
       playText: card.querySelector('a.play')?.textContent,
       image: card.querySelector('.banner img')?.naturalWidth,
     })));
-    check('three game cards', cards.length === 3, JSON.stringify(cards.map(c => c.name)));
+    check(`a card for each of the site's ${SITE_GAMES.length} games`, cards.length === SITE_GAMES.length && OWN_GAMES.every(g => SITE_GAMES.includes(g)), JSON.stringify(cards.map(c => c.name)));
     const want = [['도토리 수비대 2', 'acorn-guard'], ['참치랜드', 'tuna-land'], ['고스트 슬러거', 'ghost-slugger']];
     want.forEach(([name, game], i) => {
       const card = cards[i] || {};
@@ -176,6 +180,11 @@ try {
         card.name === name && !!card.line && card.version === 'v' + versionOf(game) && card.image > 0, JSON.stringify(card));
       check(`${name} card: 플레이 goes to ./${game}/`, card.play === base + game + '/' && card.playText === '플레이', card.play);
     });
+    for (const game of EXTRA_GAMES) {
+      const card = cards.find(c => c.play === base + game + '/') || {};
+      check(`${game} (kept live) card: name, version v${versionOf(game)}, thumbnail, and its page is on the site`,
+        !!card.name && card.version === 'v' + versionOf(game) && card.image > 0 && existsSync(path.join(dist, game, 'index.html')), JSON.stringify(card));
+    }
     check('고스트 슬러거 card: English name GHOST SLUGGER', cards[2]?.en === 'GHOST SLUGGER', String(cards[2]?.en));
     const banner = await page.$eval('.ghost-slugger .banner', el => {
       const img = el.querySelector('img').getBoundingClientRect(); // inside the banner's bottom border
@@ -253,9 +262,9 @@ try {
     const hubFiles = (await page.$$eval('link[rel="stylesheet"], script[src]', list => list.map(n => n.href || n.src)))
       .map(url => new URL(url).pathname + new URL(url).search);
     const need = ['', 'manifest.webmanifest', 'icon-192.png', 'acorn-guard/', 'acorn-guard/jua.woff2', 'acorn-guard/logo.webp',
-      'tuna-land/', 'tuna-land/logo.webp', 'ghost-slugger/', 'ghost-slugger/card.webp']
+      'tuna-land/', 'tuna-land/logo.webp', 'ghost-slugger/', 'ghost-slugger/card.webp', ...EXTRA_GAMES.map(game => game + '/')]
       .map(p => BASE + p).concat(hubFiles);
-    check('installing stored the hub (its hub.css?v= and hub.js?v=) and the three games', hubFiles.length === 2
+    check('installing stored the hub (its hub.css?v= and hub.js?v=) and every game', hubFiles.length === 2
       && need.every(p => have.includes(p)), need.filter(p => !have.includes(p)).join());
     const sw = readFileSync(path.join(dist, 'sw.js'), 'utf8');
     const ghostListed = JSON.parse(sw.match(/^const PRECACHE = (.*);$/m)[1]).filter(url => url.startsWith('./ghost-slugger/'))
@@ -272,7 +281,7 @@ try {
     try {
       await page.goto(base);
       await imagesLoaded(page);
-      check('hub opens offline with its cards', (await page.locator('.game').count()) === 3);
+      check('hub opens offline with its cards', (await page.locator('.game').count()) === SITE_GAMES.length);
       await page.goto(base + 'acorn-guard/');
       await acornTitle(page);
       const acorn = await page.evaluate(async () => {
@@ -300,7 +309,7 @@ try {
     try {
       const res = await page.goto(base);
       await imagesLoaded(page);
-      check('a 503 for the hub opens the stored hub', res.status() === 200 && (await page.locator('.game').count()) === 3, String(res.status()));
+      check('a 503 for the hub opens the stored hub', res.status() === 200 && (await page.locator('.game').count()) === SITE_GAMES.length, String(res.status()));
     } finally {
       site.clearOverrides();
     }

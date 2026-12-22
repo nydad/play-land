@@ -4,10 +4,11 @@
 //   Companions 친구가 된 거인의 힘이 바다에서 보이는 모습
 import * as THREE from 'three';
 import { SEA } from './config/sail.js';
-import { DOWN, pushOut } from './giantcore.js';
+import { DOWN, pushOut, sidle } from './giantcore.js';
 import { wrap, clamp, botStick } from './sailcore.js';
 import { MARK, rnd, spread } from './render/ropefx.js';
-import { staged, model, prepare, smooth, mix, track, setCrown, crownSpot, waterY, C } from './giantstage.js';
+import { seaHeight } from './render/sea.js';
+import { staged, model, prepare, smooth, mix, track, setCrown, crownSpot, C } from './giantstage.js';
 import { aside } from './fx.js';
 
 const TAU = Math.PI * 2;
@@ -122,6 +123,10 @@ export class IslandScene extends staged(Still) {
         this.c.z = Math.max(SEA.box.z0 + 4, b.z + cos(DOWN + Math.PI + 0.5) * 22);
       }
     }
+    this.body();
+  }
+
+  body() {
     const s = sin(this.yaw);
     const c = cos(this.yaw);
     this.solids = [[-3, 1.4], [0, 2.3], [2.8, 2.6], [5.2, 2.2]].map(([k, r]) => ({ x: this.c.x + s * k, z: this.c.z + c * k, r }));
@@ -130,6 +135,12 @@ export class IslandScene extends staged(Still) {
   start() {
     this.go('wake');
     const S = this.S;
+    const b = S.boat;
+    // 화면 밖에 있었으면 위쪽 끝에서 헤엄쳐 들어온다
+    if (Math.hypot(b.x - this.c.x, b.z - this.c.z) > 15) {
+      this.c.x = b.x - sin(DOWN) * 21;
+      this.c.z = b.z - cos(DOWN) * 21;
+    }
     S.sound.rumble(1.8);
     S.jolt(0.35);
     S.say('어? 섬이 움직여요', 1.8);
@@ -142,7 +153,10 @@ export class IslandScene extends staged(Still) {
     const S = this.S;
     const b = S.boat;
     const T = this.t;
-    this.creep(dt, 9.5, T < 2 ? 9 : 0);
+    // 보는 동안 배는 천천히 흐르고, 고래는 배가 잘 보이는 자리로 온다
+    if (T < 7.7) S.slow(0.36, 0.15);
+    sidle(this.c, S, 10, T < 2.4 ? 9 : 3, dt);
+    this.body();
     pushOut(b, this.solids, dt);
     if (T < 2.4 && rnd() < 0.35) S.ring(this.c.x + spread(-5, 5), this.c.z + spread(-4, 4), 2, 0.8);
     if (this.once(1.3)) {
@@ -208,7 +222,7 @@ export class IslandScene extends staged(Still) {
     const e = ease(dt, T > 7.4 && T < 8 ? 24 : 9);
     for (const k in want) P[k] += (want[k] - P[k]) * e;
     this.art.setIsland(this.isle);
-    if (T > 1.25 && this.felt) this.feel(T < 3.3 ? 'surprised' : T < 5.1 && !W ? 'sleepy' : 'happy');
+    if (T > 1.25 && this.felt) this.feel(T < 3.3 ? 'surprised' : T < 5.1 && !W ? 'asleep' : 'happy');
     const y = W ? track(T, [[1.2, 0], [3.2, -8.5]]) : 0;
     this.root.position.set(this.c.x, y, this.c.z);
     this.root.rotation.set(0, this.yaw, 0);
@@ -229,7 +243,8 @@ export class IslandScene extends staged(Still) {
     const o = super.camera();
     const k = track(this.t, [[0.5, 0], [1.2, 1], [2, 1], [2.9, 0]]);
     if (this.state !== 'wake' || k <= 0) return o;
-    const f = { x: this.c.x + sin(this.yaw) * 4.6, z: this.c.z + cos(this.yaw) * 4.6 };
+    // 보는 쪽 눈의 자리
+    const f = this.art.at(2.6, 1, 5, _v).applyMatrix4(this.root.matrixWorld);
     return { ...o, x: mix(o.x, f.x, k), z: mix(o.z, f.z, k), zoom: mix(o.zoom, 0.82, k), rate: 5, zoomRate: 4 };
   }
 
@@ -325,7 +340,6 @@ export class TheftScene extends staged(Still) {
     }
     if (this.once(3.7)) S.say('반짝이는 걸 좋아하나 봐요', 1.9);
     if (this.once(THEFT.take)) {
-      this.at = crownSpot(this.g, new THREE.Vector3());
       setCrown(this.g, true);
       this.g.scene.add(this.crown);
       this.crown.visible = true;
@@ -565,7 +579,7 @@ export class Companions {
           S.fx.splash(A.x, A.z, 1.4);
         }
       }
-      B.root.position.set(A.x, waterY(A.x, A.z) + y, A.z);
+      B.root.position.set(A.x, seaHeight(A.x, A.z) + y, A.z);
       B.root.rotation.set(pitch, A.h, 0, 'YXZ');
       B.tail.rotation.x = 0.4 * sin(t * (4 + b.v * 0.6));
     }
@@ -626,7 +640,7 @@ export class Companions {
     let close = 99;
     for (let i = 0; i < 8; i++) close = Math.min(close, Math.hypot(H.x - sin(h) * i * 2.2 - b.x, H.z - cos(h) * i * 2.2 - b.z));
     this.deep += ((close < 6.5 ? -2.1 : -0.35) - this.deep) * ease(dt, 3);
-    F.follow(H.x, waterY(H.x, H.z) + this.deep, H.z);
+    F.follow(H.x, seaHeight(H.x, H.z) + this.deep, H.z);
     F.update(dt, t);
   }
 

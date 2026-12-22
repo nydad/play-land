@@ -128,14 +128,14 @@ function voyage(seed, o, hand = (q) => q) {
   });
 }
 
-// 친구가 될 때까지 되풀이한다. 하트와 먹이는 이어진다
+// 친구가 될 때까지 되풀이한다. 하트와 먹이는 이어진다. 홀수 씨앗은 세로 화면(좁은 바다), 짝수는 가로 화면이다
 function befriend(seed, sea, hand, friends = 0) {
   const hearts = [0, 0, 0];
   const bait = [0, 0, 0];
   const out = { n: 0, runs: [], got: [] };
   while (hearts[sea - 1] < HEARTS[sea] && out.n < 8) {
     out.n++;
-    const T = voyage(seed * 10 + out.n, { sea, voyage: 3 + out.n, hearts, bait, friends, ups: { twin: 1, reel: friends > 0 ? 1 : 0 } }, hand(seed * 10 + out.n));
+    const T = voyage(seed * 10 + out.n, { sea, voyage: 3 + out.n, hearts, bait, friends, halfW: seed % 2 ? 7 : 14, ups: { twin: 1, reel: friends > 0 ? 1 : 0 } }, hand(seed * 10 + out.n));
     if (T.fight) out.got.push(T.fight.hearts - hearts[sea - 1]);
     if (T.fight) hearts[sea - 1] = T.fight.hearts;
     bait[sea - 1] = T.v.baitLeft();

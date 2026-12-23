@@ -2104,6 +2104,37 @@ test('소리: 시험, 큰일, 별거 때 그 곡이 나오고 고등학교는 �
   assert(e.on(far, 'separate'))
   assert.equal(tune(far), 'apart')
 })
+test('성향: 아이마다 다르고, 단서와 고른 일이 쌓여야 드러나고, 드러난 말이 타고난 것과 맞다', () => {
+  const homes = Array.from({ length: 24 }, (_, i) => e.startFamily({}, 700 + i)),
+    kind = (s) => e.natures.map((n) => +n.is(s)).join('')
+  assert(new Set(homes.map(kind)).size >= 18, '아이들 성향이 너무 비슷하다')
+  for (const n of e.natures.filter((n) => n.key !== 'love')) {
+    const yes = homes.filter((s) => n.is(s)).length
+    assert(yes > 3 && yes < 21, n.key + ' 이/가 한쪽으로 쏠렸다: ' + yes)
+  }
+  // 모든 방식과 좋아하고 싫어하는 쪽, 네 시기에 단서가 있다.
+  for (const mark of Object.keys(e.tastes))
+    for (const like of [1, -1])
+      for (const st of [0, 1, 2, 3])
+        assert(
+          e.clueBook.some((r) => r.mark === mark && r.like === like && r.st.includes(st)),
+          `${mark} ${like} ${st} 단서가 없다`,
+        )
+  const s = homes[0],
+    n = e.natures.find((n) => n.key === 'drive')
+  s.known = {}
+  s.clues = {}
+  assert.equal(e.seeNature(s), null)
+  const one = e.learn(s, n.marks[0])
+  assert(one && !one.nature, '한 번 골라 본 것만으로 드러났다')
+  const had = s.신뢰
+  s.clues[n.marks[1]] = { n: 1, turn: s.turn, say: '' }
+  const two = e.learn(s, n.marks[1])
+  assert.equal(two.nature.key, 'drive')
+  assert.equal(two.nature.name, e.natureWords.drive[+n.is(s)].name)
+  assert(s.신뢰 > had && e.natureCount(s) === 1)
+  assert.equal(e.learn(s, n.marks[1]), null, '아는 것을 또 배웠다')
+})
 test('오래된 아이폰에 채워 주는 기능(older.js)이 원래 기능과 같은 답을 낸다', () => {
   const room = createContext({}),
     lost = 'at findLast findLastIndex toSorted toReversed'.split(' ')

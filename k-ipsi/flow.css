@@ -1015,6 +1015,38 @@
 .fl-tag i {
   font-style: normal;
 }
+.fl-tag.dim {
+  color: #6b5d6d;
+}
+.fl-tag.clue {
+  color: #195c57;
+}
+/* 조짐이 보인 주에 한 번 물어볼 수 있다. */
+.fl-lines .fl-ask {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  min-height: 44px;
+  margin: 8px 0 2px;
+  padding: 4px 14px 6px;
+  font: 700 15px/1.3 Gal, monospace;
+}
+.af-clues li {
+  position: relative;
+  padding: 3px 0 4px 18px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.af-clues li:before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 13px;
+  width: 7px;
+  height: 7px;
+  background: #4f9a63;
+}
 
 /* 고른 뒤 */
 .fl-result {
@@ -1043,6 +1075,116 @@
 }
 .fl-extra.later {
   color: #ffde99;
+}
+/* 아이의 성향. 단서, 떠오르는 일, 알아낸 날 */
+#caption .fl-clue {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  margin: 0 0 4px;
+  padding: 2px 9px 3px 6px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #203c34;
+  background: #bfe6cf;
+  border-radius: 3px;
+}
+.fl-recall {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0 0 8px;
+  padding: 7px 11px 8px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #203c34;
+  background: #d9f0e1;
+  border-left: 4px solid #4f9a63;
+  border-radius: 0 4px 4px 0;
+}
+.fl-recall b {
+  color: #195c57;
+}
+#under .fl-extra.learn {
+  flex-wrap: nowrap;
+  padding: 9px 12px;
+  font-size: 15px;
+}
+#under .fl-extra.learn.no {
+  color: #5b2f25;
+  background: #ffdfcf;
+}
+#under .fl-extra.learn.no b {
+  color: #a23b25;
+}
+.fl-nature {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.fl-nature span {
+  display: grid;
+  gap: 1px;
+  text-align: left;
+}
+.fl-nature small {
+  font-size: 12.5px;
+}
+.fl-nature small i {
+  font-style: normal;
+}
+.fl-nature b {
+  font-size: 18px;
+  line-height: 1.3;
+}
+#stamp > .fl-nature {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max-content;
+  max-width: 88%;
+  padding: 10px 18px 12px 14px;
+  color: #203c34;
+  background: #fffbea;
+  border: 4px solid #4f9a63;
+  box-shadow: 0 6px 0 rgb(30 25 50 / 0.35);
+  transform: translate(-50%, -50%) rotate(-3deg);
+  animation: nature-in 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+@keyframes nature-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(4deg) scale(1.5);
+  }
+}
+#under .fl-extra.nature {
+  display: grid;
+  gap: 5px;
+  padding: 11px 14px 12px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #203c34;
+  background: #fffbea;
+  border: 3px solid #4f9a63;
+}
+#under .fl-extra.nature p {
+  margin: 0;
+}
+#under .fl-extra.nature p b {
+  color: #195c57;
+}
+#under .fl-extra.nature small {
+  font-size: 12.5px;
+  color: #5d5466;
+}
+#under .fl-extra.nature .fl-nature b {
+  color: #203c34;
+}
+@media (prefers-reduced-motion: reduce) {
+  #stamp > .fl-nature {
+    animation: none;
+  }
 }
 #under .fl-next {
   position: relative;

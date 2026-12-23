@@ -2044,6 +2044,24 @@ const {
     정보: '내가 이것저것 알아 오면?',
   }
   const ways6 = ['academy', 'tutor', 'study', 'self', 'online', 'live']
+  // 타고난 성향 일곱 가지. 알아낸 것은 이름과 뜻이, 아직 모르는 것은 물음과 지금까지 온 단서 수가 보인다.
+  function natureCards(s) {
+    const rows = natures.map((n) => {
+      const seen = s.natures?.[n.key] != null && natureCard(s, n.key),
+        sense = Math.min(2, Math.floor((natureSense(s, n) / natureNeed) * 3))
+      return seen
+        ? `<li class="on">${pic(natureIcons[n.key], 26)}<span><b>${seen.name}</b><small>${seen.line}</small>${seen.tip ? `<em>${seen.tip}</em>` : ''}</span></li>`
+        : `<li>${pic('ask', 26)}<span><b>${n.ask}?</b><small>${sense ? (sense > 1 ? '거의 알 것 같다' : '단서를 하나 봤다') : '아직 모른다'}</small></span></li>`
+    })
+    const know = natureCount(s)
+    return section(
+      `${s.name}은 어떤 아이일까`.replace(s.name + '은', s.name + particle(s.name, '은/는')),
+      list('fp-natures', rows),
+      know
+        ? `일곱 가지 가운데 ${know}가지를 알아냈어요. 하나를 알 때마다 공부가 조금 더 잘되고 사이도 덜 멀어져요.`
+        : '아이마다 타고난 성향이 달라요. 지내다 보면 단서가 보이고, 고를 때 다시 떠올라요. 맞게 고르면 하나씩 드러나요.',
+    )
+  }
   function manual(s) {
     const cards = [],
       asks = [],
@@ -2135,13 +2153,14 @@ const {
       `<div><b>${s.name}, ${grades[year(s)]} ${seasons[seasonOf(s)]}</b>` +
       `<p class="fp-words">${beats(mood.text)}</p>` +
       `<small>요즘 ${trackText(s)} 쪽에 관심이 많아요. ${promises(s)}</small></div></div>` +
+      natureCards(s) +
       section(
         '과목',
         list('fp-list fp-lessons', rows),
         `막대의 세로줄은 ${year(s) === 10 ? '재수생' : grades[year(s)]} 보통 실력인 ${Math.round(norm)}점이에요.`,
       ) +
-      section('버릇과 마음', list('fp-list', ways)) +
-      manual(s)
+      manual(s) +
+      section('버릇과 마음', list('fp-list', ways))
     )
   }
 

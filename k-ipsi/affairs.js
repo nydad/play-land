@@ -261,7 +261,7 @@ function openAffair(s) {
     }
     return
   }
-  const from = e.hint && o.used.length ? { title: tell(s, e.hint), say: o.asked ? askedWord : '그냥 지나쳤다', turn: Math.floor(o.from / 4) } : undefined
+  const from = e.hint && o.used.length ? { title: tell(s, e.hint), say: o.asked ? askedWord : '그냥 지나쳤다', turn: Math.floor(o.from / 4), sign: true } : undefined
   s.queue.unshift({ kind: 'story', id: e.open, week: s.week, affair: true, ...(from ? { from } : {}) })
   if (s.stops?.length) s.stops[s.stops.length - 1]++
 }
@@ -430,6 +430,8 @@ function affairClue(s, clue) {
   if (known) s.affair.known = true
   return { text, known }
 }
+// 알아보는 보기가 둘은 있어야 속사정을 짐작할 수 있다.
+const affairDigs = (id) => [affairs[id].open, ...(affairs[id].beats || []).map((b) => b.id)].reduce((n, x) => n + (storyOf(x)?.pick || []).some((p) => p.clue), 0) > 1
 // 흐르는 화면과 가족 판에 붙는 이름표
 const heatWords = { hot: '지금이 제일 힘들어요', mid: '아직 안 끝났어요', ease: '조금씩 잦아들어요' }
 function affairNote(s, flowing = false) {
@@ -450,13 +452,15 @@ function affairNote(s, flowing = false) {
     helped: affairHelp(s) > 0,
     clues: s.affair.clues || [],
     known: !!s.affair.known,
+    // 속사정이 여럿인 일. 알아볼 것이 남아 있다.
+    deep: Object.keys(e.truths || {}).length > 1 && affairDigs(s.affair.id),
   }
 }
 function affairSays(s, who) {
   const e = affairOf(s)
   if (!e || who !== (e.who === 'couple' ? ['me', 'partner'][s.week % 2] : e.who)) return ''
   const list = e.say?.[affairPhase(s)] || []
-  return list.length ? list[Math.floor(roll(s, 'affair/say') * list.length)] : ''
+  return list.length ? tell(s, list[Math.floor(roll(s, 'affair/say') * list.length)]) : ''
 }
 
 // ── 내리막 ──

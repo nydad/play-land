@@ -169,7 +169,7 @@
     display: none;
   }
   .fp button.fp-next {
-    min-height: 38px;
+    min-height: 40px;
     padding-block: 3px 4px;
   }
   .fp .fp-next b {
@@ -2192,6 +2192,51 @@ button.fp-next:hover:enabled {
 .fp-list [data-lv="mid"] em,
 .fp-list [data-lv="bad"] em {
   color: #8a3d22;
+}
+
+/* 타고난 성향 일곱 가지 */
+.fp-natures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.fp-natures li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px 10px 9px;
+  border: 2px dashed var(--line);
+  border-radius: 6px;
+  line-height: 1.45;
+  color: #6b5d6d;
+}
+.fp-natures li.on {
+  color: #203c34;
+  background: #e2f1dd;
+  border: 2px solid #4f9a63;
+}
+.fp-natures b,
+.fp-natures small,
+.fp-natures em {
+  display: block;
+}
+.fp-natures b {
+  font-size: 15px;
+}
+.fp-natures small {
+  font-size: 13px;
+}
+.fp-natures em {
+  margin-top: 3px;
+  font-style: normal;
+  font-size: 13px;
+  color: #195c57;
+}
+@media (max-width: 480px) {
+  .fp-natures {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* 아이 사용 설명서 */

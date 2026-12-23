@@ -751,6 +751,21 @@ header:has(.hubLink) ~ #shell .st-front {
     2px 3px #2a1b33,
     -2px 3px #2a1b33;
 }
+.st-ask small {
+  display: table;
+  margin: 6px auto 0;
+  padding: 4px 12px 5px;
+  font: 400 clamp(12.5px, 1.15vw, 15px)/1.4 system-ui, sans-serif;
+  color: #fff4d7;
+  text-shadow: none;
+  background: rgb(42 27 51 / 0.86);
+  border-radius: 4px;
+}
+@media (max-height: 430px) {
+  .st-ask small {
+    display: none;
+  }
+}
 .st-set {
   position: relative;
   flex: 1 0 auto;

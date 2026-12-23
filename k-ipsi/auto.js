@@ -15,6 +15,8 @@ const auto = {
   skipped: [], // 막혀서 셈으로 끝낸 화면. 시험할 때 본다
 }
 const autoOn = () => auto.on
+// 조짐을 보고 물어보는 부모인지. 아이 말을 듣는 부모일수록 자주 묻는다.
+const autoAsks = (s) => roll(s, 'auto/ask/' + s.omen?.id, 0) < ({ study: 0.35, balance: 0.7, like: 0.9, easy: 0.2, save: 0.5 }[auto.mode === 'all' ? auto.way : 'balance'] ?? 0.6)
 // 아주 빠르게는 자동일 때만 더 줄인다. 손으로 할 때의 빠르기는 그대로다.
 const autoHurry = (by) => (auto.on && flow.speed === 3 ? by : 1)
 const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {

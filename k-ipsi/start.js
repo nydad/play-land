@@ -1149,7 +1149,7 @@ const { home, prologue, help, careerStep } = (() => {
         <div class="st-bust"><canvas width="${SPRITE}" height="${SPRITE}"></canvas></div>${controls}</div>`
     const el = table(
       0,
-      '새 교과서에 아이 이름을 써 주세요',
+      '새 교과서에 아이 이름을 써 주세요<small>성향은 아이마다 달라요. 키우면서 하나씩 알아 가요.</small>',
       `<div class="st-den" aria-hidden="true"><canvas></canvas></div><i class="st-edge"></i>
       ${seat('me', pair('mom', '나는', rows('1,엄마 0,아빠')))}
       ${seat('kid', pair('girl', '아이는', rows('1,딸 0,아들')))}

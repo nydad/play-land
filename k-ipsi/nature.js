@@ -72,12 +72,13 @@ const natureCard = (s, key) => {
 // 알아낸 성향이 몇 가지인가. 배우는 힘과 스트레스, 아이와 내 사이를 셈할 때 쓴다.
 const natureCount = (s) => Object.keys(s.natures || {}).length
 
-// 어느 성향인지 얼마나 감이 왔나. 골라 봐서 알게 된 것은 둘, 눈으로 본 단서와 공부 방법은 하나로 센다. 셋이면 드러난다.
-const natureNeed = 3
+// 어느 성향인지 얼마나 감이 왔나. 골라 봐서 알게 된 것은 둘, 눈으로 본 단서와 공부 방법은 하나로 센다. 넷이면 드러난다.
+const natureNeed = 4
 function natureSense(s, n) {
-  if (n.key === 'love') return (s.clues?.좋아하는것?.n || 0) * 1.5
+  if (n.key === 'love') return (s.clues?.좋아하는것?.n || 0) * 2
   const seen = n.marks.map((m) => (s.known[m] ? 2 : 0) + (s.clues?.[m] ? 1 : 0))
-  return sum(seen) + n.fits.filter((k) => s.known['fit:' + k]).length
+  // 볼 데가 한 군데뿐인 성향(서운한 일이 오래 가나)은 그만큼 크게 친다.
+  return sum(seen) * (n.marks.length > 1 ? 1 : 1.5) + n.fits.filter((k) => s.known['fit:' + k]).length
 }
 // 새로 드러난 성향 하나. 그 성향에서 갈리는 다른 방식도 이때 함께 알게 된다.
 function seeNature(s) {

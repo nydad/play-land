@@ -936,6 +936,7 @@
 /* 글을 짚으면 선다는 말과, 서 있다는 말이 단추 오른쪽에 붙는다. */
 #under .fl-next[data-tip]:before {
   content: attr(data-tip);
+  content: attr(data-tip) / '';
   position: absolute;
   right: 13px;
   top: 50%;

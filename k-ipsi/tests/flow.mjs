@@ -198,7 +198,8 @@ function live(way, i) {
     copy = null
   const handle = (z, item) => {
     if (item.kind === 'story' && !isCrisis(item.id)) {
-      if (seen.has(item.id)) faults.add(`${item.id} 이(가) 한 집에 두 번 나왔다`, where())
+      // 두 번째 이사에는 이사 이야기가 다른 말로 다시 온다.
+      if (seen.has(item.id) && !['z-moved', 'z-moved-choi'].includes(item.id)) faults.add(`${item.id} 이(가) 한 집에 두 번 나왔다`, where())
       seen.add(item.id)
     }
     if (item.kind === 'story') {

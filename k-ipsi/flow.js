@@ -396,7 +396,7 @@ const teaches = (l) => !!l.why && l.act !== 'cling' && (!l.slide || (['start', '
 function weekSpan(lines, letters) {
   if (!lines.length) return 1400 * pace()
   const whys = sum(lines.map((l) => l.why?.length || 0))
-  if (!whys) return Math.max(2100, Math.min(9000, 900 + letters * 80)) * pace()
+  if (!whys) return Math.max(1800, Math.min(7600, 800 + letters * 66)) * pace()
   // 빠르게 볼 때도 처음 듣는 규칙은 읽을 수 있게 덜 줄인다.
   const first = lines.some(teaches),
     by = (pace() * (letters - whys) + reading() * whys) / letters
@@ -860,7 +860,7 @@ function resultView(r, next = render) {
   // 짧은 결과는 글만 읽고 넘어가고, 글이 길거나 큰일이 움직였으면 막대까지 볼 틈을 준다.
   const much = heat ? 1 : limit((r.then.length - 90) / 40, 0, 1),
     look = (gauges.split('<li').length - 1) * 300 * much + bareText(heat).length * 55 + bareText(extra).length * 42,
-    wait = Math.max(2300, Math.min(14000, text.ms + 700 + r.then.length * 36 + look)) * (stay ? Math.max(0.36, reading()) : reading())
+    wait = Math.max(2200, Math.min(12000, text.ms + 700 + r.then.length * 32 + look * 0.8)) * (stay ? Math.max(0.36, reading()) : reading())
   $('under').innerHTML =
     '<div class="fl-result">' +
     heat +

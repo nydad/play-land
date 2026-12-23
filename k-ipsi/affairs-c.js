@@ -93,10 +93,10 @@
     ],
     beats: [
       { id: 'w-debt-pay', after: 3 },
-      { id: 'w-debt-again', after: 3, if: (s, a) => a.heat >= 44 },
+      { id: 'w-debt-again', after: 3, if: (s, a) => a.heat >= 36 },
       { id: 'w-debt-cut', after: 3 },
       { id: 'w-debt-kid', after: 3, if: (s) => !on(s, 'debtTold') },
-      { id: 'w-debt-gran', after: 3, if: (s, a) => a.heat >= 26 },
+      { id: 'w-debt-gran', after: 3, if: (s, a) => a.heat >= 14 },
     ],
     good: 'w-debt-good',
     bad: 'w-debt-bad',

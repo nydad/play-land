@@ -88,10 +88,7 @@ try {
       after.text.replace(/\s/g, '').includes(before.then.slice(0, 12).replace(/\s/g, '')),
   )
   check('다시 읽는다고 두 번 받지 않는다', before.cash === after.cash && before.trust === after.trust)
-  await page
-    .getByRole('button', { name: /^(다음|계속)/ })
-    .first()
-    .click()
+  await page.locator('.fl-next').click()
   check('다 읽으면 지운다', await until(page, () => !s.unread))
 
   // 3. 짝에게 맡긴 채 새로고침해도 짝이 본다. 내가 보겠다고 한 일은 나에게 온다.

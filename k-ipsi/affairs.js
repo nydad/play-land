@@ -102,7 +102,8 @@ function affairWeek(s) {
   const told = a.step >= (e.beats || []).length,
     // 이야기를 다 했으면 한 달쯤 지켜보고 맺는다. 아무 일 없이 두 달을 끌지 않는다.
     done = told && now - a.last >= 4
-  const ending = weeks < (e.min ?? 8) && !(a.heat <= 4 && weeks >= 8) ? '' : a.heat <= 12 ? 'good' : a.heat >= 92 ? 'bad' : done || weeks >= (e.max ?? 28) ? (a.heat < 46 ? 'good' : 'bad') : ''
+  // 더 할 이야기가 없거나 다 가라앉았으면 정해 둔 때보다 일찍 맺는다.
+  const ending = weeks < (e.min ?? 8) && !((a.heat <= 4 || done) && weeks >= 8) ? '' : a.heat <= 12 ? 'good' : a.heat >= 92 ? 'bad' : done || weeks >= (e.max ?? 28) ? (a.heat < 46 ? 'good' : 'bad') : ''
   if (ending) {
     a.over ??= now
     if (now - a.last < 2 || busy) if (!late) return

@@ -72,38 +72,33 @@
     padding-inline: 26px;
     font-size: 19px;
   }
-  /* 적을 줄이 많은 계절에는 네 칸을 낮춰 확인 단추까지 한 화면에 넣는다. */
-  .sn[data-step='report']:is(:has(.sn-worth):has(.sn-fit, .sn-spell, .sn-why), :has(.sn-spell + .sn-spell)) {
-    .sn-tiles {
-      gap: 7px;
-      margin-top: 8px;
-    }
-    .sn-tiles li {
-      grid-template-columns: 34px minmax(0, 1fr);
-      align-items: center;
-      justify-items: start;
-      gap: 0 8px;
-      padding: 6px 8px 7px;
-      text-align: left;
-    }
-    .sn-tiles li > :first-child {
-      grid-row: 1/4;
-      width: 34px;
-      height: 34px;
-    }
-    .sn-tiles b {
-      font-size: 17px;
-    }
-    .sn-tiles :is(small, em) {
-      font-size: 12px;
-      word-break: keep-all;
-    }
-    .sn-tiles li > :not(:first-child) {
-      grid-column: 2;
-    }
-    :is(.sn-worth, .sn-fit) {
-      margin-top: 10px;
-    }
+  /* 종이를 조금 넓혀 피곤함 덩어리와 나머지 막대를 나란히 놓는다. 확인 단추까지 한 화면에 들어온다. */
+  #book[data-view='season'][data-sn='report'] #shell {
+    grid-template-columns: minmax(0, 1fr) clamp(500px, 50%, 610px);
+  }
+  .sn-now {
+    grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
+    gap: 12px;
+  }
+  .sn-others {
+    padding: 11px 2px 2px;
+  }
+  .sn-others .sn-bars {
+    gap: 15px;
+  }
+  .sn-now .sn-bars li {
+    column-gap: 6px;
+  }
+  .sn-now .sn-who b {
+    font-size: 13px;
+  }
+  .sn-now .sn-delta {
+    min-width: 38px;
+    padding: 0 3px;
+  }
+  .sn-notes:has(.sn-spell + .sn-spell) {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
   }
   /* 늘어난 말 상자를 글이 길어서 그런 줄 알고 그림이 납작해지지 않게, 그림은 제 비율을 지킨다. */
   #book[data-view='season'][data-sn='report'] .frame {
@@ -1212,16 +1207,18 @@ button.sn-day[data-kind='free']:hover:enabled {
 }
 .sn-mind {
   display: flex;
-  gap: 12px;
+  gap: 8px;
   font: 400 13px/1.4 Gal, monospace;
   white-space: nowrap;
   color: #e6d3e4;
 }
-.sn-mind [data-good='1'] b {
-  color: #9be3bd;
+.sn-mind > b {
+  font-weight: 400;
 }
-.sn-mind [data-good='0'] b {
-  color: #ffab98;
+.sn-mind .sn-gauge {
+  flex: none;
+  align-self: center;
+  width: 62px;
 }
 .sn-cap {
   font: 400 13px/1.4 Gal, monospace;
@@ -1266,10 +1263,24 @@ button.sn-day[data-kind='free']:hover:enabled {
 }
 .sn-strain i {
   display: block;
-  width: var(--sto);
+  width: min(var(--sfrom), var(--sto));
   height: 100%;
   background: #d9a06a;
   transition: width 0.4s;
+}
+.sn-strain:before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: min(var(--sfrom), var(--sto));
+  width: max(var(--sfrom) - var(--sto), var(--sto) - var(--sfrom));
+  background: repeating-linear-gradient(-45deg, #8e2f28 0 4px, #ffb59f 4px 8px);
+  transition:
+    left 0.4s,
+    width 0.4s;
+}
+.sn-tired[data-strain='good'] .sn-strain:before {
+  background: repeating-linear-gradient(90deg, #17162d 0 3px, #d9f7e6 3px 8px);
 }
 .sn-strain:after {
   content: '';
@@ -1280,7 +1291,7 @@ button.sn-day[data-kind='free']:hover:enabled {
   background: #fff4d7;
 }
 .sn-tired[data-tense='1'] .sn-strain i {
-  background: repeating-linear-gradient(-45deg, #d8543f 0 5px, #b13a35 5px 10px);
+  background: #d8543f;
 }
 .sn-tired[data-tense='1'] .sn-num2 {
   color: #ffa48c;
@@ -1330,12 +1341,16 @@ button.sn-day[data-kind='free']:hover:enabled {
 }
 .sn-trail {
   position: absolute;
-  top: 3px;
+  inset-block: 0;
   left: min(var(--from), var(--to));
   right: calc(100% - max(var(--from), var(--to)));
-  height: 6px;
-  background: repeating-linear-gradient(90deg, #17162d 0 5px, transparent 5px 9px);
-  opacity: 0.55;
+  background: repeating-linear-gradient(-45deg, #8e2f28 0 4px, #ffb59f 4px 8px);
+  transition:
+    left 0.5s,
+    right 0.5s;
+}
+.sn-tired[data-good='good'] .sn-trail {
+  background: repeating-linear-gradient(90deg, #17162d 0 3px, #d9f7e6 3px 8px);
 }
 .sn-face {
   position: absolute;
@@ -1344,7 +1359,16 @@ button.sn-day[data-kind='free']:hover:enabled {
   top: 50%;
   translate: -50% -50%;
   line-height: 0;
-  transition: left 0.5s cubic-bezier(0.3, 1.35, 0.5, 1);
+  transition:
+    left 0.5s cubic-bezier(0.3, 1.35, 0.5, 1),
+    translate 0.3s;
+}
+/* 얼굴이 움직인 만큼을 가리지 않게, 가는 쪽으로 한 걸음 비켜 선다. */
+.sn-tired[data-side='r'] .sn-face {
+  translate: 0 -50%;
+}
+.sn-tired[data-side='l'] .sn-face {
+  translate: -100% -50%;
 }
 .sn-face > * {
   background-color: #ffe3ad;
@@ -1359,7 +1383,7 @@ button.sn-day[data-kind='free']:hover:enabled {
   color: #ffa48c;
 }
 /* 얼굴이 빨간 구간에 들어서면 글자를 가리므로 지운다. 얼굴빛과 아래 경고가 대신 말한다. */
-.sn-tired[data-hot='1'] .sn-zone {
+.sn-tired[data-over='1'] .sn-zone {
   color: transparent;
 }
 /* 는 만큼 책이 쌓인다. */
@@ -1446,7 +1470,7 @@ button.sn-day[data-kind='free']:hover:enabled {
 .sn-cells .sn-cap {
   white-space: nowrap;
 }
-.sn-cells :is(.sn-pair, .sn-bar, .sn-coin) {
+.sn-cells :is(.sn-pair, .sn-coin) {
   grid-area: 2/1 / auto/-1;
   min-height: 34px;
 }
@@ -1505,42 +1529,91 @@ button.sn-day[data-kind='free']:hover:enabled {
   scale: 0.8;
   filter: saturate(0.45);
 }
-/* 줄어드는 몫은 빗금으로, 느는 몫은 밝게 보인다. */
-.sn-bar {
+/* 0에서 100까지의 막대. --a 는 앞의 값, --b 는 뒤의 값이고 그 사이가 움직인 만큼이다.
+   나빠진 만큼은 붉은 빗금, 좋아진 만큼은 초록 민무늬다. 붉은 바탕은 위험한 칸이고, 세로 금은 앞의 값이 있던 자리다. */
+.sn-gauge {
+  --bad: #ff8d74;
+  --good: #7fd8b0;
+  --full: #a99cc4;
+  --well: #17162d;
   position: relative;
-  align-self: center;
-  height: 18px;
-  margin: 8px 0;
-  overflow: hidden;
-  background: #17162d;
-  border: 2px solid #17162d;
-  border-radius: 9px;
-}
-.sn-cells .sn-bar {
-  min-height: 0;
-}
-.sn-bar i {
   display: block;
-  width: min(var(--was), var(--fill));
-  height: 100%;
-  background: linear-gradient(#8fdab5, #58ad8b);
+  height: 7px;
+  background: var(--well);
+  border-radius: 4px;
+}
+.sn-gauge > * {
+  position: absolute;
+  inset-block: 0;
+}
+.sn-risk {
+  left: var(--r);
+  width: var(--w);
+  background: #6d2a35;
+}
+.sn-risk {
+  border-radius: 4px;
+}
+.sn-base {
+  left: 0;
+  width: min(var(--a), var(--b));
+  background: var(--full);
+  border-radius: 4px 0 0 4px;
   transition: width 0.4s;
 }
-.sn-bar:after {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 min(var(--was), var(--fill));
-  width: calc(max(var(--was), var(--fill)) - min(var(--was), var(--fill)));
-  background: #d9f7e6;
+.sn-went {
+  left: min(var(--a), var(--b));
+  width: max(var(--a) - var(--b), var(--b) - var(--a));
+  background: var(--good);
   transition:
     left 0.4s,
     width 0.4s;
 }
-.sn-body[data-way='down'] .sn-bar i {
-  background: linear-gradient(#f2a57e, #cf6a4c);
+[data-good='bad'] > .sn-gauge .sn-went {
+  background: repeating-linear-gradient(-45deg, var(--bad) 0 3px, #8e2f28 3px 6px);
 }
-.sn-body:not([data-way='up']) .sn-bar:after {
-  background: repeating-linear-gradient(-45deg, #a5342c 0 4px, #5e1c2c 4px 8px);
+[data-good=''] > .sn-gauge .sn-went {
+  background: #6f6780;
+}
+[data-down='1'] > .sn-gauge .sn-went {
+  opacity: 0.72;
+}
+.sn-gauge > u {
+  inset-block: -2px;
+  left: var(--a);
+  width: 2px;
+  margin-left: -1px;
+  background: #fff4d7;
+}
+.sn-cells .sn-gauge {
+  grid-column: 1/-1;
+}
+.sn-cells .sn-body .sn-gauge {
+  height: 15px;
+  margin: 9px 0 10px;
+  border-radius: 6px;
+}
+.sn-nums {
+  font-style: normal;
+  font-weight: 400;
+  color: #dccfe2;
+}
+/* 움직인 만큼. 나빠진 쪽은 속을 채우고 좋아진 쪽은 테두리만 둘러 색을 몰라도 갈린다. */
+.sn-delta {
+  display: inline-block;
+  padding: 0 5px;
+  font: 700 12px/17px Gal, monospace;
+  white-space: nowrap;
+  color: #dccfe2;
+  border-radius: 4px;
+}
+.sn-delta[data-good='good'] {
+  color: #a8ecc9;
+  box-shadow: inset 0 0 0 1px #5fae8d;
+}
+.sn-delta[data-good='bad'] {
+  color: #2b1420;
+  background: #ff9d85;
 }
 .sn-coin {
   display: flex;
@@ -1559,8 +1632,7 @@ button.sn-day[data-kind='free']:hover:enabled {
 /* 좁으면 말은 빼고 화살표만 남긴다. */
 @container snlater (max-width: 430px) {
   .sn-cash .sn-cap span,
-  .sn-pair ~ b span,
-  .sn-bar ~ b span {
+  .sn-body b span {
     display: none;
   }
 }
@@ -1605,7 +1677,7 @@ button.sn-day[data-kind='free']:hover:enabled {
   gap: 4px 10px;
   margin-top: 0;
 }
-.sn-slim :is(.sn-title, .sn-from, .sn-pair, .sn-bar, .sn-coin),
+.sn-slim :is(.sn-title, .sn-from, .sn-pair, .sn-coin),
 .sn-slim[data-step='child'] :is([data-cell='couple'], [data-cell='body'], .sn-bond b span, .sn-cap span),
 .sn-slim[data-step='me'] .sn-books,
 .sn-slim[data-step='me'] .sn-reach,
@@ -1660,6 +1732,20 @@ button.sn-day[data-kind='free']:hover:enabled {
   grid-column: auto;
   font-size: 11px;
 }
+.sn-slim .sn-cells .sn-gauge {
+  height: 4px;
+  margin: 0;
+  border-radius: 2px;
+}
+.sn-slim .sn-delta {
+  padding: 0 4px;
+  font-size: 11px;
+  line-height: 14px;
+}
+.sn-slim[data-step='child'] .sn-cells .sn-nums,
+.sn-slim .sn-cash .sn-cap span {
+  display: none;
+}
 #book .sn-slim .sn-cells b,
 .sn-slim .sn-cells b {
   font-size: 12px;
@@ -1669,13 +1755,11 @@ button.sn-day[data-kind='free']:hover:enabled {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .sn-slim[data-step='me'] .sn-cells > div {
-  grid-template-columns: 1fr;
-  justify-items: center;
-  padding: 3px 2px 4px;
+  padding: 3px 7px 4px;
 }
 #book .sn-slim[data-step='me'] .sn-cells b,
 .sn-slim[data-step='me'] .sn-cells b {
-  grid-area: auto;
+  grid-area: 1/2;
 }
 .sn-slim .sn-warn {
   grid-column: 1/-1;
@@ -1702,6 +1786,12 @@ button.sn-day[data-kind='free']:hover:enabled {
   }
 }
 @container snslim (max-width: 340px) {
+  .sn-slim .sn-cells .sn-nums {
+    display: none;
+  }
+  .sn-slim .sn-cells :is(.sn-cap, b) {
+    letter-spacing: -0.6px;
+  }
   .sn-slim .sn-tired {
     column-gap: 6px;
   }
@@ -1784,46 +1874,11 @@ button.sn-day[data-kind='free']:hover:enabled {
 
 /* 지난 계절 */
 .sn-past {
-  cursor: pointer;
-}
-.sn-tiles {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin: 14px 0 0;
-  padding: 0;
-  list-style: none;
+  gap: 11px;
 }
-.sn-tiles li {
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 4px;
-  padding: 12px 6px 11px;
-  text-align: center;
-  background: #fffdf1;
-  border: 3px solid var(--ink);
-  border-radius: 8px;
-  box-shadow: 0 4px 0 #62465655;
-  animation: sn-pop 0.3s cubic-bezier(0.3, 1.9, 0.5, 1) backwards;
-  animation-delay: calc(var(--i) * 130ms + 80ms);
-}
-.sn-tiles li > :first-child:not(svg) {
-  border: 2px solid var(--ink);
-  border-radius: 50%;
-}
-.sn-tiles small {
+.sn-past > * {
   margin: 0;
-}
-.sn-tiles b {
-  font: 700 20px/1.35 Gal, monospace;
-  color: #64525c;
-}
-.sn-tiles [data-good='good'] b {
-  color: var(--pine);
-}
-.sn-tiles [data-good='bad'] b {
-  color: var(--rose);
 }
 .sn-word {
   margin: 18px 0 0;
@@ -1910,26 +1965,492 @@ button.sn-day[data-kind='free']:hover:enabled {
   margin: 6px 0 0;
   color: #8c3a2c;
 }
-/* 읽을 만큼 기다렸다가 저절로 넘어간다. 손이나 초점이 올라오면 멈춘다. */
-.sn-timer:after {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 100%;
-  height: 6px;
-  background: #d8783f;
-  transform-origin: left;
-  animation: sn-wait var(--wait, 8s) linear both;
+/* 석 달 결과. 피곤함과 스트레스 두 줄, 그 그래프와 풀이 한 줄이 한 덩어리다. */
+.sn-weary {
+  position: relative;
+  padding: 9px 11px 10px;
+  background: #fffdf1;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: 0 4px 0 #62465655;
 }
-@keyframes sn-wait {
-  from {
-    transform: scaleX(0);
+.sn-key {
+  position: absolute;
+  top: -10px;
+  right: 9px;
+  margin: 0;
+  padding: 0 8px;
+  font: 700 12px/18px Gal, monospace;
+  color: #fff6df;
+  background: var(--ink);
+  border-radius: 4px;
+}
+.sn-bars {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sn-now {
+  display: grid;
+  gap: 11px;
+}
+.sn-others {
+  display: grid;
+  align-content: space-between;
+  gap: 10px;
+  padding: 0 14px;
+}
+.sn-bars li {
+  display: grid;
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 5px 8px;
+  animation: sn-pop 0.3s cubic-bezier(0.3, 1.9, 0.5, 1) backwards;
+  animation-delay: calc(var(--i) * 90ms + 60ms);
+}
+.sn-who {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.sn-who > :first-child {
+  flex: none;
+  width: 24px;
+}
+.sn-who > :first-child:not(svg) {
+  height: 24px;
+  border-radius: 50%;
+}
+.sn-who b {
+  font: 700 14px/1.25 Gal, monospace;
+}
+.sn-say {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.sn-bars .sn-gauge {
+  --bad: #d9543c;
+  --good: #0b7f6d;
+  --full: #8f82a8;
+  --well: #e9dcc4;
+  grid-column: 1/-1;
+  height: 14px;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+}
+.sn-bars .sn-risk {
+  background: #f3b7a6;
+  border-radius: 0 2px 2px 0;
+}
+.sn-bars .sn-went {
+  box-shadow: 2px 0 var(--ink);
+}
+.sn-bars [data-good='bad'] .sn-went {
+  background: repeating-linear-gradient(-45deg, #bd4530 0 3px, #ffc9b8 3px 6px);
+}
+/* 줄어든 만큼은 속이 빈 줄무늬다. 채운 칸은 언제나 지금 값에서 끝난다. */
+.sn-bars [data-down='1'] .sn-base {
+  z-index: 1;
+  box-shadow: 2px 0 var(--ink);
+}
+.sn-bars [data-down='1'] .sn-went {
+  background: repeating-linear-gradient(90deg, #0b7f6d 0 2px, #cdeadb 2px 5px);
+  box-shadow: none;
+}
+.sn-bars [data-good=''] .sn-went {
+  background: #b5a8c4;
+}
+.sn-bars [data-down='1'][data-good='bad'] .sn-went {
+  background: repeating-linear-gradient(-45deg, #bd4530 0 2px, #fbe3d6 2px 6px);
+}
+.sn-bars .sn-gauge > u {
+  inset-block: -5px;
+  width: 3px;
+  background: var(--ink);
+}
+.sn-ab {
+  font: 400 13px/1.3 Gal, monospace;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--dim);
+}
+.sn-ab i {
+  margin: 0 3px;
+  font-style: normal;
+}
+.sn-ab b {
+  color: var(--ink);
+}
+.sn-past .sn-delta {
+  min-width: 42px;
+  font-size: 13px;
+  line-height: 19px;
+  text-align: center;
+  color: var(--dim);
+}
+.sn-past .sn-delta[data-good='good'] {
+  color: #0b5f52;
+  background: #e2f3e8;
+  box-shadow: inset 0 0 0 1px #0b7f6d;
+}
+.sn-past .sn-delta[data-good='bad'] {
+  color: #fff8ec;
+  background: #b03f2c;
+}
+/* 석 달 동안의 피곤함. 스트레스는 뒤에 옅게 깔고 이름은 선 끝에 적는다. */
+.sn-graph {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 0 6px;
+  margin-top: 11px;
+  font: 400 11px/14px Gal, monospace;
+  color: var(--dim);
+}
+.sn-plot {
+  position: relative;
+  height: 66px;
+  background: #f8edd4;
+  border-bottom: 2px solid #a98a6a;
+}
+.sn-plot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.sn-plot path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.sn-hotzone {
+  fill: #f8d3c4;
+}
+.sn-plot .sn-hotline {
+  stroke: #b03f2c;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+.sn-plot .sn-under {
+  fill: #bd453022;
+}
+.sn-plot .sn-tiredline {
+  stroke: #bd4530;
+  stroke-width: 3;
+}
+.sn-plot .sn-stressline {
+  stroke: #9a90b0;
+  stroke-width: 2;
+}
+.sn-plot > :is(u, s) {
+  position: absolute;
+  left: 100%;
+  width: 9px;
+  height: 9px;
+  background: #bd4530;
+  border: 2px solid #fffdf1;
+  border-radius: 50%;
+  translate: -50% -50%;
+}
+.sn-plot > u {
+  background: #9a90b0;
+}
+.sn-plot > em {
+  position: absolute;
+  left: 5px;
+  translate: 0 -100%;
+  font-style: normal;
+  color: #8c3a2c;
+}
+.sn-ends {
+  position: relative;
+  display: block;
+}
+.sn-ends > * {
+  position: absolute;
+  right: 0;
+  translate: 0 -50%;
+  font-style: normal;
+  white-space: nowrap;
+}
+.sn-ends b {
+  color: #8f2f1f;
+}
+.sn-names {
+  width: 66px;
+}
+.sn-names > * {
+  right: auto;
+  left: 2px;
+}
+.sn-months {
+  position: relative;
+  grid-column: 2;
+  height: 15px;
+}
+.sn-months i {
+  position: absolute;
+  top: 2px;
+  font-style: normal;
+  white-space: nowrap;
+  translate: -50% 0;
+}
+.sn-months i:first-child {
+  translate: 0 0;
+}
+.sn-tip1 {
+  margin: 6px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.sn-sums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: 400 13px/22px Gal, monospace;
+}
+.sn-sums li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.sn-sums small {
+  margin: 0;
+  font: inherit;
+  font-size: 12px;
+  color: var(--dim);
+}
+.sn-sums b[data-good='good'] {
+  color: var(--pine);
+}
+.sn-sums b[data-good='bad'] {
+  color: var(--rose);
+}
+.sn-notes {
+  display: grid;
+  gap: 8px;
+}
+.sn-past :is(.sn-notes > .sn-spell, .sn-worth, .sn-word, .sn-fit) {
+  margin: 0;
+}
+.sn-notes > .sn-spell {
+  align-content: start;
+}
+/* 아래 판의 작은 글씨는 밝은 색이라 노란 단추 위에서는 안 읽힌다. */
+#under .sn-go .sn-main small {
+  color: #5f4326;
+}
+/* 확인 단추. 아랫줄에 다음에 할 일을 적는다. */
+.sn-ok,
+#under .sn-ok {
+  padding: 4px 4px 7px;
+  line-height: 1.25;
+}
+.sn-ok small,
+#under .sn-ok small {
+  display: block;
+  margin: 1px 0 0;
+  font: 400 12px/1.3 Gal, monospace;
+  color: #6d4a2a;
+}
+
+/* 낮은 화면에서는 그림을 조금 내주고 종이를 넓혀 한 화면에 다 넣는다. */
+@media (min-width: 811px) and (max-height: 767px) {
+  #book[data-view='season'][data-sn='report'] #shell {
+    grid-template-columns: minmax(0, 1fr) clamp(520px, 53%, 640px);
+  }
+  .sn-past {
+    gap: 8px;
+  }
+  .sn-past h1 {
+    font-size: 20px;
+  }
+  .sn-weary {
+    padding-block: 8px 6px;
+  }
+  .sn-now .sn-bars {
+    gap: 6px;
+  }
+  .sn-others .sn-bars {
+    gap: 9px;
+  }
+  .sn-now .sn-bars li {
+    row-gap: 3px;
+  }
+  .sn-now .sn-gauge {
+    height: 12px;
+  }
+  .sn-graph {
+    margin-top: 7px;
+  }
+  .sn-plot {
+    height: 58px;
+  }
+  .sn-tip1 {
+    margin-top: 2px;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .sn-sums {
+    line-height: 19px;
+  }
+  .sn-past .sn-spell {
+    padding-block: 5px 6px;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .sn-past .sn-word {
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  .sn-past .sn-worth {
+    padding-block: 4px;
+    font-size: 14px;
+  }
+  .sn-past .sn-fit {
+    padding-block: 4px;
+  }
+  .sn-past .sn-fit span {
+    display: block;
+  }
+  .sn-past ~ .sn-acts {
+    margin-top: 9px;
   }
 }
-:is(#paper, #under):is(:hover, :focus-within) .sn-timer:after,
-body:has(dialog[open]) .sn-timer:after {
-  animation-play-state: paused;
+.sn-past .sn-why {
+  margin: -5px 0 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+/* 적을 것이 많은 계절에는 줄 사이를 좁혀 확인 단추까지 종이 안에 넣는다. */
+@media (min-width: 811px) {
+  .sn-past:has(.sn-spell + .sn-spell, .sn-worth):has(.sn-worth, .sn-why):has(.sn-fit, .sn-why, .sn-told) {
+    gap: 7px;
+    .sn-plot {
+      height: 50px;
+    }
+    .sn-tip1 {
+      margin-top: 2px;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+    .sn-spell {
+      padding-block: 5px 6px;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    :is(.sn-worth, .sn-fit) {
+      padding-block: 4px;
+      font-size: 14px;
+    }
+    .sn-fit span {
+      display: block;
+    }
+    .sn-fit small {
+      margin-right: 8px;
+    }
+    ~ .sn-acts {
+      margin-top: 9px;
+    }
+  }
+  .sn-past ~ .sn-acts:has(.sn-tab) {
+    margin-top: 25px !important;
+  }
+}
+@media (min-width: 811px) and (min-height: 768px) {
+  .sn-past:has(.sn-spell + .sn-spell, .sn-worth):has(.sn-worth, .sn-why):has(.sn-fit, .sn-why, .sn-told) {
+    gap: 9px;
+    .sn-plot {
+      height: 58px;
+    }
+    .sn-spell {
+      font-size: 14px;
+    }
+  }
+}
+/* 챙길 일이 둘인데 학원비 이야기까지 있으면 그것으로 넉넉하다. 지난 이야기 한 줄은 뺀다. 지킨 약속은 남긴다. */
+.sn-past:has(.sn-spell + .sn-spell):has(.sn-worth) .sn-word:not(.sn-told) {
+  display: none;
+}
+/* 휴대폰에서는 한 화면 반 안에 끝낸다. */
+@media (max-width: 810px) {
+  #book[data-sn='report']:has(.sn-spell):has(.sn-worth, .sn-fit, .sn-spell + .sn-spell) #caption {
+    display: none;
+  }
+  .sn-past,
+  .sn-now {
+    gap: 9px;
+  }
+  .sn-weary {
+    padding: 9px 9px 8px;
+  }
+  .sn-others {
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .sn-now .sn-bars {
+    gap: 7px;
+  }
+  .sn-now .sn-bars li {
+    row-gap: 3px;
+  }
+  .sn-now .sn-gauge {
+    height: 12px;
+  }
+  .sn-plot {
+    height: 56px;
+  }
+  .sn-graph {
+    margin-top: 9px;
+  }
+  .sn-tip1 {
+    margin-top: 4px;
+    line-height: 1.45;
+  }
+  .sn-notes {
+    gap: 6px;
+  }
+  .sn-past .sn-why {
+    font-size: 14px;
+  }
+  .sn-past .sn-fit {
+    padding: 5px 10px;
+  }
+  .sn-past .sn-fit span {
+    display: block;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .sn-past .sn-fit small {
+    margin-right: 6px;
+  }
+}
+@media (max-width: 810px) and (max-height: 740px) {
+  .sn-past,
+  .sn-now {
+    gap: 7px;
+  }
+  .sn-past .sn-spell {
+    padding-block: 5px 6px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .sn-past .sn-worth {
+    font-size: 13px;
+  }
 }
 
 /* 정한 뒤 */
@@ -2268,13 +2789,13 @@ dialog:has(.sn-none) {
 }
 /* 낮은 화면에서 네 칸에 그림까지 넣으면 경고가 화면 밖으로 밀린다. 말과 화살표만 남긴다. */
 @media (min-width: 811px) and (max-height: 767px) {
-  #under .sn-cells :is(.sn-pair, .sn-bar, .sn-coin, .sn-papers) {
+  #under .sn-cells :is(.sn-pair, .sn-coin, .sn-papers) {
     display: none;
   }
 }
 /* 자동 플레이의 띠는 왼쪽 칸 맨 아래에 놓인다. 그만큼 네 칸의 그림을 빼고, 더 낮으면 무대도 줄인다. */
 @media (min-width: 811px) and (max-height: 830px) {
-  html.au[data-au='play'] #under .sn-cells :is(.sn-pair, .sn-bar, .sn-coin, .sn-papers) {
+  html.au[data-au='play'] #under .sn-cells :is(.sn-pair, .sn-coin, .sn-papers) {
     display: none;
   }
 }
@@ -2394,22 +2915,6 @@ dialog:has(.sn-none) {
   .sn-tip {
     min-height: 40px;
   }
-  /* 결산 네 칸은 그림 옆에 글을 놓는다. */
-  .sn-tiles li {
-    grid-template-columns: 46px auto;
-    justify-content: center;
-    align-items: center;
-    gap: 0 12px;
-    padding: 9px 8px;
-    text-align: left;
-  }
-  .sn-tiles li > :first-child {
-    grid-row: 1/4;
-  }
-  .sn-tiles li > :not(:first-child) {
-    grid-column: 2;
-    justify-self: start;
-  }
 }
 
 @media (max-width: 810px) {
@@ -2493,14 +2998,15 @@ dialog:has(.sn-none) {
     border-top: 3px solid #17162d;
     box-shadow: 0 -2px 0 #6a6286;
   }
-  #book[data-view='season'][data-sn='react'] #under {
-    order: 0;
-    position: static;
-    margin: 0;
-    padding: 0;
+  /* 대답을 듣는 동안에도 확인 단추는 결산과 같은 자리에 있다. */
+  #book[data-view='season'][data-sn='react'] #under .sn-moved {
+    padding: 0 0 2px;
     background: none;
     border: 0;
     box-shadow: none;
+  }
+  #book[data-view='season'][data-sn='react'] #under .sn-moved:empty {
+    display: none;
   }
   #under .sn-acts:not(.sn-go) {
     display: grid;
@@ -2583,35 +3089,6 @@ dialog:has(.sn-none) {
   }
   #book[data-sn='hello'] .sn-line span {
     display: inline;
-  }
-  .sn-tiles {
-    gap: 8px;
-    margin-top: 10px;
-  }
-  .sn-tiles li {
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    justify-items: start;
-    gap: 0 8px;
-    padding: 9px 8px 10px;
-    text-align: left;
-  }
-  /* 글 세 줄은 모두 그림 오른쪽 칸에 둔다. 그대로 두면 셋째 줄이 그림 칸으로 떨어져 글이 세로로 쪼개진다. */
-  .sn-tiles li > :first-child {
-    grid-row: 1/4;
-    scale: 0.86;
-    margin: 0 -3px;
-  }
-  .sn-tiles li > :not(:first-child) {
-    grid-column: 2;
-    min-width: 0;
-  }
-  .sn-tiles small {
-    font-size: 12px;
-  }
-  .sn-tiles b {
-    font-size: 17px;
-    word-break: keep-all;
   }
   .sn-word {
     margin-top: 12px;
@@ -2766,13 +3243,6 @@ dialog:has(.sn-none) {
     min-height: 70px;
     padding-bottom: 1px;
   }
-  .sn-tiles {
-    gap: 7px;
-    margin-top: 6px;
-  }
-  .sn-tiles li {
-    padding: 5px 8px 6px;
-  }
   .sn-word {
     margin-top: 8px;
     line-height: 1.5;
@@ -2792,8 +3262,8 @@ dialog:has(.sn-none) {
     margin-top: 0;
     line-height: 1.45;
   }
-  /* 까닭까지 적히는 달에는 계절 인사를 뺀다. */
-  #book[data-sn='report']:has(.sn-why) #caption {
+  /* 까닭이나 챙길 일이 적히는 달에는 계절 인사를 뺀다. */
+  #book[data-sn='report']:has(.sn-why, .sn-spell, .sn-worth) #caption {
     display: none;
   }
   /* 계절 중간에 여는 판. 하루를 고르는 동안에는 이미 보이는 요일 제목과 과목 막대를 접는다. */
@@ -2834,11 +3304,6 @@ dialog:has(.sn-none) {
   }
   .sn-seat b {
     font-size: 12px;
-  }
-  .sn-tiles b {
-    font-size: 17px;
-    letter-spacing: -0.5px;
-    white-space: nowrap;
   }
   .sn-week .sn-day {
     min-height: 56px;
@@ -2909,23 +3374,6 @@ dialog:has(.sn-none) {
   .sn-bubble {
     animation: none !important;
     transition: none !important;
-  }
-  .sn-timer:after {
-    display: none;
-  }
-}
-/* 지난 계절 결산의 '지금 43, 보통이에요' */
-.sn-tiles em {
-  color: var(--dim);
-  font:
-    400 13px/1.4 'Apple SD Gothic Neo',
-    'Noto Sans CJK KR',
-    'Malgun Gothic',
-    sans-serif;
-}
-@media (max-width: 810px) {
-  .sn-tiles em {
-    font-size: 12px;
   }
 }
 
@@ -3124,7 +3572,7 @@ dialog:has(.sn-none) {
 .sn-tab {
   position: absolute;
   z-index: 1;
-  top: -16px;
+  top: -21px;
   right: 8px;
   padding: 1px 9px;
   font: 700 12px/1.5 Gal, monospace;
@@ -3362,7 +3810,7 @@ dialog:has(.sn-none) {
   font-size: 14px;
   line-height: 1.3;
 }
-#book[data-view='season'] #under .sn-go[data-n='2'] {
+#book[data-view='season'] #under .sn-go:not(:empty) {
   display: grid;
   margin-top: 10px;
 }

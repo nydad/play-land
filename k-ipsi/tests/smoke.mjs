@@ -58,6 +58,10 @@ const stand = (page) =>
       stamp: stamp(s),
       end: !!s.end,
       playing: flow.playing,
+      // 누르기를 기다리며 서 있나
+      gate: !!flow.gate,
+      tap: tapOn(),
+      line: document.querySelector('.fl-lines .now')?.textContent || '',
     }
   })
 const listOf = async (p) => (await p.buttons()).map((b) => `'${b.text.slice(0, 16)}'`).join(' ') || '없음'
@@ -95,7 +99,8 @@ async function begin(w, p) {
   }
   w.wrong('시작 화면에서 게임으로 들어가지 못했다. 보이는 단추: ' + (await listOf(p)))
 }
-// 흐르는 날의 단추가 제 일을 하는지. 멈추면 정말 멈추는지, 수첩과 저녁표를 열었다 닫을 수 있는지 본다.
+// 흐르는 날의 단추가 제 일을 하는지. 안 누르면 서 있고 누르면 넘어가는지, 저절로 넘기기로 바꾸고 멈추면 정말 멈추는지,
+// 수첩과 저녁표를 열었다 닫을 수 있는지 본다.
 // 누르려는 사이에 일이 먼저 찾아왔으면 false 를 돌려주고 다음 기회를 기다린다.
 async function controls(w, p) {
   const { page } = w,
@@ -103,19 +108,37 @@ async function controls(w, p) {
     opened = () => pop.isVisible().catch(() => false)
   // 펼쳐 둔 가족 판이 멈춤 단추를 덮고 있을 수 있다. 먼저 접는다.
   if (await p.tapOn('', '.fp-strip[aria-expanded="true"]')) await page.waitForTimeout(350)
-  // 흐르는 글을 누르면 기다리지 않고 다음 줄과 다음 주로 넘어간다. 한 주는 칠 초쯤이라 저절로 간 것과 헷갈리지 않는다.
+  // 처음에는 눌러야 넘어간다. 글이 있는 주에서는 가만히 두면 그대로 서 있고, 글이나 그림이나 단추를 누르면 다음으로 간다.
   if (!w.skipped) {
-    w.at('글을 눌러 넘기기')
+    w.at('눌러서 넘기기')
+    await page.waitForFunction(() => view !== 'flow' || flow.gate, null, { timeout: 15000 }).catch(() => {})
     const from = await stand(page)
     if (from.view !== 'flow') return false
-    for (let i = 0; i < 6 && (await stand(page)).view === 'flow'; i++) {
-      await page.locator('#caption').click({ timeout: 1000 }).catch(() => {})
-      await page.waitForTimeout(130)
+    if (!from.gate) return w.wrong('글이 있는 주에서 멈춰 서지 않는다') || true
+    await page.waitForTimeout(1500)
+    const still = await stand(page)
+    if (still.line !== from.line || still.week !== from.week || !still.gate) w.wrong('누르지 않았는데 글이 넘어간다')
+    await w.inspect()
+    await w.shoot('눌러서-넘기기')
+    const ways = [
+      () => page.locator('#caption').click({ timeout: 1000, position: { x: 30, y: 20 } }),
+      () => p.tapOn('', '.fl-go'),
+      () => page.locator('#stage').click({ timeout: 1000 }),
+      () => page.keyboard.press('Enter'),
+    ]
+    for (let i = 0; i < 12 && (await stand(page)).view === 'flow'; i++) {
+      await ways[i % ways.length]().catch(() => {})
+      await page.waitForTimeout(350)
     }
     const to = await stand(page)
     w.skipped = true
-    if (to.view === 'flow' && to.turn === from.turn && to.week === from.week) w.wrong('흐르는 글을 눌러도 다음 주로 넘어가지 않는다')
+    if (to.view === 'flow' && to.turn === from.turn && to.week === from.week) w.wrong('글을 눌러도 다음 주로 넘어가지 않는다')
     if (to.view !== 'flow') return false
+  }
+  // 저절로 넘어가게 바꾸면 ‘다음’ 자리에 ‘멈춤’이 온다.
+  if ((await stand(page)).tap) {
+    w.at('저절로 넘기기')
+    for (let i = 0; i < 2; i++) await p.tapOn('', '.fl-bar button[class*="speed"]')
   }
   const tapped = await p.tapOn('멈춤'),
     one = await stand(page)
@@ -154,11 +177,11 @@ async function controls(w, p) {
     await page.waitForTimeout(100)
     if (await opened()) w.wrong(`'${name}' 이 닫히지 않는다`)
   }
-  // 가장 빠르게까지 올려 두고 다시 흐르게 한다.
   w.at('다시 계속 가기')
-  for (let i = 0; i < 2; i++) await p.tapOn('', '.fl-bar button[class*="speed"]')
   if (!(await p.tapOn('계속 가기'))) w.wrong('멈춘 뒤에 다시 흐르게 하는 단추가 없다')
   else if (!(await stand(page)).playing) w.wrong('계속 가기를 눌러도 다시 흐르지 않는다')
+  // 한 바퀴 돌려 처음처럼 눌러서 넘기기로 되돌리고, 남은 날은 그대로 눌러 가며 산다.
+  for (let i = 0; i < 4 && !(await stand(page)).tap; i++) await p.tapOn('', '.fl-bar button[class*="speed"]')
   return true
 }
 // 마지막 가족회의에서 누를 단추. 못 붙은 집에는 대학에 가는 단추가 없으니 남은 길로 간다.
@@ -197,7 +220,7 @@ async function live(w, p, until, share, stops) {
     w.at(`${at.stamp} ${label}${at.id ? ' ' + at.id : ''}`)
     // 수능 날은 다섯 막이 한 화면으로 이어진다. 컴퓨터가 바쁘면 오래 걸려서 더 기다린다.
     if (Date.now() - moved > (at.kind === 'exam' ? 50000 : step > 90 ? 15000 : 25000)) {
-      const why = at.view === 'flow' && (await page.evaluate(() => `기다리는 일 ${flow.jobs.length}개${flow.held ? ', 멈춰 있음' : ''}${document.querySelector('.fp-strip[aria-expanded="true"]') ? ', 가족 판이 펼쳐짐' : ''}. `))
+      const why = at.view === 'flow' && (await page.evaluate(() => `기다리는 일 ${flow.jobs.length}개${flow.gate ? ', 누르기를 기다림' : ''}${flow.held ? ', 멈춰 있음' : ''}${document.querySelector('.fp-strip[aria-expanded="true"]') ? ', 가족 판이 펼쳐짐' : ''}. `))
       w.wrong(`'${label}' 화면에서 빠져나오지 못했다. ${why || ''}보이는 단추: ` + (await listOf(p)))
       await w.shoot('갇힌-곳')
       return false
@@ -217,6 +240,8 @@ async function live(w, p, until, share, stops) {
         w.checked = await controls(w, p)
         if (w.checked) await hurry(page)
       }
+      // 눌러서 넘기는 화면이면 ‘다음’을 누른다. 저절로 넘어가는 화면에는 이 단추가 없다.
+      await p.tapOn('', '.fl-go')
       await page.waitForTimeout(50)
       continue
     }

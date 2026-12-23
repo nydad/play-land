@@ -272,25 +272,23 @@ function navBar() {
       ? '<span>PLAY LAND</span>'
       : ''
 }
-// 글 빠르기와 맡기기는 이 기기에서 하는 모든 판에 함께 쓰인다. 저장 이름은 flow.js 와 같다.
+// 글 넘기기와 맡기기는 이 기기에서 하는 모든 판에 함께 쓰인다. 저장 이름은 flow.js 와 같다.
 function setPace(n) {
-  const was = pace()
-  flow.speed = n
-  put('kipsi-speed', n)
-  // 창이 떠 있는 동안 서 있던 일도 새 빠르기를 따라간다.
-  if (flow.held) for (const j of flow.jobs) j.left *= pace() / was
-  if (view === 'flow') flowButtons()
+  setTurn(n)
   menuView('.mn-pace .on')
 }
 // 창을 새로 그려도 키보드로 고른 자리(at)는 그대로 둔다.
 function menuView(at) {
   const lent = !!read('kipsi-hand', false),
-    now = flow.speed ?? 1
-  const speeds = speedNames.map((name, n) =>
-    btn(name, () => setPace(n), n === now ? 'on' : '').replace(
-      '>',
-      ` role="radio" aria-checked="${n === now}">`,
-    ),
+    now = turnNow()
+  // 자동 플레이가 대신 눌러 주는 동안에는 ‘눌러서’를 고를 일이 없다.
+  const speeds = turnNames.map((name, n) =>
+    n || !autoOn()
+      ? btn(n ? name : '눌러서 넘기기', () => setPace(n), n === now ? 'on' : '').replace(
+          '>',
+          ` data-turn="${n}" role="radio" aria-checked="${n === now}">`,
+        )
+      : '',
   )
   const hand = btn(
     `<span><b>${tell(s, '작은 일은 {짝}에게 맡기기')}</b><small>${tell(
@@ -316,9 +314,11 @@ function menuView(at) {
   )
   modal(
     '메뉴',
-    `<div class="mn"><p id="mn-pace">글이 흐르는 빠르기</p><div class="mn-pace" role="radiogroup" aria-labelledby="mn-pace">${speeds.join(
+    `<div class="mn"><p id="mn-pace">글 넘기기</p><div class="mn-pace" role="radiogroup" aria-labelledby="mn-pace">${speeds.join(
       '',
-    )}</div>${hand}${self}<div class="mn-go">${btn('하는 법', help)}${btn('저장해 두기', () => bookmarks())}${btn(
+    )}</div><p class="mn-tip">${
+      now ? '이 빠르기로 저절로 넘어가요.' : '다 읽고 글이나 그림을 누르면 다음으로 넘어가요.'
+    }${now && !autoOn() ? ' 고른 뒤의 결과는 ‘확인’을 눌러야 넘어가요.' : ''}</p>${hand}${self}<div class="mn-go">${btn('하는 법', help)}${btn('저장해 두기', () => bookmarks())}${btn(
       '첫 화면으로',
       goHome,
     )}</div><p class="small">지금까지 한 것은 저절로 저장돼요. 첫 화면에서 ‘이어하기’를 누르면 여기로 돌아와요.</p></div>`,

@@ -1423,7 +1423,7 @@ function grownLine(s) {
     act: 'grew',
     text: tell(
       s,
-      '{아이}이/가 ' + subjectName(sub) + ' 문제를 풀면서 콧노래를 불렀다. 언제부터인지 연필이 안 멈춘다.',
+      '{아이}이/가 ' + subjectName(sub) + ' 문제를 풀면서 콧노래를 불렀다. 요즘 재미가 붙은 모양이다.',
     ),
     out: null,
     day: null,
@@ -2021,7 +2021,7 @@ function relocate(s, index, loan) {
     note(
       s,
       towns[index][0] + '에서 맞은 첫날',
-      '이사비로 ' + q.cost + '만 원이 들었다. 짜장면이 냉장고보다 먼저 집에 들어왔다.',
+      '이사비로 ' + q.cost + '만 원이 들었다. 짐이 덜 풀린 거실에서 짜장면을 시켜 먹었다.',
       'moving',
       true,
     ),

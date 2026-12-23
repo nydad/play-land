@@ -900,7 +900,7 @@ const {
   // 이번 계절을 시작할 때보다 얼마나 움직였나. 3보다 적게 바뀐 것은 없던 일로 친다.
   const drift = (s, key, v = s[key]) => {
     const from = s.since?.[key],
-      n = from == null ? 0 : Math.round(v) - Math.round(from)
+      n = Number.isFinite(from) ? Math.round(v) - Math.round(from) : 0
     return Math.abs(n) < 3 ? 0 : n
   }
   // 막대 위에 시작 때 자리를 표시하고(was), 숫자 옆에 바뀐 만큼을 적는다(by).
@@ -1218,7 +1218,7 @@ const {
     if (by < 10) return null
     if (now > was) return say(1, `${name} 한꺼번에 ${by} 올랐어요. 위험한 ${line}까지는 ${left} 남았어요.`)
     // 배우는 힘은 피곤함 56부터, 의욕은 스트레스 50부터 깎인다.
-    if (was > 56) return say(1, `${name} ${by} 줄었어요. ${tired ? '덜 지치면 같은 학원을 다녀도 더 많이 배워요.' : '이만하면 의욕도 덜 떨어져요.'}`)
+    if (was > 56) return say(1, `${name} ${by} 줄었어요. ${tired ? '덜 지치면 같은 시간을 공부해도 더 많이 배워요.' : '이만하면 의욕도 덜 떨어져요.'}`)
     return say(1, `${name} ${by} 줄어서 위험한 ${line}까지 ${left} 남았어요.`)
   }
   // 고른 일로 막대가 어디에서 어디로 갔는지. 크게 움직인 것부터 넷까지 보이고, 돈과 과목은 칩으로 남긴다.

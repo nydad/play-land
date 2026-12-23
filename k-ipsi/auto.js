@@ -2,7 +2,8 @@
 // 자동 플레이. 안 보이는 부모가 대신 앉아서 읽고, 고르고, 누른다. 무엇을 왜 고르는지는 mind.js 가 정하고,
 // 여기서는 그 버튼으로 손을 옮겨 까닭을 보여 준 다음 누르기만 한다.
 // 끄면 아무 일도 하지 않는다. 화면마다 다른 자리는 아래 ways 표에 모여 있다.
-const autoKey = 'kipsi-auto'
+const autoKey = 'kipsi-auto',
+  stopKey = 'kipsi-stop-season'
 const auto = {
   on: false,
   mode: 'all', // all 끝까지 맡기기, mine 방향은 내가
@@ -395,6 +396,9 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     if (inTown()) return hands === 'town' ? { wait: true, theirs: true } : town()
     if (!item) return plain()
     if (hands === item) return { wait: true, theirs: true }
+    // 석 달 결과는 자동일 때도 부모가 보고 넘긴다. 자동 플레이 창에서 끌 수 있다.
+    if (stops() && item.kind === 'season' && $('paper').querySelector('.sn')?.dataset.step === 'report')
+      return { wait: true, ask: true, say: '다 보면 확인을 눌러 주세요' }
     if (asks() && mine.includes(item.kind)) {
       // 고르고 난 뒤의 넘김은 자동이 맡는다. 계절의 결산과 대답이 그렇다.
       const step = item.kind === 'season' && $('paper').querySelector('.sn')?.dataset.step
@@ -428,6 +432,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   const inTown = () => $('book').dataset.view === 'yr-town' || !!$('paper').querySelector('.yr-window')
   const hereNow = () => (inTown() ? 'town' : (at ?? view))
   const asks = () => auto.mode === 'mine' && (!lent || lent !== hereNow())
+  const stops = () => read(stopKey, true) !== false && (!lent || lent !== hereNow())
   const nudging = () =>
     view === 'story' && $('under').querySelector('.fl-pick') && all('#under > .text.wide')[0]
   const bareWhy = () => tell(s, '{아이}한테 맡겨 보려고')
@@ -599,10 +604,10 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
             : p.el && !p.quiet && !p.still
               ? 'pick'
               : 'go'
-    const key = [state, label(), wide, auto.on, view === 'flow'].join('|')
+    const key = [state, label(), wide, auto.on, view === 'flow', p.say].join('|')
     if (key === face) return
     face = key
-    const said = {
+    const said = p.say || {
       over: '여기까지 왔어요',
       ask: '여기는 직접 골라 주세요',
       theirs: '내가 고르는 중이에요',
@@ -999,7 +1004,8 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       auto.timer = 0
       bar.innerHTML = ''
     }
-    if (view === 'flow') flowButtons()
+    // 켜면 서 있던 글이 저절로 넘어가고, 끄면 지금 읽던 자리에 그대로 선다.
+    flowTurn()
     fitStage()
   }
   // 졸업까지 걸리는 시간. 아주 빠르게는 처음부터 끝까지 틀어 잰 값이고, 보통은 아홉 달을 재서 늘린 값이다.
@@ -1032,6 +1038,16 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       },
       'gold wide'
     )
+    const stop = read(stopKey, true) !== false,
+      halt = btn(
+        `<span><b>석 달 결과에서 멈추기</b><small>${stop ? '석 달이 끝날 때마다 멈춰요. 결과를 다 보고 ‘확인’을 누르면 이어서 가요.' : '석 달 결과도 잠깐 보여 주고 저절로 넘어가요.'}</small></span><i aria-hidden="true"></i>`,
+        () => {
+          put(stopKey, !stop)
+          again(mode, way)
+          $('inside').querySelector('.mn-switch')?.focus({ preventScroll: true })
+        },
+        'mn-switch' + (stop ? ' on' : '')
+      ).replace('>', ` role="switch" aria-checked="${stop}">`)
     const off = auto.on
       ? btn(
           '자동 끄기',
@@ -1039,7 +1055,6 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
             setClose()
             turn(false)
             if (view === 'start') home(true)
-            else if (view === 'flow') render()
           },
           'wide pale'
         )
@@ -1059,7 +1074,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
               )
               .join('')}</div><p class="au-line">${wayOf(way).line}</p>`
           : `<p class="au-line">고등학교와 과목을 고르는 날, 이사하는 날, 원서 쓰는 날에도 멈춰서 기다려요.</p>`) +
-        `<p class="small">${time}</p>${start}${off}` +
+        `${halt}<p class="small">${time}</p>${start}${off}` +
         (view !== 'start' && s?.flags.autoDeeds?.length
           ? `<h3>자동이 고른 큰일</h3><ul class="au-deeds">${s.flags.autoDeeds
               .toReversed()

@@ -245,7 +245,7 @@ function showLine(line) {
 // 눌러서 넘길 때는 글이 0.6초 동안 낱말마다 나온다. 무엇이 새 글인지 눈이 따라간다.
 const unrolled = (text) => (tapOn() ? revealed(quoted(text), Math.min(30, 480 / text.length), 0).html : quoted(text))
 function drawLines(hint = '', fresh = false) {
-  const more = '<small class="fl-more" aria-hidden="true">눌러서 계속 <i>▼</i></small>'
+  const more = '<small class="fl-more" aria-hidden="true"><span>눌러서 계속 </span><i>▼</i></small>'
   $('book').classList.toggle('by-tap', tapOn())
   $('caption').innerHTML =
     '<ul class="fl-lines">' +
@@ -370,9 +370,9 @@ function fitLines() {
     }
     if (over()) past.remove()
   }
-  // 그래도 넘치면 글자를 두 번에 나눠 조금씩 줄이고, 마지막에 ‘무엇을 골랐나’ 꼬리표를 한 줄로 자른다.
+  // 그래도 넘치면 ‘눌러서 계속’을 ▼만 남기고, 글자를 두 번에 나눠 조금씩 줄이고, 마지막에 ‘무엇을 골랐나’ 꼬리표를 한 줄로 자른다.
   list.className = 'fl-lines'
-  for (const step of ['snug', 'tight', 'one']) if (list.offsetHeight > room) list.classList.add(step)
+  for (const step of ['brief', 'snug', 'tight', 'one']) if (list.offsetHeight > room) list.classList.add(step)
 }
 // 따옴표 안의 말만 색을 달리한다.
 // 닫는 따옴표 뒤에 바로 붙은 말(“싫어”라고)은 다음 줄로 떨어지지 않게 묶는다.
@@ -463,7 +463,7 @@ function flowView() {
   const item = current(s)
   // 보다 만 성적표나 명세서가 있으면 그것부터 마저 보여 준다.
   const go = () => showSlips(item ? () => arrive(item) : runWeek)
-  if (first && tap) flowPause(1500, go)
+  if (first && tap && !item) flowPause(1500, go)
   else flowWait(first ? 1500 : (s.papers?.length ? 300 : 650) * pace() + 60, go)
 }
 // 종이나 글 하나가 잘못돼도 날짜는 이어서 흐른다.
@@ -606,7 +606,8 @@ function showSlip(slip, stay) {
 const riseOff = () => document.querySelector('.fl-rise')?.remove()
 function showRise(rose) {
   if (!rose.length) return
-  if (!$('stamp').firstElementChild) {
+  const there = $('stamp').firstElementChild
+  if (!there || (there.matches('.small.stay') && !document.querySelector('.frame .fl-narr'))) {
     const rows = rose
       .slice(0, 2)
       .map(([k, n]) => `<p>${icon(slotIcon('self:' + skills.indexOf(k)), 26)}<span>${subjectName(skills.indexOf(k))} 실력</span><s>${Math.round(s[k]) - n}</s><b>${Math.round(s[k])}</b></p>`)
@@ -1091,13 +1092,15 @@ function flowBoot() {
       flowSync()
     })
   // 글을 빨리 눌러 넘기던 손이 새로 뜬 화면의 카드까지 고르지 않게 한다. 넘긴 뒤 0.7초, 그리고 쉬지 않고
-  // 두드리는 동안(길어도 2.5초)만 막는다. 새 화면의 단추를 여러 번 누르는 사람까지 막으면 안 된다.
+  // 두드리는 동안(길어도 2.5초, 손으로 넘길 때는 3.5초)만 막는다. 새 화면의 단추를 여러 번 누르는 사람까지 막으면 안 된다.
   document.addEventListener(
     'click',
     (e) => {
       const now = performance.now()
       const since = (now - flow.skipped) / flow.warp,
-        drum = (now - flow.tapped) / flow.warp < 300 && since < 2500,
+        // 눌러서 넘기는 사람은 1초에 두세 번씩 누르며 지나가기도 한다.
+        [gap, most] = tapOn() ? [450, 3500] : [300, 2500],
+        drum = (now - flow.tapped) / flow.warp < gap && since < most,
         // ‘확인’을 두 번 누른 손이 같은 자리에 온 가족 줄을 펼쳐 날짜를 세우지 않게 한다.
         late = view === 'flow' && now - flow.since < 500 * flow.warp && e.target.closest('.fp-strip')
       if (late && e.detail) {

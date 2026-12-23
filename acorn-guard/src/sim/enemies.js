@@ -2,7 +2,7 @@ import { ENEMIES, TIERS, TIER_TRAIT, PLATED, tierOf, tierShields, frostResistOf,
 import { AFFIXES, SALT, TILT, WANTED, classHp, omenArmor } from '../data/omens.js';
 import { omenFx } from './omen.js';
 import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY, THREAT, LAST_STAND, ROAR, GROUNDED, WARD, TOAD } from '../data/constants.js';
-import { newId, dec, dist2, mix, position, sampleRoute, toadHome } from './world.js';
+import { newId, dec, dist2, mix, position, sampleRoute, toadHome, HOME } from './world.js';
 import { ENDLESS_PAY } from '../data/endless-pay.js';
 import { liveSite, headScale } from './forest.js';
 import { strengthOf } from '../data/campaigns.js';
@@ -89,6 +89,8 @@ export function leaderPace(c,type,wave) {
 // damage forecast) never reads it: every wave of a stage is priced as tuned.
 export const waveAdapt=(c,wave)=>c.s.mode==='story' ? c.waveById?.get(wave)?.adapt ?? 1 : 1;
 export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)?.mod,hpScale=1) {
+  // The trial's stage names its animals' health outright (data/hoard.js).
+  if (c.rules?.hoard) return (c.rules.hoard.hp[type] ?? ENEMIES[type].hp)*hpScale;
   const a=ENEMIES[type], boss=!!a.boss;
   let mul = waveHp(c,wave,mod);
   // 3.1.8 풍년: the stage's animals (not its leaders) are tougher; the coin side is economy.baseBounty. 3.2.0: the rule of the animal's own
@@ -219,11 +221,19 @@ function bossEvent(c,e,ability,r) {
   e.ability=ability; e.abilityT=1.2; c.emit('bossAbility',{id:e.id,ability,x:e.x,z:e.z,r});
 }
 // Ownership stays with the calling wave even if the boss dies before release.
+// The trial (c.rules.hoard): an animal that got in turns round at the door and runs back up its road (world.js homeRoutes) with what it took (e.pouch).
+export function turnHome(c,e,m=c.mob.get(e)) {
+  e.pathId+=HOME; e.d=0; e.rush=e.rushWarn=false; e.home=true;
+  m.route=c.paths.get(e.pathId); m.segment=0; m.lateral=0; m.digAt=0; m.wanted=0;
+  const pace=e.boss ? 1 : c.rules.hoard.homePace;
+  m.pace*=pace; m.bossPace*=pace;
+  position(e,m.route,m);
+}
 const reinforcementGap=Math.ceil(0.25/DT);
 export function queueReinforcements(c,wave,type,pathId,count,origin='summon') {
   if (count<=0) return;
   // 3.4.0 review: a site the endless forest closed under a walking leader (the hold's fallback) sends nothing more; its road's open site does.
-  pathId=liveSite(c,pathId);
+  pathId=c.paths?.get(pathId)?.back ?? liveSite(c,pathId);
   const row=c.waveById.get(wave), mouths=row.reinforcements??=new Map();
   const group={type,count,origin,next:null};
   const mouth=mouths.get(pathId);
@@ -645,7 +655,7 @@ export function moveEnemies(c) {
     // rushDistance meters, once per animal. Bosses keep their pace.
     // 3.5.0: an 오소리 that broke out under the barn (guestMove) is at the door already; it never smells the barn on the way. 3.6.0 a slick toad
     // bites nothing and turns home before the trunk (m.home): it never smells the barn either (no sprint, no 'rush' alarm).
-    if (!e.boss && !e.breach && !e.slick && e.wave>=THREAT.rushFrom) {
+    if (!e.boss && !e.breach && !e.slick && c.rules?.rush!==false && e.wave>=THREAT.rushFrom) {
       if (!e.rushWarn && left<=THREAT.warnDistance+1e-9) { e.rushWarn=true; c.emit('rushWarn',{id:e.id}); }
       if (!e.rush && left<=THREAT.rushDistance+1e-9) { e.rush=true; c.emit('rush',{id:e.id}); }
     }

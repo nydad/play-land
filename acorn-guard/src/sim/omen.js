@@ -45,7 +45,8 @@ export function omenFx(c, wave) {
 // The seconds of countdown before global wave `next` of stage `chapter`: the chapter's own, plus the breather before the twist's wave in a
 // story stage that has a twist. A checkpoint's validator asks the same with the stage and the wave it names.
 export function countdownBefore(c, chapter, next, mode = c.s.mode) {
-  const ch = c.data.CHAPTERS[chapter - 1], base = ch.countdown;
+  // `rests` (the trial's stage, data/hoard.js): the seconds before each of its waves, in place of one countdown for all.
+  const ch = c.data.CHAPTERS[chapter - 1], base = ch.rests?.[next - 1] ?? ch.countdown;
   // 3.4.0: before a wave that changes the endless forest (its own board only), a breather to look at the new map: FOREST.breather.move, or .open
   // when a road opens. The field has cleared by then (sim/forest.js), so the clear-the-field trim leaves it alone like the twist's.
   const forest = mode === 'endless' && c.data.MAP === ENDLESS_MAP && next != null ? changeKind(next - ENDLESS.offset) : null;
@@ -58,4 +59,4 @@ export function countdownBefore(c, chapter, next, mode = c.s.mode) {
   return base + (next - firstOf(c.data.WAVES, chapter) === TWIST_AT ? TWIST.breather : 0);
 }
 // The breather itself (the seconds the countdown before `next` has beyond the chapter's own), for the clear-the-field trim in waves.js.
-export const breatherBefore = (c, chapter, next, mode) => countdownBefore(c, chapter, next, mode) - c.data.CHAPTERS[chapter - 1].countdown;
+export const breatherBefore = (c, chapter, next, mode) => c.data.CHAPTERS[chapter - 1].rests ? 0 : countdownBefore(c, chapter, next, mode) - c.data.CHAPTERS[chapter - 1].countdown;

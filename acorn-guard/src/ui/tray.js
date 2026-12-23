@@ -1,3 +1,4 @@
+import {HOARD_TEXT,hoardOf} from './hoard.js';
 import {art,button,el,flag,label,visible,number,big,meter,bar,keepTogether} from './dom.js';
 import {FOOTPRINT,LUCK,STAR} from '../data/constants.js';
 import {starBonus,symbolOf} from '../sim/luck.js';
@@ -395,7 +396,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
       // sheet scrolls it out of sight).
       if(mode==='build' && body.firstChild!==siteNote) body.replaceChildren(siteNote,buildRow);
       if(changed) buildRow.scrollLeft=0;
-      const recommended=info ? null : recommendedBuild(options,s);
+      const hoard=hoardOf(s),recommended=info || hoard ? null : recommendedBuild(options,s);
       const family=info?.family ?? p.selectedFamily ?? recommended;
       const selected=options.find(o=>o.family===family);
       visible(siteNote,mode==='build' && !!selected?.rests);
@@ -406,7 +407,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
         visible(starBadge,false); visible(lucky,false); visible(idleChip,false);
         const guide=s.hero.soldHere ? '새로 세울 초소를 골라요' :
           selected?.shortfall ? '도토리가 모이면 카드를 눌러 지어요' : '초소 카드를 눌러 지어요';
-        label(headText,guide+(p.high ? ' · '+HILL : ''));
+        label(headText,(hoard ? HOARD_TEXT.site : guide)+(p.high ? ' · '+HILL : ''));
       }
       options.forEach((o,i)=>{
         const slot=slots[i];
@@ -426,8 +427,9 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
         });
         const built=info?.family===o.family;
         // 3.4.0 review: a guard's card says what it keeps (o.utility) instead of its rattle's chip damage.
-        const output=built ? recentLine(info) : o.utility ?? waveEstimate(wave,o.expectedDps)+' · 도토리 100당 '+perMinute(o.perHundred);
+        const output=hoard ? (o.affordable ? HOARD_TEXT.left(number(s.money-o.cost)) : '') : built ? recentLine(info) : o.utility ?? waveEstimate(wave,o.expectedDps)+' · 도토리 100당 '+perMinute(o.perHundred);
         label(slot.damage,output);
+        if(hoard) flag(slot.damage,'ag-low',s.money-o.cost<hoard.low);
         visible(slot.record,built);
         if (built) showRecord(info,slot.stage,slot.run);
         visible(slot.reach,o.covers===false);
@@ -497,6 +499,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     // 3.4.0: a star grows what applySpin grows for the kind (the scarecrow, a 'guard' support, stands up sooner).
     else if(starNext) description='룰렛 · '+(info.kind!=='support' ? '공격력' : info.support==='guard' ? '일어나는 빠르기' : '젖음·감속 시간')+' +'+Math.round((STAR.growth-1)*100)+'%';
     else if(upgrades && top) description='별 '+info.starMax+'개 · '+STAR_TOP+'예요';
+    if(hoardOf(s)) description=next?.dps>info.dps && info.dps>0 ? HOARD_TEXT.gain(Math.round((next.dps/info.dps-1)*100)) : '';
     label(preview,description);
     if(starRow) {
       starChips(starRow,info.starRolls ?? [],stars?.pending(towerId) ?? 0);
@@ -546,8 +549,10 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     label(sellBtn.firstChild,(resting ? IDLE.sell : '꾹 눌러 팔기 · ')+number(info.sellValue));
     flag(sellBtn,'full',resting);
     const cost=starNext ? info.starDue : due, capped=upgrades && top;
-    visible(upgradeBtn,info.level<5 || starNext || capped);
-    label(upgradeBtn,capped ? STAR_TOP : '강화 · '+number(cost));
+    const hoard=hoardOf(s);
+    visible(upgradeBtn,hoard ? info.nextCost>0 : info.level<5 || starNext || capped);
+    visible(sellBtn,!hoard);
+    label(upgradeBtn,capped ? STAR_TOP : hoard ? HOARD_TEXT.upgrade(number(cost),s.money-cost) : '강화 · '+number(cost));
     flag(upgradeBtn,'star',starNext || capped);
     upgradeBtn.disabled=capped || s.money<cost;
   }

@@ -724,7 +724,8 @@ export function createView(canvas, options = {}) {
         const style = hitStyle(e), syn = synOf(e);
         const boss = enemy?.boss || bossIds.has(e.id);
         // 3.5.0 a worm's 둘로! and a snowball's ❄ number stand on their own, never folded into a blast's total.
-        if (group && !boss && style !== 'split' && style !== 'ball') numbers.addBlast(group, e.dmg, y, style, e.blocked, maxHp, !!e.resist, syn);
+        if (rulesOf(s).hoard) { /* the trial prints acorns only */ }
+        else if (group && !boss && style !== 'split' && style !== 'ball') numbers.addBlast(group, e.dmg, y, style, e.blocked, maxHp, !!e.resist, syn);
         else numbers.add(e.id, e.dmg, e.x, y, e.z, style, e.blocked, maxHp, false, !!e.resist, boss, undefined, syn);
         enemies.hit(e.id);
         if (e.by==='log') {
@@ -758,7 +759,7 @@ export function createView(canvas, options = {}) {
         // 3.2.0: the ember's tick is the player's own fire (damage type blast), not a venom: it is summed per patch into one amber 불씨 number.
         else if (isBurn(e)) awaken.burnDot(m, e.dmg);
         // 3.5.0 a tick the 쇠똥구리's snowball took prints snow white (❄).
-        else numbers.add(e.id, e.dmg, m.x, y, m.z, e.ball ? 'ball' : 'poison', false, m.maxHp);
+        else if (!rulesOf(s).hoard) numbers.add(e.id, e.dmg, m.x, y, m.z, e.ball ? 'ball' : 'poison', false, m.maxHp);
         break;
       }
       case 'kill': {
@@ -782,7 +783,8 @@ export function createView(canvas, options = {}) {
         // 3.6.0 손맛 한 방: '퐁!' over a fall the hero's own hand made (his throw, the log, its burst, its fire), gold over a leader's (hand-feel.js
         // pongFor; a tower's kill keeps its poof). A fall the thrown log made plays when the log lands, or reaches it, '퐁!' and all (hand-feel.js
         // throwRouting). (Its acorns were gilded before it played: gild.)
-        pongFor(numbers, e, (e.y ?? 0) + enemies.headHeight(enemies.find(e.id) ?? locations.get(e.id)) + terrain.height(e.x, e.z) + 0.2);
+        if (e.sack > 0) numbers.add('sack' + e.id, e.sack, e.x, (e.y ?? 0) + terrain.height(e.x, e.z) + 1.7, e.z, 'gold');
+        else if (!rulesOf(s).hoard) pongFor(numbers, e, (e.y ?? 0) + enemies.headHeight(enemies.find(e.id) ?? locations.get(e.id)) + terrain.height(e.x, e.z) + 0.2);
         if (!TRANSFORMS[e.enemy]) enemies.kill(e, bearSits(s));
         break;
       }
@@ -1091,6 +1093,12 @@ export function createView(canvas, options = {}) {
       case 'coinPick':
         fx.burst('star', h.x, 0.62, h.z, e.golden ? 5 : 2, e.golden ? 0xffce42 : 0xffe69f, 0.95);
         break;
+      case 'thiefHome': {
+        const g = terrain.height(e.x, e.z);
+        fx.burst('dust', e.x, g + 0.3, e.z, 8, 0xc9a477, 2);
+        if (e.value) numbers.add('home' + e.id, e.value, e.x, g + 1.8, e.z, 'bite', false, 100);
+        break;
+      }
       case 'coinSteal':
         items.steal(e, enemies.find(e.thiefId), s);
         break;
@@ -1194,6 +1202,14 @@ export function createView(canvas, options = {}) {
       }
       case 'leak':
       case 'bossLeak':
+        // The trial's thief is still on the field: the acorns fly to it, the barn flashes and says what is gone.
+        if (e.thief) {
+          const m = enemies.find(e.id), g = terrain.height(s.barn.x, s.barn.z), n = Math.min(6, Math.ceil(e.bite / 8));
+          if (m) for (let i = 0; i < n; i++) fx.zip(s.barn.x, g + 1, s.barn.z, m.x, (m.y ?? 0) + terrain.height(m.x, m.z) + 1, m.z, i * 0.04, m);
+          if (!barnPulsed) { fx.ring(s.barn.x, s.barn.z, terrain.map.barn.r + 1.1, 0xff4b36, 0.5, 0.84); feel.bump(e.bite >= 60 ? 0.4 : 0.1); barnPulsed = true; }
+          numbers.add('barn', e.bite, s.barn.x, g + 3.4, s.barn.z, 'bite', false, 100);
+          break;
+        }
         if (e.type === 'leak' && ENEMIES[e.enemy]?.boss) break;
         enemies.leak(e, s, locations.get(e.id));
         feel.bump(e.type === 'bossLeak' ? FEEL.maxFrameTrauma : FEEL.leak * Math.min(1.5, Math.sqrt((e.bite || 1) / 2)));

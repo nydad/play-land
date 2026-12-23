@@ -4,7 +4,7 @@ import { PERKS } from '../data/perks.js';
 import { TOWERS, levelCost } from '../data/towers.js';
 import { HERO, HONEY, FEVER, SKILL_CHAPTER, TOAD } from '../data/constants.js';
 import { navigator } from './bot-nav.js';
-import { routes, sampleRoute, toadHome } from './world.js';
+import { routes, sampleRoute, toadHome, homeRoutes } from './world.js';
 import { ENEMIES } from '../data/enemies.js';
 import { keystoneFits } from './perks.js';
 import { RESTING } from '../data/endless-forest.js';
@@ -29,9 +29,9 @@ const beside = p => {
 // Honey: drop it on a boss in reach, or on a crowd pressing the barn (remaining road <= barnReach).
 const barnReach = 16;
 
-export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=false,ban=null,sites=null}={}) {
+export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=false,ban=null,sites=null,orders=null,keep=0}={}) {
   const map=sim.map ?? MAP;
-  const paths=routes(map);
+  const paths=homeRoutes(routes(map),map);
   const remaining=e=>(paths.get(e.pathId)?.length ?? 100)-e.d;
   const s=sim.state, nav=navigator(s,map,sim), plots=new Map(s.plots.map(p=>[p.id,p]));
   const good=skill==='good', lazy=skill==='lazy';
@@ -52,6 +52,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
   const dealt=st=>dealOf(s.run.seed,st), resting=id=>spring ? s.chapter<=built && boardOfPaths(s.run.seed,s.chapter,s.openPaths).resting.includes(id) : RESTING.includes(id);
   const stageOrders=spring ? Array.from({length:built},(_,i)=>(SPRING_GARRISONS[dealt(1).order][i+1] ?? []).filter(([id])=>!dealt(i+1).resting.includes(id))) :
     garrisons.map(({orders})=>orders);
+  if (orders) stageOrders[0]=orders;
   const buildOrders=stageOrders.map(orders=>orders.filter(([id])=>plots.has(id)));
   // The stage heuristics read the stage's strength (1부: the stage), the build orders and the skills the stage number.
   const strength=()=>strengthOf(s);
@@ -161,7 +162,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       const option=sim.buildOptions(id).find(o=>o.family===family);
       if (!canBuild(option)) continue;
       // Save for this placement while coins are still on the ground.
-      return option.affordable ? lock={id,family} : lock=idleSale();
+      return option.affordable && s.money-option.cost>=keep ? lock={id,family} : lock=idleSale();
     }
     if (lazy && !retryWave && random()<0.55) return null;
     const guards=s.towers;
@@ -177,7 +178,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     for (const t of s.towers) {
       if (t.level>=5) continue;
       const info=infoOf(t), p=plots.get(t.plotId);
-      const reserve=lazy && !defendOpening && t.level>=3 && !retryWave?125:0;
+      const reserve=lazy && !defendOpening && t.level>=3 && !retryWave?125:keep;
       if (info.nextCost-p.paid+reserve>s.money) continue;
       const merit=upgradeMerit(t,info,p,needs,top);
       if (merit>score) { best={id:p.id,level:t.level}; score=merit; }

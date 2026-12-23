@@ -62,7 +62,10 @@ npm ci
 npm run dev        # 개발 서버. /art.html 은 모델 갤러리
 npm run build      # dist/: index.html, assets/, 아이콘·매니페스트·간판·미리보기 그림·글꼴
 npm run preview    # 빌드 결과를 로컬에서 띄운다
+TRIAL=hoard npx vite build --outDir <폴더>   # 한 판짜리 시험판 '도토리 곳간'(공개하지 않는다)
 ```
+
+시험판은 1스테이지 하나를 다른 규칙으로 고친 것이다. 도토리가 돈이자 목숨이고, 곳간을 턴 동물은 온 길로 도로 뛴다. 숫자는 `src/data/hoard.js`, 글은 `src/ui/hoard.js`에 모여 있다. 저장하지 않고, 보통 빌드에서는 들어갈 길이 없다. 개발 서버에서는 `?trial=hoard`로 연다.
 
 빌드 결과의 `assets/`에 코드·스타일·그림이 들어 있다. 제목 화면을 그린 뒤에 3D 코드를 불러온다. 경로가 모두 상대 경로라 어느 폴더에 올려도 돈다. 글꼴(Jua)도 같이 들어 있어서 바깥으로 나가는 요청이 없다.
 

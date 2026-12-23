@@ -193,6 +193,8 @@ export class Enemies {
     // v3.1.6: one shared layer for every armoured body's helmet and plates (one draw call while any is on the field).
     this.plates = this.layers.layer('plates', assets.geometry('makePlateGeometry'), gold, 64);
     this.runners = new LeakRunners(this, gold);
+    // The trial's thieves (e.home, data/hoard.js) carry what they took over their heads: one shared layer, no draw while it is empty.
+    this.sacks = this.layers.layer('sacks', assets.geometry('makeProjectileGeometry', 'goldCoin'), gold, 48);
     // v3.1.8: set by view/index.js (the DisableMarks that draws an affix's aura and a wanted elite's ring).
     this.marks = null;
     // 3.2.0: set by view/index.js (the AwakenFx that knows which bodies stand in an ember patch: `fire.burning(e)`).
@@ -514,6 +516,14 @@ export class Enemies {
     this.fx.facingStar(pose.position.x + c * R.x + n * U.x, pose.position.y + c * R.y + n * U.y,
       pose.position.z + c * R.z + n * U.z, 0.07 + 0.04 * shimmer, 0xffffff);
   }
+  // A thief's gold acorn over its head and the gold ring at its feet: the bigger the haul, the bigger both.
+  sack(e, x, top, z, ground, walk, t) {
+    const k = 2.2 * Math.min(1.8, 0.7 + 0.13 * Math.log2(1 + e.pouch)), y = top + 0.12 * k + 0.05 * Math.abs(walk);
+    this.fx.mark(x, ground + 0.044, z, 0.45 + 0.6 * e.size, 0x3a1c10, 0.55, 0.7);
+    this.fx.mark(x, ground + 0.048, z, 0.4 + 0.6 * e.size, 0xffc23d, 0.95, 0.76);
+    this.sacks.add(place(x, y, z, k, k, k, e.yaw, -0.9 + 0.1 * walk, 0.12 * walk));
+    this.fx.glow(x, y, z, 0.3 * k, 0xffc43c, (0.28 + 0.1 * Math.sin(t * 6 + e.id)) * this.feel.flash);
+  }
   headHeight(e) {
     if (!e) return 1;
     const type = e.enemy ?? e.type;
@@ -662,7 +672,7 @@ export class Enemies {
       const offset = size * k * THREE.MathUtils.clamp(e.size * FEEL.hitOffsetRadius, FEEL.hitOffsetMin, FEEL.hitOffsetMax);
       const norm = Math.hypot(e.hitX, e.hitZ) || 1;
       const ant = antLike(e.type), emergence = Math.min(1,e.d);
-      const lateral = ant ? emergence*antLane(e.id) : mergeLane(e, this.ownEnds);
+      const lateral = e.home ? 0.55*emergence : ant ? emergence*antLane(e.id) : mergeLane(e, this.ownEnds);
       const along = ant ? emergence * .13 * Math.sin(e.id * 17.17) : 0;
       const push = this.pushed.size ? this.pushed.get(e.id) ?? 0 : 0;
       const x = e.x + offset * e.hitX / norm + lateral*Math.cos(e.yaw) + (along + push)*Math.sin(e.yaw);
@@ -681,6 +691,7 @@ export class Enemies {
           this.sprinting = b.stand === 2;
         }
         this.boss(e, dt, t, ground, hp, hitAge, x, z);
+        if (e.home && e.pouch > 0) this.sack(e, x, ground + this.headHeight(e) + 0.35, z, ground, 0, t);
         continue;
       }
       const phase = ant ? e.d*(6.5+.6*Math.sin(e.id))+e.id*2.39996 : e.d*5.9+e.id*1.73,
@@ -809,6 +820,7 @@ export class Enemies {
         this.fx.mark(x, ground + 0.045, z, SLICK_RING * k, 0xffd34b, 0.35, 0.74);
         if (u < 0.3) this.fx.facingStar(x + 0.1 * scale, top - 0.04 * scale, z, 0.34 * k * Math.sin(Math.PI * u / 0.3), 0xfff1a6);
       }
+      if (e.home && e.pouch > 0) this.sack(e, x, top, z, ground, walk, t);
       if (e.plated === true) this.plate(e, type, x, base, z, scale, walk);
       // v3.1.8 an affix's aura and icon, a wanted elite's gold ring (view/disable-marks.js), told how far it is from escaping.
       if (this.marks && (e.affix !== undefined || e.wanted === true))
@@ -935,7 +947,7 @@ export class Enemies {
     d.y = e.y + this.terrain.height(e.x, e.z);
     d.z = e.z;
     d.yaw = old?.yaw ?? 0;
-    const lane = antLike(e.enemy) ? antLane(e.id) : mergeLane(old, this.ownEnds);
+    const lane = e.sack !== undefined ? 0.55 : antLike(e.enemy) ? antLane(e.id) : mergeLane(old, this.ownEnds);
     d.x += lane*Math.cos(d.yaw);
     d.z -= lane*Math.sin(d.yaw);
     d.scale = artScale(e.enemy, e.boss) * (e.elite ? 1.35 : 1);

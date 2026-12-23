@@ -1,5 +1,6 @@
 import {CHAPTERS} from '../data/chapters.js';
 import {TOWERS} from '../data/towers.js';
+import {TRIAL} from '../site.js';
 import {MAX_COUNTER, validEndlessWave, validRecordSeconds} from '../sim/checkpoint.js';
 
 const SETTINGS = 'acorn-guard-settings-v1';
@@ -22,7 +23,7 @@ function readJson(key) {
 export const PACES = Object.freeze([1, 2]);
 // The admin password (owner: "비밀번호는 0512"). A convenience lock for a game with no server, not a secret.
 export const ADMIN_PASSWORD = '0512';
-export const checkAdminPassword = text => String(text ?? '').trim() === ADMIN_PASSWORD;
+export const checkAdminPassword = text => !TRIAL && String(text ?? '').trim() === ADMIN_PASSWORD;
 // The pace a run really uses: a saved 2 (or a stale settings object) is 1 unless admin mode is on.
 export const paceOf = settings => settings?.admin === true && settings.pace === 2 ? 2 : 1;
 // The difficulties a shared record may name (v1.0 links and v2.1.0 runs carried one; v2.1.1 plays 보통 only).

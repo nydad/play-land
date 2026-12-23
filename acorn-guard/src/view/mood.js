@@ -5,7 +5,7 @@ import { GRADE, LOOKS } from '../data/winter.js';
 import { setEnamelGlow } from '../art/rig.js';
 import { snowing } from './weather.js';
 import { ZONE_PALETTES, builtZoneAt, winterOmen } from '../data/forest-year.js';
-import { campaignOf } from '../data/campaigns.js';
+import { campaignOf, rulesOf } from '../data/campaigns.js';
 import { springAct } from '../data/spring/chapters.js';
 
 // 3.2.0 arc: the world shows the rules that rule. Every omen rule of the stage (its opening omen from the stage's start, its twist from the wave
@@ -26,7 +26,10 @@ const SPRING_LOOKS = Object.freeze({
   'spring:4': ZONE_PALETTES.windmill.look,
   'spring:5': ZONE_PALETTES.windmill.look,
 });
-const ALL = Object.freeze({ ...LOOKS, ...Object.fromEntries(Object.entries(ZONE_PALETTES).map(([id, p]) => ['zone:' + id, p.look])), ...SPRING_LOOKS });
+// The one-stage trial's evening (data/campaigns.js look): colours only.
+const HOARD_LOOKS = Object.freeze({ 'hoard:dusk': Object.freeze({ fog: '#d98a5c', fogAmount: 0.5, density: 1.3, hemi: '#c9a8d8', hemiGround: '#7d5a78', hemiAmount: 0.55, hemiI: 0.8,
+  sun: '#ff9a4e', sunAmount: 0.6, sunI: 0.86, sat: -0.06, dusk: 0.3, lamp: 0.6 }) });
+const ALL = Object.freeze({ ...LOOKS, ...HOARD_LOOKS, ...Object.fromEntries(Object.entries(ZONE_PALETTES).map(([id, p]) => ['zone:' + id, p.look])), ...SPRING_LOOKS });
 const IDS = Object.keys(ALL);
 // The look's colours as THREE colours, made once.
 const PREPARED = IDS.map(id => {
@@ -89,6 +92,8 @@ export class Mood {
       if (key in goal) goal[key] = 1;
       return;
     }
+    const look = rulesOf(s).look;
+    if (look in goal) { goal[look] = 1; return; }
     const ch = CHAPTERS[s.chapter - 1];
     if (!ch?.omen || !OMENS[ch.omen]) return;
     for (const rule of OMENS[ch.omen].rules) if (rule in goal) goal[rule] = 1;

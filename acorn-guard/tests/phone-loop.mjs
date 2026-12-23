@@ -31,7 +31,7 @@ const view={resize:noop,setSettings:noop,timeScale:()=>1,setRecommend:noop,paceH
 const ui={setLogo:noop,setPaused:noop,showTitle:noop,hideTitle:noop,handle:noop,update:noop,move:{x:0,z:0}};
 const modules={
   './data/chapters.js':{CHAPTERS:[1]}, './data/constants.js':{ENDLESS:{},DT:1/60}, './data/campaigns.js':{rulesOf:()=>({built:1})},
-  './site.js':{PLAY_LAND:false,HUB_URL:'/',registerSiteWorker:noop},
+  './site.js':{PLAY_LAND:false,HUB_URL:'/',TRIAL:'',registerSiteWorker:noop},
   './sim/index.js':{createSim:()=>sim}, './game/practice.js':{practiceSim:()=>sim},
   './sim/bot.js':{createBot:()=>({tick:noop})}, './view/index.js':{createView:()=>view},
   './ui/share.js':{makeMvpBook:()=>({}),records:()=>({}),springRecords:()=>({}),endlessOpen:()=>false,paceOf:s=>s.admin&&s.pace===2?2:1},

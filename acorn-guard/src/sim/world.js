@@ -241,6 +241,13 @@ export function routes(map) {
   }
   return result;
 }
+// The way home of a thief: a ground road's points reversed, under its id + '~' (back: the road it came by). Kept out of map.paths and of s.openPaths.
+export const HOME='~';
+export function homeRoutes(result,map) {
+  const back=routes({paths:map.paths.filter(p=>!p.air).map(p=>({...p,id:p.id+HOME,points:[...p.points].reverse(),back:p.id}))});
+  for (const [id,route] of back) { route.shared=new Map(); result.set(id,route); }
+  return result;
+}
 // Out contains x,z and the tangent yaw. Distances follow the sim's polyline exactly.
 export function sampleRoute(path, d, out) {
   let i = 1;
@@ -410,7 +417,7 @@ export function startPoint(c, chapter = c.s.chapter) {
   return best;
 }
 export function initWorld(c) {
-  c.paths = routes(c.data.MAP);
+  c.paths = routes(c.data.MAP); if (c.rules?.hoard) homeRoutes(c.paths,c.data.MAP);
   c.mouthIds = new Set(c.data.MAP.burrows.map(b=>b.pathId));
   c.foot = { ...FOOTPRINT, ...c.data.MAP.footprint };
   c.grid = new Grid();

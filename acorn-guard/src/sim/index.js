@@ -12,7 +12,7 @@ import { initWorld, dec, clone, enemyMemory, towerMemory, shotMemory, coinMemory
 import { refresh, levels, pick, openPerks, xpNext, perkCatalog, ownedEffects } from './perks.js';
 import { capture, rememberCards, settleBoard, restore, readSave, validRunId, MAX_COUNTER, RULES_VERSION } from './checkpoint.js';
 import { prepareCoverage, padCommand, pads, wake, moveHero, auras, reconcilePrices, recommend, info, towerTag, buildPerHundred, options, towerNeeds } from './towers.js';
-import { act, projectiles, traps, dots, startUlt, finishCast, startHoney, honeyPools, honeyCooldown, autoRally, rallyCooldown, previewLog, logs } from './combat.js';
+import { act, projectiles, traps, dots, startUlt, finishCast, startHoney, honeyPools, honeyCooldown, autoRally, rallyCooldown, previewLog, logs, skillFrom } from './combat.js';
 import { fieldsTick } from './awaken.js';
 import { deaths, leaks, coins, crates, crateInterval, catchToads } from './economy.js';
 import { moveEnemies, abilities, reveal } from './enemies.js';
@@ -60,7 +60,7 @@ function command(c,cmd) {
   // 3.2.3: the horn sounds by itself and the log joined the bombardment: the old buttons are refused, politely.
   if (Object.hasOwn(retired,cmd.type)) return retired[cmd.type];
   if (!phases[cmd.type].includes(c.s.phase)) return 'phase';
-  if (Object.hasOwn(SKILL_CHAPTER,cmd.type) && c.s.chapter<SKILL_CHAPTER[cmd.type]) return 'skillLocked';
+  if (Object.hasOwn(SKILL_CHAPTER,cmd.type) && c.s.chapter<skillFrom(c,cmd.type)) return 'skillLocked';
   switch (cmd.type) {
     // The practice dock can hand the same run between a player and a scripted bot.
     case 'autoBuild':
@@ -69,7 +69,7 @@ function command(c,cmd) {
     case 'build': case 'select': case 'branch': case 'targetMode': case 'sell': case 'holdSell': case 'upgrade': return padCommand(c,cmd);
     case 'skipIntro': finishIntro(c); break;
     // 3.8.0: a stage this version does not contain is not started (the waiting save: c.rules.built).
-    case 'nextChapter': if (c.rules.built<c.rules.final && c.s.chapter>=c.rules.built) return 'notBuilt'; nextChapter(c); break;
+    case 'nextChapter': if (c.rules.hoard || (c.rules.built<c.rules.final && c.s.chapter>=c.rules.built)) return 'notBuilt'; nextChapter(c); break;
     case 'callWave': case 'ready':
       if (!c.s.wave.canCall) return 'noCall';
       if (c.deferOpeningOffer && c.s.phase==='build') {
@@ -157,6 +157,7 @@ function tick(c) {
   const killed=deaths(c);
   if ((needsSweep || killed || s.barn.hp<=0) && leaks(c)) { levels(c); saveEarnedCards(c); callState(c); return; }
   coins(c); crates(c);
+  if (c.rules.hoard) s.barn.hp=Math.max(1,Math.min(s.barn.maxHp,Math.round(s.barn.maxHp*s.money/c.rules.hoard.full)));
   if (s.hero.casting && !(s.hero.casting=dec(s.hero.casting,DT))) finishCast(c);
   const cleared=complete(c);
   // At the ceiling another endless wave reuses the final index. Wait until the
@@ -200,9 +201,10 @@ export function createSim({seed=1,runId,mode='story',campaign='winter',difficult
   const spring=runMode==='story' && (save ? save?.run?.campaign : campaign)==='spring';
   // A test's injected stage table (a fixture of a few stages) ends where it ends, as the run always did (CHAPTERS.length).
   const stages=data?.CHAPTERS?.length, winter=stages && stages!==CAMPAIGNS.winter.final ? Object.freeze({...CAMPAIGNS.winter,stages,built:stages,final:stages}) : CAMPAIGNS.winter;
-  const rules=spring ? CAMPAIGNS.spring : winter;
+  const hoard=runMode==='story' && !save && campaign==='hoard';
+  const rules=spring ? CAMPAIGNS.spring : hoard ? CAMPAIGNS.hoard : winter;
   const board=runMode==='endless' && !data?.MAP ? ENDLESS_MAP : MAP;
-  const tables=spring ? {...CAMPAIGNS.spring.data,MAP:SPRING_MAPS[orderOf(save ? save.run?.seed : seedFor(seed))],PERKS,...data} :
+  const tables=spring ? {...CAMPAIGNS.spring.data,MAP:SPRING_MAPS[orderOf(save ? save.run?.seed : seedFor(seed))],PERKS,...data} : hoard ? {...CAMPAIGNS.hoard.data,PERKS,...data} :
     {MAP:board,WAVES,CHAPTERS,PERKS,TUNING,...data};
   const c={
     data:tables,rules,events:[],cp:{wave:null,chapter:null},acc:0,tick:0,chapterTick:0,
@@ -228,7 +230,7 @@ export function createSim({seed=1,runId,mode='story',campaign='winter',difficult
   const map=c.data.MAP,[x,z]=map.heroStart;
   const s=c.s={
     gen:0,t:0,run:{...(runId !== undefined && {id:runId}),seed:c.rng,startDifficulty:difficulty,difficulty,
-      assisted:DIFFICULTY[difficulty].rank<DIFFICULTY.normal.rank,practice:!!practice,retries:0,seenElite:false,...(spring && {campaign:'spring'})},
+      assisted:DIFFICULTY[difficulty].rank<DIFFICULTY.normal.rank,practice:!!practice,retries:0,seenElite:false,...(spring && {campaign:'spring'}),...(hoard && {campaign:'hoard'})},
     mode:endless?'endless':'story',difficulty,chapter:endless?endlessStage(c.data.CHAPTERS.length):1,phase:'chapterIntro',phaseT:WAVE.intro,suspended:null,wave:null,
     money:endless?ENDLESS.money:(c.data.CHAPTERS[0].startMoney??WAVE.openingMoney),barn:{x:map.barn.x,z:map.barn.z,hp,maxHp:hp,hitT:null},
     hero:{x,z,yaw:0,speed:0,moving:false,level:1,xp:0,xpNext:xpNext(c,1),ult:0,ultReady:false,casting:0,throwT:99,
@@ -304,7 +306,7 @@ export function createSim({seed=1,runId,mode='story',campaign='winter',difficult
       pending.shift(); c.emit('starSeen',{receipt});
     },
     drainEvents() { const batch=c.events; c.events=[]; return batch; },
-    towerInfo:id=>info(c,id),buildOptions:id=>options(c,id),recommendPlotId:()=>recommend(c),todo:()=>todo(c),
+    towerInfo:id=>info(c,id),buildOptions:id=>options(c,id),recommendPlotId:()=>c.rules.advice===false ? null : recommend(c),todo:()=>c.rules.advice===false ? [] : todo(c),
     towerTag:id=>towerTag(c,id),buildPerHundred:(id,family)=>buildPerHundred(c,id,family),
     // v2: upgrade need per tower id (lane threat still to come per defender level), for hints and bots.
     towerNeeds:()=>Object.fromEntries(towerNeeds(c)),

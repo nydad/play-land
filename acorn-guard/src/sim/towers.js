@@ -20,13 +20,18 @@ import { GEAR, gearAt } from '../data/gear.js';
 // A fixture's own ability table wins over the shipped one.
 const abilityTable=c=>c.data.ABILITIES ?? ABILITIES;
 
-export function price(c,t) { return t.level < 5 ? Math.round(levelCost(t.type,t.level+1)*c.discount) : 0; }
+// The trial (c.rules.levels): the prices of its levels as shares of the first one's; a level without one cannot be bought.
+export function price(c,t) {
+  const levels=c.rules?.levels;
+  if (levels) return t.level<levels.length ? Math.round(levelCost(t.type,1)*levels[t.level]) : 0;
+  return t.level < 5 ? Math.round(levelCost(t.type,t.level+1)*c.discount) : 0;
+}
 // What the next level still costs after the pad payment (0 at Lv5).
 export const due=(c,t)=>Math.max(0,price(c,t)-c.plotById.get(t.plotId).paid);
 // Prices after the fifth use the previous whole-acorn purchase price. 0: no star to buy (below Lv5, or at the cap).
 function starPrice(c,t) {
   const n=starUps(t).length;
-  if (t.level!==5 || n>=STAR.saveMax) return 0;
+  if (c.rules?.stars===false || t.level!==5 || n>=STAR.saveMax) return 0;
   let cost=Math.round(levelCost(t.type,5)*STAR.priceMul[Math.min(n,STAR.max-1)]*c.discount);
   // 3.2.5 the endless forest prices a star past ★5 by a star's own power, so acorns that follow its growth keep buying; 3.4.0 ×1.09 a star
   // (ENDLESS_PAY.starPrice) now that a kill pays only half the growth after endless wave 31; 3.4.2 ×1.12 again, a star's own damage step, so
@@ -252,7 +257,7 @@ function upgrade(c,t,p,cost) {
   c.emit('upgrade',{ plotId:p.id,towerId:t.id,level:t.level,branch:t.branch,branchId:t.branchId });
   // The roll always happens (replays stay aligned); only damaging towers can keep a star.
   if (random(c)<LUCK.starChance && canStar(c,t,towerMemory(c,t).base)) giveStar(c,t);
-  if (t.level===5) applySpin(c,t,p,cost,true);
+  if (t.level===5 && c.rules?.stars!==false) applySpin(c,t,p,cost,true);
   else bump(t,'invested',cost);
 }
 function star(c,t,p,cost) {
@@ -492,6 +497,7 @@ export function padCommand(c,cmd) {
     buildTower(c,p,family,select || cmd.swappable===true,refund); return;
   }
   if (!t) return 'empty';
+  if (c.rules?.sells===false && (cmd.type==='holdSell' || cmd.type==='sell')) return 'locked';
   if (cmd.type === 'holdSell') {
     if (cmd.on !== true) return 'badArg';
     c.sellHold = p.id; c.s.hero.armT = 0;
@@ -681,7 +687,7 @@ function previewBranch(c,t,key,branch,cost) {
   return row;
 }
 function nextModel(c,t) {
-  return model(c,t.type,t.level+1,t.branch,t.stars,plotReach(c,t.plotId),undefined,t.level===4 ? 1 : 0);
+  return model(c,t.type,t.level+1,t.branch,t.stars,plotReach(c,t.plotId),undefined,t.level===4 && c.rules?.stars!==false ? 1 : 0);
 }
 const dpsGain=(before,after)=>before>0 ? Math.round((after-before)/before*1000)/1000 : null;
 export function towerTag(c,id) {

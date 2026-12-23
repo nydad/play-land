@@ -29,7 +29,8 @@ import {evolveNotice,gearNotice,gearBoth} from './hero-looks.js';
 import {makeRecordWatch,storedBest,marksOf,leaderMarkNotice,milestoneNotice,RECORD_NOTICE,MILESTONE_NOTICE} from './endless.js';
 import {zoneChips,zoneBand,overlapBand,refundNotice,festivalNotice,yearNotice,yearNoticeDue,YEAR_NOTICE_KEY,ZONE_NOTICE,FESTIVAL_NOTICE,REFUND_NOTICE,YEAR_NOTICE} from './endless.js';
 import {builtZoneAt} from '../data/forest-year.js';
-import {campaignOf,rulesOf,strengthOf} from '../data/campaigns.js';
+import {barnDanger,campaignOf,rulesOf,strengthOf} from '../data/campaigns.js';
+import {HOARD_TEXT,hoardOf,makeTally} from './hoard.js';
 import {BARS} from '../data/bars.js';
 import {slotOnStage} from '../data/spring/layout.js';
 import {leavesGear} from '../data/bars.js';
@@ -272,6 +273,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     flag(band,'ag-hint-open',context.getAttribute('aria-expanded')==='true');
     // 3.2.2: while a wave runs the collapsed forecast is its title and the call bar only (style.css).
     flag(band,'ag-fighting',s?.phase==='wave');
+    if(hoardOf(s)) flag(band,'ag-fighting',false); // the trial keeps its forecast up while a wave runs
     flag(waveRow,'ag-has-call',!call.hidden);
     flag(waveRow,'ag-idle',allHidden(waveRow));
     flag(noticeSlot,'ag-idle',allHidden(noticeSlot));
@@ -384,7 +386,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const guideBlocked=new Set(['chapterIntro','perk','lost','victory','chapterClear']);
   function openTowerGuide() {
     const live=state();
-    if(showingTitle || !live || screens.screen==='towers') return;
+    if(showingTitle || !live || hoardOf(live) || screens.screen==='towers') return;
     if(paused) {if(screens.screen==='pause') screens.towerGuide('pause');return;}
     if(screens.blocked() || guideBlocked.has(live.phase)) return;
     menu({action:'pause'});
@@ -397,7 +399,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     onMenu(m);
   }
   const tray=makeTray(trayNode,state,command,onBuildPreview,text=>enqueue(text,'','target','toast',{duration:2200}),starReels);
-  const screens=makeScreens(find('overlay'),game,{state,settings,command,menu,setting,mvp,getEndlessSave,finishStars:panel=>starReels.finishOn(panel),clear:()=>{input.clear();tray.close();},toast,
+  const tally=makeTally(),hoard=()=>hoardOf(state());
+  const screens=makeScreens(find('overlay'),game,{tally,state,settings,command,menu,setting,mvp,getEndlessSave,finishStars:panel=>starReels.finishOn(panel),clear:()=>{input.clear();tray.close();},toast,
     checkpoints:()=>getSim()?.checkpoints,endlessRecord:()=>record});
   const input=makeInput(find('joy'),()=>showingTitle || paused || !state() || screens.blocked(),key=>shortcut(key),e=>screens.key(e),source=>tray.cancelSell(source));
   function setOverview(on) {
@@ -448,6 +451,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   }
   function reset(live,reason) {
     clearNotices();starReels.reset();slot.reset();chips.reset();input.clear();tray.close();syncSide();world.reset();screens.reset();
+    flag(root,'ag-hoard',!!hoardOf(live));tally.reset();
     setOverview(false);
     if(simRef!==getSim()) {cheerShown=false;surprisesSaid.clear();record.start(live?.mode==='endless' ? storedBest(live,records()) : null,live?.run?.endlessBest);}
     // A retry or a load starts the fight again: its gimmicks are told again.
@@ -473,7 +477,17 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     showingTitle=false;screens.hideTitle(run);visible(game,true);clock.force('hud');input.clear();
   }
   // ttl: how long a notice may wait for its turn (lucky and jackpot captions crowd the strip); priority: defaults to the kind's (ui/notices.js).
-  const enqueue=(...args)=>notices.enqueue(...args);
+  // The trial (ui/hoard.js) says its own lines (o.hoard) and answers a refused press; every other caption stays out of it.
+  const enqueue=(title,desc,id,kind,o)=>{
+    if(hoard() && !o?.hoard && !(kind==='toast' && (id==null || id==='target'))) return;
+    notices.enqueue(title,desc,id,kind,o);
+  };
+  const TEACH=Object.freeze({hoard:true,priority:6,duration:3400,ttl:7000}),taught=new Set();
+  function teach(live,e) {
+    if(e.type==='leak' && e.opening) {if(told(taught,'thief')) enqueue(...HOARD_TEXT.thief(e.bite),e.enemy,'banner',TEACH);}
+    else if(e.type==='leak' && !ENEMIES[e.enemy]?.boss) {if(told(taught,'chase')) enqueue(...HOARD_TEXT.chase,e.enemy,'banner',TEACH);}
+    else if(e.type==='spawn' && e.boss) {if(told(surprisesSaid,'boar')) enqueue(...HOARD_TEXT.boar,e.enemy ?? 'boar','banner',TEACH);}
+  }
   // 3.8.0 봄숲 (M2-build §3.c.2): at a stage-4 clear seen here the boots' toast waits for the share beat (view/index.js BOOTS_BEAT: the pickup's
   // wait and the flight, 2.4 s at most) inside the 3.0 s celebration, so it says he put them on once he has. A load (no celebration) tells it at once.
   // 3.9.0 솔숲: and the feather's at the stage-8 clear (the same beat).
@@ -588,6 +602,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const feverStarts=feverCues(events,live);
     const ending=events.some(e=>e.type==='chapterClear' || e.type==='victory');
     let strongestBite=null,feverSeen=false;
+    if(hoardOf(live)) for(const e of events) {if(e.type==='reset') tally.reset();else {tally.see(e);teach(live,e);}}
     for(const e of events) switch(e.type) {
       case 'reset':
         strongestBite=null;reset(live,e.reason);
@@ -627,7 +642,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         const tough=adaptNote(start);
         enqueue(title,(e.lane && ROAD_SIDES[e.lane] ? ROAD_SIDES[e.lane]+' 길로 몰려와요! 그 길 초소를 키워요' : desc+(way?' · '+way:''))+(tough?' · '+tough:''),id,'modifier');break;
       }
-      case 'waveClear':if(!ending) enqueue('웨이브 클리어! · 도토리 +'+e.bonus,'',null,'toast');break;
+      case 'waveClear':if(!ending && !hoardOf(live)) enqueue('웨이브 클리어! · 도토리 +'+e.bonus,'',null,'toast');break;
       // 3.6.0 review: a run whose first toad is already slick (a practice board or a resumed save from stage 9) is told its rule once, by the toad's
       // own notice below (TOAD_RULE_NOTICE), not by the encyclopedia line as well in the same tick.
       case 'newEnemy':if(!ENEMIES[e.enemy]?.boss && !(e.enemy==='toad' && events.some(o=>o.type==='toad' && o.slick))) enemyNotice(e.enemy);break;
@@ -792,6 +807,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         }
         break;
       case 'leak':case 'bossLeak': {
+        if(e.thief) {strongestBite=Math.max(strongestBite ?? 0,Math.min(6,e.bite/10));break;}
         if(e.type==='bossLeak') bossHud.end(e.id,'leak');
         const enemy=ENEMIES[e.enemy];
         // A leader that bites is counted by its leak; one that bites nothing (the story's bear) by its bossLeak. 3.6.0: the endless bear bites, so it is
@@ -891,7 +907,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         break;
     }
     if(strongestBite!==null) {
-      haptic(45);feedback(barn,'danger');barnHit(strongestBite);
+      haptic(45);feedback(hoard() ? wallet : barn,'danger');barnHit(strongestBite);
     }
     // 3.6.0 review: a crate's fever event comes before its crateRoll (sim/economy.js openCrate): the gauge is told after the whole batch, when the
     // slot already holds that roll, so a fever a crate pays waits for its reels (one told at its own event lit the gauge before the 777 landed).
@@ -914,7 +930,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const mod=modifiers[w.nextMod];
     // 3.4.0: the forecast stays up while the forest's change waits for the field (its roads wear their 이사 or 새 길 tags).
     const holding=forestHolding(live,sim),pending=forestPending(live,sim);
-    const on=w.next!=null && (live.phase==='build'||live.phase==='countdown'||w.canCall||w.nextIn!=null||!!mod||holding);
+    const on=w.next!=null && (hoardOf(live) || live.phase==='build'||live.phase==='countdown'||w.canCall||w.nextIn!=null||!!mod||holding);
     visible(preview,on);
     if(!on) {previewKey='';forecastCounters=[];forestLead='';return;}
     // 3.7.0 숲의 한 해: the chip also names the built zone two waves ahead and, before the first one, counts the waves to it (quiet: no hint line).
@@ -1099,7 +1115,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     // but a barn that still stands never shows 0.
     const hp=live.barn.hp,shownHp=hp>=1?Math.floor(hp+1e-9):hp>0?1:0;
     label(hpText,shownHp+'/'+live.barn.maxHp);bar(hpBar,hp/live.barn.maxHp);
-    flag(barn,'low',live.barn.hp<30);flag(edge,'low',live.barn.hp<30);
+    const low=barnDanger(live);
+    flag(barn,'low',low);flag(edge,'low',low);flag(wallet,'low',!!hoardOf(live) && live.money<hoardOf(live).low);flag(wallet,'long',!!hoardOf(live) && live.money>=1000);
     label(levelText,'Lv.'+h.level);bar(xpBar,h.xp/h.xpNext);
     // 3.2.0: from stage 7 on the waves never pause, so the waiting card is a button while a wave runs: a tap opens the pick at once
     // (the openPerks command; the field waits behind the sheet). At a quiet phase the offer comes by itself and the chip only waits.
@@ -1117,10 +1134,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     flag(call,'ag-holding',holding);
     if(call.getAttribute('aria-disabled')!==String(holding)) call.setAttribute('aria-disabled',String(holding));
     const secs=w.nextIn!=null && w.nextIn<=WAVE.autoNext ? (Math.ceil(10*w.nextIn)/10).toFixed(1) : Math.ceil(w.nextIn ?? live.phaseT);
-    label(call.firstElementChild,holding?FOREST_HOLD.call:live.phase==='build'?'준비 끝!':'지금 불러요');
+    label(call.firstElementChild,holding?FOREST_HOLD.call:live.phase==='build'?'준비 끝!':hoardOf(live)?HOARD_TEXT.call:'지금 불러요');
     // An overlap (animals still on the road) pays more: say so, with how many are left.
     label(call.lastElementChild,holding?'남은 적 '+fieldCount(live):(w.nextIn!=null || live.phase==='build'?secs+'초 · ':'')+'+'+w.callBonus+
-      (w.callField ? ' · 남은 적 '+w.callField+' 겹치기 ×'+COIN.overlapMul : ''));
+      (w.callField && !hoardOf(live) ? ' · 남은 적 '+w.callField+' 겹치기 ×'+COIN.overlapMul : ''));
     forecast(live,sim);
     const tip=live.mode==='story' && (live.phase==='build' || w.nextIn!=null) ? (rulesOf(live).deal ? springLessons : lessons)[w.next-1] : '';
     if(clock.due('todo')) {todoLines=sim.todo();clock.ahead('todo',.48);}
@@ -1129,7 +1146,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const twistLine=phase===TWIST_NEXT && OMENS[ch.twist] ? twistWords(OMENS[ch.twist]) : '';
     // 3.4.0 review: the forest's coming change (which roads) comes first: on an upright phone the collapsed panel hides the hint line, so a tap
     // opens it on the road names instead of after the twist, the lesson and every to-do line.
-    waveHints.update(w.next,[forestLead,twistLine,tip,...lines,...forecastCounters]);
+    if(hoardOf(live)) waveHints.update(w.next,[]);
+    else waveHints.update(w.next,[forestLead,twistLine,tip,...lines,...forecastCounters]);
     skillsHud(live);
     if(!cheerShown && live.towers.some(t=>t.cheered)) {
       cheerShown=true;
@@ -1178,6 +1196,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       enqueue('보급 도토리 +'+number(supply),'','coin','banner',{duration:1800});
       supply=0;
     }
+    if(hoardOf(live) && lastMoney>=1 && live.money<1 && told(surprisesSaid,'empty')) enqueue(...HOARD_TEXT.empty,'barn','bite',TEACH);
     if(live.money!==lastMoney) {
       if(live.money>lastMoney && performance.now()-lastBump>160) {feedback(wallet,'gain');lastBump=performance.now();}
       if(!Number.isFinite(moneyShown)) moneyShown=live.money;

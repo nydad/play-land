@@ -1,4 +1,5 @@
 import { PERK_RULE, SLOT } from '../data/constants.js';
+import { rulesOf } from '../data/campaigns.js';
 import { PERKS } from '../data/perks.js';
 import { levelCost } from '../data/towers.js';
 
@@ -32,14 +33,14 @@ export function jackpotFundsPurchase(state, amount) {
 
 // 3.6.0 손맛 한 방: a mega jackpot (LUCK.megaChance, the rarest roll) always gets its cue, the burst, the chime and the '대박! +N' banner, even when
 // nothing is left to buy (every site at Lv5); a gold or a toad one keeps the gate above.
-export const jackpotCue = (state, e) => e.tier === 'mega' || jackpotFundsPurchase(state, e.amount);
+export const jackpotCue = (state, e) => !rulesOf(state).hoard && (e.tier === 'mega' || jackpotFundsPurchase(state, e.amount));
 
 // 3.6.0 the common pops are quieter (owner: "게임도 더 재밌게 해봐 재밌게"): the sim says every sweep of WAVE.multiKillMin (4) bodies and up, which late in a
 // fight is several a second; the HUD's ×N pill, the world's ×N word with its freeze and the chime (audio/index.js) come only for ×`early` and up in
 // stages 1 to `earlyStages`, and ×`late` and up from the next stage on and in the endless forest. ×`big` and up is gold (.ag-multi-big).
 export const MULTI_POP = Object.freeze({ early: 6, earlyStages: 3, late: 12, big: 30 });
 export const multiShows = (state, count) =>
-  count >= (state?.mode !== 'endless' && (state?.chapter ?? 1) <= MULTI_POP.earlyStages ? MULTI_POP.early : MULTI_POP.late);
+  !rulesOf(state).hoard && count >= (state?.mode !== 'endless' && (state?.chapter ?? 1) <= MULTI_POP.earlyStages ? MULTI_POP.early : MULTI_POP.late);
 export const multiBig = count => count >= MULTI_POP.big;
 
 const feverRuns = new WeakMap();

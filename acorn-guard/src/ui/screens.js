@@ -17,6 +17,7 @@ import {AUTHORED_STAGES,actOf,isLate,supplyStage} from '../data/late.js';
 import {stageGain} from './hero-looks.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
 import {batchim,percent} from '../data/units.js';
+import {HOARD_TEXT,hoardOf} from './hoard.js';
 import {huntBonus,marksOf,nextMilestone,storedBest,yearRecord} from './endless.js';
 import {actTitleOf,campaignOf,rulesOf,strengthOf} from '../data/campaigns.js';
 import {ACT_FIRST,CROSSING_PLOT,actOfStage,dealOf} from '../data/spring/layout.js';
@@ -35,6 +36,7 @@ export const supplyOffer=s=>rulesOf(s).gifts?.stages ? s.mode==='story' && rules
 // openPerks. At a quiet phase the offer comes by itself and the chip only says it waits. 3.6.0: the endless forest's gift (sim/hunt.js) says so.
 // 3.9.0 솔숲: 2부's forest gift (stages 5 and 9) says its own name, not 1부's winter supply.
 export function cardWaitLine(s) {
+  if(rulesOf(s).hoard) return null;
   const pending=s.perks.pending;
   if(!(pending>0) || s.perks.offer) return null;
   const pickable=s.phase==='wave';
@@ -42,6 +44,7 @@ export function cardWaitLine(s) {
 }
 
 export function stageProgress(s) {
+  if(rulesOf(s).hoard) return (s.wave.latestIndex+1)+' / '+s.wave.total;
   return s.mode==='endless' ? '끝없는 숲 · '+currentEndless(s) :
     s.chapter+'스테이지 · '+(s.wave.latestIndex+1)+'/'+s.wave.total;
 }
@@ -360,6 +363,9 @@ export function makeScreens(overlay, game, api) {
     const opened=performance.now(),back=pausePages.includes(screen);
     const away=action=>()=>{if(!back || performance.now()-opened>=doubleTap) menu({action});};
     open('pause','잠깐 쉬어요');
+    if(hoardOf(state())) {
+      panel.append(goButton(HOARD_TEXT.resume,()=>menu({action:'resume'})),button(HOARD_TEXT.restart,()=>menu({action:'restart'})));focus();return;
+    }
     panel.prepend(art('leaf'));
     const count=(state()?.perks?.owned || []).length;
     const cards=button('내 카드',myCards);
@@ -898,6 +904,20 @@ export function makeScreens(overlay, game, api) {
         focus();
       }:restart),button('제목 화면',()=>menu({action:'title'}),'ag-secondary'));focus();
   }
+  // The one-stage trial (ui/hoard.js): two sentences before it, one card after it, and the same button is always the way on.
+  function startCard() {
+    open('intro',HOARD_TEXT.title);panel.classList.add('ag-hoard-card');
+    const list=el('ol','ag-hoard-rules');
+    for(const rule of HOARD_TEXT.rules) list.append(el('li','',rule));
+    panel.append(list,goButton(HOARD_TEXT.start,startChapter));focus();
+  }
+  function endCard(s) {
+    const card=api.tally.end(s),at=performance.now();
+    open('lost',card.title);panel.classList.add('ag-hoard-card',card.won ? 'won' : 'robbed');
+    if(card.big) {const p=el('p','ag-hoard-big');p.append('무리 ',el('b','',card.big));panel.append(p);}
+    for(const line of card.lines) panel.append(el('p','',line));
+    panel.append(goButton(HOARD_TEXT.again,()=>{if(performance.now()-at>=doubleTap) menu({action:'restart'});}));focus();
+  }
   function share() {
     const r=runRecord(state(),settings.nick);
     menu({action:'share'});
@@ -997,6 +1017,7 @@ export function makeScreens(overlay, game, api) {
   }
   function sync(s,dt=0) {
     if(titleData || paused || !s) return;
+    if(hoardOf(s) && (s.phase==='lost' || s.phase==='chapterClear')) {if(screen!=='lost') endCard(s);return;}
     if (s.run?.starReceipts?.length && (screen==='lost' || screen==='victory')) api.finishStars?.(panel);
     if(celebrationLeft>0 && (s.phase==='chapterClear' || s.suspended?.phase==='chapterClear')) {
       celebrationLeft=Math.max(0,celebrationLeft-dt);
@@ -1007,7 +1028,7 @@ export function makeScreens(overlay, game, api) {
     }
     if(s.phase==='perk' && s.perks.offer) {
       if(screen!=='perk' || offerId!==s.perks.offer.id) perks(s);
-    } else if(s.phase==='chapterIntro') {if(screen!=='intro') briefing(s);}
+    } else if(s.phase==='chapterIntro') {if(screen!=='intro') (hoardOf(s) ? startCard : briefing)(s);}
     else if(s.phase==='lost') {if(screen!=='lost' && screen!=='restartEndless') lost(s);}
     else if(s.phase==='victory') {
       if(screen==='replaceEndless') return;
@@ -1047,7 +1068,7 @@ export function makeScreens(overlay, game, api) {
     }
     // 초소 설명: H, P and Esc all close it; H also opens it from the pause menu.
     if(screen==='towers' && ['Escape','KeyP','KeyH'].includes(e.code)) {e.preventDefault();closeTowers();return;}
-    if(screen==='pause' && e.code==='KeyH') {e.preventDefault();towers('pause');return;}
+    if(screen==='pause' && e.code==='KeyH' && !hoardOf(state())) {e.preventDefault();towers('pause');return;}
     if(e.code==='Escape' || e.code==='KeyP') {
       e.preventDefault();
       if(titleData) {title();return;}

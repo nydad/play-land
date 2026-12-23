@@ -7,7 +7,7 @@ import { createAudio } from './audio/index.js';
 import { practiceSim } from './game/practice.js';
 import { createSaveStore, slotOf, springSlot } from './game/save.js';
 import { DT, ENDLESS } from './data/constants.js';
-import { PLAY_LAND, HUB_URL, registerSiteWorker } from './site.js';
+import { PLAY_LAND, HUB_URL, TRIAL, registerSiteWorker } from './site.js';
 
 function bounded(raw, fallback, min, max) {
   const n = raw == null || raw === '' ? NaN : Number(raw);
@@ -21,17 +21,18 @@ function newRunId() {
 function boot() {
   const params = new URLSearchParams(location.search);
   const botRun = params.has('bot');
-  const disableSaving = botRun || params.has('nosave') || params.has('chapter');
+  const disableSaving = TRIAL || botRun || params.has('nosave') || params.has('chapter');
   const chapter = Math.trunc(bounded(params.get('chapter'), 1, 1, CHAPTERS.length));
   const testSpeed = bounded(params.get('speed'), 1, 0.05, 60);
-  const seed = () => bounded(params.get('seed'), crypto.getRandomValues(new Uint32Array(1))[0], 0, 0xffffffff) >>> 0;
+  // The trial keeps one seed, so a second try meets the same stage.
+  const seed = () => TRIAL ? 1 : bounded(params.get('seed'), crypto.getRandomValues(new Uint32Array(1))[0], 0, 0xffffffff) >>> 0;
   const canvas = document.getElementById('game');
   const cover = document.getElementById('loading');
   const controls = document.getElementById('ui');
   const audio = createAudio();
   const mvp = makeMvpBook();
   let sim = null, view = null, bot = null, settings, paused = false, onTitle = true;
-  let startRequest = 0;
+  let startRequest = 0, tried = false;
   let speed = testSpeed, dockTouched = false, last = performance.now();
   let raf=0, nextDraw=0, lastVsync=last, worstVsync=0, redraw=true, held=false;
   let viewModule, botModule, createView, createBot, warmed=false, entering=false;
@@ -196,9 +197,13 @@ function boot() {
   function fresh(slot, fromChapter) {
     const request=++startRequest, mode = slot === 'endless' ? 'endless' : 'story';
     // holdIntro: a chapter starts when the player confirms its briefing; a bot runs unattended.
-    const options = { seed: seed(), runId: newRunId(), difficulty: 'normal', mode, campaign: slot === 'spring' ? 'spring' : 'winter', manualUpgrade: true, nearTowers: true, autoBuild: false, holdIntro: !botSkill,
+    const options = { seed: seed(), runId: newRunId(), difficulty: 'normal', mode, campaign: TRIAL ? 'hoard' : slot === 'spring' ? 'spring' : 'winter', manualUpgrade: true, nearTowers: true, autoBuild: false, holdIntro: !botSkill,
       practice: params.has('chapter') || botRun || dockTouched || speed !== 1 };
-    return enter(slot === 'story' && fromChapter ? practiceSim(fromChapter, options) : createSim(options),request);
+    const next = !TRIAL && slot === 'story' && fromChapter ? practiceSim(fromChapter, options) : createSim(options);
+    // The trial's rules are read once: every later try starts at once.
+    if (TRIAL && tried) next.cmd({ type: 'skipIntro' });
+    tried = true;
+    return enter(next, request);
   }
   // 3.2.2 관리자 모드 (owner: "admin 모드에 stage를 숫자를 넣어서 그만큼 넘어가는 것도 만들어줘"): a new story run that opens at `stage`
   // on that stage's practice board (the towers, cards and acorns a good run has by then, as ?chapter=N shows), but saved like any run and
@@ -279,7 +284,7 @@ function boot() {
       case 'replayFinale': if (sim?.state.phase === 'victory') view?.replayFinale?.(); break;
       case 'pause': pause(true); break;
       case 'resume': pause(false); break;
-      case 'title': title(); break;
+      case 'title': if (TRIAL) void fresh('story'); else title(); break;
       case 'hub': if (PLAY_LAND) void backToHub(); break;
       // The UI shares in the original click handler to retain transient activation.
     }
@@ -389,7 +394,8 @@ function boot() {
   // Fetch the optional view after the title has had a paint; create the GPU context on entry.
   requestAnimationFrame(()=>setTimeout(()=>loadView().catch(()=>{}),0));
   // 3.8.0: ?campaign=spring starts a 2부 bot run (not saved, as every bot run).
-  if (botRun || params.has('chapter')) void fresh(botRun && params.get('campaign') === 'spring' ? 'spring' : 'story', params.has('chapter') ? chapter : undefined);
+  if (TRIAL) void fresh('story');
+  else if (botRun || params.has('chapter')) void fresh(botRun && params.get('campaign') === 'spring' ? 'spring' : 'story', params.has('chapter') ? chapter : undefined);
   if (!document.hidden) raf=requestAnimationFrame(frame);
 }
 
@@ -407,7 +413,7 @@ window.addEventListener('unhandledrejection', event => crash(event.reason));
 try { boot(); } catch (error) { crash(error); }
 // Installed from the browser ("앱 설치"), the game also starts offline (public/sw.js). Not in the Android
 // app (its files are on the phone) or on http test servers. On the play land site the hub's worker does it.
-if ('serviceWorker' in navigator && !globalThis.Capacitor?.isNativePlatform?.()) {
+if (!TRIAL && 'serviceWorker' in navigator && !globalThis.Capacitor?.isNativePlatform?.()) {
   if (PLAY_LAND) window.addEventListener('load', () => registerSiteWorker());
   else if (location.protocol === 'https:') window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }

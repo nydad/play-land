@@ -131,6 +131,7 @@ export function wayRow(row,chapter,tag=null,strength=chapter,slotOf=null) {
     const kind=el('span','ag-kind');kind.append(animalFace(a));
     const extra=escortOf(row,id), plated=row.plated?.[id] ?? 0, guest=squadOf(row,id);
     if(extra) kind.append(el('small','','+'+extra.count));
+    if(row.counts?.[id]>1) kind.append(el('small','ag-count','×'+row.counts[id]));
     if(guest) kind.append(el('small','ag-visit','×'+guest.count));
     // v3.1.6 갑옷 변종: "갑옷 6" next to the face of a species that brings armoured ones.
     if(plated) {kind.append(el('small','ag-plated',PLATED.prefix+' '+plated));armour+=plated;}

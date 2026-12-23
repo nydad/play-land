@@ -21,11 +21,23 @@ const offlineAssets = {
     },
   },
 };
+// TRIAL=hoard builds the private one-stage trial (src/data/hoard.js): no worker, no manifest, and a page head without the public site's tags.
+const TRIAL = process.env.TRIAL === 'hoard';
+const trialPage = {
+  name: 'acorn-trial-page',
+  transformIndexHtml: {
+    order: 'post',
+    handler: html => html.replace(/^\s*<meta (?:http-equiv="Content-Security-Policy"|property="og:|name="twitter:|name="apple-mobile|name="mobile-web|name="description")[^\n]*\n/gm, '')
+      .replace(/^\s*<link rel="(?:manifest|icon|apple-touch-icon)"[^\n]*\n/gm, '').replace(/^\s*<link rel="preload" as="image"[^\n]*\n/gm, '')
+      .replace('<title>도토리 수비대 2</title>', '<title>도토리 곳간 (시험판)</title>\n    <meta name="claude:search" content="도토리 곳간은 한 판짜리 타워 디펜스 게임이다. 도토리로 초소를 짓고, 다람쥐 대장을 움직여 곳간을 털어 달아나는 동물을 쫓는다. 가을 숲을 위에서 내려다보는 3D 화면이고, 세로로 든 휴대폰에서 손가락 하나로 한다. 한 판은 4분 남짓이고, 빈 곳간에 동물이 들어오면 진다." />'),
+  },
+};
 // PLAY_LAND_SITE=1은 play land 사이트 빌드(../hub/build.mjs)만 켠다(src/site.js).
 export default {
   base: './',
-  plugins: [offlineAssets],
-  define: { __APP_VERSION__: JSON.stringify(pkg.version), __PLAY_LAND__: JSON.stringify(process.env.PLAY_LAND_SITE === '1') },
+  plugins: [TRIAL ? trialPage : offlineAssets],
+  define: { __APP_VERSION__: JSON.stringify(pkg.version), __PLAY_LAND__: JSON.stringify(process.env.PLAY_LAND_SITE === '1'),
+    __TRIAL__: JSON.stringify(TRIAL) },
   build: {
     target: 'es2020',
     rollupOptions: {output: {manualChunks(id) {

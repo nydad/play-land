@@ -4,6 +4,9 @@
 // its own worker (public/sw.js) and has no hub.
 export const PLAY_LAND = typeof __PLAY_LAND__ === 'boolean' && __PLAY_LAND__;
 export const HUB_URL = '../';
+// The private one-stage trial (data/hoard.js): a build of its own (TRIAL=hoard, vite.config.js), or ?trial=hoard on the dev server. It opens straight
+// on the stage, saves nothing and installs no worker; no other build can reach it.
+export const TRIAL = (typeof __TRIAL__ === 'boolean' && __TRIAL__) || (!!import.meta.env?.DEV && new URLSearchParams(location.search).get('trial') === 'hoard');
 
 // On https, and on localhost for the site tests; never inside the Android app (main.js checks that).
 export function registerSiteWorker() {

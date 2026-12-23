@@ -14,6 +14,7 @@ export function startFever(c,duration=FEVER.duration) {
 // The gauge needs FEVER.kills[chapter-1] kills and cannot refill while fever runs.
 // share: what the kill counts for (3.5.0 a 지렁이's piece: its share of the worm, economy.deaths).
 export function killFever(c,share=1) {
+  if (c.rules?.fever===false) return;
   c.feverGrace=FEVER.grace;
   const fever=c.s.fever;
   if (fever.t) return;
@@ -30,7 +31,7 @@ export function tickFever(c) {
 
 // Stars multiply damage, so only towers that deal damage can carry one.
 export function canStar(c,tower,base) {
-  return tower.stars<LUCK.maxStars && base.rate>0 && base.dmg>0;
+  return c.rules?.lucky!==false && tower.stars<LUCK.maxStars && base.rate>0 && base.dmg>0;
 }
 export function giveStar(c,tower) {
   if (tower.stars>=LUCK.maxStars) return;

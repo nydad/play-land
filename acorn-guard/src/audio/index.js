@@ -1,7 +1,7 @@
 import { clamp, createBeam, createSynth } from './synth.js';
 import { effects } from './effects.js';
 import { createScore } from './music.js';
-import { campaignOf, rulesOf } from '../data/campaigns.js';
+import { barnDanger, campaignOf, rulesOf } from '../data/campaigns.js';
 import { feverCues, jackpotCue, multiShows } from '../view/reward-cues.js';
 import { ENDLESS_MAP } from '../data/endless-forest.js';
 import { builtZoneAt } from '../data/forest-year.js';
@@ -110,7 +110,7 @@ const SWARM_SOUNDS = ['hit','armor','crit','rustle'];
 
 function musicMode(state) {
   // 3.8.0: the campaign's last stage (rulesOf: 1부 20, 2부 16; a 2부 clear that waits is not a finale).
-  if (state.phase === 'victory' || (state.chapter === rulesOf(state).final && state.phase === 'chapterClear')) return 'finale';
+  if (state.phase === 'victory' || (state.chapter === rulesOf(state).final && state.phase === 'chapterClear' && !rulesOf(state).hoard)) return 'finale';
   if (REST.has(state.phase)) return 'calm';
   if (state.bosses?.length) return 'boss';
   return state.phase === 'wave' || state.wave?.running?.length ? 'wave' : 'calm';
@@ -399,7 +399,7 @@ export function createAudio() {
           break;
         case 'knock': swarmSound('rustle', e, 0); break;
         // 3.6.0 a toad the leader caught sounds its catch (toadCatch), not a fall.
-        case 'kill': if (!e.caught) defeat(e, ending, state.stats?.combo ?? 0); break;
+        case 'kill': if (!e.caught) defeat(e, ending, state.stats?.combo ?? 0); if (e.sack > 0) play('goldDrop', e, 5); break;
         case 'toadCatch': play('toadCatch', e, 6, e.king ? 1 : 0); break;
         case 'eventStart': play('squirrel', e, 3); break;
         // 3.6.0 a mega jackpot always chimes (reward-cues.js jackpotCue).
@@ -419,7 +419,8 @@ export function createAudio() {
         // 3.6.0 the common pops are quieter: the chime goes with the ×N pill (reward-cues.js multiShows), not with every sweep of four.
         case 'multiKill': if (multiShows(state, e.count)) play('multiKill', e, 4); break;
         case 'transform': play('transform', e, 3); break;
-        case 'leak': play('leak', null, 6); break;
+        case 'leak': play(e.thief && e.bite < 20 ? 'steal' : 'leak', null, 6); break;
+        case 'thiefHome': play('steal', e, 4); break;
         case 'rush': play('rush', state.enemies?.find(enemy => enemy.id === e.id), 3); break;
         case 'honey': play('honey', e, 5); break;
         case 'rally': play('rally', null, 5); break;
@@ -530,7 +531,7 @@ export function createAudio() {
       if (!crate.landed) airborne.add(crate.id);
       else if (airborne.delete(crate.id)) play('land', crate, 3);
     }
-    const hp = state.barn?.hp;
+    const hp = !rulesOf(state).hoard ? state.barn?.hp : barnDanger(state) ? 1 : 100;
     if (hp > 0 && hp < 30 && !REST.has(state.phase)) {
       if (state.t >= nextAlarm) alarm(state);
     } else if (hp >= 30) nextAlarm = -Infinity;

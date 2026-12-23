@@ -1726,3 +1726,21 @@ html, body {
 .ag-notch.ag-break {width:2px; margin-left:-1px; background:#f4e8c8; opacity:1; box-shadow:0 0 0 1px rgba(58,36,20,.55);}
 .ag-notch.ag-break::before {content:''; position:absolute; top:-4px; left:-2px; width:6px; height:4px; background:#f4e8c8;
   clip-path:polygon(0 0,100% 0,62% 100%,50% 45%,38% 100%);}
+
+/* The one-stage trial (ui/hoard.js): one number, and nothing that cheers for nothing. */
+.ag-hoard :is(.ag-streak,.ag-level,.ag-guide-btn,.ag-card-wait,.ag-gold-edge,.ag-gold-flash,.ag-hp-line,.ag-tag-band,.ag-build-ribbon,.ag-need,.ag-lanes,.ag-forecast-threats) {display:none!important;}
+#ui.ag-hoard {--streak-width:52px;}
+#ui.ag-hoard .ag-wallet {height:46px;min-height:46px;font-size:clamp(28px,8.4vw,36px);padding:0 12px 2px 5px;border-radius:16px;}
+#ui.ag-hoard .ag-wallet .ag-icon {width:34px;height:34px;}
+#ui.ag-hoard .ag-wallet.long {font-size:23px;}
+#ui.ag-hoard .ag-wallet.low {background:#d8432e;color:#fff6df;}
+/* A tower's sheet: its name, what it is good against, what the next level brings, and the price. */
+.ag-hoard .ag-tower-summary :is(.ag-upgrade small,.ag-upgrade .ag-meter,.ag-tower-stats > :not(.ag-roles)) {display:none!important;}
+.ag-hoard .ag-kind .ag-count {margin-left:-1px;font-size:.82em;}
+.ag-hoard .ag-card-damage {white-space:nowrap;}
+.ag-hoard .ag-card-damage.ag-low {color:#c0311d;}
+.ag-panel.ag-hoard-card {max-width:320px;text-align:center;}
+.ag-hoard-rules {margin:4px 0 14px;padding:0;list-style:none;text-align:left;display:grid;gap:10px;font-size:17px;line-height:1.45;word-break:keep-all;}
+.ag-hoard-card p {margin:4px 0;word-break:keep-all;}
+.ag-hoard-big b {font-size:46px;line-height:1.05;}
+.ag-hoard-card .ag-primary {margin-top:14px;min-height:56px;font-size:22px;}

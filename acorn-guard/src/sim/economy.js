@@ -5,7 +5,7 @@ import { LATE, isLate } from '../data/late.js';
 import { ENDLESS_PAY } from '../data/endless-pay.js';
 import { omenFx } from './omen.js';
 import { newId, earnMoney, bump, random, dist2, walkable, dec } from './world.js';
-import { removeEnemy, spawn, queueReinforcements, waveHp, waveAdapt, endlessPay } from './enemies.js';
+import { removeEnemy, spawn, turnHome, queueReinforcements, waveHp, waveAdapt, endlessPay } from './enemies.js';
 import { payload, areaHit, poison, charge } from './combat.js';
 import { stat } from './perks.js';
 import { reconcilePrices, towerMemory } from './towers.js';
@@ -29,6 +29,7 @@ export function drop(c,x,z,amount,goldChance,loot=false,lucky=false,height=0.25)
   c.emit('coinSpawn',{ids,x,z,value}); return value;
 }
 export function clearBonus(c,index) {
+  if (c.rules?.waveBonus===false) return 0;
   return Math.floor((COIN.waveBase+COIN.waveStep*Math.min(index,ENDLESS.maxRewardIndex))*stat(c,'eco','waveBonus',1)+1e-9);
 }
 const multiKillTicks=Math.round(WAVE.multiKillTime/DT);
@@ -48,6 +49,7 @@ function recordKills(c,count,x,z) {
 }
 // Ordinary kill proceeds, before luck and fever. Also used to budget practice purchases.
 export function baseBounty(c,type,wave,elite,coinValue,tier=tierOf(type,strengthOf(c.s))) {
+  if (c.rules?.hoard) return c.rules.hoard.coins[type] ?? 0;
   const a=ENEMIES[type], stage=c.s.chapter;
   // 3.1.8 굶주림 and 풍년: the stage's omen pays its animals' kills more (a leader's bounty stays what it was). 3.2.0: the rule of the animal's wave.
   // 3.2.5 the endless forest holds the linear rise where it starts and pays for the forest's growth instead (the last term).
@@ -97,7 +99,7 @@ export function deaths(c) {
     const total=exact*waveMul*(s.fever.t?FEVER.coins:1)*(tier==='mega'?LUCK.megaCoins:tier==='gold'?LUCK.goldCoins:1)+(carry[e.type]??0);
     const amount=Math.floor(total+1e-9);
     carry[e.type]=Math.min(1-1e-9,Math.max(0,total-amount));
-    const value=drop(c,e.x,e.z,amount,0,false,!!tier)+drop(c,e.x,e.z,Math.floor(e.pouch*COIN.recovery),0,true);
+    const value=drop(c,e.x,e.z,amount,0,false,!!tier)+drop(c,e.x,e.z,c.rules?.hoard ? e.pouch : Math.floor(e.pouch*COIN.recovery),0,true);
     bump(s.stats,'kills'); bump(s.stats.chapterStats,'kills'); s.hero.xp+=a.xp*piece;
     const t=c.towerById.get(m.lastTower);
     if (t) {
@@ -107,14 +109,15 @@ export function deaths(c) {
       // 3.1.5: an awakened burst or prism tower's kill has its own follow-up (sim/awaken.js).
       if (memory.base.ability!==null && memory.base.ability.kill && !m.twin) onKill(c,t,memory,memory.base.ability,e,m);
     }
-    c.emit('kill',{id:e.id,enemy:e.type,x:e.x,y:e.y,z:e.z,elite:e.elite,boss:e.boss,value,by:m.lastBy,towerId:t?.id??null});
+    c.emit('kill',{id:e.id,enemy:e.type,x:e.x,y:e.y,z:e.z,elite:e.elite,boss:e.boss,value,by:m.lastBy,towerId:t?.id??null,...(e.home && {sack:e.pouch})});
     if (tier) c.emit('jackpot',{x:e.x,z:e.z,amount,tier});
     if (e.type==='toad') c.emit('jackpot',{x:e.x,z:e.z,amount,tier:'toad'});
     killFever(c,piece);
     count++; x+=e.x; z+=e.z;
     if (TRANSFORMS[e.type]) {
-      spawn(c,TRANSFORMS[e.type],e.pathId,e.wave,false,e.d,m.lateral,'transform',e.id);
-      queueReinforcements(c,e.wave,TRANSFORMS[e.type],e.pathId,a.ability.children-1,'transform');
+      const inward=m.route.back ?? e.pathId;
+      spawn(c,TRANSFORMS[e.type],inward,e.wave,false,inward===e.pathId ? e.d : m.route.length-e.d,m.lateral,'transform',e.id);
+      queueReinforcements(c,e.wave,TRANSFORMS[e.type],inward,a.ability.children-1,'transform');
     }
     // v3.1.8 정예 특성 분열: the elite's litter runs on from where it fell. 현상수배: a wanted elite felled before its escape distance pays out.
     if (m.affix==='split') splitUp(c,e,m);
@@ -204,11 +207,30 @@ function wantedPayout(c,e) {
 // 3.6.0 (the measurement: a leaking bear ended an endless run outright, however full the barn): in the endless forest the bear that reaches the
 // barn bites ENDLESS_PAY.bearBite and the run goes on unless that empties the barn. The story keeps its rule: the bear reaches the barn, the stage is lost.
 const endlessBear=(s,e)=>e.type==='bear' && s.mode==='endless';
+// The trial's door (c.rules.hoard): what an animal takes comes out of the purse itself, and it turns round with it. An empty barn at a new arrival is the loss.
+function robbed(c,e) {
+  const s=c.s, m=c.mob.get(e), home=m.route.back;
+  if (home!==undefined) {
+    removeEnemy(c,e); bump(s.stats,'stolen',e.pouch); bump(s.stats.chapterStats,'leaks');
+    c.emit('thiefHome',{id:e.id,enemy:e.type,x:e.x,z:e.z,value:e.pouch,boss:e.boss});
+    return true;
+  }
+  if (e.decoy) { removeEnemy(c,e); c.emit('decoyGone',{id:e.id,x:e.x,z:e.z}); return true; }
+  const want=Math.max(1,Math.round((c.data.CHAPTERS[s.chapter-1].barnBites?.[e.type] ?? ENEMIES[e.type].bite)*(e.elite?WAVE.eliteBite:1)));
+  const bite=Math.min(s.money,want);
+  bump(s.stats,'leaks');
+  if (!bite) { s.barn.hp=0; c.emit('barnEmpty',{id:e.id,enemy:e.type}); return false; }
+  s.money-=bite; e.pouch+=bite; s.barn.hitT=0;
+  turnHome(c,e,m);
+  c.emit('leak',{id:e.id,enemy:e.type,bite,hp:s.money,thief:true});
+  return false;
+}
 export function leaks(c) {
   const s=c.s;
   let fatalBoss=null,keep=0;
   for (const e of s.enemies) {
     if (e.hp<=0) continue;
+    if (c.rules?.hoard && s.barn.hp>0 && e.d>=c.mob.get(e).route.length) { if (!robbed(c,e)) s.enemies[keep++]=e; continue; }
     // 3.6.0 a slick golden toad's walk ends where it turns home (sim/enemies.js spawn, m.home), before the trunk to the barn.
     if (!fatalBoss && (s.barn.hp>0 || e.type==='bear') && e.d>=(e.slick ? c.mob.get(e).home : c.paths.get(e.pathId).length)) {
       removeEnemy(c,e);

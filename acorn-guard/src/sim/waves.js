@@ -6,7 +6,7 @@ import { DT, ENDLESS, WAVE, COIN, PERK_RULE, DIFFICULTY } from '../data/constant
 import { endlessStage } from '../data/late.js';
 import { SWARM_KIN } from '../data/omens.js';
 import { omenFx, countdownBefore, breatherBefore } from './omen.js';
-import { spawn, releaseReinforcements, waveHp, enemyHp } from './enemies.js';
+import { spawn, releaseReinforcements, waveHp, enemyHp, turnHome } from './enemies.js';
 import { clearBonus, vacuum } from './economy.js';
 import { MAX_COUNTER, addMoney, earnMoney, dec, random, clone, startPoint } from './world.js';
 import { auras, towerMemory } from './towers.js';
@@ -248,6 +248,7 @@ export function preview(c) {
       paths.set(g.path,row); w.preview.push(row);
     }
     if (!row.enemies.includes(g.enemy)) row.enemies.push(g.enemy);
+    if (c.rules?.hoard) (row.counts??={})[g.enemy]=(row.counts[g.enemy]??0)+g.count;
     // 3.3.0 손님: the squad's species and how many of them come down this road, set only on the road that has them. 3.5.0 오소리: and where a
     // badger squad will dig (guests.digSpot {d,x,z}, on the board of the wave: the 삽 pin of the field, the minimap and the forecast).
     if (g.visitor) (row.squads??=[]).push({enemy:g.enemy,count:g.count,...(g.enemy==='badger' && {dig:digSpot(boardAt(c,forestWave(w.next)),g.path)})});
@@ -357,6 +358,9 @@ export function chapter(c,initial,nextMod,nextChampions) {
 }
 export function finishIntro(c) {
   const s=c.s;
+  // The trial opens on a theft: one animal is already running from the barn with a sack (data/hoard.js first).
+  const first=c.rules?.hoard?.first;
+  if (first && s.wave.latestIndex===0) { const e=spawn(c,first.enemy,first.path,s.wave.latest,false,0,0,'scheduled',null,first.hp); e.pouch=first.sack; turnHome(c,e); c.emit('leak',{id:e.id,enemy:e.type,bite:first.sack,hp:s.money,thief:true,opening:true}); }
   if (s.wave.latestIndex>=0) c.phase(s.wave.running.length?'wave':'countdown');
   else {
     const duration=s.mode==='endless'?ENDLESS.buildTime:(c.data.CHAPTERS[s.chapter-1].buildTime??WAVE.build);
@@ -626,7 +630,7 @@ export function complete(c) {
   // 3.8.0: the last stage this version contains, short of the campaign's last: the run waits for the next update (s.run.waitFor, runOver).
   if (c.rules.built<c.rules.final && s.chapter===c.rules.built) s.run.waitFor=s.chapter+1;
   c.phase('chapterClear'); callState(c);
-  if (s.chapter<c.data.CHAPTERS.length) {
+  if (s.chapter<c.data.CHAPTERS.length || c.rules.hoard) {
     // 3.2.0: the hero's look at the stage's opening (its checkpoint's level) and now, so the result screen can say what the stage gave.
     const opened=c.cp.chapter?.chapter===s.chapter ? stageFor(c.cp.chapter.hero.level) : s.hero.stage??0;
     c.emit('chapterClear',{chapter:s.chapter,time,stats:clone(s.stats.chapterStats),vacuumed,hero:{from:opened,to:s.hero.stage??0}});
@@ -635,7 +639,7 @@ export function complete(c) {
 }
 export function finishVictory(c) {
   const s=c.s;
-  if (s.phase==='chapterClear' && s.chapter===c.rules.final && !s.perks.pending) {
+  if (s.phase==='chapterClear' && s.chapter===c.rules.final && !s.perks.pending && !c.rules.hoard) {
     c.phase('victory'); c.emit('victory',{stats:clone(s.stats)});
   }
 }

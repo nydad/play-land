@@ -16,9 +16,10 @@ import { ZONE } from '../data/zones.js';
 import { GEAR, gearAt } from '../data/gear.js';
 import { resinAt, resinOn, resinHere } from './zones.js';
 
+export const skillFrom=(c,id)=>c.rules?.skills?.[id] ?? SKILL_CHAPTER[id];
 export function charge(c,amount) {
   const h=c.s.hero;
-  if (c.s.chapter<SKILL_CHAPTER.ult || h.casting) return;
+  if (c.s.chapter<skillFrom(c,'ult') || h.casting) return;
   h.ult=Math.min(1,h.ult+amount);
   if (h.ult===1 && !h.ultReady) { h.ultReady=true; c.emit('ultReady',{}); }
 }
@@ -26,7 +27,10 @@ export function charge(c,amount) {
 // 3.5.0 오소리: a digging badger is aimed at by its tunnel's head (`dig` of the way from where it stands to the barn), so a tower that reaches its 삽
 // spot turns to it as the tunnel nears the barn (balance: on the plain 'first' order the towers kept shooting the wave walking past it, and two
 // badgers in three broke out in front of a stage 16 board that covered every spot).
+// The trial (c.rules.hoard): a thief on its way home (e.home) comes after every animal still on its way in; the hero looks at thieves first (act).
 const left=(c,e)=>(c.paths.get(e.pathId).length-e.d)*(e.digging ? 1-e.dig : 1);
+const after=e=>e.home ? 1e6 : 0;
+const fleeing=e=>e.home;
 function targetScore(c,source,e,mode,air,min,secondary) {
   // A 그림자 body that is blurred (e.blur, v3.1.6) cannot be aimed at, like a buried mole; pulses and area damage still reach it.
   if (e.hp<=0 || (!air && e.flying) || (!secondary && ((e.hidden && !e.revealed) || e.blur))) return null;
@@ -37,8 +41,8 @@ function targetScore(c,source,e,mode,air,min,secondary) {
     if (min && d2<Math.max(0,min-e.size)**2) return null;
     if (mode==='close') return d2;
   }
-  if (mode==='strong') return -e.maxHp;
-  return mode==='last' ? -left(c,e) : left(c,e);
+  if (mode==='strong') return after(e)-e.maxHp;
+  return after(e)+(mode==='last' ? -left(c,e) : left(c,e));
 }
 export function select(c,source,r,mode,air,min=0,eligible=null,exclude=null,secondary=false) {
   let best=null, bestScore=Number.MAX_VALUE;
@@ -165,6 +169,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   // v2.1 black tier: the first hit on a shielded animal does nothing but break the shield.
   if (e.shield) { e.shield=false; e.hitT=0; c.emit('shieldBreak',{id:e.id,x:e.x,z:e.z,...p.contact}); return; }
   const m=c.mob.get(e), table=DAMAGE[p.dtype];
+  if (e.home && p.by==='hero') scale*=c.rules.hoard.heroHome;
   // 4.0.0 풍차 언덕 (sim/enemies.js): a leaf trap's pop flips a 거북 and a log flips one in its shell; a log or the ult fells a 큰뿔 사슴 in its charge's
   // warning or run. Before the hit, so the hit that does it lands at the new take (guardOf).
   if (e.type==='turtle' && (p.dtype==='spring' || (p.by==='log' && m.shell>0))) flipTurtle(c,e,m);
@@ -568,7 +573,7 @@ export function act(c) {
   const h=c.s.hero;
   c.heroCooldown-=DT;
   if (c.heroCooldown<=1e-9) {
-    const e=select(c,h,HERO.range,'first',true);
+    const e=(c.rules?.hoard ? select(c,h,HERO.range,'close',true,0,fleeing) : null) ?? select(c,h,HERO.range,'first',true);
     if (e) {
       const stage=h.stage??0, p=heroPayload(c);
       p.dmg*=BOOMERANG.dmg[Math.min(stage,BOOMERANG.dmg.length-1)];
@@ -750,7 +755,7 @@ export function traps(c) {
     let front=null, ahead=0;
     for (const e of c.grid.near(q.x,q.z,TRAP.trigger,c.area)) {
       if (e.hp<=0 || e.flying || e.airborne) continue;
-      const way=left(c,e);
+      const way=after(e)+left(c,e);
       if (!front || way<ahead || (way===ahead && e.id<front.id)) { front=e; ahead=way; }
     }
     if (!front) { list[keep++]=q; continue; }
@@ -984,6 +989,7 @@ function logRoad(c,id) {
 // A body on a shared stretch has the same distance left on either road.
 function onRoad(e,way,{route,shared}) {
   if (e.pathId===route.id) return e.d;
+  if (route.back===e.pathId || (route.back===undefined && e.pathId===route.id+'~')) return route.length-e.d;
   return way<=(shared[e.pathId]??-Infinity)+1e-9 ? route.length-way : null;
 }
 // The aim the HUD shows (the button's 'in reach' look) and the bots read: refreshed ten times a second while the gauge is full in a wave or a
@@ -992,7 +998,7 @@ function onRoad(e,way,{route,shared}) {
 export function previewLog(c) {
   const {hero:h,phase,chapter}=c.s;
   // (none while the throw is in the air or the last log still rolls: a press would be refused 'busy', startUlt)
-  if (chapter<SKILL_CHAPTER.ult || !h.ultReady || (phase!=='wave' && phase!=='countdown') || h.casting>0 || c.s.logs.length) {
+  if (chapter<skillFrom(c,'ult') || !h.ultReady || (phase!=='wave' && phase!=='countdown') || h.casting>0 || c.s.logs.length) {
     h.logPreview=null; c.logAim=null; return;
   }
   const aim=c.logAim;

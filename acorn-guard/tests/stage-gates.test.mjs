@@ -44,13 +44,7 @@ export const ALLOWED = [
   // SKILL_CHAPTER: stage (restore ult)
   ['src/sim/checkpoint.js', 'const ult=s.chapter>=SKILL_CHAPTER.ult ? cp.hero.ult : 0;'],
   // SKILL_CHAPTER: stage
-  ['src/sim/combat.js', 'if (c.s.chapter<SKILL_CHAPTER.ult || h.casting) return;'],
-  // SKILL_CHAPTER: stage
-  ['src/sim/combat.js', 'if (chapter<SKILL_CHAPTER.ult || !h.ultReady || (phase!==\'wave\' && phase!==\'countdown\') || h.casting>0 || c.s.logs.length) {'],
-  // SKILL_CHAPTER: stage
   ['src/sim/combat.js', 'if (c.s.chapter<SKILL_CHAPTER.rally || h.rallyCd>1e-9 || h.rallyT>0 || c.s.phase!==\'wave\' || c.tick%10!==0) return;'],
-  // SKILL_CHAPTER: stage (skillLocked)
-  ['src/sim/index.js', 'if (Object.hasOwn(SKILL_CHAPTER,cmd.type) && c.s.chapter<SKILL_CHAPTER[cmd.type]) return \'skillLocked\';'],
   // SKILL_CHAPTER: stage
   ['src/sim/luck.js', 'export const slotSymbols=c=>SLOT.symbols.filter(key=>key===\'ult\' ? c.s.chapter>=SKILL_CHAPTER.ult : !(key in SLOT.cap) || buffRoom(c,key)>0);'],
   // SLOT.storyFrom: stage

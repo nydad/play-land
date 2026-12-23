@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { YEAR_TEXT, yearsKept } from '../data/forest-year.js';
+import { rulesOf } from '../data/campaigns.js';
 
 // 3.7.0 숲의 한 해: from the first 숲지기 festival (endless wave 145) a plank on the barn's mushroom roof, on the south slope the default camera sees,
 // says how many years the forest has been kept: '숲지기 1년', from k265 '숲지기 2년'. It reads the wave being played (s.endless.current), so a load
@@ -19,6 +20,8 @@ export class BarnSign {
     this.mesh = null;
   }
   update(s) {
+    // The trial's barn wears its stock.
+    if (rulesOf(s).hoard) { this.stock(s); return; }
     const n = s.mode === 'endless' ? yearsKept(s.endless?.current) : 0;
     if (n === this.n) return;
     this.n = n;
@@ -31,6 +34,13 @@ export class BarnSign {
     this.paint(text);
     // A first paint before the face has loaded falls back to a system font: paint again once it has.
     globalThis.document?.fonts?.load?.('48px ' + FACE, text).then(() => { if (this.n === n) this.paint(text); }, () => {});
+  }
+  stock(s) {
+    const n = Math.floor(s.money);
+    if (n === this.n) return;
+    this.n = n;
+    if (!this.mesh) { this.make(); if (!this.mesh) return; this.mesh.visible = true; this.mesh.position.set(s.barn.x, SIGN.y, s.barn.z + SIGN.z); }
+    this.paint(String(n));
   }
   make() {
     const canvas = this.makeCanvas();

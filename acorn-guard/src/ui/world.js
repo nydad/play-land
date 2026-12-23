@@ -12,7 +12,7 @@ import { makePan } from './pan.js';
 import { DisableBook, leaderLook, lookOf } from '../view/disable-looks.js';
 import { AWAKEN_AT, AWAKEN_NAME, awakenTier } from '../data/abilities.js';
 import { ENDLESS_MAP, FOREST, plotFrom } from '../data/endless-forest.js';
-import { restingSites, rulesOf } from '../data/campaigns.js';
+import { barnDanger, restingSites, rulesOf } from '../data/campaigns.js';
 import { slotOnStage } from '../data/spring/layout.js';
 import { ENEMIES } from '../data/enemies.js';
 import { EVENT } from '../data/events.js';
@@ -203,6 +203,7 @@ export function makeMap(canvas, book=new DisableBook()) {
       for(const e of s.enemies) if(!e.boss) {ctx.moveTo(e.x+1.17,e.z);ctx.arc(e.x,e.z,1.17,0,Math.PI*2);}
       ctx.fillStyle='#df5840'; ctx.fill();
       for(const e of s.enemies) if(e.boss) point(e.x,e.z,3.6,'#b72138','#ffdb72');
+      for(const e of s.enemies) if(e.home && e.pouch>0) point(e.x,e.z,e.pouch>=30 ? 3.4 : 2.6,'#ffd24a','#3a291f');
     }
     // 3.0.9: a crate pings (an expanding gold ring around a gold diamond) for as long as it lies there.
     for(const c of s.crates) {
@@ -247,7 +248,7 @@ const FIELD_R=4.5;
 // clearing opens (sim.forestK, the wave the board shows), so the fourteen sites beyond the forest's edge do not crowd it all run long.
 const SITE_FROM=new Map(ENDLESS_MAP.plots.map(p=>[p.id,plotFrom(p)]));
 function planned(s,sim,p) {
-  if(p.open) return false;
+  if(p.open || rulesOf(s).hoard) return false;
   if(s.mode!=='endless') return true;
   const from=SITE_FROM.get(p.id), k=sim?.forestK;
   return from!=null && k!=null && from-k<=FOREST.warnAhead;
@@ -265,6 +266,8 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
   const tags=[], pins=[], alerts=[], near=[], targets=[], towerMap=new Map(), fields=[], fieldTags=[], leaderTargets=[], digs=[];
   for(let i=0;i<LEADER_PINS;i++) leaderTargets.push({obj:null,art:'',y:1.5,leader:true,frac:1,color:''});
   // 3.8.0 봄숲 아기 다람쥐: a waiting squirrel off the screen has a leader's pointer with its face, the ring its time left.
+  // The trial's thieves off the screen: the three biggest hauls, the ring the way home they have left.
+  const thiefTargets=[0,1,2].map(()=>({obj:null,art:'',y:1.2,leader:true,frac:1,color:'#e8a51f'}));
   const squirrelTarget={obj:null,art:'squirrel',y:0.6,leader:true,frac:1,color:'#d98d55'};
   // The HUD controls edge arrows keep clear of, and the edge spots taken this frame.
   const keepOut=[], taken=[], spot={x:0,y:0}, box={x0:0,x1:0,y0:0,y1:0}, leaderBox={x0:0,x1:0,y0:0,y1:0}, pinSpots=[];
@@ -370,6 +373,8 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
       const field=p.open && p.high && !p.towerId && distance<=FIELD_R**2 && s.hero.padPlotId!==p.id;
       if(field || planned(s,sim,p)) fields.push(p);
       if(!p.open || (!suggested && (overview ? s.hero.padPlotId!==p.id : distance>196))) continue;
+      // The trial's sites are bare rings; a tower says its price only up close.
+      if(rulesOf(s).hoard && (!p.towerId || distance>16)) continue;
       const t=towerMap.get(p.towerId);
       const info=t ? sim.towerTag(t.id) : null;
       const n=tagAt(near.length);
@@ -379,12 +384,12 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
       // Up close show the next purchase. A distant mark shows the paid star count.
       // 3.1.5: the star that awakens the tower says so, and an awakened tower wears 각성 beside its stars.
       if(info?.level===5 && info.starCost!=null) tag=close?'별 강화 ★'+(info.starLevel+1)+awakenNext(info.starLevel+1)+' · '+info.starDue:'★'+info.starLevel+awakenNow(info.starLevel);
-      else if(info?.level===5) tag='최고 단계';
+      else if(info && (info.level===5 || (rulesOf(s).hoard && !info.nextCost))) tag='최고 단계';
       else if(info?.branchPending) tag='갈래 선택';
       else if(info) {
         // "강화 240 · 1분 예상 피해 +56%" up close, "강화 240 · +56%" from afar (§20.12).
         const pct=Math.round((info.next?.dpsGain??0)*100);
-        tag='강화 '+Math.max(0,info.nextCost-info.paid)+(pct>0?(close?' · 1분 예상 피해 +':' · +')+pct+'%':'');
+        tag='강화 '+Math.max(0,info.nextCost-info.paid)+(pct>0 && !rulesOf(s).hoard?(close?' · 1분 예상 피해 +':' · +')+pct+'%':'');
       }
       label(n.children[1],tag);
       visible(n.children[1],!field || info?.level===5);
@@ -413,7 +418,14 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
     if(s.event && !overview) { squirrelTarget.obj=s.event; squirrelTarget.frac=s.event.until/EVENT.squirrel.stay; targets.push(squirrelTarget); }
     // 3.0.9: a crate lies on the field with its time in a bubble; off the screen its pin points the way (pulsing gold).
     for(const c of s.crates) targets.push({obj:c,art:'crate',y:c.landed ? 2.6 : 1,near:c.landed,late:c.ttl<6,caption:'보급 '+Math.max(1,Math.ceil(c.ttl-1e-9))+'초'});
-    if(s.barn.hp<30) targets.push({obj:s.barn,art:'barn',y:1});
+    if(rulesOf(s).hoard && !overview) {
+      const thieves=s.enemies.filter(e=>e.home && !e.boss && e.hp>0 && e.pouch>=10).sort((a,b)=>b.pouch-a.pouch || a.d-b.d);
+      for(let i=0;i<Math.min(thiefTargets.length,thieves.length);i++) {
+        const e=thieves[i],t=thiefTargets[i];
+        t.obj=e;t.art=e.type;t.frac=Math.max(0,1-e.d/rulesOf(s).hoard.road);targets.push(t);
+      }
+    }
+    if(barnDanger(s)) targets.push({obj:s.barn,art:'barn',y:1});
     // 3.5.0 오소리: the 삽 bubble over each dig spot on the screen (where it will dig, or the seconds until it breaks out), a pin pointing the way
     // when it is off the screen.
     const dug=digPins(s,routesFor(sim?.map ?? MAP),digs);

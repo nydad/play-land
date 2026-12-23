@@ -142,6 +142,67 @@
   justify-items: end;
   padding: 0 5% 5% 0;
 }
+/* 이번 주에 오른 과목. 아이 곁에서 떠올랐다가 사라진다. */
+.fl-rise {
+  position: absolute;
+  z-index: 3;
+  right: 12px;
+  bottom: 12px;
+  pointer-events: none;
+  display: grid;
+  gap: 5px;
+  justify-items: end;
+}
+.fl-rise p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 3px 12px 5px 7px;
+  font: 700 15px/1.3 Gal, monospace;
+  color: #17443f;
+  background: #e9fbe9;
+  border: 3px solid #1f7a68;
+  border-radius: 9px;
+  box-shadow: 0 4px 0 #1a183099;
+  animation: fl-gain 2.3s both;
+}
+.fl-rise p + p {
+  animation-delay: 0.16s;
+}
+.fl-rise s {
+  font-size: 14px;
+  font-weight: 400;
+  color: #3f655c;
+  text-decoration: none;
+}
+.fl-rise s:after {
+  content: ' →';
+}
+.fl-rise b {
+  font-size: 23px;
+  line-height: 1.1;
+  color: #0f6b58;
+}
+@keyframes fl-gain {
+  0% {
+    opacity: 0;
+    transform: translateY(34px) scale(0.8);
+  }
+  14% {
+    opacity: 1;
+    transform: translateY(-5px) scale(1.08);
+  }
+  22%,
+  82% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-22px);
+  }
+}
 /* 멈추지 않고 떴다 사라지는 종이 */
 /* 점수를 받아 든 얼굴은 그림의 가운데에 선다. 표정이 있는 종이는 왼쪽에 붙여 얼굴을 비운다. */
 #book .fl-slip.face {
@@ -263,8 +324,31 @@
   grid-template-columns: minmax(0, 1fr);
   align-content: end;
 }
+/* 글을 누르면 넘어간다는 표시 */
+#book[data-view='flow'] #caption {
+  cursor: pointer;
+}
 #book[data-view='flow'] #caption:after {
-  display: none;
+  content: '';
+  display: block;
+  position: absolute;
+  right: 8px;
+  bottom: 7px;
+  width: 13px;
+  height: 11px;
+  border: 0;
+  background: #ffce72;
+  clip-path: polygon(0 0, 50% 50%, 50% 0, 100% 50%, 50% 100%, 50% 50%, 0 100%);
+  opacity: 0.75;
+  animation: fl-nudge 1.5s ease-in-out infinite;
+}
+.held #caption:after {
+  animation-play-state: paused;
+}
+@keyframes fl-nudge {
+  50% {
+    transform: translateX(3px);
+  }
 }
 #book[data-view='flow'] #stage {
   cursor: pointer;
@@ -884,10 +968,6 @@
   #book .fl-hand {
     min-height: 44px;
   }
-  /* 일이 벌어지면 길 그림을 접어 보기를 끌어 올린다. */
-  #book[data-view='story'] #road {
-    display: none;
-  }
   .fl-two .fl-chat,
   .fl-two .fl-bill,
   .fl-two .fl-letter,
@@ -900,10 +980,6 @@
   }
   .fl-week small {
     display: none;
-  }
-  /* 지금 줄 셋에 지난 줄 둘까지 들어가는 높이 */
-  #book[data-view='flow'] #caption {
-    height: 148px;
   }
   .fl-gear {
     margin-bottom: 3px;
@@ -920,7 +996,7 @@
   }
   #book[data-view='flow']:has(.fl-pass.over) #caption {
     height: auto;
-    min-height: calc(148px + var(--tall, 64px) - 54px);
+    min-height: calc(var(--cap) + var(--tall, 64px) - 42px);
   }
   .fl-lines .now {
     font-size: 16px;
@@ -960,6 +1036,7 @@
   .fl-result,
   .fl-alarm,
   .fl-grew,
+  .fl-rise p,
   .fl-year,
   .fl-lines .now,
   .fl-chat p,
@@ -976,5 +1053,262 @@
     to {
       opacity: 1;
     }
+  }
+}
+
+/* 흐르는 화면은 그림이 주인공이다.
+   넓은 화면에서는 글과 네 버튼을 나란히 놓고 냉장고를 납작하게 눌러, 남는 높이를 모두 그림에 준다. */
+@media (min-width: 811px) {
+  #book[data-view='flow'] #left {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 238px;
+    column-gap: 14px;
+  }
+  #book[data-view='flow'] #left > .frame,
+  #book[data-view='flow'] #week,
+  #book[data-view='flow'] #under > .fr-door {
+    grid-column: 1 / -1;
+  }
+  #book[data-view='flow'] #under {
+    display: contents;
+  }
+  #book[data-view='flow'] #caption {
+    grid-column: 1;
+    height: 114px;
+    margin: 14px 0 0;
+    padding: 7px 16px 8px;
+    align-content: center;
+  }
+  #book[data-view='flow'] .fl-bar {
+    grid-column: 2;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 14px 0 0;
+  }
+  #book[data-view='flow'] .fl-bar button {
+    min-height: 46px;
+  }
+  /* 이름과 한마디는 왼쪽에, 일곱 칸은 오른쪽에 한 줄로 */
+  #under .fr-door {
+    margin-top: 12px;
+    padding: 8px 9px 9px 27px;
+  }
+  .fr-door:before {
+    left: 8px;
+    top: 9px;
+    bottom: 13px;
+    width: 8px;
+  }
+  #under button.fr-chart:has(.fr-rungs) {
+    display: grid;
+    grid-template-columns: fit-content(214px) minmax(0, 1fr);
+    align-items: center;
+    column-gap: 12px;
+    padding: 7px 10px 9px;
+  }
+  #under .fr-chart .fr-cell {
+    min-height: 38px;
+  }
+  /* 쪽지가 붙으면 칸이 좁아진다. 이름이 두 동강 나지 않게 앞의 말과 사이를 줄인다. */
+  #under .fr-door {
+    gap: 10px;
+  }
+  #under .fr-memo {
+    width: 176px;
+    padding: 11px 10px 7px;
+    font-size: 12.5px;
+    line-height: 1.35;
+    gap: 2px;
+  }
+  #under .fr-door:has(.fr-memo:not([hidden])) {
+    .fr-chart:has(.fr-rungs) {
+      grid-template-columns: 146px minmax(0, 1fr);
+      column-gap: 8px;
+      padding-inline: 8px;
+    }
+    .fr-head {
+      font-size: 12.5px;
+    }
+    .fr-head > i {
+      display: none;
+    }
+    .fr-head small {
+      grid-column: 1 / -1;
+      font-size: 11.5px;
+    }
+    .fr-rungs {
+      gap: 3px;
+    }
+    .fr-cell b {
+      font-size: 11.5px;
+      letter-spacing: -0.6px;
+      white-space: nowrap;
+    }
+    .fr-head > span {
+      white-space: normal;
+      word-break: keep-all;
+    }
+    .fr-magnet u {
+      display: none;
+    }
+  }
+  /* 짝이 대신 해 준 일은 띠를 낮추고 그만큼 글 자리를 키운다. 어떻게 됐는지가 다 보여야 한다. */
+  #book[data-view='flow'] .fl-pass.over {
+    min-height: 42px;
+    padding-block: 2px;
+  }
+  #book[data-view='flow']:has(.fl-pass.over) #caption {
+    height: auto;
+    min-height: calc(114px + var(--tall, 80px) - 54px);
+  }
+  #book[data-view='flow'] .fl-bar {
+    align-self: start;
+  }
+  #under .fr-chart:has(.fr-rungs) .fr-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 2px 7px;
+    margin: 0;
+    font-size: 13px;
+  }
+  #under .fr-chart:has(.fr-rungs) .fr-head > span {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    white-space: nowrap;
+  }
+  #under .fr-chart:has(.fr-rungs) .fr-head small {
+    margin: 0;
+    font-size: 12px;
+    text-align: left;
+    white-space: nowrap;
+  }
+}
+/* 좁은 창에서 쪽지까지 붙으면 칸에는 ‘지금’ 표시만 남긴다. */
+@media (min-width: 811px) and (max-width: 1179px) {
+  #under .fr-door:has(.fr-memo:not([hidden])) {
+    .fr-chart:has(.fr-rungs) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .fr-head {
+      display: none;
+    }
+  }
+}
+@media (min-width: 811px) and (max-width: 930px) {
+  #under .fr-door:has(.fr-memo:not([hidden])) .fr-cell b {
+    white-space: normal;
+    letter-spacing: 0;
+  }
+}
+@media (min-width: 1180px) {
+  #book:is([data-view='flow'], [data-view='story']) #shell {
+    grid-template-columns: minmax(0, 62fr) minmax(450px, 38fr);
+  }
+}
+/* 휴대폰에서는 이름표를 접어 길과 메뉴를 한 줄에 놓고, 그림을 화면 끝까지 넓힌다. */
+@media (max-width: 810px) {
+  main#book:not([data-view='start'], [data-view='prologue'], :has(.finPaper)) {
+    header {
+      flex-wrap: nowrap;
+      gap: 8px;
+      padding: 0 0 9px;
+    }
+    .word {
+      display: none;
+    }
+    #road {
+      display: block;
+      order: 0;
+      flex: 1 1 0;
+      height: 46px;
+    }
+    #nav button {
+      min-height: 46px;
+    }
+  }
+  #book:is([data-view='flow'], [data-view='story']) {
+    .frame {
+      width: calc(100% + var(--edge) * 2);
+      margin-inline: calc(var(--edge) * -1);
+      border-inline: 0;
+      border-radius: 0;
+      aspect-ratio: 10 / 7;
+    }
+  }
+  #book[data-view='flow'] {
+    /* 지금 줄 셋이 들어가는 높이. 넉 줄이면 글자를 조금 줄인다. */
+    --cap: 108px;
+    .fl-week {
+      margin-top: 9px;
+    }
+    #caption {
+      height: var(--cap);
+      margin-top: 8px;
+      padding-block: 7px;
+      align-content: center;
+    }
+    #under {
+      margin-top: 8px;
+    }
+    .fl-bar button {
+      flex-direction: row;
+      gap: 5px;
+      min-height: 44px;
+      padding: 4px 2px;
+      line-height: 1.2;
+      letter-spacing: -0.3px;
+    }
+    .fl-bar span {
+      white-space: nowrap;
+    }
+    .fl-bar button:last-child span {
+      white-space: normal;
+    }
+    .fl-gear {
+      gap: 2px;
+      margin: 0;
+    }
+    .fl-gear u {
+      width: 5px;
+    }
+  }
+}
+@media (max-width: 810px) {
+  /* 넉 줄이 넘는 글에 수치 칸까지 붙으면 마지막 줄 끝에 잇는다. */
+  .fl-lines.snug .chipRow {
+    display: inline-flex;
+    margin: 0 0 0 6px;
+    vertical-align: middle;
+  }
+  /* 오른 과목 표시가 사람 얼굴을 덮지 않게 작게 띄운다. */
+  .fl-rise {
+    right: 7px;
+    bottom: 7px;
+    gap: 3px;
+  }
+  .fl-rise p {
+    gap: 5px;
+    padding: 1px 8px 2px 5px;
+    font-size: 13px;
+    border-width: 2px;
+    box-shadow: 0 2px 0 #1a183099;
+  }
+  .fl-rise s {
+    font-size: 12px;
+  }
+  .fl-rise b {
+    font-size: 18px;
+  }
+  .fl-rise :is(svg, .icon, canvas, img) {
+    width: 20px;
+    height: 20px;
+  }
+}
+/* 키가 큰 휴대폰에서는 방금 지나간 줄까지 남긴다. 그 자리는 가족 줄의 한마디가 내준다. */
+@media (max-width: 480px) and (min-height: 800px) {
+  #book[data-view='flow'] {
+    --cap: 142px;
+  }
+  #book[data-view='flow'] .fp:not([data-open='true']) .fp-mutter {
+    display: none;
   }
 }

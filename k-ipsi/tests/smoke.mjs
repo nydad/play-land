@@ -103,6 +103,20 @@ async function controls(w, p) {
     opened = () => pop.isVisible().catch(() => false)
   // 펼쳐 둔 가족 판이 멈춤 단추를 덮고 있을 수 있다. 먼저 접는다.
   if (await p.tapOn('', '.fp-strip[aria-expanded="true"]')) await page.waitForTimeout(350)
+  // 흐르는 글을 누르면 기다리지 않고 다음 줄과 다음 주로 넘어간다. 한 주는 칠 초쯤이라 저절로 간 것과 헷갈리지 않는다.
+  if (!w.skipped) {
+    w.at('글을 눌러 넘기기')
+    const from = await stand(page)
+    if (from.view !== 'flow') return false
+    for (let i = 0; i < 6 && (await stand(page)).view === 'flow'; i++) {
+      await page.locator('#caption').click({ timeout: 1000 }).catch(() => {})
+      await page.waitForTimeout(130)
+    }
+    const to = await stand(page)
+    w.skipped = true
+    if (to.view === 'flow' && to.turn === from.turn && to.week === from.week) w.wrong('흐르는 글을 눌러도 다음 주로 넘어가지 않는다')
+    if (to.view !== 'flow') return false
+  }
   const tapped = await p.tapOn('멈춤'),
     one = await stand(page)
   if (one.view !== 'flow') return false
@@ -182,22 +196,25 @@ async function live(w, p, until, share, stops) {
     const label = at.kind || (at.view === 'flow' ? '흐르는 날' : at.view)
     w.at(`${at.stamp} ${label}${at.id ? ' ' + at.id : ''}`)
     if (Date.now() - moved > (step > 90 ? 15000 : 25000)) {
-      w.wrong(`'${label}' 화면에서 빠져나오지 못했다. 보이는 단추: ` + (await listOf(p)))
+      const why = at.view === 'flow' && (await page.evaluate(() => `기다리는 일 ${flow.jobs.length}개${flow.held ? ', 멈춰 있음' : ''}${document.querySelector('.fp-strip[aria-expanded="true"]') ? ', 가족 판이 펼쳐짐' : ''}. `))
+      w.wrong(`'${label}' 화면에서 빠져나오지 못했다. ${why || ''}보이는 단추: ` + (await listOf(p)))
       await w.shoot('갇힌-곳')
       return false
     }
     if (at.view === 'flow') {
-      // 처음 흐르는 화면에서는 시계를 제대로 돌려 두고 단추부터 살펴본다.
-      if (!w.checked) {
-        await hurry(page, 1)
-        w.checked = await controls(w, p)
-        if (w.checked) await hurry(page)
-      }
       // 이야기 끝에 창을 열어 둔 채 날짜로 돌아왔으면, 사람처럼 닫고 간다. 창이 떠 있는 동안 날짜는 멈춰 있다.
       if (await page.getByRole('dialog').isVisible().catch(() => false)) {
         if (!(await p.tapOn('닫기'))) await page.keyboard.press('Escape')
         await page.waitForTimeout(150)
         if (await page.getByRole('dialog').isVisible().catch(() => false)) await page.keyboard.press('Escape')
+      }
+      // ‘계속’을 누르려는 참에 화면이 넘어가 가족 판을 펼쳤을 때도 접고 간다. 여덟 배로 빠른 시계에서는 자주 있는 일이다.
+      await p.tapOn('', '.fp-strip[aria-expanded="true"]')
+      // 처음 흐르는 화면에서는 시계를 제대로 돌려 두고 단추부터 살펴본다.
+      if (!w.checked) {
+        await hurry(page, 1)
+        w.checked = await controls(w, p)
+        if (w.checked) await hurry(page)
       }
       await page.waitForTimeout(50)
       continue

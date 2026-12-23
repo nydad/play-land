@@ -682,6 +682,7 @@ th {
 }
 @media (max-width: 810px) {
   main {
+    --edge: 12px;
     max-width: 600px;
     padding: 12px;
   }
@@ -765,6 +766,7 @@ th {
 }
 @media (max-width: 390px) {
   main {
+    --edge: 9px;
     padding: 9px;
   }
   .word {

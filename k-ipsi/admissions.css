@@ -2947,3 +2947,17 @@ button.ad-key.check {
     line-height: 1.45;
   }
 }
+
+/* 넓은 화면에서는 그림 아래에 비던 높이를 그림이 쓴다. */
+@media (min-width: 811px) {
+  #shell:has(#paper > .ad-head) #left {
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100vh / var(--zoom, 1) - 107px);
+  }
+  #shell:has(#paper > .ad-head) .frame {
+    flex: 1 0 260px;
+    aspect-ratio: auto;
+    max-height: 450px;
+  }
+}

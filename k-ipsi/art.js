@@ -4788,7 +4788,8 @@ const {
       way = p.way,
       t = miniTime(p, now),
       go = p.small === 'go',
-      z = Math.round((seen.w / (W * wide)) * (go ? 1 : 1 + 0.035 * ease(t / 7)) * 560) / 560,
+      // 휴대폰에서는 그림이 더 높다. 배경이 위까지 차도록 그만큼 다가가서 본다.
+      z = Math.ceil(Math.max(seen.w / (W * wide), seen.h / H) * (go ? 1 : 1 + 0.035 * ease(t / 7)) * 560) / 560,
       width = seen.w / (W * z)
     const leftAt = (x, share) => clamp(x - width * (way.dir > 0 ? share : 1 - share), 0, 1 - width),
       // 같은 곳에서 이어지면 보던 자리에서 시작한다. 앉으면 새로 맞춘다.
@@ -6230,6 +6231,9 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
       if (here) box(b, ground + px, px, band, '#8a5a3c')
       g.font = `${here ? 700 : 400} ${Math.round(12 * dpr)}px Gal, sans-serif`
       g.fillStyle = here ? '#2b2540' : o.turn > t ? '#54343a' : '#cdbfe6'
+      // 휴대폰처럼 길이 짧으면 이름끼리 붙는다. 지금 학년과 양 끝만 적는다.
+      const beside = Math.abs(t + 6 - o.turn) < 18
+      if (b - a < g.measureText(names[i]).width + 7 * dpr && !here && (beside || (i && t + 12 < last))) continue
       g.fillText(names[i], Math.round((a + b) / 2 + px / 2), canvas.height - Math.round(3 * dpr))
     }
     drawCampus(box, wide - Math.round((narrow ? 25 : 42) * dpr), ground, px, leaf)

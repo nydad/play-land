@@ -3558,3 +3558,54 @@
     opacity: 1;
   }
 }
+
+/* ── 그림 키우기 ── 비어 있던 자리를 그림이 쓴다. 넘치는 만큼은 yearly.js 의 squeeze 가 --yr-cut 으로 줄인다. */
+@media (max-width: 810px) {
+  #book:is([data-view='yr-form'], [data-view='yr-day']) .frame {
+    height: max(58px, calc((100vw - 50px) * 0.5625 - var(--yr-cut, 0px)));
+    max-height: none;
+  }
+  #book[data-view='yr-home'] .frame {
+    aspect-ratio: 5 / 4;
+    max-height: none;
+  }
+  #book[data-view='yr-photo'] .frame {
+    height: clamp(170px, calc(100svh - 434px), 76vw);
+    aspect-ratio: auto;
+  }
+  #book[data-view='yr-photo'] #stage {
+    object-position: 38% 88%;
+  }
+  #paper button.yr-flyer {
+    grid-template-columns: 38% minmax(0, 1fr);
+  }
+  .yr-flyer .yr-pic {
+    min-height: clamp(104px, calc((100svh - 296px) / 3), 168px);
+  }
+  .yr-ticket .yr-pic {
+    height: clamp(110px, calc(100svh - 510px), 250px);
+  }
+}
+@media (min-width: 1100px) {
+  .yr-leave {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  }
+  .yr-ticket .yr-pic {
+    height: clamp(276px, calc(100vh / var(--zoom, 1) - 400px), 400px);
+  }
+}
+@media (min-width: 1100px) and (min-height: 700px) {
+  #book:is([data-view='yr-form'], [data-view='yr-day']) #shell {
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+    gap: 34px;
+    padding: 8px 12px;
+  }
+  #book[data-view='yr-photo'] #left {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
+    gap: 22px 40px;
+  }
+  #book[data-view='yr-photo'] .frame {
+    justify-self: center;
+    width: min(calc(100% - 34px), calc((100vh / var(--zoom, 1) - 320px) * 1.51));
+  }
+}

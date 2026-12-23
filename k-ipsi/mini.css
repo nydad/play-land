@@ -1618,3 +1618,16 @@ button.mini-bit.kept {
     animation-duration: 2.4s;
   }
 }
+
+/* 휴대폰에서 놀이를 여는 카드의 그림도 화면 끝까지 넓힌다. 길이가 남으면 그만큼 더 높아진다. */
+@media (max-width: 810px) {
+  #book[data-mood='mini']:not([data-view='race']) .frame {
+    width: calc(100% + var(--edge) * 2);
+    height: clamp(56.25vw, calc(100svh - 585px), 70vw);
+    max-height: none;
+    margin-inline: calc(var(--edge) * -1);
+    aspect-ratio: auto;
+    border-inline: 0;
+    border-radius: 0;
+  }
+}

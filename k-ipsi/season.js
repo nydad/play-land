@@ -1565,7 +1565,7 @@ const { seasonView, seasonSheet } = (() => {
     v.after = null
     fn()
   }
-  const readTime = (text) => limit(900 + text.length * 60, 1500, 4000)
+  const readTime = (text) => limit(800 + text.length * 50, 1400, 3400)
   function confirm(choice) {
     if (v.item.settled) return
     v.item.settled = true

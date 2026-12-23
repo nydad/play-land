@@ -1124,7 +1124,7 @@ function weekLines(s, nights) {
     s.week === 3 ? 'money' : 'sleep',
     [1, 2, 5, 9].includes(m) ? 'grandma' : 'neighbor',
   ]
-  if (when === 0 || roll(s, 'other/' + s.week) < 0.62 || !lines.length) {
+  if (when === 0 || roll(s, 'other/' + s.week) < 0.36 || !lines.length) {
     const first = when === 0 ? 1 : Math.floor(roll(s, 'other/kind/' + s.week) * others.length)
     for (let i = 0; i < others.length; i++)
       if (put(feedLine(s, others[(first + i) % others.length], { when }))) break

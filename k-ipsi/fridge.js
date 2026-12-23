@@ -98,7 +98,7 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet } = (() =
         `<b class="fr-goal"${bet.name.length > 11 ? ' data-long' : ''}>${bet.name}</b><span>${bet.left}${tally(bet.weeks)}</span>` +
         (note?.state === 'on' ? `<small>요즘 ${note.name}</small>` : '')
       )
-    if (note?.state === 'on') return `<b>요즘 ${note.name}</b><span>${note.aid}</span>`
+    if (note?.state === 'on') return `<b>요즘 ${note.name}</b><span>${note.tip}</span>`
     if (finished(s) || s.registered != null) return ''
     const rule = promisesOf(s).at(-1)
     if (rule) return `<b>${rule.say}</b><span>우리 집 약속, ${until(rule)}</span>`

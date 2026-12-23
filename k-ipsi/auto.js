@@ -122,7 +122,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
           : {
               el: $('paper').querySelector('.sn'),
               quiet: true,
-              long: flow.speed > 2 ? 700 : flow.speed > 1 ? 1500 : 6500,
+              long: flow.speed > 2 ? 700 : flow.speed > 1 ? 1500 : 5600,
             }
       }
       const pick = (kind, key, why) => {
@@ -519,16 +519,16 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       : p.quick
         ? limit(250 + size * 14, 350, 2600)
         : picks.length
-          ? limit(1500 + size * 32, 4500, 13000)
+          ? limit(1200 + size * 27, 3600, 10500)
           : p.page
             ? limit(2000 + size * 55, 3500, 28000)
-            : limit(1100 + size * 30, 1300, 8500)
+            : limit(900 + size * 25, 1200, 7000)
     // 8년을 본 끝에 나오는 졸업 장면은 아주 빠르게로 보던 사람도 읽을 수 있게 덜 줄인다.
     return time * (p.page ? Math.max(0.45, reading()) : reading())
   }
   // 아무리 빨라도 무엇을 골랐는지는 눈에 들어와야 한다.
   const aimTime = (p) =>
-    p.quiet ? 0 : p.quick ? Math.max(260, 900 * reading()) : Math.max(620, 2500 * reading())
+    p.quiet ? 0 : p.quick ? Math.max(260, 900 * reading()) : Math.max(620, 2000 * reading())
 
   // ── 손과 띠 ─────────────────────────────────────────
   // 소매 색은 나(엄마 아빠)의 옷 색이다. 검지로 버튼을 짚는다.

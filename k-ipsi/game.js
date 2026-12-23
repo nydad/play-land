@@ -118,15 +118,19 @@ function fitStage() {
     big = getComputedStyle($('book')).zoom || 1,
     // 브라우저마다 키운 만큼을 재는 값에 넣기도 하고 빼기도 한다.
     ratio = frame.getBoundingClientRect().width / frame.offsetWidth || 1,
-    full = (frame.clientWidth * 9) / 16,
-    others = [...left.children].filter((n) => n !== frame && n.offsetHeight).at(-1),
-    below = others
-      ? (others.getBoundingClientRect().bottom - frame.getBoundingClientRect().bottom) / ratio
-      : 0,
-    top = $('shell').offsetTop,
     phone = matchMedia('(max-width: 810px)').matches,
+    // 휴대폰의 흐르는 화면과 이야기에서는 양옆을 조금 자르고 키를 더 높인다. 얼굴이 그만큼 커진다.
+    tall = phone && ['story', 'flow'].includes($('book').dataset.view),
+    full = frame.clientWidth * (tall ? 0.7 : 9 / 16),
+    // 흐르는 화면에서는 글과 버튼이 나란히 놓인다. 그림 아래에서 가장 낮은 끝을 찾는다.
+    // 이야기의 보기는 떠오르는 동안 제자리보다 낮게 재지므로 하나씩 재지 않는다.
+    floors = [...left.children, ...($('book').dataset.view === 'flow' ? $('under').children : [])]
+      .filter((n) => n !== frame && n.offsetHeight)
+      .map((n) => n.getBoundingClientRect().bottom),
+    below = floors.length ? (Math.max(...floors) - frame.getBoundingClientRect().bottom) / ratio : 0,
+    top = $('shell').offsetTop,
     reading = phone && $('book').dataset.view === 'story',
-    fold = phone && ['story', 'flow'].includes($('book').dataset.view) && $('paper').querySelector('.fp'),
+    fold = tall && $('paper').querySelector('.fp'),
     // 자동 플레이를 켜면 화면 맨 아래 한 줄은 없는 자리다.
     height = (innerHeight - autoRoom()) / big,
     // 글 옆의 종이가 길어 보기가 화면 밖으로 밀리면, 종이를 그림 위로 끌어 올린다. 휴대폰에서는 그림을 더 낮춘다.
@@ -138,11 +142,13 @@ function fitStage() {
     // 이야기가 길면 맨 윗줄을 화면 위로 넘겨 자리를 번다. 손으로 끌어 내리면 다시 보인다.
     over = reading && room < full - top + 6 ? top - 6 : 0,
     // 흐르는 화면은 네 버튼이 먼저다. 아주 작은 휴대폰에서는 그림이 더 줄어든다.
-    small = fold && !reading ? 84 : two || over || fold ? 112 : 150,
+    // 보기가 어차피 화면 아래로 넘치는 긴 이야기에서는 그림을 줄여도 얻는 것이 없다. 얼굴이 보일 만큼 남긴다.
+    small = fold && !reading ? 84 : reading && !two && room + over < 82 ? 168 : two || over || fold ? 112 : 150,
     least = phone ? small : height < 700 ? 150 : height > 800 ? 210 : 172,
     stage = Math.round(Math.max(least, Math.min(full, room + over)))
   // 줄어들 때는 바로 줄인다. 서서히 줄면 그동안 화면이 넘쳐 스크롤 막대가 번쩍인다.
-  frame.style.transition = stage < frame.offsetHeight ? 'none' : ''
+  // 맨 윗줄을 넘겨야 할 때도 바로 바꾼다. 서서히 커지는 동안에는 넘길 길이가 모자라 ‘계속’이 가려진 채로 남는다.
+  frame.style.transition = over || stage < frame.offsetHeight ? 'none' : ''
   frame.style.setProperty('--stage', stage + 'px')
   // 그림을 다 키우고도 자리가 남으면 접힌 가족 줄을 화면 맨 아래로 내린다.
   if (fold)

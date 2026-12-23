@@ -2210,7 +2210,8 @@ const { seasonView, seasonSheet } = (() => {
       confirm({ dir: v.dir, once: v.once, role: v.role, board: v.board, keep: v.keep })
     },
   }
-  const mine = () => v && (v.sheet ? $('pop').open : view === 'season')
+  // 시간표 창을 닫고 연 수첩에서도 이쪽이 자판을 가로채지 않게, 지금 열린 창이 시간표인지까지 본다.
+  const mine = () => v && (v.sheet ? $('pop').open && !!$('inside').querySelector('.sn-sheet') : view === 'season')
   document.addEventListener('click', (e) => {
     if (!mine()) return
     // #book 도 지금 단계를 data-sn 에 적어 두므로 누르는 것만 가려 찾는다.

@@ -1010,8 +1010,8 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     flowTurn()
     fitStage()
   }
-  // 졸업까지 걸리는 시간. 아주 빠르게는 처음부터 끝까지 틀어 잰 값이고, 보통은 아홉 달을 재서 늘린 값이다.
-  const lasts = { normal: '2시간 30분', fast: '25분' }
+  // 졸업까지 걸리는 시간. 초6부터 고3까지 여섯 자리에서 한 달에 드는 시간을 재서 늘린 값이다.
+  const lasts = { normal: '2시간', fast: '25분' }
   function autoSheet(mode = auto.mode, way = auto.way) {
     const card = (on, pic, name, line, fn, cls) =>
       btn(

@@ -45,6 +45,46 @@ test('no battle flag is a red disc on a white field', () => {
   }
 })
 
+// STAGE 6's three soldiers wore the same red plume, two of them over red cloth, on a red street
+// (scripts/livery.mjs). Each has one colour now, in every frame, and only LANCER's plume is red.
+test('SENTRY is green, GOLD GUARD gold and LANCER steel, whatever they are doing', () => {
+  const row = (sheet, r) =>
+    [0, 1, 2, 3].flatMap((i) => [sheet + ':' + (r * 4 + i), sheet + '_hit:' + (r * 4 + i)])
+  // the part of a drawing, line work left out, that is each colour
+  const mix = (key) => {
+    const f = frame(key),
+      n = { green: 0, gold: 0, red: 0, steel: 0, all: 0 }
+    for (let y = 0; y < f.h; y++)
+      for (let x = 0; x < f.w; x++) {
+        const [r, g, b] = f.at(x, y) || [0, 0, 0],
+          hi = Math.max(r, g, b),
+          lo = Math.min(r, g, b)
+        if (hi < 56) continue
+        n.all++
+        if (g === hi && g - r > 24 && g - b > 24) n.green++
+        else if (r === hi && g > b + 28 && g > r * 0.5) n.gold++
+        else if (r === hi && r - g > 60 && g < b + 28 && g < r * 0.45) n.red++
+        else if (hi - lo < 44 && hi > 96) n.steel++
+      }
+    for (const k in n) if (k !== 'all') n[k] /= n.all
+    return n
+  }
+  for (const [sheet, r, rule] of [
+    ['gut', 0, (n) => n.green > 0.2 && n.red < 0.02],
+    ['sunra', 1, (n) => n.gold > 0.4 && n.red < 0.06],
+    ['vanguard', 0, (n) => n.steel > 0.24 && n.red > 0.02 && n.green < 0.03],
+  ])
+    for (const key of row(sheet, r)) {
+      const n = mix(key)
+      if (process.env.PRINT)
+        console.log(
+          key,
+          JSON.stringify(n, (_, v) => (v < 1 ? +v.toFixed(3) : v))
+        )
+      else assert.ok(rule(n), key + ' ' + JSON.stringify(n))
+    }
+})
+
 test('nobody is cut in half walking up or down the street', () => {
   // a cut shows as a row whose two edges both jump sideways from the row above it
   for (const key of [...keys('climb'), ...keys('climb2')]) {

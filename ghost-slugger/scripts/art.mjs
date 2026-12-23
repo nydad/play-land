@@ -9,6 +9,7 @@ import { craneFlag } from './flags.mjs'
 import { graft, toBank } from './bank.mjs'
 import { stride } from './stride.mjs'
 import { unmatte } from './matte.mjs'
+import { liveries } from './livery.mjs'
 
 const SRC = 'assets/'
 const OUT = 'assets/gen/'
@@ -841,7 +842,9 @@ const sleeve = (r, g, b, [h, s, v], x, y) => {
   if (s > 0.32 || v < 0.45 || !SLEEVES.some((p) => inPoly(x, y, p))) return null
   return rgb(181, 0.58, Math.min(1, 0.1 + v * 0.66))
 }
+const { vanguard: lancer, ...soldiers } = liveries({ recolor, hsv, rgb })
 const sheetEdits = {
+  ...soldiers,
   foes: (img) => recolor(img, 0, 942, img.w, 1254, fox(FOX_MASKS.foes)),
   hitposes: (img) => recolor(img, 0, 931, img.w, 1254, fox(FOX_MASKS.hitposes)),
   lords: (img) => recolor(img, 0, 0, img.w, 307, club),
@@ -859,7 +862,10 @@ const sheetEdits = {
     stride(img, 'climb')
   },
   climb2: (img) => stride(img, 'climb2'),
-  vanguard: unmatte,
+  vanguard: (img) => {
+    unmatte(img)
+    lancer(img)
+  },
   // JANGSEUNG (wardens row 0): the pale straw skirt (lower 45% of each frame) to dark wood, so he
   // reads as a carved village post, not a tiki in a grass skirt
   wardens: (img) => {

@@ -507,7 +507,8 @@ function pinSmall(ms) {
 const teaches = (l) => !!l.why && l.act !== 'cling' && (!l.slide || (['start', 'held', 'deep'].includes(l.slide.kind) && l.slide.n === 1))
 // 한 주가 흐르는 시간. 내레이션이 붙은 주에는 본문과 내레이션을 이어서 읽는 시간만 준다.
 function weekSpan(lines, letters) {
-  if (!lines.length) return 1400 * pace()
+  // 글이 없는 주는 스치듯 지나간다. 초등학교와 중학교는 더 짧다.
+  if (!lines.length) return (stage(s) < 2 ? 800 : 1400) * pace()
   const whys = sum(lines.map((l) => l.why?.length || 0))
   if (!whys) return Math.max(2100, Math.min(9000, 900 + letters * 80)) * pace()
   // 빠르게 볼 때도 처음 듣는 규칙은 읽을 수 있게 덜 줄인다.

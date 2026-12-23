@@ -3,7 +3,9 @@
 // 여기서는 그 버튼으로 손을 옮겨 까닭을 보여 준 다음 누르기만 한다.
 // 끄면 아무 일도 하지 않는다. 화면마다 다른 자리는 아래 ways 표에 모여 있다.
 const autoKey = 'kipsi-auto',
-  stopKey = 'kipsi-stop-season'
+  stopKey = 'kipsi-stop-season',
+  // 따로 고르지 않았으면, 방향을 내가 정할 때는 석 달 결과에서 멈추고 끝까지 맡기면 멈추지 않는다.
+  stopsAt = (mode) => read(stopKey, null) ?? mode !== 'all'
 const auto = {
   on: false,
   mode: 'all', // all 끝까지 맡기기, mine 방향은 내가
@@ -432,7 +434,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   const inTown = () => $('book').dataset.view === 'yr-town' || !!$('paper').querySelector('.yr-window')
   const hereNow = () => (inTown() ? 'town' : (at ?? view))
   const asks = () => auto.mode === 'mine' && (!lent || lent !== hereNow())
-  const stops = () => read(stopKey, true) !== false && (!lent || lent !== hereNow())
+  const stops = () => stopsAt(auto.mode) && (!lent || lent !== hereNow())
   const nudging = () =>
     view === 'story' && $('under').querySelector('.fl-pick') && all('#under > .text.wide')[0]
   const bareWhy = () => tell(s, '{아이}한테 맡겨 보려고')
@@ -1038,7 +1040,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       },
       'gold wide'
     )
-    const stop = read(stopKey, true) !== false,
+    const stop = stopsAt(mode),
       halt = btn(
         `<span><b>석 달 결과에서 멈추기</b><small>${stop ? '석 달이 끝날 때마다 멈춰요. 결과를 다 보고 ‘확인’을 누르면 이어서 가요.' : '석 달 결과도 잠깐 보여 주고 저절로 넘어가요.'}</small></span><i aria-hidden="true"></i>`,
         () => {

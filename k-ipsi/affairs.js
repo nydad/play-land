@@ -334,8 +334,8 @@ function slideLine(s) {
       st.lowAt = week
       return tale('low', 'bad')
     }
-    // 지난번에 말한 것보다 정말로 내려갔을 때만 더 멀어졌다고 한다. 오래 끌수록 뜸하게 말한다.
-    if (now > 15 && quiet >= (week - st.from > 48 ? 14 : 8) && (st.said ?? now) - now >= 2) return tale('more', 'bad')
+    // 지난번에 말한 것보다 정말로 내려갔을 때만 더 멀어졌다고 한다. 오래 끌수록, 빨리 지나가는 초등과 중학교에서는 더 뜸하게 말한다.
+    if (now > 15 && quiet >= (week - st.from > 48 ? 14 : 8) * (early(s) ? 1.5 : 1) && (st.said ?? now) - now >= 2) return tale('more', 'bad')
   }
   return null
 }

@@ -147,7 +147,7 @@ function lampLine(s) {
   s.lampNews = null
   const up = news.to > news.from,
     cell = up ? news.to : news.from,
-    pool = lampLines[up ? 'on' : 'off'].filter(([, , , ok]) => !ok || ok(s, cell)),
+    pool = lampLines[up ? 'on' : 'off'].filter(([t, , , ok]) => (!ok || ok(s, cell)) && !(on(s, 'separate') && t.includes('{짝}'))),
     [t, face, who] = pickOne(s, 'lamp/' + cell, pool)
   return {
     act: 'lamp',

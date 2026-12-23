@@ -438,7 +438,7 @@ function learningPower(s) {
   return (
     limit(power, 0.15, 1.29) *
     (on(s, 'burnout') ? 0.5 : 1) *
-    (numb(s) ? 0.84 : 1) *
+    (numb(s) ? 0.88 : 1) *
     (typeof greedOf === 'function' ? greedPower[greedOf(s) + 2] : 1) *
     (s.school === jasaSchool && year(s) < 10 ? 1.06 : 1)
   )

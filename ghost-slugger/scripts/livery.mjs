@@ -1,14 +1,78 @@
-// The three soldiers of STAGE 6, one colour each. They were drawn as a set, in helmets with the same
-// red plume, and two of them in red cloth on a red street: SENTRY sank into the floor and stood beside
-// DANBI's red jacket. Now the colour says which one it is before the shape does. SENTRY is green, GOLD
-// GUARD is gold to the tip of his plume, and LANCER is bright steel and keeps the red plume to himself.
+// The three soldiers of STAGE 6, one colour each. They were drawn as a set with the same red plume,
+// and two of them in red cloth on a red street: SENTRY sank into the floor and stood beside DANBI's
+// red jacket. Now the colour says which one it is before the shape does. SENTRY is green, GOLD GUARD
+// is gold to the tip of his plume, and LANCER is bright steel and keeps the red plume to himself.
 // art.mjs passes the sheets through here before it cuts and shrinks them. It lends recolor(img, x0, y0,
-// x1, y1, fn), where fn(r, g, b, [h, s, v], x, y) gives a new colour or null, and rgb(h, s, v).
-export function liveries({ recolor, hsv, rgb }) {
+// x1, y1, fn), where fn(r, g, b, [h, s, v], x, y) gives a new colour or null, hsv, rgb(h, s, v),
+// inBox and inPoly.
+
+// Where a colour alone cannot say what a thing is. Sheet pixels, both sheets of a soldier in turn.
+const boxes = (s) => s.split('/').map((b) => b.trim().split(' ').map(Number))
+const shapes = (s) =>
+  s
+    .trim()
+    .split(/\s*[\n/]\s*/)
+    .map((p) => p.split(' ').map((q) => q.split(',').map(Number)))
+// SENTRY's open mouth, and the sleeve that was drawn with a red patch
+const SENTRY = {
+  mouth: [[], boxes('740 110 772 150 / 1054 210 1068 228')],
+  sleeve: boxes('1004 118 1037 158'),
+}
+const GUARD = {
+  face: [
+    boxes('150 384 192 424 / 470 384 514 424 / 742 350 782 396 / 1112 394 1152 432'),
+    boxes('214 406 252 446 / 480 438 522 476 / 694 404 742 444 / 998 514 1042 550'),
+  ],
+  plume: [
+    shapes(`38,310 152,310 152,402 38,402 / 344,310 466,310 466,400 344,400 / 620,310 712,310 712,414 620,414
+      988,328 1108,328 1108,408 988,408 / 988,472 998,438 1028,416 1062,416 1042,440 1012,468`),
+    shapes(
+      '78,328 210,328 210,396 78,396 / 404,342 534,342 534,400 404,400\n596,372 673,372 673,464 596,486 / 926,540 1014,540 1014,606 926,606'
+    ),
+  ],
+}
+// LANCER's helmet and his plates of scale: steel. The rest of him is cloth, skin, sash and boots
+const STEEL = [
+  shapes(`148,94 152,72 163,54 174,47 188,56 200,76 201,86 150,98
+    86,130 102,111 118,106 140,109 153,126 124,154 / 151,112 166,130 178,150 140,173 117,166 126,153 153,126
+    100,184 108,202 120,207 131,203 126,216 117,241 62,223 80,196 / 158,178 182,181 210,202 182,228 150,195
+    476,99 480,75 490,60 500,54 512,60 525,79 527,88 478,101
+    427,127 440,110 456,106 480,111 486,126 465,150 444,136 / 485,112 493,130 509,156 475,174 455,168 466,150 487,126
+    436,180 448,192 455,199 428,235 389,206 412,180 / 474,181 490,179 518,200 487,222 468,198
+    741,82 743,55 750,38 762,32 776,40 789,56 791,64 745,85
+    764,113 780,109 795,94 809,105 813,120 809,137 790,126 / 700,117 725,111 733,128 729,156 701,161
+    733,140 750,134 766,145 791,145 789,159 740,161 / 770,171 768,185 745,234 694,211 720,189 745,174
+    786,171 815,171 851,195 818,216 794,185
+    1073,106 1077,82 1087,62 1098,58 1112,66 1123,82 1123,91 1076,109
+    1033,136 1055,112 1075,109 1103,115 1090,136 1039,148 / 1039,160 1060,150 1098,142 1094,161 1078,175 1041,165
+    1029,180 1062,179 1045,240 984,223 1010,199 / 1081,181 1111,179 1137,192 1098,220 1079,190`),
+  shapes(`182,105 184,85 192,69 203,60 215,64 229,82 233,98 184,107
+    124,118 140,111 181,107 185,141 152,150 139,125 / 184,108 195,125 200,150 206,156 165,173 139,165 155,150 187,142
+    72,206 92,199 122,194 140,197 158,189 138,237 80,213 / 167,185 206,181 178,210 165,198
+    393,84 398,73 410,67 426,68 414,100 408,119 396,106
+    407,130 425,112 450,114 461,130 440,150 404,141 / 455,114 480,107 500,121 513,136 500,146 475,145 462,166 439,160 445,148 460,130
+    461,168 480,160 493,165 496,217 438,218 455,190 / 518,170 566,178 561,189 532,206 514,180
+    672,120 679,100 692,95 712,99 724,112 700,125 685,149 675,136
+    688,165 700,157 726,160 727,186 684,191 685,180 / 727,160 760,157 771,170 755,190 745,217 727,211
+    799,165 826,147 829,186 784,186 790,175 / 774,195 790,197 817,215 791,264 764,235 764,210
+    952,216 965,203 974,197 978,220 993,252 975,249 957,232
+    999,238 1010,221 1036,214 1043,233 1000,252 / 1014,206 1030,194 1050,192 1066,205 1066,233 1045,236 1036,213 1014,216
+    1100,199 1136,197 1167,218 1161,257 1125,236 1104,215`),
+]
+
+// his spearhead, which is the grey of the cloth
+const BLADE = [
+  boxes('238 68 308 118 / 562 74 618 118 / 845 6 918 47 / 1193 84 1254 118'),
+  boxes('254 110 320 143 / 565 32 614 87 / 799 8 856 59 / 1138 182 1204 211'),
+]
+// and the knees that were drawn with rust in the folds
+const KNEE = [[], boxes('94 224 126 252 / 440 222 482 246 / 530 200 568 224')]
+
+export function liveries({ recolor, hsv, rgb, inBox, inPoly }) {
   const cap = (v) => Math.min(1, v)
   const INK = 0.15 // darker than this is line work, and stays
 
-  // What colour the cloth is about here: the mean of the painted pixels within r, line work left out.
+  // What colour it is about here: the mean of the painted pixels within r, line work left out.
   // The drawings are dithered, so a rule that asks each pixel for itself comes out speckled.
   const about = (img, y0, y1, r) => {
     const w = img.w,
@@ -49,54 +113,67 @@ export function liveries({ recolor, hsv, rgb }) {
     }
     return seen
   }
-  const isRed = (h, s) => (h <= 14 || h >= 338) && s > 0.5
+  const within = (x, y, polys) => polys.some((p) => inPoly(x, y, p))
 
-  // cloth and plume: green in the folds, leaf green in the light, well over the moss of the pass and
-  // the red of the palace alike. The orange hem turns gold
-  const sentry = (y0, y1) => (img) =>
-    recolor(img, 0, y0, img.w, y1, (r, g, b, [h, s, v]) => {
-      if (v < INK) return null
-      if (isRed(h, s)) return rgb(152 - 46 * v, 0.76 - 0.28 * v, cap(v * 0.94 + 0.05))
-      if (h > 14 && h < 38 && s > 0.6 && v > 0.42) return rgb(44, s * 0.8, cap(v))
-      // sleeves and boots, all but black: a step up, or his arms and feet are lost at night
-      if (h > 228 && h < 350 && s < 0.5 && v < 0.5) return rgb(246, 0.26, cap(v ** 0.62))
-      return null
-    })
-
-  // plume, sleeves and skirt, darker than the plates over them. The taegeuk on the shield stays red
-  // and blue: it is the red that touches the blue
-  const guard = (y0, y1) => (img) => {
-    const blue = (h, s, v) => h > 214 && h < 268 && s > 0.38 && v > 0.18
-    const taegeuk = reach(img, y0, y1, blue, (h, s, v) => blue(h, s, v) || ((h < 24 || h > 330) && s > 0.45))
+  // Cloth, plume and tassel go green, one hue from fold to light, so the atlas's palette gives it one
+  // ramp. The orange hem turns gold, and sleeves and boots, all but black, come up a step
+  const sentry = (sheet, y0, y1) => (img) => {
+    const near = about(img, y0, y1, 1)
+    const dark = (v) => rgb(246, 0.26, cap(v ** 0.62))
     recolor(img, 0, y0, img.w, y1, (r, g, b, [h, s, v], x, y) => {
-      if (v < INK || taegeuk[y * img.w + x]) return null
-      const cloth = (h <= 9 || h >= 335) && s > 0.52
-      if (!cloth && !(h < 19 && s > 0.72 && v > 0.55)) return null
-      return rgb(24 + 24 * v, 0.96 - 0.22 * v, cap(v * 1.16))
+      if (v < INK || inBox(x, y, SENTRY.mouth[sheet])) return null
+      const red = (h <= 14 || h >= 325) && s > 0.45
+      if (red && !sheet && inBox(x, y, SENTRY.sleeve)) return dark(v * 0.6)
+      if (red) return rgb(137, 0.74, cap((v * 0.5 + near(x, y)[2] * 0.5) * 0.88))
+      if (h > 14 && h < 38 && s > 0.6 && v > 0.42) return rgb(44, s * 0.8, cap(v))
+      if (h > 228 && h < 350 && s < 0.5 && v < 0.5) return dark(v)
+      return null
     })
   }
 
-  // scales and helmet to steel, the cloth under them slate blue, the tassel the red of the plume
-  const lancer = (y0, y1) => (img) => {
+  // The plume is as bright as the plates, sleeves and skirt are bronze under them, or he is one slab of
+  // gold. The taegeuk on the shield stays red and blue: it is the red that touches the blue
+  const guard = (sheet, y0, y1) => (img) => {
+    const near = about(img, y0, y1, 2)
+    const blue = (h, s, v) => h > 214 && h < 268 && s > 0.38 && v > 0.18
+    const taegeuk = reach(img, y0, y1, blue, (h, s, v) => blue(h, s, v) || ((h < 24 || h > 330) && s > 0.45))
+    recolor(img, 0, y0, img.w, y1, (r, g, b, [h, s, v], x, y) => {
+      if (v < INK || taegeuk[y * img.w + x] || inBox(x, y, GUARD.face[sheet])) return null
+      let cloth = ((h <= 9 || h >= 335) && s > 0.52) || (h < 19 && s > 0.72 && v > 0.55)
+      if (!cloth && (h <= 17 || h >= 320) && s > 0.35) {
+        const [H, S] = near(x, y) // a stray red among the red
+        cloth = (H < 13 || H > 335) && S > 0.5
+      }
+      if (!cloth) return null
+      if (within(x, y, GUARD.plume[sheet])) return rgb(25 + 15 * v, 0.95 - 0.2 * v, cap(v * 1.24))
+      return rgb(21 + 12 * v, 0.88, cap(v * 0.84))
+    })
+  }
+
+  // helmet and scales to steel, the cloth to slate blue, the tassel to the red of the plume. Skin,
+  // gold trim, sash, spear and boot soles are left as they were drawn
+  const lancer = (sheet, y0, y1) => (img) => {
     const near = about(img, y0, y1, 3)
     recolor(img, 0, y0, img.w, y1, (r, g, b, [h, s, v], x, y) => {
-      if (v < INK) return null
-      const [H, S] = near(x, y)
+      if (v < INK || inBox(x, y, BLADE[sheet])) return null
+      const [H, S, V] = near(x, y)
       if ((H < 18 || H > 332) && S > 0.34) return rgb(357, cap(0.55 + s * 0.4), cap(v ** 0.72))
       if (H > 118 && H < 176 && S > 0.33) return rgb(357, 0.82, cap(v ** 0.72))
-      if (h > 28 && h < 62 && s > 0.3) return null // gold trim, sash, eyes
-      if (H >= 222 && H < 310 && S > 0.2) return rgb(219, 0.48, cap(v ** 0.52))
-      if (S < 0.42 && (H > 62 || S < 0.16)) return rgb(206, Math.min(s, 0.13), cap(v ** 0.45))
+      const knee = inBox(x, y, KNEE[sheet])
+      if (!knee && h > 14 && h < 66 && s > 0.24) return null // trim, shaft, sash, eyes
+      if (within(x, y, STEEL[sheet])) return rgb(250, 0.05, cap(v ** 0.45))
+      if (knee || (H > 215 && H < 325 && S > 0.09 && V < 0.55))
+        return rgb(236, 0.46, cap((v * 0.6 + V * 0.4) ** 0.52))
       return null
     })
   }
 
   return {
-    gut: sentry(0, 314),
-    gut_hit: sentry(0, 314),
-    sunra: guard(314, 627),
-    sunra_hit: guard(314, 627),
-    vanguard: lancer(0, 312),
-    vanguard_hit: lancer(0, 313),
+    gut: sentry(0, 0, 314),
+    gut_hit: sentry(1, 0, 314),
+    sunra: guard(0, 314, 627),
+    sunra_hit: guard(1, 314, 627),
+    vanguard: lancer(0, 0, 312),
+    vanguard_hit: lancer(1, 0, 313),
   }
 }

@@ -53,7 +53,7 @@ test('SENTRY is green, GOLD GUARD gold and LANCER steel, whatever they are doing
   // the part of a drawing, line work left out, that is each colour
   const mix = (key) => {
     const f = frame(key),
-      n = { green: 0, gold: 0, red: 0, steel: 0, all: 0 }
+      n = { green: 0, gold: 0, red: 0, steel: 0, blue: 0, noise: 0, all: 0 }
     for (let y = 0; y < f.h; y++)
       for (let x = 0; x < f.w; x++) {
         const [r, g, b] = f.at(x, y) || [0, 0, 0],
@@ -65,15 +65,33 @@ test('SENTRY is green, GOLD GUARD gold and LANCER steel, whatever they are doing
         else if (r === hi && g > b + 28 && g > r * 0.5) n.gold++
         else if (r === hi && r - g > 60 && g < b + 28 && g < r * 0.45) n.red++
         else if (hi - lo < 44 && hi > 96) n.steel++
+        if (b === hi && b - Math.max(r, g) > 28) n.blue++
+        // a pixel unlike all four round it
+        const far = [f.at(x - 1, y), f.at(x + 1, y), f.at(x, y - 1), f.at(x, y + 1)].every(
+          (q) => !q || Math.hypot(q[0] - r, q[1] - g, q[2] - b) > 60
+        )
+        if (far && g === hi && g - r > 24) n.noise++
       }
     for (const k in n) if (k !== 'all') n[k] /= n.all
     return n
   }
-  for (const [sheet, r, rule] of [
-    ['gut', 0, (n) => n.green > 0.2 && n.red < 0.02],
-    ['sunra', 1, (n) => n.gold > 0.4 && n.red < 0.06],
-    ['vanguard', 0, (n) => n.steel > 0.24 && n.red > 0.02 && n.green < 0.03],
-  ])
+  const rules = [
+    // one clean ramp of green, not a camouflage of four
+    ['gut', 0, (n) => n.green > 0.2 && n.red < 0.02 && n.noise < 0.035],
+    // the taegeuk on his shield is all the red and blue he has (doubled up, he turns it away)
+    ['sunra', 1, (n, key) => n.gold > 0.4 && n.red < 0.06 && (n.blue > 0.005 || key === 'sunra_hit:5')],
+    // the cloth stays blue from one step to the next, and flat on his back he shows less of it
+    [
+      'vanguard',
+      0,
+      (n, key) =>
+        n.steel > 0.24 &&
+        n.red > 0.02 &&
+        n.green < 0.03 &&
+        n.blue > (key === 'vanguard_hit:3' ? 0.05 : 0.145),
+    ],
+  ]
+  for (const [sheet, r, rule] of rules)
     for (const key of row(sheet, r)) {
       const n = mix(key)
       if (process.env.PRINT)
@@ -81,7 +99,7 @@ test('SENTRY is green, GOLD GUARD gold and LANCER steel, whatever they are doing
           key,
           JSON.stringify(n, (_, v) => (v < 1 ? +v.toFixed(3) : v))
         )
-      else assert.ok(rule(n), key + ' ' + JSON.stringify(n))
+      else assert.ok(rule(n, key), key + ' ' + JSON.stringify(n))
     }
 })
 

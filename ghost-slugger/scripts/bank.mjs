@@ -1,10 +1,12 @@
 // The sprite atlas's colours, held still. Left to itself the PNG quantiser picks a new 256-colour
 // palette whenever one sprite changes, and every other sprite in the game shifts a shade with it.
 // Each pixel goes to its nearest colour here instead, so a repainted frame changes that frame only.
+// The bank is full, 255 and the clear one. 2ca84f, the middle of the greens, took the place of a
+// near-black that nobody could tell from the one beside it (7.2.1).
 import sharp from 'sharp'
 
 const BANK = `
-020102 040510 090506 0d0a0d 0b091a 160807 120e12 250809 1d100f 101032 161218 240c22 360a0c
+020102 040510 090506 2ca84f 0b091a 160807 120e12 250809 1d100f 101032 161218 240c22 360a0c
 181621 081f22 201719 2a150d 310f37 16194d 1e1c2b 480c10 241c21 3a141e 2f1c17 092d35 2d2024
 590d15 26232c 102171 3c1f0c 421448 282639 4a1829 31272d 392720 6a1017 452518 1b3923 0a3c45
 52240d 3c2b2f 52185a 342e38 2e2c56 7c1117 322f44 172e94 671839 5a2427 302c6c 492f28 940e14

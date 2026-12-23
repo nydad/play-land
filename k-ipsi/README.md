@@ -1,6 +1,6 @@
 # 학부모 1회차 · 대학 가는 길 8년
 
-**[브라우저에서 플레이](https://nydad.github.io/play-land/k-ipsi/)**(2026년 12월 23일부터 3.1. 2.0 전 이름은 ‘K-입시’) · [Play Land 목록](https://nydad.github.io/play-land/)
+**[브라우저에서 플레이](https://nydad.github.io/play-land/k-ipsi/)**(2026년 12월 24일부터 3.1. 2.0 전 이름은 ‘K-입시’) · [Play Land 목록](https://nydad.github.io/play-land/)
 
 초5 봄부터 대학 원서까지, 한국 학부모로 사는 육성 게임이다. 아이 이름을 짓고 계절마다 방향만 정하면 날짜가 흐른다. 아이가 학원과 집을 오가다가 일이 벌어지면 화면이 멈추고, 그때 부모가 고른다.
 

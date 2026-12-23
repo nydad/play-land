@@ -3138,11 +3138,13 @@ const {
     deal.innerHTML = dealPaper(i)
     deal.dataset.open = '1'
     deal.scrollTop = 0
+    showDown()
   }
   function closeTown() {
     const deal = pressTown(-1)
     deal.innerHTML = dealIntro()
     delete deal.dataset.open
+    showDown()
   }
   function dealPaper(i) {
     const cash = relocation(s, i, false),

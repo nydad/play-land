@@ -219,9 +219,12 @@ function rowsBelow() {
   if ((innerWidth > 810 && innerHeight > 430) || noDown.includes(view) || autoOn() || !s || s.end || miniRun) return []
   const rows = [...document.querySelectorAll('#under button, #paper button')].filter((n) => n.offsetHeight && !n.closest('.fp') && !n.matches('.text'))
   // 단추가 화면에 붙어 다니는 화면에서는 늘 보이므로 알릴 것이 없다. 글이 길어 아직 안 보일 때만 알린다.
+  // 아래에서 올라온 판(이사 계약서)은 화면에 붙어 있다. 그 위에 겹쳐 뜨면 계약 단추를 가린다.
   for (const n of rows)
-    for (let p = n; p && p.id !== 'shell'; p = p.parentElement)
-      if (getComputedStyle(p).position === 'sticky' && p.getBoundingClientRect().top < innerHeight - 20) return []
+    for (let p = n; p && p.id !== 'shell'; p = p.parentElement) {
+      const at = getComputedStyle(p).position
+      if (at === 'fixed' || (at === 'sticky' && p.getBoundingClientRect().top < innerHeight - 20)) return []
+    }
   return rows
 }
 function showDown() {

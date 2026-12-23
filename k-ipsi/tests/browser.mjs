@@ -306,9 +306,16 @@ export function player(w, seed = 7) {
           at,
           cover: free ? '' : top.tagName.toLowerCase() + '.' + (top.getAttribute('class') || '').split(' ')[0],
           crowd: !!other && other.className === n.className && getComputedStyle(n).position === 'absolute',
+          sheet: !!top?.closest('.yr-deal[data-open]') && !n.closest('.yr-deal'),
         }
       }, pick.i)
       if (!spot) return pick.text
+      // 휴대폰에서 올라온 계약서가 동네를 덮고 있으면 사람처럼 접고 나서 다른 동네를 누른다.
+      if (spot.sheet && (await this.tapOn('', '.yr-close'))) {
+        steps--
+        await page.waitForTimeout(300)
+        return pick.text
+      }
       // 화면이 바뀔 때 잠깐 덮였다 걷히는 막은 사람도 기다렸다 누른다. 3초가 지나도 덮여 있으면 누를 수 없는 단추다.
       if (spot.cover) {
         if (!blocked.has(pick.text)) blocked.set(pick.text, Date.now())

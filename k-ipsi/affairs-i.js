@@ -47,7 +47,7 @@
       { t: '{아이} 티셔츠 목이 축 늘어나 있었다. 누가 잡아당겼냐고 물으니 “장난치다 그랬어” 하면서 빨래통에 넣고 들어가 버렸다.', place: 'living', who: 'me', face: 'uneasy', run: 'talk' },
       { t: '저녁을 먹던 {아이}이/가 오늘 축구는 {상대} 때문에 졌다고 씩씩거렸다. 그게 그렇게 화낼 일이냐고 했더니 밥을 남기고 일어났다.', place: 'dinner', who: 'me', face: 'sulky', run: 'talk', if: atSchool },
       { t: '{아이}이/가 게임을 하다가 욕하는 소리가 문밖까지 들렸다. 문을 열고 그런 말은 어디서 배웠냐고 하니 “다들 그렇게 말해” 하고 돌아앉았다.', place: 'shutDoor', who: 'meOnly', face: 'startled', run: 'rest' },
-      { t: '{아이}이/가 요즘 별것도 아닌 일에 소리를 지른다. 오늘은 양말 한 짝이 안 보인다고 문을 쾅 닫고 나갔다.', place: 'door', who: 'me', face: 'sulky', run: 'walk' },
+      { t: '{아이}이/가 요즘 별것도 아닌 일에 소리를 지른다. 오늘은 양말 한 짝이 안 보인다고 문을 쾅 닫고 나갔다.', first: true, place: 'door', who: 'me', face: 'sulky', run: 'walk' },
       { t: '학교 앞에서 남자애들이 서로 별명을 부르면서 밀고 도망가는 걸 봤다. {아이}과/와 {상대}도 있었는데 다들 웃고 있길래 그냥 지나왔다.', place: 'gate', who: 'child', face: 'home', run: 'cheer', if: atSchool },
     ],
     ask: {
@@ -129,6 +129,9 @@
     max: 18,
     // 친구랑 싸운 얘기나 담임 선생님이 다른 일로 부르시는 얘기는 이 일이 끝난 뒤에 온다.
     clash: ['a-open', 'a-counsel', 'a-teacher-call', 'a-velcro', 'a-birthday', 'a-group', 'b-fight', 'b-dinner', 'b-demerit', 'b-wronged', 'b-witness', 'b-swear', 'b-checkup', 'b-mic', 'h-buddy'],
+    // 게임하다 욕하는 소리를 문밖에서 듣고 그런 말은 어디서 배웠냐고 묻는 것이 이 일의 조짐에 벌써 나온다.
+    skips: ['b-swear'],
+    mute: /친구들|친구 다섯|반 애들|애들이랑|왜 싸웠냐|과\/와 싸웠다고|과\/와 싸우고|영어로 말다툼|선생님이 전화/,
     scar: ['때린 일이 남긴 자리', '반 애들이 아직 {아이}을/를 피해요. ‘정보를 모은다’나 ‘쉬엄쉬엄 간다’를 고르면 나아져요.'],
     wake: {
       good: [
@@ -832,7 +835,7 @@
     hint: '저녁마다 하던 게임을 안 했다',
     signs: [
       { t: '{아이}이/가 게임을 켜 놓고 하지는 않고 앉아만 있었다. 왜 안 하냐고 물으니 애들 자리가 다 찼다면서 화면을 껐다.', place: 'screen', who: 'child', face: 'quiet', run: 'rest' },
-      { t: '저녁마다 헤드셋을 쓰고 떠들던 {아이} 방이 며칠째 조용하다. 문을 열어 보니 혼자 하는 게임을 하고 있었다.', place: 'peek', who: 'child', face: 'quiet', run: 'rest', light: 'night' },
+      { t: '저녁마다 헤드셋을 쓰고 떠들던 {아이} 방이 며칠째 조용하다. 문을 열어 보니 혼자 하는 게임을 하고 있었다.', first: true, place: 'peek', who: 'child', face: 'quiet', run: 'rest', light: 'night' },
       { t: '토요일에 장 보러 같이 가겠냐고 했더니 {아이}이/가 웬일로 따라나섰다. 애들이랑 게임 안 하냐고 물으니 “재미없어졌어” 하고 카트만 밀었다.', place: 'store', who: 'me', face: 'quiet', run: 'walk' },
     ],
     ask: {
@@ -873,7 +876,8 @@
     min: 4,
     max: 9,
     away: '',
-    clash: ['b-dinner', 'b-fight', 'b-swear', 'h-buddy'],
+    clash: ['b-dinner', 'b-fight', 'b-swear', 'b-pc', 'b-walk', 'h-buddy', 'h-lie'],
+    mute: /PC방|헤드셋|친구들|친구 다섯|애들이랑/,
     scar: ['혼자 노는 저녁', '{아이}이/가 저녁마다 혼자 있어요. ‘좋아하는 걸 밀어준다’나 ‘골고루 한다’를 고르면 나아져요.'],
     wake: {
       good: [{ t: '저녁에 {아이}이/가 게임을 하다가 숙제가 남았다며 먼저 나왔다. 애들이 토요일에 또 하자고 했다면서 얼굴이 밝았다.', place: 'desk', who: 'child', face: 'home', run: 'walk' }],

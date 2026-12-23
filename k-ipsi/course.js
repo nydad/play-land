@@ -260,7 +260,8 @@ function pressure(s) {
       (s.부부 - 50) * 0.14 +
       (s.예민 - 30) * 0.1 +
       (t.sensitive ? 4 : 0) -
-      (on(s, 'cat') ? 3 : 0) +
+      (on(s, 'cat') ? 3 : 0) -
+      natureCount(s) * 0.7 +
       ({ study: 2, balance: -2, easy: -4 }[s.dir] || 0) +
       home.hope[st] +
       // 등을 돌리고 사는 집의 아이는 눈치를 보느라 쉬어도 쉬는 게 아니다.
@@ -301,7 +302,9 @@ function pressure(s) {
       over * 8 -
       // 짓눌린 아이는 제일 가까운 사람부터 미워한다.
       Math.max(0, s.스트레스 - 58) * 0.25 -
-      Math.max(0, s.예민 - 30) * 0.2 -
+      Math.max(0, s.예민 - 30) * 0.2 +
+      // 자기를 아는 부모한테서는 덜 멀어진다.
+      natureCount(s) * 1.2 -
       (on(s, 'closed') ? 8 : 0),
   )
   const H = limit(
@@ -428,15 +431,17 @@ function learningPower(s) {
   const power =
     1.18 -
     Math.max(0, s.피로 - 56) * 0.017 -
-    Math.max(0, s.스트레스 - 52) * 0.0085 +
-    // 신이 난다고 끝없이 더 배우지는 않는다. 어느 만큼 오르면 그다음은 앉아 있는 시간이 가른다.
-    (s.열정 - 60) * (s.열정 > 60 ? 0.0012 : 0.0035) +
+    Math.max(0, s.스트레스 - 52) * 0.0065 +
+    // 하고 싶어서 하는 아이는 같은 저녁에 더 배운다. 마음을 챙긴 집이 성적에서도 앞서야 한다.
+    (s.열정 - 60) * (s.열정 > 60 ? 0.005 : 0.0035) +
     (s.집중 - 52) * 0.0025 +
-    (s.성실 - 50) * 0.0015 +
-    // 집에 내 편이 있는 아이가 오래 버틴다. 아주 가까운 것과 가까운 것은 공부에서는 비슷하다.
-    (s.신뢰 - 62) * (s.신뢰 > 62 ? 0.0006 : 0.002)
+    (s.성실 - 50) * 0.004 +
+    // 집에 내 편이 있는 아이가 오래 버틴다.
+    (s.신뢰 - 62) * 0.002
   return (
-    limit(power, 0.15, 1.29) *
+    limit(power, 0.15, 1.55) *
+    // 어떤 아이인지 아는 집은 아이에게 맞게 시킨다. 성향을 다 알아낸 집은 같은 저녁에 열에 하나쯤 더 배운다.
+    (1 + 0.013 * natureCount(s)) *
     (on(s, 'burnout') ? 0.5 : 1) *
     (numb(s) ? 0.88 : 1) *
     (typeof greedOf === 'function' ? greedPower[greedOf(s) + 2] : 1) *
@@ -475,7 +480,7 @@ function slotGain(s, key) {
 const hobbyGrowth = { 2: { 과학: 0.05 }, 3: { 표현: 0.05 }, 4: { 국어: 0.06, 사회: 0.02 }, 5: { 표현: 0.1 } }
 // 같은 취미를 되풀이하는 저녁은 갈수록 덜 는다. 공짜 책 읽기가 돈 낸 수업을 이기지 않게 한다.
 const hobbyAgain = [1, 0.7, 0.45, 0.3, 0.2, 0.15, 0.1]
-const growthRoom = (x) => 1 - 0.78 * (x / 100) ** 2
+const growthRoom = (x) => 1 - 0.62 * (x / 100) ** 2.4
 // 저녁마다 배우는 몫. 같은 과목을 겹치거나 혼자 하는 저녁이 길어지면 갈수록 덜 는다.
 // 요일 차례가 아니라 많이 배우는 저녁부터 센다.
 const sameAgain = [1, 0.88, 0.5, 0.25, 0.12, 0.08, 0.05],
@@ -506,6 +511,9 @@ const evenLuck = (ease) => {
     low = stuckUnder(ease)
   return nightLuck[0] * low + nightLuck[1] * (top - low) + nightLuck[2] * (1 - top)
 }
+// 학교마다 저녁 공부가 실력이 되는 빠르기. 고등학교부터는 매일 앉아 있는 만큼 크게 갈린다.
+// 3.0까지는 어느 때나 1이라 아무리 잘 키워도 고3에 또래 평균(69점)을 못 넘었다.
+const stagePace = [1.1, 1.3, 1.85, 1.5]
 // 과목마다 느는 빠르기. 수학은 같은 저녁을 써도 더디고, 사회와 과학은 외운 만큼 는다.
 const subjectPace = [1, 0.8, 0.95, 1.06, 1.06, 1]
 // 방향마다 배우는 빠르기가 다르다. 좋아하는 걸 밀어주는 동안 다른 과목은 조금 느리다.
@@ -545,7 +553,7 @@ function passWeek(s, luck) {
       out = luck && lessonKind(key) && chance < skip ? -1 : nightMark(ease, chance)
       // 처진 과목이나 안 맞는 방식은 자주 막히지만, 배우는 몫의 평균은 어느 저녁이나 같다.
       const share = luck ? ((nightLuck[out] ?? 0) / evenLuck(ease)) * even : even
-      grown[sub] += 0.1035 * gains[day] * power * share * s.aptitude * subjectPace[sub] * dirPace(s, sub)
+      grown[sub] += 0.1035 * stagePace[stage(s)] * gains[day] * power * share * s.aptitude * subjectPace[sub] * dirPace(s, sub)
     } else if (type === 'hobby') {
       const again = hobbyAgain[(played[n] = (played[n] ?? -1) + 1)] * (s.dir === 'like' ? 1.4 : 1)
       for (const [k, v] of Object.entries(hobbyGrowth[n] || {})) grown[skills.indexOf(k)] += v * again
@@ -672,6 +680,8 @@ function forecast(s, choice = {}, weeks = 12) {
   }
   // 다섯 계절 내내 바라는 대로만 해 주면 싫은 과목부터 손을 놓는다.
   if (slackOf(z) >= 3) warns.push('하고 싶다는 것만 한 지 오래예요. 싫은 과목이 뒤로 밀려요.')
+  // 급한 일이 여럿이어도 마이너스에서 나올 길은 둘째 줄에 꼭 남긴다.
+  if (red && warns.indexOf(red) > 1) warns[1] = red
   return {
     cost: money.tuition + money.play,
     net,
@@ -1133,12 +1143,14 @@ function otherLines(s, nights, must) {
     if (s.hush > 0) s.hush--
     return lines
   }
+  // 곧 올 이야기에서 떠올릴 단서는 그 이야기보다 먼저 보여야 한다.
+  if (put(clueLine(s, true))) return lines
   if (put(wakeLine(s)) || put(afterLine(s)) || put(clingLine(s))) return lines
   // 할 줄 모르던 것을 할 줄 알게 된 날. 이 줄에는 도장이 찍힌다.
   // 시험이 끝난 뒤에 문제집을 채점하지는 않는다.
   if (s.grown && finished(s)) s.grown = null
   if (s.grown && !(s.hush > 0) && put(grownLine(s))) return lines
-  if (put(ruleLine(s)) || put(fundLine(s))) return lines
+  if (put(ruleLine(s)) || put(fundLine(s)) || put(clueLine(s))) return lines
   // 무거운 일이 있던 주에는 그 집 공기부터 보인다. 농담도 자랑도 잠깐 쉰다.
   if (s.hush > 0) {
     const line = feedLine(s, 'hush')
@@ -1508,6 +1520,8 @@ function yieldOf(s, plan, dir = 'study') {
 }
 const favoriteHobby = (s) =>
   s.wish && s.wish < 6 ? s.wish : s.temper.social ? 1 : [4, 2, 2, 5][mainTrack(s)]
+// 수학, 영어, 국어는 이만큼 앞서 있어도 먼저 넣는다. 늘 이 셋만 넣으면 고3에 사회와 과학만 5등급으로 남는다.
+const headStart = [3, 5, 4, 0, 0]
 function planBoard(s, dir = s.dir) {
   const st = stage(s),
     weak = weakOrder(s),
@@ -1519,9 +1533,10 @@ function planBoard(s, dir = s.dir) {
     st >= 2 && s.flags.classUntil >= s.turn && s.flags.classSubject != null
       ? 'live:' + s.flags.classSubject
       : ''
-  // 수학, 영어, 국어, 그다음 뒤처진 과목. 다섯 과목을 한 번씩 넣고 나서야 겹친다.
+  // 더 처진 과목부터 넣는다. 다섯 과목을 한 번씩 넣고 나서야 겹친다.
   // 학원을 하나만 보내는 쉬엄쉬엄에서는 국영수 가운데 그때 가장 처진 과목을 보낸다.
-  const order = [...new Set([...(dir === 'easy' ? weak.filter((k) => k < 3) : [1, 2, 0]), ...weak])],
+  const need = [0, 1, 2, 3, 4].sort((a, b) => s[skills[a]] - headStart[a] - (s[skills[b]] - headStart[b])),
+    order = [...new Set([...(dir === 'easy' ? weak.filter((k) => k < 3) : need), ...weak])],
     sub = (i) => order[i] ?? weak[(i - order.length) % weak.length]
   const lesson = (i) => (s.temper.social || s.현금 < 1500 || i % 2 ? 'academy:' : 'tutor:') + sub(i),
     alone = (i) => 'self:' + sub(i)
@@ -1781,10 +1796,6 @@ function seasonHeart(s, { dir = s.dir, board, once = '' } = {}) {
     .join(' ')
   return { heard, full, fx }
 }
-// 지난 계절에 어림이 틀린 만큼을 적어 뒀다가 다음 계절에 고쳐 말하던 자리. 견줘 보니 틀리는 것은 그때 만난 이야기 탓이고 집마다 버릇이 있는 것이 아니어서,
-// 고쳐 말하면 오히려 더 틀렸다. calendar.js 가 아직 부르는 이름이라 빈 채로 남겨 둔다.
-const noteMiss = () => {},
-  hopeOf = () => null
 // 석 달에 한 과목이 몇 점씩 느나
 const paceOf = (f) => mean(f.growth.slice(0, 5))
 function setSeason(s, choice = {}) {

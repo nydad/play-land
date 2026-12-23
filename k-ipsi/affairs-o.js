@@ -13,7 +13,13 @@
     atSchool = (s) => !isVacation(s) && !schoolOut(s),
     together = (s) => !on(s, 'separate'),
     // 계산대 앞에서 마주친 뒤. 그 전에는 {이웃} 엄마랑 인사하거나 연락하는 줄이 오지 않는다.
-    met = (s) => s.seen['w-moms-mart'] != null
+    met = (s) => s.seen['w-moms-mart'] != null,
+    // 나쁘게 끝난 뒤 한 해. 이사하면 옆집이 바뀌므로 거기서 그친다.
+    cold = (s) =>
+      s.affairs?.moms === 'bad' &&
+      s.seen['w-moms-later'] == null &&
+      s.turn - (s.seen['w-moms-bad'] ?? -99) < 14 &&
+      (s.flags.moved ?? -1) <= s.seen['w-moms-bad']
 
   affairs.moms = {
     name: '갈라진 학부모 모임',
@@ -22,7 +28,8 @@
     open: 'w-moms-open',
     span: [['초5-4', '중2-10']],
     within: 'school',
-    when: together,
+    // 단톡방에 흉을 잘못 올리고(a-wrong-chat) 얼마 안 된 집은 비켜 간다.
+    when: (s) => together(s) && !(s.turn - s.seen['a-wrong-chat'] < 8),
     truths: { mine: 3, rumor: 3, kids: 3 },
     heat: 56,
     creep: 2.4,
@@ -87,10 +94,22 @@
     max: 18,
     // {이웃} 엄마가 아무 일 없던 것처럼 말을 걸거나 학부모 모임에서 어울리는 이야기는 이 일이 끝난 뒤에 온다.
     clash: [
-      'a-no-academy', 'a-assign', 'a-chongmu', 'a-guitar', 'a-neighbor-night', 'a-wrong-chat', 'a-both-work', 'a-green', 'a-birthday',
+      'a-chonghoe', 'a-no-academy', 'a-chongmu', 'a-guitar', 'a-neighbor-night', 'a-wrong-chat', 'a-both-work', 'a-green', 'a-birthday',
       'a-tablet', 'a-ramen', 'a-dad-chat', 'a-alone', 'a-race', 'a-laps', 'b-noexam', 'b-iron', 'b-insa', 'b-toilet', 'c-moms', 'c-carpool',
-      'f-elevator', 'f-healthy', 'f-paper', 'f-bowls', 'z-dae-elevator', 'z-dae-elevator2', 'h-visit', 'h-near-2', 'h-info-1',
+      'b-shorts', 'f-elevator', 'f-healthy', 'f-paper', 'f-bowls', 'f-trains', 'z-dae-elevator', 'z-dae-elevator2', 'z-mok-banner',
+      'z-pyeong-snack', 'z-bong-mart', 'h-visit', 'h-near-2', 'h-info-1', 'h-desk',
     ],
+    // 조짐이 보일 때와 인사만 하고 지내는 한 해 동안에도 {이웃} 엄마는 다정하게 말을 걸지 않는다. 풀고 나면 다시 온다.
+    skips: [
+      'a-chonghoe', 'a-no-academy', 'a-chongmu', 'a-guitar', 'a-guard', 'a-neighbor-night', 'a-wrong-chat', 'a-both-work', 'a-green', 'a-birthday',
+      'a-tablet', 'a-ramen', 'a-dad-chat', 'a-alone', 'a-race', 'a-laps', 'b-noexam', 'b-iron', 'b-shorts', 'b-insa', 'b-toilet', 'c-vac',
+      'c-moms', 'c-carpool', 'f-elevator', 'f-healthy', 'f-paper', 'f-bowls', 'f-trains', 'z-dae-elevator', 'z-dae-elevator2', 'z-mok-banner',
+      'z-pyeong-snack', 'z-bong-mart', 'h-visit', 'h-near-2', 'h-info-1', 'h-desk',
+    ],
+    skipsIf: (s) => s.omen?.id === 'moms' || s.affair?.id === 'moms' || cold(s),
+    mute: /\{이웃\}|학부모 모임|학부모 단톡방|반 모임|반 엄마들|단톡방에 올라온 학원 질문/,
+    muteOn: cold,
+    later: { bad: ['w-moms-later', 11] },
     scar: ['모임에서 멀어진 뒤', '학교 소식을 늦게 듣고 저녁이 허전해요. ‘우리 둘을 챙긴다’나 ‘정보를 모은다’를 고르면 나아져요.'],
     season: {
       hot: [
@@ -150,7 +169,10 @@
         ['나', '무슨 일 있으세요?'],
         ['알림', '{상대} 엄마님이 나갔습니다'],
       ],
-      text: '저녁 설거지를 하다가 봤다. 조금 뒤 {친구} 엄마가 나한테만 메시지를 보냈다. ‘{이웃} 엄마 많이 속상해해요. 왜 그런지 아시죠?’ 나는 모르겠다.',
+      text: (s) =>
+        '저녁 설거지를 하다가 봤다. 조금 뒤 {친구} 엄마가 나한테만 메시지를 보냈다. ‘{이웃} 엄마 많이 속상해해요. 왜 그런지 아시죠?’ ' +
+        // 단톡방에 흉을 잘못 올린 적이 있는 집은 그 일부터 떠올린다.
+        (s.seen['a-wrong-chat'] != null ? '단톡방에 글을 잘못 올린 건 벌써 몇 달 전 일이고, 이번에는 정말 모르겠다.' : '나는 모르겠다.'),
       pick: [
         {
           say: '그동안 내가 쓴 글을 다시 다 읽는다',
@@ -547,6 +569,45 @@
       ],
     },
     {
+      // 인사만 하고 지낸 지 한 해쯤 됐을 때. 여기서부터 {이웃} 엄마가 나오는 이야기가 다시 온다.
+      id: 'w-moms-later',
+      chain: true,
+      if: (s) => (s.flags.moved ?? -1) <= (s.seen['w-moms-bad'] ?? -1),
+      topic: '이웃',
+      place: 'street',
+      who: 'moms',
+      face: 'home',
+      tone: 'listen',
+      alarm: 'talk',
+      title: '{이웃} 엄마가 먼저 말을 걸었다',
+      text: '퇴근길에 버스 정류장에서 {이웃} 엄마를 만났다. 학부모 모임이 갈라지고 한 해 가까이 고개만 숙이고 지나다녔다. 오늘도 그냥 가려는데 {이웃} 엄마가 나를 불렀다. “우리 이제 그만 어색하게 지내요. 저 그동안 많이 불편했어요.”',
+      pick: [
+        {
+          say: '“저도 그랬어요” 하고 같이 걷는다',
+          mark: '함께',
+          fx: '짜증-5 정보+3 체력-2',
+          then: '집까지 같이 걸으면서 애들 얘기를 했다. 그동안 {이웃}이/가 안경을 맞춘 것도 나는 몰랐다. 모임 얘기는 둘 다 안 꺼냈다. 밤에 {이웃} 엄마한테서 학원 설명회 날짜가 문자로 왔다. 한 해 만에 온 문자라 한 번 더 읽었다.',
+        },
+        {
+          say: '“그래요” 하고 인사만 하고 먼저 간다',
+          mark: '기다리기',
+          fx: '체력+3 짜증-2 정보-2',
+          then: '반가웠는데 막상 할 말이 없어서 장 볼 게 있다고 하고 먼저 왔다. 며칠 뒤 마트에서 만났을 때는 내가 먼저 인사하고 애들 키 얘기를 조금 했다. 예전처럼 지내려면 시간이 더 걸릴 것 같다.',
+        },
+        {
+          say: '모임이 갈라진 그때 일부터 꺼낸다',
+          mark: '나서기',
+          fx: '짜증-6 체력-4 정보+2',
+          then: (s) =>
+            ({
+              mine: '“그때 제가 {이웃} 얘기를 함부로 쓴 거, 정말 미안했어요.” {이웃} 엄마는 자기도 잘린 글만 보고 방부터 나간 게 마음에 걸렸다고 했다. 길에 서서 얘기하다 보니 저녁이 늦었다. 그래도 오랜만에 속이 편했다.',
+              rumor: '“그때 그 말, 저는 정말 안 했어요.” {이웃} 엄마는 나중에 다 들었는데 먼저 연락하기가 창피했다고 했다. 나한테 한 번만 물어봤으면 금방 끝났을 일이라 좀 서운했다. 그래도 미안하다는 말을 들으니 많이 풀렸다.',
+              kids: '“애들은 금방 풀었는데 우리가 너무 오래 갔네요.” 내가 그러자 {이웃} 엄마도 웃었다. 그때 {아이}한테 먼저 물어봤어야 했다고, 미안하다고 했다. 집에 와서 {아이}한테 말했더니 “이제야?” 하고 어이없어한다.',
+            })[why(s)],
+        },
+      ],
+    },
+    {
       id: 'w-moms-away',
       chain: true,
       topic: '이웃',
@@ -639,6 +700,9 @@
     away: '',
     min: 4,
     max: 9,
+    // 학원이 문을 닫는 고비(h-gone)는 같은 일이라 겪은 집에는 다시 오지 않는다.
+    skips: ['h-gone'],
+    skipsIf: (s) => s.affairs?.hakwon !== 'gone',
     clash: ['h-gone', 'c-tutor', 'c-academy', 'c-carpool', 'a-basic-again', 'h-enough', 'b-range'],
     scar: ['못 찾은 학원비', '{아이}이/가 새 학원에 마음을 못 붙여요. ‘정보를 모은다’나 ‘돈을 아낀다’를 고르면 나아져요.'],
     season: {
@@ -997,6 +1061,11 @@
     min: 4,
     max: 8,
     clash: ['b-phish', 'm-phish', 'b-voice', 'c-ticket', 'a-game-pay', 'b-approve'],
+    // 겪은 집에 사기 문자나 할머니가 속는 이야기, 사기 전화를 가볍게 끊는 줄이 또 오면 처음 당하는 집처럼 보인다.
+    skips: ['b-phish', 'm-phish'],
+    skipsIf: (s) => s.affairs?.voice !== 'gone',
+    mute: /사기 전화|모르는 번호/,
+    muteOn: (s) => s.affairs.voice !== 'gone',
     scar: ['전화벨이 무섭다', '모르는 번호만 떠도 가슴이 뛰어요. ‘아이 옆에 있어 준다’나 ‘우리 둘을 챙긴다’를 고르면 나아져요.'],
     season: {
       hot: ['{아이} 우는 목소리로 사기 전화가 온 뒤로 온 식구가 벨소리에 놀란다. {아이}은/는 어디를 가든 도착했다고 꼭 전화를 한다.'],
@@ -1073,6 +1142,8 @@
     {
       id: 'w-voice-night',
       chain: true,
+      // {짝}이/가 나오는 것은 mate 뿐이다. 나머지 사정은 따로 지내는 집에도 그대로 온다.
+      if: (s) => !on(s, 'separate') || why(s) !== 'mate',
       topic: '가족',
       place: 'room',
       who: 'me',
@@ -1271,7 +1342,12 @@
         const how = word(s) ? '암호를 대 보라고 했더니 저쪽에서 먼저 끊었다' : '이번에는 돈 얘기가 나오자마자 내가 끊었다'
         return {
           leak: '저녁을 먹는데 또 우는 목소리로 전화가 왔다. {아이}은/는 내 앞에서 밥을 먹고 있었다. ' + how + '. 경품 응모에 번호를 적어서 자기 탓이라던 얘기도 이제는 안 한다.',
-          mate: '저녁을 먹는데 또 우는 목소리로 전화가 왔다. ' + how + '. 지난번 전화에 속아 45만 원을 보낸 {짝}이/가 “나도 그렇게 끊을걸” 했다. 돈은 못 찾았지만 이제는 그 얘기를 하면서 같이 웃는다.',
+          mate:
+            '저녁을 먹는데 또 우는 목소리로 전화가 왔다. ' +
+            how +
+            (on(s, 'separate')
+              ? '. 지난번 전화에 속아 45만 원을 보낸 {짝}한테도 조심하라고 전화했다. {짝}은/는 자기도 오늘 받았는데 바로 끊었다고 했다. 떨어져 지내도 이런 건 서로 알려 주기로 했다.'
+              : '. 지난번 전화에 속아 45만 원을 보낸 {짝}이/가 “나도 그렇게 끊을걸” 했다. 돈은 못 찾았지만 이제는 그 얘기를 하면서 같이 웃는다.'),
           gran: '저녁을 먹는데 할머니가 전화하셨다. 우는 목소리로 또 전화가 왔는데 이번에는 듣자마자 끊으셨단다. 지난번에는 {아이}인 줄 알고 60만 원을 보내셨다. 돈은 못 찾았지만 할머니 목소리가 오랜만에 크셨다.',
         }[why(s)]
       },
@@ -1304,7 +1380,11 @@
       text: (s) =>
         ({
           leak: '우는 전화에 돈을 보낸 식구는 ' + (paid(s) ? '나뿐이다' : '없다') + '. 그런데 {아이}은/는 경품 응모에 번호를 적어서 그런 전화가 왔다고 아직도 자기 탓을 한다. 벨이 울리면 {아이}도 나도 하던 일을 멈춘다.',
-          mate: '{짝}이/가 우는 전화를 받은 날 45만 원을 보낸 게 맞았다. 창피해서 말을 못 했다는데, 서로 알고 난 뒤로 돈 얘기만 나오면 둘 다 말이 없다. {아이}은/는 벨이 울릴 때마다 우리 얼굴부터 본다.',
+          mate:
+            '{짝}이/가 우는 전화를 받은 날 45만 원을 보낸 게 맞았다. 창피해서 말을 못 했다는데, ' +
+            (on(s, 'separate')
+              ? '따로 지내다 보니 그 얘기를 제대로 꺼낼 틈도 없었다. {아이}은/는 벨이 울릴 때마다 또 그 전화인 줄 알고 내 얼굴부터 본다.'
+              : '서로 알고 난 뒤로 돈 얘기만 나오면 둘 다 말이 없다. {아이}은/는 벨이 울릴 때마다 우리 얼굴부터 본다.'),
           gran: '할머니도 {아이} 우는 목소리에 속아서 60만 원을 보내신 게 맞았다. 자식들이 알까 봐 혼자 끙끙 앓으셨다고 한다. 그 뒤로 할머니는 우리 전화도 잘 안 받으신다. 벨만 울려도 가슴이 뛴다고 하신다.',
         })[why(s)],
       pick: [

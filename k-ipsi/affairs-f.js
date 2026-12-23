@@ -46,7 +46,7 @@
     why: '단짝 {친구}이랑/랑 절교해서 {아이}은/는 매주 친구가 줄고 스트레스가 쌓인다. 옆에 있어 주거나 좋아하는 걸 밀어주면 잦아든다.',
     hint: '{아이}이/가 {친구} 얘기를 안 한다',
     signs: [
-      { t: '저녁마다 {친구} 얘기를 하던 {아이}이/가 요즘은 그 이름을 통 안 꺼낸다. {친구}은/는 잘 있냐고 물으니 “몰라” 하고 물만 마셨다.', place: 'dinner', who: 'me', face: 'quiet', run: 'rest' },
+      { t: '저녁마다 {친구} 얘기를 하던 {아이}이/가 요즘은 그 이름을 통 안 꺼낸다. {친구}은/는 잘 있냐고 물으니 “몰라” 하고 물만 마셨다.', first: true, place: 'dinner', who: 'me', face: 'quiet', run: 'rest' },
       { t: '늘 {친구}이랑/랑 같이 오던 {아이}이/가 이번 주는 사흘째 혼자 왔다. 싸웠냐고 물으니 {친구}이/가 먼저 간 거라고만 했다.', place: 'street', who: 'child', face: 'quiet', run: 'walk', if: atSchool },
       { t: '토요일이면 {친구}이랑/랑 나가던 {아이}이/가 오늘은 집에 있다. 텔레비전을 틀어 놓고 창밖만 보길래 같이 장을 보러 나갔다.', place: 'living', who: 'child', face: 'uneasy', run: 'rest' },
       { t: '{아이}이/가 저녁을 먹다가 휴대폰을 뒤집어 놨다. 누구냐고 물으니 아무도 아니라면서 밥을 반이나 남기고 일어났다.', place: 'dinner', who: 'child', face: 'uneasy', run: 'phone', if: phone },
@@ -107,11 +107,19 @@
     min: 11,
     max: 16,
     // {친구}이랑/랑 놀거나 {친구}이/가 밥을 먹으러 오는 이야기는 이 일이 끝난 뒤에 온다.
+    // 졸업식(a-graduation)과 중학교 배정(a-assign)은 한 번뿐이라 막지 않고 그 글이 절교한 줄 안다.
     clash: [
-      'a-snack-tab', 'a-fridge', 'a-group', 'a-bus', 'a-graduation', 'b-dinner', 'b-fight', 'b-shorts', 'b-walk', 'b-skipmeal',
-      'b-photos340', 'b-contract', 'b-concert', 'f-fridge', 'f-leftover', 'f-radish', 'f-informant', 'z-bun-duck', 'h-buddy', 'h-lie',
-      'h-echo', 'h-elevator',
+      'a-snack-tab', 'a-fridge', 'a-group', 'a-bus', 'a-four-beds', 'a-no-trip', 'a-gifted', 'a-rehearsal', 'a-swim', 'a-choi',
+      'a-snail', 'a-lost-coat', 'a-velcro', 'b-dinner', 'b-fight', 'b-shorts', 'b-walk', 'b-skipmeal', 'b-photos340', 'b-contract',
+      'b-concert', 'b-cars', 'b-tissue', 'b-diary', 'b-demerit', 'b-homework', 'b-only', 'b-movie', 'b-speaker', 'b-kickout',
+      'b-knit', 'b-cast', 'b-note', 'f-fridge', 'f-leftover', 'f-radish', 'f-informant', 'z-bun-duck', 'z-pyeong-snack', 'z-child-go',
+      'h-buddy', 'h-lie', 'h-echo', 'h-elevator', 'h-answer', 'h-hair', 'h-umbrella', 'h-hand',
     ],
+    // 끝내 갈라선 집에는 {친구}네 치킨집에 얽힌 외상 얘기가 오지 않는다. 새로 사귄 {친구}네는 치킨집을 하지 않는다.
+    skips: ['a-snack-tab'],
+    skipsIf: (s) => s.affairs?.cut === 'bad',
+    // 말도 안 하는 사이인데 {친구}이랑/랑 놀았다는 줄이 나오지 않게 한다. 갈라선 뒤 한 해는 새 친구 사귀기를 겁내는 때라 그때도 막는다.
+    mute: /\{친구\}|친구들|친구 다섯|애들이랑/,
     scar: ['단짝을 잃은 자리', '{멀어진친구}이랑/랑 절교한 뒤로 {아이}이/가 새 친구 사귀기를 겁내요. ‘아이 옆에 있어 준다’나 ‘좋아하는 걸 밀어준다’를 고르면 나아져요.'],
     wake: {
       good: [
@@ -778,7 +786,7 @@
     hint: '애들끼리 하는 얘기를 {아이}만 모른다',
     signs: [
       { t: '{아이}이/가 저녁을 먹다가 놀이공원 표가 얼마냐고 물었다. 가고 싶냐고 하니 “아니, 그냥” 하고 다시 밥을 먹는다.', place: 'dinner', who: 'me', face: 'uneasy', run: 'talk' },
-      { t: '애들이 웃길래 무슨 얘기냐고 물었더니 아무것도 아니라고 했단다. {아이}이/가 양말을 벗다가 그 말을 하고는 잠깐 멍하니 앉아 있었다.', place: 'living', who: 'child', face: 'quiet', run: 'rest' },
+      { t: '애들이 웃길래 무슨 얘기냐고 물었더니 아무것도 아니라고 했단다. {아이}이/가 양말을 벗다가 그 말을 하고는 잠깐 멍하니 앉아 있었다.', first: true, place: 'living', who: 'child', face: 'quiet', run: 'rest' },
       { t: '{아이}이/가 {상대} 생일 선물이라며 스티커 세트를 골랐다. 생일에 뭐 하냐고 물으니 “글쎄, 아직 못 들었어” 했다.', place: 'store', who: 'child', face: 'home', run: 'walk' },
     ],
     ask: {
@@ -810,7 +818,9 @@
     min: 4,
     max: 8,
     away: '',
-    clash: ['a-birthday', 'b-gift'],
+    // 단톡방에서 정한 걸 저만 몰랐다는 이야기(a-red)는 같은 얘기가 두 번 이어지는 것처럼 들린다.
+    clash: ['a-birthday', 'b-gift', 'a-red', 'a-velcro', 'b-dinner', 'b-walk', 'b-kickout'],
+    mute: /친구들|친구 다섯|반 애들|애들이랑|놀이공원/,
     scar: ['못 받은 초대', '{아이}이/가 아직 주말마다 저만 빠졌을까 봐 걱정해요. ‘골고루 한다’나 ‘쉬엄쉬엄 간다’를 고르면 나아져요.'],
     wake: {
       good: [

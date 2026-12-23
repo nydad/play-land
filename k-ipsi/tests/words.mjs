@@ -206,7 +206,7 @@ for (const story of book.all.values()) {
       try {
         const r = e.choose(z, item, p.i)
         if (!r) return faults.add(`${story.id} 선택 ${p.i + 1}: 고를 수 있다더니 받아 주지 않는다`, s.name)
-        for (const t of [r.say, r.then, r.clue, r.learned?.text, ...r.board]) if (t) readDone(where(`선택 ${p.i + 1} 뒤`), s, t)
+        for (const t of [r.say, r.then, r.clue?.text, r.learned?.text, ...r.board]) if (t) readDone(where(`선택 ${p.i + 1} 뒤`), s, t)
       } catch (error) {
         faults.add(`${story.id} 선택 ${p.i + 1}: 고르는 중 오류 ${error.message}`, s.name)
       }

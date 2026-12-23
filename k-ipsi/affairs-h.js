@@ -29,6 +29,8 @@
     span: [['초6-4', '고1-10']],
     months: [3, 4, 5, 6, 9],
     within: 'class',
+    // 아들 집에도 오지만 딸 집에 더 자주 온다.
+    weight: (s) => (s.family.girl ? 1.6 : 0.8),
     // 중학생부터는 말이 휴대폰으로 돌아서 폰이 있는 집에만 온다.
     when: (s) => atSchool(s) && (little(s) || on(s, 'phone')),
     truths: { said: 3, heard: 3, added: 2 },
@@ -41,7 +43,7 @@
     hint: '셋이 놀기로 한 약속이 깨졌다',
     signs: [
       { t: '저녁을 먹는데 {아이}이/가 {상대}, {셋째} 얘기를 안 한다. 셋이 늘 붙어 다녀서 밥때마다 그 얘기만 하던 애다.', place: 'dinner', who: 'me', face: 'quiet', run: 'rest' },
-      { t: '주말에 {상대}, {셋째}이랑/랑 영화를 본다더니 토요일 아침에 {아이}이/가 안 간다고 했다. 왜냐고 물으니 “그냥” 하고 도로 누웠다.', place: 'roomDay', who: 'child', face: 'sulky', run: 'rest', light: 'day' },
+      { t: '주말에 {상대}, {셋째}이랑/랑 영화를 본다더니 토요일 아침에 {아이}이/가 안 간다고 했다. 왜냐고 물으니 “그냥” 하고 도로 누웠다.', first: true, place: 'roomDay', who: 'child', face: 'sulky', run: 'rest', light: 'day' },
       { t: '교문 앞에서 기다리는데 셋이 나왔다. {상대}과/와 {셋째}은/는 떠들면서 앞에 오고 {아이}은/는 조금 떨어져서 신발만 보고 걸어왔다.', place: 'gate', who: 'child', face: 'quiet', run: 'walk', if: atSchool },
       { t: '설거지를 하는데 {아이}이/가 와서 물었다. “친구가 누구 욕하면 {나}은/는 뭐라고 해?” 누가 그러냐고 물었더니 아니라면서 가 버렸다.', place: 'kitchenNight', who: 'me', face: 'uneasy', run: 'talk', light: 'night' },
       { t: '방에서 통화하던 {아이}이/가 내가 들어가니까 “나중에 얘기해” 하고 끊었다. 누구냐고 물으니 {셋째}이/가 건 거라고만 했다.', place: 'room', who: 'child', face: 'uneasy', run: 'phone', if: texting },
@@ -131,7 +133,8 @@
     max: 18,
     away: 'w-talk-away',
     // 반에서 다른 큰 싸움이 나거나, 반 애들과 우르르 어울리거나, 친구네 간다고 둘러대는 이야기는 이 일이 끝난 뒤에 온다.
-    clash: ['b-witness', 'b-witness-after', 'h-lie', 'a-birthday', 'b-kickout'],
+    clash: ['b-witness', 'b-witness-after', 'h-lie', 'a-birthday', 'b-kickout', 'a-wrong-chat', 'a-red', 'a-velcro', 'b-leftchat', 'b-dinner', 'b-walk', 'b-photos340'],
+    mute: /친구들|친구 다섯|반 애들|애들이랑|단톡방/,
     scar: ['뒷말이 남긴 자리', '{아이}이/가 친구들 앞에서 말을 아껴요. ‘정보를 모은다’나 ‘쉬엄쉬엄 간다’를 고르면 나아져요.'],
     wake: {
       good: [
@@ -1033,7 +1036,7 @@
     why: '누가 누구를 따라 샀다는 말이 반에 돌아서 {아이}은/는 매주 친구가 줄고 스트레스가 쌓인다. 좋아하는 걸 밀어주거나 돈을 아끼면 잦아든다.',
     hint: '새로 산 옷을 안 입고 다녔다',
     signs: [
-      { t: '조르고 졸라서 산 새 옷을 {아이}이/가 안 입는다. 오늘도 빨아 놓은 걸 옆으로 밀고 작년 옷을 꺼내 입고 갔다. 돈이 아깝다.', place: 'roomDay', who: 'child', face: 'sulky', run: 'walk', light: 'day' },
+      { t: '조르고 졸라서 산 새 옷을 {아이}이/가 안 입는다. 오늘도 빨아 놓은 걸 옆으로 밀고 작년 옷을 꺼내 입고 갔다. 돈이 아깝다.', first: true, place: 'roomDay', who: 'child', face: 'sulky', run: 'walk', light: 'day' },
       { t: '용돈 준 지 일주일도 안 됐는데 다 썼다고 한다. 뭘 샀냐고 물으니 {아이}은/는 “그냥 이것저것” 하고 필통을 가방에 넣었다.', place: 'living', who: 'me', face: 'uneasy', run: 'talk' },
       { t: '아침에 {아이}이/가 거울 앞에서 머리를 묶었다 풀었다 하다가 지각할 뻔했다. 아까 묶은 게 낫다고 했더니 그 머리는 애들이 뭐라고 한다며 다시 풀었다.', place: 'door', who: 'child', face: 'uneasy', run: 'rest', light: 'day', if: atSchool },
     ],
@@ -1066,7 +1069,9 @@
     max: 9,
     away: '',
     // 화장한 얼굴로 나가려는 아침, 다들 입는 패딩을 사 달라는 이야기는 같은 얘기로 들려서 이 일이 끝난 뒤에 온다.
-    clash: ['b-suncream', 'b-padding'],
+    // {친구}이/가 똑같은 패딩을 입고 오는 이야기(a-lost-coat)도 그렇다.
+    clash: ['b-suncream', 'b-padding', 'a-lost-coat'],
+    mute: /똑같은 운동화|유행/,
     scar: ['따라 한다는 말', '{아이}이/가 새 물건을 사고도 잘 안 꺼내요. ‘좋아하는 걸 밀어준다’나 ‘돈을 아낀다’를 고르면 나아져요.'],
     wake: {
       good: [

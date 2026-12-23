@@ -646,8 +646,8 @@ test('추가모집은 정시까지 끝나고 등록한 곳이 없을 때만', ()
   assert(e.extraResults(s, e.lastVacancies(s)[0]))
   assert.equal(e.extraResults(s, 0), null, '자리가 안 난 곳')
 })
-test('쉰여섯 학과: 만점이면 모두 붙고 바닥이면 모두 떨어진다', () => {
-  assert.equal(e.colleges.length, 56)
+test('일흔 학과: 만점이면 모두 붙고 바닥이면 모두 떨어진다', () => {
+  assert.equal(e.colleges.length, 70)
   let checked = 0
   for (const c of e.colleges)
     for (const high of [true, false]) {
@@ -679,7 +679,7 @@ test('쉰여섯 학과: 만점이면 모두 붙고 바닥이면 모두 떨어진
         assert(e.eligibility(s, c) && !e.validRegular(s, [c.id]) && !e.evaluateOffers(s)[0].win, '기록이 빠지면 못 쓴다')
       }
     }
-  assert.equal(checked, 224)
+  assert.equal(checked, 280)
 })
 test('아이가 가져온 원서: 약속을 지켰는지는 붙었는지가 아니라 썼는지로 본다', () => {
   assert(e.colleges.every((c) => e.wishLines[c.major]?.length === 2), '학과마다 아이가 하는 말이 두 줄')
@@ -1515,7 +1515,7 @@ test('이야기 고르기: 요 몇 달에 나온 소재는 뒤로 밀리고, 앞
     s.motif = { 단톡방: s.turn - 9 }
     assert.equal(e.staleness(s, x), fresh, x.id)
   }
-  const later = all.filter((x) => x.at && e.followsUp(x)).map((x) => x.id)
+  const later = all.filter((x) => (x.at || x.from) && e.followsUp(x)).map((x) => x.id)
   assert(later.includes('f-heater') && !later.includes('c-pass'), later.join())
   // 할머니, 이웃, 친구, 직장 갈래는 통째로 빠지는 집이 있다. 아이의 꿈 갈래는 앞을 겪었으면 뒤도 온다.
   const dreams = later.filter((id) => e.storyOf(id).arc === '꿈')

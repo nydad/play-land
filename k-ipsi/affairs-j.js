@@ -36,7 +36,7 @@
     why: '{상대}이/가 부를 때마다 나가고 돈도 내느라 {아이}은/는 매주 스트레스가 쌓이고 다른 친구와 멀어진다. 정보를 모으며 다른 집 얘기를 듣거나, 좋아하는 걸 밀어주면 잦아든다.',
     hint: '전화만 오면 뛰어나갔다',
     signs: [
-      { t: '저녁 여덟 시에 {아이} 휴대폰이 울렸다. “어, 지금?” 하더니 잠깐 나갔다 온다고 한다. 어디 가냐고 물었는데 벌써 문이 닫혔다.', place: 'door', who: 'child', face: 'uneasy', run: 'walk', light: 'night' },
+      { t: '저녁 여덟 시에 {아이} 휴대폰이 울렸다. “어, 지금?” 하더니 잠깐 나갔다 온다고 한다. 어디 가냐고 물었는데 벌써 문이 닫혔다.', first: true, place: 'door', who: 'child', face: 'uneasy', run: 'walk', light: 'night' },
       { t: '그저께 만 원을 줬는데 {아이}이/가 벌써 다 썼다고 한다. 뭐 사 먹었냐고 물으니 “애들이랑” 하고 만다. 그러면서 집에 오면 배고프다고 밥부터 찾는다.', place: 'kitchen', who: 'me', face: 'uneasy', run: 'talk' },
       { t: '{아이} 가방에서 모르는 애 체육복이 나왔다. {상대} 건데 빨아다 주기로 했다고 한다. 왜 네가 빨아다 주냐고 하니 “그냥”이란다.', place: 'paper', who: 'child', face: 'quiet', run: 'rest', if: atSchool },
       { t: '{아이}이/가 요즘 {친구} 얘기를 통 안 한다. 대신 {상대}은/는 키가 {나}만 하다, 게임도 제일 잘한다, 그런 얘기를 자주 한다.', place: 'dinner', who: 'me', face: 'home', run: 'talk' },
@@ -122,7 +122,9 @@
     min: 11,
     max: 17,
     // 친구들과 돈 없이도 잘 노는 이야기나, 지갑·PC방·빌린 돈이 또 나오는 이야기는 이 일이 끝난 뒤에 온다.
-    clash: ['b-wallet', 'b-pc', 'b-walk', 'b-homework', 'b-borrow', 'b-gift', 'b-witness', 'b-fight', 'b-speaker', 'a-snack-tab', 'h-lie', 'h-buddy'],
+    clash: ['b-wallet', 'b-pc', 'b-walk', 'b-homework', 'b-borrow', 'b-gift', 'b-witness', 'b-fight', 'b-speaker', 'b-myself', 'a-snack-tab', 'h-lie', 'h-buddy'],
+    // 용돈이 {상대}한테 다 들어가는 줄 아직 모르는 때다. 용돈이 남았다거나 어디 썼는지 적어 왔다는 줄은 나오지 않는다.
+    mute: /용돈|PC방|친구들|친구 다섯/,
     scar: ['불려 다니던 버릇', '{아이}이/가 아직 전화벨만 울려도 벌떡 일어나요. ‘정보를 모은다’나 ‘좋아하는 걸 밀어준다’를 고르면 나아져요.'],
     wake: {
       good: [
@@ -901,7 +903,7 @@
     why: '몇 년 모은 게임 계정을 못 찾아서 {아이} 의욕이 매주 떨어지고 {상대}하고도 멀어진다. 좋아하는 걸 밀어주거나 골고루 하게 하면 잦아든다.',
     hint: '게임하다 자꾸 접속이 끊겼다',
     signs: [
-      { t: '게임을 하던 {아이}이/가 “아, 또!” 하고 소리를 질렀다. 다른 데서 누가 접속해서 끊겼단다. 전에도 그랬냐고 물으니 “가끔” 한다.', place: 'screen', who: 'child', face: 'startled', run: 'write', emote: '!' },
+      { t: '게임을 하던 {아이}이/가 “아, 또!” 하고 소리를 질렀다. 다른 데서 누가 접속해서 끊겼단다. 전에도 그랬냐고 물으니 “가끔” 한다.', first: true, place: 'screen', who: 'child', face: 'startled', run: 'write', emote: '!' },
       { t: '{아이} 게임에 새 기기로 접속했다는 문자가 내 폰으로 왔다. 가입할 때 내 번호를 적어서 그렇다. {아이}은/는 그거 괜찮은 거라며 넘겼다.', place: 'office', who: 'meOnly', face: 'quiet', run: 'phone' },
       { t: '토요일은 게임을 해도 되는 날인데 {아이}이/가 컴퓨터를 켜 놓고 보고만 있었다. 왜 안 하냐고 물으니 “오늘은 그냥 안 할래” 한다.', place: 'screen', who: 'child', face: 'quiet', run: 'rest', light: 'day' },
     ],
@@ -948,7 +950,9 @@
     max: 9,
     away: '',
     // 게임을 하다 욕을 하거나 돈을 빌리는 이야기가 겹치면 어느 게임 얘기인지 헷갈린다.
-    clash: ['b-swear', 'b-borrow'],
+    clash: ['b-swear', 'b-borrow', 'b-pc', 'b-game', 'b-approve', 'a-game-pay', 'a-console'],
+    // 보드게임은 그대로 둔다.
+    mute: /(^|[^드])게임|PC방/,
     scar: ['못 찾은 게임 계정', '{아이}이/가 저녁마다 할 일을 못 찾고 누워 있어요. ‘좋아하는 걸 밀어준다’나 ‘골고루 한다’를 고르면 나아져요.'],
     wake: {
       good: [

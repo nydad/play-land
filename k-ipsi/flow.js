@@ -137,7 +137,8 @@ const pace = () => (tapOn() ? 1 : [2.3, 1, 0.45, 0.2][flow.speed]) * autoHurry(0
 const reading = () => (tapOn() ? 1 : [1.9, 1, 0.64, 0.4][flow.speed]) * autoHurry(0.32)
 // 자동 플레이는 큰일과 이야기를 따라간다. 늘 있는 저녁 얘기는 그 사이가 빌 때만 나온다.
 // 초등학교와 중학교는 더 빨리 지나가서, 고른 일의 뒷이야기와 식구들이 알아서 한 작은 일도 조용한 때에만 보여 준다(작은 일은 수첩에 다 적힌다).
-// 큰일, 시험, 수업을 빠진 날, 수치가 위험해진 주는 어느 때나 보여 준다. ‘천천히’로 보면 하나도 안 거른다.
+// 이어지는 큰일의 한 줄도 매주 나오지는 않는다. 큰일의 이야기는 다 보여 준다.
+// 시험, 수업을 빠진 날, 수치가 위험해진 주는 어느 때나 보여 준다. ‘천천히’로 보면 하나도 안 거른다.
 const skimming = () => autoOn() && flow.speed > 0 && stage(s) < 2
 // 마지막으로 무언가를 보여 준 지 gap 주가 지났나. 보여 주기로 하면 그 주를 적어 둔다.
 function smallRoom(gap = 0) {
@@ -146,12 +147,13 @@ function smallRoom(gap = 0) {
   flow.small = now
   return true
 }
-const heavyActs = ['affair', 'sign', 'cling', 'grew', 'exam'],
+const heavyActs = ['affair', 'sign', 'cling'],
   tailActs = ['after', 'wake', 'hush', 'rule', 'fund', 'lamp', 'away']
 function autoLine(l) {
   const young = stage(s) < 2
-  if (l.why || l.slide || l.grew || l.out === -1 || heavyActs.includes(l.act)) return smallRoom()
-  return smallRoom(tailActs.includes(l.act) ? (young ? 3 : 0) : young ? 5 : 3)
+  if (l.why || l.slide || l.grew || l.out === -1 || ['grew', 'exam'].includes(l.act)) return smallRoom()
+  if (heavyActs.includes(l.act) || tailActs.includes(l.act)) return smallRoom(young ? 4 : 2)
+  return smallRoom(young ? 5 : 4)
 }
 // 넘기는 방법 다섯. 0은 눌러서 넘기는 것이고, 1부터는 저절로 넘어가는 빠르기다.
 const turnNames = ['눌러서', '천천히', '보통', '빠르게', '아주 빠르게']
@@ -569,7 +571,7 @@ const teaches = (l) => !!l.why && l.act !== 'cling' && (!l.slide || (['start', '
 // 한 주가 흐르는 시간. 내레이션이 붙은 주에는 본문과 내레이션을 이어서 읽는 시간만 준다.
 function weekSpan(lines, letters) {
   // 글이 없는 주는 스치듯 지나간다. 초등학교와 중학교는 더 짧다.
-  if (!lines.length) return (stage(s) < 2 ? 360 : 800) * pace()
+  if (!lines.length) return (stage(s) < 2 ? 280 : 620) * pace()
   const whys = sum(lines.map((l) => l.why?.length || 0))
   // 글자 수만큼 읽을 시간을 주고, 글이 바뀐 것을 알아채는 틈만 조금 붙인다.
   if (!whys) return Math.max(1700, Math.min(9000, 350 + letters * 80)) * pace()
@@ -760,7 +762,7 @@ function arrive(item) {
   $('stamp').innerHTML = `<div class="fl-alarm${e?.crisis || e?.big ? ' hot' : ''}">${icon(pic, 34)}<b>${text}</b></div>`
   sfx(noise)
   if (typeof Sound !== 'undefined') Sound.duck(900)
-  flowWait(Math.max(380 * autoHurry(0.6), (autoOn() ? 460 : 700) * pace()), () => {
+  flowWait(Math.max(380 * autoHurry(0.6), (autoOn() ? 320 : 700) * pace()), () => {
     // 넘기던 손이 막 뜬 화면의 ‘확인’이나 보기까지 누르지 않게 여기서부터 다시 센다.
     flow.skipped = performance.now()
     render()
@@ -928,14 +930,17 @@ function passFits() {
   // 눕힌 휴대폰의 글 칸은 크기가 정해져 있어서 글이 칸을 넘치는지만 본다.
   if (lying()) return $('caption').scrollHeight <= $('caption').clientHeight + 2
   fitStage()
-  const frame = document.querySelector('.frame'),
-    big = getComputedStyle($('book')).zoom || 1,
+  const frame = document.querySelector('.frame')
+  // 그림이 서서히 커지는 도중에 재면 아직 작아서 자리가 없는 줄 안다.
+  frame.style.transition = 'none'
+  const big = getComputedStyle($('book')).zoom || 1,
     ratio = frame.getBoundingClientRect().width / frame.offsetWidth || 1,
     paper = $('paper'),
     // 휴대폰에서는 접힌 가족 줄이 화면 맨 아래를 덮는다.
     fold = innerWidth <= 810 && getComputedStyle(paper).position === 'sticky' ? paper.offsetHeight : 0,
     low = Math.max(...[...$('left').children, ...$('under').children].map((n) => n.getBoundingClientRect().bottom))
-  return (low + scrollY) / ratio <= (innerHeight - autoRoom()) / big - fold + 3 && frame.offsetHeight >= (innerWidth <= 810 ? 96 : 120)
+  // 넓은 화면은 바닥에 여백이 있어서 그만큼 덜 쓴다.
+  return (low + scrollY) / ratio <= (innerHeight - autoRoom()) / big - fold - (innerWidth <= 810 ? -3 : 12) && frame.offsetHeight >= (innerWidth <= 810 ? 96 : 120)
 }
 function passing(item) {
   const way = passNow(item)
@@ -980,7 +985,7 @@ function passing(item) {
       else runWeek()
     }
   // 자동 플레이에서는 식구들이 알아서 한 일이 다른 일과 바로 붙어 오면 넘어간다. 아이를 새로 알게 된 일은 꼭 보여 준다.
-  if (e && autoOn() && flow.speed && !r.learned && !smallRoom(stage(s) < 2 ? 5 : 2)) {
+  if (e && autoOn() && flow.speed && !r.learned && !smallRoom(stage(s) < 2 ? 5 : 3)) {
     save()
     if (typeof panelMoved === 'function') panelMoved(r.moved)
     return leave()
@@ -1035,8 +1040,9 @@ function passing(item) {
   const wait = span(letters(now) + (teach?.why.length || 0))
   passScene(scene, what)
   page(now, title(1), '', wait)
-  // 글이 길어 한 화면에 안 들어오면 글자를 조금 줄여 보고, 그래도 안 되면 두 장으로 나눈다.
-  if (passFits() || ($('caption').querySelector('.fl-lines').classList.add('snug'), passFits())) {
+  // 글이 길어 한 화면에 안 들어오면 글자와 띠를 조금 줄이고(snug), 그다음에는 옆의 것을 접는다(flat). 그래도 안 되면 두 장으로 나눈다.
+  const roomier = (name) => ($('caption').querySelector('.fl-lines').classList.add(name), passFits())
+  if (passFits() || roomier('snug') || roomier('flat')) {
     keep(now)
     flowWait(tapOn() ? 900 : 700 + what.length * 45 * pace(), after, true)
     return flowPause(wait, leave)
@@ -1197,9 +1203,10 @@ function resultView(r, next = render) {
     heat = affairRow(r.affair),
     gauges = gaugeRows(s, r.moved || [])
   // 짧은 결과는 글만 읽고 넘어가고, 글이 길거나 큰일이 움직였으면 막대까지 볼 틈을 준다.
-  const much = heat ? 1 : limit((r.then.length - 90) / 40, 0, 1),
-    look = (gauges.split('<li').length - 1) * 150 * much + bareText(heat).length * 55 + bareText(extra).length * 42,
-    wait = Math.max(2300, Math.min(14000, text.ms + 350 + r.then.length * 36 + look)) * (stay ? Math.max(0.36, reading()) : reading())
+  // 막대와 숫자는 읽는 것이 아니라 훑는 것이라 한글만 센다.
+  const much = heat ? 0.5 : limit((r.then.length - 90) / 40, 0, 1),
+    look = (gauges.split('<li').length - 1) * 150 * much + bareText(heat).replace(/[^가-힣]/g, '').length * 55 + bareText(extra).length * 42,
+    wait = Math.max(2300, Math.min(14000, text.ms + 200 + r.then.length * 36 + look)) * (stay ? Math.max(0.36, reading()) : reading())
   $('under').innerHTML =
     '<div class="fl-result">' +
     heat +

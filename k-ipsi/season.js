@@ -1,7 +1,7 @@
 'use strict'
 // 석 달에 한 번 여는 '방향 정하기'와, 계절 중간에 저녁을 고치는 종이.
 // 카드를 고르면 왼쪽(휴대폰은 아래)에서 석 달 뒤의 얼굴이 먼저 움직인다.
-const { seasonView, seasonSheet } = (() => {
+const { seasonView, seasonSheet, seasonMoney } = (() => {
   // 카드 그림 번호. 앞의 다섯은 아이 방향, 뒤의 넷은 내가 할 일이다.
   const artNo = { study: 1, balance: 2, like: 3, easy: 4, save: 5, near: 6, work: 7, info: 8, us: 9 }
   const kinds = ['academy', 'tutor', 'live', 'study', 'online', 'self', 'hobby', 'family', 'rest']
@@ -778,7 +778,10 @@ const { seasonView, seasonSheet } = (() => {
     // 명절이나 생일에 드는 큰돈까지 셈한 까닭은 통장 칸에 없으므로 그대로 둔다.
     const fits = (w) => w && !(nay && phone() && /^달마다 [\d,]+만 원씩 통장이 줄어요/.test(w))
     const lines = v.look === 'role' ? [left, put, first, nay, ...rest] : [nay, left, first, put, ...rest]
-    return lines.filter(fits).slice(0, tall() ? 3 : 2)
+    const told = lines.filter(fits).slice(0, tall() ? 3 : 2)
+    // 통장이 마이너스인 집에는 까닭과 나올 길을 적은 줄이 다른 말에 밀려 빠지지 않게 한다.
+    if (f.red && s.현금 < 0 && !told.includes(f.red)) told[told.length - 1] = f.red
+    return told
   }
   // 바라던 것과 다른 카드를 고르는 첫 번째부터 아이 말과 떨어질 마음을 적는다.
   function nayLine() {
@@ -842,7 +845,10 @@ const { seasonView, seasonSheet } = (() => {
   // 사이는 두 얼굴이 떨어진 거리로 보인다. 카드를 바꾸면 움직이는 것이 보이게 달라지는 만큼은 부풀린다.
   const apart = (n, change) => limit((100 - n) / 200 - change * 0.035, 0, 1).toFixed(2)
   // ‘지금 30 → 석 달 뒤 48 ▲18’. 전체 가운데 어디쯤인지는 옆이나 밑의 막대가 보인다.
-  const fromTo = (key, was, now) => `<i class="sn-nums">${Math.round(was)} → ${Math.round(now)}</i> ${moveTag(key, Math.round(now) - Math.round(was), '＝')}`
+  const fromTo = (key, was, now) => {
+    const a = v.f.about[key]
+    return `<i class="sn-nums">${Math.round(was)} → ${a.text}</i> <em class="sn-delta" data-good="${a.way === 'same' ? '' : goodOf(key, now - was)}">${a.arrow}</em>`
+  }
   function drawLater() {
     const box = v.later()
     if (!box) return
@@ -2303,5 +2309,12 @@ const { seasonView, seasonSheet } = (() => {
       if (b) (e.preventDefault(), b.click())
     }
   })
-  return { seasonView, seasonSheet }
+  // 계절 화면을 연 채로 수첩에서 대학 통장을 바꾸면 카드와 석 달 뒤의 돈을 새로 셈한다.
+  function seasonMoney() {
+    if (!v || view !== 'season' || !['child', 'me'].includes(v.step)) return
+    Object.assign(v, { told: {}, facts: {}, factsOf: {} })
+    rows.forEach((kind) => drawHand(kind, true))
+    refresh()
+  }
+  return { seasonView, seasonSheet, seasonMoney }
 })()

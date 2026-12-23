@@ -50,7 +50,8 @@
     why: '늘 같이 다니던 세 명 사이가 틀어져서 {아이}은/는 매주 친구가 줄고 스트레스가 쌓인다. 정보를 모으거나 좋아하는 걸 밀어주면 잦아든다.',
     hint: '늘 같이 오던 세 명이 따로 왔다',
     signs: [
-      { t: '늘 같이 집에 오던 {아이}, {친구}, {상대}이/가 이번 주에는 두 번이나 따로 왔다. 싸웠냐고 물으니 {아이}은/는 시간이 안 맞았다고만 한다.', place: 'street', who: 'child', face: 'quiet', run: 'walk', if: atSchool },
+      { t: '늘 같이 집에 오던 {아이}, {친구}, {상대}이/가 이번 주에는 두 번이나 따로 왔다. 싸웠냐고 물으니 {아이}은/는 시간이 안 맞았다고만 한다.', first: true, place: 'street', who: 'child', face: 'quiet', run: 'walk', if: atSchool },
+      { t: '방학에도 셋이 같이 다니던 {아이}이/가 이번 주에는 도서관에서 두 번이나 혼자 왔다. {친구}, {상대}은/는 어디 갔냐고 물으니 “몰라, 따로 갔어” 한다.', first: true, place: 'door', who: 'child', face: 'quiet', run: 'walk', light: 'day', if: (s) => !atSchool(s) },
       { t: '토요일에 {친구}, {상대}이랑/랑 놀기로 했던 약속이 없어졌다고 한다. 왜냐고 물었더니 {아이}은/는 “몰라, 안 하기로 했어” 하고 방에 들어갔다.', place: 'living', who: 'child', face: 'uneasy', run: 'walk' },
       { t: '{아이}이/가 {나}은/는 어릴 때 친구 몇 명이랑 다녔냐고 물었다. 단짝 한 명이랑만 다녔다고 하니까 “그게 편하긴 하겠다” 하고 만다.', place: 'dinner', who: 'me', face: 'quiet', run: 'talk' },
       { t: '체육복을 챙기던 {아이}이/가 “내일 또 짝 지으라고 하겠네” 하고 한숨을 쉬었다. 왜 그러냐고 물으니 아무것도 아니란다.', place: 'roomDay', who: 'child', face: 'uneasy', run: 'rest', if: atSchool },
@@ -163,7 +164,10 @@
     clash: [
       'a-no-trip', 'a-four-beds', 'a-group', 'a-snack-tab', 'a-fridge', 'f-leftover', 'h-buddy', 'h-lie', 'h-near-2',
       'b-fight', 'b-dinner', 'b-movie', 'b-shorts', 'b-gift', 'b-walk', 'b-photos340', 'c-scooter', 'c-follow', 'c-peer',
+      'a-velcro', 'b-homework', 'b-concert', 'c-classlist',
     ],
+    // 사이가 틀어졌는데 {친구}이랑/랑 신나게 놀았다는 줄이 나오지 않게 한다. 셋이 흩어진 뒤 한 해도 그렇다.
+    mute: /\{친구\}|친구들|친구 다섯|애들이랑/,
     scar: ['혼자 남던 기억', '{아이}이/가 둘씩 짝을 지으라고 하면 아직 겁을 내요. ‘정보를 모은다’나 ‘좋아하는 걸 밀어준다’를 고르면 나아져요.'],
     wake: {
       good: [
@@ -1037,7 +1041,7 @@
     why: '좋아하는 애가 누군지 반에 다 퍼져서 {아이}은/는 매주 스트레스가 쌓이고 의욕이 떨어진다. 쉬엄쉬엄 가거나 좋아하는 걸 밀어주면 잦아든다.',
     hint: '{친구}이랑/랑 소곤거리는 날이 많았다',
     signs: [
-      { t: '{아이}이/가 {친구}이랑/랑 방에서 소곤거리다가 내가 과일을 들고 들어가니까 말을 뚝 그쳤다. 둘이 똑같이 얼굴이 빨개져 있었다.', place: 'peek', who: 'friend', face: 'startled', run: 'talk' },
+      { t: '{아이}이/가 {친구}이랑/랑 방에서 소곤거리다가 내가 과일을 들고 들어가니까 말을 뚝 그쳤다. 둘이 똑같이 얼굴이 빨개져 있었다.', first: true, place: 'peek', who: 'friend', face: 'startled', run: 'talk' },
       { t: '숙제를 봐 주려고 {아이} 공책을 넘기는데 뒷장에 낙서가 가득했다. 뭐냐고 묻기도 전에 {아이}이/가 홱 가져가 버렸다.', place: 'desk', who: 'me', face: 'startled', run: 'write' },
       { t: '저녁을 먹다가 {아이}이/가 {나}은/는 몇 살 때 처음 누구를 좋아했냐고 물었다. 그건 왜 묻냐고 하니 밥을 급하게 먹고 들어갔다.', place: 'dinner', who: 'me', face: 'shy', run: 'talk' },
       { t: '{아이}이/가 아침마다 거울 앞에서 앞머리만 만지다가 늦게 나간다. 요즘 무슨 좋은 일이 있냐고 물었더니 “아니거든” 하고 뛰어나갔다.', place: 'door', who: 'child', face: 'shy', run: 'walk', if: atSchool },
@@ -1086,7 +1090,9 @@
     min: 4,
     max: 9,
     away: '',
-    clash: ['f-shampoo', 'f-eraser', 'f-question', 'b-tutu', 'h-buddy', 'h-lie', 'b-fight', 'b-movie', 'b-shorts'],
+    clash: ['f-shampoo', 'f-eraser', 'f-question', 'f-date', 'f-comfy', 'b-tutu', 'h-buddy', 'h-lie', 'b-fight', 'b-movie', 'b-shorts', 'b-diary'],
+    // {아이}은/는 {친구}이/가 말했다고 의심하고 있다. 둘이 똑같은 운동화를 신고 왔다는 줄 같은 것이 끼어들지 않게 한다.
+    mute: /\{친구\}|고백|사귀/,
     scar: ['소문이 남긴 자리', '{아이}이/가 속마음을 아무한테도 말하지 않아요. ‘쉬엄쉬엄 간다’나 ‘좋아하는 걸 밀어준다’를 고르면 나아져요.'],
     wake: {
       good: [

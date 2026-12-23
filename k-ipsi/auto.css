@@ -151,12 +151,9 @@ html.au[data-au='play'] .ad-foot {
   }
 }
 /* 흐르는 화면과 이야기에서는 왼쪽 칸만 띠에 덮인다. 오른쪽 가족 판까지 밀어 올리면 화면이 넘쳐서 스크롤이 생긴다. */
-@media (min-width: 1100px) and (min-height: 700px) {
+@media (min-width: 1100px) and (min-height: 660px) {
   html.au[data-au='play'] main:is([data-view='flow'], [data-view='story']) {
     padding-bottom: 10px;
-    #left {
-      padding-bottom: var(--au);
-    }
   }
 }
 @media (min-width: 811px) {

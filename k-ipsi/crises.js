@@ -2721,7 +2721,7 @@ const crises = (() => {
   },
   {
     id: 'h-ring',
-    crisis: (s) => s.streak.red >= 12 && !again(s, 'h-ring') && s.turn - (s.seen['h-broke'] ?? -99) >= 8 && has(s, 'academy') && studying(s) && together(s) && !on(s, 'separate'),
+    crisis: (s) => prone(s, 'h-ring', 0.75) && s.streak.red >= 12 && !again(s, 'h-ring') && s.turn - (s.seen['h-broke'] ?? -99) >= 8 && has(s, 'academy') && studying(s) && together(s) && !on(s, 'separate'),
     gap: 120,
     level: 3,
     topic: '돈',
@@ -2913,7 +2913,7 @@ const crises = (() => {
   {
     id: 'h-cook',
     crisis: (s) =>
-      prone(s, 'h-cook', 0.6) && s.신뢰 >= 58 && s.자율 >= 44 && (s.role === 'work' || s.체력 <= 57 || s.배우자 <= 58) && year(s) < 10,
+      prone(s, 'h-cook', 0.5) && s.신뢰 >= 58 && s.자율 >= 44 && (s.role === 'work' || s.체력 <= 57 || s.배우자 <= 58) && year(s) < 10,
     gap: 120,
     level: 1,
     photo: true,
@@ -3208,7 +3208,7 @@ const crises = (() => {
   {
     id: 'h-alone',
     crisis: (s) =>
-      s.streak.good >= 2 && s.자율 >= 56 && has(s, 'academy') && year(s) >= 4 && year(s) < 10 && studying(s),
+      s.streak.good >= 2 && s.자율 >= 58 && has(s, 'academy') && year(s) >= 4 && year(s) < 10 && studying(s),
     gap: 84,
     level: 1,
     topic: '학원',
@@ -3737,7 +3737,10 @@ const crises = (() => {
       ['수술과 입원', 320],
       ['간병하는 분, 두 달', 900],
     ],
-    text: '의사 선생님은 할머니가 두 달은 혼자 화장실도 못 가신다고 했다. 침대 옆에 둘러선 어른들이 다 자기 휴대폰만 본다. 할머니는 천장을 보고 말씀하신다. “나는 집에 갈란다. 돈 들어.”',
+    text: (s) =>
+      '의사 선생님은 할머니가 두 달은 혼자 화장실도 못 가신다고 했다. ' +
+      (grannyIll(s) ? '깜빡하시는 것만 걱정했는데 이번에는 다리를 다치셨다. ' : '') +
+      '침대 옆에 둘러선 어른들이 다 자기 휴대폰만 본다. 할머니는 천장을 보고 말씀하신다. “나는 집에 갈란다. 돈 들어.”',
     pick: [
       {
         say: '“저희가 다 낼게요. 간병인 쓰세요”',

@@ -540,16 +540,16 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       : p.quick
         ? limit(150 + size * 14, 250, 2600)
         : picks.length
-          ? limit(700 + size * 27, 3200, 10500)
+          ? limit(450 + size * 27, 2700, 10500)
           : p.page
             ? limit(2000 + size * 55, 3500, 28000)
-            : limit(400 + size * 25, 800, p.brief ? 5000 : 7000)
+            : limit(250 + size * 25, 700, p.brief ? 5000 : 7000)
     // 8년을 본 끝에 나오는 졸업 장면은 아주 빠르게로 보던 사람도 읽을 수 있게 덜 줄인다.
     return time * (p.page ? Math.max(0.45, reading()) : reading())
   }
   // 아무리 빨라도 무엇을 골랐는지는 눈에 들어와야 한다. 까닭이 길면 그만큼 더 짚고 있는다.
   const aimTime = (p) =>
-    p.quiet ? 0 : p.quick ? Math.max(260, 480 * reading()) : Math.max(620, (560 + (p.why || '').length * 60) * reading())
+    p.quiet ? 0 : p.quick ? Math.max(260, 480 * reading()) : Math.max(480, (300 + (p.why || '').length * 60) * reading())
 
   // ── 손과 띠 ─────────────────────────────────────────
   // 소매 색은 나(엄마 아빠)의 옷 색이다. 검지로 버튼을 짚는다.
@@ -1027,8 +1027,8 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     flowTurn()
     fitStage()
   }
-  // 졸업까지 걸리는 시간. 초6부터 고3까지 여섯 자리에서 한 달에 드는 시간을 재서 늘린 값이다.
-  const lasts = { normal: '2시간', fast: '25분' }
+  // 졸업까지 걸리는 시간. 초5 3월부터 졸업하는 날까지 세 집을 자동으로 돌려 재어 보니 보통은 72~80분, 아주 빠르게는 15분이었다.
+  const lasts = { normal: '1시간 15분', fast: '15분' }
   function autoSheet(mode = auto.mode, way = auto.way) {
     const card = (on, pic, name, line, fn, cls) =>
       btn(
@@ -1046,7 +1046,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       ['mine', 'compass', '방향은 내가', '석 달마다 정하는 방향과 큰일만 내가 골라요. 나머지는 저절로 가요.'],
       ['all', 'play', '끝까지 맡기기', '졸업하는 날까지 전부 대신 골라요. 드라마처럼 보기만 하면 돼요.'],
     ]
-    const time = `빠르기가 ‘보통’이면 졸업까지 약 ${lasts.normal}, ‘아주 빠르게’면 약 ${lasts.fast} 걸려요. 보다가 언제든 직접 고르거나 끌 수 있어요.`
+    const time = `빠르기가 ‘보통’이면 졸업까지 약 ${lasts.normal}, ‘아주 빠르게’면 약 ${lasts.fast} 걸려요. 초등학교와 중학교는 큰일 위주로 빨리 지나가요. 작은 일까지 다 보려면 빠르기를 ‘천천히’로 바꾸세요. 보다가 언제든 직접 고르거나 끌 수 있어요.`
     const start = btn(
       auto.on ? '이대로 바꾸기' : view === 'start' ? '자동으로 켜 두기' : '자동으로 보기',
       () => {

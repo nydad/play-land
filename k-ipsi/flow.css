@@ -490,6 +490,30 @@
   margin-top: 4px;
   padding-top: 4px;
 }
+#book:has(.snug .fl-tale) .fl-pass {
+  min-height: 0;
+  padding-block: 1px 5px;
+  font-size: 16px;
+}
+#book:has(.snug .fl-tale) .fl-pass button {
+  min-height: 40px;
+  padding-block: 2px 4px;
+}
+/* 넓은 화면에서는 냉장고를 잠깐 접고 그 자리까지 글을 쓴다. */
+@media (min-width: 811px) {
+  #book:has(.flat .fl-tale) #under > .fr-door {
+    display: none;
+  }
+}
+/* 휴대폰에서는 글 칸의 여백과 줄 사이를 더 줄인다. */
+@media (max-width: 810px) {
+  #book[data-view='flow'] #caption:has(.flat .fl-tale) {
+    padding-block: 4px 5px;
+  }
+  #caption .flat .fl-tale {
+    line-height: 1.42;
+  }
+}
 .fl-note p {
   margin: 0 0 12px;
 }
@@ -2352,7 +2376,7 @@
       --tallness: calc(100svh - 60px);
     }
   }
-  #book > #down {
+  main#book:is([data-view='flow'], [data-view='story']) > #down {
     display: none;
   }
   main#book[data-view='flow'] {
@@ -2404,6 +2428,13 @@
       grid-area: 4 / 1 / 5 / 3;
       margin-top: 6px;
     }
+    /* 저절로 지나간 일의 글이 길면 글 쪽을 넓힌다. */
+    #left:has(.flat .fl-tale) {
+      grid-template-columns: minmax(0, 40fr) minmax(0, 60fr);
+    }
+    #caption:has(.flat .fl-tale) {
+      padding: 4px 12px 5px;
+    }
     .fl-week {
       gap: 4px;
       margin: 0;
@@ -2440,6 +2471,12 @@
     .frame {
       grid-area: 1 / 1;
       min-height: 84px;
+    }
+    /* 그림이 낮아서 이름표를 바닥에 붙인다. */
+    .fl-affair {
+      top: auto;
+      bottom: 6px;
+      left: 8px;
     }
     #caption {
       grid-area: 2 / 1;
@@ -2512,6 +2549,20 @@
   /* 자동 플레이의 아래 띠는 이야기 화면에만 떠 있다. 그만큼 두 칸을 줄인다. */
   html.au[data-au='play'] main#book[data-view='story'] {
     --tallness: calc(100vh - 60px - var(--au));
+    .frame {
+      min-height: 64px;
+    }
+    #caption {
+      max-height: calc(var(--tallness) - 72px) !important;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+    #left:has(.fl-two) > #caption {
+      max-height: var(--tallness) !important;
+    }
+    #paper:has(> .fp) {
+      margin-top: calc(var(--au) + 12px);
+    }
   }
   @supports (height: 100svh) {
     html.au[data-au='play'] main#book[data-view='story'] {

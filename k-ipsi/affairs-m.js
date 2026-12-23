@@ -18,9 +18,13 @@
   // 새 학년이 되고 얼마나 지났는지. 3월부터 센다.
   const since = (s) =>
     (little(s) ? '6학년이 된 지 ' : s.turn < 60 ? '중학교에 간 지 ' : s.turn < 84 ? '2학년이 된 지 ' : '고등학교에 간 지 ') + (['한 달', '한 달', '두 달', '석 달', '넉 달'][s.turn % 12] || '다섯 달')
-  // 그해에 반장이나 전교 회장이 된 아이는 반에서 혼자일 수 없다.
+  // 그해에 반장이 됐거나 전교 회장 선거에 나간 아이는 반에서 말 한마디 못 거는 아이일 수 없다.
   const picked = (s, id) => s.seen[id] != null && s.turn - s.seen[id] < 10,
-    chosen = (s) => picked(s, 'o-vote-win') || picked(s, 'c-burger') || (s.due || []).some((d) => d.id === 'o-vote-win')
+    chosen = (s) => ['o-vote-win', 'o-vote-lose', 'c-burger'].some((id) => picked(s, id)) || (s.due || []).some((d) => /^o-vote-/.test(d.id)),
+    // 지난해에 따돌림이나 절교를 겪은 집에는 ‘작년 반이 좋았다’는 이 일이 안 맞는다.
+    hurt = (s) => Object.keys(s.affairs || {}).some((id) => affairs[id]?.shun && s.turn - (s.seen[affairs[id].open] ?? -99) < 15),
+    // 고등학교에서는 저녁까지 학교에서 먹고 밤에 온다.
+    high = (s) => s.turn >= 84
 
   affairs.newkid = {
     name: '혼자 있는 새 반',
@@ -32,7 +36,7 @@
     months: [3, 4, 5],
     within: 'class',
     // 막 전학 온 집은 새 학교 얘기를 따로 겪는다.
-    when: (s) => atSchool(s) && !chosen(s) && !(s.turn - (s.flags.moved ?? -99) < 8),
+    when: (s) => atSchool(s) && !chosen(s) && !hurt(s) && !(s.turn - (s.flags.moved ?? -99) < 8),
     truths: { quiet: 3, night: 3, right: 2 },
     heat: 58,
     creep: 2.1,
@@ -41,8 +45,10 @@
     aid: '‘좋아하는 걸 밀어준다’나 ‘골고루 한다’를 고르면 말이 통하는 애를 만날 일이 늘어요.',
     why: '새 반에 같이 다니는 애가 없어서 {아이}은/는 매주 친구 사이가 멀어지고 스트레스가 쌓인다. 좋아하는 걸 밀어주거나 골고루 하게 하면 잦아든다.',
     hint: '새 반 친구 얘기를 안 했다',
+    // 반 애들과 몰려다니거나 {친구}이랑 같은 교실에 있는 줄. {친구}은/는 이 해에 다른 반이다.
+    mute: /친구들|반 애들|애들이랑|다섯 명이 같이|짝이 없어서|매점까지|식당까지|점심시간에 (골|다들)|쉬는 시간마다 \{친구\}|수업 시간에 .*\{친구\}|\{친구\}이\/가 수업 시간|누구랑 급식/,
     signs: [
-      { t: '새 반 애들 이름을 물었더니 {아이}이/가 “아직 다 못 외웠어” 했다. 담임 선생님 얘기는 해 주는데 친구 얘기는 하나도 안 한다.', place: 'kitchen', who: 'me', face: 'quiet', run: 'talk' },
+      { first: true, t: '새 반 애들 이름을 물었더니 {아이}이/가 “아직 다 못 외웠어” 했다. 담임 선생님 얘기는 해 주는데 친구 얘기는 하나도 안 한다.', place: 'kitchen', who: 'me', face: 'quiet', run: 'talk' },
       { t: '급식에 뭐가 나왔는지는 반찬까지 다 말해 주는데, 누구랑 먹었냐고 하면 {아이}은/는 “그냥 애들이랑” 하고 만다.', place: 'dinner', who: 'me', face: 'uneasy', run: 'talk' },
       { t: '작년 이맘때는 주말마다 놀러 나가던 {아이}이/가 토요일도 일요일도 방에만 있었다. 놀자고 연락하는 애도 없었다.', place: 'roomDay', who: 'child', face: 'quiet', run: 'rest' },
       { t: '{아이}이/가 밥을 먹으면서 작년 반 얘기만 한다. 올해 반은 어떠냐고 물었더니 “그냥 반이지 뭐” 하고 숟가락을 들었다.', place: 'dinner', who: 'child', face: 'quiet', run: 'talk' },
@@ -68,6 +74,8 @@
       { when: 'hot', if: (s) => isVacation(s), place: 'living', who: 'child', face: 'quiet', run: 'rest', t: '방학이라 새 반 애들을 안 봐도 되니 {아이} 얼굴이 좀 폈다. 그러다가도 개학 얘기만 나오면 밥을 먹다가 말이 없어진다.' },
       { when: 'hot', if: (s) => atSchool(s) && knows(s, 'night'), place: 'classroom', who: 'child', face: 'sleepy', run: 'doze', t: '{아이}이/가 어젯밤에도 작년 친구들이랑 통화하다가 늦게 잤다. 오늘 3교시에는 선생님이 불러도 못 일어났다고 한다.' },
       { when: 'hot', if: (s) => atSchool(s) && knows(s, 'right'), place: 'cafeteria', who: 'child', face: 'sulky', run: 'walk', t: '급식 줄에서 새치기하지 말라고 한 뒤로 {아이}은/는 아직도 “네가 선생님이야?” 소리를 듣는단다. 틀린 말도 아닌데 내가 다 억울하다.' },
+      { when: 'hot', if: atSchool, place: 'living', who: 'friend', face: 'home', run: 'talk', t: (s) => (high(s) ? '중학교 때부터 친한' : '반이 갈린') + ' {친구}이/가 놀러 와서 {아이}이/가 두 시간을 떠들었다. 저렇게 말이 많은 애가 새 반에서는 종일 한마디도 안 한다니 더 속상했다.' },
+      { when: 'hot', if: (s) => atSchool(s) && high(s), place: 'classroom', who: 'child', face: 'quiet', run: 'rest', light: 'night', t: '{아이}은/는 석식을 신청해 놓고도 급식실에 안 간다고 한다. 혼자 먹기 싫어서 매점 빵을 사다가 야자 시작할 때까지 교실에서 먹는단다.' },
 
       { when: 'mid', if: atSchool, place: 'door', who: 'child', face: 'quiet', run: 'walk', t: '{아이}이/가 쉬는 시간에 할 게 없다며 작은 퍼즐을 들고 갔다. 저녁에 누가 말을 걸었냐고 물으려다가 다 맞췄냐고만 물었다.' },
       { when: 'mid', if: atSchool, place: 'dinner', who: 'me', face: 'shy', run: 'talk', t: '뒷자리 애가 지우개를 빌려 갔다고 한다. 고맙다는 말밖에 안 했다는데 {아이}은/는 저녁을 먹으면서 그 얘기를 하고 또 했다.' },
@@ -78,6 +86,7 @@
       { when: 'mid', if: atSchool, place: 'classroom', who: 'child', face: 'focus', run: 'write', t: '모둠 발표에서 {아이}이/가 만든 표를 보고 애들이 잘했다고 했단다. 준비를 혼자 다 했다고 투덜대면서도 표정은 어제보다 낫다.' },
       { when: 'mid', place: 'kitchenNight', who: 'couple', face: 'uneasy', run: 'talk', light: 'night', t: '{짝}은/는 전학이라도 알아보자고 하고 나는 조금만 더 기다려 보자고 했다. 방에서 {아이}이/가 기침을 하길래 얘기를 멈췄다.' },
       { when: 'mid', if: (s) => isVacation(s) && !met(s), place: 'roomDay', who: 'child', face: 'uneasy', run: 'rest', t: '방학 동안 반 애들이랑 연락을 한 번도 안 했다고 한다. {아이}이/가 개학하면 또 처음부터냐고 묻는데 뭐라고 해 줄 말이 없었다.' },
+      { when: 'mid', if: (s) => atSchool(s) && high(s), place: 'busStop', who: 'child', face: 'quiet', run: 'walk', light: 'night', t: '야자 끝나는 시간에 버스 정류장으로 나갔다. 애들이 떼 지어 내리는데 {아이}은/는 맨 뒤에서 혼자 내렸다. 그래도 앞자리 애한테 내일 보자는 말은 했단다.' },
 
       { when: 'ease', if: (s) => atSchool(s) && met(s), place: 'dinner', who: 'me', face: 'home', run: 'talk', t: '{아이}이/가 “우리가 제일 늦게 먹었어” 했다. 봄 내내 급식을 혼자 먹던 애라, ‘우리’가 누구냐고 묻고 싶은 걸 참고 국을 더 퍼 줬다.' },
       { when: 'ease', if: (s) => atSchool(s) && met(s), place: 'wayHome', who: 'child', face: 'home', run: 'walk', t: '{아이}이/가 올 시간이 지나도 안 와서 걱정했더니 반 애랑 얘기하다가 늦었다고 한다. 늦게 왔는데 화가 하나도 안 났다.' },
@@ -87,6 +96,7 @@
       { when: 'ease', if: (s) => isVacation(s) && met(s), place: 'door', who: 'child', face: 'shy', run: 'walk', t: '{아이}이/가 반 애랑 영화를 보러 간다며 옷을 이것저것 갈아입었다. 봄에는 주말마다 방에만 있던 애다.' },
       { when: 'ease', if: (s) => atSchool(s) && !met(s), place: 'kitchen', who: 'child', face: 'home', run: 'talk', t: '{아이}이/가 오늘은 앞자리 애 이름이랑 뒷자리 애 이름을 말해 줬다. 얼마 전까지 아직 다 못 외웠다고만 하던 애다. 누가 더 웃긴지까지 알고 있었다.' },
       { when: 'ease', if: (s) => atSchool(s) && !met(s), place: 'room', who: 'child', face: 'home', run: 'rest', light: 'night', t: '일요일 저녁마다 학교 가기 싫다던 {아이}이/가 오늘은 가방을 싸 놓고 일찍 잤다. 내일 급식에 좋아하는 게 나온다고 한다. 학교 얘기를 웃으면서 한 게 오랜만이다.' },
+      { when: 'ease', if: (s) => atSchool(s) && met(s) && high(s), place: 'cafeteria', who: 'friend', face: 'home', run: 'talk', light: 'night', t: '{아이}이/가 {셋째}이랑/랑 석식을 같이 먹었다고 한다. 반찬이 별로였다고 투덜대면서도 다음 달 석식도 신청해 달라고 했다.' },
     ],
     // 앞에서 무엇을 했는지(newkidAsk · newkidPush)와 속사정에 따라 가운데 이야기가 다르다. 학교 얘기라 방학에는 기다린다.
     // 모둠을 새로 짜면서 {셋째}과/와 벌써 앉은 집에는 {셋째}이/가 처음 말을 건 이야기(shy)가 오지 않는다.
@@ -110,6 +120,9 @@
       'a-counsel', 'a-group', 'a-rehearsal', 'a-snack-tab', 'a-velcro', 'a-no-trip', 'a-tablet', 'a-swim', 'b-dinner', 'b-movie', 'b-walk', 'b-homework', 'b-tutu',
       'b-gift', 'b-shorts', 'b-borrow', 'b-fight', 'c-examover', 'c-burger', 'c-peer', 'c-festival', 'f-leftover', 'h-buddy', 'h-lie',
     ],
+    // 반에서 제일 말이 많다거나, 친구 넷이 몰려다니거나, 반장으로 뽑히는 이야기는 같은 학년에는 오지 않는다. 학년이 바뀌면 올 수 있다.
+    skips: ['a-counsel', 'a-velcro', 'a-no-trip', 'b-demerit', 'b-photos340', 'c-burger', 'c-classlist'],
+    skipsIf: (s) => Math.floor((s.seen['w-newkid-open'] ?? s.turn) / 12) === Math.floor(s.turn / 12),
     letter: {
       good: (s) => gradeAt(s) + ' 때 새 반에 친구 없다고 바로 말 안 한 건 {나}이/가 걱정할까 봐 그런 거야. 그해에 딱 한 명 사귀었는데, 걔랑은 지금도 연락해.',
       bad: (s) => gradeAt(s) + ' 때 반은 지금도 애들 이름이 잘 기억 안 나. 밥 빨리 먹는 버릇도 그때 생겼어. 그래도 집에서는 {나}이/가 다 먹을 때까지 옆에 있어 줘서 좋았어.',
@@ -169,7 +182,10 @@
         ['나', '네? 애들이랑 먹는다고 했는데요.'],
         ['담임 선생님', '괴롭히는 애가 있는 건 아니에요. 그런데 같이 다니는 애가 아직 없어요.'],
       ],
-      text: (s) => since(s) + '이 다 됐는데 처음 듣는 얘기다. 모둠을 짤 때도 {아이}만 남아서 선생님이 빈자리에 넣어 주셨다고 한다.',
+      text: (s) =>
+        since(s) +
+        '이 다 됐는데 처음 듣는 얘기다. 모둠을 짤 때도 {아이}만 남아서 선생님이 빈자리에 넣어 주셨다고 한다.' +
+        (high(s) ? ' 석식은 신청해 놓고 안 먹는단다.' : ''),
       pick: [
         {
           say: '저녁에 새 반 애들은 어떠냐고 묻는다',
@@ -245,7 +261,9 @@
       alarm: 'bell',
       light: 'rain',
       title: '교문에서 혼자 나오는 {아이}',
-      text: '비가 와서 우산을 들고 학교 앞에 갔다. 애들이 둘씩 셋씩 떠들면서 나오는데 {아이}은/는 맨 뒤에서 혼자 걸어왔다. 새 반에 같이 다니는 애가 없다는 말은 들었지만 눈으로 보니 더 속상했다. {아이}은/는 나를 보고 왜 왔냐고 한다.',
+      text: (s) =>
+        (high(s) ? '야자가 끝날 시간에 비가 와서 우산을 들고 학교 앞에 갔다. ' : '비가 와서 우산을 들고 학교 앞에 갔다. ') +
+        '애들이 둘씩 셋씩 떠들면서 나오는데 {아이}은/는 맨 뒤에서 혼자 걸어왔다. 새 반에 같이 다니는 애가 없다는 말은 들었지만 눈으로 보니 더 속상했다. {아이}은/는 나를 보고 왜 왔냐고 한다.',
       pick: [
         {
           say: '앞에 가는 애한테 같은 반이냐고 물어본다',
@@ -493,7 +511,10 @@
       alarm: 'talk',
       light: 'night',
       title: '새벽 한 시에 들리는 웃음소리',
-      text: '새벽 한 시에 물을 마시러 나왔는데 {아이} 방에서 웃음소리가 났다. 작년 친구들이랑 게임을 하면서 통화하는 중이었다. 새 반에서는 종일 한마디도 안 한다는 애가 저렇게 크게 웃고 있으니, 끄라고 하기도 그렇고 그냥 두기도 그렇다.',
+      text: (s) =>
+        '새벽 한 시에 물을 마시러 나왔는데 {아이} 방에서 웃음소리가 났다. ' +
+        (high(s) ? '중학교 때 친구들이랑' : '작년 친구들이랑') +
+        ' 게임을 하면서 통화하는 중이었다. 새 반에서는 종일 한마디도 안 한다는 애가 저렇게 크게 웃고 있으니, 끄라고 하기도 그렇고 그냥 두기도 그렇다.',
       pick: [
         {
           say: '“평일에는 열한 시까지만 하자”',
@@ -826,10 +847,14 @@
     short: true,
     kind: 'school',
     open: 'w-vote-open',
-    // 초6 봄에는 전교 회장 선거에 나가는 집이 있어서 비켜 간다.
+    // 초6 봄에는 전교 회장 선거에 나가는 집이 있어서 비켜 간다. 그 선거에 나간 집은 붙었든 떨어졌든 그해에는 또 나가지 않는다.
     span: [['초5-8', '초5-8'], ['초6-8', '중2-9']],
     months: [2, 8],
-    when: (s) => s.seen['o-vote-win'] == null || s.turn >= 47,
+    // 두 표 차까지 갔다는 건 찍어 준 애가 많다는 말이다. 반에서 혼자이거나 의심받은 일이 아직 남은 아이는 나가지 않는다.
+    when: (s) =>
+      ((s.seen['o-vote-win'] ?? s.seen['o-vote-lose']) == null || s.turn >= 47) &&
+      !(scarOf(s)?.who === 'child' && ['peer', 'school'].includes(scarOf(s).kind)) &&
+      !(s.affairs?.newkid != null && Math.floor(s.seen['w-newkid-open'] / 12) === Math.floor(s.turn / 12)),
     truths: { friend: 3, script: 2, push: 2 },
     heat: 52,
     creep: 2.4,
@@ -838,8 +863,11 @@
     aid: '‘아이 옆에 있어 준다’나 ‘쉬엄쉬엄 간다’를 고르면 잦아들어요.',
     why: '회장 선거에서 두 표 차로 떨어진 뒤로 {아이}은/는 매주 의욕이 떨어지고 스트레스가 쌓인다. 옆에 있어 주거나 쉬엄쉬엄 가면 잦아든다.',
     hint: '회장 선거에 나간다고 했다',
+    // 반장이 되거나 선거에 또 나가겠다고 하는 줄. 못 막고 끝난 아이는 ‘이제 그런 거 안 해’라고 했으니 그 뒤로도 막는다.
+    mute: /반장|회장 선거|공약/,
+    muteOn: (s) => s.affairs?.vote === 'bad',
     signs: [
-      { t: (s) => `{아이}이/가 ${spring(s) ? '새 학년' : '2학기'} 회장 선거에 나갈까 말까 한다고 했다. 좋은 경험이니까 한번 나가 보라고 했더니 “알았어” 했다.`, place: 'dinner', who: 'me', face: 'home', run: 'talk' },
+      { first: true, t: (s) => `{아이}이/가 ${spring(s) ? '새 학년' : '2학기'} 회장 선거에 나갈까 말까 한다고 했다. 좋은 경험이니까 한번 나가 보라고 했더니 “알았어” 했다.`, place: 'dinner', who: 'me', face: 'home', run: 'talk' },
       // 연설문은 나가기로 한 다음에 나온다.
       { t: '{아이}이/가 회장 선거에서 읽을 연설문을 써 왔는데 너무 짧았다. 내가 조금 고쳐 준다는 게 고치다 보니 거의 새로 쓴 것 같다.', place: 'desk', who: 'me', face: 'focus', run: 'write', if: decided },
       { t: '{아이}이/가 방에서 회장 선거 연설문을 소리 내어 읽는다. {친구}한테도 전화해서 찍어 줄 거냐고 물었더니 그런다고 했단다.', place: 'roomDay', who: 'child', face: 'focus', run: 'phone', if: decided },
@@ -1199,8 +1227,10 @@
     aid: '‘아이 옆에 있어 준다’나 ‘좋아하는 걸 밀어준다’를 고르면 잦아들어요.',
     why: '사귀던 애랑 헤어졌다는 말이 반에 돌아서 {아이}은/는 매주 스트레스가 쌓이고 집중을 못 한다. 옆에 있어 주거나 좋아하는 걸 밀어주면 잦아든다.',
     hint: '아끼던 인형이 안 보였다',
+    // 남이 고백받고 헤어진 얘기로 웃는 줄
+    mute: /고백을 받|사귀던 애|누가 누구를 좋아/,
     signs: [
-      { t: '{아이} 책상 위에 있던 작은 인형이 안 보인다. 친구가 줬다면서 아끼던 거다. 어디 갔냐고 물으니 서랍에 넣었다고만 했다.', place: 'desk', who: 'me', face: 'quiet', run: 'walk' },
+      { first: true, t: '{아이} 책상 위에 있던 작은 인형이 안 보인다. 친구가 줬다면서 아끼던 거다. 어디 갔냐고 물으니 서랍에 넣었다고만 했다.', place: 'desk', who: 'me', face: 'quiet', run: 'walk' },
       { t: '{아이}이/가 저녁 내내 누구 연락을 기다리는 것처럼 왔다 갔다 했다. 그러더니 열 시도 안 돼서 그냥 자겠다고 들어갔다.', place: 'living', who: 'child', face: 'uneasy', run: 'walk', light: 'night' },
       { t: '주말마다 친구랑 떡볶이를 먹으러 간다고 나가던 {아이}이/가 오늘은 안 나간다. 싸웠냐고 물었더니 “아니거든” 하고 문을 닫았다.', place: 'roomDay', who: 'child', face: 'sulky', run: 'rest' },
     ],

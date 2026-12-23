@@ -6,7 +6,7 @@ const rungs = [
   ['지방', 47],
   ['수도권', 64],
   ['거점 국립', 70],
-  ['서울', 76],
+  ['서울', 73],
   ['서울 상위', 81],
   ['최상위', 85],
 ]
@@ -21,7 +21,7 @@ const gainOn = (s, pace, months) =>
 const crowd = 300
 const rankOf = (s, pace, months = 3) =>
   limit(Math.round(crowd / (1 + Math.exp((aheadBy(s) + gainOn(s, pace, months)) / 4.6))), 1, crowd - 1)
-// 고3 9월에 대학이 볼 점수의 어림(대학 기준 점수와 같은 자). 예순네 집을 끝까지 돌려 맞춘 식이다.
+// 고3 9월에 대학이 볼 점수의 어림(대학 기준 점수와 같은 자). 여든 집을 끝까지 돌려 맞춘 식이다.
 // pace 는 석 달에 한 과목이 몇 점씩 느는지. 방향을 바꾸면 여기가 바뀐다.
 function outlook(s, pace = s.pace ?? 1.5) {
   const t = s.turn,
@@ -37,20 +37,20 @@ function outlook(s, pace = s.pace ?? 1.5) {
     return { mid, high: mid + 1 + left * 1.3, low: mid - 1 - left * 0.5, left }
   }
   left = Math.max(0, 114 - t)
-  if (s.marks.length) mid = 73 - Math.max(0, t - 93) * 0.2 + 1.95 * (mean(s.marks) - 73) + 0.8 * (pace - 1.3)
+  if (s.marks.length) mid = 73.3 - Math.max(0, t - 93) * 0.32 + 1.6 * (mean(s.marks) - 73) + 1.96 * (pace - 1.2)
   else
     mid =
-      65.8 +
-      (t - 24) * 0.035 +
-      aheadBy(s) +
-      (6.6 - (t - 24) * 0.055) * ((s.성실 - 55) / 10) +
-      (3.6 - (t - 24) * 0.015) * (pace - 1.5)
+      70.3 -
+      (t - 24) * 0.024 +
+      (0.5 + (t - 24) * 0.0105) * aheadBy(s) +
+      (1.2 + (t - 24) * 0.0155) * ((s.성실 - 55) / 10) +
+      2.5 * (pace - 1.5)
   // 어릴수록 위아래로 멀리까지 열려 있다.
   return { mid, high: mid + 1.5 + left * 0.25, low: mid - 1.5 - left * 0.17, left }
 }
 // 자석을 지금보다 몇 칸 위에 붙였나. 한 칸 위가 제일 힘이 나고, 멀어질수록 아이가 눌린다.
 const wishRung = (s) => s.magnet ?? 4
-// 배치표는 초5 4월에 냉장고에 붙는다.
+// 배치표는 초5 봄에, 늦어도 7월에는 냉장고에 붙는다.
 const pinned = (s) => s.flags.chart != null || s.turn > START + 3
 function greedOf(s) {
   if (finished(s) || !pinned(s)) return 0
@@ -270,6 +270,6 @@ function redWords(z, cash, net, money, bills, months) {
     fast = long > 8 && ways.map(([how, n]) => [how, Math.ceil(-cash / n)]).find(([, m]) => m > 0 && m <= Math.min(12, long * 0.7))
   return (
     `통장이 마이너스지만 한 달에 ${net}만 원씩 메워져요. 다 메우는 데 ${long > 12 ? '1년 넘게' : monthsWord(long) + '쯤'} 걸려요.` +
-    (fast ? ` ${fast[0]} ${monthsWord(fast[1])}이면 돼요.` : '')
+    (fast ? ` ${fast[0]} ${monthsWord(fast[1])} 만에 다 메워요.` : '')
   )
 }

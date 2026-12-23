@@ -243,7 +243,7 @@ function poolPick(s, taken, salt, around = () => true) {
       !s.due.some((d) => d.id === r.e.id) &&
       !outbid(s, r.e) &&
       // 동네 이야기는 서너 개뿐이라 다 부르면 같은 동네의 두 번째 판이 똑같다. 집마다 하나쯤 빠진다.
-      (!r.e.id.startsWith('z-') || roll(s, 'comes/' + r.e.id, 0) < (s.flags.met?.includes(r.e.id) ? 0.35 : 0.7)) &&
+      (!r.e.id.startsWith('z-') || roll(s, 'comes/' + r.e.id, 0) < (s.flags.met?.includes(r.e.id) ? 0.35 : 0.6)) &&
       !affairHushes(s, r.e) &&
       fits(s, r.e) &&
       around(r.e),
@@ -323,7 +323,6 @@ const sameSeat = [
   ['a-bill', 'f-autopay'], // 나가는 돈을 다 더해 본 날
   ['b-cars', 'c-night-ride'], // 밤에 차를 대고 아이를 기다린 날
   ['c-chuseok', 'd-chuseok'], // 고등학생이 된 뒤의 추석
-  ['c-dropout', 'd-bet'], // 자퇴하겠다거나, 내신을 버리겠다거나
 ]
 function outbid(s, e) {
   const group = sameSeat.find((ids) => ids.includes(e.id))
@@ -407,7 +406,6 @@ function issueMonth(s) {
     })
   })
   if (needsSeason(s)) {
-    noteMiss(s)
     turnSpell(s)
     s.wishDir = wantedDir(s)
     const fresh = [48, 84, 120].includes(s.turn) || s.seasonAt < 0
@@ -416,7 +414,7 @@ function issueMonth(s) {
       add({ kind: 'season', week: 0 })
     else {
       s.seasonAt = s.turn
-      s.since = { ...snapshot(s), turn: s.turn, hope: hopeOf(s) }
+      s.since = { ...snapshot(s), turn: s.turn }
     }
   }
   if (finished(s) || (y >= 9 && m === 12)) s.board = planBoard(s)
@@ -575,20 +573,23 @@ function wants(s) {
   const love = [4, 2, 2, 5][mainTrack(s)]
   return pickOne(s, 'wish', [love, love, s.temper.social ? 1 : 4, 3, 1])
 }
-// 부모의 방식과 아이의 성격. 처음에는 모르고, 한 번 겪으면 표정으로 보인다.
+// 부모의 방식과 아이의 성격. 처음에는 모르고, 단서를 보고 골라 보면 알게 된다(nature.js).
+// 어느 방식이든 좋아하는 아이와 싫어하는 아이가 있다. 그래야 옆집에서 통한 말이 우리 집에서는 안 통한다.
+// 이기고 싶어서 더 하는 아이. 마음이 여린 아이는 지기 싫어도 재촉을 받으면 멈춘다.
+const driven = (t) => t.competitive && !t.sensitive
 const tastes = {
+  함께: (t) => (t.social ? 1 : -1),
   나서기: (t) => (t.social ? 1 : -1),
-  기다리기: (t) => (t.resilient ? 1 : t.sensitive ? -1 : 0),
-  밀기: (t) => (t.sensitive ? -1 : t.competitive ? 1 : 0),
-  쉬게: (t) => (t.sensitive ? 1 : t.competitive ? -1 : 0),
-  돈: (t) => (t.detail ? 0 : 1),
-  아끼기: (t) => (t.detail ? 1 : 0),
-  함께: (t) => (t.reason ? 0 : 1),
+  기다리기: (t) => (t.sensitive ? -1 : 1),
+  밀기: (t) => (driven(t) ? 1 : -1),
+  쉬게: (t) => (driven(t) ? -1 : 1),
   규칙: (t) => (t.order ? 1 : -1),
+  맡기기: (t) => (t.order ? -1 : 1),
+  묻기: (t) => (t.reason ? 1 : -1),
   웃기: (t) => (t.reason ? -1 : 1),
-  묻기: (t) => (t.reason ? 1 : 0),
   정보: (t) => (t.detail ? 1 : -1),
-  맡기기: (t) => (t.order ? 0 : 1),
+  돈: (t) => (t.detail ? -1 : 1),
+  아끼기: (t) => (t.detail ? 1 : -1),
 }
 const likes = (s, mark) => tastes[mark]?.(s.temper) ?? 0
 // 아이가 그 자리에 있거나 아이 마음이 움직이는 일이라야 좋고 싫음이 갈린다. 누가 쓰러진 날에는 그런 걸 따지지 않는다.
@@ -612,7 +613,9 @@ const bondOf = (fx) => sum(readEffects(fx).map(([k, n]) => (k === '신뢰' ? n :
 // plain: 아이가 이야기에서 대놓고 싫다고 하거나 좋다고 한 보기. 성격으로 따지면 말과 어긋난다.
 const agrees = (p, like) => !p.plain && like * childMood(p.fx) >= 0 && like * bondOf(p.fx) >= 0
 // 아이가 좋아하는 방식이면 덤이 붙고, 싫어하는 방식이면 그만큼 깎인다.
-const likeFx = { 1: '신뢰+1.5 의욕+1', '-1': '신뢰-1.5 스트레스+1' }
+const likeFx = { 1: '신뢰+2.5 의욕+2', '-1': '신뢰-2.5 스트레스+2' }
+// 단서를 보고 처음으로 맞게 고른 날은 더 크게 좋아진다.
+const firstFx = '신뢰+4 의욕+3 스트레스-2'
 // 두 번에 나눠 움직인 수치를 하나로 더한다.
 function joinMoved(...lists) {
   const total = new Map()
@@ -637,7 +640,14 @@ function learn(s, mark) {
   const like = likes(s, mark)
   if (!like || s.known[mark]) return null
   s.known[mark] = like
-  return { mark, like, text: tell(s, '{아이}은/는 ' + learnedLines[mark][like > 0 ? 1 : 0]) }
+  // 알게 된 것이 모이면 성향 하나가 드러난다.
+  const nature = seeNature(s)
+  return {
+    mark,
+    like,
+    text: tell(s, '{아이}은/는 ' + learnedLines[mark][like > 0 ? 1 : 0]),
+    ...(nature ? { nature, moved: applyEffects(s, natureGift) } : {}),
+  }
 }
 // 선택지 아래에 붙는 표. 누구의 무엇이 얼마나 움직이는지 고르기 전에 보여 준다.
 const statOwner = {
@@ -799,6 +809,8 @@ function openStory(s, item) {
     topic: e.topic,
     title: tell(s, e.title),
     text: tell(s, e.text),
+    // 전에 본 아이의 모습 가운데 지금 떠오르는 것. 어느 보기 얘기인지는 말하지 않는다.
+    hint: hintOf(s, e),
     form: e.form || 'scene',
     lines: (lines || []).map((l) =>
       Array.isArray(l) ? [tell(s, l[0]), typeof l[1] === 'number' ? l[1] : tell(s, l[1])] : tell(s, l),
@@ -1098,7 +1110,8 @@ function choose(s, item, i, by = '') {
     fx = share(r.fx)
   const cares = childCares(s, e, p),
     like = cares ? likes(s, p.mark) : 0,
-    moved = joinMoved(applyEffects(s, fx), applyEffects(s, share(likeFx[like])))
+    fresh = like > 0 && !told && !s.known[p.mark],
+    moved = joinMoved(applyEffects(s, fx), applyEffects(s, fresh ? firstFx : share(likeFx[like])))
   // 한 번 든 정과 한 번 든 서운함은 몇 해를 간다.
   for (const [k, n] of readEffects(fx)) {
     const long = k === '신뢰' || k === '부부'
@@ -1110,6 +1123,7 @@ function choose(s, item, i, by = '') {
   for (const [k, n] of moved)
     if (Math.abs(n) >= 5) (s.why ||= {})[k] = { say: view.title, by: n, from: s.turn, until: s.turn + 2 }
   const learned = cares && !told ? learn(s, p.mark) : null
+  if (learned?.moved) moved.splice(0, moved.length, ...joinMoved(moved, learned.moved))
   // 내가 어떤 부모인지는 내가 고른 일로만 센다.
   if (!by) s.style[p.mark] = (s.style[p.mark] || 0) + 1
   putFlags(s, r.flag)
@@ -1287,8 +1301,9 @@ function nudge(s, id) {
     r = slipped ? raw.risk : raw
   const cares = childCares(s, raw, raw),
     like = cares ? likes(s, raw.mark) : 0,
-    moved = joinMoved(applyEffects(s, r.fx), applyEffects(s, { 1: '신뢰+1 의욕+1', '-1': '신뢰-1' }[like])),
+    moved = joinMoved(applyEffects(s, r.fx), applyEffects(s, { 1: '신뢰+1.5 의욕+1', '-1': '신뢰-1.5' }[like])),
     learned = cares ? learn(s, raw.mark) : null
+  if (learned?.moved) moved.splice(0, moved.length, ...joinMoved(moved, learned.moved))
   s.count['n:' + id] = times + 1
   s.flags.nudged = s.turn
   s.style[raw.mark] = (s.style[raw.mark] || 0) + 1

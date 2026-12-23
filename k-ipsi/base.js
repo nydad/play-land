@@ -275,9 +275,12 @@ const givenNames = [
 // 새 칸이 생기기 전에 저장한 집도 빠진 칸 없이 이어서 한다.
 function mendSave(z) {
   const fresh = makeFamily({ ...z.family, name: z.name, area: z.area }, z.seed),
-    before21 = z.affairs === undefined
+    before21 = z.affairs === undefined,
+    before31 = z.clues === undefined
   for (const k of Object.keys(fresh)) if (z[k] === undefined) z[k] = fresh[k]
   if (before21 && typeof adoptAffairs === 'function') adoptAffairs(z)
+  // 3.1에서 아이마다 갈리는 방식을 다시 정했다. 전에 알아낸 것은 지금 기준으로 고쳐 적는다.
+  if (before31 && typeof likes === 'function') for (const k of Object.keys(z.known)) if (!k.includes(':')) z.known[k] = likes(z, k)
   return z
 }
 function makeFamily(options, seed) {
@@ -384,6 +387,10 @@ function makeFamily(options, seed) {
     // 부모가 고른 방식의 횟수와, 겪어 보고 알게 된 아이의 반응
     style: {},
     known: {},
+    // 지금까지 본 단서와 드러난 성향(nature.js)
+    clues: {},
+    cluesTold: [],
+    natures: {},
     feed: {},
     album: [],
     log: [],

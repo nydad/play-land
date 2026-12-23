@@ -13,6 +13,27 @@ const shapes = (s) =>
     .trim()
     .split(/\s*[\n/]\s*/)
     .map((p) => p.split(' ').map((q) => q.split(',').map(Number)))
+// SENTRY's hat and boots, the parts of him that the dark floors swallowed
+const HAT = [
+  shapes(`106,70 146,56 148,38 165,29 190,30 204,54 251,64 250,71 206,77 165,70 150,81 110,73
+    419,71 460,52 462,36 478,29 500,31 516,50 563,57 562,65 520,73 476,68 462,81 424,75
+    703,87 728,62 732,45 745,37 762,39 780,42 806,36 813,42 796,59 782,71 760,60 745,68 735,77
+    1047,87 1088,76 1090,62 1104,53 1120,53 1138,64 1142,78 1187,88 1185,95 1140,99 1106,90 1070,99 1050,93`),
+  shapes(`153,78 194,66 200,50 214,43 232,44 248,60 252,70 289,82 287,91 250,93 215,86 190,91 158,85
+    469,98 490,91 512,98 530,99 548,107 556,128 579,150 579,171 556,177 530,170 500,150 476,122
+    705,110 712,98 730,91 750,94 774,87 779,96 762,117 740,112 722,125 709,131
+    993,212 1010,200 1028,197 1040,181 1056,175 1061,186 1059,207 1040,210 1026,222 1018,250 1006,275 991,271 996,240`),
+]
+const BOOTS = [
+  shapes(`47,298 59,262 75,254 99,262 91,280 86,298 / 202,262 230,257 235,271 260,282 260,298 202,298
+    371,271 385,249 402,245 416,260 405,272 421,284 419,298 379,298 / 493,254 514,245 525,259 552,254 562,262 531,291 510,299 501,291
+    665,299 667,284 694,255 723,262 709,280 708,299 / 837,258 866,249 869,271 896,282 898,298 837,298
+    951,299 953,286 984,253 1005,262 989,282 991,299 / 1111,262 1138,251 1141,273 1172,280 1172,295 1111,295`),
+  shapes(`35,264 47,220 62,209 72,215 93,217 93,245 70,247 50,267 / 191,250 206,237 220,235 231,261 256,255 272,264 241,293 220,305 207,297 209,276
+    359,299 365,282 380,251 402,255 413,264 405,280 412,290 412,299 / 463,297 467,282 474,257 500,257 505,273 526,284 526,297
+    857,162 880,151 883,124 896,117 909,125 913,181 890,185 863,187 / 831,222 846,211 859,221 865,231 884,219 901,228 893,251 870,275 857,273 855,258
+    1193,252 1204,233 1216,231 1218,225 1232,221 1243,232 1241,283 1200,283 1193,272`),
+]
 // SENTRY's open mouth, and the sleeve that was drawn with a red patch
 const SENTRY = {
   mouth: [[], boxes('740 110 772 150 / 1054 210 1068 228')],
@@ -116,16 +137,19 @@ export function liveries({ recolor, hsv, rgb, inBox, inPoly }) {
   const within = (x, y, polys) => polys.some((p) => inPoly(x, y, p))
 
   // Cloth, plume and tassel go green, one hue from fold to light, so the atlas's palette gives it one
-  // ramp. The orange hem turns gold, and sleeves and boots, all but black, come up a step
+  // ramp. The orange hem turns gold. Hat, sleeves and boots were all but black, and on a night street the
+  // cloth walked about without hands or feet: the hat and sleeves come up, the boots are pale leather
   const sentry = (sheet, y0, y1) => (img) => {
     const near = about(img, y0, y1, 1)
-    const dark = (v) => rgb(246, 0.26, cap(v ** 0.62))
+    const dark = (v) => rgb(246, 0.24, cap(v ** 0.52))
     recolor(img, 0, y0, img.w, y1, (r, g, b, [h, s, v], x, y) => {
       if (v < INK || inBox(x, y, SENTRY.mouth[sheet])) return null
       const red = (h <= 14 || h >= 325) && s > 0.45
       if (red && !sheet && inBox(x, y, SENTRY.sleeve)) return dark(v * 0.6)
-      if (red) return rgb(137, 0.74, cap((v * 0.5 + near(x, y)[2] * 0.5) * 0.88))
+      if (red) return rgb(137, 0.74, cap((v * 0.5 + near(x, y)[2] * 0.5) * 0.95))
       if (h > 14 && h < 38 && s > 0.6 && v > 0.42) return rgb(44, s * 0.8, cap(v))
+      if (s < 0.5 && v < 0.55 && within(x, y, BOOTS[sheet])) return rgb(36, 0.17, cap(v ** 0.32))
+      if (s < 0.3 && v < 0.5 && within(x, y, HAT[sheet])) return rgb(246, 0.18, cap(v ** 0.42))
       if (h > 228 && h < 350 && s < 0.5 && v < 0.5) return dark(v)
       return null
     })
@@ -161,9 +185,9 @@ export function liveries({ recolor, hsv, rgb, inBox, inPoly }) {
       if (H > 118 && H < 176 && S > 0.33) return rgb(357, 0.82, cap(v ** 0.72))
       const knee = inBox(x, y, KNEE[sheet])
       if (!knee && h > 14 && h < 66 && s > 0.24) return null // trim, shaft, sash, eyes
-      if (within(x, y, STEEL[sheet])) return rgb(250, 0.05, cap(v ** 0.45))
+      if (within(x, y, STEEL[sheet])) return rgb(250, 0.05, cap(v ** 0.42))
       if (knee || (H > 215 && H < 325 && S > 0.09 && V < 0.55))
-        return rgb(236, 0.46, cap((v * 0.6 + V * 0.4) ** 0.52))
+        return rgb(236, 0.46, cap((v * 0.6 + V * 0.4) ** 0.42))
       return null
     })
   }

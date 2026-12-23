@@ -280,7 +280,7 @@ affairs.left = {
     { when: 'ease', if: leftSummer, place: 'river', who: 'friend', face: 'cheer', run: 'cheer', light: 'day',
       t: '{아이}이/가 {친구}이랑/랑 물놀이를 하고 왔다. 머리를 말려 주는데 “학교에서도 이러면 좋겠다” 한다.' },
     { when: 'ease', if: leftSchool, place: 'gym', face: 'home', run: 'cheer',
-      t: '“나 오늘 피구에서 두 번째로 뽑혔어.” 편을 나누면 늘 맨 끝까지 남던 {아이}이/가 신발도 안 벗고 자랑했다.' },
+      t: '“나 오늘 피구에서 두 번째로 뽑혔어.” 편을 나누면 늘 맨 끝까지 남던 {아이}이/가 집에 오자마자 자랑했다.' },
     { when: 'ease', place: 'living', who: 'couple', face: 'home', run: 'rest',
       t: '{아이}이/가 방에서 만화책을 보며 깔깔 웃었다. {짝}이랑/랑 거실에서 그 소리를 듣고 이제 한시름 놨다고 했다.' },
     { when: 'ease', if: leftSchool, place: 'hallway', face: 'uneasy', run: 'walk',

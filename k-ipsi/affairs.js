@@ -86,9 +86,9 @@ function affairSkips(s, e) {
   return (skipBook.get(e.id) || []).some((id) => (s.affairs?.[id] != null || s.affair?.id === id || s.omen?.id === id) && (affairs[id].skipsIf?.(s) ?? true))
 }
 // 지금 나오면 말이 안 되는 흐르는 줄. 한 주에 한 번 정해 두고 줄마다 견준다.
-const affairMutes = (s) =>
+const affairMutes = (s, but = '') =>
   Object.entries(affairs)
-    .filter(([id, a]) => a.mute && (s.affair?.id === id || s.omen?.id === id || (scarOf(s) && s.scar.id === id) || (s.affairs?.[id] != null && a.muteOn?.(s))))
+    .filter(([id, a]) => a.mute && id !== but && (s.affair?.id === id || s.omen?.id === id || (scarOf(s) && s.scar.id === id) || (s.affairs?.[id] != null && a.muteOn?.(s))))
     .map(([, a]) => a.mute)
 // ── 큰일의 얼굴과 모양 ──
 // with 누구랑, for 무엇 때문에 벌어진 일인가. 앞뒤로 같은 것이 이어지면 이름만 바뀐 같은 일로 읽힌다. 새 일을 넣으면 여기에도 적는다.
@@ -486,7 +486,10 @@ function affairWeek(s) {
     a.tale = null
     if (call(id)) return
   }
-  const told = a.step >= (e.beats || []).length || (a.count || 0) >= most,
+  // 내가 방금 고른 일 때문에 벌어질 이야기가 남았으면 그것까지는 보고 끝낸다.
+  const owed = a.shape !== 'brief' && a.shape !== 'pass' && (a.count || 0) === most && (e.beats || []).findIndex((b, i) => i >= a.step && mineNext(b) && s.seen[b.id] == null && b.if(s, a) && fits(s, storyOf(b.id) || {}))
+  if (owed > 0) a.step = owed
+  const told = a.step >= (e.beats || []).length || ((a.count || 0) >= most && !(owed > 0)),
     // 이야기를 다 했으면 한 달쯤 지켜보고 맺는다. 아무 일 없이 두 달을 끌지 않는다.
     done = told && now - a.last >= (a.shape === 'brief' ? 2 + Math.floor(roll(s, 'brief/' + a.id, 0) * 2) : e.short ? 2 : 4)
   // 더 할 이야기가 없거나 다 가라앉았으면 정해 둔 때보다 일찍 맺는다.
@@ -512,6 +515,8 @@ function affairWeek(s) {
     if (open(s) && call(beat.id, a.shape !== 'pass')) return void (a.count = (a.count || 0) + 1)
   }
 }
+// 내가 앞에서 고른 일 때문에 벌어지는 이야기인가. 깃발이 서 있어야 오는 이야기가 그렇다. 이런 이야기는 먼저 온다.
+const mineNext = (b) => /(^|[^!])on\(s, '/.test(String(b.if || ''))
 // 앞뒤가 이어지지 않는 일은 적힌 차례만 따르지 않는다. 지금 올 수 있는 것 가운데 요 앞에 온 이야기들과 덜 닮은 것까지 건너뛴다.
 // 뒤에 남는 이야기가 모자라지 않을 만큼만 건너뛴다.
 function nextBeat(s, a, e) {
@@ -528,9 +533,10 @@ function nextBeat(s, a, e) {
     // 끝나는 날의 이야기와도 닮지 않아야 마지막에 또 같은 자리에 앉지 않는다.
     ends = [e.good, e.bad].map((id) => storyOf(id)).filter(Boolean),
     past = (s.recent || []).map((id) => storyOf(id)).filter(Boolean),
+    // 닮은 정도만 보면 어느 집이나 같은 장면만 겪는다. 집마다 조금씩 다르게 고른다.
     [best] = list
       .slice(0, Math.max(1, list.length - need + 1))
-      .map((x, k) => ({ ...x, n: sum(past.map((y) => +affairTwin(s, x.story, y))) + sum(ends.map((y) => affairTwin(s, x.story, y) * (need < 2 ? 0.8 : 0.3))) + alike(s, x.story) * 0.3 + k * 0.1 }))
+      .map((x, k) => ({ ...x, n: sum(past.map((y) => +affairTwin(s, x.story, y))) + sum(ends.map((y) => affairTwin(s, x.story, y) * (need < 2 ? 0.8 : 0.3))) + alike(s, x.story) * 0.3 + k * 0.1 + roll(s, 'beat/' + x.b.id, 0) * 0.9 - (mineNext(x.b) ? 3 : 0) }))
       .sort((x, y) => x.n - y.n)
   if (best) a.step = best.i
 }
@@ -1036,9 +1042,12 @@ function affairLine(s) {
   }
   if (!e) return s.nap ? null : signLine(s)
   if (now - (a.line ?? a.from - 1) < 2 && roll(s, 'affair/line/' + s.week) > 0.5) return null
-  const phase = affairPhase(s)
+  const phase = affairPhase(s),
+    // 다른 큰일이 남긴 자리와 어긋나는 줄은 뺀다. 인사만 하게 된 이웃이 다정하게 말을 걸지 않는다.
+    mutes = affairMutes(s, a.id)
   const pool = (e.lines || [])
     .map((r, i) => ({ r, i }))
+    .filter(({ r }) => !mutes.some((m) => m.test(String(r.t))))
     .filter(({ r, i }) => (r.when || 'mid') === phase && !(a.used || []).includes(i) && (!r.if || r.if(s)))
     .filter(({ r }) => !(on(s, 'separate') && /\{(짝|다른부모)\}|셋이|세 식구/.test(r.t)))
   if (!pool.length) return null

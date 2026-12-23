@@ -3384,3 +3384,254 @@ button.ad-key.check {
     font-size: 11px;
   }
 }
+
+/* ── 1366×680 노트북: 원서와 발표 화면이 스크롤 없이 들어온다 ── */
+/* 글자는 그대로 두고, 종이 위아래와 덩어리 사이의 빈 자리를 줄인다. */
+.ad-tail > .ad-tiny + details {
+  margin-top: 6px;
+}
+@media (min-width: 811px) {
+  /* 넘기는 단추와 ‘내가 찾아본다’, ‘맡긴다’와 풀이를 한 줄에 놓는다. */
+  .ad-tail {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 14px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .ad-tail .ad-acts {
+    flex: 1 1 340px;
+  }
+  .ad-tail .ad-tiny {
+    margin-top: 0;
+  }
+  .ad-tail > .ad-tiny + details {
+    margin: 0;
+  }
+  .ad-tail > details[open] {
+    flex: 1 1 100%;
+  }
+}
+@media (min-width: 811px) and (max-height: 760px) {
+  #paper:has(> .ad-head) {
+    padding-top: 17px;
+    padding-bottom: 15px;
+  }
+  #paper:has(> .ad-head)::before {
+    margin-bottom: 5px;
+  }
+  /* 그림을 조금 좁히고 종이를 넓힌다. 글줄이 덜 꺾여서 그만큼 낮아진다. */
+  #shell:has(#paper > .ad-head) {
+    grid-template-columns: minmax(0, 566px) minmax(0, 1fr);
+  }
+  /* 여섯 장을 펴 놓은 화면. 봉투가 넓어서 대학과 학과를 한 줄에 적는다. */
+  .ad-lay:not(:has(.empty)) .ad-env {
+    grid-template-columns: auto auto;
+    column-gap: 5px;
+    align-items: baseline;
+    justify-content: center;
+  }
+  .ad-lay:not(:has(.empty)) .ad-env :is(q, .ad-from) {
+    grid-column: 1 / -1;
+  }
+  .ad-lay .ad-env,
+  .ad-lay button.ad-env,
+  .ad-lay .ad-env.empty {
+    min-height: 88px;
+    padding: 23px 5px 4px;
+  }
+  .ad-lay .ad-env q {
+    margin-top: 2px;
+  }
+  .ad-lay .ad-env .ad-from {
+    margin-top: 1px;
+  }
+  .ad-lay ~ .ad-mix {
+    margin: 6px 0 4px;
+  }
+  /* 작은 집 열 채와 붉은 글은 자리가 되면 한 줄에 선다. */
+  .ad-lay ~ .ad-worry {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px 12px;
+    align-items: center;
+    margin: 5px 0 4px;
+    padding: 5px 10px 6px;
+  }
+  .ad-lay ~ .ad-worry p {
+    flex: 1 1 100%;
+  }
+  .ad-lay ~ .ad-worry .ad-homes {
+    gap: 2px;
+    margin: 0;
+  }
+  .ad-lay ~ .ad-worry .ad-homes i {
+    width: 12px;
+    height: 12px;
+  }
+  .ad-lay ~ .ad-worry small {
+    margin: 0;
+  }
+  .ad-lay ~ .ad-tail button.text {
+    min-height: 38px;
+  }
+  .ad-lay ~ .ad-foot {
+    margin-top: 0;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  .ad-lay ~ .ad-foot button {
+    min-height: 46px;
+  }
+  /* 왼쪽 아래에 봉투가 깔리는 화면에서는 그만큼 그림이 낮아진다. */
+  #shell:has(#under > .ad-seats) .frame {
+    flex-basis: 180px;
+  }
+  .ad-offers {
+    gap: 6px;
+  }
+  button.ad-offer {
+    padding-top: 6px;
+    padding-bottom: 7px;
+    line-height: 1.45;
+  }
+  /* 한 장을 바꾸는 자리와 전문대 세 곳 */
+  #paper > .ad-head + .stack,
+  #paper > .ad-leaves {
+    gap: 6px;
+  }
+  #paper > .ad-head + .stack .ad-card,
+  #paper > .ad-leaves .ad-card {
+    margin: 0;
+    padding-top: 6px;
+    padding-bottom: 7px;
+    line-height: 1.45;
+  }
+  .ad-yellow:not(.slim) {
+    margin: 4px auto 8px;
+    padding: 28px 14px 8px;
+  }
+  .ad-yellow:not(.slim) i {
+    height: 26px;
+  }
+  /* 발표. 봉투 줄과 조회 창, 접어 둔 합격선 사이를 좁힌다. */
+  #paper > .ad-strip:has(~ .ad-win) {
+    margin-bottom: 6px;
+  }
+  #paper > .ad-win {
+    margin-top: 6px;
+  }
+  #paper > .ad-win ~ .ad-did {
+    margin: 4px 0;
+  }
+  #paper > .ad-win ~ .ad-more {
+    margin: 2px 0 0;
+  }
+  #paper > .ad-win ~ .ad-more summary {
+    padding: 3px 0 2px;
+  }
+  /* 오른쪽에 얼굴이 있으니 ‘나’라는 이름표는 뺀다. */
+  #paper > .ad-win ~ .ad-turn .ad-after .ad-say.mine b {
+    display: none;
+  }
+  #paper > .ad-all {
+    margin-top: 2px;
+  }
+  #paper > .ad-all ~ .tip {
+    margin: 4px 0;
+  }
+  #paper > .ad-all ~ .ad-foot {
+    margin-top: 4px;
+  }
+  /* 2월 가족회의의 합격 통지서 */
+  #paper > .ad-letter {
+    margin-top: 8px;
+    margin-bottom: 8px;
+  }
+  #paper > .ad-letter ~ .text {
+    margin-top: 2px;
+  }
+  /* 재수할 곳 넷 */
+  .ad-cram .ad-card {
+    padding-top: 4px;
+    padding-bottom: 5px;
+  }
+  /* 고른 뒤에 돌아온 말 */
+  #paper > .ad-turn .ad-after {
+    padding-top: 2px;
+    padding-bottom: 4px;
+  }
+  #paper > .ad-turn .ad-after .ad-say {
+    margin: 4px 0;
+  }
+  #paper > .ad-turn .ad-after .ad-then {
+    margin: 4px 0 6px;
+    line-height: 1.55;
+  }
+  #paper > .ad-turn .ad-after .ad-chips {
+    margin: 4px 0 6px;
+  }
+  #paper > .ad-turn .ad-after + .ad-foot {
+    margin-top: 8px;
+  }
+}
+
+/* ── 작은 휴대폰: 떠 있는 단추가 글을 가리지 않는다 ── */
+@media (max-width: 480px) {
+  /* 내려가는 단추를 화면 맨 아래 한 줄짜리 막대로 놓는다. 오른쪽 아래에 떠 있으면 글줄의 뒤쪽 절반을 가린다. */
+  #book:has(#paper > :is(.ad-head, .ad-letter)) > #down {
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    min-height: 42px;
+    padding: 5px 16px calc(6px + env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 0;
+    background: #2b2444;
+    box-shadow: 0 -3px 0 #cc956d;
+    color: #ffe6a4;
+  }
+}
+@media (max-width: 380px) {
+  /* 여섯 장짜리 발표 줄에서 넉 자짜리 대학 이름이 잘리지 않게 한다. */
+  .ad-strip:has(> :nth-child(5)) .ad-mini :is(b, i) {
+    font-size: 11px;
+    letter-spacing: -0.7px;
+  }
+}
+@media (max-width: 810px) and (max-height: 700px) {
+  /* 뜯은 봉투는 주머니를 빼고 종이만 남긴다. 달라진 수치와 돈이 첫 화면에 들어온다. */
+  .ad-opened {
+    margin: 6px auto 6px;
+    padding: 0;
+  }
+  .ad-opened .ad-pocket {
+    display: none;
+  }
+  .ad-opened .ad-slip {
+    padding: 9px 14px 11px;
+  }
+  /* 학교 이름과 합격 도장이 종이에 다 있어서, 같은 말을 하는 제목과 축하 한 줄은 이 화면에서만 접는다. */
+  .ad-head:has(+ .ad-opened),
+  .ad-opened.won .ad-slip span {
+    display: none;
+  }
+  /* 봉투의 도장이 받는 사람 이름을 덮지 않게 한다. */
+  .ad-wax {
+    width: 50px;
+    height: 50px;
+    transform: translate(-50%, -84%);
+  }
+  /* 봉투 줄이 깔리는 화면은 그림을 낮춰 고를 것을 끌어 올린다. */
+  #book:has(.ad-seats) .frame {
+    max-height: 84px;
+  }
+  /* 학교가 정해졌다는 문자. 빈 자리를 줄여 단추 위로 글이 다 나온다. */
+  .ad-win:has(+ .ad-foot) .ad-page:not(:has(.ad-result, input, dl)) {
+    min-height: 0;
+  }
+  .ad-felt .ad-chips {
+    margin: 6px 0 8px;
+  }
+}

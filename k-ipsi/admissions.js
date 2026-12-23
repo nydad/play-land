@@ -1983,11 +1983,12 @@ function applicationDesk(regular) {
                 'gold primary wide',
               ),
             ) +
-            '<div class="ad-tiny">' +
+            '<div class="ad-tail"><div class="ad-tiny">' +
             (item.trust ? '' : btn('담임 선생님께 맡긴다', entrust, 'text')) +
             askButton() +
             '</div>' +
-            help()),
+            help() +
+            '</div>'),
     )
     item.fresh = null
     if (laying) lay(all)
@@ -2806,13 +2807,13 @@ function applicationDesk(regular) {
             ),
           )
           .join('') +
-        '</div><div class="ad-acts">' +
+        '</div><div class="ad-tail"><div class="ad-acts">' +
         btn('이 한 장은 안 쓴다', () => seal(i, -1), 'pale') +
         btn('안 바꾸고 돌아간다', settle, 'pale') +
         '</div><div class="ad-tiny">' +
         btn('내가 찾아본다', () => K.go(item, 'find', { look: 'all', open: '' }), 'text') +
         askButton() +
-        '</div>',
+        '</div></div>',
     )
     item.fresh = null
   }
@@ -3398,13 +3399,13 @@ function applicationDesk(regular) {
               )
               .join('') +
             '</div>') +
-        '<div class="ad-acts">' +
+        '<div class="ad-tail"><div class="ad-acts">' +
         btn('이 한 장은 안 쓴다', () => choose(null), 'pale') +
         btn('안 바꾸고 돌아간다', settle, 'pale') +
         '</div><div class="ad-tiny">' +
         btn(item.more ? '세 곳만 본다' : '내가 찾아본다', () => still('pick', { more: !item.more }), 'text') +
         askButton() +
-        '</div>',
+        '</div></div>',
     )
     item.fresh = null
   }
@@ -7401,7 +7402,7 @@ function additionalView(item) {
         )
         s.registered = null
       }
-      K.go(item, null, { deadline: true })
+      K.go(item, null, { deadline: true, gave: name })
     }
     write(
       K.head(
@@ -7526,14 +7527,27 @@ function additionalView(item) {
   }
   function after() {
     const win = item.result === 'win',
-      a = s.outcomes[0]
+      a = s.outcomes[0],
+      // 떨어졌으면 얼마나 모자랐는지와, 등록을 취소한 대학은 이제 못 간다는 것까지 적는다.
+      line = win ? null : lineCard(s, a, true),
+      gap = line
+        ? '올해 합격선은 ' +
+          line.now +
+          (line.now === line.ours ? '이고 우리도 ' : '인데 우리는 ') +
+          line.ours.replace('백분위 ', '') +
+          particle(line.ours, '이었어요/였어요') +
+          '.' +
+          (line.now === line.ours && line.why ? ' ' + line.why + '.' : '') +
+          (item.gave ? ' 등록을 취소한 ' + item.gave + '에도 다시 등록할 수 없어요.' : '')
+        : ''
     show(
       K.mood(item, { place: 'living', who: 'family', face: win ? 'cheer' : 'quiet', tone: win ? 'tears' : 'listen' }),
       T('{이름}'),
       T(
         win
           ? '“됐다. {나}, 됐어.” 이번에는 소리 지를 힘도 없었다. 다리가 풀려서 셋 다 그 자리에 주저앉았다.'
-          : '“…응. 알겠어.” {아이}이/가 창을 닫았다. “그래도 할 수 있는 건 다 해 봤다, 그치?”',
+          : '{대학}에 떨어졌다. 추가 모집이 마지막이었으니 올해 갈 수 있는 4년제 대학은 이제 없다. “그래도 할 수 있는 건 다 해 봤다, 그치?” {아이}이/가 창을 닫았다.',
+        { 대학: colleges[a.id].school },
       ),
       '',
       K.stay(item),
@@ -7577,6 +7591,7 @@ function additionalView(item) {
     write(
       K.head('2월 마지막 주', '마지막 한 장') +
         K.answerWindow(colleges[a.id], item.result) +
+        (gap ? K.small(gap) : '') +
         K.words(item, 'extra', options, () => btn('마지막 가족회의를 연다', leave, 'gold primary wide')),
     )
   }

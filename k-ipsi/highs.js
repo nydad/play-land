@@ -440,6 +440,8 @@ function leaveHigh(s) {
   if (kind === 'jasa') s.flags.leftJasa = s.turn
   Object.assign(s.high, { left: [s.turn, kind], fee: null, low: false })
   recordLocation(s)
+  // 옮긴 학교에서는 옛 학교에서 벌어지던 큰일을 새 학교 첫 주로 맺는다. 이사해서 전학한 집과 같다.
+  affairMoved(s)
   return true
 }
 

@@ -119,8 +119,8 @@ Object.assign(afterBook, {
     { t: '할머니 휴대폰에 우리 셋 번호를 크게 저장해 드렸다. 모르는 번호는 받지 마시라고 했는데, 택배 전화까지 안 받으셔서 또 가서 알려 드렸다.', place: 'grandma', who: 'grandma', face: 'home', run: 'phone', emote: '?' },
   ],
   'm-grad': [
-    { t: '{짝}이/가 대학원에 가는 날은 {아이}이랑/랑 둘이 저녁을 먹는다. {아이}이/가 어른도 시험을 보냐고 물어서 {짝}도 다음 주가 중간고사라고 알려 줬다.', place: 'dinner', who: 'me', face: 'home', run: 'talk', w: 5 },
-    { t: '{짝}이/가 새벽까지 과제를 하다가 식탁에 엎드려 잔다. 깨워서 들어가라고 했더니 한 장만 더 쓰겠다고 한다. 저러다 몸이 상할까 걱정이다.', place: 'kitchenNight', who: 'partnerOnly', run: 'sleep', emote: 'zzz', light: 'night', w: 5 },
+    { t: '대학원 등록금을 낸 {짝}이/가 저녁마다 책을 읽는다. {아이}이/가 어른도 시험을 보냐길래 개강하면 {짝}도 본다고 했더니 되게 좋아했다.', place: 'dinner', who: 'me', face: 'home', run: 'talk', w: 5 },
+    { t: '{짝}이/가 새벽까지 대학원 책을 읽다가 식탁에 엎드려 잔다. 깨워서 들어가라고 했더니 한 장만 더 보겠다고 한다. 저러다 몸이 상할까 걱정이다.', place: 'kitchenNight', who: 'partnerOnly', run: 'sleep', emote: 'zzz', light: 'night', w: 5 },
     { t: '{짝} 회사 후배가 대학원에 붙었다고 한다. {짝}한테는 나중에 가라고 했던 게 마음에 걸린다. 통장을 열어 봤는데 등록금 내기는 아직 어렵다.', place: 'kitchenNight', who: 'couple', face: 'quiet', run: 'talk', light: 'night', if: (s) => !on(s, 'jobless') },
   ],
   'm-market': [
@@ -386,7 +386,7 @@ Object.assign(afterBook, {
   ],
   // ── g-work. 공고 ──
   'g-work-boots': [
-    { t: '{아이} 작업복을 빨 때마다 주머니에서 나사가 나온다. 일곱 개를 다 뒤졌는데 또 나왔다. 오늘도 세탁기에서 딸그락 소리가 난다.', place: 'living', who: 'meOnly', run: 'rest', emote: '땀' },
+    { t: '{아이} 작업복을 빨 때마다 나사가 나온다. 오늘은 주머니 일곱 개를 다 뒤지고 돌렸는데 또 세탁기에서 딸그락 소리가 난다.', place: 'living', who: 'meOnly', run: 'rest', emote: '땀' },
     { t: '드디어 기계를 만졌다고 {아이}이/가 들어오자마자 떠든다. 안전화를 신은 채로 현관에 서서 10분을 얘기했다. 벗으라는 말을 못 했다.', place: 'door', who: 'me', face: 'cheer', run: 'talk', fx: '신뢰+1' },
     { t: '단톡방에서 대학은 안 가냐고 묻던 큰집이 {아이}한테 콘센트 좀 봐 달라고 했다. 1학년은 아직 그런 거 안 배운다고 {아이}이/가 답했다.', place: 'chat', who: 'child', face: 'giggle', run: 'phone' },
   ],
@@ -404,7 +404,7 @@ Object.assign(afterBook, {
   'g-work-cousin': [
     { t: '명절에 내가 작은아버지한테 한마디 한 걸 {아이}이/가 친구들한테 얘기했단다. 전해 들으니 거기서는 내가 상을 엎은 사람이 돼 있었다.', place: 'chat', who: 'child', face: 'giggle', run: 'talk', emote: '땀' },
     { t: '큰아버지가 보일러를 고쳤다고 전화하셨다. {아이}이/가 말한 부품이 맞았단다. 나한테는 안부도 안 묻고 {아이}부터 바꾸라고 하셨다.', place: 'living', who: 'child', face: 'proud', run: 'phone', fx: '의욕+1' },
-    { t: '창피하냐고 물은 뒤로 {아이}이/가 학교 얘기를 안 한다. 오늘은 내가 먼저 뭘 배웠냐고 물었다. 대답이 짧아서 하나를 더 물었다.', place: 'dinner', who: 'me', face: 'quiet', run: 'talk', emote: '...' },
+    { t: '자기가 공고 다니는 게 창피하냐고 나한테 물은 뒤로 {아이}이/가 학교 얘기를 안 한다. 오늘은 내가 먼저 뭘 배웠냐고 묻고, 대답이 짧아서 또 물었다.', place: 'dinner', who: 'me', face: 'quiet', run: 'talk', emote: '...' },
   ],
   'g-work-cert': [
     { t: '{아이}이/가 공책에 그린 전선 그림이 벌써 반 권이다. 세 번째 시험 날짜는 냉장고에 크게 붙여 놨다. 우유를 꺼내다가 나도 남은 날을 센다.', place: 'fridge', who: 'child', face: 'focus', run: 'write' },

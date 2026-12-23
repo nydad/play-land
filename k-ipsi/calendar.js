@@ -424,6 +424,7 @@ const twins = [
   ['c-lunch', 'c-flu'], // 열이 나는데 학교에 간 날
   ['a-recorder', 'c-noise'], // 아랫집에서 온 쪽지
   ['d-yearend', 'm-tax'], // 연말정산
+  ['d-umbrella', 'h-umbrella'], // 비 오는 날 우산을 들고 간 마중
   ['h-fridge', 'h-big-summer'], // 고장 난 가전
   ['u-uncle', 'h-big-loan'], // 돈을 빌려 달라는 부탁
 ]
@@ -588,6 +589,11 @@ function issueMonth(s) {
     if (!e || taken.includes(d.id) || (d.from && s.seen[d.id] != null && !e.crisis)) continue
     // 큰일에 밀려 다음 달로 넘어온 이야기가 철이 지났으면 버린다. 방학 얘기를 3월에 하지 않는다.
     if (!d.from && e.months && e.from && !e.months.includes(m)) continue
+    // 겨울 장갑이나 중간고사가 나오는 뒷이야기는 그 달이 올 때까지 기다린다.
+    if (e.chain && e.months && !e.months.includes(m)) {
+      s.due.push({ ...d, turn: s.turn + 1 })
+      continue
+    }
     // 큰일이 한창이면 상관없는 뒷이야기는 그 일이 지나갈 때까지 기다린다. 이때는 미룬 횟수를 세지 않는다.
     if (affairHushes(s, e)) {
       if (!staleBy(e, s.turn + 1)) s.due.push({ ...d, turn: s.turn + 1 })
@@ -785,8 +791,9 @@ const childCares = (s, e, p) =>
   (e.level || 0) < 2 &&
   (e === p || agrees(p, likes(s, p.mark))) &&
   // 운은 누구의 마음도 아니다.
+  // 회사에서 팀장을 맡느냐 마느냐로 아이 성격을 알 수는 없다.
   (!(adultsOnly.has(castOf(s, e)) || adultsOnly.has(p.who)) ||
-    readEffects(p.fx).some(([k]) => k !== '행운' && (statOwner[k] || 'bond') === 'bond'))
+    (e.topic !== '직장' && readEffects(p.fx).some(([k]) => k !== '행운' && (statOwner[k] || 'bond') === 'bond')))
 // 이야기에서 아이가 웃었는데 싫어한다고 하거나, 울었는데 좋아한다고 하면 앞뒤가 안 맞는다. 그런 자리에서는 좋고 싫음을 따지지 않는다.
 const childMood = (fx) =>
   sum(readEffects(fx).map(([k, n]) => (k === '신뢰' || k === '열정' ? n : k === '스트레스' ? -n : 0)))
@@ -812,7 +819,7 @@ const learnedLines = {
   아끼기: ['아끼자는 말만 나오면 시무룩해진다.', '아끼자고 하면 자기가 먼저 싼 걸 찾아본다.'],
   함께: ['{나}이/가 옆에 붙어 있으면 답답해하더라.', '{나}이/가 옆에 앉아만 있어도 기분이 풀린다.'],
   규칙: ['규칙을 정해 주면 더 하기 싫어한다.', '규칙을 정해 주면 오히려 편해하더라.'],
-  웃기: ['자기 얘기를 농담으로 넘기면 속상해하더라.', '{나}이/가 농담 한마디만 해도 웃고 풀린다.'],
+  웃기: ['진지한 얘기를 농담으로 넘기면 속상해하더라.', '{나}이/가 농담 한마디만 해도 웃고 풀린다.'],
   묻기: ['왜 그랬냐고 자꾸 물으면 입을 다문다.', '왜 그러는지 물어봐 주는 걸 좋아하더라.'],
   정보: ['{나}이/가 알아 온 걸 길게 얘기하면 딴 데를 본다.', '{나}이/가 이것저것 알아 오면 꼼꼼히 다 들여다본다.'],
   맡기기: ['혼자 알아서 하라고 하면 뭐부터 할지 몰라 헤맨다.', '혼자 해 보라고 맡기면 더 잘하더라.'],

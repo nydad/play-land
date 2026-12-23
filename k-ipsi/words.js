@@ -51,13 +51,28 @@ const oldBuddy = (s) => otherName(s, friendNames[s.family.girl ? 1 : 0], 'buddy'
 const buddyName = (s) => buddyAt(s, s.turn)
 // 큰일마다 나오는 다른 아이 둘. 일이 바뀌면 이름도 바뀐다.
 const castNames = [
-  ['지호', '현준', '승민', '태윤', '재민', '윤호'],
-  ['예나', '지유', '수아', '민서', '가은', '유진'],
+  ['지호', '현준', '승민', '태윤', '재민', '윤호', '성빈', '건우', '정후'],
+  ['예나', '지유', '수아', '민서', '가은', '유진', '서영', '다은', '혜원'],
 ]
 const castName = (s, n) => {
   // 우리 아이와 첫 글자가 같으면(지우와 지유) 글에서 누가 누구인지 헷갈린다.
-  const pool = castNames[s.family.girl ? 1 : 0].filter((x) => x[0] !== s.name[0])
-  return pool[(Math.floor(randomAt(s.seed, 'cast/' + affairNow(s)) * pool.length) + n) % pool.length]
+  let names = castNames[s.family.girl ? 1 : 0].filter((x) => x[0] !== s.name[0])
+  const now = affairNow(s),
+    began = (id) => s.seen?.[affairs[id]?.open] ?? Infinity
+  // 앞의 큰일 둘에서 나온 아이는 뺀다. 신고한 아이가 다음 해에 스터디를 같이 하자고 하면 말이 안 된다.
+  const before = Object.keys(s.affairs || {})
+    .filter((id) => id !== now && began(id) < began(now))
+    .sort((a, b) => began(a) - began(b))
+    .slice(-2)
+  for (const id of before) {
+    const pair = castPair(s, id, names)
+    names = names.filter((x) => !pair.includes(x))
+  }
+  return castPair(s, now, names)[n]
+}
+const castPair = (s, id, names) => {
+  const from = Math.floor(randomAt(s.seed, 'cast/' + id) * names.length)
+  return [0, 1].map((k) => names[(from + k) % names.length])
 }
 const crushName = (s) => otherName(s, crushNames[s.family.girl ? 1 : 0], 'crush')
 // 이웃도 이사를 가면 바뀐다. 카레 사진을 보고 따라 이사 온 집만 옛 이웃 그대로다.

@@ -174,7 +174,7 @@ Object.assign(afterBook, {
   'h-answer': [
     { t: '{아이}이/가 {친구} 숙제를 베껴 낸 게 학원에서 들통났다. 둘이 남아서 서른 문제를 다시 풀고 왔다. 손목이 아프다는데 편은 안 들어 줬다.', place: 'academy', who: 'friend', face: 'shy', run: 'write', emote: '땀', fx: '스트레스+1' },
     { t: '요즘은 {아이}이/가 {친구}과/와 전화를 켜 놓고 숙제를 한다. 답지는 두 집 다 치웠다. 떠드는 게 반이라 더 오래 걸리지만 베끼는 것보다는 낫다.', place: 'desk', who: 'me', face: 'focus', run: 'write', light: 'night' },
-    { t: '{아이}이/가 숙제 스물다섯 문제를 혼자 풀어서 여덟 개를 틀렸다. 최 실장은 숙제를 줄여서 그렇다는데, 나는 답지 없이 풀었다는 게 더 반갑다.', place: 'desk', who: 'me', face: 'quiet', run: 'phone', emote: '...' },
+    { t: '{아이}이/가 숙제 스물다섯 문제를 혼자 풀어서 여덟 개를 틀렸다. 최 실장은 숙제를 줄여서 그렇다는데, 나는 이번에는 안 베끼고 풀었다는 게 더 반갑다.', place: 'desk', who: 'me', face: 'quiet', run: 'phone', emote: '...' },
   ],
   'h-cup': [
     { t: '회의가 저녁 여섯 시로 잡혀서 늦는다고 전화하니 {아이}이/가 찌개를 데워 놓겠다고 했다. 고맙기는 한데 회의 내내 가스 불이 걱정됐다.', place: 'office', who: 'boss', face: 'uneasy', run: 'phone', emote: '땀' },
@@ -259,7 +259,7 @@ Object.assign(afterBook, {
   ],
   // ── 중3과 고등학교 ──
   'f-anniversary': [
-    { t: '보험 회사에서 우리 부부한테 또 똑같은 문자를 보냈다. 이번에는 보험료를 빼 갔다는 문자다. {짝} 것이 더 비싸길래 밤에 둘이 앉아 약관을 읽어 봤다.', place: 'living', who: 'couple', face: 'focus', run: 'phone', emote: '돈', light: 'night' },
+    { t: '결혼기념일 축하 문자를 보냈던 보험 회사가 이번에는 보험료를 빼 갔다고 문자를 보냈다. {짝} 것이 더 비싸길래 밤에 둘이 앉아 약관을 읽어 봤다.', place: 'living', who: 'couple', face: 'focus', run: 'phone', emote: '돈', light: 'night' },
     { t: '{짝}과/와 분리수거를 하러 나갔다가 결혼기념일에 케이크를 샀던 편의점에 또 들렀다. 이번에는 아이스크림을 하나씩 먹으면서 들어왔다.', place: 'store', who: 'couple', face: 'shy', run: 'walk', emote: '♪', fx: '부부+1' },
     { t: '보험 회사가 결혼기념일을 축하한다고 보낸 문자가 {짝} 폰에도 있었다. {짝}도 알면서 아무 말을 안 한 거다. 서운한데 나도 그랬으니 따질 수가 없다.', place: 'kitchen', who: 'family', face: 'uneasy', run: 'walk', emote: '...', fx: '부부-1' },
   ],
@@ -390,8 +390,8 @@ Object.assign(afterBook, {
       t: '밤에 소파에서 졸고 있으면 {아이}이/가 이불을 덮어 주고 간다. 그게 좋아서 자꾸 거실에서 자게 되는데 아침마다 허리가 아프다.', place: 'living', who: 'couple', face: 'giggle', run: 'sleep', emote: 'zzz', light: 'night',
       slip: { t: '새벽에 나온 {아이}이/가 소파에 누운 나를 보고 또 배고프냐고 묻는다. 저번에 꼬르륵 소리를 들킨 뒤로 그런다. 둘이 식빵을 또 구워 먹었다.', place: 'living', who: 'me', face: 'giggle', run: 'rest', emote: '♪', light: 'night' },
     },
-    { t: '깜깜한 거실에서 잘 자라고 하다가 {아이}이/가 발가락을 찧은 뒤로 밤에도 불을 켜 둔다. 이제는 {아이}이/가 먼저 “잘 자.” 하고 들어간다.', place: 'living', who: 'me', face: 'home', run: 'talk', light: 'night', fx: '신뢰+1' },
-    { t: '{아이}이/가 오늘 국은 진짜 짜다면서 물을 부었다. 저번에 짜증 내고 미안했는지 이번에는 웃으면서 말한다. 내가 요즘 정신이 없어서 간을 못 맞춘다.', place: 'dinner', who: 'me', face: 'home', run: 'talk' },
+    { t: '소파에서 졸던 나한테 잘 자라고 하다가 {아이}이/가 탁자에 발가락을 찧은 뒤로 밤에도 거실 불을 켜 둔다. 이제는 {아이}이/가 먼저 “잘 자.” 하고 들어간다.', place: 'living', who: 'me', face: 'home', run: 'talk', light: 'night', fx: '신뢰+1' },
+    { t: '{아이}이/가 오늘 국은 진짜 짜다면서 물을 부었다. 저번에 짜다고 짜증 낸 게 미안했는지 이번에는 웃으면서 말한다. 내가 요즘 정신이 없어서 간을 못 맞춘다.', place: 'dinner', who: 'me', face: 'home', run: 'talk' },
   ],
   'e-sea-late': [
     { t: '강릉에서 찍은 사진을 할머니한테 보내 드렸다. {아이}이/가 바다에 대고 소리 지르는 사진인데, 애가 우는 거냐고 놀라서 전화하셨다.', place: 'chat', who: 'family', face: 'giggle', run: 'phone', emote: '♪' },

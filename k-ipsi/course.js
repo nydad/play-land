@@ -1142,6 +1142,8 @@ function feedLine(s, act, extra = {}) {
     if ((s.area === 5 && odd.flat) || (odd.brag && !strong)) continue
     if ((cold && odd.pair) || (far && odd.close) || (sore && odd.spat)) continue
     if (odd.college && act !== 'high' && on(s, 'hired')) continue
+    // 회사에 다니는 아이도 1월이면 학교에 안 간다. 수능을 안 봐서 달력으로만 안다.
+    if (s.turn >= 118 && year(s) === 9 && on(s, 'hired') && /교복|등교|교문|담임|급식|매점|야자|수업|교실/.test(String(r.t))) continue
     if (mutes.length && mutes.some((m) => m.test(String(r.t)))) continue
     if ((s.hush > 0 || affairHeavy(s)) && sunny(r)) continue
     if (!extra.again && staleStuff(s, odd.stuff)) continue
@@ -1630,16 +1632,18 @@ function checkGrown(s) {
 }
 // 자란 날의 줄을 다 본 집에서 쓰는 말
 const grewPlain = [
-  '{아이}이/가 {과목} 문제를 풀면서 콧노래를 불렀다. 요즘 재미가 붙은 것 같다.',
+  '{아이}이/가 {과목}을/를 하면서 콧노래를 불렀다. 요즘 재미가 붙은 것 같다.',
   '{아이}이/가 {과목} 숙제를 저녁 먹기 전에 다 끝내 놨다. 전에는 자정까지 붙들고 있던 거다.',
-  '{과목} 문제집을 채점하는데 동그라미가 전보다 훨씬 많다. {아이}한테 말해 줬더니 자기도 안다고 한다.',
+  '{과목} 선생님이 {아이}이/가 전보다 많이 늘었다고 하셨다. {아이}한테 말해 줬더니 자기도 안다고 한다.',
   '{아이}이/가 {과목}은/는 이제 좀 할 만하다고 한다. 그 말 한마디가 이렇게 반가울 수가 없다.',
 ]
 function grownLine(s) {
-  const { sub, lv } = s.grown
+  const { sub, lv } = s.grown,
+    // 예체능에는 저녁마다 붙드는 숙제가 없다.
+    plain = sub === 5 ? grewPlain.filter((t) => !t.includes('숙제')) : grewPlain
   const line = feedLine(s, 'grew', { sub, lv, again: true }) || {
     act: 'grew',
-    text: tell(s, grewPlain[((s.count.grewPlain = (s.count.grewPlain || 0) + 1) - 1) % grewPlain.length], { 과목: subjectName(sub) }),
+    text: tell(s, plain[((s.count.grewPlain = (s.count.grewPlain || 0) + 1) - 1) % plain.length], { 과목: subjectName(sub) }),
     out: null,
     day: null,
     key: '',
@@ -2103,6 +2107,11 @@ function changeCourse(s, choice = {}) {
   const more = lessonCount(s.board) - before
   const moved = applyEffects(s, courseToll(s, more))
   if (more < 0) s.flags.eased = s.turn
+  // 학원을 다 끊은 이야기는 달 첫머리에 줄을 선다. 방금 학원을 도로 넣었으면 그 이야기는 거짓말이 되니 뺀다. 학원이 있어야 하는 이야기도 마찬가지다.
+  s.queue = s.queue.filter((q) => {
+    const e = q.kind === 'story' && !q.affair && !q.crisis && storyOf(q.id)
+    return !e || !/lessonsOf|has\(s/.test(String(e.if || '')) || fits(s, e)
+  })
   return { moved, more }
 }
 // 학원을 뺐다 넣었다 해도 마음이 놓이는 것은 한 달에 한 번이다.

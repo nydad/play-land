@@ -149,7 +149,12 @@ const natureGift = '신뢰+3 의욕+3'
 // 고르는 화면에 떠오르는 일. 아직 골라 보지 않은 방식 가운데 제일 최근에 본 단서다.
 function hintOf(s, e) {
   const [mark] = marksIn(s, e)
-    .filter((m) => !s.known[m] && s.clues?.[m])
+    .filter((m) => !s.known[m] && s.clues?.[m] && ((s.clues[m].on || []).length < 2 || s.clues[m].on.includes(e.id)))
     .sort((a, b) => s.clues[b].turn - s.clues[a].turn)
-  return mark ? { mark, text: s.clues[mark].say, ago: s.turn - s.clues[mark].turn } : null
+  if (!mark) return null
+  // 같은 일이 몇 년 내내 떠오르면 뜻 모를 말이 된다. 한 가지는 이야기 두 편에서만 떠올린다.
+  const on = (s.clues[mark].on ||= [])
+  if (!on.includes(e.id) && on.length >= 2) return null
+  if (!on.includes(e.id)) on.push(e.id)
+  return { mark, text: s.clues[mark].say, ago: s.turn - s.clues[mark].turn }
 }

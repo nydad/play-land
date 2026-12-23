@@ -783,7 +783,7 @@ const crises = (() => {
     place: 'shutDoor',
     who: 'couple',
     face: 'sulky',
-    tone: 'awkward',
+    tone: 'listen',
     alarm: 'knock',
     title: '밥 먹자고 했더니 방문을 잠갔다',
     text: (s) =>
@@ -840,7 +840,7 @@ const crises = (() => {
     place: 'chat',
     who: 'meOnly',
     face: 'uneasy',
-    tone: 'awkward',
+    tone: 'listen',
     alarm: 'chat',
     form: 'chat',
     title: '숙제하러 간다더니 거기 없었다',
@@ -888,7 +888,7 @@ const crises = (() => {
     place: 'kitchen',
     who: 'me',
     face: 'uneasy',
-    tone: 'awkward',
+    tone: 'listen',
     alarm: 'phone',
     title: '전화를 왜 안 받나 했더니',
     text: '아무리 걸어도 안 받아서 뛰어 들어왔다. {아이}은/는 식탁에서 과자를 먹고 있다. 그 옆에서 휴대폰이 울리는데, 내가 건 전화에 ‘받지 마’라고 떠 있다.',
@@ -1759,7 +1759,7 @@ const crises = (() => {
     place: 'chat',
     who: 'family',
     face: 'sulky',
-    tone: 'awkward',
+    tone: 'listen',
     alarm: 'chat',
     form: 'chat',
     title: '{짝}이랑/랑 말을 안 하고 지낸다',
@@ -1830,7 +1830,7 @@ const crises = (() => {
     place: 'fridge',
     who: 'couple',
     face: 'sulky',
-    tone: 'awkward',
+    tone: 'listen',
     alarm: 'letter',
     form: 'letter',
     title: '냉장고에 {짝} 쪽지가 붙었다',
@@ -2089,7 +2089,7 @@ const crises = (() => {
     place: 'living',
     who: 'family',
     face: 'uneasy',
-    tone: 'awkward',
+    tone: 'listen',
     light: 'night',
     alarm: 'talk',
     title: '{짝}이/가 거실에서 잔다',
@@ -2380,7 +2380,7 @@ const crises = (() => {
     place: 'dinner',
     who: 'me',
     face: 'quiet',
-    tone: 'awkward',
+    tone: 'listen',
     alarm: 'talk',
     title: '저녁을 셋이 따로 먹는다',
     text: '{아이}은/는 여섯 시, 나는 여덟 시, {짝}은/는 열 시에 저녁을 먹는다. 마주 앉으면 또 싸울까 봐 {짝}이랑/랑 서로 피하다 보니 이렇게 됐다. 그런데 오늘은 {아이}이/가 여덟 시까지 밥을 안 먹고 기다렸다. 오늘만 셋이 같이 먹으면 안 되냐고 한다.',
@@ -2458,7 +2458,7 @@ const crises = (() => {
     place: 'kitchen',
     who: 'me',
     face: 'uneasy',
-    tone: 'awkward',
+    tone: 'listen',
     alarm: 'talk',
     title: '{아이}이/가 종이에 적은 부탁 세 가지',
     text: '{아이}이/가 종이 한 장을 식탁에 놓고 방으로 들어갔다. ‘하루에 한 번은 둘이 인사하기. 나한테 대신 전해 달라고 하지 않기. 내가 있을 때는 안 싸우기.’ 밑에 사인하는 칸이 두 개 있다. {짝}은/는 벌써 사인을 했다.',
@@ -2466,7 +2466,7 @@ const crises = (() => {
       {
         say: '사인하고 오늘 저녁부터 인사한다',
         mark: '규칙',
-        fx: '부부+9 신뢰+7 스트레스-6',
+        fx: '부부+9 신뢰+7 스트레스-6 짜증+5',
         then: '첫날은 “왔어?” “응.”이 다였다. 사흘째에는 {짝}이/가 저녁은 먹었냐고 물었다. {아이}은/는 종이를 냉장고에 붙여 놓고, 우리가 인사한 날마다 동그라미를 친다. 이번 주에는 다섯 개를 받았다.',
         who: 'family',
         face: 'home',
@@ -2875,7 +2875,7 @@ const crises = (() => {
     place: 'kitchenNight',
     who: 'family',
     face: 'sulky',
-    tone: 'awkward',
+    tone: 'listen',
     alarm: 'talk',
     title: '“누가 학원 보내 달래?”',
     // 지금 다니는 데를 다 더한 진짜 값이다.
@@ -3038,7 +3038,7 @@ const crises = (() => {
     place: 'door',
     who: 'family',
     face: 'startled',
-    tone: 'awkward',
+    tone: 'listen',
     alarm: 'bell',
     title: '{짝}이/가 밤마다 배달을 하고 있었다',
     text: '밤늦게 들어온 {짝} 점퍼에서 치킨 냄새가 나고 손에는 헬멧이 들려 있다. 두 달째 야근이라더니 밤마다 배달을 하고 있었다. 학원비가 모자라서 그랬다고 한다. 방에서 나온 {아이}이/가 그 말을 다 들었다.',
@@ -3208,7 +3208,7 @@ const crises = (() => {
     place: 'living',
     who: 'family',
     face: 'startled',
-    tone: 'awkward',
+    tone: 'listen',
     alarm: 'talk',
     title: '돌반지를 꺼냈다',
     text: '밀린 학원비가 두 달 치다. {짝}이/가 요즘 금값이 많이 올랐다며 장롱에 있는 돌반지 다섯 개를 팔자고 한다. {아이} 돌 때 받은 거다. 식탁에서 하나씩 무게를 달아 보는 걸 {아이}이/가 방에서 나오다가 봤다.',
@@ -4454,7 +4454,7 @@ const crises = (() => {
     tag: '치과',
     who: 'doctor',
     face: 'uneasy',
-    tone: 'awkward',
+    tone: 'listen',
     alarm: 'calendar',
     title: '치과에서 교정을 하라고 한다',
     text: (s) =>
@@ -5068,7 +5068,7 @@ const crises = (() => {
     place: 'living',
     who: 'me',
     face: 'uneasy',
-    tone: 'awkward',
+    tone: 'listen',
     alarm: 'talk',
     title: '통장에 이자만 찍혔다',
     text: (s) => {
@@ -5306,8 +5306,10 @@ const crises = (() => {
 
 // 한 달에 한 번, 부모가 흐르는 화면에 손을 얹는다. 잘되라고 한 일이 늘 잘되지는 않는다.
 const nudges = (() => {
-  const together = (s) => !(year(s) === 10 && s.repeatMode === 3)
-  const boarding = (s) => !together(s)
+  // 기숙 학원에 들어간 해와 고등학교 기숙사에 사는 달에는 집에 있는 아이한테 하는 일을 못 한다.
+  // 고등학교 기숙사에서는 두 주에 한 번 집에 오니, 그 주에만 데리고 나갈 수 있다.
+  const together = (s) => !(year(s) === 10 && s.repeatMode === 3) && !inDorm(s)
+  const home = (s) => together(s) || (inDorm(s) && dormWeek(s))
   const couple = (s) => !on(s, 'separate')
   return [
     {
@@ -5368,7 +5370,7 @@ const nudges = (() => {
       name: '동네 한 바퀴 걷기',
       hint: '말을 안 해도 사이가 좋아져요. 내 다리가 아파요.',
       mark: '함께',
-      if: together,
+      if: home,
       fx: '신뢰+4 스트레스-3 체력-4',
       place: 'shadows',
       who: 'me',
@@ -5431,7 +5433,7 @@ const nudges = (() => {
       hint: '기분이 좋아져요. 통장이 줄고 놀 궁리가 늘어요.',
       mark: '돈',
       fx: '의욕+4 신뢰+2 현금-3 집중-2',
-      if: together,
+      if: home,
       place: 'door',
       who: 'me',
       face: 'giggle',
@@ -5563,7 +5565,7 @@ const nudges = (() => {
       name: '칭찬 한마디',
       hint: '의욕이 올라요. 너무 티 나면 의심받아요.',
       mark: '나서기',
-      if: together,
+      if: home,
       fx: '의욕+5 신뢰+2 집중-2',
       place: 'living',
       who: 'me',
@@ -5614,7 +5616,7 @@ const nudges = (() => {
       name: '셋이 노래방 가기',
       hint: '스트레스가 확 풀려요. 돈이 들고 이튿날 졸려요.',
       mark: '웃기',
-      if: (s) => together(s) && couple(s),
+      if: (s) => home(s) && couple(s),
       fx: '스트레스-8 신뢰+2 현금-3 피로+3',
       place: 'street',
       who: 'family',
@@ -5634,7 +5636,7 @@ const nudges = (() => {
       name: '밤에 드라이브',
       hint: '답답한 게 풀려요. 이튿날 셋 다 졸려요.',
       mark: '함께',
-      if: (s) => together(s) && couple(s),
+      if: (s) => home(s) && couple(s),
       fx: '의욕+4 스트레스-5 피로+4 현금-2',
       place: 'carBack',
       who: 'family',
@@ -5662,9 +5664,15 @@ const nudges = (() => {
       then: [
         '애 얘기는 안 하기로 했는데 5분도 안 돼서 {짝}이/가 {아이} 얘기를 꺼냈다. 결국 그 얘기만 하다가 잤다.',
         '{짝}이/가 회사에서 누구 옆자리에 앉는지 오늘 처음 알았다. 5년째 같이 일했다는데, 그동안 우리가 너무 애 얘기만 했다.',
-        '안주가 없어서 {아이} 과자를 뜯었다. 아침에 {아이}이/가 빈 봉지를 들고 와서 누가 먹었냐고 따졌다.',
+        (s) =>
+          inDorm(s)
+            ? '안주가 없어서 {아이}이/가 두고 간 과자를 뜯었다. 금요일에 집에 온 {아이}이/가 빈 봉지를 보고 누가 먹었냐고 따졌다.'
+            : '안주가 없어서 {아이} 과자를 뜯었다. 아침에 {아이}이/가 빈 봉지를 들고 와서 누가 먹었냐고 따졌다.',
         '옛날 사진을 보다가 이때는 진짜 말랐다고 했더니 {짝}이/가 삐졌다. 간만에 둘이 많이 웃었다.',
-        '창문을 열어 놓고 둘이 마셨다. 바람도 시원하고 {아이}도 자고, 별 얘기는 안 했는데 좋았다.',
+        (s) =>
+          '창문을 열어 놓고 둘이 마셨다. 바람도 시원하고 ' +
+          (inDorm(s) ? '집도 조용하고' : '{아이}도 자고') +
+          ', 별 얘기는 안 했는데 좋았다.',
         '{짝}이/가 두 모금 마시고 요즘 좀 힘들다고 했다. 해 줄 말이 없어서 그냥 끝까지 들어 줬다.',
       ],
     },
@@ -5733,7 +5741,7 @@ const nudges = (() => {
       name: '반찬 택배 보내기',
       hint: '멀리 있는 아이가 힘을 내요. 돈이 들고 손이 많이 가요.',
       mark: '함께',
-      if: boarding,
+      if: (s) => !home(s),
       fx: '의욕+4 신뢰+3 현금-5 체력-3',
       place: 'kitchen',
       who: 'couple',

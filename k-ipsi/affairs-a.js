@@ -616,7 +616,7 @@ affairStories.push(
     place: 'store',
     who: 'me',
     face: 'quiet',
-    tone: 'awkward',
+    tone: 'listen',
     alarm: 'talk',
     title: '{아이}만 못 받은 생일 초대',
     text: '토요일 낮, {아이}이랑/랑 편의점에 가다가 같은 반 애 여섯을 만났다. 다들 선물을 하나씩 들고 있었다. 한 애가 “너는 왜 안 와?” 하고 묻자 옆 애가 그 애 팔을 잡아당겼다. {아이}만 빼고 단톡방을 새로 만들어서 거기에 생일 초대를 올린 거였다.',

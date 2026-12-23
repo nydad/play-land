@@ -1652,8 +1652,8 @@ function grownLine(s) {
   const { sub, lv } = s.grown,
     // 예고와 체고에서는 예체능이라고 하지 않고 실기라고 한다.
     name = sub === 5 && highKind(s) === 'art' ? '실기' : subjectName(sub),
-    // 예체능에는 저녁마다 붙드는 숙제가 없다.
-    plain = sub === 5 ? grewPlain.filter((t) => !t.includes('숙제')) : grewPlain
+    // 예체능에는 저녁마다 붙드는 숙제가 없고, 기숙사에 사는 아이가 숙제하는 건 못 본다.
+    plain = sub === 5 || dormTerm(s) ? grewPlain.filter((t) => !t.includes('숙제')) : grewPlain
   const line = feedLine(s, 'grew', { sub, lv, again: true }) || {
     act: 'grew',
     text: tell(s, plain[((s.count.grewPlain = (s.count.grewPlain || 0) + 1) - 1) % plain.length], { 과목: name }),

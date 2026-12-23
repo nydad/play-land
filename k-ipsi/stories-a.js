@@ -4692,7 +4692,7 @@ const storiesA = [
     place: 'desk',
     who: 'me',
     face: 'quiet',
-    tone: 'awkward',
+    tone: 'listen',
     alarm: 'phone',
     title: '{아이}이/가 학원에 전화했다',
     form: 'call',

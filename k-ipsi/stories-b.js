@@ -434,7 +434,7 @@ const storiesB = [
     place: 'door',
     who: 'me',
     face: 'quiet',
-    tone: 'awkward',
+    tone: 'listen',
     alarm: 'calendar',
     title: '첫 중간고사, 평균부터 물었다',
     text: (s) =>
@@ -1722,7 +1722,7 @@ const storiesB = [
     place: 'kitchenNight',
     who: 'me',
     face: 'quiet',
-    tone: 'awkward',
+    tone: 'listen',
     title: '교생 선생님이 가셨다고 운다',
     text: '{아이}이/가 가방도 안 벗고 식탁에 엎드렸다. 4주 동안 계시던 교생 선생님이 오늘 가셨다고 한다. 눈이 빨갛다. 수련회 갈 때 나한테는 손도 안 흔들던 애다.',
     pick: [
@@ -3086,7 +3086,7 @@ const storiesB = [
     place: 'kitchen',
     who: 'me',
     face: 'uneasy',
-    tone: 'awkward',
+    tone: 'listen',
     title: '두 달 전에 받은 재검 안내문',
     text: '{아이}이/가 서랍에서 가위를 찾다가 내 건강검진 봉투를 봤다. 두 달 전에 받은 거다. ‘간 수치가 높으니 꼭 다시 검사받으세요.’ 바빠서 못 간 건데, 안 보이게 넣어 둔 것도 맞다.',
     pick: [
@@ -4167,7 +4167,7 @@ const storiesB = [
     place: 'living',
     who: 'me',
     face: 'uneasy',
-    tone: 'awkward',
+    tone: 'listen',
     title: '칠판이 안 보인 지 석 달',
     text: '텔레비전을 보던 {아이}이/가 눈을 가늘게 떴다. 칠판이 안 보인 지도 벌써 석 달 됐다고 한다. 왜 이제 말하냐니까 안경을 쓰면 눈이 작아진다고 {나}이/가 그러지 않았냐고 한다.',
     pick: [
@@ -4904,7 +4904,7 @@ const storiesB = [
     place: 'living',
     who: 'me',
     face: 'quiet',
-    tone: 'awkward',
+    tone: 'listen',
     title: '접었던 휴대폰 전단지를 다시 폈다',
     text: '중간고사가 끝났으니 {아이} 휴대폰을 사 줄 때가 됐다. {아이}은/는 3월에 접어 둔 전단지를 여덟 달 동안 문제집에 끼워 놨다. 형광펜을 칠한 폰은 이제 가게에서 팔지도 않는다.',
     pick: [
@@ -4946,7 +4946,7 @@ const storiesB = [
     place: 'desk',
     who: 'family',
     face: 'sulky',
-    tone: 'awkward',
+    tone: 'listen',
     alarm: 'talk',
     title: '어제 한 말을 기억하냐고 묻는다',
     text: '지난달에는 내가 식탁에서 문제를 냈는데 오늘은 {아이}이/가 나한테 묻는다. 요즘 자기랑 제일 친한 애가 누군지, 어제 저녁에 자기가 뭐라고 했는지 말해 보란다. {짝}은/는 슬그머니 그릇을 들고 일어났다.',

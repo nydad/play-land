@@ -519,7 +519,8 @@ const deedDue = (s) => s.turn + 3
 const nightsFor = (board, sub) => board.filter((k) => slotSubject(k) === sub && !k.startsWith('hobby')).length
 // 아이가 이번에 조건을 거나. 바라던 것을 들어준 계절에, 두 계절쯤은 지난 다음에 건다.
 function betOffer(s) {
-  if (s.bet || year(s) >= 10 || finished(s) || s.repeatMode === 3) return null
+  // 회사에 먼저 뽑힌 고3은 시험 점수를 걸지 않는다.
+  if (s.bet || year(s) >= 10 || finished(s) || s.repeatMode === 3 || on(s, 'hired')) return null
   const last = Math.max(-99, s.betAt ?? -99, ...(s.betLog || []).map((r) => r.turn))
   if (s.turn - last < 5 || roll(s, 'bet') > 0.5) return null
   if (year(s) < 4 || (year(s) === 4 && s.turn < 54)) {

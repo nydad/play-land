@@ -1614,11 +1614,9 @@ function nudge(s, id) {
   s.count['n:' + id] = times + 1
   s.flags.nudged = s.turn
   s.style[raw.mark] = (s.style[raw.mark] || 0) + 1
-  const lines = [r.then].flat()
-  const then = tell(
-    s,
-    lines[(times + Math.floor(roll(s, 'nudge/start/' + id, 0) * lines.length)) % lines.length],
-  )
+  const lines = [r.then].flat(),
+    line = lines[(times + Math.floor(roll(s, 'nudge/start/' + id, 0) * lines.length)) % lines.length]
+  const then = tell(s, typeof line === 'function' ? line(s) : line)
   note(s, n.name, then, raw.place)
   return {
     id,

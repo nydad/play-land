@@ -240,7 +240,7 @@ const mainTrack = (s) => s.interests.indexOf(Math.max(...s.interests))
 function randomAt(seed, key) { let h = seed | 0; for (const ch of String(key)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); h = Math.imul(h ^ (h >>> 16), 0x7feb352d); h = Math.imul(h ^ (h >>> 15), 0x846ca68b); return ((h ^ (h >>> 16)) >>> 0) / 4294967296 }
 const roll = (s, key, t = s.turn) => randomAt(s.seed, t + '/' + key)
 const pickOne = (s, key, pool, t = s.turn) => pool[Math.floor(roll(s, key, t) * pool.length)]
-const lineWords = () => '합격선은 내신 2.0등급', colleges = [{}], goalOf = () => 0, nearGoal = () => 0, dating = () => true, forCollege = () => true, inDorm = () => false, pastHome = () => 0
+const lineWords = () => '합격선은 내신 2.0등급', colleges = [{}], goalOf = () => 0, nearGoal = () => 0, dating = () => true
 const juniorWon = () => false, landed = (s) => s.registered != null
 const lessonFee = { academy: [16, 19, 24, 24], tutor: [30, 36, 45, 45], live: [0, 0, 34, 34], study: [2, 2, 2, 2], online: [4, 4, 5, 5] }
 const monthsSince = (s, role) => (s.role === role ? 0 : s.turn - (s.tended?.[role] ?? s.turn - 9))
@@ -253,7 +253,8 @@ const errors = [],
   rows = [],
   feeds = [],
   shown = []
-const sandbox = vm.createContext({ console })
+// 뒤의 셋은 crises.js 가 스스로 정한다. 그보다 먼저 읽는 once.js 에는 여기 것을 쓴다.
+const sandbox = vm.createContext({ console, forCollege: () => true, inDorm: () => false, pastHome: () => 0 })
 vm.runInContext(prelude + readFileSync(join(root, 'words.js'), 'utf8').replace("'use strict'", ''), sandbox)
 const get = (code) => vm.runInContext(code, sandbox)
 const tell = get('tell')

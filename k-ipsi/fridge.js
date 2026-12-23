@@ -20,7 +20,8 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNot
     if (look.cells.some((c) => c.mail)) return '봉투가 붙은 칸에 원서를 냈어요'
     if (finished(s)) return '이제 기다리는 일만 남았어요'
     if (!look.clear) return '이대로면 어디쯤인지 아직 몰라요'
-    return `지금 이대로면 <b>${place(look)}</b>쯤`
+    // 초등과 중학생 집의 자리는 고3까지 자랐을 때를 셈한 것이다. 지금 등수로 거기에 간다는 말로 읽히면 안 된다.
+    return `${year(s) < 7 ? '이대로 크면' : '지금 이대로면'} <b>${place(look)}</b>쯤`
   }
   // 자석과 스티커가 누구 것인지 적은 줄. 칸이 좁아 이름을 못 붙이는 휴대폰에서만 보인다.
   const key = (s, look) =>
@@ -50,7 +51,7 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNot
     const mine = markOf(s)
     if (!mine)
       return !look.near || s.school === highNames.gift
-        ? `또래 ${crowd}명 중 ${look.rank}등쯤`
+        ? `지금은 또래 ${crowd}명 중 ${look.rank}등쯤`
         : year(s) < 7
           ? `이대로 크면 고등학교 내신 ${gradeText(look.grade)}쯤`
           : `이대로면 내신 ${gradeText(look.grade)}쯤`
@@ -74,7 +75,7 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNot
       look.cells
         .map(
           (c, i) =>
-            `<span class="fr-cell" data-state="${c.state}"${look.clear && !over && i === look.now ? ' data-now' : ''}${c.won ? ' data-won' : ''}>` +
+            `<span class="fr-cell" data-state="${c.state}"${look.clear && !over && i === look.now ? ` data-now="${year(s) < 7 ? '예상' : '지금'}"` : ''}${c.won ? ' data-won' : ''}>` +
             `<b>${c.name.replace(' ', '<br>')}</b>` +
             (i === look.wish && !over ? '<i class="fr-magnet" title="내 욕심">♥<u>욕심</u></i>' : '') +
             (i === look.dream && !over ? `<i class="fr-dream" title="${tell(s, '{아이}이/가 가고 싶은 곳')}">꿈</i>` : '') +
@@ -312,7 +313,7 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNot
     const look = ladder(s)
     return (
       `<i>대학 배치표</i><span class="fr-lamps">${look.cells.map((c, i) => `<s data-state="${c.state}"${look.clear && i === look.now ? ' data-now' : ''}></s>`).join('')}</span>` +
-      `<span>${look.clear ? `이대로면 <b>${place(look)}</b>쯤` : '아직 몰라요'}</span>`
+      `<span>${look.clear ? `${year(s) < 7 ? '이대로 크면' : '이대로면'} <b>${place(look)}</b>쯤` : '아직 몰라요'}</span>`
     )
   }
   const last = new WeakMap()
@@ -420,7 +421,13 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNot
       [spot, mood] = words[look.greed]
     return (
       `<div class="fr-sheet"><div class="fr-side"><p class="fr-now">${headline(s, look)}${
-        look.clear && still && !sent ? `이에요. 또래 ${crowd}명 중 ${look.rank}등쯤 해요.${marksLine(s, look)}` : ''
+        look.clear && still && !sent
+          ? `이에요. ${
+              year(s) < 7
+                ? `지금은 또래 ${crowd}명 중 ${look.rank}등쯤이고, 요즘 배우는 빠르기로 고3까지 가면 어디쯤일지 셈한 거예요.`
+                : `또래 ${crowd}명 중 ${look.rank}등쯤 해요.`
+            }${marksLine(s, look)}`
+          : ''
       }</p>` +
       (still
         ? `<p class="fr-wish"><i class="fr-magnet">♥</i><span>하트 자석은 <b>내 욕심</b>이에요. ${

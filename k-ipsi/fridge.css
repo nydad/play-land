@@ -122,7 +122,7 @@
   outline-offset: -1px;
 }
 .fr-cell[data-now]:after {
-  content: "지금";
+  content: attr(data-now);
   position: absolute;
   left: 50%;
   bottom: -13px;

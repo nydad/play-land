@@ -2210,6 +2210,12 @@ button.sn-day[data-kind='free']:hover:enabled {
 .sn-past:has(.sn-spell + .sn-spell):has(.sn-worth) .sn-word:not(.sn-told) {
   display: none;
 }
+/* 노트북 높이에서 챙길 일이 둘이고 목표 고등학교 띠까지 있으면, 이 한 줄 때문에 단추가 화면 밖으로 밀린다. */
+@media (min-width: 811px) and (max-height: 830px) {
+  .sn-past:has(.sn-spell + .sn-spell):has(.sn-goal) .sn-word:not(.sn-told) {
+    display: none;
+  }
+}
 /* 휴대폰에서는 한 화면 반 안에 끝낸다. */
 @media (max-width: 810px) {
   #book[data-sn='report']:has(.sn-spell):has(.sn-worth, .sn-fit, .sn-spell + .sn-spell) #caption {

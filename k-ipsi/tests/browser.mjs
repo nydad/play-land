@@ -16,7 +16,8 @@ const types = {
   '.png': 'image/png',
 }
 // 폴더 하나를 빈 포트에 띄운다. index.html 이 부르는데 아직 없는 파일은 빈 파일로 대신하고 이름을 적어 둔다.
-export async function serve(folder = root) {
+// change(길, 본문, ?raw 로 불렀나) 를 주면 글 파일을 내보내기 전에 그 함수를 거친다. 오래된 브라우저를 흉내 낼 때 쓴다.
+export async function serve(folder = root, change = null) {
   const dir = resolve(folder),
     blanks = new Set()
   const server = createServer((req, res) => {
@@ -27,7 +28,10 @@ export async function serve(folder = root) {
       res.end(body)
     }
     if (!file.startsWith(dir + sep)) return send(403)
-    if (existsSync(file)) return send(200, readFileSync(file))
+    if (existsSync(file)) {
+      const text = change && /\.(html|css|js)$/.test(file)
+      return send(200, text ? change(path, readFileSync(file, 'utf8'), req.url.endsWith('?raw')) : readFileSync(file))
+    }
     if (path === '/favicon.ico') return send(204)
     if (!/^\/[\w-]+\.(js|css)$/.test(path)) return send(404)
     blanks.add(path.slice(1))
@@ -82,8 +86,9 @@ export async function watch(browser, name, { shots = '', kind = name } = {}) {
     for (const b of first.cut) hints.add('글이 잘린 단추 ' + b, where)
     if (!first.wide.length && first.over <= 1) return
     await page.waitForTimeout(450)
+    // waitForFunction 은 페이지 안에서 eval 을 써서 웹 빌드의 보안 정책에 걸린다. 밖에서 거듭 물어본다.
     const moving = () => document.getAnimations().some((a) => a.playState === 'running' && a.effect.getComputedTiming().endTime < 5000)
-    await page.waitForFunction(`!(${moving})()`, null, { timeout: 4000 }).catch(() => {})
+    for (let i = 0; i < 40 && (await page.evaluate(moving).catch(() => false)); i++) await page.waitForTimeout(100)
     const second = await page.evaluate(survey, size.width)
     const by = `밀고 나간 것: ${(first.push.length ? first : second).push.join(' ') || '알 수 없다'}`
     // 휴대폰은 무언가 잠깐만 밖으로 나가도 그것까지 보이게 페이지 전체를 줄이고, 다음 화면까지 그대로 둔다.
@@ -203,7 +208,7 @@ export const hurry = (page, times = 8) => page.evaluate((n) => window['시험 �
 
 // 게임 규칙을 모르는 사람처럼 눈에 보이는 단추만 보고 누른다. 이것저것 눌러 보다가 앞으로 가는 단추를 누른다.
 const onward = /^(다음|계속|이대로|이렇게|시작|확인|끝|좋아)|보낸다|할게요|시작하기|끼우기|정했어/
-const leave = /^(◀|뒤로|처음으로|처음 화면|수첩|메뉴|하는 법|소리|아래로|닫기|접기|멈춤|계속 가기|넘기기|눌러서|천천히|보통|빠르게|아주 빠르게|끼어들기|시간표 바꾸기|그냥 시작)/
+const leave = /^(◀|고르러 내려가기|아래에 더|뒤로|처음으로|처음 화면|수첩|메뉴|하는 법|소리|아래로|닫기|접기|멈춤|계속 가기|넘기기|눌러서|천천히|보통|빠르게|아주 빠르게|끼어들기|시간표 바꾸기|그냥 시작)/
 export function player(w, seed = 7) {
   const { page } = w
   let x = seed

@@ -74,6 +74,7 @@
   animation: fl-in 0.25s both;
 }
 .fl-pass b {
+  text-wrap: balance;
   flex: 1;
   min-width: 0;
 }
@@ -779,6 +780,28 @@
     display: none;
   }
 }
+@media (min-width: 811px) {
+  .tight .fl-body > .chipRow {
+    flex: 0 1 auto;
+  }
+  .tight .fl-picks {
+    gap: 7px;
+  }
+  .low .tight #under .fl-pick {
+    min-height: 46px;
+  }
+  .tight .fl-echo {
+    margin-bottom: 4px;
+    padding-block: 2px;
+  }
+  .tight .fl-two .fl-chat span {
+    padding-block: 3px 4px;
+    line-height: 1.4;
+  }
+  .tight .fl-two .fl-bill p {
+    line-height: 1.35;
+  }
+}
 /* 노트북처럼 낮은 화면에서는 줄 사이를 좁힌다. low 는 game.js 의 fitZoom 이 붙인다. */
 .low .fl-picks {
   gap: 8px;
@@ -986,6 +1009,10 @@
   box-shadow:
     0 4px 0 #16142e,
     inset 0 2px #ffe6a4;
+}
+#under :is(.fl-next, .fl-ready):hover:enabled {
+  color: var(--ink);
+  background: #ffdc92;
 }
 #under .fl-next:after {
   content: '';
@@ -1891,8 +1918,179 @@
   .fl-track :is(u, s),
   .fl-tap,
   #under .fl-next.still,
+  #under .fl-ready,
+  .fl-ready i,
   .fp-heart::after {
     animation: none;
+  }
+}
+
+/* 고를 것이 화면 아래에 있을 때 뜨는 단추 */
+#book > #down {
+  position: fixed;
+  z-index: 40;
+  right: 10px;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  min-height: 44px;
+  padding: 6px 16px 8px;
+  font-size: 15px;
+  color: var(--ink);
+  background: var(--sun);
+}
+#book > #down[hidden] {
+  display: none;
+}
+/* 휴대폰의 두 걸음. 읽는 동안은 그림이 크고, 다 읽고 누르면 그림이 줄면서 보기가 올라온다. */
+.fl-read {
+  display: none;
+}
+@media (max-width: 810px) {
+  html:not(.au) .to-read .fl-picks {
+    display: none;
+  }
+  html:not(.au) .to-read .fl-read {
+    display: grid;
+    gap: 9px;
+  }
+  #under .fl-ready {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    width: 100%;
+    min-height: 52px;
+    margin: 0;
+    font-size: 17px;
+    color: var(--ink);
+    background: var(--sun);
+    animation: fl-wait 1.2s 2.5s ease-in-out infinite alternate;
+  }
+  .fl-ready i {
+    font-size: 12px;
+    font-style: normal;
+    animation: fl-bob 0.9s ease-in-out infinite;
+  }
+  #book.to-pick .fl-hand,
+  .bare #paper:has(> .fp) {
+    display: none;
+  }
+  /* 가족 줄을 접었으면 확인 단추도 그만큼 내려온다. */
+  html .bare #under .fl-result:has(> .fl-gauges) > .fl-next {
+    bottom: 12px;
+  }
+  .gone .frame {
+    border-width: 0;
+    box-shadow: none;
+  }
+  .gone #caption {
+    overflow-y: auto;
+  }
+  /* 띠처럼 얇은 그림에서는 이름표를 떼고 얼굴이 가운데에 오게 한다. */
+  .thin :is(#location, #time) {
+    display: none;
+  }
+  .thin #stage {
+    object-position: 50% 76%;
+  }
+  .to-pick #caption {
+    margin-top: 8px;
+    padding-block: 8px 9px;
+  }
+  #book.tight #caption {
+    padding: 7px 12px 8px;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  .tight .fl-result {
+    gap: 6px;
+  }
+  .tight .fl-extra {
+    padding-block: 4px 5px;
+    font-size: 13px;
+  }
+  .tight .fl-chat {
+    gap: 4px;
+    padding: 7px 9px;
+  }
+  .tight .fl-chat span {
+    padding: 3px 9px 4px;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .tight .fl-bill {
+    padding: 6px 12px;
+  }
+  .tight .fl-bill p {
+    padding: 1px 0;
+    font-size: 14px;
+  }
+  .tight .fl-letter {
+    padding: 6px 12px;
+    background: #fffaf0;
+  }
+  .tight .fl-letter p {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .tight .fl-echo {
+    margin-bottom: 5px;
+    padding-block: 3px;
+  }
+  /* 보기의 효과는 상자를 벗기고 한 줄로 잇는다. 아이 마음과 효과가 같은 줄에 온다. */
+  #book[data-view='story'] .fl-pick:not(.ed-pick) {
+    grid-template-columns: 26px minmax(0, 1fr);
+    gap: 9px;
+    min-height: 50px;
+    padding: 5px 9px 7px 8px;
+  }
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .fl-n {
+    width: 26px;
+    height: 26px;
+    font-size: 14px;
+  }
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .fl-body {
+    gap: 1px 10px;
+  }
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .fl-body > b {
+    flex: 1 0 100%;
+    line-height: 1.4;
+  }
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .fl-tags,
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .chipRow {
+    display: contents;
+  }
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .fp-set {
+    align-items: baseline;
+    gap: 5px;
+    overflow: visible;
+    font-size: 12.5px;
+    line-height: 1.45;
+    background: none;
+    border: 0;
+  }
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .fp-set > i {
+    padding: 0;
+    color: var(--own, var(--ink));
+    background: none;
+    font-weight: 700;
+  }
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .fp-set u {
+    margin: 0;
+    color: #b8433a;
+  }
+  /* 지금 못 고르는 보기에는 까닭만 남긴다. */
+  #book[data-view='story'] .fl-pick:not(.ed-pick):disabled :is(.fl-tags, .chipRow) {
+    display: none;
+  }
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .fp-segs {
+    gap: 0 7px;
+    background: none;
+  }
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .fp-chip {
+    flex: none;
+    gap: 2px;
+    padding: 0;
+    background: none;
   }
 }
 
@@ -2071,4 +2269,18 @@
 .mn .mn-tip {
   margin: 8px 0 0;
   font-size: 13px;
+}
+
+/* 옆으로 돌린 휴대폰. 키가 한 뼘이라 요일 칸을 접고 가족 줄도 바닥에서 떼어야 글과 ‘다음’이 보인다. */
+@media (orientation: landscape) and (max-height: 430px) {
+  #book[data-view='flow'] #week:not(:has(.fl-pass)) {
+    display: none;
+  }
+  #book:is([data-view='flow'], [data-view='story']) #paper:has(> .fp) {
+    position: static;
+  }
+  /* 왼쪽 칸이 화면보다 길어서, 붙여 두면 보기까지 내려가는 동안 한참 안 움직인다. */
+  #book:has(#under button) #left {
+    position: static;
+  }
 }

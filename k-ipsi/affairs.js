@@ -60,7 +60,7 @@ const affairShut = (s, id) => {
 const affairEnds = (e) => [e.good, e.bad, e.away]
 // 아무 일도 없는 집에서 새 일이 시작될 때
 function startAffair(s) {
-  if (s.sat || weekNo(s) - (s.affairEnd ?? -99) < 14 || s.week > 2 || examWeek(s) === s.week) return
+  if (s.sat || weekNo(s) - (s.affairEnd ?? -99) < (early(s) ? 36 : 24) || s.week > 2 || examWeek(s) === s.week) return
   if (s.queue.some((q) => q.kind !== 'season' && q.week === s.week)) return
   for (const [id, e] of Object.entries(affairs)) {
     if (!e.when || s.affairs?.[id] != null || s.seen[e.open] != null || !storyOf(e.open)) continue
@@ -69,28 +69,36 @@ function startAffair(s) {
     return
   }
 }
+// 달이 정해진 이야기(수학여행 준비물)는 한 달까지만 미룬다. 그보다 늦으면 철이 지난 얘기가 된다.
+const staleBy = (e, turn) => !!e.at && turn > Math.max(...[e.at].flat().map(turnOf)) + 1
+// 달을 열 때 잡아 둔 이야기라도 그사이 큰일이 커졌거나 막 못 막고 끝났으면 다음 달로 미룬다.
+function hushQueue(s, now) {
+  const shifted = s.queue.filter((q) => q.kind === 'story' && q.id !== now && !q.affair && !q.crisis && storyOf(q.id) && affairHushes(s, storyOf(q.id)))
+  if (!shifted.length) return
+  s.queue = s.queue.filter((q) => !shifted.includes(q))
+  s.due.push(...shifted.filter((q) => !staleBy(storyOf(q.id), s.turn + 1)).map((q) => ({ id: q.id, turn: s.turn + 1, from: q.from })))
+}
 // 한 주가 지날 때마다 부른다. 세기를 옮기고, 때가 된 다음 이야기를 줄에 세운다.
 function affairWeek(s) {
-  if (!s.affair) return startAffair(s)
+  if (!s.affair) {
+    hushQueue(s)
+    return startAffair(s)
+  }
   const a = s.affair,
     e = affairOf(s)
   // 대학에 가거나 글이 없어진 일은 접는다.
   if (!e || s.sat) return closeAffair(s, 'gone')
-  // 달을 열 때 잡아 둔 이야기라도 그사이 큰일이 커졌으면 다음 달로 미룬다.
-  const shifted = s.queue.filter((q) => q.kind === 'story' && !q.affair && !q.crisis && storyOf(q.id) && affairHushes(s, storyOf(q.id)))
-  if (shifted.length) {
-    s.queue = s.queue.filter((q) => !shifted.includes(q))
-    s.due.push(...shifted.map((q) => ({ id: q.id, turn: s.turn + 1, from: q.from })))
-  }
   const now = weekNo(s),
     weeks = now - a.from
   a.heat = limit(a.heat + (e.creep ?? 1) - affairCool[affairHelp(s)])
   a.peak = Math.max(a.peak, a.heat)
+  hushQueue(s)
   // 끝 이야기를 줄에 세웠으면 고를 때까지 기다린다. 줄에서 사라졌으면 다시 부른다.
   if (s.queue.some((q) => q.affair) || awayNow(s)) return
   // 끝낼 때가 지났으면 같은 주에 다른 일이 있어도 끝부터 본다.
-  const late = weeks >= (e.max ?? 28) || (a.over != null && now - a.over >= 2),
-    busy = s.queue.some((q) => q.kind !== 'season' && q.week === s.week)
+  // 앞 이야기를 한 지 여섯 주가 넘었으면 다음 이야기도 더 미루지 않는다. 저절로 지나가는 작은 일은 바쁜 것으로 치지 않는다.
+  const late = weeks >= (e.max ?? 28) || (a.over != null && now - a.over >= 2) || now - a.last >= 6,
+    busy = s.queue.some((q) => q.kind !== 'season' && q.week === s.week && !passesBy(s, q))
   if ((busy && !late) || examWeek(s) === s.week) return
   const call = (id) => {
     if (!storyOf(id) || s.seen[id] != null) return false
@@ -167,6 +175,7 @@ function affairChoice(s, e, r, title, say) {
     const blow = Object.entries(affairs[id].push || {})
       .map(([key, n]) => [key, Math.round((n * heat) / 100 / 4)])
       .filter(([, n]) => Math.abs(n) > 1)
+    hushQueue(s, e.id)
     const shock = applyEffects(s, blow.map(([key, n]) => key + (n > 0 ? '+' : '') + n).join(' '))
     return { name: affairs[id].name, was: null, now: Math.round(heat), aid: tell(s, affairs[id].aid || ''), shock }
   }
@@ -176,6 +185,7 @@ function affairChoice(s, e, r, title, say) {
   if (affairEnds(def).includes(e.id)) {
     const how = e.id === def.good ? 'good' : e.id === def.away ? 'moved' : 'bad'
     closeAffair(s, how)
+    hushQueue(s, e.id)
     return { name: def.name, was: Math.round(a.heat), now: how === 'bad' ? Math.round(a.heat) : 0, over: how }
   }
   if (!r.heat) return null
@@ -183,6 +193,7 @@ function affairChoice(s, e, r, title, say) {
   a.heat = limit(a.heat + r.heat)
   a.last = weekNo(s)
   a.told = told
+  hushQueue(s, e.id)
   return { name: def.name, was, now: Math.round(a.heat), turn: Math.sign(r.heat) }
 }
 // 흐르는 화면과 가족 판에 붙는 이름표
@@ -242,6 +253,18 @@ function slideCare(s, moved) {
     if (st && n >= 5) st.care = weekNo(s) + 6
   }
 }
+// 아직 안 나온 줄 하나. 집마다 차례가 다르다. 이 집 형편에 맞춰 쓴 줄을 먼저 꺼내고, 요즘 나온 물건이 또 나오는 줄은 미룬다. 다 썼으면 null.
+function unseenRow(s, key, rows, told) {
+  const [best] = rows
+    .map((r, i) => ({ r, i }))
+    .filter(({ r, i }) => !told.includes(i) && (!r.if || r.if(s)))
+    .map((x) => ({ ...x, score: roll(s, key + x.i, 0) + (x.r.if ? 0.3 : 0) - (staleStuff(s, stuffIn(x.r.t)) ? 1 : 0) }))
+    .sort((a, b) => b.score - a.score)
+  if (!best) return null
+  told.push(best.i)
+  noteStuff(s, stuffIn(best.r.t))
+  return best.r
+}
 const sceneLine = (s, act, r, more) => ({
   act,
   text: tell(s, r.t),
@@ -257,12 +280,16 @@ const sceneLine = (s, act, r, more) => ({
   moved: r.fx ? applyEffects(s, r.fx) : [],
   ...more,
 })
+// 카드를 골라 멈췄는지(hold), 얼마 전 이야기 덕에 잠깐 멈췄는지(free)에 따라 할 말이 다르다.
+const slideWay = (s, id, kind) => (kind === 'hold' && !slideCard(s, id) ? 'free' : kind)
 // 내레이션을 고르고 수를 채운다. 월말 셈이 끝난 뒤 같은 차례로 한 번 더 부른다.
-function slideSaid(s, { id, kind, n, was }) {
+// 첫 번째는 까닭과 할 일을 다 적고, 두 번째는 줄이고, 그 뒤로는 숫자만 보인다. 깊은 바닥의 경고와 따로 사는 동안의 말은 드물어서 늘 다 적는다.
+function slideSaid(s, { id, kind, n, was, way = slideWay(s, id, kind) }) {
   const e = slides[id],
-    list = e[kind + 'Why'] ?? e[{ held: 'startWhy', low: 'moreWhy', apart: 'moreWhy' }[kind]],
-    text = typeof list === 'function' ? list(s) : Array.isArray(list) ? list[(n - 1) % list.length] : list
-  return { why: tell(s, text, { 값: Math.round(s[e.key]), 앞값: was }) }
+    why = e[way + 'Why'],
+    list = [typeof why === 'function' ? why(s) : why].flat(),
+    now = Math.round(s[e.key])
+  return { why: tell(s, list[e.brief[way] ? n - 1 : 0] ?? e.brief[way], { 값: now, 앞값: was, 남은: Math.max(1, e.safe - now) }) }
 }
 // 월말 셈으로 수가 달라졌으면 글의 수도 맞춘다. 그 셈으로 도로 올랐으면 더 멀어졌다는 말은 지운다.
 function slideSettle(s, line) {
@@ -275,6 +302,7 @@ function slideSettle(s, line) {
   else Object.assign(line, slideSaid(s, line.slide))
 }
 // 내리막이 시작되고, 깊어지고, 멈추고, 끝난 주에 한 줄씩. 사이에는 정말로 더 내려갔을 때만 말한다.
+// 같은 줄은 한 판에 한 번만 나온다. 쓸 줄이 없으면 text 없이 내레이션만 돌려주고, weekLines 가 그 주의 다른 줄 밑에 붙인다.
 function slideLine(s) {
   if (s.turn < START + 2) return null
   for (const [id, e] of Object.entries(slides)) {
@@ -282,20 +310,17 @@ function slideLine(s) {
       week = weekNo(s)
     let st = s.slides?.[id]
     const tale = (kind, tone) => {
-      const rows = e[{ held: 'start' }[kind] || kind] || e.more,
-        list = rows.map((r, i) => ({ r, i })).filter(({ r }) => !r.if || r.if(s)),
-        mark = 'slide/' + id + kind,
+      const shelf = kind === 'held' ? 'start' : kind,
+        way = slideWay(s, id, kind),
+        mark = 'slide/' + id + (way === 'held' ? 'start' : way),
         n = (s.count[mark] = (s.count[mark] || 0) + 1),
-        told = ((s.slideUsed ||= {})[id + kind] ||= [])
-      if (!list.length) return null
-      // 본 줄은 다 돌 때까지 다시 쓰지 않는다.
-      const { r, i } = list.find((x) => !told.includes(x.i)) || list.sort((a, b) => told.lastIndexOf(a.i) - told.lastIndexOf(b.i))[0]
-      told.push(i)
-      const was = st?.said ?? now
+        r = unseenRow(s, 'slide/' + id + shelf, e[shelf], ((s.slideUsed ||= {})[id + shelf] ||= [])),
+        was = st?.said ?? now
       if (st) Object.assign(st, { told: week, said: now })
       s.whyAt = week
-      const slide = { id, key: e.key, kind, n, was }
-      return sceneLine(s, 'slide', r, { ...slideSaid(s, slide), whyTone: tone, slide })
+      const slide = { id, key: e.key, kind, way, n, was },
+        said = { ...slideSaid(s, slide), whyTone: tone, slide }
+      return r ? sceneLine(s, 'slide', r, said) : said
     }
     // 아이가 집에 없는 주에는 아이 얘기를 하지 않는다.
     if (id !== 'couple' && awayNow(s)) continue
@@ -342,9 +367,12 @@ function slideLine(s) {
 // 중학생이 된 뒤로 일 년 넘게 곁에만 있으면 아이가 갑갑해한다. 여덟 달에 한 번 그 얘기를 한다.
 function clingLine(s) {
   if (typeof clingLines === 'undefined' || clingMonths(s) < 12 || weekNo(s) - (s.clingAt ?? -99) < 32 || awayNow(s) || affairHeavy(s)) return null
-  const n = (s.count.cling = (s.count.cling || 0) + 1)
-  s.clingAt = s.whyAt = weekNo(s)
-  return sceneLine(s, 'cling', clingLines[(n - 1) % clingLines.length], { why: tell(s, clingWhy), whyTone: 'bad' })
+  const r = unseenRow(s, 'cling', clingLines, (s.clingUsed ||= [])),
+    why = clingWhy[(s.count.cling = (s.count.cling || 0) + 1) - 1]
+  s.clingAt = weekNo(s)
+  if (!r) return null
+  if (why) s.whyAt = weekNo(s)
+  return sceneLine(s, 'cling', r, why ? { why: tell(s, why), whyTone: 'bad' } : {})
 }
 // 가족 판이 하트 옆에 붙이는 표시: 'down' 내려가는 중, 'held' 멈춘 중
 const slideMark = (s, key) => {
@@ -376,26 +404,28 @@ function troublesOf(s) {
 // 흐르는 줄 밑에 내레이션으로 한 번 알려 준다. 한 해 반이 지나면 다시 알려 줄 수 있다.
 function edgeNote(s) {
   if (s.turn < START + 2 || weekNo(s) - (s.whyAt ?? -9) < 2) return ''
-  for (const [key, past, text] of edgeNotes)
+  for (const [key, past, text, again] of edgeNotes)
     if (past(s) && s.turn - (s.flags['edge_' + key] ?? -99) >= 18) {
+      const first = s.flags['edge_' + key] == null
       s.flags['edge_' + key] = s.turn
       s.whyAt = weekNo(s)
-      return tell(s, text)
+      return tell(s, first ? text : again)
     }
   return ''
 }
 
 // ── 그 뒤 ──
 // afterBook[이야기 id] = 보기마다 한 줄(없으면 null). w 는 몇 주 뒤인지(기본 두세 주), slip 은 일이 틀어졌을 때의 줄이다.
-function afterChoice(s, e, i, slipped, title) {
+// by: 내가 멈춰서 고른 것이 아니라 저절로 지나간 일이다. 그런 일을 두고 ‘고른 것’이라고 하지 않는다.
+function afterChoice(s, e, i, slipped, title, by = false) {
   const row = afterBook[e.id]?.[i],
     r = slipped ? row?.slip : row
   // 되풀이해 오는 고비는 뒷이야기까지 되풀이하지 않는다.
   if (!r || s.count['after/' + e.id + i]) return
-  ;(s.after ||= []).push({ id: e.id, i, slipped: slipped || undefined, at: weekNo(s) + (r.w || 2 + Math.floor(roll(s, 'after/' + e.id) * 2)), from: weekNo(s), title })
+  ;(s.after ||= []).push({ id: e.id, i, slipped: slipped || undefined, at: weekNo(s) + (r.w || 2 + Math.floor(roll(s, 'after/' + e.id) * 2)), from: weekNo(s), title, ...(by && { by }) })
 }
 const agoWords = (weeks) =>
-  weeks < 2 ? '지난주' : weeks < 4 ? ['두', '세'][weeks - 2] + ' 주 전' : weeks < 7 ? '한 달 전' : '얼마 전'
+  weeks < 2 ? '지난주' : weeks < 4 ? weeks + '주 전' : weeks < 7 ? '한 달 전' : '얼마 전'
 function afterLine(s) {
   if (!s.after?.length) return null
   const now = weekNo(s)
@@ -411,7 +441,7 @@ function afterLine(s) {
     s.after.splice(s.after.indexOf(x), 1)
     s.count['after/' + x.id + x.i] = 1
     const ago = agoWords(now - x.from)
-    return sceneLine(s, 'after', r, { back: ago + ', ' + x.title, ago, pick: tell(s, storyOf(x.id)?.pick?.[x.i]?.say || '') })
+    return sceneLine(s, 'after', r, { back: ago + ', ' + x.title, ago, by: x.by, pick: tell(s, storyOf(x.id)?.pick?.[x.i]?.say || '') })
   }
   return null
 }
@@ -458,7 +488,8 @@ const affairTalk = (s, where) => {
   const e = affairOf(s)
   if (!e) return ''
   const text = where === 'season' ? e.season?.[affairPhase(s)] : s.affair.heat >= 30 ? e[where] : ''
-  return text ? tell(s, Array.isArray(text) ? text[Math.floor(roll(s, 'affair/' + where) * text.length)] : text) : ''
+  // 여름과 가을에 똑같은 글이 나오지 않게 계절마다 번갈아 꺼낸다.
+  return text ? tell(s, Array.isArray(text) ? text[(Math.floor(s.turn / 3) + s.seed) % text.length] : text) : ''
 }
 
 // ── 고른 일의 무게 ──
@@ -467,20 +498,20 @@ const affairTalk = (s, where) => {
 const weightOf = { gain: 1.4, loss: 1.75, body: 1.5, heat: 1.6 }
 const mindKeys = ['스트레스', '열정', '피로', '집중', '성실', '자율']
 const heartKeys = new Set(['신뢰', '다른신뢰', '부부', '스트레스', '열정', '친구', '체력', '배우자', '예민', '피로', '집중', '성실', '자율'])
-function heavier(text) {
+function heavier(text, by = 1) {
   return readEffects(text)
     .map(([key, n]) => {
       if (!heartKeys.has(key) || !n) return key + (n < 0 ? n : '+' + n)
       const bad = badWhenHigh.includes(key) ? n > 0 : n < 0,
-        real = Math.sign(n) * Math.max(1, Math.round(Math.abs(n) * (!bad ? weightOf.gain : mindKeys.includes(key) ? weightOf.body : weightOf.loss)))
+        real = Math.sign(n) * Math.max(1, Math.round(Math.abs(n) * by * (!bad ? weightOf.gain : mindKeys.includes(key) ? weightOf.body : weightOf.loss)))
       return key + (real < 0 ? real : '+' + real)
     })
     .join(' ')
 }
-function weighStory(e) {
+function weighStory(e, by = 1) {
   for (const p of e.pick || []) {
-    if (typeof p.fx === 'string') p.fx = heavier(p.fx)
-    if (typeof p.risk?.fx === 'string') p.risk.fx = heavier(p.risk.fx)
+    if (typeof p.fx === 'string') p.fx = heavier(p.fx, by)
+    if (typeof p.risk?.fx === 'string') p.risk.fx = heavier(p.risk.fx, by)
     // 큰일의 끝은 어느 카드를 들고 있었느냐보다 이야기에서 무엇을 골랐느냐가 정한다.
     if (p.heat) p.heat = Math.round(p.heat * weightOf.heat)
     if (p.risk?.heat) p.risk.heat = Math.round(p.risk.heat * weightOf.heat)

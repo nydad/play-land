@@ -1,7 +1,7 @@
 {
   "name": "k-ipsi",
   "description": "학부모 1회차. 초5 봄부터 대학 원서까지, 한국 학부모로 사는 육성 게임",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "type": "module",
   "private": true,
   "scripts": {
@@ -9,6 +9,7 @@
     "build": "node web.mjs",
     "single": "node build.mjs",
     "card": "node tools/card.mjs",
+    "sound": "node tools/sound_check.mjs",
     "test": "node web.mjs --check && node tests/names.mjs && node tests/build.mjs && node tests/rules.mjs && node tools/story_check.mjs && node tests/words.mjs && node tests/flow.mjs 8",
     "test:flow": "node tests/flow.mjs",
     "test:balance": "node tests/balance.mjs",
@@ -16,6 +17,7 @@
     "test:keep": "node tests/keep.mjs",
     "test:ends": "node tests/smoke.mjs 4 --from 고3-11 --end 전문대 --seconds 90 && node tests/smoke.mjs 4 --from 고3-11 --end 빈손 --seconds 90 && node tests/smoke.mjs 5 --from 고3-2 --end 재수 --seconds 90 && node tests/smoke.mjs 5 --from 재수-11 --seconds 90",
     "test:unused": "node tests/names.mjs --unused",
+    "test:webkit": "node tests/webkit.mjs && node tests/webkit.mjs --old",
     "test:screens": "node tests/screens.mjs --seconds 600 && node tests/screens.mjs --tasks --seconds 600"
   }
 }

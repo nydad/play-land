@@ -106,6 +106,26 @@
     max-height: min(56vh, 430px);
   }
 }
+/* 옆으로 돌린 휴대폰에서는 그림이 좁아 말풍선의 끝줄이 잘린다. */
+@media (min-width: 811px) and (max-height: 430px) {
+  #book[data-view='season'][data-sn='report'] .frame {
+    aspect-ratio: auto;
+    height: 200px;
+  }
+  #book[data-view='season'][data-sn] .sn-bubble {
+    left: 32%;
+    top: 40px;
+    max-width: calc(68% - 8px);
+    padding: 4px 9px 6px;
+  }
+  #book[data-view='season'][data-sn] .sn-bubble small {
+    display: none;
+  }
+  #book[data-view='season'][data-sn] .sn-bubble p {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+}
 /* 카드를 고르기 시작하면 말 상자 자리에 석 달 뒤가 놓인다. */
 #book[data-view='season']:is([data-sn='pick'], [data-sn='react']) #caption {
   display: none;
@@ -2621,6 +2641,7 @@ dialog:has(.sn-sheet) {
   width: min(760px, calc(100% - 14px));
   max-width: none;
   max-height: calc(94vh / var(--zoom, 1));
+  max-height: calc(94svh / var(--zoom, 1));
 }
 .sn-sheet {
   display: grid;
@@ -3968,5 +3989,18 @@ dialog:has(.sn-none) {
     .sn-hand {
       min-height: 236px;
     }
+  }
+}
+/* 낮은 휴대폰에서 카드를 고른 뒤에는 그 밑의 일곱 저녁까지 보여야 한다. 고르기 전에 읽은 한마디를 뺀다. */
+@media (max-width: 480px) and (max-height: 700px) {
+  #book[data-sn='pick'] .sn-instead {
+    display: none;
+  }
+  #book[data-sn='pick'] .sn-weekhead {
+    min-height: 0;
+    margin-block: 0;
+  }
+  #book[data-sn='pick'] .sn-days {
+    margin-top: 0;
   }
 }

@@ -6,36 +6,36 @@ const { seasonView, seasonSheet } = (() => {
   const artNo = { study: 1, balance: 2, like: 3, easy: 4, save: 5, near: 6, work: 7, info: 8, us: 9 }
   const kinds = ['academy', 'tutor', 'live', 'study', 'online', 'self', 'hobby', 'family', 'rest']
   const kindLines = {
-    academy: '셔틀이 여섯 시에 온다. 저녁은 그 전에 먹거나 못 먹는다.',
+    academy: '셔틀이 여섯 시에 온다. 저녁은 그 전에 먹여야 한다.',
     tutor: '선생님이 집으로 온다. 거실부터 치워야 한다.',
-    live: '주말 세 시간. 앞자리에는 늘 누가 먼저 와서 앉아 있다.',
-    study: '친구 넷이 모인다. 두 시간 중 한 시간은 떡볶이를 먹는다.',
-    online: '강의는 1.5배속으로 듣는다. 딴짓은 1배속으로 한다.',
-    self: '방문을 닫고 혼자 한다. 정말 공부하는지는 아무도 모른다.',
+    live: '주말에 세 시간씩 듣는다. 앞자리에 앉으려면 일찍 가야 한다.',
+    study: '친구 넷이 모여서 한다. 공부도 하고 떡볶이도 먹고 온다.',
+    online: '집에서 강의를 듣는다. 딴짓하는지 가끔 들여다봐야 한다.',
+    self: '방문을 닫고 혼자 한다. 정말 공부하는지는 나도 모른다.',
     hobby: '이날은 부르지 않아도 {아이}이/가 먼저 준비한다.',
     family: '식구끼리 저녁을 먹는다. 성적 이야기는 안 하기로 한다.',
-    rest: '아무것도 안 한다. 그게 일정이다.',
+    rest: '아무것도 안 시키고 그냥 쉬게 둔다.',
   }
   // 수능이 끝난 겨울에는 학원 이야기를 하지 않는다. 같은 다섯 장을 그 겨울의 말로 바꾼다.
   const winter = {
     study: {
-      ...{ name: '미리 배운다', line: '운전면허와 영어 회화. 문제집은 안 산다.', good: '대학 갈 준비가 된다', bad: '늦잠을 못 잔다' },
+      ...{ name: '미리 배운다', line: '운전면허를 따고 영어 회화를 배운다.', good: '대학 갈 준비가 된다', bad: '늦잠을 못 잔다' },
       wish: '“나 운전면허 딸래. 필기는 시험이잖아. 나 시험은 이제 자신 있어.”',
     },
     balance: {
-      ...{ name: '반만 논다', line: '하루는 놀고 하루는 치운다. 방부터 치운다.', good: '방바닥이 보인다', bad: '노는 날이 반으로 준다' },
-      wish: '“오전에는 자고 오후에는 놀게. 이게 균형이야.”',
+      ...{ name: '반만 논다', line: '놀기도 하고 미뤄 둔 방 청소도 한다.', good: '방이 깨끗해진다', bad: '노는 날이 반으로 준다' },
+      wish: '“오전에는 자고 오후에는 놀래. 방은 내일 치울게.”',
     },
     like: {
-      ...{ name: '하고 싶던 걸 한다', line: '미뤄 둔 것부터 한다. 목록이 두 장이다.', good: '의욕과 재능이 자란다', bad: '용돈이 많이 든다' },
-      wish: '“이제 하루 종일 해도 되는 거지? 진짜 하루 종일 한다?”',
+      ...{ name: '하고 싶던 걸 한다', line: '수능 때문에 미뤄 둔 걸 실컷 한다.', good: '의욕과 재능이 자란다', bad: '용돈이 많이 든다' },
+      wish: '“이제 하루 종일 해도 되는 거지? 나중에 딴말하지 마.”',
     },
     easy: {
-      ...{ name: '푹 쉰다', line: '점심때 일어난다. 아무도 안 깨운다.', good: '피곤함이 풀린다', bad: '냉장고가 빈다' },
-      wish: '“나 알람 지웠어. 다섯 개 다.”',
+      ...{ name: '푹 쉰다', line: '점심때 일어난다. 아무도 안 깨운다.', good: '피곤함이 풀린다', bad: '종일 잠만 잔다' },
+      wish: '“나 알람 다 지웠어. 깨우지 마.”',
     },
     save: {
-      ...{ name: '용돈을 번다', line: '아르바이트를 알아본다. 첫 월급은 치킨이다.', good: '통장이 불어난다', bad: '쉬는 날이 줄어든다' },
+      ...{ name: '용돈을 번다', line: '아르바이트를 알아본다. 자기 용돈은 자기가 번다.', good: '통장이 불어난다', bad: '쉬는 날이 줄어든다' },
       wish: '“나 아르바이트 할래. 첫 월급 타면 치킨 살게. 두 마리.”',
     },
   }
@@ -77,11 +77,11 @@ const { seasonView, seasonSheet } = (() => {
         '공부도 하고 놀기도 할래. 순서는 내가 정하고.',
         '하나만 많이 하면 질려. 급식도 골고루 나오잖아.',
         '공부 반, 노는 거 반. 시간은 내가 잴게.',
-        '*학원 간 날은 놀이터도 가야 돼. 그래야 비기지.',
+        '*학원 간 날은 놀이터도 가야 돼. 그래야 공평하지.',
         '공부 한 번, 간식 한 번. 번갈아 하면 안 돼?',
       ],
       [
-        '나 이번에는 적당히 할래. 적당히가 제일 어렵대.',
+        '나 이번에는 너무 무리하지 말고 적당히 할래.',
         '공부할 때 하고 놀 때 놀게. 둘 다 할 거야.',
         '공부는 하는데, 공부만 하는 건 싫어.',
         '반은 {나}이/가 정하고 반은 내가 정할래.',
@@ -111,7 +111,7 @@ const { seasonView, seasonSheet } = (() => {
         '나 이번에는 좋아하는 거 할래.',
         '좋아하는 거 하면 안 돼? 이번에만.',
         '좋아하는 거 일주일에 한 번 말고 매일 하고 싶어.',
-        '나 하고 싶은 거 세 개야. 하나만 고르라면 첫 번째 거.',
+        '나 하고 싶은 거 세 개나 돼. 하나만이라도 하게 해 줘.',
         '숙제 말고 내가 시작한 거 하나만 끝까지 해 볼래.',
         '재밌는 거 할 때는 나 밥도 안 남겨. 진짜야.',
         '놀 거 먼저 하고 숙제하면 안 돼? 까먹지는 않을게.',
@@ -155,8 +155,8 @@ const { seasonView, seasonSheet } = (() => {
         '*학원 차에서 자는 거 말고 침대에서 자고 싶어.',
         '나 주말에 아무 데도 안 가고 싶어. 놀이공원도.',
         '나 요즘 신발 신는 것도 힘들어. 진짜로.',
-        '나 오늘부터 느림보 할래.',
-        '하루는 잠옷 입고 끝까지 버틸래.',
+        '바쁜 거 싫어. 나 좀 천천히 지낼래.',
+        '하루는 집에서 잠옷만 입고 놀래.',
         '*학원 가방 하루만 숨겨 두면 안 돼?',
       ],
       [
@@ -229,7 +229,7 @@ const { seasonView, seasonSheet } = (() => {
       '처럼 하자. 바꾸면 또 적응해야 돼.',
       '처럼만 해 줘. 더 바라지도 않아.',
       '처럼 하면 돼. 뭘 또 물어봐.',
-      '처럼 해. 나 그때 좀 웃었잖아.',
+      '처럼 해. 나 그때 재미있었어.',
       '처럼! 이번에는 대답 빨리 했지?',
       '이 나았어. 그 앞보다 훨씬.',
       '처럼 하자. 괜히 건드리지 말고.',
@@ -246,10 +246,10 @@ const { seasonView, seasonSheet } = (() => {
       '처럼 해. 아무렇게나.',
       '처럼 하면 되잖아. 왜 또 불러.',
       '처럼. 이제 내 방 문 닫아도 돼?',
-      '이나 지금이나. 그대로 해.',
+      '처럼 해. 바꿔 봐야 똑같아.',
       '처럼 해. 말 길게 안 할래.',
       '이랑 똑같으면 됐지, 뭐.',
-      '처럼. 나 물 마시러 나온 거야.',
+      '처럼 해. 나 물만 마시고 들어갈래.',
       '처럼 하든지. 물어봐 줘서 고맙긴 하네.',
     ],
     [
@@ -264,7 +264,7 @@ const { seasonView, seasonSheet } = (() => {
   ]
   // 아이가 바라는 카드에 붙는 말
   const cardWords = [
-    ['나 이거!', '이거 할래!', '나는 이거!', '이거 하자!', '이거 이거!', '여기 봐!', '이거 어때?', '내 거 이거!'],
+    ['나 이거!', '이거 할래!', '나는 이거!', '이거 하자!', '이거 이거!', '여기 봐!', '이거 어때?', '난 이걸로!'],
     ['나 이거 할래', '이걸로 해', '나는 이거', '이거 안 돼?', '이게 나아', '난 이쪽', '이거 괜찮네', '여기 한 표'],
     ['난 이거', '이걸로 할래', '이거면 돼', '이게 낫겠어', '이쪽으로', '이거 하자', '이거로 갈래', '여기 한 표'],
     ['이걸로 할게', '이번에는 이거', '이거면 돼', '나는 이거'],
@@ -379,8 +379,8 @@ const { seasonView, seasonSheet } = (() => {
         '나 하던 거 하나만 하면 안 돼? 폰은 안 볼게.',
         '좋아하는 거 할 때만 그 생각이 안 나. …이런 말 하면 안 되나?',
       ],
-      easy: ['나 좀 쉬고 싶어. 요즘 잠이 안 와.', '학교 끝나면 집에 바로 올래. 다들 그 얘기만 해.'],
-      save: ['*학원 하나 안 다녀도 돼. 거기 애들도 다 알아.', '인강으로 할게. 집에서 하는 게 나아.'],
+      easy: ['나 좀 쉬고 싶어. 요즘 잠이 안 와.', '학교 끝나면 집에 바로 올래. 애들이 다 내 얘기만 해.'],
+      save: ['*학원 하나 안 다녀도 돼. 거기 애들도 그 일을 다 알아.', '인강으로 할게. 집에서 하는 게 나아.'],
     },
   ]
   const byMates = /\{친구\}|친구|애들|놀이터/
@@ -503,14 +503,14 @@ const { seasonView, seasonSheet } = (() => {
   }
   function reviewLine(r) {
     if (r.text) return r.text
-    if (hurtKid()) return '저녁마다 그 이야기를 했거나, 안 하려고 다른 이야기를 했다.'
-    if (r.현금 <= -150) return '통장을 볼 때마다 앱을 잘못 연 줄 알았다.'
-    if (r.피로 >= 12) return say('{아이}은/는 토요일마다 점심때 일어났다.')
-    if (r.신뢰 <= -4) return say('{아이}의 대답이 “어”와 “몰라” 두 가지로 줄었다.')
-    if (r.신뢰 >= 3) return say('{아이}이/가 먼저 말을 거는 날이 늘었다. 절반은 용돈 이야기였다.')
-    if (r.과목합 >= 7) return subjectName(r.best[0]) + ' 문제집을 끝까지 푼 사람이 우리 집에서 나왔다.'
-    if (coldWeeks(s) > 0) return '둘이 할 말을 냉장고 문에 쪽지로 붙이고 지냈다. 쪽지에는 이름도 안 적었다.'
-    return s.affair || troubles().length ? '석 달이 빨리 갔다. 달력에 동그라미 친 날은 거의 없었다.' : '큰일 없이 지나갔다. 냉장고 문만 하루에 열두 번 열렸다.'
+    if (hurtKid()) return '아이한테 큰일이 있어서 온 식구가 마음이 무거운 석 달이었다.'
+    if (r.현금 <= -150) return '통장을 볼 때마다 한숨이 나오는 석 달이었다.'
+    if (r.피로 >= 12) return say('{아이}이/가 많이 지쳐서 토요일마다 점심때까지 잤다.')
+    if (r.신뢰 <= -4) return say('{아이}은/는 뭘 물어도 “어” 아니면 “몰라”였다.')
+    if (r.신뢰 >= 3) return say('{아이}이/가 먼저 말을 거는 날이 늘었다. 반은 용돈 얘기지만 그래도 좋다.')
+    if (r.과목합 >= 7) return subjectName(r.best[0]) + ' 문제집을 웬일로 끝까지 다 풀었다.'
+    if (coldWeeks(s) > 0) return '부부가 말을 안 해서 할 말은 냉장고에 메모로 붙이고 지냈다. 이렇게 살아도 되나 싶다.'
+    return s.affair || troubles().length ? '신경 쓸 일이 많아서 석 달이 어떻게 갔는지 모르겠다.' : '큰일 없이 석 달이 지나갔다. 이만하면 됐지.'
   }
   // 1년 동안 묻지 않기로 했는데 다시 물을 때는 까닭을 먼저 말한다.
   function whyNow() {
@@ -531,9 +531,9 @@ const { seasonView, seasonSheet } = (() => {
   const longAgo = (n) => (n < 12 ? (count[n] || '열한') + ' 달째' : n < 24 ? '1년 넘게' : Math.floor(n / 12) + '년 넘게')
   const reminders = {
     near: ['“{아이}이/가 요즘 당신 언제 오냐고 자꾸 물어.”', '“당신이 {아이} 옆에 앉아 본 게 언제야?”'],
-    work: ['“당신 보너스 나오면 카드값부터 갚기로 했잖아. 보너스는 언제 나와?”', '“박 부장님이 당신 요즘 바쁘냐고 전화하셨어.”'],
+    work: ['“당신 보너스 나오면 카드값부터 갚기로 했잖아. 보너스는 언제 나와?”', '“당신 회사 일 너무 미루는 거 아니야? 박 부장님이 뭐라고 안 하셔?”'],
     info: ['“다른 집은 입시 설명회를 벌써 몇 번씩 갔대. 우리는 언제 가?”', '“입시 설명회 문자가 또 왔더라. 이번에도 그냥 지워?”'],
-    us: ['“우리 둘이 밥 먹은 게 언제야?”', '“당신, 내 신발 바뀐 거 알아?”'],
+    us: ['“우리 둘이 밥 먹은 게 언제야?”', '“당신, 나 신발 새로 산 것도 몰랐지? 요즘 나한테 관심이 없어.”'],
   }
   const neglect = {
     near: '{아이} 옆에 못 있었어요. 멀어지기 시작해요.',
@@ -797,6 +797,8 @@ const { seasonView, seasonSheet } = (() => {
   function calmLine(f) {
     if (passed()) return ['smile', '이제 성적표는 안 와요.']
     if (easing()) return ['heart', hard().name + easeWords[hard().kind][0]]
+    // 벌어진 일이 있는데 탈 없이 지나간다고 하지 않는다.
+    if (hard()) return ['alert', say(`‘${hard().name}’${particle(hard().name, '은/는')} 이 카드로 안 나아져요.`) + (hard().help.role?.length ? ' 내 카드로 챙겨 주세요.' : '')]
     if (f.lessons > f.comfort || f.after.피로 >= 52) return ['피로', '버티기는 해요. 여기서 학원을 하나만 더 넣으면 탈이 나요.']
     if (f.change.스트레스 >= 8) return ['피로', say('{아이} 몸은 버티는데 스트레스가 쌓여요. 금요일쯤이면 별일 아닌데도 화를 내요.')]
     if (sum(f.growth) < 3.2) return ['rest', say('{아이} 몸은 편해요. 성적은 제자리걸음이에요.')]
@@ -1042,7 +1044,7 @@ const { seasonView, seasonSheet } = (() => {
   const eased = (t) => !!t.help.dir?.includes(v.dir) || !!t.help.role?.includes(v.role)
   const hard = () => troubles().find((t) => !eased(t)) || troubles()[0] || null
   const eases = (kind, key) => troubles().find((t) => t.help[kind]?.includes(key))
-  const aidWords = { affair: '큰일이 잦아들어요', scar: '나아지는 데 힘이 돼요', spell: '요즘 힘이 돼요' }
+  const aidWords = { affair: '큰일이 잦아들어요', scar: '나아지는 데 힘이 돼요', spell: '힘든 때가 빨리 지나가요' }
   const slideAid = { couple: '부부가 더 안 멀어져요', bond: '아이와 더 안 멀어져요', will: '의욕이 더 안 떨어져요' }
   const easing = () => troubles().length > 0 && troubles().every(eased)
   // 고른 카드로 어떻게 되는지 한 줄. 챙길 때와 모른 척할 때
@@ -1124,7 +1126,7 @@ const { seasonView, seasonSheet } = (() => {
     box.dataset.n = cardsOf().length
     v.root.querySelector('.sn-ask').textContent = v.step === 'me' ? '그동안 나는 뭘 할까?' : askChild()
     const gone = v.step === 'child' && onceCard()?.instead
-    v.root.querySelector('.sn-gone').textContent = gone ? `이번에는 ‘${gone.name}’ 대신 한정 카드가 왔어요` : ''
+    v.root.querySelector('.sn-gone').textContent = gone ? `이번 계절에만 나오는 카드가 ‘${gone.name}’ 대신 왔어요` : ''
     if (quiet) return markHand()
     if (calm()) return centerCard()
     // 카드를 다 돌린 뒤에 민다. 돌리는 동안 밀면 멈출 자리가 어긋난다.
@@ -1386,7 +1388,7 @@ const { seasonView, seasonSheet } = (() => {
     return nay ? `<em class="sn-pang">${pangs(now)[0]}</em>${small}` : small
   }
   const sameKnob = () =>
-    repeats() ? knob('sn-side sn-same', 'same', '', `<span>${lastOnce() ? '한정 카드만 빼고' : `지난${pastSeason()}처럼`}</span>${lastTime()}`) : ''
+    repeats() ? knob('sn-side sn-same', 'same', '', `<span>${lastOnce() ? '지난번과 비슷하게' : `지난${pastSeason()}처럼`}</span>${lastTime()}`) : ''
   function drawActs() {
     const ready = v.day >= 0 || (v.step === 'child' ? !!v.dir : !v.dir || !!v.role)
     let side = ''
@@ -1717,14 +1719,14 @@ const { seasonView, seasonSheet } = (() => {
         : '수능이 끝났는데도 피곤이 남아 있어요. 며칠은 그냥 자게 두세요.'
     const head =
       d > 11
-        ? turnOf([`${agoShort().replace(' 전', '')} 새 ${d} 올랐어요.`, `${agoShort()}보다 ${d}${particle(String(d), '이나/나')} 더 지쳤어요.`])
+        ? turnOf([`${agoShort().replace(' 전', '')} 새 피곤함이 ${d} 올랐어요.`, `${agoShort()}보다 피곤함이 ${d}${particle(String(d), '이나/나')} 올랐어요.`])
         : d > 3
-          ? turnOf([`${agoShort()}보다 ${d} 올랐어요.`, `${agoShort()}보다 조금 더 지쳤어요.`])
+          ? turnOf([`${agoShort()}보다 피곤함이 ${d} 올랐어요.`, `${agoShort()}보다 조금 더 지쳤어요.`])
           : d > -4
             ? turnOf(now >= 60 ? ['여전히 많이 지쳐 있어요.', '피곤함이 좀처럼 안 내려가요.'] : now >= 45 ? [`${agoShort()}이랑 비슷해요.`, '피곤함은 거의 그대로예요.'] : [`${agoShort()}이랑 비슷해요.`, '별로 안 지쳤어요.'])
             : d > -12
-              ? turnOf([`${agoShort()}보다 ${size} 내려갔어요.`, `${agoShort()}보다 조금 덜 피곤해해요.`])
-              : turnOf([`${agoShort()}보다 ${size}${particle(String(size), '이나/나')} 내려갔어요.`, `${agoShort()}보다 훨씬 덜 피곤해해요.`])
+              ? turnOf([`${agoShort()}보다 피곤함이 ${size} 내려갔어요.`, `${agoShort()}보다 조금 덜 피곤해해요.`])
+              : turnOf([`${agoShort()}보다 피곤함이 ${size}${particle(String(size), '이나/나')} 내려갔어요.`, `${agoShort()}보다 훨씬 덜 피곤해해요.`])
     const fine = now < ill && (d <= -4 || now < 45) && !(now < 45 && d > 3 && lessonCount(s.board) > comfort(s)),
       why = fine ? whyFine(f) : whyTired(f),
       // 맨 끝 묶음은 까닭이 없을 때 쓰는 말이라 다른 까닭이 있으면 앞에 세우지 않는다.

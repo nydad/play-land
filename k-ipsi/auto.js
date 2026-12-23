@@ -487,7 +487,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     }
     const pick = all('.st-picks button')
     if (pick.length)
-      return { el: pick[Math.floor(roll(s, 'auto/hope') * pick.length)], why: '그때는 진심이라서' }
+      return { el: pick[Math.floor(roll(s, 'auto/hope') * pick.length)], why: '그때는 정말 그렇게 바라서' }
     const end = all('.st-last button')[0]
     if (end) return { el: end, why: '' }
     const tale = $('paper').querySelector('.st-tale.wait .st-more-tell')
@@ -732,6 +732,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   }
   function aim() {
     plan.shown = true
+    if (flow.step === 'read') storyTap(true)
     plan.el.classList.add('au-on')
     seeIt(plan.el)
     if (!hand.firstChild) hand.innerHTML = handArt()
@@ -799,7 +800,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     talk: ['침대 끝에 앉았다', '{아이}이/가 입을 열었다', '밤이 깊었다'],
     clinic: ['접수대에 이름을 적었다', '차례가 왔다', '약국에 들렀다'],
     route: ['시동을 걸었다', '신호에 걸렸다', '골목으로 들어섰다', '차를 세웠다'],
-    boxes: ['상자마다 연필을 담았다', '많은 데서 적은 데로 옮겼다', '다 같이 세어 봤다'],
+    boxes: ['상자마다 연필을 담았다', '연필을 많은 상자에서 적은 상자로 옮겼다', '다 같이 세어 봤다'],
   }
   let doing = null
   function perform(item) {
@@ -960,6 +961,8 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     // 보기가 화면 아래에 가려 있으면 글을 웬만큼 읽은 뒤에 내려가서 보기도 읽게 한다.
     if (!plan.peeked && !plan.quiet && plan.read > 2500 * reading() && plan.spent > plan.read * 0.55) {
       plan.peeked = true
+      // 휴대폰에서 두 걸음으로 나눈 이야기는 여기서 그림을 줄이고 보기를 올린다.
+      if (flow.step === 'read') storyTap(true)
       seeIt(plan.el)
     }
     if (presses > 60 || still > 120000) return unstick()

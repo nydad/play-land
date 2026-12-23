@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { createContext, runInContext, runInNewContext, Script } from 'node:vm'
 
 export const root = dirname(fileURLToPath(import.meta.url))
+const { version } = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'))
 export const title = '학부모 1회차 · 대학 가는 길 8년'
 export const description =
   '초5 봄부터 대학 원서까지. 방향을 정하면 날짜가 흐르고, 일이 벌어진다. 한국 학부모로 사는 육성 게임.'
@@ -79,6 +80,9 @@ function checkScripts(scripts) {
     body.split('\n').forEach((line, i) => {
       if (/[\s"'`]on[a-z]+=\\?["']/.test(line))
         problems.push(`${file} ${i + 1}번째 줄: 태그 안의 on…= 속성은 웹 빌드에서 막힌다. addEventListener 를 쓴다.`)
+      // 한 파일로 합치므로, 못 읽는 정규식 하나에 게임이 통째로 안 열린다.
+      if (/\(\?<[=!]/.test(line))
+        problems.push(`${file} ${i + 1}번째 줄: 뒤돌아보는 정규식 (?<= (?<! 은 iOS 16.3 까지의 사파리가 읽지 못한다.`)
     })
   }
   for (const [name, files] of owners) {
@@ -212,6 +216,7 @@ if (isSecureContext && 'serviceWorker' in navigator && location.protocol !== 'fi
     page,
     /<title>.*?<\/title>/,
     `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+    <meta name="game-version" content="${version}"${site ? ' data-live' : ''} />
     <title>${title}</title>
     <meta name="description" content="${description}" />
     <link rel="stylesheet" href="${css}" />

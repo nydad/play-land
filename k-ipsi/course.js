@@ -16,7 +16,7 @@ const weekdays = ['월', '화', '수', '목', '금', '토', '일']
 const childDirs = {
   study: {
     name: '공부에 힘준다',
-    line: '학원을 늘리고 진도를 당긴다.',
+    line: '학원을 늘리고 진도를 빨리 나간다.',
     good: '성적이 빨리 올라요',
     bad: '피곤하고 스트레스가 쌓여요',
   },
@@ -555,9 +555,11 @@ function passWeek(s, luck) {
   // 학교에서 배우는 몫. 재수는 낮에 다니는 곳이 이 자리를 대신한다.
   const st = stage(s)
   const daily = finished(s) ? 0 : st === 3 ? [0, 0.06, 0.17, 0.21][s.repeatMode] : isVacation(s) ? 0 : 0.027
+  // 집에서 책을 한 번도 안 펴면 학교에서 배운 것도 덜 남는다.
+  const kept = st < 3 && s.board.every((key) => slotSubject(key) == null) ? 0.86 : 1
   skills.forEach((k, i) => {
     const before = s[k]
-    adjust(s, k, (daily * power + grown[i]) * growthRoom(before))
+    adjust(s, k, (daily * power * kept + grown[i]) * growthRoom(before))
     grown[i] = s[k] - before
   })
   for (const [key, [aim, speed]] of Object.entries(p.aims)) {
@@ -579,6 +581,18 @@ function infoIn(s, role, months) {
   for (let i = 0; i < months; i++) now = limit(now + infoDrift(s, role, now))
   return now
 }
+// 선 아래로 내려간 사이와 의욕은 그 주부터 내리막이다. 내다보는 셈에도 넣지 않으면 ‘그대로’라고 해 놓고 석 달 내내 내려간다.
+function slideAhead(z) {
+  if (z.turn < START + 2) return
+  for (const [id, e] of Object.entries(slides)) {
+    const at = z.slides?.[id]
+    if (!at && z[e.key] < e.edge && !(e.if && !e.if(z))) z.slides = { ...z.slides, [id]: { from: weekNo(z), held: false } }
+    else if (at && z[e.key] >= e.safe) {
+      z.slides = { ...z.slides }
+      delete z.slides[id]
+    }
+  }
+}
 // 이 방향으로 석 달을 보내면 어디쯤 가 있을지. 계절 화면이 고르기 전에 보여 준다.
 function forecast(s, choice = {}, weeks = 12) {
   const z = { ...s, flags: { ...s.flags }, week: 0, ...choice }
@@ -587,6 +601,7 @@ function forecast(s, choice = {}, weeks = 12) {
   let peak = z.피로
   for (let i = 0; i < weeks; i++) {
     z.turn = s.turn + Math.floor(i / 4)
+    slideAhead(z)
     passWeek(z, false)
     peak = Math.max(peak, z.피로)
     // 이 셈에는 이야기가 빠져 있다. 함께 겪으며 드는 정과 의욕을 석 달마다 보태지 않으면 늘 나빠진다고만 나온다.
@@ -601,7 +616,7 @@ function forecast(s, choice = {}, weeks = 12) {
   // 이번에 새로 넣어 보는 한정 카드의 값도 석 달 안에 나갈 돈이다.
   const only = z.once !== s.once && typeof onceNow === 'function' ? onceNow(z)?.price || 0 : 0
   const due = [...Array(months).keys()].map((i) => yearlyBills[month({ turn: s.turn + i })]).filter(Boolean)
-  if (only) due.push(['한정 카드', only])
+  if (only) due.push(['이번에 고른 카드', only])
   const bills = sum(due.map(([, n]) => n))
   // 명절과 보험료처럼 그동안 나갈 돈까지 넣어 다달이 얼마가 남는지 말한다.
   const net = Math.round(money.net - bills / months)
@@ -659,7 +674,7 @@ function forecast(s, choice = {}, weeks = 12) {
         : each >= 1
           ? `달마다 ${each}만 원 남아도 ${due.length > 1 ? extra : extra.replace('모두 ', '')}을 쓰면 모자라요.`
           : (each < 0 ? `달마다 ${-each}만 원 모자라요.` : '달마다 남는 돈이 없어요.') +
-            ` 여기에 ${extra.replace('에 모두', '')}까지 나눠 더하면 한 달에 ${-net}만 원꼴로 모자라요.`,
+            ` 여기에 ${extra.replace('에 모두', '')}까지 달마다 나눠 낸다고 치면 한 달에 ${-net}만 원씩 모자라는 셈이에요.`,
     )
   }
   // 다섯 계절 내내 바라는 대로만 해 주면 싫은 과목부터 손을 놓는다.
@@ -690,6 +705,8 @@ const yearlyBills = {
   11: ['김장과 겨울옷', 28],
   12: ['자동차 보험', 55],
 }
+// 통장이 두둑하면 씀씀이도 커진다. 3천만 원이 넘는 돈의 2.5퍼센트가 다달이 생활비로 새고, 아끼는 철에는 덜 샌다. 대학 통장에 넣은 돈은 새지 않는다.
+const looseSpending = (s) => Math.round(Math.max(0, s.현금 - 3000) * (s.dir === 'save' ? 0.01 : 0.025))
 // 지금 시간표와 역할로 한 달을 보낼 때 드나드는 돈
 function runningCosts(s) {
   const kind = (k) => splitSlot(k)[0],
@@ -725,7 +742,7 @@ function monthMoney(s, plain = false) {
     [
       [14, 38, 56, 48],
       [22, 44, 58, 50],
-      [6, 20, 30, 28],
+      [2, 12, 20, 20],
     ][s.family.diff][st] +
     (on(s, 'phone') ? 3 : 0) +
     (on(s, 'cat') ? 6 : 0) +
@@ -734,7 +751,7 @@ function monthMoney(s, plain = false) {
     (on(s, 'tight') ? 22 : 0)
   // small: 같은 동네에서 방 하나를 줄여 옮긴 집
   const housing =
-    Math.round(town[2] * (s.flags.small ? 0.62 : 1)) + (s.flags.bump >= s.turn ? s.flags.bumpBy || 5 : 0)
+    Math.round(town[2] * (s.flags.small ? 0.62 : 1)) + (s.flags.bump >= s.turn ? s.flags.bumpBy || 5 : 0) - (s.flags.rentCut || 0)
   const tuition = share('tuition'),
     play = share('play'),
     rides = share('rides')
@@ -749,12 +766,13 @@ function monthMoney(s, plain = false) {
   const only = typeof onceNow === 'function' ? onceNow(s) : null,
     apart = only?.monthly || 0,
     // 대학 통장으로 가는 돈. 살림 통장이 마이너스면 못 넘어간다.
-    fund = fundSaving(s)
+    fund = fundSaving(s),
+    loose = looseSpending(s)
   // 짝의 회사가 어려운 철에는 수당이 끊긴다.
   const lost = jobless ? 0 : spellOf(s)?.pay?.[s.family.diff] || 0,
     income = salary[0] + salary[1] - lost + side + partnerSide + weekend
   const spent =
-    living + housing + tuition + play + rides + highFee + repeat + repay + interest + apart + fund + (bill?.[1] || 0)
+    living + loose + housing + tuition + play + rides + highFee + repeat + repay + interest + apart + fund + (bill?.[1] || 0)
   return {
     income,
     salary,
@@ -779,6 +797,7 @@ function monthMoney(s, plain = false) {
       ['{짝} 야근', partnerSide],
       ['둘 다 나가는 주말 일', weekend],
       ['생활비', -living],
+      ['통장 믿고 더 쓴 돈', -loose],
       ['월세와 관리비', -housing],
       ['학원과 과외', -tuition],
       ['취미와 가족 저녁', -play],
@@ -963,7 +982,8 @@ const grainOf = (text) =>
       ? 2
       : /(두|세|네|다섯|여섯|일곱|여덟|아홉|열|\d+) ?(번|개|장|시간|분|쪽|마디|판|초|명|바퀴|그릇|통|줄|권|봉지|접시|자루|마리|점|원|킬로|센티)/.test(
             text
-              .split(/(?<=[.?!]”?) /)
+              .replace(/([.?!]”?) /g, '$1\n')
+              .split('\n')
               .slice(-2)
               .join(' '),
           )
@@ -1046,7 +1066,8 @@ function feedLine(s, act, extra = {}) {
     if (r.hob != null && r.hob !== extra.hob) continue
     if (r.if && !r.if(s)) continue
     const last = s.feed[i]
-    if (last != null && (extra.fresh || s.turn - last < 30)) continue
+    // 한 판에 같은 줄은 한 번만
+    if (last != null) continue
     const score =
       roll(s, 'feed/' + s.week + '/' + act + i) +
       (last == null ? 2 : 0) +
@@ -1088,11 +1109,18 @@ const awayNow = (s) => atCamp(s) || (s.holiday?.kind === 3 && s.holiday.turn ===
 const schoolOut = (s) => month(s) === 2 && s.week > 1
 // 고등학교에 가기 전. 이때는 멈추는 일도 글도 적게 한다.
 const early = (s) => year(s) < 7
+// 사이나 의욕이 내리막에 들어서거나 멈춘 주에는 그 얘기부터 한다. 쓸 줄을 다 쓴 집에서는 그 주의 다른 줄 밑에 숫자만 붙인다.
 function weekLines(s, nights) {
+  const fell = slideLine(s)
+  if (fell?.text) return [fell]
+  const lines = otherLines(s, nights, !!fell),
+    row = fell && lines.findLast((l) => !l.why)
+  if (row) Object.assign(row, fell)
+  return lines
+}
+function otherLines(s, nights, must) {
   const lines = [],
     put = (line) => line && lines.push(line)
-  // 사이나 의욕이 내리막에 들어서거나 멈춘 주에는 그 얘기부터 한다.
-  if (put(slideLine(s))) return lines
   // 배치표의 불이 꺼지거나 켜진 주에는 그 얘기부터 한다.
   if (typeof lampLine === 'function' && put(lampLine(s))) return lines
   if (awayNow(s) && put(feedLine(s, 'away'))) return lines
@@ -1100,12 +1128,14 @@ function weekLines(s, nights) {
   if (put(affairLine(s))) return lines
   // 초등과 중학교는 빨리 지나간다. 두 주에 한 번만 글이 나오고, 나와도 한 줄이다. 고등학교부터 찬찬히 본다.
   const young = early(s)
-  if (young && s.week % 2 && examPhase(s) !== 0) {
+  if (young && s.week % 2 && examPhase(s) !== 0 && !must) {
     if (s.hush > 0) s.hush--
     return lines
   }
   if (put(wakeLine(s)) || put(afterLine(s)) || put(clingLine(s))) return lines
   // 할 줄 모르던 것을 할 줄 알게 된 날. 이 줄에는 도장이 찍힌다.
+  // 시험이 끝난 뒤에 문제집을 채점하지는 않는다.
+  if (s.grown && finished(s)) s.grown = null
   if (s.grown && !(s.hush > 0) && put(grownLine(s))) return lines
   if (put(ruleLine(s)) || put(fundLine(s))) return lines
   // 무거운 일이 있던 주에는 그 집 공기부터 보인다. 농담도 자랑도 잠깐 쉰다.
@@ -1140,6 +1170,16 @@ function weekLines(s, nights) {
     s.spell &&
     roll(s, 'spell/' + s.week) < 0.42 &&
     put(feedLine(s, 'spell', { spell: s.spell.id, phase: spellPhase(s) }))
+  )
+    return lines
+  // 다니는 고등학교. 자사고와 동네 학교의 하루가 다르게 보인다. 자사고는 학기 중에 한 달에 한 번쯤, 동네 학교는 석 달에 한 번쯤이다.
+  if (
+    s.school &&
+    year(s) < 10 &&
+    !isVacation(s) &&
+    !schoolOut(s) &&
+    roll(s, 'high/' + s.week) < (s.school === jasaSchool ? 0.36 : 0.12) &&
+    put(feedLine(s, 'high', { when }))
   )
     return lines
   // 집안이 어떤지 보이는 줄. 걱정이 많을수록 자주 나온다.
@@ -1244,9 +1284,9 @@ function weekTick(s) {
       s.week = 3
       if (!s.queue.some((q) => q.kind === 'end')) s.queue.push({ kind: 'end', week: 3 })
     } else beat.month = closeMonth(s)
-    // 월말 셈까지 끝난 값으로 적는다. 가족 판의 수와 글의 수가 다르면 안 된다.
-    for (const l of beat.lines) if (l.slide) slideSettle(s, l)
   }
+  // 그 주의 다른 줄과 월말 셈까지 끝난 값으로 적는다. 가족 판의 수와 글의 수가 다르면 안 된다.
+  for (const l of beat.lines) if (l.slide) slideSettle(s, l)
   if (beat.slips.marks) {
     s.queue.unshift({ kind: 'marks', week: s.week, slip: beat.slips.marks })
     if (s.stops?.length) s.stops[s.stops.length - 1]++
@@ -1417,14 +1457,18 @@ function checkGrown(s) {
   s.best[sub] = lv
   s.grown = { sub, lv }
 }
+// 자란 날의 줄을 다 본 집에서 쓰는 말
+const grewPlain = [
+  '{아이}이/가 {과목} 문제를 풀면서 콧노래를 불렀다. 요즘 재미가 붙은 것 같다.',
+  '{아이}이/가 {과목} 숙제를 저녁 먹기 전에 다 끝내 놨다. 전에는 자정까지 붙들고 있던 거다.',
+  '{과목} 문제집을 채점하는데 동그라미가 전보다 훨씬 많다. {아이}한테 말해 줬더니 자기도 안다고 한다.',
+  '{아이}이/가 {과목}은/는 이제 좀 할 만하다고 한다. 그 말 한마디가 이렇게 반가울 수가 없다.',
+]
 function grownLine(s) {
   const { sub, lv } = s.grown
   const line = feedLine(s, 'grew', { sub, lv, again: true }) || {
     act: 'grew',
-    text: tell(
-      s,
-      '{아이}이/가 ' + subjectName(sub) + ' 문제를 풀면서 콧노래를 불렀다. 요즘 재미가 붙은 모양이다.',
-    ),
+    text: tell(s, grewPlain[((s.count.grewPlain = (s.count.grewPlain || 0) + 1) - 1) % grewPlain.length], { 과목: subjectName(sub) }),
     out: null,
     day: null,
     key: '',
@@ -1518,12 +1562,13 @@ function planBoard(s, dir = s.dir) {
     if (list[i].startsWith('online')) list[i] = 'study:' + splitSlot(list[i])[1]
   return arrangeWeek(list)
 }
-// 돈이 모자라면 학원부터 인강으로 바꾼다.
+// 돈이 모자라면 학원부터 인강으로 바꾼다. 빠듯한 집은 조금만 모자라도 바꾼다. 안 그러면 몇 해를 내리 마이너스 통장으로 산다.
 function cheaper(s, plan) {
-  const list = [...plan]
+  const list = [...plan],
+    floor = s.family.diff === 2 ? 120 : -150
   while (
     list.some((k) => acts[splitSlot(k)[0]].paid) &&
-    s.현금 + 6 * monthMoney({ ...s, board: list }, true).net < -150
+    s.현금 + 6 * monthMoney({ ...s, board: list }, true).net < floor
   ) {
     const i = list.findLastIndex((k) => acts[splitSlot(k)[0]].paid)
     list[i] = 'online:' + splitSlot(list[i])[1]
@@ -2009,6 +2054,7 @@ function relocate(s, index, loan) {
   delete s.flags.lent
   delete s.flags.small
   delete s.flags.smallDone
+  delete s.flags.rentCut
   const was = s.schoolArea
   afterRelocation(s, index)
   // 초등과 중학교는 이사하면 전학이다. 고등학교는 먼 도시로 갈 때만 옮긴다.
@@ -2035,8 +2081,8 @@ function relocate(s, index, loan) {
   if (cut)
     (s.papers ||= []).push({
       kind: 'note',
-      title: '두고 온 이야기',
-      text: '‘' + cut.from.title + '’ 뒷이야기는 이제 들을 데가 없다.',
+      title: '끝까지 못 들은 이야기',
+      text: '‘' + cut.from.title + '’ 때 일이 그 뒤로 어떻게 됐는지는 이사를 와서 알 수가 없다.',
     })
   queueKey(s, 'z-moved', 1)
   // 최 실장은 이사 간 집에도 전화를 건다. 그 뒤로 다시 나와도 이상하지 않다.

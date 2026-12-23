@@ -6109,10 +6109,12 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
     for (const one of roads.keys()) if (one !== canvas && !one.isConnected) roads.delete(one)
     if (!r.font && document.fonts?.load) {
       r.font = true
-      Promise.all(['12px Gal', '700 12px Gal'].map((f) => document.fonts.load(f, '초중고'))).then(() => {
-        r.scene = null
-        walkRoad(r, clock(), true)
-      })
+      Promise.all(['12px Gal', '700 12px Gal'].map((f) => document.fonts.load(f, '초중고')))
+        .then(() => {
+          r.scene = null
+          walkRoad(r, clock(), true)
+        })
+        .catch(() => {})
     }
     walkRoad(r, clock(), true)
     wake()

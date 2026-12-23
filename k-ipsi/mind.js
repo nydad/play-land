@@ -332,7 +332,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
   }
   // 이번 계절에만 있는 카드는 하나하나가 큰일이다. 왜 골랐는지도 저마다 다르다.
   const onceWhy = {
-    swim: '큰 물에서 한번 헤엄쳐 보라고',
+    swim: '대회에 한번 나가 보라고',
     cook: '밥은 할 줄 알아야 해서',
     vote: '사람들 앞에 서 보는 것도 공부라서',
     contest: '어디까지 하나 보고 싶어서',
@@ -344,7 +344,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     granny: '할머니도 {아이}을/를 보고 싶어 하셔서',
     dawn: '밤보다 아침이 나을 것 같아서',
     swap: '가르쳐 보면 더 잘 알게 돼서',
-    savings: '셋이 기다릴 일이 하나 있으면 해서',
+    savings: '여행 갈 돈을 셋이 모아 보고 싶어서',
     teach: '남을 가르쳐 보면 느는 게 있어서',
     desk: '셋이 거실에 모이면 덜 딴짓할 것 같아서',
     solo: '{아이}이/가 혼자 해 보겠다고 해서',
@@ -590,7 +590,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     const must = on(s, 'evict'),
       way = wayNow(s, asked, 'move'),
       t = troubleOf(s),
-      money = (i, q) => monthMoney({ ...s, flags: { ...s.flags, small: false }, area: i, debt: q.debt, 현금: q.after }, true).net
+      money = (i, q) => monthMoney({ ...s, flags: { ...s.flags, small: false, rentCut: 0 }, area: i, debt: q.debt, 현금: q.after }, true).net
     const stay = { index: null, loan: false, why: '지금 집이 그래도 나아서' }
     const rows = towns.flatMap((to, i) => {
       const cash = relocation(s, i, false),
@@ -678,6 +678,8 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       (c.field === mine ? 0 : { study: 5, balance: 7, like: 12, easy: 6, save: 6 }[way] + (mine === 3 && !c.field ? -1 : 0)) +
       list.filter((id) => colleges[id].major === c.major).length * 3 +
       (c.recommended && s.recommendations.includes(c.school) ? -9 : 0) +
+      // 작년에 지원자가 적었던 곳은 올해 몰리기 쉽다고 카드에 적혀 있다. 붙으려고 넣는 원서로는 꺼린다.
+      (level > 1 && quietAt(s, c) ? { study: 3, balance: 5, like: 2, easy: 6, save: 5 }[way] : 0) +
       (cost.local ? 0 : { study: 1, balance: 2, like: 1.5, easy: 5, save: 7 }[way]) +
       (cost.total / 100) * { study: 0, balance: 0.2, like: 0, easy: 0.2, save: 1.2 }[way] -
       c.cut * { study: 0.24, balance: 0.16, like: 0.1, easy: 0.06, save: 0.1 }[way] +
@@ -919,9 +921,9 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
           title: ['외운 대로만 말한 면접', '반은 외우고 반은 자기 말로 한 면접', '자기 말로 다 하고 온 면접'][grade],
           body: '전날 밤 식탁에서 내가 면접관을 했다. ' +
             [
-              '{아이}은/는 외운 대로만 대답했다. 면접에서도 그랬다고 한다. “중간에 까먹어서 처음부터 다시 했어.”',
-              '처음에는 책 읽듯이 하더니 뒤로 갈수록 {아이} 말이 나왔다. “앞에는 외운 거, 뒤에는 그냥 내 얘기 했어.”',
-              '{아이}이/가 겪은 일만 골라서 말했다. 면접을 보고 나온 얼굴이 환했다. “교수님이 더 얘기해 보래서 더 했어.”',
+              '{아이}은/는 외운 대로만 대답했다. 면접에서도 그러다가 중간에 까먹어서 처음부터 다시 했다고 한다. 답을 외우게 한 게 두고두고 후회됐다.',
+              '처음에는 책 읽듯이 하더니 뒤로 갈수록 자기 말이 나왔다. 면접에서도 비슷했다고 한다. 연습을 며칠만 더 했으면 좋았겠다 싶지만 그만하면 잘했다.',
+              '{아이}이/가 겪은 일만 골라서 말하게 했다. 면접을 보고 나온 얼굴이 환했다. 떨리지도 않았는지 오는 내내 면접 얘기만 했다.',
             ][grade],
           fx: '표현+' + (grade + 1) + ' 신뢰+' + (grade + 1) + ' 체력-2',
           scene: { place: 'interviewRoom', who: 'child', face: ['quiet', 'school', 'proud'][grade] },
@@ -935,10 +937,10 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
         grade,
         why: '길이라도 같이 찾아 주려고',
         result: {
-          title: ['종이 울릴 때 들어간 논술', '뛰어서 들어간 논술', '걸어서 들어간 논술'][grade],
+          title: ['시작종이 울릴 때 겨우 들어간 논술', '뛰어서 들어간 논술', '여유 있게 들어간 논술'][grade],
           body: [
             '건물 이름이 다 비슷해서 두 번이나 잘못 들어갔다. 종이 울릴 때 겨우 {아이}을/를 들여보내고 나니 다리에 힘이 풀렸다.',
-            '건물을 한 번 잘못 찾아서 둘이 뛰었다. {아이}이/가 숨을 고르면서 말했다. “잠은 확실히 깼어.”',
+            '건물을 한 번 잘못 찾아서 둘이 뛰었다. 겨우 시간에 맞췄는데 뛰느라 힘을 빼서 시험에 지장이 있을까 걱정됐다.',
             '표지판을 하나씩 읽고 갔더니 시간이 남았다. 자판기 앞에서 코코아를 나눠 마시고 {아이}은/는 걸어서 들어갔다.',
           ][grade],
           fx: '신뢰+' + (grade + 1) + ' 체력-3' + (grade ? '' : ' 스트레스+4'),
@@ -983,14 +985,14 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
           ? {
               title: skills[sub] + ' 인기 강의에 자리를 잡았다',
               body: dorm
-                ? '기숙 학원 안에서 여는 특강이다. {아이}이/가 줄을 서서 등록하고 저녁에 전화로 알려 줬다. “나 앞에서 셋째 줄이야.”'
-                : '접수가 열리자마자 눌렀다. 대기 없이 바로 됐다. {아이}은/는 첫날 맨 앞줄에 앉았다가 침이 튄다면서 셋째 줄로 옮겼다.',
+                ? '기숙 학원 안에서 여는 특강이다. {아이}이/가 줄을 서서 등록했다고 저녁에 전화로 알려 줬다. 시키지도 않았는데 알아서 했다.'
+                : '접수가 열리자마자 눌렀다. 대기 없이 바로 됐다. 다른 집은 대기 번호를 받았다는데 이런 건 운이 좋았다.',
               fx: '의욕+3 피로+2',
               scene: { place: dorm ? 'bootcamp' : 'liveClass', who: 'child', face: 'school' },
             }
           : {
               title: '주말 강의는 안 듣기로 했다',
-              body: '이번에는 신청하지 말자고 했다. {아이}은/는 잠깐 말이 없다가 “그럼 토요일 아침에는 집에서 풀게” 했다.',
+              body: '이번에는 신청하지 말자고 했다. {아이}은/는 그럼 토요일 아침에는 집에서 풀겠다고 했다. 얼마나 갈지는 두고 봐야 한다.',
               fx: '자율+2 피로-2',
               scene: { place: dorm ? 'dorm' : 'room', who: 'child', face: 'home' },
             },
@@ -1006,9 +1008,9 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
           body: '전날 밤 거실에서 연습을 들어 줬다. ' +
             [
               '교실에서는 목소리가 작았다고 한다. 그래도 {아이}이/가 끝까지 하기는 했다니 다음에는 나아지겠지.',
-              '교실에서는 말이 빨라졌다고 한다. “3분짜리를 2분 만에 했어. 다들 좋아하던데?”',
-              '교실에서는 한 번 막혔다가 다시 했다고 한다. “막혔을 때 {나} 얼굴이 생각나서 웃겼어.”',
-              '교실에서는 종이를 한 번도 안 봤다고 한다. {친구}이/가 제일 먼저 박수를 쳤다.',
+              '교실에서는 말이 빨라졌다고 한다. 3분짜리를 2분 만에 끝냈단다. 그래도 끝까지 했으니 됐다고 했다.',
+              '교실에서는 한 번 막혔다가 다시 했다고 한다. 집에서 막혔던 데서 또 막혔단다. 거기를 한 번 더 해 볼걸 그랬다.',
+              '교실에서는 종이를 한 번도 안 봤다고 한다. 선생님한테 칭찬도 들었단다. 저녁 내내 그 얘기를 했다.',
             ][grade],
           fx: '표현+' + Math.max(grade, 1) + ' 꾸준+2' + (grade > 1 ? ' 의욕+3' : ''),
           scene: { place: 'classroom', who: 'child', face: grade > 1 ? 'proud' : 'school' },
@@ -1024,11 +1026,11 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
         score,
         why: '집에서 한 번 해 보고 가라고',
         result: {
-          title: ['숫자가 들쭉날쭉한 실험', '두 번 끓인 물', '실수까지 적은 실험'][grade],
+          title: ['온도를 군데군데 못 적은 실험', '물을 두 번 끓인 실험', '실수까지 적은 실험'][grade],
           body: [
             '밤에 부엌에서 연습을 했다. 온도를 재다가 둘 다 졸아서 숫자가 군데군데 비었다. {아이}한테 지어서 쓰지는 말자고 하고 빈칸은 그대로 뒀다.',
             '밤에 부엌에서 연습을 했다. 한 번 쏟고 물을 다시 끓였다. 숫자는 고르게 나왔고 잠은 12시에 잤다.',
-            '밤에 부엌에서 연습을 하다가 내가 찬물을 부었다. {아이}은/는 그것까지 그대로 적어 냈는데, 선생님이 잘했다고 하셨단다.',
+            '밤에 부엌에서 연습을 하다가 내가 찬물을 부었다. {아이}은/는 그것까지 그대로 적어 냈는데 오히려 점수를 잘 받았다.',
           ][grade],
           fx: '꾸준+2 ' + (grade ? '의욕+3' : '스스로+2') + (grade === 1 ? ' 체력-2 피로+2' : ''),
           scene: { place: 'lab', who: 'child', face: grade ? 'proud' : 'school' },
@@ -1046,7 +1048,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
           body: [
             '듣겠다고 앉아 놓고 내가 먼저 잔소리를 해 버렸다. {아이}은/는 됐다면서 이불을 뒤집어썼다. 미안하다고 했지만 벌써 늦었다.',
             '두 번쯤 말을 끊었다. 그래도 {아이}은/는 끝까지 얘기했다. 끊긴 데는 나중에 다시 물어봤다.',
-            '나는 “응”만 했다. {아이}은/는 20분을 얘기하고 나서 말했다. “다 말하니까 별거 아니네.”',
+            '나는 “응”만 했다. {아이}은/는 20분을 얘기하고 나서 이제 좀 괜찮다고 했다. 끼어들고 싶은 걸 참기를 잘했다.',
           ][grade],
           fx: ['스트레스+3 신뢰-1', '신뢰+3 스트레스-2', '신뢰+7 스트레스-4'][grade],
           scene: { place: 'room', who: 'child', face: grade ? 'home' : 'quiet' },
@@ -1060,11 +1062,11 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
         grade,
         why: '혼자 보내기는 마음이 쓰여서',
         result: {
-          title: grade ? '우리끼리만 아는 진료' : '목소리가 컸던 진료',
+          title: grade ? '조용히 다녀온 병원' : '내 목소리가 너무 컸던 병원',
           body: [
             '접수하면서 여드름 얘기를 너무 크게 했다. {아이}은/는 창피했는지 집에 올 때까지 말도 안 하고 앞에서 걸었다.',
-            '작게 말한다고 했는데 한 번 목소리가 커졌다. {아이}이/가 눈치를 주더니, 나와서는 그래도 이만하면 괜찮았단다.',
-            '끝까지 작게 말했다. “다음에도 같이 와.” {아이}이/가 먼저 그렇게 말했다. 다음 진료는 2주 뒤다.',
+            '작게 말한다고 했는데 한 번 목소리가 커졌다. {아이}이/가 눈치를 주더니, 나와서는 저번보다 낫다고 봐줬다.',
+            '끝까지 작게 말했다. {아이}이/가 다음에도 같이 가자고 했다. 다음 진료는 2주 뒤다.',
           ][grade],
           fx: '현금-4 피로-2 스트레스-' + (grade ? 5 : 3) + ' ' + ['신뢰-1', '신뢰+3', '신뢰+6'][grade],
           scene: { place: 'pharmacy', who: 'me', face: grade ? 'home' : 'sulky' },
@@ -1096,7 +1098,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
           title: grade ? '봐주지 않은 저녁' : '설거지 내기에서 진 저녁',
           body: grade
             ? '연필 나누기 내기에서 내가 이겼다. 설거지는 {아이}이/가 했다. 하도 툴툴대서 그냥 내가 하는 게 나을 뻔했다.'
-            : '연필 나누기 내기에서 져 줬다. 설거지는 내가 했다. {아이}이/가 옆에서 “거기 거품 남았어” 했다.',
+            : '연필 나누기 내기에서 져 줬다. 설거지는 내가 했다. {아이}이/가 이겼다고 좋아하는 걸 보니 져 준 보람이 있다.',
           fx: grade ? '수학+2' + (s.temper.competitive ? ' 의욕+2' : ' 의욕-1') : '수학+1 의욕+3 체력-1',
           scene: { place: 'kitchen', who: 'me', face: grade ? 'sulky' : 'giggle' },
         },
@@ -1116,24 +1118,24 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
             s,
             [
               [
-                '소문 셋을 다 거꾸로 알고 있었다. 이제부터 이 방에서는 “넵”만 하기로 했다.',
-                '하나도 못 맞혔다. 하필 할머니께 벌써 다 말씀드린 얘기라 다시 전화를 드렸다.',
-                '셋 다 틀렸다. 내가 쓴 긴 글을 지우려고 했는데 이미 다들 읽은 뒤였다.',
+                '소문 셋이 맞는지 하나도 못 맞혔다. 앞으로 이 방에서는 아는 척하지 말고 “넵”만 해야겠다.',
+                '소문 셋이 다 내가 아는 것과 달랐다. 할머니께 벌써 그렇다고 말씀드렸는데 다시 전화를 드려야 한다.',
+                '소문 셋을 다 잘못 알고 있었다. 단톡방에 길게 써 놓은 것도 있는데 벌써 다들 읽었다. 창피하다.',
               ],
               [
-                '소문 셋 가운데 하나만 맞혔다. 틀린 둘은 내가 벌써 {아이}한테 자신 있게 말해 준 것이었다.',
-                '하나만 맞혔다. 나머지는 학교에 전화해서 물어봤다. 선생님이 웃으면서 “그 방 얘기죠?” 하셨다.',
-                '하나 빼고 다 헛소문이었다. 그 하나도 사실은 찍었다.',
+                '소문 셋 가운데 하나만 맞혔다. {아이}한테 큰소리쳐 놨는데 다시 말해 줘야 한다.',
+                '소문 셋 가운데 하나만 맞혔다. 나머지는 학교에 전화해서 물어봤다. 단톡방만 보고 며칠을 걱정했다.',
+                '소문 셋 가운데 하나만 맞혔다. 나머지 둘은 여태 그런 줄 알고 학원까지 알아봤다.',
               ],
               [
-                '소문 셋 가운데 둘을 맞혔다. 하나는 학교 안내문을 찾아보고 고쳐 적었다.',
-                '둘을 맞혔다. 틀린 하나는 {짝}도 똑같이 믿고 있었다.',
-                '둘은 알고 있던 얘기였다. 나머지 하나는 {아이}이/가 알려 줬다. “그거 작년 얘기야.”',
+                '소문 셋 가운데 둘을 맞혔다. 하나는 학교 안내문을 찾아보고 알았다.',
+                '소문 셋 가운데 하나를 틀렸다. 하필 그 소문에 맞다고 단톡방에 답까지 달아 놨다.',
+                '소문 셋 가운데 둘을 맞혔다. 틀린 하나는 {아이}한테 물어보니 작년 얘기라고 한다.',
               ],
               [
-                '소문 셋을 다 맞혔다. 헛소문이라고 답을 달았더니 방이 잠깐 조용해졌다.',
-                '셋 다 맞혔다. 조금 있다가 옆 반 엄마가 따로 물어 왔다. “그럼 이것도 아세요?”',
-                '셋 다 맞혔다. 안내문을 사진으로 찍어 올렸더니 고맙다는 이모티콘이 줄줄이 올라왔다.',
+                '소문 셋을 다 맞혔다. 헛소문이라고 답을 달까 하다가 잘난 척하는 것 같아서 그냥 뒀다.',
+                '소문 셋을 다 맞혔다. 반 엄마 하나가 다른 것도 따로 물어봐서 아는 데까지만 답해 줬다.',
+                '소문 셋을 다 맞혔다. 안내문을 사진으로 찍어서 단톡방에 올려 줬다. 좀 뿌듯하다.',
               ],
             ][grade],
           ),
@@ -1251,6 +1253,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       if (!s.board.includes('live:' + d.sub)) changeBoard(s, '+live:' + d.sub)
     },
     notice(s, d, item) {
+      s.seen.notice = s.turn
       for (const i of item.checks || []) s.seen['notice' + i] = s.turn
     },
   }
@@ -1308,9 +1311,14 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       near = !isRegular && juniorBid(s)
     if (won.length || waits.length) later(s, { kind: 'wait', regular: isRegular }, 3)
     else if (isRegular) later(s, { kind: 'additional' }, 3)
+    // 면접이나 몰린 지원자 때문에 떨어진 곳이 있으면 그 얘기를 한 줄 적는다.
+    const blown = s.outcomes.find((r) => !r.win && r.slip > 0),
+      crowded = s.outcomes.find((r) => !r.win && r.rush > 0 && r.score < r.cut && r.score >= r.cut - r.rush && r.cut - colleges[r.id][isRegular ? 'cut' : 'bar'] >= 4),
+      nameOf = (r) => colleges[r.id].school + particle(colleges[r.id].school, '은/는')
     const lines = [
       won.length ? titles(won).join(', ') + ' 합격이다.' : waits.length ? '바로 붙은 곳은 없었다.' : '한 곳도 붙지 못했다.',
-      waits.length ? '예비 번호를 받은 곳은 있다. ' + waits.map((r) => colleges[r.id].title + ' ' + r.result.replace('예비 ', '')).join(', ') + '.' : '',
+      waits.length ? '앞사람이 안 가면 붙는 예비 번호는 받았다. ' + waits.map((r) => colleges[r.id].title + ' ' + r.result.replace('예비 ', '')).join(', ') + '.' : '',
+      blown ? nameOf(blown) + ' 면접에서 말이 막혔다고 한다.' : crowded ? nameOf(crowded) + ' 올해 지원자가 갑자기 몰려서 합격선이 많이 올랐다.' : '',
       near ? near.place.title + (near.state === 'win' ? '에도 붙었다.' : '는 떨어졌다.') : '',
       won.length ? '{아이}이/가 화면을 한 번 더 새로 열어 봤다. 그대로였다.' : waits.length ? '{아이}은/는 예비 번호를 달력에 적어 뒀다.' : isRegular ? '{아이}은/는 아직 추가 합격이 남았다고 했다.' : '{아이}이/가 먼저 밥 먹자고 했다. 나는 밥이 잘 안 넘어갔다.',
     ]
@@ -1470,7 +1478,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       return hand(s, item, {
         title: '면접 보러 오라는 곳',
         body: yes.length
-          ? titles(yes).join(', ') + '에서 면접을 보러 오라고 한다. ' + ['저녁마다 식탁에서 연습하기로 했다.', '이틀짜리 면접 수업을 끊어 줬다.', '너무 떨지만 말라고 했다. “그 말이 더 떨려.” {아이}이/가 말했다.'][i]
+          ? titles(yes).join(', ') + '에서 면접을 보러 오라고 한다. ' + ['저녁마다 식탁에서 연습하기로 했다.', '이틀짜리 면접 수업을 끊어 줬다.', '너무 떨지만 말라고 했다. 그런데 나도 벌써 떨린다.'][i]
           : '면접 명단에 {아이} 이름은 없었다. 전화기 너머로 한숨 소리가 났다. ' + ['이제 수능만 남았다.', '저녁에 고기를 듬뿍 넣고 김치찌개를 끓여 줬다.'][i],
         fx: yes.length ? ['집중+3 신뢰+3 체력-4', '집중+5 정보+2 현금-40', '의욕+2 스트레스+3'][i] : ['의욕+3 스트레스+3', '현금-4 신뢰+3 스트레스-3'][i],
         scene: { place: 'hallway', who: 'child', face: yes.length ? 'cheer' : 'quiet', tone: 'call' },
@@ -1488,7 +1496,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
         title: colleges[id].title + ' 1단계 발표',
         body: !first.invited
           ? '면접 명단에 이름이 없었다. 다른 두 곳에 낸 원서가 아직 있기는 한데, {아이}이/가 많이 아쉬워했다.'
-          : '명단에 이름이 있었다. 면접에서 두 번 대답하고 나왔다고 한다. ' + (i ? '“더 좋은 대답은 버스에서 생각났어.”' : '“말할 수 없는 건 말할 수 없다고 했어.” {아이} 목소리가 평소보다 또렷했다.'),
+          : '명단에 이름이 있었다. 면접에서 두 번 대답하고 나왔다고 한다. ' + (i ? '집에 와서야 더 좋은 대답이 생각났다고 아쉬워했다.' : '“친구 비밀을 말할 거냐고 해서 안 한다고 했어.” {아이} 목소리가 평소보다 또렷했다.'),
         fx: first.invited ? '피로+3 자율+1' : '스트레스+2',
         scene: { place: first.invited ? 'busStop' : 'chat', who: 'child', face: first.invited && !i ? 'proud' : 'uneasy' },
         keep: true,
@@ -1506,7 +1514,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       s.registered = a.win ? id : null
       s.outcomes = [a]
       return hand(s, item, {
-        title: a.win ? colleges[id].title + '에 붙었다' : '마지막 한 장도 떨어졌다',
+        title: a.win ? colleges[id].title + '에 붙었다' : '마지막으로 낸 원서도 떨어졌다',
         body: a.win
           ? '자리가 남은 학교에 한 장을 더 냈는데 이틀 뒤에 합격이 떴다. {아이}이/가 화면을 {짝}한테 보여 주고 나한테 또 보여 줬다.'
           : '자리가 남은 ' + colleges[id].title + '에 한 장을 더 냈다. 이틀 뒤에 본 결과는 불합격이었다. {아이}한테 뭐라고 해 줘야 할지 모르겠다.',
@@ -1546,16 +1554,15 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     leaves[item.kind]?.(s, d, item)
     return hand(s, item, d.result)
   }
-  // 작은 일을 짝에게 맡기기로 했으면(a-hand) 화면에서처럼 짝이 고르고 지나간다.
   function tellStory(s, item, way, home) {
     const v = openStory(s, item)
     if (!v) return gone(s, item)
-    if (home.lent && canHand(s, item) && choose(s, item, handedRow(storyOf(item.id)).pick, true)) return true
     const r = choose(s, item, autoPick(s, v, way).i)
     if (r?.hand != null) home.lent = r.hand
     return !!r
   }
-  const autoPolicy = (way, home = { lent: !!read('kipsi-hand', false) }) => ({
+  // 작은 일은 자동 부모가 볼 때도 화면에서처럼 저절로 지나간다.
+  const autoPolicy = (way, home = { lent: read('kipsi-hand', null), pass: read('kipsi-pass', true) !== false }) => ({
     way,
     season(s) {
       const d = autoSeason(s, way),
@@ -1565,7 +1572,10 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     },
     pick: (s, v) => autoPick(s, v, way).i,
     // autoItem 이 맨 먼저 물어본다. 여기서 끝낸 일은 다시 셈하지 않는다.
-    item: (s, item) => (item.kind === 'story' && !s.end ? tellStory(s, item, way, home) : finishItem(s, item, way)),
+    item: (s, item) =>
+      (home.pass && !s.end && !!takePass(s, item, passOf(s, item, home.lent))) ||
+      (item.kind === 'story' && !s.end ? tellStory(s, item, way, home) : finishItem(s, item, way)),
+    pass: home.pass,
     exam: (s, when, keys) => (when === 'eve' ? examNight(s, way).pick : examResult(s, s.queue[0], way, keys).pick),
     holiday: (s, open) => open.find((h) => h.i === holiday(s, way).i) || open[0],
     course: (s) => course(s, way).n - s.subjects.length * 4,

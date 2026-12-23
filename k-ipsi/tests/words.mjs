@@ -286,7 +286,7 @@ for (const [id, rows] of Object.entries(e.afterBook)) {
 const falls = [[47, 42], [44, 40], [41, 38], [36, 33], [30, 27], [17, 14]]
 for (const [id, slide] of Object.entries(optional('slides') || {})) {
   for (const [kind, node] of Object.entries(slide))
-    for (const [path, text] of lines({ [kind]: node }, `slides.${id}`)) for (const [앞값, 값] of falls) each(path, text, { extra: { 값, 앞값 } })
+    for (const [path, text] of lines({ [kind]: node }, `slides.${id}`)) for (const [앞값, 값] of falls) each(path, text, { extra: { 값, 앞값, 남은: 7 } })
   for (const kind of ['start', 'held', 'more', 'hold', 'over', 'deep', 'low', 'apart']) {
     if (kind === 'apart' && id !== 'couple') continue
     for (const r of slide[kind] || []) if (typeof r.t === 'function' || r.if) each(`slides.${id}.${kind}`, r.t, { if: r.if })
@@ -304,9 +304,11 @@ for (const [id, slide] of Object.entries(optional('slides') || {})) {
       })
   }
 }
-if (optional('clingWhy')) each('clingWhy', e.clingWhy, { turn: () => 66 })
+for (const text of [optional('clingWhy') || []].flat()) each('clingWhy', text, { turn: () => 66 })
+for (const text of optional('ruleAgain') || []) each('ruleAgain', text, { extra: { 약속: '밤 열한 시에 불 끄고 자기' } })
+for (const text of optional('grewPlain') || []) for (const 과목 of ['국어', '사회']) each('grewPlain', text, { extra: { 과목 } })
 for (const [i, r] of (optional('clingLines') || []).entries()) each(`clingLines.${i}`, r.t, { turn: (h) => 62 + h * 3, if: r.if })
-const done = new Set(['slides', 'affairs', 'afterBook', 'clingLines', 'affairStories', 'betLines', 'feedLines', 'homeLines', 'lampLines', 'crises', 'seasonTalk', 'nudges', 'learnedLines', ...Object.keys(e).filter((name) => /^stories[A-Z]$/.test(name))])
+const done = new Set(['ruleAgain', 'grewPlain', 'clingWhy', 'edgeNotes', 'slides', 'affairs', 'afterBook', 'clingLines', 'affairStories', 'betLines', 'feedLines', 'homeLines', 'lampLines', 'crises', 'seasonTalk', 'nudges', 'learnedLines', ...Object.keys(e).filter((name) => /^stories[A-Z]$/.test(name))])
 function* lines(node, path, seen = new Set()) {
   if (typeof node === 'string') {
     if (/[가-힣]/.test(node)) yield [path, node]

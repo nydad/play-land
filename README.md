@@ -10,7 +10,7 @@
 | 도토리 수비대 (Acorn Guard) | [acorn-guard/](acorn-guard/) | 가을 숲에서 도토리를 줍고 초소를 키우는 3D 타워 디펜스. 3.0.9부터 스무 스테이지·120웨이브다. 네 굴에서 합류하는 길을 지키고 마지막 대왕 곰을 막는다 | <https://nydad.github.io/play-land/acorn-guard/> · [안드로이드 APK(게임 하나)](https://nydad.github.io/play-land/apk/acorn-guard.apk) · <https://acorn-defense.web.app/> (Firebase) |
 | 참치랜드 (Tuna Land) | [tuna-land/](tuna-land/) | 참치를 잡아 손질하고 팔아서 작은 캠프를 참치랜드로 키우는 3D 아케이드 경영 게임 | <https://nydad.github.io/play-land/tuna-land/> · <https://tuna-land.web.app/> (Firebase) |
 | 고스트 슬러거 (GHOST SLUGGER) | [ghost-slugger/](ghost-slugger/) | 자정의 을지로부터 인왕산까지 여섯 거리를 달리며 배트로 귀신을 날리는 2D 벨트스크롤 액션. 타자 네 명 중 한 명을 골라 도깨비공을 되치고, 금관 사냥과 쉼터 사이를 달리며 보스 6명에게 도전한다. 기본 난도 일반 봇 기준 전투는 약 30분. 1인용, 키보드·패드·터치 | <https://nydad.github.io/play-land/ghost-slugger/> (APK에는 아직 없다) |
-| 학부모 1회차 | [k-ipsi/](k-ipsi/) | 초5 봄부터 대학 원서까지 한국 학부모로 사는 육성 게임. 계절마다 방향만 정하면 날짜가 저절로 흐르고, 일이 벌어지면 멈춰서 고른다 | [웹에서 플레이](https://nydad.github.io/play-land/k-ipsi/)(2.1) |
+| 학부모 1회차 | [k-ipsi/](k-ipsi/) | 초5 봄부터 대학 원서까지 한국 학부모로 사는 육성 게임. 계절마다 방향만 정하면 날짜가 저절로 흐르고, 일이 벌어지면 멈춰서 고른다 | [웹에서 플레이](https://nydad.github.io/play-land/k-ipsi/)(3.0) |
 
 ## 학부모 1회차
 
@@ -61,7 +61,7 @@ npm test                                    # site-dist/를 /play-land/ 아래�
 - 소스 브랜치에는 APK를 넣지 않는다. 공개용 두 파일은 `hub/apk/` 또는 `PLAY_LAND_APK_DIR`에서 사이트 빌드로 복사한다. gh-pages와 GitHub 릴리스에 같은 서명본을 올리는 순서는 [배포 절차](acorn-guard/docs/DEPLOY.md)의 "play land 사이트(GitHub Pages)"에 있다.
 - 올리기: `site-dist/` 안의 파일을 그대로 `gh-pages` 브랜치 뿌리에 커밋한다(`hub/scripts/deploy-pages.sh`). 서비스 워커와 옛 워커 물리기는 [acorn-guard/docs/DEPLOY.md](acorn-guard/docs/DEPLOY.md)의 'play land 사이트'에 있다.
 - 고스트 슬러거만 올리기(APK 없이): `hub/scripts/deploy-pages.sh [--dry-run] --web-only <고스트 슬러거 버전> "<요약>"`. APK 검사를 건너뛰고, `origin/gh-pages`를 받아 임시 폴더에 풀어 둔다. 사이트는 그 판에서 `apk/`(`PLAY_LAND_APK_DIR`, 설치 링크와 크기가 그대로)와 다른 게임 전부(`PLAY_LAND_KEEP`, 폴더·버전·허브 카드가 라이브 그대로)를 가져오고 고스트 슬러거만 새로 빌드한다. 이 브랜치에 없는 게임이 라이브에 있으면 그 폴더와 카드, 허브 화면까지 라이브의 것을 쓴다. 복사할 때 `apk/`는 건드리지 않고, `apk/`나 그대로 둔 게임 폴더가 바뀌면 멈춘다. 커밋은 "Deploy play land with 고스트 슬러거 <버전>: <요약>", `HEAD:refs/heads/gh-pages`만 올리고, `ghost-slugger/`와 `sw.js`가 새 빌드를 줄 때까지 기다린다. APK는 관리자 PC에서만 서명하므로, APK를 새로 만들지 않고 올릴 때 이 방법을 쓴다.
-- 학부모 1회차와 허브만 올릴 때는 `hub/scripts/deploy-pages.sh [--dry-run] --k-ipsi 2.1.0 "<요약>"`을 쓴다. 공개된 다른 게임과 APK를 가져와 검사하고, 바뀐 허브 파일과 `k-ipsi/`만 교체한다. 이 기능을 포함하는 브랜치로 빌드해야 목록과 오프라인 캐시에 모든 게임이 들어간다.
+- 학부모 1회차와 허브만 올릴 때는 `hub/scripts/deploy-pages.sh [--dry-run] --k-ipsi 3.0.0 "<요약>"`을 쓴다. 공개된 다른 게임과 APK를 가져와 검사하고, 바뀐 허브 파일과 `k-ipsi/`만 교체한다. 이 기능을 포함하는 브랜치로 빌드해야 목록과 오프라인 캐시에 모든 게임이 들어간다.
 - Firebase 허브(`play-land.web.app`)는 전처럼 로그인한 PC에서 따로 올린다: 저장소 뿌리에서 `firebase deploy --only hosting:play-land --project nydad-labs`(`firebase.json`이 `site-dist/`를 올리고 `apk/`는 Pages로 돌린다). Pages와 같은 판을 올리려면 배포가 끝난 뒤 `site-dist/`를 비우고 `git archive origin/gh-pages | tar -x -C site-dist`로 gh-pages의 파일을 풀어 올린다.
 - 아이콘은 `hub/icon.svg`에서 `npm run icons`로 다시 그린다. 허브 스크린숏은 `npm run shots -- <폴더>`.
 
@@ -96,6 +96,6 @@ npm run app && npm run test:app   # 앱용 빌드를 앱의 웹뷰처럼(https:/
 
 ## 오프라인과 저장
 
-- 허브 또는 학부모 1회차에 접속하면 공용 서비스 워커가 네 게임에 필요한 파일을 받아 둔다. 학부모 1회차 2.1.0을 포함한 웹 빌드 기준 233개, 약 43MB다. 그 뒤로는 인터넷 없이 어느 게임이든 열린다. 페이지는 인터넷을 먼저 보고(4초 안에 답이 없거나 서버가 오류를 주면 받아 둔 판), 나머지 파일은 받아 둔 것을 주고 뒤에서 새로 받는다. 받다가 빠진 파일이 있어도 설치는 끝나고, 빠진 파일은 다음에 열 때 받는다. 사이트 파일이 하나라도 바뀌면 다음 방문 때 받아 둔 판을 모두 새로 받는다.
+- 허브 또는 학부모 1회차에 접속하면 공용 서비스 워커가 네 게임에 필요한 파일을 받아 둔다. 학부모 1회차 3.0.0을 포함한 웹 빌드 기준 233개, 약 43MB다. 그 뒤로는 인터넷 없이 어느 게임이든 열린다. 페이지는 인터넷을 먼저 보고(4초 안에 답이 없거나 서버가 오류를 주면 받아 둔 판), 나머지 파일은 받아 둔 것을 주고 뒤에서 새로 받는다. 받다가 빠진 파일이 있어도 설치는 끝나고, 빠진 파일은 다음에 열 때 받는다. 사이트 파일이 하나라도 바뀌면 다음 방문 때 받아 둔 판을 모두 새로 받는다.
 - 참치랜드의 글꼴(Google Fonts)은 처음 받을 때 같이 받아 둔다. 받아 둔 것 없이 인터넷이 끊기면 기본 글꼴로 돈다.
 - 저장은 게임마다 이 주소(`nydad.github.io`)의 브라우저 저장소에 남는다. Firebase 주소에서 하던 판과는 따로다. 허브로 돌아가도 판은 남는다(도토리 수비대는 마지막 저장 지점부터, 참치랜드는 떠난 그 자리부터, 고스트 슬러거는 기록·DOJO와 진행 중인 판이 남아 타이틀의 RESUME RUN으로 잇는다).

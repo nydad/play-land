@@ -43,7 +43,7 @@ function eligibility(s, c) {
   const a = s.residences
   if (!a.length || a[0].turn > 48) return '중학교 기록이 없어요'
   const present = new Set(a.map((row) => row.turn))
-  for (let t = 48; t <= Math.min(s.turn, 119); t++) if (!present.has(t)) return '사는 곳 기록이 끊겼어요'
+  for (let t = 48; t <= Math.min(s.turn, 119); t++) if (!present.has(t)) return '그동안 산 곳이 다 적혀 있지 않아요'
   if (c.special === '농어촌 6년') {
     // 한 집에 함께 사는 부모와 아이. 학생만 전입하는 경우는 지원하지 않는다.
     if (!a.every((row) => row.area === 5 && row.school === 5)) return '중1부터 남해에 살아야 쓸 수 있어요'

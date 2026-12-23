@@ -2195,10 +2195,13 @@
   line-height: 28px;
 }
 .yr-cash small {
+  word-break: keep-all;
   margin-left: 4px;
   font-size: 12px;
 }
 .yr-cash b {
+  flex: none;
+  white-space: nowrap;
   font:
     700 17px/28px Gal,
     monospace;
@@ -2803,6 +2806,7 @@
   #book[data-view='yr-home'] #shell {
     align-content: center;
     min-height: calc(100vh - 150px);
+    min-height: calc(100svh - 150px);
     padding: 10px 6px 0;
   }
   #book[data-view='yr-home'] #left {
@@ -2953,6 +2957,7 @@
   }
   .yr-phone .yr-lens {
     height: min(calc((100vw - 54px) * 1.4), calc(100vh - 306px));
+    height: min(calc((100vw - 54px) * 1.4), calc(100svh - 306px));
   }
   .yr-seat {
     width: auto;
@@ -2962,6 +2967,7 @@
   .yr-seat .yr-lens {
     aspect-ratio: auto;
     height: min(calc((100vw - 34px) * 1.5), calc(100vh - 252px));
+    height: min(calc((100vw - 34px) * 1.5), calc(100svh - 252px));
   }
   .yr-hud {
     inset: 10px 10px auto;
@@ -3221,6 +3227,7 @@
     z-index: 20;
     inset: auto 0 0;
     max-height: 84vh;
+    max-height: 84svh;
     overflow: auto;
     overscroll-behavior: contain;
     padding-bottom: max(9px, env(safe-area-inset-bottom));
@@ -3450,6 +3457,7 @@
   }
   .yr-seat .yr-lens {
     height: calc(100vh - 224px);
+    height: calc(100svh - 224px);
   }
   #paper .yr-seat button.yr-hit {
     min-height: 74px;
@@ -3471,6 +3479,7 @@
   /* 매달 얼마가 모자란지까지 단추 위에 다 보이게 한다 */
   .yr-deal[data-open] {
     max-height: 95vh;
+    max-height: 95svh;
     padding-top: 8px;
   }
   #paper .yr-word {
@@ -3504,6 +3513,7 @@
   }
   .yr-phone .yr-lens {
     height: calc(100vh - 316px);
+    height: calc(100svh - 316px);
   }
 }
 @media (max-width: 380px) {
@@ -3570,6 +3580,7 @@
     max-height: none;
   }
   #book[data-view='yr-photo'] .frame {
+    height: clamp(170px, calc(100vh - 434px), 76vw);
     height: clamp(170px, calc(100svh - 434px), 76vw);
     aspect-ratio: auto;
   }
@@ -3580,9 +3591,11 @@
     grid-template-columns: 38% minmax(0, 1fr);
   }
   .yr-flyer .yr-pic {
+    min-height: clamp(104px, calc((100vh - 296px) / 3), 168px);
     min-height: clamp(104px, calc((100svh - 296px) / 3), 168px);
   }
   .yr-ticket .yr-pic {
+    height: clamp(110px, calc(100vh - 510px), 250px);
     height: clamp(110px, calc(100svh - 510px), 250px);
   }
 }

@@ -187,6 +187,7 @@ test('적어 둔 그림이 없으면 어느 목록의 무엇인지 말하고 멈
 test('문법 오류와 웹에서 막히는 코드는 자리와 함께 알려 준다', () => {
   refuses({ 'game.js': "'use strict'\nconst ok = 1\nconst bad = (\n" }, 'game.js 4번째 줄')
   refuses({ 'game.js': "const a = '<button onclick=\"x()\">'\n" }, 'game.js 1번째 줄', 'on…=')
+  refuses({ 'game.js': 'const cut = /(?<=[.]) /\n' }, 'game.js 1번째 줄', '뒤돌아보는 정규식')
   refuses({ 'two.css': '.a { color: red\n' }, 'two.css', '중괄호')
   refuses({ 'two.css': "@import 'x.css';\n" }, 'two.css', '@import')
   refuses({ 'two.css': '.a { background: url(assets/none.webp) }\n' }, 'two.css', 'assets/none.webp')

@@ -225,7 +225,8 @@ function live(way, i) {
     if (item) {
       if (item.kind === 'end') break
       if (item.kind !== 'season') events++
-      if (s.turn <= TEST) (totals.stops++, schoolAt(s.turn)[1]++)
+      // 저절로 지나가는 작은 일은 멈춤으로 세지 않는다.
+      if (s.turn <= TEST && !e.passOf(s, item)) (totals.stops++, schoolAt(s.turn)[1]++)
       if (++steps > 60) {
         faults.add(`한 달에 일이 60번 넘게 이어진다 (${item.kind} ${item.id || ''})`, where())
         break

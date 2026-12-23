@@ -41,6 +41,31 @@ function schoolOptions(s) {
 }
 // 자사고에 붙어 등록한 집(이야기 c-pass)이 다니는 학교. 이 이름이 있어야 면접에 붙는 집이 나온다(stories-c.js 의 jasaIn).
 const jasaSchool = '별마루고'
+// 자사고는 잘하는 아이들끼리 시험을 본다. 배우는 힘은 붙지만 점수가 깎이고, 같은 점수라도 석차가 밀린다.
+const jasaGap = (s) => (s.school === jasaSchool ? 4 : 0)
+// 자사고에 간 집에는 오지 않는 이야기. 첫 등교, 자율 학습, 첫 시험처럼 자사고에서 겪는 이야기(stories-g.js)가 그 자리에 온다.
+const jasaSkips = new Set(
+  'c-first-day c-grade3 c-wake c-yaja c-club c-record c-income c-fakephone c-mock c-cheat d-chonghoe'.split(' '),
+)
+const jasaMisses = (s, e) => s.school === jasaSchool && jasaSkips.has(e.id)
+// 자사고에서 동네 일반고로 옮긴다. 이사하지 않아도 되고, 집 근처에서 빈자리가 난 학교로 간다.
+const vacancyOf = (s) => pickOne(s, '빈자리', towns[s.area][5])
+function leaveJasa(s) {
+  if (s.school !== jasaSchool || year(s) > 9) return false
+  const [near, lab] = towns[s.area][5]
+  s.school = vacancyOf(s)
+  s.schoolArea = s.area
+  s.commute = s.school === near ? 12 : 28
+  s.flags.lab = s.school === lab
+  s.flags.leftJasa = s.turn
+  // 학교가 바뀌면 단짝도 새로 생긴다(words.js).
+  s.flags.newSchool = s.turn
+  recordLocation(s)
+  return true
+}
+// 고르기 전에 어디로 옮기고 돈이 얼마나 덜 나가는지 적는다.
+const transferWords = (s) =>
+  s.school === jasaSchool ? '다음 학기부터 ' + vacancyOf(s) + '에 다녀요. 달마다 나가던 등록금 45만 원이 끊겨요' : ''
 function assignSchool(s, pairs) {
   if (on(s, 'jasago')) {
     s.school = jasaSchool
@@ -161,7 +186,7 @@ function labTotal({ mid, oral, practical }, final) {
 // 200명 가운데 몇 등쯤인지. 점수는 가운데에 몰려 있고, 학년이 오르면 다 같이 오른다.
 // 모의고사 등급과 같은 자리에 놓이게 맞췄다. 90점이면 1등급, 가운데 아이는 3등급이다.
 function schoolRank(s, score, sway = 0) {
-  const usual = normOf(s) * 0.6 + 33
+  const usual = normOf(s) * 0.6 + 33 + jasaGap(s) * 0.75
   return limit(Math.round(200 / (1 + Math.exp((score - usual) / 7)) + sway), 1, 200)
 }
 function recordTerm(s) {
@@ -189,8 +214,7 @@ function recordTerm(s) {
         s.성실 * 0.063 +
         (roll(s, '교실' + k) - 0.5) * 10 -
         Math.max(0, s.피로 - 55) * 0.08 -
-        // 자사고는 잘하는 아이들끼리 시험을 본다. 배우는 힘은 붙지만 내신은 깎인다.
-        (s.school === jasaSchool ? 4 : 0),
+        jasaGap(s),
     )
     // 고2 1학기 사회에는 4월에 한 발표가 들어간다. 발표가 없던 때의 저장이면 보통으로 했다고 친다.
     const task = limit(
@@ -364,7 +388,7 @@ const trialLines = [
   {
     turn: 84,
     if: (x) => x.grade <= 2.4,
-    t: '“전국에서 이 정도래.” {아이}이/가 성적표를 냉장고에 붙이려다가 쑥스러운지 말았다. 그래서 내가 붙여 놨다.',
+    t: '전국에서 이 정도면 정말 잘한 거라고 한다. {아이}은/는 별말 안 하는데 얼굴에 다 쓰여 있다. 성적표는 냉장고에 붙여 놨다.',
   },
   {
     turn: 84,
@@ -380,28 +404,28 @@ const trialLines = [
   {
     turn: 90,
     if: (x) => x.gain <= -0.4,
-    t: '“3월에는 다들 덜 배워서 잘 나온 거래.” {아이}이/가 묻기도 전에 설명부터 했다. 속상한 걸 티 안 내려는 것 같았다.',
+    t: '“3월에는 다들 덜 배워서 잘 나온 거래.” {아이}이/가 묻기도 전에 설명부터 했다. 설명이 길어지는 걸 보니 많이 속상한 것 같다.',
   },
   {
     turn: 90,
-    t: '3월하고 거의 같다. “나 열심히 했는데.” 다들 열심히 했나 보다고 했다가 {아이}이/가 더 시무룩해졌다.',
+    t: '3월하고 거의 같다. 열심히 했는데 왜 그대로냐고 한다. 다들 열심히 해서 그렇다고 했다가 {아이}이/가 더 시무룩해졌다.',
   },
   {
     turn: 99,
     if: (x) => x.gain >= 0.4,
-    t: '이대로만 오르면 수능 때는 어디까지 가겠냐고 좋아했다가, {아이}한테 부담 주지 말라는 소리를 들었다.',
+    t: '3월보다 많이 올랐다. 너무 좋아서 저녁에 고기를 구웠다. {아이}은/는 부담스럽다면서도 잘 먹었다.',
   },
   {
     turn: 99,
     if: (x) => x.gain <= -0.4,
-    t: '{아이}이/가 성적표를 가방에 사흘이나 넣고 다녔다고 한다. 혼자 얼마나 끙끙댔을까. 그날은 혼내지 않았다.',
+    t: '{아이}이/가 성적표를 가방에 사흘이나 넣고 다녔다고 한다. 혼자 얼마나 끙끙댔을지 생각하니 점수 얘기를 꺼낼 수가 없었다.',
   },
   {
     turn: 99,
     if: (x) => x.grade <= 3,
     t: '지난번하고 똑같은 등급이다. 나는 안 떨어졌다고 좋아하고, {아이}은/는 안 올랐다고 방에 들어갔다.',
   },
-  { turn: 99, t: '“수능까지 일 년 반이나 남았대.” {아이}이/가 말했다. 나는 ‘일 년 반밖에’로 들었다.' },
+  { turn: 99, t: '{아이}은/는 수능까지 일 년 반이나 남았다고 한다. 나는 벌써 마음이 급한데, 말하면 잔소리가 될까 봐 참았다.' },
 ]
 function sitTrial(s) {
   const done = s.trials.find((r) => r.turn === s.turn)
@@ -519,11 +543,11 @@ const colleges = (() => {
     ['deoksu', '한의예과', '종합', 2, '가', 86, 90, '의약'],
     ['nakdong', '의예과', '종합', 2, '다', 85, 91, '의약'],
     ['duryu', '약학과', '교과', 2, '다', 83, 88, '의약'],
-    ['nakdong', '기계공학', '교과', 1, '가', 74, 77, '교과'],
+    ['nakdong', '기계공학', '교과', 1, '가', 74, 77, '둘칠'],
     ['duryu', '사회복지', '종합', 0, '나', 70, 74, '없음'],
     ['hyehwa', '시각디자인', '실기', 3, '다', 76, 78, '없음'],
     ['yuldong', '콘텐츠제작', '실기', 3, '가', 65, 68, '없음'],
-    ['moran', '간호학', '교과', 2, '나', 72, 76, '교과'],
+    ['moran', '간호학', '교과', 2, '나', 72, 76, '둘칠'],
     ['dalseong', '체육교육', '실기', 3, '나', 67, 72, '없음'],
     ['tancheon', '환경공학', '종합', 1, '다', 65, 67, '없음'],
     // 해마다 자리가 남는 지방 사립 세 곳. 학교 성적이 4등급 끝이어도 넣어 볼 만하다.
@@ -534,23 +558,23 @@ const colleges = (() => {
     ['geumjeong', '약학과', '교과', 2, '나', 83, 89, '수학약', '지역인재', '충실도'],
     ['biseul', '치의예과', '종합', 2, '나', 84, 91, '의약', '지역인재'],
     ['yuseong', '의예과', '종합', 2, '나', 87, 93, '의약', '지역인재'],
-    ['mudeung', '간호학', '교과', 2, '다', 73, 78, '교과', '지역인재'],
+    ['mudeung', '간호학', '교과', 2, '다', 73, 78, '둘칠', '지역인재'],
     ['namgang', '환경공학', '교과', 1, '다', 66, 72, '없음', '농어촌 6년'],
     ['geumjeong', '치의예과', '교과', 2, '가', 86, 92, '평균치', '농어촌 6년', '충실도'],
     ['chungjang', '식품영양', '종합', 1, '다', 62, 65, '없음'],
     ['pangyo', 'AI융합', '교과', 1, '가', 82, 86, '국수'],
-    ['gyeryong', '초등교육', '종합', 0, '나', 79, 83, '교과'],
-    ['pyeongchon', '심리학', '교과', 0, '가', 76, 81, '교과'],
+    ['gyeryong', '초등교육', '종합', 0, '나', 79, 83, '둘칠'],
+    ['pyeongchon', '심리학', '교과', 0, '가', 76, 81, '둘칠'],
     ['bulam', '실용음악', '실기', 3, '다', 71, 73, '없음'],
     ['duryu', '심리학', '종합', 0, '가', 65, 69, '없음'],
-    ['geumjeong', '국어국문', '교과', 0, '나', 73, 77, '교과'],
+    ['geumjeong', '국어국문', '교과', 0, '나', 73, 77, '둘칠'],
     ['bulam', '경영학', '교과', 0, '다', 81, 84, '교과'],
     ['pyeongchon', '소프트웨어', '종합', 1, '나', 68, 71, '없음'],
-    ['nakdong', '컴퓨터공학', '교과', 1, '나', 77, 81, '교과'],
+    ['nakdong', '컴퓨터공학', '교과', 1, '나', 77, 81, '둘칠'],
     ['pangyo', '기계공학', '종합', 1, '다', 79, 83, '없음'],
     ['dalseong', '간호학', '종합', 2, '가', 66, 70, '없음'],
     ['bulam', '간호학', '종합', 2, '다', 76, 80, '없음'],
-    ['geumjeong', '간호학', '교과', 2, '다', 79, 82, '교과'],
+    ['geumjeong', '간호학', '교과', 2, '다', 79, 82, '둘칠'],
     ['deoksu', '간호학', '교과', 2, '나', 82, 85, '교과'],
     ['nakdong', '체육교육', '실기', 3, '나', 74, 77, '없음'],
     ['hyehwa', '실용음악', '실기', 3, '가', 80, 82, '없음'],
@@ -598,7 +622,13 @@ const suits = (s, c) =>
   s.goal?.id === c.id ||
   !!s.conversations?.some((v) => v.id === c.id && v.year === year(s))
 // 이름만 봐서는 어느 정도 학교인지 알 수 없어서 옆에 붙이는 말
-const collegeTag = (c) => (collegeTiers[c?.tier] || '') + (c?.free ? ', 등록금 0원' : '')
+// 지방 대학은 ‘지방 사립’만으로는 어디인지 모른다. 도시 이름을 앞에 붙인다
+const collegeCities = { 4: '대구', 5: '경남', 6: '부산', 9: '대전', 10: '광주' }
+const collegeTag = (c) => {
+  const tier = collegeTiers[c?.tier] || '',
+    city = collegeCities[c?.area]
+  return (city ? tier.replace(/^(지방|국립) /, city + ' ') : tier) + (c?.free ? ', 등록금 0원' : '')
+}
 // 면접이 없는 종합전형도 있다. 그런 곳은 시험 날짜가 겹칠 일이 없다.
 function hasInterview(c) {
   return c.kind === '종합' && ![12, 15, 23, 31].includes(c.id)
@@ -648,10 +678,10 @@ const juniorPlaces = (() => {
     'jr-hotel': '호텔과 여행사, 공항에서 손님을 맞아요. 외국어를 매일 써요.',
     'jr-tax': '회사와 동네 가게의 장부를 맡아요. 세금 낼 날을 사장님보다 먼저 챙겨요.',
     'jr-power': '아파트와 공장, 지하철의 전기를 맡아요. 정전이 되면 모두 이 사람을 기다려요.',
-    'jr-car': '소리만 듣고도 차 어디가 아픈지 찾아내요. 요즘은 전기차 배터리도 고쳐요.',
+    'jr-car': '소리만 듣고도 차 어디가 고장 났는지 찾아내요. 요즘은 전기차 배터리도 고쳐요.',
     'jr-plane': '비행기가 뜨기 전에 구석구석 살펴요. 정비사가 괜찮다고 해야 비행기가 떠요.',
     'jr-code': '병원 예약이나 버스 시간처럼 사람들이 매일 보는 앱을 만들고 고쳐요.',
-    'jr-nurse': '병원에서 아픈 사람 곁을 밤낮으로 지켜요. 국가시험을 보고 면허를 따요. 여기만 4년을 다녀요.',
+    'jr-nurse': '병원에서 아픈 사람 곁을 밤낮으로 지켜요. 국가시험을 보고 면허를 따요. 이 과만 4년을 다녀요.',
     'jr-physio': '수술한 무릎과 다친 어깨가 다시 움직이게 도와요. 국가시험을 보고 면허를 따요.',
     'jr-teeth': '치과에서 이를 깨끗하게 해 주고 관리하는 법을 알려 줘요. 국가시험을 보고 면허를 따요.',
     'jr-blood': '병원 검사실에서 피 몇 방울로 병을 찾아내요. 의사가 그 결과를 보고 치료를 정해요.',
@@ -744,7 +774,7 @@ function floorSum(c, exam) {
   }
   const best = [a, b, e, top].sort((m, n) => m - n)
   if (c.min === '의약') return { total: sum(best.slice(0, 3)), max: 4, side: h <= 5 }
-  if (c.min === '교과') return { total: best[0] + best[1], max: 5, side: h <= 5 }
+  if (c.min === '교과' || c.min === '둘칠') return { total: best[0] + best[1], max: c.min === '교과' ? 5 : 7, side: h <= 5 }
   return { total: a + b + top, max: c.min === '약술' ? 5 : 6, side: e <= 3 && h <= 4 }
 }
 function gate(c, exam) {
@@ -753,6 +783,16 @@ function gate(c, exam) {
   const { total, max, side } = floorSum(c, exam)
   return total <= max && side
 }
+// 지난 모의고사로 보면 최저에서 몇 등급이 남나. 최저가 없거나 아직 본 시험이 없으면 null, 모자라면 음수다.
+function floorRoom(c, exam) {
+  if (c.min === '없음' || !exam) return null
+  const { total, max, side } = floorSum(c, exam)
+  return side ? max - total : Math.min(-1, max - total)
+}
+// 그만큼 남은 아이가 수능 날 정말 최저를 맞추는 비율. 255집을 수능까지 돌려 센 값이다.
+const floorOdds = (room) => (room == null ? 1 : room >= 2 ? 0.96 : room >= 1 ? 0.85 : room >= 0 ? 0.63 : room >= -1 ? 0.37 : room >= -2 ? 0.17 : 0.02)
+// 최저를 딱 맞춘 곳은 한 과목만 미끄러져도 떨어진다. 그런 곳을 안정이라고 부르지 않는다.
+const floorCap = (room) => (room == null || room >= 1 ? 3 : room >= 0 ? 2 : room >= -1 ? 1 : 0)
 function canApply(s, id, prior = s.picks) {
   const c = colleges[id]
   if (!c) return '없는 학과예요'
@@ -869,23 +909,96 @@ function freezeRegular(s) {
 }
 // 해마다 붙는 점수가 얼마나 흔들리나. 학교 성적으로만 뽑는 교과전형은 작년과 비슷하고, 서류와 면접, 실기, 논술은 까 봐야 안다.
 // 실기는 학교마다 하루씩, 같은 아이도 어제와 오늘이 다르다.
-const swayOf = (c, regular) => (regular ? 5 : { 교과: 6, 종합: 14, 논술: 18, 실기: 18 }[c.kind])
-const fitNames = ['무리', '소신', '적정', '안정']
-// 같은 3점이라도 전형마다 뜻이 다르다. 많이 흔들리는 전형일수록 넉넉히 남아야 안정이다.
-// 이름은 정말 붙는 만큼만 붙인다: 안정도 열에 한두 장은 떨어지고, 적정은 반쯤,
-// 소신은 열에 하나쯤, 무리는 거의 없다. 넣는 대로 다 붙으면 발표 날이 떨리지 않는다.
-const fitLevel = (c, delta, regular) => {
-  const w = swayOf(c, regular) / 2
-  return delta >= w * 0.3 ? 3 : delta >= -w * 0.7 ? 2 : delta >= -(w + 2.5) ? 1 : 0
+const swayOf = (c, regular) => (regular ? 7 : { 교과: 9, 종합: 16, 논술: 18, 실기: 18 }[c.kind])
+// 올해 지원자가 많은지. 여섯 장의 합격선이 함께 오르내린다. 눈에 띄게 많거나 적은 해에만 9월 뉴스에 나온다.
+const tideWidth = 15
+const tideOf = (s) => round((roll(s, '올해 수시', year(s) * 12) - 0.5) * tideWidth)
+const tideNews = (s) => (tideOf(s) > 4.5 ? 1 : tideOf(s) < -4.5 ? -1 : 0)
+// 작년에 지원자가 적었던 학과. 그 숫자를 보고 올해 사람이 몰리기 쉽다.
+const quietAt = (s, c) => roll(s, '작년에 빈 곳' + c.id, year(s) * 12) < 0.2
+const rushOdds = (quiet) => (quiet ? 0.42 : 0.08)
+// 학교마다 따로 튀는 해. 수시는 갑자기 몰리면 합격선이 7~12점 오르고, 드물게 비면 4~8점 내린다.
+// 정시는 수능 점수로 한 줄을 세우는 자리라 덜 튄다. 열에 한 곳이 4~7점 오르고, 그만큼 내려가는 곳도 드물게 있다.
+function rushAt(s, c, regular = false) {
+  if (regular) {
+    const by = round(4 + roll(s, '정시 쏠린 만큼' + c.id, year(s) * 12) * 3),
+      at = roll(s, '정시 쏠림' + c.id, year(s) * 12)
+    return at < 0.1 ? by : at > 0.94 ? -by : 0
+  }
+  const r = roll(s, '쏠림' + c.id, year(s) * 12),
+    more = roll(s, '쏠린 만큼' + c.id, year(s) * 12)
+  return r < rushOdds(quietAt(s, c)) ? round(7 + more * 5) : r > 0.95 ? -round(4 + more * 4) : 0
 }
+// 면접장에서 말이 막히는 일. 식탁에서 연습한 아이, 말하기가 되는 아이는 덜 막힌다.
+function talkSlip(s, c) {
+  if (!hasInterview(c)) return 0
+  const odds = limit(
+    0.42 - (s.flags.interview || 0) * 0.1 - (s.표현 - 50) * 0.004 - (s.집중 - 50) * 0.003 + (s.스트레스 - 45) * 0.004,
+    0,
+    0.5,
+  )
+  return roll(s, '면접장' + c.id, year(s) * 12) < odds ? round(6 + roll(s, '막힌 만큼' + c.id, year(s) * 12) * 5) : 0
+}
+// 예비 번호를 주는 폭과 전화가 오는 비율. 교과는 여러 곳에 겹쳐 붙은 아이가 많아 번호가 크게 빠지고, 논술은 거의 안 빠진다.
+const waitRoom = { 교과: [4.5, 0.92], 종합: [3, 0.8], 논술: [1.5, 0.35], 실기: [2, 0.6] }
+// 작년 합격선과의 차이가 delta 점일 때 정말 붙는 비율(전화로 붙는 것까지). 수능 최저는 floorOdds 로 따로 곱한다.
+// tide 를 주면 그런 해라고 치고, 안 주면 어떤 해일지 모르고 낸다고 친다.
+function earlyOdds(c, delta, tide = null, quiet = false) {
+  const w = swayOf(c, false) / 2,
+    ease = waitRoom[c.kind][0] * waitRoom[c.kind][1] * 0.72 + { 교과: 0, 종합: 0.8, 논술: 0.8, 실기: 1.5 }[c.kind],
+    pass = (k) => limit((delta + ease - k + w) / (2 * w), 0, 1),
+    q = rushOdds(quiet),
+    one = (k) => q * pass(k + 9.5) + 0.05 * pass(k - 6) + (0.95 - q) * pass(k),
+    slip = hasInterview(c) ? 0.24 : 0,
+    all = (k) => (slip ? slip * one(k + 8.5) : 0) + (1 - slip) * one(k)
+  return tide != null ? all(tide) : mean([-3, -2, -1, 0, 1, 2, 3].map((n) => all((n * tideWidth) / 7)))
+}
+// 정시 세 장도 같은 식으로 어림한다. 가·나·다군 모두 수능 점수로 견주므로 전형은 따지지 않는다.
+const winterWidth = 9
+function winterOdds(delta, tide = null) {
+  const w = swayOf(null, true) / 2,
+    pass = (k) => limit((delta + 1.7 - k + w) / (2 * w), 0, 1),
+    all = (k) => 0.1 * pass(k + 5.5) + 0.06 * pass(k - 5.5) + 0.84 * pass(k)
+  return tide != null ? all(tide) : mean([-3, -2, -1, 0, 1, 2, 3].map((n) => all((n * winterWidth) / 7)))
+}
+const fitNames = ['무리', '소신', '적정', '안정']
+// 이름은 정말 붙는 만큼만 붙인다: 안정은 열에 여덟, 적정은 열에 넷, 소신은 열에 한둘, 무리는 거의 없다.
+// 같은 3점이라도 많이 흔들리는 전형일수록 넉넉히 남아야 안정이다. 전형마다 갈리는 점수를 한 번만 찾아 둔다.
+const fitOdds = [0.07, 0.26, 0.57]
+const fitEdges = {}
+const edgesOf = (c, regular = false) =>
+  (fitEdges[regular ? '정시' : c.kind + hasInterview(c)] ??= fitOdds.map((p) => {
+    let d = -30
+    while ((regular ? winterOdds(d) : earlyOdds(c, d)) < p) d += 0.1
+    return d
+  }))
+const fitLevel = (c, delta, regular) => edgesOf(c, regular).filter((d) => delta >= d).length
 // 담임 선생님이 짚는 자리. 점수에 지난 모의고사로 본 수능 최저까지 따져 0 무리부터 3 안정까지 준다.
 function fitAt(s, c, regular = false) {
   const delta = round((regular ? regularScore(s, c) : earlyScore(s, c)) - (regular ? c.cut : c.bar)),
-    exam = s.mock.at(-1),
     level = fitLevel(c, delta, regular)
-  if (regular || c.min === '없음' || !exam || gate(c, exam)) return { delta, level }
-  const { total, max } = floorSum(c, exam)
-  return { delta, level: Math.min(level, total - max > 1 ? 0 : 1) }
+  return { delta, level: regular ? level : Math.min(level, floorCap(floorRoom(c, s.mock.at(-1)))) }
+}
+// 소문으로 이름만 들은 곳은 그 칸의 한가운데쯤이라고 친다.
+function deltaIn(c, level, regular = false) {
+  const e = edgesOf(c, regular)
+  return level > 2 ? e[2] + 3 : level ? (e[level - 1] + e[level]) / 2 : e[0] - 4
+}
+// 이렇게 섞어 내면 몇 곳쯤 붙고, 다 떨어지는 집이 얼마나 되나. 원서 쓰는 화면의 걱정 한 줄이 여기서 나온다.
+// list 는 [학과, 점수 차이, 최저까지 남은 등급]. 올해가 어떤 해인지는 뉴스에 난 만큼만 안다.
+function riskIn(s, list, regular = false) {
+  const news = regular ? 0 : tideNews(s),
+    years = news ? [4.8, 5.4, 6, 6.6, 7.2].map((n) => n * news) : [-3.6, -1.8, 0, 1.8, 3.6]
+  // 면접과 논술은 같은 날이라 한 곳만 갈 수 있다. 붙을 만한 쪽에 간다고 친다.
+  const at = years.map((tide) => {
+    const rows = list.map(([c, delta, room]) => [c, regular ? winterOdds(delta, tide) : earlyOdds(c, delta, tide, quietAt(s, c)) * floorOdds(room)]),
+      best = (ok) => Math.max(0, ...rows.filter(([c]) => ok(c)).map(([, p]) => p)),
+      both = regular ? 0 : Math.min(best(hasInterview), best((c) => c.kind === '논술'))
+    const all = rows.map(([, p]) => p)
+    if (both > 0) all[all.indexOf(both)] = 0
+    return [all.reduce((left, p) => left * (1 - p), 1), sum(all)]
+  })
+  return { none: mean(at.map(([p]) => p)), many: mean(at.map(([, n]) => n)) }
 }
 // 담임 선생님께 맡긴 원서. 아이가 말한 곳은 빼지 않고, 안정 하나, 적정 둘셋, 소신 둘셋으로 채운다. 안정도 남는 점수가 가장 적은 데로 고른다.
 function teacherPicks(s, have = [], wish = null) {
@@ -905,6 +1018,8 @@ function teacherPicks(s, have = [], wish = null) {
     c.cut * 0.16 +
     // 소신도 아무 데나 지르지 않는다. 모자란 점수가 적은 데부터 권한다.
     (level === 1 ? -delta * 0.8 : level === 3 ? delta * 0.5 : 0) +
+    // 작년에 비었던 곳은 올해 몰릴 수 있어서 깔아 두는 한 장으로는 권하지 않는다.
+    (level > 1 && quietAt(s, c) ? 7 : 0) +
     // 면접과 논술은 같은 날에 잡힐 수 있어서 한꺼번에 넣지 않는다.
     (c.kind === '논술' && list.some((id) => colleges[id].kind === '종합') ? 12 : 0)
   const count = (level) => list.filter((id) => all.find((r) => r.c.id === id)?.level === level).length
@@ -914,17 +1029,8 @@ function teacherPicks(s, have = [], wish = null) {
     return !!best
   }
   const room = () => list.length < 6
-  for (const [level, most] of [
-    [3, 1],
-    [2, 2],
-    [1, 2],
-    [2, 3],
-    [1, 3],
-    [3, 2],
-    [2, 6],
-    [3, 6],
-    [1, 6],
-  ])
+  // 해마다 같은 비율로 섞는다. 지원자가 많은 해에 안정을 하나 더 넣을지는 화면의 걱정 한 줄을 보고 집에서 정한다.
+  for (const [level, most] of [[3, 1], [2, 2], [1, 3], [2, 6], [1, 6], [3, 6]])
     while (room() && count(level) < most && take(level));
   // 다 모자란 집이면 그나마 가까운 두 곳만 쓴다.
   while (list.length < 2) {
@@ -947,17 +1053,18 @@ function evaluateOffers(s, regular = false) {
           ? s.flags.audition || 0
           : 0
     const frozen = regular ? s.winterFreeze?.[id] || regularParts(s, c) : null
+    // 면접은 정말 보러 간 아이만 망친다. 명단이 나오기 전에 미리 셈해 볼 때는 보통만큼 봤다고 친다.
+    const slip = !regular && s.flags.finalists?.includes(id) && s.flags.forgone !== id ? talkSlip(s, c) : 0
     const score = regular
         ? mixRegular(frozen, s.flags.winterInterview)
-        : saved != null
-          ? round(saved + bonus)
-          : earlyScore(s, c),
+        : round((saved != null ? saved + bonus : earlyScore(s, c)) - slip),
       pass = regular || gate(c, s.sat)
     const uncertainty =
       (roll(s, '경쟁' + id + (regular ? '정' : '수')) - 0.5) * swayOf(c, regular) +
       // 그해 지원자가 몰리면 여섯 장이 함께 밀린다. 다 붙는 해도 있고, 믿었던 데까지 떨어지는 해도 있다.
-      (roll(s, regular ? '올해 정시' : '올해 수시', year(s) * 12) - 0.5) * (regular ? 6 : 14)
-    const cut = round((regular ? c.cut : c.bar) + uncertainty)
+      (regular ? (roll(s, '올해 정시', year(s) * 12) - 0.5) * winterWidth : tideOf(s))
+    const rush = rushAt(s, c, regular),
+      cut = Math.min(97, round((regular ? c.cut : c.bar) + uncertainty + rush))
     const stageMiss = regular
         ? frozen.type === '단계형' && !frozen.invited
         : hasInterview(c) && s.flags.finalists && !s.flags.finalists.includes(id),
@@ -965,7 +1072,8 @@ function evaluateOffers(s, regular = false) {
       missed = !regular && s.flags.forgone === id,
       gap = round(score - cut),
       qualified = s.credits >= 160 && !excluded && !stageMiss,
-      wait = pass && qualified && !missed && gap < 0 && gap >= -3
+      [room, called] = regular ? [3, 0.8] : waitRoom[c.kind],
+      wait = pass && qualified && !missed && gap < 0 && gap >= -room
     const direct = pass && qualified && !missed && gap >= 0
     return {
       id,
@@ -990,7 +1098,10 @@ function evaluateOffers(s, regular = false) {
                     : '불합격',
       win: direct,
       wait,
-      call: wait && roll(s, '충원' + id + (regular ? '정' : '수')) < 0.8 + gap * 0.22,
+      call: wait && roll(s, '충원' + id + (regular ? '정' : '수')) < called + (gap / room) * (regular ? 0.66 : 0.5),
+      // 왜 이렇게 됐는지 발표 화면에서 말해 줄 것. 몰린 만큼(빠진 만큼은 음수)과 면접에서 깎인 점수
+      rush,
+      slip,
     }
   })
 }
@@ -1198,7 +1309,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     const avg = schoolMean(s, [62, 52, 58, 62, 57], key, k, 10) - (s.turn === 85 ? 5 : 0)
     // 다섯 과목이 같이 흔들리는 날이 있다. 잘 잔 날과 배 아픈 날이다.
     const day = shake(s, '시험날/' + key, 7) + shake(s, '시험/' + key + k, 9) - worn(s) * 0.5
-    const raw = s[skills[k]] * 0.93 + 3 + s.성실 * 0.063 + day
+    const raw = s[skills[k]] * 0.93 + 3 + s.성실 * 0.063 + day - jasaGap(s)
     const task = 50 + s.성실 * 0.27 + s.표현 * 0.21 + s.자율 * 0.13
     const rank = schoolRank(s, raw * 0.65 + Math.min(100, task) * 0.35)
     const place = Math.log((200.5 - rank) / (rank - 0.5)) / 1.7
@@ -1271,23 +1382,23 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     {
       first: 2,
       if: (x) => x.turn === 112,
-      t: '“내신 끝!” 중학교부터 시험을 스무 번 봤다. 나도 같이 끝났는데 축하는 {아이}만 받았다.',
+      t: '“내신 끝!” 고3 1학기 시험까지 끝났다. 중학교 때부터 몇 번을 봤는지 모르겠다. 이제 학교 시험이 없다니 나도 이상하다.',
     },
     // 저녁 시간표가 점수로 돌아온 날
     {
       first: true,
       if: (x, s) => notDown(x) && x.up.diff >= 7 && x.each >= 2 && evenings(s, x.up, paidKinds),
-      t: '{오른}이/가 {오른차}점 올랐다. 학원비를 오른 점수로 나누니 1점에 {점값}만 원이다. 싼지 비싼지 모르겠다.',
+      t: '{오른}이/가 {오른차}점 올랐다. 돈 들인 보람이 있다. 이번 달은 학원비 나가는 게 좀 덜 아깝다.',
     },
     {
       first: true,
       if: (x, s) => x.diff < 3 && x.down.diff <= -7 && !evenings(s, x.down, studyKinds) && taught(s) > 0,
-      t: '{내린}이/가 {내린차}점 떨어졌다. 월요일부터 일요일까지 {내린} 하는 날이 하루도 없었다. 시간표부터 다시 짜야겠다.',
+      t: '{내린}이/가 {내린차}점 떨어졌다. 월요일부터 일요일까지 {내린} 하는 날이 하루도 없었다. 이러니 떨어지지 싶어서 저녁에 시간표를 다시 짰다.',
     },
     {
       first: true,
       if: (x, s) => x.diff < 3 && x.down.diff <= -7 && evenings(s, x.down, ['academy', 'live']),
-      t: '{내린} 학원까지 보냈는데 {내린차}점 떨어졌다. “오르기 직전이에요.” 최 실장은 지난번에도 그 말을 했다.',
+      t: '{내린} 학원까지 보냈는데 {내린차}점 떨어졌다. 최 실장은 조금만 더 기다려 보자고 하는데 지난번에도 똑같은 말을 했다.',
     },
     {
       first: true,
@@ -1310,13 +1421,13 @@ const { sitExam, middleReport, elementaryNote } = (() => {
       first: true,
       face: 'quiet',
       if: (x, s) => s.열정 < 36,
-      t: '“하나도 안 떨렸어. 기대가 없으니까.” 점수보다 그 말이 더 걱정됐다.',
+      t: '어차피 안 될 거라 떨리지도 않더란다. 점수보다 그 말이 더 걱정됐다.',
     },
     // 잘 본 날
     {
       face: 'cheer',
       if: (x) => notDown(x) && x.top.score >= 98,
-      t: '“{최고} {최고점}점!” {아이}이/가 현관에서부터 소리를 질렀다. 오는 내내 말하고 싶어서 혼났단다.',
+      t: '“{최고} {최고점}점!” {아이}이/가 현관에서부터 소리를 질렀다. 오는 내내 얼마나 말하고 싶었을까 싶었다.',
     },
     {
       if: (x) => x.diff >= 4 && x.up.score >= 70,
@@ -1328,7 +1439,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     {
       if: (x, s) => x.diff >= 4 && taught(s) > 0,
-      t: '평균이 {차}점 올랐다. {짝}이/가 “학원 덕인가?” 했다. {아이}이/가 “내 덕인데” 했다.',
+      t: '평균이 {차}점 올랐다. {짝}이/가 학원 덕이냐고 했다가 {아이}한테 한 소리 들었다.',
     },
     {
       if: (x) => x.diff >= 4,
@@ -1336,12 +1447,12 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     {
       if: (x) => x.diff >= 4,
-      t: '“나 시험 잘 봤어!” 박 부장 앞에서 받은 전화라 “네, 검토하겠습니다” 하고 끊었다.',
+      t: '회사에 있는데 {아이}이/가 시험 잘 봤다고 전화했다. 길게는 못 받아 줬지만 하루 종일 기분이 좋았다.',
     },
     {
       if: (x, s) => x.diff >= 2 && s.신뢰 >= 62,
       face: 'cheer',
-      t: '“{나}한테 제일 먼저 말하는 거야.” 전화기 너머에서 {친구}이/가 “두 번째인데” 했다.',
+      t: '시험 끝나자마자 {아이}이/가 전화했다. 잘 본 것 같다고 한다. 목소리만 들어도 알겠다.',
     },
     {
       face: 'home',
@@ -1356,32 +1467,32 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     {
       face: 'giggle',
       if: (x, s) => x.mean >= 80 && s.temper.competitive,
-      t: '“{이웃}은/는 몇 점이래?” 모른다고 했다. “나보다 2점 낮아.” {아이}이/가 벌써 알아 왔다.',
+      t: '{아이}은/는 {이웃}이/가 몇 점인지 벌써 알아 왔다. 자기보다 2점 낮다고 좋아하는데, 그 집에도 말이 들어갈까 봐 걱정이다.',
     },
     {
       first: true,
       face: 'proud',
       if: (x) => !x.high && x.rows.every((r) => r.grade === 'A'),
-      t: '다섯 과목이 다 A다. {짝}한테 사진을 찍어 보냈더니 “이거 우리 애 거 맞아?” 하고 답이 왔다.',
+      t: '다섯 과목이 다 A다. {짝}한테 사진을 찍어 보냈더니 바로 전화가 왔다. 오늘은 외식하기로 했다.',
     },
     {
       if: (x) => x.high && x.diff >= 4,
-      t: '“이번엔 등급 하나 오를걸?” 어른처럼 말하더니 바로 “집에 먹을 거 없어?” 했다.',
+      t: '이번에는 등급이 하나 오를 것 같다고 한다. 나올 때까지는 모르는 거라고 했지만 나도 속으로는 기대했다.',
     },
     {
       first: true,
       face: 'proud',
       if: (x) => notDown(x) && x.high && x.top.band === 1,
-      t: '“{최고}은/는 1등급쯤 나올 거야. ‘쯤’이야.” 나는 ‘쯤’을 빼고 할머니한테 전화했다.',
+      t: '{최고}은/는 1등급이 나올 것 같다고 한다. 아직 확실한 것도 아닌데 할머니한테 먼저 전화했다.',
     },
     {
       if: (x) => x.high && x.top.band === 2,
-      t: '“2등급이면 잘한 거지.” 내가 말했다. {아이}이/가 나를 봤다. “근데 왜 한숨 쉬어?”',
+      t: '2등급이면 잘한 거라고 말은 했다. 그런데 나도 모르게 한숨이 나왔고 {아이}이/가 그걸 들었다.',
     },
     // 떨어진 날
     {
       if: (x) => x.diff <= -4,
-      t: '“{내린} 문제가 이상했어.” 채점해 보니 이상한 문제가 {틀린}개였다.',
+      t: '{내린} 문제가 이상했다고 한다. {틀린}개를 틀렸는데 다 문제 탓은 아닐 것 같다. 그래도 저녁에는 맞장구만 쳐 줬다.',
     },
     {
       if: (x) => x.diff <= -4,
@@ -1393,11 +1504,11 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     {
       if: (x) => x.diff <= -3,
-      t: '{짝}은/는 “다음에 잘하면 되지”, 나는 “왜 떨어졌어?” 했다. {아이}이/가 {짝} 옆에 앉았다.',
+      t: '{짝}은/는 다음에 잘하면 된다고 하는데 나는 왜 떨어졌냐고 먼저 물었다. 나만 나쁜 사람이 됐다.',
     },
     {
       if: (x) => x.diff <= -4,
-      t: '평균이 {차}점 떨어졌다. 괜찮다고는 했는데 솔직히 좀 속상했다. {아이}이/가 다음에는 잘 보겠다고 했다.',
+      t: '평균이 {차}점 떨어졌다. {아이}이/가 다음에는 잘 보겠다고 하는데, 괜찮다고는 했지만 솔직히 좀 속상했다.',
     },
     {
       face: 'uneasy',
@@ -1407,7 +1518,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     {
       face: 'uneasy',
       if: (x, s) => x.diff <= -4 && s.신뢰 >= 56,
-      t: '“{나}만 봐. {다른부모}한테는 내가 말할게.” {내린} {내린점}점이다. {짝}은/는 벌써 알고 있었다.',
+      t: '{내린} {내린점}점이다. {아이}이/가 {다른부모}한테는 자기가 말하겠다고 해서 모른 척해 주기로 했다.',
     },
     {
       first: true,
@@ -1417,11 +1528,11 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     {
       if: (x, s) => x.diff < 0 && month(s) === 4 && !x.opening,
-      t: '새 학년 첫 시험이다. “선생님이 시험에 낸다고 한 데만 봤어.” 다른 데서도 나왔다.',
+      t: '새 학년 첫 시험이다. 선생님이 시험에 낸다고 한 데만 봤는데 다른 데서도 많이 나왔다고 한다.',
     },
     {
       if: (x, s) => x.diff < 0 && month(s) === 7,
-      t: '교실 에어컨이 추워서 집중이 안 됐다고 한다. 4월에는 꽃가루 때문이었다.',
+      t: '교실 에어컨이 추워서 집중이 안 됐다고 한다. 핑계 같기는 한데 다음 시험 때는 겉옷을 챙겨 보내야겠다.',
     },
     {
       if: (x, s) => x.diff < 0 && month(s) === 10,
@@ -1431,7 +1542,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     {
       face: 'uneasy',
       if: steadyDay,
-      t: '“떨어지진 않았네.” 내가 말했다. {아이}이/가 방에 들어가면서 물었다. “그거 칭찬이야?”',
+      t: '떨어지지는 않았다고 했더니 {아이} 얼굴이 별로였다. 고생했다는 말부터 할걸 그랬다.',
     },
     {
       if: (x, s) => steadyDay(x) && taught(s) > 1,
@@ -1443,11 +1554,11 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     {
       if: steadyDay,
-      t: '집에서 채점한 것보다 3점 낮게 나왔다. 축하 치킨은 어제 벌써 다 먹었다.',
+      t: '집에서 채점한 것보다 3점 낮게 나왔다. 어제 잘 봤다고 치킨까지 시켜 먹었는데 좀 김이 샜다.',
     },
     {
       if: (x) => x.diff > -4 && x.diff < 3,
-      t: '“점수 먼저 들을래, 밥 먼저 먹을래?” 밥이라고 했다. 밥을 다 먹을 때까지는 사이가 좋았다.',
+      t: '점수 얘기는 밥부터 먹고 하자고 했다. 막상 듣고 나니 그렇게 걱정할 점수는 아니었다.',
     },
     // 과목마다 있는 일
     {
@@ -1460,7 +1571,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     {
       if: (x) => x.rows[0].score < 80,
-      t: '{짝}이/가 “국어는 우리말인데 왜 틀려?” 했다. {아이}이/가 시험지를 내밀었다. {짝}은/는 2번에서 막혔다.',
+      t: '{짝}이/가 국어는 우리말인데 왜 틀리냐고 했다. 시험지를 직접 풀어 보더니 그다음부터는 말이 없다.',
     },
     {
       if: (x) => x.rows[2].score >= 76 && x.rows[2].score < 99,
@@ -1468,21 +1579,21 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     {
       if: (x) => x.rows[4].score < 88 && x.rows[4].score >= 50,
-      t: '과학에서 {과학틀린}개 틀렸다. “찍은 건 다 맞았는데 푼 게 틀렸어.” 억울할 만하다.',
+      t: '과학에서 {과학틀린}개 틀렸다. 고쳐 쓴 답이 다 틀렸다고 저녁 내내 아까워했다.',
     },
     {
       if: (x) => x.rows[3].score >= 80,
-      t: '사회는 전날 외운 게 다 나왔다. “시험이 하루만 늦었어도 까먹었을걸.” 사흘 뒤에 물으니 정말이었다.',
+      t: '사회는 전날 외운 데서 다 나왔다고 한다. 벼락치기인 걸 아는데 잘 봤다니 뭐라고 할 수도 없다.',
     },
     {
       face: 'home',
       if: (x) => x.low.score < 48,
-      t: '“{최저}은/는 포기한 거 아니야. 쉬는 거야.” 말은 그래도 거의 손을 놓은 것 같다. 방학 때 다시 해 보자고 했다.',
+      t: '“{최저}은/는 포기한 거 아니야. 쉬는 거야.” 말은 그래도 거의 손을 놓은 것 같다. 방학 때 처음부터 다시 봐 줘야 할 것 같다.',
     },
     // 평균 이야기
     {
       if: (x) => x.avg <= 65 && x.mean < 84,
-      t: '“전교 평균이 {전교}점이래. 다 같이 망했어.” {아이}은/는 그게 위로가 된다고 한다. 솔직히 나도 그렇다.',
+      t: '“전교 평균이 {전교}점이래. 다 같이 망했어.” {아이}은/는 그게 위로가 된다고 하는데 솔직히 나도 조금 그렇다.',
     },
     {
       if: (x) => Math.abs(x.mean - x.avg) < 3.5,
@@ -1491,28 +1602,28 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     // 말하는 방식
     {
       if: (x) => x.top.score - x.low.score >= 20,
-      t: '점수가 문자로 왔다. ‘{최고} {최고점}. 나머지는 집에서.’ 나머지가 문제였다.',
+      t: '{최고} {최고점}점이라고 문자가 왔다. 나머지는 집에 와서 말하겠다고 한다. 그 말이 더 불안했다.',
     },
     {
       if: (x) => !x.high,
-      t: '할머니가 몇 등이냐고 물으셨다. 요즘 중학교는 등수가 없다고 했다. “그럼 뭘로 싸우냐?”',
+      t: '할머니가 몇 등이냐고 물으셨다. 요즘 중학교는 등수가 안 나온다고 몇 번을 말해도 또 물으신다.',
     },
     {
       if: (x) => x.high && x.top.band > 1 && x.top.band < 5,
-      t: '“{최고}은/는 {최고급}등급쯤이요.” “{최고급}등이면 잘했네.” 할머니가 좋아하셔서 그냥 그런 걸로 했다.',
+      t: '{최고}은/는 {최고급}등급쯤이라고 했더니 할머니는 {최고급}등인 줄 아신다. 너무 좋아하셔서 아니라고 말씀을 못 드렸다.',
     },
     {
       face: 'sulky',
       if: (x, s) => s.신뢰 < 45,
-      t: '점수를 {짝}한테 전해 들었다. {아이}이/가 나한테는 말하기 싫었나 보다. 그동안 내가 너무 다그쳤나 보다.',
+      t: '점수를 {짝}한테 전해 들었다. {아이}이/가 나한테는 말하기 싫었던 것 같다. 그동안 너무 다그쳤나 싶어 속상했다.',
     },
     {
       if: (x) => x.mean < 50,
-      t: '“알아. 나도 봤어.” {아이}이/가 먼저 말했다. 자기가 더 속상할 것 같아서 그냥 저녁부터 먹자고 했다.',
+      t: '점수를 보고 있는데 {아이}이/가 “알아. 나도 봤어.” 하고 먼저 말했다. 제일 속상한 건 본인일 것 같아서 점수 얘기는 더 안 꺼내고 저녁부터 차렸다.',
     },
     {
       if: (x, s) => has(s, 'academy'),
-      t: '“{부름}, {최저} 점수 보셨죠?” 최 실장이 나보다 먼저 알았다. 아직 못 봤는데 본 척했다.',
+      t: '최 실장이 {최저} 점수를 보고 전화했다. 나는 아직 못 봤는데 본 척했다. 끊고 나서 {아이}한테 바로 물어봤다.',
     },
     {
       face: 'sleepy',
@@ -1525,7 +1636,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     {
       if: (x) => x.high && x.diff <= 0 && x.turn < 108,
-      t: '“나 이제 정시 할 거야.” 시험 끝나고 두 시간 만이다. {친구}은/는 어제 선언했다고 한다.',
+      t: '시험 끝난 지 두 시간 만에 이제 정시만 하겠다고 한다. 속상해서 하는 말이겠거니 하고 밥부터 먹였다.',
     },
     {
       if: (x) => x.high,
@@ -1541,25 +1652,25 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     // 언제 나와도 되는 말
     {
-      t: '2주 동안 집에서 발뒤꿈치를 들고 다녔다. {아이}은/는 내내 이어폰을 끼고 있었다고 한다.',
+      t: '시험 기간 2주 동안 집에서 발뒤꿈치를 들고 다녔다. 알고 보니 {아이}은/는 내내 이어폰을 끼고 있어서 아무 소리도 안 들렸단다.',
     },
     {
-      t: '시험 날 아침에 미역국을 냄비째 숨겼다. 저녁에 {아이}이/가 말했다. “급식이 미역국이었어.”',
-    },
-    {
-      face: 'home',
-      t: '시험 기간에는 그렇게 방 청소가 하고 싶다더니, 시험이 끝나니 5분 만에 그만뒀다.',
+      t: '미역국을 먹으면 시험에서 미끄러진다고 해서 오늘은 안 줬다. 믿는 건 아니지만 괜히 찜찜해서 다른 국을 끓였다.',
     },
     {
       face: 'home',
-      t: '“다음 주부터 진짜 열심히 할 거야.” 시험은 오늘 끝났다.',
+      t: '시험 기간에는 그렇게 방 청소가 하고 싶다더니, 시험이 끝나니 방이 그대로다. 며칠은 그냥 두기로 했다.',
+    },
+    {
+      face: 'home',
+      t: '시험이 오늘 끝났다. 다음 주부터 진짜 열심히 하겠다고 한다. 시험 끝날 때마다 하는 말이다.',
     },
     {
       t: '“마지막에 답을 바꿨는데 원래 게 맞았어.” {아이}은/는 그 얘기를 양치하면서도 했다.',
     },
     {
       if: (x, s) => on(s, 'phone'),
-      t: '{아이}이/가 시험 기간이라고 맡긴 휴대폰으로 내가 고양이 영상을 40분 봤다.',
+      t: '{아이}이/가 시험 기간이라고 휴대폰을 나한테 맡겼다. 말도 안 했는데 먼저 내놓은 건 처음이다.',
     },
     {
       if: (x, s) => month(s) === 12,
@@ -1685,11 +1796,11 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     {
       if: (x, s) => s.temper.social,
-      t: '선생님이 ‘친구가 많고 활발함’이라고 써 주셨다. 수업 시간에도 활발했다는 뜻이다.',
+      t: '선생님이 ‘친구가 많고 활발함’이라고 써 주셨다. 수업 시간에 떠든다는 말을 좋게 쓰신 것 같기도 하다.',
     },
     {
       if: (x, s) => s.자율 < 62,
-      t: '성적표에는 ‘맡은 일을 끝까지 해냄’이라고 적혀 있다. 집에서는 본 적 없는 사람 얘기다.',
+      t: '성적표에는 ‘맡은 일을 끝까지 해냄’이라고 적혀 있다. 집에서는 안 그러는데 학교에서는 잘하나 보다.',
     },
     {
       if: (x, s) => s.temper.reason,
@@ -1701,7 +1812,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     {
       if: (x) => x.low.score < x.low.avg,
-      t: '점수 옆에 전교 평균이 나온다. {최저} {최저점}점, 평균 {최저평균}점. 눈이 자꾸 옆 칸으로 간다.',
+      t: '성적표에는 점수 옆에 전교 평균도 나온다. {최저}은/는 {최저점}점, 평균은 {최저평균}점이다. 안 그러려고 해도 자꾸 비교하게 된다.',
     },
     {
       if: (x) => x.count < 3 && x.rows.some((r) => r.grade === 'C'),
@@ -1709,23 +1820,23 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     {
       if: (x) => x.low.grade === 'E',
-      t: '{최저}이/가 E다. “엑설런트의 E야.” 같이 웃기는 했는데 방학 때는 이 과목부터 어떻게 해 봐야겠다.',
+      t: '{최저}이/가 E다. {아이}은/는 농담으로 넘기는데 나는 걱정이라, 방학 때 이 과목부터 시키려고 한다.',
     },
     {
       if: (x) => x.diff >= 3,
-      t: '평균이 {차}점 올라서 냉장고에 붙였더니 {아이}이/가 뗐다. “이런 거 붙이는 집 우리밖에 없어.”',
+      t: '평균이 {차}점 올라서 냉장고에 붙였더니 {아이}이/가 창피하다고 뗐다. 할머니 오시면 보여 드리려고 했는데.',
     },
     {
       if: (x) => x.diff <= -3,
-      t: '평균이 {차}점 내려갔다. 방학 계획표 얘기를 꺼내자 {아이}이/가 갑자기 설거지를 시작했다.',
+      t: '평균이 {차}점 내려갔다. 방학 계획표 얘기를 꺼내니 {아이}이/가 방으로 들어갔다. 밥이라도 먹이고 다시 얘기해야겠다.',
     },
     {
       if: (x) => x.diff != null && Math.abs(x.diff) < 3,
-      t: '지난 학기 성적표와 나란히 놓으니 날짜만 다르다. {아이}은/는 “한결같지?” 했다.',
+      t: '지난 학기 성적표와 나란히 놓고 봐도 비슷하다. 떨어진 건 아니니까 괜찮다고 했는데 조금 아쉽다.',
     },
     {
       if: (x) => x.mean >= 70,
-      t: '성적표가 나온 날은 반찬이 하나 늘어난다. {아이}이/가 그걸 안다. “다음엔 갈비 걸고 해 볼까?”',
+      t: '성적표 받아 온 날이라 고기를 구웠다. 잘했다고 하니까 {아이}이/가 다음에는 더 잘 보겠다고 했다.',
     },
     {
       t: '선생님께 한마디 쓰는 칸이 있다. 세 줄을 썼다가 지우고 ‘감사합니다’만 남겼다.',
@@ -1733,15 +1844,15 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     // 늘 잘하는 집은 고를 말이 모자라 같은 말이 두 번 나왔다.
     {
       if: (x) => x.count === 4 && x.low.grade === 'B',
-      t: '“{최저}만 B네.” 말하고 나서 아차 했다. {아이}이/가 물었다. “A 네 개는 안 보여?”',
+      t: '{최저}만 B라고 말하고 나서 아차 했다. A가 네 개인데 그 얘기부터 할걸. {아이} 표정이 안 좋았다.',
     },
     {
       if: (x) => x.mean >= 82,
-      t: '{이웃} 엄마가 “이번에 어땠어요?” 하고 물었다. “그냥 그래요.” 연습한 대로 나왔다.',
+      t: '{이웃} 엄마가 이번에 어땠냐고 물었다. 그냥 그렇다고 했다. 잘 봤다고 하면 자랑 같아서 말하기가 어렵다.',
     },
     {
       if: (x) => x.mean >= 68 && !(x.diff <= -3),
-      t: '“이번엔 뭐 사 줄 거야?” 나는 약속한 적이 없다. 그래서 {짝}을/를 봤다. {짝}은/는 천장을 봤다.',
+      t: '이번에는 뭐 사 줄 거냐고 한다. 약속한 적은 없는데 안 사 주기도 그렇다. {짝}이랑/랑 저녁에 얘기해 보기로 했다.',
     },
     {
       t: '저녁을 먹는 동안 아무도 성적표 얘기를 안 꺼냈다. 결국 내가 못 참고 먼저 물어봤다.',
@@ -1760,12 +1871,12 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     {
       first: 2,
       if: (x) => x.clash?.up && !x.clash.work,
-      t: '기말은 올랐는데 성적표는 내려갔다. {앞달}월에 본 중간고사까지 더해서 그렇다. “그건 옛날의 나잖아.” {아이}이/가 억울해했다.',
+      t: '기말은 올랐는데 성적표는 내려갔다. {앞달}월에 본 중간고사까지 더해서 그렇다는데 {아이}은/는 그런 줄 몰랐다고 저녁 내내 억울해했다.',
     },
     {
       first: 2,
       if: (x) => x.clash?.up && !x.clash.work,
-      t: '{짝}이/가 물었다. “기말 올랐다며?” 올랐다. 중간고사가 너무 낮아서 둘을 더하면 지난 학기만 못하다. 셋이 계산기로 두 번 해 봤다.',
+      t: '{짝}이/가 기말은 올랐다더니 왜 이러냐고 한다. 중간고사가 너무 낮아서 둘을 더하면 지난 학기만 못하다고 설명해 줬다.',
     },
     {
       first: 2,
@@ -1775,12 +1886,12 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     {
       first: 2,
       if: (x) => x.clash && !x.clash.up && x.clash.work,
-      t: '시험은 내려갔는데 {과목} 수행평가가 좋아서 지난 학기보다 올랐다. 발표하던 날 {아이} 목소리가 복도까지 들렸다고 한다.',
+      t: '시험은 내려갔는데 {과목} 수행평가가 좋아서 지난 학기보다 올랐다. 집에서 며칠이나 발표 연습을 하더니 그게 점수로 나왔다.',
     },
     {
       first: 2,
       if: (x) => x.clash && !x.clash.up && !x.clash.work,
-      t: '기말은 떨어졌는데 성적표는 올랐다. {앞달}월 중간고사를 잘 봐 둔 덕이다. “역시 그때의 나.” {아이}이/가 자기를 칭찬했다.',
+      t: '기말은 떨어졌는데 성적표는 올랐다. {앞달}월 중간고사를 잘 봐 둔 덕이다. 그때 고생한 게 이렇게 돌아오니 다행이다.',
     },
   ]
   // 중1 1학기는 시험이 없는 학기라 성적표도 없다. 시험 두 번과 수행평가를 6대 4로 더한다.
@@ -1921,11 +2032,11 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     {
       if: (s) => !s.temper.detail,
-      t: '상상력이 풍부함. 수학 시험지 풀이 칸에 용이 살고 있음.',
+      t: '상상력이 풍부하고 그림을 잘 그림. 수학 시험지에도 그림을 그려 놓을 때가 있음.',
     },
     {
       if: (s) => s.temper.reason,
-      t: '왜 그런지 묻는 태도가 훌륭함. 청소 당번이 왜 자기인지도 12분 동안 물었음.',
+      t: '궁금한 것을 그냥 넘기지 않고 묻는 태도가 훌륭함. 질문이 길어져 수업이 늦게 끝나는 날이 있음.',
     },
     {
       if: (s) => !s.temper.reason,
@@ -1945,7 +2056,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     {
       if: (s) => !s.temper.competitive,
-      t: '친구에게 양보를 잘함. 달리기에서도 양보함.',
+      t: '친구에게 양보를 잘함. 하고 싶은 일이 있을 때는 자기 생각을 조금 더 말해도 좋겠음.',
     },
     {
       if: (s) => s.temper.sensitive,
@@ -1958,7 +2069,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     {
       weight: 2,
       if: (s) => lessonsOf(s) >= 4,
-      t: '학원 숙제를 매우 성실히 함. 그 숙제를 제 국어 시간에 함.',
+      t: '학원 숙제를 매우 성실히 함. 다만 수업 시간에 그 숙제를 할 때가 있어 지도가 필요함.',
     },
     {
       weight: 2,
@@ -1983,11 +2094,11 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     {
       weight: 2,
       if: (s) => s.신뢰 >= 74,
-      t: '집에서 있었던 일을 발표 시간에 즐겨 말함. ‘{나} 방귀 사건’은 우리 반이 모두 앎.',
+      t: '집에서 있었던 일을 발표 시간에 즐겨 말함. 이야기를 재미있게 해서 친구들이 좋아함.',
     },
     {
       if: (s) => s.국어 > normOf(s) + 4,
-      t: '낱말을 많이 알고 바르게 씀. 급식 국을 두고 ‘밍밍하기 짝이 없다’고 말해 조리사님이 다녀가심.',
+      t: '낱말을 많이 알고 바르게 씀. 책을 많이 읽는 것이 글에서 느껴짐. 글씨는 조금 더 천천히 쓰면 좋겠음.',
     },
     {
       if: (s) => s.성실 >= 58,

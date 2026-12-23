@@ -535,9 +535,9 @@ button.mini-check.on {
   display: block;
   font-size: 13px;
 }
-/* 단톡방 소문 */
+/* 단톡방 소문. 낮은 휴대폰에서도 두 단추가 한 화면에 들어온다 */
 .mini-room {
-  height: 380px;
+  height: clamp(280px, calc(100vh - 318px), 380px);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 12px;
@@ -1623,8 +1623,9 @@ button.mini-bit.kept {
 @media (max-width: 810px) {
   #book[data-mood='mini']:not([data-view='race']) .frame {
     width: calc(100% + var(--edge) * 2);
+    height: clamp(56.25vw, calc(100vh - 585px), 70vw);
     height: clamp(56.25vw, calc(100svh - 585px), 70vw);
-    max-height: none;
+    max-height: var(--sheet, none);
     margin-inline: calc(var(--edge) * -1);
     aspect-ratio: auto;
     border-inline: 0;

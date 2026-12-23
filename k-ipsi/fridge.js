@@ -79,7 +79,7 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNot
   }
   // 배치표가 붙기 전 한 달은 급식표가 그 자리에 있다.
   const lunch = (s) =>
-    `<span class="fr-head"><i>${month(s)}월 급식표</i></span><span class="fr-lunch">${tell(s, s.turn % 2 ? '수요일 가지볶음에 엑스가 쳐져 있다. 그날은 밥만 먹고 온다고 한다.' : '금요일 돈가스에 동그라미가 세 개 쳐져 있다. {아이}이/가 그렸다.')}</span>`
+    `<span class="fr-head"><i>${month(s)}월 급식표</i></span><span class="fr-lunch">${tell(s, s.turn % 2 ? '수요일 가지볶음에 엑스가 쳐져 있다. 그날은 밥만 먹고 올 게 뻔하다.' : '금요일 돈가스에 동그라미가 세 개 쳐져 있다. {아이}이/가 그렸다.')}</span>`
   const chart = (s, pace) => {
     if (!pinned(s)) return lunch(s)
     const look = ladder(s, pace)
@@ -206,7 +206,7 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNot
                 ? '여기보다는 위예요'
                 : i > look.now || !look.clear
                   ? '아직 갈 수 있어요'
-                  : '삐끗하면 여기예요'
+                  : '성적이 떨어지면 여기예요'
         const mine = i === look.wish
         return (
           `<li class="fr-row" data-state="${c.state}"${here || c.won ? ' data-now' : ''}><span class="fr-lamp"></span>` +

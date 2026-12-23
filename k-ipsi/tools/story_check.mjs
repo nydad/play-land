@@ -24,6 +24,8 @@ const known = {
   'stories-e.js': 'storiesE',
   'stories-f.js': 'storiesF',
   'stories-z.js': 'storiesZ',
+  'stories-g.js': 'storiesG',
+  'stories-m.js': 'storiesM',
   'once.js': 'storiesOnce',
   'fund.js': 'storiesFund',
   'crises.js': 'crises',
@@ -32,7 +34,7 @@ const known = {
   'slides.js': 'slides',
   // 이어지는 일과 그 뒤의 줄. 한 상자(affairStories, afterBook)에 여러 파일이 나눠 담는다.
   ...Object.fromEntries(['a', 'b', 'c', 'd'].map((k) => [`affairs-${k}.js`, 'affairStories'])),
-  ...Object.fromEntries(['a', 'b', 'c'].map((k) => [`after-${k}.js`, 'afterBook'])),
+  ...Object.fromEntries(['a', 'b', 'c', 'd'].map((k) => [`after-${k}.js`, 'afterBook'])),
 }
 // 흐르는 한 줄을 모아 둔 파일
 const isLines = (f) => f.startsWith('feed') || f.startsWith('after') || f === 'slides.js'
@@ -61,7 +63,7 @@ const keyText = {
 const keys = Object.fromEntries(Object.entries(keyText).map(([k, v]) => [k, new Set(v.split(' '))]))
 const emotes = new Set(['!', '?', '...', 'zzz', '♪', '♥', '땀', '욱', '반짝', '돈'])
 const feedActs = new Set(
-  'academy tutor live study online self hobby family rest school ride-me ride-partner ride-bus partner me money friend sleep morning weekend exam vacation weather grandma neighbor town mood hush away spell grew'.split(
+  'academy tutor live study online self hobby family rest school ride-me ride-partner ride-bus partner me money friend sleep morning weekend exam vacation weather grandma neighbor town high mood hush away spell grew'.split(
     ' ',
   ),
 )
@@ -180,6 +182,12 @@ function livedState(turn, i, { seen, flags }) {
   // met 은 앞에 키운 아이가 겪은 일의 목록이라 따로 둔다.
   // 이사와 전학은 언제였는지를 적는 이름표라 참이 아니라 달로 넣는다.
   flags.forEach((name, k) => name !== 'met' && coin(k + 50) && (s.flags[name] = /^(moved|movedFar|newSchool)$/.test(name) ? turn - 1 - (i % 6) : true))
+  // 자사고에 간 집과 거기서 전학한 집, 집에서 학교까지의 거리도 섞는다.
+  if (turn >= 84 && turn < 120) {
+    if (i % 4 === 1) s.school = '별마루고'
+    s.commute = i % 4 === 1 ? 48 : [12, 28, 48][i % 3]
+    if (typeof s.flags.leftJasa === 'boolean') s.flags.leftJasa = turn - 2
+  }
   if (turn >= 116 && i % 3 === 1) s.registered = 0
   if (turn >= 120) {
     s.repeatMode = i % 4
@@ -195,6 +203,7 @@ function livedState(turn, i, { seen, flags }) {
 // 역할과 방향 카드의 이름은 course.js 에 적힌 그대로 읽는다.
 const cardTable = (name) => new RegExp(`\\nconst ${name} = \\{[\\s\\S]*?\\n\\}\\n`).exec(readFileSync(join(root, 'course.js'), 'utf8'))?.[0] || `const ${name} = {}\n`
 const prelude = `${cardTable('meRoles')}${cardTable('childDirs')}
+const jasaSchool = '별마루고'
 const finished = (s) => year(s) >= 9 && !!s.sat, awayNow = () => false, numb = (s) => (s.streak.numb || 0) >= 12, weekNo = (s) => s.turn * 4 + s.week
 const skills = ['국어','수학','영어','사회','과학','표현']
 const grades = ${JSON.stringify(grades)}
@@ -757,7 +766,8 @@ if (files.includes('slides.js')) {
           if (i % 3 === 2 && e.dir) s.dir = e.dir[i % e.dir.length]
           if (kind === 'apart') s.flags.separate = 999
           try {
-            texts.set(node(s), 1)
+            // 처음 하는 말, 두 번째 말의 묶음으로 내놓기도 한다.
+            for (const text of [node(s)].flat()) texts.set(text, 1)
           } catch (err) {
             if (err.name === 'ReferenceError') warns.push(`${w}: 엔진 없이는 못 읽는다 — ${err.message}. tests/words.mjs 가 읽는다`)
             else errors.push(`${w}: 글 함수 오류 — ${err.message}`)
@@ -796,7 +806,7 @@ if (files.includes('slides.js')) {
   if (!get("typeof clingLines !== 'undefined' && typeof clingWhy !== 'undefined'")) blanks.push('slides.js clingLines, clingWhy: 없다')
   else {
     enough('slides.js clingLines', get('clingLines'), 4).forEach((r, i) => checkLine(`slides.js clingLines ${i + 1}`, r))
-    checkWhy('slides.js clingWhy', get('clingWhy'))
+    for (const text of [get('clingWhy')].flat()) checkWhy('slides.js clingWhy', text)
   }
   console.log(`\nslides.js 내리막 ${Object.keys(slides).length}가지, 줄 ${n}개`)
 }

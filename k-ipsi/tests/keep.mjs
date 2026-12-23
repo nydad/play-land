@@ -93,21 +93,43 @@ try {
 
   // 3. 짝에게 맡긴 채 새로고침해도 짝이 본다. 내가 보겠다고 한 일은 나에게 온다.
   const lent = await page.evaluate(() =>
-    Object.keys(handedBook).find((id) => storyOf(id)?.pick && !storyOf(id).if),
+    Object.keys(handedBook).find((id) => handedBook[id].pick != null && storyOf(id)?.pick && !storyOf(id).if),
   )
   await page.evaluate(() => put(handKey, true))
   await settle(page, 52, `s.queue = [{ kind: 'story', id: '${lent}', week: 0 }]`)
   await page.reload()
   await goOn(page)
   check('맡긴 채 이어 하면 짝이 본다', await until(page, () => document.querySelector('.fl-pass')), lent)
-  await page.getByRole('button', { name: '내가 할게' }).click()
-  check('내가 할게를 누르면 바로 열린다', await until(page, () => view === 'story'))
+  await page.getByRole('button', { name: '내가 정하기' }).click()
+  check('내가 정하기를 누르면 바로 열린다', await until(page, () => view === 'story'))
   await page.reload()
   await goOn(page)
   check(
-    '내가 보겠다고 한 일은 새로고침해도 짝에게 도로 가지 않는다',
+    '내가 정하겠다고 한 일은 새로고침해도 저절로 지나가지 않는다',
     await until(page, () => view === 'story'),
   )
+  // 4. 한 주에 줄이 둘일 때 첫 줄만 읽고 닫아도 둘째 줄부터 다시 나온다.
+  await page.evaluate(() => put(handKey, false))
+  await settle(page, 52, 's.week = 1; put("kipsi-tap", true)')
+  await page.reload()
+  await page.evaluate(() => {
+    const real = weekTick
+    weekTick = (z) => {
+      const beat = real(z)
+      beat.lines = [{ text: '첫째 줄이다.', place: 'living' }, { text: '둘째 줄이다.', place: 'living' }]
+      return beat
+    }
+  })
+  await goOn(page)
+  const reads = (text) => until(page, (text) => document.querySelector('.fl-lines .now')?.innerText.replace(/\s/g, '').includes(text.replace(/\s/g, '')), text)
+  check('첫째 줄이 나온다', await reads('첫째 줄이다.'))
+  await page.keyboard.press('ArrowRight')
+  await page.waitForTimeout(400)
+  await page.keyboard.press('ArrowRight')
+  check('누르면 둘째 줄이 나온다', await reads('둘째 줄이다.'))
+  await page.reload()
+  await goOn(page)
+  check('둘째 줄을 읽다가 새로고침해도 그 줄부터 나온다', await reads('둘째 줄이다.'))
   check('오류가 없다', !w.faults.size)
   w.faults.print()
 } finally {

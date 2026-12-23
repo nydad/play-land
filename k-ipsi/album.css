@@ -105,7 +105,10 @@
 .photo .us .mug {
   position: absolute;
   bottom: -1px;
+  /* 앞의 값은 칸을 재지 못하는 iOS 15 가 쓴다. */
+  width: 44px !important;
   width: 74cqh !important;
+  height: 44px !important;
   height: 74cqh !important;
   background-color: transparent !important;
   filter: drop-shadow(0 0 1px #fff7e2);
@@ -1301,6 +1304,7 @@ dialog:has(.bookWide, .slotCard, .jumpCard, .snap) {
 dialog:has(.bookWide) {
   width: min(1080px, calc(100% - 22px));
   max-height: calc(92vh / var(--zoom, 1));
+  max-height: calc(92svh / var(--zoom, 1));
 }
 .bookPages {
   display: flex;

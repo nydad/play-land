@@ -41,11 +41,39 @@ function otherName(s, pool, key) {
 }
 // 전학을 가면 단짝이 새로 생긴다. 옛 동네 단짝의 이야기를 할 때만 {옛친구}라고 적는다.
 const oldBuddy = (s) => otherName(s, friendNames[s.family.girl ? 1 : 0], 'buddy'),
-  buddyAt = (s, turn) =>
-    s.flags?.newSchool == null || turn < s.flags.newSchool
-      ? oldBuddy(s)
-      : otherName(s, friendNames[s.family.girl ? 1 : 0].filter((n) => n !== oldBuddy(s)), 'buddy/' + s.flags.newSchool)
+  // 전학을 가거나(newSchool) 절교한 채로 끝나면(parted) 그 뒤의 단짝은 새로 사귄 아이다.
+  buddyAt = (s, turn) => {
+    const gone = [oldBuddy(s)]
+    for (const when of [s.flags?.newSchool, s.flags?.parted].filter((t) => t != null && t <= turn).sort((a, b) => a - b))
+      gone.push(otherName(s, friendNames[s.family.girl ? 1 : 0].filter((n) => !gone.includes(n)), 'buddy/' + when))
+    return gone.at(-1)
+  }
 const buddyName = (s) => buddyAt(s, s.turn)
+// 큰일마다 나오는 다른 아이 둘. 일이 바뀌면 이름도 바뀐다.
+const castNames = [
+  ['지호', '현준', '승민', '태윤', '재민', '윤호', '성빈', '건우', '정후'],
+  ['예나', '지유', '수아', '민서', '가은', '유진', '서영', '다은', '혜원'],
+]
+const castName = (s, n) => {
+  // 우리 아이와 첫 글자가 같으면(지우와 지유) 글에서 누가 누구인지 헷갈린다.
+  let names = castNames[s.family.girl ? 1 : 0].filter((x) => x[0] !== s.name[0])
+  const now = affairNow(s),
+    began = (id) => s.seen?.[affairs[id]?.open] ?? Infinity
+  // 앞의 큰일 둘에서 나온 아이는 뺀다. 신고한 아이가 다음 해에 스터디를 같이 하자고 하면 말이 안 된다.
+  const before = Object.keys(s.affairs || {})
+    .filter((id) => id !== now && began(id) < began(now))
+    .sort((a, b) => began(a) - began(b))
+    .slice(-2)
+  for (const id of before) {
+    const pair = castPair(s, id, names)
+    names = names.filter((x) => !pair.includes(x))
+  }
+  return castPair(s, now, names)[n]
+}
+const castPair = (s, id, names) => {
+  const from = Math.floor(randomAt(s.seed, 'cast/' + id) * names.length)
+  return [0, 1].map((k) => names[(from + k) % names.length])
+}
 const crushName = (s) => otherName(s, crushNames[s.family.girl ? 1 : 0], 'crush')
 // 이웃도 이사를 가면 바뀐다. 카레 사진을 보고 따라 이사 온 집만 옛 이웃 그대로다.
 const neighborName = (s) => {
@@ -69,12 +97,29 @@ const nameTags = {
   // 우리 집 냉장고를 처음 연 날의 단짝. 그 뒤로 전학을 가도 이 아이 이야기는 이 아이 이야기다.
   단짝: (s) => calledName(buddyAt(s, s.seen?.['f-fridge'] ?? s.turn)),
   옛친구: (s) => calledName(oldBuddy(s)),
+  // 절교한 채로 멀어진 단짝. 그 일이 끝난 뒤의 글에서만 쓴다.
+  멀어진친구: (s) => calledName(buddyAt(s, (s.flags?.parted ?? s.turn + 1) - 1)),
+  // 지금 벌어진 큰일에서 부딪히는 아이와, 그 사이에 낀 아이
+  상대: (s) => calledName(castName(s, 0)),
+  셋째: (s) => calledName(castName(s, 1)),
   그애: (s) => calledName(crushName(s)),
   그애이름: (s) => crushName(s),
   이웃: (s) => calledName(neighborName(s)),
   이웃이름: (s) => neighborName(s),
   동네: (s) => townShort(s.area),
   학교: (s) => s.school || '고등학교',
+  // 중학교 때 냉장고에 적어 붙인 고등학교. 영재학교 발표를 기다리는 동안에는 과학고가 아니라 그 학교다(highs.js 의 aimNote 와 같다).
+  목표학교: (s) => {
+    const kind = s.high?.aim,
+      gift = s.high?.sent?.gift
+    return kind ? highName(s, kind === 'sci' && gift && gift.in == null ? 'gift' : kind) : '가고 싶은 고등학교'
+  },
+  // 일반고로 옮긴 집의 전에 다니던 고등학교
+  옛학교: (s) => {
+    const kind = s.high?.left?.[1] ?? (s.flags?.leftJasa != null ? 'jasa' : ''),
+      sent = s.high?.sent
+    return kind ? highName(s, kind === 'sci' && sent?.gift?.in ? 'gift' : kind === 'work' && !sent?.work?.in && sent?.job?.in ? 'job' : kind) : '전에 다니던 학교'
+  },
   // 고1 봄에 아이가 책상 앞에 붙인 대학과, 그 옆에 붙인 조금 가까운 대학
   목표: (s) => colleges[goalOf(s)].title,
   가까운목표: (s) => colleges[nearGoal(s)].title,

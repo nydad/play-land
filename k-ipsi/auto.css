@@ -2,6 +2,12 @@
 html.au {
   --au: 54px;
 }
+/* 넓은 화면에서는 바닥에 붙이지 않고 조금 띄운다. 바닥에 붙이면 아래가 잘린 것처럼 보인다. */
+@media (min-width: 811px) {
+  html.au {
+    --au: 64px;
+  }
+}
 #auto,
 #auto-hand,
 #auto-tag {
@@ -142,6 +148,21 @@ html.au[data-au='play'] .ad-foot {
     left: max(12px, 50% - 604px * var(--zoom, 1));
     width: 500px;
     transform: none;
+  }
+}
+/* 흐르는 화면과 이야기에서는 왼쪽 칸만 띠에 덮인다. 오른쪽 가족 판까지 밀어 올리면 화면이 넘쳐서 스크롤이 생긴다. */
+@media (min-width: 1100px) and (min-height: 660px) {
+  html.au[data-au='play'] main:is([data-view='flow'], [data-view='story']) {
+    padding-bottom: 10px;
+  }
+}
+@media (min-width: 811px) {
+  html.au[data-au='play'] #auto {
+    bottom: 8px;
+    min-height: 0;
+    padding: 3px 5px 4px 6px;
+    border-bottom: 3px solid #17162d;
+    border-radius: 12px;
   }
 }
 /* 계절 화면의 오른쪽에는 저녁 칸과 단추가 바닥까지 있다. 좁은 창에서도 띠를 왼쪽 칸에 놓는다. */
@@ -338,7 +359,7 @@ html.au .fl-picks {
   display: none;
 }
 /* 낮은 노트북의 흐르는 화면은 바닥까지 배치표가 있다. 띠를 접고 그림 구석의 버튼으로 켜져 있는 것을 알린다. */
-@media (min-width: 811px) and (max-height: 779px) {
+@media (min-width: 811px) and (max-height: 779px), (orientation: landscape) and (min-width: 600px) and (max-height: 430px) {
   html.au:has(#book[data-view='flow']) #auto {
     display: none;
   }

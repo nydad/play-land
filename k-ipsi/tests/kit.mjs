@@ -39,11 +39,17 @@ export function ledger() {
   }
 }
 // 규칙 시험의 틀. 하나가 틀려도 나머지를 끝까지 본다.
+// --part 2/3 이면 시험을 셋으로 나눠 그 둘째 몫만 본다. --only 큰일 이면 이름에 ‘큰일’이 든 것만 본다.
+const optionOf = (name) => process.argv.find((a, i) => process.argv[i - 1] === name) || ''
 export function suite(name) {
-  let passed = 0
-  const failed = []
+  let passed = 0,
+    count = 0
+  const failed = [],
+    [part, parts] = (optionOf('--part') || '1/1').split('/').map(Number),
+    only = optionOf('--only')
   return {
     test(title, work) {
+      if (only ? !title.includes(only) : count++ % parts !== part - 1) return
       try {
         work()
         passed++

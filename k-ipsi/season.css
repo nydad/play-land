@@ -106,6 +106,26 @@
     max-height: min(56vh, 430px);
   }
 }
+/* 옆으로 돌린 휴대폰에서는 그림이 좁아 말풍선의 끝줄이 잘린다. */
+@media (min-width: 811px) and (max-height: 430px) {
+  #book[data-view='season'][data-sn='report'] .frame {
+    aspect-ratio: auto;
+    height: 200px;
+  }
+  #book[data-view='season'][data-sn] .sn-bubble {
+    left: 32%;
+    top: 40px;
+    max-width: calc(68% - 8px);
+    padding: 4px 9px 6px;
+  }
+  #book[data-view='season'][data-sn] .sn-bubble small {
+    display: none;
+  }
+  #book[data-view='season'][data-sn] .sn-bubble p {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+}
 /* 카드를 고르기 시작하면 말 상자 자리에 석 달 뒤가 놓인다. */
 #book[data-view='season']:is([data-sn='pick'], [data-sn='react']) #caption {
   display: none;
@@ -120,14 +140,6 @@
 .sn h2 {
   font-size: 15px;
 }
-.sn-top {
-  display: grid;
-  gap: 10px;
-}
-.sn-ask {
-  font-size: 22px;
-  line-height: 1.4;
-}
 .sn-hello {
   display: none;
   align-items: center;
@@ -138,89 +150,7 @@
 #book[data-sn='hello'] .sn-hello {
   display: flex;
 }
-#book[data-sn='hello'] .sn-seats {
-  display: none;
-}
 
-/* 아이 차례, 내 차례. 얼굴 두 개가 점선으로 이어진다. */
-.sn-seats {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.sn-seats:before {
-  content: '';
-  position: absolute;
-  left: 30px;
-  right: 50%;
-  top: 26px;
-  border-top: 3px dashed #c9a47e;
-}
-.sn-seat {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  min-height: 54px;
-  padding: 2px 6px 2px 2px;
-  text-align: left;
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
-.sn-seat:hover:enabled {
-  background: none;
-}
-.sn-seat > :first-child {
-  flex: none;
-  box-sizing: content-box;
-  background-color: #ead3ad;
-  border: 3px solid #a98a6a;
-  border-radius: 50%;
-  filter: saturate(0.55);
-}
-.sn-seat[data-full='1'] > :first-child {
-  border-color: var(--ink);
-  filter: none;
-}
-.sn-seat[aria-pressed='true'] > :first-child {
-  background-color: #ffe3ad;
-  border-color: var(--ink);
-  box-shadow: 0 0 0 4px var(--sun);
-  filter: none;
-}
-.sn-seat span:last-child {
-  display: grid;
-  min-width: 0;
-  padding: 0 6px 0 2px;
-  background: var(--paper);
-}
-.sn-seat small {
-  margin: 0;
-  line-height: 1.35;
-}
-.sn-seat b {
-  font-size: 16px;
-  line-height: 1.35;
-}
-.sn-seat[data-full=''] b {
-  font-weight: 400;
-  color: #7d6863;
-}
-
-/* 손에 든 카드 */
-.sn-hand {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
-  margin: 0 -4px;
-  padding: 20px 4px 10px;
-}
-.sn-hand[data-n='4'] {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
 
 .sn-card {
   position: relative;
@@ -524,7 +454,7 @@
 .sn-peek ~ .sn-was {
   top: 21px;
 }
-.sn-hand .sn-card {
+.sn-hand[data-deal] .sn-card {
   animation: sn-deal 0.32s cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
   animation-delay: calc(var(--i) * 55ms);
 }
@@ -532,114 +462,6 @@
   from {
     opacity: 0;
     transform: translate(40px, 26px) rotate(5deg);
-  }
-}
-#book[data-sn='hello'] .sn-line span {
-  display: none;
-}
-.sn-line {
-  min-height: 25px;
-  margin: 0;
-  font-size: 15px;
-  line-height: 25px;
-  text-align: center;
-  color: #6d5247;
-}
-/* 종이가 좁으면 카드는 옆으로 넘긴다. */
-@container sn (max-width: 560px) {
-  .sn-hand,
-  .sn-hand[data-n='4'] {
-    display: flex;
-    gap: 9px;
-    margin: 0 -14px;
-    padding: 18px 14px 8px;
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
-    scrollbar-width: none;
-  }
-  .sn-hand::-webkit-scrollbar {
-    display: none;
-  }
-  /* 세 장이 한눈에 들어오고 넷째 장이 조금 보여, 옆으로 더 있는 줄 안다. */
-  .sn-card {
-    flex: 0 0 clamp(98px, 31cqw, 158px);
-    gap: 3px;
-    padding: 0 5px 8px;
-    scroll-snap-align: center;
-  }
-  .sn-card .sn-pic {
-    margin-inline: -5px;
-  }
-  .sn-card .sn-aid {
-    margin-inline: -5px;
-    font-size: 12px;
-  }
-  .sn-card b {
-    min-height: 2.6em;
-    font-size: 14px;
-    line-height: 1.3;
-    letter-spacing: -0.4px;
-    word-break: keep-all;
-  }
-  /* 글이 화살표 밑까지 돌아 들어가야 두 줄에 끝난다. */
-  .sn-card :is(.sn-get, .sn-lose) {
-    display: block;
-    font-size: 12px;
-    line-height: 1.35;
-    letter-spacing: -0.5px;
-    word-break: keep-all;
-  }
-  .sn-card :is(.sn-get, .sn-lose) i {
-    margin-right: 2px;
-  }
-  /* 옆으로 넘기는 줄은 위로 나온 것을 자른다. 덜 들어 올리고 얼굴도 낮춰 붙인다. */
-  .sn-card[aria-pressed='true'],
-  .sn-card[aria-pressed='true']:hover:enabled {
-    transform: translateY(-5px);
-  }
-  .sn-peek {
-    top: -12px;
-  }
-  /* 맨 앞 카드에서는 아이 말이 화면 왼쪽 밖으로 잘린다. */
-  .sn-card:first-child .sn-peek {
-    right: -14px;
-  }
-  .sn-card:first-child .sn-peek em {
-    margin-right: -14px;
-    padding-right: 14px;
-  }
-  .sn-peek ~ .sn-was {
-    top: 23px;
-  }
-  /* 좁은 카드에서 두 줄이 되면 제목을 덮는다. */
-  .sn-was {
-    padding: 0 5px;
-    font-size: 11px;
-    letter-spacing: -0.3px;
-    white-space: nowrap;
-  }
-  .sn-card .sn-pic,
-  .sn-hand[data-n='4'] .sn-pic {
-    aspect-ratio: 2/1;
-  }
-}
-
-/* 넓은 화면에서는 두 번 고르는 동안 아래 저녁 칸이 들썩이지 않게 높이를 맞춘다. */
-@media (min-width: 811px) {
-  .sn-hand {
-    min-height: 268px;
-  }
-  .sn-hand[data-n='4'] .sn-pic {
-    flex: 1;
-    aspect-ratio: auto;
-  }
-  .sn-hand[data-n='4'] b {
-    min-height: 0;
-  }
-  @container sn (max-width: 560px) {
-    .sn-hand {
-      min-height: 220px;
-    }
   }
 }
 
@@ -662,19 +484,14 @@
   font: 400 14px/1.4 Gal, monospace;
   color: var(--brown);
 }
-/* 줄은 낮게 두고 누르는 자리만 위아래로 넓힌다. */
+/* 손가락으로 누르는 단추라 44px 이다. 줄이 높아지지 않게 위아래로 조금 넘치게 둔다. */
 .sn-back {
   position: relative;
-  min-height: 36px;
-  margin-block: -6px 2px;
+  min-height: 44px;
+  margin-block: -10px -2px;
   padding: 2px 10px;
   font-size: 13px;
   box-shadow: 0 2px 0 #624656;
-}
-.sn-back:before {
-  content: '';
-  position: absolute;
-  inset: -7px -4px;
 }
 .sn-back[hidden] {
   display: none;
@@ -904,7 +721,7 @@ button.sn-day[data-kind='free']:hover:enabled {
 }
 
 /* 저녁 하나 고치기 */
-.sn-open :is(.sn-hand, .sn-line, .sn-jobs) {
+.sn-open :is(.sn-row, .sn-jobs) {
   display: none;
 }
 .sn-tray {
@@ -1598,6 +1415,13 @@ button.sn-day[data-kind='free']:hover:enabled {
   font-weight: 400;
   color: #dccfe2;
 }
+.sn-nums u {
+  text-decoration: none;
+}
+.sn-later:is([data-fit='close'], [data-fit='arrow']) .sn-cells .sn-nums u,
+.sn-later[data-fit='arrow'] .sn-cells .sn-nums {
+  display: none;
+}
 /* 움직인 만큼. 나빠진 쪽은 속을 채우고 좋아진 쪽은 테두리만 둘러 색을 몰라도 갈린다. */
 .sn-delta {
   display: inline-block;
@@ -1786,6 +1610,10 @@ button.sn-day[data-kind='free']:hover:enabled {
   }
 }
 @container snslim (max-width: 340px) {
+  /* 눈금이 짧아 ‘탈 나요’가 옆 숫자까지 밀려 나온다. 붉은 빗금만 남긴다. */
+  .sn-slim .sn-zone {
+    font-size: 0;
+  }
   .sn-slim .sn-cells .sn-nums {
     display: none;
   }
@@ -2253,18 +2081,26 @@ button.sn-day[data-kind='free']:hover:enabled {
 #under .sn-go .sn-main small {
   color: #5f4326;
 }
-/* 확인 단추. 아랫줄에 다음에 할 일을 적는다. */
+/* 두 줄짜리 큰 단추. 아랫줄에 다음에 할 일이나 지난번과 같다는 말, 이대로 가면 날 탈을 적는다. */
 .sn-ok,
-#under .sn-ok {
+#under .sn-ok,
+.sn-main:has(> small),
+#under .sn-main:has(> small) {
   padding: 4px 4px 7px;
   line-height: 1.25;
 }
-.sn-ok small,
-#under .sn-ok small {
+.sn-main > small,
+#under .sn-main > small {
   display: block;
   margin: 1px 0 0;
   font: 400 12px/1.3 Gal, monospace;
   color: #6d4a2a;
+}
+
+.sn-main > small[data-bad='1'],
+#under .sn-main > small[data-bad='1'] {
+  font-weight: 700;
+  color: #a5342c;
 }
 
 /* 낮은 화면에서는 그림을 조금 내주고 종이를 넓혀 한 화면에 다 넣는다. */
@@ -2384,6 +2220,12 @@ button.sn-day[data-kind='free']:hover:enabled {
 /* 챙길 일이 둘인데 학원비 이야기까지 있으면 그것으로 넉넉하다. 지난 이야기 한 줄은 뺀다. 지킨 약속은 남긴다. */
 .sn-past:has(.sn-spell + .sn-spell):has(.sn-worth) .sn-word:not(.sn-told) {
   display: none;
+}
+/* 노트북 높이에서 챙길 일이 둘이고 목표 고등학교 띠까지 있으면, 이 한 줄 때문에 단추가 화면 밖으로 밀린다. */
+@media (min-width: 811px) and (max-height: 830px) {
+  .sn-past:has(.sn-spell + .sn-spell):has(.sn-goal) .sn-word:not(.sn-told) {
+    display: none;
+  }
 }
 /* 휴대폰에서는 한 화면 반 안에 끝낸다. */
 @media (max-width: 810px) {
@@ -2621,6 +2463,7 @@ dialog:has(.sn-sheet) {
   width: min(760px, calc(100% - 14px));
   max-width: none;
   max-height: calc(94vh / var(--zoom, 1));
+  max-height: calc(94svh / var(--zoom, 1));
 }
 .sn-sheet {
   display: grid;
@@ -2747,28 +2590,8 @@ dialog:has(.sn-none) {
   #book[data-view='season'] #paper:before {
     display: none;
   }
-  .sn-top {
-    gap: 4px;
-  }
-  .sn-seat {
-    min-height: 44px;
-  }
-  .sn-seat > :first-child {
-    zoom: 0.8;
-  }
-  .sn-seats:before {
-    left: 26px;
-    top: 21px;
-  }
   .sn-hello {
     min-height: 44px;
-  }
-  .sn-hand {
-    min-height: 250px;
-    padding-top: 18px;
-  }
-  .sn-hand[data-n='5'] .sn-pic {
-    aspect-ratio: 5/3;
   }
   .sn-week {
     margin-top: 6px;
@@ -2817,42 +2640,10 @@ dialog:has(.sn-none) {
     }
   }
 }
-/* 좁고 낮은 창에서는 카드의 글이 석 줄씩 된다. 그림과 설명을 빼야 저녁 칸이 확인 단추에 안 덮인다. */
-@media (min-width: 811px) and (max-width: 1240px) and (max-height: 703px) {
-  #paper .sn-hand .sn-pic {
-    flex: none;
-    height: 24px;
-    aspect-ratio: auto;
-  }
-  #paper .sn-line {
-    display: none;
-  }
-  #paper .sn-hand {
-    min-height: 0;
-    padding-block: 13px 3px;
-  }
-  /* 그림이 낮아 두 딱지가 겹치면 이름을 가린다. 지난번에 고른 것은 되풀이 단추에도 적혀 있다. */
-  #paper .sn-peek ~ .sn-was {
-    display: none;
-  }
-}
 @media (min-width: 811px) and (max-height: 703px) {
   /* 약속은 냉장고에도 붙어 있다. 낮은 화면에서는 단추에 반쯤 가리느니 적지 않는다. */
   .sn-vow {
     display: none;
-  }
-  .sn-hand {
-    min-height: 214px;
-    padding-bottom: 8px;
-  }
-  .sn-hand[data-n='5'] .sn-pic {
-    aspect-ratio: 3/1;
-  }
-  .sn-card {
-    gap: 3px;
-  }
-  .sn-card b {
-    font-size: 15px;
   }
   .sn-weekhead {
     min-height: 32px;
@@ -3043,38 +2834,10 @@ dialog:has(.sn-none) {
     word-break: keep-all;
     text-align: left;
   }
-  .sn-top {
-    gap: 6px;
-  }
-  .sn-ask {
-    font-size: 19px;
-  }
   .sn-hello {
     min-height: 44px;
     font-size: 14px;
     line-height: 1.5;
-  }
-  .sn-seats {
-    gap: 4px;
-  }
-  .sn-seats:before {
-    top: 21px;
-  }
-  .sn-seat {
-    gap: 7px;
-    min-height: 44px;
-    padding: 0 2px;
-  }
-  .sn-seat b {
-    font-size: 13px;
-  }
-  .sn-seat small {
-    font-size: 12px;
-  }
-  .sn-line {
-    min-height: 21px;
-    font-size: 14px;
-    line-height: 21px;
   }
   .sn-week {
     margin-top: 7px;
@@ -3086,9 +2849,6 @@ dialog:has(.sn-none) {
   }
   .sn-open .sn-vow {
     display: none;
-  }
-  #book[data-sn='hello'] .sn-line span {
-    display: inline;
   }
   .sn-word {
     margin-top: 12px;
@@ -3117,13 +2877,9 @@ dialog:has(.sn-none) {
   }
   /* 저녁 하나를 고칠 때는 일주일과 아래 판이 함께 보이도록 위쪽을 접는다. */
   #book[data-view='season']:has(.sn-open) .frame,
-  .sn-open .sn-top,
+  .sn-open .sn-hello,
   #book[data-sn='hello'] .sn-weekhead {
     display: none;
-  }
-  #book[data-sn='hello'] .sn-line {
-    margin-bottom: 8px;
-    text-align: left;
   }
   .sn-tray {
     margin-top: 0;
@@ -3195,43 +2951,11 @@ dialog:has(.sn-none) {
     font-size: 12px;
     letter-spacing: -0.3px;
   }
-  .sn-seat {
-    gap: 5px;
-    padding: 0;
-  }
-  .sn-seat span:last-child {
-    padding: 0 2px;
-    letter-spacing: -0.4px;
-  }
-  .sn-card b {
-    min-height: 0;
-  }
   #under :is(.sn-main, .sn-side) {
     min-height: 46px;
   }
   .sn-slim .sn-track {
     margin-block: 9px;
-  }
-  /* 일주일 저녁이 아래 판에 가리지 않게 그림을 낮추고 카드 설명은 뺀다. */
-  .sn-top {
-    gap: 2px;
-  }
-  #paper .sn-ask {
-    font-size: 18px;
-    line-height: 1.3;
-  }
-  .sn-seat {
-    min-height: 40px;
-  }
-  #paper .sn-hand {
-    padding-block: 15px 7px;
-  }
-  .sn-card .sn-pic,
-  .sn-hand[data-n='4'] .sn-pic {
-    aspect-ratio: 5/2;
-  }
-  #book[data-sn='pick'] .sn-line {
-    display: none;
   }
   .sn-week {
     margin-top: 4px;
@@ -3299,12 +3023,6 @@ dialog:has(.sn-none) {
 }
 /* 폭도 좁은 휴대폰. 제목을 한 줄에 넣고, 저녁 칸은 그림과 과목만 보인다. */
 @media (max-width: 370px) and (max-height: 740px) {
-  #paper .sn-ask {
-    font-size: 17px;
-  }
-  .sn-seat b {
-    font-size: 12px;
-  }
   .sn-week .sn-day {
     min-height: 56px;
   }
@@ -3472,31 +3190,6 @@ dialog:has(.sn-none) {
   align-self: flex-end;
   margin: -20px -4px -3px 0;
 }
-/* 한정 카드가 온 계절에는 다섯 장 가운데 한 장이 빠진다. 무엇이 빠졌는지 넓은 화면은 제목 옆에, 휴대폰은 그 카드에 적는다. */
-.sn-top {
-  position: relative;
-}
-.sn-gone {
-  position: absolute;
-  top: 0;
-  right: 0;
-  max-width: 235px;
-  margin: 0;
-  font: 400 12px/1.35 Gal, monospace;
-  text-align: right;
-  word-break: keep-all;
-  color: #7a4a2c;
-}
-@media (max-width: 1099px) {
-  .sn-gone {
-    display: none;
-  }
-}
-@media (min-width: 1100px) {
-  .sn-hand .sn-instead {
-    display: none;
-  }
-}
 .sn-instead {
   margin: auto 0 0;
   padding-top: 3px;
@@ -3504,7 +3197,7 @@ dialog:has(.sn-none) {
   color: #6d5247;
   word-break: keep-all;
 }
-.sn-hand .sn-once {
+.sn-hand[data-deal='top'] .sn-once {
   animation: sn-arrive 0.6s cubic-bezier(0.25, 1.35, 0.5, 1) backwards;
   animation-delay: 0.42s;
 }
@@ -3834,33 +3527,6 @@ dialog:has(.sn-none) {
     display: none !important;
   }
 }
-@container sn (max-width: 560px) {
-  .sn-card.sn-once {
-    padding: 4px 4px 3px;
-    rotate: none;
-  }
-  .sn-card.sn-once b {
-    min-height: 0;
-    margin: 1px 0 2px;
-  }
-  .sn-card.sn-once .sn-pic {
-    aspect-ratio: 2/1;
-    margin: 0 0 2px;
-    border-width: 2px;
-  }
-  .sn-ribbon {
-    top: -6px;
-    left: -5px;
-    padding: 1px 9px 1px 5px;
-    font-size: 12px;
-    letter-spacing: -0.4px;
-  }
-  .sn-card.sn-once .sn-cost1 {
-    margin: -19px -2px -4px 0;
-    padding: 0 4px;
-    font-size: 11px;
-  }
-}
 @media (max-width: 810px) {
   .sn-told {
     padding: 6px 12px 8px;
@@ -3939,34 +3605,1126 @@ dialog:has(.sn-none) {
   }
 }
 
-/* 카드 아래에 남던 빈자리를 그림이 가져간다. 카드는 글보다 그림을 보고 고른다. */
+/* ── 한 화면에서 정하기 ──
+   윗줄은 아이 방향, 아랫줄은 내가 할 일이다. 두 줄 다 냉장고 문이고, 고른 카드만 자석으로 붙어 제 빛을 낸다. */
+.sn-row {
+  position: relative;
+}
+.sn-row + .sn-row {
+  margin-top: 8px;
+}
+.sn-rowhead {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 32px;
+  margin-bottom: 4px;
+}
+#paper .sn-ask {
+  flex: none;
+  font-size: 19px;
+  line-height: 1.35;
+}
+.sn-asker {
+  flex: none;
+  line-height: 0;
+}
+.sn-asker > :first-child {
+  background-color: #ead3ad;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+/* 넓은 화면에서는 아이가 무대에 있고, 짝은 내 카드 줄에만 나온다. */
+.sn-row[data-kind='dir'] .sn-asker {
+  display: none;
+}
+.sn-row[data-kind='role'] .sn-asker {
+  order: 1;
+  margin-left: auto;
+}
+.sn-row[data-kind='role'] .sn-talk {
+  order: 2;
+  margin-left: 0;
+}
+.sn-talk {
+  min-width: 0;
+  margin: 0 0 0 auto;
+  font-size: 14px;
+  line-height: 1.35;
+  word-break: keep-all;
+  color: #6d5247;
+}
+.sn-asked {
+  display: none;
+  quotes: none;
+}
+.sn-row[data-kind='role'][data-touched=''] .sn-asked {
+  display: block;
+  padding: 2px 10px 3px;
+  color: var(--ink);
+  background: #fffdf1;
+  border: 2px solid var(--ink);
+  border-radius: 9px 9px 9px 2px;
+}
+.sn-row[data-kind='role'][data-touched=''] .sn-what,
+#book[data-sn='hello'] .sn-what span {
+  display: none;
+}
+.sn-row[data-from='mail'] .sn-asked {
+  background: #dcf3e2 !important;
+}
+/* 냉장고 문 */
+.sn-hand {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 9px;
+  padding: 10px 10px 13px;
+  background:
+    linear-gradient(90deg, #ffffff80 0 5px, #0000 5px),
+    #cfdcdb;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: inset 0 -6px #afc1c1;
+}
+.sn-hand[data-n='4'] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.sn-hand .sn-card {
+  gap: 3px;
+  padding: 0 7px 7px;
+  border-width: 2px;
+  box-shadow: 0 3px 0 #62465699;
+}
 .sn-hand .sn-card .sn-pic {
   flex: 1 0 auto;
   aspect-ratio: auto;
-  min-height: 62px;
+  min-height: 48px;
+  margin: 0 -7px 2px;
+  border-bottom-width: 2px;
 }
 .sn-hand .sn-card b {
   min-height: 0;
+  font-size: 15px;
+  line-height: 1.3;
+  letter-spacing: -0.3px;
 }
-@container sn (max-width: 560px) {
+.sn-hand :is(.sn-get, .sn-lose) {
+  gap: 4px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  letter-spacing: -0.2px;
+  word-break: keep-all;
+}
+.sn-hand .sn-aid {
+  margin: auto -7px -7px;
+  padding: 2px 4px 4px;
+  font-size: 12px;
+}
+.sn-aid i {
+  display: none;
+  font-style: normal;
+}
+/* 고르지 않은 카드는 그림의 빛을 죽여, 붙어 있는 한 장이 한눈에 보인다. */
+.sn-row[data-full='1'] .sn-card:not([aria-pressed='true']) .sn-pic > * {
+  filter: saturate(0.5) brightness(0.86);
+}
+.sn-row[data-full='1'] .sn-card:not([aria-pressed='true']):hover .sn-pic > * {
+  filter: none;
+}
+.sn-hand .sn-card[aria-pressed='true'],
+.sn-hand .sn-card[aria-pressed='true']:hover:enabled {
+  z-index: 2;
+  background: #fff6d2;
+  border-color: #b4532f;
+  box-shadow:
+    0 0 0 3px var(--sun),
+    0 9px 0 1px #62465655;
+  transform: translateY(-4px) scale(1.02);
+}
+/* 자석. 아이 줄은 붉은 것, 내 줄은 푸른 것이다. */
+.sn-magnet {
+  --m: #d8412f;
+  position: absolute;
+  z-index: 4;
+  top: -10px;
+  left: 50%;
+  display: none;
+  width: 21px;
+  height: 21px;
+  margin-left: -11px;
+  background: radial-gradient(circle at 35% 30%, #ffffffd9 0 3px, #0000 4px), var(--m);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  box-shadow:
+    0 3px 0 #16142e66,
+    inset 0 -4px 0 #00000038;
+}
+.sn-row[data-kind='role'] .sn-magnet {
+  --m: #2b8f86;
+}
+.sn-card[aria-pressed='true'] .sn-magnet {
+  display: block;
+}
+.sn-hand .sn-card:not(.sn-once) .sn-was {
+  top: 5px;
+}
+/* 바라던 대로 붙여 준 카드에서는 ‘이거!’라는 말을 거두고 웃는 얼굴만 남긴다. 자석이 그 자리에 온다. */
+.sn-card[aria-pressed='true'] .sn-peek em {
+  display: none;
+}
+.sn-hand .sn-card:not([aria-pressed='true']) .sn-peek ~ .sn-was {
+  top: 22px;
+}
+/* 카드가 날아와 척 붙고, 자석이 그 위를 누른다. */
+.sn-hand .sn-snap {
+  animation: sn-snap 0.36s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.sn-snap .sn-magnet {
+  animation: sn-press 0.3s 0.1s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+}
+@keyframes sn-snap {
+  from {
+    transform: translateY(14px) rotate(-5deg) scale(1.1);
+  }
+  60% {
+    transform: translateY(-6px) rotate(1.5deg) scale(1.03);
+  }
+}
+@keyframes sn-press {
+  from {
+    opacity: 0;
+    transform: translateY(-22px) scale(2.2);
+  }
+}
+.sn-hand[data-deal='low'] .sn-card {
+  animation-delay: calc(var(--i) * 55ms + 160ms);
+}
+/* 첫 계절의 내 카드. 아이 카드를 붙이기 전에는 엎어져 있다. */
+.sn-row[data-wait='1'] .sn-rowhead {
+  opacity: 0.55;
+}
+.sn-row[data-wait='1'] :is(.sn-asker, .sn-talk) {
+  display: none;
+}
+.sn-row[data-wait='1'] .sn-card {
+  opacity: 1;
+  background: repeating-linear-gradient(45deg, #6b5b92 0 7px, #5d4c80 7px 14px);
+  border-color: var(--ink);
+}
+.sn-row[data-wait='1'] .sn-card > * {
+  visibility: hidden;
+}
+.sn-row[data-wait='1'] .sn-card:before {
+  content: '?';
+  position: absolute;
+  inset: 8px;
+  display: grid;
+  place-items: center;
+  font: 700 34px/1 Gal, monospace;
+  color: #cbbfe4;
+  border: 2px solid #8d7cb4;
+  border-radius: 4px;
+}
+.sn-hand[data-deal='flip'] .sn-card {
+  animation: sn-flip 0.42s calc(var(--i) * 80ms + 160ms) cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
+}
+@keyframes sn-flip {
+  from {
+    transform: rotateY(88deg);
+  }
+}
+.sn-fold,
+.sn-slip {
+  display: none;
+}
+.sn-gone {
+  display: block;
+  margin: 0;
+  font: 400 12px/1.3 Gal, monospace;
+  letter-spacing: -0.6px;
+  color: #7a4a2c;
+}
+.sn-gone:empty,
+.sn-hand .sn-instead {
+  display: none;
+}
+.sn-row[data-kind='dir'] .sn-talk {
+  text-align: right;
+}
+.sn-row[data-kind='dir'] .sn-what {
+  display: block;
+}
+/* 얻는 것과 잃는 것이 모두 두 줄인 카드도 있다. 그림이 그만큼 물러나야 단추까지 한 화면에 들어온다.
+   힘이 되는 카드가 있는 철에는 노란 띠가 들어갈 만큼 더 낮춘다. */
+@media (min-width: 811px) {
+  .sn-hand .sn-card .sn-pic {
+    min-height: 36px;
+  }
+  .sn-hand:has(.sn-aid, .sn-once) .sn-card .sn-pic {
+    min-height: 30px;
+  }
+  .sn-hand[data-n='5'] .sn-aid {
+    font-size: 11px;
+    letter-spacing: -0.9px;
+    white-space: nowrap;
+  }
+  .sn-hand .sn-card.sn-once {
+    padding: 6px 6px 4px;
+  }
   .sn-hand .sn-card.sn-once .sn-pic {
-    min-height: 48px;
+    min-height: 38px;
+    margin: 0 0 3px;
+    border-width: 2px;
+  }
+}
+/* 띠는 카드 위 모서리에 걸친다. 그래야 그림 구석의 값이 띠에 가리지 않는다. */
+.sn-hand .sn-ribbon {
+  top: -11px;
+}
+@media (min-width: 811px) {
+  /* 두 줄과 일주일 저녁과 단추가 한 화면에 들어오게 종이의 여백을 줄인다. */
+  #book[data-view='season']:is([data-sn='hello'], [data-sn='pick']) #paper {
+    padding: 11px 18px 12px;
+  }
+  #book[data-view='season']:is([data-sn='hello'], [data-sn='pick']) #paper:before {
+    display: none;
+  }
+  .sn-row ~ .sn-week {
+    margin-top: 7px;
+  }
+  .sn-row ~ .sn-week .sn-day {
+    min-height: 78px;
+    padding-bottom: 4px;
+  }
+  .sn-row ~ .sn-week .sn-days {
+    padding: 7px 9px;
+  }
+  .sn-row ~ .sn-acts {
+    margin-top: 10px;
+  }
+  .sn-row ~ .sn-vow {
+    margin-top: 4px;
+  }
+  .sn-row ~ .sn-vow ~ .sn-acts {
+    margin-top: 5px;
+  }
+  /* 약속 줄이나 한정 카드가 더 붙은 계절에는 저녁 칸에서 그만큼 줄인다. */
+  .sn:has(> .sn-vow, .sn-hand .sn-once) > .sn-week .sn-day {
+    min-height: 62px;
+    padding: 2px 0 3px;
+    line-height: 1.2;
+  }
+  .sn:has(> .sn-vow, .sn-hand .sn-once) > .sn-week .sn-day > i + * {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    scale: none;
+  }
+  #book[data-sn='hello'] .sn-hello {
+    min-height: 26px;
+    margin-bottom: 2px;
+  }
+}
+/* 고를 때마다 저녁 칸이 들썩이지 않게 카드 높이를 맞춘다. */
+@media (min-width: 1061px) and (min-height: 768px) {
+  .sn-hand .sn-card {
+    min-height: 150px;
   }
 }
 @media (min-width: 811px) and (max-height: 767px) {
-  .sn-hand .sn-card .sn-pic {
-    min-height: 34px;
+  .sn-row + .sn-row {
+    margin-top: 5px;
   }
-}
-@media (min-width: 811px) and (min-height: 768px) {
+  .sn-row ~ .sn-week {
+    margin-top: 4px;
+  }
+  /* 요일과 그림이 한 줄, 과목과 갈래가 한 줄이다. */
+  .sn-row ~ .sn-week .sn-day {
+    grid-template-columns: auto auto;
+    justify-content: center;
+    align-content: center;
+    align-items: center;
+    gap: 0 5px;
+    min-height: 44px;
+    padding: 1px 0 3px;
+  }
+  .sn-row ~ .sn-week .sn-day > i + * {
+    width: 19px;
+    height: 19px;
+    margin: 0;
+    scale: none;
+  }
+  .sn-row ~ .sn-week .sn-day b {
+    font-size: 13px;
+  }
+  .sn-row ~ .sn-week .sn-day small {
+    font-size: 11px;
+  }
+  .sn-row ~ .sn-week .sn-day small span {
+    display: none;
+  }
+  .sn-row ~ .sn-week .sn-days {
+    padding: 5px 8px 6px;
+  }
+  .sn-row ~ .sn-week .sn-weekhead {
+    min-height: 30px;
+  }
+  .sn-row ~ .sn-acts {
+    margin-top: 6px;
+  }
+  .sn-rowhead {
+    min-height: 30px;
+    margin-bottom: 2px;
+  }
+  #paper .sn-ask {
+    font-size: 17px;
+  }
+  .sn-talk {
+    font-size: 13px;
+    line-height: 1.3;
+  }
   .sn-hand {
-    min-height: clamp(268px, calc(100vh / var(--zoom, 1) - 516px), 296px);
+    padding: 8px 9px 10px;
+    box-shadow: inset 0 -4px #afc1c1;
+  }
+  .sn-hand .sn-card {
+    gap: 1px;
+    padding-bottom: 5px;
+  }
+  .sn-hand .sn-card .sn-aid {
+    margin-bottom: -5px;
+    padding-block: 1px 2px;
+  }
+  .sn-hand .sn-card .sn-pic,
+  .sn-hand .sn-card.sn-once .sn-pic {
+    min-height: 30px;
+    margin-bottom: 1px;
+  }
+  .sn-hand .sn-card b {
+    font-size: 14px;
+  }
+  .sn-hand :is(.sn-get, .sn-lose) {
+    font-size: 12px;
+    line-height: 1.3;
   }
 }
-@media (min-width: 811px) {
-  @container sn (max-width: 560px) {
+
+/* 카드가 좁아 글이 안 들어가는 화면에서는 그림과 이름만 남기고 작게 접는다. 다섯 장이 한눈에 들어오고, 누르면 바로 붙는다.
+   얻는 것과 잃는 것은 고른 카드 것만 줄 밑에 적고, ‘자세히’를 누르면 줄이 펼쳐져 다 보인다. */
+@media (max-width: 599px), (max-height: 500px), (min-width: 811px) and (max-width: 1060px) {
+  .sn-row + .sn-row {
+    margin-top: 7px;
+  }
+  .sn-rowhead {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0 7px;
+    min-height: 0;
+    margin-bottom: 4px;
+  }
+  #paper .sn-ask {
+    grid-area: 1/2;
+    font-size: 15px;
+    line-height: 1.35;
+    letter-spacing: -0.5px;
+  }
+  .sn-row .sn-talk {
+    grid-area: 2/2 / auto / span 2;
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  .sn-row[data-kind] .sn-asker {
+    grid-area: 1/1 / span 2;
+    display: block;
+    margin: 0;
+  }
+  .sn-asker > :first-child {
+    width: 40px !important;
+    height: 40px !important;
+  }
+  .sn-row[data-kind='role'][data-touched=''] .sn-asked {
+    padding: 0;
+    background: none;
+    border: 0;
+  }
+  .sn-row[data-from='mail'] .sn-asked {
+    background: none !important;
+  }
+  /* 글자는 첫 줄에만 있고, 누르는 자리는 둘째 줄까지 44px 이다. 아이 말은 그 밑을 지나 끝까지 쓴다. */
+  .sn-fold {
+    grid-area: 1/3;
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 58px;
+    height: 44px;
+    margin: -5px -4px -20px 0;
+    padding: 8px 4px 0;
+    font: 400 12px/1.3 Gal, monospace;
+    color: #5c4740;
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+  .sn-fold:hover:enabled {
+    background: none;
+  }
+  .sn-fold i {
+    font: 400 10px/16px Gal, monospace;
+    color: #b4532f;
+  }
+  .sn-when {
+    font: 400 12px/1.3 Gal, monospace;
+    color: #6d5247;
+  }
+  .sn-row[data-wait='1'],
+  .sn-row .sn-gone {
+    display: none;
+  }
+  .sn-row[data-kind] .sn-talk {
+    text-align: left;
+  }
+  .sn-row[data-open='1'] .sn-instead {
+    display: block;
+    margin-top: 0;
+    padding-top: 0;
+  }
+  /* 아이 얼굴은 줄 머리에 이미 있다. */
+  .sn-row ~ .sn-week .sn-murmur > :first-child {
+    display: none !important;
+  }
+  .sn-row:not([data-open='1']) {
     .sn-hand {
-      min-height: 236px;
+      gap: 4px;
+      margin-inline: -4px;
+      padding: 8px 4px 9px;
+      box-shadow: inset 0 -4px #afc1c1;
     }
+    .sn-card {
+      gap: 0;
+      justify-content: flex-start;
+      padding: 0 0 4px;
+      text-align: center;
+      border-radius: 6px;
+      min-height: 0;
+    }
+    .sn-card .sn-pic {
+      flex: none;
+      aspect-ratio: 16/9;
+      min-height: 0;
+      margin: 0 0 3px;
+      border-radius: 4px 4px 0 0;
+    }
+    .sn-card b {
+      display: grid;
+      flex: 1;
+      align-content: center;
+      font-size: 12px;
+      line-height: 1.22;
+      letter-spacing: -0.8px;
+      word-spacing: -2px;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+    }
+    .sn-card :is(.sn-get, .sn-lose, .sn-instead, .sn-cost1),
+    .sn-peek em,
+    .sn-aid > span {
+      display: none;
+    }
+    .sn-peek {
+      top: -12px;
+      right: -8px;
+    }
+    .sn-peek > :first-child {
+      width: 26px !important;
+      height: 26px !important;
+      border-width: 2px;
+    }
+    .sn-magnet {
+      top: -8px;
+      width: 16px;
+      height: 16px;
+      margin-left: -8px;
+    }
+    .sn-card:not(.sn-once) .sn-was {
+      top: 4px;
+      left: -2px;
+      padding: 0 3px;
+      font-size: 11px;
+      line-height: 1.3;
+      letter-spacing: -0.8px;
+      word-spacing: -1px;
+      white-space: nowrap;
+      border-width: 1px;
+    }
+    .sn-card:is([aria-pressed='true'], :has(.sn-peek)):not(.sn-once) .sn-was {
+      top: 12px;
+    }
+    .sn-hand .sn-aid {
+      margin: 3px 0 -4px;
+      padding: 1px 0 2px;
+      font-size: 11px;
+      line-height: 1.3;
+      letter-spacing: -0.6px;
+      white-space: nowrap;
+      border-top-width: 1px;
+    }
+    .sn-aid i {
+      display: inline;
+    }
+    .sn-card.sn-once {
+      --torn: 4px;
+      padding: 0 0 4px;
+      rotate: none;
+    }
+    .sn-card.sn-once .sn-pic {
+      margin: 0 0 3px;
+      border: 0;
+      outline: 0;
+      border-radius: 0;
+    }
+    .sn-ribbon {
+      top: -7px;
+      left: -4px;
+      padding: 0 8px 0 4px;
+      font-size: 11px;
+      letter-spacing: -0.6px;
+    }
+    .sn-slip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 12px;
+      margin: 3px 2px 0;
+      line-height: 1.35;
+      word-break: keep-all;
+    }
+    .sn-slip:empty {
+      display: none;
+    }
+    .sn-slip :is(.sn-get, .sn-lose) {
+      font-size: 12.5px;
+      line-height: 1.4;
+      letter-spacing: -0.2px;
+    }
+  }
+  /* ‘원래대로’ 단추는 누르는 자리가 44px 이라 위로 올라온다. 고른 카드의 얻고 잃는 줄을 덮지 않게 그만큼 띄운다. */
+  .sn-row ~ .sn-week .sn-weekhead:has(.sn-back:not([hidden])) {
+    padding-top: 12px;
+  }
+  /* 일곱 저녁도 낮게 눕힌다. 요일 옆에 그림, 그 밑에 과목만 남는다. */
+  .sn:not(.sn-open) > .sn-week {
+    margin-top: 5px;
+    .sn-days {
+      padding: 4px;
+    }
+    .sn-day {
+      grid-template-columns: auto auto;
+      justify-content: center;
+      align-content: center;
+      align-items: center;
+      gap: 1px 2px;
+      min-height: 46px;
+      padding: 0 0 2px;
+    }
+    .sn-day > i + * {
+      width: 17px;
+      height: 17px;
+      margin: 0;
+      scale: none;
+    }
+    .sn-day b {
+      grid-column: 1/-1;
+      line-height: 1.15;
+    }
+    .sn-day small,
+    .sn-long {
+      display: none;
+    }
+    .sn-brief {
+      display: inline;
+    }
+  }
+  /* 펼친 줄. 세 장이 한눈에 들어오고 넷째 장이 조금 보여, 옆으로 더 있는 줄 안다. */
+  .sn-row[data-open='1'] {
+    .sn-hand {
+      display: flex;
+      gap: 9px;
+      padding: 14px 10px 14px;
+      overflow-x: auto;
+      scroll-snap-type: x proximity;
+      scrollbar-width: none;
+    }
+    .sn-hand::-webkit-scrollbar {
+      display: none;
+    }
+    .sn-card {
+      flex: 0 0 clamp(98px, 30cqw, 150px);
+      padding: 0 5px 7px;
+      scroll-snap-align: center;
+    }
+    .sn-card .sn-pic {
+      margin-inline: -5px;
+    }
+    .sn-card .sn-aid {
+      margin-inline: -5px;
+    }
+    .sn-card b {
+      font-size: 14px;
+      letter-spacing: -0.4px;
+      word-break: keep-all;
+    }
+    /* 글이 화살표 밑까지 돌아 들어가야 두 줄에 끝난다. */
+    .sn-card :is(.sn-get, .sn-lose) {
+      display: block;
+      font-size: 12px;
+      letter-spacing: -0.5px;
+    }
+    .sn-card :is(.sn-get, .sn-lose) i {
+      margin-right: 2px;
+    }
+    .sn-peek {
+      top: -12px;
+    }
+    /* 맨 앞 카드에서는 아이 말이 화면 왼쪽 밖으로 잘린다. */
+    .sn-card:first-of-type .sn-peek {
+      right: -14px;
+    }
+    .sn-card:first-of-type .sn-peek em {
+      margin-right: -14px;
+      padding-right: 14px;
+    }
+    .sn-peek ~ .sn-was {
+      top: 23px;
+    }
+    .sn-was {
+      padding: 0 5px;
+      font-size: 11px;
+      letter-spacing: -0.3px;
+      white-space: nowrap;
+    }
+    .sn-magnet {
+      top: -9px;
+    }
+    .sn-card.sn-once {
+      padding: 4px 4px 3px;
+      rotate: none;
+    }
+    .sn-card.sn-once b {
+      margin: 1px 0 2px;
+    }
+    .sn-card.sn-once .sn-pic {
+      min-height: 44px;
+      margin: 0 0 2px;
+      border-width: 2px;
+    }
+    .sn-ribbon {
+      top: -6px;
+      left: -5px;
+      padding: 1px 9px 1px 5px;
+      font-size: 12px;
+      letter-spacing: -0.4px;
+    }
+    .sn-card.sn-once .sn-cost1 {
+      margin: -19px -2px -4px 0;
+      padding: 0 4px;
+      font-size: 11px;
+    }
+  }
+}
+@media (max-width: 810px) {
+  #book[data-sn='hello'] .sn-what span {
+    display: inline;
+  }
+}
+/* 좁은 휴대폰에서는 학년과 계절까지 적으면 두 줄이 된다. 몇 학년인지는 맨 위 길 그림에 칠해져 있다. */
+@media (max-width: 380px) {
+  .sn-when {
+    display: none;
+  }
+  .sn-row:not([data-open='1']) .sn-card .sn-late {
+    letter-spacing: -1px !important;
+  }
+  /* ‘좋아하는 걸’이 한 줄에 들어가야 이름이 두 줄에 끝난다. */
+  .sn-row:not([data-open='1']) .sn-card b {
+    font-size: 11px !important;
+    letter-spacing: -0.9px !important;
+  }
+}
+/* 가장 낮은 휴대폰. 원서 쓸 때 어디쯤인지가 적혀 있으면 과목마다 쌓이는 책은 접고, 저녁 칸의 머리줄은 저녁을 고칠 때만 보인다. */
+@media (max-width: 599px) and (max-height: 740px) {
+  .sn:not(.sn-open) .sn-weekhead:not(:has(.sn-back:not([hidden]))) {
+    display: none;
+  }
+  /* 일곱 저녁이 아래 판에 가리지 않게 두 줄에서 조금씩 줄인다. */
+  .sn-row + .sn-row {
+    margin-top: 4px;
+  }
+  .sn-row:not([data-open='1']) {
+    .sn-hand {
+      padding-block: 7px 7px;
+    }
+    .sn-card .sn-pic {
+      aspect-ratio: 2/1;
+    }
+    .sn-slip {
+      margin-top: 1px;
+    }
+  }
+  #under .sn-slim:has(.sn-reach:not([hidden])) .sn-books {
+    display: none;
+  }
+  #under .sn-slim:has(.sn-reach:not([hidden])) .sn-cells {
+    grid-column: 1/-1;
+    grid-template-columns: 1fr 1fr;
+    margin-top: 3px;
+  }
+}
+/* 휴대폰에서는 무대를 접고 아이의 얼굴과 말을 줄 머리에 옮긴다. 두 줄과 일주일 저녁이 한 화면에 들어온다.
+   눕힌 휴대폰도 같다. 무대가 있던 자리에는 석 달 뒤가 올라온다. */
+@media (max-width: 599px) and (max-height: 880px), (max-height: 500px) {
+  #book[data-view='season'][data-sn='pick'] .frame {
+    display: none;
+  }
+  #book[data-sn='pick'] .sn-row[data-kind='dir'][data-touched=''] .sn-asked {
+    display: block;
+  }
+  #book[data-sn='pick'] .sn-row[data-kind='dir'][data-touched=''] .sn-what {
+    display: none;
+  }
+}
+
+/* ‘요일을 누르면 바꿀 수 있어요’가 저녁 칸의 글을 덮지 않게 그만큼 비운다. */
+.sn .sn-week[data-hint='1'] .sn-days {
+  padding-bottom: 17px !important;
+}
+
+/* ── 정한 뒤의 두 대답 ──
+   아이 말은 무대 위에, 짝의 말은 무대 바로 밑에 붙는다. 한 번에 읽고 한 번에 넘긴다. */
+#book[data-view='season'] #week .sn-reply {
+  position: relative;
+  z-index: 2;
+  left: auto;
+  top: auto;
+  max-width: none;
+  margin: -12px 34px 0 14px;
+  animation-delay: 0.6s;
+  animation-fill-mode: backwards;
+}
+#book[data-view='season'] #week .sn-reply:before {
+  left: 60px;
+  top: -17px;
+  bottom: auto;
+  border-width: 0 11px 17px 4px;
+  border-color: transparent transparent var(--ink);
+}
+#book[data-view='season'] #week .sn-reply:after {
+  left: 64px;
+  top: -9px;
+  bottom: auto;
+  border-width: 0 7px 11px 3px;
+  border-color: transparent transparent #fffdf1;
+}
+/* 휴대폰은 무대가 낮아 말풍선이 얼굴을 덮는다. 아이 말도 무대 밑으로 내려 둘이 차례로 말한다. */
+#week .sn-said {
+  display: none;
+}
+@media (max-width: 599px), (max-height: 500px) {
+  #book[data-sn='react'] #stamp {
+    display: none;
+  }
+  #book[data-view='season'] #week {
+    .sn-said {
+      display: block;
+      position: relative;
+      z-index: 3;
+      left: auto;
+      top: auto;
+      max-width: none;
+      margin: -14px 8px 0 44px;
+    }
+    .sn-said:before {
+      left: auto;
+      right: 70px;
+      top: -14px;
+      bottom: auto;
+      border-width: 0 4px 14px 11px;
+      border-color: transparent transparent var(--ink);
+    }
+    .sn-said:after {
+      left: auto;
+      right: 74px;
+      top: -7px;
+      bottom: auto;
+      border-width: 0 3px 9px 7px;
+      border-color: transparent transparent #fffdf1;
+    }
+    .sn-reply {
+      margin: 7px 44px 0 8px;
+    }
+    /* 아이 말 밑에 있으니 꼬리 대신 이름을 적는다. */
+    .sn-reply:is(:before, :after) {
+      display: none;
+    }
+    .sn-reply small {
+      display: block;
+      font-size: 12px;
+    }
+    .sn-bubble p {
+      font-size: 15px;
+    }
+  }
+  /* 방금 정한 시간표는 다시 읽을 일이 없다. 두 대답과 도장과 이름이 먼저 보인다. */
+  .sn[data-step='react'] .sn-week {
+    display: none;
+  }
+  .sn-kept .sn-pic {
+    aspect-ratio: 2/1;
+  }
+  /* 도장은 카드 그림 위에만 찍는다. 이름을 덮으면 무엇을 정했는지 못 읽는다. */
+  .sn .sn-seal {
+    top: 44px;
+    padding: 5px 12px;
+    font-size: 21px;
+  }
+  .sn[data-heard='1'] .sn-seal {
+    font-size: 28px;
+  }
+  .sn-kept b {
+    padding: 6px 8px 8px;
+    font-size: 15px;
+    letter-spacing: -0.5px;
+  }
+}
+@media (min-width: 811px) and (max-height: 767px) {
+  #book[data-sn='react'] #stamp .sn-bubble {
+    left: 33%;
+    max-width: calc(67% - 12px);
+  }
+  #book[data-sn='react'] .sn-bubble p {
+    font-size: 16px;
+  }
+}
+/* 눕힌 휴대폰. 두 줄을 나란히 놓고 그 밑에 일주일 저녁과 단추를, 맨 밑에 석 달 뒤를 깐다. */
+@media (min-width: 811px) and (max-height: 500px) {
+  #book[data-view='season'] header {
+    padding-bottom: 5px;
+  }
+  #book[data-view='season'][data-sn='hello'] :is(.frame, #caption) {
+    display: none;
+  }
+  #book[data-sn='hello'] .sn-what span {
+    display: inline;
+  }
+  #book[data-view='season']:is([data-sn='hello'], [data-sn='pick']) {
+    #shell {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+      padding-top: 0;
+    }
+    #left {
+      display: contents;
+    }
+    #under {
+      order: 9;
+    }
+    #paper {
+      padding: 5px 12px 7px;
+    }
+    #paper .sn-acts {
+      position: static;
+      margin: 0;
+      padding: 0;
+      align-self: end;
+      background: none;
+    }
+  }
+  .sn:not([data-step='report'], [data-step='react'], .sn-open) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    align-items: start;
+    grid-auto-flow: dense;
+    gap: 6px 14px;
+    > * {
+      margin: 0;
+    }
+    > :is(.sn-hello, .sn-row[data-open='1']) {
+      grid-column: 1/-1;
+    }
+    &:has(> .sn-row[data-open='1']) > .sn-acts {
+      grid-column: 1/-1;
+    }
+    > .sn-vow {
+      display: none;
+    }
+    .sn-weekhead:not(:has(.sn-back:not([hidden]))) {
+      display: none;
+    }
+  }
+  .sn-row ~ .sn-acts :is(.sn-main, .sn-side) {
+    min-height: 48px;
+  }
+  .sn-row ~ .sn-acts[data-n='2'] {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.5fr);
+  }
+  .sn-row ~ .sn-acts .sn-keep {
+    padding: 4px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .sn-row:not([data-open='1']) {
+    .sn-asker > :first-child {
+      width: 34px !important;
+      height: 34px !important;
+    }
+    .sn-card .sn-pic {
+      aspect-ratio: 5/2;
+    }
+    .sn-talk {
+      font-size: 12px;
+    }
+  }
+  .sn-row[data-touched='1'] .sn-talk {
+    display: none;
+  }
+  #under .sn-later {
+    grid-template-columns: 1.1fr 1fr 1fr;
+    margin: 0;
+    padding: 5px 12px 7px;
+    .sn-tired {
+      grid-column: auto;
+    }
+    .sn-cells {
+      grid-template-columns: 1fr;
+    }
+    .sn-track {
+      margin-block: 6px;
+    }
+  }
+  #under .sn-later[data-step='me'] {
+    grid-template-columns: 1fr 1fr;
+    .sn-cells {
+      grid-column: auto;
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  /* 눈금이 짧아 ‘탈 나요’를 적으면 얼굴 밑에 깔린다. 붉은 빗금만 남긴다. */
+  .sn-later .sn-zone {
+    font-size: 0;
+  }
+  #book[data-sn='react'] .frame {
+    max-height: 104px;
+  }
+  #book[data-sn='react'] .sn-moved {
+    margin-top: 8px;
+    padding: 5px 12px;
+  }
+  #book[data-view='season'][data-sn='react'] #under .sn-go {
+    margin-top: 7px;
+  }
+}
+
+/* ── 가고 싶은 고등학교까지 가는 길 ── */
+/* 석 달 뒤 판에서는 대학 배치표 자리에 놓인다. 길은 왼쪽, 학교 이름과 말은 오른쪽이다. */
+.sn-road {
+  display: none;
+}
+.sn-reach[data-aim] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+  align-items: end;
+}
+.sn-reach[data-aim] .sn-lamps {
+  display: none;
+}
+.sn-reach[data-aim] .sn-road {
+  display: block;
+  grid-row: 1 / 3;
+}
+.sn-reach[data-aim] p {
+  grid-column: 2;
+}
+.sn-reach[data-aim] .fr-road {
+  margin-top: 22px;
+}
+.sn-reach[data-aim] .fr-road s {
+  background: #3a3553;
+  border-color: #5d5678;
+}
+.sn-reach[data-aim] .fr-road s[data-on] {
+  background: #ffce72;
+  border-color: #b98436;
+}
+/* 결산에서는 종이 위에 놓인다. */
+.sn-goal {
+  display: grid;
+  grid-template-columns: minmax(150px, 230px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  margin: 8px 0 0;
+  padding: 6px 12px 8px;
+  border: 2px solid #b9c9d8;
+  border-radius: 5px;
+  background: linear-gradient(#dcecf4, #f3f1e2);
+}
+.sn-goal .fr-road {
+  margin-top: 22px;
+}
+.sn-goal p {
+  margin: 0;
+  line-height: 1.4;
+}
+#book .sn-goal b,
+.sn-goal b {
+  color: #26233f;
+  font: 700 15px/1.3 Gal, monospace;
+}
+.sn-goal i {
+  color: #7a4f14;
+  font-size: 13px;
+  font-style: normal;
+}
+.sn-goal small {
+  display: block;
+  color: #54496a;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.sn-goal[data-way='up'] small {
+  color: #1f6a52;
+}
+.sn-goal[data-way='down'] small {
+  color: #a8342b;
+}
+@media (max-width: 480px) {
+  .sn-goal {
+    grid-template-columns: minmax(104px, 38%) minmax(0, 1fr);
+    gap: 9px;
+    padding: 4px 8px 6px;
+  }
+  .sn-goal small {
+    font-size: 12px;
+    letter-spacing: -0.3px;
+  }
+}
+/* 키가 작은 휴대폰에서는 배치표처럼 길을 접고 글 한 줄만 남긴다. */
+@media (max-width: 810px) and (max-height: 740px) {
+  #under .sn-reach[data-aim] {
+    grid-template-columns: auto auto;
+  }
+  #under .sn-reach[data-aim] .sn-road {
+    display: none;
+  }
+  #under .sn-reach[data-aim] p {
+    grid-column: auto;
+  }
+}
+/* 두 칸짜리 자리에서는 ‘쓰러져요’가 이름 위에 겹친다. 같은 말이 아래 경고에 있으니 여기서는 뺀다. */
+@container snlater (max-width: 520px) {
+  .sn-body b span {
+    display: none;
   }
 }

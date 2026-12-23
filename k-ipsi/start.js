@@ -456,12 +456,14 @@ const { home, prologue, help, careerStep } = (() => {
       stale = true
       drawLogo(c, Math.min(performance.now() - born, done), null)
     }
-    // 표지판 글씨는 글꼴이 온 뒤에 한 번 더 쓴다.
-    if (!document.fonts.check('700 12px Gal', '학'))
-      document.fonts.load('700 12px Gal', '대학 가는 길').then(() => {
+    // 표지판 글씨는 글꼴이 온 뒤에 한 번 더 쓴다. 사파리는 아직 안 온 글꼴도 있다고 답할 때가 있어서 물어보지 않고 늘 다시 쓴다.
+    document.fonts
+      .load('700 12px Gal', '대학 가는 길')
+      .then(() => {
         pieces.sign = drawSign(far, round)
         redraw()
       })
+      .catch(() => {})
     if (still()) return redraw
     // 로고를 누르면 다시 쿵쿵 떨어진다.
     c.parentNode.addEventListener('click', () => {
@@ -543,7 +545,7 @@ const { home, prologue, help, careerStep } = (() => {
       tall: 51,
       low: 1,
       air: 'petal',
-      me: [34, 60],
+      me: [35, 67],
       kid: [61, 46, 1],
       say: '급식에 돈가스 나왔어! 그리고 짝 바뀌었는데 걔가 있잖아…',
       poke: ['알림장부터 꺼내 봐.', '실내화 한 짝 못 봤어?'],
@@ -554,7 +556,7 @@ const { home, prologue, help, careerStep } = (() => {
       mid: 55,
       tall: 54,
       air: 'dust',
-      me: [33, 61],
+      me: [33, 67],
       kid: [66, 60, 1],
       say: '몰라.',
       poke: ['문은 왜 닫아?', '아 왜.'],
@@ -581,7 +583,7 @@ const { home, prologue, help, careerStep } = (() => {
       me: [34, 64, 1],
       kid: [57, 34, 1],
       ask: '저기, 도시락은…',
-      say: '말 걸지 마. 외운 거 샌다.',
+      say: '말 걸지 마. 외운 거 까먹어.',
       poke: ['수험표 챙겼지?', '아까도 물어봤잖아.'],
     },
     {
@@ -1085,7 +1087,7 @@ const { home, prologue, help, careerStep } = (() => {
       () => '이름 말고 저녁으로 하자.',
     ],
     [/강아지|고양이|멍멍|야옹|뽀삐|초코|콩이|두부|인절미/, () => '그건 강아지 키우게 되면 붙여 줘.'],
-    [/홍길동/, () => '그 사람 은행 서류에도 있던데?'],
+    [/홍길동/, () => '그건 신청서 견본에 있는 이름이잖아.'],
     [/^김수한무/, () => '출석 부르다 1교시 끝나겠다.'],
     [/왕자|공주|황제|임금|대통령|회장|재벌|부자/, () => '이름값 하려면 용돈부터 올려 줘.'],
     [/바보|멍청|똥|방귀|메롱|괴물|못난/, () => (plan.mom ? '그 이름은 엄마가 써.' : '그 이름은 아빠가 써.')],
@@ -1147,7 +1149,7 @@ const { home, prologue, help, careerStep } = (() => {
         <div class="st-bust"><canvas width="${SPRITE}" height="${SPRITE}"></canvas></div>${controls}</div>`
     const el = table(
       0,
-      '새 교과서에 아이 이름을 써 주세요',
+      '새 교과서에 아이 이름을 써 주세요<small>성향은 아이마다 달라요. 키우면서 하나씩 알아 가요.</small>',
       `<div class="st-den" aria-hidden="true"><canvas></canvas></div><i class="st-edge"></i>
       ${seat('me', pair('mom', '나는', rows('1,엄마 0,아빠')))}
       ${seat('kid', pair('girl', '아이는', rows('1,딸 0,아들')))}
@@ -1429,12 +1431,12 @@ const { home, prologue, help, careerStep } = (() => {
       ? [
           '이모는 아직도 나 의대 가는 줄 알아.',
           '저녁은 알아서 먹었어. 컵라면도 저녁이야.',
-          '치킨은 25일에 시키는 거야. 월급이랑 같이 와.',
+          '치킨은 25일에만 시켜. 그날이 월급날이야.',
         ]
       : [
           '이모가 나 의대 갈 거래. 나한테는 안 물어봤어.',
-          '나 라면 잘 끓여. 물은 눈대중이야.',
-          '치킨은 25일에 와. 월급이랑 같이.',
+          '나 혼자 라면 끓여 먹어. 이제 잘해.',
+          '치킨은 25일에만 먹어. 월급날이거든.',
         ]
   function stepHome() {
     remember()
@@ -1443,7 +1445,7 @@ const { home, prologue, help, careerStep } = (() => {
       (v, i) =>
         `<button type="button" class="st-home" data-home="${i}"><span class="st-photo"><canvas></canvas>${
           i === 1 ? '<em>처음이면 여기</em>' : ''
-        }<q class="st-quip">${homeWords()[i].replace('. ', '.<br>')}</q></span>
+        }<q class="st-quip">${homeWords()[i].replace('. ', '. <br>')}</q></span>
           <span class="st-words"><b>${v.name}</b><span class="st-tag">${v.tag}</span>
           <span class="st-purse"><span><i>월급</i>${sum(v.salary[0] + v.salary[1])}</span>
             <span><i>통장</i>${sum(v.bank)}<canvas aria-hidden="true"></canvas></span></span>
@@ -1634,7 +1636,7 @@ const { home, prologue, help, careerStep } = (() => {
   const times = ['', '한', '두', '세', '네', '다섯', '여섯']
   function verdict({ left, nights, dry }) {
     if (left < 0 && high()) return '고1이면 벌써 마이너스 통장이에요.'
-    if (left < 0) return dry ? `이대로면 ${dry}에 통장이 비어요.` : '숨만 쉬어도 다달이 돈이 모자라요.'
+    if (left < 0) return dry ? `이대로면 ${dry}에 통장이 비어요.` : '학원에 안 보내도 다달이 돈이 모자라요.'
     if (!nights) return `학원은 일주일에 한 번만 가도 한 달에 ${lesson()}만 원이에요.`
     return nights > 6 ? '날마다 학원에 보내도 돈이 남아요.' : `학원은 일주일에 ${times[nights]} 번까지 보낼 수 있어요.`
   }
@@ -1744,7 +1746,7 @@ const { home, prologue, help, careerStep } = (() => {
       say: (r) => [
         '설명회 자료를 안 버렸다',
         did(r, '정보')
-          ? '지난번에 받아 온 봉투가 두 상자다. {짝}이/가 버리자고 했는데 말리길 잘했다.'
+          ? '지난번에 받아 온 입시 자료가 두 상자다. {짝}이/가 버리자고 했는데 말리길 잘했다.'
           : '지난번에는 받아만 놓고 안 읽었는데, 이번에는 밑줄까지 그어 가며 읽었다.',
       ],
     },
@@ -1754,8 +1756,8 @@ const { home, prologue, help, careerStep } = (() => {
       gain: ['신뢰', 6],
       fit: (r) => (stat(r, 'self') < 50 ? 5 : did(r, '밀기') ? 3 : 0),
       say: () => [
-        '잔소리를 삼킬 줄 안다',
-        '{지난}이/가 잔소리 듣기 싫다고 전화를 끊은 뒤로 연습했다. 이제 웬만하면 참는다.',
+        '잔소리를 참을 줄 안다',
+        '{지난}이/가 잔소리 듣기 싫다고 전화를 끊은 뒤로 참는 연습을 했다. 이제 웬만하면 참는다.',
       ],
     },
     {
@@ -1780,7 +1782,7 @@ const { home, prologue, help, careerStep } = (() => {
     },
     {
       key: 'ledger',
-      talk: ['여보, 월급날 이만큼은 먼저 떼어 놓자.', '치킨값도 떼어 놨어?', '그건 맨 윗줄에 적었지.'],
+      talk: ['여보, 월급날 이만큼은 먼저 떼어 놓자.', '치킨값도 떼어 놨어?', '그건 제일 먼저 떼어 놨지.'],
       gain: ['현금', 60],
       fit: (r) => (r.counts?.red >= 6 || r.money?.debt >= 300 ? 5 : 0),
       say: (r) => [
@@ -1799,7 +1801,7 @@ const { home, prologue, help, careerStep } = (() => {
       say: (r) => [
         '졸업 앨범을 보여 준다',
         r.awards?.length
-          ? `{지난}이/가 준 ‘${r.awards[0].name}’을 {아이}이/가 읽었다. “이런 것도 상이야? 나도 할래.”`
+          ? `지난번에 {지난}이/가 준 ‘${r.awards[0].name}’ 상장을 {아이}이/가 봤다. “이런 상도 있어? 나도 만들어 줄게.”`
           : '{지난} 앨범을 {아이}이/가 먼저 넘겨 봤다. “나도 크면 이렇게 돼?”',
       ],
     },
@@ -1934,7 +1936,7 @@ const { home, prologue, help, careerStep } = (() => {
         ${r.style?.alias ? row('별명', r.style.alias) : ''}
         ${row('그만둔 까닭', '아이가 졸업함')}
         <p class="st-swear">위 사람이 아이 하나를 다 키웠음을 증명합니다.</p>
-        <i class="st-stamp" aria-hidden="true">냉장고<br>위원회</i></section>
+        <i class="st-stamp" aria-hidden="true">학부모<br>졸업</i></section>
       <div class="st-trades" role="group" aria-label="하나만 고르세요">${list
         .map(
           (v) =>
@@ -2350,8 +2352,10 @@ const { home, prologue, help, careerStep } = (() => {
     if (shot) return g.drawImage(shot, 0, 0)
     cardsOf[i](kit(g))
     // 간판 글씨는 글꼴이 온 뒤에 한 번 더 그린다.
-    if (!document.fonts.check('12px Gal', '학'))
-      document.fonts.load('12px Gal', '수학').then(() => c.isConnected && cardsOf[i](kit(g)))
+    document.fonts
+      .load('12px Gal', '수학')
+      .then(() => c.isConnected && cardsOf[i](kit(g)))
+      .catch(() => {})
   }
   // 우리 집에서 학원까지. 멀수록 길이 길고 버스가 오래 간다.
   function drawRide(c, minutes) {
@@ -2411,7 +2415,7 @@ const { home, prologue, help, careerStep } = (() => {
       art: ['after', 1],
       form: 1,
       noise: 'page',
-      text: '가방에서 가정통신문이 한 뭉치 나왔는데 전부 내일까지다.\n부모 칸만 비었다. 뭐라고 쓸까?',
+      text: '가방에서 가정통신문이 한 뭉치 나왔는데 전부 내일까지다.\n‘부모님이 바라는 장래 희망’ 칸이 비었다. 뭐라고 쓸까?',
       peek: 'kids',
       // 내가 쓴 것, 주고받은 말, 앨범에 남을 내 말과 그 뒤
       picks: [
@@ -2877,8 +2881,11 @@ const { home, prologue, help, careerStep } = (() => {
         .join('')}</ol>
       <details class="st-fold"><summary>저장은 어떻게 되나요?</summary><p>이 기기에 저절로 저장돼요. 다음에 들어오면
         ‘이어하기’가 맨 위에 보여요. 브라우저 기록을 지우면 저장도 함께 지워져요.</p></details>
+      <details class="st-fold"><summary>등급과 백분위가 뭐예요?</summary><p>고등학교 성적표에는 등급이 나와요. 1등급이 가장 좋고
+        5등급까지 있어요. 학교 성적으로 가는 수시는 이 등급을 봐요. 모의고사와 수능에는 백분위가 나와요. 백분위 88은 100명
+        가운데 88명보다 잘했다는 뜻이에요. 수능으로 가는 정시는 이 숫자를 봐요.</p></details>
       <details class="st-fold"><summary>입시 규칙은 진짜인가요?</summary><p>2028학년도 대입 규칙을 간단하게 줄였어요. 학교와 대학
-        이름은 지어낸 거예요. 진짜 원서를 쓸 때는 그해 모집 요강을 꼭 보세요.</p></details>
+        이름은 지어낸 거예요. 합격선은 2026학년도 실제 입시 결과를 보고 비슷하게 맞췄어요. 진짜 원서를 쓸 때는 그해 모집 요강을 꼭 보세요.</p></details>
       <details class="st-fold"><summary>만든 방식과 글꼴</summary><p>도트 그림과 캔버스 효과, 합성음으로 만든 play land
         게임이에요. 배경과 인물 그림은 이미지 생성 도구로 만들었고, 조사한 자료의 출처는 개발 문서에 있어요.</p>
         <p><small>Galmuri © 2019–2025 Lee Minseo (quiple@quiple.dev) · SIL OFL 1.1</small></p></details>

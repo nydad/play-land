@@ -71,7 +71,9 @@ function open(list) {
   const { months, kinds } = window['시험 자리']
   return list.map(({ id, kind, turn, pick, from, hand }) => {
     try {
-      put(handKey, !!hand)
+      // 저절로 지나가는 장면은 hand 자리에서만 재고, 나머지는 이야기를 펴서 잰다.
+      put(passKey, !!hand)
+      put(handKey, hand ? true : null)
       s = structuredClone(kind ? kinds[kind] : months[turn] || months[Object.keys(months).at(-1)])
       if (id) {
         s.turn = turn
@@ -84,11 +86,14 @@ function open(list) {
       if (pick != null && view === 'story' && !document.querySelector('.fl-result')) return { skip: true }
       document.getElementById('book').classList.add('fl-all')
       fitStage()
-      const ends = [...document.querySelectorAll(id ? '#under button' : '#under button, #paper button')].filter((n) => n.offsetHeight)
-      return {
-        ...window['시험 눈'](innerWidth),
-        below: Math.round(Math.max(0, ...ends.map((n) => n.getBoundingClientRect().bottom)) - innerHeight),
+      const low = () => {
+        const ends = [...document.querySelectorAll(id ? '#under button' : '#under button, #paper button')].filter((n) => n.offsetHeight)
+        return Math.round(Math.max(0, ...ends.map((n) => n.getBoundingClientRect().bottom)) - innerHeight)
       }
+      // 휴대폰의 긴 이야기는 두 걸음이다. 읽는 걸음을 재고, 눌러서 보기를 올린 뒤에 다시 잰다.
+      const read = low()
+      if (flow.step === 'read') storyTap(true)
+      return { ...window['시험 눈'](innerWidth), below: Math.max(read, low()) }
     } catch (error) {
       return { error: String(error.stack || error).split('\n').slice(0, 2).join(' ') }
     }

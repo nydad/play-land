@@ -12,7 +12,7 @@ const TEST = 116
 // 수능 달의 다섯 과목 평균이 들어와야 하는 자리
 // 공부로 밀어도 화면을 읽고 돌보면 제일 높고, 안 읽고 밀기만 하면 골고루보다 낮다.
 // 큰일이 몇 달씩 이어지는 2.1부터는 2.0보다 두세 점 낮게 잡는다. 너무 쉽다는 말을 듣고 일부러 내린 것이다.
-const targets = { 골고루: [59, 68], '읽는 공부': [63, 74], 공부: [58, 70], '다 시키기': [42, 58], 방치: [40, 50] }
+const targets = { 골고루: [70, 86], '읽는 공부': [74, 88], 공부: [62, 77], '다 시키기': [42, 58], 방치: [40, 50] }
 const mean = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0)
 const at = (list, p) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * p))]
 const core = (s) => mean(e.skills.slice(0, 5).map((k) => s[k]))
@@ -23,7 +23,7 @@ function live(way, i) {
   const s = e.startFamily({ ...options, area: undefined }, seed),
     policy = policyOf(way),
     awake = { ...policy, pick: e.autoPolicy('balance').pick },
-    row = { stops: 0, seasons: 0, stories: 0, crises: 0, months: 0, lowest: s.현금, red: 0, gift: 0, marks: {} }
+    row = { stops: 0, passes: 0, seasons: 0, stories: 0, crises: 0, months: 0, lowest: s.현금, red: 0, gift: 0, marks: {} }
   while (s.turn < TEST) {
     const item = e.current(s)
     if (!item) {
@@ -36,11 +36,15 @@ function live(way, i) {
       }
       continue
     }
-    row.stops++
-    if (item.kind === 'season') row.seasons++
-    if (item.kind === 'story') e.storyOf(item.id)?.crisis ? row.crises++ : row.stories++
+    // 저절로 지나가는 작은 일은 멈춤이 아니라 따로 센다.
+    if (e.passOf(s, item)) row.passes++
+    else {
+      row.stops++
+      if (item.kind === 'season') row.seasons++
+      if (item.kind === 'story') e.storyOf(item.id)?.crisis ? row.crises++ : row.stories++
+    }
     const before = core(s)
-    e.autoItem(s, item, row.stops % 2 ? awake : policy)
+    e.autoItem(s, item, (row.stops + row.passes) % 2 ? awake : policy)
     row.gift += core(s) - before
   }
   const record = (k) => mean(s.record.map((r) => r[k]))
@@ -117,12 +121,13 @@ print([
 ])
 console.log('\n얼마나 자주 멈추나 · 초5 3월부터 수능 전달까지')
 print([
-  ['방식', '한 달에 멈춘 횟수', '방향 고르기', '이야기', '위기(한 판)', '마이너스 통장(달)', '가장 낮은 통장'],
+  ['방식', '한 달에 멈춘 횟수', '저절로 지나간 일', '방향 고르기', '이야기', '위기(한 판)', '마이너스 통장(달)', '가장 낮은 통장'],
   ...Object.entries(table).map(([way, rows]) => {
     const per = (k) => (mean(rows.map((r) => r[k])) / rows[0].months).toFixed(2)
     return [
       way,
       per('stops'),
+      per('passes'),
       per('seasons'),
       per('stories'),
       mean(rows.map((r) => r.crises)).toFixed(1),

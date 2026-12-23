@@ -24,6 +24,10 @@ const known = {
   'stories-e.js': 'storiesE',
   'stories-f.js': 'storiesF',
   'stories-z.js': 'storiesZ',
+  'stories-g.js': 'storiesG',
+  'stories-p.js': 'storiesP',
+  'stories-q.js': 'storiesQ',
+  'stories-m.js': 'storiesM',
   'once.js': 'storiesOnce',
   'fund.js': 'storiesFund',
   'crises.js': 'crises',
@@ -31,8 +35,8 @@ const known = {
   'feed-home.js': 'homeLines',
   'slides.js': 'slides',
   // 이어지는 일과 그 뒤의 줄. 한 상자(affairStories, afterBook)에 여러 파일이 나눠 담는다.
-  ...Object.fromEntries(['a', 'b', 'c', 'd'].map((k) => [`affairs-${k}.js`, 'affairStories'])),
-  ...Object.fromEntries(['a', 'b', 'c'].map((k) => [`after-${k}.js`, 'afterBook'])),
+  ...Object.fromEntries([...'abcdefghijklmnopqrst'].map((k) => [`affairs-${k}.js`, 'affairStories'])),
+  ...Object.fromEntries(['a', 'b', 'c', 'd'].map((k) => [`after-${k}.js`, 'afterBook'])),
 }
 // 흐르는 한 줄을 모아 둔 파일
 const isLines = (f) => f.startsWith('feed') || f.startsWith('after') || f === 'slides.js'
@@ -46,7 +50,7 @@ const grades = ['초3', '초4', '초5', '초6', '중1', '중2', '중3', '고1', 
 const keyText = {
   place:
     'living room roomDay desk kitchen kitchenNight door shutDoor dinner paper chat fridge screen peek street academy academyDesk carsNight carFront carBack wayHome shadows umbrella studyCafe liveClass busStop subway playground river riverBike beach snack store library pharmacy clinic hospital er office bank pcRoom elevator moving grandma train airport moms gate classroom meeting hallway lab field club cafeteria nurse gym hall counsel tripBus editRoom examRoom interviewRoom dawn lunchbox graduation univ univSpring dorm bootcamp temple cathedral church',
-  who: 'me child partner couple meOnly partnerOnly family friend crush teacher teacherMe teacherM tutor rival grandma grandmaMe choi moms leader boss neighborDad upstairs guard principal cook consultant discipline interviewer mate doctor nurse landlord none',
+  who: 'me child partner couple meOnly partnerOnly family friend crush teacher teacherMe teacherM tutor rival grandma grandmaMe choi moms leader boss neighborDad upstairs guard principal cook consultant discipline interviewer mate doctor nurse landlord laundry none',
   face: 'home school uneasy sulky sleepy giggle focus quiet cheer proud startled shy',
   tone: 'smile listen tired awkward tears nag call upset',
   alarm: 'talk bell phone chat letter knock calendar pay academy alert',
@@ -61,7 +65,7 @@ const keyText = {
 const keys = Object.fromEntries(Object.entries(keyText).map(([k, v]) => [k, new Set(v.split(' '))]))
 const emotes = new Set(['!', '?', '...', 'zzz', '♪', '♥', '땀', '욱', '반짝', '돈'])
 const feedActs = new Set(
-  'academy tutor live study online self hobby family rest school ride-me ride-partner ride-bus partner me money friend sleep morning weekend exam vacation weather grandma neighbor town mood hush away spell grew'.split(
+  'academy tutor live study online self hobby family rest school ride-me ride-partner ride-bus partner me money friend sleep morning weekend exam vacation weather grandma neighbor town high mood hush away spell grew aim dorm dormhome dormback love result'.split(
     ' ',
   ),
 )
@@ -87,6 +91,7 @@ const badWords = [
 ]
 const softWords = ['확정', '대조', '응시', '조용히', '천천히', '가만히', '한참', '조금씩', '비로소', '문득']
 const goodDown = new Set(['피로', '스트레스', '짜증'])
+const skillNames = ['국어', '수학', '영어', '사회', '과학', '표현']
 
 // 게임 엔진 없이도 검사할 수 있게 조건문이 읽는 상태만 흉내 낸다.
 function sampleState(turn, i) {
@@ -161,6 +166,7 @@ function sampleState(turn, i) {
     spouse: { policy: 'care', streak: 0 },
     partner: { mode: 'care', label: '저녁 챙기기', line: '' },
     commute: 12,
+    high: { want: null, hope: null, aim: null, from: null, prep: 0, log: [], sent: {}, fee: null, low: false, left: null },
   }
 }
 // 조건과 글이 읽는 앞일을 찾아서, 그 일을 겪은 집과 겪지 않은 집을 섞어 만든다.
@@ -180,6 +186,27 @@ function livedState(turn, i, { seen, flags }) {
   // met 은 앞에 키운 아이가 겪은 일의 목록이라 따로 둔다.
   // 이사와 전학은 언제였는지를 적는 이름표라 참이 아니라 달로 넣는다.
   flags.forEach((name, k) => name !== 'met' && coin(k + 50) && (s.flags[name] = /^(moved|movedFar|newSchool)$/.test(name) ? turn - 1 - (i % 6) : true))
+  // 자사고에 간 집과 거기서 전학한 집, 집에서 학교까지의 거리도 섞는다.
+  if (turn >= 84 && turn < 120) {
+    // 여섯 갈래에 간 집을 고루 섞는다. 갈래마다 글과 조건이 다르다.
+    const went = ['', 'jasa', '', 'sci', '', 'lang', 'jasa', 'art', 'gift', 'work', '', 'job'][i % 12]
+    if (went) get('enterHigh')(s, went)
+    else s.commute = [12, 28, 48][i % 3]
+    if (typeof s.flags.leftJasa === 'boolean') s.flags.leftJasa = turn - 2
+  }
+  // 중학교에서는 냉장고에 붙은 목표와 낸 원서, 성적표를 섞는다.
+  if (turn >= 48 && turn < 84) {
+    const wide = [null, 'sci', 'lang', 'jasa', 'art', 'work', 'local'],
+      [want, hope] = [wide[i % 7], coin(90) ? wide[1 + ((i * 3) % 5)] : null]
+    Object.assign(s.high, { want, hope, aim: hope || want, from: turn - 3, prep: (i % 5) / 2 })
+    const cards = [57, 64, 69, 76, 81].filter((t) => t <= turn)
+    s.flags.reports = cards.map((t, k) => ({
+      turn: t,
+      name: ['중1 2학기', '중2 1학기', '중2 2학기', '중3 1학기', '중3 2학기'][k] + ' 성적표',
+      rows: skillNames.map((sub, n) => ({ sub, score: 45 + ((i * 13 + n * 17 + k * 5) % 55), grade: 'ABCDE'[(i + n + k) % 5] })),
+    }))
+    if (turn >= 74) for (const [k, key] of ['gift', 'sci', 'lang', 'jasa', 'art', 'work', 'job'].entries()) if ((i + k) % 5 === 0) s.high.sent[key] = { turn: turn - 1, in: [null, true, false][(i + turn + k) % 3] }
+  }
   if (turn >= 116 && i % 3 === 1) s.registered = 0
   if (turn >= 120) {
     s.repeatMode = i % 4
@@ -195,6 +222,12 @@ function livedState(turn, i, { seen, flags }) {
 // 역할과 방향 카드의 이름은 course.js 에 적힌 그대로 읽는다.
 const cardTable = (name) => new RegExp(`\\nconst ${name} = \\{[\\s\\S]*?\\n\\}\\n`).exec(readFileSync(join(root, 'course.js'), 'utf8'))?.[0] || `const ${name} = {}\n`
 const prelude = `${cardTable('meRoles')}${cardTable('childDirs')}
+const jasaSchool = '별마루고', recordLocation = () => {}, artOf = (s) => s.seed % 3
+const towns = Array.from({ length: 11 }, () => [0, 0, 0, 0, '', ['은평한빛고', '은평누리고']]), vacancyOf = () => '은평누리고'
+const mean = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0), sum = (list) => list.reduce((a, b) => a + b, 0)
+const gradeNorm = [26, 31, 36, 42, 47, 52, 56, 60, 64, 68, 72], normOf = (s) => gradeNorm[year(s)]
+const standing = (s, sub) => { const gap = s[skills[sub]] - normOf(s), level = gap < -13 ? 0 : gap < -5 ? 1 : gap < 6 ? 2 : gap < 15 ? 3 : 4; return { level, gap, word: ['많이 처졌어요', '조금 처졌어요', '보통이에요', '꽤 잘해요', '아주 잘해요'][level] } }
+const natures = [{ key: 'people', is: (s) => s.temper.social }, { key: 'drive', is: (s) => s.temper.competitive && !s.temper.sensitive }, { key: 'detail', is: (s) => s.temper.detail }]
 const finished = (s) => year(s) >= 9 && !!s.sat, awayNow = () => false, numb = (s) => (s.streak.numb || 0) >= 12, weekNo = (s) => s.turn * 4 + s.week
 const skills = ['국어','수학','영어','사회','과학','표현']
 const grades = ${JSON.stringify(grades)}
@@ -207,6 +240,7 @@ const mainTrack = (s) => s.interests.indexOf(Math.max(...s.interests))
 function randomAt(seed, key) { let h = seed | 0; for (const ch of String(key)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); h = Math.imul(h ^ (h >>> 16), 0x7feb352d); h = Math.imul(h ^ (h >>> 15), 0x846ca68b); return ((h ^ (h >>> 16)) >>> 0) / 4294967296 }
 const roll = (s, key, t = s.turn) => randomAt(s.seed, t + '/' + key)
 const pickOne = (s, key, pool, t = s.turn) => pool[Math.floor(roll(s, key, t) * pool.length)]
+const lineWords = () => '합격선은 내신 2.0등급', colleges = [{}], goalOf = () => 0, nearGoal = () => 0, dating = () => true
 const juniorWon = () => false, landed = (s) => s.registered != null
 const lessonFee = { academy: [16, 19, 24, 24], tutor: [30, 36, 45, 45], live: [0, 0, 34, 34], study: [2, 2, 2, 2], online: [4, 4, 5, 5] }
 const monthsSince = (s, role) => (s.role === role ? 0 : s.turn - (s.tended?.[role] ?? s.turn - 9))
@@ -219,12 +253,14 @@ const errors = [],
   rows = [],
   feeds = [],
   shown = []
-const sandbox = vm.createContext({ console })
+// 뒤의 셋은 crises.js 가 스스로 정한다. 그보다 먼저 읽는 once.js 에는 여기 것을 쓴다.
+const sandbox = vm.createContext({ console, forCollege: () => true, inDorm: () => false, pastHome: () => 0 })
 vm.runInContext(prelude + readFileSync(join(root, 'words.js'), 'utf8').replace("'use strict'", ''), sandbox)
 const get = (code) => vm.runInContext(code, sandbox)
 const tell = get('tell')
 const loaded = {}
-for (const file of ['slides.js', 'affairs.js']) {
+// 고등학교 입시(highs.js)는 이야기의 글과 조건이 묻는 함수라 엔진 없이도 읽어 둔다.
+for (const file of ['highs.js', 'slides.js', 'affairs.js']) {
   try {
     vm.runInContext(readFileSync(join(root, file), 'utf8').replace("'use strict'", ''), sandbox, { filename: file })
   } catch (e) {
@@ -261,6 +297,14 @@ for (const { f, e } of allStories) {
   ids.set(e.id, f)
 }
 const extraIds = new Set()
+// 이야기가 어느 큰일에 딸렸는지와, 그 일에 숨은 속사정의 열쇠들
+const homeOf = new Map()
+for (const [key, a] of Object.values(affairsIn).flat())
+  for (const id of [a.open, a.good, a.bad, a.away, ...(a.beats || []).map((b) => b.id), ...Object.values(a.later || {}).map((l) => l?.[0])]) if (id) homeOf.set(id, [key, Object.keys(a.truths || {})])
+const withTruths = (id, list) => {
+  const [key, truths] = homeOf.get(id) || []
+  return truths?.length ? list.flatMap((s) => truths.map((t) => ({ ...s, truths: { [key]: t }, lastAffair: key }))) : list
+}
 const turnOf = (text) => {
   const m = /^(초5|초6|중1|중2|중3|고1|고2|고3|재수)-(\d{1,2})$/.exec(text || '')
   if (!m || +m[2] < 1 || +m[2] > 12) return null
@@ -329,7 +373,8 @@ for (const file of files.filter((f) => !isLines(f))) {
   if (!Array.isArray(list)) continue
   const prefix = { 'crises.js': 'h-', 'once.js': 'o-', 'fund.js': 'u-' }[file] || (file.match(/stories-(\w)/)?.[1] || 'w') + '-',
     // 예전 이야기에서 옮겨 온 두 갈래는 예전 id 를 그대로 쓴다.
-    ours = (id) => id.startsWith(prefix) || (file.startsWith('affairs-') && /^(a-left|c-bully)/.test(id))
+    // stories-q.js 는 고등학교에 들어간 뒤의 이야기라 stories-g.js 와 같은 앞글자를 쓴다.
+    ours = (id) => id.startsWith(file === 'stories-q.js' ? 'g-' : prefix) || (file.startsWith('affairs-') && /^(a-left|c-bully)/.test(id))
   for (const e of list) {
     const at = `${file} ${e.id}`
     total++
@@ -390,7 +435,8 @@ for (const file of files.filter((f) => !isLines(f))) {
         return false
       }
     })
-    const readers = fit.length ? fit.slice(0, 60) : states.slice(0, 8)
+    const readers = withTruths(e.id, fit.length ? fit.slice(0, 60) : states.slice(0, 8)),
+      [, truths = []] = homeOf.get(e.id) || []
     let possible = 0
     for (const s of states) {
       try {
@@ -461,22 +507,41 @@ for (const file of files.filter((f) => !isLines(f))) {
         warns.push(`${w}: 잃는 것이 없다 (${p.fx})`)
       }
       const told = new Set()
+      // 속사정마다 갈리는 결과. 적지 않은 사정에서는 바깥의 then 이 나온다.
+      for (const [t, r] of Object.entries(p.by || {})) {
+        if (!truths.includes(t)) errors.push(`${w} by: 없는 속사정 '${t}'`)
+        for (const k of Object.keys(r)) if (!['then', 'fx', 'heat', 'clue', 'flag', 'who', 'place', 'face', 'tone', 'light', 'risk', 'next'].includes(k)) errors.push(`${w} by.${t}: 모르는 칸 '${k}'`)
+        if (r.fx) checkFx(`${w} by.${t} fx`, r.fx)
+        if (r.heat != null && !(Math.abs(r.heat) <= 40)) errors.push(`${w} by.${t}: heat ${r.heat}`)
+        for (const n of ['face', 'tone', 'who', 'place', 'light']) checkKey(`${w} by.${t}`, n, r[n])
+      }
+      for (const node of [p.clue, ...Object.values(p.by || {}).map((r) => r.clue)].filter(Boolean))
+        for (const text of typeof node === 'object' ? Object.values(node) : [node]) checkText(`${w} clue`, text, 14, 60)
+      if (p.clue && typeof p.clue === 'object') for (const t of truths) if (!p.clue[t]) errors.push(`${w} clue: 속사정 '${t}' 의 글이 없다`)
+      const whole = truths.length > 0 && truths.every((t) => p.by?.[t]?.then)
       for (const s of readers) {
         let then
+        const mine = p.by?.[s.truths?.[homeOf.get(e.id)?.[0]]]?.then ?? p.then
         try {
-          then = typeof p.then === 'function' ? p.then(s) : p.then
+          then = typeof mine === 'function' ? mine(s) : mine
         } catch (err) {
           errors.push(`${w}: then 함수 오류 — ${err.message}`)
           break
         }
         if (!told.has(then)) checkText(`${w} then`, then, 40, 150)
         told.add(then)
-        if (typeof p.then !== 'function') break
+        if (typeof mine !== 'function' && !p.by) break
       }
+      if (whole && p.then) warns.push(`${w}: by 가 속사정을 다 적었으니 바깥의 then 은 아무도 안 읽는다`)
       for (const n of ['face', 'tone', 'who', 'place', 'mini', 'light']) checkKey(w, n, p[n])
       if (p.need && !/^[가-힣]+(>=|<=)-?\d+$/.test(p.need)) errors.push(`${w}: need 모양 '${p.need}'`)
       if (p.flag && !/^(-?[a-zA-Z][\w-]*(@\d+)?)(\s+-?[a-zA-Z][\w-]*(@\d+)?)*$/.test(p.flag))
         errors.push(`${w}: flag 모양 '${p.flag}'`)
+      // 고등학교 입시에 쓰는 낱말(highs.js 맨 위). 틀어진 날에만 다른 일이 벌어지면 risk 에 따로 적는다.
+      for (const words of [p.high, p.risk?.high])
+        for (const word of String(words || '').split(/\s+/).filter(Boolean))
+          if (!/^(aim:(want|next|best|local|off|sci|lang|jasa|art|work)|prep[+-][\d.]+|(send|drop):(gift|sci|lang|jasa|art|work|job)|drop|more:(gift|sci|lang|jasa|art|work|job)[+-]0?\.\d+|enter(:(gift|sci|lang|jasa|art|work|job))?|leave|hired|paper[+-][\d.]+)$/.test(word))
+            errors.push(`${w}: high 낱말이 아니다 '${word}'`)
       if (
         p.board &&
         !/^(rest|[+-](academy|tutor|live|study|online|self|hobby|family)(:\d)?)(\s+(rest|[+-](academy|tutor|live|study|online|self|hobby|family)(:\d)?))*$/.test(
@@ -526,6 +591,8 @@ function variants(w, node, seen = []) {
   for (let i = 0; i < 48; i++) {
     const s = livedState(30 + ((i * 11) % 90), i, { seen, flags: [] })
     if (i % 4 === 1) s.flags.separate = 999
+    const [key, truths] = Object.values(affairsIn).flat().map(([k, a]) => [k, Object.keys(a.truths || {})]).find(([k]) => w.includes(` ${k} `)) || []
+    if (truths?.length) Object.assign(s, { truths: { [key]: truths[i % truths.length] }, lastAffair: key })
     s.affair = { id: '', from: s.turn * 4 - 9, last: s.turn * 4 - 2, heat: 10 + ((i * 17) % 90), peak: 80, step: i % 6 }
     try {
       out.add(node(s))
@@ -610,25 +677,43 @@ const cardWords = { near: /옆에(?:서)? (?:있어|왜|앉)/, work: /돈을 더
 const cardsIn = (text) => Object.keys(cards).filter((k) => text.includes(cards[k].name) || cardWords[k]?.test(text))
 // 그 일이 시작될 수 있는 주(여덟 해를 주로 센 번호)
 function starts(a) {
-  const { at } = storyAt(a.open) || {}
-  if (at) return [at].flat().map((x) => turnOf(x) * 4 + 1)
-  const weeks = []
+  const weeks = [],
+    open = (turn) => (a.span || []).some(([x, y]) => turn >= turnOf(x) && turn <= turnOf(y)) && (!a.months || a.months.includes(((turn + 2) % 12) + 1))
   for (let turn = 24; turn < 120; turn++)
     for (let week = 0; week < 3; week++)
       try {
-        if (a.when?.({ ...sampleState(turn, 1), week, flags: { phone: true } })) weeks.push(turn * 4 + week)
+        if (open(turn) && (!a.when || a.when({ ...sampleState(turn, 1), week, flags: { phone: true } }))) weeks.push(turn * 4 + week)
       } catch {
         return []
       }
   return weeks
 }
-// 전학하면 거기서 끝나는 일
-const atSchool = ['left', 'accused', 'skip']
 const schoolWords = /급식|교실|복도|등굣길|교문|쉬는 시간|체육 시간|운동장|선생님이 조회/
 for (const [file, list] of Object.entries(affairsIn).filter(([f]) => files.includes(f)))
   for (const [key, a] of list) {
     const at = `${file} ${key}`
-    for (const k of ['name', 'who', 'open', 'heat', 'push', 'help', 'aid', 'why', 'say', 'lines', 'beats', 'good', 'bad', 'letter']) if (!a[k]) errors.push(`${at}: ${k} 가 없다`)
+    // 한두 달에 끝나는 작은 일은 편지와 여름 사진까지 남기지 않는다.
+    const small = !!a.short,
+      tied = !!a.within
+    for (const k of ['name', 'who', 'open', 'span', 'kind', 'heat', 'push', 'help', 'aid', 'why', 'say', 'lines', 'beats', 'good', 'bad', ...(small ? [] : ['letter'])]) if (!a[k]) errors.push(`${at}: ${k} 가 없다`)
+    for (const pair of a.span || []) if (pair.length !== 2 || pair.some((x) => turnOf(x) == null) || turnOf(pair[0]) > turnOf(pair[1])) errors.push(`${at}: span 모양 '${pair}'`)
+    if (!starts(a).length) errors.push(`${at}: 시작할 수 있는 주가 없다`)
+    if (!['peer', 'self', 'school', 'home'].includes(a.kind)) errors.push(`${at}: kind '${a.kind}'`)
+    if (a.within && !['class', 'school'].includes(a.within)) errors.push(`${at}: within '${a.within}'`)
+    if (a.girl != null && typeof a.girl !== 'boolean') errors.push(`${at}: girl 은 true 나 false`)
+    if (storyAt(a.open)?.at) errors.push(`${at}: 여는 이야기에는 at 을 적지 않는다. span 이 때를 정한다`)
+    for (const [i, r] of enough(`${at} signs`, a.signs, small ? 3 : 4, 8).entries()) {
+      checkLine(`${at} signs ${i + 1}`, r)
+      if (r?.when) errors.push(`${at} signs ${i + 1}: when 은 적지 않는다`)
+    }
+    if (a.signs?.length) {
+      for (const how of ['open', 'shut'])
+        if (!a.ask?.[how]) errors.push(`${at}: ask.${how} 가 없다`)
+        else for (const text of variants(`${at} ask.${how}`, a.ask[how])) checkText(`${at} ask.${how}`, text, 30, 110)
+      if (!a.hint) errors.push(`${at}: hint 가 없다`)
+      else checkText(`${at} hint`, a.hint, 6, 24)
+    }
+    for (const p of a.parts || []) if (!['good', 'bad'].includes(p)) errors.push(`${at}: parts '${p}'`)
     if (!['child', 'me', 'couple'].includes(a.who)) errors.push(`${at}: who '${a.who}'`)
     if (plain(a.name || '').length > 12) errors.push(`${at}: 이름표가 길다 '${a.name}'`)
     for (const id of [a.open, a.good, a.bad, ...(a.beats || []).map((b) => b.id)]) if (id && !storyAt(id)) errors.push(`${at}: 이야기 '${id}' 가 없다`)
@@ -649,12 +734,12 @@ for (const [file, list] of Object.entries(affairsIn).filter(([f]) => files.inclu
       if (extra.length) errors.push(`${at} ${part}: 도움이 안 되는 카드를 말한다 ${named(extra)}`)
       if (lost.length) (part === 'aid' ? errors : warns).push(`${at} ${part}: 도움이 되는 카드를 빠뜨렸다 ${named(lost)}`)
     }
-    for (const [k, least] of [['hot', 7], ['mid', 6], ['ease', 5]]) {
+    for (const [k, least] of small ? [['hot', 3], ['mid', 3], ['ease', 2]] : [['hot', 7], ['mid', 6], ['ease', 5]]) {
       const n = (a.lines || []).filter((r) => (r.when || 'mid') === k).length
       if (n < least) warns.push(`${at}: ${k} 줄이 ${n}개 (${least}개 이상)`)
       if ((a.say?.[k] || []).length < 3) warns.push(`${at}: ${k} 말풍선이 모자란다`)
       for (const node of a.say?.[k] || []) eachText(`say.${k}`, node, 3, 22, (w, text) => told(text).length > 24 && warns.push(`${w}: 말풍선이 길다 “${text}”`))
-      for (const [i, node] of enough(`${at} season.${k}`, a.season?.[k], 2).entries()) eachText(`season.${k} ${i + 1}`, node, 55, 100)
+      for (const [i, node] of (small && !a.season ? [] : enough(`${at} season.${k}`, a.season?.[k], small ? 1 : 2)).entries()) eachText(`season.${k} ${i + 1}`, node, 55, 100)
     }
     ;(a.lines || []).forEach((r, i) => {
       checkLine(`${at} 줄 ${i}`, r, seen)
@@ -662,12 +747,12 @@ for (const [file, list] of Object.entries(affairsIn).filter(([f]) => files.inclu
     })
     eachText('why', a.why, 30, 120, plainEnd)
     eachText('aid', a.aid, 14, 80, polite)
-    for (const how of ['good', 'bad']) {
+    for (const how of small && !a.letter ? [] : ['good', 'bad']) {
       if (!a.letter?.[how]) errors.push(`${at}: letter.${how} 가 없다`)
       eachText(`letter.${how}`, a.letter?.[how], 20, 120)
     }
     // 끝난 뒤 석 달 동안 흐르는 줄. 철에 따라 갈아 끼우는 줄(if)이 있으면 그만큼 더 적는다. moved 는 전학으로 끝난 집의 줄이다.
-    for (const [how, least, most] of [['good', 2, 3], ['bad', 4, 5], ...(a.wake?.moved ? [['moved', 1, 4]] : [])])
+    for (const [how, least, most] of [['good', small ? 1 : 2, 3], ['bad', small ? 2 : 4, 5], ...(a.wake?.moved ? [['moved', 1, 4]] : [])])
       for (const [i, r] of enough(`${at} wake.${how}`, a.wake?.[how], least, most + (a.wake?.[how] || []).filter((r) => r?.if).length).entries()) {
         const w = `${at} wake.${how} ${i + 1}`
         checkLine(w, r, seen)
@@ -678,7 +763,7 @@ for (const [file, list] of Object.entries(affairsIn).filter(([f]) => files.inclu
       }
     for (const how of Object.keys(a.wake || {})) if (!['good', 'bad', 'moved'].includes(how)) errors.push(`${at}: wake.${how} 는 아무도 안 읽는다`)
     // 못 막은 일이 남기는 자리
-    if (!a.scar) blanks.push(`${at} scar: 없다`)
+    if (!a.scar) small || blanks.push(`${at} scar: 없다`)
     else if (!Array.isArray(a.scar) || a.scar.length !== 2) errors.push(`${at} scar: [이름표, 한 문장] 이어야 한다`)
     else {
       eachText('scar 이름표', a.scar[0], 3, 12, (w, text) => told(text).length > 13 && errors.push(`${w}: 길다 '${text}'`))
@@ -689,14 +774,14 @@ for (const [file, list] of Object.entries(affairsIn).filter(([f]) => files.inclu
       })
     }
     // 아이가 겪는 일은 여름 사진과 가을 무대에도 자국이 남는다. 그때까지 끌 수 있는 일만 적는다.
-    if (a.who === 'child') {
+    if (a.who === 'child' && !small) {
       const lasts = (on, week) => starts(a).some((from) => Array.from({ length: Math.max(0, (a.max ?? 28) - 4) }, (_, k) => from + 1 + k).some((w) => (((w >> 2) + 2) % 12) + 1 === on && (w & 3) === week && w >> 2 < 108))
       const said = a.photo ?? (lasts(8, 3) ? [] : null)
       for (const node of said ? enough(`${at} photo`, said, 1) : [])
         eachText('photo', node, 5, 45, (w, text) => !/^“[^“”]+”$/.test(text) && errors.push(`${w}: 아이가 하는 한마디를 “ ” 안에 적는다 '${text}'`))
       if (a.stage) eachText('stage', a.stage, 40, 130)
       else if (lasts(9, 0)) blanks.push(`${at} stage: 없다`)
-    } else for (const k of ['photo', 'stage']) if (a[k]) warns.push(`${at}: ${k} 는 아이가 겪는 일에만 쓴다`)
+    } else if (a.who !== 'child') for (const k of ['photo', 'stage']) if (a[k]) warns.push(`${at}: ${k} 는 아이가 겪는 일에만 쓴다`)
     // 몇 달 뒤의 뒷이야기, 전학한 뒤의 끝, 같이 오면 안 되는 이야기
     for (const [how, row] of Object.entries(a.later || {})) {
       const [id, months] = Array.isArray(row) ? row : []
@@ -705,12 +790,14 @@ for (const [file, list] of Object.entries(affairsIn).filter(([f]) => files.inclu
       else if (!storyAt(id).chain && !storyAt(id).crisis) errors.push(`${at} later.${how}: ${id} 에 chain: true 가 없다`)
       if (!(months >= 1 && months <= 12)) errors.push(`${at} later.${how}: 몇 달 뒤인지 '${months}'`)
     }
-    if (a.away != null) {
+    if (a.away === '') {
+      if (!small) errors.push(`${at} away: 큰일은 전학한 뒤의 끝 이야기를 적는다`)
+    } else if (a.away != null) {
       if (!storyAt(a.away)) errors.push(`${at} away: 이야기 '${a.away}' 가 없다`)
       else if (!storyAt(a.away).chain) errors.push(`${at} away: ${a.away} 에 chain: true 가 없다`)
       if ([a.open, a.good, a.bad, ...(a.beats || []).map((b) => b.id)].includes(a.away)) errors.push(`${at} away: ${a.away} 는 이 일의 다른 자리에도 쓰인다`)
-      if (!atSchool.includes(key)) warns.push(`${at}: away 는 전학하면 끝나는 일에만 쓴다`)
-    } else if (atSchool.includes(key)) blanks.push(`${at} away: 전학한 뒤의 끝 이야기가 없다`)
+      if (!tied) warns.push(`${at}: away 는 전학하면 끝나는 일(within)에만 쓴다`)
+    } else if (tied) blanks.push(`${at} away: 전학한 뒤의 끝 이야기가 없다`)
     if (a.clash != null && !Array.isArray(a.clash)) errors.push(`${at}: clash 는 목록이어야 한다`)
     for (const id of Array.isArray(a.clash) ? a.clash : []) {
       if (!storyAt(id)) errors.push(`${at} clash: 이야기 '${id}' 가 없다`)
@@ -757,7 +844,8 @@ if (files.includes('slides.js')) {
           if (i % 3 === 2 && e.dir) s.dir = e.dir[i % e.dir.length]
           if (kind === 'apart') s.flags.separate = 999
           try {
-            texts.set(node(s), 1)
+            // 처음 하는 말, 두 번째 말의 묶음으로 내놓기도 한다.
+            for (const text of [node(s)].flat()) texts.set(text, 1)
           } catch (err) {
             if (err.name === 'ReferenceError') warns.push(`${w}: 엔진 없이는 못 읽는다 — ${err.message}. tests/words.mjs 가 읽는다`)
             else errors.push(`${w}: 글 함수 오류 — ${err.message}`)
@@ -796,7 +884,7 @@ if (files.includes('slides.js')) {
   if (!get("typeof clingLines !== 'undefined' && typeof clingWhy !== 'undefined'")) blanks.push('slides.js clingLines, clingWhy: 없다')
   else {
     enough('slides.js clingLines', get('clingLines'), 4).forEach((r, i) => checkLine(`slides.js clingLines ${i + 1}`, r))
-    checkWhy('slides.js clingWhy', get('clingWhy'))
+    for (const text of [get('clingWhy')].flat()) checkWhy('slides.js clingWhy', text)
   }
   console.log(`\nslides.js 내리막 ${Object.keys(slides).length}가지, 줄 ${n}개`)
 }

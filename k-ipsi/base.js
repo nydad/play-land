@@ -35,7 +35,7 @@ const presets = [
   },
   {
     name: '맞벌이 집',
-    tag: '둘이 벌어 셋이 산다',
+    tag: '둘 다 회사에 다녀서 늘 바쁘다',
     line: '매달 조금은 남는다. 다만 저녁 여섯 시에 집에 있는 어른이 없다.',
     good: '아이가 혼자 하는 데 익숙해요',
     hard: '둘 다 바빠서 우리 부부 체력이 빨리 떨어져요',
@@ -47,14 +47,15 @@ const presets = [
   },
   {
     name: '빠듯한 집',
-    tag: '월급날이 늘 멀다',
+    tag: '월급날이 오기 전에 통장이 빈다',
     line: '학원 하나 고르는 데도 일주일씩 걸린다. 그만큼 따져 보고 보낸다.',
     good: '아이가 자기 일을 알아서 챙겨요',
     hard: '학원 하나만 늘려도 통장이 비어요',
     load: { hope: [-1, -2, -2, -2], parents: -3, alone: 6 },
     salary: [280, 130],
     bank: 500,
-    base: 270,
+    // 가끔이라도 돈을 더 벌거나 아끼면 마이너스인 달이 여덟 해에 열다섯 달을 안 넘고, 다 시키면 내내 마이너스이게 맞춘 값이다.
+    base: 262,
     area: 0,
   },
 ]
@@ -97,7 +98,7 @@ const towns = [
     20,
     '성남',
     ['정자가람고', '수내가온고'],
-    '아이는 탄천 징검다리를 건너 학원에 가고, 부모는 광역버스에서 존다.',
+    '아이는 징검다리를 건너 학원에 가고, 서울로 출근하는 부모는 버스에서 존다.',
     0.75,
   ],
   [
@@ -274,9 +275,15 @@ const givenNames = [
 // 새 칸이 생기기 전에 저장한 집도 빠진 칸 없이 이어서 한다.
 function mendSave(z) {
   const fresh = makeFamily({ ...z.family, name: z.name, area: z.area }, z.seed),
-    before21 = z.affairs === undefined
+    before21 = z.affairs === undefined,
+    before31 = z.clues === undefined,
+    beforeHighs = z.high === undefined
   for (const k of Object.keys(fresh)) if (z[k] === undefined) z[k] = fresh[k]
   if (before21 && typeof adoptAffairs === 'function') adoptAffairs(z)
+  // 3.1에서 아이마다 갈리는 방식을 다시 정했다. 전에 알아낸 것은 지금 기준으로 고쳐 적는다.
+  if (before31 && typeof likes === 'function') for (const k of Object.keys(z.known)) if (!k.includes(':')) z.known[k] = likes(z, k)
+  // 고등학교 칸이 없던 저장이면 벌써 쓴 자사고 원서를 옮겨 적는다.
+  if (beforeHighs && typeof mendHigh === 'function') mendHigh(z)
   return z
 }
 function makeFamily(options, seed) {
@@ -356,6 +363,10 @@ function makeFamily(options, seed) {
     // 지금 벌어진 이어지는 일과 다 겪은 일들의 끝, 멈추지 않으면 내려가는 수치, 몇 주 뒤에 돌아올 줄 (affairs.js)
     affair: null,
     affairs: {},
+    // 여덟 해 동안 올 큰일의 달력, 지금 보이는 조짐, 일마다 숨은 속사정 (affairs.js)
+    affairPlan: null,
+    omen: null,
+    truths: {},
     slides: {},
     after: [],
     // 냉장고 배치표: 내 욕심을 붙인 칸, 켜진 맨 윗칸, 지금 방향으로 석 달에 느는 점수
@@ -379,6 +390,12 @@ function makeFamily(options, seed) {
     // 부모가 고른 방식의 횟수와, 겪어 보고 알게 된 아이의 반응
     style: {},
     known: {},
+    // 지금까지 본 단서와 드러난 성향(nature.js)
+    clues: {},
+    cluesTold: [],
+    natures: {},
+    // 고등학교 입시: 아이 마음, 냉장고에 붙은 목표, 낸 원서, 다달이 나가는 돈(highs.js)
+    high: { want: null, hope: null, aim: null, from: null, prep: 0, log: [], sent: {}, fee: null, low: false, left: null },
     feed: {},
     album: [],
     log: [],

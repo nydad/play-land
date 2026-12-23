@@ -9,6 +9,9 @@
 //   '*3' 은 그 마디를 세 번, '(…)*2' 는 묶음을 두 번 되풀이한다. '-' 하나만 적으면 한 마디를 쉰다.
 // 세기(dyn)는 마디마다 숫자 하나씩이고 6이 보통이다. turns 는 되풀이할 때마다 바꿔 끼울 편곡이다.
 //
+// 고등학교 세 해는 계절마다 다른 곡(이름 뒤에 2)을 튼다. 큰일이 있는 달에는 night, 부부가 따로 사는 동안에는 apart 가 나온다.
+// 어느 때 무엇을 트는지는 flow.js 의 seasonTune 이 정한다. 고친 뒤에는 node tools/sound_check.mjs 로 잰다.
+//
 // 제목, 봄, 겨울, 시험, 기다림, 결말은 학교 종 네 음 '미 시 도 솔'을 나눠 쓴다. 봄은 거꾸로, 시험은 단조로 부르고,
 // 기다림은 마지막 한 음을 끝내 치지 않는다. 합격 소리가 그 빈 음을 채운다. 결말은 첫 봄의 가락을 느리게 다시
 // 부른다. 가락을 고칠 때 이 약속은 남겨 둔다.
@@ -33,6 +36,7 @@ const Sound = (() => {
         {},
         { sing: 'flute', duet: 1 },
         { rest: [0, 8], parts: [['harp', '0.1.2.3.4.3.2.1.', 57, 0.32]] },
+        { duet: 1, dyn: '5556566756566654' },
       ],
     },
     // 셋째 단락은 마디의 첫 음이 레, 레#, 미, 파로 반음씩 피어오른다
@@ -96,7 +100,7 @@ const Sound = (() => {
       drum: `..h...h...h...h.*7 z.h...h...h...h. ..h...h...h...h.*8
         r..r..r...r.r... .r..r...r..r..r. r...r..r.r....r. ..r....r....r...
         ..h...h...h...h.*3 z.h...h...h...h.`,
-      turns: [{}, { sing: 'flute' }, { rest: [0, 8] }, { duet: 1 }],
+      turns: [{}, { sing: 'flute' }, { rest: [0, 8], parts: [['pluck', '..0.1...2.1.2...', 62, 0.27]] }, { duet: 1 }],
     },
     // 베이스가 라에서 미까지 반음씩 내려가는 왈츠. 가운데 단락에만 볕이 들어, 베이스가 도로 반음씩 올라온다
     autumn: {
@@ -137,7 +141,7 @@ const Sound = (() => {
       lead: `@box b5:6 a5:2 g#5:4 e5 | f#5:8 b4:4 - | g#5:6 f#5:2 e5:4 c#5 | d#5:8 b4:4 - |
         c#5:4 e5 g#5 b5 | c#6:8 g#5:4 - | a5 g#5:2 f#5 e5:4 c#5 | f#5 e5 d#5:6 -:2 |
         g#5:4 d#5 e5 b4 | c#5:6 b4:2 c#5:4 e5 | g#5 d#5 e5 b4 | a4:6 b4:2 c#5:4 e5 |
-        g#5:6 f#5:2 e5:4 c#5 | b4 c#5 c5 e5 | g#5:6 f#5:2 f#5:4 d#5 | e5:8 -`,
+        g#5:6 f#5:2 e5:4 c#5 | b4 c#5 c5 e5 | g#5:6 f#5:2 f#5:4 d#5 | e5:6 b4:2 g#4:4 -`,
       dyn: '6656665566456665',
       bass: '1...............',
       drum: '-*7 w............... -*7 w...............',
@@ -145,7 +149,12 @@ const Sound = (() => {
         ['pad', 'o...............', 52, 0.16],
         ['box', '....1...2...1...*3 ....1...2.1.3...', 57, 0.15],
       ],
-      turns: [{}, { rest: [0, 4] }, { sing: 'flute', dyn: '5545554455345554' }],
+      turns: [
+        {},
+        { rest: [0, 4], parts: [['pad', 'o...............', 52, 0.12], ['box', '0...1...2...1...', 64, 0.2]] },
+        { sing: 'flute', dyn: '5545554455345554' },
+        { duet: 1, parts: [['pad', 'o...............', 52, 0.12], ['harp', '0...1...2...1...', 57, 0.26]] },
+      ],
     },
     // 불 꺼진 거실에 벽시계만 간다. 초침은 진짜로 1초에 한 번 친다
     tense: {
@@ -163,13 +172,34 @@ const Sound = (() => {
       bass: '1.......-.....1.',
       parts: [['keys', '0.1.2.1.0.1.2.1.', 50, 0.2]],
       drum: 't.......o.......',
-      turns: [{}, { sing: 'flute', duet: 1 }, { rest: [0, 8] }],
+      // 큰일이 몇 달씩 이어지면 이 곡을 자주 듣는다. 둘째와 넷째 바퀴는 아예 다른 가락으로 간다
+      turns: [
+        {},
+        {
+          chords: 'Am:16 Fmaj7 Dm7 E7 Am Am/G F#m7b5 Fmaj7 Dm7 Am/C Bm7b5 E7 Am F/A Dm/A E7',
+          lead: `@flute e5:4 -:2 e5 c5:4 a4 | a4:4 c5 e5:6 -:2 | f5:4 -:2 f5 d5:4 a4 | g#4:4 b4 e5:6 -:2 |
+            a5:4 -:2 a5 e5:4 c5 | c5:6 b4:2 a4:8 | a4:4 c5 e5:6 -:2 | e5:4 c5 a4:6 -:2 |
+            d5:2 f5 a5:8 f5:4 | e5:6 c5:2 a4:8 | d5:4 f5 b4:6 -:2 | e5:4 g#4 b4 d5 |
+            c5:4 -:12 | a4:4 c5 f5:6 -:2 | d5:4 f5 a4:6 -:2 | g#4:4 b4 d5:6 -:2`,
+          dyn: '5565667677765566',
+        },
+        { rest: [0, 8], parts: [['keys', '0.1.2.1.0.1.2.1.', 59, 0.24]] },
+        {
+          chords: 'Am:16 Fmaj7 Dm7 E7 Am Am/G F#m7b5 Fmaj7 Dm7 Am/C Bm7b5 E7 Am F/A Dm/A E7',
+          lead: `@reed -:4 a4:2 b4 c5:4 e5 | d5:6 c5:2 a4:8 | -:4 a4:2 d5 f5:4 e5 | e5:6 d5:2 b4:8 |
+            -:4 c5:2 e5 a5:4 g5 | g5:6 e5:2 c5:8 | e5:4 a4 c5 e5 | f5:6 e5:2 c5:8 |
+            a5:4 f5 d5 f5 | e5:4 c5:2 d5 e5:8 | f5:4 d5 b4 d5 | e5:6 d5:2 b4:4 g#4 |
+            a4:12 -:4 | -:16 | f5:4 e5:2 d5 a4:8 | b4:12 -:4`,
+          dyn: '5566676777765455',
+        },
+        { sing: 'flute', duet: 1 },
+      ],
     },
     // 불 켜진 부엌에서 두 사람이 번갈아 말한다. 앞 단락은 으뜸화음에 앉지 못하고 두 화음 사이를 서성인다
     night: {
       bpm: 64,
       key: 3,
-      vol: 0.097,
+      vol: 0.102,
       echo: [6, 0.3, 0.22],
       chords: `Abmaj7:16 Gm7 Abmaj7 Gm7 Fm7 Gm7 Abmaj7 Bb7sus4
         Ebmaj7 Dm7b5:8 G7 Cm7:16 Bbm7:8 Eb7 Abmaj7:16 Db7 Eb/G Fm7:8 Bb7sus4`,
@@ -180,7 +210,19 @@ const Sound = (() => {
       dyn: '5565566766556765',
       bass: '1.........5.....',
       parts: [['keys', 'x.....x......... x.........x.....', 55, 0.2]],
-      turns: [{}, { rest: [0, 8] }, { sing: 'flute' }],
+      turns: [
+        {},
+        { rest: [0, 8], parts: [['keys', '0...2...1...2... 0...1...2...1...', 62, 0.24]] },
+        {
+          chords: 'Cm7:16 Fm7 Bb7 Ebmaj7 Abmaj7 Dm7b5 G7 Cm7 Abmaj7 Gm7 Fm7 Ebmaj7 Abmaj7 Gm7 Fm7:8 Bb7sus4 Ebmaj7:16',
+          lead: `@reed eb5:4 c5:2 g4:6 bb4:2 c5 | ab4:4 c5:2 f5:6 eb5:4 | @flute d5 f5:2 ab5:6 g5:4 | g5:10 -:6 |
+            @reed c5:4 eb5:2 g5:6 f5:4 | f5 d5:2 ab4:6 c5:4 | @flute b4 d5:2 f5:6 d5:4 | eb5:10 -:6 |
+            @reed eb5:2 c5 ab4:4 c5 eb5 | d5:6 bb4:2 g4:4 bb4 | ab4:2 c5 f5:4 eb5 c5 | bb4 g4:2 bb4:6 -:4 |
+            @flute c5:2 eb5 g5:6 ab5:2 g5:4 | f5:6 d5:2 bb4:4 d5 | eb5 c5 bb4 ab4 | g4:10 -:6`,
+          dyn: '5565566555665655',
+        },
+        { sing: 'flute' },
+      ],
     },
     // 셋째 단락은 화음도 가락도 한 계단씩 올라가 남은 시간을 조인다
     exam: {
@@ -196,15 +238,28 @@ const Sound = (() => {
         e5 g5 c6:4 b5:2 g5 e5:4 | a5:3 g5:1 f#5:2 e5 c5:4 a4 | b4:2 d#5 f#5 a5 g5:4 f#5 | e5:8 - |
         b5:3 a5:1 g5:2 e5 a5:4 c6 | a5:3 g5:1 f#5:2 d5 f#5:4 a5 |
         g5:3 f#5:1 d5:2 b4 d5:4 g5 | e5:6 f#5:2 g5:8 |
-        c5:2 e5 a5:4 g5:2 f#5 e5:4 | d#5:6 e5:2 f#5:4 b4 | e5:12 -:4 | -:16 |
-        g5:3 f#5:1 g5:2 b5 e5:4 g5 | a5:3 g5:1 a5:2 c6 f#5:4 a5 |
+        c5:2 e5 a5:4 g5:2 f#5 e5:4 | d#5:6 e5:2 f#5:4 b4 | e5:12 -:4 | -:4 @box b4:2 e5 g5:4 f#5 |
+        @soft g5:3 f#5:1 g5:2 b5 e5:4 g5 | a5:3 g5:1 a5:2 c6 f#5:4 a5 |
         b5:3 a5:1 b5:2 d6 g5:4 b5 | c#6:6 a5:2 e5:8 |
         c6:3 b5:1 g5:2 e5 g5:4 c6 | d6:3 c6:1 a5:2 f#5 a5:4 d6 | b5 e5 f#5 a5 | b5:6 a5:2 f#5:4 d#5`,
       dyn: '665656667766655456667787',
       bass: '1.-.1.-.5.-.1.-.',
       parts: [['pluck', '0.1.2.1.0.1.2.1.', 59, 0.26]],
       drum: '..p.....p.p..... ....p.p.....p...',
-      turns: [{}, { sing: 'box' }, { rest: [0, 8] }, { sing: 'reed', duet: 1 }],
+      turns: [
+        {},
+        { sing: 'box', parts: [['pluck', '0.1.2.1.0.1.2.1.', 62, 0.32]] },
+        {
+          chords: 'Em:16 Bm7 C D Em Am7 B7sus4 B7 C D Bm7 Em7 Am7 F#m7b5 B7 Em',
+          lead: `@reed e5:2 g5 b5:3 a5:1 g5:4 e5 | d5:2 f#5 a5:3 g5:1 f#5:4 d5 | e5:2 g5 c6:3 b5:1 g5:4 e5 | f#5:6 g5:2 a5:4 - |
+            g5:2 g5 f#5 g5 b5:4 e5 | c6:3 b5:1 a5:2 g5 e5:4 c5 | e5 f#5:2 a5 b5:4 a5 | f#5:6 e5:2 d#5:4 - |
+            g5:2 e5 c5:4 e5:2 g5 c6:4 | a5:2 f#5 d5:4 f#5:2 a5 d6:4 | b5:6 a5:2 f#5:4 d5 | g5:6 f#5:2 e5:4 b4 |
+            c5:2 e5 a5 g5 e5:4 c5 | a4:2 c5 e5 f#5 a5:4 f#5 | b5:3 a5:1 f#5:2 d#5 a5:4 f#5 | e5:12 -:4`,
+          dyn: '5566667667766765',
+        },
+        { rest: [0, 8], parts: [['pluck', '0.1.2.1.0.1.2.1.', 64, 0.28]] },
+        { sing: 'reed', duet: 1 },
+      ],
     },
     wait: {
       bpm: 66,
@@ -218,9 +273,28 @@ const Sound = (() => {
         @box b5 d5 e5 - | @flute -:8 b4:4 e5 | @box d6 e5 f#5 - | -:16`,
       dyn: '5555555555565676',
       bass: '1...............',
-      parts: [['pad', 'x...............', 55, 0.17]],
+      // 가락이 비는 마디에는 하프가 두 음만 놓는다
+      parts: [
+        ['pad', 'x...............', 55, 0.17],
+        ['harp', '- ....0.......1...', 64, 0.36],
+      ],
       drum: 'bd..bd..bd..bd..',
-      turns: [{}],
+      // 어느 바퀴에서도 종소리의 마지막 음(라)은 비워 둔다
+      turns: [
+        {},
+        { sing: 'flute', parts: [['harp', '0...1...2...1...', 60, 0.36]] },
+        {
+          lead: `@box -:16 | f#5:4 c#5 d5 - | -:16 | b5:4 f#5 g5 - |
+            -:16 | d6:4 a5 b5 - | -:16 | e5:4 g5 d5 - |
+            @flute g5:6 f#5:2 e5:4 b4 | g5:4 f#5:2 e5 b4:8 | f#5:6 e5:2 d5:4 b4 | @box f#5:4 c#5 d5 - |
+            @flute b5:6 g5:2 d5:4 e5 | g5:6 f#5:2 e5:4 d5 | e5:6 g5:2 d5:8 | @box f#5:4 c#5 d5 -`,
+          dyn: '5555565566655655',
+          parts: [
+            ['pad', 'x...............', 55, 0.16],
+            ['keys', '....0...1...2...', 62, 0.32],
+          ],
+        },
+      ],
     },
     ending: {
       bpm: 60,
@@ -237,7 +311,7 @@ const Sound = (() => {
       dyn: '6666776567665664',
       bass: '1.......5.......',
       parts: [['harp', '0.1.2.3.4.3.2.1.', 52, 0.28]],
-      turns: [{ duet: 1 }, { sing: 'box' }],
+      turns: [{ duet: 1 }, { sing: 'box' }, { sing: 'reed', duet: 1, parts: [['harp', '0.2.1.2.3.2.1.2.', 57, 0.28]] }],
     },
     warm: {
       bpm: 52,
@@ -266,18 +340,139 @@ const Sound = (() => {
     sad: {
       bpm: 54,
       key: 3,
-      vol: 0.1,
+      vol: 0.114,
       echo: [6, 0.36, 0.28],
       chords: `Cm:16 Gm/Bb Abmaj7 Eb/G Fm7 Cm/Eb Dm7b5 G7
         Cm Gm/Bb Abmaj7 Eb/G Fm7 G7 Cm Cm`,
       lead: `@flute -:4 g4 c5 eb5 | d5:12 -:4 | - ab4 c5 eb5 | bb4:12 -:4 |
         - ab4 c5 f5 | eb5:6 d5:2 c5:4 g4 | f5:6 d5:2 c5:4 ab4 | b4:12 -:4 |
         - g4 c5 eb5 | g5:6 f5:2 d5:4 bb4 | c5 eb5 g5:8 | g5:4 f5:2 eb5 bb4:8 |
-        ab4:4 c5 eb5:6 d5:2 | d5:4 f5 b4:8 | c5:12 -:4 | -:16`,
+        ab4:4 c5 eb5:6 d5:2 | d5:4 f5 b4:8 | c5:12 -:4 | @box -:4 g5:2 eb5 c5:8`,
       dyn: '5555566556776654',
       bass: '1...............',
       parts: [['keys', 'x............... ....0...1...2...', 55, 0.24]],
-      turns: [{}, { rest: [0, 4] }],
+      turns: [
+        {},
+        { rest: [0, 4], sing: 'box', parts: [['harp', '0.1.2.1.3.1.2.1.', 62, 0.34]] },
+        { sing: 'reed', duet: 1, dyn: '4455455445665543' },
+      ],
+    },
+    // ---------- 고등학교 ----------
+    // 고등학교 세 해가 가장 길다. 같은 계절이라도 초등·중학교 때와 다른 곡으로 듣는다.
+    // 봄은 여기서도 종소리 네 음을 거꾸로 부른다(라 레 도# 파#)
+    spring2: {
+      bpm: 96,
+      key: 2,
+      vol: 0.09,
+      echo: [6, 0.22, 0.16],
+      chords: `Dmaj7:16 A/C# Bm7 F#m7 Gmaj7 D/F# Em7 A7sus4:8 A7
+        Gmaj7:16 A/G F#m7 Bm7 Em7 Gm6 D/A:8 A7 D:16
+        Bm7 F#m7 Gmaj7 D/F# Em7 F#m7 Gmaj7 A7sus4:8 A7`,
+      lead: `@soft a4:2 d5 c#5 f#5:6 e5:4 | e5:6 c#5:2 a4:4 - | b4:2 d5 c#5 f#5:6 a5:4 | e5 c#5:2 e5:6 -:4 |
+        d5:2 g5 f#5 b5:6 a5:4 | a5:6 f#5:2 d5:4 e5 | g5:3 f#5:1 e5:2 d5 b4:4 d5 | e5:10 -:6 |
+        b5:4 a5:2 g5 f#5:4 d5 | c#5:2 e5 a5:8 g5:4 | a5 f#5:2 e5 c#5:4 e5 | d5:6 c#5:2 b4:4 - |
+        b4:2 d5 e5 g5:6 f#5:4 | e5 d5:2 bb4:6 d5:4 | f#5:6 d5:2 c#5:4 e5 | d5:10 -:6 |
+        @flute f#5:4 d5:2 f#5 b5:6 a5:2 | a5:6 e5:2 c#5:6 -:2 | b4 d5 g5 b5:4 a5:2 g5:4 | f#5:6 d5:2 a4:6 -:2 |
+        g5:4 e5:2 g5 b5:4 d6 | c#6:6 a5:2 e5:6 -:2 | d6:3 b5:1 a5:2 g5 f#5:4 g5 | a5:6 g5:2 e5:4 c#5`,
+      dyn: '556566666677656567667776',
+      bass: '1.....1.5.......*8 1.-.5.-.1.-.5.-.*8 1.......5.......*8',
+      parts: [
+        ['harp', '0.1.2.3.2.1.2.1.*8 -*8 0.2.1.3.2.1.2.1.*8', 57, 0.26],
+        ['pluck', '-*8 (..x...x...x...x.*3 ..x...x...x.x.x.)*2 -*8', 57, 0.24],
+      ],
+      drum: '-*8 ..h...h...h...h.*7 ..h...h...h.hhh. -*8',
+      turns: [{}, { sing: 'reed' }, { rest: [0, 8], duet: 1 }, { sing: 'box', drum: '' }],
+    },
+    // 독서실에서 걸어오는 여름밤. 앞 단락의 되풀이하는 음은 여름 곡의 매미를 이어받았다
+    summer2: {
+      bpm: 78,
+      key: 10,
+      swing: 0.6,
+      vol: 0.1,
+      echo: [6, 0.24, 0.18],
+      chords: `Bbmaj7:16 Gm7 Cm7 F7 Dm7 Gm7 Ebmaj7 F7sus4:8 F7
+        Ebmaj7:16 Ebm6 Dm7 G7 Cm7 F7 Bb6 Bb6
+        Gm7 Dm7 Ebmaj7 Bb/D Cm7 Dm7 Ebmaj7 F7sus4:8 F7`,
+      lead: `@reed -:4 d5:2 f5 a5:4 g5 | f5:6 d5:2 bb4:4 - | - eb5:2 g5 bb5:4 a5 | g5 f5:2 eb5 a4:4 c5 |
+        d5:2 d5 d5 f5 a5:6 -:2 | bb5:4 a5:2 g5 f5:4 d5 | g5:6 f5:2 eb5:4 bb4 | c5 d5:2 eb5 f5:4 - |
+        @flute bb5 g5:2 eb5 d5:4 g5 | c5 eb5:2 gb5 bb5:6 -:2 | a5:6 f5:2 d5:4 f5 | f5 d5:2 b4:6 g4:4 |
+        eb5:2 d5 eb5 g5 c6:4 bb5 | a5 g5:2 f5 eb5:4 c5 | d5:6 c5:2 bb4:8 | - @box f5:2 bb5 d6:4 |
+        d5:2 g5 bb5 d6:4 c6:2 bb5:4 | a5:6 f5:2 d5:4 - | g5:2 bb5 g5 d6:6 c6:4 | bb5:6 f5:2 d5:4 - |
+        @reed c5:2 eb5 g5:4 bb5:2 a5 g5:4 | f5:6 a5:2 d5:4 f5 | g5 f5:2 eb5 d5:4 eb5 | c5:6 bb4:2 a4:4 c5`,
+      dyn: '556566666656665566667655',
+      bass: '1....-5.1....-5.*16 1.......5.......*8',
+      parts: [
+        ['pluck', '(....x..x....x...*3 ....x..x....x.x.)*4 -*8', 57, 0.25],
+        ['harp', '-*16 0.1.2.3.2.1.2.1.*8', 57, 0.27],
+      ],
+      drum: '-*3 q............... -*7 q............... -*7 q............... -*4',
+      turns: [{}, { sing: 'flute', duet: 1 }, { rest: [0, 8] }, { sing: 'box' }],
+    },
+    // 해가 짧아지는 가을. 가락이 마디마다 조금씩 낮은 데서 끝난다
+    autumn2: {
+      bpm: 82,
+      key: 5,
+      vol: 0.096,
+      echo: [6, 0.26, 0.18],
+      chords: `Dm:16 Dm/C Bbmaj7 F/A Gm7 Dm/F Em7b5 A7
+        Bbmaj7 C7 Am7 Dm7 Gm7 A7 Dm Dm
+        Fmaj7 C/E Dm7 Am7 Bbmaj7 F/A Gm7 A7sus4:8 A7`,
+      lead: `@flute a4:4 d5:2 e5 f5:6 e5:2 | e5:4 d5:2 a4:6 -:4 | f5 d5:2 f5 a5:6 g5:2 | f5:4 e5:2 c5:6 -:4 |
+        g5 f5:2 g5 bb5:4 a5 | a5:6 f5:2 d5:4 e5 | d5 bb4:2 d5 g5:6 -:2 | e5:4 c#5:2 e5 a4:4 - |
+        d5:2 f5 bb5:6 a5:2 f5:4 | g5:6 e5:2 c5:4 e5 | c5:2 e5 a5:6 g5:2 e5:4 | f5:6 e5:2 d5:4 - |
+        bb4:2 d5 g5:4 f5:2 d5 f5:4 | e5 g5:2 f5 e5:4 c#5 | d5:12 -:4 | - @box a4:2 d5 f5 a5 e5:4 |
+        @reed c5:2 f5 a5:6 g5:2 f5:4 | g5:6 e5:2 c5:4 - | f5:2 a5 d6:6 c6:2 a5:4 | c6 a5:2 e5:6 -:4 |
+        d5:2 f5 a5:4 bb5:2 a5 f5:4 | a5 f5:2 c5:6 f5:4 | bb5 a5:2 g5 f5:4 d5 | e5:8 g5:4 c#5`,
+      dyn: '555566556666665466667666',
+      bass: '1.......-.....1.*8 1.......5.......*8 1.......-.....1.*8',
+      parts: [
+        ['harp', '0.1.2.1.3.1.2.1.*16 -*8', 57, 0.27],
+        ['pluck', '-*16 (....x...x...x...*3 ....x...x...x.x.)*2', 57, 0.26],
+      ],
+      drum: '-*7 ....q........... -*7 ....q........... -*7 ....q...........',
+      turns: [{}, { sing: 'reed' }, { rest: [0, 8], duet: 1 }, { sing: 'box', dyn: '555566556666665455556555' }],
+    },
+    // 창문을 닫아걸고 난방만 도는 겨울밤
+    winter2: {
+      bpm: 66,
+      key: 9,
+      vol: 0.102,
+      echo: [6, 0.34, 0.26],
+      chords: `Amaj7:16 E/G# F#m7 C#m7 Dmaj7 A/C# Bm7 E7sus4:8 E7
+        F#m7:16 C#m7 Dmaj7 A/C# Bm7 Dm6 A/E:8 E7 A:16`,
+      lead: `@box c#5:4 g#4 a4 e5 | e5:6 f#5:2 b4:4 - | c#5 e5 a5:6 g#5:2 | g#5:6 e5:2 c#5:4 - |
+        f#5 c#5 d5 a5 | a5:6 b5:2 e5:4 - | d5 f#5:2 e5 d5:4 b4 | e5 f#5:2 e5 d5:4 g#4 |
+        @flute a5 g#5:2 f#5 e5:4 c#5 | e5:6 g#4:2 c#5:6 -:2 | d5 f#5 a5:4 c#6 b5 | a5:6 e5:2 c#5:4 e5 |
+        f#5 e5:2 d5 b4:4 d5 | f5 e5:2 d5 b4:6 -:2 | @box c#5:4 a4 b4 d5 | a4:12 -:4`,
+      dyn: '5655666656665655',
+      bass: '1...............*8 1.......5.......*8',
+      drum: '-*3 w............... -*11 w...............',
+      parts: [
+        ['harp', '0...1...2...1...*8 0.1.2.3.2.1.2.1.*8', 57, 0.26],
+        ['pad', 'x...............', 55, 0.1],
+      ],
+      turns: [{}, { sing: 'reed', dyn: '5555555545554544' }, { rest: [0, 4], sing: 'flute' }, { duet: 1 }],
+    },
+    // 밤의 부엌 곡에서 한 사람이 빠졌다. 번갈아 말하던 자리의 대답이 비어 있고, 뒤에서 딱 한 번 먼 대답이 온다
+    apart: {
+      bpm: 60,
+      key: 3,
+      vol: 0.112,
+      echo: [6, 0.36, 0.28],
+      chords: `Cm7:16 Gm7 Abmaj7 Gm7 Fm7 Gm7 Abmaj7 Bb7sus4
+        Ebmaj7 Dm7b5:8 G7 Cm7:16 Bbm7:8 Eb7 Abmaj7:16 Abm6 Eb/G Fm7:8 Bb7sus4`,
+      lead: `@reed g4:4 f4:2 g4:6 bb4:4 | d5:2 bb4:8 -:6 | -:16 | -:16 |
+        ab4:4 g4:2 ab4:6 c5:4 | bb4 d5:2 f5:6 -:4 | -:16 | -:16 |
+        bb4:2 eb5 g5:6 f5:2 d5:4 | f5 d5 b4 d5 | eb5:2 d5 c5:4 g4:6 -:2 | db5:4 bb4 g4 bb4 |
+        @flute c5:2 eb5 g5:6 f5:2 eb5:4 | f5:6 eb5:2 b4:8 | @reed bb4:6 g4:2 bb4:4 eb5 | c5 bb4:8 -:4`,
+      dyn: '5555555566656765',
+      bass: '1.........5.....',
+      parts: [['keys', '0...1...2...1...*2 0.1.2.3.2...1...*2', 60, 0.31]],
+      turns: [
+        {},
+        { sing: 'box', parts: [['harp', '0...1...2...1...*2 0.1.2.3.4.3.2.1.*2', 57, 0.26]] },
+        { dyn: '4444455555565654', parts: [['keys', 'x.........o.....*2 0.1.2.3.2...1...*2', 60, 0.27]] },
+      ],
     },
   }
 
@@ -423,6 +618,8 @@ const Sound = (() => {
       )
       return rub ? note + Math.sign(rub.note - note) : note
     }
+    // 가락이 쉬는 마디에서는 반주가 앞으로 나온다. 그대로 두면 휴대폰에서는 곡이 꺼진 줄 안다
+    const alone = (p) => (s.rest && p >= s.rest[0] * s.bar && p < s.rest[1] * s.bar ? 2 : 1)
     let rooted = -1
     rows(s.bass, (c, at, hold) =>
       press(at, hold, (chord, from, len) => {
@@ -450,7 +647,7 @@ const Sound = (() => {
               len,
               // 화음이 바뀌는 자리에서는 울림을 남기지 않는다. 피아노의 밟는 판을 바꿔 밟듯이
               dry: from + len === nextAt(from),
-              vel: vel * (0.4 + 0.7 * force(from)),
+              vel: vel * (0.4 + 0.7 * force(from)) * alone(from),
             }),
           )
         }),
@@ -902,6 +1099,12 @@ const Sound = (() => {
       tone(t, f, 0.05, 0.12, { slide: f * 0.7 })
       air(t, 0.012, 0.03, { f: 2600 })
     },
+    // 글을 눌러 넘길 때. 한 판에 천 번 가까이 나므로 음이 들리지 않게 낮고 짧게, 매번 조금씩 다르게 낸다
+    turn(t, _, k) {
+      const f = [600, 670, 635, 710, 580][k % 5] * jitter(0.04)
+      tone(t, f, 0.045, 0.095, { slide: f * 0.76, a: 0.006 })
+      air(t, 0.03, 0.04, { f: 1500 * jitter(0.15), q: 0.8, a: 0.008 })
+    },
     pick(t) {
       run('g5 c6', 0.06, (n, at, i) => tone(t + at, n, 0.14 + i * 0.1, 0.1, { wave: 'box' }))
     },
@@ -933,6 +1136,11 @@ const Sound = (() => {
     spend(t) {
       air(t, 0.12, 0.09, { f: 1800, slide: 5200, a: 0.05 })
       run('g5 e5 c5', 0.075, (n, at, i) => tone(t + 0.13 + at, n, 0.13, 0.11 - i * 0.02, { wave: 'box' }))
+    },
+    // 통장에 한 줄씩 찍히는 소리. 찌직 하고 끊긴다
+    type(t) {
+      for (let i = 0; i < 4; i++) air(t + i * 0.026, 0.018, 0.13, { f: 1500 * jitter(0.12), q: 1.6, a: 0.004 })
+      tone(t, 310 * jitter(0.05), 0.09, 0.05, { wave: 'reed', a: 0.006, hold: 0.05 })
     },
     up(t, i) {
       tone(t, pitch(midi(climb[i]) + shift() - 5), 0.12, 0.08, {
@@ -1013,7 +1221,7 @@ const Sound = (() => {
       air(t + 0.08, 0.08, 0.06, { f: 3200 })
     },
     tick(t, _, k) {
-      // 한 달의 네 주가 똑, 딱, 똑, 딱으로 넘어간다
+      // 초읽기와 눈금이 똑, 딱, 똑, 딱으로 넘어간다
       const f = k % 2 ? 1240 : 1650
       tone(t, f, 0.035, 0.1)
       air(t, 0.014, 0.06, { f: f * 2 })
@@ -1076,10 +1284,20 @@ const Sound = (() => {
       tone(t + 0.66, 'c3', 1, 0.09, { wave: 'bass' })
     },
     // 아래 넷은 사건 자료의 alarm 열쇠말. Sound.sfx(alarm) 이 그대로 통하게 한다.
-    talk(t) {
-      // '엄마?' 하고 끝이 올라가는 말투
-      tone(t, 'c5', 0.1, 0.13, { wave: 'reed', a: 0.012, hold: 0.03 })
-      tone(t + 0.15, 'b4', 0.16, 0.14, { wave: 'reed', slide: 'e5', bend: 0.13, a: 0.012, hold: 0.07 })
+    // 말을 거는 일이 가장 잦다. '엄마?', '엄마아', '있잖아' 세 가지 말투를 돌려 쓴다
+    talk(t, _, k) {
+      const say = (at, n, len, o) => tone(t + at, n, len, 0.135, { wave: 'reed', a: 0.012, ...o })
+      if (k % 3 === 1) {
+        say(0, 'e5', 0.1, { hold: 0.05 })
+        say(0.17, 'd5', 0.2, { slide: 'b4', bend: 0.2, hold: 0.1 })
+      } else if (k % 3 === 2) {
+        say(0, 'b4', 0.07, { hold: 0.02 })
+        say(0.12, 'c5', 0.07, { hold: 0.02 })
+        say(0.24, 'c5', 0.15, { slide: 'd5', bend: 0.12, hold: 0.07 })
+      } else {
+        say(0, 'c5', 0.1, { hold: 0.03 })
+        say(0.15, 'b4', 0.16, { slide: 'e5', bend: 0.13, hold: 0.07 })
+      }
     },
     calendar(t) {
       effects.page(t)
@@ -1098,25 +1316,27 @@ const Sound = (() => {
   // 소리마다 [크기, 배경 음악을 줄이는 시간(밀리초)]. 자주 듣는 소리는 작게, 큰 사건은 크게.
   const manner = {
     tap: [1.25],
-    pick: [1.2],
+    turn: [1.25],
+    pick: [1.05],
     good: [0.77],
     bad: [0.92],
     coin: [0.98],
-    spend: [1.2],
+    spend: [1.1],
+    type: [1.1],
     up: [2],
     down: [0.8],
     page: [1.6],
-    bell: [0.64, 1100],
-    phone: [0.59, 1200],
+    bell: [0.49, 1100],
+    phone: [0.42, 1200],
     chat: [1.08, 400],
-    knock: [1.22, 700],
+    knock: [1.05, 700],
     letter: [1.09, 700],
-    alert: [0.85, 1000],
+    alert: [0.51, 1000],
     cheer: [1.39, 1700],
     stamp: [0.56, 400],
     tick: [1.35],
     whoosh: [1.8],
-    success: [0.61, 2400],
+    success: [0.47, 2400],
     fail: [0.72, 2200],
     heart: [0.72, 900],
     schoolbell: [0.71, 2700],
@@ -1128,9 +1348,10 @@ const Sound = (() => {
     talk: [0.46, 400],
     calendar: [0.99, 500],
     pay: [0.74, 500],
-    academy: [1.2, 500],
+    academy: [1.1, 500],
   }
   // 가락이 있는 긴 소리. 이것끼리 겹치면 조가 다른 두 노래가 부딪히므로, 새것이 오면 앞의 것이 물러난다
+  const hasty = ['tap', 'turn', 'tick', 'page']
   const melodies = ['success', 'fail', 'schoolbell', 'sad', 'jingle']
   function alone(now) {
     const before = solo
@@ -1153,6 +1374,8 @@ const Sound = (() => {
       if (past.n >= climb.length) return
       t = past.n ? Math.max(now, past.at + 0.075) : now
     } else if (now - past.at < 0.05) return
+    // 글을 빨리 넘기면 같은 소리가 1초에 두세 번 난다. 그럴수록 작게 낸다
+    const hurried = hasty.includes(name) && now - past.at < 1.2 ? 0.7 : 1
     past.at = t
     const [volume, hush] = manner[name]
     // 몇 초마다 나는 작은 소리에 음악이 매번 푹 꺼지면 귀가 지친다. 그럴 땐 살짝만 비킨다
@@ -1167,7 +1390,7 @@ const Sound = (() => {
         }
     }
     if (melodies.includes(name)) outlet = alone(now)
-    size = volume
+    size = volume * hurried
     effects[name](t, past.n, past.times++)
     size = 1
     outlet = effectsBus

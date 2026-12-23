@@ -27,6 +27,11 @@
 * {
   box-sizing: border-box;
 }
+/* 글과 그림을 빨리 눌러 넘길 때 아이폰이 화면을 키우거나, 누를 때마다 왼쪽이 통째로 회색으로 번쩍이지 않게 한다. */
+html {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
 body {
   margin: 0;
   background-color: #272844;
@@ -41,9 +46,17 @@ body {
     sans-serif;
   word-break: keep-all;
   overflow-wrap: anywhere;
+  /* 아이폰의 100vh 는 주소 줄이 접혔을 때의 높이라 화면보다 길다. 주소 줄이 보일 때의 높이(svh)를 쓰고, 모르는 iOS 15.3 까지는 vh 로 둔다. */
   min-height: 100vh;
-  /* 도장이 크게 찍히는 순간에 가로 막대가 생기지 않게 한다. */
+  min-height: 100svh;
+  /* 도장이 크게 찍히는 순간에 가로 막대가 생기지 않게 한다. clip 은 iOS 16 부터 안다. */
+  overflow-x: hidden;
   overflow-x: clip;
+  /* 옆으로 돌린 아이폰에서 카메라 자리에 글이 가리지 않게 한다. */
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  /* 아이폰을 옆으로 돌리면 사파리가 글씨만 저 혼자 키운다. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 main {
   width: min(1240px, 100%);
@@ -319,6 +332,7 @@ footer:empty {
 button,
 select,
 input {
+  -webkit-appearance: none;
   appearance: none;
   cursor: pointer;
   font-size: 15px;
@@ -344,17 +358,32 @@ button {
   display: block;
   text-align: center;
 }
-button:hover:enabled,
-select:hover {
-  background: #ffebb7;
-  filter: brightness(1.035);
+/* 손가락으로 누르면 :hover 가 다음에 다른 데를 누를 때까지 남는다. 마우스가 있을 때만 쓴다. */
+@media (hover: hover) {
+  button:hover:enabled,
+  select:hover {
+    background: #ffebb7;
+    filter: brightness(1.035);
+  }
+  /* 올리면 떠오르는 카드. 아래 끝에 마우스가 걸쳐도 떨리지 않게 눌리는 자리를 그만큼 늘려 둔다. */
+  :is(.sn-card, .st-home, .yr-flyer, .yr-house, .finTurn):hover:after {
+    content: '';
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 10px;
+  }
 }
-/* 올리면 떠오르는 카드. 아래 끝에 마우스가 걸쳐도 떨리지 않게 눌리는 자리를 그만큼 늘려 둔다. */
-:is(.sn-card, .st-home, .yr-flyer, .yr-house, .finTurn):hover:after {
-  content: '';
-  position: absolute;
-  inset: 100% 0 auto;
-  height: 10px;
+/* 눌러서 넘기는 자리를 조금 오래 짚어도 글이 파랗게 잡히거나 복사 메뉴가 뜨지 않게 한다. */
+@media (hover: none) {
+  header,
+  .frame,
+  #week,
+  #caption,
+  button {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
 }
 button:active:enabled {
   box-shadow: 0 1px #68475a;
@@ -420,11 +449,13 @@ footer button {
     inset 0 0 0 1px #796793;
   padding: 6px 10px;
 }
-button.deep:hover:enabled,
-nav button:hover:enabled,
-#under button:hover:enabled,
-footer button:hover:enabled {
-  background: #655581;
+@media (hover: hover) {
+  button.deep:hover:enabled,
+  nav button:hover:enabled,
+  #under button:hover:enabled,
+  footer button:hover:enabled {
+    background: #655581;
+  }
 }
 button.text {
   background: none;
@@ -458,6 +489,15 @@ button.icon {
   font-size: 13px;
   padding: 6px 9px;
   min-height: 36px;
+}
+/* 작은 버튼은 보이는 크기를 그대로 두고, 눌리는 자리만 위아래로 넓혀 40px을 넘긴다. 옆 버튼과 안 겹치게 옆으로는 안 넓힌다. */
+:where(nav button, button.text, .chips button, button.icon, .hubLink) {
+  position: relative;
+}
+:where(nav button, button.text, .chips button, button.icon, .hubLink)::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
 }
 nav {
   gap: 6px;
@@ -615,12 +655,37 @@ dialog {
   zoom: var(--zoom, 1);
   width: min(540px, calc(100% - 22px));
   max-height: calc(88vh / var(--zoom, 1));
+  max-height: calc(88svh / var(--zoom, 1));
   overscroll-behavior: contain;
   color: var(--ink);
   padding: 22px;
 }
 dialog::backdrop {
   background: rgba(21, 18, 37, 0.76);
+}
+@media (max-width: 810px) {
+  /* 창 바깥을 끌어도 뒤에 있는 화면이 따라 움직이지 않게 한다. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+}
+/* iOS 15.3 까지는 <dialog> 를 모른다. older.js 가 여닫고, 모양은 여기서 맞춘다. 뒤를 덮는 막은 넓은 그림자다. */
+.oldPop dialog {
+  display: none;
+  left: 0;
+  right: 0;
+  top: 50%;
+  z-index: 99;
+  margin: auto;
+  overflow: auto;
+  transform: translateY(-50%);
+  box-shadow: 0 0 0 200vmax rgba(21, 18, 37, 0.76);
+}
+.oldPop dialog[open] {
+  display: block;
+}
+.oldPop.popped #book {
+  pointer-events: none;
 }
 .chips {
   display: flex;
@@ -1054,3 +1119,8 @@ button.mn-switch.on:hover:enabled {
   margin: 0;
   color: var(--dim);
 }
+
+/* 새 판이 나왔다는 알림(fresh.js). 하던 일을 막지 않게 위쪽에 얹는다. */
+#fresh { position: fixed; z-index: 60; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 8px; width: min(94vw, 560px); padding: 10px 12px; background: #2a1b33; color: #fff4d7; border: 3px solid #fff4d7; font-size: 15px; line-height: 1.45; }
+#fresh p { flex: 1 1 260px; margin: 0; }
+#fresh button { min-height: 40px; padding: 4px 14px; }

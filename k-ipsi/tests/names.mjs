@@ -33,7 +33,7 @@ const browser = new Set(
   HTMLCanvasElement Element Node Event CustomEvent KeyboardEvent PointerEvent MouseEvent MutationObserver ResizeObserver
   IntersectionObserver OffscreenCanvas createImageBitmap Path2D ImageData DOMParser DOMMatrix FileReader File visualViewport alert confirm
   prompt print open close focus isSecureContext caches self parent top frames Notification speechSynthesis arguments
-  packedArt undefined NaN Infinity`.split(/\s+/),
+  packedArt undefined NaN Infinity CSS`.split(/\s+/),
 )
 // 전역에 직접 달아 둔 이름. globalThis.setup = {} 같은 것이다.
 const hung = new Set()

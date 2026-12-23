@@ -3,7 +3,8 @@
 const admitKit = (() => {
   const T = (text, extra) => tell(s, text, extra)
   const hear = (name) => typeof Sound !== 'undefined' && Sound.sfx(name)
-  const music = (name) => typeof Sound !== 'undefined' && Sound.bgm(name)
+  // 원서를 쓰는 때는 늘 고등학교라 가을과 겨울도 고등학교 곡으로 튼다
+  const music = (name) => typeof Sound !== 'undefined' && Sound.bgm({ autumn: 'autumn2', winter: 'winter2' }[name] || name)
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
   // '12.22~24' → '12월 22일부터 24일까지'
   const day = (text) => {
@@ -102,8 +103,10 @@ const admitKit = (() => {
       )
     }
     // 휴대폰에서는 고를 말이 결과 아래로 밀린다. 결과를 볼 틈을 준 뒤, 아직 안 움직였으면 끌어 올린다.
+    // 눌러서 넘기는 사람에게는 저절로 끌어 올리지 않고 내려가는 단추(game.js 의 #down)를 띄운다.
     const top = scrollY
     setTimeout(() => {
+      if (tapOn()) return
       const asked = s?.queue[0] === item && !item.said && document.querySelector('.ad-turn > .stack')
       if (!asked || $('pop').open || scrollY !== top || innerWidth > 810) return
       if ($('under').getBoundingClientRect().bottom > innerHeight) lookAt('#under')
@@ -249,10 +252,15 @@ const admitKit = (() => {
     return have >= room
       ? tag(true, '방을 얻어도 낼 수 있어요')
       : have >= a.either.dorm
-        ? tag(false, '기숙사에 붙어야 낼 수 있어요')
-        : tag(false, '기숙사에 붙어도 ' + won(a.either.dorm - have) + ' 모자라요')
+        ? tag(false, '기숙사에 들어가야 낼 수 있어요')
+        : tag(false, '기숙사에 들어가도 ' + won(a.either.dorm - have) + ' 모자라요')
   }
   const roomDeposit = 1000
+  // 영재학교와 과학고를 나와 바로 의대나 약대로 가면 학교에서 받은 교육비를 돌려준다(highs.js 의 highOwes).
+  const owesLine = (c) => {
+    const n = highOwes(s, c)
+    return n ? (/약학/.test(c.major) ? '약대' : '의대') + '에 가면 ' + s.school + '에서 받은 교육비 ' + won(n) + '을 돌려줘야 해요.' : ''
+  }
   // 2월 가족회의. 모은 돈에서 드는 돈을 빼면 얼마가 남는지 왼쪽에서 오른쪽으로 읽는다.
   const moneyFlow = (c) => {
     const p = purse(),
@@ -289,12 +297,14 @@ const admitKit = (() => {
         a.need,
         '<p>' +
           (a.deposit
-            ? '<span>등록금과 방값 <b>' + won(a.total) + '</b></span><span>방 보증금 <b>' + won(a.deposit) + '</b></span>'
+            ? '<span>등록금과 방값 <b>' + won(a.total - a.owes) + '</b></span><span>방 보증금 <b>' + won(a.deposit) + '</b></span>'
             : '<span>' +
               (a.local ? '집에서 다녀요' : '기숙사에 붙었어요') +
               '</span><span>' +
               (a.local ? '등록금과 차비' : '등록금과 기숙사비') +
+              (a.owes ? ' <b>' + won(a.total - a.owes) + '</b>' : '') +
               '</span>') +
+          (a.owes ? '<span>돌려줄 교육비 <b>' + won(a.owes) + '</b></span>' : '') +
           '</p>',
       ) +
       (gap < 0
@@ -303,6 +313,7 @@ const admitKit = (() => {
       '</div><p class="ad-how">' +
       how +
       (a.deposit ? ' 방 보증금은 방에서 나올 때 돌려받아요.' : '') +
+      (owesLine(c) ? ' ' + owesLine(c) + (a.owes ? '' : ' 이 돈은 따로 내요.') : '') +
       (s.debt > 0 ? ' 다달이 갚는 대출 ' + won(s.debt) + '은 따로 남아 있어요.' : '') +
       '</p>'
     )
@@ -411,7 +422,7 @@ const admitKit = (() => {
   // 대학 카드에 쓰는 말
   const rankTag = (c) => (typeof collegeTag === 'function' ? collegeTag(c) : '')
   const kinds = {
-    교과: '학교 성적으로 뽑아요',
+    교과: '내신 등급으로 뽑아요',
     종합: '학교생활 기록을 보고 뽑아요',
     논술: '논술 시험으로 뽑아요',
     실기: '실기 시험으로 뽑아요',
@@ -419,16 +430,17 @@ const admitKit = (() => {
   const kindLine = (c, regular) => {
     if (!regular) return hasInterview(c) ? '학교생활 기록과 면접으로 뽑아요' : kinds[c.kind]
     return {
-      수능: '수능 점수로만 뽑아요',
-      서류: '수능 90, 학교생활 기록 10으로 뽑아요',
-      충실도: '수능 80, 학교생활 기록 20으로 뽑아요',
-      실기: '수능 60, 실기 40으로 뽑아요',
+      수능: '수능 성적으로만 뽑아요',
+      서류: '수능 90%, 학교생활 기록 10%로 뽑아요',
+      충실도: '수능 80%, 학교생활 기록 20%로 뽑아요',
+      실기: '수능 60%, 실기 40%로 뽑아요',
       단계형: '수능으로 먼저 추리고 면접을 봐요',
     }[regularType(c)]
   }
   const floorRule = {
     의약: ['국어, 수학, 영어, 탐구 가운데 잘 본 셋의 등급을 더해 4 이하', 4],
     교과: ['국어, 수학, 영어, 탐구 가운데 잘 본 둘의 등급을 더해 5 이하', 5],
+    둘칠: ['국어, 수학, 영어, 탐구 가운데 잘 본 둘의 등급을 더해 7 이하', 7],
     약술: ['국어, 수학, 탐구 등급을 더해 5 이하', 5],
     국수: ['국어, 수학, 탐구 등급을 더해 6 이하', 6],
     평균의: ['수학 등급에 국어, 영어, 탐구 가운데 잘 본 둘의 등급을 더해 4 이하, 탐구는 두 과목 평균', 4],
@@ -440,7 +452,7 @@ const admitKit = (() => {
     const t = lastMock(),
       r = floorOf(c, t),
       when = ((t.turn + 2) % 12) + 1 + '월 모의고사는 '
-    const need = '수능 ' + (c.min === '교과' ? '두' : '세') + ' 과목 등급을 더해 ' + r.max + ' 이하. ' + when
+    const need = '수능 ' + (['교과', '둘칠'].includes(c.min) ? '두' : '세') + ' 과목 등급을 더해 ' + r.max + ' 이하. ' + when
     return (
       need +
       (r.total <= r.max && r.side ? r.side.split(' ')[0].slice(0, -1) + '가 모자랐어요.' : last(r.total))
@@ -457,7 +469,7 @@ const admitKit = (() => {
     const low = (list, n) => list.sort((a, b) => a[1] - b[1]).slice(0, n)
     const parts = ['약술', '국수'].includes(c.min)
       ? [['국어', kor], ['수학', math], inquiry]
-      : ['의약', '교과'].includes(c.min)
+      : ['의약', '교과', '둘칠'].includes(c.min)
         ? low([['국어', kor], ['수학', math], ['영어', eng], inquiry], c.min === '의약' ? 3 : 2)
         : [['수학', math], ...low([['국어', kor], ['영어', eng], inquiry], 2)]
     const total = sum(parts.map(([, g]) => g))
@@ -468,7 +480,7 @@ const admitKit = (() => {
         : his > 4
           ? '한국사가 4등급 안에 들어야 하는데 ' + his + '등급이었다.'
           : ''
-      : ['의약', '교과'].includes(c.min) && his > 5
+      : ['의약', '교과', '둘칠'].includes(c.min) && his > 5
         ? '한국사가 5등급 안에 들어야 하는데 ' + his + '등급이었다.'
         : ''
     return { rule, max, parts, total, side, ok: gate(c, exam) }
@@ -486,7 +498,7 @@ const admitKit = (() => {
   const fits = fitNames.map((name, i) => [name, ['far', 'bold', 'even', 'safe'][i]])
   const fitOf = (c, delta, regular) => fits[fitLevel(c, delta, regular)]
   const lastMock = () => s.mock.at(-1)
-  // 입시 정보가 많으면 점수까지, 보통이면 말로만, 모자라면 소문만 안다. 이달에 상담을 받았으면 다 보인다.
+  // 입시 정보가 많으면 작년 합격선 숫자까지, 보통이면 말로만, 모자라면 소문만 안다. 이달에 상담을 받았으면 다 보인다.
   const known = () => (s.flags.consulted === s.turn || s.정보 >= 45 ? 2 : s.정보 >= 25 ? 1 : 0)
   // 담임 선생님이 짚어 준 곳은 소문이 아니라서 늘 맞다.
   const told = (c) => !!s.queue[0]?.sure?.includes(c.id)
@@ -503,26 +515,69 @@ const admitKit = (() => {
     const real = fitOf(c, delta, regular),
       know = Math.max(known(), told(c) ? 1 : 0),
       gap = know ? real : rumor(c, real)
-    // 점수가 넉넉해도 수능 최저를 못 맞추면 안정이 아니다. 한 등급 모자라면 소신, 더 모자라면 무리로 친다.
-    const fit = floor === false ? fits[Math.min(fits.indexOf(gap), floorShy(c) > 1 ? 0 : 1)] : gap
-    return { score, mark, delta, floor, real, know, gap, fit, near: offerCosts(s, c).local }
+    // 점수가 넉넉해도 수능 최저가 빠듯하면 안정이 아니다. 딱 맞으면 적정, 한 등급 모자라면 소신, 더 모자라면 무리로 친다(school.js 의 floorCap).
+    const room = regular ? null : floorRoom(c, lastMock()),
+      fit = fits[Math.min(fits.indexOf(gap), floorCap(room))]
+    // 작년에 지원자가 적었던 곳은 올해 몰리기 쉽다. 카드에 적어 두어야 나중에 억울하지 않다.
+    return { c, regular, score, mark, delta, floor, room, quiet: !regular && quietAt(s, c), real, know, gap, fit, near: offerCosts(s, c).local }
   }
   const floorShy = (c) => {
     const f = floorOf(c, lastMock())
     return f.total - f.max
   }
+  // 숫자를 모르는 집에 말로만 알려 주는 자리
   const fitSay = {
-    안정: '작년 합격 점수보다 넉넉해요',
-    적정: '작년 합격 점수와 비슷해요',
-    소신: '작년 합격 점수보다 모자라요',
-    무리: '작년 합격 점수보다 많이 모자라요',
+    안정: '작년 합격선 안에 들어요',
+    적정: '작년 합격선과 비슷해요',
+    소신: '작년 합격선에 조금 모자라요',
+    무리: '작년 합격선에 많이 모자라요',
+  }
+  // 그 자리에 내면 정말 얼마나 붙나(school.js 의 fitOdds)
+  const fitChance = {
+    안정: '열 명이 내면 여덟 명쯤 붙어요',
+    적정: '열 명이 내면 네 명쯤 붙어요',
+    소신: '열 명이 내면 한두 명쯤 붙어요',
+    무리: '성적이나 실기가 많이 모자라거나 수능 최저를 못 맞춰요',
+  }
+  // 작년 합격선과 우리 성적을 나란히 적는다. 수시는 내신 등급, 정시는 백분위다(school.js 의 lineWords, ourWords).
+  // 실기와 논술은 내신으로 뽑지 않으니 합격선이라고 하지 않고, 작년에 붙은 아이들의 내신만 알려 준다.
+  const sideBySide = ({ c, regular, score }) => {
+    const line = lineWords(c, regular),
+      ours = ourWords(s, c, regular, regular ? score : null)
+    // 영재학교 성적표에는 등급이 없다.
+    if (!regular && s.school === highNames.gift)
+      return (handsOn(c) ? '작년 합격자 ' : '작년 합격선 ') + line + ', 우리는 등급이 없어요'
+    return (
+      (!regular && handsOn(c) ? '작년 합격자 ' : '작년 합격선 ') +
+      line +
+      ', 우리' +
+      (regular && c.regular === '실기' ? '는 실기까지 더해 ' : line === ours ? '도 ' : ' ') +
+      ours.replace('백분위 ', '')
+    )
   }
   const gapLine = (p) =>
     p.know < 2
       ? fitSay[p.gap[0]]
-      : Math.abs(p.delta) < 0.1
-        ? '작년 합격 점수와 같아요'
-        : '작년 합격 점수보다 ' + Math.abs(p.delta) + '점 ' + (p.delta > 0 ? '높아요' : '모자라요')
+      : [sideBySide(p), fitWhy(p)].filter(Boolean).join('. ')
+  // 적힌 숫자만으로는 모르는 까닭 한마디. 종합은 활동 기록, 실기와 논술은 시험이 가른다.
+  // 합격선보다 조금 모자란데도 안정으로 나오는 곳은 앞사람이 많이 빠져서 예비 번호로 붙는 곳이다.
+  const fitWhy = ({ c, regular, score, real, know }) => {
+    const short = regular
+      ? Math.round(scoreAsPct(c, score)) < Math.round(c.pct)
+      : c.kind === '교과' && Math.round(gradeNow(s) * 10) > Math.round(c.grade * 10)
+    // 추가 모집에는 예비 번호가 없다.
+    if (know > 1 && short && real[0] === '안정' && s.queue[0]?.kind !== 'additional') return '예비 번호로도 많이 붙어요'
+    // 내신은 넉넉한데 소신이나 무리로 나오는 실기와 논술
+    if (know > 1 && !regular && handsOn(c) && /소신|무리/.test(real[0]))
+      return c.kind === '논술' ? '논술 준비가 아직 모자라요' : handsWhy(c, score)
+    return regular ? '' : besideGrade(s, c, score)
+  }
+  // 실기 전형도 셋에 하나쯤은 내신을 본다(school.js 의 earlyScore). 모자란 것이 실기인지 내신인지 둘 다인지 가려서 말한다.
+  const handsWhy = (c, score) => {
+    const behind = gradeSent(s) - c.grade
+    if (behind < 0.25) return '실기가 아직 모자라요'
+    return (recordOf(c.grade) - recordOf(gradeSent(s))) * 0.54 >= c.bar - score ? '내신이 모자라요' : '내신도 실기도 아직 모자라요'
+  }
   // 왜 못 쓰는지 한 줄로. 규칙은 canApply 와 validRegular 가 정한다.
   const blockLine = (c, regular, entries) => {
     if (c.special && eligibility(s, c))
@@ -537,6 +592,8 @@ const admitKit = (() => {
           : '가군, 나군, 다군에 한 장씩만 낼 수 있어요.'
     const why = canApply(s, c.id, entries)
     if (!why) return ''
+    // 나온 고등학교 때문에 못 쓰는 원서는 추천이나 남은 장수보다 그 까닭이 먼저다.
+    if (highBars(s, c)) return highBars(s, c) + '.'
     if (entries.length >= 6) return '원서 여섯 장을 다 썼어요.'
     if (c.recommended && year(s) >= 10) return '올해 졸업하는 학생만 쓸 수 있어요.'
     if (c.recommended && !s.recommendations.includes(c.school))
@@ -545,44 +602,46 @@ const admitKit = (() => {
       return '같은 학교에 같은 방식으로는 한 장만 낼 수 있어요.'
     return why
   }
-  const gapMark = (p) =>
-    p.floor === false
-      ? '최저 모자람'
-      : p.fit[0] +
-        (p.know < 2 || Math.abs(p.delta) < 0.1 ? '' : (p.delta > 0 ? ' +' : ' −') + Math.abs(p.delta) + '점')
-  // 숫자가 무슨 뜻인지 첫 카드에 적힌 그대로 풀어 준다.
+  const gapMark = (p) => (p.floor === false ? '최저 모자람' : p.fit[0])
+  // 등급과 백분위, 작년 합격선이 무엇인지 처음 보는 자리에서 한 번 풀어 준다.
   const meaning = (list, regular) => {
-    const all = list.map((c) => plan(c, regular)).filter((v) => v.floor !== false),
-      p = all.find((v) => v.know > 1 && Math.abs(v.delta) >= 0.1) || all[0]
-    if (!p) return ''
-    const than =
-      p.know > 1 ? Math.abs(p.delta) + '점 ' : ({ 무리: '점수가 많이 ', 적정: '' }[p.fit[0]] ?? '점수가 ')
-    return (
-      '‘' +
-      gapMark(p) +
-      '’은 작년에 붙은 학생' +
-      (p.know < 2 && p.fit[0] === '적정'
-        ? '과 점수가 비슷하다'
-        : '보다 ' + than + (p.delta > 0 ? '높다' : '모자란다')) +
-      '는 뜻이에요.'
-    )
+    const all = list.map((c) => plan(c, regular)),
+      p = all.find((v) => v.know > 1)
+    if (!all.length) return ''
+    const line = '작년 합격선은 작년에 붙은 아이가 100명이라면 그중 70번째 아이의 성적이에요.'
+    if (!p) return '‘안정’은 우리 성적이 작년 합격선 안에 든다는 뜻이에요. ‘소신’은 합격선에 조금, ‘무리’는 많이 모자란다는 뜻이에요. ' + line
+    if (!regular)
+      return (
+        '내신 등급은 1이 가장 좋고 5까지 있어요. ' +
+        (list.every(handsOn) ? '실기와 논술은 시험 날이 더 중요해서, 작년에 붙은 아이들 내신은 참고만 해요.' : line)
+      )
+    return pctMeans() + (list.length > 1 ? ' ' + eachPct : '') + ' ' + line
+  }
+  const eachPct = '대학마다 중요하게 보는 과목이 달라서 우리 숫자도 대학마다 조금씩 달라요.'
+  // 성적표에 적힌 평균으로 풀어 준다. 대학마다 다시 셈한 값으로 풀면 볼 때마다 숫자가 달라진다.
+  const pctMeans = () => {
+    const n = Math.min(99, Math.round(pctNow(s.sat)))
+    return '백분위 ' + n + particle(String(n), '은/는') + ' 전국 수험생 100명 가운데 ' + n + '명보다 잘했다는 뜻이에요.'
   }
   // 전형마다 얼마나 흔들리는지. 숫자가 같아도 논술의 적정과 내신의 적정은 다르다.
-  const swayLine = (c, regular) =>
-    regular
-      ? kindLine(c, true)
-      : c.kind === '종합'
-        ? hasInterview(c)
+  // 종합은 등급만 보고는 모르니, 숫자를 아는 집에는 활동 기록이 어떤지 적는다.
+  const swayLine = (c, regular, p) => {
+    const why = p?.know > 1 ? fitWhy(p) : ''
+    if (regular) return kindLine(c, true) + (why && '. ' + why)
+    if (c.kind === '종합')
+      return why
+        ? why + (hasInterview(c) ? '. 면접도 봐요' : '. 면접은 없어요')
+        : hasInterview(c)
           ? '대학에서 학생부를 읽고 면접도 본 뒤에야 알 수 있어요'
           : '대학에서 학생부를 읽어 본 뒤에야 알 수 있어요'
-        : {
-            교과: '내신은 합격선이 작년과 비슷해요',
-            논술: '논술은 시험 날 하루에 다 정해져요',
-            실기: '실기는 시험 날 하루에 크게 갈려요',
-          }[c.kind]
+    if (c.kind === '교과') return why || '내신만 보니까 합격선이 해마다 비슷해요'
+    return /모자라/.test(why) ? why : { 논술: '논술은 시험 날 하루에 다 정해져요', 실기: '실기는 시험 날 하루에 크게 갈려요' }[c.kind]
+  }
   // 봉투 앞에서 내미는 작은 카드. 까닭은 한 줄만 적는다. tone 이 no 면 조심하라는 말이다.
-  const offerCard = (c, regular, { why = ['', ''], feel = ['home', ''], on = false } = {}, run) => {
-    const p = plan(c, regular)
+  // short 는 같은 전형만 늘어놓는 자리다. 전형 설명을 카드마다 되풀이하지 않고 숫자 옆에 이름표만 붙인다.
+  const offerCard = (c, regular, { why = ['', ''], feel = ['home', ''], on = false, short = false } = {}, run) => {
+    const p = plan(c, regular),
+      brief = short && p.know > 1
     return btn(
       '<span class="ad-feel">' +
         face('child', feel[0], 42) +
@@ -594,10 +653,16 @@ const admitKit = (() => {
         p.fit[1] +
         '">' +
         gapMark(p) +
-        '</em></span><span class="ad-way">' +
-        swayLine(c, regular) +
-        '.' +
-        (!regular && c.min !== '없음' && p.floor !== false ? '<u>수능 최저</u>' : '') +
+        '</em></span>' +
+        (p.know > 1 && !brief ? '<span class="ad-line">' + sideBySide(p) + '.</span>' : '') +
+        '<span class="ad-way' + (brief ? ' ad-line' : '') + '">' +
+        (brief ? [sideBySide(p), fitWhy(p)].filter(Boolean).join('. ') : swayLine(c, regular, p)) +
+        (brief ? '. ' : '.') +
+        (!regular && c.min !== '없음' && p.floor !== false
+          ? p.room != null && p.room < 1 ? '<u class="no">최저 빠듯해요</u>' : '<u>수능 최저</u>'
+          : '') +
+        (p.quiet ? '<u class="no">작년에 지원자가 적었어요</u>' : '') +
+        (highOwes(s, c) ? '<u class="no">가면 ' + (s.school === highNames.gift ? '영재학교' : '과학고') + '에 돌려줄 돈 ' + won(highOwes(s, c)) + '</u>' : '') +
         '</span><span class="ad-by ' +
         why[1] +
         '">' +
@@ -638,7 +703,8 @@ const admitKit = (() => {
   }
   // brief 는 시간이 없을 때 쓰는 카드. 모자란 것만 알려 준다.
   const cardBody = (c, regular, extra = '', brief = false) => {
-    const p = plan(c, regular)
+    const p = plan(c, regular),
+      why = fitWhy(p)
     const lead = mainTrack(s) === c.field ? '<i class="ad-like" title="아이가 관심 있는 쪽">♥</i>' : ''
     return (
       '<span class="ad-top"><b>' +
@@ -651,10 +717,15 @@ const admitKit = (() => {
       '</em></span><span class="ad-meta">' +
       [rankTag(c), p.near ? '집에서 다녀요' : '집에서 못 다녀요'].filter(Boolean).join(', ') +
       '.</span> ' +
+      (p.know > 1
+        ? '<span class="ad-why ad-line">' + sideBySide(p) + '.' + (why && (brief ? /모자라|예비/.test(why) : regular || !handsOn(c) || /모자라/.test(why)) ? ' ' + why + '.' : '') + '</span> '
+        : '') +
       (brief ? '' : '<span class="ad-why">' + kindLine(c, regular) + '.</span> ') +
       (p.floor == null || (brief && p.floor)
         ? ''
-        : '<span class="ad-why ' + (p.floor ? 'ok' : 'no') + '">' + floorShort(c) + '</span>') +
+        : '<span class="ad-why ' + (p.floor && p.room >= 1 ? 'ok' : 'no') + '">' + floorShort(c) + (p.floor && p.room < 1 ? ' 한 등급만 떨어져도 못 맞춰요.' : '') + '</span>') +
+      (p.quiet ? '<span class="ad-why no">작년에 지원자가 적었던 곳이에요. 올해는 몰릴 수 있어요.</span>' : '') +
+      (owesLine(c) ? '<span class="ad-why no">' + owesLine(c) + '</span>' : '') +
       extra
     )
   }
@@ -668,8 +739,9 @@ const admitKit = (() => {
           ', 방을 얻으면 ' +
           won(a.either.room) +
           ' 들어요.' +
-          (short ? '' : ' 방 보증금 ' + won(roomDeposit) + '은 따로예요.')
-      : '첫 학기에 ' + won(a.total) + ' 들어요.'
+          (short ? '' : ' 방 보증금 ' + won(roomDeposit) + '은 따로예요.') +
+          (owesLine(c) ? ' ' + owesLine(c) : '')
+      : '첫 학기에 ' + won(a.total) + ' 들어요.' + (owesLine(c) ? ' ' + owesLine(c) : '')
   }
   const costMost = (c) => offerCosts(s, c).either?.room ?? offerCosts(s, c).total
   // 면접과 글 시험이 같은 날에 잡힌 두 곳
@@ -736,7 +808,9 @@ const admitKit = (() => {
     floorOf,
     nearMiss,
     fits,
-    fitSay,
+    fitChance,
+    pctMeans,
+    eachPct,
     lastMock,
     plan,
     costLine,
@@ -777,9 +851,16 @@ function schoolView(item = s.queue[0]) {
     lists = schoolOptions(s),
     city = lists.length > 1,
     local = lists.at(-1)
+  // 원서를 내서 갈 학교가 정해진 집은 적을 것이 없다.
+  if (highTaken(s)) return done()
+  // 외고나 자사고에 원서를 낸 집은 앞쪽 칸을 못 쓴다. 서울은 서울 전체 두 칸, 다른 도시는 1지망, 남해는 읍내 학교가 막힌다.
+  const shut = !shutFirst(s) ? '' : cityZone(s.area) ? 'seoul' : s.area === 5 ? 'far' : 'first',
+    sent = shut ? highName(s, lateOnes.find((k) => s.high.sent[k])) : ''
   // 고르다 말고 이사하면 학교가 통째로 바뀐다. 앞 동네에서 고른 것은 버리고 처음부터 다시 고른다.
-  if (item.area !== s.area || !item.picks)
-    Object.assign(item, { area: s.area, picks: lists.map(() => []), round: 0, more: false, still: false })
+  if (item.area !== s.area || !item.picks || (item.shut || '') !== shut)
+    Object.assign(item, { area: s.area, shut, picks: lists.map(() => []), round: 0, more: false, still: false })
+  // 남해에서 낼 수 있는 곳은 먼 학교 하나뿐이라 고를 것이 없다.
+  if (shut === 'far') item.picks = [local.slice(0, 2)]
   const names = lists[item.round],
     mine = item.picks[item.round],
     lastRound = item.round === lists.length - 1
@@ -796,27 +877,42 @@ function schoolView(item = s.queue[0]) {
     T(
       wide
         ? '“먼저 서울 전체에서 두 곳을 적으세요. 멀어도 돼요. 적은 대로 된다는 보장은 없고요.” 어디가 좋을지 몰라서 둘이 지도부터 펴 놓고 봤다.'
-        : on(s, 'jasa')
-          ? '“자사고 떨어지면 갈 데도 적어 내래. {친구}은/는 {고교} 쓴대.” {아이}은/는 자사고만 생각하고 있어서 여기는 뭘 적을지 모르겠단다.'
+        : shut || on(s, 'jasa')
+          ? '“{원서} 떨어지면 갈 데도 적어 내래.” {아이}은/는 {원서}만 생각하고 있어서 여기는 뭘 적을지 모르겠단다. 떨어질 때 얘기를 벌써 하는 것도 싫은 눈치다.'
           : s.temper.social
             ? '“{친구}은/는 {고교} 쓴대. 나도 거기 쓰면 안 돼?” 친구만 보고 고르는 건 좀 걱정이지만 일단 알겠다고 했다.'
-            : '“버스 안 타는 데가 좋아.” {아이}이/가 말했다. 3년 뒤 얘기를 하던 나는 할 말이 없어졌다.',
-      { 고교: buddy },
+            : '{아이}은/는 버스 안 타는 데가 좋다고 한다. 나는 3년 뒤를 생각하고 고르는데 애는 아침에 더 자는 게 먼저다.',
+      { 고교: buddy, 원서: sent || highs.jasa.name },
     ),
     '<div class="ad-table ad-seats"><p>' +
-      (wide ? '서울 전체에서 적을 두 곳' : '집 근처에서 적을 두 곳') +
-      '</p><div class="ad-envs two">' +
+      (wide
+        ? '서울 전체에서 적을 두 곳'
+        : shut === 'seoul'
+          ? '서울 전체 두 칸은 못 쓰고 집 근처 두 칸만'
+          : shut
+            ? '1지망은 못 쓰고 2지망 한 칸만'
+            : '집 근처에서 적을 두 곳') +
+      '</p><div class="ad-envs ' +
+      (shut === 'seoul' ? 'ad-four' : 'two') +
+      '">' +
+      (shut === 'seoul' ? locked('서울 1지망') + locked('서울 2지망') : '') +
       slot(0) +
       slot(1) +
       '</div></div>',
     K.stay(item),
   )
+  // 못 쓰는 칸
+  function locked(name) {
+    return '<span class="ad-env shut"><em>못 써요</em><i>' + name + '</i></span>'
+  }
   function slot(i) {
+    if (!i && (shut === 'first' || shut === 'far')) return locked('1지망')
+    if (shut === 'far') return '<span class="ad-env full"><b>' + mine[1] + '</b><i>2지망</i></span>'
     return mine[i]
       ? btn(
           '<b>' + mine[i] + '</b><i>' + (i + 1) + '지망</i>',
           () => {
-            mine.splice(i, 1)
+            shut === 'first' ? (mine.length = 0) : mine.splice(i, 1)
             item.still = true
             render()
           },
@@ -827,7 +923,7 @@ function schoolView(item = s.queue[0]) {
   // 학교마다 하나씩 도는 소문. 붙고 떨어지는 데에는 아무 상관이 없다.
   const gossip = [
     '급식이 맛있어서 선생님들이 다른 학교로 안 간대요.',
-    '언덕 꼭대기에 있어요. 등교가 체육이래요.',
+    '언덕 꼭대기에 있어요. 아침마다 걸어 올라가느라 힘들대요.',
     '매점이 있어요. 요즘은 귀해요.',
     '체육 대회를 이틀 한대요.',
     '화장실을 새로 고쳤어요. {아이}이/가 그것부터 물어봤어요.',
@@ -838,7 +934,7 @@ function schoolView(item = s.queue[0]) {
     '교복 색이 특이해요. 멀리서도 다 보여요.',
   ]
   const card = (n) => {
-    const at = mine.indexOf(n),
+    const at = shut === 'first' ? (mine[1] === n ? 1 : -1) : mine.indexOf(n),
       min = way(n)
     const lab = towns.some((t) => t[5][1] === n)
     const talk =
@@ -859,30 +955,54 @@ function schoolView(item = s.queue[0]) {
         T(talk || gossip[(names.indexOf(n) + Math.floor(roll(s, '학교 소문', 0) * 10)) % 10]) +
         '</span>',
       () => {
-        if (at >= 0) mine.splice(at, 1)
+        // 1지망이 막힌 집은 2지망 하나만 고른다. 앞 칸에는 안 고른 학교를 적어 둔다(school.js 의 assignSchool).
+        if (shut === 'first') mine.splice(0, 2, ...(at >= 0 ? [] : [local.find((v) => v !== n), n]))
+        else if (at >= 0) mine.splice(at, 1)
         else mine.push(n)
         item.still = true
         K.hear('pick')
         render()
       },
       'ad-card ' + (min === 12 ? 'safe' : min === 28 ? 'even' : 'bold') + (at >= 0 ? ' on' : ''),
-      mine.length === 2 && at < 0,
+      shut !== 'first' && mine.length === 2 && at < 0,
     )
   }
+  // 남해에서 외고나 자사고에 낸 집이 볼 두 학교. 누를 것이 없어서 왜 그런지만 적는다.
+  const farCard = (n) =>
+    '<div class="ad-far' +
+    (n === local[0] ? ' shut' : '') +
+    '"><span class="ad-top"><b>' +
+    n +
+    '</b><em class="' +
+    (n === local[0] ? 'far' : 'even') +
+    '">' +
+    (n === local[0] ? '못 써요' : '2지망') +
+    '</em></span><span class="ad-meta">' +
+    (n === local[0] ? sent + particle(sent, '과/와') + ' 같은 날 원서를 받아서 함께 못 내요.' : '버스로 48분. 자리가 남아서 여기는 따로 원서를 받아요.') +
+    '</span></div>'
   const send = () => {
     if (item.picks.some(([a, b]) => !a || !b || a === b)) return
     s.flags.preferences = item.picks
     s.flags.requestArea = s.area
-    const first = item.picks.at(-1)[0],
+    const first = item.picks.at(-1)[shut === 'first' ? 1 : 0],
       heard = first === wish
+    if (shut === 'far')
+      return K.finish(
+        '학교를 적어 냈다',
+        T('적을 수 있는 데가 {고교} 한 곳뿐이었다. {아이}이/가 버스 시간을 묻길래 같이 찾아봤더니 첫차가 여섯 시 반이었다. {원서}에 붙으면 이 종이는 안 쓴다.', { 고교: mine[1], 원서: sent }),
+        '신뢰+1 스트레스+2',
+        { place: 'counsel', who: 'me', face: 'uneasy', tone: 'listen' },
+        null,
+        true,
+      )
     const fx = heard ? '신뢰+3 열정+2' : '신뢰-2 스트레스+2'
     K.finish(
       '학교를 적어 냈다',
       T(
         heard
-          ? '첫 줄에 {고교}을/를 적었다. “오, 내 말 들었네?” {아이}이/가 좋아했다. 결과는 2월에 나온다.'
-          : '첫 줄에는 {고교}을/를 적었다. “그럴 거면 왜 물어봤어.” {아이}이/가 삐쳐서 말을 안 한다. 결과는 2월에 나온다.',
-        { 고교: first },
+          ? '{줄}에 {고교}을/를 적었다. “오, 내 말 들었네?” {아이}이/가 좋아했다. 결과는 1월 말에 나온다.'
+          : '{줄}에는 {고교}을/를 적었다. “그럴 거면 왜 물어봤어.” {아이}이/가 삐쳐서 말을 안 한다. 결과는 1월 말에 나온다.',
+        { 고교: first, 줄: shut === 'first' ? '2지망' : '첫 줄' },
       ),
       fx,
       {
@@ -900,18 +1020,32 @@ function schoolView(item = s.queue[0]) {
   write(
     K.head(
       '중3 겨울, 고등학교 고르기',
-      wide ? '서울 전체에서 두 곳' : city ? '집 근처에서 두 곳' : '우리 동네 두 곳',
+      wide ? '서울 전체에서 두 곳' : city || shut === 'seoul' ? '집 근처에서 두 곳' : shut ? '남은 칸은 하나' : '우리 동네 두 곳',
     ) +
-      K.small(
+      (shut
+        ? noteBox(
+            {
+              seoul: '외고나 자사고에 원서를 낸 집은 서울 전체에서 고르는 두 칸을 못 써요.',
+              first: '외고나 자사고에 원서를 낸 집은 1지망을 못 써요. 2지망 한 곳만 골라요.',
+              far: '외고나 자사고에 원서를 낸 집은 읍내 학교에 원서를 같이 못 내요.',
+            }[shut] +
+              ' ' +
+              sent +
+              '에 붙으면 이 종이는 안 쓰고, 떨어지면 ' +
+              (shut === 'seoul' ? '집 근처 학교로 가요.' : '여기 적은 학교로 가요.'),
+            'alert',
+          )
+        : '') +
+      (shut === 'first' || shut === 'far' ? '' : K.small(
         wide
           ? '두 곳 다 안 되면 집 근처 학교로 가요. 집 근처 두 곳은 이어서 골라요.'
-          : city
-            ? '이 두 곳도 안 되면 교육청이 가까운 학교로 정해 줘요.'
+          : city || shut
+            ? '여기 적은 두 곳도 안 되면 교육청이 가까운 학교로 정해 줘요.'
             : s.area === 5
               ? '가고 싶은 순서대로 눌러요. 학교마다 원서를 내고, 붙은 곳으로 가요.'
               : '가고 싶은 순서대로 눌러요. 둘 중 한 곳으로 정해져요.',
-      ) +
-      stack(some.map(card).join('')) +
+      )) +
+      stack(some.map(shut === 'far' ? farCard : card).join('')) +
       (some.length < sorted.length
         ? btn(
             sorted.length - some.length + '곳 더 보기',
@@ -925,7 +1059,7 @@ function schoolView(item = s.queue[0]) {
       K.foot(
         btn(
           mine.length < 2
-            ? (mine.length ? '2지망' : '1지망') + '을 골라 주세요'
+            ? (mine.length || shut === 'first' ? '2지망' : '1지망') + '을 골라 주세요'
             : lastRound
               ? '이대로 적어 낸다'
               : '이제 집 근처 두 곳을 고른다',
@@ -942,32 +1076,36 @@ function schoolView(item = s.queue[0]) {
 function placementView(item = s.queue[0]) {
   const K = admitKit,
     T = K.T
-  // 자사고에 등록한 집은 이사해도 갈 학교가 정해져 있다.
-  if (!on(s, 'jasago') && (s.flags.requestArea !== s.area || !s.flags.preferences)) {
+  // 원서를 내서 붙은 집은 이사해도 갈 학교가 정해져 있다.
+  if (!highTaken(s) && (s.flags.requestArea !== s.area || !s.flags.preferences)) {
     s.queue.unshift({ kind: 'school' })
     return render()
   }
-  if (!s.school) {
-    if (!assignSchool(s, s.flags.preferences)) {
+  // 붙은 집에는 입학 안내문이, 나머지 집에는 추첨 결과가 온다. 이미 정해진 뒤에 다시 불러도 바뀌지 않는다.
+  if (!s.school || !item.done) {
+    if (!assignSchool(s, s.flags.preferences || [])) {
       s.flags.preferences = null
       return placementView(item)
     }
+    item.done = true
     save()
   }
-  // 자사고는 1월에 붙은 걸 보고 등록까지 했다. 문자를 두근거리며 여는 장면은 추첨을 기다린 집에만 나온다.
-  if (!item.open && !on(s, 'jasago')) {
+  const kind = wentTo(s)
+  if (kind !== 'local') return welcomePage(item, kind)
+  // 문자를 두근거리며 여는 장면은 추첨을 기다린 집에만 나온다.
+  if (!item.open) {
     show(
       { place: 'living', who: 'me', face: 'uneasy', tone: 'listen', alarm: 'chat' },
       T('{이름}'),
       T('“왔다. 문자 왔어.” {아이}이/가 떨려서 못 보겠다며 휴대폰을 나한테 내밀었다.'),
     )
     return write(
-      K.head('2월, 고등학교가 정해지는 날', '문자 한 통') +
+      K.head(month(s) + '월, 고등학교가 정해지는 날', '문자 한 통') +
         K.screenBox(
-          s.area === 5 || on(s, 'jasago') ? '고등학교에서 온 문자' : '교육청에서 온 문자',
+          s.area === 5 ? '고등학교에서 온 문자' : '교육청에서 온 문자',
           '<h2>' +
             T(
-              s.area === 5 || on(s, 'jasago')
+              s.area === 5
                 ? '{이름} 학생, 합격을 축하해요'
                 : '{이름} 학생의 고등학교가 정해졌어요',
             ) +
@@ -980,7 +1118,9 @@ function placementView(item = s.queue[0]) {
               item.open = true
               item.still = true
               K.hear('letter')
-              render()
+              save()
+              // 학교가 정해진 뒤에 render 를 부르면 저절로 지나갈 일로 보고 흐르는 화면으로 넘어간다. 이 화면을 바로 다시 그린다.
+              placementView(item)
             },
             'gold primary wide',
           ),
@@ -989,16 +1129,22 @@ function placementView(item = s.queue[0]) {
   }
   const at = s.flags.preferences.flat().indexOf(s.school),
     city = s.flags.preferences.length > 1,
-    far = s.commute > 28
+    far = s.commute > 28,
+    // 외고나 자사고에 냈다가 떨어진 집
+    shut = shutFirst(s)
   const how =
-    at === 0
+    shut && !cityZone(s.area)
+      ? s.area === 5
+        ? '읍내 학교에는 원서를 같이 못 내서, 자리가 남은 학교로 정해졌어요.'
+        : '1지망을 못 쓰는 원서라서 2지망에 적은 학교로 정해졌어요.'
+      : shut && at >= 0
+        ? '집 근처에서 고른 학교예요.'
+        : at === 0
       ? s.area === 5
         ? '첫째로 원서를 낸 학교에 붙었어요.'
         : '맨 처음 적은 학교예요.'
       : at < 0
-        ? on(s, 'jasago')
-          ? '면접을 보고 붙은 학교예요. 등록금이 다달이 45만 원 나가요.'
-          : '우리가 안 적은 학교예요. 교육청이 가까운 곳으로 정했어요.'
+        ? '우리가 안 적은 학교예요. 교육청이 가까운 곳으로 정했어요.'
         : city && at > 1
           ? '집 근처에서 고른 학교예요.'
           : s.area === 5
@@ -1009,9 +1155,9 @@ function placementView(item = s.queue[0]) {
     T('{이름}'),
     T(
       far
-        ? '“48분이면 드라마 한 편이네.” {아이}은/는 태평한데, 나는 아침마다 깨워서 보낼 일이 벌써 걱정이다.'
-        : at === 0
-          ? '“됐다! 나 여기 맨 위에 썼잖아.” {아이}이/가 정류장에서 발을 굴렀다. 지나가던 버스가 손님인 줄 알고 섰다.'
+        ? '{아이}은/는 48분이면 금방이라고 태평한데, 나는 아침마다 깨워서 보낼 일이 벌써 걱정이다.'
+        : at === 0 && !shut
+          ? '“됐다! 나 여기 맨 위에 썼잖아.” {아이}이/가 정류장에서 발을 구르면서 좋아했다. 다른 학교가 됐으면 어쩔 뻔했나 싶었다.'
           : '“학교 앞에 빵집이 있대.” {아이}이/가 벌써 학교 근처를 찾아봤다. 싫다고 할까 봐 걱정했는데 한시름 놨다.',
     ),
     '',
@@ -1029,6 +1175,169 @@ function placementView(item = s.queue[0]) {
       ) +
       K.small('학교마다 여는 수업이 달라요. 우리 학교에 없는 수업은 다른 학교에 가서 들을 수 있어요.') +
       K.foot(btn('교복 맞추러 간다', () => done(), 'gold primary wide')),
+  )
+}
+// 원서를 내서 붙은 집의 1월. 입학 안내문은 school.js 의 welcomeHigh 가 앨범에 넣은 글을 그대로 보여 준다.
+function welcomePage(item, kind) {
+  const K = admitKit,
+    letter = s.log.find((r) => r.title === s.school + ' 입학 안내')
+  show(
+    { place: highs[kind].dorm ? 'living' : 'desk', who: 'me', face: 'cheer', tone: highs[kind].dorm ? 'listen' : 'smile' },
+    K.T('{이름}'),
+    letter?.body || K.T('{학교}에서 입학 안내문이 왔다. {아이}이/가 3월에 가져갈 것부터 읽었다.'),
+    '',
+    K.stay(item),
+  )
+  write(
+    K.head(month(s) + '월, 입학 안내문', s.school) +
+      '<div class="ad-gate">' +
+      (typeof schoolArt === 'function' ? schoolArt(kind, 96) : '') +
+      '<p>' +
+      {
+        jasa: '다들 잘하는 학교라 중학교 때보다 등급이 낮게 나올 수 있어요. 수업에서 배우는 것은 더 많아요.',
+        lang: '영어 수업이 많고 다들 잘해서 영어 등급이 낮게 나올 수 있어요. 과학은 일반고보다 적게 배워요.',
+        sci: '평일에는 기숙사에 있어서 저녁 학원에 못 다녀요. 다들 잘해서 수학과 과학 등급이 낮게 나올 수 있어요.',
+        gift: '평일에는 기숙사에 있어서 저녁 학원에 못 다녀요. 등급을 안 매기고 과목마다 A, B 같은 학점을 줘요.',
+        art: '전공 수업이 많아서 국어, 영어, 수학은 일반고보다 적게 배워요. 대학 실기 시험에는 도움이 돼요.',
+        work: '기술 수업이 많아서 국어, 영어, 수학은 일반고보다 적게 배워요. 고3이 되면 회사에 원서를 내요.',
+        job: '기술 수업이 많아서 국어, 영어, 수학은 일반고보다 적게 배워요. 취업을 해도 되고 대학에 가도 돼요.',
+      }[s.school === highNames.gift ? 'gift' : s.school === highNames.job ? 'job' : kind] +
+      '</p></div>' +
+      highFacts(kind) +
+      K.foot(btn(highs[kind].dorm ? '이불과 가방을 사러 간다' : '교복 맞추러 간다', () => done(), 'gold primary wide')),
+  )
+}
+// ── 고등학교 발표 ──
+// 담임 선생님이 준 봉투를 아이가 집에 들고 온다. 뜯기 전에는 붙었는지 어디에도 안 적고, 뜯으면 같은 자리에서 종이가 올라온다.
+// 결과는 highs.js 의 resultHigh 가 정한다. won 과 lost 는 [아이가 어떻게 했나, 그래서 무엇이 정해졌나] 두 토막이다.
+// 부모가 정한 학교면 앞 토막을 highMail.mine 으로 바꾼다. 가고 싶어서 간 아이처럼 좋아하면 거짓말이 된다.
+const highMail = {
+  mine: {
+    won: '합격이다. {아이}은/는 종이를 나한테 주면서 잘됐다고만 했다. 내가 가자고 한 학교라 {아이}도 정말 좋은지 얼굴을 한참 봤다.',
+    lost: '불합격이다. {아이}이/가 종이를 읽고 나한테 미안하다고 했다. 가자고 한 건 나인데 네가 왜 미안하냐고 했더니 그제야 울었다.',
+  },
+  gift: {
+    wait: '은하수영재학교 결과가 나왔다. {아이}이/가 담임 선생님이 주신 봉투를 그대로 들고 와서 식탁에 올려놓았다. 시험을 본 뒤로 계속 모르겠다고만 하더니 오늘은 아무 말도 안 한다.',
+    won: ['합격이다. 전국에서 온 애들 사이에서 붙은 거라 나도 종이를 두 번 읽었다.', '{아이}은/는 3월부터 기숙사에 산다는 줄을 짚으면서 방을 몇 명이 같이 쓰는지부터 물었다.'],
+    lost: ['불합격이다. {아이}은/는 어려운 문제가 많았다면서 종이를 접었다.', '과학고 원서는 이달 말까지 받는다고 담임 선생님이 알려 주셨는데, 오늘은 그 얘기를 꺼내지 않고 저녁부터 먹였다.'],
+  },
+  sci: {
+    wait: '새벽별과학고에서 온 봉투다. {아이}이/가 교무실에서 받았는데 친구들 앞에서 뜯기 싫어서 가방에 넣고 왔다고 한다. 오는 길에 몇 번이나 만졌는지 모서리가 다 구겨졌다.',
+    won: ['합격이다. {아이}이/가 종이를 든 채로 거실을 몇 바퀴나 돌았다.', '나도 좋아서 같이 웃었는데, 전교생이 기숙사에 산다는 줄을 읽고 나니 3월부터 평일에는 {아이}이/가 집에 없다는 게 그제야 실감 났다.'],
+    lost: ['불합격이다. {아이}은/는 종이를 나한테 주고 방에 들어가서 불을 껐다.', '내일부터 다른 고등학교 원서를 받는데, 그 얘기는 아침에 하기로 했다.'],
+  },
+  lang: {
+    wait: '물빛외고 결과가 나왔다. 담임 선생님이 봉투를 주시면서 집에 가서 열어 보라고 하셨단다. {아이}은/는 신발도 안 벗고 현관에 서서 나를 불렀다.',
+    won: ['합격이다. {아이}이/가 현관에 주저앉아서 진짜냐고 여러 번 물었다.', '봉투에는 등록금 안내문도 같이 들어 있었다. 한 달에 {달돈}만 원이다. 알고 낸 원서인데도 종이에 찍힌 걸 보니 적은 돈이 아니었다.'],
+    lost: ['불합격이다. {아이}이/가 신발을 벗으면서 괜찮다고 했는데 목소리가 잠겨 있었다.', '다닐 일반고는 1월 말에 문자로 온다. 외고에 원서를 낸 집은 일반고를 고를 칸이 줄어서, 어디가 될지 나도 걱정이다.'],
+  },
+  jasa: {
+    wait: '별마루고 결과가 나왔다. {아이}이/가 봉투를 식탁에 놓고 손부터 씻더니 옷까지 갈아입고 와서 앉았다. 뜯으라고 하니까 조금만 있다가 뜯자고 한다.',
+    won: ['합격이다. {아이}이/가 봉투째 들고 방에 들어갔다가 한참 뒤에 눈이 빨개져서 나왔다. 좋아서 울었단다.', '등록금은 한 달에 {달돈}만 원이다. 전국에서 잘하는 애들이 오는 학교라 첫 시험이 걱정되는데 오늘은 말하지 않았다.'],
+    lost: ['불합격이다. {아이}은/는 한 번 읽고 종이를 반으로 접었다. 뭐가 모자랐냐고 묻는데 나도 몰라서 모르겠다고 했다.', '다닐 일반고는 1월 말에 문자로 온다. 자사고에 원서를 낸 집은 일반고를 고를 칸이 줄어서, 어디가 될지 나도 걱정이다.'],
+  },
+  art: {
+    wait: '실기 시험을 본 {학교}에서 결과가 왔다. {아이}이/가 담임 선생님께 봉투를 받아 왔는데, 집에 오는 동안 뜯을까 말까 하다가 그대로 들고 왔단다. 그러더니 나보고 뜯으라고 한다.',
+    won: ['합격이다. {아이}이/가 종이를 두 번 읽고 소리를 질렀다. 시험을 보고 온 날부터 떨어질 것 같다는 말만 했는데 사실은 많이 기다렸나 보다.', '등록금이 한 달에 {달돈}만 원이라 밤에는 가계부를 폈다.'],
+    lost: ['불합격이다. {아이}은/는 종이를 다시 봉투에 넣고 방으로 들어갔다. 저녁을 먹으라고 세 번을 불러도 대답이 없어서 밥을 방문 앞에 뒀는데, 나중에 보니 그릇이 비어 있었다.', '일반고 원서는 12월에 쓰면 된다.'],
+  },
+  work: {
+    wait: '{아이}이/가 가방에서 봉투를 꺼내 식탁에 올려놓았다. 한결공고 면접 결과인데 아직 안 뜯었단다. 같이 면접을 본 애는 점심시간에 벌써 봤다는데, {아이}은/는 그 애 결과도 안 물어보고 왔다.',
+    won: ['합격이다. {아이}이/가 같이 면접을 본 애한테 전화를 걸더니 둘 다 붙었다고 소리를 질렀다.', '수업료를 안 내는 학교라 교복값만 챙기면 된다. 3월부터 큰 기계를 만진다는데 다칠까 봐 나는 그게 걱정이다.'],
+    lost: ['불합격이다. 면접에서 대답을 못 한 게 하나 있었다고 {아이}이/가 그제야 말했다.', '저녁은 안 먹겠다고 해서 국을 도로 냄비에 부었다. 다른 공고도 있는지 담임 선생님께 여쭤보기로 했다.'],
+  },
+  job: {
+    wait: '너른들공고 결과가 나왔다. {아이}이/가 담임 선생님이 주신 봉투를 들고 와서 자기가 뜯겠다고 한다. 말은 그렇게 하고 10분째 들고만 있다.',
+    won: ['합격이다. {아이}이/가 방에 들어가더니 공구 상자를 꺼내 와서 하나씩 닦기 시작했다.', '취업도 하고 대학도 갈 수 있는 학교라 어느 쪽으로 갈지는 다니면서 정하면 된다. 수업료는 안 낸다.'],
+    lost: ['불합격이다. {아이}은/는 일반고에 가면 된다고 하고는 손을 씻으러 갔다. 물소리가 오래 나서 화장실 앞에 서 있다가 그냥 돌아왔다.', '일반고 지망은 다음 달에 적어 내면 된다.'],
+  },
+}
+// 붙은 학교에 다니면 달라지는 것. 봉투와 배정 화면이 같은 표를 쓴다.
+function highFacts(kind) {
+  const h = highs[kind],
+    fee = s.high?.fee ?? h.fee,
+    fact = (name, value) => '<div class="ad-fact"><span>' + name + '</span><b>' + value + '</b></div>'
+  return (
+    '<div class="ad-facts">' +
+    fact('다니기', h.dorm ? '기숙사에 살아요' : '집에서 ' + h.commute + '분') +
+    fact('다달이 내는 돈', fee ? fee + '만 원' + (h.dorm ? '<small>기숙사비와 밥값</small>' : '') : '없어요') +
+    '</div>'
+  )
+}
+function highdayView(item = s.queue[0]) {
+  const K = admitKit,
+    T = K.T,
+    rows = s.high?.sent || {},
+    key = item.key ?? Object.keys(rows).find((k) => !rows[k].gone && rows[k].open == null)
+  if (!highMail[key] || !rows[key] || (!item.open && (rows[key].gone || rows[key].open != null))) return done()
+  item.key = key
+  const kind = highKindOf(key),
+    school = highName(s, key),
+    mail = highMail[key],
+    names = { 학교: school, 달돈: s.high.fee ?? highs[kind].fee },
+    art = (size) => (typeof schoolArt === 'function' ? schoolArt(kind, size) : '')
+  // 외고 봉투만 현관에서 뜯는다(highMail 의 글).
+  const place = key === 'lang' ? 'door' : 'living'
+  // 뜯을 때 한 번만. 결과를 적고 마음을 움직이고 앨범에 남기는 일은 저절로 지나갈 때와 같은 셈(calendar.js 의 openHigh)이 한다.
+  // 뜯은 것은 item 에 적어 둔다. 다시 켜도 뜯은 종이가 그대로 있다.
+  const open = () => {
+    if (item.open) return
+    const got = openHigh(s, key)
+    if (!got) return done()
+    Object.assign(item, { open: true, still: true, won: got.in, text: got.text, fx: K.movedText(got.moved) })
+    save()
+    K.hear(got.in ? 'jingle' : 'letter')
+    render()
+  }
+  show(
+    item.open
+      ? { place, who: 'me', face: item.won ? 'cheer' : 'quiet', tone: item.won ? 'smile' : 'listen' }
+      : { place, who: 'me', face: 'uneasy', tone: 'listen', alarm: 'letter' },
+    T('{이름}'),
+    item.open ? item.text : T(mail.wait, names),
+    '',
+    K.stay(item),
+  )
+  const head = K.head('중3 ' + month(s) + '월, 고등학교 발표', school)
+  if (!item.open) {
+    write(
+      head +
+        btn(
+          '<span class="ad-flap"></span><i class="ad-wax">' +
+            art(40) +
+            '</i><b>' +
+            T('{이름} 학생 앞') +
+            '</b><small>' +
+            school +
+            ' 입학 결과</small>',
+          open,
+          'ad-post',
+        ) +
+        K.foot(btn('봉투를 연다', open, 'gold primary wide')),
+    )
+    return
+  }
+  const bits = Array.from({ length: 22 }, (_, i) => '<i style="--x:' + ((i * 37) % 100) + '%;--d:' + ((i * 13) % 9) / 10 + 's;--h:' + (i % 4) + '"></i>').join('')
+  write(
+    head +
+      '<div class="ad-opened ' +
+      (item.won ? 'won' : 'lost') +
+      '"><div class="ad-slip"><i>' +
+      art(56) +
+      '</i><small>입학 결과</small><b>' +
+      school +
+      '</b><span>' +
+      T(item.won ? '{이름} 학생의 합격을 축하합니다.' : '{이름} 학생은 선발하지 못했습니다.') +
+      '</span><em>' +
+      (item.won ? '합격' : '불합격') +
+      '</em></div><div class="ad-pocket"></div>' +
+      (item.won ? '<div class="ad-bits" aria-hidden="true">' + bits + '</div>' : '') +
+      '</div>' +
+      '<div class="ad-felt">' +
+      K.chips(item.fx) +
+      '</div>' +
+      (item.won ? highFacts(kind) : '') +
+      K.foot(btn(item.won ? '합격 통지서를 냉장고에 붙인다' : '종이를 서랍에 넣는다', () => done(), 'gold primary wide')),
   )
 }
 function courseView(item = s.queue[0]) {
@@ -1050,7 +1359,7 @@ function courseView(item = s.queue[0]) {
     T(
       talked
         ? free
-          ? '“지난주에 {나}이/가 나보고 고르라며. 녹음도 있어.” {아이}이/가 신청서를 내밀었다. {과목}에는 벌써 동그라미를 쳐 놨다.'
+          ? '“지난주에 {나}이/가 나보고 고르라며.” {아이}이/가 신청서를 내밀었다. {과목}에는 벌써 동그라미를 쳐 놨다.'
           : '“지난주에 말한 {과목}. 아직 그거야.” {아이}이/가 신청서를 내밀었다. 며칠 지나면 바뀔 줄 알았는데 그대로다.'
         : (fav.joint
             ? '“나 {과목} 들을래. 우리 학교에 없는 거 알아. 그래도 들을래.” '
@@ -1079,18 +1388,18 @@ function courseView(item = s.queue[0]) {
       T('{과목} 수업을 골랐다', { 과목: v.name }),
       T(
         broke
-          ? '“나보고 고르라던 녹음 들려줄까?” {아이}이/가 따지다가 됐다며 방으로 들어갔다. 신청서에는 내가 고른 과목을 적었는데 마음이 편치 않다.'
+          ? '고르라고 해 놓고 왜 {나} 마음대로 하냐고 따지다가 방으로 들어갔다. 신청서에는 내가 고른 과목을 적었는데 마음이 편치 않다.'
           : joint
             ? online
-              ? '다른 학교 선생님이 화면으로 가르치는데 카메라를 켜야 한단다. {아이}이/가 그날로 방을 치웠다. 화면에 나오는 데만.'
+              ? '다른 학교 선생님이 화면으로 가르치는데 카메라를 켜야 한단다. 저녁마다 거실 텔레비전 소리부터 줄여야 하게 생겼다.'
               : '수업이 다른 학교에 있어서 버스를 타고 가야 한다. 처음 가는 길이라 첫날은 정류장까지 같이 나가 줬다.'
             : loved
               ? year(s) > 7
                 ? '마감이 며칠 남았는데 {아이}은/는 그날 바로 교무실에 신청서를 냈다고 한다. 어지간히 듣고 싶었던 모양이다.'
-                : '왜 골랐냐는 선생님 말에 {아이}이/가 10분이나 대답했다고 한다. 나한테는 “그냥” 한마디였다.'
+                : '왜 골랐냐는 선생님 말에 {아이}이/가 10분이나 대답했다고 한다. 나한테는 그냥이라고만 하더니 조금 섭섭하다.'
               : year(s) > 7
                 ? '“이거 {나}이/가 고른 거다?” {아이}이/가 신청서를 내면서 다짐을 받았다. 성적이 안 나오면 원망을 듣게 생겼다.'
-                : '왜 골랐냐는 선생님 말에 {아이}이/가 “대학 가는 데 좋대서요” 했단다. 내가 한 말 그대로였다.',
+                : '왜 골랐냐는 선생님 말에 {아이}이/가 대학 가는 데 좋다고 해서 골랐다고 했단다. 내가 한 말 그대로라 뜨끔했다.',
       ),
       broke ? [fx, '신뢰-4'].filter(Boolean).join(' ') : fx,
       {
@@ -1155,7 +1464,21 @@ function courseView(item = s.queue[0]) {
           )),
   )
 }
+// 영재학교는 등수와 등급을 안 매기고 과목마다 학점을 준다. 일반고로 옮긴 뒤에도 거기서 받은 성적표는 학점으로 남는다.
+const giftedCard = (s, r) =>
+  s.high?.left ? s.high.left[1] === 'sci' && !!s.high.sent.gift?.in && !s.high.sent.gift.gone && !!r && r.turn < s.high.left[0] : s.school === highNames.gift
+// 시험이 훨씬 어려운 학교라 70점대 초반이면 B+를 준다. 예체능은 점수를 안 적고 성취도만 적는다.
+const creditGrade = (q) =>
+  q.art ? q.level : [[88, 'A+'], [82, 'A0'], [76, 'A-'], [70, 'B+'], [64, 'B0'], [58, 'B-'], [50, 'C+'], [40, 'C0']].find(([from]) => q.score >= from)?.[1] || 'D'
 function termTable(r) {
+  if (giftedCard(s, r))
+    return (
+      '<table><thead><tr><th>수업</th><th>점수</th><th>학점</th></tr></thead><tbody>' +
+      r.rows.map((v) => '<tr><td>' + v.name + (!v.pass ? ' *' : '') + '</td><td>' + (v.art ? '-' : v.score) + '</td><td>' + creditGrade(v) + '</td></tr>').join('') +
+      '</tbody></table><small>학점은 A+가 가장 높아요. 영재학교는 등수와 등급을 매기지 않아요. 대학에 원서를 낼 때도 등급 대신 이 표를 내요.' +
+      (r.support ? ' *가 붙은 과목은 보충 수업을 들어야 해요.' : '') +
+      '</small>'
+    )
   return (
     '<table><thead><tr><th>수업</th><th>점수</th><th>성취</th><th>등수</th><th>등급</th></tr></thead><tbody>' +
     r.rows
@@ -1186,23 +1509,22 @@ function termView(item = s.queue[0]) {
     T = K.T,
     r = recordTerm(s)
   save()
-  const before = s.academic.at(-2),
-    gap = before ? round(r.score - before.score) : 0,
-    support = r.support && r.credits < 32
+  const now = s.academic.length - 1,
+    before = s.academic[now - 1],
+    support = r.support && r.credits < 32,
+    // 등급을 안 매기는 영재학교 성적표에서는 null 이다.
+    grade = termGrade(s, r),
+    was = before && termGrade(s, before)
   const core = r.rows.filter((v) => !v.art),
     best = core.reduce((a, b) => (b.score > a.score ? b : a)),
     worst = core.reduce((a, b) => (b.score < a.score ? b : a)),
     // 바로 옆 보기도 이 성적표에 찍힌 과목으로 묻는다.
     named = { 강한과목: skills[r.rows.indexOf(best)], 약한과목: skills[r.rows.indexOf(worst)] }
   // 같은 말을 다음 성적표에서 또 하지 않게, 같은 꼴이었던 지난 성적표 수로 고른다.
-  const moodOf = (i) => {
-    if (!i) return 'first'
-    const move = s.academic[i].score - s.academic[i - 1].score
-    return move >= 2 ? 'up' : move <= -2 ? 'down' : 'same'
-  }
-  const now = s.academic.length - 1,
-    mood = moodOf(now),
-    sets = admitLines.term[mood]
+  const moodOf = (i) => (i ? termWay(s, i) : 'first')
+  const mood = moodOf(now),
+    // 영재학교 첫 성적표에는 등수가 없어서 등수를 묻는 말을 빼고 따로 적는다.
+    sets = admitLines.term[mood === 'first' && giftedCard(s, r) ? 'gifted' : mood]
   const times = (item.times ??= s.academic.slice(0, now).filter((_, i) => moodOf(i) === mood).length)
   item.set ??= times % sets.length
   show(
@@ -1219,11 +1541,11 @@ function termView(item = s.queue[0]) {
         : mood === 'up'
           ? [
               '“오늘은 펴서 줄게.” {아이}이/가 성적표를 펴서 식탁에 놓았다. 첫 성적표를 접어서 내밀던 때보다는 편해 보인다.',
-              '“자, 오른 데부터 봐.” {아이}이/가 손가락으로 한 줄을 짚었다. 그 손가락이 아랫줄을 가리고 있었다.',
+              '“자, 오른 데부터 봐.” {아이}이/가 성적표를 내밀면서 한 줄을 짚었다. 떨어진 것도 있나 보다 하고 들여다봤다.',
             ][times % 2]
           : mood === 'down'
             ? [
-                '“밥 다 먹고 봐.” {아이}이/가 성적표를 내 밥그릇 밑에 넣었다. 궁금해서 밥이 잘 안 넘어갔다.',
+                '성적표가 나왔는데 밥 다 먹고 보라고 한다. 궁금해서 밥이 잘 안 넘어갔다.',
                 '“보고 화내기 없기.” {아이}이/가 성적표를 엎어 놓았다. 화낼 생각은 없었는데 그 말을 들으니 오히려 겁이 났다.',
               ][times % 2]
             : [
@@ -1234,25 +1556,37 @@ function termView(item = s.queue[0]) {
     '',
     K.stay(item),
   )
-  const line = (name, v) => '<div class="ad-fact"><span>' + name + '</span><b>' + v + '</b></div>'
-  const move =
-    before && Math.abs(gap) >= 0.5
-      ? '<small class="' +
-        (gap > 0 ? 'up' : 'down') +
-        '">' +
-        Math.abs(gap) +
-        '점 ' +
-        (gap > 0 ? '올랐다' : '내렸다') +
-        '</small>'
-      : ''
+  const line = (name, v) => '<div class="ad-fact"><span>' + name + '</span><b>' + v + '</b></div>',
+    gifted = grade == null,
+    aside = (text, way = '') => '<small' + (way ? ' class="' + way + '"' : '') + '>' + text + '</small>'
+  // 등급은 숫자가 작아져야 오른 것이라 몇 등급 차이라고 적지 않고 지난 학기 등급을 나란히 적는다.
+  const moved =
+    gifted || was == null
+      ? ''
+      : gradeText(was) === gradeText(grade)
+        ? aside('지난 학기와 같다')
+        : aside(gradeText(was) + (grade < was ? '에서 올랐다' : '에서 떨어졌다'), grade < was ? 'up' : 'down')
   write(
     K.head('고' + (year(s) - 6) + ' ' + (month(s) === 7 ? 1 : 2) + '학기', '성적표가 나왔다') +
       '<div class="ad-facts">' +
-      line('다섯 과목 평균', r.score + '점' + move) +
-      line('제일 잘한 과목', best.name + ' ' + best.score + '점') +
-      line('제일 아쉬운 과목', worst.name + ' ' + worst.score + '점') +
-      line('지금까지 모은 학점', s.credits + ' / 192') +
+      (gifted
+        ? line('다섯 과목 평균', r.score + '점') + line('지금까지 모은 학점', s.credits + ' / 192')
+        : line('이번 학기 평균 등급', gradeText(grade) + moved) +
+          (now
+            ? line('고등학교 전체 평균', gradeText(gradeNow(s)) + aside('수시 원서에 쓰는 내신'))
+            : line('다섯 과목 평균 점수', r.score + '점'))) +
+      line('제일 잘한 과목', best.name + ' ' + (gifted ? creditGrade(best) : best.score + '점')) +
+      line('제일 아쉬운 과목', worst.name + ' ' + (gifted ? creditGrade(worst) : worst.score + '점')) +
       '</div>' +
+      (gifted
+        ? ''
+        : K.small(
+            (now ? '' : '등급은 1이 가장 좋고 5까지 있어요. 같은 학년 아이들 가운데 몇 등인지로 정해요. ') +
+              (now ? '다섯 과목 평균 점수는 ' + r.score + '점이에요. ' : '') +
+              '졸업까지 192학점 가운데 ' +
+              s.credits +
+              '학점을 모았어요.',
+          )) +
       (r.assessment
         ? K.small(
             '통합과학은 시험 두 번에 발표와 실험을 더한 점수예요. 발표 ' +
@@ -1281,13 +1615,13 @@ function termView(item = s.queue[0]) {
           // 계획표를 같이 짜자고 했으면 말로 끝내지 않는다. 아쉬운 과목 저녁이 바로 열린다.
           const again = /계획표 같이/.test(item.said?.say || '') && !finished(s)
           return btn(
-            support ? '보충 수업을 듣게 한다' : again ? '저녁 시간표를 편다' : '밥을 마저 먹는다',
+            support ? '보충 수업을 듣게 한다' : again ? '저녁 시간표를 같이 짠다' : '밥을 마저 먹는다',
             () => {
               if (support) extraClass(s)
               note(
                 s,
                 '고' + (year(s) - 6) + ' ' + (month(s) === 7 ? 1 : 2) + '학기 성적표',
-                T('평균 {점}점. {과목}을/를 제일 잘했다.', { 점: r.score, 과목: best.name }),
+                T('평균 {평균}. {과목}을/를 제일 잘했다.', { 평균: gifted ? r.score + '점' : gradeText(grade), 과목: best.name }),
                 'dinner',
               )
               done()
@@ -1299,6 +1633,42 @@ function termView(item = s.queue[0]) {
       ),
   )
 }
+// 과목 칸의 작은 글. 국어, 수학, 탐구는 백분위를 적고, 절대평가인 영어와 한국사에는 백분위가 없다.
+// 반올림한 백분위가 윗 등급의 숫자로 넘어가면 바로 아래 숫자로 적는다. 2등급 옆에 96이 적히면 잘못 찍힌 것처럼 보인다.
+const pctTops = [99, 95, 88, 76, 59, 39, 22, 10, 3]
+const pctCell = (exam, k) => (k === 2 || k === 5 ? '절대<wbr>평가' : '백분위 ' + Math.min(pctTops[exam.scores[k].grade - 1], Math.round(pctPart(exam, k))))
+// 줄이 바뀔 때 ‘백분위’와 숫자가 떨어지지 않게 붙인다.
+const tight = (words) => words.replace(' ', '\u00a0')
+// 평균 백분위 한 줄과, 그 성적으로 정시에 어디쯤인지. 칸을 가르는 숫자는 냉장고 배치표(outlook.js 의 rungs)와 같다.
+const averageLine = (s, pct) => {
+  const at = rungOf(levelOfPct(pct)),
+    mine = pctText(pct)
+  return (
+    '국어, 수학, 탐구 평균은 <b>' +
+    tight(mine) +
+    '</b>' +
+    particle(mine, '이에요/예요') +
+    '. ' +
+    [
+      '정시로는 전문대나 해마다 자리가 남는 지방 대학에 낼 수 있어요.',
+      '정시로는 지방 대학에 낼 만해요.',
+      '정시로는 서울 밖 수도권 대학에 낼 만해요.',
+      '정시로는 수도권 대학이나 지방 국립대에 낼 만해요.',
+      pct < 82 ? '정시로는 서울에 있는 대학도 몇 곳은 낼 만해요.' : '정시로는 서울에 있는 대학에 낼 만해요.',
+      '정시로는 서울 상위 대학에 낼 만해요.',
+      pct < 97 ? '정시로는 서울 최상위 대학에도 낼 만해요.' : '정시로는 의대도 노려 볼 만해요.',
+    ][at] +
+    (mainTrack(s) === 3 ? ' 실기로 뽑는 학과는 실기 점수도 들어가요.' : '')
+  )
+}
+const thenLine = (exam, pct) => {
+  const then = pctText(pctNow(exam))
+  return '그때 평균' + (then === pctText(pct) ? '도 ' : '은 ') + tight(then) + particle(then, '이었어요/였어요') + '.'
+}
+const pctMeaning = (pct) => {
+  const n = String(Math.min(99, Math.round(pct)))
+  return tight('백분위 ' + n) + particle(n, '은/는') + ' 전국 수험생 100명 가운데 ' + n + '명보다 잘했다는 뜻이에요.'
+}
 function mockView(item = s.queue[0]) {
   const K = admitKit,
     T = K.T,
@@ -1309,27 +1679,29 @@ function mockView(item = s.queue[0]) {
   const r = roadmap(s),
     target = t.scores.slice(0, 5).reduce((w, v, i) => (v.grade > t.scores[w].grade ? i : w), 0),
     name = t.scores[target].name
-  const gap = last ? round(t.mean - last.mean) : 0,
+  // 올랐는지 떨어졌는지는 화면에 적히는 국어, 수학, 탐구 평균 백분위로 말한다. 셋 안쪽으로 움직인 것은 그대로라고 본다.
+  const pct = pctNow(t),
+    gap = last ? pct - pctNow(last) : 0,
     first = month(s) === 6,
     again = year(s) >= 10
   show(
     K.mood(item, {
       place: 'paper',
       who: 'family',
-      face: gap <= -1.5 ? 'quiet' : gap >= 1.5 ? 'proud' : 'home',
+      face: gap <= -3 ? 'quiet' : gap >= 3 ? 'proud' : 'home',
       tone: 'listen',
     }),
     T('{이름}'),
     T(
       again && first && s.repeatMode >= 2
-        ? '“감독 선생님이 우리 담임이라 좀 웃겼어.” 이번 모의고사는 학원 강의실에서 봤다. 아는 얼굴이 많아서 덜 떨었다고 한다.'
+        ? '“감독 선생님이 우리 담임이라 좀 웃겼어.” 이번 모의고사는 학원 강의실에서 봤다. 그래도 아는 얼굴이 많아서 작년보다는 덜 떨었다니 다행이다.'
         : again && first
           ? '“작년 얘기 하기 없기.” {아이}이/가 성적표를 엎어 놓고 말했다. 그러겠다고는 했는데 작년 이맘때 점수가 자꾸 생각났다.'
           : first
             ? '“이번엔 재수생들도 같이 본 거래.” {아이}이/가 종이를 내밀었다. {짝}이/가 “그럼 원래는 이것보다 잘한 거네” 하고 편을 들어 줬다.'
-            : gap >= 1.5
+            : gap >= 3
               ? '“나 6월보다 올랐어.” {아이}이/가 먼저 말했다. 묻기 전에 말하는 건 오랜만이다.'
-              : gap <= -1.5
+              : gap <= -3
                 ? '“이거 진짜 수능 아니잖아.” {아이}이/가 말했다. 맞는 말이긴 한데, 진짜 수능이 석 달도 안 남아서 걱정이다.'
                 : '“거의 그대로네.” “그대로면 잘한 거지.” 그렇게 말은 했지만 여름 내내 고생한 걸 생각하면 아쉬웠다.',
     ),
@@ -1343,12 +1715,12 @@ function mockView(item = s.queue[0]) {
         '<div class="ad-tile open g' +
         Math.min(v.grade, 5) +
         '"><span>' +
-        v.name +
+        v.name.replace('통합', '통합<wbr>') +
         '</span><b>' +
         v.grade +
         '</b><i>등급</i><small>' +
-        v.raw +
-        '점</small>' +
+        pctCell(t, k) +
+        '</small>' +
         (old && old !== v.grade
           ? '<em class="' + (v.grade < old ? 'up' : 'down') + '">' + (v.grade < old ? '▲' : '▼') + '</em>'
           : '') +
@@ -1356,7 +1728,6 @@ function mockView(item = s.queue[0]) {
       )
     })
     .join('')
-  const strong = r.학종 - r.정시
   const options = admitLines.mock[!first ? 'august' : again ? 'again' : 'june'].map((v) => ({
     ...v,
     say: T(v.say, { 과목: name }),
@@ -1373,19 +1744,19 @@ function mockView(item = s.queue[0]) {
       '</div>' +
       K.small(
         ['시험이 쉬웠대요.', '시험은 평소만큼 어려웠대요.', '시험이 어려웠대요.'][t.type] +
+          ' 입시 사이트에 답을 넣어 봤어요. ' +
+          averageLine(s, pct) +
           (last
             ? (/[▲▼]/.test(tiles) ? ' 화살표는 ' : ' 등급은 ') +
               (again && first ? '작년 수능' : '지난번') +
-              (/[▲▼]/.test(tiles) ? '과 비교한 거예요.' : '과 같아요.')
+              (/[▲▼]/.test(tiles) ? '과 비교한 거예요. ' : '과 같아요. ') +
+              thenLine(last, pct)
             : '') +
           (first && !again && item.said?.say !== options[2].say
             ? ''
-            : strong > 3
-              ? ' 지금은 수능보다 학교 성적과 기록이 더 좋아요. 수시가 유리해요.'
-              : strong < -3
-                ? ' 지금은 학교 성적보다 수능 점수가 더 좋아요. 정시도 노려 볼 만해요.'
-                : ' 학교 성적과 수능 점수가 비슷해요. 수시와 정시를 둘 다 준비해요.'),
+            : ' 지금은 ' + r.hint),
       ) +
+      (last ? '' : K.small(pctMeaning(pct) + ' 모의고사와 수능 등급은 1이 가장 좋고 9까지 있어요.')) +
       K.words(item, 'mock', options, () =>
         btn(
           first ? '여름을 준비한다' : '성적표를 서랍에 넣는다',
@@ -1398,20 +1769,32 @@ function mockView(item = s.queue[0]) {
       ),
   )
 }
-// 5월. 추천은 학교 성적 평균 75점이 넘을 때 한 대학만 받을 수 있다.
+// 5월. 추천은 내신 평균이 2.0등급 안에 들 때 한 대학만 받을 수 있다.
 function recommendView(item = s.queue[0]) {
   const K = admitKit,
     T = K.T,
-    score = round(averageRecords(s)),
-    able = averageRecords(s) >= 75,
-    cards = colleges.filter((c) => c.recommended)
+    mine = gradeNow(s),
+    line = gradeText(recommendGrade),
+    open = colleges.filter((c) => c.recommended),
+    // 특목고와 자사고에서는 못 쓰는 추천이 있다(highs.js 의 highBars). 막힌 까닭은 아래에 한 번만 적는다.
+    cards = open.filter((c) => !highBars(s, c)),
+    barred = [...new Set(open.map((c) => highBars(s, c)).filter(Boolean))],
+    able = canBeRecommended(s) && cards.length > 0,
+    // 추천은 받아도 세 곳 다 합격선이 한참 높은 집
+    steep = able && cards.every((c) => K.plan(c, false).real[0] === '무리'),
+    // 2.04등급도 한 자리로 적으면 2.0등급이라, 문턱을 아깝게 못 넘은 집에는 두 자리로 적는다.
+    ours = !canBeRecommended(s) && gradeText(mine) === line ? (Math.ceil(mine * 100) / 100).toFixed(2) + '등급' : gradeText(mine)
   show(
-    { place: 'counsel', who: 'teacherMe', tone: able ? 'smile' : 'listen' },
+    { place: 'counsel', who: 'teacherMe', tone: able && !steep ? 'smile' : 'listen' },
     '담임 선생님',
     T(
       able
-        ? '“{아이}이/가 추천을 받을 수 있어요. 대학은 한 곳만요. 이번 주까지 정해 주세요.” 며칠 안 남아서 그 자리에서 후보부터 봤다.'
-        : '“추천을 받기에는 성적이 조금 모자라네요. 다른 길도 많아요.” 아쉬웠지만 선생님이 다른 전형 안내지를 챙겨 주셔서 받아 왔다.',
+        ? steep
+          ? '“{아이}이/가 추천을 받을 수는 있어요. 그런데 추천으로 뽑는 대학은 합격선이 아주 높아서, 지금 성적으로는 다 어려워요. 그래도 한 곳 써 보실래요?” 이번 주까지 정하면 된다고 하셨다.'
+          : '“{아이}이/가 추천을 받을 수 있어요. 대학은 한 곳만요. 이번 주까지 정해 주세요.” 며칠 안 남아서 그 자리에서 후보부터 봤다.'
+        : !cards.length
+          ? '“우리 학교는 추천 전형으로 쓸 수 있는 대학이 없어요. 학생부랑 면접으로 뽑는 종합 전형을 준비하시면 돼요.” 대신 {아이}이/가 1학년 때부터 한 연구를 어떻게 적을지 선생님이 하나씩 짚어 주셨다.'
+          : '“추천을 받기에는 성적이 ' + (mine - recommendGrade > 0.3 ? '' : '조금 ') + '모자라네요. 다른 길도 많아요.” 아쉬웠지만 선생님이 다른 전형 안내지를 챙겨 주셔서 받아 왔다.',
     ),
     '',
     K.stay(item),
@@ -1419,15 +1802,15 @@ function recommendView(item = s.queue[0]) {
   write(
     K.head('고3 5월, 학교 추천 신청', able ? '한 대학만 고를 수 있어요' : '이번에는 받지 못해요') +
       noteBox(
-        '학교 성적 평균이 75점 이상이면 학교가 추천해 줘요(학교장 추천). 우리 평균은 <b>' +
-          score +
-          '점</b>이에요.',
+        !cards.length
+          ? barred.join('. ') + '.'
+          : '내신(학교 성적) 평균이 ' + line + ' 안에 들면 학교가 추천해 줘요(학교장 추천). 우리 평균은 <b>' + ours + '</b>이에요.' + (able ? '' : ' 등급은 1에 가까울수록 좋아요.'),
         able ? 'tip' : 'alert',
       ) +
       (able
         ? (K.known()
             ? K.small(K.meaning(cards, false))
-            : K.small('소문으로 들은 점수예요. 지금 ‘적정’이라고 나와도 9월에는 ‘소신’일 수 있어요.')) +
+            : K.small('소문으로 들은 합격선이에요. 지금 ‘적정’이라고 나와도 9월에는 ‘소신’일 수 있어요.')) +
           '<div class="ad-offers">' +
           cards
             .map((c) =>
@@ -1440,6 +1823,7 @@ function recommendView(item = s.queue[0]) {
                       ? ['{아이}이/가 고1 때 책상 앞에 붙인 곳이에요.', 'own']
                       : [K.placeLine(c), ''],
                   feel: K.feel(c, false),
+                  short: true,
                 },
                 () => {
                   if (!s.recommendations.includes(c.school)) s.recommendations.push(c.school)
@@ -1455,8 +1839,11 @@ function recommendView(item = s.queue[0]) {
               ),
             )
             .join('') +
-          '</div>'
-        : K.small('학교 성적으로 가는 다른 대학, 학교생활 기록을 보는 대학, 정시는 그대로 쓸 수 있어요.')) +
+          '</div>' +
+          barred
+            .map((why) => K.small(open.filter((c) => highBars(s, c) === why).map((c) => c.title).join(', ') + ' 추천은 받을 수 없어요. ' + why + '.'))
+            .join('')
+        : K.small((cards.length ? '내신으로 뽑는 다른 대학과 학교생활 기록을 보는 대학, 정시는' : '학교생활 기록을 보는 대학과 정시는') + ' 그대로 쓸 수 있어요.')) +
       (able
         ? btn('이번엔 신청하지 않는다', () => done(), 'pale wide')
         : K.foot(btn('알겠습니다, 하고 나온다', () => done(), 'gold primary wide'))),
@@ -1480,7 +1867,7 @@ function applicationDesk(regular) {
   const entries = s[regular ? 'regular' : 'picks'],
     groups = ['가', '나', '다'],
     order = ['첫째', '둘째', '셋째', '넷째', '다섯째', '여섯째'],
-    rumorLine = '소문으로 들은 점수라 ‘적정’이라고 나와도 ‘소신’일 수 있어요.',
+    rumorLine = '소문으로 들은 합격선이라 ‘적정’이라고 나와도 ‘소신’일 수 있어요.',
     fromWhom = [
       '{아이}이/가 고름',
       '{짝}이/가 권함',
@@ -1565,7 +1952,7 @@ function applicationDesk(regular) {
           : item.trust
             ? '“네, 제가 한번 짜 볼게요. 끊지 말고 계세요.” 자판 두드리는 소리가 들렸다.'
             : regular
-              ? '원서 세 장을 식탁에 폈다. {아이}이/가 수능 점수를 적은 종이를 그 옆에 놓았다.'
+              ? '원서 세 장을 식탁에 폈다. {아이}이/가 수능 성적표를 그 옆에 놓았다.'
               : '원서 봉투 여섯 장을 식탁에 폈다. 다들 한마디씩 하고 싶은지 전화까지 온다.',
       ),
       '',
@@ -1583,8 +1970,11 @@ function applicationDesk(regular) {
           : '<p class="ad-mix">' +
             mixLine() +
             '</p>' +
+            worry() +
             K.small(
-              (regular ? '정시는 가·나·다군에 한 장씩, 세 장까지 내요. ' : '') +
+              (regular
+                ? '정시는 가군, 나군, 다군에 한 장씩, 세 장까지 내요. '
+                : '<b>수시에 한 곳이라도 붙으면, 거기에 안 가더라도 정시는 쓸 수 없어요.</b> ') +
                 (K.known() ? '' : rumorLine + ' ') +
                 '마음에 안 드는 봉투만 눌러서 바꿔요.',
             ) +
@@ -1595,11 +1985,12 @@ function applicationDesk(regular) {
                 'gold primary wide',
               ),
             ) +
-            '<div class="ad-tiny">' +
+            '<div class="ad-tail"><div class="ad-tiny">' +
             (item.trust ? '' : btn('담임 선생님께 맡긴다', entrust, 'text')) +
             askButton() +
             '</div>' +
-            help()),
+            help() +
+            '</div>'),
     )
     item.fresh = null
     if (laying) lay(all)
@@ -1677,7 +2068,7 @@ function applicationDesk(regular) {
         who: 'partner',
         line: any(
           offerCosts(s, c).local
-            ? ['“한 장은 집에서 다닐 데로 하자.”', '“여기면 아침은 먹고 다니겠다.”']
+            ? ['“한 장은 집에서 다닐 데로 하자.”', '“여기면 가까워서 아침은 먹고 다니겠다.”']
             : c.free
               ? ['“여기는 등록금이 0원이래. 두 번 확인했어.”']
               : c.national
@@ -1696,7 +2087,7 @@ function applicationDesk(regular) {
                   ? '“재수했는데 한 장은 높여 쓰셔야죠.”'
                   : '“{이웃}도 여기 쓴대요. 어머, 이건 못 들은 걸로 하세요.”',
               ]
-            : ['“이 점수면 여기는 충분히 쓰셔도 돼요.”'],
+            : ['“이 성적이면 여기는 충분히 쓰셔도 돼요.”'],
         ),
       },
       {
@@ -1729,9 +2120,9 @@ function applicationDesk(regular) {
         ? '“5월에 추천받아 둔 데예요. 이건 꼭 넣으세요.”'
         : '“5월에 추천받은 데인데, 지금 보니 좀 높네요.”'
     return [
-      ['“솔직히 지금 점수로는 다 멀어요. 그나마 여기요.”', '“여기도 멀긴 한데 덜 멀어요.”'],
+      ['“솔직히 지금 성적으로는 다 어려워요. 그나마 여기요.”', '“여기도 어렵긴 한데 그나마 나아요.”'],
       ['“조금 모자라는데 한 장쯤은 써 볼 만해요.”', '“여기도 조금 높아요. 그래도 한번 써 보죠.”'],
-      ['“여기는 해 볼 만해요.”', '“여기도 작년 점수랑 비슷해요.”'],
+      ['“여기는 해 볼 만해요.”', '“여기도 작년 합격선이랑 비슷해요.”'],
       ['“여기는 될 것 같아요. 하나는 안정으로 깔아 두세요.”', '“여기도 넉넉해요. 이런 데가 한 장은 있어야 해요.”'],
     ][level][n % 2]
   }
@@ -1763,6 +2154,13 @@ function applicationDesk(regular) {
             ? '“안정이 한 장도 없네.” {짝}이/가 봉투를 하나씩 보더니 이래도 되냐고 물었다. 나도 조마조마하다.'
             : '“이거 한 장이 다야?” {짝}이/가 여기 떨어지면 어떡하냐고 걱정했다.',
       }
+    // 지원자가 많은 해에 위태롭게 섞었으면 {짝}이 먼저 안다.
+    if (!regular && tideNews(s) > 0 && risk().none > 0.18)
+      return {
+        who: 'partner',
+        face: 'uneasy',
+        line: '“올해는 합격선이 오른다는데 이걸로 돼?” {짝}이/가 봉투를 다시 넘겨 봤다. 안정을 한 장 더 넣자고 하는데 {아이} 눈치가 보인다.',
+      }
     if (cold > 1)
       return {
         face: 'sulky',
@@ -1777,6 +2175,43 @@ function applicationDesk(regular) {
         (regular ? '“세 장은 금방이네.”' : '“이게 다 합쳐서 ' + cost + '만 원이야?”') +
         ' {아이}이/가 봉투를 모아서 한쪽에 챙겨 놓았다.',
     }
+  }
+  // 이렇게 섞으면 몇 곳쯤 붙고, 다 떨어지는 집이 얼마나 되나(school.js 의 riskIn). 소문만 들은 집은 봉투에 적힌 이름만 믿고 어림한다.
+  function risk() {
+    return riskIn(
+      s,
+      entries.map((id) => {
+        const c = colleges[id],
+          p = K.plan(c, regular)
+        return [c, p.know ? p.delta : deltaIn(c, K.fits.indexOf(p.gap), regular), p.room]
+      }),
+      regular,
+    )
+  }
+  function worry() {
+    if (!entries.length) return ''
+    const { none, many } = risk(),
+      fall = limit(Math.round(none * 10), 0, 9),
+      news = regular ? 0 : tideNews(s),
+      name = (id) => colleges[id].school,
+      quiet = entries.filter((id) => !regular && levelOf(id) > 1 && quietAt(s, colleges[id])),
+      tight = entries.filter((id) => { const p = K.plan(colleges[id], regular); return p.floor != null && p.room < 1 }).length
+    const some = many < 0.8 ? '한 곳도 붙기 어렵고' : '보통 ' + K.count[limit(Math.round(many), 1, 6)] + ' 곳쯤 붙고'
+    return (
+      '<div class="ad-worry"><p>' +
+      (news ? '<b>' + (news > 0 ? '올해는 지원자가 많아서 합격선이 오를 거래요.' : '올해는 지원자가 줄어서 합격선이 내려갈 거래요.') + '</b> ' : '') +
+      '이렇게 내면 ' +
+      (fall ? some + ', 열 집 가운데 ' + K.count[fall] + ' 집은 다 떨어져요.' : '보통 ' + K.count[limit(Math.round(many), 1, 6)] + ' 곳쯤 붙어요. 다 떨어지는 집은 거의 없어요.') +
+      '</p><span class="ad-homes" role="img" aria-label="열 집 가운데 다 떨어지는 집 ' + fall + '">' +
+      Array.from({ length: 10 }, (_, i) => '<i' + (i >= 10 - fall ? ' class="out"' : '') + '></i>').join('') +
+      '</span>' +
+      (quiet.length
+        ? '<small>' + name(quiet[0]) + particle(name(quiet[0]), '은/는') + ' 작년에 지원자가 적어서 올해 몰릴 수 있어요.</small>'
+        : tight
+          ? '<small>수능 최저가 빠듯한 원서가 ' + K.count[tight] + ' 장이에요. 수능 날 미끄러지면 떨어져요.</small>'
+          : '') +
+      '</div>'
+    )
   }
   function mixLine() {
     const list = [...K.fits]
@@ -1867,12 +2302,12 @@ function applicationDesk(regular) {
         : '“9월에 말했잖아. 그때 들었잖아.” 그래 놓고 {아이}은/는 처음부터 다시 말해 줬다. 이번에는 끝까지 들었다.'
       : ((v) => (v ? (v[0] === '“' ? v : '“' + v + '”') + ' ' : ''))(
           wishLines[kid.major]?.[s.temper.reason ? 1 : 0] || '',
-        ) + '점수 얘기는 한마디도 없었다. 점수부터 찾아본 건 나였다.'
+        ) + '{아이}은/는 합격선 얘기는 한마디도 안 했다. 합격선부터 찾아본 건 나였다.'
     // 두 주 전 세탁기에서 나온 종이에 적힌 곳이 바로 여기다(aspiration.js 가 9월 한 달은 마음을 붙들어 둔다).
     const laundry = !regular && s.seen?.['d-laundry'] === s.turn
     const hand =
       s.repeatMode === 3 && again && !regular
-        ? ' 하루 나온 {아이}이/가 접은 종이를 식탁 가운데로 밀었다.'
+        ? ' 기숙 학원에서 하루 나온 {아이}이/가 접은 종이를 식탁 가운데로 밀었다.'
         : ' {아이}이/가 휴대폰을 식탁 가운데로 밀었다.'
     show(
       K.mood(item, {
@@ -1887,7 +2322,7 @@ function applicationDesk(regular) {
         (turned
           ? '“{대학} {학과}. 작년에 붙고도 안 간 데 맞아. 이번에는 진짜 가려고.”'
           : regular && tried
-            ? '“{대학} {학과}. 9월에 떨어진 데 맞아. 수능 점수로 한 번 더 써 보고 싶어.”'
+            ? '“{대학} {학과}. 9월에 떨어진 데 맞아. 수능 성적으로 한 번 더 써 보고 싶어.”'
             : regular && asked
               ? '“{대학} {학과}. 9월에는 원서 안 넣어 줬잖아. 이번에는 넣어 줘.”'
               : regular
@@ -1899,7 +2334,7 @@ function applicationDesk(regular) {
                     : s.seen?.['d-laundry'] != null && s.seen?.['d-fortune'] != null
                       ? '“원래 쓰려던 데는 올해 안 뽑는대. 그래서 {대학} {학과}. 나 여기 쓰고 싶어.”'
                       : laundry
-                        ? '“세탁기에서 나온 그 종이에 적힌 데 맞아. {대학} {학과}. 나 여기 쓰고 싶어.”'
+                        ? '“지난번 세탁기에서 나온 종이에 적혀 있던 데야. {대학} {학과}. 나 여기 쓰고 싶어.”'
                         : '“{대학} {학과}. 나 여기 쓰고 싶어.”') + hand,
         { 대학: kid.school, 학과: kid.major },
       ),
@@ -1923,7 +2358,7 @@ function applicationDesk(regular) {
     const gist = (v) =>
       v.floor === false
         ? '수능 최저를 아직 못 맞춰요. '
-        : K.gapLine(v).replace('작년 합격 점수와', '작년 합격선과').replace('작년 합격 점수', '작년 합격선') + '. '
+        : K.gapLine(v) + '. '
     const where = (v) => (v.near ? '집에서 다녀요.' : '집에서 못 다녀요.')
     const mateLine = !mine
       ? ''
@@ -1938,6 +2373,7 @@ function applicationDesk(regular) {
         : kid.kind === '실기' && mine.kind === '종합'
           ? '“거기도 좋지. 근데 실기는 하루에 다 정해지잖아. 여기는 그동안 한 걸 봐 준대.”'
           : '“거기도 좋지. 근데 나는 여기가 더 낫겠는데.”'
+    if (!got && p.know > 1) item.taught = true
     write(
       K.head(regular ? '1월, 정시 원서' : K.span(d.apply), regular ? '어디에 원서를 낼까' : '첫째 원서') +
         (regular ? '' : lineup(0)) +
@@ -1946,6 +2382,8 @@ function applicationDesk(regular) {
         compare('child', kid, p, gist(p) + where(p)) +
         (mine ? compare('partner', mine, q, mateLine) : '') +
         '</div>' +
+        // 등급이나 백분위를 처음 보는 자리다. 숫자가 무슨 뜻인지 여기서 한 번 풀어 준다.
+        (got || p.know < 2 ? '' : K.small(K.meaning([kid], regular))) +
         (got
           ? K.words(item, 'table', [], next)
           : K.turn(
@@ -1994,7 +2432,7 @@ function applicationDesk(regular) {
                           applyEffects(s, '부부+4 신뢰-5 열정-2')
                           return again
                             ? '“나 민증도 나왔는데 내 말은 아직도 참고만 해?” {아이}이/가 젓가락을 내려놓았다. 다 큰 애를 아직 어린애 취급한 것 같아 미안했다.'
-                            : '“내 얘기 듣긴 들었어?” {아이}이/가 젓가락을 내려놓았다. 떨어질까 봐 그랬다고 했는데 화가 안 풀린 것 같다.'
+                            : '“내 얘기 듣긴 들었어?” {아이}이/가 젓가락을 내려놓았다. 떨어질까 봐 그랬다고 했지만 {아이}은/는 아직도 화가 나 있다.'
                         },
                       )
                     : ''),
@@ -2134,6 +2572,8 @@ function applicationDesk(regular) {
           floor * 0.5 +
           again +
           (c.kind === '논술' && p.delta > -20 && (p.floor !== false || K.floorShy(c) < 4) ? -30 : 0) +
+          // {이웃} 엄마가 들은 ‘비었다’는 소문은 작년 얘기다.
+          (p.quiet ? -8 : 0) +
           (like ? 0 : 4) +
           chance * 8
         )
@@ -2160,6 +2600,8 @@ function applicationDesk(regular) {
     const p = K.plan(c, regular),
       at = offerCosts(s, c)
     if (p.floor === false) return [K.floorGap(c), 'no']
+    // 과학고에서 의대를 쓰면 왜 멀리 뜨는지 까닭이 보여야 한다(school.js 의 cold, highs.js 의 doc).
+    if (!regular && year(s) < 10 && wentTo(s) === 'sci' && doctorish(c)) return ['우리 학교는 의대와 약대 원서를 안 도와줘요. 그만큼 붙기 어려워요.', 'no']
     if (talk?.id === c.id)
       return [
         talk.promise ? '{아이}과/와 꼭 내기로 약속한 곳이에요.' : '{아이}이/가 먼저 말한 곳이에요.',
@@ -2171,7 +2613,7 @@ function applicationDesk(regular) {
       regular &&
       s.submissions?.some((r) => s.turn - r.turn < 8 && r.applications.some((a) => a.id === c.id))
     )
-      return ['수시에서 떨어진 곳이에요. 수능 점수로 다시 내요.', 'own']
+      return ['수시에서 떨어진 곳이에요. 수능 성적으로 다시 내요.', 'own']
     if (!regular && c.recommended) return ['5월에 학교 추천을 받아 둔 곳이에요.', 'ok']
     if (c.special === '지역인재') return ['이 지역에서 학교를 다닌 학생만 쓸 수 있어요.', 'ok']
     if (c.special) return ['시골에서 학교를 다닌 학생만 쓸 수 있어요.', 'ok']
@@ -2180,6 +2622,7 @@ function applicationDesk(regular) {
     if (i === 3 && p.real[0] === '소신' && nth === Math.floor(roll(s, '현수막', 0) * 3))
       return ['붙으면 학원 건물에 현수막이 걸린대요.', '']
     if (i === 4 && c.kind === '논술') return ['원서만 내고 시험 보러 안 오는 사람이 많대요.', '']
+    if (i === 4 && p.quiet) return ['작년에 지원자가 적었던 데라 올해도 적을 거래요.', '']
     if (i === 5) {
       const said = ['학교 밥이 맛있대요. ', '학교 앞에 시장이 있대요. ', '절에서 만난 분 손자가 다닌대요. ']
       return [
@@ -2234,7 +2677,7 @@ function applicationDesk(regular) {
         list[0]?.recommended && !filled(seats[2])
           ? '“5월에 추천 받아 둔 데, 잊으신 거 아니죠?” 담임 선생님이 전화로 물었다. 안 그래도 어떻게 할지 여쭤보려던 참이었다.'
           : hard
-            ? '“솔직하게 말씀드릴게요. 지금 점수로는 다 멀어요. 그나마 여기가 덜 멀고요.” 담임 선생님이 이렇게까지 말한 적은 없어서 듣고 나니 막막했다.'
+            ? '“솔직하게 말씀드릴게요. 지금 성적으로는 다 어려워요. 그나마 여기가 나아요.” 담임 선생님이 이렇게까지 말한 적은 없어서 듣고 나니 막막했다.'
             : cram
               ? '“작년에 어디 쓰셨는지 봤어요. 올해는 안정으로 하나 깔고 갑시다.” 학원 담임 선생님이 작년 원서까지 찾아봤다고 한다. 이럴 때는 학원비가 안 아깝다.'
               : again
@@ -2245,7 +2688,7 @@ function applicationDesk(regular) {
                     sound
                       ? '“여기는 될 것 같아요. 하나는 안정으로 깔아 두세요. 그래야 덜 떨어요.” 담임 선생님이 전화로 말했다. 될 것 같다는 말을 들으니 한결 마음이 놓였다.'
                       : '“꼭 된다고는 말씀 못 드려요. 그래도 여기는 해 볼 만해요.” 담임 선생님이 전화로 조심스럽게 말했다.',
-                    '“늦게 죄송해요. 여기 하나만 넣어 두시면 저도 잠이 올 것 같아요.” 담임 선생님 목소리가 다 쉬었다. 하루 종일 집집마다 전화를 돌렸다고 한다.',
+                    '“늦게 죄송해요. 여기 하나만 넣어 두시면 저도 잠이 올 것 같아요.” 담임 선생님 목소리가 다 쉬었다. 하루 종일 집집마다 전화를 돌리셨을 테니 그럴 만하다.',
                     '“여기는 넣어 두시면 좋겠어요.” 담임 선생님이 말했다. 말은 부드러운데 꼭 넣으라는 얘기로 들렸다.',
                   ]),
       ]
@@ -2257,7 +2700,7 @@ function applicationDesk(regular) {
         hard
           ? '“기적은 원서를 쓴 사람한테 와요, ' +
             you +
-            '.” 최 실장이 다정하게 말했다. 기적이 오기 전에 듣는 특강도 있다고 했다.'
+            '.” 최 실장이 다정하게 말했다. 그러더니 원서 낸 아이들이 듣는 특강이 있다며 돈 얘기를 꺼냈다.'
           : fits.some((v) => v === '소신')
             ? tone(3, [
                 '“한 장은 질러 보셔야죠, ' +
@@ -2266,7 +2709,7 @@ function applicationDesk(regular) {
                 '“제가 붙는 아이 눈빛을 좀 알아요. {아이} 눈빛이 딱 그래요.” 최 실장이 말했다. 다른 집에도 똑같이 말하겠지만 듣기 싫지는 않았다.',
                 '“다들 여기서 겁을 내세요. 그래서 자리가 나는 거예요.” 최 실장 말은 들을 때는 다 맞는 것 같다.',
               ])
-            : '“이 점수에 여기까지만 쓰시게요? 한 단계 높여 쓰셔도 돼요, ' +
+            : '“이 성적에 여기까지만 쓰시게요? 한 단계 높여 쓰셔도 돼요, ' +
               you +
               '.” 최 실장이 말했다. 그 한 단계를 올려 주는 수업이 따로 있다고 했다.',
       ]
@@ -2281,7 +2724,7 @@ function applicationDesk(regular) {
             ])
           : tone(4, [
               '“우리는 벌써 여섯 장 다 썼잖아. 남은 정보 줄게.” {이웃} 엄마가 학교 이름을 불러 줬다. 고맙기는 한데 우리만 늦은 것 같아서 초조했다.',
-              '“이거 진짜 나만 아는 건데, 올해는 거기 쓰는 사람이 없대.” {이웃} 엄마가 목소리를 낮췄다. 나만 아는 얘기가 단톡방에도 올라와 있었다.',
+              '“이거 진짜 나만 아는 건데, 올해는 거기 쓰는 사람이 없대.” {이웃} 엄마가 목소리를 낮췄다. 혼자만 안다더니 단톡방에 벌써 다 올라온 얘기였다.',
             ]),
       ]
     return [
@@ -2320,8 +2763,8 @@ function applicationDesk(regular) {
     still(item.step, { paid: true, hinted: null })
   }
   function askButton() {
-    if (K.known() < 2) return btn('입시 상담 한 번 받기 (통장 −30만)', consult, 'text')
-    return item.paid ? '<p class="ad-paid">상담비 30만 원을 냈어요. 이제 점수까지 보여요.</p>' : ''
+    if (K.known() < 2) return btn('입시 상담받고 작년 합격선 보기 (통장 −30만)', consult, 'text')
+    return item.paid ? '<p class="ad-paid">상담비 30만 원을 냈어요. 이제 작년 합격선과 우리 성적이 숫자로 보여요.</p>' : ''
   }
   // 카드 위의 한 줄. 소문이면 소문이라고 먼저 말해 둔다.
   function hint(list) {
@@ -2330,7 +2773,8 @@ function applicationDesk(regular) {
       return K.small(rumorLine)
     if (told) return ''
     item.hinted = item.at
-    return K.small(K.meaning(list, regular))
+    // 식탁에서 백분위와 합격선을 이미 풀어 줬으면, 여기서는 우리 숫자가 대학마다 다른 까닭만 말한다.
+    return K.small(regular && item.taught ? K.eachPct : K.meaning(list, regular))
   }
 
   function desk() {
@@ -2365,13 +2809,13 @@ function applicationDesk(regular) {
             ),
           )
           .join('') +
-        '</div><div class="ad-acts">' +
+        '</div><div class="ad-tail"><div class="ad-acts">' +
         btn('이 한 장은 안 쓴다', () => seal(i, -1), 'pale') +
         btn('안 바꾸고 돌아간다', settle, 'pale') +
         '</div><div class="ad-tiny">' +
         btn('내가 찾아본다', () => K.go(item, 'find', { look: 'all', open: '' }), 'text') +
         askButton() +
-        '</div>',
+        '</div></div>',
     )
     item.fresh = null
   }
@@ -2422,7 +2866,7 @@ function applicationDesk(regular) {
                 '<h3 class="ad-group">' +
                 name +
                 '<small>' +
-                (name === '무리' ? '점수가 많이 모자라거나 수능 최저를 못 맞춰요' : K.fitSay[name]) +
+                K.fitChance[name] +
                 '</small></h3>' +
                 stack(some.map(card).join('')) +
                 (all.length > 2
@@ -2485,20 +2929,26 @@ function applicationDesk(regular) {
     return (
       '<details><summary>이게 다 무슨 말이에요?</summary>' +
       (regular
-        ? '<p>정시는 수능 점수로 내는 원서예요. 대학이 가군, 나군, 다군으로 나뉘어 있고, ' +
-          '군마다 한 장씩, 세 장까지 내요. 학교마다 중요하게 보는 과목이 달라서 같은 성적도 점수가 다르게 나와요.</p>'
-        : '<p>수시는 수능을 보기 전에 내는 원서예요. 여섯 장까지 쓸 수 있어요. 학교 성적으로 뽑는 곳(교과), ' +
-          '학교생활 기록을 보는 곳(종합), 글 시험을 보는 곳(논술), 실기 시험을 보는 곳이 있어요.</p>' +
-          '<p>교과는 합격선이 작년과 비슷해요. 종합은 서류와 면접 결과가 나와 봐야 알아요. 논술과 실기는 시험 보는 날 하루에 많이 달려 있어요. ' +
-          '그래서 같은 점수라도 교과에서는 안정, 논술에서는 적정일 수 있어요.</p>' +
-          '<p>수능에서 어느 등급까지는 받아야 붙는 곳도 있어요(수능 최저). 수시에 한 곳이라도 붙으면 정시는 쓸 수 없어요.</p>') +
-      '<p>안정은 작년에 붙은 학생보다 점수가 넉넉한 곳, 적정은 비슷한 곳, 소신은 모자란 곳, 무리는 많이 모자란 곳이에요. 안정이어도 열에 한두 곳은 떨어져요. ' +
-      '올해 점수는 발표가 나야 알아요.</p>' +
+        ? '<p>정시는 수능 성적으로 내는 원서예요. 대학이 가군, 나군, 다군으로 나뉘어 있고, ' +
+          '군마다 한 장씩, 세 장까지 내요.</p>' +
+          '<p>성적은 국어, 수학, 탐구의 백분위를 평균 내서 견줘요. ' +
+          K.pctMeans() +
+          ' 영어 등급이 낮으면 거기서 조금 깎여요. 학교마다 중요하게 보는 과목이 달라서 우리 백분위도 학교마다 조금씩 달라요.</p>'
+        : '<p>수시는 수능을 보기 전에 내는 원서예요. 여섯 장까지 쓸 수 있어요. ' +
+          '<b>한 곳이라도 붙으면, 거기에 안 가더라도 정시는 쓸 수 없어요.</b></p>' +
+          '<p>내신으로 뽑는 곳(교과), 학교생활 기록을 보는 곳(종합), 글 시험을 보는 곳(논술), 실기 시험을 보는 곳이 있어요. ' +
+          '내신 등급은 1이 가장 좋고 5까지 있어요.</p>' +
+          '<p>교과는 내신만 보니까 합격선이 작년과 비슷해요. 평균 등급이 같으면 과목별 성적까지 따져요. 종합은 등급이 좋아도 활동 기록이 모자라면 떨어져요. ' +
+          '논술과 실기는 시험 보는 날 하루에 많이 달려 있어서, 내신이 좋아도 떨어질 수 있어요.</p>' +
+          '<p>수능에서 어느 등급까지는 받아야 붙는 곳도 있어요(수능 최저). 작년에 지원자가 적었던 곳은 그 숫자를 보고 올해 몰리기 쉬워요. ' +
+          '예비 번호를 받으면 앞사람이 다른 대학으로 가야 차례가 와요. 교과는 빠지는 사람이 많고, 논술은 거의 없어요.</p>') +
+      '<p>작년 합격선은 작년에 붙은 아이가 100명이라면 그중 70번째 아이의 성적이에요. 올해 합격선은 발표가 나야 알아요.</p>' +
+      '<p>‘안정’은 열 명이 내면 여덟 명쯤 붙는 곳이에요. ‘적정’은 네 명쯤, ‘소신’은 한두 명쯤 붙고, ‘무리’는 거의 못 붙어요.</p>' +
       T(
         '<p>봉투에 적힌 ‘좋아’나 ‘글쎄’는 {아이} 마음이에요. ‘담임이 권함’처럼 적힌 것은 그 원서를 쓰자고 한 사람이에요. ' +
           '직접 찾아볼 때는 {아이}이/가 관심 있는 곳에 ♥가 붙어요.</p>',
       ) +
-      '<p class="sub">대학 이름과 점수는 모두 지어낸 거예요. 진짜 원서를 쓸 때는 대학에서 낸 모집 안내를 보세요.</p></details>'
+      '<p class="sub">대학 이름은 지어낸 거예요. 합격선은 2026학년도 실제 입시 결과를 보고 비슷하게 맞췄어요. 진짜 원서를 쓸 때는 대학에서 낸 모집 안내를 보세요.</p></details>'
     )
   }
 
@@ -2520,7 +2970,7 @@ function applicationDesk(regular) {
       .filter(
         (c) => suits(s, c) && !rest.includes(c.id) && !K.blockLine(c, false, rest) && levelOf(c.id) === 3,
       )
-      .map((c) => [c, (offerCosts(s, c).local ? 3 : 0) + (c.field === mainTrack(s) ? 3 : 0) + c.cut * 0.1])
+      .map((c) => [c, (offerCosts(s, c).local ? 3 : 0) + (c.field === mainTrack(s) ? 3 : 0) + c.cut * 0.1 - (quietAt(s, c) ? 6 : 0)])
       .sort((a, b) => b[1] - a[1])[0]?.[0]
   }
   function sixth() {
@@ -2562,7 +3012,7 @@ function applicationDesk(regular) {
                     '.' +
                     (out == null ? '' : ' ' + colleges[out].title + ' 원서를 빼고 넣어요.'),
                   fx: '부부+3 신뢰-3 예민-3',
-                  then: '“넣기만 하는 거야.” {아이}이/가 투덜대면서 이름을 썼다. 그래도 한 장 들어가니 오늘은 잠이 올 것 같다.',
+                  then: '{아이}은/는 넣기만 하는 거지 붙어도 안 간다고 투덜댔다. 그래도 붙을 만한 데가 한 장 들어가니 오늘은 잠이 올 것 같다.',
                   run: () => put(seats.indexOf(out ?? -1), c.id, 1),
                 },
                 {
@@ -2698,9 +3148,9 @@ function applicationDesk(regular) {
               : unused
                 ? '“추천받은 데는 안 써?” {아이}이/가 5월에 찍어 둔 도장 사진을 보여 줬다. 어렵게 받은 추천이라 아까운 모양이다.'
                 : few
-                  ? '“여섯 장까지 쓸 수 있는데 이게 다야?” {짝}이/가 물었다. {아이}은/는 더 쓰고 싶은 데가 없다고 했다.'
+                  ? '“여섯 장까지 쓸 수 있는데 이게 다야?” {짝}이/가 물었다. {아이}은/는 됐다는데 나는 빈 봉투가 자꾸 아깝다.'
                   : tone('내기', [
-                      '“누르면 진짜 못 바꾸는 거지?” {아이}이/가 물었다. {짝}이/가 그럼 누르기 전에 한 번만 더 보자고 했다.',
+                      '“누르면 진짜 못 바꾸는 거지?” {아이}이/가 물었다. 그 말을 들으니 겁이 나서 셋이 처음부터 다시 봤다.',
                       '“손에서 땀 나. 마우스 미끄러워.” {아이}이/가 바지에 손을 닦았다. 옆에서 보고만 있는데 나까지 손에 땀이 난다.',
                     ]),
       ),
@@ -2797,7 +3247,7 @@ function applicationDesk(regular) {
       s.winterFreeze = freezeRegular(s)
     } else {
       s.scoreFreeze = freezeApplication(s)
-      // 안 낸 곳의 점수도 이날 것으로 남긴다. 2월 마지막 밤에 다시 돌려 볼 때 쓴다(endChoice).
+      // 안 낸 곳의 셈도 이날 것으로 남긴다. 2월 마지막 밤에 다시 돌려 볼 때 쓴다(endChoice).
       s.flags.autumn = colleges.map((c) => earlyScore(s, c))
     }
     if (item.out != null) (s.flags.swaps ??= []).push({ year: year(s), regular, from: item.out, to: item.in })
@@ -2820,7 +3270,7 @@ function applicationDesk(regular) {
         ? answer + ' 이제 두 달 뒤가 수능이다.'
         : '접수 번호가 ' +
             K.count[entries.length] +
-            ' 개 나왔다. {아이}이/가 로또 번호 부르듯이 큰 소리로 읽었다. 이제 두 달 뒤가 수능이다.',
+            ' 개 나왔다. {아이}이/가 하나하나 불러 주고 나는 달력에 적었다. 이제 두 달 뒤가 수능이다.',
       fx,
       { place: 'desk', who: 'family', face: kept === false ? 'quiet' : 'proud', tone: 'smile' },
     )
@@ -2883,7 +3333,7 @@ function applicationDesk(regular) {
       T('{이름}'),
       T(
         [
-          '“수능 점수로 가는 게 이렇게 간단한 거였어?” {아이}이/가 점수표를 들고 학교 이름을 훑었다. 점수 하나로 정해진다니 나는 그게 더 무서웠다.',
+          '“수능 성적으로 가는 게 이렇게 간단한 거였어?” {아이}이/가 성적표를 들고 학교 이름을 훑었다. 시험 한 번으로 정해진다니 나는 그게 더 무서웠다.',
           '“여기서 삐끗하면 어떡해?” {아이}이/가 물었다. 그래서 세 장을 쓰는 거라고 했지만 떨리는 건 나도 마찬가지다.',
           '“마지막 한 장은 마음 가는 데 쓸래.” 다군에는 학교가 적어서 한 곳에 사람이 몰린다. 하필 {아이} 마음도 거기에 가 있다.',
         ][n],
@@ -2951,19 +3401,19 @@ function applicationDesk(regular) {
               )
               .join('') +
             '</div>') +
-        '<div class="ad-acts">' +
+        '<div class="ad-tail"><div class="ad-acts">' +
         btn('이 한 장은 안 쓴다', () => choose(null), 'pale') +
         btn('안 바꾸고 돌아간다', settle, 'pale') +
         '</div><div class="ad-tiny">' +
         btn(item.more ? '세 곳만 본다' : '내가 찾아본다', () => still('pick', { more: !item.more }), 'text') +
         askButton() +
-        '</div>',
+        '</div></div>',
     )
     item.fresh = null
   }
 
   // 마감 날 낮의 경쟁률은 거짓말을 잘한다. 진짜는 단톡방에 이름이 얼마나 나오는지에 있다.
-  // 발표하는 달의 셈을 미리 돌려, 붙는 점수가 오를 곳일수록 끝에 사람이 몰리게 한다.
+  // 발표하는 달의 셈을 미리 돌려, 합격선이 오를 곳일수록 끝에 사람이 몰리게 한다.
   function heat(id) {
     const c = colleges[id],
       flags = { ...s.flags, finalists: null, forgone: undefined }
@@ -2972,7 +3422,7 @@ function applicationDesk(regular) {
       : { turn: s.turn + 3, picks: [id], scoreFreeze: null, flags }
     const [r] = evaluateOffers({ ...s, ...then }, regular)
     const base = regular ? c.cut : c.bar,
-      push = limit((r.cut - base) / 4 + 0.5, 0, 1),
+      push = limit(regular ? (r.cut - base) / 8 + 0.5 : (r.cut - base) / 14 + 0.45, 0, 1),
       size = regular ? 1 : { 교과: 1.5, 종합: 2.3, 논술: 9, 실기: 4 }[c.kind],
       wide = 1.7 + Math.max(0, base - 58) / 14
     const noon =
@@ -2988,14 +3438,14 @@ function applicationDesk(regular) {
             '단톡방에 “거기 쓰는 사람 없대”라는 말이 자꾸 올라온다.',
             '학교에서 알게 된 엄마가 전화해서 “거기 쓰는 사람 없더라. 우리는 안 써” 했다.',
             '입시 카페에서 이 학교 글을 이천 명이 봤다.',
-            '회사 옆자리에서 “거기 괜찮다며?” 했다. 그 집 애는 아직 중학생이다.',
+            '회사 옆자리에서도 “거기 괜찮다며?” 하고 물었다.',
             '최 실장이 다른 집에도 이 학교를 권했다고 한다.',
           ]
         : push > 0.36
           ? [
               '단톡방에 이 학교 이름이 한 번 나왔다.',
               '아는 집이 여기를 쓰려다가 다른 데로 바꿨다.',
-              '최 실장은 “무난하죠”라고 했다. 최 실장은 다 무난하다고 한다.',
+              '최 실장은 “무난하죠”라고 했다. 좋다는 건지 아닌지 모르겠다.',
               '입시 카페에 여기 냈다는 글이 두어 개 있다.',
               '{이웃} 엄마한테 물었더니 “거기? 글쎄, 잘 모르겠네” 했다.',
             ]
@@ -3014,7 +3464,7 @@ function applicationDesk(regular) {
     return {
       push,
       // 작년 마지막 숫자를 같이 보여 준다. 지금이 그보다 한참 낮으면 비었거나, 곧 몰리거나 둘 중 하나다.
-      past: round(size * (0.7 + wide * (0.8 + roll(s, '작년 경쟁률' + id) * 0.25))),
+      past: round(size * (0.7 + wide * (0.8 + roll(s, '작년 경쟁률' + id) * 0.25)) * (!regular && quietAt(s, c) ? 0.45 : 1)),
       noon: round(noon * size),
       end: round(end * size),
       talk: told[id],
@@ -3063,12 +3513,11 @@ function applicationDesk(regular) {
       T(item.swapped ? '{이름}' : '{짝}'),
       T(
         item.swapped
-          ? '“바꿨다. 이제 손 떼.” {아이}이/가 마우스를 내 손이 안 닿는 데로 밀었다. 내가 또 바꾸자고 할까 봐서다.'
+          ? '“바꿨다. 이제 그만 봐.” {아이}이/가 창을 닫았다. 내가 또 바꾸자고 할까 봐서다.'
           : empty
-            ? '“여기 봐. 1 대 1도 안 돼. 이거 그냥 붙는 거 아니야?” {짝}이/가 목소리를 낮췄다. 우리 집인데.'
+            ? '“여기 봐. 1 대 1도 안 돼. 이거 그냥 붙는 거 아니야?” {짝}이/가 좋아했다. 마감까지 네 시간이나 남아서 모르는 일이다.'
             : low.noon < low.past * 0.4
-              ? '“{대학}은/는 작년에 {작년} 대 1이었는데 지금 {지금}이야/야. 쓰는 사람이 없는 거야, 이따 몰리는 거야?” ' +
-                '{짝}이/가 물었다. 그걸 알면 우리가 여기 이러고 있겠나.'
+              ? '“{대학}이/가 작년에 {작년} 대 1이었는데 지금 {지금} 대 1이야. 올해는 쓰는 사람이 적은 거야, 아니면 이따 몰린다는 거야?” {짝}이/가 물었다. 그걸 알면 이렇게 고민할 일도 없다.'
               : (low.noon < low.past * 0.95
                   ? '“작년보다 낮네. 아직은.” {짝}이/가 좋아하다 말았다. '
                   : '“벌써 작년만큼 왔네.” {짝}이/가 걱정스럽게 말했다. ') +
@@ -3218,7 +3667,7 @@ function applicationDesk(regular) {
       '',
       K.stay(item),
     )
-    K.music(shown ? 'winter' : 'tense')
+    K.music(!shown ? 'tense' : regular ? 'winter' : 'autumn')
     write(
       K.head(
         (regular ? '정시' : '수시') + ' 마지막 날, 오후 6시',
@@ -3231,7 +3680,7 @@ function applicationDesk(regular) {
         (shown
           ? K.small(
               (burst && top[1].push > 0.62 ? '오후 내내 사람들 입에 오르내리던 곳에 마지막에 원서가 몰렸어요. ' : '') +
-                '경쟁률이 높으면 붙는 점수도 올라가요. 발표는 ' +
+                '경쟁률이 높으면 합격선도 올라가요. 발표는 ' +
                 (regular ? '2월에' : '수능이 끝나고 12월에') +
                 ' 나와요.',
             )
@@ -3291,7 +3740,7 @@ function shortlistView(item = s.queue[0]) {
           'hallway',
           'child',
           '“면접 보러 오래.” 말하자마자 {아이}이/가 소리를 질러서 전화기를 귀에서 뗐다.',
-          '“여기는 이름이 없네.” 맨 위부터 다시 훑어보고 말했다. “알았어. 나 수업 들어가.” 괜찮은 척하는 목소리라 마음이 안 좋았다.',
+          '“여기는 이름이 없네.” 맨 위부터 다시 훑어보고 말해 줬다. {아이}은/는 “알았어. 나 수업 들어가.” 했다. 괜찮은 척하는 목소리라 더 마음이 쓰였다.',
           call,
         ],
         [
@@ -3299,29 +3748,29 @@ function shortlistView(item = s.queue[0]) {
           'office',
           'meOnly',
           '회의 들어가기 직전에 {대학} 명단이 떴는데 {아이} 이름이 있었다. ‘너 있다’라고 보냈더니 수업 시간인데도 바로 답이 왔다. 회의 내내 웃음이 나서 혼났다.',
-          '회의 중에 몰래 {대학} 명단을 봤는데 {아이} 이름이 없었다. 뭐라고 보낼지 몰라 썼다 지웠다 하는데 {아이}한테서 문자가 먼저 왔다. ‘없지?’',
+          '회의 중에 몰래 {대학} 명단을 봤는데 {아이} 이름이 없었다. 뭐라고 보낼지 몰라 썼다 지웠다 하는데 {아이}한테서 먼저 없냐고 문자가 왔다.',
         ],
         [
           '저녁 6시 반',
           'busStop',
           'meOnly',
-          '퇴근길 버스에서 {대학} 명단을 열었다가 이름을 보고 “있다!” 하고 소리를 냈다. 앞에 앉은 할아버지가 무슨 좋은 일이 있냐고 물으셔서 자랑을 했다.',
-          '퇴근길 버스에서 {대학} 명단을 아무리 봐도 {아이} 이름이 없었다. 집에 전화했더니 {아이}이/가 내 목소리만 듣고 알아채고는 “버스야? 와서 말해” 했다.',
+          '퇴근길 버스에서 {대학} 명단을 열었다가 이름을 보고 나도 모르게 소리를 냈다. 사람들이 쳐다봐서 창피했는데 그래도 좋았다.',
+          '퇴근길 버스에서 {대학} 명단을 아무리 봐도 {아이} 이름이 없었다. 집에 전화했더니 {아이}이/가 내 목소리만 듣고 벌써 알아챈 것 같았다.',
           { light: 'dusk', tag: '퇴근길 버스' },
         ],
         [
           '저녁 8시',
           'kitchenNight',
           'child',
-          '“나 여기 면접 보러 가!” {아이}이/가 국자를 든 채로 돌아서는 바람에 바닥에 찌개가 다 튀었다. 닦으면서도 기분이 좋았다.',
+          '“나 여기 면접 보러 가!” {아이}이/가 밥 푸던 주걱을 내려놓고 휴대폰부터 보여 줬다. 저녁 먹는 내내 그 얘기만 했다.',
           '저녁을 먹는데 {대학} 명단이 떴다. {아이}이/가 한 번 보고 휴대폰을 엎었다. “밥 먹고 얘기하면 안 돼?” 그러자고 하고 저녁 내내 다른 얘기만 했다.',
         ],
         [
           '밤 9시',
           'living',
           'meOnly',
-          '{짝}한테 전화해서 {대학}에서 면접 보러 오란다고 했다. “그날 나 휴가 낸다.” 며칠인지는 아직 말하지도 않았다.',
-          '{짝}한테 전화해서 {대학} 명단에 이름이 없다고 했다. {짝}은/는 “괜찮아, 거기 밥 맛없대” 하더니 애 앞에서는 티 내지 말자고 했다.',
+          '{짝}한테 전화해서 {대학}에서 면접 보러 오란다고 했다. 휴가 내고 같이 가겠다고 한다. 좋아하는 게 목소리에서 다 티가 났다.',
+          '{짝}한테 전화해서 {대학} 명단에 이름이 없다고 했다. {짝}은/는 잠깐 말이 없다가 {아이}은/는 어떠냐고부터 물었다.',
           call,
         ],
         [
@@ -3338,15 +3787,15 @@ function shortlistView(item = s.queue[0]) {
           'academy',
           'child',
           '“면접 보러 오래.” “…진짜지? 작년 거 보고 있는 거 아니지?” 올해 것이 맞다고 몇 번을 말해 줬다.',
-          '“여기는 이름이 없네.” “…응. 나 들어가 볼게.” 목소리에 힘이 하나도 없어서 전화를 끊고도 계속 마음에 걸렸다.',
+          '“여기는 이름이 없네.” 그랬더니 {아이}이/가 “…응. 나 들어가 볼게.” 했다. 목소리에 힘이 하나도 없어서 전화를 끊고도 계속 마음에 걸렸다.',
           call,
         ],
         [
           '오후 2시',
           'elevator',
           'meOnly',
-          '회사 엘리베이터에서 {대학} 명단을 열었더니 {아이} 이름이 있었다. 같이 탄 박 부장이 왜 웃냐고 물었다. 회사에는 재수 얘기를 안 해서 그냥 웃긴 걸 봤다고 했다.',
-          '회사 엘리베이터에서 {대학} 명단을 봤는데 {아이} 이름이 없었다. 같이 탄 박 부장이 “주식 떨어졌어?” 하고 묻길래 그렇다고 했다.',
+          '회사 엘리베이터에서 {대학} 명단을 열었더니 {아이} 이름이 있었다. 회사에는 재수 얘기를 안 해서 자랑도 못 하고 혼자 좋아했다.',
+          '회사 엘리베이터에서 {대학} 명단을 봤는데 {아이} 이름이 없었다. 자리에 돌아와서도 한참 일이 손에 안 잡혔다.',
           { tag: '회사 엘리베이터' },
         ],
         [
@@ -3361,8 +3810,8 @@ function shortlistView(item = s.queue[0]) {
           '저녁 7시',
           'kitchenNight',
           'meOnly',
-          '할머니가 전화로 물으셨다. “{대학}에서 오라더냐?” 오란다고 했더니 “그럼 됐다” 하셨다. 면접이 남았다고 해도 됐다고 하셨다.',
-          '할머니가 전화로 물으셨다. “{대학}에서 오라더냐?” 이름이 없다고 했더니 “그럼 우리 집으로 와라. 토요일에 고기 굽자” 하셨다.',
+          '할머니가 전화로 {대학}에서 오라고 하더냐고 물으셨다. 그렇다고 했더니 벌써 붙은 줄 아신다. 면접이 남았다고 다시 말씀드렸다.',
+          '할머니가 전화로 물으셨다. “{대학}에서 오라더냐?” 이름이 없다고 했더니 토요일에 고기 구워 줄 테니 {아이} 데리고 오라고 하셨다.',
           call,
         ],
         [
@@ -3370,8 +3819,8 @@ function shortlistView(item = s.queue[0]) {
           'living',
           apart ? 'meOnly' : 'couple',
           apart
-            ? '{짝}한테 전화해서 {대학} 명단에 {아이} 이름이 있다고 했다. “끊지 말고 캡처해서 보내.” 보내는 동안에도 안 끊었다. “왔다. 진짜 있네.”'
-            : '{짝}한테 {대학} 명단을 보여 줬더니 안경을 닦고 다시 봤다. “있네. 진짜 있네.” {짝}이/가 이렇게 좋아하는 건 오랜만에 봤다.',
+            ? '{짝}한테 전화해서 {대학} 명단에 {아이} 이름이 있다고 했다. 못 믿겠는지 캡처해서 보내 달라고 한다. 보내 줬더니 바로 다시 전화가 왔다.'
+            : '{짝}한테 {대학} 명단을 보여 줬더니 진짜 있다면서 몇 번을 다시 봤다. {짝}이/가 이렇게 좋아하는 건 오랜만에 봤다.',
           '{짝}한테 {대학}은/는 이름이 없다고 했다. 둘 다 할 말이 없어서 내일 아침에 끓일 국 얘기만 하다가 잤다.',
           apart ? call : {},
         ],
@@ -3380,7 +3829,7 @@ function shortlistView(item = s.queue[0]) {
           dorm ? 'kitchenNight' : 'room',
           dorm ? 'meOnly' : 'child',
           '밤 열 시에 {아이}한테 {대학}에서 오란다고 말해 줬다. {아이}은/는 “언제?” 하고 물어 놓고 대답도 안 듣고 웃었다. 그 얼굴을 보니 살 것 같았다.',
-          '밤 열 시에 {아이}한테 말해 줬다. “{대학}은/는 이름이 없더라.” “알아. {나}는 안 좋은 말 하기 전에 숨부터 쉬잖아.”',
+          '밤 열 시에 {아이}한테 {대학}은/는 이름이 없다고 말해 줬다. “알아. {나} 얼굴 보고 알았어.” 그러고 방으로 들어갔다.',
           dorm ? call : {},
         ],
       ]
@@ -3446,8 +3895,8 @@ function shortlistView(item = s.queue[0]) {
           say: '“이제 수능만 보면 되네.”',
           fx: '열정+3 스트레스+3',
           then: dorm
-            ? '“그 말은 오늘은 좀 빨라.” 저녁에 같은 번호로 또 전화가 왔다. “근데 맞아.” 그 말만 하고 끊었다.'
-            : '“그 말은 오늘은 좀 빨라.” 자려고 누웠는데 {아이}한테서 문자가 왔다. ‘근데 맞아.’',
+            ? '“방금 떨어졌는데 벌써 수능 얘기야?” {아이}이/가 서운해했다. 저녁에 다시 전화해서는 “근데 {나} 말이 맞긴 해” 하고 끊었다.'
+            : '“방금 떨어졌는데 벌써 수능 얘기야?” {아이}이/가 서운해했다. 자려고 누웠는데 문자가 왔다. ‘근데 {나} 말이 맞긴 해.’',
         },
         {
           say: dorm ? '“나오는 날 뭐 먹고 싶어?”' : n > 3 ? '“내일 저녁에 뭐 먹고 싶어?”' : '“저녁에 뭐 먹고 싶어?”',
@@ -3458,7 +3907,7 @@ function shortlistView(item = s.queue[0]) {
           say: '“동아리를 더 할 걸 그랬나.”',
           fx: '예민-3 신뢰-5',
           then: T(
-            '“그 말은 {해}년 전에 가서 해.” {아이}이/가 쏘아붙였다. 그때 동아리는 시간 낭비라고 한 게 나라서 할 말이 없었다.',
+            '{아이}이/가 왜 이제 와서 그러냐고 쏘아붙였다. {해}년 전에 동아리는 시간 낭비라고 한 게 나라서 할 말이 없었다.',
             away,
           ),
         },
@@ -3582,13 +4031,13 @@ function auditionView(item = s.queue[0]) {
   const lines = {
     start: {
       sport:
-        '“몸을 풀면 좋은데 너무 풀면 다리가 풀려.” {아이}은/는 41번이고 앞에 네 명이 남았다. 부모는 유리문 앞까지만 갈 수 있다.',
+        '“손이 너무 차. 이러면 안 되는데.” {아이}은/는 41번이고 앞에 네 명이 남았다. 부모는 유리문 앞까지만 갈 수 있다.',
       music:
         '“앞부분은 됐는데 끝 음이 자꾸 올라가.” 대기실에서 다들 서로 다른 노래를 부르고 있다. 부모는 유리문 앞까지만 갈 수 있다.',
-      art: '“지우개 세 개 가져왔는데 하나가 없어.” {아이}이/가 필통을 뒤집었다. 문이 열리려면 조금 남았다. 부모는 유리문 앞까지만 갈 수 있다.',
+      art: '“지우개 하나가 없어.” {아이}이/가 필통을 뒤졌다. 문이 열리려면 조금 남았다. 부모는 유리문 앞까지만 갈 수 있다.',
     }[kind],
     practice: [
-      '“방금 거 괜찮았지?” 유리 너머로 입 모양만 보여서 엄지를 들어 줬다. 옆에 있던 다른 집 아빠도 같이 들어 줬다.',
+      '“방금 거 괜찮았지?” 유리 너머로 입 모양만 보여서 엄지를 들어 줬다. 소리는 하나도 안 들리는데 잘하고 있겠지.',
       '한 번 더 하더니 이번에는 아까 막혔던 데를 넘어갔다. 하마터면 밖에서 박수를 칠 뻔했다.',
       '“됐다.” {아이}이/가 혼자 고개를 끄덕였다. 그걸 보니 나도 조금 안심이 됐다.',
       '또 했다. 이제는 거의 안 틀린다. 안내하는 학생이 와서 명단에서 {아이} 이름을 확인하고 갔다.',
@@ -3598,7 +4047,7 @@ function auditionView(item = s.queue[0]) {
       '물을 마시고 벽에 기대앉았다. 나도 다리가 아파서 같이 앉았다.',
       '눈을 감고 천천히 숨을 쉬었다. 아까보다 얼굴이 좀 편해졌다.',
       '초콜릿을 까서 반만 먹고 남은 반은 끝나고 먹겠다며 주머니에 넣었다.',
-      '앉아는 있는데 다리를 떨었다. 옆에서 떨던 아이와 박자가 맞았다.',
+      '앉아는 있는데 다리를 계속 떨었다. 옆에 앉은 아이들도 다 비슷했다.',
     ],
   }
   const line = !item.last
@@ -3714,8 +4163,8 @@ const admitLines = (() => {
       },
       {
         by: '{짝}',
-        line: '“반차 낸 거 아니야. 그냥 일찍 끝났어.”',
-        text: '{짝}이/가 발표 시간이 다 돼서 숨을 헐떡이며 들어왔다. 아닌 척해도 일부러 맞춰 온 거다.',
+        line: '“아직 안 봤지?”',
+        text: '{짝}이/가 발표 시간이 다 돼서 숨을 헐떡이며 들어왔다. 말도 없이 반차를 내고 온 거였다.',
         place: 'living',
         who: 'family',
         when: [1, 2, 3],
@@ -3729,7 +4178,7 @@ const admitLines = (() => {
     ],
     again: [
       {
-        line: '“비밀번호도 작년 그대로야. 나만 한 살 먹었네.”',
+        line: '“비밀번호도 작년 그대로야.”',
         text: '조회 화면도 작년과 똑같아서 {아이}은/는 어디를 눌러야 하는지 다 안다. 그걸 보니 마음이 짠했다.',
         place: 'screen',
       },
@@ -3754,14 +4203,14 @@ const admitLines = (() => {
       },
       {
         by: '{짝}',
-        line: '“나 신경 쓰지 말고 봐. 나 지금 뉴스 봐.”',
-        text: '뉴스를 본다는 {짝} 휴대폰은 화면이 꺼져 있었다. {아이}이/가 그걸 보고 웃었다.',
+        line: '“나 신경 쓰지 말고 봐.”',
+        text: '{짝}은/는 안 보는 척하고 옆에서 휴대폰만 만지고 있다. 떨리는 건 다 똑같다.',
         place: 'living',
         who: 'family',
         when: [2, 3],
       },
       {
-        line: '“좀 이따 눌러도 되지? 어차피 결과는 안 도망가.”',
+        line: '“좀 이따 눌러도 되지? 나 물 좀 마시고.”',
         text: '말은 태평하게 하는데 {아이}도 나도 아까부터 시계만 보고 있다.',
         place: 'screen',
         who: 'family',
@@ -3776,7 +4225,7 @@ const admitLines = (() => {
       },
       {
         line: '“손 좀 씻고 올게. 그냥 그러고 싶어.”',
-        text: '{아이}이/가 수술하러 가는 의사처럼 팔꿈치까지 씻고 왔다. 손이 깨끗하다고 붙는 건 아닌데 나도 가서 씻고 왔다.',
+        text: '{아이}이/가 손을 한참 씻고 왔다. 손이 깨끗하다고 붙는 건 아닌데 나도 괜히 가서 씻고 왔다.',
         place: 'kitchenNight',
       },
     ],
@@ -3806,7 +4255,7 @@ const admitLines = (() => {
         place: 'screen',
       },
       {
-        line: '“기다릴 데가 하나니까 편하다. 거짓말이야.”',
+        line: '“한 군데니까 금방 끝나겠다.”',
         text: '{아이}은/는 아침도 먹는 둥 마는 둥 했다. 다른 데도 같이 써 보자고 할 걸 그랬나 싶다.',
         place: 'screen',
       },
@@ -3841,7 +4290,7 @@ const admitLines = (() => {
     ],
     lastRegular: [
       {
-        line: '“이거 누르면 {끝}이/가 진짜 끝나.”',
+        line: '“이거 누르면 {끝}이/가 다 끝나.”',
         text: '{짝}이/가 휴대폰으로 찍으려다가 말았다. 찍는 건 붙고 나서 하자고 했다.',
         place: 'screen',
         who: 'family',
@@ -3914,15 +4363,15 @@ const admitLines = (() => {
     ],
     again: '“{나}, 나 이제 재수생 아니야.” 얼마나 하고 싶었던 말일까 싶어서 눈물이 났다.',
     loud: '“됐어! {나}, 됐다고!” 내 팔을 잡고 하도 흔들어서 화면에 뭐라고 쓰여 있는지 못 읽었다.',
-    car: '“됐어! {나}, 됐다고!” {아이}이/가 벌떡 일어나다가 차 천장에 머리를 박았다. 아픈 줄도 몰랐다.',
+    car: '“됐어! {나}, 됐다고!” {아이}이/가 차 안에서 소리를 질렀다. 나도 같이 소리를 질렀다. 운전할 정신이 없어서 한참 서 있었다.',
     shy: '“이거 내 이름 맞지?” {아이}이/가 믿기지 않는지 몇 번이나 물었다.',
     more: [
       '“어, 여기도 됐네.” 두 번째라고 벌써 여유를 부린다.',
       '“나 인기 많네.” 어제까지 잠도 못 자던 애가 이제 농담을 한다.',
-      '“또 됐어. 이제 좀 무서운데?” 그러면서도 {아이}은/는 좋아서 어쩔 줄을 모른다.',
+      '“또 됐어.” 한 번 붙고 나니까 {아이} 목소리가 커졌다. 좋아서 어쩔 줄을 모른다.',
       '“이건 미안해서 어떡해.” 갈 수 있는 데는 하나뿐인데 붙은 데가 자꾸 늘어난다.',
       '“{친구}한테 전화해도 돼?” 대답하기도 전에 신호가 가고 있었다. 전화기에서 {친구}이/가 더 크게 소리를 질렀다.',
-      '“이거 꿈이면 지금 깨워 줘.” {아이}이/가 조회 창을 닫고 처음부터 다시 들어갔다. 이번에도 합격이었다.',
+      '“진짜지? 이거 진짜지?” {아이}이/가 조회 창을 닫고 처음부터 다시 들어갔다. 이번에도 합격이었다.',
       '“할머니한테는 다 모아서 한 번에 말할래.” {아이}이/가 뭐라고 말할지 벌써 생각해 놨다고 한다.',
       '“합격이래.” {아이}이/가 이번에는 소리도 안 지른다. 몇 번 보니까 붙는 것도 익숙해지나 보다.',
     ],
@@ -3931,45 +4380,45 @@ const admitLines = (() => {
       '방에서 “어” 소리가 났다. 조금 있다가 문자가 왔다. ‘붙음.’ 당장 들어가서 안아 주고 싶은 걸 참았다.',
       '{아이}이/가 부엌에 나와서 냉장고를 열더니 별일 아닌 것처럼 붙었다고 했다. 그래도 좋아하는 게 다 보였다.',
       '“붙었다고.” 문 너머에서 말했다. 축하한다고 했더니 “응” 하고 말았지만 목소리는 밝았다.',
-      '문이 조금 열리더니 휴대폰을 쥔 손이 나왔다. 화면에 ‘합격’이 떠 있었다. 내가 다 읽자 손이 도로 들어갔다.',
+      '문이 조금 열리더니 {아이}이/가 휴대폰을 내밀었다. 화면에 ‘합격’이 떠 있었다. 고생했다고 하기도 전에 문을 닫았다.',
       '{아이}이/가 화장실에 가면서 붙었다고 한마디 했다. 더 물어보고 싶었는데 바로 방으로 들어가 버렸다.',
     ],
   }
   const wait = {
     first: [
-      '“합격이야, 아니야?” 내가 물었다. “중간.” {아이}이/가 말했다. “앞에 {앞} 있대.”',
+      '“합격이야, 아니야?” 내가 물었다. “예비래. 내 앞에 {앞} 있대.” {아이}이/가 말했다.',
       '“예비 {번}번. {앞}만 다른 데 가면 나야.” 모르는 사람들이 어디에 붙었는지 이렇게 궁금한 적이 없다.',
-      '“예비래.” {아이}이/가 번호를 달력에 적으려다가 볼펜을 내려놓았다. “어차피 매일 바뀔 거잖아.”',
+      '“예비래.” {아이}이/가 번호를 달력에 적어 놨다. 이제 날마다 그것만 들여다보게 생겼다.',
     ],
     next: [
-      '“예비 1번이래. 내가 맨 앞인데 문을 안 열어 준대.” 될 것 같으면서도 아직 모르는 거라 더 애가 탄다.',
+      '“예비 1번이래. 내가 맨 앞이래.” 될 것 같으면서도 아직 모르는 거라 더 애가 탄다.',
       '“예비 1번. 딱 한 명만 딴 데 가면 되는데.” {아이}이/가 천장을 보고 말했다. 그 한 명이 누군지 나도 궁금했다.',
     ],
     more: [
-      '“또 예비야. 나 줄 서는 운만 있나 봐.”',
+      '“또 예비야. 왜 자꾸 예비만 나와.”',
       '“차라리 떨어졌다고 해 주지.” 그러면서 번호는 캡처해 뒀다.',
-      '“예비 부자네, 나.” 아무도 안 웃어서 {아이}이/가 혼자 웃었다.',
-      '“예비 {번}번이면 되는 거야, 안 되는 거야?” {아이}이/가 물었다. 나도 방금 휴대폰에 그대로 쳐 본 말이다.',
-      '“버스도 이렇게는 안 기다려 봤어.” {아이}이/가 지친 얼굴로 말했다. 이제 나도 예비라는 말이 지긋지긋하다.',
-      '{아이}이/가 {친구}한테 전화로 설명했다. “예비. 아니, 예비가 뭐냐면…” 설명하다가 지쳤는지 그냥 아직 모른다고 하고 끊었다.',
-      '“여기는 {번}번.” {아이}이/가 받은 예비 번호를 다 더했다. 왜 더하냐고 물었더니 뭐라도 하고 싶다고 했다.',
+      '또 예비다. {아이}이/가 한숨을 쉬었다. 하나라도 빨리 연락이 오면 좋겠다.',
+      '“예비 {번}번이면 되는 거야, 안 되는 거야?” {아이}이/가 물었다. 나도 몰라서 휴대폰으로 찾아봤다.',
+      '“언제까지 기다려야 돼?” {아이}이/가 지친 얼굴로 말했다. 이제 나도 예비라는 말이 지긋지긋하다.',
+      '{친구}한테서 전화가 왔는데 {아이}이/가 아직 모른다고만 하고 끊었다. 예비라고 하면 설명할 게 너무 많다.',
+      '“여기는 {번}번.” {아이}이/가 받은 예비 번호를 종이에 적었다. 그 종이를 나도 자꾸 들여다본다.',
       '“{번}번이래.” {아이}이/가 그 말만 하고 소파에 누웠다. 붙은 것도 떨어진 것도 아니라서 해 줄 말이 없다.',
     ],
     cold: [
       '문 밑으로 말소리가 나왔다. “예비래. 됐다는 거 아니야. 묻지 마.”',
-      '벽 하나 사이에 두고 문자가 왔다. ‘또 예비.’ 답을 쓰는데 하나 더 왔다. ‘답장하지 마.’',
+      '벽 하나 사이에 두고 문자가 왔다. ‘또 예비.’ 뭐라고 답할까 하다가 알겠다고만 보냈다.',
       '문이 빼꼼 열리더니 {아이}이/가 “예비래” 하고 도로 닫았다. 그래도 알려는 준다.',
-      '방에서 문자가 왔다. ‘예비 {번}번. 축하도 하지 말고 위로도 하지 마.’ 그럼 뭘 하면 되냐고 쓰다가 지웠다.',
-      '식탁에 종이가 놓여 있었다. ‘예비 {번}번. 물어보지 말 것.’ 그래도 밥은 다 먹고 들어가서 다행이다.',
+      '방에서 문자가 왔다. ‘예비 {번}번.’ 뭐라고 해 줘야 할지 몰라서 썼다가 지웠다.',
+      '{아이}이/가 밥을 먹다가 예비 {번}번이라고 말해 줬다. 더 묻지는 말라고 한다. 그래도 밥은 다 먹고 들어가서 다행이다.',
       '{아이}이/가 물을 뜨러 나왔길래 어떻게 됐냐고 물었다. “예비. {번}번.” 더 물어보기도 전에 들어가 버렸다.',
-      '문 안에서 한숨 소리가 났다. “예비래. 한숨 쉰 거 아니야.” 묻지도 않았는데 대답이 나왔다.',
+      '문 안에서 한숨 소리가 났다. 물어보니 예비라고 한다.',
     ],
   }
   const fail = {
     safe: [
       '“여기는 되는 데라며.” 나도 그렇게 믿고 있던 데라 멍하니 화면만 봤다.',
       '“안정이라면서.” {아이}이/가 나한테 따졌다. 여기만은 붙을 줄 알고 마음을 놓고 있어서 나도 머릿속이 하얘졌다.',
-      '담임 선생님한테서 문자가 왔다. ‘저도 놀랐습니다.’ {아이}이/가 읽고 말했다. “선생님도 놀랐대. 그럼 나는?”',
+      '담임 선생님한테서도 놀랐다고 문자가 왔다. 다들 될 줄 알았던 데라 {아이}도 나도 말이 안 나왔다.',
       '“여기 떨어진 사람은 나밖에 없을걸.” 번호를 잘못 넣었나 싶어서 다시 넣어 봤는데 똑같았다.',
     ],
     wish: [
@@ -3980,23 +4429,23 @@ const admitLines = (() => {
     list: [
       '“없대.” {아이}이/가 새로고침을 한 번 더 눌렀다. 똑같았다.',
       '“나 괜찮은데?” 말은 그렇게 하는데 하나도 안 괜찮아 보인다.',
-      '“번호 제대로 넣었어?” 내가 물었다. “세 번 넣었어.” {아이}이/가 말했다.',
-      '“나 이제 그 학교 앞에서는 안 내릴 거야.”',
-      '“떨어지는 것도 하다 보니 느네.” 웃으라고 한 말인데 아무도 못 웃었다.',
-      '문자가 먼저 왔다. ‘지원해 주셔서 감사합니다.’ {아이}이/가 소리 내어 읽고 말했다. “감사하면 붙여 주지.”',
+      '번호를 제대로 넣었냐고 물었다가 {아이}한테 짜증만 들었다. 몇 번을 넣어 봤다고 한다.',
+      '“이제 그 학교 이름도 보기 싫어.”',
+      '또 떨어졌다. {아이}은/는 이제 별로 놀라지도 않는다. 그게 더 마음 아프다.',
+      '문자가 먼저 왔다. ‘지원해 주셔서 감사합니다’로 시작해서 끝까지 안 읽어도 알았다. {아이}은/는 말없이 휴대폰을 내려놨다.',
       '{아이}이/가 조회 창을 닫고 씻으러 갔다. 물소리만 나고 나오지를 않아서 문 앞에서 기다렸다.',
-      '“괜찮아. 거기 언덕이 엄청 심하대.” {아이}이/가 말했다. 붙었으면 운동도 되고 좋다고 했을 거다.',
+      '“괜찮아. 거기 언덕이 엄청 심하대.” {아이}이/가 말했다. 가고 싶어 했던 걸 아는데 저렇게 말하니 더 짠했다.',
       '“떨어졌어. 밥 줘.” {아이}이/가 말했다. 밥을 푸는데 뒤에서 코 푸는 소리가 났다.',
       '“{나}, 지금은 아무 말도 하지 마.” 그래서 옆에 앉아서 귤만 까 줬다.',
-      '“없네.” {아이}이/가 접수증을 구겨서 버렸다. 그 와중에 원서값이 아깝다는 생각이 들었다.',
+      '“없네.” {아이}이/가 접수증을 구겨서 버렸다. 뭐라고 해 줄 말이 없어서 저녁 뭐 먹고 싶냐고만 물었다.',
     ],
     again: [
       '“나 작년보다는 덜 놀라네.” {아이}이/가 웃으면서 말하는데 나는 그게 더 속상했다.',
-      '“재수하면 다 붙는 줄 알았는데.” 그 말은 내가 먼저 했던 말이다.',
-      '“괜찮아. 나 이거 잘해.” {아이}이/가 얼른 창을 닫았다. 이런 걸 잘하게 만든 것 같아 마음이 아프다.',
-      '“{나}, 표정 관리 좀.” 떨어진 건 {아이}인데 내가 혼났다.',
+      '“재수하면 다 붙는 줄 알았는데.” {아이}이/가 그러는데 할 말이 없었다. 나도 그럴 줄 알았다.',
+      '“괜찮아. 작년에도 해 봤잖아.” {아이}이/가 얼른 창을 닫았다. 그 말을 듣는데 마음이 아팠다.',
+      '안 됐다고 한다. 내 표정이 안 좋았는지 {아이}이/가 {나} 때문에 더 속상하다고 했다.',
       '“없대.” {아이}이/가 그 말만 하고 나갔다. 따라가야 하나 그냥 둬야 하나 모르겠다.',
-      '“나 이 화면 이제 외웠어.” {아이}이/가 눈을 감고 읊었다. “합격자 명단에 이름이 없어요. 지원해 줘서 고마워요.”',
+      '“합격자 명단에 이름이 없어요.” 작년에도 똑같은 글을 봤다. {아이}도 끝까지 안 읽고 창을 닫았다.',
       '“{나}, 여기 떨어진 건 할머니한테 말하지 말자.” 할머니는 우리가 어디 어디 냈는지 벌써 다 적어 두셨다.',
       '“안 됐어.” 그 말을 하고 {아이}이/가 오히려 내 어깨를 두드려 줬다. 위로는 내가 해 줘야 하는데.',
       '“작년 번호 넣은 거 아니야?” 내가 물었다. {아이}이/가 맞게 넣었다고 짜증을 냈다. 혹시나 해서 물어봤는데 안 하느니만 못했다.',
@@ -4022,50 +4471,73 @@ const admitLines = (() => {
       '문 너머에서 “아니야” 한마디가 들렸다. 그다음에는 음악 소리만 났다.',
       '{아이}이/가 쓰레기를 버리고 온다더니 봉투는 두고 나갔다. 조금 있다 들어와서 떨어졌다고 했다. 울고 온 것 같았다.',
       '문자가 왔다. ‘안 됨. 밥은 이따.’ 밥을 차려 놓고 먼저 누웠는데 자정쯤 나와서 먹는 소리가 들렸다.',
-      '“떨어졌으니까 그만 좀 서성거려.” 문 안에서 말했다. 슬리퍼를 벗고 맨발로 서성거렸다.',
+      '“떨어졌으니까 문 앞에서 그만 좀 서성거려.” {아이}이/가 방 안에서 말했다. 슬리퍼 소리가 다 들렸나 보다.',
       '{아이}이/가 내놓은 휴지통에 구겨진 접수증이 있었다. 떨어졌다는 말도 나한테 안 했다.',
+    ],
+  }
+  // 작년 합격선만 봐서는 모르는 까닭. 면접을 망쳤거나, 올해 갑자기 몰렸거나 비었거나.
+  // rushed 는 두 합격선을 숫자로 적을 수 없는 곳(논술과 실기, 벌써 맨 위라 숫자가 그대로인 곳)에 쓴다.
+  const cause = {
+    slip: [
+      '{아이}이/가 면접 마지막 질문에 대답을 못 했다고 털어놨다. 그날 집에 올 때 얼굴이 안 좋았던 게 그래서였다.',
+      '“면접 때 머리가 하얘졌었어.” {아이}이/가 그 말을 이제 했다. 하루만 더 연습시킬걸 싶어서 속이 쓰렸다.',
+      '면접에서 말이 막혔던 곳이다. {아이}은/는 알고 있었다는 얼굴로 창을 닫았는데 나는 며칠 동안 그 면접 생각이 났다.',
+    ],
+    rush: [
+      '단톡방을 보니 올해 {대학}에 지원자가 확 몰렸다고 난리다. 합격선이 작년 {작년선}에서 올해 {올해선}으로/로 올랐다.',
+      '합격선이 작년 {작년선}에서 올해 {올해선}으로/로 올랐다. {짝}은/는 작년 합격선만 보고 낸 게 잘못이었냐고 묻는데, {때}에는 그것밖에 볼 게 없었다.',
+      '입시 카페에 {대학} 떨어졌다는 글이 줄줄이 올라온다. 우리만 그런 게 아니라고 말해 줘도 {아이} 얼굴은 그대로였다.',
+    ],
+    rushed: [
+      '단톡방을 보니 올해 {대학}에 지원자가 확 몰렸다고 난리다. 잘하는 애들이 많이 와서 작년보다 붙기가 훨씬 어려웠다고 한다.',
+      '올해는 {대학}에 지원자가 갑자기 늘었다. {짝}은/는 작년 것만 보고 낸 게 잘못이었냐고 묻는데, {때}에는 그것밖에 볼 게 없었다.',
+      '단톡방에도 {대학}에 떨어졌다는 말이 여러 번 나왔다. 올해 사람이 몰려서 그렇다는데 {아이}은/는 그 말이 하나도 위로가 안 된다고 한다.',
+    ],
+    empty: [
+      '올해는 {대학}에 지원자가 적어서 합격선이 내려갔다. 운이 좋았다고 했더니 {아이}이/가 실력이라고 우겼다.',
+      '합격선이 작년 그대로였으면 떨어졌을 거라고 {짝}이/가 표를 보여 줬다. 그걸 보니 붙었는데도 새삼 가슴이 철렁했다.',
     ],
   }
   const mate = {
     winAway: [
-      '전화기 너머에서 {짝}이/가 말이 없었다. “…여보?” “잠깐만. 나 코 좀 풀고.”',
+      '{짝}한테 전화했더니 한참 말이 없었다. 우는 것 같아서 나도 같이 울었다.',
       '{짝}한테 문자를 보냈더니 느낌표만 잔뜩 보내왔다.',
-      '{짝}이/가 “캡처해서 보내 봐” 했다. 보냈더니 “진짜네” 했다. 그럼 가짜일까 봐.',
-      '{짝}한테서 전화가 왔다. 지하철이라 크게는 못 웃는다고 했다. 옆에서 “축하해요” 하는 소리가 들렸다.',
-      '{짝}은/는 전화를 받자마자 “됐지?” 했다. 어떻게 알았냐니까 아침부터 오는 전화마다 그렇게 받았다고 한다.',
+      '{짝}이/가 못 믿겠다고 캡처해서 보내 달라고 했다. 보냈더니 바로 전화가 왔다.',
+      '{짝}한테서 전화가 왔다. 지하철이라 크게는 말을 못 하는데 목소리가 떨렸다. 오늘은 일찍 들어온다고 한다.',
+      '{짝}은/는 전화를 받자마자 “됐지?” 했다. 아침부터 일이 손에 안 잡혔다고 한다.',
     ],
     winHere: [
       '{짝}이/가 할머니한테 먼저 전화했다. 할머니는 될 줄 알았다고 하시다가 우셨다.',
-      '{짝}이/가 박수를 치다가 안경까지 날아갔는데 안 깨졌다. 되는 날은 다 된다.',
-      '{짝}은/는 등록금부터 검색했다가 화면을 껐다. “오늘은 안 볼래.”',
+      '{짝}이/가 {아이}을/를 안고 놓지를 않았다. 저렇게 좋아하는 건 오랜만에 본다.',
+      '{짝}은/는 등록금부터 검색해 봤다. 걱정은 내일 하자고 하고 휴대폰을 뺏었다.',
       '{짝}이/가 합격 화면을 휴대폰으로 찍더니 나한테도 보내고 할머니한테도 보냈다.',
-      '{짝}이/가 좋아서 {아이}을/를 업어 준다고 하다가 허리를 삐끗했다.',
+      '{짝}이/가 좋아서 {아이} 등을 하도 두드려서 {아이}이/가 아프다고 했다.',
     ],
     waitAway: [
       '{짝}은/는 퇴근길 내내 작년에 거기 예비 몇 번까지 붙었는지 찾아봤다면서 나한테 자꾸 문자를 보냈다.',
       '{짝}의 답장은 ‘그럼 되는 거야?’였다. 나도 그게 궁금하다.',
       '{짝}한테 전화해서 예비라고 했더니 “그거 좋은 거야?” 했다. 나도 몰라서 알아보고 다시 걸기로 했다.',
-      '{짝}이/가 전화로 “예비 {번}번? 우리 집 주소에도 그 숫자 있잖아” 했다. 없다.',
+      '{짝}이/가 전화로 {번}번이면 될 것 같냐고 물었다. 나도 그걸 모르겠다.',
     ],
     waitHere: [
-      '“이 정도면 금방이지. 금방이야.” {짝}은/는 자신 없는 말만 두 번 한다.',
+      '“이 정도면 금방이지. 금방이야.” {짝}이/가 {아이}을/를 달랬다. 말은 그래도 얼굴은 걱정이 가득하다.',
       '{짝}이/가 작년에 몇 명이 다른 대학으로 빠졌는지 찾아보더니 될 것 같다고 했다. 나도 그 말을 믿고 싶다.',
-      '{짝}이/가 앞번호 사람들이 다 딴 데 붙게 해 달라고 베란다에 나가서 빌었다. 춥다고 1분 만에 들어왔다.',
+      '{짝}이/가 앞번호 사람들이 다 딴 데 붙었으면 좋겠다고 한다. 나도 속으로 그 생각만 하고 있다.',
       '{짝}은/는 마음 편히 기다리자고 해 놓고 자기가 휴대폰을 더 자주 들여다본다.',
     ],
     failAway: [
-      '{짝}한테는 ‘아직’이라고 보냈다. 답이 바로 왔다. ‘떨어졌구나.’',
+      '{짝}한테는 나중에 얘기하자고만 보냈다. 그 말만 보고도 안 된 걸 안 것 같다.',
       '{짝}은/는 “밥은 먹었어?”라고 보냈다. 할 말이 없을 때 쓰는 말인 걸 {아이}도 안다.',
       '{짝}이/가 일찍 들어와서 시키지도 않은 설거지를 했다. 속상한데 말을 못 하는 거다.',
-      '“할머니한테는 내일 말하자.” {짝}이/가 말하자마자 할머니한테서 전화가 왔다.',
-      '{짝}한테 전화했더니 한숨 소리가 들렸다. “한숨 아니야. 계단 올라가는 중이야.” 뒤에서 엘리베이터 소리가 났다.',
+      '“할머니한테는 내일 말하자.” {짝}이/가 말했다. 오늘은 아무한테도 전화하고 싶지 않다.',
+      '{짝}한테 전화했더니 한숨부터 쉬었다. {아이}은/는 괜찮냐고 묻는데 나도 잘 모르겠다고 했다.',
       '{짝}한테서 ‘오늘 저녁은 내가 사 갈게’라고 문자가 왔다. 통닭을 두 마리나 사 왔는데 {아이}은/는 조금 먹고 들어갔다.',
     ],
     failHere: [
-      '{짝}이/가 “그 학교가 사람 볼 줄 모르네” 했다가 나한테 눈으로 혼났다.',
+      '{짝}이/가 “그 학교가 사람 볼 줄 모르네” 했다. {아이}은/는 대답이 없었다.',
       '{짝}은/는 어색한지 볼 것도 없는 텔레비전을 켰다.',
       '{짝}이/가 {아이} 밥그릇에 고기를 자꾸 올려 줬는데 {아이}은/는 입맛이 없다고 했다.',
-      '{짝}이/가 갑자기 화장실 청소를 하겠다고 했다. 밤에 들어가 보니 타일이 정말 하얬다.',
+      '{짝}은/는 아무 말도 안 하고 베란다에 오래 나가 있었다. 속상하기는 똑같을 것이다.',
       '{짝}은/는 할 말을 못 찾고 “날이 춥네” 하면서 보일러만 올렸다.',
     ],
   }
@@ -4074,54 +4546,54 @@ const admitLines = (() => {
     '기다리는 동안 셋이서 귤 한 봉지를 다 먹었다.',
     '이쯤 되니 할 말도 없는데 먼저 일어나기도 그래서 다 같이 앉아 있다.',
     '휴대폰 배터리가 얼마 안 남아서 다들 충전기 옆으로 자리를 옮겼다.',
-    '{짝}이/가 커피를 데워 왔다. 전자레인지 소리에도 다들 깜짝 놀란다.',
+    '{짝}이/가 커피를 데워 왔는데 아무도 안 마셔서 다 식었다.',
     '{아이}이/가 창을 닫고 다음 학교 창을 열었다. 이제는 접수증도 안 본다.',
     '세탁기가 다 됐다고 울리는데 지금은 빨래 널 정신이 없다.',
-    '저녁은 배달을 시켰다. 셋 다 “아무거나”라고 해서 정말 아무거나 왔다.',
-    '할머니한테서 문자가 왔다. ‘밥.’ 밥 먹으라는 건지, 먹었냐는 건지 몰라서 먹었다고 했다.',
+    '저녁은 배달을 시켰다. 다들 뭘 먹는지도 모르고 먹었다.',
+    '할머니한테서 전화가 왔는데 아직 모른다고 하고 끊었다. 할머니도 하루 종일 기다리신 것 같다.',
   ]
   // 예비 번호를 기다리는 사흘. 수시와 정시에 다 올 수 있어서 날마다 세 벌씩 둔다. [자리, 글]
   const waiting = [
     [
       [
         'roomDay',
-        '“{나} 전화번호는 몰라도 내 예비 번호는 알아.” {아이}이/가 말했다. 아침에 눈 뜨면 세수보다 조회가 먼저다.',
+        '{아이}은/는 아침에 눈 뜨면 세수도 안 하고 조회부터 해 본다. 번호는 그대로다. 나도 출근하면서 몰래 눌러 봤다.',
       ],
       [
         'kitchen',
-        '“이번 번호는 외우려고 안 했는데 외워졌어.” {아이}이/가 밥을 먹다가도 조회를 해 본다. 밥부터 먹으라고 했지만 나도 궁금하다.',
+        '{아이}이/가 밥을 먹다가도 조회를 해 본다. 밥부터 먹으라고 했지만 나도 궁금해서 옆에서 같이 봤다.',
       ],
       [
         'living',
-        '“입학처 공지까지 다 읽었어.” {아이}이/가 소파에 엎드려서 말했다. 새로 올라온 공지는 ‘주차장 공사 안내’였다.',
+        '{아이}이/가 소파에 엎드려서 입학처 공지까지 다 읽었다. 언제 몇 명을 더 부르는지는 아무 데도 안 나와 있다.',
       ],
     ],
     [
       [
         'living',
-        '새로고침을 하도 해서 “잠시 후 다시 시도하세요”가 떴다. {짝} 휴대폰을 빌렸더니 그것도 벌써 막혀 있었다.',
+        '새로고침을 하도 해서 “잠시 후 다시 시도하세요”가 떴다. 좀 쉬라고 해도 말을 안 듣는다.',
       ],
       [
         'living',
-        '할머니한테서 전화가 왔다. “번호는 줄었냐?” 할머니는 예비 번호를 병원 대기 번호로 아신다. “그럼 금방 부르겠네.”',
+        '할머니가 전화로 번호는 줄었냐고 물으셨다. 아직 그대로라고 했더니 기다리면 될 거라고 하셨다. 그 말이 조금 힘이 됐다.',
       ],
       [
         'living',
-        '{아이}이/가 조회를 누르고, {짝}이/가 누르고, 나도 눌러 봤다. 누르는 사람이 바뀌면 번호도 줄까 싶어서다.',
+        '{아이}이/가 조회를 누르고, {짝}이/가 누르고, 나도 눌러 봤다. 다들 할 일을 하다가도 휴대폰을 본다.',
       ],
     ],
     [
       [
         'chat',
-        '문자가 왔다. ‘추가 합격을 축하합니다. 아래 주소에서 등록하세요.’ 소리를 지르려는데 주소가 이상했다. 사기 문자였다. 셋이 같이 욕을 했다.',
+        '학교에서 온 문자인 줄 알고 다 같이 놀랐는데 사기 문자였다. 이런 때 이런 걸 보내다니 너무 화가 났다.',
       ],
       [
         'chat',
-        '문자가 왔다. ‘축하합니다. 합격하셨습니다.’ {짝}이/가 지난달에 본 한자 시험 문자였다. 오늘 우리 집에서 합격한 사람은 {짝}뿐이다.',
+        '문자 소리만 나면 셋이 다 휴대폰을 본다. 이번에는 {짝} 회사에서 온 문자였다. 괜히 {짝}한테 짜증을 냈다.',
       ],
       [
         'chat',
-        '문자가 왔다. ‘입학’까지 읽고 다 같이 일어났다. ‘입학 선물 특가, 노트북 30% 할인.’ 다 같이 도로 앉았다.',
+        '문자가 와서 봤더니 입학 선물 광고였다. 이런 광고가 요즘 왜 이렇게 많이 오는지 볼 때마다 속이 상한다.',
       ],
     ],
   ]
@@ -4131,15 +4603,15 @@ const admitLines = (() => {
       '전화를 놓칠까 봐 벨 소리를 제일 크게 해 놓고 화장실도 번갈아 간다.',
       '휴대폰은 다 충전해 뒀고 소리도 켜 놨다. 그래도 불안해서 자꾸 확인하게 된다.',
       '윗집에서 의자 끄는 소리만 나도 셋 다 전화기를 본다.',
-      '{짝}이/가 전화가 되는지 보겠다고 {아이} 휴대폰에 전화를 걸었다. 벨이 울리자 셋 다 소리를 질렀다. 되기는 한다.',
+      '{짝}이/가 전화가 되는지 본다고 {아이} 휴대폰에 전화를 걸었다. 벨이 울리는 바람에 다 놀라서 {짝}만 한 소리 들었다.',
       '꽤 지난 것 같아서 시계를 보면 1분밖에 안 지났다. 점심도 전화기 옆에서 대충 때웠다.',
       '{아이}이/가 전화기에 대고 “빨리 와라” 했다. {짝}도 옆에서 제발 좀 오라고 했다.',
     ],
     ring: [
       '전화가 울렸다. 모르는 번호다. {아이}이/가 의자에서 튀어 올랐다.',
-      '또 모르는 번호다. {짝}이/가 “받아, 받아” 하면서 두 손을 흔들었다.',
-      '벨이 울렸다. {아이}이/가 헛기침을 두 번 했다. “여보세요”를 한 번 연습하고 손을 뻗었다.',
-      '전화가 진동까지 하면서 식탁 위를 기어갔다. 모르는 번호다. {아이}이/가 떨어지기 전에 잡았다.',
+      '또 모르는 번호다. {짝}이/가 빨리 받으라고 재촉했다.',
+      '벨이 울렸다. {아이}이/가 심호흡을 한 번 하고 손을 뻗었다.',
+      '전화가 울렸다. 모르는 번호다. {아이}이/가 얼른 집었다. 손을 떠는 게 보였다.',
       '모르는 번호가 떴다. {아이}이/가 나를 보고 {짝}을/를 보고 나서 전화기를 집었다.',
     ],
     late: [
@@ -4149,16 +4621,16 @@ const admitLines = (() => {
     ],
     yes: [
       '{아이}이/가 입을 열었는데 소리가 안 나왔다. 침을 삼키고 휴대폰을 고쳐 쥐었다.',
-      '{아이}이/가 의자 위에 무릎까지 꿇고 앉아서 전화를 받았다.',
+      '{아이}이/가 벌떡 일어나서 전화를 받았다. 우리는 옆에서 숨도 못 쉬었다.',
       '{아이}이/가 우리를 보고 입 모양만 냈다. ‘입학처.’ 우리도 소리를 안 내고 일어났다.',
     ],
     took: [
-      '“네. 네. 감사합니다.” 전화를 끊고 {아이}이/가 물었다. “나 방금 뭐라고 했어?”',
+      '“네. 네. 감사합니다.” {아이}이/가 전화를 끊고 됐다고 했다. 나는 다리에 힘이 풀려서 그 자리에 앉았다.',
       '“네, 등록할게요.” {아이}이/가 전화를 끊자마자 소리를 질렀다. 우리도 같이 소리를 질렀다.',
       '전화를 끊고 {아이}이/가 웃는데 눈물이 났다. “좋아서 나는 거야. 휴지 줘.”',
     ],
     left: [
-      '“아니요, 등록은 안 할게요.” 전화를 끊고 {아이}이/가 말했다. “나 방금 좀 멋있었지?”',
+      '“아니요, 등록은 안 할게요.” {아이}이/가 전화를 끊었다. 막상 안 간다고 하니 조금 아깝기는 하다.',
       '“감사한데 다른 데 가기로 했어요.” 전화를 끊고 {아이}이/가 말했다. “이제 내 뒤 번호 사람한테 전화 가겠네.”',
       '“죄송합니다.” {아이}이/가 전화기에 대고 고개를 숙였다. 저쪽에서도 축하한다고 하더란다.',
     ],
@@ -4166,21 +4638,21 @@ const admitLines = (() => {
     wrong: [
       [
         '“고객님, 인터넷 바꾸신 지 3년 되셨죠?”',
-        '{아이}이/가 벌떡 일어났다가 도로 앉았다. 빨리 끊으려고 “네, 바꿀게요” 해 버렸다. 우리 집 인터넷이 바뀐다.',
+        '다 같이 벌떡 일어났다가 도로 앉았다. 하필 오늘 이런 전화가 온다. 얼른 끊으라고 했다.',
       ],
       ['“나야, 박 부장. 내 자리 전화번호 바꿨어. 저장해.”', '하필 오늘 같은 날 전화를 한다. 알았다고 하고 얼른 끊었다.'],
       [
         '“잠시 여론 조사에 참여해 주시겠습니까?”',
-        '{짝}이/가 전화기에 대고 “지금 말고요, 제발요” 하고 빌었다. 녹음된 목소리였다.',
+        '{짝}이/가 얼른 끊었다. 그사이에 학교에서 전화했을까 봐 다들 불안해했다.',
       ],
       [
-        '“주문하신 수세미가 품절이라서요. 다른 색도 괜찮으세요?”',
-        '쇼핑몰이었다. 내가 지난주에 시킨 수세미 얘기였다. 아무 색이나 보내 달라고 했다. {아이}은/는 그때까지 서 있었다.',
+        '“주문하신 상품이 품절이라서요. 다른 색도 괜찮으세요?”',
+        '내가 지난주에 시킨 물건이었다. 아무 색이나 보내 달라고 하고 끊었다. {아이}은/는 그때까지 옆에 서 있었다.',
       ],
       // 정시 때 오는 전화
       [
         '“택배인데요, 지금 댁에 계세요?”',
-        '셋이 다 집에 있다고 한꺼번에 대답했다. 기사님이 웃으면서 문 앞에 두고 가셨다. {짝}이/가 시킨 무릎 담요였다.',
+        '셋이 다 집에 있다고 하고 얼른 끊었다. 뭘 시켰는지도 기억이 안 난다.',
       ],
       [
         '“나다. 경로당 전화다. 학교에서 연락 왔냐?”',
@@ -4188,7 +4660,7 @@ const admitLines = (() => {
       ],
       [
         '“안녕하세요, 치과예요. 검진 받으실 때가 되셨어요.”',
-        '{짝}이/가 지금은 이가 문제가 아니라고 했다. 그래 놓고 다음 주 화요일로 예약했다.',
+        '{짝}이/가 나중에 다시 걸겠다고 하고 끊었다. 전화가 올 때마다 심장이 내려앉는다.',
       ],
       [
         '“저기, 중고 책상 아직 있나요?”',
@@ -4196,9 +4668,9 @@ const admitLines = (() => {
       ],
     ],
     none: [
-      '여섯 시가 지났다. 학교에서는 끝내 전화가 안 왔다. {아이}이/가 휴대폰을 뒤집어 놓았다. “끝났네.”',
-      '여섯 시에 벨이 울려서 셋 다 벌떡 일어났는데 {짝}이/가 맞춰 둔 알람이었다. {아이}이/가 알람을 껐다. “끝났네.”',
-      '여섯 시가 지나고도 혹시 몰라서 더 기다렸는데 전화는 안 왔다. {아이}이/가 먼저 일어나서 배고프다고 했다.',
+      '여섯 시가 지났다. 학교에서는 끝내 전화가 안 왔다. {아이}이/가 휴대폰을 뒤집어 놓고 한참을 그대로 앉아 있었다.',
+      '여섯 시가 지났다. 전화는 안 왔다. {아이}이/가 끝났다고 하고 방으로 들어갔다. 따라 들어가지는 못했다.',
+      '여섯 시가 지나고도 혹시 몰라서 더 기다렸는데 전화는 안 왔다. {아이}이/가 먼저 일어나서 저녁 먹자고 불을 켰다.',
     ],
   }
   // 부모의 한마디. 셋 다 이해가 가는 말이고, 셋 다 잃는 것이 있다.
@@ -4212,7 +4684,7 @@ const admitLines = (() => {
       {
         say: '“할머니한테 전화하자.”',
         fx: '부부+3 열정+2',
-        then: '할머니는 버스로 가는지 지하철로 가는지부터 물으셨다. 버스라고 했더니 그럼 앉아서 가라고 하셨다.',
+        then: '할머니는 학교가 어디냐, 얼마나 걸리냐부터 물으셨다. 집에서 다닐 만하다고 했더니 잘됐다고 몇 번을 말씀하셨다.',
       },
       {
         say: '“4년제는 안 아쉬워?”',
@@ -4229,7 +4701,7 @@ const admitLines = (() => {
       {
         say: '“뭐 먹고 싶어? 말만 해.”',
         fx: '현금-6 스트레스-5 신뢰+2',
-        then: '“고기.” 1초도 안 걸렸다. 셋이 3인분을 시켰는데 2인분은 {아이}이/가 먹었다.',
+        then: '고기가 먹고 싶다고 해서 셋이 나가서 먹었다. {아이}이/가 이렇게 잘 먹는 건 오랜만에 봤다.',
       },
       {
         say: '“한 문제만 더 맞지 그랬어.”',
@@ -4251,14 +4723,14 @@ const admitLines = (() => {
       {
         say: '“어느 대학까지 되나 계산해 보자.”',
         fx: '성실+3 스트레스+3 예민-2',
-        then: '둘이 식탁에서 학교마다 점수를 더했다. 내가 더하면 붙고 {아이}이/가 더하면 떨어졌다.',
+        then: '둘이 식탁에서 학교마다 점수를 계산해 봤다. 될 것 같기도 하고 안 될 것 같기도 해서 한참 했는데도 모르겠다.',
       },
     ],
     paperDown: [
       {
         say: '“밥부터 먹자.”',
         fx: '신뢰+3 피로-3 체력-3',
-        then: '“한 소리 들을 줄 알았어.” 할 말이 없어서 한 말이었는데, {아이}은/는 밥을 두 그릇 먹었다.',
+        then: '밥 먹자는 말밖에 안 나왔다. 한 소리 들을 줄 알았는지 {아이} 얼굴이 좀 풀렸다. 밥도 두 그릇 먹었다.',
       },
       {
         say: '“이 점수로 갈 데를 찾으면 되지.”',
@@ -4276,24 +4748,24 @@ const admitLines = (() => {
         {
           say: '“네가 해냈다.”',
           fx: '신뢰+4 열정+3 피로+1',
-          then: '“응. 내가 했지.” {아이}은/는 사양하지 않았다. 사양하면 섭섭할 뻔했다.',
+          then: '“응.” {아이}이/가 웃었다. 정말 자기가 한 거다. 옆에서 본 내가 제일 잘 안다.',
         },
         {
           say: '“{나}도 고생한 거 알지?”',
           fx: '체력+4 신뢰+2 부부-3',
-          then: '“그건 맞아. 운전만 몇 년이야.” {아이}이/가 인정해 줬다. {짝}이/가 자기는 뭐 했냐고 물었다.',
+          then: '“알지. 맨날 데리러 왔잖아.” {아이}이/가 그렇게 말해 줘서 울컥했다. {짝}은/는 자기 얘기는 왜 없냐고 서운해했다.',
         },
         {
           say: '“{이웃} 엄마한테 말해도 돼?”',
           fx: '예민-6 신뢰-3',
-          then: '“벌써 쓰고 있지?” 들켰다. 보내기만 누르면 되는 상태였다.',
+          then: '벌써 문자를 쓰고 있었는데 {아이}이/가 봤다. 좀 이따 하라고 한다. 그래도 결국 못 참고 보냈다.',
         },
       ],
       [
         {
           say: '“오늘은 제일 비싼 거 시키자.”',
           fx: '현금-6 스트레스-5 신뢰+2',
-          then: '배달 앱에서 대게까지 구경하고 족발로 돌아왔다. 그래도 제일 큰 걸로 시켰다.',
+          then: '비싼 걸 시키자고 했는데 다들 족발이 좋다고 했다. 그래서 제일 큰 걸로 시켰다.',
         },
         {
           say: '“그래서 어디가 제일 좋아?”',
@@ -4318,9 +4790,9 @@ const admitLines = (() => {
           then: '“{나}가 쓰자고 했잖아.” 기억이 안 난다. 붙었으니 내가 쓰자고 한 걸로 했다.',
         },
         {
-          say: '“{나} 좀 꼬집어 봐.”',
+          say: '“{나}은/는 지금도 안 믿긴다.”',
           fx: '신뢰+3 열정+1 예민+1',
-          then: '“진짜?” {아이}이/가 기다렸다는 듯이 내 팔을 꼬집었다. 꿈은 아니었다. 그동안 쌓인 게 좀 있었나 보다.',
+          then: '“나도.” {아이}이/가 화면을 다시 보여 줬다. 아까부터 몇 번을 봤는지 모르겠다. 봐도 봐도 좋다.',
         },
       ],
     ],
@@ -4334,7 +4806,7 @@ const admitLines = (() => {
       {
         say: '“솔직히 {나}는 안 될 줄 알았어.”',
         fx: '자율+4 스트레스-3 신뢰-3',
-        then: '“알아. 원서 쓰던 날 얼굴에 다 쓰여 있었어.” {아이}은/는 화도 안 냈다. 오늘은 무슨 말을 해도 봐준다고 했다.',
+        then: '“알아. 원서 쓰던 날 얼굴에 다 쓰여 있었어.” {아이}은/는 화도 안 내고 웃기만 했다. 믿어 주는 척이라도 할걸 그랬다.',
       },
       {
         say: '아무 말도 못 하고 안는다',
@@ -4351,12 +4823,12 @@ const admitLines = (() => {
       {
         say: '“거봐, 된다고 했지?”',
         fx: '열정+4 예민-4 신뢰-2',
-        then: '“어제 {나} 한숨 쉬는 거 다 들렸거든.” 우리 집 벽이 얇다는 걸 이제 알았다.',
+        then: '“어제까지 한숨 쉬던 사람이 누군데.” {아이}한테 다 들렸나 보다. 티를 안 낸다고 했는데 미안했다.',
       },
       {
         say: '“소리 한번 지를까?”',
         fx: '스트레스-7 부부+1 예민+3',
-        then: '베개에 대고 같이 소리를 질렀다. 옆집 개가 따라 짖어서 둘이 한바탕 웃었다. 속이 다 시원했다.',
+        then: '밤이라 베개에 대고 같이 소리를 질렀다. 속이 다 시원했다. {아이}이/가 이렇게 웃는 건 몇 달 만에 본다.',
       },
     ],
     wait: [
@@ -4369,7 +4841,7 @@ const admitLines = (() => {
         {
           say: '“없는 셈 치자.”',
           fx: '스트레스-4 열정-3',
-          then: '“그게 되면 예비가 아니지.” 그날 밤 조회는 {아이}보다 내가 더 많이 눌렀다.',
+          then: '“그게 마음대로 돼?” 그날 밤 합격 조회는 {아이}보다 내가 더 많이 눌러 봤다.',
         },
         {
           say: '“언제까지 기다리면 되는데?”',
@@ -4381,12 +4853,12 @@ const admitLines = (() => {
         {
           say: '“앞사람이 더 좋은 데 붙기를 빌자.”',
           fx: '신뢰+3 스트레스-2 예민+2',
-          then: '모르는 사람의 합격을 그렇게 열심히 빌어 본 건 처음이다. {아이}은/는 손까지 모았다.',
+          then: '모르는 사람이 붙기를 이렇게 바라는 건 처음이다. {아이}도 제발 다른 데로 가라고 했다.',
         },
         {
           say: '“예비도 실력이야.”',
           fx: '열정+3 신뢰-1',
-          then: '“그럼 실력으로 들여보내 주지.” 입학처에 할 말을 나한테 했다. 내가 대신 미안하다고 했다.',
+          then: '“실력이면 붙여 줬겠지.” 틀린 말은 아니라 더 할 말이 없었다. 그래도 {아이} 기분은 좀 풀린 것 같다.',
         },
         {
           say: '“그만 보고 자자.”',
@@ -4417,7 +4889,7 @@ const admitLines = (() => {
         {
           say: '“치킨 시킬까?”',
           fx: '현금-3 스트레스-4 피로+1',
-          then: '“떨어질 때마다 치킨이면 나 살쪄.” 다리 두 개는 {아이}이/가 다 먹었다.',
+          then: '별로 생각 없다더니 다리 두 개는 {아이}이/가 다 먹었다. 먹는 걸 보니 그래도 마음이 좀 놓인다.',
         },
         {
           say: '“네 탓 아니야.”',
@@ -4427,7 +4899,7 @@ const admitLines = (() => {
         {
           say: '“그러게 낮춰 쓰자고 했잖아.”',
           fx: '예민-6 신뢰-7',
-          then: '그 말에 {아이}이/가 그대로 나가 버렸다. 후회하고 있는데 30분쯤 뒤에 붕어빵을 사 들고 들어왔다. 내 것도 있었다.',
+          then: '그 말에 {아이}이/가 그대로 나가 버렸다. 바로 후회했다. 30분쯤 뒤에 들어왔는데 미안하다는 말을 먼저 못 꺼냈다.',
         },
       ],
       [
@@ -4439,7 +4911,7 @@ const admitLines = (() => {
         {
           say: '“{나}도 떨어져 봤어.”',
           fx: '신뢰+3 스트레스-4 예민+2',
-          then: '“어디?” 운전면허라고 했더니 오늘 처음 웃었다. “몇 번?” “…세 번.”',
+          then: '운전면허를 세 번 떨어진 얘기를 해 줬더니 오늘 처음 웃었다. 그때는 창피했는데 이럴 때 쓸 데가 있다.',
         },
         {
           say: '“이제 다음 얘기 좀 하자.”',
@@ -4456,12 +4928,12 @@ const admitLines = (() => {
         {
           say: '“학교가 보는 눈이 없네.”',
           fx: '열정+3 신뢰+1 예민+3',
-          then: '“그럼 {떨} 군데가 다 보는 눈이 없는 거야?” {아이}이/가 따졌다. 나는 끝까지 그렇다고 우겼다.',
+          then: '“{떨} 군데가 다?” {아이}이/가 되물었다. 위로하려고 한 말인데 별로 도움이 안 된 것 같다.',
         },
         {
           say: '어깨를 주물러 준다',
           fx: '피로-4 신뢰+3 체력-4',
-          then: '“아파.” 그러면서 자세는 안 바꿨다. “조금 더 왼쪽.”',
+          then: '어깨가 돌덩이처럼 뭉쳐 있었다. 아프다면서도 그만하라고는 안 했다.',
         },
       ],
     ],
@@ -4470,12 +4942,12 @@ const admitLines = (() => {
         {
           say: '“아직 끝난 거 아니야.”',
           fx: '열정+3 스트레스+2',
-          then: '“축구 볼 때도 {나}가 그 말 하면 꼭 지던데.” 말은 그렇게 해 놓고 {아이}이/가 조회 화면을 한 번 더 열어 봤다.',
+          then: '“나도 알아.” 말은 그렇게 해 놓고 {아이}이/가 조회 화면을 한 번 더 열어 봤다.',
         },
         {
           say: '일단 안아 준다',
           fx: '신뢰+5 스트레스-3 체력-3',
-          then: '안아 주는데 무릎에서 소리가 났다. “방금 그거 {나} 무릎이야?” 둘 다 거기서 웃었다.',
+          then: '뿌리칠 줄 알았는데 가만히 안겨 있었다. 어깨가 들썩이는 걸 보니 우는 것 같았다. 나도 참느라 혼났다.',
         },
         {
           say: '“너무 높게 썼나 보다.”',
@@ -4492,19 +4964,19 @@ const admitLines = (() => {
         {
           say: '“오늘은 그냥 놀자.”',
           fx: '현금-5 스트레스-5 신뢰+2',
-          then: '볼링장에 갔는데 셋 다 100점을 못 넘겼다. “우리 집 점수가 다 이래.” {아이}이/가 먼저 농담을 했다.',
+          then: '볼링장에 갔는데 셋 다 형편없이 쳤다. 오랜만에 웃기는 했는데 집에 오는 차 안에서는 다들 말이 없었다.',
         },
         {
           say: '“돈 걱정은 하지 마.”',
           fx: '열정+3 신뢰+2 부부-4',
-          then: '{아이}이/가 고개를 끄덕였다. 방을 나오는데 {짝}이/가 통장을 보여 주면서 무슨 돈으로 그러냐고 했다.',
+          then: '{아이}이/가 고개를 끄덕였다. 방을 나오는데 {짝}이/가 따라 나와서 무슨 돈으로 그러냐고 한숨을 쉬었다.',
         },
       ],
       [
         {
           say: '“끝까지 보느라 고생했다.”',
           fx: '신뢰+4 스트레스-4 체력-3',
-          then: '“고생은 {나}가 했지.” 서로 떠넘기다가 둘 다 코를 풀었다.',
+          then: '“고생은 {나}가 했지.” 그 말을 듣는데 눈물이 나서 부엌에 가 있었다.',
         },
         {
           say: '“이제 어떻게 하고 싶어?”',
@@ -4514,7 +4986,7 @@ const admitLines = (() => {
         {
           say: '“다들 그래.”',
           fx: '예민-3 신뢰-4',
-          then: '“다들 누구?” 아는 이름이 하나도 안 떠올랐다.',
+          then: '“다들 누구?” 할 말이 없었다. 안 하느니만 못한 말이었다.',
         },
       ],
     ],
@@ -4524,7 +4996,7 @@ const admitLines = (() => {
         {
           say: '“1년 더 한 보람이 있네.”',
           fx: '신뢰+4 열정+3 피로+1',
-          then: '“보람은 내가 있지. {나}는 밥만 했잖아.” 밥만 한 건 맞다. 삼백 끼쯤 했다.',
+          then: '“보람은 내가 있지. {나}는 밥만 했잖아.” {아이}이/가 웃으면서 말했다. 새벽밥 한 것도 쉬운 일은 아니었는데.',
         },
         {
           say: '“{나}도 재수한 기분이야.”',
@@ -4548,7 +5020,7 @@ const admitLines = (() => {
         {
           say: '“번호는 하루에 한 번만 보자.”',
           fx: '스트레스-4 열정-3',
-          then: '“좋아. 한 번만.” 그 약속은 저녁 먹기 전에 깨졌다. 둘 다 화장실에서 봤다.',
+          then: '“좋아. 한 번만.” 그래 놓고 저녁도 되기 전에 {아이}도 나도 몰래 또 봤다.',
         },
         {
           say: '“앞사람들은 어디로 갈까?”',
@@ -4570,7 +5042,7 @@ const admitLines = (() => {
         {
           say: '“오늘은 접고 자자.”',
           fx: '피로-4 신뢰-2',
-          then: '{아이}은/는 누웠다가 다시 일어나서 번호를 확인했다. 밤에는 번호가 안 바뀐다. 나도 확인해 봐서 안다.',
+          then: '{아이}은/는 누웠다가 다시 일어나서 번호를 확인했다. 밤에는 안 바뀌는 줄 알면서도 나도 자꾸 보게 된다.',
         },
       ],
     ],
@@ -4589,7 +5061,7 @@ const admitLines = (() => {
         {
           say: '“전화 받을 준비부터 하자.”',
           fx: '신뢰+3 스트레스+2',
-          then: '{아이}이/가 “네, 등록하겠습니다”를 연습했다. 나는 입학처 직원 역할을 맡아서 할 때마다 합격시켜 줬다.',
+          then: '{아이}이/가 전화 오면 뭐라고 해야 하냐고 물었다. 등록하겠다는 말만 잘하면 된다고 했다. 진짜 전화가 오면 좋겠다.',
         },
       ],
     ],
@@ -4598,12 +5070,12 @@ const admitLines = (() => {
         {
           say: '“한 장 봤을 뿐이야.”',
           fx: '열정+3 스트레스-1 신뢰-2',
-          then: '“그 한 장에 1년이 들어갔는데?” {아이}은/는 그 말이 서운했다고 한다. 쉽게 할 말이 아니었는데 미안하다고 했다.',
+          then: '“그 한 장에 1년이 들어갔는데?” {아이}은/는 그 말이 서운했다고 한다. 그렇게 쉽게 할 말이 아니었다.',
         },
         {
           say: '옆에 가서 앉는다',
           fx: '신뢰+5 스트레스-3 체력-3',
-          then: '{아이}이/가 의자를 반쯤 내줘서 둘이 걸터앉았다. 그러고 좀 있으니까 {아이}이/가 먼저 괜찮다고 했다.',
+          then: '{아이}이/가 의자를 반쯤 내줘서 둘이 걸터앉았다. 그러고 좀 있으니까 {아이}이/가 내 어깨에 머리를 기댔다.',
         },
         {
           say: '“어디가 모자랐을까?”',
@@ -4615,7 +5087,7 @@ const admitLines = (() => {
         {
           say: '“저녁은 네가 정해.”',
           fx: '스트레스-4 신뢰+3 현금-3',
-          then: '“매운 거.” 셋이 매운 떡볶이를 먹고 다 울었다. 매워서 운 걸로 했다.',
+          then: '매운 게 먹고 싶다고 해서 셋이 떡볶이를 먹었다. 눈물이 나는 게 매워서인지 속상해서인지 모르겠다.',
         },
         {
           say: '“다음 발표는 언제야?”',
@@ -4633,7 +5105,7 @@ const admitLines = (() => {
       {
         say: '“됐다. 이제 됐다.”',
         fx: '신뢰+5 스트레스-5 체력-3',
-        then: '그 말을 몇 번이나 했는지 {아이}이/가 세고 있었다. “{나}, 방금 아홉 번째야.”',
+        then: '그 말만 몇 번을 했는지 모르겠다. {아이}이/가 웃으면서 이제 그만하라고 했다. 1년 동안 듣고 싶던 말이었다.',
       },
       {
         say: '“하나면 되는 거야.”',
@@ -4650,12 +5122,12 @@ const admitLines = (() => {
       {
         say: '“작년부터 가고 싶던 데지?”',
         fx: '신뢰+5 열정+2 예민+2',
-        then: '“응. 작년에는 말만 했지.” {아이}이/가 책상 서랍에서 학교 안내 책자를 꺼냈다. 1년 내내 들여다봤다고 한다.',
+        then: '“응. 작년에는 말만 했지.” {아이}이/가 책상 서랍에서 학교 안내 책자를 꺼냈다. 하도 들여다봐서 책자가 너덜너덜하다.',
       },
       {
         say: '“이걸 해내네.”',
         fx: '자율+4 스트레스-3 신뢰-3',
-        then: '“못 할 줄 알았어?” 그런 건 아니고 걱정은 많이 했다고 털어놨다. {아이}은/는 다 알고 있었다고 했다.',
+        then: '“못 할 줄 알았어?” 그런 건 아니고 걱정은 많이 했다고 털어놨다. {아이}은/는 그럴 줄 알았다면서도 싫지 않은 얼굴이었다.',
       },
       {
         say: '손을 꼭 잡아 준다',
@@ -4708,7 +5180,7 @@ const admitLines = (() => {
         {
           say: '{짝}한테 들어가 보라고 한다',
           fx: '스트레스-3 부부-3',
-          then: '{짝}은/는 금방 나왔다. “왜 {나}는 안 오냐는데?” 들어오지 말라고 한 건 {아이}였다.',
+          then: '{짝}이/가 한참 있다가 나왔다. 그냥 옆에 앉아 있다가 왔다고 한다. 나 말고 {짝}은/는 들어오게 하니 조금 서운했다.',
         },
         {
           say: '“얼굴만 보자.”',
@@ -4725,7 +5197,7 @@ const admitLines = (() => {
         {
           say: '종이에 써서 문 밑으로 넣는다',
           fx: '스트레스-3 신뢰+1 예민+2',
-          then: '‘수고했어’라고 써서 넣었더니 뒷면에 ‘글씨 못 알아보겠어’라고 적어서 도로 내놨다. 그래도 답은 해 준다.',
+          then: '‘수고했어’라고 써서 넣었다. 한참 있다가 ‘응’이라고 문자가 왔다. 그래도 답은 해 준다.',
         },
         {
           say: '“남들 다 붙는데 왜 너만.”',
@@ -4742,7 +5214,7 @@ const admitLines = (() => {
         {
           say: '{친구}한테 {아이}이랑/랑 통화 좀 해 달라고 부탁한다',
           fx: '스트레스-3 부부-3',
-          then: '10분 뒤에 방에서 {친구}이랑/랑 통화하는 소리가 났다. {짝}은/는 왜 우리가 못 달래고 {친구}한테 맡기냐고 했다.',
+          then: '10분 뒤에 방에서 {친구}이랑/랑 통화하는 소리가 났다. {짝}은/는 그걸 듣더니 우리한테는 왜 저렇게 말을 안 할까 하고 서운해했다.',
         },
         {
           say: '“저녁 같이 먹자.”',
@@ -4766,7 +5238,7 @@ const admitLines = (() => {
       {
         say: '“작년엔 예비 몇 번까지 붙었대?”',
         fx: '정보+2 스트레스+4',
-        then: '{이웃} 엄마는 12번, 인터넷은 4번이라고 했다. 입학처는 “알려 드릴 수 없습니다”였다.',
+        then: '{이웃} 엄마는 12번까지 됐다고 하고 인터넷에는 4번까지라고 나온다. 입학처에 물어보니 알려 줄 수 없다고 했다.',
       },
     ],
     idleLater: [
@@ -4791,7 +5263,7 @@ const admitLines = (() => {
       {
         say: '“소리 질러도 돼.”',
         fx: '스트레스-7 신뢰+3 예민+2',
-        then: '다 같이 지르기로 하고 “하나, 둘” 하는데 {짝}이/가 먼저 질러 버렸다. 말은 안 했어도 제일 마음을 졸였나 보다.',
+        then: '다 같이 소리를 질렀는데 {짝}이/가 제일 크게 질렀다. 말은 안 했어도 제일 마음을 졸였나 보다.',
       },
       {
         say: '“할머니한테는 네가 전화해.”',
@@ -4801,7 +5273,7 @@ const admitLines = (() => {
       {
         say: '“등록금 계좌부터 보자.”',
         fx: '부부+3 예민-2 신뢰-2',
-        then: '“분위기 좀.” {아이}이/가 말했다. 그런데 두 시간 안에 등록금을 넣어야 해서 셋 다 은행 앱부터 열었다.',
+        then: '두 시간 안에 등록금을 넣어야 해서 좋아할 틈도 없이 셋 다 은행 앱부터 열었다. 돈을 다 보내고 나서야 {아이}을/를 안아 줬다.',
       },
     ],
     silentLater: [
@@ -4843,8 +5315,8 @@ const admitLines = (() => {
   // 성적표를 한 칸 뒤집을 때마다 붙는 한 줄
   const paper = {
     weather: [
-      '올해는 시험이 쉬웠다고 한다(물수능). 다들 잘 봤다는 뜻이라 좋아할 일은 아니다.',
-      '올해 시험은 작년과 비슷했다고 한다. 핑계 댈 데가 없다는 뜻이다.',
+      '올해는 시험이 쉬웠다고 한다(물수능). 다들 잘 봤을 테니 마냥 좋아할 일은 아니다.',
+      '올해 시험은 작년과 비슷했다고 한다. 딱히 어려웠던 과목도 없었단다.',
       '올해는 시험이 어려웠다고 한다(불수능). 우리 집만 어려운 게 아니라니 그건 다행이다.',
     ],
     up2: [
@@ -4853,18 +5325,18 @@ const admitLines = (() => {
       '“{나}, 나 지금 소리 질러도 돼?” 질러도 된다고 했는데 막상 소리가 안 나왔다.',
     ],
     up: [
-      '모의고사보다 한 등급 올랐다. {아이}이/가 “오” 하고는 얼른 입을 막았다.',
+      '모의고사보다 한 등급 올랐다. {아이} 얼굴이 환해졌다.',
       '“이건 찍은 게 맞았나 봐.” 찍은 것도 실력이라고 해 줬다.',
       '여기도 올랐다. {짝}이/가 의자를 바짝 당겨 앉았다.',
       '“나 뭐 잘못 본 거 아니지?” 셋이 번갈아 확인했다.',
-      '한 등급 올랐다. {아이}이/가 “이건 점심 먹고 본 건데” 했다. 도시락 덕인 걸로 하기로 했다.',
-      '이것도 올랐다. {짝}이/가 “그래, 그래” 하면서 식탁을 두 번 두드렸다.',
+      '한 등급 올랐다. {아이}이/가 점심 먹고 졸렸던 과목이라 걱정했단다.',
+      '이것도 올랐다. {짝}이/가 잘했다고 {아이} 등을 두드려 줬다.',
     ],
     same: [
-      '모의고사 때 그대로다. “얘는 변하질 않네.” 과목한테 하는 말이었다.',
-      '지난번과 똑같다. 셋이 동시에 숨을 내쉬었다.',
-      '“예상대로.” {아이}이/가 해설 위원처럼 말했다.',
-      '이것도 그대로다. {짝}이/가 “꾸준하네” 했다가 혼자 웃었다.',
+      '모의고사 때 그대로다. 올랐으면 했는데 조금 아쉽다.',
+      '지난번과 똑같다. 안 떨어진 것만 해도 다행이다.',
+      '“예상대로네.” {아이}이/가 덤덤하게 말했다.',
+      '이것도 그대로다. {짝}이/가 이 정도면 잘 본 거라고 했다.',
       '또 그대로다. 놀랄 일이 없는 것도 오늘은 고맙다.',
       '여기도 지난번 등급 그대로다. {아이}이/가 “다음” 하고 바로 옆 칸으로 손을 옮겼다.',
       '“그래도 안 떨어졌다.” {아이}이/가 말했다. 이번에도 지난번 등급 그대로다.',
@@ -4874,7 +5346,7 @@ const admitLines = (() => {
       '“아, 여기.” {아이}은/는 어디서 틀렸는지 벌써 아는 얼굴이었다.',
       '여기도 내려갔다. {짝}이/가 얼른 다음 칸을 보자고 했다.',
       '“이거 밀려 쓴 거 아니야?” 내가 물었더니 아니라고 했다. 차라리 밀려 쓴 거였으면 싶었다.',
-      '한 등급 내려갔다. {아이}이/가 “마지막 두 문제” 하고 말했다. 무슨 말인지 다 알아들었다.',
+      '한 등급 내려갔다. {아이}이/가 시간이 모자라서 마지막 두 문제를 못 풀었다고 했다.',
       '내려갔다. {짝}이/가 괜찮다고 하는데 목소리에 힘이 없었다.',
     ],
     down2: [
@@ -4884,7 +5356,7 @@ const admitLines = (() => {
     ],
     edge: '{점}점. {선}점부터 {급}등급이다. “한 문제잖아. 딱 한 문제.” {아이}은/는 그게 몇 번 문제인지도 알고 있었다.',
     one: '1등급이다. 다들 믿기지 않아서 숫자만 보다가 뒤늦게 소리를 질렀다.',
-    history: '한국사 {급}등급. “한국사는 아무도 안 봐.” 방금 셋이 같이 봤다.',
+    history: '한국사 {급}등급. {아이}이/가 이건 별로 안 중요하다고 했다.',
   }
   // 학기 성적표를 받은 날. 첫 성적표, 올랐을 때, 그대로일 때, 내려갔을 때
   const term = {
@@ -4893,17 +5365,36 @@ const admitLines = (() => {
         {
           say: '“고생했다. 등수는 나중에 볼게.”',
           fx: '신뢰+3 예민-2 스트레스+1',
-          then: '“진짜 나중에 봐야 돼.” 밤 11시에 휴대폰 불빛으로 몰래 봤다. 물 마시러 나온 {아이}이/가 부엌 불을 켜 줬다. “그냥 켜고 봐.”',
+          then: '나중에 본다고 해 놓고 {아이}이/가 방에 들어가자마자 봤다. 하고 싶은 말이 있었는데 나중에 본다고 한 게 있어서 꾹 참았다.',
         },
         {
           say: '“이거 몇 명 중에 몇 등이야?”',
           fx: '성실+3 신뢰-3 스트레스+3',
-          then: '“200명 중에.” 뒷부분은 말을 안 하고 표를 가리켰다. 등수부터 묻는 게 싫었던 것 같다.',
+          then: '“200명 중에….” {아이}은/는 등수는 말하지 않고 표만 가리켰다. 등수부터 묻는 게 싫었던 것 같다.',
         },
         {
           say: '“제일 잘한 거부터 말해 봐.”',
           fx: '열정+4 성실-1',
-          then: '“급식.” 그러더니 {강한과목} 얘기를 신나서 했다. 선생님 흉내까지 내는데 오랜만에 실컷 웃었다.',
+          then: '급식이라고 장난을 치더니 {강한과목} 얘기를 신나서 했다. 선생님 흉내까지 내는데 오랜만에 실컷 웃었다.',
+        },
+      ],
+    ],
+    gifted: [
+      [
+        {
+          say: '“고생했다. 학점은 나중에 볼게.”',
+          fx: '신뢰+3 예민-2 스트레스+1',
+          then: '나중에 본다고 해 놓고 {아이}이/가 방에 들어가자마자 봤다. 하고 싶은 말이 있었는데 나중에 본다고 한 게 있어서 꾹 참았다.',
+        },
+        {
+          say: '“B면 잘한 거야, 못한 거야?”',
+          fx: '정보+3 신뢰-3 스트레스+3',
+          then: '여기서는 B가 제일 많다고 한다. 중학교 때 A만 받던 애라 그 말을 하면서도 표정이 안 좋았다. 등수가 없으니 나는 잘한 건지 더 모르겠다.',
+        },
+        {
+          say: '“제일 재미있던 수업부터 말해 봐.”',
+          fx: '열정+4 성실-1',
+          then: '{강한과목} 시간에 한 실험 얘기를 30분이나 했다. 반은 못 알아들었는데 신이 나서 손까지 써 가며 설명하는 게 좋아서 끝까지 들었다.',
         },
       ],
     ],
@@ -4912,12 +5403,12 @@ const admitLines = (() => {
         {
           say: '“이 정도면 용돈 올려 줄게.”',
           fx: '현금-5 열정+5',
-          then: '“얼마나?” 협상이 20분 걸렸다. 성적 올리는 것보다 이쪽에 재능이 있다.',
+          then: '얼마나 올려 줄 거냐고 바로 묻는다. 한참 얘기해서 다음 달부터 올려 주기로 했다. 신이 나서 방에 들어갔다.',
         },
         {
           say: '“어떻게 한 거야?”',
           fx: '신뢰+3 자율+3 피로+1',
-          then: '“틀린 거 다시 풀었지.” 3년째 내가 하던 말이다. 자기가 알아낸 것처럼 말하기에 놀라는 척을 했다.',
+          then: '“틀린 거 다시 풀었지.” 내가 그렇게 하라고 할 때는 안 듣더니. 그래도 혼자 해낸 거라 많이 칭찬해 줬다.',
         },
         {
           say: '“여기서 만족하면 안 돼.”',
@@ -4929,17 +5420,17 @@ const admitLines = (() => {
         {
           say: '“냉장고에 붙이자.”',
           fx: '열정+3 신뢰-2 부부+2',
-          then: '“나 고등학생이야.” 그래서 냉장고 안에다 붙였더니 우유 꺼낼 때마다 {짝}이/가 박수를 친다.',
+          then: '고등학생한테 그런 걸 왜 하냐고 떼라고 한다. 그래도 {짝}은/는 냉장고 문을 열 때마다 보고 좋아한다.',
         },
         {
           say: '“할머니한테 네가 말해.”',
           fx: '열정+4 신뢰+2 집중-2',
-          then: '할머니는 “밥은 먹고 하는 거지?”부터 물으셨다. 점수는 끝까지 안 물으셨다. {아이} 통장에 5만 원이 들어왔고 그날 저녁에 없어졌다.',
+          then: '할머니는 밥은 먹고 하는 거냐고부터 물으셨다. 다음 날 {아이} 통장에 용돈을 보내 주셨다. {아이}이/가 바로 고맙다고 전화했다.',
         },
         {
           say: '“이제 조금 쉬어도 돼.”',
           fx: '피로-6 성실-2',
-          then: '“진짜? 그 말 녹음해도 돼?” 정말 녹음했다. 다음 시험 2주 전에 틀어 줄 거라고 한다.',
+          then: '“진짜? 나중에 딴말하기 없기.” {아이}이/가 그날부터 며칠을 푹 잤다. 쉬는 건 좋은데 너무 쉬는 것 같아 조금 불안하다.',
         },
       ],
     ],
@@ -4948,7 +5439,7 @@ const admitLines = (() => {
         {
           say: '“{약한과목}은/는 누구한테 배우면 나아질까?”',
           fx: '성실+2 신뢰+1 체력-2',
-          then: '“유튜브.” 진지한 대답이었다. 그날 밤 둘이 1.5배속으로 같이 봤다. 나는 못 따라갔다.',
+          then: '인터넷에 좋은 강의가 많다고 한다. 밤에 옆에 앉아서 같이 봤는데 나는 하나도 모르겠다. 그래도 {아이}은/는 끝까지 들었다.',
         },
         {
           say: '“고기 먹을래?”',
@@ -4958,14 +5449,14 @@ const admitLines = (() => {
         {
           say: '“{이웃}은/는 몇 점이래?”',
           fx: '예민-4 신뢰-6',
-          then: '“그 집 가서 살래?” 그 집도 나한테 같은 걸 물어봤다는 말은 못 했다.',
+          then: '“그 집 가서 살래?” {아이}이/가 바로 화를 냈다. 나도 어릴 때 제일 듣기 싫던 말인데 왜 그랬는지 모르겠다.',
         },
       ],
       [
         {
           say: '“그대로면 잘한 거야.”',
           fx: '신뢰+3 열정-1',
-          then: '“진심이야?” 진심이었는데 하필 그때 한숨이 나와서 {아이}이/가 안 믿었다.',
+          then: '진심이냐고 묻는다. 진심인데 {아이}은/는 잘 안 믿는 눈치다. 평소에 칭찬을 너무 안 했나 보다.',
         },
         {
           say: '“계획표 같이 다시 짜자.”',
@@ -4975,14 +5466,14 @@ const admitLines = (() => {
         {
           say: '“성적표는 덮고 다 같이 영화 보자.”',
           fx: '스트레스-5 부부+2 성실-2',
-          then: '셋이 영화를 봤다. 주인공이 시험에 떨어지는 장면에서 {짝}이/가 기침을 했다.',
+          then: '성적 얘기는 안 하기로 하고 셋이 영화를 봤다. 재미는 별로 없었는데 오랜만에 다 같이 있으니 좋았다.',
         },
       ],
       [
         {
           say: '“이번 학기엔 뭐가 제일 재밌었어?”',
           fx: '신뢰+3 열정+3 성실-2',
-          then: '“체육대회.” 성적표에는 없는 과목이다. 그날 찍은 사진 마흔 장을 다 봤다.',
+          then: '체육대회가 제일 재미있었다고 한다. 그날 찍은 사진을 다 보여 줬다. 학교에서 이렇게 잘 웃는 줄 몰랐다.',
         },
         {
           say: '“저녁 시간표에서 뭐 하나 뺄까?”',
@@ -4992,7 +5483,7 @@ const admitLines = (() => {
         {
           say: '“꾸준한 게 제일 어려운 거래.”',
           fx: '성실+3 신뢰-1',
-          then: '“누가?” 생각해 보니 박 부장이 한 말이다. 일요일마다 꾸준히 전화하는 사람이다.',
+          then: '“누가 그래?” 회사에서 들은 말이라고 했더니 시큰둥했다. 위로라고 한 말인데 별로 와닿지 않았나 보다.',
         },
       ],
     ],
@@ -5001,7 +5492,7 @@ const admitLines = (() => {
         {
           say: '“제일 속상한 건 뭐야?”',
           fx: '신뢰+5 스트레스-3 체력-3',
-          then: '“공부한 데서 틀린 거.” 10분 동안 그 문제 얘기를 들었다. 문제는 이해 못 했지만 억울한 건 이해했다.',
+          then: '공부한 데서 틀린 게 제일 속상하다고 한다. 10분 동안 그 문제 얘기를 들어 줬다. 그동안 결과만 보고 뭐라고 했구나 싶었다.',
         },
         {
           say: '“이번 방학에 {약한과목}만 다시 하자.”',
@@ -5011,14 +5502,14 @@ const admitLines = (() => {
         {
           say: '“휴대폰 좀 그만 봐라.”',
           fx: '집중+3 신뢰-6 예민-3',
-          then: '내 말이 끝나자마자 내 휴대폰이 울렸다. {아이}이/가 “{나}부터” 했다.',
+          then: '“{나}도 맨날 보잖아.” 맞는 말이라 더 화가 났다. 결국 둘 다 기분만 상했다.',
         },
       ],
       [
         {
           say: '“나가서 바람 좀 쐬자.”',
           fx: '스트레스-5 신뢰+3 체력-3',
-          then: '편의점까지 걸어갔다 왔다. {아이}이/가 컵라면을 고르면서 “다음엔 안 떨어질게” 했다. 그런 약속은 안 해도 된다고 했다.',
+          then: '편의점까지 걸어갔다 왔다. {아이}이/가 컵라면을 고르면서 “다음엔 안 떨어질게” 했다. 그 말을 들으니 내가 그동안 부담을 많이 줬구나 싶었다.',
         },
         {
           say: '“학원을 새로 알아볼까?”',
@@ -5035,7 +5526,7 @@ const admitLines = (() => {
         {
           say: '“나도 수학 47점 받은 적 있어.”',
           fx: '신뢰+4 스트레스-4 예민+2',
-          then: '“진짜? 언제?” 고2 때라고 했더니 증거를 대라고 했다. 할머니가 그 성적표를 아직 갖고 계셨다.',
+          then: '“진짜? 언제?” 고2 때라고 했더니 {아이}이/가 못 믿겠다고 했다. 할머니한테 전화해서 확인까지 하고는 좀 웃었다.',
         },
         {
           say: '“이유가 뭐라고 생각해?”',
@@ -5066,7 +5557,7 @@ const admitLines = (() => {
       {
         say: '“수시랑 정시, 어느 쪽이 나아?”',
         fx: '정보+4 스트레스+2',
-        then: '담임 선생님은 수시라고 했고 최 실장은 정시라고 했다. {아이}은/는 “나는 점심이 제일 중요해” 했다.',
+        then: '담임 선생님은 수시라고 했고 최 실장은 정시라고 했다. {아이}도 아직 모르겠다고 한다. 둘 다 준비하려니 벌써 지친다.',
       },
     ],
     august: [
@@ -5078,12 +5569,12 @@ const admitLines = (() => {
       {
         say: '“남은 석 달은 {과목}부터 하자.”',
         fx: '{과목}+1.5 피로+3 신뢰-1',
-        then: '“석 달 아니고 열두 주야.” {아이}이/가 고쳐 줬다. 고쳐 놓고 자기가 더 놀랐다.',
+        then: '“석 달도 안 남았어. 열두 주야.” {아이}이/가 고쳐 줬다. 날짜를 다 세고 있었나 보다. 그 말을 들으니 나도 마음이 급해졌다.',
       },
       {
         say: '“오늘은 일찍 자.”',
         fx: '피로-6 신뢰+2 성실-1',
-        then: '밤 10시에 불을 껐다. 11시에 보니 {아이}만 자고 있었다. {짝}과/와 나는 각자 다른 방에서 같은 걸 검색하고 있었다.',
+        then: '밤 10시에 불을 껐다. {아이}은/는 금방 잠들었는데 {짝}과/와 나는 늦게까지 원서 얘기를 했다.',
       },
     ],
     again: [
@@ -5100,7 +5591,7 @@ const admitLines = (() => {
       {
         say: '“시험은 연습이고 밥은 진짜야. 뭐 먹을래?”',
         fx: '스트레스-4 신뢰+2 성실-1',
-        then: '“닭볶음탕.” 저녁에 {아이}이/가 제일 큰 다리를 집었다. “연습인데 이렇게 잘해 줘? 그럼 수능 날은 뭐 나와?”',
+        then: '닭볶음탕이 먹고 싶다고 해서 저녁에 바로 했다. 잘 먹는 걸 보니 시험 얘기를 안 꺼내길 잘했다.',
       },
     ],
   }
@@ -5109,7 +5600,7 @@ const admitLines = (() => {
     open: '“그때 우리가 다르게 했으면 붙었을지 궁금하지 않아?” {아이}이/가 잠든 뒤에 {짝}이/가 원서 봉투를 꺼내 왔다. 궁금하기는 한데 알고 나면 더 속상할 것 같다.',
     far: '“그때 우리가 다르게 했으면 붙었을지 궁금하지 않아?” {아이}이/가 잠든 뒤에 {짝}한테서 전화가 왔다. 원서 봉투는 내가 갖고 있다. 궁금하기는 한데 알고 나면 더 속상할 것 같다.',
     why: {
-      missed: '{때} 마지막 날, 60초가 모자라서 못 냈다.',
+      missed: '{때} 원서 마지막 날, 마감 시간을 넘겨서 못 냈다.',
       swap: '{때} 마감 날 이걸 빼고 {새곳}을/를 냈다.',
       wish: '{때}에 {아이}이/가 쓰고 싶다고 했다. 안 냈다.',
       forgone: '11월에 시험이 겹쳐서 보러 가지 않았다.',
@@ -5119,26 +5610,26 @@ const admitLines = (() => {
     },
     // 치킨을 먹다가 여섯 시를 넘긴 한 장
     missed: {
-      win: '“냈으면 붙었네.” 그날 5시 8분에 치킨을 시키고도 44분이 있었다. 원서 한 장 내는 데 4분이면 되는데 그걸 못 했다.',
-      call: '“냈으면 예비 {번}번이고, 전화도 왔겠다.” {짝}이/가 말했다. 그날부터 우리 집은 치킨을 시키기 전에 시계를 본다.',
+      win: '“냈으면 붙었네.” 그날 다 낸 줄 알고 치킨을 시켜 먹다가 마감을 놓친 곳이다. 원서 한 장 내는 데 몇 분이면 되는데, 두고두고 생각날 것 같다.',
+      call: '“냈으면 예비 {번}번이고, 전화도 왔겠다.” {짝}이/가 말했다. 그날 마감만 안 놓쳤어도 됐을 텐데 자꾸 생각이 난다.',
       wait: '“냈으면 예비 {번}번이래.” 합격 전화는 그 앞 번호까지만 갔다. {짝}이/가 그럼 어차피 안 되는 거였다며 봉투를 접었다.',
-      fail: '“냈어도 안 됐네.” 다섯 달 동안 치킨을 미워했는데 치킨은 잘못이 없었다.',
+      fail: '“냈어도 안 됐네.” 다섯 달 동안 그날 치킨 먹은 걸 후회했는데 어차피 안 되는 거였다. 차라리 마음이 편하다.',
     },
     swap: {
-      win: '“안 바꿨으면 붙었잖아!” {짝}이/가 말했다. 그날 옆에서 빨리 바꾸라고 재촉한 사람이 누군데 그런다.',
+      win: '“안 바꿨으면 붙었잖아!” {짝}이/가 말했다. 그날 자기도 빨리 바꾸라고 했으면서. 둘 다 며칠은 속이 쓰릴 것 같다.',
       call: '“안 바꿨으면 예비 {번}번. 전화 왔겠네.” {짝}이/가 말했다. 그냥 둘걸 그랬다. 며칠은 자다가도 생각날 것 같다.',
-      wait: '“안 바꿨어도 예비 {번}번이었대.” 바꾸나 안 바꾸나 여섯 시까지 전화기만 봤겠다.',
-      fail: '“거봐. 내가 바꾸자고 했지.” {짝}이/가 말했다. 바꾸자고 한 건 나였다.',
+      wait: '“안 바꿨어도 예비 {번}번이었대.” 바꾸나 안 바꾸나 마찬가지였다. 그날 그렇게 마음 졸인 게 허무하다.',
+      fail: '“안 바꿨으면 떨어졌네. 거봐, 바꾸길 잘했지.” {짝}이/가 말했다. 그날 많이 망설였는데 바꾸길 정말 잘했다.',
     },
     wish: {
       win: '“냈으면 붙었네.” 그렇게 쓰고 싶다고 했는데 우리 둘 다 안 들어 줬다. {아이} 볼 면목이 없다.',
-      call: '“냈으면 예비 {번}번이고, 전화도 왔겠다.” {아이}은/는 여기 얘기를 밥상에서도 하고 차에서도 했다. 나는 들을 때마다 “나중에” 했다.',
+      call: '“냈으면 예비 {번}번이고, 전화도 왔겠다.” {아이}이/가 여기 가고 싶다고 몇 번이나 말했는데 그때마다 나중에 보자고만 했다. 그게 제일 후회된다.',
       wait: '“냈으면 예비 {번}번이래.” 합격 전화가 거기까지는 안 갔다지만, 그래도 한 장은 써 줄걸 그랬다.',
-      fail: '“냈어도 안 됐네.” 원서값 {값}만 원은 아꼈지만 {아이}은/는 지금도 묻는다. “{값}만 원이 그렇게 아까웠어?”',
+      fail: '“냈어도 안 됐네.” 어차피 떨어질 거였다. 그래도 {아이}이/가 아직 서운해하는 걸 보면 원서값 {값}만 원 그냥 낼걸 그랬다.',
     },
     forgone: {
       win: '“갔으면 붙었네.” 택시를 타면 5분이 남는다고 했을 때 그냥 태워 볼걸 그랬다. 둘 다 속이 쓰렸다.',
-      call: '“갔으면 예비 {번}번. 전화도 왔겠네.” {짝}이/가 말했다. 그날 택시를 탔으면 5분은 남았다. 타지 말자고 한 사람은 나였다.',
+      call: '“갔으면 예비 {번}번. 전화도 왔겠네.” {짝}이/가 말했다. 그날 택시를 탔으면 5분은 남았다. 내가 말리지 말걸 그랬다.',
       wait: '“갔으면 예비 {번}번이래.” 그날 {아이}은/는 한 군데만 보고 와서 짜장면을 먹었다. 며칠씩 전화를 기다리느니 그게 나았다.',
       fail: '“갔어도 안 됐네.” 그날 {아이}은/는 한 군데만 보고 와서 짜장면 곱빼기를 먹었다. 무리해서 안 가길 잘했다.',
     },
@@ -5150,11 +5641,85 @@ const admitLines = (() => {
       win: '“여기도 있었네.” {짝}이/가 목록을 폈다. 1월에는 대학 이름만 봐도 속이 쓰려서 끝까지 안 봤는데, 하필 거의 맨 끝에 있었다.',
     },
     taken: {
-      win: '“여기도 됐네.” 수능 점수로는 됐다. 이래서 ‘수시 납치’라고 하나 보다. {아이}한테는 둘 다 입을 다물기로 했다.',
+      win: '“정시로 냈으면 여기도 됐네.” 수시에 먼저 붙는 바람에 정시는 쓰지도 못했다. {아이}한테는 둘 다 말하지 않기로 했다.',
     },
   }
-  return { before, win, wait, fail, mate, idle, waiting, phone, said, paper, term, mock, roads }
+  return { before, win, wait, fail, cause, mate, idle, waiting, phone, said, paper, term, mock, roads }
 })()
+// ── 발표에 적는 합격선 ──
+// 작년 합격선(last), 올해 합격선(now), 우리(ours)를 화면에 적히는 글 그대로 돌려주고, 그 글에 찍힌 숫자로만 견준다.
+// 숫자만 보면 반대로 보이는 결과에는 까닭 한마디(why)를 붙인다. 넘었거나 같아 보이는데 떨어진 곳, 모자라 보이는데 붙은 곳이다.
+// 작년 합격선만 알고 낸 집이 고개를 갸웃할 결과에는 올해 합격선이 어떻게 움직였는지(shift)를 붙인다.
+const numberIn = (words) => +words.match(/[\d.]+/)[0]
+function lineCard(s, r, regular) {
+  const c = colleges[r.id],
+    hands = !regular && handsOn(c),
+    win = r.win || r.state === 'win',
+    // 영재학교 성적표에는 등급이 없다.
+    blank = !regular && !hands && s.school === highNames.gift,
+    last = lineWords(c, regular),
+    now = lineWords(c, regular, r.cut),
+    ours = ourWords(s, c, regular, regular ? r.score : null),
+    // 앞의 것이 더 좋으면 1, 같으면 0, 모자라면 -1. 등급은 작을수록, 백분위는 클수록 좋다.
+    over = (a, b) => Math.sign(numberIn(a) - numberIn(b)) * (regular ? 1 : -1),
+    ahead = over(ours, now),
+    before = over(ours, last),
+    slipped = !win && r.slip > 0,
+    essay = c.kind === '논술',
+    // 종합에서 등급만큼의 자리보다 활동 기록이 얼마나 더 쳐졌나. 원서를 쓸 때 본 말(besideGrade)과 어긋나지 않게 까닭을 고른다.
+    file = c.kind === '종합' ? r.score + (r.slip || 0) - placed(recordOf(gradeSent(s)), 74.7) : 0
+  let why = ''
+  if (hands)
+    why = win
+      ? (essay ? '논술 시험을' : '실기를') + ' 잘 봐서 붙었어요'
+      : r.rush > 0 && r.score >= r.cut - r.rush
+        ? '올해 지원자가 몰려서 ' + (essay ? '논술 시험을' : '실기를') + ' 더 잘 봐야 붙었어요'
+        : (essay ? '논술 시험' : '실기') + ' 점수가 ' + (r.wait || r.state === 'wait' ? '조금 ' : '') + '모자랐어요'
+  else if (slipped && r.score + r.slip >= r.cut) why = '면접에서 말이 막혀서 순위가 밀렸어요'
+  else if (blank) why = '등급이 없어서 활동 기록으로 견줬는데 거기서 ' + (win ? '앞섰어요' : '밀렸어요')
+  else if (win && ahead < 0)
+    why =
+      c.kind === '교과' ? '평균 등급은 조금 모자랐는데 과목별로 따져 보니 앞서서 붙었어요' : '등급은 모자랐는데 ' + (file > 0 ? '활동 기록에서 앞서서' : '올해는 지원자가 줄어서') + ' 붙었어요'
+  else if (!win && ahead >= 0)
+    why = regular
+      ? '백분위는 같아 보여도 소수점 아래에서 밀렸어요'
+      : (c.kind === '교과' ? '평균 등급은 ' : '등급은 ') +
+        (ahead ? '넘었는데 ' : '같았는데 ') +
+        (c.kind === '교과'
+          ? '과목별로 따져 보니 조금 밀렸어요'
+          : slipped
+            ? '활동 기록에서 밀렸고, 면접에서도 말이 막혔어요'
+            : file > 0
+              ? '올해는 활동 기록이 좋은 아이들이 많이 몰려서 밀렸어요'
+              : '활동 기록에서 밀렸어요')
+  const to = now.replace('백분위 ', ''),
+    moved = hands || blank || last === now || (win ? before >= 0 : before < 0) ? 0 : over(now, last),
+    shift = moved
+      ? '올해는 ' +
+        (r.rush * moved > 0 ? (moved > 0 ? '지원자가 몰려서 ' : '지원자가 줄어서 ') : '') +
+        '합격선이 ' +
+        last +
+        '에서 ' +
+        to +
+        particle(to, '으로/로') +
+        (moved > 0 ? ' 올랐어요' : ' 내려갔어요')
+      : ''
+  return { c, hands, last, now, to, ours: blank ? '등급 없음' : ours, ahead, before, why, shift }
+}
+// 정시에서 대학이 보는 백분위는 성적표의 평균과 조금 다르다. 왜 다른지 한 줄로 알려 준다.
+function mixNote(s, { c, ours }) {
+  const plain = pctText(pctNow(s.sat))
+  if (c.regular !== '수능')
+    return (
+      '우리 백분위는 ' +
+      (c.regular === '실기' ? '실기 점수까지' : c.regular === '단계형' ? '학교생활 기록과 면접까지' : '학교생활 기록까지') +
+      ' 더해서 셈했어요. 수능만 보면 ' +
+      plain +
+      particle(plain, '이에요/예요') +
+      '.'
+    )
+  return plain === ours ? '' : '대학마다 중요하게 보는 과목이 다르고 영어 등급도 들어가서, 성적표 평균(' + plain + ')과는 숫자가 달라요.'
+}
 // 12월과 2월의 발표. 성적표를 뒤집고, 최저를 더해 보고, 한 곳씩 조회한다.
 function decisionsView(item) {
   const K = admitKit,
@@ -5169,6 +5734,13 @@ function decisionsView(item) {
   const hours = ['오전 10시', '오후 2시', '오후 4시', '오후 5시'],
     pool = L.before[regular ? (again ? 'regularAgain' : 'regular') : again ? 'again' : 'early']
   const scene = (n) => pool[(n + Math.floor(roll(s, '발표 자리') * pool.length)) % pool.length]
+  const lineOf = (r) => lineCard(s, r, regular)
+  // 원서를 쓸 때 ‘안정’이라고 적혀 있던 곳인가. 그 뒤에 면접과 글 연습으로 더한 몫은 뺀다.
+  const trusted = (r) => {
+    const c = colleges[r.id],
+      gap = regular ? r.score - c.cut : (s.scoreFreeze?.[r.id] ?? r.score) - c.bar
+    return Math.min(fitLevel(c, gap, regular), regular ? 3 : floorCap(floorRoom(c, K.lastMock()))) === 3
+  }
   const closed = (r) => {
     const c = colleges[r.id]
     if (eligibility(s, c)) return '우리 집은 원서를 낼 수 없는 곳이었어요'
@@ -5177,12 +5749,34 @@ function decisionsView(item) {
       const first = s.winterFreeze?.[r.id]
       return first?.type === '단계형' && !first.invited ? '1월에 면접 명단에 없었어요' : ''
     }
-    if (hasInterview(c) && s.flags.finalists && !s.flags.finalists.includes(r.id))
-      return '10월에 서류에서 떨어졌어요'
+    if (hasInterview(c) && s.flags.finalists && !s.flags.finalists.includes(r.id)) {
+      const { before } = lineOf(r)
+      // 내신만 보면 붙을 것 같던 곳이면 무엇에서 밀렸는지까지 적는다.
+      return '10월에 서류에서 떨어졌어요' + (before < 0 || s.school === highNames.gift ? '' : '. 등급은 ' + (before ? '넘었는데' : '같았는데') + ' 활동 기록에서 밀렸어요')
+    }
     if (s.flags.forgone === r.id) return '시험이 겹쳐 가지 않았어요'
     return gate(c, s.sat) ? '' : '수능 최저를 못 맞췄어요'
   }
   const find = (id) => s.outcomes.find((r) => r.id === id)
+  // 작년 합격선만 봐서는 모르는 까닭. 면접에서 막혔거나, 갑자기 몰려서 합격선이 많이 올랐거나, 반대로 비었거나.
+  const causeOf = (r) =>
+    r.win
+      ? // 작년 합격선 그대로였으면 떨어졌을 곳
+        r.rush < 0 && r.score < (regular ? colleges[r.id].cut : colleges[r.id].bar) && (lineOf(r).hands || lineOf(r).before < 0)
+        ? 'empty'
+        : ''
+      : closed(r)
+        ? ''
+        : r.slip > 0
+          ? 'slip'
+          : r.rush > 0 && r.score >= r.cut - r.rush && r.cut - (regular ? colleges[r.id].cut : colleges[r.id].bar) >= 4
+            ? 'rush'
+            : ''
+  const causeSay = {
+    slip: '면접에서 말이 막혔어요',
+    rush: '올해 지원자가 갑자기 몰렸어요',
+    empty: '올해 지원자가 줄어서 합격선이 내려갔어요',
+  }
   const stateOf = (id) => {
     const r = find(id)
     return r.win ? 'win' : closed(r) ? 'out' : r.wait ? 'wait' : 'fail'
@@ -5251,10 +5845,12 @@ function decisionsView(item) {
       K.hear(gap < 0 ? 'down' : gap > 0 || s.sat.scores[k].grade === 1 ? 'up' : 'page')
       render()
     }
-    const change = last ? s.sat.mean - last.mean : 0
-    const mood = change >= 1.5 ? 'Up' : change <= -1.5 ? 'Down' : 'Same'
+    // 지난번보다 잘 봤는지는 아래에 적히는 평균 백분위로 말한다.
+    const pct = pctNow(s.sat),
+      change = last ? pct - pctNow(last) : 0
+    const mood = change >= 3 ? 'Up' : change <= -3 ? 'Down' : 'Same'
     const ending = {
-      Up: '다 뒤집었다. 지난 모의고사보다 잘 봤다. {아이}이/가 종이를 들고 방을 한 바퀴 돌았다.',
+      Up: '다 뒤집었다. 지난 모의고사보다 잘 봤다. {아이}이/가 처음으로 활짝 웃었다. 그 얼굴을 보니 나도 눈물이 났다.',
       Same: '다 뒤집었다. 지난 모의고사와 비슷하다. 잘한 건지 못한 건지 셋이 서로 눈치만 봤다.',
       Down: '다 뒤집었다. 지난 모의고사보다 못 봤다. {아이}이/가 종이를 도로 엎어 놓았다.',
     }[mood]
@@ -5283,7 +5879,7 @@ function decisionsView(item) {
         const up = open.includes(k),
           before = last?.scores[k].grade
         const face = up
-          ? '<b>' + v.grade + '</b><i>등급</i><small>' + v.raw + '점</small>'
+          ? '<b>' + v.grade + '</b><i>등급</i><small>' + pctCell(s.sat, k) + '</small>'
           : '<b class="hid">?</b>'
         const move =
           up && before && before !== v.grade
@@ -5318,11 +5914,12 @@ function decisionsView(item) {
         '</div>' +
         (all
           ? K.small(
-              '점수는 수능 날 밤에 집에서 채점해 본 거예요. 진짜 성적표에는 이 점수가 안 나와요. ' +
-                '국어, 수학, 탐구는 표준점수와 백분위와 등급이 나오고, 영어와 한국사는 등급만 나와요. ' +
-                (last ? '화살표는 ' + (((last.turn + 2) % 12) + 1) + '월 모의고사와 비교한 거예요. ' : '') +
+              averageLine(s, pct) +
+                (last ? ' 화살표는 ' + (((last.turn + 2) % 12) + 1) + '월 모의고사와 비교한 거예요. ' + thenLine(last, pct) : '') +
+                ' ' +
                 picks,
             ) +
+            K.small(pctMeaning(pct) + ' 영어와 한국사는 절대평가라서 등급만 나와요.') +
             K.words(item, 'paper', L.said['paper' + mood], () =>
               btn(
                 floorList().length
@@ -5334,7 +5931,7 @@ function decisionsView(item) {
                 'gold primary wide',
               ),
             )
-          : K.small('한 칸씩 눌러서 뒤집어요. 등급은 1이 가장 높고 9가 가장 낮아요.') +
+          : K.small('한 칸씩 눌러서 뒤집어요. 등급은 1이 가장 좋고 9까지 있어요.') +
             (open.length
               ? K.foot(
                   btn(
@@ -5383,13 +5980,13 @@ function decisionsView(item) {
       ? !lost
         ? '“됐다. 다 됐어.” {아이}이/가 못 믿겠는지 계산기를 다시 두드려 봤다. 몇 번을 해도 됐다.'
         : alive
-          ? '원서 {장} 장은 수능 최저를 못 맞춰서 떨어졌다. {아이}이/가 그 접수증을 맨 아래로 내렸다. “아직 남았어.”'
+          ? '원서 {장} 장은 수능 최저를 못 맞춰서 떨어졌다. {아이}은/는 아직 남은 데가 있다고 했지만 목소리에 힘이 없었다.'
           : list.length === 1
-            ? '“1년을 준비했는데 덧셈 한 번에 끝나네.” {아이}이/가 계산기를 껐다.' +
+            ? '“최저 못 맞췄어.” {아이}이/가 계산기를 껐다. 1년을 준비한 게 이렇게 끝나니 허무했다.' +
               (rest ? ' 최저가 없는 {남} 장은 그대로 있었다.' : '')
             : rest
               ? '“최저 있는 데는 하나쯤 될 줄 알았는데.” {아이}이/가 접수증 {장} 장을 뒤집었다. 최저가 없는 {남} 장은 그대로 있었다.'
-              : '“한 장은 안 될 줄 알았는데 다 안 될 줄은 몰랐어.” {아이}이/가 계산기를 껐다.'
+              : '“다 안 되네.” {아이}이/가 계산기를 껐다. 이 정도일 줄은 몰라서 나도 할 말이 없었다.'
       : !n
         ? '“이거부터 해야 돼.” {아이}이/가 계산기를 가져왔다. 한 자리 숫자 덧셈인데도 혹시 틀릴까 봐 겁이 난다.'
         : now.ok
@@ -5397,13 +5994,13 @@ function decisionsView(item) {
               '“됐다.” {아이}이/가 다음 접수증을 집었다. 목소리가 한결 밝아졌다.',
               '“여기도 맞췄어.” {아이}이/가 접수증에 동그라미를 크게 그렸다.',
               '“여기도 돼.” {아이}이/가 계산기를 나한테 넘겼다. 혹시나 해서 나도 한 번 두드려 봤다.',
-              '더하기가 끝나기도 전에 {짝}이/가 “됐네” 했다. 조건이 몇 이하인지는 모르고 한 말이었다. 되기는 됐다.',
+              '“여기도 됐네.” 옆에서 보던 {짝}이/가 먼저 좋아했다. {아이}이/가 다시 더해 봐도 맞았다.',
             ])
           : K.fresh(item, 'floor' + n, 'floor.no', [
               '{아이}이/가 몇 번을 다시 더해 봤다. {짝}이/가 “한 번만 더 해 보자” 했지만 그대로였다.',
               '“안 되네.” {아이}이/가 계산기를 내려놓았다. 한 과목만 조금 더 잘 봤으면 싶어서 아까웠다.',
-              '{짝}이/가 순서를 바꿔서 더해 봤다. 덧셈은 순서를 바꿔도 같다. {아이}이/가 그걸 {짝}한테 알려 줬다.',
-              '“여기는 여기까지.” {아이}이/가 접수증을 뒤집어 놓고 다음 것을 집었다.',
+              '{짝}이/가 다시 더해 봐도 마찬가지였다. {아이}이/가 그만하자고 했다.',
+              '“여기는 떨어진 거네.” {아이}이/가 접수증을 뒤집어 놓고 다음 것을 집었다.',
             ])
     show(
       {
@@ -5540,7 +6137,6 @@ function decisionsView(item) {
     const number = Math.max(1, Math.ceil((r.cut - r.score) * 5))
     // 두 번째로 겪는 결과부터는 앞에서 안 한 말을 한다. 수시, 정시, 재수를 지나도 같은 말이 다시 안 나온다.
     const line = (key, list) => K.fresh(item, 'child' + item.at, key, list)
-    const base = regular ? r.score - c.cut : (s.scoreFreeze?.[id] ?? r.score) - c.bar
     const back = !n && !wish && seen.filter((v) => v === 'fail').length > 1
     const child = {
       win: () =>
@@ -5576,7 +6172,7 @@ function decisionsView(item) {
                 ? line('fail.allRegular', L.fail.allRegular)
                 : line('fail.all', L.fail.all)
               : line('fail.one', L.fail.one)
-            : (base >= 3 && K.fresh(item, 'safe' + item.at, 'fail.safe', L.fail.safe, false)) ||
+            : (trusted(r) && K.fresh(item, 'safe' + item.at, 'fail.safe', L.fail.safe, false)) ||
               (wish
                 ? line('fail.wish', L.fail.wish)
                 : again
@@ -5584,7 +6180,15 @@ function decisionsView(item) {
                   : line('fail.list', L.fail.list)),
     }[state]()
     const here = ['family', 'partner'].includes(opening().who) ? 'Here' : 'Away'
-    const mate = K.fresh(item, 'mate' + item.at, 'mate.' + state + here, L.mate[state + here], false)
+    // 까닭이 있는 결과면 {짝}이 거드는 말보다 그 얘기가 먼저다.
+    const card = lineOf(r),
+      why = causeOf(r),
+      // 논술과 실기, 벌써 맨 위인 곳은 작년과 올해 합격선이 같은 숫자로 나와서 숫자 없이 말한다.
+      // 숫자로는 올해 합격선도 넘은 것처럼 보이는 곳도 그렇다. 그런 곳의 까닭은 ‘합격선 보기’에 적힌다.
+      cause = why === 'rush' && (card.last === card.now || card.ahead >= 0) ? 'rushed' : why
+    const mate =
+      (cause && K.fresh(item, 'mate' + item.at, 'cause.' + cause, L.cause[cause], false)) ||
+      K.fresh(item, 'mate' + item.at, 'mate.' + state + here, L.mate[state + here], false)
     // 한마디 거드는 건 처음 겪는 결과와 꼭 가고 싶던 곳, 마지막 한 장에서만이다. 나머지는 보고 넘어간다.
     const speak = !n || wish || last || back
     // 정시와 재수에는 그때 하는 말이 따로 있다. 전에 물어본 것은 다시 묻지 않는다.
@@ -5604,6 +6208,9 @@ function decisionsView(item) {
       번: number,
       앞: K.people(number - 1),
       장: K.count[item.order.length],
+      대학: c.school,
+      작년선: card.last,
+      올해선: card.to,
       떨: K.count[n + 1],
       물음: hasInterview(c)
         ? '면접 때 뭐라고 했는데?'
@@ -5726,12 +6333,28 @@ function decisionsView(item) {
                 (typeof item.now.idle === 'string' ? item.now.idle : T(L.idle[(item.now.idle || 0) % 5])) +
                 '</p>') +
             K.foot(forward())) +
-        '<details class="ad-more"><summary>점수 보기</summary>' +
-        field('올해 합격 점수', r.cut + '점') +
-        field('우리 점수', r.score + '점') +
-        '</details>'
+        lineBox(r)
       )
     }
+  }
+
+  // 접어 둔 ‘합격선 보기’. 수시는 내신 등급, 정시는 백분위로 작년과 올해와 우리를 나란히 놓는다.
+  function lineBox(r) {
+    const line = lineOf(r),
+      mark = regular ? '' : '내신 '
+    const notes = [
+      line.hands ? (line.c.kind === '논술' ? '논술은 내신보다 그날 본 시험이 훨씬 크게 들어가요.' : '실기 전형은 내신보다 그날 본 실기가 훨씬 크게 들어가요.') : '',
+      line.why || line.shift ? (line.why || line.shift) + '.' : '',
+      regular ? mixNote(s, line) : '',
+    ].filter(Boolean)
+    return (
+      '<details class="ad-more"><summary>합격선 보기</summary>' +
+      (line.hands
+        ? field('작년 합격자 내신', line.last) + field('우리 내신', line.ours)
+        : field('작년 합격선', mark + line.last) + field('올해 합격선', mark + line.now) + field('우리', mark + line.ours)) +
+      (notes.length ? K.small(notes.join(' ')) : '') +
+      '</details>'
+    )
   }
 
   // 남은 봉투를 한꺼번에 여는 자리. 도장이 하나씩 차례로 찍힌다.
@@ -5751,7 +6374,7 @@ function decisionsView(item) {
               ? '“또 있어. 또 붙었어.” {아이}이/가 소파에서 일어났다 앉았다 했다. {짝}은/는 어느 학교 말이냐고 자꾸 되물었다.'
               : held
                 ? '“예비가 있네. 이건 기다려 보래.” {아이}이/가 번호를 손등에 적었다. {짝}은/는 앞에 몇 명인지부터 물었다.'
-                : '“나머지는 안 됐네. 괜찮아, 붙은 데 있잖아.” {아이}이/가 창을 하나씩 닫았다. 붙은 창은 그대로 뒀다.') +
+                : '“나머지는 안 됐네. 괜찮아, 붙은 데 있잖아.” {아이}이/가 창을 하나씩 닫고 붙은 창만 남겨 놨다.') +
               (final ? ' 이제 {아이}이/가 고른 한 곳만 남았다.' : ''),
       ),
       '',
@@ -5839,7 +6462,7 @@ function decisionsView(item) {
     K.music(!open ? 'wait' : won ? 'warm' : 'sad')
     const code = 'J' + d.year + '-' + (1000 + Math.floor(roll(s, '전문대 번호' + v.key) * 9000))
     write(
-      K.head('12월, 전문대 수시', '따로 낸 노란 봉투') +
+      K.head('12월, 전문대 수시', '따로 낸 전문대 원서 결과') +
         (open
           ? K.answerWindow(v, won ? 'win' : 'fail')
           : K.askWindow(item, { ...v, id: v.key }, code, () => {
@@ -5861,27 +6484,38 @@ function decisionsView(item) {
     const offers = s.offers.length + (bid?.state === 'win' ? 1 : 0),
       waits = s.outcomes.filter((r) => r.wait).length,
       applied = s.outcomes.length
-    const line = offers
+    // 넉넉하게 넣은 데만 붙고 가고 싶던 데는 떨어진 집. 붙었는데도 마음이 반만 좋다.
+    const half =
+        !regular &&
+        s.offers.length > 0 &&
+        s.outcomes.every((r) => !r.win || trusted(r)) &&
+        s.outcomes.some((r) => !r.win && !r.wait && colleges[r.id].bar > Math.max(...s.offers.map((id) => colleges[id].bar)) + 4)
+    const line = half
+      ? K.fresh(item, 'total', 'total.half', [
+          '“붙은 건 좋은데.” {아이}이/가 떨어진 학교 이름을 한 번 더 보고 창을 닫았다. 안정으로 넣은 데만 붙었다. 떨어지는 것보다야 훨씬 낫지만 나도 좀 아쉽다.',
+          '안정으로 넣은 데가 붙었다. {짝}은/는 할머니한테 전화부터 했고, {아이}은/는 “거기 갈 줄은 몰랐는데” 하면서 학교 홈페이지를 들여다봤다.',
+        ])
+      : offers
       ? offers > 1
-        ? '“그래서 나 이제 대학생이야?” “한 군데만 고르면.” “음, 어디로 갈까.” 어제까지 밥도 못 먹던 애가 치킨 고르듯 말한다.'
+        ? '“그래서 나 이제 대학생이야?” {아이}이/가 물었다. 한 군데만 고르면 된다고 했다. 어제까지 밥도 못 먹던 애가 신이 나서 떠든다.'
         : '“그래서 나 이제 대학생이야?” {아이}이/가 그 말을 몇 번이나 했다. {짝}은/는 벌써 여기저기 전화를 돌리고 있다.'
       : waits
         ? K.fresh(item, 'total', 'total.wait', [
-            '“합격은 아닌데 끝난 것도 아니래.” 할머니한테 그렇게 말씀드렸는데 잘 못 알아들으셨다.',
-            '“반은 붙은 걸로 치자.” {짝}이/가 말했다. {아이}이/가 그런 게 어딨냐고 하면서도 아니라고는 안 했다.',
-            '“또 전화 기다리는 거야?” {아이}이/가 휴대폰 충전기를 식탁으로 옮겨 놓았다. 이제는 말 안 해도 다 안다.',
+            '할머니한테 예비가 뭔지 설명해 드렸다. 그럼 붙은 거냐고 자꾸 물으셔서 아직 모른다고만 했다.',
+            '{짝}이/가 반은 붙은 거나 마찬가지라고 했다. {아이}은/는 대답이 없다. 나도 괜히 기대했다가 실망할까 봐 말을 아꼈다.',
+            '또 전화를 기다려야 한다. {아이}이/가 휴대폰 충전기를 식탁으로 옮겨 놓았다.',
           ])
         : !applied
           ? regular
-            ? '낸 곳이 없으니 기다릴 것도 없다. 홀가분할 줄 알았는데 마음이 허전했다.'
-            : '낸 곳이 없으니 떨어질 일도 없다. {아이}은/는 벌써 정시로 갈 데를 찾아보고 있었다.'
+            ? '정시 원서를 한 장도 안 내서 볼 결과가 없다. 홀가분할 줄 알았는데 마음이 허전했다.'
+            : '수시 원서를 한 장도 안 내서 볼 결과가 없다. {아이}은/는 벌써 정시로 갈 데를 찾아보고 있었다.'
           : regular
             ? K.fresh(item, 'total', 'total.regular', [
                 '“나 오늘은 아무 얘기도 안 할래.” 그러라고 하고 좋아하는 걸로 저녁만 차려 줬다.',
                 '“오늘까지만 속상해할래.” 그렇게 말해 주니 고맙기도 하고 더 안쓰럽기도 했다.',
               ])
             : K.fresh(item, 'total', 'total.early', [
-                '“정시 있잖아.” {아이}이/가 먼저 말했다. 내가 하려고 아껴 둔 말이었다.',
+                '“정시 있잖아.” {아이}이/가 먼저 말했다. 위로는 내가 해 줘야 하는데 애가 나를 달랜다.',
                 '“이제 정시네.” {아이}이/가 달력을 1월로 넘겼다. {아이}보다 내가 더 기운이 빠진 것 같다.',
               ])
     show(
@@ -5899,7 +6533,10 @@ function decisionsView(item) {
       s.outcomes
         .map((r) => {
           const state = stateOf(r.id),
-            why = closed(r)
+            line = lineOf(r),
+            // 논술과 실기는 붙고 떨어진 것이 내신과 반대로 보일 때만 적는다.
+            odd = !line.hands || (r.win ? line.before < 0 : line.before >= 0),
+            why = closed(r) || (odd && line.why) || line.shift || causeSay[causeOf(r)]
           const number = Math.max(1, Math.ceil((r.cut - r.score) * 5))
           return (
             '<div class="ad-row ' +
@@ -5936,7 +6573,8 @@ function decisionsView(item) {
             ? '붙은 사람이 다른 학교로 가면 예비 번호가 줄어요(추가 합격). ' + from + ' 연락이 와요.'
             : regular
               ? ''
-              : '1월에 수능 점수로 내는 원서가 세 장 더 있어요(정시).'
+              : (applied && tideNews(s) > 0 ? '올해는 지원자가 많아서 합격선이 작년보다 많이 올랐어요. ' : '') +
+                '1월에 수능 점수로 내는 원서가 세 장 더 있어요(정시).'
     write(
       K.head(
         regular ? '2월, 정시' : '12월, 수시',
@@ -6074,9 +6712,9 @@ function waitView(item) {
     const take = (id) => {
       s.registered = id
       const [fx, then] = one
-        ? ['신뢰+2 스트레스-3', '등록 버튼은 {아이}이/가 눌렀다. “이게 끝이야?” 몇 년을 고생했는데 누르니까 금방이라 좀 허무했다.']
+        ? ['신뢰+2 스트레스-3', '등록 버튼은 {아이}이/가 눌렀다. 몇 년을 고생했는데 누르니까 금방 끝나서 조금 허무했다.']
         : id === kid && id === mate
-          ? ['신뢰+3 부부+3', '세 사람 말이 같았다. 외식 메뉴도 이렇게는 안 정해진다.']
+          ? ['신뢰+3 부부+3', '세 사람 말이 같았다. 다들 같은 데를 생각하고 있었다니 마음이 편했다.']
           : id === kid
             ? [
                 '신뢰+5 부부-3',
@@ -6087,7 +6725,7 @@ function waitView(item) {
                   '부부+4 신뢰-5',
                   '“…알았어.” {아이}은/는 등록 버튼을 {짝}한테 누르라고 하고 방으로 들어갔다. 서운한 게 다 보였다.',
                 ]
-              : ['신뢰-2 부부-2', '“왜 거기야?” 둘이 동시에 물었다. 나만 좋아한 곳이었다.']
+              : ['신뢰-2 부부-2', '“왜 거기야?” 둘이 동시에 물었다. 왜 골랐는지 다 말해 줬는데도 둘 다 서운한 얼굴이었다.']
       applyEffects(s, fx)
       Object.assign(
         note(s, T('{대학}으로/로 정했다', { 대학: title(id) }), T(then), 'kitchenNight', true),
@@ -6275,8 +6913,8 @@ function waitView(item) {
         const first = !item.n,
           line = first
             ? K.fresh(item, 'lastDay', 'phone.first', [
-                '마지막 날은 합격 소식이 홈페이지에 안 뜨고 여섯 시까지 전화로만 온다. 휴대폰을 식탁 한가운데 놓고 앉았다. {짝}은/는 뭐라도 해야겠는지 그 밑에 행주까지 깔았다.',
-                '오늘도 합격 소식은 여섯 시까지 전화로만 온다. {짝}이/가 이번에도 휴대폰 밑에 행주를 깔았다. 안 깔면 안 될 것 같다고 한다.',
+                '마지막 날은 합격 소식이 홈페이지에 안 뜨고 여섯 시까지 전화로만 온다. 휴대폰을 식탁 한가운데 놓고 셋이 앉았다. 아침부터 다들 아무것도 손에 안 잡혔다.',
+                '오늘도 합격 소식은 여섯 시까지 전화로만 온다. 한 번 해 봐서 좀 나을 줄 알았는데 똑같이 떨린다.',
               ])
             : say('clock')
         show(
@@ -6343,7 +6981,7 @@ function waitView(item) {
         show(
           { place: at(now.at), who: 'family', face: 'startled', tone: 'upset' },
           T('{짝}'),
-          T('“왜 안 받았어!” “당신이 받는 줄 알았지!” 셋이 서로 얼굴만 보다가 전화가 끊겼다.'),
+          T('“왜 안 받았어!” 서로 받는 줄 알고 보고만 있다가 전화가 끊겼다. 가슴이 철렁했다.'),
           '',
           K.stay(item),
         )
@@ -6357,7 +6995,7 @@ function waitView(item) {
         show(
           { place: at(now.at), who: 'family', face: 'uneasy', tone: 'listen' },
           '전화기',
-          '‘통화 중이어서 연결할 수 없습니다.’ 이 말을 이렇게 미워해 본 건 처음이다.',
+          '‘통화 중이어서 연결할 수 없습니다.’ 손이 떨려서 다시 누르기도 힘들었다.',
           '',
           K.stay(item),
         )
@@ -6548,7 +7186,7 @@ function waitView(item) {
       T('{이름}'),
       T(
         got
-          ? '여섯 시가 지났다. {짝}이/가 휴대폰 밑에서 행주를 뺐다. {아이}이/가 “이제 화장실 가도 돼?” 했다.'
+          ? '여섯 시가 지났다. 이제 전화가 올까 봐 화장실도 못 가는 일은 없다. {아이}이/가 배고프다고 했다.'
           : quiet
             ? K.fresh(item, 'none', 'phone.none', L.phone.none)
             : '여섯 시가 지났다. {아이}이/가 “잘한 거 맞지?” 하고 물었다. 그렇다고 했다.',
@@ -6602,7 +7240,11 @@ function winterStageView(item) {
     id = s.regular.find((i) => regularType(colleges[i]) === '단계형'),
     first = s.winterFreeze?.[id]
   if (!first) return done()
-  const c = colleges[id]
+  const c = colleges[id],
+    // 이 대학이 과목을 섞는 대로 셈한 백분위다. 발표 때 보는 숫자와 같은 자다.
+    mine = pctText(scoreAsPct(c, first.test)),
+    called = pctText(scoreAsPct(c, first.threshold)),
+    stageLine = field('우리 수능', mine) + field('면접에 불린 아이들', called.replace(' 이상', '') + '부터')
   if (!item.open) {
     show(
       { place: 'chat', who: 'me', face: 'uneasy', tone: 'listen', alarm: 'chat' },
@@ -6616,7 +7258,7 @@ function winterStageView(item) {
     )
     return write(
       K.head('1월, 1단계 발표', c.title) +
-        K.small('여기는 수능 점수로 먼저 추리고, 남은 사람만 면접을 봐요.') +
+        K.small('여기는 수능 성적으로 먼저 추리고, 남은 사람만 면접을 봐요.') +
         K.foot(
           btn(
             '문자를 연다',
@@ -6635,15 +7277,15 @@ function winterStageView(item) {
       { place: 'chat', who: 'me', face: 'quiet', tone: 'listen' },
       T('{이름}'),
       T(
-        '‘아쉽지만 이번 면접 대상에 들지 못했습니다.’ {아이}이/가 문자를 두 번 읽고 말했다. “아쉽대. 나도 아쉬워.”',
+        '‘아쉽지만 이번 면접 대상에 들지 못했습니다.’ {아이}이/가 문자를 두 번 읽고 휴대폰을 내려놨다.',
       ),
       '',
       K.stay(item),
     )
     return write(
       K.head('1월, 1단계 발표', '명단에 이름이 없었다') +
-        field('우리 수능 점수', first.test + '점') +
-        field('면접을 볼 수 있는 점수', first.threshold + '점') +
+        stageLine +
+        (called === mine ? K.small('백분위는 같아 보여도 소수점 아래에서 조금 모자랐어요.') : '') +
         noteBox('다른 대학에 낸 원서는 그대로예요. 발표는 2월에 나와요.', 'tip') +
         K.foot(btn('2월 발표를 기다린다', () => done(), 'gold primary wide')),
     )
@@ -6681,7 +7323,7 @@ function winterStageView(item) {
     ],
     [
       '“제가 다 하고 아무한테도 말하지 않겠습니다.”',
-      '“다음에도 그렇게 할 건가요?” 대답은 했는데, 집에 오는 버스에서 더 좋은 대답이 자꾸 생각났다고 한다.',
+      '“다음에도 그렇게 할 건가요?” 대답은 했는데, 집에 오는 버스에서야 더 좋은 대답이 자꾸 떠올랐다.',
       71,
     ],
   ]
@@ -6692,9 +7334,7 @@ function winterStageView(item) {
     K.head(c.title + ' 면접', second ? '두 번째 질문' : '첫 번째 질문') +
       (second
         ? K.bubble('child', first3[q], 'focus')
-        : field('우리 수능 점수', first.test + '점') +
-          field('면접을 볼 수 있는 점수', first.threshold + '점') +
-          K.small('면접은 100점 가운데 5점이에요. 적어 보여도 점수가 비슷하면 여기서 갈려요.')) +
+        : stageLine + K.small('면접은 전체 점수의 5%예요. 적어 보여도 성적이 비슷하면 여기서 갈려요.')) +
       K.small('이 질문은 게임에서 지어낸 거예요.'),
   )
   K.turn(
@@ -6749,7 +7389,7 @@ function additionalView(item) {
       T(
         held
           ? '“한 군데 더 내 볼 수는 있대. 대신 {대학} 등록을 먼저 취소해야 된대.” {짝}이/가 말했다. “그걸 왜 취소해.” {아이}이/가 말했다.'
-          : '“자리가 남은 학교는 원서를 며칠 더 받는대.” {짝}이/가 휴대폰을 내밀었다. 며칠째 밤마다 이걸 찾아봤다고 한다.',
+          : '“자리가 남은 학교는 원서를 며칠 더 받는대.” {짝}이/가 휴대폰을 내밀었다. 며칠째 밤마다 안 자고 뭘 보나 했더니 이거였다.',
         { 대학: name },
       ),
     )
@@ -6764,7 +7404,7 @@ function additionalView(item) {
         )
         s.registered = null
       }
-      K.go(item, null, { deadline: true })
+      K.go(item, null, { deadline: true, gave: name })
     }
     write(
       K.head(
@@ -6818,7 +7458,7 @@ function additionalView(item) {
       { place: 'living', who: 'family', face: 'focus', tone: 'listen' },
       T('{이름}'),
       T(
-        '“{몇} 명 뽑는데 벌써 사백 명이 봤대.” {아이}이/가 조회 수를 가리켰다. 그 사백 명 중에 셋이 우리다.',
+        '“{몇} 명 뽑는데 벌써 사백 명이 봤대.” {아이}이/가 조회 수를 가리켰다. 이렇게 많이 볼 줄은 몰랐다.',
         {
           몇: free(left[0]),
         },
@@ -6829,7 +7469,7 @@ function additionalView(item) {
     K.music('tense')
     write(
       K.head(K.span(d.extra), '자리가 남은 세 곳') +
-        K.small('한 곳에만 내기로 했어요. 원서값은 4만 원이에요. 합격 점수는 정시 때와 달라요.') +
+        K.small('한 곳에만 내기로 했어요. 원서값은 4만 원이에요. 합격선은 정시 때와 달라요.') +
         stack(
           left
             .map((id) => {
@@ -6889,14 +7529,27 @@ function additionalView(item) {
   }
   function after() {
     const win = item.result === 'win',
-      a = s.outcomes[0]
+      a = s.outcomes[0],
+      // 떨어졌으면 얼마나 모자랐는지와, 등록을 취소한 대학은 이제 못 간다는 것까지 적는다.
+      line = win ? null : lineCard(s, a, true),
+      gap = line
+        ? '올해 합격선은 ' +
+          line.now +
+          (line.now === line.ours ? '이고 우리도 ' : '인데 우리는 ') +
+          line.ours.replace('백분위 ', '') +
+          particle(line.ours, '이었어요/였어요') +
+          '.' +
+          (line.now === line.ours && line.why ? ' ' + line.why + '.' : '') +
+          (item.gave ? ' 등록을 취소한 ' + item.gave + '에도 다시 등록할 수 없어요.' : '')
+        : ''
     show(
       K.mood(item, { place: 'living', who: 'family', face: win ? 'cheer' : 'quiet', tone: win ? 'tears' : 'listen' }),
       T('{이름}'),
       T(
         win
           ? '“됐다. {나}, 됐어.” 이번에는 소리 지를 힘도 없었다. 다리가 풀려서 셋 다 그 자리에 주저앉았다.'
-          : '“…응. 알겠어.” {아이}이/가 창을 닫았다. “그래도 할 수 있는 건 다 해 봤다, 그치?”',
+          : '{대학}에 떨어졌다. 추가 모집이 마지막이었으니 올해 갈 수 있는 4년제 대학은 이제 없다. “그래도 할 수 있는 건 다 해 봤다, 그치?” {아이}이/가 창을 닫았다.',
+        { 대학: colleges[a.id].school },
       ),
       '',
       K.stay(item),
@@ -6907,12 +7560,12 @@ function additionalView(item) {
           {
             say: '“벽에 붙은 계획표부터 떼자.”',
             fx: '신뢰+3 스트레스-4 체력-3',
-            then: '셋이 달라붙어 계획표를 다 뗐더니 그 자리만 벽지가 하얗다. “도배해 줄 거지?” {아이}이/가 그러길래 뭐든 해 준다고 했다.',
+            then: '셋이 달라붙어 계획표를 다 떼고 나니 방이 훤해졌다. 벽지가 누렇게 떴길래 봄에 도배를 새로 해 주기로 했다.',
           },
           {
             say: '“이제 대학생이네.”',
             fx: '열정+4 피로+2',
-            then: '“아직 아니야. 3월부터야.” 그러면서 프로필 사진을 바꿨다. 3분 뒤에 또 바꿨다.',
+            then: '3월에 입학해야 대학생이라면서도 {아이}은/는 벌써 프로필 사진부터 바꿨다. 저렇게 들뜬 걸 보니 나도 좋다.',
           },
           {
             say: '“등록금부터 넣자.”',
@@ -6924,7 +7577,7 @@ function additionalView(item) {
           {
             say: '“끝까지 해 봤잖아.”',
             fx: '신뢰+4 체력-3',
-            then: '“끝까지 하니까 배고프다.” 새벽 1시에 떡국을 끓였다. 설이 지났는데 떡이 한 봉지 남아 있었다.',
+            then: '배고프다고 해서 새벽 1시에 떡국을 끓였다. 다들 며칠 만에 밥다운 밥을 먹었다.',
           },
           {
             say: '“내일 얘기하자.”',
@@ -6934,12 +7587,13 @@ function additionalView(item) {
           {
             say: '“이제 뭐 하고 싶어?”',
             fx: '자율+3 스트레스+3',
-            then: '“자는 거.” 그다음을 물어본 건데, 듣고 보니 그게 먼저였다.',
+            then: '실컷 자고 싶다고 한다. 나는 그다음을 물어본 건데, 더 묻지 않고 오늘은 재웠다.',
           },
         ]
     write(
       K.head('2월 마지막 주', '마지막 한 장') +
         K.answerWindow(colleges[a.id], item.result) +
+        (gap ? K.small(gap) : '') +
         K.words(item, 'extra', options, () => btn('마지막 가족회의를 연다', leave, 'gold primary wide')),
     )
   }
@@ -6954,6 +7608,7 @@ function endChoice() {
     ready = c && s.credits >= 192 && !eligibility(s, c),
     item = s.queue[0]
   if (item?.roads) return look()
+  if (on(s, 'hired')) return firstDay()
   // 전문대는 2월 말까지 원서를 받는다. 여기도 고등학교는 졸업해야 간다.
   // 수시에 하나라도 붙은 아이는 등록하지 않아도 그해 정시와 추가 원서를 낼 수 없다. 전문대도 같다.
   // 9월에 노란 봉투로 붙은 집은 그 학교 하나만 남고, 떨어진 집은 거기만 빼고 다시 고른다.
@@ -7124,6 +7779,47 @@ function endChoice() {
     Object.assign(item, { roads: list, opened: [], target })
     render()
   }
+  // 고3 때 회사에 뽑힌 아이의 마지막 밤. 수능도 원서도 없었으니 대학 얘기 대신 첫 출근 준비를 한다.
+  function firstDay() {
+    show(
+      K.mood(item, { place: 'kitchenNight', who: 'me', face: 'home', tone: 'smile' }),
+      T('{이름}'),
+      T('고3 9월부터 실습으로 다니던 회사와 졸업하고 나서 정직원 계약서를 새로 썼다. 내일이 정직원으로 처음 나가는 날이다. {아이}은/는 늘 가던 데라 똑같다고 하면서도 알람을 세 개나 맞춰 놨다.'),
+      '',
+      K.stay(item),
+    )
+    K.music('winter')
+    write(
+      K.head('2월의 마지막 밤', '정직원으로 처음 출근하기 전날') +
+        K.visit() +
+        '<div class="ad-letter"><small>근로 계약서</small><b>' +
+        T('{이름} 사원') +
+        '</b><span>3월 2일부터 정직원으로 일해요.<br>월급은 230만 원쯤이에요.</span><em>정직원</em></div>' +
+        K.small('3년 넘게 일하면 수능을 안 보고 들어가는 대학 전형이 있어요. 대학은 그때 가도 돼요. 우리 가족의 이야기는 오늘 밤에 끝나요.') +
+        K.words(
+          item,
+          'firstday',
+          [
+            {
+              say: '“힘들면 언제든지 말해”',
+              fx: '신뢰+4 스트레스-3',
+              then: '{아이}은/는 알았다고 하더니 “진짜 말한다?” 하고 한 번 더 물었다. 실습 첫 주에 날마다 늦게 끝나고도 “그냥 했어”라고만 하던 애라서, 그 말을 들으니 마음이 좀 놓였다.',
+            },
+            {
+              say: '“월급은 네가 알아서 써”',
+              fx: '스스로+4 의욕+3',
+              then: '{아이}이/가 벌써 적어 둔 게 있다면서 수첩을 보여 줬다. 적금, 점심값, 버스비가 있고 맨 밑에 대학 등록금이라고 적혀 있다. 나중에 대학에 가 볼 생각이 있는 줄은 몰랐다.',
+            },
+            {
+              say: '“첫날인데 도시락 싸 줄까?”',
+              fx: '신뢰+3 체력-2',
+              then: '회사 식당 밥이 맛있어서 괜찮다고 한다. 그래도 과일을 깎아서 통에 담아 놨더니, {아이}이/가 그걸 가방 맨 위에 넣었다. 학교 다닐 때는 싸 줘도 놓고 가던 애다.',
+            },
+          ],
+          () => btn('아침에 깨워 주기로 하고 불을 끈다', () => leave(-1), 'gold primary wide'),
+        ),
+    )
+  }
   function toNear() {
     item.junior = true
     K.hear('page')
@@ -7231,6 +7927,8 @@ function endChoice() {
         cut: r.cut,
         score: r.score,
         why1: /1단계/.test(r.result),
+        rush: r.rush,
+        short: /학점/.test(r.result),
       })
     }
     const sent = (regular) => (regular ? s.regular : s.picks)
@@ -7255,6 +7953,13 @@ function endChoice() {
       if (v && v.cut > c.cut + 1) add('taken', v.id, true)
     }
     return list.slice(0, 3)
+  }
+  // 올해 합격선과 우리를 나란히 적고, 숫자만 봐서는 반대로 보이는 곳에는 까닭을 붙인다.
+  function roadLine(r) {
+    const { c, hands, last, now, ours, why } = lineCard(s, r, r.regular),
+      was = (word) => word + particle(word, '이었어요/였어요')
+    if (hands) return `작년 합격자 내신은 ${last}, 우리는 ${was(ours)}. ${c.kind === '논술' ? '논술 시험을' : '실기를'} 보통만큼 봤다고 치고 셈했어요.`
+    return `올해 합격선은 ${r.regular ? '' : '내신 '}${now}, 우리${now === ours ? '도' : '는'} ${was(ours.replace('백분위 ', ''))}.` + (why ? ' ' + why + '.' : '')
   }
   // 열어 볼지 말지는 부모 마음이다. 안 열어도 이야기는 그대로 간다.
   function look() {
@@ -7306,7 +8011,9 @@ function endChoice() {
                       ? '면접 명단에 못 들었을 거예요.'
                       : r.state === 'fail' && !r.regular && s.sat && !gate(colleges[r.id], s.sat)
                         ? '수능 최저를 못 맞췄어요.'
-                        : '올해 합격 점수는 ' + r.cut + '점, 우리 점수는 ' + r.score + '점이었어요.'
+                        : r.short
+                          ? '졸업에 필요한 학점이 모자랐어요.'
+                          : roadLine(r)
               const top = '<span class="ad-top"><b>' + colleges[r.id].title + '</b>'
               const why = '<span class="ad-why">' + T(L.why[r.why], names(r)) + '</span>'
               if (open)

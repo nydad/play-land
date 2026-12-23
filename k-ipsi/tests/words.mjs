@@ -153,6 +153,9 @@ function readDone(where, s, text) {
 // 1. 이야기와 위기. 실제 함수로 펼치고, 선택지를 하나씩 다 골라 본다.
 const book = e.storyBook()
 const unmet = []
+// 큰일의 이야기는 속사정에 따라 글이 갈린다. 그 이야기가 어느 큰일의 것인지, 큰일이 끝난 뒤에 오는 것인지 안다.
+const affairIn = new Map()
+for (const [id, a] of Object.entries(e.affairs)) for (const story of [a.open, a.good, a.bad, a.away, ...a.beats.map((b) => b.id)]) if (story) affairIn.set(story, id)
 function turnsOf(story) {
   if (story.at) return [story.at].flat().map(e.turnOf)
   if (story.from) {
@@ -170,6 +173,9 @@ for (const story of book.all.values()) {
   homes.forEach((_, h) => {
     const s = stateFor(shots[h], turns[h % turns.length], test)
     if (!s.forced) met = true
+    const big = affairIn.get(story.id),
+      kinds = Object.keys(e.affairs[big]?.truths || {})
+    if (kinds.length) s.truths = { ...s.truths, [big]: kinds[h % kinds.length] }
     const where = (part) => `${story.id} ${part}`
     // 이름표 뒤 조사는 이름을 넣기 전 글에서만 보인다.
     for (const [part, text] of [
@@ -177,8 +183,10 @@ for (const story of book.all.values()) {
       ['글', story.text],
       ...story.pick.flatMap((p, i) => [
         [`선택 ${i + 1}`, p.say],
-        [`선택 ${i + 1} 결과`, p.then],
+        ...(p.then != null || !p.by ? [[`선택 ${i + 1} 결과`, p.then]] : []),
         ...(p.risk ? [[`선택 ${i + 1} 탈`, p.risk.then]] : []),
+        ...Object.entries(p.by || {}).flatMap(([k, b]) => (k === s.truths?.[big] ? [[`선택 ${i + 1} 결과(${k})`, b.then], [`선택 ${i + 1} 탈(${k})`, b.risk?.then]].filter((x) => x[1] != null) : [])),
+        ...(p.clue ? [[`선택 ${i + 1} 알게 된 것`, typeof p.clue === 'object' ? p.clue[s.truths?.[big]] : p.clue]] : []),
       ]),
     ])
       read(where(part), s, text)
@@ -198,7 +206,7 @@ for (const story of book.all.values()) {
       try {
         const r = e.choose(z, item, p.i)
         if (!r) return faults.add(`${story.id} 선택 ${p.i + 1}: 고를 수 있다더니 받아 주지 않는다`, s.name)
-        for (const t of [r.say, r.then, r.learned?.text, ...r.board]) if (t) readDone(where(`선택 ${p.i + 1} 뒤`), s, t)
+        for (const t of [r.say, r.then, r.clue?.text, r.learned?.text, ...r.board]) if (t) readDone(where(`선택 ${p.i + 1} 뒤`), s, t)
       } catch (error) {
         faults.add(`${story.id} 선택 ${p.i + 1}: 고르는 중 오류 ${error.message}`, s.name)
       }
@@ -235,26 +243,27 @@ for (const n of optional('nudges') || [])
 for (const [mark, pair] of Object.entries(e.learnedLines)) for (const line of pair) each(`learnedLines.${mark}`, '{아이}은/는 ' + line)
 // 배치표의 칸 이름은 줄을 내보낼 때 들어간다.
 for (const [way, sets] of Object.entries(optional('lampLines') || {}))
-  for (const [i, [line]] of sets.entries()) each(`lampLines.${way} ${i + 1}번째`, line, { extra: { 칸: '서울' } })
+  for (const [i, [line]] of sets.entries()) each(`lampLines.${way} ${i + 1}번째`, line, { extra: { 칸: '서울', 선: '2.0등급', 우리: '2.3등급' } })
 // 아이가 거는 약속. 시험과 과목과 점수는 그때 채운다.
 for (const [i, line] of (optional('betLines') || []).entries())
   for (const [과목, 시험] of [['국어', '중간고사'], ['수학', '기말고사'], ['영어', '1학기 기말']]) each(`betLines.${i}`, line, { extra: { 과목, 시험, 점: 72 } })
 // 몇 달 가는 큰일의 글. 그 일이 벌어지는 달의 집에서, 조건이 붙은 줄은 맞는 형편을 찾아 읽는다.
-const bigTurn = (def) => {
-  const { at } = e.storyOf(def.open)
-  if (at) return e.turnOf([at].flat()[0])
-  const z = { ...shots[0][0], flags: { phone: true }, week: 1 }
-  return Array.from({ length: 95 }, (_, i) => 24 + i).find((turn) => safe(() => def.when({ ...z, turn }))) ?? 60
+const bigTurns = (id) => {
+  const list = e.affairTurns(shots[0][0], id)
+  if (!list.length) faults.add(`affairs.${id}: 시작할 수 있는 달이 없다`, '')
+  return list.length ? list : [60]
 }
+// 속사정마다, 그 일이 올 수 있는 여러 달에서 읽는다.
 const eachBig = (where, id, from, text, test, more = {}) =>
   homes.forEach((_, h) => {
-    const affair = (z) => ({ ...z, affair: { id, from: z.turn * 4 - 6, last: z.turn * 4 - 2, heat: more.heat ?? 60, peak: 70, step: 1 }, ...more.state?.(z) })
-    const s = affair(stateFor(shots[h], from + (more.late || 0) + (h % 5), test && ((z) => test(affair(z))), test))
+    const truths = Object.keys(e.affairs[id].truths || {})
+    const affair = (z) => ({ ...z, truths: { ...z.truths, ...(truths.length ? { [id]: truths[h % truths.length] } : {}) }, lastAffair: id, affair: { id, from: z.turn * 4 - 6, last: z.turn * 4 - 2, heat: more.heat ?? 60, peak: 70, step: 1 }, ...more.state?.(z) })
+    const s = affair(stateFor(shots[h], from[(h * 7) % from.length] + (more.late || 0) + (h % 4), test && ((z) => test(affair(z))), test))
     read(where, s, text)
     if (more.done) for (const line of more.done(s)) if (line) readDone(where + ' 화면', s, line)
   })
 for (const [id, def] of Object.entries(e.affairs)) {
-  const from = bigTurn(def),
+  const from = bigTurns(id),
     at = `affairs.${id}`,
     heats = { hot: 80, mid: 45, ease: 15 }
   const plain = [['name', def.name], ['aid', def.aid], ['why', def.why], ['stage', def.stage], ...(def.photo || []).map((t, i) => ['photo.' + i, t]), ...['good', 'bad'].map((how) => ['letter.' + how, def.letter?.[how]])]
@@ -265,6 +274,10 @@ for (const [id, def] of Object.entries(e.affairs)) {
     for (const [i, text] of [def.say?.[phase]].flat().entries()) if (text) eachBig(`${at}.say.${phase}.${i}`, id, from, text, null, { heat, done: i ? null : show })
     for (const [i, text] of [def.season?.[phase] || []].flat().entries()) eachBig(`${at}.season.${phase}.${i}`, id, from, text, null, { heat })
   }
+  // 터지기 전에는 큰일이 아직 없다. 조짐과 물어봤을 때의 대답을 읽는다.
+  const before = { state: (z) => ({ affair: null, omen: { id, from: z.turn * 4 - 3, until: z.turn * 4 + 2, used: [0], asked: 0 } }) }
+  for (const [i, r] of (def.signs || []).entries()) eachBig(`${at}.signs.${i}`, id, from, r.t, r.if, before)
+  for (const [how, text] of [...Object.entries(def.ask || {}).map(([k, t]) => ['ask.' + k, t]), ['hint', def.hint]]) if (text) eachBig(`${at}.${how}`, id, from, text, null, before)
   for (const [i, r] of (def.lines || []).entries()) eachBig(`${at}.lines.${i}`, id, from, r.t, r.if, { heat: heats[r.when || 'mid'] })
   const ended = (how) => ({ late: 5, state: (z) => ({ affair: null, affairEnd: z.turn * 4 - 3, ...(how === 'bad' ? { scar: { id, from: z.turn - 1, until: z.turn + 11 } } : {}) }) })
   for (const how of ['good', 'bad'])
@@ -286,7 +299,7 @@ for (const [id, rows] of Object.entries(e.afterBook)) {
 const falls = [[47, 42], [44, 40], [41, 38], [36, 33], [30, 27], [17, 14]]
 for (const [id, slide] of Object.entries(optional('slides') || {})) {
   for (const [kind, node] of Object.entries(slide))
-    for (const [path, text] of lines({ [kind]: node }, `slides.${id}`)) for (const [앞값, 값] of falls) each(path, text, { extra: { 값, 앞값 } })
+    for (const [path, text] of lines({ [kind]: node }, `slides.${id}`)) for (const [앞값, 값] of falls) each(path, text, { extra: { 값, 앞값, 남은: 7 } })
   for (const kind of ['start', 'held', 'more', 'hold', 'over', 'deep', 'low', 'apart']) {
     if (kind === 'apart' && id !== 'couple') continue
     for (const r of slide[kind] || []) if (typeof r.t === 'function' || r.if) each(`slides.${id}.${kind}`, r.t, { if: r.if })
@@ -304,9 +317,11 @@ for (const [id, slide] of Object.entries(optional('slides') || {})) {
       })
   }
 }
-if (optional('clingWhy')) each('clingWhy', e.clingWhy, { turn: () => 66 })
+for (const text of [optional('clingWhy') || []].flat()) each('clingWhy', text, { turn: () => 66 })
+for (const text of optional('ruleAgain') || []) each('ruleAgain', text, { extra: { 약속: '밤 열한 시에 불 끄고 자기' } })
+for (const text of optional('grewPlain') || []) for (const 과목 of ['국어', '사회']) each('grewPlain', text, { extra: { 과목 } })
 for (const [i, r] of (optional('clingLines') || []).entries()) each(`clingLines.${i}`, r.t, { turn: (h) => 62 + h * 3, if: r.if })
-const done = new Set(['slides', 'affairs', 'afterBook', 'clingLines', 'affairStories', 'betLines', 'feedLines', 'homeLines', 'lampLines', 'crises', 'seasonTalk', 'nudges', 'learnedLines', ...Object.keys(e).filter((name) => /^stories[A-Z]$/.test(name))])
+const done = new Set(['ruleAgain', 'grewPlain', 'clingWhy', 'edgeNotes', 'slides', 'affairs', 'afterBook', 'clingLines', 'affairStories', 'betLines', 'feedLines', 'homeLines', 'lampLines', 'crises', 'seasonTalk', 'nudges', 'learnedLines', ...Object.keys(e).filter((name) => /^stories[A-Z]$/.test(name))])
 function* lines(node, path, seen = new Set()) {
   if (typeof node === 'string') {
     if (/[가-힣]/.test(node)) yield [path, node]

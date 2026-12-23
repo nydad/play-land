@@ -99,6 +99,13 @@ async function begin(w, p) {
   }
   w.wrong('시작 화면에서 게임으로 들어가지 못했다. 보이는 단추: ' + (await listOf(p)))
 }
+// waitForFunction 은 페이지 안에서 eval 을 써서 웹 빌드의 보안 정책에 걸린다. 밖에서 거듭 물어본다.
+async function until(page, ready, limit) {
+  for (const end = Date.now() + limit; Date.now() < end; await page.waitForTimeout(100)) {
+    if (await page.evaluate(ready).catch(() => false)) return true
+  }
+  return false
+}
 // 흐르는 날의 단추가 제 일을 하는지. 안 누르면 서 있고 누르면 넘어가는지, 저절로 넘기기로 바꾸고 멈추면 정말 멈추는지,
 // 수첩과 저녁표를 열었다 닫을 수 있는지 본다.
 // 누르려는 사이에 일이 먼저 찾아왔으면 false 를 돌려주고 다음 기회를 기다린다.
@@ -111,7 +118,7 @@ async function controls(w, p) {
   // 처음에는 눌러야 넘어간다. 글이 있는 주에서는 가만히 두면 그대로 서 있고, 글이나 그림이나 단추를 누르면 다음으로 간다.
   if (!w.skipped) {
     w.at('눌러서 넘기기')
-    await page.waitForFunction(() => view !== 'flow' || flow.gate, null, { timeout: 15000 }).catch(() => {})
+    await until(page, () => view !== 'flow' || !!flow.gate, 15000)
     const from = await stand(page)
     if (from.view !== 'flow') return false
     if (!from.gate) return w.wrong('글이 있는 주에서 멈춰 서지 않는다') || true
@@ -269,10 +276,7 @@ async function live(w, p, until, share, stops) {
 // 이어하기를 누르면 화면이 덮였다가 걷히는 사이에 집이 열린다. 여섯 초가 지나도 안 열리면 단추가 듣지 않는 것이다.
 async function enter(page, button) {
   await button.click()
-  return page.waitForFunction(() => !!s, null, { timeout: 6000 }).then(
-    () => true,
-    () => false,
-  )
+  return until(page, () => !!s, 6000)
 }
 // 창을 닫았다가 다시 연다. 저장된 자리에서 그대로 이어져야 한다.
 async function reopen(w) {

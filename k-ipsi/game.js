@@ -90,7 +90,10 @@ function resetView(type = 'game', top = true) {
   if ($('pop').open) $('pop').close()
   $('paper').className = ''
   $('book').dataset.view = type
-  $('book').classList.remove('fl-all')
+  $('book').classList.remove('fl-all', 'thin', ...trims)
+  $('caption').style.maxHeight = ''
+  setStep('')
+  downButton.hidden = true
   flow.grip = false
   delete $('book').dataset.mood
   $('auto-spot').innerHTML = ''
@@ -116,6 +119,8 @@ function fitZoom() {
   root.style.setProperty('--zoom', zoom)
   root.classList.toggle('low', innerWidth >= 1100 && innerHeight / zoom <= 900)
 }
+// 휴대폰에서 자리가 모자랄 때 하나씩 접는 차례: 가족 줄, 글 사이, 그림. 그래도 모자라면 이미 읽은 글을 밀어 보는 칸으로 만든다.
+const trims = ['bare', 'tight', 'gone']
 // 글과 단추가 한 화면에 들어오도록, 모자란 만큼 무대 높이를 줄인다.
 function fitStage() {
   const left = $('left'),
@@ -130,11 +135,13 @@ function fitStage() {
     // 흐르는 화면에서는 글과 버튼이 나란히 놓인다. 그림 아래에서 가장 낮은 끝을 찾는다.
     // 이야기의 보기는 떠오르는 동안 제자리보다 낮게 재지므로 하나씩 재지 않는다.
     floors = [...left.children, ...($('book').dataset.view === 'flow' ? $('under').children : [])]
-      .filter((n) => n !== frame && n.offsetHeight)
+      // 자동으로 볼 때는 보기를 감추지 않는다. 읽는 동안만 화면 밖에 두고 그림을 크게 둔다.
+      .filter((n) => n !== frame && n.offsetHeight && !(n.id === 'under' && flow.step === 'read' && autoOn()))
       .map((n) => n.getBoundingClientRect().bottom),
     below = floors.length ? (Math.max(...floors) - frame.getBoundingClientRect().bottom) / ratio : 0,
     top = $('shell').offsetTop,
     reading = phone && $('book').dataset.view === 'story',
+    picking = reading && flow.step === 'pick',
     fold = tall && $('paper').querySelector('.fp'),
     // 자동 플레이를 켜면 화면 맨 아래 한 줄은 없는 자리다.
     height = (innerHeight - autoRoom()) / big,
@@ -142,32 +149,102 @@ function fitStage() {
     two = $('caption').querySelector('.fl-two'),
     pulled = two?.lift || 0
   // 휴대폰에서는 접힌 가족 줄이 화면 맨 아래를 덮는다. 그만큼은 없는 자리로 친다.
-  if (fold && fold.dataset.open !== 'true') barSize = fold.parentElement.offsetHeight
-  const room = height - top - below - pulled - (fold ? barSize : 0) - (reading ? 14 : phone ? 24 : 20),
+  const folded = fold?.offsetParent && getComputedStyle(fold.parentElement).position === 'sticky'
+  if (folded && fold.dataset.open !== 'true') barSize = fold.parentElement.offsetHeight
+  const room = height - top - below - pulled - (folded ? barSize : 0) - (reading ? 14 : phone ? 24 : 20),
     // 이야기가 길면 맨 윗줄을 화면 위로 넘겨 자리를 번다. 손으로 끌어 내리면 다시 보인다.
-    over = reading && room < full - top + 6 ? top - 6 : 0,
-    // 흐르는 화면은 네 버튼이 먼저다. 아주 작은 휴대폰에서는 그림이 더 줄어든다.
-    // 보기가 어차피 화면 아래로 넘치는 긴 이야기에서는 그림을 줄여도 얻는 것이 없다. 얼굴이 보일 만큼 남긴다.
-    small = fold && !reading ? 84 : reading && !two && room + over < 82 ? 168 : two || over || fold ? 112 : 150,
-    least = phone ? small : height < 700 ? 150 : height > 800 ? 210 : 172,
-    stage = Math.round(Math.max(least, Math.min(full, room + over)))
+    over = reading && room < full - top + 6 ? top - 6 : 0
+  // 그림이 웬만큼 큰 채로 보기까지 다 들어오면 한 화면에 두고, 아니면 읽는 걸음과 고르는 걸음으로 나눈다.
+  if (flow.step === null) {
+    setStep(reading && room + over < full * 0.8 ? 'read' : '')
+    if (flow.step) return fitStage()
+  }
+  const book = $('book').classList,
+    gone = book.contains('gone'),
+    spare = room + over,
+    // 읽는 걸음에서는 가족 줄만, 고른 뒤의 결과에서는 글 사이까지, 고르는 걸음에서는 그림까지 접는다.
+    told = reading && !!$('under').querySelector('.fl-next'),
+    trim = trims.slice(0, picking ? 3 : told ? 2 : flow.step ? 1 : 0).find((name) => !book.contains(name))
+  if (reading && trim && spare < (picking ? 76 : 112)) {
+    book.add(trim)
+    return fitStage()
+  }
+  if (gone && spare < -1) $('caption').style.maxHeight = Math.max(110, $('caption').offsetHeight + spare) + 'px'
+  // 흐르는 화면은 네 버튼이 먼저다. 아주 작은 휴대폰에서는 그림이 더 줄어든다.
+  // 보기가 어차피 화면 아래로 넘치는 긴 이야기에서는 그림을 줄여도 얻는 것이 없다. 얼굴이 보일 만큼 남긴다.
+  const small = gone ? 0 : picking || (told && book.contains('tight')) ? 76 : fold && !reading ? 84 : reading && !two && room + over < 82 ? 168 : two || over || fold ? 112 : 150,
+    least = phone ? small : book.contains('tight') ? 102 : height < 700 ? 150 : height > 800 ? 210 : 172,
+    // 얼굴도 안 보일 만큼 얇으면 아예 뺀다.
+    high = Math.round(Math.max(least, Math.min(full, spare))),
+    // 놀이 설명처럼 종이가 그림 밑에 오는 휴대폰 화면. 그림을 조금 줄여서 종이 끝까지 다 들어올 때에만 줄인다.
+    sheet = phone && $('book').dataset.view === 'game' && $('paper').offsetHeight
+      ? Math.floor(height - top - ($('shell').getBoundingClientRect().bottom - frame.getBoundingClientRect().bottom) - 2)
+      : 0,
+    stage = gone && high < 44 ? 0 : sheet >= 104 ? Math.min(high, sheet) : high
+  // 낮은 노트북에서 그림을 다 줄이고도 모자라면 보기의 말과 효과를 한 줄에 놓는다. 결과 화면에서는 그림을 조금 더 줄여 막대 끝줄이 ‘확인’ 밑에 가리지 않게 한다.
+  if (!phone && room < least && !book.contains('tight') && $('under').querySelector('.fl-read, .fl-next')) {
+    book.add('tight')
+    return fitStage()
+  }
   // 줄어들 때는 바로 줄인다. 서서히 줄면 그동안 화면이 넘쳐 스크롤 막대가 번쩍인다.
   // 맨 윗줄을 넘겨야 할 때도 바로 바꾼다. 서서히 커지는 동안에는 넘길 길이가 모자라 ‘계속’이 가려진 채로 남는다.
-  frame.style.transition = over || stage < frame.offsetHeight ? 'none' : ''
+  // 다 읽고 누른 때만은 그림이 줄어드는 것이 보여야 무엇이 올라왔는지 안다.
+  const slide = picking && performance.now() < flow.slideTill
+  frame.style.transition = !slide && (over || stage < frame.offsetHeight) ? 'none' : ''
+  book.toggle('thin', picking && stage < 140)
   frame.style.setProperty('--stage', stage + 'px')
+  frame.style.setProperty('--sheet', sheet >= 104 ? sheet + 'px' : 'none')
   // 그림을 다 키우고도 자리가 남으면 접힌 가족 줄을 화면 맨 아래로 내린다.
   if (fold)
     $('paper').style.setProperty('--rest', Math.max(0, Math.floor(room - stage) - (reading ? 10 : 3)) + 'px')
   if (over && !headUp) window.scrollTo(0, over)
   headUp = over > 0
+  showDown()
   if (!two || phone) return
   const [text, box] = two.children,
-    lift = Math.round(Math.max(0, Math.min(least - room, box.offsetHeight - text.offsetHeight, stage - 56)))
+    lift = Math.round(Math.max(0, Math.min(least - room, box.offsetHeight - text.offsetHeight, stage - (book.contains('tight') ? 14 : 56))))
   if (Math.abs(lift - pulled) < 2) return
   two.lift = lift
   two.style.setProperty('--lift', lift + 'px')
   two.classList.toggle('up', lift > 0)
 }
+// 휴대폰에서 고를 것이 화면 아래에 있으면 눌러서 내려가는 단추를 띄운다. 옆으로 돌렸을 때도 띄운다. 저절로 내려가면 읽던 글을 놓친다.
+const downButton = document.createElement('button')
+downButton.id = 'down'
+downButton.type = 'button'
+downButton.hidden = true
+$('book').append(downButton)
+const noDown = ['start', 'prologue', 'flow', 'race']
+function rowsBelow() {
+  if ((innerWidth > 810 && innerHeight > 430) || noDown.includes(view) || autoOn() || !s || s.end || miniRun) return []
+  const rows = [...document.querySelectorAll('#under button, #paper button')].filter((n) => n.offsetHeight && !n.closest('.fp') && !n.matches('.text'))
+  // 단추가 화면에 붙어 다니는 화면에서는 늘 보이므로 알릴 것이 없다. 글이 길어 아직 안 보일 때만 알린다.
+  // 아래에서 올라온 판(이사 계약서)은 화면에 붙어 있다. 그 위에 겹쳐 뜨면 계약 단추를 가린다.
+  for (const n of rows)
+    for (let p = n; p && p.id !== 'shell'; p = p.parentElement) {
+      const at = getComputedStyle(p).position
+      if (at === 'fixed' || (at === 'sticky' && p.getBoundingClientRect().top < innerHeight - 20)) return []
+    }
+  return rows
+}
+function showDown() {
+  const rows = rowsBelow(),
+    last = rows.at(-1),
+    low = (n) => n.getBoundingClientRect().bottom > innerHeight + 4
+  downButton.hidden = !last || !low(last)
+  if (downButton.hidden) return
+  const text = rows.length < 2 ? '아래로 ▼' : rows.every(low) ? '고르러 내려가기 ▼' : '아래에 더 있어요 ▼'
+  if (downButton.textContent !== text) downButton.textContent = text
+}
+downButton.addEventListener('click', () => {
+  const rows = rowsBelow(),
+    last = rows.at(-1)
+  if (!last) return
+  const first = rows.find((n) => n.parentElement === last.parentElement).getBoundingClientRect(),
+    by = Math.min(last.getBoundingClientRect().bottom - innerHeight + 16, Math.max(120, first.top - 56))
+  sfx('tick')
+  scrollBy({ top: by, behavior: calm() ? 'auto' : 'smooth' })
+})
 function modal(title, body) {
   $('inside').innerHTML =
     '<div class="space"><h2>' + title + '</h2>' + btn('닫기', () => setClose(), 'icon') + '</div>' + body
@@ -279,7 +356,8 @@ function setPace(n) {
 }
 // 창을 새로 그려도 키보드로 고른 자리(at)는 그대로 둔다.
 function menuView(at) {
-  const lent = !!read('kipsi-hand', false),
+  const lent = !!handed(),
+    flows = passes(),
     now = turnNow()
   // 자동 플레이가 대신 눌러 주는 동안에는 ‘눌러서’를 고를 일이 없다.
   const speeds = turnNames.map((name, n) =>
@@ -290,19 +368,35 @@ function menuView(at) {
         )
       : '',
   )
-  const hand = btn(
-    `<span><b>${tell(s, '작은 일은 {짝}에게 맡기기')}</b><small>${tell(
-      s,
-      on(s, 'separate')
-        ? '지금은 따로 지내서 맡길 수 없어요. 켜 두면 다시 같이 살 때부터 맡겨요.'
-        : '준비물이나 반찬 같은 일은 {짝}이/가 정하고, 큰일은 나한테 물어봐요. 맡길 때마다 {짝}의 체력이 조금 줄어요.',
-    )}</small></span><i aria-hidden="true"></i>`,
+  const pass = btn(
+    `<span><b>작은 일은 저절로 지나가기</b><small>${
+      flows
+        ? '준비물이나 반찬 같은 일은 멈추지 않고 지나가요. 직접 고르고 싶은 날에는 ‘내가 정하기’를 누르면 돼요.'
+        : '지금은 작은 일도 전부 멈춰서 내가 골라요.'
+    }</small></span><i aria-hidden="true"></i>`,
     () => {
-      put('kipsi-hand', !lent)
+      put(passKey, !flows)
       menuView('.mn-switch')
     },
-    'mn-switch' + (lent ? ' on' : ''),
-  ).replace('>', ` role="switch" aria-checked="${lent}">`)
+    'mn-switch' + (flows ? ' on' : ''),
+  ).replace('>', ` role="switch" aria-checked="${flows}">`)
+  const hand =
+    pass +
+    (flows
+      ? btn(
+          `<span><b>${tell(s, '작은 일은 {짝}에게 맡기기')}</b><small>${tell(
+            s,
+            on(s, 'separate')
+              ? '지금은 따로 지내서 맡길 수 없어요. 켜 두면 다시 같이 살 때부터 맡겨요.'
+              : '되도록 {짝}이/가 알아서 하게 해요. 맡길 때마다 {짝}의 체력이 조금 줄어요.',
+          )}</small></span><i aria-hidden="true"></i>`,
+          () => {
+            put(handKey, !lent)
+            menuView('.mn-hand')
+          },
+          'mn-switch mn-hand' + (lent ? ' on' : ''),
+        ).replace('>', ` role="switch" aria-checked="${lent}">`)
+      : '')
   const self = btn(
     `<span><b>자동 플레이</b><small>${
       autoOn()
@@ -321,7 +415,9 @@ function menuView(at) {
     }${now && !autoOn() ? ' 고른 뒤의 결과는 ‘확인’을 눌러야 넘어가요.' : ''}</p>${hand}${self}<div class="mn-go">${btn('하는 법', help)}${btn('저장해 두기', () => bookmarks())}${btn(
       '첫 화면으로',
       goHome,
-    )}</div><p class="small">지금까지 한 것은 저절로 저장돼요. 첫 화면에서 ‘이어하기’를 누르면 여기로 돌아와요.</p></div>`,
+    )}</div><p class="small">지금까지 한 것은 저절로 저장돼요. 첫 화면에서 ‘이어하기’를 누르면 여기로 돌아와요.${
+      gameVersion ? ' 지금 하는 판은 ' + gameVersion + '이에요.' : ''
+    }</p></div>`,
   )
   if (at) $('inside').querySelector(at)?.focus({ preventScroll: true })
 }
@@ -391,6 +487,7 @@ const viewTable = () => ({
   winterStage: winterStageView,
   school: schoolView,
   placement: placementView,
+  highday: highdayView,
   course: courseView,
   term: termView,
   mock: mockView,
@@ -426,8 +523,9 @@ function render() {
   // 결말 앞에서 대학 통장을 정리하고 첫 등록금을 낸다.
   if (s.end) return fundWaits(s) ? fundView() : endingView()
   const item = current(s)
-  // 맡길 수 있는 작은 일은 어느 길로 왔든 흐르는 화면에서 짝에게 간다. 내가 보겠다고 한 일만 바로 연다.
-  if (!item || (item.kind === 'story' && !item.mine && handed() && canHand(s, item))) return flowView()
+  // 저절로 지나갈 작은 일은 어느 길로 왔든 흐르는 화면으로 간다. 내가 보겠다고 한 일만 바로 연다.
+  // 덜 읽은 줄이 남아 있으면 그 줄부터 읽고 나서 다음 일을 만난다.
+  if (!item || s.unsaid || passNow(item)) return flowView()
   const open = viewTable()[item.kind]
   if (!open) {
     // 모르는 일이 남아 있어도 게임이 멈추지는 않게 한다.
@@ -448,6 +546,7 @@ const bornWith = [
   'week',
   'id',
   'from',
+  'key',
   'crisis',
   'regular',
   'ids',
@@ -569,12 +668,19 @@ try {
 {
   const watch = new ResizeObserver(fitStage)
   for (const id of ['left', 'week', 'caption', 'under', 'paper']) watch.observe($(id))
+  let wide = innerWidth > 810
+  addEventListener('scroll', showDown, { passive: true })
   addEventListener('resize', () => {
+    // 휴대폰을 눕히거나 창 폭이 바뀌면 이야기를 두 걸음으로 나눌지 다시 잰다.
+    if (wide !== innerWidth > 810 && $('under').querySelector('.fl-read')) setStep(null)
+    wide = innerWidth > 810
     fitZoom()
     fitStage()
   })
   fitZoom()
 }
+// 아이폰은 손을 대는 것을 듣는 데가 있어야 :active 를 켠다. 없으면 단추를 눌러도 눌린 티가 안 난다.
+document.addEventListener('touchstart', () => {}, { passive: true })
 flowBoot()
 autoBoot()
 artLoad()

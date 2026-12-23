@@ -893,12 +893,26 @@ const {
   const heartArt = (cls, path = heartPath) =>
     `<svg class="${cls}" viewBox="-1 -1 15 14" aria-hidden="true"><path d="${path}"/></svg>`
   const track = '<span class="fp-t"><u class="fp-f"></u></span>'
+  // 내리막이 있는 수치. 붉은 눈금 아래로 내려가면 매주 떨어지고, 초록 눈금을 넘으면 그친다.
+  const fallOf = (key) => slideByKey[key] || ''
+  const notes = (s, key) => (fallOf(key) ? slideNote(s, fallOf(key)) : null)
+  const falling = (s, key) => notes(s, key)?.state || ''
+  const notched = (key) => {
+    const { edge, safe } = slides[fallOf(key)]
+    return `<span class="fp-t"><u class="fp-f"></u><s class="fp-edge" style="--at:${edge}"></s><s class="fp-safe" style="--at:${safe}"></s></span>`
+  }
+  // 하트에는 막대가 없다. 내리막인 동안만 하트 곁에 눈금 막대를 하나 달아 준다.
+  const slope = (s, key) => {
+    const v = seenValue(s, key),
+      { edge } = slides[fallOf(key)]
+    return `<span class="fp-slope" data-k="${key}" data-slide="${falling(s, key)}" data-lv="${state(key, v)}" style="--v:${limit(v)};--z:${edge}" aria-hidden="true">${notched(key)}</span>`
+  }
   const number = (v) => `<b class="fp-n">${Math.round(v)}</b>`
   // 하트는 값만큼 아래에서부터 차오른다.
   function heart(s, key) {
     const v = seenValue(s, key)
     return (
-      `<span class="fp-heart" data-slide="${slideMark(s, key)}" data-k="${key}" data-lv="${state(key, v)}" style="--v:${limit(v)}">` +
+      `<span class="fp-heart" data-slide="${falling(s, key)}" data-k="${key}" data-lv="${state(key, v)}" style="--v:${limit(v)}">` +
       `${heartArt('fp-shell')}<span class="fp-fill">${heartArt('fp-blood')}</span>` +
       `${heartArt('fp-crack', 'M7 1v3h-2v2h3v3h-2v2')}${number(v)}</span>`
     )
@@ -906,14 +920,14 @@ const {
   function gauge(s, key) {
     const v = seenValue(s, key),
       high = badWhenHigh.includes(key) ? 'data-high' : ''
-    return `data-k="${key}" data-slide="${slideMark(s, key)}" data-lv="${state(key, v)}" ${high} style="--v:${limit(v)};--z:${meta[key][3]}"`
+    return `data-k="${key}" data-slide="${falling(s, key)}" data-lv="${state(key, v)}" ${high} style="--v:${limit(v)};--z:${meta[key][3]}"`
   }
   function bar(s, key) {
     const v = Math.round(seenValue(s, key))
     return (
       `<span class="fp-bar" ${gauge(s, key)} role="meter" aria-label="${aloud(s, key)}" ` +
-      `aria-valuemin="0" aria-valuemax="100" aria-valuenow="${v}">` +
-      `<i class="fp-l">${meta[key][1]}</i>${track}${number(v)}</span>`
+      `aria-valuemin="0" aria-valuemax="100" aria-valuenow="${v}"${key === '친구' && !lonely(s) ? ' hidden' : ''}>` +
+      `<i class="fp-l">${meta[key][1]}</i>${fallOf(key) ? notched(key) : track}${number(v)}</span>`
     )
   }
   const names = (s) => ({ child: s.name, me: '나', partner: tell(s, '{짝}') })
@@ -1115,8 +1129,9 @@ const {
     return null
   }
   const whyText = (s, who) => {
-    // 자리가 한 줄뿐이라, 매주 멀어지는 동안에는 까닭보다 그 말이 먼저다.
-    if (who === 'couple' && slideMark(s, '부부')) return `<b class="${slideMark(s, '부부') === 'down' ? 'bad' : 'good'}">${slideWord(s, '부부')}</b>`
+    // 자리가 한 줄뿐이라, 내리막인 동안에는 까닭보다 그 말이 먼저다. 얼마나 더 올라와야 끝나는지도 적는다.
+    const fall = notes(s, { couple: '부부', child: '열정' }[who])
+    if (fall) return `<b class="${fall.state === 'held' ? 'good' : 'bad'}">${who === 'child' ? '의욕 ' : ''}${fall.word}</b> ${fall.left}`
     const [key, up, text] = whyOf(s, who) || []
     if (!key) return ''
     // 부부 하트 밑에는 이름이 벌써 적혀 있다.
@@ -1125,15 +1140,20 @@ const {
   }
   const why = (s, who) => `<span class="fp-why" data-why="${who}">${whyText(s, who)}</span>`
   // 선 아래로 내려가 매주 더 멀어지는 사이에는 그렇게 적어 둔다.
-  const slideWord = (s, key) => ({ down: '▼ 매주 멀어져요', held: '더는 안 멀어져요' })[slideMark(s, key)] || ''
-  const sliding = (s, key) => `<em class="fp-slide" data-fall="${key}" data-slide="${slideMark(s, key)}">${slideWord(s, key)}</em>`
+  const slideWord = (s, key) => {
+    const fall = notes(s, key)
+    return fall ? `<span>${fall.word}</span><span>${fall.left}</span>` : ''
+  }
+  const sliding = (s, key) => `<em class="fp-slide" data-fall="${key}" data-slide="${falling(s, key)}">${slideWord(s, key)}</em>`
   function tie(s, key, at) {
     const v = seenValue(s, key)
     return (
       `<span class="fp-tie fp-${at}" role="meter" aria-label="${aloud(s, key)}" ` +
       `aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v)}">${heart(s, key)}` +
+      (key === '부부' ? slope(s, key) : '') +
       `<span class="fp-tag" data-word="${key}"><i>${withWhom(s, key)}</i> ` +
-      `<b>${between(key, v)}</b>${key === '부부' ? '' : sliding(s, key)}</span>${key === '부부' ? why(s, 'couple') : ''}</span>`
+      `<b>${between(key, v)}</b></span>${key === '부부' ? why(s, 'couple') : ''}` +
+      `${key === '신뢰' ? `<span class="fp-fell">${slope(s, key)}${sliding(s, key)}</span>` : ''}</span>`
     )
   }
   function rope(s, key, d) {
@@ -1179,7 +1199,7 @@ const {
     rope(s, '부부', 'M12 80Q50 87 88 80') +
     '</svg>' +
     `<div class="fp-top"><div class="fp-say">${words(s, 'child')}${why(s, 'child')}</div>${person(s, 'child', 104)}` +
-    `${bars(s, ['열정', '피로', '스트레스'])}${plan(s, 'child')}</div>` +
+    `${bars(s, ['친구', '열정', '피로', '스트레스'])}${plan(s, 'child')}</div>` +
     tie(s, '신뢰', 'left') +
     tie(s, '다른신뢰', 'right') +
     `<div class="fp-base">${person(s, 'me', 84)}${tie(s, '부부', 'mid')}${person(s, 'partner', 84)}</div>` +
@@ -1269,15 +1289,31 @@ const {
   }
   // 접힌 줄에는 한 사람에 하나씩, 가장 걱정되는 것만 보인다. 다 괜찮으면 첫째 것이다.
   // 화면이 길어 자리가 남으면 나머지도 다 보인다(panel.css).
-  const theirs = { me: ['체력', '예민'], child: ['열정', '피로', '스트레스'], partner: ['배우자'] }
+  const theirs = { me: ['체력', '예민'], child: ['친구', '열정', '피로', '스트레스'], partner: ['배우자'] }
   const grave = (s, key) => ['good', 'mid', 'bad'].indexOf(state(key, s[key]))
-  const worst = (s, who) => theirs[who].reduce((a, b) => (grave(s, b) > grave(s, a) ? b : a))
+  // 친구 사이는 보통 때는 안 보인다. 친구를 잃는 큰일이 벌어졌거나 45 아래로 내려가면 꺼내 놓는다.
+  const lonely = (s) =>
+    !finished(s) && (Math.round(s.친구) < 45 || [affairOf(s), scarOf(s)].some((e) => e?.push?.친구))
+  // 접힌 줄에서 아이 몫은 셋이다. 친구 사이가 들어오면 가장 덜 급한 하나가 비켜 준다. must 는 방금 움직인 수치다.
+  const urgent = (s, key) => grave(s, key) * 100 + (badWhenHigh.includes(key) ? s[key] : 100 - s[key])
+  function lineup(s, who, must) {
+    if (who !== 'child') return theirs[who]
+    let list = ['열정', '피로', '스트레스']
+    for (const key of [lonely(s) && '친구', must])
+      if (key && !list.includes(key)) {
+        const out = list.filter((k) => k !== '친구').reduce((a, b) => (urgent(s, b) < urgent(s, a) ? b : a))
+        list = theirs.child.filter((k) => k === key || (k !== out && list.includes(k)))
+      }
+    return list
+  }
+  const worst = (s, who) => lineup(s, who).reduce((a, b) => (grave(s, b) > grave(s, a) ? b : a))
   function mini(s, who, size) {
-    const now = worst(s, who)
+    const now = worst(s, who),
+      list = lineup(s, who)
     const lines = theirs[who].map(
       (key) =>
-        `<span class="fp-line${key === now ? ' on' : ''}" ${gauge(s, key)}><i>${meta[key][1]}</i>` +
-        `${number(seenValue(s, key))}${track}</span>`,
+        `<span class="fp-line${key === now ? ' on' : ''}${key === list[0] ? ' first' : ''}" ${gauge(s, key)}${list.includes(key) ? '' : ' hidden'}><i>${meta[key][1]}</i>` +
+        `${number(seenValue(s, key))}${fallOf(key) ? notched(key) : track}</span>`,
     )
     return (
       `<span class="fp-mini" data-who="${who}">${frame(s, who, size)}` +
@@ -1300,6 +1336,52 @@ const {
     const goal = milestone(s)
     return goal ? ahead(goal) : ''
   }
+  // ── 요즘 챙길 것 ──
+  // 접힌 줄에는 한 줄만 들어간다. 아직 못 챙기는 것이 먼저고, 둘 다 못 챙기면 한 주씩 번갈아 적는다.
+  function careLine(s) {
+    const all = caresOf(s),
+      bad = all.filter((t) => !t.ok),
+      t = (bad.length ? bad : all)[bad.length > 1 ? s.week % 2 : 0]
+    return t ? `<span class="fp-care" data-kind="${t.kind}" data-hot="${t.hot}"${t.ok ? ' data-ok' : ''}><b>${t.name}</b><span>${t.brief}</span></span>` : ''
+  }
+  // 펼친 판의 맨 위. 무슨 일이고, 얼마나 심하고, 무엇을 하면 되고, 지금 고른 것이 도움이 되는지 적는다.
+  const quotedName = (x) => `‘${x}’`
+  function careNow(s, t) {
+    const job = meRoles[s.role]?.name,
+      way = childDirs[s.dir]?.name,
+      { role = [], dir = [] } = t.help || {},
+      good = [role.includes(s.role) && job, dir.includes(s.dir) && way].filter(Boolean)
+    if (good.length) return `지금 고른 ${good.map(quotedName).join(', ')} 덕분에 ${{ affair: '더 커지지 않아요', slide: '매주 조금씩 올라가요', spell: '빨리 지나가요', scar: '나아지고 있어요' }[t.kind]}.`
+    if (t.ok) return '얼마 전에 잘 챙긴 덕분에 한 달 남짓은 더 안 내려가요.'
+    // 카드 이름은 모두 ‘-다’로 끝나서 조사가 하나로 맞는다.
+    return `지금 고른 ${[job, way].filter(Boolean).map(quotedName).join('와 ')}는 도움이 안 돼요. ${
+      role.length && !camp(s) ? '‘시간표 바꾸기’에서 내가 할 일을 바꿀 수 있어요.' : '다음 계절 방향을 정할 때 바꿀 수 있어요.'
+    }`
+  }
+  const careCards = (s) =>
+    caresOf(s)
+      .map((t) => {
+        const { slide } = t,
+          v = slide ? slide.now : t.heat
+        const how = slide
+          ? `<em>${slide.word}</em>`
+          : t.kind === 'affair'
+            ? `<small>${t.weeks}주째</small><em>${t.word}</em>`
+            : ''
+        const line =
+          v == null
+            ? ''
+            : `<span class="fp-meter" data-kind="${t.kind}" style="--v:${v};--z:${slide?.edge || 0};--end:${slide?.safe || 100}" role="img" aria-label="${slide ? `지금 ${v}, ${slide.left}` : `얼마나 심한지 100 가운데 ${v}`}">` +
+              `<i>${slide ? { 부부: '부부 사이', 신뢰: tell(s, '{아이}이랑/랑 나'), 열정: tell(s, '{아이} 의욕') }[slide.key] : '얼마나 심한지'}</i>` +
+              `<span class="fp-t"><u class="fp-f"></u>${slide ? `<s class="fp-edge" style="--at:${slide.edge}"></s><s class="fp-safe" style="--at:${slide.safe}"></s>` : ''}</span>` +
+              `<b class="fp-n">${v}</b>${slide ? `<small>${slide.left}</small>` : ''}</span>`
+        return (
+          `<article class="fp-card" data-kind="${t.kind}" data-hot="${t.hot}"${t.ok ? ' data-ok' : ''}><h3>${t.name}${how}</h3>${line}` +
+          `<p>${slide ? `${t.ok ? '' : `${t.tip}. `}${slide.safe}를 넘으면 챙기지 않아도 저절로 ${slide.fall}지지 않아요.` : t.tip.replace(/([가-힣])$/, '$1.')}</p>` +
+          `<p class="fp-nowdo">${careNow(s, t)}</p></article>`
+        )
+      })
+      .join('')
   // 좁은 화면에서는 다음 고비 대신 배치표를 붙인다. 다음 고비는 맨 위 길에 적혀 있다.
   const rungsOf = (s) => (typeof ladderStrip === 'function' ? ladderStrip(s) : soon(s))
   // 휴대폰에서 접혀 있는 한 줄. 펼친 판처럼 아이가 가운데고 내가 왼쪽, 짝이 오른쪽이다.
@@ -1310,6 +1392,7 @@ const {
     return (
       '<button type="button" class="fp-strip" data-fp="fold" ' +
       'aria-expanded="false" aria-controls="fp-full" aria-label="가족 판 펼치기">' +
+      `<span class="fp-careline" data-careline>${careLine(s)}</span>` +
       `<span class="fp-chain">${mini(s, 'me', 44)}${both('신뢰', '나·' + kid)}` +
       `${mini(s, 'child', 44)}${both('다른신뢰', kid + '·' + tell(s, '{짝}'))}` +
       `${mini(s, 'partner', 44)}${both('부부', '부부')}</span>` +
@@ -1324,7 +1407,7 @@ const {
       '<section class="fp" aria-label="우리 가족">' +
       '<button type="button" class="fp-below" data-fp="below" tabindex="-1" ' +
       'aria-hidden="true" hidden></button>' +
-      `${strip(s)}<div class="fp-full" id="fp-full">` +
+      `${strip(s)}<div class="fp-full" id="fp-full"><div class="fp-cares" data-cares>${careCards(s)}</div>` +
       `${home(s)}${subjects(s)}${typeof fridgeDoor === 'function' ? fridgeDoor(s) : ''}${bank(s)}<div data-next>${nextGoal(s)}</div></div>` +
       '<p class="fp-sr fp-voice" role="status"></p></section>'
     glide(s)
@@ -1353,7 +1436,7 @@ const {
       `${one('child')}${bar(s, '피로')}${one('partner')}` +
       `<span class="fp-till" data-k="현금" data-lv="${state('현금', v)}"><i>통장</i>` +
       `<b class="fp-n" data-cash>${man(v)}</b></span></div>` +
-      `<p class="fp-mutter">${mutter(s)}</p><p class="fp-sr fp-voice" role="status"></p></section>`
+      `<p class="fp-mutter">${mutter(s)}</p><p class="fp-careline" data-careline>${careLine(s)}</p><p class="fp-sr fp-voice" role="status"></p></section>`
     glide(s)
     return html
   }
@@ -1405,10 +1488,13 @@ const {
   }
   // 접힌 줄에서 한 사람의 어느 수치를 보일지 바꾼다.
   function spotlight(mini, key) {
+    const list = lineup(s, mini.dataset.who, key)
     for (const line of mini.querySelectorAll('.fp-line')) {
       const now = line.dataset.k === key
       if (now && !line.classList.contains('on')) again(line, 'fp-pop', 400)
       line.classList.toggle('on', now)
+      line.classList.toggle('first', line.dataset.k === list[0])
+      line.hidden = !list.includes(line.dataset.k)
     }
   }
   function jump(el, v) {
@@ -1431,7 +1517,7 @@ const {
   }
   // 바뀐 글만 갈아 끼운다. 브라우저가 고쳐 적은 HTML 과는 글자로 비교할 수 없어 마지막에 쓴 것을 기억한다.
   const wrote = new WeakMap()
-  function swap(el, html) {
+  function swap(el, html, quiet) {
     const last = wrote.get(el)
     wrote.set(el, html)
     if (last === html) return
@@ -1441,7 +1527,7 @@ const {
       if (t.innerHTML === el.innerHTML) return
     }
     el.innerHTML = html
-    again(el, 'fp-pop', 400)
+    if (!quiet) again(el, 'fp-pop', 400)
   }
   function poke(who) {
     const root = box(),
@@ -1462,12 +1548,15 @@ const {
   function panelMarks() {
     const root = box()
     if (!root || !ready()) return
-    for (const el of root.querySelectorAll('[data-slide][data-k]')) el.dataset.slide = slideMark(s, el.dataset.k)
+    for (const el of root.querySelectorAll('[data-slide][data-k]')) el.dataset.slide = falling(s, el.dataset.k)
     for (const el of root.querySelectorAll('[data-fall]')) {
-      el.dataset.slide = slideMark(s, el.dataset.fall)
+      el.dataset.slide = falling(s, el.dataset.fall)
       swap(el, slideWord(s, el.dataset.fall))
     }
-    root.querySelectorAll('[data-why=couple]').forEach((el) => swap(el, whyText(s, 'couple')))
+    for (const who of ['couple', 'child']) root.querySelectorAll(`[data-why=${who}]`).forEach((el) => swap(el, whyText(s, who)))
+    for (const el of root.querySelectorAll('.fp-bar[data-k="친구"]')) el.hidden = !lonely(s)
+    root.querySelectorAll('[data-careline]').forEach((el) => swap(el, careLine(s)))
+    root.querySelectorAll('[data-cares]').forEach((el) => swap(el, careCards(s), true))
     if (typeof fridgeRefresh === 'function') fridgeRefresh()
   }
   // 월말에는 값이 먼저 바뀌고 종이는 조금 뒤에 뜬다. 그 사이 통장 숫자는 종이를 기다린다.

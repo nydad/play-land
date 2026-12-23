@@ -1095,7 +1095,7 @@ function weekLines(s, nights) {
   if (typeof lampLine === 'function' && put(lampLine(s))) return lines
   if (awayNow(s) && put(feedLine(s, 'away'))) return lines
   // 지금 벌어진 큰일이 먼저고, 그다음이 몇 주 전에 고른 일의 뒷모습이다.
-  if (put(affairLine(s)) || put(wakeLine(s)) || put(afterLine(s))) return lines
+  if (put(affairLine(s)) || put(wakeLine(s)) || put(afterLine(s)) || put(clingLine(s))) return lines
   // 할 줄 모르던 것을 할 줄 알게 된 날. 이 줄에는 도장이 찍힌다.
   if (s.grown && !(s.hush > 0) && put(grownLine(s))) return lines
   if (put(ruleLine(s)) || put(fundLine(s))) return lines
@@ -1233,7 +1233,7 @@ function weekTick(s) {
       if (!s.queue.some((q) => q.kind === 'end')) s.queue.push({ kind: 'end', week: 3 })
     } else beat.month = closeMonth(s)
     // 월말 셈까지 끝난 값으로 적는다. 가족 판의 수와 글의 수가 다르면 안 된다.
-    for (const l of beat.lines) if (l.slide) Object.assign(l, slideSaid(s, l.slide))
+    for (const l of beat.lines) if (l.slide) slideSettle(s, l)
   }
   if (beat.slips.marks) {
     s.queue.unshift({ kind: 'marks', week: s.week, slip: beat.slips.marks })

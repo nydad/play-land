@@ -1075,7 +1075,14 @@ function playStage(s, key) {
   })
   return { grade, text, moved, name: tell(s, day.name), place: day.place }
 }
+// 웃을 일이 없는 집. 큰일이 한창이거나, 못 막은 지 얼마 안 됐거나, 부부 사이가 바닥이다. 화면은 이런 집의 식구를 활짝 웃는 얼굴로 세우지 않는다.
+const gloomy = (s) => affairHeavy(s) || coldWeeks(s) > 0
+// 그 큰일을 아이가 겪고 있나. 이때는 보통 얼굴도 가라앉는다.
+const aching = (s) => affairHeavy(s) && (affairOf(s) || scarOf(s))?.who === 'child'
+// 학교 아이들과 얽힌 큰일이 벌어졌거나 막 끝난 아이. 친구랑 놀았다는 말도 놀겠다는 말도 하지 않는다.
+const shunned = (s) => ['left', 'accused', 'skip'].includes(s.affair?.id || (affairHeavy(s) && s.scar?.id))
 // 여름방학
+// dry 는 수영장에 안 가는 아이의 도서관이다. 수영장에 가면 학교 아이들을 만난다.
 // lines 는 초등, 중등, 고등 순서다. 같은 여름을 또 고르면 다음 말이 나오므로 둘째 말부터는 지난번을 아는 말이어도 된다.
 const vacationTypes = [
   {
@@ -1207,8 +1214,16 @@ const vacationTypes = [
         '“수영장에 고등학생이 나밖에 없어. 한 레인을 혼자 써.”',
       ],
     ],
+    dry: {
+      title: '동네 도서관',
+      lines: ['“도서관에 아침 일찍 가면 아무도 없어. 창가 자리가 내 자리야.”', '“도서관에서 만화책 열한 권짜리를 다 읽었어. 이제 뭐 읽지?”'],
+    },
   },
 ]
+function vacationOf(s, i) {
+  const v = vacationTypes[i]
+  return v.dry && shunned(s) ? { ...v, title: v.dry.title, lines: [v.dry.lines] } : v
+}
 function holidayChoices(s) {
   const ids = [0, 1, 2, 3, 4, 5, 6].filter((i) => {
     // 어학연수는 큰맘 먹고 가는 일이다. 다녀온 뒤 두 해는 이야기를 꺼내지 않는다.
@@ -1253,12 +1268,15 @@ function holidayChoices(s) {
 function takeHoliday(s, i) {
   const pick = holidayChoices(s).find((h) => h.i === i && !h.why)
   if (!pick) return null
-  const v = vacationTypes[i],
+  const v = vacationOf(s, i),
     moved = applyEffects(s, pick.fx),
-    said = v.lines[Math.min(stage(s), v.lines.length - 1)],
+    all = v.lines[Math.min(stage(s), v.lines.length - 1)],
+    // 따돌림당하는 아이가 방학에 반 애들이나 단짝과 논 얘기를 하지는 않는다.
+    alone = shunned(s) ? all.filter((t) => !/\{친구\}|애들|학교 애/.test(t)) : all,
+    said = alone.length ? alone : all,
     again = s.holidayHistory.filter((h) => h.kind === i && stage(h) === stage(s)).length,
     text = tell(s, said[again % said.length])
-  s.holiday = { kind: i, turn: s.turn + 1, text }
+  s.holiday = { kind: i, turn: s.turn + 1, text, title: v.title }
   s.holidayHistory.push({ turn: s.turn, kind: i })
   return { title: v.title, text, moved, place: v.place }
 }
@@ -1266,16 +1284,21 @@ function takeHoliday(s, i) {
 function endHoliday(s) {
   const h = s.holiday
   if (!h?.text || h.turn !== s.turn) return null
-  const v = vacationTypes[h.kind]
+  const v = vacationTypes[h.kind],
+    title = h.title || v.title
   if (!h.kept) {
     h.kept = true
+    // 방학 동안에도 아이의 큰일이 이어졌으면 아이는 그 얘기를 하고, 사진 속 얼굴도 웃지 않는다.
+    const hurt = affairTalk(s, 'photo')
+    if (hurt) h.text = hurt
+    h.quiet = !!hurt || gloomy(s)
     // 앨범 사진에 그날 있던 사람을 세운다.
-    Object.assign(note(s, '여름방학: ' + v.title, h.text, v.place, true), {
+    Object.assign(note(s, '여름방학: ' + title, h.text, v.place, true), {
       who: h.kind !== 4 ? 'child' : on(s, 'separate') ? 'me' : 'family',
-      face: 'giggle',
+      face: h.quiet ? 'quiet' : 'giggle',
     })
   }
-  return { i: h.kind, title: v.title, text: h.text, place: v.place }
+  return { i: h.kind, title, text: h.text, place: v.place, quiet: !!h.quiet }
 }
 // 화면 없이 혼자 진행한다. '고1부터 시작하기'와 밸런스 시험이 함께 쓴다.
 const plainPolicy = {

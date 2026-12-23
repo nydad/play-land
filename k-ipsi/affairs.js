@@ -76,6 +76,12 @@ function affairWeek(s) {
     e = affairOf(s)
   // 대학에 가거나 글이 없어진 일은 접는다.
   if (!e || s.sat) return closeAffair(s, 'gone')
+  // 달을 열 때 잡아 둔 이야기라도 그사이 큰일이 커졌으면 다음 달로 미룬다.
+  const shifted = s.queue.filter((q) => q.kind === 'story' && !q.affair && !q.crisis && storyOf(q.id) && affairHushes(s, storyOf(q.id)))
+  if (shifted.length) {
+    s.queue = s.queue.filter((q) => !shifted.includes(q))
+    s.due.push(...shifted.map((q) => ({ id: q.id, turn: s.turn + 1, from: q.from })))
+  }
   const now = weekNo(s),
     weeks = now - a.from
   a.heat = limit(a.heat + (e.creep ?? 1) - affairCool[affairHelp(s)])
@@ -257,6 +263,14 @@ function slideSaid(s, { id, kind, n, was }) {
     text = typeof list === 'function' ? list(s) : Array.isArray(list) ? list[(n - 1) % list.length] : list
   return { why: tell(s, text, { 값: Math.round(s[e.key]), 앞값: was }) }
 }
+// 월말 셈으로 수가 달라졌으면 글의 수도 맞춘다. 그 셈으로 도로 올랐으면 더 멀어졌다는 말은 지운다.
+function slideSettle(s, line) {
+  const { id, key, kind, was } = line.slide,
+    now = Math.round(s[key])
+  if (s.slides?.[id]) s.slides[id].said = now
+  if (kind === 'more' && now >= was) Object.assign(line, { why: '', slide: null })
+  else Object.assign(line, slideSaid(s, line.slide))
+}
 // 내리막이 시작되고, 깊어지고, 멈추고, 끝난 주에 한 줄씩. 사이에는 정말로 더 내려갔을 때만 말한다.
 function slideLine(s) {
   if (s.turn < START + 2) return null
@@ -322,6 +336,13 @@ function slideLine(s) {
   }
   return null
 }
+// 중학생이 된 뒤로 일 년 넘게 곁에만 있으면 아이가 갑갑해한다. 여덟 달에 한 번 그 얘기를 한다.
+function clingLine(s) {
+  if (typeof clingLines === 'undefined' || clingMonths(s) < 12 || weekNo(s) - (s.clingAt ?? -99) < 32 || awayNow(s) || affairHeavy(s)) return null
+  const n = (s.count.cling = (s.count.cling || 0) + 1)
+  s.clingAt = s.whyAt = weekNo(s)
+  return sceneLine(s, 'cling', clingLines[(n - 1) % clingLines.length], { why: tell(s, clingWhy), whyTone: 'bad' })
+}
 // 가족 판이 하트 옆에 붙이는 표시: 'down' 내려가는 중, 'held' 멈춘 중
 const slideMark = (s, key) => {
   const id = slideByKey[key]
@@ -383,10 +404,11 @@ function afterLine(s) {
     const row = afterBook[x.id]?.[x.i],
       r = x.slipped ? row?.slip : row
     if (!r || (r.if && !r.if(s)) || (heavy && sunny(r))) continue
-    if (on(s, 'separate') && /\{(짝|다른부모)\}|셋이|세 식구/.test(r.t)) continue
+    if (on(s, 'separate') && /\{(짝|다른부모)\}|셋이|셋 다|둘 다|세 식구/.test(r.t)) continue
     s.after.splice(s.after.indexOf(x), 1)
     s.count['after/' + x.id + x.i] = 1
-    return sceneLine(s, 'after', r, { back: agoWords(now - x.from) + ', ' + x.title })
+    const ago = agoWords(now - x.from)
+    return sceneLine(s, 'after', r, { back: ago + ', ' + x.title, ago, pick: tell(s, storyOf(x.id)?.pick?.[x.i]?.say || '') })
   }
   return null
 }

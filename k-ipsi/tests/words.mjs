@@ -57,18 +57,36 @@ const corners = [
   { 현금: 9000, 신뢰: 95, 부부: 95, 열정: 95, 자율: 95, 친구: 95 },
   { board: Array(7).fill('online:1') },
 ]
+// 상태 하나를 빨리 베낀다. 지나간 기록의 줄은 아무도 고치지 않으므로 목록만 새로 만든다.
+const oldRows = new Set(['history', 'record', 'log', 'album', 'marksLog', 'academic', 'mock', 'trials', 'keepsakes'])
+const deep = (v) => (Array.isArray(v) ? v.map(deep) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, deep(x)])) : v)
+function fresh(s) {
+  const z = {}
+  for (const k of Object.keys(s)) z[k] = oldRows.has(k) && Array.isArray(s[k]) ? s[k].slice() : deep(s[k])
+  return z
+}
 // 그 달에 가장 가까운 상태. 조건이 있으면 조건에 맞는 것을 먼저 찾는다.
 // 그래도 없으면 조건에 적힌 깃발과 앞선 이야기를 겪은 것으로 치고, 집과 형편을 바꿔 가며 찾는다.
+const nearOf = new Map()
+function nearest(list, turn) {
+  if (!nearOf.has(list)) nearOf.set(list, new Map())
+  const known = nearOf.get(list)
+  if (!known.has(turn)) known.set(turn, [...list].sort((a, b) => Math.abs(a.turn - turn) - Math.abs(b.turn - turn)).map((shot) => ({ shot, seen: { ...shot, turn } })))
+  return known.get(turn)
+}
 function stateFor(list, turn, test, source = test) {
-  const near = [...list].sort((a, b) => Math.abs(a.turn - turn) - Math.abs(b.turn - turn))
-  if (!test) return { ...near[0], turn }
-  for (const shot of near) if (safe(() => test({ ...shot, turn }))) return { ...shot, turn }
-  for (const shot of near.slice(0, 6))
-    for (const corner of corners) if (safe(() => test({ ...shot, turn, ...corner }))) return { ...shot, turn, ...corner }
+  const near = nearest(list, turn)
+  if (!test) return { ...near[0].seen }
+  for (const { seen } of near) if (safe(() => test(seen))) return { ...seen }
+  for (const at of near.slice(0, 6)) {
+    at.corners ||= corners.map((corner) => ({ ...at.seen, ...corner }))
+    const s = at.corners.find((z) => safe(() => test(z)))
+    if (s) return { ...s }
+  }
   const said = (pattern, value) => Object.fromEntries([...String(source).matchAll(pattern)].filter(([, not]) => !not).map(([, , name]) => [name, value]))
   const flags = { moved: turn - 4, ...said(/(!?)on\(s, '([\w가-힣]+)'\)/g, 999) },
     before = said(/(!?)s\.seen\['([\w-]+)'\]/g, turn - 9)
-  for (const shot of near.slice(0, 6))
+  for (const { shot } of near.slice(0, 6))
     for (let i = 0; i < 48; i++) {
       const s = { ...shot, ...(i % 3 ? corners[(i * 5) % corners.length] : {}), turn, seed: shot.seed + i }
       s.flags = { ...shot.flags, ...flags }
@@ -76,10 +94,13 @@ function stateFor(list, turn, test, source = test) {
       s.interests = [0, 1, 2, 3].map((k) => (k === i % 4 ? 9 : 1))
       s.streak = Object.fromEntries(Object.keys(shot.streak).map((k) => [k, 14]))
       s.registered = i % 2 ? 3 : null
+      s.week = (i >> 1) % 4
+      // 재수하는 네 가지 방법을 돌아가며 본다.
+      if (turn >= 120) s.repeatMode = i % 4
       s.role = ['near', 'work', 'info', 'us'][(i >> 2) % 4]
       if (safe(() => test(s))) return s
     }
-  return { ...near[0], turn, forced: true }
+  return { ...near[0].seen, forced: true }
 }
 function safe(work) {
   try {
@@ -171,7 +192,7 @@ for (const story of book.all.values()) {
     view.picks.forEach((p) => {
       for (const t of [p.why, p.board, ...p.chips.map((c) => c.label)]) if (t) readDone(where(`선택 ${p.i + 1} 설명`), s, t)
       if (p.why) return
-      const z = structuredClone(s),
+      const z = fresh(s),
         item = { kind: 'story', id: story.id, week: 0 }
       z.queue = [item]
       try {
@@ -193,7 +214,7 @@ for (const [i, row] of (optional('feedLines') || []).entries())
     const turn = [30, 55, 90, 124][row.st ? row.st[h % row.st.length] : h % 4],
       m = row.months ? row.months[h % row.months.length] : 0,
       inMonth = m ? Math.floor(turn / 12) * 12 + ((m + 9) % 12) : turn
-    const s = stateFor(shots[h], inMonth, row.if && ((z) => row.if(z)))
+    const s = stateFor(shots[h], inMonth, row.if && ((z) => row.if(z)), row.if)
     read(`feed ${i + 1}번째(${row.act})`, s, row.t, { 과목: e.subjectName(row.sub ?? h % 6) })
   })
 
@@ -201,7 +222,7 @@ for (const [i, row] of (optional('feedLines') || []).entries())
 const each = (where, text, options = {}) =>
   homes.forEach((_, h) => {
     const turn = options.turn?.(h) ?? 24 + ((h * 13) % 90)
-    read(where, stateFor(shots[h], turn, options.if && ((z) => options.if(z, options.report))), text, options.extra)
+    read(where, stateFor(shots[h], turn, options.if && ((z) => options.if(z, options.report)), options.if), text, options.extra)
   })
 const stageTurn = (st) => (h) => [30, 55, 90, 124][st ? st[h % st.length] : h % 4]
 const quarter = { 피로: 0, 스트레스: 0, 신뢰: 0, 의욕: 0, 부부: 0, 현금: 0, 과목합: 3 }
@@ -218,11 +239,74 @@ for (const [way, sets] of Object.entries(optional('lampLines') || {}))
 // 아이가 거는 약속. 시험과 과목과 점수는 그때 채운다.
 for (const [i, line] of (optional('betLines') || []).entries())
   for (const [과목, 시험] of [['국어', '중간고사'], ['수학', '기말고사'], ['영어', '1학기 기말']]) each(`betLines.${i}`, line, { extra: { 과목, 시험, 점: 72 } })
-// 내리막의 내레이션에는 지금 수치가 들어간다. 받침이 있는 수와 없는 수를 다 넣어 본다.
-for (const [id, slide] of Object.entries(optional('slides') || {}))
-  for (const [key, node] of Object.entries(slide))
-    for (const [path, text] of lines({ [key]: node }, `slides.${id}`)) for (const 값 of [42, 40]) each(path, text, { extra: { 값 } })
-const done = new Set(['slides', 'affairStories', 'betLines', 'feedLines', 'homeLines', 'lampLines', 'crises', 'seasonTalk', 'nudges', 'learnedLines', ...Object.keys(e).filter((name) => /^stories[A-Z]$/.test(name))])
+// 몇 달 가는 큰일의 글. 그 일이 벌어지는 달의 집에서, 조건이 붙은 줄은 맞는 형편을 찾아 읽는다.
+const bigTurn = (def) => {
+  const { at } = e.storyOf(def.open)
+  if (at) return e.turnOf([at].flat()[0])
+  const z = { ...shots[0][0], flags: { phone: true }, week: 1 }
+  return Array.from({ length: 95 }, (_, i) => 24 + i).find((turn) => safe(() => def.when({ ...z, turn }))) ?? 60
+}
+const eachBig = (where, id, from, text, test, more = {}) =>
+  homes.forEach((_, h) => {
+    const affair = (z) => ({ ...z, affair: { id, from: z.turn * 4 - 6, last: z.turn * 4 - 2, heat: more.heat ?? 60, peak: 70, step: 1 }, ...more.state?.(z) })
+    const s = affair(stateFor(shots[h], from + (more.late || 0) + (h % 5), test && ((z) => test(affair(z))), test))
+    read(where, s, text)
+    if (more.done) for (const line of more.done(s)) if (line) readDone(where + ' 화면', s, line)
+  })
+for (const [id, def] of Object.entries(e.affairs)) {
+  const from = bigTurn(def),
+    at = `affairs.${id}`,
+    heats = { hot: 80, mid: 45, ease: 15 }
+  const plain = [['name', def.name], ['aid', def.aid], ['why', def.why], ['stage', def.stage], ...(def.photo || []).map((t, i) => ['photo.' + i, t]), ...['good', 'bad'].map((how) => ['letter.' + how, def.letter?.[how]])]
+  for (const [part, text] of plain) if (text != null) eachBig(`${at}.${part}`, id, from, text)
+  // 화면이 엔진에게 받아 가는 이름표와 계절 화면의 첫 글, 말풍선
+  for (const [phase, heat] of Object.entries(heats)) {
+    const show = (s) => [e.affairNote(s).name, e.affairNote(s).aid, e.affairSays(s, 'child'), e.affairSays(s, 'me'), e.affairSays(s, 'partner'), ...['season', 'photo', 'stage'].map((where) => e.affairTalk(s, where)), ...e.troublesOf(s).flatMap((x) => [x.name, x.tip])]
+    for (const [i, text] of [def.say?.[phase]].flat().entries()) if (text) eachBig(`${at}.say.${phase}.${i}`, id, from, text, null, { heat, done: i ? null : show })
+    for (const [i, text] of [def.season?.[phase] || []].flat().entries()) eachBig(`${at}.season.${phase}.${i}`, id, from, text, null, { heat })
+  }
+  for (const [i, r] of (def.lines || []).entries()) eachBig(`${at}.lines.${i}`, id, from, r.t, r.if, { heat: heats[r.when || 'mid'] })
+  const ended = (how) => ({ late: 5, state: (z) => ({ affair: null, affairEnd: z.turn * 4 - 3, ...(how === 'bad' ? { scar: { id, from: z.turn - 1, until: z.turn + 11 } } : {}) }) })
+  for (const how of ['good', 'bad'])
+    for (const [i, r] of (def.wake?.[how] || []).entries()) eachBig(`${at}.wake.${how}.${i}`, id, from, r.t, r.if, ended(how))
+  for (const [i, text] of (def.scar || []).entries()) eachBig(`${at}.scar.${i}`, id, from, text, null, { ...ended('bad'), done: (s) => e.troublesOf(s).flatMap((x) => [x.name, x.tip]) })
+}
+// 고른 일이 몇 주 뒤에 돌아오는 줄
+for (const [id, rows] of Object.entries(e.afterBook)) {
+  const story = e.storyOf(id)
+  if (!story) {
+    faults.add(`afterBook ${id}: 그런 이야기가 없다`, '')
+    continue
+  }
+  const turns = turnsOf(story)
+  for (const [i, row] of rows.entries())
+    for (const [part, r] of [['', row], [' 틀어진 뒤', row?.slip]]) if (r) each(`afterBook ${id} ${i + 1}번 보기${part}`, r.t, { turn: (h) => turns[h % turns.length], if: r.if })
+}
+// 내리막의 내레이션에는 지금 수치와 지난번에 적은 수치가 들어간다. 받침이 있는 수와 없는 수를 다 넣어 본다.
+const falls = [[47, 42], [44, 40], [41, 38], [36, 33], [30, 27], [17, 14]]
+for (const [id, slide] of Object.entries(optional('slides') || {})) {
+  for (const [kind, node] of Object.entries(slide))
+    for (const [path, text] of lines({ [kind]: node }, `slides.${id}`)) for (const [앞값, 값] of falls) each(path, text, { extra: { 값, 앞값 } })
+  for (const kind of ['start', 'held', 'more', 'hold', 'over', 'deep', 'low', 'apart']) {
+    if (kind === 'apart' && id !== 'couple') continue
+    for (const r of slide[kind] || []) if (typeof r.t === 'function' || r.if) each(`slides.${id}.${kind}`, r.t, { if: r.if })
+    // 엔진이 고른 그대로. 글이 함수여도 차례를 다 돌려 본다.
+    for (let n = 1; n <= 12; n++)
+      homes.forEach((_, h) => {
+        const [was, value] = falls[(n + h) % falls.length],
+          s = { ...stateFor(shots[h], 30 + ((h * 13) % 80)), [slide.key]: value }
+        s.count = { ...s.count, ['slide/' + id + kind]: n }
+        try {
+          readDone(`slides.${id}.${kind}Why`, s, e.slideSaid(s, { id, kind, n, was }).why)
+        } catch (error) {
+          faults.add(`slides.${id}.${kind}Why: 글을 만들다 오류 ${error.message}`, s.name)
+        }
+      })
+  }
+}
+if (optional('clingWhy')) each('clingWhy', e.clingWhy, { turn: () => 66 })
+for (const [i, r] of (optional('clingLines') || []).entries()) each(`clingLines.${i}`, r.t, { turn: (h) => 62 + h * 3, if: r.if })
+const done = new Set(['slides', 'affairs', 'afterBook', 'clingLines', 'affairStories', 'betLines', 'feedLines', 'homeLines', 'lampLines', 'crises', 'seasonTalk', 'nudges', 'learnedLines', ...Object.keys(e).filter((name) => /^stories[A-Z]$/.test(name))])
 function* lines(node, path, seen = new Set()) {
   if (typeof node === 'string') {
     if (/[가-힣]/.test(node)) yield [path, node]
@@ -245,7 +329,7 @@ shots.forEach((list) =>
       for (const d of view.dirs) for (const t of d.warns) readDone(where + ' 경고', s, t)
       for (const [name] of view.money.rows) read('가계부', s, name)
       for (const dir of Object.keys(e.childDirs)) {
-        const z = structuredClone(s),
+        const z = fresh(s),
           r = e.setSeason(z, { dir, role: Object.keys(e.meRoles)[z.turn % 4] })
         readDone(where + ' 아이 대답', s, r.child)
         readDone(where + ' 부부 대답', s, r.partner)

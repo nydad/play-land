@@ -73,7 +73,7 @@
     font-size: 19px;
   }
   /* 적을 줄이 많은 계절에는 네 칸을 낮춰 확인 단추까지 한 화면에 넣는다. */
-  .sn[data-step='report']:has(.sn-worth):has(.sn-fit, .sn-spell, .sn-why) {
+  .sn[data-step='report']:is(:has(.sn-worth):has(.sn-fit, .sn-spell, .sn-why), :has(.sn-spell + .sn-spell)) {
     .sn-tiles {
       gap: 7px;
       margin-top: 8px;
@@ -372,6 +372,18 @@
   background: #ffe48f;
   box-shadow: 0 4px 0 -1px #16142e55;
   rotate: -0.4deg;
+}
+/* 큰일은 붉은 띠, 아직 남은 일은 갈색 띠를 왼쪽에 두른다. */
+.sn-spell[data-kind='affair'] {
+  background: #ffdcc4;
+  border-left: 6px solid #a03a34;
+}
+.sn-spell[data-kind='scar'] {
+  background: #fbe3bb;
+  border-left: 6px solid #a8703a;
+}
+.sn-spell + .sn-spell {
+  margin-top: 9px;
 }
 .sn-spell b {
   font: 700 15px/1.4 Gal, monospace;

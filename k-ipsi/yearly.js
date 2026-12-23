@@ -18,8 +18,17 @@ const {
   const music = (name) => typeof tune === 'function' && tune(name)
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
   const narrow = () => innerWidth <= 810
+  // 큰일이 한창이거나 부부가 몇 주째 말을 안 하는 집에서는 아무도 활짝 웃지 않는다.
+  const heavy = () => !finished(s) && gloomy(s)
+  const soft = (mood) =>
+    !heavy() ? mood : /home|school/.test(mood) && aching(s) ? 'quiet' : /cheer|giggle|proud/.test(mood) ? (aching(s) ? 'quiet' : 'home') : mood
+  // 셋이 함께 나오는 그림에서는 아이가 웃으면 부모도 따라 웃는다.
+  const soften = (scene) =>
+    !heavy() || !scene?.face
+      ? scene
+      : { ...scene, face: scene.who === 'family' ? 'quiet' : soft(scene.face), ...(scene.tone === 'smile' && { tone: 'listen' }) }
   const face = (who, mood, size, z = s) =>
-    `<span class="yr-face">${typeof avatar === 'function' ? avatar(z, who, mood, size) : ''}</span>`
+    `<span class="yr-face">${typeof avatar === 'function' ? avatar(z, who, who === 'child' && z.turn === s.turn ? soft(mood) : mood, size) : ''}</span>`
   const sign = (name, size = 18) => (typeof icon === 'function' ? icon(name, size) : '')
   const pic = (place) => `<span class="yr-pic">${typeof photo === 'function' ? photo(place, s) : ''}</span>`
   const chips = (list) => (list?.length && typeof chipRow === 'function' ? chipRow(list) : '')
@@ -47,7 +56,7 @@ const {
     visit++
     measure()
     $('book').style.removeProperty('--yr-cut')
-    show(scene, '', '', '', { view: 'yr-' + name, date })
+    show(soften(scene), '', '', '', { view: 'yr-' + name, date })
     $('caption').innerHTML = ''
     write('')
   }
@@ -218,6 +227,27 @@ const {
       '자리는 열람실에 맡아 놓고 매점에 있었다. 거기서 {친구}도 만났다.',
     ],
   ]
+  // 따돌림처럼 학교 아이들과 얽힌 일이 벌어진 여름. 순서는 summers 와 같다. 아이는 아는 애를 만날까 봐 걱정한다.
+  const hushOff = [
+    ['나 방학 동안 집에만 있어도 돼?', '“그래. 그래도 돼.”'],
+    ['거기 우리 학교 애는 없지? 그럼 갈게.', '“없대. 잘 다녀와.”'],
+    ['같은 학교 애 없는 반이래. 갔다 올게.', '“끝나면 데리러 갈게.”'],
+    ['거기 가면 나 아는 사람 한 명도 없는 거지? 그게 좋아.', '“도착하면 전화해.”'],
+    ['나 뒷자리에 누워서 가도 돼? 휴게소에서 깨워 줘.', '“그래. 누워서 가.”'],
+    ['할머니 댁에서는 휴대폰 안 봐도 되지?', '“그럼. 안 봐도 돼.”'],
+    ['도서관은 문 열자마자 갈래. 그때는 사람이 없대.', '“잘 다녀와.”'],
+  ]
+  // 집에 웃을 일이 없던 여름의 뒷이야기
+  const hushAfter = [
+    '방학 동안 {아이}은/는 슬리퍼를 신고 편의점까지만 나갔다. 나는 퇴근길에 거기 들러서 같이 걸어왔다.',
+    '마지막 날 영어 연극에서 {아이}은/는 나무였다. 대사는 하나도 없었고, 끝까지 두 팔을 들고 서 있었다.',
+    '특강 공책이 세 권 늘었다. 셋 다 글씨가 뒤로 갈수록 작아졌다.',
+    '공항에서 {아이}을/를 보자마자 가방부터 받아 들었다. 잘 지냈냐는 말은 차에 타서 물었다.',
+    '사진 214장 가운데 셋이 같이 나온 건 이 한 장이다. 나란히 섰는데 웃은 사람이 없다.',
+    '돌아오는 차에서 {아이}은/는 창밖만 봤다. 무릎에는 할머니가 싸 주신 옥수수가 있었다.',
+    '{아이}이/가 빌린 책이 서른한 권이다. 도서관은 문 여는 시간에 가서 점심 전에 왔다.',
+  ]
+  const hushAsk = ['나는 아무 데도 안 가도 돼.', '학교 안 가는 거면 다 좋아. {나}이/가 골라.', '아는 애 없는 데로 가면 안 돼?']
   // 해마다 아이가 하는 말. 방학은 갈수록 짧아지고 부탁은 갈수록 짧지 않다.
   const summerAsk = {
     2: '방학 때 뭐 해? 하나만 골라 줘!',
@@ -244,7 +274,7 @@ const {
     if (item.taken) return leaveView(item)
     enter('fridge', { place: 'fridge', who: 'child', face: 'cheer' })
     write(
-      `<div class="yr-top">${say('child', 'giggle', narrow() ? 52 : 72, summerAsk[year(s)] || summerAsk[8])}${summerWall()}` +
+      `<div class="yr-top">${say('child', 'giggle', narrow() ? 52 : 72, shunned(s) ? tell(s, hushAsk[year(s) % 3]) : summerAsk[year(s)] || summerAsk[8])}${summerWall()}` +
         `<span class="yr-memo">통장에<b>${man(s.현금)}</b></span></div>` +
         `<div class="yr-flyers">${holidayChoices(s)
           .map((h, n) => flyer(h, () => pickHoliday(item, h.i, n)))
@@ -259,7 +289,7 @@ const {
     return btn(
       `<i class="yr-magnet"></i>${didBefore(h.i)}${pic(summerPlace(h.i))}` +
         `<span class="yr-cost">${h.cost ? `<b>${comma(h.cost)}</b>만 원` : '<b>공짜</b>'}</span>` +
-        `<span class="yr-body"><span class="yr-ad">${look.ad?.[Math.min(level(), look.ad.length - 1)] || ''}</span><b>${h.title}</b><small>${h.hint}</small>` +
+        `<span class="yr-body"><span class="yr-ad">${look.ad?.[Math.min(level(), look.ad.length - 1)] || ''}</span><b>${vacationOf(s, h.i).title}</b><small>${h.hint}</small>` +
         chips(h.chips.filter((c) => c.key !== '현금')) +
         `</span><span class="yr-yes">${h.why || look.yes || '“이걸로 하자.”'}</span>`,
       fn,
@@ -285,16 +315,17 @@ const {
     const { i, title, moved } = item.taken,
       look = summers[i] || {},
       [lines, answer] = setOff[i] || [['방학이다!'], '“그래, 방학이다.”'],
-      sofar = pastSummers().filter((h) => h.kind === i).length
+      sofar = pastSummers().filter((h) => h.kind === i).length,
+      [hush, reply] = (shunned(s) && hushOff[i]) || []
     enter('fridge', { place: 'fridge', who: 'child', face: 'cheer' })
     write(
       `<div class="yr-leave"><div class="yr-ticket"><i class="yr-magnet"></i>${pic(summerPlace(i))}` +
         `<b>${title}</b><small>${grades[year(s)]} 여름</small><em>방학<br>시작</em></div>` +
         '<div class="yr-bye"><div class="yr-said">' +
         face('child', look.face === 'sleepy' ? 'sulky' : 'giggle', narrow() ? 56 : 72) +
-        `<q>“${tell(s, lines[Math.min(lines.length - 1, Math.max(level(), sofar ? 1 : 0))])}”</q></div>` +
+        `<q>“${tell(s, hush || lines[Math.min(lines.length - 1, Math.max(level(), sofar ? 1 : 0))])}”</q></div>` +
         `<p>방학 동안 이렇게 달라져요</p>${movedRow(moved)}` +
-        `${btn(answer, () => done(), 'yr-go')}</div></div>`,
+        `${btn(reply || answer, () => done(), 'yr-go')}</div></div>`,
     )
     later(180, () => sound('whoosh'))
   }
@@ -304,7 +335,8 @@ const {
     if (!r) return done()
     save()
     const look = summers[r.i] || {},
-      lines = aftermath[r.i] || [''],
+      lines = r.quiet ? [hushAfter[r.i] || ''] : aftermath[r.i] || [''],
+      mood = r.quiet ? 'quiet' : look.face || 'cheer',
       // 같은 여름을 두 번 보내도 뒷이야기는 다르다.
       nth =
         level() +
@@ -312,13 +344,13 @@ const {
     enter('photo', {
       place: summerPlace(r.i),
       // 따로 지내는 동안에는 셋이 선 사진이 나올 수 없다. 나와 아이만 선다.
-      who: look.who === 'family' && on(s, 'separate') ? 'me' : look.who || 'child',
-      face: look.face || 'cheer',
-      tone: 'smile',
+      who: look.who === 'family' && on(s, 'separate') ? 'me' : look.who === 'friend' && r.quiet ? 'child' : look.who || 'child',
+      face: mood,
+      tone: r.quiet ? 'listen' : 'smile',
     })
     $('time').textContent = grades[year(s)] + ' 여름, ' + r.title
     $('caption').innerHTML =
-      `<div class="yr-said">${face('child', look.face || 'cheer', narrow() ? 52 : 64)}<q>${r.text}</q></div>` +
+      `<div class="yr-said">${face('child', mood, narrow() ? 52 : 64)}<q>${r.text}</q></div>` +
       `<p>${quote(tell(s, lines[nth % lines.length]))}</p>`
     $('under').innerHTML = btn(sign('album', 22) + '앨범에 끼우기', () => done(), 'yr-go')
     later(180, () => sound('tick'))
@@ -346,7 +378,7 @@ const {
     },
     3: {
       paper:
-        '마지막 운동회라 6학년은 다 하나씩 맡아야 한다. {아이}이/가 신청서를 내밀면서 연필까지 깎아 왔다. 연필 깎는 건 처음 봤다.',
+        '마지막 운동회라 6학년은 다 하나씩 맡아야 한다. {아이}이/가 신청서를 식탁에 펴 놓고 내 손에 연필을 쥐여 줬다. “{나}이/가 골라. 나는 다 하고 싶어서 못 고르겠어.”',
       sheet: [
         ['준비 체조', '전교생과 교감 선생님'],
         ['교장 선생님 말씀', '짧게'],
@@ -445,6 +477,13 @@ const {
     },
   }
   const fallOf = (day) => falls[day.year] || falls[2]
+  // 큰일이 벌어진 가을에는 아이가 신청서를 내미는 모습부터 다르다.
+  const paperOf = (day) => affairTalk(s, 'stage') || tell(s, fallOf(day).paper)
+  // 단짝과 둘이 서는 무대는 그 사이가 틀어진 가을에 내밀지 않는다.
+  function actsOf(day) {
+    const alone = shunned(s) ? day.acts.filter((a) => !/\{친구\}/.test(a.name)) : day.acts
+    return alone.length > 1 ? alone : day.acts
+  }
   // 무대에 서기까지 집에서 벌어진 일. [글, 단추, 장소, 누가, 얼굴]
   const rehearsals = {
     song: [
@@ -598,6 +637,12 @@ const {
     '해 볼 만해요': [2, 'school', ['연습하면 될 것 같은데.', '망해도 놀리지 마.', '이거면 뭐, 해 볼게.']],
     '많이 떨고 있어요': [1, 'uneasy', ['벌써 배 아파.', '이거 하면 {나}은/는 오지 마.', '…나 진짜 이거 해?']],
   }
+  // 학교에서 힘든 일을 겪는 아이가 무대를 앞두고 하는 말
+  const hushNerves = {
+    '자신 있어 보여요': ['이건 할 수 있어.', '이거면 할게.', '이건 혼자 연습해도 되니까.'],
+    '해 볼 만해요': ['이거 하면 되지?', '이거면 그냥 할게.', '이거는 그래도 해 볼게.'],
+    '많이 떨고 있어요': ['나 안 나가면 안 돼?', '사람들이 다 나만 볼 텐데.', '…나 진짜 이거 해?'],
+  }
   // 신청서는 9월 첫째 주에 오고 무대는 10월에 선다. 그 사이 저녁에 무엇을 시켰는지가 그대로 연습이 된다.
   const signedAct = (day) => {
     const kept = s.flags.stagePick
@@ -612,7 +657,7 @@ const {
   function stageDayView(item = {}) {
     const day = stageDayOf(s)
     if (!day) return done()
-    artLoad([kidMini(), ...cast])
+    artLoad([kidMini(), 'home', ...cast])
     // 무대 그림을 줄 맨 앞에 세운다. 순서지 옆 사진이 열릴 때 이미 와 있어야 한다.
     photo.css(setOf().place, s)
     if (item.show) return item.show.shot ? bowView(item, day) : dayView(item, day)
@@ -635,10 +680,10 @@ const {
       },
       grades[year(s)] + ' 9월 첫째 주',
     )
-    $('caption').innerHTML = `<p>${quote(tell(s, fall.paper))}</p>${wall()}`
+    $('caption').innerHTML = `<p>${quote(paperOf(day))}</p>${wall()}`
     write(
       `<div class="yr-form"><h1>${tell(s, day.name)} 신청서</h1><p class="yr-rule"><b>하나만 고르세요</b></p>` +
-        day.acts.map((act, n) => actCard(act, n, () => signUp(item, day, act, n))).join('') +
+        actsOf(day).map((act, n) => actCard(act, n, () => signUp(item, day, act, n))).join('') +
         '</div>',
     )
     squeeze()
@@ -654,7 +699,7 @@ const {
       return (
         `<span class="yr-peg"${by ? ` data-grade="${old.grade}"` : ''}${now ? (by ? ' data-new' : ' data-now') : ''}` +
         `${by ? ` title="${tell(s, old.name)}, ${tell(s, old.act)}"` : ''}>` +
-        (by ? face('child', by.face, 40, { ...s, turn: old.turn }) : `<i>${now ? '?' : ''}</i>`) +
+        (by ? face('child', old.calm && by.face === 'cheer' ? 'home' : by.face, 40, { ...s, turn: old.turn }) : `<i>${now ? '?' : ''}</i>`) +
         `<small>${by ? by.seal : grades[y]}</small></span>`
       )
     }
@@ -672,7 +717,8 @@ const {
   }
   function actCard(act, k, fn) {
     const hint = stageHint(s, act),
-      [n, mood, lines] = nerves[hint] || nerves['해 볼 만해요'],
+      [n, mood, plain] = nerves[hint] || nerves['해 볼 만해요'],
+      lines = (heavy() && aching(s) && hushNerves[hint]) || plain,
       // 셋이 같은 표정이어도 같은 말을 두 번 하지는 않는다.
       said = lines[(Math.floor(roll(s, 'yr/act') * lines.length) + k) % lines.length],
       [what, have, most, word] = prepOf(act)
@@ -690,6 +736,9 @@ const {
   function goOn(item, day, act) {
     const r = playStage(s, act.key)
     if (!r) return false
+    // 앨범과 냉장고에도 그날 그 얼굴로 남긴다.
+    if (heavy() && s.log[0]?.face === 'cheer') s.log[0].face = 'home'
+    if (heavy()) s.flags.stages.at(-1).calm = true
     item.show = { ...r, key: act.key, act: tell(s, act.name), flair: flairOf(act) }
     save()
     return true
@@ -723,7 +772,7 @@ const {
       { place: fall.at || 'living', who: fall.who || 'child', face: ['cheer', 'school', 'school'][level()] },
       grades[year(s)] + ' 9월 첫째 주',
     )
-    $('caption').innerHTML = `<p>${quote(tell(s, fall.paper))}</p>${wall()}`
+    $('caption').innerHTML = `<p>${quote(paperOf(day))}</p>${wall()}`
     write(
       `<div class="yr-form yr-done"><h1>${tell(s, day.name)} 신청서</h1>` +
         actCard(act, day.acts.indexOf(act), () => {}).replace('yr-act', 'yr-act yr-signed') +
@@ -733,8 +782,26 @@ const {
     )
     squeeze()
   }
+  // 아이가 힘든 일을 겪는 가을에는 집에서 하는 연습도 떠들썩하지 않다. 밖에서 하는 연습과 방에서 하는 연습.
+  const hushPractice = [
+    [
+      '{아이}이/가 저녁마다 혼자 나가서 연습하고 왔다. 같이 가 줄까 하고 물었더니 고개를 저었다. 그래서 들어올 때까지 현관 불을 켜 놨다.',
+      '현관에서 기다리기',
+      'door',
+      'child',
+      'quiet',
+    ],
+    [
+      '밤마다 {아이} 방에서 연습하는 소리가 작게 났다. 문이 한 뼘 열려 있었다. 들어가지는 않고, 끝난 다음에 우유만 놓고 나왔다.',
+      '우유 놓고 나오기',
+      'shutDoor',
+      'meOnly',
+      'quiet',
+    ],
+  ]
   function homeView(item, day) {
-    const [text, go, place, who, look] = rehearsals[item.show.key] || []
+    const hush = heavy() && aching(s) && hushPractice[/relay|cheer|map|foam|food/.test(item.show.key) ? 0 : 1]
+    const [text, go, place, who, look] = hush || rehearsals[item.show.key] || []
     if (!text) return dayView(item, day)
     // area 는 지금 사는 동네의 길이다.
     const at = place === 'area' ? 'area:' + s.area : place
@@ -1422,7 +1489,7 @@ const {
         const quiet = phase === 'hush',
           act = acts[show.key] || acts.song,
           bend = quiet && !still() ? Math.sin(Math.min(1, Math.max(0, rest - 0.25)) * Math.PI) : 0,
-          glad = !quiet && rest > 0.6 && show.grade !== 'fail',
+          glad = !quiet && rest > 0.6 && show.grade !== 'fail' && !heavy(),
           pose = glad ? 'hop' : act.sit ? (bend > 0.2 ? 'nod' : 'desk') : 'up'
         stagePic(g, at, show, { pose, mood: glad ? 'cheer' : 'kids', squat: bend, dark: quiet, face: [] })
         crowd(g, clock, show.loud, show.few)
@@ -1726,7 +1793,7 @@ const {
     const work = act.sit ? 'desk' : act.run ? 'hop' : 'up'
     if (t < CRISIS[0]) return work
     if (grade === 'fail' && t < POSE[1]) return act.sit && !act.fall ? 'nod' : 'down'
-    return t < POSE[0] ? work : 'hop'
+    return t < POSE[0] || heavy() ? work : 'hop'
   }
   // 크게 끼워 넣는 얼굴. [표정, 얼마나 열렸는지]
   function faceAt(t, { grade }) {
@@ -2420,6 +2487,8 @@ const {
   // 먼저 있던 표정 세 장은 맨 앞에 초등학교 3학년 칸이 하나 더 있다. 그 표정이 아직 안 왔으면 먼저 온 얼굴로 그린다.
   function drawKid(g, mood, x, y, size, look = {}) {
     const no = level() + (s.family.girl ? 0 : 4)
+    // 잘했어도 활짝 웃지는 않는 가을이 있다. 입꼬리만 올라간 얼굴로 그린다. 교복 입은 얼굴은 kids 가 그렇다.
+    if (/cheer|kids/.test(mood) && heavy()) mood = level() ? 'kids' : 'home'
     ;[mood, 'kids', 'cheer'].some((name) =>
       drawSprite(g, name, no + ['kids', 'cheer', 'quiet'].includes(name), x, y, size, look),
     )

@@ -1,18 +1,37 @@
 'use strict'
 // 선 아래로 내려간 사이와 의욕의 글. 셈은 affairs.js 가 한다.
-//   slides     내리막 셋: couple(부부 사이) bond(아이와 나 사이) will(아이 의욕)
-//   slideTalk  계절 화면과 냉장고 쪽지에 붙는 말
-//   edgeNotes  수치가 위험한 선을 처음 넘은 주에 흐르는 줄 밑에 붙는 내레이션
+//   slides      내리막 셋: couple(부부 사이) bond(아이와 나 사이) will(아이 의욕)
+//   slideTalk   계절 화면과 냉장고 쪽지에 붙는 말
+//   edgeNotes   수치가 위험한 선을 처음 넘은 주에 흐르는 줄 밑에 붙는 내레이션
+//   clingLines  중학생이 된 뒤 일 년 넘게 옆에만 있어 준 집의 줄. clingWhy 는 그 밑의 내레이션
 //
 // slides[이름] = {
 //   key 수치 · edge 이 아래로 내려가면 시작 · safe 이 위로 올라가면 끝 · drop 한 주에 내려가는 폭 · rise 챙기는 동안 한 주에 오르는 폭의 위아래
 //   role · dir 이것을 고르고 있으면 멈춘다                if 이 집에 맞을 때만
-//   start more hold over deep   벌어진 일 한 줄씩. 본 줄은 다 돌 때까지 다시 안 나온다
+//   start more hold over deep   벌어진 일 한 줄씩. 적힌 차례로 나오고, 본 줄은 다 돌 때까지 다시 안 나온다
 //   low        바닥에 닿은 집의 줄(한 해에 한 번)          apart 따로 사는 동안의 줄(couple 만)
 //   startWhy moreWhy holdWhy overWhy deepWhy lowWhy apartWhy   그 밑에 붙는 내레이션. {값}은 지금, {앞값}은 지난번에 말한 수치다
 //   heldWhy    벌써 챙기고 있는 집에서 시작했을 때의 내레이션
 // }
 // 내레이션은 글이거나, 글 여럿의 묶음(차례로 돈다)이거나, (s) => 글 이다.
+// 휴대폰 그림 밑에 세 줄로 들어가야 한다. 이름과 수를 넣어 85자, 두 문장까지. 앞 문장은 무엇이 어떻게 됐나, 뒤 문장은 무엇을 하면 되나.
+// 선까지 올리면 매주 내려가던 것은 끝나지만, 몇 달을 또 안 챙기면 다시 시작된다. ‘이제 괜찮다’고 적지 않는다.
+
+// 기숙 학원에 들어간 아이는 집에 없다. 캠프나 연수를 간 주도 그렇다.
+const slideBoards = (s) => year(s) === 10 && s.repeatMode === 3
+const slideHome = (s) => !slideBoards(s) && !awayNow(s)
+const slideSchool = (s) => year(s) < 10 && !finished(s) && !isVacation(s) && !schoolOut(s)
+// 지금 내리막을 멈춘 카드의 이름. 고른 카드가 아니라 얼마 전 이야기 덕에 멈췄으면 빈 글이다.
+const slideCard = (s, id) =>
+  slides[id].role?.includes(s.role) ? meRoles[s.role].name : slides[id].dir?.includes(s.dir) ? childDirs[s.dir].name : ''
+// 그 내레이션을 몇 번째 하는지 보고 차례로 돌린다. 집의 형편에 따라 묶음이 갈리는 내레이션이 쓴다.
+const slideTurn = (s, mark, list) => list[((s.count['slide/' + mark] || 1) - 1) % list.length]
+// 줄을 고른 뒤 월말 셈에서 도로 올랐나. 그런 주에는 ‘내려갔다’고 하지 않는다.
+const slideRose = (s, id, was = s.slides?.[id]?.said ?? 100) => Math.round(s[slides[id].key]) > was
+// 부부가 어디까지 갔나: 0 아직 · 1 크게 싸웠다 · 2 짝이 나갔다 왔다 · 3 두 번 나갔다 왔다
+const slideRift = (s) =>
+  s.count['h-separate'] ? Math.min(3, 1 + s.count['h-separate']) : s.count['h-fight'] > 1 || s.turn - (s.seen['h-fight'] ?? -99) < 24 ? 1 : 0
+
 const slides = {
   couple: {
     key: '부부',
@@ -23,59 +42,144 @@ const slides = {
     role: ['us'],
     if: (s) => !on(s, 'separate'),
     start: [
-      { t: '오늘 {짝}과/와 나눈 말을 세어 봤다. “밥은?” “먹었어.” “{아이}은/는?” “자.” 네 마디였다.', place: 'kitchenNight', who: 'couple', face: 'quiet', run: 'rest', light: 'night' },
-      { t: '{짝}이/가 식탁에 앉았는데 내가 빨래를 개러 일어났다. 갤 빨래는 세 장이었다.', place: 'kitchen', who: 'couple', face: 'quiet', run: 'walk' },
-      { t: '저녁을 차려 놓고 {짝}한테 밥 먹으라고 문자를 보냈다. {짝}은/는 안방에 있었다. ‘응’ 하고 답이 왔다.', place: 'kitchen', who: 'meOnly', face: 'quiet', run: 'phone' },
-      { t: '{짝}은/는 안방에서, 나는 거실에서 같은 드라마를 봤다. 웃기는 장면에서 안방 웃음소리가 벽 너머로 들렸다.', place: 'living', who: 'meOnly', face: 'quiet', run: 'rest', light: 'night' },
+      { t: '오늘 {짝}과/와 나눈 말을 세어 봤다. “밥은?” “먹었어.” “{아이}은/는?” “자.” 네 마디였다.', place: 'kitchenNight', who: 'couple', face: 'quiet', run: 'rest', light: 'night', emote: '...', if: slideHome },
+      { t: '{짝}이/가 식탁에 앉길래 나는 빨래를 개러 일어났다. 갤 빨래는 세 장뿐이었다. {짝}은/는 혼자 저녁을 먹었다.', place: 'kitchen', who: 'couple', face: 'quiet', run: 'rest', emote: '...' },
+      { t: '{짝}이/가 저녁 내내 무슨 얘기를 했다. 나는 휴대폰을 보면서 “응, 응” 했다. 자려고 누웠는데 무슨 얘기였는지 생각이 안 났다.', place: 'living', who: 'couple', face: 'quiet', run: 'rest', light: 'night', emote: '...' },
+      { t: '저녁을 차려 놓고 {짝}한테 밥 먹으라고 문자를 보냈다. {짝}은/는 안방에 있었다. ‘응’ 하고 문자로 답이 왔다.', place: 'kitchen', who: 'meOnly', face: 'quiet', run: 'phone', emote: '...' },
+      { t: '{짝}한테 할 얘기가 있었는데 {아이} 얘기만 삼십 분을 했다. 하려던 얘기는 {짝}이/가 잠든 다음에 생각났다.', place: 'living', who: 'couple', face: 'quiet', run: 'rest', light: 'night', emote: '...' },
+      { t: '{짝}이/가 사진을 보여 줬다. 둘이 자주 가던 국숫집이 문을 닫았다. 마지막으로 같이 간 게 언제인지 둘 다 기억을 못 했다.', place: 'kitchen', who: 'couple', face: 'quiet', run: 'phone', emote: '...' },
     ],
-    startWhy: '부부 사이가 45 아래로 떨어졌다(지금 {값}). 이제 챙기지 않으면 매달 두세 점씩 더 멀어진다. ‘우리 둘을 챙긴다’를 고르면 멈춘다.',
+    startWhy: (s) =>
+      s.count['slide/couplestart'] > 1
+        ? slideTurn(s, 'couplestart', [
+            '한동안 서로 못 챙겨서 부부 사이가 또 45 아래다(지금 {값}). ‘우리 둘을 챙긴다’로 54까지 올리지 않으면 매주 더 멀어진다.',
+            '부부 사이가 다시 45 아래로 내려왔다(지금 {값}). 이대로 두면 매주 더 멀어지고, ‘우리 둘을 챙긴다’로 54까지 올리면 끝난다.',
+          ])
+        : '부부 사이가 45 아래로 떨어져서 이제 매주 더 멀어진다(지금 {값}). ‘우리 둘을 챙긴다’를 골라서 54까지 올리면 끝난다.',
+    heldWhy: '부부 사이가 45 아래로 떨어졌다(지금 {값}). 다행히 지금 ‘우리 둘을 챙긴다’를 하고 있으니, 54가 될 때까지 이어 가면 된다.',
     more: [
-      { t: '{짝}이/가 오늘 회사 회식이라고 했다. 달력에는 회식이 다음 주라고 적혀 있다. 나는 묻지 않았고 {짝}도 말하지 않았다.', place: 'door', who: 'me', face: 'quiet', run: 'rest', light: 'night', if: (s) => !on(s, 'jobless') },
-      { t: '{짝}한테 할 말을 {아이}한테 시켰다. “{다른부모}한테 밥 먹으라고 해.” {짝}은/는 바로 옆방에 있었다.', place: 'dinner', who: 'family', face: 'uneasy', run: 'talk' },
-      { t: '차에 둘이 탔는데 내비게이션만 말을 했다. “300미터 앞에서 우회전입니다.” {짝}이/가 “알아” 했다. 둘이 한 말은 그게 다였다.', place: 'carFront', who: 'couple', face: 'quiet', run: 'ride' },
-      { t: '{짝}이/가 자기 셔츠만 다렸다. 예전에는 내 것까지 다려 놓고 생색을 냈다. 내 셔츠는 빨래 바구니에 그대로 있었다.', place: 'living', who: 'partner', face: 'quiet', run: 'rest' },
-      { t: '{짝}도 나도 서로 말 안 하고 장을 봐 왔다. 냉장고에 두부가 네 모다. 둘 다 그걸 보고도 아무 말을 안 했다.', place: 'kitchen', who: 'couple', face: 'quiet', run: 'walk' },
-      { t: '{짝}이/가 머리를 짧게 자르고 왔다. 나는 이틀 뒤에 {아이}이/가 말해 줘서 알았다. {짝}은/는 그 이틀 동안 아무 말도 안 했다.', place: 'dinner', who: 'family', face: 'quiet', run: 'rest' },
-      { t: '텔레비전 소리만 난다. 광고가 다 끝날 때까지 {짝}도 나도 채널을 안 돌렸다.', place: 'living', who: 'couple', face: 'quiet', run: 'rest', light: 'night' },
-      { t: '부부 동반 모임에 오라는 연락이 왔다. {짝}한테 안 물어보고 둘 다 바쁘다고 답했다. {짝}은/는 그 얘기를 친구한테 듣고 왔다.', place: 'chat', who: 'meOnly', face: 'uneasy', run: 'phone' },
-      { t: '빨래를 개다가 {짝} 옷이 나오면 따로 빼놓는다. 이제 {짝} 옷은 {짝}이/가 갠다. 그러자고 정한 사람은 없다.', place: 'living', who: 'meOnly', face: 'quiet', run: 'rest' },
-      { t: '{아이}이/가 저녁을 먹다가 나한테 한 번, {짝}한테 한 번 똑같은 얘기를 했다. 우리가 서로 안 전해 준다는 걸 아는 거다.', place: 'dinner', who: 'family', face: 'uneasy', run: 'talk' },
-      { t: '비가 오는데 우산이 하나뿐이었다. {짝}이/가 나한테 주고 뛰어갔다. 고맙다고 문자를 쓰다가 지웠다.', place: 'street', who: 'meOnly', face: 'quiet', run: 'phone', light: 'rain' },
-      { t: '잘 자라는 말을 안 하고 불을 껐다. {짝}도 안 했다. 둘 다 안 자는 건 숨소리로 알았다.', place: 'living', who: 'couple', face: 'quiet', run: 'sleep', light: 'night' },
+      { t: '{짝}이/가 회식이라 늦는다고 문자를 보냈다. 달력에는 회식이 다음 주라고 적혀 있다. 나는 ‘알았어’라고만 답했다.', place: 'living', who: 'meOnly', face: 'quiet', run: 'phone', light: 'night', emote: '...', if: (s) => !on(s, 'jobless') },
+      { t: '{짝}한테 물어볼 말을 {아이}한테 시켰다. “{다른부모} 내일 몇 시에 나가는지 물어봐.” {짝}은/는 바로 옆방에 있었다.', place: 'living', who: 'family', face: 'uneasy', run: 'talk', if: slideHome },
+      { t: '{짝}이/가 자기 셔츠만 다렸다. 예전에는 내 것까지 다려 놓고 생색을 냈다. 내 셔츠는 빨래 바구니에 그대로 있었다.', place: 'living', who: 'partnerOnly', face: 'quiet', run: 'rest', emote: '...' },
+      { t: '{짝}도 나도 서로 안 물어보고 두부를 사 왔다. 냉장고에 두부가 네 모다. 둘 다 그걸 보고도 아무 말을 안 했다.', place: 'kitchen', who: 'couple', face: 'quiet', run: 'rest', emote: '...' },
+      { t: '잘 자라는 말을 안 하고 불을 껐다. {짝}도 안 했다. 둘 다 아직 안 자는 건 숨소리로 알았다.', place: 'living', who: 'couple', face: 'quiet', run: 'sleep', light: 'night', emote: '...' },
+      { t: '{짝}이/가 머리를 짧게 잘랐다. 나는 그걸 이틀 뒤에 {아이}이/가 말해 줘서 알았다. {짝}은/는 이틀 동안 아무 말도 안 했다.', place: 'dinner', who: 'family', face: 'quiet', run: 'rest', emote: '...', if: slideHome },
+      { t: '부부 동반 모임에 오라는 연락이 왔다. {짝}한테 안 물어보고 둘 다 바쁘다고 답했다. {짝}은/는 그 얘기를 친구한테 듣고 왔다.', place: 'chat', who: 'meOnly', face: 'uneasy', run: 'phone', emote: '땀' },
+      { t: '{아이}이/가 치과 가는 날을 나한테 말하고, {짝}한테 가서 또 말했다. 한 사람한테만 말하면 다른 사람은 모른다는 걸 아는 거다.', place: 'living', who: 'family', face: 'uneasy', run: 'talk', emote: '...', if: slideHome },
+      { t: '토요일 아침에 일어나 보니 {짝}이/가 없었다. 간다는 말도 문자도 없었다. 산에 갔다 온 건 저녁에 등산화를 보고 알았다.', place: 'door', who: 'meOnly', face: 'quiet', run: 'rest', emote: '...' },
+      { t: '{짝}이/가 사흘째 기침을 한다. 병원에 가 보라는 말이 안 나와서 약만 사다 식탁에 뒀다. 이틀이 지나도 약봉지가 그대로 있었다.', place: 'kitchen', who: 'meOnly', face: 'quiet', run: 'rest', emote: '...' },
+      { t: '비가 쏟아지는데 {짝}한테서 연락이 없었다. 우산 가져갔냐고 문자를 썼다가 지웠다. {짝}은/는 흠뻑 젖어서 들어왔다.', place: 'living', who: 'meOnly', face: 'quiet', run: 'phone', light: 'rain', emote: '...', if: (s) => month(s) > 3 && month(s) < 12 },
+      { t: '{짝}이/가 저녁을 밖에서 먹고 들어온 지 보름째다. 늘 3인분을 하던 밥을 오늘은 2인분만 했다. 남은 밥은 없었다.', place: 'kitchen', who: 'meOnly', face: 'quiet', run: 'rest', light: 'night', emote: '...', if: (s) => slideHome(s) && !on(s, 'jobless') },
+      { t: '{짝}과/와 소파에 앉아 텔레비전을 봤다. 홈쇼핑이 시작됐는데 둘 다 채널을 안 돌렸다. 냄비가 다 팔릴 때까지 한마디도 안 했다.', place: 'living', who: 'couple', face: 'quiet', run: 'rest', light: 'night', emote: '...' },
+      { t: '길에서 {짝} 회사 사람을 만났다. “새 팀에서 고생 많으시죠?” 하고 나한테 인사했다. {짝}이/가 팀을 옮긴 걸 그때 처음 알았다.', place: 'street', who: 'meOnly', face: 'uneasy', run: 'rest', emote: '!', if: (s) => !on(s, 'jobless') },
+      { t: '휴대폰이 꽉 차서 사진을 지웠다. {아이} 사진은 천 장이 넘는다. {짝}과/와 둘이 찍은 사진은 석 장인데 제일 최근 것이 3년 전이다.', place: 'living', who: 'meOnly', face: 'quiet', run: 'phone', light: 'night', emote: '...' },
+      { t: '자다가 깼다. {짝}이/가 침대 끝에서 등을 돌리고 자고 있었다. 우리 둘 가운데에 긴 베개가 놓여 있었다. 내가 둔 게 아니었다.', place: 'living', who: 'couple', face: 'quiet', run: 'sleep', light: 'night', emote: '...' },
     ],
     moreWhys: [
-      '부부 사이 {값}. 싸우지 않아도, 서로 챙기지 않으면 매주 더 멀어진다. ‘우리 둘을 챙긴다’를 고르면 멈춘다.',
-      '먼저 말을 거는 사람이 없어서 부부 사이가 저절로 멀어지고 있다. 지금 {값}. 54를 넘기면 챙기지 않아도 멀어지지 않는다.',
-      '부부 사이 {값}. 이야기에서 {짝}을/를 챙기는 쪽을 골라 사이가 좋아지면 한 달 남짓은 더 멀어지지 않는다.',
+      '부부 사이가 {앞값}에서 {값}으로/로 내려갔다. ‘우리 둘을 챙긴다’를 고르면 멈추고, 54까지 올리면 끝난다.',
+      '싸운 날이 없어도 서로 안 챙기면 매주 멀어진다(지금 {값}). ‘우리 둘을 챙긴다’로 한 계절을 보내면 9점쯤 오른다.',
+      '부부 사이가 {앞값}에서 {값}으로/로 또 내려갔다. 이야기에서 {짝}과/와 많이 가까워지는 쪽을 골라도 한 달 남짓은 멈춘다.',
+      '먼저 말을 거는 사람이 없어서 부부 사이가 {값}까지 내려왔다. 저절로 돌아오지는 않고, ‘우리 둘을 챙긴다’를 골라야 멈춘다.',
+      '부부 사이가 {앞값}에서 {값}으로/로 내려갔다. 30 아래로 떨어져 석 달이 지나면 크게 싸우니, 그 전에 ‘우리 둘을 챙긴다’를 골라야 한다.',
+      '부부 사이가 {값}까지 내려와서 {아이} 스트레스도 같이 오른다. ‘우리 둘을 챙긴다’를 고르면 둘 다 나아진다.',
+      '부부 사이가 그새 {앞값}에서 {값}으로/로 떨어졌다. ‘우리 둘을 챙긴다’를 고르면 바로 그 주부터 다시 오른다.',
     ],
-    lowWhy: '부부 사이 {값}. 더 내려갈 데도 별로 없다. 둘이 챙기지 않으면 이대로 굳는다.',
-    moreWhy: (s) => (s.부부 <= 15 ? slides.couple.lowWhy : slides.couple.moreWhys[s.count['slide/couplemore'] % 3]),
+    moreWhy: (s, was) =>
+      slideTurn(
+        s,
+        'couplemore',
+        slideRose(s, 'couple', was)
+          ? ['부부 사이가 45 아래로 내려간 뒤로 제자리를 못 찾는다(지금 {값}). ‘우리 둘을 챙긴다’로 54까지 올려야 끝난다.']
+          : s.부부 >= 30
+            ? slides.couple.moreWhys
+            : [
+              '부부 사이가 {앞값}에서 {값}으로/로 내려갔다. 30 아래에서는 더 빨리 멀어지니 ‘우리 둘을 챙긴다’를 서둘러 골라야 한다.',
+              [
+                '부부 사이가 {앞값}에서 {값}으로/로 내려갔다. 30 아래로 석 달이 지나면 크게 싸우니 ‘우리 둘을 챙긴다’부터 골라야 한다.',
+                '크게 싸운 뒤에도 부부 사이가 {앞값}에서 {값}으로/로 내려갔다. ‘우리 둘을 챙긴다’를 안 고르면 {짝}이/가 집을 나갈 수 있다.',
+                '{짝}이/가 돌아온 뒤에도 부부 사이가 {앞값}에서 {값}으로/로 내려갔다. ‘우리 둘을 챙긴다’를 안 고르면 또 나갈 수 있다.',
+                '{짝}이/가 두 번 나갔다 왔는데도 부부 사이가 {앞값}에서 {값}으로/로 내려갔다. ‘우리 둘을 챙긴다’를 골라야 멈춘다.',
+              ][slideRift(s)],
+              '부부 사이가 {값}까지 내려와서 {아이}이/가 집에서도 눈치를 본다. ‘우리 둘을 챙긴다’를 고르면 여기서도 다시 오른다.',
+            ],
+      ),
     deep: [
-      { t: '{짝}이/가 거실에서 잔 지 일주일째다. 허리가 아파서 그런다고 한다. 소파가 침대보다 짧다.', place: 'living', who: 'partnerOnly', face: 'quiet', run: 'sleep', light: 'night' },
-      { t: '{짝}이/가 여행 가방을 꺼내 베란다에 세워 뒀다. 먼지를 털려고 꺼냈다고 한다. 가방은 사흘이 지나도 거기 있었다.', place: 'living', who: 'partnerOnly', face: 'quiet', run: 'walk' },
-      { t: '국이 짜다는 말로 시작해서 둘 다 언성이 높아졌다. {아이}이/가 제 밥그릇을 들고 방으로 들어갔다. 그제야 둘 다 입을 다물었다.', place: 'dinner', who: 'family', face: 'uneasy', run: 'talk', emote: '욱' },
+      { t: '{짝}이/가 거실에서 잔 지 일주일째다. 허리가 아파서 그런다고 한다. 소파가 짧아서 발이 밖으로 나와 있었다.', place: 'living', who: 'partnerOnly', face: 'quiet', run: 'sleep', light: 'night', emote: '...' },
+      { t: '국이 짜다는 말로 시작해서 {짝}도 나도 목소리가 커졌다. {아이}이/가 밥그릇을 들고 방으로 들어갔다. 그제야 둘 다 입을 다물었다.', place: 'dinner', who: 'family', face: 'uneasy', run: 'talk', emote: '욱', if: slideHome },
+      { t: '{아이}이/가 {친구}네 집에서 자고 와도 되냐고 물었다. 이번 달에만 세 번째다. “우리 집은 밥 먹을 때 아무도 말을 안 하잖아.”', place: 'kitchen', who: 'family', face: 'quiet', run: 'talk', emote: '...', if: slideHome },
+      { t: '{짝}이/가 여행 가방을 꺼내 현관에 세워 뒀다. 먼지를 털려고 꺼냈다고 한다. 사흘이 지나도 가방은 현관에 있었다.', place: 'door', who: 'partnerOnly', face: 'quiet', run: 'rest', emote: '...' },
     ],
-    deepWhy: '부부 사이가 30 아래로 떨어졌다(지금 {값}). 이제 더 빨리 멀어지고 별거로 번질 수 있다. {아이}도 눈치를 보느라 스트레스가 쌓인다.',
+    deepWhy: (s) =>
+      [
+        '부부 사이가 30 아래다(지금 {값}). ‘우리 둘을 챙긴다’를 안 고르고 이대로 석 달이면 크게 싸우고, 더 가면 {짝}이/가 집을 나갈 수 있다.',
+        '크게 싸운 적이 있는데 부부 사이가 또 30 아래다(지금 {값}). ‘우리 둘을 챙긴다’를 안 고르면 이번에는 {짝}이/가 집을 나갈 수 있다.',
+        '{짝}이/가 집을 나갔다 온 뒤에도 부부 사이가 30 아래다(지금 {값}). ‘우리 둘을 챙긴다’를 안 고르면 또 나갈 수 있다.',
+        '부부 사이가 다시 30 아래다(지금 {값}). {아이}이/가 눈치를 보느라 스트레스가 쌓이고, ‘우리 둘을 챙긴다’를 골라야 멈춘다.',
+      ][slideRift(s)],
+    low: [
+      { t: '{짝}과/와 며칠째 말을 안 했는지 세다가 그만뒀다. 오늘 {짝}이/가 한 말은 “택배 왔어” 하나다. 내 앞으로 온 택배였다.', place: 'door', who: 'couple', face: 'quiet', run: 'rest', emote: '...' },
+      { t: '{아이}이/가 냉장고에 종이를 붙였다. ‘둘이 하루에 한 번 말하기.’ 밑에 요일 칸도 그려 놨다. 금요일까지 한 칸도 못 채웠다.', place: 'fridge', who: 'me', face: 'quiet', run: 'rest', emote: '...', if: slideHome },
+      { t: '{짝} 회사 서류가 식탁에 놓여 있었다. 비상 연락처 칸에 내 번호 말고 {시댁} 번호가 적혀 있다. 맨 밑에 쓴 날짜는 지난달이다.', place: 'kitchen', who: 'meOnly', face: 'quiet', run: 'rest', emote: '...', if: (s) => !on(s, 'jobless') },
+      { t: '저녁 여덟 시, {짝}은/는 안방에 있고 {아이}은/는 제 방에 있다. 나는 식탁에 앉아 있다. 셋 다 집에 있는데 냉장고 소리만 들린다.', place: 'kitchenNight', who: 'meOnly', face: 'quiet', run: 'rest', light: 'night', emote: '...', if: slideHome },
+      { t: '산책을 나갔다가 지나가는 사람한테 가족사진을 부탁했다. “두 분, 조금만 더 붙으세요.” 그 말을 네 번 들었다. 다섯 번째에 {아이}이/가 우리 가운데로 들어왔다.', place: 'river', who: 'family', face: 'uneasy', run: 'rest', light: 'day', emote: '...', if: slideHome },
+      { t: '밤에 {짝}이/가 안방에서 통화하는 소리가 들렸다. “응, 우리는 그냥 그래.” 누구한테 하는 말이냐고 묻지 않았다.', place: 'living', who: 'meOnly', face: 'quiet', run: 'rest', light: 'night', emote: '...' },
+    ],
+    lowWhy: [
+      '부부 사이가 {값}까지 내려와서 이제 더 멀어질 것도 없다. 저절로 돌아오지는 않지만 ‘우리 둘을 챙긴다’를 고르면 여기서도 오른다.',
+      '부부 사이가 바닥이다(지금 {값}). 시간이 간다고 낫지는 않고, ‘우리 둘을 챙긴다’로 한 계절을 보내야 9점쯤 오른다.',
+      '부부 사이가 {값}이라 {아이} 스트레스도 계속 쌓인다. ‘우리 둘을 챙긴다’를 고르면 바닥에서도 매주 오른다.',
+    ],
+    apart: [
+      { t: '저녁에 {짝}한테서 전화가 왔다. {아이}이/가 밥은 먹었는지, 숙제는 했는지 물었다. 나한테 밥 먹었냐는 말은 끊기 직전에 나왔다.', place: 'living', who: 'meOnly', face: 'quiet', run: 'phone', light: 'night', emote: '...', if: slideHome },
+      { t: '토요일 아침에 {아이}을/를 {시댁} 앞까지 데려다줬다. {짝}이/가 나와서 차 문을 열었다. 나는 차에서 안 내리고 “내일 여섯 시에 올게” 했다.', place: 'grandma', who: 'partner', face: 'quiet', run: 'rest', light: 'day', emote: '...', if: slideHome },
+      { t: '{시댁}에서 보낸 반찬통을 {아이}이/가 들고 왔다. 내가 좋아하는 깻잎이 들어 있었다. 뚜껑에 {짝} 글씨로 ‘덜 짜게 했음’이라고 적혀 있었다.', place: 'kitchen', who: 'me', face: 'quiet', run: 'rest', emote: '...', if: slideHome },
+      { t: '보일러가 안 꺼져서 {짝}한테 문자로 물었다. 누를 단추에 동그라미를 친 사진이 왔다. ‘언제 와’라고 썼다가 지우고 ‘고마워’만 보냈다.', place: 'living', who: 'meOnly', face: 'quiet', run: 'phone', light: 'night', emote: '...' },
+      { t: '일요일 저녁에 {아이}을/를 데리러 갔다. {짝}이/가 손을 흔들어서 나도 흔들었다. 차에 타고 나서야 {아이}한테 흔든 거였다는 걸 알았다.', place: 'wayHome', who: 'me', face: 'quiet', run: 'rest', light: 'dusk', emote: '...', if: slideHome },
+    ],
+    apartWhy: (s) =>
+      s.role === 'us'
+        ? '따로 사는 동안 부부 사이가 {앞값}에서 {값}으로/로 내려갔다. ‘우리 둘을 챙긴다’를 골라 뒀으니 이제부터는 따로 살아도 다시 오른다.'
+        : '따로 사는 동안에도 부부 사이가 {앞값}에서 {값}으로/로 내려갔다. ‘우리 둘을 챙긴다’를 고르면 따로 살아도 다시 오른다.',
     hold: [
-      { t: '토요일 아침에 {짝}한테 커피를 한 잔 내려 줬다. “웬일이야.” “남아서.” 사실은 {짝} 주려고 새로 내린 거다.', place: 'kitchen', who: 'couple', face: 'home', run: 'rest' },
-      { t: '{짝}한테 먼저 전화해서 언제 오냐고 물었다. “왜, 무슨 일 있어?” 아무 일도 없다고 했더니 더 놀랐다.', place: 'living', who: 'meOnly', face: 'home', run: 'phone' },
-      { t: '둘이 쓰레기를 버리러 나갔다. 혼자 들어도 되는 봉투 하나였다. 돌아오다가 {짝}이/가 동네를 한 바퀴만 걷자고 했다.', place: 'street', who: 'couple', face: 'quiet', run: 'walk', light: 'night' },
-      { t: '{짝}이/가 좋아하는 가지볶음을 했다. {짝}은/는 맛있다는 말은 안 하고 접시를 다 비웠다. 설거지는 {짝}이/가 했다.', place: 'dinner', who: 'couple', face: 'home', run: 'rest' },
-      { t: '자기 전에 {짝}한테 오늘 뭐가 제일 힘들었냐고 물었다. {짝}이/가 “갑자기?” 하더니 불을 끄고도 계속 얘기했다.', place: 'living', who: 'couple', face: 'quiet', run: 'talk', light: 'night' },
-      { t: '저녁을 먹고 둘이 편의점까지 걸었다. 갈 때는 말이 없었다. 올 때는 {짝}이/가 아이스크림을 반으로 잘라 줬다.', place: 'store', who: 'couple', face: 'home', run: 'walk' },
+      { t: '토요일 아침에 {짝}한테 커피를 한 잔 내려 줬다. “웬일이야.” “남아서.” 사실은 {짝} 주려고 새로 내린 거다.', place: 'kitchen', who: 'couple', face: 'home', run: 'rest', emote: '♪' },
+      { t: '{짝}한테 먼저 전화해서 언제 오냐고 물었다. “왜, 무슨 일 있어?” 아무 일도 없다고 했더니 {짝}이/가 더 놀랐다.', place: 'living', who: 'meOnly', face: 'home', run: 'phone' },
+      { t: '둘이 쓰레기를 버리러 나갔다. 봉투는 하나뿐이었다. 버리고 돌아오는데 {짝}이/가 동네를 한 바퀴만 걷자고 했다.', place: 'shadows', who: 'couple', face: 'home', run: 'walk', light: 'night' },
+      { t: '{짝}이/가 좋아하는 가지볶음을 했다. {짝}은/는 맛있다는 말은 안 했지만 접시를 다 비웠다. 설거지도 {짝}이/가 했다.', place: 'dinner', who: 'couple', face: 'home', run: 'rest', emote: '♪' },
+      { t: '자기 전에 {짝}한테 오늘 뭐가 제일 힘들었냐고 물었다. “갑자기?” 하던 {짝}이/가 불을 끄고도 계속 얘기했다.', place: 'living', who: 'couple', face: 'quiet', run: 'talk', light: 'night' },
+      { t: '병원에 가는 {짝}을/를 따라갔다. 혼자 가도 된다던 {짝}이/가 대기실에서 이어폰 한쪽을 내밀었다. 둘이 옛날 노래를 들었다.', place: 'clinic', who: 'couple', face: 'home', run: 'rest', emote: '♪' },
+      { t: '점심에 {짝}한테 저녁에 뭐 먹고 싶냐고 문자를 보냈다. 답은 세 시간 뒤에 왔다. ‘김치찌개. 같이 끓이자.’', place: 'office', who: 'meOnly', face: 'home', run: 'rest', light: 'day' },
+      { t: '{짝} 양말에 구멍이 났길래 새것을 사다 서랍에 넣어 뒀다. 이튿날 {짝}이/가 그 양말을 신고 나와서 발을 들어 보였다.', place: 'living', who: 'couple', face: 'home', run: 'rest', emote: '♪' },
+      { t: '{짝}이/가 회사 얘기를 꺼냈다. 이번에는 텔레비전을 끄고 들었다. 십 분이면 끝날 줄 알았는데 다 듣고 나니 열두 시였다.', place: 'living', who: 'couple', face: 'home', run: 'talk', light: 'night', if: (s) => !on(s, 'jobless') },
+      { t: '{짝}이/가 좋아하는 드라마를 첫 회부터 같이 보기로 했다. 벌써 다 본 {짝}이/가 “여기 잘 봐” 하면서 자꾸 미리 말해 줬다.', place: 'living', who: 'couple', face: 'giggle', run: 'rest', light: 'night', emote: '♪' },
     ],
-    holdWhys: [
-      '챙기기 시작해서 부부 사이가 더 멀어지지는 않는다(지금 {값}). 54까지 올라오면 그 뒤로는 저절로 멀어지지 않는다.',
-      '부부 사이 {값}. 챙기는 동안에는 조금씩 가까워진다. 54가 되기 전에 손을 놓으면 다시 멀어진다.',
-    ],
-    holdWhy: (s) => slides.couple.holdWhys[s.count['slide/couplehold'] % 2],
+    holdWhy: (s) =>
+      slideTurn(
+        s,
+        'couplehold',
+        slideCard(s, 'couple')
+          ? [
+              '‘우리 둘을 챙긴다’를 골라서 부부 사이가 더 멀어지지 않는다(지금 {값}). 54가 되기 전에 그만두면 다시 내려간다.',
+              '둘이 보내는 시간이 생겨서 부부 사이가 다시 오른다(지금 {값}). 한 계절에 9점쯤 오르니 54가 될 때까지 이어 가야 한다.',
+              '부부 사이가 {값}에서 멈췄다. ‘우리 둘을 챙긴다’를 54까지 이어 가야 매주 멀어지던 것이 끝난다.',
+              '같이 산책하고 밥을 먹으니 부부 사이가 더 내려가지 않는다(지금 {값}). 54가 되면 다른 일을 맡아도 바로 멀어지지는 않는다.',
+            ]
+          : [
+              '얼마 전 {짝}과/와 가까워진 덕에 당분간은 더 멀어지지 않는다(지금 {값}). 그 뒤에도 안 멀어지려면 ‘우리 둘을 챙긴다’를 골라야 한다.',
+              '이야기에서 {짝}과/와 가까워져서 한 달쯤은 더 멀어지지 않는다(지금 {값}). 그 안에 ‘우리 둘을 챙긴다’를 고르면 이어서 오른다.',
+              '{짝}과/와 사이가 조금 풀렸다(지금 {값}). 그대로 두면 한 달쯤 뒤에 또 멀어지니, 그 전에 ‘우리 둘을 챙긴다’를 골라야 한다.',
+              '부부 사이가 {값}에서 한동안 버틴다. ‘우리 둘을 챙긴다’까지 고르면 54까지 계속 올릴 수 있다.',
+            ],
+      ),
     over: [
-      { t: '{짝}이/가 자기 전에 회사 얘기를 했다. 부장님 흉이었다. 둘이 이불 속에서 십 분을 웃었다. 오랜만이다.', place: 'living', who: 'couple', face: 'giggle', run: 'talk', light: 'night', if: (s) => !on(s, 'jobless') },
-      { t: '마트에 간 {짝}이/가 전화했다. “집에 두부 있어?” 냉장고를 열어 보고 없다고 했다. 이번 주에는 두부가 한 모다.', place: 'kitchen', who: 'meOnly', face: 'home', run: 'phone' },
-      { t: '텔레비전을 보던 {짝}이/가 내 어깨에 기대서 잠들었다. 팔이 저렸는데 드라마가 끝날 때까지 그대로 있었다.', place: 'living', who: 'couple', face: 'sleepy', run: 'doze', light: 'night' },
-      { t: '저녁을 먹다가 {짝}과/와 내가 동시에 “김치 더 줄까?” 했다. {아이}이/가 둘을 번갈아 보더니 밥을 한 그릇 더 달라고 했다.', place: 'dinner', who: 'family', face: 'giggle', run: 'talk' },
+      { t: '{짝}이/가 자다가 이불을 다 가져갔다. 도로 당겨 왔더니 {짝}도 이불에 말려서 따라왔다. 둘 다 웃다가 잠이 깼다.', place: 'living', who: 'couple', face: 'giggle', run: 'rest', light: 'night', emote: '♥' },
+      { t: '마트에서 {짝}이/가 전화했다. “집에 두부 있어?” 냉장고를 열어 보고 없다고 했다. 서로 묻지도 않고 두부를 사 오던 때가 있었다.', place: 'kitchen', who: 'meOnly', face: 'home', run: 'phone', emote: '♪' },
+      { t: '텔레비전을 보던 {짝}이/가 내 어깨에 기대서 잠들었다. 팔이 저렸는데 드라마가 끝날 때까지 안 움직였다.', place: 'living', who: 'couple', face: 'sleepy', run: 'doze', light: 'night', emote: '♥' },
+      { t: '저녁상에서 {짝}이/가 내 흉을 봤다. 나도 {짝} 흉을 봤다. {아이}이/가 “또 시작이네” 하면서 밥을 한 그릇 더 펐다.', place: 'dinner', who: 'family', face: 'giggle', run: 'talk', emote: '♪', if: slideHome },
     ],
-    overWhy: '부부 사이가 {값}까지 올라왔다. 이제 가만히 있어도 저절로 멀어지지는 않는다.',
+    overWhy: [
+      '부부 사이가 {값}까지 올라와서 매주 멀어지던 것이 끝났다. 그래도 서너 달을 또 안 챙기면 다시 멀어질 수 있다.',
+      '부부 사이가 {값}까지 돌아왔다. 이제 매주 멀어지지는 않지만, 45 아래로 떨어지면 또 매주 멀어진다.',
+    ],
   },
   bond: {
     key: '신뢰',
@@ -85,40 +189,128 @@ const slides = {
     rise: [0.35, 0.8],
     role: ['near'],
     dir: ['like'],
+    if: (s) => !slideBoards(s),
     start: [
-      { t: '{아이}한테 오늘 어땠냐고 물었다. “그냥.” 어제도, 그저께도 “그냥”이었다.', place: 'door', who: 'me', face: 'quiet', run: 'walk' },
-      { t: '{아이}이/가 집에 오자마자 방으로 들어갔다. 내가 “왔어?” 하기도 전에 방문이 닫혔다.', place: 'shutDoor', who: 'meOnly', face: 'quiet', run: 'walk' },
-      { t: '{아이}한테 전화했더니 “왜” 했다. 밥 먹었냐고 물으니 “어” 했다. 그러고 끊었다. 통화 시간은 9초였다.', place: 'living', who: 'meOnly', face: 'uneasy', run: 'phone' },
+      { t: '{아이}이/가 집에 오자마자 방으로 들어갔다. 내가 “왔어?” 하기도 전에 방문이 닫혔다.', place: 'shutDoor', who: 'meOnly', face: 'quiet', run: 'rest', emote: '...' },
+      { t: '{아이}한테 오늘 어땠냐고 물었다. “똑같지 뭐.” 뭐랑 똑같냐고 했더니 “어제랑” 했다. 어제도 그렇게 대답했다.', place: 'door', who: 'me', face: 'quiet', run: 'rest', emote: '...' },
+      { t: '주말에 영화 보러 가자고 했더니 {아이}이/가 “누구랑?” 하고 물었다. 나랑 가자고 했다. “…나 그날 바빠.”', place: 'living', who: 'me', face: 'quiet', run: 'talk', emote: '...' },
+      { t: '{아이}한테 전화했더니 “왜” 했다. 밥 먹었냐고 물었더니 “어” 했다. 다음에 할 말을 찾는 사이에 전화가 끊겼다.', place: 'living', who: 'meOnly', face: 'uneasy', run: 'phone', emote: '...' },
+      { t: '{아이}이/가 현관에서 신발을 신었다. 어디 가냐고 물었더니 “잠깐” 했다. 누구랑 가는지, 언제 오는지는 말을 안 했다.', place: 'door', who: 'me', face: 'quiet', run: 'rest', emote: '...' },
+      { t: '{아이} 사진을 찍으려고 휴대폰을 들었더니 {아이}이/가 손바닥으로 얼굴을 가렸다. 사진에는 손만 크게 나왔다.', place: 'living', who: 'me', face: 'sulky', run: 'phone', emote: '땀' },
     ],
-    startWhy: '{아이}이랑/랑 나 사이가 40 아래로 떨어졌다(지금 {값}). 이대로 두면 매주 더 멀어진다. ‘아이 옆에 있어 준다’나 ‘좋아하는 걸 밀어준다’를 고르면 멈춘다.',
+    startWhy: (s) =>
+      s.count['slide/bondstart'] > 1
+        ? slideTurn(s, 'bondstart', [
+            '{아이}이랑/랑 나 사이가 또 40 아래다(지금 {값}). ‘아이 옆에 있어 준다’나 ‘좋아하는 걸 밀어준다’로 49까지 올리지 않으면 매주 멀어진다.',
+            '{아이}이랑/랑 나 사이가 다시 40 아래로 내려왔다(지금 {값}). 매주 더 멀어지니 ‘아이 옆에 있어 준다’로 49까지 올려야 끝난다.',
+          ])
+        : '{아이}이랑/랑 나 사이가 40 아래라 매주 더 멀어진다(지금 {값}). ‘아이 옆에 있어 준다’나 ‘좋아하는 걸 밀어준다’로 49까지 올리면 끝난다.',
+    heldWhy: (s) =>
+      slideTurn(s, 'bondheld', [
+        `{아이}이랑/랑 나 사이가 40 아래로 떨어졌다(지금 {값}). 다행히 지금 ‘${slideCard(s, 'bond')}’를 하고 있으니, 49가 될 때까지 이어 가면 된다.`,
+        `{아이}이랑/랑 나 사이가 또 40 아래다(지금 {값}). ‘${slideCard(s, 'bond')}’를 하고 있어서 더 멀어지지는 않고, 49까지 다시 올리면 끝난다.`,
+        `무슨 일이 있었는지 {아이}이/가 또 멀어졌다(지금 사이 {값}). ‘${slideCard(s, 'bond')}’를 그만두지만 않으면 매주 다시 오른다.`,
+      ]),
     more: [
-      { t: '{아이}이/가 학교 준비물 얘기를 {짝}한테만 했다. 나는 다음 날 식탁에 놓인 영수증을 보고 알았다.', place: 'kitchen', who: 'me', face: 'quiet', run: 'rest', if: (s) => !on(s, 'separate') && !isVacation(s) },
-      { t: '{아이} 방문을 두드렸다. 음악 소리가 줄었다. 문은 안 열리고 “왜” 소리만 나왔다.', place: 'shutDoor', who: 'meOnly', face: 'quiet', run: 'rest', light: 'night' },
-      { t: '{아이} 카톡 사진이 바뀌었다. 어디서 찍은 거냐고 문자를 보냈다. 읽었다는 표시만 뜨고 답은 안 왔다.', place: 'chat', who: 'meOnly', face: 'uneasy', run: 'phone' },
-      { t: '담임 선생님이 전화하셨다. {아이}이/가 요즘 칠판 글씨가 잘 안 보인다고 했단다. 나한테는 그런 말을 한 적이 없다.', place: 'living', who: 'meOnly', face: 'uneasy', run: 'phone', if: (s) => year(s) < 10 && !isVacation(s) && !schoolOut(s) },
-      { t: '{아이}이/가 웃으면서 통화하다가 내가 들어가니까 목소리를 낮췄다. 나는 빈 컵만 들고 나왔다.', place: 'room', who: 'me', face: 'quiet', run: 'phone' },
-      { t: '필요한 거 없냐고 {아이}한테 물었다. “없어.” 작년에는 갖고 싶은 것 세 가지를 적어서 냉장고에 붙여 놓던 애다.', place: 'fridge', who: 'me', face: 'quiet', run: 'talk' },
-      { t: '{아이}이/가 좋아하는 떡볶이를 해 놨다. {아이}은/는 “먹고 왔어” 하고 방으로 갔다. 그 떡볶이를 내가 이틀 동안 먹었다.', place: 'kitchen', who: 'meOnly', face: 'quiet', run: 'rest' },
+      { t: '{아이}이/가 학교 준비물 얘기를 {짝}한테만 했다. 나는 다음 날 식탁에 놓인 문구점 영수증을 보고 알았다.', place: 'kitchen', who: 'meOnly', face: 'quiet', run: 'rest', emote: '...', if: (s) => !on(s, 'separate') && slideSchool(s) },
+      { t: '{아이} 방문을 두드렸다. 음악 소리가 줄었다. “이따가” 하는 소리만 나고, 자기 전까지 문은 안 열렸다.', place: 'shutDoor', who: 'meOnly', face: 'quiet', run: 'rest', light: 'night', emote: '...' },
+      { t: '{아이} 카톡 사진이 바뀌었다. 어디서 찍은 거냐고 문자를 보냈다. 읽었다는 표시만 뜨고 답은 안 왔다.', place: 'office', who: 'meOnly', face: 'uneasy', run: 'phone', light: 'day', emote: '...', if: (s) => year(s) > 3 || on(s, 'phone') },
+      { t: '{아이}이/가 좋아하는 떡볶이를 해 놨다. {아이}은/는 “먹고 왔어” 하고 방으로 갔다. 그 떡볶이를 내가 이틀 동안 먹었다.', place: 'kitchen', who: 'meOnly', face: 'quiet', run: 'rest', emote: '...' },
+      { t: '담임 선생님이 전화하셨다. {아이}이/가 칠판 글씨가 잘 안 보인다고 했단다. 나한테는 눈이 나빠졌다는 말을 한 적이 없다.', place: 'living', who: 'meOnly', face: 'uneasy', run: 'phone', emote: '!', if: slideSchool },
+      { t: '{아이}이/가 웃으면서 통화하고 있었다. 내가 방에 들어가니까 목소리를 낮췄다. 나는 빈 컵만 들고 나왔다.', place: 'room', who: 'me', face: 'quiet', run: 'phone', emote: '...' },
+      { t: '필요한 거 없냐고 {아이}한테 물었다. “없어.” 작년에는 갖고 싶은 것 세 가지를 적어서 냉장고에 붙여 놓던 애다.', place: 'fridge', who: 'me', face: 'quiet', run: 'rest', emote: '...', if: (s) => year(s) < 6 },
+      { t: '{아이}이/가 할머니랑 전화로 한 시간을 떠들었다. 부엌에서 그 얘기가 다 들렸다. 나한테는 하나도 안 한 얘기였다.', place: 'kitchen', who: 'meOnly', face: 'quiet', run: 'rest', emote: '...' },
+      { t: '차에 탄 {아이}이/가 앞자리를 두고 뒷자리에 앉았다. 이어폰을 꽂고 창밖만 봤다. 내릴 때까지 한 번도 안 뺐다.', place: 'carBack', who: 'me', face: 'quiet', run: 'ride', emote: '...' },
+      { t: '학교에서 준 종이에 ‘아이의 요즘 고민’을 쓰는 칸이 있었다. 십 분을 앉아 있다가 ‘잘 모르겠습니다’라고 썼다.', place: 'kitchen', who: 'meOnly', face: 'quiet', run: 'write', emote: '...', if: slideSchool },
+      { t: '감기약을 사 왔더니 {아이}이/가 벌써 먹었다고 했다. 사흘 전부터 아팠단다. 같은 집에 살면서 나는 그걸 몰랐다.', place: 'room', who: 'me', face: 'quiet', run: 'rest', emote: '...' },
+      { t: '{아이}이/가 운동화를 사야 한다고 문자를 보냈다. 나는 거실에 있었고 {아이}은/는 방에 있었다. 돈을 보내니까 ‘ㅇㅇ’ 하고 답이 왔다.', place: 'living', who: 'meOnly', face: 'quiet', run: 'phone', emote: '...', if: (s) => year(s) > 3 },
+      { t: '저녁을 먹으면서 요즘 누구랑 친하냐고 {아이}한테 물었다. “말해도 {나}은/는 몰라.” 그러고는 밥그릇을 들고 일어났다.', place: 'dinner', who: 'me', face: 'quiet', run: 'talk', emote: '...' },
+      { t: '밤에 {아이} 방에서 훌쩍이는 소리가 났다. 문을 열었더니 “하품한 거야” 했다. 눈이 빨갰다. 더 못 묻고 불을 꺼 주고 나왔다.', place: 'room', who: 'me', face: 'uneasy', run: 'rest', light: 'night', emote: '...' },
     ],
-    moreWhy: '{아이}이랑/랑 나 사이 {값}. 옆에 있어 주지 않으면 매주 더 멀어지고, 무슨 일이 생겨도 나한테 말하지 않는다.',
+    moreWhys: [
+      '{아이}이랑/랑 나 사이가 {앞값}에서 {값}으로/로 내려갔다. ‘아이 옆에 있어 준다’나 ‘좋아하는 걸 밀어준다’를 고르면 멈춘다.',
+      '같이 있는 시간이 줄어서 {아이}이/가 매주 더 멀어진다(지금 {값}). ‘아이 옆에 있어 준다’로 49까지 올리면 끝난다.',
+      '{아이}이랑/랑 나 사이가 {앞값}에서 {값}으로/로 또 내려갔다. 이야기에서 {아이}이랑/랑 많이 가까워지는 쪽을 골라도 한 달 남짓은 멈춘다.',
+      '{아이}이/가 집에 와도 나랑 말을 안 한다(지금 사이 {값}). 옆에 있어 줄 틈이 없으면 ‘좋아하는 걸 밀어준다’를 골라도 멈춘다.',
+      '{아이}이랑/랑 나 사이가 {앞값}에서 {값}으로/로 내려갔다. 힘든 일이 생겨도 나한테 말을 안 하니 ‘아이 옆에 있어 준다’를 골라야 한다.',
+      '{아이}이랑/랑 나 사이가 {값}까지 내려왔다. 가까워지는 데도 멀어질 때만큼 걸리니 ‘아이 옆에 있어 준다’를 미루면 안 된다.',
+      '{아이}이랑/랑 나 사이가 그새 {앞값}에서 {값}으로/로 떨어졌다. ‘아이 옆에 있어 준다’를 고르면 바로 그 주부터 다시 오른다.',
+    ],
+    moreWhy: (s, was) =>
+      slideTurn(
+        s,
+        'bondmore',
+        slideRose(s, 'bond', was)
+          ? ['{아이}이랑/랑 나 사이가 40 아래로 내려간 뒤로 제자리를 못 찾는다(지금 {값}). ‘아이 옆에 있어 준다’로 49까지 올려야 끝난다.']
+          : s.신뢰 >= 28
+            ? slides.bond.moreWhys
+            : [
+              '{아이}이랑/랑 나 사이가 {앞값}에서 {값}으로/로 내려갔다. 28 아래에서는 더 빨리 멀어지니 ‘아이 옆에 있어 준다’를 서둘러 골라야 한다.',
+              '{아이}이/가 나를 피한다(지금 사이 {값}). ‘아이 옆에 있어 준다’나 ‘좋아하는 걸 밀어준다’를 고르면 여기서도 다시 오른다.',
+              '{아이}이랑/랑 나 사이가 {앞값}에서 {값}으로/로 또 내려갔다. 저절로 돌아오지는 않고, ‘아이 옆에 있어 준다’를 골라야 멈춘다.',
+            ],
+      ),
     deep: [
-      { t: '{아이}이/가 밥을 방으로 들고 들어갔다. 밤에 보니 빈 그릇만 방문 앞에 나와 있었다. 오늘은 얼굴을 한 번도 못 봤다.', place: 'shutDoor', who: 'meOnly', face: 'quiet', run: 'rest', light: 'night' },
-      { t: '학원에서 {아이}이/가 사흘째 안 왔다고 전화가 왔다. 어제 저녁에 학원 어땠냐고 물었을 때는 “똑같지” 했다.', place: 'living', who: 'meOnly', face: 'uneasy', run: 'phone', emote: '!', if: (s) => has(s, 'academy') },
+      { t: '{아이} 방문 앞에 저녁밥을 뒀다. 밤에 보니 빈 그릇만 나와 있었다. 오늘은 {아이} 얼굴을 한 번도 못 봤다.', place: 'shutDoor', who: 'meOnly', face: 'quiet', run: 'rest', light: 'night', emote: '...' },
+      { t: '{아이}이/가 사흘째 안 왔다고 학원에서 전화가 왔다. 어제 저녁에 학원 어땠냐고 물었을 때는 “재밌었어” 했다.', place: 'living', who: 'meOnly', face: 'uneasy', run: 'phone', emote: '!', if: (s) => has(s, 'academy') },
+      { t: '{아이} 외투 주머니에서 보건실에 누워 있었다는 확인증이 세 장 나왔다. 셋 다 이번 달 날짜다. 나는 하나도 듣지 못했다.', place: 'living', who: 'meOnly', face: 'uneasy', run: 'rest', emote: '!', if: slideSchool },
+      { t: '밤 열 시가 넘어도 {아이}이/가 안 들어왔다. 전화를 세 번 안 받더니 문자가 왔다. ‘가는 중.’ 어디서 오는지는 안 적혀 있었다.', place: 'door', who: 'meOnly', face: 'uneasy', run: 'phone', light: 'night', emote: '땀', if: (s) => year(s) > 3 },
     ],
-    deepWhy: '{아이}이랑/랑 나 사이가 28 아래로 떨어졌다(지금 {값}). 이제 학원을 빠지거나 거짓말을 해도 내가 먼저 알기 어렵다.',
+    deepWhy:
+      '{아이}이랑/랑 나 사이가 28 아래라 더 빨리 멀어진다(지금 {값}). 무슨 일이 생겨도 내가 늦게 알게 되니 ‘아이 옆에 있어 준다’부터 골라야 한다.',
+    low: [
+      { t: '현관에서 마주친 {아이}이/가 고개만 까딱하고 지나갔다. 옆집 어른한테 하는 인사와 똑같았다.', place: 'door', who: 'me', face: 'quiet', run: 'rest', emote: '...' },
+      { t: '{아이}이/가 이번 주에 나한테 한 말은 “비켜” 하나다. 내가 냉장고 앞에 서 있었다. {아이}은/는 물을 꺼내서 방으로 들어갔다.', place: 'fridge', who: 'me', face: 'quiet', run: 'rest', emote: '...' },
+      { t: '{아이}한테 전화를 걸었더니 식탁에 두고 간 휴대폰이 울렸다. 화면에 ‘{나}’가 아니라 열한 자리 번호만 떠 있었다.', place: 'kitchen', who: 'meOnly', face: 'quiet', run: 'phone', emote: '...', if: (s) => year(s) > 3 },
+      { t: '학교 숙제로 부모 인터뷰를 해 가야 한다고 했다. {아이}이/가 나한테 안 묻고 다 써 놨다. ‘{나}의 꿈’ 칸에는 ‘모름’이라고 적혀 있었다.', place: 'desk', who: 'meOnly', face: 'quiet', run: 'rest', emote: '...', if: (s) => slideSchool(s) && year(s) < 7 },
+    ],
+    lowWhy: [
+      '{아이}이랑/랑 나 사이가 {값}까지 내려와서 더 멀어질 것도 없다. 저절로 돌아오지는 않지만 ‘아이 옆에 있어 준다’를 고르면 여기서도 오른다.',
+      '{아이}이랑/랑 나 사이가 바닥이다(지금 {값}). 시간이 간다고 낫지는 않고, ‘아이 옆에 있어 준다’를 골라야 매주 다시 오른다.',
+    ],
     hold: [
-      { t: '학원 앞에 차를 대고 기다렸다. {아이}이/가 뒷자리에 탔다. 라디오만 들으며 왔다. 내리면서 {아이}이/가 “내일도 와?” 했다.', place: 'carFront', who: 'me', face: 'quiet', run: 'ride', light: 'night', if: (s) => has(s, 'academy') },
       { t: '{아이} 방 문턱에 앉아 빵을 뜯어 먹었다. 아무것도 안 물었다. 책상에 있던 {아이}이/가 손을 내밀길래 반을 줬다.', place: 'room', who: 'me', face: 'quiet', run: 'rest', light: 'night' },
       { t: '{아이}이/가 하는 게임을 옆에서 봤다. 나는 뭐가 뭔지 하나도 모르겠다. “여기가 제일 어려워.” {아이}이/가 먼저 말했다.', place: 'screen', who: 'me', face: 'focus', run: 'rest' },
+      { t: '학원 앞에 차를 대고 기다렸다. 뒷자리에 탄 {아이}과/와 라디오만 들으며 왔다. 내리면서 {아이}이/가 “내일도 와?” 했다.', place: 'carBack', who: 'me', face: 'quiet', run: 'ride', light: 'night', if: (s) => has(s, 'academy') },
+      { t: '{아이}이/가 보는 웹툰을 나도 1화부터 읽었다. 저녁에 주인공 이름을 말했더니 {아이}이/가 의자를 내 쪽으로 돌려 앉았다.', place: 'room', who: 'me', face: 'home', run: 'talk', emote: '!' },
       { t: '{아이}이랑/랑 설거지를 했다. 내가 닦고 {아이}이/가 헹궜다. 마지막 컵을 엎어 놓으면서 {아이}이/가 말했다. “내일 비 온대.”', place: 'kitchen', who: 'me', face: 'home', run: 'talk' },
+      { t: '밤에 과자 세 개를 접시에 담아 {아이} 방 앞에 뒀다. 아침에 보니 빈 접시 위에 쪽지가 있었다. ‘하나 더.’', place: 'shutDoor', who: 'meOnly', face: 'home', run: 'rest', emote: '♪' },
+      { t: '{아이}이/가 가고 싶다는 문구점까지 둘이 걸었다. 뭘 사는지 안 묻고 밖에서 기다렸다. 나오더니 나한테 사탕을 하나 줬다.', place: 'street', who: 'me', face: 'home', run: 'walk', light: 'day' },
+      { t: '{아이}이/가 말을 걸면 하던 일을 멈추기로 했다. 오늘은 양파를 썰다가 칼을 내려놓고 게임 얘기를 끝까지 들었다.', place: 'kitchen', who: 'me', face: 'home', run: 'talk' },
+      { t: '잔소리를 하려다 말고 물을 한 잔 마셨다. {아이}이/가 “왜 아무 말도 안 해?” 하고 물었다. 그날 저녁은 둘이 같이 차렸다.', place: 'kitchen', who: 'me', face: 'quiet', run: 'rest', light: 'dusk' },
     ],
-    holdWhy: '이제 더 멀어지지는 않는다(지금 {값}). {아이}이/가 마음을 여는 데는 멀어질 때보다 오래 걸린다.',
+    holdWhy: (s) => {
+      const card = slideCard(s, 'bond')
+      return slideTurn(
+        s,
+        'bondhold',
+        card
+          ? [
+              `‘${card}’를 골라서 {아이}이/가 더 멀어지지 않는다(지금 {값}). 49가 되기 전에 그만두면 다시 멀어진다.`,
+              `{아이}이랑/랑 나 사이가 {값}에서 멈췄다. 가까워지는 데도 멀어질 때만큼 걸리니 ‘${card}’를 49까지 이어 가야 한다.`,
+              `{아이}이/가 묻는 말에 대답을 하기 시작했다(지금 사이 {값}). ‘${card}’를 49까지 이어 가면 매주 멀어지던 것이 끝난다.`,
+            ]
+          : [
+              '얼마 전 {아이}이랑/랑 가까워진 덕에 당분간은 더 멀어지지 않는다(지금 {값}). 그 뒤에도 안 멀어지려면 ‘아이 옆에 있어 준다’를 골라야 한다.',
+              '이야기에서 {아이}이랑/랑 가까워져서 한 달쯤은 더 멀어지지 않는다(지금 {값}). 그 안에 ‘아이 옆에 있어 준다’를 고르면 이어서 오른다.',
+              '{아이}이/가 마음을 조금 풀었다(지금 사이 {값}). 그대로 두면 한 달쯤 뒤에 또 멀어지니, 그 전에 ‘아이 옆에 있어 준다’를 골라야 한다.',
+              '{아이}이랑/랑 나 사이가 {값}에서 한동안 버틴다. ‘좋아하는 걸 밀어준다’까지 고르면 49까지 계속 올릴 수 있다.',
+            ],
+      )
+    },
     over: [
-      { t: '{아이}이/가 묻지도 않았는데 급식 얘기를 했다. 돈가스가 얇았다고 한다. 나는 국을 두 번 데우면서 다 들었다.', place: 'dinner', who: 'me', face: 'home', run: 'talk', if: (s) => year(s) < 10 && !isVacation(s) && !schoolOut(s) },
-      { t: '{아이}이/가 방문을 열어 놓고 있었다. 지나가는데 “{나}, 이거 먹어 봐” 하면서 과자 봉지를 내밀었다. 하나 남아 있었다.', place: 'room', who: 'me', face: 'home', run: 'talk' },
+      { t: '{아이}이/가 묻지도 않았는데 급식 얘기를 했다. 돈가스가 얇았다고 한다. 나는 국을 두 번 데우면서 다 들었다.', place: 'dinner', who: 'me', face: 'home', run: 'talk', emote: '♪', if: slideSchool },
+      { t: '{아이}이/가 방문을 열어 놓고 있었다. 내가 지나가니까 “{나}, 이거 먹어 봐” 하면서 과자 봉지를 내밀었다. 하나 남아 있었다.', place: 'room', who: 'me', face: 'home', run: 'rest', emote: '♪' },
       { t: '“{나}, 나 오늘 망했어.” {아이}이/가 가방도 안 벗고 말했다. 무슨 일인지 다 듣고 나니 찌개가 식어 있었다.', place: 'kitchen', who: 'me', face: 'home', run: 'talk' },
+      { t: '{아이}이/가 내 옆에 와서 누웠다. 뭐 하러 왔냐고 했더니 “그냥” 했다. 한 시간을 그러고 누워 있다가 방으로 갔다.', place: 'living', who: 'me', face: 'home', run: 'rest', emote: '♪' },
+      { t: '자려는데 {아이}이/가 방문을 열고 “내일 여섯 시에 깨워 줘” 했다. 얼마 전까지는 혼자 알람을 세 개씩 맞추던 애다.', place: 'living', who: 'me', face: 'sleepy', run: 'talk', light: 'night' },
+      { t: '{아이}한테서 사진이 왔다. 길에서 본 구름이었다. ‘이거 고래 같지?’ 답장을 세 줄 썼다가 지우고 ‘진짜네’만 보냈다.', place: 'office', who: 'meOnly', face: 'home', run: 'rest', light: 'day', emote: '♪', if: (s) => year(s) > 3 || on(s, 'phone') },
     ],
-    overWhy: '{아이}이랑/랑 나 사이가 {값}까지 올라왔다. 이제 저절로 멀어지지는 않는다.',
+    overWhy: [
+      '{아이}이랑/랑 나 사이가 {값}까지 올라와서 매주 멀어지던 것이 끝났다. 그래도 서너 달을 또 못 챙기면 다시 멀어질 수 있다.',
+      '{아이}이랑/랑 나 사이가 {값}까지 돌아왔다. 이제 매주 멀어지지는 않지만, 40 아래로 떨어지면 또 매주 멀어진다.',
+      '{아이}이/가 다시 나한테 말을 한다(지금 사이 {값}). 이제 다른 일을 맡아도 바로 멀어지지는 않지만, 40 아래로는 안 가게 봐야 한다.',
+    ],
   },
   will: {
     key: '열정',
@@ -127,55 +319,146 @@ const slides = {
     drop: 0.55,
     rise: [0.35, 1.2],
     dir: ['like', 'easy'],
-    if: (s) => !finished(s),
+    if: (s) => !finished(s) && !slideBoards(s),
     start: [
-      { t: '{아이}이/가 책을 펴 놓고 삼십 분째 같은 쪽이다. “모르는 거야?” “아니. 하기 싫은 거야.”', place: 'desk', who: 'child', face: 'sleepy', run: 'doze' },
-      { t: '틀린 문제를 다시 풀어 보라고 했다. {아이}이/가 답지를 보고 그대로 베껴 적었다. “됐지?” 하고 책을 덮었다.', place: 'desk', who: 'me', face: 'sulky', run: 'write' },
-      { t: '새 문제집을 사다 줬다. {아이}은/는 이름도 안 쓰고 책꽂이에 꽂았다. 지난달에 산 것도 그 옆에 새것 그대로 있다.', place: 'room', who: 'child', face: 'quiet', run: 'rest' },
+      { t: '{아이}이/가 책을 펴 놓고 삼십 분째 같은 쪽이다. “모르는 거야?” “아니. 하기 싫은 거야.”', place: 'desk', who: 'me', face: 'sleepy', run: 'rest', emote: '...' },
+      { t: '틀린 문제를 다시 풀어 보라고 했다. {아이}이/가 답지를 보고 그대로 베껴 적었다. “됐지?” 하고 책을 덮었다.', place: 'desk', who: 'me', face: 'sulky', run: 'write', emote: '땀' },
+      { t: '새 문제집을 사다 줬다. {아이}은/는 이름도 안 쓰고 책꽂이에 꽂았다. 지난달에 산 것도 그 옆에 새것 그대로 있다.', place: 'room', who: 'child', face: 'quiet', run: 'rest', emote: '...' },
+      { t: '“나중에 뭐 하고 싶어?” 하고 {아이}한테 물었다. “없어.” 전에는 안 물어봐도 {아이}이/가 먼저 떠들던 얘기다.', place: 'dinner', who: 'me', face: 'quiet', run: 'talk', emote: '...' },
+      { t: '{아이}이/가 한 시간째 책상 정리를 하고 있다. 연필을 색깔별로 꽂고 서랍도 닦았다. 책은 아직 한 권도 안 폈다.', place: 'desk', who: 'child', face: 'quiet', run: 'rest', emote: '...' },
+      { t: '학교에서 배운 걸 하나만 말해 보라고 했다. {아이}이/가 눈을 굴리다가 “급식 맛있었어” 했다. 배운 건 끝내 안 나왔다.', place: 'kitchen', who: 'me', face: 'sulky', run: 'talk', emote: '땀', if: slideSchool },
     ],
-    startWhy: '{아이} 의욕이 34 아래로 떨어졌다(지금 {값}). 이대로 두면 매주 더 내려가고 배워도 덜 남는다. ‘좋아하는 걸 밀어준다’나 ‘쉬엄쉬엄 간다’를 고르면 멈춘다.',
+    startWhy: (s) =>
+      s.count['slide/willstart'] > 1
+        ? slideTurn(s, 'willstart', [
+            '{아이} 의욕이 또 34 아래다(지금 {값}). ‘좋아하는 걸 밀어준다’나 ‘쉬엄쉬엄 간다’로 45까지 올리지 않으면 매주 더 떨어진다.',
+            '{아이} 의욕이 다시 34 아래로 내려왔다(지금 {값}). 매주 더 떨어지니 ‘쉬엄쉬엄 간다’로 45까지 올려야 끝난다.',
+          ])
+        : '{아이} 의욕이 34 아래라 매주 더 떨어진다(지금 {값}). ‘좋아하는 걸 밀어준다’나 ‘쉬엄쉬엄 간다’로 45까지 올리면 끝난다.',
+    heldWhy: (s) =>
+      slideTurn(s, 'willheld', [
+        `{아이} 의욕이 34 아래로 떨어졌다(지금 {값}). 다행히 지금 ‘${slideCard(s, 'will')}’를 하고 있으니, 45가 될 때까지 이어 가면 된다.`,
+        `{아이} 의욕이 또 34 아래다(지금 {값}). ‘${slideCard(s, 'will')}’를 하고 있어서 더 떨어지지는 않고, 45까지 다시 올리면 끝난다.`,
+        `{아이}이/가 또 기운이 빠졌다(의욕 {값}). ‘${slideCard(s, 'will')}’를 그만두지만 않으면 매주 다시 오른다.`,
+      ]),
     more: [
-      { t: '{아이} 문제집에 낙서가 늘었다. 답 칸마다 물고기가 한 마리씩 있다. 채점은 할 수가 없었다.', place: 'paper', who: 'child', face: 'quiet', run: 'rest' },
-      { t: '{아이} 방에서 알람이 세 번 울렸다. {아이}은/는 세 번 다 끄고 도로 누웠다. 네 번째에는 내가 들어가서 깨웠다.', place: 'room', who: 'me', face: 'sleepy', run: 'sleep', light: 'dusk' },
-      { t: '“내가 이걸 왜 해야 돼?” {아이}이/가 물었다. 대답을 준비해 둔 줄 알았는데 막상 나오지 않았다.', place: 'kitchenNight', who: 'me', face: 'quiet', run: 'talk', light: 'night' },
-      { t: '공부 계획표를 같이 짜자고 했다. {아이}이/가 “{나} 마음대로 해” 하고 연필을 놓았다. 빈칸은 내가 혼자 채웠다.', place: 'desk', who: 'me', face: 'sulky', run: 'write' },
-      { t: '{아이}이/가 인강을 틀어 놓고 천장을 봤다. 화면 속 선생님이 “이해됐죠?” 하고 물었다. {아이}은/는 대답을 안 했다.', place: 'screen', who: 'child', face: 'sleepy', run: 'rest' },
-      { t: '모르는 문제에 별표를 치라고 했더니 {아이}이/가 첫 문제부터 끝 문제까지 별표를 쳤다. 푼 것은 하나도 없었다.', place: 'paper', who: 'child', face: 'sulky', run: 'write' },
-      { t: '{아이}이/가 책상에 엎드려 있었다. 자는 줄 알았는데 눈을 뜨고 있었다. 필통은 지퍼도 안 열려 있었다.', place: 'desk', who: 'child', face: 'quiet', run: 'rest', light: 'night' },
-      { t: '학원 선생님이 {아이}이/가 요즘 질문을 안 한다고 하셨다. 저녁에 {아이}한테 왜냐고 물었다. “뭘 알아야 물어보지.”', place: 'dinner', who: 'me', face: 'quiet', run: 'talk', if: (s) => has(s, 'academy') },
+      { t: '{아이} 문제집에 낙서가 늘었다. 답 칸마다 물고기가 한 마리씩 그려져 있다. 채점할 답은 하나도 없었다.', place: 'desk', who: 'child', face: 'quiet', run: 'rest', emote: '...' },
+      { t: '연필 다섯 자루를 깎아 줬다. {아이}은/는 두 시간을 책상에 앉아 있었다. 저녁에 보니 다섯 자루가 다 뾰족한 그대로였다.', place: 'desk', who: 'child', face: 'quiet', run: 'rest', emote: '...' },
+      { t: '{아이} 방에서 알람이 세 번 울렸다. {아이}은/는 세 번 다 끄고 도로 누웠다. 네 번째에는 내가 들어가서 깨웠다.', place: 'room', who: 'me', face: 'sleepy', run: 'sleep', light: 'dusk', emote: 'zzz' },
+      { t: '공부 계획표를 같이 짜자고 했다. {아이}이/가 “{나} 마음대로 해” 하고 연필을 놓았다. 빈칸은 내가 혼자 채웠다.', place: 'desk', who: 'me', face: 'sulky', run: 'write', emote: '...' },
+      { t: '{아이}이/가 인강을 틀어 놓고 천장을 봤다. 화면 속 선생님이 “이해됐죠?” 하고 물었다. {아이}은/는 화면을 안 보고 있었다.', place: 'screen', who: 'child', face: 'sleepy', run: 'rest', emote: '...' },
+      { t: '학원 선생님이 {아이}이/가 요즘 질문을 안 한다고 하셨다. 저녁에 {아이}한테 왜냐고 물었다. “뭘 알아야 물어보지.”', place: 'dinner', who: 'me', face: 'quiet', run: 'talk', emote: '...', if: (s) => has(s, 'academy') },
+      { t: '모르는 문제에 별표를 치라고 했더니 {아이}이/가 첫 문제부터 끝 문제까지 별표를 쳤다. 푼 것은 하나도 없었다.', place: 'desk', who: 'child', face: 'sulky', run: 'write', emote: '땀' },
+      { t: '{아이}이/가 숙제 공책을 학교에 두고 왔다고 했다. 이번 주에만 세 번째다. 가방을 들어 보니 공책은 안에 들어 있었다.', place: 'living', who: 'me', face: 'sulky', run: 'rest', emote: '땀', if: slideSchool },
+      { t: '영어 문제집을 채점했다. 답이 스무 개 다 3번이다. “그러면 네 개는 맞아.” {아이}이/가 말했다. 세어 보니 정말 네 개가 맞았다.', place: 'paper', who: 'me', face: 'quiet', run: 'rest', emote: '...', if: (s) => year(s) > 3 },
+      { t: '“내가 이걸 왜 해야 돼?” {아이}이/가 물었다. 대답을 준비해 둔 줄 알았는데 막상 아무 말도 안 나왔다.', place: 'kitchenNight', who: 'me', face: 'quiet', run: 'talk', light: 'night', emote: '...' },
+      { t: '{아이}이/가 책상에 엎드려 있었다. 자는 줄 알았는데 눈을 뜨고 있었다. 필통은 지퍼도 안 열려 있었다.', place: 'desk', who: 'child', face: 'quiet', run: 'rest', light: 'night', emote: '...' },
+      { t: '{아이}이/가 취미로 하던 것까지 그만하겠다고 했다. 재미없어졌냐고 물었다. “그것도 잘해야 되잖아.”', place: 'room', who: 'me', face: 'quiet', run: 'talk', emote: '...', if: (s) => has(s, 'hobby') },
+      { t: '밥을 먹던 {아이}이/가 “나는 원래 공부 못하는 애야” 했다. 누가 그러더냐고 물었다. “아무도 안 그랬어. 내가 봐도 그래.”', place: 'dinner', who: 'me', face: 'quiet', run: 'talk', emote: '...' },
     ],
     moreWhys: [
-      '{아이} 의욕 {값}. 책상에 앉아 있어도 하고 싶은 마음은 매주 줄어든다. 좋아하는 것을 하거나 쉬엄쉬엄 가야 멈춘다.',
-      '하기 싫은 채로 앉아 있으니 배워도 덜 남는다. {아이} 의욕 {값}.',
+      '{아이} 의욕이 {앞값}에서 {값}으로/로 떨어졌다. ‘좋아하는 걸 밀어준다’나 ‘쉬엄쉬엄 간다’를 고르면 멈춘다.',
+      '책상에 앉아 있어도 하고 싶은 마음은 매주 줄어든다(의욕 {값}). ‘좋아하는 걸 밀어준다’로 45까지 올리면 끝난다.',
+      '{아이} 의욕이 {앞값}에서 {값}으로/로 또 떨어졌다. 이야기에서 의욕이 크게 오르는 쪽을 골라도 한 달 남짓은 멈춘다.',
+      '하기 싫은 채로 앉아 있으니 같은 시간을 써도 덜 배운다(의욕 {값}). ‘쉬엄쉬엄 간다’를 고르면 의욕부터 돌아온다.',
+      '{아이} 의욕이 {앞값}에서 {값}으로/로 떨어졌다. 22 아래로 석 달이 지나면 배워도 거의 안 남으니, 그 전에 ‘쉬엄쉬엄 간다’를 골라야 한다.',
+      '{아이} 의욕이 그새 {앞값}에서 {값}으로/로 떨어졌다. ‘좋아하는 걸 밀어준다’를 고르면 바로 그 주부터 다시 오른다.',
     ],
-    moreWhy: (s) => slides.will.moreWhys[s.count['slide/willmore'] % 2],
+    moreWhy: (s, was) =>
+      slideTurn(
+        s,
+        'willmore',
+        slideRose(s, 'will', was)
+          ? ['{아이} 의욕이 34 아래로 내려간 뒤로 제자리를 못 찾는다(지금 {값}). ‘좋아하는 걸 밀어준다’로 45까지 올려야 끝난다.']
+          : s.열정 >= 22
+            ? slides.will.moreWhys
+            : [
+              '{아이} 의욕이 {앞값}에서 {값}으로/로 떨어졌다. 책상에 앉아 있어도 남는 것이 거의 없어지니 ‘쉬엄쉬엄 간다’부터 골라야 한다.',
+              '{아이}이/가 하고 싶은 것이 없다고 한다(의욕 {값}). ‘좋아하는 걸 밀어준다’나 ‘쉬엄쉬엄 간다’를 고르면 여기서도 다시 오른다.',
+            ],
+      ),
     deep: [
-      { t: '{아이}이/가 책가방을 사흘째 같은 자리에 뒀다. 지퍼도 안 열었다. 안에서 바나나 냄새가 났다.', place: 'room', who: 'child', face: 'quiet', run: 'rest' },
-      { t: '지난번 시험지를 식탁에 펴 놓고 {아이}을/를 불렀다. {아이}은/는 보지도 않고 “다음에” 했다. 시험지는 사흘째 식탁에 있다.', place: 'kitchen', who: 'me', face: 'quiet', run: 'rest', if: (s) => year(s) > 4 },
+      { t: '{아이}이/가 책가방을 사흘째 같은 자리에 뒀다. 지퍼도 안 열었다. 열어 보니 안에서 바나나가 까맣게 변해 있었다.', place: 'room', who: 'child', face: 'quiet', run: 'rest', emote: '...' },
+      { t: '깨우러 들어갔더니 {아이}이/가 눈을 뜨고 누워 있었다. “오늘 하루만 아무것도 안 하면 안 돼?” 커튼을 열려다가 말았다.', place: 'room', who: 'me', face: 'quiet', run: 'sleep', emote: '...' },
+      { t: '지난번 시험지를 식탁에 펴 놓고 {아이}을/를 불렀다. {아이}은/는 보지도 않고 “다음에” 했다. 시험지는 사흘째 식탁에 있다.', place: 'kitchen', who: 'me', face: 'quiet', run: 'rest', emote: '...', if: (s) => year(s) > 4 },
     ],
-    deepWhy: '{아이} 의욕이 22 아래로 떨어졌다(지금 {값}). 이대로 두면 공부를 아예 손에서 놓을 수 있다.',
+    deepWhy:
+      '{아이} 의욕이 22 아래다(지금 {값}). 이대로 석 달이면 책상에 앉아 있어도 배운 것이 거의 안 남으니 ‘쉬엄쉬엄 간다’부터 골라야 한다.',
+    low: [
+      { t: '{아이}이/가 책상을 싹 치웠다. 정리한 줄 알았는데 문제집이 전부 재활용 상자에 들어 있었다. 한 장도 안 푼 새 책도 있었다.', place: 'room', who: 'child', face: 'quiet', run: 'rest', emote: '...' },
+      { t: '{아이}한테 뭐 먹고 싶냐고 물었다. “아무거나.” 어디 가고 싶냐고 물었다. “아무 데나.” 뭐 하고 싶냐고 물으니 고개만 저었다.', place: 'living', who: 'me', face: 'quiet', run: 'rest', emote: '...' },
+      { t: '{아이}이/가 불도 안 켜고 책상에 앉아 있었다. 뭐 하냐고 물었더니 “아무것도 안 해” 했다. 옆에 앉아 있다가 같이 저녁을 먹었다.', place: 'room', who: 'me', face: 'quiet', run: 'rest', light: 'night', emote: '...' },
+      { t: '친구한테서 온 전화를 {아이}이/가 안 받고 뒤집어 놨다. 왜 안 받냐고 물었다. “말하기 귀찮아.” 벨이 끝까지 울렸다.', place: 'room', who: 'me', face: 'quiet', run: 'rest', emote: '...', if: (s) => year(s) > 3 },
+      { t: '학교에서 온 {아이}이/가 옷도 안 갈아입고 저녁까지 소파에 앉아 있었다. 리모컨이 옆에 있는데 텔레비전도 안 켰다.', place: 'living', who: 'child', face: 'quiet', run: 'rest', light: 'dusk', emote: '...', if: slideSchool },
+    ],
+    lowWhy: [
+      '{아이} 의욕이 {값}까지 내려와서 더 떨어질 데도 없다. 공부보다 먼저 ‘쉬엄쉬엄 간다’나 ‘좋아하는 걸 밀어준다’를 골라야 돌아온다.',
+      '{아이} 의욕이 바닥이다(지금 {값}). 책상에 앉혀 놓아도 배운 것이 거의 안 남으니, ‘쉬엄쉬엄 간다’로 쉬는 것이 먼저다.',
+      '{아이} 의욕이 {값}에서 안 올라온다. ‘좋아하는 걸 밀어준다’를 고르면 바닥에서도 바로 그 주부터 다시 오른다.',
+    ],
     hold: [
-      { t: '{아이}한테 요즘 뭐가 제일 재밌냐고 물었다. 자기 전에야 노래 제목 하나를 말했다. 둘이 그 노래를 세 번 들었다.', place: 'room', who: 'me', face: 'home', run: 'rest' },
+      { t: '{아이}한테 요즘 뭐가 제일 재밌냐고 물었다. 자기 전에야 노래 제목 하나를 말했다. 둘이 그 노래를 세 번 들었다.', place: 'room', who: 'me', face: 'home', run: 'rest', light: 'night', emote: '♪' },
       { t: '숙제를 반만 하고 자자고 했다. {아이}이/가 두 번을 되물었다. “진짜 반만 해도 돼?” 그날은 {아이} 방 불이 일찍 꺼졌다.', place: 'desk', who: 'me', face: 'home', run: 'talk', light: 'night' },
-      { t: '{아이}이/가 자기만 아는 라면을 끓여 주겠다고 했다. 우유하고 치즈하고 깻잎이 들어갔다. 끓이는 내내 {아이}이/가 설명했다.', place: 'kitchen', who: 'me', face: 'giggle', run: 'talk' },
+      { t: '{아이}이/가 만들다 만 모형을 다시 꺼냈다. 풀이 굳어서 새로 사다 줬다. 저녁 먹으라고 두 번 부를 때까지 안 나왔다.', place: 'room', who: 'child', face: 'home', run: 'write' },
+      { t: '토요일에 {아이}을/를 안 깨웠다. {아이}이/가 열한 시에 나와서 “왜 안 깨웠어?” 했다. 늦은 아침으로 달걀밥을 비벼 줬다.', place: 'kitchen', who: 'me', face: 'sleepy', run: 'rest', light: 'day' },
+      { t: '도서관에 가서 문제집 말고 만화책이 있는 칸에 앉았다. {아이}이/가 일곱 권을 쌓아 놓고 읽었다. 나도 세 권을 읽었다.', place: 'library', who: 'me', face: 'home', run: 'rest', light: 'day', emote: '♪' },
+      { t: '{아이}이/가 자기가 생각해 낸 라면을 끓여 주겠다고 했다. 우유하고 치즈하고 깻잎이 들어갔다. 끓이는 내내 {아이}이/가 설명했다.', place: 'kitchen', who: 'me', face: 'giggle', run: 'talk', emote: '♪' },
+      { t: '저녁에 책을 안 펴고 {아이}이랑/랑 동네를 걸었다. 집에 들어오는 길에 {아이}이/가 “내일은 수학 좀 할까” 했다.', place: 'shadows', who: 'me', face: 'home', run: 'walk', light: 'night' },
+      { t: '{아이}이/가 심심하다고 만화를 그렸다. 잘 그렸길래 냉장고에 붙였다. “그걸 왜 붙여” 하더니 다음 날 2편을 그려 왔다.', place: 'fridge', who: 'me', face: 'home', run: 'rest', emote: '♪', if: (s) => year(s) < 7 },
     ],
-    holdWhy: '의욕이 더 내려가지는 않는다(지금 {값}). 재미가 돌아와야 공부도 다시 손에 잡힌다.',
+    holdWhy: (s) => {
+      const card = slideCard(s, 'will')
+      return slideTurn(
+        s,
+        'willhold',
+        card
+          ? [
+              `‘${card}’를 골라서 {아이} 의욕이 더 떨어지지 않는다(지금 {값}). 45가 되기 전에 다시 공부만 시키면 또 떨어진다.`,
+              `{아이} 의욕이 {값}에서 멈췄다. 재미가 먼저 돌아와야 공부도 손에 잡히니 ‘${card}’를 45까지 이어 가야 한다.`,
+              `{아이}이/가 다시 뭔가 해 보려고 한다(의욕 {값}). ‘${card}’를 45까지 이어 가면 매주 떨어지던 것이 끝난다.`,
+            ]
+          : [
+              '얼마 전 일로 기운이 나서 당분간은 {아이} 의욕이 안 떨어진다(지금 {값}). 그 뒤에도 안 떨어지려면 ‘좋아하는 걸 밀어준다’를 골라야 한다.',
+              '이야기에서 {아이} 의욕이 올라서 한 달쯤은 더 떨어지지 않는다(지금 {값}). 그 안에 ‘쉬엄쉬엄 간다’를 고르면 이어서 오른다.',
+              '{아이}이/가 기운을 조금 차렸다(의욕 {값}). 그대로 두면 한 달쯤 뒤에 또 떨어지니, 그 전에 ‘좋아하는 걸 밀어준다’를 골라야 한다.',
+              '{아이} 의욕이 {값}에서 한동안 버틴다. ‘쉬엄쉬엄 간다’나 ‘좋아하는 걸 밀어준다’까지 고르면 45까지 계속 올릴 수 있다.',
+            ],
+      )
+    },
     over: [
-      { t: '{아이}이/가 시키지도 않았는데 지우개 가루를 치우고 새 공책을 폈다. 첫 줄에 날짜를 썼다.', place: 'desk', who: 'child', face: 'focus', run: 'write' },
-      { t: '“이거 왜 이렇게 되는지 알았어.” {아이}이/가 종이를 들고 거실로 나왔다. 나는 의자를 하나 빼 주고 처음부터 다 들었다.', place: 'living', who: 'me', face: 'proud', run: 'talk', light: 'night' },
+      { t: '{아이}이/가 시키지도 않았는데 지우개 가루를 치우고 새 공책을 폈다. 첫 줄에 오늘 날짜를 썼다.', place: 'desk', who: 'child', face: 'focus', run: 'write', emote: '♪' },
+      { t: '“이거 왜 이렇게 되는지 알았어.” {아이}이/가 종이를 들고 거실로 나왔다. 나는 의자를 하나 빼 주고 처음부터 다 들었다.', place: 'living', who: 'me', face: 'proud', run: 'talk', light: 'night', emote: '!' },
+      { t: '{아이}이/가 모르는 문제를 들고 와서 물었다. 나도 몰라서 둘이 휴대폰으로 찾아봤다. 답이 나오자 {아이}이/가 “오” 했다.', place: 'living', who: 'me', face: 'focus', run: 'phone', emote: '!' },
+      { t: '{아이}이/가 다음 주에 할 일을 달력에 적었다. 월요일 칸에는 ‘수학 두 쪽’, 토요일 칸에는 ‘늦잠’이라고 썼다.', place: 'fridge', who: 'child', face: 'home', run: 'write', emote: '♪' },
+      { t: '저녁을 먹던 {아이}이/가 숟가락을 놓고 뛰어가서 책을 가져왔다. “아까 그 문제, 이거였어.” 밥은 식은 다음에 먹었다.', place: 'dinner', who: 'me', face: 'proud', run: 'talk', emote: '!' },
     ],
-    overWhy: '{아이} 의욕이 {값}까지 올라왔다. 이제 저절로 내려가지는 않는다.',
+    overWhy: [
+      '{아이} 의욕이 {값}까지 올라와서 매주 떨어지던 것이 끝났다. 그래도 다시 공부만 시키면 금방 또 떨어질 수 있다.',
+      '{아이} 의욕이 {값}까지 돌아왔다. 이제 매주 떨어지지는 않지만, 34 아래로 내려가면 또 매주 떨어진다.',
+      '{아이}이/가 다시 하고 싶은 것이 생겼다(의욕 {값}). 공부를 늘리더라도 좋아하는 저녁 하루는 남겨 둬야 이 기운이 오래간다.',
+    ],
   },
 }
+// [이름표, 계절 화면의 설명, 냉장고 쪽지, 누구 일인가]. 45와 54 사이에서 올라오는 중인 집에서도 맞는 말만 쓴다.
 const slideTalk = {
-  couple: ['멀어지는 우리 부부', '부부 사이가 매주 더 멀어지고 있어요. ‘우리 둘을 챙긴다’를 고르면 멈춰요.', '우리 둘을 챙기면 멈춰요', 'me'],
-  bond: ['말이 없어진 {아이}', '{아이}이랑/랑 나 사이가 매주 더 멀어지고 있어요. ‘아이 옆에 있어 준다’나 ‘좋아하는 걸 밀어준다’를 고르면 멈춰요.', '옆에 있어 주거나 좋아하는 걸 밀어주면 멈춰요', 'child'],
-  will: ['의욕이 떨어진 {아이}', '{아이} 의욕이 매주 더 내려가고 있어요. ‘좋아하는 걸 밀어준다’나 ‘쉬엄쉬엄 간다’를 고르면 멈춰요.', '좋아하는 걸 밀어주거나 쉬엄쉬엄 가면 멈춰요', 'child'],
+  couple: ['멀어지는 우리 부부', '부부 사이는 54가 될 때까지, 안 챙기면 매주 더 멀어져요. ‘우리 둘을 챙긴다’를 고르면 다시 가까워져요.', '우리 둘을 챙기면 멈춰요', 'me'],
+  bond: ['나랑 멀어진 {아이}', '{아이}이랑/랑 나 사이는 49가 될 때까지, 안 챙기면 매주 더 멀어져요. ‘아이 옆에 있어 준다’나 ‘좋아하는 걸 밀어준다’를 고르면 다시 가까워져요.', '옆에 있어 주거나 좋아하는 걸 밀어주면 멈춰요', 'child'],
+  will: ['의욕이 떨어진 {아이}', '{아이} 의욕은 45가 될 때까지, 안 챙기면 매주 더 떨어져요. ‘좋아하는 걸 밀어준다’나 ‘쉬엄쉬엄 간다’를 고르면 다시 올라와요.', '좋아하는 걸 밀어주거나 쉬엄쉬엄 가면 멈춰요', 'child'],
 }
 const edgeNotes = [
-  ['피로', (s) => s.피로 >= 62 && !finished(s), '{아이} 피곤함이 62를 넘었다. 여기부터는 배워도 덜 남고, 72를 넘으면 쓰러질 수 있다. 쉬는 저녁을 하루 넣으면 내려간다.'],
-  ['스트레스', (s) => s.스트레스 >= 64 && !finished(s), '{아이} 스트레스가 64를 넘었다. 여기부터는 학원을 빠지거나 문을 잠그는 날이 생긴다. 쉬는 저녁이나 가족 저녁을 넣으면 내려간다.'],
-  ['친구', (s) => s.친구 < 32 && !finished(s), '{아이} 친구 사이가 32 아래로 내려갔다. 학교에 기댈 친구가 없으면 작은 말에도 크게 상처받는다. ‘친구랑 놀기’를 하루 넣으면 올라간다.'],
-  ['체력', (s) => s.체력 < 32, '내 체력이 32 아래로 내려갔다. 여기부터는 별일 아닌 말에도 짜증이 먼저 나온다. ‘우리 둘을 챙긴다’를 고르면 가장 빨리 돌아온다.'],
-  ['현금', (s) => s.현금 < 0, '통장이 마이너스로 내려갔다. 돈 때문에 싸우는 날이 늘어서 부부 사이도 같이 내려간다.'],
+  ['멍', (s) => numb(s) && !finished(s), '{아이}이/가 석 달 넘게 지치고 하기 싫은 채로 앉아 있어서 이제 배운 것이 거의 안 남는다. ‘쉬엄쉬엄 간다’를 골라 쉬게 해야 돌아온다.'],
+  ['피로', (s) => s.피로 >= 62 && !finished(s), '{아이} 피곤함이 62를 넘어서 배워도 덜 남는다. 72를 넘으면 쓰러질 수 있으니, 그 전에 쉬는 저녁을 하루 넣어야 한다.'],
+  ['스트레스', (s) => s.스트레스 >= 64 && !finished(s), '{아이} 스트레스가 64를 넘었다. 이러다 학원을 빠지거나 방문을 잠글 수 있으니, 쉬는 저녁이나 가족 저녁을 넣어야 한다.'],
+  ['친구', (s) => s.친구 < 32 && !finished(s), '{아이} 친구 사이가 32 아래로 내려갔다. 힘든 날 기댈 친구가 없다는 뜻이니, 저녁 하루는 ‘친구랑 놀기’로 바꿔 줘야 한다.'],
+  ['체력', (s) => s.체력 < 32, '내 체력이 32 아래로 내려가서 별일 아닌 말에도 짜증이 먼저 나온다. ‘우리 둘을 챙긴다’를 고르면 가장 빨리 돌아온다.'],
+  ['현금', (s) => s.현금 < 0, '통장이 마이너스로 내려가서 돈 얘기로 싸우는 날이 는다. ‘돈을 더 번다’나 ‘돈을 아낀다’를 골라야 부부 사이도 덜 내려간다.'],
 ]
+// 여덟 달에 한 번, 차례로 하나씩. 방학에도, 짝이 따로 사는 집에서도, 고3 겨울에도 맞는 줄만 둔다.
+const clingLines = [
+  { t: '{아이} 책상 옆에 앉아서 사과를 깎았다. {아이}이/가 의자를 벽 쪽으로 당겨 앉았다. “{나}, 나 혼자 있어도 돼.” 접시만 두고 나왔다.', place: 'room', who: 'me', face: 'quiet', run: 'rest', emote: '...' },
+  { t: '저녁에 정류장까지 마중을 나갔더니 {아이}이/가 혼자 걸어가겠다고 했다. 멀찍이 뒤에서 따라갔다. {아이}이/가 돌아보고 손을 휘휘 저었다.', place: 'busStop', who: 'me', face: 'sulky', run: 'walk', light: 'night', emote: '땀' },
+  { t: '{아이} 휴대폰이 울릴 때마다 내가 먼저 쳐다봤다. {아이}이/가 휴대폰을 뒤집어 놓고 물었다. “{나}은/는 친구 안 만나?”', place: 'living', who: 'me', face: 'uneasy', run: 'talk', emote: '땀' },
+  { t: '간식을 들고 세 번째 갔더니 {아이} 방문에 쪽지가 붙어 있었다. ‘배고프면 내가 나갈게.’ 글씨 옆에 웃는 얼굴이 그려져 있었다.', place: 'shutDoor', who: 'meOnly', face: 'quiet', run: 'rest', emote: '...' },
+  { t: '{아이}이/가 친구랑 통화하는 소리가 들렸다. “지금 말 못 해. 우리 {나}이/가 옆에 있어. 맨날 있어.” 나는 보던 책을 들고 안방으로 갔다.', place: 'living', who: 'me', face: 'quiet', run: 'phone', emote: '...' },
+]
+const clingWhy = '일 년 넘게 이어 오니 ‘아이 옆에 있어 준다’의 힘이 전보다 약하다. 한 계절쯤 다른 일을 맡아 보면 돌아온다.'

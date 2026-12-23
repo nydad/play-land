@@ -4,6 +4,8 @@ const flow = {
   playing: true, // 부모가 일부러 멈추지 않았나
   speed: 1,
   held: false,
+  grip: false, // 결과를 읽다가 화면을 짚어 세웠나
+  counted: false, // 화면에 보이는 주를 벌써 셈했나. 큰일이 몇 주째인지 셀 때 본다
   jobs: [],
   lines: [],
   hush: 0,
@@ -56,11 +58,11 @@ function flowClear() {
   flow.jobs.forEach((j) => clearTimeout(j.id))
   flow.jobs = []
 }
-// 멈춤 단추, 열린 수첩, 숨은 탭 가운데 하나라도 있으면 시간이 서 있는다.
+// 멈춤 단추, 열린 수첩, 숨은 탭, 글을 짚은 손 가운데 하나라도 있으면 시간이 서 있는다.
 function flowSync() {
   // 휴대폰에서 가족 판을 펼쳐 읽는 동안에도 멈춘다.
   const reading = !!document.querySelector('.fp-strip[aria-expanded="true"]')?.offsetParent,
-    hold = !flow.playing || $('pop').open || document.hidden || reading
+    hold = !flow.playing || $('pop').open || document.hidden || reading || flow.grip
   if (hold === flow.held) return
   flow.held = hold
   $('book').classList.toggle('held', hold)
@@ -142,8 +144,8 @@ function showLine(line) {
   flow.lines.push(line)
   flow.lines = flow.lines.slice(-2)
   runScene(line)
-  drawLines()
   showWhy(line)
+  drawLines()
   if (line.grew) {
     // 과목이 한 칸 올라선 날. 여덟 해에 열 번쯤 찍히는 도장이다.
     const { sub, name, word } = line.grew
@@ -161,7 +163,7 @@ function drawLines(hint = '') {
         const now = i === flow.lines.length - 1,
           mark = l.out == null ? '' : `<em class="out${l.out}">${nightMarks[l.out][1]}</em>`
         const chips = now && l.moved?.length && typeof chipRow === 'function' ? chipRow(movedChips(s, l.moved)) : ''
-        const back = now && l.back ? `<small class="fl-back">${l.back}</small>` : ''
+        const back = now && l.back ? `<small class="fl-back">${backWords(l)}</small>` : ''
         return `<li class="${now ? 'now' : 'past'}">${back}${quoted(l.text)} ${mark}${chips}</li>`
       })
       .join('') +
@@ -169,17 +171,95 @@ function drawLines(hint = '') {
     '</ul>'
   fitLines()
 }
-// 이어지는 큰일의 이름표. 그림 왼쪽 위에 붙어 몇 주째인지, 얼마나 심한지 보인다.
-function affairBadge(s, flowing) {
+// 지금 보이는 일이 내가 언제 무엇을 골라서 벌어진 일인지 적는다. 이야기 제목만 적으면 내가 고른 일인 줄 모른다.
+const backWords = (l) => (l.pick ? `${l.ago}에 고른 것: ${/^“[^”]*”$/.test(l.pick) ? quoted(l.pick) : `‘${quoted(l.pick)}’`}` : l.back)
+// 이어지는 큰일의 이름표. 그림 왼쪽 위에 붙어 몇 주째인지, 얼마나 심한지 보인다. 누르면 자세한 창이 뜬다.
+const affairKey = 'kipsi-affair-open'
+function affairBadge(s, flowing = false) {
   const a = affairNote(s, flowing)
+  flow.counted = flowing
   if (!a) return ''
-  const full = Math.max(1, Math.ceil(a.heat / 20))
-  return `<div class="fl-affair" data-phase="${a.phase}" title="${a.word}"><b>${a.name}</b><span>${a.weeks}주째</span><i aria-label="${a.word}">${'<u></u>'.repeat(full)}${'<s></s>'.repeat(5 - full)}</i></div>`
+  const full = Math.max(1, Math.ceil(a.heat / 20)),
+    // 한 번도 안 눌러 본 사람에게는 누를 수 있다고 알려 준다.
+    fresh = view === 'flow' && a.weeks < 6 && !autoOn() && !read(affairKey)
+  return btn(
+    `<b>${a.name}</b><span>${a.weeks}주째</span><i aria-hidden="true">${'<u></u>'.repeat(full)}${'<s></s>'.repeat(5 - full)}</i>` +
+      (fresh ? `<small class="fl-tap">${icon('hand', 18)}눌러 보세요</small>` : ''),
+    affairSheet,
+    'fl-affair',
+  ).replace('>', ` data-phase="${a.phase}" aria-label="${a.name}, ${a.weeks}주째. ${a.word}. 누르면 자세히 볼 수 있어요">`)
 }
-// 내레이션. 수치가 선을 넘었을 때 무슨 뜻이고 어떻게 하면 되는지 그림 아래쪽에 적는다.
+function drawAffair(flowing) {
+  const box = $('affair'),
+    at = box.contains(document.activeElement)
+  box.innerHTML = affairBadge(s, flowing)
+  if (at) box.firstElementChild?.focus({ preventScroll: true })
+}
+// 이 일로 지금까지 고른 것. 이야기를 겪은 달과 제목으로 수첩에서 찾는다.
+function affairTold(s) {
+  const a = s.affair,
+    e = affairOf(s),
+    list = [e.open, ...(e.beats || []).map((b) => b.id)]
+      .filter((id) => s.seen[id] != null && storyOf(id))
+      .map((id) => ({ turn: s.seen[id], title: tell(s, storyOf(id).title) }))
+      .map((row) => ({ ...row, r: s.log.find((r) => r.turn === row.turn && r.title === row.title) }))
+      .filter((row) => row.r?.body.includes(' → '))
+      .map(({ turn, title, r }) => ({ turn, title, say: r.body.split(' → ')[0] }))
+  if (a.told?.say && !list.some((x) => x.title === a.told.title)) list.push({ ...a.told, say: a.told.say.replace(/[“”]/g, '') })
+  return list.toSorted((x, y) => x.turn - y.turn)
+}
+// 이야기가 다 끝나는 날 세기가 이 아래면 고비를 넘긴 것이다(affairs.js 의 affairWeek 와 같은 값)
+const affairPass = 46
+function affairSheet() {
+  const a = affairNote(s, flow.counted)
+  if (!a) return
+  put(affairKey, true)
+  document.querySelectorAll('.fl-tap').forEach((n) => n.remove())
+  const e = affairOf(s),
+    drift = (e.creep ?? 1) - affairCool[affairHelp(s)],
+    cards = [
+      ['role', s.role, meRoles[s.role].name],
+      ['dir', s.dir, childDirs[s.dir].name],
+    ].map(([kind, key, name]) => ({ name, on: !!a.help[kind]?.includes(key) })),
+    // 이 일이 가장 세게 깎는 것 셋. 친구 사이처럼 판에 안 보이는 수치도 여기서는 보인다.
+    hurt = Object.entries(e.push || {})
+      .sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]))
+      .slice(0, 3)
+      .map(([key, n]) => `<li>${statName(s, key)} <b>${Math.round(s[key])}</b> <i>${n > 0 ? '▲' : '▼'}</i></li>`),
+    told = affairTold(s),
+    role = !a.helped && a.help.role?.[0],
+    whose = { child: '{아이}이/가', me: '내가', couple: '우리 부부가' }[a.who]
+  sfx('page')
+  modal(
+    a.name,
+    `<div class="af" data-phase="${a.phase}"><p class="af-top">${tell(s, whose)} <b>${a.weeks}주째</b> 겪고 있는 일이에요.</p>` +
+      `<h3>얼마나 심한가</h3><div class="af-bar" style="--now:${a.heat};--ok:${affairPass}" role="img" aria-label="100까지 있는 막대에서 ${a.heat}"><u></u><s></s></div>` +
+      `<p class="af-word"><b>${{ hot: '지금이 제일 힘들 때예요', mid: '아직 안 끝났어요', ease: '많이 가라앉았어요' }[a.phase]}</b><span>끝나는 날 흰 줄보다 왼쪽이면 고비를 넘겨요.</span></p>` +
+      (hurt.length ? `<p class="af-sub">이 일 때문에 매주 나빠지는 것</p><ul class="af-hurt">${hurt.join('')}</ul>` : '') +
+      `<h3>지금 하고 있는 것</h3><ul class="af-cards">${cards.map((c) => `<li${c.on ? ' class="on"' : ''}><b>${c.name}</b><span>${c.on ? '이 일에 도움이 돼요' : '도움이 안 돼요'}</span></li>`).join('')}</ul>` +
+      `<p class="af-drift ${drift < 0 ? 'good' : 'bad'}">${drift < 0 ? '▼ 이대로면 매주 조금씩 잦아들어요' : '▲ 이대로면 매주 조금씩 심해져요'}</p>` +
+      `<h3>할 수 있는 것</h3><p>${a.aid} 이야기에서 ▼ 표시가 붙은 쪽을 고르면 훨씬 빨라요.</p>` +
+      (role && view === 'flow' && s.repeatMode !== 3 && !finished(s) ? btn(`시간표에서 ‘${meRoles[role].name}’로 바꾸기`, () => seasonSheet(), 'wide') : '') +
+      (told.length ? `<h3>지금까지 고른 것</h3><ol class="af-told">${told.map((x) => `<li><small>${stamp({ ...s, turn: x.turn })}</small><b>${quoted(x.say)}</b><span>${x.title}</span></li>`).join('')}</ol>` : '') +
+      '</div>',
+  )
+}
+// 내레이션. 수치가 선을 넘었을 때 무슨 뜻이고 어떻게 하면 되는지 적는다.
+// 넓은 화면에서는 그림 아래쪽에 얹고, 휴대폰에서는 그림 속 얼굴을 덮으므로 일곱 칸이 있던 자리에 놓는다.
 function showWhy(line) {
   if (line?.slide) panelMarks()
-  $('why').innerHTML = line?.why ? `<p class="fl-narr ${line.whyTone || ''}">${quoted(line.why)}</p>` : ''
+  const low = innerWidth <= 810,
+    week = $('week')
+  week.querySelector('.fl-narr')?.remove()
+  $('why').innerHTML = ''
+  if (!line?.why) return
+  const html = `<p class="fl-narr ${line.whyTone || ''}" role="status">${quoted(line.why)}</p>`
+  if (!low) return void ($('why').innerHTML = html)
+  // 띠가 높아진 만큼 글 칸을 줄여 그림이 출렁이지 않게 한다. 지난 줄은 이 주에만 뺀다.
+  const tall = week.offsetHeight
+  week.insertAdjacentHTML('beforeend', html)
+  $('book').style.setProperty('--more', week.offsetHeight - tall + 'px')
+  flow.lines = flow.lines.slice(-1)
 }
 // 지난 줄은 통째로 흐리게 남긴다. 칸 높이는 그대로 두고, 자리가 모자라면 뒤 문장부터 뺀다.
 // 남은 글이 늘 첫 문장에서 시작해 문장 끝에서 끝나야 무슨 일이었는지 읽힌다.
@@ -199,8 +279,9 @@ function fitLines() {
     }
     if (over()) past.remove()
   }
-  // 그래도 넘치는 긴 줄은 글자를 조금 줄인다.
-  list.classList.toggle('snug', list.offsetHeight > room)
+  // 그래도 넘치면 글자를 두 번에 나눠 조금씩 줄이고, 마지막에 ‘무엇을 골랐나’ 꼬리표를 한 줄로 자른다.
+  list.className = 'fl-lines'
+  for (const step of ['snug', 'tight', 'one']) if (list.offsetHeight > room) list.classList.add(step)
 }
 // 따옴표 안의 말만 색을 달리한다.
 // 닫는 따옴표 뒤에 바로 붙은 말(“싫어”라고)은 다음 줄로 떨어지지 않게 묶는다.
@@ -309,6 +390,18 @@ function showSlips(at) {
   }
   return at
 }
+// 규칙을 처음 알려 주는 내레이션. 내리막에 처음 들어서거나 바닥까지 간 주, 큰일의 첫 주, 위험한 선을 넘은 주다.
+const teaches = (l) => !!l.why && l.act !== 'cling' && (!l.slide || (['start', 'held', 'deep'].includes(l.slide.kind) && l.slide.n === 1))
+// 한 주가 흐르는 시간. 내레이션이 붙은 주에는 본문과 내레이션을 이어서 읽는 시간만 준다.
+function weekSpan(lines, letters) {
+  if (!lines.length) return 1400 * pace()
+  const whys = sum(lines.map((l) => l.why?.length || 0))
+  if (!whys) return Math.max(2100, Math.min(9000, 900 + letters * 80)) * pace()
+  // 빠르게 볼 때도 처음 듣는 규칙은 읽을 수 있게 덜 줄인다.
+  const first = lines.some(teaches),
+    by = (pace() * (letters - whys) + reading() * whys) / letters
+  return (600 + letters * (first ? 52 : 46)) * (first ? Math.max(by, 0.75 * autoHurry(0.6)) : by)
+}
 function runWeek() {
   if (view !== 'flow') return
   $('week').innerHTML = weekStrip(s.board)
@@ -320,13 +413,12 @@ function runWeek() {
     rose = skills.map((k, i) => [k, Math.round(s[k]) - had[i]]).filter(([, n]) => n > 0)
   save()
   $('time').textContent = beat.label
-  $('affair').innerHTML = affairBadge(s, true)
-  // 내레이션이 붙은 주는 그것까지 읽을 틈을 준다.
-  const letters = sum(beat.lines.map((l) => l.text.length + (l.back?.length || 0) * 0.4)),
-    extra = sum(beat.lines.map((l) => (l.why?.length || 0) * 62)),
-    span = (beat.lines.length ? Math.max(2100, Math.min(9000, 900 + letters * 80)) + extra : 1400) * pace(),
+  drawAffair(true)
+  const size = (l) => l.text.length + (l.back ? 12 : 0) + (l.why?.length || 0),
+    letters = sum(beat.lines.map(size)),
+    span = weekSpan(beat.lines, letters),
     // 두 줄이면 첫 줄의 길이만큼 기다렸다가 둘째 줄을 띄운다.
-    turnAt = beat.lines.length > 1 ? limit((beat.lines[0].text.length + 8) / (letters + 16), 0.34, 0.68) : 0.5
+    turnAt = beat.lines.length > 1 ? limit((size(beat.lines[0]) + 8) / (letters + 16), 0.34, 0.68) : 0.5
   beat.nights.forEach((n) => flowWait(span * (0.05 + n.day * 0.12), () => stampNight(n), true))
   if (beat.lines.length) beat.lines.forEach((l, i) => flowWait(span * (i ? turnAt : 0.02), () => showLine({ ...l, span: (span / 1000) * (beat.lines.length < 2 ? 1 : i ? 1 - turnAt : turnAt) })))
   else {
@@ -368,6 +460,8 @@ function showSlip(slip, stay) {
   }[slip.kind]
   if (!make) return
   riseOff()
+  // 넓은 화면에서는 종이와 내레이션이 같은 자리에 놓인다.
+  if (innerWidth > 810) showWhy(null)
   // 점수를 받아 든 얼굴이 종이 뒤에 보인다.
   if (slip.mood) runScene({ place: 'living', who: 'child', face: slip.mood, run: 'rest' })
   $('stamp').innerHTML = `<div class="fl-slip${slip.mood ? ' face' : ''}" style="--stay:${stay - (slip.mood && innerWidth <= 810 ? 1100 : 0)}ms">${make(slip)}</div>`
@@ -451,6 +545,8 @@ function arrive(item) {
   const text =
     item.kind === 'season' ? seasons[seasonOf(s)] + '이 왔다' : e ? words(s, who) : agendaNames[item.kind] || words(s)
   $('time').textContent = stamp(s) + ' ' + weekNames[s.week]
+  // 알림이 내레이션 밑에 깔리지 않게 먼저 비운다.
+  showWhy(null)
   $('stamp').innerHTML = `<div class="fl-alarm${e?.crisis || e?.big ? ' hot' : ''}">${icon(pic, 34)}<b>${text}</b></div>`
   sfx(noise)
   if (typeof Sound !== 'undefined') Sound.duck(900)
@@ -532,11 +628,17 @@ function mainChips(chips = []) {
   if (missing) keep[2] = missing
   return chips.filter((c) => keep.includes(c) || money.includes(c))
 }
+// 이 보기로 큰일이 커지는지 잦아드는지. 큰일을 여는 이야기에서는 아직 이름이 없으므로 커질 수 있다고만 한다.
+function heatTag(heat, now) {
+  const size = Math.abs(heat),
+    mark = (heat < 0 ? '▼' : '▲').repeat(size >= 16 ? 3 : size >= 8 ? 2 : 1),
+    text = now ? (heat < 0 ? '이 일이 잦아들어요' : '이 일이 더 커져요') : heat < 0 ? '이 일이 덜 커져요' : '이 일이 커질 수 있어요'
+  return `<span class="fl-tag heat ${heat < 0 ? 'good' : 'bad'}">${text} ${mark}</span>`
+}
 function pickButton(p, fn, n) {
   const mood = likeMood(p),
-    affair = p.heat && affairNote(s),
     tags =
-    (affair ? `<span class="fl-tag heat ${p.heat < 0 ? 'good' : 'bad'}">${affair.name} ${(p.heat < 0 ? '▼' : '▲').repeat(Math.abs(p.heat) >= 16 ? 3 : Math.abs(p.heat) >= 8 ? 2 : 1)}</span>` : '') +
+    (p.heat ? heatTag(p.heat, affairNote(s)) : '') +
     (p.board ? `<span class="fl-tag">${icon('calendar', 16)} ${p.board}</span>` : '') +
     (p.risk ? `<span class="fl-tag warn">${icon('alert', 16)} ${p.risk}</span>` : '') +
     (p.rule ? `<span class="fl-tag">${icon('pin', 16)} ${monthWords[p.rule]} 달 약속</span>` : '') +
@@ -603,6 +705,7 @@ function passing(item) {
   setScene(s, { place: e.place, tag: tell(s, e.tag || ''), who: 'partner', face: e.face || '', light: e.light || '', text: what })
   $('time').textContent = stamp(s) + ' ' + weekNames[s.week]
   $('stamp').innerHTML = ''
+  showWhy(null)
   // 그림을 가리지 않게, 이번 주 저녁 칸이 있던 자리에 놓는다. 높이를 맞춰 아래가 출렁이지 않는다.
   $('book').style.setProperty('--tall', $('week').offsetHeight + 'px')
   $('week').innerHTML =
@@ -681,7 +784,10 @@ function storyView(item) {
     (v.echo
       ? `<div class="fl-echo">${icon('album', 18)} <span>${v.echo.when}에 ${v.echo.his && !v.echo.say ? tell(s, '{짝}이/가 대신 해 준 일: ') + v.echo.title : '고른 것: ' + quoted(v.echo.say)}</span></div>`
       : '') +
-    `<div class="capHead">${v.form !== 'scene' ? `<i class="fl-form">${formName(v)}</i>` : ''}<span>${v.title}</span>${aside && !box ? handRow(item, v) : ''}</div>` +
+    `<div class="capHead">${v.form !== 'scene' ? `<i class="fl-form">${formName(v)}</i>` : ''}<span>${v.title}</span>${aside && !box ? handRow(item, v) : ''}${
+      // 휴대폰의 이야기 그림은 낮아서 이름표가 얼굴을 덮는다. 그 일의 이야기일 때 제목 옆에 붙인다.
+      item.affair ? affairBadge(s) : ''
+    }</div>` +
     (box ? '<div class="fl-two"><div>' : '') +
     `<p class="fl-text" style="--wait:${Math.round(text.ms)}ms">${text.html}</p>` +
     (box ? (aside ? handRow(item, v) : '') + '</div>' + box + '</div>' : '')
@@ -710,13 +816,21 @@ function tellResult(r) {
     render()
   })
 }
-// 고른 일로 이어지는 큰일이 시작되거나, 세지거나, 끝났을 때 결과 맨 위에 붙는 줄
+// 고른 일로 이어지는 큰일이 시작되거나, 심해지거나, 끝났을 때 결과 맨 위에 붙는 줄
 function affairRow(a) {
   if (!a) return ''
-  if (a.over) return `<p class="fl-heat ${a.over}"><b>${a.name}</b><span>${a.over === 'good' ? '한고비를 넘겼다. 다 없던 일이 된 것은 아니다.' : '막지 못했다. 이 일은 오래 남는다.'}</span></p>`
-  if (a.was == null) return `<p class="fl-heat bad"><b>${a.name}</b><span>이 일은 오늘 하루로 안 끝난다. 몇 달 동안 이어진다.${a.aid ? ` <em>${a.aid}</em>` : ''}</span></p>`
-  const down = a.now < a.was
-  return `<p class="fl-heat ${down ? 'good' : 'bad'}"><b>${a.name}</b><span>${down ? '조금 잦아들었다' : '더 세졌다'}</span><i class="fl-heatbar" style="--was:${a.was};--now:${a.now}"><u></u></i></p>`
+  const row = (tone, text, more = '', bar = '') => `<p class="fl-heat ${tone}"><b>${a.name}</b><span>${text}${more && ` <em>${more}</em>`}</span>${bar}</p>`,
+    meter = `<i class="fl-heatbar" style="--was:${a.was ?? 0};--now:${a.now}"><small>얼마나 심한가</small><u></u></i>`
+  if (a.over === 'good') return row('good', '한고비를 넘겼다. 다 없던 일이 된 것은 아니다.')
+  if (a.over === 'moved') return row('moved', '이사하면서 이 일은 옛 학교에 두고 왔다.')
+  if (a.over) return row('bad', '막지 못했다. 앞으로 한 해 동안 자리가 남는다.', tell(s, scarOf(s)?.scar?.[1] || ''))
+  if (a.was == null) return row('bad', '오늘 하루로 안 끝난다. 몇 달 동안 이어진다.', a.aid, meter)
+  // 벌써 다 가라앉았거나 더 심해질 데가 없으면 막대는 그대로다. 그때는 고른 쪽을 보고 말한다.
+  const by = a.now - a.was || a.turn || 0,
+    far = Math.abs(a.now - a.was) >= 16
+  return by < 0
+    ? row('good', a.now === a.was ? '이제 거의 가라앉았다' : far ? '많이 잦아들었다' : '조금 잦아들었다', '', meter)
+    : row('bad', a.now === a.was ? '더 심해질 데가 없다' : far ? '훨씬 심해졌다' : '더 심해졌다', '', meter)
 }
 // 고른 뒤에 벌어진 일. 다 읽을 만큼 기다렸다가 저절로 넘어간다.
 function resultView(r, next = render) {
@@ -739,25 +853,56 @@ function resultView(r, next = render) {
     (r.learned ? `<p class="fl-extra learn">${icon('bookmark', 18)} <b>새로 알았다</b> ${r.learned.text}</p>` : '') +
     (r.tip ? `<p class="fl-extra learn">${icon('hand', 18)} ${r.tip}</p>` : '') +
     (r.later ? `<p class="fl-extra later">${icon('chat', 18)} 이 일은 여기서 끝나지 않는다.</p>` : '')
-  const wait = Math.max(2300, Math.min(9500, text.ms + 900 + r.then.length * 36 + extra.length * 0.55)) * reading()
+  // 큰일이 시작된 날과 끝난 날은 저절로 안 넘긴다. 자동으로 볼 때만 읽을 만큼 머물렀다가 넘어간다.
+  const stay = !!r.affair && (r.affair.was == null || !!r.affair.over),
+    heat = affairRow(r.affair),
+    gauges = gaugeRows(s, r.moved || [])
+  // 짧은 결과는 글만 읽고 넘어가고, 글이 길거나 큰일이 움직였으면 막대까지 볼 틈을 준다.
+  const much = heat ? 1 : limit((r.then.length - 90) / 40, 0, 1),
+    look = (gauges.split('<li').length - 1) * 300 * much + bareText(heat).length * 55 + bareText(extra).length * 42,
+    wait = Math.max(2300, Math.min(14000, text.ms + 700 + r.then.length * 36 + look)) * (stay ? Math.max(0.36, reading()) : reading())
   $('under').innerHTML =
     '<div class="fl-result">' +
-    affairRow(r.affair) +
-    gaugeRows(s, r.moved || []) +
+    heat +
+    gauges +
     extra +
     btn('계속', () => performance.now() - flow.shownAt > 400 * flow.warp && next(), 'gold wide fl-next') +
     '</div>'
-  const button = $('under').querySelector('.fl-next')
+  const button = $('under').querySelector('.fl-next'),
+    goes = flow.playing && (!stay || autoOn())
   flow.shownAt = performance.now()
+  flow.readBy = flow.shownAt + text.ms
   button.style.setProperty('--wait', wait + 'ms')
-  button.classList.toggle('still', !flow.playing)
+  button.classList.toggle('still', !goes)
+  button.classList.toggle('stay', stay && !goes)
+  if (goes) gripTip(button)
   if (typeof familyPanel === 'function') {
     if (!$('paper').querySelector('.fp')) write(familyPanel(s))
     if (typeof panelMoved === 'function') panelMoved(r.moved || [])
   }
   sfx(r.slipped ? 'fail' : weight > 0 ? 'good' : weight < 0 ? 'bad' : 'page')
   flowSync()
-  if (flow.playing) flowWait(wait, () => next())
+  if (!goes) return
+  flowWait(wait, () => {
+    // 자동을 끄고 직접 읽기 시작했으면 큰일의 화면은 마저 읽게 세워 둔다.
+    if (stay && !autoOn()) return button.classList.add('still', 'stay')
+    next()
+  })
+}
+const bareText = (html) => html.replace(/<[^>]*>/g, '')
+// 결과 글을 짚으면 저절로 넘어가지 않는다. 처음 몇 번은 단추에 그렇게 적어 둔다.
+const gripKey = 'kipsi-grip'
+function gripTip(button) {
+  const seen = read(gripKey, 0)
+  if (seen >= 5 || autoOn()) return
+  put(gripKey, seen + 1)
+  button.dataset.tip = '글을 짚으면 멈춰요'
+}
+function flowGrip(on) {
+  flow.grip = on
+  const button = $('under').querySelector('.fl-next')
+  if (button) button.dataset.tip = on ? '멈췄어요' : ''
+  flowSync()
 }
 // 미니게임과 원서 화면이 남긴 결과도 같은 모양으로 보여 준다.
 function receiptView(item) {
@@ -812,6 +957,23 @@ function flowBoot() {
     if (view === 'flow' && !e.target.closest('button')) flowToggle()
   })
   $('caption').addEventListener('click', () => (view === 'flow' ? flowSkip() : $('book').classList.add('fl-all')))
+  // 결과를 읽는 동안에는 짚고 있으면 서고, 한 번 짚었다 떼면 선 채로 기다린다. 다시 짚으면 이어 간다.
+  let press = null
+  $('left').addEventListener('pointerdown', (e) => {
+    if (view !== 'story' || e.target.closest('button') || !$('under').querySelector('.fl-next:not(.still)')) return
+    // 글이 아직 나오는 중에 누르는 것은 빨리 보여 달라는 손이다.
+    press = { was: flow.grip, at: performance.now(), early: performance.now() < flow.readBy && !$('book').classList.contains('fl-all') }
+    flowGrip(true)
+  })
+  for (const kind of ['pointerup', 'pointercancel'])
+    addEventListener(kind, () => {
+      if (!press) return
+      const { was, at, early } = press,
+        long = performance.now() - at > 600 * flow.warp
+      press = null
+      // 자동으로 볼 때는 손을 떼면 바로 이어 간다. 손을 끌어 화면을 내리는 사람은 읽는 중이다.
+      if (flow.grip && (autoOn() || (kind === 'pointerup' && (was || early || long)))) flowGrip(false)
+    })
   // 글을 빨리 눌러 넘기던 손이 새로 뜬 화면의 카드까지 고르지 않게 한다. 넘긴 뒤 0.7초, 그리고 쉬지 않고
   // 두드리는 동안(길어도 2.5초)만 막는다. 새 화면의 단추를 여러 번 누르는 사람까지 막으면 안 된다.
   document.addEventListener(

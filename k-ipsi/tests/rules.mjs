@@ -1,6 +1,7 @@
 // 입시와 살림의 규칙. 값을 손으로 계산할 수 있는 것만 못 박아 둔다. 글귀와 대학 이름에는 기대지 않는다.
 //   node tests/rules.mjs
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { engine as e, sayMissing } from './engine.mjs'
 import { suite } from './kit.mjs'
 
@@ -837,6 +838,385 @@ test('같은 방식도 아이 성격에 따라 다르게 받아들이고, 한 �
     return s.신뢰 - before
   })
   assert(warm > 0 && cool < 0)
+})
+
+// ── 몇 달 가는 큰일 ──
+// 큰일이 벌어지는 달까지 살아온 집 여덟을 만들어 두고, 큰일마다 첫 이야기부터 끝까지 한 가지 태도로 겪게 한다.
+const at0 = at(60)
+const openTurn = (def) => {
+  const { at } = e.storyOf(def.open)
+  if (at) return e.turnOf([at].flat()[0])
+  const ready = { ...at0, flags: { phone: true }, week: 1 }
+  for (let turn = e.START; turn < 119; turn++) if (def.when({ ...ready, turn })) return turn
+  throw new Error('시작하는 달이 없다: ' + def.name)
+}
+const bigOnes = Object.entries(e.affairs).map(([id, def]) => ({ id, def, turn: openTurn(def) }))
+const beforeBig = Array.from({ length: 8 }, (_, n) => {
+  const s = e.startFamily({ girl: n % 2, mom: (n >> 1) % 2, diff: n % 3, name: ['지우', '도현', '솔'][n % 3], area: (n * 3) % e.towns.length }, 41000 + n * 77),
+    homes = {}
+  // 시험하는 일 말고 다른 큰일은 벌써 겪은 집으로 친다.
+  for (const { id } of bigOnes) s.affairs[id] = 'gone'
+  for (const { id, turn } of [...bigOnes].sort((a, b) => a.turn - b.turn)) homes[id] = copy(e.fastForward(s, turn))
+  return homes
+})
+const cardName = (key) => (e.meRoles[key] || e.childDirs[key]).name
+const offCards = (help) => ({
+  role: ['work', 'info', 'us', 'near'].find((k) => !help.role?.includes(k)),
+  dir: ['study', 'balance', 'save'].find((k) => !help.dir?.includes(k)),
+})
+// 도움이 되는 카드를 하나만 든다. 집마다 내 역할이나 아이 방향 가운데 하나다.
+const oneCard = (def, n) => {
+  const all = [...(def.help.role || []).map((role) => ({ role })), ...(def.help.dir || []).map((dir) => ({ dir }))]
+  return { ...offCards(def.help), ...all[n % all.length] }
+}
+const arrows = (n) => Math.sign(n) * (Math.abs(n) >= 16 ? 3 : Math.abs(n) >= 8 ? 2 : n ? 1 : 0)
+const open = (view) => view.picks.filter((p) => !p.why)
+// 화면에 뜬 ▼ 를 보고 고르는 부모와, 하필 제일 나쁜 것만 고르는 부모
+const reads = (s, view) => open(view).sort((a, b) => arrows(a.heat) - arrows(b.heat) || e.roll(s, view.id + a.i) - e.roll(s, view.id + b.i))[0].i
+const spoils = (s, view) => open(view).sort((a, b) => b.heat - a.heat)[0].i
+const ours = ({ id, def }) => new Set([def.open, def.good, def.bad, def.away, ...def.beats.map((b) => b.id)].filter(Boolean))
+// 큰일을 열고 on(무슨 일, s, 재료) 로 하나하나 알려 주며 끝까지 간다. 끝난 순간의 집을 돌려준다.
+function endure(home, big, cards, pick, on = () => {}) {
+  const s = copy(home),
+    { id, def } = big,
+    mine = ours(big)
+  delete s.affairs[id]
+  for (const flag of ['separate', 'jobless', 'moved', 'newSchool']) delete s.flags[flag]
+  s.affairEnd = undefined
+  s.queue = [{ kind: 'story', id: def.open, week: s.week, affair: true }]
+  s.due = []
+  const policy = { ...e.plainPolicy, season: () => cards }
+  for (let guard = 0; guard < 400 && !s.affairs[id]; guard++) {
+    const item = e.current(s)
+    if (!item) {
+      e.weekTick(s)
+      on('week', s, {})
+    } else if (item.kind !== 'story') e.autoItem(s, item, policy)
+    else {
+      const view = e.openStory(s, item),
+        i = mine.has(item.id) ? pick(s, view) : e.plainPolicy.pick(s, view),
+        was = s.affair?.heat ?? null,
+        r = e.choose(s, item, i)
+      if (mine.has(item.id)) on('pick', s, { was, view, r, pick: e.storyOf(item.id).pick[i], story: item.id })
+      if (item.id === def.open) e.changeCourse(s, cards)
+    }
+  }
+  return s
+}
+const fates = Object.fromEntries(bigOnes.map(({ id }) => [id, { read: [], spoil: [] }]))
+test('큰일: 보기에 적힌 만큼 세기가 움직이고, 화면에 준 앞뒤 값과 화살표가 실제와 같다', () => {
+  for (const big of bigOnes)
+    beforeBig.forEach((homes, n) => {
+      for (const [mode, pick] of [['read', reads], ['spoil', spoils]]) {
+        let last = null,
+          weeks = 0
+        const s = endure(homes[big.id], big, oneCard(big.def, n), pick, (kind, z, { was, view, r, pick: p, story }) => {
+          const where = `${big.id} ${story || ''} ${e.stamp(z)}`
+          if (kind === 'week') {
+            weeks++
+            assert(z.affair.heat >= 0 && z.affair.heat <= 100, `${where} 세기 ${z.affair.heat}`)
+            return
+          }
+          const heat = r.slipped ? p.risk.heat ?? p.heat ?? 0 : p.heat ?? 0
+          if (r.affair?.over) {
+            last = r.affair
+            return assert.equal(r.affair.over, story === big.def.good ? 'good' : story === big.def.away ? 'moved' : 'bad', where)
+          }
+          assert.equal(view.picks.find((v) => v.i === e.storyOf(story).pick.indexOf(p)).heat, p.heat || 0, where + ' 보기에 적힌 세기')
+          if (was == null) {
+            assert.equal(r.affair.was, null, where)
+            near(z.affair.heat, e.limit(big.def.heat + heat, 20, 88), where)
+          } else {
+            near(z.affair.heat, e.limit(was + heat), where)
+            if (heat) {
+              assert.equal(r.affair.was, Math.round(was), where)
+              assert.equal(r.affair.turn, Math.sign(heat), where)
+            } else assert.equal(r.affair, null, where)
+          }
+          if (r.affair) assert.equal(r.affair.now, Math.round(z.affair.heat), where)
+        })
+        assert(last, `${big.id}: 끝 이야기가 오지 않았다`)
+        fates[big.id][mode].push({ s, how: s.affairs[big.id], weeks })
+      }
+    })
+})
+test('큰일: 화면을 보고 고르며 카드 하나를 맞춘 집은 거의 잘 넘기고, 제일 나쁜 것만 고르면 카드가 있어도 못 막는다', () => {
+  const share = (list, how) => list.filter((f) => f.how === how).length / list.length
+  for (const { id, def } of bigOnes) {
+    assert.equal(fates[id].read.length, beforeBig.length, id)
+    const bad = share(fates[id].read, 'bad'),
+      good = share(fates[id].spoil, 'good')
+    assert(bad <= 0.25, `${def.name}: 읽고 고른 집의 ${Math.round(bad * 100)}%가 못 막았다`)
+    assert(good <= 0.2, `${def.name}: 제일 나쁜 것만 고른 집의 ${Math.round(good * 100)}%가 잘 넘겼다`)
+  }
+})
+test('큰일: 도움 카드를 하나 들면 매주 내려가고, 둘이면 더 내려가고, 없으면 오른다', () => {
+  const wrong = []
+  for (const { id, def } of bigOnes) {
+    const step = (cards) => {
+      const s = Object.assign(copy(at0), { ...offCards(def.help), ...cards, week: 1 })
+      s.affair = { id, from: e.weekNo(s), last: e.weekNo(s), heat: 60, peak: 60, step: 0 }
+      e.affairWeek(s)
+      return Math.round((s.affair.heat - 60) * 100) / 100
+    }
+    const roles = (def.help.role || []).map((role) => ({ role })),
+      dirs = (def.help.dir || []).map((dir) => ({ dir }))
+    if (step({}) < 0.5) wrong.push(`${def.name}: 아무것도 안 해도 ${step({})}`)
+    for (const card of [...roles, ...dirs]) if (step(card) >= 0) wrong.push(`${def.name}: ‘${cardName(Object.values(card)[0])}’를 들어도 한 주에 ${step(card)}`)
+    if (roles.length && dirs.length && step({ ...roles[0], ...dirs[0] }) >= step(roles[0])) wrong.push(`${def.name}: 둘을 들어도 더 안 내려간다`)
+  }
+  assert(!wrong.length, wrong.join(' / '))
+})
+test('큰일: 무엇을 하면 잦아드는지 적은 글(aid)이 정말로 듣는 카드(help)를 빠짐없이 말한다', () => {
+  const wrong = []
+  for (const { def } of bigOnes) {
+    const told = Object.keys({ ...e.meRoles, ...e.childDirs }).filter((key) => e.tell(at0, def.aid).includes(cardName(key))),
+      real = [...(def.help.role || []), ...(def.help.dir || [])]
+    if (told.sort().join() !== real.sort().join()) wrong.push(`${def.name}: 글은 ${told}, 셈은 ${real}`)
+  }
+  assert(!wrong.length, wrong.join(' / '))
+})
+test('큰일: 같이 오면 말이 안 되는 이야기(clash)는 그 일이 벌어지는 동안 정말로 막힌다', () => {
+  for (const { id, def } of bigOnes) {
+    const s = copy(at0)
+    s.affair = { id, from: e.weekNo(s), last: e.weekNo(s), heat: 20, peak: 60, step: 1 }
+    for (const other of def.clash || []) assert(e.affairHushes(s, e.storyOf(other)), `${def.name}: ${other} 은 적어 두었지만 그대로 온다`)
+    assert(!e.affairHushes(s, e.storyOf(def.bad)), id + ': 제 이야기를 막는다')
+  }
+})
+test('큰일: 끝나면 줄에 남지 않고, 못 막은 일은 열두 달 동안만 자리를 남긴다', () => {
+  for (const { id, def } of bigOnes)
+    for (const { s, how } of [...fates[id].read, ...fates[id].spoil]) {
+      assert.equal(s.affair, null, id)
+      const mine = ours({ id, def })
+      assert(!s.queue.some((q) => q.affair || mine.has(q.id)), `${id}: 줄에 남았다 ${JSON.stringify(s.queue)}`)
+      assert(!s.due.some((d) => mine.has(d.id)), `${id}: 예약에 남았다`)
+      assert.equal(!!e.scarOf(s), how === 'bad', `${id} ${how}`)
+      if (how !== 'bad') continue
+      same([s.scar.id, s.scar.until - s.scar.from], [id, 12])
+      const heat = Array.from({ length: 14 }, (_, k) => e.scarHeat({ ...s, turn: s.turn + k }))
+      heat.forEach((n, k) => assert(k >= 12 ? n === 0 : n > 0 && (!k || n < heat[k - 1]), `${id} ${k}달 뒤 ${n}`))
+      const [key, push] = Object.entries(def.push)[0],
+        aim = (z) => e.pressure(z).aims[key][0] - e.pressure({ ...z, scar: null }).aims[key][0]
+      assert(aim({ ...s, slides: {}, [key]: 50 }) * push >= 0, `${id}: 자리가 거꾸로 민다`)
+    }
+  // 한 해를 정말로 살아 보면 이름표도 사라진다.
+  const { s } = Object.values(fates).flatMap((f) => f.spoil).find((f) => f.how === 'bad' && f.s.turn < 60)
+  const z = copy(s)
+  assert(e.troublesOf(z).some((t) => t.kind === 'scar') || !e.affairs[z.scar.id].scar, '못 막은 자리가 가족 판에 없다')
+  e.fastForward(z, s.scar.until)
+  assert(!e.scarOf(z) && !e.troublesOf(z).some((t) => t.kind === 'scar' && t.id === s.scar.id))
+})
+test('큰일: 방학이라 못 온 이야기는 버리지 않고 개학하면 온다', () => {
+  let waited = 0
+  for (const { id, def, turn } of bigOnes)
+    def.beats.forEach((beat, step) => {
+      const story = e.storyOf(beat.id)
+      if (!/offSchool|isVacation|leftSchool|inSchool|classWeek|schoolOut/.test([beat.if, story.if].map(String).join())) return
+      const s = Object.assign(copy(beforeBig[1][id]), { turn: Math.floor(turn / 12) * 12 + 5, week: 1, queue: [], due: [] })
+      const ready = (z) => (!beat.if || !!beat.if(z, z.affair)) && (!story.if || !!story.if(z))
+      Object.assign(s, { ...offCards(def.help), affair: { id, from: 0, last: 0, heat: 60, peak: 60, step } })
+      // 8월 둘째 주. 다음 이야기를 할 때는 벌써 지났다.
+      const at8 = (z) => Object.assign(z.affair, { from: e.weekNo(z) - 2, last: e.weekNo(z) - 9, heat: 60 })
+      at8(s)
+      const back = { ...s, turn: s.turn + 1, week: 1 }
+      if (ready(s) || !ready(back)) return
+      waited++
+      e.affairWeek(s)
+      assert.equal(s.affair.step, step, `${beat.id} 을 방학에 버렸다`)
+      assert(!s.queue.length, beat.id)
+      s.turn++
+      at8(s)
+      e.affairWeek(s)
+      assert.equal(s.queue[0]?.id, beat.id, '개학했는데 오지 않는다')
+    })
+  assert(waited > 6, '방학을 기다리는 이야기 ' + waited)
+})
+test('큰일: 이사해서 전학하면 옛 학교 이야기는 더 오지 않고, 새 학교 첫 주로 맺는다', () => {
+  const school = bigOnes.filter(({ id }) => ['left', 'skip', 'accused'].includes(id))
+  assert(school.length, '학교에서 벌어지는 일이 없다')
+  for (const big of school)
+    beforeBig.slice(0, 3).forEach((homes, n) => {
+      const cards = offCards(big.def.help),
+        s = copy(homes[big.id]),
+        mine = ours(big),
+        came = []
+      delete s.affairs[big.id]
+      s.affairEnd = undefined
+      s.due = []
+      s.queue = [{ kind: 'story', id: big.def.open, week: s.week, affair: true }]
+      const policy = { ...e.plainPolicy, season: () => cards }
+      let moved = null
+      for (let guard = 0; guard < 160 && !(moved && (!s.affair || e.weekNo(s) - moved > 12)); guard++) {
+        const item = e.current(s)
+        if (item) {
+          if (moved && mine.has(item.id)) came.push(item.id)
+          e.autoItem(s, item, policy)
+          continue
+        }
+        e.weekTick(s)
+        if (!moved && s.affair?.step > n) {
+          assert(big.def.away, `${big.def.name}: 전학한 뒤의 끝 이야기(away)가 아직 없다`)
+          s.현금 = 30000
+          // 학교를 옮기게 되는 동네로 간다.
+          const to = e.towns.findIndex((_, i) => {
+            const z = copy(s)
+            return e.relocate(z, i, true) && z.flags.newSchool === z.turn
+          })
+          assert(to >= 0, '전학할 동네가 없다')
+          const heat = s.affair.heat
+          e.relocate(s, to, true)
+          moved = e.weekNo(s)
+          near(s.affair.heat, Math.max(0, heat - 20))
+          assert(!s.queue.some((q) => q.affair), '옛 학교 이야기가 줄에 남았다')
+        }
+      }
+      assert(moved, `${big.def.name}: 이사하기 전에 끝났다`)
+      same(came, [big.def.away], `${big.def.name} ${homes[big.id].name}`)
+      same([s.affair, s.affairs[big.id]], [null, 'moved'])
+      assert(!e.scarOf(s), '전학한 집에 못 막은 자리가 남았다')
+      e.fastForward(s, s.turn + 6, { ...policy, pick: (z, v) => (assert(!mine.has(v.id), v.id + ' 이 이사한 뒤에 왔다'), e.plainPolicy.pick(z, v)) })
+    })
+})
+
+// ── 2.0 에서 하던 집 ──
+// 배포한 2.0 판에서 뽑은 진짜 저장 셋이다. 크기를 줄이느라 지난 기록만 뒤에서 열여덟 달을 남겼다.
+const saves20 = JSON.parse(readFileSync(new URL('./old-save-20.json', import.meta.url), 'utf8'))
+const reopen = (name) => {
+  assert.equal(saves20[name].affairs, undefined, '2.0 저장이 아니다')
+  return e.mendSave(copy(saves20[name]))
+}
+// 그 집을 until 까지 굴리고 겪은 이야기를 차례로 돌려준다. 벌써 본 이야기가 또 오면 바로 멈춘다.
+function liveOn(s, until, on = () => {}) {
+  const seen = new Set(Object.keys(s.seen)),
+    came = []
+  for (let guard = 0; s.turn < until && guard < 4000; guard++) {
+    const item = e.current(s)
+    if (item?.kind === 'end') break
+    if (item?.kind === 'story') {
+      assert(!seen.has(item.id) || e.storyOf(item.id).crisis, `${s.name} ${e.stamp(s)}: 벌써 겪은 ${item.id} 가 또 왔다`)
+      seen.add(item.id)
+      came.push(item.id)
+    }
+    if (item) e.autoItem(s, item)
+    else on(e.weekTick(s))
+  }
+  return came
+}
+test('2.0 저장: 따돌림을 겪던 집은 그 일이 이어지는 큰일로 살아나고, 겪은 이야기는 다시 안 온다', () => {
+  const s = reopen('따돌림 중'),
+    left = bigOnes.find(({ id }) => id === 'left'),
+    mine = ours(left)
+  assert.equal(s.affair?.id, 'left')
+  assert(s.affair.heat >= 42 && e.affairNote(s).weeks > 4, JSON.stringify(e.affairNote(s)))
+  assert(e.troublesOf(s).some((t) => t.id === 'left'), '챙겨야 할 것에 안 보인다')
+  assert(![...s.queue, ...s.due].some((q) => mine.has(q.id)), '예전 예약이 큰일 밖에 남았다')
+  // 이어 하다가 저장하고 다시 열어도 처음부터 다시 옮기지 않는다.
+  const again = e.mendSave(JSON.parse(JSON.stringify(s)))
+  same(again.affair, s.affair)
+  let lines = 0
+  const came = liveOn(s, 60, (beat) => (lines += beat.lines.filter((l) => l.affair).length)).filter((id) => mine.has(id))
+  assert(came.length >= 4 && [left.def.good, left.def.bad].includes(came.at(-1)), came.join())
+  assert(lines >= 6, '그동안 흐른 따돌림 줄 ' + lines)
+  assert(['good', 'bad'].includes(s.affairs.left) && !s.affair)
+})
+test('2.0 저장: 오래전에 겪은 따돌림은 다시 열리지 않고, 고등학생 집도 겪은 이야기를 또 겪지 않는다', () => {
+  for (const [name, big, until] of [['오래전', 'left', 84], ['고등학생', 'accused', 112]]) {
+    const s = reopen(name),
+      { def } = bigOnes.find(({ id }) => id === big)
+    assert(s.seen[def.open] != null, name + ': 그 일을 겪은 저장이 아니다')
+    same([s.affair, s.affairs[big]], [null, 'gone'], name)
+    const came = liveOn(s, until)
+    assert(came.length > 15, name + ' ' + came.length)
+    assert(!came.includes(def.open) && s.affairs[big] === 'gone', name)
+  }
+})
+
+// ── 내리막 ──
+const slideCases = Object.entries(e.slides).map(([id, def]) => ({ id, def }))
+// 그 수치가 선 바로 아래인 집. 다른 것은 보통이다.
+function sinking({ id, def }, seed, below = 2) {
+  const s = at(63, seed, { diff: seed % 3 })
+  Object.assign(s, { [def.key]: def.edge - below, role: 'info', dir: 'study', queue: [], week: 1 })
+  s.slides = { [id]: { from: e.weekNo(s), held: false } }
+  return s
+}
+test('내리막: 선 아래에서 안 챙기면 매주 내려가고, 선이 없는 집보다 더디게 내려가지 않는다', () => {
+  for (const c of slideCases)
+    for (let seed = 0; seed < 6; seed++) {
+      const s = sinking(c, seed),
+        key = c.def.key
+      assert.equal(e.slideMark(s, key), 'down', c.id)
+      for (let week = 0; week < 16 && s[key] > 15; week++) {
+        const before = s[key],
+          plain = { ...copy(s), slides: {} }
+        e.passWeek(plain, false)
+        e.passWeek(s, false)
+        assert(s[key] < before, `${c.id} ${week}주: ${before} 에서 ${s[key]}`)
+        assert(s[key] <= plain[key] + 0.001, `${c.id} ${week}주: 선 아래인데 ${s[key]}, 선이 없으면 ${plain[key]}`)
+      }
+      assert(s[key] < c.def.edge - 5, `${c.id}: 넉 달을 안 챙겼는데 ${s[key]}`)
+    }
+})
+test('내리막: 챙기면 멈추고 오르며, 손을 놓으면 다시 내려가고, safe 를 넘으면 끝난다', () => {
+  for (const c of slideCases) {
+    const { id, def } = c,
+      cards = [...(def.role || []).map((role) => ({ role })), ...(def.dir || []).map((dir) => ({ dir }))]
+    for (const card of cards)
+      for (let seed = 0; seed < 4; seed++) {
+        const s = Object.assign(sinking(c, seed, 6), card),
+          key = def.key
+        assert.equal(e.slideMark(s, key), 'held', id)
+        for (let week = 0; week < 6; week++) {
+          const before = s[key]
+          e.passWeek(s, false)
+          const up = s[key] - before
+          assert(up > 0.05 && up <= def.rise[1] + 0.06, `${id} ${JSON.stringify(card)} 한 주에 ${up}`)
+        }
+        const let_go = Object.assign(copy(s), { role: 'info', dir: 'study' }),
+          was = let_go[key]
+        e.passWeek(let_go, false)
+        assert(let_go[key] < was, id + ': 손을 놓았는데 안 내려간다')
+        // 고른 일로 크게 가까워지면 여섯 주는 멈춘다.
+        const cared = Object.assign(copy(s), { role: 'info', dir: 'study' })
+        e.slideCare(cared, [[key, 5]])
+        for (let week = 0; week < 6; week++, cared.week < 3 ? cared.week++ : (cared.turn++, (cared.week = 0))) {
+          const n = cared[key]
+          e.passWeek(cared, false)
+          assert(cared[key] >= n - 0.001, `${id}: 챙긴 지 ${week}주 만에 내려갔다`)
+        }
+      }
+    const s = sinking(c, 1)
+    s[def.key] = def.safe + 1
+    const line = e.slideLine(s)
+    assert.equal(line?.slide.kind, 'over', id)
+    assert(!s.slides[id] && e.slideMark(s, def.key) === '', id)
+  }
+})
+test('내리막: 부부 사이가 바닥인 채로 두면 크게 싸우는 날이 오고, 그러고도 안 챙기면 별거가 온다', () => {
+  for (let n = 0; n < 6; n++) {
+    const s = copy(beforeBig[n].debt),
+      from = s.turn,
+      came = {}
+    s.affairs = Object.fromEntries(bigOnes.map(({ id }) => [id, 'gone']))
+    s.seen = { ...s.seen, 'h-fight': undefined, 'h-separate': undefined }
+    s.count = { ...s.count, 'h-fight': 0, 'h-separate': 0 }
+    delete s.flags.separate
+    const policy = { ...e.plainPolicy, season: () => ({ dir: 'balance', role: 'info' }) }
+    for (let guard = 0; guard < 900 && s.turn < from + 20 && came['h-separate'] == null; guard++) {
+      const item = e.current(s)
+      // 이 집은 무슨 일이 있어도 부부 사이가 바닥이다.
+      s.부부 = Math.min(s.부부, 24)
+      if (!item) e.weekTick(s)
+      else {
+        if (['h-fight', 'h-separate'].includes(item.id)) came[item.id] ??= s.turn - from
+        e.autoItem(s, item, policy)
+      }
+    }
+    assert(came['h-fight'] <= 6, `${s.name}: 큰 싸움이 ${came['h-fight']}달 만에 왔다`)
+    // 크게 싸우다 그 자리에서 가방을 싸는 집도 있다. 싸움 없이 별거부터 오지는 않는다.
+    assert(came['h-separate'] <= 18 && came['h-separate'] >= came['h-fight'], `${s.name}: 싸움 ${came['h-fight']}달, 별거 ${came['h-separate']}달`)
+  }
 })
 
 // ── 결말 ──

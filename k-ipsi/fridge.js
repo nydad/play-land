@@ -1,7 +1,7 @@
 'use strict'
 // 냉장고 문. 배치표에는 아직 갈 수 있는 칸에만 불이 켜져 있고, 하트 자석은 부모의 욕심이다.
 // 옆에는 요즘 우리 집이 어떤 철인지 적은 쪽지가 붙는다.
-const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet } = (() => {
+const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNote, caresOf } = (() => {
   // 자석이 지금 자리에서 얼마나 떨어져 있나: [어디에, 그래서 아이가 어떤지]
   const words = {
     '-2': ['지금 자리보다 한참 아래', '{아이} 마음은 편한데 의욕이 떨어져요.'],
@@ -89,16 +89,59 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet } = (() =
   const months = ['', '한', '두', '석', '넉', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한', '열두']
   const promisesOf = (s) => (typeof rulesOf === 'function' ? rulesOf(s) : [])
   const until = ({ left }) => (left <= 1 ? '이번 달까지예요' : `${months[left] ? months[left] + ' 달' : left + '달'} 남았어요`)
+
+  // ── 요즘 챙길 것 ──
+  // 벌어진 큰일, 큰일이 남긴 자리, 내리막, 힘든 철. 냉장고 쪽지와 가족 판과 계절 화면이 같은 말을 쓴다.
+  // 무엇을 하면 되나. 내가 할 일은 언제든 바꿀 수 있으니 그것부터 말한다. 이름은 계절 화면의 카드 이름이다.
+  const ways = {
+    role: { near: '아이 옆에 있어 주면', us: '우리 둘을 챙기면', work: '돈을 더 벌면', info: '정보를 모으면' },
+    dir: { like: '좋아하는 걸 밀어주면', easy: '쉬엄쉬엄 가면', balance: '골고루 하면', save: '돈을 아끼면', study: '공부에 힘주면' },
+  }
+  const ends = { affair: '잦아들어요', slide: '멈춰요', spell: '빨리 끝나요', scar: '나아져요' }
+  // 내리막인 사이와 의욕이 지금 어디이고, 얼마나 더 올라와야 끝나는지. 내리막이 아니면 null 이다.
+  const bottom = 15
+  function slideNote(s, id) {
+    const e = slides[id],
+      now = Math.round(s[e.key]),
+      mark = slideMark(s, e.key)
+    if (!mark) return null
+    const state = mark === 'held' ? 'held' : now <= bottom ? 'floor' : 'down',
+      fall = id === 'will' ? '떨어' : '멀어'
+    return {
+      ...{ id, key: e.key, now, edge: e.edge, safe: e.safe, state, fall },
+      word: { held: `더는 안 ${fall}져요`, floor: '바닥이에요', down: `▼ 매주 ${fall}져요` }[state],
+      left: `${e.safe}까지 ${Math.max(1, e.safe - now)} 남았어요`,
+    }
+  }
+  // troublesOf 에 지금 잘 챙기고 있는지(ok)와 한 줄로 줄인 말(brief)을 붙인다.
+  function caresOf(s) {
+    if (finished(s) || s.registered != null) return []
+    return troublesOf(s).map((t) => {
+      const slide = t.kind === 'slide' ? slideNote(s, t.id) : null,
+        { role = [], dir = [] } = t.help || {},
+        ok = slide ? slide.state === 'held' : role.includes(s.role) || dir.includes(s.dir),
+        way = ways.role[role[0]] || ways.dir[dir[0]]
+      const kept = { affair: '챙긴 덕분에 더 안 커져요', scar: '챙긴 덕분에 나아지고 있어요', spell: '챙긴 덕분에 곧 지나가요' }
+      return {
+        ...{ ...t, slide, ok, hot: t.phase || slide?.state || '' },
+        brief: ok ? (slide ? `멈췄어요. ${slide.left}` : kept[t.kind]) : way ? `${way} ${ends[t.kind]}` : t.tip,
+      }
+    })
+  }
   // 요즘 어떤 철인지. 힘든 철이 없으면 식구들이 정한 약속을, 그것도 없으면 오래 미룬 일을 적어 둔다.
+  const title = (t) => (['affair', 'scar'].includes(t.kind) ? '' : '요즘 ') + t.name
   function memo(s) {
-    const [note] = troublesOf(s),
+    const [note, other] = caresOf(s),
       bet = promised(s)
     if (bet)
       return (
         `<b class="fr-goal"${bet.name.length > 11 ? ' data-long' : ''}>${bet.name}</b><span>${bet.left}${tally(bet.weeks)}</span>` +
-        (note ? `<small>${note.kind === 'affair' ? '' : '요즘 '}${note.name}</small>` : '')
+        (note ? `<small>${title(note)}</small>` : '')
       )
-    if (note) return `<b>${note.kind === 'affair' ? '' : '요즘 '}${note.name}</b><span>${note.tip}</span>`
+    // 둘이 겹친 집은 둘 다 한 줄씩 적는다. 하나만 적으면 나머지를 까먹는다.
+    if (other) return [note, other].map((t) => `<b>${t.name}</b><span>${t.brief}</span>`).join('')
+    if (note)
+      return `<b>${title(note)}</b><span>${note.ok ? note.brief : note.slide ? `지금 ${note.slide.now}. ${note.brief}` : note.tip}</span>`
     if (finished(s) || s.registered != null) return ''
     const rule = promisesOf(s).at(-1)
     if (rule) return `<b>${rule.say}</b><span>우리 집 약속, ${until(rule)}</span>`
@@ -242,5 +285,5 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet } = (() =
         if (typeof panelRefresh === 'function') panelRefresh()
       }
     })
-  return { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet }
+  return { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNote, caresOf }
 })()

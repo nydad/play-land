@@ -225,8 +225,10 @@ const storiesB = [
   },
   {
     id: 'b-cars',
-    at: '중1-5',
-    if: (s) => has(s, 'academy') || has(s, 'live'),
+    from: '중1-4',
+    to: '중2-6',
+    odds: 0.4,
+    if: (s) => !on(s, 'separate') && (has(s, 'academy') || has(s, 'live')),
     topic: '학원',
     place: 'carsNight',
     who: 'meOnly',
@@ -287,8 +289,10 @@ const storiesB = [
   },
   {
     id: 'b-dinner',
-    at: '중1-5',
-    if: (s) => !has(s, 'academy') && !has(s, 'live'),
+    from: '중1-4',
+    to: '중2-11',
+    odds: 0.2,
+    if: (s) => !on(s, 'separate') && !has(s, 'academy') && !has(s, 'live'),
     topic: '친구',
     place: 'kitchenNight',
     who: 'friend',
@@ -327,7 +331,9 @@ const storiesB = [
   },
   {
     id: 'b-noexam',
-    at: '중1-6',
+    from: '중1-4',
+    to: '중1-7',
+    odds: 0.12,
     topic: '입시',
     place: 'chat',
     who: 'me',
@@ -529,7 +535,12 @@ const storiesB = [
         say: '“조건 말고 그냥 보여 줘”',
         mark: '밀기',
         fx: '짝신뢰+7 신뢰-5 짜증+3',
-        then: '{아이}은/는 종이를 도로 접어서 들어갔다. 이튿날 {짝}이/가 “94점이면 잘한 거지” 하다가 아차 하고 입을 다물었다. {짝}한테는 첫날 그냥 보여 줬단다. 나한테만 숨긴 거라 서운했다.',
+        then: (s) =>
+          '{아이}은/는 종이를 도로 접어서 들어갔다. 이튿날 ' +
+          (on(s, 'separate') ? '따로 사는 {짝}이/가 전화로 ' : '{짝}이/가 ') +
+          '“94점이면 잘한 거지” 하다가 아차 하고 입을 다물었다. {짝}한테는 첫날 ' +
+          (on(s, 'separate') ? '사진을 찍어 보냈단다.' : '그냥 보여 줬단다.') +
+          ' 나한테만 숨긴 거라 서운했다.',
         place: 'kitchenNight',
         who: 'couple',
         tone: 'upset',
@@ -784,7 +795,7 @@ const storiesB = [
     id: 'b-blue',
     at: ['중2-6', '중2-8', '중2-12'],
     week: 3,
-    if: (s) => on(s, 'phone'),
+    if: (s) => !on(s, 'separate') && on(s, 'phone'),
     topic: '폰',
     place: 'room',
     who: 'me',
@@ -861,6 +872,7 @@ const storiesB = [
   },
   {
     id: 'b-blue-after',
+    if: (s) => !on(s, 'separate'),
     chain: true,
     topic: '가족',
     place: 'door',
@@ -898,7 +910,10 @@ const storiesB = [
   },
   {
     id: 'b-door',
-    at: '중2-9',
+    // 한 달 뒤에 문을 고치러 온 기사님이 “집에 중2가 있다”는 말을 듣는다. 중2 안에서만 넓힌다.
+    from: '중2-3',
+    to: '중2-1',
+    odds: 0.75,
     if: (s) => !on(s, 'separate'),
     big: true,
     topic: '사춘기',
@@ -993,7 +1008,11 @@ const storiesB = [
   },
   {
     id: 'b-essay',
-    at: '중2-11',
+    if: (s) => !on(s, 'separate'),
+    from: '중2-4',
+    to: '중2-12',
+    months: [4, 5, 6, 9, 10, 11, 12],
+    odds: 0.2,
     topic: '학교',
     place: 'desk',
     who: 'me',
@@ -1075,7 +1094,11 @@ const storiesB = [
   },
   {
     id: 'b-run',
-    at: '중2-2',
+    // 방학 계획표 때문에 싸운 날이라 방학에만 온다.
+    from: '중1-8',
+    to: '중3-2',
+    months: [1, 2, 8],
+    odds: 0.8,
     week: 0,
     big: true,
     if: (s) => (s.신뢰 < 52 || s.스트레스 >= 58) && !on(s, 'ran'),
@@ -1447,7 +1470,7 @@ const storiesB = [
     from: '중1-9',
     to: '중2-2',
     weight: 2,
-    if: (s) => on(s, 'phone') && s.area !== 5,
+    if: (s) => !on(s, 'separate') && on(s, 'phone') && s.area !== 5,
     topic: '집',
     place: 'door',
     who: 'meOnly',
@@ -1492,7 +1515,7 @@ const storiesB = [
     to: '중2-12',
     months: [3, 4, 5, 6, 9, 10, 11, 12],
     weight: 2,
-    if: (s) => on(s, 'phone'),
+    if: (s) => !on(s, 'separate') && on(s, 'phone'),
     topic: '집',
     place: 'office',
     who: 'meOnly',
@@ -1550,6 +1573,7 @@ const storiesB = [
   },
   {
     id: 'b-manual',
+    if: (s) => !on(s, 'separate'),
     from: '중1-4',
     to: '중2-11',
     months: [4, 5, 6, 9, 10, 11],
@@ -1858,7 +1882,7 @@ const storiesB = [
     from: '중1-6',
     to: '중2-11',
     weight: 2.4,
-    if: (s) => on(s, 'phone'),
+    if: (s) => !on(s, 'separate') && on(s, 'phone'),
     topic: '집',
     photo: true,
     place: 'chat',
@@ -2086,6 +2110,7 @@ const storiesB = [
   },
   {
     id: 'b-strike',
+    if: (s) => !on(s, 'separate'),
     from: '중1-6',
     to: '중2-2',
     weight: 2.4,
@@ -2191,13 +2216,13 @@ const storiesB = [
     tone: 'call',
     alarm: 'phone',
     title: '숙제를 5백 원 받고 보여 줬다',
-    text: '담임 선생님 전화였다. “{아이}이/가 {강한과목} 숙제를 애들한테 보여 주고 있어요.” 착하다고 할 뻔했다. “한 장에 5백 원씩 받고요.” 단골이 여섯 명이고 {친구}은/는 외상이라고 한다. {아이}은/는 지금 현관에서 신발도 안 벗고 눈치를 본다.',
+    text: '담임 선생님이 전화를 하셨다. {아이}이/가 {강한과목} 숙제를 반 애들한테 보여 주고 한 장에 5백 원씩 받았다고 한다. 한두 번이 아니란다. {아이}은/는 지금 현관에서 신발도 안 벗고 내 눈치를 본다.',
     pick: [
       {
         say: '받은 돈을 다 돌려주게 한다',
         mark: '규칙',
         fx: '꾸준+4 스트레스+4 신뢰-2',
-        then: '만 2천 원을 여섯 명한테 나눠서 돌려줬다. 벌써 떡볶이로 쓴 돈이 있어서 제 용돈까지 나갔다. {아이}은/는 자기가 푼 건데 왜 안 되냐고 아직도 억울해한다.',
+        then: '받은 돈이 다 해서 만 2천 원이었다. 떡볶이를 사 먹어서 모자란 건 제 용돈으로 채워 돌려줬다. {아이}은/는 자기가 푼 건데 왜 안 되냐고 아직도 억울해한다.',
         place: 'classroom',
         who: 'friend',
         face: 'school',
@@ -2206,23 +2231,23 @@ const storiesB = [
         say: '“왜 돈을 받았어?”',
         mark: '묻기',
         fx: '신뢰+5 짜증+4',
-        then: '“공짜로 보여 주니까 맨날 와서. 돈 받으면 안 올 줄 알았어.” 그런데 손님이 두 배가 됐단다. 싫으면 싫다고 하랬더니 그 말을 못 하겠다고 해서, 혼내려다가 안쓰러워졌다.',
+        then: '“그냥 보여 주니까 맨날 보여 달래서. 돈 받으면 안 그럴 줄 알았어.” 그래도 다들 돈을 내고 보여 달라고 했단다. 싫으면 싫다고 하랬더니 그 말을 못 하겠다고 해서, 혼내려다가 안쓰러워졌다.',
         face: 'sleepy',
         tone: 'awkward',
       },
       {
-        say: '“답 말고 설명을 팔아 봐”',
+        say: '“답 말고 푸는 법을 알려 줘”',
         mark: '밀기',
         fx: '스스로+4 친구+3 피로+5',
-        then: '일주일도 안 돼 손님이 다 끊기고 외상인 {친구}만 매일 와서 설명을 듣는다. {아이}은/는 가르치려면 저부터 알아야 한다면서 밤에 문제를 더 풀었다. 돈은 안 됐지만 그건 잘된 것 같다.',
+        then: '답을 안 보여 준다고 하니까 다들 안 오고 {친구}만 와서 같이 푼다. {아이}은/는 알려 주려면 저부터 알아야 한다면서 밤에 문제를 더 풀었다. 공부에는 이게 나은 것 같다.',
         place: 'classroom',
         who: 'friend',
         face: 'startled',
         risk: {
-          word: '손님이 너무 많아지면',
+          word: '물어보러 오는 애가 너무 많아지면',
           p: 0.3,
           fx: '스스로+3 친구+3 피로+8 꾸준-3',
-          then: '답 말고 설명을 팔았더니 손님이 열두 명으로 늘었다. 쉬는 시간마다 줄을 서서 {아이}은/는 목이 다 쉬었다. 담임 선생님도 요즘은 애들이 수업 시간에 {아이}한테 물어본다면서 웃으셨다.',
+          then: '돈은 안 받고 푸는 법만 알려 줬는데 물어보러 오는 애가 더 늘었다. 쉬는 시간마다 설명하느라 {아이}은/는 목이 쉬었다. 담임 선생님도 요즘은 애들이 수업 시간에 {아이}한테 물어본다면서 웃으셨다.',
           place: 'living',
           who: 'me',
           face: 'sleepy',
@@ -2458,6 +2483,7 @@ const storiesB = [
   },
   {
     id: 'b-movie',
+    if: (s) => !on(s, 'separate'),
     from: '중1-3',
     to: '중2-2',
     weight: 1.2,
@@ -2559,6 +2585,7 @@ const storiesB = [
   },
   {
     id: 'b-bug',
+    if: (s) => !on(s, 'separate'),
     from: '중1-6',
     to: '중2-10',
     months: [6, 7, 8, 9, 10],
@@ -2899,7 +2926,7 @@ const storiesB = [
     to: '중2-11',
     months: [3, 4, 5, 6, 7, 9, 10, 11, 12],
     weight: 2.4,
-    if: (s) => !s.family.girl,
+    if: (s) => !on(s, 'separate') && !s.family.girl,
     topic: '몸',
     place: 'office',
     who: 'meOnly',
@@ -3269,6 +3296,7 @@ const storiesB = [
   },
   {
     id: 'b-mask',
+    if: (s) => !on(s, 'separate'),
     from: '중2-6',
     to: '중3-10',
     weight: 2,
@@ -3439,6 +3467,7 @@ const storiesB = [
   },
   {
     id: 'b-tutu',
+    if: (s) => !on(s, 'separate'),
     from: '중1-6',
     to: '중1-2',
     weight: 1.8,
@@ -3489,7 +3518,7 @@ const storiesB = [
     from: '중1-6',
     to: '중2-2',
     weight: 2,
-    if: (s) => s.area !== 5,
+    if: (s) => !on(s, 'separate') && s.area !== 5,
     topic: '부부',
     photo: true,
     place: 'elevator',
@@ -3543,7 +3572,7 @@ const storiesB = [
     from: '중1-4',
     to: '중2-2',
     weight: 1.6,
-    if: (s) => on(s, 'phone'),
+    if: (s) => !on(s, 'separate') && on(s, 'phone'),
     topic: '할머니',
     place: 'living',
     who: 'me',
@@ -3679,6 +3708,7 @@ const storiesB = [
   },
   {
     id: 'b-mail',
+    if: (s) => !on(s, 'separate'),
     from: '중1-5',
     to: '중2-12',
     months: [4, 5, 6, 9, 10, 11, 12],
@@ -3724,6 +3754,7 @@ const storiesB = [
   },
   {
     id: 'b-dayoff',
+    if: (s) => !on(s, 'separate'),
     from: '중1-5',
     to: '중2-11',
     months: [5, 6, 9, 10, 11],
@@ -3884,6 +3915,7 @@ const storiesB = [
   },
   {
     id: 'b-photos340',
+    if: (s) => !on(s, 'separate'),
     from: '중1-4',
     to: '중2-10',
     months: [4, 5, 6, 9, 10],
@@ -4013,6 +4045,7 @@ const storiesB = [
   },
   {
     id: 'b-wallet',
+    if: (s) => !on(s, 'separate'),
     from: '중1-4',
     to: '중2-12',
     weight: 2.2,
@@ -4212,7 +4245,7 @@ const storiesB = [
     from: '중1-5',
     to: '중2-11',
     weight: 2.2,
-    if: (s) => on(s, 'phone'),
+    if: (s) => !on(s, 'separate') && on(s, 'phone'),
     topic: '폰',
     place: 'kitchen',
     who: 'me',
@@ -4251,6 +4284,7 @@ const storiesB = [
   },
   {
     id: 'b-padding',
+    if: (s) => !on(s, 'separate'),
     from: '중1-11',
     to: '중2-12',
     months: [11, 12],
@@ -4575,6 +4609,7 @@ const storiesB = [
     to: '중2-11',
     weight: 2,
     if: (s) => {
+      if (on(s, 'separate')) return false
       // 여자아이는 중2면 이 주사를 권할 때가 지났다.
       if (s.family.girl && s.turn >= 60) return false
       const cm = s.heights?.at(-1)?.cm
@@ -5056,7 +5091,7 @@ const storiesB = [
         mark: '함께',
         fx: '의욕+5 신뢰+4 짝신뢰+2 짜증+3',
         then: (s) =>
-          `키가 작년에 그은 선보다 손가락 ${s.family.girl ? '한' : '세'} 마디쯤 올라갔다. 출근하던 {짝}도 와서 등을 대 봤다. {아이}이/가 씩 웃었다. “이제 ${s.family.girl || s.family.mom ? '{다른부모}' : '{나}'} 옷 같이 입어도 되겠다.” 다음 날 ${s.family.girl || s.family.mom ? '{짝}' : '내'} 티셔츠 두 장이 없어졌다.`,
+          `키가 작년에 그은 선보다 손가락 ${s.family.girl ? '한' : '세'} 마디쯤 올라갔다. ${on(s, 'separate') ? '따로 사는 {짝}한테도 사진을 보내 줬다.' : '출근하던 {짝}도 와서 등을 대 봤다.'} {아이}이/가 씩 웃었다. “이제 ${s.family.girl || s.family.mom ? '{다른부모}' : '{나}'} 옷 같이 입어도 되겠다.” 다음 날 ${s.family.girl || s.family.mom ? '{짝}' : '내'} 티셔츠 두 장이 없어졌다.`,
         place: 'moments2:9',
         tag: '문틀 앞',
         who: 'family',

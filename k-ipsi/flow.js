@@ -22,10 +22,13 @@ const flow = {
   step: '',
   readAt: 0, // 글이 다 나오는 때
   slideTill: 0, // 그림이 줄어드는 움직임이 끝나는 때
+  small: null, // 자동 플레이가 글이나 일을 마지막으로 보여 준 주
 }
 const sfx = (name) => typeof Sound !== 'undefined' && Sound.sfx(name)
 const tune = (name) => typeof Sound !== 'undefined' && Sound.bgm(name)
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+// 옆으로 눕힌 휴대폰인가. 이때는 flow.css 가 화면을 두 칸으로 나눈다. 조건은 거기와 같아야 한다.
+const lying = () => matchMedia('(orientation: landscape) and (min-width: 600px) and (max-height: 430px)').matches
 // 밝은 계절 곡이 집안 사정을 모르는 척하지 않게, 시험과 큰일과 별거를 먼저 본다. 별거는 몇 해씩 가기도 해서 한 달씩 걸러 튼다.
 const seasonTune = (z) => {
   const m = month(z),
@@ -132,6 +135,24 @@ function flowSync() {
 const pace = () => (tapOn() ? 1 : [2.3, 1, 0.45, 0.2][flow.speed]) * autoHurry(0.36)
 // 멈춰 서서 읽는 자리는 흐르는 자리만큼 줄이지 않는다.
 const reading = () => (tapOn() ? 1 : [1.9, 1, 0.64, 0.4][flow.speed]) * autoHurry(0.32)
+// 자동 플레이는 큰일과 이야기를 따라간다. 늘 있는 저녁 얘기는 그 사이가 빌 때만 나온다.
+// 초등학교와 중학교는 더 빨리 지나가서, 고른 일의 뒷이야기와 식구들이 알아서 한 작은 일도 조용한 때에만 보여 준다(작은 일은 수첩에 다 적힌다).
+// 큰일, 시험, 수업을 빠진 날, 수치가 위험해진 주는 어느 때나 보여 준다. ‘천천히’로 보면 하나도 안 거른다.
+const skimming = () => autoOn() && flow.speed > 0 && stage(s) < 2
+// 마지막으로 무언가를 보여 준 지 gap 주가 지났나. 보여 주기로 하면 그 주를 적어 둔다.
+function smallRoom(gap = 0) {
+  const now = weekNo(s)
+  if (flow.small != null && now >= flow.small && now - flow.small < gap) return false
+  flow.small = now
+  return true
+}
+const heavyActs = ['affair', 'sign', 'cling', 'grew', 'exam'],
+  tailActs = ['after', 'wake', 'hush', 'rule', 'fund', 'lamp', 'away']
+function autoLine(l) {
+  const young = stage(s) < 2
+  if (l.why || l.slide || l.grew || l.out === -1 || heavyActs.includes(l.act)) return smallRoom()
+  return smallRoom(tailActs.includes(l.act) ? (young ? 3 : 0) : young ? 5 : 3)
+}
 // 넘기는 방법 다섯. 0은 눌러서 넘기는 것이고, 1부터는 저절로 넘어가는 빠르기다.
 const turnNames = ['눌러서', '천천히', '보통', '빠르게', '아주 빠르게']
 const turnNow = () => (tapOn() ? 0 : flow.speed + 1)
@@ -266,6 +287,11 @@ function drawLines(hint = '', fresh = false) {
           mark = l.out == null ? '' : `<em class="out${l.out}">${nightMarks[l.out][1]}</em>`
         const chips = now && l.moved?.length && typeof chipRow === 'function' ? chipRow(movedChips(s, l.moved)) : ''
         const back = now && l.back ? `<small class="fl-back">${backWords(l)}</small>` : ''
+        // 저절로 지나간 작은 일. 무슨 일이 생겼는지와 어떻게 했는지를 위아래로 이어서 적는다.
+        if (now && fresh && l.what) {
+          const echo = l.echo ? `<small class="fl-back">${backWords(l.echo)}</small>` : ''
+          return `<li class="now fl-tale">${echo}<p>${unrolled(l.what)}</p><div>${back}${unrolled(l.text)}${chips}${more}</div></li>`
+        }
         return `<li class="${now ? 'now' : 'past'}">${back}${now && fresh ? unrolled(l.text) : quoted(l.text)} ${mark}${chips}${now && !hint ? more : ''}</li>`
       })
       .join('') +
@@ -369,7 +395,8 @@ function fitLines() {
   const box = $('caption'),
     list = box.querySelector('.fl-lines'),
     past = list.querySelector('.past')
-  if (!list.offsetHeight) return
+  // 저절로 지나간 일은 칸이 글만큼 커진다.
+  if (!list.offsetHeight || list.querySelector('.fl-tale')) return
   const room = box.clientHeight - parseFloat(getComputedStyle(box).paddingBottom) - 5
   if (past) {
     const row = parseFloat(getComputedStyle(past).lineHeight),
@@ -477,7 +504,7 @@ function flowView() {
   // 보다 만 성적표나 명세서가 있으면 그것부터 마저 보여 준다.
   const go = () => showUnsaid(() => showSlips(item ? () => arrive(item) : runWeek))
   if (first && tap && !item) flowPause(1500, go)
-  else flowWait(first ? 1500 : s.unsaid ? 60 : (s.papers?.length ? 300 : 650) * pace() + 60, go)
+  else flowWait(first ? 1500 : s.unsaid ? 60 : 240 * pace() + 60, go)
 }
 // 종이나 글 하나가 잘못돼도 날짜는 이어서 흐른다.
 function safely(work) {
@@ -493,7 +520,7 @@ function showSlips(then) {
   if (!slip) return then()
   // 점수 다섯 칸에 한마디까지 있으면 읽을 틈을 더 준다.
   const words = String(slip.line || slip.text || '').length,
-    base = { month: slip.small ? 1200 : 3400, height: 1500 }[slip.kind] || 1500 + (slip.kind === 'month' ? 0 : slip.rows?.length || 0) * 190,
+    base = { month: slip.small ? 1200 : 3000, height: 1300 }[slip.kind] || 1200 + (slip.kind === 'month' ? 0 : slip.rows?.length || 0) * 190,
     // 휴대폰에서는 점수를 받아 든 얼굴이 먼저 보이고 종이가 올라온다.
     late = slip.mood && innerWidth <= 810 ? (tapOn() ? 700 : 1100) : 0,
     stay = (base + words * 52) * reading() + late,
@@ -517,7 +544,7 @@ function dropLine() {
 function showUnsaid(then) {
   const line = s.unsaid?.lines[0]
   if (!line) return then()
-  const letters = line.text.length + (line.back ? 12 : 0) + (line.why?.length || 0),
+  const letters = line.text.length + (line.what?.length || 0) + (line.back ? 12 : 0) + (line.why?.length || 0),
     span = weekSpan([line], letters)
   if (flow.lines.at(-1)?.text === line.text) flow.lines.pop()
   $('time').textContent = s.unsaid.label
@@ -531,9 +558,9 @@ function dropSlip(slip) {
   s.papers = s.papers.filter((p) => p !== slip)
   save()
 }
-// 눌러서 넘길 때 한 줄짜리 가계부는 마지막 글 옆에 같이 띄운다. 글을 넘기면 함께 치운다.
+// 한 줄짜리 가계부는 마지막 글 옆에 같이 띄운다. 글이 넘어가면 함께 치운다. 저절로 넘기기만 켠 사람에게는 글 다음에 따로 보여 준다.
 function pinSmall(ms) {
-  const slip = tapOn() && !$('stamp').firstElementChild && s.papers?.find((p) => p.small)
+  const slip = (tapOn() || autoOn()) && !$('stamp').firstElementChild && s.papers?.find((p) => p.small)
   if (slip) flowWait(ms, () => safely(() => showSlip(slip, 0)), true)
   return slip
 }
@@ -542,9 +569,10 @@ const teaches = (l) => !!l.why && l.act !== 'cling' && (!l.slide || (['start', '
 // 한 주가 흐르는 시간. 내레이션이 붙은 주에는 본문과 내레이션을 이어서 읽는 시간만 준다.
 function weekSpan(lines, letters) {
   // 글이 없는 주는 스치듯 지나간다. 초등학교와 중학교는 더 짧다.
-  if (!lines.length) return (stage(s) < 2 ? 800 : 1400) * pace()
+  if (!lines.length) return (stage(s) < 2 ? 360 : 800) * pace()
   const whys = sum(lines.map((l) => l.why?.length || 0))
-  if (!whys) return Math.max(2100, Math.min(9000, 900 + letters * 80)) * pace()
+  // 글자 수만큼 읽을 시간을 주고, 글이 바뀐 것을 알아채는 틈만 조금 붙인다.
+  if (!whys) return Math.max(1700, Math.min(9000, 350 + letters * 80)) * pace()
   // 빠르게 볼 때도 처음 듣는 규칙은 읽을 수 있게 덜 줄인다.
   const first = lines.some(teaches),
     by = (pace() * (letters - whys) + reading() * whys) / letters
@@ -556,12 +584,13 @@ function runWeek() {
   $('week').innerHTML = weekStrip(s.board)
   $('stamp').innerHTML = ''
   showWhy(null)
-  // 저절로 지나간 일 다음에는 글 칸이 도로 낮아진다. 남은 글을 새 칸에 다시 맞춘다.
-  if (low) fitLines()
+  // 저절로 지나간 일 다음에는 글 칸이 도로 낮아진다. 어떻게 됐는지만 남겨 새 칸에 다시 맞춘다.
+  if (low) drawLines()
   const had = skills.map((k) => Math.round(s[k])),
     beat = weekTick(s),
     // 과목 실력은 한 주에 1점도 안 오른다. 숫자가 바뀐 주를 놓치지 않고 알려야 아이가 자라는 게 보인다.
     rose = skills.map((k, i) => [k, Math.round(s[k]) - had[i]]).filter(([, n]) => n > 0)
+  if (autoOn() && flow.speed) beat.lines = beat.lines.filter(autoLine)
   save()
   $('time').textContent = beat.label
   drawAffair(true)
@@ -592,7 +621,9 @@ function runWeek() {
   const tap = tapOn(),
     { lines } = beat,
     short = (stage(s) < 2 ? 700 : 1100) + (slips.some((p) => p.small) && slips.length < 2 ? 800 : 0),
-    run = !tap ? span : lines.length ? 1350 : short,
+    // 자동으로 볼 때는 글 없는 주에 가계부가 뜨면 그 숫자를 볼 틈을 준다.
+    wait = span + (!tap && autoOn() && !lines.length && slips.length === 1 && slips[0].small ? 700 * pace() : 0),
+    run = !tap ? wait : lines.length ? 1350 : short,
     // 종이는 글이 끝나기 조금 앞서 뜬다.
     ends = slips.length ? 0.94 : 1
   beat.nights.forEach((n) => flowWait(run * (0.05 + n.day * 0.12), () => stampNight(n), true))
@@ -623,7 +654,7 @@ function runWeek() {
   if (lines.length) return void flowWait(tap ? 30 : span * 0.02, () => tale(0))
   const scene = nightScene(beat.nights)
   runScene({ ...scene, run: scene.act, span: run / 1000 })
-  flowWait(tap ? run : span * ends, leave(pinSmall(120)))
+  flowWait(tap ? run : wait * ends, leave(pinSmall(120)))
 }
 function showSlip(slip, stay) {
   const make = {
@@ -636,10 +667,10 @@ function showSlip(slip, stay) {
   if (!make) return
   riseOff()
   // 넓은 화면에서는 종이와 내레이션이 같은 자리에 놓인다. 글과 같이 뜨는 작은 가계부는 위쪽으로 비켜 간다.
-  if (innerWidth > 810 && !(slip.small && tapOn())) showWhy(null)
+  if (innerWidth > 810 && !(slip.small && !stay)) showWhy(null)
   // 점수를 받아 든 얼굴이 종이 뒤에 보인다.
   if (slip.mood) runScene({ place: 'living', who: 'child', face: slip.mood, run: 'rest' })
-  $('stamp').innerHTML = `<div class="fl-slip${slip.mood ? ' face' : ''}${slip.small ? ' small' : ''}${tapOn() ? ' stay' : ''}" style="--stay:${stay - (slip.mood && innerWidth <= 810 ? 1100 : 0)}ms">${make(slip)}</div>`
+  $('stamp').innerHTML = `<div class="fl-slip${slip.mood ? ' face' : ''}${slip.small ? ' small' : ''}${tapOn() || !stay ? ' stay' : ''}" style="--stay:${stay - (slip.mood && innerWidth <= 810 ? 1100 : 0)}ms">${make(slip)}</div>`
   if (slip.kind === 'month') {
     sfx(slip.net >= 0 ? 'coin' : 'spend')
     if (typeof panelMoved === 'function') panelMoved([['현금', slip.net]])
@@ -685,7 +716,7 @@ function endWeek(beat) {
     flowRoad()
     $('stamp').innerHTML = '<div class="fl-year">' + yearCard(s) + '</div>'
     sfx('schoolbell')
-    return flowPause(2000 * Math.max(0.5, pace()), next, { ready: 450, hold: 350 })
+    return flowPause(1600 * Math.max(0.5, pace()), next, { ready: 450, hold: 350 })
   }
   next()
 }
@@ -723,12 +754,13 @@ function arrive(item) {
   $('time').textContent = stamp(s) + ' ' + weekNames[s.week]
   // 작은 일은 부르지 않는다. 흐르던 자리에서 그대로 한 장면이 된다.
   if (passNow(item)) return passing(item)
+  flow.small = weekNo(s)
   // 알림이 내레이션 밑에 깔리지 않게 먼저 비운다.
   showWhy(null)
   $('stamp').innerHTML = `<div class="fl-alarm${e?.crisis || e?.big ? ' hot' : ''}">${icon(pic, 34)}<b>${text}</b></div>`
   sfx(noise)
   if (typeof Sound !== 'undefined') Sound.duck(900)
-  flowWait(Math.max(380 * autoHurry(0.6), 700 * pace()), () => {
+  flowWait(Math.max(380 * autoHurry(0.6), (autoOn() ? 460 : 700) * pace()), () => {
     // 넘기던 손이 막 뜬 화면의 ‘확인’이나 보기까지 누르지 않게 여기서부터 다시 센다.
     flow.skipped = performance.now()
     render()
@@ -880,8 +912,8 @@ const sentences = (text) =>
     else all.push(one)
     return all
   }, [])
-// 저절로 지나가는 작은 일. 무슨 일인지 보이고, 한 번 누르면 누가 어떻게 했고 무엇이 움직였는지 보인다.
-// 첫 장면에 있는 ‘내가 정하기’를 누르면 그때만 고르는 화면이 열린다.
+// 저절로 지나가는 작은 일. 무슨 일이 생겼고 누가 어떻게 했고 무엇이 움직였는지를 한 화면에 보여 주고, 한 번 누르면 넘어간다.
+// ‘내가 정하기’를 누르면 한 일을 없던 것으로 돌리고 고르는 화면을 연다.
 const passWho = {
   partner: ['{짝}이/가 하는 중', '{짝}이/가 했다'],
   child: ['{아이}이/가 혼자 하는 중', '{아이}이/가 알아서 했다'],
@@ -891,84 +923,138 @@ const passToldKey = 'kipsi-pass-told'
 function passScene(scene, text) {
   setScene(s, { place: scene.place, tag: scene.tag || '', who: scene.who, face: scene.face || '', tone: scene.tone === 'call' ? '' : scene.tone || '', light: scene.light || '', text })
 }
+// 띠와 글과 단추가 화면 밖으로 넘치지 않고, 그림도 얼굴이 보일 만큼은 남았나
+function passFits() {
+  // 눕힌 휴대폰의 글 칸은 크기가 정해져 있어서 글이 칸을 넘치는지만 본다.
+  if (lying()) return $('caption').scrollHeight <= $('caption').clientHeight + 2
+  fitStage()
+  const frame = document.querySelector('.frame'),
+    big = getComputedStyle($('book')).zoom || 1,
+    ratio = frame.getBoundingClientRect().width / frame.offsetWidth || 1,
+    paper = $('paper'),
+    // 휴대폰에서는 접힌 가족 줄이 화면 맨 아래를 덮는다.
+    fold = innerWidth <= 810 && getComputedStyle(paper).position === 'sticky' ? paper.offsetHeight : 0,
+    low = Math.max(...[...$('left').children, ...$('under').children].map((n) => n.getBoundingClientRect().bottom))
+  return (low + scrollY) / ratio <= (innerHeight - autoRoom()) / big - fold + 3 && frame.offsetHeight >= (innerWidth <= 810 ? 96 : 120)
+}
 function passing(item) {
   const way = passNow(item)
   if (!way) return render()
   const e = item.kind === 'story' ? openStory(s, item) : null,
     what = tell(s, way.what),
     [pic, noise] = e ? alarmWords[e.alarm] || alarmWords.talk : [{ term: 'letter', notice: 'chat', photo: 'album', summer: 'album' }[item.kind] || 'calendar', 'page'],
-    wait = Math.max(2500, 1200 + what.length * 64) * pace(),
     open = way.open ?? (e ? '내가 정하기' : ''),
-    told = read(passToldKey, 0)
+    scene = way.scene || { ...e, who: way.who === 'partner' ? 'partner' : e.who },
+    // 내가 정하겠다고 하면 이 자리로 되돌린다.
+    before = structuredClone(s),
+    r = takePass(s, item, way)
+  if (!r) {
+    item.mine = true
+    return render()
+  }
   if (e) meetStory(e.id)
-  passScene(way.scene || { ...e, who: way.who === 'partner' ? 'partner' : e.who }, what)
+  if (way.who === 'partner') s.flags.handed = (s.flags.handed || 0) + 1
+  const mine = () => {
+    flowClear()
+    s = before
+    current(s).mine = true
+    render()
+  }
   $('time').textContent = stamp(s) + ' ' + weekNames[s.week]
   $('stamp').innerHTML = ''
   showWhy(null)
   // 그림을 가리지 않게, 이번 주 저녁 칸이 있던 자리에 놓는다. 높이를 맞춰 아래가 출렁이지 않는다.
   $('book').style.setProperty('--tall', $('week').offsetHeight + 'px')
-  $('week').innerHTML =
-    `<div class="fl-pass" style="--wait:${Math.round(wait)}ms">${icon(pic, 28)}<b>${e ? tell(s, passWho[way.who][0]) : agendaNames[item.kind]}</b>` +
-    (open
-      ? btn(open, () => {
-          item.mine = true
-          flowClear()
-          render()
-        }, 'gold')
-      : '') +
-    '</div>'
-  // 전에 고른 일의 뒷이야기면 언제 무엇을 골라서 온 일인지 글 위에 적는다.
-  flow.lines = [{ text: what, ...(e?.echo?.say ? { back: e.echo.say, ago: e.echo.when, pick: e.echo.say } : {}) }]
-  // 처음 두 번은 이것이 무엇이고 어떻게 끼어드는지 알려 준다.
-  if (open && told < 2) {
-    put(passToldKey, told + 1)
-    showWhy({ why: `작은 일은 이렇게 멈추지 않고 지나가요. 직접 고르고 싶으면 ‘${open}’${particle(open, '을/를')} 누르세요.` })
+  const strip = (name, wait, cls = '') =>
+      `<div class="fl-pass${cls}" style="--wait:${Math.round(wait)}ms">${icon(pic, 28)}<b>${name}</b>${open && !cls ? btn(open, mine, 'gold') : ''}</div>`,
+    title = (n) => (e ? tell(s, passWho[way.who][n]) : agendaNames[item.kind]),
+    // 읽는 시간은 글자 수에 맞춘다.
+    span = (letters) => Math.max(2300, 600 + letters * 65) * pace(),
+    // 전에 고른 일의 뒷이야기면 언제 무엇을 골라서 온 일인지 글 위에 적는다.
+    echo = e?.echo?.say ? { back: e.echo.say, ago: e.echo.when, pick: e.echo.say } : null,
+    told = read(passToldKey, 0),
+    leave = () => {
+      dropLine()
+      const next = current(s)
+      if (next) arrive(next)
+      else runWeek()
+    }
+  // 자동 플레이에서는 식구들이 알아서 한 일이 다른 일과 바로 붙어 오면 넘어간다. 아이를 새로 알게 된 일은 꼭 보여 준다.
+  if (e && autoOn() && flow.speed && !r.learned && !smallRoom(stage(s) < 2 ? 5 : 2)) {
+    save()
+    if (typeof panelMoved === 'function') panelMoved(r.moved)
+    return leave()
   }
-  drawLines('', true)
-  sfx(noise)
-  flowPause(wait, () => passed(item, way, what))
-}
-function passed(item, way, what) {
-  const r = takePass(s, item, way)
-  if (!r) {
-    item.mine = true
-    return render()
+  // 방학 사진이나 성적표처럼 한 줄이면 되는 일
+  if (!r.then) {
+    save()
+    sfx(noise)
+    const wait = span(what.length)
+    passScene(scene, what)
+    $('week').innerHTML = strip(title(0), wait)
+    flow.lines = [{ text: what }]
+    drawLines('', true)
+    return flowPause(wait, leave)
   }
-  if (way.who === 'partner') s.flags.handed = (s.flags.handed || 0) + 1
-  save()
-  const go = () => {
-    const next = current(s)
-    if (next) arrive(next)
-    else runWeek()
-  }
-  // 방학 사진이나 성적표처럼 한 줄이면 되는 일은 바로 다음으로 간다.
-  if (!r.then) return go()
-  const story = item.kind === 'story'
-  // 휴대폰에서는 띠를 낮추고 그만큼 글 자리를 키운다. 어떻게 됐는지가 다 보여야 한다.
-  $('week').innerHTML =
-    `<div class="fl-pass over">${icon('hand', 28)}<b>${story ? tell(s, passWho[way.who][1]) : agendaNames[item.kind]}</b></div>`
-  passScene(r.scene || r, r.then)
   const now = {
     text: r.then,
+    what,
+    echo,
     back: r.say || '',
     did: r.say || '',
     // 이 일로 아이를 새로 알게 됐으면 그 말을 내레이션으로 붙인다.
     why: r.why || (r.learned ? '새로 알았다. ' + r.learned.text : ''),
     moved: r.moved.toSorted((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, innerWidth <= 810 ? 2 : 3),
   }
-  // 낮은 휴대폰에서는 그림이 너무 줄어들지 않게 앞 글을 치운다. 낮은 노트북에서도 글이 길면 냉장고가 화면 밖으로 밀려나서 치운다.
-  flow.lines = innerHeight < 700 && (innerWidth <= 810 || what.length + r.then.length > 150) ? [now] : [{ text: what }, now]
-  showWhy(now)
-  drawLines('', true)
-  sfx('pick')
-  if (typeof panelMoved === 'function') panelMoved(r.moved)
-  // 읽다가 창을 닫아도, 다시 열면 어떻게 됐는지부터 보여 준다.
-  const { place, who, face, light } = r.scene || r
-  s.unsaid = { label: $('time').textContent, lines: [{ ...now, place, who, face, light }] }
-  save()
-  flowPause(Math.max(2900, 1500 + r.then.length * 66) * pace(), () => {
+  const { place, who, face, light } = r.scene || r,
+    // 읽다가 창을 닫아도, 다시 열면 무슨 일이 어떻게 됐는지부터 보여 준다.
+    keep = (...lines) => {
+      s.unsaid = { label: $('time').textContent, lines: lines.map((l) => ({ place, who, face, light, ...l })) }
+      save()
+    },
+    // 처음 두 번은 이것이 무엇이고 어떻게 끼어드는지 알려 준다.
+    teach =
+      open && !now.why && told < 2
+        ? { why: `작은 일은 이렇게 식구들이 알아서 하고 지나가요. 내가 고르고 싶으면 ‘${open}’${particle(open, '을/를')} 누르세요. 그러면 방금 한 일은 없던 일이 되고 새로 고를 수 있어요.` }
+        : null,
+    letters = (l) => (l.what?.length || 0) + l.text.length + (l.why?.length || 0) + (l.back ? 12 : 0),
+    // 일이 벌어진 자리를 먼저 보여 주고, 조금 뒤에 어떻게 됐는지로 넘어가며 가족 판의 수치를 움직인다.
+    after = () => {
+      passScene(r.scene || r, r.then)
+      sfx('pick')
+      if (typeof panelMoved === 'function') panelMoved(r.moved)
+    },
+    page = (line, name, cls, wait) => {
+      $('week').innerHTML = strip(name, wait, cls)
+      flow.lines = [line]
+      showWhy(teach || line)
+      drawLines('', true)
+    }
+  if (teach) put(passToldKey, told + 1)
+  sfx(noise)
+  const wait = span(letters(now) + (teach?.why.length || 0))
+  passScene(scene, what)
+  page(now, title(1), '', wait)
+  // 글이 길어 한 화면에 안 들어오면 글자를 조금 줄여 보고, 그래도 안 되면 두 장으로 나눈다.
+  if (passFits() || ($('caption').querySelector('.fl-lines').classList.add('snug'), passFits())) {
+    keep(now)
+    flowWait(tapOn() ? 900 : 700 + what.length * 45 * pace(), after, true)
+    return flowPause(wait, leave)
+  }
+  const first = { text: what, ...echo },
+    rest = { ...now, what: '' },
+    early = span(letters(first) + (teach?.why.length || 0))
+  keep(first, rest)
+  page(first, title(0), '', early)
+  flowPause(early, () => {
     dropLine()
-    go()
+    // 휴대폰에서는 띠를 낮추고 그만큼 글 자리를 키운다. 어떻게 됐는지가 다 보여야 한다.
+    $('week').innerHTML = strip(title(1), 0, ' over')
+    flow.lines = [rest]
+    showWhy(rest)
+    drawLines('', true)
+    after()
+    flowPause(span(letters(rest)), leave)
   })
 }
 // 전에 키운 아이와 겪은 이야기를 적어 둔다. 다음 아이에게는 되도록 다른 이야기가 온다.
@@ -1112,8 +1198,8 @@ function resultView(r, next = render) {
     gauges = gaugeRows(s, r.moved || [])
   // 짧은 결과는 글만 읽고 넘어가고, 글이 길거나 큰일이 움직였으면 막대까지 볼 틈을 준다.
   const much = heat ? 1 : limit((r.then.length - 90) / 40, 0, 1),
-    look = (gauges.split('<li').length - 1) * 300 * much + bareText(heat).length * 55 + bareText(extra).length * 42,
-    wait = Math.max(2300, Math.min(14000, text.ms + 700 + r.then.length * 36 + look)) * (stay ? Math.max(0.36, reading()) : reading())
+    look = (gauges.split('<li').length - 1) * 150 * much + bareText(heat).length * 55 + bareText(extra).length * 42,
+    wait = Math.max(2300, Math.min(14000, text.ms + 350 + r.then.length * 36 + look)) * (stay ? Math.max(0.36, reading()) : reading())
   $('under').innerHTML =
     '<div class="fl-result">' +
     heat +

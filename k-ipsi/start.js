@@ -1445,7 +1445,7 @@ const { home, prologue, help, careerStep } = (() => {
       (v, i) =>
         `<button type="button" class="st-home" data-home="${i}"><span class="st-photo"><canvas></canvas>${
           i === 1 ? '<em>처음이면 여기</em>' : ''
-        }<q class="st-quip">${homeWords()[i].replace('. ', '.<br>')}</q></span>
+        }<q class="st-quip">${homeWords()[i].replace('. ', '. <br>')}</q></span>
           <span class="st-words"><b>${v.name}</b><span class="st-tag">${v.tag}</span>
           <span class="st-purse"><span><i>월급</i>${sum(v.salary[0] + v.salary[1])}</span>
             <span><i>통장</i>${sum(v.bank)}<canvas aria-hidden="true"></canvas></span></span>

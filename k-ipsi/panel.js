@@ -1177,7 +1177,7 @@ const {
       `aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v)}" aria-valuetext="${valueText(s, key, v)}">${heart(s, key)}` +
       (key === '부부' ? slope(s, key) : '') +
       `<span class="fp-tag" data-word="${key}"><i>${withWhom(s, key)}</i> ` +
-      `<b>${between(key, v)}</b></span>${key === '부부' ? why(s, 'couple') : ''}` +
+      `<b>${(key === '부부' && coupleState(s)) || between(key, v)}</b></span>${key === '부부' ? why(s, 'couple') : ''}` +
       `${key === '신뢰' ? `<span class="fp-fell">${slope(s, key)}${sliding(s, key)}</span>` : ''}</span>`
     )
   }
@@ -1660,7 +1660,7 @@ const {
     shown.s = s
     if (!waiting) rollCash(root, s.현금)
     for (const el of root.querySelectorAll('[data-word]'))
-      el.querySelector('b').textContent = between(el.dataset.word, s[el.dataset.word])
+      el.querySelector('b').textContent = (el.dataset.word === '부부' && coupleState(s)) || between(el.dataset.word, s[el.dataset.word])
     for (const el of root.querySelectorAll('[data-mood]'))
       swap(el.firstElementChild, spoken(s, el.dataset.mood))
     for (const el of root.querySelectorAll('[data-face]')) {

@@ -1,97 +1,151 @@
 'use strict'
-// 이어지는 일 하나, 단톡방 따돌림(left). 초6 5월에 시작해 가을까지 간다. 규격은 affairs.js 맨 위에 있다.
+// 이어지는 일 하나, 단톡방 따돌림(left). 초5부터 중1 사이, 봄이나 가을에 시작해 네댓 달을 간다. 규격은 affairs.js 맨 위에 있다.
+//
+// 속사정은 셋이다. 첫 이야기에서는 셋 다 “놀리는 단톡방이 생겼다”로만 보인다. 3.0 에서 겪던 집은 맨 앞의 것(nick)으로 읽는다.
+//   nick    작년에 {아이}이/가 단톡방을 만든 애를 싫어하는 별명으로 불렀다. 그 애가 그 일을 마음에 두고 있었다
+//   missed  {아이}이/가 토요일 약속을 깜빡하고 안 나갔다. 한 시간을 기다린 애들이 화가 나서 방을 만들었다
+//   told    {아이}이/가 {친구}한테만 한 흉을 {친구}이/가 그 애한테 옮겼다. {친구}은/는 무서워서 같이 웃었다
 //
 // 첫 선택(신고 · 담임에게만 · 기다림)이 뒤의 길을 가른다. 길은 s.flags 로 기억한다.
 //   leftWait     금요일까지 기다린다          -> 실내화가 없어진 날
 //   leftTeacher  담임 선생님에게만 알렸다     -> 놀리는 단톡방은 없어지고 말 거는 사람도 없어진다
 //   leftReport   학교에 신고했다              -> 조사 -> 종이에 이름을 쓰거나(leftSign) 심의까지 간다(leftCourt)
-// 집집이 여섯이나 일곱 번 멈춘다: 여는 이야기, 6월, 7월, 방학, 개학, 2학기, 끝. 끝난 뒤의 한 줄은 이 파일 맨 아래 afterBook 에 있다.
+// 집집이 대여섯 번 멈춘다. 봄에 터진 집은 여름방학과 개학을 지나고, 가을에 터진 집은 겨울방학 전후로 끝난다. 끝난 뒤의 한 줄은 이 파일 맨 아래 afterBook 에 있다.
 // 휴대폰이 없는 아이도 있어서 알림은 늘 내 폰에서 울린다.
 
 // 방학인지. 개학 전날 이야기를 겪었으면 그 주부터 학교에 간다.
 const leftBreak = (s) => isVacation(s) && s.seen['w-left-eve'] == null
 const leftSchool = (s) => !leftBreak(s)
-// 졸업하기 전에 이사를 갔으면 중학교에서 그 애를 만날 수 없다.
-const leftSameTown = (s) => (s.flags.moved ?? 0) < 38
+const leftWhy = (s) => truthOf(s, 'left')
+// 일이 터진 달. 글에 적히는 학년과 때는 모두 여기서 센다.
+const leftAt = (s) => s.seen['a-left-out'] ?? s.turn
+const leftGrade = (s) => ['초5', '초6', '중1'][limit(Math.floor(leftAt(s) / 12) - 2, 0, 2)]
+// 지금 초등학교에 다니나
+const leftKid = (s) => s.turn < 48
+const leftLast = (s) => leftGrade(s) === '초6'
+// 아직 같은 반인가. 학년이 바뀌면 그 교실의 이야기는 더 오지 않는다. 2월에는 끝만 남긴다.
+const leftSame = (s) => Math.floor(s.turn / 12) === Math.floor(leftAt(s) / 12)
+const leftOpen = (s) => leftSame(s) && month(s) !== 2
+const leftSchoolYear = (s) => leftSchool(s) && leftOpen(s)
+const leftSummer = (s) => leftBreak(s) && month(s) !== 1
+const leftWinter = (s) => leftBreak(s) && month(s) === 1
+// 놀림이 시작된 달. 우리가 안 것보다 한 달 앞이다.
+const leftFrom = (s) => month({ turn: leftAt(s) - 1 })
+// 이사를 갔으면 그 애를 다시 만날 수 없다.
+const leftSameTown = (s) => (s.flags.moved ?? 0) < leftAt(s)
 // 끝난 뒤의 줄. 학교에 나가는 주인지, 못 막고 옆 동네 학교로 옮긴 집인지에 따라 다른 줄이 온다.
 const leftOnDays = (s) => !isVacation(s) && !schoolOut(s)
 const leftMoved = (s) => on(s, 'leftMoved')
+// 졸업앨범을 찍는 초6 가을과 졸업을 앞둔 1, 2월. 졸업을 앞두고 옮기기로 한 집은 3월부터 새 학교에 간다.
+const leftAlbum = (s) => leftLast(s) && leftSame(s) && month(s) > 8
+const leftLeaving = (s) => leftLast(s) && leftSame(s) && month(s) < 3
+const leftThere = (s) => leftMoved(s) && leftOnDays(s) && !leftLeaving(s)
 
 affairs.left = {
   name: '단톡방 따돌림',
   who: 'child',
   open: 'a-left-out',
+  // 여는 이야기는 조짐이 보이고 한 달쯤 뒤에 온다. 방학 한가운데에서 터지지 않게 달을 고른다.
+  span: [['초5-4', '중1-10']],
+  months: [4, 5, 6, 9, 10],
+  within: 'school',
+  kind: 'peer',
+  shun: true,
+  when: leftOnDays,
+  truths: { nick: 2, missed: 3, told: 2 },
   heat: 63,
   creep: 2.4,
   push: { 친구: -70, 스트레스: 30, 열정: -34 },
   help: { role: ['near'], dir: ['like', 'easy'] },
   aid: '‘아이 옆에 있어 준다’나 ‘좋아하는 걸 밀어준다’, ‘쉬엄쉬엄 간다’를 고르면 잦아들어요.',
   why: '단톡방 따돌림이 교실로 번져서 {아이}은/는 매주 친구가 줄고 의욕이 떨어진다. 옆에 있어 주거나, 좋아하는 걸 밀어주거나, 쉬엄쉬엄 가면 잦아든다.',
+  hint: '{아이}이/가 요즘 혼자 집에 온다',
+  signs: [
+    { t: '{아이}이/가 {친구}이랑/랑 문자를 하다가 내가 지나가니까 얼른 화면을 껐다. 뭐냐고 물었더니 “숙제” 하고 만다.', place: 'living', who: 'child', face: 'uneasy', run: 'phone' },
+    { t: '토요일마다 나가 놀던 {아이}이/가 요즘은 집에만 있다. 애들은 뭐 하냐고 물으니 다들 바쁘다고 한다.', place: 'roomDay', who: 'child', face: 'quiet', run: 'rest' },
+    { t: '{아이}이/가 제일 좋아하던 노란 티셔츠를 서랍 맨 밑에 넣어 놨다. 왜 안 입냐고 했더니 눈에 띄어서 싫다고 한다.', place: 'room', who: 'me', face: 'uneasy', run: 'talk' },
+    { t: '애들 셋이랑 떠들면서 오던 길을 {아이}이/가 이번 주는 내내 혼자 왔다. 오늘은 가방도 안 벗고 방으로 들어갔다.', place: 'door', who: 'child', face: 'quiet', run: 'walk', first: true, if: leftOnDays },
+  ],
+  ask: {
+    open: '“애들이 나만 빼고 웃는 것 같아. 그냥 느낌이야.” {아이}은/는 거기까지만 말하고 물을 마시러 갔다. 누가 그러냐고 물으니 잘 모르겠다고 한다.',
+    shut: '“아무 일도 없다니까.” {아이}이/가 방문을 닫았다. 문밖에서 저녁에 뭐 먹고 싶냐고만 물었더니 아무거나라고 한다.',
+  },
   say: {
     hot: ['“나 배 아파.”', '“학교 얘기 안 할래.”', '“반이 바뀌었으면 좋겠어.”'],
     mid: ['“아무 일도 없었어.”', '“그냥 집에 있을래.”', '“혼자가 편해. 진짜야.”'],
     ease: ['“오늘은 그냥 괜찮았어.”', '“내일 뭐 입지?”', '“친구 한 명은 있어. 그럼 됐어.”'],
   },
   letter: {
-    good: '초6 때 단톡방 일 있었을 때, {나}이/가 누구랑 먹었냐고 안 묻고 급식에 뭐 나왔냐고만 물어봐 준 거, 나 다 알고 있었어.',
-    bad: '초6 가을은 지금 생각해도 싫어. 그래도 제일 먼저 {나}한테 말한 건 잘한 것 같아. 그날 밤에 불 끄고 말한 거, 기억나?',
+    good: (s) => leftGrade(s) + ' 때 단톡방 일 있었을 때, {나}이/가 누구랑 먹었냐고 안 묻고 급식에 뭐 나왔냐고만 물어봐 준 거, 나 다 알고 있었어.',
+    bad: (s) => leftGrade(s) + ' 때 단톡방 일은 지금 생각해도 싫어. 그래도 제일 먼저 {나}한테 말한 건 잘한 것 같아. 그날 밤에 불 끄고 말한 거, 기억나?',
   },
-  // 엔진은 beats 를 위에서부터 본다. 갈래마다 첫 줄만 몇 주를 기다리고, 나머지는 그 주에 바로 이어서 본다.
+  // 엔진은 beats 를 위에서부터 보고, 조건이 안 맞는 줄은 그 주에 바로 건너뛴다. after 는 앞 이야기를 고른 뒤로 몇 주인지다.
+  // 방학에만 맞는 이야기(a-left-summer)는 방학이 낀 집에만 온다. 가을에 터진 집은 그 자리를 학교 이야기로 지난다.
+  // 3.0 에서 겪던 집은 몇 번째까지 봤는지(step)만 들고 온다. 줄의 차례를 크게 바꾸지 않고, 본 이야기는 엔진이 다시 부르지 않는다.
   beats: [
-    // 6월. 첫 선택마다 다르다.
-    { id: 'a-left-wait', after: 2, if: (s) => on(s, 'leftWait') },
-    { id: 'a-left-teacher', after: 0, if: (s) => on(s, 'leftTeacher') && s.seen['a-left-wait'] == null },
-    { id: 'w-left-ask', after: 0, if: (s) => on(s, 'leftReport') && s.seen['a-left-wait'] == null && s.seen['a-left-teacher'] == null },
-    // 7월. 신고한 집은 조사가 끝나고, 안 한 집은 생일 초대에서 빠진다.
-    { id: 'a-left-sign', after: 4, if: (s) => on(s, 'leftReport') },
-    { id: 'w-left-party', after: 0, if: (s) => !on(s, 'leftReport') },
-    // 여름방학
-    { id: 'a-left-report', after: 4, if: (s) => on(s, 'leftSign') },
-    { id: 'w-left-panel', after: 0, if: (s) => on(s, 'leftCourt') },
-    { id: 'a-left-sign', after: 0, if: (s) => on(s, 'leftReport') && s.seen['a-left-sign'] == null },
-    { id: 'a-left-summer', after: 0, if: (s) => !on(s, 'leftReport') },
-    // 개학. 8월이 지났으면 전날 밤 대신 월요일 아침이 온다.
-    { id: 'w-left-eve', after: 2, if: (s) => month(s) === 8 && s.week > 1 },
-    { id: 'w-left-morning', after: 3, if: (s) => leftSchool(s) && s.seen['w-left-eve'] == null },
-    // 2학기. 넷 가운데 하나만 온다. 8월에야 심의까지 가겠다고 한 집은 심의가 먼저다.
-    { id: 'w-left-panel', after: 5, if: (s) => on(s, 'leftCourt') && s.seen['w-left-panel'] == null },
-    { id: 'w-left-again', after: 0, if: (s, a) => weekNo(s) - a.last > 4 && leftSchool(s) && a.heat >= 34 && (on(s, 'leftSign') || on(s, 'leftCourt')) },
-    { id: 'w-left-morning', after: 0, if: (s, a) => weekNo(s) - a.last > 4 && leftSchool(s) && a.heat >= 58 },
-    { id: 'w-left-group', after: 0, if: (s, a) => weekNo(s) - a.last > 4 && leftSchool(s) },
+    // 두세 주 뒤. 첫 선택마다 다르다. 7월에 터진 집은 방학 이야기가 먼저 오고 나머지는 개학하면 온다.
+    { id: 'a-left-summer', after: 2, if: (s) => leftBreak(s) && !on(s, 'leftReport') },
+    { id: 'a-left-wait', after: 2, if: (s) => leftSchoolYear(s) && on(s, 'leftWait') },
+    { id: 'a-left-teacher', after: 2, if: (s) => leftSchoolYear(s) && on(s, 'leftTeacher') && s.seen['a-left-wait'] == null },
+    { id: 'w-left-ask', after: 2, if: (s) => on(s, 'leftReport') && s.seen['a-left-wait'] == null && s.seen['a-left-teacher'] == null },
+    // 그 한 달 뒤. 신고한 집은 조사가 끝나고, 안 한 집은 방학을 맞거나 생일 초대에서 빠진다.
+    { id: 'a-left-sign', after: 4, if: (s) => leftOpen(s) && on(s, 'leftReport') },
+    { id: 'a-left-summer', after: 4, if: (s) => leftBreak(s) && !on(s, 'leftReport') },
+    { id: 'w-left-party', after: 4, if: (s) => leftSchoolYear(s) && !on(s, 'leftReport') },
+    // 또 한 달 뒤
+    { id: 'a-left-report', after: 4, if: (s) => leftOpen(s) && on(s, 'leftSign') },
+    { id: 'w-left-panel', after: 4, if: (s) => leftOpen(s) && on(s, 'leftCourt') },
+    { id: 'a-left-sign', after: 4, if: (s) => leftOpen(s) && on(s, 'leftReport') && s.seen['a-left-sign'] == null },
+    { id: 'a-left-summer', after: 4, if: (s) => leftBreak(s) && !on(s, 'leftReport') },
+    // 개학 전날 밤. 그 주를 놓쳤거나 방학이 아니면 월요일 아침이 온다.
+    { id: 'w-left-eve', after: 2, if: (s) => (month(s) === 8 && s.week === 2) || (month(s) === 1 && s.week === 3) },
+    { id: 'w-left-morning', after: 3, if: (s) => leftSchoolYear(s) && s.seen['w-left-eve'] == null },
+    // 아직 안 끝난 집. 심의나 사과 편지가 남았으면 그것부터 온다.
+    { id: 'w-left-panel', after: 4, if: (s) => leftOpen(s) && on(s, 'leftCourt') && s.seen['w-left-panel'] == null },
+    { id: 'a-left-report', after: 4, if: (s) => leftOpen(s) && on(s, 'leftSign') && s.seen['a-left-report'] == null },
+    { id: 'w-left-again', after: 5, if: (s, a) => leftSchoolYear(s) && a.heat >= 34 && (on(s, 'leftSign') || on(s, 'leftCourt')) },
+    { id: 'w-left-morning', after: 5, if: (s, a) => leftSchoolYear(s) && a.heat >= 58 },
+    { id: 'w-left-group', after: 5, if: (s) => leftSchoolYear(s) },
   ],
   good: 'w-left-good',
   bad: 'w-left-bad',
-  min: 15,
-  max: 24,
+  min: 13,
+  max: 20,
   later: { good: ['w-left-hall', 7], bad: ['w-left-class', 7] },
   away: 'w-left-away',
   // 반 애들과 어울려 놀거나, 선생님이 교실 얘기를 즐겁게 하시거나, 생일 초대장이 오는 이야기는 이 일이 끝난 뒤에 온다.
   clash: [
     'f-leftover', 'h-buddy', 'h-lie', 'a-velcro', 'a-group', 'a-rehearsal', 'a-snack-tab', 'a-tablet', 'a-no-trip', 'a-four-beds',
     'a-swim', 'a-birthday', 'a-green', 'a-counsel', 'a-red', 'a-open-again', 'a-vacation-end', 'a-teacher-call',
+    'b-dinner', 'b-fight', 'b-shorts', 'b-gift', 'b-walk', 'b-homework', 'b-tutu',
   ],
+  // 단톡방에서 {아이}만 빠진 일을 웃고 넘기는 이야기는 이 일을 겪은 집에 안 맞는다.
+  skips: ['a-red'],
+  // 여럿이 어울려 놀거나 단톡방, 별명으로 웃는 줄과, 이 일의 줄과 같은 얘기인 체육 시간 줄
+  mute: /친구들|반 애들|애들이랑|친구 다섯|다섯 명이 같이|단톡방|별명|짝이 없어서/,
   scar: ['따돌림이 남긴 자리', '{아이}이/가 아직 친구한테 먼저 말을 못 걸어요. ‘아이 옆에 있어 준다’나 ‘좋아하는 걸 밀어준다’를 고르면 나아져요.'],
   wake: {
     good: [
       { t: '새벽에 {아이}이/가 자다가 울먹이길래 깨워서 물을 먹이고 다시 재웠다. 다 지나간 줄 알았는데 아직 마음에 남았나 싶어 짠했다.', place: 'room', who: 'child', face: 'sleepy', run: 'sleep', light: 'night' },
       { t: '학교 앞에 마중을 나갔더니 {아이}이/가 {친구}이랑/랑 처음 보는 애 사이에 끼어서 나왔다. 셋이 웃으면서 걸어오는 걸 보니 마음이 놓였다.', place: 'gate', who: 'child', face: 'shy', run: 'walk', if: leftOnDays },
       { t: '전학 온 애가 급식을 혼자 먹길래 {아이}이/가 {친구}이랑/랑 그 앞에 가서 앉았다고 한다. 혼자 먹는 게 어떤지 아니까 그랬을 거다.', place: 'cafeteria', who: 'friend', face: 'home', run: 'talk', if: leftOnDays },
-      { t: '{친구}이/가 우리 집에서 자고 갔다. 밤에 둘이 봄에 있었던 단톡방 얘기를 하는 것 같길래 못 들은 척하고 방에 들어갔다.', place: 'shutDoor', who: 'meOnly', face: 'quiet', run: 'rest', light: 'night' },
+      { t: '{친구}이/가 우리 집에서 자고 갔다. 밤에 둘이 전에 있었던 단톡방 얘기를 하는 것 같길래 못 들은 척하고 방에 들어갔다.', place: 'shutDoor', who: 'meOnly', face: 'quiet', run: 'rest', light: 'night' },
     ],
     // 전학을 보낸 집과 끝까지 다니는 집의 줄이 번갈아 적혀 있다. 저마다 제 줄만 차례대로 본다.
     bad: [
-      { t: '새 학교에 간 뒤로 {아이}은/는 집에 오면 급식을 누구랑 먹었는지부터 말한다. {친구}이랑/랑 먹었다는 날은 나도 저녁이 잘 넘어간다.', place: 'kitchen', who: 'me', face: 'quiet', run: 'talk', if: (s) => leftMoved(s) && leftOnDays(s) },
-      { t: '{아이}은/는 요즘도 졸업까지 학교에 갈 날을 책상 달력에 적어 놓고 하루에 하나씩 줄인다. 얼른 졸업했으면 하는 마음은 나도 같다.', place: 'desk', who: 'child', face: 'quiet', run: 'write', if: (s) => !leftMoved(s) && leftOnDays(s) },
-      { t: '새 반 애들이 {아이}을/를 단톡방에 불러 줬다. {아이}은/는 혹시 제 얘기가 나올까 봐 내 폰으로 올라오는 글을 하나도 안 빼고 다 읽었다.', place: 'living', who: 'me', face: 'uneasy', run: 'phone', if: leftMoved },
+      { t: '새 학교에 간 뒤로 {아이}은/는 집에 오면 급식을 누구랑 먹었는지부터 말한다. {친구}이랑/랑 먹었다는 날은 나도 저녁이 잘 넘어간다.', place: 'kitchen', who: 'me', face: 'quiet', run: 'talk', if: leftThere },
+      { t: '{아이}은/는 요즘도 이 반에 다닐 날이 며칠 남았는지 책상 달력에 적어 놓고 하루에 하나씩 줄인다. 얼른 끝났으면 하는 마음은 나도 같다.', place: 'desk', who: 'child', face: 'quiet', run: 'write', if: (s) => !leftMoved(s) && leftOnDays(s) && leftSame(s) },
+      { t: '새 학년이 됐는데도 {아이}은/는 교실에 제일 먼저 가서 앉아 있는다. 애들이 다 모인 교실에 들어가는 게 아직 싫다고 한다.', place: 'classroom', who: 'child', face: 'quiet', run: 'rest', if: (s) => !leftMoved(s) && leftOnDays(s) && !leftSame(s) },
+      { t: '새 반 애들이 {아이}을/를 단톡방에 불러 줬다. {아이}은/는 혹시 제 얘기가 나올까 봐 내 폰으로 올라오는 글을 하나도 안 빼고 다 읽었다.', place: 'living', who: 'me', face: 'uneasy', run: 'phone', if: leftThere },
       { t: '급식에 닭튀김이 나왔는데 애들이 쳐다봐서 못 먹었다며 {아이}이/가 휴지에 싸 왔다. 데워 주면서 속이 많이 상했다.', place: 'kitchen', who: 'me', face: 'quiet', run: 'rest', if: (s) => !leftMoved(s) && leftOnDays(s) },
       { t: '{옛친구}한테서 왜 말도 없이 갔냐고 문자가 왔다. {아이}은/는 뭐라고 쓸지 몰라서 썼다 지웠다 하더니 ‘미안. 말하기가 좀 그랬어’라고 보냈다.', place: 'chat', who: 'child', face: 'uneasy', run: 'phone', if: leftMoved },
-      { t: '{아이}이/가 붕어빵을 사러 갔다가 그 앞에 단톡방 애들이 서 있어서 그냥 왔다고 했다. 내가 가서 사 왔다. 언제까지 피해 다녀야 하나 싶다.', place: 'door', who: 'me', face: 'quiet', run: 'walk', if: (s) => !leftMoved(s) },
+      { t: '{아이}이/가 떡볶이를 사러 갔다가 그 앞에 단톡방 애들이 서 있어서 그냥 왔다고 했다. 내가 가서 사 왔다. 언제까지 피해 다녀야 하나 싶다.', place: 'door', who: 'me', face: 'quiet', run: 'walk', if: (s) => !leftMoved(s) },
       { t: '방학을 하니 {아이}이/가 늦잠도 자고 만화를 보며 웃기도 한다. 그래도 내 폰이 울리면 아직 움찔하길래 알림 소리를 아예 꺼 놨다.', place: 'living', who: 'child', face: 'uneasy', run: 'rest', if: (s) => !leftOnDays(s) },
-      { t: '앨범 사진을 다 찍은 뒤에 전학을 와서 {아이} 사진은 졸업앨범 맨 뒷장에 따로 붙는다고 한다. {아이}은/는 괜찮다는데 나는 서운했다.', place: 'paper', who: 'child', face: 'quiet', run: 'rest', if: leftMoved },
-      { t: '{아이}이/가 마트에서 회색 장갑을 골랐다. 노란색이 예쁘지 않냐고 했더니 고개를 저었다. “애들 눈에 띄잖아.”', place: 'store', who: 'me', face: 'quiet', run: 'walk', if: (s) => !leftMoved(s) },
+      { t: '앨범 사진을 다 찍은 뒤에 전학을 와서 {아이} 사진은 졸업앨범 맨 뒷장에 따로 붙는다고 한다. {아이}은/는 괜찮다는데 나는 서운했다.', place: 'paper', who: 'child', face: 'quiet', run: 'rest', if: (s) => leftMoved(s) && leftLast(s) && leftSame(s) && month(s) > 8 },
+      { t: '티셔츠를 사러 갔는데 {아이}이/가 회색만 골랐다. 노란색이 예쁘지 않냐고 했더니 고개를 저었다. “애들 눈에 띄잖아.”', place: 'store', who: 'me', face: 'quiet', run: 'walk', if: (s) => !leftMoved(s) },
     ],
     moved: [
-      { t: '{아이}이/가 새 실내화를 학교에 안 두고 날마다 집에 들고 온다. 또 없어질까 봐 그런다고 해서 그냥 큰 가방을 사 줬다.', place: 'door', who: 'child', face: 'uneasy', run: 'walk', if: leftOnDays },
+      { t: '{아이}이/가 새 학교에 물건을 하나도 안 두고 날마다 다 들고 온다. 또 없어질까 봐 그런다고 해서 그냥 큰 가방을 사 줬다.', place: 'door', who: 'child', face: 'uneasy', run: 'walk', if: leftOnDays },
       { t: '저녁에 내 폰이 울리자 {아이}이/가 예전 학교 애들이냐고 물었다. 치과 예약 문자라고 보여 줬다. 학교를 옮겼는데도 아직 겁이 나나 보다.', place: 'dinner', who: 'me', face: 'uneasy', run: 'rest', light: 'night' },
     ],
   },
@@ -105,12 +159,14 @@ affairs.left = {
       '{아이}이/가 요즘 학교가 끝나면 집까지 뛰어온다. 놀리던 애들이랑 마주칠까 봐 그런다고 한다. 숨이 차서 들어오는 걸 보면 나도 속이 탄다.',
     ],
     ease: [
-      '{아이}이/가 저녁을 먹으면서 자꾸 {친구} 얘기를 한다. 봄에는 학교 얘기를 아예 안 하던 애라서 듣고만 있어도 기분이 좋다.',
+      '{아이}이/가 저녁을 먹으면서 자꾸 {친구} 얘기를 한다. 단톡방 일이 있고는 학교 얘기를 아예 안 하던 애라서 듣고만 있어도 기분이 좋다.',
       '{아이}이/가 내일 입을 옷으로 노란 티셔츠를 꺼내 놨다. 따돌림이 심할 때는 눈에 띄기 싫다고 회색만 입던 애다. 그 옷을 보니 나도 좀 살 것 같다.',
     ],
   },
   photo: ['“여기서는 나 아는 애가 한 명도 없어서 좋았어.”', '“개학 며칠 남았어? …아니, 그냥 물어본 거야.”'],
-  stage: '마지막 운동회라 6학년은 다 하나씩 맡아야 한다. {아이}이/가 신청서를 내 쪽으로 밀었다. “{나}이/가 골라 줘. 애들이랑 줄 맞춰서 하는 거 말고.”',
+  stage: (s) =>
+    (year(s) < 3 ? '학예회 신청서를 내일까지 내야 한다고 한다.' : year(s) < 4 ? '마지막 운동회라 6학년은 다 하나씩 맡아야 한다.' : '발표회 신청서가 왔는데 하나는 꼭 해야 한다고 적혀 있다.') +
+    ' {아이}이/가 종이를 내 쪽으로 밀었다. “{나}이/가 골라 줘. 애들이랑 줄 맞춰서 하는 거 말고.”',
   lines: [
     // 제일 힘들 때
     { when: 'hot', if: leftSchool, place: 'gym', face: 'quiet', run: 'rest', emote: '...',
@@ -119,7 +175,7 @@ affairs.left = {
       t: '담임 선생님이 {아이}이/가 요즘 급식을 안 받는다고 하셨다. 나한테는 어제도 맛있었다고 해서 전혀 몰랐다.' },
     { when: 'hot', if: leftSchool, place: 'door', face: 'uneasy', run: 'walk', light: 'dusk',
       t: '{아이}이/가 여섯 시에 일어나 학교에 간다. 애들이 오기 전에 교실에 들어가 있으려는 거다.' },
-    { when: 'hot', if: leftSchool, place: 'street', face: 'uneasy', run: 'walk',
+    { when: 'hot', if: (s) => leftSchool(s) && leftKid(s), place: 'street', face: 'uneasy', run: 'walk',
       t: '{아이}이/가 요즘 이십 분씩 늦게 집에 온다. 교문 앞 문방구에 애들이 모여 있어서 뒷길로 돌아온다는데 그 길도 걱정이다.' },
     { when: 'hot', place: 'dinner', who: 'me', face: 'startled', run: 'rest', emote: '!', light: 'night',
       t: '밥을 먹다가 내 폰이 울리자 {아이}이/가 깜짝 놀랐다. 택배 문자라고 보여 줬는데도 밥을 더 못 먹었다.' },
@@ -133,7 +189,7 @@ affairs.left = {
       t: '밤에 잠이 안 와서 단톡방 캡처를 또 꺼내 봤다. 볼 때마다 화가 나는데도 자꾸 보게 된다.' },
     { when: 'hot', place: 'outside:1', who: 'me', face: 'uneasy', run: 'walk',
       t: '마트에서 같은 반 애 둘을 보더니 {아이}이/가 그냥 가자고 했다. 과자를 사 주기로 했었는데 빈손으로 나와서 다른 동네 편의점까지 갔다.' },
-    { when: 'hot', if: leftSchool, place: 'umbrella', face: 'quiet', run: 'walk', light: 'rain',
+    { when: 'hot', if: (s) => leftSchool(s) && month(s) > 2 && month(s) < 12, place: 'umbrella', face: 'quiet', run: 'walk', light: 'rain',
       t: '학교 우산꽂이에 둔 {아이} 우산이 또 없어졌다. 이제는 젖은 우산을 교실까지 들고 들어가서 책상에 걸어 둔다.' },
     { when: 'hot', if: leftSchool, place: 'paper', who: 'meOnly', face: 'uneasy', run: 'rest',
       t: '가방을 빨려고 뒤집었더니 누가 ‘냄새 나’라고 써서 넣은 쪽지가 나왔다. 이런 걸 받고도 말을 안 했다는 게 더 속상했다.' },
@@ -143,11 +199,15 @@ affairs.left = {
       t: '{짝}이/가 {아이}한테 힘내라고 했더니 {아이}이/가 “힘은 내고 있는데” 했다. {짝}은/는 괜한 말을 했다며 밤에 잠을 설쳤다.' },
     { when: 'hot', place: 'living', face: 'uneasy', run: 'phone',
       t: '할머니가 전화로 {아이}한테 친구들이랑 잘 지내냐고 물으셨다. {아이}은/는 “네” 하고 전화기를 얼른 나한테 넘겼다.' },
-    { when: 'hot', if: leftBreak, place: 'living', face: 'quiet', run: 'walk', light: 'day',
+    { when: 'hot', if: (s) => leftSchool(s) && !leftKid(s), place: 'gym', face: 'quiet', run: 'rest', emote: '...',
+      t: '체육 시간에 둘씩 짝을 지으라고 하면 {아이}은/는 늘 선생님이랑 한다고 한다. 웃으면서 말하는데 나는 웃음이 안 나왔다.' },
+    { when: 'hot', if: leftBreak, place: 'roomDay', who: 'me', face: 'quiet', run: 'rest', light: 'day',
+      t: '방학인데 {아이}이/가 종일 잠옷 바람이다. 잠깐 나갔다 오자고 해도 밖에서 반 애들을 만날까 봐 싫다고 한다.' },
+    { when: 'hot', if: leftSummer, place: 'living', face: 'quiet', run: 'walk', light: 'day',
       t: '놀이터에서 애들 노는 소리가 나니까 {아이}이/가 더운데도 창문을 닫았다. 단톡방 애들 목소리가 섞여 있어서다.' },
     { when: 'hot', if: leftBreak, place: 'room', face: 'quiet', run: 'write',
       t: '개학이 다가오니 {아이}이/가 또 밤에 잠을 잘 못 잔다. 달력을 보면서 며칠 남았냐고 자꾸 묻는다.' },
-    { when: 'hot', if: leftBreak, place: 'roomDay', face: 'sulky', run: 'rest',
+    { when: 'hot', if: leftSummer, place: 'roomDay', face: 'sulky', run: 'rest',
       t: '방학인데 {아이}이/가 수영장에 안 가겠다고 했다. 작년에 같이 가던 애들이 다 그 단톡방에 있던 애들이다.' },
 
     // 아직 안 끝난 동안
@@ -157,7 +217,7 @@ affairs.left = {
       t: '{아이}은/는 점심시간마다 도서실에 간다고 한다. 책을 많이 읽는 건 좋은데 놀 애가 없어서 가는 거라 마음이 쓰인다.' },
     { when: 'mid', if: leftSchool, place: 'hallway', who: 'friend', face: 'shy', run: 'walk',
       t: '복도에서 {친구}이/가 {아이}한테 남들 모르게 손을 흔들어 줬다고 한다. 눈치가 보여서 그랬겠지 싶으면서도 고마웠다.' },
-    { when: 'mid', if: leftSchool, place: 'tripBus', face: 'quiet', run: 'ride',
+    { when: 'mid', if: (s) => leftSchool(s) && [5, 6, 9, 10, 11].includes(month(s)), place: 'tripBus', face: 'quiet', run: 'ride',
       t: '체험학습 사진을 보니 {아이}이/가 버스 맨 앞에 선생님이랑 앉아 있었다. 멀미가 나서 그랬다는데 원래 멀미를 안 하는 애다.' },
     { when: 'mid', place: 'paper', face: 'focus', run: 'write',
       t: '{아이}이/가 쉬는 시간에 그렸다는 그림을 잔뜩 들고 왔다. 잘 그렸는데, 혼자 앉아서 이걸 다 그렸을 걸 생각하니 마음이 안 좋다.' },
@@ -165,33 +225,37 @@ affairs.left = {
       t: '저녁에 {아이}이랑/랑 걷다가 같은 반 애와 마주쳤다. {아이}이/가 모자를 눌러쓰긴 했어도 피하지는 않았다. 많이 애썼을 거다.' },
     { when: 'mid', if: leftSchool, place: 'desk', face: 'quiet', run: 'rest',
       t: '{아이} 필통에 뾰족하게 깎은 연필이 잔뜩 들어 있다. 쉬는 시간에 할 게 없어서 깎은 거란다. 내일은 책이라도 한 권 넣어 줘야겠다.' },
-    { when: 'mid', if: leftSchool, place: 'desk', face: 'focus', run: 'write',
+    { when: 'mid', if: (s) => leftSchool(s) && !leftKid(s), place: 'hallway', face: 'quiet', run: 'walk',
+      t: '과목마다 교실을 옮길 때 {아이}은/는 종이 치자마자 맨 먼저 나간다고 한다. 애들이 몰려가는 복도를 혼자 걷기 싫어서란다.' },
+    { when: 'mid', if: (s) => leftSchool(s) && leftKid(s), place: 'desk', face: 'focus', run: 'write',
       t: '{아이} 알림장이 한 쪽 가득이다. 숙제를 놓치면 물어볼 애가 없어서 선생님 말씀을 다 받아 적어 온다.' },
     { when: 'mid', place: 'playground', who: 'partner', face: 'home', run: 'cheer',
       t: '{아이}이/가 쉬는 날 같이 놀 애가 없다고 하니까 {짝}이/가 배드민턴 채를 사 왔다. 둘이 나가서 땀을 뻘뻘 흘리고 왔다.' },
     { when: 'mid', place: 'street', who: 'moms', face: 'quiet', run: 'talk',
       t: '{이웃} 엄마가 애들 일에 부모가 나서면 더 커진다고 했다. 남의 일이라고 쉽게 말하는 것 같아 먼저 간다고 하고 와 버렸다.' },
-    { when: 'mid', if: (s) => leftSchool(s) && on(s, 'leftReport') && !on(s, 'leftSign') && !on(s, 'leftCourt') && month(s) !== 5, place: 'office', who: 'meOnly', face: 'uneasy', run: 'phone',
+    { when: 'mid', if: (s) => leftSchool(s) && on(s, 'leftReport') && !on(s, 'leftSign') && !on(s, 'leftCourt') && s.turn > leftAt(s), place: 'office', who: 'meOnly', face: 'uneasy', run: 'phone',
       t: '학교에서 {아이}이/가 조사 때 한 말을 한 번 더 확인하자고 전화가 왔다. 같은 얘기를 자꾸 시키는 것 같아 애한테 미안했다.' },
     { when: 'mid', if: leftSchool, place: 'classroom', face: 'quiet', run: 'rest',
       t: '모둠 발표에서 {아이}은/는 화면 넘기는 일을 맡았다. 애들 앞에서 말을 안 해도 되니 편하다는데 나는 그 말이 더 마음에 걸린다.' },
     { when: 'mid', if: leftSchool, place: 'door', who: 'me', face: 'uneasy', run: 'rest',
       t: '학교 갈 시간인데 {아이}이/가 현관에 앉아서 오 분만 있다가 가겠다고 했다. 재촉하지 않고 옆에 같이 앉아 있었다.' },
-    { when: 'mid', if: leftSchool, place: 'kitchen', face: 'quiet', run: 'walk',
+    { when: 'mid', if: (s) => leftSchool(s) && month(s) > 2 && month(s) < 12, place: 'kitchen', face: 'quiet', run: 'walk',
       t: '{아이}이/가 ‘친구 사랑 주간’ 안내문을 들고 왔다. 사인을 해 주면서도 이런 걸로 뭐가 달라지나 싶었다.' },
-    { when: 'mid', if: (s) => [9, 10].includes(month(s)), place: 'field', face: 'quiet', run: 'walk',
+    { when: 'mid', if: (s) => [9, 10].includes(month(s)) && leftKid(s), place: 'field', face: 'quiet', run: 'walk',
       t: '작년에 이어달리기를 뛰었던 {아이}이/가 올해는 명단에 없었다. 줄넘기가 더 좋아서라는데 진짜인지 모르겠다.' },
     { when: 'mid', place: 'playground', face: 'home', run: 'talk',
       t: '{아이}이/가 날마다 놀이터 뒤에 사는 고양이한테 참치를 갖다준다. 고양이한테는 말도 많이 하고 잘 웃는다.' },
-    { when: 'mid', if: leftSchool, place: 'umbrella', face: 'shy', run: 'walk', light: 'rain',
+    { when: 'mid', if: (s) => leftSchool(s) && month(s) > 2 && month(s) < 12, place: 'umbrella', face: 'shy', run: 'walk', light: 'rain',
       t: '{아이}이/가 옆 반 애 우산을 같이 쓰고 왔다. 오는 동안 한마디도 안 했다면서 내일도 비가 오냐고 물었다.' },
-    { when: 'mid', if: leftBreak, place: 'grandma', face: 'home', run: 'write',
+    { when: 'mid', if: (s) => leftSummer(s) && leftKid(s), place: 'grandma', face: 'home', run: 'write',
       t: '방학 숙제에 ‘친구와 한 일’을 쓰는 칸이 있는데 {아이}은/는 할머니랑 옥수수 딴 얘기를 썼다. 그것도 괜찮다고 해 줬다.' },
     { when: 'mid', if: leftBreak, place: 'roomDay', face: 'sleepy', run: 'sleep', light: 'day',
       t: '방학을 하니 {아이}이/가 아홉 시까지 잔다. 학교에 다닐 때는 다섯 시만 되면 깨어 있었다.' },
     { when: 'mid', if: leftBreak, place: 'store', face: 'uneasy', run: 'walk',
       t: '편의점 앞에 {아이}을/를 놀리던 애가 앉아 있었다. {아이}이/가 그냥 지나가길래 나도 모른 척했지만 속으로는 한마디 하고 싶었다.' },
-    { when: 'mid', if: leftBreak, place: 'riverBike', who: 'friend', face: 'shy', run: 'ride',
+    { when: 'mid', if: leftWinter, place: 'playground', who: 'friend', face: 'shy', run: 'walk', light: 'snow',
+      t: '눈이 오자 {친구}이/가 집 앞에서 {아이}을/를 불러냈다. 반 애들이 안 오는 아파트 뒤쪽에서만 놀았다지만, 그래도 볼이 빨개져서 들어왔다.' },
+    { when: 'mid', if: leftSummer, place: 'riverBike', who: 'friend', face: 'shy', run: 'ride',
       t: '{친구}이/가 자전거를 타자고 전화했다. 반 애들이 안 다니는 먼 길로 가자는 게 좀 걸렸지만, 그래도 {아이}이/가 좋아하며 나갔다.' },
     { when: 'mid', if: leftBreak, place: 'library', who: 'me', face: 'quiet', run: 'rest',
       t: '도서관에 갔는데 {아이}이/가 문이 열릴 때마다 누가 들어오는지 쳐다봤다. 반 애들을 만날까 봐 책이 눈에 안 들어오나 보다.' },
@@ -211,7 +275,9 @@ affairs.left = {
       t: '“나 빼고 단톡방 또 만들었을까?” 자려다가 {아이}이/가 물었다. 그래도 밤마다 묻던 때보다는 많이 줄었다.' },
     { when: 'ease', if: leftSchool, place: 'desk', face: 'focus', run: 'write',
       t: '뒷자리 애가 {아이}한테 고양이 그림을 한 장 달라고 했단다. 저녁 내내 그리고 있는 걸 보니 정말 오랜만에 신이 났다.' },
-    { when: 'ease', if: leftBreak, place: 'river', who: 'friend', face: 'cheer', run: 'cheer', light: 'day',
+    { when: 'ease', if: leftWinter, place: 'snack', who: 'friend', face: 'home', run: 'talk',
+      t: '{아이}이/가 {친구}이랑/랑 붕어빵을 사 먹고 들어왔다. 외투를 벗으면서 “개학해도 이러면 좋겠다” 한다.' },
+    { when: 'ease', if: leftSummer, place: 'river', who: 'friend', face: 'cheer', run: 'cheer', light: 'day',
       t: '{아이}이/가 {친구}이랑/랑 물놀이를 하고 왔다. 머리를 말려 주는데 “학교에서도 이러면 좋겠다” 한다.' },
     { when: 'ease', if: leftSchool, place: 'gym', face: 'home', run: 'cheer',
       t: '“나 오늘 피구에서 두 번째로 뽑혔어.” {아이}이/가 신발도 안 벗고 말했다. 누가 뽑아 줬는지까지 다 말해 줬다.' },
@@ -219,16 +285,16 @@ affairs.left = {
       t: '{아이}이/가 방에서 만화책을 보며 깔깔 웃었다. {짝}이랑/랑 거실에서 그 소리를 듣고 이제 한시름 놨다고 했다.' },
     { when: 'ease', if: leftSchool, place: 'hallway', face: 'uneasy', run: 'walk',
       t: '단톡방을 만든 애가 복도에서 먼저 비켜섰다고 한다. {아이}은/는 별일 아닌 것처럼 말했는데 나는 속으로 만세를 불렀다.' },
-    { when: 'ease', place: 'room', face: 'focus', run: 'write',
+    { when: 'ease', if: (s) => leftKid(s) && s.seen['a-left-wait'] != null, place: 'room', face: 'focus', run: 'write',
       t: '{아이}이/가 작아진 실내화를 새로 사 와서 이름을 썼다. 저번 것은 안 보이게 안쪽에 작게 썼는데 이번에는 뒤꿈치에 큼직하게 썼다.' },
   ],
 }
 
 affairStories.push(
-  // ── 5월 · 여는 이야기 ──
+  // ── 여는 이야기 ──
   {
     id: 'a-left-out',
-    at: '초6-5',
+    chain: true,
     week: 2,
     topic: '친구',
     place: 'room',
@@ -238,7 +304,7 @@ affairStories.push(
     alarm: 'knock',
     big: true,
     title: '{아이}을/를 놀리는 단톡방',
-    text: '“애들이 나 놀리는 단톡방을 따로 만들었대.” 이불을 덮어 주고 나오는데 {아이}이/가 말했다. {친구}이/가 보내 준 캡처를 열어 보니 {아이} 말투를 흉내 낸 글이 스무 줄 넘게 있어서 손이 떨렸다. {아이}은/는 더 심해질까 봐 그런다며 선생님한테 말하지 말라고 한다.',
+    text: '“애들이 나 놀리는 단톡방을 따로 만들었대.” 불을 끄고 나오려는데 {아이}이/가 말했다. {친구}이/가 보내 준 캡처를 열어 보니 {아이} 말투를 흉내 낸 글이 스무 줄 넘게 있어서 손이 떨렸다. {아이}은/는 더 심해질까 봐 그런다며 선생님한테 말하지 말라고 한다.',
     pick: [
       {
         say: '{아이}한테 먼저 말하고 학교에 신고한다',
@@ -262,13 +328,25 @@ affairStories.push(
         fx: '신뢰+4 스트레스+4 짜증+5',
         heat: 9,
         flag: 'leftWait',
-        then: '대신 {아이}이/가 매일 밤 나한테는 다 말해 주기로 약속했다. 캡처는 내 폰에도 받아 뒀다. 첫날도 둘째 날도 별일 없었다는데 정말인지 알 수가 없다. 회사에서도 종일 그 생각만 했다.',
+        clue: {
+          nick: '{아이}이/가 작년에 그 방을 만든 애를 별명으로 부른 적이 있다.',
+          missed: '{아이}이/가 토요일 약속에 안 나간 뒤로 애들이 달라졌다.',
+          told: '{친구}한테만 한 말을 그 단톡방 애들이 다 알고 있다.',
+        },
+        then: (s) =>
+          '대신 매일 밤 나한테는 다 말해 주기로 하고, 캡처도 내 폰에 받아 뒀다. 이틀째 밤에 {아이}이/가 ' +
+          {
+            nick: '작년에 그 방을 만든 애를 별명으로 부른 적이 있다고 했다. 그래서 그러는 것 같다는데, 그렇다고 이래도 되나.',
+            missed: '지난번 토요일 약속에 깜빡하고 안 나간 뒤로 애들이 달라졌다고 했다. 겨우 그 일로 이러나 싶어서 화가 났다.',
+            told: '{친구}한테만 한 말을 그 방 애들이 다 알고 있다고 했다. 무슨 말이었는지는 안 가르쳐 줬다.',
+          }[leftWhy(s)] +
+          ' 회사에서도 종일 그 생각만 했다.',
         mini: 'talk',
       },
     ],
   },
 
-  // ── 6월 · 첫 선택마다 다른 이야기 ──
+  // ── 두세 주 뒤 · 첫 선택마다 다른 이야기 ──
   {
     id: 'a-left-wait',
     chain: true,
@@ -278,8 +356,13 @@ affairStories.push(
     face: 'quiet',
     tone: 'listen',
     alarm: 'knock',
-    title: '실내화가 없어진 날',
-    text: '금요일까지만 기다리기로 했는데 {아이}이/가 하루만 더, 하루만 더 하다가 두 주가 갔다. 오늘은 실내화가 없어져서 종일 양말만 신고 지냈다고 한다. 놀리는 단톡방 캡처는 벌써 마흔 장이다. 저녁에 {아이}이/가 먼저 이제 선생님한테 말해도 된다고 했다.',
+    title: '{아이} 물건이 없어진 날',
+    // 방학 바로 앞에 터진 집은 개학한 뒤에 온다. 중학교에서는 실내화 대신 체육복이 없어진다.
+    text: (s) =>
+      '선생님께는 금요일까지만 말 안 하기로 했는데, ' +
+      (s.seen['a-left-summer'] != null || s.turn - leftAt(s) > 1 ? '{아이}이/가 조금만 더, 조금만 더 하다가 방학까지 지나갔다. ' : '{아이}이/가 하루만 더, 하루만 더 하다가 두 주가 갔다. ') +
+      (leftKid(s) ? '오늘은 실내화가 없어져서 종일 양말만 신고 지냈다고 한다. ' : '오늘은 체육복이 없어져서 체육 시간에 혼자 교복을 입고 서 있었다고 한다. ') +
+      '놀리는 단톡방 캡처는 벌써 마흔 장이다. 저녁에 {아이}이/가 먼저 이제 선생님한테 말해도 된다고 했다.',
     pick: [
       {
         say: '날이 밝자마자 학교에 가서 신고한다',
@@ -289,7 +372,10 @@ affairStories.push(
         flag: 'leftReport',
         place: 'counsel',
         who: 'teacherMe',
-        then: '캡처에 날짜를 적어 담임 선생님께 드렸더니 미안하다고 하셨고, 신고는 그날 들어갔다. 실내화는 청소함 뒤에서 나왔는데 {아이}이/가 안 신겠다고 해서 새로 샀다. 이름은 안 보이게 해 달라고 해서 안쪽에 작게 썼다.',
+        then: (s) =>
+          '캡처에 날짜를 적어 담임 선생님께 드렸더니 미안하다고 하셨고, 신고는 그날 들어갔다. ' +
+          (leftKid(s) ? '실내화는 청소함 뒤에서 나왔는데 {아이}이/가 안 신겠다고 해서 새로 샀다. ' : '체육복은 청소함 뒤에서 나왔는데 {아이}이/가 안 입겠다고 해서 새로 샀다. ') +
+          '이름은 안 보이게 해 달라고 해서 안쪽에 작게 썼다.',
       },
       {
         say: '담임 선생님께만 말씀드린다',
@@ -299,17 +385,38 @@ affairStories.push(
         flag: 'leftTeacher',
         place: 'classroom',
         who: 'child',
-        then: '선생님은 종례 시간에 실내화 얘기를 하셨다. 누구 거라고는 안 하셨는데 반 애들이 다 {아이}을/를 돌아봤다고 한다. “말하지 말걸.” {아이}은/는 새 실내화를 가방에 넣어 날마다 집으로 들고 온다.',
+        then: (s) =>
+          '선생님은 종례 시간에 ' +
+          (leftKid(s) ? '실내화' : '체육복') +
+          ' 얘기를 하셨다. 누구 거라고는 안 하셨는데 반 애들이 다 {아이}을/를 돌아봤다고 한다. “말하지 말걸.” {아이}은/는 새로 산 ' +
+          (leftKid(s) ? '실내화를' : '체육복을') +
+          ' 가방에 넣어 날마다 집으로 들고 온다.',
       },
       {
         say: '단톡방을 만든 애 집에 직접 전화한다',
         mark: '밀기',
         fx: '짜증-5 신뢰-5 스트레스+5',
-        heat: 12,
+        heat: 9,
         place: 'living',
         who: 'meOnly',
         tone: 'call',
-        then: '그 애 엄마는 애들끼리 장난친 걸 가지고 그러냐고 했다. 캡처를 보냈더니 그 뒤로는 답이 없었다. 다음 날 {아이}이/가 왜 걔네 집에 전화했냐고 따졌다. 반 애들이 벌써 다 알고 있었다고 한다. 화난다고 전화부터 한 게 잘못이었다.',
+        by: {
+          nick: {
+            heat: 12,
+            clue: '방을 만든 애는 {아이}이/가 작년에 부른 별명을 아직 마음에 두고 있다.',
+            then: '그 애 엄마는 작년에 {아이}이/가 먼저 별명을 부르며 놀린 건 아냐고 물었다. 나는 처음 듣는 얘기라 할 말이 없었다. 다음 날 {아이}이/가 왜 걔네 집에 전화했냐고 따졌다. 반 애들이 벌써 다 알고 있었다고 한다. 화난다고 전화부터 한 게 잘못이었다.',
+          },
+          missed: {
+            heat: -4,
+            clue: '토요일에 {아이}을/를 한 시간 기다린 애들이 화가 나서 놀리기 시작했다.',
+            then: '그 애 엄마는 캡처를 보고 놀라더니 방부터 없애게 하겠다고 했다. {아이}이/가 토요일 약속에 말도 없이 안 나와서 애들이 한 시간을 기다렸다는 얘기도 들었다. 다음 날 {아이}은/는 왜 걔네 집에 전화했냐고 따졌다. 반 애들이 벌써 다 알고 있었다고 한다.',
+          },
+          told: {
+            heat: 11,
+            clue: '{아이}이/가 {친구}한테 한 흉이 방을 만든 애 귀에 들어갔다.',
+            then: '그 애 엄마는 {아이}이/가 {친구}한테 자기 애 흉을 본 건 아냐고 물었다. 나는 처음 듣는 얘기라 할 말이 없었다. 다음 날 {아이}이/가 왜 걔네 집에 전화했냐고 따졌다. {친구}이/가 말을 옮긴 것까지 반 애들이 다 알게 돼서, 이제 둘도 서로 눈치만 본다고 한다.',
+          },
+        },
       },
     ],
   },
@@ -323,7 +430,7 @@ affairStories.push(
     tone: 'listen',
     alarm: 'talk',
     title: '급식을 혼자 먹는 {아이}',
-    text: '담임 선생님이 반 애들을 한 명씩 만난 날 {아이}을/를 놀리던 단톡방은 없어졌다. 이제 됐나 했는데 저녁을 먹다가 {아이}이/가 말했다. “이제 아무도 안 놀려. 근데 아무도 말도 안 걸어.” 급식도 혼자 먹는다고 한다.',
+    text: '담임 선생님이 반 애들을 한 명씩 만난 뒤로 {아이}을/를 놀리던 단톡방은 없어졌다. 이제 됐나 했는데 저녁을 먹다가 {아이}이/가 말했다. “이제 아무도 안 놀려. 근데 아무도 말도 안 걸어.” 급식도 혼자 먹는다고 한다.',
     pick: [
       {
         say: '{친구}이/가 보내 준 캡처로 신고한다',
@@ -333,7 +440,7 @@ affairStories.push(
         flag: 'leftReport',
         place: 'counsel',
         who: 'teacher',
-        then: '담당 선생님이 언제 누가 그랬는지 물으시는데 {아이}이/가 날짜를 다 기억하고 있었다. 4월 말부터였다고 한다. 그동안 나는 아무것도 몰랐다는 게 너무 미안했다. 조사가 끝나려면 몇 주는 걸린다는데 그동안이 더 걱정이다.',
+        then: (s) => '담당 선생님이 언제 누가 그랬는지 물으시는데 {아이}이/가 날짜를 다 기억하고 있었다. ' + leftFrom(s) + '월부터였다고 한다. 그동안 나는 아무것도 몰랐다는 게 너무 미안했다. 조사가 끝나려면 몇 주는 걸린다는데 그동안이 더 걱정이다.',
       },
       {
         say: '{친구}을/를 불러 저녁을 먹인다',
@@ -342,7 +449,24 @@ affairStories.push(
         heat: -6,
         who: 'friend',
         face: 'uneasy',
-        then: '{친구}이/가 밥을 먹다가 자기도 그 단톡방에 있었다고 말했다. 나가면 다음은 자기 차례라고 해서 못 나갔단다. {아이}은/는 알고 있었다고 했다. 다음 날은 둘이 같이 급식을 먹었는데, 그다음 날은 {친구}이/가 다른 애들 줄에 섰다. 서운해도 걔도 무서웠을 거다.',
+        by: {
+          nick: {
+            clue: '방을 만든 애는 작년에 {아이}이/가 부른 별명 얘기를 지금도 한다.',
+            then: '{친구}이/가 밥을 먹다가 자기도 그 단톡방에 있었다고 말했다. 나가면 다음은 자기 차례라고 해서 못 나갔단다. 방을 만든 애가 작년에 {아이}이/가 부른 별명 얘기를 지금도 한다고도 했다. 다음 날은 둘이 같이 급식을 먹었는데, 그다음 날은 {친구}이/가 다른 애들 줄에 섰다.',
+          },
+          missed: {
+            heat: -10,
+            clue: '{아이}이/가 약속에 안 나온 날, 기다리던 애들이 화가 나서 만든 방이다.',
+            then: '{친구}이/가 밥을 먹다가 자기도 그 단톡방에 있었다고 말했다. {아이}이/가 토요일 약속에 안 나온 날, 기다리던 애들이 화가 나서 만든 방이란다. {아이}은/는 그날 정말 까먹은 거라고 했다. {친구}이/가 애들한테 말해 주겠다고 했고, 다음 날은 둘이 급식도 같이 먹었다.',
+          },
+          told: {
+            heat: -3,
+            fx: '친구+2 현금-3 체력-4 스트레스+5',
+            flag: 'leftSorry',
+            clue: '{아이}이/가 흉본 말을 {친구}이/가 그 애한테 옮겨서 생긴 방이다.',
+            then: '{친구}이/가 밥을 먹다 말고 울었다. {아이}이/가 그 애 흉본 말을 자기가 그 애한테 했고, 그래서 생긴 방이라고 한다. 다음은 자기 차례일까 봐 나가지도 못하고 같이 웃었단다. {아이}은/는 아무 말도 안 했다. {친구}을/를 데려다주고 오니 {아이}도 방에서 울고 있었다.',
+          },
+        },
       },
       {
         say: '선생님을 믿고 조금 더 지켜본다',
@@ -351,7 +475,7 @@ affairStories.push(
         heat: 11,
         place: 'paper',
         who: 'meOnly',
-        then: '선생님은 시간이 지나면 나아질 거라고 하셨다. 그런데 {아이} 가방에서 나온 급식 식단표에 동그라미가 있어서 물어보니 급식실에 안 내려간 날이라고 한다. 이번 주에만 사흘을 굶었다니 이렇게 기다려도 되나 싶다.',
+        then: '선생님은 시간이 지나면 나아질 거라고 하셨다. 그런데 {아이} 가방에서 나온 급식 식단표에 동그라미가 있어서 물어보니 급식실에 안 내려간 날이라고 한다. 이번 주에만 동그라미가 셋이다. 이렇게 기다려도 되나 싶다.',
       },
     ],
   },
@@ -365,7 +489,13 @@ affairStories.push(
     tone: 'listen',
     alarm: 'bell',
     title: '우리도 신고를 당했다',
-    text: '학교폭력 조사관 앞에서 {아이}은/는 단톡방 얘기를 세 줄 쓰고 멈췄다. 나오는 길에 담당 선생님이 나를 따로 부르셨다. 단톡방을 만든 애 집에서도 {아이}을/를 신고했다고 한다. 작년에 {아이}이/가 그 애를 놀리는 별명으로 불렀다는 이유다.',
+    text: (s) =>
+      '학교폭력 조사관 앞에서 {아이}은/는 단톡방 얘기를 세 줄 쓰고 멈췄다. 나오는 길에 담당 선생님이 나를 따로 부르셨다. 단톡방을 만든 애 집에서도 {아이}을/를 신고했다고 한다. ' +
+      {
+        nick: '작년에 {아이}이/가 그 애를 놀리는 별명으로 불렀다는 이유다.',
+        missed: '약속에 안 나온 걸로 뭐라고 하니까 {아이}이/가 톡으로 심한 말을 했다는 이유다.',
+        told: '{아이}이/가 뒤에서 그 애 흉을 보고 다녔다는 이유다.',
+      }[leftWhy(s)],
     pick: [
       {
         say: '{아이}한테 정말 그랬는지 묻는다',
@@ -373,7 +503,22 @@ affairStories.push(
         fx: '스스로+4 신뢰+2 스트레스+6',
         heat: -8,
         who: 'me',
-        then: '{아이}은/는 한 번 불렀다고 했다. 다 같이 부르던 별명이라 따라 한 거란다. 그 말도 종이에 그대로 쓰게 했다. {아이}은/는 그러면 불리해지는 거 아니냐고 걱정했지만, 나는 숨기는 게 없으니 오히려 마음이 편했다.',
+        by: {
+          nick: {
+            clue: '작년에 {아이}이/가 방을 만든 애를 별명으로 부른 건 사실이다.',
+            then: '{아이}은/는 한 번 불렀다고 했다. 다 같이 부르던 별명이라 따라 한 거란다. 그 말도 종이에 그대로 쓰게 했다. {아이}은/는 그러면 불리해지는 거 아니냐고 걱정했지만, 나는 숨기는 게 없으니 오히려 마음이 편했다.',
+          },
+          missed: {
+            heat: -10,
+            clue: '토요일 약속에 안 나간 일로 애들이 며칠 동안 {아이}한테 뭐라고 했다.',
+            then: '{아이}은/는 토요일 약속을 깜빡하고 안 나갔는데, 애들이 며칠을 뭐라고 해서 ‘그만 좀 해, 짜증 나’라고 썼다고 했다. 톡을 열어 보니 정말 그 한 줄이었다. 그 말도 종이에 그대로 쓰게 했다. 숨기는 게 없으니 나도 마음이 편했다.',
+          },
+          told: {
+            heat: -6,
+            clue: '{아이}은/는 그 애 흉을 {친구}한테만 한 번 봤다.',
+            then: '{아이}은/는 {친구}한테 딱 한 번, 그 애는 뭐든 자기 마음대로 한다고 말했단다. 다른 애한테는 안 했다고 한다. 그 말도 종이에 그대로 쓰게 했다. 집에 오는 길에 {아이}이/가 그럼 {친구}이/가 걔한테 말한 거냐고 자꾸 물었다. 나도 대답을 못 했다.',
+          },
+        },
       },
       {
         say: '“{나}은/는 네 말만 믿어”라고 한다',
@@ -383,7 +528,19 @@ affairStories.push(
         place: 'kitchenNight',
         who: 'me',
         face: 'quiet',
-        then: '{아이}은/는 고개만 끄덕이더니 밤에 나와서 사실 한 번 부른 적이 있다고 털어놨다. 조사관한테는 그 말을 안 했다고 한다. 결국 다음 조사에서는 그 별명 얘기만 삼십 분을 하고 왔다. 먼저 물어볼 걸 그랬다.',
+        clue: {
+          nick: '{아이}이/가 작년에 방을 만든 애를 별명으로 부르고 조사관한테는 말을 안 했다.',
+          missed: '{아이}은/는 약속에 안 나간 날 짜증 난다고 톡을 보냈다.',
+          told: '{아이}이/가 {친구}한테 그 애 흉을 본 적이 있다.',
+        },
+        then: (s) =>
+          '{아이}은/는 고개만 끄덕이더니 밤에 나와서 사실 ' +
+          {
+            nick: '그 애를 한 번 별명으로 부른 적이 있다고',
+            missed: '토요일 약속에 안 나간 날 그 애한테 짜증 난다고 톡을 보냈다고',
+            told: '{친구}한테 그 애 흉을 본 적이 있다고',
+          }[leftWhy(s)] +
+          ' 털어놨다. 조사관한테는 그 말을 안 했다고 한다. 결국 다음 조사에서는 그 얘기만 삼십 분을 하고 왔다. 먼저 물어볼 걸 그랬다.',
       },
       {
         say: '학교폭력을 맡아 본 변호사를 찾아간다',
@@ -397,7 +554,7 @@ affairStories.push(
     ],
   },
 
-  // ── 7월 ──
+  // ── 한 달쯤 더 뒤 ──
   {
     id: 'a-left-sign',
     chain: true,
@@ -408,7 +565,7 @@ affairStories.push(
     tone: 'listen',
     alarm: 'letter',
     title: '학교폭력 조사를 끝내는 종이',
-    // 6월에 맞신고를 당한 집은 그 일이 어떻게 되는지도 여기서 듣는다.
+    // 맞신고를 당한 집은 그 일이 어떻게 되는지도 여기서 듣는다.
     text: (s) =>
       '단톡방 조사가 끝난 날, 선생님이 종이를 내미셨다. 동의하면 학교에서 마무리하고, 아니면 교육지원청 심의로 간다고 하신다. 이름을 쓰면 같은 일로는 심의를 못 연다. ' +
       (s.seen['w-left-ask'] != null ? '그 애 집에서 우리를 신고한 일도 같이 끝난다. ' : '') +
@@ -423,7 +580,12 @@ affairStories.push(
         place: 'dinner',
         who: 'me',
         face: 'home',
-        then: '종이를 집에 가져와서 {아이}이랑/랑 같이 읽었다. {아이}이/가 여기 이름을 쓰면 걔네가 또 말을 걸어도 되는 거냐고 물었다. 그래서 다음 날 선생님께 말씀드려서, 먼저 말을 걸지 않는다는 약속을 한 줄 더 받고 이름을 썼다.',
+        clue: {
+          nick: '조사한 종이에 작년 별명 일이 시작이었다고 적혀 있다.',
+          missed: '조사한 종이에 {아이}이/가 약속에 안 나온 날부터 놀렸다고 적혀 있다.',
+          told: '조사한 종이에 {아이}이/가 흉본 말이 전해진 뒤부터 놀렸다고 적혀 있다.',
+        },
+        then: '종이를 집에 가져와서 {아이}이랑/랑 같이 읽었다. 언제 왜 시작됐는지도 적혀 있었다. {아이}이/가 여기 이름을 쓰면 걔네가 또 말을 걸어도 되는 거냐고 물었다. 그래서 다음 날 선생님께 말씀드려서, 먼저 말을 걸지 않는다는 약속을 한 줄 더 받고 이름을 썼다.',
       },
       {
         say: '그 자리에서 이름을 쓴다',
@@ -457,7 +619,7 @@ affairStories.push(
     tone: 'awkward',
     alarm: 'talk',
     title: '{아이}만 못 받은 생일 초대',
-    text: '토요일 낮, {아이}이랑/랑 편의점에 가다가 같은 반 애 여섯을 만났다. 다 파티 모자를 쓰고 있었다. 한 애가 “너는 왜 안 와?” 하고 묻자 옆 애가 그 애 팔을 잡아당겼다. 생일 초대장은 {아이}만 빼고 새로 만든 단톡방에 올라왔던 거다.',
+    text: '토요일 낮, {아이}이랑/랑 편의점에 가다가 같은 반 애 여섯을 만났다. 다들 선물을 하나씩 들고 있었다. 한 애가 “너는 왜 안 와?” 하고 묻자 옆 애가 그 애 팔을 잡아당겼다. 생일 초대는 {아이}만 빼고 새로 만든 단톡방에 올라왔던 거다.',
     pick: [
       {
         say: '월요일에 캡처를 모아 신고한다',
@@ -467,7 +629,7 @@ affairStories.push(
         flag: 'leftReport',
         place: 'counsel',
         who: 'teacher',
-        then: '담당 선생님께 한 명만 빼고 단톡방을 만든 것도 써도 되냐고 여쭤봤더니 된다고 하셨다. {아이}은/는 봄에 놀림받은 얘기보다 토요일 얘기를 더 길게 썼다. 그게 많이 서러웠던 거다. 조사가 끝나려면 또 한 달쯤 기다려야 한다.',
+        then: '담당 선생님께 한 명만 빼고 단톡방을 만든 것도 써도 되냐고 여쭤봤더니 된다고 하셨다. {아이}은/는 그동안 놀림받은 얘기보다 토요일 얘기를 더 길게 썼다. 그게 많이 서러웠던 거다. 조사가 끝나려면 또 한 달쯤 기다려야 한다.',
       },
       {
         say: '{친구}한테 저녁 먹으러 오라고 전화한다',
@@ -477,22 +639,50 @@ affairStories.push(
         place: 'living',
         who: 'friend',
         face: 'shy',
-        then: '{친구}도 그 파티에 갔다 온 길이었다. 미안했는지 밥을 먹으면서도 {아이} 눈치를 봤다. 그러다가 파티에서 받은 사탕을 꺼내서 {아이}이랑/랑 반씩 나눠 먹었다. 좀 어색하긴 했어도 와 준 게 고마웠다.',
+        clue: {
+          nick: '방을 만든 애는 별명 일 때문에 {아이}이/가 오는 자리를 피한다.',
+          missed: '애들은 {아이}이/가 전에 약속을 안 지켰다며 초대에서 뺐다.',
+          told: '{친구}은/는 {아이}이/가 한 말을 옮긴 걸 미안해하고 있다.',
+        },
+        then: (s) =>
+          '{친구}도 그 생일 파티에 갔다 온 길이었다. 미안했는지 밥을 먹으면서도 {아이} 눈치를 봤다. ' +
+          {
+            nick: '단톡방을 만든 애가 작년 별명 얘기를 하면서 {아이}이/가 오면 자기는 안 간다고 했단다. 그래도 둘은 파티에서 받은 사탕을 꺼내서 반씩 나눠 먹었다.',
+            missed: '생일인 애가 “걔는 불러도 안 나오잖아” 하면서 뺐단다. 지난번 약속에 {아이}이/가 안 나간 일을 두고 한 말이다. 그래도 둘은 파티에서 받은 사탕을 반씩 나눠 먹었다.',
+            told: on(s, 'leftSorry')
+              ? '말을 옮긴 일이 아직 마음에 걸리는 모양이다. 그러다가 파티에서 받은 사탕을 꺼내서 {아이}이랑/랑 반씩 나눠 먹었다. 좀 어색하긴 했어도 와 준 게 고마웠다.'
+              : '그러다 {친구}이/가 {아이}한테 들은 그 애 흉을 자기가 옮겼다고 털어놨다. {아이}은/는 대답을 안 하다가 {친구}이/가 내민 사탕을 반만 받았다.',
+          }[leftWhy(s)],
       },
       {
         say: '생일인 애 집에 전화해 지금 가도 되냐고 묻는다',
         mark: '밀기',
         fx: '짜증-4 신뢰-6 친구+2',
-        heat: 11,
+        heat: 9,
         place: 'wayHome',
         who: 'me',
         face: 'sulky',
-        then: '그 집 엄마가 미안하다며 얼른 보내라고 했다. 그런데 {아이}은/는 한 시간도 안 돼서 나왔다. 자기가 들어가니까 다들 말을 안 했다면서 다음부터는 전화하지 말라고 했다. 좋은 뜻으로 한 건데 애만 더 힘들게 했다.',
+        by: {
+          nick: {
+            heat: 12,
+            then: '그 집 엄마가 미안하다며 얼른 보내라고 했다. 그런데 {아이}은/는 한 시간도 안 돼서 나왔다. 자기가 들어가니까 작년 별명 얘기가 또 나왔고, 단톡방을 만든 애는 가 버렸다고 한다. 다음부터는 전화하지 말란다. 좋은 뜻으로 한 건데 애만 더 힘들게 했다.',
+          },
+          missed: {
+            heat: -5,
+            fx: '신뢰-4 친구+5 스트레스+4',
+            face: 'shy',
+            then: '그 집 엄마가 미안하다며 얼른 보내라고 했다. {아이}은/는 들어가서 지난번 약속은 정말 깜빡한 거였다고 먼저 말했단다. 애들이 그걸 왜 이제 말하냐고 했다고 한다. 한 시간 만에 나오긴 했어도 케이크는 먹고 왔다. 그래도 다음부터는 전화하지 말란다.',
+          },
+          told: {
+            heat: 11,
+            then: '그 집 엄마가 미안하다며 얼른 보내라고 했다. 그런데 {아이}은/는 한 시간도 안 돼서 나왔다. 자기가 들어가니까 다들 {친구}만 쳐다보고 말을 안 했단다. 다음부터는 전화하지 말라고 했다. 좋은 뜻으로 한 건데 애만 더 힘들게 했다.',
+          },
+        },
       },
     ],
   },
 
-  // ── 여름방학 ──
+  // ── 방학이 낄 무렵 ──
   {
     id: 'a-left-report',
     chain: true,
@@ -513,24 +703,52 @@ affairStories.push(
         place: 'room',
         who: 'me',
         face: 'quiet',
-        then: '며칠 책꽂이에 꽂아만 두더니 어느 날 밤에 하나를 뜯었다. ‘네가 싫어서 그런 건 아니야’라고 쓰여 있었다. {아이}이/가 그럼 왜 그랬냐고 묻는데 나도 뭐라고 해야 할지 몰랐다. 다른 하나는 아직 그대로 꽂혀 있다.',
+        clue: {
+          nick: '단톡방을 만든 애가 작년에 {아이}이/가 부른 별명 때문에 그랬다고 편지에 썼다.',
+          missed: '단톡방을 만든 애가 약속에 안 나와서 화가 났었다고 편지에 썼다.',
+          told: '단톡방을 만든 애가 {아이}이/가 제 흉을 봐서 화가 났었다고 편지에 썼다.',
+        },
+        then: (s) =>
+          '며칠 책꽂이에 꽂아만 두더니 어느 날 밤에 하나를 뜯었다. ' +
+          {
+            nick: '‘작년에 네가 별명 불러서 나도 그랬어. 방 만든 건 미안해’라고 쓰여 있었다. {아이}이/가 그럼 나도 사과해야 되냐고 물었다.',
+            missed: '‘그날 네가 안 와서 화났었어. 방 만든 건 미안해’라고 쓰여 있었다. {아이}은/는 그날 깜빡했다고 왜 말을 못 했는지 모르겠단다.',
+            told: '‘네가 내 욕했다고 해서 화났었어. 방 만든 건 미안해’라고 쓰여 있었다. {아이}은/는 그 말은 {친구}한테밖에 안 했다고 했다.',
+          }[leftWhy(s)] +
+          ' 다른 하나는 아직 그대로 꽂혀 있다.',
       },
       {
         say: '같이 읽고 답장을 쓰자고 한다',
         mark: '밀기',
         fx: '친구+4 스트레스+4 신뢰-4',
-        heat: -3,
+        heat: -6,
         place: 'desk',
         who: 'child',
         face: 'quiet',
-        then: '{아이}은/는 ‘괜찮아’라고 썼다 지웠다 하더니 결국 ‘편지 읽었어’ 한 줄만 썼다. 안 괜찮은데 괜찮다고 쓰면 거짓말이라고 했다. 맞는 말이라 그대로 보냈다. 답장을 쓰자고 한 게 너무 일렀나 싶다.',
+        by: {
+          nick: {
+            heat: -9,
+            clue: '단톡방을 만든 애가 작년에 {아이}이/가 부른 별명이 싫었다고 편지에 썼다.',
+            then: '작년에 {아이}이/가 부른 별명이 정말 싫었다고 쓰여 있었다. {아이}은/는 답장에 ‘별명 부른 건 나도 미안해’라고 썼다. 놀린 것까지 괜찮다는 말은 안 쓰겠다고 했다. 선생님 말씀으로는 그 애가 답장을 받고 고개를 끄덕였다고 한다.',
+          },
+          missed: {
+            heat: -8,
+            clue: '단톡방을 만든 애가 한 시간을 기다려서 화가 났었다고 편지에 썼다.',
+            then: '약속에 안 나와서 화가 났었다고 쓰여 있었다. {아이}은/는 답장에 ‘그날은 깜빡했어. 그래도 단톡방 만든 건 너무했어’라고 썼다. 너무 세지 않냐고 하려다가 그대로 보냈다. 하고 싶던 말을 해서 그런지 그날은 일찍 잤다.',
+          },
+          told: {
+            heat: -2,
+            clue: '단톡방을 만든 애가 {아이}이/가 욕하고 다닌 줄 알았다고 편지에 썼다.',
+            then: '{아이}이/가 욕하고 다닌 줄 알았다고 쓰여 있었다. {아이}은/는 ‘괜찮아’라고 썼다 지웠다 하더니 ‘편지 읽었어’ 한 줄만 썼다. 안 괜찮은데 괜찮다고 쓰면 거짓말이라고 했다. 답장을 쓰자고 한 게 너무 일렀나 싶다.',
+          },
+        },
       },
       {
         say: '편지는 돌려주고 자리부터 떼어 달라고 한다',
         mark: '나서기',
         fx: '스트레스-5 친구-5 체력-3',
         heat: -6,
-        then: '편지는 돌려드렸고, 선생님은 2학기에 그 둘과 {아이} 자리를 교실 끝과 끝으로 떼어 놓겠다고 하셨다. 그런데 집에 오면서 {아이}이/가 걱정했다. “걔네가 애들한테 내가 사과도 안 받아 줬다고 할 거야.”',
+        then: '편지는 돌려드렸고, 선생님은 그 둘과 {아이} 자리를 교실 끝과 끝으로 떼어 놓겠다고 하셨다. 그런데 집에 오면서 {아이}이/가 걱정했다. “걔네가 애들한테 내가 사과도 안 받아 줬다고 할 거야.”',
       },
     ],
   },
@@ -551,7 +769,7 @@ affairStories.push(
         mark: '함께',
         fx: '신뢰+5 스트레스+3 체력-6',
         heat: -14,
-        then: '{아이}이/가 읽다가 목이 메어서 내가 이어 읽었다. 그래도 급식실에 혼자 가기 싫다는 마지막 줄은 {아이}이/가 직접 읽었다. 두 주 뒤에 단톡방을 만든 애는 {아이}한테 말을 걸면 안 된다는 결과가 왔다. 그런데 둘은 아직도 같은 반에서 하루 종일 같이 있다.',
+        then: '{아이}이/가 읽다가 목이 메어서 내가 이어 읽었다. 그래도 급식실에 혼자 가기 싫다는 마지막 줄은 {아이}이/가 직접 읽었다. 두 주 뒤에 단톡방을 만든 애는 {아이}한테 말을 걸면 안 된다는 결과가 왔다. 그런데 둘은 같은 반이라 학교에 가면 하루 종일 같이 있어야 한다.',
       },
       {
         say: '“끝까지 네가 말해 봐”라고 한다',
@@ -581,7 +799,7 @@ affairStories.push(
     tone: 'listen',
     alarm: 'talk',
     title: '우리 집에 초대할 친구 여섯',
-    text: '“우리 집에 부르면 애들이 올까?” {아이}이/가 종이에 여섯 명 이름을 쓰다가 다섯 번째에서 연필을 멈췄다. 봄에 {아이}을/를 놀리던 단톡방에 있던 애다. 방학하는 날까지 교실에서 {아이}한테 먼저 말을 거는 애는 없었다.',
+    text: '방학인데 {아이}을/를 부르는 애가 없다. “우리 집에 부르면 애들이 올까?” {아이}이/가 종이에 여섯 명 이름을 쓰다가 다섯 번째에서 연필을 멈췄다. {아이}을/를 놀리던 단톡방에 있던 애다. 방학하는 날까지 교실에서 {아이}한테 먼저 말을 거는 애는 없었다.',
     pick: [
       {
         say: '“부를지 말지는 네가 정해”',
@@ -590,7 +808,19 @@ affairStories.push(
         heat: -8,
         who: 'friend',
         face: 'shy',
-        then: '{아이}은/는 고민하다가 그 애도 부르기로 했다. 토요일에 셋이 왔는데 그 애도 왔다. 가기 전에 현관에서 그때 웃어서 미안하다고 하길래 내가 다 고마웠다. 안 온 셋은 답이 없어서 남은 수박은 우리끼리 사흘 동안 먹었다.',
+        clue: {
+          nick: '방을 만든 애는 작년 별명 때문에 아직 화가 나 있다고 한다.',
+          missed: '애들은 {아이}이/가 약속을 일부러 어긴 줄 알고 있었다.',
+          told: '애들은 {아이}이/가 먼저 욕을 하고 다닌 줄 알고 있었다.',
+        },
+        then: (s) =>
+          '{아이}은/는 고민하다가 그 애도 불렀다. 토요일에 셋이 왔는데 그 애도 왔다. 가기 전에 현관에서 그때 웃어서 미안하다고 했다. ' +
+          {
+            nick: '방을 만든 애는 작년 별명 때문에 아직 화가 나 있다는 말도 해 줬다.',
+            missed: '{아이}이/가 약속을 일부러 어긴 줄 알았단다. {아이}은/는 깜빡한 거였다고 말했다.',
+            told: '{아이}이/가 먼저 욕하고 다닌 줄 알았단다. {아이}은/는 아니라고만 했다.',
+          }[leftWhy(s)] +
+          ' 안 온 셋은 답이 없어서 남은 김밥은 우리끼리 이틀을 먹었다.',
       },
       {
         say: '“이번에는 편한 애만 부르자”',
@@ -599,7 +829,7 @@ affairStories.push(
         heat: -5,
         who: 'friend',
         face: 'giggle',
-        then: '{아이}은/는 {친구} 한 명만 불렀다. 둘이 물총을 쏴서 거실 벽지가 다 젖었는데, 이렇게 크게 웃는 건 봄 이후로 처음이라 그냥 뒀다. 그런데 자기 전에 {아이}이/가 말했다. “개학하면 {친구}도 학교에서는 나 모르는 척할 거야.”',
+        then: '{아이}은/는 {친구} 한 명만 불렀다. 둘이 떡볶이를 해 먹고 저녁까지 게임을 했다. {아이}이/가 이렇게 크게 웃는 건 단톡방 일이 있고 처음이었다. 그런데 자기 전에 {아이}이/가 말했다. “개학하면 {친구}도 학교에서는 나 모르는 척할 거야.”',
       },
       {
         say: '여섯 집 부모한테 내가 먼저 연락한다',
@@ -609,7 +839,7 @@ affairStories.push(
         place: 'kitchen',
         who: 'child',
         face: 'quiet',
-        then: '여섯 집에 문자를 보냈는데 네 집은 그날 학원에 간다고 했고 두 집은 답이 없었다. {아이}한테는 더워서 다들 바쁜가 보다고 둘러댔다. “그럴 줄 알았어.” 내가 나서서 더 상처를 준 것 같아 미안했다.',
+        then: '여섯 집에 문자를 보냈는데 네 집은 그날 학원에 간다고 했고 두 집은 답이 없었다. {아이}한테는 방학이라 다들 바쁜가 보다고 둘러댔다. “그럴 줄 알았어.” 내가 나서서 더 상처를 준 것 같아 미안했다.',
       },
     ],
   },
@@ -626,7 +856,7 @@ affairStories.push(
     alarm: 'knock',
     light: 'night',
     title: '개학 전날 밤에 싼 가방',
-    text: '내일이 개학이라 {아이}이/가 가방을 쌌다 풀었다 한다. “봄에 단톡방에서 나 놀린 애들이랑 또 같은 모둠이면 어떡해?” 방학 동안 많이 나아진 줄 알았는데 내 폰이 울리니까 또 깜짝 놀란다.',
+    text: '내일이 개학이라 {아이}이/가 가방을 쌌다 풀었다 한다. “단톡방에서 나 놀린 애들이랑 또 같은 모둠이면 어떡해?” 방학 동안 많이 나아진 줄 알았는데 내 폰이 울리니까 또 깜짝 놀란다.',
     pick: [
       {
         say: '“내일 교문까지 같이 걸어가자”',
@@ -673,7 +903,7 @@ affairStories.push(
     alarm: 'bell',
     light: 'day',
     title: '월요일마다 배가 아프다',
-    text: '“나 배 아파. 오늘 학교 안 가면 안 돼?” {아이}이/가 이불 속에서 말한다. 열은 없다. 봄에 단톡방에서 놀림받은 뒤로 월요일 아침마다 이런다. 지난주에는 열 시가 넘으니까 나았다고 했다. 지금은 여덟 시 이십 분이다.',
+    text: '“나 배 아파. 오늘 학교 안 가면 안 돼?” {아이}이/가 이불 속에서 말한다. 열은 없다. 단톡방에서 놀림받은 뒤로 월요일 아침마다 이런다. 지난주에는 열 시가 넘으니까 나았다고 했다. 지금은 여덟 시 이십 분이다.',
     pick: [
       {
         say: '오늘은 결석 전화를 하고 옆에 있는다',
@@ -705,7 +935,7 @@ affairStories.push(
     ],
   },
 
-  // ── 2학기 ──
+  // ── 그래도 안 끝난 집 ──
   {
     id: 'w-left-again',
     chain: true,
@@ -758,8 +988,11 @@ affairStories.push(
     face: 'quiet',
     tone: 'listen',
     alarm: 'calendar',
-    title: '졸업앨범에 넣을 모둠 사진',
-    text: '졸업앨범 사진은 넷씩 모여 찍는다고 한다. 친한 사람끼리 서라는 말에 반 애들은 금방 붙어 섰고, 봄부터 따돌림을 당한 {아이}만 남았다. 선생님이 한 명 모자란 모둠에 넣어 주셨다. 금요일에 찍는다. “웃으래. 어떻게 웃어?”',
+    title: '모둠 사진에 {아이}만 남았다',
+    // 졸업앨범은 초6 가을에 찍는다. 다른 때에는 교실 뒤에 붙일 사진이다.
+    text: (s) =>
+      (leftAlbum(s) ? '졸업앨범 사진은 넷씩 모여 찍는다고 한다. ' : '교실 뒤에 붙일 사진을 넷씩 모여 찍는다고 한다. ') +
+      '친한 사람끼리 서라는 말에 반 애들은 금방 붙어 섰고, 단톡방 일로 따돌림을 당한 {아이}만 남았다. 선생님이 한 명 모자란 모둠에 넣어 주셨다. 금요일에 찍는다. “웃으래. 어떻게 웃어?”',
     pick: [
       {
         say: '금요일에 입을 옷을 같이 고른다',
@@ -797,7 +1030,10 @@ affairStories.push(
         place: 'street',
         who: 'me',
         light: 'day',
-        then: '금요일에 학교 대신 둘이 뒷산에 갔다. {아이}은/는 도토리도 줍고 오랜만에 말도 많이 했다. 사진을 안 찍은 애는 앨범에 이름만 실린다고 한다. {아이}은/는 상관없다는데 나중에 서운해하지 않을까 모르겠다.',
+        then: (s) =>
+          '금요일에 학교 대신 둘이 뒷산에 갔다. 내려와서 칼국수를 먹는데 {아이}이/가 오랜만에 말을 많이 했다. 사진을 안 찍은 애는 ' +
+          (leftAlbum(s) ? '앨범에 이름만 실린다고' : '교실 뒤에 이름만 붙는다고') +
+          ' 한다. {아이}은/는 상관없다는데 나중에 서운해하지 않을까 모르겠다.',
       },
     ],
   },
@@ -814,21 +1050,22 @@ affairStories.push(
     alarm: 'talk',
     photo: true,
     title: '같이 급식을 먹는 한 명',
-    // 2학기에 단톡방이 또 생겼던 집, 선생님이 봄에 없앤 집, 아무도 없애 주지 않은 집이 다르다.
+    // 무슨 일로 생긴 단톡방이었는지 여기서 다 밝힌다. 단톡방이 또 생겼던 집은 그 방 얘기도 듣는다.
     text: (s) =>
-      '오늘도 급식에 뭐 나왔냐고만 물었는데 {아이}이/가 먼저 친구 얘기를 했다. {친구}이/가 자기 떡갈비를 나눠 줬단다. ' +
-      (s.seen['w-left-again'] != null
-        ? '‘수학 숙제방’이라는 이름으로 또 생겼던 단톡방이 없어진 뒤로는 {아이}을/를 놀리는 방이 안 생겼다.'
-        : on(s, 'leftReport') || on(s, 'leftTeacher')
-          ? '봄에 {아이}을/를 놀리던 단톡방은 다시 안 생겼다.'
-          : '봄에 {아이}을/를 놀리던 단톡방에는 이제 아무도 글을 안 쓴다고 한다.') +
-      ' 그래도 식탁에서 내 폰이 울리면 {아이}은/는 아직 밥을 먹다가 멈칫한다.',
+      (leftOnDays(s) ? '오늘 급식에서 {친구}이/가 {아이}한테 떡갈비를 나눠 줬다고 한다. ' : '급식을 같이 먹던 {친구}이/가 방학인데도 놀자고 전화했다. ') +
+      {
+        nick: '놀리는 단톡방은 작년에 {아이}이/가 부른 별명 때문에 생긴 거였다. 둘이 서로 사과했고 이제 안 건드린다.',
+        missed: '놀리는 단톡방은 {아이}이/가 약속을 깜빡하고 안 나간 날, 기다리던 애들이 화가 나서 만든 거였다. 까먹은 거였다는 걸 알고 나서야 그만뒀다.',
+        told: '놀리는 단톡방은 {아이}이/가 그 애 흉본 말을 {친구}이/가 옮겨서 생긴 거였다. {친구}은/는 무서워서 같이 웃었단다. 둘은 화해했다.',
+      }[leftWhy(s)] +
+      (s.seen['w-left-again'] != null ? ' ‘수학 숙제방’도 없어졌다.' : '') +
+      ' 그래도 내 폰이 울리면 {아이}은/는 아직 멈칫한다.',
     pick: [
       {
         say: '폰을 뒤집어 놓고 밥을 마저 먹는다',
         mark: '쉬게',
         fx: '신뢰+4 스트레스-6 정보-3',
-        then: '그날부터 우리 집은 저녁상에서 폰을 뒤집어 놓는다. 봄에는 {아이}이/가 같이 다니는 애가 넷이었는데 지금은 {친구} 하나다. 그게 마음에 걸려서 괜찮냐고 물었더니 {아이}이/가 그랬다. “한 명 있잖아.”',
+        then: '그날부터 우리 집은 저녁상에서 폰을 뒤집어 놓는다. 전에는 {아이}이/가 같이 다니는 애가 셋이었는데 지금은 {친구} 하나다. 그게 마음에 걸려서 괜찮냐고 물었더니 {아이}이/가 그랬다. “한 명 있잖아.”',
         place: 'room',
         light: 'night',
       },
@@ -836,7 +1073,7 @@ affairStories.push(
         say: '{친구}한테 고맙다고 문자를 보낸다',
         mark: '함께',
         fx: '친구+6 신뢰-2 체력-2',
-        then: '밤늦게 답이 왔다. ‘저 그때 바로 말 못 했어요. 그래서 고맙다는 말은 좀 그래요.’ 어린애가 그동안 마음고생을 했겠다 싶었다. {아이}한테도 보여 줬고, 다음 날도 둘은 급식을 같이 먹었다.',
+        then: '밤늦게 답이 왔다. ‘저 그때 바로 말 못 했어요. 그래서 고맙다는 말은 좀 그래요.’ 어린애가 그동안 마음고생을 했겠다 싶었다. {아이}한테도 보여 줬고, 다음 날도 둘은 하루 종일 붙어 다녔다.',
         place: 'cafeteria',
         who: 'friend',
       },
@@ -859,18 +1096,33 @@ affairStories.push(
     face: 'quiet',
     tone: 'tired',
     alarm: 'letter',
-    title: '졸업까지 남은 날을 세는 달력',
-    text: '{아이} 책상 달력에 졸업식까지 학교에 갈 날이 며칠 남았는지 적혀 있다. 봄에 단톡방에서 놀림받은 뒤로 {아이}은/는 아직 급식을 혼자 먹는다. 학교에서 안내문이 왔다. 원하면 이사를 안 가도 다른 학교로 전학할 수 있게 교장 선생님이 추천서를 써 주신다고 한다.',
+    title: '학교 갈 날을 세는 달력',
+    // 무슨 일로 생긴 단톡방이었는지 여기서 다 밝힌다. 학년이 끝날 무렵이면 남은 날을 세지 않는다.
+    text: (s) =>
+      (!leftSame(s)
+        ? (leftLast(s) ? '중학생이 됐는데도 ' : '새 학년이 됐는데도 ') + '{아이}은/는 급식을 혼자 먹고 학교에 갈 날을 달력에 센다. '
+        : month(s) < 3
+          ? (leftLast(s) ? '졸업할 때가 다 됐는데도 ' : '학년이 다 끝나 가는데도 ') + '{아이}은/는 급식을 혼자 먹고 학교에 갈 날을 달력에 센다. '
+          : '{아이}은/는 아직 급식을 혼자 먹는다. 책상 달력에는 ' + (leftLast(s) ? '졸업식' : '반이 바뀌는 날') + '까지 학교에 갈 날이 며칠 남았는지 적혀 있다. ') +
+      {
+        nick: '작년에 {아이}이/가 부른 별명 때문에 생긴 단톡방이었는데, 둘은 아직도 마주치면 고개를 돌린다. ',
+        missed: '약속을 한 번 깜빡한 일로 생긴 단톡방이었는데, 까먹은 거라고 해도 안 믿어 준다. ',
+        told: '{아이}이/가 그 애 흉본 말을 {친구}이/가 옮겨서 생긴 단톡방이었는데, 애들은 아직도 {아이} 탓만 한다. ',
+      }[leftWhy(s)] +
+      (leftLeaving(s) ? '학교에서는 원하면 그 애들과 다른 중학교에 갈 수 있게 해 주겠다고 한다.' : '학교에서는 원하면 전학할 수 있게 추천서를 써 주겠다고 한다.'),
     pick: [
       {
-        say: '옆 동네 학교로 전학을 보낸다',
+        say: '옆 동네 학교로 옮겨 준다',
         mark: '나서기',
         fx: '스트레스-4 의욕+2 친구-8 체력-6',
         // 학교를 옮기면 {친구} 이름표는 새 학교에서 사귄 아이를 가리킨다.
         flag: 'newSchool@1 leftMoved',
         place: 'gate',
         who: 'me',
-        then: '새 학교는 버스로 세 정거장이다. 첫날 지우개를 빌려준 옆자리 애 이름이 {친구}인데, 급식도 같이 먹었다고 한다. 그 말을 듣고 얼마나 안심했는지 모른다. 다만 {옛친구}한테 전학 간다는 말을 못 하고 온 게 {아이}도 마음에 걸리는 모양이다.',
+        then: (s) =>
+          leftLeaving(s)
+            ? '옆 동네 중학교는 버스로 세 정거장이다. 예비소집 날 지우개를 빌려준 옆자리 애 이름이 {친구}인데, 말이 잘 통했다고 한다. 그 말을 듣고 얼마나 안심했는지 모른다. 다만 {옛친구}한테 다른 중학교로 간다는 말을 아직 못 한 게 {아이}도 마음에 걸리는 모양이다.'
+            : '새 학교는 버스로 세 정거장이다. 첫날 지우개를 빌려준 옆자리 애 이름이 {친구}인데, 급식도 같이 먹었다고 한다. 그 말을 듣고 얼마나 안심했는지 모른다. 다만 {옛친구}한테 전학 간다는 말을 못 하고 온 게 {아이}도 마음에 걸리는 모양이다.',
       },
       {
         say: '“지금 학교를 끝까지 다니자”라고 한다',
@@ -878,7 +1130,10 @@ affairStories.push(
         fx: '스스로+3 신뢰+2 스트레스+6 친구-5',
         place: 'gate',
         who: 'me',
-        then: '“내가 왜 가. 잘못한 건 걔넨데.” {아이}도 그렇게 말했다. 점심시간에는 도서실에 가는데 사서 선생님이 잘 챙겨 주신다고 한다. 나는 아침마다 교문 건너편까지 같이 걷는다. 졸업까지 별일 없기만 바란다.',
+        then: (s) =>
+          '“내가 왜 가. 잘못한 건 걔넨데.” {아이}도 그렇게 말했다. 점심시간에는 도서실에 가는데 사서 선생님이 잘 챙겨 주신다고 한다. 나는 아침마다 교문 건너편까지 같이 걷는다. ' +
+          (leftLast(s) && leftSame(s) ? '졸업까지' : '이번 학년 끝날 때까지') +
+          ' 별일 없기만 바란다.',
       },
       {
         say: '점심시간에는 상담실에 있게 해 달라고 한다',
@@ -886,7 +1141,7 @@ affairStories.push(
         fx: '스트레스-3 친구-6 의욕-2 체력-3',
         place: 'counsel',
         who: 'child',
-        then: '점심마다 상담실에 오는 4학년, 5학년 애들이랑 셋이 보드게임을 한다. 자기가 제일 못한다고 투덜대면서도 안 빠지고 간다. 그래도 교실에서는 하루에 한마디도 안 하는 날이 있다고 해서 졸업할 때까지는 마음을 못 놓겠다.',
+        then: '점심마다 상담실에 오는 다른 학년 애들이랑 셋이 보드게임을 한다. 자기가 제일 못한다고 투덜대면서도 안 빠지고 간다. 그래도 교실에서는 하루에 한마디도 안 하는 날이 있다고 해서 아직 마음을 못 놓겠다.',
       },
     ],
   },
@@ -945,20 +1200,26 @@ affairStories.push(
     ],
   },
 
-  // ── 일곱 달 뒤, 중1 ──
+  // ── 일곱 달 뒤, 학년이 바뀌고 ──
   {
     id: 'w-left-hall',
     chain: true,
     week: 1,
-    if: (s) => month(s) !== 8 && leftSameTown(s),
+    if: (s) => s.seen['a-left-out'] != null && ![1, 2, 8].includes(month(s)) && leftSameTown(s) && !leftSame(s),
     topic: '친구',
     place: 'kitchen',
     who: 'me',
     face: 'uneasy',
     tone: 'listen',
     alarm: 'talk',
-    title: '중학교에서 다시 만난 그 애',
-    text: '“{나}, 걔 우리 학교야.” {아이}이/가 가방을 멘 채로 말했다. 초6 때 자기를 놀리는 단톡방을 만든 애 얘기다. 오늘 복도에서 마주쳤는데 그 애가 먼저 고개를 돌렸다고 한다. 반도 다르고 층도 달라서 여태 몰랐던 거다.',
+    title: '복도에서 다시 만난 그 애',
+    // 초6 때 겪은 집은 중학교에서, 초5와 중1 때 겪은 집은 반이 갈린 뒤에 만난다.
+    text: (s) =>
+      (leftLast(s) ? '“{나}, 걔 우리 학교야.”' : '“{나}, 나 오늘 걔 봤어.”') +
+      ' {아이}이/가 가방을 멘 채로 말했다. ' +
+      leftGrade(s) +
+      ' 때 자기를 놀리는 단톡방을 만든 애 얘기다. 오늘 복도에서 마주쳤는데 그 애가 먼저 고개를 돌렸다고 한다. ' +
+      (leftLast(s) ? '반도 다르고 층도 달라서 여태 몰랐던 거다.' : '반이 갈린 뒤로는 얼굴 볼 일이 없어서 잊고 지냈단다.'),
     pick: [
       {
         say: '“너는 어떻게 하고 싶어?”라고 묻는다',
@@ -968,12 +1229,12 @@ affairStories.push(
         then: '그 애를 마주치면 예전처럼 배가 아플 줄 알았는데 안 아팠단다. 그래도 내일부터는 그 애 반이 없는 쪽 계단으로 다니겠다고 한다. {친구}도 같이 돌아가 주기로 했다니 조금 안심이 된다.',
       },
       {
-        say: '담임 선생님께 초6 때 일을 알려 둔다',
+        say: '담임 선생님께 그때 일을 알려 둔다',
         mark: '정보',
         fx: '스트레스-4 정보+3 신뢰-5 체력-3',
         place: 'counsel',
         who: 'teacherMe',
-        then: '선생님은 내년에 반을 나눌 때 둘을 떼어 놓겠다고 하셨다. 그런데 {아이}은/는 여기 선생님들까지 다 알게 된 거냐며 싫어했다. 나는 그 생각을 못 했다. 그래도 이틀 뒤에는 진짜 다른 반 해 주는 거냐고 슬쩍 물었다.',
+        then: '선생님은 둘이 같은 조나 같은 동아리에 안 묶이게 살펴보겠다고 하셨다. 그런데 {아이}은/는 이제 선생님도 다 알게 된 거냐며 싫어했다. 나는 그 생각을 못 했다. 그래도 이틀 뒤에는 진짜 안 묶어 주시는 거냐고 슬쩍 물었다.',
       },
       {
         say: '더 묻지 않고 김치찌개를 끓인다',
@@ -982,7 +1243,7 @@ affairStories.push(
         place: 'dinner',
         who: 'me',
         face: 'home',
-        then: '고기를 평소의 두 배로 넣었다. {아이}이/가 두 그릇째 먹으면서 말했다. “걔 키 하나도 안 컸더라.” 그 말에 같이 웃었는데 그날 {아이}은/는 방문을 열어 놓고 잤다. 초6 가을에도 그랬던 게 생각나서 신경이 쓰였다.',
+        then: '고기를 평소의 두 배로 넣었다. {아이}이/가 두 그릇째 먹으면서 말했다. “걔 키 하나도 안 컸더라.” 그 말에 같이 웃었는데 그날 {아이}은/는 방문을 열어 놓고 잤다. 단톡방 일이 있을 때도 그랬던 게 생각나서 신경이 쓰였다.',
       },
     ],
   },
@@ -990,7 +1251,8 @@ affairStories.push(
     id: 'w-left-class',
     chain: true,
     week: 1,
-    if: (s) => month(s) !== 8 && leftSameTown(s),
+    // 초5나 중1 때 옆 동네 학교로 옮긴 집은 그 애와 같은 반이 될 수 없다.
+    if: (s) => s.seen['a-left-out'] != null && ![1, 2, 8].includes(month(s)) && leftSameTown(s) && !leftSame(s) && !(leftMoved(s) && (!leftLast(s) || s.seen['w-left-bad'] > 45)),
     topic: '친구',
     place: 'room',
     who: 'me',
@@ -998,7 +1260,12 @@ affairStories.push(
     tone: 'listen',
     alarm: 'talk',
     title: '그 애랑 같은 반이라는 말',
-    text: '{아이}이/가 사실은 걔랑 같은 반이라고 털어놨다. 초6 때 {아이}을/를 놀리던 단톡방을 만든 애 얘기다. 중학교에 들어가고 여태 말을 안 한 거다. 왜 이제 말하냐고 했더니 “말하면 {나}이/가 또 울 것 같은 얼굴 할까 봐”라고 했다. 이번 주부터는 모둠까지 같다.',
+    text: (s) =>
+      '{아이}이/가 사실은 걔랑 같은 반이라고 털어놨다. ' +
+      leftGrade(s) +
+      ' 때 {아이}을/를 놀리던 단톡방을 만든 애 얘기다. ' +
+      (leftLast(s) ? '중학교에 들어가고' : '새 학년이 되고') +
+      ' 여태 말을 안 한 거다. 왜 이제 말하냐고 했더니 “말하면 {나}이/가 또 울 것 같은 얼굴 할까 봐”라고 했다. 이번 주부터는 모둠까지 같다.',
     pick: [
       {
         say: '표정을 풀고 끝까지 듣는다',
@@ -1037,19 +1304,19 @@ afterBook['w-left-good'] = [
   { t: '“단톡방 캡처 아직 있어?” {아이}이/가 또 물었다. 있다고 했더니 알았다고만 했다. 지우고 싶어지면 말해 달라고 했다.', w: 4, place: 'room', who: 'me', face: 'quiet', run: 'rest', light: 'night' },
 ]
 afterBook['w-left-bad'] = [
-  { t: '{아이}이/가 그린 고양이 그림에 새 학교 애가 ‘잘 그린다’라고 써 줬다며 보여 줬다. 버스에서는 아직 모자를 눌러쓰고 다닌다.', w: 3, place: 'paper', who: 'child', face: 'home', run: 'rest', if: leftOnDays },
+  { t: '{아이}이/가 그린 고양이 그림에 새 학교 애가 ‘잘 그린다’라고 써 줬다며 보여 줬다. 버스에서는 아직 모자를 눌러쓰고 다닌다.', w: 3, place: 'paper', who: 'child', face: 'home', run: 'rest', if: leftThere },
   { t: '사서 선생님이 점심마다 {아이} 먹으라고 귤을 챙겨 주신다고 한다. 교실은 아직 불편한지 종이 치고 나서야 들어간다.', w: 3, place: 'library', who: 'child', face: 'quiet', run: 'rest', if: leftOnDays },
   { t: '{아이}이/가 상담실에서 하는 보드게임을 처음 이겼다고 자랑했다. 학교 얘기를 하면서 웃는 걸 오랜만에 봤다.', w: 3, place: 'counsel', who: 'child', face: 'home', run: 'rest', if: leftOnDays },
 ]
 afterBook['w-left-hall'] = [
-  { t: '{아이}이/가 이제 초6 때 자기를 놀리던 애 반 앞으로도 다닌다. 돌아가면 지각할 것 같아서란다. 마주쳐도 서로 그냥 지나간다.', w: 3, place: 'hallway', who: 'child', face: 'quiet', run: 'walk', if: leftOnDays },
-  { t: '초6 때 일을 말씀드린 뒤로 담임 선생님이 {아이}을/를 볼 때마다 괜찮냐고 물으신단다. “한 번만 물어보시면 되는데.” {아이}은/는 좀 귀찮은 눈치다.', w: 3, place: 'room', who: 'child', face: 'sulky', run: 'rest', if: leftOnDays },
-  { t: '“오늘 걔 또 봤어. 나 그냥 지나갔어.” 초6 때 {아이}을/를 놀리던 애 얘기다. 그러고는 김치찌개는 언제 또 하냐고 물었다.', w: 3, place: 'dinner', who: 'me', face: 'home', run: 'talk', if: leftOnDays },
+  { t: '{아이}이/가 이제 전에 단톡방에서 자기를 놀리던 애 반 앞으로도 다닌다. 돌아가면 지각할 것 같아서란다. 마주쳐도 서로 그냥 지나간다.', w: 3, place: 'hallway', who: 'child', face: 'quiet', run: 'walk', if: leftOnDays },
+  { t: '전에 단톡방에서 놀림받은 일을 말씀드린 뒤로 담임 선생님이 {아이}을/를 볼 때마다 괜찮냐고 물으신단다. “한 번만 물어보시면 되는데.” {아이}은/는 좀 귀찮은 눈치다.', w: 3, place: 'room', who: 'child', face: 'sulky', run: 'rest', if: leftOnDays },
+  { t: '“오늘 걔 또 봤어. 나 그냥 지나갔어.” 전에 단톡방에서 {아이}을/를 놀리던 애 얘기다. 그러고는 김치찌개는 언제 또 하냐고 물었다.', w: 3, place: 'dinner', who: 'me', face: 'home', run: 'talk', if: leftOnDays },
 ]
 afterBook['w-left-class'] = [
-  { t: '초6 때 놀리던 애랑 같이 하던 모둠 활동이 드디어 끝났다. {아이}은/는 집에 오자마자 교복을 입은 채로 저녁때까지 잤다. 두 주 동안 긴장을 많이 했을 거다.', w: 3, place: 'roomDay', who: 'child', face: 'sleepy', run: 'sleep', if: leftOnDays },
+  { t: '전에 {아이}을/를 놀리던 애랑 같이 하던 모둠 활동이 드디어 끝났다. {아이}은/는 집에 오자마자 교복을 입은 채로 저녁때까지 잤다. 두 주 동안 긴장을 많이 했을 거다.', w: 3, place: 'roomDay', who: 'child', face: 'sleepy', run: 'sleep', if: leftOnDays },
   { t: '새 모둠에서 만난 애가 급식을 같이 먹자고 했단다. 날마다는 아니어도 요즘은 같이 먹는 날이 더 많다.', w: 3, place: 'cafeteria', who: 'child', face: 'home', run: 'walk', if: leftOnDays },
-  { t: '초6 때 놀리던 애 집에 내가 전화한 뒤로 {아이}이/가 학교 얘기를 잘 안 한다. 또 전화할까 봐 그러는 것 같아서 이제 안 그러겠다고 약속했다.', w: 3, place: 'dinner', who: 'me', face: 'uneasy', run: 'talk' },
+  { t: '전에 {아이}을/를 놀리던 애 집에 내가 전화한 뒤로 {아이}이/가 학교 얘기를 잘 안 한다. 또 전화할까 봐 그러는 것 같아서 이제 안 그러겠다고 약속했다.', w: 3, place: 'dinner', who: 'me', face: 'uneasy', run: 'talk' },
 ]
 afterBook['w-left-away'] = [
   { t: '새 학교 애들이 왜 전학 왔냐고는 안 묻고 예전 동네 얘기만 물어본다고 한다. {아이}은/는 떡볶이집 얘기만 실컷 해 주고 왔다.', w: 3, place: 'kitchen', who: 'me', face: 'quiet', run: 'talk', if: leftOnDays },

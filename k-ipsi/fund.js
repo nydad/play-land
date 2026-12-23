@@ -221,7 +221,9 @@ const fundWaits = (s) => !!s.fund?.closed && !s.fund.closed.seen && s.fund.book.
 const storiesFund = [
   {
     id: 'u-open',
-    at: '초6-4',
+    // u-raise 는 중1 5월부터 온다. 그 전에 어느 집이나 통장을 만든다.
+    from: '초5-9',
+    to: '중1-3',
     week: 2,
     if: (s) => !s.fund,
     must: true,

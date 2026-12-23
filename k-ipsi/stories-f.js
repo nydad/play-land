@@ -45,7 +45,9 @@ const storiesF = [
   {
     id: 'f-knee',
     arc: '할머니',
-    at: '초5-12',
+    from: '초5-7',
+    to: '초5-12',
+    odds: 0.45,
     if: (s) => !on(s, 'separate'),
     topic: '할머니',
     place: 'office',
@@ -111,7 +113,9 @@ const storiesF = [
   {
     id: 'f-snore',
     arc: '할머니',
-    at: '초5-2',
+    from: '초5-1',
+    to: '초6-7',
+    odds: 0.45,
     topic: '할머니',
     place: 'kitchen',
     who: 'grandma',
@@ -149,7 +153,10 @@ const storiesF = [
   {
     id: 'f-busy',
     arc: '할머니',
-    at: '중1-2',
+    from: '중1-4',
+    to: '중2-6',
+    months: [3, 4, 5, 6, 9, 10, 11, 12],
+    odds: 0.85,
     // 얼마 전에 할머니가 크게 넘어지신 집에 같은 전화가 또 오지 않는다.
     if: (s) => s.seen['h-big-care'] == null,
     topic: '할머니',
@@ -202,7 +209,9 @@ const storiesF = [
   {
     id: 'f-who-goes',
     arc: '할머니',
-    at: '중3-6',
+    from: '중3-4',
+    to: '중3-12',
+    odds: 0.5,
     topic: '할머니',
     place: 'chat',
     who: 'child',
@@ -252,7 +261,7 @@ const storiesF = [
     arc: '할머니',
     at: '고2-1',
     week: 3,
-    if: (s) => !atCamp(s),
+    if: (s) => !on(s, 'separate') && !atCamp(s),
     topic: '명절',
     place: 'living',
     who: 'meOnly',
@@ -475,7 +484,9 @@ const storiesF = [
   {
     id: 'f-elevator',
     arc: '이웃',
-    at: '초6-3',
+    from: '초5-8',
+    to: '초6-10',
+    odds: 0.5,
     if: (s) => s.area !== 5 && s.flags.moved == null,
     topic: '이웃',
     place: 'elevator',
@@ -564,7 +575,9 @@ const storiesF = [
   {
     id: 'f-paper',
     arc: '이웃',
-    at: '중1-11',
+    from: '중1-10',
+    to: '중1-12',
+    odds: 0.45,
     if: (s) => s.area !== 5 && s.flags.moved == null,
     topic: '이웃',
     place: 'shadows',
@@ -604,7 +617,9 @@ const storiesF = [
   {
     id: 'f-bowls',
     arc: '이웃',
-    at: '중2-6',
+    from: '중2-3',
+    to: '중2-12',
+    odds: 0.5,
     week: 1,
     if: (s) => s.area !== 5 && s.flags.moved == null,
     topic: '이웃',
@@ -653,7 +668,9 @@ const storiesF = [
   {
     id: 'f-trains',
     arc: '이웃',
-    at: '중3-8',
+    from: '중3-7',
+    to: '중3-2',
+    odds: 0.5,
     if: (s) => s.area !== 5 && s.flags.moved == null,
     topic: '이웃',
     place: 'shadows',
@@ -693,7 +710,9 @@ const storiesF = [
   {
     id: 'f-rumor',
     arc: '이웃',
-    at: '고1-12',
+    from: '고1-9',
+    to: '고1-12',
+    odds: 0.5,
     if: (s) => s.area !== 5 && s.flags.moved == null,
     topic: '이웃',
     place: 'chat',
@@ -818,7 +837,9 @@ const storiesF = [
   {
     id: 'f-fridge',
     arc: '친구',
-    at: '초5-6',
+    from: '초5-4',
+    to: '초5-12',
+    odds: 0.5,
     week: 0,
     topic: '친구',
     place: 'door',
@@ -860,7 +881,9 @@ const storiesF = [
   {
     id: 'f-leftover',
     arc: '친구',
-    at: '초6-11',
+    from: '초6-6',
+    to: '초6-12',
+    odds: 0.4,
     if: (s) => s.flags.moved == null,
     topic: '친구',
     place: 'kitchenNight',
@@ -910,7 +933,10 @@ const storiesF = [
   {
     id: 'f-radish',
     arc: '친구',
-    at: '중1-8',
+    from: '중1-8',
+    to: '중1-2',
+    months: [1, 2, 8],
+    odds: 0.5,
     if: (s) => s.flags.moved == null,
     topic: '친구',
     place: 'snack',
@@ -951,7 +977,9 @@ const storiesF = [
   {
     id: 'f-informant',
     arc: '친구',
-    at: '중2-8',
+    from: '중2-4',
+    to: '중2-12',
+    odds: 0.5,
     week: 2,
     if: (s) => s.flags.moved == null,
     topic: '친구',
@@ -988,7 +1016,9 @@ const storiesF = [
   {
     id: 'f-apprentice',
     arc: '친구',
-    at: '중3-12',
+    from: '중3-4',
+    to: '중3-12',
+    odds: 0.45,
     topic: '친구',
     place: 'kitchen',
     who: 'friend',
@@ -999,13 +1029,13 @@ const storiesF = [
     text: (s) =>
       '저녁때 {단짝}이/가 ' +
       (s.flags.moved == null ? '앞치마까지 챙겨 왔다.' : '버스를 갈아타고 앞치마까지 챙겨 왔다.') +
-      ' 5년째 얻어먹었으니 오늘은 제육볶음을 자기가 하겠다고, 앉아만 계시란다. {아이}은/는 혹시 모른다며 배달 앱을 켜 놨다. 부엌에서 벌써 “앗, 뜨거” 소리가 났다.',
+      ' 5년째 얻어먹었으니 오늘은 제육볶음을 자기가 하겠다고, 앉아만 계시란다. {아이}은/는 혹시 모른다며 컵라면을 꺼내 놨다. 부엌에서 벌써 “앗, 뜨거” 소리가 났다.',
     pick: [
       {
         say: '옆에 서서 양념 넣는 법을 알려 준다',
         mark: '정보',
         fx: '친구+5 스트레스-3 체력-4',
-        then: '간장은 얼마나 넣냐고 묻길래 그냥 한 번 휙 두르면 된다고 했다. 말해 놓고 보니 나도 몇 숟갈인지 모른다. 다 된 건 좀 짰는데도 {아이}은/는 배달 앱을 끄고 두 그릇을 먹었다.',
+        then: '간장은 얼마나 넣냐고 묻길래 그냥 한 번 휙 두르면 된다고 했다. 말해 놓고 보니 나도 몇 숟갈인지 모른다. 다 된 건 좀 짰는데도 {아이}은/는 컵라면을 도로 넣고 두 그릇을 먹었다.',
         face: 'cheer',
       },
       {
@@ -1204,7 +1234,10 @@ const storiesF = [
   // ── 나와 {짝}의 직장과 돈
   {
     id: 'f-bottle',
-    at: '초5-7', week: 0,
+    from: '초5-4',
+    to: '초6-10',
+    months: [3, 4, 5, 6, 9, 10, 11],
+    week: 0,
     topic: '집',
     place: 'kitchen',
     who: 'family',
@@ -1242,7 +1275,8 @@ const storiesF = [
   },
   {
     id: 'f-no4',
-    at: '초5-10',
+    from: '초5-5',
+    to: '초6-11',
     week: 0,
     topic: '직장',
     place: 'snack',
@@ -1282,8 +1316,12 @@ const storiesF = [
   },
   {
     id: 'f-leader',
+    if: (s) => !on(s, 'separate'),
     arc: '직장',
-    at: '초6-8',
+    // 여덟 달 뒤 이야기(f-junior)가 ‘작년에’라고 말한다. 해가 바뀐 뒤에 오도록 5월부터 12월까지만 온다.
+    from: '초6-5',
+    to: '초6-12',
+    odds: 0.85,
     topic: '직장',
     place: 'office',
     who: 'boss',
@@ -1429,7 +1467,9 @@ const storiesF = [
   {
     id: 'f-offer',
     arc: '직장',
-    at: '중1-9',
+    from: '중1-6',
+    to: '중2-3',
+    odds: 0.35,
     if: (s) => !on(s, 'separate'),
     topic: '부부',
     place: 'kitchenNight',
@@ -1474,7 +1514,9 @@ const storiesF = [
   {
     id: 'f-three',
     arc: '직장',
-    at: '중1-1',
+    from: '중1-12',
+    to: '중1-1',
+    odds: 0.35,
     week: 0,
     if: (s) => !on(s, 'separate'),
     topic: '돈',
@@ -1521,7 +1563,7 @@ const storiesF = [
     from: '중1-3',
     to: '고2-4',
     months: [3, 4],
-    weight: 2,
+    odds: 0.55,
     if: (s) => !on(s, 'separate') && s.area !== 5,
     topic: '부부',
     place: 'moments4:9',
@@ -1559,7 +1601,8 @@ const storiesF = [
   },
   {
     id: 'f-anniversary',
-    at: '중3-4',
+    from: '중2-9',
+    to: '고1-11',
     if: (s) => !on(s, 'separate'),
     topic: '부부',
     place: 'living',
@@ -1643,6 +1686,7 @@ const storiesF = [
     id: 'f-threepm',
     arc: '직장',
     at: '고1-8',
+    odds: 0.7,
     if: (s) => !on(s, 'separate'),
     topic: '직장',
     place: 'kitchen',
@@ -1829,8 +1873,9 @@ const storiesF = [
   },
   {
     id: 'f-autopay',
-    at: '고2-11',
-    must: true,
+    from: '중1-3',
+    to: '고2-12',
+    odds: 0.8,
     if: (s) => !on(s, 'separate'),
     topic: '돈',
     place: 'kitchenNight',
@@ -2422,7 +2467,10 @@ const storiesF = [
   {
     id: 'f-cards',
     arc: '꿈',
-    at: ['초5-6', '초5-9', '초5-11'],
+    // 고3 때 할머니가 “5학년 때 만든 명함”을 꺼내 보이신다(f-graduate).
+    from: '초5-5',
+    to: '초5-2',
+    odds: 0.35,
     week: 1,
     topic: '꿈',
     place: 'living',
@@ -2463,7 +2511,7 @@ const storiesF = [
     id: 'f-radio',
     arc: '꿈',
     at: ['초6-6', '초6-9', '초6-10'],
-    if: (s) => mainTrack(s) === 0,
+    if: (s) => !on(s, 'separate') && mainTrack(s) === 0,
     topic: '꿈',
     place: 'wayHome',
     who: 'family',
@@ -2499,7 +2547,8 @@ const storiesF = [
   {
     id: 'f-mail',
     arc: '꿈',
-    at: '중1-7',
+    from: '중1-5',
+    to: '중1-12',
     if: (s) => s.seen['f-radio'],
     topic: '꿈',
     place: 'kitchenNight',
@@ -2593,7 +2642,9 @@ const storiesF = [
   {
     id: 'f-villain',
     arc: '꿈',
-    at: '고2-6',
+    // 중1 저녁에 한 말을 ‘사 년 전’이라고 한다. 고2 겨울로 넘기지 않는다.
+    from: '고2-4',
+    to: '고2-10',
     week: 0,
     if: (s) => s.seen['f-mail'],
     topic: '꿈',
@@ -2685,7 +2736,10 @@ const storiesF = [
   {
     id: 'f-freezer',
     arc: '꿈',
-    at: '중1-7',
+    // 방학하는 날 결과가 나온다.
+    from: '중1-6',
+    to: '중1-12',
+    months: [6, 7, 11, 12],
     if: (s) => s.seen['f-robot'],
     topic: '꿈',
     place: 'kitchen',
@@ -2725,7 +2779,8 @@ const storiesF = [
   {
     id: 'f-remote',
     arc: '꿈',
-    at: '중3-11',
+    from: '중3-4',
+    to: '중3-12',
     if: (s) => s.seen['f-freezer'],
     topic: '꿈',
     place: 'grandma',
@@ -2768,7 +2823,8 @@ const storiesF = [
   {
     id: 'f-reverse',
     arc: '꿈',
-    at: '고2-6',
+    from: '고2-5',
+    to: '고2-11',
     if: (s) => s.seen['f-remote'],
     topic: '꿈',
     place: 'tripBus',
@@ -2849,7 +2905,8 @@ const storiesF = [
   {
     id: 'f-therapist',
     arc: '꿈',
-    at: '중1-7',
+    from: '중1-5',
+    to: '중1-12',
     if: (s) => s.seen['f-clinic'] && !on(s, 'separate'),
     topic: '꿈',
     place: 'kitchenNight',
@@ -2891,7 +2948,8 @@ const storiesF = [
   {
     id: 'f-latecomer',
     arc: '꿈',
-    at: '중3-11',
+    from: '중3-4',
+    to: '중3-12',
     if: (s) => s.seen['f-therapist'],
     topic: '꿈',
     place: 'living',
@@ -2943,7 +3001,8 @@ const storiesF = [
   {
     id: 'f-dizzy',
     arc: '꿈',
-    at: '고2-6',
+    from: '고2-4',
+    to: '고2-12',
     if: (s) => s.seen['f-latecomer'],
     topic: '꿈',
     place: 'kitchenNight',
@@ -3025,7 +3084,8 @@ const storiesF = [
   {
     id: 'f-oldcomic',
     arc: '꿈',
-    at: '중1-7',
+    from: '중1-5',
+    to: '중1-12',
     if: (s) => s.seen['f-flipbook'],
     topic: '꿈',
     place: 'living',
@@ -3106,8 +3166,12 @@ const storiesF = [
   {
     id: 'f-samehand',
     arc: '꿈',
-    at: '고2-6',
-    if: (s) => s.seen['f-cover'],
+    from: '고2-4',
+    to: '고2-10',
+    // 책상 앞에 의대나 공대를 붙여 둔 집에서 갑자기 미대 상담을 가면 어긋난다.
+    if: (s) =>
+      s.seen['f-cover'] &&
+      (mainTrack(s) === 3 || (typeof goalOf === 'function' && [goalOf(s), nearGoal(s)].some((i) => colleges[i].field === 3))),
     topic: '꿈',
     place: 'academyDesk',
     tag: '입시 미술 학원',

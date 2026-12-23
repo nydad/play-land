@@ -490,6 +490,15 @@ button.icon {
   padding: 6px 9px;
   min-height: 36px;
 }
+/* 작은 버튼은 보이는 크기를 그대로 두고, 눌리는 자리만 위아래로 넓혀 40px을 넘긴다. 옆 버튼과 안 겹치게 옆으로는 안 넓힌다. */
+:where(nav button, button.text, .chips button, button.icon, .hubLink) {
+  position: relative;
+}
+:where(nav button, button.text, .chips button, button.icon, .hubLink)::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
 nav {
   gap: 6px;
 }

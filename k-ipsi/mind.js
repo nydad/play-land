@@ -182,6 +182,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
         늘림: way === 'study' ? wayWords.study : ['지금은 더 해도 될 것 같아서'],
         줄임: ['돈', '아끼기'].includes(mark) ? markWords.아끼기 : hot('현금') && !hot('피로') ? ['학원비가 부담돼서'] : hot('피로') || hot('스트레스') ? ['{아이}이/가 많이 지쳐서', '저녁이 너무 빡빡해서'] : ['저녁에 좀 쉬게 해 주려고'],
         약속: ['미리 정해 두면 편해서'],
+        알아보기: ['왜 그러는지부터 알고 싶어서', '까닭을 모르고 정할 수는 없어서', '무슨 일이 있었는지 들어 봐야 해서'],
         이어지는일: ['더 커지기 전에 막으려고', '그냥 두면 더 커질 것 같아서', '이 일부터 풀어야 해서'],
       }[cat]
     // 급한 일이 아니면 절반은 무엇을 하는지에 맞는 말로 한다. 수치만 보고 대면 일과 겉돌 때가 있다.
@@ -225,6 +226,8 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     add('방식', manner[way][p.mark] || 0)
     // 이어지는 큰일을 잦아들게 하는 쪽. 아주 급할 때일수록 크게 본다.
     if (p.heat) add('이어지는일', -p.heat * (0.12 + (s.affair?.heat ?? 40) / 420))
+    // 까닭을 모를 때는 알아보는 쪽에 마음이 간다. 한 걸음 물러나 듣는 부모일수록 그렇다.
+    if (p.clue) add('알아보기', { study: 2, balance: 4, like: 5, easy: 1.5, save: 2.5 }[way])
     if (p.like) add(p.like > 0 ? '좋아함' : '싫어함', p.like * w.좋아함)
     if (p.rule) add('약속', w.약속 * 0.4)
     // 저녁이 늘고 주는 것은 글로 적혀 있다.

@@ -570,8 +570,6 @@ function passWeek(s, luck) {
   }
   return { ...p, power, nights, grown }
 }
-// 예보가 자주 빗나가는 마음 셋. 집마다 이야기를 겪는 만큼 어긋나서, 지난 계절에 틀린 만큼을 적어 두고 고쳐 말한다.
-const missKeys = ['신뢰', '열정', '스트레스']
 // 입시 정보는 달마다 조금씩 잊는다. 모으는 사람이 있는 집에만 쌓인다.
 const infoDrift = (s, role, now) =>
   0.3 + towns[s.area][7] * 0.5 + (role === 'info' ? 2.6 * (1 - now / 105) : 0) - now * 0.014
@@ -599,18 +597,22 @@ function forecast(s, choice = {}, weeks = 12) {
   const now = Object.fromEntries(['피로', '스트레스', '신뢰', '열정', '부부', '체력'].map((k) => [k, s[k]]))
   const start = skills.map((k) => s[k])
   let peak = z.피로
+  z.root = { ...s.root }
+  if (s.affair) z.affair = { ...s.affair }
   for (let i = 0; i < weeks; i++) {
     z.turn = s.turn + Math.floor(i / 4)
+    // 몇째 주인지까지 넣어야 방학과 내리막이 제때 온다.
+    z.week = i % 4
     slideAhead(z)
     passWeek(z, false)
     peak = Math.max(peak, z.피로)
-    // 이 셈에는 이야기가 빠져 있다. 함께 겪으며 드는 정과 의욕을 석 달마다 보태지 않으면 늘 나빠진다고만 나온다.
-    // 66집을 끝까지 돌려 실제와 견준 석 달 평균이다.
-    if (i % 12 === 11 && !finished(s)) applyEffects(z, '신뢰+5 부부+1.5 의욕+3')
+    coolAhead(z)
+    if (z.week === 3) wearRoots(z)
+    // 한 주씩 셈하는 데에는 이야기가 빠져 있다. 석 달마다 그 평균 몫을 보탠다(outlook.js).
+    if (i % 12 === 11 && !finished(s)) tideAhead(z)
   }
   z.turn = s.turn
-  const hope = Object.fromEntries(missKeys.map((k) => [k, z[k] - s[k]]))
-  if (s.miss && !finished(s)) for (const k of missKeys) z[k] = limit(z[k] + s.miss[k])
+  z.week = 0
   const money = monthMoney(z, true),
     months = Math.round(weeks / 4)
   // 이번에 새로 넣어 보는 한정 카드의 값도 석 달 안에 나갈 돈이다.
@@ -636,18 +638,9 @@ function forecast(s, choice = {}, weeks = 12) {
         ? `수업이 너무 많아요. 한 달에 ${Math.round(money.tuition)}만 원을 내고 절반은 흘려들어요.`
         : '저녁마다 수업이에요. 아이와 멀어져요.',
     )
-  if (s.현금 < 0)
-    warns.push(
-      net < 0
-        ? '통장이 벌써 마이너스예요. 이대로면 마이너스가 더 커져요.'
-        : '통장이 마이너스예요. 이대로면 조금씩 메워져요.',
-    )
-  else if (s.현금 + net * months < 0)
-    warns.push(
-      months > 3
-        ? Math.max(1, Math.ceil(s.현금 / -net)) + '달이면 통장이 비어요.'
-        : '석 달 안에 통장이 마이너스가 돼요.',
-    )
+  // 통장이 마이너스거나 곧 그렇게 될 집에는 왜 모자라고 무엇을 바꾸면 되는지 말한다.
+  const red = s.현금 < 0 || s.현금 + net * months < 0 ? redWords(z, s.현금, net, money, bills / months, months) : ''
+  if (red) warns.push(red)
   if (z.피로 < 72 && leak && lessons <= ok + 1)
     warns.push(z.피로 >= 50 ? '너무 지쳐서 배워도 절반은 흘려들어요.' : '아이 마음이 딴 데 가 있어서 배워도 절반은 흘려들어요.')
   else if (z.피로 >= 62 && z.피로 < 72) warns.push('아이가 많이 지쳐요. 시험 기간이 겹치면 탈이 나요.')
@@ -687,12 +680,14 @@ function forecast(s, choice = {}, weeks = 12) {
     growth,
     total: round(sum(growth.slice(0, 5))),
     after: Object.fromEntries(Object.keys(now).map((k) => [k, Math.round(z[k])])),
+    // 이야기에 따라 어긋날 수 있는 폭과 화면에 적을 말
+    about: Object.fromEntries(Object.keys(now).map((k) => [k, aheadWords(k, now[k], z[k], weeks)])),
     change: Object.fromEntries(Object.keys(now).map((k) => [k, Math.round(z[k] - now[k])])),
     peak: Math.round(peak),
-    hope,
     info: Math.round(infoIn(s, z.role, months) - s.정보),
     load: limit(Math.round(((z.피로 - 25) / 55) * 100)),
     warns: warns.slice(0, 2),
+    red,
   }
 }
 // 해마다 그달이면 어김없이 나가는 돈. 이 게임의 설날은 1월 넷째 주, 추석은 9월 넷째 주다(2028년 설날이 1월 27일이다).
@@ -705,6 +700,8 @@ const yearlyBills = {
   11: ['김장과 겨울옷', 28],
   12: ['자동차 보험', 55],
 }
+// 그 돈을 열두 달로 나눈 몫
+const yearlyShare = sum(Object.values(yearlyBills).map(([, n]) => n)) / 12
 // 통장이 두둑하면 씀씀이도 커진다. 3천만 원이 넘는 돈의 2.5퍼센트가 다달이 생활비로 새고, 아끼는 철에는 덜 샌다. 대학 통장에 넣은 돈은 새지 않는다.
 const looseSpending = (s) => Math.round(Math.max(0, s.현금 - 3000) * (s.dir === 'save' ? 0.01 : 0.025))
 // 지금 시간표와 역할로 한 달을 보낼 때 드나드는 돈
@@ -742,7 +739,7 @@ function monthMoney(s, plain = false) {
     [
       [14, 38, 56, 48],
       [22, 44, 58, 50],
-      [2, 12, 20, 20],
+      [2, 8, 10, 12],
     ][s.family.diff][st] +
     (on(s, 'phone') ? 3 : 0) +
     (on(s, 'cat') ? 6 : 0) +
@@ -1006,6 +1003,8 @@ function feedOf(act) {
         {
           // 짝이 나가 있는 동안
           apart: says(r, /\{(짝|다른부모)\}|셋이|셋 다|세 식구/, 'separate'),
+          // 각방을 쓰는 동안
+          bed: mate.test(r.t) && says(r, /안방|불을 끄고 누|과\/와 누워/, 'rooms'),
           // 짝이 회사를 그만둔 동안
           home: mate.test(r.t) && says(r, /회사|출근|퇴근|야근|회식|출장/, 'jobless'),
           // 그림이나 악기를 배우는 저녁
@@ -1045,7 +1044,8 @@ function feedLine(s, act, extra = {}) {
     home = on(s, 'jobless'),
     strong = extra.sub == null || s[skills[extra.sub]] - normOf(s) > 2,
     cold = s.부부 < 40 && !!s.slides?.couple,
-    far = s.신뢰 < 36 && !!s.slides?.bond
+    far = s.신뢰 < 36 && !!s.slides?.bond,
+    mutes = affairMutes(s)
   let best = null
   for (const [r, i, odd] of feedOf(act)) {
     if ((r.st && !r.st.includes(st)) || (r.months && !r.months.includes(m))) continue
@@ -1055,9 +1055,10 @@ function feedLine(s, act, extra = {}) {
       (r.lv != null && r.lv !== extra.lv)
     )
       continue
-    if ((apart && odd.apart) || (home && odd.home) || (extra.sub === 5 && odd.paper)) continue
+    if ((apart && odd.apart) || (odd.bed && on(s, 'rooms')) || (home && odd.home) || (extra.sub === 5 && odd.paper)) continue
     if ((s.area === 5 && odd.flat) || (odd.brag && !strong)) continue
     if ((cold && odd.pair) || (far && odd.close)) continue
+    if (mutes.length && mutes.some((m) => m.test(String(r.t)))) continue
     if ((s.hush > 0 || affairHeavy(s)) && sunny(r)) continue
     if (!extra.again && staleStuff(s, odd.stuff)) continue
     if (extra.out != null && r.out != null && r.out !== extra.out) continue
@@ -1348,14 +1349,17 @@ function cutLessons(s) {
 }
 // 내가 ‘돈을 더 번다’를 골라 번 돈. 짝이 번 돈과 둘이 나간 주말 일은 넣지 않는다.
 const earnedByMe = (s) => s.costs.내야근 ?? 45 * s.history.filter((h) => h.role === 'work').length
+// 사이에 남은 일은 몇 해를 가고, 몸과 마음에 남은 일은 반년쯤 간다.
+function wearRoots(s) {
+  for (const k of Object.keys((s.root ||= {}))) s.root[k] *= k === '신뢰' || k === '부부' ? 0.985 : 0.74
+}
 function closeMonth(s) {
   const money = monthMoney(s),
     start = s.monthStart ?? s.현금
   s.meter = null
   ;(s.tended ||= { near: START, work: START, info: START, us: START })[s.role] = s.turn
   if (s.spell && soothing(s)) s.spell.care++
-  // 사이에 남은 일은 몇 해를 가고, 몸과 마음에 남은 일은 반년쯤 간다.
-  for (const k of Object.keys((s.root ||= {}))) s.root[k] *= k === '신뢰' || k === '부부' ? 0.985 : 0.74
+  wearRoots(s)
   adjust(s, '현금', money.net)
   s.debt = Math.max(0, s.debt - money.repay)
   s.costs.학비 += money.tuition + money.repeat
@@ -1562,13 +1566,16 @@ function planBoard(s, dir = s.dir) {
     if (list[i].startsWith('online')) list[i] = 'study:' + splitSlot(list[i])[1]
   return arrangeWeek(list)
 }
-// 돈이 모자라면 학원부터 인강으로 바꾼다. 빠듯한 집은 조금만 모자라도 바꾼다. 안 그러면 몇 해를 내리 마이너스 통장으로 산다.
+// 돈이 모자라면 학원부터 인강으로 바꾼다. 빠듯한 집은 반년 뒤에 300만 원이 남게 잡고, 명절과 보험료처럼 해마다 나가는 돈도 달마다 나눠서 셈한다.
+// 그 돈을 빼먹으면 추천한 시간표대로만 보내도 여덟 해의 절반을 마이너스 통장으로 산다.
 function cheaper(s, plan) {
   const list = [...plan],
-    floor = s.family.diff === 2 ? 120 : -150
+    tight = s.family.diff === 2,
+    floor = tight ? 300 : -150,
+    bills = tight ? yearlyShare : 0
   while (
     list.some((k) => acts[splitSlot(k)[0]].paid) &&
-    s.현금 + 6 * monthMoney({ ...s, board: list }, true).net < floor
+    s.현금 + 6 * (monthMoney({ ...s, board: list }, true).net - bills) < floor
   ) {
     const i = list.findLastIndex((k) => acts[splitSlot(k)[0]].paid)
     list[i] = 'online:' + splitSlot(list[i])[1]
@@ -1774,20 +1781,10 @@ function seasonHeart(s, { dir = s.dir, board, once = '' } = {}) {
     .join(' ')
   return { heard, full, fx }
 }
-// 이 계절이 끝날 때 마음이 얼마나 움직여 있을 거라고 말했는지 적어 두고, 다음 계절에 견준다.
-function hopeOf(s, fx = '') {
-  const mind = { ...s, flags: { ...s.flags } }
-  applyEffects(mind, fx)
-  const { hope } = forecast(s, { board: s.board, ...Object.fromEntries(missKeys.map((k) => [k, mind[k]])) })
-  return hope
-}
-// 계절이 바뀌는 달을 열 때 부른다. 그래야 새 예보가 막 끝난 계절의 어긋남까지 안다.
-function noteMiss(s) {
-  if (!s.since?.hope) return
-  s.miss ||= Object.fromEntries(missKeys.map((k) => [k, 0]))
-  for (const k of missKeys) s.miss[k] = round((s.miss[k] + s[k] - s.since[k] - s.since.hope[k]) / 2)
-  s.since.hope = null
-}
+// 지난 계절에 어림이 틀린 만큼을 적어 뒀다가 다음 계절에 고쳐 말하던 자리. 견줘 보니 틀리는 것은 그때 만난 이야기 탓이고 집마다 버릇이 있는 것이 아니어서,
+// 고쳐 말하면 오히려 더 틀렸다. calendar.js 가 아직 부르는 이름이라 빈 채로 남겨 둔다.
+const noteMiss = () => {},
+  hopeOf = () => null
 // 석 달에 한 과목이 몇 점씩 느나
 const paceOf = (f) => mean(f.growth.slice(0, 5))
 function setSeason(s, choice = {}) {
@@ -1816,10 +1813,8 @@ function setSeason(s, choice = {}) {
     spent = card ? settleOnce(s, only?.key) : null
   s.pace = paceOf(forecast(s))
   const moved = joinedMoves(spent?.moved || [], applyEffects(s, fx)),
-    hope = hopeOf(s),
     mine = swapsOf(s, plan, choice.mine)
-  for (const k of missKeys) hope[k] += s[k] - before[k]
-  s.since = { ...before, turn: s.turn, hope, ...(mine.length ? { mine } : {}) }
+  s.since = { ...before, turn: s.turn, ...(mine.length ? { mine } : {}) }
   s.unheard = heard ? 0 : s.unheard + 1
   s.heardRow = heard ? (s.heardRow || 0) + 1 : 0
   if (heard) s.pledges++

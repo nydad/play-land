@@ -11,6 +11,9 @@ const crises = (() => {
   // 수능이 끝나면 숙제 얘기가, 기숙 학원에 간 해에는 집 얘기가 맞지 않는다.
   const studying = (s) => !s.sat
   const together = (s) => !(year(s) === 10 && s.repeatMode === 3)
+  // 몸살이 잦은 집도 있고 목소리가 커지는 집도 있다. 어느 고비가 잘 오는 집인지는 처음부터 갈린다.
+  // 그래도 아주 오래 무리한 집에는 온다. 비워 둔 자리에는 드물던 고비가 온다.
+  const prone = (s, id, n) => roll(s, 'prone/' + id, 0) < n
   // 초등학생은 휴대폰이 없을 수도 있다.
   const texting = (s) => year(s) >= 4 || on(s, 'phone')
   const evenings = (s) => ['', '한', '두', '세', '네', '다섯', '여섯', '일곱'][lessonsOf(s)]
@@ -30,6 +33,44 @@ const crises = (() => {
   const strikes = (s, id, perWeek) => {
     const had = heavyOnes.filter((k) => s.seen[k] != null).length
     return roll(s, 'strike/' + id + '/' + s.week) < perWeek / (1 + had)
+  }
+  // ── 부부의 바닥 ──
+  // 크게 싸우고도 부부 사이가 바닥에 오래 있는 집에는 갈림길이 하나 온다. 무엇이 오는지는 집의 형편과 시드가 정한다.
+  // 붙잡으면 조금 나아지고, 버티면(drift…) 그대로 살고, 놓아 버리면(letgo) 몇 달 뒤에 짝이 집을 나간다. 버티기만 두 번 한 집도 그렇다.
+  // 별거는 시간이 지나면 오는 벌이 아니다. 여기서 고른 일로만 온다. 그 전에 둘을 챙기기 시작하면 안 온다.
+  const forks = ['h-rooms', 'h-counsel', 'h-funeral', 'h-post']
+  const forkFits = {
+    // 셋이 같이 자는 초등학생 집과, 방을 줄여 거실에서 자는 집에는 각방이 안 맞는다.
+    'h-rooms': (s) => s.turn >= 48 && !s.flags.small && !on(s, 'rooms'),
+    'h-counsel': () => true,
+    'h-funeral': () => true,
+    // 석 달을 나가 있으므로 고3 봄이 지나면 보내지 않는다.
+    'h-post': (s) => employed(s) && s.turn >= 48 && s.turn <= 106,
+  }
+  const lastFork = (s) => Math.max(-99, ...forks.map((id) => s.seen[id] ?? -99))
+  const drifts = (s) => Object.keys(s.flags).filter((k) => k.startsWith('drift')).length
+  const bottomWeeks = (s) => (typeof coldWeeks === 'function' ? coldWeeks(s) : 0)
+  // 지금 둘을 챙기고 있는 집인가. 챙기는 동안에는 갈림길도 별거도 오지 않는다.
+  const tending = (s) => typeof slideHeld === 'function' && slideHeld(s, 'couple')
+  // 싸우다 가방까지 꺼낸 날부터 거실에서 자는 집
+  const toSofa = (s) => !again(s, 'h-fight') && forkFits['h-rooms'](s) && !again(s, 'h-rooms')
+  function forkNow(s) {
+    if (!again(s, 'h-fight') || on(s, 'separate') || !together(s) || s.affair?.id === 'debt') return ''
+    if (on(s, 'bag') && s.count['h-fight'] === 1 && !again(s, 'h-rooms') && forkFits['h-rooms'](s) && s.부부 <= 42) return 'h-rooms'
+    // 싸운 뒤 얼마 만에 오는지도 집마다 다르다. 넉 달에서 열 달.
+    const wait = 4 + Math.floor(roll(s, 'fork/wait', 0) * 7)
+    if (s.부부 > 28 || tending(s) || bottomWeeks(s) < 24 || s.turn - s.seen['h-fight'] < wait || s.turn - lastFork(s) < 24 + wait) return ''
+    // 셋에 두 집은 두 번까지, 나머지는 한 번만 겪는다.
+    if (forks.filter((id) => again(s, id)).length >= (roll(s, 'fork/twice', 0) < 0.66 ? 2 : 1)) return ''
+    const open = forks.filter((id) => !again(s, id) && forkFits[id](s))
+    return open.length ? open.reduce((a, b) => (roll(s, 'fork/' + b, 0) > roll(s, 'fork/' + a, 0) ? b : a)) : ''
+  }
+  // 두 달 전 일이 아직 안 풀린 채로 나가는 것이라, 나가기 전에 무슨 일이 있었는지 한 문장으로 짚어 준다.
+  const whyLeft = (s) => {
+    const last = forks.filter((id) => again(s, id)).sort((a, b) => s.seen[b] - s.seen[a])[0]
+    if (on(s, 'letgo') && last === 'h-rooms') return '따로 자는 게 편하다고 내가 말한 뒤로 둘이 거의 말을 안 했다. '
+    if (on(s, 'letgo') && last === 'h-counsel') return '상담을 받아 보자던 {짝} 카톡에 내가 답을 안 한 뒤로 둘이 거의 말을 안 했다. '
+    return '사이가 이렇게 나쁜 걸 알면서 둘 다 먼저 풀지 않고 몇 달을 보냈다. '
   }
   // 통장이 두둑한 집에 두 해에 한 번쯤 오는 큰돈. 값에 견주어 통장이 넉넉할 때만, 앞의 것과 한 해 반을 띄워 온다.
   const bigBills = ['leak', 'car', 'care', 'deposit', 'bonus', 'loan', 'teeth', 'summer'].map((k) => 'h-big-' + k)
@@ -114,12 +155,16 @@ const crises = (() => {
     id: 'h-nap',
     crisis: (s) =>
       again(s, 'h-nosebleed') &&
-      (again(s, 'h-early') ? s.streak.tired >= 2 : s.streak.tired === 2) && ![1, 8].includes(month({ turn: s.turn + (s.week > 2 ? 1 : 0) })) &&
+      s.streak.tired >= 2 &&
+      // 보건실에서 전화가 오는 때(h-early)가 되기 전에 온다.
+      (again(s, 'h-early') || s.streak.tired < 5) && ![1, 8].includes(month({ turn: s.turn + (s.week > 2 ? 1 : 0) })) &&
       has(s, 'academy') &&
       lessonsOf(s) >= 2 &&
       year(s) < 10 &&
       studying(s),
     gap: 120,
+    // 코피가 난 지 석 달이면 온다. 다른 고비처럼 반년을 기다리면 그새 피로가 풀려서 한 번도 안 왔다.
+    soon: 3,
     level: 2,
     topic: '학교',
     place: 'living',
@@ -546,7 +591,7 @@ const crises = (() => {
   },
   {
     id: 'h-buddy',
-    crisis: (s) => s.친구 <= 41 && has(s, 'academy') && lessonsOf(s) >= 3 && year(s) < 10 && studying(s),
+    crisis: (s) => s.친구 <= 46 && has(s, 'academy') && lessonsOf(s) >= 3 && year(s) < 10 && studying(s),
     gap: 36,
     level: 2,
     topic: '친구',
@@ -854,7 +899,7 @@ const crises = (() => {
   {
     id: 'h-birthday',
     // 생일 이야기는 한 해에 하나다. 이달에 c-daypass 를 겪는 집은 생일을 벌써 챙겼다.
-    crisis: (s) => month(s) === 10 && s.seen['c-daypass'] !== s.turn && !s.queue.some((q) => q.id === 'c-daypass') && s.신뢰 <= 50 && (s.role === 'work' || s.체력 <= 55) && year(s) < 10,
+    crisis: (s) => month(s) === 10 && s.seen['c-daypass'] !== s.turn && !s.queue.some((q) => q.id === 'c-daypass') && s.신뢰 <= 56 && (s.role === 'work' || s.체력 <= 60) && year(s) < 10,
     gap: 120,
     level: 2,
     topic: '가족',
@@ -1066,7 +1111,7 @@ const crises = (() => {
   },
   {
     id: 'h-yell',
-    crisis: (s) => s.예민 >= 35 && studying(s) && together(s),
+    crisis: (s) => s.예민 >= (prone(s, 'h-yell', 0.6) ? 35 : 58) && studying(s) && together(s),
     gap: 26,
     level: 2,
     topic: '가족',
@@ -1299,7 +1344,7 @@ const crises = (() => {
   // ── 내 몸, 짝의 몸 ──
   {
     id: 'h-flu',
-    crisis: (s) => (s.streak.worn >= 1 || s.체력 <= 54) && together(s) && s.turn !== 119,
+    crisis: (s) => (prone(s, 'h-flu', 0.5) ? s.streak.worn >= 1 || s.체력 <= 54 : s.streak.worn >= 26 || s.체력 <= 34) && together(s) && s.turn !== 119,
     gap: 32,
     level: 2,
     topic: '몸',
@@ -1649,8 +1694,11 @@ const crises = (() => {
           fx: '부부-12 스트레스+9 신뢰-4',
           place: 'kitchenNight',
           who: 'couple',
-          then: '하지 말아야 할 말을 둘 다 해 버렸다. {짝}이/가 안방으로 들어가더니 여행 가방을 꺼냈다. 잡아야 하는데 자존심 때문에 보고만 있었다.',
-          next: 'h-separate:0',
+          flag: 'bag@6',
+          then: (s) =>
+            toSofa(s)
+              ? '하지 말아야 할 말을 둘 다 해 버렸다. {짝}이/가 안방에서 여행 가방을 꺼내는데 자존심 때문에 안 잡았다. 집을 나가지는 않았지만 그날부터 {짝}은/는 거실 소파에서 잔다.'
+              : '하지 말아야 할 말을 둘 다 해 버렸다. {짝}이/가 여행 가방에 옷을 넣기 시작했다. 자존심 때문에 보고만 있었는데 {아이}이/가 나와서 가방을 붙잡았다. 그날은 {짝}도 그만뒀다.',
         },
       },
       {
@@ -1667,16 +1715,310 @@ const crises = (() => {
       },
     ],
   },
+  // 큰 싸움 뒤 바닥에 오래 있는 집의 갈림길 넷(h-rooms h-counsel h-funeral h-post). 한 집에 하나나 둘, 두 해 넘게 띄워 온다.
+  {
+    id: 'h-rooms',
+    crisis: (s) => forkNow(s) === 'h-rooms',
+    gap: 120,
+    soon: 1,
+    level: 2,
+    topic: '부부',
+    place: 'living',
+    who: 'family',
+    face: 'uneasy',
+    tone: 'awkward',
+    light: 'night',
+    alarm: 'talk',
+    title: '{짝}이/가 거실에서 잔다',
+    text: '크게 싸운 게 아직 안 풀렸다. {짝}은/는 허리가 아프다면서 거실 소파에서 자는데 벌써 한 달째다. 오늘은 거기서 덮을 이불까지 새로 사 왔다. {아이}이/가 그걸 보고 나한테 물었다. “{다른부모} 이제 계속 여기서 자?”',
+    pick: [
+      {
+        say: '“오늘은 들어와서 자. 얘기 좀 하자.”',
+        mark: '나서기',
+        fx: '부부+10 짜증+5 체력-4',
+        then: '{짝}이/가 베개를 들고 들어왔다. 막상 누우니 무슨 말부터 해야 할지 몰라서 둘 다 천장만 봤다. {짝}이/가 먼저 저번에 싸울 때 내가 한 말이 서운했다고 했다. 두 시까지 얘기했다. 다 풀리지는 않았지만 그날부터 다시 안방에서 잔다.',
+        who: 'couple',
+        tone: 'listen',
+      },
+      {
+        say: '그냥 각방을 쓰기로 한다',
+        mark: '기다리기',
+        // 부부 사이가 내려가는 것이 화면에 보이게 셋만 적는다.
+        fx: '체력+5 부부-4 스트레스+6',
+        flag: 'rooms driftRooms',
+        then: '침대를 혼자 쓰니 잠은 편하게 잔다. 싸울 일도 줄었다. 밥은 셋이 같이 먹으니 남들이 보면 멀쩡한 집이다. 그런데 {아이}은/는 밤에 물을 마시러 나올 때마다 거실에서 자는 {짝}이/가 깰까 봐 까치발로 다닌다.',
+        who: 'child',
+        face: 'quiet',
+        tone: 'tired',
+      },
+      {
+        say: '“잘됐네. 나도 그게 편해.”',
+        mark: '밀기',
+        fx: '짜증-9 부부-6 스트레스+6 신뢰-3',
+        flag: 'rooms letgo@10',
+        tip: '이대로 두면 몇 달 안에 {짝}이/가 집을 나갈 수 있어요. ‘우리 둘을 챙긴다’를 고르는 동안에는 안 나가요.',
+        then: '{짝}은/는 알았다고만 했다. 다음 날 보니 옷장에 있던 {짝} 옷이 거실에 나와 있었다. 주말에는 {짝}이/가 {시댁}에 전화해서 당분간 가 있어도 되냐고 묻는 소리가 들렸다. 듣고도 못 들은 척했다.',
+        who: 'partnerOnly',
+        face: 'quiet',
+        tone: 'upset',
+      },
+    ],
+  },
+  {
+    id: 'h-counsel',
+    crisis: (s) => forkNow(s) === 'h-counsel',
+    gap: 120,
+    soon: 1,
+    level: 2,
+    topic: '부부',
+    place: 'chat',
+    who: 'couple',
+    tone: 'awkward',
+    alarm: 'chat',
+    form: 'chat',
+    title: '밤에 온 {짝}의 긴 카톡',
+    lines: [
+      ['{짝}', '자? 얼굴 보고는 말이 안 나와서 여기다 써'],
+      ['{짝}', '우리 이렇게 사는 거 {아이}한테도 안 좋은 것 같아'],
+      ['{짝}', '부부 상담 한번 받아 보면 어때? 한 번에 11만 원이래'],
+      ['{짝}', '싫으면 싫다고 해도 돼'],
+    ],
+    text: '크게 싸운 뒤로 몇 달째 둘 다 꼭 필요한 말만 하고 산다. 밤 열두 시에 거실에 있는 {짝}한테서 카톡이 왔다. 내가 읽은 걸 {짝}도 알 것이다.',
+    pick: [
+      {
+        say: '저녁 시간을 빼서 같이 상담을 받으러 간다',
+        mark: '돈',
+        fx: '부부+13 현금-44 체력-5',
+        then: '네 번을 갔다. 첫날은 둘 다 선생님만 보고 말했다. 둘째 날 {짝}이/가 집에 들어오기 싫어서 차에 앉아 있던 날이 많았다고 했다. 전혀 몰랐던 얘기라 화도 못 냈다. 확 좋아진 건 아닌데 집에 와서도 말은 하게 됐다.',
+        place: 'counsel',
+        tag: '부부 상담실',
+        tone: 'listen',
+      },
+      {
+        say: '“상담은 좀 그래. 내일 둘이 얘기하자.”',
+        mark: '기다리기',
+        fx: '부부+2 짜증+3 스트레스+3',
+        then: '다음 날 저녁에 식탁에 마주 앉았는데 {아이} 얘기만 하다가 끝났다. 그 뒤로 {짝}은/는 상담 얘기를 다시 안 꺼낸다. 돈은 안 들었지만 달라진 것도 없다. 카톡을 받았을 때 그냥 가 볼걸 그랬다.',
+        place: 'kitchenNight',
+        tone: 'awkward',
+      },
+      {
+        say: '읽고도 답을 안 한다',
+        mark: '밀기',
+        fx: '짜증-5 부부-8 스트레스+3',
+        flag: 'letgo@10',
+        tip: '이대로 두면 몇 달 안에 {짝}이/가 집을 나갈 수 있어요. ‘우리 둘을 챙긴다’를 고르는 동안에는 안 나가요.',
+        then: '아침에 {짝}이/가 카톡 봤냐고 물어서 바빠서 못 봤다고 했다. 읽은 표시가 떠 있으니 거짓말인 걸 {짝}도 안다. “알았어. 그럼 나도 따로 생각해 볼게.” 무슨 생각을 하겠다는 건지 겁이 났는데 못 물어봤다.',
+        place: 'door',
+        who: 'partnerOnly',
+        tone: 'upset',
+      },
+    ],
+  },
+  {
+    id: 'h-funeral',
+    crisis: (s) => forkNow(s) === 'h-funeral',
+    gap: 120,
+    soon: 1,
+    level: 2,
+    topic: '부부',
+    place: 'living',
+    who: 'couple',
+    tone: 'tired',
+    light: 'night',
+    alarm: 'phone',
+    title: '{짝} 큰아버지가 돌아가셨다',
+    text: '새벽에 {시댁}에서 {짝} 큰아버지가 돌아가셨다고 전화가 왔다. {짝}이/가 어릴 때 방학마다 가서 지냈던 분이다. 우리는 며칠째 말을 안 하던 중이었다. {짝}이/가 검은 옷을 찾으면서 말했다. “당신은 바쁘면 안 와도 돼.”',
+    pick: [
+      {
+        say: '휴가를 내고 사흘 내내 같이 있는다',
+        mark: '함께',
+        fx: '부부+11 체력-12 현금-40',
+        then: '사흘 동안 손님들 상을 차리고 신발을 정리했다. 싸운 얘기는 꺼낼 틈도 없었다. 마지막 날 새벽에 {짝}이/가 장례식장 계단에서 울고 있길래 옆에 앉아 있었다. 집에 오는 차에서 {짝}이/가 와 줘서 고맙다고 했다. 몇 달 만에 듣는 말이었다.',
+        place: 'carBack',
+        tone: 'listen',
+      },
+      {
+        say: '{아이}을/를 데리고 첫날만 다녀온다',
+        mark: '기다리기',
+        fx: '부부+3 체력-5 현금-20',
+        then: '절하고 밥만 먹고 일어났다. 나는 회사 때문에 먼저 간다고 하니 {시댁} 어른들은 어서 가라고 하셨다. {짝}은/는 사흘 뒤에 얼굴이 반쪽이 돼서 들어왔다. 고생했다고 했더니 “응” 하고 바로 누웠다.',
+        place: 'door',
+        who: 'partner',
+        face: 'quiet',
+        tone: 'tired',
+      },
+      {
+        say: '“그래. 나는 {아이} 챙기고 있을게.”',
+        mark: '맡기기',
+        fx: '체력+4 부부-10 짜증+3',
+        flag: 'driftFuneral',
+        then: '{짝} 혼자 가서 사흘을 있다 왔다. {시댁} 어른들이 나는 왜 안 왔냐고 다 물어봤다고 한다. {짝}이/가 뭐라고 대답했을지 짐작이 가서 더 안 물었다. 그 뒤로 {짝}은/는 {시댁}에 혼자 간다. 나한테는 간다는 말만 한다.',
+        place: 'door',
+        who: 'partnerOnly',
+        tone: 'upset',
+      },
+    ],
+  },
+  {
+    id: 'h-post',
+    // 나가 있는 석 달 동안은 separate 를 쓴다. 짝이 집에 있는 글이 다 비켜 가고, 지내는 곳도 별거와 같다. 돌아오는 날은 h-post-back 이다.
+    crisis: (s) => forkNow(s) === 'h-post',
+    gap: 120,
+    soon: 1,
+    level: 2,
+    topic: '부부',
+    place: 'dinner',
+    who: 'couple',
+    tone: 'awkward',
+    alarm: 'talk',
+    title: '석 달 파견을 가겠다는 {짝}',
+    text: '{짝} 회사에서 석 달 동안 다른 지역 지점에 나가 있을 사람을 찾는다고 한다. {시댁} 근처라 {짝}은/는 거기서 다니겠다고 벌써 말해 놨단다. 석 달이나 집을 비우는 일인데 나한테는 저녁을 먹다가 말했다. 크게 싸운 뒤로 집에 있기가 싫은 것 같다.',
+    pick: [
+      {
+        say: '“가지 마. 나는 당신이 집에 있으면 좋겠어.”',
+        mark: '나서기',
+        fx: '부부+10 짜증+5 체력-3',
+        then: '{짝}이/가 숟가락을 내려놓고 나를 봤다. “그런 말 오랜만에 듣네.” 다음 날 회사에 못 가겠다고 말했다고 한다. 그날 밤에는 {짝}이/가 먼저 텔레비전을 끄고 요즘 집에 들어오기 싫었던 얘기를 했다. 듣기 힘들었지만 끝까지 들었다.',
+        place: 'living',
+        tone: 'listen',
+      },
+      {
+        say: '“다녀와. 주말마다 {아이} 보내 줄게.”',
+        mark: '맡기기',
+        fx: '현금+40 체력-7 스트레스+5',
+        flag: 'separate@5 posted@1',
+        next: 'h-post-back:3',
+        then: '{짝}은/는 {시댁}에서 지내면서 그 지점으로 출근한다. 토요일마다 내가 {아이}을/를 데려다주는데, {짝}과/와는 문 앞에서 잘 지내냐고만 묻고 온다. 싸울 일이 없으니 솔직히 편하다. 이러다 따로 사는 게 더 편해질까 봐 그건 좀 겁난다.',
+        place: 'grandma',
+        who: 'partner',
+        face: 'quiet',
+        tone: 'tired',
+      },
+      {
+        say: '“마음대로 해. 언제는 나한테 물어봤어?”',
+        mark: '밀기',
+        fx: '짜증-9 부부-7 스트레스+8 현금+40',
+        flag: 'separate@5 posted@1',
+        next: 'h-post-back:3',
+        then: '{짝}은/는 그 주말에 짐을 싸서 {시댁}으로/로 갔다. 석 달 동안 거기서 출근한다. {아이}한테는 회사 일이라고만 했다. “그럼 회사 일 끝나면 와?” 온다고 대답은 했는데, {짝}하고 그런 얘기를 한 적이 없어서 나도 자신이 없다.',
+        place: 'door',
+        who: 'me',
+        face: 'uneasy',
+        tone: 'upset',
+      },
+    ],
+  },
+  {
+    id: 'h-post-back',
+    chain: true,
+    week: 0,
+    crisis: () => false,
+    gap: 48,
+    level: 2,
+    topic: '부부',
+    place: 'living',
+    who: 'family',
+    face: 'home',
+    tone: 'awkward',
+    alarm: 'bell',
+    title: '파견에서 돌아온 {짝}',
+    text: '석 달 파견이 끝나서 {짝}이/가 짐 가방을 들고 집에 왔다. {아이}은/는 현관까지 나가서 가방을 받아 들었다. 나는 뭐라고 해야 할지 몰라서 밥 먹었냐고만 물었다. {짝}도 어색한지 소파 끝에 앉아서 휴대폰만 본다.',
+    pick: [
+      {
+        say: '“집에 없으니까 허전하더라. 잘 왔어.”',
+        mark: '나서기',
+        fx: '부부+11 짜증+4',
+        flag: '-separate',
+        then: '{짝}도 {시댁}에서는 밤마다 잠이 잘 안 왔다고 했다. {아이}이/가 방에 들어간 뒤에 둘이 캔맥주를 하나씩 마셨다. 석 달 동안 못 한 얘기를 하다 보니 한 시가 넘었다. 내일 아침이 걱정이지만 말하길 잘했다.',
+        place: 'kitchenNight',
+        who: 'couple',
+        tone: 'smile',
+      },
+      {
+        say: '혼자 하던 집안일부터 다시 나눈다',
+        mark: '규칙',
+        fx: '체력+7 부부+4 짝체력-4',
+        flag: '-separate',
+        then: '석 달 동안 혼자 하던 빨래와 분리수거를 {짝}한테 넘겼다. 떨어져 지낸 얘기는 둘 다 안 꺼냈다. 아직 서먹한데 {짝}이/가 세제가 어디 있냐, 이건 어디에 버리냐고 자꾸 물어서 말은 하고 지낸다.',
+        place: 'kitchen',
+        who: 'couple',
+        tone: 'awkward',
+      },
+      {
+        say: '“왔어?” 하고 하던 설거지를 계속한다',
+        mark: '기다리기',
+        fx: '부부-4 스트레스+5 짜증-3',
+        flag: '-separate driftPost',
+        then: '{짝}이/가 짐을 풀고 혼자 라면을 끓여 먹었다. {아이}이/가 그 옆에 앉아서 석 달 동안 학교에서 있었던 일을 얘기해 줬다. 나는 등을 돌리고 듣기만 했다. 그날 {짝}과/와 한 말은 “불 꺼” 하나였다.',
+        place: 'kitchenNight',
+        who: 'family',
+        face: 'uneasy',
+        tone: 'tired',
+      },
+    ],
+  },
+  {
+    // 각방을 쓰던 집이 둘을 챙겨서 사이가 돌아온 뒤에 온다. 여기서 ‘rooms’ 표시가 풀린다.
+    id: 'h-bed',
+    crisis: (s) => on(s, 'rooms') && s.부부 >= 44 && !on(s, 'separate') && together(s),
+    gap: 10,
+    soon: 1,
+    level: 2,
+    topic: '부부',
+    place: 'living',
+    who: 'couple',
+    tone: 'smile',
+    light: 'night',
+    alarm: 'knock',
+    title: '{짝}이/가 베개를 들고 왔다',
+    text: (s) =>
+      again(s, 'h-bed')
+        ? '전에 더 따로 자자고 돌려보냈던 {짝}이/가 또 베개를 안고 안방 문 앞에 섰다. “이번에도 나가라고 하면 이제 안 물어본다.”'
+        : '크게 싸우고 각방을 쓴 지 꽤 됐다. 요즘은 저녁마다 둘이 얘기도 좀 하고 지낸다. 오늘 밤에 {짝}이/가 베개를 안고 안방 문 앞에 서서 말했다. “소파에서 자니까 진짜로 허리가 아파.”',
+    pick: [
+      {
+        say: '“들어와. 이불 하나 더 꺼낼게.”',
+        mark: '함께',
+        fx: '부부+8 스트레스-4 체력-3',
+        flag: '-rooms',
+        then: '오랜만에 같이 누우니 좁고 어색했다. {짝} 코 고는 소리에 두 번이나 깼다. 아침에 {아이}이/가 거실에 이불이 없는 걸 보더니 “다시 방에서 자?” 하고 좋아했다. 말은 안 했어도 그동안 신경이 쓰였을 것이다.',
+        place: 'living',
+        who: 'family',
+        face: 'cheer',
+        light: 'day',
+      },
+      {
+        say: '“들어오는 건 좋은데 코 골면 깨울 거야.”',
+        mark: '웃기',
+        fx: '부부+6 짜증-5 체력-3',
+        flag: '-rooms',
+        then: '{짝}이/가 나도 코를 고니까 자기도 깨우겠다고 했다. 정말로 서로 한 번씩 깨웠다. 아침에 둘 다 퉁퉁 부은 얼굴로 밥을 먹는데 {아이}이/가 어제 무슨 일 있었냐고 물었다. 잠은 설쳤어도 기분은 괜찮았다.',
+        place: 'kitchen',
+        who: 'family',
+        face: 'startled',
+      },
+      {
+        say: '좁으니까 한동안 더 따로 자자고 한다',
+        mark: '기다리기',
+        fx: '체력+5 부부-4',
+        then: '{짝}이/가 그러자고 하고 도로 거실로 나갔다. 나는 넓게 잤는데 아침에 보니 {짝} 얼굴이 좀 굳어 있었다. 먼저 들어오겠다고 한 건 이번이 처음이었다. 그냥 들어오라고 할걸 그랬다.',
+        who: 'partnerOnly',
+        tone: 'awkward',
+      },
+    ],
+  },
   {
     id: 'h-separate',
     crisis: (s) =>
-      // 크게 싸운 날이 먼저 온다. 그러고도 석 달 넘게 등을 돌린 집에만 온다.
+      // 갈림길에서 놓아 버렸거나, 버티기만 두 번 한 집에만 온다. 싸운 날 바로 나가지는 않는다.
       again(s, 'h-fight') &&
-      s.streak.rift >= 14 &&
-      s.부부 <= 24 &&
+      s.부부 <= 28 &&
       !on(s, 'separate') &&
       together(s) &&
-      (coldWeeks(s) >= 34 || strikes(s, 'h-separate', 0.008)),
+      !tending(s) &&
+      ((on(s, 'letgo') && s.turn - lastFork(s) >= 3) ||
+        (!again(s, 'h-separate') && drifts(s) >= 2 && s.turn - lastFork(s) >= 4)),
     gap: 48,
     level: 3,
     big: true,
@@ -1690,12 +2032,14 @@ const crises = (() => {
     text: (s) =>
       again(s, 'h-separate')
         ? '{짝}이/가 또 가방을 꺼냈다. 이번에는 충전기부터 넣는다. {아이}이/가 방문을 활짝 열고 나와서 물었다. “이번엔 며칠이야?” 애 입에서 그런 말이 나오니 {짝}도 나도 할 말이 없었다.'
-        : '{짝}이/가 {시댁}에 가 있겠다고 가방을 쌌다. 셔츠 세 장하고 노트북, 충전기. {아이}이/가 방문을 반만 열고 보고 있다. {짝}은/는 {아이} 머리를 한 번 쓰다듬고 신발을 신는다.',
+        : whyLeft(s) +
+          '오늘 {짝}이/가 {시댁}에 가 있겠다고 가방을 쌌다. {아이}이/가 방문을 반만 열고 보고 있다. {짝}은/는 {아이} 머리를 한 번 쓰다듬고 신발을 신는다.',
     pick: [
       {
         say: '이튿날 {시댁}으로/로 데리러 간다',
         mark: '나서기',
         fx: '부부+10 체력-10 현금-5 짜증+7',
+        flag: '-letgo -bag -rooms',
         then: '두 시간을 운전해서 갔더니 {짝}이/가 슬리퍼를 끌고 나와 조수석에 앉았다. 내가 저녁을 못 먹었다고 하니 국밥집에 가자고 한다. 문 닫을 때까지 거기서 얘기하고 집에 같이 왔다.',
         place: 'snack',
         tag: '국밥집',
@@ -1705,7 +2049,7 @@ const crises = (() => {
         say: '{짝}이/가 돌아올 때까지 기다린다',
         mark: '기다리기',
         fx: '짜증-10 부부+3 체력-6 스트레스+7',
-        flag: 'separate@2',
+        flag: 'separate@2 -letgo -bag -rooms',
         next: 'h-return:1',
         then: '첫날 저녁은 편했는데 둘째 날부터는 휴지 하나를 못 찾아서 쩔쩔맸다. 셋째 날 {아이}이/가 {다른부모}한테 전화는 하냐고 물었다. 안 했으면서 한다고 해 버렸다.',
         place: 'kitchenNight',
@@ -1715,7 +2059,7 @@ const crises = (() => {
         say: '{아이}을/를 시켜서 {짝}에게 전화한다',
         mark: '밀기',
         fx: '부부+9 스트레스+9 신뢰-6',
-        flag: 'separate@2',
+        flag: 'separate@2 -letgo -bag -rooms',
         next: 'h-return:1',
         then: [
           '{아이}이/가 스피커폰을 켰다. “언제 와?” “좀만 더 있다가 갈게.” 전화를 끊은 {아이}이/가 휴대폰을 내 손에 쥐여 줬다. “다음엔 {나}이/가 해.”',
@@ -1848,7 +2192,7 @@ const crises = (() => {
         fx: '현금+38 체력-7 의욕-3',
         then: [
           '첫 주에 {아이}이/가 냉장고를 열어 보더니 우리 집 망했냐고 물었다. 그건 아니고 한 달만 참자고 했다. 저녁마다 뭘 해 먹일지가 제일 걱정이다.',
-          '배달 앱을 셋 다 지웠는데 엿새째 밤에 감자탕이 왔다. 다들 안 시켰다는데 {짝}이/가 휴대폰을 슬쩍 엎어 놓는다. 따지기도 뭐해서 맛있게 먹고 내일부터 다시 하기로 했다.',
+          '한 달만 안 시켜 먹기로 했는데 엿새째 밤에 감자탕이 왔다. 다들 안 시켰다는데 {짝}이/가 휴대폰을 슬쩍 엎어 놓는다. 따지기도 뭐해서 맛있게 먹고 내일부터 다시 하기로 했다.',
         ],
         place: 'store',
         who: 'family',
@@ -2008,7 +2352,7 @@ const crises = (() => {
         ],
         who: 'couple',
         place: 'playground',
-        tag: '아파트 앞',
+        tag: '집 앞',
         face: 'startled',
       },
       {
@@ -2462,7 +2806,7 @@ const crises = (() => {
   },
   {
     id: 'h-secret',
-    crisis: (s) => s.streak.good >= 3 && s.신뢰 >= 72 && together(s) && studying(s),
+    crisis: (s) => s.streak.good >= 3 && s.신뢰 >= 66 && together(s) && studying(s),
     gap: 36,
     level: 1,
     photo: true,
@@ -2527,7 +2871,7 @@ const crises = (() => {
   },
   {
     id: 'h-jump',
-    crisis: (s) => s.streak.good >= 3 && s.성실 >= 56 && year(s) >= 3 && year(s) < 10 && studying(s),
+    crisis: (s) => s.streak.good >= 2 && s.성실 >= 50 && year(s) >= 3 && year(s) < 10 && studying(s),
     gap: 80,
     level: 1,
     topic: '학교',
@@ -2569,7 +2913,7 @@ const crises = (() => {
   {
     id: 'h-cook',
     crisis: (s) =>
-      s.신뢰 >= 58 && s.자율 >= 44 && (s.role === 'work' || s.체력 <= 57 || s.배우자 <= 58) && year(s) < 10,
+      prone(s, 'h-cook', 0.6) && s.신뢰 >= 58 && s.자율 >= 44 && (s.role === 'work' || s.체력 <= 57 || s.배우자 <= 58) && year(s) < 10,
     gap: 120,
     level: 1,
     photo: true,
@@ -2783,14 +3127,14 @@ const crises = (() => {
     face: 'startled',
     tone: 'smile',
     alarm: 'talk',
-    title: '셋이 다 양파를 사 왔다',
-    text: '아침에 내가 양파가 없다고 한마디 했더니 {짝}이/가 오는 길에 한 망을 사 왔다. 식탁에는 내가 사 온 한 망이 벌써 있다. 조금 있으니 {아이}까지 양파를 한 망 사 들고 들어온다.',
+    title: '양파를 둘이 다 사 왔다',
+    text: '아침에 양파가 없다고 했더니 {짝}이/가 퇴근길에 큰 망으로 하나 사 왔다. 나는 {짝}이/가 잊을 것 같아서 점심때 벌써 사다 놨다. 세 식구가 먹기에는 너무 많다. 그냥 두면 싹이 날 텐데.',
     pick: [
       {
         say: '다 없어질 때까지 양파만 먹는다',
         mark: '아끼기',
         fx: '스트레스-7 신뢰+4 현금+3 체력-3',
-        then: '첫날은 볶음, 둘째 날은 튀김, 셋째 날은 장아찌를 했다. 나흘째에 {아이}이/가 남은 걸 세어 보더니 말했다. “아직 서른한 개야.” 이제 양파 냄새만 맡아도 질린다.',
+        then: '볶고 튀기고 장아찌까지 담갔다. 나흘째에 {아이}이/가 망을 들여다보더니 말했다. “아직 서른한 개야.” 돈 주고 산 거라 버리지도 못하고, 이제 양파 냄새만 맡아도 질린다.',
         place: 'kitchenNight',
         face: 'cheer',
         tone: 'tears',
@@ -2864,7 +3208,7 @@ const crises = (() => {
   {
     id: 'h-alone',
     crisis: (s) =>
-      s.streak.good >= 3 && s.자율 >= 60 && has(s, 'academy') && year(s) >= 4 && year(s) < 10 && studying(s),
+      s.streak.good >= 2 && s.자율 >= 56 && has(s, 'academy') && year(s) >= 4 && year(s) < 10 && studying(s),
     gap: 84,
     level: 1,
     topic: '학원',
@@ -3789,8 +4133,8 @@ const crises = (() => {
     text: (s) => {
       const me = s.family.mom ? '내 아내는' : '내 남편은'
       return (
-        '{짝}이/가 주민센터에서 영어를 배우는 줄 나는 몰랐다. {아이}이/가 {짝}의 숙제 공책을 보여 줬는데 세 줄이 다 내 얘기다. ' +
-        `“${me} 바빴다. ${me} 바쁘다. ${me} 내일도 바쁠 것이다.” 문장마다 잘했다고 빨간 동그라미가 쳐져 있다.`
+        '{짝}이/가 주민센터에서 영어를 배우는 줄 나는 몰랐다. {아이}이/가 {짝}의 숙제 공책을 보여 줬는데 내 얘기도 있다. ' +
+        `‘${me} 바쁘다. ${me} 토요일에도 바쁘다.’ 식구를 소개하는 숙제에 그렇게 써 놨다. 그동안 많이 서운했나 보다.`
       )
     },
     pick: [
@@ -3817,7 +4161,7 @@ const crises = (() => {
         say: '맨 밑에 ‘이제 안 바쁘다’라고 영어로 써 둔다',
         mark: '웃기',
         fx: '부부+7 체력-5',
-        then: '다음 주에 보니 내가 쓴 줄에 가위표가 있었다. {짝}이/가 친 거였다. 말로만 하지 말라는 것 같아서, 토요일 일을 금요일 밤에 다 해 놓고 둘이 공원에 갔다. 영어는 왜 배우냐고 물으니 거기서는 다들 자기 말을 끝까지 들어 준다고 했다. 그 말을 듣고는 회사 전화가 와도 그냥 뒀다.',
+        then: '다음 주에 보니 {짝}이/가 그 밑에 ‘정말?’이라고 써 놨다. 말로만 하면 안 될 것 같아서, 토요일 일을 금요일 밤에 다 해 놓고 둘이 공원에 갔다. 영어는 왜 배우냐고 물으니 거기서는 다들 자기 말을 끝까지 들어 준다고 했다. 그 말을 듣고는 회사 전화가 와도 그냥 뒀다.',
         place: 'river',
         tag: '동네 공원',
         who: 'couple',
@@ -3827,7 +4171,7 @@ const crises = (() => {
           word: '주말에 또 회사에 불려 가면',
           p: (s) => (s.role === 'work' ? 0.4 : 0.25),
           fx: '부부-6 체력-4',
-          then: '다음 주에 보니 내가 쓴 줄에 가위표가 있었다. {짝}이/가 친 거였다. 말로만 하지 말라는 것 같아서 토요일에 둘이 공원에 갔는데, 앉자마자 회사에서 불러서 나는 또 뛰어갔다. 밤에 와서 공책을 펴 보니 가위표가 하나 더 늘어 있었다.',
+          then: '다음 주에 보니 {짝}이/가 그 밑에 ‘정말?’이라고 써 놨다. 말로만 하면 안 될 것 같아서 토요일에 둘이 공원에 갔는데, 앉자마자 회사에서 불러서 나는 또 뛰어갔다. {짝}은/는 괜찮다고 했지만 저녁 내내 말이 없었다.',
           place: 'kitchenNight',
           who: 'meOnly',
           tone: 'tired',
@@ -5325,7 +5669,7 @@ const seasonTalk = (() => {
 
   // 새 계절을 여는 한 줄. 같은 학교에 다니는 동안에는 해마다 다른 줄이 나온다.
   const open = [
-    { season: 0, st: E, if: (s) => !(s.turn - s.flags.moved < 6), t: '“새 반에 {친구} 있어! 자리는 좀 떨어졌는데 쉬는 시간에 가면 돼.”' },
+    { season: 0, st: E, if: (s) => !(s.turn - s.flags.moved < 6) && ![s.affair?.id, s.omen?.id, s.affairPlan?.[0]?.id].includes('newkid'), t: '“새 반에 {친구} 있어! 자리는 좀 떨어졌는데 쉬는 시간에 가면 돼.”' },
     { season: 0, st: E, t: '새 학기라 실내화를 신겨 봤더니 뒤꿈치가 안 들어간다. 작년 가을에 산 건데 벌써 작아졌다. 급하게 새로 사러 갔다.' },
     { season: 0, st: M, if: (s) => year(s) > 4, t: '“담임 선생님? 남자야. 몰라, 그냥 괜찮아.” 새 학기 첫날 어땠느냐고 물었는데 {아이}은/는 이 말만 하고 방에 들어갔다.' },
     { season: 0, st: M, if: (s) => year(s) === 4, t: '새 교복 셔츠를 다리는데 {아이}이/가 어차피 조끼 입는다고 됐다고 한다. 그래도 첫날인데 싶어서 다려 줬다.' },

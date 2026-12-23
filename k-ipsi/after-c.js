@@ -137,6 +137,37 @@ Object.assign(afterBook, {
     },
   ],
   // ── 부부와 집 ──
+  // ── 부부 사이가 바닥인 집의 갈림길 ──
+  'h-rooms': [
+    { t: '{짝}이/가 거실에서 안 자고 다시 안방에서 잔 지 보름이다. 할 말이 없는 날은 여전히 많은데 그래도 자기 전에 불 끄냐고는 서로 묻는다.', place: 'living', who: 'couple', face: 'quiet', run: 'sleep', light: 'night', fx: '부부+1' },
+    { t: '각방을 쓴 지 보름인데 {아이}이/가 우리 싸웠냐고 물었다. 허리 때문이라고 했더니 {다른부모}은/는 코 때문이라고 했다고 한다. 둘이 말을 안 맞췄다.', place: 'kitchen', who: 'me', face: 'uneasy', run: 'talk', emote: '땀', fx: '신뢰-1' },
+    { t: '거실로 내놓은 {짝} 옷이 소파 위에 쌓여 있다. {아이} 친구가 놀러 온다고 해서 급하게 방에 넣었다. {아이}이/가 옆에서 같이 옮겼는데 아무 말도 안 했다.', place: 'living', who: 'family', face: 'uneasy', run: 'walk', emote: '땀', fx: '스트레스+1' },
+  ],
+  'h-counsel': [
+    { t: '상담 선생님이 하루에 하나씩 고마웠던 일을 말해 보라고 했다. {짝}한테 분리수거해 줘서 고맙다고 하니 쑥스러운지 텔레비전 소리를 키웠다.', place: 'living', who: 'couple', face: 'quiet', run: 'talk', light: 'night', fx: '부부+1' },
+    { t: '상담 대신 둘이 얘기하자고 해 놓고 보름이 지났다. 둘 다 늦게 와서 아직 한 번밖에 못 앉았다. {짝}도 이제 언제 할 거냐고 안 묻는다.', place: 'kitchenNight', who: 'couple', face: 'quiet', run: 'rest', emote: '...', light: 'night', fx: '부부-1' },
+    { t: '{짝} 휴대폰에 원룸 시세를 보는 화면이 떠 있었다. 상담 카톡에 답을 안 한 지 보름 만이다. 왜 보냐고 묻지도 못하고 휴대폰을 뒤집어 놨다.', place: 'living', who: 'meOnly', face: 'startled', run: 'phone', emote: '땀', light: 'night', fx: '짜증+1' },
+  ],
+  'h-funeral': [
+    { t: '장례 때 같이 있어 줘서 고맙다고 {시댁}에서 과일을 보내셨다. {짝}이/가 배를 깎아서 나한테 먼저 줬다. 이런 게 몇 달 만인지 모르겠다.', place: 'kitchen', who: 'couple', face: 'home', run: 'rest', fx: '부부+1' },
+    { t: '{짝}이/가 큰아버지 사진을 보고 있길래 옆에 앉았다. 첫날만 있다가 온 게 마음에 걸려서 미안하다고 했다. {짝}은/는 회사 때문인데 어쩌냐고만 했다.', place: 'living', who: 'couple', face: 'quiet', run: 'talk', light: 'night' },
+    { t: '{시댁}에서 전화가 왔는데 {짝}이/가 방에 들어가서 받았다. 장례에 안 간 뒤로 {시댁} 얘기를 나한테는 안 한다. 무슨 일 있냐고 물어도 없다고 한다.', place: 'living', who: 'meOnly', face: 'quiet', run: 'rest', emote: '...', light: 'night', fx: '부부-1' },
+  ],
+  'h-post': [
+    { t: '{짝}이/가 파견을 안 간 대신 새 일을 하나 더 맡았다. 요즘 늦게 오는데 전보다 말은 많이 한다. 회사 얘기를 들어 주느라 같이 늦게 잤다.', place: 'kitchenNight', who: 'couple', face: 'sleepy', run: 'talk', light: 'night', fx: '부부+1 체력-1' },
+    null,
+    null,
+  ],
+  'h-post-back': [
+    { t: '{짝}이/가 파견에서 돌아온 지 보름이다. {시댁}에서 받아 온 김치통이 아직 가득하다. 저녁마다 셋이 그걸로 김치찌개를 끓여 먹는다.', place: 'dinner', who: 'family', face: 'home', run: 'rest', fx: '부부+1' },
+    { t: '석 달 만에 {짝}이/가 빨래를 맡았는데 {아이} 흰 체육복이 분홍색이 됐다. {아이}이/가 이걸 어떻게 입냐고 했다. 새로 사러 셋이 같이 나갔다.', place: 'store', who: 'family', face: 'giggle', run: 'walk', emote: '땀' },
+    { t: '파견에서 돌아온 {짝}이/가 짐 가방을 아직 다 안 풀었다. 거실 구석에 그대로 있는데 내가 치우면 싸울 것 같아서 옆으로 밀어 놓고 청소기만 돌렸다.', place: 'living', who: 'meOnly', face: 'quiet', run: 'walk', emote: '...', fx: '부부-1' },
+  ],
+  'h-bed': [
+    { t: '다시 한방에서 잔 지 보름이다. 소파에 두던 이불을 빨아서 장롱에 넣었다. {아이}이/가 이제 소파에 누워도 되냐고 바로 뛰어가서 누웠다.', place: 'living', who: 'family', face: 'giggle', run: 'rest', fx: '스트레스-1' },
+    { t: '{짝}이/가 코를 골면 깨우기로 했는데 어젯밤에는 내가 먼저 골았다고 한다. 녹음까지 해 놨다. 아침에 {아이}이/가 듣고 누가 더 크냐고 물었다.', place: 'dinner', who: 'family', face: 'giggle', run: 'rest', emote: '땀' },
+    { t: '더 따로 자자고 한 뒤로 {짝}이/가 자기 베개를 아예 새로 샀다. 거실에서 오래 잘 생각인가 보다. 내가 한 말이라 뭐라고 할 수도 없었다.', place: 'living', who: 'meOnly', face: 'uneasy', run: 'rest', light: 'night', emote: '...', fx: '부부-1' },
+  ],
   'h-separate': [
     { t: '집을 나갔던 {짝}이/가 돌아온 지 보름이다. 싸 갔던 가방을 옷장 맨 위에 올렸더니 {아이}이/가 이제 다시 꺼내서 나가기 힘들겠다며 좋아했다.', place: 'living', who: 'family', face: 'quiet', run: 'rest', fx: '스트레스-2' },
     null,

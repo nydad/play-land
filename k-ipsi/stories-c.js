@@ -25,7 +25,10 @@ const storiesC = (() => {
     // ── 중3, 정해진 달과 거기서 이어지는 일
     {
       id: 'c-counsel',
-      at: '중3-3',
+      from: '중3-3',
+      to: '중3-9',
+      months: [3, 4, 9],
+      odds: 0.3,
       week: 2,
       topic: '학교',
       place: 'counsel',
@@ -217,7 +220,7 @@ const storiesC = (() => {
       id: 'c-pass',
       chain: true,
       week: 1,
-      if: (s) => s.seen['c-fail'] == null && jasaIn(s),
+      if: (s) => !on(s, 'separate') && s.seen['c-fail'] == null && jasaIn(s),
       big: true,
       photo: true,
       topic: '입시',
@@ -518,7 +521,9 @@ const storiesC = (() => {
     },
     {
       id: 'c-goal',
-      at: '고1-3',
+      // 원서 쓰는 날에 ‘고1 때 붙인 곳’으로 다시 나온다. 고1을 넘기지 않는다.
+      from: '고1-3',
+      to: '고1-11',
       week: 2,
       must: true,
       topic: '입시',
@@ -559,6 +564,7 @@ const storiesC = (() => {
     },
     {
       id: 'c-grade3',
+      if: (s) => !on(s, 'separate'),
       at: '고1-5',
       week: 2,
       big: true,
@@ -618,13 +624,13 @@ const storiesC = (() => {
       chain: true,
       topic: '가족',
       place: 'wayHome',
-      tag: '지하 주차장',
+      tag: '주차장',
       who: 'me',
       face: 'cheer',
       tone: 'awkward',
       alarm: 'alert',
       title: '주차하다가 기둥을 긁었다',
-      text: '지하 주차장 기둥에 문짝을 길게 긁었다. 뒷자리에 있던 {아이}이/가 바로 말했다. “{나}. 실수도 실력이라며.” 두 달 전 시험지 앞에서 내가 한 말이다.',
+      text: '주차장 기둥에 문짝을 길게 긁었다. 뒷자리에 있던 {아이}이/가 바로 말했다. “{나}. 실수도 실력이라며.” 두 달 전 시험지 앞에서 내가 한 말이다.',
       pick: [
         {
           say: '“그날 그 말은 내가 미안해”',
@@ -767,6 +773,7 @@ const storiesC = (() => {
     {
       id: 'c-dropout',
       at: '고1-12',
+      odds: 0.65,
       if: (s) => wornOut(s),
       week: 1,
       big: true,
@@ -782,7 +789,7 @@ const storiesC = (() => {
           say: '“자퇴는 겨울방학 끝날 때까지 같이 생각하자”',
           mark: '기다리기',
           fx: '신뢰+6 스트레스-4 짜증+5',
-          then: '{아이}은/는 알았다면서 그때 가서 또 미루면 안 된다고 했다. 개학 전날로 날짜까지 정했다. 그날 밤 {짝}도 나도 잠이 안 왔다. 애가 이걸 혼자 알아보는 동안 우리는 까맣게 몰랐다.',
+          then: '{아이}은/는 알았다면서 그때 가서 또 미루면 안 된다고 했다. 개학 전날로 날짜까지 정했다. 그날 밤에는 잠이 안 왔다. 애가 이걸 혼자 알아보는 동안 나는 까맣게 몰랐다.',
           who: 'couple',
           flag: 'quitask@4',
           next: 'c-dropout2:2',
@@ -1108,7 +1115,10 @@ const storiesC = (() => {
     // ── 중3과 고1에 걸쳐 뽑는 일
     {
       id: 'c-office',
-      at: '중3-8',
+      from: '중2-8',
+      to: '중3-1',
+      months: [1, 8],
+      odds: 0.15,
       topic: '직장',
       place: 'office',
       who: 'me',
@@ -1250,6 +1260,7 @@ const storiesC = (() => {
     },
     {
       id: 'c-trip',
+      if: (s) => !on(s, 'separate'),
       from: '중3-8',
       to: '고1-1',
       months: [1, 8],
@@ -1530,6 +1541,7 @@ const storiesC = (() => {
     },
     {
       id: 'c-remark',
+      if: (s) => !on(s, 'separate'),
       from: '중3-4',
       to: '고1-5',
       months: [4, 5, 9, 10],
@@ -1572,10 +1584,12 @@ const storiesC = (() => {
     },
     // ── 고1에 뽑는 일: 학교
     // 집마다 하나씩 받는 학교 이야기(lot school)다. 시험 전날 화면이 그달을 채워 밀려나곤 해서 꼭 오게 하고,
-    // 4월, 9월, 10월에 나눠 놓았다.
+    // 학기 중에 저마다 다른 달에 온다.
     {
       id: 'c-yaja',
-      at: '고1-4',
+      from: '고1-4',
+      to: '고1-9',
+      months: [4, 9],
       must: true,
       if: (s) => lot(s, 'school', 8) === 3,
       week: 0,
@@ -1692,7 +1706,7 @@ const storiesC = (() => {
           say: '거실 탁자를 밀고 배드민턴부터 친다',
           mark: '함께',
           fx: '꾸준+3 의욕+3 체력-5',
-          then: '채가 하나뿐이라 나는 프라이팬으로 받아 줬다. 양말만 신고 살살 했는데도 아랫집에 울렸는지 다음 날 엘리베이터에서 한마디 들었다. 그래도 수요일에 {아이}은/는 서브 열 개를 다 넣었다고 좋아했다.',
+          then: '채가 하나뿐이라 나는 프라이팬으로 받아 줬다. 양말만 신고 살살 했는데도 천장 등을 한 번 쳐서 깨질 뻔했다. 그래도 수요일에 {아이}은/는 서브 열 개를 다 넣었다고 좋아했다.',
           place: 'living',
           who: 'child',
           face: 'cheer',
@@ -1829,7 +1843,9 @@ const storiesC = (() => {
     },
     {
       id: 'c-record',
-      at: '고1-9',
+      from: '고1-4',
+      to: '고1-10',
+      months: [4, 5, 6, 9, 10],
       must: true,
       if: (s) => lot(s, 'school', 8) === 2,
       topic: '꿈',
@@ -1890,7 +1906,9 @@ const storiesC = (() => {
     },
     {
       id: 'c-mock',
-      at: '고1-10',
+      from: '고1-4',
+      to: '고1-11',
+      months: [4, 7, 10, 11],
       must: true,
       if: (s) => !on(s, 'separate') && lot(s, 'school', 8) === 1,
       topic: '입시',
@@ -1929,7 +1947,8 @@ const storiesC = (() => {
     },
     {
       id: 'c-cheat',
-      at: '고1-10',
+      from: '고1-5',
+      to: '고1-12',
       must: true,
       if: (s) => lot(s, 'school', 8) === 7,
       week: 'exam',
@@ -1972,7 +1991,9 @@ const storiesC = (() => {
     },
     {
       id: 'c-twopoints',
-      at: '고1-10',
+      from: '고1-5',
+      to: '고1-12',
+      odds: 0.6,
       if: (s) => lot(s, 'oct', 3) === 1,
       week: 'after',
       topic: '학교',
@@ -2047,7 +2068,9 @@ const storiesC = (() => {
     },
     {
       id: 'c-income',
-      at: '고1-9',
+      from: '고1-4',
+      to: '고1-10',
+      months: [4, 5, 6, 9, 10],
       must: true,
       if: (s) => lot(s, 'school', 8) === 6,
       week: 1,
@@ -2150,7 +2173,9 @@ const storiesC = (() => {
     // ── 고1에 뽑는 일: 돈과 바깥
     {
       id: 'c-parttime',
-      at: '고1-1',
+      from: '고1-1',
+      to: '고1-2',
+      odds: 0.3,
       if: (s) => !mathLast(s),
       week: 0,
       topic: '돈',
@@ -2268,6 +2293,7 @@ const storiesC = (() => {
     },
     {
       id: 'c-studycafe',
+      if: (s) => !on(s, 'separate'),
       from: '중3-4',
       to: '고1-2',
       weight: 1.6,
@@ -2319,6 +2345,7 @@ const storiesC = (() => {
     },
     {
       id: 'c-breakfast',
+      if: (s) => !on(s, 'separate'),
       from: '중3-4',
       to: '고1-11',
       months: [4, 5, 6, 9, 10, 11],
@@ -2401,7 +2428,10 @@ const storiesC = (() => {
     },
     {
       id: 'c-tshirt',
-      at: '중3-5',
+      from: '중2-5',
+      to: '중3-10',
+      months: [5, 9, 10],
+      odds: 0.15,
       week: 2,
       photo: true,
       topic: '놀이',
@@ -2668,6 +2698,7 @@ const storiesC = (() => {
     },
     {
       id: 'c-myexam',
+      if: (s) => !on(s, 'separate'),
       from: '중3-3',
       to: '중3-1',
       weight: 1.5,
@@ -3259,7 +3290,9 @@ const storiesC = (() => {
     // ── 휴대폰과 말
     {
       id: 'c-fakephone',
-      at: '고1-9',
+      from: '고1-4',
+      to: '고1-12',
+      months: [4, 5, 6, 9, 10, 11, 12],
       must: true,
       if: (s) => lot(s, 'school', 8) === 0,
       topic: '폰',
@@ -3423,6 +3456,7 @@ const storiesC = (() => {
     },
     {
       id: 'c-dots',
+      if: (s) => !on(s, 'separate'),
       from: '중3-3',
       to: '중3-2',
       weight: 2,
@@ -3532,6 +3566,7 @@ const storiesC = (() => {
     },
     {
       id: 'c-menopause',
+      if: (s) => !on(s, 'separate'),
       from: '중3-3',
       to: '중3-2',
       weight: 2.4,
@@ -3576,6 +3611,7 @@ const storiesC = (() => {
     },
     {
       id: 'c-nowadays',
+      if: (s) => !on(s, 'separate'),
       from: '고1-3',
       to: '고1-7',
       weight: 2.2,
@@ -3607,7 +3643,10 @@ const storiesC = (() => {
     // ── 학교에서 온 일
     {
       id: 'c-ghostbook',
-      at: ['고1-3', '고1-12'],
+      from: '고1-4',
+      to: '고1-12',
+      months: [4, 5, 6, 9, 10, 11, 12],
+      odds: 0.15,
       week: 3,
       topic: '학교',
       place: 'living',
@@ -3962,6 +4001,7 @@ const storiesC = (() => {
       id: 'c-critic',
       from: '중3-3',
       to: '중3-12',
+      if: (s) => s.area !== 5,
       weight: 2.5,
       topic: '놀이',
       place: 'chat',
@@ -4035,6 +4075,7 @@ const storiesC = (() => {
     },
     {
       id: 'c-threemen',
+      if: (s) => !on(s, 'separate'),
       from: '중3-3',
       to: '중3-2',
       weight: 2.4,
@@ -4109,6 +4150,7 @@ const storiesC = (() => {
     },
     {
       id: 'c-jacket',
+      if: (s) => !on(s, 'separate'),
       from: '중3-3',
       to: '중3-11',
       months: [3, 4, 9, 10, 11],
@@ -4143,6 +4185,7 @@ const storiesC = (() => {
     },
     {
       id: 'c-blood',
+      if: (s) => !on(s, 'separate'),
       from: '고1-5',
       to: '고1-2',
       weight: 2.4,
@@ -4673,6 +4716,7 @@ const storiesC = (() => {
     // ── 겨울방학 무렵에 뽑는 일
     {
       id: 'c-jetlag',
+      if: (s) => !on(s, 'separate'),
       from: '중3-8',
       to: '고1-1',
       months: [1, 8],

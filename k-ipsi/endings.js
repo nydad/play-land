@@ -87,6 +87,16 @@ const endings = {
     'reunion',
     'awkward',
   ],
+  sameroof: [
+    '밥을 따로 먹는 부부',
+    '{짝}과/와 나는 한집에 살면서 방도 따로 쓰고 저녁도 따로 먹는다. 하루에 한 말이 “세탁기 돌려도 돼?”뿐인 날도 있다. 지난 설에 {아이}이/가 와서 밥을 먹다가 둘이 싸웠냐고 물었다. ' +
+      '안 싸웠다고 했더니 그럼 왜 둘 다 자기한테만 말하냐고 했다. {아이}이/가 간 날 밤에 {짝}한테 과일 먹겠냐고 물어봤다. 오랜만에 식탁에 마주 앉았는데 할 말이 없어서 둘 다 뉴스만 봤다.',
+    '한집에 살면서 말을 안 하는 부모가 있었다.',
+    'kitchenNight',
+    'couple',
+    'awkward',
+    119,
+  ],
   myside: [
     '둘만 아는 얘기',
     '{아이}은/는 나한테만 말한다. 하는 일을 바꿔 볼 거라는 것도, 만나는 사람이 있다는 것도 나만 안다. 끝에는 꼭 “{다른부모}한테는 말하지 마”가 붙는다. 저녁을 ' +
@@ -209,7 +219,6 @@ const {
       ran: met('h-runaway'),
       sick: met('h-collapse'),
       burnt: met('h-burnout') || on(s, 'burnout') || !!flags.past_burnout,
-      split: on(s, 'separate') || !!flags.past_separate,
       apart: on(s, 'separate'),
       owes: (s.debt || 0) + Math.max(0, -s.현금) + (on(s, 'debt') ? 500 : 0),
     }
@@ -246,8 +255,10 @@ const {
       (home.heard - 0.4) * 6 -
       Math.max(0, m.stress - 44) * 0.22
     // 한 번 나갔다 돌아온 집은 대개 같이 산다. 끝까지 말을 안 한 집만 그 뒤에 따로 산다.
+    // 졸업하면 따로 살아 보겠다고 아이한테 말한 집(e-until-after)은 사이가 나아지지 않았으면 그 말대로 한다.
     const left = s.count?.['h-separate'] || 0
     if (home.apart || (left && m.bond < (left > 1 ? 26 : 21) && m.self >= 42)) return 'twohomes'
+    if (once(s, 'partAfter') && m.bond < 46 && m.self >= 42) return 'twohomes'
     // 나와는 멀어도 짝과 가까우면 아이는 짝에게 전화한다. 공부로 밀어붙이느라 멀어진 집은 다르다.
     // 아직 말은 하는 사이면 성적 말고 할 얘기를 다시 찾고, 그것도 안 되면 합격 소식이나 반찬통만 오간다.
     if (gap > 16 && m.partner >= 56) {
@@ -257,6 +268,8 @@ const {
     }
     if (warmth < 46 || Math.max(m.self, m.partner) < 42) return made && m.self < 38 ? 'trophy' : 'distance'
     if (home.ran) return 'comeback'
+    // 아이와는 잘 지내도 부부끼리는 말을 안 하는 집. 갈림길에서 {짝}을/를 안 붙잡은 집이 이렇게 된다.
+    if (m.bond < (on(s, 'rooms') ? 34 : Object.keys(s.flags || {}).some((k) => /^(past_)?(drift|letgo)/.test(k)) ? 20 : 12)) return 'sameroof'
     // 짝이 겉돌면 나만 아는 얘기가 쌓인다.
     if (gap < -18 && (m.partner < 57 || gap < -30)) return 'myside'
     if (home.burnt || home.sick) return warmth >= 50 ? 'breath' : 'repair'
@@ -1947,7 +1960,7 @@ const {
     ],
     [
       '아직 서른한 개야',
-      '셋이 양파를 한 망씩 사 와서 며칠을 양파만 먹었잖아. 그때는 양파 냄새만 맡아도 싫었는데 요즘 장 볼 때 양파 보면 그 생각나서 좀 웃겨.',
+      '양파를 큰 망으로 두 개나 사 와서 며칠을 양파만 먹었잖아. 그때는 양파 냄새만 맡아도 싫었는데 요즘 장 볼 때 양파 보면 그 생각나서 좀 웃겨.',
       '',
     ],
     [
@@ -2072,12 +2085,15 @@ const {
       const text = (!sad || how === 'bad') && affairs[id]?.letter?.[how]
       return text ? [[id, text]] : []
     })
-    return said.length ? pickOne(s, 'letter/affair', said)[1] : ''
+    // 몇 주 만에 지나간 작은 일보다 몇 달을 끈 일이 오래 남는다.
+    const big = said.filter(([id]) => !affairs[id].short)
+    return said.length ? pickOne(s, 'letter/affair', big.length ? big : said)[1] : ''
   }
   function bigEcho(s, sad) {
-    const long = affairEcho(s, sad)
-    if (long) return long
-    const found = echoesOf(s, sad, bigEchoes)
+    // 큰일을 겪은 집도 편지마다 그 얘기만 하지는 않는다.
+    const long = affairEcho(s, sad),
+      found = echoesOf(s, sad, bigEchoes)
+    if (long && (!found.length || roll(s, 'letter/which', 0) < 0.6)) return long
     if (found.length) return pickOne(s, 'letter/big', found)[0]
     const met = Object.keys(bigDays).filter((id) => s.seen?.[id] != null && (!sad || s.seen[id] < 105))
     return met.length ? bigDays[pickOne(s, 'letter/big', met)][sad ? 1 : 0] : ''
@@ -2170,6 +2186,10 @@ const {
       '내년 생일에도 셋이 한 번에 하자. 두 집 다니면서 케이크 두 개 먹는 거 힘들어.',
       '수료식 날 둘 다 올 거지? 차는 한 대로 와. 여기 주차할 데 없어.',
     ],
+    sameroof: [
+      '이번에 가면 셋이 같이 밥 먹자. 나 없을 때도 둘이 말 좀 하고. 전화할 때마다 한 명씩 따로 물어보는 거 이상해.',
+      '수료식 날 둘이 같이 와 줘. 따로따로 오지 말고. 여기까지 한참 걸린다는데 오는 길에 둘이 얘기 좀 해.',
+    ],
     myside: ['이 편지는 {다른부모}한테도 보여 줘. 나 이제 비밀 그만하려고.'],
     repair: [
       '일요일 아홉 시에 전화할게. 이번에는 내가 먼저 할게.',
@@ -2195,6 +2215,7 @@ const {
     // 못 준 편지인데 버리겠다는 말이 없을 때
     known:
       '{짝}은/는 이 편지를 전부터 알고 있었다. {아이}이/가 말하지 말라고 해서 나한테 말을 못 했다고 한다. 진작 물어보지 못한 게 미안해서 바로 전화를 걸었다.',
+    sameroof: '다 읽고 거실에 있는 {짝}한테 갖다줬다. {짝}도 끝까지 읽더니 {아이}한테 갈 때 같이 가자고 했다. 둘이 어디를 같이 가는 건 몇 달 만이다.',
     apart: '편지를 사진으로 찍어 {짝}한테 보냈더니 바로 전화가 왔다. 둘 다 우느라 말을 제대로 못 했다.',
   }
   // 훈련소 안에서는 할 수 없는 말. 이런 말이 들어간 편지는 다른 날에 쓴 것으로 한다.
@@ -2340,7 +2361,7 @@ const {
             ? ['이사 가게 되면 문틀에 키 잰 거 사진 찍어 놔. 나중에 보고 싶을 것 같아.']
             : []),
         ]
-    const after = sad && tie === 'uneven' ? 'known' : !sad && tie === 'twohomes' ? 'apart' : kind
+    const after = sad && tie === 'uneven' ? 'known' : !sad && tie === 'twohomes' ? 'apart' : !sad && tie === 'sameroof' ? tie : kind
     return {
       kind,
       title,
@@ -2497,6 +2518,11 @@ const {
       [
         tie === 'twohomes',
         '{짝}한테서 전화가 왔다. 옛날 휴대폰에 {아이} 걸음마 찍은 게 있는데 맞는 충전기가 없다고 했다. 충전기는 우리 집 서랍에 있었다. 토요일에 셋이 모여서 같이 봤다.',
+        1,
+      ],
+      [
+        tie === 'sameroof',
+        '밤에 물을 마시러 나왔더니 {짝}이/가 식탁에서 옛날 사진을 보고 있었다. {아이} 일곱 살 때 셋이 바다에 간 사진이었다. 옆에 앉아서 같이 봤다. 그때 얘기를 하다 보니 열두 시가 넘었다.',
         1,
       ],
       [
@@ -2850,6 +2876,20 @@ const {
         '{짝} 집까지는 버스로 여섯 정거장이다. 할머니가 김치를 보내 주시면 반을 덜어서 갖다준다.',
         '{짝}이랑/랑은 {아이} 일이 있을 때만 연락한다. 그래도 이제는 전화로 싸우지는 않는다.',
       ])
+    // 바닥에서 고른 일(h-rooms h-counsel h-funeral h-post)은 몇 년 뒤에도 부부 사이에 남아 있다.
+    const chose = (words) => m.bond < 46 && trace(s, words)
+    const left = [
+      on(s, 'rooms') &&
+        m.bond < 46 &&
+        '{짝}은/는 아직도 거실에서 잔다. 이제 와서 들어오라고 하기도 어색하다. 겨울에 추울 것 같아서 전기장판만 사다 놨다.',
+      chose('읽은 표시가 떠 있으니') &&
+        '{짝}이/가 예전에 상담 받으러 가자고 보낸 카톡을 아직 안 지웠다. 그때 답이라도 할걸 그랬다고 가끔 후회한다.',
+      chose('혼자 가서 사흘을 있다 왔다') &&
+        '{시댁} 큰아버지 장례 때 {짝} 혼자 보낸 일을 {짝}은/는 아직도 서운해한다. 올해 제사에는 나도 같이 가겠다고 했다.',
+      chose('와 한 말은 “불 꺼” 하나였다') &&
+        '{짝}은/는 석 달 파견을 다녀온 뒤로 집에서도 말이 없다. 돌아온 날 잘 왔다고 한마디라도 할걸 그랬다.',
+    ].filter(Boolean)
+    if (left.length) return pickOne(s, 'ending/pair', left)
     if (tie === 'couple')
       return pickOne(s, 'ending/pair', [
         '산책하면서 하는 얘기의 절반은 아직 {아이} 얘기다.',
@@ -2863,9 +2903,12 @@ const {
       ])
     if (m.bond < 46)
       return pickOne(s, 'ending/pair', [
-        '{짝}이랑/랑은 같은 집에 살아도 말을 별로 안 한다. 그래도 저녁은 같이 먹으니까 거기서부터 다시 해 보려고 한다.',
+        ...(tie === 'sameroof'
+          ? []
+          : ['{짝}이랑/랑은 같은 집에 살아도 말을 별로 안 한다. 그래도 저녁은 같이 먹으니까 거기서부터 다시 해 보려고 한다.']),
         // 가방을 쌌다가 돌아온 집. 그 가방에는 충전기가 들어 있었다.
-        ...(livedAs(s).split
+        // 파견을 다녀온 집도 따로 살았지만 가방을 싸서 나간 것은 아니다.
+        ...(s.count?.['h-separate']
           ? ['{짝}이/가 예전에 짐을 싸서 집을 나갔을 때 쓴 가방이 아직 옷장 위에 있다. 볼 때마다 마음이 안 좋아서 이번 설에 버리기로 했다.']
           : []),
         cold(tie, m)
@@ -2875,6 +2918,10 @@ const {
     return pickOne(s, 'ending/pair', [
       '{짝}은/는 텃밭을 시작했다. 상추가 너무 잘돼서 일주일 내내 쌈을 먹는다.',
       `{짝}이랑/랑 저녁을 여섯 시에 먹는다. ${span(s)} 동안 아홉 시에 먹던 밥이다. 그러고는 열 시쯤 또 배가 고파서 과일을 깎는다.`,
+      // 각방을 쓰다가 다시 한방을 쓰게 된 집
+      ...(s.count?.['h-bed'] && !on(s, 'rooms')
+        ? ['예전에 몇 달 동안 각방을 쓴 적이 있다. 요즘도 싸우면 {짝}이/가 베개를 들고 거실로 나가는데, 자기 전에는 꼭 도로 들어온다.']
+        : []),
       '{짝}이랑/랑 장을 보러 가면 아직도 셋이 먹을 만큼 산다. 그래서 며칠씩 같은 걸 먹는다.',
       '{짝}은/는 {아이} 방에서 자기 시작했다. 코 고는 소리 때문이다. 둘 다 전보다 잘 자서 아침에 덜 싸운다.',
       ...(livedAs(s).near > 0.25
@@ -2986,7 +3033,9 @@ const {
       // 졸업할 때는 같이 살고 있던 집이면 그 뒤 일을 한 줄 먼저 알려 준다.
       scene: tell(
         s,
-        (tie === 'twohomes' && !livedAs(s).apart
+        (tie === 'twohomes' && !livedAs(s).apart && once(s, 'partAfter')
+          ? '{아이}이/가 졸업하고 나서 {짝}과/와 나는 잠깐만 따로 살아 보기로 했다. 그런데 그대로 몇 해가 지났다. '
+          : tie === 'twohomes' && !livedAs(s).apart
           ? '{아이}이/가 스무 살 되던 가을에 {짝}이랑/랑 따로 살기로 했다. 이번에는 싸우고 나간 게 아니라 둘이 의논해서 정했다. '
           : '') + sceneOf(s, tie, sea),
       ),
@@ -3672,7 +3721,7 @@ const {
   }
   function creditPage(r, z, part) {
     // 나란히 걷는 두 그림자. 따로 살거나 앞 장에서 이미 보여 준 집은 살던 동네를 보여 준다.
-    const alone = r.apart || r.tie === 'twohomes'
+    const alone = r.apart || ['twohomes', 'sameroof'].includes(r.tie)
     paper(
       part,
       {

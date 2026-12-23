@@ -188,3 +188,88 @@ function lampLine(s) {
     moved: [],
   }
 }
+
+// ── 석 달 뒤 어림 ──
+// 계절 화면의 석 달 뒤는 course.js 의 forecast 가 한 주씩 셈한다. 여기에는 그 셈이 빌려 쓰는 것이 산다:
+// 큰일이 식는 빠르기, 이야기로 움직이는 평균 몫, 그래도 남는 오차(폭), 통장이 마이너스일 때 할 말.
+// 벌어진 큰일은 이야기를 겪는 동안 한 주에 조금씩 식고, 길어도 정해진 주(max)에는 끝난다. 지금 세기로 석 달을 내리 밀면 너무 나쁘게 나온다.
+function coolAhead(z) {
+  const a = z.affair,
+    e = a && affairOf(z)
+  if (!e) return
+  a.heat = limit(a.heat + (e.creep ?? 1) - affairCool[affairHelp(z)] - 1.6)
+  if (!a.heat || weekNo(z) - a.from >= (e.max ?? 28)) z.affair = null
+}
+// 이야기와 고비는 언제 무엇이 올지 모르지만 석 달을 모으면 평균은 있다. 함께 겪으며 정이 들고, 그때마다 내 체력이 빠진다.
+// [초등, 중학교, 고등학교부터], 그리고 셈이 100에서 이만큼을 당긴다. 아주 높거나 낮은 어림일수록 실제로는 가운데로 온다.
+// 여섯 방식 집들을 끝까지 돌려 실제와 견준 값이다.
+const taleTide = {
+  피로: [[0.5, 1.5, 1.5], 0.05],
+  스트레스: [[3, 5.5, 3], 0.1],
+  신뢰: [[17.5, 16.5, 19.5], 0.17],
+  열정: [[2.5, 2, 4.5], 0],
+  부부: [[1, 0.5, 3.5], 0.01],
+  체력: [[-2, -3.5, -4], 0.04],
+}
+function tideAhead(z) {
+  for (const [k, [by, pull]] of Object.entries(taleTide)) adjust(z, k, by[Math.min(2, stage(z))] - pull * z[k])
+}
+// 어떤 이야기를 만나 무엇을 고르느냐에 따라 위아래로 이만큼은 어긋난다. 열 번에 일곱 번쯤은 이 폭 안에 든다.
+// 한 해를 내다보면 폭도 넓어진다.
+const aheadBlur = { 피로: 4, 스트레스: 8, 신뢰: 9, 열정: 7, 부부: 7, 체력: 7 }
+const blurOf = (k, weeks = 12) => aheadBlur[k] * (weeks > 12 ? 1.4 : 1)
+const aheadSpan = (n, k, weeks) => [Math.round(limit(n - blurOf(k, weeks))), Math.round(limit(n + blurOf(k, weeks)))]
+// 화면에 적을 말. 폭 안에서 오르내리는 것은 올랐다고도 내렸다고도 하지 않는다.
+function aheadWords(k, was, n, weeks) {
+  const [lo, hi] = aheadSpan(n, k, weeks),
+    move = n - was,
+    size = Math.abs(move) / blurOf(k, weeks)
+  return {
+    lo,
+    hi,
+    text: `${lo}~${hi}쯤`,
+    way: size < 0.5 ? 'same' : move > 0 ? 'up' : 'down',
+    arrow: size < 0.5 ? '＝' : (move > 0 ? '▲' : '▼').repeat(size < 1 ? 1 : size < 2 ? 2 : 3),
+  }
+}
+// 통장이 마이너스거나 곧 그렇게 될 집에 하는 말. 왜 모자라는지, 무엇을 바꾸면 메워지는지 한 번에 적는다.
+// z 는 지금 고르고 있는 방향, 내 일, 시간표대로인 집이고, cash 는 지금 통장, net 은 큰돈(bills)까지 나눠 낸 한 달 몫이다.
+const monthsWord = (n) => ['', '한 달', '두 달', '석 달', '넉 달'][n] || n + '달'
+function redWords(z, cash, net, money, bills, months) {
+  const paid = z.board.map((k, day) => ({ day, n: lessonKind(k) ? slotCost(z, k) : 0 })).sort((a, b) => b.n - a.n)[0],
+    still = (more) => Math.round(monthMoney({ ...z, ...more }, true).net - bills)
+  // 덜 힘든 것부터 늘어놓는다.
+  const ways = [
+    paid.n && [{ academy: '학원을', tutor: '과외를', live: '현강을' }[splitSlot(z.board[paid.day])[0]] + ' 하나 빼면', still({ board: z.board.map((k, d) => (d === paid.day ? 'rest' : k)) })],
+    z.dir !== 'save' && ['‘돈을 아낀다’를 고르면', still({ dir: 'save', board: planBoard(z, 'save') })],
+    z.role !== 'work' && ['‘돈을 더 번다’를 고르면', still({ role: 'work' })],
+  ].filter(Boolean)
+  if (cash >= 0) {
+    const when = months > 3 ? monthsWord(Math.max(1, Math.ceil(cash / -net))) + '이면 통장이 비어요.' : '석 달 안에 통장이 마이너스가 돼요.',
+      way = ways.find(([, n]) => cash + n * months >= 0)
+    return when + (way ? ` ${way[0]} 마이너스까지는 안 가요.` : '')
+  }
+  if (net < 1) {
+    const way = ways.find(([, n]) => n >= 5) || [...ways].sort((a, b) => b[1] - a[1])[0],
+      // 학원비라고 할 만큼 쓰지도 않는 집에 학원비 탓을 하지 않는다.
+      why =
+        money.tuition >= 30 && money.tuition >= -net * 0.6
+          ? `학원비가 ${money.tuition}만 원이라`
+          : money.net >= 0
+            ? '명절이나 보험료 같은 큰돈이 들어서'
+            : money.income < z.salary[0] + z.salary[1]
+              ? '월급이 줄어서'
+              : '월세와 생활비가 많아서'
+    return (
+      (net < 0 ? `통장이 마이너스인데 ${why} 한 달에 ${-net}만 원씩 더 모자라요.` : '통장이 마이너스인데 다달이 남는 돈이 없어요.') +
+      (!way || way[1] <= net ? '' : way[1] > 0 ? ` ${way[0]} 한 달에 ${way[1]}만 원씩 메워져요.` : ` ${way[0]} 모자라는 돈이 ${-way[1]}만 원으로 줄어요.`)
+    )
+  }
+  const long = Math.ceil(-cash / net),
+    // 한 해 안에, 지금보다 훨씬 빨리 메울 길이 있을 때만 권한다.
+    fast = long > 8 && ways.map(([how, n]) => [how, Math.ceil(-cash / n)]).find(([, m]) => m > 0 && m <= Math.min(12, long * 0.7))
+  return (
+    `통장이 마이너스지만 한 달에 ${net}만 원씩 메워져요. 다 메우는 데 ${long > 12 ? '1년 넘게' : monthsWord(long) + '쯤'} 걸려요.` +
+    (fast ? ` ${fast[0]} ${monthsWord(fast[1])}이면 돼요.` : '')
+  )
+}

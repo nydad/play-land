@@ -102,10 +102,10 @@ function watchBig(s, where) {
   const close = () => {
     const { id, weeks, stories } = now,
       how = s.affairs[id],
-      max = e.affairs[id].max ?? 28
+      { max = 28, short } = e.affairs[id]
     if (weeks > max + 4) faults.add(`큰일 ${id} 이(가) 정한 ${max}주를 넉 주 넘게 넘겨 끝났다`, `${where()} ${weeks}주`)
     if (!['good', 'bad', 'moved', 'gone'].includes(how)) faults.add(`큰일 ${id} 의 끝이 '${how}' 다`, where())
-    if (['good', 'bad'].includes(how) && stories < 4) faults.add(`큰일 ${id} 이(가) 이야기 넷도 없이 끝났다`, `${where()} ${stories}개`)
+    if (['good', 'bad'].includes(how) && stories < (short ? 2 : 4)) faults.add(`${short ? '작은 일' : '큰일'} ${id} 이(가) 이야기 ${short ? '둘' : '넷'}도 없이 끝났다`, `${where()} ${stories}개`)
     for (const q of [...s.queue, ...s.due])
       if (q.affair || bigIds.get(q.id) === id) faults.add(`끝난 큰일 ${id} 의 이야기 ${q.id} 이(가) 줄에 남았다`, where())
     bigs.weeks += weeks

@@ -3622,3 +3622,69 @@
     width: min(calc(100% - 34px), calc((100vh / var(--zoom, 1) - 320px) * 1.51));
   }
 }
+/* 고등학교 성적표. 낮은 노트북에서는 한마디를 고른 뒤의 화면이 길어 넘어가는 버튼이 잘렸다.
+   네 칸과 말풍선의 여백을 줄여 한 화면에 넣는다. */
+@media (min-width: 811px) and (max-height: 760px) {
+  #paper:has(> .ad-facts) {
+    .ad-facts {
+      gap: 6px 8px;
+      margin: 4px 0 6px;
+    }
+    .ad-fact {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: 8px;
+      align-items: baseline;
+      padding: 3px 10px 5px;
+    }
+    .ad-fact :is(span, b) {
+      grid-column: 1 / -1;
+    }
+    .ad-fact span {
+      line-height: 1.4;
+    }
+    .ad-fact b {
+      line-height: 1.35;
+    }
+    .ad-fact b small {
+      display: inline;
+      margin-left: 8px;
+    }
+    > .ad-small {
+      margin: 0 0 4px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    > .ad-turn {
+      margin-top: 6px;
+    }
+    .ad-turn .ad-ask {
+      margin-bottom: 4px;
+    }
+    .ad-turn .stack {
+      gap: 7px;
+    }
+    .ad-after {
+      padding: 2px 13px 6px;
+    }
+    .ad-after .ad-say {
+      margin: 7px 0 5px;
+    }
+    .ad-after .ad-say > div {
+      padding: 4px 12px 5px;
+    }
+    .ad-after .ad-say b {
+      display: none;
+    }
+    .ad-after .ad-then {
+      margin: 5px 0 6px;
+      line-height: 1.6;
+    }
+    .ad-turn .ad-foot {
+      margin-top: 8px;
+    }
+    > details {
+      margin-top: 4px;
+    }
+  }
+}

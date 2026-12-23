@@ -42,6 +42,8 @@ const title = (id) => {
   const v = e.storyOf(id)
   return v ? safe(at(startTurn(v)), v.title) : id
 }
+const affairOf = new Map()
+for (const [id, a] of Object.entries(e.affairs)) for (const x of [a.open, a.good, a.bad, a.away, ...a.beats.map((b) => b.id)]) if (x) affairOf.set(x, id)
 function page(v) {
   const z = at(startTurn(v))
   z.flags = new Proxy({}, { get: () => undefined })
@@ -56,7 +58,16 @@ function page(v) {
   for (const p of v.pick) {
     const fx = chips(z, p.fx)
     out.push(`- **${safe(z, p.say)}**${p.need ? ` (${[].concat(p.need).join(', ')})` : ''}${fx ? ' — ' + fx : ''}`)
-    out.push(`  - ${safe(z, p.then)}`)
+    if (p.then) out.push(`  - ${safe(z, p.then)}`)
+    // 속사정은 집마다 다르게 정해진다. 열쇠 대신 차례로 적는다.
+    const kinds = Object.keys(e.affairs[affairOf.get(v.id)]?.truths || {}),
+      nth = (k) => `속사정 ${kinds.indexOf(k) + 1}`
+    if (p.clue) for (const [k, t] of Object.entries(typeof p.clue === 'object' ? p.clue : { '': p.clue })) out.push(`  - 알게 된 것${k ? `(${nth(k)})` : ''}: ${safe(z, t)}`)
+    for (const [k, b] of Object.entries(p.by || {})) {
+      const fx = b.fx ? ' (' + chips(z, b.fx) + ')' : ''
+      if (b.then) out.push(`  - ${nth(k)}이면: ${safe(z, b.then)}${fx}`)
+      if (b.risk) out.push(`  - ${nth(k)}인데 잘 안되면: ${safe(z, b.risk.then)}`)
+    }
     const row = e.afterBook[v.id]?.[v.pick.indexOf(p)]
     if (row?.t) out.push(`  - 몇 주 뒤: ${safe(z, row.t)}`)
     if (row?.slip?.t) out.push(`  - 몇 주 뒤(잘 안됐으면): ${safe(z, row.slip.t)}`)
@@ -75,25 +86,22 @@ const cardNames = (help) => [...(help?.role || []).map((k) => e.meRoles[k]), ...
 const phases = { hot: '한창일 때', mid: '아직 안 끝났을 때', ease: '잦아들 때' }
 // 큰일 하나의 처음부터 끝까지. 이야기의 글은 아래에 따로 실린다.
 function affairPage([id, a]) {
-  const open = e.storyOf(a.open),
-    from = open.at ? startTurn(open) : [...Array(95).keys()].map((n) => n + 24).find((turn) => {
-      try {
-        return a.when({ ...at(turn), week: 1, flags: { phone: true } })
-      } catch {
-        return false
-      }
-    }) ?? 60,
-    z = Object.assign(at(from), { affair: { id, from: from * 4 - 4, last: from * 4 - 1, heat: 60, peak: 70, step: 1 } }),
+  const turns = e.affairTurns(at(60), id),
+    from = turns[0] ?? 60,
+    z = Object.assign(at(from), { lastAffair: id, affair: { id, from: from * 4 - 4, last: from * 4 - 1, heat: 60, peak: 70, step: 1 } }),
     many = (list) => [list || []].flat().map((x) => `- ${safe(z, x)}`),
-    when = e.stamp({ turn: from })
+    when = `${e.stamp({ turn: from })}${turns.length > 1 ? `에서 ${e.stamp({ turn: turns.at(-1) })} 사이 (올 수 있는 달 ${turns.length}개)` : ''}`,
+    girl = a.girl == null ? '' : a.girl ? '여자아이 집 · ' : '남자아이 집 · '
   return [
     `### ${safe(z, a.name)}`,
     '',
-    `${{ child: '아이가 겪는 일', me: '내가 겪는 일', couple: '부부가 겪는 일' }[a.who]} · ${when}부터 · 처음 세기 ${a.heat} · 한 주에 ${a.creep}씩 커진다 · 도움이 되는 카드 ${cardNames(a.help)}`,
+    `${a.short ? '작은 일' : '큰일'} · ${girl}${{ child: '아이가 겪는 일', me: '내가 겪는 일', couple: '부부가 겪는 일' }[a.who]} · ${when} · 처음 세기 ${a.heat} · 한 주에 ${a.creep}씩 커진다 · 도움이 되는 카드 ${cardNames(a.help)}`,
     '',
     safe(z, a.why),
     '',
     ...some('이야기의 차례', [a.open, ...a.beats.map((b) => b.id)].filter((x, i, all) => all.indexOf(x) === i).map((x) => `- ${title(x)}`).concat(`- 잘 넘기면: ${title(a.good)}`, `- 못 막으면: ${title(a.bad)}`, a.away ? `- 이사해서 전학하면: ${title(a.away)}` : [], ...Object.entries(a.later || {}).map(([how, [x, months]]) => `- ${how === 'good' ? '잘 넘긴' : '못 막은'} 지 ${months}달 뒤: ${title(x)}`))),
+    ...some('터지기 전에 보이는 조짐', (a.signs || []).map((r) => lineOf(z, r))),
+    ...some('무슨 일 있냐고 물었을 때', a.ask ? [`- 사이가 좋으면: ${safe(z, a.ask.open)}`, `- 사이가 멀면: ${safe(z, a.ask.shut)}`] : []),
     ...Object.entries(phases).flatMap(([k, name]) => [
       ...some(`${name} 흐르는 줄`, (a.lines || []).filter((r) => (r.when || 'mid') === k).map((r) => lineOf(z, r))),
       ...some(`${name} 계절 화면의 첫 글`, many(a.season?.[k])),

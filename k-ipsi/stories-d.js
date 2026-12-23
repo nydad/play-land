@@ -305,6 +305,7 @@ const storiesD = (() => {
     {
       id: 'd-chuseok',
       at: '고2-9',
+      odds: 0.8,
       week: 3,
       if: together,
       topic: '명절',
@@ -397,8 +398,10 @@ const storiesD = (() => {
     {
       id: 'd-winter',
       at: '고2-10',
+      odds: 0.6,
       week: 2,
-      if: together,
+      // 큰 학원이 여는 겨울 특강이라 남해 집에는 오지 않는다.
+      if: (s) => together(s) && s.area !== 5,
       topic: '학원',
       big: true,
       place: 'living',
@@ -996,16 +999,9 @@ const storiesD = (() => {
       title: '점집에서 5만 원 주고 들은 말',
       // 아이가 좋아하는 쪽에 따라 들은 말이 다르다. 9월에 세탁기에서 나온 종이와 짝이 맞는다
       text: (s) =>
-        '“' +
-        ['흙 가까운 데로', '물 가까운 데로', '네 발 달린 것 옆으로', '불 환한 데로'][mainTrack(s)] +
-        ' 가면 붙어.” 점심시간에 박 부장을 따라간 점집에서 5만 원을 내고 {아이}이/가 어느 대학에 붙겠냐고 물었더니 이랬다. 그게 ' +
-        [
-          '밭인지, 산인지, 화분인지',
-          '바다인지, 강인지, 정수기인지',
-          '소인지, 말인지, 책상인지',
-          '등대인지, 야구장인지, 편의점인지',
-        ][mainTrack(s)] +
-        '는 말을 안 해 준다. 오후 내내 일이 손에 안 잡힌다. {아이}은/는 점이라면 질색한다.',
+        '점심시간에 박 부장을 따라 점집에 갔다. 5만 원을 내고 {아이}이/가 대학에 붙겠냐고 물었더니, 얘는 ' +
+        ['땅하고 가까운 일을', '물하고 가까운 일을', '짐승 돌보는 일을', '무대 쪽 일을'][mainTrack(s)] +
+        ' 해야 풀린다고 한다. 무슨 학과를 쓰라는 거냐고 다시 물어도 아이가 알 거라고만 했다. 오후 내내 그 말이 자꾸 생각난다. {아이}은/는 점이라면 질색한다.',
       pick: [
         {
           say: '{짝}한테 점 본 얘기를 털어놓는다',
@@ -1014,12 +1010,12 @@ const storiesD = (() => {
           place: 'kitchenNight',
           who: 'couple',
           then: (s) =>
-            '“5만 원을 냈다고?” {짝}은/는 한숨을 쉬더니 지도를 켰다. 둘이 밤 열두 시까지 점집 말에 맞는 대학을 찾았다. 대학 옆에 있는 ' +
+            '“5만 원을 냈다고?” {짝}은/는 한숨을 쉬더니 노트북을 켰다. 둘이 밤 열두 시까지 점집에서 말한 쪽 학과를 찾았다. ' +
             [
-              '텃밭, 공사장, 꽃집까지 나왔다. 이런 걸 왜 하나 하면서도',
-              '강, 저수지, 분수대까지 나왔다. 이런 걸 왜 하나 하면서도',
-              '목장, 동물원, 애견 카페까지 나왔다. 이런 걸 왜 하나 하면서도',
-              '공연장, 야구장, 주유소까지 나왔다. 이런 걸 왜 하나 하면서도',
+              '농대하고 조경학과까지 다 봤다. 이런 걸 왜 하나 하면서도',
+              '수산대하고 조선학과까지 다 봤다. 이런 걸 왜 하나 하면서도',
+              '축산학과하고 동물 간호학과까지 다 봤다. 이런 걸 왜 하나 하면서도',
+              '연극과하고 방송학과까지 다 봤다. 이런 걸 왜 하나 하면서도',
             ][mainTrack(s)] +
             ' 그때는 둘 다 진지했다.',
         },
@@ -1097,6 +1093,7 @@ const storiesD = (() => {
     {
       id: 'd-first-me',
       at: '고3-5',
+      odds: 0.55,
       week: 1,
       if: (s) => s.체력 <= s.배우자 || !together(s),
       topic: '몸',
@@ -1465,7 +1462,9 @@ const storiesD = (() => {
     },
     {
       id: 'd-consult',
-      at: '고3-8',
+      from: '고3-7',
+      to: '고3-8',
+      odds: 0.6,
       week: 2,
       topic: '입시',
       place: 'living',
@@ -1711,9 +1710,9 @@ const storiesD = (() => {
         '’. ' +
         // 봄에 점집에 다녀온 집이면 그때 들은 말이 여기서 맞는다
         (s.seen?.['d-fortune'] != null
-          ? '우리한테는 안 한 얘기다. 그러고 보니 봄에 점집에서도 ‘' +
-            ['흙 가까운 데로', '물 가까운 데로', '네 발 달린 것 옆으로', '불 환한 데로'][mainTrack(s)] +
-            ' 가면 붙는다’고 했다.'
+          ? '우리한테는 안 한 얘기다. 봄에 간 점집에서도 {아이}은/는 ' +
+            ['땅하고 가까운 일을', '물하고 가까운 일을', '짐승 돌보는 일을', '무대 쪽 일을'][mainTrack(s)] +
+            ' 해야 풀린다고 했다.'
           : '우리한테는 한 번도 안 한 얘기다.'),
       pick: [
         {
@@ -2192,7 +2191,7 @@ const storiesD = (() => {
       id: 'd-lovelaw',
       from: '고2-3',
       to: '고3-4',
-      weight: 0.7,
+      odds: 0.6,
       if: together,
       topic: '사랑',
       place: 'kitchenNight',
@@ -2284,7 +2283,7 @@ const storiesD = (() => {
       id: 'd-stream',
       from: '고2-3',
       to: '고3-5',
-      weight: 0.8,
+      odds: 0.45,
       if: (s) => !on(s, 'flipPhone'),
       topic: '폰',
       place: 'room',
@@ -2397,7 +2396,7 @@ const storiesD = (() => {
           place: 'kitchenNight',
           who: 'me',
           face: 'quiet',
-          then: '“어제 아래 반으로 떨어졌어.” 밤에야 그 말을 했다. 다니던 반은 3층이고 떨어진 반은 2층이라, 엘리베이터에서 애들을 만날까 봐 싫다고 한다. 그것도 모르고 교재비 생각만 했다. {아이}은/는 그날부터 계단으로 다닌다.',
+          then: '“어제 아래 반으로 떨어졌어.” 밤에야 그 말을 했다. 다니던 반 애들을 학원에서 계속 마주치는 게 싫다고 한다. 그것도 모르고 나는 교재비 생각만 했다. 당장 끊지는 말고 이번 달까지만 다녀 보기로 했다.',
         },
       ],
     },
@@ -2479,8 +2478,11 @@ const storiesD = (() => {
     },
     {
       id: 'd-trip',
-      // 4월은 시험과 발표로 차 있어서 못 겪는 집은 5월에 간다.
-      at: ['고2-4', '고2-5'],
+      // 수학여행을 가는 봄과 가을에만 온다. 시험과 발표로 꽉 찬 달은 비켜 간다.
+      from: '고2-4',
+      to: '고2-10',
+      months: [4, 5, 9, 10],
+      odds: 0.65,
       week: 1,
       topic: '돈',
       place: 'living',
@@ -2587,7 +2589,7 @@ const storiesD = (() => {
       from: '고2-4',
       to: '고3-7',
       months: [4, 5, 6, 7, 8, 9, 10, 11],
-      weight: 1.5,
+      odds: 0.5,
       // 우리 집에서 저녁을 먹고 간 첫사랑을 모르는 애처럼 볼 수는 없다
       if: (s) => s.seen['f-dinnerguest'] == null,
       topic: '사랑',
@@ -2734,6 +2736,7 @@ const storiesD = (() => {
       id: 'd-sleepcafe',
       from: '고2-4',
       to: '고3-10',
+      odds: 0.5,
       topic: '몸',
       place: 'kitchenNight',
       who: 'meOnly',
@@ -3132,7 +3135,7 @@ const storiesD = (() => {
       id: 'd-noise',
       from: '고2-8',
       to: '고3-10',
-      weight: 1.5,
+      odds: 0.5,
       if: together,
       topic: '입시',
       place: 'desk',
@@ -3182,7 +3185,7 @@ const storiesD = (() => {
       id: 'd-flip',
       from: '고2-8',
       to: '고3-5',
-      weight: 1.2,
+      odds: 0.55,
       if: together,
       topic: '폰',
       place: 'kitchenNight',
@@ -3234,7 +3237,7 @@ const storiesD = (() => {
       id: 'd-run',
       from: '고2-9',
       to: '고3-6',
-      weight: 1.2,
+      odds: 0.5,
       if: together,
       topic: '몸',
       place: 'living',
@@ -3453,7 +3456,7 @@ const storiesD = (() => {
       id: 'd-chongmu',
       from: '고2-12',
       to: '고3-6',
-      weight: 1.4,
+      odds: 0.5,
       topic: '꿈',
       place: 'studyCafe',
       who: 'child',
@@ -3803,7 +3806,7 @@ const storiesD = (() => {
       id: 'd-poster',
       from: '고3-3',
       to: '고3-7',
-      weight: 2,
+      odds: 0.45,
       if: together,
       topic: '입시',
       place: 'kitchenNight',

@@ -6,7 +6,10 @@ const storiesA = [
   // 정해진 달 · 초5
   {
     id: 'a-chonghoe',
-    at: '초5-3',
+    from: '초5-3',
+    to: '초6-3',
+    months: [3],
+    odds: 0.8,
     week: 1,
     topic: '학교',
     place: 'meeting',
@@ -61,7 +64,10 @@ const storiesA = [
   },
   {
     id: 'a-chart',
-    at: '초5-4',
+    // 7월부터는 배치표가 냉장고에 저절로 붙는다(outlook.js 의 pinned). 그 전에 와야 한다.
+    from: '초5-3',
+    to: '초5-6',
+    months: [3, 4, 6],
     if: (s) => !on(s, 'separate'),
     week: 1,
     must: true,
@@ -109,7 +115,11 @@ const storiesA = [
   },
   {
     id: 'a-phone',
-    at: '초5-4',
+    // 두 달 뒤에 반 단체 사진 얘기(a-red)가 이어진다. 방학에 걸리지 않는 달에만 온다. 안 온 집은 중1 3월에 폰을 고른다.
+    from: '초5-4',
+    to: '초6-9',
+    months: [3, 4, 5, 7, 9, 10],
+    odds: 0.85,
     topic: '폰',
     place: 'classroom',
     who: 'friend',
@@ -207,8 +217,11 @@ const storiesA = [
   },
   {
     id: 'a-open',
-    // 5월에는 a-hand, 10월에는 가을 무대와 겹쳐서 한 번도 안 왔다. 조용한 달에 둔다.
-    at: ['초5-6', '초5-11'],
+    // 열한 달 뒤에 다음 공개수업(a-open-again)이 온다. 초등학교를 졸업하기 전이고 방학이 아니어야 한다.
+    from: '초5-4',
+    to: '초5-11',
+    months: [4, 5, 6, 10, 11],
+    odds: 0.45,
     if: (s) => !on(s, 'separate'),
     topic: '학교',
     place: 'classroom',
@@ -247,7 +260,11 @@ const storiesA = [
   },
   {
     id: 'a-game-pay',
-    at: '초5-8',
+    // 석 달 뒤 이야기(a-confess)가 여름에 산 얘기를 한다.
+    from: '초5-6',
+    to: '초6-8',
+    months: [6, 7, 8],
+    odds: 0.2,
     topic: '돈',
     place: 'room',
     who: 'me',
@@ -298,7 +315,11 @@ const storiesA = [
   },
   {
     id: 'a-level-test',
-    at: '초5-11',
+    // 다음 시험이 2월이라고 적혀 있다. 11월에만 온다.
+    from: '초5-11',
+    to: '초6-11',
+    months: [11],
+    odds: 0.6,
     if: (s) => has(s, 'academy'),
     topic: '학원',
     place: 'screen',
@@ -361,7 +382,11 @@ const storiesA = [
   },
   {
     id: 'a-no-academy',
-    at: ['초5-9', '초5-11'],
+    // 석 달 뒤 이야기(a-guard)는 겨울이라야 한다. 경비 아저씨가 봄부터 옆 단지로 나가신다.
+    from: '초5-9',
+    to: '초6-11',
+    months: [9, 10, 11],
+    odds: 0.2,
     if: (s) => !has(s, 'academy') && s.area !== 5 && s.flags.moved == null,
     topic: '학원',
     place: 'playground',
@@ -412,7 +437,9 @@ const storiesA = [
     ['-sea', [5], 25, 3],
   ].map(([tail, areas, deposit, rent]) => ({
     id: 'a-landlord' + tail,
-    at: '초5-1',
+    from: '초5-9',
+    to: '초6-8',
+    odds: 0.35,
     if: (s) => areas.includes(s.area),
     topic: '집',
     place: 'living',
@@ -467,7 +494,8 @@ const storiesA = [
   // 정해진 달 · 초6
   {
     id: 'a-knock',
-    at: '초6-4',
+    from: '초6-3',
+    to: '중1-6',
     topic: '사춘기',
     place: 'shutDoor',
     who: 'meOnly',
@@ -517,7 +545,7 @@ const storiesA = [
   {
     id: 'a-first-period',
     at: ['초6-6', '초6-9', '초6-11'],
-    if: (s) => s.family.girl,
+    if: (s) => !on(s, 'separate') && s.family.girl,
     topic: '몸',
     place: 'office',
     who: 'meOnly',
@@ -583,7 +611,9 @@ const storiesA = [
   },
   {
     id: 'a-height',
-    at: '초6-7',
+    from: '초6-6',
+    to: '초6-9',
+    odds: 0.2,
     if: (s) => !s.family.girl,
     topic: '몸',
     place: 'moments2:9',
@@ -626,7 +656,9 @@ const storiesA = [
   },
   {
     id: 'a-bill',
-    at: '초6-9',
+    from: '초6-8',
+    to: '초6-11',
+    odds: 0.7,
     week: 1,
     if: (s) => !on(s, 'separate') && lessonsOf(s) >= 1,
     topic: '돈',
@@ -737,7 +769,9 @@ const storiesA = [
     id: 'a-easygoing',
     // 숙제를 잘하고 있는 집에는 안 온다.
     if: (s) => !on(s, 'separate') && (s.성실 < 60 || s.열정 < 48),
-    at: '초6-10',
+    from: '초6-4',
+    to: '초6-12',
+    odds: 0.2,
     topic: '부부',
     place: 'living',
     who: 'couple',
@@ -776,6 +810,7 @@ const storiesA = [
   },
   {
     id: 'a-assign',
+    if: (s) => !on(s, 'separate'),
     at: '초6-1',
     week: 3,
     topic: '학교',
@@ -1258,6 +1293,7 @@ const storiesA = [
   },
   {
     id: 'a-neighbor-night',
+    if: (s) => !on(s, 'separate'),
     chain: true,
     topic: '이웃',
     place: 'kitchenNight',
@@ -1715,7 +1751,7 @@ const storiesA = [
     months: [3, 4, 5, 6, 9, 10, 11, 12],
     from: '초5-5',
     to: '초6-10',
-    if: (s) => s.family.diff >= 1,
+    if: (s) => !on(s, 'separate') && s.family.diff >= 1,
     weight: 1.6,
     topic: '이웃',
     place: 'moms',
@@ -1891,7 +1927,9 @@ const storiesA = [
   },
   {
     id: 'a-tablet',
-    at: ['초5-9', '초5-12', '초6-5'],
+    from: '초5-5',
+    to: '초6-9',
+    odds: 0.2,
     topic: '친구',
     place: 'door',
     who: 'me',
@@ -2047,6 +2085,7 @@ const storiesA = [
   },
   {
     id: 'a-rehearsal',
+    if: (s) => !on(s, 'separate'),
     from: '초5-9',
     to: '초6-11',
     months: [5, 6, 9, 10, 11],
@@ -2291,6 +2330,7 @@ const storiesA = [
   },
   {
     id: 'a-console',
+    if: (s) => !on(s, 'separate'),
     months: [3, 4, 5, 6, 7, 9, 10, 11, 12],
     from: '초5-4',
     to: '초6-2',
@@ -2338,6 +2378,7 @@ const storiesA = [
   },
   {
     id: 'a-shower',
+    if: (s) => !on(s, 'separate'),
     from: '초6-3',
     to: '초6-2',
     weight: 1.6,
@@ -2376,6 +2417,7 @@ const storiesA = [
   },
   {
     id: 'a-miyeok',
+    if: (s) => !on(s, 'separate'),
     from: '초5-6',
     to: '초6-2',
     // 내 생일은 한 판 내내 여름이다
@@ -2411,6 +2453,7 @@ const storiesA = [
   },
   {
     id: 'a-worksheet',
+    if: (s) => !on(s, 'separate'),
     from: '초5-3',
     to: '초6-6',
     weight: 2.4,
@@ -2450,6 +2493,7 @@ const storiesA = [
   },
   {
     id: 'a-diary',
+    if: (s) => !on(s, 'separate'),
     from: '초5-4',
     to: '초6-11',
     months: [4, 5, 6, 9, 10, 11],
@@ -2544,6 +2588,7 @@ const storiesA = [
   },
   {
     id: 'a-braces',
+    if: (s) => !on(s, 'separate'),
     from: '초5-6',
     to: '초6-2',
     weight: 1.6,
@@ -2586,7 +2631,9 @@ const storiesA = [
   {
     // 고2까지 이어지는 이야기(a-cat-night, d-cat)라 뽑기에 맡기지 않는다.
     id: 'a-cat',
-    at: ['초5-10', '초6-10', '초6-12'],
+    from: '초5-6',
+    to: '초6-12',
+    odds: 0.2,
     if: (s) => someHomes('a-cat')(s) && !on(s, 'cat'),
     topic: '가족',
     place: 'living',
@@ -2816,6 +2863,7 @@ const storiesA = [
   },
   {
     id: 'a-old-video',
+    if: (s) => !on(s, 'separate'),
     from: '초5-1',
     to: '초6-2',
     weight: 0.7,
@@ -2992,7 +3040,10 @@ const storiesA = [
   },
   {
     id: 'a-no-trip',
-    at: ['초6-5', '초6-6', '초6-9'],
+    from: '초6-4',
+    to: '초6-10',
+    months: [4, 5, 6, 9, 10],
+    odds: 0.2,
     topic: '학교',
     place: 'living',
     who: 'child',
@@ -3041,6 +3092,7 @@ const storiesA = [
   },
   {
     id: 'a-lunch',
+    if: (s) => !on(s, 'separate'),
     from: '초5-8',
     to: '초6-8',
     months: [8],
@@ -3088,6 +3140,7 @@ const storiesA = [
   },
   {
     id: 'a-mold',
+    if: (s) => !on(s, 'separate'),
     from: '초5-8',
     to: '초6-8',
     months: [8],
@@ -3392,7 +3445,7 @@ const storiesA = [
     from: '초5-12',
     to: '초6-1',
     months: [12, 1],
-    if: (s) => s.area !== 5,
+    if: (s) => !on(s, 'separate') && s.area !== 5,
     weight: 1.5,
     topic: '놀이',
     place: 'living',
@@ -3408,10 +3461,13 @@ const storiesA = [
         mark: '함께',
         fx: '신뢰+7 의욕+5 체력-5',
         place: 'playground',
-        tag: '아파트 주차장',
+        tag: '눈 온 집 앞',
         who: 'family',
         light: 'night',
-        then: '아무도 안 밟은 주차장에 셋이 발자국을 냈다. 눈사람은 우리 셋이랑 경비 아저씨까지 넷을 만들었다. 다음 날 출근길에 보니 아저씨가 자기 눈사람에 진짜 모자를 씌워 놓으셨다.',
+        then: (s) =>
+          s.area === 5
+            ? '아무도 안 밟은 마당에 셋이 발자국을 냈다. 눈사람은 우리 셋이랑 옆집 할머니까지 넷을 만들었다. 다음 날 출근길에 보니 할머니가 자기 눈사람에 진짜 털모자를 씌워 놓으셨다.'
+            : '아무도 안 밟은 주차장에 셋이 발자국을 냈다. 눈사람은 우리 셋이랑 경비 아저씨까지 넷을 만들었다. 다음 날 출근길에 보니 아저씨가 자기 눈사람에 진짜 모자를 씌워 놓으셨다.',
         risk: {
           word: '감기에 걸리면',
           p: 0.35,
@@ -3434,6 +3490,7 @@ const storiesA = [
   },
   {
     id: 'a-stock',
+    if: (s) => !on(s, 'separate'),
     from: '초5-1',
     to: '초6-2',
     months: [1, 2],
@@ -3483,6 +3540,7 @@ const storiesA = [
   },
   {
     id: 'a-newyear',
+    if: (s) => !on(s, 'separate'),
     from: '초5-1',
     to: '초6-2',
     months: [1],
@@ -3534,7 +3592,10 @@ const storiesA = [
   // 뽑기 · 들키고 들킨 일
   {
     id: 'a-teacher-call',
-    at: ['초5-10', '초6-12'],
+    from: '초5-4',
+    to: '초6-12',
+    months: [4, 5, 6, 9, 10, 11, 12],
+    odds: 0.25,
     if: someHomes('a-teacher-call'),
     topic: '학교',
     place: 'office',
@@ -3581,7 +3642,11 @@ const storiesA = [
   },
   {
     id: 'a-review',
-    at: ['초5-2', '초6-10'],
+    from: '초5-7',
+    to: '초6-10',
+    odds: 0.2,
+    // 남해에는 배달 앱으로 시킬 가게가 없다.
+    if: (s) => !on(s, 'separate') && s.area !== 5,
     topic: '가족',
     place: 'kitchen',
     who: 'me',
@@ -3632,7 +3697,9 @@ const storiesA = [
   },
   {
     id: 'a-search',
-    at: ['초5-1', '초6-6', '초6-8'],
+    from: '초5-8',
+    to: '초6-11',
+    odds: 0.3,
     if: someHomes('a-search'),
     topic: '가족',
     place: 'kitchen',
@@ -3715,7 +3782,7 @@ const storiesA = [
     id: 'a-cheapest',
     from: '초5-4',
     to: '초6-11',
-    if: (s) => s.family.diff >= 1,
+    if: (s) => !on(s, 'separate') && s.family.diff >= 1,
     weight: 2.2,
     topic: '돈',
     place: 'kitchenNight',
@@ -3840,6 +3907,7 @@ const storiesA = [
   },
   {
     id: 'a-chin',
+    if: (s) => !on(s, 'separate'),
     from: '초5-3',
     to: '초6-10',
     months: [3, 5, 9, 10],
@@ -3883,6 +3951,7 @@ const storiesA = [
   },
   {
     id: 'a-materials',
+    if: (s) => !on(s, 'separate'),
     from: '초5-3',
     to: '초6-12',
     months: [3, 4, 5, 6, 9, 10, 11, 12],
@@ -4175,6 +4244,7 @@ const storiesA = [
   },
   {
     id: 'a-tooth',
+    if: (s) => !on(s, 'separate'),
     from: '초5-4',
     to: '초6-6',
     weight: 1.2,
@@ -4227,7 +4297,7 @@ const storiesA = [
     from: '초5-9',
     to: '초6-10',
     months: [3, 4, 5, 9, 10],
-    if: (s) => has(s, 'academy') && s.스트레스 >= 36,
+    if: (s) => !on(s, 'separate') && has(s, 'academy') && s.스트레스 >= 36,
     weight: 6,
     topic: '몸',
     place: 'door',
@@ -4370,6 +4440,7 @@ const storiesA = [
   },
   {
     id: 'a-basic-again',
+    if: (s) => !on(s, 'separate'),
     chain: true,
     week: 1,
     topic: '학교',
@@ -4521,7 +4592,10 @@ const storiesA = [
   // ── 그날로 끝나는 일
   {
     id: 'a-swim',
-    at: ['초5-9', '초6-6'],
+    from: '초5-4',
+    to: '초6-10',
+    months: [3, 4, 5, 6, 7, 9, 10],
+    odds: 0.15,
     if: (s) => someHomes('a-swim')(s) && s.area !== 5 && !has(s, 'hobby:3') && !on(s, 'separate'),
     topic: '놀이',
     place: 'street',
@@ -4569,8 +4643,10 @@ const storiesA = [
   },
   {
     id: 'a-quit-call',
-    at: ['초5-11', '초6-5', '초6-11'],
-    if: (s) => has(s, 'academy'),
+    from: '초5-8',
+    to: '초6-12',
+    odds: 0.45,
+    if: (s) => !on(s, 'separate') && has(s, 'academy'),
     topic: '학원',
     place: 'desk',
     who: 'me',
@@ -4623,7 +4699,9 @@ const storiesA = [
   },
   {
     id: 'a-replay',
-    at: ['초5-12', '초6-4'],
+    from: '초5-6',
+    to: '초6-12',
+    odds: 0.25,
     if: (s) => someHomes('a-replay')(s) && has(s, 'academy'),
     topic: '폰',
     place: 'screen',
@@ -4670,7 +4748,10 @@ const storiesA = [
   },
   {
     id: 'a-tv',
-    at: ['초5-8', '초6-5', '초6-7'],
+    from: '초5-4',
+    to: '초6-10',
+    months: [4, 5, 6, 7, 8, 9, 10],
+    odds: 0.4,
     if: (s) => !on(s, 'separate'),
     topic: '부부',
     place: 'living',
@@ -4711,7 +4792,10 @@ const storiesA = [
   },
   {
     id: 'a-tablet-deal',
-    at: ['초5-6', '초6-4', '초6-10'],
+    if: (s) => !on(s, 'separate'),
+    from: '초5-4',
+    to: '초6-11',
+    odds: 0.15,
     topic: '돈',
     place: 'store',
     tag: '마트 입구',

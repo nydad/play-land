@@ -54,7 +54,8 @@ const presets = [
     load: { hope: [-1, -2, -2, -2], parents: -3, alone: 6 },
     salary: [280, 130],
     bank: 500,
-    base: 270,
+    // 가끔이라도 돈을 더 벌거나 아끼면 마이너스인 달이 여덟 해에 열다섯 달을 안 넘고, 다 시키면 내내 마이너스이게 맞춘 값이다.
+    base: 262,
     area: 0,
   },
 ]
@@ -356,6 +357,10 @@ function makeFamily(options, seed) {
     // 지금 벌어진 이어지는 일과 다 겪은 일들의 끝, 멈추지 않으면 내려가는 수치, 몇 주 뒤에 돌아올 줄 (affairs.js)
     affair: null,
     affairs: {},
+    // 여덟 해 동안 올 큰일의 달력, 지금 보이는 조짐, 일마다 숨은 속사정 (affairs.js)
+    affairPlan: null,
+    omen: null,
+    truths: {},
     slides: {},
     after: [],
     // 냉장고 배치표: 내 욕심을 붙인 칸, 켜진 맨 윗칸, 지금 방향으로 석 달에 느는 점수

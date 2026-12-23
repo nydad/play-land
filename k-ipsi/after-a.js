@@ -144,7 +144,7 @@ Object.assign(afterBook, {
   'f-elevator': [
     { t: '{이웃}이/가 다니는 학원 이름을 적은 메모지가 냉장고에 붙어 있다. {짝}이/가 다 보낼 거냐고 물어서 적어만 둔 거라고 했다. 떼어 버리려니 또 불안하다.', place: 'fridge', who: 'couple', run: 'talk', emote: '?' },
     { t: '{이웃} 엄마가 {아이}은/는 어쩜 그렇게 밥을 잘 먹냐고 물었다. {이웃}은/는 저녁을 차에서 먹어서 입맛이 없단다. 자랑할 게 밥 잘 먹는 것뿐이라 창피했는데 좀 나아졌다.', place: 'elevator', who: 'moms', run: 'talk' },
-    { t: '{이웃}이/가 엘리베이터에서 만날 때마다 장난감 기차 설명을 해 준다. 오늘은 기차 두 대 얘기를 다 들어 주느라 사 온 아이스크림이 녹았다.', place: 'elevator', who: 'meOnly', run: 'rest', emote: '땀' },
+    { t: '{이웃}이/가 집 앞에서 만날 때마다 장난감 기차 설명을 해 준다. 오늘은 기차 두 대 얘기를 다 들어 주느라 사 온 아이스크림이 녹았다.', place: 'street', who: 'meOnly', run: 'rest', emote: '땀' },
   ],
   'a-knock': [
     { t: '{아이} 방문 앞에 이제 과일 접시를 두고 온다. 배를 깎아 놓고 돌아서는데 안에서 포크도 달라고 했다.', place: 'shutDoor', who: 'meOnly', run: 'walk' },
@@ -297,7 +297,7 @@ Object.assign(afterBook, {
     { t: '작년 자사고 책자를 버린 {짝}이/가 이제 {아이} 학교 홈페이지를 본다. 목요일마다 고기가 나오냐고 물었다. 입학하고 처음으로 지금 학교에 관심을 보였다.', place: 'living', who: 'partner', face: 'home', run: 'phone', emote: '?', fx: '짝신뢰+1' },
   ],
   'c-mistake': [
-    { t: '지하 주차장에 가면 {아이}이/가 먼저 내려서 내가 저번에 긁은 기둥 앞에서 차를 봐 준다. “더, 더, 스톱.” 수리비 28만 원이 아직 아깝다고 한다.', place: 'carFront', who: 'me', face: 'focus', run: 'rest' },
+    { t: '주차장에 가면 {아이}이/가 먼저 내려서 내가 저번에 긁은 기둥 앞에서 차를 봐 준다. “더, 더, 스톱.” 수리비 28만 원이 아직 아깝다고 한다.', place: 'carFront', who: 'me', face: 'focus', run: 'rest' },
     { t: '두 달 전에 시험을 망친 {아이}한테 실수도 실력이라고 했다. 내가 주차하다 차를 긁은 뒤로 {아이}은/는 내가 물만 쏟아도 그것도 실력이냐고 묻는다. 할 말이 없다.', place: 'shutDoor', who: 'meOnly', run: 'rest' },
   ],
   'd-lasttrip': [
@@ -316,7 +316,7 @@ Object.assign(afterBook, {
     { t: '{아이}이/가 공부 계획표에 날마다 동그라미를 쳤다. 그런데 수요일인데 금요일 칸까지 미리 쳐 놨다. 안 하고 표시만 하나 싶은데 며칠 더 보기로 했다.', place: 'paper', who: 'meOnly', face: 'uneasy', run: 'rest', emote: '...', light: 'night', fx: '신뢰-1' },
   ],
   'd-fortune': [
-    { t: '{짝}이/가 점집에서 가면 붙는다고 한 대학마다 지도에 별을 그렸다. 그런데 {아이}이/가 가고 싶다던 대학은 하나도 없어서 애가 보기 전에 치우라고 했다.', place: 'living', who: 'couple', face: 'quiet', run: 'rest', light: 'night' },
+    { t: '{짝}이/가 점집에서 말한 쪽 학과가 있는 대학을 종이에 죽 적어 놨다. 그런데 {아이}이/가 가고 싶다던 대학은 하나도 없어서 애가 보기 전에 치우라고 했다.', place: 'living', who: 'couple', face: 'quiet', run: 'rest', light: 'night' },
     { t: '점집 말을 듣고 합격하라고 책상에 둔 물건을 {아이}이/가 거실로 내놨다. 그러더니 모의고사 날 아침에는 도로 책상에 올려놓고 나갔다.', place: 'roomDay', who: 'meOnly', run: 'rest', emote: '!', fx: '운+1' },
     { t: '점집에서 이름에 받침이 없는 대학이 좋다고 했다. 같이 갔던 박 부장이 회사에서도 그런 대학이 하나 더 생각났다고 알려 준다. 사실 나도 세어 보고 있었다.', place: 'office', who: 'boss', run: 'talk' },
   ],
@@ -376,7 +376,7 @@ Object.assign(afterBook, {
   // ── 고비 ──
   'h-enough': [
     { t: '학원비 본전을 뽑겠다던 {아이}이/가 질문을 안 끝내서 선생님이 퇴근을 못 하신다고 학원에서 전화가 왔다. 죄송해서 질문은 하루에 세 개만 하라고 했다.', place: 'academyDesk', who: 'meOnly', run: 'phone', emote: '땀' },
-    { t: '돈 때문에 학원을 석 달 쉬기로 한 {아이}이/가 학원 버스가 지나가자 고개를 돌려 끝까지 봤다. 아직 두 달이 넘게 남았다. 보내고 싶은 마음은 나도 굴뚝같다.', place: 'street', who: 'me', face: 'quiet', run: 'walk', emote: '...', fx: '의욕-1' },
+    { t: '돈 때문에 학원을 석 달 쉬기로 한 {아이}이/가 다니던 학원 앞을 지나는데 고개를 돌려 끝까지 봤다. 아직 두 달이 넘게 남았다. 보내고 싶은 마음은 나도 굴뚝같다.', place: 'street', who: 'me', face: 'quiet', run: 'walk', emote: '...', fx: '의욕-1' },
     { t: '가계부를 같이 본 뒤로 {아이}이/가 마트에서 내 카트를 검사한다. 맥주도 두 캔은 도로 갖다 놨다. 귀찮기는 해도 이번 달은 좀 덜 썼다.', place: 'store', who: 'me', face: 'focus', run: 'walk', emote: '돈' },
   ],
   'h-listless': [
@@ -519,7 +519,7 @@ Object.assign(afterBook, {
     {
       t: (s) =>
         s.count['h-bill'] % 2 === 0
-          ? '배달 음식을 끊기로 해 놓고 {짝}이/가 감자탕을 몰래 시켜 먹다가 들켰다. 지갑에서 쿠폰이 아홉 장이나 나왔다. 배달 앱부터 지우게 했다.'
+          ? '배달 음식을 끊기로 해 놓고 {짝}이/가 감자탕을 몰래 시켜 먹다가 들켰다. 지갑에서 쿠폰이 아홉 장이나 나왔다. 남은 쿠폰은 내가 다 뺏었다.'
           : '배달 음식을 끊었더니 {아이}이/가 냄비에 닭을 튀겼다. 부엌 천장까지 기름이 튀어서 {짝}이랑/랑 둘이 닦았다. 맛은 있었는데 이게 더 싼 건지는 모르겠다.',
       place: 'kitchen', who: 'family', face: 'startled', run: 'rest', emote: '땀',
     },
@@ -527,7 +527,7 @@ Object.assign(afterBook, {
   'h-gone': [
     { t: '문 닫은 학원 앞에서 만난 여섯 집이 단톡방을 만들었다. 한 집이 새 학원을 알아 왔는데 다들 한 달씩 낼 수 있는지부터 묻는다. 나도 그게 궁금했다.', place: 'chat', who: 'meOnly', run: 'phone' },
     {
-      t: '문 닫고 사라졌던 학원 원장이 옆 동네에 새로 연 학원 전단이 우리 아파트에도 붙었다. 첫 달은 반값이란다. {짝}이/가 보자마자 떼어서 버렸다.',
+      t: '문 닫고 사라졌던 학원 원장이 옆 동네에 새로 연 학원 전단이 우리 동네에도 붙었다. 첫 달은 반값이란다. {짝}이/가 보자마자 떼어서 버렸다.',
       place: 'street', who: 'me', face: 'school', run: 'walk',
       slip: { t: '문 닫은 학원 원장을 못 찾은 {짝}이/가 저녁마다 옆 동네까지 가서 새로 생긴 학원을 본다. 오늘은 꽈배기만 사 왔는데, 이제 그만 잊었으면 좋겠다.', place: 'street', who: 'partnerOnly', face: 'quiet', run: 'walk', light: 'night' },
     },

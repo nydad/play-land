@@ -116,7 +116,11 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
           el: bet.find((b) => b.dataset.key === (kept.bet === false ? 'no' : 'yes')) || bet[0],
           why: tell(s, kept.bet === false ? '{아이}한테 부담 주기 싫어서' : '{아이}이/가 먼저 말해 줘서'),
         }
-      if (step === 'report') return { el: button('next'), why: '', quiet: true }
+      // 초등학교와 중학교는 빨리 지나간다. 지난 계절 그대로 갈 때는 결과를 보고 바로 정한다.
+      if (step === 'report') {
+        const again = skimming() && !kept.once && kept.dir === s.dir && kept.role === s.role && button('same')
+        return again ? { el: again, why: '하던 대로', brief: true } : { el: button('next'), why: '', quiet: true, brief: skimming() }
+      }
       if (step === 'react') {
         const next = button('skip')
         // 대답은 저절로 넘어간다. 여기서는 읽을 만큼 지났을 때 한 번 재촉만 한다.
@@ -129,13 +133,23 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
             }
       }
       const pick = (kind, key, why) => {
-        const card = all(`button[data-sn="${kind}"]`).find((b) => b.dataset.key === key)
+        const card = all(`button[data-sn="${kind}"]`).find((b) => b.dataset.key === key),
+          on = card?.getAttribute('aria-pressed') === 'true'
         // 지난번 그대로 갈 때도 카드를 먼저 짚어 까닭을 말한다. 넘어가는 버튼에는 까닭을 붙이지 않는다.
-        if (card && (card.getAttribute('aria-pressed') !== 'true' || !kept.shown?.includes(kind)))
+        // 빨리 지나가는 초등학교와 중학교에서는 바꾸는 카드만 짚는다.
+        if (card && (!on || (!kept.shown?.includes(kind) && !skimming())))
           return { el: card, why, skim: true, after: () => (kept.shown = [...(kept.shown || []), kind]) }
         return { el: button('main'), why: '', quick: true }
       }
-      if (step === 'child') return pick('dir', kept.once ? 'once' : kept.dir, kept.why)
+      // 결과 없이 바로 카드가 나온 계절에도 마찬가지다.
+      const set = (kind, key) => all(`button[data-sn="${kind}"][aria-pressed="true"]`).some((b) => b.dataset.key === key)
+      if (step === 'child' && skimming() && !kept.shown && set('dir', kept.once ? 'once' : kept.dir) && set('role', kept.role) && button('main'))
+        return { el: button('main'), why: '하던 대로', skim: true }
+      if (step === 'child') {
+        const dir = kept.once ? 'once' : kept.dir
+        // 아이 카드가 지난번 그대로면 내 카드만 바꾼다.
+        return skimming() && set('dir', dir) && all('button[data-sn="role"]').length ? pick('role', kept.role, roleWhy(kept.role)) : pick('dir', dir, kept.why)
+      }
       if (step === 'me')
         return pick(
           'role',
@@ -522,20 +536,20 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
         : sum(news.map((v) => v.length))
     // 계절 카드는 석 달마다 같은 얼굴이 온다. 처음 보는 글처럼 오래 읽지 않는다.
     const time = p.skim
-      ? limit(900 + size * 11, 1200, 4200)
+      ? limit(500 + size * 11, 900, 4200)
       : p.quick
-        ? limit(250 + size * 14, 350, 2600)
+        ? limit(150 + size * 14, 250, 2600)
         : picks.length
-          ? limit(1200 + size * 27, 3600, 10500)
+          ? limit(700 + size * 27, 3200, 10500)
           : p.page
             ? limit(2000 + size * 55, 3500, 28000)
-            : limit(900 + size * 25, 1200, 7000)
+            : limit(400 + size * 25, 800, p.brief ? 5000 : 7000)
     // 8년을 본 끝에 나오는 졸업 장면은 아주 빠르게로 보던 사람도 읽을 수 있게 덜 줄인다.
     return time * (p.page ? Math.max(0.45, reading()) : reading())
   }
-  // 아무리 빨라도 무엇을 골랐는지는 눈에 들어와야 한다.
+  // 아무리 빨라도 무엇을 골랐는지는 눈에 들어와야 한다. 까닭이 길면 그만큼 더 짚고 있는다.
   const aimTime = (p) =>
-    p.quiet ? 0 : p.quick ? Math.max(260, 900 * reading()) : Math.max(620, 2000 * reading())
+    p.quiet ? 0 : p.quick ? Math.max(260, 480 * reading()) : Math.max(620, (560 + (p.why || '').length * 60) * reading())
 
   // ── 손과 띠 ─────────────────────────────────────────
   // 소매 색은 나(엄마 아빠)의 옷 색이다. 검지로 버튼을 짚는다.
@@ -776,7 +790,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     p.after?.()
     p.el.click()
     if (!was && $('pop').open) ownPop = true
-    rest = p.quiet ? 120 : 260
+    rest = p.quiet ? 120 : 180
   }
   let rest = 0
   // 놀이는 셈으로 끝내지만 말없이 지나가지 않는다. 그날 있었던 일이 한 줄씩 적히고 나서 결과가 나온다.
@@ -823,7 +837,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     if (doing.n < rows.length) {
       rows[doing.n++].classList.add('in')
       sfx('type')
-      doing.left = (doing.n === rows.length ? 1500 : 850) * reading()
+      doing.left = (doing.n === rows.length ? 1100 : 700) * reading()
       return
     }
     const { item } = doing
@@ -1097,7 +1111,9 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       'au-chip' + (auto.on ? ' au-live' : '')
     )
   const autoLabel = () => (auto.mode === 'mine' ? '방향은 내가 정해요.' : `‘${label()}’ 부모가 골라요.`)
-  const autoRoom = () => (auto.on && bar && view !== 'start' && view !== 'prologue' ? bar.offsetHeight : 0)
+  // 화면 아래에서 띠가 차지하는 높이. 넓은 화면의 띠는 바닥에서 조금 떠 있어서 그 틈까지 센다.
+  const autoRoom = () =>
+    auto.on && bar?.offsetHeight && view !== 'start' && view !== 'prologue' ? innerHeight - bar.getBoundingClientRect().top : 0
   function autoBoot() {
     const old = read(autoKey, null),
       kept = read('kipsi-speed', null)

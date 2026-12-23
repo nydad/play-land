@@ -109,7 +109,7 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
       {
         first: true,
         if: (s) => s.turn === 85,
-        t: '고등학교 첫 시험 전날 밤이다. 이번 시험부터는 대학 갈 때 보는 점수라고 하니 나까지 긴장된다.',
+        t: '고등학교 첫 시험 전날 밤이다. 이번 시험부터는 내신에 들어가서 대학 갈 때까지 남는다고 하니 나까지 긴장된다.',
       },
       {
         first: true,

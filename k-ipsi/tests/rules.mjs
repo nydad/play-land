@@ -556,6 +556,37 @@ test('원서를 낸 날의 점수로 굳고, 시험에 안 가면 떨어지고, 
   assert(s.outcomes[0].wait && !s.offers.length)
   assert(e.validRegular(s, [0]), '예비만 있으면 정시를 쓸 수 있다')
 })
+test('합격선: 등급과 백분위가 실제 입시의 폭 안에 있고, 높은 곳은 겨루는 자리도 높고, 작년 선은 표와 같은 글로 적힌다', () => {
+  assert.equal(e.colleges.length, 70)
+  for (const c of e.colleges) {
+    assert(c.grade >= 1 && c.grade <= 5, `${c.title} ${c.grade}등급`)
+    assert(c.pct >= 0 && c.pct <= 100, `${c.title} 백분위 ${c.pct}`)
+    // 서울은 백분위 60 아래로 못 간다. 정시에서 실기를 40퍼센트 보는 곳만 조금 낮아도 된다.
+    if (e.cityZone(c.area)) assert(c.pct >= (c.regular === '실기' ? 55 : 60), `서울 ${c.title} 백분위 ${c.pct}`)
+    // 올해 선이 작년과 똑같으면 글도 똑같다.
+    for (const [regular, line, text] of [[false, c.bar, e.gradeText(c.grade)], [true, c.cut, e.pctText(c.pct)]]) {
+      assert.equal(e.lineWords(c, regular), text, c.title)
+      assert.equal(e.lineWords(c, regular, line), text, c.title + ' 셈에서 되돌린 글')
+    }
+    // 올해 선이 오르면 등급은 작아지고 백분위는 커진다.
+    assert(e.scoreAsGrade(c, c.bar + 6) <= c.grade && e.scoreAsGrade(c, c.bar - 6) > c.grade, c.title)
+    assert(e.scoreAsPct(c, c.cut + 6) > c.pct && e.scoreAsPct(c, c.cut - 6) < c.pct, c.title)
+  }
+  // 합격선이 같으면 자리도 같고, 높은 학과는 자리가 꼭 더 높다. 자리는 소수 첫째까지만 적으니 백분위 0.25 안쪽은 같아져도 된다. 실기와 논술의 bar 는 내신이 아니라 그날 시험의 점수라 여기서 안 견준다.
+  const climbs = (list, better, line, what, close = 0) => {
+    assert(list.length > 5, what)
+    for (const a of list)
+      for (const b of list) {
+        const up = better(a, b),
+          at = line(a) - line(b)
+        if (up === 0) assert.equal(at, 0, `${what} ${a.title} / ${b.title}`)
+        else if (up > 0) assert(up < close ? at >= 0 : at > 0, `${what} ${a.title} / ${b.title} ${at}`)
+      }
+  }
+  for (const kind of ['교과', '종합'])
+    climbs(e.colleges.filter((c) => c.kind === kind), (a, b) => b.grade - a.grade, (c) => c.bar, kind)
+  climbs(e.colleges.filter((c) => c.regular !== '실기'), (a, b) => a.pct - b.pct, (c) => c.cut, '정시', 0.25)
+})
 test('원서에 적힌 안정, 적정, 소신은 정말 붙는 만큼이고, 여섯 장을 섞는 법에 따라 걱정이 갈린다', () => {
   // 같은 점수 차이로 해마다 다시 내 본다. 화면의 어림(earlyOdds)과 정말 붙은 비율이 어긋나면 안 된다.
   for (const [id, regular] of [[14, false], [20, false], [12, true]]) {
@@ -1192,7 +1223,8 @@ test('큰일: 이사해서 전학하면 옛 학교 이야기는 더 오지 않�
   const school = bigOnes.filter(({ def }) => def.within)
   assert(school.length, '학교에서 벌어지는 일이 없다')
   for (const big of school)
-    beforeBig().slice(0, 3).forEach((homes, n) => {
+    // 기숙사에 들어간 아이는 이사해도 그 학교를 그대로 다닌다.
+    beforeBig().filter((homes) => !e.highs[e.highKind(homes[big.id])]?.dorm).slice(0, 3).forEach((homes, n) => {
       const cards = offCards(big.def.help),
         s = copy(homes[big.id]),
         mine = ours(big),
@@ -1213,7 +1245,9 @@ test('큰일: 이사해서 전학하면 옛 학교 이야기는 더 오지 않�
           continue
         }
         e.weekTick(s)
-        if (!moved && s.affair?.step > early) {
+        // 가운데 이야기가 적게 오는 집은 끝나기 전에 이사한다.
+        const most = s.affair?.shape ? e.affairBeatsOf(big.id, s.affair.shape) : 99
+        if (!moved && s.affair && (s.affair.step > early || (s.affair.count || 0) >= Math.min(most, early + 1))) {
           assert(big.def.away != null, `${big.def.name}: 전학한 뒤의 끝 이야기(away)가 아직 없다`)
           s.현금 = 30000
           // 학교를 옮기게 되는 동네로 간다.

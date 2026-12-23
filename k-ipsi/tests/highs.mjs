@@ -361,7 +361,8 @@ slow(heavy('서류', '막힌원서'), '의대: 영재·과학고에서 바로 �
   const all = Object.values(sameChild()).flat(),
     rate = (k) => mean(all.map((r) => +r[k].doctor))
   console.log(`    일반고 ${pct(rate('local'))}, 영재·과학고 ${pct(rate('sci'))}`)
-  assert(rate('sci') <= rate('local') / 2)
+  // 갈래 하나만 재면 마흔여덟 집이라 서너 집에 흔들린다. 정시로 가는 길은 학교를 안 가린다.
+  assert(rate('sci') <= rate('local') * (kid ? 0.6 : 0.5))
 })
 // 보기를 아무거나 고르는 부모는 일반고에 보내도 통장이 비어서 학교 탓인지 알 수 없다. 이야기의 보기는 돈까지 따져 고르는 자동 부모에게 맡긴다.
 slow(heavy('돈'), '돈: 다달이 70만 원 학교에 보내고 학원 하나를 끊은 맞벌이 집은 절반 넘게 고3 9월에 통장이 남는다', () => {

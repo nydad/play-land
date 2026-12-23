@@ -1484,8 +1484,9 @@
   #under .fr-chart:has(.fr-rungs) .fr-head small {
     margin: 0;
     font-size: 12px;
+    line-height: 1.25;
     text-align: left;
-    white-space: nowrap;
+    word-break: keep-all;
   }
 }
 /* 좁은 창에서 쪽지까지 붙으면 칸에는 ‘지금’ 표시만 남긴다. */

@@ -714,7 +714,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
   const mixes = { study: [1, 2, 3], balance: [2, 2, 2], like: [1, 3, 2], easy: [2, 3, 1], save: [2, 3, 1] },
     // 안정을 한 장도 안 까는 집도 있다. 그래야 수시에 다 떨어지고 정시까지 가 보는 집이 나온다.
     dare = { study: 0.55, balance: 0.2, like: 0.4, easy: 0.1, save: 0.1 },
-    winterMix = { study: [2, 1, 2], balance: [2, 1, 3], like: [2, 2, 1], easy: [3, 2, 2], save: [3, 2, 1] }
+    winterMix = { study: [2, 1, 3], balance: [2, 2, 3], like: [2, 1, 3], easy: [3, 2, 2], save: [3, 2, 1] }
   function placeRank(s, way, c, { delta, level }, list) {
     const mine = mainTrack(s),
       cost = offerCosts(s, c)
@@ -738,7 +738,11 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     const way = wayNow(s, asked, 'apply'),
       wish = childCard(s, false)?.id ?? null,
       list = [],
-      all = colleges.filter((c) => suits(s, c) || c.id === wish).map((c) => ({ c, ...fitAt(s, c) })),
+      floor = winterFloor(s),
+      // 정시로 갈 수 있는 곳보다 낮은 데는 안 쓴다. 돈부터 보는 집과 마음 편한 게 먼저인 집은 그래도 쓴다.
+      all = colleges
+        .filter((c) => c.id === wish || (suits(s, c) && (way === 'easy' || way === 'save' || !wasteful(s, c, floor))))
+        .map((c) => ({ c, ...fitAt(s, c) })),
       open = (id) => !list.includes(id) && !canApply(s, id, list),
       level = (id) => all.find((r) => r.c.id === id)?.level
     // 아이가 고른 한 장. 아이 말대로 하는 집은 무리라도 넣고, 공부 먼저인 집은 아주 먼 곳이면 뺀다.
@@ -811,7 +815,9 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       )
     }
     const id = [...ids].sort((a, b) => score(b) - score(a))[0],
-      c = colleges[id]
+      c = colleges[id],
+      // 합격선은 화면에 적힌 숫자로 견준다. 수시는 등급, 정시는 백분위다.
+      highest = ids.every((v) => (isRegular ? colleges[v].pct <= c.pct : colleges[v].grade >= c.grade))
     const why =
       ids.length < 2
         ? '붙은 곳이 여기라서'
@@ -821,7 +827,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
             ? '등록금이 덜 들어서'
             : way === 'easy' && offerCosts(s, c).local
               ? '집에서 다닐 수 있어서'
-              : way === 'study'
+              : way === 'study' && highest
                 ? '합격선이 제일 높은 곳이라서'
                 : c.field === mainTrack(s)
                   ? '{아이}이/가 배우고 싶어 해서'
@@ -829,7 +835,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     return { id, score: score(id), why: tell(s, why) }
   }
   function recommend(s, asked) {
-    if (averageRecords(s) < 75) return { id: null, why: '성적이 조금 모자라서' }
+    if (!canBeRecommended(s)) return { id: null, why: `내신이 ${gradeText(recommendGrade)} 안에 못 들어서` }
     const way = wayNow(s, asked, 'recommend'),
       rows = colleges.filter((c) => c.recommended).map((c) => ({ c, ...fitAt(s, c) })),
       rank = (r) => (r.level ? 0 : 14 - r.delta) + placeRank(s, way, r.c, r, [])
@@ -1360,11 +1366,16 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     // 면접이나 몰린 지원자 때문에 떨어진 곳이 있으면 그 얘기를 한 줄 적는다.
     const blown = s.outcomes.find((r) => !r.win && r.slip > 0),
       crowded = s.outcomes.find((r) => !r.win && r.rush > 0 && r.score < r.cut && r.score >= r.cut - r.rush && r.cut - colleges[r.id][isRegular ? 'cut' : 'bar'] >= 4),
-      nameOf = (r) => colleges[r.id].school + particle(colleges[r.id].school, '은/는')
+      nameOf = (r) => colleges[r.id].title + particle(colleges[r.id].title, '은/는'),
+      // 작년과 올해의 합격선. 실기와 논술은 내신으로 뽑지 않아서 숫자를 안 적는다.
+      risen = (r) => {
+        const [from, to] = [lineWords(colleges[r.id], isRegular), lineWords(colleges[r.id], isRegular, r.cut)]
+        return from === to ? '많이' : `작년 ${from}에서 ${to}${particle(to, '으로/로')}`
+      }
     const lines = [
       won.length ? titles(won).join(', ') + ' 합격이다.' : waits.length ? '바로 붙은 곳은 없었다.' : '한 곳도 붙지 못했다.',
       waits.length ? '앞사람이 안 가면 붙는 예비 번호는 받았다. ' + waits.map((r) => colleges[r.id].title + ' ' + r.result.replace('예비 ', '')).join(', ') + '.' : '',
-      blown ? nameOf(blown) + ' 면접에서 말이 막혔다고 한다.' : crowded ? nameOf(crowded) + ' 올해 지원자가 갑자기 몰려서 합격선이 많이 올랐다.' : '',
+      blown ? nameOf(blown) + ' 면접에서 말이 막혔다고 한다.' : crowded ? `${nameOf(crowded)} 올해 지원자가 갑자기 몰려서 합격선이 ${risen(crowded)} 올랐다.` : '',
       near ? near.place.title + (near.state === 'win' ? '에도 붙었다.' : '는 떨어졌다.') : '',
       won.length ? '{아이}이/가 화면을 한 번 더 새로 열어 봤다. 그대로였다.' : waits.length ? '{아이}은/는 예비 번호를 달력에 적어 뒀다.' : isRegular ? '{아이}은/는 아직 추가 합격이 남았다고 했다.' : '{아이}이/가 먼저 밥 먹자고 했다. 나는 밥이 잘 안 넘어갔다.',
     ]

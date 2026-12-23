@@ -210,7 +210,7 @@ function labTotal({ mid, oral, practical }, final) {
 // sub 는 과목 번호. 외고는 영어, 과학고는 수학과 과학에서 석차가 크게 밀린다.
 function schoolRank(s, score, sway = 0, sub = 0) {
   const usual = normOf(s) * 0.6 + 33 + jasaGap(s, sub) * 0.75
-  return limit(Math.round(200 / (1 + Math.exp((score - usual) / 7)) + sway), 1, 200)
+  return limit(Math.round(200 / (1 + Math.exp((score - usual) / 6.5)) + sway), 1, 200)
 }
 function recordTerm(s) {
   if (s.academic.some((r) => r.turn === s.turn)) return s.academic.at(-1)
@@ -343,6 +343,9 @@ function examDifficulty(s, mod = 'real') {
 // 등급은 같은 시험을 본 아이들과 견준 자리다. 수학은 다들 몇 년씩 다니고 와서 같은 점수라도 등급이 박하고,
 // 통합사회와 통합과학은 다들 늦게 시작해서 조금 후하다. 점수는 그대로라 정시 셈은 바뀌지 않는다.
 const rivals = [0, 2, 0, -6, -6, 0]
+// 고3 6월 모의고사부터는 졸업생이 같이 본다. 재수하는 해에도 그렇다. 수능은 셋에 하나가 졸업생이라, 학교에서는 앞이던 아이도 뒤로 밀린다.
+const veterans = 5
+const withVeterans = (s) => s.turn >= 111
 function csat(s, mod = 'real', override) {
   const type = override ?? examDifficulty(s, mod),
     w = weatherDB[type],
@@ -352,6 +355,7 @@ function csat(s, mod = 'real', override) {
   const fortuity = real ? (roll(s, 'luckyDay') < Math.min(0.68, 0.06 + s.행운 * 0.01) ? 1.2 : 0) : 0
   const skillBonus =
     Math.min(3, s.examPractice * 0.45) + (real ? (roll(s, '그날') + roll(s, '그날 아침') - 1) * 4 : 0)
+  const crowd = withVeterans(s) ? veterans : 0
   const scores = mockSubjects.map((name, k) => {
     const rawBase = k === 5 ? Math.min(100, s.사회 * 0.64 + s.국어 * 0.36 + 5) : s[skills[k]]
     const coping = type === 2 ? (s.집중 - 48) * 0.04 : type === 0 ? (s.성실 - 55) * 0.035 : 0
@@ -367,7 +371,7 @@ function csat(s, mod = 'real', override) {
     )
     const displayed = Math.round(limit(normal + w.delta) / (k > 2 ? 2 : 1)),
       raw = displayed * (k > 2 ? 2 : 1)
-    const converted = limit(round(73 + (raw - w.delta - 73) * w.spread))
+    const converted = limit(round(73 + (raw - w.delta - 73) * w.spread - crowd))
     const band =
       k === 2
         ? Math.max(1, Math.ceil((100 - raw) / 10))
@@ -492,7 +496,8 @@ function roadmap(s) {
   const 정시 = s.mock.length
     ? round(mean(s.mock.slice(-2).map((t) => t.mean)))
     : round(mean(skills.slice(0, 5).map((t) => s[t])))
-  const diff = 학종 - 정시
+  // 등급과 백분위를 배치표의 같은 자에 놓고 견준다(outlook.js).
+  const diff = s.mock.length ? levelOfGrade(gradeNow(s)) - levelOfPct(pctNow(s.mock.at(-1))) : 0
   return {
     내신,
     학종,
@@ -506,6 +511,55 @@ function roadmap(s) {
     ready: s.mock.length > 0,
   }
 }
+// ── 진짜 자와 게임의 자 ──
+// 지원한 아이들끼리 견줘 다시 매긴 자리. 또래 한가운데가 68이고, 거기서 멀어질수록 차이가 벌어진다.
+const placed = (x, middle) => round(Math.max(0, 68 + (x - middle) * 1.7))
+// 정시는 전국에서 한 줄로 세운다. 의대를 다투는 맨 위 몇 점은 다시 크게 벌어진다.
+const ranked = (x) => {
+  const turns = [
+    [96, 93, 1.75],
+    [86, 85, 0.8],
+    [70, 69, 1],
+    [0, 22.8, 0.66],
+  ]
+  const [from, base, slope] = turns.find(([v]) => x >= v) || turns[3]
+  return round(Math.max(0, base + (x - from) * slope))
+}
+// 실력 점수를 수능 백분위와 내신 등급으로 옮기는 꺾은선. 등급이 갈리는 자리(백분위 96, 89, 77, 60, 40, 23, 11, 4)에서 꼭 맞는다.
+const pctCurve = [[0, 0], [36, 4], [44, 11], [52, 23], [60, 40], [70, 60], [79, 77], [85, 89], [91, 96], [94, 98], [97, 99.5], [100, 100]]
+// 내신 점수와 5등급제 평균 등급. 여섯 방식으로 키운 440집의 성적표에 맞췄다.
+const gradeCurve = [[48, 5], [54, 4.62], [60, 4.08], [68, 3.31], [80, 2.07], [88, 1.35], [91, 1.1], [95, 1.03], [100, 1]]
+const along = (rows, x, from = 0, to = 1) => {
+  const up = rows.at(-1)[from] > rows[0][from],
+    i = rows.findIndex((r) => (up ? r[from] >= x : r[from] <= x))
+  if (i <= 0) return rows[i < 0 ? rows.length - 1 : 0][to]
+  const [a, b] = [rows[i - 1], rows[i]]
+  return a[to] + ((x - a[from]) / (b[from] - a[from])) * (b[to] - a[to])
+}
+const pctOf = (point) => along(pctCurve, point),
+  pointOf = (pct) => along(pctCurve, pct, 1, 0),
+  gradeOf = (record) => along(gradeCurve, record),
+  // 전 과목 1등급은 전국에서 백 명에 한 명이다. 그 안에서는 점수로 갈린다.
+  recordOf = (grade) => Math.min(93, along(gradeCurve, grade, 1, 0))
+// 성적표에 찍힌 등급의 평균. 성적표가 아직 없으면 실력으로 어림한다.
+const gradeNow = (s) => {
+  const bands = (s.academic || []).flatMap((r) => r.rows.map((q) => q.band).filter(Boolean))
+  return bands.length ? mean(bands) : gradeOf(averageRecords(s))
+}
+// 고3 9월에 낸 수시 원서에는 3학년 1학기 성적까지만 들어간다. 12월에 조용히 적히는 2학기 성적을 섞으면 원서를 쓸 때 본 등급과 발표 때의 등급이 달라진다.
+const gradeSent = (s) => {
+  const sent = year(s) === 9 ? (s.academic || []).filter((r) => r.turn <= 114) : []
+  return sent.length ? gradeNow({ ...s, academic: sent }) : gradeNow(s)
+}
+// 모의고사나 수능 한 번의 국어, 수학, 탐구 평균 백분위. 영어와 한국사는 절대평가라 백분위가 없다.
+const pctPart = (exam, k) => pctOf(exam.scores[k].point - rivals[k])
+const pctNow = (exam) => (pctPart(exam, 0) + pctPart(exam, 1) + (pctPart(exam, 3) + pctPart(exam, 4)) / 2) / 3
+// 그 대학에 붙는 아이들이 보통 받는 영어 등급
+const usualEnglish = (pct) => (pct >= 97 ? 1 : pct >= 86 ? 2 : pct >= 70 ? 3 : 4)
+const testLine = (pct) => ranked(pointOf(pct) - (usualEnglish(pct) - 1) * 1.35)
+const fileLine = (grade, kind) => placed(recordOf(grade), kind === '종합' ? 74.7 : 73)
+// 실기와 논술 날 넘어야 하는 점수
+const dayLines = { 4: 88, 9: 82, 16: 76, 17: 65, 19: 67, 35: 71, 46: 74, 47: 80, 48: 84, 49: 70, 50: 58, 51: 65, 52: 57, 53: 82, 54: 70, 55: 58, 58: 76, 68: 73, 69: 73 }
 // 대학 이름은 산과 강, 옛 동네에서 따온 지어낸 이름이다. campus 의 이름만 고치면 게임 전체가 바뀐다.
 const collegeTiers = [
   '서울 최상위',
@@ -556,83 +610,90 @@ const colleges = (() => {
     namgang: ['남강대', 9, 5],
   }
   return [
-    // 학교, 학과, 전형, 진로, 군, 수시 기준, 정시 기준, 최저, 특별 전형, 정시 방식, 추천이 있어야 하나
-    ['hanguk', '의예과', '종합', 2, '나', 91, 94, '의약'],
-    ['gwanghwa', '의예과', '교과', 2, '가', 90, 93, '의약', '', '단계형', true],
-    ['inwang', '의예과', '종합', 2, '가', 88, 92, '의약'],
-    ['cheonggye', '약학과', '교과', 2, '나', 86, 90, '의약', '', '', true],
-    ['gwanghwa', '약학과', '논술', 2, '가', 85, 90, '약술', '', '서류'],
-    ['hanguk', '컴퓨터공학', '종합', 1, '나', 85, 88, '국수'],
-    ['inwang', '경영학', '교과', 0, '가', 83, 86, '교과', '', '', true],
-    ['gwanghwa', '언론영상', '종합', 0, '가', 82, 85, '교과', '', '서류'],
-    ['hanguk', '국어국문', '종합', 0, '나', 83, 86, '없음'],
-    ['namsan', '경제학', '논술', 0, '나', 81, 85, '국수'],
-    ['hangang', '반도체공학', '교과', 1, '다', 81, 86, '교과'],
-    ['deoksu', '한의예과', '종합', 2, '가', 86, 90, '의약'],
-    ['nakdong', '의예과', '종합', 2, '다', 85, 91, '의약'],
-    ['duryu', '약학과', '교과', 2, '다', 83, 88, '의약'],
-    ['nakdong', '기계공학', '교과', 1, '가', 74, 77, '둘칠'],
-    ['duryu', '사회복지', '종합', 0, '나', 70, 74, '없음'],
-    ['hyehwa', '시각디자인', '실기', 3, '다', 76, 78, '없음'],
-    ['yuldong', '콘텐츠제작', '실기', 3, '가', 65, 68, '없음'],
-    ['moran', '간호학', '교과', 2, '나', 72, 76, '둘칠'],
-    ['dalseong', '체육교육', '실기', 3, '나', 67, 72, '없음'],
-    ['tancheon', '환경공학', '종합', 1, '다', 65, 67, '없음'],
+    // 학교, 학과, 전형, 진로, 군, 작년 수시로 붙은 아이들의 내신(5등급제), 작년 정시로 붙은 아이들의 국수탐 백분위,
+    // 최저, 특별 전형, 정시 방식, 추천이 있어야 하나.
+    // 두 숫자는 대입정보포털 어디가의 2026학년도 결과(최종 등록자 70% 컷)를 비슷한 대학끼리 묶어 옮긴 것이다. 내신은 9등급제를
+    // 부산시교육청과 경기진학지도협의회 표로 5등급제에 맞췄다. 실용음악처럼 대학이 안 알려 주는 곳은 이웃한 학과로 대신했다.
+    ['hanguk', '의예과', '종합', 2, '나', 1.0, 99.5, '의약'],
+    ['gwanghwa', '의예과', '교과', 2, '가', 1.0, 99, '의약', '', '단계형', true],
+    ['inwang', '의예과', '종합', 2, '가', 1.0, 99, '의약'],
+    ['cheonggye', '약학과', '교과', 2, '나', 1.0, 96.8, '의약'],
+    ['gwanghwa', '약학과', '논술', 2, '가', 2.0, 98, '약술', '', '서류'],
+    ['hanguk', '컴퓨터공학', '종합', 1, '나', 1.1, 95.3, '국수'],
+    ['inwang', '경영학', '교과', 0, '가', 1.1, 93.5, '교과', '', '', true],
+    ['gwanghwa', '언론영상', '종합', 0, '가', 1.4, 93, '교과', '', '서류'],
+    ['hanguk', '국어국문', '종합', 0, '나', 1.3, 96.4, '없음'],
+    ['namsan', '경제학', '논술', 0, '나', 2.6, 91, '국수'],
+    ['hangang', '반도체공학', '교과', 1, '다', 1.1, 93.8, '교과'],
+    ['deoksu', '한의예과', '종합', 2, '가', 1.1, 97.5, '의약'],
+    ['nakdong', '의예과', '종합', 2, '다', 1.0, 97.1, '의약'],
+    ['duryu', '약학과', '교과', 2, '다', 1.0, 93.3, '의약'],
+    ['nakdong', '기계공학', '교과', 1, '가', 1.6, 85.5, '둘칠'],
+    ['duryu', '사회복지', '종합', 0, '나', 2.5, 65.4, '없음'],
+    ['hyehwa', '시각디자인', '실기', 3, '다', 2.0, 75, '없음'],
+    ['yuldong', '콘텐츠제작', '실기', 3, '가', 2.6, 59.5, '없음'],
+    ['moran', '간호학', '교과', 2, '나', 1.6, 81, '둘칠'],
+    ['dalseong', '체육교육', '실기', 3, '나', 2.8, 61, '없음'],
+    ['tancheon', '환경공학', '종합', 1, '다', 2.8, 68.3, '없음'],
     // 해마다 자리가 남는 지방 사립 세 곳. 학교 성적이 4등급 끝이어도 넣어 볼 만하다.
-    ['seomjin', '자율전공', '교과', 0, '다', 46, 55, '없음'],
-    ['jinyang', '소프트웨어', '교과', 1, '가', 49, 61, '없음'],
-    ['cheonghak', '문화기획', '종합', 0, '나', 48, 59, '없음'],
-    ['geumjeong', '의예과', '교과', 2, '가', 85, 92, '평균의', '지역인재', '충실도'],
-    ['geumjeong', '약학과', '교과', 2, '나', 83, 89, '수학약', '지역인재', '충실도'],
-    ['biseul', '치의예과', '종합', 2, '나', 84, 91, '의약', '지역인재'],
-    ['yuseong', '의예과', '종합', 2, '나', 87, 93, '의약', '지역인재'],
-    ['mudeung', '간호학', '교과', 2, '다', 73, 78, '둘칠', '지역인재'],
-    ['namgang', '환경공학', '교과', 1, '다', 66, 72, '없음', '농어촌 6년'],
-    ['geumjeong', '치의예과', '교과', 2, '가', 86, 92, '평균치', '농어촌 6년', '충실도'],
-    ['chungjang', '식품영양', '종합', 1, '다', 62, 65, '없음'],
-    ['pangyo', 'AI융합', '교과', 1, '가', 82, 86, '국수'],
-    ['gyeryong', '초등교육', '종합', 0, '나', 79, 83, '둘칠'],
-    ['pyeongchon', '심리학', '교과', 0, '가', 76, 81, '둘칠'],
-    ['bulam', '실용음악', '실기', 3, '다', 71, 73, '없음'],
-    ['duryu', '심리학', '종합', 0, '가', 65, 69, '없음'],
-    ['geumjeong', '국어국문', '교과', 0, '나', 73, 77, '둘칠'],
-    ['bulam', '경영학', '교과', 0, '다', 81, 84, '교과'],
-    ['pyeongchon', '소프트웨어', '종합', 1, '나', 68, 71, '없음'],
-    ['nakdong', '컴퓨터공학', '교과', 1, '나', 77, 81, '둘칠'],
-    ['pangyo', '기계공학', '종합', 1, '다', 79, 83, '없음'],
-    ['dalseong', '간호학', '종합', 2, '가', 66, 70, '없음'],
-    ['bulam', '간호학', '종합', 2, '다', 76, 80, '없음'],
-    ['geumjeong', '간호학', '교과', 2, '다', 79, 82, '둘칠'],
-    ['deoksu', '간호학', '교과', 2, '나', 82, 85, '교과'],
-    ['nakdong', '체육교육', '실기', 3, '나', 74, 77, '없음'],
-    ['hyehwa', '실용음악', '실기', 3, '가', 80, 82, '없음'],
-    ['cheonggye', '시각디자인', '실기', 3, '나', 84, 86, '없음'],
+    ['seomjin', '자율전공', '교과', 0, '다', 3.1, 51.9, '없음'],
+    ['jinyang', '소프트웨어', '교과', 1, '가', 3.0, 33.4, '없음'],
+    ['cheonghak', '문화기획', '종합', 0, '나', 3.2, 32.8, '없음'],
+    ['geumjeong', '의예과', '교과', 2, '가', 1.0, 96.5, '평균의', '지역인재', '충실도'],
+    ['geumjeong', '약학과', '교과', 2, '나', 1.0, 94.3, '수학약', '지역인재', '충실도'],
+    ['biseul', '치의예과', '종합', 2, '나', 1.2, 95, '의약', '지역인재'],
+    ['yuseong', '의예과', '종합', 2, '나', 1.0, 97.3, '의약', '지역인재'],
+    ['mudeung', '간호학', '교과', 2, '다', 1.8, 65, '둘칠', '지역인재'],
+    ['namgang', '환경공학', '교과', 1, '다', 2.7, 60.3, '없음', '농어촌 6년'],
+    ['geumjeong', '치의예과', '교과', 2, '가', 1.0, 97, '평균치', '농어촌 6년', '충실도'],
+    ['chungjang', '식품영양', '종합', 1, '다', 3.2, 39, '없음'],
+    ['pangyo', 'AI융합', '교과', 1, '가', 1.7, 83.8, '국수'],
+    ['gyeryong', '초등교육', '종합', 0, '나', 2.0, 77.7, '둘칠'],
+    ['pyeongchon', '심리학', '교과', 0, '가', 2.4, 65.6, '둘칠'],
+    ['bulam', '실용음악', '실기', 3, '다', 3.0, 62.1, '없음'],
+    ['duryu', '심리학', '종합', 0, '가', 2.4, 69, '없음'],
+    ['geumjeong', '국어국문', '교과', 0, '나', 1.8, 79.5, '둘칠'],
+    ['bulam', '경영학', '교과', 0, '다', 1.3, 85.6, '교과'],
+    ['pyeongchon', '소프트웨어', '종합', 1, '나', 2.7, 68, '없음'],
+    ['nakdong', '컴퓨터공학', '교과', 1, '나', 1.7, 81, '둘칠'],
+    ['pangyo', '기계공학', '종합', 1, '다', 1.8, 84.2, '없음'],
+    ['dalseong', '간호학', '종합', 2, '가', 1.7, 70, '없음'],
+    ['bulam', '간호학', '종합', 2, '다', 1.7, 87.3, '없음'],
+    ['geumjeong', '간호학', '교과', 2, '다', 1.4, 81.5, '둘칠'],
+    ['deoksu', '간호학', '교과', 2, '나', 1.2, 91.6, '교과'],
+    ['nakdong', '체육교육', '실기', 3, '나', 1.8, 70.2, '없음'],
+    ['hyehwa', '실용음악', '실기', 3, '가', 2.7, 75, '없음'],
+    ['cheonggye', '시각디자인', '실기', 3, '나', 1.8, 79.7, '없음'],
     // 실기 전형은 아이가 배우는 갈래에서만 고른다. 갈래마다 낮은 데부터 높은 데까지 네댓 곳은 있어야 한다.
-    ['pyeongchon', '시각디자인', '실기', 3, '나', 70, 73, '없음'],
-    ['dalseong', '시각디자인', '실기', 3, '가', 58, 61, '없음'],
-    ['tancheon', '실용음악', '실기', 3, '나', 65, 68, '없음'],
-    ['yuseong', '실용음악', '실기', 3, '다', 57, 60, '없음'],
-    ['cheonggye', '체육교육', '실기', 3, '가', 82, 85, '없음'],
-    ['moran', '체육교육', '실기', 3, '다', 70, 73, '없음'],
-    ['chungjang', '체육교육', '실기', 3, '가', 58, 61, '없음'],
+    ['pyeongchon', '시각디자인', '실기', 3, '나', 2.6, 59.5, '없음'],
+    ['dalseong', '시각디자인', '실기', 3, '가', 3.0, 43, '없음'],
+    ['tancheon', '실용음악', '실기', 3, '나', 3.4, 59.5, '없음'],
+    ['yuseong', '실용음악', '실기', 3, '다', 3.7, 43, '없음'],
+    ['cheonggye', '체육교육', '실기', 3, '가', 1.7, 83.1, '없음'],
+    ['moran', '체육교육', '실기', 3, '다', 1.6, 70, '없음'],
+    ['chungjang', '체육교육', '실기', 3, '가', 3.4, 45.5, '없음'],
     // 서울 중위권. 3.0까지는 서울에 최상위와 상위 대학만 있어서, 2~3등급 아이가 서울에서 쓸 데가 거의 없었다.
     // 저장이 번호를 기억하므로 새 줄은 맨 끝에만 붙인다.
-    ['bukak', '경영학', '종합', 0, '가', 78, 81, '없음'],
-    ['bukak', '컴퓨터공학', '교과', 1, '나', 79, 82, '둘칠'],
-    ['bukak', '언론영상', '논술', 0, '다', 75, 79, '없음'],
-    ['yongma', '소프트웨어', '종합', 1, '가', 75, 79, '없음'],
-    ['yongma', '경제학', '교과', 0, '나', 76, 80, '둘칠'],
-    ['yongma', '간호학', '종합', 2, '나', 74, 78, '없음'],
-    ['nodeul', '간호학', '교과', 2, '가', 77, 81, '둘칠'],
-    ['nodeul', '심리학', '종합', 0, '나', 73, 77, '없음'],
-    ['nodeul', '기계공학', '교과', 1, '다', 74, 78, '없음'],
-    ['surak', '사회복지', '종합', 0, '가', 71, 75, '없음'],
-    ['surak', '환경공학', '교과', 1, '나', 72, 76, '없음'],
-    ['surak', '국어국문', '교과', 0, '다', 72, 76, '없음'],
-    ['surak', '체육교육', '실기', 3, '다', 73, 76, '없음'],
-    ['surak', '시각디자인', '실기', 3, '가', 73, 76, '없음'],
-  ].map(([key, major, kind, field, group, bar, cut, min, special = '', way = '', pick = false], id) => {
-    const [school, tier, area, national] = campus[key]
+    ['bukak', '경영학', '종합', 0, '가', 1.9, 84.7, '없음'],
+    ['bukak', '컴퓨터공학', '교과', 1, '나', 1.4, 85.2, '둘칠'],
+    ['bukak', '언론영상', '논술', 0, '다', 2.9, 82.5, '없음'],
+    ['yongma', '소프트웨어', '종합', 1, '가', 2.2, 82.6, '없음'],
+    ['yongma', '경제학', '교과', 0, '나', 1.7, 83.6, '둘칠', '', '', true],
+    ['yongma', '간호학', '종합', 2, '나', 1.7, 86, '없음'],
+    ['nodeul', '간호학', '교과', 2, '가', 1.4, 82.7, '둘칠'],
+    ['nodeul', '심리학', '종합', 0, '나', 2.0, 80.8, '없음'],
+    ['nodeul', '기계공학', '교과', 1, '다', 1.6, 82.5, '없음'],
+    ['surak', '사회복지', '종합', 0, '가', 2.3, 73.1, '없음'],
+    ['surak', '환경공학', '교과', 1, '나', 2.0, 76.7, '없음'],
+    ['surak', '국어국문', '교과', 0, '다', 2.0, 73.6, '없음'],
+    ['surak', '체육교육', '실기', 3, '다', 2.9, 57.1, '없음'],
+    ['surak', '시각디자인', '실기', 3, '가', 2.7, 62.1, '없음'],
+  ].map(([key, major, kind, field, group, grade, pct, min, special = '', way = '', pick = false], id) => {
+    const [school, tier, area, national] = campus[key],
+      regular = way || (kind === '실기' ? '실기' : '수능'),
+      // 실기와 논술은 내신이 아니라 그날 넘어야 하는 점수로 뽑는다.
+      bar = dayLines[id] ?? fileLine(grade, kind),
+      test = testLine(pct)
     return {
       special,
       id,
@@ -641,11 +702,14 @@ const colleges = (() => {
       kind,
       field,
       group,
+      grade,
+      pct,
+      // 겨룰 때 쓰는 자리. 화면에는 언제나 등급과 백분위로 보인다(lineWords).
       bar,
-      cut,
+      cut: round(regular === '실기' ? test * 0.6 + bar * 0.4 : test),
       min,
       recommended: pick,
-      regular: way || (kind === '실기' ? '실기' : '수능'),
+      regular,
       area,
       tier,
       national: !!national,
@@ -851,21 +915,6 @@ function canApply(s, id, prior = s.picks) {
     return '이 대학에는 같은 방식으로 한 장만 쓸 수 있어요'
   return ''
 }
-// 대학은 학교 점수를 그대로 쓰지 않는다. 지원한 아이들끼리 견줘 다시 매긴 점수(환산 점수)로 뽑는다.
-// 또래 한가운데가 68점쯤이고, 거기서 멀어질수록 차이가 벌어진다.
-const placed = (x, middle) => limit(round(68 + (x - middle) * 1.7))
-// 정시는 전국에서 한 줄로 세운다. 백분위 98은 되어야 의대, 90 안팎이 서울 상위, 80이 수도권,
-// 70이 지방 거점 국립, 50이 지방 사립이 되게 꺾었다. 의대를 다투는 맨 위 몇 점은 다시 크게 벌어진다.
-const ranked = (x) => {
-  const turns = [
-    [96, 93, 1.75],
-    [86, 85, 0.8],
-    [70, 69, 1],
-    [0, 22.8, 0.66],
-  ]
-  const [from, base, slope] = turns.find(([v]) => x >= v) || turns[3]
-  return limit(round(base + (x - from) * slope))
-}
 // 실기를 갈고닦은 달. 학원에서 배운 저녁과 취미로 한 저녁을 같이 센다.
 function drillMonths(s) {
   const mine = artOf(s) === 2 ? 'hobby:3' : 'hobby:5'
@@ -885,12 +934,12 @@ function earlyScore(s, c) {
     s.school && year(s) < 10 && wentTo(s) === 'sci' && doctorish(c) && ['교과', '논술'].includes(c.kind) ? highs.sci.doc[2] : 0
   const field =
     record && ['종합', '교과'].includes(c.kind) ? record.fields[c.field] : mean(t.map((k) => s[skills[k]]))
-  if (c.special && c.kind === '교과')
-    return placed(
-      profile.내신 * 0.8 + (0.4 * field + 0.35 * profile.내신 + 0.25 * (record?.성실 ?? s.성실) + fit) * 0.2,
-      73,
-    )
-  if (c.kind === '교과') return placed(profile.내신 * 0.84 + field * 0.16 + cold, 73)
+  // 교과전형은 성적표에 찍힌 등급으로 뽑는다. 등급이 같으면 점수로 갈린다.
+  if (c.kind === '교과') {
+    const grade = gradeSent(s)
+    // 전 과목 1등급끼리는 등급으로 못 가린다. 그때는 점수만 본다.
+    return placed((grade < 1.005 ? Math.max(recordOf(1), profile.내신) : recordOf(grade) * 0.85 + profile.내신 * 0.15) + cold, 73)
+  }
   if (c.kind === '실기')
     return placed(
       s.표현 * 0.5 +
@@ -904,7 +953,7 @@ function earlyScore(s, c) {
     )
   if (c.kind === '논술')
     return placed(s.국어 * 0.35 + s.표현 * 0.28 + field * 0.37 + cold + (s.flags.essay || 0), 70)
-  return placed(profile.학종 * 0.8 + field * 0.2 + fit + taught + (hasInterview(c) ? s.flags.interview || 0 : 0), 74)
+  return placed(profile.학종 * 0.8 + field * 0.2 + fit + taught + (hasInterview(c) ? s.flags.interview || 0 : 0), 76)
 }
 const subjectWeights = [
   [0.38, 0.23, 0.24, 0.15],
@@ -961,25 +1010,29 @@ function freezeRegular(s) {
 }
 // 해마다 붙는 점수가 얼마나 흔들리나. 학교 성적으로만 뽑는 교과전형은 작년과 비슷하고, 서류와 면접, 실기, 논술은 까 봐야 안다.
 // 실기는 학교마다 하루씩, 같은 아이도 어제와 오늘이 다르다.
-const swayOf = (c, regular) => (regular ? 7 : { 교과: 9, 종합: 16, 논술: 18, 실기: 18 }[c.kind])
+// 어디가의 2025, 2026학년도 결과를 견주면 교과는 0.1~0.2등급, 정시는 백분위 75~93에서 3~6쯤 움직인다. 의대를 다투는 맨 위는 그 절반이다.
+const swayOf = (c, regular) => (regular ? 3.4 : { 교과: 6, 종합: 15, 논술: 18, 실기: 18 }[c.kind])
+const steady = (c) => (c?.pct >= 95 ? 0.6 : 1)
 // 올해 지원자가 많은지. 여섯 장의 합격선이 함께 오르내린다. 눈에 띄게 많거나 적은 해에만 9월 뉴스에 나온다.
-const tideWidth = 15
+const tideWidth = 11
 const tideOf = (s) => round((roll(s, '올해 수시', year(s) * 12) - 0.5) * tideWidth)
-const tideNews = (s) => (tideOf(s) > 4.5 ? 1 : tideOf(s) < -4.5 ? -1 : 0)
+const tideNews = (s) => (tideOf(s) > tideWidth * 0.3 ? 1 : tideOf(s) < -tideWidth * 0.3 ? -1 : 0)
 // 작년에 지원자가 적었던 학과. 그 숫자를 보고 올해 사람이 몰리기 쉽다.
 const quietAt = (s, c) => roll(s, '작년에 빈 곳' + c.id, year(s) * 12) < 0.2
 const rushOdds = (quiet) => (quiet ? 0.42 : 0.08)
-// 학교마다 따로 튀는 해. 수시는 갑자기 몰리면 합격선이 7~12점 오르고, 드물게 비면 4~8점 내린다.
-// 정시는 수능 점수로 한 줄을 세우는 자리라 덜 튄다. 열에 한 곳이 4~7점 오르고, 그만큼 내려가는 곳도 드물게 있다.
+// 등급으로만 뽑는 교과는 몰려도 덜 튄다.
+const rushSize = (c) => (c.kind === '교과' ? 0.65 : 0.85)
+// 학교마다 따로 튀는 해. 수시는 갑자기 몰리면 합격선이 0.3~0.5등급 오르고, 드물게 비면 0.2~0.3등급 내린다.
+// 정시는 수능 점수로 한 줄을 세우는 자리라 덜 튄다. 열에 한 곳이 백분위로 3~5쯤 오르고, 그만큼 내려가는 곳도 드물게 있다.
 function rushAt(s, c, regular = false) {
   if (regular) {
-    const by = round(4 + roll(s, '정시 쏠린 만큼' + c.id, year(s) * 12) * 3),
+    const by = round((2.4 + roll(s, '정시 쏠린 만큼' + c.id, year(s) * 12) * 1.7) * steady(c)),
       at = roll(s, '정시 쏠림' + c.id, year(s) * 12)
     return at < 0.1 ? by : at > 0.94 ? -by : 0
   }
   const r = roll(s, '쏠림' + c.id, year(s) * 12),
     more = roll(s, '쏠린 만큼' + c.id, year(s) * 12)
-  return r < rushOdds(quietAt(s, c)) ? round(7 + more * 5) : r > 0.95 ? -round(4 + more * 4) : 0
+  return r < rushOdds(quietAt(s, c)) ? round(rushSize(c) * (7 + more * 5)) : r > 0.95 ? -round(rushSize(c) * (4 + more * 4)) : 0
 }
 // 면접장에서 말이 막히는 일. 식탁에서 연습한 아이, 말하기가 되는 아이는 덜 막힌다.
 function talkSlip(s, c) {
@@ -1000,18 +1053,46 @@ function earlyOdds(c, delta, tide = null, quiet = false) {
     ease = waitRoom[c.kind][0] * waitRoom[c.kind][1] * 0.72 + { 교과: 0, 종합: 0.8, 논술: 0.8, 실기: 1.5 }[c.kind],
     pass = (k) => limit((delta + ease - k + w) / (2 * w), 0, 1),
     q = rushOdds(quiet),
-    one = (k) => q * pass(k + 9.5) + 0.05 * pass(k - 6) + (0.95 - q) * pass(k),
+    one = (k) => q * pass(k + 9.5 * rushSize(c)) + 0.05 * pass(k - 6 * rushSize(c)) + (0.95 - q) * pass(k),
     slip = hasInterview(c) ? 0.24 : 0,
     all = (k) => (slip ? slip * one(k + 8.5) : 0) + (1 - slip) * one(k)
   return tide != null ? all(tide) : mean([-3, -2, -1, 0, 1, 2, 3].map((n) => all((n * tideWidth) / 7)))
 }
 // 정시 세 장도 같은 식으로 어림한다. 가·나·다군 모두 수능 점수로 견주므로 전형은 따지지 않는다.
-const winterWidth = 9
-function winterOdds(delta, tide = null) {
-  const w = swayOf(null, true) / 2,
+const winterWidth = 4
+function winterOdds(delta, tide = null, c = null) {
+  const w = (swayOf(null, true) * steady(c)) / 2,
     pass = (k) => limit((delta + 1.7 - k + w) / (2 * w), 0, 1),
-    all = (k) => 0.1 * pass(k + 5.5) + 0.06 * pass(k - 5.5) + 0.84 * pass(k)
-  return tide != null ? all(tide) : mean([-3, -2, -1, 0, 1, 2, 3].map((n) => all((n * winterWidth) / 7)))
+    jump = 3.25 * steady(c),
+    all = (k) => 0.1 * pass(k + jump) + 0.06 * pass(k - jump) + 0.84 * pass(k)
+  return tide != null ? all(tide * steady(c)) : mean([-3, -2, -1, 0, 1, 2, 3].map((n) => all((n * winterWidth * steady(c)) / 7)))
+}
+// 학교장 추천은 내신 평균이 이 등급 안에 드는 아이에게 준다. 추천으로 뽑는 곳은 의예과(1.0등급), 경영학(1.1등급), 경제학(1.7등급) 셋이다.
+const recommendGrade = 2
+const canBeRecommended = (s) => gradeNow(s) <= recommendGrade + 0.001
+// ── 화면에 적는 말 ──
+// 겨루는 자리(bar, cut)를 사람이 아는 숫자로 바꾼다. 수시는 내신 등급, 정시는 국어·수학·탐구 백분위다.
+// 작년 합격선에서는 c.grade, c.pct 와 꼭 같고, 거기서 멀어진 만큼만 옮긴다. 그래서 적힌 숫자와 붙고 떨어진 결과가 어긋나지 않는다.
+const gradeText = (g) => (Math.round(g * 10) / 10).toFixed(1) + '등급',
+  pctText = (p) => (p >= 99 ? '백분위 99 이상' : '백분위 ' + Math.round(p))
+const handsOn = (c) => ['실기', '논술'].includes(c.kind)
+const scoreAsPct = (c, value) => limit(pctOf(pointOf(c.pct) + (value - c.cut) / 0.9)),
+  // recordOf 는 93점에서 멈춰서 1.0등급이 1.07로 돌아온다. 그만큼을 빼야 작년과 같은 선이 작년과 같은 글로 적힌다.
+  // 종합은 사람이 서류를 읽고 뽑는다. 붙는 자리가 흔들린 만큼의 절반은 등급이 아니라 활동 기록 때문이라, 등급으로는 절반만 옮긴다.
+  scoreAsGrade = (c, value) => limit(gradeOf(recordOf(c.grade) + (value - c.bar) / (c.kind === '종합' ? 3.4 : 1.7)) + c.grade - gradeOf(recordOf(c.grade)), 1, 5)
+// value 가 없으면 작년 합격선이다. 실기와 논술은 내신으로 뽑지 않아서 언제나 작년에 붙은 아이들의 내신만 적는다.
+const lineWords = (c, regular, value = null) =>
+  regular ? pctText(value == null ? c.pct : scoreAsPct(c, value)) : gradeText(value == null || handsOn(c) ? c.grade : scoreAsGrade(c, value))
+// 우리 아이. 교과와 종합은 성적표에 찍힌 그대로 적고, 정시는 그 대학이 과목을 섞는 대로 옮겨 적는다.
+const ourWords = (s, c, regular, value = null) => (regular ? pctText(scoreAsPct(c, value ?? regularScore(s, c))) : gradeText(gradeSent(s)))
+// 등급만으로는 다 말 못 하는 것. 종합은 활동 기록, 실기와 논술은 그날의 시험이 가른다.
+function besideGrade(s, c, value = null) {
+  if (c.kind === '실기') return '실기가 더 중요해요'
+  if (c.kind === '논술') return '논술 시험이 더 중요해요'
+  if (c.kind !== '종합') return ''
+  const plain = placed(recordOf(gradeSent(s)), 74.7),
+    more = (value ?? earlyScore(s, c)) - plain
+  return more > 3 ? '활동 기록이 좋아요' : more < -3 ? '활동 기록이 모자라요' : '활동 기록은 보통이에요'
 }
 const fitNames = ['무리', '소신', '적정', '안정']
 // 이름은 정말 붙는 만큼만 붙인다: 안정은 열에 여덟, 적정은 열에 넷, 소신은 열에 한둘, 무리는 거의 없다.
@@ -1019,9 +1100,9 @@ const fitNames = ['무리', '소신', '적정', '안정']
 const fitOdds = [0.07, 0.26, 0.57]
 const fitEdges = {}
 const edgesOf = (c, regular = false) =>
-  (fitEdges[regular ? '정시' : c.kind + hasInterview(c)] ??= fitOdds.map((p) => {
+  (fitEdges[regular ? '정시' + steady(c) : c.kind + hasInterview(c)] ??= fitOdds.map((p) => {
     let d = -30
-    while ((regular ? winterOdds(d) : earlyOdds(c, d)) < p) d += 0.1
+    while ((regular ? winterOdds(d, null, c) : earlyOdds(c, d)) < p) d += 0.1
     return d
   }))
 const fitLevel = (c, delta, regular) => edgesOf(c, regular).filter((d) => delta >= d).length
@@ -1040,10 +1121,10 @@ function deltaIn(c, level, regular = false) {
 // list 는 [학과, 점수 차이, 최저까지 남은 등급]. 올해가 어떤 해인지는 뉴스에 난 만큼만 안다.
 function riskIn(s, list, regular = false) {
   const news = regular ? 0 : tideNews(s),
-    years = news ? [4.8, 5.4, 6, 6.6, 7.2].map((n) => n * news) : [-3.6, -1.8, 0, 1.8, 3.6]
+    years = (news ? [0.32, 0.36, 0.4, 0.44, 0.48].map((n) => n * news) : [-0.24, -0.12, 0, 0.12, 0.24]).map((n) => n * tideWidth)
   // 면접과 논술은 같은 날이라 한 곳만 갈 수 있다. 붙을 만한 쪽에 간다고 친다.
   const at = years.map((tide) => {
-    const rows = list.map(([c, delta, room]) => [c, regular ? winterOdds(delta, tide) : earlyOdds(c, delta, tide, quietAt(s, c)) * floorOdds(room)]),
+    const rows = list.map(([c, delta, room]) => [c, regular ? winterOdds(delta, tide, c) : earlyOdds(c, delta, tide, quietAt(s, c)) * floorOdds(room)]),
       best = (ok) => Math.max(0, ...rows.filter(([c]) => ok(c)).map(([, p]) => p)),
       both = regular ? 0 : Math.min(best(hasInterview), best((c) => c.kind === '논술'))
     const all = rows.map(([, p]) => p)
@@ -1052,11 +1133,21 @@ function riskIn(s, list, regular = false) {
   })
   return { none: mean(at.map(([p]) => p)), many: mean(at.map(([, n]) => n)) }
 }
+// 모의고사 성적으로 정시에 마음 놓고 갈 수 있는 가장 높은 자리. 수시에 하나라도 붙으면 정시를 못 쓰니, 이보다 낮은 데는 수시로 쓰지 않는다.
+function winterFloor(s) {
+  const exam = s.mock.at(-1)
+  if (!exam) return 0
+  const sure = colleges.filter((c) => !c.special && c.regular === '수능' && fitLevel(c, round(regularScore(s, c, exam) - c.cut), true) === 3)
+  return Math.max(0, ...sure.map((c) => c.cut))
+}
+// 붙으면 아까운 원서인가
+const wasteful = (s, c, floor = winterFloor(s)) => c.cut < floor - 2
 // 담임 선생님께 맡긴 원서. 아이가 말한 곳은 빼지 않고, 안정 하나, 적정 둘셋, 소신 둘셋으로 채운다. 안정도 남는 점수가 가장 적은 데로 고른다.
 function teacherPicks(s, have = [], wish = null) {
   const list = [...have],
     open = (id) => !list.includes(id) && !canApply(s, id, list),
-    all = colleges.filter((c) => suits(s, c)).map((c) => ({ c, ...fitAt(s, c) })),
+    floor = winterFloor(s),
+    all = colleges.filter((c) => suits(s, c) && !wasteful(s, c, floor)).map((c) => ({ c, ...fitAt(s, c) })),
     mine = mainTrack(s)
   if (wish != null && open(wish)) list.push(wish)
   const rank = ({ c, delta, level }) =>
@@ -1112,11 +1203,11 @@ function evaluateOffers(s, regular = false) {
         : round((saved != null ? saved + bonus : earlyScore(s, c)) - slip),
       pass = regular || gate(c, s.sat)
     const uncertainty =
-      (roll(s, '경쟁' + id + (regular ? '정' : '수')) - 0.5) * swayOf(c, regular) +
+      (roll(s, '경쟁' + id + (regular ? '정' : '수')) - 0.5) * swayOf(c, regular) * (regular ? steady(c) : 1) +
       // 그해 지원자가 몰리면 여섯 장이 함께 밀린다. 다 붙는 해도 있고, 믿었던 데까지 떨어지는 해도 있다.
-      (regular ? (roll(s, '올해 정시', year(s) * 12) - 0.5) * winterWidth : tideOf(s))
+      (regular ? (roll(s, '올해 정시', year(s) * 12) - 0.5) * winterWidth * steady(c) : tideOf(s))
     const rush = rushAt(s, c, regular),
-      cut = Math.min(97, round((regular ? c.cut : c.bar) + uncertainty + rush))
+      cut = round((regular ? c.cut : c.bar) + uncertainty + rush)
     const stageMiss = regular
         ? frozen.type === '단계형' && !frozen.invited
         : hasInterview(c) && s.flags.finalists && !s.flags.finalists.includes(id),

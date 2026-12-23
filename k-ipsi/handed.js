@@ -987,6 +987,20 @@ const handedBook = {
   'z-moved-friend': { me: true, what: '전에 살던 동네의 {옛친구}이/가 {아이}은/는 요즘 바쁘냐고 전화했다. 같이 떡볶이 먹을 사람이 없어서 심심하다고 한다. 우리 집에 와서 저녁을 먹고 싶은 눈치다.' },
 }
 
+// ── 학기 성적표의 평균 등급 ──
+// 성적표 한 장에 찍힌 등급의 평균. 등급을 안 매기는 영재학교 성적표면 null 이다.
+function termGrade(s, r) {
+  if (typeof giftedCard === 'function' && giftedCard(s, r)) return null
+  const bands = r.rows.map((q) => q.band).filter(Boolean)
+  return bands.length ? mean(bands) : null
+}
+// i 번째 성적표가 그 앞 학기보다 올랐나. 등급 하나가 바뀌면 평균이 0.2쯤 움직인다. 등급이 없으면 점수로 본다.
+function termWay(s, i) {
+  const [was, now] = [s.academic[i - 1], s.academic[i]],
+    [a, b] = [termGrade(s, was), termGrade(s, now)],
+    up = a == null || b == null ? (now.score - was.score) / 2 : (a - b) / 0.15
+  return up >= 1 ? 'up' : up <= -1 ? 'down' : 'same'
+}
 // ── 저절로 지나가는 화면 ──
 // 이야기가 아닌 일 가운데 ‘확인’만 누르게 되는 것들. 처음 한 번과 큰 날에는 화면을 열고, 나머지는 한 장면으로 지나간다.
 // 무슨 일인지(what), 누르면 어떻게 되는지(take), 직접 보거나 고르러 가는 단추의 이름(open)을 돌려준다. 묻기만 해서는 집이 바뀌지 않는다.
@@ -1011,23 +1025,27 @@ const passScreens = (() => {
       if (!s.academic.length || year(s) >= 9 || s.academic.at(-1).turn === s.turn) return null
       const z = structuredClone(s),
         r = recordTerm(z),
-        gap = round(r.score - s.academic.at(-1).score),
+        was = termGrade(z, z.academic.at(-2)),
+        grade = termGrade(z, r),
+        way = termWay(z, z.academic.length - 1),
         core = r.rows.filter((v) => !v.art).toSorted((a, b) => b.score - a.score),
         name = '고' + (year(s) - 6) + ' ' + (month(s) === 7 ? 1 : 2) + '학기 성적표'
-      if (gap <= -5) return null
-      const moved =
-        gap >= 1 ? `지난번보다 ${gap}점 올라서 한시름 놨다` : gap <= -1 ? `지난번보다 ${-gap}점 떨어져서 좀 걱정이다` : '지난번이랑 비슷하다'
+      if (grade != null && was != null ? grade - was >= 0.5 : r.score - s.academic.at(-1).score <= -5) return null
+      // 영재학교 성적표에는 등급이 없어서 점수로 말한다.
+      const text = grade == null ? r.score + '점' : gradeText(grade),
+        then = grade == null || was == null ? '지난 학기' : `지난 학기(${gradeText(was)})`,
+        moved = { up: `${then}보다 올라서 한시름 놨다`, down: `${then}보다 떨어져서 좀 걱정이다`, same: text === (was == null ? '' : gradeText(was)) ? '지난 학기와 똑같다' : `${then}와 비슷하다` }[way]
       return {
         who: 'child',
         open: '자세히 보기',
-        what: tell(s, `{아이}이/가 ${name}를 가져왔다. 다섯 과목 평균이 ${r.score}점으로 ${moved}. ${core[0].name}${particle(core[0].name, '이/가')} 제일 높고 ${core.at(-1).name}${particle(core.at(-1).name, '이/가')} 제일 낮다.`),
-        scene: { place: 'kitchenNight', who: 'child', face: gap >= 1 ? 'cheer' : gap <= -1 ? 'quiet' : 'home', light: 'night' },
+        what: tell(s, `{아이}이/가 ${name}를 가져왔다. ${grade == null ? '다섯 과목 평균이' : '평균'} ${text}으로 ${moved}. ${core[0].name}${particle(core[0].name, '을/를')} 제일 잘했고 ${core.at(-1).name}${particle(core.at(-1).name, '이/가')} 제일 아쉽다.`),
+        scene: { place: 'kitchenNight', who: 'child', face: { up: 'cheer', down: 'quiet', same: 'home' }[way], light: 'night' },
         take() {
           recordTerm(s)
           const short = s.academic.at(-1).support,
             was = s.피로
           extraClass(s)
-          note(s, name, tell(s, `평균 ${r.score}점. ${core[0].name}${particle(core[0].name, '을/를')} 제일 잘했다.`), 'dinner')
+          note(s, name, tell(s, `평균 ${text}. ${core[0].name}${particle(core[0].name, '을/를')} 제일 잘했다.`), 'dinner')
           return short
             ? { then: tell(s, '점수나 출석이 모자란 수업이 있어서 방학 첫 주에 학교에 나가 보충 수업을 들었다. 졸업에는 문제가 없다고 한다.'), moved: [['피로', round(s.피로 - was)]], scene: { place: 'school', who: 'child', face: 'sleepy' } }
             : {}

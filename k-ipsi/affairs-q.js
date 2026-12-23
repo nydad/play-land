@@ -1161,7 +1161,7 @@
       when: (s) => s.turn - (s.seen['c-parttime'] ?? -9) > 3,
       truths: { want: 3, home: 2, friend: 2 },
       heat: 57,
-      creep: 2.4,
+      creep: 1.9,
       push: { 피로: 38, 신뢰: -28, 집중: -20 },
       help: { role: ['near'], dir: ['save'] },
       aid: '‘아이 옆에 있어 준다’나 ‘돈을 아낀다’를 고르면 잦아들어요.',

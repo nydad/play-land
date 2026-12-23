@@ -2165,7 +2165,7 @@ const {
       section(
         '과목',
         list('fp-list fp-lessons', rows),
-        `막대의 세로줄은 ${year(s) === 10 ? '재수생' : grades[year(s)]} 보통 실력인 ${Math.round(norm)}점이에요.`,
+        `막대의 세로줄은 ${year(s) === 10 ? '재수하는' : grades[year(s)]} 보통 아이의 실력이에요.`,
       ) +
       manual(s) +
       section('버릇과 마음', list('fp-list', ways))
@@ -2363,14 +2363,20 @@ const {
         : `<i class="${d > 0 ? 'up' : 'down'}">${arrow(d > 0)}${Math.round(Math.abs(d))}</i>`
   // 영재학교는 등급을 안 매기므로 ‘내신 2등급쯤’을 적지 않는다.
   function marks(rows) {
-    const bandOf = (grade = '') => (!/등급쯤$/.test(grade) ? grade : s.school === highNames.gift ? '' : '내신 ' + grade)
+    const near = (grade = '') => (/등급쯤$/.test(grade) && s.school === highNames.gift ? '' : grade)
     const cards = rows.map(
       (r) =>
         `<li><span>${subject(r.sub)}</span><b>${r.score}</b>` +
-        `<em>${bandOf(r.grade ?? '')}</em>${change(r.diff)}</li>`,
+        `<em>${near(r.grade ?? '')}</em>${change(r.diff)}</li>`,
     )
     return `<ul class="fp-marks" style="--n:${rows.length}">${cards.join('')}</ul>`
   }
+  // 고등학교 시험은 점수 옆에 내신으로 몇 등급쯤인지도 적는다. 중학교 시험에는 등급이 없다.
+  const bandOf = (rows) => {
+    const bands = rows.map((r) => r.band).filter(Boolean)
+    return bands.length ? gradeText(mean(bands)) : ''
+  }
+  const testMean = (r) => `평균 ${Math.round(r.mean)}점` + (bandOf(r.rows) ? `, 내신 ${bandOf(r.rows)}쯤` : '')
   const counts = ['', '한', '두', '석', '넉', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한', '열두']
   // 많이 알수록 고른 일이 틀어질 확률이 준다(calendar.js 의 riskOf).
   const rumors = [
@@ -2421,14 +2427,15 @@ const {
             : '아직 본 시험이 없어요.',
         )
       : `<div class="fp-sheet"><p><b>${grades[year(last)]} ${last.name}</b> ` +
-        `평균 <b>${Math.round(last.mean)}점</b> ${change(last.diff)}</p>` +
+        `평균 <b>${Math.round(last.mean)}점</b> ${change(last.diff)}` +
+        `${bandOf(last.rows) ? ` 내신 <b>${bandOf(last.rows)}</b>쯤` : ''}</p>` +
         `${marks(last.rows)}${quote(last.line)}</div>` +
         (exams.length > 2
           ? columns(
               exams.slice(-12).map((r, i, all) => ({
                 v: r.mean,
                 foot: month(r) + (year(r) === year(all[i - 1] || {}) ? '' : `<em>${grades[year(r)]}</em>`),
-                read: `${stamp(r)} ${r.name} 평균 ${Math.round(r.mean)}점`,
+                read: `${stamp(r)} ${r.name} ${testMean(r)}`,
               })),
               '지난 시험 평균',
               0,
@@ -2503,7 +2510,8 @@ const {
         const gifted = typeof giftedCard === 'function' && giftedCard(s, r)
         const rows = r.rows.map((q) => (gifted ? [q.name, Math.round(q.score), creditGrade(q)] : [q.name, Math.round(q.score), q.level, q.band ? q.band + '등급' : '–']))
         return more(
-          `고${Math.floor(i / 2) + 1} ${(i % 2) + 1}학기, 평균 ${Math.round(r.score)}점`,
+          `고${Math.floor(i / 2) + 1} ${(i % 2) + 1}학기, 평균 ` +
+            (!gifted && bandOf(r.rows) ? `${bandOf(r.rows)} (${Math.round(r.score)}점)` : `${Math.round(r.score)}점`),
           table(gifted ? ['과목', '점수', '학점'] : ['과목', '점수', '성취도', '등급'], rows) +
             soft(r.support && `${r.support}과목은 보충 수업을 듣고 학점을 받아요.`),
           i === s.academic.length - 1,
@@ -2516,36 +2524,23 @@ const {
     const rows = [...(s.trials || []), ...(s.lastMock || []), ...s.mock, ...sats]
       .sort((a, b) => b.turn - a.turn)
       .map((t) => [
-        `${grades[year(t)]} ${sats.includes(t) ? '수능' : month(t) + '월'}`,
+        `${grades[year(t)]} ${sats.includes(t) ? '수능' : month(t) + '월'}<small>${pctText(pctNow(t))}</small>`,
         ...t.scores.slice(0, 5).map((q) => q.grade + '등급'),
       ])
     const mocks = rows.length
       ? `<div class="fp-wide">${table(['시험', '국어', '수학', '영어', '사회', '과학'], rows)}</div>`
-      : soft('고1 3월 모의고사부터 등급이 여기에 쌓여요.')
-    const way = typeof roadmap === 'function' && s.academic.length ? roadmap(s) : null
-    const power = way
-      ? section(
-          '지금까지 쌓은 것',
-          list(
-            'fp-list',
-            [
-              ['cap', '학교 성적', way.내신],
-              ['성실', '학교생활 기록', way.학종],
-              ['시간', '수능 실력', way.정시],
-            ].map(
-              ([art, name, v]) =>
-                `<li style="--v:${limit(v)}">${pic(art, 22)}<b>${name}</b>${track}${number(v)}</li>`,
-            ),
-          ),
-          // 수능을 본 뒤에는 준비하라는 말이 늦다.
-          finished(s) ? '' : way.hint,
-        )
-      : ''
+      : soft('고1 3월 모의고사부터 등급과 백분위가 여기에 쌓여요.')
+    const last = [...(s.trials || []), ...s.mock, ...sats].toSorted((a, b) => a.turn - b.turn).at(-1)
+    const power = s.academic.length ? standsAt(s, last, sats.includes(last)) : ''
     const chosen = s.subjects.map((i) => menus[i]?.name).filter(Boolean)
     return {
       power,
       tested: rows.length,
-      mocks: section(sats.length ? '모의고사와 수능' : '모의고사', mocks),
+      mocks: section(
+        sats.length ? '모의고사와 수능' : '모의고사',
+        mocks,
+        rows.length ? '여기 등급은 1부터 9까지 있어요. 5까지 있는 내신 등급보다 촘촘하게 나눈 거예요.' : '',
+      ),
       terms: section(
         '고등학교 성적',
         line('지금까지 모은 학점', `${s.credits}/192`) +
@@ -2553,6 +2548,36 @@ const {
           (terms || soft('학기가 끝나면 여기에 성적표가 쌓여요.')),
       ),
     }
+  }
+
+  // 지금 원서를 쓰면 대학이 볼 세 가지. 내신은 등급, 수능은 백분위, 활동 기록은 원서 화면과 같은 말(besideGrade)로 적는다.
+  function standsAt(s, exam, real) {
+    const way = roadmap(s),
+      gifted = typeof giftedCard === 'function' && giftedCard(s, s.academic.at(-1)),
+      grade = gradeSent(s),
+      pct = exam ? pctNow(exam) : 0,
+      top = Math.min(99, Math.round(pct)),
+      paper = colleges.find((c) => c.kind === '종합' && !c.special && c.field === mainTrack(s)) || colleges.find((c) => c.kind === '종합')
+    const rows = [
+      // 영재학교는 등급을 안 매긴다.
+      !gifted && ['cap', '학교 성적', ((5 - grade) / 4) * 100, gradeText(grade)],
+      ['성실', '활동 기록', 50 + (earlyScore(s, paper) - placed(recordOf(grade), 74.7)) * 2.5, besideGrade(s, paper).replace(/^활동 기록[은이] /, '')],
+      exam && ['시간', real ? '수능' : '모의고사', pct, pctText(pct)],
+    ].filter(Boolean)
+    const words = [
+      !gifted && '학교 성적은 내신 등급이에요. 등급은 1이 가장 좋고 5까지 있어요.',
+      exam && `백분위 ${top}${particle(String(top), '은/는')} 100명 가운데 ${top}명보다 잘했다는 뜻이에요.`,
+      // 수능을 본 뒤에는 준비하라는 말이 늦고, 고3 모의고사를 보기 전에는 견줄 것이 없다.
+      !finished(s) && way.ready && way.hint,
+    ].filter(Boolean)
+    return section(
+      '대학에 낼 성적과 기록',
+      list(
+        'fp-list fp-stand',
+        rows.map(([art, name, v, word]) => `<li style="--v:${limit(v)}">${pic(art, 22)}<b>${name}</b>${track}<b class="fp-n">${word}</b></li>`),
+      ),
+      words.join(' '),
+    )
   }
 
   const pages = { 아이: pageChild, '우리 집': pageHome, 기록: pageRecord, 학교: pageSchool }

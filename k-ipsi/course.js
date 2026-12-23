@@ -573,7 +573,7 @@ function passWeek(s, luck) {
       out = luck && lessonKind(key) && chance < skip ? -1 : nightMark(ease, chance)
       // 처진 과목이나 안 맞는 방식은 자주 막히지만, 배우는 몫의 평균은 어느 저녁이나 같다.
       const share = luck ? ((nightLuck[out] ?? 0) / evenLuck(ease)) * even : even
-      grown[sub] += 0.1035 * stagePace[stage(s)] * gains[day] * power * share * s.aptitude * subjectPace[sub] * dirPace(s, sub)
+      grown[sub] += 0.0985 * stagePace[stage(s)] * gains[day] * power * share * s.aptitude * subjectPace[sub] * dirPace(s, sub)
     } else if (type === 'hobby') {
       const again = hobbyAgain[(played[n] = (played[n] ?? -1) + 1)] * (s.dir === 'like' ? 1.4 : 1)
       for (const [k, v] of Object.entries(hobbyGrowth[n] || {})) grown[skills.indexOf(k)] += v * again

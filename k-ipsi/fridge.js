@@ -29,14 +29,41 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNot
       : `<span class="fr-key"><i class="fr-magnet">♥</i>내 욕심${
           look.dream >= 0 ? '<i class="fr-dream">꿈</i>아이 꿈' : ''
         }<small>${tail(s, look)}</small></span>`
-  const tail = (s, look = ladder(s)) =>
-    s.registered != null || finished(s)
-      ? ''
-      : !look.clear
-        ? '입시 정보를 모으면 보여요'
-        : look.near && look.gap && look.now < look.top
-          ? `${rungs[look.now + 1][0]}까지 ${look.gap}점 더`
-          : `또래 ${crowd}명 중 ${look.rank}등쯤`
+  // 고등학생이 다음 칸과 견줄 숫자. 내신(5등급)과 모의고사 백분위 가운데 더 높은 칸에 닿는 쪽으로 적는다.
+  // 성적표가 아직 없거나 등급을 안 매기는 영재학교면 null 이다.
+  function markOf(s) {
+    // 재수하는 집은 첫 모의고사를 보기 전까지 지난 수능이 지금 성적이다.
+    // 고3 모의고사를 보기 전까지는 고1과 고2 때 본 모의고사로 견준다.
+    const last = year(s) >= 10 && !s.mock.length ? s.lastExam : null,
+      exam = s.mock.at(-1) || last || s.trials?.at(-1),
+      card = s.academic.at(-1),
+      grade = card && !giftedCard(s, card) ? gradeNow(s) : null,
+      pct = exam ? pctNow(exam) : null
+    const both = { grade, pct, name: last ? '지난 수능' : '모의고사' }
+    if (pct != null && (year(s) >= 10 || grade == null || levelOfPct(pct) > levelOfGrade(grade))) return { ...both, regular: true, n: pct }
+    return grade == null ? null : { ...both, regular: false, n: grade }
+  }
+  // 배치표 옆의 짧은 말. 고등학생 집에는 다음 칸의 합격선과 지금 성적을 나란히, 초등·중학생 집에는 이대로 크면 몇 등급쯤일지를 적는다.
+  const tail = (s, look = ladder(s)) => {
+    if (s.registered != null || finished(s)) return ''
+    if (!look.clear) return '입시 정보를 모으면 보여요'
+    const mine = markOf(s)
+    if (!mine)
+      return !look.near || s.school === highNames.gift
+        ? `또래 ${crowd}명 중 ${look.rank}등쯤`
+        : year(s) < 7
+          ? `이대로 크면 고등학교에서 ${gradeText(look.grade)}쯤`
+          : `이대로면 내신 ${gradeText(look.grade)}쯤`
+    const { regular, n, name } = mine,
+      line = look.next?.[regular ? 'pct' : 'grade'],
+      // 다들 잘하는 학교에서 받은 등급은 일반고 아이들의 합격선과 바로 견줄 수 없다.
+      fair = regular || ['local', 'work'].includes(highKind(s))
+    return line && fair && look.now < look.top && (regular ? Math.round(n) < line : n > line)
+      ? `${look.next.name}${particle(look.next.name, '은/는')} ${regular ? `${pctText(line)}부터, 지금\u00a0${Math.round(n)}` : `${gradeText(line)}부터, 지금\u00a0${gradeText(n)}`}`
+      : regular
+        ? `${name} ${pctText(n)}`
+        : `지금 내신 ${gradeText(n)}`
+  }
   function ladderRow(s, pace) {
     if (!pinned(s)) return ''
     const look = ladder(s, pace),
@@ -315,10 +342,26 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNot
   }
   // 누르면 열리는 큰 배치표. 자석은 여기서 옮긴다.
   const schools = (i) => {
-    const list = [...new Set(colleges.filter((c) => !c.special && rungOf(c.bar) === i).map((c) => c.school))]
+    const list = [...new Set(colleges.filter((c) => !c.special && rungAt(c) === i).map((c) => c.school))]
     if (i === 0) return '집에서 다니는 전문대 세 곳'
     // 셋째는 넓은 화면에서만 보인다.
     return list.slice(0, 2).join(', ') + (list[2] ? `<u>, ${list[2]}</u>` : '') + (list.length > 3 ? ' 등' : '')
+  }
+  // 그 칸에 작년에 붙은 아이들. 낮은 쪽 학과에 닿는 값이라 ‘부터’라고 적는다.
+  // 좁은 화면에서 줄이 나뉘어도 ‘백분위’와 숫자는 붙어 다닌다.
+  const needOf = (i) => `내신 ${gradeText(rungs[i][2])}이나 ${pctText(rungs[i][3]).replace(' ', '\u00a0')}부터`
+  // 큰 배치표 맨 위에서 지금 성적을 풀어 적는다.
+  function marksLine(s, look) {
+    const mine = markOf(s)
+    if (mine) {
+      const { grade, pct, name } = mine,
+        test = pct == null ? '' : `${name}${particle(name, '은/는')} ${tight(pctText(pct))}${particle(pctText(pct), '이에요/예요')}.`
+      if (grade == null || year(s) >= 10) return ' ' + test
+      // 두 성적이 닿는 칸보다 위를 가리키는 집에는 왜 그런지 말해 준다.
+      const reach = Math.max(rungOf(levelOfGrade(grade) + 0.01), pct == null ? 0 : rungOf(levelOfPct(pct) + 0.01))
+      return ` 지금 내신은 ${gradeText(grade)}이${test ? '고 ' + test : '에요.'}${look.now > reach ? ' 원서를 여러 장 쓰니까 조금 높은 데까지 봤어요.' : ''}`
+    }
+    return look.near && s.school !== highNames.gift ? ` 고등학교 내신으로는 ${gradeText(look.grade)}쯤 받을 것 같아요.` : ''
   }
   function rows(s) {
     const look = ladder(s),
@@ -348,7 +391,7 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNot
           `<span class="fr-name"><b>${c.name}${i === look.dream && still ? '<i class="fr-dream">꿈</i>' : ''}</b><em>${word}</em>${
             c.mail && still ? `<em>원서 ${c.mail}장을 냈어요</em>` : ''
           }` +
-          `${known ? `<small>${schools(i)}</small>` : ''}</span>` +
+          `${known ? `<small>${schools(i)}</small>` : ''}${i && (known || year(s) >= 7) ? `<small class="fr-need">${needOf(i)}</small>` : ''}</span>` +
           (still
             ? `<button type="button" class="fr-put" data-fr="wish:${i}" aria-pressed="${mine}" aria-label="${c.name}에 내 자석 붙이기">` +
               `${mine ? '♥<span>내 욕심</span>' : '붙이기'}</button>`
@@ -377,7 +420,7 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNot
       [spot, mood] = words[look.greed]
     return (
       `<div class="fr-sheet"><div class="fr-side"><p class="fr-now">${headline(s, look)}${
-        look.clear && still && !sent ? `이에요. 또래 ${crowd}명 중 ${look.rank}등쯤 해요.` : ''
+        look.clear && still && !sent ? `이에요. 또래 ${crowd}명 중 ${look.rank}등쯤 해요.${marksLine(s, look)}` : ''
       }</p>` +
       (still
         ? `<p class="fr-wish"><i class="fr-magnet">♥</i><span>하트 자석은 <b>내 욕심</b>이에요. ${
@@ -393,7 +436,10 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNot
         : '') +
       rules(s) +
       (still
-        ? '<p class="fr-help">불이 켜진 칸은 아직 갈 수 있는 곳이에요. 학년이 오를수록 하나씩 꺼지고, 성적이 오르면 다시 켜지기도 해요. ‘붙이기’를 누르면 하트 자석이 그 칸으로 가요.</p>'
+        ? '<p class="fr-help">불이 켜진 칸은 아직 갈 수 있는 곳이에요. 학년이 오를수록 하나씩 꺼지고, 성적이 오르면 다시 켜지기도 해요. ‘붙이기’를 누르면 하트 자석이 그 칸으로 가요.</p>' +
+          (s.정보 >= 55 || year(s) >= 7
+            ? '<p class="fr-help">칸마다 작년에 붙은 아이들의 성적을 적었어요. 내신 등급은 1이 가장 좋고 5까지 있어요. 백분위 75는 100명 가운데 75명보다 잘했다는 뜻이에요.</p>'
+            : '')
         : '') +
       `</div><ol class="fr-list">${rows(s)}</ol></div>`
     )

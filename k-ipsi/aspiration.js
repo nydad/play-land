@@ -108,8 +108,8 @@ function dreamCollege(s, from, to) {
   const { mid } = outlook(s),
     // 미술을 배우는 아이는 미술 쪽에서만 고른다. 음악과 체육도 그렇다(school.js 의 artOf).
     mine = colleges.filter((c) => c.field === mainTrack(s) && !c.special && suits({ ...s, goal: null }, c)),
-    near = mine.filter((c) => c.bar >= mid + from && c.bar <= mid + to),
-    far = (c) => Math.abs(c.bar - mid - (from + to) / 2),
+    near = mine.filter((c) => levelOf(c) >= mid + from && levelOf(c) <= mid + to),
+    far = (c) => Math.abs(levelOf(c) - mid - (from + to) / 2),
     list = near.length ? near : [...mine].sort((a, b) => far(a) - far(b)).slice(0, 1)
   return list[Math.floor(roll(s, '책상 앞 종이' + from) * list.length)].id
 }
@@ -119,10 +119,10 @@ function nearGoal(s) {
   if (s.goal?.near != null) return s.goal.near
   const far = colleges[goalOf(s)],
     now = dreamCollege(s, -4, 3)
-  if (colleges[now].bar < far.bar) return now
-  const easier = colleges.filter((c) => c.bar < far.bar && !c.special && suits({ ...s, goal: null }, c)),
+  if (levelOf(colleges[now]) < levelOf(far)) return now
+  const easier = colleges.filter((c) => levelOf(c) < levelOf(far) && !c.special && suits({ ...s, goal: null }, c)),
     same = easier.filter((c) => c.field === far.field),
-    gap = (c) => Math.abs(c.bar - far.bar + 5)
+    gap = (c) => Math.abs(levelOf(c) - levelOf(far) + 5)
   return (same.length ? same : easier).sort((a, b) => gap(a) - gap(b))[0]?.id ?? now
 }
 function currentApplicationTalk(s, regular) {

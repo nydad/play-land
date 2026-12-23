@@ -2176,6 +2176,10 @@ button.fp-next:hover:enabled {
 .fp-list .fp-n {
   text-align: right;
 }
+/* 대학에 낼 성적. 숫자 자리에 ‘2.1등급’, ‘백분위 84’가 들어간다. */
+.fp-stand li {
+  grid-template-columns: 22px 72px minmax(0, 1fr) auto;
+}
 .fp-list li > b:not(.fp-n) {
   white-space: nowrap;
 }
@@ -2507,6 +2511,11 @@ button.fp-next:hover:enabled {
 .fp-wide :is(th, td) {
   padding-inline: 3px;
 }
+.fp-wide td small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.3;
+}
 .fp-wide :is(th, td):first-child {
   padding-left: 6px;
   white-space: nowrap;
@@ -2705,6 +2714,9 @@ button.fp-next:hover:enabled {
   }
   .fp-lessons li {
     grid-template-columns: 22px 45px minmax(0, 1fr) 27px 83px;
+  }
+  .fp-stand li {
+    grid-template-columns: 22px 66px minmax(0, 1fr) auto;
   }
   .fp-list em {
     font-size: 13px;

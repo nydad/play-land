@@ -804,16 +804,16 @@ button.ad-answer {
   width: 100%;
   min-height: 62px;
   margin: 0;
-  border-color: #1d7a53;
+  border-color: #0f4d34;
   border-radius: 32px;
-  background: #35b27a;
+  background: #1d7a53;
   box-shadow: 0 0 0 0 #35b27a88;
   color: #fff;
   font-size: 21px;
   animation: ad-pulse 1.15s infinite;
 }
 button.ad-answer:hover:enabled {
-  background: #44c78b;
+  background: #23895f;
 }
 
 /* 대학 카드. 왼쪽 띠 색이 안정, 적정, 소신, 무리다. */
@@ -1007,7 +1007,7 @@ button.ad-env,
   position: absolute;
   top: 25px;
   right: 6px;
-  color: #cf4e63;
+  color: #b8324a;
   font-size: 13px;
   text-decoration: none;
 }
@@ -1272,6 +1272,18 @@ button.ad-offer.on {
   background: #e2dce4;
   color: #554b5c;
 }
+/* 작년 합격선과 우리 성적. 카드에서 이름 다음으로 먼저 보여야 한다. */
+.ad-line {
+  color: var(--ink, #382d44);
+}
+.ad-offer .ad-line {
+  grid-column: 2;
+  font-size: 14px;
+  word-break: keep-all;
+}
+.ad-offer:has(.ad-line) .ad-feel {
+  grid-row: 1/5;
+}
 .ad-way,
 .ad-by {
   grid-column: 2;
@@ -1281,6 +1293,9 @@ button.ad-offer.on {
 .ad-by {
   color: #4b3f55;
 }
+.ad-way.ad-line {
+  color: var(--ink, #382d44);
+}
 .ad-way u {
   margin-left: 6px;
   padding: 0 5px;
@@ -1289,6 +1304,9 @@ button.ad-offer.on {
   font-size: 12px;
   text-decoration: none;
   white-space: nowrap;
+}
+.ad-line u {
+  margin: 0 6px 0 0;
 }
 .ad-way u.no {
   border-color: #c98a78;
@@ -1923,7 +1941,8 @@ button.ad-path {
     font-size: 16px;
   }
   .ad-way,
-  .ad-by {
+  .ad-by,
+  .ad-offer .ad-line {
     font-size: 13px;
   }
   .ad-turn .ad-ask {
@@ -2000,11 +2019,15 @@ button.ad-path {
     grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 5px;
   }
+  /* 과목 이름, 등급, 백분위를 여섯 칸이 같은 높이에 놓는다. 좁은 칸에서는 이름과 백분위가 두 줄이 된다. */
   .ad-tiles.line .ad-tile {
-    grid-template-columns: 1fr;
-    justify-items: center;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+    align-items: baseline;
     min-height: 88px;
     padding: 6px 1px;
+    word-break: keep-all;
   }
   .ad-tiles.line .ad-tile span,
   .ad-tiles.line .ad-tile small,
@@ -2014,16 +2037,23 @@ button.ad-path {
     letter-spacing: -0.04em;
   }
   .ad-tiles.line .ad-tile b {
-    font-size: 26px;
+    justify-self: end;
+    font-size: 25px;
   }
   .ad-tiles.line .ad-tile i {
-    display: none;
-  }
-  .ad-tiles.line .ad-tile em {
-    top: auto;
-    right: 3px;
-    bottom: 30px;
+    justify-self: start;
+    margin-left: -2px;
     font-size: 11px;
+  }
+  /* 칸이 좁아서 화살표는 오른쪽 위 모서리에 걸친다. */
+  .ad-tiles.line .ad-tile em {
+    top: -7px;
+    right: -3px;
+    padding: 1px 2px;
+    border-radius: 50%;
+    background: #fffdf4;
+    font-size: 11px;
+    line-height: 1;
   }
   .ad-clock b {
     font-size: 54px;
@@ -2824,6 +2854,10 @@ button.ad-key.check {
   .ad-head {
     margin-bottom: 4px;
   }
+  /* 첫째 원서를 두고 얘기하는 자리. 낮은 화면에서는 빈 봉투 여섯 장보다 고를 말이 먼저 보여야 한다. */
+  .ad-slim:has(~ .ad-sides) {
+    display: none;
+  }
   .ad-small {
     margin: 4px 0;
   }
@@ -3314,4 +3348,39 @@ button.ad-key.check {
   font-size: 13px;
   font-style: normal;
   font-weight: 700;
+}
+/* 낮은 노트북에서는 모의고사와 수능 성적표 여섯 칸을 한 줄에 세워, 평균과 고를 말까지 한 화면에 넣는다. */
+@media (min-width: 811px) and (max-height: 760px) {
+  .ad-tiles {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .ad-tile {
+    min-height: 92px;
+    padding: 6px 2px;
+  }
+  .ad-tile span,
+  .ad-tile small {
+    font-size: 13px;
+  }
+  .ad-tile b {
+    font-size: 30px;
+  }
+  .ad-tile em {
+    top: -7px;
+    right: -3px;
+    padding: 1px 2px;
+    border-radius: 50%;
+    background: #fffdf4;
+    font-size: 12px;
+    line-height: 1;
+  }
+}
+/* 좁은 휴대폰의 세 칸짜리 성적표에서 화살표가 ‘통합과학’ 글자에 닿지 않게 한다. */
+@media (max-width: 480px) {
+  .ad-tiles:not(.line) .ad-tile em {
+    top: 4px;
+    right: 3px;
+    font-size: 11px;
+  }
 }

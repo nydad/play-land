@@ -460,8 +460,10 @@
 .fp button.fr-chart {
   padding-inline: 8px;
 }
+/* 합격선과 지금 등급을 나란히 적은 말은 길어서, 자리가 모자라면 통째로 다음 줄로 내려간다. */
 .fp .fr-key {
   display: flex;
+  flex-wrap: wrap;
   margin-top: 13px;
 }
 .fp .fr-chart .fr-head small {

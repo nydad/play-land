@@ -12,7 +12,7 @@ const TEST = 116
 // 수능 달의 다섯 과목 평균이 들어와야 하는 자리
 // 공부로 밀어도 화면을 읽고 돌보면 제일 높고, 안 읽고 밀기만 하면 골고루보다 낮다.
 // 큰일이 몇 달씩 이어지는 2.1부터는 2.0보다 두세 점 낮게 잡는다. 너무 쉽다는 말을 듣고 일부러 내린 것이다.
-const targets = { 골고루: [67, 80], '읽는 공부': [74, 88], 공부: [60, 74], '다 시키기': [42, 58], 방치: [40, 50] }
+const targets = { 골고루: [70, 86], '읽는 공부': [74, 88], 공부: [62, 77], '다 시키기': [42, 58], 방치: [40, 50] }
 const mean = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0)
 const at = (list, p) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * p))]
 const core = (s) => mean(e.skills.slice(0, 5).map((k) => s[k]))

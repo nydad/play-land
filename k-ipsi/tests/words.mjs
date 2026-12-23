@@ -243,7 +243,7 @@ for (const n of optional('nudges') || [])
 for (const [mark, pair] of Object.entries(e.learnedLines)) for (const line of pair) each(`learnedLines.${mark}`, '{아이}은/는 ' + line)
 // 배치표의 칸 이름은 줄을 내보낼 때 들어간다.
 for (const [way, sets] of Object.entries(optional('lampLines') || {}))
-  for (const [i, [line]] of sets.entries()) each(`lampLines.${way} ${i + 1}번째`, line, { extra: { 칸: '서울' } })
+  for (const [i, [line]] of sets.entries()) each(`lampLines.${way} ${i + 1}번째`, line, { extra: { 칸: '서울', 선: '2.0등급', 우리: '2.3등급' } })
 // 아이가 거는 약속. 시험과 과목과 점수는 그때 채운다.
 for (const [i, line] of (optional('betLines') || []).entries())
   for (const [과목, 시험] of [['국어', '중간고사'], ['수학', '기말고사'], ['영어', '1학기 기말']]) each(`betLines.${i}`, line, { extra: { 과목, 시험, 점: 72 } })

@@ -2881,8 +2881,11 @@ const { home, prologue, help, careerStep } = (() => {
         .join('')}</ol>
       <details class="st-fold"><summary>저장은 어떻게 되나요?</summary><p>이 기기에 저절로 저장돼요. 다음에 들어오면
         ‘이어하기’가 맨 위에 보여요. 브라우저 기록을 지우면 저장도 함께 지워져요.</p></details>
+      <details class="st-fold"><summary>등급과 백분위가 뭐예요?</summary><p>고등학교 성적표에는 등급이 나와요. 1등급이 가장 좋고
+        5등급까지 있어요. 학교 성적으로 가는 수시는 이 등급을 봐요. 모의고사와 수능에는 백분위가 나와요. 백분위 88은 100명
+        가운데 88명보다 잘했다는 뜻이에요. 수능으로 가는 정시는 이 숫자를 봐요.</p></details>
       <details class="st-fold"><summary>입시 규칙은 진짜인가요?</summary><p>2028학년도 대입 규칙을 간단하게 줄였어요. 학교와 대학
-        이름은 지어낸 거예요. 진짜 원서를 쓸 때는 그해 모집 요강을 꼭 보세요.</p></details>
+        이름은 지어낸 거예요. 합격선은 2026학년도 실제 입시 결과를 보고 비슷하게 맞췄어요. 진짜 원서를 쓸 때는 그해 모집 요강을 꼭 보세요.</p></details>
       <details class="st-fold"><summary>만든 방식과 글꼴</summary><p>도트 그림과 캔버스 효과, 합성음으로 만든 play land
         게임이에요. 배경과 인물 그림은 이미지 생성 도구로 만들었고, 조사한 자료의 출처는 개발 문서에 있어요.</p>
         <p><small>Galmuri © 2019–2025 Lee Minseo (quiple@quiple.dev) · SIL OFL 1.1</small></p></details>

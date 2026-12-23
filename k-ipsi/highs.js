@@ -28,16 +28,16 @@ const highNames = {
 }
 // 처음 나올 때 붙이는 한마디 풀이
 const highAbout = {
-  gift: '영재학교: 수학과 과학을 대학생처럼 연구하며 배우는 학교. 전국에서 뽑고 다 같이 기숙사에 산다',
-  sci: '과학고: 수학과 과학을 많이 배우는 학교. 우리 시·도에 사는 아이만 낸다',
-  lang: '외고: 외국어 하나를 정해 놓고 많이 배우는 학교',
-  jasa: '자사고: 등록금을 내는 대신 수업을 학교가 알아서 짜는 학교. 별마루고는 전국에서 뽑는다',
-  art: '예고: 그림이나 음악을 전공으로 배우는 학교',
+  gift: '영재학교: 수학과 과학을 대학생처럼 연구하며 배우는 학교예요. 전국에서 뽑고 다 같이 기숙사에 살아요.',
+  sci: '과학고: 수학과 과학을 많이 배우는 학교예요. 우리 시·도에 사는 아이만 뽑아요.',
+  lang: '외고: 외국어 하나를 정해 놓고 많이 배우는 학교예요.',
+  jasa: '자사고: 등록금을 비싸게 받고, 무엇을 얼마나 가르칠지 학교가 정하는 곳이에요. 별마루고는 전국에서 뽑아요.',
+  art: '예고: 그림이나 음악을 전공으로 배우는 학교예요.',
   // 체육 하는 아이가 보는 학교
-  sport: '체고: 운동을 전공으로 배우는 학교',
-  work: '마이스터고: 기술을 배워 바로 취업하는 학교. 등록금이 없다',
-  job: '특성화고: 기술을 배우는 학교. 취업도 하고 대학도 간다',
-  local: '일반고: 추첨으로 정해지는 보통 고등학교',
+  sport: '체고: 운동을 전공으로 배우는 학교예요.',
+  work: '마이스터고: 기술을 배워서 졸업하면 바로 취업하는 학교예요.',
+  job: '특성화고: 기술을 배우는 학교예요. 졸업하면 취업해도 되고 대학에 가도 돼요.',
+  local: '일반고: 시험 없이 추첨으로 정해지는 보통 고등학교예요.',
 }
 // 학교마다 다른 세 해. 과목은 국어 수학 영어 사회 과학 표현, 계열은 인문 자연 의약 예술 차례다.
 //   gap 다들 잘해서 성적이 밀리는 점수 · power 배우는 힘 · doc 대학 서류에서 쳐 주는 점수 · stage 실기 전형에서 쳐 주는 점수
@@ -405,6 +405,8 @@ function enterHigh(s, key = highWon(s)) {
     row = highs[kind]
   if (!row || kind === 'local') return false
   s.school = highName(s, key)
+  // 예고와 체고에 간 아이는 배우는 쪽으로 대학까지 간다. 목표 학과와 원서가 다른 과로 새지 않게 한다.
+  if (kind === 'art') s.interests[3] = Math.max(...s.interests) + (mainTrack(s) === 3 ? 0 : 2)
   s.schoolArea = s.area
   s.commute = row.commute
   // 3.0에서 이미 등록한 별마루고는 그때 들은 등록금을 그대로 낸다(mendHigh).
@@ -477,7 +479,7 @@ const dormOk = new Set(
       .split(' '),
   )
 // 나 혼자나 어른끼리 겪는 이야기라도 아이가 그 시간에 집이나 동네에 있어야 말이 되는 것. 학기 중인 기숙사 집에는 안 온다.
-const homeOnly = new Set('h-runaway h-lock h-lie h-desk h-cut c-wake c-examover c-pads c-night-ride d-sleepcafe d-umbrella-back d-live-queue d-shiny f-villain z-nam-lastbus z-nam-third2 z-pyeong-snack z-bong-rumor m-grad h-far-office z-child-no d-cat h-terminal z-far-talk'.split(' '))
+const homeOnly = new Set('c-remark h-runaway h-lock h-lie h-desk h-cut c-wake c-examover c-pads c-night-ride d-sleepcafe d-umbrella-back d-live-queue d-shiny f-villain z-nam-lastbus z-nam-third2 z-pyeong-snack z-bong-rumor m-grad h-far-office z-child-no d-cat h-terminal z-far-talk'.split(' '))
 // 부부의 일이지만 아이가 방에서 듣거나 옆에서 보는 이야기. 기숙사 집에는 아이가 집에 오는 주에 온다(calendar.js 의 dormShift).
 const homeWeek = new Set('h-separate h-bed h-fight h-fight-clean h-silent-note f-hangup f-bothmoms z-rent-bill d-translate d-bucket w-granny-kid w-granny-room w-debt-cut w-debt-kid w-debt-bad w-moms-child'.split(' '))
 // 학교에 다니는 때인가. 방학과 봄방학에는 기숙사 아이도 집에 있다. 수능을 보는 고3 11월에는 짐을 싸 와서 집에서 시험장에 간다.

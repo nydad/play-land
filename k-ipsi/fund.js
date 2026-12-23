@@ -3,6 +3,8 @@
 // 돈은 s.대학통장 에, 넣고 뺀 자취는 s.fund 에 있다. 달을 닫을 때 course.js 가 fundMonth 를 부른다.
 const fundSteps = [0, 5, 10, 20, 30, 50]
 // 사립대 등록금 어림값. 학교마다 다른 진짜 값은 붙은 뒤에 offerCosts 가 셈한다.
+// 이만큼 모이면 흐르는 줄에서 한 번 말한다.
+const fundMarks = [100, 300, 500, 1000, 1500, 2000, 3000]
 const fundGoals = [
   [410, '한 학기'],
   [820, '한 해'],
@@ -11,7 +13,10 @@ const fundGoals = [
 ]
 // 이야기에서 다달이 넣을 돈을 정한다. 통장이 없으면 만든다.
 function openFund(s, each) {
-  if (s.fund) return void (s.fund.each = each)
+  if (s.fund) {
+    if (each < s.fund.each) s.fund.cut = s.turn
+    return void (s.fund.each = each)
+  }
   s.fund = { each, from: s.turn, book: [], missed: 0, told: {} }
   s.대학통장 = 0
   fundBook(s, 0, '통장을 만들었다')
@@ -48,7 +53,7 @@ function fundMonth(s, n) {
     s.대학통장 += extra
     if (extra) fundBook(s, extra, '이자', 'rate')
   }
-  const step = [100, 300, 500, 1000, 1500, 2000, 3000].findLast((v) => before < v && s.대학통장 >= v)
+  const step = fundMarks.findLast((v) => before < v && s.대학통장 >= v)
   if (step) f.say = 'at' + step
 }
 // 통장에 넣거나 뺀 돈이 이야기에서 나오면 자취를 남긴다. applyEffects 뒤에 부른다.
@@ -80,7 +85,7 @@ const fundLines = {
   at1500: [
     'kitchenNight',
     'couple',
-    '{아이}이/가 잠든 뒤에 {짝}과/와 맥주를 한 캔씩 마셨다. 안 쓰고 모은 대학 통장이 1,500만 원을 넘어서 둘이 축하하기로 했다.',
+    '{아이}이/가 잠든 뒤에 {짝}과/와 맥주를 한 캔씩 마셨다. 대학 통장이 1,500만 원을 넘은 날이라 둘이 축하하기로 했다.',
   ],
   at2000: [
     'kitchenNight',
@@ -125,7 +130,7 @@ const fundLines = {
   gift: [
     'living',
     'child',
-    '{아이}이/가 세뱃돈에서 10만 원을 떼어 대학 통장에 넣으라고 줬다. 나머지는 쓸 데가 있다고 한다. 달라고도 안 했는데 먼저 내놓아서 좀 놀랐다.',
+    '{아이}이/가 모아 둔 세뱃돈에서 10만 원을 떼어 대학 통장에 넣으라고 줬다. 나머지는 쓸 데가 있다고 한다. 달라고도 안 했는데 먼저 내놓아서 좀 놀랐다.',
   ],
   lump: [
     'kitchenNight',
@@ -142,12 +147,19 @@ const fundLines = {
 function fundLine(s) {
   if (s.hush > 0 || !fundLines[s.fund?.say]) return null
   const said = s.fund.say,
+    full = said.startsWith('at') ? +said.slice(2) : 0
+  // 넘었다고 말하기 전에 그 돈을 꺼냈거나, 말이 밀리는 동안 다음 금액까지 넘었으면 말하지 않는다. 얼마 전에 넣는 돈을 줄이기로 한 집에는 못 넣었다는 말도 하지 않는다.
+  if ((full && (s.대학통장 < full || s.대학통장 >= (fundMarks.find((v) => v > full) ?? 1e9))) || (said.startsWith('miss') && s.turn - (s.fund.cut ?? -9) < 4)) return void (s.fund.say = '') || null
+  // 사이가 틀어진 부부는 케이크를 사거나 맥주를 같이 마시지 않는다.
+  const cold = full >= 1000 && (s.부부 < 32 || on(s, 'separate')),
     // 같은 일이 또 생기면 다른 말로 한다. 준비한 말을 다 했으면 말하지 않는다.
     key = [said, said + 'b', said + 'c'].find((k) => fundLines[k] && s.fund.told[k] == null)
   s.fund.say = ''
   if (!key) return null
   s.fund.told[key] = s.turn
-  const [place, who, text] = fundLines[key]
+  const [place, who, text] = cold
+    ? ['kitchenNight', 'meOnly', `대학 통장이 ${full === 1000 ? '천만 원' : full === 1500 ? '1,500만 원' : full / 1000 + '천만 원'}을 넘었다. {짝}한테 보여 줄까 하다가 요즘 서로 말도 잘 안 해서 그냥 앱을 닫았다.`]
+    : fundLines[key]
   return {
     act: 'fund',
     text: tell(s, text),

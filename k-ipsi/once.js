@@ -1705,7 +1705,7 @@ Object.assign(afterBook, {
     { t: '그 토요일부터 청소기는 내가 돌린다. {짝}은/는 소파에 앉아서 소파 밑도 하라고 시킨다. 말투는 얄밉지만 그래도 이제 말은 한다.', place: 'living', who: 'couple', face: 'home', run: 'walk' },
     {
       t: '퇴근이 늦은 날마다 {짝}이/가 “나는 뭐 놀다 왔어?” 하고 내 흉내를 낸다. 웃으면서 하는 말인데 나는 하나도 안 웃기다.', place: 'door', who: 'couple', face: 'uneasy', run: 'talk', fx: '부부-1',
-      slip: { t: '그날 꺼낸 여행 가방이 아직 안방 문 옆에 있다. {짝}도 나도 안 치운다. {아이}이/가 지나갈 때마다 비었는지 한 번씩 들어 본다.', place: 'living', who: 'child', face: 'quiet', run: 'rest', emote: '...', fx: '스트레스+2' },
+      slip: { t: '싸운 날 {짝}이/가 꺼낸 여행 가방이 아직 안방 문 옆에 있다. {짝}도 나도 안 치운다. {아이}이/가 지나갈 때마다 비었는지 한 번씩 들어 본다.', place: 'living', who: 'child', face: 'quiet', run: 'rest', emote: '...', fx: '스트레스+2' },
     },
     { t: '{짝}이/가 서운하다고 한 것 가운데 하나가 쓰레기를 늘 자기만 버린다는 거였다. 오늘은 내가 먼저 봉투를 묶어서 들고 나갔다.', place: 'door', who: 'couple', face: 'home', run: 'walk', fx: '부부+1' },
   ],
@@ -1718,7 +1718,7 @@ Object.assign(afterBook, {
     { t: '이번 달 용돈 봉투는 {짝}과/와 식탁에서 같이 넣었다. 똑같이 세어 넣고 이름도 둘이 나눠 썼다. {짝}이/가 내 글씨를 보고 오랜만에 웃었다.', place: 'kitchenNight', who: 'couple', face: 'home', run: 'write', fx: '부부+1' },
   ],
   'h-silent-note': [
-    { t: '세탁기는 고쳤는데 수염을 그린 쪽지는 아직 냉장고에 붙어 있다. 아침에 보니 {짝}이/가 넥타이까지 그려 놨다. 저녁에 나는 구두를 그렸다.', place: 'kitchen', who: 'couple', face: 'giggle', run: 'write', fx: '부부+1' },
+    { t: '{짝}이랑/랑 말은 안 하고 번갈아 얼굴만 그리던 쪽지가 아직 냉장고에 붙어 있다. 아침에 보니 넥타이가 늘었길래 저녁에 나는 구두를 그렸다.', place: 'kitchen', who: 'couple', face: 'giggle', run: 'write', fx: '부부+1' },
     { t: '세탁기를 고친 날부터 점심때면 {짝}한테서 밥 먹었냐는 카톡이 온다. 나도 먹은 걸 사진으로 찍어 보낸다. 별 얘기는 아닌데 날마다 한다.', place: 'chat', who: 'couple', face: 'home', run: 'phone' },
     { t: '{아이}이/가 ‘용돈 만 원 필요함’이라고 쓴 쪽지를 냉장고에 붙였다. 마주 앉아 밥을 먹다가 일어나서 붙인 거다. 우리한테 배운 거라 뭐라고도 못 한다.', place: 'kitchen', who: 'child', face: 'quiet', run: 'write', fx: '신뢰-1' },
   ],
@@ -1744,7 +1744,7 @@ Object.assign(afterBook, {
     { t: '시리얼이 또 떨어졌다. 내가 누워 있던 날부터 {아이}은/는 저녁에도 밥 대신 시리얼을 찾는다. 이번 주만 벌써 두 통째다.', place: 'kitchen', who: 'me', face: 'home', run: 'eat' },
   ],
   'h-yell-call': [
-    { t: '요금이 이상하게 나와서 또 고객센터에 전화했다. {아이}이/가 물을 한 잔 떠다 주고 옆에 앉는다. 이번에는 끝까지 작은 목소리로 말했다.', place: 'living', who: 'me', face: 'home', run: 'phone', fx: '신뢰+1' },
+    { t: '지난번에 소리를 지른 고객센터에 또 전화할 일이 생겼다. {아이}이/가 물을 떠다 주고 옆에 앉길래, 이번에는 끝까지 작은 목소리로 말했다.', place: 'living', who: 'me', face: 'home', run: 'phone', fx: '신뢰+1' },
     { t: '{아이}이/가 전화로 음식을 시키다가 목소리가 커지려는데 나를 힐끔 보고 줄인다. 나도 요즘은 전화하기 전에 물부터 한 잔 마신다.', place: 'kitchen', who: 'me', face: 'uneasy', run: 'phone' },
     { t: '일찍 자 보니 좋아서 오늘도 아홉 시에 누우려는데 {짝}이/가 싱크대를 가리킨다. 설거지가 벌써 사흘째 {짝} 차례였다.', place: 'kitchenNight', who: 'couple', face: 'uneasy', run: 'walk', emote: '땀' },
   ],

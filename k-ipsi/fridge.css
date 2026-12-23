@@ -415,8 +415,8 @@
 /* 아이가 책상 앞에 붙여 둔 포스트잇 */
 .fr-dream {
   position: absolute;
-  left: 2px;
-  top: -8px;
+  left: -4px;
+  top: -13px;
   padding: 0 3px;
   background: #ffe95e;
   color: var(--ink);
@@ -1109,7 +1109,27 @@
   word-break: keep-all;
 }
 @media (max-width: 380px) {
+  /* ‘가까워요’가 글자 가운데에서 끊기지 않게 칸을 조금씩 넓힌다. 다른 말은 낱말 사이에서 두 줄이 된다. */
+  .fr-big ol {
+    gap: 0;
+  }
   .fr-big li {
+    margin-inline: -3px;
     letter-spacing: -0.9px;
+  }
+}
+/* 낮은 노트북에서 목표 종이의 맨 아래 단추까지 한 창에 들어온다. */
+@media (min-width: 811px) and (max-height: 715px) {
+  #pop:has(.fr-plan) {
+    max-height: calc(100vh - 24px);
+  }
+  .fr-plan h3 {
+    margin-top: 9px;
+  }
+  .fr-plan .fr-big {
+    margin-top: 7px;
+  }
+  #pop .fr-off {
+    margin-top: 10px;
   }
 }

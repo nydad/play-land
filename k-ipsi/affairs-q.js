@@ -40,9 +40,9 @@
       skipsIf: (s) => s.affairs?.group !== 'bad',
       mute: /모둠 숙제|스터디에서 넷/,
       signs: [
-        { first: true, if: atSchool, place: 'dinner', who: 'child', face: 'uneasy', run: 'phone', t: '저녁을 먹는 동안 {아이}이/가 휴대폰을 자꾸 들여다봤다. 사회 모둠 단톡방에 물어본 게 있는데 아직 아무도 답이 없단다. 그러는 사이에 밥이 다 식었다.' },
+        { first: true, if: atSchool, place: 'dinner', who: 'child', face: 'uneasy', run: 'phone', t: '저녁을 먹는 동안 {아이}이/가 휴대폰을 자꾸 들여다봤다. 사회 모둠 단톡방에 누가 뭘 맡을지 물어봤는데 아직 아무도 답이 없단다.' },
         { if: atSchool, place: 'desk', who: 'child', face: 'sleepy', run: 'write', light: 'night', t: '열한 시가 넘었는데 {아이} 방에 불이 켜져 있었다. 사회 발표에 쓸 자료를 찾고 있단다. 넷이 같이 한다더니 {아이}만 바쁜 것 같다.' },
-        { if: atSchool, place: 'door', who: 'child', face: 'sulky', run: 'walk', t: '모둠 애들이랑 남아서 한다던 {아이}이/가 삼십 분 만에 집에 왔다. 벌써 다 했냐니까 “그냥 내가 하는 게 빨라” 하고 들어갔다.' },
+        { if: atSchool, place: 'door', who: 'child', face: 'sulky', run: 'walk', t: '모둠 애들이랑 남아서 사회 발표를 준비한다던 {아이}이/가 삼십 분 만에 집에 왔다. 벌써 다 했냐니까 “그냥 내가 하는 게 빨라” 하고 들어갔다.' },
       ],
       ask: {
         open: '“사회 모둠 때문에. 물어봐도 애들이 답을 안 해.” 넷이 같이 하는 거 아니냐고 했더니 {아이}은/는 그러니까 말이야, 하고 한숨을 쉬었다.',
@@ -100,7 +100,7 @@
         tone: 'listen',
         alarm: 'talk',
         title: '넷이 할 발표를 혼자 다 했다',
-        text: (s) => '{아이}이/가 사회 발표에 쓸 화면을 봐 달라며 노트북을 들고 왔다. 넷이 나눠서 하기로 했는데 조사도 화면도 대본도 혼자 다 했다고 한다. ' + (s.seen['c-peer'] != null ? '전에도 혼자 발표 자료를 스무 장이나 만들더니 또 그런다. ' : '') + '첫 장에 넷 이름이 다 적혀 있다. 나머지 셋 이름은 빼 버려도 되냐고 묻는다.',
+        text: (s) => '{아이}이/가 사회 발표에 쓸 화면을 봐 달라며 노트북을 들고 왔다. {상대}, {셋째}이랑/랑 같은 모둠인데, 넷이 나눠서 하기로 한 조사도 화면도 대본도 혼자 다 했다고 한다. ' + (s.seen['c-peer'] != null ? '전에도 혼자 발표 자료를 스무 장이나 만들더니 또 그런다. ' : '') + '첫 장에 넷 이름이 다 적혀 있다. 나머지 셋 이름은 빼 버려도 되냐고 묻는다.',
         pick: [
           {
             say: '“누가 뭘 맡았는데?” 하고 단톡방을 같이 본다',
@@ -790,7 +790,7 @@
       clash: ['a-counsel', 'b-demerit'],
       mute: /담임 선생님/,
       signs: [
-        { first: true, if: atSchool, place: 'dinner', who: 'child', face: 'quiet', run: 'rest', t: '학교 재미있었냐고 물었더니 {아이}이/가 “담임 선생님 빼고 다” 했다. 왜 그러냐니까 아무것도 아니라며 밥만 먹었다.' },
+        { first: true, if: atSchool, place: 'dinner', who: 'child', face: 'quiet', run: 'rest', t: '학교 재미있었냐고 물었더니 {아이}이/가 “담임 선생님 빼고 다” 했다. 혼났냐고 물으니 “그런 거 아니야” 하고 말을 돌렸다.' },
         { if: atSchool, place: 'door', who: 'child', face: 'sulky', run: 'walk', t: '{아이}이/가 아침에 신발을 신다 말고 현관에 앉아 있었다. 어디 아프냐고 물으니 그건 아니란다. 그러다 늦어서 뛰어나갔다.' },
         { if: atSchool, place: 'kitchen', who: 'me', face: 'uneasy', run: 'talk', t: '학교에 가져갈 종이에 사인을 해 주는데 {아이}이/가 물었다. “선생님이 {나}한테 전화한 적 있어?” 없다고 하니 안심한 얼굴이었다.' },
       ],

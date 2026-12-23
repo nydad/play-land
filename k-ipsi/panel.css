@@ -105,7 +105,7 @@
 /* 낮은 노트북 화면(1366x680)에서도 다음 고비까지 한 화면에 든다. */
 @media (min-width: 1100px) and (max-height: 715px) {
   #paper:has(> .fp) {
-    padding-block: 8px 9px;
+    padding-block: 7px 7px;
   }
   .fp .fp-home {
     --top: 88px;

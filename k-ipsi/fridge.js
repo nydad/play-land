@@ -52,14 +52,14 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNot
       return !look.near || s.school === highNames.gift
         ? `또래 ${crowd}명 중 ${look.rank}등쯤`
         : year(s) < 7
-          ? `이대로 크면 고등학교에서 ${gradeText(look.grade)}쯤`
+          ? `이대로 크면 고등학교 내신 ${gradeText(look.grade)}쯤`
           : `이대로면 내신 ${gradeText(look.grade)}쯤`
     const { regular, n, name } = mine,
       line = look.next?.[regular ? 'pct' : 'grade'],
       // 다들 잘하는 학교에서 받은 등급은 일반고 아이들의 합격선과 바로 견줄 수 없다.
       fair = regular || ['local', 'work'].includes(highKind(s))
     return line && fair && look.now < look.top && (regular ? Math.round(n) < line : n > line)
-      ? `${look.next.name}${particle(look.next.name, '은/는')} ${regular ? `${pctText(line)}부터, 지금\u00a0${Math.round(n)}` : `${gradeText(line)}부터, 지금\u00a0${gradeText(n)}`}`
+      ? `${look.next.name}${particle(look.next.name, '은/는')} ${regular ? `수능 ${pctText(line)}부터, 지금\u00a0${Math.round(n)}` : `내신 ${gradeText(line)}부터, 지금\u00a0${gradeText(n)}`}`
       : regular
         ? `${name} ${pctText(n)}`
         : `지금 내신 ${gradeText(n)}`
@@ -349,7 +349,7 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNot
   }
   // 그 칸에 작년에 붙은 아이들. 낮은 쪽 학과에 닿는 값이라 ‘부터’라고 적는다.
   // 좁은 화면에서 줄이 나뉘어도 ‘백분위’와 숫자는 붙어 다닌다.
-  const needOf = (i) => `내신 ${gradeText(rungs[i][2])}이나 ${pctText(rungs[i][3]).replace(' ', '\u00a0')}부터`
+  const needOf = (i) => `내신 ${gradeText(rungs[i][2])}이나 수능 ${pctText(rungs[i][3]).replace(' ', '\u00a0')}부터`
   // 큰 배치표 맨 위에서 지금 성적을 풀어 적는다.
   function marksLine(s, look) {
     const mine = markOf(s)
@@ -476,8 +476,9 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNot
       ['돈', h.fee ? `한 달에 <b>${h.fee}만 원</b>${h.dorm ? '(밥값과 기숙사비)' : '을 내요'}. 들어갈 때 ${h.first}만 원이 더 들어요.` : kind === 'work' ? `등록금이 없어요. 들어갈 때 작업복값 ${h.first}만 원쯤만 들어요.` : '등록금이 없어요.'],
       ['다니기', h.dorm ? '<b>기숙사</b>에 살고 주말에 집에 와요. 평일 저녁에는 학원에 못 가요.' : kind === 'local' ? '집에서 가까운 학교로 가요.' : `집에서 <b>${h.commute}분</b>쯤 걸려요.`],
       ['공부', studies[kind]],
-      ['원서', rulesOfHigh(s, kind)],
-    ]
+      // 벌써 붙은 집에는 원서 얘기가 필요 없다.
+      aimOf(s)?.won ? null : ['원서', rulesOfHigh(s, kind)],
+    ].filter(Boolean)
   }
   // 원서 이야기가 화면에 떠 있는 동안에는 못 뗀다. 떼면 지금 답하던 이야기가 갈 데가 없어진다.
   const asking = (s) => s.queue?.[0]?.week <= s.week && !!s.queue[0].id?.startsWith('p-')
@@ -494,7 +495,7 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNot
       `<div class="fr-big">${aimWay(s, a, 44, 68)}${a.level >= 0 && !a.won ? `<ol>${steps.map((w, n) => `<li${n === a.level ? ' aria-current="true"' : ''}>${w}</li>`).join('')}</ol>` : ''}</div>` +
       `<p class="fr-sum"><b>${a.word}</b> ${[aimMoved(a.move), a.left].filter(Boolean).join('. ')}</p>` +
       (shown
-        ? `<h3>이 학교가 보는 것</h3><ul class="fr-look">${near.rows.map((r) => `<li${r.ok ? ' data-ok' : ''}><i>${r.ok ? '○' : '△'}</i>${r.name}<b>${r.now}</b></li>`).join('')}</ul>`
+        ? `<h3>${tell(s, '이 학교가 보는 {아이}의 성적과 준비')}</h3><ul class="fr-look">${near.rows.map((r) => `<li${r.ok ? ' data-ok' : ''}><i>${r.ok ? '○' : '△'}</i>${r.name}<b>${r.now}</b></li>`).join('')}</ul>`
         : '') +
       (a.lack ? `<p class="fr-want">${a.lack}.</p>` : '') +
       `<h3>${a.won ? '3월부터 달라지는 것' : '이 학교에 가면'}</h3><dl>${facts(s, a.kind)

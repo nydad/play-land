@@ -209,7 +209,7 @@ Object.assign(afterBook, {
       place: 'street', who: 'grandma', face: 'giggle', run: 'talk', w: 3,
       slip: { t: '졸업식 고깃값 절반을 할머니가 내신 걸 {짝}이/가 뒤늦게 알고 밤에 그만큼 보내 드렸다. 아침에 보니 돈이 그대로 돌아와 있었다.', place: 'kitchenNight', who: 'couple', run: 'phone', emote: '돈', light: 'night' },
     },
-    { t: '졸업식 날 친구들끼리 놀게 해 준 뒤로 {아이}이/가 나한테 말을 많이 한다. 그날 어디를 돌아다녔는지 얘기하느라 이도 안 닦고 서 있다.', place: 'living', who: 'me', face: 'shy', run: 'rest', emote: '♥', fx: '신뢰+2' },
+    { t: '졸업식 날 친구들끼리 놀게 해 준 뒤로 {아이}이/가 나한테 말을 많이 한다. 오늘도 친구 얘기를 하느라 이도 안 닦고 서 있다.', place: 'living', who: 'me', face: 'shy', run: 'rest', emote: '♥', fx: '신뢰+2' },
   ],
   // ── 중학교 ──
   'a-bus': [
@@ -247,7 +247,11 @@ Object.assign(afterBook, {
       slip: { t: '{아이} 방 쓰레기통에서 ‘{그애}에게’까지만 쓴 편지지가 여러 장 나왔다. 통화를 안 하던 밤에 쓴 것 같은데 못 본 걸로 하고 그대로 버렸다.', place: 'room', who: 'meOnly', face: 'quiet', run: 'rest', emote: '...' },
     },
     {
-      t: '밤 열한 시 넘어서 통화를 못 하게 했더니 아침 6시 반마다 {그애} 전화가 와서 {짝}이/가 먼저 깬다. 깬 김에 아침을 해 줘서 요즘은 다들 밥을 먹고 나간다.',
+      // 기숙사에 사는 아이는 두 주에 한 번 집에 와서 전화한다.
+      t: (s) =>
+        highs[highKind(s)].dorm
+          ? '밤 열한 시 넘어서 통화를 못 하게 했더니 {아이}이/가 집에 온 토요일 아침 6시 반에 {그애} 전화가 왔다. {짝}까지 깨서 셋이 일찍 아침을 먹었다.'
+          : '밤 열한 시 넘어서 통화를 못 하게 했더니 아침 6시 반마다 {그애} 전화가 와서 {짝}이/가 먼저 깬다. 깬 김에 아침을 해 줘서 요즘은 다들 밥을 먹고 나간다.',
       place: 'kitchen', who: 'partner', face: 'sleepy', run: 'phone', light: 'dusk',
       slip: { t: '밤 열한 시에 끊기로 한 {그애} 전화가 이제는 안 온다. {아이}이/가 그 시간이면 부엌에 나와서 물만 마시고 들어간다. 뭐라고 해 줘야 할지 모르겠다.', place: 'kitchenNight', who: 'child', face: 'quiet', run: 'rest', emote: '...', light: 'night', fx: '의욕-1' },
     },
@@ -263,7 +267,7 @@ Object.assign(afterBook, {
   ],
   'f-bothmoms': [
     { t: '평일에는 학교에서만 만나기로 한 {아이}이/가 도서관에 간다고 나갔다. 저녁에 {그애} 엄마가 그 집 애도 도서관에 갔다고 문자를 보냈다. 둘이 거기서 만난 거다.', place: 'chat', who: 'meOnly', run: 'phone', emote: '!' },
-    { t: '{그애}네 우산 두 개 중에 하나만 들고 {아이}이/가 비도 안 오는 날 돌려주러 나갔다. 나머지 하나는 다음에 또 만날 핑계로 남겨 둔 것 같길래 모르는 척했다.', place: 'door', who: 'me', face: 'shy', run: 'rest' },
+    { t: '신발장에서 나온 {그애}네 우산 두 개 중에 하나만 {아이}이/가 비도 안 오는 날 돌려주러 나갔다. 하나는 또 만날 핑계로 남긴 것 같아서 모르는 척했다.', place: 'door', who: 'me', face: 'shy', run: 'rest' },
     { t: '{그애} 엄마랑 커피를 마신 날 {아이}한테는 치과에 갔다고 했는데 며칠 만에 들켰다. 둘이 만나서 무슨 얘기를 했냐고 {아이}이/가 꼬치꼬치 묻는다.', place: 'kitchen', who: 'me', face: 'uneasy', run: 'talk', emote: '땀' },
   ],
   'c-office': [
@@ -336,7 +340,7 @@ Object.assign(afterBook, {
   'd-fine-jar': [
     { t: '셋이 먹기로 한 일요일 저녁에 박 부장이 또 불러냈다. 돌아오니 덮어 놓은 내 밥 옆에 벌금 통이 놓여 있어서 만 원부터 넣었다.', place: 'kitchenNight', who: 'couple', face: 'quiet', run: 'walk', light: 'night' },
     { t: '일요일 저녁을 같이 못 먹으면 내는 벌금 만 원을 {아이}이/가 처음 냈다. 독서실에 가느라 빠졌다. {짝}이랑/랑 둘이 먹으니 집이 휑했다.', place: 'dinner', who: 'family', face: 'home', run: 'walk', emote: '돈' },
-    { t: '일요일 저녁을 같이 못 먹으면 내는 벌금을 5만 원으로 올리자 {짝}이/가 약속도 안 잡고 여섯 시면 뛰어 들어온다. 덕분에 요즘은 셋이 같이 저녁을 먹는다.', place: 'door', who: 'partner', face: 'startled', run: 'walk', emote: '땀' },
+    { t: '일요일 저녁을 같이 못 먹으면 내는 벌금을 5만 원으로 올렸더니 {짝}이/가 약속도 안 잡고 여섯 시면 뛰어 들어온다. 덕분에 요즘은 셋이 같이 저녁을 먹는다.', place: 'door', who: 'partner', face: 'startled', run: 'walk', emote: '땀' },
   ],
   'd-lastexam': [
     { t: '{짝}이/가 계산해서 골라 둔 대학이 열 군데였는데, 선생님이 알려 주신 내신 평균을 넣으니 세 군데만 남았다. 속은 쓰리지만 원서 쓰기 전에 알아서 다행이다.', place: 'screen', who: 'family', face: 'quiet', run: 'rest', emote: '...' },
@@ -358,7 +362,7 @@ Object.assign(afterBook, {
       place: 'dinner', who: 'family', face: 'quiet', run: 'rest', emote: '...',
       slip: { t: '{아이}이/가 영화관에서 할인받으려고 수험표를 냈는데 뒤에 내가 몰래 채점하면서 친 빨간 동그라미가 그대로 있었다. 친구들이 다 봤다고 저녁 내내 툴툴거렸다.', place: 'door', who: 'me', face: 'giggle', run: 'walk', emote: '땀' },
     },
-    { t: '수능 성적표가 나오자 {아이}이/가 답을 적어 온 수험표를 꺼내 와서 맞춰 보자고 했다. 국어는 지난번에 둘이 채점한 그대로였다. 수학은 혼자 보겠다고 했다.', place: 'kitchenNight', who: 'me', face: 'uneasy', run: 'rest', light: 'night' },
+    { t: '{아이}이/가 수능 성적표를 내놓고, 수험표 뒤에 적어 온 답하고 같이 맞춰 보자고 했다. 국어는 지난번에 나랑 채점한 그대로였다. 수학은 혼자 보겠다고 했다.', place: 'kitchenNight', who: 'me', face: 'uneasy', run: 'rest', light: 'night' },
     { t: '채점해 봤냐고 둘이 짜고 물어본 걸 들킨 뒤로 {아이} 앞에서 대학 얘기는 안 꺼내기로 했다. 그래 놓고 {짝}이/가 오늘 아침에 또 물어서 내가 눈치를 줬다.', place: 'kitchen', who: 'family', face: 'sulky', run: 'talk', emote: '?' },
   ],
   'e-booksout': [

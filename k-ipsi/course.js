@@ -1199,6 +1199,8 @@ const atCamp = (s) => s.seen['d-winter-camp'] === s.turn || s.queue.some((q) => 
 const awayNow = (s) => atCamp(s) || (s.holiday?.kind === 3 && s.holiday.turn === s.turn && s.week < 2) || dormWeek(s)
 // 2월은 종업식이 지나면 학교에 안 간다. 이때는 등교하는 줄이 나오지 않는다.
 const schoolOut = (s) => month(s) === 2 && s.week > 1
+// 첫사랑 이야기(stories-f.js)를 지나 지금도 사귀고 있나
+const dating = (s) => s.seen['f-hangup'] != null && !['w-breakup-open', 'e-enlist'].some((id) => s.seen[id] != null) && !(s.flags.moved >= s.seen['f-hangup'])
 // 고등학교에 가기 전. 이때는 멈추는 일도 글도 적게 한다.
 const early = (s) => year(s) < 7
 // 사이나 의욕이 내리막에 들어서거나 멈춘 주에는 그 얘기부터 한다. 쓸 줄을 다 쓴 집에서는 그 주의 다른 줄 밑에 숫자만 붙인다.
@@ -1224,6 +1226,8 @@ function otherLines(s, nights, must) {
   const lines = [],
     put = (line) => line && lines.push(line)
   if (dormTerm(s)) return dormLines(s)
+  // 기숙사에 살던 고3은 수능 달에 짐을 싸서 집에 온다.
+  if (s.turn === suneungMonth && s.week === 0 && highs[highKind(s)].dorm && put(feedLine(s, 'dormback'))) return lines
   // 배치표의 불이 꺼지거나 켜진 주에는 그 얘기부터 한다.
   if (typeof lampLine === 'function' && put(lampLine(s))) return lines
   if (awayNow(s) && put(feedLine(s, 'away'))) return lines
@@ -1244,7 +1248,8 @@ function otherLines(s, nights, must) {
   // 할 줄 모르던 것을 할 줄 알게 된 날. 이 줄에는 도장이 찍힌다.
   // 시험이 끝난 뒤에 문제집을 채점하지는 않는다.
   if (s.grown && finished(s)) s.grown = null
-  if (s.grown && !(s.hush > 0) && put(grownLine(s))) return lines
+  // 모둠 과제로 싸우는 동안에는 과목이 재미있다는 말을 쉰다.
+  if (s.grown && !(s.hush > 0) && s.affair?.id !== 'group' && put(grownLine(s))) return lines
   if (put(ruleLine(s)) || put(fundLine(s)) || put(clueLine(s))) return lines
   // 무거운 일이 있던 주에는 그 집 공기부터 보인다. 농담도 자랑도 잠깐 쉰다.
   if (s.hush > 0) {
@@ -1254,6 +1259,10 @@ function otherLines(s, nights, must) {
   }
   // 냉장고에 고등학교를 붙여 둔 집과 원서를 낸 집은 그 얘기가 저녁 얘기를 대신할 때가 있다. 다른 줄에 밀리는 주가 많아서 실제로는 한 해에 두어 번 나온다.
   if (highTalk(s) && roll(s, 'aim/' + s.week) < 0.3 && put(feedLine(s, 'aim', { when: examPhase(s) }))) return lines
+  // 사귀는 아이가 있는 고3. 만나는 얘기가 고2에서 끊기지 않게 서너 달에 한 번 보인다.
+  if (year(s) === 9 && dating(s) && roll(s, 'love/' + s.week) < 0.09 && put(feedLine(s, 'love'))) return lines
+  // 수능이 끝난 겨울에는 대학이 어떻게 됐는지가 두 주에 한 번쯤 보인다.
+  if (year(s) === 9 && s.sat && s.turn >= 117 && !on(s, 'hired') && roll(s, 'result/' + s.week) < 0.55 && put(feedLine(s, 'result'))) return lines
   // 가장 이야기가 될 만한 저녁 하나. 빠진 날과 막힌 날이 먼저다.
   const told = nights
     .map((n) => ({
@@ -1639,11 +1648,13 @@ const grewPlain = [
 ]
 function grownLine(s) {
   const { sub, lv } = s.grown,
+    // 예고와 체고에서는 예체능이라고 하지 않고 실기라고 한다.
+    name = sub === 5 && highKind(s) === 'art' ? '실기' : subjectName(sub),
     // 예체능에는 저녁마다 붙드는 숙제가 없다.
     plain = sub === 5 ? grewPlain.filter((t) => !t.includes('숙제')) : grewPlain
   const line = feedLine(s, 'grew', { sub, lv, again: true }) || {
     act: 'grew',
-    text: tell(s, plain[((s.count.grewPlain = (s.count.grewPlain || 0) + 1) - 1) % plain.length], { 과목: subjectName(sub) }),
+    text: tell(s, plain[((s.count.grewPlain = (s.count.grewPlain || 0) + 1) - 1) % plain.length], { 과목: name }),
     out: null,
     day: null,
     key: '',
@@ -1656,7 +1667,7 @@ function grownLine(s) {
     moved: [],
   }
   s.grown = null
-  return { ...line, grew: { sub, lv, name: subjectName(sub), word: standingWords[lv] } }
+  return { ...line, grew: { sub, lv, name, word: standingWords[lv] } }
 }
 // 계절의 방향
 const seasonLabel = (s) => grades[year(s)] + ' ' + seasons[seasonOf(s)]

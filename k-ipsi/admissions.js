@@ -252,8 +252,8 @@ const admitKit = (() => {
     return have >= room
       ? tag(true, '방을 얻어도 낼 수 있어요')
       : have >= a.either.dorm
-        ? tag(false, '기숙사에 붙어야 낼 수 있어요')
-        : tag(false, '기숙사에 붙어도 ' + won(a.either.dorm - have) + ' 모자라요')
+        ? tag(false, '기숙사에 들어가야 낼 수 있어요')
+        : tag(false, '기숙사에 들어가도 ' + won(a.either.dorm - have) + ' 모자라요')
   }
   const roomDeposit = 1000
   // 영재학교와 과학고를 나와 바로 의대나 약대로 가면 학교에서 받은 교육비를 돌려준다(highs.js 의 highOwes).
@@ -297,12 +297,14 @@ const admitKit = (() => {
         a.need,
         '<p>' +
           (a.deposit
-            ? '<span>등록금과 방값 <b>' + won(a.total) + '</b></span><span>방 보증금 <b>' + won(a.deposit) + '</b></span>'
+            ? '<span>등록금과 방값 <b>' + won(a.total - a.owes) + '</b></span><span>방 보증금 <b>' + won(a.deposit) + '</b></span>'
             : '<span>' +
               (a.local ? '집에서 다녀요' : '기숙사에 붙었어요') +
               '</span><span>' +
               (a.local ? '등록금과 차비' : '등록금과 기숙사비') +
+              (a.owes ? ' <b>' + won(a.total - a.owes) + '</b>' : '') +
               '</span>') +
+          (a.owes ? '<span>돌려줄 교육비 <b>' + won(a.owes) + '</b></span>' : '') +
           '</p>',
       ) +
       (gap < 0
@@ -311,7 +313,7 @@ const admitKit = (() => {
       '</div><p class="ad-how">' +
       how +
       (a.deposit ? ' 방 보증금은 방에서 나올 때 돌려받아요.' : '') +
-      (owesLine(c) ? ' ' + owesLine(c) + (a.owes ? ' 첫 학기에 드는 돈에 넣어서 셈했어요.' : ' 이 돈은 따로 내요.') : '') +
+      (owesLine(c) ? ' ' + owesLine(c) + (a.owes ? '' : ' 이 돈은 따로 내요.') : '') +
       (s.debt > 0 ? ' 다달이 갚는 대출 ' + won(s.debt) + '은 따로 남아 있어요.' : '') +
       '</p>'
     )
@@ -660,7 +662,7 @@ const admitKit = (() => {
           ? p.room != null && p.room < 1 ? '<u class="no">최저 빠듯해요</u>' : '<u>수능 최저</u>'
           : '') +
         (p.quiet ? '<u class="no">작년에 지원자가 적었어요</u>' : '') +
-        (highOwes(s, c) ? '<u class="no">가면 돌려줄 돈 ' + won(highOwes(s, c)) + '</u>' : '') +
+        (highOwes(s, c) ? '<u class="no">가면 ' + (s.school === highNames.gift ? '영재학교' : '과학고') + '에 돌려줄 돈 ' + won(highOwes(s, c)) + '</u>' : '') +
         '</span><span class="ad-by ' +
         why[1] +
         '">' +
@@ -1038,7 +1040,7 @@ function schoolView(item = s.queue[0]) {
         wide
           ? '두 곳 다 안 되면 집 근처 학교로 가요. 집 근처 두 곳은 이어서 골라요.'
           : city || shut
-            ? '이 두 곳도 안 되면 교육청이 가까운 학교로 정해 줘요.'
+            ? '여기 적은 두 곳도 안 되면 교육청이 가까운 학교로 정해 줘요.'
             : s.area === 5
               ? '가고 싶은 순서대로 눌러요. 학교마다 원서를 내고, 붙은 곳으로 가요.'
               : '가고 싶은 순서대로 눌러요. 둘 중 한 곳으로 정해져요.',

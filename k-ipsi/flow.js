@@ -1057,7 +1057,7 @@ function passing(item) {
     back: r.say || '',
     did: r.say || '',
     // 이 일로 아이를 새로 알게 됐으면 그 말을 내레이션으로 붙인다.
-    why: r.why || (r.learned ? (r.learned.like > 0 ? '이런 걸 좋아한다. ' : '이런 건 싫어한다. ') + r.learned.text : ''),
+    why: r.why || (r.learned?.text || ''),
     moved: r.moved.toSorted((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, innerWidth <= 810 ? 2 : 3),
   }
   const { place, who, face, light } = r.scene || r,

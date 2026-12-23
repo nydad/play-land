@@ -135,7 +135,7 @@ const grannyIll = (s) => ['good', 'bad'].includes(s.affairs?.granny) && truthOf(
       bad: [
         { t: '밤에 모르는 번호로 전화가 오면 가슴이 내려앉는다. 할머니가 길을 잃으신 뒤로 그렇다. 오늘은 잘못 걸린 전화였다.', place: 'living', who: 'meOnly', face: 'startled', run: 'phone', light: 'night' },
         { t: '큰집하고는 이제 할머니 일 말고는 말을 안 한다. 형제 단톡방에는 병원 날짜만 올라온다. 명절에 어떻게 보나 벌써 걱정이다.', place: 'chat', who: 'meOnly', face: 'quiet', run: 'phone' },
-        { t: '큰집에 계시던 할머니가 한 달 만에 댁으로 오셨다. 냉장고를 채워 드리고 나오는데 “또 오냐” 하셔서 내일도 오겠다고 했다.', place: 'grandma', who: 'grandmaMe', face: 'quiet', run: 'talk' },
+        { t: '큰집에서 지내시던 할머니가 댁으로 돌아오셨다. 냉장고를 채워 드리고 나오는데 “내일도 오냐” 하고 물으셔서 그러겠다고 했다.', place: 'grandma', who: 'grandmaMe', face: 'quiet', run: 'talk' },
         { t: '할머니 댁에 들렀다 와서 지친 김에 {아이}한테 괜히 소리를 질렀다. {아이}은/는 대꾸도 안 하고 방에 들어갔다. 미안하다는 말을 못 했다.', place: 'shutDoor', who: 'me', face: 'sulky', run: 'rest', light: 'night' },
         { t: '감기가 3주째 안 낫는다. 병원에서는 며칠 푹 쉬라는데 주말에는 할머니 댁에 가야 한다. 약만 받아서 나왔다.', place: 'clinic', who: 'meOnly', face: 'sleepy', run: 'rest' },
       ],
@@ -265,7 +265,7 @@ const grannyIll = (s) => ['good', 'bad'].includes(s.affairs?.granny) && truthOf(
         {
           say: '건강 검진으로 바꿨다고 둘러댄다',
           mark: '나서기',
-          fx: '체력+2 짜증+4',
+          fx: '체력-2 짜증+4',
           heat: -4,
           place: 'clinic',
           who: 'grandmaMe',

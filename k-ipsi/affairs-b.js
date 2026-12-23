@@ -628,7 +628,7 @@ affairs.accused = {
     { when: 'hot', t: '밤에 {아이}이/가 자기는 이제 학교폭력 한 애냐고 물었다. 아니라고도, 그렇다고도 할 수가 없었다.', place: 'room', who: 'me', face: 'quiet', run: 'rest', emote: '...', light: 'night' },
     { when: 'hot', t: '마트에서 놀림받은 아이 어머니를 봤다. 뭐라고 해야 할지 몰라서 과자 진열대 뒤로 숨었다. 집에 오는 내내 부끄러웠다.', place: 'store', who: 'meOnly', face: 'uneasy', run: 'down', emote: '땀', if: metMother },
     { when: 'hot', t: '{아이} 방 휴지통에 ‘미안하긴 한데’까지 쓰고 버린 편지가 있었다. 아직은 미안한 마음보다 억울한 게 더 커 보인다.', place: 'paper', who: 'meOnly', face: 'quiet', run: 'rest', if: (s) => !metMother(s) },
-    { when: 'hot', t: '{짝}이/가 애들끼리 ㅋㅋ 좀 친 걸 가지고 그러냐고 했다. 그래서 캡처를 종이로 뽑아서 보여 줬더니 읽다가 말이 없어졌다.', place: 'kitchenNight', who: 'couple', face: 'quiet', run: 'talk', light: 'night' },
+    { when: 'hot', t: '{짝}이/가 애들끼리 단톡방에서 좀 놀린 걸 가지고 그러냐고 했다. 학교에서 받은 캡처를 보여 줬더니 읽다가 말이 없어졌다.', place: 'kitchenNight', who: 'couple', face: 'quiet', run: 'talk', light: 'night' },
     { when: 'hot', t: '학교에서 온 봉투를 열어 보니 {아이} 이름 앞에 ‘가해 관련 학생’이라고 찍혀 있었다. 내 자식 이름 앞에 그런 말이 붙을 줄은 몰랐다.', place: 'paper', who: 'meOnly', face: 'startled', run: 'rest', emote: '...' },
     { when: 'hot', t: '할머니가 전화로 {아이} 학교 잘 다니냐고 물으셨다. 잘 다닌다고 둘러대고 끊었는데 {아이}이/가 뒤에서 듣고 있었다.', place: 'living', who: 'me', face: 'uneasy', run: 'phone' },
     { when: 'hot', t: '학교 앞에서 {아이}을/를 기다렸다. 다른 애들은 셋씩 넷씩 떠들면서 나오는데 {아이}은/는 맨 나중에 혼자 나왔다.', place: 'gate', who: 'me', face: 'quiet', run: 'walk', if: classWeek },
@@ -688,7 +688,7 @@ affairs.accused = {
       { t: '단톡방에서 욕먹은 뒤로 급식을 같이 먹던 애가 하나 줄어서 {아이}은/는 {친구}이랑/랑 둘이 먹는다고 한다. 그래도 한 명은 남아서 다행이다.', place: 'cafeteria', who: 'friend', face: 'quiet', run: 'rest', if: classWeek },
       { t: '텔레비전에서 여럿이 한 사람 별명을 부르며 웃자 {아이}이/가 저 사람은 안 웃는다며 채널을 돌렸다. 전에는 같이 웃던 장면이다.', place: 'living', who: 'child', face: 'quiet', run: 'rest', light: 'night' },
       { t: '단톡방에서 같이 놀리던 애가 이제라도 사과 편지를 쓰겠다고 전화했다. {아이}이/가 ‘기분 나빴다면’ 같은 핑계 대는 말은 쓰지 말라고 알려 줬다.', place: 'room', who: 'child', face: 'focus', run: 'phone', light: 'night' },
-      { t: '할머니가 고양이 사진을 보내시자 {아이}이/가 오랜만에 ㅋㅋ라고 답했다. 이제는 그것도 한 번 생각하고 쓴다고 한다.', place: 'screen', who: 'child', face: 'home', run: 'phone' },
+      { t: '할머니가 고양이 사진을 보내시자 {아이}이/가 오랜만에 ㅋㅋ라고 답했다. 단톡방에서 친구를 놀린 일 뒤로는 ㅋㅋ도 한 번 생각하고 쓴다고 한다.', place: 'screen', who: 'child', face: 'home', run: 'phone' },
     ],
     bad: [
       { t: '{아이}은/는 요즘 급식 줄에 서면 자꾸 뒤를 돌아본다고 한다. 전학 간 애가 늘 서던 자리라서 그렇단다. 나도 마음이 무겁다.', place: 'cafeteria', who: 'child', face: 'quiet', run: 'walk', emote: '...', if: classWeek },
@@ -758,6 +758,7 @@ affairStories.push(
       {
         say: '“애들끼리 장난친 거예요”라고 한다',
         mark: '밀기',
+        plain: true,
         heat: 12,
         fx: '스트레스-4 짜증-3 스스로-5',
         then: '학교에 그렇게 말하고 전화를 끊었더니 {아이}은/는 마음이 놓였는지 저녁을 두 그릇이나 먹었다. 그런데 설거지를 하는데 학교에서 문자가 왔다. ‘조사 날짜를 알려 드립니다. 장난이었는지는 그날 같이 살펴보겠습니다.’',
@@ -839,6 +840,7 @@ affairStories.push(
       {
         say: '“우리 애만 그런 건 아니잖아요”',
         mark: '밀기',
+        plain: true,
         heat: 13,
         fx: '스트레스-3 신뢰-4 짜증+6',
         then: '그 어머니가 폰을 꺼내서 {아이}이/가 친 ㅋㅋ마다 빨간 동그라미를 쳐 놓은 화면을 보여 줬다. “알아요. 다 세어 봤어요.” {아이}이/가 써 온 편지는 읽지도 못하고 선생님께 맡기고 나왔다.',
@@ -1220,6 +1222,6 @@ afterBook['w-accused-away'] = [
 ]
 afterBook['w-accused-song'] = [
   { t: '전학 간 그 애가 두 번째 노래를 올렸다. {아이}은/는 하트는 안 누르고, 나쁜 글이 달렸나 밑에까지 다 보고 껐다.', w: 4, place: 'room', who: 'child', face: 'quiet', run: 'phone', light: 'night' },
-  { t: '{아이}이/가 전학 간 애가 부른 노래의 원래 곡을 들려줬다. 좋다고 했더니 그 애가 더 잘 부른단다. 이어폰을 나눠 끼고 끝까지 들었다.', w: 3, place: 'wayHome', who: 'me', face: 'quiet', run: 'walk' },
+  { t: '단톡방에서 놀렸던 애가 전학 가서 올린 노래의 원곡을 {아이}이/가 들려줬다. 좋다고 했더니 그 애가 더 잘 부른단다. 이어폰을 나눠 끼고 끝까지 들었다.', w: 3, place: 'wayHome', who: 'me', face: 'quiet', run: 'walk' },
   { t: '음악 방송에서 전학 간 애가 부른 노래가 나왔다. {아이}이/가 밥을 먹다 말고 봐서 나도 옆에서 끝까지 같이 봤다.', w: 3, place: 'living', who: 'child', face: 'quiet', run: 'rest', light: 'night' },
 ]

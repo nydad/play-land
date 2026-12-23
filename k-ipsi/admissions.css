@@ -3495,12 +3495,12 @@ button.ad-key.check {
     padding-bottom: 7px;
     line-height: 1.45;
   }
-  /* 한 장을 바꾸는 자리와 전문대 세 곳 */
-  #paper > .ad-head + .stack,
+  /* 한 장을 바꾸는 자리, 고등학교 지망, 전문대 세 곳 */
+  #paper > .ad-head ~ .stack,
   #paper > .ad-leaves {
     gap: 6px;
   }
-  #paper > .ad-head + .stack .ad-card,
+  #paper > .ad-head ~ .stack .ad-card,
   #paper > .ad-leaves .ad-card {
     margin: 0;
     padding-top: 6px;
@@ -3624,8 +3624,29 @@ button.ad-key.check {
     transform: translate(-50%, -84%);
   }
   /* 봉투 줄이 깔리는 화면은 그림을 낮춰 고를 것을 끌어 올린다. */
-  #book:has(.ad-seats) .frame {
+  #book:has(.ad-seats, .ad-gate) .frame {
     max-height: 84px;
+  }
+  /* 입학 안내문은 학교 그림을 줄여서 통학 시간과 돈까지 첫 화면에 들어온다. */
+  .ad-gate {
+    gap: 10px;
+    margin: 6px 0 8px;
+    padding: 7px 10px;
+  }
+  .ad-gate svg {
+    width: 48px;
+    height: auto;
+  }
+  .ad-gate p {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .ad-fact {
+    padding: 5px 9px 6px;
+  }
+  .ad-fact b {
+    font-size: 15px;
+    letter-spacing: -0.3px;
   }
   /* 학교가 정해졌다는 문자. 빈 자리를 줄여 단추 위로 글이 다 나온다. */
   .ad-win:has(+ .ad-foot) .ad-page:not(:has(.ad-result, input, dl)) {
@@ -3633,5 +3654,48 @@ button.ad-key.check {
   }
   .ad-felt .ad-chips {
     margin: 6px 0 8px;
+  }
+}
+@media (min-width: 811px) and (max-height: 760px) {
+  #paper > .ad-head ~ .stack + button.text {
+    margin: 2px 0;
+  }
+}
+/* 1280×800 노트북도 몇 줄이 모자라 스크롤이 생기던 화면(모의고사, 첫째 원서, 여섯 장, 수능 성적표)을 한 화면에 넣는다. */
+@media (min-width: 811px) and (min-height: 761px) and (max-height: 880px) {
+  #paper:has(> .ad-head) {
+    padding-top: 18px;
+    padding-bottom: 16px;
+  }
+  #paper:has(> .ad-head)::before {
+    margin-bottom: 6px;
+  }
+  .ad-tile {
+    min-height: 72px;
+    padding-top: 5px;
+    padding-bottom: 5px;
+  }
+  .ad-tiles ~ .ad-small,
+  .ad-sides ~ .ad-small {
+    margin: 4px 0;
+  }
+  .ad-sides ~ .ad-turn,
+  .ad-tiles ~ .ad-turn {
+    margin-top: 6px;
+  }
+  .ad-tiles ~ .ad-turn .ad-after {
+    padding-top: 2px;
+    padding-bottom: 4px;
+  }
+  .ad-tiles ~ .ad-turn .ad-after :is(.ad-say, .ad-then, .ad-chips) {
+    margin-top: 5px;
+    margin-bottom: 5px;
+  }
+  .ad-lay ~ .ad-foot {
+    margin-top: 6px;
+  }
+  /* 고를 말이 넷이면 빈 봉투 여섯 장을 접는다. */
+  #paper:has(> .ad-turn .stack > :nth-child(4)) > .ad-slim:has(~ .ad-sides) {
+    display: none;
   }
 }

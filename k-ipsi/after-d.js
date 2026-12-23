@@ -109,9 +109,9 @@ Object.assign(afterBook, {
     { t: '주말에 물류 창고 일을 나간 다음 날은 둘 다 점심때까지 못 일어난다. {아이}이/가 라면을 세 개 끓여서 불렀다. 셋이 오랜만에 같이 앉아서 먹었다.', place: 'kitchen', who: 'family', face: 'home', run: 'rest', light: 'day', w: 2 },
   ],
   'm-back': [
-    { t: '“나 오늘 동네 한 바퀴 다 걸었다!” 수술하고 퇴원하신 {짝} 아버지가 전화로 자랑을 하신다. {짝}이/가 내일은 두 바퀴를 걸으시라고 했다.', place: 'living', who: 'couple', run: 'phone', w: 4 },
+    { t: (s) => '“나 오늘 동네 한 바퀴 다 걸었다!” 허리 수술을 받고 퇴원하신 ' + (s.family.mom ? '아버님이' : '장인어른이') + ' 전화로 자랑을 하신다. {짝}이/가 내일은 두 바퀴를 걸으시라고 했다.', place: 'living', who: 'couple', run: 'phone', w: 4 },
     { t: '수술비를 형제끼리 나눠 낸 뒤로 막내네가 우리를 피한다. 이번 주말에도 온다고 했다가 안 온다고 했다. {짝}은/는 괜찮다는데 표정은 안 괜찮아 보인다.', place: 'chat', who: 'couple', face: 'quiet', run: 'phone', fx: '부부-1' },
-    { t: '{짝} 아버지는 퇴원하셨는데 병실에서 자던 우리가 아직 피곤하다. 회사에서 졸다가 박 부장한테 어디 아프냐는 소리까지 들었다.', place: 'office', who: 'boss', face: 'sleepy', run: 'doze', emote: 'zzz', w: 2 },
+    { t: (s) => (s.family.mom ? '아버님은' : '장인어른은') + ' 퇴원하셨는데 병실에서 번갈아 자던 우리가 아직 피곤하다. 회사에서 졸다가 박 부장한테 어디 아프냐는 소리까지 들었다.', place: 'office', who: 'boss', face: 'sleepy', run: 'doze', emote: 'zzz', w: 2 },
   ],
   'm-phish': [
     { t: '할머니가 전화하셔서 요즘 살림은 괜찮냐고 물으신다. 우리가 드린 돈이 자꾸 마음에 걸리시나 보다. 괜찮다고 했지만 이번 달 카드값은 좀 걱정이다.', place: 'grandma', who: 'grandmaMe', run: 'phone' },
@@ -153,7 +153,7 @@ Object.assign(afterBook, {
   'm-consult': [
     { t: '컨설팅에서 읽으라고 한 책이 세 권 왔다. {아이}은/는 한 권도 안 폈다. 낸 돈을 생각하면 잔소리가 나오는데 꾹 참았다.', place: 'desk', who: 'me', face: 'sulky', run: 'rest', emote: '돈' },
     { t: '{짝}이/가 입시 설명회 영상을 보다가 소파에서 잠들었다. 적어 둔 걸 보니 앞에 세 줄이 전부다. 나머지는 이번 주말에 내가 봐야겠다.', place: 'living', who: 'partnerOnly', run: 'sleep', emote: 'zzz', light: 'night', if: bothIn },
-    { t: '{아이}이/가 담임 선생님과 상담을 하고 왔다. 잘하고 있다고 하셨다는데 뭘 잘하고 있는지는 모르겠다고 한다. 그래도 표정은 밝았다.', place: 'hallway', who: 'child', face: 'home', run: 'walk', w: 5 },
+    { t: '입시 컨설팅 대신 {아이}이/가 담임 선생님과 상담을 하고 왔다. 잘하고 있다고 하셨다는데 뭘 잘하고 있는지는 저도 모르겠단다.', place: 'hallway', who: 'child', face: 'home', run: 'walk', w: 5 },
   ],
   'm-land': [
     { t: '밭 판 돈 때문에 큰집하고 싸운 뒤로 할머니가 우리보고 먼저 전화하라고 하신다. 며칠을 미루다가 했는데 큰집에서 안 받아서 문자만 남겼다.', place: 'living', who: 'grandmaMe', face: 'uneasy', run: 'phone', w: 4 },
@@ -289,11 +289,11 @@ Object.assign(afterBook, {
   'g-sci-paper': [
     { t: '온도계가 틀렸다고 발표한 뒤로 다른 조 애들이 {아이}한테 온도계를 봐 달라고 온단다. 집에 와서는 우리 집 체온계도 재 봤다. 그것도 틀렸다.', place: 'living', who: 'child', face: 'proud', run: 'write' },
     { t: '실험을 나흘 만에 다시 한 {아이}이/가 집에 와서 열네 시간을 잤다. 일어나서 처음 한 말이 새로 산 온도계는 잘 맞는다는 거였다.', place: 'room', who: 'child', face: 'sleepy', run: 'sleep', emote: 'zzz', light: 'day' },
-    { t: '숫자만 고치자던 애가 {아이} 앞에 식판을 들고 와 앉았단다. 온도계 얘기는 서로 안 했다고 한다. 집에 와서 그 얘기를 두 번 했다.', place: 'dinner', who: 'me', face: 'home', run: 'talk' },
+    { t: '실험 숫자만 고쳐서 내자던 애가 {아이} 앞에 식판을 들고 와 앉았단다. 선생님께 일렀다고 밥을 따로 먹던 애다. 온도계 얘기는 서로 안 했다고 한다.', place: 'dinner', who: 'me', face: 'home', run: 'talk' },
   ],
   'g-sci-doctor': [
     { t: '의대 얘기가 나온 뒤로 {아이}이/가 집에 오면 자기 실험부터 설명한다. 이번에는 그림까지 그려 줬다. 어디서 놀라야 하는지 몰라 계속 놀랐다.', place: 'desk', who: 'me', face: 'focus', run: 'write' },
-    { t: '실험 공책을 두고 온 {아이}한테 같이 하던 애가 결과 사진을 보내 줬다. {아이}은/는 오래 들여다보더니 ‘축하해’ 하고만 답장했다.', place: 'room', who: 'child', face: 'quiet', run: 'phone' },
+    { t: '일반고로 옮긴 {아이}한테 같이 실험하던 애가 결과 사진을 보내 줬다. {아이}은/는 오래 들여다보더니 ‘축하해’ 하고만 답장했다.', place: 'room', who: 'child', face: 'quiet', run: 'phone' },
     { t: '의대는 재수할 때 다시 생각하자고 한 걸 {아이}이/가 방 친구한테 말했단다. “걔네 집도 그 얘기 했대.” 그러고는 밥만 먹었다.', place: 'dinner', who: 'me', face: 'home', run: 'talk' },
   ],
   'g-sci-leave': [

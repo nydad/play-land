@@ -112,6 +112,8 @@ const {
   // 고2 1월에 캠프를 보낸 달에는 집에 한 번도 안 온다.
   const camp = (s) => typeof atCamp === 'function' && atCamp(s)
   const away = (s) => boarding(s) || camp(s)
+  // 기숙사 고등학교의 학기 중. 방학에는 집에 있어서 다른 집과 같은 말을 쓴다.
+  const roomer = (s) => typeof dormTerm === 'function' && dormTerm(s)
   const apart = (s) => on(s, 'separate')
   const city = (s) => s.area !== 5
   const under = (s) => !apart(s)
@@ -469,6 +471,49 @@ const {
         ],
       ],
     },
+    // 기숙사가 있는 고등학교에 다니는 아이. 전화와, 두 주에 한 번 집에 온 주말로만 안다.
+    dorm: {
+      heavy: [
+        [
+          (s) => on(s, 'burnout') || s.피로 >= 66,
+          'sleepy',
+          ['전화하면서 계속 하품을 한다', '집에 오면 짐도 안 풀고 잠부터 잔다', '두 주 만에 봤는데 눈 밑이 까맣다'],
+        ],
+        [
+          (s) => s.신뢰 <= 45,
+          'sulky',
+          [
+            '전화가 3분을 안 넘는다',
+            '전화를 받으면 “왜”부터 나온다',
+            '집에 와도 방에만 있다가 간다',
+            [(s) => s.다른신뢰 >= 50, '집에 오는 시간을 {짝}한테만 말한다'],
+          ],
+        ],
+        [
+          (s) => s.스트레스 >= 58,
+          'uneasy',
+          ['전화로 자꾸 괜찮다고만 한다', '집에 올 때마다 손톱이 다 뜯겨 있다', '일요일 저녁만 되면 배가 아프다고 한다'],
+        ],
+        [(s) => s.열정 <= 43, 'quiet', ['학교 어떠냐고 물으면 똑같다고 한다', '집에 와서 책가방을 한 번도 안 연다']],
+        [(s) => s.친구 < 32, 'quiet', ['방을 같이 쓰는 애 얘기를 안 한다', '급식을 누구랑 먹냐고 하면 말을 돌린다']],
+      ],
+      light: [
+        [
+          () => true,
+          'home',
+          [
+            '급식 사진을 보내면서 맛없다고 한다',
+            '빨래를 한 가방 메고 집에 온다',
+            '먹고 싶은 걸 문자로 미리 보낸다',
+            '방 친구가 코 고는 소리를 흉내 낸다',
+            '집에 오면 냉장고부터 연다',
+            '전화 끝에 “밥은 먹었어?”라고 나한테 묻는다',
+            '기숙사 불 끌 시간이라며 전화를 끊는다',
+          ],
+        ],
+        [exam(-1, 0), 'focus', ['시험이라 통화를 1분만 하자고 한다', '집에 온 주말에도 문제집을 편다']],
+      ],
+    },
     // 방학 캠프에 들어간 한 달. 휴대폰을 맡겨서 짧은 문자와 사감 선생님 전화로만 안다.
     camp: {
       heavy: [],
@@ -796,7 +841,7 @@ const {
   function moodOf(s, who = 'child') {
     if (!s?.family) return { face: 'normal', text: '', sign: '', heavy: false }
     if (spent.s !== s) Object.assign(spent, { s, now: new Map(), used: { child: [], me: [], partner: [] } })
-    const { heavy, light } = who !== 'child' ? moods[who] : camp(s) ? moods.camp : away(s) ? moods.away : moods.child
+    const { heavy, light } = who !== 'child' ? moods[who] : camp(s) ? moods.camp : away(s) ? moods.away : roomer(s) ? moods.dorm : moods.child
     const rank = heavy.findIndex(([when]) => when(s)),
       key = [who, s.turn, rank, who === 'partner' ? s.partner.mode : who === 'child' && camp(s)].join('/')
     // 힘든 철에는 두 달에 한 번쯤 그 얘기를 한다.
@@ -1325,8 +1370,9 @@ const {
   const owed = (s) => {
     const bill = yearlyBills[month(s)]
     return [
-      debts(s) > 0 && '갚을 대출 ' + man(debts(s)),
-      bill && `<span>이번 달은 </span>${bill[0]} ${bill[1]}만 더 나가요`,
+      // 둘 다 있는 달에는 낮은 화면에서 덜 급한 말(span)을 빼고 한 줄로 적는다.
+      debts(s) > 0 && (bill ? '<span>갚을 </span>대출 ' : '갚을 대출 ') + man(debts(s)),
+      bill && `<span>이번 달은 </span>${bill[0]} ${bill[1]}만 더${debts(s) > 0 ? '<span> 나가요</span>' : ' 나가요'}`,
     ]
       .filter(Boolean)
       .join(', ')

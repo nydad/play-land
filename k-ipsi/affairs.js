@@ -273,7 +273,7 @@ function affairDraw(s, turn, short, taken, salt, now = false) {
     kinds = taken.map((id) => affairs[id]?.kind),
     beside = [s.lastAffair, s.affairPlan?.[1]?.id]
   const list = Object.keys(affairs)
-    .filter((id) => !!affairs[id].short === short && !taken.includes(id) && !affairBarred(s, id) && affairMay(s, id, turn) && (!now || !affairs[id].when || affairs[id].when(s)))
+    .filter((id) => !!affairs[id].short === short && !taken.includes(id) && !affairBarred(s, id) && affairMay(s, id, turn) && (!now || (!dormMisses(s, storyOf(affairs[id].open)) && (!affairs[id].when || affairs[id].when(s)))))
     .map((id) => {
       const e = affairs[id],
         same = kinds.filter((k) => k === e.kind).length
@@ -631,7 +631,7 @@ function affairTale(s) {
     r.clue && '알게 된 것: ' + r.clue.text,
     // 알게 된 것이 있으면 조금 오르내린 것은 이름표의 칸으로만 본다. 작은 휴대폰에서는 글이 길면 단추가 밀려난다.
     (!r.clue || a?.over) && went,
-    r.learned && (r.learned.like > 0 ? '이런 걸 좋아한다. ' : '이런 건 싫어한다. ') + r.learned.text,
+    r.learned?.text,
   ].filter(Boolean)
   return [
     row(view.text, view, { back: name + '. ' + view.title, tale: '', ...(first ? { why: '가벼운 날은 이렇게 멈추지 않고, 그동안 자주 고른 쪽으로 저절로 골라요. 직접 고르고 싶으면 메뉴에서 ‘작은 일은 저절로 지나가기’를 끄세요.' } : {}) }),
@@ -1001,15 +1001,23 @@ function afterLine(s) {
 // 큰일이 벌어지는 동안의 흐르는 한 줄. 두 주를 넘겨 잠잠하지 않게 한다.
 // 일이 터지기 전에 흐르는 조짐. 두 주에 하나쯤, 까닭은 말하지 않는다.
 const calmLines = {
-  child: ['요 몇 주 {아이}이/가 이상해 보여서 눈여겨봤는데 별일은 없었다. {아이}은/는 저녁마다 밥도 잘 먹고 잘 떠든다.', '{아이}한테 무슨 일이 있나 싶어 신경이 쓰였는데, 이번 주에는 평소처럼 잘 웃고 잘 잔다. 걱정이 좀 놓였다.'],
+  child: ['요 몇 주 {아이}이/가 이상해 보여서 눈여겨봤는데 별일은 없었다. {아이}은/는 저녁마다 밥도 잘 먹고 잘 떠든다.', '{아이}한테 무슨 일이 있나 싶어 신경이 쓰였는데, 이번 주에는 평소처럼 잘 웃고 잘 잔다. 이제 마음이 좀 놓인다.'],
   me: ['요 몇 주 신경 쓰이던 일은 별일 없이 지나갔다. 괜히 잠만 설친 것 같다.'],
   couple: ['{짝}한테 무슨 일이 있나 싶었는데 이번 주에는 평소하고 똑같다. 따로 묻지는 않았다.'],
+  // 어른이 겪는 큰일은 조짐이 저마다 달라서 무슨 걱정이었는지 이름을 대 준다.
+  sick: ['한동안 저녁만 먹으면 쓰리던 속이 요즘은 괜찮다. 밤에 커피를 끊어서 그런가 보다. 짬뽕도 다시 한 그릇을 다 먹었다.'],
+  moms: ['조용하던 학부모 모임 방에 글이 다시 올라온다. {이웃} 엄마도 마트에서 먼저 인사를 했다. 나 혼자 괜히 신경을 쓴 것 같다.'],
+  hakwon: ['선생님이 자꾸 바뀌던 {아이} 학원에 새 선생님이 와서 이제 자리를 잡았다. 문을 닫으려나 하고 괜히 걱정했다.'],
+  voice: ['모르는 번호로 자꾸 오던 전화가 요즘은 뚝 끊겼다. 정말 광고 전화였나 보다. 그동안 벨만 울리면 괜히 놀랐다.'],
+  granny: ['같은 걸 자꾸 물으시던 할머니가 요즘은 안 그러신다. 지난달 일도 나보다 잘 기억하신다. 그래도 전화는 전보다 자주 드린다.'],
+  floor: ['밤에 바닥 밑에서 나던 똑똑 소리가 요즘은 안 난다. 아랫집에서도 별말이 없다. 우리 집 때문은 아니었나 보다.'],
+  debt: ['돈 얘기만 나오면 말을 돌리던 {짝}이/가 오늘은 카드 명세서를 먼저 펴 놓고 같이 보자고 했다. 별일은 없었던 모양이다.'],
 }
 function signLine(s) {
   // 조짐만 보이고 아무 일도 안 일어난 집. 걱정하던 것이 어떻게 됐는지는 알려 준다.
   if (s.calm) {
     const { id, asked, eased } = s.calm,
-      rows = eased ? [affairFaces[id].calm] : calmLines[affairs[id]?.who] || calmLines.child
+      rows = eased ? [affairFaces[id].calm] : calmLines[id] || calmLines[affairs[id]?.who] || calmLines.child
     s.calm = null
     if (affairs[id]?.who !== 'couple' || !on(s, 'separate')) return sceneLine(s, 'sign', { t: rows[(s.seed + (asked ? 1 : 0)) % rows.length], place: 'living', who: affairs[id]?.who === 'child' ? 'child' : 'me', face: 'home', run: 'rest' })
   }

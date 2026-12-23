@@ -46,7 +46,7 @@ test('no battle flag is a red disc on a white field', () => {
 })
 
 // STAGE 6's three soldiers wore the same red plume, two of them over red cloth, on a red street
-// (scripts/livery.mjs). Each has one colour now, in every frame, and only LANCER's plume is red.
+// (scripts/livery.mjs). Each has one colour now, in every frame, and of the three only LANCER's plume is red.
 test('SENTRY is green, GOLD GUARD gold and LANCER steel, whatever they are doing', () => {
   const row = (sheet, r) =>
     [0, 1, 2, 3].flatMap((i) => [sheet + ':' + (r * 4 + i), sheet + '_hit:' + (r * 4 + i)])
@@ -79,14 +79,19 @@ test('SENTRY is green, GOLD GUARD gold and LANCER steel, whatever they are doing
     // one clean ramp of green, not a camouflage of four
     ['gut', 0, (n) => n.green > 0.2 && n.red < 0.02 && n.noise < 0.035],
     // the taegeuk on his shield is all the red and blue he has (doubled up, he turns it away)
-    ['sunra', 1, (n, key) => n.gold > 0.4 && n.red < 0.06 && (n.blue > 0.005 || key === 'sunra_hit:5')],
-    // the cloth stays blue from one step to the next, and flat on his back he shows less of it
+    [
+      'sunra',
+      1,
+      (n, key) => n.gold > 0.4 && n.red < 0.06 && (key === 'sunra_hit:5' || (n.blue > 0.005 && n.red > 0.01)),
+    ],
+    // plume and tassel are red, not the tassel alone. The cloth stays blue from one step to the next,
+    // and flat on his back he shows less of it
     [
       'vanguard',
       0,
       (n, key) =>
         n.steel > 0.24 &&
-        n.red > 0.02 &&
+        n.red > 0.05 &&
         n.green < 0.03 &&
         n.blue > (key === 'vanguard_hit:3' ? 0.05 : 0.145),
     ],
@@ -101,6 +106,32 @@ test('SENTRY is green, GOLD GUARD gold and LANCER steel, whatever they are doing
         )
       else assert.ok(rule(n, key), key + ' ' + JSON.stringify(n))
     }
+  // SENTRY's boots are pale, or his feet are lost on a dark floor, and his hat has no chip of the
+  // plume's green in its crown
+  for (const [key, x0, y0, x1, y1] of [
+    ['gut:0', 53, 11, 61, 19],
+    ['gut:1', 55, 10, 63, 17],
+    ['gut:2', 0, 0, 0, 0],
+    ['gut:3', 64, 12, 71, 20],
+  ]) {
+    const f = frame(key)
+    let pale = 0,
+      foot = 0
+    for (let y = f.h - 14; y < f.h; y++)
+      for (let x = 0; x < f.w; x++) {
+        const [r, g, b] = f.at(x, y) || [0, 0, 0]
+        if (Math.max(r, g, b) < 56) continue
+        foot++
+        if (r >= g && g >= b - 8 && r > 110) pale++
+      }
+    if (process.env.PRINT) console.log(key, 'pale', (pale / foot).toFixed(2))
+    else assert.ok(pale / foot > 0.6, key + ': pale boots ' + pale + ' of ' + foot)
+    for (let y = y0; y < y1; y++)
+      for (let x = x0; x < x1; x++) {
+        const [r, g, b] = f.at(x, y) || [0, 0, 0]
+        assert.ok(g - r <= 24 || g - b <= 24, key + ': green in the hat at ' + x + ',' + y)
+      }
+  }
 })
 
 test('nobody is cut in half walking up or down the street', () => {

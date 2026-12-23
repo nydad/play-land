@@ -1,7 +1,7 @@
 // The three soldiers of STAGE 6, one colour each. They were drawn as a set with the same red plume,
 // and two of them in red cloth on a red street: SENTRY sank into the floor and stood beside DANBI's
 // red jacket. Now the colour says which one it is before the shape does. SENTRY is green, GOLD GUARD
-// is gold to the tip of his plume, and LANCER is bright steel and keeps the red plume to himself.
+// is gold to the tip of his plume, and LANCER is bright steel and the only one of the three in a red plume.
 // art.mjs passes the sheets through here before it cuts and shrinks them. It lends recolor(img, x0, y0,
 // x1, y1, fn), where fn(r, g, b, [h, s, v], x, y) gives a new colour or null, hsv, rgb(h, s, v),
 // inBox and inPoly.
@@ -141,15 +141,20 @@ export function liveries({ recolor, hsv, rgb, inBox, inPoly }) {
   // cloth walked about without hands or feet: the hat and sleeves come up, the boots are pale leather
   const sentry = (sheet, y0, y1) => (img) => {
     const near = about(img, y0, y1, 1)
+    const wide = about(img, y0, y1, 4)
+    const felt = (v) => rgb(246, 0.18, cap(v ** 0.42))
     const dark = (v) => rgb(246, 0.24, cap(v ** 0.52))
     recolor(img, 0, y0, img.w, y1, (r, g, b, [h, s, v], x, y) => {
       if (v < INK || inBox(x, y, SENTRY.mouth[sheet])) return null
       const red = (h <= 14 || h >= 325) && s > 0.45
       if (red && !sheet && inBox(x, y, SENTRY.sleeve)) return dark(v * 0.6)
+      if (v < 0.55 && within(x, y, BOOTS[sheet])) return rgb(36, 0.17, cap(v ** 0.32))
+      // the hat has a wine-red shine and a salmon edge, and the plume falls across it
+      if (red && within(x, y, HAT[sheet]) && wide(x, y)[1] < 0.62)
+        return v < 0.5 ? felt(v) : rgb(33, 0.58, cap(v * 0.95))
       if (red) return rgb(137, 0.74, cap((v * 0.5 + near(x, y)[2] * 0.5) * 0.95))
       if (h > 14 && h < 38 && s > 0.6 && v > 0.42) return rgb(44, s * 0.8, cap(v))
-      if (s < 0.5 && v < 0.55 && within(x, y, BOOTS[sheet])) return rgb(36, 0.17, cap(v ** 0.32))
-      if (s < 0.3 && v < 0.5 && within(x, y, HAT[sheet])) return rgb(246, 0.18, cap(v ** 0.42))
+      if (s < 0.3 && v < 0.5 && within(x, y, HAT[sheet])) return felt(v)
       if (h > 228 && h < 350 && s < 0.5 && v < 0.5) return dark(v)
       return null
     })
@@ -181,13 +186,14 @@ export function liveries({ recolor, hsv, rgb, inBox, inPoly }) {
     recolor(img, 0, y0, img.w, y1, (r, g, b, [h, s, v], x, y) => {
       if (v < INK || inBox(x, y, BLADE[sheet])) return null
       const [H, S, V] = near(x, y)
-      if ((H < 18 || H > 332) && S > 0.34) return rgb(357, cap(0.55 + s * 0.4), cap(v ** 0.72))
+      const brown = h > 13 && h < 66
+      if (!brown && (H < 18 || H > 332) && S > 0.34) return rgb(357, cap(0.55 + s * 0.4), cap(v ** 0.72))
       if (H > 118 && H < 176 && S > 0.33) return rgb(357, 0.82, cap(v ** 0.72))
       const knee = inBox(x, y, KNEE[sheet])
-      if (!knee && h > 14 && h < 66 && s > 0.24) return null // trim, shaft, sash, eyes
+      if (!knee && brown && s > 0.24) return null // trim, shaft, sash, eyes
+      if (!sheet && H > 13 && H < 66 && V > 0.45) return null // the pale of the sash, where it flies over a plate
       if (within(x, y, STEEL[sheet])) return rgb(250, 0.05, cap(v ** 0.42))
-      if (knee || (H > 215 && H < 325 && S > 0.09 && V < 0.55))
-        return rgb(236, 0.46, cap((v * 0.6 + V * 0.4) ** 0.42))
+      if (knee || (H > 215 && H < 325 && S > 0.09)) return rgb(236, 0.46, cap((v * 0.6 + V * 0.4) ** 0.42))
       return null
     })
   }

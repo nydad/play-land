@@ -84,6 +84,7 @@ export async function watch(browser, name, { shots = '', kind = name } = {}) {
     for (const flaw of flaws(first.text || '-')) wrong('화면에 ' + flaw)
     if (phone) for (const b of first.small) hints.add('손가락으로 누르기에 작은 단추 ' + b, where)
     for (const b of first.cut) hints.add('글이 잘린 단추 ' + b, where)
+    for (const b of first.under) wrong('옆 글자가 덮은 이름 ' + b)
     if (!first.wide.length && first.over <= 1) return
     await page.waitForTimeout(450)
     // waitForFunction 은 페이지 안에서 eval 을 써서 웹 빌드의 보안 정책에 걸린다. 밖에서 거듭 물어본다.
@@ -155,6 +156,8 @@ export function survey(width) {
         // 뒤집히는 중인 칸은 잠깐 납작해 보이므로 놓인 자리의 높이로 잰다.
     small = buttons.filter((n) => Math.max(n.offsetHeight, n.getBoundingClientRect().height) < 40),
     cut = buttons.filter((n) => n.scrollWidth > n.clientWidth + 2 && getComputedStyle(n).overflowX === 'hidden')
+  // 숫자 칸의 이름이 제 자리보다 길면 옆 숫자와 겹쳐 찍힌다.
+  const under = seen.filter((n) => n.matches('[class*="-cap"]') && getComputedStyle(n).whiteSpace === 'nowrap' && n.clientWidth && n.scrollWidth > n.clientWidth + 1)
   // 부모는 안에 있는데 혼자 밖으로 나간 것이 화면을 옆으로 민다.
   const spill = () => document.documentElement.scrollWidth - width,
     over = spill(),
@@ -181,6 +184,7 @@ export function survey(width) {
     wide: wide.slice(0, 5).map(tag),
     small: small.map((n) => `${tag(n)} 높이 ${Math.round(n.getBoundingClientRect().height)}px`),
     cut: cut.map(tag),
+    under: under.slice(0, 4).map(tag),
   }
 }
 

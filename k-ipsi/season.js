@@ -1006,7 +1006,7 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
   // ‘지금 30 → 석 달 뒤 48 ▲18’. 전체 가운데 어디쯤인지는 옆이나 밑의 막대가 보인다.
   const fromTo = (key, was, now) => {
     const a = v.f.about[key]
-    return `<i class="sn-nums">${Math.round(was)} → ${a.text}</i> <em class="sn-delta" data-good="${a.way === 'same' ? '' : goodOf(key, now - was)}">${a.arrow}</em>`
+    return `<i class="sn-nums">${Math.round(was)}<u> </u>→<u> </u>${a.text.replace('쯤', '<u>쯤</u>')}</i> <em class="sn-delta" data-good="${a.way === 'same' ? '' : goodOf(key, now - was)}">${a.arrow}</em>`
   }
   function drawLater() {
     const box = v.later()
@@ -1122,8 +1122,26 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
           : `<span>${pic(line[0], 18)}${line[1]}</span>`,
       )
       .join('')
+    fitCells(box)
     // 처음 말을 꺼낼 때는 기대하는 얼굴이다. 무언가를 고른 뒤부터 표정이 따라간다.
     if (v.moved && !v.asks) act(mood)
+  }
+  // 좁은 화면이나 긴 이름에서 숫자가 칸 이름을 덮지 않게, 빈칸을 줄여 보고 그래도 모자라면 숫자를 빼고 화살표와 막대만 남긴다.
+  function fitCells(box) {
+    // 가려져 있을 때는 폭이 없다. 펼쳐지거나 화면을 돌리면 다시 잰다.
+    if (!box.watched && typeof ResizeObserver === 'function') {
+      let wide = box.offsetWidth
+      box.watched = new ResizeObserver(() => {
+        if (wide === box.offsetWidth) return
+        wide = box.offsetWidth
+        fitCells(box)
+      })
+      box.watched.observe(box)
+    }
+    const caps = [...box.querySelectorAll('.sn-cells .sn-cap')],
+      tight = () => caps.some((n) => n.offsetWidth && n.scrollWidth > n.clientWidth + 1)
+    box.dataset.fit = ''
+    for (const fit of ['close', 'arrow']) if (tight()) box.dataset.fit = fit
   }
   // 정보를 모으는 석 달에는 통장 옆에 내 입시 정보 칸이 나온다. 자리를 늘리지 않으려고 가장 덜 움직이는 칸과 바꾼다.
   const newsWords = { up: '쌓여요', down: '잊어 가요', same: '그대로예요' }

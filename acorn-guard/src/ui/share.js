@@ -105,7 +105,7 @@ export function recordLink(record, href) {
   return url.href;
 }
 // The Android app serves the game from https://localhost: its record links point at the public page.
-const PUBLIC_URL = 'https://nydad.github.io/play-land/acorn-guard/';
+const PUBLIC_URL = TRIAL ? '' : 'https://nydad.github.io/play-land/acorn-guard/';
 const shareBase = () => globalThis.Capacitor?.isNativePlatform?.() ? PUBLIC_URL : location.href;
 export async function shareRecord(record, toast) {
   const url = recordLink(record, shareBase());

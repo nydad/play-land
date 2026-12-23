@@ -279,8 +279,8 @@ function boot() {
       case 'endless': void startRun('endless', message.resume); break;
       case 'spring': void startRun('spring', !!message.resume); break;
       case 'restart': void startRun(sim ? slotOf(sim.state) : 'story', false); break;
-      case 'jump': void jumpTo(message.stage); break;
-      case 'adminBoard': void adminBoard(); break;
+      case 'jump': if (!TRIAL) void jumpTo(message.stage); break;
+      case 'adminBoard': if (!TRIAL) void adminBoard(); break;
       case 'replayFinale': if (sim?.state.phase === 'victory') view?.replayFinale?.(); break;
       case 'pause': pause(true); break;
       case 'resume': pause(false); break;
@@ -390,7 +390,7 @@ function boot() {
       saves.retry();
     } catch (error) { crash(error); }
   }
-  title();
+  if (!TRIAL) title();
   // Fetch the optional view after the title has had a paint; create the GPU context on entry.
   requestAnimationFrame(()=>setTimeout(()=>loadView().catch(()=>{}),0));
   // 3.8.0: ?campaign=spring starts a 2부 bot run (not saved, as every bot run).

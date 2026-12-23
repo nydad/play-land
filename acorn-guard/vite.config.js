@@ -21,10 +21,24 @@ const offlineAssets = {
     },
   },
 };
-// TRIAL=hoard builds the private one-stage trial (src/data/hoard.js): no worker, no manifest, and a page head without the public site's tags.
+// TRIAL=hoard builds the private one-stage trial (src/data/hoard.js) as one index.html with everything inside: a host that shows it in a locked frame
+// (no origin of its own) refuses module scripts and fonts from separate files. No worker, no manifest, no public site tags.
 const TRIAL = process.env.TRIAL === 'hoard';
+const base64 = file => readFileSync(new URL('./public/' + file, import.meta.url)).toString('base64');
 const trialPage = {
   name: 'acorn-trial-page',
+  enforce: 'post',
+  generateBundle(_, bundle) {
+    const parts = Object.values(bundle), html = bundle['index.html'], js = parts.filter(p => p.type === 'chunk'), css = parts.filter(p => p.type === 'asset' && p.fileName.endsWith('.css'));
+    if (js.length !== 1) throw new Error('the trial must be one script, not ' + js.length);
+    const code = js[0].code.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--').replaceAll('__VITE_PRELOAD__', 'void 0');
+    const style = css.map(p => String(p.source)).join('\n').replace(/url\([^)]*jua\.woff2\)/, () => 'url(data:font/woff2;base64,' + base64('jua.woff2') + ')');
+    // The loading line shows while the script behind it is still on its way.
+    html.source = String(html.source).replace(/^\s*<(?:link rel="(?:stylesheet|preload|modulepreload)"|script type="module")[^\n]*\n/gm, '')
+      .replace('id="loading" role="status" hidden', 'id="loading" role="status"')
+      .replace('</head>', () => '<style>' + style + '</style>\n  </head>').replace('</body>', () => '<script type="module">' + code + '</script>\n  </body>');
+    for (const name of Object.keys(bundle)) if (name !== 'index.html') delete bundle[name];
+  },
   transformIndexHtml: {
     order: 'post',
     handler: html => html.replace(/^\s*<meta (?:http-equiv="Content-Security-Policy"|property="og:|name="twitter:|name="apple-mobile|name="mobile-web|name="description")[^\n]*\n/gm, '')
@@ -38,9 +52,11 @@ export default {
   plugins: [TRIAL ? trialPage : offlineAssets],
   define: { __APP_VERSION__: JSON.stringify(pkg.version), __PLAY_LAND__: JSON.stringify(process.env.PLAY_LAND_SITE === '1'),
     __TRIAL__: JSON.stringify(TRIAL) },
+  ...(TRIAL && {publicDir: false}),
   build: {
     target: 'es2020',
-    rollupOptions: {output: {manualChunks(id) {
+    ...(TRIAL && {assetsInlineLimit: 1e8, cssCodeSplit: false}),
+    rollupOptions: {output: TRIAL ? {inlineDynamicImports: true} : {manualChunks(id) {
       if (id.includes('/node_modules/three/')) return 'three';
       if (id.includes('/node_modules/postprocessing/') || id.includes('/node_modules/n8ao/')) return 'post';
       if (id.includes('/src/game/admin-boards/')) return ADMIN_BOARD;

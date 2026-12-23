@@ -11,7 +11,7 @@ import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,roleSpans,threatExam
 import {ownedCards,perkCopy} from './perk-effects.js';
 import {feverNotice,feverFill} from './luck.js';
 import {briefCounter,chapterBrief,endlessBrief,hillRange,roadNames,siteLine,tierColor} from './briefing.js';
-import {PLAY_LAND} from '../site.js';
+import {PLAY_LAND, TRIAL} from '../site.js';
 import {giftWaiting} from '../sim/hunt.js';
 import {AUTHORED_STAGES,actOf,isLate,supplyStage} from '../data/late.js';
 import {stageGain} from './hero-looks.js';
@@ -628,7 +628,7 @@ export function makeScreens(overlay, game, api) {
       paces.value=String(settings.pace);
       paces.onchange=()=>setting('pace',Number(paces.value));pace.append(paces);form.append(pace);
     }
-    form.append(nick,adminRow());
+    form.append(nick);if(!TRIAL) form.append(adminRow());
     panel.append(form);
     back(pause);focus();
   }

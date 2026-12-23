@@ -276,7 +276,7 @@ function pressure(s) {
   // 사춘기에는 가만히 있어도 멀어진다.
   const growing = [0, 0, 0, 3, 10, 21, 18, 13, 10, 7, 4][y]
   const T = limit(
-    46 +
+    43 +
       n('family') * 4 +
       n('rest') * 0.5 +
       (s.root?.신뢰 || 0) +
@@ -315,7 +315,7 @@ function pressure(s) {
       Math.max(0, s.스트레스 - 50) * 0.2,
   )
   const B = limit(
-    54.5 -
+    50 -
       behind * 0.3 +
       (s.root?.부부 || 0) +
       us * 18 -
@@ -333,7 +333,9 @@ function pressure(s) {
     only = (typeof onceNow === 'function' && onceNow(s)?.push) || {},
     // 고른 일이 남긴 자리. 사이(신뢰, 부부)는 위에서 이미 넣었다.
     left = (k) => (k === '신뢰' || k === '부부' ? 0 : s.root?.[k] || 0),
-    lean = (k, n) => limit(n + (heavy[k] || 0) * weight + (only[k] || 0) + left(k))
+    lean = (k, n) => limit(n + (heavy[k] || 0) * weight + (only[k] || 0) + left(k) + affairPush(s, k)),
+    // 선 아래로 내려간 사이와 의욕은 제자리로 돌아가지 않고 계속 내려간다.
+    slip = (k, n, speed) => [slideAim(s, k, lean(k, n), speed), speed]
   return {
     lessons,
     over,
@@ -343,10 +345,10 @@ function pressure(s) {
     aims: {
       피로: [lean('피로', F), 0.22],
       스트레스: [lean('스트레스', S), 0.18],
-      열정: [lean('열정', W), 0.12],
-      신뢰: [lean('신뢰', T), 0.042],
+      열정: slip('열정', W, 0.12),
+      신뢰: slip('신뢰', T, 0.042),
       다른신뢰: [limit(55 + n('family') * 3 + work * 4 - growing * 0.7), 0.03],
-      부부: [lean('부부', B), 0.03],
+      부부: slip('부부', B, 0.03),
       체력: [lean('체력', H), 0.15],
       배우자: [lean('배우자', P), 0.15],
       예민: [lean('예민', I), 0.18],
@@ -956,7 +958,8 @@ function feedOf(act) {
     feedShelves = {}
     // 글에 든 말만 보고 그날 거짓말이 될 줄에 표시를 해 둔다. 조건에 그 사정을 직접 적은 줄은 알고 쓴 줄이다.
     const says = (r, words, flag) => words.test(r.t) && !String(r.if || '').includes(flag)
-    const mate = /\{(짝|다른부모)\}/
+    const mate = /\{(짝|다른부모)\}/,
+      gloom = /quiet|uneasy|sulky|upset|tired|nag|awkward/
     feedLines.forEach((r, i) =>
       (feedShelves[r.act] ||= []).push([
         r,
@@ -974,6 +977,12 @@ function feedOf(act) {
           ),
           // 그 과목을 잘해야 말이 되는 자랑
           brag: /100점|만점|다 맞|전부 맞|1등급|1등/.test(r.t),
+          // 부부가 다정하거나 셋이 즐거운 줄, 아이가 나한테 살가운 줄. 사이가 멀어진 동안에는 안 나온다.
+          pair:
+            (['couple', 'family'].includes(r.who) || /둘이|셋이|셋 다/.test(r.t)) &&
+            says(r, /\{(짝|다른부모)\}|셋이|셋 다|세 식구/, '부부') &&
+            !gloom.test(r.face || ''),
+          close: ['me', 'family'].includes(r.who) && /home|cheer|giggle|proud|shy/.test(r.face || '') && !String(r.if || '').includes('신뢰'),
           stuff: stuffIn(r.t),
           grain: grainOf(r.t),
         },
@@ -995,7 +1004,9 @@ function feedLine(s, act, extra = {}) {
     m = month(s),
     apart = on(s, 'separate'),
     home = on(s, 'jobless'),
-    strong = extra.sub == null || s[skills[extra.sub]] - normOf(s) > 2
+    strong = extra.sub == null || s[skills[extra.sub]] - normOf(s) > 2,
+    cold = s.부부 < 40 && !!s.slides?.couple,
+    far = s.신뢰 < 36 && !!s.slides?.bond
   let best = null
   for (const [r, i, odd] of feedOf(act)) {
     if ((r.st && !r.st.includes(st)) || (r.months && !r.months.includes(m))) continue
@@ -1007,7 +1018,8 @@ function feedLine(s, act, extra = {}) {
       continue
     if ((apart && odd.apart) || (home && odd.home) || (extra.sub === 5 && odd.paper)) continue
     if ((s.area === 5 && odd.flat) || (odd.brag && !strong)) continue
-    if (s.hush > 0 && sunny(r)) continue
+    if ((cold && odd.pair) || (far && odd.close)) continue
+    if ((s.hush > 0 || affairHeavy(s)) && sunny(r)) continue
     if (!extra.again && staleStuff(s, odd.stuff)) continue
     if (extra.out != null && r.out != null && r.out !== extra.out) continue
     if (r.sub != null && r.sub !== extra.sub) continue
@@ -1058,9 +1070,13 @@ const schoolOut = (s) => month(s) === 2 && s.week > 1
 function weekLines(s, nights) {
   const lines = [],
     put = (line) => line && lines.push(line)
+  // 사이나 의욕이 내리막에 들어서거나 멈춘 주에는 그 얘기부터 한다.
+  if (put(slideLine(s))) return lines
   // 배치표의 불이 꺼지거나 켜진 주에는 그 얘기부터 한다.
   if (typeof lampLine === 'function' && put(lampLine(s))) return lines
   if (awayNow(s) && put(feedLine(s, 'away'))) return lines
+  // 지금 벌어진 큰일이 먼저고, 그다음이 몇 주 전에 고른 일의 뒷모습이다.
+  if (put(affairLine(s)) || put(afterLine(s))) return lines
   // 할 줄 모르던 것을 할 줄 알게 된 날. 이 줄에는 도장이 찍힌다.
   if (s.grown && !(s.hush > 0) && put(grownLine(s))) return lines
   if (put(ruleLine(s)) || put(fundLine(s))) return lines
@@ -1184,6 +1200,11 @@ function weekTick(s) {
   beat.power = round(passed.power)
   beat.slips = weekSlips(s)
   beat.lines = weekLines(s, passed.nights)
+  // 처음 위험한 선을 넘은 주에는 그 줄 밑에 무슨 뜻인지 적어 준다.
+  if (beat.lines.length && !beat.lines.some((l) => l.why)) {
+    const why = edgeNote(s)
+    if (why) Object.assign(beat.lines.at(-1), { why, whyTone: 'bad' })
+  }
   countStreaks(s)
   beat.moved = movedSince(s, before)
   s.week++
@@ -1198,6 +1219,7 @@ function weekTick(s) {
     if (s.stops?.length) s.stops[s.stops.length - 1]++
     beat.slips = [...beat.slips]
   }
+  affairWeek(s)
   // 다음 주에 무엇이 기다리는지 보고 나서 고비를 부른다. 그래야 다른 일과 한 주에 겹치지 않는다.
   const crisis = typeof findCrisis === 'function' ? findCrisis(s) : null
   if (crisis) {
@@ -1627,6 +1649,7 @@ function openSeason(s) {
     season: seasonOf(s),
     open: tell(s, spellTalk(s) || openRow(s)?.t || '새 계절이다.'),
     spell: spellNote(s),
+    troubles: troublesOf(s),
     wish: {
       dir: s.wishDir,
       text: tell(

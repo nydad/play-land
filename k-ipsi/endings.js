@@ -2090,7 +2090,17 @@ const {
       return past && line && (!sad || past.turn < 105) ? [[line, past.title]] : []
     })
   }
+  // 몇 달을 끈 큰일은 한 문장씩 적혀 있다(affairs-*.js 의 letter). 잘 넘겼으면 그 얘기를, 못 막았으면 그때 못 한 말을 쓴다.
+  function affairEcho(s, sad) {
+    const said = Object.entries(s.affairs || {}).flatMap(([id, how]) => {
+      const text = (!sad || how === 'bad') && affairs[id]?.letter?.[how]
+      return text ? [[id, text]] : []
+    })
+    return said.length ? pickOne(s, 'letter/affair', said)[1] : ''
+  }
   function bigEcho(s, sad) {
+    const long = affairEcho(s, sad)
+    if (long) return long
     const found = echoesOf(s, sad, bigEchoes)
     if (found.length) return pickOne(s, 'letter/big', found)[0]
     const met = Object.keys(bigDays).filter((id) => s.seen?.[id] != null && (!sad || s.seen[id] < 105))

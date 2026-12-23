@@ -350,6 +350,11 @@ function makeFamily(options, seed) {
     // 지금 지나는 힘든 철과, 챙겨서 넘었는지(1) 모르고 지났는지(-1)
     spell: null,
     spells: {},
+    // 지금 벌어진 이어지는 일과 다 겪은 일들의 끝, 멈추지 않으면 내려가는 수치, 몇 주 뒤에 돌아올 줄 (affairs.js)
+    affair: null,
+    affairs: {},
+    slides: {},
+    after: [],
     // 냉장고 배치표: 내 욕심을 붙인 칸, 켜진 맨 윗칸, 지금 방향으로 석 달에 느는 점수
     magnet: 4,
     lamp: null,

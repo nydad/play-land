@@ -26,9 +26,12 @@ const known = {
   'crises.js': 'crises',
   'feed.js': 'feedLines',
   'feed-home.js': 'homeLines',
+  // 이어지는 일과 그 뒤의 줄. 한 상자(affairStories, afterBook)에 여러 파일이 나눠 담는다.
+  ...Object.fromEntries(['a', 'b', 'c', 'd'].map((k) => [`affairs-${k}.js`, 'affairStories'])),
+  ...Object.fromEntries(['a', 'b', 'c'].map((k) => [`after-${k}.js`, 'afterBook'])),
 }
 // 흐르는 한 줄을 모아 둔 파일
-const isLines = (f) => f.startsWith('feed')
+const isLines = (f) => f.startsWith('feed') || f.startsWith('after')
 const wanted = args.filter((a) => a.endsWith('.js')).map((a) => a.split('/').at(-1))
 const files = (wanted.length ? wanted : Object.keys(known)).filter((f) => existsSync(join(root, f)))
 if (!files.length) {
@@ -213,11 +216,20 @@ vm.runInContext(prelude + readFileSync(join(root, 'words.js'), 'utf8').replace("
 const get = (code) => vm.runInContext(code, sandbox)
 const tell = get('tell')
 const loaded = {}
+vm.runInContext(readFileSync(join(root, 'affairs.js'), 'utf8').replace("'use strict'", ''), sandbox)
+const affairsIn = {}
 for (const file of Object.keys(known).filter((f) => existsSync(join(root, f)))) {
   const code = readFileSync(join(root, file), 'utf8')
   try {
+    const box = /^(affairs|after)-/.test(file) && get(known[file]),
+      before = box && (Array.isArray(box) ? box.length : new Set(Object.keys(box))),
+      names = new Set(Object.keys(get('affairs')))
     vm.runInContext(code, sandbox, { filename: file })
     loaded[file] = get(known[file])
+    // 같은 상자에서 이 파일이 넣은 것만 가려낸다.
+    if (Array.isArray(box)) loaded[file] = box.slice(before)
+    else if (box) loaded[file] = Object.entries(box).filter(([id]) => !before.has(id))
+    if (file.startsWith('affairs-')) affairsIn[file] = Object.entries(get('affairs')).filter(([k]) => !names.has(k))
   } catch (e) {
     if (files.includes(file)) errors.push(`${file}: 읽을 수 없다 — ${e.message}`)
   }
@@ -297,12 +309,14 @@ const marks = {}
 for (const file of files.filter((f) => !isLines(f))) {
   const list = loaded[file]
   if (!Array.isArray(list)) continue
-  const prefix = { 'crises.js': 'h-', 'once.js': 'o-', 'fund.js': 'u-' }[file] || file.match(/stories-(\w)/)[1] + '-'
+  const prefix = { 'crises.js': 'h-', 'once.js': 'o-', 'fund.js': 'u-' }[file] || (file.match(/stories-(\w)/)?.[1] || 'w') + '-',
+    // 예전 이야기에서 옮겨 온 두 갈래는 예전 id 를 그대로 쓴다.
+    ours = (id) => id.startsWith(prefix) || (file.startsWith('affairs-') && /^(a-left|c-bully)/.test(id))
   for (const e of list) {
     const at = `${file} ${e.id}`
     total++
     if (!/^[a-z][a-z0-9-]+$/.test(e.id || '')) errors.push(`${at}: id 모양`)
-    else if (!e.id.startsWith(prefix)) errors.push(`${at}: id는 '${prefix}'로 시작한다`)
+    else if (!ours(e.id)) errors.push(`${at}: id는 '${prefix}'로 시작한다`)
     let turns = []
     if (file === 'crises.js') {
       if (typeof e.crisis !== 'function') errors.push(`${at}: crisis 조건이 없다`)
@@ -326,7 +340,10 @@ for (const file of files.filter((f) => !isLines(f))) {
       )
       // 계절 한정 카드(once.js)를 고르면 오는 뒷이야기는 카드가 부모다.
       const card = readFileSync(join(root, 'once.js'), 'utf8').split('\n').some((l) => /^\s*back: /.test(l) && l.includes(`'${e.id}'`))
-      if (!parent && !card) warns.push(`${at}: 이 사건으로 이어지는 선택이 없다`)
+      const beat = Object.values(affairsIn)
+        .flat()
+        .some(([, a]) => [a.open, a.good, a.bad, ...(a.beats || []).map((b) => b.id), ...Object.values(a.later || {}).map((l) => l?.[0])].includes(e.id))
+      if (!parent && !card && !beat) warns.push(`${at}: 이 사건으로 이어지는 선택이 없다`)
       turns = turns.length ? turns : [30, 60, 95, 112, 124]
     }
     if (e.if && typeof e.if !== 'function') errors.push(`${at}: if는 함수여야 한다`)
@@ -414,6 +431,7 @@ for (const file of files.filter((f) => !isLines(f))) {
           errors.push(`${w}: 문장이나 한마디로 끝낸다 '${p.say}'`)
         }
       }
+      for (const h of [p.heat, p.risk?.heat]) if (h != null && !(Math.abs(h) <= 40)) errors.push(`${w}: heat ${h}`)
       if (!keys.mark.has(p.mark)) errors.push(`${w}: mark '${p.mark}'`)
       marks[p.mark] = (marks[p.mark] || 0) + 1
       const list = checkFx(`${w} fx`, p.fx)
@@ -483,7 +501,55 @@ for (const file of files.filter((f) => !isLines(f))) {
     shown.push(e)
   }
 }
-for (const file of files.filter((f) => isLines(f) && Array.isArray(loaded[f]))) {
+// 흐르는 줄 하나가 쓰는 열쇠말
+function checkLine(w, r) {
+  checkText(w, typeof r.t === 'function' ? r.t(sampleState(40, 1)) : r.t, 24, 100)
+  for (const k of ['place', 'who', 'face', 'run', 'light']) checkKey(w, k, r[k], k !== 'place')
+  if (r.emote && !emotes.has(r.emote)) errors.push(`${w}: emote '${r.emote}'`)
+  if (r.fx) checkFx(w, r.fx)
+}
+for (const file of files.filter((f) => f.startsWith('after') && loaded[f])) {
+  let n = 0
+  for (const [id, rows] of loaded[file]) {
+    const e = allStories.find((x) => x.e.id === id)?.e
+    if (!e) {
+      errors.push(`${file} ${id}: 그런 이야기가 없다`)
+      continue
+    }
+    if (!Array.isArray(rows) || rows.length > e.pick.length) errors.push(`${file} ${id}: 보기는 ${e.pick.length}개인데 줄이 ${rows?.length}개`)
+    rows.forEach?.((r, i) => {
+      if (!r) return
+      n++
+      checkLine(`${file} ${id} [${i + 1}]`, r)
+      if (r.w != null && !(r.w >= 1 && r.w <= 8)) errors.push(`${file} ${id} [${i + 1}]: w ${r.w}`)
+      if (r.slip) checkLine(`${file} ${id} [${i + 1}] slip`, r.slip)
+      if (r.slip && !e.pick[i]?.risk) errors.push(`${file} ${id} [${i + 1}]: 틀어질 일이 없는 보기에 slip 이 있다`)
+    })
+  }
+  console.log(`\n${file} 그 뒤 ${loaded[file].length}개 이야기, 줄 ${n}개`)
+}
+for (const [file, list] of Object.entries(affairsIn).filter(([f]) => files.includes(f)))
+  for (const [key, a] of list) {
+    const at = `${file} ${key}`,
+      has = (id) => allStories.find((x) => x.e.id === id)?.e
+    for (const k of ['name', 'who', 'open', 'heat', 'push', 'help', 'aid', 'why', 'say', 'lines', 'beats', 'good', 'bad', 'letter']) if (!a[k]) errors.push(`${at}: ${k} 가 없다`)
+    if (plain(a.name || '').length > 12) errors.push(`${at}: 이름표가 길다 '${a.name}'`)
+    for (const id of [a.open, a.good, a.bad, ...(a.beats || []).map((b) => b.id), ...Object.values(a.later || {}).map((l) => l?.[0])])
+      if (id && !has(id)) errors.push(`${at}: 이야기 '${id}' 가 없다`)
+    for (const k of Object.keys(a.push || {})) if (!['스트레스', '피로', '열정', '신뢰', '부부', '체력', '배우자', '예민', '친구', '집중'].includes(k)) errors.push(`${at}: push '${k}'`)
+    for (const r of a.help?.role || []) if (!['near', 'work', 'info', 'us'].includes(r)) errors.push(`${at}: help.role '${r}'`)
+    for (const d of a.help?.dir || []) if (!['study', 'balance', 'like', 'easy', 'save'].includes(d)) errors.push(`${at}: help.dir '${d}'`)
+    for (const [k, least] of [['hot', 7], ['mid', 6], ['ease', 5]]) {
+      const n = (a.lines || []).filter((r) => (r.when || 'mid') === k).length
+      if (n < least) warns.push(`${at}: ${k} 줄이 ${n}개 (${least}개 이상)`)
+      if ((a.say?.[k] || []).length < 3) warns.push(`${at}: ${k} 말풍선이 모자란다`)
+    }
+    ;(a.lines || []).forEach((r, i) => checkLine(`${at} 줄 ${i}`, r))
+    checkText(`${at} why`, a.why, 30, 150)
+    checkText(`${at} aid`, a.aid, 14, 70)
+    for (const how of ['good', 'bad']) checkText(`${at} letter.${how}`, a.letter?.[how], 20, 120)
+  }
+for (const file of files.filter((f) => f.startsWith('feed') && Array.isArray(loaded[f]))) {
   // feed-home.js 는 읽힐 때 feed.js 뒤에 붙는다. 저마다 제 몫만 센다.
   const lines = file === 'feed.js' ? loaded[file].filter((r) => !loaded['feed-home.js']?.includes(r)) : loaded[file],
     dup = new Set()

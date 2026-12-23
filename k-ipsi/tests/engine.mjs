@@ -10,7 +10,7 @@ import { stop } from './kit.mjs'
 const plain = new Set(
   `base words locations school aspiration careers endings memories
   stories-a stories-b stories-c stories-d stories-e stories-f stories-z feed feed-home crises
-  spells promises outlook course calendar examday once handed fund mind awards deadline`.split(/\s+/),
+  spells promises affairs affairs-a affairs-b affairs-c affairs-d after-a after-b after-c outlook course calendar examday once handed fund mind awards deadline`.split(/\s+/),
 )
 export const missing = []
 // 상장 모음은 저장 칸을 읽는다. 화면 없이 돌 때는 늘 빈 칸이다.
@@ -56,6 +56,13 @@ const lackOf = (s) => {
   return n > 0 ? role : ['near', 'us', 'near', 'info'][Math.floor(s.turn / 3) % 4]
 }
 const careful = (s) => {
+  // 벌어진 큰일과 내리막이 먼저다. 둘이면 하나는 방향으로, 하나는 내 시간으로 챙긴다.
+  const now = e.troublesOf(s).filter((t) => t.kind !== 'spell')
+  if (now.length) {
+    const role = now.flatMap((t) => t.help.role || [])[0],
+      dir = now.flatMap((t) => (t.help.role?.includes(role) ? [] : t.help.dir || []))[0]
+    return { dir: dir || (s.피로 > 60 || s.현금 < 0 ? 'balance' : 'study'), role: role || lackOf(s) }
+  }
   const help = s.spell && e.spells[s.spell.id].help
   if (help) return { dir: help.dir.includes('balance') ? 'balance' : help.dir[0], role: help.role[0] }
   return { dir: s.피로 > 66 || s.현금 < 0 ? 'balance' : 'study', role: lackOf(s) }

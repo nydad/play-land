@@ -6,8 +6,10 @@ const {
   panelMoved,
   panelHint,
   panelRefresh,
+  panelMarks,
   chipRow,
   movedChips,
+  gaugeRows,
   moodOf,
   notebook,
 } = (() => {
@@ -798,7 +800,8 @@ const {
     const rank = heavy.findIndex(([when]) => when(s)),
       key = [who, s.turn, rank, who === 'partner' ? s.partner.mode : who === 'child' && camp(s)].join('/')
     // 힘든 철에는 두 달에 한 번쯤 그 얘기를 한다.
-    const hard = rank < 0 && typeof spellSays === 'function' ? spellSays(s, who) : ''
+    const now = affairSays(s, who),
+      hard = now || (rank < 0 ? spellSays(s, who) : '')
     if (hard) return { face: spellFace[who], text: together(tell(s, hard)), sign: signFor[spellFace[who]], heavy: true }
     if (!spent.now.has(key)) {
       const used = spent.used[who]
@@ -895,7 +898,7 @@ const {
   function heart(s, key) {
     const v = seenValue(s, key)
     return (
-      `<span class="fp-heart" data-k="${key}" data-lv="${state(key, v)}" style="--v:${limit(v)}">` +
+      `<span class="fp-heart" data-slide="${slideMark(s, key)}" data-k="${key}" data-lv="${state(key, v)}" style="--v:${limit(v)}">` +
       `${heartArt('fp-shell')}<span class="fp-fill">${heartArt('fp-blood')}</span>` +
       `${heartArt('fp-crack', 'M7 1v3h-2v2h3v3h-2v2')}${number(v)}</span>`
     )
@@ -903,7 +906,7 @@ const {
   function gauge(s, key) {
     const v = seenValue(s, key),
       high = badWhenHigh.includes(key) ? 'data-high' : ''
-    return `data-k="${key}" data-lv="${state(key, v)}" ${high} style="--v:${limit(v)};--z:${meta[key][3]}"`
+    return `data-k="${key}" data-slide="${slideMark(s, key)}" data-lv="${state(key, v)}" ${high} style="--v:${limit(v)};--z:${meta[key][3]}"`
   }
   function bar(s, key) {
     const v = Math.round(seenValue(s, key))
@@ -1112,6 +1115,8 @@ const {
     return null
   }
   const whyText = (s, who) => {
+    // 자리가 한 줄뿐이라, 매주 멀어지는 동안에는 까닭보다 그 말이 먼저다.
+    if (who === 'couple' && slideMark(s, '부부')) return `<b class="${slideMark(s, '부부') === 'down' ? 'bad' : 'good'}">${slideWord(s, '부부')}</b>`
     const [key, up, text] = whyOf(s, who) || []
     if (!key) return ''
     // 부부 하트 밑에는 이름이 벌써 적혀 있다.
@@ -1119,13 +1124,16 @@ const {
     return `<b class="${hurts(key, up ? 1 : -1) ? 'bad' : 'good'}">${name}${arrow(up)}</b> ${text}`
   }
   const why = (s, who) => `<span class="fp-why" data-why="${who}">${whyText(s, who)}</span>`
+  // 선 아래로 내려가 매주 더 멀어지는 사이에는 그렇게 적어 둔다.
+  const slideWord = (s, key) => ({ down: '▼ 매주 멀어져요', held: '더는 안 멀어져요' })[slideMark(s, key)] || ''
+  const sliding = (s, key) => `<em class="fp-slide" data-fall="${key}" data-slide="${slideMark(s, key)}">${slideWord(s, key)}</em>`
   function tie(s, key, at) {
     const v = seenValue(s, key)
     return (
       `<span class="fp-tie fp-${at}" role="meter" aria-label="${aloud(s, key)}" ` +
       `aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v)}">${heart(s, key)}` +
       `<span class="fp-tag" data-word="${key}"><i>${withWhom(s, key)}</i> ` +
-      `<b>${between(key, v)}</b></span>${key === '부부' ? why(s, 'couple') : ''}</span>`
+      `<b>${between(key, v)}</b>${key === '부부' ? '' : sliding(s, key)}</span>${key === '부부' ? why(s, 'couple') : ''}</span>`
     )
   }
   function rope(s, key, d) {
@@ -1135,6 +1143,28 @@ const {
       ['a', 'b', 'c'].map((c) => `<path class="${c}" d="${d}"/>`).join('') +
       '</g>'
     )
+  }
+  // 고른 일로 막대가 어디에서 어디로 갔는지. 크게 움직인 것부터 넷까지 보이고, 돈과 과목은 칩으로 남긴다.
+  function gaugeRows(s, moved) {
+    if (!ready() || s.turn === lastTurn(s)) return chipRow(movedChips(s, moved))
+    const list = tidy(moved),
+      heart = list.filter(([key, n]) => Math.abs(n) >= 1 && !moneyKeys.includes(key) && meta[key] && s[key] != null && !skills.includes(key)),
+      top = heart.toSorted((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 4),
+      rest = list.filter((m) => !top.includes(m))
+    const rows = top.map(([key, n]) => {
+      const [owner, what] = chipName(key),
+        now = limit(s[key]),
+        was = limit(now - n),
+        good = better(key, n),
+        // 얼마나 급한지도 같이 적는다. 위험한 칸에 들어간 수치는 붉은 글씨다.
+        lv = state(key, now)
+      return (
+        `<li class="${good ? 'good' : 'bad'}" data-lv="${lv}" style="--a:${Math.min(was, now)};--b:${Math.max(was, now)};--was:${was};--now:${now}">` +
+        `<span><i>${owner}</i> ${what}</span><em class="fl-track"><u></u><s></s></em>` +
+        `<b><small>${Math.round(was)}</small> → ${Math.round(now)}</b></li>`
+      )
+    })
+    return (rows.length ? `<ul class="fl-gauges">${rows.join('')}</ul>` : '') + chipRow(movedChips(s, rest))
   }
   const bars = (s, keys, tail = '') =>
     `<div class="fp-bars">${keys.map((key) => bar(s, key)).join('')}${tail}</div>`
@@ -1428,6 +1458,18 @@ const {
     release()
     settle()
   }
+  // 내리막에 들어서거나 멈춘 주에 하트와 막대의 화살표를 바로 바꾼다.
+  function panelMarks() {
+    const root = box()
+    if (!root || !ready()) return
+    for (const el of root.querySelectorAll('[data-slide][data-k]')) el.dataset.slide = slideMark(s, el.dataset.k)
+    for (const el of root.querySelectorAll('[data-fall]')) {
+      el.dataset.slide = slideMark(s, el.dataset.fall)
+      swap(el, slideWord(s, el.dataset.fall))
+    }
+    root.querySelectorAll('[data-why=couple]').forEach((el) => swap(el, whyText(s, 'couple')))
+    if (typeof fridgeRefresh === 'function') fridgeRefresh()
+  }
   // 월말에는 값이 먼저 바뀌고 종이는 조금 뒤에 뜬다. 그 사이 통장 숫자는 종이를 기다린다.
   // 종이가 끝내 안 오거나 판을 새로 그리면 그냥 지금 값으로 맞춘다.
   let waiting = 0
@@ -1462,6 +1504,7 @@ const {
       again(el, 'fp-hop', 420)
     }
     for (const el of root.querySelectorAll('[data-sign]')) swap(el, sign(moodOf(s, el.dataset.sign).sign))
+    panelMarks()
     const put = (query, html) => root.querySelectorAll(query).forEach((el) => swap(el, html))
     for (const who of ['child', 'me', 'partner']) put(`[data-plan=${who}]`, planText(s, who))
     for (const who of ['child', 'me', 'partner', 'couple']) put(`[data-why=${who}]`, whyText(s, who))
@@ -1470,7 +1513,6 @@ const {
     put('[data-next]', nextGoal(s))
     put('.fp-mutter', mutter(s))
     put('[data-ladder]', rungsOf(s))
-    if (typeof fridgeRefresh === 'function') fridgeRefresh()
     put('.fp-child > .fp-name', plate(s, 'child'))
     peek()
     // 새 화면은 그림 높이가 정해진 뒤에 한 번 더 잰다.
@@ -2370,8 +2412,10 @@ const {
     panelMoved,
     panelHint,
     panelRefresh,
+    panelMarks,
     chipRow,
     movedChips,
+    gaugeRows,
     moodOf,
     notebook,
   }

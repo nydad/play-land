@@ -91,14 +91,14 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet } = (() =
   const until = ({ left }) => (left <= 1 ? '이번 달까지예요' : `${months[left] ? months[left] + ' 달' : left + '달'} 남았어요`)
   // 요즘 어떤 철인지. 힘든 철이 없으면 식구들이 정한 약속을, 그것도 없으면 오래 미룬 일을 적어 둔다.
   function memo(s) {
-    const note = typeof spellNote === 'function' ? spellNote(s) : null,
+    const [note] = troublesOf(s),
       bet = promised(s)
     if (bet)
       return (
         `<b class="fr-goal"${bet.name.length > 11 ? ' data-long' : ''}>${bet.name}</b><span>${bet.left}${tally(bet.weeks)}</span>` +
-        (note?.state === 'on' ? `<small>요즘 ${note.name}</small>` : '')
+        (note ? `<small>${note.kind === 'affair' ? '' : '요즘 '}${note.name}</small>` : '')
       )
-    if (note?.state === 'on') return `<b>요즘 ${note.name}</b><span>${note.tip}</span>`
+    if (note) return `<b>${note.kind === 'affair' ? '' : '요즘 '}${note.name}</b><span>${note.tip}</span>`
     if (finished(s) || s.registered != null) return ''
     const rule = promisesOf(s).at(-1)
     if (rule) return `<b>${rule.say}</b><span>우리 집 약속, ${until(rule)}</span>`

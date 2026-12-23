@@ -222,6 +222,8 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     // 빚이 있는데 또 돈을 쓰는 보기는 어느 부모든 뒤로 미룬다.
     if (cost && s.현금 < 0) add('현금', -4 - Math.min(10, cost * 0.12))
     add('방식', manner[way][p.mark] || 0)
+    // 이어지는 큰일을 잦아들게 하는 쪽. 아주 급할 때일수록 크게 본다.
+    if (p.heat && s.affair) add('이어지는일', -p.heat * (0.18 + s.affair.heat / 260))
     if (p.like) add(p.like > 0 ? '좋아함' : '싫어함', p.like * w.좋아함)
     if (p.rule) add('약속', w.약속 * 0.4)
     // 저녁이 늘고 주는 것은 글로 적혀 있다.
@@ -356,11 +358,16 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     }
     return n / 3
   }
+  const helpNow = (s) => {
+    const all = troublesOf(s).map((t) => t.help)
+    return { dir: all.flatMap((h) => h.dir || []), role: all.flatMap((h) => h.role || []) }
+  }
   function autoSeason(s, asked) {
     const key = 'season',
       way = wayNow(s, asked, key),
       t = troubleOf(s),
-      helps = (spellOf(s) || {}).help || { dir: [], role: [] },
+      // 벌어진 큰일과 내리막, 힘든 철에 힘이 되는 카드를 모은다.
+      helps = helpNow(s),
       last = year(s) >= 9
     const rows = seasonDirs(s).map((r) => {
       const base = r.only ? r.base : r.key,
@@ -455,7 +462,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       work: (s.현금 < 0 ? 2.7 : t.현금 * 1.5) + (net < 0 ? 0.35 : -0.1) - t.체력 - t.신뢰 * 0.6,
       info: (year(s) > 5 ? 0.25 : 0) + (38 - s.정보) / 60 + ago('info') / 14 - t.체력 * 0.5,
     }
-    const score = (r) => need[r] + bias[r] + (helps.role.includes(r) ? 0.7 : 0) + (roll(s, 'mind/role/' + r) - 0.5) * 0.5
+    const score = (r) => need[r] + bias[r] + (helps.role.includes(r) ? 1.1 : 0) + (roll(s, 'mind/role/' + r) - 0.5) * 0.5
     return Object.keys(need).reduce((a, b) => (score(b) > score(a) ? b : a))
   }
 

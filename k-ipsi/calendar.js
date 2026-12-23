@@ -20,6 +20,7 @@ function storyBook() {
     // 이번 계절에만 고를 수 있던 카드의 뒷이야기(once.js)
     typeof storiesOnce === 'undefined' ? [] : storiesOnce,
     typeof storiesFund === 'undefined' ? [] : storiesFund,
+    affairStories,
   ].flat()
   const book = { all: new Map(), fixed: new Map(), pool: [] }
   for (const e of packs) {
@@ -33,6 +34,8 @@ function storyBook() {
     else if (e.from) book.pool.push({ e, a: turnOf(e.from), b: turnOf(e.to) })
   }
   for (const e of typeof crises === 'undefined' ? [] : crises) book.all.set(e.id, e)
+  // 고른 일이 게이지에서 티가 나게 무게를 싣는다.
+  for (const e of book.all.values()) weighStory(e)
   return (storyIndex = book)
 }
 const storyOf = (id) => storyBook().all.get(id)
@@ -360,6 +363,7 @@ function issueMonth(s) {
       !s.seen[e.id] &&
       !taken.includes(e.id) &&
       comesTo(s, e) &&
+      !affairShut(s, e.id) &&
       fits(s, e) &&
       around(e) &&
       // 초등 두 해는 달마다 정해 둔 이야기만으로 꽉 찬다. 셋에 하나는 거르고 그 자리에 다른 이야기를 부른다.
@@ -530,7 +534,7 @@ function effectChips(s, fx) {
       real = free ? soft : Math.round(limit(s[key] + soft) - s[key]),
       n = real || Math.sign(soft)
     const size = Math.abs(n),
-      [mid, big] = statSteps[key] || (interestNames.includes(key) ? [2, 3] : [4, 7])
+      [mid, big] = statSteps[key] || (interestNames.includes(key) ? [2, 3] : [6, 11])
     return {
       key,
       n,
@@ -593,7 +597,7 @@ function lossOf(s, risk, plain) {
     const { label, up } = a || b,
       size = Math.abs(gap),
       // 돈은 십만 원만 더 나가도 짜증 조금보다 먼저 알아야 한다.
-      [mid, big] = moneyKeys.includes(key) ? [10, 50] : statSteps[key] || [4, 7],
+      [mid, big] = moneyKeys.includes(key) ? [10, 50] : statSteps[key] || [6, 11],
       more = size >= big ? 3 : size >= mid ? 2 : 1
     if (b && !b.good) {
       // 화살표 수가 보통 때와 같으면 보는 사람에게는 같은 말이다.
@@ -633,6 +637,7 @@ function openStory(s, item) {
       board: p.board ? tell(s, boardWords(s, boardOps(p))) : '',
       rule: ruleRow(e.id, i)?.months || 0,
       bond: bondOf(p.fx),
+      heat: s.affair ? p.heat || 0 : 0,
       like: (childCares(s, e, p) && s.known[p.mark]) || 0,
     }))
     .sort((a, b) => seat[a.i] - seat[b.i])
@@ -838,8 +843,9 @@ function choose(s, item, i, his = false) {
   for (const [k, n] of readEffects(fx)) {
     const long = k === '신뢰' || k === '부부'
     if (long || ['스트레스', '체력', '배우자', '예민', '열정'].includes(k))
-      (s.root ||= {})[k] = limit((s.root[k] || 0) + n * (long ? 0.25 : 0.3), long ? -14 : -8, long ? 12 : 8)
+      (s.root ||= {})[k] = limit((s.root[k] || 0) + n * (long ? 0.25 : 0.3), long ? -22 : -14, long ? 14 : 12)
   }
+  slideCare(s, moved)
   // 가족 판이 얼굴 밑에 '왜 이런지'를 한 줄로 적을 때 읽는다. 크게 움직인 것만 두 달 남긴다.
   for (const [k, n] of moved)
     if (Math.abs(n) >= 5) (s.why ||= {})[k] = { say: view.title, by: n, from: s.turn, until: s.turn + 2 }
@@ -858,6 +864,14 @@ function choose(s, item, i, his = false) {
     say = told ? '' : tell(s, p.say),
     then = tell(s, told ? told.did : r.then)
   noteStuff(s, stuffIn(view.title + ' ' + view.text + ' ' + then))
+  const affair = affairChoice(s, e, slipped ? { heat: p.risk.heat ?? p.heat } : p, view.title, say)
+  for (const [k, n] of affair?.shock || []) {
+    const row = moved.find((m) => m[0] === k)
+    if (row) row[1] += n
+    else moved.push([k, n])
+    if (Math.abs(n) >= 5) (s.why ||= {})[k] = { say: affair.name, by: n, from: s.turn, until: s.turn + 2 }
+  }
+  if (!told) afterChoice(s, e, i, slipped, view.title)
   let later = false
   if (r.next) {
     const [id, months] = r.next.split(':'),
@@ -904,6 +918,7 @@ function choose(s, item, i, his = false) {
     board,
     rule,
     later,
+    affair,
     hand: p.hand,
     tip: tell(s, p.tip || e.tip || ''),
     mini: mini || '',
@@ -939,7 +954,7 @@ function findCrisis(s) {
     if (rest < [0, 6, 4, 1][e.level || 1]) return false
     if ((e.level || 1) < 3 && (busyWeek || lately(e))) return false
     // 무거운 일이 막 지나갔는데 반가운 일이 끼어들면 앞의 일이 없던 일이 된다.
-    if ((e.level || 1) < 2 && s.hush > 0) return false
+    if ((e.level || 1) < 2 && (s.hush > 0 || affairHeavy(s))) return false
     // 고3 10월은 원서 뒤 할 일과 기도만으로도 바쁘다. 급하지 않은 고비는 미룬다.
     if (year(s) === 9 && monthInSchool(s) === 7 && (e.level || 1) < 2) return false
     return !!e.crisis(s)

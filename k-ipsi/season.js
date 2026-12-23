@@ -675,7 +675,7 @@ const { seasonView, seasonSheet } = (() => {
       late = mine && forgotten(),
       more = []
     if (mine && hard() && !easing())
-      more.push(hard().name + particle(hard().name, '을/를') + ' 모르고 지나치면 두 계절 동안 이어져요.')
+      more.push(hard().name + (hard().kind === 'spell' ? particle(hard().name, '을/를') : ',') + easeWords[hard().kind][1])
     if (late && late.key !== v.role) more.push(say(longAgo(late.since) + ' ' + neglect[late.key]))
     // 종합반의 평일 저녁은 학원에서 하는 공부라 혼자 하는 것이 아니다.
     const [first, ...rest] = f.warns.filter((w) => !allDay() || !w.startsWith('혼자 공부')),
@@ -705,7 +705,7 @@ const { seasonView, seasonSheet } = (() => {
   // 겁줄 일이 없을 때 하는 말. [아이콘, 글]
   function calmLine(f) {
     if (passed()) return ['smile', '이제 성적표는 안 와요.']
-    if (easing()) return ['heart', hard().name + ', 이러면 한 계절 만에 끝나요.']
+    if (easing()) return ['heart', hard().name + easeWords[hard().kind][0]]
     if (f.lessons > f.comfort || f.after.피로 >= 52) return ['피로', '버티기는 해요. 여기서 학원을 하나만 더 넣으면 탈이 나요.']
     if (f.change.스트레스 >= 8) return ['피로', say('{아이} 몸은 버티는데 스트레스가 쌓여요. 금요일쯤이면 별일 아닌데도 화를 내요.')]
     if (sum(f.growth) < 3.2) return ['rest', say('{아이} 몸은 편해요. 성적은 제자리걸음이에요.')]
@@ -937,9 +937,19 @@ const { seasonView, seasonSheet } = (() => {
       (look.rank === look.then ? `<b>${look.then}등쯤 그대로</b>` : `${look.rank}등 → <b>${look.then}등쯤</b>`)
   }
   // 요즘 겪는 힘든 철. 고른 카드 가운데 몇 장이 힘이 되나
-  const hard = () => (!v.sheet && !passed() && v.o?.spell?.state === 'on' ? v.o.spell : null)
-  const eases = (kind, key) => !!hard()?.help[kind]?.includes(key)
-  const easing = () => +eases('dir', v.dir) + +eases('role', v.role)
+  // 벌어진 큰일과 내리막까지 둘을 본다. 둘이 서로 다른 카드를 바라면 하나는 놓치게 된다.
+  const troubles = () => (!v.sheet && !passed() && v.o?.troubles) || []
+  const eased = (t) => !!t.help.dir?.includes(v.dir) || !!t.help.role?.includes(v.role)
+  const hard = () => troubles().find((t) => !eased(t)) || troubles()[0] || null
+  const eases = (kind, key) => troubles().find((t) => t.help[kind]?.includes(key))
+  const aidWords = { affair: '큰일이 잦아들어요', slide: '더 안 내려가요', spell: '요즘 힘이 돼요' }
+  const easing = () => troubles().length > 0 && troubles().every(eased)
+  // 고른 카드로 어떻게 되는지 한 줄. 챙길 때와 모른 척할 때
+  const easeWords = {
+    affair: [', 이러면 조금씩 잦아들어요.', ' 이대로 두면 점점 더 커져요.'],
+    slide: [', 이러면 멈춰요.', ' 이대로 두면 매주 더 내려가요.'],
+    spell: [', 이러면 한 계절 만에 끝나요.', ' 모르고 지나치면 두 계절 동안 이어져요.'],
+  }
   // 무대 위의 식구도 고른 카드에 바로 표정이 바뀐다. 내 차례에는 짝이 마주 앉는다.
   function act(mood) {
     if (v.sheet) return
@@ -984,7 +994,7 @@ const { seasonView, seasonSheet } = (() => {
       <span class="sn-pic">${art(c.key)}</span>
       <b>${c.name}</b>
       ${dealt(fact.good || named(c.good), fact.bad || named(c.bad))}
-      ${helps ? '<span class="sn-aid">요즘 힘이 돼요</span>' : ''}`
+      ${helps ? `<span class="sn-aid">${aidWords[helps.kind]}</span>` : ''}`
     return knob('sn-card', kind, c.key, body, `${picked(cardKey(kind) === c.key)} style="--i:${i}"`)
   }
   const dealt = (good, bad) =>
@@ -1433,10 +1443,10 @@ const { seasonView, seasonSheet } = (() => {
         ${tileOf(...bodyTile(r, mood, move, now), 2)}
         ${tileOf(pic('현금', 40), '통장', move(r.현금, '만'), now('현금') + '만', r.현금, false, 3)}
       </ul>
+      ${troubles().map(spellHtml).join('') || spellHtml(v.o.spell)}
       ${worthLine(r, size)}
       ${toldLine(r)}
       ${fit ? `<p class="sn-fit">${pic('ask', 26)}${fit}</p>` : ''}
-      ${spellHtml(v.o.spell)}
     </div>`
   }
   // 새로 시작한 힘든 철이나 방금 지나간 철을 쪽지로 붙인다.
@@ -1444,7 +1454,7 @@ const { seasonView, seasonSheet } = (() => {
     if (!note || passed()) return ''
     const body =
       note.state === 'on'
-        ? `<b>요즘 ${note.name}</b><span>${note.aid}</span>`
+        ? `<b>${note.kind === 'affair' ? `${note.weeks}주째 이어지는 일, ` : '요즘 '}${note.name}</b><span>${note.aid}</span>`
         : note.state === 'eased'
           ? `<b>${note.name}, 같이 넘겼다</b>${chips(movedList(note.moved))}`
           : `<b>${note.name}, 모르는 사이에 지나갔다</b>`
@@ -1453,7 +1463,7 @@ const { seasonView, seasonSheet } = (() => {
   // 저절로 넘어가기까지의 시간은 읽을 글의 길이에 맞춘다.
   function reportWait() {
     const { text, fit } = v.o.report
-    return limit(5500 + (v.o.open + text + (fit?.text || '') + (v.o.spell?.aid || '') + whyNow()).length * 75, 9000, 17000)
+    return limit(5500 + (v.o.open + text + (fit?.text || '') + (troubles().map((t) => t.aid).join('') || v.o.spell?.aid || '') + whyNow()).length * 75, 9000, 17000)
   }
   function reportActs() {
     const wait = `style="--wait:${reportWait()}ms"`

@@ -93,6 +93,9 @@ function resetView(type = 'game', top = true) {
   $('book').classList.remove('fl-all')
   delete $('book').dataset.mood
   $('auto-spot').innerHTML = ''
+  $('why').innerHTML = ''
+  // 이어지는 일의 이름표는 날짜가 흐를 때와 이야기 앞에서만 보인다.
+  $('affair').innerHTML = ['flow', 'story'].includes(type) && s ? affairBadge(s, type === 'flow') : ''
   if (type === 'start') seated = false
   if (top || headUp) window.scrollTo(0, 0)
   headUp = false

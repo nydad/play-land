@@ -143,6 +143,7 @@ function showLine(line) {
   flow.lines = flow.lines.slice(-2)
   runScene(line)
   drawLines()
+  showWhy(line)
   if (line.grew) {
     // 과목이 한 칸 올라선 날. 여덟 해에 열 번쯤 찍히는 도장이다.
     const { sub, name, word } = line.grew
@@ -160,12 +161,25 @@ function drawLines(hint = '') {
         const now = i === flow.lines.length - 1,
           mark = l.out == null ? '' : `<em class="out${l.out}">${nightMarks[l.out][1]}</em>`
         const chips = now && l.moved?.length && typeof chipRow === 'function' ? chipRow(movedChips(s, l.moved)) : ''
-        return `<li class="${now ? 'now' : 'past'}">${quoted(l.text)} ${mark}${chips}</li>`
+        const back = now && l.back ? `<small class="fl-back">${l.back}</small>` : ''
+        return `<li class="${now ? 'now' : 'past'}">${back}${quoted(l.text)} ${mark}${chips}</li>`
       })
       .join('') +
     (hint ? `<li class="now soft">${hint}</li>` : '') +
     '</ul>'
   fitLines()
+}
+// 이어지는 큰일의 이름표. 그림 왼쪽 위에 붙어 몇 주째인지, 얼마나 심한지 보인다.
+function affairBadge(s, flowing) {
+  const a = affairNote(s, flowing)
+  if (!a) return ''
+  const full = Math.max(1, Math.ceil(a.heat / 20))
+  return `<div class="fl-affair" data-phase="${a.phase}" title="${a.word}"><b>${a.name}</b><span>${a.weeks}주째</span><i aria-label="${a.word}">${'<u></u>'.repeat(full)}${'<s></s>'.repeat(5 - full)}</i></div>`
+}
+// 내레이션. 수치가 선을 넘었을 때 무슨 뜻이고 어떻게 하면 되는지 그림 아래쪽에 적는다.
+function showWhy(line) {
+  if (line?.slide) panelMarks()
+  $('why').innerHTML = line?.why ? `<p class="fl-narr ${line.whyTone || ''}">${quoted(line.why)}</p>` : ''
 }
 // 지난 줄은 통째로 흐리게 남긴다. 칸 높이는 그대로 두고, 자리가 모자라면 뒤 문장부터 뺀다.
 // 남은 글이 늘 첫 문장에서 시작해 문장 끝에서 끝나야 무슨 일이었는지 읽힌다.
@@ -299,14 +313,18 @@ function runWeek() {
   if (view !== 'flow') return
   $('week').innerHTML = weekStrip(s.board)
   $('stamp').innerHTML = ''
+  showWhy(null)
   const had = skills.map((k) => Math.round(s[k])),
     beat = weekTick(s),
     // 과목 실력은 한 주에 1점도 안 오른다. 숫자가 바뀐 주를 놓치지 않고 알려야 아이가 자라는 게 보인다.
     rose = skills.map((k, i) => [k, Math.round(s[k]) - had[i]]).filter(([, n]) => n > 0)
   save()
   $('time').textContent = beat.label
-  const letters = sum(beat.lines.map((l) => l.text.length)),
-    span = (beat.lines.length ? Math.max(2100, Math.min(9000, 900 + letters * 80)) : 1400) * pace(),
+  $('affair').innerHTML = affairBadge(s, true)
+  // 내레이션이 붙은 주는 그것까지 읽을 틈을 준다.
+  const letters = sum(beat.lines.map((l) => l.text.length + (l.back?.length || 0) * 0.4)),
+    extra = sum(beat.lines.map((l) => (l.why?.length || 0) * 62)),
+    span = (beat.lines.length ? Math.max(2100, Math.min(9000, 900 + letters * 80)) + extra : 1400) * pace(),
     // 두 줄이면 첫 줄의 길이만큼 기다렸다가 둘째 줄을 띄운다.
     turnAt = beat.lines.length > 1 ? limit((beat.lines[0].text.length + 8) / (letters + 16), 0.34, 0.68) : 0.5
   beat.nights.forEach((n) => flowWait(span * (0.05 + n.day * 0.12), () => stampNight(n), true))
@@ -516,7 +534,9 @@ function mainChips(chips = []) {
 }
 function pickButton(p, fn, n) {
   const mood = likeMood(p),
+    affair = p.heat && affairNote(s),
     tags =
+    (affair ? `<span class="fl-tag heat ${p.heat < 0 ? 'good' : 'bad'}">${affair.name} ${(p.heat < 0 ? '▼' : '▲').repeat(Math.abs(p.heat) >= 16 ? 3 : Math.abs(p.heat) >= 8 ? 2 : 1)}</span>` : '') +
     (p.board ? `<span class="fl-tag">${icon('calendar', 16)} ${p.board}</span>` : '') +
     (p.risk ? `<span class="fl-tag warn">${icon('alert', 16)} ${p.risk}</span>` : '') +
     (p.rule ? `<span class="fl-tag">${icon('pin', 16)} ${monthWords[p.rule]} 달 약속</span>` : '') +
@@ -690,6 +710,14 @@ function tellResult(r) {
     render()
   })
 }
+// 고른 일로 이어지는 큰일이 시작되거나, 세지거나, 끝났을 때 결과 맨 위에 붙는 줄
+function affairRow(a) {
+  if (!a) return ''
+  if (a.over) return `<p class="fl-heat ${a.over}"><b>${a.name}</b><span>${a.over === 'good' ? '한고비를 넘겼다. 다 없던 일이 된 것은 아니다.' : '막지 못했다. 이 일은 오래 남는다.'}</span></p>`
+  if (a.was == null) return `<p class="fl-heat bad"><b>${a.name}</b><span>이 일은 오늘 하루로 안 끝난다. 몇 달 동안 이어진다.${a.aid ? ` <em>${a.aid}</em>` : ''}</span></p>`
+  const down = a.now < a.was
+  return `<p class="fl-heat ${down ? 'good' : 'bad'}"><b>${a.name}</b><span>${down ? '조금 잦아들었다' : '더 세졌다'}</span><i class="fl-heatbar" style="--was:${a.was};--now:${a.now}"><u></u></i></p>`
+}
 // 고른 뒤에 벌어진 일. 다 읽을 만큼 기다렸다가 저절로 넘어간다.
 function resultView(r, next = render) {
   resetView('story', false)
@@ -714,7 +742,8 @@ function resultView(r, next = render) {
   const wait = Math.max(2300, Math.min(9500, text.ms + 900 + r.then.length * 36 + extra.length * 0.55)) * reading()
   $('under').innerHTML =
     '<div class="fl-result">' +
-    (typeof chipRow === 'function' ? chipRow(chips) : '') +
+    affairRow(r.affair) +
+    gaugeRows(s, r.moved || []) +
     extra +
     btn('계속', () => performance.now() - flow.shownAt > 400 * flow.warp && next(), 'gold wide fl-next') +
     '</div>'

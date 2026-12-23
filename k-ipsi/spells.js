@@ -145,7 +145,8 @@ const soothing = (s) => {
   const e = spellOf(s)
   return e ? +e.help.role.includes(s.role) + +e.help.dir.includes(s.dir) : 0
 }
-const spellWeight = (s) => [1, 0.6, 0.4][soothing(s)]
+// 더 큰 일이 벌어진 동안에는 힘든 철이 뒤로 물러난다.
+const spellWeight = (s) => [1, 0.6, 0.4][soothing(s)] * (s.affair ? 0.5 : 1)
 // 그 철의 처음(0), 한가운데(1), 풀리기 시작하는 때(2). 흐르는 줄이 이것을 보고 고른다.
 const spellPhase = (s) => {
   const months = s.turn - s.spell.from
@@ -164,7 +165,7 @@ function turnSpell(s) {
     s.spellOver.moved = applyEffects(s, spells[now.id].who === 'child' ? (eased ? '신뢰+4 의욕+6 스트레스-6 집중+4 꾸준+4' : '집중-3 꾸준-3') : eased ? '부부+4 체력+6' : '부부-2')
     return
   }
-  if (now || s.sat) return
+  if (now || s.sat || s.affair) return
   const id = Object.keys(spells).find(
     (k) => !s.spells?.[k] && s.turn >= spellTurn(s, k) && s.turn < spells[k].turns.at(-1) + 6 && (!spells[k].if || spells[k].if(s)),
   )

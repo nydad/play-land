@@ -56,6 +56,10 @@ function page(v) {
     const fx = chips(z, p.fx)
     out.push(`- **${safe(z, p.say)}**${p.need ? ` (${[].concat(p.need).join(', ')})` : ''}${fx ? ' — ' + fx : ''}`)
     out.push(`  - ${safe(z, p.then)}`)
+    const row = e.afterBook[v.id]?.[v.pick.indexOf(p)]
+    if (row?.t) out.push(`  - 몇 주 뒤: ${safe(z, row.t)}`)
+    if (row?.slip?.t) out.push(`  - 몇 주 뒤(잘 안됐으면): ${safe(z, row.slip.t)}`)
+    if (p.heat) out.push(`  - 이 일의 세기 ${p.heat > 0 ? '▲' : '▼'} ${Math.abs(p.heat)}`)
     if (p.risk) out.push(`  - 잘 안되면: ${safe(z, p.risk.then)}${p.risk.fx ? ' (' + chips(z, p.risk.fx) + ')' : ''}`)
     const next = [p.next, p.risk?.next].flat().filter(Boolean)
     for (const n of next) out.push(`  - 이어지는 일: ${title(String(n).split(':')[0])}`)
@@ -63,13 +67,14 @@ function page(v) {
   return out.concat('').join('\n')
 }
 const all = [...e.storyBook().all.values()]
-const groups = {}
+const groups = {},
+  longOnes = new Set(e.affairStories)
 for (const v of all) {
   const t = v.at || v.from ? startTurn(v) : null
-  const key = v.crisis ? '큰 고비' : t == null ? '이어지는 이야기' : gradeOf(t)
+  const key = longOnes.has(v) ? '몇 달 가는 일' : v.crisis ? '큰 고비' : t == null ? '이어지는 이야기' : gradeOf(t)
   ;(groups[key] ||= []).push(v)
 }
-const order = [...e.grades.slice(2), '이어지는 이야기', '큰 고비'].filter((k) => groups[k])
+const order = [...e.grades.slice(2), '이어지는 이야기', '큰 고비', '몇 달 가는 일'].filter((k) => groups[k])
 const files = order.map((k, i) => [`${String(i + 1).padStart(2, '0')}-${k.replace(/ /g, '-')}.md`, k])
 console.log(order.map((k) => `${k} ${groups[k].length}`).join(', '), '· 모두', all.length)
 if (!process.argv.includes('--count')) {

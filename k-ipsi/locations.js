@@ -109,18 +109,27 @@ function qualificationNotes(s) {
         : '일반 전형은 어디에 살든 똑같이 쓸 수 있어요.',
   ]
 }
+// 멀리 이사해도 그대로 다니는 고등학교. 기숙사에 사는 영재학교와 과학고, 전국에서 뽑는 자사고다.
+// 외고와 예고, 공고는 그 시·도에 사는 아이가 다니는 학교라서 다른 도시로 가면 일반고로 옮긴다.
+const staysPut = (kind) => highs[kind].dorm || kind === 'jasa'
+// 아직 고등학교가 안 정해진 집은 일반고로 친다. 학교 이름이 비어 있을 때 wentTo 를 부르면 엉뚱한 갈래가 나온다.
+const movingFrom = (s) => (s.school ? wentTo(s) : 'local')
 // 이사 계약서 아래에 붙는 말. 학교가 어떻게 되는지, 잃는 전형이 있는지 도장 찍기 전에 알려 준다.
 function moveConsequence(s, index) {
   const y = year(s),
     from = s.schoolArea ?? s.area,
-    away = !nearby(from, index)
+    kind = movingFrom(s),
+    away = !nearby(from, index) && !staysPut(kind)
   const school =
     y >= 10
       ? '학교는 이미 졸업했어요.'
       : !s.school
-        ? '다니는 학교가 바뀌어요. 고등학교도 이사한 동네에서 배정받아요.'
+        ? '다니는 학교가 바뀌어요. ' +
+          (highTaken(s) ? '고등학교는 붙은 ' + highTaken(s) + '에 그대로 가요.' : '고등학교도 이사한 동네에서 배정받아요.')
         : !away
-          ? '학교는 그대로 다녀요.'
+          ? highs[kind].dorm
+            ? '아이는 기숙사에 사니까 학교는 그대로 다녀요.'
+            : '학교는 그대로 다녀요.'
           : (y < 7 ? '배정받은 고등학교가 바뀌어요.' : '전학을 가야 해요.') +
             ' 새 학교는 ' +
             towns[index][5][0] +
@@ -154,11 +163,14 @@ function moveConsequence(s, index) {
 }
 function afterRelocation(s, index) {
   const home = towns[index][5],
-    from = s.schoolArea ?? s.area
-  if (s.school && year(s) < 10 && !nearby(from, index)) {
+    from = s.schoolArea ?? s.area,
+    kind = movingFrom(s)
+  if (s.school && year(s) < 10 && !nearby(from, index) && !staysPut(kind)) {
     s.schoolArea = index
     s.school = home[0]
     s.flags.lab = false
+    // 외고나 예고, 공고에서 옮긴 것이면 다달이 나가던 등록금도 끊긴다.
+    if (kind !== 'local') Object.assign(s.high, { fee: null, low: false, ...(year(s) < 7 ? {} : { left: [s.turn, kind] }) })
     // 입학 전에 이사하면 배정받은 학교만 바뀐다. 다니다 옮기면 전학이고, 살던 도시가 별명이 된다.
     const early = year(s) < 7
     note(
@@ -176,15 +188,19 @@ function afterRelocation(s, index) {
       true,
     )
   }
-  s.commute = s.school
-    ? home.includes(s.school)
-      ? s.school === home[0]
-        ? 12
-        : 28
-      : 48
-    : index === 5
-      ? 28
-      : 12
+  // 원서를 내서 들어간 학교는 집이 어디든 정해진 만큼 걸린다. 기숙사에 살면 0 이다.
+  s.commute =
+    movingFrom(s) !== 'local'
+      ? highs[movingFrom(s)].commute
+      : s.school
+        ? home.includes(s.school)
+          ? s.school === home[0]
+            ? 12
+            : 28
+          : 48
+        : index === 5
+          ? 28
+          : 12
   recordLocation(s)
   if (s.registered != null && eligibility(s, colleges[s.registered])) {
     note(

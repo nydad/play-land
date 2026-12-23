@@ -113,10 +113,13 @@ function clueLine(s, soonOnly = false) {
     mark = pickOne(s, 'clue/any', rest)
   }
   const like = mark === '좋아하는것' ? s.affinity : likes(s, mark),
-    told = (s.cluesTold ||= [])
+    told = (s.cluesTold ||= []),
+    // 큰일이 벌어진 동안에는 그 사람이 나오는 단서와 신난 단서를 미뤄 둔다. 흐르는 줄을 고를 때와 같다.
+    mutes = affairMutes(s),
+    heavy = affairHeavy(s)
   const rows = clueBook
     .map((r, i) => [r, i])
-    .filter(([r, i]) => r.mark === mark && r.like === like && r.st.includes(stage(s)) && !told.includes(i) && (!r.if || r.if(s)))
+    .filter(([r, i]) => r.mark === mark && r.like === like && r.st.includes(stage(s)) && !told.includes(i) && !(heavy && sunny(r)) && !mutes.some((m) => m.test(r.t)) && (!r.if || r.if(s)))
   if (!rows.length) return null
   const [r, i] = pickOne(s, 'clue/row', rows)
   told.push(i)

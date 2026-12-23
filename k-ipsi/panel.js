@@ -1410,6 +1410,14 @@ const {
       t = (bad.length ? bad : all)[bad.length > 1 ? s.week % 2 : 0]
     return t ? `<span class="fp-care" data-kind="${t.kind}" data-hot="${t.hot}"${t.ok ? ' data-ok' : ''}><b>${t.name}</b><span>${t.brief}</span></span>` : ''
   }
+  // 작은 휴대폰에는 배치표도 학교 가는 길도 안 들어가서(panel.css 의 .fp-ladder) 가고 싶은 고등학교를 여기에 한 줄로 적는다.
+  // 챙길 일이 있는 집에는 그 얘기가 먼저고, 넷째 주에만 학교를 적는다.
+  const roadFits = matchMedia('(max-width: 480px) and (min-height: 700px), (max-width: 810px) and (min-height: 840px), (min-width: 811px)')
+  const topLine = (s) => {
+    const care = careLine(s),
+      goal = !roadFits.matches && typeof aimNews === 'function' ? aimNews(s) : ''
+    return goal && (!care || s.week === 3) ? goal : care
+  }
   // 펼친 판의 맨 위. 무슨 일이고, 얼마나 심하고, 무엇을 하면 되고, 지금 고른 것이 도움이 되는지 적는다.
   const quotedName = (x) => `‘${x}’`
   function careNow(s, t) {
@@ -1458,7 +1466,7 @@ const {
     return (
       '<button type="button" class="fp-strip" data-fp="fold" ' +
       'aria-expanded="false" aria-controls="fp-full" aria-label="가족 판 펼치기">' +
-      `<span class="fp-careline" data-careline>${careLine(s)}</span>` +
+      `<span class="fp-careline" data-careline="top">${topLine(s)}</span>` +
       `<span class="fp-chain">${mini(s, 'me', 44)}${both('신뢰', '나·' + kid)}` +
       `${mini(s, 'child', 44)}${both('다른신뢰', kid + '·' + tell(s, '{짝}'))}` +
       `${mini(s, 'partner', 44)}${both('부부', '부부')}</span>` +
@@ -1634,7 +1642,7 @@ const {
     }
     for (const who of ['couple', 'child']) root.querySelectorAll(`[data-why=${who}]`).forEach((el) => swap(el, whyText(s, who)))
     for (const el of root.querySelectorAll('.fp-bar[data-k="친구"]')) el.hidden = !lonely(s)
-    root.querySelectorAll('[data-careline]').forEach((el) => swap(el, careLine(s)))
+    root.querySelectorAll('[data-careline]').forEach((el) => swap(el, el.dataset.careline ? topLine(s) : careLine(s)))
     root.querySelectorAll('[data-cares]').forEach((el) => swap(el, careCards(s), true))
     if (typeof fridgeRefresh === 'function') fridgeRefresh()
   }
@@ -2353,11 +2361,13 @@ const {
       : Math.round(d) === 0
         ? '<i class="fp-flat">그대로</i>'
         : `<i class="${d > 0 ? 'up' : 'down'}">${arrow(d > 0)}${Math.round(Math.abs(d))}</i>`
+  // 영재학교는 등급을 안 매기므로 ‘내신 2등급쯤’을 적지 않는다.
   function marks(rows) {
+    const bandOf = (grade = '') => (!/등급쯤$/.test(grade) ? grade : s.school === highNames.gift ? '' : '내신 ' + grade)
     const cards = rows.map(
       (r) =>
         `<li><span>${subject(r.sub)}</span><b>${r.score}</b>` +
-        `<em>${/등급쯤$/.test(r.grade ?? '') ? '내신 ' : ''}${r.grade ?? ''}</em>${change(r.diff)}</li>`,
+        `<em>${bandOf(r.grade ?? '')}</em>${change(r.diff)}</li>`,
     )
     return `<ul class="fp-marks" style="--n:${rows.length}">${cards.join('')}</ul>`
   }
@@ -2431,6 +2441,7 @@ const {
       .map((r, i) => more(r.name, marks(r.rows) + quote(r.line), !i && !high))
     return (
       section('다가오는 일', agenda) +
+      wishSchool(s) +
       section(
         '나의 입시 정보',
         list('fp-list', [trait(s, '정보', saying(rumors, s.정보), '아는 만큼')]),
@@ -2446,7 +2457,19 @@ const {
         ? ''
         : year(s) === 10
           ? section('졸업한 학교', line(s.school, '졸업했어요'))
-          : section('다니는 학교', line(s.school, '집에서 ' + s.commute + '분')))
+          : section(year(s) < 7 ? '3월부터 다닐 학교' : '다니는 학교', line(s.school, dormSchool(s) ? '기숙사' : '집에서 ' + s.commute + '분')))
+    )
+  }
+  // 기숙사 학교에 다니는 아이는 평일에 집에 없다. 통학 시간을 0분이라고 적지 않는다.
+  const dormSchool = (s) => typeof highs !== 'undefined' && highs[wentTo(s)].dorm
+  // 중학생이 가고 싶은 고등학교. 냉장고에 붙인 쪽지와 같은 그림이고, 누르면 그 학교가 보는 것이 나온다.
+  function wishSchool(s) {
+    const a = typeof aimOf === 'function' ? aimOf(s) : null
+    // 배정까지 끝난 집은 맨 아래 ‘3월부터 다닐 학교’에 적힌다.
+    if (!a || s.school) return ''
+    return section(
+      a.won ? '3월부터 다닐 고등학교' : '가고 싶은 고등학교',
+      `<button type="button" class="fr-aim fr-page" data-fr="aim"><span class="fr-ahead"><b>${a.school}</b>${a.by ? `<i>${a.by}</i>` : ''}<small>${a.left}</small></span>${aimWay(s, a, 30, 44, true)}${a.lack ? `<span class="fr-lack">${a.lack}</span>` : ''}</button>`,
     )
   }
   // 어디에서 자랐는지로 원서를 낼 수 있는 전형. 앞에 굵은 이름이 있는 줄만 전형이고 나머지는 설명이다.
@@ -2476,15 +2499,12 @@ const {
   function highSchool(s) {
     const terms = s.academic
       .map((r, i) => {
-        const rows = r.rows.map((q) => [
-          q.name,
-          Math.round(q.score),
-          q.level,
-          q.band ? q.band + '등급' : '–',
-        ])
+        // 영재학교는 등수를 안 매기고 과목마다 학점을 준다.
+        const gifted = typeof giftedCard === 'function' && giftedCard(s, r)
+        const rows = r.rows.map((q) => (gifted ? [q.name, Math.round(q.score), creditGrade(q)] : [q.name, Math.round(q.score), q.level, q.band ? q.band + '등급' : '–']))
         return more(
           `고${Math.floor(i / 2) + 1} ${(i % 2) + 1}학기, 평균 ${Math.round(r.score)}점`,
-          table(['과목', '점수', '성취도', '등급'], rows) +
+          table(gifted ? ['과목', '점수', '학점'] : ['과목', '점수', '성취도', '등급'], rows) +
             soft(r.support && `${r.support}과목은 보충 수업을 듣고 학점을 받아요.`),
           i === s.academic.length - 1,
         )

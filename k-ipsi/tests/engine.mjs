@@ -8,8 +8,8 @@ import { stop } from './kit.mjs'
 
 // 읽는 것만으로는 화면(DOM)을 건드리지 않는 파일. 순서는 index.html 에서 가져온다.
 const plain = new Set(
-  `base words locations school aspiration careers endings memories
-  stories-a stories-b stories-c stories-d stories-e stories-f stories-z stories-g stories-m feed feed-home crises
+  `base words locations highs school aspiration careers endings memories
+  stories-a stories-b stories-c stories-d stories-e stories-f stories-z stories-g stories-p stories-q stories-m feed feed-home crises
   spells promises slides affairs affairs-a affairs-b affairs-c affairs-d affairs-e affairs-f affairs-g affairs-h affairs-i affairs-j affairs-k affairs-l affairs-m affairs-n affairs-o affairs-p affairs-q nature clues-a clues-b clues-c clues-d clues-e after-a after-b after-c after-d outlook course calendar examday once handed fund mind awards deadline`.split(/\s+/),
 )
 export const missing = []

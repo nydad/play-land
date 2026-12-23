@@ -93,6 +93,18 @@ const nameTags = {
   이웃이름: (s) => neighborName(s),
   동네: (s) => townShort(s.area),
   학교: (s) => s.school || '고등학교',
+  // 중학교 때 냉장고에 적어 붙인 고등학교. 영재학교 발표를 기다리는 동안에는 과학고가 아니라 그 학교다(highs.js 의 aimNote 와 같다).
+  목표학교: (s) => {
+    const kind = s.high?.aim,
+      gift = s.high?.sent?.gift
+    return kind ? highName(s, kind === 'sci' && gift && gift.in == null ? 'gift' : kind) : '가고 싶은 고등학교'
+  },
+  // 일반고로 옮긴 집의 전에 다니던 고등학교
+  옛학교: (s) => {
+    const kind = s.high?.left?.[1] ?? (s.flags?.leftJasa != null ? 'jasa' : ''),
+      sent = s.high?.sent
+    return kind ? highName(s, kind === 'sci' && sent?.gift?.in ? 'gift' : kind === 'work' && !sent?.work?.in && sent?.job?.in ? 'job' : kind) : '전에 다니던 학교'
+  },
   // 고1 봄에 아이가 책상 앞에 붙인 대학과, 그 옆에 붙인 조금 가까운 대학
   목표: (s) => colleges[goalOf(s)].title,
   가까운목표: (s) => colleges[nearGoal(s)].title,

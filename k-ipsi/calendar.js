@@ -21,6 +21,9 @@ function storyBook() {
     typeof storiesF === 'undefined' ? [] : storiesF,
     typeof storiesZ === 'undefined' ? [] : storiesZ,
     typeof storiesG === 'undefined' ? [] : storiesG,
+    // 고등학교 입시. p 는 원서를 낼 때까지, q 는 들어간 뒤다.
+    typeof storiesP === 'undefined' ? [] : storiesP,
+    typeof storiesQ === 'undefined' ? [] : storiesQ,
     typeof storiesM === 'undefined' ? [] : storiesM,
     // 이번 계절에만 고를 수 있던 카드의 뒷이야기(once.js)
     typeof storiesOnce === 'undefined' ? [] : storiesOnce,
@@ -62,7 +65,13 @@ const needsBoth = (e) => !e.crisis && tellsOfBoth(e)
 // 절교한 단짝이 그 뒤에 놀러 오는 이야기({단짝})는 보내지 않는다.
 const tellsOfPal = (e) => (e.palTold ??= /\{단짝\}/.test([e.text, e.title, ...(e.pick || []).map((p) => p.then)].map(String).join(' ')))
 const palGone = (s) => s.flags?.parted != null && buddyAt(s, s.seen?.['f-fridge'] ?? s.turn) !== buddyName(s)
-const fits = (s, e) => !jasaMisses(s, e) && !affairSkips(s, e) && !(palGone(s) && tellsOfPal(e)) && (!e.if || !!e.if(s)) && !(on(s, 'separate') && needsBoth(e))
+// 회사에 뽑힌 고3의 집에는 어른끼리 하는 수능이나 대학 얘기도 오지 않는다. 와도 되는 것은 highs.js 의 jobOk 에 적혀 있다.
+const tellsOfCollege = (e) =>
+  (e.collegeTold ??= /수능|모의고사|원서|대학|등급|수시|정시|재수|의대/.test([e.title, e.text, e.lines, ...(e.pick || []).flatMap((p) => [p.say, p.then])].map(String).join(' ')))
+const jobMisses = (s, e) => hiredNow(s) && !jobOk.has(e.id) && !e.id.startsWith('g-work-') && tellsOfCollege(e)
+// 기숙사에 사는 아이는 방학에 집에 와 있어도 큰일을 새로 시작하지 않는다. 개학하면 이어 갈 수가 없다.
+const dormMisses = (s, e) => highs[highKind(s)].dorm && affairs[affairByOpen(e.id)]?.who === 'child'
+const fits = (s, e) => !highMisses(s, e) && !jobMisses(s, e) && !dormMisses(s, e) && !affairSkips(s, e) && !(palGone(s) && tellsOfPal(e)) && (!e.if || !!e.if(s)) && !(on(s, 'separate') && needsBoth(e))
 // 예전 화면이 쓰던 이름. 이야기 하나를 몇 달 뒤로 예약한다.
 function queueKey(s, id, delay = 0, from = null) {
   if (!storyOf(id)) return false
@@ -71,6 +80,27 @@ function queueKey(s, id, delay = 0, from = null) {
   else s.queue.push({ kind: 'story', id, week: s.week, from })
   return true
 }
+// ── 고등학교 입시의 날 ──
+// 학교마다 발표 봉투가 오는 [달, 주]. 영재학교는 8월 이야기(p-sci-won, p-sci-aug)가 알려 주므로 여기 없다.
+const highDays = { art: [79, 3], work: [80, 0], job: [80, 3], sci: [81, 0], lang: [81, 3], jasa: [81, 3] }
+// 그달에 올 봉투. 앞으로의 달을 미리 볼 때는 낸 것만 적고 붙었는지는 정하지 않는다.
+// 과학고에 떨어진 집은 봉투 대신 다음 원서를 고르는 이야기(p-sci-dec)를 겪는다.
+const envelopes = (s, turn = s.turn) =>
+  Object.entries(highDays)
+    .filter(([key, [at]]) => {
+      const row = at === turn && s.high?.sent?.[key]
+      return row && !row.gone && row.open == null && (key !== 'sci' || turn !== s.turn || resultHigh(s, key).in)
+    })
+    .map(([key, [, week]]) => ({ kind: 'highday', key, week }))
+// 추첨이 아니라 원서를 내서 갈 학교가 정해진 집
+const byLetter = (s) => !!highWon(s) || on(s, 'jasago')
+// 고등학교를 정하고 원서를 내는 이야기
+const aboutHigh = (id) => /^(p-|c-(fork|interview|pass|fail))/.test(id)
+// 입시가 생기면서 새로 멈춘 수. 자사고 원서(c-)는 전에도 있던 이야기라 세지 않는다.
+const highSeats = (s) => Object.keys(s.seen).filter((id) => id.startsWith('p-')).length + Object.values(s.high?.sent || {}).filter((row) => row.open != null).length
+// 회사에 뽑힌 고3에게 안 오는 날. 학부모 단톡방도 대학 얘기뿐이라 뺀다.
+const collegeDays = 'recommend mock apply pray exam interview essay audition decisions regular rush shortlist notice eve'.split(' ')
+const hiredNow = (s) => on(s, 'hired')
 function scheduledTasks(s, turn = s.turn) {
   const y = year({ turn }),
     m = month({ turn }),
@@ -90,8 +120,12 @@ function scheduledTasks(s, turn = s.turn) {
   if (y === 5 && m === 5) task('rubric', 2)
   if (y === 8 && m === 4) task('rubric', 1)
   if (y === 7 && m === 6) task('experiment', 2)
-  if (y === 6 && m === 12) task('school', 1)
-  if (y === 6 && m === 2) task('placement', 0)
+  for (const day of envelopes(s, turn)) tasks.push(day)
+  // 원서를 내서 갈 학교가 정해진 집은 일반고 지망을 적지 않는다. 1월에는 추첨 결과 대신 입학 안내문이 온다.
+  if (y === 6 && m === 12 && !highTaken(s)) task('school', 1)
+  if (y === 6 && m === 1 && (!s.school || highWon(s))) task('placement', 3)
+  // 배정이 2월에 오던 때의 저장
+  if (y === 6 && m === 2 && turn === s.turn && !s.school && !highTaken(s)) task('placement', 0)
   if ((y === 7 || y === 8) && m === 9) task('course', 2)
   if ((y === 7 || y === 8) && (m === 7 || m === 12)) task('term', 2)
   if (y === 9 && m === 7) task('term', 2)
@@ -114,7 +148,7 @@ function scheduledTasks(s, turn = s.turn) {
     // 전문대 수시도 하나라도 붙으면 그해 정시는 쓸 수 없다.
     if (m === 1 && !s.offers?.length && !juniorWon(s)) task('regular', 1)
   }
-  return tasks
+  return hiredNow(s) ? tasks.filter((t) => !collegeDays.includes(t.kind)) : tasks
 }
 // 달력에 미리 적혀 있는 큰 고비
 // [달, 이름, 몇째 주, 할 일의 종류]
@@ -142,10 +176,35 @@ const milestones = [
   [128, '두 번째 수능', 2, 'exam'],
   [131, '재수 끝나는 날', 3],
 ]
+// 목표가 있는 집에만 있는 날. 원서를 이야기에서 쓰므로 그 이야기가 오는 주를 적는다.
+const aimDays = {
+  sci: [[74, '영재학교 원서', 1], [77, '과학고 원서', 2]],
+  art: [[79, '실기 시험', 2]],
+  work: [[79, '마이스터고 원서', 3]],
+  lang: [[81, '외고 면접', 2]],
+  jasa: [[81, '자사고 면접', 2]],
+}
+// 이 집의 달력. 목표와 낸 원서에 따라 날이 더해지고, 갈 학교가 정해졌거나 회사에 뽑힌 집은 안 가는 날이 빠진다.
+function milestonesOf(s) {
+  const sent = s.high?.sent || {},
+    aim = s.high?.aim,
+    extra = [
+      ...(aim && year(s) < 7 && !highTaken(s) ? aimDays[aim] || [] : []).filter(
+        ([t]) => !(aim === 'sci' && (t === 77 ? sent.sci : sent.gift)) && !(['art', 'work'].includes(aim) && sent[aim]),
+      ),
+      ...Object.entries(highDays)
+        .filter(([key]) => sent[key] && !sent[key].gone && sent[key].open == null)
+        .map(([key, [t, week]]) => [t, highName(s, key) + ' 발표', week]),
+    ],
+    gone = (kind) => (kind === 'school' && highTaken(s) && year(s) < 7) || (hiredNow(s) && collegeDays.includes(kind)),
+    list = milestones.filter(([, , , kind]) => !gone(kind))
+  if (hiredNow(s)) extra.push([114, '현장 실습 첫 주', 1])
+  return extra.length ? [...list, ...extra].sort((a, b) => a[0] - b[0] || a[2] - b[2]) : list
+}
 function milestone(s) {
   // 이번 달 일이라도 벌써 해낸 것은 건너뛴다. 방금 낸 지망을 또 내라고 하지 않는다.
   const left = (kind) => !kind || !!s.queue?.some((q) => q.kind === kind)
-  const next = milestones.find(
+  const next = milestonesOf(s).find(
     ([t, , week, kind]) => t > s.turn || (t === s.turn && s.week <= week && left(kind)),
   )
   if (!next || next[0] > lastTurn(s)) return null
@@ -162,7 +221,8 @@ const agendaNames = {
   rubric: '수행평가 발표',
   experiment: '과학 실험 수행평가',
   school: '고등학교 지망',
-  placement: '고등학교 배정',
+  placement: '3월부터 다닐 고등학교',
+  highday: '고등학교 합격 발표',
   course: '선택과목 정하기',
   notice: '학부모 단톡방',
   term: '학기말 성적표',
@@ -184,7 +244,9 @@ const agendaNames = {
 function comingUp(s, count = 4) {
   const list = []
   for (let turn = s.turn + 1; turn <= lastTurn(s) && list.length < count; turn++) {
-    const names = scheduledTasks(s, turn).map((t) => agendaNames[t.kind])
+    const names = scheduledTasks(s, turn).map((t) => (t.kind === 'highday' ? highName(s, t.key) + ' 발표' : agendaNames[t.kind]))
+    // 영재학교 발표는 이야기로 온다.
+    if (turn === 77 && s.high?.sent?.gift?.in === null) names.push(highNames.gift + ' 발표')
     const exam = examName({ turn })
     if (exam) names.unshift(exam)
     if (turn === lastTurn(s)) names.push(agendaNames.end)
@@ -212,6 +274,30 @@ function motifsOf(e) {
 function staleness(s, e, taken = []) {
   const now = taken.flatMap((id) => motifsOf(storyOf(id)))
   return motifsOf(e).reduce((n, k) => n * ([0.05, 0.1, 0.2, 0.4, 0.6, 0.8][now.includes(k) ? 0 : s.turn - (s.motif?.[k] ?? -99)] ?? 1), 1)
+}
+// 요 앞에 멈춘 이야기 다섯 편과 얼마나 닮았나. 자리, 사람, 화제, 보기 묶음, 다투는 자리인지를 하나씩 견준다.
+// 바로 앞일수록, 한 편과 여러 가지가 겹칠수록 크게 친다. 0이면 하나도 안 닮았고, 1을 넘으면 또 이거냐는 소리가 나온다.
+const pickMarks = (e) => (e.markSet ??= new Set(e.pick.map((p) => p.mark)))
+const quarrels = (e) => e.tone === 'upset' || e.face === 'sulky'
+const alikeBy = [1, 0.8, 0.6, 0.45, 0.35]
+function alike(s, e, taken = []) {
+  const last = [...taken].reverse().concat([...(s.recent || [])].reverse()).slice(0, alikeBy.length),
+    who = castOf(s, e)
+  return sum(
+    last.map((id, i) => {
+      const x = storyOf(id)
+      if (!x) return 0
+      const shared = [...pickMarks(e)].filter((m) => pickMarks(x).has(m)).length,
+        same =
+          (x.place === e.place ? 1 : 0) +
+          (x.topic === e.topic ? 1 : 0) +
+          // 나와 아이가 마주 앉는 자리는 이 게임의 바탕이라 조금만 친다.
+          (castOf(s, x) === who ? (who === 'me' ? 0.4 : 0.9) : 0) +
+          (shared > 2 ? 1 : shared > 1 ? 0.4 : 0) +
+          (quarrels(x) && quarrels(e) ? 0.8 : 0)
+      return alikeBy[i] * (same > 1.3 ? same * 0.6 : same * 0.3)
+    }),
+  )
 }
 // 앞의 이야기를 겪어야만 오는 이야기(f-mail 다음의 f-heater 같은 것)
 const followsUp = (e) => /(?:^|[^!\w])s\.seen\['[\w-]+'\](?!\s*[=!]=)/.test(String(e.if || ''))
@@ -276,6 +362,8 @@ function poolPick(s, taken, salt, around = () => true) {
     (longAgo && local(r.e.id) ? (canPass(r.e) ? 6 : 2.5) : 1) *
     (s.topics.at(-1) === r.e.topic ? 0.2 : s.topics.slice(-4).includes(r.e.topic) ? 0.35 : 1) *
     staleness(s, r.e, taken) *
+    // 앞의 이야기들과 닮았으면 차례를 미룬다. 늘 하나를 뽑으므로 이야기 수는 그대로다.
+    0.12 ** alike(s, r.e, taken) *
     // 한 달에 같은 얘기를 두 번 하지 않는다.
     (same.has(r.e.topic) ? 0.08 : 1) *
     (r.e.if ? 1.35 : 1) *
@@ -298,6 +386,8 @@ const everyHome = [
   'c-fork',
   'e-eve',
   'e-graduation',
+  // 고등학교 이름이 처음 나오는 날
+  'p-name',
 ]
 // 처음 키우는 부모라면 웬만하면 겪는 날. 교복을 맞추고, 첫 성적표를 받는다.
 const firstTime = [
@@ -324,7 +414,20 @@ const sameSeat = [
   ['b-cars', 'c-night-ride'], // 밤에 차를 대고 아이를 기다린 날
   ['c-chuseok', 'd-chuseok'], // 고등학생이 된 뒤의 추석
 ]
+// 이름만 다르고 거의 같은 일. 한쪽을 겪은 집에는 다른 쪽이 오지 않는다. 고비(h-)도 여기에 넣는다.
+const twins = [
+  ['f-busy', 'h-big-care'], // 할머니가 마당에서 다치신 날
+  ['a-skip', 'h-skip', 'z-bong-tv'], // 학원에 간 줄 알았는데 딴 데 있던 날
+  ['b-pc', 'h-lie'], // 간다던 데에 없던 날
+  ['c-lunch', 'c-flu'], // 열이 나는데 학교에 간 날
+  ['a-recorder', 'c-noise'], // 아랫집에서 온 쪽지
+  ['d-yearend', 'm-tax'], // 연말정산
+  ['h-fridge', 'h-big-summer'], // 고장 난 가전
+  ['u-uncle', 'h-big-loan'], // 돈을 빌려 달라는 부탁
+]
+const twinMet = (s, e) => twins.some((ids) => ids.includes(e.id) && ids.some((id) => id !== e.id && s.seen[id] != null))
 function outbid(s, e) {
+  if (twinMet(s, e)) return true
   const group = sameSeat.find((ids) => ids.includes(e.id))
   if (!group) return false
   // 하던 집에서 벌써 하나를 겪었으면 나머지는 오지 않는다. 앞에 키운 아이가 겪은 것은 순서가 밀린다.
@@ -357,6 +460,8 @@ function comesTo(s, e) {
   // 앞 이야기를 겪은 집은 그 뒤도 본다. 앞뒤를 따로 뽑으면 끝까지 보는 집이 거의 없다.
   if (followsUp(e)) return !known || luck < 0.4
   if (e.must || e.odds != null) return true
+  // 회사에 뽑힌 고3에게는 올 수 있는 이야기가 몇 없어서 거르지 않는다.
+  if (hiredNow(s) && jobOk.has(e.id)) return true
   if (e.big) return everyHome.includes(e.id) || luck < (known ? 0.3 : 0.86)
   // 재수하는 해는 한 해뿐이라 웬만하면 온다.
   if (year(s) >= 10) return luck < (known ? 0.35 : 0.75)
@@ -367,18 +472,58 @@ function comesTo(s, e) {
 // 한 달에 멈춰서 직접 고르는 횟수의 목표. 고3은 원서와 시험이 몰려 저절로 바쁘다.
 // 멈추는 달과 그냥 흐르는 달이 갈려야 시간이 흐르는 것이 느껴진다.
 // 초등과 중학교는 드물게 멈추고 고등학교부터 자주 멈춘다. 저절로 지나가는 작은 일은 여기에 넣지 않고 따로 부른다.
-const stopsWanted = (s) => (year(s) >= 10 ? 1.7 : year(s) === 9 ? 1.4 : early(s) ? 0.34 : 0.92)
+// 기숙사 학교에 간 집은 아이가 집에서 겪는 큰일이 없는 만큼 다른 이야기를 더 부른다.
+const stopsWanted = (s) => (year(s) >= 10 ? 1.7 : year(s) === 9 && !hiredNow(s) ? 1.4 : early(s) ? 0.34 : highs[highKind(s)].dorm ? 1.2 : 0.92)
+// 아이 학년이 글에 안 나와서 몇 해 늦게 와도 말이 되는 이야기
+const lateTales = ['f-anniversary', 'f-autopay', 'z-eun-walk', 'z-bun-bus']
 const passesWanted = (s) => (year(s) >= 9 ? 0.45 : early(s) ? 0.5 : 0.7)
 // 이번 달 일 가운데 저절로 지나갈 것. 누가 할지까지 정하지는 않고, 지나갈 수 있는 일인지만 본다.
 const passesBy = (s, q) =>
   s.turn >= START + 2 &&
   (q.kind === 'story'
     ? !q.affair && !q.crisis && !(q.from && !q.from.his && tailMine(storyOf(q.id))) && canPass(storyOf(q.id))
-    : ['summer', 'notice'].includes(q.kind) || (q.kind === 'term' && s.academic.length > 0 && year(s) < 9) || (q.kind === 'photo' && ![3, 6].includes(year(s))) || (q.kind === 'stageform' && year(s) >= 4))
+    : ['summer', 'notice'].includes(q.kind) || (q.kind === 'placement' && byLetter(s)) || (q.kind === 'term' && s.academic.length > 0 && year(s) < 9) || (q.kind === 'photo' && ![3, 6].includes(year(s))) || (q.kind === 'stageform' && year(s) >= 4))
+// ── 붙은 학교에 들어가기까지 ──
+// 어느 집이든 고1 3월에는 다닐 학교가 있어야 한다. 붙은 집이 1월 안내문을 못 받았거나(옛 저장) 배정을 건너뛴 집을 여기서 챙긴다.
+function settleHigh(s) {
+  const kind = highKindOf(highWon(s)),
+    first = highs[kind]?.first || 0
+  if (s.turn === 83 && highTaken(s) && !s.school) assignSchool(s, [])
+  // 첫 등록금 이야기(c-pass, c-pass-lang, c-pass-art)를 안 겪은 집은 고지서로 낸다. 어느 학교든 들어갈 때 드는 돈은 같아야 한다.
+  const told = [...Object.keys(s.seen), ...s.due.map((d) => d.id)].some((id) => id.startsWith('c-pass'))
+  if (s.turn === 83 && first && !told && !s.flags.firstPaid) {
+    s.flags.firstPaid = true
+    applyEffects(s, '현금-' + first)
+    ;(s.papers ||= []).push({ kind: 'note', title: s.school + '에 들어갈 때 드는 돈', text: `${kind === 'work' ? '교복과 실습 도구' : kind === 'sci' ? '기숙사비와 이불, 교복' : '첫 등록금과 교복'} 값으로 ${first}만 원을 냈다.` })
+  }
+  if (year(s) === 7 && !s.school) {
+    const plain = () => schoolOptions(s).map((v) => v.slice(0, 2))
+    if (!assignSchool(s, s.flags.preferences || plain())) assignSchool(s, plain())
+  }
+  dormAffairs(s)
+}
+// 기숙사에 들어가는 아이는 집에서 겪는 큰일을 새로 시작하지 않는다. 하던 큰일은 입학하기 전에 끝을 본다.
+// 비는 자리에는 집에 남은 어른이 겪는 일이 온다.
+function dormAffairs(s) {
+  const kind = s.turn >= 82 && year(s) < 7 ? highKindOf(highWon(s)) : highKind(s),
+    childs = (id) => affairs[id]?.who === 'child'
+  if (!highs[kind]?.dorm) return
+  const mine = (id) => !childs(id) && adultsOnly.has(castOf(s, storyOf(affairs[id].open) || {})),
+    plan = s.affairPlan || []
+  if (plan.some((p) => childs(p.id)))
+    s.affairPlan = plan.reduce((list, p) => {
+      if (!childs(p.id)) return [...list, p]
+      const free = Object.keys(affairs).filter((id) => mine(id) && ![...plan, ...list].some((q) => q.id === id) && affairMay(s, id, p.turn))
+      return free.length ? [...list, { ...p, id: pickOne(s, 'dorm/' + p.turn, free, 0) }] : list
+    }, [])
+  if (s.omen && childs(s.omen.id)) s.omen = null
+  if (s.turn >= 83 && s.affair && childs(s.affair.id)) s.affair.from = Math.min(s.affair.from, weekNo(s) - (affairOf(s)?.max ?? 28))
+}
 function issueMonth(s) {
   s.queue = []
   s.week = 0
   s.monthStart = s.현금
+  settleHigh(s)
   recordLocation(s)
   s.partner = partnerMonth(s)
   s.wish = wants(s)
@@ -393,7 +538,7 @@ function issueMonth(s) {
   }
   if (y >= 9 && m === 10) {
     s.flags.finalists = listFinalists(s)
-    if (s.picks.some((id) => hasInterview(colleges[id]))) add({ kind: 'shortlist', week: 1 })
+    if (!hiredNow(s) && s.picks.some((id) => hasInterview(colleges[id]))) add({ kind: 'shortlist', week: 1 })
   }
   // 현강은 자리가 있는 동안만 다닌다. 자리가 끝나면 그 저녁은 혼자 복습하는 날이 된다.
   s.board.forEach((k, day) => {
@@ -419,10 +564,11 @@ function issueMonth(s) {
   }
   if (finished(s) || (y >= 9 && m === 12)) s.board = planBoard(s)
   if (y >= 9 && m === 2 && s.admission === '정시') add({ kind: 'decisions', regular: true, week: 0 })
-  for (const { kind, week } of scheduledTasks(s)) add({ kind, week })
+  for (const task of scheduledTasks(s)) add(task)
   // 큰 시험이 있는 달에는 전날 밤에 한 번 멈춘다. 점수가 나온 날은 weekTick 이 그때 가서 정한다.
-  if (typeof examPlanned === 'function' && examPlanned(s)) add({ kind: 'eve', week: examWeek(s) })
-  if (s.role === 'info' && s.turn % 3 === 1 && s.turn < 116) add({ kind: 'notice', week: 1 })
+  // 기숙사에 있는 아이의 시험 전날 밤은 옆에서 볼 수 없고, 회사에 뽑힌 아이의 시험은 걸린 것이 없다.
+  if (typeof examPlanned === 'function' && !hiredNow(s) && !dormTerm(s) && examPlanned(s)) add({ kind: 'eve', week: examWeek(s) })
+  if (!hiredNow(s) && s.role === 'info' && s.turn % 3 === 1 && s.turn < 116) add({ kind: 'notice', week: 1 })
   const due = s.due.filter((d) => d.turn <= s.turn)
   s.due = s.due.filter((d) => d.turn > s.turn)
   const taken = [],
@@ -452,19 +598,24 @@ function issueMonth(s) {
     add({ kind: 'story', id: d.id, week: storyWeek(s, e), from: d.from })
   }
   // 넉넉한 집과 맞벌이 집에도 몇 해에 한 번은 큰돈이 든다. 뒷이야기가 둘이나 온 달은 피한다.
-  const costly = taken.length < 2 && typeof moneyStory !== 'undefined' && moneyStory(s, taken)
+  // 돈 얘기가 두 편 넘게 이어진 달에는 다음 달로 미룬다. 때가 지난 것은 moneyStory 가 다시 부른다.
+  const costly = taken.length < 2 && s.topics.slice(-3).filter((t) => t === '돈').length < 2 && typeof moneyStory !== 'undefined' && moneyStory(s, taken)
   if (costly && around(storyOf(costly))) {
     taken.push(costly)
     add({ kind: 'story', id: costly, week: storyWeek(s, storyOf(costly)) })
   }
   // 벌써 여러 번 멈추는 달에는 꼭 겪을 일만 더한다. 지난달이 바빴으면 이번 달은 한 번이면 넉넉하다.
   // 고3은 원서와 시험만으로도 바빠서 세 번까지 받는다. 모의고사는 다달이 치르는 일이라 세지 않는다.
+  // 고등학교 얘기로 멈춘 달과 그다음 달도 바쁜 달이다. 입시가 끼어든 만큼 다른 이야기가 자리를 비킨다.
+  const aimed = early(s) && Object.keys(s.seen).some((id) => s.seen[id] >= s.turn - 1 && aboutHigh(id))
   const crowded = () =>
+    aimed ||
+    s.queue.some((q) => early(s) && (q.kind === 'highday' || (q.kind === 'story' && aboutHigh(q.id)))) ||
     s.queue.filter((q) => !['season', 'mock', 'summer', 'stageform'].includes(q.kind) && !passesBy(s, q)).length >=
     (y === 9 ? 2 : 1)
   const planned = (storyBook().fixed.get(s.turn) || [])
     // 적힌 차례대로 자리를 주면 뒤쪽 파일의 이야기는 영영 안 온다. 집마다 차례를 섞고, 요즘 나온 소재는 뒤로 보낸다.
-    .map((e) => ({ e, first: e.big || e.must ? 9 : followsUp(e) ? 5 : firstTime.includes(e.id) && !s.flags.met?.length ? 4 : roll(s, 'plan/first/' + e.id) * staleness(s, e) }))
+    .map((e) => ({ e, first: e.big || e.must ? 9 : followsUp(e) ? 5 : firstTime.includes(e.id) && !s.flags.met?.length ? 4 : roll(s, 'plan/first/' + e.id) * staleness(s, e) * 0.5 ** alike(s, e) }))
     // 이 집의 달이 된 이야기. 이달이 아니면 못 오는 이야기가 먼저고, 다음 달로 미룰 수 있는 이야기는 남은 자리에 온다.
     .concat(
       storyBook()
@@ -483,6 +634,8 @@ function issueMonth(s) {
       !affairHushes(s, e) &&
       fits(s, e) &&
       around(e) &&
+      // 달을 옮길 수 있는 이야기가 앞의 것들과 닮았으면 다음 달로 미룬다. 이달의 빈자리는 아래에서 다른 이야기가 채운다.
+      !(late === false && !e.must && alike(s, e, taken) >= 1) &&
       // 초등과 중학교는 달마다 정해 둔 이야기만으로 꽉 찬다. 절반 넘게 거른다. 못 본 이야기는 다음 판에서 만난다.
       // 저절로 지나갈 작은 일은 한 달에 하나까지 덜 거른다.
       // 달을 옮길 수 있는 이야기는 벌써 일이 있는 달을 비켜 간다. 꼭 와야 하는 이야기와 앞을 겪은 이야기는 두 달까지만 비킨다.
@@ -497,9 +650,15 @@ function issueMonth(s) {
             !crowded() && roll(s, 'plan/' + e.id) < (y > 6 ? 0.42 : y > 3 ? 0.24 : 0.19) * (firstTime.includes(e.id) && !s.flags.met?.length ? 2.5 : e.pick.some((p) => p.next) ? 0.6 : 1) * stale(e)))
     ) {
       // 고1까지는 멈추는 자리를 정해진 달의 이야기가 거의 다 가져간다. 자리 수는 그대로 두고 셋에 하나는 달이 열린 이야기에 내준다.
-      const other = y <= 7 && late == null && !(e.big || e.must || followsUp(e) || firstTime.includes(e.id) || canPass(e)) &&
-        roll(s, 'plan/other/' + e.id) < 0.35 && poolPick(s, taken, 'other', (x) => around(x) && !canPass(x))
+      // 앞의 이야기들과 닮은 것도 그 자리를 내준다.
+      const other = y <= 8 && late == null && !(e.big || e.must || followsUp(e) || firstTime.includes(e.id) || canPass(e)) &&
+        ((y <= 7 && roll(s, 'plan/other/' + e.id) < 0.35) || alike(s, e, taken) >= 1) && poolPick(s, taken, 'other', (x) => around(x) && !canPass(x))
       const came = other || e
+      // 고등학교 이야기가 새로 온 수만큼 중학교 때의 보통 이야기를 한 편씩 건너뛴다. 그래야 목표가 있는 집만 자꾸 멈추지 않는다.
+      if (early(s) && !(came.big || came.must || followsUp(came) || firstTime.includes(came.id) || canPass(came)) && (s.flags.gaveSeats || 0) < highSeats(s)) {
+        s.flags.gaveSeats = (s.flags.gaveSeats || 0) + 1
+        continue
+      }
       taken.push(came.id)
       add({ kind: 'story', id: came.id, week: storyWeek(s, came) })
     }
@@ -523,6 +682,11 @@ function issueMonth(s) {
     return true
   }
   for (let i = 0; i < 2; i++) if (roll(s, 'more/' + i) < (dry && !i ? 1 : room - i) && call(i, (e) => around(e) && (s.turn < START + 2 || !canPass(e)))) more++
+  // 회사에 뽑힌 고3의 가을에는 대학 일이 통째로 빠진다. 두 달 내리 조용하면 때를 놓친 부부 이야기 가운데 하나를 부른다.
+  if (hiredNow(s) && s.turn >= 114 && !s.queue.some((q) => q.kind === 'story') && s.turn - (s.lastStory ?? s.turn) > 1) {
+    const id = lateTales.find((id) => s.seen[id] == null && storyOf(id) && fits(s, storyOf(id)))
+    if (id) add({ kind: 'story', id, week: storyWeek(s, storyOf(id)) })
+  }
   // 작은 일은 멈춘 횟수와 따로 부른다. 고르지 않고 지나가므로 바쁜 달에도 집은 살아 있다. 무거운 일이 막 지나간 달은 조용히 둔다.
   const small = s.queue.filter((q) => q.kind === 'story' && passesBy(s, q)).length
   if (s.turn >= START + 2 && !(s.hush > 1) && roll(s, 'pass/more') < passesWanted(s) - small) call('pass', (e) => around(e) && canPass(e))
@@ -548,16 +712,29 @@ function issueMonth(s) {
     for (const q of s.queue)
       if (q.kind === 'story' && q.week < 2 && !adultsOnly.has(castOf(s, storyOf(q.id)))) q.week = on(3) < on(2) ? 3 : 2
   }
+  dormShift(s)
   const stops = s.queue.filter((q) => q.kind !== 'season').map((q) => q.week)
   if (stops.length) s.lastStop = s.turn * 4 + Math.max(...stops)
   if (s.queue.some((q) => q.kind === 'story')) s.lastStory = s.turn
   // 시험 전날 밤 이야기는 같은 주의 시험보다 먼저 온다. eve 가 클수록 앞이다.
   // 무대 신청서는 가을 저녁을 정하는 화면보다 앞에 온다.
-  const eve = (q) => (q.kind === 'stageform' ? 9 : storyOf(q.id)?.eve || 0)
+  // 발표는 계절 화면보다 먼저 본다. 냉장고 쪽지가 결과를 앞질러 말하면 안 된다.
+  const eve = (q) => (q.kind === 'stageform' ? 9 : q.kind === 'highday' || q.id === 'p-sci-dec' ? 8 : storyOf(q.id)?.eve || 0)
   s.queue = s.queue
     .map((q, i) => [q, i])
     .sort((a, b) => a[0].week - b[0].week || eve(b[0]) - eve(a[0]) || a[1] - b[1])
     .map(([q]) => q)
+}
+// 기숙사에 사는 아이가 집에 있어야 하는 일은 집에 오는 주로 옮긴다. 학기 중에는 둘째 주와 넷째 주에 온다.
+const homeScreens = ['stageform', 'stageday', 'rubric', 'experiment', 'course', 'term']
+function dormShift(s) {
+  if (!highs[highKind(s)].dorm) return
+  const away = (week) => dormWeek({ ...s, week }),
+    home = (week) => [week, week + 1, week - 1].find((w) => w >= 0 && w <= lastWeek && !away(w)) ?? week
+  for (const q of s.queue) {
+    const e = q.kind === 'story' && storyOf(q.id)
+    if (e ? !q.affair && !adultsOnly.has(castOf(s, e)) && !e.id.startsWith('g-sci-') : homeScreens.includes(q.kind)) q.week = home(q.week)
+  }
 }
 // 이야기가 몇째 주에 벌어지는지. 시험 이야기는 그 달 시험 치는 주에 맞춘다.
 function storyWeek(s, e) {
@@ -789,7 +966,9 @@ function openStory(s, item) {
       chips: effectChips(s, p.fx + ' ' + liked(p)).filter((c) => Math.abs(c.n) > 0.5),
       why: pickReason(s, p),
       risk: riskOf(s, p) > 0.02 && lossOf(s, p.risk, p.fx),
-      board: p.transfer ? transferWords(s) : p.board ? tell(s, boardWords(s, boardOps(p))) : '',
+      board: p.transfer ? transferWords(s) : p.board ? tell(s, boardWords(s, boardOps(p))) : highWarn(s, p.high),
+      // 고등학교 목표나 원서를 바꾸는 낱말. 자동 부모가 읽는다.
+      high: typeof p.high === 'string' ? p.high : '',
       rule: ruleRow(e.id, i)?.months || 0,
       bond: bondOf(p.fx),
       // 큰일이 될 이야기에서는 이름을 밝히지 않고 커질 일인지만 알려 준다.
@@ -830,6 +1009,13 @@ function openStory(s, item) {
     picks,
     echo: item.from ? { ...item.from, when: stamp({ turn: item.from.turn }) } : null,
   }
+}
+// 원서를 내면 다른 길이 닫히는 보기에는 고르기 전에 그 말을 적는다.
+function highWarn(s, high) {
+  if (typeof high !== 'string') return ''
+  if (/(^|\s)hired/.test(high)) return '올해 수능과 대학 원서는 안 봐요'
+  if (!/(^|\s)send:(lang|jasa)/.test(high)) return ''
+  return s.area === 5 ? '떨어지면 일반고는 먼 학교만 남아요' : schoolLists(s).length > 1 ? '떨어지면 일반고는 집 근처에서만 골라요' : '떨어지면 일반고 1지망은 못 써요'
 }
 // 글에 요일이 적힌 보기는 boardDay 로 그 요일을 정해 둔다.
 const boardOps = (p) => (p.boardDay == null ? p.board : p.board + '@' + p.boardDay)
@@ -894,7 +1080,7 @@ function canHand(s, item) {
 // ── 저절로 지나가는 작은 일 ──
 // 작은 일은 멈춰 세우지 않고 한 장면으로 지나간다. 누가 어떻게 했는지는 아이 성격, 지금 방향, 사이를 보고 정한다.
 // 무엇이 작은 일인지는 이야기의 무게로 본다. 뒤가 이어지거나, 표시나 시간표를 남기거나, 수치가 크게 움직이면 작은 일이 아니다.
-const heavyMarks = ['next', 'flag', 'board', 'mini', 'goal', 'fund', 'magnet', 'deposit', 'heat', 'hand']
+const heavyMarks = ['next', 'flag', 'board', 'mini', 'goal', 'fund', 'magnet', 'deposit', 'heat', 'hand', 'high', 'transfer']
 const lightOnes = new WeakMap()
 const pickSize = (p) => sum(readEffects(p.fx).map(([k, n]) => Math.abs(n) / (moneyKeys.includes(k) ? 15 : 1)))
 function isLight(e) {
@@ -908,7 +1094,7 @@ function isLight(e) {
         !(e.level > 0) &&
         !affairByOpen(e.id) &&
         !affairStories.includes(e) &&
-        e.pick.every((p) => heavyMarks.every((k) => p[k] == null) && !p.risk?.next && !p.risk?.flag && pickSize(p) <= 30),
+        e.pick.every((p) => heavyMarks.every((k) => p[k] == null) && !p.risk?.next && !p.risk?.flag && !p.risk?.high && pickSize(p) <= 30),
     )
   }
   return lightOnes.get(e)
@@ -945,11 +1131,25 @@ function usualPick(s, e, view) {
   // 다른 보기에 운이 걸려 있으면 탈이 없는 쪽으로 한다.
   return rows.length && view.picks.filter((p) => !p.why).length > 1 ? rows.reduce((a, b) => (b.n > a.n ? b : a)).p : null
 }
+// 원서를 내서 갈 학교가 정해진 집에는 배정 결과 대신 입학 안내문이 온다. 고를 것이 없으니 한 장면으로 지나간다.
+function letterOf(s) {
+  if (!byLetter(s)) return null
+  const z = structuredClone(s)
+  assignSchool(z, [])
+  const row = z.log[0]?.turn === s.turn && z.log[0].title.startsWith(z.school) ? z.log[0] : null
+  return {
+    who: 'child',
+    what: row?.body || tell(z, '{학교}에서 입학 안내문이 왔다. {아이}이/가 3월에 가져갈 것부터 읽었다.'),
+    scene: { place: 'desk', who: 'child', face: 'home' },
+    take: () => (assignSchool(s, []), {}),
+  }
+}
 // 이 일이 저절로 지나가면 누가 무엇을 하나. 내가 골라야 하는 일이면 null 이다.
 // lent 는 ‘작은 일은 짝에게 맡기기’: true 면 되도록 짝이, false 면 되도록 내가 한다. 정한 적이 없으면 그날 형편을 따른다.
 function passOf(s, item, lent = null) {
   // 처음 두 달은 직접 고르며 이 집을 익힌다. 내가 보겠다고 한 일도 내 몫이다.
   if (!item || item.mine || s.turn < START + 2) return null
+  if (item.kind === 'placement') return letterOf(s)
   if (item.kind !== 'story') return typeof passScreens === 'undefined' ? null : passScreens[item.kind]?.(s, item) || null
   if (item.affair || item.crisis) return null
   const e = storyOf(item.id),
@@ -1092,6 +1292,64 @@ function ruleLine(s) {
   const row = ruleRow(now.id, now.pick)
   return say(row, once(now.id + now.pick) && row?.line, row?.face || 'home')
 }
+// ── 이야기에서 고른 입시 ──
+// 보기의 high 는 highs.js 의 낱말이거나, 그 낱말을 돌려주는 함수다. 바뀐 것을 화면에 적을 말(said)과 함께 돌려준다.
+function playHigh(s, high) {
+  const was = structuredClone(s.high || {}),
+    hired = hiredNow(s),
+    words = typeof high === 'function' ? high(s) : high
+  if (typeof words === 'string') highDo(s, words)
+  const { aim, prep, sent } = s.high,
+    said = []
+  for (const key of Object.keys(sent)) {
+    if (was.sent?.[key]) continue
+    const [turn, week] = key === 'gift' ? [77, 2] : highDays[key]
+    said.push(`${highName(s, key)}에 원서를 냈어요. 발표는 ${month({ turn })}월 ${weekNames[week]}에 나요`)
+  }
+  // 원서를 바로 내는 달에는 시간표를 바꿀 틈이 없다.
+  if (aim && aim !== 'local' && aim !== was.aim && highDue(s, aim) - s.turn > 1) said.push(`추천 시간표가 ${highName(s, aim)}에 맞춰 바뀌어요`)
+  if (aim === was.aim && prep > (was.prep || 0)) said.push('준비를 해 둔 만큼 붙을 가능성이 올랐어요')
+  if (!hired && hiredNow(s)) said.push('2학기부터 회사로 현장 실습을 나가요')
+  return { from: was.aim || null, aim, hired: hiredNow(s), said }
+}
+// 줄 가운데에 한 가지를 끼운다. 그 주의 다른 일 다음에 온다.
+function slipIn(s, item, task) {
+  const at = s.queue.findIndex((q) => q !== item && (q.week ?? 0) > task.week)
+  s.queue.splice(at < 0 ? s.queue.length : at, 0, task)
+}
+// 원서를 냈거나 접었거나 회사에 뽑혔으면 이달에 벌써 잡아 둔 일도 거기에 맞춘다.
+function mendQueue(s, item) {
+  const days = envelopes(s)
+  s.queue = s.queue.filter(
+    (q) =>
+      q === item ||
+      !(
+        (q.kind === 'highday' && !days.some((d) => d.key === q.key)) ||
+        (q.kind === 'school' && highTaken(s)) ||
+        (hiredNow(s) && collegeDays.includes(q.kind))
+      ),
+  )
+  for (const d of days)
+    if (!s.queue.some((q) => q.kind === 'highday' && q.key === d.key)) slipIn(s, item, { ...d, week: Math.max(d.week, s.week) })
+}
+// 화면 없이 발표 봉투를 연다. 자동으로 지나갈 때와 시험이 쓰고, 움직이는 값은 봉투 화면(admissions.js 의 highdayView)과 같다.
+// 글도 화면의 것(highMail)을 그대로 앨범에 남긴다. 부모가 정한 학교는 붙어도 덜 기쁘고, 떨어지면 부모한테 서운하다.
+function openHigh(s, key) {
+  const row = s.high?.sent?.[key]
+  if (!row || row.open != null) return null
+  const own = aimBy(s) !== 'parent',
+    { in: won, school } = resultHigh(s, key),
+    side = won ? 'won' : 'lost',
+    mail = typeof highMail === 'undefined' ? null : highMail
+  row.open = s.turn
+  const words = mail?.[key] ? [own ? mail[key][side][0] : mail.mine[side], mail[key][side][1]].join(' ') : '{아이}이/가 {학교}에 ' + (won ? '붙었다.' : '떨어졌다.'),
+    text = tell(s, words, { 학교: school, 달돈: s.high.fee ?? highs[highKindOf(key)].fee })
+  const moved = applyEffects(s, won ? (own ? '의욕+6 스트레스-4' : '의욕+3 스트레스-4') : own ? '의욕-5 스트레스+4' : '의욕-3 스트레스+4 신뢰-1')
+  // 떨어지면 냉장고 쪽지도 뗀다. 다음 원서를 바로 쓸 수 있는 학교는 이어지는 이야기가 정한다.
+  if (!won && !['work', 'sci', 'gift'].includes(key)) setAim(s, null)
+  note(s, school + (won ? ' 합격' : ' 불합격'), text, key === 'lang' ? 'door' : 'living', true)
+  return { in: won, school, text, moved }
+}
 // 고른 대로 한 번에 처리하고, 화면이 보여 줄 결과를 돌려준다.
 // by 는 저절로 지나간 일을 한 사람(partner, child, me)이다. 내가 고른 일이면 비어 있다.
 function choose(s, item, i, by = '') {
@@ -1127,13 +1385,15 @@ function choose(s, item, i, by = '') {
   // 내가 어떤 부모인지는 내가 고른 일로만 센다.
   if (!by) s.style[p.mark] = (s.style[p.mark] || 0) + 1
   putFlags(s, r.flag)
+  const high = (r.high ?? p.high) ? playHigh(s, r.high ?? p.high) : null
   // 짝이 집을 나가면 이달에 잡아 둔 이야기 가운데 셋이 집에 있어야 하는 것은 뺀다.
   if (/(^|\s)separate/.test(r.flag || ''))
     s.queue = s.queue.filter((q) => {
       const x = q !== item && q.kind === 'story' && !q.crisis && !q.affair && storyOf(q.id)
       return !x || fits(s, x)
     })
-  if (p.transfer) leaveJasa(s)
+  if (p.transfer) leaveHigh(s)
+  if (high) mendQueue(s, item)
   // 집주인에게 더 맡긴 보증금은 이사할 때 돌아온다.
   if (r.deposit) s.보증금 += r.deposit
   if (r.rent) s.flags.rentCut = r.rent
@@ -1144,6 +1404,7 @@ function choose(s, item, i, by = '') {
   const rule = slipped ? null : addRule(s, e.id, i)
   if (r.goal) s.goal = { id: goalOf(s), turn: s.turn, ...(r.goal === 'near' ? { near: nearGoal(s) } : {}) }
   const board = p.board ? changeBoard(s, boardOps(p)).map((t) => tell(s, t)) : []
+  if (high) board.push(...high.said)
   const say = told ? '' : tell(s, p.say),
     then = tell(s, told ? told.did : r.then)
   noteStuff(s, stuffIn(view.title + ' ' + view.text + ' ' + then))
@@ -1165,15 +1426,25 @@ function choose(s, item, i, by = '') {
     if ((!s.seen[id] || storyOf(id)?.crisis) && !waiting) {
       later = +months > 0
       if (later) s.due.push({ turn: s.turn + Number(months), id, from })
+      // 이어지는 이야기에 주가 적혀 있으면 이달 그 주에 온다(면접 전날 밤). 없으면 바로 이어진다.
+      else if (storyOf(id)?.week > s.week) slipIn(s, item, { kind: 'story', id, week: storyOf(id).week, from })
       else s.queue.splice(1, 0, { kind: 'story', id, week: s.week, from })
     }
   }
-  if (quietWeeks[e.id]) s.hush = Math.max(s.hush || 0, quietWeeks[e.id])
+  const quiet = quietWeeks[e.as || e.id]
+  if (quiet) s.hush = Math.max(s.hush || 0, quiet)
   s.seen[e.id] = s.turn
   s.count[e.id] = times + 1
   s.topics.push(e.topic)
   for (const k of motifsOf(e)) (s.motif ||= {})[k] = s.turn
   s.topics = s.topics.slice(-8)
+  // 다음 이야기를 고를 때 닮은 것을 미루려고 적어 둔다. 예전 저장에는 없다.
+  s.recent = [...(s.recent || []), e.id].slice(-alikeBy.length)
+  // 다른 모습으로 온 고비(as)는 본디 고비를 겪은 것으로도 친다. 간격과 횟수, 갈림길이 그 수를 본다.
+  if (e.as) {
+    s.seen[e.as] = s.turn
+    s.count[e.as] = (s.count[e.as] || 0) + 1
+  }
   if (e.crisis) {
     // 반가운 일이 나쁜 고비의 차례를 뒤로 미루지 않게 따로 적는다.
     s.flags[(e.level || 1) < 2 ? 'lastWarm' : 'lastCrisis'] = s.turn
@@ -1204,6 +1475,7 @@ function choose(s, item, i, by = '') {
     slipped,
     board,
     rule,
+    high,
     later,
     affair,
     clue,
@@ -1219,13 +1491,29 @@ function choose(s, item, i, by = '') {
     tag: tell(s, r.tag || (slipped && r.place ? '' : p.tag) || (r.place || p.place ? '' : e.tag) || ''),
   }
 }
+// 같은 까닭으로 벌어지는 고비도 집마다, 올 때마다 다른 일로 온다. 고비에 as 를 적으면 그 고비의 다른 모습이다.
+// 언제 몇 번 오는지는 본디 고비가 정하고 여기서는 어느 모습으로 올지만 고른다. 안 겪은 모습부터 온다.
+function crisisFace(s, e) {
+  const faces = crises.filter((x) => x.as === e.id),
+    all = [e, ...faces.filter((x) => (!x.if || x.if(s)) && !(on(s, 'separate') && tellsOfBoth(x)) && !highMisses(s, x))]
+  if (all.length < 2) return e
+  // 본디 모습으로 겪은 횟수는 다른 모습으로 겪은 횟수를 빼면 나온다. 예전 저장도 이 셈이 맞는다.
+  const lived = (x) => (s.count[x.id] || 0) - (x === e ? sum(faces.map((f) => s.count[f.id] || 0)) : 0),
+    least = Math.min(...all.map(lived)),
+    left = all.filter((x) => lived(x) === least)
+  if (left.includes(e) && e.own?.(s)) return e
+  // 앞에 키운 아이와 겪은 모습은 뒤로 미룬다.
+  const unmet = left.filter((x) => !s.flags.met?.includes(x.id)),
+    list = unmet.length ? unmet : left
+  return list[Math.floor(roll(s, 'face/' + e.id, 0) * list.length)]
+}
 // 큰 고비. 한 달에 하나, 나쁜 일이 연달아 덮치지는 않게 한다. 반가운 일(level 1)은 띄엄띄엄 와야 반갑다.
 function findCrisis(s) {
   if (typeof crises === 'undefined') return null
   // 첫 두 달은 이 집을 알아 가는 때다. 겪지도 않은 일을 겪은 사람 취급하지 않는다.
   if (s.turn < START + 2 || awayNow(s)) return null
   // 수능을 앞둔 몇 주에는 다른 고비가 끼어들지 않는다.
-  if (year(s) >= 9 && !s.sat && (monthInSchool(s) === 8 || (monthInSchool(s) === 7 && s.week > 1)))
+  if (year(s) >= 9 && !s.sat && !hiredNow(s) && (monthInSchool(s) === 8 || (monthInSchool(s) === 7 && s.week > 1)))
     return null
   if (s.queue.some((q) => q.crisis || (q.week === s.week && storyOf(q.id)?.big))) return null
   // 멈출 일이 벌써 있는 주에는 아주 급한 고비만 온다. 나머지는 다음 주를 기다린다. 앞 주를 보내고 이번 주를 여는 자리에서 부른다.
@@ -1236,7 +1524,7 @@ function findCrisis(s) {
     fought = s.seen['h-fight'],
     due = cold < 12 ? '' : fought == null || s.turn - fought >= 24 ? 'h-fight' : cold >= 34 && s.turn - fought >= 5 ? 'h-separate' : ''
   const forced = due && !busyWeek && rest >= 1 && (s.count[due] || 0) < 2 && storyOf(due)
-  if (forced && forced.crisis(s) && !(due === 'h-separate' && s.affair?.id === 'debt')) return forced
+  if (forced && forced.crisis(s) && !(due === 'h-separate' && s.affair?.id === 'debt')) return crisisFace(s, forced)
   // 돈 고비가 석 달마다, 몸져눕는 일이 달마다 오면 다 같은 얼굴로 보인다.
   const lately = (e) => s.turn - (s.crisisTopics?.[e.topic] ?? -9) < 6
   const ready = crises.filter((e) => {
@@ -1259,7 +1547,7 @@ function findCrisis(s) {
     // 무거운 일이 막 지나갔는데 반가운 일이 끼어들면 앞의 일이 없던 일이 된다.
     if (((e.level || 1) < 2 || warmOnes.has(e.id)) && (s.hush > 0 || affairHeavy(s))) return false
     if ((e.level || 1) < 3 && affairHushes(s, e)) return false
-    if (affairSkips(s, e)) return false
+    if (affairSkips(s, e) || twinMet(s, e) || highMisses(s, e) || jobMisses(s, e)) return false
     // 고3 10월은 원서 뒤 할 일과 기도만으로도 바쁘다. 급하지 않은 고비는 미룬다.
     if (year(s) === 9 && monthInSchool(s) === 7 && (e.level || 1) < 2) return false
     return !!e.crisis(s)
@@ -1270,8 +1558,11 @@ function findCrisis(s) {
     fresh = same.filter((e) => s.seen[e.id] == null),
     // 앞에 키운 아이와 겪지 않은 고비가 있으면 그것부터 온다.
     unmet = fresh.filter((e) => !s.flags.met?.includes(e.id)),
-    pool = [unmet, fresh, same].find((list) => list.length)
-  return pool[Math.floor(roll(s, 'crisis/' + s.week) * pool.length)]
+    pool = [unmet, fresh, same].find((list) => list.length),
+    // 올 만한 고비가 여럿이면 앞의 이야기들과 덜 닮은 것이 잘 뽑힌다.
+    odds = pool.map((e) => 0.12 ** alike(s, e))
+  let at = roll(s, 'crisis/' + s.week) * sum(odds)
+  return crisisFace(s, pool.find((e, i) => (at -= odds[i]) <= 0) || pool.at(-1))
 }
 // 흐르는 화면에 부모가 한 달에 한 번 끼어드는 일
 function nudgeList(s) {
@@ -1649,11 +1940,15 @@ function autoItem(s, item, policy = plainPolicy) {
       applyEffects(s, '신뢰+3 부부+1')
       break
     }
+    case 'highday':
+      openHigh(s, item.key)
+      break
     case 'school':
       s.flags.preferences = schoolOptions(s).map((v) => v.slice(0, 2))
       break
     case 'placement':
-      assignSchool(s, s.flags.preferences || schoolOptions(s).map((v) => v.slice(0, 2)))
+      // 적어 낸 뒤에 이사했거나 칸이 달라졌으면 지금 동네에서 다시 적는다.
+      if (!assignSchool(s, s.flags.preferences || [])) assignSchool(s, schoolOptions(s).map((v) => v.slice(0, 2)))
       break
     case 'course':
       courseChoice(s, (policy.course?.(s) ?? mainTrack(s)) + s.subjects.length * 4)

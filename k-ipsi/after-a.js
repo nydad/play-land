@@ -33,16 +33,16 @@ Object.assign(afterBook, {
   'a-chart': [
     { t: '냉장고에 붙인 대학 배치표를 보던 {아이}이/가 맨 위 칸에 간 사람은 초5 때 뭘 했냐고 물었다. {짝}도 나도 몰라서 셋이 밤늦게까지 영상을 찾아봤다.', place: 'kitchenNight', who: 'family', face: 'focus', run: 'phone', light: 'night' },
     { t: '{짝}이/가 출장 간 날 아침에도 냉장고 배치표에서 목표로 찍어 둔 하트 자석이 더 좋은 대학 칸에 가 있다. {짝} 짓인 줄 알았는데 {아이}이/가 올려놓은 거였다.', place: 'fridge', who: 'me', face: 'shy', run: 'rest', emote: '!', if: (s) => !on(s, 'jobless') },
-    { t: '{이웃} 엄마가 냉장고에 붙인 대학 배치표를 보더니 목표를 왜 이렇게 낮게 잡았냐고 했다. 기분이 상했는데, 가고 나니 나도 배치표를 한 번 더 보게 된다.', place: 'fridge', who: 'moms', run: 'talk', emote: '땀' },
+    { t: '“어머, 목표를 왜 이렇게 낮게 잡았어요?” {이웃} 엄마가 우리 냉장고 배치표를 보고 한 말이다. 다음에는 그 집 냉장고를 구경하러 가려고 한다.', place: 'fridge', who: 'moms', run: 'talk', emote: '땀' },
   ],
   'a-hand': [
-    { t: '알림장은 이제 {짝}이/가 본다. 아침에 김밥을 싸길래 누구 생일이냐고 했더니 소풍 가는 날이었다. 며칠 전부터 둘이 준비했다는데 나만 몰랐다.', place: 'kitchen', who: 'family', face: 'uneasy', run: 'walk', emote: '?', fx: '신뢰-1' },
-    { t: '알림장을 나만 보니까 {짝}은/는 {아이}이/가 몇 반인지도 모른다. 학교 앞에서 전화를 걸어 묻길래 3반이라고 했더니 여태 4반인 줄 알았단다.', place: 'gate', who: 'partnerOnly', run: 'phone', emote: '?' },
+    { t: '알림장은 이제 {짝}이/가 본다. 오늘이 소풍날인 걸 나만 몰랐다. 둘은 며칠 전부터 김밥 재료를 사다 놓고 준비를 다 해 놨다.', place: 'kitchen', who: 'family', face: 'uneasy', run: 'walk', emote: '?', fx: '신뢰-1' },
+    { t: '학교 앞에서 {짝}이/가 전화를 했다. “{아이} 4반 맞지?” 3반이다. 알림장을 늘 나 혼자 봐서 {짝}은/는 여태 반도 모르고 있었다.', place: 'gate', who: 'partnerOnly', run: 'phone', emote: '?' },
   ],
   'f-cards': [
     { t: '{아이}이/가 학교에서 장래 희망으로 만든 의사 명함을 회사 책상에 뒀더니 거래처 사람이 공부를 잘하냐고 물었다. 수업 때 만든 거라고 하고 얼른 말을 돌렸다.', place: 'meeting', who: 'boss', run: 'rest', emote: '땀' },
     { t: '저녁 먹으라고 불러도 {아이}이/가 만화를 그리느라 안 나온다. 저렇게 열심히 하는 건 처음 봐서 밥을 방에 넣어 줬다.', place: 'room', who: 'me', face: 'focus', run: 'write', light: 'night' },
-    { t: '학교에서 만든 {아이} 미래 명함은 직업 칸이 비어 있다. {아이}이/가 거기에 ‘수영 선수’라고 썼다가 지웠다. 그럼 뭐가 되고 싶냐고 물으니 “몰라” 한다.', place: 'desk', who: 'child', face: 'focus', run: 'write' },
+    { t: '학교에서 만든 {아이} 미래 명함은 직업 칸이 비어 있다. 불빛에 비춰 보니 ‘수영 선수’라고 썼다가 지운 자국이 있다.', place: 'desk', who: 'child', face: 'focus', run: 'write' },
   ],
   'a-game-pay': [
     {
@@ -199,7 +199,7 @@ Object.assign(afterBook, {
     { t: '거실 책장에 꽂아 둔 고등학교 수학책을 할머니가 사진으로 찍어 가셨다. 밤에 큰아버지가 그걸 벌써 다 뗐냐고 전화하셔서 진땀을 뺐다.', place: 'living', who: 'me', face: 'startled', run: 'phone', emote: '땀', light: 'night' },
   ],
   'a-graduation': [
-    { t: '졸업식 날 산 우산이 벌써 없다. 비를 맞고 들어온 {아이}이/가 새로 만난 애한테 빌려줬다고 한다. 이름도 모른다는데 돌려받을 수 있을지 모르겠다.', place: 'door', who: 'me', face: 'home', run: 'walk', light: 'rain', fx: '친구+2', w: 4 },
+    { t: '졸업식 날 산 우산을 새로 만난 애한테 빌려주고 {아이}이/가 비를 맞고 들어왔다. 이름은 못 물어봤고 2반이라는 것만 안다.', place: 'door', who: 'me', face: 'home', run: 'walk', light: 'rain', fx: '친구+2', w: 4 },
     {
       // 절교한 채로 졸업한 집에서는 그날 {친구}이/가 고기를 먹으러 오지 않았다.
       t: (s) =>
@@ -209,7 +209,7 @@ Object.assign(afterBook, {
       place: 'street', who: 'grandma', face: 'giggle', run: 'talk', w: 3,
       slip: { t: '졸업식 고깃값 절반을 할머니가 내신 걸 {짝}이/가 뒤늦게 알고 밤에 그만큼 보내 드렸다. 아침에 보니 돈이 그대로 돌아와 있었다.', place: 'kitchenNight', who: 'couple', run: 'phone', emote: '돈', light: 'night' },
     },
-    { t: '졸업식 날 자기들끼리 놀게 해 준 게 좋았는지 {아이}이/가 나한테 부쩍 말을 많이 한다. 이번 주말에도 나간다길래 만 원을 주면서 저녁 전에는 오라고 했다.', place: 'living', who: 'me', face: 'shy', run: 'rest', emote: '♥', fx: '신뢰+2' },
+    { t: '졸업식 날 친구들끼리 놀게 해 준 뒤로 {아이}이/가 나한테 말을 많이 한다. 그날 어디를 돌아다녔는지 얘기하느라 이도 안 닦고 서 있다.', place: 'living', who: 'me', face: 'shy', run: 'rest', emote: '♥', fx: '신뢰+2' },
   ],
   // ── 중학교 ──
   'a-bus': [
@@ -218,7 +218,7 @@ Object.assign(afterBook, {
       place: 'snack', who: 'me', face: 'startled', run: 'rest', emote: '땀', w: 3,
       slip: { t: '버스 타는 연습을 하는 {아이}을/를 차로 몰래 따라가다 들켰다. 그 뒤로 {아이}은/는 내가 차 열쇠만 집어도 어디 가냐고 묻는다. 장 보러 간다고 해도 또 묻는다.', place: 'door', who: 'me', face: 'sulky', run: 'rest', w: 3 },
     },
-    { t: '중학교 가는 버스가 안 와서 {아이}이/가 {친구}이랑/랑 네 정거장을 걸어갔다고 한다. 전에 둘이 와 본 길이라 제시간에 잘 갔다니, 그때 보내 보길 잘했다.', place: 'street', who: 'friend', face: 'school', run: 'walk', w: 3 },
+    { t: '버스가 안 온 날, {아이}과/와 {친구}이/가 전에 둘이서 다녀와 본 길로 중학교까지 네 정거장을 걸어서 제시간에 들어갔다.', place: 'street', who: 'friend', face: 'school', run: 'walk', w: 3 },
   ],
   'f-junior': [
     { t: '일찍 들어갔더니 상에 내 수저가 없었다. 후배 일을 해 주느라 저녁 약속을 어긴 날부터 안 놓았다고 한다. 할 말이 없어서 내가 꺼내 놓고 앉았다.', place: 'dinner', who: 'me', face: 'quiet', run: 'rest', emote: '...', fx: '신뢰-1' },
@@ -231,7 +231,7 @@ Object.assign(afterBook, {
     { t: '{아이}이/가 {그애}이랑/랑 우리 연애하던 공원에 갔다가 사진을 찍어 왔다. 우리가 커피를 뽑아 마시던 자판기는 없어졌단다. {짝}이/가 주말에 한번 가 보자고 했다.', place: 'living', who: 'partner', face: 'home', run: 'phone', fx: '짝신뢰+1' },
   ],
   'f-gloves': [
-    { t: '{아이} 장갑이 짝짝이라 물어보니 {그애}이랑/랑 한 짝씩 바꿔 꼈단다. 그 얘기를 들은 {짝}이/가 저녁에 우리도 산책을 가자고 했다.', place: 'door', who: 'family', face: 'shy', run: 'rest' },
+    { t: '{아이} 장갑이 짝짝이다. {그애}이랑/랑 한 짝씩 바꿔 꼈단다. 옆에서 듣던 {짝}이/가 자기 장갑 한 짝을 나한테 내밀었다.', place: 'door', who: 'family', face: 'shy', run: 'rest' },
     { t: '{아이}이/가 버스 타는 정류장을 바꿔서 한 정거장을 더 걸어 다닌다. {그애}이랑/랑 있을 때 내가 이름을 크게 부른 게 그렇게 창피했나 보다.', place: 'busStop', who: 'child', face: 'sulky', run: 'walk', fx: '신뢰-1' },
     { t: '{짝}이/가 정류장에서 {아이}이랑/랑 {그애}을/를 몰래 찍은 사진을 안 지웠다. 장갑을 한 짝씩 나눠 끼고 있다. {아이}한테는 비밀로 하기로 했다.', place: 'living', who: 'couple', face: 'startled', run: 'phone', emote: '!' },
   ],
@@ -334,7 +334,7 @@ Object.assign(afterBook, {
     { t: '{아이}이/가 키를 재 달라며 벽에 기대섰다. 졸업 사진에서 배추로 분장한 애들이 다 자기보다 커서 신경이 쓰이는 모양이다. 재 보니 그래도 작년보다 컸다.', place: 'room', who: 'me', face: 'home', run: 'rest' },
   ],
   'd-fine-jar': [
-    { t: '일요일 저녁은 셋이 같이 먹고 빠지면 벌금 만 원인데, 박 부장이 또 불러서 내고 나갔다. 돌아오니 둘이 먼저 먹고 내 몫을 덮어 놨다. 미안했다.', place: 'kitchenNight', who: 'couple', face: 'quiet', run: 'walk', light: 'night' },
+    { t: '셋이 먹기로 한 일요일 저녁에 박 부장이 또 불러냈다. 돌아오니 덮어 놓은 내 밥 옆에 벌금 통이 놓여 있어서 만 원부터 넣었다.', place: 'kitchenNight', who: 'couple', face: 'quiet', run: 'walk', light: 'night' },
     { t: '일요일 저녁을 같이 못 먹으면 내는 벌금 만 원을 {아이}이/가 처음 냈다. 독서실에 가느라 빠졌다. {짝}이랑/랑 둘이 먹으니 집이 휑했다.', place: 'dinner', who: 'family', face: 'home', run: 'walk', emote: '돈' },
     { t: '일요일 저녁을 같이 못 먹으면 내는 벌금을 5만 원으로 올리자 {짝}이/가 약속도 안 잡고 여섯 시면 뛰어 들어온다. 덕분에 요즘은 셋이 같이 저녁을 먹는다.', place: 'door', who: 'partner', face: 'startled', run: 'walk', emote: '땀' },
   ],
@@ -344,7 +344,7 @@ Object.assign(afterBook, {
     { t: '{아이}이/가 모의시험을 보고 왔다. 시험 날마다 배가 아프다더니 이번에는 화장실에 한 번도 안 갔다고 한다. 점수는 저번이랑 똑같지만 덜 떨었다니 됐다.', place: 'door', who: 'me', face: 'home', run: 'walk' },
   ],
   'e-ricecake': [
-    { t: '큰집을 흉본 게 마음에 걸렸는지 {짝}이/가 내 이름으로 귤 한 상자를 부쳤다. 상의도 없이 보내서 좀 섭섭했지만, 큰집에서 고맙다고 전화가 와서 넘어갔다.', place: 'kitchen', who: 'couple', face: 'uneasy', run: 'phone', emote: '땀', fx: '부부-1' },
+    { t: '큰집에서 귤 잘 받았다고 전화가 왔는데 나는 보낸 적이 없다. 큰집 흉을 본 게 마음에 걸린 {짝}이/가 말도 없이 내 이름으로 부친 거였다.', place: 'kitchen', who: 'couple', face: 'uneasy', run: 'phone', emote: '땀', fx: '부부-1' },
     {
       t: '수능 떡을 돌린 집마다 만나면 시험은 잘 봤냐고 묻는다. 오늘은 재활용을 버리다가 세 집을 만났다. 걱정해 주는 건 알지만 당분간 밤늦게 버려야겠다.',
       place: 'street', who: 'moms', face: 'uneasy', run: 'talk', emote: '땀',
@@ -374,7 +374,7 @@ Object.assign(afterBook, {
   // ── 이사 ──
   'z-child-go': [
     { t: '대치동 부동산에서 {짝}한테 날마다 문자가 온다. 보내 주는 집마다 지금 집보다 좁은데 값은 더 비싸다. {아이}은/는 좋아하는 가수 회사가 가깝다고 벌써 들떠 있다.', place: 'living', who: 'partner', face: 'uneasy', run: 'phone', emote: '돈' },
-    { t: '좋아하는 가수 회사가 가까워서 대치동에 가자던 {아이}이/가 그 회사 앞에 가서 경비 아저씨만 보고 왔다. 그 뒤로 이사 얘기는 쏙 들어가서 나는 한시름 놨다.', place: 'door', who: 'me', face: 'home', run: 'walk' },
+    { t: '좋아하는 가수 회사가 가까워서 대치동에 가자던 {아이}이/가 그 회사 앞에 가서 경비 아저씨만 보고 왔다. 그 뒤로 이사 가자는 소리가 쏙 들어갔다.', place: 'door', who: 'me', face: 'home', run: 'walk' },
     { t: '대치동이 아니라서 공부가 안 된다던 {아이}이/가 책상을 창가로 옮겼길래 스탠드도 새로 달아 줬다. 이제 됐냐고 했더니 이번에는 의자가 삐걱거린다고 한다.', place: 'desk', who: 'me', face: 'sulky', run: 'rest' },
   ],
   // ── 고비 ──

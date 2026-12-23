@@ -276,11 +276,14 @@ const givenNames = [
 function mendSave(z) {
   const fresh = makeFamily({ ...z.family, name: z.name, area: z.area }, z.seed),
     before21 = z.affairs === undefined,
-    before31 = z.clues === undefined
+    before31 = z.clues === undefined,
+    beforeHighs = z.high === undefined
   for (const k of Object.keys(fresh)) if (z[k] === undefined) z[k] = fresh[k]
   if (before21 && typeof adoptAffairs === 'function') adoptAffairs(z)
   // 3.1에서 아이마다 갈리는 방식을 다시 정했다. 전에 알아낸 것은 지금 기준으로 고쳐 적는다.
   if (before31 && typeof likes === 'function') for (const k of Object.keys(z.known)) if (!k.includes(':')) z.known[k] = likes(z, k)
+  // 고등학교 칸이 없던 저장이면 벌써 쓴 자사고 원서를 옮겨 적는다.
+  if (beforeHighs && typeof mendHigh === 'function') mendHigh(z)
   return z
 }
 function makeFamily(options, seed) {
@@ -391,6 +394,8 @@ function makeFamily(options, seed) {
     clues: {},
     cluesTold: [],
     natures: {},
+    // 고등학교 입시: 아이 마음, 냉장고에 붙은 목표, 낸 원서, 다달이 나가는 돈(highs.js)
+    high: { want: null, hope: null, aim: null, from: null, prep: 0, log: [], sent: {}, fee: null, low: false, left: null },
     feed: {},
     album: [],
     log: [],

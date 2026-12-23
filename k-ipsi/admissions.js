@@ -256,6 +256,11 @@ const admitKit = (() => {
         : tag(false, '기숙사에 붙어도 ' + won(a.either.dorm - have) + ' 모자라요')
   }
   const roomDeposit = 1000
+  // 영재학교와 과학고를 나와 바로 의대나 약대로 가면 학교에서 받은 교육비를 돌려준다(highs.js 의 highOwes).
+  const owesLine = (c) => {
+    const n = highOwes(s, c)
+    return n ? (/약학/.test(c.major) ? '약대' : '의대') + '에 가면 ' + s.school + '에서 받은 교육비 ' + won(n) + '을 돌려줘야 해요.' : ''
+  }
   // 2월 가족회의. 모은 돈에서 드는 돈을 빼면 얼마가 남는지 왼쪽에서 오른쪽으로 읽는다.
   const moneyFlow = (c) => {
     const p = purse(),
@@ -306,6 +311,7 @@ const admitKit = (() => {
       '</div><p class="ad-how">' +
       how +
       (a.deposit ? ' 방 보증금은 방에서 나올 때 돌려받아요.' : '') +
+      (owesLine(c) ? ' ' + owesLine(c) + (a.owes ? ' 첫 학기에 드는 돈에 넣어서 셈했어요.' : ' 이 돈은 따로 내요.') : '') +
       (s.debt > 0 ? ' 다달이 갚는 대출 ' + won(s.debt) + '은 따로 남아 있어요.' : '') +
       '</p>'
     )
@@ -543,6 +549,8 @@ const admitKit = (() => {
           : '가군, 나군, 다군에 한 장씩만 낼 수 있어요.'
     const why = canApply(s, c.id, entries)
     if (!why) return ''
+    // 나온 고등학교 때문에 못 쓰는 원서는 추천이나 남은 장수보다 그 까닭이 먼저다.
+    if (highBars(s, c)) return highBars(s, c) + '.'
     if (entries.length >= 6) return '원서 여섯 장을 다 썼어요.'
     if (c.recommended && year(s) >= 10) return '올해 졸업하는 학생만 쓸 수 있어요.'
     if (c.recommended && !s.recommendations.includes(c.school))
@@ -607,6 +615,7 @@ const admitKit = (() => {
           ? p.room != null && p.room < 1 ? '<u class="no">최저 빠듯해요</u>' : '<u>수능 최저</u>'
           : '') +
         (p.quiet ? '<u class="no">작년에 지원자가 적었어요</u>' : '') +
+        (highOwes(s, c) ? '<u class="no">가면 돌려줄 돈 ' + won(highOwes(s, c)) + '</u>' : '') +
         '</span><span class="ad-by ' +
         why[1] +
         '">' +
@@ -665,6 +674,7 @@ const admitKit = (() => {
         ? ''
         : '<span class="ad-why ' + (p.floor && p.room >= 1 ? 'ok' : 'no') + '">' + floorShort(c) + (p.floor && p.room < 1 ? ' 한 등급만 떨어져도 못 맞춰요.' : '') + '</span>') +
       (p.quiet ? '<span class="ad-why no">작년에 지원자가 적었던 곳이에요. 올해는 몰릴 수 있어요.</span>' : '') +
+      (owesLine(c) ? '<span class="ad-why no">' + owesLine(c) + '</span>' : '') +
       extra
     )
   }
@@ -678,8 +688,9 @@ const admitKit = (() => {
           ', 방을 얻으면 ' +
           won(a.either.room) +
           ' 들어요.' +
-          (short ? '' : ' 방 보증금 ' + won(roomDeposit) + '은 따로예요.')
-      : '첫 학기에 ' + won(a.total) + ' 들어요.'
+          (short ? '' : ' 방 보증금 ' + won(roomDeposit) + '은 따로예요.') +
+          (owesLine(c) ? ' ' + owesLine(c) : '')
+      : '첫 학기에 ' + won(a.total) + ' 들어요.' + (owesLine(c) ? ' ' + owesLine(c) : '')
   }
   const costMost = (c) => offerCosts(s, c).either?.room ?? offerCosts(s, c).total
   // 면접과 글 시험이 같은 날에 잡힌 두 곳
@@ -787,9 +798,16 @@ function schoolView(item = s.queue[0]) {
     lists = schoolOptions(s),
     city = lists.length > 1,
     local = lists.at(-1)
+  // 원서를 내서 갈 학교가 정해진 집은 적을 것이 없다.
+  if (highTaken(s)) return done()
+  // 외고나 자사고에 원서를 낸 집은 앞쪽 칸을 못 쓴다. 서울은 서울 전체 두 칸, 다른 도시는 1지망, 남해는 읍내 학교가 막힌다.
+  const shut = !shutFirst(s) ? '' : cityZone(s.area) ? 'seoul' : s.area === 5 ? 'far' : 'first',
+    sent = shut ? highName(s, lateOnes.find((k) => s.high.sent[k])) : ''
   // 고르다 말고 이사하면 학교가 통째로 바뀐다. 앞 동네에서 고른 것은 버리고 처음부터 다시 고른다.
-  if (item.area !== s.area || !item.picks)
-    Object.assign(item, { area: s.area, picks: lists.map(() => []), round: 0, more: false, still: false })
+  if (item.area !== s.area || !item.picks || (item.shut || '') !== shut)
+    Object.assign(item, { area: s.area, shut, picks: lists.map(() => []), round: 0, more: false, still: false })
+  // 남해에서 낼 수 있는 곳은 먼 학교 하나뿐이라 고를 것이 없다.
+  if (shut === 'far') item.picks = [local.slice(0, 2)]
   const names = lists[item.round],
     mine = item.picks[item.round],
     lastRound = item.round === lists.length - 1
@@ -806,27 +824,42 @@ function schoolView(item = s.queue[0]) {
     T(
       wide
         ? '“먼저 서울 전체에서 두 곳을 적으세요. 멀어도 돼요. 적은 대로 된다는 보장은 없고요.” 어디가 좋을지 몰라서 둘이 지도부터 펴 놓고 봤다.'
-        : on(s, 'jasa')
-          ? '“자사고 떨어지면 갈 데도 적어 내래. {친구}은/는 {고교} 쓴대.” {아이}은/는 자사고만 생각하고 있어서 여기는 뭘 적을지 모르겠단다.'
+        : shut || on(s, 'jasa')
+          ? '“{원서} 떨어지면 갈 데도 적어 내래.” {아이}은/는 {원서}만 생각하고 있어서 여기는 뭘 적을지 모르겠단다. 떨어질 때 얘기를 벌써 하는 것도 싫은 눈치다.'
           : s.temper.social
             ? '“{친구}은/는 {고교} 쓴대. 나도 거기 쓰면 안 돼?” 친구만 보고 고르는 건 좀 걱정이지만 일단 알겠다고 했다.'
             : '{아이}은/는 버스 안 타는 데가 좋다고 한다. 나는 3년 뒤를 생각하고 고르는데 애는 아침에 더 자는 게 먼저다.',
-      { 고교: buddy },
+      { 고교: buddy, 원서: sent || highs.jasa.name },
     ),
     '<div class="ad-table ad-seats"><p>' +
-      (wide ? '서울 전체에서 적을 두 곳' : '집 근처에서 적을 두 곳') +
-      '</p><div class="ad-envs two">' +
+      (wide
+        ? '서울 전체에서 적을 두 곳'
+        : shut === 'seoul'
+          ? '서울 전체 두 칸은 못 쓰고 집 근처 두 칸만'
+          : shut
+            ? '1지망은 못 쓰고 2지망 한 칸만'
+            : '집 근처에서 적을 두 곳') +
+      '</p><div class="ad-envs ' +
+      (shut === 'seoul' ? 'ad-four' : 'two') +
+      '">' +
+      (shut === 'seoul' ? locked('서울 1지망') + locked('서울 2지망') : '') +
       slot(0) +
       slot(1) +
       '</div></div>',
     K.stay(item),
   )
+  // 못 쓰는 칸
+  function locked(name) {
+    return '<span class="ad-env shut"><em>못 써요</em><i>' + name + '</i></span>'
+  }
   function slot(i) {
+    if (!i && (shut === 'first' || shut === 'far')) return locked('1지망')
+    if (shut === 'far') return '<span class="ad-env full"><b>' + mine[1] + '</b><i>2지망</i></span>'
     return mine[i]
       ? btn(
           '<b>' + mine[i] + '</b><i>' + (i + 1) + '지망</i>',
           () => {
-            mine.splice(i, 1)
+            shut === 'first' ? (mine.length = 0) : mine.splice(i, 1)
             item.still = true
             render()
           },
@@ -848,7 +881,7 @@ function schoolView(item = s.queue[0]) {
     '교복 색이 특이해요. 멀리서도 다 보여요.',
   ]
   const card = (n) => {
-    const at = mine.indexOf(n),
+    const at = shut === 'first' ? (mine[1] === n ? 1 : -1) : mine.indexOf(n),
       min = way(n)
     const lab = towns.some((t) => t[5][1] === n)
     const talk =
@@ -869,30 +902,54 @@ function schoolView(item = s.queue[0]) {
         T(talk || gossip[(names.indexOf(n) + Math.floor(roll(s, '학교 소문', 0) * 10)) % 10]) +
         '</span>',
       () => {
-        if (at >= 0) mine.splice(at, 1)
+        // 1지망이 막힌 집은 2지망 하나만 고른다. 앞 칸에는 안 고른 학교를 적어 둔다(school.js 의 assignSchool).
+        if (shut === 'first') mine.splice(0, 2, ...(at >= 0 ? [] : [local.find((v) => v !== n), n]))
+        else if (at >= 0) mine.splice(at, 1)
         else mine.push(n)
         item.still = true
         K.hear('pick')
         render()
       },
       'ad-card ' + (min === 12 ? 'safe' : min === 28 ? 'even' : 'bold') + (at >= 0 ? ' on' : ''),
-      mine.length === 2 && at < 0,
+      shut !== 'first' && mine.length === 2 && at < 0,
     )
   }
+  // 남해에서 외고나 자사고에 낸 집이 볼 두 학교. 누를 것이 없어서 왜 그런지만 적는다.
+  const farCard = (n) =>
+    '<div class="ad-far' +
+    (n === local[0] ? ' shut' : '') +
+    '"><span class="ad-top"><b>' +
+    n +
+    '</b><em class="' +
+    (n === local[0] ? 'far' : 'even') +
+    '">' +
+    (n === local[0] ? '못 써요' : '2지망') +
+    '</em></span><span class="ad-meta">' +
+    (n === local[0] ? sent + particle(sent, '과/와') + ' 같은 날 원서를 받아서 함께 못 내요.' : '버스로 48분. 자리가 남아서 여기는 따로 원서를 받아요.') +
+    '</span></div>'
   const send = () => {
     if (item.picks.some(([a, b]) => !a || !b || a === b)) return
     s.flags.preferences = item.picks
     s.flags.requestArea = s.area
-    const first = item.picks.at(-1)[0],
+    const first = item.picks.at(-1)[shut === 'first' ? 1 : 0],
       heard = first === wish
+    if (shut === 'far')
+      return K.finish(
+        '학교를 적어 냈다',
+        T('적을 수 있는 데가 {고교} 한 곳뿐이었다. {아이}이/가 버스 시간을 묻길래 같이 찾아봤더니 첫차가 여섯 시 반이었다. {원서}에 붙으면 이 종이는 안 쓴다.', { 고교: mine[1], 원서: sent }),
+        '신뢰+1 스트레스+2',
+        { place: 'counsel', who: 'me', face: 'uneasy', tone: 'listen' },
+        null,
+        true,
+      )
     const fx = heard ? '신뢰+3 열정+2' : '신뢰-2 스트레스+2'
     K.finish(
       '학교를 적어 냈다',
       T(
         heard
-          ? '첫 줄에 {고교}을/를 적었다. “오, 내 말 들었네?” {아이}이/가 좋아했다. 결과는 2월에 나온다.'
-          : '첫 줄에는 {고교}을/를 적었다. “그럴 거면 왜 물어봤어.” {아이}이/가 삐쳐서 말을 안 한다. 결과는 2월에 나온다.',
-        { 고교: first },
+          ? '{줄}에 {고교}을/를 적었다. “오, 내 말 들었네?” {아이}이/가 좋아했다. 결과는 1월 말에 나온다.'
+          : '{줄}에는 {고교}을/를 적었다. “그럴 거면 왜 물어봤어.” {아이}이/가 삐쳐서 말을 안 한다. 결과는 1월 말에 나온다.',
+        { 고교: first, 줄: shut === 'first' ? '2지망' : '첫 줄' },
       ),
       fx,
       {
@@ -910,18 +967,32 @@ function schoolView(item = s.queue[0]) {
   write(
     K.head(
       '중3 겨울, 고등학교 고르기',
-      wide ? '서울 전체에서 두 곳' : city ? '집 근처에서 두 곳' : '우리 동네 두 곳',
+      wide ? '서울 전체에서 두 곳' : city || shut === 'seoul' ? '집 근처에서 두 곳' : shut ? '남은 칸은 하나' : '우리 동네 두 곳',
     ) +
-      K.small(
+      (shut
+        ? noteBox(
+            {
+              seoul: '외고나 자사고에 원서를 낸 집은 서울 전체에서 고르는 두 칸을 못 써요.',
+              first: '외고나 자사고에 원서를 낸 집은 1지망을 못 써요. 2지망 한 곳만 골라요.',
+              far: '외고나 자사고에 원서를 낸 집은 읍내 학교에 원서를 같이 못 내요.',
+            }[shut] +
+              ' ' +
+              sent +
+              '에 붙으면 이 종이는 안 쓰고, 떨어지면 ' +
+              (shut === 'seoul' ? '집 근처 학교로 가요.' : '여기 적은 학교로 가요.'),
+            'alert',
+          )
+        : '') +
+      (shut === 'first' || shut === 'far' ? '' : K.small(
         wide
           ? '두 곳 다 안 되면 집 근처 학교로 가요. 집 근처 두 곳은 이어서 골라요.'
-          : city
+          : city || shut
             ? '이 두 곳도 안 되면 교육청이 가까운 학교로 정해 줘요.'
             : s.area === 5
               ? '가고 싶은 순서대로 눌러요. 학교마다 원서를 내고, 붙은 곳으로 가요.'
               : '가고 싶은 순서대로 눌러요. 둘 중 한 곳으로 정해져요.',
-      ) +
-      stack(some.map(card).join('')) +
+      )) +
+      stack(some.map(shut === 'far' ? farCard : card).join('')) +
       (some.length < sorted.length
         ? btn(
             sorted.length - some.length + '곳 더 보기',
@@ -935,7 +1006,7 @@ function schoolView(item = s.queue[0]) {
       K.foot(
         btn(
           mine.length < 2
-            ? (mine.length ? '2지망' : '1지망') + '을 골라 주세요'
+            ? (mine.length || shut === 'first' ? '2지망' : '1지망') + '을 골라 주세요'
             : lastRound
               ? '이대로 적어 낸다'
               : '이제 집 근처 두 곳을 고른다',
@@ -952,32 +1023,36 @@ function schoolView(item = s.queue[0]) {
 function placementView(item = s.queue[0]) {
   const K = admitKit,
     T = K.T
-  // 자사고에 등록한 집은 이사해도 갈 학교가 정해져 있다.
-  if (!on(s, 'jasago') && (s.flags.requestArea !== s.area || !s.flags.preferences)) {
+  // 원서를 내서 붙은 집은 이사해도 갈 학교가 정해져 있다.
+  if (!highTaken(s) && (s.flags.requestArea !== s.area || !s.flags.preferences)) {
     s.queue.unshift({ kind: 'school' })
     return render()
   }
-  if (!s.school) {
-    if (!assignSchool(s, s.flags.preferences)) {
+  // 붙은 집에는 입학 안내문이, 나머지 집에는 추첨 결과가 온다. 이미 정해진 뒤에 다시 불러도 바뀌지 않는다.
+  if (!s.school || !item.done) {
+    if (!assignSchool(s, s.flags.preferences || [])) {
       s.flags.preferences = null
       return placementView(item)
     }
+    item.done = true
     save()
   }
-  // 자사고는 1월에 붙은 걸 보고 등록까지 했다. 문자를 두근거리며 여는 장면은 추첨을 기다린 집에만 나온다.
-  if (!item.open && !on(s, 'jasago')) {
+  const kind = wentTo(s)
+  if (kind !== 'local') return welcomePage(item, kind)
+  // 문자를 두근거리며 여는 장면은 추첨을 기다린 집에만 나온다.
+  if (!item.open) {
     show(
       { place: 'living', who: 'me', face: 'uneasy', tone: 'listen', alarm: 'chat' },
       T('{이름}'),
       T('“왔다. 문자 왔어.” {아이}이/가 떨려서 못 보겠다며 휴대폰을 나한테 내밀었다.'),
     )
     return write(
-      K.head('2월, 고등학교가 정해지는 날', '문자 한 통') +
+      K.head(month(s) + '월, 고등학교가 정해지는 날', '문자 한 통') +
         K.screenBox(
-          s.area === 5 || on(s, 'jasago') ? '고등학교에서 온 문자' : '교육청에서 온 문자',
+          s.area === 5 ? '고등학교에서 온 문자' : '교육청에서 온 문자',
           '<h2>' +
             T(
-              s.area === 5 || on(s, 'jasago')
+              s.area === 5
                 ? '{이름} 학생, 합격을 축하해요'
                 : '{이름} 학생의 고등학교가 정해졌어요',
             ) +
@@ -990,7 +1065,9 @@ function placementView(item = s.queue[0]) {
               item.open = true
               item.still = true
               K.hear('letter')
-              render()
+              save()
+              // 학교가 정해진 뒤에 render 를 부르면 저절로 지나갈 일로 보고 흐르는 화면으로 넘어간다. 이 화면을 바로 다시 그린다.
+              placementView(item)
             },
             'gold primary wide',
           ),
@@ -999,16 +1076,22 @@ function placementView(item = s.queue[0]) {
   }
   const at = s.flags.preferences.flat().indexOf(s.school),
     city = s.flags.preferences.length > 1,
-    far = s.commute > 28
+    far = s.commute > 28,
+    // 외고나 자사고에 냈다가 떨어진 집
+    shut = shutFirst(s)
   const how =
-    at === 0
+    shut && !cityZone(s.area)
+      ? s.area === 5
+        ? '읍내 학교에는 원서를 같이 못 내서, 자리가 남은 학교로 정해졌어요.'
+        : '1지망을 못 쓰는 원서라서 2지망에 적은 학교로 정해졌어요.'
+      : shut && at >= 0
+        ? '집 근처에서 고른 학교예요.'
+        : at === 0
       ? s.area === 5
         ? '첫째로 원서를 낸 학교에 붙었어요.'
         : '맨 처음 적은 학교예요.'
       : at < 0
-        ? on(s, 'jasago')
-          ? '면접을 보고 붙은 학교예요. 등록금이 다달이 45만 원 나가요.'
-          : '우리가 안 적은 학교예요. 교육청이 가까운 곳으로 정했어요.'
+        ? '우리가 안 적은 학교예요. 교육청이 가까운 곳으로 정했어요.'
         : city && at > 1
           ? '집 근처에서 고른 학교예요.'
           : s.area === 5
@@ -1020,7 +1103,7 @@ function placementView(item = s.queue[0]) {
     T(
       far
         ? '{아이}은/는 48분이면 금방이라고 태평한데, 나는 아침마다 깨워서 보낼 일이 벌써 걱정이다.'
-        : at === 0
+        : at === 0 && !shut
           ? '“됐다! 나 여기 맨 위에 썼잖아.” {아이}이/가 정류장에서 발을 구르면서 좋아했다. 다른 학교가 됐으면 어쩔 뻔했나 싶었다.'
           : '“학교 앞에 빵집이 있대.” {아이}이/가 벌써 학교 근처를 찾아봤다. 싫다고 할까 봐 걱정했는데 한시름 놨다.',
     ),
@@ -1039,6 +1122,169 @@ function placementView(item = s.queue[0]) {
       ) +
       K.small('학교마다 여는 수업이 달라요. 우리 학교에 없는 수업은 다른 학교에 가서 들을 수 있어요.') +
       K.foot(btn('교복 맞추러 간다', () => done(), 'gold primary wide')),
+  )
+}
+// 원서를 내서 붙은 집의 1월. 입학 안내문은 school.js 의 welcomeHigh 가 앨범에 넣은 글을 그대로 보여 준다.
+function welcomePage(item, kind) {
+  const K = admitKit,
+    letter = s.log.find((r) => r.title === s.school + ' 입학 안내')
+  show(
+    { place: highs[kind].dorm ? 'living' : 'desk', who: 'me', face: 'cheer', tone: highs[kind].dorm ? 'listen' : 'smile' },
+    K.T('{이름}'),
+    letter?.body || K.T('{학교}에서 입학 안내문이 왔다. {아이}이/가 3월에 가져갈 것부터 읽었다.'),
+    '',
+    K.stay(item),
+  )
+  write(
+    K.head(month(s) + '월, 입학 안내문', s.school) +
+      '<div class="ad-gate">' +
+      (typeof schoolArt === 'function' ? schoolArt(kind, 96) : '') +
+      '<p>' +
+      {
+        jasa: '다들 잘하는 학교라 중학교 때보다 등급이 낮게 나올 수 있어요. 수업에서 배우는 것은 더 많아요.',
+        lang: '영어 수업이 많고 다들 잘해서 영어 등급이 낮게 나올 수 있어요. 과학은 일반고보다 적게 배워요.',
+        sci: '평일에는 기숙사에 있어서 저녁 학원에 못 다녀요. 다들 잘해서 수학과 과학 등급이 낮게 나올 수 있어요.',
+        gift: '평일에는 기숙사에 있어서 저녁 학원에 못 다녀요. 등급을 안 매기고 과목마다 A, B 같은 학점을 줘요.',
+        art: '전공 수업이 많아서 국어, 영어, 수학은 일반고보다 적게 배워요. 대학 실기 시험에는 도움이 돼요.',
+        work: '기술 수업이 많아서 국어, 영어, 수학은 일반고보다 적게 배워요. 고3이 되면 회사에 원서를 내요.',
+        job: '기술 수업이 많아서 국어, 영어, 수학은 일반고보다 적게 배워요. 취업을 해도 되고 대학에 가도 돼요.',
+      }[s.school === highNames.gift ? 'gift' : s.school === highNames.job ? 'job' : kind] +
+      '</p></div>' +
+      highFacts(kind) +
+      K.foot(btn(highs[kind].dorm ? '이불과 가방을 사러 간다' : '교복 맞추러 간다', () => done(), 'gold primary wide')),
+  )
+}
+// ── 고등학교 발표 ──
+// 담임 선생님이 준 봉투를 아이가 집에 들고 온다. 뜯기 전에는 붙었는지 어디에도 안 적고, 뜯으면 같은 자리에서 종이가 올라온다.
+// 결과는 highs.js 의 resultHigh 가 정한다. won 과 lost 는 [아이가 어떻게 했나, 그래서 무엇이 정해졌나] 두 토막이다.
+// 부모가 정한 학교면 앞 토막을 highMail.mine 으로 바꾼다. 가고 싶어서 간 아이처럼 좋아하면 거짓말이 된다.
+const highMail = {
+  mine: {
+    won: '합격이다. {아이}은/는 종이를 나한테 주면서 잘됐다고만 했다. 내가 가자고 한 학교라 {아이}도 정말 좋은지 얼굴을 한참 봤다.',
+    lost: '불합격이다. {아이}이/가 종이를 읽고 나한테 미안하다고 했다. 가자고 한 건 나인데 네가 왜 미안하냐고 했더니 그제야 울었다.',
+  },
+  gift: {
+    wait: '은하수영재학교 결과가 나왔다. {아이}이/가 담임 선생님이 주신 봉투를 그대로 들고 와서 식탁에 올려놓았다. 시험을 본 뒤로 계속 모르겠다고만 하더니 오늘은 아무 말도 안 한다.',
+    won: ['합격이다. 전국에서 온 애들 사이에서 붙은 거라 나도 종이를 두 번 읽었다.', '{아이}은/는 3월부터 기숙사에 산다는 줄을 짚으면서 방을 몇 명이 같이 쓰는지부터 물었다.'],
+    lost: ['불합격이다. {아이}은/는 어려운 문제가 많았다면서 종이를 접었다.', '과학고 원서는 이달 말까지 받는다고 담임 선생님이 알려 주셨는데, 오늘은 그 얘기를 꺼내지 않고 저녁부터 먹였다.'],
+  },
+  sci: {
+    wait: '새벽별과학고에서 온 봉투다. {아이}이/가 교무실에서 받았는데 친구들 앞에서 뜯기 싫어서 가방에 넣고 왔다고 한다. 오는 길에 몇 번이나 만졌는지 모서리가 다 구겨졌다.',
+    won: ['합격이다. {아이}이/가 종이를 든 채로 거실을 몇 바퀴나 돌았다.', '나도 좋아서 같이 웃었는데, 전교생이 기숙사에 산다는 줄을 읽고 나니 3월부터 평일에는 {아이}이/가 집에 없다는 게 그제야 실감 났다.'],
+    lost: ['불합격이다. {아이}은/는 종이를 나한테 주고 방에 들어가서 불을 껐다.', '내일부터 다른 고등학교 원서를 받는데, 그 얘기는 아침에 하기로 했다.'],
+  },
+  lang: {
+    wait: '물빛외고 결과가 나왔다. 담임 선생님이 봉투를 주시면서 집에 가서 열어 보라고 하셨단다. {아이}은/는 신발도 안 벗고 현관에 서서 나를 불렀다.',
+    won: ['합격이다. {아이}이/가 현관에 주저앉아서 진짜냐고 여러 번 물었다.', '봉투에는 등록금 안내문도 같이 들어 있었다. 한 달에 {달돈}만 원이다. 알고 낸 원서인데도 종이에 찍힌 걸 보니 적은 돈이 아니었다.'],
+    lost: ['불합격이다. {아이}이/가 신발을 벗으면서 괜찮다고 했는데 목소리가 잠겨 있었다.', '다닐 일반고는 1월 말에 문자로 온다. 외고에 원서를 낸 집은 일반고를 고를 칸이 줄어서, 어디가 될지 나도 걱정이다.'],
+  },
+  jasa: {
+    wait: '별마루고 결과가 나왔다. {아이}이/가 봉투를 식탁에 놓고 손부터 씻더니 옷까지 갈아입고 와서 앉았다. 뜯으라고 하니까 조금만 있다가 뜯자고 한다.',
+    won: ['합격이다. {아이}이/가 봉투째 들고 방에 들어갔다가 한참 뒤에 눈이 빨개져서 나왔다. 좋아서 울었단다.', '등록금은 한 달에 {달돈}만 원이다. 전국에서 잘하는 애들이 오는 학교라 첫 시험이 걱정되는데 오늘은 말하지 않았다.'],
+    lost: ['불합격이다. {아이}은/는 한 번 읽고 종이를 반으로 접었다. 뭐가 모자랐냐고 묻는데 나도 몰라서 모르겠다고 했다.', '다닐 일반고는 1월 말에 문자로 온다. 자사고에 원서를 낸 집은 일반고를 고를 칸이 줄어서, 어디가 될지 나도 걱정이다.'],
+  },
+  art: {
+    wait: '실기 시험을 본 {학교}에서 결과가 왔다. {아이}이/가 담임 선생님께 봉투를 받아 왔는데, 집에 오는 동안 뜯을까 말까 하다가 그대로 들고 왔단다. 그러더니 나보고 뜯으라고 한다.',
+    won: ['합격이다. {아이}이/가 종이를 두 번 읽고 소리를 질렀다. 시험을 보고 온 날부터 떨어질 것 같다는 말만 했는데 사실은 많이 기다렸나 보다.', '등록금이 한 달에 {달돈}만 원이라 밤에는 가계부를 폈다.'],
+    lost: ['불합격이다. {아이}은/는 종이를 다시 봉투에 넣고 방으로 들어갔다. 저녁을 먹으라고 세 번을 불러도 대답이 없어서 밥을 방문 앞에 뒀는데, 나중에 보니 그릇이 비어 있었다.', '일반고 원서는 12월에 쓰면 된다.'],
+  },
+  work: {
+    wait: '{아이}이/가 가방에서 봉투를 꺼내 식탁에 올려놓았다. 한결공고 면접 결과인데 아직 안 뜯었단다. 같이 면접을 본 애는 점심시간에 벌써 봤다는데, {아이}은/는 그 애 결과도 안 물어보고 왔다.',
+    won: ['합격이다. {아이}이/가 같이 면접을 본 애한테 전화를 걸더니 둘 다 붙었다고 소리를 질렀다.', '수업료를 안 내는 학교라 교복값만 챙기면 된다. 3월부터 큰 기계를 만진다는데 다칠까 봐 나는 그게 걱정이다.'],
+    lost: ['불합격이다. 면접에서 대답을 못 한 게 하나 있었다고 {아이}이/가 그제야 말했다.', '저녁은 안 먹겠다고 해서 국을 도로 냄비에 부었다. 다른 공고도 있는지 담임 선생님께 여쭤보기로 했다.'],
+  },
+  job: {
+    wait: '너른들공고 결과가 나왔다. {아이}이/가 담임 선생님이 주신 봉투를 들고 와서 자기가 뜯겠다고 한다. 말은 그렇게 하고 10분째 들고만 있다.',
+    won: ['합격이다. {아이}이/가 방에 들어가더니 공구 상자를 꺼내 와서 하나씩 닦기 시작했다.', '취업도 하고 대학도 갈 수 있는 학교라 어느 쪽으로 갈지는 다니면서 정하면 된다. 수업료는 안 낸다.'],
+    lost: ['불합격이다. {아이}은/는 일반고에 가면 된다고 하고는 손을 씻으러 갔다. 물소리가 오래 나서 화장실 앞에 서 있다가 그냥 돌아왔다.', '일반고 지망은 다음 달에 적어 내면 된다.'],
+  },
+}
+// 붙은 학교에 다니면 달라지는 것. 봉투와 배정 화면이 같은 표를 쓴다.
+function highFacts(kind) {
+  const h = highs[kind],
+    fee = s.high?.fee ?? h.fee,
+    fact = (name, value) => '<div class="ad-fact"><span>' + name + '</span><b>' + value + '</b></div>'
+  return (
+    '<div class="ad-facts">' +
+    fact('다니기', h.dorm ? '기숙사에 살아요' : '집에서 ' + h.commute + '분') +
+    fact('다달이 내는 돈', fee ? fee + '만 원' + (h.dorm ? '<small>기숙사비와 밥값</small>' : '') : '없어요') +
+    '</div>'
+  )
+}
+function highdayView(item = s.queue[0]) {
+  const K = admitKit,
+    T = K.T,
+    rows = s.high?.sent || {},
+    key = item.key ?? Object.keys(rows).find((k) => !rows[k].gone && rows[k].open == null)
+  if (!highMail[key] || !rows[key] || (!item.open && (rows[key].gone || rows[key].open != null))) return done()
+  item.key = key
+  const kind = highKindOf(key),
+    school = highName(s, key),
+    mail = highMail[key],
+    names = { 학교: school, 달돈: s.high.fee ?? highs[kind].fee },
+    art = (size) => (typeof schoolArt === 'function' ? schoolArt(kind, size) : '')
+  // 외고 봉투만 현관에서 뜯는다(highMail 의 글).
+  const place = key === 'lang' ? 'door' : 'living'
+  // 뜯을 때 한 번만. 결과를 적고 마음을 움직이고 앨범에 남기는 일은 저절로 지나갈 때와 같은 셈(calendar.js 의 openHigh)이 한다.
+  // 뜯은 것은 item 에 적어 둔다. 다시 켜도 뜯은 종이가 그대로 있다.
+  const open = () => {
+    if (item.open) return
+    const got = openHigh(s, key)
+    if (!got) return done()
+    Object.assign(item, { open: true, still: true, won: got.in, text: got.text, fx: K.movedText(got.moved) })
+    save()
+    K.hear(got.in ? 'jingle' : 'letter')
+    render()
+  }
+  show(
+    item.open
+      ? { place, who: 'me', face: item.won ? 'cheer' : 'quiet', tone: item.won ? 'smile' : 'listen' }
+      : { place, who: 'me', face: 'uneasy', tone: 'listen', alarm: 'letter' },
+    T('{이름}'),
+    item.open ? item.text : T(mail.wait, names),
+    '',
+    K.stay(item),
+  )
+  const head = K.head('중3 ' + month(s) + '월, 고등학교 발표', school)
+  if (!item.open) {
+    write(
+      head +
+        btn(
+          '<span class="ad-flap"></span><i class="ad-wax">' +
+            art(40) +
+            '</i><b>' +
+            T('{이름} 학생 앞') +
+            '</b><small>' +
+            school +
+            ' 입학 결과</small>',
+          open,
+          'ad-post',
+        ) +
+        K.foot(btn('봉투를 연다', open, 'gold primary wide')),
+    )
+    return
+  }
+  const bits = Array.from({ length: 22 }, (_, i) => '<i style="--x:' + ((i * 37) % 100) + '%;--d:' + ((i * 13) % 9) / 10 + 's;--h:' + (i % 4) + '"></i>').join('')
+  write(
+    head +
+      '<div class="ad-opened ' +
+      (item.won ? 'won' : 'lost') +
+      '"><div class="ad-slip"><i>' +
+      art(56) +
+      '</i><small>입학 결과</small><b>' +
+      school +
+      '</b><span>' +
+      T(item.won ? '{이름} 학생의 합격을 축하합니다.' : '{이름} 학생은 선발하지 못했습니다.') +
+      '</span><em>' +
+      (item.won ? '합격' : '불합격') +
+      '</em></div><div class="ad-pocket"></div>' +
+      (item.won ? '<div class="ad-bits" aria-hidden="true">' + bits + '</div>' : '') +
+      '</div>' +
+      '<div class="ad-felt">' +
+      K.chips(item.fx) +
+      '</div>' +
+      (item.won ? highFacts(kind) : '') +
+      K.foot(btn(item.won ? '합격 통지서를 냉장고에 붙인다' : '종이를 서랍에 넣는다', () => done(), 'gold primary wide')),
   )
 }
 function courseView(item = s.queue[0]) {
@@ -1165,7 +1411,21 @@ function courseView(item = s.queue[0]) {
           )),
   )
 }
+// 영재학교는 등수와 등급을 안 매기고 과목마다 학점을 준다. 일반고로 옮긴 뒤에도 거기서 받은 성적표는 학점으로 남는다.
+const giftedCard = (s, r) =>
+  s.high?.left ? s.high.left[1] === 'sci' && !!s.high.sent.gift?.in && !s.high.sent.gift.gone && !!r && r.turn < s.high.left[0] : s.school === highNames.gift
+// 시험이 훨씬 어려운 학교라 70점대 초반이면 B+를 준다. 예체능은 점수를 안 적고 성취도만 적는다.
+const creditGrade = (q) =>
+  q.art ? q.level : [[88, 'A+'], [82, 'A0'], [76, 'A-'], [70, 'B+'], [64, 'B0'], [58, 'B-'], [50, 'C+'], [40, 'C0']].find(([from]) => q.score >= from)?.[1] || 'D'
 function termTable(r) {
+  if (giftedCard(s, r))
+    return (
+      '<table><thead><tr><th>수업</th><th>점수</th><th>학점</th></tr></thead><tbody>' +
+      r.rows.map((v) => '<tr><td>' + v.name + (!v.pass ? ' *' : '') + '</td><td>' + (v.art ? '-' : v.score) + '</td><td>' + creditGrade(v) + '</td></tr>').join('') +
+      '</tbody></table><small>학점은 A+가 가장 높아요. 영재학교는 등수와 등급을 매기지 않아요. 대학에 원서를 낼 때도 등급 대신 이 표를 내요.' +
+      (r.support ? ' *가 붙은 과목은 보충 수업을 들어야 해요.' : '') +
+      '</small>'
+    )
   return (
     '<table><thead><tr><th>수업</th><th>점수</th><th>성취</th><th>등수</th><th>등급</th></tr></thead><tbody>' +
     r.rows
@@ -1212,7 +1472,8 @@ function termView(item = s.queue[0]) {
   }
   const now = s.academic.length - 1,
     mood = moodOf(now),
-    sets = admitLines.term[mood]
+    // 영재학교 첫 성적표에는 등수가 없어서 등수를 묻는 말을 빼고 따로 적는다.
+    sets = admitLines.term[mood === 'first' && giftedCard(s, r) ? 'gifted' : mood]
   const times = (item.times ??= s.academic.slice(0, now).filter((_, i) => moodOf(i) === mood).length)
   item.set ??= times % sets.length
   show(
@@ -1244,7 +1505,8 @@ function termView(item = s.queue[0]) {
     '',
     K.stay(item),
   )
-  const line = (name, v) => '<div class="ad-fact"><span>' + name + '</span><b>' + v + '</b></div>'
+  const line = (name, v) => '<div class="ad-fact"><span>' + name + '</span><b>' + v + '</b></div>',
+    gifted = giftedCard(s, r)
   const move =
     before && Math.abs(gap) >= 0.5
       ? '<small class="' +
@@ -1259,8 +1521,8 @@ function termView(item = s.queue[0]) {
     K.head('고' + (year(s) - 6) + ' ' + (month(s) === 7 ? 1 : 2) + '학기', '성적표가 나왔다') +
       '<div class="ad-facts">' +
       line('다섯 과목 평균', r.score + '점' + move) +
-      line('제일 잘한 과목', best.name + ' ' + best.score + '점') +
-      line('제일 아쉬운 과목', worst.name + ' ' + worst.score + '점') +
+      line('제일 잘한 과목', best.name + ' ' + (gifted ? creditGrade(best) : best.score + '점')) +
+      line('제일 아쉬운 과목', worst.name + ' ' + (gifted ? creditGrade(worst) : worst.score + '점')) +
       line('지금까지 모은 학점', s.credits + ' / 192') +
       '</div>' +
       (r.assessment
@@ -1413,15 +1675,20 @@ function recommendView(item = s.queue[0]) {
   const K = admitKit,
     T = K.T,
     score = round(averageRecords(s)),
-    able = averageRecords(s) >= 75,
-    cards = colleges.filter((c) => c.recommended)
+    open = colleges.filter((c) => c.recommended),
+    // 특목고와 자사고에서는 못 쓰는 추천이 있다(highs.js 의 highBars). 막힌 까닭은 아래에 한 번만 적는다.
+    cards = open.filter((c) => !highBars(s, c)),
+    barred = [...new Set(open.map((c) => highBars(s, c)).filter(Boolean))],
+    able = averageRecords(s) >= 75 && cards.length > 0
   show(
     { place: 'counsel', who: 'teacherMe', tone: able ? 'smile' : 'listen' },
     '담임 선생님',
     T(
       able
         ? '“{아이}이/가 추천을 받을 수 있어요. 대학은 한 곳만요. 이번 주까지 정해 주세요.” 며칠 안 남아서 그 자리에서 후보부터 봤다.'
-        : '“추천을 받기에는 성적이 조금 모자라네요. 다른 길도 많아요.” 아쉬웠지만 선생님이 다른 전형 안내지를 챙겨 주셔서 받아 왔다.',
+        : !cards.length
+          ? '“우리 학교는 추천 전형으로 쓸 수 있는 대학이 없어요. 학생부랑 면접으로 뽑는 종합 전형을 준비하시면 돼요.” 대신 {아이}이/가 1학년 때부터 한 연구를 어떻게 적을지 선생님이 하나씩 짚어 주셨다.'
+          : '“추천을 받기에는 성적이 조금 모자라네요. 다른 길도 많아요.” 아쉬웠지만 선생님이 다른 전형 안내지를 챙겨 주셔서 받아 왔다.',
     ),
     '',
     K.stay(item),
@@ -1429,9 +1696,9 @@ function recommendView(item = s.queue[0]) {
   write(
     K.head('고3 5월, 학교 추천 신청', able ? '한 대학만 고를 수 있어요' : '이번에는 받지 못해요') +
       noteBox(
-        '학교 성적 평균이 75점 이상이면 학교가 추천해 줘요(학교장 추천). 우리 평균은 <b>' +
-          score +
-          '점</b>이에요.',
+        !cards.length
+          ? barred.join('. ') + '.'
+          : '학교 성적 평균이 75점 이상이면 학교가 추천해 줘요(학교장 추천). 우리 평균은 <b>' + score + '점</b>이에요.',
         able ? 'tip' : 'alert',
       ) +
       (able
@@ -1465,8 +1732,11 @@ function recommendView(item = s.queue[0]) {
               ),
             )
             .join('') +
-          '</div>'
-        : K.small('학교 성적으로 가는 다른 대학, 학교생활 기록을 보는 대학, 정시는 그대로 쓸 수 있어요.')) +
+          '</div>' +
+          barred
+            .map((why) => K.small(open.filter((c) => highBars(s, c) === why).map((c) => c.title).join(', ') + ' 추천은 받을 수 없어요. ' + why + '.'))
+            .join('')
+        : K.small((cards.length ? '학교 성적으로 가는 다른 대학, 학교생활 기록을 보는 대학, 정시는' : '학교생활 기록을 보는 대학과 정시는') + ' 그대로 쓸 수 있어요.')) +
       (able
         ? btn('이번엔 신청하지 않는다', () => done(), 'pale wide')
         : K.foot(btn('알겠습니다, 하고 나온다', () => done(), 'gold primary wide'))),
@@ -4983,6 +5253,25 @@ const admitLines = (() => {
         },
       ],
     ],
+    gifted: [
+      [
+        {
+          say: '“고생했다. 학점은 나중에 볼게.”',
+          fx: '신뢰+3 예민-2 스트레스+1',
+          then: '나중에 본다고 해 놓고 {아이}이/가 방에 들어가자마자 봤다. 하고 싶은 말이 있었는데 나중에 본다고 한 게 있어서 꾹 참았다.',
+        },
+        {
+          say: '“B면 잘한 거야, 못한 거야?”',
+          fx: '정보+3 신뢰-3 스트레스+3',
+          then: '여기서는 B가 제일 많다고 한다. 중학교 때 A만 받던 애라 그 말을 하면서도 표정이 안 좋았다. 등수가 없으니 나는 잘한 건지 더 모르겠다.',
+        },
+        {
+          say: '“제일 재미있던 수업부터 말해 봐.”',
+          fx: '열정+4 성실-1',
+          then: '{강한과목} 시간에 한 실험 얘기를 30분이나 했다. 반은 못 알아들었는데 신이 나서 손까지 써 가며 설명하는 게 좋아서 끝까지 들었다.',
+        },
+      ],
+    ],
     up: [
       [
         {
@@ -7068,6 +7357,7 @@ function endChoice() {
     ready = c && s.credits >= 192 && !eligibility(s, c),
     item = s.queue[0]
   if (item?.roads) return look()
+  if (on(s, 'hired')) return firstDay()
   // 전문대는 2월 말까지 원서를 받는다. 여기도 고등학교는 졸업해야 간다.
   // 수시에 하나라도 붙은 아이는 등록하지 않아도 그해 정시와 추가 원서를 낼 수 없다. 전문대도 같다.
   // 9월에 노란 봉투로 붙은 집은 그 학교 하나만 남고, 떨어진 집은 거기만 빼고 다시 고른다.
@@ -7237,6 +7527,47 @@ function endChoice() {
     if (!list.length || item?.kind !== 'end') return leave(target)
     Object.assign(item, { roads: list, opened: [], target })
     render()
+  }
+  // 고3 때 회사에 뽑힌 아이의 마지막 밤. 수능도 원서도 없었으니 대학 얘기 대신 첫 출근 준비를 한다.
+  function firstDay() {
+    show(
+      K.mood(item, { place: 'kitchenNight', who: 'me', face: 'home', tone: 'smile' }),
+      T('{이름}'),
+      T('졸업식을 하고 나서 정직원으로 계약서를 새로 썼다. 내일이 그 첫 출근이다. {아이}은/는 실습 때부터 다니던 데라 똑같다고 하면서도 알람을 세 개나 맞춰 놨다.'),
+      '',
+      K.stay(item),
+    )
+    K.music('winter')
+    write(
+      K.head('2월의 마지막 밤', '첫 출근 전날') +
+        K.visit() +
+        '<div class="ad-letter"><small>근로 계약서</small><b>' +
+        T('{이름} 사원') +
+        '</b><span>3월 2일부터 정직원으로 일해요.<br>월급은 230만 원쯤이에요.</span><em>정직원</em></div>' +
+        K.small('3년 넘게 일하면 수능을 안 보고 들어가는 대학 전형이 있어요. 대학은 그때 가도 돼요. 우리 가족의 이야기는 오늘 밤에 끝나요.') +
+        K.words(
+          item,
+          'firstday',
+          [
+            {
+              say: '“힘들면 언제든지 말해”',
+              fx: '신뢰+4 스트레스-3',
+              then: '{아이}은/는 알았다고 하더니 “진짜 말한다?” 하고 한 번 더 물었다. 실습 첫 주에 날마다 늦게 끝나고도 “그냥 했어”라고만 하던 애라서, 그 말을 들으니 마음이 좀 놓였다.',
+            },
+            {
+              say: '“월급은 네가 알아서 써”',
+              fx: '스스로+4 의욕+3',
+              then: '{아이}이/가 벌써 적어 둔 게 있다면서 수첩을 보여 줬다. 적금, 점심값, 버스비가 있고 맨 밑에 대학 등록금이라고 적혀 있다. 나중에 대학에 가 볼 생각이 있는 줄은 몰랐다.',
+            },
+            {
+              say: '“첫날인데 도시락 싸 줄까?”',
+              fx: '신뢰+3 체력-2',
+              then: '회사 식당 밥이 맛있어서 괜찮다고 한다. 그래도 과일을 깎아서 통에 담아 놨더니, {아이}이/가 그걸 가방 맨 위에 넣었다. 학교 다닐 때는 싸 줘도 놓고 가던 애다.',
+            },
+          ],
+          () => btn('아침에 깨워 주기로 하고 불을 끈다', () => leave(-1), 'gold primary wide'),
+        ),
+    )
   }
   function toNear() {
     item.junior = true

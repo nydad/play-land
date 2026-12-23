@@ -33,6 +33,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   const mine = [
     'season',
     'school',
+    'highday',
     'course',
     'move',
     'apply',
@@ -43,6 +44,8 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     'end',
     'retake',
   ]
+  // 고등학교 목표를 붙이거나 원서를 내는 이야기도 방향을 정하는 일이다.
+  const steers = (item) => mine.includes(item.kind) || (item.kind === 'story' && !!storyOf(item.id)?.pick.some((p) => /aim:|send:|hired/.test(String(p.high || ''))))
   // 손으로 맞추는 놀이. 자동일 때는 첫 장을 보여 준 다음 셈으로 끝내고, 어떻게 됐는지 한 장으로 보여 준다.
   const games = [
     'exam',
@@ -198,14 +201,15 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     },
     school(item) {
       const r = mind(item),
-        want = r.prefs?.[item.round] || [],
+        // 1지망이 막힌 집은 2지망 하나만 고르면 된다.
+        want = (r.prefs?.[item.round] || []).slice(item.shut === 'first' ? 1 : 0),
         have = item.picks?.[item.round] || []
       if (have.length >= 2) return
       const next = want.find((n) => !have.includes(n))
       const card = named('#paper .ad-card:not(.on)', next)
       if (!card && more()) return { el: more(), why: '', quick: true }
       return (
-        card && { el: card, why: r.whys[item.round][want.indexOf(next)] || '', quick: have.length > 0 }
+        card && { el: card, why: r.whys[item.round][r.prefs[item.round].indexOf(next)] || '', quick: have.length > 0 }
       )
     },
     course(item) {
@@ -417,7 +421,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     // 석 달 결과는 자동일 때도 부모가 보고 넘긴다. 자동 플레이 창에서 끌 수 있다.
     if (stops() && item.kind === 'season' && $('paper').querySelector('.sn')?.dataset.step === 'report')
       return { wait: true, ask: true, say: '다 보면 확인을 눌러 주세요' }
-    if (asks() && mine.includes(item.kind)) {
+    if (asks() && steers(item)) {
       // 고르고 난 뒤의 넘김은 자동이 맡는다. 계절의 결산과 대답이 그렇다.
       const step = item.kind === 'season' && $('paper').querySelector('.sn')?.dataset.step
       if (!['report', 'react'].includes(step)) return { wait: true, ask: true }

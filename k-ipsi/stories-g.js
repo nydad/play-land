@@ -1,10 +1,18 @@
 'use strict'
 // 고등학교마다 다른 생활. 자사고에 간 집과 동네 고등학교에 간 집이 서로 다른 일을 겪는다. 이름표는 모두 g- 로 시작한다.
-// 자사고 이야기는 정해진 달에 오고(must), 그 자리에 오던 동네 학교 이야기는 school.js 의 jasaSkips 가 뺀다.
+// 과학고, 외고, 예고, 공고에 간 집의 이야기는 stories-q.js 에 있다. 일반고로 옮기는 이야기(g-leave, g-leave2)는 자사고·외고·예고가 함께 쓴다.
+// 자사고 이야기는 정해진 달에 오고(must), 그 자리에 오던 동네 학교 이야기는 highs.js 의 highSkips 가 뺀다.
 // 일반고 이야기는 여러 이야기와 섞여 뽑힌다. 고른 보기에 transfer 가 있으면 그날로 동네 일반고 학생이 된다.
 const storiesG = (() => {
   const jasa = (s) => s.school === jasaSchool,
-    local = (s) => !!s.school && s.school !== jasaSchool
+    local = (s) => !!s.school && highKind(s) === 'local'
+  // 다른 고등학교에서 일반고로 옮겨 온 집. 3.0에서 옮긴 집에는 leftJasa 만 있다.
+  const switched = (s) => !!s.high?.left || s.flags.leftJasa != null,
+    cameFrom = (s) => s.high?.left?.[1] || 'jasa',
+    oldSchool = (s) =>
+      ({ jasa: '자사고', sci: s.high?.sent.gift?.in ? '영재학교' : '과학고', lang: '외고', art: artOf(s) === 2 ? '체고' : '예고', work: '공고' })[cameFrom(s)]
+  // 과학고나 영재학교에 떨어지고 일반고에 온 아이
+  const lostSci = (s) => local(s) && !switched(s) && ['gift', 'sci'].some((k) => s.high?.sent[k]?.in === false)
   // 바로 앞 학교 시험과 학기 성적표의 등급. 글에 적는 등급은 화면에 뜬 것과 같아야 한다.
   const sheet = (s) => (s.marksLog || []).filter((m) => m.turn >= 84 && (m.rows || []).some((r) => r.band)).at(-1)
   const termBands = (s, back = 1) => (s.academic?.at(-back)?.rows || []).filter((r) => r.band).map((r) => r.band)
@@ -14,7 +22,7 @@ const storiesG = (() => {
     return ['국어', '수학', '영어'].map((name, k) => name + ' ' + (rows[k]?.band || 3) + '등급').join(', ')
   }
   // 학교에서 벌어지던 큰일이 안 끝났으면 전학 얘기를 꺼내지 않는다.
-  const canLeave = (s) => jasa(s) && !affairOf(s)?.away
+  const mayLeave = (s) => ['jasa', 'lang', 'art'].includes(highKind(s)) && !canLeave(s) && !affairOf(s)?.away
   return [
     // ── 자사고에 간 집 ──
     {
@@ -174,13 +182,14 @@ const storiesG = (() => {
         ['1박 2일 체험 학습', 25],
         ['모의고사와 교재', 14],
       ],
-      text: '분기마다 오는 고지서다. 등록금은 다달이 45만 원씩 떼어 놓아서 걱정을 안 했는데, 따로 내는 돈이 이렇게 붙어 왔다. 모두 87만 원이고 다음 주 금요일까지다.',
+      text: (s) =>
+        `학교에서 고지서가 또 왔다. 등록금은 다달이 ${highOf(s).fee}만 원씩 떼어 놓아서 걱정을 안 했는데, 따로 내는 돈이 이렇게 붙어 왔다. 모두 87만 원이고 다음 주 금요일까지다.`,
       pick: [
         {
           say: '다른 데서 줄이고 다 낸다',
           mark: '아끼기',
           fx: '꾸준+4 집중+2 현금-87 부부-5',
-          then: '여름휴가를 미루고 {짝} 운동 등록도 다음 달로 넘겼다. {짝}은/는 알았다고는 하는데 표정이 안 좋다. 석 달 뒤에 고지서가 또 온다. 그때는 미리 모아 둬야겠다.',
+          then: '여름휴가를 미루고 {짝} 운동 등록도 다음 달로 넘겼다. {짝}은/는 알았다고는 하는데 표정이 안 좋다. 2학기에도 이런 돈이 들 테니 이제부터 조금이라도 떼어 두기로 했다.',
           place: 'kitchenNight',
           who: 'couple',
           tone: 'awkward',
@@ -209,7 +218,7 @@ const storiesG = (() => {
       at: '고1-7',
       week: 2,
       big: true,
-      if: (s) => canLeave(s) && mid(termBands(s)) >= 2.6,
+      if: (s) => mayLeave(s) && mid(termBands(s)) >= 2.6,
       topic: '입시',
       place: 'dinner',
       who: 'family',
@@ -217,7 +226,11 @@ const storiesG = (() => {
       tone: 'awkward',
       title: '일반고로 전학시킬까',
       text: (s) =>
-        '1학기 성적표가 ' + threeBands(s) + '으로 나왔다. {아이} 반에서만 벌써 두 명이 일반고로 전학 신청을 했다고 한다. 이사를 안 해도 되고, 방학에 내면 2학기부터 새 학교에 다닌다. {짝}은/는 옮길 거면 하루라도 빨리 옮기자고 한다.',
+        '1학기 성적표가 ' +
+        threeBands(s) +
+        '으로 나왔다. ' +
+        (highKind(s) === 'art' ? '{아이} 반에는 실기가 힘들다고 일반고로 옮기는 애도 있다고 한다.' : '{아이} 반에서만 벌써 두 명이 일반고로 전학 신청을 했다고 한다.') +
+        ' 이사를 안 해도 되고, 방학에 내면 2학기부터 새 학교에 다닌다. {짝}은/는 옮길 거면 하루라도 빨리 옮기자고 한다.',
       pick: [
         {
           say: '“2학기부터 동네 학교로 다니자”',
@@ -243,7 +256,10 @@ const storiesG = (() => {
           say: '“너는 어떻게 하고 싶어?” 하고 묻는다',
           mark: '묻기',
           fx: '신뢰+6 스스로+4 부부-6',
-          then: '“등급 보면 가야 되는데, 애들은 여기가 좋아.” 수업 시간에 떠드는 애가 없어서 좋단다. 그래서 그냥 다니기로 했다. {짝}은/는 그게 애 말만 듣고 정할 일이냐며 답답해했다.',
+          then: (s) =>
+            '“등급 보면 가야 되는데, 애들은 여기가 좋아.” ' +
+            (highKind(s) === 'art' ? '좋아하는 게 다들 비슷해서 말이 잘 통한단다.' : '수업 시간에 떠드는 애가 없어서 좋단다.') +
+            ' 그래서 그냥 다니기로 했다. {짝}은/는 그게 애 말만 듣고 정할 일이냐며 답답해했다.',
           face: 'home',
           tone: 'listen',
         },
@@ -253,7 +269,7 @@ const storiesG = (() => {
       id: 'g-leave2',
       chain: true,
       week: 1,
-      if: canLeave,
+      if: mayLeave,
       topic: '입시',
       place: 'kitchenNight',
       who: 'family',
@@ -265,7 +281,8 @@ const storiesG = (() => {
         (mid(termBands(s)) < mid(termBands(s, 2)) - 0.15 && threeBands(s) !== threeBands(s, 2)
           ? '여름에 전학을 미루고 한 학기를 더 다녔다. 2학기 등급은 조금 올랐는데 ' + threeBands(s) + '이라 아직 애매하다. '
           : '여름에 전학을 미루고 한 학기를 더 다녔는데 등급은 그대로다. ' + threeBands(s) + '이다. ') +
-        '{짝}이/가 저녁상에서 다시 전학 얘기를 꺼냈다. 규정으로는 3학년 1학기까지 옮길 수 있다. {아이}은/는 밥만 먹다가 “가라고 하면 갈게” 했다.',
+        `{짝}이/가 저녁상에서 다시 전학 얘기를 꺼냈다. 규정으로는 ${jasa(s) ? 3 : 2}학년 1학기까지 옮길 수 있다. ` +
+        '{아이}은/는 밥만 먹다가 “가라고 하면 갈게” 했다.',
       pick: [
         {
           say: '“3월부터 동네 학교로 다니자”',
@@ -292,20 +309,34 @@ const storiesG = (() => {
       id: 'g-newdesk',
       chain: true,
       week: 1,
-      if: (s) => local(s) && s.flags.leftJasa != null,
+      // 방학이면 개학할 때까지 미뤄진다(calendar.js 가 두 달까지 기다려 준다).
+      if: (s) => local(s) && switched(s) && ![1, 2, 8].includes(month(s)),
       topic: '학교',
       place: 'kitchenNight',
       who: 'me',
       face: 'uneasy',
       tone: 'listen',
-      title: '전학 간 학교에서 보낸 2주',
-      text: '{학교}에 다닌 지 2주가 됐다. 아침에 한 시간을 더 자니 {아이} 얼굴이 좋아졌다. 그런데 수업 시간에 엎드려 자는 애가 많아서 적응이 안 된다고 한다. 자사고에서 왔으니 공부 잘하겠다는 말도 벌써 여러 번 들었단다.',
+      title: '전학 간 학교는 다닐 만한지',
+      text: (s) =>
+        `{학교}으로/로 옮긴 지 ${s.turn - (s.high?.left?.[0] ?? s.flags.leftJasa) > 2 ? '몇 달이' : '두 달이'} 됐다. ` +
+        {
+          jasa: '아침에 한 시간을 더 자니 {아이} 얼굴이 좋아졌다. 그런데 수업 시간에 엎드려 자는 애가 많아서 적응이 안 된다고 한다. 자사고에서 왔으니 공부 잘하겠다는 말도 벌써 여러 번 들었단다.',
+          sci: `저녁마다 집에서 밥을 먹으니 {아이} 얼굴이 좋아졌다. 그런데 과학 시간에는 다 배운 게 나와서 지루하다고 한다. ${oldSchool(s)}에서 왜 나왔냐고 묻는 애도 벌써 여럿이란다.`,
+          lang: '아침에 한 시간을 더 자니 {아이} 얼굴이 좋아졌다. 그런데 벌써 다 친해진 애들 틈에 끼기가 어렵다고 한다. 외고에서 왔다니까 중국어 좀 해 보라는 애도 있단다.',
+          art:
+            '연습하던 시간이 비니 저녁에 할 일이 없다고 한다. 그런데 남들은 벌써 수학 진도를 꽤 나가서 따라가기가 힘들단다. ' +
+            ['예고에서 왔다니까 얼굴 좀 그려 달라는 애도 있단다.', '예고에서 왔다니까 한 곡 해 보라는 애도 있단다.', '체고에서 왔다니까 달리기 시합을 하자는 애도 있단다.'][artOf(s)],
+          work: '작업복을 안 입고 나가는 게 아직 어색하다고 한다. 국어와 수학은 처음 듣는 게 너무 많단다. 공고에서 왔다니까 흔들리는 책상 좀 고쳐 달라는 애도 있단다.',
+        }[cameFrom(s)],
       pick: [
         {
           say: '“남 신경 쓰지 말고 네 공부 해”',
           mark: '맡기기',
           fx: '스스로+6 집중+3 친구-5',
-          then: '쉬는 시간에도 문제집을 푼다고 한다. 첫 수행평가는 반에서 제일 잘 봤다. 그런데 급식을 누구랑 먹냐고 물으면 말을 돌린다. 공부만 하라고 할 때가 아니었나 보다.',
+          then: (s) =>
+            '쉬는 시간에도 문제집을 푼다고 한다. 첫 수행평가는 ' +
+            (['art', 'work'].includes(cameFrom(s)) ? '반에서 중간쯤 했다.' : '반에서 제일 잘 봤다.') +
+            ' 그런데 급식을 누구랑 먹냐고 물으면 말을 돌린다. 공부만 하라고 할 때가 아니었나 보다.',
           place: 'classroom',
           who: 'child',
           face: 'focus',
@@ -314,7 +345,8 @@ const storiesG = (() => {
           say: '“애들이랑 먼저 친해져 봐”',
           mark: '함께',
           fx: '친구+8 스트레스-4 꾸준-5',
-          then: '토요일에 같은 반 애들하고 PC방에 다녀왔다. 자사고 다닌 애도 이런 데 오냐고 놀렸다는데 싫은 얼굴은 아니다. 숙제는 일요일 밤에 몰아서 했다.',
+          then: (s) =>
+            `토요일에 같은 반 애들하고 PC방에 다녀왔다. ${oldSchool(s)} 다닌 애가 게임은 왜 이렇게 못하냐고 놀렸다는데 싫은 얼굴은 아니다. 숙제는 일요일 밤에 몰아서 했다.`,
           place: 'pcRoom',
           who: 'friend',
           face: 'cheer',
@@ -323,7 +355,9 @@ const storiesG = (() => {
           say: '담임 선생님께 따로 듣는 수업을 묻는다',
           mark: '정보',
           fx: '정보+5 의욕+4 피로+5',
-          then: '방과 후에 어려운 문제를 푸는 반이 있다고 해서 넣었다. 열 명 남짓 듣는단다. 여기서 등급이 잘 나와도 수능은 전국 애들이랑 같이 보는 거라 마음을 놓을 수가 없다.',
+          then: (s) =>
+            (['art', 'work'].includes(cameFrom(s)) ? '방과 후에 앞 단원부터 다시 가르쳐 주는 반이' : '방과 후에 어려운 문제를 푸는 반이') +
+            ' 있다고 해서 넣었다. 열 명 남짓 듣는단다. 여기서 등급이 잘 나와도 수능은 전국 애들이랑 같이 보는 거라 마음을 놓을 수가 없다.',
           place: 'counsel',
           who: 'teacherMe',
           tone: 'listen',
@@ -516,7 +550,8 @@ const storiesG = (() => {
       face: 'uneasy',
       tone: 'listen',
       title: '고3 수업 시간에 푸는 문제집',
-      text: '고3이 되니 수업 시간에 선생님 말씀을 듣는 애가 몇 없다고 한다. 다들 수능 문제집을 펴 놓고 자기 공부를 한단다. {아이}도 그러고 싶은데 선생님께 죄송해서 못 하겠다고 한다. 한 달에 45만 원씩 내는 학교라 듣고 있자니 속이 쓰리다.',
+      text: (s) =>
+        `고3이 되니 수업 시간에 선생님 말씀을 듣는 애가 몇 없다고 한다. 다들 수능 문제집을 펴 놓고 자기 공부를 한단다. {아이}도 그러고 싶은데 선생님께 죄송해서 못 하겠다고 한다. 한 달에 ${highOf(s).fee}만 원씩 내는 학교라 듣고 있자니 속이 쓰리다.`,
       pick: [
         {
           say: '“미안해하지 말고 네 공부 해”',
@@ -629,7 +664,8 @@ const storiesG = (() => {
       to: '고2-11',
       months: [4, 5, 6, 9, 10, 11],
       weight: 14,
-      if: (s) => local(s) && s.commute === 48 && s.flags.moved == null && s.flags.leftJasa == null,
+      // 외고나 자사고에 떨어져서 먼 학교밖에 안 남았던 집은 고른 학교가 아니라서 뺀다.
+      if: (s) => local(s) && s.commute === 48 && s.flags.moved == null && !switched(s) && !shutFirst(s),
       topic: '학교',
       place: 'subway',
       who: 'child',
@@ -670,7 +706,7 @@ const storiesG = (() => {
       to: '고2-10',
       months: [5, 6, 9, 10, 11],
       weight: 9,
-      if: (s) => local(s) && !!s.flags.lab,
+      if: (s) => local(s) && !!s.flags.lab && !lostSci(s),
       topic: '학교',
       place: 'lab',
       who: 'friend',
@@ -707,12 +743,60 @@ const storiesG = (() => {
       ],
     },
     {
+      // 과학고나 영재학교에 떨어진 아이에게는 g-lab 대신 이 이야기가 꼭 한 번 온다.
+      id: 'g-lab-sci',
+      from: '고1-5',
+      to: '고2-10',
+      months: [5, 6, 9, 10, 11],
+      must: true,
+      if: lostSci,
+      topic: '학교',
+      place: 'dinner',
+      who: 'me',
+      face: 'cheer',
+      tone: 'listen',
+      title: '토요일마다 과학실에 간다',
+      text: (s) =>
+        (s.high.sent.sci ? '과학고' : '영재학교') +
+        '에 떨어지고 나서 {아이}은/는 과학 얘기를 잘 안 했다. 그런데 {학교} 과학 선생님이 실험 동아리에 들어오라고 하셨단다. 요즘은 토요일마다 학교에 가서 저녁때나 온다. 오늘은 밥을 먹다 말고 실험이 세 번 만에 됐다고 자랑을 한다.',
+      pick: [
+        {
+          say: '“그거 나도 보여 줘” 하고 따라가 본다',
+          mark: '함께',
+          fx: '신뢰+6 의욕+4 체력-5',
+          then: (s) =>
+            '과학실에 가니 애들 다섯이 종이컵을 잔뜩 늘어놓고 있었다. {아이}이/가 맨 앞에서 순서를 알려 준다. 집에 오는 길에 {아이}이/가 그랬다. “' +
+            (s.high.sent.sci ? '과학고' : '영재학교') +
+            ' 갔으면 나 맨날 꼴등이었을걸.” 웃으면서 하는 말이라 나도 따라 웃었다.',
+          place: 'lab',
+          face: 'cheer',
+          tone: 'smile',
+        },
+        {
+          say: '“그걸로 대학도 갈 수 있대?”',
+          mark: '정보',
+          fx: '정보+5 과학+2 신뢰-4',
+          then: '{아이}이/가 하던 얘기를 뚝 끊었다. “그냥 재밌어서 하는 건데.” 담임 선생님께 여쭤보니 실험한 게 생활기록부에 들어가고 대학에서도 본다고 하셨다. 나는 반가웠는데 {아이}한테는 그 얘기를 못 꺼내고 있다.',
+          face: 'sulky',
+          tone: 'awkward',
+        },
+        {
+          say: '토요일 오전까지만 하고 오라고 한다',
+          mark: '규칙',
+          fx: '꾸준+5 과학+1 피로-3 의욕-4',
+          then: '{아이}은/는 알았다고 하더니 매번 한 시가 다 돼서 나온다. 실험을 중간에 멈출 수가 없단다. 지난주에는 먼저 나왔다가 결과를 전화로 들었다. 자기가 볼 걸 남이 먼저 봤다고 저녁 내내 아쉬워했다.',
+          place: 'desk',
+          face: 'uneasy',
+        },
+      ],
+    },
+    {
       id: 'g-doze',
       from: '고1-9',
       to: '고2-10',
       months: [4, 5, 9, 10],
       odds: 0.55,
-      if: (s) => local(s) && s.flags.leftJasa == null,
+      if: (s) => local(s) && !switched(s),
       topic: '학교',
       place: 'classroom',
       who: 'child',

@@ -1,7 +1,8 @@
 'use strict'
 // 냉장고 문. 배치표에는 아직 갈 수 있는 칸에만 불이 켜져 있고, 하트 자석은 부모의 욕심이다.
 // 옆에는 요즘 우리 집이 어떤 철인지 적은 쪽지가 붙는다.
-const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNote, caresOf } = (() => {
+// 중학생이 가고 싶은 고등학교를 정하면 그 쪽지가 맨 앞에 붙는다. 아이가 학교 쪽으로 얼마나 걸어갔는지가 그림으로 보인다.
+const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNote, caresOf, aimOf, aimThen, aimWay, aimMoved, aimNews, aimSheet, schoolArt } = (() => {
   // 자석이 지금 자리에서 얼마나 떨어져 있나: [어디에, 그래서 아이가 어떤지]
   const words = {
     '-2': ['지금 자리보다 한참 아래', '{아이} 마음은 편한데 의욕이 떨어져요.'],
@@ -70,9 +71,120 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNot
     const bet = promised(s)
     return bet ? `<span class="fr-bet"><b>${bet.name}</b>${bet.near}${tally(bet.weeks)}</span>` : ''
   }
+  // ── 고등학교 목표 ──
+  // 갈래마다 다른 지붕과 깃발 색. 냉장고 쪽지와 발표 봉투와 계절 화면이 같은 학교를 그린다.
+  const roofs = {
+    sci: ['#2f6f9f', '#a7ddf2'],
+    lang: ['#2f7d62', '#a9e0c0'],
+    jasa: ['#9c3443', '#f7b5a6'],
+    art: ['#7a4a9c', '#dfbdf0'],
+    work: ['#a8621f', '#f7cd86'],
+    local: ['#5a6580', '#c3cde0'],
+  }
+  function schoolArt(kind, size = 40) {
+    const [roof, flag] = roofs[kind] || roofs.local,
+      box = (fill, ...list) => list.map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`).join('')
+    return (
+      `<svg class="fr-school" width="${size}" height="${Math.round((size * 26) / 32)}" viewBox="0 0 32 26" shape-rendering="crispEdges" aria-hidden="true">` +
+      box('#26233f', [2, 10, 28, 15], [11, 4, 10, 21], [15, 0, 1, 5]) +
+      box('#f3e0b8', [3, 13, 26, 11]) +
+      box('#fff3d6', [12, 7, 8, 17]) +
+      box(roof, [3, 11, 8, 2], [21, 11, 8, 2], [12, 5, 8, 2], [14, 18, 4, 6]) +
+      box(flag, [16, 0, 6, 3]) +
+      box('#ffce5c', [5, 15, 2, 3], [8, 15, 2, 3], [22, 15, 2, 3], [25, 15, 2, 3], [5, 20, 2, 2], [8, 20, 2, 2], [22, 20, 2, 2], [25, 20, 2, 2]) +
+      box('#26233f', [15, 9, 2, 4], [17, 11, 1, 2]) +
+      '</svg>'
+    )
+  }
+  // 발표를 아직 안 들은 원서. 붙었는지는 이야기를 고를 때 벌써 정해지므로, 봉투를 열기 전에 냉장고가 먼저 말하지 않게 가린다.
+  const tellAt = { gift: [77, 2], art: [79, 3], work: [80, 0], job: [80, 3], sci: [81, 0], lang: [81, 3], jasa: [81, 3] }
+  const heardOf = (s, key) => {
+    const [turn, week] = tellAt[key] || [0, 0]
+    return s.high.sent[key].open != null || (key === 'gift' && s.seen['p-sci-won'] != null) || s.turn > turn || (s.turn === turn && s.week > week)
+  }
+  function unopened(s) {
+    const sent = Object.fromEntries(Object.entries(s.high.sent).map(([key, r]) => [key, r.in == null || r.gone || heardOf(s, key) ? r : { ...r, in: null }]))
+    return { ...s, high: { ...s.high, sent } }
+  }
+  // 학교까지 가는 길에서 아이가 선 자리(0~100). 길은 네 토막이고, 토막마다 가까움을 말하는 말이 하나씩이다.
+  function footing([, odds, raw]) {
+    const level = highLevel(odds),
+      inside = [raw + 1, odds / 0.2, (odds - 0.2) / 0.25, (odds - 0.45) / 0.35][level]
+    return Math.round((level + limit(inside, 0.14, 0.88)) * 25)
+  }
+  // 냉장고에 붙은 고등학교. 정한 곳이 없으면 null 이다.
+  function aimOf(real) {
+    if (!real.high || year(real) < 4 || year(real) > 6) return null
+    const s = unopened(real),
+      key = highWon(s)
+    // 붙은 학교는 3월에 들어갈 때까지 합격 도장이 찍힌 채로 붙어 있다.
+    if (key) return { won: true, kind: highKindOf(key), school: highName(s, key), word: '합격', at: 91, face: 'proud', left: '3월에 입학해요', lack: '', by: '' }
+    const note = aimNote(s)
+    if (!note) return null
+    const kind = s.high.aim,
+      by = aimBy(s),
+      row = kind === 'local' ? null : aimRow(s),
+      was = s.high.log.at(-2),
+      at = row ? footing(row) : 62,
+      from = was && Math.sign(at - footing(was)) === note.move ? footing(was) : at
+    return {
+      ...{ ...note, kind, at, from },
+      level: row ? highLevel(row[1]) : -1,
+      waiting: /발표를 기다려요/.test(note.left),
+      face: by === 'parent' ? (note.move > 0 ? 'home' : 'sulky') : note.move < 0 ? 'uneasy' : row && highLevel(row[1]) > 1 ? 'cheer' : 'focus',
+    }
+  }
+  // 이대로 석 달을 보내면 어디쯤 설까. 는 실력만 얹어서 같은 셈을 한 번 더 한다. 계절 화면(season.js)이 카드마다 부른다.
+  // 공고는 성적이 아니라 꾸준함과 스스로 하기를 봐서 석 달 뒤를 미리 말하지 못한다. 그때는 지금 자리만 보여 준다.
+  function aimThen(s, growth, months = 3) {
+    const a = aimOf(s)
+    if (!a || a.won || a.kind === 'local') return null
+    const due = highDue(s, a.kind)
+    if (a.waiting || a.kind === 'work' || due <= s.turn) return { ...a, from: a.at, move: 0, still: true }
+    const z = { ...s, turn: Math.min(s.turn + months, due) }
+    skills.forEach((k, i) => (z[k] = limit(s[k] + (growth[i] || 0))))
+    const row = aimRow(z),
+      move = aimMove(aimRow(s), row)
+    return { ...a, from: a.at, at: move ? footing(row) : a.at, move, level: highLevel(row[1]), word: highWords[highLevel(row[1])], face: move < 0 ? 'uneasy' : move > 0 ? 'cheer' : a.face }
+  }
+  const aimMoved = (move) => (move > 0 ? '▲ 석 달 전보다 가까워졌어요' : move < 0 ? '▼ 석 달 전보다 멀어졌어요' : '')
+  // 길 하나. 아이 얼굴이 학교 쪽으로 가 있을수록 붙기 쉽다.
+  // 가까움을 적은 말은 아이가 없는 쪽 하늘에 뜬다.
+  const arrowOf = (move) => (move ? `<em data-move="${move > 0 ? 'up' : 'down'}">${move > 0 ? '▲' : '▼'}</em>` : '')
+  const aimWord = (a) => `<b data-level="${a.won ? 4 : a.level}">${a.word}${arrowOf(a.move)}</b>`
+  function aimWay(s, a, kid = 28, size = 40, told = false) {
+    return (
+      `<span class="fr-way" data-kind="${a.kind}"${a.won ? ' data-won' : ''} data-move="${a.move > 0 ? 'up' : a.move < 0 ? 'down' : ''}" style="--at:${a.at}%;--was:${a.from ?? a.at}%" role="img" aria-label="${a.school}까지 가는 길, ${a.word}">` +
+      `<span class="fr-road">${[0, 1, 2, 3].map((n) => `<s${a.won || n <= a.level ? ' data-on' : ''}></s>`).join('')}` +
+      (a.from != null && a.from !== a.at ? '<u></u>' : '') +
+      (told ? `<span class="fr-sky" data-side="${a.at < 50 ? 'r' : 'l'}">${aimWord(a)}</span>` : '') +
+      `<i class="fr-kid">${typeof avatar === 'function' ? avatar(s, 'child', a.face, kid) : ''}</i></span>` +
+      `<i class="fr-gate">${schoolArt(a.kind, size)}</i></span>`
+    )
+  }
+  function aimPaper(s, a = aimOf(s)) {
+    if (!a) return ''
+    const move = aimMoved(a.move)
+    return (
+      `<span class="fr-ahead"><b>${a.school}</b>${a.by ? `<i>${a.by}</i>` : ''}<small>${a.left}</small></span>` +
+      aimWay(s, a, 28, 40, true) +
+      (move ? `<span class="fr-went" data-move="${a.move > 0 ? 'up' : 'down'}">${move}</span>` : '') +
+      `<span class="fr-lack">${a.won ? '합격 통지서를 여기에 붙여 놨어요' : a.lack}</span>`
+    )
+  }
+  // 휴대폰의 접힌 줄에 배치표 대신 들어간다. 중학생에게는 대학보다 이 학교가 먼저다.
+  const aimRowOf = (s, a) =>
+    `<span class="fr-go">${aimWay(s, a, 26, 36)}<span class="fr-near"><strong>${a.school}</strong>${aimWord(a)}</span></span>`
+  // 작은 휴대폰에는 길이 들어갈 자리가 없어서 한 줄로만 적는다(panel.js 의 topLine).
+  function aimNews(s) {
+    const a = aimOf(s)
+    return a ? `<span class="fp-goal"><b>${a.school}</b><span>${a.word}${a.move ? (a.move > 0 ? ' ▲' : ' ▼') : ''}${a.left ? `, ${a.left}` : ''}</span></span>` : ''
+  }
   // 휴대폰의 접힌 가족 판에 들어가는 두 줄. 칸만 있으면 무슨 표인지 모른다.
   function ladderStrip(s) {
     if (!pinned(s)) return ''
+    const aim = aimOf(s)
+    if (aim) return `<span class="fr-head"><span>${aim.won ? '3월부터 다닐 학교' : aim.by ? aim.by.replace(/ 정함$/, ' 정한 고등학교') : '가고 싶은 고등학교'}</span>${betTag(s) || `<span class="fr-key"><small>${aim.left}</small></span>`}</span>${aimRowOf(s, aim)}`
     const look = ladder(s)
     // 약속을 걸어 둔 동안에는 그 쪽지가 자석 설명 자리에 붙는다.
     return `<span class="fr-head"><span>${headline(s, look)}</span>${betTag(s) || key(s, look)}</span>${ladderRow(s)}`
@@ -157,10 +269,23 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNot
   // 흐르는 화면의 왼쪽 아래. 휴대폰에서는 가족 판의 접힌 줄에 배치표만 들어간다.
   function fridgeDoor(s) {
     const note = memo(s),
+      goal = aimPaper(s),
       open = pinned(s) ? 'data-fr="open" title="누르면 자석을 옮길 수 있어요"' : 'disabled'
     return (
-      `<section class="fr-door" aria-label="냉장고 문"><button type="button" class="fr-chart" ${open}>${chart(s)}</button>` +
+      `<section class="fr-door" aria-label="냉장고 문"${goal ? ' data-aim' : ''}>` +
+      `<button type="button" class="fr-aim" data-fr="aim" title="누르면 이 학교가 무엇을 보는지 나와요"${goal ? '' : ' hidden'}>${goal}</button>` +
+      `<button type="button" class="fr-chart" ${open}>${chart(s)}</button>` +
+      `<button type="button" class="fr-tiny" ${open}${goal ? '' : ' hidden'}>${tiny(s)}</button>` +
       `<p class="fr-memo"${note ? '' : ' hidden'}>${note}</p></section>`
+    )
+  }
+  // 넓은 화면에서 고등학교 쪽지 옆으로 밀려난 대학 배치표. 불 켜진 칸만 작게 남는다.
+  function tiny(s) {
+    if (!pinned(s)) return ''
+    const look = ladder(s)
+    return (
+      `<i>대학 배치표</i><span class="fr-lamps">${look.cells.map((c, i) => `<s data-state="${c.state}"${look.clear && i === look.now ? ' data-now' : ''}></s>`).join('')}</span>` +
+      `<span>${look.clear ? `이대로면 <b>${place(look)}</b>쯤` : '아직 몰라요'}</span>`
     )
   }
   const last = new WeakMap()
@@ -172,7 +297,17 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNot
   function fridgeRefresh() {
     if (typeof document === 'undefined' || typeof s === 'undefined' || !s?.family) return
     document.querySelectorAll('.fr-chart').forEach((el) => put(el, chart(s)))
-    const note = memo(s)
+    const note = memo(s),
+      goal = aimPaper(s)
+    document.querySelectorAll('.fr-aim').forEach((el) => {
+      put(el, goal)
+      el.hidden = !goal
+      el.closest('.fr-door').toggleAttribute('data-aim', !!goal)
+    })
+    document.querySelectorAll('.fr-tiny').forEach((el) => {
+      put(el, tiny(s))
+      el.hidden = !goal
+    })
     document.querySelectorAll('.fr-memo').forEach((el) => {
       put(el, note)
       el.hidden = !note
@@ -266,6 +401,67 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNot
   function fridgeSheet() {
     modal('냉장고에 붙은 배치표', sheet(s))
   }
+
+  // 쪽지를 누르면 열리는 종이. 그 학교가 무엇을 보는지, 우리는 어디까지 왔는지, 붙으면 집이 어떻게 달라지는지 적는다.
+  const steps = ['아직 멀어요', '조금 멀어요', '해 볼 만해요', '가까워요']
+  const studies = {
+    sci: '수학과 과학을 훨씬 많이 배워요. 다들 잘하는 아이들이라 그 두 과목은 등수가 많이 밀려요.',
+    lang: '영어가 빨리 늘어요. 다들 영어를 잘해서 등수는 많이 밀리고, 과학 수업은 적어요.',
+    jasa: '다섯 과목을 조금씩 더 많이 배워요. 잘하는 아이들이 모여서 등수는 다 조금씩 밀려요.',
+    art: '하루에 몇 시간씩 실기를 배워요. 그만큼 수학과 과학은 덜 배워요.',
+    work: '기계와 전기를 배워요. 다섯 과목은 덜 배우고, 고3이 되면 회사에 먼저 원서를 낼 수 있어요.',
+    local: '다섯 과목을 골고루 배워요. 저녁 학원도 지금처럼 다닐 수 있어요.',
+  }
+  const rulesOfHigh = (s, kind) =>
+    ({
+      sci: '영재학교는 붙은 다음에 안 가겠다고 해도 돼요. 과학고는 붙으면 올해 다른 고등학교에 못 가요.',
+      art: '붙으면 올해 다른 고등학교에 못 가요. 떨어지면 일반고에 가요.',
+      work: '붙으면 올해 다른 고등학교에 못 가요. 떨어지면 특성화고나 일반고에 갈 수 있어요.',
+      local: '중3 겨울에 가고 싶은 학교를 적어 내고, 1월 말에 추첨 결과가 나와요.',
+    })[kind] ||
+    (cityZone(s.area)
+      ? '이 원서를 쓰면 일반고는 집 근처 두 곳만 적을 수 있어요. 서울 전체에서 고르는 두 칸은 못 써요.'
+      : s.area === 5
+        ? '이 원서를 쓰면 읍내 일반고에는 같이 못 내요. 떨어지면 48분 걸리는 학교로 가요.'
+        : '이 원서를 쓰면 일반고 1지망은 못 써요. 떨어지면 2지망으로 적은 학교부터 봐요.')
+  const facts = (s, kind) => {
+    const h = highs[kind]
+    return [
+      ['돈', h.fee ? `한 달에 <b>${h.fee}만 원</b>${h.dorm ? '(밥값과 기숙사비)' : '을 내요'}. 들어갈 때 ${h.first}만 원이 더 들어요.` : kind === 'work' ? `등록금이 없어요. 들어갈 때 작업복값 ${h.first}만 원쯤만 들어요.` : '등록금이 없어요.'],
+      ['다니기', h.dorm ? '<b>기숙사</b>에 살고 주말에 집에 와요. 평일 저녁에는 학원에 못 가요.' : kind === 'local' ? '집에서 가까운 학교로 가요.' : `집에서 <b>${h.commute}분</b>쯤 걸려요.`],
+      ['공부', studies[kind]],
+      ['원서', rulesOfHigh(s, kind)],
+    ]
+  }
+  // 아이가 정한 목표를 떼면 아이가 서운해하고, 내가 정한 목표를 떼면 아이가 홀가분해한다.
+  const offFx = (s) => (aimBy(s) === 'parent' ? '신뢰+2 스트레스-3' : '의욕-5 신뢰-2 스트레스-2')
+  function aimPage(s) {
+    const a = aimOf(s)
+    if (!a) return `<div class="fr-plan"><p>냉장고에 붙은 고등학교 이름을 뗐어요.</p><button type="button" class="gold wide" data-fr="shut">알겠어요</button></div>`
+    const near = a.won || a.kind === 'local' ? null : highNear(s, a.kind),
+      shown = near && s.정보 >= 20,
+      about = a.kind === 'art' && artOf(s) === 2 ? highAbout.sport : highAbout[a.kind === 'sci' && a.school === highNames.gift ? 'gift' : a.kind]
+    return (
+      `<div class="fr-plan" data-kind="${a.kind}"><p class="fr-about">${about.replace(/^[^:]+: /, '').replace('시·도', '시\u2060·\u2060도')}</p>` +
+      `<div class="fr-big">${aimWay(s, a, 44, 68)}${a.level >= 0 && !a.won ? `<ol>${steps.map((w, n) => `<li${n === a.level ? ' aria-current="true"' : ''}>${w}</li>`).join('')}</ol>` : ''}</div>` +
+      `<p class="fr-sum"><b>${a.word}</b> ${[aimMoved(a.move), a.left].filter(Boolean).join('. ')}</p>` +
+      (shown
+        ? `<h3>이 학교가 보는 것</h3><ul class="fr-look">${near.rows.map((r) => `<li${r.ok ? ' data-ok' : ''}><i>${r.ok ? '○' : '△'}</i>${r.name}<b>${r.now}</b></li>`).join('')}</ul>`
+        : '') +
+      (a.lack ? `<p class="fr-want">${a.lack}.</p>` : '') +
+      `<h3>${a.won ? '3월부터 달라지는 것' : '이 학교에 가면'}</h3><dl>${facts(s, a.kind)
+        .map(([name, text]) => `<dt>${name}</dt><dd>${text}</dd>`)
+        .join('')}</dl>` +
+      (a.won || a.waiting
+        ? ''
+        : `<button type="button" class="fr-off" data-fr="off"><span>${tell(s, aimBy(s) === 'parent' ? '“없던 걸로 하자” 하고 뗀다' : '{아이}한테 말하고 냉장고에서 뗀다')}</span>${chips(s, offFx(s))}</button>`) +
+      '</div>'
+    )
+  }
+  function aimSheet() {
+    const a = aimOf(s)
+    if (a) modal(a.school, aimPage(s))
+  }
   if (typeof document !== 'undefined')
     document.addEventListener('click', (e) => {
       const b = e.target.closest?.('[data-fr]')
@@ -274,6 +470,24 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNot
       if (what === 'open') {
         if (typeof sfx === 'function') sfx('page')
         fridgeSheet()
+      } else if (what === 'aim') {
+        if (typeof sfx === 'function') sfx('page')
+        aimSheet()
+      } else if (what === 'shut') setClose()
+      else if (what === 'off') {
+        const box = document.querySelector('.fr-plan'),
+          school = aimOf(s)?.school
+        if (!box || !school) return
+        const moved = applyEffects(s, offFx(s))
+        setAim(s, null)
+        note(s, '냉장고에서 뗀 고등학교', tell(s, `냉장고에 붙여 둔 ${school} 이름을 뗐다. 어디에 갈지는 다시 생각해 보기로 했다.`), 'fridge')
+        if (typeof sfx === 'function') sfx('page')
+        save()
+        box.outerHTML = aimPage(s)
+        fridgeRefresh()
+        if (typeof panelRefresh === 'function') panelRefresh()
+        if (typeof panelMoved === 'function' && moved.length) panelMoved(moved)
+        document.querySelector('.fr-plan button')?.focus({ preventScroll: true })
       } else if (what === 'wish') {
         s.magnet = +n
         if (typeof sfx === 'function') sfx('stamp')
@@ -285,5 +499,5 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNot
         if (typeof panelRefresh === 'function') panelRefresh()
       }
     })
-  return { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNote, caresOf }
+  return { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNote, caresOf, aimOf, aimThen, aimWay, aimMoved, aimNews, aimSheet, schoolArt }
 })()

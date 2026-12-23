@@ -405,7 +405,10 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
       mates = [byMates, ...say('{친구} {단짝}').split(' ')]
     if (clash() === upLate && upLate.test(said)) return say('“' + plainWant(plainList()[0] || '이번에는 푹 쉬게 해 줘.') + '”')
     if (!lonesome() || (!hushed() && !mates.some((w) => (w.test ? w.test(said) : said.includes(w))))) return said
-    const list = hushList().filter((w) => w !== v.want)
+    const all = hushList(),
+      rest = all.filter((w) => w !== v.want),
+      // 할 말이 하나뿐이면 방금 한 말이라도 다시 한다.
+      list = rest.length ? rest : all
     return say('“' + plainWant(list[s.turn % list.length]) + '”')
   }
   // 부탁을 들어줬을 때와 안 들어줬을 때. 아이 일로 집이 무거울 때는 농담으로 대답하지 않는다.
@@ -534,10 +537,33 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
   // 오래 미룬 일은 카드에 적히고, 짝이 먼저 말을 꺼낸다.
   const longAgo = (n) => (n < 12 ? (count[n] || '열한') + ' 달째' : n < 24 ? '1년 넘게' : Math.floor(n / 12) + '년 넘게')
   const reminders = {
-    near: ['“{아이}이/가 요즘 당신 언제 오냐고 자꾸 물어.”', '“당신이 {아이} 옆에 앉아 본 게 언제야?”'],
-    work: ['“당신 보너스 나오면 카드값부터 갚기로 했잖아. 보너스는 언제 나와?”', '“당신 회사 일 너무 미루는 거 아니야? 박 부장님이 뭐라고 안 하셔?”'],
-    info: ['“다른 집은 입시 설명회를 벌써 몇 번씩 갔대. 우리는 언제 가?”', '“입시 설명회 문자가 또 왔더라. 이번에도 그냥 지워?”'],
-    us: ['“우리 둘이 밥 먹은 게 언제야?”', '“당신, 나 신발 새로 산 것도 몰랐지? 요즘 나한테 관심이 없어.”'],
+    near: [
+      '“{아이}이/가 요즘 당신 언제 오냐고 자꾸 물어.”',
+      '“당신이 {아이} 옆에 앉아 본 게 언제야?”',
+      '“{아이}이/가 요즘 무슨 노래 듣는지 알아? 나도 어제 알았어.”',
+      '“지난주에 {아이}이랑/랑 무슨 얘기 했어? 밥 먹으라는 말 빼고.”',
+    ],
+    work: [
+      '“당신 보너스 나오면 카드값부터 갚기로 했잖아. 보너스는 언제 나와?”',
+      '“당신 회사 일 너무 미루는 거 아니야? 박 부장님이 뭐라고 안 하셔?”',
+      '“올해 월급 얘기는 했어? 작년에도 말 못 하고 그냥 넘어갔잖아.”',
+      '“당신 요즘 회사에서 제일 먼저 나온다며. 눈치 안 보여?”',
+      '“야근 수당이 안 들어온 지 꽤 됐더라. 회사 일은 언제 챙길 거야?”',
+      '“요즘 회식 얘기가 하나도 없네. 당신만 빼고 하는 거 아니야?”',
+      '“옆자리 후배가 먼저 승진했다며. 당신은 괜찮아?”',
+    ],
+    info: [
+      '“다른 집은 입시 설명회를 벌써 몇 번씩 갔대. 우리는 언제 가?”',
+      '“입시 설명회 문자가 또 왔더라. 이번에도 그냥 지워?”',
+      '“{이웃} 엄마는 대학 이름을 줄줄 외우더라. 나는 반도 못 알아들었어.”',
+      '“입시가 또 바뀐다는데 우리만 모르고 있는 거 아니야?”',
+    ],
+    us: [
+      '“우리 둘이 밥 먹은 게 언제야?”',
+      '“당신, 나 신발 새로 산 것도 몰랐지? 요즘 나한테 관심이 없어.”',
+      '“휴대폰에 우리 둘이 찍은 사진이 한 장도 없더라. 다 {아이} 사진이야.”',
+      '“요즘 우리가 하는 얘기는 관리비 아니면 {아이} 성적이야.”',
+    ],
   }
   const neglect = {
     near: '{아이} 옆에 못 있었어요. 멀어지기 시작해요.',
@@ -547,31 +573,120 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
   }
   const forgotten = () =>
     [...v.o.roles].filter((r) => r.since > 8).sort((a, b) => b.since - a.since || a.key.localeCompare(b.key))[0]
-  // 내 카드 줄 위에서 짝이 먼저 묻는다.
+  // 내 카드 줄 위에서 짝이 묻는 말. 집 형편마다 따로 두고, 형편이 여럿 겹치면 지난 계절에 안 한 얘기부터 한다.
+  const asks = {
+    away: [
+      '“{아이} 저녁은 당신이 챙겨. 주말에 전화할게.”',
+      '“{아이} 밥은 제때 먹어? 당신이 뭘 맡을 건지만 알려 줘.”',
+      '“{아이} 학교 서류는 안방 서랍에 있어. 나머지는 당신이 챙겨.”',
+    ],
+    hurt: [
+      '“{아이} 일은 우리가 나눠서 하자. 당신은 뭘 맡을래?”',
+      '“학교에서 오는 전화는 내가 받을게. 당신은 뭘 맡을래?”',
+      '“나는 요즘 일이 손에 안 잡혀. 둘이 하나씩 나눠서 하자.”',
+      '“{아이} 혼자 있는 저녁은 없게 하자. 당신은 뭘 맡을래?”',
+    ],
+    money: [
+      '“통장 봤지? 이번에는 당신이 뭘 맡을래?”',
+      '“카드값 나가고 나면 남는 게 없어. 당신은 뭐 맡을 거야?”',
+      '“아까 장 보다가 고기는 도로 내려놓고 왔어. 이번에는 뭐부터 할래?”',
+      '“다음 주에 보험료 나가는데 통장에 그 돈이 없어. 어떻게 할래?”',
+      '“월급날까지 열흘 남았는데 벌써 이만큼이야. 당신은 뭐 맡을 거야?”',
+      '“나 신발 밑창이 떨어졌는데 그냥 신고 다녀. 이번에는 뭐부터 할까?”',
+    ],
+    worn: [
+      '“당신 얼굴이 말이 아니야. 무리하지 말고 하나만 맡아.”',
+      '“어제 양치하다가 졸더라. 이번에는 제일 덜 힘든 걸로 골라.”',
+      '“당신 요즘 저녁만 먹으면 그대로 잠들어. 하나만 해, 나머지는 내가 할게.”',
+      '“주말에 열한 시간을 자고도 눈이 빨개. 뭘 맡든 잠은 자고 해.”',
+      '“당신이 쓰러지면 우리 집은 누가 챙겨. 이번에는 하나만 해.”',
+      '“아침마다 알람을 네 번씩 끄잖아. 그 몸으로 다 하려고 하지 마.”',
+      '“당신 요즘 숟가락 들고 멍하니 있을 때가 많아. 하나만 맡아.”',
+    ],
+    cold: [
+      '“…그래서 당신은 뭐 할 건데?”',
+      '“당신 하고 싶은 거 해. 어차피 나한테는 안 물어보잖아.”',
+      '“이런 건 그냥 카톡으로 보내도 되는데. 뭐 할 거야?”',
+      '“지난번에도 말만 하고 안 했잖아. 이번에는 뭐 할 거야?”',
+      '“정하면 알려 줘. 나는 {아이} 방에 가 있을게.”',
+      '“당신이 뭘 맡든 나는 하던 대로 할게.”',
+    ],
+    again: [
+      '“우리도 재수네. 당신은 뭐 맡을래?”',
+      '“작년에 해 봐서 뭐가 힘든지는 알잖아. 당신은 뭐 맡을래?”',
+      '“학원비 내는 날은 내가 챙길게. 당신은 뭐 맡을래?”',
+    ],
+    last: [
+      '“이제 우리도 고3이야. 당신은 뭐 맡을래?”',
+      '“{아이}보다 우리가 더 떨고 있는 것 같아. 하나씩 나눠서 하자.”',
+      '“아침밥은 내가 맡을게. 당신은 뭐 할래?”',
+      '“수능 날 휴가는 둘 다 내자. 그때까지 당신은 뭐 맡을래?”',
+    ],
+    usual: [
+      '“{철}에는 당신이 뭘 맡을래? 나는 남은 거 할게.”',
+      '“지난번에는 내가 먼저 골랐으니까 이번에는 당신이 먼저 골라.”',
+      '“나는 빨래랑 장보기 할게. 당신은 뭐 할래?”',
+      '“둘 다 바쁘다고 미루지 말고 하나씩만 정하자. 당신은 뭐 할래?”',
+      '“달력 보니까 이번 석 달도 금방 가겠더라. 당신은 뭐 맡을래?”',
+      '“가위바위보로 정할까? 아니다, 당신이 먼저 골라.”',
+      '“나는 뭘 맡아도 괜찮으니까 당신이 먼저 정해.”',
+    ],
+    spring: ['“새 학기라 학교에 낼 서류가 산더미야. 그건 내가 쓸게. 당신은?”'],
+    summer: ['“곧 방학인데 {아이} 점심은 누가 챙기지? 당신은 뭐 맡을래?”'],
+    fall: ['“추석 지나고 나면 정신없을 거야. 미리 정하자. 당신은 뭐 할래?”'],
+    winter: ['“연말에는 둘 다 약속이 많잖아. 미리 정해 두자. 당신은 뭐 할래?”'],
+  }
+  // 얼마 전에 한 말은 다른 말이 떨어질 때까지 미룬다. 무슨 말을 했는지는 방향을 정할 때 적어 둔다(confirm).
+  function freshSay(slot, list) {
+    const old = (s.snSaid || []).filter((w) => list.includes(w)),
+      said = list.length > 1 ? old.slice(1 - list.length) : []
+    return ((v.says ||= {})[slot] = pickOne(s, 'sn/' + slot, list.filter((w) => !said.includes(w))))
+  }
   function askPartner() {
-    if (away()) return say('“{아이} 저녁은 당신이 챙겨. 주말에 전화할게.”')
-    if (hurtKid() && s.부부 >= 40) return say('“{아이} 일은 우리가 나눠서 하자. 당신은 뭘 맡을래?”')
-    if (s.현금 < 60) return '“통장 봤지? 이번에는 당신이 뭘 맡을래?”'
-    if (s.체력 < 42) return '“당신 얼굴이 말이 아니야. 무리하지 말고 하나만 맡아.”'
-    if (s.부부 < 40) return '“…그래서 당신은 뭐 할 건데?”'
-    const late = !passed() && forgotten()
-    if (late) return say(reminders[late.key][Math.floor(s.turn / 3) % 2])
-    if (year(s) >= 10) return '“우리도 재수네. 당신은 뭐 맡을래?”'
-    if (year(s) === 9 && !passed()) return '“이제 우리도 고3이야. 당신은 뭐 맡을래?”'
-    return '“' + nowSeason() + '에는 당신이 뭘 맡을래? 나는 남은 거 할게.”'
+    const late = !passed() && !away() && forgotten(),
+      home = !away(),
+      now = [
+        !home && 'away',
+        home && hurtKid() && s.부부 >= 40 && 'hurt',
+        home && s.현금 < 60 && 'money',
+        home && s.체력 < 42 && 'worn',
+        home && s.부부 < 40 && 'cold',
+        late && 'late',
+      ].filter(Boolean)
+    // 급한 형편이 없을 때만 학년과 철 얘기를 한다.
+    if (!now.length) now.push(year(s) >= 10 ? 'again' : year(s) === 9 && !passed() ? 'last' : 'usual')
+    // 지난 계절에 돈 얘기를 했으면 이번에는 몸 얘기를 한다. 큰일을 겪는 아이 얘기만은 늘 먼저 한다.
+    const topic = now[0] === 'hurt' ? 'hurt' : now.find((k) => k !== s.snAsk) || now[0],
+      season = topic === 'usual' && !passed() ? asks[['spring', 'summer', 'fall', 'winter'][seasonOf(s)]] : []
+    v.ask = topic
+    return say(freshSay('ask', topic === 'late' ? reminders[late.key] : [...asks[topic], ...season]).replace('{철}', nowSeason()))
   }
   const partnerTone = () =>
     s.부부 < 30 && v.role !== 'us' ? 'awkward' : { work: 'tired', us: 'smile' }[v.role] || (s.부부 < 40 ? 'awkward' : 'smile')
   // 시간표를 본 아이의 한마디. 예보가 힘들다고 하면 수업 수와 상관없이 그 말부터 한다.
   // 아래 경고와 같은 문턱을 쓴다. 웃으며 ‘할 만해’라고 하는 밑에 경고가 뜨지 않는다.
   const groans = {
-    화: ['sulky', ['자꾸 화가 나.', '머리가 꽉 찼어.', '나 너무 답답해.']],
-    탈: ['sleepy', ['나 언제 자?', '코피 날 것 같아.', '나 언제 쉬어?']],
-    잠: ['sleepy', ['학교에서 졸 것 같아.', '아침마다 졸려.', '하품이 안 멈춰.']],
-    싫: ['sulky', ['다 하기 싫어.', '이거 왜 해야 돼?', '하기 싫은데.']],
-    벅: ['uneasy', ['조금 답답해.', '짜증 날 것 같은데.', '나 좀 벅차.']],
-    맘: ['uneasy', ['왠지 기분이 별로야.', '그냥 그래.', '나 혼자 있고 싶어.']],
-    곤: ['uneasy', ['좀 피곤하긴 해.', '조금 졸리긴 해.', '일찍 자고 싶어.']],
+    화: ['sulky', ['자꾸 화가 나.', '머리가 꽉 찼어.', '나 너무 답답해.', '지금은 말 걸지 마.', '베개에 대고 소리 지를래.', '별일도 아닌데 눈물 나.']],
+    탈: ['sleepy', ['나 언제 자?', '코피 날 것 같아.', '나 언제 쉬어?', '다리에 힘이 없어.', '서 있어도 눈이 감겨.']],
+    잠: ['sleepy', ['학교에서 졸 것 같아.', '아침마다 졸려.', '하품이 안 멈춰.', '눈이 뻑뻑해.', '한 시간만 더 자고 싶어.', '1교시부터 졸겠다.']],
+    싫: ['sulky', ['다 하기 싫어.', '이거 왜 해야 돼?', '하기 싫은데.', '안 하면 안 돼?', '그냥 누워 있고 싶어.', '재미있는 게 하나도 없어.']],
+    벅: ['uneasy', ['조금 답답해.', '짜증 날 것 같은데.', '나 좀 벅차.', '숙제가 밀릴 것 같아.', '하나만 빼면 안 돼?', '생각만 해도 한숨 나와.']],
+    맘: ['uneasy', ['왠지 기분이 별로야.', '그냥 그래.', '나 혼자 있고 싶어.', '노래나 들을래.', '이유는 없는데 짜증 나.', '방에 들어가도 돼?', '몰라. 묻지 마.']],
+    곤: ['uneasy', ['좀 피곤하긴 해.', '조금 졸리긴 해.', '일찍 자고 싶어.', '어깨가 좀 뻐근해.', '오늘은 좀 눕고 싶어.', '주말에 늦잠 자도 돼?']],
+  }
+  // 힘들다는 말이 아닐 때. 빈 저녁이 몇 개냐에 따라 갈린다. 짧은 말풍선이라 열일곱 자를 넘기지 않는다.
+  const boardWords = {
+    way: ['나 언제 자?', '일주일이 여드레면 되겠네.', '숨은 언제 쉬어?', '이걸 다 하라고?'],
+    over: ['저녁은 차에서 먹어?', '차에서 숙제해야겠네.', '씻고 바로 자야겠네.', '숙제만 하다 자겠네.'],
+    overOld: ['저녁은 또 편의점이야?', '또 삼각김밥 먹겠네.', '집에 오면 열한 시겠네.', '숙제는 새벽에 해야겠네.'],
+    full: ['이제 시간표 꽉 찼어.', '여기서 더는 못 넣어.', '빈칸이 하나도 없네.', '꽉꽉 채웠네.'],
+    none: ['학원이 없어? 진짜지?', '학원 가방 치워도 돼?', '저녁마다 집에 있는 거야?', '나 저녁에 뭐 하지?', '이거 오래 갔으면 좋겠다.', '매일 집밥 먹겠네.'],
+    fit: ['이 정도면 할 만해.', '이건 할 수 있어.', '나쁘지 않은데?', '이대로 하면 되겠네.', '생각보다 괜찮은데?', '딱 적당한 것 같아.', '이 정도는 버틸 수 있어.', '저녁은 집에서 먹겠네.'],
+    // 학교에서 큰일을 겪는 아이는 신이 나서 말하지 않는다.
+    hurtFit: ['이 정도는 할 수 있어.', '이만큼만 할게.', '응. 할게.'],
+    hurtFree: ['집에 일찍 오는 날이 있네.', '일찍 오는 날은 방에 있을래.', '집에 있는 날이 더 좋아.'],
+    hurtNone: ['저녁에 다 집에 있는 거지?', '이제 학교만 갔다 오면 돼?', '집에만 있어도 되는 거지?'],
+    free: ['놀 시간도 있네?', '어, 빈 날이 꽤 있네?', '이날 나 뭐 하지?', '바꾸기 없기다?', '빈칸이 제일 좋아.', '나 이거 마음에 들어.', '주말에 늦잠 자도 되겠네.'],
   }
   function groan({ after, change, lessons, comfort }) {
     if (after.피로 >= 72) return '탈'
@@ -587,17 +702,18 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
     const n = lessonCount(board),
       over = n - comfort(s)
     if (passed()) return ['cheer', '진짜 아무것도 안 해도 돼?']
-    const visit = Math.floor(s.turn / 3) % 3
+    const visit = Math.floor(s.turn / 3) % 3,
+      told = (list) => freshSay('board', list)
     if (boarding()) return ['quiet', ['전화는 일요일에만 돼.', '반찬은 멸치 말고 장조림 보내 줘.', '여기는 불을 열두 시에 꺼.'][visit]]
     if (allDay()) return ['quiet', ['학원이 열 시에 끝나. 저녁은 거기서 먹어.', '저녁밥은 학원이 더 맛있어. 미안.', '토요일만 집에서 저녁 먹네.'][visit]]
     const hurt = groan(ahead())
-    if (hurt) return [groans[hurt][0], groans[hurt][1][visit]]
-    if (over > 1) return ['sleepy', '나 언제 자?']
-    if (over === 1) return ['uneasy', stage(s) > 1 ? '저녁은 또 편의점이야?' : '저녁은 차에서 먹어?']
-    if (!over) return ['quiet', '이제 시간표 꽉 찼어.']
-    if (hurtKid()) return n ? ['quiet', over === -1 ? '이 정도는 할 수 있어.' : '집에 일찍 오는 날이 있네.'] : ['quiet', '저녁에 다 집에 있는 거지?']
-    if (!n) return ['giggle', '학원이 없어? 진짜지?']
-    return over === -1 ? ['home', '이 정도면 할 만해.'] : ['giggle', '놀 시간도 있네?']
+    if (hurt) return [groans[hurt][0], told(groans[hurt][1])]
+    if (over > 1) return ['sleepy', told(boardWords.way)]
+    if (over === 1) return ['uneasy', told(stage(s) > 1 ? boardWords.overOld : boardWords.over)]
+    if (!over) return ['quiet', told(boardWords.full)]
+    if (hurtKid()) return ['quiet', told(!n ? boardWords.hurtNone : over === -1 ? boardWords.hurtFit : boardWords.hurtFree)]
+    if (!n) return ['giggle', told(boardWords.none)]
+    return over === -1 ? ['home', told(boardWords.fit)] : ['giggle', told(boardWords.free)]
   }
 
   // ── 석 달 뒤 ────────────────────────────────────────
@@ -830,7 +946,7 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
       .map((i) => `<li data-sub="${i}"><span class="sn-stack"></span><small>${subjectName(i)}</small></li>`)
       .join('')}</ul>
     <div class="sn-reach" hidden><p class="sn-aim"></p><p class="sn-rank"></p>
-      <div class="sn-lamps" role="img">${rungs.map(([name]) => `<i>${name.replace(' ', '')}</i>`).join('')}<u class="sn-pin"></u></div></div>
+      <div class="sn-lamps" role="img">${rungs.map(([name]) => `<i>${name.replace(' ', '')}</i>`).join('')}<u class="sn-pin"></u></div><div class="sn-road"></div></div>
     <div class="sn-cells">
       ${cell('us', 'sn-bond', say('{아이}과/와 나'), pairFrame() + gaugeFrame('신뢰'))}
       ${cell('mood', 'sn-bond', say('{이름} 의욕'), gaugeFrame('열정'))}
@@ -1017,6 +1133,17 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
     // 배치표가 냉장고에 붙기 전에는 무엇인지 알 수 없는 등이라 숨긴다.
     row.hidden = finished(s) || year(s) >= 10 || !pinned(s)
     if (row.hidden) return
+    // 가고 싶은 고등학교를 정한 중학생에게는 대학 배치표보다 그 학교까지 가는 길이 먼저다. 카드를 바꾸면 아이가 걸어가는 자리가 바뀐다.
+    const goal = typeof aimThen === 'function' ? aimThen(s, f.growth, v.keep ? 12 : 3) : null
+    row.toggleAttribute('data-aim', !!goal)
+    if (goal) {
+      const move = goal.still ? '' : ` <b>${goal.move > 0 ? '▲ 가까워져요' : goal.move < 0 ? '▼ 멀어져요' : '그대로예요'}</b>`
+      row.querySelector('.sn-road').innerHTML = aimWay(s, goal, 26, 36)
+      row.querySelector('.sn-aim').innerHTML = `<b>${goal.school}</b>`
+      row.querySelector('.sn-rank').dataset.way = way(goal.move, 1)
+      row.querySelector('.sn-rank').innerHTML = goal.waiting ? '발표를 기다려요' : goal.word + move
+      return
+    }
     const look = ladder(s, paceOf(f), v.keep ? 12 : 3),
       lamps = row.querySelector('.sn-lamps'),
       rank = row.querySelector('.sn-rank')
@@ -1821,6 +1948,21 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
       .map((c) => `<li>${c}</li>`)
       .join('')}</ul>`
   }
+  // 가고 싶은 고등학교에 지난 석 달 동안 얼마나 가까워졌나. 추첨으로 가는 일반고는 가까워질 것이 없어서 뺀다.
+  function goalLine() {
+    const a = !passed() && typeof aimOf === 'function' ? aimOf(s) : null
+    if (!a || a.kind === 'local') return ''
+    const told = a.won
+      ? '합격 통지서가 냉장고에 붙어 있어요'
+      : a.waiting
+        ? '원서를 냈어요. 발표를 기다려요'
+        : a.move
+          ? aimMoved(a.move)
+          : s.high.log.length > 1
+            ? '석 달 전과 비슷해요'
+            : ''
+    return `<div class="sn-goal"${a.move ? ` data-way="${a.move > 0 ? 'up' : 'down'}"` : ''}>${aimWay(s, a, 28, 40)}<p><b>${a.school}</b> <i>${a.won ? '' : a.word}</i><small>${[told, a.won || a.waiting ? '' : a.lack].filter(Boolean).join('. ')}</small></p></div>`
+  }
   function reportHtml(r) {
     const fit = r.fit && `<span><small>새로 알았다</small><b>${r.fit.text}</b></span>`,
       why = whyNow(),
@@ -1839,6 +1981,7 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
         .map((key, i) => gaugeRow(key, i + 2))
         .join('')}</ul>
       ${sumLine(r)}</div></div>
+      ${goalLine()}
       ${notes ? `<div class="sn-notes">${notes}</div>` : ''}
       ${worthLine(r)}
       ${toldLine(r)}
@@ -1987,6 +2130,10 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
     v.item.settled = true
     if (v.tired) s.tiredSaid = [...(s.tiredSaid || []).filter((w) => w !== v.tired), v.tired].slice(-8)
     if (v.want) s.wantSaid = [...(s.wantSaid || []).filter((w) => w !== v.want), v.want].slice(-60)
+    // 짝이 물은 말과 시간표를 본 아이의 말도 적어 둔다. 예전 저장에는 없다.
+    const heardNow = Object.values(v.says || {})
+    if (heardNow.length) s.snSaid = [...(s.snSaid || []).filter((w) => !heardNow.includes(w)), ...heardNow].slice(-40)
+    if (v.ask) s.snAsk = v.ask
     const plan = boardOf(choice.dir, choice.once)
     if (!passed()) keepBlank(choice.board, plan, !!choice.once || choice.dir !== v.o.now.dir)
     // 내 손으로 바꾼 저녁은 석 달 뒤 결산에서 무엇이 됐는지 말해 준다.

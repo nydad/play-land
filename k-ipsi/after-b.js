@@ -277,13 +277,37 @@ Object.assign(afterBook, {
     { t: '아랫집 수능이 끝났는데 {짝}은/는 아직도 까치발로 걷는다. 열흘을 그랬더니 종아리가 뭉쳤단다. {아이}은/는 벌써 방에서 줄넘기를 뛴다.', place: 'living', who: 'family', face: 'giggle', run: 'walk', emote: '땀' },
   ],
   'c-fail': [
-    { t: '이번에는 {아이}이/가 먼저 국밥집에 가자고 했다. 자사고에 떨어진 날 간 집이다. 일반고 얘기도 먼저 꺼내는 걸 보니 많이 괜찮아진 것 같다.', place: 'snack', who: 'family', face: 'home', run: 'talk' },
-    { t: '{아이}이/가 집 앞 일반고까지 걸어 봤더니 12분밖에 안 걸린다며 좋아했다. {짝}은/는 접수가 다 끝난 자사고 추가 모집 화면을 아직도 들여다본다.', place: 'screen', who: 'partner', face: 'quiet', run: 'talk', emote: '...' },
+    { t: '이번에는 {아이}이/가 먼저 국밥집에 가자고 했다. 고등학교에 떨어지고 나서 갔던 그 집이다. 면접 얘기도 먼저 꺼내는데 이제는 웃으면서 한다.', place: 'snack', who: 'me', face: 'home', run: 'talk' },
+    { t: '자리가 남은 고등학교에 전화해 본 뒤로 내가 통화만 하면 {아이}이/가 방에서 나와 본다. 보험 회사라고 했더니 도로 들어갔다. 이제 그만 알아봐야겠다.', place: 'hallway', who: 'me', face: 'uneasy', run: 'phone', emote: '...', if: (s) => s.turn < 84 },
+    { t: '떨어지고 시작한 고등학교 수학 문제집에 {아이}이/가 모르는 문제마다 별표를 쳐 놨다. 푼 문제보다 별표가 더 많다. 그래도 그만하자는 말은 안 한다.', place: 'desk', who: 'child', face: 'focus', run: 'write' },
   ],
+  // 첫 등록금을 낸 뒤. 자사고, 외고, 예고와 체고가 따로 있다.
   'c-pass': [
-    { t: '자사고 예비 소집에 다녀오는 버스에서 {아이}이/가 영어 단어장을 꺼냈다. 옆자리 애도 단어장을 보고 있었다. 벌써 시작이구나 싶어 긴장됐다.', place: 'busStop', who: 'mate', face: 'focus', run: 'rest' },
-    { t: '{친구}이/가 자사고 합격을 축하한다며 케이크를 사 왔다. 안 가기로 했다는 말을 아직 못 들은 거다. {아이}이/가 촛불을 끄고 나서야 말하는데 나도 민망했다.', place: 'living', who: 'friend', face: 'quiet', run: 'rest', emote: '...' },
-    { t: '자사고를 안 보낸 뒤로 말이 없던 {짝}이/가 저녁을 먹다가 {아이}한테 붙은 것만 해도 대단한 거라고 했다. 이제 좀 풀린 것 같다.', place: 'dinner', who: 'family', face: 'quiet', run: 'rest', fx: '부부+1' },
+    { t: '등록금 때문에 끊은 학원에서 또 문자가 왔다. 다시 오면 교재비를 빼 준단다. {아이}한테 보여 줬더니 거기 교재가 제일 무거웠다며 웃는다.', place: 'chat', who: 'child', face: 'giggle', run: 'phone' },
+    { t: '자사고 예비 소집에 다녀오는 버스에서 {아이}이/가 영어 단어장을 꺼냈다. 옆자리 애도 단어장을 보고 있었다. 벌써 시작이구나 싶어 긴장됐다.', place: 'busStop', who: 'mate', face: 'focus', run: 'rest', if: (s) => s.turn < 84 },
+    { t: '등록금을 보태 주신 할머니께 {아이}이/가 합격증을 들고 갔다. 할머니는 글자가 작다며 소리 내서 읽으라고 하셨다. {아이}은/는 두 번을 읽었다.', place: 'grandma', who: 'grandma', face: 'shy', run: 'talk' },
+  ],
+  'c-pass-lang': [
+    { t: '등록금 때문에 학원을 하나 끊은 {아이}이/가 그 시간에 중국 드라마를 본다. 외고에 가서 배울 말이니 공부라고 우긴다. 내가 보기에는 자막만 읽는다.', place: 'living', who: 'child', face: 'focus', run: 'rest', if: (s) => s.turn < 84 },
+    { t: '외고 예비 소집에 갔더니 벌써 영어로 떠드는 애들이 있더란다. {아이}은/는 화장실이 어디냐고만 물어보고 왔다. 그것도 우리말로 물었다고 한다.', place: 'hallway', who: 'mate', face: 'shy', run: 'walk', emote: '땀', if: (s) => s.turn < 84 },
+    { t: '등록금을 보태 주신 할머니가 {아이}한테 외국 말을 한마디만 해 보라고 하셨다. {아이}이/가 “니하오” 했더니 그건 나도 안다고 하셨다.', place: 'grandma', who: 'grandma', face: 'giggle', run: 'talk' },
+  ],
+  'c-pass-art': [
+    {
+      t: (s) => '등록금 때문에 학원을 하나 끊었더니 {아이}이/가 그 시간에 ' + ['그림만 그린다', '연습만 한다', '줄넘기만 한다'][artOf(s)] + '. 아직 입학도 안 했다. 수학은 언제 할 거냐고 물으려다가 방학이라 그냥 뒀다.',
+      place: 'room', who: 'child', face: 'focus', run: 'write', if: (s) => s.turn < 84,
+    },
+    {
+      t: (s) => '첫 등록금을 내고 나니 준비물 목록이 왔다. ' + ['붓만 여덟 가지다', '보면대부터 검은 옷까지 열 가지다', '운동화만 세 켤레다'][artOf(s)] + '. {아이}은/는 집에 있는 걸로 된다는데 적어 보니 반은 새로 사야 한다.',
+      place: 'paper', who: 'me', face: 'uneasy', run: 'rest', emote: '돈',
+    },
+    {
+      t: (s) =>
+        '등록금을 보태 주신 할머니께 {아이}이/가 ' +
+        ['할머니 얼굴을 그려서 보냈다. 할머니는 주름을 너무 많이 그렸다고', '한 곡을 녹음해서 보냈다. 할머니는 소리가 작다고', '체육복 입은 사진을 보냈다. 할머니는 살이 빠졌다고'][artOf(s)] +
+        ' 하시면서도 경로당에 다 보여 주셨단다.',
+      place: 'chat', who: 'child', face: 'proud', run: 'phone',
+    },
   ],
   'c-vac2': [
     { t: '수학 시간에 옆자리 애가 대신 물어봐 달라고 해서 {아이}이/가 손을 들었다가 앞에 나가서 풀게 됐다. 저녁에 와서 다시는 대신 안 물어봐 준다고 씩씩거렸다.', place: 'classroom', who: 'teacher', face: 'startled', run: 'rest', emote: '땀' },
@@ -359,14 +383,14 @@ Object.assign(afterBook, {
   'd-wonseo-moms': [
     { t: '재활용장에서 반장 엄마를 또 만났다. 네 명 뽑는 과에 둘 다 넣은 걸 알고 나니 날씨 얘기밖에 할 게 없다. 괜히 다 말했다.', place: 'playground', who: 'leader', face: 'uneasy', run: 'rest', emote: '땀' },
     { t: '창문으로 보고 내려갔는데도 재활용장에서 반장 엄마랑 딱 마주쳤다. 원서를 아직 고민 중이라고 한 게 걸려서 인사만 하고 얼른 올라왔다.', place: 'playground', who: 'leader', face: 'uneasy', run: 'walk', emote: '땀' },
-    { t: '대학 이름이 찍힌 상자를 버리다 들킨 뒤로 다들 우리가 거기에 원서를 넣은 줄 안다. 통학 버스 시간표까지 보내 줘서 그냥 고맙다고 했다.', place: 'chat', who: 'meOnly', face: 'uneasy', run: 'phone', emote: '땀' },
+    { t: '대학 이름이 찍힌 상자를 버리다 들킨 뒤로 다들 우리가 거기에 원서를 넣은 줄 안다. 오늘은 통학 버스 시간표에 하숙집 번호까지 왔다.', place: 'chat', who: 'meOnly', face: 'uneasy', run: 'phone', emote: '땀' },
   ],
   'd-goodnight': [
     {
       t: '밤에 소파에서 졸고 있으면 {아이}이/가 이불을 덮어 주고 간다. 그게 좋아서 자꾸 거실에서 자게 되는데 아침마다 허리가 아프다.', place: 'living', who: 'couple', face: 'giggle', run: 'sleep', emote: 'zzz', light: 'night',
       slip: { t: '새벽에 나온 {아이}이/가 소파에 누운 나를 보고 또 배고프냐고 묻는다. 저번에 꼬르륵 소리를 들킨 뒤로 그런다. 둘이 식빵을 또 구워 먹었다.', place: 'living', who: 'me', face: 'giggle', run: 'rest', emote: '♪', light: 'night' },
     },
-    { t: '깜깜한 거실에서 잘 자라고 인사하다가 {아이}이/가 발가락을 찧은 뒤로는 불을 켜 놓고 인사한다. 쑥스러워하면서도 이제는 꼭 잘 자라고 한다.', place: 'living', who: 'me', face: 'home', run: 'talk', light: 'night', fx: '신뢰+1' },
+    { t: '깜깜한 거실에서 잘 자라고 하다가 {아이}이/가 발가락을 찧은 뒤로 밤에도 불을 켜 둔다. 이제는 {아이}이/가 먼저 “잘 자.” 하고 들어간다.', place: 'living', who: 'me', face: 'home', run: 'talk', light: 'night', fx: '신뢰+1' },
     { t: '{아이}이/가 오늘 국은 진짜 짜다면서 물을 부었다. 저번에 짜증 내고 미안했는지 이번에는 웃으면서 말한다. 내가 요즘 정신이 없어서 간을 못 맞춘다.', place: 'dinner', who: 'me', face: 'home', run: 'talk' },
   ],
   'e-sea-late': [

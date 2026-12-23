@@ -25,6 +25,8 @@ const known = {
   'stories-f.js': 'storiesF',
   'stories-z.js': 'storiesZ',
   'stories-g.js': 'storiesG',
+  'stories-p.js': 'storiesP',
+  'stories-q.js': 'storiesQ',
   'stories-m.js': 'storiesM',
   'once.js': 'storiesOnce',
   'fund.js': 'storiesFund',
@@ -89,6 +91,7 @@ const badWords = [
 ]
 const softWords = ['확정', '대조', '응시', '조용히', '천천히', '가만히', '한참', '조금씩', '비로소', '문득']
 const goodDown = new Set(['피로', '스트레스', '짜증'])
+const skillNames = ['국어', '수학', '영어', '사회', '과학', '표현']
 
 // 게임 엔진 없이도 검사할 수 있게 조건문이 읽는 상태만 흉내 낸다.
 function sampleState(turn, i) {
@@ -163,6 +166,7 @@ function sampleState(turn, i) {
     spouse: { policy: 'care', streak: 0 },
     partner: { mode: 'care', label: '저녁 챙기기', line: '' },
     commute: 12,
+    high: { want: null, hope: null, aim: null, from: null, prep: 0, log: [], sent: {}, fee: null, low: false, left: null },
   }
 }
 // 조건과 글이 읽는 앞일을 찾아서, 그 일을 겪은 집과 겪지 않은 집을 섞어 만든다.
@@ -184,9 +188,24 @@ function livedState(turn, i, { seen, flags }) {
   flags.forEach((name, k) => name !== 'met' && coin(k + 50) && (s.flags[name] = /^(moved|movedFar|newSchool)$/.test(name) ? turn - 1 - (i % 6) : true))
   // 자사고에 간 집과 거기서 전학한 집, 집에서 학교까지의 거리도 섞는다.
   if (turn >= 84 && turn < 120) {
-    if (i % 4 === 1) s.school = '별마루고'
-    s.commute = i % 4 === 1 ? 48 : [12, 28, 48][i % 3]
+    // 여섯 갈래에 간 집을 고루 섞는다. 갈래마다 글과 조건이 다르다.
+    const went = ['', 'jasa', '', 'sci', '', 'lang', 'jasa', 'art', 'gift', 'work', '', 'job'][i % 12]
+    if (went) get('enterHigh')(s, went)
+    else s.commute = [12, 28, 48][i % 3]
     if (typeof s.flags.leftJasa === 'boolean') s.flags.leftJasa = turn - 2
+  }
+  // 중학교에서는 냉장고에 붙은 목표와 낸 원서, 성적표를 섞는다.
+  if (turn >= 48 && turn < 84) {
+    const wide = [null, 'sci', 'lang', 'jasa', 'art', 'work', 'local'],
+      [want, hope] = [wide[i % 7], coin(90) ? wide[1 + ((i * 3) % 5)] : null]
+    Object.assign(s.high, { want, hope, aim: hope || want, from: turn - 3, prep: (i % 5) / 2 })
+    const cards = [57, 64, 69, 76, 81].filter((t) => t <= turn)
+    s.flags.reports = cards.map((t, k) => ({
+      turn: t,
+      name: ['중1 2학기', '중2 1학기', '중2 2학기', '중3 1학기', '중3 2학기'][k] + ' 성적표',
+      rows: skillNames.map((sub, n) => ({ sub, score: 45 + ((i * 13 + n * 17 + k * 5) % 55), grade: 'ABCDE'[(i + n + k) % 5] })),
+    }))
+    if (turn >= 74) for (const [k, key] of ['gift', 'sci', 'lang', 'jasa', 'art', 'work', 'job'].entries()) if ((i + k) % 5 === 0) s.high.sent[key] = { turn: turn - 1, in: [null, true, false][(i + turn + k) % 3] }
   }
   if (turn >= 116 && i % 3 === 1) s.registered = 0
   if (turn >= 120) {
@@ -203,7 +222,12 @@ function livedState(turn, i, { seen, flags }) {
 // 역할과 방향 카드의 이름은 course.js 에 적힌 그대로 읽는다.
 const cardTable = (name) => new RegExp(`\\nconst ${name} = \\{[\\s\\S]*?\\n\\}\\n`).exec(readFileSync(join(root, 'course.js'), 'utf8'))?.[0] || `const ${name} = {}\n`
 const prelude = `${cardTable('meRoles')}${cardTable('childDirs')}
-const jasaSchool = '별마루고'
+const jasaSchool = '별마루고', recordLocation = () => {}, artOf = (s) => s.seed % 3
+const towns = Array.from({ length: 11 }, () => [0, 0, 0, 0, '', ['은평한빛고', '은평누리고']]), vacancyOf = () => '은평누리고'
+const mean = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0), sum = (list) => list.reduce((a, b) => a + b, 0)
+const gradeNorm = [26, 31, 36, 42, 47, 52, 56, 60, 64, 68, 72], normOf = (s) => gradeNorm[year(s)]
+const standing = (s, sub) => { const gap = s[skills[sub]] - normOf(s), level = gap < -13 ? 0 : gap < -5 ? 1 : gap < 6 ? 2 : gap < 15 ? 3 : 4; return { level, gap, word: ['많이 처졌어요', '조금 처졌어요', '보통이에요', '꽤 잘해요', '아주 잘해요'][level] } }
+const natures = [{ key: 'people', is: (s) => s.temper.social }, { key: 'drive', is: (s) => s.temper.competitive && !s.temper.sensitive }, { key: 'detail', is: (s) => s.temper.detail }]
 const finished = (s) => year(s) >= 9 && !!s.sat, awayNow = () => false, numb = (s) => (s.streak.numb || 0) >= 12, weekNo = (s) => s.turn * 4 + s.week
 const skills = ['국어','수학','영어','사회','과학','표현']
 const grades = ${JSON.stringify(grades)}
@@ -233,7 +257,8 @@ vm.runInContext(prelude + readFileSync(join(root, 'words.js'), 'utf8').replace("
 const get = (code) => vm.runInContext(code, sandbox)
 const tell = get('tell')
 const loaded = {}
-for (const file of ['slides.js', 'affairs.js']) {
+// 고등학교 입시(highs.js)는 이야기의 글과 조건이 묻는 함수라 엔진 없이도 읽어 둔다.
+for (const file of ['highs.js', 'slides.js', 'affairs.js']) {
   try {
     vm.runInContext(readFileSync(join(root, file), 'utf8').replace("'use strict'", ''), sandbox, { filename: file })
   } catch (e) {
@@ -346,7 +371,8 @@ for (const file of files.filter((f) => !isLines(f))) {
   if (!Array.isArray(list)) continue
   const prefix = { 'crises.js': 'h-', 'once.js': 'o-', 'fund.js': 'u-' }[file] || (file.match(/stories-(\w)/)?.[1] || 'w') + '-',
     // 예전 이야기에서 옮겨 온 두 갈래는 예전 id 를 그대로 쓴다.
-    ours = (id) => id.startsWith(prefix) || (file.startsWith('affairs-') && /^(a-left|c-bully)/.test(id))
+    // stories-q.js 는 고등학교에 들어간 뒤의 이야기라 stories-g.js 와 같은 앞글자를 쓴다.
+    ours = (id) => id.startsWith(file === 'stories-q.js' ? 'g-' : prefix) || (file.startsWith('affairs-') && /^(a-left|c-bully)/.test(id))
   for (const e of list) {
     const at = `${file} ${e.id}`
     total++
@@ -509,6 +535,11 @@ for (const file of files.filter((f) => !isLines(f))) {
       if (p.need && !/^[가-힣]+(>=|<=)-?\d+$/.test(p.need)) errors.push(`${w}: need 모양 '${p.need}'`)
       if (p.flag && !/^(-?[a-zA-Z][\w-]*(@\d+)?)(\s+-?[a-zA-Z][\w-]*(@\d+)?)*$/.test(p.flag))
         errors.push(`${w}: flag 모양 '${p.flag}'`)
+      // 고등학교 입시에 쓰는 낱말(highs.js 맨 위). 틀어진 날에만 다른 일이 벌어지면 risk 에 따로 적는다.
+      for (const words of [p.high, p.risk?.high])
+        for (const word of String(words || '').split(/\s+/).filter(Boolean))
+          if (!/^(aim:(want|next|best|local|off|sci|lang|jasa|art|work)|prep[+-][\d.]+|(send|drop):(gift|sci|lang|jasa|art|work|job)|drop|more:(gift|sci|lang|jasa|art|work|job)[+-]0?\.\d+|enter(:(gift|sci|lang|jasa|art|work|job))?|leave|hired)$/.test(word))
+            errors.push(`${w}: high 낱말이 아니다 '${word}'`)
       if (
         p.board &&
         !/^(rest|[+-](academy|tutor|live|study|online|self|hobby|family)(:\d)?)(\s+(rest|[+-](academy|tutor|live|study|online|self|hobby|family)(:\d)?))*$/.test(

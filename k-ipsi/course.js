@@ -73,6 +73,9 @@ const meRoles = {
 }
 const splitSlot = (key) => key.split(':')
 const slotSubject = (key) => (key.includes(':') ? Number(key.split(':')[1]) : null)
+// 아이가 좋아하는 과목에 닿는 저녁인가. 취미는 과목 번호가 아니라 하는 일로 잇는다: 과학 실험, 운동, 책 읽기, 그림과 영상.
+const hobbyTaste = { 2: 4, 3: 5, 4: 0, 5: 5 }
+const tasteOf = (key) => (key.startsWith('hobby:') ? (hobbyTaste[slotSubject(key)] ?? null) : slotSubject(key))
 const subjectName = (i) => (i === 5 ? '예체능' : skills[i])
 // 학원은 실력에 따라 반이 갈린다. 높은 반은 더 배우고 더 힘들다.
 const classNames = ['기초반', '기본반', '심화반', '최상위반']
@@ -104,12 +107,27 @@ function slotCost(s, key) {
 const boardCost = (s, board = s.board) => sum(board.map((k) => slotCost(s, k)))
 // 이야기 글이 쓰는 값: 지금 시간표의 한 달 합계
 const feeOf = (s) => boardCost(s)
-function slotLoad(s, key) {
+// 기숙사에 사는 아이는 학기 중 평일 저녁에 학교 밖으로 못 나간다. 학원과 가족 저녁은 토요일과 일요일에만 된다(highs.js 의 dormTerm).
+const dormShut = (s, key, day) => day < 5 && ['academy', 'tutor', 'live', 'family'].includes(splitSlot(key)[0]) && dormTerm(s)
+// 그런 저녁이 평일에 놓였으면 주말의 빈 저녁과 바꾼다. 주말에도 자리가 없으면 그 과목을 기숙사에서 혼자 공부한다.
+function dormSeat(s, board) {
+  const week = [...board]
+  week.forEach((k, d) => {
+    if (!dormShut(s, k, d)) return
+    const to = [5, 6].find((w) => !dormShut(s, week[w], d))
+    if (to != null) [week[d], week[to]] = [week[to], k]
+    else week[d] = lessonKind(k) ? 'self:' + slotSubject(k) : 'rest'
+  })
+  return week
+}
+// 저녁에 집에서 나갔다 와야 하는 날이 며칠인가. 기숙사의 평일은 학교 안에서 모인다.
+const outNights = (s, board = s.board) => board.filter((k, d) => acts[splitSlot(k)[0]].out && !(d < 5 && dormTerm(s))).length
+function slotLoad(s, key, day = 6) {
   const [type, n] = splitSlot(key)
   let load = acts[type].load
   if (type === 'academy') load *= [0.9, 1, 1.08, 1.2][classLevel(s, +n)]
   // 먼 동네에서는 오가는 길도 일이다. 부모가 옆에 있으면 차로 데려다준다.
-  if (acts[type].out) {
+  if (acts[type].out && !(day < 5 && dormTerm(s))) {
     const way = type === 'live' ? towns[s.area][3] : Math.min(22, towns[s.area][3])
     load += (way / 14) * (s.role === 'near' ? 0.6 : 1)
   }
@@ -162,6 +180,7 @@ function slotReason(s, key, day, board = s.board) {
   }
   if (s.repeatMode === 3 && ['academy', 'tutor', 'live', 'family'].includes(type))
     return '기숙 학원에서는 밖에 나갈 수 없어요.'
+  if (dormShut(s, key, day)) return '아이가 기숙사에 살아서 평일에는 안 돼요. 토요일이나 일요일에 넣어 주세요.'
   if (acts[type].paid && s.현금 < -200 && !board.includes(key))
     return '통장이 마이너스라 새로 등록할 수 없어요.'
   return ''
@@ -171,7 +190,7 @@ function allowed(s, next) {
   const had = {},
     used = {}
   for (const k of s.board) had[k] = (had[k] || 0) + 1
-  return next.map((k, d) => {
+  return dormSeat(s, next).map((k, d) => {
     if (slotReason(s, k, d)) return 'rest'
     used[k] = (used[k] || 0) + 1
     return acts[splitSlot(k)[0]].paid && s.현금 < -200 && used[k] > (had[k] || 0) ? 'rest' : k
@@ -206,11 +225,12 @@ function pressure(s) {
   const lessons = lessonCount(board),
     // 한 칸 욕심까지는 버틴다. 그다음부터는 학원비를 내고 마음을 잃는다.
     over = Math.max(0, lessons - comfort(s) - 1),
-    // 혼자 하는 저녁은 사흘까지가 약이다. 그보다 길면 지루하고 외롭다. 기숙 학원에서는 다 같이 앉아서 한다.
-    alone = st === 3 && s.repeatMode === 3 ? 0 : Math.max(0, n('self') + n('online') - 3),
+    // 혼자 하는 저녁은 사흘까지가 약이다. 그보다 길면 지루하고 외롭다. 기숙 학원과 기숙사에서는 다 같이 앉아서 한다.
+    dorm = dormTerm(s),
+    alone = dorm || (st === 3 && s.repeatMode === 3) ? 0 : Math.max(0, n('self') + n('online') - 3),
     hub = towns[s.area][7],
-    rides = board.filter((k) => acts[k.split(':')[0]].out).length
-  const load = sum(board.map((k) => slotLoad(s, k))) * [1, 0.88, 0.7, 0.7][st]
+    rides = outNights(s, board)
+  const load = sum(board.map((k, d) => slotLoad(s, k, d))) * [1, 0.88, 0.7, 0.7][st]
   const exam = examName(s) ? 1 : 0,
     vacation = isVacation(s),
     done = finished(s),
@@ -229,8 +249,8 @@ function pressure(s) {
       Math.max(0, s.commute - 12) * 0.1,
   )
   const near = s.role === 'near' ? 1 : 0,
-    // 기숙 학원에 들어가 있으면 곁에 있고 싶어도 못 있는다.
-    beside = near * (st === 3 && s.repeatMode === 3 && !done ? 0.4 : 1),
+    // 기숙 학원에 들어가 있으면 곁에 있고 싶어도 못 있는다. 고등학교 기숙사는 날마다 전화하고 두 주에 한 번은 집에 온다.
+    beside = near * (st === 3 && s.repeatMode === 3 && !done ? 0.4 : dorm ? 0.6 : 1),
     work = s.role === 'work' ? 1 : 0,
     us = s.role === 'us' ? 1 : 0,
     info = s.role === 'info' ? 1 : 0
@@ -274,7 +294,7 @@ function pressure(s) {
       greedWill[greed] +
       n('hobby') * 6 +
       n('family') * 2 +
-      (board.some((k) => slotSubject(k) === s.affinity) ? 3 : 0) +
+      (board.some((k) => tasteOf(k) === s.affinity) ? 3 : 0) +
       ({ like: 4, balance: 2, study: -2 }[s.dir] || 0) -
       Math.max(0, s.피로 - 57) * 0.55 -
       Math.max(0, s.스트레스 - 50) * 0.5 -
@@ -311,7 +331,8 @@ function pressure(s) {
     72 +
       home.parents -
       (y - 2) * 0.7 -
-      near * 7 -
+      // 평일 저녁에 데리러 갈 일이 없는 집은 덜 지친다.
+      near * (dorm ? 3 : 7) -
       rides * (near ? 2.8 : 0.8) -
       work * 17 -
       info * 5 +
@@ -444,8 +465,7 @@ function learningPower(s) {
     (1 + 0.013 * natureCount(s)) *
     (on(s, 'burnout') ? 0.5 : 1) *
     (numb(s) ? 0.88 : 1) *
-    (typeof greedOf === 'function' ? greedPower[greedOf(s) + 2] : 1) *
-    (s.school === jasaSchool && year(s) < 10 ? 1.06 : 1)
+    (typeof greedOf === 'function' ? greedPower[greedOf(s) + 2] : 1)
   )
 }
 // 같은 방식도 아이에 따라 맞고 안 맞는다.
@@ -567,7 +587,8 @@ function passWeek(s, luck) {
   const kept = st < 3 && s.board.every((key) => slotSubject(key) == null) ? 0.86 : 1
   skills.forEach((k, i) => {
     const before = s[k]
-    adjust(s, k, (daily * power * kept + grown[i]) * growthRoom(before))
+    // 학교마다 많이 가르치는 과목이 다르다(highs.js 의 power).
+    adjust(s, k, (daily * power * kept + grown[i]) * growthRoom(before) * highPower(s, i))
     grown[i] = s[k] - before
   })
   for (const [key, [aim, speed]] of Object.entries(p.aims)) {
@@ -653,7 +674,7 @@ function forecast(s, choice = {}, weeks = 12) {
     warns.push(z.피로 >= 50 ? '너무 지쳐서 배워도 절반은 흘려들어요.' : '아이 마음이 딴 데 가 있어서 배워도 절반은 흘려들어요.')
   else if (z.피로 >= 62 && z.피로 < 72) warns.push('아이가 많이 지쳐요. 시험 기간이 겹치면 탈이 나요.')
   if (z.체력 < 38) warns.push(z.체력 < 27 ? '내가 먼저 쓰러지겠어요.' : '내 체력이 바닥나요. 나도 하루는 쉬어야 해요.')
-  if (![2, 3].includes(s.repeatMode) && z.board.filter((k) => /^(self|online)/.test(k)).length > 4)
+  if (![2, 3].includes(s.repeatMode) && !highOf(s).dorm && z.board.filter((k) => /^(self|online)/.test(k)).length > 4)
     warns.push('혼자 공부하는 저녁이 너무 많아요. 금방 지루해져요.')
   if (s.현금 >= 0 && s.현금 + net * months >= 0 && net < 0) {
     // 다달이 새는 집과, 보통 달에는 남는데 보험이나 명절이 끼어 모자라는 계절은 다르다.
@@ -725,7 +746,7 @@ function runningCosts(s) {
     play: camp ? 0 : sum(s.board.filter((k) => !paid.includes(k)).map((k) => slotCost(s, k))),
     rides: boarding
       ? 0
-      : s.board.filter((k) => acts[kind(k)].out).length * (towns[s.area][3] > 30 ? 2.2 : 1.4),
+      : outNights(s) * (towns[s.area][3] > 30 ? 2.2 : 1.4),
     side: s.role === 'work' ? 45 : 0,
     manners: (s.role === 'us' ? 8 : 0) - (s.dir === 'save' ? 15 : 0),
   }
@@ -764,8 +785,8 @@ function monthMoney(s, plain = false) {
     rides = share('rides')
   // 재수 학원비는 3월부터 수능 보는 11월까지 아홉 달 낸다.
   const repeat = y === 10 && s.turn <= 128 ? s.repeatFee : 0
-  // 자사고 등록금은 고등학교 세 해 동안 다달이 나간다(이야기 c-pass). 전학하면 끊긴다.
-  const highFee = y >= 7 && y < 10 && s.school === jasaSchool ? 45 : 0
+  // 자사고, 외고, 예고의 등록금과 과학고 기숙사비는 고등학교 세 해 동안 다달이 나간다(highs.js 의 fee). 일반고로 전학하면 끊긴다.
+  const { fee: highFee, dorm } = highOf(s)
   const repay = Math.min(20, s.debt),
     interest = Math.ceil(s.debt * 0.004) + (s.현금 < 0 ? Math.ceil(-s.현금 * 0.008) : 0)
   const bill = plain ? null : yearlyBills[month(s)]
@@ -810,7 +831,7 @@ function monthMoney(s, plain = false) {
       ['취미와 가족 저녁', -play],
       ['차비', -rides],
       [only?.bill || '', -apart],
-      ['고등학교 등록금', -highFee],
+      [dorm ? '기숙사비와 밥값' : '고등학교 등록금', -highFee],
       ['재수 비용', -repeat],
       [bill?.[0] || '', -(bill?.[1] || 0)],
       ['대출 갚기', -repay],
@@ -1075,6 +1096,7 @@ function feedLine(s, act, extra = {}) {
     if (r.sub != null && r.sub !== extra.sub) continue
     if (r.when != null && ![r.when].flat().includes(extra.when)) continue
     if (r.hob != null && r.hob !== extra.hob) continue
+    if (extra.only && !extra.only(r)) continue
     if (r.if && !r.if(s)) continue
     const last = s.feed[i]
     // 한 판에 같은 줄은 한 번만
@@ -1114,8 +1136,8 @@ function feedLine(s, act, extra = {}) {
 }
 // 고2 1월에 기숙 캠프를 보냈으면 그달은 집에 아이가 없다. 뒷이야기가 줄에 서 있는 것만 봐도 안다.
 const atCamp = (s) => s.seen['d-winter-camp'] === s.turn || s.queue.some((q) => q.id === 'd-winter-camp')
-// 어학연수를 간 두 주도 그렇다.
-const awayNow = (s) => atCamp(s) || (s.holiday?.kind === 3 && s.holiday.turn === s.turn && s.week < 2)
+// 어학연수를 간 두 주와, 기숙사에 사는 아이의 첫째 주와 셋째 주도 그렇다.
+const awayNow = (s) => atCamp(s) || (s.holiday?.kind === 3 && s.holiday.turn === s.turn && s.week < 2) || dormWeek(s)
 // 2월은 종업식이 지나면 학교에 안 간다. 이때는 등교하는 줄이 나오지 않는다.
 const schoolOut = (s) => month(s) === 2 && s.week > 1
 // 고등학교에 가기 전. 이때는 멈추는 일도 글도 적게 한다.
@@ -1123,6 +1145,9 @@ const early = (s) => year(s) < 7
 // 사이나 의욕이 내리막에 들어서거나 멈춘 주에는 그 얘기부터 한다. 쓸 줄을 다 쓴 집에서는 그 주의 다른 줄 밑에 숫자만 붙인다.
 function weekLines(s, nights) {
   const fell = slideLine(s)
+  // 기숙사에 사는 아이가 평일 저녁 집에 있는 것처럼 적힌 줄이면 글은 빼고 숫자만 남긴다.
+  if (fell?.text && dormTerm(s) && fell.text.includes(s.name) && (dormWeek(s) || weekdayTalk.test(fell.text)))
+    for (const k of Object.keys(fell)) if (!['why', 'whyTone', 'slide'].includes(k)) delete fell[k]
   if (fell?.text) return [fell]
   const lines = otherLines(s, nights, !!fell),
     row = fell && lines.findLast((l) => !l.why)
@@ -1132,6 +1157,7 @@ function weekLines(s, nights) {
 function otherLines(s, nights, must) {
   const lines = [],
     put = (line) => line && lines.push(line)
+  if (dormTerm(s)) return dormLines(s)
   // 배치표의 불이 꺼지거나 켜진 주에는 그 얘기부터 한다.
   if (typeof lampLine === 'function' && put(lampLine(s))) return lines
   if (awayNow(s) && put(feedLine(s, 'away'))) return lines
@@ -1185,13 +1211,13 @@ function otherLines(s, nights, must) {
     put(feedLine(s, 'spell', { spell: s.spell.id, phase: spellPhase(s) }))
   )
     return lines
-  // 다니는 고등학교. 자사고와 동네 학교의 하루가 다르게 보인다. 자사고는 학기 중에 한 달에 한 번쯤, 동네 학교는 석 달에 한 번쯤이다.
+  // 다니는 고등학교. 학교마다 하루가 다르게 보인다. 원서를 내서 들어간 학교는 학기 중에 한 달에 한 번쯤, 동네 학교는 석 달에 한 번쯤이다.
   if (
     s.school &&
     year(s) < 10 &&
     !isVacation(s) &&
     !schoolOut(s) &&
-    roll(s, 'high/' + s.week) < (s.school === jasaSchool ? 0.36 : 0.12) &&
+    roll(s, 'high/' + s.week) < (highKind(s) !== 'local' ? 0.36 : 0.12) &&
     put(feedLine(s, 'high', { when }))
   )
     return lines
@@ -1226,6 +1252,50 @@ function otherLines(s, nights, must) {
     const first = when === 0 ? 1 : Math.floor(roll(s, 'other/kind/' + s.week) * others.length)
     for (let i = 0; i < others.length; i++)
       if (put(feedLine(s, others[(first + i) % others.length], { when }))) break
+  }
+  return lines
+}
+// 기숙사에 사는 아이의 학기 중. 평일에는 집에 없으니 평일 저녁의 집 이야기가 나오면 안 된다.
+//   dorm      첫째 주와 셋째 주. 기숙사에서 온 전화, 빈 방, 급식 사진
+//   dormhome  둘째 주와 넷째 주. 금요일에 집에 온 아이와 주말
+//   high      그 학교의 하루(어느 주에나)
+// 그 줄이 떨어지면 아이가 나오지 않는 어른들의 줄로 채운다.
+const onlyGrown = (r) => adultsOnly.has(r.who) && !r.t.includes('{아이}'),
+  // 주말에 온 아이한테 할 수 없는 말
+  weekdayTalk = /학원|등교|하교|야자|셔틀|학교에? ?[가간갔갈]|학교에서 돌아|오늘 아침|아침마다|저녁마다|밤마다|날마다|매일|평일|[월화수목]요일/,
+  onlyWeekend = (r) => !weekdayTalk.test(r.t)
+function dormLines(s) {
+  const lines = [],
+    put = (line) => line && lines.push(line),
+    away = dormWeek(s),
+    when = examPhase(s)
+  // 아이가 집에 온 주에만 하는 얘기: 배치표, 어른에게 벌어진 큰일, 몇 주 전에 고른 일, 자란 날, 대학 통장
+  if (!away) {
+    const grownUps = (id) => affairs[id]?.who !== 'child',
+      told = [
+        lampLine,
+        (s) => grownUps(s.affair?.id ?? s.calm?.id ?? s.omen?.id) && affairLine(s),
+        (s) => grownUps(s.wake?.id) && wakeLine(s),
+        afterLine,
+        fundLine,
+        (s) => s.grown && !(s.hush > 0) && grownLine(s),
+      ]
+    for (const work of told) {
+      const line = work(s)
+      if (line && !weekdayTalk.test(line.text) && put(line)) return lines
+    }
+  }
+  if (s.hush > 0) s.hush--
+  const own = away ? ['dorm', 'high'] : ['dormhome', 'high']
+  if (roll(s, 'dorm/' + s.week) < (away ? 0.36 : 0.3)) own.reverse()
+  for (const act of own) if (put(feedLine(s, act, { when }))) return lines
+  if (!away && put(feedLine(s, 'weekend', { only: onlyWeekend }))) return lines
+  const grown = ['partner', 'me', 'neighbor', 'money', 'town', 'mood', 'grandma', 'weather'],
+    first = Math.floor(roll(s, 'dorm/other/' + s.week) * grown.length),
+    { bad } = moodsOf(s)
+  for (let i = 0; i < grown.length; i++) {
+    const act = grown[(first + i) % grown.length]
+    if (put(feedLine(s, act, { only: onlyGrown, when, mood: pickOne(s, 'dorm/mood/' + s.week, bad) }))) return lines
   }
   return lines
 }
@@ -1297,7 +1367,7 @@ function weekTick(s) {
       s.week = 3
       if (!s.queue.some((q) => q.kind === 'end')) s.queue.push({ kind: 'end', week: 3 })
     } else beat.month = closeMonth(s)
-  }
+  } else backToDorm(s)
   // 그 주의 다른 줄과 월말 셈까지 끝난 값으로 적는다. 가족 판의 수와 글의 수가 다르면 안 된다.
   for (const l of beat.lines) if (l.slide) slideSettle(s, l)
   if (beat.slips.marks) {
@@ -1315,6 +1385,18 @@ function weekTick(s) {
     beat.story = crisis.id
   }
   return beat
+}
+// 방학이 끝나 아이가 기숙사로 돌아가는 주. 방학 동안 넣은 평일 학원과 가족 저녁은 더 못 한다.
+function backToDorm(s) {
+  if (!s.board.some((k, d) => dormShut(s, k, d))) return
+  s.board = dormSeat(s, s.board)
+  // 입학하는 3월에는 바로 계절 화면이 열리니 따로 말하지 않는다.
+  if (s.turn === 84) return
+  ;(s.papers ||= []).push({
+    kind: 'note',
+    title: '기숙사로 돌아간 아이',
+    text: tell(s, '방학이 끝나서 {아이}이/가 기숙사로 돌아갔다. 평일 저녁에 하던 것은 주말로 옮기거나 기숙사에서 혼자 공부하는 저녁으로 바꿨다.'),
+  })
 }
 const lessonCode = { academy: 1, tutor: 2, live: 3, study: 4, online: 0, self: 0 }
 function representPlan(s) {
@@ -1410,7 +1492,7 @@ function closeMonth(s) {
   if (s.현금 < 0) s.flags.past_debt = true
   s.plan = representPlan(s)
   const studied = s.board.filter((k) => slotSubject(k) != null && splitSlot(k)[0] !== 'hobby').length,
-    rides = s.board.filter((k) => acts[splitSlot(k)[0]].out).length
+    rides = outNights(s)
   s.history.push({
     turn: s.turn,
     ...{ lesson: s.plan.lesson, hobby: s.plan.hobby, subject: s.plan.subject },
@@ -1450,6 +1532,7 @@ function closeMonth(s) {
   const closed = { turn: s.turn, stamp: stamp(s), ...money, cash: s.현금, cut }
   s.turn++
   s.week = 0
+  backToDorm(s)
   if (typeof checkLamps === 'function') checkLamps(s)
   checkGrown(s)
   if (typeof closeDeed === 'function') {
@@ -1528,6 +1611,7 @@ function planBoard(s, dir = s.dir) {
     ok = comfort(s),
     hobby = 'hobby:' + favoriteHobby(s),
     free = s.repeatMode === 3 && st === 3
+  if (highOf(s).dorm && !finished(s)) return dormBoard(s, dir)
   if (finished(s)) return ['hobby:1', 'rest', hobby, 'rest', 'family', 'hobby:1', 'family']
   const seat =
     st >= 2 && s.flags.classUntil >= s.turn && s.flags.classSubject != null
@@ -1569,6 +1653,8 @@ function planBoard(s, dir = s.dir) {
     list = ['academy:' + love, lesson(love === 1 ? 1 : 0), hobby, hobby, 'self:' + love, 'family']
   } else if (dir === 'easy') list = [lesson(0), alone(1), hobby, 'family']
   else list = ['online:1', 'online:2', alone(2), alone(3), hobby, 'family']
+  const aim = aimBoard(s, dir)
+  if (aim.length) list = leanTo(list, aim)
   if (seat && dir === 'study') {
     // 현강에서 듣는 과목은 학원에서 뺀다.
     const twin = list.findIndex((k) => lessonKind(k) && slotSubject(k) === s.flags.classSubject)
@@ -1580,6 +1666,39 @@ function planBoard(s, dir = s.dir) {
   for (let i = list.length - 1; !free && i >= 0 && lonely(); i--)
     if (list[i].startsWith('online')) list[i] = 'study:' + splitSlot(list[i])[1]
   return arrangeWeek(list)
+}
+// 냉장고에 붙은 목표 쪽으로 시간표를 기울인다(highs.js 의 aimBoard). 학원 수와 가족 저녁, 취미는 그대로 두고 무엇을 배우는지만 바꾼다.
+function leanTo(list, aim) {
+  const calm = list.filter((k) => ['family', 'rest', 'hobby'].includes(splitSlot(k)[0])),
+    // 실기처럼 취미가 준비가 되는 목표면 원래 넣던 취미 자리를 그 취미에 준다.
+    spare = aim.some((k) => k.startsWith('hobby')) ? calm.filter((k) => !k.startsWith('hobby')) : calm,
+    seats = 7 - spare.length,
+    lean = []
+  let lessons = lessonCount(list)
+  for (const [i, k] of [...aim, ...list.filter((k) => !calm.includes(k))].entries()) {
+    if (lean.length >= seats || lean.length >= Math.max(aim.length, list.length - spare.length)) break
+    if (lessonKind(k) && lessons-- < 1) continue
+    // 목표에 두 번 적힌 저녁은 두 번 넣고, 원래 시간표에서는 안 겹치는 것만 데려온다.
+    if (i < aim.length || !lean.includes(k)) lean.push(k)
+  }
+  return [...lean, ...spare]
+}
+// 기숙사에 사는 아이의 추천 시간표. 평일은 학교 자습실에서 혼자 하거나 친구와 모여 하고, 학원은 토요일에 하나, 일요일에는 셋이 저녁을 먹는다.
+function dormBoard(s, dir) {
+  const need = [0, 1, 2, 3, 4].sort((a, b) => s[skills[a]] - headStart[a] - (s[skills[b]] - headStart[b])),
+    hobby = 'hobby:' + favoriteHobby(s),
+    love = s.affinity === 5 || mainTrack(s) === 3 ? 5 : s.affinity,
+    seat = s.flags.classUntil >= s.turn && s.flags.classSubject != null ? 'live:' + s.flags.classSubject : ''
+  // 친구들과 모여 하는 공부는 한 저녁만 넣는다. 혼자 하는 것보다 더 남는다.
+  const nights = ['self:' + need[0], 'self:' + need[1], 'study:' + need[0], 'self:' + need[2], 'self:' + need[3]]
+  const [week, sat, sun] = {
+    study: [nights, seat || 'academy:' + need[0], 'academy:' + need[1]],
+    balance: [[...nights.slice(0, 4), hobby], 'academy:' + need[0], 'family'],
+    like: [['self:' + love, nights[0], love < 5 ? 'study:' + love : nights[2], hobby, hobby], 'academy:' + love, 'family'],
+    easy: [[nights[0], nights[1], hobby, 'rest', 'rest'], 'rest', 'family'],
+    save: [[...nights.slice(0, 4), hobby], 'online:' + need[0], 'family'],
+  }[dir] || [[...nights.slice(0, 4), hobby], 'rest', 'family']
+  return cheaper(s, [...week, sat, sun])
 }
 // 돈이 모자라면 학원부터 인강으로 바꾼다. 빠듯한 집은 반년 뒤에 300만 원이 남게 잡고, 명절과 보험료처럼 해마다 나가는 돈도 달마다 나눠서 셈한다.
 // 그 돈을 빼먹으면 추천한 시간표대로만 보내도 여덟 해의 절반을 마이너스 통장으로 산다.
@@ -1648,7 +1767,7 @@ function changeBoard(s, ops) {
       const easy = ['rest', 'self', 'online', 'hobby', 'study', 'family', 'academy', 'tutor', 'live']
       const days = [...s.board.keys()]
         .filter((d) => !key.startsWith('live') || d > 4)
-        .filter((d) => !slotReason(s, key, d) || slotReason(s, key, d).startsWith('통장') === false)
+        .filter((d) => !slotReason(s, key, d))
         .sort((a, b) => easy.indexOf(splitSlot(s.board[a])[0]) - easy.indexOf(splitSlot(s.board[b])[0]))
       if (days.length && !slotReason(s, key, days[0])) {
         const free = days[0],

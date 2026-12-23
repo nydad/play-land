@@ -28,6 +28,7 @@
 //   move         { index, loan }     index 가 null 이면 그냥 여기 산다
 //   school       { prefs }           [[1지망, 2지망], …] schoolOptions(s) 와 같은 차례
 //   placement    {}                  학교 이름을 보고 넘긴다
+//   highday      {}                  고등학교 발표 봉투를 연다
 //   course       { n, online }       n 은 menus 번호. 우리 학교에 없는 과목이면 online 으로 화면 수업인지
 //   term, mock   {}                  성적표를 보고 넘긴다
 //   recommend    { id }              추천 받을 colleges 번호, 안 받으면 null
@@ -180,6 +181,13 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
         싫어함: ['{아이}이/가 싫어하는 건 피하려고'],
         탈: ['제일 무난할 것 같아서', '괜히 일을 키울까 봐'],
         늘림: way === 'study' ? wayWords.study : ['지금은 더 해도 될 것 같아서'],
+        목표: {
+          study: ['공부를 많이 시키는 학교라서', '잘하는 애들이랑 배워 보라고'],
+          balance: ['해 볼 만한 학교라서', '선생님 말씀이 맞는 것 같아서'],
+          like: ['{아이}이/가 가고 싶어 해서', '다닐 사람은 {아이}라서'],
+          easy: ['아직 정하기는 일러서', '벌써부터 마음 졸이게 하기 싫어서'],
+          save: ['돈이 덜 드는 쪽이라서', '다달이 나갈 돈부터 봐야 해서'],
+        }[way],
         줄임: ['돈', '아끼기'].includes(mark) ? markWords.아끼기 : hot('현금') && !hot('피로') ? ['학원비가 부담돼서'] : hot('피로') || hot('스트레스') ? ['{아이}이/가 많이 지쳐서', '저녁이 너무 빡빡해서'] : ['저녁에 좀 쉬게 해 주려고'],
         약속: ['미리 정해 두면 편해서'],
         알아보기: ['왜 그러는지부터 알고 싶어서', '까닭을 모르고 정할 수는 없어서', '무슨 일이 있었는지 들어 봐야 해서'],
@@ -228,6 +236,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     if (p.heat) add('이어지는일', -p.heat * (0.12 + (s.affair?.heat ?? 40) / 420))
     // 까닭을 모를 때는 알아보는 쪽에 마음이 간다. 한 걸음 물러나 듣는 부모일수록 그렇다.
     if (p.clue) add('알아보기', { study: 2, balance: 4, like: 5, easy: 1.5, save: 2.5 }[way])
+    if (p.lean) add('목표', p.lean)
     if (p.like) add(p.like > 0 ? '좋아함' : '싫어함', p.like * w.좋아함)
     if (p.rule) add('약속', w.약속 * 0.4)
     // 저녁이 늘고 주는 것은 글로 적혀 있다.
@@ -303,8 +312,34 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       cheap = !best.cost && all.some((r) => r.cost)
     return { p: best.p, why: reasonFor(s, key, cause, { t, way, asked: asked || way, mark: best.p.mark, free: cheap, chips: best.p.chips }) }
   }
+  // 고등학교를 정하는 보기는 어느 학교로 가는 길인지도 본다. 목표를 안 바꾸는 보기는 냉장고에 붙은 학교로 그대로 가는 것이다.
+  // 공부 먼저는 잘하는 애들이 모이는 학교, 아이 말대로는 아이가 정한 학교, 골고루는 붙을 만한 학교, 아껴 쓰기는 돈이 안 드는 학교 쪽이다.
+  function highLean(s, high, way) {
+    if (/(^|\s)hired/.test(high)) return { study: -3, balance: 0, like: 1, easy: 1, save: 2 }[way]
+    const [, act, what] = /(?:^|\s)(aim|send|drop):(\w+)/.exec(high) || [],
+      child = highWant(s)?.kind || null,
+      kind =
+        act === 'send' ? highKindOf(what)
+        : act === 'drop' ? 'local'
+        : !act ? s.high.aim
+        : ({ want: () => child, next: () => highNext(s), best: () => highBest(s, s.high.aim), off: () => null }[what] || (() => what))()
+    // 아직 아무 데도 안 정하는 보기
+    if (!kind) return { study: -1, balance: 0, like: act === 'aim' && child ? -2 : 0, easy: 3, save: 0 }[way]
+    const { odds } = highNear(s, kind),
+      // 붙을 만하면 붙여 둔 학교를 바꿀 까닭이 없다.
+      keep = !act && odds >= 0.2 && way !== 'easy' && way !== 'save' ? 2.5 : 0
+    // 아이가 정한 학교를 놔두고 쉬운 길로 바꾸는 것은 아이 말대로가 아니다. 많이 모자라면 조금은 흔들린다.
+    if (way === 'like') return kind !== child ? -3 : (odds < 0.05 ? 5 : 9) + keep
+    if (way === 'save') return highs[kind].fee ? -4 : 2
+    if (way === 'easy') return kind === 'local' ? 0.7 : -0.5
+    if (way === 'study') return { sci: 3, jasa: 2, lang: 1.5, art: 0, work: -3, local: -1 }[kind] + keep
+    return (kind === 'local' ? 0 : odds >= 0.2 ? 2 : -1) + keep
+  }
   function autoPick(s, v, asked) {
-    const { p, why } = chooseFrom(s, v.picks, asked, v.id + '/' + (s.count?.[v.id] || 0), v.topic)
+    const key = v.id + '/' + (s.count?.[v.id] || 0),
+      way = wayNow(s, asked, key),
+      steers = v.picks.some((p) => /aim:|send:|hired/.test(p.high || ''))
+    const { p, why } = chooseFrom(s, steers ? v.picks.map((p) => ({ ...p, lean: highLean(s, p.high, way) })) : v.picks, asked, key, v.topic)
     return { i: p.i, why }
   }
 
@@ -372,7 +407,8 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       t = troubleOf(s),
       // 벌어진 큰일과 내리막, 힘든 철에 힘이 되는 카드를 모은다.
       helps = helpNow(s),
-      last = year(s) >= 9
+      // 회사에 뽑힌 고3은 수능을 안 본다.
+      last = year(s) >= 9 && !on(s, 'hired')
     const rows = seasonDirs(s).map((r) => {
       const base = r.only ? r.base : r.key,
         put = {},
@@ -383,6 +419,8 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       add('공부', r.total * wantGrow[way])
       // 이미 지친 아이에게는 더 지치는 석 달을 고르지 않는다. 멀쩡해도 쓰러질 만큼은 피한다.
       add('피로', (-Math.max(0, r.after.피로 - 58) / 6) * (way === 'study' ? 0.7 : 1) - ((r.after.피로 - 45) / 7) * t.피로)
+      // 목표 학교에 맞춘 저녁이 가벼워 보여도, 많이 지친 아이에게 공부에 힘주자고 하지는 않는다.
+      if (base === 'study') add('피로', -Math.max(0, t.피로 - 0.5) * 6)
       add('스트레스', -Math.max(0, r.after.스트레스 - 60) / 6 - ((r.after.스트레스 - 45) / 7) * t.스트레스)
       add('마음', (r.change.열정 / 9) * (1 + t.열정) + (r.change.신뢰 / 6) * (1 + t.신뢰 * 2))
       const broke = s.현금 + r.net * 3 < 0 && r.net < 0
@@ -542,7 +580,10 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       (n === wish ? { study: 0.4, balance: 1, like: 4, easy: 1.2, save: 0.8 }[way] : 0) +
       (lab(n) === science ? { study: 1.5, balance: 0.7, like: 0.4, easy: 0.1, save: 0.3 }[way] : 0) +
       roll(s, 'mind/school/' + n) * 0.9
-    const prefs = lists.map((names) => [...names].sort((a, b) => score(b) - score(a)).slice(0, 2))
+    // 외고나 자사고에 낸 집은 1지망을 못 쓴다. 칸이 한 줄뿐인 동네에서는 가고 싶은 데를 2지망에 적어야 그리로 간다.
+    // 남해에서는 먼 학교 한 곳만 남아서 고를 것이 없다.
+    const late = shutFirst(s) && !cityZone(s.area),
+      prefs = late && s.area === 5 ? [local.slice(0, 2)] : lists.map((names) => [...names].sort((a, b) => score(b) - score(a)).slice(0, 2)).map((two) => (late ? two.toReversed() : two))
     // 학교마다 까닭이 다르다. 둘째로 적은 학교에 첫째 학교의 까닭을 대지 않는다.
     const whyOf = (n) => [
       ...(n === wish && way !== 'study' && way !== 'easy'
@@ -562,7 +603,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
         return tell(s, why)
       })
     })
-    const why = whys.at(-1)[0]
+    const why = whys.at(-1)[late ? 1 : 0]
     return { prefs, whys, why }
   }
   function course(s, asked) {
@@ -837,12 +878,14 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
   function ending(s, asked) {
     const way = wayNow(s, asked, 'end'),
       c = colleges[s.registered],
+      working = on(s, 'hired'),
       ready = c && s.credits >= 192 && !eligibility(s, c) && s.offers.includes(c.id),
       won = s.credits >= 192 && juniorWon(s) ? juniorBid(s).place : null,
       early = juniorWon(s) || (s.admission === '수시' && s.offers.length > 0),
       juniors = early || s.credits < 192 ? [] : juniorPlaces(s).filter((v) => v.key !== juniorBid(s)?.place.key)
     const t = troubleOf(s),
       again = year(s) === 9
+    if (working) return { go: 'other', id: null, key: null, why: tell(s, '{아이}이/가 회사에 다니기로 해서') }
     if (ready) {
       // 붙은 곳이 아이 실력보다 한참 아래면 한 해 더 하자는 집도 있다.
       const spare = s.sat ? regularScore(s, c) - c.cut : -9,
@@ -1409,16 +1452,28 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       if (!item.result) keepPhoto(s, photo(s, way).n)
       return gone(s, item)
     },
+    // 봉투를 열고, 어떻게 됐는지를 그 자리에 한 장으로 둔다. 앨범에는 여는 자리(openHigh)에서 벌써 끼웠다.
+    highday(s, item) {
+      const r = item.open ? null : openHigh(s, item.key)
+      if (!r) return gone(s, item)
+      const slip = { kind: 'receipt', week: s.week, title: r.school + (r.in ? ' 합격' : ' 불합격'), body: r.text, fx: '', moved: r.moved, scene: { place: 'living', who: 'child', face: r.in ? 'cheer' : 'quiet' } },
+        at = s.queue.indexOf(item)
+      if (at < 0) s.queue.unshift(slip)
+      else s.queue[at] = slip
+      return true
+    },
     school(s, item, way) {
       const { prefs } = school(s, way),
-        local = prefs.at(-1),
+        late = shutFirst(s) && !cityZone(s.area),
+        first = late ? prefs[0][1] : prefs[0][0],
+        local = prefs.at(-1)[late ? 1 : 0],
         buddy = pickOne(s, '친구 지망', schoolOptions(s).at(-1)),
-        heard = local[0] === (s.temper.social ? buddy : schoolOptions(s).at(-1)[0])
+        heard = local === (s.temper.social ? buddy : schoolOptions(s).at(-1)[0])
       s.flags.preferences = prefs
       s.flags.requestArea = s.area
       return hand(s, item, {
         title: '고등학교 지망을 적어 냈다',
-        body: '첫 줄에 ' + prefs[0][0] + particle(prefs[0][0], '을/를') + ' 적었다. ' + (heard ? '“오, 내 말 들었네?” {아이}이/가 좋아했다.' : '“거기로 정했어?” {아이}은/는 더 묻지 않았다.') + ' 결과는 2월에 나온다.',
+        body: (late ? '1지망은 못 써서 2지망에 ' : '첫 줄에 ') + first + particle(first, '을/를') + ' 적었다. ' + (heard ? '“오, 내 말 들었네?” {아이}이/가 좋아했다.' : '“거기로 정했어?” {아이}은/는 더 묻지 않았다.') + ' 결과는 1월 말에 나온다.',
         fx: heard ? '신뢰+3 의욕+2' : '신뢰-2 스트레스+2',
         scene: { place: 'counsel', who: 'me', face: heard ? 'cheer' : 'sulky' },
         keep: true,
@@ -1589,6 +1644,16 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     other: (s, item) => finishItem(s, item, way),
   })
 
+  // 이야기에서 고른 입시를 한 줄로. 고르기 전에 묻는 것이라 낱말이 가리키는 학교를 여기서 찾는다.
+  function highDeed(s, high) {
+    if (/(^|\s)hired/.test(high || '')) return '대학 원서 대신 회사 면접을 보기로 했다'
+    const [, sent] = /send:(\w+)/.exec(high || '') || []
+    if (sent) return highName(s, sent) + '에 원서를 냈다'
+    const [, what] = /aim:(\w+)/.exec(high || '') || [],
+      kind = !what || what === 'off' ? null : ({ want: () => highWant(s)?.kind, next: () => highNext(s), best: () => highBest(s, s.high.aim) }[what] || (() => what))()
+    if (kind === 'local') return '고등학교는 일반고로 가기로 했다'
+    return kind ? '냉장고에 ' + highName(s, kind) + ' 이름을 붙였다' : ''
+  }
   // 자동이 고른 큰일 한 줄: ‘학원을 하나 뺐다’. 작은 일이면 빈 글이다. 고르기 전에 물어야 한다.
   function autoDeed(s, item, d, v) {
     switch (item?.kind) {
@@ -1599,7 +1664,10 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       case 'story': {
         const p = v?.picks.find((r) => r.i === d.i)
         if (!p) return ''
-        if (p.board)
+        const high = highDeed(s, p.high)
+        if (high) return high
+        // 원서를 내면 무엇을 못 쓰는지 적은 말은 고른 일이 아니다.
+        if (p.board && !/^(떨어지면|올해)/.test(p.board))
           return p.board
             .split(', ')[0]
             .replace(/ [(].*/, '')
@@ -1610,7 +1678,10 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
         return v.crisis && v.level > 1 ? '‘' + v.title.replace(/[“”]/g, '') + '’: ' + p.say : ''
       }
       case 'school':
-        return d.prefs ? '고등학교 1지망으로 ' + d.prefs[0][0] + particle(d.prefs[0][0], '을/를') + ' 적었다' : ''
+        if (!d.prefs) return ''
+        return shutFirst(s) && !cityZone(s.area)
+          ? '고등학교 2지망으로 ' + d.prefs[0][1] + particle(d.prefs[0][1], '을/를') + ' 적었다'
+          : '고등학교 1지망으로 ' + d.prefs[0][0] + particle(d.prefs[0][0], '을/를') + ' 적었다'
       case 'course':
         return '내년에 들을 ' + menus[d.n].name + particle(menus[d.n].name, '을/를') + ' 골랐다'
       case 'move':

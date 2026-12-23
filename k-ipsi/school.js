@@ -35,57 +35,66 @@ const menus = [
   { name: '화학 반응의 세계', field: 2, topic: '김빠진 콜라를 되살릴 수 있을까?', exam: 4, rank: true },
   { name: '스포츠 과학', field: 3, topic: '준비 운동을 하면 정말 덜 다칠까?', exam: 5, rank: false },
 ]
-function schoolOptions(s) {
+// 적어 낼 칸. 서울은 서울 전체 두 곳과 집 근처 두 곳, 다른 도시는 우리 동네 두 곳이다.
+const schoolLists = (s) => {
   const local = towns[s.area][5]
   return cityZone(s.area) ? [towns.filter((_, i) => cityZone(i)).flatMap((row) => row[5]), local] : [local]
 }
-// 자사고에 붙어 등록한 집(이야기 c-pass)이 다니는 학교. 이 이름이 있어야 면접에 붙는 집이 나온다(stories-c.js 의 jasaIn).
-const jasaSchool = '별마루고'
-// 자사고는 잘하는 아이들끼리 시험을 본다. 배우는 힘은 붙지만 점수가 깎이고, 같은 점수라도 석차가 밀린다.
-const jasaGap = (s) => (s.school === jasaSchool ? 4 : 0)
-// 자사고에 간 집에는 오지 않는 이야기. 첫 등교, 자율 학습, 첫 시험처럼 자사고에서 겪는 이야기(stories-g.js)가 그 자리에 온다.
-const jasaSkips = new Set(
-  'c-first-day c-grade3 c-wake c-yaja c-club c-record c-income c-fakephone c-mock c-cheat d-chonghoe'.split(' '),
-)
-const jasaMisses = (s, e) => s.school === jasaSchool && jasaSkips.has(e.id)
-// 자사고에서 동네 일반고로 옮긴다. 이사하지 않아도 되고, 집 근처에서 빈자리가 난 학교로 간다.
+// 외고나 자사고에 원서를 낸 서울 집은 서울 전체 두 칸을 못 쓴다(highs.js 의 shutFirst).
+const schoolOptions = (s) => (shutFirst(s) ? schoolLists(s).slice(-1) : schoolLists(s))
+// 자사고에 붙은 집이 다니는 학교. 갈래마다 다른 셈과 규칙은 모두 highs.js 에 있고, 여기 이름들은 그것을 부르기만 한다.
+const jasaSchool = highs.jasa.name
+// 잘하는 아이들끼리 시험을 보는 학교는 점수가 깎이고 같은 점수라도 석차가 밀린다. k 는 과목 번호다.
+const jasaGap = (s, k = 0) => highGap(s, k)
+const jasaSkips = highSkips.jasa
+const jasaMisses = (s, e) => highMisses(s, e)
+// 동네 일반고로 옮긴다. 이사하지 않아도 되고, 집 근처에서 빈자리가 난 학교로 간다.
 const vacancyOf = (s) => pickOne(s, '빈자리', towns[s.area][5])
-function leaveJasa(s) {
-  if (s.school !== jasaSchool || year(s) > 9) return false
-  const [near, lab] = towns[s.area][5]
-  s.school = vacancyOf(s)
-  s.schoolArea = s.area
-  s.commute = s.school === near ? 12 : 28
-  s.flags.lab = s.school === lab
-  s.flags.leftJasa = s.turn
-  // 학교가 바뀌면 단짝도 새로 생긴다(words.js).
-  s.flags.newSchool = s.turn
-  recordLocation(s)
-  return true
-}
+const leaveJasa = (s) => leaveHigh(s)
 // 고르기 전에 어디로 옮기고 돈이 얼마나 덜 나가는지 적는다.
-const transferWords = (s) =>
-  s.school === jasaSchool ? '다음 학기부터 ' + vacancyOf(s) + '에 다녀요. 달마다 나가던 등록금 45만 원이 끊겨요' : ''
+const transferWords = (s) => {
+  if (canLeave(s)) return ''
+  const { fee, dorm } = highOf(s),
+    to = vacancyOf(s)
+  return (
+    to +
+    particle(to, '으로/로') +
+    ' 전학해요.' +
+    (fee ? ' 달마다 나가던 ' + (dorm ? '기숙사비와 밥값 ' : '등록금 ') + fee + '만 원이 끊겨요' : ' 집에서 다닐 수 있는 일반고예요')
+  )
+}
+// 원서를 내서 붙은 학교의 입학 안내. 그 학교에 가면 무엇이 달라지는지가 이 글에 다 있어야 한다.
+const highLetters = {
+  gift: '입학 안내문에 이불과 세면도구를 챙겨 오라고 적혀 있다. 3월부터 {아이}은/는 기숙사에서 살고 집에는 두 주에 한 번 온다. {아이}은/는 방 친구가 누구일지 궁금해하는데, 나는 평일에 텅 빌 방부터 생각났다.',
+  sci: '입학 안내문이 왔는데 준비물이 이불과 베개로 시작한다. 전교생이 기숙사에 사는 학교라 {아이}은/는 두 주에 한 번만 집에 온다. 벌써 짐을 싸겠다고 해서, 아직 한 달이나 남았다고 말렸다.',
+  lang: '입학 안내문이 왔다. 교복값과 첫 등록금이 같이 적혀 있어서 돈부터 셈해 봤다. {아이}은/는 영어 말고 또 어떤 외국어를 배울지 고르느라 바쁘다. 학교까지는 갈아타고 48분이 걸린다.',
+  jasa: '교복값과 체육복값이 적힌 안내문이 왔다. {아이}이/가 학교 이름 옆에 제 이름을 써 봤다. 학교까지는 갈아타고 48분이 걸린다.',
+  art: [
+    '입학 안내문에 사 와야 할 물감과 붓이 한 장 가득 적혀 있다. 집에 있는 걸로 되는지 {아이}이/가 서랍을 뒤져 하나씩 맞춰 봤다. 학교까지는 갈아타고 48분이 걸린다.',
+    '입학 안내문이 왔다. 연습실을 쓰려면 아침 일곱 시까지 가야 한다는데, 학교까지 갈아타고 48분이 걸린다. 다섯 시 반에 깨울 일이 걱정인데 {아이}은/는 연습실이 생겼다고 좋아하기만 한다.',
+    '입학 안내문이 왔다. 새벽 운동이 있는 날은 일곱 시까지 가야 한다는데, 학교까지 갈아타고 48분이 걸린다. {아이}은/는 할 수 있다며 그날부터 알람을 다섯 시 반에 맞춰 놨다.',
+  ],
+  work: '입학 안내문에 작업복 치수를 적는 칸이 있다. {아이}이/가 줄자를 가져와서 팔 길이를 재 달라고 했다. 수업료는 안 내고, 학교까지는 버스로 28분이 걸린다.',
+  job: '입학 안내문이 왔다. 1학년 때 여러 기계를 다 배워 보고 2학년 때 하나를 고른다고 적혀 있다. {아이}은/는 벌써 뭘 고를지 정해 놨다고 한다. 수업료는 안 내고, 학교까지는 버스로 28분이 걸린다.',
+}
+function welcomeHigh(s) {
+  const key = Object.keys(highLetters).find((k) => highName(s, k) === s.school),
+    title = s.school + ' 입학 안내'
+  if (!key || s.log.some((r) => r.title === title)) return
+  note(s, title, tell(s, [highLetters[key]].flat()[key === 'art' ? artOf(s) : 0]), highs[highKindOf(key)].dorm ? 'dorm' : 'gate', true)
+}
+// 1월에 한 번 부른다. 원서를 내서 붙은 집은 그 학교에 들어가고, 나머지는 적어 낸 학교(pairs)를 놓고 추첨한다.
+// 이미 이야기에서 입학한 집에는 안내문만 온다. 이때 pairs 는 보지 않는다.
 function assignSchool(s, pairs) {
-  if (on(s, 'jasago')) {
-    s.school = jasaSchool
-    s.schoolArea = s.area
-    s.commute = 48
-    s.flags.lab = true
-    s.flags.allocation = '면접을 보고 들어간 학교'
-    note(
-      s,
-      s.school + ' 입학 안내',
-      tell(
-        s,
-        '교복값과 체육복값이 적힌 안내문이 왔다. {아이}이/가 학교 이름 옆에 제 이름을 써 봤다. 학교까지는 갈아타고 48분이 걸린다.',
-      ),
-      'gate',
-      true,
-    )
+  if (highTaken(s)) {
+    if (!s.school) enterHigh(s, highWon(s) || 'jasa')
+    welcomeHigh(s)
     return true
   }
-  const lists = schoolOptions(s)
+  // 칸 수는 적어 낸 것을 따른다. 원서를 접었거나 옛 저장이라 칸 수가 달라졌어도 화면이 멈추면 안 된다.
+  const shut = shutFirst(s),
+    all = schoolLists(s),
+    lists = shut ? all.slice(-pairs.length) : all
   if (
     lists.length !== pairs.length ||
     pairs.some(
@@ -93,26 +102,36 @@ function assignSchool(s, pairs) {
     )
   )
     return false
-  const local = lists.at(-1)
-  const level = pairs.findIndex((_, i) => roll(s, '배정' + i) < (i === 0 ? 0.33 : 0.57))
-  s.school = level < 0 ? pickOne(s, 'last', local) : pairs[level][roll(s, '내지망') < 0.63 ? 0 : 1]
+  const local = lists.at(-1),
+    city = cityZone(s.area),
+    // 외고나 자사고에 낸 집은 앞쪽 칸이 없는 것과 같다. 서울은 집 근처 두 칸만 보고, 다른 도시는 1지망을 빼고 2지망 학교로 간다.
+    late = shut && !city,
+    open = pairs.map((pair, i) => ({ pair, step: i + all.length - pairs.length })).filter(({ step }) => !(shut && city && !step)),
+    won = open.find(({ step }) => roll(s, '배정' + step) < (step === 0 ? 0.33 : 0.57)),
+    level = won ? won.step : -1
+  s.school = late ? pairs[0][1] : won ? won.pair[roll(s, '내지망') < 0.63 ? 0 : 1] : pickOne(s, 'last', local)
   s.schoolArea = towns.findIndex((t) => t[5].includes(s.school))
-  s.commute = local.includes(s.school) ? (s.school === local[0] ? 12 : 28) : 48
+  // 남해에서는 외고나 자사고와 읍내 일반고에 함께 낼 수 없다. 떨어지면 먼 학교만 남는다.
+  s.commute = late && s.area === 5 ? 48 : local.includes(s.school) ? (s.school === local[0] ? 12 : 28) : 48
   s.flags.lab = towns.some((town) => town[5][1] === s.school)
-  s.flags.allocation = !cityZone(s.area)
+  s.flags.allocation = !city
     ? '우리 지역 안에서 추첨'
     : level < 0
       ? '추첨에서 밀려 집 근처 학교로'
       : level
         ? '집 근처에서 고른 학교'
         : '서울 전체에서 고른 학교'
-  const wish =
-    level < 0
+  const sent = highName(s, lateOnes.find((k) => s.high?.sent[k]))
+  const wish = late
+    ? s.area === 5
+      ? sent + '에 원서를 낸 집은 읍내 학교에 같이 낼 수가 없다. 떨어지고 나니 남은 곳은 멀리 있는 {학교}뿐이었다. {아이}은/는 괜찮다고 하는데 아침마다 깨워 보낼 일이 걱정이다.'
+      : sent + '에 원서를 내면 1지망 칸은 못 쓴다. 그래서 2지망에 적은 {학교}으로/로 배정됐다. 알고 쓴 원서인데도 {아이}은/는 한동안 말이 없었다.'
+    : level < 0
       ? '추첨에서 밀리고 밀리다 집 근처로 배정됐다. {아이}은/는 많이 서운해했고, {짝}은/는 그래도 가까운 게 최고라고 달랬다.'
-      : pairs[level][0] === s.school
+      : won.pair[0] === s.school
         ? '1지망이 됐다. {아이}이/가 배정 문자를 보고 방방 뛰었다.'
         : '2지망이 됐다. “2지망도 내가 쓴 거잖아.” {아이}이/가 나보다 먼저 말했다.'
-  const way = {
+  const way = late && s.area === 5 ? '버스로 48분이 걸린다. 막차 시간을 적어서 냉장고에 붙여 뒀다.' : {
     12: '걸어서 12분이다. 아침에 조금이라도 더 잘 수 있어서 좋다고 한다.',
     28: '버스로 28분이다. 앉아서 가려면 7시 버스를 타야 한다.',
     48: '지하철을 갈아타고 48분이다. 3년을 다닐 생각을 하니 벌써 걱정이다.',
@@ -159,7 +178,8 @@ function courseChoice(s, id, online = false) {
   return true
 }
 function jointCourse(s, i) {
-  return s.area === 5 ? i > 1 : s.flags.lab ? [3, 4].includes(i) : [2, 5].includes(i)
+  // 기숙사 학교는 사는 동네와 상관없이 수업이 열린다.
+  return s.area === 5 && !highOf(s).dorm ? i > 1 : s.flags.lab ? [3, 4].includes(i) : [2, 5].includes(i)
 }
 function coursePass(common, attendanceRate, achievement) {
   return attendanceRate >= 2 / 3 && (!common || achievement >= 40)
@@ -185,8 +205,9 @@ function labTotal({ mid, oral, practical }, final) {
 }
 // 200명 가운데 몇 등쯤인지. 점수는 가운데에 몰려 있고, 학년이 오르면 다 같이 오른다.
 // 모의고사 등급과 같은 자리에 놓이게 맞췄다. 90점이면 1등급, 가운데 아이는 3등급이다.
-function schoolRank(s, score, sway = 0) {
-  const usual = normOf(s) * 0.6 + 33 + jasaGap(s) * 0.75
+// sub 는 과목 번호. 외고는 영어, 과학고는 수학과 과학에서 석차가 크게 밀린다.
+function schoolRank(s, score, sway = 0, sub = 0) {
+  const usual = normOf(s) * 0.6 + 33 + jasaGap(s, sub) * 0.75
   return limit(Math.round(200 / (1 + Math.exp((score - usual) / 7)) + sway), 1, 200)
 }
 function recordTerm(s) {
@@ -214,7 +235,7 @@ function recordTerm(s) {
         s.성실 * 0.063 +
         (roll(s, '교실' + k) - 0.5) * 10 -
         Math.max(0, s.피로 - 55) * 0.08 -
-        jasaGap(s),
+        jasaGap(s, k),
     )
     // 고2 1학기 사회에는 4월에 한 발표가 들어간다. 발표가 없던 때의 저장이면 보통으로 했다고 친다.
     const task = limit(
@@ -231,7 +252,7 @@ function recordTerm(s) {
         : first && k === 4 && s.flags.experimentMark != null
           ? s.flags.experimentMark
           : Math.round(raw * 0.65 + task * 0.35)
-    const rank = schoolRank(s, score, (roll(s, '순위' + k) - 0.5) * 8)
+    const rank = schoolRank(s, score, (roll(s, '순위' + k) - 0.5) * 8, k)
     const selected = course?.exam === k
     const attended = 1 - Math.min(1, (s.flags.schoolMiss || 0) / 48)
     const art = k === 5,
@@ -818,6 +839,8 @@ function canApply(s, id, prior = s.picks) {
   if (!c) return '없는 학과예요'
   if (prior.includes(id)) return '이미 골랐어요'
   if (c.special && eligibility(s, c)) return eligibility(s, c)
+  // 나온 고등학교 때문에 못 쓰는 원서(highs.js)
+  if (s.school && highBars(s, c)) return highBars(s, c)
   if (prior.length >= 6) return '원서 여섯 장을 다 썼어요'
   if (c.recommended && year(s) === 10) return '고3만 쓸 수 있어요'
   if (c.recommended && !s.recommendations.includes(c.school)) return '학교 추천을 받아야 쓸 수 있어요'
@@ -852,6 +875,11 @@ function earlyScore(s, c) {
     t = patterns[c.field],
     fit = s.subjects.some((i) => menus[i].field === c.field) ? 2 : 0
   const record = year(s) === 10 ? s.transcript : null
+  // 특목고와 자사고는 등급이 밀리는 대신 거기서 배운 것을 서류와 실기에서 쳐 준다(highs.js 의 doc 과 stage).
+  const taught = s.school ? highDoc(s, c) : 0
+  // 영재학교와 과학고는 의대와 약대에 가겠다는 아이를 돕지 않는다. 졸업하면서 바로 쓰는 원서는 교과와 논술에서도 서류와 같은 만큼 깎인다.
+  const cold =
+    s.school && year(s) < 10 && wentTo(s) === 'sci' && doctorish(c) && ['교과', '논술'].includes(c.kind) ? highs.sci.doc[2] : 0
   const field =
     record && ['종합', '교과'].includes(c.kind) ? record.fields[c.field] : mean(t.map((k) => s[skills[k]]))
   if (c.special && c.kind === '교과')
@@ -859,20 +887,21 @@ function earlyScore(s, c) {
       profile.내신 * 0.8 + (0.4 * field + 0.35 * profile.내신 + 0.25 * (record?.성실 ?? s.성실) + fit) * 0.2,
       73,
     )
-  if (c.kind === '교과') return placed(profile.내신 * 0.84 + field * 0.16, 73)
+  if (c.kind === '교과') return placed(profile.내신 * 0.84 + field * 0.16 + cold, 73)
   if (c.kind === '실기')
     return placed(
       s.표현 * 0.5 +
         profile.내신 * 0.32 +
         s.성실 * 0.18 +
-        Math.min(9, drillMonths(s) * 0.3) -
+        Math.min(9, drillMonths(s) * 0.3) +
+        taught -
         // 학원에서 몇 해씩 준비한 아이들 사이에서 처음 해 보는 실기는 티가 난다.
         (drilled(s, c) ? 0 : Math.min(14, (100 - s.표현) * 0.6)),
       84,
     )
   if (c.kind === '논술')
-    return placed(s.국어 * 0.35 + s.표현 * 0.28 + field * 0.37 + (s.flags.essay || 0), 70)
-  return placed(profile.학종 * 0.8 + field * 0.2 + fit + (hasInterview(c) ? s.flags.interview || 0 : 0), 74)
+    return placed(s.국어 * 0.35 + s.표현 * 0.28 + field * 0.37 + cold + (s.flags.essay || 0), 70)
+  return placed(profile.학종 * 0.8 + field * 0.2 + fit + taught + (hasInterview(c) ? s.flags.interview || 0 : 0), 74)
 }
 const subjectWeights = [
   [0.38, 0.23, 0.24, 0.15],
@@ -1329,9 +1358,9 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     const avg = schoolMean(s, [62, 52, 58, 62, 57], key, k, 10) - (s.turn === 85 ? 5 : 0)
     // 다섯 과목이 같이 흔들리는 날이 있다. 잘 잔 날과 배 아픈 날이다.
     const day = shake(s, '시험날/' + key, 7) + shake(s, '시험/' + key + k, 9) - worn(s) * 0.5
-    const raw = s[skills[k]] * 0.93 + 3 + s.성실 * 0.063 + day - jasaGap(s)
+    const raw = s[skills[k]] * 0.93 + 3 + s.성실 * 0.063 + day - jasaGap(s, k)
     const task = 50 + s.성실 * 0.27 + s.표현 * 0.21 + s.자율 * 0.13
-    const rank = schoolRank(s, raw * 0.65 + Math.min(100, task) * 0.35)
+    const rank = schoolRank(s, raw * 0.65 + Math.min(100, task) * 0.35, 0, k)
     const place = Math.log((200.5 - rank) / (rank - 0.5)) / 1.7
     return [Math.round(limit(curve(avg, place, 1.26), 7)), Math.round(avg), classBand(rank)]
   }

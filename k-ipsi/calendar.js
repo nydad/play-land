@@ -72,7 +72,9 @@ const jobMisses = (s, e) => hiredNow(s) && !jobOk.has(e.id) && !e.id.startsWith(
 // 기숙사에 사는 아이는 방학에 집에 와 있어도 큰일을 새로 시작하지 않는다. 개학하면 이어 갈 수가 없다.
 // 밤마다 집이 쿵쿵거린다는 인터폰, 아이가 다니던 학원 일, 아이가 학원에 있을 시간에 온 우는 전화도 아이가 집에 살아야 벌어진다.
 const dormMisses = (s, e) => highs[highKind(s)].dorm && (affairs[affairByOpen(e.id)]?.who === 'child' || ['floor', 'hakwon', 'voice'].includes(affairByOpen(e.id)))
-const fits = (s, e) => !highMisses(s, e) && !jobMisses(s, e) && !dormMisses(s, e) && !affairSkips(s, e) && !(palGone(s) && tellsOfPal(e)) && (!e.if || !!e.if(s)) && !(on(s, 'separate') && needsBoth(e))
+// 부부 사이가 바닥인 집에서 둘이 노을을 보러 가거나 극장에 가면 화면의 숫자가 거짓말처럼 보인다.
+const warmTales = new Set(['b-heart', 'b-kickout', 'c-christmas', 'c-trip', 'd-chicken-car', 'e-tuesday', 'f-rooftop', 'z-eun-walk'])
+const fits = (s, e) => !(s.부부 < 30 && warmTales.has(e.id)) && !highMisses(s, e) && !jobMisses(s, e) && !dormMisses(s, e) && !affairSkips(s, e) && !(palGone(s) && tellsOfPal(e)) && (!e.if || !!e.if(s)) && !(on(s, 'separate') && needsBoth(e))
 // 예전 화면이 쓰던 이름. 이야기 하나를 몇 달 뒤로 예약한다.
 function queueKey(s, id, delay = 0, from = null) {
   if (!storyOf(id)) return false
@@ -798,12 +800,13 @@ const childCares = (s, e, p) =>
 const childMood = (fx) =>
   sum(readEffects(fx).map(([k, n]) => (k === '신뢰' || k === '열정' ? n : k === '스트레스' ? -n : 0)))
 const bondOf = (fx) => sum(readEffects(fx).map(([k, n]) => (k === '신뢰' ? n : 0)))
-// plain: 아이가 이야기에서 대놓고 싫다고 하거나 좋다고 한 보기. 성격으로 따지면 말과 어긋난다.
-const agrees = (p, like) => !p.plain && like * childMood(p.fx) >= 0 && like * bondOf(p.fx) >= 0
+// plain: 아이한테 한 일이 아니거나, 고른 뒤에 뜨는 말(learnedLines)과 안 이어지는 보기. 성격을 따지지 않는다.
+// only: 1 이면 좋아하는 아이에게만, -1 이면 싫어하는 아이에게만 말이 된다.
+const agrees = (p, like) => !p.plain && !(p.only && like && p.only !== like) && like * childMood(p.fx) >= 0 && like * bondOf(p.fx) >= 0
 // 아이가 좋아하는 방식이면 덤이 붙고, 싫어하는 방식이면 그만큼 깎인다.
-const likeFx = { 1: '신뢰+2.5 의욕+2', '-1': '신뢰-2.5 스트레스+2' }
+const likeFx = { 1: '신뢰+3 의욕+3', '-1': '신뢰-2.5 스트레스+2' }
 // 단서를 보고 처음으로 맞게 고른 날은 더 크게 좋아진다.
-const firstFx = '신뢰+4 의욕+3 스트레스-2'
+const firstFx = '신뢰+5 의욕+4 스트레스-3'
 // 두 번에 나눠 움직인 수치를 하나로 더한다.
 function joinMoved(...lists) {
   const total = new Map()

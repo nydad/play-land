@@ -238,6 +238,8 @@ const hobbyScenes = {
   5: ['room', 'write', 'dusk'],
 }
 function nightScene(nights) {
+  // 기숙사에 사는 아이는 학기 중 평일을 우리 집이나 학원가에서 보내지 않는다.
+  if (dormWeek(s)) return { place: 'dorm', who: 'child', act: 'write', light: 'night', emote: '' }
   const n = nights[Math.floor(roll(s, 'scene/' + s.week) * nights.length)],
     kind = n.key.split(':')
   const [place, act, light] = kind[0] === 'hobby' ? hobbyScenes[kind[1]] || nightScenes.rest : nightScenes[kind[0]]

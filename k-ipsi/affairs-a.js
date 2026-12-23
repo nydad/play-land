@@ -316,7 +316,7 @@ affairStories.push(
       },
       {
         say: '담임 선생님에게만 먼저 알린다',
-        mark: '맡기기',
+        mark: '맡기기', plain: true,
         fx: '스트레스-2 신뢰-6 짜증-3 체력-3',
         heat: -4,
         flag: 'leftTeacher',
@@ -394,7 +394,7 @@ affairStories.push(
       },
       {
         say: '단톡방을 만든 애 집에 직접 전화한다',
-        mark: '밀기',
+        mark: '나서기', only: -1,
         fx: '짜증-5 신뢰-5 스트레스+5',
         heat: 9,
         place: 'living',
@@ -444,7 +444,7 @@ affairStories.push(
       },
       {
         say: '{친구}을/를 불러 저녁을 먹인다',
-        mark: '함께',
+        mark: '함께', plain: true,
         fx: '친구+6 현금-3 체력-4 스트레스+2',
         heat: -6,
         who: 'friend',
@@ -470,7 +470,7 @@ affairStories.push(
       },
       {
         say: '선생님을 믿고 조금 더 지켜본다',
-        mark: '기다리기',
+        mark: '기다리기', plain: true,
         fx: '체력+3 신뢰-4 의욕-3',
         heat: 11,
         place: 'kitchen',
@@ -522,7 +522,7 @@ affairStories.push(
       },
       {
         say: '“{나}은/는 네 말만 믿어”라고 한다',
-        mark: '함께',
+        mark: '함께', plain: true,
         fx: '신뢰+6 짜증+4 스트레스-2 친구-3',
         heat: 8,
         place: 'kitchenNight',
@@ -544,7 +544,7 @@ affairStories.push(
       },
       {
         say: '학교폭력을 맡아 본 변호사를 찾아간다',
-        mark: '정보',
+        mark: '정보', plain: true,
         fx: '정보+5 현금-22 스트레스+4',
         heat: -6,
         place: 'office',
@@ -589,7 +589,7 @@ affairStories.push(
       },
       {
         say: '그 자리에서 이름을 쓴다',
-        mark: '맡기기',
+        mark: '맡기기', plain: true,
         fx: '스트레스-5 체력+3 신뢰-4',
         heat: -2,
         flag: 'leftSign',
@@ -633,7 +633,7 @@ affairStories.push(
       },
       {
         say: '일요일에 {친구}까지 데리고 영화를 보러 간다',
-        mark: '함께',
+        mark: '함께', plain: true,
         fx: '친구+5 현금-3 체력-4 스트레스+2',
         heat: -6,
         place: 'wayHome',
@@ -656,7 +656,7 @@ affairStories.push(
       },
       {
         say: '생일인 애 집에 전화해 지금 가도 되냐고 묻는다',
-        mark: '밀기',
+        mark: '나서기', only: -1,
         fx: '짜증-4 신뢰-6 친구+2',
         heat: 9,
         place: 'wayHome',
@@ -719,7 +719,7 @@ affairStories.push(
       },
       {
         say: '같이 읽고 답장을 쓰자고 한다',
-        mark: '밀기',
+        mark: '함께',
         fx: '친구+4 스트레스+4 신뢰-4',
         heat: -6,
         place: 'desk',
@@ -745,7 +745,7 @@ affairStories.push(
       },
       {
         say: '편지는 돌려주고 자리부터 떼어 달라고 한다',
-        mark: '나서기',
+        mark: '나서기', plain: true,
         fx: '스트레스-5 친구-5 체력-3',
         heat: -6,
         then: '편지는 돌려드렸고, 선생님은 그 둘과 {아이} 자리를 교실 끝과 끝으로 떼어 놓겠다고 하셨다. 그런데 집에 오면서 {아이}이/가 걱정했다. “걔네가 애들한테 내가 사과도 안 받아 줬다고 할 거야.”',
@@ -773,7 +773,7 @@ affairStories.push(
       },
       {
         say: '“끝까지 네가 말해 봐”라고 한다',
-        mark: '맡기기',
+        mark: '맡기기', only: 1,
         fx: '스스로+7 스트레스+7 신뢰-3',
         heat: -17,
         face: 'quiet',
@@ -803,7 +803,7 @@ affairStories.push(
     pick: [
       {
         say: '“부를지 말지는 네가 정해”',
-        mark: '맡기기',
+        mark: '맡기기', only: 1,
         fx: '스스로+5 친구+4 스트레스+6',
         heat: -8,
         who: 'friend',
@@ -824,7 +824,7 @@ affairStories.push(
       },
       {
         say: '“이번에는 편한 애만 부르자”',
-        mark: '쉬게',
+        mark: '쉬게', plain: true,
         fx: '스트레스-5 친구-2 현금-3',
         heat: -5,
         who: 'friend',
@@ -881,7 +881,7 @@ affairStories.push(
       },
       {
         say: '“다 지난 일이야. 아무렇지 않게 가”',
-        mark: '밀기',
+        mark: '밀기', plain: true,
         fx: '체력+3 꾸준+3 신뢰-6',
         heat: 12,
         place: 'door',
@@ -916,7 +916,7 @@ affairStories.push(
       },
       {
         say: '보건실로 등교해도 되는지 학교에 묻는다',
-        mark: '묻기',
+        mark: '묻기', plain: true,
         fx: '스트레스-3 신뢰+3 친구-4 체력-3',
         heat: -8,
         place: 'nurse',
@@ -959,7 +959,7 @@ affairStories.push(
       },
       {
         say: '{친구} 이름은 빼고 담임에게만 알린다',
-        mark: '맡기기',
+        mark: '맡기기', plain: true,
         fx: '친구+4 스트레스+3 체력-3',
         heat: -5,
         place: 'living',
@@ -1005,7 +1005,7 @@ affairStories.push(
       },
       {
         say: '선생님께 제비뽑기로 다시 나눠 달라고 한다',
-        mark: '나서기',
+        mark: '나서기', plain: true,
         fx: '친구+4 스트레스+3 체력-4',
         heat: -10,
         place: 'classroom',
@@ -1063,7 +1063,7 @@ affairStories.push(
     pick: [
       {
         say: '폰을 뒤집어 놓고 밥을 마저 먹는다',
-        mark: '쉬게',
+        mark: '쉬게', plain: true,
         fx: '신뢰+4 스트레스-6 정보-3',
         then: '그날부터 우리 집은 저녁상에서 폰을 뒤집어 놓는다. 전에는 {아이}이/가 같이 다니는 애가 셋이었는데 지금은 {친구} 하나다. 그게 마음에 걸려서 괜찮냐고 물었더니 {아이}이/가 그랬다. “한 명 있잖아.”',
         place: 'room',
@@ -1071,7 +1071,7 @@ affairStories.push(
       },
       {
         say: '{친구}한테 고맙다고 문자를 보낸다',
-        mark: '함께',
+        mark: '함께', plain: true,
         fx: '친구+6 신뢰-2 체력-2',
         then: '밤늦게 답이 왔다. ‘저 그때 바로 말 못 했어요. 그래서 고맙다는 말은 좀 그래요.’ 어린애가 그동안 마음고생을 했겠다 싶었다. {아이}한테도 보여 줬다. 둘은 여전히 급식도 같이 먹고 하루 종일 붙어 다닌다.',
         place: 'cafeteria',
@@ -1079,7 +1079,7 @@ affairStories.push(
       },
       {
         say: '모아 둔 캡처를 {아이}이랑/랑 같이 지운다',
-        mark: '맡기기',
+        mark: '함께',
         fx: '스스로+5 의욕+4 스트레스+4',
         then: '{아이}이/가 한 장씩 넘기면서 직접 지웠다. 지우고 나니 나도 속이 시원했다. {친구}이/가 제일 처음 보내 준 캡처 한 장은 남겨 두겠다고 해서 그건 아직 내 폰에 있다. {아이}은/는 가끔 아직 있냐고 묻는다.',
         place: 'living',
@@ -1137,7 +1137,7 @@ affairStories.push(
       },
       {
         say: '점심시간에는 상담실에 있게 해 달라고 한다',
-        mark: '묻기',
+        mark: '나서기',
         fx: '스트레스-3 친구-6 의욕-2 체력-3',
         place: 'counsel',
         who: 'child',
@@ -1178,7 +1178,7 @@ affairStories.push(
       },
       {
         say: '새 담임 선생님께만 미리 말씀드린다',
-        mark: '정보',
+        mark: '정보', plain: true,
         fx: '스트레스-5 정보+4 신뢰-6 체력-3',
         then: (s) =>
           '선생님은 끝까지 들어 주시고 잘 살펴보겠다고 하셨다. ' +
@@ -1230,7 +1230,7 @@ affairStories.push(
       },
       {
         say: '담임 선생님께 그때 일을 알려 둔다',
-        mark: '정보',
+        mark: '정보', plain: true,
         fx: '스트레스-4 정보+3 신뢰-5 체력-3',
         place: 'counsel',
         who: 'teacherMe',
@@ -1238,7 +1238,7 @@ affairStories.push(
       },
       {
         say: '더 묻지 않고 김치찌개를 끓인다',
-        mark: '쉬게',
+        mark: '기다리기', only: 1,
         fx: '스트레스-5 신뢰+2 체력-4',
         place: 'dinner',
         who: 'me',
@@ -1286,7 +1286,7 @@ affairStories.push(
       },
       {
         say: '그 애 집에 전화해 다짐을 받는다',
-        mark: '밀기',
+        mark: '나서기', only: -1,
         fx: '짜증-5 신뢰-7 스트레스+5',
         who: 'child',
         face: 'sulky',

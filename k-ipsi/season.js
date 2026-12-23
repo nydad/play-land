@@ -16,6 +16,13 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
     family: '식구끼리 저녁을 먹는다. 성적 이야기는 안 하기로 한다.',
     rest: '아무것도 안 시키고 그냥 쉬게 둔다.',
   }
+  // 고등학교 기숙사에 사는 아이. 평일 저녁은 학교 안에서 보내고, 학원은 주말에만 간다.
+  const dormLines = {
+    academy: '주말마다 학교 앞으로 오는 학원 버스를 타고 다닌다.',
+    study: '기숙사 친구 넷이 자습실에 모여서 한다.',
+    online: '노트북으로 강의를 듣는다. 기숙사에서 듣는 날은 딴짓을 해도 나는 모른다.',
+    self: '학교 자습실에서 혼자 한다. 정말 공부하는지는 나도 모른다.',
+  }
   // 수능이 끝난 겨울에는 학원 이야기를 하지 않는다. 같은 다섯 장을 그 겨울의 말로 바꾼다.
   const winter = {
     study: {
@@ -219,6 +226,14 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
       ],
     ],
   }
+  // 회사에 먼저 뽑힌 고3은 시험도 학원도 없다. 공부와 돈을 두고는 이 말을 하고, 나머지 방향에서는 bookWants 에 걸리는 말만 뺀다.
+  const jobWants = {
+    study: ['회사에서 쓰는 말부터 외울래. 하나도 못 알아듣겠어.', '자격증 공부 다시 할래. 졸업하기 전에 하나 더 따게.', '영어 설명서 읽는 거 연습할래. 기계가 다 외국 거래.'],
+    save: ['나 이제 돈 벌 거잖아. 학원비 같은 거 안 써도 돼.', '옷 안 사 줘도 돼. 어차피 작업복만 입어.', '첫 월급 나올 때까지는 아껴서 쓸게.'],
+  }
+  const bookWants = /과목|국어|공부|생기부|진로|동아리|책을 펴도|문제를|시험|벼락치기/,
+    // 기숙사에 사는 아이는 평일에 집에 없고 일요일 저녁에는 학교로 돌아간다.
+    homeWants = /학교 급식으로|일요일 저녁에는|집에만 있고|집에 바로|집에도 좀|집에서 하는 게|집안일/
   // 바란 대로 보낸 계절 뒤. 앞에 '지난가을'이 붙는다. 둘째 줄은 그동안 사이가 틀어졌을 때 하는 말이다.
   const again = [
     [
@@ -322,11 +337,15 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
   const away = () => on(s, 'separate')
   const partnerName = () => say('{짝}') + (away() ? '의 문자' : '')
   const boarding = () => s.repeatMode === 3 && year(s) >= 10
+  // 과학고와 영재학교의 학기 중. 아이가 두 주에 한 번만 집에 온다(crises.js 의 inDorm).
+  const dormKid = () => typeof inDorm === 'function' && inDorm(s)
+  // 회사에 먼저 뽑힌 고3. 수능을 안 보고, 고3 12월에도 이 화면이 열린다.
+  const jobKid = () => on(s, 'hired') && year(s) === 9
   // 재수종합반은 아침부터 밤 열 시까지다. 평일 저녁은 학원에서 보내니 고를 것은 주말 이틀뿐이다.
   const allDay = () => s.repeatMode === 2 && year(s) >= 10 && !passed()
   const locked = (d) => allDay() && d < 5
   const examIn = () => (year(s) >= 10 ? 128 : 116) - s.turn
-  const passed = () => finished(s) || examIn() < 1
+  const passed = () => finished(s) || (examIn() < 1 && !jobKid())
 
   // ── 큰일이 벌어진 집 ────────────────────────────────
   // 따돌림이 한창이거나 부부가 몇 주째 말을 안 하는 집에서는 아무도 활짝 웃지 않는다. 신나는 소리도 안 난다.
@@ -393,7 +412,7 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
   const hushed = () => lonesome() && (affairHeavy(s) || s.affair?.heat >= 30)
   const hushList = () => {
     const list = hushWants[affairs[affairOf(s) ? s.affair.id : s.scar.id]?.blame ? 1 : 0][v.o.wish.dir]
-    return list.filter((w) => w[0] !== '*' || lessonCount(s.board))
+    return list.filter((w) => (w[0] !== '*' || lessonCount(s.board)) && !(dormKid() && homeWants.test(w)))
   }
   const plainWant = (w) => w.replace(/^\*/, '')
   // 새벽까지 폰을 보느라 못 일어나는 아이가 휴대폰은 안 본다거나 알아서 일어난다고 하지는 않는다.
@@ -496,15 +515,28 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
   // ── 말 ──────────────────────────────────────────────
   function askChild() {
     if (passed()) return '수능이 끝났다. 이제 뭘 할까?'
-    if (year(s) >= 9) return (s.turn === 120 ? '다시 ' : '수능까지 ') + count[examIn()] + ' 달, 어떻게 지낼까?'
+    if (year(s) >= 9 && !jobKid()) return (s.turn === 120 ? '다시 ' : '수능까지 ') + count[examIn()] + ' 달, 어떻게 지낼까?'
     // 휴대폰에서는 말풍선이 무대의 날짜표를 덮는다. 몇 학년인지는 제목에서 보이게 한다. 폭이 좁으면 접는다.
     return say(`<span class="sn-when">${v.o.label}, </span>{아이}은/는 어떻게 지낼까?`)
+  }
+  // 회사에 먼저 뽑힌 고3의 다섯 장. 학원과 진도 이야기를 하지 않는다.
+  const jobCards = {
+    study: '저녁에 기계 책과 자격증 책을 본다.',
+    balance: '일할 준비도 하고 놀기도 한다.',
+    like: '저녁마다 좋아하는 걸 하게 둔다.',
+    easy: '저녁에는 아무것도 안 시키고 푹 쉬게 둔다.',
+    save: '학원은 안 다닌다. 용돈도 조금만 쓴다.',
+    near: '저녁을 같이 먹으면서 오늘 어땠는지 들어 준다.',
+    info: '아이를 먼저 취직시킨 부모들을 만나 얘기를 듣는다.',
   }
   // 기숙 학원에 간 아이 옆에는 있어 줄 수 없고, 나가 있는 짝과는 밖에서 만난다. 같은 역할을 그 상황의 말로 바꾼다.
   function words(card) {
     if (passed() && winter[card.key]) return { ...card, ...winter[card.key] }
     if (card.key === 'near' && boarding())
       return { ...card, name: '전화를 기다린다', line: '일요일 저녁에 십 분 통화한다. 반찬은 택배로 보낸다.', bad: '내 체력이 조금 빠져요' }
+    // 이름은 그대로 두고 하는 일만 그 집에 맞춘다.
+    if (card.key === 'near' && dormKid()) return { ...card, line: '금요일에 데리러 가고 날마다 전화를 받는다.' }
+    if (jobKid() && jobCards[card.key]) return { ...card, line: jobCards[card.key], ...(card.key === 'info' && { good: '회사 생활이 어떤지 미리 알아요' }) }
     if (card.key === 'us' && away()) return { ...card, line: '토요일마다 밖에서 만나 밥을 먹는다.' }
     return card
   }
@@ -512,10 +544,10 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
     if (r.text) return r.text
     if (hurtKid()) return '아이한테 큰일이 있어서 온 식구가 마음이 무거운 석 달이었다.'
     if (r.현금 <= -150) return '통장을 볼 때마다 한숨이 나오는 석 달이었다.'
-    if (r.피로 >= 12) return say('{아이}이/가 많이 지쳐서 토요일마다 점심때까지 잤다.')
+    if (r.피로 >= 12) return say(dormKid() ? '{아이}이/가 많이 지쳐서 집에 오는 주말마다 점심때까지 잤다.' : '{아이}이/가 많이 지쳐서 토요일마다 점심때까지 잤다.')
     if (r.신뢰 <= -4) return say('{아이}은/는 뭘 물어도 “어” 아니면 “몰라”였다.')
     if (r.신뢰 >= 3) return say('{아이}이/가 먼저 말을 거는 날이 늘었다. 반은 용돈 얘기지만 그래도 좋다.')
-    if (r.과목합 >= 7) return subjectName(r.best[0]) + ' 문제집을 웬일로 끝까지 다 풀었다.'
+    if (r.과목합 >= 7 && !jobKid()) return subjectName(r.best[0]) + ' 문제집을 웬일로 끝까지 다 풀었다.'
     if (coldWeeks(s) > 0) return '부부가 말을 안 해서 할 말은 냉장고에 메모로 붙이고 지냈다. 이렇게 살아도 되나 싶다.'
     return s.affair || troubles().length ? '신경 쓸 일이 많아서 석 달이 어떻게 갔는지 모르겠다.' : '큰일 없이 석 달이 지나갔다. 이만하면 됐지.'
   }
@@ -572,7 +604,8 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
     us: '둘만의 시간이 없었어요. 서먹해지기 시작해요.',
   }
   const forgotten = () =>
-    [...v.o.roles].filter((r) => r.since > 8).sort((a, b) => b.since - a.since || a.key.localeCompare(b.key))[0]
+    // 회사에 뽑힌 집에서는 입시 소식을 안 챙겼다고 나무라지 않는다.
+    [...v.o.roles].filter((r) => r.since > 8 && !(jobKid() && r.key === 'info')).sort((a, b) => b.since - a.since || a.key.localeCompare(b.key))[0]
   // 내 카드 줄 위에서 짝이 묻는 말. 집 형편마다 따로 두고, 형편이 여럿 겹치면 지난 계절에 안 한 얘기부터 한다.
   const asks = {
     away: [
@@ -659,7 +692,9 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
     const topic = now[0] === 'hurt' ? 'hurt' : now.find((k) => k !== s.snAsk) || now[0],
       season = topic === 'usual' && !passed() ? asks[['spring', 'summer', 'fall', 'winter'][seasonOf(s)]] : []
     v.ask = topic
-    return say(freshSay('ask', topic === 'late' ? reminders[late.key] : [...asks[topic], ...season]).replace('{철}', nowSeason()))
+    const odd = dormKid() ? /언제 오냐고|혼자 있는 저녁|저녁은 당신이|아침밥은/ : jobKid() ? /수능|성적/ : null,
+      list = (topic === 'late' ? reminders[late.key] : [...asks[topic], ...season]).filter((w) => !odd?.test(w))
+    return say(freshSay('ask', list).replace('{철}', nowSeason()))
   }
   const partnerTone = () =>
     s.부부 < 30 && v.role !== 'us' ? 'awkward' : { work: 'tired', us: 'smile' }[v.role] || (s.부부 < 40 ? 'awkward' : 'smile')
@@ -683,6 +718,7 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
     none: ['학원이 없어? 진짜지?', '학원 가방 치워도 돼?', '저녁마다 집에 있는 거야?', '나 저녁에 뭐 하지?', '이거 오래 갔으면 좋겠다.', '매일 집밥 먹겠네.'],
     fit: ['이 정도면 할 만해.', '이건 할 수 있어.', '나쁘지 않은데?', '이대로 하면 되겠네.', '생각보다 괜찮은데?', '딱 적당한 것 같아.', '이 정도는 버틸 수 있어.', '저녁은 집에서 먹겠네.'],
     // 학교에서 큰일을 겪는 아이는 신이 나서 말하지 않는다.
+    dorm: ['집에 오면 잠만 자야지.', '토요일에 늦잠 자야지.', '주말에는 그냥 쉬는 거지?'],
     hurtFit: ['이 정도는 할 수 있어.', '이만큼만 할게.', '응. 할게.'],
     hurtFree: ['집에 일찍 오는 날이 있네.', '일찍 오는 날은 방에 있을래.', '집에 있는 날이 더 좋아.'],
     hurtNone: ['저녁에 다 집에 있는 거지?', '이제 학교만 갔다 오면 돼?', '집에만 있어도 되는 거지?'],
@@ -698,12 +734,17 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
       return lessons < comfort && after.피로 < 45 ? '맘' : '벅'
     return after.피로 >= 52 ? '곤' : ''
   }
+  // 기숙사에 사는 아이는 평일 저녁에 집에 없고, 회사에 뽑힌 아이는 학원도 숙제도 없다.
+  const oddBoard = () => (dormKid() ? /저녁마다 집|나 저녁에|집밥|저녁은 집에서|편의점|열한 시|저녁에 다|일찍 오는/ : jobKid() ? /학원|학교|교시|숙제/ : null)
   function murmur(board) {
     const n = lessonCount(board),
       over = n - comfort(s)
     if (passed()) return ['cheer', '진짜 아무것도 안 해도 돼?']
     const visit = Math.floor(s.turn / 3) % 3,
-      told = (list) => freshSay('board', list)
+      told = (list) => {
+        const fits = list.filter((w) => !oddBoard()?.test(w))
+        return freshSay('board', fits.length ? fits : list)
+      }
     if (boarding()) return ['quiet', ['전화는 일요일에만 돼.', '반찬은 멸치 말고 장조림 보내 줘.', '여기는 불을 열두 시에 꺼.'][visit]]
     if (allDay()) return ['quiet', ['학원이 열 시에 끝나. 저녁은 거기서 먹어.', '저녁밥은 학원이 더 맛있어. 미안.', '토요일만 집에서 저녁 먹네.'][visit]]
     const hurt = groan(ahead())
@@ -712,7 +753,7 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
     if (over === 1) return ['uneasy', told(stage(s) > 1 ? boardWords.overOld : boardWords.over)]
     if (!over) return ['quiet', told(boardWords.full)]
     if (hurtKid()) return ['quiet', told(!n ? boardWords.hurtNone : over === -1 ? boardWords.hurtFit : boardWords.hurtFree)]
-    if (!n) return ['giggle', told(boardWords.none)]
+    if (!n) return ['giggle', told(dormKid() ? [...boardWords.none, ...boardWords.dorm] : boardWords.none)]
     return over === -1 ? ['home', told(boardWords.fit)] : ['giggle', told(boardWords.free)]
   }
 
@@ -746,7 +787,7 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
     easy: '쉬고 싶대요',
     save: '학원을 줄이고 싶대요',
   }
-  const wishShort = () => wishes[v.o.wish.dir]
+  const wishShort = () => (v.o.wish.dir === 'save' && jobKid() ? '돈을 아끼고 싶대요' : wishes[v.o.wish.dir])
   function pangs(pick = v) {
     const z = { ...s, flags: { ...s.flags } }
     return applyEffects(z, heart(pick).fx)
@@ -809,7 +850,8 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
             : { dir: c.key, once: '', board: boardOf(c.key) },
       seen = list.map((c) => ahead({ keep: false, ...pickOf(c) })),
       marks = seen.map(marksOf),
-      keys = Object.keys(marks[0]),
+      // 회사에 뽑힌 고3의 카드에는 성적 얘기를 적지 않는다.
+      keys = Object.keys(marks[0]).filter((k) => !(k === '성적' && jobKid())),
       usual = Object.fromEntries(keys.map((k) => [k, sum(marks.map((m) => m[k])) / marks.length]))
     return seen.map((f, i) => {
       const { key, only } = list[i]
@@ -833,7 +875,7 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
         }
       // 지쳐서 배운 게 새는 집에는 공부에 힘준다는 카드도 성적이 오른다고 적지 않는다.
       // 수업이 더 많지도 않은 카드가 눈에 띄게 앞설 때만 이렇게 말한다.
-      if (key === 'study' && seen.some((g) => g.total > f.total + 0.3 && g.lessons <= f.lessons))
+      if (key === 'study' && !jobKid() && seen.some((g) => g.total > f.total + 0.3 && g.lessons <= f.lessons))
         return { good: f.total >= 3.2 ? '학원 숙제는 안 밀려요' : '학원 진도는 따라가요', bad: '성적은 더 안 올라요' }
       const mine = myGood[key]
       let good = kind === 'dir' ? find(praise, 1) : mine && say(mine(f))
@@ -860,7 +902,7 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
     if (f.change.신뢰 <= -1 && used !== '신뢰') return '{아이}과/와 조금 멀어져요'
     if (f.change.부부 <= -1 && used !== '부부') return '부부 사이가 조금 멀어져요'
     if (meRoles[key]) return '다른 일은 미뤄져요'
-    if (used !== '성적') {
+    if (used !== '성적' && !jobKid()) {
       if (Math.min(...f.growth.slice(0, 5)) < 0.45) return '안 배우는 과목은 제자리예요'
       if (key !== 'save' && f.total < most(seen, (g) => g.total) - 0.4) return '성적이 눈에 띄게 오르지는 않아요'
     }
@@ -918,6 +960,7 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
   function calmLine(f) {
     if (passed()) return ['smile', '이제 성적표는 안 와요.']
     if (easing()) return ['heart', hard().name + easeWords[hard().kind][0]]
+    if (jobKid()) return f.after.피로 >= 52 ? ['피로', '버티기는 해요. 저녁에 하나만 더 시키면 탈이 나요.'] : ['smile', '이 정도면 탈 없이 지나가요.']
     if (f.lessons > f.comfort || f.after.피로 >= 52) return ['피로', '버티기는 해요. 여기서 학원을 하나만 더 넣으면 탈이 나요.']
     if (f.change.스트레스 >= 8) return ['피로', say('{아이} 몸은 버티는데 스트레스가 쌓여요. 금요일쯤이면 별일 아닌데도 화를 내요.')]
     if (sum(f.growth) < 3.2) return ['rest', say('{아이} 몸은 편해요. 성적은 제자리걸음이에요.')]
@@ -929,7 +972,7 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
   const pairFrame = () =>
     `<span class="sn-pair"><span></span><i>${pic('heart', 18) || '♥'}</i><span></span></span>`
   const laterTitle = () =>
-    v.keep ? '이대로 1년을 보내면' : !passed() && examIn() < 3 ? '이대로 수능까지 가면' : '이대로 석 달을 보내면'
+    v.keep ? '이대로 1년을 보내면' : !passed() && !jobKid() && examIn() < 3 ? '이대로 수능까지 가면' : '이대로 석 달을 보내면'
   const laterFrame = () => `<section class="sn-later" aria-label="그 뒤 우리 집">
     <div class="sn-title"><h2>${laterTitle()}</h2>
       <span class="sn-mind"><b></b>${gaugeFrame('열정')}</span></div>
@@ -1089,7 +1132,7 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
       cells = ['us', 'couple', 'body'],
       // 휴대폰의 아이 차례에는 칸이 둘뿐이라 내 차례에만 보인다.
       room = !slim() || box.dataset.step === 'me',
-      shown = room && !passed() && (v.role === 'info' || Math.abs(f.info) >= 4)
+      shown = room && !passed() && !jobKid() && (v.role === 'info' || Math.abs(f.info) >= 4)
     const moves = { us: f.change.신뢰 * 2, couple: f.change.부부 * 2, body: f.change.체력 }
     const still = cells.reduce((a, b) => (Math.abs(moves[b]) < Math.abs(moves[a]) ? b : a))
     for (const key of cells) at(key).hidden = shown && key === still
@@ -1447,7 +1490,7 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
     const cost = slotCost(s, now),
       price = cost ? ` 한 달 ${cost}만 원.` : '',
       swap = swapLine(),
-      told = swap ? `<span class="sn-swap">${swap}</span>` : say(kindLines[type])
+      told = swap ? `<span class="sn-swap">${swap}</span>` : say((dormKid() && !(type === 'self' && v.day > 4) && dormLines[type]) || kindLines[type])
     fill(
       box,
       `<div class="sn-trayhead"><h2>${weekdays[v.day]}요일 저녁에는</h2><span>다른 요일을 눌러도 돼요.</span></div>
@@ -1524,7 +1567,7 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
     if (!v.role) return '내 카드도 한 장 골라요'
     if (v.keep) return '이대로 1년을 보낸다'
     if (passed()) return '이렇게 겨울을 보낸다'
-    if (examIn() < 3) return '이렇게 수능까지 간다'
+    if (examIn() < 3 && !jobKid()) return '이렇게 수능까지 간다'
     return changed() ? '이렇게 석 달을 보낸다' : `이대로 가기<small ${v.f && toll(v.f) ? 'data-bad="1"' : ''}>${(v.f && toll(v.f)) || sameWord()}</small>`
   }
   // 지난 계절에서 무엇이든 바꾸었나. 되풀이할 지난 계절이 없으면 늘 새로 정하는 것이다.
@@ -1649,7 +1692,9 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
     return (v.want = pickOne(s, 'sn/want', list.filter((w) => !said.includes(w))))
   }
   const plainList = () =>
-    wants[v.o.wish.dir][stage(s)].filter((w) => (w[0] !== '*' || lessonCount(s.board)) && !clash()?.test(w))
+    ((jobKid() && jobWants[v.o.wish.dir]) || wants[v.o.wish.dir][stage(s)]).filter(
+      (w) => (w[0] !== '*' || lessonCount(s.board)) && !clash()?.test(w) && !(dormKid() && homeWants.test(w)) && !(jobKid() && !jobWants[v.o.wish.dir] && bookWants.test(w)),
+    )
   function wantLine() {
     if (hushed()) return say(plainWant(freshWant(hushList())))
     const { heard } = v.last ? seasonHeart(s, { dir: v.dir, board: v.board }) : {}
@@ -1814,7 +1859,7 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
     if (f.now >= ill)
       return [
         L
-          ? ['이대로 두면 쓰러질 수 있으니 이번에는 학원부터 줄여 주세요.', '이렇게 지치면 배워도 머리에 안 들어와요. 학원을 하나 빼고 쉬게 해 주세요.', '언제 쓰러져도 이상하지 않아요. 이번 석 달은 쉬는 게 먼저예요.']
+          ? ['이대로 두면 쓰러질 수 있으니 이번에는 학원부터 줄여 주세요.', '이렇게 지치면 배워도 머리에 안 들어와요. 학원을 하나 빼고 쉬게 해 주세요.', '언제 쓰러져도 이상하지 않아요. 이번 석 달은 쉬는 게 먼저예요.', '이만큼 지친 채로 다니면 학원비만 나가고 남는 게 없어요. 하나는 빼 주세요.', '코피가 나거나 앓아눕기 전에 쉬게 해 주세요. 학원은 하나 빼도 큰일 안 나요.']
           : ['학원도 안 다니는데 이만큼 지쳤으면 쉬는 게 먼저예요. ‘쉬엄쉬엄 간다’를 골라 주세요.', '이대로 두면 쓰러질 수 있어요. 저녁에는 아무것도 시키지 마세요.'],
       ]
     if (boarding()) return [['기숙 학원은 쉬는 날이 거의 없어요. 통화할 때 잠은 좀 자는지 물어봐 주세요.', '기숙 학원에서 종일 공부만 하니 지칠 만해요. 전화할 때 성적 얘기는 빼 주세요.']]
@@ -1835,13 +1880,18 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
       add(L <= 4 && !rest, '일주일 내내 쉬는 저녁이 없으니 지칠 만해요. 하루만 비워 주세요.', '저녁마다 할 일이 있어서 쉴 틈이 없어요. 하루는 쉬게 해 주세요.')
     }
     add(f.exam && f.peak >= f.now + 3, `${f.exam} 때 ${f.peak}까지 올랐다가 조금 풀렸어요. 다음 시험 전에는 저녁 하루를 비워 주세요.`, `${f.exam} 때 가장 지쳤어요(${f.peak}). 시험이 끝났으니 며칠은 일찍 재우세요.`)
-    add([48, 84].includes(s.since?.turn), `${s.since?.turn === 48 ? '중학교' : '고등학교'}에 들어가서 학교에 있는 시간이 길어졌어요. 저녁 하루는 쉬게 해 주세요.`)
+    if (dormKid()) {
+      add(s.since?.turn === 84, '기숙사에 들어가서 잠자리가 바뀌니 더 지쳐요. 집에 오는 주말에는 늦게까지 자게 두세요.')
+      add(true, '평일에는 밤까지 자습실에 있어요. 집에 오는 주말에는 아무것도 시키지 마세요.', '기숙사에서는 아침 일찍 다 같이 일어나요. 집에 온 날만이라도 늦게까지 자게 두세요.', '두 주를 버티다 집에 오니 지칠 만해요. 그 주말에는 약속을 잡지 마세요.')
+    }
+    if (jobKid() && s.turn > 116) add(true, '하루 종일 회사에 서 있다 오니 지칠 만해요. 저녁에는 아무것도 시키지 마세요.', '회사에 다니는 건 학교보다 훨씬 피곤해요. 주말에 하루는 늦게까지 자게 두세요.')
+    add([48, 84].includes(s.since?.turn) && !dormKid(), `${s.since?.turn === 48 ? '중학교' : '고등학교'}에 들어가서 학교에 있는 시간이 길어졌어요. 저녁 하루는 쉬게 해 주세요.`)
     add(f.dS >= 6 && f.now >= 55, `지치니까 스트레스도 같이 ${f.dS} 올랐어요. 쉬는 저녁을 하루 더 넣어 주세요.`, `몸이 지치면 스트레스도 같이 쌓여요. 벌써 ${S}${particle(String(S), '이니/니')} 쉬는 날부터 만들어 주세요.`)
     add(f.far, '학원까지 오가는 길이 멀어서 더 지쳐요. 하나를 인강으로 바꾸면 나아져요.', '학원 오가는 데 시간을 많이 써요. 하나쯤은 집에서 듣는 걸로 바꿔 보세요.')
     add(s.commute > 24 && !allDay(), '학교가 멀어서 오가는 것만으로도 지쳐요. 저녁은 하루쯤 더 비워 주세요.', '학교 오가는 데 시간을 많이 써요. 일찍 오는 날은 바로 쉬게 해 주세요.')
-    add(year(s) === 9, '고3이라 학교만 다녀도 지쳐요. 쉬는 저녁 하루는 꼭 남겨 두세요.', '고3은 가만히 있어도 피곤할 때예요. 주말에 하루는 늦게까지 자게 두세요.')
+    add(year(s) === 9 && !jobKid(), '고3이라 학교만 다녀도 지쳐요. 쉬는 저녁 하루는 꼭 남겨 두세요.', '고3은 가만히 있어도 피곤할 때예요. 주말에 하루는 늦게까지 자게 두세요.')
     add(f.d > 3, '하나하나는 별것 아닌데 조금씩 쌓였어요. 쉬는 저녁을 하루 더 넣으면 풀려요.', '크게 무리한 건 없는데도 지쳤어요. 이번에는 저녁 하루를 더 비워 보세요.')
-    add(f.d < 4, '학교 다니면서 이 정도면 보통이에요. 여기서 더 늘리지는 마세요.', '버티기는 하는데 넉넉하지는 않아요. 저녁 하루는 비워 두면 좋아요.', '더 나빠지지는 않았어요. 풀어 주려면 쉬는 저녁이 하루 더 있어야 해요.')
+    add(f.d < 4, jobKid() ? '더 힘들어지지는 않았어요. 여기서 더 늘리지는 마세요.' : '학교 다니면서 이 정도면 보통이에요. 여기서 더 늘리지는 마세요.', '버티기는 하는데 넉넉하지는 않아요. 저녁 하루는 비워 두면 좋아요.', '더 나빠지지는 않았어요. 풀어 주려면 쉬는 저녁이 하루 더 있어야 해요.')
     return why
   }
   function whyFine(f) {
@@ -1860,11 +1910,16 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
       ]
     if (eased && f.now >= danger - 2) return [['내려왔어도 아직 많이 지쳐 있어요. 이번에도 쉬는 저녁은 남겨 두세요.', '내려오기는 했는데 아직 높아요. 여기서 학원을 늘리면 금방 다시 올라요.', '조금 풀렸을 뿐이지 아직 지쳐 있어요. 석 달은 더 쉬엄쉬엄 가게 해 주세요.']]
     if (S >= tense)
-      return [[`${f.now < 45 ? '몸은 괜찮은데' : '피곤함은 내려왔는데'} 스트레스가 ${S}${particle(String(S), '이에요/예요')}. 좋아하는 걸 하는 저녁을 하루 넣어 주세요.`, `피곤한 것보다 스트레스(${S})가 더 걱정이에요. 가족끼리 저녁 먹는 날을 하루 만들어 보세요.`, `덜 지쳤다고 마음까지 편한 건 아니에요. 스트레스가 ${S}까지 올라가 있어요.`]]
+      return [[`${f.now < 45 ? '몸은 괜찮은데' : '피곤함은 내려왔는데'} 스트레스가 ${S}${particle(String(S), '이에요/예요')}. 좋아하는 걸 하는 저녁을 하루 넣어 주세요.`, `피곤한 것보다 스트레스(${S})가 더 걱정이에요. 가족끼리 저녁 먹는 날을 하루 만들어 보세요.`, `덜 지쳤다고 마음까지 편한 건 아니에요. 스트레스가 ${S}까지 올라가 있어요.`, `스트레스가 ${S}${particle(String(S), '이라/라')} 별일 아닌 일에도 화를 낼 수 있어요. 노는 저녁을 하루 만들어 주세요.`, `잠은 자는데 마음이 못 쉬고 있어요. 스트레스(${S})가 내려갈 때까지는 더 시키지 마세요.`]]
     if (eased) {
+      if (dormKid() && month(s) % 6 === 3)
+        add(true, '방학에 집에서 푹 자고 잘 먹어서 많이 풀렸어요. 개학하고도 집에 오는 주말에는 쉬게 해 주세요.', '방학에는 집에서 지내서 많이 풀렸어요. 기숙사로 돌아가면 다시 오르니 주말은 비워 두세요.')
+      else if (dormKid())
+        add(true, '집에 오는 주말에 푹 자서 많이 풀렸어요. 그 주말에는 다른 걸 넣지 마세요.', '기숙사에서 지내는 데 익숙해져서 덜 지쳐요. 지금처럼만 하면 돼요.', '밤까지 자습실에 있어도 잘 버티고 있어요. 집에 오는 주말은 그대로 비워 두세요.')
+      if (jobKid() && s.turn > 116) add(true, '회사 일이 손에 익어서 전보다 덜 지쳐요. 저녁에는 지금처럼 쉬게 해 주세요.')
       add(f.exam && f.peak >= f.now + 8, `${f.exam} 때 ${f.peak}까지 올랐는데 시험이 끝나고 많이 풀렸어요. 지금처럼만 하면 돼요.`)
       add(f.grew < 0, '학원을 줄인 게 도움이 됐어요. 당분간은 이대로 두세요.', `수업을 ${some(-f.grew)} 줄였더니 피곤이 풀렸어요. 성적이 걱정돼도 조금 더 두고 보세요.`)
-      add([3, 9].includes(month(s)) && year(s) < 10, '방학에는 학교를 안 가니까 많이 풀렸어요. 개학하면 다시 오르니 저녁 하루는 비워 두세요.', '방학 동안 좀 쉬어서 나아졌어요. 개학하고 나서도 하루는 쉬게 해 주세요.')
+      add([3, 9].includes(month(s)) && year(s) < 10 && !jobKid(), '방학에는 학교를 안 가니까 많이 풀렸어요. 개학하면 다시 오르니 저녁 하루는 비워 두세요.', '방학 동안 좀 쉬어서 나아졌어요. 개학하고 나서도 하루는 쉬게 해 주세요.')
       add(rest > 1, `쉬는 저녁이 ${nightsWord[rest]} 있어서 피곤이 풀렸어요. 지금처럼만 하면 돼요.`, `일주일에 ${nightsWord[rest]}을/를 쉬게 했더니 한결 나아졌어요. 이대로 가도 돼요.`)
       add(rest === 1, '저녁 하루를 비워 둔 게 도움이 됐어요. 그날은 계속 비워 두세요.', '일주일에 하루라도 쉬니까 피곤이 풀렸어요. 그날은 다른 걸 넣지 마세요.')
       add(f.family, '가족끼리 저녁 먹는 날에 좀 쉬었나 봐요. 그날은 그대로 두세요.', '가족끼리 저녁 먹는 날이 쉬는 날이 됐어요. 바빠도 그날은 지켜 주세요.')
@@ -1875,9 +1930,15 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
     add(f.d > 11 && f.now >= 30, '아직 높은 건 아닌데 오르는 폭이 커요. 여기서 더 늘리지는 마세요.', '갑자기 많이 올랐어요. 다음 석 달에도 이만큼 오르면 탈이 나요.', '한 번에 많이 지쳤어요. 저녁 하루는 꼭 쉬게 해 주세요.')
     add(f.d > 3 && f.d < 12 && f.now >= 30, '조금 오르기는 했는데 아직 괜찮아요. 여기서 더 늘리지만 마세요.', '아직 버틸 만해요. 다음에도 이만큼 오르면 그때는 저녁 하루를 비워 주세요.', '조금 지치긴 했어도 걱정할 정도는 아니에요. 쉬는 날만 잘 지켜 주세요.')
     add(f.d > 3 && f.now < 30, '오르기는 했는데 워낙 낮아서 걱정할 정도는 아니에요.', '학교만 다녀도 이만큼은 올라요. 지금처럼 지내면 돼요.', '아직 힘이 많이 남아 있어요. 지금은 피곤함 걱정은 안 해도 돼요.')
-    add(f.d < 4 && L < comfort(s) && f.now <= 36, '아직 힘이 남아서 학원을 하루 더 넣어도 버틸 수 있어요.', '이 정도면 하나쯤 더 시켜도 괜찮아요. {아이}한테 먼저 물어보고 정하세요.')
+    add(f.d < 4 && L < comfort(s) && f.now <= 36, '아직 힘이 남아서 학원을 하루 더 넣어도 버틸 수 있어요.', '이 정도면 하나쯤 더 시켜도 괜찮아요. {아이}한테 먼저 물어보고 정하세요.', '지금은 여유가 있어요. {아이}이/가 배우고 싶어 하는 게 있으면 하나 넣어 줘도 돼요.')
     add(f.d < 4, '지금 시간표가 무리는 아니에요. 이대로 가도 돼요.', '이 정도면 잘 지내는 거예요. 한꺼번에 확 늘리지만 마세요.', rest ? '쉬는 저녁이 있어서 잘 버티고 있어요. 그날만 그대로 두면 돼요.' : '쉬는 저녁이 없는데도 잘 버티고 있어요. 그래도 하루쯤은 비워 주세요.')
     return why
+  }
+  // 기숙사에 사는 아이의 집과 회사에 뽑힌 고3의 집에서 하지 않을 말. 다 걸리면 있던 말을 그대로 쓴다.
+  const oddWhy = () => (dormKid() ? /옆에 있어|저녁에 같이|가족끼리|아침에 덜|일찍 재우|일찍 오는/ : jobKid() ? /학원|학교|시험|성적|개학/ : null)
+  function sane(why) {
+    const fits = why.map((list) => list.filter((w) => !oddWhy()?.test(w))).filter((list) => list.length)
+    return fits.length ? fits : why
   }
   // 숫자만 다른 말은 같은 말로 친다.
   const bare = (w) => w.replace(/\d+/g, '#')
@@ -1902,16 +1963,18 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
               ? turnOf([`${agoShort()}보다 피곤함이 ${size} 내려갔어요.`, `${agoShort()}보다 조금 덜 피곤해해요.`])
               : turnOf([`${agoShort()}보다 피곤함이 ${size}${particle(String(size), '이나/나')} 내려갔어요.`, `${agoShort()}보다 훨씬 덜 피곤해해요.`])
     const fine = now < ill && (d <= -4 || now < 45) && !(now < 45 && d > 3 && lessonCount(s.board) > comfort(s)),
-      why = fine ? whyFine(f) : whyTired(f),
+      why = sane(fine ? whyFine(f) : whyTired(f)),
       // 맨 끝 묶음은 까닭이 없을 때 쓰는 말이라 다른 까닭이 있으면 앞에 세우지 않는다.
       lead = why.slice(0, limit(why.length - 1, 1, 3)),
       // 급한 까닭 셋을 철마다 돌려 가며 앞에 놓고, 그 까닭의 다른 말과 나머지 까닭이 뒤를 잇는다.
       at = turn % lead.length,
       row1 = [...lead.slice(at), ...lead.slice(0, at), ...why.slice(3)].map((list) => list.map((_, i) => list[(i + Math.floor(turn / lead.length)) % list.length])),
-      all = [0, 1, 2].flatMap((i) => row1.map((list) => list[i])).filter(Boolean),
+      all = [0, 1, 2, 3, 4].flatMap((i) => row1.map((list) => list[i])).filter(Boolean),
       said = s.tiredSaid || [],
-      tail = say(fixParticles(all.find((w) => !said.includes(bare(w))) || all[0]))
-    v.tired = bare(all.find((w) => !said.includes(bare(w))) || all[0])
+      // 다 한 말이면 가장 오래전에 한 말을 다시 꺼낸다.
+      pick = all.find((w) => !said.includes(bare(w))) || [...all].sort((a, b) => said.indexOf(bare(a)) - said.indexOf(bare(b)))[0],
+      tail = say(fixParticles(pick))
+    v.tired = bare(pick)
     return head.length + tail.length < 47 ? head + ' ' + tail : tail
   }
   // 결산에 적는 글은 하나다. 아이가 걸었던 약속, 내 손으로 바꾼 저녁, 지난 석 달 이야기 차례로 고른다.
@@ -2128,7 +2191,7 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
   function confirm(choice) {
     if (v.item.settled) return
     v.item.settled = true
-    if (v.tired) s.tiredSaid = [...(s.tiredSaid || []).filter((w) => w !== v.tired), v.tired].slice(-8)
+    if (v.tired) s.tiredSaid = [...(s.tiredSaid || []).filter((w) => w !== v.tired), v.tired].slice(-24)
     if (v.want) s.wantSaid = [...(s.wantSaid || []).filter((w) => w !== v.want), v.want].slice(-60)
     // 짝이 물은 말과 시간표를 본 아이의 말도 적어 둔다. 예전 저장에는 없다.
     const heardNow = Object.values(v.says || {})

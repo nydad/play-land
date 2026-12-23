@@ -82,7 +82,7 @@ const storiesD = (() => {
         },
         {
           say: '“자는 시간은 무슨 근거로 정했어?”',
-          mark: '묻기',
+          mark: '묻기', plain: true,
           fx: '집중+4 스스로+4 신뢰-2',
           next: 'd-myplan-june:3',
           then: '“작년에 새벽에 푼 건 다음 날 보면 다 틀렸어.” 그러면서 틀린 문제집까지 가져와 보여 줬다. 듣고 보니 맞는 말이라 그대로 하라고 했다. 그랬더니 이번에는 {나}은/는 왜 맨날 한 시에 자냐고 묻는다.',
@@ -110,7 +110,7 @@ const storiesD = (() => {
       pick: [
         {
           say: '“몇 가지만 정해서 다시 해 볼래?”',
-          mark: '함께',
+          mark: '규칙', only: 1,
           fx: '꾸준+5 스스로+4 체력-3',
           then: '새 계획은 영어 단어, 수학 다섯 문제, 열두 시 반에 자기, 이렇게 세 가지뿐이다. 봄에 거창하게 짠 건 열흘도 못 갔는데 이건 아직까지 지키고 있다. 늦게 잘 것 같은 날은 먼저 와서 말도 한다.',
         },
@@ -189,7 +189,7 @@ const storiesD = (() => {
       pick: [
         {
           say: '“2학기 내신부터 다시 줍자”',
-          mark: '함께',
+          mark: '함께', plain: true,
           fx: '꾸준+5 친구+3 스트레스+5 현금-5',
           flag: '-jeongsi',
           face: 'focus',
@@ -198,7 +198,7 @@ const storiesD = (() => {
         },
         {
           say: '“끝까지 수능만 파 봐. 네가 골랐잖아”',
-          mark: '맡기기',
+          mark: '맡기기', only: 1,
           fx: '스스로+8 수학+1 피로+8',
           place: 'roomDay',
           face: 'cheer',
@@ -245,7 +245,7 @@ const storiesD = (() => {
         },
         {
           say: '1등급을 그대로 두고 화면을 끈다',
-          mark: '기다리기',
+          mark: '기다리기', plain: true,
           fx: '의욕+4 신뢰+3 짜증+6',
           next: 'd-lie-street:1',
           place: 'kitchenNight',
@@ -421,7 +421,7 @@ const storiesD = (() => {
       pick: [
         {
           say: '기숙 학원 한 자리를 잡는다',
-          mark: '돈',
+          mark: '돈', plain: true,
           fx: '현금-330 집중+5 수학+1 신뢰-5',
           next: 'd-winter-camp:3',
           who: 'family',
@@ -431,7 +431,7 @@ const storiesD = (() => {
         },
         {
           say: '대기 50번에 이름을 올린다',
-          mark: '기다리기',
+          mark: '기다리기', plain: true,
           fx: '의욕+3 정보+2 짜증+6',
           next: 'd-winter-call:2',
           who: 'me',
@@ -441,7 +441,7 @@ const storiesD = (() => {
         },
         {
           say: '집 앞 독서실을 한 달 등록한다',
-          mark: '아끼기',
+          mark: '아끼기', plain: true,
           fx: '현금-22 스스로+5 부부+3',
           next: 'd-winter-home:3',
           place: 'kitchenNight',
@@ -518,7 +518,7 @@ const storiesD = (() => {
       pick: [
         {
           say: '일단 결제부터 한다',
-          mark: '돈',
+          mark: '돈', plain: true,
           fx: '현금-250 집중+7 수학+2 신뢰-5',
           face: 'sulky',
           tone: 'awkward',
@@ -579,7 +579,7 @@ const storiesD = (() => {
         },
         {
           say: '“독서실은 내일부터 네 시간만 있다 와”',
-          mark: '규칙',
+          mark: '규칙', only: 1,
           fx: '집중+5 피로-4 꾸준-4',
           place: 'room',
           who: 'me',
@@ -616,7 +616,7 @@ const storiesD = (() => {
         },
         {
           say: '“고양이 때문에 대학을 바꿔?”',
-          mark: '밀기',
+          mark: '밀기', plain: true,
           fx: '꾸준+5 정보+3 신뢰-6',
           who: 'me',
           face: 'sulky',
@@ -660,7 +660,7 @@ const storiesD = (() => {
         },
         {
           say: '“우리 둘이 나가던 모임부터 다 그만두자”',
-          mark: '아끼기',
+          mark: '아끼기', plain: true,
           fx: '현금+30 집중+5 부부-4 짜증+3',
           tone: 'tired',
           face: 'home',
@@ -714,7 +714,7 @@ const storiesD = (() => {
         },
         {
           say: '“벌금을 5만 원으로 올리자”',
-          mark: '규칙',
+          mark: '규칙', plain: true,
           fx: '신뢰+5 부부+3 짜증+6 체력-3',
           place: 'office',
           who: 'boss',
@@ -752,7 +752,7 @@ const storiesD = (() => {
         },
         {
           say: '당일로 바다만 보고 온다',
-          mark: '아끼기',
+          mark: '아끼기', plain: true,
           fx: '스트레스-5 신뢰+3 현금-14 피로+4',
           place: 'beach',
           face: 'cheer',
@@ -761,11 +761,11 @@ const storiesD = (() => {
         },
         {
           say: '“수능 끝나고 제대로 가자”',
-          mark: '규칙',
+          mark: '규칙', plain: true,
           fx: '꾸준+5 집중+4 신뢰-6',
           flag: 'tripPromise',
           face: 'giggle',
-          then: '“그 말 고1 때도 했어.” {아이}이/가 이번에는 녹음을 하겠다며 휴대폰을 꺼냈다. 그래서 날짜까지 말해 줬다. “올해 11월 20일, 강릉.” 말해 놓고 보니 이번에는 정말 지켜야 한다.',
+          then: '“그 말 고1 때도 했어.” {아이}이/가 이번에는 녹음을 하겠다며 휴대폰을 꺼냈다. 그래서 수능 끝난 다음 날로 날짜까지 말해 줬다. “올해 11월 20일, 강릉.” 말해 놓고 보니 이번에는 정말 지켜야 한다.',
         },
       ],
     },
@@ -785,21 +785,21 @@ const storiesD = (() => {
       pick: [
         {
           say: '얼른 계산기를 엎어 놓는다',
-          mark: '기다리기',
+          mark: '기다리기', plain: true,
           fx: '부부+4 꾸준+4 스트레스+5',
           face: 'quiet',
           then: '“다 봤어. 0이 왜 그렇게 많아?” {짝}이/가 전화번호라고 둘러댔다. {아이}은/는 더 안 묻고 들어갔는데, 그 주에는 학원을 한 번도 안 빠졌다. {짝}은/는 잘됐다고 하는데 나는 그렇게 안 보였다.',
         },
         {
           say: '“올해 너한테 든 돈이야” 하고 보여 준다',
-          mark: '나서기',
+          mark: '나서기', plain: true,
           fx: '꾸준+8 집중+3 신뢰-6 스트레스+4',
           face: 'cheer',
           then: '“차 한 대 값이네.” {아이}이/가 웃었다. 그러고는 방에 들어가서 그날은 늦게까지 책상에 앉아 있었다. 방에 불이 꺼진 건 새벽 두 시가 넘어서였다.',
         },
         {
           say: '“학원 하나만 줄이자. 네가 골라”',
-          mark: '맡기기',
+          mark: '맡기기', only: 1,
           fx: '스스로+4 부부+4 정보-3',
           board: '-academy',
           face: 'home',
@@ -824,7 +824,7 @@ const storiesD = (() => {
       pick: [
         {
           say: '학교에 전화해서 고쳐 달라고 한다',
-          mark: '규칙',
+          mark: '나서기',
           fx: '의욕+5 신뢰+2 체력-5 스트레스+3',
           place: 'living',
           tone: 'call',
@@ -832,7 +832,7 @@ const storiesD = (() => {
         },
         {
           say: '“면접에서 물어보면 뭐라고 할래?”',
-          mark: '묻기',
+          mark: '묻기', plain: true,
           fx: '스스로+6 집중+2 스트레스+5 신뢰-2',
           face: 'uneasy',
           then: '“어… 열심히 했습니다?” 두 번째 질문에서 벌써 막혔다. {아이}은/는 안 되겠는지 다음 날 혼자 교무실에 가서 기록이 잘못됐다고 말하고 왔다. 시키지도 않았는데 알아서 처리하고 온 걸 보니 다 컸구나 싶었다.',
@@ -860,7 +860,7 @@ const storiesD = (() => {
       pick: [
         {
           say: '‘김치찜’ 하고 답장부터 한다',
-          mark: '함께',
+          mark: '함께', plain: true,
           fx: '신뢰+5 스트레스-4 정보-6',
           who: 'meOnly',
           tone: 'smile',
@@ -916,7 +916,7 @@ const storiesD = (() => {
         },
         {
           say: '“꽃은 시험 끝나고 꼭 보러 오자”',
-          mark: '규칙',
+          mark: '규칙', plain: true,
           fx: '꾸준+5 집중+4 신뢰-5',
           place: 'riverBike',
           face: 'quiet',
@@ -925,7 +925,7 @@ const storiesD = (() => {
         },
         {
           say: '차 창문을 다 내리고 걷는 속도로 지나간다',
-          mark: '웃기',
+          mark: '웃기', plain: true,
           fx: '운+4 의욕+4 짜증+4',
           place: 'river',
           face: 'cheer',
@@ -950,7 +950,7 @@ const storiesD = (() => {
       pick: [
         {
           say: '이불에 새우 눈을 달아 준다',
-          mark: '함께',
+          mark: '함께', plain: true,
           fx: '신뢰+6 의욕+4 체력-6',
           place: 'field',
           who: 'child',
@@ -1021,7 +1021,7 @@ const storiesD = (() => {
         },
         {
           say: '점집 말에 맞는 걸 {아이} 책상에 슬쩍 갖다 놓는다',
-          mark: '웃기',
+          mark: '웃기', plain: true,
           fx: '운+4 신뢰+3 집중-3 현금-6',
           place: 'living',
           who: 'me',
@@ -1084,7 +1084,7 @@ const storiesD = (() => {
         },
         {
           say: '{아이}에게 말하고 집안일을 나눈다',
-          mark: '함께',
+          mark: '함께', plain: true,
           need: '신뢰>=60',
           fx: '신뢰+6 짝체력+7 부부-4 피로+4',
           next: 'd-checkup:1',
@@ -1122,7 +1122,7 @@ const storiesD = (() => {
         },
         {
           say: '“잠깐 깬 거야. 들어가서 자”',
-          mark: '기다리기',
+          mark: '기다리기', plain: true,
           fx: '집중+5 스트레스-4 체력-9',
           next: 'd-checkup:1',
           place: 'hospital',
@@ -1217,7 +1217,7 @@ const storiesD = (() => {
         },
         {
           say: '시험지를 식탁에 펴 놓고 같이 본다',
-          mark: '정보',
+          mark: '정보', plain: true,
           fx: '정보+5 집중+7 신뢰-5 스트레스+3',
           place: 'paper',
           face: 'sulky',
@@ -1242,7 +1242,7 @@ const storiesD = (() => {
       pick: [
         {
           say: '“내가 아프면 네가 제일 먼저 알잖아”',
-          mark: '나서기',
+          mark: '나서기', plain: true,
           fx: '신뢰+6 스트레스-5 체력-3',
           face: 'home',
           then: '“파스 냄새가 나니까 그렇지.” {아이}이/가 벽에 대고 말했다. 같은 방을 쓰는 {짝}은/는 사흘 동안 몰랐다고 했더니 “{다른부모}은/는 원래 좀 그래” 하면서 돌아누웠다. 목소리가 아까보다 나아져서 마음이 놓였다.',
@@ -1288,7 +1288,7 @@ const storiesD = (() => {
       pick: [
         {
           say: '“약 말고, 병원에 같이 가 보자”',
-          mark: '정보',
+          mark: '정보', plain: true,
           fx: '신뢰+6 정보+3 현금-3 스트레스+2',
           next: 'd-clinic:1',
           place: 'living',
@@ -1297,7 +1297,7 @@ const storiesD = (() => {
         },
         {
           say: '“저녁 공부 하나 빼고 잠부터 자자”',
-          mark: '쉬게',
+          mark: '쉬게', only: 1,
           fx: '피로-8 집중+4 꾸준-5',
           board: 'rest',
           place: 'kitchenNight',
@@ -1306,7 +1306,7 @@ const storiesD = (() => {
         },
         {
           say: '단톡방에 ‘그거 불법이고 위험해요’라고 쓴다',
-          mark: '나서기',
+          mark: '나서기', plain: true,
           fx: '정보+4 신뢰+4 짜증+6',
           place: 'kitchenNight',
           who: 'meOnly',
@@ -1366,7 +1366,7 @@ const storiesD = (() => {
       pick: [
         {
           say: '{짝} 계산이 맞는 걸로 한다',
-          mark: '웃기',
+          mark: '웃기', plain: true,
           fx: '의욕+4 부부+5 정보-5',
           place: 'kitchenNight',
           face: 'home',
@@ -1375,7 +1375,7 @@ const storiesD = (() => {
         },
         {
           say: '처음부터 다시 계산한다',
-          mark: '정보',
+          mark: '정보', only: -1,
           fx: '정보+10 부부-3 체력-3',
           then: '수업 시간 수를 곱하느냐 마느냐로 {짝}이랑/랑 목소리가 커졌다. 그사이 {아이}이/가 입시 사이트에 숫자를 넣어 보니 바로 나왔다. 진작 거기다 넣어 볼걸, 셋이서 한 시간을 버렸다.',
         },
@@ -1407,14 +1407,14 @@ const storiesD = (() => {
       pick: [
         {
           say: '“재수는 안 돼. 안전한 데로 해”',
-          mark: '밀기',
+          mark: '밀기', plain: true,
           fx: '스트레스-6 정보+5 부부-5 의욕-4',
           tone: 'awkward',
           then: '마지막 한 장을 안전한 데로 채웠다. {짝}은/는 의자를 소리 나게 밀고 일어났다. {아이}이/가 이어폰을 한쪽만 빼더니 “거기는 {나}이/가 다닐 거지?” 했다. 농담처럼 말했지만 그 말이 며칠을 간다.',
         },
         {
           say: '“그래, 한 장은 질러 보자”',
-          mark: '맡기기',
+          mark: '맡기기', plain: true,
           fx: '의욕+5 부부+4 스트레스+6',
           who: 'couple',
           tone: 'smile',
@@ -1449,14 +1449,14 @@ const storiesD = (() => {
       pick: [
         {
           say: '하복을 빨고 다려서 다 보낸다',
-          mark: '아끼기',
+          mark: '아끼기', plain: true,
           fx: '친구+4 스스로+3 체력-2 스트레스+2',
           face: 'uneasy',
           then: '두 벌을 다 냈더니 이튿날 아침 {아이}이/가 입고 갈 게 없다고 했다. 아직 이렇게 더운데 그 생각을 못 했다. 방학할 때까지 체육복만 입고 다니게 생겼다.',
         },
         {
           say: '한 벌은 빼서 내 옷장에 넣는다',
-          mark: '기다리기',
+          mark: '기다리기', plain: true,
           fx: '신뢰+6 부부+2 정보-3',
           face: 'home',
           tone: 'listen',
@@ -1464,7 +1464,7 @@ const storiesD = (() => {
         },
         {
           say: '주머니에 사탕을 넣어서 보낸다',
-          mark: '웃기',
+          mark: '웃기', plain: true,
           fx: '의욕+4 친구+4 집중-3',
           place: 'classroom',
           who: 'child',
@@ -1554,7 +1554,7 @@ const storiesD = (() => {
         },
         {
           say: '차에 앉아 스티커를 하나씩 뗀다',
-          mark: '나서기',
+          mark: '나서기', plain: true,
           fx: '친구+3 신뢰+4 체력-5 현금-12',
           place: 'living',
           who: 'me',
@@ -1585,7 +1585,7 @@ const storiesD = (() => {
       pick: [
         {
           say: '모시고 같이 올라간다',
-          mark: '함께',
+          mark: '함께', plain: true,
           fx: '운+4 신뢰+3 짜증-4 체력-7',
           place: 'temple',
           who: 'grandmaMe',
@@ -1594,7 +1594,7 @@ const storiesD = (() => {
         },
         {
           say: '“네가 말려 봐” 하고 {아이}을/를 바꿔 준다',
-          mark: '묻기',
+          mark: '맡기기',
           fx: '신뢰+4 스트레스-4 집중-3',
           place: 'living',
           who: 'me',
@@ -1604,7 +1604,7 @@ const storiesD = (() => {
         },
         {
           say: '집에서 하시라고 두꺼운 방석을 보낸다',
-          mark: '돈',
+          mark: '돈', plain: true,
           fx: '짜증-3 신뢰+2 현금-6 운-1',
           place: 'grandma',
           who: 'grandma',
@@ -1753,7 +1753,7 @@ const storiesD = (() => {
         },
         {
           say: '“이거 뭐야?” 하고 바로 물어본다',
-          mark: '묻기',
+          mark: '묻기', plain: true,
           fx: '정보+5 의욕+4 신뢰-6',
           who: 'me',
           face: 'shy',
@@ -1787,19 +1787,19 @@ const storiesD = (() => {
       pick: [
         {
           say: '“저희 먼저 말할게요” 하고 다 말한다',
-          mark: '묻기',
+          mark: '묻기', plain: true,
           fx: '정보+7 스트레스+4 짜증+2',
           then: '여섯 군데를 다 말해 줬더니 반장 엄마도 다 말해 줬다. 그런데 한 군데가 겹쳤다. 네 명을 뽑는 데다. 서로 잘되면 좋겠다고 하고 헤어졌는데 올라오는 내내 찜찜했다.',
         },
         {
           say: '“아직 고민 중이에요”',
-          mark: '기다리기',
+          mark: '기다리기', plain: true,
           fx: '신뢰+5 짜증+4 정보-3',
           then: '“저희도요.” 반장 엄마가 얼른 받았다. 원서 접수는 지난주에 끝났으니 둘 다 거짓말이다. 날씨 얘기만 하다가 헤어졌다. 그 뒤로는 마주칠까 봐 재활용 버리는 날이면 창문으로 먼저 보고 내려간다.',
         },
         {
           say: '바쁘다고 얼버무리고 상자를 얼른 내려놓는다',
-          mark: '웃기',
+          mark: '웃기', plain: true,
           fx: '스트레스-3 의욕+3 정보-4 짜증+3',
           then: '하필 설명회에서 받은 안내 책자 상자라 대학 이름이 크게 찍혀 있었다. “어머, 거기 좋죠!” 그날 저녁부터 단톡방에서 우리 집은 그 대학에 넣은 집이 됐다. 원서도 안 쓴 데인데 일일이 아니라고 하기도 뭐하다.',
         },
@@ -1824,7 +1824,7 @@ const storiesD = (() => {
       pick: [
         {
           say: '“재수 비용? 혹시 몰라서”',
-          mark: '나서기',
+          mark: '나서기', plain: true,
           fx: '스스로+6 꾸준+4 신뢰-4 스트레스+4',
           face: 'uneasy',
           then: '“나 아직 시험도 안 봤는데?” {아이}이/가 휴대폰을 돌려줬다. 화난 것 같지는 않았는데 저녁 내내 말이 없었다. 못 믿는다는 소리로 들렸을 것 같아서 검색한 걸 다 지웠다.',
@@ -1839,7 +1839,7 @@ const storiesD = (() => {
         },
         {
           say: '“택배는 어디쯤 왔대?” 하고 딴청을 부린다',
-          mark: '기다리기',
+          mark: '기다리기', plain: true,
           fx: '의욕+3 신뢰+4 짜증+4 집중-2',
           face: 'shy',
           then: '그날은 그냥 넘어갔다. 다음 날 {아이}이/가 ‘오늘 국 맛있었어’ 하고 문자를 보냈다. 평소에 안 하던 말이라 검색한 걸 보고 그러는구나 싶었다. 그래도 기분이 좋아서 저녁에 국을 또 끓였다.',
@@ -1863,7 +1863,7 @@ const storiesD = (() => {
       pick: [
         {
           say: '둘이 {아이} 방에 가서 사실대로 말한다',
-          mark: '함께',
+          mark: '함께', plain: true,
           fx: '신뢰+6 스트레스-4 짜증+5',
           flag: 'untilTold',
           place: 'room',
@@ -1872,7 +1872,7 @@ const storiesD = (() => {
         },
         {
           say: '“못 들었겠지” 하고 넘긴다',
-          mark: '기다리기',
+          mark: '기다리기', plain: true,
           fx: '집중+3 부부+2 스트레스+10',
           flag: 'untilHeard',
           place: 'shutDoor',
@@ -1882,7 +1882,7 @@ const storiesD = (() => {
         },
         {
           say: '다음 날 부부 상담을 예약한다',
-          mark: '정보',
+          mark: '정보', plain: true,
           fx: '부부+7 체력-5 스트레스+4',
           flag: 'untilCounsel',
           who: 'couple',
@@ -1918,7 +1918,7 @@ const storiesD = (() => {
         },
         {
           say: '“회의 중이야” 하고 문을 잠근다',
-          mark: '웃기',
+          mark: '웃기', plain: true,
           fx: '부부+7 의욕+3 신뢰-2 피로+3',
           who: 'family',
           face: 'giggle',
@@ -1926,7 +1926,7 @@ const storiesD = (() => {
         },
         {
           say: '{짝}만 두고 얼른 내린다',
-          mark: '맡기기',
+          mark: '맡기기', plain: true,
           fx: '신뢰+4 체력+4 부부-5',
           place: 'door',
           who: 'me',
@@ -2022,7 +2022,7 @@ const storiesD = (() => {
         },
         {
           say: '‘{이름}아/야, 밥은 먹었어?’라고 보낸다',
-          mark: '함께',
+          mark: '함께', plain: true,
           fx: '신뢰+6 친구+4 현금-4 체력-3',
           place: 'kitchenNight',
           tag: '저녁 식탁',
@@ -2033,7 +2033,7 @@ const storiesD = (() => {
         },
         {
           say: '뭐라고 쓸지 {아이}한테 물어본다',
-          mark: '묻기',
+          mark: '묻기', plain: true,
           fx: '스스로+4 체력+3 신뢰-5',
           place: 'door',
           who: 'me',
@@ -2068,7 +2068,7 @@ const storiesD = (() => {
         },
         {
           say: '집에 있는 시계를 다 바늘 시계로 바꾼다',
-          mark: '규칙',
+          mark: '규칙', plain: true,
           fx: '집중+6 현금-6 짜증+4',
           who: 'family',
           face: 'cheer',
@@ -2137,7 +2137,7 @@ const storiesD = (() => {
         },
         {
           say: '“15번은 지금 해도 되는데?”',
-          mark: '묻기',
+          mark: '묻기', plain: true,
           need: '신뢰>=60',
           fx: '신뢰+8 스트레스+3 집중-4',
           place: 'kitchenNight',
@@ -2244,7 +2244,7 @@ const storiesD = (() => {
         },
         {
           say: '“어제 정류장에서 손잡은 거 봤는데”',
-          mark: '나서기',
+          mark: '나서기', plain: true,
           fx: '부부+4 꾸준+3 신뢰-8',
           face: 'startled',
           then: (s) =>
@@ -2359,7 +2359,7 @@ const storiesD = (() => {
         },
         {
           say: '“방송도 열두 시에는 끄자”',
-          mark: '규칙',
+          mark: '규칙', only: 1,
           fx: '피로-6 꾸준+4 집중-3',
           face: 'giggle',
           tone: 'listen',
@@ -2389,7 +2389,7 @@ const storiesD = (() => {
       pick: [
         {
           say: '“두 달만 학원 없이 해 봐”',
-          mark: '맡기기',
+          mark: '맡기기', only: -1,
           need: '스스로>=45',
           fx: '스스로+8 신뢰+5 스트레스-5 정보-5',
           board: '-academy -academy -academy -academy -academy -academy -academy -tutor -tutor -tutor -live -live -live',
@@ -2443,7 +2443,7 @@ const storiesD = (() => {
         },
         {
           say: '“이제 막히는 과목 하나만 학원에 다니자”',
-          mark: '함께',
+          mark: '함께', plain: true,
           fx: '신뢰+4 스스로+4 피로+3',
           board: '+academy',
           place: 'academyDesk',
@@ -2469,7 +2469,7 @@ const storiesD = (() => {
       pick: [
         {
           say: '나도 그 강의를 하나 틀어 본다',
-          mark: '정보',
+          mark: '정보', only: -1,
           fx: '정보+4 신뢰+3 짜증+3',
           place: 'living',
           who: 'meOnly',
@@ -2485,7 +2485,7 @@ const storiesD = (() => {
         },
         {
           say: '“그래, 쌤 말 들어야지” 하고 밥을 더 덜어 낸다',
-          mark: '맡기기',
+          mark: '웃기',
           fx: '스스로+4 신뢰+2 피로+4',
           place: 'kitchenNight',
           who: 'me',
@@ -2531,7 +2531,7 @@ const storiesD = (() => {
         },
         {
           say: '“잠옷만 사고 나머지는 친구랑 바꿔 입어”',
-          mark: '아끼기',
+          mark: '아끼기', only: 1,
           fx: '친구+6 현금-4 의욕-2',
           place: 'room',
           face: 'giggle',
@@ -2576,7 +2576,7 @@ const storiesD = (() => {
       pick: [
         {
           say: '“너 칭찬하시던데?”',
-          mark: '웃기',
+          mark: '웃기', plain: true,
           fx: '의욕+3 신뢰+2 정보-3',
           who: 'family',
           face: 'home',
@@ -2593,7 +2593,7 @@ const storiesD = (() => {
         },
         {
           say: '이튿날 선생님께 전화해서 뜻을 여쭌다',
-          mark: '나서기',
+          mark: '나서기', plain: true,
           fx: '정보+6 꾸준+3 짜증+4 신뢰-3',
           place: 'living',
           who: 'meOnly',
@@ -2623,7 +2623,7 @@ const storiesD = (() => {
       pick: [
         {
           say: '지나가던 사람인 척 문방구로 들어간다',
-          mark: '웃기',
+          mark: '웃기', plain: true,
           fx: '신뢰+6 의욕+3 체력-4',
           place: 'kitchenNight',
           face: 'home',
@@ -2651,7 +2651,7 @@ const storiesD = (() => {
         },
         {
           say: '그 길로 {짝}을/를 데리러 간다',
-          mark: '맡기기',
+          mark: '맡기기', plain: true,
           need: '부부>=50',
           fx: '부부+8 신뢰+3 체력-5',
           place: 'carsNight',
@@ -2675,7 +2675,7 @@ const storiesD = (() => {
       pick: [
         {
           say: '“밥 먹고 갈래요?”',
-          mark: '함께',
+          mark: '함께', plain: true,
           fx: '친구+5 의욕+3 체력-2 신뢰-2',
           place: 'kitchenNight',
           who: 'me',
@@ -2684,7 +2684,7 @@ const storiesD = (() => {
         },
         {
           say: '“{아이}한테 잘 전해 줄게요”',
-          mark: '맡기기',
+          mark: '맡기기', plain: true,
           fx: '신뢰+5 스트레스-2 체력-3',
           place: 'living',
           then: '애가 꾸벅하고 간 뒤에 우산을 펴 보니 쪽지가 떨어졌다. 궁금했지만 안 펴 보고 도로 넣었다. 그런데 우산이 처음처럼 안 접혀서 {아이}한테 들켰다. 쪽지는 안 읽었다고 했더니 그건 믿어 줬다.',
@@ -2732,7 +2732,7 @@ const storiesD = (() => {
         },
         {
           say: '스터디카페 한 달 치를 끊어 준다',
-          mark: '돈',
+          mark: '돈', only: 1,
           fx: '집중+5 의욕+3 현금-16 스트레스+3',
           place: 'studyCafe',
           who: 'child',
@@ -2844,7 +2844,7 @@ const storiesD = (() => {
         },
         {
           say: '“그 마음 알지” 하고 부엌으로 간다',
-          mark: '웃기',
+          mark: '웃기', plain: true,
           fx: '신뢰+5 의욕+3 체력-4',
           place: 'kitchenNight',
           face: 'home',
@@ -2896,7 +2896,7 @@ const storiesD = (() => {
         },
         {
           say: '“낮에는 도서관에서 하자”',
-          mark: '기다리기',
+          mark: '기다리기', plain: true,
           fx: '집중+4 피로+4 스트레스-2',
           place: 'library',
           who: 'child',
@@ -2905,7 +2905,7 @@ const storiesD = (() => {
         },
         {
           say: '귀마개를 사 준다',
-          mark: '아끼기',
+          mark: '아끼기', plain: true,
           fx: '영어+2 스트레스+4 현금-1',
           place: 'desk',
           who: 'me',
@@ -2942,7 +2942,7 @@ const storiesD = (() => {
         },
         {
           say: '선생님께 전화해서 솔직하게 여쭌다',
-          mark: '묻기',
+          mark: '묻기', plain: true,
           fx: '정보+7 스트레스-3 짜증+4',
           place: 'living',
           who: 'meOnly',
@@ -2951,7 +2951,7 @@ const storiesD = (() => {
         },
         {
           say: '“선물은 못 받으셔도 카드는 되잖아”',
-          mark: '함께',
+          mark: '함께', plain: true,
           fx: '친구+6 신뢰+3 집중-4',
           place: 'classroom',
           who: 'teacher',
@@ -2977,7 +2977,7 @@ const storiesD = (() => {
       pick: [
         {
           say: '들은 말을 {아이}한테 그대로 전한다',
-          mark: '나서기',
+          mark: '나서기', plain: true,
           fx: '의욕+5 친구+3 집중-3',
           place: 'room',
           who: 'me',
@@ -2987,14 +2987,14 @@ const storiesD = (() => {
         },
         {
           say: '“다른 집 애들도 이래요?” 하고 묻는다',
-          mark: '정보',
+          mark: '정보', plain: true,
           fx: '정보+5 짜증-4 체력-2',
           tone: 'awkward',
-          then: '고등학생 교복은 다 이렇다고 하셨다. 바지를 벌써 두 번이나 꿰매 간 집도 있단다. 단톡방에서 하루 열두 시간씩 한다는 말만 듣다가 이런 얘기를 들으니 좀 낫다. 사장님네 아들 재수한 얘기까지 듣고 문을 닫았다.',
+          then: '고등학생 교복은 다 이렇다고 하셨다. 바지를 벌써 두 번이나 꿰매 간 집도 있단다. 단톡방에서 다른 집 애는 하루 열두 시간씩 공부한다는 말만 듣다가, 다들 이렇다는 얘기를 들으니 마음이 좀 놓인다. 사장님네 아들 재수한 얘기까지 듣고 문을 닫았다.',
         },
         {
           say: '팔걸이가 푹신한 의자로 바꿔 준다',
-          mark: '돈',
+          mark: '돈', only: 1,
           fx: '집중+4 피로-4 현금-33',
           tone: 'awkward',
           then: '33만 원짜리 의자가 왔다. {아이}은/는 전보다 허리가 덜 아프다면서 오래 앉아 있는다. 그런데 의자가 커서 책상 밑으로 안 들어간다. 방에 들어갈 때마다 발에 걸린다.',
@@ -3017,7 +3017,7 @@ const storiesD = (() => {
       pick: [
         {
           say: '사진관에 가서 제대로 다시 찍는다',
-          mark: '돈',
+          mark: '돈', plain: true,
           fx: '의욕+4 신뢰+3 현금-3 체력-3',
           place: 'works:7',
           tag: '사진관',
@@ -3043,7 +3043,7 @@ const storiesD = (() => {
         },
         {
           say: '“아무도 안 봐. 그 사진 그냥 내”',
-          mark: '밀기',
+          mark: '밀기', plain: true,
           fx: '친구+5 스스로+2 신뢰-4',
           place: 'room',
           face: 'giggle',
@@ -3069,7 +3069,7 @@ const storiesD = (() => {
       pick: [
         {
           say: '“다음부터는 빌려주지 마”',
-          mark: '밀기',
+          mark: '밀기', plain: true,
           fx: '집중+5 스트레스-3 친구-7',
           place: 'classroom',
           who: 'child',
@@ -3098,7 +3098,7 @@ const storiesD = (() => {
         },
         {
           say: '“걔는 어떻게 공부하는지 옆에서 봐”',
-          mark: '정보',
+          mark: '정보', plain: true,
           fx: '집중+5 친구+3 스트레스+3',
           face: 'focus',
           then: '“걔는 안 읽어. 손으로 가리고 외워.” {아이}은/는 형광펜으로 예쁘게 써 놓기만 하고 한 번도 안 가려 봤단다. 이튿날부터 까만 종이로 필기를 가리면서 외운다. 이번에는 좀 다르지 않을까 싶다.',
@@ -3140,7 +3140,7 @@ const storiesD = (() => {
         },
         {
           say: '“짝꿍한테 물어봐. 걔가 더 잘 알걸”',
-          mark: '묻기',
+          mark: '묻기', plain: true,
           fx: '친구+6 의욕+3 집중-3',
           place: 'desk',
           face: 'giggle',
@@ -3172,7 +3172,7 @@ const storiesD = (() => {
         },
         {
           say: '시험장 소리만 모은 영상을 틀어 준다',
-          mark: '정보',
+          mark: '정보', plain: true,
           fx: '집중+4 정보+3 스트레스+3',
           who: 'me',
           face: 'focus',
@@ -3190,7 +3190,7 @@ const storiesD = (() => {
         },
         {
           say: '“집은 조용해야지” 하고 둘이 나간다',
-          mark: '쉬게',
+          mark: '쉬게', plain: true,
           fx: '부부+6 피로-3 집중-4 현금-2',
           place: 'moms',
           who: 'couple',
@@ -3216,7 +3216,7 @@ const storiesD = (() => {
       pick: [
         {
           say: '“그래, 내일 폴더폰으로 바꾸러 가자”',
-          mark: '돈',
+          mark: '돈', only: 1,
           fx: '집중+7 꾸준+4 친구-7 현금-8',
           flag: 'flipPhone',
           place: 'room',
@@ -3242,7 +3242,7 @@ const storiesD = (() => {
         },
         {
           say: '“밤 열한 시부터 휴대폰은 나한테 맡겨”',
-          mark: '규칙',
+          mark: '규칙', only: 1,
           fx: '집중+4 피로-6 체력-7',
           place: 'kitchenNight',
           who: 'meOnly',
@@ -3269,7 +3269,7 @@ const storiesD = (() => {
       pick: [
         {
           say: '“좋아, 내일 여섯 시”',
-          mark: '함께',
+          mark: '함께', only: 1,
           need: '체력>=45',
           fx: '체력+7 짝체력+6 피로+3 현금-31',
           place: 'river',
@@ -3286,7 +3286,7 @@ const storiesD = (() => {
         },
         {
           say: '“{아이} 러닝화만 사자”',
-          mark: '아끼기',
+          mark: '아끼기', plain: true,
           fx: '의욕+5 피로-4 현금-11 부부-2',
           next: 'd-dubu:2',
           place: 'river',
@@ -3296,7 +3296,7 @@ const storiesD = (() => {
         },
         {
           say: '“뛰지 말고 밤에 걷자”',
-          mark: '쉬게',
+          mark: '쉬게', plain: true,
           fx: '부부+5 스트레스-4 체력+3 집중-3',
           place: 'store',
           face: 'cheer',
@@ -3360,7 +3360,7 @@ const storiesD = (() => {
       pick: [
         {
           say: '선생님을 따라 옆 건물로 옮긴다',
-          mark: '돈',
+          mark: '돈', plain: true,
           fx: '의욕+5 집중+4 현금-28 짜증+3',
           place: 'academy',
           who: 'child',
@@ -3369,7 +3369,7 @@ const storiesD = (() => {
         },
         {
           say: '새로 온 선생님 수업을 한 달 들어 본다',
-          mark: '기다리기',
+          mark: '기다리기', plain: true,
           fx: '꾸준+4 집중+3 의욕-4',
           place: 'academy',
           who: 'child',
@@ -3378,7 +3378,7 @@ const storiesD = (() => {
         },
         {
           say: '학원에 가서 교재비를 돌려 달라고 한다',
-          mark: '나서기',
+          mark: '나서기', plain: true,
           fx: '현금+14 정보+3 체력-5 집중-3',
           place: 'academyDesk',
           who: 'choi',
@@ -3411,7 +3411,7 @@ const storiesD = (() => {
         },
         {
           say: '“전화는 왜 안 받아!” 소리부터 지른다',
-          mark: '밀기',
+          mark: '밀기', plain: true,
           fx: '짜증-6 꾸준+3 신뢰-6',
           face: 'sulky',
           tone: 'upset',
@@ -3452,7 +3452,7 @@ const storiesD = (() => {
         },
         {
           say: '어른 둘이 나눠 먹는다',
-          mark: '아끼기',
+          mark: '아끼기', plain: true,
           fx: '체력+6 짝체력+6 피로+3 짜증+2',
           place: 'kitchenNight',
           who: 'family',
@@ -3461,7 +3461,7 @@ const storiesD = (() => {
         },
         {
           say: '이제 그만 보내시라고 전화를 돌린다',
-          mark: '나서기',
+          mark: '나서기', plain: true,
           fx: '짜증-5 신뢰+4 체력-4',
           place: 'living',
           who: 'meOnly',
@@ -3486,7 +3486,7 @@ const storiesD = (() => {
       pick: [
         {
           say: '“많이 틀려 본 사람 거라 더 도움이 돼”',
-          mark: '정보',
+          mark: '정보', plain: true,
           fx: '집중+4 수학+2 스트레스+3',
           next: 'd-chongmu-back:3',
           place: 'desk',
@@ -3495,7 +3495,7 @@ const storiesD = (() => {
         },
         {
           say: '군대 가기 전에 저녁을 한 끼 사 준다',
-          mark: '함께',
+          mark: '함께', plain: true,
           fx: '의욕+4 신뢰+4 현금-5 집중-2',
           next: 'd-chongmu-back:3',
           place: 'snack',
@@ -3526,7 +3526,7 @@ const storiesD = (() => {
       pick: [
         {
           say: '“먹고 싶은 거 다 시켜요”',
-          mark: '돈',
+          mark: '돈', plain: true,
           fx: '의욕+5 스트레스-3 현금-9',
           place: 'snack',
           who: 'me',
@@ -3535,7 +3535,7 @@ const storiesD = (() => {
         },
         {
           say: '{아이}이/가 그 문제를 설명하게 한다',
-          mark: '맡기기',
+          mark: '맡기기', only: 1,
           fx: '수학+2 스스로+5 피로+4',
           face: 'proud',
           then: '{아이}이/가 계단에 공책을 펴고 처음부터 끝까지 설명했다. 총무님은 그 문제를 왜 세 번 틀렸는지 이제 알았다며 좋아했다. 둘이 신나게 떠들다가 2층에서 시끄럽다는 소리를 들었다.',
@@ -3570,7 +3570,7 @@ const storiesD = (() => {
         },
         {
           say: '“다음 주부터 줄은 네가 서”',
-          mark: '규칙',
+          mark: '맡기기',
           fx: '스스로+7 체력+3 피로+7',
           place: 'liveClass',
           who: 'child',
@@ -3636,7 +3636,7 @@ const storiesD = (() => {
         },
         {
           say: '텔레비전을 끈다',
-          mark: '밀기',
+          mark: '밀기', plain: true,
           fx: '집중+6 부부-6 신뢰+1',
           who: 'couple',
           tone: 'tired',
@@ -3661,7 +3661,7 @@ const storiesD = (() => {
       pick: [
         {
           say: '“수능 날이 아니라서 다행이다”',
-          mark: '기다리기',
+          mark: '기다리기', plain: true,
           fx: '스트레스-5 신뢰+5 집중-4',
           place: 'paper',
           face: 'giggle',
@@ -3677,7 +3677,7 @@ const storiesD = (() => {
         },
         {
           say: '“왜 확인을 안 했어!”',
-          mark: '밀기',
+          mark: '밀기', plain: true,
           fx: '집중+7 꾸준+4 신뢰-6 스트레스+4',
           place: 'shutDoor',
           who: 'meOnly',
@@ -3712,7 +3712,7 @@ const storiesD = (() => {
         },
         {
           say: '“웃으신 건 웃으신 거고, 성적은 맞잖아”',
-          mark: '밀기',
+          mark: '밀기', plain: true,
           fx: '꾸준+6 집중+4 신뢰-7',
           face: 'sulky',
           tone: 'nag',
@@ -3799,7 +3799,7 @@ const storiesD = (() => {
         },
         {
           say: '결혼식에 셋이 다 같이 간다',
-          mark: '함께',
+          mark: '함께', plain: true,
           fx: '부부+5 의욕+3 피로+5 현금-15',
           place: 'hall',
           tag: '예식장',
@@ -3848,7 +3848,7 @@ const storiesD = (() => {
         },
         {
           say: '{아이}과/와 자리를 바꿔 앉는다',
-          mark: '함께',
+          mark: '함께', plain: true,
           fx: '스트레스-4 신뢰+5 체력-4',
           who: 'couple',
           tone: 'tired',
@@ -3933,7 +3933,7 @@ const storiesD = (() => {
         },
         {
           say: '“고마운 답장이잖아. 그냥 두자”',
-          mark: '기다리기',
+          mark: '기다리기', plain: true,
           fx: '집중+4 의욕+3 짜증+4',
           face: 'giggle',
           tone: 'smile',
@@ -3986,7 +3986,7 @@ const storiesD = (() => {
         },
         {
           say: '“반 애들이랑 나눠서 사 봐”',
-          mark: '함께',
+          mark: '아끼기',
           fx: '친구+6 현금-9 집중-3',
           place: 'classroom',
           who: 'friend',

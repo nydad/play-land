@@ -462,7 +462,7 @@ function learningPower(s) {
   return (
     limit(power, 0.15, 1.55) *
     // 어떤 아이인지 아는 집은 아이에게 맞게 시킨다. 성향을 다 알아낸 집은 같은 저녁에 열에 하나쯤 더 배운다.
-    (1 + 0.013 * natureCount(s)) *
+    (1 + 0.02 * natureCount(s)) *
     (on(s, 'burnout') ? 0.5 : 1) *
     (numb(s) ? 0.88 : 1) *
     (typeof greedOf === 'function' ? greedPower[greedOf(s) + 2] : 1)
@@ -658,9 +658,11 @@ function forecast(s, choice = {}, weeks = 12) {
     ok = comfort(s),
     leak = learningPower(z) < 0.7
   // 급한 것부터 적는다. 화면에는 앞의 둘만 보인다. 아이가 쓰러지는 일은 돈보다 먼저다.
-  if (numb(s)) warns.push('아이가 석 달 넘게 앉아만 있어요. 이대로는 배워도 거의 안 남아요.')
+  // 회사에 먼저 뽑힌 고3은 학원도 시험도 없어서 말을 달리한다.
+  const job = year(s) === 9 && on(s, 'hired')
+  if (numb(s)) warns.push(job ? '아이가 석 달 넘게 뭘 해도 시큰둥해요. 좋아하는 걸 하는 저녁을 넣어 주세요.' : '아이가 석 달 넘게 앉아만 있어요. 이대로는 배워도 거의 안 남아요.')
   if (z.피로 >= 72) warns.push('이대로면 아이가 코피를 쏟거나 쓰러질 수 있어요.')
-  if (z.스트레스 >= 65) warns.push(highs[highKind(s)].dorm ? '아이 스트레스가 너무 심해요. 이대로면 의욕도 같이 떨어져요.' : '아이 스트레스가 너무 심해요. 학원을 빠지거나 문을 잠글 수 있어요.')
+  if (z.스트레스 >= 65) warns.push(highs[highKind(s)].dorm || job ? '아이 스트레스가 너무 심해요. 이대로면 의욕도 같이 떨어져요.' : '아이 스트레스가 너무 심해요. 학원을 빠지거나 문을 잠글 수 있어요.')
   if (lessons > ok + 1)
     warns.push(
       leak
@@ -670,9 +672,9 @@ function forecast(s, choice = {}, weeks = 12) {
   // 통장이 마이너스거나 곧 그렇게 될 집에는 왜 모자라고 무엇을 바꾸면 되는지 말한다.
   const red = s.현금 < 0 || s.현금 + net * months < 0 ? redWords(z, s.현금, net, money, bills / months, months) : ''
   if (red) warns.push(red)
-  if (z.피로 < 72 && leak && lessons <= ok + 1)
+  if (z.피로 < 72 && leak && lessons <= ok + 1 && !job)
     warns.push(z.피로 >= 50 ? '너무 지쳐서 배워도 절반은 흘려들어요.' : '아이 마음이 딴 데 가 있어서 배워도 절반은 흘려들어요.')
-  else if (z.피로 >= 62 && z.피로 < 72) warns.push('아이가 많이 지쳐요. 시험 기간이 겹치면 탈이 나요.')
+  else if (z.피로 >= 62 && z.피로 < 72) warns.push(job ? '아이가 많이 지쳐요. 저녁에는 쉬게 해 주세요.' : '아이가 많이 지쳐요. 시험 기간이 겹치면 탈이 나요.')
   if (z.체력 < 38) warns.push(z.체력 < 27 ? '내가 먼저 쓰러지겠어요.' : '내 체력이 바닥나요. 나도 하루는 쉬어야 해요.')
   if (![2, 3].includes(s.repeatMode) && !highOf(s).dorm && z.board.filter((k) => /^(self|online)/.test(k)).length > 4)
     warns.push('혼자 공부하는 저녁이 너무 많아요. 금방 지루해져요.')
@@ -700,7 +702,7 @@ function forecast(s, choice = {}, weeks = 12) {
     )
   }
   // 다섯 계절 내내 바라는 대로만 해 주면 싫은 과목부터 손을 놓는다.
-  if (slackOf(z) >= 3) warns.push('하고 싶다는 것만 한 지 오래예요. 싫은 과목이 뒤로 밀려요.')
+  if (slackOf(z) >= 3 && !job) warns.push('하고 싶다는 것만 한 지 오래예요. 싫은 과목이 뒤로 밀려요.')
   // 급한 일이 여럿이어도 마이너스에서 나올 길은 둘째 줄에 꼭 남긴다.
   if (red && warns.indexOf(red) > 1) warns[1] = red
   return {
@@ -2061,7 +2063,7 @@ function setSeason(s, choice = {}) {
     : s.dir === s.wishDir
       ? '“말로만 들어준 거잖아. 학원은 더 늘었는데.”'
       : full && lessonCount(s.board) === 7
-        ? '“나 그럼 언제 놀아? …아, 안 노는 거구나.”'
+        ? ['“나 그럼 언제 놀아? …아, 안 노는 거구나.”', '“쉬는 날이 하루도 없네. 나 언제 쉬어?”', '“이거 다 다니면 학원 숙제는 언제 해?”', '“알았어. 다 하면 되잖아. 다 하면.”', '“주말도 없어? 그럼 나 머리는 언제 잘라?”', '“이렇게 써 놓으니까 진짜 많다. 이걸 내가 다 해?”'][Math.floor(s.turn / 3) % 6]
         : tell(
             s,
             remember(

@@ -1133,3 +1133,10 @@
     margin-top: 10px;
   }
 }
+/* 휴대폰에서 창을 열면 ‘닫기’ 단추에 테두리가 켜진다. 글 첫 줄에 닿지 않게 조금 내린다. */
+@media (max-width: 480px) {
+  .fr-plan,
+  .fr-sheet {
+    padding-top: 8px;
+  }
+}

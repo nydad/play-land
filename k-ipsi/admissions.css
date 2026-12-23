@@ -3477,15 +3477,15 @@ button.ad-key.check {
   }
   .ad-lay ~ .ad-foot {
     margin-top: 0;
-    padding-top: 6px;
-    padding-bottom: 6px;
+    padding-top: 5px;
+    padding-bottom: 4px;
   }
   .ad-lay ~ .ad-foot button {
     min-height: 46px;
   }
   /* 왼쪽 아래에 봉투가 깔리는 화면에서는 그만큼 그림이 낮아진다. */
   #shell:has(#under > .ad-seats) .frame {
-    flex-basis: 180px;
+    flex-basis: 162px;
   }
   .ad-offers {
     gap: 6px;

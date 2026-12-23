@@ -482,6 +482,69 @@ button.fp-child:active:enabled {
 .fp-meter .fp-safe {
   display: block;
 }
+/* 위험한 칸은 빗금으로 깔고, 막대가 넘어가도 어디부터인지 보이게 붉은 눈금을 위에 얹는다. */
+:is(.fp-bar, .fp-line, .fp-slope) .fp-t {
+  --hatch: repeating-linear-gradient(115deg, #eda48c 0 3px, #f8d3c1 3px 6px);
+  background:
+    linear-gradient(90deg, transparent calc(var(--z, 0) * 1%), #fffaf0 0),
+    var(--hatch);
+  overflow: visible;
+}
+:is(.fp-bar, .fp-line)[data-high] .fp-t {
+  background:
+    linear-gradient(90deg, #fffaf0 calc(var(--z, 0) * 1%), transparent 0),
+    var(--hatch);
+}
+:is(.fp-bar, .fp-line, .fp-slope) .fp-f {
+  max-width: 100%;
+}
+/* 이번 계절을 시작할 때 자리. 막대 위아래로 삐져나온 검은 눈금이다. */
+.fp-was {
+  position: absolute;
+  z-index: 2;
+  top: -4px;
+  bottom: -4px;
+  left: calc(var(--at) * 1% - 1px);
+  width: 2px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1px #fffaf0;
+}
+.fp-was[hidden] {
+  display: none;
+}
+/* 바뀐 만큼. 나빠진 것은 붉은 칸에 흰 글씨, 좋아진 것은 바탕 없는 초록 글씨다. */
+.fp-by {
+  margin: 0;
+  padding: 1px 0 2px;
+  font:
+    700 11px/1 Gal,
+    monospace;
+  letter-spacing: -0.4px;
+  white-space: nowrap;
+  color: #1d6a4c;
+}
+.fp-by[data-look=""] {
+  display: none;
+}
+.fp-by[data-look~="bad"] {
+  padding-inline: 2px;
+  color: #fff;
+  background: #a83a27;
+  border-radius: 3px;
+}
+.fp-bars:has(.fp-bar:not([hidden]) > .fp-by:not([data-look=""])) .fp-bar {
+  grid-template-columns: 56px minmax(0, 1fr) minmax(19px, max-content) 26px;
+  gap: 4px;
+}
+.fp-top .fp-bars:has(.fp-bar:not([hidden]) > .fp-by:not([data-look=""])) {
+  margin-inline: -5px -10px;
+}
+.fp-top .fp-bars:has(.fp-bar:not([hidden]) > .fp-by:not([data-look=""])) .fp-bar {
+  grid-template-columns: 52px minmax(0, 1fr) minmax(19px, max-content) 26px;
+}
+.fp-bar[data-k="친구"] .fp-l {
+  letter-spacing: -0.6px;
+}
 .fp-slope {
   display: none;
 }
@@ -491,6 +554,24 @@ button.fp-child:active:enabled {
 .fp-bar[hidden],
 .fp-line[hidden] {
   display: none !important;
+}
+/* 하트는 뾰족한 끝 아래에, 부부 하트는 이름표가 바로 밑이라 오른쪽 어깨에 적는다. */
+.fp-heart .fp-by {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% - 1px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+.fp-heart .fp-by[data-look~="good"] {
+  padding-inline: 2px;
+  background: #fff4d7;
+  border-radius: 3px;
+}
+.fp-mid .fp-heart .fp-by {
+  top: -4px;
+  left: calc(100% - 2px);
+  transform: none;
 }
 
 /* 하트 */
@@ -1364,6 +1445,33 @@ button.fp-next:hover:enabled {
 .fp-line[data-lv="bad"] :is(i, .fp-n) {
   color: #96301f;
 }
+/* 접힌 줄에서는 하트 밑의 빈자리에 적는다. 위험하거나 많이 바뀐 것만 나온다. */
+.fp-strip .fp-by:not([data-look~="loud"]) {
+  display: none;
+}
+.fp-line {
+  position: relative;
+}
+.fp-line .fp-by {
+  position: absolute;
+  z-index: 1;
+  left: calc(100% + 1px);
+  top: 0;
+  font-size: 10px;
+}
+/* 하트에는 머리 위에 하나만 붙인다. 내리막 표시와 같은 쪽이면 그 자리에 숫자까지 적는다. */
+.fp-chain .fp-heart .fp-by {
+  top: -8px;
+  font-size: 10px;
+}
+.fp-chain .fp-heart[data-slide="down"]:has(.fp-by[data-look="bad loud"])::after,
+.fp-chain .fp-heart[data-slide="held"]:has(.fp-by[data-look="good loud"])::after {
+  display: none;
+}
+.fp-chain .fp-heart:is([data-slide="down"], [data-slide="floor"]) .fp-by[data-look~="good"],
+.fp-chain .fp-heart:is([data-slide="held"], [data-slide="floor"]) .fp-by[data-look~="bad"] {
+  display: none;
+}
 .fp-both {
   display: grid;
   justify-items: center;
@@ -1519,6 +1627,14 @@ button.fp-next:hover:enabled {
   }
   .fp-chain .fp-n {
     font-size: 12px;
+  }
+  /* 내 줄의 표시가 바로 옆 아이의 글자에 닿지 않게 한 뼘 줄인다. */
+  .fp-mini[data-who="me"] .fp-line {
+    width: calc(100% + 4px);
+  }
+  .fp-line .fp-by[data-look~="bad"] {
+    padding-inline: 1px;
+    letter-spacing: -0.8px;
   }
   .fp:not([data-open="true"]) .fp-purse em {
     padding-inline: 4px;
@@ -2685,7 +2801,45 @@ button.fp-next:hover:enabled {
 .fp-mini .fp-line.first {
   margin-top: var(--drop);
 }
+.fp-key {
+  display: none;
+}
 @container family (max-width: 400px) {
+  .fp-top .fp-bars:has(.fp-bar:not([hidden]) > .fp-by:not([data-look=""])) {
+    margin-inline: 0;
+  }
+  .fp-box .fp-bars:has(.fp-bar:not([hidden]) > .fp-by:not([data-look=""])) .fp-bar {
+    grid-template-columns: 27px minmax(0, 1fr) minmax(19px, max-content) 25px;
+    gap: 4px;
+  }
+  /* 멀어지는 부부의 하트가 왼쪽으로 비켜 서면 이 자리까지 온다. */
+  .fp-left .fp-heart .fp-by {
+    left: 7px;
+  }
+  .fp-key {
+    display: block;
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.35;
+    text-align: center;
+    color: #54414f;
+  }
+  .fp-key b {
+    font-weight: 400;
+    white-space: nowrap;
+  }
+  .fp-key b:before {
+    content: "";
+    display: inline-block;
+    width: 3px;
+    height: 12px;
+    margin: 0 4px 0 7px;
+    vertical-align: -1px;
+    background: var(--ink);
+  }
+  .fp-key b + b:before {
+    background: #b3261e;
+  }
   /* 좁은 판에서는 맨 위 쪽지에 눈금 막대가 있다. */
   .fp-fell {
     display: none;
@@ -2708,6 +2862,95 @@ button.fp-next:hover:enabled {
   .fp-top .fp-bars:has(> .fp-bar[data-k="친구"]:not([hidden])) .fp-bar {
     min-height: 16px;
     max-height: 16px;
+  }
+}
+
+/* ── 고른 뒤의 막대 ── */
+/* 이름, 막대, 앞뒤 값, 바뀐 만큼. 네 줄의 막대가 같은 자리에서 시작해서 같은 자리에서 끝난다. */
+.fl-gauges {
+  grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
+  column-gap: 10px;
+}
+.fl-gauges li {
+  grid-column: 1/-1;
+  grid-template-columns: subgrid;
+}
+.fl-gauges b {
+  min-width: 0;
+}
+/* 위험한 칸은 빗금으로 깔고, 어디부터인지 붉은 눈금과 숫자로 적는다. */
+.fl-zone {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: calc(var(--z) * 1%);
+  border-right: 2px solid #ff7d66;
+}
+.fl-zone.high {
+  left: calc(var(--z) * 1%);
+  right: 0;
+  width: auto;
+  background: repeating-linear-gradient(115deg, #ff7d664d 0 4px, transparent 4px 8px);
+  border: 0;
+  border-left: 2px solid #ff7d66;
+}
+.fl-zone small {
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  margin: 0;
+  font: 700 11px/1 Gal, monospace;
+  color: #fff4dc;
+  text-shadow: 1px 0 #1a1830, -1px 0 #1a1830, 0 1px #1a1830, 0 -1px #1a1830;
+  transform: translateY(-50%);
+}
+.fl-by {
+  justify-self: end;
+  padding: 2px 4px 3px;
+  font: 700 14px/1 Gal, monospace;
+  white-space: nowrap;
+  color: #8fd79a;
+  border-radius: 3px;
+}
+.bad > .fl-by {
+  color: #fff;
+  background: #b8432f;
+}
+.fl-by:empty {
+  visibility: hidden;
+}
+#under .fl-gauges .fl-gnote {
+  display: block;
+  margin-top: -2px;
+  padding: 3px 9px 4px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: #f7e6cf;
+  background: #3a3559;
+  border-radius: 4px;
+  text-wrap: pretty;
+}
+#under .fl-gauges .fl-gnote[data-lv="bad"] {
+  color: #ffd9cd;
+  background: #5b2a3c;
+}
+@media (max-width: 810px) {
+  .fl-gauges {
+    column-gap: 7px;
+  }
+  .fl-by {
+    font-size: 13px;
+  }
+  #under .fl-gauges .fl-gnote {
+    padding: 2px 8px 3px;
+    font-size: 13px;
+    letter-spacing: -0.3px;
+  }
+  /* 줄이 늘어 화면을 넘어도 넘기는 단추는 접힌 가족 줄 바로 위에 남는다. */
+  #under .fl-result:has(.fl-gauges) > .fl-next {
+    position: sticky;
+    z-index: 4;
+    bottom: 82px;
   }
 }
 

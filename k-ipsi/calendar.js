@@ -67,12 +67,15 @@ function scheduledTasks(s, turn = s.turn) {
     m = month({ turn }),
     tasks = [],
     task = (kind, week) => tasks.push({ kind, week })
-  if (y < 9 && m === 7) task('holiday', 3)
+  // 초등과 중학교는 빨리 지나가게, 첫해가 지나면 여름 여행과 가을 무대가 한 해씩 번갈아 온다. 고등학교부터는 해마다 온다.
+  const trip = y < 9 && (y >= 7 || [2, 3, 5].includes(y)),
+    show = y < 9 && (y >= 7 || [2, 4, 6].includes(y))
+  if (trip && m === 7) task('holiday', 3)
   // 다녀온 사진은 방학이 끝나는 8월 넷째 주에 앨범에 끼운다.
-  if (y < 9 && m === 8 && (turn !== s.turn || s.holiday)) task('summer', 3)
+  if (trip && m === 8 && (turn !== s.turn || s.holiday)) task('summer', 3)
   // 무대 신청서는 9월 첫째 주에 온다. 저녁을 정하기 전에 와야 그 저녁이 연습이 된다.
-  if (y < 9 && m === 9) task('stageform', 0)
-  if (y < 9 && m === 10) task('stageday', y >= 4 ? 3 : 2)
+  if (show && m === 9) task('stageform', 0)
+  if (show && m === 10) task('stageday', y >= 4 ? 3 : 2)
   if (y < 9 && m === 2) task('photo', 3)
   // 고2 4월 발표는 7월 성적표의 사회 수행평가로 돌아온다.
   if (y === 5 && m === 5) task('rubric', 2)
@@ -280,7 +283,8 @@ function comesTo(s, e) {
 }
 // 한 달에 멈춰 서는 횟수의 목표. 고3은 원서와 시험이 몰려 저절로 바쁘다.
 // 멈추는 달과 그냥 흐르는 달이 갈려야 시간이 흐르는 것이 느껴진다.
-const stopsWanted = (s) => (year(s) >= 10 ? 1.9 : year(s) === 9 ? 2 : 1.25)
+// 초등과 중학교는 드물게 멈추고 고등학교부터 자주 멈춘다.
+const stopsWanted = (s) => (year(s) >= 10 ? 1.9 : year(s) === 9 ? 2 : early(s) ? 0.6 : 1.5)
 function issueMonth(s) {
   s.queue = []
   s.week = 0
@@ -360,7 +364,7 @@ function issueMonth(s) {
   // 고3은 원서와 시험만으로도 바빠서 세 번까지 받는다. 모의고사는 다달이 치르는 일이라 세지 않는다.
   const crowded = () =>
     s.queue.filter((q) => !['season', 'mock', 'summer', 'stageform'].includes(q.kind)).length >=
-    (y === 9 ? 3 : (s.stops || []).at(-1) >= 2 || affairHeavy(s) ? 1 : 2)
+    (y === 9 ? 3 : (s.stops || []).at(-1) >= 2 || affairHeavy(s) || early(s) ? 1 : 2)
   const planned = (storyBook().fixed.get(s.turn) || [])
     .slice()
     .sort((a, b) => !!(b.big || b.must) - !!(a.big || a.must))
@@ -373,8 +377,8 @@ function issueMonth(s) {
       !affairHushes(s, e) &&
       fits(s, e) &&
       around(e) &&
-      // 초등 두 해는 달마다 정해 둔 이야기만으로 꽉 찬다. 셋에 하나는 거르고 그 자리에 다른 이야기를 부른다.
-      (e.big || e.must || (!crowded() && (y > 3 || roll(s, 'plan/' + e.id) < 0.66)))
+      // 초등과 중학교는 달마다 정해 둔 이야기만으로 꽉 찬다. 절반 넘게 거른다. 못 본 이야기는 다음 판에서 만난다.
+      (e.big || e.must || (!crowded() && (!early(s) || roll(s, 'plan/' + e.id) < (y > 3 ? 0.4 : 0.3))))
     ) {
       taken.push(e.id)
       add({ kind: 'story', id: e.id, week: storyWeek(s, e) })
@@ -385,9 +389,9 @@ function issueMonth(s) {
     calm = past.length
       ? past.slice(-2).reduce((a, b) => a + b, 0) + (2 - past.length) * stopsWanted(s)
       : 2 * stopsWanted(s)
-  const room = finished(s) && busy >= 1 ? 0 : Math.max(busy < 1 ? 0.35 : 0, stopsWanted(s) * 3 - calm - busy - (s.affair ? 1 : 0))
+  const room = finished(s) && busy >= 1 ? 0 : Math.max(busy < 1 && !early(s) ? 0.35 : 0, stopsWanted(s) * 3 - calm - busy - (s.affair ? 1 : 0))
   // 이야기 없이 한 달을 보냈으면 이번 달에는 하나가 꼭 온다.
-  const dry = !finished(s) && !s.affair && !s.queue.some((q) => q.kind === 'story') && s.turn - (s.lastStory ?? s.turn) > 1
+  const dry = !finished(s) && !s.affair && !s.queue.some((q) => q.kind === 'story') && s.turn - (s.lastStory ?? s.turn) > (early(s) ? 2 : 1)
   let more = 0
   for (let i = 0; i < 2; i++) {
     if (roll(s, 'more/' + i) >= (dry && !i ? 1 : room - i)) continue
@@ -957,12 +961,14 @@ function findCrisis(s) {
     fought = s.seen['h-fight'],
     due = cold < 12 ? '' : fought == null || s.turn - fought >= 24 ? 'h-fight' : cold >= 34 && s.turn - fought >= 5 ? 'h-separate' : ''
   const forced = due && !busyWeek && rest >= 1 && (s.count[due] || 0) < 2 && storyOf(due)
-  if (forced && forced.crisis(s)) return forced
+  if (forced && forced.crisis(s) && !(due === 'h-separate' && s.affair?.id === 'debt')) return forced
   // 돈 고비가 석 달마다, 몸져눕는 일이 달마다 오면 다 같은 얼굴로 보인다.
   const lately = (e) => s.turn - (s.crisisTopics?.[e.topic] ?? -9) < 6
   const ready = crises.filter((e) => {
     const last = s.seen[e.id]
     if (e.if && !e.if(s)) return false
+    // 크게 싸운 적도 없이 집을 나가지는 않는다. 빚 이야기가 막 시작됐으면 그 일부터 끝까지 겪는다.
+    if (e.id === 'h-separate' && (s.seen['h-fight'] == null || s.affair?.id === 'debt')) return false
     if (last != null && s.turn - last < e.gap) return false
     // 같은 고비를 세 번 겪게 하지는 않는다.
     if ((s.count[e.id] || 0) >= 2) return false

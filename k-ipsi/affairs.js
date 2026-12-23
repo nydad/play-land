@@ -268,8 +268,10 @@ function slideSaid(s, { id, kind, n, was }) {
 function slideSettle(s, line) {
   const { id, key, kind, was } = line.slide,
     now = Math.round(s[key])
-  if (s.slides?.[id]) s.slides[id].said = now
-  if (kind === 'more' && now >= was) Object.assign(line, { why: '', slide: null })
+  // 지운 말은 안 한 말이다. 다음에는 그 전에 적은 수에서 이어 간다.
+  const drop = kind === 'more' && now >= was
+  if (s.slides?.[id]) s.slides[id].said = drop ? was : now
+  if (drop) Object.assign(line, { why: '', slide: null })
   else Object.assign(line, slideSaid(s, line.slide))
 }
 // 내리막이 시작되고, 깊어지고, 멈추고, 끝난 주에 한 줄씩. 사이에는 정말로 더 내려갔을 때만 말한다.

@@ -1202,6 +1202,8 @@ test('내리막: 부부 사이가 바닥인 채로 두면 크게 싸우는 날�
     s.seen = { ...s.seen, 'h-fight': undefined, 'h-separate': undefined }
     s.count = { ...s.count, 'h-fight': 0, 'h-separate': 0 }
     delete s.flags.separate
+    // 그 전에 줄을 선 싸움과 별거는 치우고 처음부터 본다.
+    for (const list of ['queue', 'due']) s[list] = s[list].filter((q) => !['h-fight', 'h-separate'].includes(q.id))
     const policy = { ...e.plainPolicy, season: () => ({ dir: 'balance', role: 'info' }) }
     for (let guard = 0; guard < 900 && s.turn < from + 20 && came['h-separate'] == null; guard++) {
       const item = e.current(s)

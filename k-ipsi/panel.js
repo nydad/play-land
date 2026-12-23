@@ -897,15 +897,40 @@ const {
   const fallOf = (key) => slideByKey[key] || ''
   const notes = (s, key) => (fallOf(key) ? slideNote(s, fallOf(key)) : null)
   const falling = (s, key) => notes(s, key)?.state || ''
-  const notched = (key) => {
-    const { edge, safe } = slides[fallOf(key)]
-    return `<span class="fp-t"><u class="fp-f"></u><s class="fp-edge" style="--at:${edge}"></s><s class="fp-safe" style="--at:${safe}"></s></span>`
+  // 이번 계절을 시작할 때보다 얼마나 움직였나. 3보다 적게 바뀐 것은 없던 일로 친다.
+  const drift = (s, key, v = s[key]) => {
+    const from = s.since?.[key],
+      n = from == null ? 0 : Math.round(v) - Math.round(from)
+    return Math.abs(n) < 3 ? 0 : n
   }
+  // 막대 위에 시작 때 자리를 표시하고(was), 숫자 옆에 바뀐 만큼을 적는다(by).
+  const wasTick = (s, key, v) =>
+    `<s class="fp-was" style="--at:${limit(s.since?.[key] ?? 0)}"${drift(s, key, v) ? '' : ' hidden'}></s>`
+  function byText(s, key, v) {
+    const n = drift(s, key, v)
+    return n ? arrow(n > 0) + Math.abs(n) : ''
+  }
+  // 접힌 판에는 위험하거나 8 넘게 바뀐 것(loud)만 나온다.
+  const byLook = (s, key, v) => {
+    const n = drift(s, key, v)
+    return !n ? '' : (better(key, n) ? 'good' : 'bad') + (Math.abs(n) > 8 || state(key, v) === 'bad' ? ' loud' : '')
+  }
+  const byMark = (s, key, v) =>
+    `<small class="fp-by" data-look="${byLook(s, key, v)}" aria-hidden="true">${byText(s, key, v)}</small>`
+  const valueText = (s, key, v) => {
+    const n = drift(s, key, v)
+    return Math.round(v) + (n ? `, 이번 계절에 ${Math.abs(n)} ${n > 0 ? '올라서' : '내려가서'} ${better(key, n) ? '좋아졌어요' : '나빠졌어요'}` : '')
+  }
+  // 내리막이 있는 수치는 떨어지기 시작하는 자리에, 나머지는 위험한 칸이 시작하는 자리에 붉은 눈금을 긋는다.
+  const redLine = (key) => (fallOf(key) ? slides[fallOf(key)].edge : meta[key]?.[3] || 0)
+  const rail = (s, key, v) =>
+    `<span class="fp-t"><u class="fp-f"></u><s class="fp-edge" style="--at:${redLine(key)}"></s>` +
+    `${fallOf(key) ? `<s class="fp-safe" style="--at:${slides[fallOf(key)].safe}"></s>` : ''}${wasTick(s, key, v)}</span>`
   // 하트에는 막대가 없다. 내리막인 동안만 하트 곁에 눈금 막대를 하나 달아 준다.
   const slope = (s, key) => {
     const v = seenValue(s, key),
       { edge } = slides[fallOf(key)]
-    return `<span class="fp-slope" data-k="${key}" data-slide="${falling(s, key)}" data-lv="${state(key, v)}" style="--v:${limit(v)};--z:${edge}" aria-hidden="true">${notched(key)}</span>`
+    return `<span class="fp-slope" data-k="${key}" data-slide="${falling(s, key)}" data-lv="${state(key, v)}" style="--v:${limit(v)};--z:${edge}" aria-hidden="true">${rail(s, key, v)}</span>`
   }
   const number = (v) => `<b class="fp-n">${Math.round(v)}</b>`
   // 하트는 값만큼 아래에서부터 차오른다.
@@ -914,7 +939,7 @@ const {
     return (
       `<span class="fp-heart" data-slide="${falling(s, key)}" data-k="${key}" data-lv="${state(key, v)}" style="--v:${limit(v)}">` +
       `${heartArt('fp-shell')}<span class="fp-fill">${heartArt('fp-blood')}</span>` +
-      `${heartArt('fp-crack', 'M7 1v3h-2v2h3v3h-2v2')}${number(v)}</span>`
+      `${heartArt('fp-crack', 'M7 1v3h-2v2h3v3h-2v2')}${number(v)}${byMark(s, key, v)}</span>`
     )
   }
   function gauge(s, key) {
@@ -923,11 +948,11 @@ const {
     return `data-k="${key}" data-slide="${falling(s, key)}" data-lv="${state(key, v)}" ${high} style="--v:${limit(v)};--z:${meta[key][3]}"`
   }
   function bar(s, key) {
-    const v = Math.round(seenValue(s, key))
+    const v = seenValue(s, key)
     return (
       `<span class="fp-bar" ${gauge(s, key)} role="meter" aria-label="${aloud(s, key)}" ` +
-      `aria-valuemin="0" aria-valuemax="100" aria-valuenow="${v}"${key === '친구' && !lonely(s) ? ' hidden' : ''}>` +
-      `<i class="fp-l">${meta[key][1]}</i>${fallOf(key) ? notched(key) : track}${number(v)}</span>`
+      `aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v)}" aria-valuetext="${valueText(s, key, v)}"${key === '친구' && !lonely(s) ? ' hidden' : ''}>` +
+      `<i class="fp-l">${meta[key][1]}</i>${rail(s, key, v)}${number(v)}${byMark(s, key, v)}</span>`
     )
   }
   const names = (s) => ({ child: s.name, me: '나', partner: tell(s, '{짝}') })
@@ -1149,7 +1174,7 @@ const {
     const v = seenValue(s, key)
     return (
       `<span class="fp-tie fp-${at}" role="meter" aria-label="${aloud(s, key)}" ` +
-      `aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v)}">${heart(s, key)}` +
+      `aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v)}" aria-valuetext="${valueText(s, key, v)}">${heart(s, key)}` +
       (key === '부부' ? slope(s, key) : '') +
       `<span class="fp-tag" data-word="${key}"><i>${withWhom(s, key)}</i> ` +
       `<b>${between(key, v)}</b></span>${key === '부부' ? why(s, 'couple') : ''}` +
@@ -1164,30 +1189,69 @@ const {
       '</g>'
     )
   }
+  // 피곤함과 스트레스가 위험한 선에 가깝거나 10 넘게 움직였을 때만 무슨 뜻인지 한 줄로 풀어 준다.
+  const pressing = ['피로', '스트레스']
+  function gaugeNote(s, key, n) {
+    if (!pressing.includes(key) || enrolled(s)) return null
+    const now = Math.round(limit(s[key])),
+      was = Math.round(limit(limit(s[key]) - n)),
+      by = Math.abs(now - was),
+      line = redLine(key),
+      left = line - now,
+      tired = key === '피로',
+      name = tired ? '피곤함이' : '스트레스가',
+      // 해마다 같은 글만 나오지 않게 달을 보고 돌려쓴다.
+      turn = (...texts) => texts[s.turn % texts.length]
+    const harm = tired
+      ? turn('배운 게 잘 안 남아요', '코피를 쏟거나 앓아누울 수 있어요')
+      : has(s, 'academy')
+        ? turn('학원을 빠지거나 방문을 잠글 수 있어요', '의욕도 같이 떨어져요')
+        : '의욕도 같이 떨어져요'
+    const say = (rank, text) => ({ key, rank: rank * 1000 + by, text })
+    if (left <= 0 && was < line) return say(5, `${name} ${line}을 넘었어요. 이대로 두면 ${harm}.`)
+    if (left <= 0 && now > was)
+      return say(4, `${name} 벌써 ${line}을 넘었는데 더 올랐어요. ${turn('쉬는 저녁을 늘려 주세요.', '당분간은 좀 쉬게 해 주세요.')}`)
+    if (left <= 0) return say(3, `${name} 좀 내려왔지만 아직 위험해요. ${line} 아래로 내려갈 때까지 더 쉬게 해 주세요.`)
+    if (was >= line)
+      return say(3, `${name} ${line} 아래로 내려왔어요. ${tired ? '이제 배운 게 전보다 잘 남아요.' : '한고비는 넘겼어요.'}`)
+    if (left <= 10 && now > was) return say(2, `${name} ${line}을 넘으면 ${harm}. 이제 ${left} 남았어요.`)
+    if (by < 10) return null
+    if (now > was) return say(1, `${name} 한꺼번에 ${by} 올랐어요. 위험한 ${line}까지는 ${left} 남았어요.`)
+    // 배우는 힘은 피곤함 56부터, 의욕은 스트레스 50부터 깎인다.
+    if (was > 56) return say(1, `${name} ${by} 줄었어요. ${tired ? '덜 지치면 같은 학원을 다녀도 더 많이 배워요.' : '이만하면 의욕도 덜 떨어져요.'}`)
+    return say(1, `${name} ${by} 줄어서 위험한 ${line}까지 ${left} 남았어요.`)
+  }
   // 고른 일로 막대가 어디에서 어디로 갔는지. 크게 움직인 것부터 넷까지 보이고, 돈과 과목은 칩으로 남긴다.
   function gaugeRows(s, moved) {
     if (!ready() || s.turn === lastTurn(s)) return chipRow(movedChips(s, moved))
     const list = tidy(moved),
       heart = list.filter(([key, n]) => Math.abs(n) >= 1 && !moneyKeys.includes(key) && meta[key] && s[key] != null && !skills.includes(key)),
       top = heart.toSorted((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 4),
-      rest = list.filter((m) => !top.includes(m))
+      rest = list.filter((m) => !top.includes(m)),
+      // 풀이는 한 줄만. 둘 다 할 말이 있으면 더 급한 쪽 것을 적는다.
+      note = top.map(([key, n]) => gaugeNote(s, key, n)).filter(Boolean).sort((a, b) => b.rank - a.rank)[0]
     const rows = top.map(([key, n]) => {
       const [owner, what] = chipName(key),
         now = limit(s[key]),
         was = limit(now - n),
         good = better(key, n),
+        by = Math.round(now) - Math.round(was),
+        high = badWhenHigh.includes(key),
         // 얼마나 급한지도 같이 적는다. 위험한 칸에 들어간 수치는 붉은 글씨다.
         lv = state(key, now)
       return (
-        `<li class="${good ? 'good' : 'bad'}" data-lv="${lv}" style="--a:${Math.min(was, now)};--b:${Math.max(was, now)};--was:${was};--now:${now}">` +
-        `<span><i>${owner}</i> ${what}</span><em class="fl-track"><u></u><s></s></em>` +
-        `<b><small>${Math.round(was)}</small> → ${Math.round(now)}</b></li>`
+        `<li class="${good ? 'good' : 'bad'}" data-lv="${lv}" style="--a:${Math.min(was, now)};--b:${Math.max(was, now)};--was:${was};--now:${now};--z:${redLine(key)}">` +
+        `<span><i>${owner}</i> ${what}</span><em class="fl-track"><u></u><s></s>` +
+        `<i class="fl-zone${high ? ' high' : ''}">${pressing.includes(key) ? `<small>${redLine(key)}</small>` : ''}</i></em>` +
+        `<b><small>${Math.round(was)}</small> → ${Math.round(now)}</b>` +
+        `<strong class="fl-by">${by ? arrow(by > 0) + Math.abs(by) : ''}</strong></li>` +
+        (note?.key === key ? `<li class="fl-gnote" data-lv="${lv}">${note.text}</li>` : '')
       )
     })
     return (rows.length ? `<ul class="fl-gauges">${rows.join('')}</ul>` : '') + chipRow(movedChips(s, rest))
   }
   const bars = (s, keys, tail = '') =>
-    `<div class="fp-bars">${keys.map((key) => bar(s, key)).join('')}${tail}</div>`
+    `<div class="fp-bars" title="검은 눈금은 이번 계절을 시작할 때 자리고, 붉은 눈금부터는 위험해요.">${keys.map((key) => bar(s, key)).join('')}${tail}</div>`
   const desk = (s, who, keys) =>
     `<div class="fp-box fp-of-${who}">${words(s, who)}${bars(s, keys, why(s, who) + plan(s, who))}</div>`
   const home = (s) =>
@@ -1313,7 +1377,7 @@ const {
     const lines = theirs[who].map(
       (key) =>
         `<span class="fp-line${key === now ? ' on' : ''}${key === list[0] ? ' first' : ''}" ${gauge(s, key)}${list.includes(key) ? '' : ' hidden'}><i>${meta[key][1]}</i>` +
-        `${number(seenValue(s, key))}${fallOf(key) ? notched(key) : track}</span>`,
+        `${number(seenValue(s, key))}${byMark(s, key, seenValue(s, key))}${rail(s, key, seenValue(s, key))}</span>`,
     )
     return (
       `<span class="fp-mini" data-who="${who}">${frame(s, who, size)}` +
@@ -1408,7 +1472,7 @@ const {
       '<button type="button" class="fp-below" data-fp="below" tabindex="-1" ' +
       'aria-hidden="true" hidden></button>' +
       `${strip(s)}<div class="fp-full" id="fp-full"><div class="fp-cares" data-cares>${careCards(s)}</div>` +
-      `${home(s)}${subjects(s)}${typeof fridgeDoor === 'function' ? fridgeDoor(s) : ''}${bank(s)}<div data-next>${nextGoal(s)}</div></div>` +
+      `${home(s)}<p class="fp-key"><b>계절을 시작할 때 자리</b><b>여기부터 위험해요</b></p>${subjects(s)}${typeof fridgeDoor === 'function' ? fridgeDoor(s) : ''}${bank(s)}<div data-next>${nextGoal(s)}</div></div>` +
       '<p class="fp-sr fp-voice" role="status"></p></section>'
     glide(s)
     return html
@@ -1513,7 +1577,20 @@ const {
     }
     const n = el.querySelector('.fp-n')
     if (n) n.textContent = Math.round(v)
-    el.closest('[role=meter]')?.setAttribute('aria-valuenow', Math.round(v))
+    const meter = el.closest('[role=meter]')
+    meter?.setAttribute('aria-valuenow', Math.round(v))
+    if (own) return
+    meter?.setAttribute('aria-valuetext', valueText(s, key, v))
+    const by = el.querySelector('.fp-by'),
+      was = el.querySelector('.fp-was')
+    if (by) {
+      by.textContent = byText(s, key, v)
+      by.dataset.look = byLook(s, key, v)
+    }
+    if (was) {
+      was.hidden = !drift(s, key, v)
+      was.style.setProperty('--at', limit(s.since?.[key] ?? 0))
+    }
   }
   // 바뀐 글만 갈아 끼운다. 브라우저가 고쳐 적은 HTML 과는 글자로 비교할 수 없어 마지막에 쓴 것을 기억한다.
   const wrote = new WeakMap()

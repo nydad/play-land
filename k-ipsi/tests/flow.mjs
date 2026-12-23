@@ -177,6 +177,9 @@ function readEnd(value, path, where) {
   else if (value && typeof value === 'object')
     for (const [k, v] of Object.entries(value)) readEnd(v, Array.isArray(value) ? path : path + '.' + k, where)
 }
+// 학교마다 [달, 멈춘 일, 글이 있던 주]. 초등과 중학교는 빨리 지나가고 고등학교부터 찬찬히 봐야 한다.
+const schools = { 초등: [0, 0, 0], 중학교: [0, 0, 0], 고등학교: [0, 0, 0] },
+  schoolAt = (turn) => schools[turn < 48 ? '초등' : turn < 84 ? '중학교' : '고등학교']
 const totals = { runs: 0, months: 0, stops: 0, crises: 0, stories: 0, longest: 0, quiet2: 0, lines: 0, weeks: 0 }
 function live(way, i) {
   const { options, seed } = familyOf(i),
@@ -222,7 +225,7 @@ function live(way, i) {
     if (item) {
       if (item.kind === 'end') break
       if (item.kind !== 'season') events++
-      if (s.turn <= TEST) totals.stops++
+      if (s.turn <= TEST) (totals.stops++, schoolAt(s.turn)[1]++)
       if (++steps > 60) {
         faults.add(`한 달에 일이 60번 넘게 이어진다 (${item.kind} ${item.id || ''})`, where())
         break
@@ -245,6 +248,7 @@ function live(way, i) {
       passed(beat)
       totals.weeks++
       totals.lines += beat.lines.length
+      if (turn <= TEST) schoolAt(turn)[2] += beat.lines.length > 0
       for (const l of beat.lines) read(l.text, '흐르는 줄 ' + l.act, where)
       for (const slip of beat.slips)
         for (const [k, v] of Object.entries(slip)) if (typeof v === 'string' && v) read(v, `종이 ${slip.kind}.${k}`, where)
@@ -254,7 +258,7 @@ function live(way, i) {
           if (!Number.isFinite(n)) faults.add(`가계부 ${name} 이(가) ${n}`, where())
         }
         if (s.turn !== turn + 1) faults.add(`한 달이 끝났는데 ${turn} 다음이 ${s.turn}`, where())
-        if (turn <= TEST) totals.months++
+        if (turn <= TEST) (totals.months++, schoolAt(turn)[0]++)
         // 계절 고르기 말고 아무 일도 없었던 달
         quiet = events ? 0 : quiet + 1
         totals.longest = Math.max(totals.longest, quiet)
@@ -327,6 +331,9 @@ console.log(`\n가족 ${done} × 방식 ${Object.keys(ways).length} = ${totals.r
 const perMonth = (n) => (n / (totals.months || 1)).toFixed(2)
 console.log(
   `수능 달까지 한 달에 멈춘 횟수 ${perMonth(totals.stops)} · 이야기 ${perMonth(totals.stories)} · 위기는 한 판에 ${(totals.crises / (totals.runs || 1)).toFixed(1)}번 · 흐르는 줄 한 주에 ${(totals.lines / (totals.weeks || 1)).toFixed(2)}`,
+)
+console.log(
+  '학교마다 한 달에: ' + Object.entries(schools).map(([name, [months, stops, weeks]]) => `${name} 멈춘 일 ${(stops / (months || 1)).toFixed(2)}번, 글 있는 주 ${(weeks / (months || 1)).toFixed(1)}번`).join(' · '),
 )
 console.log(`가장 길게 조용했던 때 ${totals.longest}달 · 두 달 내리 조용했던 적 ${totals.quiet2}번`)
 console.log(

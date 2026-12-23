@@ -426,7 +426,7 @@ const numb = (s) => (s.streak.numb || 0) >= 12
 // 배우는 힘. 피곤하고 짓눌리면 같은 학원비를 내고 절반도 못 가져온다.
 function learningPower(s) {
   const power =
-    1.14 -
+    1.18 -
     Math.max(0, s.피로 - 56) * 0.017 -
     Math.max(0, s.스트레스 - 52) * 0.0085 +
     // 신이 난다고 끝없이 더 배우지는 않는다. 어느 만큼 오르면 그다음은 앉아 있는 시간이 가른다.
@@ -436,7 +436,7 @@ function learningPower(s) {
     // 집에 내 편이 있는 아이가 오래 버틴다. 아주 가까운 것과 가까운 것은 공부에서는 비슷하다.
     (s.신뢰 - 62) * (s.신뢰 > 62 ? 0.0006 : 0.002)
   return (
-    limit(power, 0.15, 1.25) *
+    limit(power, 0.15, 1.29) *
     (on(s, 'burnout') ? 0.5 : 1) *
     (numb(s) ? 0.84 : 1) *
     (typeof greedOf === 'function' ? greedPower[greedOf(s) + 2] : 1) *
@@ -1086,6 +1086,8 @@ const atCamp = (s) => s.seen['d-winter-camp'] === s.turn || s.queue.some((q) => 
 const awayNow = (s) => atCamp(s) || (s.holiday?.kind === 3 && s.holiday.turn === s.turn && s.week < 2)
 // 2월은 종업식이 지나면 학교에 안 간다. 이때는 등교하는 줄이 나오지 않는다.
 const schoolOut = (s) => month(s) === 2 && s.week > 1
+// 고등학교에 가기 전. 이때는 멈추는 일도 글도 적게 한다.
+const early = (s) => year(s) < 7
 function weekLines(s, nights) {
   const lines = [],
     put = (line) => line && lines.push(line)
@@ -1095,7 +1097,14 @@ function weekLines(s, nights) {
   if (typeof lampLine === 'function' && put(lampLine(s))) return lines
   if (awayNow(s) && put(feedLine(s, 'away'))) return lines
   // 지금 벌어진 큰일이 먼저고, 그다음이 몇 주 전에 고른 일의 뒷모습이다.
-  if (put(affairLine(s)) || put(wakeLine(s)) || put(afterLine(s)) || put(clingLine(s))) return lines
+  if (put(affairLine(s))) return lines
+  // 초등과 중학교는 빨리 지나간다. 두 주에 한 번만 글이 나오고, 나와도 한 줄이다. 고등학교부터 찬찬히 본다.
+  const young = early(s)
+  if (young && s.week % 2 && examPhase(s) !== 0) {
+    if (s.hush > 0) s.hush--
+    return lines
+  }
+  if (put(wakeLine(s)) || put(afterLine(s)) || put(clingLine(s))) return lines
   // 할 줄 모르던 것을 할 줄 알게 된 날. 이 줄에는 도장이 찍힌다.
   if (s.grown && !(s.hush > 0) && put(grownLine(s))) return lines
   if (put(ruleLine(s)) || put(fundLine(s))) return lines
@@ -1125,6 +1134,7 @@ function weekLines(s, nights) {
     { bad, good } = moodsOf(s)
   // 시험 치는 주에는 시험 얘기를 빼놓지 않는다.
   if (when === 0 && put(feedLine(s, 'exam', { when }))) return lines
+  if (young && lines.length) return lines
   // 힘든 철에는 열 주에 넷쯤 그 일이 보인다.
   if (
     s.spell &&
@@ -1225,6 +1235,8 @@ function weekTick(s) {
     if (why) Object.assign(beat.lines.at(-1), { why, whyTone: 'bad' })
   }
   countStreaks(s)
+  // 석 달 결과의 그래프에 쓴다. 피곤함과 스트레스를 주마다 적고 열세 주만 남긴다.
+  s.trace = [...(s.trace || []), [Math.round(s.피로), Math.round(s.스트레스)]].slice(-13)
   beat.moved = movedSince(s, before)
   s.week++
   if (s.week > 3) {

@@ -418,7 +418,8 @@ test('자사고: 그 학교 이야기가 한 판에 네 개 넘게 오고, 전�
   for (const [i, policy] of [[3, stay], [4, go]]) {
     const { options, seed } = familyOf(i),
       s = e.startFamily(options, seed)
-    e.fastForward(s, 83, policy)
+    // 학교는 1월 넷째 주에 정해진다. 그 전에 등록한 집으로 만든다.
+    e.fastForward(s, 82, policy)
     s.flags.jasago = true
     e.fastForward(s, 85, policy)
     assert.equal(s.school, e.jasaSchool)
@@ -767,7 +768,7 @@ test('재수 네 가지: 기숙 학원에서는 밖에 못 나가고, 돈이 모
 // ── 달력 ──
 test('정해진 날은 제달에 온다', () => {
   const days = {
-    28: ['holiday'], 31: ['stageday'], 35: ['photo'], 62: ['rubric'], 81: ['school'], 83: ['placement'], 87: ['experiment'],
+    28: ['holiday'], 31: ['stageday'], 35: ['photo'], 62: ['rubric'], 81: ['school'], 82: ['placement'], 83: ['placement'], 87: ['experiment'],
     88: ['term'], 90: ['course'], 93: ['term'], 100: ['term'], 102: ['course'], 105: ['term'], 110: ['recommend'], 111: ['mock'],
     112: ['term'], 113: ['mock'], 114: ['apply'], 116: ['exam'], 117: ['decisions'], 118: ['regular'], 123: ['mock'], 125: ['mock'], 126: ['apply'], 128: ['exam'], 129: ['decisions'], 130: ['regular'],
   }

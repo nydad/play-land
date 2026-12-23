@@ -168,7 +168,7 @@ function examPhase(s) {
   return gap < 0 ? -1 : gap < 2 ? gap : null
 }
 const finished = (s) => year(s) >= 9 && !!s.sat
-const lastSprint = (s) => year(s) >= 9 && !s.sat && monthInSchool(s) >= 5
+const lastSprint = (s) => year(s) >= 9 && !s.sat && !on(s, 'hired') && monthInSchool(s) >= 5
 function slotReason(s, key, day, board = s.board) {
   const [type] = splitSlot(key),
     st = stage(s)
@@ -660,7 +660,7 @@ function forecast(s, choice = {}, weeks = 12) {
   // 급한 것부터 적는다. 화면에는 앞의 둘만 보인다. 아이가 쓰러지는 일은 돈보다 먼저다.
   if (numb(s)) warns.push('아이가 석 달 넘게 앉아만 있어요. 이대로는 배워도 거의 안 남아요.')
   if (z.피로 >= 72) warns.push('이대로면 아이가 코피를 쏟거나 쓰러질 수 있어요.')
-  if (z.스트레스 >= 65) warns.push('아이 스트레스가 너무 심해요. 학원을 빠지거나 문을 잠글 수 있어요.')
+  if (z.스트레스 >= 65) warns.push(highs[highKind(s)].dorm ? '아이 스트레스가 너무 심해요. 이대로면 의욕도 같이 떨어져요.' : '아이 스트레스가 너무 심해요. 학원을 빠지거나 문을 잠글 수 있어요.')
   if (lessons > ok + 1)
     warns.push(
       leak
@@ -1017,6 +1017,50 @@ const grainOf = (text) =>
           )
         ? 3
         : 0
+// 줄의 버릇. 다른 일을 적은 줄도 문장 수와 첫마디와 맺는 말이 같으면 같은 줄로 읽힌다. 맺는 말은 마지막 문장만 본다.
+const tailKinds = [
+  // 먹을 것을 내준다
+  /(국|찌개|밥|죽|과일|사과|귤|참외|수박|포도|딸기|복숭아|라면|간식|우유|보리차|물|주스|코코아|유자차|꿀물|계란|김밥|고기|치킨|피자|떡볶이|빵|토스트|만두|떡|아이스크림|반찬|김치|고구마|옥수수|붕어빵|국수|전을|미역국|돈가스)[^.]*(차려|차렸|끓여|끓였|깎아|깎았|데워|데웠|떠다|떠 줬|덜어|덜었|퍼 줬|구워|구웠|부쳐|부쳤|시켜|시켰|사다|사 왔|사 줬|타 줬|갖다|가져다|놓고|놔뒀|놨다|올려|올렸|챙겨|챙겼|싸 줬|해 줬|쥐여|먹였|내줬|내놨|내밀|꺼내)/,
+  // 말을 삼키거나 못 본 척한다
+  /(본|들은|모르는|아는|모른) 척|말았다|참았|(안|못) (물어|묻|말했|말해|꺼냈|깨웠|들어갔)|말은? ?(안|못) (했|꺼)|아무 ?말도? ?(안|못|없)|물어보지(는|도)? (않|못)|그냥 (뒀|두|둔|나왔|돌아|넘|있|끊|놔|내버|고개)|문만 (닫|열)|놔뒀|내버려|가만히|얼버무|두기로/,
+  // 미안하고 민망하다
+  /미안|속상|민망|부끄|창피|뜨끔|찔[리렸려]|안쓰|서운|섭섭|짠하|후회|마음(이|에) (걸|아프|안 좋|무|쓰)|얼굴이 (화끈|뜨|빨)/,
+  // 다행이고 좋았다
+  /다행|반가|안심|한시름|뿌듯|기특|기분(이|은|도)? (좋|나)|좋았다|좋다[.]|고마[웠워운]|마음이? ?(놓|편|풀)|든든|신기/,
+  // 모르겠고 걱정이다
+  /모르겠[다는]|걱정(이다|이|된다|됐다|스럽)|궁금하|불안하|겁[이도] ?[나난]|신경[이도]? 쓰/,
+  // 오랜만이고 처음이다
+  /오랜만|얼마 ?만|처음(이|으로|[ .])|몇 [달년주] 만|간만에/,
+  // …단다, …고 한다
+  /(단다|란다|냔다|[다라자냐]고 [한했]다)[.]?$/,
+  // …것 같다, …모양이다
+  /(것 같다|모양이다|[나가] 보다|눈치다|싶다|싶었다|얼굴이다|표정이다)[.]?$/,
+]
+// 따옴표 안에서는 자르지 않는다. “…” 했다 처럼 말 뒤에 이어지는 것도 한 문장이다.
+const sentencesOf = (text) =>
+  text
+    .replace(/“[^”]*”/g, (q) => q.replace(/[.?!…](?!”)/g, ','))
+    .replace(/([.?!…]) +/g, '$1\n')
+    .replace(/([.?!…]”) +(?!하|했|한|라|고 |그랬|그러|묻|물었|소리)/g, '$1\n')
+    .split('\n')
+function lineHabit(text, name = '') {
+  const list = sentencesOf(text),
+    head = name && text.startsWith(name) ? text.slice(name.length) : text
+  return {
+    two: list.length === 2,
+    kid: name ? head !== text && /^이?[이가은는]([ ,]|$)/.test(head) : /^[{]아이[}](이[/]가|은[/]는)/.test(text),
+    tail: tailKinds.findIndex((r) => r.test(list.at(-1))) + 1,
+  }
+}
+// 최근에 흐른 줄의 버릇: two 두 문장짜리가 몇 줄째, kid 아이 이름으로 시작한 줄이 몇 줄째, tails 최근 다섯 줄의 맺는 말
+function noteHabit(s, { two, kid, tail }) {
+  const was = s.habit || {}
+  s.habit = { two: two ? (was.two || 0) + 1 : 0, kid: kid ? (was.kid || 0) + 1 : 0, tails: [...(was.tails || []), tail].slice(-5) }
+}
+const habitCost = ({ two = 0, kid = 0, tails = [] } = {}, h) =>
+  (h.two && two > 2 ? 0.8 : 0) + (h.kid ? [0, 0.4][kid] ?? 1.2 : 0) + (!h.tail ? 0 : tails.at(-1) === h.tail ? 1.5 : tails.includes(h.tail) ? 1 : 0)
+// feedLine 이 고른 줄은 고를 때 벌써 적었다. 나머지(내리막, 큰일, 뒷이야기, 배치표, 대학 통장 …)는 weekLines 가 적는다.
+const habitTold = new WeakSet()
 const staleStuff = (s, list) => list.some((i) => weekNo(s) - (s.stuff?.[i] ?? -99) < stuffs[i][1])
 // 줄이 천 개가 넘어 매주 다 훑으면 느리다. 하는 일별로 한 번만 나눠 둔다.
 let feedShelves = null
@@ -1052,14 +1096,21 @@ function feedOf(act) {
             says(r, /\{(짝|다른부모)\}|셋이|셋 다|세 식구/, '부부') &&
             !gloom.test(r.face || ''),
           close: ['me', 'family'].includes(r.who) && /home|cheer|giggle|proud|shy/.test(r.face || '') && !String(r.if || '').includes('신뢰'),
+          // {친구}과/와 싸웠다는 줄. 큰일로 이미 크게 싸운 집에는 한동안 안 나온다.
+          spat: r.t.includes('{친구}') && /싸웠|싸우고|다투|다퉜|삐[졌쳤]|절교|가 버렸다|가 버려서/.test(r.t),
+          // 회사에 뽑힌 고3의 집에는 안 나오는 줄
+          college: collegeTalk.test(r.t),
           stuff: stuffIn(r.t),
           grain: grainOf(r.t),
+          habit: lineHabit(r.t),
         },
       ]),
     )
   }
   return feedShelves[act] || []
 }
+// 대학에 가는 집에서만 하는 얘기
+const collegeTalk = /수능|모의고사|원서|대학(?! 통장)|입시|수시|정시/
 // 무거운 일이 있던 주에는 신난 줄이 끼어들지 않는다.
 const sunny = (r) =>
   ['cheer', 'giggle', 'proud'].includes(r.face) || r.run === 'cheer' || ['♪', '반짝', '♥'].includes(r.emote)
@@ -1076,6 +1127,7 @@ function feedLine(s, act, extra = {}) {
     strong = extra.sub == null || s[skills[extra.sub]] - normOf(s) > 2,
     cold = s.부부 < 40 && !!s.slides?.couple,
     far = s.신뢰 < 36 && !!s.slides?.bond,
+    sore = palSoreNow(s),
     mutes = affairMutes(s)
   let best = null
   for (const [r, i, odd] of feedOf(act)) {
@@ -1088,7 +1140,8 @@ function feedLine(s, act, extra = {}) {
       continue
     if ((apart && odd.apart) || (odd.bed && on(s, 'rooms')) || (home && odd.home) || (extra.sub === 5 && odd.paper)) continue
     if ((s.area === 5 && odd.flat) || (odd.brag && !strong)) continue
-    if ((cold && odd.pair) || (far && odd.close)) continue
+    if ((cold && odd.pair) || (far && odd.close) || (sore && odd.spat)) continue
+    if (odd.college && act !== 'high' && on(s, 'hired')) continue
     if (mutes.length && mutes.some((m) => m.test(String(r.t)))) continue
     if ((s.hush > 0 || affairHeavy(s)) && sunny(r)) continue
     if (!extra.again && staleStuff(s, odd.stuff)) continue
@@ -1108,6 +1161,7 @@ function feedLine(s, act, extra = {}) {
       (r.if || r.months ? 0.35 : 0) +
       (r.st ? 0.15 : 0) -
       (odd.grain && odd.grain === s.grain ? 0.9 : 0) -
+      habitCost(s.habit, odd.habit) -
       // 같은 그림이 두 주 이어지면 멈춘 화면처럼 보인다.
       (r.place && s.lastPlaces?.includes(r.place) ? 0.6 : 0)
     if (!best || score > best.score) best = { r, i, score, odd }
@@ -1117,9 +1171,10 @@ function feedLine(s, act, extra = {}) {
   s.feed[i] = s.turn
   noteStuff(s, best.odd.stuff)
   s.grain = best.odd.grain
+  noteHabit(s, best.odd.habit)
   s.lastPlaces = [...(s.lastPlaces || []), r.place || ''].slice(-3)
   const moved = r.fx ? applyEffects(s, r.fx) : []
-  return {
+  const line = {
     act,
     text: tell(s, r.t, extra.sub != null ? { 과목: subjectName(extra.sub) } : null),
     out: extra.out ?? null,
@@ -1133,6 +1188,8 @@ function feedLine(s, act, extra = {}) {
     light: r.light || '',
     moved,
   }
+  habitTold.add(line)
+  return line
 }
 // 고2 1월에 기숙 캠프를 보냈으면 그달은 집에 아이가 없다. 뒷이야기가 줄에 서 있는 것만 봐도 안다.
 const atCamp = (s) => s.seen['d-winter-camp'] === s.turn || s.queue.some((q) => q.id === 'd-winter-camp')
@@ -1144,9 +1201,14 @@ const schoolOut = (s) => month(s) === 2 && s.week > 1
 const early = (s) => year(s) < 7
 // 사이나 의욕이 내리막에 들어서거나 멈춘 주에는 그 얘기부터 한다. 쓸 줄을 다 쓴 집에서는 그 주의 다른 줄 밑에 숫자만 붙인다.
 function weekLines(s, nights) {
+  const lines = linesNow(s, nights)
+  for (const l of lines) if (!habitTold.has(l)) noteHabit(s, lineHabit(l.text, s.name))
+  return lines
+}
+function linesNow(s, nights) {
   const fell = slideLine(s)
-  // 기숙사에 사는 아이가 평일 저녁 집에 있는 것처럼 적힌 줄이면 글은 빼고 숫자만 남긴다.
-  if (fell?.text && dormTerm(s) && fell.text.includes(s.name) && (dormWeek(s) || weekdayTalk.test(fell.text)))
+  // 기숙사에 사는 아이가 평일 저녁 집에 있거나 학원에 다니는 것처럼 적힌 줄이면 글은 빼고 숫자만 남긴다.
+  if (fell?.text && dormTerm(s) && (/학원/.test(fell.text) || (fell.text.includes(s.name) && (dormWeek(s) || weekdayTalk.test(fell.text)))))
     for (const k of Object.keys(fell)) if (!['why', 'whyTone', 'slide'].includes(k)) delete fell[k]
   if (fell?.text) return [fell]
   const lines = otherLines(s, nights, !!fell),
@@ -1154,6 +1216,8 @@ function weekLines(s, nights) {
   if (row) Object.assign(row, fell)
   return lines
 }
+// 중학생 집에서 고등학교 얘기가 흐를 때인가. 목표나 낸 원서가 있는 집과, 배정을 기다리는 중3 1월이다.
+const highTalk = (s) => year(s) < 7 && s.turn < 83 && !!s.high && (!!s.high.aim || Object.keys(s.high.sent).length > 0 || s.turn === 82)
 function otherLines(s, nights, must) {
   const lines = [],
     put = (line) => line && lines.push(line)
@@ -1161,6 +1225,9 @@ function otherLines(s, nights, must) {
   // 배치표의 불이 꺼지거나 켜진 주에는 그 얘기부터 한다.
   if (typeof lampLine === 'function' && put(lampLine(s))) return lines
   if (awayNow(s) && put(feedLine(s, 'away'))) return lines
+  // 저절로 지나가는 큰일의 한 장면. 무슨 일이 있었는지와 어떻게 했는지, 두 줄이다.
+  const tale = affairTale(s)
+  if (tale) return tale
   // 지금 벌어진 큰일이 먼저고, 그다음이 몇 주 전에 고른 일의 뒷모습이다.
   if (put(affairLine(s))) return lines
   // 초등과 중학교는 빨리 지나간다. 두 주에 한 번만 글이 나오고, 나와도 한 줄이다. 고등학교부터 찬찬히 본다.
@@ -1183,6 +1250,8 @@ function otherLines(s, nights, must) {
     s.hush--
     if (put(line)) return lines
   }
+  // 냉장고에 고등학교를 붙여 둔 집과 원서를 낸 집은 그 얘기가 저녁 얘기를 대신할 때가 있다. 다른 줄에 밀리는 주가 많아서 실제로는 한 해에 두어 번 나온다.
+  if (highTalk(s) && roll(s, 'aim/' + s.week) < 0.3 && put(feedLine(s, 'aim', { when: examPhase(s) }))) return lines
   // 가장 이야기가 될 만한 저녁 하나. 빠진 날과 막힌 날이 먼저다.
   const told = nights
     .map((n) => ({
@@ -1212,12 +1281,12 @@ function otherLines(s, nights, must) {
   )
     return lines
   // 다니는 고등학교. 학교마다 하루가 다르게 보인다. 원서를 내서 들어간 학교는 학기 중에 한 달에 한 번쯤, 동네 학교는 석 달에 한 번쯤이다.
+  // 일반고로 옮긴 뒤 한 해는 달라진 하루가 자주 보이고, 회사에 나가는 고3은 방학에도 회사의 하루가 보인다.
   if (
     s.school &&
     year(s) < 10 &&
-    !isVacation(s) &&
-    !schoolOut(s) &&
-    roll(s, 'high/' + s.week) < (highKind(s) !== 'local' ? 0.36 : 0.12) &&
+    (onField(s) || (!isVacation(s) && !schoolOut(s))) &&
+    roll(s, 'high/' + s.week) < (highKind(s) !== 'local' || cameFrom(s) || leftDay(s) ? 0.36 : 0.12) &&
     put(feedLine(s, 'high', { when }))
   )
     return lines
@@ -1262,7 +1331,7 @@ function otherLines(s, nights, must) {
 // 그 줄이 떨어지면 아이가 나오지 않는 어른들의 줄로 채운다.
 const onlyGrown = (r) => adultsOnly.has(r.who) && !r.t.includes('{아이}'),
   // 주말에 온 아이한테 할 수 없는 말
-  weekdayTalk = /학원|등교|하교|야자|셔틀|학교에? ?[가간갔갈]|학교에서 돌아|오늘 아침|아침마다|저녁마다|밤마다|날마다|매일|평일|[월화수목]요일/,
+  weekdayTalk = /학원|등교|하교|야자|셔틀|학교에? ?[가간갔갈]|학교에서 돌아|오늘 아침|아침마다|저녁마다|밤마다|날마다|매일|평일|[월화수목]요일|일주일째|[사이][흘틀]째|독서실|이번 달에만|늦게 들어온|차로 데려다|날 아침에|“자[.]”/,
   onlyWeekend = (r) => !weekdayTalk.test(r.t)
 function dormLines(s) {
   const lines = [],
@@ -1371,7 +1440,10 @@ function weekTick(s) {
   // 그 주의 다른 줄과 월말 셈까지 끝난 값으로 적는다. 가족 판의 수와 글의 수가 다르면 안 된다.
   for (const l of beat.lines) if (l.slide) slideSettle(s, l)
   if (beat.slips.marks) {
-    s.queue.unshift({ kind: 'marks', week: s.week, slip: beat.slips.marks })
+    // 기숙사에 있는 아이의 시험지는 집에 오는 주에 같이 편다.
+    const task = { kind: 'marks', week: dormWeek(s) ? s.week + 1 : s.week, slip: beat.slips.marks }
+    if (task.week > s.week) slipIn(s, null, task)
+    else s.queue.unshift(task)
     if (s.stops?.length) s.stops[s.stops.length - 1]++
     beat.slips = [...beat.slips]
   }
@@ -1612,6 +1684,7 @@ function planBoard(s, dir = s.dir) {
     hobby = 'hobby:' + favoriteHobby(s),
     free = s.repeatMode === 3 && st === 3
   if (highOf(s).dorm && !finished(s)) return dormBoard(s, dir)
+  if (year(s) === 9 && on(s, 'hired')) return jobBoard(dir, hobby)
   if (finished(s)) return ['hobby:1', 'rest', hobby, 'rest', 'family', 'hobby:1', 'family']
   const seat =
     st >= 2 && s.flags.classUntil >= s.turn && s.flags.classSubject != null
@@ -1700,6 +1773,15 @@ function dormBoard(s, dir) {
   }[dir] || [[...nights.slice(0, 4), hobby], 'rest', 'family']
   return cheaper(s, [...week, sat, sun])
 }
+// 회사에 뽑힌 고3의 추천 시간표. 대학 갈 공부가 끝나서 학원은 안 보낸다. 저녁에 책을 펴는 날은 회사에서 쓸 것을 본다.
+const jobBoard = (dir, hobby) =>
+  ({
+    study: ['self:4', 'rest', 'self:4', hobby, 'self:1', 'hobby:1', 'family'],
+    balance: ['self:4', 'rest', hobby, 'rest', 'family', 'hobby:1', 'family'],
+    like: [hobby, 'rest', hobby, 'rest', 'hobby:1', hobby, 'family'],
+    easy: ['rest', 'rest', hobby, 'rest', 'rest', 'hobby:1', 'family'],
+    save: ['self:4', 'rest', hobby, 'rest', 'family', 'rest', 'family'],
+  })[dir] || ['rest', 'rest', hobby, 'rest', 'family', 'hobby:1', 'family']
 // 돈이 모자라면 학원부터 인강으로 바꾼다. 빠듯한 집은 반년 뒤에 300만 원이 남게 잡고, 명절과 보험료처럼 해마다 나가는 돈도 달마다 나눠서 셈한다.
 // 그 돈을 빼먹으면 추천한 시간표대로만 보내도 여덟 해의 절반을 마이너스 통장으로 산다.
 function cheaper(s, plan) {
@@ -1859,7 +1941,7 @@ function seasonDirs(s) {
   return [...others.slice(0, 2), card, ...others.slice(2)]
 }
 const needsSeason = (s) =>
-  s.turn % 3 === 0 && s.seasonAt !== s.turn && !finished(s) && !(year(s) >= 9 && month(s) === 12)
+  s.turn % 3 === 0 && s.seasonAt !== s.turn && !finished(s) && !(year(s) >= 9 && month(s) === 12 && !on(s, 'hired'))
 // 계절을 여는 화면에 필요한 모든 것
 function openSeason(s) {
   const money = monthMoney(s)

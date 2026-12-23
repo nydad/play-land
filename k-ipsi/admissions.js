@@ -2487,6 +2487,8 @@ function applicationDesk(regular) {
     const p = K.plan(c, regular),
       at = offerCosts(s, c)
     if (p.floor === false) return [K.floorGap(c), 'no']
+    // 과학고에서 의대를 쓰면 왜 멀리 뜨는지 까닭이 보여야 한다(school.js 의 cold, highs.js 의 doc).
+    if (!regular && year(s) < 10 && wentTo(s) === 'sci' && doctorish(c)) return ['우리 학교는 의대와 약대 원서를 안 도와줘요. 그만큼 붙기 어려워요.', 'no']
     if (talk?.id === c.id)
       return [
         talk.promise ? '{아이}과/와 꼭 내기로 약속한 곳이에요.' : '{아이}이/가 먼저 말한 곳이에요.',
@@ -7533,13 +7535,13 @@ function endChoice() {
     show(
       K.mood(item, { place: 'kitchenNight', who: 'me', face: 'home', tone: 'smile' }),
       T('{이름}'),
-      T('졸업식을 하고 나서 정직원으로 계약서를 새로 썼다. 내일이 그 첫 출근이다. {아이}은/는 실습 때부터 다니던 데라 똑같다고 하면서도 알람을 세 개나 맞춰 놨다.'),
+      T('고3 9월부터 실습으로 다니던 회사와 졸업하고 나서 정직원 계약서를 새로 썼다. 내일이 정직원으로 처음 나가는 날이다. {아이}은/는 늘 가던 데라 똑같다고 하면서도 알람을 세 개나 맞춰 놨다.'),
       '',
       K.stay(item),
     )
     K.music('winter')
     write(
-      K.head('2월의 마지막 밤', '첫 출근 전날') +
+      K.head('2월의 마지막 밤', '정직원으로 처음 출근하기 전날') +
         K.visit() +
         '<div class="ad-letter"><small>근로 계약서</small><b>' +
         T('{이름} 사원') +

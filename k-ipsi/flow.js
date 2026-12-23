@@ -151,6 +151,8 @@ const heavyActs = ['affair', 'sign', 'cling'],
   tailActs = ['after', 'wake', 'hush', 'rule', 'fund', 'lamp', 'away']
 function autoLine(l) {
   const young = stage(s) < 2
+  // 저절로 지나간 큰일은 두 줄이 한 벌이다. 한 줄만 남으면 무슨 일이었는지 모른다.
+  if (l.tale != null) return true
   if (l.why || l.slide || l.grew || l.out === -1 || ['grew', 'exam'].includes(l.act)) return smallRoom()
   if (heavyActs.includes(l.act) || tailActs.includes(l.act)) return smallRoom(young ? 4 : 2)
   return smallRoom(young ? 5 : 4)

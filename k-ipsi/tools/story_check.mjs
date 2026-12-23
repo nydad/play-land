@@ -65,7 +65,7 @@ const keyText = {
 const keys = Object.fromEntries(Object.entries(keyText).map(([k, v]) => [k, new Set(v.split(' '))]))
 const emotes = new Set(['!', '?', '...', 'zzz', '♪', '♥', '땀', '욱', '반짝', '돈'])
 const feedActs = new Set(
-  'academy tutor live study online self hobby family rest school ride-me ride-partner ride-bus partner me money friend sleep morning weekend exam vacation weather grandma neighbor town high mood hush away spell grew'.split(
+  'academy tutor live study online self hobby family rest school ride-me ride-partner ride-bus partner me money friend sleep morning weekend exam vacation weather grandma neighbor town high mood hush away spell grew aim dorm dormhome'.split(
     ' ',
   ),
 )
@@ -538,7 +538,7 @@ for (const file of files.filter((f) => !isLines(f))) {
       // 고등학교 입시에 쓰는 낱말(highs.js 맨 위). 틀어진 날에만 다른 일이 벌어지면 risk 에 따로 적는다.
       for (const words of [p.high, p.risk?.high])
         for (const word of String(words || '').split(/\s+/).filter(Boolean))
-          if (!/^(aim:(want|next|best|local|off|sci|lang|jasa|art|work)|prep[+-][\d.]+|(send|drop):(gift|sci|lang|jasa|art|work|job)|drop|more:(gift|sci|lang|jasa|art|work|job)[+-]0?\.\d+|enter(:(gift|sci|lang|jasa|art|work|job))?|leave|hired)$/.test(word))
+          if (!/^(aim:(want|next|best|local|off|sci|lang|jasa|art|work)|prep[+-][\d.]+|(send|drop):(gift|sci|lang|jasa|art|work|job)|drop|more:(gift|sci|lang|jasa|art|work|job)[+-]0?\.\d+|enter(:(gift|sci|lang|jasa|art|work|job))?|leave|hired|paper[+-][\d.]+)$/.test(word))
             errors.push(`${w}: high 낱말이 아니다 '${word}'`)
       if (
         p.board &&

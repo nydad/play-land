@@ -131,7 +131,7 @@ function watchBig(s, where) {
         bigs.came++
         now = { id: after, weeks: 0, gap: 0, stories: 1 }
       } else if (now && home === now.id) Object.assign(now, { gap: 0, stories: now.stories + 1 })
-      if (now && !after) close()
+      if (now && !after && s.nap?.id !== now.id) close()
     }
   }
   // 한 주를 흘려보내기 앞에 부른다.
@@ -139,13 +139,21 @@ function watchBig(s, where) {
     const off = schoolOff(s)
     return (beat) => {
       if (now) {
+        // 가벼운 큰일의 가운데와 끝은 멈추지 않고 흐르는 줄로 지나간다.
+        for (const l of beat.lines) if (l.tale && bigIds.get(l.tale) === now.id) Object.assign(now, { gap: 0, stories: now.stories + 1 })
         now.weeks++
         now.gap += !off
         bigs.gap = Math.max(bigs.gap, now.gap)
+        // 끝난 줄 알았던 일이 다시 올 때까지는 이야기도 없고 길이에도 안 넣는다.
+        if (s.nap?.id === now.id) return void (Object.assign(now, { gap: 0, weeks: now.weeks - 1 }), slides(beat))
         if (now.gap === 10) faults.add(`큰일 ${now.id} 이(가) 아홉 주 넘게 이야기 없이 흘렀다`, `${where()} ${now.stories}번째 이야기 뒤`)
         if (!s.affair) close()
         else if (!(s.affair.heat >= 0 && s.affair.heat <= 100 && s.affair.peak >= s.affair.heat)) faults.add(`큰일 ${now.id} 의 세기가 ${s.affair.heat}, 가장 셌던 값이 ${s.affair.peak} 이다`, where())
       } else if (s.affair) faults.add('이야기 없이 큰일이 열렸다', `${where()} ${s.affair.id}`)
+      slides(beat)
+    }
+  }
+  const slides = (beat) => {
       for (const { slide, why } of beat.lines) {
         if (!slide) continue
         const value = Math.round(s[slide.key]),
@@ -161,7 +169,6 @@ function watchBig(s, where) {
         said[slide.id] = value
         if (slide.kind === 'over') delete said[slide.id]
       }
-    }
   }
   return { story, week }
 }

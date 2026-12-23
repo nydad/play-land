@@ -18,11 +18,12 @@ const aimAny = (s) => aiming(s) && s.high.aim !== 'local' && s.turn <= highDue(s
   aimAt = (s, kind) => aimAny(s) && s.high.aim === kind,
   // 부모만 바라서 붙인 목표에는 아이가 신나 하는 줄이 안 어울린다.
   aimKeen = (s, kind) => aimAt(s, kind) && aimBy(s) !== 'parent',
-  sentOf = (s, ...keys) => keys.map((k) => s.high?.sent?.[k]).filter((x) => x && !x.gone),
   allHighs = ['gift', 'sci', 'lang', 'jasa', 'art', 'work', 'job'],
-  waitsFor = (s, ...keys) => year(s) === 6 && !highTaken(s) && sentOf(s, ...keys).some((x) => x.in == null),
-  missedOne = (s, ...keys) => year(s) === 6 && !highTaken(s) && sentOf(s, ...keys).some((x) => x.in === false),
-  gotIn = (s) => year(s) === 6 && !!highWon(s),
+  // 붙었는지는 발표를 듣기 전에 벌써 정해져 있다. 들은 뒤(highHeard)에만 붙었다거나 떨어졌다고 말한다.
+  heard = (s, key) => !!s.high?.sent?.[key] && highHeard(s, key),
+  gotIn = (s) => year(s) === 6 && !!highWon(s) && heard(s, highWon(s)),
+  waitsFor = (s, ...keys) => year(s) === 6 && !gotIn(s) && keys.some((k) => s.high?.sent?.[k] && !s.high.sent[k].gone && !heard(s, k)),
+  missedOne = (s, ...keys) => year(s) === 6 && !gotIn(s) && !waitsFor(s, ...allHighs) && keys.some((k) => heard(s, k) && s.high.sent[k].in === false && !s.high.sent[k].gone),
   // 고3 9월부터 회사에 나가는 아이는 학교의 하루가 아니라 회사의 하루가 보인다.
   onField = (s) => highKind(s) === 'work' && on(s, 'hired') && s.turn >= 114,
   dayAt = (s, kind) => highKind(s) === kind && !s.sat && !onField(s),
@@ -6544,7 +6545,7 @@ const feedLines = [
   { act: 'school', st: [2], if: (s) => !s.sat, place: 'club', face: 'shy', run: 'talk', emote: '땀',
     fx: '표현+1',
     t: '동아리 발표를 하는데 마이크가 꺼져서 처음부터 다시 했단다. {아이}이/가 목이 다 쉬어서 왔다. 저녁은 고기로 했다.' },
-  { act: 'school', st: [2], if: (s) => year(s) >= 5 && !s.sat, place: 'classroom', who: 'me', face: 'uneasy',
+  { act: 'school', st: [2], if: (s) => year(s) >= 5 && !s.sat && highKind(s) !== 'work', place: 'classroom', who: 'me', face: 'uneasy',
     run: 'talk', emote: '...',
     t: '{아이}이/가 자기 반에 대학 안 간다는 애가 셋이라고 한다. 자기도 그러고 싶다는 건가 싶어 자꾸 눈치를 봤다.' },
   { act: 'school', st: [2], if: (s) => !s.sat, place: 'classroom', face: 'giggle', run: 'write', emote: '♪',

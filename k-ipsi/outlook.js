@@ -160,6 +160,9 @@ function lampLine(s) {
   if (!news || s.turn !== news.turn) return null
   s.lampNews = null
   const up = news.to > news.from,
+    // 불은 한 해에도 몇 번씩 바뀐다. 그때마다 말하면 같은 줄로 들리니 한 해 반에 한 번쯤만 말하고 나머지는 말없이 바뀐다.
+    // 원서를 쓰는 해에는 어디가 되고 안 되는지가 급하니 여섯 달이면 다시 말한다.
+    lately = s.turn - (s.lampSaid ?? -99) < (year(s) === 9 ? 6 : 18),
     way = up ? 'on' : 'off',
     cell = up ? news.to : news.from,
     told = ((s.lampUsed ||= {})[way] ||= []),
@@ -170,7 +173,8 @@ function lampLine(s) {
       lampLines[way].filter(([t, , , ok], i) => !told.includes(i) && (!ok || ok(s, cell)) && !(on(s, 'separate') && t.includes('{짝}'))),
     )
   s.count['lamp/' + way] = (s.count['lamp/' + way] || 0) + 1
-  if (!row) return null
+  if (!row || lately) return null
+  s.lampSaid = s.turn
   told.push(lampLines[way].indexOf(row))
   const [t, face, who] = row
   return {

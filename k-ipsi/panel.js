@@ -1204,7 +1204,7 @@ const {
       turn = (...texts) => texts[s.turn % texts.length]
     const harm = tired
       ? turn('배운 게 잘 안 남아요', '코피를 쏟거나 앓아누울 수 있어요')
-      : has(s, 'academy')
+      : has(s, 'academy') && !highs[highKind(s)].dorm
         ? turn('학원을 빠지거나 방문을 잠글 수 있어요', '의욕도 같이 떨어져요')
         : '의욕도 같이 떨어져요'
     const say = (rank, text) => ({ key, rank: rank * 1000 + by, text })
@@ -2395,7 +2395,7 @@ const {
       soon = comingUp(s, now.length ? 5 : 6)
     // 학교 일에는 안 들어 있어도 가족 판이 세는 모의고사와 졸업식은 여기에도 적는다.
     const end = soon.at(-1)?.turn ?? 0
-    for (const [turn, name] of milestones) {
+    for (const [turn, name] of milestonesOf(s)) {
       const word = ['모의고사', '졸업식'].find((w) => name.includes(w))
       if (!word || turn <= s.turn || turn > end) continue
       const row = soon.find((r) => r.turn === turn)

@@ -70,7 +70,8 @@ const tellsOfCollege = (e) =>
   (e.collegeTold ??= /수능|모의고사|원서|대학|등급|수시|정시|재수|의대/.test([e.title, e.text, e.lines, ...(e.pick || []).flatMap((p) => [p.say, p.then])].map(String).join(' ')))
 const jobMisses = (s, e) => hiredNow(s) && !jobOk.has(e.id) && !e.id.startsWith('g-work-') && tellsOfCollege(e)
 // 기숙사에 사는 아이는 방학에 집에 와 있어도 큰일을 새로 시작하지 않는다. 개학하면 이어 갈 수가 없다.
-const dormMisses = (s, e) => highs[highKind(s)].dorm && affairs[affairByOpen(e.id)]?.who === 'child'
+// 밤마다 집이 쿵쿵거린다는 인터폰, 아이가 다니던 학원 일, 아이가 학원에 있을 시간에 온 우는 전화도 아이가 집에 살아야 벌어진다.
+const dormMisses = (s, e) => highs[highKind(s)].dorm && (affairs[affairByOpen(e.id)]?.who === 'child' || ['floor', 'hakwon', 'voice'].includes(affairByOpen(e.id)))
 const fits = (s, e) => !highMisses(s, e) && !jobMisses(s, e) && !dormMisses(s, e) && !affairSkips(s, e) && !(palGone(s) && tellsOfPal(e)) && (!e.if || !!e.if(s)) && !(on(s, 'separate') && needsBoth(e))
 // 예전 화면이 쓰던 이름. 이야기 하나를 몇 달 뒤로 예약한다.
 function queueKey(s, id, delay = 0, from = null) {
@@ -130,7 +131,8 @@ function scheduledTasks(s, turn = s.turn) {
   if ((y === 7 || y === 8) && (m === 7 || m === 12)) task('term', 2)
   if (y === 9 && m === 7) task('term', 2)
   if ((y === 7 && m === 11) || (y === 8 && m === 12) || (y >= 9 && m === 8)) task('rush', 1)
-  if (y === 9 && m === 5) task('recommend', 2)
+  // 영재학교는 등급이 없어서 추천으로 쓸 수 있는 대학이 하나도 없다. 그 집에는 신청하는 날도 안 온다.
+  if (y === 9 && m === 5 && colleges.some((c) => c.recommended && !highBars(s, c))) task('recommend', 2)
   if (y >= 9) {
     if (m === 6) task('mock', y === 9 ? 0 : 3)
     // 2028학년도부터 하반기 모의평가는 8월 말, 수시 원서는 성적표가 나온 뒤인 9월 하순이다.
@@ -180,7 +182,7 @@ const milestones = [
 const aimDays = {
   sci: [[74, '영재학교 원서', 1], [77, '과학고 원서', 2]],
   art: [[79, '실기 시험', 2]],
-  work: [[79, '마이스터고 원서', 3]],
+  work: [[79, '마이스터고 원서', 2]],
   lang: [[81, '외고 면접', 2]],
   jasa: [[81, '자사고 면접', 2]],
 }
@@ -551,6 +553,8 @@ function issueMonth(s) {
     })
   })
   if (needsSeason(s)) {
+    // 냉장고에 붙인 고등학교에 석 달 동안 얼마나 가까워졌는지. 계절 화면이 이것을 읽으니 먼저 적는다.
+    aimCheck(s)
     turnSpell(s)
     s.wishDir = wantedDir(s)
     const fresh = [48, 84, 120].includes(s.turn) || s.seasonAt < 0
@@ -726,14 +730,14 @@ function issueMonth(s) {
     .map(([q]) => q)
 }
 // 기숙사에 사는 아이가 집에 있어야 하는 일은 집에 오는 주로 옮긴다. 학기 중에는 둘째 주와 넷째 주에 온다.
-const homeScreens = ['stageform', 'stageday', 'rubric', 'experiment', 'course', 'term']
+const homeScreens = ['stageform', 'stageday', 'rubric', 'experiment', 'course', 'term', 'mock', 'apply']
 function dormShift(s) {
   if (!highs[highKind(s)].dorm) return
   const away = (week) => dormWeek({ ...s, week }),
     home = (week) => [week, week + 1, week - 1].find((w) => w >= 0 && w <= lastWeek && !away(w)) ?? week
   for (const q of s.queue) {
     const e = q.kind === 'story' && storyOf(q.id)
-    if (e ? !q.affair && !adultsOnly.has(castOf(s, e)) && !e.id.startsWith('g-sci-') : homeScreens.includes(q.kind)) q.week = home(q.week)
+    if (e ? homeWeek.has(e.id) || (!q.affair && !adultsOnly.has(castOf(s, e)) && !e.id.startsWith('g-sci-')) : homeScreens.includes(q.kind)) q.week = home(q.week)
   }
 }
 // 이야기가 몇째 주에 벌어지는지. 시험 이야기는 그 달 시험 치는 주에 맞춘다.
@@ -1317,7 +1321,8 @@ function slipIn(s, item, task) {
   const at = s.queue.findIndex((q) => q !== item && (q.week ?? 0) > task.week)
   s.queue.splice(at < 0 ? s.queue.length : at, 0, task)
 }
-// 원서를 냈거나 접었거나 회사에 뽑혔으면 이달에 벌써 잡아 둔 일도 거기에 맞춘다.
+// 원서를 냈거나 접었거나 목표를 뗐거나 회사에 뽑혔으면 이달에 벌써 잡아 둔 일도 거기에 맞춘다.
+// 목표가 있어야 말이 되는 입시 이야기(p-)는 목표를 뗀 뒤에 열면 빈 글이 나온다.
 function mendQueue(s, item) {
   const days = envelopes(s)
   s.queue = s.queue.filter(
@@ -1326,6 +1331,7 @@ function mendQueue(s, item) {
       !(
         (q.kind === 'highday' && !days.some((d) => d.key === q.key)) ||
         (q.kind === 'school' && highTaken(s)) ||
+        (q.kind === 'story' && q.id.startsWith('p-') && !fits(s, storyOf(q.id))) ||
         (hiredNow(s) && collegeDays.includes(q.kind))
       ),
   )

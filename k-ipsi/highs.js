@@ -15,7 +15,7 @@
 //   'aim:want' 아이가 말한 곳을 붙인다 · 'aim:next' 부모가 다른 곳을 말한다 · 'aim:best' 지금 가장 가까운 다른 곳으로 바꾼다
 //   'aim:local' 접고 일반고로 · 'aim:off' 목표를 뗀다 · 'aim:sci' 갈래를 바로 적어도 된다(둘이 같이 정한 것으로 친다)
 //   'prep+1' 'prep+0.5' 준비 · 'send:gift' 원서를 낸다 · 'drop:jasa' 접는다 · 'more:art-0.03' 그 원서의 확률을 조금 움직인다
-//   'enter' 붙은 학교에 들어간다 · 'leave' 일반고로 옮긴다 · 'hired' 회사에 뽑혔다
+//   'enter' 붙은 학교에 들어간다 · 'leave' 일반고로 옮긴다 · 'hired' 회사에 뽑혔다 · 'paper+1' 대학 서류에 남는 연구
 const highNames = {
   gift: '은하수영재학교',
   sci: '새벽별과학고',
@@ -45,7 +45,7 @@ const highAbout = {
 const highs = {
   local: { name: highNames.local, also: '', gap: [0, 0, 0, 0, 0], power: [1, 1, 1, 1, 1, 1], doc: [0, 0, 0, 0], stage: 0, fee: 0, first: 0, commute: 12, dorm: false, last: null },
   jasa: { name: highNames.jasa, also: '', gap: [4, 4, 4, 4, 4], power: [1.12, 1.12, 1.12, 1.12, 1.12, 1], doc: [2, 2, 2, 0], stage: 0, fee: 70, first: 60, commute: 48, dorm: false, last: 113 },
-  sci: { name: highNames.sci, also: highNames.gift, gap: [5, 13, 5, 4, 13], power: [0.85, 1.3, 0.85, 0.85, 1.3, 1], doc: [-2, 8, -9, 0], stage: 0, fee: 45, first: 60, commute: 0, dorm: true, last: 101 },
+  sci: { name: highNames.sci, also: highNames.gift, gap: [5, 13, 5, 4, 13], power: [0.75, 1.25, 0.75, 0.75, 1.25, 1], doc: [-2, 8, -9, 0], stage: 0, fee: 45, first: 60, commute: 0, dorm: true, last: 101 },
   lang: { name: highNames.lang, also: '', gap: [4, 2, 9, 3, 1], power: [1.12, 1, 1.25, 1.1, 0.92, 1], doc: [7, -2, -2, 0], stage: 0, fee: 70, first: 80, commute: 48, dorm: false, last: 101 },
   art: { name: highNames.art, also: '노을체고', gap: [0, -2, 0, 0, -2], power: [0.95, 0.9, 0.95, 0.95, 0.9, 1.3], doc: [0, -3, -3, 2], stage: 5, fee: 65, first: 80, commute: 48, dorm: false, last: 101 },
   work: { name: highNames.work, also: highNames.job, gap: [-3, -3, -3, -3, -3], power: [0.7, 0.7, 0.7, 0.7, 0.7, 1.05], doc: [-3, -3, -6, -3], stage: -3, fee: 0, first: 20, commute: 28, dorm: false, last: 93 },
@@ -56,7 +56,7 @@ const highKindOf = (key) => ({ gift: 'sci', job: 'work' })[key] || key
 // 체육 하는 아이의 예고는 체고다.
 const highName = (s, key) => (key === 'art' && artOf(s) === 2 ? highs.art.also : highNames[key] || '')
 // 학교 이름으로 갈래를 안다. 졸업한 뒤에도 나온 학교를 물을 때 쓴다.
-const wentTo = (s) => highKinds.find((k) => k !== 'local' && [highs[k].name, highs[k].also].includes(s.school)) || 'local'
+const wentTo = (s) => (s.school && highKinds.find((k) => k !== 'local' && [highs[k].name, highs[k].also].includes(s.school))) || 'local'
 const highKind = (s) => (year(s) >= 7 && year(s) < 10 ? wentTo(s) : 'local')
 // 3.0에서 별마루고에 다니던 집은 그때 낸 대로 한 달에 45만 원이다.
 function highOf(s) {
@@ -386,6 +386,13 @@ function resultHigh(s, key) {
   if (row && row.in == null) row.in = roll(s, 'high/' + key, 0) < highOdds(s, key)
   return { in: !!row?.in && !row.gone, school: highName(s, key) }
 }
+// 그 원서의 결과를 식구들이 벌써 들었나. 붙었는지는 그달을 열 때 정해지므로, 흐르는 줄은 이것을 보고 나서 말해야 발표를 앞지르지 않는다.
+// 영재학교 결과와 과학고에 떨어진 날은 봉투가 아니라 이야기(p-sci-won, p-sci-aug, p-sci-dec)로 온다.
+const highHeard = (s, key) => {
+  const row = s.high?.sent?.[key],
+    told = { gift: ['p-sci-won', 'p-sci-aug'], sci: ['p-sci-dec'] }[key] || []
+  return !!row && row.in != null && (!!row.gone || row.open != null || told.some((id) => s.seen[id] != null) || s.turn >= 82)
+}
 // 붙은 원서 한 장
 const highWon = (s) => Object.keys(s.high?.sent || {}).find((k) => s.high.sent[k].in && !s.high.sent[k].gone) || ''
 // 갈 학교가 정해졌으면 그 이름. 지망을 적는 화면과 추첨 화면은 이것이 비었을 때만 뜬다.
@@ -443,13 +450,14 @@ const highSkips = {
   sci: new Set('c-first-day c-grade3 c-yaja c-club c-record c-income c-fakephone c-mock c-cheat d-winter d-chonghoe'.split(' ')),
   lang: new Set('c-first-day c-grade3 c-club c-income c-mock d-elective'.split(' ')),
   art: new Set('c-grade3 c-yaja c-club c-record c-income c-mock'.split(' ')),
-  work: new Set('c-first-day c-grade3 c-yaja c-club c-record c-mock c-cheat d-bet d-winter d-chonghoe'.split(' ')),
+  // 첫 추석에는 친척들이 공고 얘기를 하는 날(g-work-cousin)이 온다. 이듬해에도 의대 간 사촌과 견주는 이야기는 보내지 않는다.
+  work: new Set('c-first-day c-grade3 c-yaja c-club c-record c-mock c-cheat c-chuseok d-bet d-winter d-chonghoe d-chuseok d-chuseok-again'.split(' ')),
 }
 // 기숙사에 사는 아이의 학기 중에 와도 되는 이야기와, 회사에 뽑힌 고3에게 와도 되는 이야기. 여기 없으면 안 온다.
 // 어른끼리의 이야기(adultsOnly)와 그 학교 이야기는 적지 않아도 온다.
 const dormOk = new Set(
     [
-      'c-goal c-peer c-christmas c-kimjang c-ticket c-ticket2 c-blood c-nowadays c-oldreport c-music c-haircut c-uniform2',
+      'c-goal c-peer d-lovelaw f-newcard c-christmas c-kimjang c-ticket c-ticket2 c-blood c-nowadays c-oldreport c-music c-haircut c-uniform2',
       'd-chuseok d-trip d-noise d-first-me d-search d-until d-goodnight d-mydream d-poster d-circle',
       'e-eve e-beef e-two-pm e-proof e-until e-until-after e-sea e-sea-late e-profile e-fifteen e-booksout',
       'f-reverse f-yeot f-formal f-dinnerguest f-refill u-raise u-count u-short z-jung-pride z-sus-wifi z-dun-novel z-dun-novel2 o-savings-trip',
@@ -466,8 +474,13 @@ const dormOk = new Set(
       .join(' ')
       .split(' '),
   )
-// 학교에 다니는 때인가. 방학과 봄방학에는 기숙사 아이도 집에 있다.
-const dormTerm = (s) => highs[highKind(s)].dorm && !isVacation(s) && !schoolOut(s) && !finished(s)
+// 나 혼자나 어른끼리 겪는 이야기라도 아이가 그 시간에 집이나 동네에 있어야 말이 되는 것. 학기 중인 기숙사 집에는 안 온다.
+const homeOnly = new Set('h-runaway h-lock h-lie h-desk h-cut c-wake c-examover c-pads c-night-ride d-sleepcafe d-umbrella-back d-live-queue d-shiny f-villain z-nam-lastbus z-nam-third2 z-pyeong-snack z-bong-rumor m-grad h-far-office z-child-no d-cat h-terminal z-far-talk'.split(' '))
+// 부부의 일이지만 아이가 방에서 듣거나 옆에서 보는 이야기. 기숙사 집에는 아이가 집에 오는 주에 온다(calendar.js 의 dormShift).
+const homeWeek = new Set('h-separate h-bed h-fight h-fight-clean h-silent-note f-hangup f-bothmoms z-rent-bill d-translate d-bucket w-granny-kid w-granny-room w-debt-cut w-debt-kid w-debt-bad w-moms-child'.split(' '))
+// 학교에 다니는 때인가. 방학과 봄방학에는 기숙사 아이도 집에 있다. 수능을 보는 고3 11월에는 짐을 싸 와서 집에서 시험장에 간다.
+const suneungMonth = 116
+const dormTerm = (s) => highs[highKind(s)].dorm && s.turn !== suneungMonth && !isVacation(s) && !schoolOut(s) && !finished(s)
 // 아이가 기숙사에 있는 주. 첫째 주와 셋째 주는 학교에서 지내고, 둘째 주와 넷째 주 금요일에 집에 온다.
 const dormWeek = (s) => dormTerm(s) && s.week % 2 === 0
 // 이 집에 안 오는 이야기인가
@@ -475,8 +488,10 @@ function highMisses(s, e) {
   const kind = highKind(s),
     grown = adultsOnly.has(castOf(s, e))
   if (highSkips[kind]?.has(e.id)) return true
+  // 영재학교는 등급을 안 매긴다. 등급을 두고 벌어지는 이야기는 안 온다.
+  if (s.school === highNames.gift && ['d-grade-lie', 'd-notes'].includes(e.id)) return true
   if (on(s, 'hired') && !grown && !jobOk.has(e.id) && !e.id.startsWith('g-work-')) return true
-  return dormTerm(s) && !grown && !dormOk.has(e.id) && !e.id.startsWith('g-sci-')
+  return dormTerm(s) && (homeOnly.has(e.id) || (!grown && !dormOk.has(e.id) && !e.id.startsWith('g-sci-')))
 }
 
 // ── 대학 원서 ──
@@ -529,6 +544,8 @@ function highDo(s, words) {
       enter: () => enterHigh(s, what || undefined),
       leave: () => leaveHigh(s),
       hired: () => (s.flags.hired = true),
+      // 학교에서 한 연구는 종합 전형이 보는 활동 기록(school.js 의 portfolio)에 남는다.
+      paper: () => ((s.portfolio = limit(s.portfolio + Number(n))), true),
     }[act]
     if (!did) throw Error('알 수 없는 입시 낱말 ' + word)
     done = !!did() || done

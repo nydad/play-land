@@ -1692,7 +1692,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       case 'wait':
         return d.id == null || s.pending.length ? '' : colleges[d.id].title + particle(colleges[d.id].title, '으로/로') + ' 정했다'
       case 'end':
-        return { college: d.id != null ? colleges[d.id].school + '에 가기로 했다' : '', junior: '전문대에 가기로 했다', retake: '한 해 더 하기로 했다', other: '대학에 안 가기로 했다' }[d.go] || ''
+        return { college: d.id != null ? colleges[d.id].school + '에 가기로 했다' : '', junior: '전문대에 가기로 했다', retake: '한 해 더 하기로 했다', other: on(s, 'hired') ? '회사에 다니기로 했다' : '대학에 안 가기로 했다' }[d.go] || ''
       default:
         return ''
     }

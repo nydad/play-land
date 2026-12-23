@@ -3286,6 +3286,7 @@ const {
   const homeroom = (o) =>
     listed('teachers') && o.year < 10 ? [['teachers', (o.year + (o.seed || 0) * 3) % 8]] : []
   const cram = (low) => (listed('people3') ? [['people3', low ? 5 : 4]] : [])
+  const worried = (t, i) => (t.worry ? [['worried', i]] : [])
   const people = {
     teacher: {
       art: (o, t) => {
@@ -3312,17 +3313,18 @@ const {
     grandma: { art: () => [['people1', 0]], sad: () => [['people1', 1]] },
     grandpa: { art: () => [['people2', 0]] },
     choi: { art: () => [['people1', 2]] },
-    moms: { art: () => [['people1', 3]] },
+    // 걱정하거나 굳은 얼굴은 worried 가 들어온 뒤에만 쓴다. 어느 장면인지는 아래의 worryOf 가 고른다.
+    moms: { art: (o, t) => [...worried(t, t.worry === 'hard' ? 5 : 4), ['people1', 3]] },
     boss: { art: () => [['people1', 6]] },
     neighborDad: { art: () => [['people1', 7]] },
-    doctor: { art: () => [['people2', 1]] },
+    doctor: { art: (o, t) => [...worried(t, 6), ['people2', 1]] },
     discipline: { art: () => [['people2', 2]] },
     nurse: { art: () => [['people2', 3]] },
     interviewer: { art: () => [['people2', 4]] },
     counselor: { art: () => [['people2', 5]] },
     consultant: { art: () => [['people2', 6]] },
     cook: { art: () => [['people2', 7]] },
-    leader: { art: () => [['people2', 3]] },
+    leader: { art: (o, t) => [...worried(t, 7), ['people2', 3]] },
     upstairs: { art: () => [['people2', 5]] },
     guard: { art: () => [...(listed('people3') ? [['people3', 3]] : []), ['people2', 0]] },
     principal: { art: () => [['people2', 4]] },
@@ -3397,7 +3399,7 @@ const {
     think: ['momdad4', 0, 'momdad1'],
     work: ['momdad4', 4],
   }
-  function parentArt(o, mine, { key, face }, tone) {
+  function parentArt(o, mine, { key, face, worry }, tone) {
     const mum = mine === o.mom,
       i = (mum ? 0 : 2) + ((mum ? o.lateMom : o.lateDad) ? 1 : 0),
       mood = tones[tone] ? tone : 'smile',
@@ -3408,6 +3410,8 @@ const {
       old = [sad.has(mood) || mood === 'nag' ? 'years' : 'family', i]
     if (key === 'office' && mood === 'call' && listed('momdad5')) return [['momdad5', i + 4], cell, old]
     if (key === 'office') return [...(coat ? dressed(['momdad4', i + 4], [coat, i], weep) : []), cell, old]
+    // 학교나 다른 집에서 온 걱정스러운 전화는 웃으면서 받지 않는다.
+    if (worry && mood === 'call') return [['worried', i], cell, old]
     // 활짝 웃는 얼굴은 출근 차림으로만 그려져 있다.
     if (mood === 'smile') return [...dressed(['momdad1', i], cell), old]
     // 우는 그림은 웃으면서 운다. 아이가 풀 죽은 장면에서는 걱정하는 얼굴에 눈물을 얹는다.
@@ -3763,7 +3767,9 @@ const {
       kid = cast.length === 1 && cast[0].role === 'child',
       call = cast.length === 1 && !kid && t.act === 'phone',
       kind = call ? 'up' : stance[t.act]
-    if (!t.run || !g?.[kind] || !cast.length || !cast.every((a) => miniSheet(a.role, t.facts))) return ''
+    // 온몸 그림의 부모는 웃으면서 전화한다. 걱정스러운 전화는 얼굴이 보이게 상반신으로 둔다.
+    if (!t.run || t.worry || !g?.[kind] || !cast.length || !cast.every((a) => miniSheet(a.role, t.facts)))
+      return ''
     // 집에서는 책가방을 멘 채 가만히 서 있지 않는다.
     if (kid) return g.home && (t.facts.now || /^(rest|talk)$/.test(t.act)) ? '' : kind
     return g.suit && (call || kind === 'go') ? kind : ''
@@ -3790,6 +3796,7 @@ const {
       t.who,
       t.face,
       t.tone,
+      t.worry,
       t.act,
       t.hold,
       t.emote,
@@ -3972,6 +3979,30 @@ const {
     if (face === 'focus') return !!act || desks.has(place) || bookish.test(text)
     return act === 'phone' || !!grips[face]?.test(text)
   }
+  // 세 번째 요청서(docs/art-brief-3.md)의 둘째 장. worried 가 들어와 등록되면, 웃는 얼굴 하나로 버티던 부모의 전화와
+  // 이웃 엄마, 의사, 반장 엄마가 걱정하는 장면에서 얼굴을 갈아 끼운다. 아이가 웃거나 웃고 끝나는 글이면 그대로 둔다.
+  const relief = /웃으[며면셨]|웃었|다 붙었|좋아[지졌]|좋죠/,
+    onCall = /전화[가를로]? ?(왔|와서|받|했|하[셨셔니]|드리|돌)|통화/,
+    badCall =
+      /한숨|무슨 일 있으세|도박|빌렸|신고[하했를]|사고[가로]|119|쓰러|다쳤|안 (온다|탔|나온)|떨어졌다는|지구대|직접 전화하셨|죄송|놀란|얼굴이 뜨거|확인해 보겠|본 적이 없|어딘지 모르|두고 왔어|비워 드리|불안/,
+    coldTalk =
+      /따졌|따지[고는]|큰소리|싸웠|무슨 소리냐|목소리가 (차가|높)|목소리를 낮|어이없|맞잖아|다던데요|라면서요|아니에요\?|뒤도 안|가 버렸|인사도 없이|앞만 보고|다른 줄|고개만 (까딱|숙)|말을 뚝|얘기를 멈|어색[하했]다|하지 말아 주세요|얘기는 아니죠|는 아세요|모르시는구나/,
+    sadTalk =
+      /한숨|(^|[^가-힣])울[었고어먹면]|눈물|걱정|무슨 일(이| 있)|속상|서운|힘들|죄송|놀랐|머뭇|아까[워웠]|잠을|못 잤|못 보셨|심한 말|혼자 있|괜찮냐고|민원|못 받/
+  // hard 는 굳은 얼굴, worry 는 걱정하는 얼굴, 빈 글이면 늘 쓰던 얼굴이다.
+  function worryOf({ who, key, face, tone, act, text = '' }) {
+    const low = mirror[face]
+    if (!listed('worried') || (face && !low && face !== 'focus') || relief.test(text)) return ''
+    if (tone === 'call') return low || badCall.test(text) ? 'worry' : ''
+    // 흐르는 줄에서 혼자 전화하는 부모. 단톡방을 보는 줄은 전화가 아니고, 회사에는 따로 그린 얼굴이 있다.
+    if (act === 'phone' && !/^(chat|office)$/.test(key))
+      return low && tone === 'listen' && /Only$/.test(who) && onCall.test(text) ? 'worry' : ''
+    if (!sad.has(tone)) return ''
+    if (who === 'doctor' || who === 'leader') return 'worry'
+    if (who !== 'moms') return ''
+    if ((tone === 'upset' && !act) || coldTalk.test(text)) return 'hard'
+    return tone === 'tears' || (tone === 'listen' && low && !act) || sadTalk.test(text) ? 'worry' : ''
+  }
   // 걸을 길이 없는 곳을 걷는다고 하면 그리로 가는 길을 보여 준다. 집이면 현관이다.
   const routes = {
     academy: 'street',
@@ -4065,12 +4096,16 @@ const {
     const who = scene.who || (schoolish.has(named.key) ? 'child' : 'me')
     // 나이가 든 부모는 집에서 집 옷으로 돌아다닌다. 그 그림은 둘 다 나이 든 모습이라 고3부터 쓴다.
     o.homey = o.lateMom && homey.has(spot.key)
+    const tone =
+        scene.tone || (scene.upset ? 'upset' : toneFor(oldWho[who] || who, scene.face || how.face, how.act)),
+      worry = worryOf({ ...scene, who, tone, act: how.act, key: spot.key })
     tableau = {
       ...how,
       key: spot.key,
       who,
-      tone:
-        scene.tone || (scene.upset ? 'upset' : toneFor(oldWho[who] || who, scene.face || how.face, how.act)),
+      // 혼자 전화하는 부모는 걱정하는 얼굴로도 휴대폰을 귀에 댄다.
+      tone: worry && how.act === 'phone' ? 'call' : tone,
+      worry,
       speaker: scene.speaker || '',
       caller: callerOf(s, scene.caller),
       hold: holding(how, spot.key, scene.text || ''),

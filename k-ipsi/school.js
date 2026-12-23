@@ -86,6 +86,8 @@ function welcomeHigh(s) {
 // 1월에 한 번 부른다. 원서를 내서 붙은 집은 그 학교에 들어가고, 나머지는 적어 낸 학교(pairs)를 놓고 추첨한다.
 // 이미 이야기에서 입학한 집에는 안내문만 온다. 이때 pairs 는 보지 않는다.
 function assignSchool(s, pairs) {
+  // 중학교 때 빠진 날은 고등학교 출석에 안 들어간다. 특성화고 원서(중3 11월)는 이미 보고 난 뒤다.
+  s.flags.schoolMiss = 0
   if (highTaken(s)) {
     if (!s.school) enterHigh(s, highWon(s) || 'jasa')
     welcomeHigh(s)
@@ -458,7 +460,8 @@ function sitTrial(s) {
     last = s.trials.at(-1),
     of = (t) => mean(t.scores.slice(0, 5).map((q) => q.grade))
   const x = { grade: of(r), gain: last ? of(last) - of(r) : 0 }
-  const says = trialLines.find((v) => v.turn === s.turn && (!v.if || v.if(x)))
+  // 기숙사에 있는 아이의 성적은 전화로 듣는다. 집에서 얼굴을 보는 줄은 안 고른다.
+  const says = trialLines.find((v) => v.turn === s.turn && (!v.if || v.if(x)) && !(dormWeek(s) && /고기를 구|방에 들어|가방에|저녁|식탁|표정|얼굴/.test(v.t)))
   s.trials.push(r)
   return {
     turn: s.turn,
@@ -1182,9 +1185,11 @@ function offerCosts(s, c) {
     aid = c.free ? fee : Math.min(fee, grant + merit)
   // 서울은 열 명에 두세 명, 지방은 절반 넘게 기숙사에 들어간다.
   const dorm = !local && roll(s, '기숙사' + c.id, year(s)) < (regions[c.area] === '수도권' ? 0.3 : 0.6)
-  const either = { dorm: fee + 156 - aid, room: fee + 71 * 6 - aid }
+  // 영재학교와 과학고를 나와 바로 의대나 약대로 가면 돌려주는 교육비도 등록할 때 같이 나간다.
+  const owes = highOwes(s, c)
+  const either = { dorm: fee + 156 - aid + owes, room: fee + 71 * 6 - aid + owes }
   const travel = near ? 36 : local ? 60 : dorm ? 156 : 71 * 6,
-    total = fee + travel - aid,
+    total = fee + travel - aid + owes,
     deposit = local || dorm ? 0 : 1000
   return {
     local,
@@ -1196,6 +1201,7 @@ function offerCosts(s, c) {
     monthly: local ? travel / 4 : dorm ? 39 : 71,
     deposit,
     either: local ? null : either,
+    owes,
     total,
     need: total + deposit,
   }
@@ -1727,12 +1733,18 @@ const { sitExam, middleReport, elementaryNote } = (() => {
       t: '“이제 방학 때까지 수업 시간에 영화만 본대.” 방학은 3주 뒤다. 그래도 학교는 여덟 시 반까지 가야 한다.',
     },
   ]
+  // 평일에 아이가 집에 있어야 할 수 있는 시험 얘기
+  const atHomeExam = /저녁|현관|식탁|새벽|가방|양치|방 청소|집에|집에서|학원|열네 시간|발뒤꿈치|미역국|나한테 맡겼|밥부터|병원|시간표|최 실장|바로 물어봤|꺼내|표정|얼굴|들어오자|안 꺼내/
   // 중학교는 과목마다 A~E, 고등학교는 '3등급쯤'. 지난 시험과 견준 차이도 같이 준다.
   function sitExam(s, name) {
     const log = (s.marksLog ??= []),
       done = log.find((r) => r.turn === s.turn && r.name === name)
     if (done) return done
     const high = year(s) >= 7,
+      // 영재학교는 등급을 안 매긴다. 종이에는 A~E 로 적고, 등급을 말하는 줄도 안 고른다.
+      gifted = high && s.school === highNames.gift,
+      // 기숙사에 있는 아이의 시험은 전화로 듣는다. 집에서 시험지를 펴는 줄도 안 고른다.
+      hidden = [gifted && /등급/, dormTerm(s) && atHomeExam].filter(Boolean),
       last = log.at(-1)
     const rows = five.map((sub, k) => {
       const [raw, avg, band] = (high ? highScore : middleScore)(s, k, name)
@@ -1742,7 +1754,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
       return {
         sub,
         score,
-        grade: high ? band + '등급쯤' : letter(score),
+        grade: high && !gifted ? band + '등급쯤' : letter(score),
         diff: before ? score - before.score : null,
         avg,
         band: band ?? null,
@@ -1774,7 +1786,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
       down,
       each: last && up.diff > 0 ? Math.round((sum(spent) * (s.turn - last.turn)) / up.diff) : 0,
     }
-    const said = sayOnce(s, 'examSaid', name, examLines, x)
+    const said = sayOnce(s, 'examSaid', name, hidden.length ? examLines.map((r) => (hidden.some((re) => re.test(r.t)) ? { ...r, if: () => false } : r)) : examLines, x)
     const line = tell(s, said.t, {
       최고: top.sub,
       최고점: top.score,

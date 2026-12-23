@@ -433,6 +433,8 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNot
       ['원서', rulesOfHigh(s, kind)],
     ]
   }
+  // 원서 이야기가 화면에 떠 있는 동안에는 못 뗀다. 떼면 지금 답하던 이야기가 갈 데가 없어진다.
+  const asking = (s) => s.queue?.[0]?.week <= s.week && !!s.queue[0].id?.startsWith('p-')
   // 아이가 정한 목표를 떼면 아이가 서운해하고, 내가 정한 목표를 떼면 아이가 홀가분해한다.
   const offFx = (s) => (aimBy(s) === 'parent' ? '신뢰+2 스트레스-3' : '의욕-5 신뢰-2 스트레스-2')
   function aimPage(s) {
@@ -452,7 +454,7 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNot
       `<h3>${a.won ? '3월부터 달라지는 것' : '이 학교에 가면'}</h3><dl>${facts(s, a.kind)
         .map(([name, text]) => `<dt>${name}</dt><dd>${text}</dd>`)
         .join('')}</dl>` +
-      (a.won || a.waiting
+      (a.won || a.waiting || asking(s)
         ? ''
         : `<button type="button" class="fr-off" data-fr="off"><span>${tell(s, aimBy(s) === 'parent' ? '“없던 걸로 하자” 하고 뗀다' : '{아이}한테 말하고 냉장고에서 뗀다')}</span>${chips(s, offFx(s))}</button>`) +
       '</div>'
@@ -480,6 +482,7 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNot
         if (!box || !school) return
         const moved = applyEffects(s, offFx(s))
         setAim(s, null)
+        mendQueue(s)
         note(s, '냉장고에서 뗀 고등학교', tell(s, `냉장고에 붙여 둔 ${school} 이름을 뗐다. 어디에 갈지는 다시 생각해 보기로 했다.`), 'fridge')
         if (typeof sfx === 'function') sfx('page')
         save()

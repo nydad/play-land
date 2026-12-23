@@ -1113,7 +1113,7 @@ export function createView(canvas, options = {}) {
         if (e.type !== 'pay' && e.level !== 5) fx.build(p.x, p.z, e.level ?? 1, terrain.height(p.x, p.z));
         if (e.type === 'upgrade') {
           const y = terrain.height(p.x,p.z) + 2.9;
-          numbers.add(e.towerId,e.level,p.x,y,p.z,'upgrade');
+          if (!rulesOf(s).hoard) numbers.add(e.towerId,e.level,p.x,y,p.z,'upgrade');
         }
         break;
       }

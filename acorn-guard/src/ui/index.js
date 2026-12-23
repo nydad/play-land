@@ -461,7 +461,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(live) mvp.reset(live,reason,getSim().checkpoints);
     lastMoney=moneyShown=NaN;previewKey='';lastReady=null;lastAim=null;lastPct=-1;rallyMax=supply=0;
     honey._agSkill=rally._agKey='';
-    learnedStage=live?.wave.latestIndex<0 ? live.chapter : 0; learnedUntil=0;
+    learnedStage=live?.wave.latestIndex<0 && !hoardOf(live) ? live.chapter : 0; learnedUntil=0;
     honeyMax=Math.max(honeyCooldown,live?.hero?.honeyCd || 0);lastHoneyCd=live?.hero?.honeyCd ?? 0;
     flag(edge,'low',false);edge.getAnimations?.().forEach(a=>a.cancel());danger.getAnimations?.().forEach(a=>a.cancel());
     // Pause belongs to the integration loop: if it paused us (blur/hidden) before this reset drained, keep the panel up.
@@ -615,7 +615,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'sell':mvp.sale(e.plotId);break;
       case 'checkpoint':if(live.mode==='story') mvp.checkpoint(getSim().checkpoints);break;
       case 'chapterStart':
-        learnedStage=e.chapter; learnedUntil=0; setOverview(false);
+        learnedStage=hoardOf(live) ? 0 : e.chapter; learnedUntil=0; setOverview(false);
         clearNotices(true);nextAbilityToast=0;screens.chapterStart(live);break;
       case 'chapterClear':mvp.finishChapter(e.chapter,e.stats.mvp);clearNotices(true);screens.chapterClear(e);break;
       case 'victory':mvp.finishChapter(live.chapter,live.stats.chapterStats.mvp);clearNotices(true);break;
@@ -858,7 +858,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'explode':if(e.power>=.6) haptic(18);break;
       case 'reject':
         // A pad exit or frozen phase already releases a hold in the simulation.
-        if(e.reason==='skillLocked') toast('스테이지 '+K.SKILL_CHAPTER[e.cmd]+'에서 배우는 기술이에요');
+        if(e.reason==='skillLocked') hoardOf(live) || toast('스테이지 '+K.SKILL_CHAPTER[e.cmd]+'에서 배우는 기술이에요');
         else if(skillRejects[e.cmd]) {
           const lines=skillRejects[e.cmd];
           toast(lines[e.reason] || lines.cooldown);

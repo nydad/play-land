@@ -1733,6 +1733,13 @@ html, body {
 #ui.ag-hoard .ag-wallet {height:46px;min-height:46px;font-size:clamp(28px,8.4vw,36px);padding:0 12px 2px 5px;border-radius:16px;}
 #ui.ag-hoard .ag-wallet .ag-icon {width:34px;height:34px;}
 #ui.ag-hoard .ag-wallet.long {font-size:23px;}
+/* The boar's health under the count: its bar alone, wide enough to read. */
+#ui.ag-hoard .ag-boss-hp {width:58px;min-width:58px;}
+#ui.ag-hoard .ag-boss-hp small {display:none;}
+/* The forecast has no hint to open in the trial: a plain strip that keeps its animals up beside an open sheet or a notice. */
+#ui.ag-hoard .ag-context {pointer-events:none;}
+#ui.ag-hoard .ag-preview > b::after {display:none;}
+#ui.ag-hoard .ag-band .ag-context[aria-expanded] .ag-forecast-art {display:flex;}
 #ui.ag-hoard .ag-wallet.low {background:#d8432e;color:#fff6df;}
 /* A tower's sheet: its name, what it is good against, what the next level brings, and the price. */
 .ag-hoard .ag-tower-summary :is(.ag-upgrade small,.ag-upgrade .ag-meter,.ag-tower-stats > :not(.ag-roles)) {display:none!important;}

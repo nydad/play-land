@@ -39,7 +39,7 @@ function targetScore(c,source,e,mode,air,min,secondary) {
   if (min || mode==='close') {
     const d2=dist2(source,e);
     if (min && d2<Math.max(0,min-e.size)**2) return null;
-    if (mode==='close') return d2;
+    if (mode==='close') return after(e)+d2;
   }
   if (mode==='strong') return after(e)-e.maxHp;
   return after(e)+(mode==='last' ? -left(c,e) : left(c,e));

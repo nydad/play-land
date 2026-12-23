@@ -90,13 +90,16 @@ test('hoard: nothing unearned is paid: no level, card, fever, lucky star, crate 
 });
 
 test('hoard: the end card counts sacks won back and lost, and names who came last', () => {
-  const tally = makeTally(), s = { phase: 'chapterClear', money: 300, wave: { latestIndex: 6, total: 7 } };
+  const tally = makeTally(), s = { phase: 'chapterClear', money: 300, wave: { latestIndex: 6, total: 7 }, coins: [], enemies: [] };
   tally.see({ type: 'kill', enemy: 'boar', boss: true, sack: 163 }); tally.see({ type: 'thiefHome', enemy: 'mouse', value: 20 });
   const won = tally.end(s);
   assert.equal(won.title, '300개 지켰다'); assert.deepEqual(won.lines, ['멧돼지한테서 163개를 되찾았다', '되찾은 도토리 163 · 놓친 도토리 20']);
   tally.reset(); tally.see({ type: 'barnEmpty', enemy: 'weasel' });
   assert.deepEqual(tally.end({ ...s, phase: 'lost', money: 0 }).lines, ['빈 곳간에 족제비가 들어왔다', '되찾은 도토리 0 · 놓친 도토리 0']);
-  tally.reset(); assert.ok(tally.end({ ...s, money: 350 }).lines.includes('지난번보다 50개 더'));
+  tally.reset(); tally.see({ type: 'kill', enemy: 'mouse', sack: 20 }); tally.see({ type: 'kill', enemy: 'mouse', sack: 20 });
+  const left = { coins: [{ loot: true, value: 20 }, { loot: false, value: 9 }], enemies: [{ home: true, hp: 5, pouch: 30 }, { home: false, hp: 5, pouch: 0 }] };
+  assert.equal(tally.end({ ...s, ...left, phase: 'lost', money: 0 }).lines.at(-1), '되찾은 도토리 20 · 놓친 도토리 50', 'a sack on the road or still in arms is not won back');
+  tally.reset(); assert.ok(tally.end({ ...s, money: 350 }).lines.includes('지금까지 최고보다 50개 더'));
 });
 
 test('hoard: whatever a tower is told to aim at, an animal coming in is shot before a thief going out', () => {

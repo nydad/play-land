@@ -182,6 +182,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
         늘림: way === 'study' ? wayWords.study : ['지금은 더 해도 될 것 같아서'],
         줄임: ['돈', '아끼기'].includes(mark) ? markWords.아끼기 : hot('현금') && !hot('피로') ? ['학원비가 부담돼서'] : hot('피로') || hot('스트레스') ? ['{아이}이/가 많이 지쳐서', '저녁이 너무 빡빡해서'] : ['저녁에 좀 쉬게 해 주려고'],
         약속: ['미리 정해 두면 편해서'],
+        이어지는일: ['더 커지기 전에 막으려고', '그냥 두면 더 커질 것 같아서', '이 일부터 풀어야 해서'],
       }[cat]
     // 급한 일이 아니면 절반은 무엇을 하는지에 맞는 말로 한다. 수치만 보고 대면 일과 겉돌 때가 있다.
     if (name && t[cat] != null && ownWords && roll(s, 'mind/plain/' + key) < (hot(cat) ? 0.2 : 0.5)) return say(s, key, ownWords)
@@ -223,7 +224,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     if (cost && s.현금 < 0) add('현금', -4 - Math.min(10, cost * 0.12))
     add('방식', manner[way][p.mark] || 0)
     // 이어지는 큰일을 잦아들게 하는 쪽. 아주 급할 때일수록 크게 본다.
-    if (p.heat && s.affair) add('이어지는일', -p.heat * (0.18 + s.affair.heat / 260))
+    if (p.heat) add('이어지는일', -p.heat * (0.12 + (s.affair?.heat ?? 40) / 420))
     if (p.like) add(p.like > 0 ? '좋아함' : '싫어함', p.like * w.좋아함)
     if (p.rule) add('약속', w.약속 * 0.4)
     // 저녁이 늘고 주는 것은 글로 적혀 있다.
@@ -320,7 +321,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     현금: ['통장에 돈이 얼마 없어서', '학원비가 부담돼서'],
     빚: ['통장이 마이너스라서', '더 빌릴 수는 없어서'],
     바람: ['{아이}이/가 바라던 거라서', '{아이}이/가 먼저 말한 거라서'],
-    철: ['요즘 힘든 일이 있어서', '지금 {아이}한테 필요해서'],
+    철: ['요즘 힘든 일이 있어서', '지금은 이게 급해서'],
     한정: ['이번에만 할 수 있어서', '지금 아니면 못 하는 거라서'],
     반긴한정: ['{아이}이/가 해 보고 싶어 해서', '지금 아니면 못 하는 거라서'],
     고3: ['이제 고3이라서', '수능이 얼마 안 남아서'],

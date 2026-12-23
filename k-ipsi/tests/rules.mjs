@@ -953,6 +953,10 @@ test('우리 집 약속: 고르면 냉장고에 붙고, 다달이 값을 하다�
     s.turn++
   }
   same([s.rules.length, s.ruleEnd.id], [0, first.id])
+  // 큰일을 겪은 다음 몇 주에는 이런 줄이 물러난다. 그 주들이 지난 뒤에 나온다.
+  s.hush = 2
+  assert.equal(e.ruleLine(s), null)
+  s.hush = 0
   assert.equal(e.ruleLine(s).text, e.tell(s, first.fade))
   assert.equal(s.ruleEnd, null)
 })
@@ -1180,7 +1184,8 @@ test('자동: 지치거나 통장이 비거나 부부 사이가 나쁘면 어느
   const calm = { 피로: 25, 스트레스: 20, 신뢰: 72, 부부: 70, 체력: 70, 현금: 2500 }
   const home = e.fastForward(e.startFamily({}, 21), 66)
   const cases = [
-    [{ 피로: 84, 스트레스: 78, 체력: 34 }, (d) => ['easy', 'like', 'balance'].includes(d.dir) && d.dir !== 'study', '지친 아이'],
+    // 어느 방향이든, 고른 대로 석 달을 살면 아이의 피로가 눈에 띄게 풀려야 한다.
+    [{ 피로: 84, 스트레스: 78, 체력: 34 }, (d, s) => d.dir !== 'study' && e.seasonDirs(s).find((r) => r.key === (d.once ? 'once' : d.dir)).after.피로 <= 60, '지친 아이'],
     [{ 현금: -420 }, (d) => d.dir === 'save' || d.role === 'work', '빈 통장'],
     [{ 부부: 26 }, (d) => d.role === 'us', '서먹한 부부'],
   ]
@@ -1188,7 +1193,7 @@ test('자동: 지치거나 통장이 비거나 부부 사이가 나쁘면 어느
     for (const [bad, ok, name] of cases) {
       const s = Object.assign(copy(home), calm, bad)
       const d = e.autoSeason(s, way)
-      assert(ok(d), `${name}: ${way} ${JSON.stringify(d)}`)
+      assert(ok(d, s), `${name}: ${way} ${JSON.stringify(d)}`)
       goodWhy(d.why, name)
     }
 })

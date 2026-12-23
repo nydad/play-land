@@ -1661,7 +1661,7 @@ const crises = (() => {
       s.부부 <= 24 &&
       !on(s, 'separate') &&
       together(s) &&
-      strikes(s, 'h-separate', 0.008),
+      (coldWeeks(s) >= 34 || strikes(s, 'h-separate', 0.008)),
     gap: 48,
     level: 3,
     big: true,

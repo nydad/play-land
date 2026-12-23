@@ -1,5 +1,5 @@
 'use strict'
-// 이어지는 일 둘. ‘새벽 폰’(중1 가을~중2 여름)과 ‘우리 애도 그 방에’(고1, 우리 아이가 놀린 쪽인 일). 규격은 affairs.js 맨 위에 있다.
+// 이어지는 일 둘. ‘새벽까지 하는 폰’(중1 가을~중2 여름)과 ‘놀린 일로 받는 조사’(고1, 우리 아이가 단톡방에서 놀린 쪽인 일). 규격은 affairs.js 맨 위에 있다.
 
 // 학교에 나가는 주인가. 학교에서 벌어지는 줄은 방학에 나오지 않는다.
 const classWeek = (s) => !isVacation(s) && !schoolOut(s)
@@ -8,18 +8,18 @@ const phoneKept = (s) => on(s, 'nightTook')
 const phoneFree = (s) => !phoneKept(s)
 
 affairs.night = {
-  name: '새벽 폰',
+  name: '새벽까지 하는 폰',
   who: 'child',
   open: 'w-night-raid',
   // 다음 이야기가 학교 전화라서 방학이 가까운 달에는 시작하지 않는다.
   when: (s) => s.turn >= 54 && s.turn <= 65 && [3, 4, 5, 9, 10, 11].includes(month(s)) && on(s, 'phone'),
   odds: (s) => (s.신뢰 < 50 || s.스트레스 > 52 ? 1 : 0.55),
-  heat: 56,
-  creep: 1.7,
+  heat: 64,
+  creep: 2.6,
   push: { 피로: 34, 스트레스: 18, 집중: -30, 신뢰: -26, 열정: -14 },
-  help: { role: ['near'], dir: ['like'] },
+  help: { role: ['near'], dir: ['easy'] },
   aid: '‘아이 옆에 있어 준다’나 ‘좋아하는 걸 밀어준다’를 고르면 잦아들어요.',
-  why: '{아이}이/가 새벽 세 시까지 폰을 한다. 이대로 두면 매주 더 피곤해지고 수업을 놓친다. 폰만 뺏으면 잠깐 멎었다가 숨어서 더 하고, 왜 못 자는지 옆에서 들어 줘야 잦아든다.',
+  why: '{아이}이/가 새벽 세 시까지 폰을 한다. 이대로 두면 매주 더 피곤해지고, 수업을 놓치고, 나하고도 멀어진다. 옆에서 왜 못 자는지 들어 주거나 낮에 좋아하는 걸 하게 해 주면 잦아든다.',
   say: {
     hot: ['“안 졸았어. 눈 감은 거야.”', '“깨우지 마. 제발.”', '눈 밑이 거뭇하다'],
     mid: ['“오늘은 두 시 전에 잘게.”', '“폰 안 봤어. 시계 봤어.”', '하품을 연달아 한다'],
@@ -28,8 +28,8 @@ affairs.night = {
   lines: [
     { when: 'hot', t: '아침을 먹던 {아이}이/가 국그릇에 앞머리를 담근 채 졸았다. 깨우니 “안 잤어” 하면서 숟가락을 거꾸로 쥐었다.', place: 'kitchen', who: 'child', face: 'sleepy', run: 'doze', emote: 'zzz' },
     { when: 'hot', t: '3교시에 {아이}이/가 자기 코 고는 소리에 놀라 깼다. 선생님은 책을 덮고 {아이}이/가 고개를 들 때까지 기다리셨다.', place: 'classroom', who: 'teacher', face: 'sleepy', run: 'doze', emote: 'zzz', if: classWeek },
-    { when: 'hot', t: '새벽 네 시, {아이} 방문 밑으로 불빛이 샌다. 문을 두드리자 바로 캄캄해졌다. “자.” 자는 목소리가 아니었다.', place: 'shutDoor', who: 'meOnly', face: 'quiet', run: 'rest', emote: '...', light: 'night' },
-    { when: 'hot', t: '아침 회의 중에 학교 문자를 받았다. ‘{이름} 학생이 아직 등교하지 않았습니다.’ 전화를 거니 {아이}은/는 이불 속에서 받았다.', place: 'office', who: 'meOnly', face: 'startled', run: 'phone', emote: '!', if: classWeek },
+    { when: 'hot', t: '새벽 네 시, {아이} 방문 밑으로 불빛이 샌다. 문을 두드리자 바로 캄캄해졌다. “자.” 자는 목소리가 아니었다.', place: 'shutDoor', who: 'meOnly', face: 'quiet', run: 'rest', emote: '...', light: 'night', if: phoneFree },
+    { when: 'hot', t: '아침 회의 중에 학교 문자를 받았다. ‘{이름} 학생이 아직 등교하지 않았습니다.’ 전화를 거니 {아이}은/는 이불 속에서 받았다.', place: 'office', who: 'meOnly', face: 'startled', run: 'phone', emote: '!', if: (s) => classWeek(s) && !on(s, 'nightRide') },
     { when: 'hot', t: '할머니가 {아이} 눈 밑을 만지며 왜 이러냐고 물으셨다. {아이}이/가 “공부해서요” 했다. 나는 옆에서 사과만 깎았다.', place: 'grandma', who: 'grandmaMe', face: 'uneasy', run: 'talk' },
     { when: 'hot', t: '새벽 두 시에 {아이} 방 앞에 가 봤다. 문고리에 작은 방울이 달려 있었다. 내가 오는 걸 들으려고 {아이}이/가 달아 놓은 거다.', place: 'shutDoor', who: 'meOnly', face: 'startled', run: 'rest', emote: '!', light: 'night' },
     { when: 'hot', t: '{아이}한테 우유를 사 오라고 했는데 휴지를 들고 왔다. 다시 보냈더니 이번에는 우유를 계산대에 두고 왔다.', place: 'door', who: 'me', face: 'sleepy', run: 'walk', emote: '...' },
@@ -41,14 +41,14 @@ affairs.night = {
     { when: 'hot', t: '쪽지 시험지에 {아이}이/가 이름 대신 게임에서 쓰는 이름을 적어 냈다. 선생님이 빨간 볼펜으로 동그라미를 쳐서 돌려주셨다.', place: 'paper', who: 'child', face: 'sleepy', run: 'write', if: classWeek },
     { when: 'hot', t: '내가 맡아 둔 {아이} 폰이 서랍 속에서 밤새 울렸다. 아침에 {아이}은/는 서랍만 보면서 밥을 먹었다.', place: 'kitchen', who: 'child', face: 'sulky', run: 'rest', emote: '...', if: phoneKept },
     { when: 'hot', t: '폰이 없는 {아이}이/가 새벽에 텔레비전을 소리 없이 켜 놓고 앉아 있었다. 내가 나오자 말없이 끄고 들어갔다.', place: 'living', who: 'child', face: 'quiet', run: 'rest', light: 'night', if: phoneKept },
-    { when: 'mid', t: '오늘은 새벽 한 시에 {아이} 방 불이 꺼졌다. 어제보다 두 시간 이르다. 나는 그걸 보고 나서야 누웠다.', place: 'shutDoor', who: 'meOnly', face: 'quiet', run: 'rest', light: 'night' },
+    { when: 'mid', t: '오늘은 새벽 한 시에 {아이} 방 불이 꺼졌다. 어제보다 두 시간 이르다. 나는 그걸 보고 나서야 누웠다.', place: 'shutDoor', who: 'meOnly', face: 'quiet', run: 'rest', light: 'night', if: phoneFree },
     { when: 'mid', t: '새벽 한 시 반, 물을 마시러 나온 {아이}과/와 부엌에서 마주쳤다. 둘 다 왜 안 자냐고 묻지 않았다. 컵만 하나씩 들고 헤어졌다.', place: 'kitchenNight', who: 'me', face: 'quiet', run: 'rest', emote: '...', light: 'night' },
-    { when: 'mid', t: '아침에 {아이}을/를 네 번 불렀다. 네 번째에 “어” 소리가 났다. 지난주에는 일곱 번을 불러야 했다.', place: 'roomDay', who: 'me', face: 'sleepy', run: 'sleep' },
+    { when: 'mid', t: '아침에 {아이}을/를 네 번 불렀다. 네 번째에 “어” 소리가 났다. 지난주에는 일곱 번을 불러야 했다.', place: 'roomDay', who: 'me', face: 'sleepy', run: 'sleep', if: phoneFree },
     { when: 'mid', t: '저녁을 먹는 동안 {아이} 단톡방이 스물세 번 울렸다. {아이}은/는 안 보는 척했지만 울릴 때마다 젓가락이 멈췄다.', place: 'dinner', who: 'child', face: 'uneasy', run: 'rest', emote: '...', if: phoneFree },
     { when: 'mid', t: '토요일 오후 두 시인데 {아이}이/가 아직 잔다. 커튼을 걷으려다 그냥 뒀다. 이불 밖으로 나온 발이 내 발만 하다.', place: 'roomDay', who: 'child', face: 'sleepy', run: 'sleep', emote: 'zzz' },
-    { when: 'mid', t: '{아이} 책상 앞에 종이가 붙었다. ‘새벽 1시 전에 자기.’ 처음에는 밤 11시라고 썼다가 줄을 긋고 고친 자국이 있다.', place: 'desk', who: 'child', face: 'quiet', run: 'write' },
-    { when: 'mid', t: '{친구}이/가 놀러 와서 {아이}한테 물었다. “너 어제 게임 몇 시까지 했어?” 문밖에서 과일을 들고 있던 나도 대답을 기다렸다.', place: 'room', who: 'friend', face: 'uneasy', run: 'talk' },
-    { when: 'mid', t: '게임에서 무슨 역할이냐고 {아이}한테 물었다. “남들 안 죽게 뒤에서 보고 있는 거.” {나}이/가 집에서 하는 일이랑 비슷하다고 했다.', place: 'wayHome', who: 'me', face: 'home', run: 'walk' },
+    { when: 'mid', t: '{아이} 책상 앞에 종이가 붙었다. ‘새벽 1시 전에 자기.’ 처음에는 밤 11시라고 썼다가 줄을 긋고 고친 자국이 있다.', place: 'desk', who: 'child', face: 'quiet', run: 'write', if: phoneFree },
+    { when: 'mid', t: '{친구}이/가 놀러 와서 {아이}한테 물었다. “너 어제 게임 몇 시까지 했어?” 문밖에서 과일을 들고 있던 나도 대답을 기다렸다.', place: 'room', who: 'friend', face: 'uneasy', run: 'talk', if: phoneFree },
+    { when: 'mid', t: '게임에서 무슨 역할이냐고 {아이}한테 물었다. “남들 안 죽게 뒤에서 살리는 거.” {나}이/가 집에서 하는 일이랑 비슷하다고 했다.', place: 'wayHome', who: 'me', face: 'home', run: 'walk' },
     { when: 'mid', t: '담임 선생님이 {아이} 자리를 맨 앞으로 옮기셨다. “졸면 제가 제일 먼저 보이게요.” {아이}은/는 오늘 두 번만 졸았다.', place: 'classroom', who: 'teacher', face: 'sleepy', run: 'write', if: classWeek },
     { when: 'mid', t: '{아이}이/가 밤에 방문을 한 뼘 열어 놓고 누웠다. 왜 열었냐고 물었다. “닫으면 또 할 것 같아서.”', place: 'room', who: 'me', face: 'quiet', run: 'rest', light: 'night', if: phoneFree },
     { when: 'mid', t: '잠이 안 온다는 {아이}한테 여섯 살 때 읽어 주던 공룡 책을 읽어 줬다. “유치해.” 세 쪽을 넘기니 숨소리가 길어졌다.', place: 'room', who: 'me', face: 'sleepy', run: 'sleep', light: 'night' },
@@ -59,7 +59,7 @@ affairs.night = {
     { when: 'ease', t: '알람이 울리고 2분 뒤에 {아이}이/가 제 발로 나왔다. 머리는 한쪽이 다 눌렸는데 눈은 떠 있었다.', place: 'kitchen', who: 'child', face: 'home', run: 'walk' },
     { when: 'ease', t: '{아이} 폰이 밤새 식탁에서 충전됐다. 새벽에 두 번 울렸다. 나는 두 번 다 깼고 {아이} 방문은 안 열렸다.', place: 'kitchenNight', who: 'meOnly', face: 'home', run: 'rest', light: 'night', if: phoneFree },
     { when: 'ease', t: '{아이} 사회 공책에 필기가 끝까지 있다. 지난달 쪽은 두 줄 쓰고 나서부터 글씨가 지렁이처럼 기어갔다.', place: 'paper', who: 'child', face: 'focus', run: 'write' },
-    { when: 'ease', t: '한밤중에 또 깬 {아이}이/가 거실 창 앞에 앉아 있었다. 신호등이 몇 번 바뀌는지 세다가 자기 방으로 들어갔다.', place: 'living', who: 'child', face: 'quiet', run: 'rest', light: 'night' },
+    { when: 'ease', t: '한밤중에 또 깬 {아이}이/가 거실에 나와 앉아 있었다. 폰은 식탁에 그대로 있었다. 물을 한 컵 마시고 자기 방으로 들어갔다.', place: 'living', who: 'child', face: 'quiet', run: 'rest', light: 'night' },
     { when: 'ease', t: '저녁을 먹고 {아이}이/가 동네를 한 바퀴 걷자고 했다. 걸으면 졸리다고 한다. 세탁소 앞에서 벌써 하품을 했다.', place: 'wayHome', who: 'me', face: 'sleepy', run: 'walk', light: 'night' },
     { when: 'ease', t: '{아이}이/가 게임 사람들한테 ‘평일은 쉴게요’라고 써 놨다. 밑에 ‘주말에 봐요’가 여섯 개 달려 있었다.', place: 'screen', who: 'child', face: 'home', run: 'phone', if: phoneFree },
     { when: 'ease', t: '일요일 아침 아홉 시에 {아이}이/가 먼저 일어나 식빵을 굽고 있었다. 탄 쪽은 자기 접시에 놓았다.', place: 'kitchen', who: 'child', face: 'home', run: 'rest' },
@@ -80,8 +80,8 @@ affairs.night = {
   min: 14,
   max: 25,
   letter: {
-    good: '중학교 때 새벽마다 {나}이/가 내 방문 열어 보던 거, 나 다 알고 있었어. 요즘은 열두 시면 자.',
-    bad: '중학교 때는 새벽이 제일 편했어. 그때 {나}이/가 폰 말고 내 얘기를 물어봤으면 말했을지도 몰라.',
+    good: '중학교 때 새벽마다 {나}이/가 내 방 앞에 왔다 가는 소리, 이불 속에서 다 들렸어. 요즘은 열두 시면 자.',
+    bad: '중학교 때는 새벽이 제일 편했어. 낮에 학교에서 무슨 일이 있었는지는 {나}한테 아직 다 말 못 했어. 언제 한번 할게.',
   },
 }
 
@@ -98,7 +98,7 @@ affairStories.push(
     alarm: 'knock',
     light: 'night',
     title: '새벽 세 시, “제가 살릴게요”',
-    text: '새벽 세 시, 화장실에 가다가 {아이} 목소리를 들었다. “뒤로 빠져요. 제가 살릴게요.” 문을 여니 이불이 텐트처럼 서 있고 그 안이 환하다. 폰 게임이다. {아이}이/가 얼굴만 내밀었다. “잠이 안 와서 그래.” 만져 보니 베개가 차갑다.',
+    text: '새벽 세 시, 화장실에 가다가 {아이} 목소리를 들었다. “뒤로 빠져요. 제가 살릴게요.” 문을 여니 {아이}이/가 이불을 텐트처럼 뒤집어쓰고 폰 게임을 하고 있다. 얼굴만 내밀고 말했다. “잠이 안 와서 그래.” 베개에는 누웠던 자국도 없다.',
     pick: [
       {
         say: '폰을 가져다 내 베개 밑에 넣는다',
@@ -139,7 +139,7 @@ affairStories.push(
     tone: 'listen',
     alarm: 'phone',
     title: '4교시까지 엎드려 잔 아이',
-    text: '담임 선생님이 전화하셨다. “{아이}이/가 이번 주에 세 번 지각했어요. 오늘은 4교시까지 엎드려 잤고요. 새벽까지 폰을 하나요?” 저녁에 {아이}한테 물었다. “밤에 애들 톡하는 거 놓치면 다음 날 나만 못 알아들어.”',
+    text: '담임 선생님이 전화하셨다. “{아이}이/가 이번 주에 세 번 지각했어요. 오늘은 4교시까지 엎드려 잤고요. 밤에 몇 시에 자나요?” 저녁에 {아이}한테 왜 새벽까지 폰을 보냐고 물었다. “밤에 애들 톡하는 거 놓치면 다음 날 나만 못 알아들어.”',
     pick: [
       {
         say: '“열한 시에 ‘나 잔다’ 하고 폰 꺼”',
@@ -155,6 +155,7 @@ affairStories.push(
         say: '아침마다 학교까지 차로 태워다 준다',
         mark: '나서기',
         heat: 6,
+        flag: 'nightRide',
         fx: '꾸준+4 신뢰+2 체력-8',
         then: '지각은 없어졌다. 대신 {아이}은/는 차에 타자마자 입을 벌리고 잤다. 교문 앞에서 세 번을 불러야 내렸다. 금요일에 담임 선생님이 문자를 보내셨다. ‘요즘은 1교시부터 자요.’ 밤에 {아이} 이불 속은 그대로 환했다.',
         place: 'carFront',
@@ -233,7 +234,8 @@ affairStories.push(
         mark: '규칙',
         heat: -12,
         fx: '피로-6 신뢰-9 친구-5 스트레스+5',
-        flag: 'nightTook@3',
+        // 이번 달과 다음 달. 두 주 뒤에 다른 폰이 나오고, 게임에서 글이 온 날 돌려준다.
+        flag: 'nightTook@2',
         then: '그날부터 {아이} 방은 열한 시면 불이 꺼졌다. 아침에 한 번만 불러도 일어났다. 밥상에서는 묻는 말에만 대답했다. 목요일에 {친구}이/가 초인종을 눌렀다. “{아이}이/가 톡을 안 봐서요. 어디 아파요?”',
         place: 'door',
         who: 'friend',
@@ -316,12 +318,17 @@ affairStories.push(
     tone: 'awkward',
     alarm: 'chat',
     title: '게임에서 온 “오늘은 괜찮아요?”',
-    text: '식탁에 둔 {아이} 폰에 글이 떴다. 새벽마다 같이 게임하는 사람이다. ‘지난번 시험 망쳤다고 했잖아요. 오늘은 좀 괜찮아요?’ {아이}이/가 시험을 망쳤다는 말을 나는 들은 적이 없다. {아이}은/는 지금 씻고 있다.',
+    text: (s) =>
+      (phoneKept(s)
+        ? '맡아 둔 {아이} 폰을 오늘 돌려주려고 식탁에서 켰더니 글이 떴다. 새벽마다 같이 게임하던 사람이다. '
+        : '식탁에 둔 {아이} 폰에 글이 떴다. 새벽마다 같이 게임하는 사람이다. ') +
+      '‘지난번 시험 망쳤다고 했잖아요. 오늘은 좀 괜찮아요?’ {아이}이/가 시험을 망쳤다는 말을 나는 들은 적이 없다. {아이}은/는 지금 씻고 있다.',
     pick: [
       {
         say: '‘{이름} {나}입니다’ 하고 답장을 쓴다',
         mark: '나서기',
         heat: -6,
+        flag: '-nightTook',
         fx: '피로-4 신뢰-5 스트레스+4',
         then: '바로 답이 왔다. ‘중학생이었어요? 저도 고1 딸이 있는데.’ 택시를 모는 분이었다. 이제 새벽에는 {아이}을/를 안 부르겠다고 했다. 씻고 나온 {아이}이/가 그걸 다 읽었다. “왜 {나}이/가 내 폰으로 말해.” 이틀을 나한테 말을 안 했다.',
         who: 'me',
@@ -331,8 +338,9 @@ affairStories.push(
         say: '폰은 두고 저녁에 시험 얘기를 묻는다',
         mark: '묻기',
         heat: -10,
+        flag: '-nightTook',
         fx: '신뢰+6 스트레스-4 체력-5',
-        then: '“누구한테 들었어?” 그러면서도 {아이}은/는 책상 밑에서 접힌 시험지를 꺼냈다. 뒷장이 통째로 비어 있었다. “졸려서 못 풀었어. 말하면 또 폰 얘기만 할 거잖아.” 하려던 말이 바로 그거였다. 물을 한 모금 마시고 삼켰다. {아이}은/는 그날 열두 시 반에 누웠다.',
+        then: '“누구한테 들었어?” 그러면서도 {아이}은/는 책상 서랍에서 접힌 시험지를 꺼냈다. 뒷장이 통째로 비어 있었다. “졸려서 못 풀었어. 말하면 또 폰 얘기만 할 거잖아.” 내가 하려던 말이 바로 폰 얘기였다. 안 하고 시험지를 같이 봤다. {아이}은/는 그날 열두 시 반에 누웠다.',
         place: 'desk',
         who: 'me',
         face: 'shy',
@@ -342,6 +350,7 @@ affairStories.push(
         say: '{아이}이/가 나오기 전에 게임을 지운다',
         mark: '규칙',
         heat: 13,
+        flag: '-nightTook',
         fx: '집중+4 신뢰-9 스트레스+6',
         then: '{아이}이/가 게임이 있던 자리를 엄지로 자꾸 눌렀다. “거기서만 나한테 괜찮냐고 물어봐.” 그 말만 하고 방에 들어갔다. 이튿날 보니 게임이 다시 깔려 있었다. 이번에는 폰 맨 뒤 화면, ‘공부’라고 이름 붙인 폴더 안에 숨겨 놨다.',
         place: 'room',
@@ -394,10 +403,17 @@ affairStories.push(
     tone: 'tired',
     alarm: 'calendar',
     title: '낮과 밤이 바뀐 아이',
-    text: (s) =>
-      classWeek(s)
-        ? '“오늘도 3교시 끝나고 왔어요.” 담임 선생님이 출석부를 돌려 보여 주셨다. 지각이 열아홉 번이다. {아이}은/는 새벽 다섯 시에 자고, 학교에서는 깨워도 고개를 안 든다. 폰을 뺏은 날도 있었고 내버려 둔 날도 있었다.'
-        : '방학인데 담임 선생님이 보자고 하셔서 학교에 갔다. “지각이 모두 열아홉 번이에요.” 오후 두 시인데 {아이}은/는 집에서 아직 잔다. 오늘도 새벽 다섯 시에 불을 껐다. 폰을 뺏은 날도 있었고 내버려 둔 날도 있었다.',
+    // 봄에는 반이 바뀐 지 얼마 안 돼서 횟수를 작년 기록에서 센다. 차로 태워다 준 집은 지각 대신 보건실에 간다.
+    text: (s) => {
+      const ride = on(s, 'nightRide'),
+        count = ride ? '보건실에서 자고 온 날이 열아홉 번' : '지각이 열아홉 번',
+        ask = '“집에서는 뭐라고 해요?” 선생님이 물으셨다. 나는 대답을 못 했다.'
+      if (month(s) === 3 || month(s) === 4)
+        return '새 담임 선생님이 작년 기록을 뽑아서 보여 주셨다. 2학기에만 ' + count + '이다. {아이}은/는 요즘도 새벽 다섯 시에 자고, 학교에서는 깨워도 고개를 안 든다. ' + ask
+      return classWeek(s)
+        ? (ride ? '“오늘도 1교시부터 보건실에 갔어요.”' : '“오늘도 3교시 끝나고 왔어요.”') + ' 담임 선생님이 출석부를 펴서 보여 주셨다. ' + count + '이다. {아이}은/는 새벽 다섯 시에 자고, 학교에서는 깨워도 고개를 안 든다. ' + ask
+        : '방학인데 담임 선생님이 보자고 하셔서 학교에 갔다. “' + count + '이에요.” 오후 두 시인데 {아이}은/는 집에서 아직 잔다. 오늘도 새벽 다섯 시에 불을 껐다. ' + ask
+    },
     pick: [
       {
         say: '연차를 내고 같이 수면 진료를 받으러 간다',
@@ -420,18 +436,21 @@ affairStories.push(
   },
 )
 
+// 놀림받은 아이 어머니를 만난 뒤인가. 그 전에는 얼굴을 모른다.
+const metMother = (s) => s.seen['c-bully-meet'] != null
+
 affairs.accused = {
-  name: '우리 애도 그 방에',
+  name: '놀린 일로 받는 조사',
   who: 'child',
   open: 'c-bully',
   when: (s) => s.turn >= 85 && s.turn <= 91 && classWeek(s),
   odds: 0.45,
-  heat: 56,
-  creep: 1.8,
+  heat: 58,
+  creep: 2.3,
   push: { 스트레스: 32, 친구: -34, 예민: 20, 신뢰: -16, 열정: -12 },
-  help: { role: ['near'], dir: ['easy'] },
+  help: { role: ['us'], dir: ['easy'] },
   aid: '‘아이 옆에 있어 준다’나 ‘쉬엄쉬엄 간다’를 고르면 잦아들어요.',
-  why: '{아이}이/가 놀린 쪽으로 학교 조사를 받는다. 이대로 두면 매주 변명이 늘고 친구가 멀어지고 집에서도 말이 거칠어진다. 벌을 피한다고 끝나지 않고, {아이}이/가 자기가 한 일을 똑바로 봐야 잦아든다.',
+  why: '{아이}이/가 단톡방에서 한 학생을 놀린 일로 학교 조사를 받는다. 이대로 두면 {아이}은/는 매주 친구가 줄고 스트레스가 쌓이고, 나도 짜증이 는다. 옆에 있어 주거나 쉬엄쉬엄 가면서 자기가 한 일을 똑바로 보게 해야 잦아든다.',
   say: {
     hot: ['“나만 그런 거 아니라니까.”', '“난 ㅋㅋ만 쳤다고.”', '폰을 엎어 놓는다'],
     mid: ['“걔도 그거 봤겠지?”', '“편지 다시 쓸래.”', '밥을 먹다 말고 멍하다'],
@@ -439,60 +458,61 @@ affairs.accused = {
   },
   lines: [
     { when: 'hot', t: '저녁 내내 {아이}이/가 같은 말을 했다. “그 방 만든 건 내가 아니야.” 네 번째에는 나도 대답을 안 했다.', place: 'dinner', who: 'me', face: 'sulky', run: 'talk' },
-    { when: 'hot', t: '{아이}이/가 자기 폰에서 그 단톡방을 지웠다. 학교에 낸 캡처에는 {아이}이/가 친 말이 그대로 다 있다.', place: 'screen', who: 'child', face: 'uneasy', run: 'phone', emote: '땀' },
+    { when: 'hot', t: '{아이}이/가 자기 폰에서 그 단톡방을 지웠다. 학교에 들어온 캡처에는 {아이}이/가 친 말이 그대로 다 있다.', place: 'screen', who: 'child', face: 'uneasy', run: 'phone', emote: '땀' },
     { when: 'hot', t: '학부모 단톡방에 글이 올라왔다. ‘요즘 애들 참 무섭네요.’ 누구 얘기라고는 안 썼다. 나는 세 번 읽고 답을 못 했다.', place: 'chat', who: 'meOnly', face: 'uneasy', run: 'phone', emote: '...' },
     { when: 'hot', t: '{아이}이/가 복도를 지나가면 애들이 하던 말을 멈춘다. 그래서 요즘은 쉬는 시간에도 자리에서 안 일어난다.', place: 'classroom', who: 'child', face: 'quiet', run: 'rest', if: classWeek },
-    { when: 'hot', t: '회사에서 ‘학교폭력 기록 대학’을 검색했다. 그 아이가 요즘 학교에 잘 나오는지는 아직 아무한테도 안 물어봤다.', place: 'office', who: 'meOnly', face: 'uneasy', run: 'phone' },
+    { when: 'hot', t: '회사에서 ‘학교폭력 기록 대학’을 검색했다. 놀림받은 아이가 요즘 학교에 잘 나오는지는 아직 아무한테도 안 물어봤다.', place: 'office', who: 'meOnly', face: 'uneasy', run: 'phone' },
     { when: 'hot', t: '{아이}이/가 방에서 통화를 했다. “야, 너도 웃었잖아. 왜 나만 그래.” 나를 보더니 문을 발로 밀어 닫았다.', place: 'shutDoor', who: 'child', face: 'sulky', run: 'phone', emote: '욱' },
     { when: 'hot', t: '밤에 {아이}이/가 물었다. “나 이제 학교폭력 한 애야?” 대답을 고르는 사이에 {아이}이/가 먼저 불을 껐다.', place: 'room', who: 'me', face: 'quiet', run: 'rest', emote: '...', light: 'night' },
-    { when: 'hot', t: '마트에서 그 아이 어머니를 봤다. 나는 장바구니를 든 채 과자 진열대 뒤로 숨었다. 계산도 안 하고 빈손으로 나왔다.', place: 'store', who: 'meOnly', face: 'uneasy', run: 'down', emote: '땀' },
-    { when: 'hot', t: '{아이} 방 휴지통에 구긴 종이가 있었다. ‘미안하긴 한데’까지 쓰고 그만둔 편지였다. 그 뒤에 무슨 말이 오려고 했을까.', place: 'paper', who: 'meOnly', face: 'quiet', run: 'rest' },
+    { when: 'hot', t: '마트에서 놀림받은 아이 어머니를 봤다. 나는 장바구니를 든 채 과자 진열대 뒤로 숨었다. 계산도 안 하고 빈손으로 나왔다.', place: 'store', who: 'meOnly', face: 'uneasy', run: 'down', emote: '땀', if: metMother },
+    { when: 'hot', t: '{아이} 방 휴지통에 구긴 종이가 있었다. ‘미안하긴 한데’까지 쓰고 그만둔 편지였다. 그 뒤에 무슨 말을 쓰려고 했을까.', place: 'paper', who: 'meOnly', face: 'quiet', run: 'rest', if: (s) => !metMother(s) },
     { when: 'hot', t: '{짝}이/가 말했다. “애들끼리 ㅋㅋ 좀 친 걸 가지고.” 나는 캡처를 종이로 뽑아서 식탁에 폈다. {짝}이/가 열 장쯤 넘기다 멈췄다.', place: 'kitchenNight', who: 'couple', face: 'quiet', run: 'talk', light: 'night' },
     { when: 'hot', t: '학교에서 봉투가 왔다. {아이} 이름 앞에 ‘가해 관련 학생’이라고 찍혀 있다. 읽고 나서 옷장 서랍 맨 밑에 넣었다.', place: 'paper', who: 'meOnly', face: 'startled', run: 'rest', emote: '...' },
     { when: 'hot', t: '할머니가 전화로 {아이} 학교 잘 다니냐고 물으셨다. “그럼요.” 끊고 돌아보니 {아이}이/가 문 앞에 서 있었다.', place: 'living', who: 'me', face: 'uneasy', run: 'phone' },
     { when: 'hot', t: '학교 앞에서 {아이}을/를 기다렸다. 애들이 셋씩 넷씩 떠들면서 나왔다. {아이}은/는 맨 나중에 혼자 나왔다.', place: 'gate', who: 'me', face: 'quiet', run: 'walk', if: classWeek },
     { when: 'hot', t: '“사과하면 내가 다 인정하는 거잖아.” {아이}이/가 말했다. 인정하면 안 되는 게 뭐냐고 물었다. {아이}은/는 물만 마셨다.', place: 'kitchen', who: 'me', face: 'sulky', run: 'talk' },
     { when: 'hot', t: '{아이} 방에서 알림이 울릴 때마다 {아이}도 나도 하던 일을 멈췄다. 오늘은 열한 번 울렸는데 다 광고였다.', place: 'chat', who: 'child', face: 'uneasy', run: 'phone', emote: '...' },
-    { when: 'mid', t: '{아이}이/가 학교에 낸 캡처를 다시 달라고 했다. 방바닥에 펴 놓고 자기가 친 말에만 형광펜을 칠했다. 노란 줄이 많았다.', place: 'room', who: 'child', face: 'quiet', run: 'write' },
-    { when: 'mid', t: '“걔도 웃길래 재밌는 줄 알았어.” 차에서 {아이}이/가 말했다. 신호가 바뀌고 다음 신호까지 둘 다 말이 없었다.', place: 'carBack', who: 'me', face: 'quiet', run: 'ride', emote: '...' },
+    { when: 'mid', t: '학교에서 받아 온 캡처를 {아이}이/가 달라고 했다. 방바닥에 펴 놓고 자기가 친 말에만 형광펜을 칠했다. 노란 줄이 많았다.', place: 'room', who: 'child', face: 'quiet', run: 'write' },
+    { when: 'mid', t: '“걔도 따라 웃길래 괜찮은 줄 알았어.” 차에서 {아이}이/가 말했다. 신호가 바뀌고 다음 신호까지 둘 다 말이 없었다.', place: 'carBack', who: 'me', face: 'quiet', run: 'ride', emote: '...' },
     { when: 'mid', t: '{아이}이/가 요즘 ㅋㅋ를 안 쓴다. 할머니가 보내신 웃긴 영상에도 ‘네 재밌어요’라고만 답했다.', place: 'screen', who: 'child', face: 'quiet', run: 'phone' },
     { when: 'mid', t: '{아이}은/는 급식을 구석에서 혼자 먹는다. “옆에 앉으면 걔까지 욕먹어.” 그래도 밥은 다 먹고 온다고 했다.', place: 'cafeteria', who: 'child', face: 'quiet', run: 'rest', if: classWeek },
     { when: 'mid', t: '담임 선생님이 전화하셨다. “{아이}이/가 오늘 혼자 남아서 책상 줄을 맞추고 갔어요. 제가 시킨 건 아니에요.”', place: 'classroom', who: 'child', face: 'quiet', run: 'walk', if: classWeek },
-    { when: 'mid', t: '{아이}이/가 그 아이 이름을 말했다. 그동안은 늘 ‘걔’였다. 나는 그날 처음으로 그 이름을 들었다.', place: 'dinner', who: 'me', face: 'quiet', run: 'talk' },
-    { when: 'mid', t: '{짝}과/와 그 집에 뭘 보내야 하나 얘기했다. 과일은 이상하고 돈은 더 이상했다. 결국 아무것도 못 보냈다.', place: 'kitchenNight', who: 'couple', face: 'uneasy', run: 'talk', light: 'night' },
+    { when: 'mid', t: '{아이}이/가 자기가 놀린 애 이름을 말했다. 그동안은 늘 ‘걔’라고만 했다. 나는 오늘 그 이름을 처음 들었다.', place: 'dinner', who: 'me', face: 'quiet', run: 'talk' },
+    { when: 'mid', t: '놀림받은 아이 집에 뭘 보내야 하나 {짝}과/와 얘기했다. 과일은 이상하고 돈은 더 이상했다. 결국 아무것도 못 보냈다.', place: 'kitchenNight', who: 'couple', face: 'uneasy', run: 'talk', light: 'night' },
     { when: 'mid', t: '{아이}이/가 초등학교 때 자기를 ‘감자’라고 부르던 애 얘기를 꺼냈다. “나도 싫었는데 그때는 그냥 웃었어.”', place: 'wayHome', who: 'me', face: 'quiet', run: 'walk' },
-    { when: 'mid', t: '사과 편지에는 아직 답이 없다. {아이}은/는 집에 오면 우편함부터 열어 본다. 비어 있으면 뚜껑을 소리 안 나게 닫는다.', place: 'door', who: 'child', face: 'quiet', run: 'rest', if: (s) => s.seen['c-bully-meet'] != null },
+    { when: 'mid', t: '사과 편지에는 아직 답이 없다. {아이}은/는 집에 오면 우편함부터 열어 본다. 비어 있으면 뚜껑을 소리 안 나게 닫는다.', place: 'door', who: 'child', face: 'quiet', run: 'rest', if: metMother },
     { when: 'mid', t: '{친구}이/가 집 앞으로 와서 {아이}을/를 불러냈다. 창으로 내려다보니 둘이 그네에 앉아 있었다. 그네는 안 흔들렸다.', place: 'playground', who: 'friend', face: 'quiet', run: 'rest' },
     { when: 'mid', t: '학교폭력 부모 교육을 들으러 갔다. 스무 명이 앉아 있는데 아무도 옆 사람을 안 봤다. 나도 이름표를 뒤집어 놓았다.', place: 'meeting', who: 'meOnly', face: 'quiet', run: 'rest', if: (s) => s.seen['w-accused-result'] != null },
     { when: 'mid', t: '뉴스에 학교폭력 얘기가 나왔다. 리모컨은 {아이} 손에 있었는데 채널을 안 돌렸다. 셋째 소식까지 그대로 봤다.', place: 'living', who: 'child', face: 'quiet', run: 'rest', light: 'night' },
-    { when: 'mid', t: '{아이}이/가 내 옆에 와서 물었다. “걔네 {나}은/는 나 엄청 싫어하겠지?” 그럴 거라고 했다. {아이}이/가 고개를 끄덕였다.', place: 'living', who: 'me', face: 'quiet', run: 'talk' },
+    { when: 'mid', t: '{아이}이/가 내 옆에 와서 물었다. “걔네 엄마는 나 엄청 싫어하겠지?” 그럴 거라고 했다. {아이}이/가 고개를 끄덕였다.', place: 'living', who: 'me', face: 'quiet', run: 'talk' },
     { when: 'mid', t: '{아이} 공책 귀퉁이에 ‘장난: 주로 어린아이들이 재미로 하는 짓’이라고 적혀 있다. 그 밑에 ‘어린아이 아님’이라고 썼다.', place: 'paper', who: 'child', face: 'quiet', run: 'write' },
     { when: 'mid', t: '그 단톡방에 있던 애 하나가 {아이}한테 전화해서 울었다. {아이}은/는 듣기만 하다가 “나도 모르겠어” 하고 끊었다.', place: 'room', who: 'child', face: 'quiet', run: 'phone', light: 'night' },
     { when: 'ease', t: '{아이}이/가 단톡방에 글을 쓰다가 지웠다. 요즘은 보내기 전에 입으로 한 번 읽어 본다. 읽다가 안 보내는 날도 있다.', place: 'screen', who: 'child', face: 'focus', run: 'phone' },
     { when: 'ease', t: '교내 봉사 마지막 날, {아이}이/가 도장이 열 개 찍힌 종이를 식탁에 놓았다. “이걸로 다 된 건 아니지?” 하고 물었다.', place: 'kitchen', who: 'me', face: 'quiet', run: 'talk', if: (s) => s.seen['w-accused-result'] != null },
     { when: 'ease', t: '앞자리 애가 {아이}한테 지우개를 빌려 갔다. 학교에서 누가 먼저 말을 건 건 오랜만이라고 한다. 지우개는 안 돌아왔다.', place: 'classroom', who: 'child', face: 'home', run: 'rest', if: classWeek },
     { when: 'ease', t: '{아이}이/가 방에서 영상을 보며 웃다가 나를 보고 입을 다물었다. 웃어도 된다고 말하고 문을 닫아 줬다.', place: 'roomDay', who: 'me', face: 'shy', run: 'rest' },
-    { when: 'ease', t: '반 단체 사진을 보던 {아이}이/가 손가락으로 맨 끝을 키웠다. 그 아이가 서 있었다. 보고 나서 도로 줄였다.', place: 'screen', who: 'child', face: 'quiet', run: 'phone' },
-    { when: 'ease', t: '횡단보도에서 그 아이 어머니와 마주쳤다. 내가 고개를 숙였다. 그쪽도 짧게 숙이고 지나갔다. 말은 없었다.', place: 'street', who: 'meOnly', face: 'quiet', run: 'walk' },
-    { when: 'ease', t: '{아이}이/가 통화하면서 말했다. “그건 좀 아니지 않아?” 저쪽이 뭐라고 하는지 전화가 금방 끊겼다.', place: 'room', who: 'child', face: 'quiet', run: 'phone' },
+    { when: 'ease', t: '체험학습 단체 사진을 보던 {아이}이/가 손가락으로 맨 끝을 크게 키웠다. 자기가 놀렸던 애가 서 있었다. 보고 나서 도로 줄였다.', place: 'screen', who: 'child', face: 'quiet', run: 'phone' },
+    { when: 'ease', t: '횡단보도에서 놀림받은 아이 어머니와 마주쳤다. 내가 고개를 숙였다. 그쪽도 짧게 숙이고 지나갔다. 말은 없었다.', place: 'street', who: 'meOnly', face: 'quiet', run: 'walk', if: metMother },
+    { when: 'ease', t: '{아이}이/가 통화하면서 말했다. “그건 좀 아니지 않아?” 친구 흉을 보던 전화였나 보다. 저쪽이 금방 끊었다.', place: 'room', who: 'child', face: 'quiet', run: 'phone' },
     { when: 'ease', t: '“{나}은/는 학교 다닐 때 누구 놀린 적 있어?” 있다고 했다. {아이}이/가 이름을 기억하느냐고 물었다. 기억난다고 했다.', place: 'kitchenNight', who: 'me', face: 'quiet', run: 'talk', light: 'night' },
-    { when: 'ease', t: '{아이}이/가 편의점에서 우유를 두 개 사 왔다. 하나는 {친구} 거라고 했다. 그동안에도 {아이}이랑/랑 같이 다녀 준 애다.', place: 'store', who: 'friend', face: 'home', run: 'walk' },
+    { when: 'ease', t: '{아이}이/가 편의점에서 우유를 두 개 사 왔다. 하나는 {친구} 거라고 했다. 다들 피할 때 집 앞까지 찾아와 준 애다.', place: 'store', who: 'friend', face: 'home', run: 'walk' },
     { when: 'ease', t: '단톡방 초대가 오자 {아이}이/가 누가 있는 방인지부터 물었다. 세 명이 숙제를 나눠서 하는 방이었다. 그제야 들어갔다.', place: 'chat', who: 'child', face: 'focus', run: 'phone' },
   ],
   beats: [
     { id: 'w-accused-paper', after: 2 },
     { id: 'c-bully-meet', after: 3 },
-    { id: 'w-accused-lunch', after: 2 },
+    // 벌써 많이 잦아든 집에서는 이 투정이 뜬금없다.
+    { id: 'w-accused-lunch', after: 2, if: (s, a) => a.heat >= 16 },
     { id: 'w-accused-result', after: 3 },
     { id: 'w-accused-room', after: 3 },
   ],
   good: 'w-accused-good',
   bad: 'w-accused-bad',
-  min: 15,
+  min: 17,
   max: 26,
   later: { good: ['c-bully-after', 2] },
   letter: {
-    good: '고1 때 그 일, {나}이/가 덮어 주지 않아서 나도 못 덮었어. 지금도 단톡방에 뭐 쓰기 전에 한 번 더 읽어.',
+    good: '고1 때 단톡방에 ‘이거 지우자’라고 쓴 날, 집에 와서 {나}한테 말할 수 있었던 게 컸어. 지금도 뭐 보내기 전에 한 번 더 읽어.',
     bad: '고1 때 전학 간 그 애 이름, 나 아직 기억해. 그때 {나}한테 무섭다고 말하고 싶었는데 못 했어.',
   },
 }
@@ -509,7 +529,7 @@ affairStories.push(
     tone: 'upset',
     alarm: 'alert',
     title: '놀리는 단톡방에 우리 애도 있었다',
-    text: '“단체방에서 한 학생을 놀린 일로 신고가 들어왔습니다.” 학교에서 온 전화였다. {아이}도 그 방에 있었다. “난 ㅋㅋ만 쳤어.” {아이}이/가 폰을 내밀었다. 세어 보니 한 달 동안 서른한 번이다.',
+    text: '“단톡방에서 한 학생을 놀린 일로 신고가 들어왔습니다.” 학교에서 온 전화였다. {아이}도 그 방에 있었다. “난 ㅋㅋ만 쳤어.” {아이}이/가 폰을 내밀었다. 세어 보니 한 달 동안 서른한 번이다.',
     pick: [
       {
         say: '“네가 친 ㅋㅋ부터 같이 보자”',
@@ -631,7 +651,7 @@ affairStories.push(
     text: (s) =>
       classWeek(s)
         ? '“나 오늘 밥 안 먹었어.” 단톡방에서 애 하나를 놀린 일이 학교에 퍼졌다. 급식실에서 {아이}이/가 앉으면 옆자리가 빈다. 같이 ㅋㅋ를 친 애들도 모르는 척한다. “이제 나만 나쁜 애야? 이것도 왕따잖아.” {아이}이/가 가방도 안 벗고 말했다.'
-        : '방학 내내 {아이} 폰이 안 울린다. 단톡방에서 애 하나를 놀린 일이 학교에 퍼진 뒤로 불러 주는 애가 없다. 같이 ㅋㅋ를 친 애들도 답이 없다. “이제 나만 나쁜 애야? 이것도 왕따잖아.” {아이}이/가 소파에 엎드린 채 말했다.',
+        : '방학인데 {아이} 폰이 안 울린다. 단톡방에서 애 하나를 놀린 일이 학교에 퍼진 뒤로 불러 주는 애가 없다. 같이 ㅋㅋ를 친 애들도 답이 없다. “이제 나만 나쁜 애야? 이것도 왕따잖아.” {아이}이/가 소파에 엎드린 채 말했다.',
     pick: [
       {
         say: '“그 애는 그걸 매일 겪었어”',
@@ -736,7 +756,7 @@ affairStories.push(
         mark: '밀기',
         heat: -11,
         fx: '스스로+6 신뢰-4 스트레스+6',
-        then: '{아이}은/는 대답을 안 했다. 밤에 종이 구기는 소리가 여러 번 났다. 버린 첫 장은 ‘저 때문에 기분이 나쁘셨다면’으로 시작했다. 기한 하루 전에 낸 편지에는 그 말이 없었다. 그 대신 단톡방에 자기가 뭐라고 쳤는지를 그대로 적었다.',
+        then: '{아이}은/는 대답을 안 했다. 밤에 종이 구기는 소리가 여러 번 났다. 버린 첫 장은 ‘나 때문에 기분이 나빴다면’으로 시작했다. 기한 하루 전에 낸 편지에는 그 말이 없었다. 그 대신 자기가 단톡방에 뭐라고 쳤는지를 그대로 적었다.',
         place: 'desk',
         who: 'child',
         light: 'night',
@@ -771,7 +791,7 @@ affairStories.push(
     tone: 'listen',
     alarm: 'talk',
     title: '{아이}이/가 쓴 ‘이거 지우자’',
-    text: '“나 오늘 단톡방에서 욕먹었어.” 누가 어떤 애 걷는 모습을 몰래 찍어 올렸고 ㅋㅋ가 줄줄이 달렸다고 한다. {아이}은/는 ‘이거 지우자’라고 썼다. 그 뒤로 아무도 {아이} 말에 답을 안 한다. 몇 달 전에는 {아이}도 그런 방에서 ㅋㅋ를 서른한 번 쳤다.',
+    text: '“나 오늘 단톡방에서 욕먹었어.” 누가 어떤 애 걷는 모습을 몰래 찍어 올렸고 ㅋㅋ가 줄줄이 달렸다고 한다. {아이}은/는 ‘이거 지우자’라고 썼다. ‘너나 잘해’라는 답이 왔고, 그 뒤로는 다들 {아이} 말을 못 본 척한다. 몇 달 전에는 {아이}도 그런 방에서 ㅋㅋ를 서른한 번 쳤다.',
     pick: [
       {
         say: '“그 말 쓰는 데 얼마나 걸렸어?”',
@@ -819,7 +839,7 @@ affairStories.push(
         say: '그 집에 내가 편지를 쓴다',
         mark: '나서기',
         fx: '신뢰+3 체력-6 짜증+3',
-        then: '세 번 고쳐 쓴 편지를 학교에 맡겼다. 선생님은 전해는 보겠지만 답은 기대하지 말라고 하셨다. 정말 답은 없었다. 내가 편지를 쓰는 동안 {아이}이/가 거실을 두 번 지나갔다. 두 번째에 멈춰 서서 물었다. “거기에 내 이름도 써?”',
+        then: '세 번 고쳐 쓴 편지를 학교에 맡겼다. 선생님은 전해는 보겠지만 답은 기대하지 말라고 하셨다. 내가 편지를 쓰는 동안 {아이}이/가 거실을 두 번 지나갔다. 두 번째에 멈춰 서서 물었다. “거기에 내 이름도 써?”',
         place: 'living',
         tone: 'tired',
       },
@@ -837,7 +857,10 @@ affairStories.push(
     face: 'uneasy',
     tone: 'listen',
     title: '놀렸던 애를 급식 줄에서 만났다',
-    text: '“나 오늘 급식 줄에서 걔 뒤에 섰어.” 단톡방에서 놀림받던 그 애다. 벌로 받은 교내 봉사도 이제 다 끝났다. {아이}이/가 숟가락만 만지작거린다. “인사를 해도 되는지 모르겠어서 계속 뒤통수만 봤어.”',
+    text: (s) =>
+      '“나 오늘 급식 줄에서 걔 뒤에 섰어.” 몇 달 전에 {아이}이/가 단톡방에서 놀린 그 애다. ' +
+      (s.seen['w-accused-result'] != null ? '벌로 받은 교내 봉사는 다 끝났다. ' : '') +
+      '{아이}이/가 숟가락만 만지작거린다. “인사를 해도 되는지 모르겠어서 계속 뒤통수만 봤어.”',
     pick: [
       {
         say: '“그 애는 어떤 게 편할까?”',
@@ -857,3 +880,22 @@ affairStories.push(
     ],
   },
 )
+
+// ── 끝난 뒤 ──
+// 끝 이야기를 고르고 몇 주 뒤에 흐르는 한 줄로 돌아온다. 큰일이 끝난 다음 달에도 그 일은 집에 조금 남아 있다.
+afterBook['w-night-good'] = [
+  { t: '새벽에 {아이}이/가 또 내 어깨를 흔들었다. “잠이 안 와.” 우유가 떨어져서 보리차를 데웠다. {아이} 폰은 충전기에 그대로 꽂혀 있었다.', w: 4, place: 'kitchenNight', who: 'me', face: 'sleepy', run: 'rest', light: 'night' },
+  { t: '토요일 저녁, {아이}이/가 거실에서 또 “제가 살릴게요”를 하고 있다. 끄기로 한 시간이 십 분 지나자 내 얼굴을 한 번 보고 껐다.', w: 3, place: 'living', who: 'me', face: 'home', run: 'phone', light: 'night' },
+]
+afterBook['w-night-bad'] = [
+  { t: '병원에서 받아 온 종이에 {아이}이/가 열한 칸을 채웠다. 어제 칸에는 ‘새벽 2시 40분’이라고 썼다. 처음 칸에는 5시라고 쓰여 있다.', w: 4, place: 'paper', who: 'child', face: 'sleepy', run: 'write' },
+  { t: '“상담 선생님도 그 게임 깔았대. 되게 못해.” {아이}이/가 저녁을 먹다가 말했다. 그날도 {아이} 방 불은 새벽 두 시까지 켜져 있었다.', w: 4, place: 'dinner', who: 'me', face: 'home', run: 'talk' },
+]
+afterBook['w-accused-good'] = [
+  { t: '{아이} 폰이 요즘은 하루에 몇 번 안 울린다. 욕먹은 단톡방에서 나온 뒤로 그렇다. 저녁에 {친구}한테서 전화가 한 통 왔다.', w: 3, place: 'room', who: 'child', face: 'quiet', run: 'phone', light: 'night' },
+  { t: '토요일에 {친구}이/가 {아이}을/를 불러냈다. {아이}은/는 지난번에 빨아 둔 운동화를 신고 나갔다. 두 시간 만에 들어와서 밥을 달라고 했다.', w: 3, place: 'door', who: 'child', face: 'home', run: 'walk' },
+]
+afterBook['w-accused-bad'] = [
+  { t: '“거기 원래 걔 자리였는데.” 학교 얘기를 하던 {아이}이/가 말을 멈췄다. 전학 간 애 얘기다. 둘 다 그다음 말을 못 했다.', w: 3, place: 'dinner', who: 'me', face: 'quiet', run: 'rest', emote: '...', light: 'night' },
+  { t: '전학 간 애 집에 쓴 편지에는 아직 답이 없다. 학교에서 온 {아이}이/가 가방도 안 벗고 물었다. “오늘도 안 왔지?”', w: 3, place: 'door', who: 'me', face: 'quiet', run: 'walk' },
+]

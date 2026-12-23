@@ -273,8 +273,10 @@ const givenNames = [
 ]
 // 새 칸이 생기기 전에 저장한 집도 빠진 칸 없이 이어서 한다.
 function mendSave(z) {
-  const fresh = makeFamily({ ...z.family, name: z.name, area: z.area }, z.seed)
+  const fresh = makeFamily({ ...z.family, name: z.name, area: z.area }, z.seed),
+    before21 = z.affairs === undefined
   for (const k of Object.keys(fresh)) if (z[k] === undefined) z[k] = fresh[k]
+  if (before21 && typeof adoptAffairs === 'function') adoptAffairs(z)
   return z
 }
 function makeFamily(options, seed) {
@@ -343,6 +345,7 @@ function makeFamily(options, seed) {
     board: [],
     dir: 'balance',
     role: 'near',
+    nearFrom: START,
     // 네 가지 일을 저마다 마지막으로 챙긴 달. 오래 미루면 탈이 난다.
     tended: { near: START, work: START, info: START, us: START },
     // 이야기에서 든 정과 서운함. 천천히 옅어진다.

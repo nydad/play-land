@@ -1,6 +1,7 @@
 // 부모의 방식에 따라 결과가 얼마나 갈리는지 표로 본다. 실제 입시의 확률이 아니라 게임의 저울을 재는 자다.
 //   node tests/balance.mjs [방식마다 가족 수] [--json]     기본 60. 방식마다 따로 띄워 한꺼번에 잰다.
-// 이야기의 선택지는 무작위로 고른다. 그래서 여기 나오는 차이는 계절마다 정하는 방향에서만 온다.
+// 이야기의 보기는 절반은 읽고 고르고(자동 플레이의 눈) 절반은 아무거나 고른다. 고른 일이 오래 남게 된 뒤로는
+// 아무거나 누르기만 하는 집은 저울이 되지 못한다. 방식마다 고르는 법이 같으니 차이는 계절마다 정하는 방향에서만 온다.
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { engine as e, familyOf, missing, policyOf, sayMissing, ways } from './engine.mjs'
@@ -10,7 +11,8 @@ const count = countArg(60)
 const TEST = 116
 // 수능 달의 다섯 과목 평균이 들어와야 하는 자리
 // 공부로 밀어도 화면을 읽고 돌보면 제일 높고, 안 읽고 밀기만 하면 골고루보다 낮다.
-const targets = { 골고루: [66, 74], '읽는 공부': [70, 80], 공부: [58, 70], '다 시키기': [42, 58], 방치: [40, 50] }
+// 큰일이 몇 달씩 이어지는 2.1부터는 2.0보다 두세 점 낮게 잡는다. 너무 쉽다는 말을 듣고 일부러 내린 것이다.
+const targets = { 골고루: [63, 71], '읽는 공부': [66, 77], 공부: [58, 70], '다 시키기': [42, 58], 방치: [40, 50] }
 const mean = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0)
 const at = (list, p) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * p))]
 const core = (s) => mean(e.skills.slice(0, 5).map((k) => s[k]))
@@ -20,6 +22,7 @@ function live(way, i) {
   const { options, seed } = familyOf(i)
   const s = e.startFamily({ ...options, area: undefined }, seed),
     policy = policyOf(way),
+    awake = { ...policy, pick: e.autoPolicy('balance').pick },
     row = { stops: 0, seasons: 0, stories: 0, crises: 0, months: 0, lowest: s.현금, red: 0, gift: 0, marks: {} }
   while (s.turn < TEST) {
     const item = e.current(s)
@@ -37,7 +40,7 @@ function live(way, i) {
     if (item.kind === 'season') row.seasons++
     if (item.kind === 'story') e.storyOf(item.id)?.crisis ? row.crises++ : row.stories++
     const before = core(s)
-    e.autoItem(s, item, policy)
+    e.autoItem(s, item, row.stops % 2 ? awake : policy)
     row.gift += core(s) - before
   }
   const record = (k) => mean(s.record.map((r) => r[k]))

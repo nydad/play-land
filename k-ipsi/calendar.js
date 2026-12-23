@@ -193,6 +193,7 @@ function poolPick(s, taken, salt, around = () => true) {
       // 시험 앞뒤의 이야기는 시험이 있는 달에만 온다.
       (typeof e.week !== 'string' || examWeek(s) >= 0) &&
       !s.due.some((d) => d.id === e.id) &&
+      !affairHushes(s, e) &&
       fits(s, e) &&
       around(e),
   )
@@ -342,6 +343,11 @@ function issueMonth(s) {
     const e = storyOf(d.id)
     // 두 군데에서 부른 뒷이야기도 한 번만 겪는다.
     if (!e || taken.includes(d.id) || (d.from && s.seen[d.id] != null && !e.crisis)) continue
+    // 큰일이 한창이면 상관없는 뒷이야기는 그 일이 지나갈 때까지 기다린다. 이때는 미룬 횟수를 세지 않는다.
+    if (affairHushes(s, e)) {
+      s.due.push({ ...d, turn: s.turn + 1 })
+      continue
+    }
     if (!fits(s, e) || !around(e)) {
       // 지금은 어울리지 않거나 아이가 집에 없는 달에 온 뒷이야기는 두 번까지 미룬다.
       if ((d.tries || 0) < 2) s.due.push({ ...d, turn: s.turn + 1, tries: (d.tries || 0) + 1 })
@@ -354,7 +360,7 @@ function issueMonth(s) {
   // 고3은 원서와 시험만으로도 바빠서 세 번까지 받는다. 모의고사는 다달이 치르는 일이라 세지 않는다.
   const crowded = () =>
     s.queue.filter((q) => !['season', 'mock', 'summer', 'stageform'].includes(q.kind)).length >=
-    (y === 9 ? 3 : (s.stops || []).at(-1) >= 2 ? 1 : 2)
+    (y === 9 ? 3 : (s.stops || []).at(-1) >= 2 || affairHeavy(s) ? 1 : 2)
   const planned = (storyBook().fixed.get(s.turn) || [])
     .slice()
     .sort((a, b) => !!(b.big || b.must) - !!(a.big || a.must))
@@ -364,6 +370,7 @@ function issueMonth(s) {
       !taken.includes(e.id) &&
       comesTo(s, e) &&
       !affairShut(s, e.id) &&
+      !affairHushes(s, e) &&
       fits(s, e) &&
       around(e) &&
       // 초등 두 해는 달마다 정해 둔 이야기만으로 꽉 찬다. 셋에 하나는 거르고 그 자리에 다른 이야기를 부른다.
@@ -378,9 +385,9 @@ function issueMonth(s) {
     calm = past.length
       ? past.slice(-2).reduce((a, b) => a + b, 0) + (2 - past.length) * stopsWanted(s)
       : 2 * stopsWanted(s)
-  const room = finished(s) && busy >= 1 ? 0 : Math.max(busy < 1 ? 0.35 : 0, stopsWanted(s) * 3 - calm - busy)
+  const room = finished(s) && busy >= 1 ? 0 : Math.max(busy < 1 ? 0.35 : 0, stopsWanted(s) * 3 - calm - busy - (s.affair ? 1 : 0))
   // 이야기 없이 한 달을 보냈으면 이번 달에는 하나가 꼭 온다.
-  const dry = !finished(s) && !s.queue.some((q) => q.kind === 'story') && s.turn - (s.lastStory ?? s.turn) > 1
+  const dry = !finished(s) && !s.affair && !s.queue.some((q) => q.kind === 'story') && s.turn - (s.lastStory ?? s.turn) > 1
   let more = 0
   for (let i = 0; i < 2; i++) {
     if (roll(s, 'more/' + i) >= (dry && !i ? 1 : room - i)) continue
@@ -637,7 +644,8 @@ function openStory(s, item) {
       board: p.board ? tell(s, boardWords(s, boardOps(p))) : '',
       rule: ruleRow(e.id, i)?.months || 0,
       bond: bondOf(p.fx),
-      heat: s.affair ? p.heat || 0 : 0,
+      // 큰일이 될 이야기에서는 이름을 밝히지 않고 커질 일인지만 알려 준다.
+      heat: s.affair || affairByOpen(e.id) ? p.heat || 0 : 0,
       like: (childCares(s, e, p) && s.known[p.mark]) || 0,
     }))
     .sort((a, b) => seat[a.i] - seat[b.i])
@@ -866,9 +874,10 @@ function choose(s, item, i, his = false) {
   noteStuff(s, stuffIn(view.title + ' ' + view.text + ' ' + then))
   const affair = affairChoice(s, e, slipped ? { heat: p.risk.heat ?? p.heat } : p, view.title, say)
   for (const [k, n] of affair?.shock || []) {
-    const row = moved.find((m) => m[0] === k)
-    if (row) row[1] += n
-    else moved.push([k, n])
+    const at = moved.findIndex((m) => m[0] === k)
+    if (at < 0) moved.push([k, n])
+    // 이야기가 올린 만큼을 큰일이 도로 깎았으면 움직인 것이 아니다.
+    else if (!(moved[at][1] = round(moved[at][1] + n))) moved.splice(at, 1)
     if (Math.abs(n) >= 5) (s.why ||= {})[k] = { say: affair.name, by: n, from: s.turn, until: s.turn + 2 }
   }
   if (!told) afterChoice(s, e, i, slipped, view.title)
@@ -943,6 +952,12 @@ function findCrisis(s) {
   // 멈출 일이 벌써 있는 주에는 아주 급한 고비만 온다. 나머지는 다음 주를 기다린다. 앞 주를 보내고 이번 주를 여는 자리에서 부른다.
   const busyWeek = s.queue.some((q) => q.kind !== 'season' && q.week === s.week)
   const rest = s.turn - (s.flags.lastCrisis ?? -9)
+  // 부부 사이가 바닥인 채로 석 달이 가면 크게 싸우고, 그러고도 반년이 더 가면 한 사람이 집을 나간다. 말로만 겁을 주지 않는다.
+  const cold = coldWeeks(s),
+    fought = s.seen['h-fight'],
+    due = cold < 12 ? '' : fought == null || s.turn - fought >= 24 ? 'h-fight' : cold >= 34 && s.turn - fought >= 5 ? 'h-separate' : ''
+  const forced = due && !busyWeek && rest >= 1 && (s.count[due] || 0) < 2 && storyOf(due)
+  if (forced && forced.crisis(s)) return forced
   // 돈 고비가 석 달마다, 몸져눕는 일이 달마다 오면 다 같은 얼굴로 보인다.
   const lately = (e) => s.turn - (s.crisisTopics?.[e.topic] ?? -9) < 6
   const ready = crises.filter((e) => {
@@ -954,7 +969,8 @@ function findCrisis(s) {
     if (rest < [0, 6, 4, 1][e.level || 1]) return false
     if ((e.level || 1) < 3 && (busyWeek || lately(e))) return false
     // 무거운 일이 막 지나갔는데 반가운 일이 끼어들면 앞의 일이 없던 일이 된다.
-    if ((e.level || 1) < 2 && (s.hush > 0 || affairHeavy(s))) return false
+    if (((e.level || 1) < 2 || warmOnes.has(e.id)) && (s.hush > 0 || affairHeavy(s))) return false
+    if ((e.level || 1) < 3 && affairHushes(s, e)) return false
     // 고3 10월은 원서 뒤 할 일과 기도만으로도 바쁘다. 급하지 않은 고비는 미룬다.
     if (year(s) === 9 && monthInSchool(s) === 7 && (e.level || 1) < 2) return false
     return !!e.crisis(s)

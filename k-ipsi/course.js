@@ -182,6 +182,15 @@ const tookBefore = (s, kind, from = 0, to = s.turn) =>
   s.history.some(
     (h) => h.turn >= from && h.turn < to && h.board.some((k) => kind.split('|').includes(splitSlot(k)[0])),
   )
+// 내가 맡을 일을 바꾼다. 언제부터 같은 일을 이어 왔는지도 적어 둔다.
+function takeRole(s, role) {
+  if (!meRoles[role] || s.role === role) return
+  s.role = role
+  s.nearFrom = role === 'near' ? s.turn : null
+}
+// 중학생이 된 뒤로 일 년 넘게 곁에만 붙어 있으면 아이는 고마움보다 갑갑함을 먼저 느낀다.
+const clingMonths = (s) => (s.role === 'near' && s.nearFrom != null && year(s) >= 4 && year(s) < 10 ? s.turn - Math.max(s.nearFrom, 48) : 0)
+const clingFade = (s) => 1 - limit((clingMonths(s) - 11) * 0.05, 0, 0.4)
 // 부모는 한 계절에 한 가지만 챙길 수 있다. 그 일을 마지막으로 챙긴 지 몇 달이 지났는지 센다.
 const monthsSince = (s, role) => (s.role === role ? 0 : s.turn - (s.tended?.[role] ?? s.turn))
 // 시간표가 만드는 힘. 수치마다 '이대로 가면 닿는 곳'을 정해 두고 매주 조금씩 다가간다.
@@ -253,7 +262,9 @@ function pressure(s) {
       (t.sensitive ? 4 : 0) -
       (on(s, 'cat') ? 3 : 0) +
       ({ study: 2, balance: -2, easy: -4 }[s.dir] || 0) +
-      home.hope[st] -
+      home.hope[st] +
+      // 등을 돌리고 사는 집의 아이는 눈치를 보느라 쉬어도 쉬는 게 아니다.
+      (coldWeeks(s) ? 6 : 0) -
       (done ? 14 : 0),
   )
   const W = limit(
@@ -280,7 +291,7 @@ function pressure(s) {
       n('family') * 4 +
       n('rest') * 0.5 +
       (s.root?.신뢰 || 0) +
-      beside * 17 -
+      beside * 17 * clingFade(s) -
       Math.min(12, away('near') * 1.2) -
       // 아이 혼자 있는 저녁이 사흘을 넘고 부모는 일만 하는 집은 빨리 멀어진다.
       work * (6 + Math.max(0, n('rest') - 3) * 5) -
@@ -364,7 +375,8 @@ function pressure(s) {
             alone * 4 +
             (on(s, 'phone') ? 4 : 0),
         ),
-        0.03,
+        // 따돌림처럼 친구를 잃는 일이 벌어지는 동안에는 빠르게 멀어진다.
+        affairPush(s, '친구') < 0 ? 0.08 : 0.03,
       ],
       자율: [
         limit(
@@ -409,6 +421,8 @@ function pressure(s) {
     },
   }
 }
+// 석 달 넘게 짓눌리거나 하기 싫은 채로 앉아 있는 아이는 학원에 가도 남는 것이 없다.
+const numb = (s) => (s.streak.numb || 0) >= 12
 // 배우는 힘. 피곤하고 짓눌리면 같은 학원비를 내고 절반도 못 가져온다.
 function learningPower(s) {
   const power =
@@ -424,6 +438,7 @@ function learningPower(s) {
   return (
     limit(power, 0.15, 1.25) *
     (on(s, 'burnout') ? 0.5 : 1) *
+    (numb(s) ? 0.76 : 1) *
     (typeof greedOf === 'function' ? greedPower[greedOf(s) + 2] : 1) *
     (s.school === jasaSchool && year(s) < 10 ? 1.06 : 1)
   )
@@ -546,7 +561,9 @@ function passWeek(s, luck) {
     grown[i] = s[k] - before
   })
   for (const [key, [aim, speed]] of Object.entries(p.aims)) {
-    const shake = luck && ['피로', '스트레스', '열정'].includes(key) ? (roll(s, key + s.week) - 0.5) * 4 : 0
+    let shake = luck && ['피로', '스트레스', '열정'].includes(key) ? (roll(s, key + s.week) - 0.5) * 4 : 0
+    // 내려가고 있는 의욕은 흔들려도 아래로만 흔들린다.
+    if (key === '열정' && slideMark(s, key) === 'down') shake = -Math.abs(shake) / 3
     adjust(s, key, (aim - s[key]) * speed + shake)
   }
   return { ...p, power, nights, grown }
@@ -595,6 +612,7 @@ function forecast(s, choice = {}, weeks = 12) {
     ok = comfort(s),
     leak = learningPower(z) < 0.7
   // 급한 것부터 적는다. 화면에는 앞의 둘만 보인다. 아이가 쓰러지는 일은 돈보다 먼저다.
+  if (numb(s)) warns.push('아이가 석 달 넘게 앉아만 있어요. 이대로는 배워도 거의 안 남아요.')
   if (z.피로 >= 72) warns.push('이대로면 아이가 코피를 쏟거나 쓰러질 수 있어요.')
   if (z.스트레스 >= 65) warns.push('아이 스트레스가 너무 심해요. 학원을 빠지거나 문을 잠글 수 있어요.')
   if (lessons > ok + 1)
@@ -838,6 +856,7 @@ function countStreaks(s) {
   mark('stress', s.스트레스 >= 70)
   mark('cold', s.신뢰 <= 35)
   mark('low', s.열정 <= 25)
+  mark('numb', s.스트레스 >= 78 || s.열정 <= 22)
   mark('worn', s.체력 <= 25)
   mark('wornPartner', s.배우자 <= 25)
   mark('rift', s.부부 <= 30)
@@ -1076,7 +1095,7 @@ function weekLines(s, nights) {
   if (typeof lampLine === 'function' && put(lampLine(s))) return lines
   if (awayNow(s) && put(feedLine(s, 'away'))) return lines
   // 지금 벌어진 큰일이 먼저고, 그다음이 몇 주 전에 고른 일의 뒷모습이다.
-  if (put(affairLine(s)) || put(afterLine(s))) return lines
+  if (put(affairLine(s)) || put(wakeLine(s)) || put(afterLine(s))) return lines
   // 할 줄 모르던 것을 할 줄 알게 된 날. 이 줄에는 도장이 찍힌다.
   if (s.grown && !(s.hush > 0) && put(grownLine(s))) return lines
   if (put(ruleLine(s)) || put(fundLine(s))) return lines
@@ -1213,6 +1232,8 @@ function weekTick(s) {
       s.week = 3
       if (!s.queue.some((q) => q.kind === 'end')) s.queue.push({ kind: 'end', week: 3 })
     } else beat.month = closeMonth(s)
+    // 월말 셈까지 끝난 값으로 적는다. 가족 판의 수와 글의 수가 다르면 안 된다.
+    for (const l of beat.lines) if (l.slide) Object.assign(l, slideSaid(s, l.slide))
   }
   if (beat.slips.marks) {
     s.queue.unshift({ kind: 'marks', week: s.week, slip: beat.slips.marks })
@@ -1647,7 +1668,7 @@ function openSeason(s) {
   return {
     label: seasonLabel(s),
     season: seasonOf(s),
-    open: tell(s, spellTalk(s) || openRow(s)?.t || '새 계절이다.'),
+    open: affairTalk(s, 'season') || tell(s, spellTalk(s) || openRow(s)?.t || '새 계절이다.'),
     spell: spellNote(s),
     troubles: troublesOf(s),
     wish: {
@@ -1724,7 +1745,7 @@ function setSeason(s, choice = {}) {
     only = card && card.key === choice.once ? card : null,
     night = childNight(s)
   s.dir = only ? only.base : childDirs[choice.dir] ? choice.dir : s.dir
-  s.role = meRoles[choice.role] ? choice.role : s.role
+  takeRole(s, choice.role)
   const plan = only ? onceBoard(s, only) : planBoard(s, s.dir)
   s.board = allowed(s, choice.board?.length === 7 ? choice.board : plan)
   if (night) {
@@ -1810,7 +1831,7 @@ function putChildNight(s) {
 // 계절 중간에 저녁이나 내 일을 바꾼다. 말없이 학원을 늘리면 아이가 안다.
 function changeCourse(s, choice = {}) {
   const before = lessonCount(s.board)
-  if (meRoles[choice.role]) s.role = choice.role
+  takeRole(s, choice.role)
   if (choice.board?.length === 7) s.board = allowed(s, choice.board)
   const night = childNight(s)
   if (night) s.board[night.day] = night.key
@@ -1979,7 +2000,10 @@ function relocate(s, index, loan) {
   const was = s.schoolArea
   afterRelocation(s, index)
   // 초등과 중학교는 이사하면 전학이다. 고등학교는 먼 도시로 갈 때만 옮긴다.
-  if (stage(s) < 2 || s.schoolArea !== was) s.flags.newSchool = s.turn
+  if (stage(s) < 2 || s.schoolArea !== was) {
+    s.flags.newSchool = s.turn
+    affairMoved(s)
+  }
   applyEffects(s, '친구-9 피로+6 짝체력-8 체력-6')
   Object.assign(
     note(

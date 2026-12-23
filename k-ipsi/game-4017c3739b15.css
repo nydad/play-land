@@ -1,12 +1,12 @@
 /* style.css */
 @font-face {
   font-family: Gal;
-  src: url(assets/Galmuri11-f467d1b10e6b.woff2) format('woff2');
+  src: url(assets/Galmuri11-4d1133d4c64f.woff2) format('woff2');
   font-display: swap;
 }
 @font-face {
   font-family: Gal;
-  src: url(assets/Galmuri11-Bold-8643094f395a.woff2) format('woff2');
+  src: url(assets/Galmuri11-Bold-0761b3a65dc5.woff2) format('woff2');
   font-display: swap;
   font-weight: 700;
 }
@@ -28,6 +28,11 @@
 * {
   box-sizing: border-box;
 }
+/* 글과 그림을 빨리 눌러 넘길 때 아이폰이 화면을 키우거나, 누를 때마다 왼쪽이 통째로 회색으로 번쩍이지 않게 한다. */
+html {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
 body {
   margin: 0;
   background-color: #272844;
@@ -42,9 +47,17 @@ body {
     sans-serif;
   word-break: keep-all;
   overflow-wrap: anywhere;
+  /* 아이폰의 100vh 는 주소 줄이 접혔을 때의 높이라 화면보다 길다. 주소 줄이 보일 때의 높이(svh)를 쓰고, 모르는 iOS 15.3 까지는 vh 로 둔다. */
   min-height: 100vh;
-  /* 도장이 크게 찍히는 순간에 가로 막대가 생기지 않게 한다. */
+  min-height: 100svh;
+  /* 도장이 크게 찍히는 순간에 가로 막대가 생기지 않게 한다. clip 은 iOS 16 부터 안다. */
+  overflow-x: hidden;
   overflow-x: clip;
+  /* 옆으로 돌린 아이폰에서 카메라 자리에 글이 가리지 않게 한다. */
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  /* 아이폰을 옆으로 돌리면 사파리가 글씨만 저 혼자 키운다. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 main {
   width: min(1240px, 100%);
@@ -320,6 +333,7 @@ footer:empty {
 button,
 select,
 input {
+  -webkit-appearance: none;
   appearance: none;
   cursor: pointer;
   font-size: 15px;
@@ -345,17 +359,32 @@ button {
   display: block;
   text-align: center;
 }
-button:hover:enabled,
-select:hover {
-  background: #ffebb7;
-  filter: brightness(1.035);
+/* 손가락으로 누르면 :hover 가 다음에 다른 데를 누를 때까지 남는다. 마우스가 있을 때만 쓴다. */
+@media (hover: hover) {
+  button:hover:enabled,
+  select:hover {
+    background: #ffebb7;
+    filter: brightness(1.035);
+  }
+  /* 올리면 떠오르는 카드. 아래 끝에 마우스가 걸쳐도 떨리지 않게 눌리는 자리를 그만큼 늘려 둔다. */
+  :is(.sn-card, .st-home, .yr-flyer, .yr-house, .finTurn):hover:after {
+    content: '';
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 10px;
+  }
 }
-/* 올리면 떠오르는 카드. 아래 끝에 마우스가 걸쳐도 떨리지 않게 눌리는 자리를 그만큼 늘려 둔다. */
-:is(.sn-card, .st-home, .yr-flyer, .yr-house, .finTurn):hover:after {
-  content: '';
-  position: absolute;
-  inset: 100% 0 auto;
-  height: 10px;
+/* 눌러서 넘기는 자리를 조금 오래 짚어도 글이 파랗게 잡히거나 복사 메뉴가 뜨지 않게 한다. */
+@media (hover: none) {
+  header,
+  .frame,
+  #week,
+  #caption,
+  button {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
 }
 button:active:enabled {
   box-shadow: 0 1px #68475a;
@@ -421,11 +450,13 @@ footer button {
     inset 0 0 0 1px #796793;
   padding: 6px 10px;
 }
-button.deep:hover:enabled,
-nav button:hover:enabled,
-#under button:hover:enabled,
-footer button:hover:enabled {
-  background: #655581;
+@media (hover: hover) {
+  button.deep:hover:enabled,
+  nav button:hover:enabled,
+  #under button:hover:enabled,
+  footer button:hover:enabled {
+    background: #655581;
+  }
 }
 button.text {
   background: none;
@@ -616,12 +647,37 @@ dialog {
   zoom: var(--zoom, 1);
   width: min(540px, calc(100% - 22px));
   max-height: calc(88vh / var(--zoom, 1));
+  max-height: calc(88svh / var(--zoom, 1));
   overscroll-behavior: contain;
   color: var(--ink);
   padding: 22px;
 }
 dialog::backdrop {
   background: rgba(21, 18, 37, 0.76);
+}
+@media (max-width: 810px) {
+  /* 창 바깥을 끌어도 뒤에 있는 화면이 따라 움직이지 않게 한다. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+}
+/* iOS 15.3 까지는 <dialog> 를 모른다. older.js 가 여닫고, 모양은 여기서 맞춘다. 뒤를 덮는 막은 넓은 그림자다. */
+.oldPop dialog {
+  display: none;
+  left: 0;
+  right: 0;
+  top: 50%;
+  z-index: 99;
+  margin: auto;
+  overflow: auto;
+  transform: translateY(-50%);
+  box-shadow: 0 0 0 200vmax rgba(21, 18, 37, 0.76);
+}
+.oldPop dialog[open] {
+  display: block;
+}
+.oldPop.popped #book {
+  pointer-events: none;
 }
 .chips {
   display: flex;
@@ -1056,6 +1112,11 @@ button.mn-switch.on:hover:enabled {
   color: var(--dim);
 }
 
+/* 새 판이 나왔다는 알림(fresh.js). 하던 일을 막지 않게 위쪽에 얹는다. */
+#fresh { position: fixed; z-index: 60; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 8px; width: min(94vw, 560px); padding: 10px 12px; background: #2a1b33; color: #fff4d7; border: 3px solid #fff4d7; font-size: 15px; line-height: 1.45; }
+#fresh p { flex: 1 1 260px; margin: 0; }
+#fresh button { min-height: 40px; padding: 4px 14px; }
+
 /* flow.css */
 /* 저절로 흐르는 화면, 사건, 결과 */
 /* 일이 찾아오는 표시 */
@@ -1133,6 +1194,7 @@ button.mn-switch.on:hover:enabled {
   animation: fl-in 0.25s both;
 }
 .fl-pass b {
+  text-wrap: balance;
   flex: 1;
   min-width: 0;
 }
@@ -1838,6 +1900,28 @@ button.mn-switch.on:hover:enabled {
     display: none;
   }
 }
+@media (min-width: 811px) {
+  .tight .fl-body > .chipRow {
+    flex: 0 1 auto;
+  }
+  .tight .fl-picks {
+    gap: 7px;
+  }
+  .low .tight #under .fl-pick {
+    min-height: 46px;
+  }
+  .tight .fl-echo {
+    margin-bottom: 4px;
+    padding-block: 2px;
+  }
+  .tight .fl-two .fl-chat span {
+    padding-block: 3px 4px;
+    line-height: 1.4;
+  }
+  .tight .fl-two .fl-bill p {
+    line-height: 1.35;
+  }
+}
 /* 노트북처럼 낮은 화면에서는 줄 사이를 좁힌다. low 는 game.js 의 fitZoom 이 붙인다. */
 .low .fl-picks {
   gap: 8px;
@@ -2045,6 +2129,10 @@ button.mn-switch.on:hover:enabled {
   box-shadow:
     0 4px 0 #16142e,
     inset 0 2px #ffe6a4;
+}
+#under :is(.fl-next, .fl-ready):hover:enabled {
+  color: var(--ink);
+  background: #ffdc92;
 }
 #under .fl-next:after {
   content: '';
@@ -2950,8 +3038,179 @@ button.mn-switch.on:hover:enabled {
   .fl-track :is(u, s),
   .fl-tap,
   #under .fl-next.still,
+  #under .fl-ready,
+  .fl-ready i,
   .fp-heart::after {
     animation: none;
+  }
+}
+
+/* 고를 것이 화면 아래에 있을 때 뜨는 단추 */
+#book > #down {
+  position: fixed;
+  z-index: 40;
+  right: 10px;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  min-height: 44px;
+  padding: 6px 16px 8px;
+  font-size: 15px;
+  color: var(--ink);
+  background: var(--sun);
+}
+#book > #down[hidden] {
+  display: none;
+}
+/* 휴대폰의 두 걸음. 읽는 동안은 그림이 크고, 다 읽고 누르면 그림이 줄면서 보기가 올라온다. */
+.fl-read {
+  display: none;
+}
+@media (max-width: 810px) {
+  html:not(.au) .to-read .fl-picks {
+    display: none;
+  }
+  html:not(.au) .to-read .fl-read {
+    display: grid;
+    gap: 9px;
+  }
+  #under .fl-ready {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    width: 100%;
+    min-height: 52px;
+    margin: 0;
+    font-size: 17px;
+    color: var(--ink);
+    background: var(--sun);
+    animation: fl-wait 1.2s 2.5s ease-in-out infinite alternate;
+  }
+  .fl-ready i {
+    font-size: 12px;
+    font-style: normal;
+    animation: fl-bob 0.9s ease-in-out infinite;
+  }
+  #book.to-pick .fl-hand,
+  .bare #paper:has(> .fp) {
+    display: none;
+  }
+  /* 가족 줄을 접었으면 확인 단추도 그만큼 내려온다. */
+  html .bare #under .fl-result:has(> .fl-gauges) > .fl-next {
+    bottom: 12px;
+  }
+  .gone .frame {
+    border-width: 0;
+    box-shadow: none;
+  }
+  .gone #caption {
+    overflow-y: auto;
+  }
+  /* 띠처럼 얇은 그림에서는 이름표를 떼고 얼굴이 가운데에 오게 한다. */
+  .thin :is(#location, #time) {
+    display: none;
+  }
+  .thin #stage {
+    object-position: 50% 76%;
+  }
+  .to-pick #caption {
+    margin-top: 8px;
+    padding-block: 8px 9px;
+  }
+  #book.tight #caption {
+    padding: 7px 12px 8px;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  .tight .fl-result {
+    gap: 6px;
+  }
+  .tight .fl-extra {
+    padding-block: 4px 5px;
+    font-size: 13px;
+  }
+  .tight .fl-chat {
+    gap: 4px;
+    padding: 7px 9px;
+  }
+  .tight .fl-chat span {
+    padding: 3px 9px 4px;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .tight .fl-bill {
+    padding: 6px 12px;
+  }
+  .tight .fl-bill p {
+    padding: 1px 0;
+    font-size: 14px;
+  }
+  .tight .fl-letter {
+    padding: 6px 12px;
+    background: #fffaf0;
+  }
+  .tight .fl-letter p {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .tight .fl-echo {
+    margin-bottom: 5px;
+    padding-block: 3px;
+  }
+  /* 보기의 효과는 상자를 벗기고 한 줄로 잇는다. 아이 마음과 효과가 같은 줄에 온다. */
+  #book[data-view='story'] .fl-pick:not(.ed-pick) {
+    grid-template-columns: 26px minmax(0, 1fr);
+    gap: 9px;
+    min-height: 50px;
+    padding: 5px 9px 7px 8px;
+  }
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .fl-n {
+    width: 26px;
+    height: 26px;
+    font-size: 14px;
+  }
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .fl-body {
+    gap: 1px 10px;
+  }
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .fl-body > b {
+    flex: 1 0 100%;
+    line-height: 1.4;
+  }
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .fl-tags,
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .chipRow {
+    display: contents;
+  }
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .fp-set {
+    align-items: baseline;
+    gap: 5px;
+    overflow: visible;
+    font-size: 12.5px;
+    line-height: 1.45;
+    background: none;
+    border: 0;
+  }
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .fp-set > i {
+    padding: 0;
+    color: var(--own, var(--ink));
+    background: none;
+    font-weight: 700;
+  }
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .fp-set u {
+    margin: 0;
+    color: #b8433a;
+  }
+  /* 지금 못 고르는 보기에는 까닭만 남긴다. */
+  #book[data-view='story'] .fl-pick:not(.ed-pick):disabled :is(.fl-tags, .chipRow) {
+    display: none;
+  }
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .fp-segs {
+    gap: 0 7px;
+    background: none;
+  }
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .fp-chip {
+    flex: none;
+    gap: 2px;
+    padding: 0;
+    background: none;
   }
 }
 
@@ -3132,6 +3391,20 @@ button.mn-switch.on:hover:enabled {
   font-size: 13px;
 }
 
+/* 옆으로 돌린 휴대폰. 키가 한 뼘이라 요일 칸을 접고 가족 줄도 바닥에서 떼어야 글과 ‘다음’이 보인다. */
+@media (orientation: landscape) and (max-height: 430px) {
+  #book[data-view='flow'] #week:not(:has(.fl-pass)) {
+    display: none;
+  }
+  #book:is([data-view='flow'], [data-view='story']) #paper:has(> .fp) {
+    position: static;
+  }
+  /* 왼쪽 칸이 화면보다 길어서, 붙여 두면 보기까지 내려가는 동안 한참 안 움직인다. */
+  #book:has(#under button) #left {
+    position: static;
+  }
+}
+
 /* panel.css */
 /* 가족 판, 칩, 수첩 */
 .fp,
@@ -3284,6 +3557,36 @@ button.mn-switch.on:hover:enabled {
   }
   .fp .fp-mid .fp-why {
     top: calc(100% + 15px);
+  }
+  /* 이번 달에만 나가는 돈과 체력이 내려간 까닭이 한꺼번에 붙는 주에도 스크롤이 생기지 않게 한다. */
+  .fp .fp-full {
+    gap: 3px;
+  }
+  .fp .fp-box .fp-words {
+    line-height: 1.26;
+    margin-bottom: 4px;
+    padding-bottom: 4px;
+  }
+  .fp button.fp-bank {
+    padding-block: 3px 4px;
+  }
+  .fp .fp-net {
+    line-height: 1.2;
+  }
+  .fp .fp-net small > span {
+    display: none;
+  }
+  .fp button.fp-next {
+    min-height: 38px;
+    padding-block: 3px 4px;
+  }
+  .fp .fp-next b {
+    margin-left: 2px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .fp .fp-next em {
+    font-size: 13px;
   }
 }
 /* 더 낮은 창에서는 위쪽 길에 이미 적힌 다음 고비를 빼고, 아주 낮으면 과목 밑의 말도 뺀다. */
@@ -5949,6 +6252,23 @@ button.fp-next:hover:enabled {
 .fp-key {
   display: none;
 }
+/* 태블릿을 세우거나 휴대폰을 옆으로 돌리면 두 얼굴 사이가 좁다. 글이 얼굴에 가리지 않게 앞말만 남긴다. */
+@container family (max-width: 300px) {
+  .fp-mid .fp-tag {
+    font-size: 11px;
+    letter-spacing: -0.7px;
+  }
+  .fp-mid .fp-slope {
+    width: 74px;
+  }
+  .fp-mid:has(.fp-slope:not([data-slide=""])) .fp-why {
+    font-size: 0;
+  }
+  .fp-mid:has(.fp-slope:not([data-slide=""])) .fp-why b {
+    margin: 0;
+    font-size: 12px;
+  }
+}
 @container family (max-width: 400px) {
   .fp-top .fp-bars:has(.fp-bar:not([hidden]) > .fp-by:not([data-look=""])) {
     margin-inline: 0;
@@ -7067,6 +7387,26 @@ button.fp-next:hover:enabled {
   #book[data-view='season'][data-sn='report'] .frame {
     flex: none;
     max-height: min(56vh, 430px);
+  }
+}
+/* 옆으로 돌린 휴대폰에서는 그림이 좁아 말풍선의 끝줄이 잘린다. */
+@media (min-width: 811px) and (max-height: 430px) {
+  #book[data-view='season'][data-sn='report'] .frame {
+    aspect-ratio: auto;
+    height: 200px;
+  }
+  #book[data-view='season'][data-sn] .sn-bubble {
+    left: 32%;
+    top: 40px;
+    max-width: calc(68% - 8px);
+    padding: 4px 9px 6px;
+  }
+  #book[data-view='season'][data-sn] .sn-bubble small {
+    display: none;
+  }
+  #book[data-view='season'][data-sn] .sn-bubble p {
+    font-size: 14px;
+    line-height: 1.4;
   }
 }
 /* 카드를 고르기 시작하면 말 상자 자리에 석 달 뒤가 놓인다. */
@@ -9584,6 +9924,7 @@ dialog:has(.sn-sheet) {
   width: min(760px, calc(100% - 14px));
   max-width: none;
   max-height: calc(94vh / var(--zoom, 1));
+  max-height: calc(94svh / var(--zoom, 1));
 }
 .sn-sheet {
   display: grid;
@@ -10931,6 +11272,19 @@ dialog:has(.sn-none) {
     .sn-hand {
       min-height: 236px;
     }
+  }
+}
+/* 낮은 휴대폰에서 카드를 고른 뒤에는 그 밑의 일곱 저녁까지 보여야 한다. 고르기 전에 읽은 한마디를 뺀다. */
+@media (max-width: 480px) and (max-height: 700px) {
+  #book[data-sn='pick'] .sn-instead {
+    display: none;
+  }
+  #book[data-sn='pick'] .sn-weekhead {
+    min-height: 0;
+    margin-block: 0;
+  }
+  #book[data-sn='pick'] .sn-days {
+    margin-top: 0;
   }
 }
 
@@ -13132,10 +13486,13 @@ dialog:has(.sn-none) {
   line-height: 28px;
 }
 .yr-cash small {
+  word-break: keep-all;
   margin-left: 4px;
   font-size: 12px;
 }
 .yr-cash b {
+  flex: none;
+  white-space: nowrap;
   font:
     700 17px/28px Gal,
     monospace;
@@ -13740,6 +14097,7 @@ dialog:has(.sn-none) {
   #book[data-view='yr-home'] #shell {
     align-content: center;
     min-height: calc(100vh - 150px);
+    min-height: calc(100svh - 150px);
     padding: 10px 6px 0;
   }
   #book[data-view='yr-home'] #left {
@@ -13890,6 +14248,7 @@ dialog:has(.sn-none) {
   }
   .yr-phone .yr-lens {
     height: min(calc((100vw - 54px) * 1.4), calc(100vh - 306px));
+    height: min(calc((100vw - 54px) * 1.4), calc(100svh - 306px));
   }
   .yr-seat {
     width: auto;
@@ -13899,6 +14258,7 @@ dialog:has(.sn-none) {
   .yr-seat .yr-lens {
     aspect-ratio: auto;
     height: min(calc((100vw - 34px) * 1.5), calc(100vh - 252px));
+    height: min(calc((100vw - 34px) * 1.5), calc(100svh - 252px));
   }
   .yr-hud {
     inset: 10px 10px auto;
@@ -14158,6 +14518,7 @@ dialog:has(.sn-none) {
     z-index: 20;
     inset: auto 0 0;
     max-height: 84vh;
+    max-height: 84svh;
     overflow: auto;
     overscroll-behavior: contain;
     padding-bottom: max(9px, env(safe-area-inset-bottom));
@@ -14387,6 +14748,7 @@ dialog:has(.sn-none) {
   }
   .yr-seat .yr-lens {
     height: calc(100vh - 224px);
+    height: calc(100svh - 224px);
   }
   #paper .yr-seat button.yr-hit {
     min-height: 74px;
@@ -14408,6 +14770,7 @@ dialog:has(.sn-none) {
   /* 매달 얼마가 모자란지까지 단추 위에 다 보이게 한다 */
   .yr-deal[data-open] {
     max-height: 95vh;
+    max-height: 95svh;
     padding-top: 8px;
   }
   #paper .yr-word {
@@ -14441,6 +14804,7 @@ dialog:has(.sn-none) {
   }
   .yr-phone .yr-lens {
     height: calc(100vh - 316px);
+    height: calc(100svh - 316px);
   }
 }
 @media (max-width: 380px) {
@@ -14507,6 +14871,7 @@ dialog:has(.sn-none) {
     max-height: none;
   }
   #book[data-view='yr-photo'] .frame {
+    height: clamp(170px, calc(100vh - 434px), 76vw);
     height: clamp(170px, calc(100svh - 434px), 76vw);
     aspect-ratio: auto;
   }
@@ -14517,9 +14882,11 @@ dialog:has(.sn-none) {
     grid-template-columns: 38% minmax(0, 1fr);
   }
   .yr-flyer .yr-pic {
+    min-height: clamp(104px, calc((100vh - 296px) / 3), 168px);
     min-height: clamp(104px, calc((100svh - 296px) / 3), 168px);
   }
   .yr-ticket .yr-pic {
+    height: clamp(110px, calc(100vh - 510px), 250px);
     height: clamp(110px, calc(100svh - 510px), 250px);
   }
 }
@@ -19552,6 +19919,10 @@ button.ad-offer.on {
   text-decoration: none;
   white-space: nowrap;
 }
+.ad-way u.no {
+  border-color: #c98a78;
+  color: #9a3c2d;
+}
 .ad-by.own {
   color: #a22f49;
 }
@@ -20533,6 +20904,40 @@ button.ad-key.check {
   font-size: 13px;
 }
 
+/* 이렇게 내면 열 집 가운데 몇 집이 다 떨어지나. 작은 집 열 채로 보인다. */
+.ad-worry {
+  margin: 8px 0 6px;
+  padding: 8px 10px;
+  border-left: 4px solid #d98a6a;
+  background: #fff4e2;
+}
+.ad-worry p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.ad-worry small {
+  display: block;
+  margin-top: 4px;
+  color: #9a3c2d;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.ad-homes {
+  display: flex;
+  gap: 5px;
+  margin-top: 6px;
+}
+.ad-homes i {
+  width: 15px;
+  height: 14px;
+  background: #5aa88a;
+  clip-path: polygon(50% 0, 100% 45%, 88% 45%, 88% 100%, 12% 100%, 12% 45%, 0 45%);
+}
+.ad-homes i.out {
+  background: #c9553f;
+}
+
 /* 여섯 장에 안 들어가는 노란 봉투 */
 .ad-yellow {
   position: relative;
@@ -21223,6 +21628,26 @@ button.ad-key.check {
     max-height: 450px;
   }
 }
+/* 옆으로 돌린 휴대폰에서는 그림이 화면을 다 차지해 아래에서 하는 말이 안 보인다. */
+@media (min-width: 811px) and (max-height: 430px) {
+  #shell:has(#paper > .ad-head) #left {
+    min-height: 0;
+  }
+  #shell:has(#paper > .ad-head) .frame {
+    flex: none;
+    height: 146px;
+  }
+}
+/* 좁은 두 칸에서는 봉투 여섯 장을 한 줄에 놓으면 대학 이름이 잘린다. 석 장씩 두 줄로 놓는다. */
+@media (min-width: 811px) and (max-width: 1000px) {
+  .ad-envs.ad-slim {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  /* 권한 사람의 얼굴이 이름을 가린다. 누가 권했는지는 맨 아랫줄에 적혀 있다. */
+  .ad-envs .ad-env s {
+    display: none;
+  }
+}
 
 /* album.css */
 /* 올해의 사진, 문틀 키, 결말, 졸업 앨범, 저장 칸에서만 쓰는 모양 */
@@ -21332,7 +21757,10 @@ button.ad-key.check {
 .photo .us .mug {
   position: absolute;
   bottom: -1px;
+  /* 앞의 값은 칸을 재지 못하는 iOS 15 가 쓴다. */
+  width: 44px !important;
   width: 74cqh !important;
+  height: 44px !important;
   height: 74cqh !important;
   background-color: transparent !important;
   filter: drop-shadow(0 0 1px #fff7e2);
@@ -22528,6 +22956,7 @@ dialog:has(.bookWide, .slotCard, .jumpCard, .snap) {
 dialog:has(.bookWide) {
   width: min(1080px, calc(100% - 22px));
   max-height: calc(92vh / var(--zoom, 1));
+  max-height: calc(92svh / var(--zoom, 1));
 }
 .bookPages {
   display: flex;
@@ -23781,9 +24210,9 @@ button.mini-check.on {
   display: block;
   font-size: 13px;
 }
-/* 단톡방 소문 */
+/* 단톡방 소문. 낮은 휴대폰에서도 두 단추가 한 화면에 들어온다 */
 .mini-room {
-  height: 380px;
+  height: clamp(280px, calc(100vh - 318px), 380px);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 12px;
@@ -24869,8 +25298,9 @@ button.mini-bit.kept {
 @media (max-width: 810px) {
   #book[data-mood='mini']:not([data-view='race']) .frame {
     width: calc(100% + var(--edge) * 2);
+    height: clamp(56.25vw, calc(100vh - 585px), 70vw);
     height: clamp(56.25vw, calc(100svh - 585px), 70vw);
-    max-height: none;
+    max-height: var(--sheet, none);
     margin-inline: calc(var(--edge) * -1);
     aspect-ratio: auto;
     border-inline: 0;
@@ -24991,8 +25421,12 @@ button.mini-bit.kept {
 }
 .ed-clock {
   position: absolute;
+  /* 앞의 값은 칸을 재지 못하는 iOS 15 가 쓴다. */
+  right: 10px;
   right: 3cqw;
+  bottom: 10px;
   bottom: 7cqh;
+  width: 60px;
   width: clamp(50px, 34cqh, 88px);
   aspect-ratio: 1;
   background:
@@ -25163,6 +25597,7 @@ button.mini-bit.kept {
 }
 .ed-papers {
   position: absolute;
+  inset: 12px 9px 14px;
   inset: 8cqh 2.5cqw 9cqh;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -25274,6 +25709,7 @@ button.mini-bit.kept {
   line-height: 1.15;
 }
 .ed-front strong {
+  font-size: 34px;
   font-size: clamp(23px, 31cqh, 46px);
   line-height: 1;
   color: #a02c25;
@@ -25342,8 +25778,17 @@ button.mini-bit.kept {
   opacity: 0;
   transform: translateY(-20cqh) rotate(4deg);
 }
+#under .ed-go {
+  display: flex;
+  gap: 8px;
+}
 #under .ed-go .fl-next {
-  width: 100%;
+  flex: 1;
+  width: auto;
+}
+#under .ed-rush {
+  flex: none;
+  min-width: 96px;
 }
 /* 들은 까닭: 움직인 수치와 알게 된 것을 한 줄에 놓는다 */
 .ed-learnt {
@@ -25552,6 +25997,28 @@ button.mini-bit.kept {
   }
   .ed-range td b span {
     font-size: 17px;
+  }
+}
+/* 태블릿이나 옆으로 돌린 휴대폰처럼 좁은 두 칸에서는 다섯 과목의 점수가 서로 겹친다. 표를 넓히고 글자를 줄인다. */
+@media (min-width: 811px) and (max-width: 1099px) {
+  .ed-eve {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    gap: 12px;
+  }
+  #caption .ed-range small {
+    font-size: 11px;
+  }
+  .ed-range td b {
+    font-size: 11.5px;
+    letter-spacing: -0.03em;
+  }
+  .ed-range td b span {
+    font-size: 17px;
+  }
+  .ed-range em {
+    padding: 0 2px;
+    font-size: 11.5px;
+    letter-spacing: -0.03em;
   }
 }
 /* 뒤집는 동안에는 화면 아래가 빈다. 네 장은 위에, 맨 나중에 볼 한 장은 아래 한가운데에 크게 놓는다 */

@@ -76,12 +76,20 @@ SPEC = {
     # 세 번째 요청서(docs/art-brief-3.md) 2장
     'outside': ('scene', 3, 3, 6),
     'worried': ('portrait', 4, 2, 6),
+    # 네 번째 요청서(docs/art-brief-4.md) 7장
+    'winter': ('portrait', 4, 2, 7),
+    'onstage': ('portrait', 4, 2, 7),
+    'cover': ('cover', 1, 1, 7),
+    'uniformshop': ('single', 1, 1, 7),
+    'grow-girl': ('mini', 4, 2, 7),
+    'grow-boy': ('mini', 4, 2, 7),
+    'troubles': ('tall', 4, 2, 7),
 }
-GROUPS = ['먼저 만들 12장', '이어서 만들 10장', '여유가 있을 때 만들 8장', '맨 나중 6장', '두 번째 요청서 11장', '세 번째 요청서 2장']
-RATIO = {'portrait': 2.0, 'mini': 2.0, 'icon': 2.0, 'scene': 16 / 9, 'single': 16 / 9}
-MIN_WIDTH = {'portrait': 1760, 'mini': 1760, 'icon': 1020, 'scene': 1660, 'single': 1660}
+GROUPS = ['먼저 만들 12장', '이어서 만들 10장', '여유가 있을 때 만들 8장', '맨 나중 6장', '두 번째 요청서 11장', '세 번째 요청서 2장', '네 번째 요청서 7장']
+RATIO = {'portrait': 2.0, 'mini': 2.0, 'icon': 2.0, 'scene': 16 / 9, 'single': 16 / 9, 'cover': 9 / 16, 'tall': 9 / 8}
+MIN_WIDTH = {'portrait': 1760, 'mini': 1760, 'icon': 1020, 'scene': 1660, 'single': 1660, 'cover': 1080, 'tall': 1800}
 # 이 크기(KB)를 넘는 그림만 줄인다. 줄인 그림에는 표시를 남겨, 다시 돌려도 또 줄이지 않는다.
-SLIM_OVER = {'portrait': 300, 'mini': 160, 'icon': 240, 'scene': 400, 'single': 300}
+SLIM_OVER = {'portrait': 300, 'mini': 160, 'icon': 240, 'scene': 400, 'single': 300, 'cover': 350, 'tall': 600}
 SLIM_MARK = 'k-ipsi slim q85'
 
 
@@ -110,7 +118,7 @@ def check(name, path):
         faults.append(f'가로 {im.width}px (최소 {MIN_WIDTH[kind]}px)')
     if path.stat().st_size > 1_100_000:
         faults.append(f'용량 {path.stat().st_size // 1024}KB (1,000KB 이하로)')
-    if kind in ('scene', 'single'):
+    if kind in ('scene', 'single', 'cover', 'tall'):
         return im, faults
     if im.mode != 'RGBA' or im.getchannel('A').getextrema()[0] > 0:
         return im, faults + ['배경이 투명하지 않음 (RGBA, 빈 곳 알파 0)']
@@ -196,6 +204,13 @@ def preview(found, out):
         else:
             kids = Image.open(ASSETS / 'kids.webp').convert('RGBA')
             for r, c, cell in cells(rgba, cols, rows):
+                if kind in ('cover', 'tall'):
+                    # 세로 그림은 가운데에 세워 둔다. 옆은 비운다.
+                    bg = Image.new('RGBA', (560, 315), '#262340')
+                    part = cell.resize((177, 315), Image.NEAREST)
+                    bg.alpha_composite(part, (191, 0))
+                    tiles.append((f'{name} {r + 1}-{c + 1}', bg))
+                    continue
                 bg = cell.resize((560, 315), Image.NEAREST)
                 if kind == 'scene':
                     bg.alpha_composite(bust(kids, 2 + 4 * (c % 2), 235), (45, 81))

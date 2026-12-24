@@ -1,6 +1,6 @@
 # 학부모 1회차 · 대학 가는 길 8년
 
-**[브라우저에서 플레이](https://nydad.github.io/play-land/k-ipsi/)**(2026년 12월 24일부터 3.1. 2.0 전 이름은 ‘K-입시’) · [Play Land 목록](https://nydad.github.io/play-land/)
+**[브라우저에서 플레이](https://nydad.github.io/play-land/k-ipsi/)**(지금 판 4.0. 2.0 전 이름은 ‘K-입시’) · [Play Land 목록](https://nydad.github.io/play-land/)
 
 초5 봄부터 대학 원서까지, 한국 학부모로 사는 육성 게임이다. 아이 이름을 짓고 계절마다 방향만 정하면 날짜가 흐른다. 아이가 학원과 집을 오가다가 일이 벌어지면 화면이 멈추고, 그때 부모가 고른다.
 
@@ -14,7 +14,17 @@
 4. **해마다 오는 날이 있다.** 큰 시험 전날 밤에는 한 번 고르고, 점수가 나오면 엎어 놓은 종이를 한 과목씩 뒤집어 본다. 여름방학, 가을 무대, 2월의 사진 한 장이 있고, 중3에는 고등학교 원서를 내고, 고3에는 대학 원서 여섯 장을 쓴다. 떨어지면 전문대나 재수를 고를 수 있다.
 5. **졸업한다.** 초6 봄부터 다달이 부은 대학 통장을 은행에서 정리하고, 그 돈으로 첫 등록금을 낸다. 여덟 해 동안 고른 것을 아이가 편지와 사진과 상장으로 돌려준다. 결말은 열여섯 가지고, 끝난 가족은 졸업 앨범에 남는다. 다음 아이부터는 학부모 2회차다.
 
-보기만 하고 싶으면 **자동 플레이**를 켠다. ‘방향은 내가’를 고르면 이야기는 저절로 지나가고 계절과 갈림길에서만 멈춘다. ‘끝까지 맡기기’를 고르면 공부 먼저, 골고루, 아이 말대로 같은 부모가 대신 앉아서 졸업까지 간다. 무엇을 왜 골랐는지 화면에 적히고, 보다가 다른 보기를 눌러도 된다.
+보기만 하고 싶으면 **자동 플레이**를 켠다. ‘방향은 내가’를 고르면 이야기는 저절로 지나가고 계절과 큰일의 시작과 끝, 갈림길에서만 멈춘다. ‘한 계절만’은 석 달 결과가 나오면 저절로 꺼진다. ‘끝까지 맡기기’를 고르면 공부 먼저, 골고루, 아이 말대로 같은 부모가 대신 앉아서 졸업까지 간다. 무엇을 왜 골랐는지 화면에 적히고, 보다가 다른 보기를 눌러도 된다.
+
+## 휴대폰으로 한다면
+
+4.0부터 휴대폰 세로 화면에 먼저 맞췄다. 한 화면에 하나씩 묻고, 그림이 크게 나오고, 고를 것은 엄지가 닿는 아래쪽에 있다. PC에서는 두 칸으로 나뉜 넓은 화면이 그대로 나온다.
+
+- **짧게 해 보기.** 첫 화면의 ‘고3 한 해만’은 일곱 해를 지낸 집 셋 가운데 하나를 맡아 원서부터 졸업까지 간다. 30분쯤 걸린다. 처음부터 하면 한 학년에 20~30분이다.
+- **쉬었다가 하기.** 석 달 결과와 학년 끝에서 ‘오늘은 여기까지’를 누르면 된다. 저장은 저절로 된다. 다시 켜면 지금 걸린 일이 한 줄로 나온다.
+- **홈 화면에 붙이기.** 첫 학년이 끝나면 한 번 권한다. 이 게임만 제 아이콘으로 깔리고, 한 번 받아 두면 인터넷 없이도 된다.
+- **저장 옮기기.** 메뉴의 ‘저장 꺼내기와 넣기’에서 파일이나 글자로 꺼내 다른 휴대폰에 넣는다. 아이폰은 홈 화면에 붙이면 저장이 따로 시작하므로 먼저 복사해 둔다.
+- **보내기.** 졸업한 집 이야기를 그림 한 장으로 저장하거나 보낸다. 아이 이름은 넣을지 고를 수 있다.
 
 ## 수치 읽는 법
 
@@ -74,11 +84,15 @@ python -m http.server 8123 --bind 127.0.0.1
 | [nature.js](nature.js), clues-a ~ e | 아이 성격과 단서, 알게 된 것을 수첩에 남기기 |
 | [highs.js](highs.js), [stories-p.js](stories-p.js), [stories-q.js](stories-q.js) | 고등학교 여덟 갈래의 확률과 원서, 중학교 때 준비하는 이야기, 들어간 학교마다 다른 세 해 |
 | [slides.js](slides.js) | 선 아래로 내려간 부부 사이, 아이와의 사이, 의욕과 그 내레이션 |
-| [flow.js](flow.js), [season.js](season.js), [panel.js](panel.js), [fridge.js](fridge.js), [start.js](start.js), [yearly.js](yearly.js) | 흐르는 화면, 방향 정하기, 가족 판과 수첩, 냉장고, 시작, 해마다 오는 날 |
+| [flow.js](flow.js), [season.js](season.js), [panel.js](panel.js), [fridge.js](fridge.js), [start.js](start.js) | 흐르는 화면, 방향 정하기, 가족 판과 수첩, 냉장고, 시작 |
+| [yeardays.js](yeardays.js), [yearly.js](yearly.js) | 해마다 오는 날의 셈과 화면: 가을 무대와 등수, 졸업 앨범, 교복, 한 학년 끝 |
+| [lastyear.js](lastyear.js) | ‘고3 한 해만’에서 고르는 집 세 채 |
+| [visit.js](visit.js), [keepsafe.js](keepsafe.js), [pwa/](pwa/) | 다시 켤 때의 한 줄과 쪽지, 저장 꺼내기와 넣기, 홈 화면 앱과 서비스 워커 |
+| [share.js](share.js), [lived.js](lived.js) | 보내는 그림 한 장, 겪은 큰일 모으기 |
 | [school.js](school.js), [admissions.js](admissions.js), [deadline.js](deadline.js), [aspiration.js](aspiration.js) | 성적과 원서, 발표와 등록 |
 | [mind.js](mind.js), [auto.js](auto.js) | 자동 플레이: 무엇을 왜 고르는지, 화면에서 대신 누르는 손 |
 | [endings.js](endings.js), [careers.js](careers.js), [memories.js](memories.js), [awards.js](awards.js), [books.js](books.js) | 결말과 진로, 사진과 상장과 앨범 |
-| [mini.js](mini.js), [house.js](house.js) | 놀이와 이사 셈 |
+| [mini.js](mini.js), [hear.js](hear.js), [house.js](house.js) | 놀이, 끝까지 듣기에서 아이가 하는 말, 이사 셈 |
 | [art.js](art.js), [artlist.js](artlist.js), [sound.js](sound.js) | 화면 그림과 소리 |
 | [game.js](game.js), [older.js](older.js), [fresh.js](fresh.js) | 화면을 갈아 끼우고 저장하는 틀, 옛 아이폰에 없는 기능 채우기, 새 판이 나오면 알리기 |
 
@@ -89,6 +103,7 @@ npm test                 # 규칙, 고등학교 입시, 이야기 글, 빌드, �
 npm run test:balance     # 방식별 성적·사이·통장·고비 표
 npm run test:smoke       # 브라우저로 눌러 보기
 npm run test:keep        # 창을 둘 열거나 새로고침해도 하던 데서 이어지는지
+npm run test:safe        # 저장 꺼내기와 넣기, 홈 화면 앱
 npm run test:screens     # 화면을 하나씩 열어 넘치거나 겹치는 곳 찾기 (10분쯤)
 npm run test:webkit      # 사파리와 같은 엔진으로 열어 보기. webkit2gtk-driver 와 xvfb 가 없으면 건너뛴다
 ```
@@ -96,12 +111,14 @@ npm run test:webkit      # 사파리와 같은 엔진으로 열어 보기. webki
 - 이야기 글만 검사: `node tools/story_check.mjs`
 - 사건을 문서로 다시 뽑기: `node tools/story_book.mjs`
 - 새 그림 검사와 등록: `python3 tools/art_check.py`
+- ‘고3 한 해만’의 집이 아직 카드 설명과 맞는지: `node tools/last_year.mjs`
 - 곡과 효과음 재기: `npm run sound`. 악보만 보려면 끝에 `-- --score`, 들어 볼 파일을 뽑으려면 `-- --wav 폴더`를 붙인다.
 
 ## 문서
 
+- [모바일 육성 게임과 견준 리뷰와 4.0 에서 한 일](docs/mobile.md)
 - [1.0.1 을 뜯어본 리뷰와 2.0, 2.1, 3.0, 3.1 에서 한 일](docs/review.md)
-- 이미지 제작 요청서: [첫 번째(36장, 받음)](docs/art-brief.md) · [두 번째(11장, 받음)](docs/art-brief-2.md) · [세 번째(두 장, 있으면 좋음)](docs/art-brief-3.md)
+- 이미지 제작 요청서: [첫 번째(36장, 받음)](docs/art-brief.md) · [두 번째(11장, 받음)](docs/art-brief-2.md) · [세 번째(두 장, 있으면 좋음)](docs/art-brief-3.md) · [네 번째(휴대폰판 일곱 장)](docs/art-brief-4.md)
 - [큰일과 작은 일 목록과 참고한 글](docs/incidents.md)
 - [점수 기준을 어디서 가져왔나](docs/scores.md)
 - [사건 모음](docs/stories/README.md)

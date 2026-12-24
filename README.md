@@ -10,7 +10,7 @@
 | 도토리 수비대 (Acorn Guard) | [acorn-guard/](acorn-guard/) | 가을 숲에서 도토리를 줍고 초소를 키우는 3D 타워 디펜스. 3.0.9부터 스무 스테이지·120웨이브다. 네 굴에서 합류하는 길을 지키고 마지막 대왕 곰을 막는다 | <https://nydad.github.io/play-land/acorn-guard/> · [안드로이드 APK(게임 하나)](https://nydad.github.io/play-land/apk/acorn-guard.apk) · <https://acorn-defense.web.app/> (Firebase) |
 | 참치랜드 (Tuna Land) | [tuna-land/](tuna-land/) | 참치를 잡아 손질하고 팔아서 작은 캠프를 참치랜드로 키우는 3D 아케이드 경영 게임 | <https://nydad.github.io/play-land/tuna-land/> · <https://tuna-land.web.app/> (Firebase) |
 | 고스트 슬러거 (GHOST SLUGGER) | [ghost-slugger/](ghost-slugger/) | 자정의 을지로부터 인왕산까지 여섯 거리를 달리며 배트로 귀신을 날리는 2D 벨트스크롤 액션. 타자 네 명 중 한 명을 골라 도깨비공을 되치고, 금관 사냥과 쉼터 사이를 달리며 보스 6명에게 도전한다. 기본 난도 일반 봇 기준 전투는 약 30분. 1인용, 키보드·패드·터치 | <https://nydad.github.io/play-land/ghost-slugger/> (APK에는 아직 없다) |
-| 학부모 1회차 | [k-ipsi/](k-ipsi/) | 초5 봄부터 대학 원서까지 한국 학부모로 사는 육성 게임. 계절마다 방향만 정하면 날짜가 저절로 흐르고, 일이 벌어지면 멈춰서 고른다 | [웹에서 플레이](https://nydad.github.io/play-land/k-ipsi/)(3.1) |
+| 학부모 1회차 | [k-ipsi/](k-ipsi/) | 초5 봄부터 대학 원서까지 한국 학부모로 사는 육성 게임. 계절마다 방향만 정하면 날짜가 저절로 흐르고, 일이 벌어지면 멈춰서 고른다. 휴대폰 세로 화면에 먼저 맞췄다 | [웹에서 플레이](https://nydad.github.io/play-land/k-ipsi/)(4.0) |
 | 육아 1회차 | [yuga/](yuga/) | 맞벌이 가족의 일상과 아이의 첫 8년을 함께 만드는 육성 게임 | [웹에서 플레이](https://nydad.github.io/play-land/yuga/) |
 
 ## 육아 1회차
@@ -23,7 +23,7 @@
 
 처음 이름은 K-입시였다. 폴더와 웹 주소는 그대로 `k-ipsi`다.
 
-[실행과 조작](k-ipsi/README.md) · [1.0.1 리뷰와 2.0의 방향](k-ipsi/docs/review.md) · 이미지 제작 요청서 [첫 번째](k-ipsi/docs/art-brief.md)·[두 번째](k-ipsi/docs/art-brief-2.md)·[세 번째](k-ipsi/docs/art-brief-3.md) · [사건 모음](k-ipsi/docs/stories/README.md)
+[실행과 조작](k-ipsi/README.md) · [1.0.1 리뷰와 2.0의 방향](k-ipsi/docs/review.md) · 이미지 제작 요청서 [첫 번째](k-ipsi/docs/art-brief.md)·[두 번째](k-ipsi/docs/art-brief-2.md)·[세 번째](k-ipsi/docs/art-brief-3.md)·[네 번째](k-ipsi/docs/art-brief-4.md) · [모바일 게임과 견준 리뷰](k-ipsi/docs/mobile.md) · [사건 모음](k-ipsi/docs/stories/README.md)
 
 초5 봄부터 고3, 선택하면 재수까지 이어지는 한국 가족 육성 게임이다. 1.0 때 쓴 기획서와 조사 자료, 검증 기록은 [k-ipsi/README.md](k-ipsi/README.md)의 끝에 모아 두었다.
 
@@ -69,7 +69,7 @@ npm test                                    # site-dist/를 /play-land/ 아래�
 - 소스 브랜치에는 APK를 넣지 않는다. 공개용 두 파일은 `hub/apk/` 또는 `PLAY_LAND_APK_DIR`에서 사이트 빌드로 복사한다. gh-pages와 GitHub 릴리스에 같은 서명본을 올리는 순서는 [배포 절차](acorn-guard/docs/DEPLOY.md)의 "play land 사이트(GitHub Pages)"에 있다.
 - 올리기: `site-dist/` 안의 파일을 그대로 `gh-pages` 브랜치 뿌리에 커밋한다(`hub/scripts/deploy-pages.sh`). 서비스 워커와 옛 워커 물리기는 [acorn-guard/docs/DEPLOY.md](acorn-guard/docs/DEPLOY.md)의 'play land 사이트'에 있다.
 - 고스트 슬러거만 올리기(APK 없이): `hub/scripts/deploy-pages.sh [--dry-run] --web-only <고스트 슬러거 버전> "<요약>"`. APK 검사를 건너뛰고, `origin/gh-pages`를 받아 임시 폴더에 풀어 둔다. 사이트는 그 판에서 `apk/`(`PLAY_LAND_APK_DIR`, 설치 링크와 크기가 그대로)와 다른 게임 전부(`PLAY_LAND_KEEP`, 폴더·버전·허브 카드가 라이브 그대로)를 가져오고 고스트 슬러거만 새로 빌드한다. 이 브랜치에 없는 게임이 라이브에 있으면 그 폴더와 카드, 허브 화면까지 라이브의 것을 쓴다. 복사할 때 `apk/`는 건드리지 않고, `apk/`나 그대로 둔 게임 폴더가 바뀌면 멈춘다. 커밋은 "Deploy play land with 고스트 슬러거 <버전>: <요약>", `HEAD:refs/heads/gh-pages`만 올리고, `ghost-slugger/`와 `sw.js`가 새 빌드를 줄 때까지 기다린다. APK는 관리자 PC에서만 서명하므로, APK를 새로 만들지 않고 올릴 때 이 방법을 쓴다.
-- 학부모 1회차와 허브만 올릴 때는 `hub/scripts/deploy-pages.sh [--dry-run] --k-ipsi 3.1.0 "<요약>"`을 쓴다. 공개된 다른 게임과 APK를 가져와 검사하고, 바뀐 허브 파일과 `k-ipsi/`만 교체한다. 이 기능을 포함하는 브랜치로 빌드해야 목록과 오프라인 캐시에 모든 게임이 들어간다.
+- 학부모 1회차와 허브만 올릴 때는 `hub/scripts/deploy-pages.sh [--dry-run] --k-ipsi 4.0.0 "<요약>"`을 쓴다. 공개된 다른 게임과 APK를 가져와 검사하고, 바뀐 허브 파일과 `k-ipsi/`만 교체한다. 이 기능을 포함하는 브랜치로 빌드해야 목록과 오프라인 캐시에 모든 게임이 들어간다.
 - 육아 1회차만 올릴 때는 저장소 루트에서 `hub/scripts/deploy-pages.sh --dry-run --yuga "$(node -p "require('./yuga/package.json').version")" "변경 요약"`으로 먼저 확인하고 `--dry-run`을 빼고 실행한다. 다른 게임과 APK는 현재 공개된 파일을 그대로 쓴다. 기존 게임 중 하나라도 목록이나 오프라인 캐시에서 사라지면 배포를 멈춘다.
 - Firebase 허브(`play-land.web.app`)는 전처럼 로그인한 PC에서 따로 올린다: 저장소 뿌리에서 `firebase deploy --only hosting:play-land --project nydad-labs`(`firebase.json`이 `site-dist/`를 올리고 `apk/`는 Pages로 돌린다). Pages와 같은 판을 올리려면 배포가 끝난 뒤 `site-dist/`를 비우고 `git archive origin/gh-pages | tar -x -C site-dist`로 gh-pages의 파일을 풀어 올린다.
 - 아이콘은 `hub/icon.svg`에서 `npm run icons`로 다시 그린다. 허브 스크린숏은 `npm run shots -- <폴더>`.

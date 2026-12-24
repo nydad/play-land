@@ -1,7 +1,7 @@
 {
   "name": "k-ipsi",
   "description": "학부모 1회차. 초5 봄부터 대학 원서까지, 한국 학부모로 사는 육성 게임",
-  "version": "3.1.0",
+  "version": "4.0.0",
   "type": "module",
   "private": true,
   "scripts": {

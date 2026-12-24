@@ -2210,7 +2210,7 @@ const { home, prologue, help, careerStep, startKit } = (() => {
     })
   }
   // ── 동네 엽서 ─────────────────────────────────────────
-  // 동네 사진이 들어오기 전까지는 코드로 그린 엽서를 붙인다.
+  // 느린 회선에서 동네 사진(regions)을 받는 동안 붙여 두는, 점으로 찍은 엽서다.
   const PW = 112,
     PH = 63
   function kit(g) {
@@ -2567,7 +2567,7 @@ const { home, prologue, help, careerStep, startKit } = (() => {
       for (let x = 0; x < PW; x += 9) k.p('#94796a', x + 4, 58 + ((x / 9) % 2) * 2, 4)
     },
   ]
-  // 새 동네 그림이 들어오면 그 사진을 쓴다. 칸 순서는 그림 요청서를 따른다.
+  // 동네마다 쓰는 사진 [시트 칸]. 다 받았으면 엽서 대신 이것을 붙인다.
   const albumOf =
     'regions 0,regions 1,regions 2,regions 4,regions 6,regions 8,' +
     'regions 7,regions 3,regions 5,moments3 7,moments3 8'

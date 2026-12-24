@@ -22,7 +22,7 @@ const { fridgeDoor, ladderRow, ladderStrip, wayWord, fridgeRefresh, fridgeSheet,
     // 정시 발표까지 다 끝났는데 갈 곳이 없으면 있는 그대로 적는다.
     if (s.turn >= 119 && !s.queue?.some((q) => q.kind === 'decisions')) return '갈 곳은 아직 정하지 않았어요'
     if (finished(s)) return '이제 기다리는 일만 남았어요'
-    if (!look.clear) return `어디쯤인지는 입시 정보 20부터 보여요. 지금 ${Math.round(s.정보)}`
+    if (!look.clear) return `갈 대학은 입시 정보 20부터 보여요. 지금 ${Math.round(s.정보)}`
     // 초등과 중학생 집의 자리는 고3까지 자랐을 때를 셈한 것이다. 지금 등수로 거기에 간다는 말로 읽히면 안 된다.
     return `${year(s) < 7 ? '이대로 크면' : '지금 이대로면'} <b>${place(look)}</b>쯤`
   }
@@ -238,12 +238,16 @@ const { fridgeDoor, ladderRow, ladderStrip, wayWord, fridgeRefresh, fridgeSheet,
     if (aim) return `<span class="fr-head"><span>${aim.won ? '3월부터 다닐 학교' : aim.by ? aim.by.replace(/ 정함$/, ' 정한 고등학교') : '가고 싶은 고등학교'}</span>${betTag(s) || `<span class="fr-key"><small>${aim.left}</small></span>`}</span>${aimRowOf(s, aim)}`
     const look = ladder(s)
     // 약속을 걸어 둔 동안에는 그 쪽지가 자석 설명 자리에 붙는다.
-    return `<span class="fr-head"><span>${headline(s, look)}</span>${betTag(s) || key(s, look)}</span>${ladderRow(s)}${goals(s)}`
+    return `<span class="fr-head"><span>${headline(s, look)}</span>${betTag(s) || key(s, look)}</span>${ladderRow(s)}${goals(s, wayWord(s))}`
   }
   // 배치표 밑에 적는 두 줄. 별 붙인 부탁이 어디까지 왔는지와, 코앞일 때만 다음 칸까지 남은 점수.
-  function goals(s) {
-    const ask = typeof asks === 'undefined' ? null : asks.now(s),
-      near = nearOf(s)
+  // 가족 줄 맨 위에 이미 붙은 말(top)은 또 적지 않는다.
+  function goals(s, top = '') {
+    const has = (text) => top === text,
+      now = typeof asks === 'undefined' ? null : asks.now(s),
+      next = nearOf(s),
+      ask = now && !has(now.text) && !has(now.brief) ? now : null,
+      near = next && !has(nearText(next)) ? next : null
     if (!ask && !near) return ''
     return `<span class="fr-goals">${ask ? `<span class="fr-near">${ask.text}</span>` : ''}${near ? `<span class="fr-near">${nearText(near)}${pips(near.pips)}</span>` : ''}</span>`
   }

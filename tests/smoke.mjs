@@ -114,6 +114,8 @@ async function controls(w, p) {
     await until(page, () => view !== 'flow' || !!flow.gate, 15000)
     const from = await stand(page)
     if (from.view !== 'flow') return false
+    // 계절 화면의 표시가 남으면 휴대폰에서 큰일 이름과 도장이 그 계절 내내 안 보인다.
+    if (await page.evaluate(() => 'sn' in document.getElementById('book').dataset)) w.wrong('흐르는 화면에 계절 화면의 표시가 남아 있다')
     if (!from.gate) return w.wrong('글이 있는 주에서 멈춰 서지 않는다') || true
     await page.waitForTimeout(1500)
     const still = await stand(page)

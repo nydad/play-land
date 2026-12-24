@@ -17,7 +17,7 @@ const {
   yearTools,
 } = (() => {
   // ── 함께 쓰는 도우미 ──────────────────────────────────
-  // 다른 담당의 함수가 아직 없어도 화면은 열린다.
+  // 다른 파일의 함수가 빠져도 화면은 열린다.
   const sound = (name) => typeof sfx === 'function' && sfx(name)
   const music = (name) => typeof tune === 'function' && tune(name)
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches

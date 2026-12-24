@@ -676,7 +676,7 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
       key: 'luck',
       weigh: (x) => (x.guess - x.score - 2) / 4,
       fx: '의욕+3 신뢰+2',
-      tip: '실력은 {짐작}점쯤이에요. 이번에는 운이 없었어요.',
+      tip: '{과목} 실력은 {짐작}점쯤이에요. 이번에는 운이 없었어요.',
       face: 'uneasy',
       then: [
         '“헷갈리는 두 문제를 찍었는데 둘 다 틀렸어.” 시험지에 답을 고친 자국이 있다. 고치기 전 것이 맞는 답이었다.',
@@ -769,7 +769,7 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
       key: 'luck',
       weigh: (x) => (x.score - x.guess - 3) / 4,
       fx: '의욕+3 신뢰+2',
-      tip: '실력은 {짐작}점쯤이에요. 이번에는 운도 좋았어요.',
+      tip: '{과목} 실력은 {짐작}점쯤이에요. 이번에는 운도 좋았어요.',
       then: [
         '“{과목}은/는 찍은 게 네 개 다 맞았어.” {아이}이/가 목소리를 낮췄다. {다른부모}한테는 실력이라고 하기로 했다.',
         '“아침에 버스에서 본 쪽이 나왔어.” 그날 버스에서까지 책을 보길래 진작 좀 하지 그랬냐고 핀잔을 줬는데, 그때 본 게 나왔단다.',

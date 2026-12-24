@@ -686,8 +686,9 @@ function forecast(s, choice = {}, weeks = 12) {
   // 이번에 새로 넣어 보는 한정 카드의 값도 세 달 안에 나갈 돈이다.
   const only = z.once !== s.once && typeof onceNow === 'function' ? onceNow(z)?.price || 0 : 0
   const due = [...Array(months).keys()].map((i) => yearlyBills[month({ turn: s.turn + i })]).filter(Boolean)
-  if (only) due.push(['이번에 고른 카드', only])
-  const bills = sum(due.map(([, n]) => n))
+  if (only > 0) due.push(['이번에 고른 카드', only])
+  // 물건을 파는 카드는 거꾸로 돈이 들어온다.
+  const bills = sum(due.map(([, n]) => n)) + Math.min(0, only)
   // 명절과 보험료처럼 그동안 나갈 돈까지 넣어 다달이 얼마가 남는지 말한다.
   const net = Math.round(money.net - bills / months)
   // 한 해를 내다볼 때도 책 더미는 세 달 치로 센다. 그래야 방향끼리 견줄 수 있다.
@@ -809,7 +810,7 @@ function monthMoney(s, plain = false) {
   const living =
     s.living +
     [
-      [14, 38, 56, 48],
+      [14, 18, 20, 18],
       [22, 44, 58, 50],
       [2, 8, 10, 12],
     ][s.family.diff][st] +
@@ -1164,7 +1165,9 @@ function feedOf(act) {
 const collegeTalk = /수능|모의고사|원서|대학(?! 통장)|입시|수시|정시/
 // 무거운 일이 있던 주에는 신난 줄이 끼어들지 않는다.
 const sunny = (r) =>
-  ['cheer', 'giggle', 'proud'].includes(r.face) || r.run === 'cheer' || ['♪', '반짝', '♥'].includes(r.emote)
+  ['cheer', 'giggle', 'proud'].includes(r.face) || r.run === 'cheer' || ['♪', '반짝', '♥'].includes(r.emote) || merry.test(String(r.t))
+// 얼굴이 웃고 있지 않아도 신나는 날의 얘기다.
+const merry = /장기 ?자랑|학예회|발표회|축제|체육 대회|운동회|소풍|노래방|놀이공원/
 // 남해에는 강변도 지하철도 없다. 짝이 나가 있는 동안에는 그림에도 짝이 서지 않는다.
 const seaside = { river: 'beach', riverBike: 'beach', subway: 'busStop' }
 const alone = { family: 'me', couple: 'meOnly', partner: 'child' }
@@ -1209,7 +1212,7 @@ function feedLine(s, act, extra = {}) {
     if (s.turn >= 118 && year(s) === 9 && on(s, 'hired') && /교복|등교|교문|담임|급식|매점|야자|수업|교실/.test(String(r.t))) continue
     if (mutes.length && mutes.some((m) => m.test(String(r.t)))) continue
     if (odd.amiss.length && amiss(s, String(r.t), odd.amiss)) continue
-    if ((s.hush > 0 || affairHeavy(s)) && sunny(r)) continue
+    if ((s.hush > 0 || affairLow(s)) && sunny(r)) continue
     if (!extra.again && staleStuff(s, odd.stuff)) continue
     if (extra.out != null && r.out != null && r.out !== extra.out) continue
     if (r.sub != null && r.sub !== extra.sub) continue
@@ -1245,7 +1248,7 @@ function feedLine(s, act, extra = {}) {
   const moved = r.fx ? applyEffects(s, r.fx) : []
   const line = {
     act,
-    text: tell(s, r.t, extra.sub != null ? { 과목: subjectName(extra.sub) } : null),
+    text: tell(s, typeof klass === 'undefined' ? r.t : klass.again(s, r.t), extra.sub != null ? { 과목: subjectName(extra.sub) } : null),
     out: extra.out ?? null,
     day: extra.day ?? null,
     key: extra.key || '',
@@ -1258,6 +1261,7 @@ function feedLine(s, act, extra = {}) {
     moved,
   }
   habitTold.add(line)
+  if (typeof klass !== 'undefined') klass.spoke(s, line.text)
   return line
 }
 // 고2 1월에 기숙 캠프를 보냈으면 그달은 집에 아이가 없다. 뒷이야기가 줄에 서 있는 것만 봐도 안다.
@@ -1274,7 +1278,7 @@ const amissBook = [
   [/붕어빵|귤|목도리|뜨개질|군고구마|손난로|핫팩/, (s) => month(s) > 3 && month(s) < 10],
   [/모기|선풍기|에어컨|수박|팥빙수|매미/, (s, t) => (month(s) > 10 || month(s) < 4) && !/지난여름|작년 여름|여름에/.test(t)],
   [/시험 기간|시험이 다음 주/, (s) => [1, 2, 3, 8].includes(month(s))],
-  [/학교에서|급식|교실|수업|체육|등교|하굣길|동아리|발표|쪽지 시험|지난번 시험지|반 애들|학교에 있다|학교에 남아서|선생님이 시험에|선생님한테 물어|조별 과제|쉬는 시간/, (s, t) => absentNow(s)],
+  [/학교에서|급식|교실|수업|체육|등교|하굣길|동아리|발표|쪽지 시험|지난번 시험지|반 애들|학교에 있다|학교에 남아서|선생님이 시험에|선생님한테 물어|조별 과제|쉬는 시간|장기 ?자랑|학예회|체육 대회|학교 축제/, (s, t) => absentNow(s)],
 ]
 const amissOf = (t) => amissBook.flatMap(([words], i) => (words.test(t) ? [i] : []))
 const amiss = (s, t, list = amissOf(t)) => list.some((i) => amissBook[i][1](s, t))
@@ -1373,6 +1377,8 @@ function otherLines(s, nights, must) {
   if (!must && examPhase(s) !== 0 && typeof gifts !== 'undefined' && put(gifts.line(s))) return lines
   // 초등과 중학교는 빨리 지나간다. 두 주에 한 번만 글이 나오고, 나와도 한 줄이다. 고등학교부터 찬찬히 본다.
   const young = early(s)
+  // 이번 계절에만 고른 카드의 두 줄은 그 계절 안에 나와야 한다(onlys.js).
+  if (!must && put(afterLine(s, (x) => x.id.startsWith('only-')))) return lines
   // 문자에 거듭 답을 안 한 집에서는 아이가 저녁에 그 얘기를 꺼낸다(buzz.js).
   if (!must && !s.omen && examPhase(s) !== 0 && put(buzz.line(s))) return lines
   // 걱정거리와 뒷이야기만 몇 달씩 이어지면 사는 집처럼 안 보인다. 한동안 안 나왔으면 그 주는 살림 얘기부터 한다.
@@ -1397,7 +1403,7 @@ function otherLines(s, nights, must) {
   // 시험이 끝난 뒤에 문제집을 채점하지는 않는다.
   if (s.grown && finished(s)) s.grown = null
   // 모둠 과제로 싸우는 동안에는 과목이 재미있다는 말을 쉰다.
-  if (s.grown && !(s.hush > 0) && s.affair?.id !== 'group' && put(grownLine(s))) return lines
+  if (s.grown && !(s.hush > 0) && !affairLow(s) && s.affair?.id !== 'group' && put(grownLine(s))) return lines
   if (put(ruleLine(s)) || put(fundLine(s)) || put(clueLine(s))) return lines
   // 무거운 일이 있던 주에는 그 집 공기부터 보인다. 농담도 자랑도 잠깐 쉰다.
   if (s.hush > 0) {
@@ -1507,7 +1513,7 @@ function dormLines(s) {
         (s) => grownUps(s.wake?.id) && wakeLine(s),
         afterLine,
         fundLine,
-        (s) => s.grown && !(s.hush > 0) && grownLine(s),
+        (s) => s.grown && !(s.hush > 0) && !affairLow(s) && grownLine(s),
         (s) => typeof paths !== 'undefined' && paths.line(s, onlyWeekend),
       ]
     for (const work of told) {
@@ -1884,6 +1890,7 @@ function closeMonth(s) {
   if (typeof closeDeed === 'function') {
     closeLateBet(s)
     closeDeed(s)
+    closeOnce(s)
   }
   issueMonth(s)
   if (typeof childChoice === 'function') putChildNight(s)
@@ -2199,26 +2206,31 @@ function remember(s, kind, row) {
   if (row) (s.said ||= {})[talkId(kind, row)] = s.turn
   return row
 }
-// 이번 계절에 내밀 방향 다섯 장. 한정 카드가 있으면 지금 가장 덜 필요한 카드 한 장이 자리를 내준다.
+// 이번 계절에 내밀 방향 다섯 장. 한정 카드가 한두 장 있으면 지금 가장 덜 필요한 카드가 그만큼 자리를 내준다.
 // 자리를 내준 카드는 한정 카드의 instead 에 적어, 화면이 말없이 지우지 않게 한다.
 function seasonDirs(s) {
   const rows = Object.entries(childDirs).map(([key, d]) => {
     const board = planBoard(s, key)
     return { key, ...d, board, wished: key === s.wishDir, ...forecast(s, { dir: key, board }) }
   })
-  const only = typeof onceOffer === 'function' ? onceOffer(s) : null,
-    seat = only && onceSeat(s, rows)
-  if (!seat) return rows
-  const { base, name, line, good, bad } = only,
-    board = onceBoard(s, only)
-  const card = {
-    ...{ key: 'once', only, base, name: tell(s, name), line: tell(s, line), good, bad, board, wished: false },
-    instead: { key: seat, name: childDirs[seat].name },
-    ...forecast(s, { dir: base, board, ...onceWith(s, only.key) }),
-  }
-  // 가운데에 놓아야 휴대폰에서도 어느 카드를 보고 있든 옆에 걸려 보인다.
-  const others = rows.filter((r) => r.key !== seat)
-  return [...others.slice(0, 2), card, ...others.slice(2)]
+  // 가운데에 놓아야 휴대폰에서도 어느 카드를 보고 있든 옆에 걸려 보인다. 두 장이면 여느 카드 사이에 하나씩 끼운다.
+  const gone = [],
+    cards = (typeof onceOffers === 'function' ? onceOffers(s) : []).map((only, i) => {
+      const { base, bad } = only,
+        board = onceBoard(s, only),
+        seat = onceSeat(s, rows, gone),
+        [name, line, good] = ['name', 'line', 'good'].map((part) => tell(s, onceSay(s, only, part)))
+      gone.push(seat)
+      return {
+        ...{ key: i ? 'once' + (i + 1) : 'once', only, base, name, line, good, bad, board, wished: false },
+        instead: { key: seat, name: childDirs[seat].name },
+        ...forecast(s, { dir: base, board, ...onceWith(s, only.key) }),
+      }
+    })
+  const list = rows.filter((r) => !gone.includes(r.key))
+  if (cards.length > 1) list.splice(1, 0, cards[0], list.splice(1, 1)[0], cards[1])
+  else list.splice(2, 0, ...cards)
+  return list
 }
 const needsSeason = (s) =>
   s.turn % 3 === 0 && s.seasonAt !== s.turn && !finished(s) && !(year(s) >= 9 && month(s) === 12 && !on(s, 'hired'))
@@ -2287,8 +2299,8 @@ function setSeason(s, choice = {}) {
     remember(s, 'review', row)
     if (fit) s.known[fit.key] = fit.good ? 1 : -1
   }
-  const card = typeof onceOffer === 'function' ? onceOffer(s) : null,
-    only = card && card.key === choice.once ? card : null,
+  const offers = typeof onceOffers === 'function' ? onceOffers(s) : [],
+    only = offers.find((c) => c.key === choice.once) || null,
     night = childNight(s)
   s.dir = only ? only.base : childDirs[choice.dir] ? choice.dir : s.dir
   takeRole(s, choice.role)
@@ -2305,7 +2317,7 @@ function setSeason(s, choice = {}) {
   // 마음이 움직이는 것과 카드값이 나가는 것까지 이 계절의 일로 친다.
   const before = snapshot(s),
     { heard, full, fx } = seasonHeart(s, { dir: s.dir, board: s.board, once: only?.key }),
-    spent = card ? settleOnce(s, only?.key) : null
+    spent = offers.length ? settleOnce(s, only?.key, offers) : null
   s.pace = paceOf(forecast(s))
   const moved = joinedMoves(spent?.moved || [], applyEffects(s, fx), wished ? applyEffects(s, '의욕+3') : []),
     mine = swapsOf(s, plan, choice.mine)

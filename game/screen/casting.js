@@ -1,6 +1,6 @@
 'use strict'
 // 글을 읽고 어느 그림을 쓸지 고른다. 화면(DOM)을 건드리지 않아서 시험에서도 그대로 부른다.
-// 새 그림은 artlist.js 에 이름이 오르면 그때부터 쓴다. has(시트 이름)이 그것을 묻는 함수이고, 없는 그림은 고르지 않는다.
+// has(시트 이름)은 그 그림이 artlist.js 에 적혀 있는지 묻는 함수이고, 없는 그림은 고르지 않는다.
 //   casting.placeOf(장면, 형편, has)   글에 나온 음식, 물건, 자리에 맞는 칸. 없으면 원래 장소 그대로
 //   casting.viewOf(열쇠말, 장면, 형편, has)  우리 집을 다른 쪽에서 본 칸(house2). 없으면 빈 글
 //   casting.palOf(s, 글)            그 글의 친구가 단짝이 아니면 그 아이의 칸(0~3), 아니면 -1
@@ -49,6 +49,33 @@
   const bench = words('playground river shadows street regions:5'),
     pairs = words('crush friend')
 
+  // ── 집 안의 다른 자리 ── 흐르는 줄은 거실과 부엌에 몰려 있다. 글에 나온 자리가 따로 있으면 거기를 보여 준다.
+  // [갈 자리, 지금 자리, 나오는 사람, 글에 있어야 할 말, 있으면 안 되는 말, 빛, 열에 몇 번]
+  const grown = /^(couple|partnerOnly|meOnly)$/,
+    nooks = [
+      ['house:8', words('living kitchen kitchenNight desk'), null, /양치|이를 닦|칫솔|세수하|거울|샴푸|머리를 감|욕실에/, /문 앞|안 나[오와]|노래|독서실|책상|숙제|식탁|부엌|소파|거실|할머니|가방|상자|뛰어|콧수염|화장실까지|침대|잠망경|10월|무대|도로 들어갔|친해|통화|하고 간다|안고 갔|주문|한 소리|한 시간째/, null, 1],
+      ['house:7', words('living kitchen door'), null, /베란다에|빨래를 (널|걷|돌)|빨래가 다|세탁기를|방울토마토가|상추/, /숨겨|거실|식탁|버스|밤|신발|전화를 받|개[다고는던]|뒤져/, /^(day|)$/, 1],
+      ['elevator', words('living door'), null, /엘리베이터에서|엘리베이터를 (탔|타)/, /고장|계단|문을 닫/, null, 1],
+      ['fridge', words('living kitchen kitchenNight'), null, /냉장고에 붙|달력에/, /밥|먹|보니까/, null, 1],
+      ['moments4:3', words('living kitchen kitchenNight desk'), grown, /영수증|가계부|명세서|카드값|이자가|통장을|대출|생활비|등록금|관리비|월세|보험료/, /밥|국을|전화|냉장고|텔레비전|소파|먹|커피|마시|화장실|방문|거실|누웠|엊그제|크게 싸웠|식탁|말을 안/, null, 0.8],
+      ['chat', words('living kitchen kitchenNight'), /^(meOnly|couple)$/, /단톡방|카톡|문자[를가에로]|프로필/, /전화|밥|내밀|텔레비전|소파|거실|식탁|국|먹|누웠|옆에서|별명|사진을 보내/, null, 0.8],
+      ['paper', words('living kitchen kitchenNight desk'), null, /채점|시험지/, /성적표|서랍|답지|파일|버[렸리]|눈치|말을 못|학원비|찢|전화|내놓|숨기|엎어|밥|먹|도로|상자|뽑|볼펜|우편|봉투|사진|다 맞|안 보여|접[어었]/, null, 0.8],
+      ['peek', words('living desk room'), /^(child)?$/, /인강|노트북/, /같이|옆에|나란히|설명|졸|자고|누워|엎드|잠들|화장실|나온|나[와왔]|보여|소리가 나면|피자|깎|식탁|텔레비전|거실|소파|전화|창문|달이|껐/, /night/, 0.6],
+      // 자리가 안 적힌 아이와의 얘기는 데리러 갔다 오는 차 안에서도 한다.
+      ['wayHome', words('living kitchen'), /^me$/, /물었|묻는다|물어봤|말했|한다|얘기/, /거실|식탁|부엌|소파|현관|밥|먹|방[에으문을은이 ]|폰|자다|누[워웠]|눕|책|공책|문제집|숙제|텔레비전|드라마|옷|바지|빨래|집에|들어[왔와오갔]|꺼내|내밀|보여|적[어었]|종이|사진|전화|문자|통화|컵|화분|고양이|강아지|아침|밤|저녁|일어|청소|냉장고|커피|용돈|가방|신발|양말|쓰레기|불을|베개|이불|시험지|성적표|영수증|달력|주말|옆에|서 있|안[아겼]|상자|봉투|통장|거울|머리|요리|국|반찬|라면|과자|약을|게임|컴퓨터|들고|펴|앉|냄새|서랍|창|벽|의자|수첩|냉동|화장실|영화|영상|뉴스|설거지|구[워웠]|찾[아느]|양파|그렸|시장|발라|옮|쉬|방학/, /^(dusk|)$/, 0.5],
+      ['house:9', words('living kitchenNight'), grown, /./, /거실|식탁|부엌|소파|텔레비전|드라마|영화|영상|뉴스|홈쇼핑|현관|냉장고|밥|국[을이물]|라면|설거지|그릇|커피|술|맥주|마시|책상|베란다|방문|각방|방에|방 불|방까지|이혼|원룸|짐[을은]|나가|나갔|들어[와왔오갔]|청소|빨래|반찬|과일|깎|간식|야식|빵|먹|약속|나란히|퇴근|밖에|마주|피아노|달력|대야|발[이을]|걸었|꿰매|피자|저녁을|배달|인터폰|바구니|게임|옆에 있|불을 끄고 다|창|종이|공책|쓰고|틀어|입원|통장|앞 동|시끄럽|옆에 앉|발표 날/, /night/, 0.8],
+      // 아이 방에도 책상이 있다.
+      ['room', words('desk'), /^(child)?$/, /./, /거실|옆에|나란히|식탁|소파|발등|고양이|강아지|같이|과외|선생님이|부엌|마주|텔레비전|나와|나온/, /^(night|dusk|)$/, 0.4],
+      ['room', words('living'), /^(child)?$/, /방에 가 보니|제 방에서|침대에|방에서 안 나/, /거실|소파|텔레비전|바닥/, null, 1],
+    ]
+  function nookOf({ place, light = '', who = '', tag }, text, o) {
+    if (tag) return ''
+    // 뒤에 잠깐 나온 말로 자리를 옮기지 않게 앞머리만 본다.
+    const head = text.trim().slice(0, 46)
+    const hit = nooks.find(([, from, cast, yes, no, sky]) => from.has(place) && (!cast || cast.test(who)) && yes.test(head) && !no.test(text) && (!sky || sky.test(light)))
+    return hit && dice('nook/' + o.turn + text.length) < hit[6] ? hit[0] : ''
+  }
+
   function placeOf(scene, o, has) {
     const { place, light = '', who, run } = scene,
       text = (scene.title || '') + ' ' + (scene.text || ''),
@@ -83,7 +110,7 @@
       if (place === 'street' && /시장 (끝|안|골목|입구)/.test(text)) return 'outside:3'
       if (place === 'store' && /마트/.test(text) && !/편의점/.test(scene.tag || '')) return 'outside:1'
     }
-    return place
+    return (run && nookOf(scene, text, o)) || place
   }
 
   // ── 우리 집을 다른 쪽에서 ── settled 는 거실에 놓아둔 물건이 있는 집이다. 그 집은 물건이 보이는 쪽을 더 자주 보여 준다.
@@ -110,6 +137,7 @@
     if (key === 'kitchenNight') return light !== 'dusk' && !day && half < 0.5 ? 'house2:3' : ''
     if (key === 'desk') {
       if (o.now === 0) return !late && half < 0.7 ? 'house2:7' : ''
+      if (o.now === 1) return half < 0.5 && (day || late) ? (day ? 'house2:7' : 'house2:8') : ''
       return o.now === 2 && !day && half < 0.7 ? 'house2:8' : ''
     }
     // 방문이 조금 열린 저녁 복도. 문을 닫았다는 글에는 안 맞는다.
@@ -152,7 +180,7 @@
 
   // ── 큰일이 터진 날의 세로 장면 ── 여기 없는 큰일은 사람을 세운다.
   const troubles = Object.fromEntries(
-    ['lend scam bet account', 'lost scold ai', 'left meme talk leak insult night', 'cut three newkid party breakup', 'voice', 'sick cast granny', 'skip parttime team', 'debt hakwon moms'].flatMap((row, i) =>
+    ['lend scam bet account', 'lost scold ai', 'left meme talk leak insult night susi', 'cut three newkid party breakup rival', 'voice', 'sick cast granny', 'skip parttime team', 'debt hakwon moms fee'].flatMap((row, i) =>
       row.split(' ').map((id) => [id, i + 1]),
     ),
   )

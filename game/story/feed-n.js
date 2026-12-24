@@ -85,7 +85,7 @@ const linesN = (() => {
     { act: 'grandma', if: army, place: 'grandma', who: 'grandmaMe', run: 'talk', emote: '♥', t: '할머니가 {첫째} 부대에 떡을 보내겠다고 하신다. 안 받는다고 했더니 그럼 {아이}이나 먹이라며 한 상자를 주셨다.' },
     { act: 'grandma', st: [0, 1], months: [1, 2, 9], if: near, place: 'grandma', who: 'firstKid', face: 'sulky', run: 'talk', emote: '돈', t: '용돈을 {첫째}은/는 5만 원, {아이}은/는 만 원을 받았다. {아이}이/가 너무하다고 따지니 {첫째}이/가 자기 봉투에서 만 원을 꺼내 줬다.' },
     { act: 'neighbor', if: (s) => home(s) && s.flags.moved == null && s.area !== 5, place: 'elevator', who: 'moms', run: 'talk', emote: '땀', t: '엘리베이터에서 {이웃} 엄마가 {첫째}은/는 요즘 뭐 하냐고 물었다. 대답하고 나니 그럼 {아이}은/는 몇 등이냐고 묻는다. 마침 문이 열렸다.' },
-    { act: 'neighbor', st: [0, 1], if: home, place: 'moms', who: 'moms', run: 'talk', emote: '♪', fx: '정보+1', t: '첫애를 키우는 엄마들이 {첫째}은/는 어떻게 했냐고 자꾸 묻는다. 아는 척하다가 집에 와서 옛날 공책을 찾아봤다.' },
+    { act: 'neighbor', st: [0, 1], if: home, place: 'moms', who: 'moms', run: 'talk', emote: '♪', t: '첫애를 키우는 엄마들이 {첫째}은/는 어떻게 했냐고 자꾸 묻는다. 아는 척하다가 집에 와서 옛날 공책을 찾아봤다.' },
     { act: 'neighbor', st: [1, 2], if: (s) => home(s) && !!big(s).college, place: 'moms', who: 'moms', run: 'talk', emote: '...', t: '모임에서 {첫째} 대학 보낸 얘기를 해 달라고 한다. 잘한 것보다 후회한 걸 말했더니 다들 휴대폰을 내려놓고 듣는다.' },
     { act: 'friend', st: [0, 1], if: near, place: 'pcRoom', who: 'friend', face: 'cheer', run: 'cheer', emote: '♪', fx: '친구+1', t: '{첫째}이/가 {아이}이랑/랑 {친구}한테 떡볶이를 사 줬다. {친구}은/는 {형}이/가 하나 더 있었으면 좋겠다고 한다.' },
     { act: 'friend', st: [1, 2], if: home, place: 'street', who: 'friend', face: 'giggle', run: 'walk', emote: '♪', t: '{친구}이/가 놀러 와서 {첫째} 사진을 보고 {아이}인 줄 알았다고 했다. {아이}은/는 자기가 훨씬 낫다고 우긴다.' },

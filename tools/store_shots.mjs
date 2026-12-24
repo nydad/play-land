@@ -56,7 +56,8 @@ function collect() {
     while (!z.end) {
       const item = current(z)
       if (!item) {
-        if (z.turn === 53 && z.week === 1) spots.flow ||= structuredClone(z)
+        // 평범한 날이라고 적으니 큰일이 없는 집을 고른다.
+        if (year(z) >= 3 && !z.affair && z.부부 > 45 && z.현금 > 0) spots.flow ||= structuredClone(z)
         weekTick(z)
         continue
       }
@@ -99,6 +100,7 @@ async function stage(what) {
   // 결말을 펴면 앨범에 남아 다음 그림이 2회차로 바뀐다.
   for (const k of Object.keys(localStorage)) if (!/shop|copy/.test(k)) localStorage.removeItem(k)
   flowClear()
+  flow.lines = []
   if (id) {
     s = structuredClone(spots.season)
     s.turn = 40
@@ -107,6 +109,8 @@ async function stage(what) {
   } else s = structuredClone(spots[kind])
   if (!s) return `${kind} 자리를 찾지 못했다`
   flow.playing = kind === 'flow'
+  // 처음 하는 사람에게만 나오는 설명 대신 평범한 한 주를 찍는다.
+  if (kind === 'flow') put(lessonKey, 2)
   view = 'game'
   if (kind === 'ending') endingView()
   else render()

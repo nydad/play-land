@@ -59,6 +59,8 @@ const scarOf = (s) => (s.scar && s.turn < s.scar.until && affairs[s.scar.id]) ||
 const scarHeat = (s) => (scarOf(s) ? (50 * (s.scar.until - s.turn)) / 12 : 0)
 // 무거운 일이 한창이거나 막 못 막고 끝난 집에는 신난 줄과 반가운 고비가 끼어들지 않는다.
 const affairHeavy = (s) => (affairOf(s) ? s.affair.heat >= 42 : !!scarOf(s) && weekNo(s) - (s.affairEnd ?? -99) < 8)
+// 아이가 겪는 큰일은 조금 잦아들어도 아직 웃을 때가 아니다. 다 풀려 갈 때까지 앞뒤와 상관없는 신난 줄을 쉰다.
+const affairLow = (s) => affairHeavy(s) || (affairOf(s)?.who === 'child' && affairPhase(s) !== 'ease')
 // 큰일이 이어지는 동안에는 말이 안 되는 이야기(clash)를 부르지 않는다.
 // 한창일 때는 신난 이야기도, 아이가 겪는 일이면 친구랑 노는 이야기도 지나갈 때까지 기다린다.
 const affairHushes = (s, e) => {
@@ -195,6 +197,9 @@ const affairFaces = {
   cast: { with: '반', for: '몸' },
   scold: { with: '선생님', for: '의심', calm: '선생님이 자기 이름만 부른다던 {아이}이/가 요즘은 그 말을 안 한다. 뒷자리에서 떠든 건 맞아서 앞자리로 옮겨 달라고 자기가 말했다고 한다.' },
   parttime: { with: '혼자', for: '거짓말' },
+  susi: { with: '혼자', for: '원서', row: true },
+  rival: { with: '단짝', for: '원서', row: true },
+  fee: { with: '식구', for: '돈', row: true },
 }
 // 집마다 고르게 오도록 재어서 맞춘 무게. 안 적힌 일은 1이다.
 const affairPull = { left: 0.63, accused: 0.52, debt: 1.34, sick: 1.36, skip: 0.62, ai: 1.06, lend: 9, cut: 1.05, party: 3.6, three: 1.25, leak: 6, punch: 0.78, team: 6, boss: 0.7, account: 6, bet: 1.1, bike: 6, lost: 0.95, meme: 1.35, scam: 0.03, newkid: 0.9, breakup: 5.3, notes: 0.69, insult: 0.86, moms: 1.7, hakwon: 0.3, voice: 0.1, granny: 0.68, floor: 0.03, group: 0.43, cast: 0.44, scold: 0.11, parttime: 0.05, talk: 1.3, copy: 0.7, vote: 1.6 }
@@ -279,8 +284,8 @@ const openMonths = (e) =>
 const kindWeight = { peer: 1.25, self: 1, school: 1, home: 0.6 }
 // 그 일이 올 수 있는 달을 모두 모은다. 이야기책과 시험이 견본 가족의 때를 정할 때 쓴다.
 const affairTurns = (s, id) =>
-  Array.from({ length: lastAffairTurn - START }, (_, n) => START + 1 + n).filter((turn) => {
-    const z = { ...s, turn, week: 1, affairs: {}, seen: {}, flags: { phone: true }, family: { ...s.family, girl: affairs[id].girl == null ? s.family?.girl : +affairs[id].girl } }
+  Array.from({ length: (affairs[id].senior ? 112 : lastAffairTurn) - START }, (_, n) => START + 1 + n).filter((turn) => {
+    const z = { ...s, turn, week: 1, ...(affairs[id].senior ? { recommendations: s.recommendations?.length ? s.recommendations : ['용마대'] } : {}), affairs: {}, seen: {}, flags: { phone: true }, family: { ...s.family, girl: affairs[id].girl == null ? s.family?.girl : +affairs[id].girl } }
     try {
       return affairMay(z, id, turn) && (!affairs[id].when || affairs[id].when(z))
     } catch {
@@ -296,7 +301,7 @@ function affairDraw(s, turn, short, taken, salt, now = false) {
     kinds = taken.map((id) => affairs[id]?.kind),
     beside = [s.lastAffair, s.affairPlan?.[1]?.id]
   const list = Object.keys(affairs)
-    .filter((id) => !!affairs[id].short === short && !taken.includes(id) && !affairFull(s, id, taken) && !affairBarred(s, id) && affairMay(s, id, turn) && (!now || (!dormMisses(s, storyOf(affairs[id].open)) && (!affairs[id].when || affairs[id].when(s)))))
+    .filter((id) => !affairs[id].senior && !!affairs[id].short === short && !taken.includes(id) && !affairFull(s, id, taken) && !affairBarred(s, id) && affairMay(s, id, turn) && (!now || (!dormMisses(s, storyOf(affairs[id].open)) && (!affairs[id].when || affairs[id].when(s)))))
     .map((id) => {
       const e = affairs[id],
         same = kinds.filter((k) => k === e.kind).length
@@ -318,7 +323,7 @@ function planAffairs(s) {
   // 앞뒤로 비워 두는 달. 고등학교는 조금 촘촘하다.
   const room = (id, turn) => (affairs[id].short ? 1 : 0) + Math.ceil((affairs[id].max ?? 28) / 4) + (turn >= 84 ? 2 : 3) - (affairs[id].short ? 1 : 0),
     order = Object.keys(affairs)
-      .filter((id) => !affairBarred(s, id))
+      .filter((id) => !affairs[id].senior && !affairBarred(s, id))
       .map((id) => {
         const e = affairs[id],
           w = (typeof e.weight === 'function' ? e.weight(s) : e.weight ?? 1) * (affairPull[id] ?? 1) * (kindWeight[e.kind] ?? 1) * (e.girl == null ? 1 : 1.3) * (met.includes(e.open) ? 0.06 : 1)
@@ -407,12 +412,15 @@ const pickNow = (s, e, p) => {
 function startAffair(s) {
   if (s.sat || finished(s)) return
   if (s.omen) return openAffair(s)
-  if (weekNo(s) - (s.affairEnd ?? -99) < (s.affairRest ?? (early(s) ? 16 : 12))) return
+  const rest = weekNo(s) - (s.affairEnd ?? -99),
+    ready = (id) => affairMay(s, id) && !dormMisses(s, storyOf(affairs[id].open)) && (!affairs[id].when || affairs[id].when(s)),
+    // 고3 봄과 여름의 큰일은 달력에 없다(senior.js). 9월 전에 끝나야 해서 앞일이 끝나고 오래 못 쉰다.
+    senior = typeof seniorYear !== 'undefined' && rest >= 5 ? seniorYear.pick(s, ready) : ''
+  if (!senior && rest < (s.affairRest ?? (early(s) ? 16 : 12))) return
   const plan = (s.affairPlan ||= planAffairs(s))
   while (plan.length && (!affairs[plan[0].id] || s.affairs?.[plan[0].id] != null)) plan.shift()
-  const ready = (id) => affairMay(s, id) && !dormMisses(s, storyOf(affairs[id].open)) && (!affairs[id].when || affairs[id].when(s))
   // 아이가 많이 지쳤거나 사이가 틀어진 집에는 그 형편에서 나올 일이 먼저 온다.
-  let id = s.week === 0 ? Object.keys(affairs).find((k) => affairs[k].urge?.(s) && !affairBarred(s, k) && ready(k) && roll(s, 'urge/' + k) < (s.flags.met?.includes(affairs[k].open) ? 0.06 : 0.4)) || '' : ''
+  let id = senior || (s.week === 0 ? Object.keys(affairs).find((k) => affairs[k].urge?.(s) && !affairBarred(s, k) && ready(k) && roll(s, 'urge/' + k) < (s.flags.met?.includes(affairs[k].open) ? 0.06 : 0.4)) || '' : '')
   if (!id) {
     const next = plan[0]
     if (!next || next.turn > s.turn) return
@@ -427,7 +435,7 @@ function startAffair(s) {
   s.lastAffair = id
   ;(s.truths ||= {})[id] = drawTruth(s, id)
   const now = weekNo(s)
-  s.omen = { id, shape: affairShape(s, id), from: now, until: now + (affairs[id].signs?.length ? 3 + Math.floor(roll(s, 'omen/' + id, 0) * 3) : 0), used: [], asked: 0 }
+  s.omen = { id, shape: affairShape(s, id), from: now, until: now + (affairs[id].signs?.length ? (affairs[id].senior ? 2 : 3) + Math.floor(roll(s, 'omen/' + id, 0) * (affairs[id].senior ? 2 : 3)) : 0), used: [], asked: 0 }
   return openAffair(s)
 }
 // 조짐이 몇 주 보인 뒤에 일이 터진다. 시험 주나 다른 일이 있는 주는 비켜 간다.
@@ -444,9 +452,9 @@ function openAffair(s) {
     return
   }
   if (s.queue.some((q) => q.kind !== 'season' && q.week === s.week && !passesBy(s, q))) return
-  if ((e.when && !e.when(s)) || !fits(s, storyOf(e.open))) {
+  if ((e.when && !e.when(s)) || !fits(s, storyOf(e.open)) || (e.senior && now > seniorYear.latest)) {
     // 여덟 주를 기다려도 때가 안 맞으면 별일 아니었던 것으로 지나간다. 조짐을 본 집에는 그 말도 한 줄 해 준다.
-    if (now - o.until > 8) {
+    if (now - o.until > 8 || (e.senior && now > seniorYear.latest)) {
       s.omen = null
       if (o.used.length) s.calm = { id: o.id, asked: o.asked }
     }
@@ -497,6 +505,8 @@ function affairWeek(s) {
   if (!e || s.sat) return closeAffair(s, 'gone')
   const now = weekNo(s),
     weeks = now - a.from,
+    // 고3 봄과 여름의 큰일은 원서를 내는 9월 전에 끝을 본다(senior.js).
+    max = e.senior ? Math.min(e.max ?? 28, seniorYear.close - a.from) : e.max ?? 28,
     // 가운데 이야기를 이만큼 겪으면 끝을 본다.
     most = a.shape ? affairBeatsOf(a.id, a.shape) : 99
   const slid = a.heat
@@ -510,7 +520,7 @@ function affairWeek(s) {
   if (s.queue.some((q) => q.affair) || awayNow(s)) return
   // 끝낼 때가 지났으면 같은 주에 다른 일이 있어도 끝부터 본다.
   // 앞 이야기를 한 지 여섯 주가 넘었으면 다음 이야기도 더 미루지 않는다. 저절로 지나가는 작은 일은 바쁜 것으로 치지 않는다.
-  const late = weeks >= (e.max ?? 28) || (a.over != null && now - a.over >= 2) || now - a.last >= (a.form === 'clock' ? 2 : e.short ? 3 : 6),
+  const late = weeks >= max || (a.over != null && now - a.over >= 2) || now - a.last >= (a.form === 'clock' ? 2 : e.short ? 3 : 6),
     // 이달에 벌써 세 번 고르는 집에서는 다음 이야기가 한두 주 기다린다.
     busy = monthFull(s) || s.queue.some((q) => q.kind !== 'season' && q.week === s.week && !passesBy(s, q))
   if ((busy && !late) || examWeek(s) === s.week) return
@@ -562,10 +572,10 @@ function affairWeek(s) {
     done = told && now - a.last >= (a.shape === 'brief' ? 2 + Math.floor(roll(s, 'brief/' + a.id, 0) * 2) : e.short ? 2 : 4)
   // 더 할 이야기가 없거나 다 가라앉았으면 정해 둔 때보다 일찍 맺는다.
   // 큰일은 가운데 이야기 둘은 보고 맺는다. 한 번 잘 골라 금세 가라앉아도 한 장면은 더 온다.
-  const thin = !told && !e.short && (a.count || 0) + (a.more || 0) < 2 && weeks < (e.max ?? 28) + 2,
-    ending = thin ? '' : weeks < (e.min ?? 8) && !((a.heat <= 4 || done) && weeks >= (a.shape === 'brief' ? 2 : e.short ? 3 : 8)) ? '' : a.heat <= 12 ? 'good' : a.heat >= 92 ? 'bad' : done || weeks >= (e.max ?? 28) ? (a.heat < 46 ? 'good' : 'bad') : ''
+  const thin = !told && !e.short && (a.count || 0) + (a.more || 0) < 2 && weeks < max + 2,
+    ending = thin ? '' : weeks < (e.min ?? 8) && !((a.heat <= 4 || done) && weeks >= (a.shape === 'brief' ? 2 : e.short ? 3 : 8)) ? '' : a.heat <= 12 ? 'good' : a.heat >= 92 ? 'bad' : done || weeks >= max ? (a.heat < 46 ? 'good' : 'bad') : ''
   // 반에서 벌어진 일은 방학에 맺지 않는다. 끝 이야기가 다 교실 얘기라서 개학하는 주까지 기다린다.
-  if (ending && e.within === 'class' && isVacation(s) && weeks < (e.max ?? 28) + 3) return
+  if (ending && e.within === 'class' && isVacation(s) && weeks < max + 3) return
   if (ending) {
     a.over ??= now
     if (now - a.last < 2 || busy) if (!late) return
@@ -945,9 +955,16 @@ function unseenRow(s, key, rows, told) {
   noteStuff(s, stuffIn(best.r.t))
   return best.r
 }
+// 오랜만에 나온 친구는 누구인지 붙이고, 이름이 나온 달을 적는다(klass.js).
+const friendly = (s, t) => {
+  if (typeof klass === 'undefined') return tell(s, t)
+  const text = tell(s, klass.again(s, t))
+  klass.spoke(s, text)
+  return text
+}
 const sceneLine = (s, act, r, more) => ({
   act,
-  text: tell(s, r.t),
+  text: friendly(s, r.t),
   out: null,
   day: null,
   key: '',
@@ -1109,15 +1126,16 @@ function afterChoice(s, e, i, slipped, title, by = false) {
 }
 const agoWords = (weeks) =>
   weeks < 2 ? '지난주' : weeks < 4 ? weeks + '주 전' : weeks < 7 ? '한 달 전' : weeks < 10 ? '두 달 전' : weeks < 15 ? '세 달 전' : '얼마 전'
-function afterLine(s) {
+// only 를 주면 그 줄만 본다. 이번 계절에만 고른 카드의 줄(only-)은 그 계절 안에 흘러야 해서 앞자리에서 먼저 묻는다.
+function afterLine(s, only = null) {
   if (!s.after?.length) return null
   const now = weekNo(s)
   // 한 달 넘게 밀린 줄은 버린다. 철이 바뀌면 거짓말이 된다.
   // 철을 안 타는 줄(backthen.js)은 keep 에 적은 주만큼 더 기다린다.
   s.after = s.after.filter((x) => now - x.at < (x.keep || 5))
-  const heavy = s.hush > 0 || affairHeavy(s)
+  const heavy = s.hush > 0 || affairLow(s)
   for (const x of s.after) {
-    if (x.at > now) continue
+    if (x.at > now || (only && !only(x))) continue
     const row = afterBook[x.id]?.[x.i],
       r = x.slipped ? row?.slip : row
     if (!r || (r.if && !r.if(s)) || (heavy && sunny(r)) || amiss(s, String(r.t))) continue
@@ -1144,6 +1162,9 @@ const calmLines = {
   voice: ['모르는 번호로 자꾸 오던 전화가 요즘은 뚝 끊겼다. 정말 광고 전화였나 보다. 그동안 벨만 울리면 괜히 놀랐다.'],
   granny: ['같은 걸 자꾸 물으시던 할머니가 요즘은 안 그러신다. 지난달 일도 나보다 잘 기억하신다. 그래도 전화는 전보다 자주 드린다.'],
   floor: ['밤에 바닥 밑에서 나던 똑똑 소리가 요즘은 안 난다. 아랫집에서도 별말이 없다. 우리 집 때문은 아니었나 보다.'],
+  susi: ['원서 얘기만 나오면 일어나던 {아이}이/가 요즘은 앉아서 끝까지 듣는다. 어디를 쓸지는 아직 말을 안 하는데 귀는 열려 있는 것 같다.'],
+  rival: ['{아이}이/가 {친구}이랑/랑 다시 같이 다닌다. 추천 때문에 서먹해지나 했는데 별일은 없었다. 오늘은 둘이 우리 집에서 라면을 끓여 먹었다.'],
+  fee: ['회사 얘기를 안 하던 {짝}이/가 오늘은 부장 흉을 봤다. 회사에서 사람을 줄인다는 말은 없던 일이 됐다고 한다.'],
   debt: ['돈 얘기만 나오면 말을 돌리던 {짝}이/가 오늘은 카드 명세서를 먼저 펴 놓고 같이 보자고 했다. 별일은 없었던 모양이다.'],
 }
 function signLine(s) {

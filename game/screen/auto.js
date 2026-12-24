@@ -164,10 +164,10 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       }
       // 결과 없이 바로 카드가 나온 계절에도 마찬가지다.
       const set = (kind, key) => all(`button[data-sn="${kind}"][aria-pressed="true"]`).some((b) => b.dataset.key === key)
-      if (step === 'child' && skimming() && !kept.shown && set('dir', kept.once ? 'once' : kept.dir) && set('role', kept.role) && button('main'))
+      if (step === 'child' && skimming() && !kept.shown && set('dir', kept.card || kept.dir) && set('role', kept.role) && button('main'))
         return { el: button('main'), why: '하던 대로', skim: true }
       if (step === 'child') {
-        const dir = kept.once ? 'once' : kept.dir
+        const dir = kept.card || kept.dir
         // 아이 카드가 지난번 그대로면 내 카드만 바꾼다.
         return skimming() && set('dir', dir) && all('button[data-sn="role"]').length ? pick('role', kept.role, roleWhy(kept.role)) : pick('dir', dir, kept.why)
       }

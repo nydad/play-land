@@ -188,7 +188,9 @@ const {
   // 그 계절에만 있던 카드를 그냥 보낸 일. 한 줄은 카드를 만든 once.js 에 적혀 있다.
   function passedLines(s) {
     if (typeof onceDirs === 'undefined') return []
-    return (s.passedBy || []).flatMap(({ key, turn }) => {
+    // 한 학년에 두 줄까지만 적는다. 한 계절에 카드가 두 장씩 나와서 다 적으면 안 한 일만 스무 줄이 넘는다.
+    const shown = (s.passedBy || []).filter((r, i, all) => all.slice(0, i).filter((x) => Math.floor(x.turn / 12) === Math.floor(r.turn / 12)).length < 2)
+    return shown.flatMap(({ key, turn }) => {
       const missed = onceDirs.find((d) => d.key === key)?.missed,
         text = typeof missed === 'function' ? missed({ ...s, turn }) : missed
       return text

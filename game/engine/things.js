@@ -85,7 +85,7 @@ const homeThings = (() => {
     const now = weekNo(s),
       since = now - (s.thingAt ?? -99)
     if (since < 3) return null
-    const come = thingList.find((t) => due(s, t) && fitting(s, t.come))
+    const come = thingList.find((t) => due(s, t) && fitting(s, t.come) && !(affairLow(s) && sunny(t.come)))
     if (come) {
       s.thingAt = now
       const got = keep(s, come)

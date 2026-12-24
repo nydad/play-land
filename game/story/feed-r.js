@@ -150,7 +150,7 @@ const linesR = [
     t: '{생일친구}은/는 주말마다 편의점에서 일한다. {아이}이/가 갔더니 삼각김밥을 하나 사 줬다. “나 한 시간 일하면 이거 여덟 개 살 수 있어.”' },
   { act: 'pal', pal: 'party', if: palIn('party', '고2-3', '고3-6', 'a'), place: 'desk', who: 'friend', face: 'focus', run: 'write', emote: '!',
     t: '{생일친구}이/가 대학 학과마다 등록금하고 취직되는 비율을 표로 적었단다. 맨 위가 간호학과였다. {아이}은/는 자기도 그 표를 한 장 얻어 왔다.' },
-  { act: 'pal', pal: 'party', if: palIn('party', '고2-3', '고3-6', 'b'), place: 'kitchen', who: 'friend', face: 'proud', run: 'rest', emote: '땀',
+  { act: 'pal', pal: 'party', if: palIn('party', '고2-3', '고3-6', 'b'), place: 'snack', who: 'friend', face: 'proud', run: 'rest', emote: '땀',
     t: '{생일친구}이/가 어릴 때 생일잔치를 하던 호텔 뷔페에서 주말마다 일한다. 접시 스무 개를 한 번에 나른다. “먹으러 다닐 때는 이렇게 무거운 줄 몰랐지.”' },
   // 친구: 다른 길로 간 셋
   { act: 'pal', pal: 'tool', if: palIn('tool', '초5-6', '초6-2', 'before'), place: 'door', who: 'friend', face: 'focus', run: 'rest', emote: '반짝',
@@ -233,7 +233,7 @@ const linesR = [
     t: '회사 앞에서 고등학교 때 선생님을 만났다. 나를 보고 “너 지금도 지각하냐” 하셨다. 그 얘기를 집에서 했더니 {아이}이/가 하루 종일 웃는다.' },
   { act: 'life', st: [0, 1, 2], place: 'kitchenNight', who: 'meOnly', run: 'rest', emote: '♪', light: 'night',
     t: '다들 자는 밤에 혼자 라면을 끓였다. 냄새가 날까 봐 창문을 열고 먹었는데 아침에 {아이}이/가 냄비를 보고 다 안다는 얼굴을 했다.' },
-  { act: 'life', if: (s) => !on(s, 'hired') && !s.sat && year(s) >= 8, st: [2], place: 'living', who: 'me', face: 'home', run: 'rest', emote: '♪',
+  { act: 'life', if: (s) => !on(s, 'hired') && !s.sat && year(s) >= 8, st: [2], place: 'wayHome', who: 'me', face: 'home', run: 'rest', emote: '♪',
     t: '{아이}이/가 대학에 가면 {나}은/는 뭐 할 거냐고 물었다. 대답을 못 하고 있으니까 숙제라면서 다음 주까지 생각해 오라고 한다.' },
   { act: 'life', st: [1, 2], place: 'moms', who: 'meOnly', run: 'rest', emote: '...',
     t: '초등학교 때 날마다 보던 {친구} 엄마를 오랜만에 만났다. 애들 얘기를 다 하고 나니 할 말이 없어서 서로 무릎 얘기를 한 시간 했다.' },

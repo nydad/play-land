@@ -1,5 +1,6 @@
 'use strict'
-// 이번 계절에만 고를 수 있는 카드와, 아이가 내거는 조건.
+// 이번 계절에만 고를 수 있는 카드와, 아이가 내거는 조건. 그 집 사정을 보고 오는 카드는 onlys.js 에 있다.
+// home 은 기숙사에 사는 아이한테는 안 맞는 카드다.
 // 고른 카드는 s.once 에, 지나친 카드는 s.passedBy 에, 걸어 둔 약속은 s.bet 에 적는다.
 // 앞에서부터 n 과목의 수업 저녁. 어느 과목부터인지는 추천 시간표(planBoard)와 같다.
 const someLessons = (s, n) => planBoard(s, 'study').filter(lessonKind).slice(0, n)
@@ -208,6 +209,7 @@ const onceDirs = [
   },
   {
     key: 'dawn',
+    home: true,
     when: (s) => s.turn === 87 && !on(s, 'separate'),
     name: '아침 여섯 시, 셋이 공부',
     line: '식탁에 셋이 앉는다. 아이는 문제집, 우리는 각자 배우고 싶던 걸 편다.',
@@ -228,6 +230,7 @@ const onceDirs = [
   },
   {
     key: 'swap',
+    home: true,
     when: (s) => s.turn === 93,
     name: '친구와 서로 가르친다',
     line: '일주일에 이틀은 저녁에 둘이 서로 선생님이 된다. {아이}이/가 {친구}을/를 가르치고, {친구}도 {아이}을/를 가르친다.',
@@ -285,6 +288,7 @@ const onceDirs = [
   },
   {
     key: 'desk',
+    home: true,
     when: (s) =>
       s.turn === 105 && !on(s, 'separate') && !atCamp(s) && !s.due.some((d) => d.id === 'd-winter-camp'),
     name: '거실을 독서실로 바꾼다',
@@ -307,6 +311,7 @@ const onceDirs = [
   },
   {
     key: 'solo',
+    home: true,
     when: (s) => s.turn === 108 && s.seen['d-quitall'] == null && lessonCount(s.board) > 0,
     name: '학원을 다 끊는다',
     line: '학원 대신 학교에 밤 열 시까지 남아서 공부하고 온다. 학원비는 0원이다.',
@@ -325,6 +330,7 @@ const onceDirs = [
   },
   {
     key: 'lunch',
+    home: true,
     when: (s) => s.turn === 111,
     name: '저녁 도시락을 싼다',
     line: '아이가 학교에서 밤까지 공부하는 세 달이다. 날마다 여섯 시에 교문 앞으로 저녁 도시락을 가져다준다.',
@@ -346,6 +352,8 @@ const onceDirs = [
 
 // ── 카드 다루기 ───────────────────────────────────────
 const onceOf = (key) => onceDirs.find((c) => c.key === key)
+// 카드에 적힌 것이 (s) => 꼴이면 그 집에 물어본다.
+const onceSay = (s, c, part) => (typeof c[part] === 'function' ? c[part](s) : c[part])
 // 이번 계절에 고른 한정 카드. 계절이 바뀌면 저절로 없는 것이 된다.
 function onceNow(s) {
   if (!s.once) return null
@@ -358,25 +366,56 @@ const onceCost = (c) => (c?.price || 0) + (c?.monthly || 0) * 3
 // 카드 글에 요일이 적힌 저녁(days)은 그 요일로 옮긴다. ‘토요일마다’라는 일이 화요일에 놓이면 안 된다.
 function onceBoard(s, c) {
   const week = arrangeWeek(vows.board(s, cheaper(s, c.board ? c.board(s) : planBoard(s, c.base).filter((k) => k !== 'rest'))))
-  for (const [day, key] of Object.entries(c.days || {})) {
-    const at = week[day] === key ? +day : week.findIndex((k, d) => k === key && c.days[d] !== k)
+  const days = onceSay(s, c, 'days') || {}
+  for (const [day, key] of Object.entries(days)) {
+    const at = week[day] === key ? +day : week.findIndex((k, d) => k === key && days[d] !== k)
     if (at >= 0) [week[day], week[at]] = [week[at], week[day]]
   }
   return week
 }
 const onceGlad = (s, c) => c.base === s.wishDir || (typeof c.glad === 'function' ? !!c.glad(s) : !!c.glad)
-// 이번 계절에 나온 한정 카드 한 장. 통장이 빈 집에는 돈 드는 카드가 나오지 않는다.
-function onceOffer(s) {
-  if (finished(s) || year(s) >= 10 || s.repeatMode === 3) return null
-  // 돈이 거의 안 드는 카드는 통장이 마이너스인 집에도 온다.
-  return onceDirs.find((c) => c.when(s) && (onceCost(c) < 13 || s.현금 > onceCost(c) + 60)) || null
+// 돈이 거의 안 드는 카드는 통장이 마이너스인 집에도 온다. 그 밖에는 통장이 빈 집에 돈 드는 카드가 나오지 않는다.
+const onceAfford = (s, c) => onceCost(c) < 13 || s.현금 > onceCost(c) + 60
+// 앞 계절에 고르거나 지나친 카드는 다시 안 나온다.
+const onceMet = (s, c) => (s.once?.[c.key] ?? s.turn) !== s.turn || (s.passedBy || []).some((r) => r.key === c.key && r.turn !== s.turn)
+// 그 집 사정을 보고 오는 카드(onlys.js)가 지금 이 집에 맞나
+function onceFits(s, c) {
+  if (s.turn < c.span[0] || s.turn > c.span[1] || (c.in && !c.in.includes(seasonOf(s))) || onceMet(s, c) || !onceAfford(s, c)) return false
+  if (!!c.dorm !== !!highOf(s).dorm || on(s, 'hired')) return false
+  if (on(s, 'separate') ? c.pair : c.apart) return false
+  // 아이가 학교에서 큰일을 겪는 동안에는 신나는 카드를 내밀지 않는다.
+  if (!c.sore && (aching(s) || shunned(s))) return false
+  return !c.if || !!c.if(s)
 }
+// 이번 계절에 나온 한정 카드 한두 장. 정해진 달에 오는 카드가 먼저고, 남은 자리는 그 집에만 맞는 카드가 채운다.
+// 걱정거리가 둘이거나 아이가 큰일을 겪는 계절에는 한 장만 온다. 여느 카드가 둘이나 빠지면 그 일을 챙길 길이 안 보인다.
+function onceOffers(s) {
+  if (finished(s) || year(s) >= 10 || s.repeatMode === 3) return []
+  const set = onceDirs.find((c) => c.when?.(s) && !(highOf(s).dorm && c.home) && onceAfford(s, c)),
+    room = (troublesOf(s).length > 1 || aching(s) ? 1 : 2) - (set ? 1 : 0)
+  if (s.turn === START || room < 1) return set ? [set] : []
+  const list = onceDirs
+    .filter((c) => c.fresh && onceFits(s, c))
+    // 이번이 마지막인 카드를 먼저 내민다. 미루면 그 집에서는 영영 못 본다.
+    .map((c) => ({ c, at: roll(s, 'only/' + c.key) ** (1 / ((c.w || 1) * (s.turn + 3 > c.span[1] ? 2 : 1))) }))
+    .sort((a, b) => b.at - a.at)
+    .map((r) => r.c)
+  // 한꺼번에 다 쏟으면 뒤 계절에 내밀 것이 없다. 넉넉할 때만 두 장을 새로 채운다.
+  const most = room > 1 && (list.length < 4 || roll(s, 'only/two') > 0.55) ? 1 : room
+  const got = [set, ...list.slice(0, most)].filter(Boolean)
+  return got.length > 1 && seatsLeft(s) < 2 ? got.slice(0, 1) : got
+}
+// 여느 카드 가운데 자리를 내줄 수 있는 장수. 아이가 바란 것과 지난 계절에 고른 것이 빠지면 ‘지난번처럼’을 누를 수 없다.
+const thinPurse = (s, net) => s.현금 < 200 || net < 0
+const seatsLeft = (s) =>
+  5 - new Set(['study', s.wishDir, s.dir, ...(thinPurse(s, forecast(s, { board: planBoard(s, s.dir) }).net) ? ['save'] : [])]).size
+const onceOffer = (s) => onceOffers(s)[0] || null
 // 한정 카드가 앉을 자리. 세 달을 셈해 보고 지금 이 집에 가장 덜 필요한 카드를 내보낸다.
 // 공부 카드는 언제나 남긴다. 아이가 바란 카드, 지난 계절에 고른 카드, 힘든 철에 힘이 되는 카드도 그대로 둔다.
 // 돈 아끼는 카드는 통장이 얇거나 다달이 모자라는 집에만 꼭 있어야 한다.
-function onceSeat(s, rows) {
+function onceSeat(s, rows, gone = []) {
   const helps = spellOf(s)?.help?.dir || [],
-    tight = s.현금 < 200 || rows.some((r) => r.key === s.dir && r.net < 0),
+    tight = thinPurse(s, rows.find((r) => r.key === s.dir)?.net),
     must = ['study', s.wishDir, ...(tight ? ['save'] : [])]
   const worth = (r) =>
     r.total / 2 +
@@ -385,26 +424,58 @@ function onceSeat(s, rows) {
     (r.change.피로 + r.change.스트레스) / 8 +
     r.net / 60
   const open = [[...must, s.dir, ...helps], [...must, s.dir], must]
-    .map((list) => rows.filter((r) => !list.includes(r.key)))
+    .map((list) => rows.filter((r) => !list.includes(r.key) && !gone.includes(r.key)))
     .find((list) => list.length)
   return open.reduce((a, b) => (worth(b) < worth(a) ? b : a)).key
 }
+// 이 카드를 고르면 그 자리에서 움직일 숫자. 카드에 적힌 것에, 바라던 것을 들어주거나 못 들어줘서 움직이는 마음까지 더한다.
+// 이미 높은 수치는 덜 오르므로 정말로 움직일 만큼을 센다. 돈은 카드에 따로 적으므로 뺀다.
+function onceMoves(s, c) {
+  const z = { ...s, interests: [...s.interests], flags: { ...s.flags } },
+    heart = seasonHeart(s, { dir: c.base, board: onceBoard(s, c), once: c.key }).fx
+  return joinedMoves(applyEffects(z, onceSay(s, c, 'fx')), applyEffects(z, heart)).filter(([k]) => k !== '현금')
+}
 // 고른 그 자리에서 돈을 내고, 뒷이야기를 부른다. 안 고른 카드는 앨범에 한 줄로 남는다.
-function settleOnce(s, key) {
-  const c = onceOffer(s)
-  if (!c) return null
-  if (key !== c.key) {
-    const list = (s.passedBy ||= [])
-    if (!list.some((r) => r.key === c.key)) list.push({ key: c.key, turn: s.turn })
-    return null
+function settleOnce(s, key, offers = onceOffers(s)) {
+  let done = null
+  for (const c of offers) {
+    if (key !== c.key) {
+      const list = (s.passedBy ||= [])
+      if (!list.some((r) => r.key === c.key)) list.push({ key: c.key, turn: s.turn })
+    } else done = c
   }
+  if (!done) return null
+  const c = done,
+    fx = [onceSay(s, c, 'fx'), c.price && '현금' + (c.price > 0 ? '-' : '+') + Math.abs(c.price)].filter(Boolean).join(' ')
+  // 어느 과목이 처져서 골랐는지, 무엇을 만들기로 했는지는 뒤에 흐르는 줄이 다시 묻는다.
+  if (c.fresh) Object.assign(s.flags, { onceSub: weakOrder(s)[0], onceLove: s.affinity })
+  const line = tell(s, onceSay(s, c, 'line')),
+    place = onceSay(s, c, 'place') || 'gym'
   ;(s.once ||= {})[c.key] = s.turn
-  const moved = applyEffects(s, [c.fx, c.price && '현금-' + c.price].filter(Boolean).join(' '))
+  const moved = applyEffects(s, fx)
+  if (c.fresh) {
+    // 두 줄은 그 계절 안에 흘러야 한다. 큰일에 밀리면 그만큼 더 기다린다.
+    const wait = [2, 6, 9]
+    ;(s.after ||= []).unshift(...c.flow.map((_, i) => ({ id: 'only-' + c.key, i, at: weekNo(s) + wait[i], keep: 13 - wait[i], from: weekNo(s), title: tell(s, c.name) })))
+    note(s, tell(s, c.name), line, place, true).only = c.key
+    return { card: c, moved }
+  }
   const id = typeof c.back === 'function' ? c.back(s) : c.back
   queueKey(s, id, c.after || 2, { title: '이번 ' + seasons[seasonOf(s)] + '에만', say: c.name, turn: s.turn })
-  note(s, c.name, tell(s, c.line), c.place || 'gym', true).once = id
+  note(s, c.name, line, place, true).once = id
   return { card: c, moved }
 }
+// 그 계절이 끝나는 달에 한마디를 정해 둔다. 계절 화면(season.js)이 읽고, 앨범 사진의 글도 그 말로 바꾼다.
+function closeOnce(s) {
+  const key = Object.keys(s.once || {}).find((k) => s.turn - s.once[k] === 3 && onceOf(k)?.last)
+  if (!key) return
+  const c = onceOf(key),
+    text = tell(s, onceSay(s, c, 'last'))
+  s.flags.onceEnd = { turn: s.turn, name: tell(s, c.name), text }
+  const photo = s.album.find((n) => n.only === key)
+  if (photo) photo.body = text
+}
+const onceEnd = (s) => (s.flags.onceEnd?.turn === s.turn ? s.flags.onceEnd : null)
 
 // 뒷이야기까지 겪고 나면 앨범 사진에는 계획이 아니라 그날 있었던 일을 적는다.
 function onceTold(s, e, title, then) {
@@ -803,7 +874,7 @@ const storiesOnce = [
       {
         say: '맞았는지 정답을 찾아 준다',
         mark: '나서기',
-        fx: '의욕+7 정보+2 짜증+3',
+        fx: '의욕+9 짜증+3',
         then: '홈페이지를 한 시간이나 뒤졌는데 정답이 없어서 다음 날 경시대회 연 곳에 전화까지 했다. 다음 주에 올린다고 했다. 일주일을 기다려 맞춰 보니 정말 맞았다. {아이}은/는 이틀만 일찍 생각났으면 상을 탔을 거라고 난리다.',
         place: 'living',
         face: 'cheer',
@@ -1278,7 +1349,7 @@ const storiesOnce = [
       {
         say: '둘이 구경하러 간다',
         mark: '함께',
-        fx: '의욕+5 신뢰+4 정보-2 체력-2',
+        fx: '의욕+5 신뢰+4 체력-2',
         then: '창문으로 보니 {아이} 자리에 딴 애가 앉아 있었다. 최 실장이 뛰어나왔다. “저건 잠깐 앉은 거예요.” {아이}은/는 사물함에 두고 온 담요만 찾아서 나왔다. 비워 뒀다는 말을 다 믿은 건 아니지만 좀 얄미웠다.',
         place: 'academy',
         who: 'choi',

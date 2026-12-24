@@ -290,6 +290,15 @@ for (const [id, def] of Object.entries(e.affairs)) {
 for (const [id, rows] of Object.entries(e.afterBook)) {
   // 교복 맞추는 날의 뒷이야기는 이야기가 아니라 해마다 하는 일(yeardays.js)에서 온다. 중학교 내내 나온다.
   // 짝이 맡은 집안일(favor)은 계절이 열릴 때 backthen.js 가 넣는다. 첫 계절 다음부터 나온다.
+  // 이번 계절에만 고른 카드(onlys.js). 카드에 적힌 글과 두 줄과 끝의 한마디를, 그 카드가 나올 수 있는 달에 모두 읽는다.
+  const only = e.onceDirs.find((c) => c.flow === rows)
+  if (only) {
+    const months = Array.from({ length: only.span[1] - only.span[0] + 1 }, (_, i) => only.span[0] + i).filter((t) => t % 3 === 0),
+      said = ['name', 'line', 'good', 'bad', 'child', 'last', 'missed', 'why', 'bill'].map((part) => [part, only[part]])
+    for (const [part, text] of [...said, ...rows.map((r, i) => [`${i + 1}번째 줄`, r.t])])
+      if (text != null) each(`onceDirs ${only.key} ${part}`, text, { turn: (h) => months[(h * 5) % months.length], if: only.if })
+    continue
+  }
   const story = e.storyOf(id),
     apart = { uniform: [36, 34], favor: [27, 87] }[id]
   if (!story && !apart) {

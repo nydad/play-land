@@ -950,6 +950,11 @@ function canApply(s, id, prior = s.picks) {
   // 나온 고등학교 때문에 못 쓰는 원서(highs.js)
   if (s.school && highBars(s, c)) return highBars(s, c)
   if (prior.length >= 6) return '원서 여섯 장을 다 썼어요'
+  // 고3 봄과 여름의 큰일 때문에 못 쓰는 원서(senior.js)
+  if (typeof seniorYear !== 'undefined') {
+    if (prior.length >= seniorYear.letters(s)) return '원서는 네 장만 쓰기로 했어요'
+    if (seniorYear.bars(s, c)) return seniorYear.bars(s, c)
+  }
   if (c.recommended && year(s) === 10) return '고3만 쓸 수 있어요'
   if (c.recommended && !s.recommendations.includes(c.school)) return '학교 추천을 받아야 쓸 수 있어요'
   if (prior.some((i) => colleges[i].school === c.school && colleges[i].kind === c.kind))
@@ -996,7 +1001,7 @@ function earlyScore(s, c) {
     )
   if (c.kind === '논술')
     return placed(s.국어 * 0.35 + s.표현 * 0.28 + field * 0.37 + cold + (s.sat ? essayGain : 0), 70)
-  return placed(profile.학종 * 0.8 + field * 0.2 + fit + taught + (hasInterview(c) ? s.flags.interview || 0 : 0), 76)
+  return placed(profile.학종 * 0.8 + field * 0.2 + fit + taught + (hasInterview(c) ? s.flags.interview || 0 : 0) + (typeof seniorYear === 'undefined' ? 0 : seniorYear.bonus(s, c)), 76)
 }
 const subjectWeights = [
   [0.38, 0.23, 0.24, 0.15],
@@ -1323,7 +1328,7 @@ function offerCosts(s, c) {
   const fee = c.fee ?? (medical ? 516 : c.national ? 212 : c.field === 3 ? 417 : 410)
   const grant = [50, 180, 220][s.family.diff],
     merit = s.성실 >= 76 && s.자율 >= 56 ? 80 : 0,
-    aid = c.free ? fee : Math.min(fee, grant + merit)
+    aid = c.free ? fee : Math.min(fee, grant + merit + (typeof seniorYear === 'undefined' ? 0 : seniorYear.aid(s)))
   // 서울은 열 명에 두세 명, 지방은 절반 넘게 기숙사에 들어간다.
   const dorm = !local && roll(s, '기숙사' + c.id, year(s)) < (regions[c.area] === '수도권' ? 0.3 : 0.6)
   // 영재학교와 과학고를 나와 바로 의대나 약대로 가면 돌려주는 교육비도 등록할 때 같이 나간다.

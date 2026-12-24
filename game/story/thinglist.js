@@ -23,7 +23,7 @@ const { thingList, petKinds, petLines, storiesPet } = (() => {
       // 둘째는 연필상을 받는다. 우산상은 첫째 것이다.
       if: (s) => !elderKid(s),
       got: '{아이}이/가 초등학교 졸업식에서 받은 상장이다. 비 오는 날 우산을 제일 많이 빌려주고 제일 많이 잃어버렸다고 적혀 있다.',
-      later: { after: 20, place: 'door', who: 'child', face: 'startled', run: 'walk', emote: '땀', t: '우산이 또 없어졌다. {아이}이/가 방에 붙은 우산상을 가리키면서 자기는 상 받은 대로 하는 거라고 했다.' },
+      later: { after: 20, place: 'room', who: 'child', face: 'startled', run: 'walk', emote: '땀', t: '우산이 또 없어졌다. {아이}이/가 방에 붙은 우산상을 가리키면서 자기는 상 받은 대로 하는 거라고 했다.' },
     },
     {
       id: 'console', name: '게임기', at: ['coffee', 'shelf', 'case'], from: ['a-console:0!', 'a-console:1'],
@@ -159,7 +159,7 @@ const { thingList, petKinds, petLines, storiesPet } = (() => {
     {
       id: 'shells', name: '조개껍데기 병', at: ['sill', 'case'], from: ['trip:4'],
       got: '여름에 셋이 간 바다에서 {아이}이/가 주워 온 조개껍데기다. 차 뒷자리에 모래도 한 줌 딸려 왔다.',
-      come: { place: 'living', who: 'family', face: 'home', run: 'rest', t: '여름에 바다에서 입은 바지를 이제야 빠는데 {아이} 주머니마다 조개껍데기가 나온다. 세탁기를 돌리기 전에 찾아서 다행이다. 빈 잼 병에 담아 창가에 뒀다.' },
+      come: { place: 'house:7', who: 'family', face: 'home', run: 'rest', t: '여름에 바다에서 입은 바지를 이제야 빠는데 {아이} 주머니마다 조개껍데기가 나온다. 세탁기를 돌리기 전에 찾아서 다행이다. 빈 잼 병에 담아 창가에 뒀다.' },
       later: { after: 9, place: 'room', who: 'child', face: 'home', run: 'rest', t: '{아이}이/가 조개껍데기 병 뚜껑을 열더니 아직 바다 냄새가 난다고 했다. 맡아 보니 비린내다. 뚜껑을 꽉 닫아 놨다.' },
     },
     {
@@ -203,7 +203,7 @@ const { thingList, petKinds, petLines, storiesPet } = (() => {
       id: 'tomato', name: '방울토마토 화분', at: ['pot', 'sill'],
       got: '과학 시간에 심은 방울토마토를 {아이}이/가 버스에 태워 집까지 들고 왔다. 물은 {아이}이/가 주기로 했는데 요일마다 다른 사람이 준다.',
       come: { from: '초5-6', to: '초5-9', odds: 0.6, place: 'door', who: 'child', face: 'cheer', run: 'walk', emote: '♪', t: '{아이}이/가 과학 시간에 심은 방울토마토를 들고 왔다. 버스에서 흙을 반쯤 쏟았다는데 줄기는 멀쩡하다. 유리문 앞에 두기로 했다.' },
-      later: { after: 13, place: 'living', who: 'family', face: 'giggle', run: 'rest', if: pair, t: '올해는 방울토마토가 열한 개 열렸다. 셋이 나눠 먹고 하나가 남아서 가위바위보를 했다. 가위바위보는 {짝}이/가 이겼다.' },
+      later: { after: 13, place: 'house:7', who: 'family', face: 'giggle', run: 'rest', if: pair, t: '올해는 방울토마토가 열한 개 열렸다. 셋이 나눠 먹고 하나가 남아서 가위바위보를 했다. 가위바위보는 {짝}이/가 이겼다.' },
     },
     {
       id: 'bike', name: '생일에 받은 자전거', at: ['glass'],

@@ -2560,7 +2560,7 @@
   }
 }
 /* 낮은 휴대폰의 흐르는 화면. 그림이 낮아 큰일 이름표의 안내와 자동 플레이 단추가 겹친다. 이름표를 한 번 누르면 안내는 없어진다. */
-@media (max-width: 810px) and (max-height: 640px) {
+@media (max-width: 810px) and (max-height: 740px) {
   /* 두 줄짜리 이름표는 사람 눈을 가린다. 곳 이름이 있던 맨 윗줄에 한 줄로 놓는다. 누르는 자리는 44px 그대로다. */
   .frame:has(#affair .fl-affair) #location,
   #affair .fl-affair i,

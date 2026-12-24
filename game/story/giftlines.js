@@ -57,7 +57,7 @@ const giftLines = {
   read: {
     up: {
       1: [
-        { t: '{아이}이/가 읽던 책을 화장실까지 들고 갔다. 밖에서 세 번을 불러도 “이 쪽만” 하고 안 나온다.', place: 'living', run: 'write', face: 'focus', home: 1 },
+        { t: '{아이}이/가 읽던 책을 화장실까지 들고 갔다. 밖에서 세 번을 불러도 “이 쪽만” 하고 안 나온다.', place: 'house:8', run: 'write', face: 'focus', home: 1 },
         { t: '{아이}이/가 도서관에서 빌린 책 다섯 권을 일주일 만에 다 읽고 돌려줬다. 작년에는 한 권을 빌려서 반도 못 읽었다.', place: 'library', run: 'write', face: 'proud', light: 'day' },
         { t: '국어 시간에 소설을 끝까지 읽어 온 사람이 {아이}뿐이었다. 선생님이 결말을 물으시자 반 애들이 말하지 말라고 소리를 질렀다고 한다.', place: 'classroom', run: 'write', face: 'shy', light: 'day' },
       ],
@@ -68,12 +68,12 @@ const giftLines = {
       ],
     },
     shown: [
-      { t: '{아이}이/가 보험 약관을 나보다 먼저 다 읽었다. “{나}, 치과는 안 된다고 여기 적혀 있어.” 나는 그 줄을 못 봤다.', place: 'living', run: 'talk', face: 'proud', home: 1 },
+      { t: '{아이}이/가 보험 약관을 나보다 먼저 다 읽었다. “{나}, 치과는 안 된다고 여기 적혀 있어.” 나는 그 줄을 못 봤다.', place: 'moments4:3', run: 'talk', face: 'proud', home: 1 },
       { t: '모둠에서 긴 글을 나눠 읽는데 {아이}이/가 제 몫을 10분 만에 끝내고 옆 사람 것까지 읽어 줬단다.', place: 'classroom', run: 'write', face: 'focus', light: 'day' },
       { t: '국어 모의고사에서 {아이}은/는 시간이 8분 남았다고 한다. 남은 시간에 답을 두 개 고쳤는데 하나는 처음 게 맞았다.', place: 'classroom', run: 'write', face: 'proud', light: 'day', st: [2, 3] },
     ],
     last: [
-      { t: '{아이}이/가 수능 국어의 긴 글을 한 번만 읽고 바로 문제로 내려갔다. {언제} 때부터 저녁마다 책을 읽던 애다.', place: 'desk', run: 'write', face: 'focus', light: 'night', home: 1 },
+      { t: '{아이}이/가 수능 국어의 긴 글을 한 번만 읽고 바로 문제로 내려갔다. {언제} 때부터 책을 끼고 살던 애다.', place: 'desk', run: 'write', face: 'focus', light: 'night', home: 1 },
       { t: '국어 시간에 두 쪽짜리 글이 나왔는데 {아이}이/가 재미있다고 했다가 반 애들이 다 쳐다봤다고 한다. {언제} 때부터 책을 읽은 저녁이 {번}번이다.', place: 'classroom', run: 'write', face: 'giggle', light: 'day' },
     ],
     fx: '의욕+3',

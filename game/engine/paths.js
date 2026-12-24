@@ -68,7 +68,7 @@ const paths = (() => {
   const lastOf = (s, ok) => Math.max(-99, ...mine().filter(([r, i]) => ok(r) && s.feed?.[i] != null).map(([, i]) => s.feed[i]))
   // 친구 얘기는 네 달, 내 얘기는 다섯 달을 비우고 부른다. 큰일이 한창이거나 시험 주이거나 조짐이 보이는 동안에는 비킨다.
   function line(s, only) {
-    if (year(s) >= 10 || s.hush > 0 || s.omen || affairHeavy(s) || examPhase(s) === 0) return null
+    if (year(s) >= 10 || s.hush > 0 || s.omen || affairLow(s) || examPhase(s) === 0) return null
     const pals = four(s)
       .map((kind) => [kind, Math.max(lastOf(s, (r) => r.pal === kind), s.seen?.[storyFor(kind)] ?? -99)])
       .sort((a, b) => a[1] - b[1])

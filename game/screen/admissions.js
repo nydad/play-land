@@ -825,6 +825,8 @@ const admitKit = (() => {
       n = Math.min(9, Math.round(10 * p.now.odds))
     return (news > 0 ? '올해는 지원자가 많아서 ' : news < 0 ? '올해는 지원자가 줄어서 ' : '올해는 몰릴 수 있어서 ') + (n ? '열 명이 내면 ' + count[n] + ' 명쯤 붙어요' : '거의 못 붙어요')
   }
+  // 올해는 다들 덜 쓴다고 해 놓고 몰린다고 하면 앞뒤가 안 맞아 보인다. 여기만 다르다고 적는다.
+  const quietLine = () => (tideNews(s) < 0 ? '다른 대학은 지원자가 줄었어도 여기는 몰릴 수 있어요. 작년에 지원자가 적었던 곳이에요.' : '작년에 지원자가 적었던 곳이라 올해는 몰릴 수 있어요.')
   // 이름표가 작년 선으로 본 것과 다르면 왜 다른지 한마디
   const wasLine = (p) => (p.was ? '작년 선으로는 ' + p.was + ', 올해는 ' + (tideNews(s) < 0 && fits.indexOf(p.fit) > fits.findIndex((v) => v[0] === p.was) ? '한산' : '몰림') : '')
   // 작년 합격선과 우리 성적을 나란히 적는다. 수시는 내신 등급, 정시는 백분위다(school.js 의 lineWords, ourWords).
@@ -883,6 +885,9 @@ const admitKit = (() => {
     // 나온 고등학교 때문에 못 쓰는 원서는 추천이나 남은 장수보다 그 까닭이 먼저다.
     if (highBars(s, c)) return highBars(s, c) + '.'
     if (entries.length >= 6) return '원서 여섯 장을 다 썼어요.'
+    // 고3 봄과 여름의 큰일에서 정한 것(senior.js)
+    if (entries.length >= seniorYear.letters(s)) return tell(s, '{아이}과/와 네 장만 쓰기로 했어요.')
+    if (seniorYear.bars(s, c)) return seniorYear.bars(s, c) + '.'
     if (c.recommended && year(s) >= 10) return '올해 졸업하는 학생만 쓸 수 있어요.'
     if (c.recommended && !s.recommendations.includes(c.school))
       return '5월에 학교 추천을 받은 학생만 쓸 수 있어요.'
@@ -978,7 +983,7 @@ const admitKit = (() => {
       [2, 'ad-why', kindLine(c, regular) + '.' + (cause ? ' ' + cause + '.' : '')],
       [0, 'ad-why no', low || tight ? floorShort(c) + (tight ? ' 한 등급만 떨어져도 못 맞춰요.' : '') : ''],
       [5, 'ad-why ok', p.floor && !tight ? '지난 모의고사만큼 보면 수능 최저를 맞춰요.' : ''],
-      [3, 'ad-why no', !chance && p.was && !low ? wasLine(p) + '.' : p.quiet ? '작년에 지원자가 적었던 곳이라 올해는 몰릴 수 있어요.' : ''],
+      [3, 'ad-why no', !chance && p.was && !low ? wasLine(p) + '.' : p.quiet ? quietLine() : ''],
       [1, 'ad-why no', owesLine(c)],
       // 까닭이 수능 최저 얘기거나 집에서 다닌다는 말이면 바로 위에서 했다.
       [why[1] === 'own' ? 1 : 4, 'ad-why ' + why[1], why[0] && !(low && why[1] === 'no') && !(p.near && !c.free && why[0] === placeLine(c)) ? T(why[0]) : ''],
@@ -1069,7 +1074,7 @@ const admitKit = (() => {
         ? ''
         : '<span class="ad-why ' + (p.floor && p.room >= 1 ? 'ok' : 'no') + '">' + floorShort(c) + (p.floor && p.room < 1 ? ' 한 등급만 떨어져도 못 맞춰요.' : '') + '</span>') +
       (p.was ? '<span class="ad-why no">' + wasLine(p) + '.</span>' : '') +
-      (p.quiet ? '<span class="ad-why no">작년에 지원자가 적었던 곳이에요. 올해는 몰릴 수 있어요.</span>' : '') +
+      (p.quiet ? '<span class="ad-why no">' + quietLine() + '</span>' : '') +
       (owesLine(c) ? '<span class="ad-why no">' + owesLine(c) + '</span>' : '') +
       extra
     )
@@ -2423,6 +2428,7 @@ function applicationDesk(regular) {
               '<p class="ad-mix">' +
               mixLine() +
               '</p>' +
+              carried() +
               worry() +
               '<p class="ad-small">' +
               (regular
@@ -2450,6 +2456,7 @@ function applicationDesk(regular) {
           : '<p class="ad-mix">' +
             mixLine() +
             '</p>' +
+            carried() +
             worry() +
             K.small(
               (regular
@@ -2607,7 +2614,13 @@ function applicationDesk(regular) {
   // ‘될 것 같다’는 말은 안정일 때만 한다.
   function teacherSays(id) {
     const level = levelOf(id),
-      n = ((item.teach ??= {})[level] = (item.teach[level] ?? -1) + 1)
+      // 고3 봄과 여름에 겪은 큰일을 담임이 한 번 짚는다(senior.js).
+      told = regular || again || item.told ? '' : seniorYear.teacher(s, colleges[id])
+    if (told) {
+      item.told = true
+      return T(told)
+    }
+    const n = ((item.teach ??= {})[level] = (item.teach[level] ?? -1) + 1)
     if (colleges[id].recommended && !regular)
       return level > 1
         ? '“5월에 추천받아 둔 데예요. 이건 꼭 넣으세요.”'
@@ -2640,7 +2653,7 @@ function applicationDesk(regular) {
               '“' +
               K.count[left] +
               ' 장은 비웠어요. ' +
-              (winterFloor(s) ? '더 낮은 데를 써서 붙으면 정시를 못 쓰는데, 수능으로는 그보다 높은 데를 갈 만해요.”' : '지금 성적으로 써 볼 만한 데가 더 없어요.”')
+              (seniorYear.letters(s) < 6 ? '{아이}이/가 네 장만 쓰겠다고 했다면서요.”' : winterFloor(s) ? '더 낮은 데를 써서 붙으면 정시를 못 쓰는데, 수능으로는 그보다 높은 데를 갈 만해요.”' : '지금 성적으로 써 볼 만한 데가 더 없어요.”')
             : '담임 선생님이 학교 이름을 하나씩 불러 줬다. {아이}이/가 옆에서 받아 적었다.')
         ).replace('” “', ' '),
       }
@@ -2707,12 +2720,16 @@ function applicationDesk(regular) {
       Array.from({ length: 10 }, (_, i) => '<i' + (i >= 10 - fall ? ' class="out"' : '') + '></i>').join('') +
       '</span>' +
       (quiet.length
-        ? '<small>' + name(quiet[0]) + particle(name(quiet[0]), '은/는') + ' 작년에 지원자가 적어서 올해 몰릴 수 있어요.</small>'
+        ? '<small>' + name(quiet[0]) + particle(name(quiet[0]), '은/는') + (news < 0 ? ' 다른 대학과 달리 올해 몰릴 수 있어요.</small>' : ' 작년에 지원자가 적어서 올해 몰릴 수 있어요.</small>')
         : tight
           ? '<small>수능 최저가 빠듯한 원서가 ' + K.count[tight] + ' 장이에요. 수능 날 미끄러지면 떨어져요.</small>'
           : '') +
       '</div>'
     )
+  }
+  // 고3 봄과 여름의 큰일과, 꿈꾸던 대학 이야기에서 정한 것이 이 원서에 어떻게 남았나(senior.js)
+  function carried() {
+    return regular || again ? '' : seniorYear.desk(s).map((t) => '<p class="ad-small ad-carried">' + t + '</p>').join('')
   }
   function mixLine() {
     const list = [...K.fits]
@@ -4461,10 +4478,15 @@ function applicationDesk(regular) {
       T(
         !shown
           ? (item.answer ? item.answer + ' ' : lostMail() ? '' : '다 냈다. ') +
-              '여섯 시 십 분에 마지막 경쟁률이 뜬다고 한다. 이제 봐도 못 바꾸는데 셋 다 화면 앞에 있다.'
+              // 수시와 정시를 다 쓰는 집이 넉 달 만에 같은 말을 또 듣지 않게 한다.
+              (regular ? '마지막 경쟁률이 뜨려면 10분을 더 기다려야 한다. {짝}이/가 저녁을 하다 말고 와서 불 껐냐고 묻고는 그대로 앉았다.' : '여섯 시 십 분에 마지막 경쟁률이 뜬다고 한다. 이제 봐도 못 바꾸는데 셋 다 화면 앞에 있다.')
           : burst
-            ? '“{낮}이었는데? 네 시간 만에?” {짝}이/가 화면을 다시 불러왔다. 몰릴 거라고는 했지만 이 정도일 줄은 몰랐다.'
-            : '“이 정도면 많이 늘어난 거야?” {아이}이/가 낮에 적어 둔 숫자와 번갈아 봤다. 나는 조금이라고 하고 {짝}은/는 많이라고 해서 {아이}만 더 헷갈리게 했다.',
+            ? regular
+              ? '“낮에는 {낮} 대 1이라고 그렇게 좋아했는데.” {짝}이/가 의자에 도로 앉았다. 우리만 그 숫자를 본 게 아니었다.'
+              : '“{낮}이었는데? 네 시간 만에?” {짝}이/가 화면을 다시 불러왔다. 몰릴 거라고는 했지만 이 정도일 줄은 몰랐다.'
+            : regular
+              ? '낮보다 조금 올랐다. {아이}이/가 “이 정도면 괜찮은 거지?” 하고 물어서 괜찮다고 했다. 사실 나도 잘 모른다.'
+              : '“이 정도면 많이 늘어난 거야?” {아이}이/가 낮에 적어 둔 숫자와 번갈아 봤다. 나는 조금이라고 하고 {짝}은/는 많이라고 해서 {아이}만 더 헷갈리게 했다.',
         { 낮: top[1].noon.toFixed(1) },
       ),
       '',

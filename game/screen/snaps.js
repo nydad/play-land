@@ -125,7 +125,7 @@ const snapDay = (() => {
     g.imageSmoothingEnabled = false
     g.drawImage(board, 0, 0, board.width, board.height, 0, 0, W, H)
   }
-  // 손에 든 것. 얼굴 그림과 점의 굵기가 같게 작은 판에 그려 두고 키운다. 임시로 코드로 그린 그림이다.
+  // 손에 든 것. 얼굴 그림과 점의 굵기가 같게 작은 판에 그려 두고 키운다.
   const props = {}
   function prop(name, cloth = '') {
     const key = name + cloth

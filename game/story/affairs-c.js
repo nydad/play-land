@@ -53,7 +53,7 @@
     hint: '{짝}이/가 요즘 돈 얘기를 피했다',
     signs: [
       { t: '저녁을 먹는데 {짝} 휴대폰이 울렸다. 번호를 보더니 안 받고 엎어 놓길래 누구냐고 물으니 모르는 번호란다. 밥을 다 먹기도 전에 또 울렸다.', place: 'dinner', who: 'couple', face: 'uneasy', run: 'phone' },
-      { t: '{짝}이/가 요즘 우편함을 꼭 먼저 보고 온다. 전에는 나간 김에 가져오라고 해도 맨날 까먹던 사람이다.', place: 'door', who: 'partnerOnly', face: 'quiet', run: 'walk' },
+      { t: '{짝}이/가 요즘 우편함을 꼭 먼저 보고 온다. 전에는 나간 김에 가져오라고 해도 맨날 까먹던 사람이다.', place: 'elevator', who: 'partnerOnly', face: 'quiet', run: 'walk' },
       { t: '마트 계산대에서 {짝} 카드가 안 된다고 나왔다. {짝}은/는 한도를 다 쓴 것 같다며 얼른 다른 카드를 냈다. 이번 달에 뭘 그렇게 많이 샀는지 모르겠다.', place: 'store', who: 'couple', face: 'uneasy', run: 'walk' },
       { t: '자다가 깨 보니 {짝}이/가 식탁에서 휴대폰 계산기를 두드리고 있었다. 뭐 하냐고 했더니 화면을 끄고 먼저 들어가 누웠다.', place: 'kitchenNight', who: 'couple', face: 'quiet', run: 'phone', light: 'night' },
     ],
@@ -74,22 +74,22 @@
     },
     lines: [
       // 한창일 때
-      { when: 'hot', t: '{짝}이/가 베란다에 나가서 전화를 받고는 보험 광고였다고 했다. 광고 전화를 4분이나 받을 리가 없는데 그냥 넘어갔다.', place: 'living', who: 'partnerOnly', face: 'uneasy', run: 'phone' },
+      { when: 'hot', t: '{짝}이/가 베란다에 나가서 전화를 받고는 보험 광고였다고 했다. 광고 전화를 4분이나 받을 리가 없는데 그냥 넘어갔다.', place: 'house:7', who: 'partnerOnly', face: 'uneasy', run: 'phone' },
       { when: 'hot', t: '우편함을 하루에 두 번씩 열어 본다. 오늘은 피자 전단지뿐이었는데도 열기 전까지 가슴이 두근거렸다.', place: 'door', who: 'meOnly', face: 'uneasy', run: 'walk' },
       { when: 'hot', t: '새벽 한 시에 물을 마시러 나갔더니 {짝}이/가 불도 안 켜고 식탁에 앉아 있었다. 말을 걸면 또 싸울 것 같아서 물만 마시고 들어왔다.', place: 'kitchenNight', who: 'couple', face: 'quiet', run: 'rest', light: 'night' },
       { when: 'hot', t: '마트에서 {짝}이/가 고기를 담길래 지금 고기 먹을 때냐고 도로 꺼냈다. 대신 두부를 샀다. 오는 길에 내가 좀 심했다는 생각은 들었다.', place: 'store', who: 'couple', face: 'quiet', run: 'walk' },
       ...paid({ when: 'hot', t: '저녁을 먹는데 이번 달 대출금이 빠져나갔다는 문자가 왔다. 둘 다 입맛이 떨어졌는데 {아이}이/가 옆에 있어서 억지로 먹었다.', place: 'dinner', who: 'family', face: 'uneasy', run: 'phone', emote: '돈' }),
-      { when: 'hot', t: '“그 빚 갚을 돈이면 {아이} 학원을 몇 년은 보냈어.” 참다가 한마디 했더니 {짝}이/가 밥을 먹다 말고 일어났다. 말하고 나니 속만 더 답답했다.', place: 'kitchenNight', who: 'couple', face: 'quiet', run: 'talk', emote: '욱', light: 'night' },
+      { when: 'hot', t: '“그 빚 갚을 돈이면 {아이} 학원을 몇 년은 보냈어.” 참다가 한마디 했더니 {짝}이/가 밥을 먹다 말고 일어났다. 말하고 나니 속만 더 답답했다.', place: 'dinner', who: 'couple', face: 'quiet', run: 'talk', emote: '욱', light: 'night' },
       { when: 'hot', t: '{짝}이/가 휴대폰을 엎어 놓고 씻으러 갔다. 뒤집어 볼까 말까 하다가 안 봤다. 이렇게까지 의심하는 내가 싫었다.', place: 'living', who: 'meOnly', face: 'uneasy', run: 'rest', light: 'night' },
-      { when: 'hot', t: '통장 비밀번호를 서로 알려 주기로 했다. {짝} 비밀번호는 우리 결혼기념일이었다. 평소 같으면 웃었을 텐데 그냥 받아 적기만 했다.', place: 'living', who: 'couple', face: 'quiet', run: 'phone' },
+      { when: 'hot', t: '통장 비밀번호를 서로 알려 주기로 했다. {짝} 비밀번호는 우리 결혼기념일이었다. 평소 같으면 웃었을 텐데 그냥 받아 적기만 했다.', place: 'moments4:3', who: 'couple', face: 'quiet', run: 'phone' },
       { when: 'hot', t: '친구들이 모임 회비를 보내라고 했다. 그날 집에 일이 있다고 했지만 사실은 돈이 없어서 못 간다. 몇만 원이 이렇게 클 줄 몰랐다.', place: 'chat', who: 'meOnly', face: 'quiet', run: 'phone' },
       { when: 'hot', t: '저녁을 먹던 {아이}이/가 둘이 싸웠냐고 물었다. 아니라고 얼른 대답하기는 했는데 애도 눈치는 챘을 거다.', place: 'dinner', who: 'family', face: 'uneasy', run: 'talk' },
       { when: 'hot', t: '회사에서 달력을 보며 월급날까지 며칠 남았는지 셌다. 옆에서 보던 박 부장이 휴가라도 가냐고 묻는데 웃을 기분이 아니었다.', place: 'office', who: 'boss', face: 'uneasy', run: 'down' },
       { when: 'hot', t: '차에 대출 광고 명함이 떨어져 있었다. 또 빌리려는 거냐고 {짝}한테 화부터 냈는데, 내려 보니 주차장 차마다 그 명함이 꽂혀 있었다.', place: 'carFront', who: 'couple', face: 'uneasy', run: 'talk' },
-      { when: 'hot', t: '{짝} 손에 결혼반지가 없길래 혹시 팔았냐고 물었다. 살이 쪄서 안 들어간단다. 서랍에 반지가 있는 걸 내 눈으로 보고 나서야 믿었다.', place: 'living', who: 'couple', face: 'quiet', run: 'talk' },
+      { when: 'hot', t: '{짝} 손에 결혼반지가 없길래 혹시 팔았냐고 물었다. 살이 쪄서 안 들어간단다. 서랍에 반지가 있는 걸 내 눈으로 보고 나서야 믿었다.', place: 'house:9', who: 'couple', face: 'quiet', run: 'talk' },
       { when: 'hot', t: '왜 말을 안 했냐고 또 물었더니 말하면 이럴 줄 알아서 그랬다고 한다. 어제도 한 얘기다. 같은 말로 몇 번째 싸우는지 모르겠다.', place: 'kitchenNight', who: 'couple', face: 'quiet', run: 'talk', emote: '욱', light: 'night' },
       { when: 'hot', t: '뉴스에 코인이 올랐다는 얘기가 나왔다. {짝}이/가 얼른 홈쇼핑으로 돌렸다. 둘 다 할 말이 없어서 프라이팬 파는 걸 끝까지 봤다.', place: 'living', who: 'couple', face: 'quiet', run: 'rest', light: 'night', if: debtFor('coin') },
-      { when: 'hot', t: '빚 갚는 데 보태려고 내 시계를 중고 장터에 올렸더니 {짝}이/가 자기 걸 팔겠다고 했다. 서로 자기 걸 팔겠다고 하다가 또 싸웠다.', place: 'living', who: 'couple', face: 'quiet', run: 'talk', emote: '욱' },
+      { when: 'hot', t: '빚 갚는 데 보태려고 내 시계를 중고 장터에 올렸더니 {짝}이/가 자기 걸 팔겠다고 했다. 서로 자기 걸 팔겠다고 하다가 또 싸웠다.', place: 'house:9', who: 'couple', face: 'quiet', run: 'talk', emote: '욱' },
       ...paid({ when: 'hot', t: '이번 달 낼 돈이 이틀 늦었다고 전화가 왔다. {짝}은/는 전화를 받는 내내 죄송하다고만 했다. 밉다가도 그걸 듣고 있으니 힘들었다.', place: 'kitchenNight', who: 'couple', face: 'quiet', run: 'phone', emote: '돈', light: 'night' }),
       { when: 'hot', t: '둘이 또 언성이 높아지니까 {아이}이/가 시끄럽다며 방문을 쾅 닫았다. 애한테 부끄러워서 그날은 거기서 그만뒀다.', place: 'shutDoor', who: 'child', face: 'sulky', run: 'rest', light: 'night' },
       // 아직 남아 있을 때
@@ -196,7 +196,7 @@
       id: 'w-debt',
       chain: true,
       topic: '돈',
-      place: 'kitchen',
+      place: 'moments4:3',
       tag: '저녁 식탁',
       who: 'meOnly',
       face: 'startled',
@@ -251,7 +251,7 @@
         {
           say: '{아이}이/가 잠들면 통장을 다 꺼내 놓는다',
           mark: '함께',
-          fx: '체력-5 부부-2 정보+4',
+          fx: '체력-5 부부-2 짜증-3',
           heat: -8,
           clue: {
             coin: '{짝}은/는 주식으로 잃은 돈을 메우려고 대출을 받아 코인을 샀다.',
@@ -381,7 +381,7 @@
         {
           say: '{짝} 월급 통장을 내가 맡겠다고 한다',
           mark: '규칙',
-          fx: '부부-8 짜증-8 정보+3 짝체력-4',
+          fx: '부부-8 짜증-8 짝체력-4',
           heat: -11,
           then: '300만 원을 도로 갚고 {짝} 통장과 카드를 내 서랍에 넣었다. {짝}은/는 출근할 때마다 나한테 만 원을 받아 간다. 목요일에는 달라고 하기 싫었는지 그냥 나가더니, 점심도 굶고 들어왔다. 이렇게까지 해야 하나 싶다가도, 안 그러면 내가 불안하다.',
           clue: {
@@ -422,7 +422,7 @@
       chain: true,
       if: (s) => !on(s, 'separate') && has(s, 'academy'),
       topic: '학원',
-      place: 'kitchenNight',
+      light: 'night', place: 'house:9',
       who: 'couple',
       face: 'uneasy',
       tone: 'awkward',
@@ -1082,7 +1082,7 @@
         {
           say: '발표를 후배한테 넘기고 화요일에 입원한다',
           mark: '맡기기',
-          fx: '체력+6 부부+4 짜증+6',
+          fx: '체력+6 짜증+6',
           heat: -7,
           then: '박 부장이 몸이 먼저라면서도 발표 자료는 오늘까지 다듬어 달라고 했다. 밤 열 시에 겨우 보냈다. 맨 앞장에는 내 이름 대신 후배 이름이 들어갔다. 병원 침대에 누워서도 지금쯤 발표가 끝났겠다는 생각만 났다.',
           clue: {
@@ -1418,7 +1418,7 @@
         {
           say: '“이번에는 못 하겠습니다”',
           mark: '쉬게',
-          fx: '체력+5 부부+2 짜증+8',
+          fx: '체력+5 짜증+8',
           then: '그 일은 후배한테 갔다. 박 부장은 이제 나한테 급한 일을 안 맡긴다. 섭섭하면서도 몸은 편하다. 여섯 시에 나오는데 후배만 남아 있길래, 미안한 마음에 두유를 하나 사다 줬다.',
           who: 'meOnly',
           face: 'quiet',

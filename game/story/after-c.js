@@ -336,7 +336,7 @@ Object.assign(afterBook, {
   ],
   'f-informant': [
     { t: '{단짝}한테 학교 얘기를 또 물어보다가 {아이}한테 들켰다. 궁금하면 자기한테 물어보라는데, 물어봐도 별일 없다는 말뿐이다.', place: 'dinner', who: 'friend', face: 'sulky', run: 'talk', emote: '욱' },
-    { t: '학교 얘기를 더 안 캐물었더니 밥 먹으러 온 {단짝}이/가 먼저 말해 준다. {아이}이/가 요즘 체육 시간만 기다린단다. 주말에 운동화를 새로 사 줘야겠다.', place: 'kitchen', who: 'friend', face: 'home', run: 'talk', fx: '정보+1' },
+    { t: '학교 얘기를 더 안 캐물었더니 밥 먹으러 온 {단짝}이/가 먼저 말해 준다. {아이}이/가 요즘 체육 시간만 기다린단다. 주말에 운동화를 새로 사 줘야겠다.', place: 'kitchen', who: 'friend', face: 'home', run: 'talk', fx: '짜증-1' },
     { t: '내가 대놓고 물은 뒤로 {단짝}이/가 와도 둘이 방으로 쏙 들어가 버린다. 밥 먹을 때나 겨우 얼굴을 본다. 궁금한 건 이제 {아이}한테 직접 물어봐야겠다.', place: 'roomDay', who: 'meOnly', face: 'startled', run: 'rest', emote: '돈' },
   ],
   'c-counsel': [
@@ -486,7 +486,7 @@ Object.assign(afterBook, {
   ],
   'd-winter-call': [
     { t: '겨울방학 내내 다니는 학원(윈터스쿨) 버스가 아침 일곱 시 이십 분에 온다. {아이}은/는 타자마자 눈을 감는다. 방학인데 더 못 자게 하는 것 같아 볼 때마다 짠하다.', place: 'street', who: 'child', face: 'sleepy', run: 'ride', light: 'dusk', fx: '스트레스+1' },
-    { t: '우리가 안 보낸 윈터스쿨 급식 사진을 반장 엄마가 날마다 올린다. 그 시간에 {아이}은/는 이제 일어나 시리얼을 먹는다. 볼 때마다 속이 쓰리다.', place: 'kitchen', who: 'me', face: 'home', run: 'phone', fx: '짜증+1' },
+    { t: '우리가 안 보낸 윈터스쿨 급식 사진을 반장 엄마가 날마다 올린다. 그 시간에 {아이}은/는 이제 일어나 시리얼을 먹는다. 볼 때마다 속이 쓰리다.', place: 'chat', who: 'me', face: 'home', run: 'phone', fx: '짜증+1' },
     {
       t: '방학인데 아침 여덟 시마다 {아이}을/를 깨우느라 소리를 질렀더니 옆집 할아버지가 무슨 일 있냐고 물으신다. 창피해서 이제는 방에 들어가서 깨운다.',
       place: 'door', who: 'upstairs', face: 'startled', run: 'talk', emote: '!',
@@ -539,7 +539,7 @@ Object.assign(afterBook, {
       slip: { t: '{아이}이/가 가고 싶다는 과 때문에 한바탕한 뒤로 {짝}이/가 그 과를 몰래 찾아본다. 검색한 걸 안 지워서 알았다. {아이}한테는 말을 꺼내려다 만다.', place: 'screen', who: 'partnerOnly', face: 'quiet', run: 'rest', light: 'night' },
     },
     { t: '교복을 직접 빨겠다고 해서 맡겼더니 {아이}이/가 세제를 반 통이나 부었다. 욕실 바닥까지 거품이 넘쳤다. 주머니는 먼저 뒤졌다고 동전을 보여 준다.', place: 'hallway', who: 'me', face: 'startled', run: 'rest', emote: '땀', fx: '스스로+1' },
-    { t: '{짝}이/가 검은 티셔츠에 붙은 흰 가루를 떼면서 뭘 같이 빨았냐고 투덜댔다. 그게 {아이} 성적표라는 건 나랑 {아이}만 안다.', place: 'living', who: 'family', face: 'giggle', run: 'rest' },
+    { t: '{짝}이/가 검은 티셔츠에 붙은 흰 가루를 떼면서 뭘 같이 빨았냐고 투덜댔다. 그게 {아이} 성적표라는 건 나랑 {아이}만 안다.', place: 'house:7', who: 'family', face: 'giggle', run: 'rest' },
   ],
   'd-chuseok-again': [
     { t: '휴학한 사촌이 {아이}한테 안대를 보내 줬다. {아이}은/는 점심시간마다 그걸 쓰고 엎드려 잔다. 작은아버지는 추석에 둘이 공부 얘기를 한 줄로만 아신다.', place: 'classroom', who: 'child', face: 'sleepy', run: 'sleep', emote: 'zzz' },

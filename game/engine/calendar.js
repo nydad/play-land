@@ -39,6 +39,8 @@ function storyBook() {
     typeof storiesU === 'undefined' ? [] : storiesU,
     // v 는 그러고도 심심하던 봄, 중1 여름, 고2 11월, 고3 1월의 이야기다.
     typeof storiesV === 'undefined' ? [] : storiesV,
+    // w 는 첫사랑 사이사이에 부모가 고르는 일과 가족 여행에서 벌어진 일이다.
+    typeof storiesW === 'undefined' ? [] : storiesW,
     // 같이 사는 동물(thinglist.js)
     typeof storiesPet === 'undefined' ? [] : storiesPet,
     affairStories,
@@ -120,6 +122,8 @@ const aboutHigh = (id) => /^(p-|c-(fork|interview|pass|fail))/.test(id)
 // 입시가 생기면서 새로 멈춘 수. 자사고 원서(c-)는 전에도 있던 이야기라 세지 않는다.
 // 앞 회차를 이은 집에만 오는 이야기(stories-n.js, stories-y.js)
 const kinTale = (e) => /^[ny]-/.test(e.id)
+// 한 달에 한 편만 나가는 이야기 줄기
+const strand = (id) => (id.startsWith('r-') ? 'r' : /^(l|w-love)-/.test(id) ? 'l' : '')
 // 둘째를 키우는 집과 다음 세대의 집에서 그 집에만 오는 이야기로 멈춘 수. 그만큼 보통 이야기가 자리를 비켜서 한 판에 멈추는 횟수는 그대로다.
 const kinSeats = (s) => (s.elder ? Object.keys(s.seen).filter((id) => kinTale({ id }) && !isLight(storyOf(id))).length : 0)
 // 친구 넷과 내 얘기(stories-r.js), 사진과 놀이(playdays.js)가 온 수. 이만큼 보통 이야기가 자리를 비킨다. 갈림길은 덤으로 더 멈추는 날이라 세지 않는다.
@@ -148,6 +152,8 @@ function scheduledTasks(s, turn = s.turn) {
   const trip = yearDays.tripOn(y),
     show = yearDays.stageOn(y)
   if (trip && m === 7) task('holiday', 3)
+  // 가족 여행을 고른 집은 여행지에서 한 번 멈춘다.
+  if (m === 8 && s.holiday?.kind === 4 && s.holiday.turn === turn && typeof tripTale === 'function') tale(tripTale(s), 1)
   // 다녀온 사진은 방학이 끝나는 8월 넷째 주에 앨범에 끼운다.
   if (trip && m === 8 && (turn !== s.turn || s.holiday)) task('summer', 3)
   // 무대 신청서는 9월 첫째 주에 온다. 저녁을 정하기 전에 와야 그 저녁이 연습이 된다.
@@ -370,7 +376,8 @@ const followsUp = (e) => /(?:^|[^!\w])s\.seen\['[\w-]+'\](?!\s*[=!]=)/.test(Stri
 function ownTurn(s, { e, a, b }) {
   const turns = []
   for (let turn = a; turn <= b; turn++) if (!e.months || e.months.includes(month({ turn }))) turns.push(turn)
-  return turns[Math.floor(roll(s, 'when/' + e.id, 0) * turns.length)]
+  // 첫사랑 사이의 일(w-love-)은 세 달씩 띄워 오므로(hearts.side) 제 달을 앞쪽에 둔다. 안 그러면 한 해가 다 가도록 안 온다.
+  return turns[Math.floor(roll(s, 'when/' + e.id, 0) * (e.id.startsWith('w-love-') ? Math.min(5, turns.length) : turns.length))]
 }
 // 이달을 넘기면 올 수 있는 달이 몇 번 남았나
 const monthsLeft = (s, { e, b }) => {
@@ -701,7 +708,7 @@ function issueMonth(s) {
   }
   // 소소한 하루가 먼저 자리를 잡고, 그만큼 아래의 다른 이야기가 비킨다.
   // 앞 회차를 이은 집은 그 집에만 오는 소소한 이야기가 따로 있어서 반년 걸러 한 번만 부른다.
-  const homely = typeof hearts !== 'undefined' && !s.sat && !finished(s) && !(s.elder && roll(s, 'small/kin' + Math.floor(s.turn / 6), 0) < 0.5) && hearts.small(s, taken, around)
+  const homely = typeof hearts !== 'undefined' && !s.sat && !finished(s) && !seniorYear.full(s) && !(s.elder && roll(s, 'small/kin' + Math.floor(s.turn / 6), 0) < 0.5) && hearts.small(s, taken, around)
   if (homely) {
     taken.push(homely)
     add({ kind: 'story', id: homely, week: storyWeek(s, storyOf(homely)) })
@@ -726,7 +733,7 @@ function issueMonth(s) {
     .concat(
       storyBook()
         .roam.filter((r) => inSeason(s, r) && s.turn >= ownTurn(s, r) && !s.due.some((d) => d.id === r.e.id))
-        .map((r) => ({ e: r.e, first: r.e.must ? 8 : followsUp(r.e) ? 5 : monthsLeft(s, r) ? -monthsLeft(s, r) : 6, late: s.turn > ownTurn(s, r) + 1 || !monthsLeft(s, r), last: !monthsLeft(s, r) })),
+        .map((r) => ({ e: r.e, first: r.e.must ? (r.e.id.startsWith('w-love-') ? 7 + roll(s, 'plan/first/' + r.e.id, 0) * 0.9 : 8) : followsUp(r.e) ? 5 : monthsLeft(s, r) ? -monthsLeft(s, r) : 6, late: s.turn > ownTurn(s, r) + 1 || !monthsLeft(s, r), last: !monthsLeft(s, r) })),
     )
     .sort((a, b) => b.first - a.first)
   // 두세 달 안에 나온 소재는 달이 정해진 이야기라도 셋에 둘은 거른다.
@@ -734,7 +741,8 @@ function issueMonth(s) {
   // 시험과 원서와 명절이 겹쳐 벌써 붐비는 9월과 12월에는 이야기를 더 얹지 않는다.
   const thick = m === 9 || m === 12
   // 지난 한 해에 벌써 많이 고른 집에는 꼭 겪을 일만 온다. 큰일이 잦은 집만 자꾸 멈추지 않게 한다.
-  const heavy = yearHeavy(s)
+  // 고3 봄과 여름의 큰일이 있는 달과 꿈꾸던 대학 이야기가 온 달도 바쁜 달로 친다(senior.js).
+  const heavy = yearHeavy(s) || seniorYear.full(s)
   let gave = 0
   for (const { e, late, last } of planned)
     if (
@@ -742,8 +750,8 @@ function issueMonth(s) {
       !taken.includes(e.id) &&
       // 친구 넷과 내 얘기(r-)는 붐비는 9월과 12월을 비켜 간다. 올 수 있는 마지막 달이면 그냥 온다.
       !(/^r-/.test(e.id) && thick && !last) &&
-      // 첫사랑(l-)도, 친구 넷과 내 얘기(r-)도 한 달에 한 편만 나간다.
-      !(/^[lr]-/.test(e.id) && taken.some((id) => id.startsWith(e.id.slice(0, 2)))) &&
+      // 첫사랑(l-, w-love-)도, 친구 넷과 내 얘기(r-)도 한 달에 한 편만 나간다.
+      !(strand(e.id) && taken.some((id) => strand(id) === strand(e.id))) &&
       comesTo(s, e) &&
       !affairShut(s, e.id) &&
       !affairHushes(s, e) &&
@@ -1838,11 +1846,14 @@ function choose(s, item, i, by = '') {
   ;(r.leave || p.leave)?.(s)
   const high = (r.high ?? p.high) ? playHigh(s, r.high ?? p.high) : null
   // 짝이 집을 나가면 이달에 잡아 둔 이야기 가운데 셋이 집에 있어야 하는 것은 뺀다.
-  if (/(^|\s)separate/.test(r.flag || ''))
+  if (/(^|\s)separate/.test(r.flag || '')) {
+    // 예약해 둔 여행은 둘이 간다.
+    if (typeof tripTale === 'function') for (const q of s.queue) if (q !== item && String(q.id).startsWith('w-trip-')) q.id = tripTale(s)
     s.queue = s.queue.filter((q) => {
       const x = q !== item && q.kind === 'story' && !q.crisis && !q.affair && storyOf(q.id)
       return !x || fits(s, x)
     })
+  }
   if (p.transfer) leaveHigh(s)
   if (high) mendQueue(s, item)
   // 집주인에게 더 맡긴 보증금은 이사할 때 돌아온다.
@@ -1863,6 +1874,7 @@ function choose(s, item, i, by = '') {
     then = tell(s, told ? told.did : r.then)
   if (!by) vows.chose(s, e, p, { title: view.title, say })
   noteStuff(s, stuffIn(view.title + ' ' + view.text + ' ' + then))
+  if (typeof klass !== 'undefined') klass.spoke(s, view.title + ' ' + view.text + ' ' + then)
   const affair = affairChoice(s, e, slipped ? { heat: p.risk.heat ?? p.heat } : p, view.title, say, !!by, swapped ? -1 : i)
   if (affair?.shock?.length) causes.push({ by: 'shock', name: tell(s, affair.name), why: affair.by || '', moved: affair.shock })
   for (const [k, n] of affair?.shock || []) {

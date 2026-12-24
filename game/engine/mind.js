@@ -459,12 +459,13 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       top = [best.base === way || best.base === 'study' ? '방향' : '무리', 0]
     const own = asked === 'heart' ? wayWords.heart : wayWords[best.base === way ? way : best.base]
     if (best.r.only && ['방향', '바람', '공부', '고3'].includes(top[0])) top[0] = onceGlad(s, best.r.only) ? '반긴한정' : '한정'
-    const own1 = best.r.only && ['한정', '반긴한정'].includes(top[0]) && onceWhy[best.r.only.key]
+    const own1 = best.r.only && ['한정', '반긴한정'].includes(top[0]) && (onceWhy[best.r.only.key] || best.r.only.why)
     const why = own1 ? tell(s, own1) : say(s, key, top[0] === '무리' ? ['무리하지 않으려고', '숨 돌릴 틈이 필요해서'] : seasonWords[top[0]] || own)
     return {
       dir: best.base,
       role: roleFor(s, way, t, helps, best.r.net),
       once: best.r.only ? best.r.only.key : '',
+      card: best.r.key,
       bet: t.스트레스 < 0.7 && roll(s, 'mind/bet') < { study: 0.95, balance: 0.85, like: 1, easy: 0.5, save: 0.85 }[way],
       why,
     }
@@ -476,7 +477,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     const allDay = s.repeatMode === 2 && year(s) >= 10,
       usable = (board) => board.map((k, d) => (allDay && d < 5 ? 'self:' + [1, 2, 0, 3, 4][d] : slotReason(s, k, d, s.board) ? 'rest' : k)),
       blank = (board) => board.filter((k) => k === 'rest').length
-    if (once) return usable(seasonDirs(s).find((r) => r.only)?.board || planBoard(s, dir))
+    if (once) return usable(seasonDirs(s).find((r) => r.only?.key === once)?.board || planBoard(s, dir))
     let plan = usable(planBoard(s, dir))
     if (allDay) {
       const [a, b] = weakOrder(s),

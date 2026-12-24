@@ -92,7 +92,7 @@ const linesL = (() => {
     // ── 끝까지 말 안 한 아이 ──
     row(silent('', (s) => year(s) === 4 && school(s) && open(s)), 'hall', 'child', 'shy', 'write', '{아이}이/가 합창 연습에서 뒷줄로 옮겼다고 좋아한다. 노래 부르는 애가 왜 뒤로 가냐고 했더니, 거기가 피아노 치는 {그애}이/가 제일 잘 보이는 자리란다.'),
     row(silent('', (s) => year(s) === 5 && school(s)), 'cafeteria', 'child', 'uneasy', 'walk', '{아이}이/가 {그애}이랑/랑 급식 줄에서 앞뒤로 섰단다. 할 말을 생각하다가 {아이} 차례가 와서 “많이 주세요”만 했다고 한다.', { emote: '땀' }),
-    row(silent('', (s) => year(s) <= 6 && open(s)), 'wayHome', 'me', 'home', 'talk', '“{그애} 오늘 안경 썼더라.” {아이}이/가 차에서 이 말만 하고 창밖을 본다. 그런 얘기를 하는 사람은 나뿐인 모양이다.'),
+    row(silent('', (s) => year(s) <= 6 && school(s) && open(s)), 'wayHome', 'me', 'home', 'talk', '“{그애} 오늘 안경 썼더라.” {아이}이/가 차에서 이 말만 하고 창밖을 본다. 그런 얘기를 하는 사람은 나뿐인 모양이다.'),
     row(silent('', (s) => year(s) <= 6 && shut(s)), 'room', 'child', 'quiet', 'phone', '{아이}이/가 책상에 세워 둘 사진으로 제 눈이 감긴 걸 골랐다. 잘 나온 것도 많은데 왜 그거냐고 물으니 그냥이란다. 자세히 보니 뒤에 {그애}이/가 서 있다.'),
     row(silent('', (s) => year(s) >= 7 && year(s) < 9), 'busStop', 'child', 'shy', 'walk', '{아이}이/가 {그애}이랑/랑 같은 버스를 타려고 십 분 일찍 나간다. 같이 탄 날에도 인사는 못 했다고 한다. 지각은 안 한다.', { fx: '꾸준+1' }),
     row(silent('', (s) => year(s) >= 7 && open(s) && !seen(s, 'l-silent-other')), 'kitchenNight', 'me', 'giggle', 'talk', '{그애}이/가 {아이} 이름을 잘못 불렀단다. 중1 때부터 봤는데 어떻게 그러냐고 하면서도 웃는다. 이름을 불러 준 게 처음이라고 한다.', { light: 'night', emote: '...' }),

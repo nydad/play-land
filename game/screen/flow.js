@@ -431,8 +431,8 @@ function formBoard(l) {
     )
   if (l.form === 'side') return `<ul class="ff-side">${l.names.map((name, k) => `<li data-sore="${l.sore[k]}"><b>${name}</b>${sorePips(l.sore[k])}<span>${soreWord(l.sore[k])}</span></li>`).join('')}</ul>`
   return (
-    `<p class="ff-top"><b>${tell(s, '{아이} 힘')}</b> <i class="ff-grow" role="img" aria-label="네 칸 가운데 ${l.grow}칸">${[0, 1, 2, 3].map((k) => `<u${k < l.grow ? ' class="on"' : ''}></u>`).join('')}</i></p>` +
-    `<p class="ff-say">${l.heavy ? tell(s, '지금은 {아이} 혼자서는 힘들어요. 맡기면 더 커져요.') : l.grow > 1 ? tell(s, '{아이}이/가 스스로 풀기 시작했어요.') : '맡기면 힘이 자라고, 내가 잘 나서면 빨리 나아요.'}</p>`
+    `<p class="ff-top"><b>${tell(s, '{아이}이/가 스스로 푸는 힘')}</b> <i class="ff-grow" role="img" aria-label="네 칸 가운데 ${l.grow}칸">${[0, 1, 2, 3].map((k) => `<u${k < l.grow ? ' class="on"' : ''}></u>`).join('')}</i></p>` +
+    `<p class="ff-say">${l.heavy ? tell(s, '지금은 {아이} 혼자서는 힘들어요. 맡기면 더 커져요.') : l.grow > 1 ? tell(s, '{아이}이/가 스스로 풀기 시작했어요.') : tell(s, '맡기면 스스로 푸는 힘이 자라고, 내가 나서면 일이 빨리 풀려요.')}</p>`
   )
 }
 const formRow = (l) => `<div class="fl-dig ff" data-form="${l.form}">${formBoard(l)}</div>`
@@ -444,7 +444,7 @@ function stepNow() {
   save()
   sfx('page')
   render()
-  modal('내가 바로 나섰다', `<div class="af"><p>${r.text}</p>${chipRow(movedChips(s, r.moved))}<p class="af-word"><b>${tell(s, '많이 잦아들었어요.' + (r.less ? ' {아이} 힘은 한 칸 줄었어요.' : ''))}</b></p></div>`)
+  modal('내가 바로 나섰다', `<div class="af"><p>${r.text}</p>${chipRow(movedChips(s, r.moved))}<p class="af-word"><b>${tell(s, '많이 잦아들었어요.' + (r.less ? ' {아이}이/가 스스로 푸는 힘은 한 칸 줄었어요.' : ''))}</b></p></div>`)
 }
 // 이야기가 다 끝나는 날 세기가 이 아래면 고비를 넘긴 것이다(affairs.js 의 affairWeek 와 같은 값)
 const affairPass = 46
@@ -1057,6 +1057,8 @@ function topMarks(p) {
   if (other) other.w = Math.max(other.w, lead.w) + 0.9
   // 아이가 싫어한다는 말과 잃는 것만 나란히 서면 고를 까닭이 안 보인다. 얻는 것을 앞세운다.
   if (other && mood && (mood[2] === 'good') === other.c.good) lead.w = Math.max(lead.w, 3.15)
+  // 시들해한다는 말이 얻는 것의 자리를 차지하면 잃기만 하는 보기로 읽힌다.
+  if (other?.c.good && mood?.[2] === 'dim') other.w = Math.max(other.w, 3.15)
   if (spent) add(3.35, tag('warn', `${icon('alert', 16)} 내 체력이 ${Math.max(0, Math.round(s.체력 + spent.n))}까지 떨어져요`), tag('warn', `${icon('alert', 16)} 내 체력 바닥`))
   const worn = spent && list.at(-1)
   const all = [...list, ...chips].sort((a, b) => b.w - a.w),
@@ -1098,14 +1100,14 @@ function formTag(f) {
     if (f.to === 2) return [tag('good', '양쪽 서운함이 다 풀려요'), tag('good', '양쪽 다 풀려요')]
     return [tag('bad', `${f.other + particle(f.other, '이/가')} 서운해해요`), tag('bad', `${f.other} 서운함 +1`)]
   }
-  if (f.way === 1) return [tag('good', tell(s, '{아이}이/가 직접 해요. 힘 +1')), tag('good', tell(s, '{아이} 힘 +1'))]
-  if (f.way === -1 && !f.grow) return [tag('', tell(s, '내가 나서요. {아이} 힘은 그대로예요')), tag('', '내가 나서요')]
-  if (f.way === -1) return [tag('bad', tell(s, '내가 나서요. {아이} 힘 −1')), tag('bad', tell(s, '{아이} 힘 −1'))]
+  if (f.way === 1) return [tag('good', tell(s, '{아이}이/가 직접 해요. 스스로 푸는 힘 +1')), tag('good', '스스로 푸는 힘 +1')]
+  if (f.way === -1 && !f.grow) return [tag('', tell(s, '내가 나서요. 스스로 푸는 힘은 그대로예요')), tag('', '내가 나서요')]
+  if (f.way === -1) return [tag('bad', tell(s, '내가 나서요. {아이}이/가 스스로 푸는 힘 −1')), tag('bad', '스스로 푸는 힘 −1')]
   return null
 }
 // 물음표 하나. 골라 보면 알게 되고, 그다음부터는 화살표가 보인다.
 const askTag = (p, text) => `<span class="fl-tag ask"><span class="fp-sr">${p.hidden.say}</span><span aria-hidden="true">${text}</span><u aria-hidden="true">?</u></span>`
-// 방패는 임시로 코드로 그린다. 그림이 오면 바꾼다.
+// 방패는 아이콘 시트에 없어서 점을 찍어 그린다.
 const shield =
     '<svg class="fl-shield" viewBox="0 0 12 12" width="16" height="16" aria-hidden="true"><path fill="#1a1830" d="M1 1h10v6h-1v2H8v2H4V9H2V7H1z"/><path fill="#4f9a8c" d="M2 2h8v5H9v1H7v2H5V8H3V7H2z"/><path fill="#d9f0e1" d="M5 3h2v1h1v2H7v1H5V6H4V4h1z"/></svg>',
   safeTag = `<span class="fl-tag clue safe">${shield} 도와주는 곳에 알려요</span>`
@@ -1747,7 +1749,7 @@ function stepWords(t) {
     return `${name + particle(name, '이/가')} ${t.sore[1 - t.to] > 1 ? '많이 ' : ''}서운해한다.`
   }
   if (t.grow === t.was) return ''
-  return tell(s, t.grow > t.was ? '{아이} 힘이 한 칸 자랐다.' : '{아이} 힘은 한 칸 줄었다.')
+  return tell(s, t.grow > t.was ? '{아이}이/가 스스로 푸는 힘이 한 칸 자랐다.' : '{아이}이/가 스스로 푸는 힘은 한 칸 줄었다.')
 }
 // 승부수는 얼굴을 보는 일이라 그 사람이 꼭 서 있어야 한다. 물건만 나오는 자리면 방이나 거실로 옮긴다.
 const faced = (f, mate, face) => (mate ? { ...portrait('couple', f, face), who: 'partnerOnly' } : portrait('child', /^(me|meOnly|partner|couple)$/.test(f.who) ? { ...f, who: 'child' } : f, face))
@@ -1861,11 +1863,11 @@ const bigBar = (b) =>
 // 무엇 때문에 더 움직였는지. 가장 큰 까닭 하나나 둘만 적는다.
 function causeRow(s, r) {
   const words = {
-      like: '{아이}이/가 좋아하는 쪽이라',
-      dislike: '{아이}이/가 싫어하는 쪽이라',
-      less: '{아이}이/가 좋아하는 쪽이라',
-      half: '{아이}이/가 좋아하는 쪽은 아니라',
-      stale: '좋아하는 쪽이지만 요즘 자주 해서 조금만',
+      like: '{아이}이/가 이렇게 해 주는 걸 좋아해서',
+      dislike: '{아이}이/가 이러는 걸 싫어해서',
+      less: '{아이}이/가 이렇게 해 주는 걸 좋아해서',
+      half: '{아이}이/가 이러는 걸 썩 좋아하지는 않아서',
+      stale: '{아이}이/가 좋아하는 건데 요즘 자주 그래서 전만큼은 안 좋아한다.',
       nature: '{아이}을/를 하나 더 알게 돼서',
     },
     // 성향을 아는 집에는 그 성향의 이름으로 까닭을 적는다.
@@ -1898,12 +1900,12 @@ function learnedRow(s, r) {
   const l = r.learned,
     good = l.like > 0,
     a = l.about,
-    head = l.half ? (good ? '원래는 좋아하는 쪽이다' : '자주 하면 싫어한다') : good ? '이런 걸 좋아한다!' : '이런 건 싫어한다',
+    head = l.half ? (good ? '원래는 이런 걸 좋아한다' : '자주 하면 싫어한다') : good ? '이런 걸 좋아한다!' : '이런 건 싫어한다',
     left = a ? a.need - a.have : 0,
     // 성향의 이름이 드러난 날에는 바로 뒤에 이름표가 크게 나온다.
     pips =
       a && !l.nature && !a.known
-        ? `<small class="fl-sense"><i role="img" aria-label="다섯 칸 가운데 ${a.have}칸">${Array.from({ length: a.need }, (_, n) => `<u${n < a.have ? ' class="on"' : ''}></u>`).join('')}</i>${left <= 2 ? tell(s, '조금만 더 보면 {아이}이/가 어떤 아이인지 알 것 같아요') : `‘${a.ask}’`}</small>`
+        ? `<small class="fl-sense"><i role="img" aria-label="다섯 칸 가운데 ${a.have}칸">${Array.from({ length: a.need }, (_, n) => `<u${n < a.have ? ' class="on"' : ''}></u>`).join('')}</i>${left <= 2 ? tell(s, '조금만 더 보면 {아이}이/가 어떤 아이인지 알 것 같아요') : `‘${a.ask}’ ${['', '한', '두', '세', '네', '다섯'][left] || left} 번쯤 더 겪어 보면 알아요`}</small>`
         : ''
   return (
     `<p class="fl-extra learn ${good ? 'yes' : 'no'}">${icon(good ? 'heart' : 'alert', 22)} <span><b>${head}</b> ${l.text}` +

@@ -97,7 +97,7 @@ Object.assign(afterBook, {
     { t: '{이웃}이/가 또 저녁을 먹으러 왔다. 이번에는 {이웃} 엄마가 7시 전에만 보내 달라고 먼저 전화를 했다. 급하게 먹다 체할까 봐 밥을 미리 차려 뒀다.', place: 'dinner', who: 'rival', face: 'home', run: 'rest', emote: '땀' },
     {
       t: '{이웃}이/가 학원을 빠지고 우리 집에 와 있었는데, 내가 {이웃} 엄마한테 못 봤다고 해 버렸다. 정말이냐고 또 묻는데 이제 와서 사실대로 말하기도 그렇다.', place: 'elevator', who: 'moms', face: 'uneasy', run: 'rest', emote: '땀',
-      slip: { t: '{이웃} 엄마가 내 글에만 답을 안 한다. {이웃}이/가 우리 집에 있는데도 내가 못 봤다고 거짓말한 게 들통난 뒤로 그런다. 먼저 사과를 해야 할 것 같다.', place: 'dinner', who: 'me', face: 'quiet', run: 'rest', emote: '...', fx: '정보-1' },
+      slip: { t: '{이웃} 엄마가 내 글에만 답을 안 한다. {이웃}이/가 우리 집에 있는데도 내가 못 봤다고 거짓말한 게 들통난 뒤로 그런다. 먼저 사과를 해야 할 것 같다.', place: 'dinner', who: 'me', face: 'quiet', run: 'rest', emote: '...', fx: '짜증+1' },
     },
   ],
   'b-summer-off': [
@@ -358,7 +358,7 @@ Object.assign(afterBook, {
   'd-pill': [
     null,
     { t: '저녁 공부를 하나 뺐더니 {아이}이/가 열한 시에 자고 아침밥을 먹는다. 다른 애들은 두 시에 잔다는데, 우리 애만 재워도 되나 불안하기는 하다.', place: 'kitchen', who: 'me', face: 'home', run: 'rest', fx: '피로-1' },
-    { t: '애 잠 깨는 약 얘기에 내가 불법이라고 쓴 뒤로 단톡방이 조용하다. 나만 뺀 방이 생긴 것 같다. 그래도 2반 엄마는 약 대신 재웠다고 따로 알려 줬다.', place: 'chat', who: 'meOnly', face: 'quiet', run: 'phone', emote: '...', fx: '정보-1' },
+    { t: '애 잠 깨는 약 얘기에 내가 불법이라고 쓴 뒤로 단톡방이 조용하다. 나만 뺀 방이 생긴 것 같다. 그래도 2반 엄마는 약 대신 재웠다고 따로 알려 줬다.', place: 'chat', who: 'meOnly', face: 'quiet', run: 'phone', emote: '...', fx: '짜증+1' },
   ],
   'd-susi': [
     { t: '{아이}이/가 수시 원서 마지막 칸에 넣은 대학을 “{나} 대학”이라고 부른다. 그때마다 {짝} 눈치가 보인다. 내가 너무 우겼나 싶다.', place: 'dinner', who: 'family', face: 'sulky', run: 'talk', emote: '...', fx: '부부-1' },

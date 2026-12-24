@@ -131,6 +131,9 @@ function currentApplicationTalk(s, regular) {
 function childCard(s, regular) {
   const existing = currentApplicationTalk(s, regular)
   if (existing) return colleges[existing.id]
+  // 꿈꾸던 대학을 다시 노려 보기로 한 집(senior.js)
+  const again = typeof seniorYear === 'undefined' ? null : seniorYear.wish(s, regular)
+  if (again) return again
   // 9월 첫 주에 세탁기에서 나온 종이와 셋째 주 원서 식탁의 말이 같아야 한다. 그 한 달은 마음을 붙들어 둔다.
   const kept = s.flags?.autumnWish
   if (!regular && kept?.turn === s.turn && !canApply(s, kept.id, [])) return colleges[kept.id]
@@ -209,6 +212,8 @@ function resolveApplicationTalk(s, regular, entries) {
 }
 // 몇 년 뒤에 아이가 꺼내는 그때 그 원서 얘기
 function applicationEcho(s, finalId) {
+  const dream = typeof seniorYear === 'undefined' ? '' : seniorYear.echo(s, finalId)
+  if (dream) return dream
   const history = s.conversations || []
   const v =
     history.findLast((r) => r.id === finalId && r.resolved && r.sent) ||

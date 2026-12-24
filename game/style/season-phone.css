@@ -723,6 +723,29 @@
 .sm-cost b {
   color: #a8322c;
 }
+/* 고르면 그 자리에서 움직이는 숫자(이번 계절에만 나온 카드) */
+.sm-moves i {
+  font-style: normal;
+  white-space: nowrap;
+  color: #4a3b52;
+}
+.sm-moves > span {
+  display: block;
+}
+/* 키가 작은 휴대폰에서 글이 넘칠 때는 돈을 같은 줄에 잇는다. */
+[data-tight='1'] .sm-text:has(.sm-moves) {
+  padding-bottom: 4px;
+}
+[data-tight='1'] .sm-moves > span {
+  display: inline-block;
+  margin-left: 6px;
+}
+.sm-moves i[data-good='good'] {
+  color: #1d6a4a;
+}
+.sm-moves i[data-good='bad'] {
+  color: #a8322c;
+}
 .sm-dots {
   display: flex;
   align-items: center;

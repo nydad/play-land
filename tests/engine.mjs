@@ -10,7 +10,7 @@ import { stop } from './kit.mjs'
 const plain = new Set(
   `base words locations highs school aspiration careers endings homelater memories
   stories-a stories-b stories-c stories-d stories-e stories-f stories-z stories-g stories-p stories-q stories-m stories-n stories-y stories-r stories-s stories-l feed feed-home feed-n feed-y feed-r feed-l crises
-  spells promises slides affairs forms affairs-a affairs-b affairs-c affairs-d affairs-e affairs-f affairs-g affairs-h affairs-i affairs-j affairs-k affairs-l affairs-m affairs-n affairs-o affairs-p affairs-q affairs-r affairs-s affairs-t hear house nature clues-a clues-b clues-c clues-d clues-e after-a after-b after-c after-d yeardays backthen heir recall vows things buzz paths hearts bold gifts asks klass tease giftlines giftpicks asklines doorlines soonlines stories-u stories-v dares playdays again diary thinglist buzzlines outlook course calendar examday once handed fund mind awards deadline lastyear`.split(/\s+/),
+  spells promises slides affairs forms senior affairs-a affairs-b affairs-c affairs-d affairs-e affairs-f affairs-g affairs-h affairs-i affairs-j affairs-k affairs-l affairs-m affairs-n affairs-o affairs-p affairs-q affairs-r affairs-s affairs-t affairs-u hear house nature clues-a clues-b clues-c clues-d clues-e after-a after-b after-c after-d yeardays backthen heir recall vows things buzz paths hearts bold gifts asks klass tease giftlines giftpicks asklines doorlines soonlines stories-u stories-v stories-w dares playdays again diary thinglist buzzlines outlook course calendar examday once onlys handed fund mind awards deadline lastyear`.split(/\s+/),
 )
 export const missing = []
 // 상장 모음은 저장 칸을 읽는다. 화면 없이 돌 때는 늘 빈 칸이다.

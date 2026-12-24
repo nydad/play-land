@@ -681,6 +681,9 @@ const soonLines = (() => {
     cast: ['{아이} 깁스에 적힌 이름이 아홉 개다. 넘어진 날 누구랑 있었냐고 물으니 이름을 세다 말고 말을 돌린다.', 'living|child|uneasy'],
     scold: ['{아이} 가방에 담임 선생님 글씨로 ‘부모님께’라고 적힌 봉투가 있다. “먼저 말하려고 했어.” {아이}이/가 봉투를 도로 가져갔다.', 'living|child|uneasy'],
     parttime: ['{아이}이/가 앞치마를 빨아서 베란다에 널어 놨다. 우리 집 앞치마가 아니다.', 'living|child|uneasy'],
+    susi: ['{아이} 책상 밑에 구겨진 종이가 있다. 대학 이름 하나가 적혀 있는데 뒤가 찢어져서 안 보인다.', 'desk|child|quiet'],
+    rival: ['{친구}이/가 {아이}한테 전화해서 한마디만 하고 끊었단다. “너는 그 대학 꼭 가고 싶어?”', 'room|child|uneasy|night'],
+    fee: ['{짝}이/가 베란다에서 전화를 받으면서 문을 닫았다. “네, 며칠만 더 생각해 보겠습니다” 하는 말만 들렸다.', 'living|couple|uneasy|night'],
   }
 
   const heartLines = {

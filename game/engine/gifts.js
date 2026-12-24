@@ -173,7 +173,7 @@
   }
   // 단계가 오른 주의 줄. 2단계는 멈춰서 고르므로 여기서는 1단계와 3단계만 알린다.
   function line(s) {
-    if (finished(s) || s.turn > lastTurnIn || s.hush > 0) return null
+    if (finished(s) || s.turn > lastTurnIn || s.hush > 0 || affairLow(s)) return null
     const seen = (s.giftSeen ||= {})
     for (const key of keys) {
       const lv = level(s, key)
@@ -192,7 +192,7 @@
   }
   // 힘이 붙은 아이가 살면서 그 힘을 쓰는 날. 다섯 달에 한 번을 넘지 않고, 고3 가을에는 꼭 한 번 온다.
   function echo(s) {
-    if (finished(s) || s.turn > lastTurnIn || s.hush > 0 || examPhase(s) === 0) return null
+    if (finished(s) || s.turn > lastTurnIn || s.hush > 0 || affairLow(s) || examPhase(s) === 0) return null
     const seen = (s.giftSeen ||= {}),
       now = s.turn * 4 + s.week,
       fall = year(s) === 9 && s.turn >= 114,

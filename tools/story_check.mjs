@@ -46,11 +46,12 @@ const known = {
   'feed-l.js': 'linesL',
   'slides.js': 'slides',
   // 이어지는 일과 그 뒤의 줄. 한 상자(affairStories, afterBook)에 여러 파일이 나눠 담는다.
-  ...Object.fromEntries([...'abcdefghijklmnopqrst'].map((k) => [`affairs-${k}.js`, 'affairStories'])),
+  ...Object.fromEntries([...'abcdefghijklmnopqrstu'].map((k) => [`affairs-${k}.js`, 'affairStories'])),
   ...Object.fromEntries(['a', 'b', 'c', 'd'].map((k) => [`after-${k}.js`, 'afterBook'])),
   // 이야기와 그 뒤의 줄을 한 파일에 담는다. afterBook 을 채우므로 affairs.js 다음에 읽는다.
   'stories-u.js': 'storiesU',
   'stories-v.js': 'storiesV',
+  'stories-w.js': 'storiesW',
 }
 // 흐르는 한 줄을 모아 둔 파일
 const isLines = (f) => f.startsWith('feed') || f.startsWith('after') || f === 'slides.js'
@@ -310,7 +311,7 @@ for (const file of Object.keys(known).filter((f) => existsSync(join(root, seatOf
     if (Array.isArray(box)) loaded[file] = box.slice(before)
     else if (box) loaded[file] = Object.entries(box).filter(([id]) => !before.has(id))
     if (file.startsWith('affairs-')) affairsIn[file] = Object.entries(get('affairs')).filter(([k]) => !names.has(k))
-    if (/^((affairs|after)-|stories-[uv])/.test(file)) afterIn[file] = Object.entries(get('afterBook')).filter(([id]) => !told.has(id))
+    if (/^((affairs|after)-|stories-[uvw])/.test(file)) afterIn[file] = Object.entries(get('afterBook')).filter(([id]) => !told.has(id))
   } catch (e) {
     if (files.includes(file)) errors.push(`${file}: 읽을 수 없다 — ${e.message}`)
   }
@@ -380,13 +381,23 @@ function checkFx(where, fx, allowEmpty = false) {
   return list
 }
 const isGood = (k, n) => (goodDown.has(k) ? n < 0 : n > 0)
+// ‘입시 정보’가 오르내리면 그 까닭이 글에 보여야 한다. 친구 다툼이나 할머니 일로 알게 된 사정은 입시 정보가 아니다.
+// near 는 고른 말과 결과 글에서, far 는 이야기 전체에서 찾는다. 함수로 쓴 글은 소스를 그대로 읽는다.
+const examNear =
+    /입시|대학|고등학교|일반고|자사고|외고|과학고|특목|영재|설명회|총회|수시|정시|내신|원서|등급|등수|배정|전형|모의고사|합격|자소서|기록부|생기부|세특|수능|진학|진로|학과|과목|시험|채점|학원|과외|특강|보충|인강|강의|선행|성적|점수|장학금|검정고시|재수|면접|추천/,
+  examFar = /입시|대학|고등학교|설명회|수시|정시|내신|원서|모의고사|수능|진학|배치표|영재|입학|책자|장학금|예비 중1/
+const saysExam = (e, p, r) => {
+  const near = [e.title, p.say, r.then ?? p.then, ...(r === p && !p.then ? Object.values(p.by || {}).map((b) => b.then) : [])].map(String).join(' ')
+  // stories-p.js 는 통째로 고등학교 원서 이야기다. 글을 함수로만 이어 붙여서 소스에서는 낱말이 안 보인다.
+  return /^p-/.test(e.id) || examNear.test(near) || examFar.test([e.title, e.text, e.lines].map(String).join(' '))
+}
 function checkKey(where, name, value, optional = true) {
   if (value == null) {
     if (!optional) errors.push(`${where}: ${name}이(가) 없다`)
     return
   }
   // 요청서의 그림 한 칸을 바로 부르는 자리('moments3:2')도 쓸 수 있다.
-  if (name === 'place' && /^(moments[234]|works|regions|house|places|outside):[1-9]$/.test(value)) return
+  if (name === 'place' && /^(moments[2345]|works|regions|house|places|outside):[1-9]$/.test(value)) return
   if (!keys[name].has(value)) errors.push(`${where}: ${name} 열쇠말이 아니다 '${value}'`)
 }
 let quoted = 0,
@@ -461,6 +472,13 @@ for (const file of files.filter((f) => !isLines(f))) {
     if (plots[plot] && plots[plot].first !== e.id)
       states.forEach((s, i) => {
         s.heart = { id: plot, from: s.turn - 12, turn: s.turn - 8, trust: (i % 5) - 2, state: ['like', 'dating', 'friend', 'over'][(i >> 1) % 4], step: 2, note: ['', 'said', 'blur', 'ban'][(i >> 2) % 4] }
+      })
+    // w-love- 는 여러 줄거리에 같이 오는 이야기라 줄거리를 돌려 가며 본다.
+    if (e.id.startsWith('w-love-'))
+      states.forEach((s, i) => {
+        s.heart = { id: Object.keys(plots)[1 + (i % 7)], from: s.turn - 12, turn: s.turn - 8, trust: (i % 5) - 2, state: i % 3 ? 'dating' : 'like', step: 2, note: '' }
+        s.flags.phone = true
+        s.seen['l-refuse-letter'] = s.turn - 12
       })
     const fit = states.filter((s) => {
       try {
@@ -540,6 +558,8 @@ for (const file of files.filter((f) => !isLines(f))) {
         costless++
         warns.push(`${w}: 잃는 것이 없다 (${p.fx})`)
       }
+      for (const [n, r] of [['', p], [' miss', p.miss], [' risk', p.risk], ...Object.entries(p.by || {}).map(([t, r]) => [` by.${t}`, r])])
+        if (parse(r?.fx).some(([k]) => k === '정보') && !saysExam(e, p, r)) errors.push(`${w}${n}: 글에 까닭이 없는데 입시 정보가 움직인다 (${r.fx})`)
       const told = new Set()
       // 속사정마다 갈리는 결과. 적지 않은 사정에서는 바깥의 then 이 나온다.
       for (const [t, r] of Object.entries(p.by || {})) {
@@ -714,6 +734,32 @@ for (const file of files.filter((f) => afterIn[f]?.length)) {
   console.log(`\n${file} 그 뒤 ${afterIn[file].length}개 이야기, 줄 ${n}개`)
 }
 
+// ── 이번 계절에만 나오는 카드(onlys.js). 고르기 전에 읽는 글과, 고른 계절에 흐르는 두 줄과, 끝의 한마디 ──
+if (!wanted.length || wanted.includes('onlys.js')) {
+  vm.runInContext(codeOf('onlys.js'), sandbox, { filename: 'onlys.js' })
+  const cards = get('onceDirs').filter((c) => c.fresh),
+    keysOf = cards.map((c) => c.key),
+    draw = (w, value) => /^(moments|cards2?|meals|campus|outing|outside|sports|town):[1-9]$/.test(value) || checkKey(w, 'place', value, false)
+  cards.forEach((c, i) => {
+    const w = `onlys.js ${c.key}`
+    if (keysOf.indexOf(c.key) < i) errors.push(`${w}: 같은 카드가 둘이다`)
+    if (!(c.span?.[0] <= c.span?.[1])) errors.push(`${w}: 나올 수 있는 달이 없다`)
+    // 이름은 두 줄, 설명도 두 줄 안에 들어와야 고르기 전에 다 읽힌다.
+    for (const [part, lo, hi] of [['name', 5, 14], ['line', 24, 46], ['good', 5, 16], ['bad', 5, 18], ['child', 6, 60], ['last', 40, 110], ['missed', 20, 80], ['why', 6, 40]])
+      for (const text of variants(w, c[part])) checkText(`${w} ${part}`, text, lo, hi)
+    for (const part of ['good', 'bad']) for (const text of variants(w, c[part])) polite(`${w} ${part}`, text)
+    for (const part of ['last', 'missed']) for (const text of variants(w, c[part])) plainEnd(`${w} ${part}`, text)
+    for (const text of variants(w, c.fx)) {
+      const fx = checkFx(`${w} fx`, text)
+      if (!fx.some(([k, n]) => isGood(k, n)) && !(c.price < 0 || c.monthly < 0)) errors.push(`${w}: 고른 날 얻는 것이 없다`)
+      if (!fx.some(([k, n]) => !isGood(k, n)) && !(c.price > 0 || c.monthly > 0)) errors.push(`${w}: 고른 날 잃는 것이 없다`)
+    }
+    for (const value of variants(w, c.place)) draw(`${w} 그림`, value)
+    if (enough(`${w} flow`, c.flow, c.late ? 3 : 2, 3)) c.flow.forEach((r, k) => checkLine(`${w} ${k + 1}번째 줄`, r))
+  })
+  console.log(`\nonlys.js 이번 계절에만 나오는 카드 ${cards.length}장, 줄 ${cards.flatMap((c) => c.flow).length}개`)
+}
+
 // ── 몇 달 가는 큰일 ──
 const cards = { ...get('meRoles'), ...get('childDirs') }
 // 내레이션은 카드 이름을 그대로 적지 않고 풀어 쓰기도 한다.
@@ -726,7 +772,7 @@ function starts(a) {
   for (let turn = 24; turn < 120; turn++)
     for (let week = 0; week < 3; week++)
       try {
-        if (open(turn) && (!a.when || a.when({ ...sampleState(turn, 1), week, flags: { phone: true } }))) weeks.push(turn * 4 + week)
+        if (open(turn) && (!a.when || a.when({ ...sampleState(turn, 1), week, flags: { phone: true }, ...(a.senior ? { recommendations: ['용마대'] } : {}) }))) weeks.push(turn * 4 + week)
       } catch {
         return []
       }

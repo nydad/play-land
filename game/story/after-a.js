@@ -164,7 +164,7 @@ Object.assign(afterBook, {
   'a-chongmu': [
     { t: '{이웃} 엄마가 안 낸 간식비 5천 원을 내가 몰래 채웠다. 그런데 오늘 만나니 간식이 참 잘 나왔다며 자기가 낸 것처럼 말한다. 말도 못 하고 얄미워 죽겠다.', place: 'street', who: 'moms', run: 'talk', emote: '욱' },
     { t: '{이웃} 엄마가 덜 낸 간식비 천 원을 오늘 {이웃} 편에 보냈다. 안 받을 수도 없어서 받기는 했는데, 장부에 천 원이라고 적자니 나도 민망하다.', place: 'playground', who: 'meOnly', run: 'rest', emote: '돈' },
-    { t: '간식비 때문에 전화한 날부터 {이웃} 엄마가 가끔 밤에 잠깐 걷자고 문자를 한다. 오늘도 둘이 동네를 돌고 왔다. 학원 얘기만 빼면 좋은 사람이다.', place: 'street', who: 'moms', run: 'walk', light: 'night', fx: '정보+1 체력-1' },
+    { t: '간식비 때문에 전화한 날부터 {이웃} 엄마가 가끔 밤에 잠깐 걷자고 문자를 한다. 오늘도 둘이 동네를 돌고 왔다. 학원 얘기만 빼면 좋은 사람이다.', place: 'street', who: 'moms', run: 'walk', light: 'night', fx: '짜증-1 체력-1' },
   ],
   'a-basic-again': [
     { t: '수학은 남보다 늦어도 괜찮다고 했더니 {아이}이/가 모르는 문제를 그냥 넘기지 않고 물어본다. 오늘은 저녁을 먹다 말고 수학책을 들고 왔다.', place: 'dinner', who: 'me', face: 'focus', run: 'write' },

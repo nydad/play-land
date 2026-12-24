@@ -14,7 +14,7 @@
   const mood = (r) => ({ child: r.ok === false ? 'home' : 'cheer', partner: r.ok === false ? 'listen' : 'smile', teacher: '' })[r.who]
   const starShape = '<svg class="ye-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.6l3.1 6.6 7.1.9-5.2 5 1.3 7.2L12 17.8l-6.3 3.5L7 14.1l-5.2-5 7.1-.9z"/></svg>'
 
-  // ── 신발 ── 임시: 코드로 찍은 그림이다. 위에서 내려다본 한 켤레다.
+  // ── 신발 ── 점을 찍어 그린, 위에서 내려다본 한 켤레다. 발이 해마다 크므로 그림 파일로 두지 않는다.
   const forms = {
     // 끈이 있는 운동화와 끈이 없는 어른 구두
     kid: '..kkkkk../.kwwwwwk./kwwwwwwwk/kwcccccwk/kccccccck/kccwwwcck/kcckkkcck/kccwwwcck/kcckkkcck/kccwwwcck/kcdddddck/kcdddddck/kcdddddck/kcdddddck/kccdddcck/.kccccck./.kwwwwwk./..kkkkk..',

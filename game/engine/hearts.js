@@ -8,6 +8,7 @@
 //     state   like 좋아한다 · dating 사귄다 · friend 친구로 남았다 · over 헤어졌다 · gone 이사 와서 끊겼다
 //     step    몇 편째까지 겪었나              note  그 줄거리에서만 쓰는 표시
 //   }
+//     side    w-love- 이야기(stories-w.js)를 마지막으로 겪은 달, sides 는 그 수
 //   gloves 는 예전부터 있던 이야기(stories-f.js 의 f-shampoo 부터)라 s.heart 에 적지 않고 겪은 이야기로 안다.
 // 소소한 하루   stories-s.js. 반년에 하나쯤, 집마다 다른 달에 온다. s.small 에 온 달을 적는다. 한 장으로 끝나는 대신 언제나 내가 고른다.
 const hearts = (() => {
@@ -38,6 +39,8 @@ const hearts = (() => {
     starts = (s, id) => !s.heart && is(s, id) && calm(s),
     // 그다음 편이 올 수 있나. 앞의 일이 있고 네 달은 지나야 한다.
     goes = (s, id, gap = 4) => s.heart?.id === id && s.turn - s.heart.turn >= gap && !left(s) && s.heart.state !== 'gone' && calm(s),
+    // 그 사이에 부모가 고르는 일(stories-w.js 의 w-love-)이 올 수 있나. 아직 좋아하거나 사귀는 동안만 온다.
+    side = (s, ids, gap = 3) => !!s.heart && ids.includes(s.heart.id) && ['like', 'dating'].includes(s.heart.state) && s.turn - Math.max(s.heart.turn, s.heart.side ?? -99) >= gap && !left(s) && calm(s),
     tells = (s) => (s.heart?.trust ?? 0) >= 0,
     state = (s) => (left(s) ? 'gone' : s.heart?.state || ''),
     note = (s) => s.heart?.note || ''
@@ -48,6 +51,10 @@ const hearts = (() => {
       s.heart ||= { id, from: s.turn, turn: s.turn, trust: 0, state: 'like', step: 0, note: '' }
       Object.assign(s.heart, { turn: s.turn, step: s.heart.step + 1, trust: limit(s.heart.trust + trust, -2, 2) }, more)
     }
+  // w-love- 의 보기가 부른다. 줄거리가 몇 편째인지(turn, step, state)는 안 건드리고 말문만 움직인다.
+  const lean = (s, trust) => {
+    if (s.heart) Object.assign(s.heart, { side: s.turn, sides: (s.heart.sides || 0) + 1, trust: limit((s.heart.trust || 0) + trust, -2, 2) })
+  }
   // 흐르는 한 줄. 두 달에 한 번쯤, 그 줄거리의 지금 형편에 맞는 것만 나온다.
   function line(s) {
     if (!s.heart || left(s) || s.hush > 0 || examPhase(s) === 0 || !calm(s)) return null
@@ -117,7 +124,8 @@ const hearts = (() => {
 
   // ── 소소한 하루 ──
   // 여기서 부른 이야기의 수. 그만큼 보통 이야기가 자리를 비킨다(calendar.js 의 smallSeats).
-  const seats = (s) => (s.small?.length || 0) + (s.heart?.step || 0)
+  // stories-w.js 의 일은 새로 얹힌 멈춤이라 두 자리로 센다. 그래야 한 판에 멈추는 수가 그대로다.
+  const seats = (s) => (s.small?.length || 0) + (s.heart?.step || 0) + 2 * ((s.heart?.sides || 0) + Object.keys(s.seen || {}).filter((id) => id.startsWith('w-trip-')).length)
   // 반년에 하나. 그 반년의 어느 달에 올지는 집마다 다르고, 그달이 안 되면 다음 달로 미룬다.
   // 고등학교에 가기 전에 한 번은 건너뛰고, 고1 무렵에 한 번은 반년에 둘이 온다. 모두 열넷에서 열여섯이다.
   const halfOf = (turn) => Math.floor(turn / 6),
@@ -152,5 +160,5 @@ const hearts = (() => {
     ;(s.small ||= []).push(s.turn)
     return e.id
   }
-  return { plots, plotOf, is, starts, goes, tells, state, note, mark, line, ending, small, seats }
+  return { plots, plotOf, is, starts, goes, side, lean, tells, state, note, mark, line, ending, small, seats }
 })()

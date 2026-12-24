@@ -183,7 +183,7 @@ const giftPicks = {
       over: 1,
       say: '{아이}이/가 젖은 머리로 나와서 환불 규정부터 읽는다',
       mark: '정보',
-      fx: '스스로+8 정보+4 스트레스+4 짜증+4',
+      fx: '스스로+8 꾸준+3 스트레스+4 짜증+4',
       place: 'desk',
       who: 'child',
       face: 'focus',

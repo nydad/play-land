@@ -194,7 +194,7 @@
           {
             say: '수업 때 어땠는지 선생님께 여쭤본다',
             mark: '정보',
-            fx: '정보+5 신뢰-2 친구-2',
+            fx: '신뢰-2 친구-2 짜증-4',
             heat: -5,
             place: 'office',
             who: 'meOnly',
@@ -412,7 +412,7 @@
       // 오른팔을 못 쓰는 동안에는 뛰고 치고 쓰고 그리는 줄이 나오면 안 된다.
       mute: /줄넘기|뛰기|농구|배드민턴|자전거|축구|철봉|태권도|발차기|수영|캐치볼|탁구|피아노|드럼|바이올린|기타를|젓가락|연필|글씨|그렸|그린|그리는|왼손|팔짱|머리를 감|단추|달리기|보드를|넘어졌/,
       signs: [
-        { first: true, if: atSchool, place: 'kitchen', who: 'me', face: 'giggle', run: 'talk', t: '{아이} 바지 무릎에 또 구멍이 났다. 점심시간에 뛰다가 넘어졌다고 한다. 이번 달만 벌써 두 벌째라 이번에는 새로 안 사고 기워 줬다.' },
+        { first: true, if: atSchool, place: 'roomDay', who: 'me', face: 'giggle', run: 'talk', t: '{아이} 바지 무릎에 또 구멍이 났다. 점심시간에 뛰다가 넘어졌다고 한다. 이번 달만 벌써 두 벌째라 이번에는 새로 안 사고 기워 줬다.' },
         { if: atSchool, place: 'fridge', who: 'me', face: 'home', run: 'talk', t: '복도와 계단에서 위험한 장난을 하지 말라는 안내문이 학교에서 왔다. 읽어 줬더니 {아이}은/는 “나 아니야”라는 말부터 했다.' },
         { place: 'wayHome', who: 'friend', face: 'giggle', run: 'walk', t: '{아이}이/가 애들이랑 서로 등을 밀치면서 걸어오는 걸 봤다. 자기들끼리는 깔깔대는데 나는 차가 올까 봐 조마조마했다.' },
       ],
@@ -499,7 +499,7 @@
           {
             say: '누가 민 건 아닌지 학교에 전화해서 묻는다',
             mark: '나서기', only: -1,
-            fx: '정보+4 친구-5 현금-9',
+            fx: '친구-5 현금-9 짜증-4',
             tone: 'call',
             who: 'meOnly',
             by: {
@@ -547,7 +547,7 @@
           {
             say: '시험을 어떻게 보는지 선생님께 여쭤본다',
             mark: '정보', plain: true,
-            fx: '정보+4 스트레스-4 체력-3',
+            fx: '스트레스-4 체력-3 짜증-3',
             heat: -5,
             who: 'meOnly',
             tone: 'call',
@@ -615,7 +615,7 @@
           {
             say: '{상대}네 집에 찾아가서 따진다',
             mark: '나서기', only: -1,
-            fx: '정보+3 짜증-4 친구-6',
+            fx: '짜증-5 친구-6',
             who: 'moms',
             tone: 'awkward',
             by: {
@@ -707,7 +707,7 @@
           {
             say: '병원 영수증을 모아서 학교에 낸다',
             mark: '정보', plain: true,
-            fx: '현금+37 정보+4 체력-3',
+            fx: '현금+37 체력-3 짜증-3',
             place: 'kitchen',
             who: 'me',
             then: '학교에서 다치면 치료비를 돌려받을 수 있다고 해서 영수증을 모아 보건실에 냈다. 한 장이 비어서 병원에 다시 다녀왔다. 몇 주 걸린다더니 잊을 만할 때 돈이 들어왔다. 다 나온 건 아니어도 그동안 낸 병원비를 거의 돌려받았다.',
@@ -808,8 +808,8 @@
         { when: 'hot', if: atSchool, place: 'door', who: 'child', face: 'sulky', run: 'rest', t: '학교 가는 날마다 배가 아프다는 {아이}이/가 토요일 아침에는 멀쩡했다. 담임 선생님이 자기만 혼낸다고 한 뒤로 계속 이런다.' },
         { when: 'hot', if: atSchool, place: 'classroom', who: 'teacher', face: 'uneasy', run: 'rest', t: '선생님이 출석을 부르다가 {아이} 이름에서 잠깐 멈추셨는데, {아이}은/는 그것도 자기를 미워해서 그런 거라고 한다. 이제 뭘 하셔도 밉게 보이나 보다.' },
         { when: 'hot', place: 'subway', who: 'meOnly', face: 'quiet', run: 'phone', t: '퇴근길에 담임 선생님께 드릴 말씀을 썼다가 지웠다. 따지는 것처럼 보일까 봐 내릴 때까지 한 줄도 못 보냈다.' },
-        { when: 'mid', if: atSchool, place: 'kitchen', who: 'child', face: 'giggle', run: 'talk', t: '오늘은 담임 선생님이 다른 애 둘도 같이 혼내셨단다. 자기만 혼난 게 아니라서 그런지 {아이} 목소리가 어제보다 밝다.' },
-        { when: 'mid', place: 'living', who: 'couple', face: 'quiet', run: 'talk', t: '{짝}은/는 학교 다니면서 안 혼나 본 사람이 어디 있냐고 한다. 그 말도 맞는데 자꾸 {아이}만 불린다니 나는 마음이 쓰인다.' },
+        { when: 'mid', if: atSchool, place: 'wayHome', who: 'child', face: 'giggle', run: 'talk', t: '오늘은 담임 선생님이 다른 애 둘도 같이 혼내셨단다. 자기만 혼난 게 아니라서 그런지 {아이} 목소리가 어제보다 밝다.' },
+        { when: 'mid', place: 'house:9', who: 'couple', face: 'quiet', run: 'talk', t: '{짝}은/는 학교 다니면서 안 혼나 본 사람이 어디 있냐고 한다. 그 말도 맞는데 자꾸 {아이}만 불린다니 나는 마음이 쓰인다.' },
         { when: 'mid', if: atSchool, place: 'kitchenNight', who: 'me', face: 'uneasy', run: 'talk', t: '{아이}이/가 밤 아홉 시에야 내일 준비물이 있다고 했다. 왜 이제 말하냐니까 내가 또 담임 선생님 얘기를 물어볼까 봐 그랬단다.' },
         { when: 'ease', if: atSchool, place: 'classroom', who: 'teacher', face: 'home', run: 'write', t: '선생님이 이름을 불러서 또 혼나는 줄 알았는데 칠판을 지워 달라는 거였단다. {아이}이/가 소매에 분필 가루를 잔뜩 묻히고 왔다.' },
         { when: 'ease', if: atSchool, place: 'dinner', who: 'child', face: 'giggle', run: 'talk', t: '담임 선생님이 수업 때 한 농담을 {아이}이/가 들려줬다. 하나도 안 웃긴데 {아이}은/는 숟가락을 놓고 웃었다.' },
@@ -879,7 +879,7 @@
           {
             say: '학교 알림 앱에 억울하다고 길게 써 보낸다',
             mark: '나서기',
-            fx: '짜증-6 정보+4 스트레스+3',
+            fx: '짜증-7 스트레스+3',
             flag: 'scoldWrote@4',
             place: 'kitchen',
             who: 'meOnly',
@@ -930,7 +930,7 @@
           {
             say: '상담을 신청해 학교에서는 어떤지 여쭤본다',
             mark: '정보', plain: true,
-            fx: '정보+6 체력-4 스트레스+2',
+            fx: '체력-4 스트레스+2 짜증-4',
             place: 'counsel',
             who: 'teacherMe',
             tone: 'listen',
@@ -955,7 +955,7 @@
           {
             say: '같은 반 엄마한테 교실 얘기를 물어본다',
             mark: '묻기', plain: true,
-            fx: '정보+3 짜증-3 신뢰-3',
+            fx: '짜증-3 신뢰-3',
             place: 'moms',
             who: 'moms',
             tone: 'listen',
@@ -980,7 +980,7 @@
           {
             say: '{아이} 말대로 상담 신청을 안 한다',
             mark: '기다리기',
-            fx: '신뢰+2 스트레스+3 정보-2',
+            fx: '신뢰+2 스트레스+3 짜증+2',
             heat: 7,
             place: 'door',
             who: 'child',
@@ -992,7 +992,7 @@
         id: 'w-scold-seat',
         chain: true,
         topic: '학교',
-        place: 'living',
+        place: 'room',
         who: 'child',
         face: 'sulky',
         tone: 'upset',
@@ -1097,7 +1097,7 @@
           {
             say: '선생님께 감사하다고 짧게 써 보낸다',
             mark: '정보', plain: true,
-            fx: '정보+5 신뢰+1 짜증+2',
+            fx: '신뢰+1 짜증+2 스트레스-3',
             place: 'kitchen',
             who: 'meOnly',
             then: '담임 선생님께 학교 알림 앱으로, 덕분에 {아이}이/가 잘 다닌다고 썼다. 길면 부담스러우실까 봐 몇 번을 줄이느라 찌개가 다 식었다. 이튿날 선생님이 {아이}이/가 요즘 많이 웃는다고 답을 주셨다. 그 말을 캡처해 뒀다.',
@@ -1124,7 +1124,7 @@
           {
             say: '선생님을 찾아가 {아이}이랑/랑 셋이 얘기한다',
             mark: '나서기',
-            fx: '정보+4 신뢰+3 체력-6',
+            fx: '신뢰+3 체력-6 스트레스-3',
             place: 'counsel',
             who: 'teacherMe',
             tone: 'listen',
@@ -1273,7 +1273,7 @@
           {
             say: '다음 토요일에 그 김밥집으로 찾아간다',
             mark: '나서기',
-            fx: '정보+5 짜증-2 신뢰-5',
+            fx: '짜증-5 신뢰-5',
             place: 'snack',
             who: 'cook',
             tone: 'awkward',
@@ -1453,7 +1453,7 @@
           {
             say: '가게에 전화해서 빠진 돈을 달라고 한다',
             mark: '나서기',
-            fx: '정보+3 짜증-4 신뢰-5',
+            fx: '짜증-4 신뢰-5 현금+3',
             who: 'meOnly',
             tone: 'call',
             by: {

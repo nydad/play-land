@@ -442,7 +442,7 @@ const storiesD = (() => {
         {
           say: '집 앞 독서실을 한 달 등록한다',
           mark: '아끼기', plain: true,
-          fx: '현금-22 스스로+5 부부+3 체력-5',
+          fx: '현금-22 스스로+5 체력-5 꾸준+3',
           next: 'd-winter-home:3',
           place: 'kitchenNight',
           tag: '저녁 식탁',
@@ -617,7 +617,7 @@ const storiesD = (() => {
         {
           say: '“고양이 때문에 대학을 바꿔?”',
           mark: '밀기', plain: true,
-          fx: '꾸준+5 정보+3 신뢰-6',
+          fx: '꾸준+7 신뢰-6',
           who: 'me',
           face: 'sulky',
           tone: 'awkward',
@@ -626,7 +626,7 @@ const storiesD = (() => {
         {
           say: '고양이 키워도 되는 방이 얼마인지 찾아본다',
           mark: '정보',
-          fx: '정보+5 신뢰+4 스트레스+4',
+          fx: '신뢰+4 스트레스+4 의욕+4',
           who: 'me',
           face: 'giggle',
           tone: 'smile',
@@ -840,7 +840,7 @@ const storiesD = (() => {
         {
           say: '“선생님이 잘 봐 주셨나 보지”',
           mark: '기다리기',
-          fx: '의욕+4 스트레스-3 신뢰-3 정보-3',
+          fx: '의욕+4 스트레스-3 신뢰-3',
           face: 'giggle',
           then: '며칠 뒤 학교에서 번호가 밀렸다며 고쳐도 되겠냐고 전화가 왔다. 그 훌륭한 발표는 다른 애가 한 거였다. 그런 줄도 모르고 내가 벌써 {이웃} 엄마한테 우리 애가 한 거라고 자랑했다. 다음에 만나면 뭐라고 하나 싶다.',
         },
@@ -977,7 +977,7 @@ const storiesD = (() => {
         {
           say: '“새우젓보다 배추가 낫지 않아?”',
           mark: '묻기',
-          fx: '친구+6 신뢰+3 집중-4',
+          fx: '친구+6 신뢰+3 체력-2',
           place: 'field',
           who: 'child',
           face: 'cheer',
@@ -1007,7 +1007,7 @@ const storiesD = (() => {
           say: '{짝}한테 점 본 얘기를 털어놓는다',
           mark: '함께',
           fx: '부부+6 정보+3 현금-5 체력-3',
-          place: 'kitchenNight',
+          place: 'screen',
           who: 'couple',
           then: (s) =>
             '“5만 원을 냈다고?” {짝}은/는 한숨을 쉬더니 노트북을 켰다. 둘이 밤 열두 시까지 점집에서 말한 쪽 학과를 찾았다. ' +
@@ -1162,7 +1162,7 @@ const storiesD = (() => {
           mark: '쉬게',
           plain: true,
           fx: '체력+7 짝체력+7 꾸준-5 집중-3',
-          place: 'kitchen',
+          place: 'house:9',
           who: 'couple',
           tone: 'smile',
           then: (s) =>
@@ -1210,7 +1210,7 @@ const storiesD = (() => {
         {
           say: '“축하하는 거야”',
           mark: '웃기',
-          fx: '의욕+4 신뢰+3 집중-3',
+          fx: '의욕+4 신뢰+3 현금-6',
           face: 'cheer',
           tone: 'smile',
           then: '“뭘?” 하고 되묻는데 둘 다 말이 막혔다. {짝}이/가 여기까지 온 것만 해도 어디냐고 하니까 {아이}이/가 그게 뭐냐며 웃었다. 점수는 묻지도 못하고 장어만 맛있게 먹었다.',
@@ -1259,7 +1259,7 @@ const storiesD = (() => {
         {
           say: '안방에 대고 {짝}한테 물어본다',
           mark: '함께',
-          fx: '의욕+4 부부+4 집중-3',
+          fx: '의욕+4 부부+4 짜증+3',
           face: 'home',
           tone: 'smile',
           then: '“라면 물 맞추는 거!” 안방에서 바로 대답이 왔다. {아이}은/는 그게 무슨 잘하는 거냐고 하면서도 웃었다. 사실 우리 집에서 라면은 {아이}이/가 제일 잘 끓인다. 웃고 넘어가기는 했는데 요즘 학교에서 무슨 일이 있었나 싶다.',
@@ -1289,7 +1289,7 @@ const storiesD = (() => {
         {
           say: '“약 말고, 병원에 같이 가 보자”',
           mark: '정보', plain: true,
-          fx: '신뢰+6 정보+3 현금-3 스트레스+2',
+          fx: '신뢰+6 현금-3 스트레스+2 짜증-3',
           next: 'd-clinic:1',
           place: 'living',
           face: 'quiet',
@@ -1307,7 +1307,7 @@ const storiesD = (() => {
         {
           say: '단톡방에 ‘그거 불법이고 위험해요’라고 쓴다',
           mark: '나서기', plain: true,
-          fx: '정보+4 신뢰+4 짜증+6',
+          fx: '신뢰+4 짜증+6 스트레스-4',
           place: 'kitchenNight',
           who: 'meOnly',
           tone: 'awkward',
@@ -1408,7 +1408,7 @@ const storiesD = (() => {
         {
           say: '“재수는 안 돼. 안전한 데로 해”',
           mark: '밀기', plain: true,
-          fx: '스트레스-6 정보+5 부부-5 의욕-4',
+          fx: '스트레스-6 부부-5 의욕-4 짜증-4',
           tone: 'awkward',
           then: '마지막 한 장을 안전한 데로 채웠다. {짝}은/는 의자를 소리 나게 밀고 일어났다. {아이}이/가 이어폰을 한쪽만 빼더니 “거기는 {나}이/가 다닐 거지?” 했다. 농담처럼 말했지만 그 말이 며칠을 간다.',
         },
@@ -1450,14 +1450,14 @@ const storiesD = (() => {
         {
           say: '하복을 빨고 다려서 다 보낸다',
           mark: '아끼기', plain: true,
-          fx: '친구+4 스스로+3 체력-2 스트레스+2',
+          fx: '스스로+3 체력-2 스트레스+2 의욕+3',
           face: 'uneasy',
           then: '두 벌을 다 냈더니 이튿날 아침 {아이}이/가 입고 갈 게 없다고 했다. 아직 이렇게 더운데 그 생각을 못 했다. 방학할 때까지 체육복만 입고 다니게 생겼다.',
         },
         {
           say: '한 벌은 빼서 내 옷장에 넣는다',
           mark: '기다리기', plain: true,
-          fx: '신뢰+6 부부+2 정보-3',
+          fx: '신뢰+6 체력-2',
           face: 'home',
           tone: 'listen',
           then: '하루 만에 들켰다. 나중에 보고 싶을 것 같다고 했더니 {아이}이/가 징그럽다면서도 단추 떨어진 걸로 바꿔 놓으라고 했다. 어차피 못 물려줄 옷이니 내 옷장에 걸어 뒀다.',
@@ -1465,7 +1465,7 @@ const storiesD = (() => {
         {
           say: '주머니에 사탕을 넣어서 보낸다',
           mark: '웃기', plain: true,
-          fx: '의욕+4 친구+4 집중-3',
+          fx: '의욕+4 친구+4 체력-2',
           place: 'classroom',
           who: 'child',
           face: 'proud',
@@ -1545,7 +1545,7 @@ const storiesD = (() => {
         {
           say: '백일 떡을 그대로 들고 간다',
           mark: '웃기',
-          fx: '의욕+5 친구+6 현금-12 집중-3',
+          fx: '의욕+5 친구+6 현금-12',
           place: 'classroom',
           who: 'child',
           face: 'cheer',
@@ -1654,7 +1654,7 @@ const storiesD = (() => {
         {
           say: '“네…” 하고 당직표에 이름을 써넣는다',
           mark: '기다리기',
-          fx: '현금+48 정보+3 체력-5 짜증+3',
+          fx: '현금+48 체력-5 짜증+3 신뢰+3',
           place: 'moms',
           tag: '빙수집',
           who: 'me',
@@ -1714,7 +1714,7 @@ const storiesD = (() => {
       if: turnOf('d-laundry'),
       must: true,
       topic: '입시',
-      place: 'living',
+      place: 'house:7',
       who: 'meOnly',
       tone: 'awkward',
       alarm: 'letter',
@@ -2122,14 +2122,14 @@ const storiesD = (() => {
         {
           say: '맨 밑에 24번을 몰래 써넣는다',
           mark: '웃기',
-          fx: '의욕+4 신뢰+4 집중-3',
+          fx: '의욕+4 신뢰+4 짜증+2',
           face: 'giggle',
           tone: 'smile',
           then: '‘24. {나} 여행 보내 주기’라고 써 놨다. 이틀 뒤에 다시 펴 보니 {아이}이/가 빨간 펜으로 ‘돈 벌면’이라고 덧붙여 놨다. 지울 줄 알았는데 그대로 둔 게 고마워서 모르는 척 덮어 놨다.',
           risk: {
             word: '들키면',
             p: 0.3,
-            fx: '신뢰+6 의욕+3 집중-3 짜증+3',
+            fx: '신뢰+6 의욕+3 짜증+5',
             face: 'giggle',
             tone: 'awkward',
             then: '맨 밑에 ‘24. {나} 여’까지 썼는데 욕실 문이 열려서 얼른 종이를 도로 끼워 놨다. 이틀 뒤에 다시 펴 보니 {아이}이/가 뒤를 이어 써 놨다. ‘24. {나} 여행 보내 주기. (이거 맞지?)’',
@@ -2139,7 +2139,7 @@ const storiesD = (() => {
           say: '“15번은 지금 해도 되는데?”',
           mark: '묻기', plain: true,
           need: '신뢰>=60',
-          fx: '신뢰+8 스트레스+3 집중-4',
+          fx: '신뢰+8 스트레스+3 체력-2',
           place: 'kitchenNight',
           who: 'me',
           face: 'quiet',
@@ -2277,7 +2277,7 @@ const storiesD = (() => {
         {
           say: '“원래 그래” 하고 꽈배기를 데운다',
           mark: '함께',
-          fx: '신뢰+5 스트레스-5 집중-4',
+          fx: '신뢰+5 스트레스-5 체력-2',
           place: 'kitchen',
           who: 'family',
           face: 'home',
@@ -2353,14 +2353,14 @@ const storiesD = (() => {
         {
           say: '오늘 밤에는 방송 중에 들어가서 이불을 덮어 준다',
           mark: '웃기',
-          fx: '신뢰+5 의욕+3 피로-3 집중-4',
+          fx: '신뢰+5 의욕+3 피로-3 체력-4',
           face: 'cheer',
           then: '열두 시에 살금살금 들어가서 엎드린 {아이}을/를 덮어 줬다. 댓글에 ‘ㅋㅋㅋ’가 줄줄이 올라왔고, 자는 척하던 {아이}도 웃음이 터졌다. 보던 사람들도 이제 자겠다며 하나둘 나갔다. 다음 날 {아이}이/가 덕분에 일찍 잤다고 했다.',
         },
         {
           say: '“방송도 열두 시에는 끄자”',
           mark: '규칙', only: 1,
-          fx: '피로-6 꾸준+4 집중-3',
+          fx: '피로-6 꾸준+4 의욕-3',
           face: 'giggle',
           tone: 'listen',
           then: '{아이}이/가 그날 방송 끝에 이제 열두 시면 끈다고 말했다. 아쉽다는 댓글도 있었는데 자기도 자러 간다는 사람이 더 많았단다. 며칠은 열두 시 반까지 미적거리더니 요즘은 알아서 끈다.',
@@ -2470,7 +2470,7 @@ const storiesD = (() => {
         {
           say: '나도 그 강의를 하나 틀어 본다',
           mark: '정보', only: -1,
-          fx: '정보+4 신뢰+3 짜증+3',
+          fx: '신뢰+5 짜증+3',
           place: 'living',
           who: 'meOnly',
           tone: 'smile',
@@ -2479,7 +2479,7 @@ const storiesD = (() => {
         {
           say: '“그 쌤이 시금치도 먹으래” 하고 놀린다',
           mark: '웃기',
-          fx: '의욕+3 부부+4 집중-3',
+          fx: '의욕+3 부부+4 짜증+2',
           face: 'cheer',
           then: '{아이}이/가 그런 말 한 적 없다고 정색을 하다가 웃었다. {짝}도 옆에서 그 선생님 흉내를 내며 “시금치, 별표 세 개!” 하고 거들었다. 밥 먹으면서 다 같이 웃은 게 오랜만이다. 그래도 밥은 반 그릇만 먹고 일어났다.',
         },
@@ -2577,7 +2577,7 @@ const storiesD = (() => {
         {
           say: '“너 칭찬하시던데?”',
           mark: '웃기', plain: true,
-          fx: '의욕+3 신뢰+2 정보-3',
+          fx: '의욕+3 신뢰+2 꾸준-3',
           who: 'family',
           face: 'home',
           tone: 'smile',
@@ -2594,7 +2594,7 @@ const storiesD = (() => {
         {
           say: '이튿날 선생님께 전화해서 뜻을 여쭌다',
           mark: '나서기', plain: true,
-          fx: '정보+6 꾸준+3 짜증+4 신뢰-3',
+          fx: '꾸준+6 짜증+4 신뢰-3',
           place: 'living',
           who: 'meOnly',
           tone: 'call',
@@ -2692,7 +2692,7 @@ const storiesD = (() => {
         {
           say: '“둘이 무슨 사이예요?”',
           mark: '묻기',
-          fx: '의욕+6 정보+2 신뢰-3 집중-3',
+          fx: '의욕+6 신뢰-3 집중-3',
           place: 'kitchenNight',
           who: 'me',
           face: 'startled',
@@ -2988,7 +2988,7 @@ const storiesD = (() => {
         {
           say: '“다른 집 애들도 이래요?” 하고 묻는다',
           mark: '정보', plain: true,
-          fx: '정보+5 짜증-4 체력-2',
+          fx: '짜증-7 체력-2',
           tone: 'awkward',
           then: '고등학생 교복은 다 이렇다고 하셨다. 바지를 벌써 두 번이나 꿰매 간 집도 있단다. 단톡방에서 다른 집 애는 하루 열두 시간씩 공부한다는 말만 듣다가, 다들 이렇다는 얘기를 들으니 마음이 좀 놓인다. 사장님네 아들 재수한 얘기까지 듣고 문을 닫았다.',
         },
@@ -3089,7 +3089,7 @@ const storiesD = (() => {
           risk: {
             word: '치킨을 못 먹게 되면',
             p: 0.3,
-            fx: '친구+6 정보+3 스트레스+3',
+            fx: '친구+6 스트레스+3',
             place: 'store',
             who: 'friend',
             face: 'startled',
@@ -3123,7 +3123,7 @@ const storiesD = (() => {
         {
           say: '내가 대신 그럴듯하게 써 준다',
           mark: '나서기',
-          fx: '정보+4 스트레스-4 스스로-6',
+          fx: '스트레스-4 스스로-6 피로-4',
           place: 'classroom',
           who: 'teacher',
           face: 'proud',
@@ -3496,7 +3496,7 @@ const storiesD = (() => {
         {
           say: '군대 가기 전에 저녁을 한 끼 사 준다',
           mark: '함께', plain: true,
-          fx: '의욕+4 신뢰+4 현금-5 집중-2',
+          fx: '의욕+4 신뢰+4 현금-5',
           next: 'd-chongmu-back:3',
           place: 'snack',
           who: 'me',
@@ -3562,7 +3562,7 @@ const storiesD = (() => {
           say: '나도 신문지를 깔고 버틴다',
           mark: '나서기',
           need: '체력>=45',
-          fx: '집중+6 신뢰+4 체력-8 정보+2',
+          fx: '집중+6 신뢰+6 체력-8',
           place: 'liveClass',
           who: 'me',
           face: 'sleepy',
@@ -3704,7 +3704,7 @@ const storiesD = (() => {
         {
           say: '교무실로 돌아가 사과해 달라고 한다',
           mark: '나서기',
-          fx: '신뢰+7 정보-5 체력-4',
+          fx: '신뢰+7 체력-4 짜증+3',
           place: 'counsel',
           who: 'teacherMe',
           tone: 'upset',
@@ -3841,7 +3841,7 @@ const storiesD = (() => {
           mark: '기다리기',
           fx: '스트레스-6 신뢰+4 정보+2 체력-2',
           next: 'd-circle:2',
-          place: 'living',
+          place: 'house:9',
           who: 'couple',
           tone: 'listen',
           then: '옷을 꺼낼 때마다 둘이 배치표를 들여다본다. 어느 날 보니 가운데쯤에 연필로 동그라미가 하나 있었다. {짝}도 나도 안 했으니 {아이}이/가 그린 거다. 그 학과 이름은 이제 우리 둘 다 외운다.',

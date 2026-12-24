@@ -1,6 +1,6 @@
 // play land site check. Serves ../site-dist (npm run site) under /play-land/ on port 5303 and checks, in
 // headless Chromium: the hub and its cards, the manifest and its icons, the root service worker on
-// localhost, the hub and the four games with the network cut after one online visit, a server error and a
+// localhost, the hub and its games with the network cut after one online visit, a server error and a
 // missing file, the retirement of Acorn Guard v2.0's own worker (with no reload loop), the back-to-hub
 // buttons in every game (and Tuna Land's menu on a landscape phone, 고스트 슬러거's title menu item) and none in the
 // standalone Acorn Guard build, the install steps per phone, and that no page logs an error.
@@ -28,7 +28,7 @@ const builtHeader = existsSync(path.join(dist, 'sw.js')) ? readFileSync(path.joi
 const versionOf = game => builtHeader.match(new RegExp(` · ${game} ([0-9][^ ]*) `))?.[1];
 // Every game of this site, in order. A web-only build also keeps live games this branch does not know (hub/build.mjs).
 const SITE_GAMES = [...builtHeader.matchAll(/ · ([a-z][a-z0-9-]*) [0-9]+\.[^ ]*(?= )/g)].map(m => m[1]);
-const OWN_GAMES = ['acorn-guard', 'tuna-land', 'ghost-slugger', 'k-ipsi'];
+const OWN_GAMES = ['acorn-guard', 'tuna-land', 'ghost-slugger', 'k-ipsi', 'yuga'];
 const EXTRA_GAMES = SITE_GAMES.filter(game => !OWN_GAMES.includes(game));
 
 let fails = 0;
@@ -138,7 +138,7 @@ try {
     const sw = readFileSync(path.join(dist, 'sw.js'), 'utf8');
     check("sw.js: cache play-land-v1 and the site's file list", /const CACHE = 'play-land-v1';/.test(sw) && /const PRECACHE = \["\.\/",/.test(sw));
     check('sw.js: a build hash of the stored files on its first line', /^\/\/ play land .* · build [0-9a-f]{12} /.test(sw));
-    for (const game of ['ghost-slugger', 'k-ipsi']) {
+    for (const game of ['ghost-slugger', 'k-ipsi', 'yuga']) {
       const built = !process.env.PLAY_LAND_KEEP || game === (process.env.PLAY_LAND_GAME || 'ghost-slugger');
       const planned = built ? packageVersion(game) : readFileSync(path.join(process.env.PLAY_LAND_KEEP, 'sw.js'), 'utf8')
         .split('\n')[0].match(new RegExp(` · ${game} ([0-9][^ ]*) `))?.[1];
@@ -165,6 +165,12 @@ try {
       && familyFiles.filter(url => url.endsWith('.woff2')).length === 2
       && familyFiles.filter(url => /game-[a-f0-9]{12}\.(css|js)$/.test(url)).length === 2
       && !familyFiles.some(url => /\/(?:docs|tests)\//.test(url)), `${familyFiles.length} files`);
+    const babyFiles = listed.filter(url => url.startsWith('./yuga/'));
+    check('육아 1회차 has the main game, scenes, art, fonts and a shared code bundle',
+      ['./yuga/', './yuga/scenes.html', './yuga/card.webp'].every(v => babyFiles.includes(v)) &&
+      babyFiles.some(v => v.endsWith('.woff2')) && babyFiles.some(v => /\/game-[\da-f]+\.js$/.test(v)) &&
+      babyFiles.filter(v => v.startsWith('./yuga/assets/')).length > 100 &&
+      !babyFiles.some(v => /\/(?:src|tests|qa)\//.test(v)), babyFiles.length + ' files');
     const ghostFiles = listed.filter(url => url.startsWith('./ghost-slugger/'));
     check('sw.js lists ghost-slugger: its page, card.webp and every picture, no og.jpg',
       ['./ghost-slugger/', './ghost-slugger/card.webp'].every(url => listed.includes(url))
@@ -190,7 +196,7 @@ try {
       image: card.querySelector('.banner img')?.naturalWidth,
     })));
     check(`a card for each of the site's ${SITE_GAMES.length} games`, cards.length === SITE_GAMES.length && OWN_GAMES.every(g => SITE_GAMES.includes(g)), JSON.stringify(cards.map(c => c.name)));
-    const want = [['도토리 수비대 2', 'acorn-guard'], ['참치랜드', 'tuna-land'], ['고스트 슬러거', 'ghost-slugger'], ['학부모 1회차', 'k-ipsi']];
+    const want = [['도토리 수비대 2', 'acorn-guard'], ['참치랜드', 'tuna-land'], ['고스트 슬러거', 'ghost-slugger'], ['학부모 1회차', 'k-ipsi'], ['육아 1회차', 'yuga']];
     want.forEach(([name, game], i) => {
       const card = cards[i] || {};
       check(`${name} card: name, one line, version v${versionOf(game)}, thumbnail`,
@@ -280,7 +286,7 @@ try {
     const hubFiles = (await page.$$eval('link[rel="stylesheet"], script[src]', list => list.map(n => n.href || n.src)))
       .map(url => new URL(url).pathname + new URL(url).search);
     const need = ['', 'manifest.webmanifest', 'icon-192.png', 'acorn-guard/', 'acorn-guard/jua.woff2', 'acorn-guard/logo.webp',
-      'tuna-land/', 'tuna-land/logo.webp', 'ghost-slugger/', 'ghost-slugger/card.webp', 'k-ipsi/', 'k-ipsi/card.webp', ...EXTRA_GAMES.map(game => game + '/')]
+      'tuna-land/', 'tuna-land/logo.webp', 'ghost-slugger/', 'ghost-slugger/card.webp', 'k-ipsi/', 'k-ipsi/card.webp', 'yuga/', 'yuga/card.webp', ...EXTRA_GAMES.map(game => game + '/')]
       .map(p => BASE + p).concat(hubFiles);
     check('installing stored the hub (its hub.css?v= and hub.js?v=) and every game', hubFiles.length === 2
       && need.every(p => have.includes(p)), need.filter(p => !have.includes(p)).join());
@@ -293,6 +299,8 @@ try {
       .map(url => BASE + url.slice(2));
     check('installing stored every listed 학부모 1회차 file', familyListed.every(p => have.includes(p)),
       `${familyListed.filter(p => !have.includes(p)).length} of ${familyListed.length} missing`);
+    const babyListed = JSON.parse(sw.match(/^const PRECACHE = (.*);$/m)[1]).filter(v => v.startsWith('./yuga/'));
+    check('installing stored every listed 육아 1회차 file', babyListed.every(v => have.includes(BASE + v.slice(2))));
     check('nothing stored from apk/, no worker script, no og.jpg', !have.some(p => p.startsWith(BASE + 'apk/') || p.endsWith('/sw.js') || p.endsWith('og.jpg')));
   });
 
@@ -324,6 +332,16 @@ try {
       await page.evaluate(() => document.fonts.ready);
       check('학부모 1회차 opens offline with the Galmuri font', await page.evaluate(() => document.fonts.check('16px Gal'))
         && await page.getByRole('button', { name: /^처음부터 시작하기/ }).isVisible());
+      await page.goto(base + 'yuga/');
+      await page.locator('[data-act="new"]').click();
+      await page.locator('[data-act="quick"]').click();
+      await page.locator('[data-act="choice:0"]').click();
+      await page.goto(base + 'yuga/scenes.html');
+      await page.locator('[data-act="reelPick:0"]').click();
+      check('육아 1회차 starts a selected chapter offline', await page.evaluate(() => YugaUI.s.prompt.id === 'sickcall-1'));
+      await page.goto(base + 'yuga/');
+      check('chapter selection retains the main save and the hub link', await page.locator('[data-act="resume"]').isVisible()
+        && await page.locator('a.hubLink').getAttribute('href') === '../');
     } finally {
       site.down = false;
       await ctx.setOffline(false);
@@ -664,7 +682,7 @@ self.addEventListener('fetch', e => {
       await page.goto(base);
       check('the root worker installs and takes the hub anyway', !!await poll(() => byRoot(page)));
       const have = await stored(page);
-      check('the hub and the four games are stored, the missing file is not',
+      check('the hub and the games are stored, the missing file is not',
         [BASE, BASE + 'acorn-guard/', BASE + 'tuna-land/', BASE + 'ghost-slugger/', BASE + 'k-ipsi/'].every(p => have.includes(p)) && !have.includes(missing), `${have.length} files`);
     } finally {
       site.clearOverrides();

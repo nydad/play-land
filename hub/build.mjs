@@ -3,19 +3,19 @@
 // Usage (from hub/): npm run site   |   npm run app
 //   Needs each game's packages first (npm ci in ../acorn-guard, ../tuna-land and ../ghost-slugger).
 //   PLAY_LAND_APK_DIR=<folder>  takes the APK files from there instead of hub/apk/ (neither is committed).
-//   PLAY_LAND_KEEP=<folder>     a copy of the live site (deploy-pages.sh --web-only and --k-ipsi extract origin/gh-pages there).
+//   PLAY_LAND_KEEP=<folder>     a copy of the live site (deploy-pages.sh --web-only and --k-ipsi / --yuga extract origin/gh-pages there).
 //                               Site build only: every game but the one being deployed (PLAY_LAND_GAME) is taken from it as it
 //                               is, not rebuilt: its folder, its version (from that copy's sw.js first line) and its hub card
 //                               (from that copy's index.html). So a deploy never rolls back a game deployed from elsewhere.
 //                               A live game this branch does not know yet (its sw.js names it, hub/ here does not) is kept
 //                               too, and then the live hub is the newer one: its page, style, script, manifest and icons
 //                               are used, with only the deployed game's card from here.
-//   PLAY_LAND_GAME=<folder>     game to rebuild in that mode (ghost-slugger by default, or k-ipsi).
+//   PLAY_LAND_GAME=<folder>     game to rebuild in that mode (ghost-slugger by default, k-ipsi, or yuga).
 //
 // site-dist/
 //   index.html, hub.css, hub.js, manifest.webmanifest, icons   the hub (play land), installs as one app
 //   sw.js                                                       the one service worker (scope ./)
-//   acorn-guard/, tuna-land/, ghost-slugger/, k-ipsi/                    the games, built with PLAY_LAND_SITE=1
+//   acorn-guard/, tuna-land/, ghost-slugger/, k-ipsi/, yuga/              the games, built with PLAY_LAND_SITE=1
 //   acorn-guard/sw.js                                           retires Acorn Guard v2.0's own worker
 //   apk/                                                        APK files, when present
 //   .nojekyll
@@ -37,10 +37,10 @@ const APP = process.argv.includes('--app');
 const out = APP ? path.join(hub, 'app-dist') : path.join(root, 'site-dist');
 // The Vite games run npx vite build. 고스트 슬러거 is vanilla JS bundled by its own esbuild script, which takes the same
 // PLAY_LAND_SITE=1 and --outDir (and leaves its own dist/ and release/ alone).
-const OWN_BUILD = { 'ghost-slugger': 'scripts/build.mjs', 'k-ipsi': 'web.mjs' };
+const OWN_BUILD = { 'ghost-slugger': 'scripts/build.mjs', 'k-ipsi': 'web.mjs', 'yuga': 'web.mjs' };
 // Its page links its own manifest and iPhone icon by bare name ('manifest.webmanifest', 'icon-180.png').
 const OWN_LINKS = { 'ghost-slugger': { manifest: 'href="manifest.webmanifest"', touch: 'href="icon-180.png"' } };
-const SITE_ONLY = ['ghost-slugger', 'k-ipsi'];
+const SITE_ONLY = ['ghost-slugger', 'k-ipsi', 'yuga'];
 const GAMES = ['acorn-guard', 'tuna-land', ...SITE_ONLY].filter(game => !APP || !SITE_ONLY.includes(game));
 // PLAY_LAND_KEEP: the games built anyway (the rest come from the live copy).
 const BUILT_WHEN_KEPT = [process.env.PLAY_LAND_GAME || 'ghost-slugger'];
@@ -155,6 +155,7 @@ const tokens = {
   TUNA_LAND_VERSION: versions['tuna-land'],
   GHOST_SLUGGER_VERSION: versions['ghost-slugger'] ?? versionOf(path.join(root, 'ghost-slugger')),
   K_IPSI_VERSION: versions['k-ipsi'] ?? versionOf(path.join(root, 'k-ipsi')),
+  YUGA_VERSION: versions['yuga'] ?? '',
   APK_SIZE: apkSize,
 };
 let index = read(path.join(hub, 'index.html')).replace(/\{\{(\w+)\}\}/g, (match, name) => {

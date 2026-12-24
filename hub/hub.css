@@ -157,6 +157,13 @@ footer a { text-underline-offset: 3px; }
   .games:has(.k-ipsi) .body h2 { font-size: 25px; }
   .games:has(.k-ipsi) .ghost-slugger .body h2 .en { margin-left: 0; font-size: 11px; letter-spacing: 0.02em; }
 }
+.yuga .banner { background: #f7dfb9; }
+.yuga .banner img { inset: 0; width: 100%; height: 100%; object-fit: cover; filter: none; }
+@media (min-width: 1180px) {
+  .games:has(.yuga) .body h2 .en { display: block; margin: 4px 0 0; font-size: 11px; letter-spacing: .025em; }
+  .games:has(.yuga) .body h2 { font-size: 23px; }
+  .games:has(.yuga) .body { padding-inline: 13px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .play, .install-button { transition: none; }
 }

@@ -62,4 +62,5 @@ const extraArt = [
   'second',
   'outside',
   'cards2',
+  'crush2',
 ]

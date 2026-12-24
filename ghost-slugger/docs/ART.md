@@ -39,6 +39,8 @@
 | `steps_a`~`steps_d`, `steps_roof`, `thresholds` | `scripts/steps.mjs`가 세로 노면, 승강기 바닥, 열차 뒤편을 만든다. `scripts/entries.mjs`가 열두 입구를 가로 144, 세로 118픽셀에 맞춘다. |
 | `talismans`, `jinbeop`, `streetcargo` | 솟대, 징, 수호 사자와 호랑이, 장벽과 깃발, 아기 해태, 배트로 굴릴 물건 여섯 쌍과 상자 네 종 |
 
+STAGE 6의 세 문지기(`gut` 첫 줄, `sunra` 둘째 줄, `vanguard` 첫 줄)는 [`scripts/livery.mjs`](../scripts/livery.mjs)가 자르기 전에 옷 색을 바꾼다. 원화는 붉은 옷과 붉은 깃털 그대로 둔다.
+
 `npm run art`가 원화와 글꼴을 가공한다. 전투용 아틀라스에는 836프레임이 있다. 같은 개체를 쓰러뜨릴 때, 던질 때, 계단을 돌아나갈 때 바닥과 그림자가 어긋나지 않는지 확인한다. 팔레트는 아틀라스 전체에 적용하므로 프레임 추가 후에는 선수의 머리와 겉옷, 신발의 색상 회귀 검사도 다시 돌린다.
 
 ## v5에 추가한 그림

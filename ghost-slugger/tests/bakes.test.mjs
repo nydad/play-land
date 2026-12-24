@@ -45,6 +45,95 @@ test('no battle flag is a red disc on a white field', () => {
   }
 })
 
+// STAGE 6's three soldiers wore the same red plume, two of them over red cloth, on a red street
+// (scripts/livery.mjs). Each has one colour now, in every frame, and of the three only LANCER's plume is red.
+test('SENTRY is green, GOLD GUARD gold and LANCER steel, whatever they are doing', () => {
+  const row = (sheet, r) =>
+    [0, 1, 2, 3].flatMap((i) => [sheet + ':' + (r * 4 + i), sheet + '_hit:' + (r * 4 + i)])
+  // the part of a drawing, line work left out, that is each colour
+  const mix = (key) => {
+    const f = frame(key),
+      n = { green: 0, gold: 0, red: 0, steel: 0, blue: 0, noise: 0, all: 0 }
+    for (let y = 0; y < f.h; y++)
+      for (let x = 0; x < f.w; x++) {
+        const [r, g, b] = f.at(x, y) || [0, 0, 0],
+          hi = Math.max(r, g, b),
+          lo = Math.min(r, g, b)
+        if (hi < 56) continue
+        n.all++
+        if (g === hi && g - r > 24 && g - b > 24) n.green++
+        else if (r === hi && g > b + 28 && g > r * 0.5) n.gold++
+        else if (r === hi && r - g > 60 && g < b + 28 && g < r * 0.45) n.red++
+        else if (hi - lo < 44 && hi > 96) n.steel++
+        if (b === hi && b - Math.max(r, g) > 28) n.blue++
+        // a pixel unlike all four round it
+        const far = [f.at(x - 1, y), f.at(x + 1, y), f.at(x, y - 1), f.at(x, y + 1)].every(
+          (q) => !q || Math.hypot(q[0] - r, q[1] - g, q[2] - b) > 60
+        )
+        if (far && g === hi && g - r > 24) n.noise++
+      }
+    for (const k in n) if (k !== 'all') n[k] /= n.all
+    return n
+  }
+  const rules = [
+    // one clean ramp of green, not a camouflage of four
+    ['gut', 0, (n) => n.green > 0.2 && n.red < 0.02 && n.noise < 0.035],
+    // the taegeuk on his shield is all the red and blue he has (doubled up, he turns it away)
+    [
+      'sunra',
+      1,
+      (n, key) => n.gold > 0.4 && n.red < 0.06 && (key === 'sunra_hit:5' || (n.blue > 0.005 && n.red > 0.01)),
+    ],
+    // plume and tassel are red, not the tassel alone. The cloth stays blue from one step to the next,
+    // and flat on his back he shows less of it
+    [
+      'vanguard',
+      0,
+      (n, key) =>
+        n.steel > 0.24 &&
+        n.red > 0.05 &&
+        n.green < 0.03 &&
+        n.blue > (key === 'vanguard_hit:3' ? 0.05 : 0.145),
+    ],
+  ]
+  for (const [sheet, r, rule] of rules)
+    for (const key of row(sheet, r)) {
+      const n = mix(key)
+      if (process.env.PRINT)
+        console.log(
+          key,
+          JSON.stringify(n, (_, v) => (v < 1 ? +v.toFixed(3) : v))
+        )
+      else assert.ok(rule(n, key), key + ' ' + JSON.stringify(n))
+    }
+  // SENTRY's boots are pale, or his feet are lost on a dark floor, and his hat has no chip of the
+  // plume's green in its crown
+  for (const [key, x0, y0, x1, y1] of [
+    ['gut:0', 53, 11, 61, 19],
+    ['gut:1', 55, 10, 63, 17],
+    ['gut:2', 0, 0, 0, 0],
+    ['gut:3', 64, 12, 71, 20],
+  ]) {
+    const f = frame(key)
+    let pale = 0,
+      foot = 0
+    for (let y = f.h - 14; y < f.h; y++)
+      for (let x = 0; x < f.w; x++) {
+        const [r, g, b] = f.at(x, y) || [0, 0, 0]
+        if (Math.max(r, g, b) < 56) continue
+        foot++
+        if (r >= g && g >= b - 8 && r > 110) pale++
+      }
+    if (process.env.PRINT) console.log(key, 'pale', (pale / foot).toFixed(2))
+    else assert.ok(pale / foot > 0.6, key + ': pale boots ' + pale + ' of ' + foot)
+    for (let y = y0; y < y1; y++)
+      for (let x = x0; x < x1; x++) {
+        const [r, g, b] = f.at(x, y) || [0, 0, 0]
+        assert.ok(g - r <= 24 || g - b <= 24, key + ': green in the hat at ' + x + ',' + y)
+      }
+  }
+})
+
 test('nobody is cut in half walking up or down the street', () => {
   // a cut shows as a row whose two edges both jump sideways from the row above it
   for (const key of [...keys('climb'), ...keys('climb2')]) {

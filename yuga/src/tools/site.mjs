@@ -30,7 +30,9 @@ for(const name of readdirSync(join(folder,'fonts')).sort().filter(k=>k.endsWith(
  fonts['fonts/'+name]=pack('assets/'+name,readFileSync(join(folder,'fonts',name)))
 }
 const sceneJSON=execFileSync(process.execPath,[join(src,'tools','reel.cjs'),'--json'],{encoding:'utf8',maxBuffer:8000000})
-assert.equal(JSON.parse(sceneJSON).cards.length,42)
+const chapters=JSON.parse(sceneJSON).cards
+assert.equal(chapters.length,42)
+assert.equal(new Set(chapters.map(c=>c.id)).size,chapters.length,'Duplicate scene shortcut')
 let html=text('index.html')
 const styles=[],scripts=[]
 html=html.replace(/<link href="([-\w.]+\.css)" rel="stylesheet">/g,(_,path)=>{
@@ -78,7 +80,7 @@ const reel=pack('chapters.js',reelCode)
 const base='https://nydad.github.io/play-land/yuga/'
 function render(scenes){
  const title=scenes?'육아 1회차 · 장면 골라 보기':'육아 1회차 · 태어난 날부터 만 8세까지'
- const desc=scenes?'어린이집에서 전화가 온 순간부터 돌잡이와 입학까지. 42개 장면 중 한 곳에서 바로 시작하세요.':'오늘은 누가 먼저 퇴근할까? 태어난 날부터 만 8세까지 맞벌이 부부의 일정을 맞추고, 우리 집만의 놀이와 추억을 만들어 보세요.'
+ const desc=scenes?'어린이집에서 전화가 온 순간부터 돌잡이와 입학까지. '+chapters.length+'개 장면 중 한 곳에서 바로 시작하세요.':'오늘은 누가 먼저 퇴근할까? 태어난 날부터 만 8세까지 맞벌이 부부의 일정을 맞추고, 우리 집만의 놀이와 추억을 만들어 보세요.'
  const tags=`<meta name="yuga-build" content="${scenes?'scenes':'stable'}">
 <meta name="description" content="${desc}">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob: data:; base-uri 'none'; object-src 'none'; form-action 'none'">
@@ -106,4 +108,4 @@ ${scenes?'<script defer src="'+reel+'"></script>':''}`
 }
 writeFileSync(page,render(false))
 writeFileSync(join(out,'scenes.html'),render(true))
-console.log('육아 1회차 · Web',bundle,css,Object.keys(art).length,'images, 36 chapters')
+console.log('육아 1회차 · Web',bundle,css,Object.keys(art).length,'images,',chapters.length,'chapters')

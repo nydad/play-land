@@ -1,4 +1,7 @@
 from util import *
+
+# Encoding a 1440×2500 PNG can outlast the normal click timeout on shared CI.
+card_timeout=30000
 for w,h,kid in [(1280,880,'bomi'),(375,812,'maru')]:
  with game(w,h,mobile=w<720,standalone=sys.argv[1] if len(sys.argv)>1 else None) as (p,e):
   a(p,'shelf')
@@ -18,7 +21,7 @@ for w,h,kid in [(1280,880,'bomi'),(375,812,'maru')]:
    assert ev(p,"return Y.replay(Y.save(s)).stage===s.stage")
   finish()
   snap(p,'end'+str(w))
-  with p.expect_download() as d:
+  with p.expect_download(timeout=card_timeout) as d:
    a(p,'keepsake')
   def check_card(download,key):
    assert download.suggested_filename.endswith('.png'),download.suggested_filename
@@ -28,12 +31,13 @@ for w,h,kid in [(1280,880,'bomi'),(375,812,'maru')]:
    assert raw[:8]==bytes.fromhex('89504e470d0a1a0a') and len(raw)>50000
    size=[int.from_bytes(raw[i:i+4],'big') for i in (16,20)]
    assert size==[1440,2500],size
+   return raw
   check_card(d.value,'card')
   a(p,'continue')
   finish()
   snap(p,'endmore'+str(w))
-  with p.expect_download() as d:a(p,'keepsake')
-  check_card(d.value,'cardmore')
+  with p.expect_download(timeout=card_timeout) as d:a(p,'keepsake')
+  full_card=check_card(d.value,'cardmore')
   a(p,'shelf')
   snap(p,'shelf'+str(w),190,False)
   a(p,'shelfRow:0')
@@ -42,8 +46,8 @@ for w,h,kid in [(1280,880,'bomi'),(375,812,'maru')]:
   a(p,'home')
   a(p,'shelf')
   a(p,'shelfRow:0')
-  with p.expect_download() as d:a(p,'postcard')
-  check_card(d.value,'cardshelf')
+  with p.expect_download(timeout=card_timeout) as d:a(p,'postcard')
+  assert check_card(d.value,'cardshelf')==full_card,'The album exported a different postcard'
   a(p,'close')
   a(p,'resume')
   assert ev(p,"return s.stage==='end'")

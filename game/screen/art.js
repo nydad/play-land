@@ -318,6 +318,29 @@ const {
       [15, '도서관 책상'],
       [0, '현관'],
     ],
+    // 여름 여행의 일곱 갈래와 그날 남은 장면들. stories-w.js에서 고른 뒤에도 같은 곳을 부른다.
+    moments6: [
+      [0, '숙소 현관'],
+      [0, '숙소 창가'],
+      [0, '주차장 쪽 방'],
+      [0, '바다 보이는 방'],
+      [34, '파라솔 아래'],
+      [10, '여행 가방'],
+      [34, '밤바다 계단', 'n'],
+      [0, '숙소'],
+      [34, '비 오는 바닷가'],
+    ],
+    moments7: [
+      [34, '아침 바다', 'c'],
+      [0, '숙소', 'l'],
+      [0, '우리 집 욕실'],
+      [21, '숙소 밥상', 'l'],
+      [10, '숙소 창가'],
+      [34, '모래사장'],
+      [34, '밤바다', 'n'],
+      [34, '바닷가'],
+      [14, '조개구이집', 's'],
+    ],
   }
   // 나중에 그린 그림(칸의 차례는 docs/art-request.md 와 docs/history/art). 이름표가 맞는 이야기에서는 빌려 쓰던 자리 대신 이것을 쓴다.
   // [새 그림, 빌려 쓰던 자리, 이름표나 글에 있어야 할 말, 그 빛일 때만]
@@ -368,8 +391,8 @@ const {
     if (key === 'busStop') return light === 'day' && o.area !== 5 ? 'places:1' : ''
     if (key === 'beach') return cold ? 'moments4:5' : m > 5 && m < 10 ? 'moments4:6' : ''
     if (key === 'chat') return light === 'day' ? 'moments4:4' : ''
-    // 뒷자리에서 자는 그림은 두꺼운 겉옷을 입고 있다.
-    if (key === 'carBack') return light === 'night' && (m > 9 || m < 4) ? 'moments4:1' : ''
+    // 말하는 아이가 잠들어 있거나, 부부끼리 기다리는 차에 아이가 타 있지 않도록 한다.
+    if (key === 'carBack') return o.asleep && light === 'night' && (m > 9 || m < 4) ? 'moments4:1' : ''
     return ''
   }
   // 동네 번호(0 은평 … 10 봉선)를 동네 그림의 칸으로
@@ -531,8 +554,9 @@ const {
         'momdad1 mini-parents momdad2 people1 proud buddy moments campus startled sulky sleepy season',
       ),
     ],
-    // 나머지. 다른 학년의 아이 그림은 그 학년이 다가올 때 받는다.
-    () => [...assets, ...extra.filter((name) => !name.startsWith('mini-'))],
+    // 다른 학년의 아이 그림과 상담 표정은 쓸 때, 여행 사진은 여행을 정할 때 받는다.
+    // 앨범에서 먼저 열어도 photoCss가 그 장만 불러온다.
+    () => [...assets, ...extra.filter((name) => !name.startsWith('mini-') && !['teachers2', 'moments6', 'moments7'].includes(name))],
   ]
   function pump() {
     while (started && loading < 2 && (queue.length || bundles.length))
@@ -1956,7 +1980,10 @@ const {
     return spot
   }
   // 물건이나 뒷모습 하나로 말하는 그림. 그 위에 사람을 세우지 않는다.
-  const wordless = (spot) => spot.fresh && /^(moments|meals)/.test(spot.sheet) && !(spot.sheet === 'moments3' && spot.cell > 6)
+  // 차에 가방만 놓인 쪽은 대화 배경이다. 잠든 아이가 그려진 쪽에는 인물을 다시 세우지 않는다.
+  const wordless = (spot) =>
+    spot.fresh && /^(moments|meals)/.test(spot.sheet) &&
+    !(spot.sheet === 'moments3' && spot.cell > 6) && !(spot.sheet === 'moments2' && spot.cell === 0)
   // 표지와 중국집은 칸을 나누지 않은 한 장이다. 3x3 칸으로 치면 첫 칸의 세 배 크기다.
   const wholeOf = (sheet) => (singles.has(sheet) ? [0, 0, 3] : null)
   // 나중에 그린 그림이 손에 있으면 그것을, 받는 중이면 처음부터 있던 그림을 고른다.
@@ -2387,7 +2414,7 @@ const {
   }
   function repaintLight(g, kind, spot) {
     // 비 오는 거실은 비 오는 날의 빛으로 그려져 있다.
-    if (kind === 'rain' && spot.sheet === 'house2') return
+    if (kind === 'rain' && (spot.sheet === 'house2' || spot.sheet === 'moments6' && [1, 8].includes(spot.cell))) return
     const glow = spot.fresh || (spot.noon && kind !== 'night') ? spot.light : lightOf[spot.no]
     const dark = 'nxlmch'.includes(glow)
     const [sx, sy, sk] = (!spot.fresh && spot.shot) || [0, 0, 1],
@@ -2999,8 +3026,12 @@ const {
   const otherTeacher = ({ key, caller }) => !caller && teachers.find(([places]) => places.has(key))?.[1]
   // 배역의 그림 후보. 앞의 것일수록 좋고, 받는 중이면 다음 것을 쓴다.
   // 담임은 해마다 바뀐다. 초5부터 고3까지 여덟 사람이고, 어느 해에 누구를 만날지는 집마다 다르다.
-  const homeroom = (o) =>
-    listed('teachers') && o.year < 10 ? [['teachers', (o.year + (o.seed || 0) * 3) % 8]] : []
+  const homeroom = (o, concerned = false) => {
+    if (!listed('teachers') || o.year >= 10) return []
+    const i = (o.year + (o.seed || 0) * 3) % 8
+    // 새 표정이 아직 안 왔을 때도 같은 해의 같은 선생님이 서야 한다.
+    return [...(concerned && listed('teachers2') ? [['teachers2', i]] : []), ['teachers', i]]
+  }
   const cram = (low) => (listed('people3') ? [['people3', low ? 5 : 4]] : [])
   const worried = (t, i) => (t.worry ? [['worried', i]] : [])
   const people = {
@@ -3008,13 +3039,13 @@ const {
       art: (o, t) => {
         const other = otherTeacher(t)
         return [
-          ...(other ? (other[1] === 4 && other[0] === 'people1' ? cram() : []) : homeroom(o)),
+          ...(other ? (other[1] === 4 && other[0] === 'people1' ? cram() : []) : homeroom(o, !!t.worry)),
           other || ['family', 5],
         ]
       },
       sad: (o, t) => {
         const other = otherTeacher(t)
-        return other ? (other[0] === 'people1' ? cram(true) : []) : [...homeroom(o), ['people1', 5]]
+        return other ? (other[0] === 'people1' ? cram(true) : []) : [...homeroom(o, !relief.test(t.text) && (t.tone !== 'listen' || mirror[t.face] || sadTalk.test(t.text))), ['people1', 5]]
       },
     },
     teacherM: { art: () => [...cram(), ['people1', 4]], sad: () => cram(true) },
@@ -3872,6 +3903,8 @@ const {
         view = pet && where === 'living' && (scene.text || '').includes(pet.name) ? '' : casting.viewOf(where, scene, o, listed)
       if (view) o.view = [where, ...view.split('/')]
     }
+    if (where === 'carBack')
+      o.asleep = scene.who !== 'couple' && (scene.face === 'sleepy' || /잠들|잠든|깜빡 잤|졸고|잠만 잤/.test(scene.text || ''))
     const named = findPlace(where, o),
       spot = work?.[0] && listed('works') ? findPlace('works:' + work[0], o) : named,
       story = (scene.title || '') + ' ' + (scene.text || ''),
@@ -5724,7 +5757,7 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
       place = casting.placeOf({ ...scene, place: homeward(lentTo(scene), scene, o) }, o, listed)
     // 그림이 아직 안 왔어도 사람을 뺄지는 이름으로 안다.
     const [sheet, cell] = findPlace(place, o).art || ['']
-    return { place, bare: /^(moments|meals)/.test(sheet) && listed(sheet) && !(sheet === 'moments3' && cell > 6) }
+    return { place, bare: wordless({ sheet, cell, fresh: listed(sheet) }) }
   }
   // 앨범과 기록이 부르던 옛 이름
   const albumImage = photo

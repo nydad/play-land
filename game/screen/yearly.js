@@ -306,6 +306,7 @@ const {
     if (door.dataset.gone) return
     const r = takeHoliday(s, i)
     if (!r) return
+    if (i === 4) artLoad(['moments6', 'moments7'])
     // 돈과 수치는 이미 움직였다. 창을 닫았다 열어도 두 번 고르지 않게 결과를 일에 적어 둔다.
     item.taken = { i, ...r }
     save()
@@ -341,14 +342,19 @@ const {
     if (!r) return done()
     save()
     const look = summers[r.i] || {},
-      lines = r.quiet ? [hushAfter[r.i] || ''] : aftermath[r.i] || [''],
+      lines = r.quiet ? [hushAfter[r.i] || '']
+        : r.i === 4 && (on(s, 'separate') || s.holiday?.tripScene?.id === 'w-trip-two')
+          ? ['둘이 간 여행이라 사진을 번갈아 찍었다. 한 장씩 넘기면 나는 자꾸 나타났다 사라진다.']
+          : r.i === 4 && s.holiday?.tripScene
+            ? ['짐을 다 풀고 나니 가방 바닥에서 모래가 조금 나왔다. {아이}이/가 손바닥으로 쓸어 모았다.', '집에 와서 사진을 넘기다 둘 다 같은 데서 멈췄다. “그거 나한테도 보내 줘.”']
+            : aftermath[r.i] || [''],
       mood = r.quiet ? 'quiet' : look.face || 'cheer',
       // 같은 여름을 두 번 보내도 뒷이야기는 다르다.
       nth =
         level() +
         pastSummers().filter((h) => h.kind === r.i && h.turn < s.turn - 1 && stage(h) === stage(s)).length
     enter('photo', {
-      place: summerPlace(r.i),
+      place: r.i === 4 && (s.holiday?.tripScene || on(s, 'separate')) ? r.place : summerPlace(r.i),
       // 따로 지내는 동안에는 셋이 선 사진이 나올 수 없다. 나와 아이만 선다.
       who: look.who === 'family' && on(s, 'separate') ? 'me' : look.who === 'friend' && r.quiet ? 'child' : look.who || 'child',
       face: mood,

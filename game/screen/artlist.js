@@ -60,4 +60,5 @@ const extraArt = [
   'uniform',
   'elder',
   'second',
+  'outside',
 ]

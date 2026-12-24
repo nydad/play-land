@@ -1,0 +1,3055 @@
+/* 저절로 흐르는 화면, 사건, 결과 */
+/* 일이 찾아오는 표시 */
+.fl-alarm {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px 12px 16px;
+  font: 700 clamp(17px, 2vw, 22px) / 1.4 Gal, monospace;
+  color: var(--ink);
+  background: #fffdf1;
+  border: 4px solid var(--ink);
+  border-radius: 8px;
+  box-shadow:
+    0 5px 0 #1d1830,
+    inset 0 -4px 0 #f1d9a8;
+  animation: fl-knock 0.5s cubic-bezier(0.3, 1.8, 0.5, 1) both;
+}
+.fl-alarm.hot {
+  color: #7a2321;
+  border-color: #7a2321;
+  background: #ffe6cf;
+  box-shadow:
+    0 5px 0 #3b1420,
+    inset 0 -4px 0 #f3b48c;
+}
+/* 결과를 읽는 동안에는 한 번 보이고 구석으로 물러난다 */
+.fl-alarm.done {
+  animation:
+    fl-knock 0.5s cubic-bezier(0.3, 1.8, 0.5, 1) both,
+    fl-aside 0.35s 1.3s ease-in both;
+}
+@keyframes fl-aside {
+  to {
+    opacity: 0;
+    transform: translateY(18px) scale(0.7);
+  }
+}
+/* 얼굴을 가리지 않게 가슴 높이에 띄운다. */
+#stamp:has(.fl-alarm) {
+  align-items: end;
+  padding-bottom: 5%;
+}
+@keyframes fl-knock {
+  0% {
+    opacity: 0;
+    transform: scale(0.6) rotate(-3deg);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.06) rotate(2deg);
+  }
+  60% {
+    transform: scale(0.99) rotate(-1.5deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+/* 맡긴 작은 일은 멈추지 않고 지나간다. 줄이 다 차기 전에 누르면 내가 고른다. */
+.fl-pass {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: calc(var(--tall, 64px) - 12px);
+  margin-top: 12px;
+  padding: 5px 7px 9px 12px;
+  overflow: hidden;
+  font: 700 17px/1.35 Gal, monospace;
+  color: var(--ink);
+  background: #fffdf1;
+  border: 3px solid var(--ink);
+  border-radius: 7px;
+  animation: fl-in 0.25s both;
+}
+.fl-pass b {
+  text-wrap: balance;
+  flex: 1;
+  min-width: 0;
+}
+#book .fl-pass button {
+  flex: none;
+  min-height: 44px;
+  margin: 0;
+  padding: 4px 14px 6px;
+  font-size: 15px;
+  color: var(--ink);
+  background: var(--sun);
+}
+.fl-pass:after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 5px;
+  background: #d8783f;
+  transform-origin: left;
+  animation: fl-count var(--wait, 4s) linear both;
+}
+/* 짝이 고르고 난 뒤에는 무엇을 골랐는지 남는다 */
+.fl-pass.over {
+  padding-bottom: 6px;
+  background: #ffe9ad;
+  animation: none;
+}
+.by-tap .fl-pass:after,
+.fl-pass.over:after {
+  display: none;
+}
+/* 과목이 한 칸 올라선 날의 도장 */
+.fl-grew {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 22px 14px 16px;
+  color: #7a2321;
+  background: #fffdf1;
+  border: 5px double #b0402f;
+  border-radius: 10px;
+  box-shadow: 0 6px 0 #1a1830aa;
+  transform: rotate(-4deg);
+  animation: fl-press 0.42s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.fl-grew span {
+  display: grid;
+  font: 400 14px/1.3 Gal, monospace;
+}
+.fl-grew b {
+  font-size: clamp(20px, 2.4vw, 27px);
+}
+@keyframes fl-press {
+  0% {
+    opacity: 0;
+    transform: rotate(-12deg) scale(2.1);
+  }
+  60% {
+    opacity: 1;
+    transform: rotate(-3deg) scale(0.94);
+  }
+}
+#stamp:has(.fl-grew) {
+  align-items: end;
+  justify-items: end;
+  padding: 0 5% 5% 0;
+}
+/* 이번 주에 오른 과목. 아이 곁에서 떠올랐다가 사라진다. */
+.fl-rise {
+  position: absolute;
+  z-index: 3;
+  right: 12px;
+  bottom: 12px;
+  pointer-events: none;
+  display: grid;
+  gap: 5px;
+  justify-items: end;
+}
+.fl-rise p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 3px 12px 5px 7px;
+  font: 700 15px/1.3 Gal, monospace;
+  color: #17443f;
+  background: #e9fbe9;
+  border: 3px solid #1f7a68;
+  border-radius: 9px;
+  box-shadow: 0 4px 0 #1a183099;
+  animation: fl-gain 2.3s both;
+}
+.fl-rise p + p {
+  animation-delay: 0.16s;
+}
+.fl-rise s {
+  font-size: 14px;
+  font-weight: 400;
+  color: #3f655c;
+  text-decoration: none;
+}
+.fl-rise s:after {
+  content: ' →';
+}
+.fl-rise b {
+  font-size: 23px;
+  line-height: 1.1;
+  color: #0f6b58;
+}
+@keyframes fl-gain {
+  0% {
+    opacity: 0;
+    transform: translateY(34px) scale(0.8);
+  }
+  14% {
+    opacity: 1;
+    transform: translateY(-5px) scale(1.08);
+  }
+  22%,
+  82% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-22px);
+  }
+}
+/* 떴다 사라지는 종이. 눌러서 넘길 때(.stay)는 누를 때까지 그대로 있다. */
+/* 점수를 받아 든 얼굴은 그림의 가운데에 선다. 표정이 있는 종이는 왼쪽에 붙여 얼굴을 비운다. */
+#book .fl-slip.face {
+  right: auto;
+  left: 14px;
+}
+.fl-slip {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  max-width: min(330px, calc(100% - 28px));
+  max-height: calc(100% - 28px);
+  color: var(--ink);
+  filter: drop-shadow(0 6px 0 #1a183088);
+  animation: fl-slip var(--stay, 2s) both;
+}
+@keyframes fl-slip {
+  0% {
+    opacity: 0;
+    transform: translateY(26px) rotate(3deg);
+  }
+  10%,
+  88% {
+    opacity: 1;
+    transform: rotate(-1deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+.fl-slip.stay {
+  animation: fl-paper 0.3s both;
+}
+#book .fl-slip.full {
+  animation: none;
+}
+@keyframes fl-paper {
+  from {
+    opacity: 0;
+    transform: translateY(26px) rotate(3deg);
+  }
+  to {
+    transform: rotate(-1deg);
+  }
+}
+/* 글과 같이 뜨는 작은 가계부는 그림 아래에 내레이션이 있으면 위로 비켜 간다 */
+.frame:has(.fl-narr) .fl-slip.small.stay {
+  top: 48px;
+  bottom: auto;
+}
+/* 종이가 누를 때까지 떠 있으므로 그 위에 다른 단추가 겹치지 않게 한다 */
+.frame:has(.fl-slip.stay) :is(#auto-spot, .fl-tap) {
+  visibility: hidden;
+}
+.fl-year {
+  animation: fl-knock 0.6s both;
+}
+
+/* 이번 주 저녁 일곱 칸 */
+.fl-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.fl-week li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 4px 2px 5px;
+  color: #dfcfee;
+  background: #3a3559;
+  border: 2px solid #1a1a36;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px #62557d;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.fl-week b {
+  font: 400 12px/1.3 Gal, monospace;
+}
+.fl-week small {
+  color: inherit;
+  font-size: 11px;
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.fl-week i {
+  position: absolute;
+  top: -7px;
+  right: -4px;
+  width: 21px;
+  height: 21px;
+  display: grid;
+  place-items: center;
+  font: 700 13px/1 Gal, monospace;
+  color: #fff;
+  border-radius: 50%;
+  transform: scale(0);
+  transition: transform 0.22s cubic-bezier(0.3, 2, 0.5, 1);
+}
+.fl-week .past {
+  background: #574a75;
+  color: #fff4d5;
+}
+.fl-week .past i {
+  transform: none;
+}
+.fl-week .out2 i {
+  background: #1f7a68;
+}
+.fl-week .out1 i {
+  background: #6d79a8;
+}
+.fl-week .out0 i {
+  background: #b0652d;
+}
+.fl-week .out-1 i {
+  background: #a83a33;
+}
+.fl-week .outx i {
+  display: none;
+}
+.fl-week [data-kind='rest'] svg,
+.fl-week [data-kind='rest'] .icon {
+  opacity: 0.75;
+}
+
+/* 흐르는 한 줄 */
+#book[data-view='flow'] #caption {
+  height: 136px;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: end;
+}
+/* 글을 누르면 넘어간다는 표시 */
+#book[data-view='flow'] #caption {
+  cursor: pointer;
+}
+#book[data-view='flow'] #caption:after {
+  content: '';
+  display: block;
+  position: absolute;
+  right: 8px;
+  bottom: 7px;
+  width: 13px;
+  height: 11px;
+  border: 0;
+  background: #ffce72;
+  clip-path: polygon(0 0, 50% 50%, 50% 0, 100% 50%, 50% 100%, 50% 50%, 0 100%);
+  opacity: 0.75;
+  animation: fl-nudge 1.5s ease-in-out infinite;
+}
+.held #caption:after {
+  animation-play-state: paused;
+}
+/* 눌러서 넘길 때는 글이 끝난 자리에 ‘눌러서 계속’이 붙는다. 자리는 미리 잡아 두어 글이 밀리지 않는다. */
+#book.by-tap[data-view='flow'] #caption:after,
+.fl-more {
+  display: none;
+}
+#caption .fl-more {
+  margin: 0 0 0 7px;
+  font: 400 12px/1.4 Gal, monospace;
+  color: #ffce72;
+  white-space: nowrap;
+}
+#book:not(.at-gate) .fl-more {
+  visibility: hidden;
+}
+.by-tap .fl-more {
+  display: inline-block;
+}
+.brief .fl-more span {
+  display: none;
+}
+.fl-more i {
+  display: inline-block;
+  font-style: normal;
+  animation: fl-bob 0.9s ease-in-out infinite;
+}
+.at-gate .fl-more {
+  animation: fl-word 0.2s var(--ready, 0.6s) both;
+}
+.fl-lines.full .fl-more {
+  animation-delay: 0s;
+}
+@keyframes fl-bob {
+  50% {
+    transform: translateY(3px);
+  }
+}
+.fl-lines .w {
+  animation: fl-word 0.16s both;
+  animation-delay: var(--d);
+}
+.fl-lines.full :is(.w, .now) {
+  animation: none;
+}
+@keyframes fl-nudge {
+  50% {
+    transform: translateX(3px);
+  }
+}
+#book[data-view='flow'] #stage {
+  cursor: pointer;
+}
+.fl-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fl-lines li {
+  font-size: 14px;
+  line-height: 1.55;
+  color: #b9a8c9;
+  padding: 2px 0;
+}
+/* 지난 줄은 몇 줄까지 남길지 flow.js 의 fitLines 가 정한다. */
+.fl-lines .past em {
+  display: none;
+}
+.fl-lines .now {
+  font-size: 17px;
+  line-height: 1.65;
+  color: #fff4d5;
+  animation: fl-in 0.32s both;
+}
+.fl-lines.snug .now {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.fl-lines .soft {
+  color: #f7dbb6;
+}
+.fl-lines em {
+  font: 700 12px/1.4 Gal, monospace;
+  font-style: normal;
+  padding: 2px 7px;
+  border-radius: 9px;
+  color: #fff;
+  background: #6d79a8;
+  white-space: nowrap;
+}
+.fl-lines .out2 {
+  background: #1f7a68;
+}
+.fl-lines .out0 {
+  background: #b0652d;
+}
+.fl-lines .out-1 {
+  background: #a83a33;
+}
+/* 저절로 지나간 작은 일. 위는 무슨 일이 생겼는지, 줄 아래는 어떻게 했는지다. 칸이 글만큼 커지고 그림이 그만큼 낮아진다. */
+#book[data-view='flow'] #caption:has(.fl-tale) {
+  height: auto;
+  min-height: 0;
+  padding-block: 8px 10px;
+}
+#caption .fl-tale p {
+  margin: 0;
+}
+.fl-tale > div {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 2px dashed #6d6596;
+}
+#caption .snug .fl-tale {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.snug .fl-tale > div {
+  margin-top: 4px;
+  padding-top: 4px;
+}
+#book:has(.snug .fl-tale) .fl-pass {
+  min-height: 0;
+  padding-block: 1px 5px;
+  font-size: 16px;
+}
+#book:has(.snug .fl-tale) .fl-pass button {
+  min-height: 40px;
+  padding-block: 2px 4px;
+}
+/* 넓은 화면에서는 냉장고를 잠깐 접고 그 자리까지 글을 쓴다. */
+@media (min-width: 811px) {
+  #book:has(.flat .fl-tale) #under > .fr-door {
+    display: none;
+  }
+}
+/* 휴대폰에서는 글 칸의 여백과 줄 사이를 더 줄인다. */
+@media (max-width: 810px) {
+  #book[data-view='flow'] #caption:has(.flat .fl-tale) {
+    padding-block: 4px 5px;
+  }
+  #caption .flat .fl-tale {
+    line-height: 1.42;
+  }
+  /* 두 장으로 나눈 글도 네 단추를 가족 줄 밑으로 밀지 않게 똑같이 줄이고, 그래도 모자라면 가족 줄의 한마디를 잠깐 접는다. */
+  #book[data-view='flow'] #caption:has(.flat) {
+    padding-block: 5px 6px;
+  }
+  #caption .flat .now {
+    font-size: 15px;
+    line-height: 1.42;
+  }
+  #book[data-view='flow'] #caption.asks {
+    height: auto;
+    min-height: var(--cap);
+  }
+  #book:has(.flat) .fp:not([data-open='true']) .fp-careline,
+  #caption .flat .fl-more span {
+    display: none;
+  }
+  /* 그림이 띠처럼 낮아진 주에는 자동 플레이 단추가 얼굴을 덮는다. 메뉴에도 있으니 잠깐 뺀다. */
+  #book.lowpic[data-view='flow'] :is(#auto-spot, .fl-tap) {
+    display: none;
+  }
+}
+.fl-note p {
+  margin: 0 0 12px;
+}
+.fl-note .fl-said {
+  color: #7a4a10;
+}
+.fl-note .fl-said small {
+  margin-left: 8px;
+  padding: 1px 7px 2px;
+  color: #2d2544;
+  background: #ffce72;
+}
+.fl-note .fl-q {
+  color: #7a3b2f;
+}
+@keyframes fl-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.fl-q {
+  quotes: none;
+  color: #ffde99;
+}
+.fl-q:before,
+.fl-q:after {
+  content: none;
+}
+
+/* 진행 단추 */
+.fl-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+#under .fl-bar button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 48px;
+  padding: 6px 4px;
+  font-size: 14px;
+}
+/* 지금 빠르기. 작은 글이 이름이고 큰 글이 지금 값이다. */
+.fl-gear {
+  display: flex;
+  gap: 3px;
+}
+.fl-gear u {
+  width: 8px;
+  height: 14px;
+  background: #6d6390;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.fl-gear .lit {
+  background: #ff9d3c;
+}
+.fl-pace {
+  display: grid;
+  justify-items: center;
+  line-height: 1.15;
+}
+#under .fl-pace small {
+  margin: 0;
+  font-size: 11px;
+  color: #cbc2e2;
+}
+@media (max-width: 810px) {
+  #under .fl-pace small {
+    font-size: 12px;
+  }
+}
+#under .fl-pace b {
+  font: inherit;
+  white-space: nowrap;
+}
+#under .fl-bar .gold {
+  background: var(--sun);
+  color: var(--ink);
+}
+#under .fl-bar .fl-can {
+  box-shadow:
+    0 3px #16142e,
+    inset 0 0 0 2px #ffce72;
+}
+
+/* 사건 */
+#book[data-mood='crisis'] .frame {
+  box-shadow:
+    0 0 0 2px #e98468,
+    0 0 0 5px #5d1f2b,
+    0 5px 0 4px #191830;
+}
+#book[data-mood='crisis'] #caption {
+  background: #4d2838;
+  box-shadow:
+    inset 0 0 0 2px #c0705f,
+    0 4px #17172f;
+}
+#book[data-mood='big'] #caption {
+  box-shadow:
+    inset 0 0 0 2px #ffce72,
+    0 4px #17172f;
+}
+#book[data-view='story'] #caption .capHead {
+  font-size: 18px;
+  margin-bottom: 6px;
+}
+#book[data-view='story'] #caption:after {
+  display: none;
+}
+.fl-text {
+  margin: 0;
+  max-width: 62ch;
+}
+/* 낮은 노트북에서는 글을 넓게 펴서 한 줄을 줄이고, 그만큼 그림을 키운다. */
+@media (min-width: 881px) and (max-height: 760px) {
+  #book[data-view='story'] #caption .fl-text {
+    max-width: 76ch;
+  }
+}
+.fl-text .w {
+  animation: fl-word 0.2s both;
+  animation-delay: var(--d);
+}
+@keyframes fl-word {
+  from {
+    opacity: 0;
+  }
+}
+.fl-form {
+  font: 400 12px/1.4 Gal, monospace;
+  font-style: normal;
+  color: #2b2540;
+  background: #ffce72;
+  border-radius: 3px;
+  padding: 2px 7px;
+}
+.fl-echo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px -6px 9px;
+  padding: 6px 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #fbe6c5;
+  background: #574a75;
+  border-left: 4px solid #ffce72;
+}
+.fl-echo q {
+  quotes: none;
+  color: #ffde99;
+}
+.fl-said {
+  font: 400 14px/1.5 Gal, monospace;
+  color: #ffce72;
+  margin-bottom: 6px;
+}
+.fl-said:before {
+  content: '▸ ';
+}
+#caption .fl-said small {
+  margin-left: 9px;
+  padding: 1px 7px 2px;
+  font-size: 12px;
+  color: #2d2544;
+  background: #ffce72;
+}
+.fl-chat,
+.fl-bill,
+.fl-letter,
+.fl-call {
+  margin-top: 11px;
+}
+.fl-chat p,
+.fl-bill p,
+.fl-letter p,
+.fl-call p {
+  animation: fl-in 0.3s both;
+  animation-delay: calc(var(--i) * 0.28s + 0.3s);
+}
+.fl-chat {
+  display: grid;
+  gap: 7px;
+  padding: 11px;
+  background: #a9bfd2;
+  border-radius: 6px;
+}
+.fl-chat p {
+  margin: 0;
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+}
+.fl-chat .again {
+  margin-top: -3px;
+}
+#caption .fl-chat small {
+  color: #2c3a52;
+  font-size: 12px;
+}
+.fl-chat span {
+  max-width: 86%;
+  padding: 6px 11px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #2b2536;
+  background: #fff;
+  border-radius: 3px 11px 11px;
+}
+.fl-chat .mine {
+  justify-items: end;
+}
+.fl-chat .mine span {
+  background: #ffe27a;
+  border-radius: 11px 3px 11px 11px;
+}
+.fl-bill {
+  padding: 10px 14px 12px;
+  color: var(--ink);
+  background: #fffdf3;
+  border-radius: 2px;
+  background-image: linear-gradient(135deg, #37304e 5px, transparent 0), linear-gradient(-135deg, #37304e 5px, transparent 0);
+  background-position: top left;
+  background-size: 10px 6px;
+  background-repeat: repeat-x;
+}
+.fl-bill p {
+  margin: 0;
+  padding: 4px 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: 15px;
+  line-height: 1.5;
+  border-bottom: 1px dashed #d4ae85;
+}
+.fl-bill p:last-child {
+  border: 0;
+}
+.fl-bill b {
+  font-family: Gal, monospace;
+  white-space: nowrap;
+}
+.fl-bill .total {
+  font-weight: 700;
+  color: #8d2f27;
+}
+.fl-letter {
+  padding: 13px 16px;
+  color: #4a3a35;
+  background: repeating-linear-gradient(#fffaf0 0 26px, #ead7b6 26px 27px);
+  background-origin: content-box;
+  border-radius: 2px;
+}
+.fl-letter p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 27px;
+}
+.fl-letter .fl-q {
+  color: #7a4330;
+}
+.fl-call {
+  display: grid;
+  gap: 6px;
+  padding-left: 12px;
+  border-left: 3px solid #90d4b5;
+}
+.fl-call p {
+  margin: 0;
+}
+
+/* 넓은 화면에서는 글 옆에 종이를 놓아 선택지가 한 화면에 들어오게 한다.
+   화면이 낮아도 글 칸은 좁히지 않는다. 무대 높이는 fitStage 가 맞춘다. */
+@media (min-width: 811px) {
+  /* 시작 화면은 창 크기에 맞춰 스스로 커진다. */
+  #book:not([data-view='start']) {
+    zoom: var(--zoom, 1);
+  }
+  #book:is([data-view='flow'], [data-view='story']) #shell {
+    grid-template-columns: minmax(500px, 60%) minmax(0, 1fr);
+  }
+  .fl-two {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 18px;
+  }
+  /* 종이가 길면 그림 위로 끌어 올린다. 얼마나 올릴지는 fitStage 가 정한다. */
+  .fl-two > :last-child {
+    margin-top: calc(2px - var(--lift, 0px));
+  }
+  /* 통화는 바탕이 없는 글이라 그림 위로 올라가면 테두리와 겹쳐 안 읽힌다. */
+  .fl-two.up > .fl-call {
+    padding: 10px 14px;
+    border-radius: 4px;
+    background: #372f50;
+  }
+  .fl-two.up > :last-child {
+    box-shadow:
+      0 0 0 3px #17162d,
+      0 5px 0 3px rgba(23, 22, 45, 0.55);
+  }
+  #book[data-view='story'] #caption {
+    z-index: 2;
+  }
+  #caption .fl-hand {
+    margin-left: auto;
+    min-height: 30px;
+    padding: 2px 10px 4px;
+    font-size: 13px;
+  }
+  #caption .fl-two .fl-hand {
+    margin: 9px 0 0;
+  }
+  #under .fl-picks > .fl-hand {
+    display: none;
+  }
+}
+@media (min-width: 811px) {
+  .tight .fl-body > .chipRow {
+    flex: 0 1 auto;
+  }
+  .tight .fl-picks {
+    gap: 7px;
+  }
+  .low .tight #under .fl-pick {
+    min-height: 46px;
+  }
+  .tight .fl-echo {
+    margin-bottom: 4px;
+    padding-block: 2px;
+  }
+  .tight .fl-two .fl-chat span {
+    padding-block: 3px 4px;
+    line-height: 1.4;
+  }
+  .tight .fl-two .fl-bill p {
+    line-height: 1.35;
+  }
+}
+/* 노트북처럼 낮은 화면에서는 줄 사이를 좁힌다. low 는 game.js 의 fitZoom 이 붙인다. */
+.low .fl-picks {
+  gap: 8px;
+}
+/* 보기가 넷이 넘으면 낮은 화면에서는 두 줄로 나란히 놓는다. 한 줄로 쌓으면 넷째가 화면 밖으로 나간다. */
+.low .fl-picks:has(> .fl-pick:nth-of-type(4)) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.low #book[data-view='story'] #caption {
+  margin: 11px 0 9px;
+  padding: 9px 16px 10px;
+  line-height: 1.6;
+}
+.low .fl-two .fl-chat {
+  gap: 5px;
+  padding: 8px 10px;
+}
+.low .fl-two .fl-bill p {
+  padding: 2px 0;
+}
+.low .fl-two .fl-letter {
+  padding: 7px 14px;
+}
+.low #under .fl-pick {
+  min-height: 50px;
+  padding: 4px 10px 7px 8px;
+}
+.low #under .fl-hand {
+  align-self: center;
+}
+
+/* 고르기 */
+.fl-picks {
+  display: grid;
+  gap: 9px;
+  animation: fl-rise 0.3s both;
+  animation-delay: var(--wait, 0ms);
+}
+@keyframes fl-rise {
+  from {
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+#under .fl-pick {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 56px;
+  padding: 7px 13px 9px 10px;
+  text-align: left;
+  color: var(--ink);
+  background: #fff8e3;
+  border-color: #1a1a36;
+  box-shadow:
+    0 4px 0 #16142e,
+    inset 0 2px 0 #fffef6,
+    inset 0 -3px 0 #ecd0a2;
+}
+#under .fl-pick:hover:enabled,
+#under .fl-pick:focus-visible {
+  background: #ffe9ad;
+}
+#under .fl-pick:active:enabled {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #16142e;
+}
+#under .fl-pick:disabled {
+  opacity: 1;
+  color: #75657a;
+  background: #cfc3cb;
+  box-shadow: 0 4px 0 #16142e;
+}
+/* 작은 일 맡기기 */
+#book .fl-hand {
+  position: relative;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 41px;
+  padding: 6px 14px 8px;
+  overflow: hidden;
+  font-size: 14px;
+  color: #cbc2e2;
+  background: transparent;
+  border: 2px dashed #6a5f8c;
+  box-shadow: none;
+}
+#book .fl-hand:hover:enabled,
+#book .fl-hand:focus-visible {
+  color: #fff4d6;
+  border-color: var(--sun);
+}
+.fl-both {
+  margin: 0;
+  font: 400 13px/1.5 Gal, monospace;
+  text-align: center;
+  color: #b9afd2;
+}
+.fl-n {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  font: 700 16px/1 Gal, monospace;
+  color: #fff4d5;
+  background: var(--violet);
+  border-radius: 5px;
+}
+/* 할 말과 아이 마음이 첫 줄, 움직이는 수치가 둘째 줄이다. 보기 셋을 위아래로 견줄 수 있다. */
+.fl-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 12px;
+  min-width: 0;
+}
+.fl-body > b {
+  flex: 1 1 auto;
+}
+.fl-body > small,
+.fl-body > .chipRow {
+  flex: 1 0 100%;
+}
+#under .fl-body b {
+  font-size: 16px;
+  line-height: 1.45;
+  color: inherit;
+}
+#under .fl-body .fl-q {
+  color: #7a3b2f;
+}
+#under .fl-body small {
+  margin: 0;
+  font-size: 13px;
+  color: #67566b;
+}
+#under .fl-why {
+  color: #7a2f2b;
+}
+.fl-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+}
+.fl-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 400 12px/1.4 Gal, monospace;
+  color: #54476a;
+}
+.fl-tag.warn,
+.fl-tag.bad {
+  color: #96352b;
+}
+.fl-tag.good {
+  color: #1b6555;
+}
+.fl-tag i {
+  font-style: normal;
+}
+.fl-tag.dim {
+  color: #6b5d6d;
+}
+.fl-tag.clue {
+  color: #195c57;
+}
+/* 조짐이 보인 주에 한 번 물어볼 수 있다. */
+.fl-lines .fl-ask {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  min-height: 44px;
+  margin: 8px 0 2px;
+  padding: 4px 14px 6px;
+  font: 700 15px/1.3 Gal, monospace;
+}
+.af-clues li {
+  position: relative;
+  padding: 3px 0 4px 18px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.af-clues li:before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 13px;
+  width: 7px;
+  height: 7px;
+  background: #4f9a63;
+}
+
+/* 고른 뒤 */
+.fl-result {
+  display: grid;
+  gap: 9px;
+  animation: fl-in 0.3s 0.35s both;
+}
+.fl-extra {
+  display: flex;
+  align-items: center;
+  gap: 4px 7px;
+  margin: 0;
+  padding: 7px 11px;
+  font-size: 14px;
+  color: #f7e6cf;
+  background: #3a3559;
+  border-radius: 4px;
+}
+/* 글이 두 줄이 되어도 그림이 혼자 윗줄에 남지 않게 한다. */
+.fl-extra > :first-child {
+  flex: none;
+}
+.fl-extra.learn {
+  color: #203c34;
+  background: #bfe6cf;
+}
+/* 어두운 바탕에 맞춘 #under small 의 연한 색이 이 칸까지 오면 글자가 묻힌다. */
+#under .fl-extra.learn small {
+  color: #2d5247;
+}
+#under .fl-extra.learn.no small {
+  color: #6d3d30;
+}
+#under .fl-extra.learn b {
+  color: #195c57;
+}
+.fl-extra.later {
+  color: #ffde99;
+}
+/* 아이의 성향. 단서, 떠오르는 일, 알아낸 날 */
+#caption .fl-clue {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  margin: 0 0 4px;
+  padding: 2px 9px 3px 6px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #203c34;
+  background: #bfe6cf;
+  border-radius: 3px;
+}
+.fl-recall {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0 0 8px;
+  padding: 7px 11px 8px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #203c34;
+  background: #d9f0e1;
+  border-left: 4px solid #4f9a63;
+  border-radius: 0 4px 4px 0;
+}
+.fl-recall b {
+  color: #195c57;
+}
+#under .fl-extra.learn {
+  flex-wrap: nowrap;
+  padding: 9px 12px;
+  font-size: 15px;
+}
+#under .fl-extra.learn.no {
+  color: #5b2f25;
+  background: #ffdfcf;
+}
+#under .fl-extra.learn.no b {
+  color: #a23b25;
+}
+.fl-nature {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.fl-nature span {
+  display: grid;
+  gap: 1px;
+  text-align: left;
+}
+.fl-nature small {
+  font-size: 12.5px;
+}
+.fl-nature small i {
+  font-style: normal;
+}
+.fl-nature b {
+  font-size: 18px;
+  line-height: 1.3;
+}
+#stamp > .fl-nature {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max-content;
+  max-width: 88%;
+  padding: 10px 18px 12px 14px;
+  color: #203c34;
+  background: #fffbea;
+  border: 4px solid #4f9a63;
+  box-shadow: 0 6px 0 rgb(30 25 50 / 0.35);
+  transform: translate(-50%, -50%) rotate(-3deg);
+  animation: nature-in 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+@keyframes nature-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(4deg) scale(1.5);
+  }
+}
+#under .fl-extra.nature {
+  display: grid;
+  gap: 5px;
+  padding: 11px 14px 12px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #203c34;
+  background: #fffbea;
+  border: 3px solid #4f9a63;
+}
+#under .fl-extra.nature p {
+  margin: 0;
+}
+#under .fl-extra.nature p b {
+  color: #195c57;
+}
+#under .fl-extra.nature small {
+  font-size: 12.5px;
+  color: #5d5466;
+}
+#under .fl-extra.nature .fl-nature b {
+  color: #203c34;
+}
+@media (prefers-reduced-motion: reduce) {
+  #stamp > .fl-nature {
+    animation: none;
+  }
+}
+#under .fl-next {
+  position: relative;
+  overflow: hidden;
+  margin: 0;
+  min-height: 50px;
+  font-size: 17px;
+  color: var(--ink);
+  background: var(--sun);
+  box-shadow:
+    0 4px 0 #16142e,
+    inset 0 2px #ffe6a4;
+}
+#under :is(.fl-next, .fl-ready):hover:enabled {
+  color: var(--ink);
+  background: #ffdc92;
+}
+#under .fl-next:after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 6px;
+  width: 100%;
+  background: #d8783f;
+  transform-origin: left;
+  animation: fl-count var(--wait) linear both;
+}
+#under .fl-next.still:after {
+  display: none;
+}
+/* 결과는 저절로 안 넘어간다. 눌러야 한다는 것이 보이게 한다. */
+#under .fl-next.still {
+  animation: fl-wait 1.2s 2.5s ease-in-out infinite alternate;
+}
+@keyframes fl-wait {
+  to {
+    background: #ffe7ab;
+    box-shadow:
+      0 4px 0 #16142e,
+      0 0 0 3px #ffce7266,
+      inset 0 2px #fff4d0;
+  }
+}
+@keyframes fl-count {
+  from {
+    transform: scaleX(0);
+  }
+}
+.held .fl-next:after,
+.held .fl-pass:after,
+.held .fl-slip {
+  animation-play-state: paused;
+}
+/* 글을 누르면 기다리지 않고 다 보여 준다 */
+.fl-all .fl-text .w,
+.fl-all .fl-picks,
+#book.fl-all[data-view='story'] #auto-spot .fl-all-marks,
+.fl-all .fl-chat p,
+.fl-all .fl-bill p,
+.fl-all .fl-letter p,
+.fl-all .fl-call p {
+  animation-delay: 0ms;
+  animation-duration: 0.01s;
+}
+.capHead .jump {
+  display: none;
+}
+
+@media (max-width: 810px) {
+  .capHead .jump {
+    display: block;
+    min-height: 40px;
+  }
+  #caption .fl-hand {
+    display: none !important;
+  }
+  #book .fl-hand {
+    min-height: 44px;
+  }
+  .fl-two .fl-chat,
+  .fl-two .fl-bill,
+  .fl-two .fl-letter,
+  .fl-two .fl-call {
+    margin-top: 8px;
+  }
+  .fl-week {
+    gap: 4px;
+    margin-top: 11px;
+  }
+  .fl-week small {
+    display: none;
+  }
+  .fl-gear {
+    margin-bottom: 3px;
+  }
+  .fl-gear u {
+    width: 7px;
+    height: 12px;
+  }
+  /* 짝이 봐 준 일은 띠를 낮추고 그만큼 글 자리를 키운다 */
+  .fl-pass.over {
+    min-height: 42px;
+    padding-block: 2px;
+    font-size: 15px;
+  }
+  #book[data-view='flow']:has(.fl-pass.over) #caption {
+    height: auto;
+    min-height: calc(var(--cap) + var(--tall, 64px) - 42px);
+  }
+  .fl-lines .now {
+    font-size: 16px;
+  }
+  .fl-lines li {
+    font-size: 13px;
+  }
+  .fl-bar {
+    gap: 6px;
+  }
+  #under .fl-bar button {
+    flex-direction: column;
+    gap: 2px;
+    min-height: 54px;
+    font-size: 12px;
+  }
+  .fl-slip {
+    right: 8px;
+    bottom: 8px;
+    max-width: calc(100% - 16px);
+  }
+  /* 휴대폰에서는 종이가 그림을 다 덮는다. 얼굴을 먼저 보이고 종이를 올린다. */
+  #book .fl-slip.face {
+    left: 8px;
+    animation-delay: 1.1s;
+  }
+  #book .fl-slip.face.stay {
+    animation-delay: 0.7s;
+  }
+  #under .fl-body b {
+    font-size: 15px;
+  }
+  .fl-picks {
+    gap: 9px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fl-text .w,
+  .fl-picks,
+  .fl-result,
+  .fl-alarm,
+  .fl-grew,
+  .fl-rise p,
+  .fl-year,
+  .fl-lines .now,
+  .fl-chat p,
+  .fl-bill p,
+  .fl-letter p,
+  .fl-call p {
+    animation: none;
+  }
+  .fl-slip {
+    animation-name: fl-still;
+  }
+  .fl-lines .w,
+  .fl-more,
+  .at-gate .fl-more,
+  .fl-more i,
+  .fl-slip.stay {
+    animation: none;
+  }
+  @keyframes fl-still {
+    from,
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+/* 흐르는 화면은 그림이 주인공이다.
+   넓은 화면에서는 글과 네 버튼을 나란히 놓고 냉장고를 납작하게 눌러, 남는 높이를 모두 그림에 준다. */
+@media (min-width: 811px) {
+  #book[data-view='flow'] #left {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 238px;
+    column-gap: 14px;
+  }
+  #book[data-view='flow'] #left > .frame,
+  #book[data-view='flow'] #week,
+  #book[data-view='flow'] #under > .fr-door {
+    grid-column: 1 / -1;
+  }
+  #book[data-view='flow'] #under {
+    display: contents;
+  }
+  #book[data-view='flow'] #caption {
+    grid-column: 1;
+    height: 114px;
+    margin: 14px 0 0;
+    padding: 7px 16px 8px;
+    align-content: center;
+  }
+  #book[data-view='flow'] .fl-bar {
+    grid-column: 2;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 14px 0 0;
+  }
+  #book[data-view='flow'] .fl-bar button {
+    min-height: 46px;
+  }
+  /* 이름과 한마디는 왼쪽에, 일곱 칸은 오른쪽에 한 줄로 */
+  #under .fr-door {
+    margin-top: 12px;
+    padding: 8px 9px 9px 27px;
+  }
+  .fr-door:before {
+    left: 8px;
+    top: 9px;
+    bottom: 13px;
+    width: 8px;
+  }
+  #under button.fr-chart:has(.fr-rungs) {
+    display: grid;
+    grid-template-columns: fit-content(214px) minmax(0, 1fr);
+    align-items: center;
+    column-gap: 12px;
+    padding: 7px 10px 9px;
+  }
+  #under .fr-chart .fr-cell {
+    min-height: 38px;
+  }
+  /* 쪽지가 붙으면 칸이 좁아진다. 이름이 두 동강 나지 않게 앞의 말과 사이를 줄인다. */
+  #under .fr-door {
+    gap: 10px;
+  }
+  #under .fr-memo {
+    width: 176px;
+    padding: 11px 10px 7px;
+    font-size: 12.5px;
+    line-height: 1.35;
+    gap: 2px;
+  }
+  #under .fr-door:has(.fr-memo:not([hidden])) {
+    .fr-chart:has(.fr-rungs) {
+      grid-template-columns: 146px minmax(0, 1fr);
+      column-gap: 8px;
+      padding-inline: 8px;
+    }
+    .fr-head {
+      font-size: 12.5px;
+    }
+    .fr-head > i {
+      display: none;
+    }
+    .fr-head small {
+      grid-column: 1 / -1;
+      font-size: 11.5px;
+    }
+    .fr-rungs {
+      gap: 3px;
+    }
+    .fr-cell b {
+      font-size: 11.5px;
+      letter-spacing: -0.6px;
+      white-space: nowrap;
+    }
+    .fr-head > span {
+      white-space: normal;
+      word-break: keep-all;
+    }
+    .fr-magnet u {
+      display: none;
+    }
+  }
+  /* 짝이 대신 해 준 일은 띠를 낮추고 그만큼 글 자리를 키운다. 어떻게 됐는지가 다 보여야 한다. */
+  #book[data-view='flow'] .fl-pass.over {
+    min-height: 42px;
+    padding-block: 2px;
+  }
+  #book[data-view='flow']:has(.fl-pass.over) #caption {
+    height: auto;
+    min-height: calc(114px + var(--tall, 80px) - 54px);
+  }
+  #book[data-view='flow'] .fl-bar {
+    align-self: start;
+  }
+  #under .fr-chart:has(.fr-rungs) .fr-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 2px 7px;
+    margin: 0;
+    font-size: 13px;
+  }
+  #under .fr-chart:has(.fr-rungs) .fr-head > span {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    white-space: nowrap;
+  }
+  #under .fr-chart:has(.fr-rungs) .fr-head small {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.25;
+    text-align: left;
+    word-break: keep-all;
+  }
+}
+/* 좁은 창에서 쪽지까지 붙으면 칸에는 ‘지금’ 표시만 남긴다. */
+@media (min-width: 811px) and (max-width: 1179px) {
+  #under .fr-door:has(.fr-memo:not([hidden])) {
+    .fr-chart:has(.fr-rungs) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .fr-head {
+      display: none;
+    }
+  }
+}
+@media (min-width: 811px) and (max-width: 930px) {
+  #under .fr-door:has(.fr-memo:not([hidden])) .fr-cell b {
+    white-space: normal;
+    letter-spacing: 0;
+  }
+}
+@media (min-width: 1180px) {
+  #book:is([data-view='flow'], [data-view='story']) #shell {
+    grid-template-columns: minmax(0, 62fr) minmax(450px, 38fr);
+  }
+}
+/* 휴대폰에서는 이름표를 접어 길과 메뉴를 한 줄에 놓고, 그림을 화면 끝까지 넓힌다. */
+@media (max-width: 810px) {
+  main#book:not([data-view='start'], [data-view='prologue'], :has(.finPaper)) {
+    header {
+      flex-wrap: nowrap;
+      gap: 8px;
+      padding: 0 0 9px;
+    }
+    .word {
+      display: none;
+    }
+    #road {
+      display: block;
+      order: 0;
+      flex: 1 1 0;
+      height: 52px;
+    }
+    #nav button {
+      min-width: 50px;
+      min-height: 52px;
+      font-size: 13.5px;
+    }
+  }
+  #book:is([data-view='flow'], [data-view='story']) {
+    .frame {
+      width: calc(100% + var(--edge) * 2);
+      margin-inline: calc(var(--edge) * -1);
+      border-inline: 0;
+      border-radius: 0;
+      aspect-ratio: 5 / 4;
+    }
+  }
+  #book[data-view='flow'] {
+    /* 지금 줄 셋이 들어가는 높이. 네 줄이면 글자를 조금 줄인다. */
+    --cap: 108px;
+    .fl-week {
+      margin-top: 9px;
+    }
+    #caption {
+      height: var(--cap);
+      margin-top: 8px;
+      padding-block: 7px;
+      align-content: center;
+    }
+    #under {
+      margin-top: 8px;
+    }
+    .fl-bar button {
+      flex-direction: row;
+      gap: 5px;
+      min-height: 44px;
+      padding: 4px 2px;
+      line-height: 1.2;
+      letter-spacing: -0.3px;
+    }
+    .fl-bar span {
+      white-space: nowrap;
+    }
+    .fl-bar button:last-child span {
+      white-space: normal;
+    }
+    .fl-gear {
+      gap: 2px;
+      margin: 0;
+    }
+    .fl-gear u {
+      width: 5px;
+    }
+  }
+}
+@media (max-width: 810px) {
+  /* 네 줄이 넘는 글에 수치 칸까지 붙으면 마지막 줄 끝에 잇는다. */
+  .fl-lines.snug .chipRow {
+    display: inline-flex;
+    margin: 0 0 0 6px;
+    vertical-align: middle;
+  }
+  /* 오른 과목 표시가 사람 얼굴을 덮지 않게 작게 띄운다. */
+  .fl-rise {
+    right: 7px;
+    bottom: 7px;
+    gap: 3px;
+  }
+  .fl-rise p {
+    gap: 5px;
+    padding: 1px 8px 2px 5px;
+    font-size: 13px;
+    border-width: 2px;
+    box-shadow: 0 2px 0 #1a183099;
+  }
+  .fl-rise s {
+    font-size: 12px;
+  }
+  .fl-rise b {
+    font-size: 18px;
+  }
+  .fl-rise :is(svg, .icon, canvas, img) {
+    width: 20px;
+    height: 20px;
+  }
+}
+/* 보통 키의 휴대폰은 네 버튼 밑에 남는 자리가 있다. 그만큼 글 칸을 키운다. */
+@media (max-width: 480px) and (min-height: 725px) {
+  #book[data-view='flow'] {
+    --cap: 126px;
+  }
+}
+/* 키가 큰 휴대폰에서는 방금 지나간 줄까지 남긴다. 그 자리는 가족 줄의 한마디가 내준다. */
+@media (max-width: 480px) and (min-height: 800px) {
+  #book[data-view='flow'] {
+    --cap: 142px;
+  }
+  #book[data-view='flow'] .fp:not([data-open='true']) .fp-mutter {
+    display: none;
+  }
+}
+
+/* ── 이어지는 일, 내레이션, 게이지 ── */
+/* 몇 달 가는 큰일의 이름표. 그림 왼쪽 위, 장소 이름 밑에 붙어 있고, 누르면 자세한 창이 뜬다. */
+.fl-affair {
+  --face: #6d2436;
+  position: absolute;
+  z-index: 3;
+  left: 14px;
+  top: 54px;
+  display: grid;
+  grid-template-columns: auto auto 9px;
+  align-items: center;
+  gap: 4px 9px;
+  min-height: 46px;
+  padding: 5px 11px 8px;
+  text-align: left;
+  color: #fff4dc;
+  background: var(--face);
+  border: 2px solid #1a1830;
+  border-radius: 6px;
+  box-shadow:
+    0 3px 0 #1a183099,
+    inset 0 2px 0 #ffffff2e;
+}
+.fl-affair[data-phase='mid'] {
+  --face: #7a4a1f;
+}
+.fl-affair[data-phase='ease'] {
+  --face: #2f5c4a;
+}
+.fl-affair:hover:enabled {
+  background: var(--face);
+  filter: brightness(1.18);
+}
+/* 보이는 것보다 넉넉하게 눌린다. */
+.fl-affair::before {
+  content: '';
+  position: absolute;
+  inset: -5px -8px -7px;
+}
+/* 더 볼 것이 있다는 화살표 */
+.fl-affair::after {
+  content: '';
+  grid-area: 1/3/3/4;
+  width: 9px;
+  height: 14px;
+  background: #ffe0b0;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.fl-affair b {
+  font: 700 15px/1.2 Gal, monospace;
+}
+.fl-affair span {
+  font:
+    400 12.5px/1.3 'Noto Sans CJK KR',
+    sans-serif;
+  color: #ffe0b0;
+}
+.fl-affair i {
+  display: flex;
+  grid-column: 1/3;
+  gap: 3px;
+}
+.fl-affair i > * {
+  flex: 1;
+  height: 5px;
+  background: #1a183088;
+}
+.fl-affair i > u {
+  background: #ff9a76;
+}
+.fl-affair[data-phase='ease'] i > u {
+  background: #a8e0a0;
+}
+/* 아직 한 번도 안 눌러 본 사람에게만 붙는 말 */
+.fl-tap {
+  position: absolute;
+  left: 8px;
+  top: calc(100% + 9px);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 3px 9px 4px 6px;
+  font: 700 13px/1.4 Gal, monospace;
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--sun);
+  border: 2px solid #1a1830;
+  border-radius: 6px;
+  animation: fl-tap 0.9s ease-in-out infinite alternate;
+}
+.fl-tap::before {
+  content: '';
+  position: absolute;
+  left: 14px;
+  bottom: 100%;
+  border: 6px solid transparent;
+  border-top: 0;
+  border-bottom-color: #1a1830;
+}
+@keyframes fl-tap {
+  to {
+    transform: translateY(4px);
+  }
+}
+/* 이야기 제목 옆에 붙는 이름표는 휴대폰에서만 쓴다. 결과에 그 일의 줄이 있으면 그림 위의 이름표는 뺀다. */
+.capHead .fl-affair,
+#book:has(.fl-heat) #affair {
+  display: none;
+}
+/* 수치가 선을 넘은 뜻을 풀어 주는 내레이션. 이야기 글과 섞이지 않게 그림 위에 따로 띄운다. */
+.fl-narr {
+  position: absolute;
+  z-index: 4;
+  inset: auto 12px 12px;
+  margin: 0;
+  padding: 10px 16px 12px 19px;
+  color: #fff4dc;
+  background: #1a1830e8;
+  border-left: 6px solid #ffce72;
+  border-radius: 4px;
+  font-size: 16px;
+  line-height: 1.55;
+  word-break: keep-all;
+  text-wrap: pretty;
+  animation: fl-narr 0.35s both;
+}
+.fl-narr.bad {
+  border-color: #ff8a76;
+}
+.fl-narr.good {
+  border-color: #8fd79a;
+}
+.frame:has(.fl-narr) #auto-spot {
+  visibility: hidden;
+}
+/* 작은 가계부가 같이 떠 있으면 오른 과목은 그 위에 띄운다. */
+.frame:has(.fl-slip.small.stay) .fl-rise {
+  bottom: 74px;
+}
+/* 내레이션이 아래를 쓰는 주에는 오른 과목을 날짜 밑에 띄운다. */
+.frame:has(.fl-narr) .fl-rise {
+  top: 52px;
+  bottom: auto;
+}
+@keyframes fl-narr {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+/* 몇 주 전에 고른 일의 뒷모습이라는 꼬리표. 길어도 두 줄까지고, 자리가 모자라면 한 줄로 자른다. */
+#caption .fl-back {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin: 0 0 3px;
+  color: #ffce72;
+  font: 700 14px/1.4 Gal, monospace;
+  overflow: hidden;
+}
+#caption .one .fl-back {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fl-back .fl-q {
+  color: inherit;
+}
+.fl-tag.heat {
+  font-weight: 700;
+}
+.fl-lines.tight .now {
+  padding: 0;
+  font-size: 14px;
+  line-height: 1.34;
+}
+#caption .tight .fl-back {
+  margin: 0;
+  line-height: 1.3;
+}
+.fl-heat {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0 0 9px;
+  padding: 8px 13px 9px;
+  color: #4a1424;
+  background: #ffdcd0;
+  border-radius: 6px;
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+.fl-heat.good {
+  color: #17442f;
+  background: #d6eeca;
+}
+.fl-heat.moved {
+  color: #33305a;
+  background: #dcdcf0;
+}
+.fl-heat b,
+.fl-result .fl-heat b {
+  color: inherit;
+  font: 700 16px/1.3 Gal, monospace;
+}
+.fl-heat em {
+  display: block;
+  font-style: normal;
+  opacity: 0.85;
+}
+.fl-heatbar {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+  font-style: normal;
+}
+#under .fl-heatbar small {
+  margin: 0;
+  color: inherit;
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+.fl-heatbar u {
+  height: 11px;
+  border: 2px solid #1a183099;
+  border-radius: 3px;
+  background: linear-gradient(#c9483f 0 0) no-repeat #1a183026;
+  background-size: calc(var(--now) * 1%) 100%;
+  animation: fl-heatgo 0.8s 0.35s cubic-bezier(0.3, 0.8, 0.3, 1) both;
+}
+.fl-heat.good .fl-heatbar u {
+  background-image: linear-gradient(#4f9a63 0 0);
+}
+@keyframes fl-heatgo {
+  from {
+    background-size: calc(var(--was) * 1%) 100%;
+  }
+}
+/* 고른 일로 게이지가 어디서 어디로 갔는지. 빗금 친 데가 방금 움직인 만큼이다. */
+.fl-gauges {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.fl-gauges li {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr) 78px;
+  align-items: center;
+  gap: 12px;
+  color: #fff4dc;
+  font-size: 15px;
+}
+.fl-gauges li > span {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.fl-gauges li > span i {
+  font-style: normal;
+  font-weight: 400;
+  opacity: 0.75;
+}
+.fl-gauges b {
+  font: 700 19px/1 Gal, monospace;
+  text-align: right;
+  white-space: nowrap;
+}
+.fl-gauges b small {
+  font-size: 14px;
+  opacity: 0.6;
+}
+.fl-gauges li[data-lv='bad'] b {
+  color: #ff9a86;
+}
+.fl-track {
+  position: relative;
+  height: 15px;
+  background: #1a1830;
+  border: 2px solid #6d6596;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.fl-track u,
+.fl-track s {
+  position: absolute;
+  inset-block: 0;
+}
+.fl-track u {
+  left: 0;
+  width: calc(var(--now) * 1%);
+  background: #a99be0;
+  animation: fl-gauge 0.8s 0.25s cubic-bezier(0.3, 0.8, 0.3, 1) both;
+}
+.fl-track s {
+  left: calc(var(--a) * 1%);
+  width: calc((var(--b) - var(--a)) * 1%);
+  animation: fl-blink 0.35s 0.25s 3 alternate both;
+}
+.fl-gauges .good .fl-track s {
+  background: repeating-linear-gradient(115deg, #58b06d 0 5px, #8fd79a 5px 9px);
+}
+.fl-gauges .bad .fl-track s {
+  background: repeating-linear-gradient(115deg, #d2503f 0 5px, #ff9a86 5px 9px);
+}
+@keyframes fl-gauge {
+  from {
+    width: calc(var(--was) * 1%);
+  }
+}
+@keyframes fl-blink {
+  from {
+    opacity: 0.25;
+  }
+}
+.fp-slide {
+  display: block;
+  margin-top: 1px;
+  color: #b32c2c;
+  font: 700 12px/1.3 Gal, monospace;
+  white-space: nowrap;
+}
+.fp-slide:empty {
+  display: none;
+}
+.fp-slide[data-slide='held'] {
+  color: #2f7a4b;
+}
+/* 매주 더 내려가는 사이와 의욕에는 하트와 막대에 화살표가 붙어 내려간다. */
+.fp-heart[data-slide='down']::after {
+  content: '▼';
+  position: absolute;
+  z-index: 2;
+  right: -7px;
+  bottom: -4px;
+  width: 17px;
+  height: 17px;
+  color: #fff;
+  background: #c9322f;
+  border: 2px solid #1a1830;
+  border-radius: 50%;
+  font: 700 9px/14px Gal, monospace;
+  text-align: center;
+  animation: fp-fall 1.1s infinite;
+}
+.fp-chain .fp-heart[data-slide='down']::after {
+  right: -5px;
+  width: 15px;
+  height: 15px;
+  font-size: 8px;
+  line-height: 12px;
+}
+.fp-bar[data-slide='down'] .fp-l::after {
+  content: '▼';
+  margin-left: 2px;
+  color: #c9322f;
+  font-size: 0.8em;
+}
+@keyframes fp-fall {
+  50% {
+    transform: translateY(3px);
+  }
+}
+@media (max-width: 810px) {
+  .fl-affair {
+    left: 6px;
+    top: 33px;
+    gap: 3px 7px;
+    min-height: 40px;
+    padding: 3px 8px 6px;
+  }
+  .fl-affair b {
+    font-size: 13px;
+  }
+  .fl-affair span {
+    font-size: 11.5px;
+  }
+  .fl-affair::after {
+    width: 7px;
+    height: 12px;
+  }
+  .fl-tap {
+    font-size: 12px;
+  }
+  /* 이야기 화면의 그림은 낮다. 이름표가 얼굴을 가리지 않게 제목 옆으로 내려온다. */
+  #book[data-view='story'] #affair {
+    display: none;
+  }
+  #book .capHead .fl-affair {
+    position: relative;
+    left: 0;
+    top: 0;
+    display: flex;
+    flex: none;
+    gap: 6px;
+    align-self: flex-start;
+    min-height: 0;
+    margin-left: auto;
+    padding: 2px 7px 4px;
+    box-shadow: none;
+  }
+  /* 이름만 남긴다. 제목이 길면 제목이 두 줄이 되고 이름표는 옆에 그대로 있다. */
+  .capHead .fl-affair :is(i, span) {
+    display: none;
+  }
+  #book[data-view='story'] .capHead:has(.fl-affair) {
+    flex-wrap: nowrap;
+  }
+  .capHead .fl-affair::before {
+    inset: -10px -6px;
+  }
+  /* 내레이션은 일곱 칸이 있던 자리에 놓인다. 높아진 만큼 글 칸을 줄여 그림이 출렁이지 않게 한다. */
+  #week .fl-narr {
+    position: static;
+    margin-top: 9px;
+    padding: 7px 11px 8px 12px;
+    background: #17152c;
+    box-shadow: 0 0 0 1px #4d4570;
+    font-size: 14.5px;
+    line-height: 1.5;
+  }
+  #week:has(.fl-narr) .fl-week {
+    display: none;
+  }
+  #book[data-view='flow']:has(#week .fl-narr) #caption {
+    height: auto;
+    min-height: max(64px, calc(var(--cap) - var(--more, 0px)));
+  }
+  /* 이름과 막대를 한 줄에, 말을 그 밑에 놓는다. */
+  .fl-heat {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 1px 12px;
+    padding: 6px 12px 7px;
+    font-size: 14px;
+  }
+  .fl-heat > span {
+    grid-column: 1 / -1;
+  }
+  .fl-heat > .fl-heatbar {
+    grid-area: 1 / 2;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fl-heat > .fl-heatbar small {
+    display: none;
+  }
+  .fl-gauges li {
+    grid-template-columns: 112px minmax(0, 1fr) max-content;
+    gap: 9px;
+    font-size: 14px;
+  }
+  /* 전의 값은 막대의 빗금이 보여 준다. 숫자는 지금 값과 움직인 만큼 둘만 남긴다. */
+  .fl-gauges b {
+    min-width: 30px;
+    font-size: 17px;
+  }
+  .fl-gauges b :is(small, i) {
+    display: none;
+  }
+}
+/* 낮은 휴대폰에서는 냉장고 쪽지와 계절 화면에 다시 나오는 말을 뺀다. 내레이션이 길어도 그림이 덜 줄게 글자를 조금 줄인다. */
+@media (max-width: 810px) and (max-height: 760px) {
+  #week .fl-narr {
+    padding-block: 5px 6px;
+    font-size: 13.5px;
+    line-height: 1.43;
+  }
+  #book:has(#week .fl-narr) .fl-lines .now {
+    font-size: 15px;
+    line-height: 1.5;
+  }
+}
+@media (max-width: 810px) and (max-height: 740px) {
+  .fl-heat em {
+    display: none;
+  }
+  .fl-gauges {
+    gap: 3px;
+    margin-bottom: 2px;
+  }
+  .fl-result {
+    gap: 7px;
+  }
+  .fl-heat {
+    margin-bottom: 3px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fl-narr,
+  .fl-heatbar u,
+  .fl-track :is(u, s),
+  .fl-tap,
+  #under .fl-next.still,
+  #under .fl-ready,
+  .fl-ready i,
+  .fp-heart::after {
+    animation: none;
+  }
+}
+
+/* 고를 것이 화면 아래에 있을 때 뜨는 단추 */
+#book > #down {
+  position: fixed;
+  z-index: 40;
+  right: 10px;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  min-height: 44px;
+  padding: 6px 16px 8px;
+  font-size: 15px;
+  color: var(--ink);
+  background: var(--sun);
+}
+/* 떠 있으면 보기를 덮는다. 휴대폰에서는 화면 맨 아래에 제자리를 두고, 그 위는 이어지는 자리로 보이게 어둡게 지운다. */
+@media (max-width: 810px) {
+  #book > #down {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    margin: 0;
+    min-height: 48px;
+    padding: 9px 16px calc(11px + env(safe-area-inset-bottom));
+    border-width: 3px 0 0;
+    border-radius: 0;
+    box-shadow: 0 -16px 18px #17152ce0;
+  }
+}
+#book > #down[hidden] {
+  display: none;
+}
+/* 휴대폰의 두 걸음. 읽는 동안은 그림이 크고, 다 읽고 누르면 그림이 줄면서 보기가 올라온다. */
+.fl-read {
+  display: none;
+}
+@media (max-width: 810px) {
+  html:not(.au) .to-read .fl-picks {
+    display: none;
+  }
+  html:not(.au) .to-read .fl-read {
+    display: grid;
+    gap: 9px;
+  }
+  #under .fl-ready {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    width: 100%;
+    min-height: 52px;
+    margin: 0;
+    font-size: 17px;
+    color: var(--ink);
+    background: var(--sun);
+    animation: fl-wait 1.2s 2.5s ease-in-out infinite alternate;
+  }
+  .fl-ready i {
+    font-size: 12px;
+    font-style: normal;
+    animation: fl-bob 0.9s ease-in-out infinite;
+  }
+  #book.to-pick .fl-hand,
+  .bare #paper:has(> .fp) {
+    display: none;
+  }
+  /* 글이 너무 길면 가족 줄이 ‘다음’ 밑으로 내려간다. */
+  #book.crowd[data-view='flow'] #paper:has(> .fp) {
+    position: relative;
+  }
+  /* 가족 줄을 접었으면 확인 단추도 그만큼 내려온다. */
+  html .bare #under .fl-result:has(> .fl-gauges) > .fl-next {
+    bottom: 12px;
+  }
+  .gone .frame {
+    border-width: 0;
+    box-shadow: none;
+  }
+  .gone #caption {
+    overflow-y: auto;
+  }
+  /* 띠처럼 얇은 그림에서는 이름표를 떼고 얼굴이 가운데에 오게 한다. */
+  .thin :is(#location, #time) {
+    display: none;
+  }
+  .thin #stage {
+    object-position: 50% 76%;
+  }
+  .to-pick #caption {
+    margin-top: 8px;
+    padding-block: 8px 9px;
+  }
+  #book.tight #caption {
+    padding: 7px 12px 8px;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  .tight .fl-result {
+    gap: 6px;
+  }
+  .tight .fl-extra {
+    padding-block: 4px 5px;
+    font-size: 13px;
+  }
+  .tight .fl-chat {
+    gap: 4px;
+    padding: 7px 9px;
+  }
+  .tight .fl-chat span {
+    padding: 3px 9px 4px;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .tight .fl-bill {
+    padding: 6px 12px;
+  }
+  .tight .fl-bill p {
+    padding: 1px 0;
+    font-size: 14px;
+  }
+  .tight .fl-letter {
+    padding: 6px 12px;
+    background: #fffaf0;
+  }
+  .tight .fl-letter p {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .tight .fl-echo {
+    margin-bottom: 5px;
+    padding-block: 3px;
+  }
+  /* 보기의 효과는 상자를 벗기고 한 줄로 잇는다. 아이 마음과 효과가 같은 줄에 온다. */
+  #book[data-view='story'] .fl-pick:not(.ed-pick) {
+    grid-template-columns: 26px minmax(0, 1fr);
+    gap: 9px;
+    min-height: 50px;
+    padding: 5px 9px 7px 8px;
+  }
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .fl-n {
+    width: 26px;
+    height: 26px;
+    font-size: 14px;
+  }
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .fl-body {
+    gap: 1px 10px;
+  }
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .fl-body > b {
+    flex: 1 0 100%;
+    line-height: 1.4;
+  }
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .fl-tags,
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .chipRow {
+    display: contents;
+  }
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .fp-set {
+    align-items: baseline;
+    gap: 5px;
+    overflow: visible;
+    font-size: 12.5px;
+    line-height: 1.45;
+    background: none;
+    border: 0;
+  }
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .fp-set > i {
+    padding: 0;
+    color: var(--own, var(--ink));
+    background: none;
+    font-weight: 700;
+  }
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .fp-set u {
+    margin: 0;
+    color: #b8433a;
+  }
+  /* 지금 못 고르는 보기에는 까닭만 남긴다. */
+  #book[data-view='story'] .fl-pick:not(.ed-pick):disabled :is(.fl-tags, .chipRow) {
+    display: none;
+  }
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .fp-segs {
+    gap: 0 7px;
+    background: none;
+  }
+  #book[data-view='story'] .fl-pick:not(.ed-pick) .fp-chip {
+    flex: none;
+    gap: 2px;
+    padding: 0;
+    background: none;
+  }
+}
+
+/* 낮은 휴대폰에서는 시험 전날의 보기도 효과의 상자를 벗긴다. 셋째 보기가 화면 아래로 밀리지 않게 한다. */
+@media (max-width: 810px) and (max-height: 640px) {
+  #book[data-view='story'] .ed-pick .fp-set {
+    align-items: baseline;
+    gap: 5px;
+    font-size: 12.5px;
+    line-height: 1.4;
+    background: none;
+    border: 0;
+  }
+  #book[data-view='story'] .ed-pick .fp-set > i {
+    padding: 0;
+    color: var(--own, var(--ink));
+    background: none;
+    font-weight: 700;
+  }
+  #book[data-view='story'] .ed-pick .fp-segs {
+    gap: 0 7px;
+    background: none;
+  }
+  #book[data-view='story'] .ed-pick .fp-chip {
+    padding: 0;
+    background: none;
+  }
+  #under .ed-pick {
+    min-height: 50px;
+    padding-block: 3px 5px;
+  }
+  .ed-pick .ed-art {
+    width: 40px;
+    height: 32px;
+  }
+  .bare .ed-eve .fl-text {
+    font-size: 15px;
+    line-height: 1.45;
+  }
+}
+
+/* 휴대폰의 보기에는 표시를 둘까지만 붙인다(flow.js 의 topMarks). 원래 표시는 접어 두고, 그림 구석의 단추로 편다. */
+.fl-last,
+.fl-again,
+.fl-marks,
+.fl-unsure,
+#book #auto-spot .fl-all-marks {
+  display: none;
+}
+@media (max-width: 810px) {
+  #book[data-view='story']:not(.all-marks) .fl-pick:not(.ed-pick) .fl-body > :is(.fl-tags, .chipRow) {
+    display: none;
+  }
+  #book[data-view='story']:not(.all-marks) .fl-pick:not(.ed-pick) .fl-marks {
+    display: flex;
+    flex: 1 0 100%;
+    align-items: center;
+    gap: 0 10px;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  .fl-marks .fl-tag {
+    font-size: 12.5px;
+  }
+  #book:not(.all-marks) .fl-unsure {
+    display: block;
+    margin: 0 2px -3px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: #d9cdec;
+  }
+  /* 고르는 걸음에서는 글을 마지막 한두 문장으로 접는다. 누르면 다시 펴진다. */
+  .to-pick .fl-last {
+    display: block;
+    margin: 0;
+  }
+  .to-pick .fl-last ~ :is(.fl-text, .fl-two),
+  .to-pick .fl-echo,
+  .to-pick .fl-both {
+    display: none;
+  }
+  /* 자리가 모자라면 맡기는 단추는 다음 이야기에서 보인다. 메뉴에는 늘 있다. */
+  #book.tight .fl-read .fl-hand {
+    display: none;
+  }
+  .fl-last span:not(:last-child) {
+    display: block;
+  }
+  #caption .fl-last small {
+    display: inline;
+    margin-right: 5px;
+    font-size: 13px;
+    color: #ffce72;
+  }
+  .fl-last:after {
+    content: '글 펴기 ▼';
+    font: 400 12px/1.4 Gal, monospace;
+    color: #ffce72;
+    white-space: nowrap;
+  }
+  #book.to-pick[data-view='story'] #caption .capHead {
+    margin-bottom: 3px;
+    font-size: 17px;
+  }
+  #caption .fl-again {
+    display: block;
+    width: fit-content;
+    margin: 0 0 4px;
+    padding: 1px 8px 2px;
+    font: 400 12px/1.45 Gal, monospace;
+    color: #2b2540;
+    background: #c9bfe6;
+    border-radius: 3px;
+  }
+  /* 그림 구석의 작은 단추. 보이는 것은 작아도 누르는 자리는 44px 이다. 읽는 걸음에는 보기가 없으니 안 보인다. */
+  #book:not(.to-read)[data-view='story'] #auto-spot .fl-all-marks {
+    display: flex;
+    animation: fl-rise 0.3s both;
+    animation-delay: var(--wait, 0ms);
+  }
+  .thin #auto-spot {
+    display: none;
+  }
+}
+/* 낮은 휴대폰의 흐르는 화면. 그림이 낮아 큰일 이름표의 안내와 자동 플레이 단추가 겹친다. 이름표를 한 번 누르면 안내는 없어진다. */
+@media (max-width: 810px) and (max-height: 640px) {
+  .frame:has(#affair .fl-tap) #auto-spot {
+    display: none;
+  }
+}
+
+/* 눕히면 글과 보기가 나란히 있다. 접을 것이 없다. */
+@media (orientation: landscape) and (min-width: 600px) and (max-height: 430px) {
+  #book.to-pick .fl-last {
+    display: none;
+  }
+}
+
+/* ── 막 ── 몇 달 가는 큰일이 터진 날과 끝난 날(flow.js 의 curtain). 휴대폰에서 그림이 화면을 꽉 채운다. */
+@media (max-width: 810px) {
+  #book.curtain[data-view='story'] .frame {
+    position: fixed;
+    z-index: 45;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    aspect-ratio: auto;
+    border: 0;
+    box-shadow: none;
+    transition: none;
+  }
+  /* 지난주에 오른 과목 표시가 아직 떠 있으면 단추 밑으로 삐져나온다. */
+  .curtain .fl-rise {
+    display: none;
+  }
+  .curtain .frame:after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(#17152cb8, #17152c33 42%, transparent 62%, #17152c00 calc(100% - 130px), #17152c calc(100% - 74px));
+    pointer-events: none;
+    animation: fl-in 0.4s both;
+  }
+  /* 사람은 그림 바닥에 서 있다. 맨 아래 단추에 얼굴이 가리지 않게 그림을 그만큼 올린다. */
+  .curtain #stage {
+    height: calc(100% - 74px - env(safe-area-inset-bottom));
+    transform-origin: 50% 80%;
+    animation: fl-near 2.6s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  }
+  .curtain[data-curtain='bad'] #stage {
+    filter: grayscale(0.75) brightness(0.85);
+  }
+  [data-view='story'] #caption:empty {
+    display: none;
+  }
+  .curtain > header,
+  .curtain :is(#caption, #paper) {
+    visibility: hidden;
+  }
+  .curtain :is(#time, #location) {
+    z-index: 2;
+    top: max(10px, env(safe-area-inset-top));
+  }
+  .curtain #under {
+    position: fixed;
+    z-index: 46;
+    inset: auto 16px max(18px, calc(env(safe-area-inset-bottom) + 8px));
+    margin: 0;
+  }
+  .curtain #under .fl-next i {
+    margin-left: 6px;
+    font-size: 12px;
+    font-style: normal;
+  }
+  .curtain #stamp {
+    z-index: 2;
+  }
+}
+.fl-curtain {
+  position: absolute;
+  inset: 15% 14px auto;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+}
+.fl-curtain small {
+  padding: 5px 14px 7px;
+  font: 700 16px/1.4 Gal, monospace;
+  color: #fff4dc;
+  background: #1a1830e6;
+  border-radius: 5px;
+  animation: fl-in 0.35s 0.15s both;
+}
+.fl-curtain b {
+  padding: 14px 20px 19px;
+  font: 700 clamp(30px, 10.5vw, 50px) / 1.25 Gal, monospace;
+  text-wrap: balance;
+  color: #7a2321;
+  background: #fffdf1;
+  border: 7px double #b0402f;
+  border-radius: 10px;
+  box-shadow: 0 9px 0 #1a1830b0;
+  transform: rotate(-3deg);
+  animation: fl-press 0.46s 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.fl-curtain i {
+  padding: 5px 16px 8px;
+  font: 700 21px/1.4 Gal, monospace;
+  color: #fff;
+  background: #a8322b;
+  border: 3px solid #1a1830;
+  border-radius: 6px;
+  animation: fl-knock 0.5s 1.05s both;
+}
+[data-curtain='good'] .fl-curtain b {
+  color: #1f5a45;
+  border-color: #2f8a64;
+}
+[data-curtain='good'] .fl-curtain i {
+  background: #1f7a58;
+}
+[data-curtain='moved'] .fl-curtain b {
+  color: #3d3a70;
+  border-color: #6a66a8;
+}
+[data-curtain='moved'] .fl-curtain i {
+  background: #57539a;
+}
+@keyframes fl-near {
+  from {
+    transform: scale(1.14);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .curtain #stage,
+  .curtain .frame:after,
+  .fl-curtain > * {
+    animation: none !important;
+  }
+}
+
+/* 이름표를 누르면 뜨는 창 */
+.af h3 {
+  margin: 13px 0 6px;
+  padding-top: 11px;
+  border-top: 2px dashed var(--line);
+  font-size: 15px;
+  color: var(--pine);
+}
+.af p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.af .af-top {
+  color: var(--dim);
+}
+.af-top b {
+  color: var(--ink);
+}
+.af-bar {
+  position: relative;
+  height: 24px;
+  background: #ecd9b4;
+  border: 3px solid var(--ink);
+  border-radius: 5px;
+}
+.af-bar u {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--now) * 1%);
+  background: #b5722c;
+  animation: af-fill 0.7s cubic-bezier(0.3, 0.8, 0.3, 1) both;
+}
+.af[data-phase='hot'] .af-bar u {
+  background: #c9483f;
+}
+.af[data-phase='ease'] .af-bar u {
+  background: #4f9a63;
+}
+@keyframes af-fill {
+  from {
+    width: 0;
+  }
+}
+/* 이 줄보다 왼쪽에서 끝나면 고비를 넘긴다 */
+.af-bar s {
+  position: absolute;
+  inset: -6px auto -6px calc(var(--ok) * 1%);
+  width: 7px;
+  margin-left: -4px;
+  background: #fffdf1;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+}
+.af .af-word {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  margin-top: 9px;
+}
+.af-word b {
+  font: 700 16px/1.5 Gal, monospace;
+}
+.af-word span,
+.af .af-sub {
+  font-size: 13.5px;
+  color: var(--dim);
+}
+.af .af-sub {
+  margin-top: 8px;
+}
+.af ul,
+.af ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.af-hurt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 7px;
+  margin-top: 5px;
+}
+.af .af-hurt {
+  margin-top: 5px;
+}
+.af-hurt li {
+  padding: 2px 9px 3px;
+  font-size: 14px;
+  color: #6b1f24;
+  background: #ffdcd0;
+  border-radius: 4px;
+}
+.af-hurt b {
+  font: 700 16px/1.3 Gal, monospace;
+}
+.af-hurt i {
+  font-style: normal;
+  font-size: 11px;
+}
+.af-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.af-cards li {
+  display: grid;
+  align-content: start;
+  padding: 6px 10px 7px;
+  color: #6b5d6d;
+  background: #efe3cd;
+  border: 2px solid #cdb894;
+  border-radius: 5px;
+}
+.af-cards .on {
+  color: #17442f;
+  background: #d6eeca;
+  border-color: #6aa578;
+}
+.af-cards b {
+  font: 700 14.5px/1.4 Gal, monospace;
+}
+.af-cards span {
+  font-size: 13px;
+}
+.af .af-drift {
+  margin-top: 8px;
+  font: 700 15px/1.5 Gal, monospace;
+}
+.af-drift.good {
+  color: #1b6555;
+}
+.af-drift.bad {
+  color: #a5302a;
+}
+.af-told li {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  gap: 0 10px;
+  padding: 7px 0 8px;
+  border-bottom: 1px dotted #b69c87;
+}
+.af-told li:last-child {
+  border: 0;
+  padding-bottom: 0;
+}
+.af-told small {
+  grid-row: 1/3;
+  padding-top: 2px;
+}
+.af-told b {
+  font-size: 15px;
+  line-height: 1.45;
+}
+.af-told .fl-q {
+  color: #7a3b2f;
+}
+.af-told span {
+  font-size: 13px;
+  color: var(--dim);
+}
+@media (prefers-reduced-motion: reduce) {
+  .af-bar u {
+    animation: none;
+  }
+}
+
+/* 메뉴의 글 넘기기. ‘눌러서’가 한 줄을 다 쓰고, 저절로 넘어가는 빠르기 넷이 그 밑에 놓인다. */
+.mn-pace button[data-turn='0'] {
+  grid-column: 1 / -1;
+}
+.mn .mn-tip {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
+/* 옆으로 돌린 휴대폰. 키가 한 뼘이라 위아래로 쌓으면 글도 보기도 화면 밖에 있다. 두 칸으로 나눈다.
+   흐르는 화면은 왼쪽이 그림과 네 버튼, 오른쪽이 글이다. 이야기와 결과는 왼쪽이 그림과 글, 오른쪽이 보기와 막대다.
+   가족 판은 아래로 밀면 나온다. 이 조건은 flow.js 의 lying 과 같아야 한다. */
+@media (orientation: landscape) and (min-width: 600px) and (max-height: 430px) {
+  main#book:is([data-view='flow'], [data-view='story']) {
+    --tallness: calc(100vh - 60px);
+    max-width: none;
+    padding: 6px 10px 8px;
+    > header {
+      flex-wrap: nowrap;
+      gap: 10px;
+      padding: 0 0 8px;
+    }
+    .word {
+      display: none;
+    }
+    #road {
+      display: block;
+      order: 0;
+      flex: 1 1 0;
+      height: 44px;
+      border-width: 2px;
+    }
+    #nav button {
+      min-width: 50px;
+      min-height: 44px;
+    }
+    #shell {
+      display: block;
+    }
+    #left {
+      position: static;
+      display: grid;
+      grid-template-columns: minmax(0, 49fr) minmax(0, 51fr);
+      gap: 8px 12px;
+    }
+    .frame {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      max-height: none;
+      margin: 0;
+      aspect-ratio: auto;
+      border: 3px solid #252038;
+      transition: none;
+    }
+    #paper:has(> .fp) {
+      position: static;
+      display: block;
+      margin-top: 14px;
+    }
+    #under {
+      margin: 0;
+    }
+  }
+  @supports (height: 100svh) {
+    main#book:is([data-view='flow'], [data-view='story']) {
+      --tallness: calc(100svh - 60px);
+    }
+  }
+  main#book:is([data-view='flow'], [data-view='story']) > #down {
+    display: none;
+  }
+  main#book[data-view='flow'] {
+    #left {
+      grid-template-rows: auto auto 44px auto;
+    }
+    #left > .frame {
+      grid-area: 1 / 1 / 3 / 2;
+      height: calc(var(--tallness) - 52px);
+    }
+    #week {
+      grid-area: 1 / 2 / 2 / 3;
+      min-width: 0;
+    }
+    /* 글 칸은 남은 자리를 다 쓴다. 글이 길어도 칸이 자라서 버튼을 밀어내지 않는다. */
+    #caption,
+    #caption:has(.fl-tale) {
+      grid-area: 2 / 2 / 4 / 3;
+      contain: size;
+      height: auto;
+      min-height: 0;
+      margin: 0;
+      padding: 7px 14px 8px;
+      align-content: center;
+    }
+    #under {
+      display: contents;
+    }
+    .fl-bar {
+      grid-area: 3 / 1 / 4 / 2;
+      align-self: stretch;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      margin: 0;
+    }
+    .fl-bar button {
+      flex-direction: row;
+      gap: 4px;
+      min-height: 44px;
+      padding: 3px 2px;
+      font-size: 12px;
+      line-height: 1.2;
+      letter-spacing: -0.3px;
+    }
+    .fl-gear {
+      display: none;
+    }
+    #under .fr-door {
+      grid-area: 4 / 1 / 5 / 3;
+      margin-top: 6px;
+    }
+    /* 저절로 지나간 일의 글이 길면 글 쪽을 넓힌다. */
+    #left:has(.flat .fl-tale) {
+      grid-template-columns: minmax(0, 40fr) minmax(0, 60fr);
+    }
+    #caption:has(.flat .fl-tale) {
+      padding: 4px 12px 5px;
+    }
+    .fl-week {
+      gap: 4px;
+      margin: 0;
+    }
+    .fl-week li {
+      padding: 2px 1px 3px;
+    }
+    .fl-week small {
+      display: none;
+    }
+    .fl-week i {
+      top: -2px;
+      right: -2px;
+      width: 18px;
+      height: 18px;
+      font-size: 11px;
+    }
+    .fl-pass {
+      min-height: 48px;
+      margin: 0;
+      padding-block: 1px 4px;
+      font-size: 15px;
+    }
+    #week .fl-narr {
+      margin: 6px 0 0;
+    }
+  }
+  main#book[data-view='story'] {
+    #left {
+      height: var(--tallness);
+      grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+      grid-template-rows: minmax(0, 1fr) auto;
+    }
+    .frame {
+      grid-area: 1 / 1;
+      min-height: 84px;
+    }
+    /* 그림이 낮아서 이름표를 바닥에 붙인다. */
+    .fl-affair {
+      top: auto;
+      bottom: 6px;
+      left: 8px;
+    }
+    #caption {
+      grid-area: 2 / 1;
+      max-height: calc(var(--tallness) - 92px) !important;
+      margin: 0;
+      padding: 8px 13px 9px;
+      overflow-y: auto;
+      font-size: 16px;
+      line-height: 1.55;
+    }
+    #caption .capHead {
+      margin-bottom: 3px;
+      font-size: 16px;
+    }
+    #caption .fl-hand {
+      display: none;
+    }
+    #under .fl-picks > .fl-hand {
+      display: flex;
+      min-height: 40px;
+    }
+    /* 종이나 단톡방이 붙은 이야기는 그림을 접고 글 밑에 그대로 이어 붙인다. */
+    #left:has(.fl-two) > .frame {
+      display: none;
+    }
+    #left:has(.fl-two) > #caption {
+      grid-area: 1 / 1 / 3 / 2;
+      align-self: start;
+      max-height: var(--tallness) !important;
+    }
+    .fl-two {
+      display: block;
+    }
+    .fl-two > :last-child {
+      margin-top: 8px;
+      box-shadow: none;
+    }
+    #under {
+      grid-area: 1 / 2 / 3 / 3;
+      min-height: 0;
+      padding: 0 2px 5px 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    .fl-picks {
+      display: grid;
+      gap: 8px;
+    }
+    .fl-read {
+      display: none;
+    }
+    .fl-pick {
+      min-height: 48px;
+      padding: 4px 10px 7px 8px;
+    }
+    .fl-gauges {
+      gap: 4px;
+    }
+    .fl-result {
+      gap: 7px;
+    }
+    #under .fl-result:has(> .fl-gauges) > .fl-next,
+    .fl-next {
+      position: sticky;
+      z-index: 2;
+      bottom: 0;
+      min-height: 46px;
+    }
+  }
+  /* 자동 플레이의 아래 띠는 이야기 화면에만 떠 있다. 그만큼 두 칸을 줄인다. */
+  html.au[data-au='play'] main#book[data-view='story'] {
+    --tallness: calc(100vh - 60px - var(--au));
+    .frame {
+      min-height: 64px;
+    }
+    #caption {
+      max-height: calc(var(--tallness) - 72px) !important;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+    #left:has(.fl-two) > #caption {
+      max-height: var(--tallness) !important;
+    }
+    #paper:has(> .fp) {
+      margin-top: calc(var(--au) + 12px);
+    }
+  }
+  @supports (height: 100svh) {
+    html.au[data-au='play'] main#book[data-view='story'] {
+      --tallness: calc(100svh - 60px - var(--au));
+    }
+  }
+}

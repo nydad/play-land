@@ -1,0 +1,4451 @@
+/* 시작 화면, 우리 집 만들기, 첫날 이야기, 하는 법 */
+main[data-view='start'] :is(#road, #left, footer, .word),
+main[data-view='prologue'] :is(#road, #left, footer) {
+  display: none;
+}
+main[data-view='start'] header {
+  position: fixed;
+  z-index: 6;
+  inset: 0 0 auto;
+  padding: max(10px, env(safe-area-inset-top)) 14px 0;
+  pointer-events: none;
+}
+main[data-view='start'] header > * {
+  pointer-events: auto;
+}
+main[data-view='start'] nav {
+  margin-left: auto;
+}
+/* 집 만들기와 첫날 이야기가 머리글을 덮는다. 덮인 단추에 자판 초점이 가지 않게 한다. */
+main[data-view='prologue'] header,
+header:has(~ #shell .st-make) {
+  visibility: hidden;
+}
+/* 벚꽃 위에서도 읽히게 소리 단추와 목록으로 가는 링크에 바탕을 깐다 */
+main[data-view='start'] :is(nav button, .hubLink) {
+  min-height: 38px;
+  padding: 4px 11px 6px;
+  font:
+    700 13px/1.4 Gal,
+    monospace;
+  color: #fff4d7;
+  background: #3a3058;
+  border: 0;
+  border-radius: 0;
+  box-shadow:
+    inset 0 2px #6b5a94,
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33;
+}
+main[data-view='start'] :is(nav button, .hubLink):hover {
+  background: #53446d;
+}
+main:is([data-view='start'], [data-view='prologue']) #paper {
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  box-shadow: none;
+}
+main:is([data-view='start'], [data-view='prologue']) #paper:before {
+  display: none;
+}
+.st {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  background: #f58fa0;
+  color: var(--ink);
+}
+.st canvas {
+  display: block;
+}
+.st button:focus-visible {
+  outline: 4px dashed #fff;
+  outline-offset: 5px;
+}
+/* 화면이 바뀔 때 덮였다 걷히는 도트 */
+.st-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+/* 제목 */
+.st-world,
+.st-dawn,
+.st-air,
+.st-year {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.st-world {
+  overflow: hidden;
+}
+.st-dawn,
+.st-air,
+.st-back {
+  image-rendering: pixelated;
+}
+.st-air {
+  pointer-events: none;
+}
+.st-dawn {
+  object-fit: cover;
+}
+.st-year {
+  opacity: 0;
+  transition: opacity 0.8s;
+  overflow: hidden;
+}
+.st-year.on {
+  opacity: 1;
+}
+/* 제목 그림. 손에서 시작해 학교 가는 길 전체로 물러난다. 손과 아이 뒷모습은 오른쪽 아래에 있다. */
+.st-hello img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 100% 75%;
+  transform-origin: 82% 74%;
+  animation: st-pull 5.4s cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+@keyframes st-pull {
+  from {
+    transform: scale(1.42);
+  }
+}
+@keyframes st-slide {
+  to {
+    transform: translateX(26vw);
+  }
+}
+/* 한 해의 그림. 보여 줄 곳(--mid)이 제목 오른쪽 빈자리 한가운데에 온다. */
+.st-cut {
+  --w: 180vh;
+  position: absolute;
+  bottom: 0;
+  left: calc(66vw - var(--w) * var(--mid) / 100);
+  width: var(--w);
+  height: calc(var(--w) * 0.5606);
+  animation: st-pan 7s linear both;
+}
+.st-back {
+  position: absolute;
+  left: -100%;
+  width: 200%;
+  height: 100%;
+}
+.st .st-above {
+  display: none;
+}
+/* 로고 쪽만 어둡게 덮는다. 말풍선은 이 위에 놓인다. */
+.st-cut:after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: calc(var(--w) * var(--mid) / 100 - 70vw);
+  width: 108vw;
+  background: linear-gradient(90deg, #2a1b3394, #2a1b3352 32%, transparent 52%);
+}
+.last .st-cut:after {
+  display: none;
+}
+@keyframes st-pan {
+  from {
+    transform: translateX(2vw);
+  }
+  to {
+    transform: translateX(-2vw);
+  }
+}
+.st-talk {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+}
+.st-talk .st-one {
+  left: var(--x);
+  top: var(--y);
+  bottom: auto;
+  width: 0;
+  height: 0;
+  aspect-ratio: auto;
+}
+/* 그림 속 사람을 눌러도 말한다 */
+.st-talk .st-one:before {
+  content: '';
+  position: absolute;
+  left: -11vh;
+  width: 22vh;
+  height: 40vh;
+}
+.st-actors {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 62vw;
+  height: min(88vh, 60vw, 780px);
+}
+.st-one {
+  position: absolute;
+  bottom: -26px;
+  aspect-ratio: 1;
+  cursor: pointer;
+}
+.st-one.poke {
+  animation: st-hop 0.34s cubic-bezier(0.3, 1.4, 0.5, 1);
+  transform-origin: 50% 100%;
+}
+.st-one canvas {
+  width: 100%;
+  height: 100%;
+}
+.st-kid {
+  right: -2vw;
+  height: 80%;
+}
+.st-me {
+  left: -5%;
+  height: 54%;
+}
+.st-body {
+  height: 100%;
+  animation: st-walk 1.15s infinite ease-in-out;
+  transform-origin: 50% 100%;
+}
+.st-me .st-body {
+  animation-duration: 1.3s;
+  animation-delay: -0.4s;
+}
+@keyframes st-walk {
+  0%,
+  100% {
+    transform: rotate(-0.7deg);
+  }
+  25%,
+  75% {
+    transform: translateY(-9px);
+  }
+  50% {
+    transform: rotate(0.7deg);
+  }
+}
+.st-say {
+  position: absolute;
+  margin: 0;
+  max-width: 290px;
+  width: max-content;
+  padding: 9px 14px 11px;
+  font:
+    700 18px/1.5 Gal,
+    monospace;
+  color: var(--ink);
+  background: #fffdf3;
+  box-shadow:
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33,
+    0 8px #2a1b3355;
+  opacity: 0;
+}
+.st-say {
+  z-index: 3;
+}
+.st-say:before,
+.st-say:after {
+  content: '';
+  position: absolute;
+  left: 46%;
+  top: 100%;
+  width: 18px;
+  height: 15px;
+  background: #2a1b33;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 20%,
+    83% 20%,
+    83% 40%,
+    66% 40%,
+    66% 60%,
+    50% 60%,
+    50% 80%,
+    33% 80%,
+    33% 100%,
+    0 100%
+  );
+}
+.st-say:after {
+  left: calc(46% + 3px);
+  top: calc(100% - 3px);
+  width: 12px;
+  height: 12px;
+  background: #fffdf3;
+}
+.st-year.on .st-say {
+  animation: st-pop 0.28s 0.5s cubic-bezier(0.3, 1.7, 0.5, 1) both;
+}
+.st-year.on .st-kid .st-say {
+  animation-delay: 1.6s;
+}
+.st-year.on .st-one .st-say.again {
+  animation: st-pop 0.24s cubic-bezier(0.3, 1.7, 0.5, 1) both;
+}
+@keyframes st-gone {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes st-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.86);
+  }
+  to {
+    opacity: 1;
+  }
+}
+.st-me .st-say {
+  left: 42%;
+  bottom: calc(100% + 12px);
+}
+.st-me .st-say:before {
+  left: 18%;
+}
+.st-me .st-say:after {
+  left: calc(18% + 3px);
+}
+/* 묻는 말이 표지판에 닿지 않게 비켜선다 */
+@media (min-width: 811px) {
+  .st-actors .st-me .st-say {
+    left: 55%;
+  }
+}
+.st-kid .st-say {
+  right: 16%;
+  bottom: calc(100% + 12px);
+}
+/* 그림 속 사람의 말풍선. 꼬리가 머리에 닿고 글은 바깥쪽으로 펼쳐진다. */
+.st-talk .st-say {
+  left: auto;
+  right: -34px;
+}
+.st-talk .st-say:before {
+  left: auto;
+  right: 26px;
+}
+.st-talk .st-say:after {
+  left: auto;
+  right: 29px;
+}
+.st-talk .st-right .st-say {
+  left: -34px;
+  right: auto;
+}
+.st-talk .st-right .st-say:before {
+  left: 26px;
+  right: auto;
+}
+.st-talk .st-right .st-say:after {
+  left: 29px;
+  right: auto;
+}
+/* 스무 살이 된 아이는 돌아서서 부모를 본다 */
+.st-kid canvas {
+  scale: -1 1;
+}
+/* 버스 노선도처럼 이은 다섯 정류장. 누르면 그해로 간다. */
+.st-stops {
+  position: absolute;
+  z-index: 2;
+  right: 22px;
+  bottom: 20px;
+  display: flex;
+  margin: 0;
+  padding: 0 6px;
+  list-style: none;
+  background: #1b6b60;
+  box-shadow:
+    inset 0 0 0 2px #eafff2,
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33;
+}
+/* 제목 그림에서는 가방에 달린 별을 가리지 않게 비켜 있는다. 움직임을 끄면 저절로 넘어가지 않으니 남겨 둔다. */
+@media (min-width: 811px) and (prefers-reduced-motion: no-preference) {
+  .st-stops {
+    transition:
+      opacity 0.3s,
+      transform 0.3s;
+  }
+  .st-world:not([data-now='year']) .st-stops {
+    opacity: 0;
+    transform: translateY(16px);
+    pointer-events: none;
+  }
+}
+.st-stops li {
+  position: relative;
+  width: 88px;
+  min-height: 52px;
+  padding-top: 28px;
+  text-align: center;
+  font:
+    700 14px/1.3 Gal,
+    monospace;
+  color: #c9eadd;
+  cursor: pointer;
+}
+.st-stops i {
+  font-style: normal;
+}
+.st-stops li:before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: calc(50% - 5px);
+  top: 11px;
+  width: 10px;
+  height: 10px;
+  background: #0f4a44;
+  box-shadow: 0 0 0 2px #eafff2;
+}
+.st-stops li + li:after {
+  content: '';
+  position: absolute;
+  left: -50%;
+  top: 14px;
+  width: 100%;
+  height: 4px;
+  background: #7cc4ad;
+}
+.st-stops .on {
+  color: #fff;
+}
+.st-stops .on:before {
+  left: calc(50% - 6px);
+  top: 10px;
+  width: 12px;
+  height: 12px;
+  background: var(--sun);
+  box-shadow:
+    0 0 0 2px #2a1b33,
+    0 0 0 4px #fff;
+}
+.st-front {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  --pad: clamp(24px, 6vh, 64px);
+  padding: var(--pad) 0 clamp(24px, 7vh, 64px) max(32px, 5vw);
+  pointer-events: none;
+}
+/* 공개판에는 왼쪽 위에 게임 목록으로 가는 링크가 있다. 로고가 그 아래로 내려간다. */
+header:has(.hubLink) ~ #shell .st-front {
+  --pad: max(56px, calc(env(safe-area-inset-top) + 50px), min(6vh, 64px));
+}
+.st-front > * {
+  pointer-events: auto;
+}
+.st-logo {
+  margin: 0;
+  line-height: 0;
+  cursor: pointer;
+}
+/* 가로로 긴 창에서는 표지판이 그림 속 아빠의 머리(위에서 75vh - 12.1vw) 바로 위에서 끝나는 폭까지만 키운다. */
+.st-logo canvas {
+  width: min(900px, 48vw, 82vh, max(50vh, (75vh - 12.1vw - var(--pad) - 4px) * 1.6));
+  aspect-ratio: 260 / 168;
+  height: auto;
+}
+/* 단추는 길바닥 위에 한 줄로 놓는다. 그림 속 사람들이 단추 뒤로 숨지 않는다. */
+.st-menu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+  max-width: min(740px, 92vw);
+  animation: st-rise 0.4s 0.35s both;
+}
+.st-menu .st-go {
+  width: 300px;
+}
+.again .st-menu {
+  animation: none;
+}
+@keyframes st-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+/* 도트 모서리 단추. 네모 그림자 네 장이 테두리가 된다. */
+.st-go,
+.st-more button {
+  border: 0;
+  border-radius: 0;
+  color: var(--ink);
+  background: #fff6df;
+  box-shadow:
+    inset 0 3px #fffef6,
+    inset 0 -4px #ecc99a,
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33,
+    0 8px #2a1b3377;
+}
+.st-go {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 68px;
+  padding: 9px 20px 13px;
+  text-align: left;
+}
+.st-go b {
+  display: block;
+  font-size: 21px;
+  line-height: 1.35;
+}
+.st-go small {
+  margin: 1px 0 0;
+  font-size: 14px;
+  color: #5f4d5e;
+}
+.st-go:after {
+  content: '▶';
+  margin-left: auto;
+  font:
+    700 18px/1 Gal,
+    monospace;
+  color: var(--rose);
+}
+.st-menu .st-go:first-child {
+  background: var(--sun);
+  box-shadow:
+    inset 0 3px #fff0bd,
+    inset 0 -5px #ee9b4b,
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33,
+    0 9px #2a1b3377;
+}
+.st-menu .st-go:first-child small {
+  color: #57384a;
+}
+.st-menu .st-go:first-child:after {
+  animation: st-nudge 0.9s steps(2) infinite;
+}
+@keyframes st-nudge {
+  50% {
+    transform: translateX(5px);
+  }
+}
+.st-go:hover:enabled,
+.st-more button:hover:enabled {
+  background: #ffe39c;
+}
+.st-go:active:enabled,
+.st-more button:active:enabled {
+  transform: translateY(4px);
+  box-shadow:
+    inset 0 3px #ecc99a,
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33;
+}
+.st-face {
+  flex: 0 0 52px;
+  width: 52px;
+  height: 52px;
+  background: #ffe9c6;
+  box-shadow:
+    0 -2px #2a1b33,
+    0 2px #2a1b33,
+    -2px 0 #2a1b33,
+    2px 0 #2a1b33;
+}
+.st-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 13px;
+}
+/* 저장이 막혔거나 예전 판의 집을 이어받지 못할 때 */
+.st-note {
+  flex: 1 1 100%;
+  max-width: 620px;
+  margin: 0;
+  padding: 8px 13px 9px;
+  font-size: 15px;
+  line-height: 1.5;
+  word-break: keep-all;
+  color: var(--ink);
+  background: #ffe48f;
+  box-shadow: 0 0 0 3px #2a1b33;
+}
+.st-more button {
+  min-height: 44px;
+  padding: 7px 14px 10px;
+  font-size: 15px;
+}
+
+/* 우리 집 만들기. 셋 다 같은 식탁 위에서 벌어진다. */
+.st-make {
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  background-color: #835340;
+  background-size: 288px 192px;
+  image-rendering: pixelated;
+  overflow: hidden auto;
+  animation: st-in 0.24s both;
+}
+@keyframes st-in {
+  from {
+    opacity: 0;
+  }
+}
+/* 걸음마다 책, 사진, 지도를 식탁에 내려놓는다. 끝나면 저마다 놓인 모양으로 돌아간다. */
+.st-book,
+.st-home,
+.st-map,
+.st-town {
+  animation: st-lay 0.24s 0.05s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+}
+.st-home:nth-child(2),
+.st-town {
+  animation-delay: 0.12s;
+}
+.st-home:nth-child(3) {
+  animation-delay: 0.19s;
+}
+@keyframes st-lay {
+  from {
+    opacity: 0;
+    transform: translateY(-30px) rotate(2.4deg) scale(1.06);
+  }
+}
+.st-top {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: max(12px, env(safe-area-inset-top)) 16px 0;
+}
+.st-small {
+  border: 0;
+  border-radius: 0;
+  min-height: 44px;
+  padding: 7px 12px 9px;
+  font-size: 14px;
+  white-space: nowrap;
+  color: #fff4d7;
+  background: #3a3058;
+  box-shadow:
+    inset 0 2px #6b5a94,
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33;
+}
+.st-small:hover:enabled {
+  background: #55467c;
+}
+.st-small:active:enabled {
+  box-shadow:
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33;
+}
+/* 세 걸음을 잇는 길 */
+.st-road {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font:
+    700 13px/1.3 Gal,
+    monospace;
+  color: #fff4d7;
+}
+.st-road li {
+  position: relative;
+  width: 66px;
+  padding-top: 21px;
+  text-align: center;
+  text-shadow: 0 2px #2a1b33;
+}
+.st-road li:before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 3px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  background: #6d5878;
+  box-shadow:
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33;
+}
+.st-road li + li:after {
+  content: '';
+  position: absolute;
+  left: -50%;
+  top: 7px;
+  width: 100%;
+  height: 4px;
+  background: repeating-linear-gradient(90deg, #ffe9b8 0 6px, #2a1b33 6px 10px);
+}
+.st-road .past:before {
+  background: var(--mint);
+}
+.st-road [aria-current]:before {
+  background: var(--sun);
+  animation: st-blink 1s steps(2) infinite;
+}
+@keyframes st-blink {
+  50% {
+    background: #fff6df;
+  }
+}
+.st-ask {
+  position: relative;
+  z-index: 3;
+  margin: 14px 16px 10px;
+  text-align: center;
+  font-size: clamp(20px, 2.5vw, 30px);
+  color: #fff9e6;
+  text-shadow:
+    0 3px #2a1b33,
+    2px 0 #2a1b33,
+    -2px 0 #2a1b33,
+    0 -2px #2a1b33,
+    2px 3px #2a1b33,
+    -2px 3px #2a1b33;
+}
+.st-ask small {
+  display: table;
+  margin: 6px auto 0;
+  padding: 4px 12px 5px;
+  font: 400 clamp(12.5px, 1.15vw, 15px)/1.4 system-ui, sans-serif;
+  color: #fff4d7;
+  text-shadow: none;
+  background: rgb(42 27 51 / 0.86);
+  border-radius: 4px;
+}
+@media (max-height: 430px) {
+  .st-ask small {
+    display: none;
+  }
+}
+.st-set {
+  position: relative;
+  flex: 1 0 auto;
+  min-height: 0;
+}
+.st-foot {
+  position: sticky;
+  z-index: 4;
+  bottom: 0;
+  padding: 14px 18px max(20px, env(safe-area-inset-bottom));
+}
+.st-next {
+  max-width: 440px;
+  margin: 0 auto;
+  justify-content: center;
+  background: var(--sun);
+  box-shadow:
+    inset 0 3px #fff0bd,
+    inset 0 -5px #ee9b4b,
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33,
+    0 9px #2a1b3377;
+}
+.st-next:after {
+  margin-left: 0;
+}
+
+/* 첫 걸음: 이름 */
+.st-make[data-step='0'] .st-set {
+  display: grid;
+  grid-template: minmax(200px, 1fr) auto / minmax(0, 1fr) 470px minmax(0, 1fr);
+  --bust: min(29vw, 47vh, 400px);
+  width: min(1250px, 100%);
+  margin: 0 auto;
+}
+.st-den {
+  position: absolute;
+  z-index: 0;
+  left: 50%;
+  bottom: 86px;
+  width: 100vw;
+  height: 100vh;
+  margin-left: -50vw;
+  overflow: hidden;
+  background: #6f4d6c;
+}
+.st-den canvas {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  height: min(100%, 62vw);
+  object-fit: cover;
+  object-position: 60% 100%;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.st-den canvas.on {
+  opacity: 1;
+}
+.st-den:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#2a1b3399, #2a1b3300 60%);
+}
+.st-seat {
+  display: contents;
+}
+.st-seat .st-bust {
+  position: relative;
+  z-index: 1;
+  grid-row: 1;
+  align-self: end;
+  justify-self: center;
+  width: var(--bust);
+  height: var(--bust);
+  margin-bottom: -8px;
+}
+.st-seat canvas {
+  width: 100%;
+  height: 100%;
+}
+.st-seat.kid canvas {
+  transform: scaleX(-1);
+}
+.st-seat .hop {
+  animation: st-hop 0.34s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+@keyframes st-hop {
+  35% {
+    transform: translateY(-16px) scaleY(1.03);
+  }
+  70% {
+    transform: scaleY(0.97);
+  }
+}
+.st-seat .st-say {
+  position: relative;
+  grid-row: 1;
+  align-self: end;
+  justify-self: center;
+  margin-bottom: calc(var(--bust) + 6px);
+  opacity: 1;
+}
+/* 식탁 모서리가 사람들 앞을 가린다 */
+.st-edge {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: 74px;
+  width: 100vw;
+  height: 13px;
+  margin-left: -50vw;
+  background: linear-gradient(#c28d6c 0 4px, #9c6a52 4px 10px, #4b2c2a 10px);
+  box-shadow: 0 -3px #3f2527;
+}
+.st-seat .pop {
+  animation: st-pop 0.24s cubic-bezier(0.3, 1.7, 0.5, 1) both;
+}
+.st-seat.me > * {
+  grid-column: 1;
+}
+.st-seat.kid > * {
+  grid-column: 3;
+}
+.st-pair {
+  position: relative;
+  z-index: 2;
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 26px 0 12px;
+}
+.st-pair i {
+  font:
+    700 16px/1.4 Gal,
+    monospace;
+  color: #fff4d7;
+  text-shadow: 0 2px #2a1b33;
+}
+.st-pair button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 84px;
+  min-height: 48px;
+  border: 0;
+  border-radius: 0;
+  font-size: 17px;
+  color: #6b5160;
+  background: #e8d3b4;
+  box-shadow:
+    inset 0 -4px #cfae86,
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33;
+}
+.st-pair button:hover:enabled {
+  color: #4e3a49;
+  background: #f4e3c8;
+}
+/* 고른 쪽에는 도트로 찍은 체크가 붙는다 */
+.st-pair [aria-pressed='true']:before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  background: #b5452f;
+  clip-path: polygon(
+    86% 0,
+    100% 0,
+    100% 29%,
+    86% 29%,
+    86% 43%,
+    71% 43%,
+    71% 57%,
+    57% 57%,
+    57% 86%,
+    29% 86%,
+    29% 71%,
+    14% 71%,
+    14% 57%,
+    0 57%,
+    0 43%,
+    14% 43%,
+    29% 43%,
+    29% 57%,
+    43% 57%,
+    43% 43%,
+    57% 43%,
+    57% 29%,
+    71% 29%,
+    71% 14%,
+    86% 14%
+  );
+}
+.st-pair [aria-pressed='true'],
+.st-pair [aria-pressed='true']:hover:enabled {
+  color: var(--ink);
+  background: var(--sun);
+  box-shadow:
+    inset 0 3px #fff0bd,
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33;
+  transform: translateY(2px);
+}
+.st-book {
+  position: relative;
+  z-index: 2;
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: end;
+  width: 450px;
+  max-width: 100%;
+  margin: 0 auto 22px;
+  box-shadow:
+    0 0 0 3px #2a1b33,
+    6px 6px 0 3px #f3e7cf,
+    6px 6px 0 6px #2a1b33,
+    0 18px 0 6px #2a1b3355;
+}
+.st-cover {
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+.st-subject {
+  position: absolute;
+  left: 11%;
+  top: 8%;
+  margin: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  font:
+    700 46px/1 Gal,
+    monospace;
+  color: #fffdf3;
+  text-shadow: 0 3px #174a47;
+}
+.high .st-subject {
+  text-shadow: 0 3px #2c1834;
+}
+.high .st-subject i {
+  color: #3f2549;
+}
+.st-subject i {
+  padding: 4px 8px;
+  font:
+    700 19px/1.2 Gal,
+    monospace;
+  color: #174a47;
+  background: #ffd873;
+  text-shadow: none;
+}
+.st-label {
+  position: absolute;
+  left: 11%;
+  right: 21%;
+  bottom: 9%;
+  padding: 8px 14px 11px;
+  background: #fffdf3;
+  box-shadow:
+    0 0 0 3px #2a1b33,
+    inset 0 0 0 3px #f1c7c0;
+  font:
+    400 14px/1.5 Gal,
+    monospace;
+  color: #745a5f;
+  cursor: text;
+}
+.st-label > span:first-child {
+  display: block;
+}
+.st-line {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.st-line i {
+  font-style: normal;
+  font-size: 17px;
+}
+.st-label input {
+  flex: 1;
+  width: 0;
+  min-height: 44px;
+  padding: 0 2px 2px;
+  font:
+    700 31px/1.2 Gal,
+    monospace;
+  letter-spacing: 3px;
+  color: #27408f;
+  background: none;
+  border: 0;
+  border-bottom: 3px dashed #c9a58c;
+  border-radius: 0;
+  box-shadow: none;
+}
+.st-label input::selection {
+  color: #27408f;
+  background: #ffd98a;
+}
+.st-label input::placeholder {
+  color: #746f98;
+  opacity: 0.75;
+}
+.st-label input:focus {
+  outline: none;
+  border-bottom-color: #c35a36;
+}
+.st-label:focus-within {
+  box-shadow:
+    0 0 0 3px #2a1b33,
+    0 0 0 7px #ffce72;
+}
+.st-label.full {
+  animation: st-shake 0.24s;
+}
+@keyframes st-shake {
+  25% {
+    transform: translateX(-5px);
+  }
+  75% {
+    transform: translateX(5px);
+  }
+}
+.st-dice {
+  position: absolute;
+  right: 3.5%;
+  bottom: 13%;
+  width: 62px;
+  height: 62px;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.st-dice:hover:enabled {
+  background: none;
+}
+.st-dice:active:enabled {
+  box-shadow: none;
+}
+.st-dice canvas {
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 5px 0 #1a3f3c);
+}
+.st-dice.roll canvas {
+  animation: st-roll 0.22s linear infinite;
+}
+@keyframes st-roll {
+  50% {
+    transform: translateY(-13px) rotate(12deg);
+  }
+  75% {
+    transform: rotate(-9deg);
+  }
+}
+
+/* 둘째 걸음: 저녁 여섯 시에 찍은 사진 세 장 */
+.st-make[data-step='1'] .st-set {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.st-homes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 38px;
+  width: min(1200px, 100%);
+  margin: 0 auto;
+  padding: 0 30px;
+}
+.st-home {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 13px 13px 17px;
+  text-align: left;
+  border: 0;
+  border-radius: 0;
+  color: var(--ink);
+  background: #fffdf3;
+  box-shadow:
+    0 0 0 3px #2a1b33,
+    0 12px 0 3px #2a1b3355;
+  transition: transform 0.18s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.st-home:nth-child(1) {
+  transform: rotate(-1.6deg);
+}
+.st-home:nth-child(2) {
+  transform: rotate(0.9deg);
+}
+.st-home:nth-child(3) {
+  transform: rotate(-0.7deg);
+}
+.st-home:hover:enabled {
+  background: #fff6df;
+  transform: translateY(-5px);
+}
+.st-home[aria-pressed='true'] {
+  z-index: 1;
+  background: #fff3cf;
+  box-shadow:
+    0 0 0 3px #2a1b33,
+    0 0 0 9px #ffce72,
+    0 0 0 12px #2a1b33,
+    0 20px 0 9px #2a1b3355;
+  transform: translateY(-6px) scale(1.03);
+}
+.st-photo {
+  position: relative;
+  display: block;
+  background: #5d4a68;
+  box-shadow: 0 0 0 2px #2a1b33;
+}
+.st-photo canvas {
+  width: 100%;
+  height: auto;
+}
+.st-photo em {
+  position: absolute;
+  left: -20px;
+  top: 12px;
+  padding: 4px 11px 5px;
+  font:
+    700 14px/1.4 Gal,
+    monospace;
+  color: #fff;
+  background: #b5452f;
+  box-shadow:
+    0 0 0 3px #2a1b33,
+    0 6px 0 #2a1b3355;
+}
+/* 고른 집의 아이가 하는 말 */
+.st-quip {
+  position: absolute;
+  z-index: 2;
+  left: -10px;
+  bottom: 14px;
+  max-width: 64%;
+  text-wrap: balance;
+  padding: 6px 11px 7px;
+  font:
+    400 15px/1.4 Gal,
+    monospace;
+  quotes: none;
+  word-break: keep-all;
+  color: var(--ink);
+  background: #fffdf3;
+  box-shadow:
+    0 0 0 3px #2a1b33,
+    0 6px 0 #2a1b3355;
+  visibility: hidden;
+}
+.st-home[aria-pressed='true'] .st-quip {
+  visibility: visible;
+  animation: st-quip 0.3s 0.22s cubic-bezier(0.3, 1.8, 0.5, 1) backwards;
+}
+@keyframes st-quip {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.8);
+  }
+}
+.st-home[aria-pressed='true'] .st-photo:after {
+  content: '우리 집';
+  position: absolute;
+  right: -10px;
+  bottom: -20px;
+  padding: 9px 12px 10px;
+  font:
+    700 19px/1.2 Gal,
+    monospace;
+  color: #c2372b;
+  background: #fff6df;
+  border: 4px double #c2372b;
+  transform: rotate(-9deg);
+  animation: st-stamp 0.26s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+@keyframes st-stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-24deg) scale(1.9);
+  }
+}
+.st-words {
+  display: grid;
+  gap: 4px;
+  padding: 15px 6px 0;
+  font-weight: 400;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.st-words > b {
+  font:
+    700 23px/1.35 Gal,
+    monospace;
+}
+.st-tag,
+.st-pros {
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans CJK KR', 'Malgun Gothic', sans-serif;
+}
+.st-tag {
+  font-size: 16px;
+  color: #5b4957;
+}
+/* 월급과 통장. 다발 하나가 오백만 원이다. */
+.st-purse {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 16px;
+  margin: 7px 0 8px;
+  padding: 9px 0 10px;
+  border-top: 2px dashed #d4ae85;
+  border-bottom: 2px dashed #d4ae85;
+}
+.st-purse > span {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: end;
+  column-gap: 8px;
+}
+.st-purse i {
+  grid-column: 1 / 3;
+  font: 400 14px/1.4 'Apple SD Gothic Neo', 'Noto Sans CJK KR', 'Malgun Gothic', sans-serif;
+  color: #5b4957;
+}
+.st-purse b {
+  font:
+    700 24px/1.25 Gal,
+    monospace;
+  white-space: nowrap;
+}
+.st-purse small {
+  display: inline;
+  margin-left: 2px;
+  font-size: 14px;
+  color: inherit;
+}
+.st-purse canvas {
+  justify-self: end;
+  height: 40px;
+  width: auto;
+  margin-top: -16px;
+  image-rendering: pixelated;
+}
+.st-pros {
+  display: flex;
+  gap: 6px;
+  color: #40353f;
+}
+.st-pros i {
+  font-style: normal;
+}
+.st .up {
+  color: var(--pine);
+}
+.st .down {
+  color: var(--rose);
+}
+/* 셋째 걸음: 지도 */
+.st-make[data-step='2'] .st-set {
+  display: grid;
+  grid-template-columns:
+    minmax(0, calc(min(66vh, 100vh - 243px) * 1.069))
+    minmax(0, clamp(400px, 36vw, 440px));
+  justify-content: center;
+  align-content: start;
+  gap: 18px 34px;
+  /* 지도 액자가 상자 밖으로 15px 나가 있어 왼쪽을 더 비운다 */
+  padding: 14px 22px 14px 36px;
+}
+.st-map {
+  position: relative;
+  align-self: start;
+  width: 100%;
+  aspect-ratio: 124 / 116;
+  box-shadow:
+    0 0 0 3px #2a1b33,
+    0 0 0 12px #f4e6c6,
+    0 0 0 15px #2a1b33,
+    0 14px 0 15px #2a1b3355;
+}
+.st-map > canvas:first-child {
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+/* 누르는 자리는 44px, 보이는 이름표는 그보다 작다 */
+.st-pin,
+.st-pin:hover:enabled {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  min-width: 52px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 17px;
+  line-height: 1.3;
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  transform: translate(-50%, -50%);
+  filter: none;
+}
+/* 부동산 앱에서 보던 값 이름표. 위가 월세, 아래가 동네다. */
+.st-pin span {
+  position: relative;
+  display: grid;
+  text-align: center;
+  color: #fff;
+  background: var(--tag);
+  box-shadow:
+    0 -2px #2a1b33,
+    0 2px #2a1b33,
+    -2px 0 #2a1b33,
+    2px 0 #2a1b33,
+    0 5px #2a1b3344;
+}
+.st-pin b {
+  padding: 1px 7px 0;
+  font-size: 1.12em;
+  line-height: 1.35;
+}
+.st-pin i {
+  padding: 1px 6px 2px;
+  font-style: normal;
+  font-size: 0.86em;
+  line-height: 1.35;
+  color: var(--ink);
+  background: #fffdf3;
+}
+.st [data-tone='high'] {
+  --tag: #2c7a5c;
+}
+.st [data-tone='mid'] {
+  --tag: #a35b12;
+}
+.st [data-tone='low'] {
+  --tag: #b8323a;
+}
+.st-pin:hover:enabled i {
+  background: #ffeeb9;
+}
+.st-pin[aria-pressed='true'] {
+  z-index: 2;
+}
+.st-pin[aria-pressed='true'] span {
+  box-shadow:
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33,
+    0 0 0 6px var(--sun),
+    0 -9px #2a1b33,
+    0 9px #2a1b33,
+    -9px 0 #2a1b33,
+    9px 0 #2a1b33;
+}
+.st-pin[aria-pressed='true'] i,
+.st-pin[aria-pressed='true']:hover:enabled i {
+  background: var(--sun);
+}
+.st-key {
+  position: absolute;
+  right: 3%;
+  bottom: 3%;
+  display: grid;
+  margin: 0;
+  font:
+    700 14px/1.6 Gal,
+    monospace;
+  color: #1f3f4c;
+}
+.st-key i {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 6px;
+  background: var(--tag);
+  box-shadow: 0 0 0 2px #2a1b33;
+}
+.st-token {
+  position: absolute;
+  z-index: 3;
+  width: 38px;
+  height: 38px;
+  margin: -19px 0 0 -19px;
+  background: #ffe9c6;
+  box-shadow: 0 0 0 2px #2a1b33;
+  pointer-events: none;
+  transition:
+    left 0.3s ease-in-out,
+    top 0.3s ease-in-out;
+}
+.st-token.jump {
+  animation: st-leap 0.32s;
+}
+@keyframes st-leap {
+  50% {
+    transform: translateY(-34px);
+  }
+}
+.st-town {
+  display: grid;
+  align-self: start;
+  align-content: start;
+  margin-top: -12px;
+  gap: 0;
+  padding: 0 0 11px;
+  color: var(--ink);
+  background: #fffaea;
+  box-shadow:
+    0 0 0 3px #2a1b33,
+    0 12px 0 3px #2a1b3355;
+}
+.st-shot {
+  background: #5d4a68;
+  box-shadow: 0 3px #2a1b33;
+}
+.st-shot {
+  position: relative;
+}
+.st-shot i {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+.st-shot canvas {
+  display: block;
+  width: 100%;
+  height: clamp(120px, 100vh - 648px, 248px);
+  object-fit: cover;
+  object-position: 50% 68%;
+  image-rendering: pixelated;
+}
+.st-about {
+  padding: 11px 20px 0;
+}
+.st-about h2 {
+  margin: 0;
+  font-size: 24px;
+}
+.st-about p {
+  margin: 3px 0 0;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.st-ride {
+  margin: 9px 20px 0;
+  font-size: 16px;
+}
+.st-ride canvas {
+  width: 100%;
+  height: 56px;
+  image-rendering: pixelated;
+}
+.st-ride p {
+  margin: 6px 0 0;
+  line-height: 1.55;
+}
+/* 월급 한 줄을 생활비와 월세가 차례로 먹는다 */
+.st-pay {
+  display: grid;
+  gap: 1px;
+  margin: 10px 20px 0;
+  padding: 9px 0 0;
+  border-top: 2px dashed #d4ae85;
+  font-size: 15px;
+}
+.st-pay p {
+  margin: 0;
+}
+.st-pay b,
+.st-ride b {
+  font-family: Gal, monospace;
+}
+.st-bar {
+  position: relative;
+  display: flex;
+  height: 30px;
+  margin: 5px 3px 7px;
+  background: #cfeedd;
+  box-shadow: 0 0 0 3px #2a1b33;
+}
+.st-bar span {
+  overflow: hidden;
+  padding: 0 0 0 7px;
+  font-size: 14px;
+  line-height: 29px;
+  white-space: nowrap;
+  color: #fff;
+  transition: width 0.3s cubic-bezier(0.3, 1.2, 0.5, 1);
+}
+.st-bar .live {
+  width: var(--live);
+  background: #6d5878;
+}
+/* 월세가 싼 동네에서도 숫자가 잘리지 않게 글자 폭만큼은 지킨다 */
+.st-bar .rent {
+  width: var(--rent);
+  min-width: max-content;
+  padding-right: 7px;
+  background: #b8453a;
+  box-shadow: -3px 0 #2a1b33;
+}
+/* 모자란 달에는 월세가 월급 밖으로 넘친다 */
+.st-bar .left {
+  width: 0;
+  padding: 0;
+}
+.st-bar.over .left {
+  width: var(--over);
+  background: repeating-linear-gradient(135deg, #e36a5c 0 6px, #ffc9bd 6px 12px);
+  box-shadow: -3px 0 #2a1b33;
+  animation: st-throb 0.7s steps(2) infinite;
+}
+@keyframes st-throb {
+  50% {
+    filter: brightness(1.18);
+  }
+}
+.st-net {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.st-net b {
+  font-size: 22px;
+  line-height: 1.4;
+}
+.st-net span {
+  color: var(--ink);
+}
+.st-verdict {
+  color: #5b4957;
+}
+
+/* 초5 첫날 */
+.st-tale {
+  z-index: 8;
+  background: #211c35;
+  cursor: pointer;
+}
+.last .st-one {
+  pointer-events: none;
+}
+.st-shots,
+.st-shot-now {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.st-shot-now {
+  animation: st-in 0.45s both;
+}
+.st-shot-now > :first-child {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 40%;
+  image-rendering: pixelated;
+  animation: st-zoom 9s ease-out both;
+}
+@keyframes st-zoom {
+  from {
+    transform: scale(1.07);
+  }
+}
+.st-shot-now:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 45%, #1a1530d9 88%);
+}
+.st-role {
+  --tall: min(72vh, 600px);
+  position: absolute;
+  bottom: 84px;
+  width: var(--tall);
+  height: var(--tall);
+  animation: st-enter 0.5s 0.12s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+.st-role canvas {
+  width: 100%;
+  height: 100%;
+}
+.st-role.mid {
+  left: calc(50% - var(--tall) / 2);
+}
+.st-role.left {
+  --tall: min(64vh, 540px);
+  left: 9vw;
+}
+.st-role.right {
+  --tall: min(64vh, 540px);
+  right: 9vw;
+}
+.st-role.right canvas {
+  scale: -1 1;
+}
+.st-role.talk canvas {
+  animation: st-hop 0.34s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.st-role .st-say {
+  bottom: calc(100% + 10px);
+  left: 30%;
+  opacity: 1;
+  font-size: 24px;
+  animation: st-pop 0.28s cubic-bezier(0.3, 1.7, 0.5, 1) both;
+}
+.st-role.right .st-say {
+  left: auto;
+  right: 30%;
+}
+@keyframes st-enter {
+  from {
+    opacity: 0;
+    transform: translateY(46px);
+  }
+}
+/* 날아가는 신발 한 짝 */
+.st-shoe {
+  --land: min(30vw, 390px);
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: 176px;
+  width: 156px;
+  height: 90px;
+  image-rendering: pixelated;
+  transform: translate(var(--land), 0) rotate(-14deg);
+  animation: st-fly 1.1s 0.55s linear both;
+}
+@keyframes st-fly {
+  0% {
+    opacity: 0;
+    transform: translate(0, -4vh) rotate(0);
+  }
+  6% {
+    opacity: 1;
+  }
+  38% {
+    transform: translate(calc(var(--land) * 0.4), -46vh) rotate(290deg);
+    animation-timing-function: ease-in;
+  }
+  78% {
+    transform: translate(calc(var(--land) * 0.87), 0) rotate(660deg);
+    animation-timing-function: ease-out;
+  }
+  88% {
+    transform: translate(calc(var(--land) * 0.95), -5vh) rotate(690deg);
+    animation-timing-function: ease-in;
+  }
+  100% {
+    transform: translate(var(--land), 0) rotate(706deg);
+  }
+}
+.st-leave {
+  position: absolute;
+  z-index: 3;
+  right: 16px;
+  top: max(14px, env(safe-area-inset-top));
+}
+.st-tell {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: max(28px, env(safe-area-inset-bottom));
+  display: grid;
+  align-items: center;
+  width: min(940px, calc(100% - 32px));
+  min-height: 116px;
+  transform: translateX(-50%);
+  padding: 18px 58px 20px 32px;
+  color: #fff4d7;
+  background: #2c2947f5;
+  box-shadow:
+    inset 0 0 0 2px #8b7591,
+    0 -4px #17162d,
+    0 4px #17162d,
+    -4px 0 #17162d,
+    4px 0 #17162d;
+}
+.st-tell p {
+  margin: 0;
+  font-size: 23px;
+  line-height: 1.6;
+  text-wrap: balance;
+}
+.st-read {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.st-tell q {
+  quotes: none;
+  color: #ffde99;
+}
+.st-tell q:before,
+.st-tell q:after {
+  content: none;
+}
+.st-tell i {
+  font-style: normal;
+  opacity: 0;
+}
+.st-tell i.on {
+  opacity: 1;
+}
+.st-more-tell {
+  position: absolute;
+  right: 7px;
+  bottom: 5px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.st-more-tell:before {
+  content: '▼';
+  font:
+    700 18px/1 Gal,
+    monospace;
+  color: var(--sun);
+  visibility: hidden;
+}
+.st-more-tell:hover:enabled {
+  background: none;
+}
+.wait .st-more-tell:before {
+  visibility: visible;
+  animation: st-drop 0.7s steps(2) infinite;
+}
+@keyframes st-drop {
+  50% {
+    transform: translateY(5px);
+  }
+}
+.st-tale > .st-stage {
+  --foot: 176px;
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: var(--foot);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.st-tale > .st-stage:has(.st-form) {
+  align-content: center;
+}
+/* 학생 기초 조사서 */
+.st-form {
+  width: min(560px, calc(100% - 44px));
+  padding: 22px 30px 32px;
+  color: #40353f;
+  background: #fffdf6;
+  box-shadow:
+    0 0 0 3px #2a1b33,
+    12px 14px 0 3px #2a1b3366;
+  rotate: -1.2deg;
+  animation: st-pop 0.3s both;
+}
+.st-form h2 {
+  margin: 0 0 8px;
+  padding-bottom: 12px;
+  text-align: center;
+  font-size: 23px;
+  border-bottom: 3px solid #40353f;
+}
+.st-form p {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 62px;
+  margin: 0;
+  padding-bottom: 7px;
+  font-size: 16px;
+  border-bottom: 2px solid #dccbb0;
+}
+.st-form b {
+  font:
+    700 23px/1.3 Gal,
+    monospace;
+  white-space: nowrap;
+}
+.st-form .pencil {
+  color: #77717c;
+  animation: st-write 0.5s 0.6s steps(6) both;
+}
+.st-form .ink {
+  margin: 0 8px -3px 0;
+  font-size: 46px;
+  line-height: 1;
+  color: #1f3fae;
+  rotate: -4deg;
+  animation: st-write 0.36s steps(5) both;
+}
+.st-form .ink.long {
+  font-size: 32px;
+  rotate: -3deg;
+}
+/* 내가 채울 칸이 깜박인다 */
+.st-form .blank {
+  width: 128px;
+  height: 36px;
+  background: #ffe9b8;
+  box-shadow: inset 0 0 0 2px #c35a36;
+  animation: st-blink 1s steps(2) infinite;
+}
+.st-picks {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 15px;
+  width: min(560px, calc(100% - 36px));
+  min-height: 58px;
+  margin-top: 24px;
+  pointer-events: auto;
+}
+.st-picks button {
+  min-height: 58px;
+  padding: 8px 6px 11px;
+  border: 0;
+  border-radius: 0;
+  font:
+    700 20px/1.3 Gal,
+    monospace;
+  white-space: nowrap;
+  color: #1f3fae;
+  background: #fff6df;
+  box-shadow:
+    inset 0 3px #fffef6,
+    inset 0 -4px #ecc99a,
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33,
+    0 8px #2a1b3377;
+  animation: st-pop 0.24s cubic-bezier(0.3, 1.7, 0.5, 1) both;
+}
+.st-picks button:nth-child(2) {
+  animation-delay: 0.06s;
+}
+.st-picks button:nth-child(3) {
+  animation-delay: 0.12s;
+}
+.st-picks button:hover:enabled {
+  background: #ffe39c;
+}
+.st-picks button:active:enabled {
+  translate: 0 4px;
+}
+.st-picks.hop {
+  animation: st-hop 0.34s;
+}
+/* 다 쓰고 나면 아이가 조사서 옆으로 얼굴을 내민다 */
+.st-stage .st-role.peek {
+  --tall: min(64vh, 520px);
+  z-index: 1;
+  left: calc(50% + 190px);
+  bottom: calc(var(--foot) * -1 - 14px);
+}
+@keyframes st-write {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+/* 손가락 여덟 개 */
+.st-eight {
+  align-self: end;
+  display: grid;
+  grid-template-columns: repeat(8, auto);
+  gap: 11px;
+  margin: 0 0 26px;
+  padding: 0;
+  list-style: none;
+}
+.st-eight li {
+  padding: 9px 12px 11px;
+  font:
+    700 18px/1.3 Gal,
+    monospace;
+  color: var(--ink);
+  background: #fff6df;
+  box-shadow:
+    inset 0 -4px #ecc99a,
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33;
+  animation: st-pop 0.26s calc(0.3s + var(--i) * 0.11s) cubic-bezier(0.3, 1.8, 0.5, 1) both;
+}
+.st-eight li:last-child {
+  background: var(--sun);
+}
+.st-card {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 6px;
+  text-align: center;
+  color: #fff4d7;
+  background: #211c35;
+  animation: st-in 0.3s both;
+}
+.st-card small {
+  font:
+    400 19px/1.5 Gal,
+    monospace;
+  color: #d9c3e2;
+}
+.st-card b {
+  font:
+    700 46px/1.3 Gal,
+    monospace;
+  color: #ffd98a;
+}
+.last .st-tell,
+.last .st-leave,
+.last .st-year .st-say {
+  display: none;
+}
+.last .st-shots:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #2a1b33c7, #2a1b3380 34%, transparent 58%);
+}
+.st-last {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 38px;
+  padding: 0 0 0 max(40px, 7vw);
+  cursor: default;
+  animation: st-rise 0.4s 0.2s both;
+}
+.st-last small {
+  margin: 0;
+  font:
+    700 20px/1.5 Gal,
+    monospace;
+  color: #ffe9b8;
+  text-shadow: 0 2px #2a1b33;
+}
+#paper .st-last h1 {
+  margin: 8px 0 0;
+  font-size: clamp(35px, 4.8vw, 62px);
+  line-height: 1.4;
+  color: #fff9e6;
+  text-shadow:
+    0 5px #2a1b33,
+    3px 0 #2a1b33,
+    -3px 0 #2a1b33,
+    0 -3px #2a1b33;
+}
+.st-last .st-next {
+  width: 340px;
+  max-width: 100%;
+  margin: 0;
+}
+
+/* 하는 법 */
+.st-help {
+  display: grid;
+  gap: 14px;
+  margin: 12px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.st-help li {
+  display: grid;
+  grid-template-columns: 144px 1fr;
+  align-items: center;
+  gap: 17px;
+}
+.st-help canvas {
+  display: block;
+  width: 144px;
+  height: 90px;
+  image-rendering: pixelated;
+  box-shadow: 0 0 0 3px var(--ink);
+}
+.st-help b {
+  font:
+    700 18px/1.4 Gal,
+    monospace;
+}
+.st-help p {
+  margin: 3px 0 0;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.st-fold {
+  margin-top: 7px;
+  border-top: 2px dashed var(--line);
+}
+.st-fold summary {
+  min-height: 44px;
+  padding: 11px 2px 0;
+  font-size: 15px;
+  cursor: pointer;
+}
+.st-fold p {
+  margin: 2px 2px 12px;
+  font-size: 15px;
+}
+.st-fold ~ button {
+  min-height: 46px;
+}
+
+/* 하는 법 맨 위. 무엇을 향해 가는 게임인지부터 */
+/* 낮은 화면에서도 닫는 버튼은 늘 창 아래에 보인다. 글만 그 뒤로 굴러간다. */
+.st-ok {
+  position: sticky;
+  bottom: -22px;
+  z-index: 2;
+  margin: 4px -22px -22px;
+  padding: 10px 22px 20px;
+  background: linear-gradient(transparent, var(--paper) 12px);
+}
+.st-ok > button {
+  width: 100%;
+  margin: 0;
+}
+.st-aim {
+  margin: 8px 0 12px;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.st-way {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+}
+.st-way li {
+  position: relative;
+  padding-top: 18px;
+  text-align: center;
+  white-space: nowrap;
+  font:
+    700 12px/1.3 Gal,
+    monospace;
+}
+.st-way li:before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 2px;
+  width: 10px;
+  height: 10px;
+  margin-left: -6px;
+  background: var(--mint);
+  border: 2px solid var(--ink);
+}
+.st-way li + li:after {
+  content: '';
+  position: absolute;
+  left: -50%;
+  top: 7px;
+  width: 100%;
+  height: 4px;
+  background: repeating-linear-gradient(90deg, #d4ae85 0 6px, transparent 6px 10px);
+}
+.st-way li:last-child {
+  color: #a83a33;
+}
+.st-way li:last-child:before {
+  top: -1px;
+  width: 16px;
+  height: 14px;
+  margin-left: -10px;
+  background: #e2583f;
+}
+
+/* 넷째 걸음: 지난번 경력. 증명서 한 장과 도장 찍을 칸 셋 */
+.st-make[data-step='3'] .st-set {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+  gap: 44px;
+  align-items: center;
+  width: min(1040px, 100% - 60px);
+  margin: 0 auto;
+}
+.st-cert {
+  position: relative;
+  padding: 26px 28px 30px;
+  color: var(--ink);
+  background: #fffdf5;
+  outline: 3px double #cbb394;
+  outline-offset: -12px;
+  box-shadow: 6px 9px 0 #2a1b3370;
+  transform: rotate(-1.4deg);
+  animation: st-lay 0.24s 0.05s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+}
+.st-cert h2 {
+  margin: 4px 0 16px;
+  text-align: center;
+  font:
+    700 25px/1.4 Gal,
+    monospace;
+}
+.st-cert p {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  margin: 0;
+  padding: 8px 4px;
+  border-top: 1px solid #e3d0b1;
+}
+.st-cert span {
+  font-size: 13px;
+  color: #7a5d55;
+}
+.st-cert b {
+  font:
+    700 16px/1.45 Gal,
+    monospace;
+  word-break: keep-all;
+}
+.st-cert .st-swear {
+  display: block;
+  margin-top: 6px;
+  padding: 14px 84px 6px 4px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #54414f;
+  word-break: keep-all;
+}
+.st-stamp {
+  position: absolute;
+  right: 26px;
+  bottom: 22px;
+  display: grid;
+  place-items: center;
+  width: 74px;
+  height: 74px;
+  text-align: center;
+  font:
+    700 16px/1.25 Gal,
+    monospace;
+  font-style: normal;
+  color: #c8432f;
+  border: 4px double #c8432f;
+  transform: rotate(-9deg);
+}
+.st-trades {
+  display: grid;
+  gap: 18px;
+}
+.st-trade {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  justify-items: start;
+  padding: 14px 16px 15px;
+  text-align: left;
+  font-weight: 400;
+  color: var(--ink);
+  background: #fff6df;
+  border: 0;
+  border-radius: 0;
+  box-shadow:
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33,
+    0 8px #2a1b3377;
+  animation: st-lay 0.24s 0.12s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+}
+.st-trade:nth-child(2) {
+  animation-delay: 0.19s;
+}
+.st-trade:nth-child(3) {
+  animation-delay: 0.26s;
+}
+.st-trade:hover:enabled {
+  background: #fffdf3;
+}
+.st-trade > b {
+  font:
+    700 19px/1.4 Gal,
+    monospace;
+}
+.st-why {
+  padding-right: 8px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: #54414f;
+  word-break: keep-all;
+  text-wrap: pretty;
+}
+.st-trade em {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 3px;
+  padding-right: 9px;
+  font:
+    400 14px/1.3 Gal,
+    monospace;
+  font-style: normal;
+  color: #14523f;
+  background: #d5eedd;
+  border: 2px solid var(--ink);
+}
+.st-trade em i {
+  padding: 3px 8px 4px;
+  font-style: normal;
+  color: #fff4d7;
+  background: var(--violet);
+}
+.st-trade em u {
+  text-decoration: none;
+  color: #ff9d84;
+}
+.st-trade[aria-pressed='true'] {
+  background: #ffe9ad;
+}
+.st-trade[aria-pressed='true']:after {
+  content: '채용';
+  position: absolute;
+  right: 14px;
+  bottom: 10px;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  font:
+    700 19px/1 Gal,
+    monospace;
+  color: #c8432f;
+  border: 4px double #c8432f;
+  border-radius: 50%;
+  transform: rotate(-12deg);
+  animation: st-seal 0.24s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+@keyframes st-seal {
+  from {
+    opacity: 0;
+    transform: rotate(10deg) scale(2);
+  }
+}
+/* 걸음이 넷이면 휴대폰에서 단추와 부딪힌다 */
+.st-road:has(li:nth-child(4)) li {
+  width: 56px;
+}
+
+/* 큰 모니터에서는 글과 카드도 함께 키운다 */
+@media (min-width: 1500px) and (min-height: 900px) {
+  .st-menu {
+    zoom: 1.25;
+  }
+  .st-say {
+    font-size: 23px;
+    max-width: 370px;
+  }
+  .st-stops {
+    zoom: 1.25;
+  }
+  .st-homes,
+  .st-top,
+  .st-make .st-next,
+  main[data-view='start'] nav {
+    zoom: var(--zoom, 1.24);
+  }
+  .st-ask {
+    font-size: 40px;
+  }
+  /* 첫날 이야기는 책과 함께 이미 커져 있다. 마지막 장의 두 사람까지 또 키우면 글 뒤에 숨는다. */
+  .last .st-shots {
+    zoom: calc(1 / var(--zoom, 1));
+  }
+  .st-make[data-step='0'] .st-set {
+    grid-template-columns: minmax(0, 1fr) 600px minmax(0, 1fr);
+    --bust: min(29vw, 47vh, 520px);
+    width: min(1580px, 100%);
+  }
+  .st-book,
+  .st-pair {
+    zoom: 1.25;
+  }
+  .st-den {
+    bottom: 108px;
+  }
+  .st-edge {
+    bottom: 96px;
+  }
+  .st-make[data-step='2'] .st-set {
+    grid-template-columns: minmax(0, calc(66vh * 1.069)) calc(436px * var(--zoom, 1.2));
+  }
+  .st-town {
+    zoom: var(--zoom, 1.2);
+  }
+  /* 키운 상자 안에서는 vh 도 함께 커지므로 되돌려 잰다 */
+  .st-shot canvas {
+    height: clamp(110px, calc(100vh / var(--zoom, 1.2) - 624px), 248px);
+  }
+  .st-pin,
+  .st-pin:hover:enabled {
+    font-size: 20px;
+  }
+  .st-tell {
+    width: 1120px;
+  }
+  .st-tell p {
+    font-size: 27px;
+  }
+}
+/* 가로로 든 태블릿. 카드가 좁아 버스 시간이 한 줄을 넘지 않게 한다. */
+@media (min-width: 811px) and (max-width: 1220px) {
+  .st-ride {
+    font-size: 15px;
+  }
+}
+/* 주소창과 작업 표시줄을 뺀 노트북. 세로가 짧으니 사진을 줄이고 엽서를 글 옆에 놓는다. */
+@media (min-width: 811px) and (max-height: 759px), (min-width: 601px) and (max-height: 560px) {
+  .st-ask {
+    margin-top: 2px;
+    margin-bottom: 8px;
+  }
+  .st-book {
+    width: 384px;
+  }
+  .st-photo canvas {
+    height: 24vh;
+    object-fit: cover;
+    object-position: 50% 35%;
+  }
+  .st-home:nth-child(2) canvas {
+    object-position: 50% 85%;
+  }
+  .st-town {
+    grid-template-columns: 168px 1fr;
+  }
+  .st-shot {
+    box-shadow:
+      0 3px #2a1b33,
+      3px 0 #2a1b33;
+  }
+  .st-shot canvas {
+    height: 100%;
+  }
+  .st-about {
+    padding: 11px 16px 10px 19px;
+  }
+  .st-ride,
+  .st-pay {
+    grid-column: 1 / 3;
+  }
+}
+@media (max-width: 810px) and (min-height: 561px), (max-width: 600px) {
+  main[data-view='start'] :is(nav button, .hubLink) {
+    min-height: 44px;
+  }
+  .st-world {
+    height: calc(100% - var(--menu, 220px) + 6px);
+  }
+  /* 세로 화면에서는 그림의 가운데 띠만 보인다. 그림을 조금 낮게 깔아 사람들 머리가 표지판 아래로 나온다. */
+  .st-hello img {
+    left: auto;
+    right: 0;
+    width: calc((100vh - var(--menu, 220px) + 6px) * 1.78);
+    animation-name: st-slide;
+    animation-duration: 7.4s;
+  }
+  .st-cut {
+    --w: calc((100vh - var(--menu, 220px) + 6px) * 1.32);
+    left: calc(50vw - var(--w) * var(--tall) / 100);
+  }
+  .st .st-above {
+    display: block;
+    position: absolute;
+    bottom: 80%;
+    width: 100%;
+    height: 70%;
+    mask-image: linear-gradient(#000 70%, transparent);
+  }
+  .st-cut:after {
+    inset-block: -40% 0;
+    left: calc(var(--w) * var(--tall) / 100 - 54vw);
+    background: linear-gradient(#2a1b3380, transparent 56%);
+  }
+  /* 말풍선은 그림을 따라가지 않는다. 묻는 말이 사라지고 나서 그 자리에 대답이 나온다. */
+  .st-talk {
+    left: calc(var(--w) * var(--tall) / 100 - 50vw);
+    right: auto;
+    width: 100vw;
+  }
+  .st-talk .st-one {
+    left: 0;
+    top: calc(100% - 100vh + var(--menu, 220px) + var(--sky, 240px) + 6px);
+    width: 100%;
+  }
+  .st-low .st-one {
+    top: calc(100% - 126px);
+  }
+  .st-talk .st-say {
+    bottom: auto;
+    top: 0;
+  }
+  .st-talk .st-me .st-say {
+    left: 16px;
+    right: auto;
+  }
+  .st-talk .st-kid .st-say {
+    left: auto;
+    right: 16px;
+  }
+  .st-year.on .st-talk .st-me .st-say {
+    animation:
+      st-pop 0.28s 0.5s cubic-bezier(0.3, 1.7, 0.5, 1) both,
+      st-gone 0.2s 2s forwards;
+  }
+  .st-year.on .st-talk .st-kid .st-say {
+    animation-delay: 2.2s;
+  }
+  .st-low .st-say:before {
+    top: auto;
+    bottom: 100%;
+    transform: scaleY(-1);
+  }
+  .st-low .st-say:after {
+    top: auto;
+    bottom: calc(100% - 3px);
+    transform: scaleY(-1);
+  }
+  .st-talk .st-me .st-say:before {
+    left: 26px;
+    right: auto;
+  }
+  .st-talk .st-me .st-say:after {
+    left: 29px;
+    right: auto;
+  }
+  .st-talk .st-kid .st-say:before {
+    left: auto;
+    right: 46px;
+  }
+  .st-talk .st-kid .st-say:after {
+    left: auto;
+    right: 49px;
+  }
+  .st-actors {
+    right: calc(50% - min(50vw, 270px));
+    width: min(100vw, 540px);
+    height: calc(100% - var(--sky, 240px) - 12px);
+    max-height: 520px;
+  }
+  .st-kid {
+    right: -9%;
+    height: min(80%, 86vw, 420px);
+  }
+  .st-kid .st-say {
+    right: max(16%, calc(9vw + 14px));
+  }
+  .st-actors .st-me {
+    left: -17%;
+    height: min(66%, 68vw, 340px);
+  }
+  .st-say {
+    font-size: 16px;
+    max-width: min(276px, 72vw);
+  }
+  .st-stops {
+    right: 0;
+    left: 0;
+    bottom: 0;
+    padding: 0;
+    box-shadow:
+      0 -3px #2a1b33,
+      inset 0 2px #7cc4ad;
+  }
+  .st-stops li {
+    flex: 1;
+    width: auto;
+    min-height: 49px;
+    padding-top: 27px;
+    font-size: 12px;
+  }
+  .st-front {
+    align-items: center;
+    padding: max(56px, calc(env(safe-area-inset-top) + 50px)) 0 0;
+  }
+  .st-logo canvas {
+    width: min(88vw, 420px);
+  }
+  .st-menu {
+    width: 100%;
+    max-width: none;
+    gap: 13px;
+    padding: 19px 18px max(20px, env(safe-area-inset-bottom));
+    background: #2c2947;
+    box-shadow:
+      0 -4px #2a1b33,
+      inset 0 3px #6b5a86;
+  }
+  .st-menu .st-go {
+    width: 100%;
+  }
+  .st-more {
+    flex: 1 1 100%;
+    gap: 12px;
+  }
+  .st-more button {
+    flex: 1 1 auto;
+    padding: 7px 8px 10px;
+    font-size: 14px;
+  }
+  .st-top {
+    padding: max(10px, env(safe-area-inset-top)) 13px 0;
+  }
+  .st-small {
+    padding: 7px 9px 9px;
+    font-size: 13px;
+  }
+  .st-road {
+    font-size: 12px;
+  }
+  .st-road li {
+    width: 46px;
+  }
+  .st-ask {
+    margin: 12px 10px 6px;
+  }
+  .st-make[data-step='0'] .st-set {
+    grid-template: minmax(178px, 1fr) auto auto / repeat(2, minmax(0, 1fr));
+    --bust: min(50vw, 28vh);
+  }
+  .st-den {
+    bottom: 306px;
+  }
+  .st-den canvas {
+    height: 78%;
+  }
+  .st-seat.kid > * {
+    grid-column: 2;
+  }
+  .st-seat .st-bust {
+    margin-bottom: 30px;
+  }
+  .st-seat .st-say {
+    max-width: 46vw;
+    padding: 8px 11px 10px;
+    margin-bottom: calc(var(--bust) + 34px);
+  }
+  .st-edge {
+    bottom: 294px;
+  }
+  .st-book {
+    grid-area: 2 / 1 / 3 / 3;
+    width: min(calc(100% - 38px), 500px);
+    margin: -34px auto 10px;
+  }
+  .st-subject {
+    font-size: 36px;
+  }
+  .st-subject i {
+    font-size: 16px;
+  }
+  .st-label {
+    left: 9%;
+    padding: 6px 11px 9px;
+  }
+  .st-label input {
+    font-size: 27px;
+  }
+  .st-dice {
+    width: 54px;
+    height: 54px;
+  }
+  .st-pair {
+    grid-row: 3;
+    gap: 10px;
+    padding: 16px 0 4px;
+    flex-wrap: wrap;
+  }
+  .st-pair i {
+    flex-basis: 100%;
+    text-align: center;
+    font-size: 14px;
+    margin-bottom: -6px;
+  }
+  .st-pair button {
+    min-width: 72px;
+    min-height: 46px;
+  }
+  .st-homes {
+    grid-template-columns: 1fr;
+    gap: 21px;
+    padding: 6px 20px 0;
+  }
+  /* 사진 옆에 형편을 적고, 좋은 점과 힘든 점은 카드 폭을 다 써서 한 줄씩 놓는다. */
+  .st-home {
+    display: grid;
+    grid-template-columns: 128px 1fr;
+    grid-template-rows: auto auto 1fr;
+    column-gap: 13px;
+    padding: 9px 11px 9px 9px;
+  }
+  .st-home[aria-pressed='true'] {
+    box-shadow:
+      0 0 0 3px #2a1b33,
+      0 0 0 7px #ffce72,
+      0 0 0 10px #2a1b33;
+    transform: none;
+  }
+  .st-photo {
+    grid-area: 1 / 1 / 4 / 2;
+    min-height: clamp(96px, 14.6vh, 136px);
+  }
+  .st-photo canvas {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 30%;
+  }
+  /* 사진이 작아서 이름표와 도장이 얼굴을 가린다. 이름표는 카드 위로, 도장은 집 이름 옆으로 뺀다. */
+  .st-photo em {
+    left: -14px;
+    top: -19px;
+    padding: 2px 8px 3px;
+    font-size: 12px;
+  }
+  /* 말풍선은 사진 아래쪽 옷자락에 얹는다. 옆에 두면 집을 설명하는 줄과 월급을 가린다. */
+  .st-quip {
+    left: -13px;
+    bottom: -6px;
+    width: max-content;
+    max-width: calc(100% + 22px);
+    padding: 2px 5px 3px;
+    font-size: 12px;
+    line-height: 1.25;
+    letter-spacing: -0.6px;
+  }
+  .st-home[aria-pressed='true'] .st-photo:after {
+    right: calc(174px - 100vw);
+    top: -14px;
+    bottom: auto;
+    padding: 4px 8px 5px;
+    font-size: 15px;
+    border-width: 3px;
+  }
+  .st-words {
+    display: contents;
+    font-size: 13px;
+  }
+  .st-words > b {
+    font-size: 19px;
+  }
+  .st-tag {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .st-purse {
+    grid-template-columns: 1fr;
+    gap: 0;
+    align-self: end;
+    margin: 4px 0 0;
+    padding: 3px 0 0;
+    border-bottom: 0;
+  }
+  .st-purse > span {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+  }
+  .st-purse i {
+    flex: none;
+    font-size: 13px;
+  }
+  .st-purse b {
+    font-size: 18px;
+  }
+  .st-purse small {
+    margin-left: 1px;
+    font-size: 12px;
+  }
+  .st-purse canvas {
+    height: 30px;
+    margin: -20px 0 0 auto;
+    align-self: end;
+  }
+  .st-pros {
+    grid-column: 1 / 3;
+    gap: 5px;
+    margin-top: 6px;
+    font-size: 14px;
+    line-height: 1.35;
+  }
+  .st-pros + .st-pros {
+    margin-top: 1px;
+  }
+  .st-make[data-step='2'] .st-set {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding: 0 16px;
+  }
+  /* 지도와 월급이 한 화면에 다 들어와야 한다. 글이 가장 긴 동네에서도 밀어 올릴 것이 없게 맞췄다. */
+  .st-make[data-step='2'] .st-ask {
+    margin: 8px 10px 4px;
+  }
+  .st-map {
+    justify-self: center;
+    width: min(calc(100% - 12px), max(328px, calc((100vh - 538px) * 1.069)));
+    margin-top: 6px;
+    box-shadow:
+      0 0 0 3px #2a1b33,
+      0 0 0 7px #f4e6c6,
+      0 0 0 10px #2a1b33;
+  }
+  .st-pin,
+  .st-pin:hover:enabled {
+    font-size: 14px;
+  }
+  .st-pin b {
+    padding: 0 5px;
+    line-height: 1.25;
+  }
+  .st-pin i {
+    padding: 0 4px 1px;
+  }
+  .st-key {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .st-token {
+    width: 30px;
+    height: 30px;
+    margin: -15px 0 0 -15px;
+  }
+  .st-town {
+    grid-template-columns: 104px 1fr;
+    justify-self: center;
+    width: min(100%, 640px);
+    margin: 0;
+    padding: 0 0 11px;
+  }
+  .st-shot {
+    box-shadow:
+      0 3px #2a1b33,
+      3px 0 #2a1b33;
+  }
+  .st-shot canvas {
+    height: 100%;
+    object-fit: cover;
+  }
+  .st-ride canvas {
+    height: 32px;
+  }
+  .st-about {
+    padding: 8px 5px 0 11px;
+  }
+  .st-about h2 {
+    font-size: 19px;
+  }
+  .st-about p {
+    margin: 1px 0 0;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .st-ride,
+  .st-pay {
+    grid-column: 1 / 3;
+    margin: 6px 13px 0;
+    font-size: 14px;
+  }
+  .st-pay {
+    padding-top: 4px;
+  }
+  .st-verdict {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .st-bar {
+    height: 26px;
+    margin: 4px 3px 5px;
+  }
+  .st-bar span {
+    font-size: 13px;
+    line-height: 25px;
+  }
+  .st-net b {
+    font-size: 18px;
+  }
+  .st-role,
+  .st-role.left,
+  .st-role.right {
+    --tall: min(47vh, 94vw);
+    bottom: 160px;
+  }
+  .st-role.left,
+  .st-role.right {
+    --tall: min(43vh, 82vw);
+  }
+  .st-role.left {
+    left: calc(25% - var(--tall) * 0.57);
+  }
+  .st-role.right {
+    right: calc(25% - var(--tall) * 0.57);
+  }
+  .st-role .st-say {
+    left: 34%;
+    padding: 8px 10px 10px;
+    font-size: 16px;
+    max-width: none;
+    white-space: nowrap;
+  }
+  .st-role.right .st-say {
+    right: 34%;
+  }
+  .st-shoe {
+    --land: 19vw;
+    bottom: 208px;
+    width: 104px;
+    height: 60px;
+  }
+  .st-tell {
+    min-height: 148px;
+    padding: 16px 20px 32px;
+  }
+  .st-tell p {
+    font-size: 18px;
+    line-height: 1.65;
+  }
+  .st-tale > .st-stage {
+    --foot: 206px;
+  }
+  .st-form {
+    padding: 16px 18px 24px;
+  }
+  .st-form p {
+    min-height: 56px;
+    font-size: 14px;
+  }
+  .st-form b {
+    font-size: 20px;
+  }
+  .st-form .ink {
+    font-size: 38px;
+  }
+  .st-form .ink.long {
+    margin-right: 2px;
+    font-size: 22px;
+  }
+  .st-form .blank {
+    width: 96px;
+  }
+  .st-picks {
+    gap: 11px;
+    margin-top: 20px;
+  }
+  .st-picks button {
+    font-size: 17px;
+  }
+  .st-stage .st-role.peek {
+    --tall: min(37vh, 74vw);
+    left: -3%;
+    bottom: -40px;
+  }
+  /* 두 사람 얼굴이 단추에 가리지 않게 제목 화면처럼 아래에 단추 자리를 따로 둔다 */
+  .st-tale.last {
+    --menu: 118px;
+    background: #2c2947;
+  }
+  .last .st-shots {
+    bottom: var(--menu);
+    box-shadow:
+      0 4px #2a1b33,
+      0 7px #6b5a86;
+  }
+  .last .st-shots:after {
+    background: linear-gradient(#2a1b33b3, transparent 52%);
+  }
+  .last .st-actors {
+    height: 62vh;
+    max-height: 640px;
+  }
+  .st-last {
+    justify-content: space-between;
+    align-items: stretch;
+    padding: 13vh 18px max(24px, env(safe-area-inset-bottom));
+    text-align: center;
+  }
+  .st-last small {
+    font-size: 17px;
+  }
+  .st-last .st-next {
+    width: 100%;
+    max-width: none;
+  }
+  .st-eight {
+    align-self: start;
+    gap: 9px;
+    margin: 112px 0 0;
+  }
+  .st-eight li {
+    padding: 7px 5px 9px;
+    font-size: 14px;
+  }
+  .st-help li {
+    grid-template-columns: 112px 1fr;
+    gap: 14px;
+  }
+  .st-help canvas {
+    width: 112px;
+    height: 70px;
+  }
+  .st-help b {
+    font-size: 17px;
+  }
+  .st-help p {
+    font-size: 14px;
+  }
+}
+/* 짧은 휴대폰과 가로로 눕힌 휴대폰 */
+@media (max-width: 600px) and (max-height: 740px), (min-width: 601px) and (max-height: 560px) {
+  /* 노선도를 펼 자리가 없으니 지금 서 있는 정류장만 남긴다 */
+  .st-stops {
+    left: auto;
+    right: 12px;
+    bottom: 14px;
+    box-shadow:
+      inset 0 0 0 2px #eafff2,
+      0 -3px #2a1b33,
+      0 3px #2a1b33,
+      -3px 0 #2a1b33,
+      3px 0 #2a1b33;
+  }
+  .st-stops li {
+    display: none;
+    min-height: 0;
+    padding: 5px 11px 6px;
+    font-size: 14px;
+    pointer-events: none;
+  }
+  .st-stops li.on {
+    display: block;
+  }
+  .st-stops li:before,
+  .st-stops li + li:after {
+    display: none;
+  }
+}
+/* 동네 카드를 다 펼 자리가 없는 화면. 월급이 어디로 가는지가 먼저 보이고, 동네 이야기와 버스 시간은 그 아래에 온다. */
+@media (max-width: 600px) and (max-height: 740px), (min-width: 601px) and (max-height: 560px),
+  (max-width: 480px) and (max-height: 830px) {
+  .st-town {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+  .st-shot {
+    display: none;
+  }
+  .st-about {
+    display: contents;
+  }
+  .st-about h2 {
+    margin: 6px 13px 0;
+    font-size: 18px;
+  }
+  .st-about p {
+    order: 2;
+    margin: 6px 13px 0;
+  }
+  .st-pay {
+    order: 1;
+    margin-top: 0;
+    padding-top: 3px;
+    border-top: 0;
+  }
+  .st-wage {
+    position: absolute;
+    right: 13px;
+    top: 7px;
+  }
+  .st-ride {
+    order: 3;
+    font-size: 13px;
+  }
+}
+/* 가로로 눕힌 휴대폰. 세로로 든 휴대폰은 폭 600px 까지, 큰 것과 태블릿은 높이가 있을 때만 위의 배치를 쓴다. */
+@media (min-width: 601px) and (max-height: 560px) {
+  .st-menu {
+    width: 330px;
+    gap: 11px;
+  }
+  .st-menu .st-go {
+    width: 100%;
+  }
+  /* 표지판과 단추 사이에 묻는 말을 놓을 자리가 없다. 대답만 남긴다. */
+  .st-talk .st-me {
+    display: none;
+  }
+  .st-talk .st-say {
+    max-width: 210px;
+    font-size: 14px;
+  }
+  .st-more {
+    gap: 9px;
+  }
+  .st-more button {
+    padding: 6px 9px 9px;
+    font-size: 13px;
+  }
+  /* 하던 집이 있으면 큰 단추가 둘이다. 로고를 줄여 단추 세 줄을 한 화면에 넣는다. */
+  .kept .st-front {
+    padding-top: 18px;
+    padding-bottom: 16px;
+    gap: 10px;
+  }
+  .kept .st-logo canvas {
+    width: 58vh;
+  }
+  .kept .st-go {
+    min-height: 58px;
+    padding: 5px 18px 9px;
+  }
+  .kept .st-face {
+    flex-basis: 42px;
+    width: 42px;
+    height: 42px;
+  }
+  .kept .st-two .st-go {
+    min-height: 46px;
+  }
+  .kept .st-two .st-go small {
+    display: none;
+  }
+  /* 게임 목록으로 가는 링크는 소리 단추 옆으로 보내고, 로고를 그만큼 올린다 */
+  main[data-view='start'] .hubLink {
+    order: 2;
+    margin-left: 12px;
+  }
+  header:has(.hubLink) ~ #shell .st-front {
+    padding-top: 22px;
+  }
+  .st-actors .st-me {
+    left: 9%;
+  }
+  .st-ask {
+    margin: 4px 16px 6px;
+    font-size: 19px;
+  }
+  .st-foot {
+    padding: 6px 18px 10px;
+    background: inherit;
+    box-shadow: 0 -3px #4b2c2a;
+  }
+  .st-next {
+    min-height: 48px;
+    padding: 4px 20px 8px;
+  }
+  .st-make[data-step='0'] .st-set {
+    grid-template: minmax(120px, 1fr) auto / minmax(0, 1fr) 330px minmax(0, 1fr);
+    --bust: 31.5vh;
+  }
+  .st-seat .st-say {
+    padding: 4px 11px 6px;
+    font-size: 15px;
+  }
+  .st-book {
+    width: 318px;
+    margin-bottom: 10px;
+  }
+  .st-cover {
+    height: 162px;
+    object-fit: cover;
+    object-position: 0 60%;
+  }
+  .st-subject {
+    font-size: 30px;
+  }
+  .st-label {
+    right: 24%;
+    padding: 3px 11px 6px;
+  }
+  .st-den {
+    bottom: 60px;
+  }
+  .st-edge {
+    bottom: 48px;
+  }
+  .st-pair {
+    padding: 14px 0 6px;
+  }
+  .st-homes {
+    gap: 26px;
+    padding: 0 22px;
+  }
+  .st-home {
+    padding: 8px 9px 9px;
+  }
+  .st-home[aria-pressed='true'] {
+    transform: none;
+  }
+  .st-photo canvas {
+    height: 62px;
+  }
+  .st-words {
+    padding: 5px 3px 0;
+    gap: 0;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .st-words > b {
+    font-size: 18px;
+  }
+  .st-tag {
+    display: none;
+  }
+  .st-purse {
+    grid-template-columns: 1fr;
+    gap: 0;
+    margin: 2px 0 4px;
+    padding: 2px 0 3px;
+  }
+  .st-purse > span {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .st-purse i {
+    font-size: 12px;
+  }
+  .st-purse b {
+    font-size: 16px;
+  }
+  .st-purse small {
+    font-size: 11px;
+  }
+  .st-purse canvas {
+    height: 28px;
+    margin: -18px 0 0 auto;
+    align-self: end;
+  }
+  .st-make[data-step='2'] .st-set {
+    grid-template-columns: 400px minmax(0, 390px);
+  }
+  /* 아래쪽 동네를 보러 지도를 밀어 올려도 월급 줄은 따라온다. 그러려면 카드가 한 화면보다 짧아야 한다. */
+  .st-town {
+    position: sticky;
+    top: 8px;
+  }
+  .st-about p,
+  .st-ride canvas {
+    display: none;
+  }
+  .st-pin,
+  .st-pin:hover:enabled {
+    font-size: 14px;
+  }
+  .st-token {
+    width: 30px;
+    height: 30px;
+    margin: -15px 0 0 -15px;
+  }
+  .st-tell {
+    min-height: 84px;
+    bottom: 12px;
+  }
+  .st-role,
+  .st-role.left,
+  .st-role.right {
+    --tall: 74vh;
+    bottom: 60px;
+  }
+  .st-role .st-say {
+    bottom: 62%;
+    left: 70%;
+    padding: 6px 10px 8px;
+    font-size: 15px;
+  }
+  .st-role.right .st-say {
+    right: 66%;
+  }
+  .st-tale > .st-stage {
+    --foot: 100px;
+  }
+  .st-eight {
+    align-self: start;
+    margin-top: 14px;
+  }
+  .st-form {
+    padding: 7px 24px 11px;
+  }
+  .st-form h2 {
+    margin: 0;
+    padding-bottom: 5px;
+    font-size: 18px;
+  }
+  .st-form p {
+    min-height: 37px;
+    padding-bottom: 4px;
+  }
+  .st-form .ink {
+    font-size: 34px;
+  }
+  .st-form .ink.long {
+    font-size: 25px;
+  }
+  .st-form .blank {
+    height: 26px;
+  }
+  .st-picks {
+    min-height: 46px;
+    margin-top: 13px;
+  }
+  .st-stage .st-role.peek {
+    left: calc(50% + 150px);
+    bottom: -62px;
+  }
+  /* 아이가 얼굴을 내밀 자리를 비켜 준다 */
+  .st-form {
+    transition: translate 0.24s;
+  }
+  .talked .st-form {
+    translate: -112px;
+  }
+  .st-picks button {
+    min-height: 46px;
+    padding: 4px 6px 7px;
+    font-size: 17px;
+  }
+  .st-shoe {
+    bottom: 100px;
+    width: 104px;
+    height: 60px;
+  }
+}
+/* 주소창이 떠 있는 휴대폰. 고를 것이 단추 밑에 숨지 않게 줄인다. */
+@media (max-width: 600px) and (max-height: 740px) {
+  .st-front {
+    padding-top: max(38px, calc(env(safe-area-inset-top) + 32px));
+  }
+  .st-logo canvas {
+    width: min(70vw, 300px);
+  }
+  .st-me .st-say {
+    left: 54%;
+    bottom: 100%;
+  }
+  /* 이어하기까지 있으면 자리가 더 좁다. 묻는 말이 사라지고 나서 대답이 나온다. */
+  .kept .st-logo canvas {
+    width: min(61vw, 280px);
+  }
+  .kept .st-menu {
+    gap: 10px;
+    padding: 14px 18px max(14px, env(safe-area-inset-bottom));
+  }
+  .kept .st-go {
+    min-height: 54px;
+    padding-top: 6px;
+    padding-bottom: 9px;
+  }
+  .kept .st-two .st-go small {
+    display: none;
+  }
+  .kept .st-more {
+    gap: 10px;
+  }
+  .kept .st-year.on .st-me .st-say {
+    animation:
+      st-pop 0.28s 0.5s cubic-bezier(0.3, 1.7, 0.5, 1) both,
+      st-gone 0.2s 1.6s forwards;
+  }
+  .st-top {
+    padding-top: max(7px, env(safe-area-inset-top));
+  }
+  .st-ask {
+    margin: 7px 10px 3px;
+    font-size: 19px;
+  }
+  .st-foot {
+    padding: 9px 18px max(14px, env(safe-area-inset-bottom));
+    background: inherit;
+    box-shadow: 0 -3px #4b2c2a;
+  }
+  .st-next {
+    min-height: 58px;
+  }
+  .st-make[data-step='0'] .st-set {
+    --bust: min(42vw, 23.5vh);
+  }
+  .st-cover {
+    height: 172px;
+    object-fit: cover;
+    object-position: 0 60%;
+  }
+  .st-subject {
+    font-size: 31px;
+  }
+  .st-label {
+    padding: 4px 11px 7px;
+  }
+  .st-pair {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 12px 0 10px;
+  }
+  .st-pair i {
+    flex-basis: auto;
+    margin: 0;
+  }
+  .st-pair button {
+    min-width: 53px;
+    padding: 0 4px;
+  }
+  .st-seat .st-bust {
+    margin-bottom: 28px;
+  }
+  .st-den {
+    bottom: 222px;
+  }
+  .st-edge {
+    bottom: 210px;
+  }
+  .st-homes {
+    gap: 17px;
+  }
+  .st-home {
+    padding: 6px 10px 6px 7px;
+  }
+  .st-photo {
+    min-height: 92px;
+  }
+  /* 자리가 좁으면 고른 집의 좋은 점과 힘든 점만 편다 */
+  .st-home[aria-pressed='false'] .st-pros {
+    display: none;
+  }
+  .st-tale > .st-stage:has(.st-form) {
+    padding-top: 26px;
+  }
+  .st-stage .st-role.peek {
+    --tall: 29vh;
+    bottom: -24px;
+  }
+  .st-form p {
+    min-height: 50px;
+  }
+}
+/* 큰 휴대폰에 주소창이 떠 있을 때. 세 걸음 모두 밀어 올리지 않아도 되게 조금씩 줄인다. */
+@media (max-width: 480px) and (min-height: 741px) and (max-height: 830px) {
+  .st-ask {
+    margin: 8px 10px 4px;
+  }
+  .st-foot {
+    padding: 8px 18px max(12px, env(safe-area-inset-bottom));
+  }
+  .st-next {
+    min-height: 56px;
+  }
+  .st-map {
+    width: min(calc(100% - 12px), max(314px, calc((100vh - 490px) * 1.069)));
+  }
+  .st-town {
+    padding-bottom: 8px;
+  }
+  .st-about p {
+    margin-top: 4px;
+  }
+  .st-cover {
+    height: 196px;
+    object-fit: cover;
+    object-position: 0 60%;
+  }
+  .st-den {
+    bottom: 277px;
+  }
+  .st-edge {
+    bottom: 265px;
+  }
+  .st-homes {
+    gap: 17px;
+  }
+  .st-home {
+    padding: 7px 10px 7px 8px;
+  }
+  .st-photo {
+    min-height: 96px;
+  }
+}
+/* 폭이 360px 안팎인 휴대폰 */
+@media (max-width: 380px) {
+  .kept .st-go b {
+    font-size: 19px;
+  }
+  .st-form p {
+    font-size: 13px;
+  }
+  .st-form p span {
+    white-space: nowrap;
+  }
+  .st-form .ink.long {
+    font-size: 20px;
+  }
+  .st-home {
+    grid-template-columns: 104px 1fr;
+  }
+  .st-role .st-say {
+    padding: 7px 7px 9px;
+    font-size: 15px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .st *,
+  .st *:before,
+  .st *:after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .st-year.on .st-say {
+    opacity: 1;
+  }
+}
+/* 짧은 휴대폰에서 움직임을 끄면 묻는 말이 사라지지 않으니, 대답만 남긴다 */
+@media (prefers-reduced-motion: reduce) and (max-width: 600px) and (max-height: 740px) {
+  .kept .st-me .st-say {
+    display: none;
+  }
+}
+/* 눕혔을 때 폭이 810px 이 안 되는 휴대폰 */
+/* 옆으로 눕힌 휴대폰은 사진이 낮다. 말풍선을 세 줄로 세우면 위로 삐져나가 묻는 말을 가려서, 사진 아래쪽에 납작하게 눕힌다. */
+@media (min-width: 601px) and (max-height: 560px) {
+  .st-quip {
+    left: -8px;
+    bottom: 3px;
+    width: max-content;
+    max-width: calc(100% + 14px);
+    padding: 3px 8px 4px;
+    font-size: 13px;
+    line-height: 1.3;
+    letter-spacing: -0.4px;
+  }
+  .st-quip br {
+    display: none;
+  }
+  .st-home[aria-pressed='true'] .st-photo:after {
+    top: -9px;
+    right: -9px;
+    bottom: auto;
+    padding: 4px 8px 5px;
+    font-size: 15px;
+    border-width: 3px;
+  }
+}
+@media (min-width: 601px) and (max-width: 810px) and (max-height: 560px) {
+  .st-menu {
+    width: 46vw;
+  }
+  .st-more {
+    gap: 6px;
+  }
+  .st-more button {
+    padding: 6px 6px 9px;
+    font-size: 12px;
+  }
+  .st-kid .st-say {
+    max-width: 230px;
+    font-size: 15px;
+  }
+  .st-make[data-step='0'] .st-set {
+    grid-template-columns: minmax(0, 1fr) 290px minmax(0, 1fr);
+  }
+  .st-book {
+    width: 280px;
+  }
+  .st-pair i {
+    display: none;
+  }
+  .st-homes {
+    gap: 20px;
+    padding: 0 16px;
+  }
+  /* 걸음 표시를 접고 묻는 말을 위 단추 사이로 올려, 고를 것이 한 화면에 들어오게 한다 */
+  .st-road {
+    display: none;
+  }
+  .st-ask {
+    margin: -37px 138px 14px;
+    font-size: 18px;
+    line-height: 1.3;
+  }
+  .st-purse i {
+    white-space: nowrap;
+  }
+  .st-purse canvas {
+    height: 22px;
+  }
+  .st-make[data-step='2'] .st-set {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    gap: 24px;
+    padding-left: 24px;
+  }
+  .st-pin,
+  .st-pin:hover:enabled {
+    font-size: 13px;
+  }
+  .st-net {
+    white-space: nowrap;
+  }
+  .st-net b {
+    font-size: 16px;
+  }
+  .st-net span {
+    font-size: 13px;
+  }
+  .st-key {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+  .st-tell p {
+    font-size: 18px;
+  }
+  .st-form {
+    width: min(500px, 70vw);
+  }
+  .talked .st-form {
+    translate: -76px;
+  }
+  .st-picks {
+    width: min(500px, 74vw);
+  }
+  .st-eight {
+    justify-self: start;
+    margin-left: 12px;
+  }
+  .st-eight li {
+    min-width: 0;
+    padding: 6px 7px 8px;
+    font-size: 14px;
+  }
+  .st-role.left .st-say {
+    left: 20%;
+    bottom: 82%;
+  }
+  .st-role.right .st-say {
+    right: 32%;
+    bottom: 82%;
+  }
+}
+/* 경력 걸음. 휴대폰에서는 증명서를 위에 작게 펴고 칸 셋을 그 아래에 둔다 */
+@media (max-width: 810px) {
+  .st-road:has(li:nth-child(4)) li {
+    width: 42px;
+    font-size: 12px;
+  }
+  .st-make[data-step='3'] .st-set {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    align-content: start;
+    width: min(520px, 100% - 34px);
+    padding-top: 4px;
+  }
+  .st-cert {
+    padding: 15px 20px 14px;
+    outline-width: 3px;
+    outline-offset: -8px;
+  }
+  .st-cert h2 {
+    margin: 2px 0 7px;
+    font-size: 19px;
+  }
+  .st-cert p {
+    grid-template-columns: 78px minmax(0, 1fr);
+    padding: 3px;
+  }
+  .st-cert p:nth-of-type(2) {
+    display: none;
+  }
+  .st-cert b {
+    font-size: 14px;
+  }
+  .st-cert .st-swear {
+    display: none;
+  }
+  .st-stamp {
+    right: 18px;
+    bottom: 24px;
+    width: 58px;
+    height: 58px;
+    font-size: 13px;
+  }
+  .st-trades {
+    gap: 14px;
+  }
+  .st-trade {
+    padding: 10px 13px 11px;
+  }
+  .st-trade > b {
+    font-size: 17px;
+  }
+  .st-why {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .st-trade em {
+    font-size: 13px;
+  }
+  .st-trade[aria-pressed='true']:after {
+    width: 50px;
+    height: 50px;
+    font-size: 16px;
+  }
+}
+@media (max-width: 600px) and (max-height: 740px) {
+  .st-cert p:nth-of-type(3),
+  .st-cert p:nth-of-type(5) {
+    display: none;
+  }
+}
+/* 낮은 노트북 */
+@media (min-width: 811px) and (max-height: 759px) {
+  .st-cert {
+    padding-block: 18px 22px;
+  }
+  .st-cert h2 {
+    margin-bottom: 8px;
+    font-size: 22px;
+  }
+  .st-cert p {
+    padding-block: 6px;
+  }
+  .st-trades {
+    gap: 14px;
+  }
+  .st-trade {
+    padding-block: 9px 10px;
+  }
+}
+@media (max-width: 380px) {
+  .st-road:has(li:nth-child(4)) li {
+    width: 36px;
+    font-size: 11px;
+    letter-spacing: -0.5px;
+  }
+  .st-top:has(li:nth-child(4)) {
+    gap: 4px;
+    padding-inline: 10px;
+  }
+  .st-top:has(li:nth-child(4)) .st-small {
+    padding-inline: 9px;
+    font-size: 13px;
+  }
+}
+/* 휴대폰의 빠른 시작. 이름 하나만 정하면 되니 걸음 표시를 떼고, 골라 둔 집을 한 줄로 붙인다. */
+.st-span {
+  margin: 0;
+  padding: 4px 11px 6px;
+  font:
+    700 14px/1.4 Gal,
+    monospace;
+  color: #fff4d7;
+  background: rgb(42 27 51 / 0.72);
+}
+.st-lot {
+  position: relative;
+  z-index: 2;
+  grid-area: 4 / 1 / 5 / 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: min(calc(100% - 38px), 500px);
+  min-height: 56px;
+  margin: 6px auto 12px;
+  padding: 4px 6px 4px 13px;
+  color: var(--ink);
+  background: #fff6df;
+  box-shadow:
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33;
+}
+.st-lot p {
+  margin: 0;
+  min-width: 0;
+}
+.st-lot b {
+  display: block;
+  font:
+    700 16px/1.4 Gal,
+    monospace;
+}
+.st-lot span {
+  display: block;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #5f4d5e;
+}
+.st-own {
+  flex: none;
+  min-height: 44px;
+  padding: 4px 11px 7px;
+  border: 0;
+  border-radius: 0;
+  font-size: 14px;
+  color: var(--ink);
+  background: #ffe0a3;
+  box-shadow:
+    inset 0 -3px #e9b566,
+    0 0 0 2px #2a1b33;
+}
+.st-fast[data-step='0'] .st-set {
+  grid-template-rows: minmax(150px, 1fr) auto auto auto;
+}
+.st-fast[data-step='0'] :is(.st-den, .st-edge) {
+  margin-bottom: 74px;
+}
+.st-card em {
+  display: block;
+  margin-top: 8px;
+  font:
+    700 16px/1.4 Gal,
+    monospace;
+  color: #ffd873;
+}
+@media (max-width: 600px) and (max-height: 740px) {
+  .st-fast[data-step='0'] .st-set {
+    --bust: min(33vw, 19.5vh);
+  }
+  .st-fast .st-cover {
+    height: 156px;
+  }
+  .st-fast .st-pair {
+    padding: 10px 0 8px;
+  }
+}
+@media (max-width: 600px) and (max-height: 620px) {
+  .st-fast[data-step='0'] .st-set {
+    --bust: 84px;
+    grid-template-rows: minmax(120px, 1fr) auto auto auto;
+  }
+  .st-fast .st-seat .st-say {
+    padding: 4px 9px 6px;
+    margin-bottom: calc(var(--bust) + 30px);
+    font-size: 15px;
+  }
+  .st-fast .st-cover {
+    height: 132px;
+  }
+  .st-fast .st-subject {
+    top: 5%;
+    font-size: 24px;
+  }
+  .st-fast .st-subject i {
+    font-size: 14px;
+  }
+  .st-fast .st-label > span:first-child {
+    display: none;
+  }
+  .st-fast .st-lot {
+    margin-bottom: 9px;
+  }
+}
+/* 고3 한 해. 집 세 채를 카드로 깔고, 다 굴린 집부터 뒤집는다. */
+.st-only .st-set {
+  display: flex;
+  flex-direction: column;
+  width: min(1080px, 100%);
+  margin: 0 auto;
+  padding: 6px 30px 0;
+}
+.st-only .st-foot {
+  background: none;
+  box-shadow: none;
+}
+.st-houses {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 26px;
+  align-content: center;
+}
+.st-house {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 330px;
+  padding: 10px 10px 14px;
+  border: 0;
+  border-radius: 0;
+  text-align: left;
+  color: var(--ink);
+  background: #fff6df;
+  box-shadow:
+    inset 0 -4px #ecc99a,
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33,
+    0 9px #2a1b3377;
+}
+.st-house:disabled {
+  opacity: 1;
+  background: #4a3a63;
+  box-shadow:
+    inset 0 0 0 3px #6b5a86,
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33;
+}
+.st-house.up {
+  animation: st-flip 0.26s both;
+}
+@keyframes st-flip {
+  from {
+    transform: scaleX(0.08);
+  }
+}
+.st-house:hover:enabled {
+  background: #ffe9b0;
+}
+.st-house:active:enabled {
+  transform: translateY(4px);
+}
+.st-wait {
+  margin: auto;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  color: #d9c9ea;
+}
+.st-wait b {
+  font:
+    700 24px/1.2 Gal,
+    monospace;
+  color: #8f7ca9;
+}
+.run .st-wait b {
+  color: #ffd98a;
+}
+.st-wait i {
+  width: 128px;
+  height: 8px;
+  background: linear-gradient(#ffce72, #ffce72) 0 0 / var(--part, 0%) 100% no-repeat #2a1b33;
+}
+.st-house .st-wait small {
+  font-size: 13px;
+  color: #cdbce2;
+}
+.st-scene {
+  flex: none;
+  display: block;
+  height: 176px;
+  overflow: hidden;
+  background: #8d7a95;
+  box-shadow: 0 0 0 2px #2a1b33;
+}
+.st-scene .photo,
+.st-shown .photo {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0;
+  background-size: cover;
+}
+.st-who {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  padding: 11px 4px 0;
+}
+.st-who b {
+  font:
+    700 19px/1.35 Gal,
+    monospace;
+  word-break: keep-all;
+}
+.st-who small {
+  margin-top: 3px;
+  font-size: 14px;
+  color: #5f4d5e;
+}
+.st-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+.st-facts i {
+  padding: 3px 8px 4px;
+  font-style: normal;
+  font-size: 13px;
+  color: #4a3a49;
+  background: #f0dcb8;
+  white-space: nowrap;
+}
+.st-facts u {
+  text-decoration: none;
+  font:
+    700 15px/1.3 Gal,
+    monospace;
+  color: #a63c28;
+}
+.st-under {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+}
+.st-under button {
+  min-height: 50px;
+  padding: 7px 20px 11px;
+  border: 0;
+  border-radius: 0;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--sun);
+  box-shadow:
+    inset 0 3px #fff0bd,
+    inset 0 -4px #ee9b4b,
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33;
+}
+.st-under .st-longer {
+  color: #fff4d7;
+  background: #3a3058;
+  box-shadow:
+    inset 0 2px #6b5a94,
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33;
+}
+/* 고른 집의 지난 일곱 해 */
+.st-past .st-set {
+  width: min(620px, 100%);
+  justify-content: center;
+}
+.st-shown {
+  position: relative;
+  height: 250px;
+  overflow: hidden;
+  background: #8d7a95;
+  box-shadow:
+    0 0 0 6px #fffdf3,
+    0 0 0 9px #2a1b33;
+}
+.st-shown p {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: 0;
+  padding: 5px 11px 7px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #fff4d7;
+  background: rgb(42 27 51 / 0.84);
+}
+.st-shown p b {
+  margin-right: 5px;
+  color: #ffd98a;
+}
+.st-lines {
+  margin: 20px 0 0;
+  padding: 12px 15px 13px;
+  list-style: none;
+  background: #fff6df;
+  box-shadow: 0 0 0 3px #2a1b33;
+}
+.st-lines li {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  gap: 8px;
+  font-size: 16px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+.st-lines li + li {
+  margin-top: 7px;
+}
+.st-lines b {
+  align-self: start;
+  margin-top: 2px;
+  padding: 1px 0 3px;
+  text-align: center;
+  font:
+    700 14px/1.4 Gal,
+    monospace;
+  color: #fff4d7;
+  background: #53446d;
+}
+.st .st-rename {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 11px;
+  margin: 13px 0 4px;
+  padding: 3px 14px 4px;
+  font-size: 15px;
+  color: var(--ink);
+  background: #fffdf3;
+  box-shadow: 0 0 0 3px #2a1b33;
+  cursor: text;
+}
+.st .st-rename input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 2px;
+  font:
+    700 23px/1.2 Gal,
+    monospace;
+  letter-spacing: 2px;
+  color: #27408f;
+  background: none;
+  border: 0;
+  border-bottom: 3px dashed #c9a58c;
+  border-radius: 0;
+  box-shadow: none;
+}
+.st-rename input:focus {
+  outline: none;
+  border-bottom-color: #c35a36;
+}
+.st-rename small {
+  font-size: 13px;
+  color: #6b5860;
+}
+@media (max-width: 810px) {
+  .st-only .st-set {
+    padding: 4px 16px 0;
+  }
+  .st-deal .st-set {
+    flex: 1 1 0;
+  }
+  .st-houses {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    gap: 13px;
+    min-height: 0;
+    max-height: 556px;
+    margin: auto 0;
+    height: 100%;
+  }
+  .st-house {
+    flex-direction: row;
+    min-height: 0;
+    padding: 7px;
+  }
+  .st-scene {
+    width: 116px;
+    height: 100%;
+  }
+  .st-who {
+    padding: 1px 2px 2px 12px;
+  }
+  .st-who b {
+    font-size: 17px;
+  }
+  .st-who small {
+    font-size: 13px;
+  }
+  .st-only .st-foot {
+    padding: 14px 16px max(16px, env(safe-area-inset-bottom));
+  }
+  .st-under {
+    gap: 12px;
+  }
+  .st-under button {
+    flex: 1;
+    padding: 7px 6px 11px;
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  .st-shown {
+    height: clamp(150px, 27vh, 250px);
+    margin: 0 6px;
+  }
+  .st-lines {
+    margin-top: 17px;
+    padding: 10px 11px 11px;
+  }
+  .st-lines li {
+    font-size: 15px;
+  }
+}
+/* 가장 낮은 휴대폰. 세 채와 지난 일이 밀지 않고 다 보이게 줄인다. */
+@media (max-width: 600px) and (max-height: 620px) {
+  .st-houses {
+    gap: 10px;
+  }
+  .st-scene {
+    width: 96px;
+  }
+  .st-who b {
+    font-size: 16px;
+    line-height: 1.25;
+  }
+  .st-who small {
+    margin-top: 1px;
+    line-height: 1.35;
+  }
+  .st-facts {
+    padding-top: 4px;
+  }
+  .st-facts i {
+    padding: 1px 6px 2px;
+  }
+  .st-only .st-foot {
+    padding: 11px 16px max(12px, env(safe-area-inset-bottom));
+  }
+  .st-shown {
+    height: 128px;
+  }
+  .st-lines {
+    margin-top: 13px;
+    padding: 7px 9px 8px;
+  }
+  .st-lines li {
+    grid-template-columns: 40px minmax(0, 1fr);
+    line-height: 1.42;
+  }
+  .st-lines li + li {
+    margin-top: 4px;
+  }
+  .st-only .st-rename {
+    margin-top: 9px;
+  }
+}
+/* 첫 화면의 두 갈래. 처음부터 8년, 아니면 고3 한 해 */
+.st-two {
+  display: contents;
+}
+.st-free {
+  display: none;
+}
+/* 이어서 할 집이 있으면 금빛은 이어하기 하나만 쓴다 */
+.kept .st-two .st-go:first-child {
+  background: #fff6df;
+  box-shadow:
+    inset 0 3px #fffef6,
+    inset 0 -4px #ecc99a,
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33,
+    0 8px #2a1b3377;
+}
+.kept .st-two .st-go:first-child:after {
+  animation: none;
+}
+@media (min-width: 811px) {
+  .kept .st-menu {
+    max-width: min(960px, 92vw);
+  }
+}
+@media (max-width: 810px) {
+  .st-free {
+    display: block;
+    flex: 1 1 100%;
+    margin: -1px 0 -4px;
+    text-align: center;
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: #d9c9ea;
+    word-break: keep-all;
+  }
+  .kept .st-two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 13px;
+    width: 100%;
+  }
+  .kept .st-two .st-go {
+    padding-left: 13px;
+    padding-right: 11px;
+    gap: 6px;
+  }
+  .kept .st-two .st-go b {
+    font-size: 17px;
+    white-space: nowrap;
+  }
+  .kept .st-two .st-go b span,
+  .kept .st-two .st-short small span {
+    display: none;
+  }
+}
+@media (max-width: 600px) and (max-height: 740px) {
+  .st-menu {
+    gap: 11px;
+    padding: 16px 18px max(13px, env(safe-area-inset-bottom));
+  }
+  .st-menu .st-go {
+    min-height: 60px;
+    padding-top: 6px;
+    padding-bottom: 10px;
+  }
+}
+@media (max-width: 600px) and (max-height: 620px) {
+  /* 조사서 제목이 ‘건너뛰기’ 밑에 깔리지 않게 종이를 줄여 아래로 내린다. */
+  .st-tale > .st-stage:has(.st-form) {
+    align-content: end;
+    padding-bottom: 4px;
+  }
+  .st-form {
+    padding: 12px 18px 14px;
+  }
+  .st-form p {
+    min-height: 43px;
+  }
+  .st-menu .st-go {
+    min-height: 52px;
+  }
+  .st-menu .st-go b {
+    font-size: 18px;
+  }
+  .st-menu .st-go small {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.3;
+  }
+}
+@media (min-width: 811px) and (max-height: 759px) {
+  .st-shown {
+    height: 186px;
+  }
+  .st-lines {
+    margin-top: 16px;
+    padding-block: 8px 9px;
+  }
+  .st-rename {
+    margin-top: 10px;
+  }
+}
+/* 눕힌 휴대폰. 세 채를 옆으로 나란히 놓고, 지난 일은 사진 옆에 적는다. */
+@media (min-width: 561px) and (max-height: 560px) {
+  .st-houses {
+    grid-template: none / repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    align-content: center;
+  }
+  .st-house {
+    flex-direction: column;
+    min-height: 206px;
+    padding: 7px;
+  }
+  .st-scene {
+    flex: none;
+    width: 100%;
+    height: 78px;
+  }
+  .st-who {
+    padding: 6px 3px 2px;
+  }
+  .st-who b {
+    font-size: 15px;
+    line-height: 1.25;
+  }
+  .st-who small {
+    margin-top: 1px;
+    font-size: 12.5px;
+    line-height: 1.35;
+  }
+  .st-facts {
+    padding-top: 5px;
+  }
+  .st-only .st-foot {
+    padding: 10px 16px max(12px, env(safe-area-inset-bottom));
+  }
+  .st-past .st-set {
+    display: grid;
+    grid-template: auto auto / minmax(0, 5fr) minmax(0, 6fr);
+    gap: 8px 22px;
+    align-content: center;
+    width: min(780px, 100%);
+  }
+  .st-past .st-shown {
+    height: 128px;
+    margin: 0 0 0 9px;
+  }
+  .st-past .st-lines {
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: center;
+    margin: 0 3px 0 0;
+    padding: 7px 9px 8px;
+  }
+  .st-past .st-lines li {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .st-past .st-rename {
+    margin: 4px 0 0 3px;
+  }
+}
+/* 폭이 좁은 창에서는 노선도가 ‘다른 데서 하던 저장 넣기’ 단추를 덮는다. 지금 서 있는 정류장만 남긴다. */
+@media (min-width: 811px) and (max-width: 1000px) {
+  .st-stops li {
+    display: none;
+    width: auto;
+    min-height: 0;
+    padding: 5px 11px 6px;
+    pointer-events: none;
+  }
+  .st-stops li.on {
+    display: block;
+  }
+  .st-stops li:before,
+  .st-stops li + li:after {
+    display: none;
+  }
+}
+/* 눕힌 휴대폰의 첫 화면. 두 갈래를 나란히 놓아야 맨 아랫줄 단추까지 다 보인다. */
+@media (min-width: 601px) and (max-height: 430px) {
+  .st-title .st-menu {
+    width: min(560px, 74vw);
+    max-width: none;
+  }
+  .st-title .st-two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 13px;
+    width: 100%;
+  }
+}
+@media (min-width: 601px) and (max-width: 810px) and (max-height: 430px) {
+  .st-title .st-two .st-go {
+    min-height: 58px;
+    padding: 6px 12px 9px 14px;
+  }
+  .st-title .st-two .st-go b {
+    font-size: 17px;
+    white-space: nowrap;
+  }
+  .st-title .st-two .st-go small {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  /* 세워 들었을 때 어두운 바탕에 적는 줄이라, 그림 위에서는 안 읽힌다. */
+  .st-free {
+    display: none;
+  }
+}
+/* 서 있는 정류장이 없을 때 노선도의 빈 테두리만 남지 않게 한다. */
+@media (min-width: 811px) and (max-width: 1000px) {
+  .st-world:not([data-now='year']) .st-stops {
+    display: none;
+  }
+}

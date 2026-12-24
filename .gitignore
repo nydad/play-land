@@ -1,0 +1,21 @@
+node_modules/
+dist/
+build/out/
+__pycache__/
+*.pyc
+.DS_Store
+# 앱을 만들 때 생기는 것
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/public/
+android/capacitor-cordova-android-plugins/
+android/local.properties
+ios/App/build/
+ios/App/Pods/
+ios/App/App/public/
+ios/DerivedData/
+# 서명 키는 절대 올리지 않는다
+*.jks
+*.keystore
+keystore.properties

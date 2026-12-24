@@ -14,6 +14,7 @@ const {
   compareLetters,
   jumpIntro,
   moveInto,
+  openBook,
 } = (() => {
   // 앨범에는 최근 열두 권만 남는다. 한 번 본 결말은 따로 적어 두어 액자가 도로 비지 않게 한다.
   const frameKey = 'kipsi-frames-2',
@@ -46,6 +47,7 @@ const {
     wall[r.tie] = { count: (wall[r.tie]?.count || 0) + 1, name: childOf(r) }
     put(archiveKey, [r, ...old].slice(0, 12))
     put(frameKey, wall)
+    if (typeof vowCard !== 'undefined') vowCard.keep(r)
   }
   // 어떤 집에서 어디서부터 산 이야기인지
   function lineage(r) {
@@ -53,6 +55,7 @@ const {
     const z = recordFamily(r)
     return (
       `${tell(z, '{나}과/와 {딸}')}, ${presets[z.family.diff]?.name || '우리 집'}` +
+      (elderKid(z) ? tell(z, '. {첫째} 동생') : nextKid(z) ? `. ${calledName(z.elder.name)}의 아이` : '') +
       (z.rewind ? `. ${z.rewind}부터 키웠어요` : '')
     )
   }
@@ -139,7 +142,8 @@ const {
       title = tell(recordFamily(r), '{아이}네 이야기'),
       deeds =
         '<div class="bookDeeds">' +
-        btn('그림 한 장으로 보내기', () => share.card(r, () => openBook(entries, i)), 'gold') +
+        relay.deed(r) +
+        btn('그림 한 장으로 보내기', () => share.card(r, () => openBook(entries, i)), heir.kindOf(r) ? '' : 'gold') +
         (entries.length > 1 ? btn('다른 이야기와 견줘 보기', () => pickPair(entries, i), 'mint') : '') +
         (r.origin ? btn('같은 아이 다시 키우기', () => returnTo(r.origin, true)) : '') +
         '</div>'
@@ -147,7 +151,7 @@ const {
     leaf(
       title,
       `<div class="bookCover">${endingBook.workShot(r)}<h3>${(endings[r.tie] || endings.repair)[0]}</h3>` +
-        `<p>${r.title}<small>${lineage(r)}</small></p></div>` +
+        `<p>${r.title}<small>${lineage(r)}</small></p>${typeof vowCard !== 'undefined' ? vowCard.stamps(r) : ''}</div>` +
         btn('처음부터 읽기', () => readBook(entries, i), 'primary wide') +
         deeds,
       { back: albumView, tab: 'ends' },
@@ -289,10 +293,31 @@ const {
         (rows.length > 1
           ? '<div class="chips">' + rows.map((v, i) => btn(tell(recordFamily({ origin: { name: v.child } }), '{아이}네') + ' ' + gradeOf(v.turn), () => openTrial(id, i, from), i === which ? 'on' : '')).join('') + '</div>'
           : '') +
+        (typeof recall !== 'undefined' && recall.page(id, r) ? btn(tell(z, '{아이}이/가 그날 쓴 일기'), () => openDiary(recall.page(id, r), () => openTrial(id, which, from)), 'mint wide') : '') +
         btn('그림 한 장으로 보내기', () => share.day(r, () => openTrial(id, which, from)), 'gold wide') +
         btn('겪은 큰일로', () => trialWall(from), 'text wide albumLow'),
       { tab: 'trials' },
     )
+  }
+  // ── 아이 일기 ── 글은 story/diary.js, 어느 쪽을 읽을 수 있는지는 engine/recall.js 가 정한다.
+  function openDiary(v, back) {
+    leaf('아이 일기', v.locked ? '<p>아직 못 읽어요. 졸업하는 날 아이가 일기장을 줘요.</p>' : `<div class="diaryLeaf"><small>${v.when}</small><p>${v.text}</p></div>`, {
+      tab: 'diary',
+      foot: btn('앞으로 돌아가기', back, 'text wide albumLow'),
+    })
+  }
+  function diaryShelf(n = 0) {
+    const all = gatherLived(),
+      pages = Object.keys(affairs).flatMap((id) =>
+        ['good', 'bad'].flatMap((how) => {
+          const r = homesOf(all, id).find((v) => v.how === how && recall.page(id, v) && !recall.page(id, v).locked)
+          return r ? [{ ...recall.page(id, r), name: r.name, turn: r.turn }] : []
+        }),
+      )
+    const rows = [...pages, ...recall.days()].sort((a, b) => a.turn - b.turn).map((v) => `<li>${btn(`<b>${v.name}</b><small>${v.when}</small>`, () => openDiary(v, () => diaryShelf(n)))}</li>`)
+    spread('아이 일기', 'diary', rows, 6, (t) => `<ul class="diaryRows">${t}</ul>`, n, {
+      lead: `<p class="small">${rows.length ? '졸업한 아이가 두고 간 일기예요. 같은 큰일이라도 잘 넘긴 날과 못 막은 날의 일기가 달라요.' : '아이가 졸업하면 두고 간 일기를 여기서 읽을 수 있어요.'}</p>`,
+    })
   }
   const countMonths = (weeks) => ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'][Math.min(10, Math.max(1, Math.round(weeks / 4.3)))] + ' 달'
 
@@ -358,13 +383,17 @@ const {
       sides = sum(Object.values(all.kids).map((rows) => new Set(Object.values(rows).map((v) => v.side)).size)),
       kinds = sum(natures.map((n) => natureWords[n.key].length)),
       trials = Object.keys(all.affairs).filter((id) => affairs[id]).length
+    const mine = typeof vowCard !== 'undefined' ? vowCard.rows(leaf) : { first: [], last: [] }
     return [
+      ...mine.first,
       ['ends', '결말', `${found} / ${ends}`, 'family', endWall],
       ...(handy() && books.length ? [['books', '졸업한 아이들', String(books.length), 'album', kidsShelf]] : []),
       ['trials', '겪은 큰일', `${trials} / ${Object.keys(affairs).length}`, 'alert', trialWall],
+      ...(typeof recall === 'undefined' ? [] : [['diary', '아이 일기', recall.count().join(' / '), 'bookmark', diaryShelf]]),
       ['kids', '아이 성향', `${sides} / ${kinds}`, 'heart', natureShelf],
       ['highs', '보낸 고등학교', `${Object.keys(all.highs).length} / ${Object.keys(highNames).length}`, 'cap', schoolShelf],
       ['notes', '받은 쪽지', `${notesOf().length}${typeof visit !== 'undefined' && visit.noteAll ? ' / ' + visit.noteAll : ''}`, 'letter', noteShelf],
+      ...mine.last,
     ]
   }
   const tabRow = (now) =>
@@ -495,7 +524,7 @@ const {
               'wide',
             )
           : '') +
-        '<p class="sub">이 기기에만 저장돼요. 브라우저 기록을 지우면 함께 사라져요. 꺼내 두면 다른 기기에서도 이어서 할 수 있어요.</p>' +
+        `<p class="sub">이 기기에만 저장돼요. ${nativeApp.on ? '앱을' : '브라우저 기록을'} 지우면 함께 사라져요. 꺼내 두면 다른 기기에서도 이어서 할 수 있어요.</p>` +
         btn('저장 꺼내기와 넣기', () => keepsafe.sheet(), 'wide ks-out'),
     )
   }
@@ -764,5 +793,6 @@ const {
     compareLetters,
     jumpIntro,
     moveInto,
+    openBook,
   }
 })()

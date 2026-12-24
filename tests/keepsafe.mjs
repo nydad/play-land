@@ -1,12 +1,8 @@
 // 저장 꺼내기와 넣기. 진짜 브라우저에서 꺼낸 것을 빈 브라우저에 넣어 본다.
-//   node tests/keepsafe.mjs [--only 저장|권하기|앱] [--folder 게임 폴더] [--shots 폴더]
-import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { createServer } from 'node:http'
-import { tmpdir } from 'node:os'
-import { extname, join, resolve } from 'node:path'
-import { gzipSync } from 'node:zlib'
-import { build, root } from '../build/web.mjs'
+//   node tests/keepsafe.mjs [--only 저장|권하기] [--folder 게임 폴더] [--shots 폴더]
+import { mkdirSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { home, root } from '../build/web.mjs'
 import { launch, serve, watch } from './browser.mjs'
 import { stop } from './kit.mjs'
 
@@ -303,6 +299,19 @@ async function asking() {
       render()
       return early
     })
+  // 홈 화면에 붙이기는 학년 끝에서 ‘오늘은 여기까지’를 누른 다음에만 권한다.
+  const rest = async (page) => {
+    await page.evaluate(() => {
+      s.asks = null
+      s.queue = [{ kind: 'yearend', week: s.week }]
+      view = 'game'
+      render()
+    })
+    await page.locator('#paper .yr-alt').click()
+    // 아이가 문 앞에서 말을 꺼낸 날이면 내일 듣기로 하고 나온다.
+    const half = page.locator('.vs-half .vs-go')
+    if (await half.isVisible()) await half.click()
+  }
   const asked = (page) => page.waitForFunction(() => $('pop').open && document.querySelector('.ks'), null, { timeout: 9000 }).then(() => true, () => false)
   for (const [agent, pattern] of [
     ['아이폰', /홈 화면에 붙여 둘까요[\s\S]*저장이 저절로 따라가지 않아요[\s\S]*공유[\s\S]*홈 화면에 추가/],
@@ -313,6 +322,12 @@ async function asking() {
     const { page, context } = await enter(agent)
     const early = await grow(page)
     check(`${agent}: 첫 학년이 끝나기 전에는 묻지 않는다`, !early.offered && !!early.lasting, JSON.stringify(early))
+    // 앱 안의 창은 저장이 갇히는 곳이라 흐르는 중에라도 먼저 알려 준다.
+    if (/^(아이폰|안드로이드)$/.test(agent)) {
+      await page.waitForTimeout(1800)
+      check(`${agent}: 흐르는 중에는 붙이라고 하지 않는다`, !(await page.evaluate(() => $('pop').open)))
+      await rest(page)
+    }
     const shown = await asked(page),
       said = await says(page)
     check(`${agent}: 첫 학년이 끝나면 맞는 방법을 알려 준다`, shown && pattern.test(said), said)
@@ -329,7 +344,7 @@ async function asking() {
     })
     check(`${agent}: 단추가 다 보이고 누를 만하다`, !low.length, low.join())
     await page.evaluate(() => setClose())
-    await page.evaluate(() => (save(), render()))
+    await page.evaluate(() => ((view = 'game'), save(), render()))
     await page.waitForTimeout(2800)
     check(`${agent}: 다시 묻지 않는다`, !(await page.evaluate(() => $('pop').open || keepsafe.offer())))
     await context.close()
@@ -343,6 +358,7 @@ async function asking() {
       window.held = e.defaultPrevented
     })
     await grow(page)
+    await rest(page)
     await asked(page)
     await page.waitForTimeout(750)
     await shoot(page, '권하기-안드로이드-설치')
@@ -375,6 +391,7 @@ async function asking() {
     // 눕힌 휴대폰. 열려 있던 창은 세우면 그대로 돌아온다.
     const { page, context } = await enter('안드로이드')
     await grow(page)
+    await rest(page)
     await asked(page)
     await page.waitForTimeout(750)
     const turn = async (w, h) => {
@@ -404,217 +421,11 @@ async function asking() {
   server.close()
 }
 
-// 허브와 게임이 함께 있는 사이트를 흉내 낸다. 받은 양을 눌러 담은 크기로 세고, 마음대로 끊는다.
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain' }
-async function site(files) {
-  const zipped = new Map(),
-    self = { down: false, files, log: [], bytes: 0, age: 600 }
-  const server = createServer((req, res) => {
-    const path = decodeURIComponent(new URL(req.url, 'http://x').pathname),
-      body = self.files(path.endsWith('/') ? path + 'index.html' : path)
-    if (self.down) return req.socket.destroy()
-    if (body == null) return res.writeHead(404).end()
-    const etag = `"${createHash('sha1').update(body).digest('hex')}"`
-    // 깃허브 페이지처럼 열 분 동안은 다시 묻지 않게 한다.
-    const head = { 'content-type': types[extname(path)] || types['.html'], 'cache-control': 'max-age=' + self.age, etag }
-    if (req.headers['if-none-match'] === etag) return res.writeHead(304, head).end()
-    const text = /\.(js|css|html|webmanifest)$|\/$/.test(path)
-    if (text && !zipped.has(body)) zipped.set(body, gzipSync(body))
-    const out = text ? zipped.get(body) : body
-    self.log.push(path)
-    self.bytes += out.length
-    res.writeHead(200, { ...head, ...(text && { 'content-encoding': 'gzip' }) }).end(out)
-  })
-  await new Promise((ok) => server.listen(0, '127.0.0.1', ok))
-  self.origin = `http://127.0.0.1:${server.address().port}`
-  self.close = () => (server.closeAllConnections(), server.close())
-  return self
-}
-async function living() {
-  const base = mkdtempSync(join(tmpdir(), 'k-ipsi-app-')),
-    out = join(base, 'k-ipsi')
-  build({ dir: folder, out, site: true })
-  const disk = (path) => {
-    try {
-      return readFileSync(join(base, path))
-    } catch {
-      return null
-    }
-  }
-  const at = '/play-land/',
-    game = at + 'k-ipsi/',
-    // 허브의 서비스 워커는 진짜 파일을 쓴다. 옛 게임 페이지는 그것을 등록하던 3.1.0 의 꼴이다.
-    hubWorker = readFileSync(join(root, '../hub/sw.js'), 'utf8').replace(/^const PRECACHE = .*$/m, `const PRECACHE = ["./","./k-ipsi/","./k-ipsi/game-000000000000.js","./other.webp"]`),
-    oldPage = '<!doctype html><meta charset="utf-8"><title>옛 판</title><script src="game-000000000000.js"></script>',
-    oldGame = "navigator.serviceWorker.register('../sw.js')",
-    hub = (path) => ({ [at + 'index.html']: '<!doctype html><title>허브</title>', [at + 'sw.js']: hubWorker, [at + 'other.webp']: Buffer.alloc(5e6, 7) })[path] ?? null,
-    now = (path) => hub(path) ?? (path.startsWith(at) ? disk(path.slice(at.length)) : null),
-    before = (path) => hub(path) ?? { [game + 'index.html']: oldPage, [game + 'game-000000000000.js']: oldGame }[path] ?? null
-  const web = await site(now)
-  const state = (page) =>
-    page.evaluate(async () => ({
-      controller: navigator.serviceWorker.controller?.scriptURL.replace(location.origin, ''),
-      scopes: (await navigator.serviceWorker.getRegistrations()).map((r) => new URL(r.scope).pathname),
-      caches: Object.fromEntries(await Promise.all((await caches.keys()).map(async (k) => [k, (await (await caches.open(k)).keys()).map((r) => new URL(r.url).pathname)]))),
-    }))
-  const until = async (work, ms = 40000) => {
-    for (const end = Date.now() + ms; Date.now() < end; ) {
-      const v = await work().catch(() => null)
-      if (v) return v
-      await new Promise((ok) => setTimeout(ok, 250))
-    }
-    return null
-  }
-  const worker = readFileSync(join(out, 'sw.js'), 'utf8'),
-    listOf = (name) => JSON.parse(new RegExp(`^const ${name} = (\\[.*\\])$`, 'm').exec(worker)[1]),
-    all = [...listOf('CORE'), ...listOf('REST')].map((p) => game + p.replace('./', '')),
-    full = async (page) => {
-      const v = await state(page)
-      return v.controller === game + 'sw.js' && all.every((p) => v.caches['kipsi-app-1']?.includes(p)) && v
-    }
-  const opens = (page) => page.waitForFunction(() => typeof view !== 'undefined' && view === 'start' && !!document.querySelector('.st-title'), null, { timeout: 20000 }).then(() => true, () => false)
-  const quiet = { reducedMotion: 'reduce', viewport: { width: 390, height: 664 } }
-
-  // 1. 이 게임만 처음 연 사람
-  let context = await browser.newContext(quiet),
-    page = await context.newPage()
-  await page.goto(web.origin + game)
-  await opens(page)
-  let v = await until(() => full(page))
-  check('이 게임만 열면 이 게임의 저장만 생긴다', !!v && v.scopes.join() === game && Object.keys(v.caches).join() === 'kipsi-app-1', JSON.stringify(v?.scopes ?? (await state(page))))
-  const twice = web.log.filter((p, i) => web.log.indexOf(p) !== i && !/index|\/$|manifest|sw\.js/.test(p))
-  check('같은 파일을 두 번 받지 않는다', !twice.length, twice.slice(0, 5).join())
-  check('허브와 다른 게임의 파일은 받지 않는다', !web.log.some((p) => !p.startsWith(game)), web.log.filter((p) => !p.startsWith(game)).join())
-  const size = (p) => {
-    const body = disk('k-ipsi/' + (p === './' ? 'index.html' : p.replace('./', '')))
-    return (/\.(js|css)$|^\.\/$/.test(p) ? gzipSync(body) : body).length
-  }
-  const core = listOf('CORE').reduce((sum, p) => sum + size(p), 0)
-  console.log(`  받은 양: 첫 화면에 필요한 것 ${(core / 1e6).toFixed(1)}MB, 다 받으면 ${(web.bytes / 1e6).toFixed(1)}MB, 파일 ${web.log.length}개`)
-  const manifest = await page.evaluate(async () => {
-    const link = document.querySelector('link[rel="manifest"]').href,
-      m = await (await fetch(link)).json(),
-      size = async (src) => {
-        const pic = new Image()
-        pic.src = new URL(src, link)
-        await pic.decode()
-        return pic.naturalWidth + 'x' + pic.naturalHeight
-      }
-    return {
-      name: m.name,
-      start: new URL(m.start_url, link).pathname + new URL(m.start_url, link).search,
-      scope: new URL(m.scope, link).pathname,
-      display: m.display + '/' + m.orientation,
-      icons: (await Promise.all(m.icons.map(async (i) => (await size(i.src)) === i.sizes && i.purpose))).join(),
-      apple: await size(document.querySelector('link[rel="apple-touch-icon"]').href),
-      title: document.querySelector('meta[name="apple-mobile-web-app-title"]').content,
-    }
-  })
-  check(
-    '홈 화면 앱은 학부모 1회차이고 이 게임에서 시작한다',
-    manifest.name === '학부모 1회차' && manifest.title === '학부모 1회차' && manifest.start === game + '?app' && manifest.scope === game && manifest.display === 'standalone/portrait' && manifest.icons === 'any,any,maskable,maskable' && manifest.apple === '180x180',
-    JSON.stringify(manifest),
-  )
-  // 서버를 끄고 창을 닫았다가 다시 연다.
-  web.down = true
-  await page.close()
-  page = await context.newPage()
-  await page.goto(web.origin + game + '?app')
-  check('서버가 없어도 다시 열린다', await opens(page))
-  await page.evaluate(() => {
-    s = fastForward(startFamily({ girl: 1, mom: 1, diff: 1, area: 0, name: '하린' }, 5), 40)
-    view = 'game'
-    render()
-  })
-  const pictures = await until(() => page.evaluate(() => Object.keys(gallery).length > 40 && Object.values(gallery).every((p) => !p.src || p.naturalWidth > 0) && document.fonts.check('16px Gal')))
-  check('그림과 글꼴도 다 나온다', !!pictures)
-  await page.reload()
-  await opens(page)
-  check('꺼진 채로 새로 고쳐도 하던 집이 있다', await page.getByRole('button', { name: /^이어하기/ }).isVisible())
-  web.down = false
-
-  // 2. 새 판이 올라오면 그 자리에서 새 판이 열리고, 옛 파일은 창을 다 닫은 뒤에 치운다.
-  const next = (path) => {
-    const body = now(path)
-    if (body && path === game + 'index.html') return Buffer.from(body.toString().replace(/game-[a-f0-9]{12}\.css/, 'game-111111111111.css').replace('name="game-version" content="', 'name="game-version" content="9'))
-    if (body && path === game + 'sw.js') return Buffer.from(body.toString().replace(/game-[a-f0-9]{12}\.css/, 'game-111111111111.css'))
-    if (path === game + 'game-111111111111.css') return Buffer.from(disk('k-ipsi/' + listOf('CORE').find((p) => p.endsWith('.css'))) + '\n/* 새 판 */')
-    return body
-  }
-  web.files = next
-  const oldCss = game + listOf('CORE').find((p) => p.endsWith('.css'))
-  await page.goto(web.origin + game)
-  await opens(page)
-  check('새 판이 올라오면 바로 새 판이 열린다', await page.evaluate(() => gameVersion.startsWith('9')))
-  const waits = await until(() => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration()).waiting))
-  check('열려 있는 동안에는 옛 판의 파일을 남겨 둔다', waits && (await state(page)).caches['kipsi-app-1'].includes(oldCss))
-  await page.close()
-  await new Promise((ok) => setTimeout(ok, 1500))
-  page = await context.newPage()
-  await page.goto(web.origin + game)
-  await opens(page)
-  v = await until(async () => {
-    const v = await state(page)
-    return !v.caches['kipsi-app-1'].includes(oldCss) && v
-  })
-  check('창을 닫았다 열면 옛 판의 파일은 치운다', !!v, JSON.stringify([oldCss, (await state(page)).caches['kipsi-app-1'].filter((p) => !p.endsWith('.webp')), await page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return [!!r.waiting, r.active?.state] })]))
-  web.down = true
-  await page.reload()
-  check('새 판도 서버 없이 열린다', (await opens(page)) && (await page.evaluate(() => gameVersion.startsWith('9'))))
-  web.down = false
-  await context.close()
-
-  // 3. 허브의 서비스 워커를 이미 가진 사람
-  //    열 분이 지나 브라우저가 옛 페이지를 다시 쓰지 않을 때다.
-  web.files = before
-  web.age = 0
-  web.log = []
-  context = await browser.newContext(quiet)
-  page = await context.newPage()
-  await page.goto(web.origin + game)
-  await until(async () => (await state(page)).caches['play-land-v1']?.length >= 4)
-  await page.reload()
-  check('옛 판은 허브의 서비스 워커 아래에 있다', (await state(page)).controller === at + 'sw.js')
-  web.files = now
-  await page.goto(web.origin + game)
-  check('허브의 저장본이 있어도 새 판이 열린다', await opens(page))
-  v = await until(() => full(page))
-  check('새 판은 제 서비스 워커로 옮겨 온다', !!v && v.scopes.length === 2, JSON.stringify(v?.scopes))
-  check('허브의 저장본은 건드리지 않는다', v?.caches['play-land-v1']?.includes(at + 'other.webp') && v.caches['play-land-v1'].includes(at))
-  web.down = true
-  await page.goto(web.origin + game)
-  check('서버가 없어도 새 판이 열린다', await opens(page))
-  await page.goto(web.origin + at)
-  check('허브도 서버 없이 그대로 열린다', (await page.title()) === '허브')
-  web.down = false
-  // 허브를 다시 열어도 게임의 저장은 남는다.
-  await page.goto(web.origin + at)
-  await page.waitForTimeout(800)
-  check('허브가 게임의 저장을 지우지 않는다', (await state(page)).caches['kipsi-app-1']?.length >= all.length)
-  await context.close()
-
-  // 4. 데이터 절약 모드. 게임이 부른 것만 담고 더 받지 않는다.
-  web.age = 600
-  web.log = []
-  context = await browser.newContext(quiet)
-  await context.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }))
-  page = await context.newPage()
-  await page.goto(web.origin + game)
-  await opens(page)
-  const asked = await until(() => page.evaluate(() => Object.values(gallery).every((p) => !p.src || p.complete) && navigator.serviceWorker.controller && Object.values(gallery).filter((p) => p.src).length))
-  await page.waitForTimeout(2500)
-  const got = new Set(web.log.filter((p) => p.endsWith('.webp'))).size
-  check('데이터 절약 모드에서는 게임이 부른 그림만 받는다', got < all.filter((p) => p.endsWith('.webp')).length && got <= asked + 1, `${got} / 부른 것 ${asked} / 전체 ${all.filter((p) => p.endsWith('.webp')).length}`)
-  await context.close()
-  web.close()
-  rmSync(base, { recursive: true, force: true })
-}
-
 try {
-  for (const [name, work] of [['저장', saving], ['권하기', asking], ['앱', living]]) if (!only || only === name) await work()
+  for (const [name, work] of [['저장', saving], ['권하기', asking]]) if (!only || only === name) await work()
 } finally {
   await browser.close()
 }
-if (failed.length) stop(`저장과 앱: ${failed.length}가지가 틀렸다`)
-console.log('저장과 앱: 모두 맞다')
+if (failed.length) stop(`저장 꺼내기와 넣기: ${failed.length}가지가 틀렸다`)
+console.log('저장 꺼내기와 넣기: 모두 맞다')
 process.exit(0)

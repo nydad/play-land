@@ -88,7 +88,11 @@ try {
       after.text.replace(/\s/g, '').includes(before.then.slice(0, 12).replace(/\s/g, '')),
   )
   check('다시 읽는다고 두 번 받지 않는다', before.cash === after.cash && before.trust === after.trust)
-  await page.locator('.fl-next').click()
+  // 글이 나오는 중에 누르면 글부터 다 나오고, 크게 달라진 날은 막대를 한 번 더 본다. 많아야 네 번이다.
+  for (let n = 0; n < 4 && (await page.evaluate(() => !!s.unread)); n++) {
+    await page.waitForTimeout(500)
+    await page.locator('.fl-next').click({ timeout: 2000 }).catch(() => {})
+  }
   check('다 읽으면 지운다', await until(page, () => !s.unread))
 
   // 3. 짝에게 맡긴 채 새로고침해도 짝이 본다. 내가 보겠다고 한 일은 나에게 온다.

@@ -1,0 +1,114 @@
+/* 두 번째로 겪는 집: 지난번에 고른 보기의 줄, 겪어 봐서 아는 보기의 줄, 첫째의 일기(engine/recall.js) */
+#under .fl-pick .rc-past {
+  display: block;
+  flex: 1 0 100%;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #5b4a72;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#under .fl-pick .rc-past b {
+  padding: 0 5px 1px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #2b2540;
+  background: #d6cdee;
+  border-radius: 3px;
+}
+#under .fl-pick .rc-past.new b {
+  background: #f3d27a;
+}
+/* ── 일기 한 쪽 ── 공책 줄 위에 쓴 글 */
+.diarySlip {
+  width: 330px;
+  padding: 10px 14px 12px;
+  text-align: left;
+}
+.diarySlip .diaryLead {
+  margin: 0 0 7px;
+  padding-bottom: 7px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  border-bottom: 1px dashed #c8b898;
+}
+.diarySlip small,
+.diaryLeaf small {
+  display: block;
+  font-size: 12px;
+  color: #7a6656;
+}
+.diarySlip .diaryText,
+.diaryLeaf p {
+  margin: 2px 0 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  word-break: keep-all;
+}
+.diaryLeaf {
+  padding: 14px 16px 16px;
+  color: var(--ink);
+  background: #fffdf3;
+  border-radius: 3px;
+}
+.diaryLeaf p {
+  margin-top: 8px;
+  font-size: 16px;
+  line-height: 1.75;
+}
+.diaryRows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.diaryRows button {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 12px 8px;
+  text-align: left;
+}
+.diaryRows b,
+.diaryRows small {
+  display: block;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.diaryRows small {
+  font-size: 12px;
+  opacity: 0.8;
+}
+/* 밝은 종이 위에서는 따옴표 안의 노란 글이 안 보인다. */
+.fl-recall .fl-q {
+  color: inherit;
+}
+/* 키가 넉넉한 화면에서는 어떻게 됐는지를 끝까지 보인다. */
+@media (min-height: 760px) {
+  #under .fl-pick .rc-past {
+    white-space: normal;
+    word-break: keep-all;
+  }
+}
+/* 휴대폰과 낮은 노트북에서는 그림보다 긴 쪽이 있다. 종이를 위에서부터 놓고 그림 아래까지 내려오게 둔다. */
+@media (max-width: 810px), (max-height: 760px) {
+  .frame:has(.diarySlip) {
+    z-index: 6;
+    overflow: visible;
+  }
+  #book .fl-slip:has(.diarySlip) {
+    top: 8px;
+    bottom: auto;
+  }
+  .diarySlip {
+    width: min(340px, calc(100vw - 30px));
+  }
+  .diarySlip .diaryText {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+}

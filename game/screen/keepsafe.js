@@ -10,8 +10,16 @@ const keepsafe = (() => {
     noteKey = 'kipsi-notes-1',
     livedKey1 = 'kipsi-lived-1',
     readKey1 = 'kipsi-read-1',
+    // 둘째 장면을 봤는지, 나중에 이어 가기로 한 집과 지어 둔 이름(relay.js)
+    heirKey1 = 'kipsi-heir-1',
+    // 지난번에 고른 것과 찾아 읽은 일기(recall.js)
+    picksKey1 = 'kipsi-picks-1',
+    diaryKey1 = 'kipsi-diary-1',
+    // 지킨 다짐과 해 본 이번 주의 집(vowcard.js)
+    vowKey1 = 'kipsi-vows-1',
+    weekKey1 = 'kipsi-week-1',
     // 넘기기와 맡기기. 받는 기기에 이미 고른 것이 있으면 건드리지 않는다.
-    habits = ['kipsi-tap', 'kipsi-speed', 'kipsi-hand', 'kipsi-pass', 'kipsi-pass-told', 'kipsi-clue-told', 'kipsi-affair-open', 'kipsi-marks'],
+    habits = ['kipsi-tap', 'kipsi-speed', 'kipsi-hand', 'kipsi-pass', 'kipsi-pass-told', 'kipsi-clue-told', 'kipsi-affair-open', 'kipsi-marks', 'kipsi-big', 'kipsi-week-told', 'kipsi-thump'],
     shelves = { frames: 'kipsi-frames-2', rounds: 'kipsi-rounds-2', awards: 'kipsi-awards-2', met: 'kipsi-met-2' }
 
   // ── 어떤 기기인가 ─────────────────────────────────────
@@ -196,7 +204,7 @@ const keepsafe = (() => {
   const pinsOf = () => [0, 1, 2].map((i) => read(bookmarkKey, [])?.[i] || null)
   function gather() {
     const all = { [slot]: living() }
-    for (const k of [previousKey, bookmarkKey, archiveKey, noteKey, livedKey1, readKey1, ...Object.values(shelves), ...habits]) all[k] = read(k)
+    for (const k of [previousKey, bookmarkKey, archiveKey, noteKey, livedKey1, readKey1, heirKey1, picksKey1, diaryKey1, vowKey1, weekKey1, ...Object.values(shelves), ...habits]) all[k] = read(k)
     for (const k of Object.keys(all)) if (all[k] == null) delete all[k]
     return all
   }
@@ -305,6 +313,11 @@ const keepsafe = (() => {
     if (!z.board.every(slotOk)) z.board = []
     if (!z.board.length) z.board = planBoard(z, 'balance')
     if (!Object.hasOwn(meRoles, z.role)) z.role = 'near'
+    if (z.elder) z.elder = heir.check(z.elder)
+    // 부탁은 아는 것만 남긴다. 하나라도 모르는 것이 섞이면 올해 부탁을 비운다. 다음 3월에 새로 온다.
+    const knownAsk = (a) => isRow(a) && a.key in asks.kinds
+    if (z.asks && !(Array.isArray(z.asks.list) && z.asks.list.length && z.asks.list.every(knownAsk))) z.asks = null
+    z.askLog = (Array.isArray(z.askLog) ? z.askLog : []).filter((r) => isRow(r) && Array.isArray(r.list) && r.list.every(knownAsk))
     for (const k of ['queue', 'due']) z[k] = z[k].filter((q) => isRow(q) && (k === 'due' || typeof q.kind === 'string'))
     for (const k of ['log', 'album', 'history', 'record', 'keepsakes', 'heights', 'residences']) z[k] = z[k].filter(isRow)
     try {
@@ -322,6 +335,7 @@ const keepsafe = (() => {
     if (isRow(r.origin)) {
       if (!isRow(r.origin.family)) return null
       r.origin.name = nameText(r.origin.name) || '아이'
+      if (r.origin.elder) r.origin.elder = heir.check(r.origin.elder)
     } else delete r.origin
     if (r.years != null && !(Array.isArray(r.years) && r.years.every(isRow))) return null
     return r
@@ -374,6 +388,28 @@ const keepsafe = (() => {
       highs: cells('highs', word, (r) => typeof r.school === 'string'),
     }
   }
+  const vowsIn = (raw) => {
+    const v = clean(raw)
+    return Object.fromEntries(
+      Object.entries(isRow(v) ? v : {}).flatMap(([k, r]) =>
+        k in vows.book && isRow(r) && Array.isArray(r.runs) ? [[k, { name: nameText(r.name) || '아이', runs: r.runs.filter((id) => /^[\w-]{1,80}$/.test(id)).slice(-20) }]] : [],
+      ),
+    )
+  }
+  const weeksIn = (raw) => {
+    const v = clean(raw)
+    return Object.fromEntries(
+      Object.entries(isRow(v) ? v : {}).flatMap(([n, r]) =>
+        /^\d{1,4}$/.test(n) && isRow(r) && Object.hasOwn(endings, r.tie) ? [[n, { tie: r.tie, title: String(r.title || ''), version: String(r.version || '').slice(0, 20) }]] : [],
+      ),
+    )
+  }
+  function heirIn(raw) {
+    const v = clean(raw)
+    if (!isRow(v)) return null
+    const name = nameText(v.name)
+    return { ...(v.second === true && { second: true }), ...(v.next === true && { next: true }), ...(name && /^[\w-]{1,80}$/.test(v.runId) && { runId: v.runId, name, girl: +!!v.girl }) }
+  }
   function sift(all) {
     const broken = [],
       take = (k, make) => {
@@ -406,6 +442,11 @@ const keepsafe = (() => {
       met: (Array.isArray(all[shelves.met]) ? all[shelves.met] : []).filter((id) => typeof id === 'string' && id.length < 60 && !badName.test(id)).slice(0, 4000),
       notes: notesIn(all[noteKey]),
       lived: livedIn(all[livedKey1]),
+      heir: heirIn(all[heirKey1]),
+      vows: vowsIn(all[vowKey1]),
+      weeks: weeksIn(all[weekKey1]),
+      picks: typeof recall === 'undefined' ? null : recall.checked(all[picksKey1]),
+      diary: typeof recall === 'undefined' ? null : recall.checkedPages(all[diaryKey1]),
       read: Object.fromEntries(Object.entries(row(all[readKey1])).filter(([id, n]) => id.length < 60 && !badName.test(id) && whole(n, 0, 9999)).slice(0, 4000)),
       habits: Object.fromEntries(habits.flatMap((k) => (['number', 'boolean'].includes(typeof all[k]) ? [[k, all[k]]] : []))),
     }
@@ -474,9 +515,16 @@ const keepsafe = (() => {
     if (!same(shelf, read(shelves.awards, {}))) out.set(shelves.awards, shelf)
     if (got.rounds > read(shelves.rounds, 0)) out.set(shelves.rounds, got.rounds)
     if (got.met.some((id) => !met.includes(id))) out.set(shelves.met, [...new Set([...met, ...got.met])])
-    for (const [k, v] of [[noteKey, got.notes], [livedKey1, got.lived], [readKey1, got.read]]) {
+    for (const [k, v] of [[noteKey, got.notes], [livedKey1, got.lived], [readKey1, got.read], [heirKey1, got.heir], [vowKey1, got.vows], [weekKey1, got.weeks]]) {
       const all = v && Object.keys(v).length ? joined(read(k), v) : null
       if (all && !same(all, read(k))) out.set(k, all)
+    }
+    // 지난번에 고른 것은 회차를 보고 합친다. 더하기만 하면 자리가 넘친다.
+    if (typeof recall !== 'undefined') {
+      const both = recall.merged(read(picksKey1), got.picks),
+        pages = [...new Set([...(read(diaryKey1) || []), ...got.diary])]
+      if (Object.keys(both).length && !same(both, read(picksKey1))) out.set(picksKey1, both)
+      if (pages.length && !same(pages, read(diaryKey1))) out.set(diaryKey1, pages)
     }
     for (const [k, v] of Object.entries(got.habits)) if (read(k) == null) out.set(k, v)
     return { out, told, left, ahead: got.now && sameRun(mine, got.now) && later(mine, got.now) ? mine : null }
@@ -547,7 +595,7 @@ const keepsafe = (() => {
         (info
           ? ''
           : problem
-            ? '<p class="ks-warn">이 브라우저는 저장을 막고 있어요. 창을 닫기 전에 꺼내 두면 나중에 다시 넣어서 이어서 할 수 있어요.</p>'
+            ? `<p class="ks-warn">${nativeApp.on ? '휴대폰에 저장할 자리가 모자라요. 앱을 끄기' : '이 브라우저는 저장을 막고 있어요. 창을 닫기'} 전에 꺼내 두면 나중에 다시 넣어서 이어서 할 수 있어요.</p>`
             : `<p>저장은 지금 이 ${asApp() ? '앱' : '브라우저'}에만 있어요. 꺼내 두면 다른 휴대폰이나 PC에서도 이어서 할 수 있어요.${
               apple && !asApp() && !inside ? ' 사파리에서는 이 게임을 일주일 넘게 안 열면 저장이 지워질 수 있어요.' : ''
             }</p>`) +
@@ -603,7 +651,7 @@ const keepsafe = (() => {
     if (await copy(text)) return sheet('', `저장을 글자로 복사했어요. 메모나 메일에 붙여 넣어 두세요. ${guide}`)
     open(
       '글자로 복사하기',
-      '<p>이 브라우저에서는 저절로 복사되지 않아요. 아래 글자를 모두 골라 직접 복사해 주세요.</p>' +
+      '<p>여기서는 저절로 복사되지 않아요. 아래 글자를 모두 골라 직접 복사해 주세요.</p>' +
         '<textarea class="ks-text" readonly aria-label="저장 글자"></textarea>' +
         btn('모두 고르기', () => $('inside').querySelector('.ks-text').select(), 'gold wide') +
         btn('뒤로', () => sheet(), 'text wide'),
@@ -672,7 +720,7 @@ const keepsafe = (() => {
     )
   }
   function settle(got, out) {
-    if (!pour(out)) return putIn('브라우저에 저장할 자리가 모자라서 넣지 못했어요. 이 기기에 있던 저장은 그대로예요.')
+    if (!pour(out)) return putIn('저장할 자리가 모자라서 넣지 못했어요. 이 기기에 있던 저장은 그대로예요.')
     // 다른 창에서 하고 있었으면 그 창은 멈춘다. 그대로 두면 방금 넣은 저장을 덮어쓴다.
     put(seatKey, windowId)
     seated = false
@@ -738,8 +786,9 @@ const keepsafe = (() => {
     if (a.seed !== z.seed || z.turn < a.from) jot({ seed: z.seed, from: z.turn })
     const lived = z.turn - a.from
     if (lived >= 3) lasting()
-    // 첫 학년이 끝났다. 고등학생부터 시작했으면 그 학년이 끝난 때다.
-    if (!a.offered && !waiting && lived >= 6 && year(z) > Math.floor(a.from / 12) && canStick())
+    // 앱 안의 창에서 하는 집에는 첫 학년이 끝나면 밖으로 옮기라고 권한다. 고등학생부터 시작했으면 그 학년이 끝난 때다.
+    // 홈 화면에 붙이기는 흐르는 중에 권하지 않는다. ‘오늘은 여기까지’를 누른 다음에만 연다(yearturn.js).
+    if (inside && !a.offered && !waiting && lived >= 6 && year(z) > Math.floor(a.from / 12) && canStick())
       waiting = setInterval(() => {
         if (view === 'start' || memo().offered) {
           clearInterval(waiting)

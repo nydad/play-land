@@ -2,7 +2,8 @@
 // 고3 뒤쪽 화면. 합격과 자격은 school.js 가 정하고, 여기서는 무엇을 언제 어떻게 보여 줄지만 정한다.
 const admitKit = (() => {
   const T = (text, extra) => tell(s, text, extra)
-  const hear = (name) => typeof Sound !== 'undefined' && Sound.sfx(name)
+  const hear = (name) => typeof Sound !== 'undefined' && Sound.sfx(name),
+    shudder = (kind) => typeof thump === 'function' && thump(kind)
   // 원서를 쓰는 때는 늘 고등학교라 가을과 겨울도 고등학교 곡으로 튼다
   const music = (name) => typeof Sound !== 'undefined' && Sound.bgm({ autumn: 'autumn2', winter: 'winter2' }[name] || name)
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -608,7 +609,28 @@ const admitKit = (() => {
     '</div></div>'
 
   // 조회 창. 누르기 전에는 학교 이름과 번호뿐이고, 뜸을 들인 뒤에 결과가 나온다.
-  const askWindow = (item, c, code, reveal, quick = false) => {
+  // 가장 가고 싶은 대학 앞에서 한 판에 한 번. 수능 날 영어 듣기 때처럼 음악이 꺼지고 어두워지고 초침 소리만 3초 난다.
+  const breath = (item, c, reveal) => {
+    s.flags.hushed = s.turn
+    save()
+    typeof Sound !== 'undefined' && Sound.still?.(500)
+    const dark = document.createElement('div')
+    dark.className = 'ad-hush'
+    dark.innerHTML = '<b>' + c.school + '</b><i aria-hidden="true"></i>'
+    $('ad-page').append(dark)
+    let n = 0
+    const tick = () => {
+      if (!dark.isConnected || s.queue[0] !== item) return
+      if ($('pop').open) return void setTimeout(tick, 400)
+      if (n === 3) return reveal()
+      dark.lastChild.style.transform = 'rotate(' + ++n * 6 + 'deg)'
+      hear('tick')
+      if (n === 1) shudder('beat')
+      setTimeout(tick, 1000)
+    }
+    setTimeout(tick, 400)
+  }
+  const askWindow = (item, c, code, reveal, quick = false, dear = false) => {
     const line = (name, value) => '<div><span>' + name + '</span><b>' + value + '</b></div>'
     const press = () => {
       const start = 380 + Math.floor(roll(s, '접속' + c.id) * 1400)
@@ -620,7 +642,7 @@ const admitKit = (() => {
         c.title +
         '</h2><div class="ad-load"><p id="ad-wait" aria-live="off"></p><div class="ad-gauge"></div></div>' +
         btn('바로 보기', reveal, 'text')
-      suspense(item, [...lines, '확인하고 있어요', '곧 나와요'], quick ? 190 : 290, reveal)
+      suspense(item, dear ? [...lines, '확인하고 있어요'] : [...lines, '확인하고 있어요', '곧 나와요'], quick ? 190 : 290, dear ? () => breath(item, c, reveal) : reveal)
     }
     return screenBox(
       c.school + ' 합격자 조회',
@@ -1109,6 +1131,7 @@ const admitKit = (() => {
     already,
     lookAt,
     suspense,
+    thump: shudder,
     screenBox,
     askWindow,
     answerWindow,
@@ -1155,7 +1178,7 @@ const admitKit = (() => {
     countUp,
   }
 })()
-// 고등학교 지망. 서울은 두 번에 나눠 두 곳씩, 다른 곳은 한 번에 두 곳을 적는다.
+// 고등학교 지망. 첫 줄에 적을 학교 하나만 고른다. 나머지 칸은 가까운 학교부터 채워서 보여 주고(school.js 의 schoolPlans) 한 번에 낸다.
 function schoolView(item = s.queue[0]) {
   const K = admitKit,
     T = K.T,
@@ -1166,304 +1189,131 @@ function schoolView(item = s.queue[0]) {
   if (highTaken(s)) return done()
   // 외고나 자사고에 원서를 낸 집은 앞쪽 칸을 못 쓴다. 서울은 서울 전체 두 칸, 다른 도시는 1지망, 남해는 읍내 학교가 막힌다.
   const shut = !shutFirst(s) ? '' : cityZone(s.area) ? 'seoul' : s.area === 5 ? 'far' : 'first',
-    sent = shut ? highName(s, lateOnes.find((k) => s.high.sent[k])) : ''
+    sent = shut ? highName(s, lateOnes.find((k) => s.high.sent[k])) : '',
+    plans = schoolPlans(s)
   // 고르다 말고 이사하면 학교가 통째로 바뀐다. 앞 동네에서 고른 것은 버리고 처음부터 다시 고른다.
-  if (item.area !== s.area || !item.picks || (item.shut || '') !== shut)
-    Object.assign(item, { area: s.area, shut, picks: lists.map(() => []), round: 0, more: false, still: false })
+  if (item.area !== s.area || (item.shut || '') !== shut || !Number.isInteger(item.pick ?? 0))
+    Object.assign(item, { area: s.area, shut, pick: null, still: false })
   // 남해에서 낼 수 있는 곳은 먼 학교 하나뿐이라 고를 것이 없다.
-  if (shut === 'far') item.picks = [local.slice(0, 2)]
-  const names = lists[item.round],
-    mine = item.picks[item.round],
-    lastRound = item.round === lists.length - 1
-  const way = (n) => (n === local[0] ? 12 : n === local[1] ? 28 : 48)
-  const buddy = pickOne(s, '친구 지망', local),
-    wish = s.temper.social ? buddy : local[0],
-    rumor = pickOne(s, '이웃 지망', names)
-  const wide = city && !lastRound
+  if (shut === 'far') item.pick = 1
+  const mine = plans[item.pick] || null,
+    line = shut === 'first' || shut === 'far' ? '2지망' : '1지망',
+    buddy = plans.find((p) => p.buddy)?.name || local[0]
   show(
-    wide
-      ? { place: 'counsel', who: 'teacherMe', tone: 'listen' }
-      : { place: 'kitchenNight', who: 'family', face: 'home', tone: 'smile' },
-    T(wide ? '담임 선생님' : '{이름}'),
+    { place: 'kitchenNight', who: 'family', face: 'home', tone: 'smile' },
+    T('{이름}'),
     T(
-      wide
-        ? '“먼저 서울 전체에서 두 곳을 적으세요. 멀어도 돼요. 적은 대로 된다는 보장은 없고요.” 어디가 좋을지 몰라서 둘이 지도부터 펴 놓고 봤다.'
-        : shut || on(s, 'jasa')
-          ? '“{원서} 떨어지면 갈 데도 적어 내래.” {아이}은/는 {원서}만 생각하고 있어서 여기는 뭘 적을지 모르겠단다. 떨어질 때 얘기를 벌써 하는 것도 싫은 눈치다.'
-          : s.temper.social
-            ? '“{친구}은/는 {고교} 쓴대. 나도 거기 쓰면 안 돼?” 친구만 보고 고르는 건 좀 걱정이지만 일단 알겠다고 했다.'
-            : '{아이}은/는 버스 안 타는 데가 좋다고 한다. 나는 3년 뒤를 생각하고 고르는데 애는 아침에 더 자는 게 먼저다.',
+      shut || on(s, 'jasa')
+        ? '“{원서} 떨어지면 갈 데도 적어 내래.” {아이}은/는 {원서}만 생각하고 있어서 여기는 뭘 적을지 모르겠단다. 떨어질 때 얘기를 벌써 하는 것도 싫은 눈치다.'
+        : s.temper.social
+          ? '“{친구}은/는 {고교} 쓴대. 나도 거기 쓰면 안 돼?” 친구만 보고 고르는 건 좀 걱정이지만 일단 알겠다고 했다.'
+          : '{아이}은/는 버스 안 타는 데가 좋다고 한다. 나는 3년 뒤를 생각하고 고르는데 애는 아침에 더 자는 게 먼저다.',
       { 고교: buddy, 원서: sent || highs.jasa.name },
     ),
-    K.phone() ? '' : '<div class="ad-table ad-seats"><p>' +
-      (wide
-        ? '서울 전체에서 적을 두 곳'
-        : shut === 'seoul'
-          ? '서울 전체 두 칸은 못 쓰고 집 근처 두 칸만'
-          : shut
-            ? '1지망은 못 쓰고 2지망 한 칸만'
-            : '집 근처에서 적을 두 곳') +
-      '</p><div class="ad-envs ' +
-      (shut === 'seoul' ? 'ad-four' : 'two') +
-      '">' +
-      (shut === 'seoul' ? locked('서울 1지망') + locked('서울 2지망') : '') +
-      slot(0) +
-      slot(1) +
-      '</div></div>',
+    '',
     K.stay(item),
   )
-  // 못 쓰는 칸
-  function locked(name) {
-    return '<span class="ad-env shut"><em>못 써요</em><i>' + name + '</i></span>'
-  }
-  function slot(i) {
-    if (!i && (shut === 'first' || shut === 'far')) return locked('1지망')
-    if (shut === 'far') return '<span class="ad-env full"><b>' + mine[1] + '</b><i>2지망</i></span>'
-    return mine[i]
-      ? btn(
-          '<b>' + mine[i] + '</b><i>' + (i + 1) + '지망</i>',
-          () => {
-            shut === 'first' ? (mine.length = 0) : mine.splice(i, 1)
-            item.still = true
-            render()
-          },
-          'ad-env full' + (i === mine.length - 1 ? ' fresh' : ''),
-        )
-      : '<span class="ad-env empty"><i>' + (i + 1) + '지망</i></span>'
-  }
-  // 학교마다 하나씩 도는 소문. 붙고 떨어지는 데에는 아무 상관이 없다.
-  const gossip = [
-    '급식이 맛있어서 선생님들이 다른 학교로 안 간대요.',
-    '언덕 꼭대기에 있어요. 아침마다 걸어 올라가느라 힘들대요.',
-    '매점이 있어요. 요즘은 귀해요.',
-    '체육 대회를 이틀 한대요.',
-    '화장실을 새로 고쳤어요. {아이}이/가 그것부터 물어봤어요.',
-    '교문 앞에 떡볶이집이 셋이에요.',
-    '축제 때 교장 선생님이 무대에 올라가서 노래를 하신대요.',
-    '운동장에 고양이가 살아요. 애들이 돌아가면서 밥을 준대요.',
-    '비가 많이 오면 정문 앞이 물에 잠겨요. 장화 신은 애들이 많아요.',
-    '교복 색이 특이해요. 멀리서도 다 보여요.',
-  ]
-  const card = (n) => {
-    const at = shut === 'first' ? (mine[1] === n ? 1 : -1) : mine.indexOf(n),
-      min = way(n)
-    const lab = towns.some((t) => t[5][1] === n)
-    const talk =
-      n === buddy
-        ? '{친구}이/가 여기 쓴다고 했어요.'
-        : n === rumor
-          ? '{이웃} 엄마가 “거기 분위기 괜찮대” 했어요.'
-          : ''
-    return btn(
-      '<span class="ad-top"><b>' +
-        n +
-        '</b>' +
-        (at >= 0 ? '<em class="even">' + (at + 1) + '지망</em>' : '') +
-        '</span><span class="ad-meta">' +
-        (min === 12 ? '걸어서 12분. ' : min === 28 ? '버스로 28분. ' : '지하철로 48분. ') +
-        (lab ? '과학 실험 동아리가 유명해요.' : '책 읽는 동아리가 유명해요.') +
-        '</span> <span class="ad-why">' +
-        T(talk || gossip[(names.indexOf(n) + Math.floor(roll(s, '학교 소문', 0) * 10)) % 10]) +
-        '</span>',
-      () => pickSchool(n),
-      'ad-card ' + (min === 12 ? 'safe' : min === 28 ? 'even' : 'bold') + (at >= 0 ? ' on' : ''),
-      shut !== 'first' && mine.length === 2 && at < 0,
-    )
-  }
-  function pickSchool(n) {
-    const at = shut === 'first' ? (mine[1] === n ? 1 : -1) : mine.indexOf(n)
-    // 1지망이 막힌 집은 2지망 하나만 고른다. 앞 칸에는 안 고른 학교를 적어 둔다(school.js 의 assignSchool).
-    if (shut === 'first') mine.splice(0, 2, ...(at >= 0 ? [] : [local.find((v) => v !== n), n]))
-    else if (at >= 0) mine.splice(at, 1)
-    else mine.push(n)
-    item.still = true
-    K.hear('pick')
-    render()
-  }
-  // 남해에서 외고나 자사고에 낸 집이 볼 두 학교. 누를 것이 없어서 왜 그런지만 적는다.
-  const farCard = (n) =>
-    '<div class="ad-far' +
-    (n === local[0] ? ' shut' : '') +
-    '"><span class="ad-top"><b>' +
-    n +
-    '</b><em class="' +
-    (n === local[0] ? 'far' : 'even') +
-    '">' +
-    (n === local[0] ? '못 써요' : '2지망') +
-    '</em></span><span class="ad-meta">' +
-    (n === local[0] ? sent + particle(sent, '과/와') + ' 같은 날 원서를 받아서 함께 못 내요.' : '버스로 48분. 자리가 남아서 여기는 따로 원서를 받아요.') +
-    '</span></div>'
   const send = () => {
-    if (item.picks.some(([a, b]) => !a || !b || a === b)) return
-    s.flags.preferences = item.picks
+    if (!mine) return
+    s.flags.preferences = mine.prefs
     s.flags.requestArea = s.area
-    const first = item.picks.at(-1)[shut === 'first' ? 1 : 0],
-      heard = first === wish
+    const heard = mine.wish
     if (shut === 'far')
       return K.finish(
         '학교를 적어 냈다',
-        T('적을 수 있는 데가 {고교} 한 곳뿐이었다. {아이}이/가 버스 시간을 묻길래 같이 찾아봤더니 첫차가 여섯 시 반이었다. {원서}에 붙으면 이 종이는 안 쓴다.', { 고교: mine[1], 원서: sent }),
+        T('적을 수 있는 데가 {고교} 한 곳뿐이었다. {아이}이/가 버스 시간을 묻길래 같이 찾아봤더니 첫차가 여섯 시 반이었다. {원서}에 붙으면 이 종이는 안 쓴다.', { 고교: mine.name, 원서: sent }),
         '신뢰+1 스트레스+2',
         { place: 'counsel', who: 'me', face: 'uneasy', tone: 'listen' },
         null,
         true,
       )
-    const fx = heard ? '신뢰+3 열정+2' : '신뢰-2 스트레스+2'
     K.finish(
       '학교를 적어 냈다',
       T(
         heard
           ? '{줄}에 {고교}을/를 적었다. “오, 내 말 들었네?” {아이}이/가 좋아했다. 결과는 1월 말에 나온다.'
           : '{줄}에는 {고교}을/를 적었다. “그럴 거면 왜 물어봤어.” {아이}이/가 삐쳐서 말을 안 한다. 결과는 1월 말에 나온다.',
-        { 고교: first, 줄: shut === 'first' ? '2지망' : '첫 줄' },
+        { 고교: mine.name, 줄: shut === 'first' ? '2지망' : '첫 줄' },
       ),
-      fx,
-      {
-        place: 'counsel',
-        who: 'me',
-        face: heard ? 'cheer' : 'sulky',
-        tone: heard ? 'smile' : 'awkward',
-      },
+      heard ? '신뢰+3 열정+2' : '신뢰-2 스트레스+2',
+      { place: 'counsel', who: 'me', face: heard ? 'cheer' : 'sulky', tone: heard ? 'smile' : 'awkward' },
       null,
       true,
     )
   }
-  const sorted = names.slice().sort((a, b) => way(a) - way(b)),
-    some = item.more ? sorted : sorted.filter((n, i) => i < 4 || mine.includes(n)),
-    away = shut
-      ? {
-          seoul: '외고나 자사고에 원서를 낸 집은 서울 전체에서 고르는 두 칸을 못 써요.',
-          first: '외고나 자사고에 원서를 낸 집은 1지망을 못 써요. 2지망 한 곳만 골라요.',
-          far: '외고나 자사고에 원서를 낸 집은 읍내 학교에 원서를 같이 못 내요.',
-        }[shut] +
-        ' ' +
-        sent +
-        '에 붙으면 이 종이는 안 쓰고, 떨어지면 ' +
-        (shut === 'seoul' ? '집 근처 학교로 가요.' : '여기 적은 학교로 가요.')
-      : '',
-    rule =
-      shut === 'first' || shut === 'far'
-        ? ''
-        : wide
-          ? '두 곳 다 안 되면 집 근처 학교로 가요. 집 근처 두 곳은 이어서 골라요.'
-          : city || shut
-            ? '여기 적은 두 곳도 안 되면 교육청이 가까운 학교로 정해 줘요.'
-            : s.area === 5
-              ? '가고 싶은 순서대로 눌러요. 학교마다 원서를 내고, 붙은 곳으로 가요.'
-              : '가고 싶은 순서대로 눌러요. 둘 중 한 곳으로 정해져요.'
-  if (K.phone()) return schoolPage()
-  // 휴대폰에서는 학교 네 곳을 한 줄씩 다 보이게 놓는다. 다 고르기 전에는 확정 단추를 아예 안 놓는다.
-  function schoolPage() {
-    const full = mine.length === 2,
-      title = wide ? '서울 전체에서 두 곳' : city || shut === 'seoul' ? '집 근처에서 두 곳' : shut ? '한 곳만 고를 수 있다' : '우리 동네 두 곳',
-      seat = (i) => {
-        const name = mine[i],
-          bar = !i && (shut === 'first' || shut === 'far')
-        if (bar) return '<span class="ad-seat shut"><i>1지망</i><b>못 써요</b></span>'
-        if (!name) return '<span class="ad-seat' + (mine.length === i || shut === 'first' ? ' now' : '') + '"><i>' + (i + 1) + '지망</i><b>?</b></span>'
-        if (shut === 'far') return '<span class="ad-seat full"><i>2지망</i><b>' + name + '</b></span>'
-        return btn(
-          '<i>' + (i + 1) + '지망</i><b>' + name + '</b>',
-          () => {
-            shut === 'first' ? (mine.length = 0) : mine.splice(i, 1)
-            item.still = true
-            render()
-          },
-          'ad-seat full',
-        )
-      }
-    const seats = '<div class="ad-seats2" data-on="pick">' + seat(0) + seat(1) + '</div>'
-    if (full)
-      return write(
-        K.head('고등학교 지망', lastRound ? '이대로 적어 낼까?' : '서울 전체 두 곳을 골랐다', shut === 'far' ? '' : 'mute') +
-          (shut === 'far' ? noteBox(away, 'alert') : '') +
-          seats.replace('ad-seats2', 'ad-seats2 big') +
-          (shut === 'far'
-            ? '<p class="ad-small">버스로 48분 걸려요. 자리가 남아서 따로 원서를 받는 학교예요.</p>'
-            : '<p class="ad-small">학교 이름을 누르면 다시 고를 수 있어요. ' + (lastRound ? '결과는 1월 말에 문자로 와요.' : '여기가 안 되면 집 근처 학교로 가요.') + '</p>') +
-          K.foot(
-            btn(lastRound ? '이대로 적어 낸다' : '이제 집 근처 두 곳을 고른다', () => (lastRound ? send() : K.go(item, null, { round: item.round + 1, more: false })), 'gold primary wide') +
-              (item.round ? btn('서울 전체 두 곳을 다시 고른다', () => K.go(item, null, { round: 0 }), 'text wide') : ''),
-          ),
-      )
-    const open = sorted.filter((n) => !mine.includes(n)),
-      from = item.more && open.length > 4 ? 4 : 0
-    write(
-      K.head('고등학교 지망', title) +
-        (away ? noteBox(away, 'alert') : '') +
-        (rule ? '<p class="ad-small">' + rule + '</p>' : '') +
-        seats +
-        '<div class="ad-schools" data-on="pick">' +
-        open.slice(from, from + 4).map(row).join('') +
-        '</div>' +
-        (open.length > 4
-          ? '<div data-on="pick">' +
-            btn(
-              '다른 학교 더 보기',
-              () => {
-                item.more = !item.more
-                item.still = true
-                render()
-              },
-              'text wide',
-            ) +
-            '</div>'
-          : ''),
-    )
-  }
-  function row(n) {
-    const min = way(n),
-      lab = towns.some((t) => t[5][1] === n),
-      talk = n === buddy ? '{친구}이/가 여기 쓴다고 했어요.' : n === rumor ? '{이웃} 엄마가 “거기 분위기 괜찮대” 했어요.' : gossip[(names.indexOf(n) + Math.floor(roll(s, '학교 소문', 0) * 10)) % 10]
+  const ride = { 12: '걸어서 12분', 28: '버스로 28분', 48: shut === 'far' ? '버스로 48분' : '지하철로 48분' },
+    tired = { 12: '아침에 더 잘 수 있어요.', 28: '저녁에 조금 더 피곤해요.', 48: '저녁마다 많이 피곤해요. 아는 애도 거의 없어요.' },
+    tenth = ['', '하나는', '둘은', '셋은', '넷은', '다섯은', '여섯은', '일곱은', '여덟은', '아홉은'],
+    chanceOf = (p) => (p.odds >= 1 ? '적으면 여기로 정해져요' : '열에 ' + tenth[Math.max(1, Math.round(p.odds * 10))] + ' 여기로 정해져요')
+  const card = (p, i) => {
+    const min = shut === 'far' ? 48 : p.min,
+      why = p.wish ? '{아이}이/가 가고 싶대요.' : p.buddy ? '{친구}이/가 여기 쓴대요.' : ''
     return btn(
       '<span class="ad-top"><b>' +
-        n +
+        p.name +
         '</b><em class="' +
         (min === 12 ? 'safe' : min === 28 ? 'even' : 'bold') +
         '">' +
-        (min === 12 ? '걸어서 12분' : min === 28 ? '버스로 28분' : '지하철로 48분') +
-        '</em></span><span class="ad-why">' +
-        T(talk) +
-        '</span><span class="ad-meta">' +
-        (lab ? '과학 실험 동아리' : '책 읽는 동아리') +
-        '가 유명해요.</span>',
-      () => pickSchool(n),
-      'ad-card ' + (min === 12 ? 'safe' : min === 28 ? 'even' : 'bold'),
+        ride[min] +
+        '</em></span><span class="hs-line">' +
+        (why ? '<u>' + T(why) + '</u> ' : '') +
+        (p.lab ? '과학 실험 동아리가 있어요. ' : '책 읽는 동아리가 있어요. ') +
+        tired[min] +
+        '</span><span class="hs-odds">' +
+        chanceOf(p) +
+        '</span>',
+      () => {
+        item.pick = item.pick === i ? null : i
+        item.still = true
+        K.hear('pick')
+        render()
+      },
+      'ad-card ' + (min === 12 ? 'safe' : min === 28 ? 'even' : 'bold') + (item.pick === i ? ' on' : ''),
     )
   }
+  const away = shut
+      ? {
+          seoul: '외고나 자사고에 원서를 낸 집은 집 근처 학교만 적을 수 있어요.',
+          first: '외고나 자사고에 원서를 낸 집은 1지망을 못 써요. 2지망 한 곳만 골라요.',
+          far: '외고나 자사고에 원서를 낸 집은 읍내 학교에 원서를 같이 못 내요. ' + plans[1].name + ' 한 곳만 적어요.',
+        }[shut] +
+        ' ' +
+        sent +
+        '에 떨어지면 여기 적은 학교로 가요.'
+      : '',
+    // 안 고른 칸에 무엇이 적히는지도 보여 준다.
+    rest = !mine || shut === 'first' || shut === 'far' ? [] : mine.prefs.flat().filter((n, i, all) => n !== mine.name && all.indexOf(n) === i),
+    paper =
+      mine && shut !== 'far'
+        ? '<p class="hs-slip"><b>' + mine.name + '</b>' + (rest.length ? '<span>다음 칸에는 ' + rest.join(', ') + particle(rest.at(-1), '을/를') + (rest.length > 1 ? ' 차례로' : '') + ' 적었어요. 다 안 되면 교육청이 가까운 학교로 정해 줘요.</span>' : '') + '<span>결과는 1월 말에 문자로 와요.</span></p>'
+        : '',
+    // 휴대폰에서는 고르면 종이를 한 장 넘겨 낼 것만 보인다.
+    sheet = K.phone() && mine && shut !== 'far'
   write(
-    K.head(
-      '중3 겨울, 고등학교 고르기',
-      wide ? '서울 전체에서 두 곳' : city || shut === 'seoul' ? '집 근처에서 두 곳' : shut ? '한 곳만 고를 수 있다' : '우리 동네 두 곳',
-    ) +
-      (away ? noteBox(away, 'alert') : '') +
-      (rule ? K.small(rule) : '') +
-      stack(some.map(shut === 'far' ? farCard : card).join('')) +
-      (some.length < sorted.length
-        ? btn(
-            sorted.length - some.length + '곳 더 보기',
-            () => {
-              item.more = item.still = true
-              render()
-            },
-            'text wide',
-          )
-        : '') +
-      K.foot(
-        btn(
-          mine.length < 2
-            ? (mine.length || shut === 'first' ? '2지망' : '1지망') + '을 골라 주세요'
-            : lastRound
-              ? '이대로 적어 낸다'
-              : '이제 집 근처 두 곳을 고른다',
-          () => (lastRound ? send() : K.go(item, null, { round: item.round + 1, more: false })),
-          'gold primary wide',
-          mine.length < 2,
-        ) +
-          (item.round
-            ? btn('서울 전체 두 곳을 다시 고른다', () => K.go(item, null, { round: 0 }), 'text wide')
-            : ''),
-      ),
+    K.head('고등학교 지망', shut === 'far' ? '한 곳만 적을 수 있다' : sheet ? line + '에 적은 학교' : line + '에 적을 학교 고르기', sheet ? 'mute' : '') +
+      (sheet
+        ? paper
+        : (away ? noteBox(away, 'alert') : '') +
+          '<div class="ad-schools hs-plans" data-on="pick">' +
+          plans.map((p, i) => (shut !== 'far' || i === 1 ? card(p, i) : '')).join('') +
+          '</div>') +
+      (K.phone() && !mine
+        ? ''
+        : K.foot(
+            (sheet ? '' : paper) +
+              btn(mine ? '이대로 적어 낸다' : line + '을 골라 주세요', send, 'gold primary wide', !mine) +
+              (sheet
+                ? btn(
+                    '다른 학교를 고른다',
+                    () => {
+                      item.pick = null
+                      item.still = true
+                      render()
+                    },
+                    'text wide',
+                  )
+                : ''),
+          )),
   )
 }
 function placementView(item = s.queue[0]) {
@@ -3528,7 +3378,7 @@ function applicationDesk(regular) {
           of(open).map(({ c, why }) => offerCell(c, reason(-1, c), c.id === now, () => choose(c.id), { off: why, chance: false, most: innerHeight < 620 ? 1 : 3 })),
           { go: '여기에 쓴다' },
         ) +
-        K.links([btn('찾기를 그만둔다', back, 'text'), blocked().length ? btn('못 쓰는 곳 보기', shutList, 'text') : ''], 'pick'),
+        K.links([btn('안 바꾸고 돌아간다', back, 'text'), blocked().length ? btn('못 쓰는 곳 보기', shutList, 'text') : ''], 'pick'),
     )
     item.fresh = null
   }
@@ -4033,7 +3883,16 @@ function applicationDesk(regular) {
       true,
     )
     K.hear(entries.length ? 'stamp' : 'page')
-    if (!entries.length) return done()
+    // 한 장도 안 쓴 집에도 다음에 언제 다시 쓸 수 있는지 알려 준다.
+    if (!entries.length)
+      return K.already(
+        (regular ? '정시' : '수시') + ' 원서를 안 냈다',
+        regular
+          ? '{아이}이/가 접수 창을 닫고 노트북을 덮었다. 4년제 대학은 2월 말에 남은 자리를 채울 때 한 곳에만 더 낼 수 있다. 전문대는 2월 말까지 원서를 받는다.'
+          : '{아이}이/가 수시 달력을 떼고 수능 달력을 붙였다. 11월에 수능을 보고, 1월에 정시 원서를 세 장까지 쓸 수 있다.',
+        fx,
+        { place: 'desk', who: 'family', face: 'quiet', tone: 'smile' },
+      )
     if (regular || item.watched) return K.go(item, 'rates', { fx, answer })
     K.already(
       '원서 ' + entries.length + '장을 냈다',
@@ -6668,14 +6527,37 @@ function decisionsView(item) {
       const key = gap >= 2 ? 'up2' : gap === 1 ? 'up' : gap === 0 ? 'same' : gap === -1 ? 'down' : 'down2'
       return T(K.fresh(item, 'paper' + k, 'paper.' + key, L.paper[key]))
     }
+    // 9등급부터 내려오다가 받은 등급에서 멈춘다. 멈춘 다음에야 아이가 한마디 한다.
     const flip = (k) => {
-      if (open.includes(k)) return
-      open.push(k)
-      item.line = lineFor(k)
-      item.still = true
-      const gap = last ? last.scores[k].grade - s.sat.scores[k].grade : 0
-      K.hear(gap < 0 ? 'down' : gap > 0 || s.sat.scores[k].grade === 1 ? 'up' : 'page')
-      render()
+      const tile = document.querySelectorAll('.ad-tile')[k]
+      if (open.includes(k) || document.querySelector('.ad-tile.roll')) return
+      const grade = s.sat.scores[k].grade,
+        gap = last ? last.scores[k].grade - grade : 0,
+        steps = K.still() || !tile ? 0 : 9 - grade
+      const stop = () => {
+        if (open.includes(k)) return
+        open.push(k)
+        item.line = lineFor(k)
+        item.still = true
+        K.hear(gap < 0 ? 'down' : gap > 0 || grade === 1 ? 'up' : 'page')
+        if (gap >= 0) K.thump(grade === 1 || gap > 1 ? 'heavy' : 'light')
+        render()
+      }
+      if (!steps) return stop()
+      tile.classList.add('roll')
+      const face = tile.querySelector('b')
+      face.className = ''
+      let n = 0
+      const tick = () => {
+        if (!face.isConnected || s.queue[0] !== item) return
+        face.textContent = 9 - n
+        if (n === steps) return void setTimeout(() => face.isConnected && s.queue[0] === item && stop(), 180)
+        n++
+        K.hear('tick')
+        // 멈출 데가 가까울수록 느려진다.
+        setTimeout(tick, 60 + 190 * (n / steps) ** 3)
+      }
+      tick()
     }
     // 지난번보다 잘 봤는지는 아래에 적히는 평균 백분위로 말한다.
     const pct = pctNow(s.sat),
@@ -7138,15 +7020,20 @@ function decisionsView(item) {
         (item.order.length > 1 ? (K.phone() ? K.strip(slots).replace('<div ', '<div data-on="spare" ') : K.strip(slots)) : '') +
         (after
           ? K.answerWindow(c, item.now.state, item.now.number)
-          : K.askWindow(item, c, code || '접수증에 있는 번호', reveal, item.at > 2)) +
+          : K.askWindow(item, c, code || '접수증에 있는 번호', reveal, item.at > 2, dearest())) +
         (after ? tail() : ''),
     )
+    // 아이가 고른 곳은 맨 뒤에 있다. 고른 곳이 없으면 마지막 한 장이다. 수능 최저를 못 맞춰 벌써 끝난 곳에서는 뜸 들이지 않는다.
+    function dearest() {
+      return !s.flags.hushed && item.at === item.order.length - 1 && /합격|예비/.test(find(c.id)?.result)
+    }
     function reveal() {
       if (item.phase === 'after') return
       item.now = compose()
       item.phase = 'after'
       item.still = true
       K.hear({ win: 'success', wait: 'pop', fail: 'fail' }[item.now.state])
+      if (item.now.state === 'win') K.thump('long')
       render()
       // 작은 휴대폰에서는 다음 버튼이 도장 아래로 밀린다. 도장을 볼 틈을 준 뒤 끌어 올린다.
       const top = scrollY,
@@ -7331,6 +7218,7 @@ function decisionsView(item) {
               item.phase = 'opened'
               item.still = true
               K.hear(won ? 'success' : 'fail')
+              if (won) K.thump('long')
               render()
             })) +
         (!open
@@ -8380,7 +8268,7 @@ function additionalView(item) {
                 })
                 .join(''),
             )) +
-        btn('내지 않는다', leave, 'pale wide'),
+        btn('안 내고 가족회의로 간다', leave, 'pale wide'),
     )
     function apply(id) {
       if (item.pick != null) return
@@ -8422,6 +8310,7 @@ function additionalView(item) {
             true,
           )
           K.hear(a.win ? 'success' : 'fail')
+          if (a.win) K.thump('long')
           render()
         }),
     )

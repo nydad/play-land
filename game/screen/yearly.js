@@ -14,6 +14,7 @@ const {
   gradView,
   uniformView,
   yearEndView,
+  yearTools,
 } = (() => {
   // ── 함께 쓰는 도우미 ──────────────────────────────────
   // 다른 담당의 함수가 아직 없어도 화면은 열린다.
@@ -89,7 +90,7 @@ const {
       if (!e.repeat) grip(true, side < 0 ? e.key - 1 : side)
       return
     }
-    if (/^[1-9]$/.test(e.key)) document.querySelectorAll('.yr-flyer, .yr-act')[e.key - 1]?.click()
+    if (/^[1-9]$/.test(e.key)) document.querySelectorAll('.yr-flyer, .yr-act, .ye-memo, .ye-card')[e.key - 1]?.click()
     else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON')
       document.querySelector('#shell .yr-go')?.click()
   })
@@ -334,6 +335,8 @@ const {
   }
   // 8월 넷째 주, 다녀온 사진. 앨범에 끼우는 셈은 calendar.js 의 endHoliday 가 한 번만 한다.
   function summerView(item = {}) {
+    // 초6과 중2의 여름은 사진부터 찍는다. 찍기 싫다고 했으면 여기로 돌아온다.
+    if (typeof snapDay !== 'undefined' && !item.watched && (item.shot || playDays.summerOn(s))) return snapDay.summer(item)
     const r = typeof endHoliday === 'function' ? endHoliday(s) : null
     if (!r) return done()
     save()
@@ -361,8 +364,8 @@ const {
 
   // ── 남들 앞에 서는 날 ─────────────────────────────────
   // 신청서 → 집에서 하는 연습 → 부모석 → 첫 박수 → 그날 있었던 일 → 등수와 아이들 말.
-  // 부모석에서 손을 쓰는 해는 둘이다. 중1은 할 말을 까먹은 아이에게 알려 주고(word), 고2는 셋이 사진을 찍는다(three).
-  // 나머지 해는 끝까지 보고 박수를 친다. 셈과 등수, {이웃}은 yeardays.js 에 있다.
+  // 중1은 할 말을 까먹은 아이에게 알려 주고(word), 고2는 셋이 사진을 찍는다(three). 초5, 중3, 고1은 아이 사진을 찍는다(snap, snaps.js).
+  // 웃을 일이 없는 가을에는 끝까지 보고 박수만 친다. 셈과 등수, {이웃}은 yeardays.js 에 있다.
   // paper 신청서가 온 날, sheet 순서지(셋째 줄이 우리 아이), just 바로 앞 순서, hush 끝난 직후의 객석
   const falls = {
     2: {
@@ -646,7 +649,7 @@ const {
   function stageDayView(item = {}) {
     const day = stageDayOf(s)
     if (!day) return done()
-    artLoad([kidMini(), 'home', ...cast])
+    artLoad([kidMini(), 'home', 'grow', ...cast])
     // 무대 그림을 줄 맨 앞에 세운다. 순서지 옆 사진이 열릴 때 이미 와 있어야 한다.
     photo.css(setOf().place, s)
     if (item.show) return item.show.shot ? bowView(item, day) : dayView(item, day)
@@ -916,7 +919,9 @@ const {
     },
   }
   // 손을 안 쓰고 끝까지 본 무대. 해마다 남는 것이 같다.
-  const outcomeOf = ({ seat, kind }) => outcomes[seat]?.[kind] || ['', '신뢰+1']
+  const outcomeOf = ({ seat, kind, line }) => (line ? [line, ''] : outcomes[seat]?.[kind] || ['', '신뢰+1'])
+  // 아이 사진을 찍는 해에 막이 오르기 전에 보이는 말
+  const snapTip = ['{아이} 사진을 세 장 찍을 수 있어요', '웃을 때 누르세요']
   const crowdLines = {
     win: ['“와아아아!”', '“쟤 누구야? 너무 잘한다.”'],
     ok: ['“잘한다!”', '“아이고, 예뻐라.”'],
@@ -1047,10 +1052,12 @@ const {
   // 손을 쓰지 않는 해에는 자리에 앉아 끝까지 보고 박수만 친다. 휴대폰에서는 막이 오르기 전에 그날 이야기를 그림 밑에서 읽는다.
   function seatView(item, day) {
     const fall = fallOf(day),
-      seat = item.show.shot ? '' : fall.seat || '',
+      seat = item.show.shot ? '' : fall.seat || (typeof snapDay !== 'undefined' && playDays.stageOn(s) ? 'snap' : ''),
+      snapping = seat === 'snap',
+      tip = snapping ? snapTip : fall.tip,
       show = { ...item.show, loud: '', mood: '', few: fall.few },
       tall = narrow(),
-      film = seat === 'three',
+      film = seat === 'three' || snapping,
       pair = seat === 'word',
       brief = tall
     enter('show', { place: setOf().place, who: 'none' })
@@ -1061,8 +1068,9 @@ const {
         `aria-label="${tell(s, '무대에 선 {아이}')}"></canvas>` +
         '<i class="yr-wing"></i><i class="yr-wing"></i><i class="yr-flash"></i>' +
         '<div class="yr-hud"><span class="yr-clock"><i></i></span><span class="yr-gauge"></span></div><p class="yr-say"></p>' +
-        `<p class="yr-tip">${seat ? `<small>${tell(s, fall.tip[0])}</small><b>${tell(s, fall.tip[1])}</b><i>누르면 시작해요</i>` : ''}</p>` +
+        `<p class="yr-tip">${seat ? `<small>${tell(s, tip[0])}</small><b>${tell(s, tip[1])}</b><i>누르면 시작해요</i>` : ''}</p>` +
         (pair ? '<p class="yr-gap"></p>' : '') +
+        (snapping ? snapDay.popHtml : '') +
         '</div>' +
         (brief
           ? `<div class="yr-brief"><h1>${tell(s, day.name)}</h1><p>${quote(tell(s, day.text))}</p>${btn(tell(s, fall.sit), sit, 'yr-go')}</div>`
@@ -1071,7 +1079,7 @@ const {
         (film
           ? `<div class="yr-shots">${'<span><canvas width="132" height="132"></canvas><b></b></span>'.repeat(3)}</div>`
           : '') +
-        `<button type="button" class="yr-hit"><b>${fall.hit || '…'}</b></button>`.repeat(pair ? 2 : 1) +
+        `<button type="button" class="yr-hit"><b>${snapping ? '찰칵' : fall.hit || '…'}</b></button>`.repeat(pair ? 2 : 1) +
         `${seat ? btn(film ? '사진은 안 찍고 보기' : '안 알려 주고 보기', watch, 'yr-skip') : ''}</div></div>`,
     )
     music('wait')
@@ -1100,9 +1108,13 @@ const {
       void node.offsetWidth
       node.classList.add(name)
     }
+    if (snapping) artLoad(snapDay.sheetsOf(level(), s.family.girl))
     const c = {
       show,
       lens,
+      root,
+      // 눈금 없이 다시 그린다. 이것이 사진이 된다.
+      clean: (look) => paints.snap(g, Math.max(0, t), look, show),
       say(text) {
         const bubble = find('.yr-say')
         bubble.textContent = tell(s, text)
@@ -1146,7 +1158,7 @@ const {
         setTimeout(() => sound(kind === 'best' ? 'success' : 'pop'), 110)
       },
     }
-    const play = seat ? seats[seat](c) : {}
+    const play = snapping ? snapDay.seat(c) : seat ? seats[seat](c) : {}
     // 휴대폰마다 그림 칸의 모양이 다르다. 칸에 맞춰 떠야 아이가 잘리지 않는다.
     function refit() {
       if (tall) lens.height = Math.round((720 * lens.clientHeight) / lens.clientWidth) || 760
@@ -1190,7 +1202,13 @@ const {
         if (item.show.laughed) item.show.text = s.album.at(-1).body = yearDays.laughed(s, end.cry)
         Object.assign(show, item.show)
       }
-      const [, gain] = outcomeOf((item.show.shot = { seat: watched ? '' : seat, ...end }))
+      item.show.shot = { seat: watched ? '' : seat, ...end }
+      const taken = snapping && !watched && playDays.keep(s, { id: 'stage', place: day.place, shots: play.shots, title: tell(s, day.name) })
+      if (taken) {
+        item.show.shot.line = taken.text
+        item.show.moved = joined(item.show.moved, taken.moved)
+      }
+      const [, gain] = outcomeOf(item.show.shot)
       if (gain) item.show.moved = joined(item.show.moved, applyEffects(s, gain))
       // 셋이 찍은 사진은 앨범에도 끼운다.
       if (seat === 'three' && !watched && end.kind !== 'late')
@@ -1224,7 +1242,7 @@ const {
     }
     function hud(now) {
       const at = Math.max(0, t),
-        tense = phase === 'open' && at > CRISIS[0] && at < CRISIS[1]
+        tense = phase === 'open' && !snapping && at > CRISIS[0] && at < CRISIS[1]
       if (Math.floor(now / 120) === beatAt) return
       beatAt = Math.floor(now / 120)
       if (tense && !root.dataset.tense) sound('heart')
@@ -1442,6 +1460,19 @@ const {
     return [(w - wide) / 2, h - tall, wide, tall]
   }
   const paints = {
+    // 아이를 찍는 휴대폰 화면. left 가 있으면 찍기 전이라 남은 장수를 같이 그린다.
+    snap(g, t, { v, left, seg }, show) {
+      const { width: w, height: h } = g.canvas
+      setting(g, t, show, 0.2)
+      // 한 장도 안 찍고 끝난 날에는 서 있는 아이만 그린다.
+      v ||= { k: 'calm', m: 'kids', x: 0, y: 0 }
+      drawFlair(g, t, show.flair, { x: w / 2, size: Math.min(w, h) * 0.9, floor: h * 0.95 })
+      snapDay.paint(g, v, { girl: s.family.girl, turn: s.turn })
+      if (left != null) {
+        snapDay.noise(g, v, seg)
+        snapDay.marks(g, left)
+      }
+    },
     word(g, t, { ask, since = 9, mood, talk, cry }, show) {
       const { width: w, height: h } = g.canvas,
         { cam, x, size } = kidAt(g.canvas, t)
@@ -1590,7 +1621,11 @@ const {
   const FOOT = 0.963
   function body(g, pose, { x, floor, size }, { flip = false, lift = 0, squat = 0 } = {}) {
     const sheet = kidMini(),
-      img = pose === 'up' ? stood(sheet) : cut(sheet, { hop: 5, down: 7, walk: 0 }[pose])
+      grown = pose === 'up' ? bodyOf(year(s), s.family.girl) : null,
+      // 가만히 선 모습은 그 학년의 그림(grow)이 있으면 그것으로 세운다. 칸마다 키가 달라서 크기를 맞춘다.
+      own = grown?.sheet === 'grow' && cut('grow', grown.cell),
+      img = own || (pose === 'up' ? stood(sheet) : cut(sheet, { hop: 5, down: 7, walk: 0 }[pose])),
+      k = own ? 0.7 / grown.tall : 1
     // 온몸 그림이 아직 안 왔으면 먼저 온 얼굴로 그린다. 무대에 아무도 없는 것보다 낫다.
     if (!img) return drawKid(g, 'kids', x - size * 0.4, floor - size * 0.8 - lift, size * 0.8, { flip })
     const high = size * (1 - squat * 0.1),
@@ -1603,7 +1638,7 @@ const {
     g.translate(Math.round(x), Math.round(floor - lift))
     if (pose === 'up' && !still()) g.rotate(Math.sin(performance.now() / 420) * 0.02)
     if (flip) g.scale(-1, 1)
-    g.drawImage(img, 0, 0, 436, 434, -size * 0.52, -high * FOOT, size, high)
+    g.drawImage(img, 0, 0, 436, 434, -size * 0.52 * k, -high * FOOT * k, size * k, high * k)
     g.restore()
   }
   // 결정적인 순간에 얼굴을 크게 끼워 넣는다. 아이 뒤로 비스듬히 들어온다.
@@ -2810,7 +2845,7 @@ const {
       sound('success')
       uniformView(item)
     }
-    artLoad(['startled', 'cheer', 'kids'])
+    artLoad(['uniform', 'places', 'startled', 'cheer', 'kids'])
     // 말이 제일 긴 치수에 맞춰 그림 높이를 정한다. 고를 때마다 단추가 오르내리지 않는다.
     if (!item.taken) wear(0)
     wear(at)
@@ -2822,13 +2857,24 @@ const {
   function tryOn(g, i) {
     const { width: w, height: h } = g.canvas,
       place = $('stage'),
-      high = Math.min(1, ((h / w) * place.width) / place.height),
+      // 건물 2층의 치과 간판이 안 보이게 교복 가게 앞만 자른다. 무대는 화면마다 비율이 달라서 그림에서 바로 자른다.
+      shops = typeof gallery === 'undefined' ? null : gallery.places,
+      wide = (shops?.naturalWidth || 0) / 3,
+      high = Math.min(0.66 * 0.5625, (h / w) * 0.5),
       no = 2 + (s.family.girl ? 0 : 4),
       size = Math.min(h * 1.02, w * 0.62)
     g.imageSmoothingEnabled = false
-    g.drawImage(place, 0, place.height * (1 - high) * 0.7, place.width, place.height * high, 0, 0, w, h)
+    if (wide) g.drawImage(shops, wide * 1.44, wide * Math.min(0.21, 0.555 - high), wide * 0.5, wide * high, 0, 0, w, h)
+    else g.drawImage(place, 0, 0, place.width, place.height, 0, 0, w, h)
     g.fillStyle = '#1d163852'
     g.fillRect(0, 0, w, h)
+    // 교복을 입어 보는 그림(uniform)이 오면 소매가 그림에 다 있으니 동그라미를 빼고 사장님을 옆에 세운다.
+    if (cut('uniform', i)) {
+      const tall = Math.min(h * 0.98, w * 0.56)
+      drawSprite(g, 'uniform', i === 1 ? 3 : 7, w * 0.77 - tall * 0.42, h - tall * 0.84, tall * 0.84, { flip: true })
+      drawSprite(g, 'uniform', i + (s.family.girl ? 0 : 4), w * 0.32 - tall / 2, h - tall * 0.99, tall)
+      return
+    }
     // 놀란 얼굴은 시트의 칸이 하나 앞이다. 그림이 아직 안 왔으면 보통 얼굴로 그린다.
     const worn = [['cheer', no], ['kids', no], ['startled', no - 1]][i]
     for (const [sheet, k] of [worn, ['kids', no]]) if (drawSprite(g, sheet, k, w * 0.31 - size / 2, h - size * 0.99, size)) break
@@ -2874,39 +2920,27 @@ const {
   }
 
   // ── 한 학년 끝 ────────────────────────────────────────
-  // 2월 올해의 사진 뒤. 3월에 잰 키와 지금 키를 나란히 세우고, 올해 있었던 일과 다음 학년에 올 일을 적는다. 쉬어 가기 좋은 자리다.
+  // 2월 올해의 사진 뒤. 3월에 잰 키와 지금 키를 나란히 세우고 올해 있었던 일을 적는다. 부탁의 도장과 반 배정은 뒤의 장(yearturn.js)에서 본다.
+  // 광고는 첫 장을 열기 전에만 부른다. 장을 넘기는 사이나 3월로 넘어간 뒤에는 끼어들지 않는다.
   function yearEndView() {
+    const item = current(s)
+    if (item?.page) return yearTurn.page(item)
+    if (typeof shop !== 'undefined' && shop.yearEnd()) return
     const r = yearDays.yearEnd(s, narrow()),
-      y = year(s),
-      // 사진 고르기나 신청서처럼 기다릴 것 없는 일은 빼고 적는다.
-      ahead = visit.nextUp(s, 5).filter((v) => !/(사진|신청서)$/.test(v.name)).slice(0, 2),
-      first = !s.keepsakes.some((k) => k.grade < y)
+      y = year(s)
     enter('end', { place: 'living', who: 'none' })
-    // 첫 학년을 마친 집에는 홈 화면에 붙이기를 한 번 권한다. 화면을 옮긴 다음에 띄운다.
-    const offer = () => first && !(typeof autoOn === 'function' && autoOn()) && setTimeout(() => typeof keepsafe !== 'undefined' && !$('pop').open && keepsafe.offer(), 700)
     write(
       `<div class="yr-yearend"><figure class="yr-shot"><canvas width="720" height="${narrow() ? 470 : 560}" role="img" aria-label="${tell(s, `{아이} 키, 3월 ${r.then ?? r.now}cm 지금 ${r.now}cm`)}"></canvas></figure>` +
         `<div class="yr-side"><h1>${{ 3: '초등학교를 졸업했어요', 6: '중학교를 졸업했어요' }[y] || r.grade + particle(r.grade, '이/가') + ' 끝났어요'}</h1>` +
         (r.things.length ? `<ul class="yr-things">${r.things.map((v) => `<li><small>${v.month}</small><b>${v.text}</b></li>`).join('')}</ul>` : '') +
         (r.extra ? `<p class="yr-extra">${r.extra}</p>` : '') +
-        (ahead.length ? `<p class="yr-ahead"><small>${r.next}에 올 일</small>${ahead.map((v) => `<span><b>${v.name}</b> ${v.when}</span>`).join('')}</p>` : '') +
         '<div class="yr-two">' +
-        btn('다음 학년으로', () => (offer(), done()), 'yr-go') +
-        btn(
-          '오늘은 여기까지',
-          () => {
-            s.queue.shift()
-            save()
-            offer()
-            visit.rest()
-          },
-          'yr-alt',
-        ) +
+        yearTurn.foot(item) +
         '</div></div></div>',
     )
     const g = fitShot(innerHeight < 600 ? 120 : 150),
       from = performance.now()
-    artLoad([kidMini(), nextMini(y)])
+    artLoad([kidMini(), nextMini(y), 'grow', ...(y === 9 ? ['examcrowd'] : [])])
     const develop = () => {
       const k = still() ? 1 : Math.min(1, (performance.now() - from) / 1300)
       growing(g, r, y, 1 - (1 - k) ** 3)
@@ -2936,17 +2970,21 @@ const {
       slab(p, '#c68a52', w * 0.44, -10, w * 0.12, floor + 8)
       fill(p, '#dba468', w * 0.455, 0, w * 0.018, floor)
     })
-    const stand = (sheet, x, tall, dim) => {
-      const img = cut(sheet, 0)
+    // 해마다 크는 그림(grow)이 오면 왼쪽에는 올해의 아이, 오른쪽에는 새 학년의 아이가 선다. 없는 동안에는 가방 멘 그림을 쓴다.
+    // 고3은 3월에 입던 교복과 겨울 패딩이다.
+    const older = [bodyOf(Math.min(8, y), s.family.girl), bodyOf(y === 9 ? 9 : Math.min(8, y + 1), s.family.girl)]
+    const stand = (mini, x, tall, dim, who) => {
+      const { sheet, cell, tall: part } = older[who].still && cut(older[who].sheet, older[who].cell) ? older[who] : { sheet: mini, cell: 0, tall: 0.7 },
+        img = cut(sheet, cell)
       if (!img) return
-      const size = tall / 0.7
+      const size = tall / part / 1.023
       g.save()
       g.globalAlpha = dim
       g.fillStyle = 'rgba(40,20,20,.28)'
       g.beginPath()
       g.ellipse(x, floor, tall * 0.24, tall * 0.035, 0, 0, 7)
       g.fill()
-      g.drawImage(img, x - size / 2, floor - size * 0.9, size, size)
+      g.drawImage(img, x - size / 2, floor - size * FOOT, size, size)
       g.restore()
     }
     const mark = (x0, x1, tall, text, col) => {
@@ -2955,10 +2993,10 @@ const {
       print(g, text, x0 < w * 0.4 ? w * 0.22 : w * 0.78, at - w * 0.018, w * 0.042, col)
     }
     if (then) {
-      stand(kidMini(), w * 0.21, tallest * (1 - gap), 0.75)
+      stand(kidMini(), w * 0.21, tallest * (1 - gap), 0.75, 0)
       mark(w * 0.08, w * 0.56, tallest * (1 - gap), `${grade} 3월 ${then}cm`, '#7a5b4a')
     }
-    stand(nextMini(y), then ? w * 0.79 : w * 0.72, tallest * (1 - gap * (1 - k)), 1)
+    stand(nextMini(y), then ? w * 0.79 : w * 0.72, tallest * (1 - gap * (1 - k)), 1, 1)
     if (k > 0.98) {
       mark(w * 0.44, w * 0.92, tallest, `지금 ${now}cm`, '#a8322a')
       if (then) {
@@ -3254,17 +3292,20 @@ const {
     // 나간 돈을 덩어리로 나눈다. 빠듯한 집은 학원비가 아니라 월세가 범인일 때가 많다.
     const rent = cost('월세와 관리비'),
       living = cost('생활비'),
+      sent = cost('{첫째} 용돈과 방값'),
       lesson = (m.tuition || 0) + (m.repeat || 0),
       fees = cost('고등학교 등록금'),
       debt = cost('대출 갚기') + cost('이자'),
       fund = cost('대학 통장에 넣기'),
       // ‘설날 세뱃돈과 차례상’은 칸이 좁아 ‘설날’만 적는다.
       extraBill = only ? [only[0].split(/과 |와 | 세뱃| 차례/)[0], only[1]] : ['', 0]
-    const rest = m.spent - rent - living - lesson - fees - debt - fund - extraBill[1]
+    const rest = m.spent - rent - living - sent - lesson - fees - debt - fund - extraBill[1]
     const parts = [
       ['월세', rent],
       // 생활비는 동네를 고를 때 본 그 숫자다. 취미와 차비를 섞으면 첫 달부터 다른 돈이 된다.
       ['생활비', living],
+      // 둘째를 키우는 집에서 나가 사는 첫째한테 보내는 돈(heir.js)
+      ['첫째한테', sent],
       ['학원비', lesson],
       ['등록금', fees],
       // 칸이 여덟이면 긴 이름이 한 줄에 못 선다.
@@ -3352,5 +3393,7 @@ const {
     gradView,
     uniformView,
     yearEndView,
+    // 한 해를 여닫는 장면(yearturn.js)이 빌려 쓴다.
+    yearTools: { enter, later, chips, movedRow, face, sound, music, still, narrow },
   }
 })()

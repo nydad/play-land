@@ -26,7 +26,7 @@
 //   stageday     { key, n }          신청서에 적은 무대. 못 낸 집은 여기서 정한다
 //   photo        { turn, n }         n 은 photoChoices(s) 의 자리
 //   move         { index, loan }     index 가 null 이면 그냥 여기 산다
-//   school       { prefs }           [[1지망, 2지망], …] schoolOptions(s) 와 같은 차례
+//   school       { prefs, n, name }  n 은 schoolPlans(s) 의 자리, prefs 는 [[1지망, 2지망], …] schoolOptions(s) 와 같은 차례
 //   placement    {}                  학교 이름을 보고 넘긴다
 //   highday      {}                  고등학교 발표 봉투를 연다
 //   course       { n, online }       n 은 menus 번호. 우리 학교에 없는 과목이면 online 으로 화면 수업인지
@@ -43,8 +43,8 @@
 //   additional   { id }              추가 모집에 낼 곳, 안 내면 null
 //   end          { go, id, key }     go: 'college' 등록한 곳(id) · 'junior' 전문대(key) · 'retake' 재수 · 'other' 다른 길
 //   retake       { mode }            repeatOptions 번호
-//   eve          { pick }            'study' | 'sleep' | 'fruit'
-//   marks        { pick, picks }     'hear' | 'fridge' | 'evening' | 'forgive' | 'keep'. picks 는 마음에 드는 차례
+//   eve          { pick, sub }       'study' | 'sleep'. 같이 볼 때는 sub 가 과목 번호
+//   marks        { pick, picks }     뒤집기 전 'chicken' | 'guess' | 'self', 약속을 못 지킨 날 'forgive' | 'keep'. picks 는 마음에 드는 차례
 //   notice       { known }           소문 셋(0~2) 가운데 맞힐 것
 //   놀이         { grade, result }   exam rush interview audition talk route notice. grade 0~3 은 얼마나 잘했는지, result 는 { title, body, fx, scene }
 //   그 밖        {}
@@ -231,7 +231,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     if (cost && s.현금 < 0) add('현금', -4 - Math.min(10, cost * 0.12))
     add('방식', manner[way][p.mark] || 0)
     // 이어지는 큰일을 잦아들게 하는 쪽. 아주 급할 때일수록 크게 본다.
-    if (p.heat) add('이어지는일', -p.heat * (0.12 + (s.affair?.heat ?? 40) / 420))
+    if (p.heat && p.heatShown) add('이어지는일', -p.heat * (0.12 + (s.affair?.heat ?? 40) / 420))
     // 까닭을 모를 때는 알아보는 쪽에 마음이 간다. 한 걸음 물러나 듣는 부모일수록 그렇다.
     if (p.clue) add('알아보기', { study: 2, balance: 4, like: 5, easy: 1.5, save: 2.5 }[way])
     if (p.lean) add('목표', p.lean)
@@ -249,7 +249,9 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       const tight = Math.max(t.피로, t.스트레스)
       add('줄임', { study: -4, balance: 0, like: 1.5, easy: 3.5, save: 3 }[way] + tight * 9 + t.현금 * 5)
     }
-    if (p.risk) {
+    // 승부수는 열 번에 여섯 번 넘게 통할 때만 건다.
+    if (p.dare) add('방식', p.dare.n > 60 ? 5 : -60)
+    else if (p.risk) {
       const money = /통장/.test(p.risk) && t.현금 > 0.2
       add('탈', -2 - worried(t) * 6 - (money ? 6 : 0) - (way === 'easy' || way === 'save' ? 1 : 0))
     }
@@ -295,7 +297,10 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
   function chooseFrom(s, picks, asked, key, topic) {
     const way = wayNow(s, asked, key),
       t = troubleOf(s),
-      open = picks.filter((p) => !p.why)
+      can = picks.filter((p) => !p.why),
+      // 냉장고에 붙인 다짐은 다른 길이 있으면 안 깬다.
+      kept = can.filter((p) => !p.vow?.bad),
+      open = kept.length ? kept : can
     if (open.length < 2) {
       const p = open[0] || picks[0]
       return { p, why: reasonFor(s, key, 'only', { t, way, asked, mark: p?.mark }) }
@@ -364,6 +369,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     재수: ['올해가 마지막이라서'],
     여유: ['모아 둔 돈이 있어서', '쓸 때는 써야 해서'],
     공부: ['성적이 오르는 쪽으로', '더 많이 배우는 쪽으로'],
+    다짐: ['냉장고에 붙인 다짐이 있어서', '다짐을 지키려고'],
     변화: ['지난번과 다르게 해 보려고', '한 가지만 하면 지루해서'],
   }
   // 이번 계절에만 있는 카드는 하나하나가 큰일이다. 왜 골랐는지도 저마다 다르다.
@@ -429,6 +435,8 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       if (sameRun(s, base) > 2) add('변화', -0.7 * (sameRun(s, base) - 2))
       if (r.only) add('한정', 0.3 - (t.현금 + (way === 'save' ? 0.6 : 0)) * onceCost(r.only) * 0.04)
       add('기분', (roll(s, 'mind/dir/' + r.key) - 0.5) * 2.6)
+      const vow = vows.card(s, { dir: base, heard: () => seasonHeart(s, { dir: base, board: r.board, once: r.only?.key }).heard, tired: r.after.피로 })
+      add('다짐', vow.need.length * 6 - vow.breaks.length * 9)
       return { r, base, put, total: sum(Object.values(put)) }
     })
     const best = rows.reduce((a, b) => (b.total > a.total ? b : a))
@@ -478,13 +486,14 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       had = old.map(slotSubject),
       fits = (k, d) => !slotReason(s, k, d, s.board)
     old.forEach((k) => take(left.indexOf(k)))
-    return old.map((k, d) => {
+    const filled = old.map((k, d) => {
       if (k !== 'rest' || n < 1) return k
       const at = left.findIndex((x) => fits(x, d) && !had.includes(slotSubject(x))),
         got = take(at < 0 ? left.findIndex((x) => fits(x, d)) : at)
       if (got) n--
       return got || k
     })
+    return vows.board(s, filled)
   }
   // 세 달 동안 내가 할 일. 급한 데로 가고, 오래 못 챙긴 일을 돌아가며 챙긴다.
   function roleFor(s, way, t, helps, net) {
@@ -502,7 +511,8 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       work: (s.현금 < 0 ? 2.7 : t.현금 * 1.5) + (net < 0 ? 0.35 : -0.1) - t.체력 - t.신뢰 * 0.6,
       info: (year(s) > 5 ? 0.25 : 0) + (38 - s.정보) / 60 + ago('info') / 14 - t.체력 * 0.5,
     }
-    const score = (r) => need[r] + bias[r] + (helps.role.includes(r) ? 1.1 : 0) + (roll(s, 'mind/role/' + r) - 0.5) * 0.5
+    const vowed = (r) => { const v = vows.card(s, { role: r }); return v.need.length * 2 - v.breaks.length * 9 }
+    const score = (r) => need[r] + bias[r] + vowed(r) + (helps.role.includes(r) ? 1.1 : 0) + (roll(s, 'mind/role/' + r) - 0.5) * 0.5
     return Object.keys(need).reduce((a, b) => (score(b) > score(a) ? b : a))
   }
 
@@ -566,43 +576,33 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
   // 학교까지 걸리는 시간은 카드에 적혀 있다: 걸어서 12분, 버스로 28분, 지하철로 48분
   function school(s, asked) {
     const way = wayNow(s, asked, 'school'),
-      lists = schoolOptions(s),
-      local = lists.at(-1),
-      buddy = pickOne(s, '친구 지망', local),
-      wish = s.temper.social ? buddy : local[0]
-    const far = (n) => (n === local[0] ? 0 : n === local[1] ? 1 : 2.2),
-      lab = (n) => towns.some((t) => t[5][1] === n),
-      science = [1, 2].includes(mainTrack(s))
-    const score = (n) =>
-      -far(n) * { study: 0.5, balance: 1, like: 0.8, easy: 1.7, save: 1 }[way] +
-      (n === wish ? { study: 0.4, balance: 1, like: 4, easy: 1.2, save: 0.8 }[way] : 0) +
-      (lab(n) === science ? { study: 1.5, balance: 0.7, like: 0.4, easy: 0.1, save: 0.3 }[way] : 0) +
-      roll(s, 'mind/school/' + n) * 0.9
-    // 외고나 자사고에 낸 집은 1지망을 못 쓴다. 칸이 한 줄뿐인 동네에서는 가고 싶은 데를 2지망에 적어야 그리로 간다.
-    // 남해에서는 먼 학교 한 곳만 남아서 고를 것이 없다.
-    const late = shutFirst(s) && !cityZone(s.area),
-      prefs = late && s.area === 5 ? [local.slice(0, 2)] : lists.map((names) => [...names].sort((a, b) => score(b) - score(a)).slice(0, 2)).map((two) => (late ? two.toReversed() : two))
-    // 학교마다 까닭이 다르다. 둘째로 적은 학교에 첫째 학교의 까닭을 대지 않는다.
-    const whyOf = (n) => [
-      ...(n === wish && way !== 'study' && way !== 'easy'
+      local = schoolOptions(s).at(-1),
+      science = [1, 2].includes(mainTrack(s)),
+      // 남해에서 외고나 자사고에 낸 집은 먼 학교 한 곳만 남아서 고를 것이 없다.
+      only = shutFirst(s) && s.area === 5
+    const score = (p) =>
+      -{ 12: 0, 28: 1, 48: 2.2 }[p.min] * { study: 0.5, balance: 1, like: 0.8, easy: 1.7, save: 1 }[way] +
+      (p.wish ? { study: 0.4, balance: 1, like: 4, easy: 1.2, save: 0.8 }[way] : 0) +
+      (p.lab === science ? { study: 1.5, balance: 0.7, like: 0.4, easy: 0.1, save: 0.3 }[way] : 0) +
+      roll(s, 'mind/school/' + p.name) * 0.9
+    const plans = schoolPlans(s),
+      n = only ? 1 : plans.map((p, i) => [score(p), i]).sort((a, b) => b[0] - a[0])[0][1],
+      { name, prefs, wish, lab } = plans[n]
+    const why =
+      wish && way !== 'study' && way !== 'easy'
         ? s.temper.social
-          ? ['{친구}이/가 거기 쓴다고 해서']
-          : ['{아이}이/가 버스를 싫어해서']
-        : []),
-      ...(lab(n) === science && (way === 'study' || n !== local[0]) ? [science ? '과학 동아리가 유명해서' : '책 읽는 동아리가 좋아서'] : []),
-      ...(n === local[0] ? ['걸어서 다닐 수 있어서', '아침에 더 잘 수 있어서'] : n === local[1] ? ['버스로 다닐 만해서'] : ['조금 멀어도 다닐 만해서']),
-    ]
-    // 한 번 댄 까닭은 다시 대지 않는다.
-    const whys = prefs.map((two) => {
-      const said = new Set()
-      return two.map((n) => {
-        const why = whyOf(n).find((v) => !said.has(v)) || ''
-        said.add(why)
-        return tell(s, why)
-      })
-    })
-    const why = whys.at(-1)[late ? 1 : 0]
-    return { prefs, whys, why }
+          ? '{친구}이/가 거기 쓴다고 해서'
+          : '{아이}이/가 버스를 싫어해서'
+        : lab === science && (way === 'study' || name !== local[0])
+          ? science
+            ? '과학 동아리가 유명해서'
+            : '책 읽는 동아리가 좋아서'
+          : name === local[0]
+            ? '걸어서 다닐 수 있어서'
+            : name === local[1]
+              ? '버스로 다닐 만해서'
+              : '조금 멀어도 다닐 만해서'
+    return { prefs, n, name, why: tell(s, why) }
   }
   function course(s, asked) {
     const way = wayNow(s, asked, 'course'),
@@ -665,18 +665,16 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       t = troubleOf(s),
       bet = s.bet?.sub != null && s.bet.turn === s.turn
     const score = {
-      study: { study: 3, balance: 1.6, like: 0.6, easy: -0.6, save: 1.8 }[way] + (bet ? 2 : 0) - Math.max(t.피로, t.스트레스) * 5,
+      study: { study: 3, balance: 2, like: 1.4, easy: 0.4, save: 2 }[way] + (bet ? 2 : 0) - Math.max(t.피로, t.스트레스) * 5,
       sleep: { study: 0.8, balance: 1.2, like: 0.8, easy: 2.4, save: 1.2 }[way] + Math.max(t.피로, t.스트레스) * 3,
-      fruit: { study: 0.4, balance: 1, like: 2, easy: 1.6, save: 1 }[way] + t.신뢰 * 2,
     }
     const at = (k) => score[k] + roll(s, 'mind/eve/' + k) * 1.8,
       pick = Object.keys(score).reduce((a, b) => (at(b) > at(a) ? b : a))
     const why = {
       study: bet ? ['약속한 과목이 있어서'] : way === 'study' ? wayWords.study : ['한 번 더 보면 나을 것 같아서', '틀린 것만 더 보려고'],
       sleep: Math.max(t.피로, t.스트레스) > 0.2 ? ['{아이}이/가 많이 지쳐서', '졸면 다 소용없어서'] : ['푹 자는 게 나아서', '졸면 다 소용없어서'],
-      fruit: t.신뢰 > 0.2 ? ['{아이}과/와 서먹해서'] : ['방해하지 않으려고', '혼자 하게 두려고'],
     }[pick]
-    return { pick, why: say(s, 'eve', why) }
+    return { pick, sub: pick === 'study' ? eveBest(s) : null, why: say(s, 'eve', why) }
   }
   // 화면에 나온 버튼(keys) 가운데 고른다. keys 를 모르면 시험지를 보고 짐작한다.
   function examResult(s, item, asked, keys) {
@@ -685,24 +683,27 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       slip = item?.slip,
       bet = slip?.bet || (s.bet?.sub != null && s.bet.turn === slip?.turn ? s.bet : null),
       lost = bet && slip?.rows?.[bet.sub]?.score < bet.goal
-    const list = keys || (lost ? ['forgive', 'keep'] : ['hear', 'fridge', 'evening'])
-    const diff = slip?.diff ?? 0,
+    const list = keys || (lost ? ['forgive', 'keep'] : ['chicken', 'guess', 'self'])
+    // 한마디는 점수를 보기 전에 한다. 오른 줄 알고 고르면 안 되므로 얼굴만 본다.
+    const day = s.examDay?.turn === slip?.turn ? s.examDay : null,
+      smile = day?.face === 'smile',
       eased = (s.betLog || []).filter((r) => r.forgave).length
     const score = {
       forgive: { study: 0.2, balance: 1.2, like: 2.2, easy: 2.2, save: 0.8 }[way] - eased * 1.1 + t.신뢰 * 2,
       keep: { study: 2, balance: 1.2, like: 0.6, easy: 0.3, save: 1.6 }[way],
-      hear: { study: 0.8, balance: 1.8, like: 2.6, easy: 2, save: 1.6 }[way] + t.신뢰 * 1.5,
-      fridge: { study: 1, balance: 1, like: 1.2, easy: 1.6, save: 1.2 }[way] + (diff > 2 ? 1.2 : -0.4),
-      evening: { study: 2.6, balance: 0.6, like: -0.6, easy: -2, save: -0.6 }[way] + (diff < -4 ? 1.4 : 0) - worried(t) * 5,
+      chicken: { study: 0.8, balance: 1.4, like: 1.8, easy: 2.2, save: 0 }[way] + t.신뢰 * 2 + (smile ? 0 : 0.8),
+      guess: { study: 1.7, balance: 1.3, like: 0.8, easy: 0.9, save: 1.4 }[way] + ((day?.hits ?? 6) - 6) * 0.5,
+      self: { study: 1.4, balance: 1.4, like: 1.6, easy: 1.1, save: 1.6 }[way] + (smile ? 0.7 : -0.3),
     }
+    if (vows.on(s, 'marks')) score.keep -= 9
     const at = (k) => score[k] + roll(s, 'mind/marks/' + k) * 1.4,
       picks = [...list].sort((a, b) => at(b) - at(a))
     const why = {
       forgive: ['열심히 한 건 아니까', '한 번은 봐주고 싶어서'],
       keep: ['약속은 약속이라서', '한 번 봐주면 끝이 없어서'],
-      hear: ['점수보다 얘기가 궁금해서', '왜 그런지 듣고 싶어서'],
-      fridge: diff > 2 ? ['자랑하고 싶어서', '오른 게 기특해서'] : ['못 봤다고 숨길 일은 아니라서'],
-      evening: ['처진 과목이 걱정돼서', '더 처지기 전에 잡아 주려고'],
+      chicken: smile ? ['시험 보느라 고생했으니까'] : ['{아이}이/가 눈을 피해서', '시험 보느라 고생했으니까'],
+      guess: ['이번에는 맞힐 것 같아서', '몇 점인지 짐작이 가서'],
+      self: smile ? ['{아이}이/가 말하고 싶어 하는 얼굴이라서'] : ['제 점수는 직접 보는 게 나아서'],
     }[picks[0]]
     return { pick: picks[0], picks, why: say(s, 'marks', why) }
   }
@@ -1169,7 +1170,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       if (s.repeatMode === 3) return void (s.examPractice += 0.7)
       s.flags.classUntil = s.turn + 5
       s.flags.classSubject = d.sub
-      if (!s.board.includes('live:' + d.sub)) changeBoard(s, '+live:' + d.sub)
+      if (!s.board.includes('live:' + d.sub) && !vows.adds(s, '+live:' + d.sub)) changeBoard(s, '+live:' + d.sub)
     },
     notice(s, d, item) {
       s.seen.notice = s.turn
@@ -1321,14 +1322,36 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       if (!r) return gone(s, item)
       const face = { win: 'cheer', ok: 'home', fail: 'uneasy' }[r.grade]
       // 화면에서는 휴대폰을 내려놓고 눈으로 본다. 그만큼 가까워지는 것도 같이 셈한다.
-      const moved = seen ? [] : joinedMoves(r.moved, applyEffects(s, year(s) === 2 ? '신뢰+2' : '신뢰+1'))
+      const shot = seen ? null : playDays.autoDay(s, 'stage'),
+        moved = seen ? [] : joinedMoves(r.moved, shot ? shot.moved : applyEffects(s, year(s) === 2 ? '신뢰+2' : '신뢰+1'))
       const at = s.queue.indexOf(item),
         slip = { kind: 'receipt', week: s.week, title: r.name, body: r.text, fx: '', moved, scene: { place: r.place, who: 'child', face } }
       if (at < 0) s.queue.unshift(slip)
       else s.queue[at] = slip
       return true
     },
+    summer(s, item) {
+      if (!item.shot && playDays.summerOn(s)) playDays.autoDay(s, 'summer')
+      else endHoliday(s)
+      return gone(s, item)
+    },
+    camp(s, item) {
+      if (!item.done) playDays.keepBag(s, 'camp', playDays.autoBag(s, 'camp'))
+      return gone(s, item)
+    },
+    yut(s, item) {
+      if (!item.done) playDays.autoYut(s)
+      return gone(s, item)
+    },
     photo(s, item, way) {
+      if (playDays.gradOn(s) && !item.watched && !item.result) {
+        if (!item.shot) playDays.autoDay(s, 'grad')
+        else if (!s.keepsakes.some((r) => r.grade === year(s))) {
+          const rec = s.snaps.findLast((r) => r.id === 'grad')
+          playDays.pinGrad(s, rec, rec.best)
+        }
+        return gone(s, item)
+      }
       if (!item.result) keepPhoto(s, photo(s, way).n)
       return gone(s, item)
     },
@@ -1505,7 +1528,6 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     const v = openStory(s, item)
     if (!v) return gone(s, item)
     const r = choose(s, item, autoPick(s, v, way).i)
-    if (r?.hand != null) home.lent = r.hand
     return !!r
   }
   // 작은 일은 자동 부모가 볼 때도 화면에서처럼 저절로 지나간다.

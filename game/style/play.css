@@ -1,1 +1,596 @@
-/* play */
+/* 가방 싸기와 설날 윷놀이 */
+.pk-ghost svg,
+.pk-item svg {
+  display: block;
+}
+.pk,
+.yt {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: 8px;
+  min-width: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.pk-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 15px;
+}
+.pk-clock {
+  flex: 1;
+  height: 12px;
+  overflow: hidden;
+  background: #d8c8ac;
+  border: 2px solid var(--ink);
+}
+.pk-clock i {
+  display: block;
+  height: 100%;
+  background: #3f8f6f;
+  transform-origin: left;
+}
+.pk-clock i.pk-low {
+  background: #d9483a;
+}
+#paper .pk-say,
+#paper .yt-say {
+  display: grid;
+  align-content: center;
+  min-height: 48px;
+  margin: 0;
+  padding: 3px 11px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--ink);
+  background: #fffdf3;
+  border: 2px solid #c9b48c;
+  word-break: keep-all;
+}
+.pk-room {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+/* 가방. 위쪽에 손잡이가 있고 안쪽이 칸이다 */
+.pk-bag {
+  align-self: center;
+  position: relative;
+  margin-top: 9px;
+  padding: 10px;
+  background: #3f69ad;
+  border: 3px solid var(--ink);
+  border-radius: 16px 16px 9px 9px;
+  box-shadow: inset 0 4px #6c97da;
+}
+.pk-bag:before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: -13px;
+  width: 74px;
+  height: 20px;
+  margin-left: -37px;
+  border: 5px solid var(--ink);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+}
+.pk[data-bag='exam'] .pk-bag {
+  background: #4b4560;
+  box-shadow: inset 0 4px #7a7298;
+}
+.pk-cells {
+  position: relative;
+  display: grid;
+  grid-template: repeat(4, var(--pk, 48px)) / repeat(5, var(--pk, 48px));
+  background: #efe3c8;
+}
+.pk-cells > i {
+  border: 1px dashed #b7a47f;
+}
+.pk-cells > i.pk-yes {
+  background: #a6dcae;
+}
+.pk-cells > i.pk-no {
+  background: #f2a79a;
+}
+#paper button.pk-item {
+  position: relative;
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  touch-action: none;
+  cursor: grab;
+}
+#paper .pk-cells button.pk-item {
+  position: absolute;
+  left: calc(var(--x) * var(--pk));
+  top: calc(var(--y) * var(--pk));
+  width: calc(var(--w) * var(--pk));
+  height: calc(var(--h) * var(--pk));
+  background: #fff8;
+  box-shadow: inset 0 0 0 2px #8a765499;
+}
+.pk-item svg {
+  width: 100%;
+  height: 100%;
+}
+.pk-item.pk-gone {
+  opacity: 0.25;
+}
+.pk-in {
+  animation: pk-in 0.24s;
+}
+@keyframes pk-in {
+  40% {
+    transform: scale(1.12);
+  }
+}
+.pk-item em {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font: 700 17px/1 sans-serif;
+  text-shadow:
+    1px 0 var(--ink),
+    -1px 0 var(--ink),
+    0 1px var(--ink),
+    0 -1px var(--ink);
+}
+.pk-star {
+  color: #ffc928;
+}
+.pk-ban {
+  color: #ff5a47;
+}
+.pk-heart {
+  color: #ff8fb0;
+}
+.pk-top .pk-star,
+.pk-top .pk-ban {
+  color: #b86e00;
+}
+.pk-top .pk-ban {
+  margin-left: 6px;
+  color: #b3261a;
+}
+.pk-tray {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+.pk[data-bag='exam'] .pk-tray {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+.pk-spot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  height: 66px;
+  padding: 2px 0 1px;
+  background: #ead9b6;
+  border-radius: 4px;
+}
+.pk-spot:empty {
+  background: #ead9b670;
+}
+#paper .pk-spot button.pk-item {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+}
+.pk-spot svg {
+  width: calc(var(--w) * var(--k) * 21px);
+  height: calc(var(--h) * var(--k) * 21px);
+  max-height: 46px;
+}
+.pk-spot small {
+  overflow: hidden;
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.15;
+  white-space: nowrap;
+  letter-spacing: -0.6px;
+  pointer-events: none;
+}
+.pk-ghost {
+  position: fixed;
+  z-index: 50;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 7px 0 rgba(30, 18, 50, 0.35));
+}
+.pk-ghost svg {
+  width: 100%;
+  height: 100%;
+}
+#paper button.pk-close {
+  margin-top: auto;
+  background: #e9dcc0;
+}
+#paper button.pk-close.pk-ready {
+  background: var(--sun);
+}
+
+/* 윷놀이 */
+.yt-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.yt-top span {
+  min-width: 0;
+}
+.yt-top b {
+  display: block;
+}
+.yt-top i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 5px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+.yt-top small {
+  flex: none;
+  padding: 3px 9px;
+  font-size: 13px;
+  background: #ead9b6;
+}
+.yt-them {
+  text-align: right;
+}
+.yt-us i,
+.yt-man.yt-us {
+  background: #e8583e;
+}
+.yt-them i,
+.yt-man.yt-them {
+  background: #4f7fd0;
+}
+.yt-room,
+.yt-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.yt-side {
+  flex: 1;
+}
+.yt-board {
+  position: relative;
+  align-self: center;
+  width: min(100%, calc(100svh - 386px));
+  min-width: 188px;
+  max-width: 340px;
+}
+.yt-board svg {
+  display: block;
+  width: 100%;
+}
+#paper .yt-man {
+  position: absolute;
+  display: grid;
+  place-content: center;
+  box-sizing: border-box;
+  width: 27px;
+  height: 27px;
+  min-width: 0;
+  min-height: 0;
+  margin: -16px 0 0 -13.5px;
+  padding: 0;
+  color: #fff;
+  font: 700 14px/1 sans-serif;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  box-shadow:
+    0 4px 0 var(--ink),
+    inset 0 3px #ffffff66;
+}
+#paper .yt-man.yt-them {
+  margin-left: -11px;
+}
+#paper button.yt-pick {
+  z-index: 3;
+  outline: 3px solid #ffd35c;
+  animation: yt-pick 0.7s infinite alternate;
+}
+#paper button.yt-pick:after {
+  content: '';
+  position: absolute;
+  inset: -12px;
+}
+@keyframes yt-pick {
+  to {
+    transform: translateY(-5px);
+  }
+}
+.yt-hop {
+  animation: yt-hop 0.2s;
+}
+@keyframes yt-hop {
+  50% {
+    transform: translateY(-9px) scale(1.12);
+  }
+}
+/* 멍석과 윷가락. 배(흰 쪽)와 등(엑스표가 있는 쪽) */
+.yt-mat {
+  position: relative;
+  flex: 1 1 104px;
+  min-height: 92px;
+  max-height: 170px;
+  overflow: hidden;
+  background: repeating-linear-gradient(0deg, #d9b878 0 6px, #cba765 6px 8px);
+  border: 3px solid var(--ink);
+}
+.yt-mat > b {
+  position: absolute;
+  z-index: 2;
+  right: 10px;
+  top: 6px;
+  font:
+    700 34px/1 Gal,
+    monospace;
+  color: #fffdf3;
+  text-shadow:
+    3px 0 var(--ink),
+    -3px 0 var(--ink),
+    0 3px var(--ink),
+    0 -3px var(--ink),
+    2px 2px var(--ink),
+    -2px -2px var(--ink);
+}
+.yt-big {
+  animation: yt-big 0.35s;
+}
+@keyframes yt-big {
+  0% {
+    transform: scale(2);
+  }
+}
+.yt-stick {
+  position: absolute;
+  left: calc(50% - 50px);
+  top: 12%;
+  width: 100px;
+  height: 76%;
+}
+.yt-stick i {
+  display: block;
+  box-sizing: border-box;
+  width: 19px;
+  height: 100%;
+  margin: 0 auto;
+  background:
+    linear-gradient(45deg, transparent 44%, #f4dfb5 44% 56%, transparent 56%) 50% 12% / 13px 13px no-repeat,
+    linear-gradient(-45deg, transparent 44%, #f4dfb5 44% 56%, transparent 56%) 50% 12% / 13px 13px no-repeat,
+    linear-gradient(45deg, transparent 44%, #f4dfb5 44% 56%, transparent 56%) 50% 50% / 13px 13px no-repeat,
+    linear-gradient(-45deg, transparent 44%, #f4dfb5 44% 56%, transparent 56%) 50% 50% / 13px 13px no-repeat,
+    linear-gradient(45deg, transparent 44%, #f4dfb5 44% 56%, transparent 56%) 50% 88% / 13px 13px no-repeat,
+    linear-gradient(-45deg, transparent 44%, #f4dfb5 44% 56%, transparent 56%) 50% 88% / 13px 13px no-repeat,
+    linear-gradient(90deg, #6b3f26, #96603a 45%, #6b3f26);
+  border: 3px solid var(--ink);
+  border-radius: 9px;
+}
+.yt-stick.yt-flat i {
+  background: linear-gradient(90deg, #fff3d2 0 22%, #f6dfae 22% 78%, #dcbc83 78%);
+}
+.yt-act {
+  position: relative;
+  display: grid;
+  gap: 7px;
+}
+.yt-power {
+  position: relative;
+  height: 20px;
+  overflow: hidden;
+  background: #4a3a5e;
+  border: 3px solid var(--ink);
+}
+.yt-power u {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  left: var(--sweet);
+  width: var(--sweet-w);
+  background: #ffd35c;
+}
+.yt-power i {
+  position: absolute;
+  z-index: 2;
+  inset: 4px 0;
+  background: #e8583e;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+#paper button.yt-throw {
+  min-height: 56px;
+  margin: 0;
+  touch-action: none;
+}
+[data-hold] button.yt-throw {
+  transform: translateY(3px);
+}
+.yt-act[data-ask] > :is(.yt-power, .yt-throw) {
+  visibility: hidden;
+}
+.yt-pair {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+#paper .yt-pair button {
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 6px 8px;
+  text-align: center;
+  font-size: 17px;
+}
+#paper .yt-pair small {
+  display: block;
+  margin-top: 3px;
+  font-size: 14px;
+}
+@media (min-width: 811px) {
+  #book[data-game][data-view='race'] #shell {
+    display: block;
+  }
+  .pk-room {
+    flex-direction: row;
+    align-items: center;
+    gap: 20px;
+  }
+  .pk-tray,
+  .pk[data-bag='exam'] .pk-tray {
+    flex: 1;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .pk-spot {
+    height: 88px;
+  }
+  .pk-spot svg {
+    width: calc(var(--w) * var(--k) * 29px);
+    height: calc(var(--h) * var(--k) * 29px);
+    max-height: 62px;
+  }
+  .pk-spot small {
+    font-size: 14px;
+  }
+  .yt-room {
+    flex-direction: row;
+    gap: 22px;
+  }
+  .yt-board {
+    flex: none;
+    width: 400px;
+    max-width: 48%;
+  }
+  #paper .yt-man {
+    width: 38px;
+    height: 38px;
+    margin: -23px 0 0 -19px;
+    font-size: 18px;
+  }
+  .yt-mat {
+    max-height: none;
+  }
+  .yt-stick i {
+    width: 26px;
+  }
+  .yt-top {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #paper button.yt-pick,
+  .yt-hop,
+  .pk-in {
+    animation: none;
+  }
+}
+/* 놀이판만 남긴다. 그림 밑 글은 비어 있다 */
+#book[data-game][data-fit='board'][data-view='race'] #caption {
+  display: none !important;
+}
+@media (max-width: 810px) and (max-height: 620px) {
+  .pk,
+  .yt,
+  .pk-room {
+    gap: 5px;
+  }
+  #paper .pk-say {
+    min-height: 40px;
+  }
+  .pk-bag {
+    margin-top: 6px;
+    padding: 6px;
+  }
+  .pk-spot {
+    height: 58px;
+  }
+  .pk-spot svg {
+    max-height: 38px;
+  }
+  #paper button.pk-close {
+    min-height: 46px;
+  }
+}
+@media (min-width: 811px) {
+  .pk-room {
+    margin-bottom: 8px;
+  }
+}
+@media (max-width: 810px) {
+  .yt-board {
+    width: min(100%, calc(100svh - 424px));
+  }
+}
+/* 가장 작은 휴대폰에서는 판과 멍석을 나란히 놓는다 */
+@media (max-width: 810px) and (max-height: 620px) {
+  .yt-side {
+    display: contents;
+  }
+  .yt-room {
+    display: grid;
+    grid-template-columns: 196px minmax(0, 1fr);
+    gap: 7px;
+  }
+  .yt-board {
+    width: 196px;
+  }
+  .yt-mat {
+    max-height: none;
+  }
+  .yt-room > :is(.yt-side, .yt-say, .yt-act),
+  .yt-say,
+  .yt-act {
+    grid-column: 1 / -1;
+  }
+}
+/* 키가 큰 휴대폰에서는 남는 자리를 가방과 침대 사이에 고르게 나눈다 */
+@media (max-width: 810px) and (min-height: 740px) {
+  .pk-room {
+    flex: 1;
+    justify-content: space-evenly;
+  }
+  .pk-tray {
+    grid-auto-rows: minmax(58px, 82px);
+  }
+  .pk-spot {
+    height: auto;
+  }
+}
+@media (max-width: 372px) {
+  .pk[data-bag='exam'] .pk-tray {
+    column-gap: 0;
+  }
+  .pk[data-bag='exam'] .pk-spot {
+    box-shadow: inset 0 0 0 1px var(--paper);
+  }
+}

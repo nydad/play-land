@@ -47,7 +47,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   ]
   // 고등학교 목표를 붙이거나 원서를 내는 이야기도 방향을 정하는 일이다.
   const steers = (item) => mine.includes(item.kind) || (item.kind === 'story' && (!!storyOf(item.id)?.pick.some((p) => /aim:|send:|hired/.test(String(p.high || ''))) || heavyDay(item)))
-  // 내가 고를 큰일. 이어지는 큰일은 시작된 날과, 잘 끝날지 갈리는 마지막 이야기에서만 멈춘다. 가운데 이야기와 웬만한 고비까지
+  // 내가 고를 큰일. 이어지는 큰일은 시작된 날과, 잘 끝날지 갈리는 마지막 이야기와, 끝나는 날에만 멈춘다. 가운데 이야기와 웬만한 고비까지
   // 다 멈추면 여덟 해에 멈추는 수가 마흔한 번에서 일흔한 번이 되어 자동으로 보는 맛이 없다. 이렇게 하면 쉰세 번쯤이다.
   // 집을 나가거나 쓰러지는 것처럼 가장 무거운 고비(level 3)도 내가 고른다.
   function heavyDay(item) {
@@ -56,6 +56,8 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       now = a && affairs[a.id]
     if (!e || passesBy(s, item)) return false
     if (affairByOpen(item.id)) return true
+    // 큰일이 어떻게 끝나는지는 언제나 내가 고른다. 마지막 이야기를 못 보고 바로 끝나는 일도 있다.
+    if (now && affairEnds(now).includes(item.id)) return !openStory(s, item).only && e.pick.length > 1
     if (item.crisis) return (e.level || 1) > 2 && !openStory(s, item).warm
     if (!now?.beats?.some((b) => b.id === item.id)) return false
     return (a.count || 0) >= (a.shape ? affairBeatsOf(a.id, a.shape) : 99) || a.step >= now.beats.length
@@ -119,6 +121,11 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   const go = () => all('#paper .gold.primary, #paper .yr-go, #under .yr-go, #paper .gold, #under .gold')[0]
   const placeName = (q, id) => colleges[id] && (named(q, colleges[id].title) || named(q, colleges[id].school))
   let kept = null // 계절에 한 번 정한 마음은 그 화면이 끝날 때까지 바꾸지 않는다
+  const shooting = () => {
+    const cam = $('paper').querySelector('.sp-cam')
+    return cam && !('brief' in cam.dataset) ? { wait: true } : go() && { el: go(), why: '' }
+  }
+  const playing = () => ($('paper').querySelector('.pk-on') ? { wait: true } : all('#paper .primary')[0] && { el: all('#paper .primary')[0], why: '' })
   const ways = {
     season(item) {
       if (kept?.item !== item) kept = { item, ...mind(item) }
@@ -195,12 +202,18 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
         n = r.n ?? stageDayOf(s)?.acts.findIndex((a) => a.key === r.key)
       return { el: nth('.yr-act', n), why: r.why }
     },
+    // 사진 찍는 날에는 휴대폰만 꺼낸다. 언제 누를지는 snaps.js 가 정한다.
+    summer: () => shooting(),
+    camp: () => playing(),
+    yut: () => playing(),
+    exam: () => ($('paper').querySelector('.pk-on') ? { wait: true } : undefined),
     stageday(item) {
       const cam = $('paper').querySelector('.yr-cam')
       // 무대가 끝난 뒤의 넘김에는 까닭을 붙이지 않는다. 신청서에 적은 까닭이 엉뚱한 버튼에 붙는다.
       if (!cam) return $('paper').querySelector('.yr-act') ? ways.stageform(item) : go() && { el: go(), why: '' }
       // 무대는 손대지 않고 본다. 끝나면 첫 박수만 친다.
       const { phase } = cam.dataset
+      if (cam.dataset.seat === 'snap' && ['wait', 'open'].includes(phase)) return 'brief' in cam.dataset ? { el: go(), why: '' } : { wait: true }
       if (cam.dataset.idle !== 'true' && ['wait', 'open'].includes(phase))
         return { el: all('.yr-skip')[0], why: '눈으로 보고 싶어서' }
       if (phase === 'hush') return { el: all('.yr-hit')[0], why: '제일 먼저 박수 치려고', quick: true }
@@ -220,21 +233,15 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     // 단추가 둘이다. 쉬러 가지 않고 다음 학년으로 넘어간다.
     yearend: () => go() && { el: go(), why: '' },
     photo(item) {
+      if ($('paper').querySelector('.sp-cam, .sp-prints')) return shooting()
       const r = mind(item)
       return all('.snapCard').length ? { el: nth('.snapCard', r.n ?? 0), why: r.why } : undefined
     },
     school(item) {
-      const r = mind(item),
-        // 1지망이 막힌 집은 2지망 하나만 고르면 된다.
-        want = (r.prefs?.[item.round] || []).slice(item.shut === 'first' ? 1 : 0),
-        have = item.picks?.[item.round] || []
-      if (have.length >= 2) return
-      const next = want.find((n) => !have.includes(n))
-      const card = named('#paper .ad-card:not(.on)', next)
-      if (!card && more()) return { el: more(), why: '', quick: true }
-      return (
-        card && { el: card, why: r.whys[item.round][r.prefs[item.round].indexOf(next)] || '', quick: have.length > 0 }
-      )
+      const r = mind(item)
+      if (item.pick != null) return
+      const card = named('#paper .ad-card:not(.on)', r.name)
+      return card && { el: card, why: r.why }
     },
     course(item) {
       const r = mind(item),
@@ -261,13 +268,13 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     eve(item) {
       const r = mind(item)
       return all('.ed-pick').length
-        ? { el: named('.ed-pick', item.says?.[r.pick]) || nth('.ed-pick', 0), why: r.why }
+        ? { el: r.pick === 'sleep' ? all('.ed-pick').at(-1) : nth('.ed-pick', r.sub ?? 0), why: r.why }
         : undefined
     },
     marks(item) {
       const list = all('.ed-pick'),
         says = s.examDay?.says || {},
-        // 저녁이 꽉 찬 집에는 ‘저녁 하나 바꾸기’가 없다. 화면에 있는 것만 놓고 고른다.
+        // 뒤집기 전의 한마디와 약속을 못 지킨 날이 같은 칸에 놓인다. 화면에 있는 것만 놓고 고른다.
         keys = Object.keys(says).filter((k) => named('.ed-pick', says[k])),
         r = mind(keys.length ? { ...item, keys } : item)
       if (!list.length) return

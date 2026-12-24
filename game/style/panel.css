@@ -547,7 +547,7 @@ button.fp-child:active:enabled {
   margin: 0;
   padding: 1px 0 2px;
   font:
-    700 11px/1 Gal,
+    700 max(11px, var(--least))/1 Gal,
     monospace;
   letter-spacing: -0.4px;
   white-space: nowrap;
@@ -1197,7 +1197,7 @@ button.fp-next:hover:enabled {
   }
   .fp-sub > em {
     padding: 0 1px;
-    font-size: min(11.5px, 3.2cqw);
+    font-size: max(min(11.5px, 3.2cqw), var(--least));
     letter-spacing: -0.5px;
   }
   .fp-sub .fp-t {
@@ -1415,7 +1415,7 @@ button.fp-next:hover:enabled {
 }
 .fp-chain {
   display: grid;
-  grid-template-columns: var(--zf) var(--zh) 50px calc(var(--zh) + 14px) var(--zf) var(--zh);
+  grid-template-columns: var(--zf) var(--zh) 50px calc(var(--zh) + 21px) var(--zf) var(--zh);
   align-items: start;
   gap: 4px;
 }
@@ -1443,7 +1443,7 @@ button.fp-next:hover:enabled {
 .fp-mini .fp-name[data-long] {
   z-index: 1;
   padding-inline: 3px;
-  font-size: 11px;
+  font-size: max(11px, var(--least));
   letter-spacing: -0.5px;
 }
 .fp-chain .fp-heart,
@@ -1476,7 +1476,7 @@ button.fp-next:hover:enabled {
 }
 .fp-line i {
   font:
-    400 11px/1.2 Gal,
+    400 max(11px, var(--least))/1.2 Gal,
     monospace;
   white-space: nowrap;
 }
@@ -1505,7 +1505,7 @@ button.fp-next:hover:enabled {
   z-index: 1;
   left: calc(100% + 1px);
   top: 0;
-  font-size: 10px;
+  font-size: max(10px, var(--least));
 }
 /* 내 줄의 표시가 바로 옆 아이의 글자에 닿지 않게 조금 좁힌다. */
 @media (max-width: 480px) {
@@ -1520,7 +1520,7 @@ button.fp-next:hover:enabled {
 /* 하트에는 머리 위에 하나만 붙인다. 내리막 표시와 같은 쪽이면 그 자리에 숫자까지 적는다. */
 .fp-chain .fp-heart .fp-by {
   top: -11px;
-  font-size: 10px;
+  font-size: max(10px, var(--least));
 }
 .fp-chain .fp-heart[data-slide="down"]:has(.fp-by[data-look="bad loud"])::after,
 .fp-chain .fp-heart[data-slide="held"]:has(.fp-by[data-look="good loud"])::after {
@@ -1538,9 +1538,9 @@ button.fp-next:hover:enabled {
   margin-top: 1px;
   white-space: nowrap;
   font:
-    400 10.5px/1.3 Gal,
+    400 max(10.5px, var(--least))/1.3 Gal,
     monospace;
-  letter-spacing: -0.8px;
+  letter-spacing: -1px;
 }
 .fp-purse {
   container-type: inline-size;
@@ -1556,7 +1556,7 @@ button.fp-next:hover:enabled {
     monospace;
 }
 .fp-purse .fp-n {
-  font-size: clamp(11px, calc(142cqw / var(--len, 6)), 18px);
+  font-size: max(clamp(11px, calc(142cqw / var(--len, 6)), 18px), var(--least));
   line-height: 18px;
   white-space: nowrap;
 }
@@ -1719,7 +1719,7 @@ button.fp-next:hover:enabled {
     --zh: 27px;
   }
   .fp-chain {
-    grid-template-columns: var(--zf) var(--zh) 44px calc(var(--zh) + 14px) var(--zf) var(--zh);
+    grid-template-columns: var(--zf) var(--zh) 44px calc(var(--zh) + 19px) var(--zf) var(--zh);
     gap: 3px;
   }
   .fp-chain .fp-n {
@@ -1727,7 +1727,7 @@ button.fp-next:hover:enabled {
   }
   .fp:not([data-open="true"]) .fp-purse em {
     padding-inline: 4px;
-    font-size: 11px;
+    font-size: max(11px, var(--least));
   }
 }
 .fp[data-open="true"] .fp-purse em:after {
@@ -1874,7 +1874,7 @@ button.fp-next:hover:enabled {
   display: block;
   letter-spacing: -0.7px;
   margin: 0 0 1px !important;
-  font-size: 11px;
+  font-size: max(11px, var(--least));
 }
 .fp-up.bad {
   background: #a33c2a;
@@ -2089,7 +2089,7 @@ button.fp-next:hover:enabled {
   top: -22px;
   z-index: 4;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 5px;
   margin: 1px -14px 0;
   padding: 11px 8px 0;
@@ -2519,7 +2519,7 @@ button.fp-next:hover:enabled {
 }
 .fp-foot em {
   display: block;
-  font-size: 11px;
+  font-size: max(11px, var(--least));
   color: #6d4a2c;
 }
 .fp-more {
@@ -2910,7 +2910,7 @@ button.fp-next:hover:enabled {
   margin-bottom: 2px;
 }
 .fp-fell .fp-slide {
-  font-size: 11.5px;
+  font-size: max(11.5px, var(--least));
   line-height: 1.24;
 }
 /* 낮은 PC 화면에서는 세모가 납작해서 한 줄만 남긴다. ▼ 는 하트에 이미 있다. */
@@ -2956,7 +2956,7 @@ button.fp-next:hover:enabled {
 /* 태블릿을 세우거나 휴대폰을 옆으로 돌리면 두 얼굴 사이가 좁다. 글이 얼굴에 가리지 않게 앞말만 남긴다. */
 @container family (max-width: 300px) {
   .fp-mid .fp-tag {
-    font-size: 11px;
+    font-size: max(11px, var(--least));
     letter-spacing: -0.7px;
   }
   .fp-mid .fp-slope {
@@ -3068,7 +3068,7 @@ button.fp-next:hover:enabled {
   left: 3px;
   top: 50%;
   margin: 0;
-  font: 700 11px/1 Gal, monospace;
+  font: 700 max(11px, var(--least))/1 Gal, monospace;
   color: #fff4dc;
   text-shadow: 1px 0 #1a1830, -1px 0 #1a1830, 0 1px #1a1830, 0 -1px #1a1830;
   transform: translateY(-50%);
@@ -3217,7 +3217,7 @@ button.fp-next:hover:enabled {
   }
   .fp-care b {
     padding-inline: 5px;
-    font-size: 11.5px;
+    font-size: max(11.5px, var(--least));
     letter-spacing: -0.4px;
   }
   .fp-care span {
@@ -3524,5 +3524,21 @@ button.fp-next:hover:enabled {
   .fp-years button {
     min-height: 48px;
     padding: 3px 7px;
+  }
+}
+/* 글자를 크게 켠 작은 휴대폰(폭 330px 쯤). 통장 숫자가 판 밖으로 나가지 않게 얼굴과 하트를 조금 줄인다. */
+@media (max-width: 345px) {
+  #book .fp:not([data-open="true"]) .fp-strip {
+    --zf: 32px;
+    --zh: 25px;
+    padding-inline: 8px;
+  }
+  #book .fp-chain {
+    grid-template-columns: var(--zf) var(--zh) 44px calc(var(--zh) + 21px) var(--zf) var(--zh);
+    gap: 2px;
+  }
+  /* 화면이 1.15배로 커져 있어서 눈에는 12px 로 보인다. */
+  #book .fp-both i {
+    font-size: 10.5px;
   }
 }

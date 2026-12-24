@@ -237,7 +237,9 @@ function pressure(s) {
     vacation = isVacation(s),
     done = finished(s),
     sprint = lastSprint(s) ? 1 : 0
-  const school = done ? 6 : st === 3 ? [9, 15, 25, 31][s.repeatMode] : [15, 21, 25][st] - (vacation ? 10 : 0)
+  const school = done ? 6 : st === 3 ? [9, 15, 25, 31][s.repeatMode] : [15, 21, 26][st] - (vacation ? 10 : 0)
+  // 몇 해 동안 시킨 취미가 아이 몸에 남긴 몫(gifts.js)
+  const gift = (k) => (typeof gifts === 'undefined' ? 0 : gifts.push(s, k))
   const F = limit(
     school +
       load +
@@ -248,6 +250,7 @@ function pressure(s) {
       (t.resilient ? 4 : 0) +
       (on(s, 'weak') ? 8 : 0) -
       (s.dir === 'easy' ? 4 : 0) +
+      gift('피로') +
       Math.max(0, s.commute - 12) * 0.1,
   )
   const near = s.role === 'near' ? 1 : 0,
@@ -282,8 +285,9 @@ function pressure(s) {
       (s.부부 - 50) * 0.14 +
       (s.예민 - 30) * 0.1 +
       (t.sensitive ? 4 : 0) -
-      (on(s, 'cat') ? 3 : 0) -
+      (typeof homeThings === 'undefined' ? 0 : homeThings.petCalm(s)) -
       natureCount(s) * 0.7 +
+      gift('스트레스') +
       ({ study: 2, balance: -2, easy: -4 }[s.dir] || 0) +
       home.hope[st] +
       // 등을 돌리고 사는 집의 아이는 눈치를 보느라 쉬어도 쉬는 게 아니다.
@@ -295,6 +299,7 @@ function pressure(s) {
       behind * 0.15 +
       greedWill[greed] +
       n('hobby') * 6 +
+      gift('열정') +
       n('family') * 2 +
       (board.some((k) => tasteOf(k) === s.affinity) ? 3 : 0) +
       ({ like: 4, balance: 2, study: -2 }[s.dir] || 0) -
@@ -349,7 +354,9 @@ function pressure(s) {
       Math.max(0, 52 - s.체력) * 0.6 +
       Math.max(0, 45 - s.부부) * 0.4 +
       (s.현금 < 0 ? 12 : 0) +
-      Math.max(0, s.스트레스 - 50) * 0.2,
+      Math.max(0, s.스트레스 - 50) * 0.2 -
+      // 강아지와 걷는 저녁
+      (typeof homeThings === 'undefined' ? 0 : homeThings.petWalk(s) * 3),
   )
   const B = limit(
     50 -
@@ -394,6 +401,9 @@ function pressure(s) {
           '친구',
           46 +
             (t.social ? 7 : 0) +
+            gift('친구') +
+            // 단짝과 같은 반이 됐는지(klass.js)
+            (typeof klass === 'undefined' ? 0 : klass.push(s)) +
             n('hobby:1') * 13 +
             n('study') * 4 +
             n('hobby:3') * 4 -
@@ -401,8 +411,8 @@ function pressure(s) {
             alone * 4 +
             (on(s, 'phone') ? 4 : 0),
         ),
-        // 따돌림처럼 친구를 잃는 일이 벌어지는 동안에는 빠르게 멀어진다.
-        affairPush(s, '친구') < 0 ? 0.08 : 0.03,
+        // 따돌림처럼 친구를 잃는 일이 벌어지는 동안에는 빠르게 멀어진다. 단짝과 깊이 사귀게 한 집은 멀어진 뒤에 두 배로 빨리 돌아온다.
+        affairPush(s, '친구') < 0 ? 0.08 : 0.03 * (s.친구 < 50 && typeof gifts !== 'undefined' ? gifts.mend(s) : 1),
       ],
       자율: [
         limit(
@@ -426,6 +436,7 @@ function pressure(s) {
             Math.max(0, s.피로 - 50) * 0.5 -
             Math.max(0, s.스트레스 - 50) * 0.35 +
             n('self') * 1.5 +
+            gift('집중') +
             n('hobby:3') * 3 -
             (on(s, 'phone') ? 5 : 0),
         ),
@@ -777,7 +788,7 @@ function monthMoney(s, plain = false) {
       [2, 8, 10, 12],
     ][s.family.diff][st] +
     (on(s, 'phone') ? 3 : 0) +
-    (on(s, 'cat') ? 6 : 0) +
+    (typeof homeThings === 'undefined' ? 0 : homeThings.petCost(s)) +
     (on(s, 'separate') ? 42 : 0) +
     share('manners') -
     (on(s, 'tight') ? 22 : 0)
@@ -799,12 +810,14 @@ function monthMoney(s, plain = false) {
     apart = only?.monthly || 0,
     // 대학 통장으로 가는 돈. 살림 통장이 마이너스면 못 넘어간다.
     fund = fundSaving(s),
-    loose = looseSpending(s)
+    loose = looseSpending(s),
+    // 둘째를 키우는 집은 나가 사는 첫째한테 용돈과 방값을 보낸다(heir.js).
+    upkeep = heir.upkeep(s)
   // 짝의 회사가 어려운 철에는 수당이 끊긴다.
   const lost = jobless ? 0 : spellOf(s)?.pay?.[s.family.diff] || 0,
     income = salary[0] + salary[1] - lost + side + partnerSide + weekend
   const spent =
-    living + loose + housing + tuition + play + rides + highFee + repeat + repay + interest + apart + fund + (bill?.[1] || 0)
+    living + loose + upkeep + housing + tuition + play + rides + highFee + repeat + repay + interest + apart + fund + (bill?.[1] || 0)
   return {
     income,
     salary,
@@ -830,6 +843,7 @@ function monthMoney(s, plain = false) {
       ['둘 다 나가는 주말 일', weekend],
       ['생활비', -living],
       ['통장 믿고 더 쓴 돈', -loose],
+      ['{첫째} 용돈과 방값', -upkeep],
       ['월세와 관리비', -housing],
       ['학원과 과외', -tuition],
       ['취미와 가족 저녁', -play],
@@ -1105,6 +1119,7 @@ function feedOf(act) {
           // 회사에 뽑힌 고3의 집에는 안 나오는 줄
           college: collegeTalk.test(r.t),
           stuff: stuffIn(r.t),
+          amiss: ['away', 'result', 'dormback'].includes(r.act) ? [] : amissOf(String(r.t)),
           grain: grainOf(r.t),
           habit: lineHabit(r.t),
         },
@@ -1149,6 +1164,7 @@ function feedLine(s, act, extra = {}) {
     // 회사에 다니는 아이도 1월이면 학교에 안 간다. 수능을 안 봐서 달력으로만 안다.
     if (s.turn >= 118 && year(s) === 9 && on(s, 'hired') && /교복|등교|교문|담임|급식|매점|야자|수업|교실/.test(String(r.t))) continue
     if (mutes.length && mutes.some((m) => m.test(String(r.t)))) continue
+    if (odd.amiss.length && amiss(s, String(r.t), odd.amiss)) continue
     if ((s.hush > 0 || affairHeavy(s)) && sunny(r)) continue
     if (!extra.again && staleStuff(s, odd.stuff)) continue
     if (extra.out != null && r.out != null && r.out !== extra.out) continue
@@ -1165,6 +1181,8 @@ function feedLine(s, act, extra = {}) {
       (last == null ? 2 : 0) +
       (r.sub != null ? 0.25 : 0) +
       (r.if || r.months ? 0.35 : 0) +
+      // 앞 회차에서 이어진 집에만 나오는 줄(feed-n.js)
+      (r.own || 0) +
       (r.st ? 0.15 : 0) -
       (odd.grain && odd.grain === s.grain ? 0.9 : 0) -
       habitCost(s.habit, odd.habit) -
@@ -1203,6 +1221,18 @@ const atCamp = (s) => s.seen['d-winter-camp'] === s.turn || s.queue.some((q) => 
 const awayNow = (s) => atCamp(s) || (s.holiday?.kind === 3 && s.holiday.turn === s.turn && s.week < 2) || dormWeek(s)
 // 2월은 종업식이 지나면 학교에 안 간다. 이때는 등교하는 줄이 나오지 않는다.
 const schoolOut = (s) => month(s) === 2 && s.week > 1
+// 학교 안 가는 아침(affairs-d.js)이 한창이라 학교에 거의 못 가는 때
+const absentNow = (s) => s.affair?.id === 'skip' && s.affair.heat >= 46
+// 달력과 어긋나는 글을 거른다. [글에 이런 말이 있으면, 이런 때에는 안 나온다]
+const amissBook = [
+  [/급식|조퇴하고|모둠 발표|학교에서 와서|학교에 가서 물어|체육 시간[만을]|[1-7]교시|쉬는 시간|체육복|흰 양말|학교에서 온|학교에 늦|하굣길|등굣길|수업 시간|알림장/, (s, t) => (isVacation(s) || schoolOut(s)) && !/방학|윈터스쿨|개학/.test(t)],
+  [/붕어빵|귤|목도리|뜨개질|군고구마|손난로|핫팩/, (s) => month(s) > 3 && month(s) < 10],
+  [/모기|선풍기|에어컨|수박|팥빙수|매미/, (s, t) => (month(s) > 10 || month(s) < 4) && !/지난여름|작년 여름|여름에/.test(t)],
+  [/시험 기간|시험이 다음 주/, (s) => [1, 2, 3, 8].includes(month(s))],
+  [/학교에서|급식|교실|수업|체육|등교|하굣길|동아리|발표|쪽지 시험|지난번 시험지|반 애들|학교에 있다|학교에 남아서|선생님이 시험에|선생님한테 물어|조별 과제|쉬는 시간/, (s, t) => absentNow(s)],
+]
+const amissOf = (t) => amissBook.flatMap(([words], i) => (words.test(t) ? [i] : []))
+const amiss = (s, t, list = amissOf(t)) => list.some((i) => amissBook[i][1](s, t))
 // 첫사랑 이야기(stories-f.js)를 지나 지금도 사귀고 있나
 const dating = (s) => s.seen['f-hangup'] != null && !['w-breakup-open', 'e-enlist'].some((id) => s.seen[id] != null) && !(s.flags.moved >= s.seen['f-hangup'])
 // 고등학교에 가기 전. 이때는 멈추는 일도 글도 적게 한다.
@@ -1246,18 +1276,33 @@ function linesNow(s, nights) {
 }
 // 중학생 집에서 고등학교 얘기가 흐를 때인가. 목표나 낸 원서가 있는 집과, 배정을 기다리는 중3 1월이다.
 const highTalk = (s) => year(s) < 7 && s.turn < 83 && !!s.high && (!!s.high.aim || Object.keys(s.high.sent).length > 0 || s.turn === 82)
-// 학교 안 가는 아침(affairs-d.js)이 한창이라 학교에 거의 못 가는 때
-const absentNow = (s) => s.affair?.id === 'skip' && s.affair.heat >= 46
-// 달력과 어긋나는 글을 거른다. [글에 이런 말이 있으면, 이런 때에는 안 나온다]
-const amissBook = [
-  [/급식|조퇴하고|모둠 발표|학교에서 와서|학교에 가서 물어|체육 시간[만을]|[1-7]교시|쉬는 시간|체육복|흰 양말|학교에서 온|학교에 늦|하굣길|등굣길|수업 시간|알림장/, (s, t) => (isVacation(s) || schoolOut(s)) && !/방학|윈터스쿨|개학/.test(t)],
-  [/붕어빵|귤|목도리|뜨개질|군고구마|손난로|핫팩/, (s) => month(s) > 3 && month(s) < 10],
-  [/모기|선풍기|에어컨|수박|팥빙수|매미/, (s, t) => (month(s) > 10 || month(s) < 4) && !/지난여름|작년 여름|여름에/.test(t)],
-  [/시험 기간|시험이 다음 주/, (s) => [1, 2, 3, 8].includes(month(s))],
-  [/학교에서|급식|교실|수업|체육|등교|하굣길|동아리|발표|쪽지 시험|지난번 시험지|반 애들|학교에 있다|학교에 남아서|선생님이 시험에|선생님한테 물어|조별 과제|쉬는 시간/, (s, t) => absentNow(s)],
-]
-const amissOf = (t) => amissBook.flatMap(([words], i) => (words.test(t) ? [i] : []))
-const amiss = (s, t, list = amissOf(t)) => list.some((i) => amissBook[i][1](s, t))
+// 짝, 할머니, 이웃, 날씨 같은 살림 얘기. 초등과 중학교는 여섯 주, 고등학교는 네 주에 한 번 차례가 온다.
+// 조짐이 보이는 동안과 무거운 일이 있던 주, 시험 주는 건너뛴다. 덜 나온 갈래부터 나와서 같은 사람 얘기가 잇달지 않는다.
+const lifeGap = (s) => (early(s) ? 6 : 4)
+function lifeLine(s) {
+  if (s.omen || s.hush > 0 || examPhase(s) === 0 || (early(s) && s.week % 2) || weekNo(s) - (s.lifeAt ?? -9) < lifeGap(s)) return null
+  const told = (s.lifeTold ||= {}),
+    off = isVacation(s) ? 'vacation' : schoolOut(s) ? 'sleep' : year(s) >= 10 ? 'morning' : 'school',
+    kinds = ['partner', 'me', 'friend', 'weekend', 'neighbor', 'grandma', 'weather', 'town', off, schoolOut(s) ? 'sleep' : 'morning', s.week === 3 ? 'money' : 'sleep']
+      .map((act) => [act, (told[act] || 0) + roll(s, 'life/' + s.week + act) * 1.6])
+      .sort((a, b) => a[1] - b[1])
+  for (const [act] of kinds) {
+    const line = feedLine(s, act, { when: examPhase(s) })
+    if (!line) continue
+    told[act] = (told[act] || 0) + 1
+    s.lifeAt = weekNo(s)
+    if (act === 'town') s.townSeen = s.area
+    return line
+  }
+  return null
+}
+// 학교에 못 가는 동안 지나간 가을 무대. 무대를 보러 가는 대신 그날 저녁을 한 줄로 적는다.
+function stageOffLine(s) {
+  if (s.flags.stageOff !== weekNo(s)) return null
+  delete s.flags.stageOff
+  const day = stageDayOf(s)
+  return sceneLine(s, 'affair', { t: `오늘이 ${day.name} 날인데 {아이}은/는 배가 아파서 학교에 못 갔다. 저녁에 담임 선생님이 반 사진을 보내 주셨다. 맨 뒷줄에 {아이} 자리를 하나 비워 두고 찍으셨다고 한다.`, place: 'room', who: 'child', face: 'quiet', run: 'phone', emote: '...' }, { affair: true })
+}
 function otherLines(s, nights, must) {
   const lines = [],
     put = (line) => line && lines.push(line)
@@ -1267,19 +1312,33 @@ function otherLines(s, nights, must) {
   // 배치표의 불이 꺼지거나 켜진 주에는 그 얘기부터 한다.
   if (typeof lampLine === 'function' && put(lampLine(s))) return lines
   if (awayNow(s) && put(feedLine(s, 'away'))) return lines
+  if (put(stageOffLine(s))) return lines
   // 저절로 지나가는 큰일의 한 장면. 무슨 일이 있었는지와 어떻게 했는지, 두 줄이다.
   const tale = affairTale(s)
   if (tale) return tale
-  // 지금 벌어진 큰일이 먼저고, 그다음이 몇 주 전에 고른 일의 뒷모습이다.
-  if (put(affairLine(s))) return lines
+  // 몇 해 시킨 취미가 힘이 된 주. 도장이 찍히는 줄이라 다른 얘기에 밀리지 않는다(gifts.js).
+  if (!must && examPhase(s) !== 0 && typeof gifts !== 'undefined' && put(gifts.line(s))) return lines
   // 초등과 중학교는 빨리 지나간다. 두 주에 한 번만 글이 나오고, 나와도 한 줄이다. 고등학교부터 찬찬히 본다.
   const young = early(s)
+  // 문자에 거듭 답을 안 한 집에서는 아이가 저녁에 그 얘기를 꺼낸다(buzz.js).
+  if (!must && !s.omen && examPhase(s) !== 0 && put(buzz.line(s))) return lines
+  // 걱정거리와 뒷이야기만 몇 달씩 이어지면 사는 집처럼 안 보인다. 한동안 안 나왔으면 그 주는 살림 얘기부터 한다.
+  // 집에 새로 생긴 물건, 몇 해 지난 물건, 같이 사는 동물(things.js)
+  if (!must && !(young && s.week % 2) && typeof homeThings !== 'undefined' && put(homeThings.line(s))) return lines
+  if (!must && typeof gifts !== 'undefined' && put(gifts.echo(s))) return lines
+  if (!must && put(lifeLine(s))) return lines
+  // 첫사랑이 있는 집에는 두 달에 한 번쯤 그 아이 얘기가 흐른다.
+  if (!must && typeof hearts !== 'undefined' && put(hearts.line(s))) return lines
+  // 지금 벌어진 큰일이 먼저고, 그다음이 몇 주 전에 고른 일의 뒷모습이다.
+  if (put(affairLine(s))) return lines
   if (young && s.week % 2 && examPhase(s) !== 0 && !must) {
     if (s.hush > 0) s.hush--
     return lines
   }
   // 곧 올 이야기에서 떠올릴 단서는 그 이야기보다 먼저 보여야 한다.
   if (put(clueLine(s, true))) return lines
+  // 초5 때 같이 놀던 넷의 소식과 내 얘기. 몇 달에 한 번이다(paths.js).
+  if (typeof paths !== 'undefined' && put(paths.line(s))) return lines
   if (put(wakeLine(s)) || put(afterLine(s)) || put(clingLine(s))) return lines
   // 할 줄 모르던 것을 할 줄 알게 된 날. 이 줄에는 도장이 찍힌다.
   // 시험이 끝난 뒤에 문제집을 채점하지는 않는다.
@@ -1395,12 +1454,15 @@ function dormLines(s) {
         afterLine,
         fundLine,
         (s) => s.grown && !(s.hush > 0) && grownLine(s),
+        (s) => typeof paths !== 'undefined' && paths.line(s, onlyWeekend),
       ]
     for (const work of told) {
       const line = work(s)
       if (line && !weekdayTalk.test(line.text) && put(line)) return lines
     }
   }
+  if (when !== 0 && typeof gifts !== 'undefined' && (put(gifts.line(s)) || put(gifts.echo(s)))) return lines
+  if (typeof homeThings !== 'undefined' && put(homeThings.line(s))) return lines
   if (s.hush > 0) s.hush--
   const own = away ? ['dorm', 'high'] : ['dormhome', 'high']
   if (roll(s, 'dorm/' + s.week) < (away ? 0.36 : 0.3)) own.reverse()
@@ -1468,11 +1530,17 @@ function weekTick(s) {
   beat.power = round(passed.power)
   beat.slips = weekSlips(s)
   beat.lines = weekLines(s, passed.nights)
+  // 아이가 보낸 문자. 일감 줄에 넣지 않으므로 날짜가 멈추지 않는다.
+  beat.buzz = buzz.week(s)
+  // 다짐 때문에 생긴 일은 할 말이 없는 주에 한 줄로 흐른다.
+  const vowed = beat.lines.length ? null : vows.line(s)
+  if (vowed) beat.lines.push(vowed)
   // 처음 위험한 선을 넘은 주에는 그 줄 밑에 무슨 뜻인지 적어 준다.
   if (beat.lines.length && !beat.lines.some((l) => l.why)) {
     const why = edgeNote(s)
     if (why) Object.assign(beat.lines.at(-1), { why, whyTone: 'bad' })
   }
+  vows.week(s)
   countStreaks(s)
   // 세 달 결과의 그래프에 쓴다. 피곤함과 스트레스를 주마다 적고 열세 주만 남긴다.
   s.trace = [...(s.trace || []), [Math.round(s.피로), Math.round(s.스트레스)]].slice(-13)
@@ -1482,7 +1550,10 @@ function weekTick(s) {
     if (s.turn >= lastTurn(s)) {
       s.week = 3
       if (!s.queue.some((q) => q.kind === 'end')) s.queue.push({ kind: 'end', week: 3 })
-    } else beat.month = closeMonth(s)
+    } else {
+      beat.month = closeMonth(s)
+      heir.month(s)
+    }
   } else backToDorm(s)
   // 그 주의 다른 줄과 월말 셈까지 끝난 값으로 적는다. 가족 판의 수와 글의 수가 다르면 안 된다.
   for (const l of beat.lines) if (l.slide) slideSettle(s, l)
@@ -1495,6 +1566,10 @@ function weekTick(s) {
     beat.slips = [...beat.slips]
   }
   affairWeek(s)
+  if (absentNow(s) && s.queue.some((q) => q.kind === 'stageday' && q.week <= s.week)) {
+    s.queue = s.queue.filter((q) => q.kind !== 'stageday')
+    s.flags.stageOff = weekNo(s)
+  }
   // 다음 주에 무엇이 기다리는지 보고 나서 고비를 부른다. 그래야 다른 일과 한 주에 겹치지 않는다.
   const crisis = typeof findCrisis === 'function' ? findCrisis(s) : null
   if (crisis) {
@@ -1648,6 +1723,9 @@ function closeMonth(s) {
     if ((s.count['h-limit'] || 0) < 3) s.due.push({ turn: s.turn + 1, id: 'h-limit' })
   } else if (broke(s) && s.turn - (s.seen['h-broke'] ?? -9) >= 6)
     s.due.push({ turn: s.turn + 1, id: 'h-broke' })
+  vows.month(s)
+  if (typeof asks !== 'undefined') asks.month(s)
+  if (typeof gifts !== 'undefined') gifts.month(s)
   const closed = { turn: s.turn, stamp: stamp(s), ...money, cash: s.현금, cut }
   s.turn++
   s.week = 0
@@ -1724,8 +1802,9 @@ function yieldOf(s, plan, dir = 'study') {
   }
   return sum(five.map((k) => z[k] - s[k]))
 }
+// 세 달마다 내가 정한 취미가 먼저다(season.js). 안 정한 집은 아이가 바라는 것으로 한다.
 const favoriteHobby = (s) =>
-  s.wish && s.wish < 6 ? s.wish : s.temper.social ? 1 : [4, 2, 2, 5][mainTrack(s)]
+  s.hobbyPick || (s.wish && s.wish < 6 ? s.wish : s.temper.social ? 1 : [4, 2, 2, 5][mainTrack(s)])
 // 수학, 영어, 국어는 이만큼 앞서 있어도 먼저 넣는다. 늘 이 셋만 넣으면 고3에 사회와 과학만 5등급으로 남는다.
 const headStart = [3, 5, 4, 0, 0]
 function planBoard(s, dir = s.dir) {
@@ -1734,7 +1813,8 @@ function planBoard(s, dir = s.dir) {
     ok = comfort(s),
     hobby = 'hobby:' + favoriteHobby(s),
     free = s.repeatMode === 3 && st === 3
-  if (highOf(s).dorm && !finished(s)) return dormBoard(s, dir)
+  // 냉장고에 다짐을 붙인 집은 추천부터 그 다짐을 지킨다(vows.js).
+  if (highOf(s).dorm && !finished(s)) return vows.board(s, dormBoard(s, dir))
   if (year(s) === 9 && on(s, 'hired')) return jobBoard(dir, hobby)
   if (finished(s)) return ['hobby:1', 'rest', hobby, 'rest', 'family', 'hobby:1', 'family']
   const seat =
@@ -1784,7 +1864,7 @@ function planBoard(s, dir = s.dir) {
     const twin = list.findIndex((k) => lessonKind(k) && slotSubject(k) === s.flags.classSubject)
     list[twin < 0 ? 0 : twin] = seat
   }
-  list = cheaper(s, list)
+  list = vows.board(s, cheaper(s, list))
   // 학원 대신 인강을 듣는 집은 저녁을 거의 혼자 보낸다. 4일째부터는 친구와 하는 스터디로 돌린다.
   const lonely = () => list.filter((k) => /^(self|online)/.test(k)).length > 3
   for (let i = list.length - 1; !free && i >= 0 && lonely(); i--)
@@ -2069,17 +2149,21 @@ function setSeason(s, choice = {}) {
     s.board[night.day] = night.key
     s.flags.childKey = night.key
   }
+  if (choice.hobby) s.hobbyPick = choice.hobby
+  // 아이가 지금 제일 하고 싶어 하는 취미를 시켜 준 계절
+  const wished = choice.hobby && choice.hobby === s.wish && s.board.includes('hobby:' + s.wish)
   s.seasonAt = s.turn
   // 마음이 움직이는 것과 카드값이 나가는 것까지 이 계절의 일로 친다.
   const before = snapshot(s),
     { heard, full, fx } = seasonHeart(s, { dir: s.dir, board: s.board, once: only?.key }),
     spent = card ? settleOnce(s, only?.key) : null
   s.pace = paceOf(forecast(s))
-  const moved = joinedMoves(spent?.moved || [], applyEffects(s, fx)),
+  const moved = joinedMoves(spent?.moved || [], applyEffects(s, fx), wished ? applyEffects(s, '의욕+3') : []),
     mine = swapsOf(s, plan, choice.mine)
   s.since = { ...before, turn: s.turn, ...(mine.length ? { mine } : {}) }
   s.unheard = heard ? 0 : s.unheard + 1
   s.heardRow = heard ? (s.heardRow || 0) + 1 : 0
+  vows.look(s)
   if (heard) s.pledges++
   if (choice.keep) s.flags.keepUntil = s.turn + 11
   else s.flags.keepUntil = undefined
@@ -2154,6 +2238,7 @@ function changeCourse(s, choice = {}) {
   const more = lessonCount(s.board) - before
   const moved = applyEffects(s, courseToll(s, more))
   if (more < 0) s.flags.eased = s.turn
+  vows.look(s)
   // 학원을 다 끊은 이야기는 달 첫머리에 줄을 선다. 방금 학원을 도로 넣었으면 그 이야기는 거짓말이 되니 뺀다. 학원이 있어야 하는 이야기도 마찬가지다.
   s.queue = s.queue.filter((q) => {
     const e = q.kind === 'story' && !q.affair && !q.crisis && storyOf(q.id)

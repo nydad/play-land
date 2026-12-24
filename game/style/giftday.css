@@ -1,0 +1,295 @@
+/* 몸에 붙은 힘. 세 칸 눈금, 도장, 고르는 날, 계절 화면의 취미 다섯 칸, 수첩의 줄 */
+.gd-pips {
+  display: inline-flex;
+  gap: 3px;
+}
+.gd-pips u {
+  width: 9px;
+  height: 7px;
+  background: #d9c9ae;
+  border-radius: 2px;
+}
+.gd-pips u.on {
+  background: #e08a1e;
+  box-shadow: inset 0 -2px 0 #b8660f;
+}
+.gd-stamp {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 18px 13px 13px;
+  color: #6b3b0a;
+  background: #fff8e2;
+  border: 4px solid #d98a1f;
+  border-radius: 10px;
+  box-shadow: 0 6px 0 #1a1830aa;
+  transform: rotate(-3deg);
+  animation: fl-press 0.42s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.gd-stamp span {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+}
+.gd-stamp small {
+  font: 400 13px/1.3 Gal, monospace;
+}
+.gd-stamp b {
+  font: 700 clamp(18px, 2.2vw, 24px) / 1.3 Gal, monospace;
+}
+#stamp:has(> .gd-stamp) {
+  align-items: end;
+  justify-items: end;
+  padding: 0 5% 5% 0;
+}
+/* 힘을 어디에 쓸지 고르는 날 */
+.gd-ask {
+  margin: 0 0 2px;
+  font: 700 15px/1.4 Gal, monospace;
+  color: #ffd98a;
+}
+.gd-pick small.gd-way {
+  margin: 0;
+  font: 700 13px/1.35 Gal, monospace;
+  color: #a35a08;
+}
+.gd-gain {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  margin-top: 3px;
+  font: 400 14px/1.42 var(--body, inherit);
+  color: #1f6a51;
+}
+.gd-gain i {
+  flex: none;
+  font-style: normal;
+}
+.gd-gain.loss {
+  color: #a13524;
+}
+/* 세 달마다 고르는 취미 */
+.sn-gifts {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+#book button.sn-gift {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 3px 2px 5px;
+  color: var(--ink);
+  background: #fffdf1;
+  border: 2px solid #cdb48e;
+  border-radius: 6px;
+  box-shadow: none;
+}
+.sn-gift span {
+  display: grid;
+  gap: 3px;
+  justify-items: start;
+}
+.sn-gift b {
+  font: 700 13px/1.2 Gal, monospace;
+}
+.sn-gift .gd-pips u {
+  width: 7px;
+  height: 6px;
+}
+#book button.sn-gift[aria-pressed='true'] {
+  background: #ffe2a1;
+  border-color: var(--ink);
+  box-shadow: 0 2px 0 var(--ink);
+}
+.sn-gift em {
+  position: absolute;
+  right: -3px;
+  top: -9px;
+  line-height: 0;
+}
+.sn-gift em > * {
+  background: #fff4d7;
+  border: 2px solid #e0604f;
+  border-radius: 50%;
+}
+.sn-giftsay,
+.sn-nogift {
+  margin: 6px 2px 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: #4d3a35;
+}
+.sn-nogift {
+  margin: 0;
+}
+/* 휴대폰의 확인 걸음에서는 일주일 저녁 바로 밑에 붙는다 */
+.sm-box:has(> .sm-hobby) {
+  flex-wrap: wrap;
+}
+.sm-box > .sm-days:has(~ .sm-hobby) {
+  flex: 1 1 60%;
+}
+.sm-hobby {
+  flex: 1 0 100%;
+}
+.sm-hobby .sn-giftsay {
+  margin-top: 5px;
+}
+/* 작은 휴대폰의 첫 걸음에는 이어질 장면까지 들어온다 */
+@media (max-width: 810px) and (max-height: 619px) {
+  #book[data-view='season'][data-sm='past'] .frame {
+    flex-basis: 132px;
+    min-height: 132px;
+  }
+}
+/* 취미 다섯 칸이 든 걸음에서는 그림이 그만큼 낮아진다 */
+#book[data-view='season'][data-sm='sure']:has(.sm-hobby) .frame {
+  flex-basis: 112px;
+  min-height: 112px;
+}
+.sm-grew .sm-went small {
+  font-size: 12px;
+}
+/* 휴대폰은 그림이 낮아서 도장이 얼굴을 가리지 않게 작게 찍는다 */
+@media (max-width: 810px) {
+  .gd-stamp {
+    gap: 8px;
+    padding: 5px 11px 7px 8px;
+    border-width: 3px;
+    box-shadow: 0 4px 0 #1a1830aa;
+  }
+  .gd-stamp .icon {
+    width: 28px;
+    height: 28px;
+  }
+  .gd-stamp small {
+    font-size: 12px;
+  }
+  .gd-stamp b {
+    font-size: 16px;
+  }
+  #stamp:has(> .gd-stamp) {
+    padding: 0 8px 8px 0;
+  }
+}
+@media (max-width: 810px) and (max-height: 620px) {
+  #under .gd-pick small.gd-way {
+    display: none;
+  }
+  .gd-ask {
+    margin: -3px 0 -2px;
+    font-size: 14px;
+  }
+  .gd-stamp {
+    padding: 2px 9px 4px 7px;
+    transform: rotate(-1.5deg);
+  }
+  .gd-stamp .icon {
+    width: 24px;
+    height: 24px;
+  }
+  .gd-stamp b {
+    font-size: 15px;
+  }
+  .gd-stamp span {
+    gap: 0;
+  }
+  #stamp:has(> .gd-stamp) {
+    padding: 0 5px 4px 0;
+  }
+  .sn-giftsay {
+    font-size: 13px;
+    line-height: 1.32;
+  }
+}
+/* PC: 넉넉한 화면에서는 저녁 밑에 다섯 칸을 놓는다 */
+@media (min-width: 811px) {
+  .sn-hobby:not(:empty) {
+    margin-top: 7px;
+  }
+}
+/* 세로가 낮은 PC: 일주일 저녁 제목의 오른쪽에 그림만 놓아 높이를 아낀다 */
+@media (min-width: 811px) and (max-height: 899px) {
+  .sn-week:has(.sn-gifts) {
+    position: relative;
+    .sn-weekhead {
+      min-height: 44px;
+      padding-right: 244px;
+      padding-bottom: 19px;
+    }
+    .sn-murmur,
+    .sn-weekhead:has(.sn-back:not([hidden])) h2,
+    .sn-giftsay [data-drop='2'],
+    .sn-gift b {
+      display: none;
+    }
+    .sn-hobby {
+      margin: 0;
+    }
+    .sn-gifts {
+      position: absolute;
+      right: 0;
+      top: -1px;
+      width: 236px;
+      gap: 4px;
+    }
+    .sn-gift span {
+      justify-items: center;
+    }
+    #book & button.sn-gift {
+      flex-direction: column;
+      gap: 2px;
+      padding: 2px 0 4px;
+    }
+    .sn-giftsay {
+      position: absolute;
+      left: 0;
+      top: 26px;
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+  }
+  .sn-hobby:has(.sn-nogift) {
+    display: none;
+  }
+}
+/* PC 의 방향 카드에서 부탁 꼬리표는 그림 위에 얹는다. 줄을 차지하면 단추가 아래로 밀린다. */
+#book .sn-card > .yt-tag {
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  right: -5px;
+  border: 2px solid var(--ink);
+}
+#book .sn-card > .sn-peek ~ .yt-tag {
+  top: 34px;
+}
+/* 수첩의 아이 갈피 */
+.fp-powers li {
+  grid-template-columns: 22px auto 34px minmax(0, 1fr);
+}
+.fp-powers em {
+  text-align: right;
+  font-style: normal;
+}
+.fp-powers [data-on='0'] > :not(small) {
+  opacity: 0.62;
+}
+.fp-nick {
+  display: block;
+  width: fit-content;
+  margin: 3px 0;
+  padding: 1px 8px 2px;
+  font: 700 13px/1.5 Gal, monospace;
+  color: #6b3b0a;
+  background: #ffe2a1;
+  border-radius: 3px;
+}

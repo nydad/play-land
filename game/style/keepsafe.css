@@ -178,11 +178,6 @@ button.ks-big {
   min-width: 0;
 }
 
-/* 이 게임만 붙인 앱에서는 게임 목록이 앱 밖에 있다. */
-.own-app .hubLink {
-  display: none;
-}
-
 /* 저장해 두기 창에서 여는 단추. 메뉴에 한 칸이 늘어도 PC 에서는 한 줄에 그대로 놓인다. */
 button.ks-out {
   min-height: 46px;

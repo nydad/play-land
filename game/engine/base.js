@@ -454,6 +454,18 @@ function makeFamily(options, seed) {
     snaps: [],
     // 첫사랑 { id, step, turn … } (hearts.js)
     heart: null,
+    // 몸에 붙은 힘에서 고른 쪽과 이미 보여 준 단계, 이번 계절에 시킬 취미 (gifts.js)
+    gifts: {},
+    giftSeen: {},
+    hobbyPick: 0,
+    // 올해 식구들의 부탁과 지난 해의 도장 (asks.js), 반 배정 (klass.js), 해마다의 현관 (yearturn.js)
+    asks: null,
+    askLog: [],
+    klass: null,
+    door: [],
+    // 이미 쓴 예고와 반만 한 말 (tease.js)
+    teased: [],
+    half: null,
     partner: { mode: 'care', label: '저녁 챙기기', line: '' },
     // 옛 파일이 읽는 한 달의 대표값. 저녁 시간표에서 달마다 다시 만든다.
     plan: { lesson: 0, subject: 1, hobby: 0, drive: 0, intent: 0, pace: 1 },

@@ -4,6 +4,7 @@
 //   lastYear.deal(번호, 쓴 것)  서로 다른 집 세 채의 씨앗 [{ kind, options, seed }]
 //   lastYear.grower(씨앗)      조금씩 굴리는 손잡이. step(밀리초) 를 부르다 보면 { z, kind } 가 나온다
 //   lastYear.words(z, kind)   카드와 다음 화면에 적을 말
+//   lastYear.week(때)         이번 주의 집 { n, kind, options, seed }. 날짜만 보고 정해서 누구에게나 같은 집이다
 //   lastYear.settle(z)        이제부터 내가 고른다. 저절로 고른 것을 내가 골랐다고 하지 않게 지난 표시를 지운다
 // 화면은 start.js 에 있다.
 const lastYear = (() => {
@@ -177,6 +178,16 @@ const lastYear = (() => {
       return { kind, seed: born, options: { ...rest, name: givenNames[row.girl][Math.floor(r('name') * 7 + i) % givenNames[row.girl].length] } }
     })
   }
+  // 월요일마다 바뀌는 집. 우리나라 시각으로 2026년 12월 21일이 1주째 월요일이다.
+  // 여섯 가지 사정을 돌아가며 내고, 마흔여덟 주 뒤에 같은 집이 오면 아이 이름이 달라진다.
+  function week(now = Date.now()) {
+    const n = Math.max(1, Math.floor((now + 9 * 3600000 - Date.UTC(2026, 11, 21)) / (7 * 86400000)) + 1),
+      names = Object.keys(kinds),
+      kind = names[(n - 1) % names.length],
+      rows = homes[kind].split(', '),
+      [seed, girl, mom, diff, area] = rows[Math.floor((n - 1) / names.length) % rows.length].split(' ').map(Number)
+    return { n, kind, seed, options: { girl, mom, diff, area, name: givenNames[girl][Math.floor(randomAt(n, 'week/name') * givenNames[girl].length)] } }
+  }
   // 한 달씩 굴린다. 다 굴린 집이 카드의 말과 안 맞으면 옆집(다음 씨앗)으로 옮겨 다시 굴린다.
   // 몇 번을 해도 안 맞으면 그 집에 맞는 다른 말을 찾는다. taken 은 옆 카드가 벌써 쓴 말이다.
   // as 가 있으면 벌써 고른 집이다. 이름만 바꿔 그대로 다시 굴린다.
@@ -275,10 +286,12 @@ const lastYear = (() => {
     // 나는 어떤 부모였나는 내가 고른 것만으로 센다.
     z.style = {}
     for (const v of [...z.due, ...z.queue]) if (v.from) v.from = { ...v.from, say: '', sign: false }
-    if (typeof metStories === 'function') z.flags.met = metStories()
+    // 이번 주의 집은 모두에게 똑같아야 해서 이 기기에서 겪은 이야기를 적어 넣지 않는다.
+    if (z.weekly) z.flags.met = []
+    else if (typeof metStories === 'function') z.flags.met = metStories()
     z.jumped = z.turn
     z.rewind = stamp(z)
     return z
   }
-  return { from, kinds, homes, deal, grower, again, words, settle }
+  return { from, kinds, homes, deal, week, grower, again, words, settle }
 })()

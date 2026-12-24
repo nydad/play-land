@@ -1,6 +1,6 @@
 'use strict'
 // 시작 화면, 우리 집 만들기, 초5 첫날 이야기, 하는 법.
-const { home, prologue, help, careerStep } = (() => {
+const { home, prologue, help, careerStep, startKit } = (() => {
   const make = (w, h) => {
     const c = document.createElement('canvas')
     c.width = w
@@ -812,6 +812,19 @@ const { home, prologue, help, careerStep } = (() => {
       }
       if (!still()) soon(cover ? 7600 : 5600)
     }
+    // 하던 집의 그림이 다 되면 길 대신 그 집을 놓고 멈춘다.
+    const settle = (canvas) => {
+      const box = document.createElement('div'),
+        old = now
+      round++
+      box.className = 'st-year st-ours'
+      box.append(canvas)
+      world.querySelector('.st-air').before(box)
+      now = box
+      world.dataset.now = 'ours'
+      requestAnimationFrame(() => requestAnimationFrame(() => box.classList.add('on')))
+      if (old) setTimeout(() => old.remove(), 1600)
+    }
     // 사람을 눌렀으면 대답을 읽을 동안 더 머문다.
     world.addEventListener('click', (e) => !still() && e.target.closest('.st-one') && soon(5600))
     // 정류장을 누르면 그해로 바로 간다.
@@ -825,6 +838,22 @@ const { home, prologue, help, careerStep } = (() => {
       }),
     )
     show()
+    return settle
+  }
+  // 휴대폰에서 하던 집이 있으면 첫 화면에 그 집의 지금을 보여 준다. 벚꽃 길이 먼저 뜨고, 그림이 다 되면 바뀐다.
+  function ours(world, z, settle) {
+    // 키가 작은 휴대폰은 로고와 단추 사이가 좁아 얼굴이 로고에 가린다. 거기서는 길을 그대로 둔다.
+    const room = world.clientHeight - (parseFloat(world.parentNode.style.getPropertyValue('--sky')) || 190)
+    if (innerWidth > 810 || room < 110 || !z || z.end || typeof sceneShot !== 'function' || !visit.now) return
+    // 옛 저장에 빈 칸이 있어도 첫 화면은 떠야 한다.
+    try {
+      const at = visit.now(z)
+      sceneShot(z, at)
+        .then((c) => world.isConnected && settle(c))
+        .catch(() => {})
+    } catch (error) {
+      console.error(error)
+    }
   }
 
   // ── 제목 화면 ─────────────────────────────────────────
@@ -937,8 +966,10 @@ const { home, prologue, help, careerStep } = (() => {
         ? btn('졸업 앨범' + (wall?.found ? ` ${wall.found}/${wall.all}` : ''), albumView)
         : '',
       btn('하는 법', help),
+      textButton(),
       // 저장해 둔 때가 있으면 그 창 안에서 꺼내고 넣는다. 빈 기기에서도 넣을 길은 있어야 한다.
       spare ? btn('저장해 둔 곳에서 다시 하기', () => bookmarks()) : btn(old ? '저장 꺼내기와 넣기' : '다른 데서 하던 저장 넣기', () => keepsafe.sheet()),
+      typeof shop === 'undefined' ? '' : shop.button(),
     ]
     const go = () => {
       clearFlow()
@@ -949,7 +980,10 @@ const { home, prologue, help, careerStep } = (() => {
       render()
       fence()
     }
-    const resume = old
+    // 졸업시킨 집이 있으면 맨 위 단추는 그 집을 잇는 단추이고, 졸업 편지는 아랫줄에서 다시 본다.
+    const heirCard = !old || old.end ? relay.card() : '',
+      letter = heirCard && old ? btn('졸업 편지 다시 보기', () => wipe(go)) : ''
+    const resume = heirCard || (old
       ? btn(
           `<canvas class="st-face" aria-hidden="true"></canvas><span><b>${
             old.end ? '졸업 편지 다시 보기' : '이어하기'
@@ -957,7 +991,7 @@ const { home, prologue, help, careerStep } = (() => {
           () => visit.back(old, () => wipe(go)),
           'st-go st-resume',
         )
-      : ''
+      : '')
     const el = paint(
       `<div class="st st-title${again ? ' again' : ''}${resume ? ' kept' : ''}">
         <div class="st-world" aria-hidden="true">
@@ -969,6 +1003,8 @@ const { home, prologue, help, careerStep } = (() => {
             `<span><b>처음부터<span> 시작하기</span></b><small>${
               worth(old) > 1
                 ? tell(old, '{아이}네는 ‘바로 전 저장’에 남아요')
+                : heirCard
+                  ? '아주 다른 집에서 새로 키워요'
                 : round > 1
                   ? `이번에는 ${round}회차 학부모예요`
                   : '초5 학부모로 8년을 살아 봐요'
@@ -977,14 +1013,14 @@ const { home, prologue, help, careerStep } = (() => {
             'st-go' + (old ? '' : ' st-first'),
           )}${btn(
             `<span><b>고3 한 해만<span> 하기</span></b><small>${shortTime}<span>, 3월부터 졸업까지</span></small></span>`,
-            () => wipe(() => stepYear()),
+            () => (typeof shop !== 'undefined' && shop.stop()) || wipe(() => stepYear()),
             'st-go st-short',
-          )}</div><div class="st-more">${more.join('')}</div>${warn}
+          )}</div><div class="st-more">${letter}${more.join('')}</div>${warn}
           <p class="st-free">${
             // 이어하기가 있으면 단추가 좁아 고3 한 해의 시간이 안 들어간다. 여기에 적는다.
             resume
               ? `한 학년에 ${gradeTime}, 고3 한 해만 하면 ${shortTime} 걸려요.`
-              : `설치, 로그인, 광고 없이 바로 해요. 한 학년에 ${gradeTime} 걸려요.`
+              : `${nativeApp.on ? '' : '설치, 로그인, 광고 없이 바로 해요. '}한 학년에 ${gradeTime} 걸려요.`
           }</p></div>
         </div>
       </div>`,
@@ -994,8 +1030,8 @@ const { home, prologue, help, careerStep } = (() => {
     playAir(el.querySelector('.st-air'), () => world.dataset.air || 'petal')
     fit(el, playLogo(el.querySelector('.st-logo canvas'), !again, farOf(old), round))
     grab('title')
-    playYears(world, old && { girl: old.family.girl, mom: old.family.mom }, old ? stopOf(old) : 0)
-    if (old) face(el.querySelector('.st-face'), ...kidFace(old))
+    ours(world, old, playYears(world, old && { girl: old.family.girl, mom: old.family.mom }, old ? stopOf(old) : 0))
+    if (el.querySelector('.st-face')) face(el.querySelector('.st-face'), ...kidFace(old))
     music('title')
   }
   // 인물이 설 자리를 로고 아래와 단추 위 사이로 맞춘다.
@@ -2008,6 +2044,8 @@ const { home, prologue, help, careerStep } = (() => {
   }
   // 졸업 앨범에서 같은 아이를 다시 키울 때도 경력 하나를 고르고 들어간다(books.js). done 이 새로 시작할 집을 받는다.
   function careerStep(z, done) {
+    // 이어받은 집은 물려받은 살림이 있어서 경력을 따로 안 고른다. 처음과 똑같은 살림으로 시작한다.
+    if (z.elder) return done(startFamily({ ...z.family, name: z.name, area: z.area, elder: z.elder }, z.seed))
     const old = plan
     plan = { ...plan, ...z.family, area: z.area, name: z.name, seed: z.seed, goal: '', trade: '' }
     if (!offered()) {
@@ -2072,7 +2110,7 @@ const { home, prologue, help, careerStep } = (() => {
               <span class="st-wait"><b>초5</b><i></i><small>고3까지 키우는 중이에요</small></span></button>`,
         )
         .join('')}</div>`,
-      `<div class="st-under">${btn('다른 집 보기', () => stepYear(true), 'st-again')}${btn(
+      `<div class="st-under">${typeof vowCard !== 'undefined' ? vowCard.weekButton() : ''}${btn('다른 집 보기', () => stepYear(true), 'st-again')}${btn(
         '고1, 고2부터 하기',
         () => wipe(() => stepName('jump')),
         'st-longer',
@@ -2660,6 +2698,7 @@ const { home, prologue, help, careerStep } = (() => {
   // brief 는 휴대폰에서 이름만 정하고 온 사람이다. 신발과 조사서 두 장만 보고 바로 첫 사건으로 간다.
   // 경력을 고른 사람에게는 그 경력이 나오는 부부 대화까지 보여 준다.
   const taleOf = (z, brief) => {
+    if (z.elder) return relay.tale(z, brief)
     const talk = trades.find((v) => v.key === z.flags.veteran)?.talk,
       day = brief
         ? tale.filter((v, i) => i < 2 || (talk && v.art === couple.art && v.turns)).map((v) => (v.short ? { ...v, text: v.short } : v))
@@ -2769,7 +2808,7 @@ const { home, prologue, help, careerStep } = (() => {
       asking = null
     const tale = taleOf(s, brief)
     const el = paint(
-      `<div class="st st-tale" role="group" aria-label="초5 첫날">
+      `<div class="st st-tale${s.elder ? ' heirs' : ''}" role="group" aria-label="초5 첫날">
         <div class="st-shots" aria-hidden="true"></div>
         <button type="button" class="st-small st-leave">건너뛰기 ▶▶</button>
         <div class="st-stage"></div>
@@ -2856,13 +2895,16 @@ const { home, prologue, help, careerStep } = (() => {
     // 조사서의 빈칸을 내가 채운다. 아이는 그 자리에서 한마디 한다.
     const choose = ({ picks, peek }) => {
       const box = stage.querySelector('.st-picks')
-      const answer = ([word, reply, said, then]) => {
+      const answer = ([label, reply, said, then, word = label]) => {
         if (!asking) return
         asking = null
+        el.classList.remove('asking')
         box.innerHTML = ''
         const long = word.length > 2 ? ' long' : ''
         stage.querySelector('.blank').outerHTML = `<b class="ink${long}">${word}</b>`
         noise('page')
+        // 이 집을 이어서 할 때 ‘그때는 이렇게 썼다’고 다시 꺼낸다(relay.js).
+        s.flags.hope = word
         // 졸업할 때 그해에 한 말로 다시 나올 수 있게 앨범에 남긴다.
         note(s, '부모님이 바라는 장래 희망', said + ' → ' + tell(s, then), 'paper', true)
         save()
@@ -2874,6 +2916,8 @@ const { home, prologue, help, careerStep } = (() => {
         later(still() ? 0 : 620, () => type(reply, ['peek', '', 'peek']))
       }
       asking = box
+      // 고르는 동안에는 ‘다음’이 듣지 않으니 치워 둔다.
+      el.classList.add('asking')
       picks.forEach((pick) => {
         const b = document.createElement('button')
         b.type = 'button'
@@ -2928,7 +2972,7 @@ const { home, prologue, help, careerStep } = (() => {
       const end = document.createElement('div')
       end.className = 'st-last'
       end.innerHTML =
-        `<div><small>초5 3월 2일${s.flags.veteran ? ', 경력직 학부모' : ''}</small>` +
+        `<div><small>초5 3월 2일${s.flags.veteran ? ', 경력직 학부모' : s.elder ? `, 학부모 ${roundOf(s)}회차` : ''}</small>` +
         '<h1>이제 5학년.<br />졸업까지 8년 남았다.</h1></div>' +
         '<button type="button" class="st-go st-next"><b>초5 봄 시작하기</b></button>'
       el.append(end)
@@ -2981,6 +3025,10 @@ const { home, prologue, help, careerStep } = (() => {
   function begin() {
     remember()
     if (high()) return jumpIntro()
+    firstDay(() => (fast() ? openDay(familyOf()) : familyOf()), fast())
+  }
+  // 새 집을 저장하고 초5 첫날을 연다. make 는 그 집을 만든다.
+  function firstDay(make, brief = phone()) {
     const old = kept(),
       before = typeof previousKey === 'undefined' ? null : read(previousKey),
       start = () => {
@@ -2988,10 +3036,10 @@ const { home, prologue, help, careerStep } = (() => {
         if (worth(old) && worth(old) >= worth(before)) put(previousKey, old)
         wipe(() => {
           clearFlow()
-          s = fast() ? openDay(familyOf()) : familyOf()
+          s = make()
           preview = false
           miniRun = null
-          prologue(fast())
+          prologue(brief)
         })
       }
     if (worth(old) < 2 || worth(before) < 2) return start()
@@ -3092,6 +3140,18 @@ const { home, prologue, help, careerStep } = (() => {
       },
     ],
   ]
+  // 다른 사람이 만든 글꼴과 도구의 이용 조건. 앱에는 들어간 것이 모두 적힌 파일이 있고(build/app.mjs), 웹에는 글꼴 것만 있다.
+  async function openSource() {
+    modal('오픈소스', '<p>불러오는 중이에요.</p>')
+    const take = async (file) => {
+      const got = await fetch(file)
+      return got.ok && !/html/.test(got.headers.get('content-type') || '') ? got.text() : ''
+    }
+    let text = ''
+    for (const file of nativeApp.on ? ['notices.txt', 'assets/LICENSE.txt'] : ['assets/LICENSE.txt']) text ||= await take(file).catch(() => '')
+    const page = Object.assign(document.createElement('pre'), { className: 'st-legal', textContent: text || '지금은 불러오지 못했어요. 갈무리 글꼴의 이용 조건은 openfontlicense.org 에서 읽을 수 있어요.' })
+    modal('오픈소스', `<p>글꼴 갈무리(Galmuri)${nativeApp.on ? ', 앱을 만드는 도구 Capacitor 와 AndroidX' : ''}의 이용 조건이에요. 영어 원문 그대로예요.</p>` + page.outerHTML + btn('하는 법으로 돌아가기', help, 'wide'))
+  }
   function help() {
     modal(
       '하는 법',
@@ -3106,20 +3166,21 @@ const { home, prologue, help, careerStep } = (() => {
         )
         .join('')}</ol>
       <details class="st-fold"><summary>저장은 어떻게 되나요?</summary><p>이 기기에 저절로 저장돼요. 다음에 들어오면
-        ‘이어하기’가 맨 위에 보여요. 브라우저 기록을 지우면 저장도 함께 지워져요.</p></details>
+        ‘이어하기’가 맨 위에 보여요. ${nativeApp.on ? '앱을' : '브라우저 기록을'} 지우면 저장도 함께 지워져요.</p></details>
       <details class="st-fold"><summary>등급과 백분위가 뭐예요?</summary><p>고등학교 성적표에는 등급이 나와요. 1등급이 가장 좋고
         5등급까지 있어요. 학교 성적으로 가는 수시는 이 등급을 봐요. 모의고사와 수능에는 백분위가 나와요. 백분위 88은 100명
         가운데 88명보다 잘했다는 뜻이에요. 수능으로 가는 정시는 이 숫자를 봐요.</p></details>
       <details class="st-fold"><summary>입시 규칙은 진짜인가요?</summary><p>2028학년도 대입 규칙을 간단하게 줄였어요. 학교와 대학
         이름은 지어낸 거예요. 합격선은 2026학년도 실제 입시 결과를 보고 비슷하게 맞췄어요. 진짜 원서를 쓸 때는 그해 모집 요강을 꼭 보세요.</p></details>
-      <details class="st-fold"><summary>만든 방식과 글꼴</summary><p>도트 그림과 캔버스 효과, 합성음으로 만든 play land
-        게임이에요. 배경과 인물 그림은 이미지 생성 도구로 만들었고, 조사한 자료의 출처는 개발 문서에 있어요.</p>
-        <p><small>Galmuri © 2019–2025 Lee Minseo (quiple@quiple.dev) · SIL OFL 1.1</small></p></details>
+      <details class="st-fold"><summary>어떻게 만들었나요?</summary><p>배경과 인물 그림은 이미지 생성 도구로 만들었고 소리는 게임이 직접
+        만들어 내요. 글꼴은 이민서 님이 만든 갈무리예요.</p>${btn('오픈소스 이용 조건 읽기', openSource, 'text wide')}</details>
       <div class="st-ok">${btn('알겠어요', () => setClose(), 'gold wide')}</div>`,
     )
     document
       .querySelectorAll('.st-help canvas')
       .forEach((c, i) => lessons3[i][2](plot(c.getContext('2d'), 0, 0)))
   }
-  return { home, prologue, help, careerStep }
+  // 이어 가는 장면(relay.js)도 첫 화면과 같은 종이와 시계를 쓴다.
+  const startKit = { paint, fence, ready, sprite, firstDay, fresh: () => wipe(() => stepName('')), desk, growing, stepYear }
+  return { home, prologue, help, careerStep, startKit }
 })()

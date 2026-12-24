@@ -494,6 +494,8 @@ function highMisses(s, e) {
   if (highSkips[kind]?.has(e.id)) return true
   // 영재학교는 등급을 안 매긴다. 등급을 두고 벌어지는 이야기는 안 온다.
   if (s.school === highNames.gift && ['d-grade-lie', 'd-notes'].includes(e.id)) return true
+  // every 는 기숙사에 살거나 회사에 나가도 말이 되는 이야기다.
+  if (e.every) return false
   if (on(s, 'hired') && !grown && !jobOk.has(e.id) && !e.id.startsWith('g-work-')) return true
   return dormTerm(s) && (homeOnly.has(e.id) || (!grown && !dormOk.has(e.id) && !e.id.startsWith('g-sci-')))
 }

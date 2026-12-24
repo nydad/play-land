@@ -77,7 +77,13 @@ const castPair = (s, id, names) => {
   const from = Math.floor(randomAt(s.seed, 'cast/' + id) * names.length)
   return [0, 1].map((k) => names[(from + k) % names.length])
 }
-const crushName = (s) => otherName(s, crushNames[s.family.girl ? 1 : 0], 'crush')
+// 짝사랑이 퍼진 일(leak)의 그 애는 첫사랑으로 여러 해 이어지는 아이와 다른 아이다. 예전부터 있던 장갑 이야기(hearts.js 의 gloves)만 같은 아이로 이어진다.
+const crushName = (s) => {
+  const pool = crushNames[s.family.girl ? 1 : 0],
+    name = otherName(s, pool, 'crush')
+  if (![affairAside, s.affair?.id, s.omen?.id].includes('leak') || typeof hearts === 'undefined' || hearts.is(s, 'gloves')) return name
+  return pool.find((n) => n !== name && n !== s.name)
+}
 // 이웃도 이사를 가면 바뀐다. 카레 사진을 보고 따라 이사 온 집만 옛 이웃 그대로다.
 const neighborName = (s) => {
   const old = s.name === '민준' ? '현우' : '민준'
@@ -88,11 +94,22 @@ function subjectBy(s, best) {
   core.sort((a, b) => (best ? b[0] - a[0] : a[0] - b[0]))
   return skills[core[0][1]]
 }
+const raisedByMom = (s) => s.elder?.mom == null || !!s.elder.mom,
+  grewElsewhere = (s) => !!townShort(s.elder?.area) && s.elder.area !== s.area
 const nameTags = {
   // 앞 회차에서 키운 아이. {첫째}는 이름, {형}은 둘째가 부르는 말이다. 둘째를 키우는 집에서만 쓴다.
   첫째: (s) => (s.elder ? calledName(s.elder.name) : '첫째'),
   첫째이름: (s) => s.elder?.name || '첫째',
   형: (s) => (s.elder?.girl ? (s.family.girl ? '언니' : '누나') : s.family.girl ? '오빠' : '형'),
+  // 앞 회차의 아이가 부모가 된 집에서 나를 키운 분, 곧 앞 회차의 나다. {내부모}는 내가 부르는 말, {집어른}은 ‘할머니’나 ‘할아버지’, {다른어른}은 그 짝이다.
+  // {동네어른}은 아이가 부르는 말이다. 그냥 ‘할머니’라고 하면 {짝}네 할머니와 헷갈려서 ‘은평구 할머니’나 ‘외할머니’로 적는다.
+  내부모: (s) => (raisedByMom(s) ? '엄마' : '아빠'),
+  집어른: (s) => (raisedByMom(s) ? '할머니' : '할아버지'),
+  다른어른: (s) => (raisedByMom(s) ? '할아버지' : '할머니'),
+  동네어른: (s) => (grewElsewhere(s) ? townShort(s.elder.area) + ' ' : s.family.mom ? '외' : '친') + (raisedByMom(s) ? '할머니' : '할아버지'),
+  // 나와 같이 자란 앞앞 회차의 아이. {형제}는 내가 부르는 말, {이모}는 우리 아이가 부르는 말이다.
+  형제: (s) => (s.elder?.sib?.girl ? (s.family.mom ? '언니' : '누나') : s.family.mom ? '오빠' : '형'),
+  이모: (s) => (s.elder?.sib?.girl ? (s.family.mom ? '이모' : '고모') : s.family.mom ? '외삼촌' : '큰아빠'),
   아이: (s) => calledName(s.name),
   이름: (s) => s.name,
   나: (s) => (s.family.mom ? '엄마' : '아빠'),

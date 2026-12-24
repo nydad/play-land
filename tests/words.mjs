@@ -8,13 +8,14 @@ import { codeOf, gameFiles, root } from '../build/web.mjs'
 import { engine as e, policyOf, sayMissing, ways } from './engine.mjs'
 import { flaws, ledger } from './kit.mjs'
 
+// 두 집은 둘째를 키운다. 그래야 stories-n.js 와 feed-n.js 의 글도 읽는다.
 const homes = [
   { name: '서윤', girl: 1, mom: 1 },
   { name: '지우', girl: 1, mom: 0 },
   { name: '도현', girl: 0, mom: 1 },
   { name: '재이', girl: 0, mom: 0 },
-  { name: '한결', girl: 0, mom: 1 },
-  { name: '솔', girl: 1, mom: 0 },
+  { name: '한결', girl: 0, mom: 1, elder: { kind: 'second', name: '수아', girl: 1, mom: 1, tie: 'home', far: false, college: '한국대', hired: false, job: '', area: 2, style: '밀기', natures: {}, temper: {} } },
+  { name: '솔', girl: 1, mom: 0, elder: { kind: 'second', name: '준', girl: 0, mom: 0, tie: 'home', far: true, college: '', hired: true, job: '회사원', area: 4, style: '', natures: {}, temper: {} } },
   { name: 'Jay', girl: 0, mom: 0 },
   { name: 'Lynn', girl: 1, mom: 1 },
 ]
@@ -185,6 +186,7 @@ for (const story of book.all.values()) {
         [`선택 ${i + 1}`, p.say],
         ...(p.then != null || !p.by ? [[`선택 ${i + 1} 결과`, p.then]] : []),
         ...(p.risk ? [[`선택 ${i + 1} 탈`, p.risk.then]] : []),
+        ...(p.miss ? [[`선택 ${i + 1} 안 맞는 아이`, p.miss.then]] : []),
         ...Object.entries(p.by || {}).flatMap(([k, b]) => (k === s.truths?.[big] ? [[`선택 ${i + 1} 결과(${k})`, b.then], [`선택 ${i + 1} 탈(${k})`, b.risk?.then]].filter((x) => x[1] != null) : [])),
         ...(p.clue ? [[`선택 ${i + 1} 알게 된 것`, typeof p.clue === 'object' ? p.clue[s.truths?.[big]] : p.clue]] : []),
       ]),

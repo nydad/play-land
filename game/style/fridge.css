@@ -130,7 +130,7 @@
   background: var(--rose);
   color: #fff;
   font:
-    11px/14px Gal,
+    max(11px, var(--least))/14px Gal,
     sans-serif;
   transform: translateX(-50%);
   white-space: nowrap;
@@ -152,7 +152,7 @@
   border: 1px solid #7c1f1a;
   border-radius: 7px;
   font:
-    700 11px/14px Gal,
+    700 max(11px, var(--least))/14px Gal,
     sans-serif;
   white-space: nowrap;
 }
@@ -188,7 +188,7 @@
   background: #fff;
   color: var(--ink);
   border: 1px solid var(--ink);
-  font: 11px/13px sans-serif;
+  font: max(11px, var(--least))/13px sans-serif;
 }
 .fr-door .fr-memo {
   position: relative;
@@ -422,7 +422,7 @@
   color: var(--ink);
   border: 1px solid #b38a1e;
   font:
-    700 11px/13px Gal,
+    700 max(11px, var(--least))/13px Gal,
     sans-serif;
   transform: rotate(-6deg);
 }
@@ -491,7 +491,7 @@
   border-width: 1px;
 }
 .fp .fr-chart .fr-cell b {
-  font-size: 11px;
+  font-size: max(11px, var(--least));
   letter-spacing: -0.5px;
   white-space: nowrap;
 }
@@ -509,7 +509,7 @@
   padding: 1px 0;
 }
 .fp-strip .fr-cell b {
-  font-size: 11px;
+  font-size: max(11px, var(--least));
   line-height: 1.15;
 }
 .fp-strip .fr-head {
@@ -702,7 +702,7 @@
   border: 2px solid #c23b3b;
   border-radius: 3px;
   font:
-    700 11px/1.2 Gal,
+    700 max(11px, var(--least))/1.2 Gal,
     sans-serif;
   rotate: -8deg;
 }
@@ -860,7 +860,7 @@
   background: var(--violet);
   color: var(--cream);
   font:
-    11px/1.4 Gal,
+    max(11px, var(--least))/1.4 Gal,
     sans-serif;
 }
 #under .fr-tiny b {
@@ -1113,4 +1113,39 @@
   .fr-sheet {
     padding-top: 8px;
   }
+}
+
+/* 다음 칸이 코앞일 때만 나오는 줄 */
+.fr-goals {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1/-1;
+  gap: 2px 18px;
+  margin-top: 5px;
+}
+.fr-near {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 9px;
+  align-items: center;
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+.fr-near b {
+  color: var(--rose);
+}
+.fr-pips {
+  display: inline-flex;
+  gap: 2px;
+}
+.fr-pips u {
+  width: 10px;
+  height: 10px;
+  text-decoration: none;
+  background: #e6d6bd;
+  border: 1px solid #a58c70;
+}
+.fr-pips u.on {
+  background: #d9573f;
+  border-color: #7a2c1d;
 }

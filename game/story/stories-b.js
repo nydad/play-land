@@ -3490,8 +3490,8 @@ const storiesB = [
   },
   {
     id: 'b-tutu',
-    // 사귀던 애랑 헤어져서 힘들어한 집(breakup)에는 반년쯤 지나서 온다.
-    if: (s) => !on(s, 'separate') && !(s.turn - (s.seen['w-breakup-open'] ?? -99) < 6),
+    // 사귀던 애랑 헤어져서 힘들어한 집(breakup)에는 반년쯤 지나서 온다. 첫사랑이 벌써 따로 이어지는 집에는 안 온다.
+    if: (s) => !on(s, 'separate') && hearts.is(s, 'gloves', 'library') && !(s.turn - (s.seen['w-breakup-open'] ?? -99) < 6),
     from: '중1-6',
     to: '중1-2',
     weight: 1.8,

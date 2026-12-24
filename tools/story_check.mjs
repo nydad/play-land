@@ -33,6 +33,8 @@ const known = {
   'stories-r.js': 'storiesR',
   'stories-s.js': 'storiesS',
   'stories-l.js': 'storiesL',
+  // 같이 사는 동물 이야기. 앞글자는 t 다
+  'thinglist.js': 'storiesPet',
   'once.js': 'storiesOnce',
   'fund.js': 'storiesFund',
   'crises.js': 'crises',
@@ -59,7 +61,7 @@ const grades = ['초3', '초4', '초5', '초6', '중1', '중2', '중3', '고1', 
 const keyText = {
   place:
     'living room roomDay desk kitchen kitchenNight door shutDoor dinner paper chat fridge screen peek street academy academyDesk carsNight carFront carBack wayHome shadows umbrella studyCafe liveClass busStop subway playground river riverBike beach snack store library pharmacy clinic hospital er office bank pcRoom elevator moving grandma train airport moms gate classroom meeting hallway lab field club cafeteria nurse gym hall counsel tripBus editRoom examRoom interviewRoom dawn lunchbox graduation univ univSpring dorm bootcamp temple cathedral church',
-  who: 'me child partner couple meOnly partnerOnly family friend crush teacher teacherMe teacherM tutor rival grandma grandmaMe choi moms leader boss neighborDad upstairs guard principal cook consultant discipline interviewer mate doctor nurse landlord laundry none',
+  who: 'me child partner couple meOnly partnerOnly family friend crush teacher teacherMe teacherM tutor rival grandma grandmaMe grandpa grandpaMe choi moms leader boss neighborDad upstairs guard principal cook consultant discipline interviewer mate doctor nurse landlord laundry none firstMe firstKid firstAll',
   face: 'home school uneasy sulky sleepy giggle focus quiet cheer proud startled shy',
   tone: 'smile listen tired awkward tears nag call upset',
   alarm: 'talk bell phone chat letter knock calendar pay academy alert',
@@ -74,7 +76,7 @@ const keyText = {
 const keys = Object.fromEntries(Object.entries(keyText).map(([k, v]) => [k, new Set(v.split(' '))]))
 const emotes = new Set(['!', '?', '...', 'zzz', '♪', '♥', '땀', '욱', '반짝', '돈'])
 const feedActs = new Set(
-  'academy tutor live study online self hobby family rest school ride-me ride-partner ride-bus partner me money friend sleep morning weekend exam vacation weather grandma neighbor town high mood hush away spell grew aim dorm dormhome dormback love result'.split(
+  'academy tutor live study online self hobby family rest school ride-me ride-partner ride-bus partner me money friend sleep morning weekend exam vacation weather grandma neighbor town high mood hush away spell grew aim dorm dormhome dormback love result heart pal life'.split(
     ' ',
   ),
 )
@@ -133,7 +135,7 @@ function sampleState(turn, i) {
     },
     area: i % 11,
     // 앞 회차가 있는 집. 다섯에 하나는 다음 세대, 하나는 첫 회차다.
-    elder: i % 5 === 4 ? null : { kind: i % 5 === 3 ? 'next' : 'second', name: i % 3 ? '우진' : '예린', girl: i % 3 ? 0 : 1, mom: i % 2, tie: 'home', far: i % 2 === 1, college: i % 4 < 3 ? '한국대' : '', hired: i % 7 === 0, area: i % 11, style: ['기다리기', '밀기', '웃기'][i % 3], temper: {}, job: '회사원' },
+    elder: i % 5 === 4 ? null : { kind: i % 5 === 3 ? 'next' : 'second', name: i % 3 ? '우진' : '예린', girl: i % 3 ? 0 : 1, mom: i % 2, tie: 'home', far: i % 2 === 1, college: i % 4 < 3 ? '한국대' : '', hired: i % 7 === 0, area: i % 11, style: ['기다리기', '밀기', '웃기'][i % 3], temper: {}, job: '회사원', sib: { name: '유찬', girl: +(i % 4 > 1) } },
     vows: [],
     things: [],
     buzz: [],
@@ -282,7 +284,7 @@ const get = (code) => vm.runInContext(code, sandbox)
 const tell = get('tell')
 const loaded = {}
 // 고등학교 입시(highs.js)는 이야기의 글과 조건이 묻는 함수라 엔진 없이도 읽어 둔다.
-for (const file of ['highs.js', 'slides.js', 'affairs.js']) {
+for (const file of ['highs.js', 'slides.js', 'affairs.js', 'paths.js', 'hearts.js']) {
   try {
     vm.runInContext(codeOf(file).replace("'use strict'", ''), sandbox, { filename: file })
   } catch (e) {
@@ -393,7 +395,7 @@ const marks = {}
 for (const file of files.filter((f) => !isLines(f))) {
   const list = loaded[file]
   if (!Array.isArray(list)) continue
-  const prefix = { 'crises.js': 'h-', 'once.js': 'o-', 'fund.js': 'u-' }[file] || (file.match(/stories-(\w)/)?.[1] || 'w') + '-',
+  const prefix = { 'crises.js': 'h-', 'once.js': 'o-', 'fund.js': 'u-', 'thinglist.js': 't-' }[file] || (file.match(/stories-(\w)/)?.[1] || 'w') + '-',
     // 예전 이야기에서 옮겨 온 두 갈래는 예전 id 를 그대로 쓴다.
     // stories-q.js 는 고등학교에 들어간 뒤의 이야기라 stories-g.js 와 같은 앞글자를 쓴다.
     ours = (id) => id.startsWith(file === 'stories-q.js' ? 'g-' : prefix) || (file.startsWith('affairs-') && /^(a-left|c-bully)/.test(id))
@@ -450,6 +452,13 @@ for (const file of files.filter((f) => !isLines(f))) {
     const reads = readsOf(e),
       lived = turns.filter((t) => t != null).slice(0, 12)
     if (lived.length) for (let i = 0; i < 160; i++) states.push(livedState(lived[i % lived.length], i, reads))
+    // 첫사랑의 뒤 편은 그 줄거리를 겪고 있는 집에서만 온다. 말문이 열린 집과 닫힌 집, 사귀는 집과 헤어진 집을 섞는다.
+    const plot = /^l-([a-z]+)-/.exec(e.id)?.[1],
+      plots = get('hearts').plots
+    if (plots[plot] && plots[plot].first !== e.id)
+      states.forEach((s, i) => {
+        s.heart = { id: plot, from: s.turn - 12, turn: s.turn - 8, trust: (i % 5) - 2, state: ['like', 'dating', 'friend', 'over'][(i >> 1) % 4], step: 2, note: ['', 'said', 'blur', 'ban'][(i >> 2) % 4] }
+      })
     const fit = states.filter((s) => {
       try {
         return !e.if || e.if(s)
@@ -536,6 +545,16 @@ for (const file of files.filter((f) => !isLines(f))) {
         if (r.fx) checkFx(`${w} by.${t} fx`, r.fx)
         if (r.heat != null && !(Math.abs(r.heat) <= 40)) errors.push(`${w} by.${t}: heat ${r.heat}`)
         for (const n of ['face', 'tone', 'who', 'place', 'light']) checkKey(`${w} by.${t}`, n, r[n])
+      }
+      // 아이가 그 방식을 싫어할 때의 결과. 글과 효과가 다 있어야 하고, 마음이 좋아지는 결과면 앞뒤가 안 맞는다.
+      if (p.miss) {
+        for (const k of Object.keys(p.miss)) if (!['then', 'fx', 'leave', 'flag', 'who', 'place', 'face', 'tone', 'light', 'tag'].includes(k)) errors.push(`${w} miss: 모르는 칸 '${k}'`)
+        if (p.plain || p.only) errors.push(`${w} miss: 성향을 안 따지는 보기에는 못 적는다`)
+        const mood = (fx) => Object.entries(Object.fromEntries(checkFx(`${w} miss fx`, fx))).reduce((n, [k, v]) => n + (k === '신뢰' || k === '의욕' ? v : k === '스트레스' ? -v : 0), 0)
+        if (mood(p.miss.fx) > 0) errors.push(`${w} miss: 싫어하는 결과인데 마음이 좋아진다 (${p.miss.fx})`)
+        if (mood(p.fx) < 0) errors.push(`${w} miss: 통하는 결과인데 마음이 나빠진다 (${p.fx})`)
+        for (const text of variants(`${w} miss then`, p.miss.then)) checkText(`${w} miss then`, text, 40, 150)
+        for (const n of ['face', 'tone', 'who', 'place', 'light']) checkKey(`${w} miss`, n, p.miss[n])
       }
       for (const node of [p.clue, ...Object.values(p.by || {}).map((r) => r.clue)].filter(Boolean))
         for (const text of typeof node === 'object' ? Object.values(node) : [node]) checkText(`${w} clue`, text, 14, 60)
@@ -927,8 +946,9 @@ for (const file of files.filter((f) => f.startsWith('feed') && Array.isArray(loa
     if (r.st && !(Array.isArray(r.st) && r.st.every((x) => x >= 0 && x <= 3))) errors.push(`${w}: st`)
     if (r.fx) checkFx(w, r.fx)
     if (r.when != null && ![r.when].flat().every((x) => [-1, 0, 1].includes(x))) errors.push(`${w}: when`)
-    if (dup.has(r.t)) errors.push(`${w}: 같은 줄이 두 번`)
-    dup.add(r.t)
+    // 할머니 줄과 할아버지 줄은 글이 같고 그림만 다르다(feed-y.js).
+    if (dup.has(r.who + r.t)) errors.push(`${w}: 같은 줄이 두 번`)
+    dup.add(r.who + r.t)
     if (r.if)
       for (let k = 0; k < 6; k++)
         try {
@@ -986,6 +1006,116 @@ if (rows.length) {
         `  ${grades[Math.floor(t / 12)]} ${String(((+t + 2) % 12) + 1).padStart(2)}월  뽑기 ${String(cal[t].pool).padStart(2)}  ${cal[t].at.join(' ')}`,
       )
   }
+}
+// 두 번째로 겪는 집의 보기(again.js)와 아이의 일기(diary.js). 이야기를 다 읽어야 자리와 id 를 맞춰 볼 수 있어서 전부 검사할 때만 본다.
+if (!wanted.length && existsSync(join(root, seatOf('again.js')))) {
+  for (const file of ['again.js', 'diary.js']) vm.runInContext(codeOf(file), sandbox, { filename: file })
+  const again = get('againPicks'),
+    late = { 지난번에는: 1, 지난번에: 1 }
+  for (const [id, p] of Object.entries(again)) {
+    const w = `again.js ${id}`,
+      e = storyAt(id)
+    if (!e) {
+      errors.push(`${w}: 없는 이야기다`)
+      continue
+    }
+    if (!Array.isArray(p.over) || !p.over.length || p.over.some((i) => !e.pick[i])) errors.push(`${w}: over 가 보기 자리가 아니다`)
+    // 자리가 하나면 지난번에 바로 그것을 고른 집에서 견줄 것이 없어진다.
+    if (e.pick.length > 2 && new Set(p.over).size < 2) errors.push(`${w}: 보기가 셋인 이야기에는 over 를 둘 적는다`)
+    checkText(w + ' say', p.say, 6, 28, late)
+    checkText(w + ' then', p.then, 60, 165, late)
+    checkKey(w, 'mark', p.mark, false)
+    for (const k of ['place', 'who', 'face', 'tone']) checkKey(w, k, p[k])
+    const fx = checkFx(w + ' fx', p.fx)
+    if (!fx.some(([k, n]) => !isGood(k, n))) errors.push(`${w}: 잃는 것이 없다 (${p.fx})`)
+    if (p.next && !storyAt(p.next.split(':')[0])) errors.push(`${w}: next 가 없는 이야기다 ${p.next}`)
+    // 원래 보기마다 있는 것을 빠뜨리면 뒤가 끊긴다(자석, 큰일의 눈금).
+    for (const k of ['magnet', 'heat', 'fund']) if (e.pick.every((o) => o[k] != null) && p[k] == null) errors.push(`${w}: ${k} 가 없다`)
+  }
+  // 힘이 있는 아이에게만 나오는 보기(giftpicks.js)
+  vm.runInContext(codeOf('giftpicks.js'), sandbox, { filename: 'giftpicks.js' })
+  const golden = get('giftPicks')
+  // 보기의 좋은 정도. 과목은 한 점이 크고 돈은 한 점이 작다.
+  const worth = (fx) => parse(fx).reduce((sum, [k, n]) => sum + Math.abs(n) * (isGood(k, n) ? 1 : -1) * (['국어', '수학', '영어', '사회', '과학', '표현'].includes(k) ? 3 : k === '현금' ? 0.2 : 1), 0)
+  let gilded = 0
+  for (const [id, book] of Object.entries(golden))
+    for (const [key, p] of Object.entries(book)) {
+      const w = `giftpicks.js ${id} ${key}`,
+        e = storyAt(id),
+        old = e?.pick[p.over]
+      gilded++
+      if (!old) {
+        errors.push(`${w}: 없는 이야기이거나 over 가 보기 자리가 아니다`)
+        continue
+      }
+      if (!['mix', 'dig', 'run', 'read', 'make'].includes(key) || ![1, 2, 3].includes(p.lv)) errors.push(`${w}: 힘 이름이나 단계가 틀렸다`)
+      for (const k of ['by', 'flag', 'next', 'heat', 'high', 'board', 'rule', 'fund', 'magnet', 'goal']) if (old[k] != null) errors.push(`${w}: 자리를 바꿀 보기에 ${k} 가 있어 뒤가 끊긴다`)
+      checkText(w + ' say', p.say, 8, 40)
+      checkText(w + ' then', p.then, 60, 170)
+      for (const k of ['mark', 'place', 'who', 'face']) checkKey(w, k, p[k])
+      const fx = checkFx(w + ' fx', p.fx)
+      if (!fx.some(([k, n]) => !isGood(k, n))) errors.push(`${w}: 잃는 것이 없다 (${p.fx})`)
+      const best = Math.max(...e.pick.filter((o) => o !== old).map((o) => worth(o.fx)))
+      if (worth(p.fx) > Math.max(best, worth(old.fx)) + 2) errors.push(`${w}: 너무 좋다 (${worth(p.fx).toFixed(1)}, 다른 보기는 ${best.toFixed(1)})`)
+    }
+  console.log(`\n힘이 있는 아이의 보기 ${gilded}개`)
+  // 승부수(dares.js). 통하면 크게 얻고 안 통하면 조금 잃는다.
+  vm.runInContext(codeOf('dares.js'), sandbox, { filename: 'dares.js' })
+  const bets = vm.runInContext('typeof dares === "undefined" ? {} : dares', sandbox)
+  // 엔진은 ‘의욕’과 ‘열정’을 같은 것으로 읽는다. 이 파일은 엔진의 이름으로 적혀 있다.
+  const short = { 열정: '의욕', 성실: '꾸준', 자율: '스스로', 배우자: '짝체력', 다른신뢰: '짝신뢰', 예민: '짜증' },
+    plainFx = (fx) => String(fx || '').replace(/[가-힣]+(?=[+-])/g, (k) => short[k] || k)
+  for (const [id, p] of Object.entries(bets)) {
+    const w = 'dares.js ' + id,
+      e = storyAt(id),
+      old = e?.pick[p.over]
+    if (!old) {
+      errors.push(`${w}: 없는 이야기이거나 over 가 보기 자리가 아니다`)
+      continue
+    }
+    if (get('affairIdOf')(id) || e.crisis) errors.push(`${w}: 큰일과 고비에는 승부수를 넣지 않는다`)
+    // 뒤로 이어지는 것은 그대로 옮겨 적었으면 괜찮다.
+    for (const k of ['flag', 'next', 'heat', 'high', 'rule', 'fund', 'magnet', 'goal']) if (old[k] != null && p[k] !== old[k]) errors.push(`${w}: 자리를 바꿀 보기의 ${k} 를 안 옮겨 적어 뒤가 끊긴다`)
+    checkText(w + ' say', p.say, 8, 40)
+    if (typeof p.ask === 'string') checkText(w + ' ask', p.ask, 12, 80)
+    else if (typeof p.ask !== 'function') errors.push(`${w}: 얼굴을 보기 전에 읽는 글(ask)이 없다`)
+    checkKey(w, 'mark', p.mark)
+    if (p.to && p.to !== 'partner') errors.push(`${w}: to 는 partner 만 적는다`)
+    for (const [how, from, to] of [['win', 10, 18], ['lose', -9, -2]]) {
+      const r = p[how]
+      if (!r) {
+        errors.push(`${w}: ${how} 가 없다`)
+        continue
+      }
+      checkText(`${w} ${how} then`, r.then, 50, 170)
+      for (const k of ['place', 'who', 'face', 'tone']) checkKey(`${w} ${how}`, k, r[k])
+      checkFx(`${w} ${how} fx`, plainFx(r.fx))
+      const all = worth(plainFx(r.fx))
+      if (all < from || all > to) errors.push(`${w}: ${how} 의 합이 ${all.toFixed(1)}이다(${from}에서 ${to})`)
+    }
+  }
+  console.log(`승부수 ${Object.keys(bets).length}개`)
+  const pages = get('diaryPages'),
+    counted = (text) => (text.replace(/“[^”]*”|‘[^’]*’/g, '말').match(/[.!?](?=\s|$)/g) || []).length,
+    all = [
+      ...[...homeOf.values()].map(([key]) => key).filter((k, i, list) => list.indexOf(k) === i).flatMap((id) => ['good', 'bad'].map((how) => [`diary.js ${id} ${how}`, pages[id]?.[how], true])),
+      ...get('diaryDays').map((d) => [`diary.js ${d.id}`, d.text, false]),
+    ]
+  for (const id of Object.keys(pages)) if (!get('affairs')[id]) errors.push(`diary.js ${id}: 없는 큰일이다`)
+  for (const d of get('diaryDays')) if (!storyAt(d.id)) errors.push(`diary.js ${d.id}: 없는 이야기다`)
+  for (const [w, text, secret] of all) {
+    if (!text) {
+      blanks.push(`${w}: 일기가 없다`)
+      continue
+    }
+    const bare = text.replace(/\[\[|\]\]/g, '')
+    checkText(w, bare, 90, 210)
+    if (counted(bare) < 3 || counted(bare) > 5) errors.push(`${w}: 문장이 ${counted(bare)}개다(셋에서 다섯)`)
+    if (secret && (text.match(/\[\[.+?\]\]/g) || []).length !== 1) errors.push(`${w}: 부모가 몰랐던 것 하나를 [[ ]] 로 묶는다`)
+  }
+  for (const [k, list] of Object.entries(get('diaryFinds'))) list.forEach((t, i) => checkText(`diary.js ${k} ${i}`, t, 15, 75))
+  for (const [k, pair] of Object.entries(get('unlikeLines'))) (checkKey('again.js 다른 날', 'mark', k), pair.forEach((t, i) => checkText(`again.js ${k} ${i}`, t, 20, 60)))
+  console.log(`\n두 번째로 겪는 집의 보기 ${Object.keys(again).length}개 · 일기 ${all.length}쪽`)
 }
 if (showCount || showId) {
   const pool = showId ? shown.filter((e) => e.id.includes(showId)) : shown

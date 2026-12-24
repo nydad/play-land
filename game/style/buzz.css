@@ -1,1 +1,274 @@
-/* buzz */
+/* 아이가 보낸 문자. 알림은 맨 위 길 표지 자리에만 떠서 단추도 수치도 얼굴도 가리지 않는다. */
+#road {
+  position: relative;
+}
+#buzz-note {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: flex-end;
+  animation: bz-drop 0.28s both;
+}
+#buzz-note button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(430px, 100%);
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 2px 12px 3px 10px;
+  text-align: left;
+  color: #2b2536;
+  background: #fff8e4;
+  border: 0;
+  border-radius: 2px;
+  box-shadow: 0 0 0 2px #191830;
+}
+#buzz-note button:hover:enabled {
+  background: #ffe9b0;
+}
+#buzz-note svg {
+  flex: none;
+}
+#buzz-note span {
+  flex: 1;
+  min-width: 0;
+}
+#buzz-note span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font:
+    400 14.5px/1.36 'Apple SD Gothic Neo',
+    'Noto Sans CJK KR',
+    'Malgun Gothic',
+    sans-serif;
+}
+#buzz-note b {
+  margin-right: 3px;
+  font: 700 13px/1.36 Gal, monospace;
+  color: #8a3f2e;
+}
+#buzz-note em {
+  font-style: normal;
+}
+#buzz-note em.on {
+  animation: bz-in 0.2s both;
+}
+@keyframes bz-drop {
+  from {
+    transform: translateY(-100%);
+  }
+}
+
+/* 답을 기다리는 문자가 있을 때만 날짜 밑에 두는 휴대폰 */
+#buzz-spot {
+  position: absolute;
+  z-index: 2;
+  right: 8px;
+  top: 40px;
+}
+#book:not([data-view='flow']) #buzz-spot {
+  display: none;
+}
+#buzz-spot button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  background: #fff8e4;
+  border: 2px solid #17162d;
+  border-radius: 9px;
+  box-shadow: 0 3px 0 #1a183099;
+}
+#buzz-spot i {
+  position: absolute;
+  right: -5px;
+  top: -6px;
+  min-width: 20px;
+  padding: 1px 4px 2px;
+  font: 700 13px/1.3 Gal, monospace;
+  text-align: center;
+  color: #fff;
+  background: #c23b2e;
+  border: 2px solid #17162d;
+  border-radius: 10px;
+}
+/* 오른 과목과 종이가 같은 쪽에 뜬다. 문자가 있는 동안에는 과목이 한 칸 비켜선다. */
+.frame:has(#buzz-spot button) .fl-rise {
+  right: 60px;
+}
+.frame:has(:is(.fl-slip.stay, .fl-year, .fl-alarm)) #buzz-spot {
+  visibility: hidden;
+}
+
+/* 대화 창 */
+.bz-talk {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  max-height: min(46vh, 100vh - 340px, 430px);
+  max-height: min(46svh, 100svh - 340px, 430px);
+  margin: 10px 0 0;
+  padding: 10px 11px 13px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #a9bfd2;
+  border-radius: 6px;
+}
+.bz-talk section {
+  display: grid;
+  gap: 6px;
+}
+.bz-talk h3 {
+  justify-self: center;
+  margin: 8px 0 3px;
+  padding: 2px 10px 3px;
+  font-size: 12.5px;
+  color: #f3f0ff;
+  background: #4d5f78;
+  border-radius: 10px;
+}
+.bz-say,
+.bz-read {
+  display: grid;
+  justify-items: start;
+  margin: 0;
+}
+.bz-say > div {
+  max-width: 84%;
+  padding: 6px 11px;
+  font-size: 15.5px;
+  line-height: 1.5;
+  color: #2b2536;
+  background: #fff;
+  border-radius: 3px 11px 11px;
+}
+.bz-say.mine {
+  justify-items: end;
+}
+.bz-say.mine > div {
+  background: #ffe27a;
+  border-radius: 11px 3px 11px 11px;
+}
+.bz-talk .bz-read {
+  justify-items: end;
+  font-size: 13px;
+  color: #2c3a52;
+}
+.bz-talk .new,
+.bz-talk .bz-read[style] {
+  animation: bz-in 0.25s var(--late, 0ms) both;
+}
+@keyframes bz-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.bz-talk figure {
+  width: 210px;
+  max-width: 100%;
+  margin: 3px 0;
+}
+.bz-talk figure .photo {
+  display: block;
+  width: 100%;
+}
+.bz-talk figcaption {
+  padding-top: 5px;
+  font-size: 13px;
+  color: #5b5068;
+}
+.bz-more {
+  justify-self: center;
+  min-height: 44px;
+  font-size: 14px;
+}
+.bz-foot {
+  margin-top: 11px;
+}
+.bz-picks {
+  display: grid;
+  gap: 8px;
+}
+.bz-picks button {
+  width: 100%;
+  min-height: 46px;
+  margin: 0;
+  padding: 8px 14px 10px;
+  text-align: left;
+  font:
+    400 16px/1.45 'Apple SD Gothic Neo',
+    'Noto Sans CJK KR',
+    'Malgun Gothic',
+    sans-serif;
+  color: #2b2536;
+  background: #ffe9a3;
+}
+/* 움직인 수치는 아이 답이 다 온 뒤에 나온다. */
+.told .bz-foot {
+  animation: bz-in 0.3s 1.3s both;
+}
+.bz-moved {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 9px;
+  padding: 0;
+  list-style: none;
+}
+.bz-moved li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px 4px;
+  font-size: 14px;
+  color: #22503f;
+  background: #d9f0dd;
+  border-radius: 4px;
+}
+.bz-moved .bad {
+  color: #7c2a22;
+  background: #fbdcd2;
+}
+.bz-moved s {
+  text-decoration: none;
+  opacity: 0.75;
+}
+.bz-moved i {
+  font-style: normal;
+}
+.bz-moved b {
+  font: 700 17px/1.3 Gal, monospace;
+}
+.bz-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0 0 10px;
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+.bz-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+@media (max-width: 810px) {
+  #buzz-note button {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #buzz-note,
+  .bz-talk .new,
+  .told .bz-foot {
+    animation: none;
+  }
+}

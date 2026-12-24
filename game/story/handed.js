@@ -1004,6 +1004,8 @@ const passScreens = (() => {
   return {
     // 방학 사진은 고를 것이 없다. 다녀온 얘기를 듣고 앨범에 끼운다.
     summer(s) {
+      // 초6과 중2의 여름은 내가 직접 찍는다(snaps.js).
+      if (playDays.summerOn(s)) return null
       const z = structuredClone(s),
         r = endHoliday(z)
       return (

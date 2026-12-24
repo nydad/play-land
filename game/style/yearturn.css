@@ -1,0 +1,636 @@
+/* 3월의 부탁, 2월의 도장과 반 배정, 3월 2일 현관(yearturn.js) */
+.ye-fridge,
+.ye-end {
+  display: grid;
+  gap: 12px;
+  align-content: center;
+  width: min(940px, 100%);
+  min-height: 60vh;
+  margin: 0 auto;
+  padding: 22px 26px;
+}
+.ye-fridge {
+  background: linear-gradient(90deg, #dfe9e6, #f4faf7 8% 92%, #cbd9d5);
+  border: 3px solid #291f37;
+  border-radius: 10px;
+}
+#paper .ye-fridge h1,
+#paper .ye-end h1 {
+  margin: 0;
+  font-size: 25px;
+  text-align: center;
+  text-wrap: balance;
+}
+#paper .ye-lead {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: pretty;
+}
+.ye-memos,
+.ye-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 18px;
+  margin: 10px 0 2px;
+}
+#book button:is(.ye-memo, .ye-card) {
+  --tilt: -0.8deg;
+  position: relative;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  width: 100%;
+  min-height: 190px;
+  margin: 0;
+  padding: 20px 16px 16px;
+  font: inherit;
+  color: #382d44;
+  text-align: left;
+  white-space: normal;
+  background: #fff3b8;
+  border: 2px solid #b99a5a;
+  border-radius: 3px;
+  box-shadow: 0 5px 0 #0002;
+  transform: rotate(var(--tilt));
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+#book button.ye-partner {
+  --tilt: 0.7deg;
+  background: #dcefe6;
+  border-color: #7fae9b;
+}
+#book button.ye-teacher {
+  --tilt: -0.4deg;
+  background: #f7ddd7;
+  border-color: #c89488;
+}
+/* 쪽지를 붙인 자석 */
+.ye-memo:before,
+.ye-stamps .ye-card:before {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  width: 16px;
+  height: 16px;
+  content: '';
+  background: #5a6f8a;
+  border: 2px solid #291f37;
+  border-radius: 50%;
+}
+#book button.ye-memo.on {
+  box-shadow:
+    0 0 0 3px #d9573f,
+    0 9px 0 #0002;
+  transform: rotate(0) translateY(-3px);
+}
+.ye-memo.on:before,
+.ye-starred:before {
+  display: none;
+}
+.ye-star {
+  position: absolute;
+  top: -17px;
+  left: calc(50% - 18px);
+  display: none;
+  width: 36px;
+  height: 36px;
+  fill: #ffce3a;
+  stroke: #7b3f12;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.ye-memo.on .ye-star,
+.ye-starred .ye-star {
+  display: block;
+}
+.ye-memo.on .ye-star {
+  animation: ye-stick 0.28s ease-out;
+}
+@keyframes ye-stick {
+  from {
+    opacity: 0;
+    transform: scale(2.2) rotate(-30deg);
+  }
+}
+.ye-words {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+#paper .ye-words small {
+  font-size: 14px;
+  color: #6a5346;
+}
+.ye-words b,
+.ye-words strong {
+  font-size: 18px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.ye-words strong {
+  font-size: 16px;
+  color: #22483f;
+}
+.ye-words small em {
+  float: right;
+  padding: 0 6px 1px;
+  font-style: normal;
+  color: #7a4a33;
+  background: #fff9;
+}
+.ye-tell {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  min-height: 74px;
+  align-content: center;
+}
+#paper .ye-tell p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: balance;
+}
+.ye-tell > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  justify-content: center;
+}
+.ye-tell small {
+  font-size: 14px;
+}
+#paper .ye-foot {
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
+  justify-content: center;
+}
+#paper .ye-foot button.yr-alt {
+  width: auto;
+  margin: 0;
+}
+#book .ye-fridge button.yr-go,
+#book .ye-end button.yr-go {
+  justify-self: center;
+  width: min(360px, 100%);
+  margin: 0;
+}
+
+/* 뒤집는 장 */
+.ye-end {
+  background: var(--paper);
+  border: 3px solid #291f37;
+  border-radius: 6px;
+}
+#book button.ye-card.open {
+  padding-right: 74px;
+}
+.ye-card.now {
+  animation: ye-turn 0.26s ease-out;
+}
+@keyframes ye-turn {
+  from {
+    transform: scaleX(0.04);
+  }
+}
+.ye-seal {
+  position: absolute;
+  top: 12px;
+  right: 10px;
+  display: grid;
+  place-content: center;
+  width: 58px;
+  height: 58px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: #c03a2b;
+  text-align: center;
+  border: 3px double #c03a2b;
+  border-radius: 50%;
+  transform: rotate(-12deg);
+}
+.now .ye-seal:not(.ye-no) {
+  animation: ye-press 0.3s 0.12s backwards;
+}
+@keyframes ye-press {
+  from {
+    opacity: 0;
+    transform: rotate(-30deg) scale(2.4);
+  }
+}
+.ye-seal.ye-no {
+  display: block;
+  line-height: 52px;
+  font-size: 14px;
+  color: #6b6472;
+  border: 2px solid #a59caa;
+}
+.ye-seal i {
+  font-size: 12px;
+  font-style: normal;
+}
+#paper p.ye-after {
+  min-height: 25px;
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.45;
+  text-align: center;
+}
+/* 단추가 하나뿐인 장에서는 그 단추가 줄을 다 쓴다 */
+#paper :is(.ye-foot, .yr-side .yr-two):has(> :only-child) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+#book button.ye-tag-card {
+  min-height: 130px;
+  background: #fffaf0;
+  border: 3px solid #4a6fb5;
+  border-top-width: 14px;
+}
+.ye-room {
+  position: absolute;
+  top: 14px;
+  right: 10px;
+  left: auto;
+  width: max-content;
+  min-width: 48px;
+  padding: 5px 8px;
+  font-size: 17px;
+  font-weight: 700;
+  text-align: center;
+  color: #4d4658;
+  background: #e8e4ee;
+  border-radius: 4px;
+}
+.ye-room.ye-same {
+  color: #fff;
+  background: #1f7a68;
+}
+
+/* 계절 카드에 붙는 꼬리표 */
+.ye-tag {
+  display: inline-block;
+  padding: 2px 7px 3px;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #5b2c05;
+  white-space: nowrap;
+  background: #ffce3a;
+  border-radius: 3px;
+}
+
+/* 3월 2일 현관. 신발 사진이 장면 오른쪽 아래에 붙는다 */
+#stamp:has(> .ye-door) {
+  align-items: end;
+  justify-items: end;
+  padding: 0 14px 14px 0;
+}
+.fl-year.ye-door {
+  width: 300px;
+  padding: 7px 8px 8px;
+  color: #382d44;
+  background: var(--paper);
+  border: 3px solid #291f37;
+  border-radius: 4px;
+  box-shadow: 0 5px #14142b88;
+}
+.ye-door b {
+  display: block;
+  margin: 0 0 6px;
+  font-size: 18px;
+  text-align: center;
+}
+.ye-hall {
+  display: block;
+  width: 100%;
+  border: 2px solid #5a4334;
+}
+.ye-end q {
+  quotes: none;
+}
+.ye-end q:before,
+.ye-end q:after {
+  content: none;
+}
+
+/* 결말 편지 앞. 여덟 켤레가 지나가고 어른 신발만 남는다 */
+.ye-years {
+  margin: 0;
+}
+.ye-years svg {
+  display: block;
+  background: #d8c8b2;
+  width: 100%;
+  border: 2px solid #5a4334;
+}
+.ye-years figcaption {
+  margin-top: 7px;
+  font-size: 15px;
+  line-height: 1.45;
+  text-align: center;
+}
+.ye-pass {
+  opacity: 0;
+  animation: ye-pass 0.85s calc(var(--i) * 0.7s + 0.3s) both;
+}
+@keyframes ye-pass {
+  0% {
+    opacity: 0;
+    transform: translateX(90px);
+  }
+  25%,
+  70% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-60px);
+  }
+}
+.ye-stay {
+  animation: ye-stay 0.7s 6.1s both;
+}
+.ye-years figcaption {
+  animation: ye-stay 0.5s 6.5s both;
+}
+@keyframes ye-stay {
+  from {
+    opacity: 0;
+  }
+}
+
+/* 결말에 남는 도장 한 줄. 넓은 화면에서는 신발 옆에, 휴대폰에서는 신발 밑에 놓인다 */
+.ye-last {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  margin: 10px 0;
+}
+.ye-last .ye-years {
+  color: var(--cream);
+}
+.ye-last .ye-years:only-child {
+  grid-column: 1/3;
+  justify-self: center;
+  width: 240px;
+}
+.ye-log {
+  margin: 0;
+  color: #382d44;
+  padding: 9px 12px 10px;
+  background: #fffaf0;
+  border: 2px solid #d4ae85;
+}
+.ye-log > b {
+  font-size: 15px;
+}
+#book .ye-log ol {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 3px;
+  margin: 5px 0 4px;
+  padding: 0;
+  list-style: none;
+}
+.ye-log li {
+  text-align: center;
+}
+.ye-log li span {
+  display: flex;
+  justify-content: center;
+}
+.ye-log i {
+  font-size: 13px;
+  font-style: normal;
+  line-height: 1.2;
+  color: #d9cfc0;
+}
+.ye-log i.on {
+  color: #c03a2b;
+}
+.ye-log i.star {
+  color: #c9bda8;
+}
+.ye-log i.star.on {
+  color: #e08a1e;
+}
+.ye-log small {
+  font-size: 12px;
+}
+#book .ye-log p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+@media (max-width: 810px) {
+  .ye-fridge,
+  .ye-end {
+    gap: 7px;
+    min-height: 0;
+    padding: 12px 11px;
+  }
+  #paper .ye-fridge h1,
+  #paper .ye-end h1 {
+    font-size: 21px;
+  }
+  #paper .ye-lead {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .ye-memos,
+  .ye-cards {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-flow: row;
+    gap: 13px;
+    margin: 6px 0 0;
+  }
+  #book button:is(.ye-memo, .ye-card) {
+    --tilt: 0deg;
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 9px;
+    align-items: center;
+    min-height: 0;
+    padding: 9px 11px 10px;
+  }
+  #book button.ye-tag-card {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 74px;
+    padding-right: 74px;
+  }
+  .ye-words {
+    gap: 1px;
+  }
+  #paper .ye-words small {
+    font-size: 13px;
+  }
+  .ye-words b {
+    font-size: 16px;
+    line-height: 1.35;
+  }
+  .ye-words strong {
+    font-size: 14px;
+    line-height: 1.35;
+  }
+  .ye-memo:before,
+  .ye-stamps .ye-card:before {
+    top: -7px;
+    left: 12px;
+    width: 12px;
+    height: 12px;
+  }
+  .ye-star {
+    top: -15px;
+    left: 0;
+    width: 32px;
+    height: 32px;
+  }
+  .ye-tell {
+    gap: 3px;
+    min-height: 66px;
+  }
+  #paper .ye-tell p {
+    font-size: 14px;
+  }
+  #book .ye-fridge button.yr-go {
+    width: 100%;
+  }
+  #book .ye-foot button.yr-go {
+    flex: 1;
+    width: auto;
+    justify-self: stretch;
+  }
+  #paper .ye-foot button.yr-alt {
+    flex: none;
+    white-space: nowrap;
+  }
+  #paper p.ye-after:empty {
+    display: none;
+  }
+  /* 세 장을 다 펴면 넘친다. 방금 뒤집은 것만 말까지 보이고, 앞의 것은 결과 한 줄로 접힌다 */
+  .ye-stamps .ye-card.open:not(.now) :is(b, .ye-moved, .ye-face) {
+    display: none;
+  }
+  #book .ye-stamps button.ye-card.open:not(.now) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ye-stamps .ye-card.open:not(.now) .ye-seal {
+    top: 5px;
+    width: 44px;
+    height: 44px;
+    font-size: 12px;
+  }
+  .ye-stamps .ye-card.open:not(.now) .ye-no {
+    line-height: 40px;
+  }
+  .ye-last .ye-years {
+    color: inherit;
+  }
+  .ye-last {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin: 0;
+  }
+  #paper p.ye-after {
+    min-height: 21px;
+    font-size: 15px;
+  }
+  #stamp:has(> .ye-door) {
+    padding: 0 7px 9px 0;
+  }
+  .fl-year.ye-door {
+    width: 176px;
+    padding: 4px 5px 5px;
+    border-width: 2px;
+  }
+  .ye-door b {
+    margin-bottom: 3px;
+    font-size: 15px;
+  }
+}
+@media (max-width: 810px) and (max-height: 620px) {
+  .fl-year.ye-door {
+    width: 132px;
+    padding-top: 2px;
+  }
+  .ye-door b {
+    margin-bottom: 1px;
+    font-size: 13px;
+  }
+  .ye-years svg {
+    height: 104px;
+  }
+  .ye-years figcaption {
+    margin-top: 3px;
+    font-size: 14px;
+  }
+  .ye-log > b {
+    display: none;
+  }
+  .ye-fridge,
+  .ye-end {
+    gap: 5px;
+    padding: 8px 10px;
+  }
+  #paper .ye-fridge h1,
+  #paper .ye-end h1 {
+    font-size: 19px;
+  }
+  .ye-words b {
+    font-size: 15px;
+  }
+  .ye-memos,
+  .ye-cards {
+    gap: 11px;
+  }
+  #book button:is(.ye-memo, .ye-card) {
+    padding: 7px 10px 8px;
+  }
+  /* 낮은 화면에서는 방금 뒤집은 것만 다 보이고 나머지는 한 줄이다 */
+  .ye-end:not([data-open='0']) .ye-card:not(.open) b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ye-klass .ye-card.open:not(.now) b,
+  .ye-tell small {
+    display: none;
+  }
+  .ye-klass .ye-card.open:not(.now) .ye-room {
+    top: 4px;
+  }
+  .ye-tell {
+    min-height: 54px;
+  }
+  #book button.ye-tag-card {
+    min-height: 60px;
+    padding-right: 74px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ye-memo.on .ye-star,
+  .ye-card.now,
+  .now .ye-seal:not(.ye-no),
+  .ye-stay,
+  .ye-years figcaption {
+    animation: none;
+  }
+  .ye-pass {
+    opacity: 0;
+    animation: none;
+  }
+}

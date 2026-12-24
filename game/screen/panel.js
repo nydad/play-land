@@ -860,7 +860,8 @@ const {
       const fresh = [...pool.slice(from), ...pool].find(([, text]) => !used.includes(text)),
         // 다 한 번씩 썼으면 가장 오래전에 쓴 것부터 다시 쓴다.
         old = used.find((text) => pool.some(([, t]) => t === text))
-      const line = fresh || pool.find(([, text]) => text === old)
+      // 고쳐 넣은 저장처럼 모르는 형편이면 할 말이 없다. 그때는 아무 말도 안 한다.
+      const line = fresh || pool.find(([, text]) => text === old) || ['normal', '']
       spent.used[who] = [...used.filter((text) => text !== line[1]), line[1]]
       spent.now.set(key, line)
     }
@@ -2031,7 +2032,7 @@ const {
     if (typeof flowSync === 'function') flowSync()
   }
   // ── 수첩 ────────────────────────────────────────────
-  const tabs = { 아이: '자율', '우리 집': '현금', 기록: 'album', 학교: 'cap' }
+  const tabs = { 아이: '자율', '우리 집': '현금', 물건: 'mug', 기록: 'album', 학교: 'cap' }
   const soft = (text) => (text ? `<p class="fp-soft">${text}</p>` : '')
   const quote = (text) => (text ? `<p class="fp-quote">${text}</p>` : '')
   const list = (cls, rows) => `<ul class="${cls}">${rows.join('')}</ul>`
@@ -2179,6 +2180,24 @@ const {
         (broken ? `{아이}은/는 내가 안 지킨 약속 ${broken}개를 다 기억해요.` : ''),
     )
   }
+  // 취미로 몸에 붙은 힘 다섯 가지(gifts.js). 공부한 저녁도 같은 자리에 세어 준다.
+  function powers(s) {
+    if (typeof gifts === 'undefined') return ''
+    const study = s.history.reduce((n, h) => n + (h.board || []).filter((k) => /^(academy|tutor|self)/.test(k)).length * 4, 0),
+      rows = gifts.rows(s).map((r) => {
+        const now = r.lv ? tell(s, `{아이} ${gifts.gain(r.key, r.lv)}. `) : '',
+          pick = r.side && giftLines[r.key].day[r.side],
+          way = pick ? `‘${pick.name}’${particle(pick.name, '을/를')} 골라서 ${pick.gain} ` : '',
+          next = r.next == null ? '' : `${r.lv + 1}단계까지 ${r.need}번 남았어요.`
+        return `<li data-on="${r.lv ? 1 : 0}">${pic(slotIcon('hobby:' + r.hobby), 22)}<b>${r.name}</b>${giftDay.pips(r.lv)}<em>${r.did} ${r.n}번</em><small>${now}${tell(s, way)}${next}</small></li>`
+      })
+    rows.push(`<li data-on="1">${pic(slotIcon('self:1'), 22)}<b>공부</b><i></i><em>공부한 저녁 ${study}번</em><small>학원, 과외, 혼자 공부를 합쳤어요. 이 저녁은 과목 실력에 들어갔어요.</small></li>`)
+    return section(tell(s, '{아이}이/가 할 줄 아는 것'), list('fp-list fp-powers', rows), '취미 저녁이 쌓이면 힘이 돼요. 세 달마다 무슨 취미를 시킬지 고를 수 있어요.')
+  }
+  const calledBy = (s) => {
+    const nick = typeof gifts === 'undefined' ? '' : gifts.nick(s)
+    return nick ? `<span class="fp-nick">반 애들은 ‘${nick}’${particle(nick, '이라고/라고')} 불러요</span>` : ''
+  }
   function pageChild(s) {
     const mood = moodOf(s, 'child'),
       norm = normOf(s)
@@ -2204,9 +2223,10 @@ const {
     return (
       '<div class="fp-intro"><span class="fp-frame">' +
       `<span class="fp-pic">${face(s, 'child', mood.face, 84)}</span></span>` +
-      `<div><b>${s.name}, ${grades[year(s)]} ${seasons[seasonOf(s)]}</b>` +
+      `<div><b>${s.name}, ${grades[year(s)]} ${seasons[seasonOf(s)]}</b>${calledBy(s)}` +
       `<p class="fp-words">${beats(mood.text)}</p>` +
       `<small>요즘 ${trackText(s)} 쪽에 관심이 많아요. ${promises(s)}</small></div></div>` +
+      powers(s) +
       natureCards(s) +
       section(
         '과목',
@@ -2380,8 +2400,9 @@ const {
       (typeof bookmarks === 'function' && !preview
         ? btn('여기서 저장해 두기', () => bookmarks(), 'mint wide fp-save')
         : '') +
+      (preview ? '' : buzzbox.door('wide')) +
       section('문틀에 잰 키', height) +
-      section('올해의 사진', snaps) +
+      section('올해의 사진', snaps + (preview ? '' : photoBook('wide'))) +
       section(
         '앨범',
         album.length
@@ -2455,12 +2476,14 @@ const {
       least = six.reduce((a, b) => (s[b] < s[a] ? b : a)),
       room = typeof photoWithUs === 'function' ? photoWithUs({ place: 'room', who: 'child', face: mood.face, turn: s.turn }, s) : ''
     return (
-      `<div class="fp-now">${room}<div><b>${s.name}, ${grades[year(s)]} ${seasons[seasonOf(s)]}</b>` +
+      `<div class="fp-now">${room}<div><b>${s.name}, ${grades[year(s)]} ${seasons[seasonOf(s)]}</b>${calledBy(s)}` +
       `<p class="fp-words">${beats(mood.text)}</p>` +
       `<small>${subject(best)}${particle(subject(best), '을/를')} 제일 잘하고 ${subject(least)}${particle(subject(least), '이/가')} 제일 약해요. ${trackText(s)} 쪽에 관심이 많아요. ${promises(s)}</small></div></div>`
     )
   }
   // 기록은 학년으로 접는다. 그해 사진이 문패다.
+  // 해마다 넘겨 보고 한 장을 냉장고에 붙이는 사진첩(snaps.js)
+  const photoBook = (cls, grade) => (typeof snapDay !== 'undefined' && (s.album.length || s.snaps?.length) ? btn('사진첩 펴기', () => snapDay.book(grade), 'mint ' + cls) : '')
   function recordShelf(s, album, lately, height, heap) {
     const turns = [...album, ...lately, ...s.keepsakes].map((r) => Math.floor(r.turn / 12)),
       all = [...new Set([...turns, year(s)])].filter((g) => grades[g]).sort((a, b) => b - a)
@@ -2487,6 +2510,8 @@ const {
     return (
       '<div class="fp-parts">' +
       (typeof bookmarks === 'function' && !preview ? btn('여기서 저장해 두기', () => bookmarks(), 'mint fp-save') : '') +
+      (preview ? '' : buzzbox.door('fp-buzz')) +
+      (preview ? '' : photoBook('fp-save')) +
       partButton('문틀에 잰 키', 'part:0', s.heights.at(-1) ? s.heights.at(-1).cm + 'cm' : '') +
       partButton('요즘 있었던 일', 'part:1') +
       '</div>' +
@@ -2501,6 +2526,7 @@ const {
     return (
       backTo('기록') +
       `<h2 class="fp-grade">${grades[g]}</h2>` +
+      (shots.length && !preview ? photoBook('wide', g) : '') +
       (kept ? `<figure class="snap big">${snap(kept)}<figcaption><small>${stamp(kept)}</small><b>${kept.title}</b><span>${kept.line || ''}</span></figcaption></figure>` : '') +
       (shots.length ? section('앨범', heap(shots, 2, (n) => `앨범 ${n}장 더 보기`)) : '') +
       (days.length ? more(`그 밖에 있었던 일 ${days.length}개`, heap(days, days.length)) : '') +
@@ -2741,14 +2767,14 @@ const {
     )
   }
 
-  const pages = { 아이: pageChild, '우리 집': pageHome, 기록: pageRecord, 학교: pageSchool }
+  const pages = { 아이: pageChild, '우리 집': pageHome, 물건: (s) => homeShelf.page(s), 기록: pageRecord, 학교: pageSchool }
   function notebook(tab = '아이') {
     if (!ready()) return
     const now = pages[tab] ? tab : '아이'
     const marks = Object.entries(tabs).map(
       ([name, art]) =>
         `<button type="button" data-fp="tab:${name}" aria-pressed="${name === now}">` +
-        `${pic(art, 20)}<span>${name}</span></button>`,
+        `${name === '물건' ? homeShelf.thumb(art, 24) : pic(art, 20)}<span>${name}</span></button>`,
     )
     modal(
       tell(s, '{아이}네 수첩'),

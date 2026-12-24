@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 안드로이드 12 부터. 클라우드 백업과 새 휴대폰으로 옮기기 둘 다 게임 저장 사본(save/)만 담는다. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="save/" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="save/" />
+    </device-transfer>
+</data-extraction-rules>

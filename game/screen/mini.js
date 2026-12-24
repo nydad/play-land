@@ -851,7 +851,7 @@ function rushView(item = {}) {
             price) +
         '</p>' +
         stack(
-          btn('등록하고 다닌다' + tips('열정+3 피로+2'), () => join(0), 'gold primary') +
+          btn('등록하고 다닌다' + (dorm ? '' : vows.adds(s, '+' + seat)) + tips('열정+3 피로+2'), () => join(0), 'gold primary') +
             btn(t('이 자리를 ' + pal + '에게 양보한다') + tips('친구+4 피로-3'), give, 'mint')
         )
     )
@@ -1053,7 +1053,7 @@ function rushView(item = {}) {
 // 수능 날은 부모의 하루다. 새벽 부엌, 아침 교문, 기다리는 낮, 저녁 교문. 모두 합쳐 1분쯤.
 // 하루의 선택은 점수에 아주 조금(examBonus -1~2), 아이와의 사이에는 크게 남는다.
 function examView(item) {
-  const { t, el, sfx, talk, intro, play, loop, shake, flash, sprite, kid, weaves, mix } = miniKit
+  const { t, el, sfx, song, quiet, talk, intro, play, loop, after, shake, flash, sprite, kid: dotKid, weaves, mix } = miniKit
   const again = year(s) === 10,
     // 작년 수능 날에 어디서 기다렸고 저녁에 뭐라고 했는지. 놀이가 끝나면 올해 것으로 바뀐다.
     before = again ? s.flags.examDay : null,
@@ -1276,12 +1276,24 @@ function examView(item) {
   ]
   // 딸은 긴 머리에 노란 별 핀, 아들은 짧은 머리다. 이야기 그림 속 아이와 같다.
   const mineLook = { hair: '#33283c', scarf: '#f1d8c0', long: s.family.girl, pin: s.family.girl }
+  // 교문의 사람들 그림(examcrowd)이 있으면 그것을 세우고 그 손에 가방을 얹는다. 없으면 점으로 찍은 아이다.
+  // 다른 수험생이 모두 얼굴을 가렸으면 우리 아이가 바로 보인다. 셋 가운데 하나는 얼굴이 보이는 남의 집 아이로 세운다.
+  function kid(bag, look, back = false) {
+    const boy = s.family.girl ? 0 : 1,
+      cell = look === grown ? 3 : look === mineLook ? (back ? boy : 4 + boy) : back ? 2 : [6, 7, 5 - boy][looks.indexOf(look)],
+      drawn = typeof cutCss === 'undefined' ? '' : cutCss('examcrowd', cell)
+    if (!drawn) return dotKid(bag, look, back)
+    return `<span class="mini-dot mini-body"><i style="${drawn}"></i>${bag ? bagArt(bag, 'mini-held') : ''}</span>`
+  }
   // 교문 앞. 아침에는 푸르고 저녁에는 붉다.
   function yard(late) {
     const sky = late
       ? ['#4b3a66', '#8a4f74', '#d9775f', '#f5ab6b']
       : ['#232a52', '#3a4676', '#7d7ba3', '#e2ad93']
     const lamp = late ? '#ffd98a' : '#ffe9a8'
+    // 사람 그림이 있으면 뒤에도 그림으로 된 교문을 깐다.
+    const drawn = typeof cutCss !== 'undefined' && cutCss('examcrowd', 0) && cutCss('season', 1, 3, 3)
+    if (drawn) return `<span class="mini-yard drawn${late ? ' late' : ''}"><i style="${drawn}"></i></span>`
     let glass = ''
     for (let y = 0; y < 3; y++)
       for (let x = 0; x < 11; x++)
@@ -1311,6 +1323,7 @@ function examView(item) {
 
   // 1막. 새벽 부엌
   function morning() {
+    if (typeof artLoad !== 'undefined') artLoad(['examcrowd', 'season'])
     const start = (slow) => {
       day.slow = slow
       pack()
@@ -1758,7 +1771,7 @@ function examView(item) {
         )
     )
   }
-  // 하루를 한 시간씩 눌러서 넘긴다. 글은 저절로 넘어가지 않는다. 응원은 하루에 한 번이고, 언제 하느냐만 고른다.
+  // 하루를 한 시간씩 눌러서 넘긴다. 응원은 하루에 한 번이고, 아침에 어느 과목인지를 고른다.
   const periods = [
     ['국어', '오전 8시 40분', '지문이 길면 숨부터 쉬어.'],
     ['수학', '오전 10시 30분', '막히면 다음 문제로 가.'],
@@ -1774,13 +1787,25 @@ function examView(item) {
     const each = [poor[0], poor[1], -1, poor[2], (poor[3] + poor[4]) / 2]
     return each[1] >= Math.max(...each) ? 1 : each.indexOf(Math.max(...each))
   })()
+  // 지난 모의고사를 보고 온 날 아이가 한 말. 걱정하는 과목은 말을 돌리고, 괜찮은 과목은 웃으면서 투덜댄다.
+  const mutters = {
+    0: { worry: ['“국어는 몰라. 밥 줘.”', '“국어 얘기는 내일 하자.”'], fine: ['“국어 지문은 재밌더라.”', '“국어 보다가 졸 뻔했어.”'] },
+    1: { worry: ['“수학 얘기는 하지 마.”', '“수학? 그냥 봤어.”'], fine: ['“수학 답이 4만 네 번 나왔어.”', '“수학 보다가 샤프심 다 썼어.”'] },
+    3: { worry: ['“영어는… 아무것도 아니야.”', '“영어는 묻지 마.”'], fine: ['“영어 듣기에 강아지가 짖었어.”', '“영어 지문에 떡볶이가 나왔어.”'] },
+    4: { worry: ['“탐구는 다음에 말할게.”', '“탐구? 아직 안 매겨 봤어.”'], fine: ['“탐구 때 배에서 소리 났어.”', '“탐구 전에 화장실 뛰어갔어.”'] },
+  }
+  // 점심시간에 응원하던 때의 저장도 있어 다섯 가지를 다 적어 둔다.
+  const thought = ['국어 시간에', '수학 시간에', '점심 먹는데', '영어 시간에', '탐구 시간에']
   function waitThrough() {
     day.place ??= 0
+    if (day.cheer == null) return cheerUp()
+    if (day.hour === 3 && !day.heard) return listening()
     const spot = places[day.place],
       lines = linesAt(day.place)
     miniRun = null
-    let now = -1,
+    let now = (day.hour ??= 0),
       over = false
+    if (day.heard) hush(200)
     play(
       { place: spot.place, who: 'meOnly', tone: 'listen' },
       '기다리는 하루',
@@ -1796,54 +1821,177 @@ function examView(item) {
               `<li data-m="row${i}"><b>${name}</b><span data-m="line${i}"></span><i data-m="love${i}"></i></li>`
           )
           .join('') +
-        '</ol><p class="mini-say" data-m="say">' +
-        t('{아이}이/가 제일 걱정한 건 ' + periods[worry][0] + (worry === 1 ? '이에요' : '예요') + '. 응원은 하루에 한 번만 할 수 있어요.') +
-        '</p><div class="mini-act" data-m="act"></div>'
+        '</ol><p class="mini-say" data-m="say">' + (day.heard ? t(day.heard) : '') + '</p><div class="mini-act" data-m="act"></div>'
     )
-    const heart = (i) => {
-      el('love' + i).textContent = '♥'
-      el('say').textContent = '속으로 말했다. “' + periods[i][2] + '”'
-    }
     const button = () => {
-      const cheer = day.cheer == null ? btn('지금 응원한다', send, 'pale') : btn('응원했어요', null, 'pale', true),
-        on = btn(now < periods.length - 1 ? '다음 시간으로' : '시험이 끝날 때까지 기다린다', next, 'gold')
       el('act').innerHTML = over
         ? btn('교문으로 간다', () => go('meet'), 'gold wide mini-tall')
-        : '<div class="mini-pair">' + cheer + on + '</div>'
+        : btn(now < periods.length - 1 ? `${periods[now + 1][0]} 시간까지 기다린다` : '시험이 끝날 때까지 기다린다', next, 'gold wide mini-tall')
     }
-    function send() {
-      if (over || day.cheer != null) return
-      day.cheer = now
-      save()
-      sfx('heart')
-      heart(now)
-      flash('row' + now, 'mini-hit', 320)
-      button()
+    function paint(fresh) {
+      periods.forEach((_, k) => {
+        el('row' + k).className = k === now ? 'on' : k < now ? 'past' : ''
+        if (k <= now) el('line' + k).innerHTML = t(lines[k])
+        if (k <= now && day.cheer === k) el('love' + k).textContent = '♥'
+      })
+      el('hour').textContent = periods[now][1]
+      if (day.cheer === now) {
+        el('say').textContent = '속으로 말했다. “' + periods[now][2] + '”'
+        if (fresh) {
+          sfx('heart')
+          flash('row' + now, 'mini-hit', 320)
+        }
+      } else if (now !== 3) el('say').textContent = ''
     }
     function next() {
-      now++
+      day.hour = ++now
+      save()
+      if (now === 3 && !day.heard) return listening()
       if (now < periods.length) {
-        periods.forEach((_, k) => (el('row' + k).className = k === now ? 'on' : k < now ? 'past' : ''))
-        el('hour').textContent = periods[now][1]
-        el('line' + now).innerHTML = t(lines[now])
         sfx('schoolbell')
+        paint(true)
         return button()
       }
       over = true
-      el('row' + (now - 1)).className = 'past'
-      el('hour').textContent = '오후 5시'
-      el('say').innerHTML = t(apart ? '시험이 끝났다. 이제 나온다.' : '{짝}이/가 문자를 보냈다. “다섯 시가 오긴 오네. 이제 나오겠다.”')
-      sfx('chat')
-      button()
+      periods.forEach((_, k) => (el('row' + k).className = 'past'))
+      el('hour').textContent = '오후 4시 37분'
+      el('say').innerHTML = t(apart ? '시험이 끝났다. 이제 나온다.' : '{짝}이/가 문자를 보냈다. “끝났다. 이제 나온다.”')
+      el('act').innerHTML = ''
+      // 영어 듣기부터 꺼 둔 음악이 마지막 종 뒤에 처음 듣는 곡으로 돌아온다.
+      sfx('schoolbell')
+      typeof thump === 'function' && thump('heavy')
+      after(quiet() ? 0 : 2600, () => {
+        song('gate')
+        button()
+      })
     }
-    next()
-    if (day.cheer != null) heart(day.cheer)
+    if (now >= periods.length) {
+      now = periods.length - 1
+      paint()
+      return next()
+    }
+    paint(true)
+    if (now) sfx(now === 3 ? 'page' : 'schoolbell')
+    button()
+  }
+  // 아침 8시 40분. 네 과목 가운데 하나에만 마음을 쓴다.
+  function cheerUp() {
+    miniRun = null
+    talk(
+      { place: places[day.place].place, who: 'meOnly', tone: 'listen' },
+      '오전 8시 40분',
+      '국어 시험이 시작됐다. 지난 모의고사를 보고 와서 {아이}이/가 한 말이 하나씩 생각났다.',
+      { fit: 'ask' }
+    )
+    write(
+      header('응원은 하루에 한 번', t('{아이}이/가 제일 걱정하는 과목은?')) +
+        '<p class="mini-hint always">' + t('{아이}은/는 걱정하는 과목 얘기가 나오면 말을 돌려요. 맞히면 저녁에 나와 사이 +2.') + '</p>' +
+        stack(
+          [0, 1, 3, 4]
+            .map((i) =>
+              btn(
+                `<b>${periods[i][0]}</b><span>${t(pickOne(s, 'mutter/' + i, mutters[i][i === worry ? 'worry' : 'fine']))}</span>`,
+                () => {
+                  day.cheer = i
+                  day.hour = 0
+                  save()
+                  sfx('pick')
+                  waitThrough()
+                },
+                'option mini-mutter'
+              )
+            )
+            .join('')
+        )
+    )
+  }
+  const hush = (ms) => typeof Sound !== 'undefined' && Sound.still?.(ms)
+  // 오후 1시 10분, 영어 듣기. 음악이 꺼지고 초침 소리만 난다. 내 휴대폰을 붙잡고 있는 것은 점수와 아무 상관이 없다.
+  function listening() {
+    day.hour = 3
+    const long = again ? 6000 : 12000,
+      rings = 8000
+    miniRun = null
+    play({ place: places[day.place].place, who: 'meOnly', tone: 'listen' }, '오후 1시 10분', '영어 듣기 시간이다.', 'list')
+    write(
+      '<div class="mini-quiet" data-m="quiet">' +
+        '<b>오후 1시 10분</b>' +
+        '<span class="mini-hands" aria-hidden="true"><i data-m="hand"></i></span>' +
+        '<p>' + t(again ? '영어 듣기 시간이다. 작년에는 이때 전화가 와서 놀랐다. 올해는 아침부터 휴대폰을 꺼 뒀다.' : '영어 듣기 시간이다. 지금은 비행기도 못 뜬다.') + '</p>' +
+        '<div class="mini-ringer" data-m="ringer"></div>' +
+        '<div class="mini-skip" data-m="skip"></div></div>'
+    )
+    hush(1000)
+    let time = 0,
+      sec = 0,
+      held = false,
+      late = 0,
+      buzz = 1e9,
+      ringing = false,
+      closed = false
+    const box = el('ringer'),
+      press = (down) => {
+        if (!ringing || closed) return
+        held = down
+        box.firstElementChild.classList.toggle('held', held)
+        el('hold').querySelector('span').textContent = held ? '누르고 있는 중' : '꾹 눌러서 막기'
+        if (!held) buzz = 1e9
+      }
+    const finish = (skipped) => {
+      if (closed) return
+      closed = true
+      day.heard = again
+        ? '듣기 시간이 끝났다. 휴대폰은 저녁까지 꺼 두기로 했다.'
+        : !ringing && skipped
+          ? '듣기 시간이 끝났다. 휴대폰을 무음으로 바꿔 놓았다.'
+          : late < 1600 && (held || !skipped)
+            ? '할머니한테서 문자가 와 있었다. “끊었냐. 잘했다.”'
+            : '할머니 전화였다. “지금 듣기 시간이야.” 작게 말하고 얼른 끊었다. 할머니도 놀라서 미안하다고 하셨다.'
+      save()
+      miniRun = null
+      const next = () => waitThrough()
+      if (skipped) return next()
+      box.innerHTML = ''
+      el('quiet').querySelector('p').innerHTML = t(day.heard)
+      el('skip').innerHTML = btn('계속 기다린다', next, 'gold wide mini-tall')
+    }
+    loop(
+      (dt) => {
+        time += dt
+        if (Math.floor(time / 1000) > sec) {
+          sec = Math.floor(time / 1000)
+          el('hand').style.transform = `rotate(${sec * 6}deg)`
+          if (time > 1000) sfx('tick')
+          if (sec === 5) el('skip').innerHTML = btn('넘기기', () => finish(true), 'pale')
+        }
+        if (!again && time >= rings && !ringing) {
+          ringing = true
+          box.innerHTML =
+            '<span class="mini-buzz" aria-hidden="true"><i></i></span>' +
+            btn('<span>꾹 눌러서 막기</span>', null, 'gold wide mini-tall').replace('<button', '<button data-m="hold" aria-label="떨리는 휴대폰을 눌러서 막기"')
+          miniKit.hold('hold', () => press(true), () => press(false))
+          el('skip').innerHTML = ''
+        }
+        if (ringing && !held) {
+          late += dt
+          buzz += dt
+          if (buzz > 1300) {
+            buzz = 0
+            sfx('phone')
+            typeof thump === 'function' && thump('beat')
+          }
+        }
+        if (time >= long) finish(false)
+      },
+      (key, down) => ['Enter', ' '].includes(key) && press(down)
+    )
   }
 
   // 4막. 다 똑같이 까만 패딩이다. 아침에 들려 보낸 가방을 찾는다.
   const ways = ['빨간 체크', '분홍 줄무늬', '보라 하트', '회색', '빨간색', '초록색']
   function meet() {
     day.bag ??= 0
+    song('gate')
     const mine = bags[day.bag]
     play(
       { place: 'gate', tag: '시험장 교문', who: 'meOnly', tone: 'listen' },
@@ -1948,9 +2096,11 @@ function examView(item) {
         .sort((a, b) => a[0] - b[0])[0]
       if (near) pick(near[1])
     })
+    // 그림으로 된 교문은 땅이 더 아래에서 시작한다.
+    const from = stage.querySelector('.drawn') ? 55 : 38
     const place = (b, x, far) => {
       b.style.left = 50 + (x - 0.5) * (24 + far * 66) + '%'
-      b.style.top = 38 + far * 44 + '%'
+      b.style.top = from + far * (82 - from) + '%'
       b.style.transform = 'translate(-50%,-50%) scale(' + (0.62 + far * 0.6).toFixed(3) + ')'
       b.style.zIndex = Math.round(far * 90)
     }
@@ -1963,8 +2113,9 @@ function examView(item) {
       people.forEach((b, i) => {
         const at = spots[i]
         b.style.left = 13 + (at % 4) * 24.5 + '%'
-        b.style.top = 45 + Math.floor(at / 4) * 20 + '%'
-        b.style.transform = 'translate(-50%,-50%) scale(.95)'
+        b.style.top = (from > 38 ? 51 : 45) + Math.floor(at / 4) * (from > 38 ? 18 : 20) + '%'
+        b.style.transform = `translate(-50%,-50%) scale(${from > 38 ? 0.76 : 0.95})`
+        b.style.zIndex = at
       })
       return
     }
@@ -2092,11 +2243,13 @@ function examView(item) {
   }
   function evening() {
     day.box ||= []
+    song('gate')
     const ear =
       day.cheer == null
         ? ''
-        : ['국어 시간에', '수학 시간에', '점심 먹는데', '영어 시간에', '탐구 시간에'][day.cheer] +
-          ' 귀가 간지럽더라. {나}이/가 내 생각 했지? '
+        : day.cheer === worry
+          ? thought[worry] + ' 제일 떨렸는데 갑자기 귀가 간지럽더라. {나}이/가 내 생각 했지? '
+          : thought[day.cheer] + ' 귀가 간지럽더라. {나}이/가 내 생각 했지? '
     const promised = day.word === 'promise'
     talk(
       { place: 'gate', tag: '시험장 교문', who: 'me', face: s.sat.type === 2 ? 'sleepy' : 'home', tone: 'listen' },
@@ -2165,7 +2318,7 @@ function examView(item) {
     }
     const [trust, text] = ends[how]
     const total = Math.round(
-      trust + (word?.trust || 0) + kept() + (day.cheer === 2 || day.cheer === worry ? 1 : 0) + (!day.found ? 0 : day.wrong ? 1 : 2)
+      trust + (word?.trust || 0) + kept() + (day.cheer === worry ? 2 : 0) + (!day.found ? 0 : day.wrong ? 1 : 2)
     )
     s.flags.examDay = { word: day.word, place: day.place, lunch: kept(), end: how }
     award(
@@ -2174,7 +2327,8 @@ function examView(item) {
         bag: again ? '수능 날 저녁, 도로 들고 온 문제집' : '수능 날 저녁, 가벼워진 가방',
         listen: '수능 날 저녁, 붕어빵 봉투',
       }[how],
-      text + (how === 'ask' ? '' : prayTalk()) + ' 성적표는 12월에 나온다.',
+      // 어젯밤에 같이 싼 가방 얘기(pack.js)도 집에 가면서 듣는다.
+      text + (how === 'ask' ? '' : (again || !s.flags.examBag?.lines?.length ? '' : ' ' + s.flags.examBag.lines[0]) + prayTalk()) + ' 성적표는 12월에 나온다.',
       (total < 0 ? '신뢰' + total : '신뢰+' + total) +
         ' 스트레스-' +
         (how === 'ask' ? 1 : 5) +
@@ -2204,6 +2358,8 @@ function examView(item) {
   }
   const acts = { lunch: morning, bag: bagTime, gate, place: choosePlace, wait: waitThrough, meet, evening }
   if (!acts[day.at]) day.at = 'lunch'
+  // 고3 수능 전날 밤에는 가방부터 같이 싼다(pack.js). 다 싸면 여기로 돌아온다.
+  if (typeof packPlay !== 'undefined' && !again && day.at === 'lunch' && !s.flags.examBag) return packPlay.exam()
   acts[day.at]()
 }
 // 밤에 데리러 가는 길. 누르면 달리고 떼면 선다. 지킬 것은 둘뿐이다. 빨간불에 서기, 학교 앞에서는 시속 30까지.
@@ -2626,7 +2782,7 @@ function talkView(item = {}) {
       box = el('kid'),
       size = Math.round(Math.min(box.clientHeight / 0.76, box.clientWidth * 1.15))
     near.classList.toggle('up', up)
-    box.innerHTML = typeof avatar === 'function' ? avatar(s, 'child', up ? 'uneasy' : 'focus', size, true) : ''
+    box.innerHTML = typeof avatar === 'function' ? avatar(s, 'child', up ? 'uneasy' : 'bowed', size, true) : ''
     el('mark').textContent = up ? '나를 봤어요. 지금 대답해요' : '아직 말하는 중이에요'
   }
   const replies = (n) => {

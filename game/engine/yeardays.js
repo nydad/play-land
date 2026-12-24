@@ -333,5 +333,5 @@ const yearDays = (() => {
     return { grade: grades[y], next: grades[y + 1], ...growth(s), things: yearThings(s, few && extra ? 2 : 3), extra: tell(s, extra) }
   }
 
-  return { stageOn, tripOn, stagesOf, nextStage, helps, autumnHelp, practiced, rankOf, fieldOf, rivalRow, rivalNews, rivalSays, board, prizeOf, reaction, laughed, grad, uniform, yearEnd }
+  return { together, stageOn, tripOn, stagesOf, nextStage, helps, autumnHelp, practiced, rankOf, fieldOf, rivalRow, rivalNews, rivalSays, board, prizeOf, reaction, laughed, grad, uniform, yearEnd }
 })()

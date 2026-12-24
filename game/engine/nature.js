@@ -119,7 +119,7 @@ function clueLine(s, soonOnly = false) {
     heavy = affairHeavy(s)
   const rows = clueBook
     .map((r, i) => [r, i])
-    .filter(([r, i]) => r.mark === mark && r.like === like && r.st.includes(stage(s)) && !told.includes(i) && !(heavy && sunny(r)) && !mutes.some((m) => m.test(r.t)) && (!r.if || r.if(s)))
+    .filter(([r, i]) => r.mark === mark && r.like === like && r.st.includes(stage(s)) && !told.includes(i) && !(heavy && sunny(r)) && !mutes.some((m) => m.test(r.t)) && !amiss(s, r.t) && (!r.if || r.if(s)))
   if (!rows.length) return null
   const [r, i] = pickOne(s, 'clue/row', rows)
   told.push(i)

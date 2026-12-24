@@ -1,6 +1,7 @@
 'use strict'
 // 게임의 모든 소리. 녹음 파일 없이 그 자리에서 만든다. 밖에서는 Sound 만 쓴다.
 //   Sound.on() · Sound.level() · Sound.set(크기 0~1, true/false) · Sound.sfx(이름) · Sound.bgm(이름) · Sound.duck(밀리초)
+//   Sound.still(밀리초) 는 음악을 서서히 끄고 그대로 둔다. 다음에 Sound.bgm 을 부르면 풀린다.
 //
 // 가락 적는 법: '음이름+옥타브:길이'. 길이는 16분음표 몇 개인지이고, 안 적으면 앞 음과 같다.
 // '-' 는 쉼표, '@box' 는 여기부터 그 악기, '|' 는 읽기 쉬우라고 그은 마디줄이다. 화음도 같은 식으로 적는다.
@@ -73,6 +74,34 @@ const Sound = (() => {
         { sing: 'flute', rest: [8, 12] },
         { sing: 'box', drum: '-*3 ............c...' },
       ],
+    },
+    // 수능이 끝나고 교문이 열릴 때만 나온다. 다른 데서는 틀지 않는다. 첫 단락이 도에서 솔로 뛰어오르고, 가운데에서 한 번 숨을 고른다.
+    gate: {
+      bpm: 120,
+      key: 0,
+      vol: 0.08,
+      echo: [3, 0.2, 0.14],
+      chords: `C:16 G/B Am7 Em7 F C/E Dm7 G7
+        C G/B Am7 Em7 F Em7 Dm7:8 G7 C:16
+        F G Em7 Am7 Dm7 Em7 F G7`,
+      lead: `@box g4:2 c5 e5 g5:4 e5:2 c5:4 | d5:6 b4:2 g4:4 -:4 |
+        a4:2 c5 e5 a5:4 g5:2 e5:4 | g5:6 e5:2 b4:4 -:4 |
+        a5:4 g5:2 f5:4 c5:2 a4:4 | g5:4 e5:2 c5:4 g4:2 c5:4 |
+        d5:2 f5 a5 c6:4 a5:2 f5:4 | g5:6 d5:2 b4:4 -:4 |
+        c5:2 e5 g5 c6:4 g5:2 e5:4 | d5:4 g5:2 b5:6 a5:2 g5 |
+        a5:4 c6:2 a5:4 e5:2 c5:4 | b4:2 e5 g5 b5:4 g5:2 e5:4 |
+        c6:4 a5:2 f5:4 a5:2 c6:4 | b5:4 g5:2 e5:6 g5:4 | f5 a5 g5 b5 | c6:12 -:4 |
+        @flute a5:8 c6:4 a5 | b5:8 g5:4 d5 | g5:6 e5:2 b5:8 | a5:4 e5 c5:8 |
+        d5:4 f5 a5 f5 | g5 b5 g5 e5 | a5 c6 f5 a5 | g5 b5 d6 -`,
+      dyn: '666766677777787855666777',
+      bass: '1.-.5.-.1.-.5.-.*16 1.......5.......*8',
+      parts: [
+        ['pluck', '(..x...x...x...x.*3 ..x...x...x.x.x.)*4 -*8', 59, 0.24],
+        ['harp', '-*16 0.1.2.3.4.3.2.1.*8', 57, 0.26],
+      ],
+      drum: `(..h...h...h...h.*3 ..h...h...h.c...)*4
+        -*3 ....c........... -*3 ............hhh.`,
+      turns: [{}, { duet: 1 }, { sing: 'flute', rest: [0, 8] }, { sing: 'box', rest: [16, 24], duet: 1 }],
     },
     // 셋째 단락은 소나기다. 빗방울이 듣는 동안 베이스가 한 계단씩 내려가고, 그치면 다시 매미가 운다
     summer: {
@@ -1053,7 +1082,24 @@ const Sound = (() => {
       pump()
     }
   }
+  let muted = false
+  // 음악만 서서히 끈다. 효과음은 그대로 난다. 곡을 새로 부를 때까지 되돌아오지 않는다.
+  function still(ms = 1000) {
+    muted = true
+    if (!ctx) return
+    const now = ctx.currentTime
+    music.gain.cancelScheduledValues(now)
+    music.gain.setTargetAtTime(0, now, ms / 4000)
+  }
   function bgm(name = 'none') {
+    if (muted) {
+      muted = false
+      if (ctx) {
+        quiet = { until: 0, depth: 1 }
+        music.gain.cancelScheduledValues(ctx.currentTime)
+        music.gain.setTargetAtTime(1, ctx.currentTime, 0.15)
+      }
+    }
     if (name === wanted || (name !== 'none' && !Object.hasOwn(songs, name))) return
     wanted = name
     // 곡을 끈 뒤에도 조는 남겨 둔다. 기다리던 곡의 빈 음을 합격 소리가 같은 조에서 채운다.
@@ -1061,7 +1107,7 @@ const Sound = (() => {
     if (level && ctx && !hidden()) follow()
   }
   function duck(ms = 800, depth = 0.35) {
-    if (!level || !ctx) return
+    if (!level || !ctx || muted) return
     const now = ctx.currentTime,
       until = Math.max(quiet.until, now + ms / 1000)
     // 큰 소리 때문에 한껏 낮춰 둔 사이에 작은 소리가 겹쳐도 도로 커지지 않는다
@@ -1430,6 +1476,9 @@ const Sound = (() => {
     sfx,
     bgm,
     duck: (ms) => duck(ms),
+    still,
+    // 앱에서 전면 광고가 떠 있는 동안. 아이폰은 광고가 덮어도 화면이 가려졌다고 알려 주지 않는다.
+    rest: (still) => (still ? sleep() : ctx && wake()),
     notes,
     names: { sfx: Object.keys(effects), bgm: [...Object.keys(songs), 'none'] },
   }

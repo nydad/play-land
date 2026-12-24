@@ -59,6 +59,7 @@ function page(v) {
     const fx = chips(z, p.fx)
     out.push(`- **${safe(z, p.say)}**${p.need ? ` (${[].concat(p.need).join(', ')})` : ''}${fx ? ' — ' + fx : ''}`)
     if (p.then) out.push(`  - ${safe(z, p.then)}`)
+    if (p.miss) out.push(`  - 이 방식을 싫어하는 아이면: ${safe(z, p.miss.then)} (${chips(z, p.miss.fx)})`)
     // 속사정은 집마다 다르게 정해진다. 열쇠 대신 차례로 적는다.
     const kinds = Object.keys(e.affairs[affairOf.get(v.id)]?.truths || {}),
       nth = (k) => `속사정 ${kinds.indexOf(k) + 1}`

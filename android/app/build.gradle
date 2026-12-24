@@ -1,0 +1,71 @@
+apply plugin: 'com.android.application'
+
+// 앱 ID, 이름, 판 번호는 맨 위 package.json 한 곳에서 온다. npm run app:sync 가 읽어 android/app.json 에 적어 둔다.
+def appFile = rootProject.file('app.json')
+if (!appFile.exists()) throw new GradleException('android/app.json 이 없다. 맨 위 폴더에서 npm run app:sync 를 먼저 돌린다.')
+def about = new groovy.json.JsonSlurper().parse(appFile, 'UTF-8')
+
+// 서명 키는 저장소에 넣지 않는다. android/keystore.properties 가 있으면 그 키로 서명하고, 없으면 서명하지 않은 파일이 나온다.
+def keyFile = rootProject.file('keystore.properties')
+def key = new Properties()
+if (keyFile.exists()) keyFile.withReader('UTF-8') { key.load(it) }
+
+android {
+    namespace = 'hakbumo.app'
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId = about.id
+        minSdk = rootProject.ext.minSdkVersion
+        targetSdk = rootProject.ext.targetSdkVersion
+        versionCode = about.code
+        versionName = about.version
+        resValue 'string', 'app_name', about.name
+        resValue 'string', 'admob_app_id', about.admob
+    }
+    androidResources {
+        // 게임 말고는 한국어 글만 남긴다.
+        localeFilters += ['ko']
+        ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        // 이미 눌러 담은 그림과 글꼴은 다시 누르지 않는다.
+        noCompress += ['webp', 'woff2']
+    }
+    buildFeatures {
+        resValues = true
+    }
+    signingConfigs {
+        if (keyFile.exists()) release {
+            storeFile = rootProject.file(key.storeFile)
+            storePassword = key.storePassword
+            keyAlias = key.keyAlias
+            keyPassword = key.keyPassword
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig = keyFile.exists() ? signingConfigs.release : null
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        debug {
+            // 스토어 판과 나란히 깔 수 있게 ID 와 이름을 다르게 둔다.
+            applicationIdSuffix = '.dev'
+            resValue 'string', 'app_name', about.name + ' 시험'
+        }
+    }
+    bundle {
+        // 한국어 하나뿐이라 나눌 것이 없다.
+        language {
+            enableSplit = false
+        }
+    }
+}
+
+dependencies {
+    implementation "androidx.appcompat:appcompat:${rootProject.ext.androidxAppCompatVersion}"
+    implementation "androidx.core:core-splashscreen:${rootProject.ext.coreSplashScreenVersion}"
+    implementation "androidx.webkit:webkit:${rootProject.ext.androidxWebkitVersion}"
+    implementation project(':capacitor-android')
+}
+
+apply from: 'capacitor.build.gradle'

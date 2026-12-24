@@ -478,6 +478,10 @@ test(`기숙사: 학기 중 평일에 아이가 집에 있는 글이 하나도 �
           lines++
           // 식구 단톡방에는 기숙사에 있는 아이도 들어 있다.
           if (['dorm', 'high'].includes(l.act) || l.place === 'chat') continue
+          // 힘이 보이는 줄 가운데 학교에서 벌어진 일은 기숙사에 있는 아이가 전화로 들려준 것이다.
+          // 물건 줄은 아이가 없어도 되는 것(alone)만 골라 낸다. 집에 남은 물건 얘기라 아이 이름이 나올 수 있다.
+          if (away && (l.kept || l.thing || l.pet) && e.adultsOnly.has(l.who)) continue
+          if (away && l.act === 'grew' && !['living', 'desk', 'room', 'dinner', 'kitchen', 'door', 'fridge'].includes(l.place)) continue
           if (away ? l.text.includes(s.name) || !e.adultsOnly.has(l.who) : l.act !== 'dormhome' && e.weekdayTalk.test(l.text) && l.text.includes(s.name)) bad.add(`${at} [${l.act}] ${l.text}`)
         }
         continue

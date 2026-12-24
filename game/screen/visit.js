@@ -2,7 +2,10 @@
 // 잠깐 하고 끄고 며칠 뒤에 다시 켜는 사람을 위한 것들. 앞으로 올 일과 걸려 있는 일을 한곳에서 묻고, 다시 켠 사람을 맞는다.
 //   visit.nextUp(s, 몇 개)  그 집에 정말 오는 일 [{ name, months, when, line }]. 가까운 것부터. when 은 '다음 달', '세 달 뒤' 같은 말, line 은 한 문장
 //   visit.hanging(s)        지금 걸려 있는 일 하나 { name, line, who, weeks } 또는 null
-//   visit.rest()            여기까지 하고 첫 화면으로 간다. 저장은 저절로 된다
+//   visit.rest(again, then) 여기까지 하고 첫 화면으로 간다. 저장은 저절로 된다. 휴대폰에서는 아이가 문 앞에서 반만 한 말을 먼저 보여 준다
+//                           again 은 ‘지금 들을래’로 다 듣고 하던 데로 돌아갈 때, then 은 첫 화면으로 나온 다음에 부른다
+//   visit.coming(s, 예고)   계절 화면 맨 아래의 이어질 장면 한 컷(HTML). 무엇을 보여 줄지는 tease.js 가 고른다
+//   visit.now(s)            그 집의 지금을 보여 줄 장면 { place, who, face, light }. 첫 화면의 그림이 쓴다
 //   visit.line(s)           첫 화면의 이어하기 단추에 붙는 한 줄
 //   visit.back(s, go)       이어하기를 눌렀을 때. 보여 줄 쪽지나 지난 이야기가 있으면 보여 주고 나서 go 를 부른다
 //   visit.notes()           지금까지 받은 쪽지. 먼저 받은 것부터
@@ -46,7 +49,7 @@ const visit = (() => {
     uniform: [6, '{아이} 중학교 교복을 맞춰요'],
   }
   // 기다리는 날이 아니거나(학년 끝, 단톡방) 시험 이름으로 이미 말한 것(시험 전날 밤, 점수 나온 날)
-  const quiet = ['story', 'season', 'receipt', 'yearend', 'notice', 'talk', 'eve', 'marks']
+  const quiet = ['story', 'season', 'receipt', 'yearend', 'notice', 'talk', 'eve', 'marks', 'asks', 'gift']
   // 할 일 목록에는 없지만 어느 집에나, 또는 원서를 낸 집에 꼭 오는 날. 달력(calendar.js)의 이름으로 찾는다.
   // 달력에는 화면에 아무 일도 없는 날(봄방학, 고1의 모의고사)도 있어서 여기 적힌 것만 말한다.
   const days = [
@@ -224,12 +227,22 @@ const visit = (() => {
     const line = doings[item.kind]
     return line ? { line: tell(s, line, { 철: seasons[seasonOf(s)] }), big: mainKinds.has(item.kind) } : null
   }
-  // 이어하기 단추에 적을 한 문장. 하던 큰일, 걸린 일, 하던 작은 일, 다음에 올 일 순서로 하나만.
+  // 어제 반만 하고 만 말. 그 뒤로 PC 에서 몇 달을 더 했으면 지난 말이다.
+  const fresh = (s) => (typeof tease !== 'undefined' && s.half?.rest?.length && s.half.at === s.turn ? s.half : null)
+  // 이어질 장면의 첫 문장. 단추가 좁아 한 문장만 넣는다.
+  function hint(s) {
+    const t = typeof tease !== 'undefined' && safely(() => tease.last(s) || tease.of(s))
+    return t ? (t.text.match(/^(?:“[^”]*”|‘[^’]*’|[^.“‘])*\.(?=\s|$)/) || [t.text])[0] : ''
+  }
+  // 이어하기 단추에 적을 한 문장. 하던 큰일, 어제 하다 만 말, 이어질 장면, 걸린 일, 하던 작은 일, 다음에 올 일 순서로 하나만.
   function lineOf(s) {
     const now = doing(s),
       hang = hanging(s),
       next = nextUp(s, 1)[0]
-    return now?.big ? { line: now.line } : hang ? { line: hang.line } : now ? { line: now.line } : next ? { line: next.line, next: true } : null
+    if (now?.big) return { line: now.line }
+    const half = fresh(s),
+      said = half ? `“${half.say}”` : hint(s)
+    return said ? { line: said } : hang ? { line: hang.line } : now ? { line: now.line } : next ? { line: next.line, next: true } : null
   }
   // 옛 저장에서 셈이 틀어져도 이어하기 단추는 떠야 한다.
   const safely = (fn, or) => {
@@ -248,9 +261,23 @@ const visit = (() => {
   }
 
   // ── 여기까지 하고 첫 화면으로 ─────────────────────────
-  function rest() {
+  function rest(again, then) {
+    const z = s,
+      h = phone() && z && !z.end && typeof tease !== 'undefined' && safely(() => tease.half(z))
+    if (!h) return leave(then)
+    // 여기서 앱을 꺼 버려도 다음에 켜면 나머지를 듣는다.
+    save()
+    halfPage(z, h, () => (setClose(), leave(then)), () => {
+      tease.heard(z)
+      save()
+      setClose()
+      again?.()
+    })
+  }
+  function leave(then) {
     const z = s
     goHome()
+    then?.()
     // 저장이 막힌 창에서는 ‘저장했어요’가 거짓말이 된다. 첫 화면에 이미 막혔다는 안내가 있다.
     if (!phone() || !z || z.end || problem) return
     const at = document.querySelector('.st-resume'),
@@ -261,6 +288,77 @@ const visit = (() => {
       'afterend',
       `<p class="vs-rest" role="status"><b>${icon('bookmark', 20)}여기까지 저장했어요</b>${next && !row?.next ? `<span>${next.line}</span>` : '<span>이어하기를 누르면 여기부터 이어서 해요</span>'}</p>`,
     )
+  }
+
+  // ── 아이가 반만 하고 만 말 ────────────────────────────
+  // 문 앞에 선 아이. 기숙사에 있으면 전화로 한 말이다.
+  const sceneOf = (t) => {
+    const [place, who, face, light] = String(t || '').split('|')
+    return { place: place || 'living', who: who || 'child', face: face || '', light: light || '' }
+  }
+  const doorway = (z, h) => (dormTerm(z) ? { place: 'dorm', who: 'child', face: h.scene || 'home', light: 'night' } : { place: 'room', who: 'child', face: h.scene || 'home', light: 'night' })
+  const speech = (z, list) => list.map((t) => `<p class="vs-say"><small>${z.name}</small>“${t}”</p>`).join('')
+  function halfPage(z, h, off, back) {
+    const paint = (told) => {
+      open(
+        `<div class="vs-page vs-half"><div class="vs-pic"></div>
+        <div class="vs-talk">${speech(z, told ? h.rest : [h.say])}</div>
+        ${told ? btn('하던 데로 돌아간다', back, 'gold wide vs-go') : btn('<b>내일 듣기로 한다</b><small>저장하고 첫 화면으로</small>', off, 'gold wide vs-go') + btn('지금 들을래', () => paint(true), 'vs-alt')}</div>`,
+      )
+      picture(z, doorway(z, h))
+    }
+    paint(false)
+  }
+  function restPage(z, h, next) {
+    open(
+      `<div class="vs-page vs-half"><div class="vs-pic"></div>
+        <div class="vs-talk"><p class="vs-was">“${h.say}”</p>${speech(z, h.rest)}</div>
+        ${btn('이어서 한다', next, 'gold wide vs-go')}</div>`,
+    )
+    // 이번에는 밝은 데서 말한다.
+    picture(z, { ...doorway(z, h), place: dormTerm(z) ? 'dorm' : 'kitchen', light: '' })
+  }
+
+  // ── 이어질 장면 한 컷 ─────────────────────────────────
+  // 계절 화면은 자주 다시 그려진다. 한 번 그린 그림은 갖고 있다가 바로 붙인다.
+  let shot = { key: '' }
+  // 위에 긴 글이 있어 자리가 모자라면 그림을 접고 글만 남긴다. 글은 단추에 가려지면 안 된다.
+  function roomFor(row) {
+    const foot = $('under')
+    if (!row || !foot?.offsetHeight) return
+    const over = () => row.getBoundingClientRect().bottom > foot.getBoundingClientRect().top - 2
+    row.hidden = false
+    row.classList.remove('bare')
+    if (over()) row.classList.add('bare')
+    // 글도 다 안 들어가면 접는다. 첫 화면의 이어하기 단추에서 다시 보인다.
+    if (over()) row.hidden = true
+  }
+  addEventListener('resize', () => roomFor(document.querySelector('.vs-soon')))
+  function coming(z, t) {
+    const key = z.seed + '/' + t.key,
+      put = () => {
+        const box = document.querySelector('.vs-soon i')
+        roomFor(box?.parentNode)
+        if (box && shot.key === key && shot.canvas && shot.canvas.parentNode !== box) box.replaceChildren(shot.canvas)
+      }
+    if (shot.key !== key && typeof sceneShot === 'function') {
+      shot = { key }
+      sceneShot(z, sceneOf(t.scene))
+        .then((c) => {
+          if (shot.key !== key) return
+          c.setAttribute('aria-hidden', 'true')
+          shot.canvas = c
+          put()
+        })
+        .catch(() => {})
+    }
+    requestAnimationFrame(put)
+    return `<div class="vs-soon"><i></i><p>${t.text}</p></div>`
+  }
+  function now(z) {
+    const h = fresh(z),
+      t = !h && safely(() => tease.last(z) || tease.of(z))
+    return h ? doorway(z, h) : t ? sceneOf(t.scene) : { place: 'living', who: 'child', face: 'home' }
   }
 
   // ── 언제 다녀갔나 ─────────────────────────────────────
@@ -304,9 +402,20 @@ const visit = (() => {
     lookBack()
     const pages = []
     if (phone() && z && !z.end) {
+      const h = fresh(z)
+      if (h)
+        pages.push((next) =>
+          restPage(z, h, () => {
+            // 첫 화면에 있는 동안에는 save() 가 안 적는다. 이어하기가 저장을 다시 읽으므로 여기서 적어 둔다.
+            tease.heard(z)
+            put(slot, z)
+            next()
+          }),
+        )
       const note = newDay && safely(() => draw(z))
       if (note) pages.push((next) => notePage(z, note, next))
-      if (gap >= longAway) pages.push((next) => pastPage(z, next))
+      // 하다 만 말을 들은 날에는 이틀 넘게 비웠을 때만 지난 이야기까지 보여 준다.
+      if (gap >= (h ? 8 : 1) * longAway) pages.push((next) => pastPage(z, next))
     }
     gap = 0
     newDay = false
@@ -474,5 +583,5 @@ const visit = (() => {
     )
     sfx('page')
   }
-  return { nextUp, hanging, past, rest, line, back, notes, noteHtml, noteAll }
+  return { nextUp, hanging, past, rest, coming, now, line, back, notes, noteHtml, noteAll }
 })()

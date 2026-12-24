@@ -34,7 +34,7 @@
   display: none;
 }
 /* 카메라 화면은 무대 캔버스를 베껴 쓴다. 없애 버리면 그림이 멈추므로 안 보이는 크기로만 줄인다 */
-#book:is([data-view='yr-show'], [data-view='yr-bow'], [data-view='yr-grad'], [data-view='yr-fit'], [data-view='yr-end']) #left {
+#book:is([data-view='yr-show'], [data-view='yr-bow'], [data-view='yr-grad'], [data-view='yr-fit'], [data-view='yr-end'], [data-view='yr-asks']) #left {
   position: absolute;
   width: 4px;
   height: 4px;
@@ -2168,7 +2168,7 @@
 }
 .yr-cash li small {
   margin: 0;
-  font-size: 11px;
+  font-size: max(11px, var(--least));
   line-height: 1.35;
   white-space: nowrap;
 }
@@ -2242,7 +2242,7 @@
   font-style: normal;
 }
 .yr-mean small {
-  font-size: 11px;
+  font-size: max(11px, var(--least));
   line-height: 1;
   white-space: nowrap;
   color: #7a5d55;
@@ -2265,7 +2265,7 @@
   width: 42px;
   height: 42px;
   font:
-    700 11px/1.2 Gal,
+    700 max(11px, var(--least))/1.2 Gal,
     monospace;
   font-style: normal;
   text-align: center;
@@ -2323,11 +2323,11 @@
 }
 .yr-exam li em {
   padding: 0 2px;
-  font-size: 11px;
+  font-size: max(11px, var(--least));
   line-height: 1.25;
 }
 .yr-exam li small {
-  font-size: 11px;
+  font-size: max(11px, var(--least));
   line-height: 1.25;
 }
 .yr-exam li .yr-parts {
@@ -3308,7 +3308,7 @@
     top: -8px;
     width: 38px;
     height: 38px;
-    font-size: 10px;
+    font-size: max(10px, var(--least));
   }
   .yr-exam ul {
     margin-top: 4px;
@@ -3479,7 +3479,7 @@
     letter-spacing: -0.5px;
   }
   .yr-line {
-    font-size: 11px;
+    font-size: max(11px, var(--least));
     letter-spacing: -0.4px;
   }
 }

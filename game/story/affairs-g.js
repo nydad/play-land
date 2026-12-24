@@ -1032,7 +1032,8 @@
     span: [['초6-4', '중3-10']],
     months: [4, 5, 6, 9, 10, 11],
     within: 'class',
-    when: (s) => atSchool(s) && single(s),
+    // 첫사랑이 따로 이어지는 집에서는 좋아하는 애가 둘이 된다.
+    when: (s) => atSchool(s) && single(s) && !s.heart,
     truths: { told: 3, loud: 2, seen: 2 },
     heat: 54,
     creep: 2.4,

@@ -308,3 +308,21 @@ function redWords(z, cash, net, money, bills, months) {
     (fast ? ` ${fast[0]} ${monthsWord(fast[1])} 만에 다 메워요.` : '')
   )
 }
+// 다음 칸이 코앞인가. 지금 실력에서 다섯 과목이 조금씩 올랐다고 치고 배치표를 다시 셈해 본다.
+// 다섯 과목을 합쳐 4점 안에 다음 칸이 있을 때만 { name, gap(합쳐서 몇 점), pips(눈금 다섯 가운데 찬 칸) }.
+// 4점까지로 하면 적힌 집 둘에 하나가 반년 안에 넘고, 10점까지로 하면 다섯에 하나로 떨어진다.
+// 멀 때와 결과가 나온 뒤에는 null.
+let nearKept = null
+function nearOf(s) {
+  if (!pinned(s) || s.sat || s.registered != null || year(s) > 9 || on(s, 'hired')) return null
+  const key = [s.seed, s.turn, s.week, s.pace, s.marks.length, s.mock.length, ...skills.map((k) => s[k])].join()
+  if (nearKept?.key === key) return nearKept.found
+  const now = rungOf(outlook(s).mid)
+  let found = null
+  for (let n = 1; n <= 4 && now < rungs.length - 1 && !found; n++) {
+    const z = { ...s, ...Object.fromEntries(skills.slice(0, 5).map((k) => [k, s[k] + n / 5])) }
+    if (rungOf(outlook(z).mid) > now) found = { name: rungs[now + 1][0], gap: n, pips: 6 - n }
+  }
+  nearKept = { key, found }
+  return found
+}

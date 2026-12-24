@@ -1,1 +1,720 @@
-/* vows */
+/* 다짐 쪽지, 이번 주의 집, 가계도 */
+
+/* 쪽지 한 장. 색은 넉 장이 돌아가며 쓴다 */
+.vw-note {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 6px 8px;
+  color: var(--ink);
+  text-align: left;
+  background: linear-gradient(#ffffff59, transparent 9px), var(--c, #fff2a8);
+  border-radius: 2px;
+  box-shadow: 0 2px 0 #2d3a4a59;
+}
+.vw-note .icon {
+  flex: none;
+}
+.vw-note b {
+  min-width: 0;
+  font:
+    700 14px/1.3 Gal,
+    monospace;
+  color: inherit;
+  text-wrap: balance;
+}
+
+/* ── 고르는 화면 ── */
+#book[data-view='yr-vow'] #left {
+  display: none;
+}
+#book[data-view='yr-vow'] #paper {
+  width: min(100%, 1040px);
+  margin: 0 auto;
+}
+.vw {
+  display: grid;
+  gap: 14px;
+}
+.vw h1 {
+  margin: 0;
+  text-align: center;
+  font:
+    700 24px/1.35 Gal,
+    monospace;
+  color: #fff4d7;
+  text-wrap: balance;
+}
+.vw-door {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  padding: 24px 24px 26px 48px;
+  background:
+    linear-gradient(90deg, transparent 18px, #f6faf9 18px 22px, #8ea3a5 22px 29px, transparent 29px) 0 50% / 100% 64% no-repeat,
+    linear-gradient(90deg, #ffffff66 0 5px, transparent 5px),
+    #cfdcdb;
+  border: 3px solid #16142e;
+  border-radius: 8px;
+  box-shadow:
+    inset 0 -6px #afc1c1,
+    0 4px #16142e;
+}
+#paper button.vw-pick {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 84px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.vw-pick .vw-note {
+  height: 100%;
+  opacity: 0.94;
+}
+.vw-pick .vw-note i {
+  margin-left: auto;
+  line-height: 0;
+}
+.vw-pick:nth-child(3n + 1) .vw-note {
+  rotate: -1.2deg;
+}
+.vw-pick:nth-child(3n + 2) .vw-note {
+  rotate: 0.9deg;
+}
+.vw-pick.off .vw-note {
+  opacity: 0.72;
+}
+/* 붙인 쪽지에는 빨간 자석이 붙고 테두리가 진해진다 */
+.vw-pick[aria-pressed='true'] .vw-note {
+  opacity: 1;
+  rotate: none;
+  box-shadow:
+    0 0 0 3px var(--rose),
+    0 5px 0 #2d3a4a80;
+}
+.vw-pick[aria-pressed='true'] .vw-note:after {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: calc(50% - 8px);
+  width: 16px;
+  height: 16px;
+  background: radial-gradient(circle at 5px 5px, #ff9d8b 0 3px, #c33f35 4px);
+  border: 2px solid #7c1f1a;
+  border-radius: 50%;
+}
+.vw-tell {
+  display: grid;
+  align-content: center;
+  gap: 5px;
+  min-height: 118px;
+  padding: 12px 18px;
+  background: var(--paper);
+  border: 3px solid #16142e;
+  border-radius: 6px;
+  color: var(--ink);
+}
+.vw-tell p {
+  display: flex;
+  gap: 9px;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.vw-tell p i {
+  flex: none;
+  font: 700 14px/1.6 Gal, monospace;
+  color: var(--dim);
+}
+.vw-tell .vw-name {
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.vw-name b {
+  font: 700 18px/1.35 Gal, monospace;
+}
+.vw-name em {
+  padding: 0 7px 1px;
+  font: 700 13px/1.5 Gal, monospace;
+  color: #14524d;
+  background: #cfeede;
+  border-radius: 3px;
+}
+.vw-name em[data-hard='2'] {
+  color: #6d4a00;
+  background: #ffe6a6;
+}
+.vw-name em[data-hard='3'] {
+  color: #8d2a1f;
+  background: #ffd5c9;
+}
+.vw-tell .vw-no {
+  font-weight: 700;
+  color: var(--rose);
+}
+.vw-tell .vw-first {
+  display: block;
+  text-align: center;
+  text-wrap: balance;
+}
+.vw-foot {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 10px;
+  width: min(100%, 620px);
+  margin: 0 auto;
+}
+#paper .vw-foot button {
+  min-height: 54px;
+  margin: 0;
+  font-size: 17px;
+}
+
+/* ── 노는 동안 ── */
+#vow-spot {
+  position: absolute;
+  z-index: 2;
+  left: 10px;
+  top: 46px;
+}
+#book:not([data-view='flow']) #vow-spot {
+  display: none;
+}
+#vow-spot button {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 9px 0 6px;
+  font: 700 14px/1 Gal, monospace;
+  color: var(--ink);
+  background: #fff2a8;
+  border: 2px solid #17162d;
+  border-radius: 4px;
+  box-shadow: 0 3px 0 #1a183099;
+}
+#vow-spot button.none {
+  background: #ddd3c4;
+}
+.frame:has(:is(.fl-slip.stay:not(.small), .fl-year, .fl-alarm)) #vow-spot {
+  visibility: hidden;
+}
+.vw-tag {
+  display: inline-block;
+  padding: 1px 7px 2px;
+  font: 700 13px/1.45 Gal, monospace;
+  font-style: normal;
+  color: #fff;
+  background: #b03a2e;
+  border-radius: 3px;
+}
+.vw-tag.need {
+  color: var(--ink);
+  background: #ffe27a;
+}
+.sn-card > .vw-tag {
+  position: absolute;
+  z-index: 3;
+  left: 6px;
+  top: 26px;
+  box-shadow: 0 2px 0 #2d204066;
+}
+.sm-flags .vw-tag {
+  margin-top: 4px;
+}
+/* 찢어진 쪽지. 같은 쪽지를 두 번 그려 왼쪽과 오른쪽 조각만 남긴다 */
+.vw-torn {
+  display: grid;
+  margin: 6px 4px 12px;
+}
+.vw-torn .vw-note {
+  grid-area: 1 / 1;
+  min-height: 48px;
+  justify-content: center;
+}
+.vw-torn .l {
+  clip-path: polygon(0 0, 52% 0, 48% 20%, 53% 38%, 47% 58%, 52% 78%, 48% 100%, 0 100%);
+  transform: translate(-5px, 1px) rotate(-3deg);
+}
+.vw-torn .r {
+  clip-path: polygon(52% 0, 100% 0, 100% 100%, 48% 100%, 52% 78%, 47% 58%, 53% 38%, 48% 20%);
+  transform: translate(5px, 4px) rotate(3.5deg);
+}
+.fl-slip .vw-torn .l {
+  animation: vw-left 0.5s 0.35s both cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.fl-slip .vw-torn .r {
+  animation: vw-right 0.5s 0.35s both cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+@keyframes vw-left {
+  from {
+    transform: none;
+  }
+}
+@keyframes vw-right {
+  from {
+    transform: none;
+  }
+}
+.vw-slip {
+  width: 330px;
+  max-width: 100%;
+}
+.vw-slip p {
+  margin: 0 0 6px;
+  line-height: 1.5;
+}
+.vw-slip small {
+  display: block;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--dim);
+}
+.vw-list,
+.vw-shelf {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0 4px;
+  padding: 0;
+  list-style: none;
+}
+.vw-list li {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: #fffaf0;
+  border: 2px solid var(--line);
+  border-radius: 6px;
+}
+.vw-list p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.vw-list .vw-now {
+  font-weight: 700;
+}
+.vw-list .broke .vw-note b {
+  text-decoration: line-through;
+}
+.vw-list .broke .vw-now {
+  color: var(--rose);
+}
+
+/* ── 결말과 앨범 ── */
+.vw-end {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 16px;
+}
+.vw-end .vw-note {
+  justify-self: start;
+}
+.vw-end .vw-torn {
+  width: min(100%, 300px);
+  margin: 4px 4px 6px;
+}
+.vw-end p {
+  margin: 0;
+}
+.vw-note u {
+  flex: none;
+  padding: 1px 6px 2px;
+  font: 700 13px/1.4 Gal, monospace;
+  text-decoration: none;
+  color: #a23c33;
+  border: 2px solid #a23c33;
+  rotate: -6deg;
+}
+.vw-seal {
+  display: inline-block;
+  margin: 4px 4px 0;
+  padding: 2px 8px 3px;
+  font: 700 13px/1.45 Gal, monospace;
+  font-style: normal;
+  color: #a23c33;
+  border: 2px solid #a23c33;
+  border-radius: 3px;
+}
+.vw-shelf {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.vw-shelf .vw-note {
+  min-height: 56px;
+}
+.vw-shelf small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--dim);
+}
+.vw-shelf .empty .vw-note {
+  color: #6f6473;
+  background: #ece2d0;
+  box-shadow: none;
+}
+.vw-shelf .empty .icon {
+  opacity: 0.45;
+}
+
+/* 가계도 */
+.vw-tree {
+  position: relative;
+  max-width: 520px;
+  margin: 10px auto 6px;
+}
+.vw-tree svg:first-child {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.vw-tree svg:first-child path {
+  fill: none;
+  stroke: #a5785a;
+  stroke-width: 3;
+}
+.vw-duo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: max-content;
+  margin: 0 auto;
+  padding: 6px 10px;
+  background: #fffaf0;
+  border: 2px solid var(--brown);
+  border-radius: 8px;
+}
+.vw-duo b {
+  font: 700 15px/1.3 Gal, monospace;
+}
+.vw-tree ul {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin: 26px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.vw-tree li {
+  position: relative;
+  flex: 1 1 0;
+  max-width: 200px;
+  min-width: 0;
+}
+.vw-tree li > :is(button, div) {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 10px 6px 9px;
+  text-align: center;
+  background: #fffaf0;
+  border: 2px solid var(--brown);
+  border-radius: 8px;
+  box-shadow: 0 3px 0 #a5785a66;
+}
+.vw-tree li b {
+  font: 700 16px/1.3 Gal, monospace;
+}
+.vw-tree li small {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--dim);
+}
+.vw-tree li em {
+  position: absolute;
+  top: -11px;
+  right: 6px;
+  padding: 0 6px 1px;
+  font: 700 12px/1.5 Gal, monospace;
+  color: #fff;
+  background: var(--violet);
+  border-radius: 3px;
+}
+.vw-tree li em:empty {
+  display: none;
+}
+.vw-kid-of {
+  position: relative;
+  width: max-content;
+  margin: 18px auto -14px;
+  padding: 0 8px;
+  font-size: 13px;
+  color: var(--dim);
+  background: var(--paper);
+}
+
+/* ── 이번 주의 집 ── */
+.st-week .st-set {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+}
+.vw-home {
+  display: flex;
+  flex: none;
+  gap: 14px;
+  align-items: center;
+  margin: 3px;
+  padding: 10px;
+  color: var(--ink);
+  background: #fff6df;
+  box-shadow: 0 0 0 3px #2a1b33;
+}
+.vw-home .st-scene {
+  flex: 0 0 46%;
+  height: 170px;
+  overflow: hidden;
+}
+.vw-home .st-scene > .photo {
+  width: 100%;
+  height: 100%;
+}
+.vw-home .st-who {
+  min-width: 0;
+}
+.st-week .st-lines {
+  flex: none;
+  margin-top: 6px;
+}
+.vw-week-say {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  text-align: center;
+  color: #fff4d7;
+  text-wrap: balance;
+}
+.vw-grow {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 44px 0;
+  color: #fff4d7;
+}
+.vw-grow small {
+  color: #ffe3ad;
+}
+.vw-grow b {
+  font: 700 26px/1.3 Gal, monospace;
+}
+.vw-grow i {
+  width: min(100%, 260px);
+  height: 14px;
+  background: linear-gradient(90deg, var(--sun) var(--part, 0%), #17102266 0);
+  border: 3px solid #17101f;
+}
+.vw-done {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: #fff2a8;
+}
+
+@media (max-width: 810px) {
+  /* 쪽지 열두 장과 단추가 한 화면에 들어오게 위쪽 길 표지를 치운다 */
+  body:has(#book[data-view='yr-vow']) header {
+    display: none;
+  }
+  #book[data-view='yr-vow'] #shell {
+    align-content: stretch;
+    min-height: 0;
+  }
+  .vw {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    height: calc(100vh - 18px);
+    height: calc(100svh - 18px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  .vw h1 {
+    flex: none;
+    font-size: 17px;
+  }
+  .vw-door {
+    flex: 1 1 auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: minmax(44px, 1fr);
+    gap: 6px 8px;
+    min-height: 0;
+    padding: 9px 8px 13px 24px;
+    background:
+      linear-gradient(90deg, transparent 7px, #f6faf9 7px 10px, #8ea3a5 10px 15px, transparent 15px) 0 50% / 100% 64% no-repeat,
+      #cfdcdb;
+  }
+  #paper button.vw-pick {
+    min-height: 44px;
+  }
+  .vw-pick .vw-note {
+    gap: 5px;
+    padding: 3px 5px;
+  }
+  .vw-pick .vw-note .icon {
+    width: 20px;
+    height: 20px;
+  }
+  .vw-pick .vw-note b {
+    font-size: 13px;
+    line-height: 1.22;
+  }
+  .vw-tell {
+    flex: none;
+    gap: 2px;
+    min-height: 142px;
+    padding: 7px 11px;
+  }
+  .vw-tell p {
+    gap: 7px;
+    font-size: 13px;
+    line-height: 1.42;
+  }
+  .vw-tell p i {
+    width: 42px;
+    white-space: nowrap;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .vw-name b {
+    font-size: 15px;
+  }
+  .vw-foot {
+    flex: none;
+    gap: 8px;
+  }
+  #paper .vw-foot button {
+    min-height: 46px;
+    padding: 4px;
+    font-size: 15px;
+  }
+  .vw-home {
+    gap: 10px;
+    padding: 8px;
+  }
+  .vw-home .st-scene {
+    flex-basis: 38%;
+    height: 118px;
+  }
+  /* 단추 셋이 한 줄에 선다 */
+  .st-under:has(.vw-week) {
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    gap: 7px;
+  }
+  .st-under:has(.vw-week) button {
+    min-width: 0;
+    margin: 0;
+    padding-inline: 7px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  /* 차례가 아홉 줄을 넘으면 한 화면에 들어오게 낮춘다 */
+  .albumList:has(> button:nth-child(9)) {
+    gap: 6px;
+  }
+  #inside .albumList:has(> button:nth-child(9)) > button {
+    min-height: 46px;
+    padding-block: 5px;
+    margin: 0;
+  }
+  .vw-shelf {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .vw-shelf .vw-note b {
+    font-size: 13px;
+  }
+}
+/* 가장 작은 휴대폰 */
+@media (max-width: 810px) and (max-height: 620px) {
+  .vw {
+    gap: 5px;
+  }
+  .vw-door {
+    gap: 7px 6px;
+    padding-block: 7px 9px;
+    overflow-y: auto;
+  }
+  /* 쪽지가 기울면 위아래가 겹쳐 엉뚱한 것이 눌린다. */
+  .vw-pick .vw-note.vw-note {
+    gap: 3px;
+    padding-inline: 4px;
+    letter-spacing: -0.5px;
+    rotate: none;
+  }
+  .st-week .st-set {
+    gap: 6px;
+  }
+  .st-under:has(.vw-week) {
+    gap: 5px;
+  }
+  .st-under:has(.vw-week) button {
+    padding-inline: 5px;
+    font-size: 13px;
+  }
+  .vw-week-say {
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .vw-home {
+    padding: 6px;
+  }
+  .vw-home .st-scene {
+    flex-basis: 34%;
+    height: 92px;
+  }
+  .st-week .st-lines li {
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .vw-tell {
+    align-content: start;
+    gap: 0;
+    min-height: 106px;
+    padding: 4px 9px;
+  }
+  .vw-tell p {
+    font-size: 12.5px;
+    line-height: 1.38;
+  }
+  .vw-name b {
+    font-size: 14px;
+  }
+  .vw-foot {
+    grid-template-columns: auto 1fr;
+  }
+  #paper .vw-foot button {
+    padding: 4px 9px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fl-slip .vw-torn > * {
+    animation: none;
+  }
+}
+/* 성적표 받은 날의 보기 */
+.ed-pick .vw-tag {
+  flex: none;
+  align-self: flex-start;
+  width: max-content;
+  white-space: nowrap;
+}

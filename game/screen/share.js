@@ -21,7 +21,7 @@ const share = (() => {
     ])
   // 주소는 지금 열린 곳에서 만든다. 뒤에 붙은 물음(쿼리)은 뺀다.
   const address = () =>
-    /^https?:$/.test(location.protocol) ? (location.host + location.pathname).replace(/index\.html$/, '').replace(/\/$/, '') : ''
+    !nativeApp.on && /^https?:$/.test(location.protocol) ? (location.host + location.pathname).replace(/index\.html$/, '').replace(/\/$/, '') : ''
 
   // ── 그리는 연장 ──
   function kit(g) {
@@ -221,7 +221,9 @@ const share = (() => {
     const home = await drawn(z, { place: r.homePlace || row[3], who: row[4], tone: row[5], turn: row[6] || 109 })
     if (home) k.picture(home, 0, 0, W, 540, 0.62)
     k.box(0, 540, W, 8, '#23243f')
-    pill(g, k, bare ? '우리 집 8년' : tell(z, '{아이}네 8년'), 32, 30)
+    // 이번 주의 집은 판이 바뀌면 다른 집이 되니 게임 판 번호를 같이 적는다. 둘이 같아야 견줄 수 있다.
+    const weekly = r.origin?.weekly
+    pill(g, k, weekly ? `${weekly.n}주째 집${weekly.version ? ` (${weekly.version} 버전)` : ''}` : bare ? '우리 집 8년' : tell(z, '{아이}네 8년'), 32, 30)
 
     // 졸업식 그림 가운데의 뒷모습은 여학생이다. 아들이면 강당에 셋을 세운다(결말 첫 장과 같다).
     const grad = last && (await drawn(z, { place: last.place === 'graduation' && !z.family.girl ? 'hall' : last.place, who: last.who || 'family', face: last.face || (far ? 'quiet' : 'cheer'), turn: last.turn }))
@@ -317,8 +319,9 @@ const share = (() => {
       const n = here() && $('inside').querySelector('.shareSay')
       if (n) n.textContent = text
     }
-    const keep = () => {
+    const keep = async () => {
       if (!file) return
+      if (nativeApp.on) return say(await nativeApp.keep(file))
       const a = document.createElement('a')
       a.href = link
       a.download = file.name
@@ -354,7 +357,7 @@ const share = (() => {
         img.src = link
         box().replaceChildren(img)
         for (const b of $('inside').querySelectorAll('.shareGo button')) b.disabled = false
-        say('그림을 길게 눌러도 저장할 수 있어요.')
+        say(nativeApp.on ? '저장하거나 바로 보낼 수 있어요.' : '그림을 길게 눌러도 저장할 수 있어요.')
       } catch {
         // 파일로 바로 연 화면에서는 브라우저가 그림을 내주지 않는다. 보이기는 하니 화면을 찍어 둘 수 있다.
         if (!box()) return

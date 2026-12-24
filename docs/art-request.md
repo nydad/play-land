@@ -678,28 +678,36 @@ ROW 6: 1 and 2 a golden-brown hamster with a cream belly walking, two leg phases
 
 ## 7. 게임을 만드는 쪽이 할 일 (그림 그리는 쪽은 읽지 않아도 된다)
 
-`docs/art-brief-5.md` 는 만드는 동안 적어 둔 메모다. `second` 의 칸은 거기서 이 문서처럼 바뀌었으니 이 문서를 따른다.
+**잇는 일은 끝났다.** 그림을 `game/assets/`(앱 아이콘과 스토어 그림은 `store/art/`)에 넣고 `python3 tools/art_check.py --register` 를 돌리면 아래 자리에서 저절로 쓴다. 등록하지 않은 그림은 지금 그림으로 나온다. 한 장씩 와도 된다. 칸 번호를 적은 가짜 그림으로 화면을 찍어 칸이 맞는지 확인했다.
 
-등록만 하면 나오는 것: `worried`, `outside` 1~6번과 8, 9번, `second` 1번과 5번, `things1`, `things2`, `pets`.
+글을 읽고 칸을 고르는 표는 `game/screen/casting.js` 한 파일에 모았다. 칸을 바꾸려면 거기만 고친다.
 
-| 그림 | 이어야 할 곳 |
+| 그림 | 이은 곳 |
 | --- | --- |
-| `outside` 7번 | **그림을 합치기 전에 꼭 고친다.** 병원 대기실은 `town` 5번에 이미 있어서 이 칸을 구립 도서관으로 바꿨다. `game/screen/art.js` 의 `lent` 에서 `['outside:7', 'clinic nurse', …]` 를 빼고 `library` 자리가 이 칸을 쓰게 한다. `spare.outside` 의 일곱째도 도서관으로 바꾼다. 안 고치면 치과 이야기가 도서관에서 나온다 |
-| `icon-front` | `tools/icons.mjs` 의 `--app` 이 `family` 와 `kids` 대신 이 그림을 쓴다. 바탕(하늘과 벚꽃)과 표지판은 지금처럼 코드로 그린다. 안드로이드는 사람과 바탕을 두 겹으로 나눈다 |
-| `feature` | `tools/store_shots.mjs` 의 가로 그림이 `title` 대신 이 그림을 쓴다 |
-| `meals` | `dinner` 자리와 부엌 장면. 글에 나온 음식으로 칸을 고른다 |
-| `house2` | `art.js` 의 집 안 자리. 있는 칸과 번갈아 쓴다. 7번은 초등, 8번은 고등학생 때만 |
-| `pals-girl`, `pals-boy` | 친구 넷(`engine/paths.js` 의 네 묶음 차례)과 큰일의 상대 아이. 5~8번은 걱정하거나 어두운 장면 |
-| `troubles` | `flow.js` 의 `curtain`. 큰일마다 칸을 정한 표가 필요하다. 이 그림을 쓰면 사람을 세우지 않는다. 표에 없는 큰일은 지금대로 둔다. 자르는 셈(`cellIn`)은 이 그림의 비율을 따로 알려 줘야 한다 |
-| `winter` | 고3 겨울의 바깥 장면. 칸은 `home`, `sleepy`, `giggle`, `sulky` 차례, 아들은 +4 |
-| `examcrowd` | `mini.js` 의 교문 두 막. 5, 6번은 `grow` 와 함께 고3의 온몸으로도 쓴다 |
-| `bowed` | `mini.js` 의 `talkView` 가 `focus` 대신 부른다. 칸은 `home` 과 같다 |
-| `uniform` | `yearly.js` 의 `uniformView`. 코드로 그린 팔(`sleeve`)을 뺀다. 배경은 `places` 2번에서 치과 간판이 안 보이게 자른다 |
-| `elder` | ‘첫째’ 배역을 세우는 코드가 먼저 있어야 한다 |
-| `second` 3, 4, 7, 8번 | 3회차의 할머니와 할아버지 |
-| `cards2` | 중2부터 `cards` 대신 |
-| `crush2`, `moments5` | `stories-l.js` 를 비롯한 이야기의 자리 |
-| `grow` | `yearly.js` 의 학년 끝 화면과 무대. 초5 `mini1`, 초6 1번, 중1 2번, 중2 `mini2`, 중3 3번, 고1 `mini3`, 고2 4번, 고3은 `examcrowd` 5, 6번. 칸마다 키가 다르니 ‘키는 칸의 7할’ 셈을 고친다 |
+| `worried`, `things1`, `things2`, `pets` | 등록하면 바로 나온다 |
+| `outside` | 7번은 도서관 자리가 쓰고 치과 이야기는 전처럼 `town` 5번을 쓴다. 1번 마트, 2번 서점, 3번 시장, 4번 야간 자율 학습은 글에 그 말이 있을 때 쓴다 |
+| `icon-front` | `tools/icons.mjs --app`, `tools/app_icons.mjs`. 안드로이드는 사람과 바탕을 두 겹으로 내고 `ic_launcher.xml` 도 고친다. **그림을 넣은 뒤 `node tools/app_icons.mjs` 를 한 번 돌려야 바뀐다** |
+| `feature` | `tools/store_shots.mjs`. 이것도 다시 돌려야 바뀐다 |
+| `meals` | 저녁 밥상과 부엌의 결과 장면. 글에 나온 음식으로 고르고, 음식이 안 나온 저녁은 열에 넷이 9번이다 |
+| `house2` | 현관, 부엌, 거실, 책상, 방문 앞. 달마다 지금 칸과 번갈아 쓴다. 7번은 초등학생, 8번은 고등학생 때만. 집에 산 물건이 놓인 거실은 드물게만 바꾼다(새 칸에는 물건 놓을 자리표가 없다) |
+| `pals-girl`, `pals-boy` | 이름이 나온 친구 넷과 큰일의 상대 아이. 중학생부터. 걱정하는 얼굴이면 5~8번 |
+| `troubles` | `flow.js` 의 `curtain`. 큰일이 터진 날만 쓴다. 끝난 날은 웃거나 우는 가족 얼굴이 더 맞아서 그대로 두었다 |
+| `winter` | 수능 뒤부터 2월까지의 바깥 장면 |
+| `examcrowd` | `mini.js` 의 교문 두 막. 가방은 게임이 손에 얹는다. 뒤에 `season` 2번 그림을 깐다. 고3 학년 끝 화면에도 선다 |
+| `bowed` | `mini.js` 의 `talkView` |
+| `uniform` | `yearly.js` 의 교복 화면. 코드로 그린 팔을 빼고 사장님을 옆에 세운다. 배경의 치과 간판은 지금도 안 보이게 잘랐다 |
+| `elder` | 2회차에서 첫째가 나오는 장면. 배역 이름은 `firstMe`(나와 첫째), `firstKid`(첫째와 동생), `firstAll`(셋)이다. 이 그림이 오기 전까지는 `years` 의 어른 그림이 선다 |
+| `second` | 1, 2, 5, 6번은 `relay.js` 의 졸업 사진. 3, 4, 7, 8번은 앞에서 내가 맡았던 부모가 할머니와 할아버지로 나오는 3회차 |
+| `cards2` | 중2부터 방향 카드 |
+| `crush2` | 학교 밖에서 만난 좋아하는 아이. 4번은 머리를 물들인 이야기 |
+| `moments5` | 글에 그 물건이나 자리가 나올 때 |
+| `grow` | 학년 끝 화면과 가을 무대에 가만히 선 모습 |
+
+그림이 온 뒤에 한 번 볼 것:
+
+- 새 얼굴에는 눈 자리표(`art.js` 의 `faces`)가 없어서 눈을 깜빡이지 않는다. 그림을 보고 재서 적는다.
+- `examcrowd` 의 주먹 자리가 68%, 70% 에서 벗어나면 `mini.css` 의 `.mini-held` 를 옮긴다.
+- 입대하는 이야기(`n-army`)는 머리를 짧게 깎았다는 글이라 첫째를 세우지 않았다.
 
 이번에 일부러 뺀 것:
 

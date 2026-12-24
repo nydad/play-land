@@ -1633,9 +1633,9 @@ const {
       '{다른부모} 자전거 판 날부터 학원 빠지고 싶다는 말을 못 하겠어.',
     ],
     [
-      '레고 여섯 상자를',
-      '내 레고 여섯 상자 판 날 나 맨발로 뛰어나갔잖아. 그때 진짜 속상했어. 형편 어려운 거 아니까 말도 못 하고. 지금도 중고 앱에서 레고 보면 그 생각나.',
-      '레고 판 거 괜찮다고 했는데, 한 상자는 내가 골라서 남기게 해 주지.',
+      '블록 여섯 상자를',
+      '내 블록 여섯 상자 판 날 나 맨발로 뛰어나갔잖아. 그때 진짜 속상했어. 형편 어려운 거 아니까 말도 못 하고. 지금도 중고 앱에서 블록 보면 그 생각나.',
+      '블록 판 거 괜찮다고 했는데, 한 상자는 내가 골라서 남기게 해 주지.',
     ],
     [
       '둘이 똑같은 종이를 놓고 앉았다',
@@ -2516,6 +2516,8 @@ const {
       high && photo && event && !swap ? '' : swap || !habit.say ? little : (camp && habit.camp) || habit.say,
       event === little && !habit.say ? '' : event,
       high,
+      // 취미로 얻은 별명(gifts.js). 고등학교 얘기까지 든 긴 편지에는 넣지 않는다.
+      !sad && !high && typeof gifts !== 'undefined' && gifts.nick(s) ? `학교 애들은 만나면 아직도 나보고 ‘${gifts.nick(s)}’${particle(gifts.nick(s), '이라고/라고')} 해. 하긴 저녁마다 그러고 살았으니까.` : '',
       thanks && '싫은 것만 쓴 것 같아서 하나만 더 쓸게. ' + thanks.say,
       sad && tie === 'twohomes'
         ? s.seen?.['h-separate'] < 108
@@ -2526,7 +2528,7 @@ const {
     const extra = camp
       ? [
           '인터넷 편지 좀 써 줘. 옆자리 애는 매일 받는데 나는 아직 한 통도 못 받았어.',
-          '여기 종교 활동 가면 초코파이 줘. 그래서 절에도 가고 교회도 가.',
+          '여기 종교 활동 가면 초코 과자 줘. 그래서 절에도 가고 교회도 가.',
         ]
       : [
           '내 방에 운동기구 들여놓지 마. {다른부모}이/가 전화로 그 얘기 하더라. 나 아직 자주 갈 거야.',
@@ -3268,7 +3270,18 @@ const {
         family: { ...s.family },
         area: s.area,
         rewind: s.rewind || '',
+        elder: s.elder || null,
+        weekly: s.weekly || null,
       },
+      // 다짐 두 장이 어떻게 됐나(vows.js)
+      vows: vows.record(s),
+      // 해마다 식구들이 부탁한 것과 찍힌 도장(asks.js)
+      asks: asks.record(s),
+      // 다음 회차에 물려주는 것(heir.js)
+      temper: { ...s.temper },
+      affinity: s.affinity,
+      info: Math.round(s.정보),
+      hope: s.flags.hope || '',
       counts,
       // 그때 안 한 것과, 점수를 걸고 한 약속. 졸업 앨범 뒤쪽과 끝 자막에 나온다.
       passed: passedLines(s),
@@ -3289,6 +3302,8 @@ const {
           : '') + sceneOf(s, tie, sea),
       ),
       homePlace: sea ? sea[2] : endings[tie][3],
+      // 졸업하고 10년. 내가 무엇을 하고 사는지, 아이와 어떤지, 초5 때 넷이 어디 있는지(paths.js)
+      ten: typeof paths !== 'undefined' ? paths.tenYears(s, metrics, tie) : null,
       day,
       dayWords,
       daySpot,
@@ -3324,6 +3339,8 @@ const {
       signature: day,
       trait: tell(s, trait),
       echo: tell(s, habit),
+      // 첫사랑이 어떻게 됐는지 한 줄(hearts.js)
+      love: typeof hearts !== 'undefined' ? hearts.ending(s) : '',
       // 초5 때 받은, 직업 칸이 빈 명함
       // 성향을 넷 넘게 알아낸 집에서 아이가 마지막에 하는 말. 멀어진 집에서는 서랍 속 편지에 들어간다.
       thanks: cold(tie, metrics) ? null : thanksOf(s),
@@ -3501,6 +3518,7 @@ const {
         })
         .join('') +
       (evenings.length ? eveningBar(evenings) : '') +
+      (r.ten?.pals?.length ? `<section>${tenPals(r.ten)}</section>` : '') +
       '<p class="fine">이 이야기에 나온 잔소리는 모두 실제입니다.<br>냉장고를 연 횟수는 세다가 그만뒀습니다.</p>' +
       `<h2 class="end">끝</h2><section class="cookie"><h3>그리고</h3><p>${cookie}</p></section>`
     )
@@ -3538,12 +3556,13 @@ const {
         : '누가 “너희 {나}은/는 어떤 사람이야?” 하고 물으면 {아이}은/는 이렇게 말한다고 한다.',
     )}</p><h1>“${r.style.alias}”</h1>${note && `<p>${note}</p>`}${say && `<p class="finSay"><b>${z.name}</b>${say}</p>`}</div>`
   // 새로 받은 상장만 펼쳐 두고 앞의 것은 이름만 남긴다. 누르면 다시 펼쳐진다.
-  const awardStack = (r, z, open = 9) =>
+  // fresh 는 펼쳐 둘 상장이 뒤에서 몇 장인가
+  const awardStack = (r, z, open = 9, fresh = 1) =>
     r.awards?.length && typeof awardPaper === 'function'
       ? r.awards
           .slice(0, open)
           .map((a, i) => {
-            const last = i === Math.min(open, r.awards.length) - 1
+            const last = i >= Math.min(open, r.awards.length) - fresh
             const look = last ? 'class="fresh" open' : 'class="" '
             return `<details ${look}><summary>${a.name}</summary>${awardPaper(z, a, i)}</details>`
           })
@@ -3647,9 +3666,12 @@ const {
         2,
         `<h3>몇 년 뒤, ${tell(z, '{아이}')}</h3>` +
           `<div class="entry">${workShot(r)}<div><b>${r.headline}</b><p>${r.body}</p></div></div>` +
+          (r.love ? `<p>${r.love}</p>` : '') +
           (r.card ? `<p>${r.card}</p>` : '') +
           `<h3>몇 년 뒤, 우리 집</h3><p><b>${home[0]}</b></p><p>${r.scene || tell(z, home[1])}</p>` +
-          (r.duo ? `<p>${r.duo}</p>` : ''),
+          (r.duo ? `<p>${r.duo}</p>` : '') +
+          tenYears(r.ten) +
+          tenPals(r.ten),
       ) +
       part(
         4,
@@ -3657,6 +3679,7 @@ const {
           ? '<h3>나는 어떤 부모였나</h3>' + nameCard(r, z) + styleStory(r.style) + wayBars(r.style)
           : '',
       ) +
+      part(4, typeof vowCard !== 'undefined' ? vowCard.story(r) : '') +
       '</div><div>' +
       part(
         3,
@@ -3736,8 +3759,10 @@ const {
   let openAt = 0
   // 결말 화면은 모두 같은 틀을 쓴다. 위에는 어디까지 왔는지, 아래에는 다음 장으로 가는 단추 하나.
   // side 는 곁들여 보는 것이다. 넓은 화면에서는 그림 아래 빈자리에, 휴대폰에서는 글 다음에 놓는다.
+  // leave 는 다음으로 안 가고 첫 화면으로 나가는 단추의 말이다.
   // turn 은 다음 장 대신 이 장에서 누를 단추(상장 뒤집기), low 는 글이 길어 그림을 낮게 두는 장이다.
-  function paper(part, scene, who, words, date, body, next, { side = '', tail = '', go, turn = '', low = false } = {}) {
+  // bare 는 방금 같은 그림을 봐서, 세로가 짧은 휴대폰에서는 그림 없이 여는 장이다.
+  function paper(part, scene, who, words, date, body, next, { side = '', tail = '', go, turn = '', low = false, leave = '', bare = false } = {}) {
     const wide = matchMedia('(min-width: 811px)').matches,
       aside = side ? `<div class="finSide">${side}</div>` : '',
       step = openAt
@@ -3750,10 +3775,10 @@ const {
         .map(([name], i) => `<li class="${i === part ? 'on' : i < part ? 'seen' : ''}" title="${name}"></li>`)
         .join('') +
       '</ol>'
-    const ahead = () => (next ? btn(next, go || (() => finaleView(part + 1)), 'gold primary') : '')
+    const ahead = () => (leave ? btn(leave, home0, 'finHome') : '') + (next ? btn(next, go || (() => finaleView(part + 1)), 'gold primary') : '')
     if (!wide) {
       write(dots + `<div class="finBody">${body}${aside}${tail}</div><div class="finNav"></div>`)
-      return walk(part, step, turn || ahead(), low)
+      return walk(part, step, turn || ahead(), low, bare)
     }
     const back = part ? btn(arrow, () => finaleView(part - 1), 'finBack', false, '앞 장으로') : ''
     // 상장을 뒤집는 동안에는 다음 장으로 가는 단추가 없다.
@@ -3848,7 +3873,7 @@ const {
   }
   endingBook.pour = pour
   let walking = null
-  function walk(part, start, last, low) {
+  function walk(part, start, last, low, bare) {
     const book = $('book'),
       sheet = $('paper'),
       body = sheet.querySelector('.finBody'),
@@ -3856,12 +3881,17 @@ const {
       frame = document.querySelector('.frame')
     book.classList.add('fin-one')
     hook()
-    const full = innerHeight - (typeof autoRoom === 'function' ? autoRoom() : 0),
+    const short = innerHeight <= 740,
+      full = innerHeight - (typeof autoRoom === 'function' ? autoRoom() : 0),
       wideAs = (frame.clientWidth * 9) / 16,
       tall = Math.round(limit(full * (low ? 0.24 : 0.32), 150, wideAs))
     // 그림 높이를 정하고 종이를 화면 끝까지 편다. 그림 밑의 말은 첫 화면에만 둔다.
-    const fit = (first, high = tall) => {
-      book.classList.toggle('fin-later', !first)
+    const fit = (first, high = tall, back = false) => {
+      const text = short && (!first || bare) && !back
+      book.classList.toggle('fin-short', short)
+      book.classList.toggle('fin-later', !first || text)
+      // 세로가 짧은 휴대폰에서는 그림을 장마다 첫 화면에서만 크게 보이고, 이어지는 글은 화면을 다 쓴다.
+      book.classList.toggle('fin-text', text)
       book.style.setProperty('--fin-pic', high + 'px')
       book.style.setProperty('--fin-paper', Math.max(200, Math.floor(full - sheet.getBoundingClientRect().top - scrollY - parseFloat(getComputedStyle(book).paddingBottom))) + 'px')
     }
@@ -3872,9 +3902,14 @@ const {
     for (let i = steps.length - 1; i > 0; i--) {
       fit(i === 1, floor)
       steps[i - 1].push(...steps[i])
+      body.classList.toggle('finTight', !!steps[i].tight)
       lay(i - 1)
-      if (over() <= 1) steps.splice(i, 1)
-      else steps[i - 1].splice(-steps[i].length)
+      // 한두 줄이 모자라면 줄 사이를 조금 좁혀서라도 한 화면에 담는다.
+      if (over() > 1 && short) body.classList.add('finTight')
+      if (over() <= 1) {
+        steps[i - 1].tight = body.classList.contains('finTight')
+        steps.splice(i, 1)
+      } else steps[i - 1].splice(-steps[i].length)
     }
     const open = (at, loud) => {
       const first = !at,
@@ -3885,9 +3920,13 @@ const {
         (end ? last : btn('계속 읽기', walking.next, 'gold primary'))
       sheet.querySelector('.finDots .on')?.style.setProperty('--at', Math.round(((at + 1) / steps.length) * 100) + '%')
       fit(first)
+      body.classList.toggle('finTight', !!steps[at].tight)
       lay(at)
+      // 글이 짧아 아래가 반쯤 비는 화면에는 그림을 다시 놓는다.
+      const free = short && !first && !bare ? body.clientHeight - Math.max(...[...body.children].map((n) => (n.offsetHeight ? n.offsetTop + n.offsetHeight : 0))) : 0
+      if (free > 160) fit(first, Math.min(free - 24, wideAs), true)
       // 그래도 넘치면 그림을 얼굴이 보이는 만큼까지만 낮춘다.
-      for (let high = tall; over() > 1 && high > 150; ) fit(first, (high = Math.max(150, high - over())))
+      for (let high = tall; over() > 1 && high > 150 && (first || !short); ) fit(first, (high = Math.max(150, high - over())))
       body.classList.toggle('finMoreBelow', over() > 1)
       body.scrollTop = 0
       if (loud) {
@@ -3980,13 +4019,14 @@ const {
       header('2월 마지막 밤　/　냉장고 앞', title) +
         (z.keepsakes.length ? fridgeStrip(z) : '') +
         `<p>${tell(z, lead)}</p>` +
-        // 휴대폰에서는 사진, 그날 있었던 일과 합격 도장, 온 문자로 세 번에 나눈다.
-        // 아주 작은 휴대폰에서는 나누면 오히려 빈 화면이 는다. 들어가는 대로 담는다.
-        (phone && innerHeight > 620 ? cut : '') +
         `<p>${r.day}</p>` +
-        (phone ? stampRow(r) + (innerHeight > 620 ? cut : '') : ''),
-      awardStack(r, z) ? (again ? '그날 저녁' : '그날 집에 와 보니') : '그날 밤',
-      { side: '<h3>그날 온 문자</h3>' + voiceList(r, !phone ? 9 : innerHeight > 620 ? 2 : 1), tail: phone ? '' : stampRow(r) },
+        (phone ? stampRow(r) : ''),
+      awardStack(r, z) ? (phone ? (far ? '한 장 뒤집어 보기' : '앞으로 나가기') : again ? '그날 저녁' : '그날 집에 와 보니') : '그날 밤',
+      {
+        side: '<h3>그날 온 문자</h3>' + voiceList(r, !phone ? 9 : innerHeight > 620 ? 2 : 1),
+        // 휴대폰에서는 시상식을 여는 말까지 여기서 읽고, 단추를 누르면 첫 상장이 바로 펼쳐진다.
+        tail: phone ? (awardStack(r, z) ? `<p>${tell(z, awardLead(r, far))}</p>` : '') : stampRow(r),
+      },
     )
     play(far ? 'sad' : 'ending')
     ring(madeIt(r) || r.hired ? 'cheer' : 'schoolbell')
@@ -3994,20 +4034,25 @@ const {
     if (typeof artLoad === 'function')
       artLoad(['momdad4', 'grown', 'years', 'works', 'momdad2', 'moments2', 'outing'])
   }
+  const awardLead = (r, far) =>
+    far
+      ? '식탁에 종이 ' + ['', '한', '두', '세'][r.awards.length] + ' 장이 엎어져 있었다. 맨 위에 {아이}이/가 쓴 포스트잇이 붙어 있었다.'
+      : innerWidth <= 810 && innerHeight <= 740
+        ? '저녁에 {아이}이/가 리모컨을 마이크처럼 들고 시상식을 열었다. “수상자는 앞으로 나와 주세요.”'
+        : '{아이}이/가 리모컨을 마이크처럼 들었다. “지금부터 시상식을 시작하겠습니다. 수상자는 앞으로 나와 주세요.” ' +
+          '쑥스러워서 가만히 있었더니 빨리 나오라고 했다.'
   // 아이가 부모에게 주는 상장. 한 장씩 뒤집는다.
   function awardPage(r, z, part) {
+    if (innerWidth <= 810) r.opened ||= 1
     const all = r.awards.length,
       open = limit(r.opened || 0, 0, all),
       far = cold(r.tie, r.metrics),
       left = all - open
-    const lead = far
-      ? '식탁에 종이 ' +
-        ['', '한', '두', '세'][all] +
-        ' 장이 엎어져 있었다. 맨 위에 {아이}이/가 쓴 포스트잇이 붙어 있었다.'
-      : '{아이}이/가 리모컨을 마이크처럼 들었다. “지금부터 시상식을 시작하겠습니다. 수상자는 앞으로 나와 주세요.” ' +
-        '쑥스러워서 가만히 있었더니 빨리 나오라고 했다.'
+    // 세로가 짧은 휴대폰에서는 첫 상장만 따로 받고 나머지는 한 화면에서 같이 받는다.
+    const short = innerWidth <= 810 && innerHeight <= 740,
+      many = short && open === all && all > 2
     const flip = () => {
-      r.opened = open + 1
+      r.opened = short ? all : open + 1
       ring('page')
       finaleView(part)
       ring('stamp')
@@ -4038,10 +4083,11 @@ const {
             far ? '그날 저녁　/　빈 부엌' : '그날 저녁　/　거실',
             far ? '엎어 놓은 종이' : '상 받을 사람은 나 하나',
           )) +
-        (open ? '' : `<p>${tell(z, lead)}</p>`) +
-        `<div class="finAwards">${awardStack(r, z, open)}</div>`,
+        (open ? '' : `<p>${tell(z, awardLead(r, far))}</p>`) +
+        `<div class="finAwards">${awardStack(r, z, open, many ? all - 1 : 1)}</div>` + (many ? `<p>${far ? '방문 안쪽에서 “…다 읽었어?” 하는 소리가 났다.' : '“시상식 끝! 상금은 없습니다.”'}</p>` : ''),
       left ? '' : '그날 밤',
       {
+        bare: many,
         turn: left
           ? btn(
               `<span>${
@@ -4050,7 +4096,9 @@ const {
                     ? '다음 장도 뒤집기'
                     : '한 장 뒤집어 보기'
                   : open
-                    ? '다음 상장 받기'
+                    ? short && left > 1
+                      ? '남은 상장 받기'
+                      : '다음 상장 받기'
                     : '앞으로 나가기'
               }</span><small>${left}장 남았어요</small>`,
               flip,
@@ -4117,6 +4165,7 @@ const {
       '몇 년 뒤',
       header(tell(z, '몇 년 뒤　/　{아이}'), r.headline) +
         `<p>${r.body}</p><p>${r.echo}</p>` +
+        (r.love ? `<p>${r.love}</p>` : '') +
         (r.card ? `<p>${r.card}</p>` : '') +
         (r.chosen ? noteBox(r.chosen, 'post') : ''),
       '우리 집은 요즘',
@@ -4127,6 +4176,14 @@ const {
   }
   // 몇 년 뒤 우리 집 그림의 달. 결말 글이 설날이면 겨울이고, 나머지는 봄이다.
   const homeTurn = (tie) => endings[tie]?.[6] || 109
+  // 졸업하고 10년 뒤의 글. 옛 기록에는 없다.
+  const tenYears = (ten) =>
+    ten ? `<h3>졸업하고 10년</h3><p>${ten.me}</p><p>${[ten.kid, innerWidth > 810 && ten.body].filter(Boolean).join(' ')}</p>` : ''
+  // 넷의 소식은 엔딩 크레딧에서 올라가고 앨범에도 남는다. 결말에 넘길 화면을 더 만들지 않는다.
+  const tenPals = (ten) =>
+    ten?.pals?.length
+      ? `<h3>초5 때 같이 놀던 넷, 10년 뒤</h3><ul class="finPals">${ten.pals.map(([name, line]) => `<li><b>${name}</b>${line}</li>`).join('')}</ul>`
+      : ''
   function homePage(r, z, part) {
     const home = endings[r.tie],
       // 결말 글부터 아이와 통화하는 이야기면 전화 저쪽의 얼굴도 보여 준다.
@@ -4146,17 +4203,19 @@ const {
       (/전화$/.test(r.call[0]) ? icon('phone', 18) + ' ' : '') + r.call[0],
       r.call[1],
       '몇 년 뒤',
-      header('몇 년 뒤　/　우리 집', home[0]) + `<p>${r.scene}</p><p>${r.duo}</p>`,
+      // 휴대폰에서는 누르는 횟수가 늘지 않게 부부 얘기와 문틀은 앨범에서 본다.
+      header('몇 년 뒤　/　우리 집', home[0]) + `<p>${r.scene}</p>` + (r.ten && innerWidth <= 810 ? '' : `<p>${r.duo}</p>`) + tenYears(r.ten),
       '편지 읽기',
       {
-        side: grownBy(r.heights) ? doorCard(z, r.heights, innerWidth <= 810) : '',
+        side: grownBy(r.heights) && !(r.ten && innerWidth <= 810) ? doorCard(z, r.heights, innerWidth <= 810) : '',
       },
     )
     play(cold(r.tie, r.metrics) ? 'sad' : 'warm')
     ring('phone')
   }
   function letterPage(r, z, part) {
-    const drawer = r.letter.kind === 'drawer'
+    const drawer = r.letter.kind === 'drawer',
+      narrow = innerWidth <= 810
     paper(
       part,
       {
@@ -4171,9 +4230,10 @@ const {
       drawer ? '방을 치우다가' : '그날 저녁',
       r.letter.lead,
       '몇 년 뒤',
-      header('편지', r.letter.title) + letterPaper(r.letter),
+      // 휴대폰에서는 편지 앞에 현관의 신발과 여덟 해의 도장이 한 장면으로 먼저 온다. 넓은 화면에서는 그림 아래에 함께 놓인다.
+      (narrow && !preview ? yearTurn.years(z, r) + cut : '') + header('편지', r.letter.title) + letterPaper(r.letter),
       span(z) + '를 돌아본다',
-      { side: envelope(r, innerWidth <= 810), tail: `<p class="finAfter">${r.letter.after}</p>`, low: true },
+      { side: (narrow || preview ? '' : yearTurn.years(z, r)) + envelope(r, narrow), tail: `<p class="finAfter">${r.letter.after}</p>`, low: true },
     )
     play(drawer ? 'sad' : 'warm')
     ring('letter')
@@ -4221,7 +4281,9 @@ const {
       far = cold(r.tie, r.metrics),
       wide = matchMedia('(min-width: 811px)').matches,
       others = typeof examples === 'function' ? examples : home0,
-      pinned = !preview && read(bookmarkKey, []).some(Boolean)
+      pinned = !preview && read(bookmarkKey, []).some(Boolean),
+      // 다음 회차로 넘어가는 단추. 둘째 얘기는 여기서 미리 하지 않는다(relay.js).
+      onward = preview ? '' : relay.label(r)
     const say = pickOne(
       z,
       'last/say',
@@ -4259,6 +4321,8 @@ const {
         `<div class="finFrame">${shot(r, { place: home[3], turn: homeTurn(r.tie) })}` +
         `<p>졸업 앨범에 <b>‘${home[0]}’</b> 액자가 걸렸어요.<br>` +
         `<small>모은 결말 ${wall.found} / ${wall.all}</small></p></div>`,
+      // 세로가 짧은 휴대폰에서는 단추 셋을 한 줄에 놓아 한 번 덜 넘긴다.
+      brief = !wide && innerHeight <= 740,
       // 넓은 화면에서는 액자를 졸업 사진 옆에 건다. 종이에 두면 단추가 화면 아래로 밀린다.
       beside = wide && !preview
     paper(
@@ -4268,26 +4332,34 @@ const {
       tell(z, room),
       '다시 봄',
       header(tell(z, '다시 봄　/　{아이} 방'), '나는 어떤 부모였나') +
+        // 그림 없이 여는 휴대폰에서는 그림 밑의 말을 여기서 읽는다.
+        (brief ? `<p>${tell(z, room)}</p>` : '') +
         styleStory(r.style) +
+        // 별명은 맨 끝 화면에 남긴다.
+        (brief ? missedList(r) : '') +
         (r.thanks
           ? nameCard(r, z, `“${r.thanks.say}”`, tell(z, `키우면서 보니 {아이}은/는 ${r.thanks.name}였다. 그 말을 했더니 이렇게 대답했다.`))
-          : nameCard(r, z, tell(z, say))),
-      '처음 화면으로',
+          : nameCard(r, z, tell(z, say))) +
+        (typeof vowCard !== 'undefined' && !wide ? vowCard.story(r) : ''),
+      onward || '처음 화면으로',
       {
+        bare: true,
         side: beside ? `<div class="finPair">${print}${hung}</div>` : wide ? print : '',
-        go: home0,
+        go: onward ? () => relay.open(r) : home0,
+        leave: onward && '첫 화면',
         tail:
           // 넓은 화면은 한 장이 이미 꽉 차서 안 온 일은 단추 뒤에 둔다.
-          (wide ? '' : cut + missedList(r) + cut) +
+          (wide || brief ? '' : cut + missedList(r) + cut) +
           (preview
             ? noteBox('예시로 지어낸 집이에요. 앨범에는 남지 않아요.', 'tip')
             : beside
               ? ''
               : hung) +
           '<div class="finMore">' +
-          (preview || typeof share === 'undefined' ? '' : btn('우리 집 이야기 그림으로 보내기', () => share.card(r), 'mint finSend')) +
+          (typeof vowCard !== 'undefined' && wide && r.vows?.length ? btn('붙였던 다짐 보기', () => modal('냉장고에 붙였던 다짐', vowCard.story(r, '')), 'gold') : '') +
+          (preview || typeof share === 'undefined' ? '' : btn(brief ? '그림으로 보내기' : '우리 집 이야기 그림으로 보내기', () => share.card(r), 'mint finSend')) +
           btn(preview ? '다른 집 보기' : '졸업 앨범 보기', preview ? others : albumView, preview ? 'mint' : '') +
-          (preview ? '' : btn('같은 아이 다시 키우기', () => returnTo(r.origin, true))) +
+          (preview ? '' : btn(brief ? '이 아이 다시 키우기' : '같은 아이 다시 키우기', () => returnTo(r.origin, true))) +
           (wide && r.missed?.length ? btn('이번에 안 겪은 큰일 보기', () => modal('이번에 안 겪은 큰일', missedList(r, ''))) : '') +
           (pinned ? btn('저장해 둔 곳에서 다시 하기', () => bookmarks()) : '') +
           '</div>',

@@ -1,0 +1,168 @@
+'use strict'
+// 글을 읽고 어느 그림을 쓸지 고른다. 화면(DOM)을 건드리지 않아서 시험에서도 그대로 부른다.
+// 새 그림은 artlist.js 에 이름이 오르면 그때부터 쓴다. has(시트 이름)이 그것을 묻는 함수이고, 없는 그림은 고르지 않는다.
+//   casting.placeOf(장면, 형편, has)   글에 나온 음식, 물건, 자리에 맞는 칸. 없으면 원래 장소 그대로
+//   casting.viewOf(열쇠말, 장면, 형편, has)  우리 집을 다른 쪽에서 본 칸(house2). 없으면 빈 글
+//   casting.palOf(s, 글)            그 글의 친구가 단짝이 아니면 그 아이의 칸(0~3), 아니면 -1
+//   casting.firstLook(장면)          첫째의 얼굴 칸(0 웃음, 1 서운함, 2 지침, 3 통화)
+//   casting.troubleOf(큰일 id)       troubles 의 칸(1~8), 없으면 0
+//   casting.bodyOf(학년, 딸인지, has)  그 학년의 온몸 그림 { sheet, cell, tall }. tall 은 칸 높이에 견준 키
+{
+  const words = (text) => new Set(text.trim().split(/\s+/)),
+    kitchens = words('kitchen kitchenNight'),
+    // 장면마다 늘 같은 값. 같은 달의 같은 자리는 몇 번을 다시 그려도 같은 쪽에서 본다.
+    dice = (text) => {
+      let n = 7
+      for (const c of text) n = (n * 31 + c.codePointAt(0)) >>> 0
+      n ^= n >>> 15
+      n = Math.imul(n, 2246822507) >>> 0
+      return ((n ^ (n >>> 13)) >>> 0) / 4294967296
+    }
+
+  // ── 밥상 ── 앞에 있을수록 먼저 본다. 둘째 칸이 있으면 그때는 아니다.
+  const meals = [
+    [6, /(미역국|생일).*(케이크|미역국|초[를가])|케이크.*생일/, /케이크 대신|생일이라 .*굽/],
+    [2, /치킨|통닭|닭다리|튀겨 줬|튀겼/, /치킨(집|값|이 넘어)|치킨 (먹고 싶|시켜도|생각|앞|한 마리 값)|치킨을 시키려다|다음 치킨|사진이 왔다|안 드실|기숙사에서 먹은|다리 하나를 남겨/],
+    [3, /피자/, /가지 피자/],
+    [4, /라면.{0,70}(같이 먹|둘이|셋이|셋이서|한 젓가락|나눠|말아서)|(둘이|셋이|같이).{0,40}라면/, /컵라면|점심|안 된다|끓이면 안|모자라|급하게|PC방|이틀째/],
+    [1, /갈비|불고기|잡채/, /닭갈비|떡갈비|얼려|세 통|먹고 싶다|죽을 (먹|쑤)|순식간|회식/],
+    [7, /볶음밥|계란밥|오므라이스/, /제육|어제 계란밥|아침|급식|내일은|한 달을|전화했다|만든다|계란은/],
+    [8, /(저녁|밥)을 혼자|혼자 (늦게 )?(저녁|밥)을? ?(먹|차)|식은 (밥|국)을? ?(먹|데워|마저|두 )|덮어 (둔|놨|뒀)|(밥|국|곰국)을 데워|국은 다 식어/, /급식|점심|자습|댓글|같이 먹/],
+    [9, /반찬 ?통|반찬을 (담|싸|꺼)|귤을 (까|먹)|귤만|(배|사과|감)[를을]? 깎|과일/, /반찬 ?통이 안|과일도|과일 맞/],
+  ]
+  function mealOf(text) {
+    const hit = meals.find(([, yes, no]) => yes.test(text) && !no?.test(text))
+    return hit ? hit[0] : 0
+  }
+
+  // ── 이야기의 물건과 장면 ── [칸, 그 장면이 벌어지는 곳, 글]
+  const props = [
+    [1, words('desk room roomDay living kitchenNight drawer moments2:8'), /반쪽.*지우개|지우개.*반쪽/],
+    [2, words('desk room door living'), /리본.*과자|과자 상자.*리본|리본을 (풀|묶)/],
+    [3, words('desk room roomDay living kitchenNight'), /편지지|편지를? .{0,14}(쓰고 버리|쓰기 시작|고쳐 쓴|썼다 지웠)|몇 번을 고쳐 쓴 편지|줄 편지를 썼/],
+    [4, kitchens, /케이크.*(태웠|굽|기울|찌그러|밀가루)|밀가루.*케이크/],
+    [5, words('living room roomDay desk'), /앨범.*(꺼내|넘겨|넘겼|넘기|펴|만들었|꽂|끼)|사진을 (끼|오려)/, /아이돌|CD|표지|사진 카드/],
+    [6, words('kitchenNight living desk paper'), /공책 여덟 권|여덟 권/],
+    [9, words('door living'), /(며칠|주말) (와 있|자고 가)|현관에 .{0,12}(운동화|신발).{0,20}(낯선|처음 보는|큰)|(낯선|처음 보는) (운동화|신발|구두)/],
+  ]
+  const bench = words('playground river shadows street regions:5'),
+    pairs = words('crush friend')
+
+  function placeOf(scene, o, has) {
+    const { place, light = '', who, run } = scene,
+      text = (scene.title || '') + ' ' + (scene.text || ''),
+      main = !!scene.title && !run,
+      day = light === 'day'
+    if (typeof place !== 'string') return place
+    if (has('moments5')) {
+      const hit = props.find(([, at, yes, no]) => at.has(place) && yes.test(text) && !no?.test(text))
+      if (hit) return 'moments5:' + hit[0]
+      if (pairs.has(who) && !day && bench.has(place) && /벤치|나란히 앉|놀이터에서 .{0,8}얘기/.test(text)) return 'moments5:7'
+      // 처음 보는 장면에서는 얼굴이 먼저다. 고른 뒤나 흐르는 줄에서만 책상을 보여 준다.
+      if (place === 'library' && !main && pairs.has(who) && /문제집|문제|시험|나란히|마주|공부/.test(text)) return 'moments5:8'
+    }
+    if (has('meals')) {
+      const n = mealOf(text)
+      if (place === 'dinner') {
+        if (n) return 'meals:' + n
+        if (/아침(밥|상)/.test(text) && !/night|dusk/.test(light)) return 'meals:5'
+        // 무얼 먹었는지 안 적힌 저녁은 두 밥상을 번갈아 차린다.
+        if (!/찌개|국[을이물]|탕/.test(text) && dice('dinner/' + o.turn + text.length) < 0.4) return 'meals:9'
+      }
+      // 부엌에서는 사람이 먼저다. 먹는 것이 그 장면의 전부인 글만 밥상으로 바꾼다.
+      if (kitchens.has(place) && !main && n && !(day && (n === 4 || n === 8))) return 'meals:' + n
+      if (place === 'kitchen' && !main && day && /아침(밥|상|을 (먹|차))|계란말이/.test(text)) return 'meals:5'
+    }
+    if (has('outside')) {
+      if (place === 'classroom' && light === 'night' && /야자|야간 자율|자습/.test(text)) return 'outside:4'
+      if (place === 'street' && day && /서점/.test(text)) return 'outside:2'
+      if (place === 'street' && /시장 (끝|안|골목|입구)/.test(text)) return 'outside:3'
+      if (place === 'store' && /마트/.test(text)) return 'outside:1'
+    }
+    return place
+  }
+
+  // ── 우리 집을 다른 쪽에서 ── settled 는 거실에 놓아둔 물건이 있는 집이다. 그 집은 물건이 보이는 쪽을 더 자주 보여 준다.
+  function viewOf(key, scene, o, has) {
+    if (!has('house2')) return ''
+    const light = scene.light || '',
+      text = (scene.title || '') + ' ' + (scene.text || ''),
+      late = light === 'night',
+      day = light === 'day',
+      half = dice(key + '/' + (o.seed || 0) + '/' + o.turn),
+      warm = o.month > 3 && o.month < 10
+    if (key === 'living') {
+      if ((day || light === 'rain') && /비가 (오|와|내|쏟)|장마|빨래 건조대|빨래가 안 마/.test(text)) return 'house2:6'
+      if (light === 'rain') return 'house2:6'
+      // 여름의 거실은 빛을 안 적으면 낮이다.
+      const evening = light === 'dusk' || late || (!light && (o.month < 6 || o.month > 8))
+      return evening && half < (o.settled ? 0.2 : 0.5) ? 'house2:5' : ''
+    }
+    if (key === 'door') return half < 0.5 ? (day ? 'house2:1' : 'house2:2') : ''
+    if (key === 'kitchen') return !late && light !== 'dusk' && warm && half < 0.5 ? 'house2:4' : ''
+    if (key === 'kitchenNight') return light !== 'dusk' && !day && half < 0.5 ? 'house2:3' : ''
+    if (key === 'desk') {
+      if (o.now === 0) return !late && half < 0.7 ? 'house2:7' : ''
+      return o.now === 2 && !day && half < 0.7 ? 'house2:8' : ''
+    }
+    // 방문이 조금 열린 저녁 복도. 문을 닫았다는 글에는 안 맞는다.
+    if (key === 'shutDoor') return !day && /문틈|불빛|소리가|말소리|웃음소리|열리더니|새어/.test(text) && !/닫|잠갔|잠겼|쾅/.test(text) ? 'house2:9' : ''
+    return ''
+  }
+
+  // ── 단짝 말고 다른 친구 ── 글에 먼저 나오는 이름이 그 자리에 선 아이다.
+  function palOf(s, text) {
+    if (!s?.family || !text || typeof tell !== 'function') return -1
+    const at = (tag) => {
+        const i = text.indexOf(tell(s, tag))
+        return i < 0 ? Infinity : i
+      },
+      buddy = at('{친구}')
+    let best = [-1, buddy]
+    if (typeof paths !== 'undefined')
+      paths.four(s).forEach((kind, i) => {
+        const n = at(`{${paths.tags[kind]}}`)
+        if (n < best[1]) best = [i, n]
+      })
+    if (best[0] < 0 && s.affair)
+      for (const [k, tag] of ['{상대}', '{셋째}'].entries()) {
+        const n = at(tag)
+        if (n < best[1]) best = [(Math.floor(dice(s.seed + '/' + s.affair.id) * 4) + k) % 4, n]
+      }
+    return best[0]
+  }
+
+  // ── 첫째 ──
+  function firstLook({ text = '', tone = '', face = '' }) {
+    if (tone === 'call') return 3
+    if (/잠만 잤|그만뒀|지쳤|지친|녹초|야근|못 잤|한숨도/.test(text)) return 2
+    return /얼굴이 굳|서운|비교|싸늘|대답을 못|따졌|목소리를 높|화를 냈/.test(text) || (tone === 'upset' && face !== 'giggle') ? 1 : 0
+  }
+
+  // ── 큰일이 터진 날의 세로 장면 ── 여기 없는 큰일은 사람을 세운다.
+  const troubles = Object.fromEntries(
+    ['lend scam bet account', 'lost scold ai', 'left meme talk leak insult night', 'cut three newkid party breakup', 'voice', 'sick cast granny', 'skip parttime team', 'debt hakwon moms'].flatMap((row, i) =>
+      row.split(' ').map((id) => [id, i + 1]),
+    ),
+  )
+  const troubleOf = (id) => troubles[id] || 0
+
+  // ── 학년마다의 온몸 그림 ── [시트, 칸, 키]. 새 그림이 없으면 뒤의 것을 쓴다. 발은 모두 칸 바닥에서 20px 위다.
+  const bodies = {
+    2: [['mini*1', 0, 0.7]],
+    3: [['grow', 0, 0.59], ['mini*1', 0, 0.7]],
+    4: [['grow', 1, 0.62], ['mini*2', 0, 0.7]],
+    5: [['mini*2', 0, 0.7]],
+    6: [['grow', 2, 0.69], ['mini*2', 0, 0.7]],
+    7: [['mini*3', 0, 0.7]],
+    8: [['grow', 3, 0.74], ['mini*3', 0, 0.7]],
+    9: [['examcrowd', 4, 0.7], ['mini*3', 0, 0.7]],
+  }
+  function bodyOf(year, girl, has) {
+    const [sheet, cell, tall] = (bodies[Math.min(9, Math.max(2, year))] || bodies[9]).find(([name]) => name.startsWith('mini') || has(name)),
+      mini = sheet.startsWith('mini')
+    return { sheet: mini ? sheet.replace('*', girl ? '-girl' : '-boy') : sheet, cell: mini ? cell : cell + (girl ? 0 : sheet === 'grow' ? 4 : 1), tall, still: !mini }
+  }
+
+  globalThis.casting = { placeOf, viewOf, palOf, firstLook, troubleOf, troubles, bodyOf, mealOf, dice }
+}

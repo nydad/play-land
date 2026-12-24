@@ -1,1 +1,144 @@
-/* shop */
+/* 앱의 사는 창과 학년 끝의 광고 알림. 웹에서는 하나도 쓰이지 않는다. */
+.shop p {
+  margin: 0 0 10px;
+  font-size: 16px;
+  line-height: 1.6;
+  word-break: keep-all;
+}
+/* 첫 줄이 닫기 단추에 닿지 않게 */
+#pop .shop {
+  padding-top: 8px;
+}
+.shop h3 {
+  margin: 14px 0 4px;
+  font-size: 17px;
+}
+.shop a {
+  display: inline-block;
+  padding: 10px 0;
+  color: #8a2f28;
+  overflow-wrap: anywhere;
+}
+#book .shop button.shop-buy,
+.shop button.shop-buy {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  align-content: center;
+  width: 100%;
+  min-height: 58px;
+  margin: 4px 0 8px;
+  padding: 7px 12px 10px;
+}
+.shop .shop-buy b {
+  font-size: 18px;
+}
+.shop .shop-buy small {
+  font-size: 14px;
+  color: inherit;
+}
+#pop .shop button.shop-buy {
+  color: var(--ink);
+  background: var(--sun);
+}
+.shop button:disabled {
+  opacity: 0.65;
+}
+.shop .shop-say {
+  min-height: 0;
+  font-weight: 700;
+  color: #8a2f28;
+}
+.shop .shop-say:empty {
+  display: none;
+}
+.shop .shop-rules,
+.shop .shop-tip {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #6b5560;
+}
+.shop-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0 8px;
+}
+#pop .shop button {
+  min-height: 46px;
+}
+.shop button.shop-back {
+  min-height: 46px;
+  margin: 0;
+}
+.shop-who {
+  margin: 0 0 8px;
+}
+.shop-who div {
+  display: flex;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.shop-who dt {
+  flex: none;
+  color: #6b5560;
+}
+.shop-who dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.shop-paper h2 {
+  margin: 18px 0 4px;
+  font-size: 17px;
+}
+.shop-paper :is(p, li) {
+  font-size: 15px;
+}
+.shop-paper ul {
+  margin: 0 0 10px;
+  padding-left: 20px;
+}
+.shop-paper pre {
+  margin: 0 0 12px;
+  font: 13px/1.5 monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* 학년 끝의 알림. 종이 한 장만 가운데 놓는다. */
+#book[data-view='yr-ad'] #left {
+  display: none;
+}
+.shop-card {
+  width: min(100%, 520px);
+  margin: 0 auto;
+  padding: 22px 24px 16px;
+  background: var(--paper);
+  border: 3px solid #291f37;
+  border-radius: 6px;
+  box-shadow: 0 6px #14142b;
+}
+#paper .shop-card h1 {
+  margin: 0 0 8px;
+  font-size: 23px;
+  text-wrap: balance;
+}
+#book[data-view='yr-ad'] .shop-card button.yr-go {
+  margin: 4px 0 12px;
+}
+.shop-card button.shop-lost {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+}
+/* 광고가 뜨기 전 1.5초 동안 다른 단추가 눌리지 않게 덮는다. */
+.shop-cloth {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+}
+@media (min-width: 811px) {
+  .app .mn-go {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}

@@ -373,7 +373,9 @@ function affairIdOf(id) {
   return affairPages.get(id) || ''
 }
 // 속사정에 따라 갈리는 보기는 이 집의 사정에 맞는 결과로 바꿔 읽는다.
-const pickNow = (s, e, p) => (p?.by?.[truthOf(s, affairIdOf(e.id))] ? { ...p, ...p.by[truthOf(s, affairIdOf(e.id))] } : p)
+// miss 가 적힌 보기는 아이가 그 방식을 싫어하면 다른 결과가 된다.
+const pickNow = (s, e, p) =>
+  p?.by?.[truthOf(s, affairIdOf(e.id))] ? { ...p, ...p.by[truthOf(s, affairIdOf(e.id))] } : p?.miss && likes(s, p.mark) < 0 ? { ...p, ...p.miss } : p
 // 아무 일도 없는 집에 조짐부터 보인다. 조짐이 안 적힌 일은 바로 연다.
 function startAffair(s) {
   if (s.sat || finished(s)) return
@@ -436,6 +438,8 @@ function askSign(s) {
   if (!e) return null
   const open = e.who === 'child' ? s.신뢰 >= 45 : s.부부 >= 40
   s.omen.asked = open ? 2 : 1
+  // 조짐을 보고 물어봐서 들은 말은 까닭을 짐작하는 첫 단서가 된다(affairChoice).
+  if (open) s.omen.heard = tell(s, e.ask.open)
   const moved = applyEffects(s, e.who === 'child' ? (open ? '신뢰+2' : '신뢰-1 스트레스+1') : open ? '부부+2' : '부부-1')
   // 여는 이야기가 벌써 줄에 서 있으면 거기 적힌 말도 고친다.
   for (const q of s.queue) if (q.affair && q.from && q.id === e.open) q.from.say = askedWord
@@ -468,7 +472,7 @@ function affairWeek(s) {
     weeks = now - a.from,
     // 가운데 이야기를 이만큼 겪으면 끝을 본다.
     most = a.shape ? affairBeatsOf(a.id, a.shape) : 99
-  a.heat = limit(a.heat + (e.creep ?? 1) - affairCool[affairHelp(s)])
+  a.heat = limit(a.heat + (e.creep ?? 1) - affairCool[affairHelp(s)] - (typeof gifts === 'undefined' ? 0 : gifts.calm(s)))
   a.peak = Math.max(a.peak, a.heat)
   // 학교에 안 가려는 일이 한창이면 한 주에 이틀쯤 빠진다. 결석은 학점과 특성화고 원서가 본다.
   if (a.id === 'skip' && a.heat >= 60 && !isVacation(s) && !schoolOut(s)) s.flags.schoolMiss = (s.flags.schoolMiss || 0) + 2
@@ -715,14 +719,15 @@ function affairChoice(s, e, r, title, say) {
   const told = { title, say, turn: s.turn }
   const id = affairByOpen(e.id)
   if (id && !s.affair && s.affairs?.[id] == null) {
-    const { shape } = s.omen?.id === id ? s.omen : {}
+    const omen = s.omen?.id === id ? s.omen : null,
+      { shape } = omen || {}
     // 한 번 고르고 끝나는 일은 첫날 잘 대하면 그걸로 거의 잡힌다. 뒤에 더 고를 기회가 없어서 그만큼 크게 친다.
     const heat = limit(affairs[id].heat + (r.heat || 0) - (s.omen?.id === id ? askEase[s.omen.asked] : 0) - (shape === 'brief' && r.heat < 0 ? 4 : 0), 20, 88)
     s.omen = null
     s.lastAffair = id
     if (!(s.truths ||= {})[id]) s.truths[id] = drawTruth(s, id)
     if (typeof meetStory === 'function' && s.truths[id]) meetStory(truthMark(id, s.truths[id]))
-    s.affair = { id, from: weekNo(s), last: weekNo(s), heat, peak: heat, step: 0, told, ...(shape ? { shape } : {}) }
+    s.affair = { id, from: weekNo(s), last: weekNo(s), heat, first: heat, peak: heat, step: 0, told, ...(shape ? { shape } : {}), ...(omen?.heard ? { clues: [omen.heard], heard: true } : {}), ...(omen?.seen ? { sign: omen.seen } : {}) }
     // 터진 날의 충격. 앞으로 매주 밀 방향으로 한 걸음 먼저 간다. 무엇을 골랐든 없던 일이 되지는 않는다.
     const blow = Object.entries(affairs[id].push || {})
       .map(([key, n]) => [key, Math.round((n * heat) / 100 / 4)])
@@ -738,7 +743,7 @@ function affairChoice(s, e, r, title, say) {
     const how = e.id === def.good ? 'good' : e.id === def.away ? 'moved' : 'bad'
     closeAffair(s, how)
     hushQueue(s, e.id)
-    return { name: def.name, was: Math.round(a.heat), now: how === 'bad' ? Math.round(a.heat) : 0, over: how }
+    return { name: def.name, was: Math.round(a.heat), now: how === 'bad' ? Math.round(a.heat) : 0, over: how, end: Math.round(a.heat), first: Math.round(a.first ?? a.peak), peak: Math.round(a.peak) }
   }
   if (!r.heat) return null
   const was = Math.round(a.heat)
@@ -755,10 +760,32 @@ function affairClue(s, clue) {
   s.affair.clues.push(text)
   const known = !s.affair.known && s.affair.clues.length > 1
   if (known) s.affair.known = true
-  return { text, known }
+  return { text, known, n: Math.min(2, s.affair.clues.length) }
+}
+// 이 집에서 이 보기를 고르면 새로 알게 되는 것이 있나. p 는 속사정에 맞춰 읽은 보기(pickNow)다.
+const cluesUs = (s, e, p) => {
+  const text = p.clue && (typeof p.clue === 'object' ? p.clue[truthOf(s, affairIdOf(e.id))] : p.clue)
+  return !!text && !(s.affair?.clues || []).includes(tell(s, text))
 }
 // 알아보는 보기가 둘은 있어야 속사정을 짐작할 수 있다.
-const affairDigs = (id) => [affairs[id].open, ...(affairs[id].beats || []).map((b) => b.id)].reduce((n, x) => n + (storyOf(x)?.pick || []).some((p) => p.clue), 0) > 1
+const digsIn = (p) => !!p.clue || Object.values(p.by || {}).some((r) => r.clue)
+const affairDigs = (id) => [affairs[id].open, ...(affairs[id].beats || []).map((b) => b.id)].reduce((n, x) => n + (storyOf(x)?.pick || []).some(digsIn), 0) > 1
+// 학교, 병원, 상담 전화처럼 도와주는 곳에 알리는 보기(이야기: [보기 자리]). 이런 일은 찍게 하지 않는다.
+const safePicks = {
+  'a-left-out': [0, 1], 'a-left-wait': [0], 'a-left-teacher': [0], 'w-left-party': [0], 'w-left-again': [0],
+  'w-accused-room': [1], 'w-sick': [1], 'w-skip-wee': [2], 'w-skip-couple': [2], 'w-debt-pay': [1],
+  'w-bet-list': [1], 'w-bet-police': [2], 'w-bet-mom': [2], 'w-boss-bruise': [1], 'w-scam-rest': [1], 'w-voice-mate': [1],
+}
+// 큰일의 이야기에서 고르기 전에 보여 줄 것: 까닭을 몇 가지나 알았나(have, 둘이면 다 안다), 전에 본 것 한 줄(seen).
+// 이 일이 커질지 잦아들지는 까닭을 알아야 보인다. 정답이 적힌 보기를 누르기만 하면 넘어가는 일이 되면 안 된다.
+function affairDig(s, e) {
+  const id = affairIdOf(e.id),
+    open = !s.affair && affairs[id]?.open === e.id,
+    a = open ? { clues: s.omen?.id === id && s.omen.heard ? [s.omen.heard] : [], heard: true, sign: s.omen?.id === id ? s.omen.seen : '' } : s.affair
+  if (!id || !a || (!open && a.id !== id) || !e.pick.some((p) => p.heat || Object.values(p.by || {}).some((r) => r.heat))) return null
+  const clues = a.clues || []
+  return { have: Math.min(2, clues.length), known: !!a.known, seen: clues.at(-1) || a.sign || '', from: clues.length ? (a.heard && clues.length < 2 ? 'ask' : 'clue') : 'sign' }
+}
 // 흐르는 화면과 가족 판에 붙는 이름표
 const heatWords = { hot: '지금이 제일 힘들어요', mid: '아직 안 끝났어요', ease: '조금씩 잦아들어요' }
 function affairNote(s, flowing = false) {
@@ -781,7 +808,7 @@ function affairNote(s, flowing = false) {
     clues: s.affair.clues || [],
     known: !!s.affair.known,
     // 속사정이 여럿인 일. 알아볼 것이 남아 있다.
-    deep: Object.keys(e.truths || {}).length > 1 && affairDigs(s.affair.id),
+    deep: affairDigs(s.affair.id),
   }
 }
 function affairSays(s, who) {
@@ -1046,14 +1073,19 @@ function signLine(s) {
   if (!rows || awayNow(s)) return null
   const now = weekNo(s)
   if (now - (o.line ?? -9) < 2) return null
+  // 계절 끝에 이어질 장면으로 벌써 본 줄은 다시 안 나온다.
+  const shown = typeof tease === 'undefined' ? [] : tease.used(s, o.id)
   const [best] = rows
     .map((r, i) => ({ r, i, at: roll(s, 'sign/' + o.id + i, 0) }))
-    .filter(({ r, i }) => !o.used.includes(i) && (!r.if || r.if(s)) && !(on(s, 'separate') && /\{(짝|다른부모)\}|셋이|세 식구/.test(r.t)))
+    .filter(({ r, i }) => !o.used.includes(i) && !shown.includes(i) && (!r.if || r.if(s)) && !(on(s, 'separate') && /\{(짝|다른부모)\}|셋이|세 식구/.test(r.t)))
     .sort((a, b) => !!b.r.first - !!a.r.first || a.at - b.at)
   if (!best) return null
   o.used.push(best.i)
   o.line = now
-  return sceneLine(s, 'sign', best.r, { sign: true })
+  const line = sceneLine(s, 'sign', best.r, { sign: true })
+  // 일이 터진 날 고르는 화면에 도로 떠오른다.
+  o.seen = line.text
+  return line
 }
 function affairLine(s) {
   const e = affairOf(s),
@@ -1142,5 +1174,5 @@ function weighStory(e, by = 1) {
     if (r.heat) r.heat = Math.round(r.heat * weightOf.heat)
   }
   // 속사정에 따라 갈리는 결과(by)도 바깥에 적힌 결과와 똑같이 키운다.
-  for (const p of e.pick || []) for (const r of [p, ...Object.values(p.by || {})]) (weigh(r), weigh(r.risk))
+  for (const p of e.pick || []) for (const r of [p, p.miss, ...Object.values(p.by || {})]) if (r) (weigh(r), weigh(r.risk))
 }

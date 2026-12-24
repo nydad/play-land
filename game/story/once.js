@@ -356,7 +356,7 @@ const onceWith = (s, key) => (key ? { once: { ...s.once, [key]: s.turn }, season
 const onceCost = (c) => (c?.price || 0) + (c?.monthly || 0) * 3
 // 카드 글에 요일이 적힌 저녁(days)은 그 요일로 옮긴다. ‘토요일마다’라는 일이 화요일에 놓이면 안 된다.
 function onceBoard(s, c) {
-  const week = arrangeWeek(cheaper(s, c.board ? c.board(s) : planBoard(s, c.base).filter((k) => k !== 'rest')))
+  const week = arrangeWeek(vows.board(s, cheaper(s, c.board ? c.board(s) : planBoard(s, c.base).filter((k) => k !== 'rest'))))
   for (const [day, key] of Object.entries(c.days || {})) {
     const at = week[day] === key ? +day : week.findIndex((k, d) => k === key && c.days[d] !== k)
     if (at >= 0) [week[day], week[at]] = [week[at], week[day]]

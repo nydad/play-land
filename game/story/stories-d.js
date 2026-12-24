@@ -2209,7 +2209,7 @@ const storiesD = (() => {
       from: '고2-3',
       to: '고3-4',
       odds: 0.6,
-      if: together,
+      if: (s) => together(s) && hearts.is(s, 'gloves'),
       topic: '사랑',
       place: 'living',
       tag: '드라마 보는 밤',
@@ -2609,7 +2609,7 @@ const storiesD = (() => {
       months: [4, 5, 6, 7, 8, 9, 10, 11],
       odds: 0.5,
       // 우리 집에서 저녁을 먹고 간 첫사랑을 모르는 애처럼 볼 수는 없다
-      if: (s) => s.seen['f-dinnerguest'] == null,
+      if: (s) => s.seen['f-dinnerguest'] == null && hearts.is(s, 'gloves'),
       topic: '사랑',
       place: 'carsNight',
       tag: '비 오는 학교 앞',

@@ -176,11 +176,12 @@ const {
     'partner',
     'teacherMe',
     'grandmaMe',
+    'grandpaMe',
     'crush',
   ])
   function slim(r) {
-    const { turn, title, body, place, said, who, face } = photoRecord(r)
-    return { turn, title, body, place, who, face, ...(said && withChild.has(who) ? { said } : {}) }
+    const { turn, title, body, place, said, who, face, shot } = photoRecord(r)
+    return { turn, title, body, place, who, face, ...(shot && { shot }), ...(said && withChild.has(who) ? { said } : {}) }
   }
 
   // 그 계절에만 있던 카드를 그냥 보낸 일. 한 줄은 카드를 만든 once.js 에 적혀 있다.
@@ -339,6 +340,7 @@ const {
     family: ['me', 'partner', 'child'],
     me: ['child', 'me'],
     grandmaMe: ['me', 'grandma'],
+    grandpaMe: ['me', 'grandpa'],
     teacherMe: ['me', 'teacher'],
   }
   for (const who of 'friend crush rival mate partner grandma grandpa tutor teacher guard'.split(' '))
@@ -348,6 +350,8 @@ const {
   // z 는 그 사진이 찍힌 집. 앨범에서 다른 집을 펼칠 때만 준다. 아이 방 그림이 딸과 아들이 다르다.
   // 저절로 고른 사진에는 누가 있었는지가 빠져 있어서, 앨범에서 같은 날을 찾아 채운다.
   function picture(r, z = s) {
+    // 내가 찍은 사진은 그때 찍힌 그대로 다시 그린다(snaps.js).
+    if (r.shot && z && typeof snapDay !== 'undefined') return snapDay.picture(r, z)
     if (r.place == null) return '<span class="photo blank"></span>'
     if (!r.who) {
       const day = z?.album?.find((v) => v.turn === r.turn && v.title === r.title)
@@ -432,6 +436,8 @@ const {
   // 고른 뒤 창을 닫았다가 다시 열어도 같은 자리에서 이어지도록 item 에 결과를 남긴다.
   function photoView(item = {}) {
     const grade = year(s)
+    // 중학교 졸업식에는 직접 찍은 사진이 냉장고로 간다. 안 찍겠다고 한 집만 아래에서 고른다.
+    if (typeof snapDay !== 'undefined' && !item.watched && !item.result && (item.shot || playDays.gradOn(s))) return snapDay.grad(item)
     if (!item.result && s.keepsakes.some((r) => r.grade === grade)) return done()
     if (item.result) {
       const { kept, moved, wished } = item.result

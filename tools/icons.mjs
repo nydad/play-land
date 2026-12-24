@@ -3,17 +3,23 @@
 //     icon-48.png, icon-192.png, icon-512.png  모서리를 둥글린 판. 48 은 브라우저 탭에 쓴다
 //     maskable-192.png, maskable-512.png    안드로이드가 제 모양으로 오려 쓰는 판. 볼 것은 가운데 80% 안에 둔다
 //     apple-touch-icon.png                  아이폰용 180. 모서리는 아이폰이 둥글린다
+//   --app 을 주면 스토어에 올릴 앱의 아이콘으로 엄마와 아빠를 그린 full.png, mask.png 만 만든다(app_icons.mjs 가 부른다)
+//   store/art/icon-front.webp(엄마, 아빠, 학사모)가 있으면 그것을 쓰고, 안드로이드가 따로 움직이는 두 겹 front.png(사람과 표지판), sky.png(바탕)도 만든다
 //   --look 파일 을 주면 60px 로 줄인 모습까지 나란히 찍어 준다
-import { mkdirSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { launch, serve } from '../tests/browser.mjs'
-import { root } from '../build/web.mjs'
+import { home, root } from '../build/web.mjs'
 
 const args = process.argv.slice(2),
   at = args.indexOf('--look'),
   look = at >= 0 ? resolve(args.splice(at, 2)[1]) : '',
+  // 아이 얼굴만 있는 그림은 스토어가 어린이용 앱으로 볼 수 있다.
+  forApp = args.includes('--app') && !!args.splice(args.indexOf('--app'), 1),
   out = args[0] ? resolve(args[0]) : join(root, 'icons')
-const list = [
+const drawn = join(home, 'store/art/icon-front.webp'),
+  front = forApp && existsSync(drawn) ? 'data:image/webp;base64,' + readFileSync(drawn).toString('base64') : ''
+const list = forApp ? [['full.png', 512, 'full'], ['mask.png', 512, 'mask'], ...(front ? [['front.png', 512, 'front'], ['sky.png', 512, 'sky']] : [])] : [
   ['icon-512.png', 512, 'round'],
   ['icon-192.png', 192, 'round'],
   ['icon-48.png', 48, 'round'],
@@ -22,13 +28,21 @@ const list = [
   ['apple-touch-icon.png', 180, 'full'],
 ]
 // 페이지 안에서 돈다. 512 로 한 번 그리고 줄인다. 도트 하나는 4px 이다.
-async function draw([list, look]) {
+async function draw([list, look, forApp, front]) {
   const S = 512,
     D = 4,
     make = (w, h = w) => Object.assign(document.createElement('canvas'), { width: w, height: h })
   const kids = new Image()
   kids.src = 'assets/kids.webp'
   await kids.decode()
+  const family = new Image()
+  family.src = 'assets/family.webp'
+  await family.decode()
+  const people = new Image()
+  if (front) {
+    people.src = front
+    await people.decode()
+  }
   await document.fonts.load('700 12px Gal', '1회차')
   // 도트 판. 매끈하게 그린 모양을 칸으로 바꾼다.
   const dots = (g, w, h, color, path) => {
@@ -103,6 +117,27 @@ async function draw([list, look]) {
     g.imageSmoothingQuality = 'high'
     g.drawImage(c, x, y, c.width * scale, c.height * scale)
   }
+  // 마주 보는 엄마와 아빠. 어깨 아래로는 옷 색을 판 밖까지 채운다.
+  function parents(g, k, z) {
+    const w = family.naturalWidth / 4,
+      h = family.naturalHeight / 2
+    g.imageSmoothingEnabled = true
+    g.imageSmoothingQuality = 'high'
+    for (const [cell, x, y, size, flip] of [[2, 206, -6, 0.98, true], [0, -122, 10, 1, false]]) {
+      const c = make(w - 8, h - 8),
+        p = c.getContext('2d')
+      if (flip) {
+        p.translate(c.width, 0)
+        p.scale(-1, 1)
+      }
+      p.drawImage(family, cell * w + 4, 4, w - 8, h - 8, 0, 0, c.width, c.height)
+      const low = c.height - 24,
+        [left, top, wide] = [z + x * k, z + y * k, c.width * size * k]
+      g.drawImage(c, 0, 0, c.width, low, left, top, wide, low * size * k)
+      g.fillStyle = flip ? '#507876' : '#a0574b'
+      g.fillRect(flip ? S / 2 : 0, top + low * size * k, S / 2, S)
+    }
+  }
   function cap() {
     const c = make(84, 60),
       g = c.getContext('2d'),
@@ -162,9 +197,10 @@ async function draw([list, look]) {
   function face(kind) {
     const c = make(S),
       g = c.getContext('2d')
-    sky(g)
+    if (kind !== 'front') sky(g)
+    if (kind === 'sky') return c
     // 오려 쓰는 판은 가운데로 모은다.
-    const k = kind === 'mask' ? 0.8 : 1,
+    const k = { mask: 0.8, front: 0.548 }[kind] || 1,
       z = (S * (1 - k)) / 2,
       scale = 1.3 * k,
       put = (part, x, y, dot) => {
@@ -172,9 +208,21 @@ async function draw([list, look]) {
         g.drawImage(part, Math.round(z + x * k), Math.round(z + y * k), part.width * dot * k, part.height * dot * k)
       }
     // 어깨 아래는 판 밖으로 나가야 떠 있는 것처럼 보이지 않는다.
-    kid(g, scale, z - 36 * k, z + 34 * k)
-    put(cap(), 100, -12, 3.4)
-    put(sign(), 90, 402, 3.6)
+    if (front) {
+      // 두 얼굴과 학사모가 든 지름 620 동그라미를 판의 85%로 맞춘다. 따로 움직이는 겹은 판이 108dp 라 그대로 채운다.
+      const size = kind === 'front' ? S : 719
+      g.imageSmoothingQuality = 'high'
+      g.drawImage(people, (S - size) / 2, (S - size) / 2, size, size)
+    } else if (forApp) {
+      parents(g, k, z)
+      kid(g, 0.72 * k, z + 104 * k, z + 152 * k)
+      put(cap(), 178, 120, 1.9)
+    }
+    else {
+      kid(g, scale, z - 36 * k, z + 34 * k)
+      put(cap(), 100, -12, 3.4)
+    }
+    put(sign(), 90, forApp ? 384 : 402, 3.6)
     if (kind !== 'round') return c
     const o = make(S),
       p = o.getContext('2d')
@@ -249,7 +297,7 @@ try {
   // 게임은 띄우지 않고 글꼴과 그림만 쓴다.
   await page.route('**/*.js', (r) => r.fulfill({ contentType: 'text/javascript', body: '' }))
   await page.goto(server.url)
-  const { files, sheet } = await page.evaluate(draw, [list, !!look])
+  const { files, sheet } = await page.evaluate(draw, [list, !!look, forApp, front])
   mkdirSync(out, { recursive: true })
   for (const [name, data] of files) {
     writeFileSync(join(out, name), Buffer.from(data, 'base64'))

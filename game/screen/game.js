@@ -16,7 +16,9 @@ let s = null,
   barSize = 0
 // 저장 공간이 잠겨도 창을 열어 둔 동안은 이어서 할 수 있다.
 const volatileCopies = new Map(),
-  blockedNote = '이 브라우저는 저장을 막고 있어요. 창을 닫으면 진행한 내용이 사라질 수 있어요.'
+  blockedNote = nativeApp.on
+    ? '휴대폰에 저장할 자리가 모자라요. 앱을 끄면 지금까지 한 것이 사라질 수 있어요.'
+    : '이 브라우저는 저장을 막고 있어요. 창을 닫으면 진행한 내용이 사라질 수 있어요.'
 function read(k, def = null) {
   if (volatileCopies.has(k)) return structuredClone(volatileCopies.get(k))
   try {
@@ -50,6 +52,7 @@ function save() {
   s.round ||= roundOf(s)
   put(slot, s)
   keepsafe.saved(s)
+  if (typeof shop !== 'undefined') shop.tick(s)
 }
 function giveUp() {
   if (leaving) return
@@ -91,7 +94,7 @@ function resetView(type = 'game', top = true) {
   if ($('pop').open) $('pop').close()
   $('paper').className = ''
   $('book').dataset.view = type
-  $('book').classList.remove('fl-all', 'thin', 'ad-one', 'fin-one', 'fin-later', ...trims)
+  $('book').classList.remove('fl-all', 'thin', 'ad-one', 'fin-one', 'fin-later', 'fin-text', 'fin-short', 'dare', ...trims)
   // 한 장씩 넘기는 화면(admissions.js 의 arrange)이 붙인 이름표와 ‘다시 보기’ 단추를 뗀다. 남아 있으면 그 화면의 작은 그림이 다음 화면에도 그대로 간다.
   for (const n of [$('caption'), $('under'), $('left').querySelector('.frame')]) n?.classList.remove('ad-off', 'ad-only')
   document.querySelector('.frame .ad-back')?.remove()
@@ -115,13 +118,36 @@ function resetView(type = 'game', top = true) {
 function write(html) {
   $('paper').innerHTML = html
 }
+// ‘글자 크게’. 휴대폰에서는 화면 폭을 조금 좁게 알려서 글자와 단추가 함께 커지게 한다. 줄 바꿈과 그림 높이가 모두 그 폭으로 다시 재어진다.
+const bigKey = 'kipsi-big',
+  bigText = () => read(bigKey) === true,
+  textName = () => (bigText() ? '글자 크게' : '글자 보통'),
+  screenTag = document.querySelector('meta[name="viewport"]'),
+  plainScreen = screenTag?.content
+function fitText() {
+  if (!screenTag) return
+  const lying = matchMedia('(orientation: landscape)').matches,
+    real = lying ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height),
+    width = Math.max(326, Math.round(real / 1.15)),
+    want = bigText() && real <= 500 ? `width=${width},initial-scale=${(real / width).toFixed(3)},viewport-fit=cover` : plainScreen
+  if (screenTag.content !== want) screenTag.content = want
+}
+function textToggle() {
+  put(bigKey, !bigText())
+  fitText()
+  fitZoom()
+  fitStage()
+  for (const n of document.querySelectorAll('.big-text')) n.textContent = textName()
+}
+const textButton = () => btn(textName(), textToggle, 'big-text', false, '누를 때마다 보통과 크게로 바뀌어요')
 // 큰 모니터에서는 글자와 그림을 같은 비율로 키워 화면을 채운다. 칸 그림이 뭉개지지 않게 1/8씩만 키운다.
 let zoom = 1
 function fitZoom() {
   const root = document.documentElement,
     by = Math.floor(Math.min(innerWidth / 1280, innerHeight / 780) * 8) / 8
-  zoom = innerWidth > 810 ? Math.max(1, Math.min(1.5, by)) : 1
+  zoom = innerWidth > 810 ? Math.max(1, Math.min(1.5, by)) + (bigText() ? 0.125 : 0) : 1
   root.style.setProperty('--zoom', zoom)
+  root.classList.toggle('big-pc', innerWidth > 810 && bigText())
   root.classList.toggle('low', innerWidth >= 1100 && innerHeight / zoom <= 900)
 }
 // 휴대폰에서 자리가 모자랄 때 하나씩 접는 차례: 가족 줄, 글 사이, 그림. 그래도 모자라면 이미 읽은 글을 밀어 보는 칸으로 만든다.
@@ -199,8 +225,8 @@ function fitStage() {
     const box = $('under').querySelector('.fl-result'),
       rows = [...(box?.querySelectorAll('.fl-gauges > li:not(.fl-gnote)') || [])],
       note = box?.querySelector('.fl-gnote'),
-      last = rows.length > 2 && rows.at(-1),
-      out = (note && note.dataset.lv !== 'bad' && note) || last || note || box?.querySelector('.fl-gauges ~ .chipRow')
+      last = rows.length > (box?.querySelector('.fl-pips') ? 1 : 2) && rows.at(-1),
+      out = box?.querySelector('.fl-cause') || (note && note.dataset.lv !== 'bad' && note) || last || note || box?.querySelector('.fl-gauges ~ .chipRow')
     if (out) {
       if (out === last && last.nextElementSibling) last.nextElementSibling.remove()
       out.remove()
@@ -387,9 +413,7 @@ function navBar() {
   // 진행 중에는 저장이 막혔을 때만 아래 줄을 쓴다. 하는 법은 수첩에도 있다.
   $('foot').innerHTML = problem
     ? '<span>' + problem + '</span>' + btn('하는 법', help)
-    : view === 'start'
-      ? '<span>PLAY LAND</span>'
-      : ''
+    : ''
 }
 // 글 넘기기와 맡기기는 이 기기에서 하는 모든 판에 함께 쓰인다. 저장 이름은 flow.js 와 같다.
 function setPace(n) {
@@ -448,16 +472,24 @@ function menuView(at) {
     () => autoSheet(),
     'mn-switch' + (autoOn() ? ' on' : ''),
   )
+  const buzz =
+    typeof thump === 'function' && thump.able()
+      ? btn(
+          '<span><b>떨림</b><small>크게 달라진 순간에 휴대폰이 짧게 울려요.</small></span><i aria-hidden="true"></i>',
+          () => {
+            thump.set(!thump.on())
+            menuView('.mn-thump')
+          },
+          'mn-switch mn-thump' + (thump.on() ? ' on' : ''),
+        ).replace('>', ` role="switch" aria-checked="${thump.on()}">`)
+      : ''
   modal(
     '메뉴',
     `<div class="mn"><p id="mn-pace">글 넘기기</p><div class="mn-pace" role="radiogroup" aria-labelledby="mn-pace">${speeds.join(
       '',
     )}</div><p class="mn-tip">${
       now ? '이 빠르기로 저절로 넘어가요.' : '다 읽고 글이나 그림을 누르면 다음으로 넘어가요.'
-    }${now && !autoOn() ? ' 고른 뒤의 결과는 ‘확인’을 눌러야 넘어가요.' : ''}</p>${hand}${self}<div class="mn-go">${handset() ? btn(soundName(), soundToggle, 'mn-sound', false, '누를 때마다 켬, 작게, 끔으로 바뀌어요') : ''}${btn('하는 법', help)}${btn('저장해 두기', () => bookmarks())}${btn('저장 꺼내기', () => keepsafe.sheet())}${btn(
-      '첫 화면으로',
-      goHome,
-    )}</div><p class="small">${problem ? '이 브라우저는 저장을 막고 있어요. 창을 닫기 전에 ‘저장 꺼내기’를 눌러 꺼내 두세요.' : '지금까지 한 것은 저절로 저장돼요. 첫 화면에서 ‘이어하기’를 누르면 여기로 돌아와요.'}${
+    }${now && !autoOn() ? ' 고른 뒤의 결과는 ‘확인’을 눌러야 넘어가요.' : ''}</p>${hand}${self}${buzz}<div class="mn-go">${btn('저장해 두기', () => bookmarks())}${btn('하는 법', help)}${btn('첫 화면으로', goHome)}${handset() ? btn(soundName(), soundToggle, 'mn-sound', false, '누를 때마다 켬, 작게, 끔으로 바뀌어요') : ''}${textButton()}${btn('저장 꺼내기', () => keepsafe.sheet())}${buzzbox.door()}${typeof shop === 'undefined' ? '' : shop.button()}</div><p class="small">${problem ? `${nativeApp.on ? '휴대폰에 저장할 자리가 모자라요. 앱을 끄기' : '이 브라우저는 저장을 막고 있어요. 창을 닫기'} 전에 ‘저장 꺼내기’를 눌러 꺼내 두세요.` : '지금까지 한 것은 저절로 저장돼요. 첫 화면에서 ‘이어하기’를 누르면 여기로 돌아와요.'}${
       gameVersion ? ' 지금 하는 게임은 ' + gameVersion + ' 버전이에요.' : ''
     }</p></div>`,
   )
@@ -485,7 +517,7 @@ function show(scene, who, line, extra = '', opts = {}) {
 // 시험이나 원서 화면에는 가족 판이 없다. 자리가 넉넉하면 그림 아래에 세 식구의 형편을 한 줄로 보여 준다.
 const roomy = matchMedia('(min-width: 1100px) and (min-height: 740px)')
 const homeLine = () =>
-  s && !s.end && view === 'game' && roomy.matches && typeof familyStrip === 'function' ? familyStrip(s) : ''
+  s && !s.end && view === 'game' && roomy.matches && !(bigText() && innerWidth < 1400) && typeof familyStrip === 'function' ? familyStrip(s) : ''
 // 지금 일을 마치고 다음으로. front 를 주면 그 일이 바로 이어진다.
 function done(front) {
   s.queue.shift()
@@ -522,6 +554,10 @@ const viewTable = () => ({
   grad: gradView,
   uniform: uniformView,
   yearend: yearEndView,
+  asks: typeof yearTurn !== 'undefined' ? yearTurn.asks : undefined,
+  gift: typeof giftDay !== 'undefined' ? giftDay : undefined,
+  camp: typeof packPlay !== 'undefined' ? packPlay.camp : undefined,
+  yut: typeof packPlay !== 'undefined' ? packPlay.yut : undefined,
   move: () => {
     s.queue.shift()
     moveView()
@@ -561,11 +597,14 @@ function render() {
   if (s.unread) return tellResult(s.unread)
   // 결말 앞에서 대학 통장을 정리하고 첫 등록금을 낸다.
   if (s.end) return fundWaits(s) ? fundView() : endingView()
+  if (typeof shop !== 'undefined' && shop.gate(s)) return
   renewDays(s)
+  if (typeof vowCard !== 'undefined' && vowCard.gate(s)) return
   const item = current(s)
   // 저절로 지나갈 작은 일은 어느 길로 왔든 흐르는 화면으로 간다. 내가 보겠다고 한 일만 바로 연다.
   // 덜 읽은 줄이 남아 있으면 그 줄부터 읽고 나서 다음 일을 만난다.
-  if (!item || s.unsaid || passNow(item)) return flowView()
+  // 깨진 다짐은 그 자리에서 알려 준다.
+  if (!item || s.unsaid || passNow(item) || s.papers?.some((p) => p.kind === 'vow')) return flowView()
   const open = viewTable()[item.kind]
   if (!open) {
     // 모르는 일이 남아 있어도 게임이 멈추지는 않게 한다.
@@ -716,9 +755,11 @@ try {
     if (wide !== innerWidth > 810 && $('under').querySelector('.fl-read')) setStep(null)
     if (s && wide !== innerWidth > 810) navBar()
     wide = innerWidth > 810
+    fitText()
     fitZoom()
     fitStage()
   })
+  fitText()
   fitZoom()
 }
 // 아이폰은 손을 대는 것을 듣는 데가 있어야 :active 를 켠다. 없으면 단추를 눌러도 눌린 티가 안 난다.

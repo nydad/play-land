@@ -95,7 +95,7 @@
   }
 }
 
-/* 전날 밤: 방 안의 시계와 시험 범위 종이 */
+/* 전날 밤: 방 안의 시계 */
 .ed-night {
   position: absolute;
   inset: 0;
@@ -104,9 +104,6 @@
 }
 .ed-night.sleep {
   background: #14122bd9;
-}
-.ed-night.fruit {
-  background: #14122b66;
 }
 .ed-clock {
   position: absolute;
@@ -164,109 +161,217 @@
     transform: rotate(360deg);
   }
 }
-.ed-night:is(.study, .sleep, .fruit) .m {
+.ed-night:is(.study, .sleep) .m {
   transform: rotate(426deg);
   transition: transform 1s cubic-bezier(0.5, 0, 0.3, 1);
 }
-.ed-night:is(.study, .sleep, .fruit) .h {
+.ed-night:is(.study, .sleep) .h {
   transform: rotate(365deg);
   transition: transform 1s cubic-bezier(0.5, 0, 0.3, 1);
-}
-.ed-range {
-  width: 100%;
-  margin: 10px 0 1px;
-  border-collapse: collapse;
-  table-layout: fixed;
-  color: var(--ink);
-  background: #fffaf0;
-  box-shadow: 0 3px 0 #1d1932;
-  font-family: Gal, monospace;
-  text-align: center;
-  transform: rotate(-0.4deg);
-}
-.ed-range caption {
-  padding: 5px 10px 4px;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.4;
-  text-align: left;
-  color: #fff6df;
-  background: #765443;
-}
-.ed-range caption span {
-  float: right;
-  font-weight: 400;
-  font-size: 12px;
-}
-.ed-range :is(th, td) {
-  text-align: center;
-}
-.ed-range th {
-  padding: 5px 2px 3px;
-  font-size: 14px;
-  line-height: 1.3;
-  background: var(--cream2);
-}
-.ed-range td {
-  position: relative;
-  padding: 5px 2px 6px;
-  line-height: 1.35;
-}
-.ed-range :is(th, td) + :is(th, td) {
-  border-left: 1px dashed var(--line);
-}
-#caption .ed-range small {
-  display: block;
-  font-size: 12px;
-  font-weight: 400;
-  color: #67566b;
-}
-.ed-range td b {
-  font-size: 15px;
-  white-space: nowrap;
-}
-.ed-range td b span {
-  font-size: 18px;
-}
-.ed-range em {
-  position: relative;
-  display: inline-block;
-  padding: 0 6px;
-  font-size: 13px;
-  font-style: normal;
-  font-weight: 700;
-  color: #a02c25;
-  white-space: nowrap;
-}
-/* 빨간 색연필로 친 동그라미 */
-.ed-range em svg {
-  position: absolute;
-  left: -4px;
-  top: -4px;
-  width: calc(100% + 8px);
-  height: calc(100% + 8px);
-  overflow: visible;
-}
-.ed-range em path {
-  fill: none;
-  stroke: #c0473a;
-  stroke-width: 2.4;
-  vector-effect: non-scaling-stroke;
-  stroke-linecap: round;
-  stroke-dasharray: 1;
-  animation: ed-draw 0.7s 0.8s ease-out both;
 }
 @keyframes ed-draw {
   from {
     stroke-dashoffset: 1;
   }
 }
-.ed-range td.more b {
-  color: #195c57;
+
+/* 과목 다섯이 그대로 단추다 */
+.ed-eve {
+  display: grid;
+  gap: 8px;
+}
+#under .ed-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 10px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #cfc4e2;
+}
+#under .ed-rule b {
+  font-size: 15px;
+  color: #ffda8d;
+}
+.ed-subs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 7px;
+}
+#under .ed-pick.ed-one.ed-one {
+  display: grid;
+  grid-template: auto auto auto auto / minmax(0, 1fr);
+  justify-items: center;
+  align-content: space-between;
+  gap: 3px;
+  min-height: 118px;
+  padding: 8px 3px 9px;
+  font-family: Gal, monospace;
+  text-align: center;
+}
+#under .ed-one b {
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.2;
+}
+.ed-one strong {
+  display: flex;
+  align-items: baseline;
+  font-size: 27px;
+  line-height: 1;
+  color: #a02c25;
+}
+.ed-one strong i {
+  font-size: 12px;
+  font-style: normal;
+  color: #67566b;
+}
+.ed-one em {
+  position: relative;
+  padding: 1px 4px;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.3;
+  word-break: keep-all;
+  color: #67566b;
+}
+.ed-one em.near {
+  color: #145a50;
+  background: #cfe9d4;
+  border-radius: 3px;
+}
+.ed-one u {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 7px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-decoration: none;
+  color: #fff6df;
+  background: #53446d;
+  border-radius: 9px;
+}
+.ed-one u.strong {
+  background: #1d6b61;
+}
+.ed-one.more strong {
+  color: #145a50;
   animation: ed-hop 0.5s both;
 }
-.ed-range td.more b:after {
-  content: ' ▲';
+/* 약속한 과목에는 냉장고 자석이 붙어 있고 점수에 동그라미가 쳐져 있다 */
+.ed-magnet {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  width: 13px;
+  height: 13px;
+  background: radial-gradient(circle at 35% 30%, #ffb9a8 0 2px, #c0473a 3px);
+  border-radius: 50%;
+  box-shadow: 0 2px 0 #7c2b23;
+}
+.ed-one em svg {
+  position: absolute;
+  inset: -3px -2px;
+  width: calc(100% + 4px);
+  height: calc(100% + 6px);
+  overflow: visible;
+}
+.ed-one em path {
+  fill: none;
+  stroke: #c0473a;
+  stroke-width: 2.2;
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+}
+#under .ed-cost {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 9px;
+  margin: 0;
+  font-size: 13px;
+  color: #cfc4e2;
+}
+#under .ed-pick.ed-bed.ed-bed {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 13px;
+  padding: 7px 12px 9px;
+  text-align: left;
+}
+#under .ed-bed .ed-say {
+  display: grid;
+  gap: 3px;
+  justify-items: start;
+}
+.ed-bed .ed-art {
+  width: 48px;
+  height: 40px;
+}
+.ed-bed .ed-say .chipRow {
+  justify-content: flex-start;
+}
+/* 무엇을 골랐든 책상에는 사과 한 접시가 있다 */
+.ed-apple {
+  position: absolute;
+  right: 5%;
+  bottom: 7%;
+}
+.ed-apple .ed-art {
+  width: 84px;
+  height: 70px;
+  filter: drop-shadow(0 3px 0 #1b182f99);
+}
+/* 점수에 따라 갈리는 값 */
+.ed-ifs {
+  display: grid;
+  gap: 1px;
+  justify-items: center;
+}
+#under .ed-ifs small {
+  line-height: 1.45;
+  word-break: keep-all;
+}
+#under .ed-ifs i {
+  margin-right: 3px;
+  font-style: normal;
+  color: #8a4a2e;
+}
+#under .ed-ifs .odds {
+  font-weight: 700;
+  color: #145a50;
+}
+.ed-after {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 7px;
+}
+#under .ed-small {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 6px;
+  min-height: 44px;
+  padding: 5px 8px 7px;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.ed-after .fl-next {
+  grid-column: 1 / -1;
+}
+.ed-grade {
+  font-style: normal;
+  color: #67566b;
+}
+.ed-table.all .ed-grade,
+.ed-paper.now:not(.stop) .ed-grade {
+  display: none;
 }
 
 /* 점수 나온 날: 식탁에 엎어 둔 시험지 다섯 장 */
@@ -410,8 +515,7 @@
   font-weight: 700;
   white-space: nowrap;
 }
-.ed-front .up,
-.ed-range .up {
+.ed-front .up{
   color: #145a50;
 }
 .ed-front .down {
@@ -609,15 +713,6 @@
   .ed-table:not(.all) .ed-papers {
     grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.4fr);
   }
-  .ed-eve {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
-    gap: 16px;
-    align-items: center;
-  }
-  .ed-eve .ed-range {
-    margin: 1px 0;
-  }
   /* 노트북처럼 낮은 화면에서는 물건 옆에 말을 놓는다 */
   .low #under .ed-pick {
     display: grid;
@@ -697,38 +792,8 @@
   .ed-table.all {
     height: 84px;
   }
-  .ed-range {
-    margin-top: 7px;
-  }
-  .ed-range td b {
-    font-size: 13px;
-  }
-  .ed-range td b span {
-    font-size: 17px;
-  }
 }
 /* 태블릿이나 옆으로 돌린 휴대폰처럼 좁은 두 칸에서는 다섯 과목의 점수가 서로 겹친다. 표를 넓히고 글자를 줄인다. */
-@media (min-width: 811px) and (max-width: 1099px) {
-  .ed-eve {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-    gap: 12px;
-  }
-  #caption .ed-range small {
-    font-size: 11px;
-  }
-  .ed-range td b {
-    font-size: 11.5px;
-    letter-spacing: -0.03em;
-  }
-  .ed-range td b span {
-    font-size: 17px;
-  }
-  .ed-range em {
-    padding: 0 2px;
-    font-size: 11.5px;
-    letter-spacing: -0.03em;
-  }
-}
 /* 뒤집는 동안에는 화면 아래가 빈다. 네 장은 위에, 맨 나중에 볼 한 장은 아래 한가운데에 크게 놓는다 */
 @media (max-width: 810px) and (min-height: 721px) {
   .ed-table:not(.all) {
@@ -754,19 +819,12 @@
 }
 /* 작은 휴대폰: 보기 셋이 한 화면에 들어오게 제목 줄과 단원 줄을 접는다 */
 @media (max-width: 810px) and (max-height: 720px) {
-  .ed-range caption,
-  #caption .ed-range th small {
-    display: none;
-  }
   .ed-table {
     height: 112px;
   }
   .ed-table.all {
     height: 64px;
     margin-bottom: 5px;
-  }
-  .ed-eve .capHead {
-    display: none;
   }
   #caption .ed-mean {
     min-height: 50px;
@@ -817,6 +875,66 @@
     grid-column: 1 / -1;
   }
 }
+/* 휴대폰의 과목 단추와 한마디 */
+@media (max-width: 810px) {
+  .ed-subs {
+    gap: 5px;
+  }
+  #under .ed-pick.ed-one.ed-one {
+    gap: 3px;
+    min-height: 104px;
+    padding: 7px 1px 8px;
+  }
+  .ed-one strong {
+    font-size: 23px;
+  }
+  .ed-one em {
+    padding-inline: 2px;
+    font-size: 12px;
+    letter-spacing: -0.03em;
+  }
+  #under .ed-pick.ed-bed.ed-bed {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 6px 10px 8px;
+  }
+  #under .ed-bed .ed-say {
+    display: grid;
+    gap: 2px;
+  }
+  #under .ed-bed .ed-say > * {
+    grid-column: 1;
+  }
+  .ed-ifs {
+    justify-items: start;
+    grid-column: 2 / -1;
+  }
+}
+@media (max-width: 810px) and (max-height: 620px) {
+  .ed-eve {
+    gap: 6px;
+  }
+  /* 한마디를 고르는 동안에는 아이 얼굴과 보기 셋이 먼저다 */
+  .ed-table.ask {
+    height: 54px;
+    margin-bottom: 6px;
+  }
+  .ed-table.ask .ed-papers {
+    inset: 6px 9px 8px;
+  }
+  .ed-table.ask .ed-back b {
+    font-size: 13px;
+    padding-block: 0;
+  }
+  #under .ed-pick.ed-one.ed-one {
+    min-height: 92px;
+    padding-block: 5px 6px;
+    gap: 2px;
+  }
+  #under .ed-bed .ed-art {
+    width: 41px;
+    height: 34px;
+  }
+}
 /* 아주 작은 휴대폰에서 약속을 지킨 날. 토요일 저녁 이야기는 계절 화면이 다시 알려 주므로 여기서는 접는다. */
 @media (max-width: 810px) and (max-height: 620px) {
   .ed-learnt .fl-extra:not(.learn) {
@@ -825,8 +943,6 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .ed-clock .s,
-  .ed-range em path,
-  .ed-range td.more b,
   .ed-table.hush .ed-paper:not(.open) .ed-back,
   .ed-paper.now.stop .ed-front em,
   .gone .ed-pick.mine .ed-art,
@@ -846,15 +962,6 @@
 }
 /* 눕힌 휴대폰(844x390). 왼쪽 칸이 좁아 글 옆에 표를 놓으면 점수가 서로 붙는다. 표를 글 밑으로 내리고, 고를 것은 한 줄에 하나씩 둔다. */
 @media (min-width: 811px) and (max-height: 430px) {
-  .ed-eve {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
-  }
-  .ed-eve .capHead,
-  .ed-range caption,
-  #caption .ed-range th small {
-    display: none;
-  }
   .ed-picks {
     grid-template-columns: minmax(0, 1fr);
     gap: 7px;

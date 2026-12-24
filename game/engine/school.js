@@ -42,6 +42,36 @@ const schoolLists = (s) => {
 }
 // 외고나 자사고에 원서를 낸 서울 집은 서울 전체 두 칸을 못 쓴다(highs.js 의 shutFirst).
 const schoolOptions = (s) => (shutFirst(s) ? schoolLists(s).slice(-1) : schoolLists(s))
+// 지망 화면에 놓을 학교. 첫 줄에 적을 학교 하나만 고르면 나머지 칸은 가까운 데부터 채운다.
+//   min 통학(분), lab 과학 실험 동아리, buddy 친구가 쓰는 학교, wish 아이가 가고 싶은 학교, odds 이대로 냈을 때 이 학교에 다니게 될 확률
+function schoolPlans(s) {
+  const lists = schoolOptions(s),
+    local = lists.at(-1),
+    late = shutFirst(s) && !cityZone(s.area),
+    buddy = pickOne(s, '친구 지망', local),
+    wish = s.temper.social ? buddy : local[0],
+    lab = (n) => towns.some((t) => t[5][1] === n),
+    // 서울에서는 지하철로 다니는 학교도 하나 적을 수 있다. 과학 쪽 아이에게는 과학 실험 동아리가 있는 데를 보여 준다.
+    town = towns.filter((t, i) => cityZone(i) && i !== s.area && i === (s.area === 1 ? 2 : 1))[0],
+    away = lists.length > 1 && [1, 2].includes(mainTrack(s)) ? town[5].toReversed() : town[5]
+  const chance = (prefs, n) => {
+    if (late) return 1
+    let left = 1,
+      p = 0
+    prefs.forEach((pair, i) => {
+      const q = i + schoolLists(s).length - prefs.length ? 0.57 : 0.33
+      p += left * q * (pair[0] === n ? 0.63 : pair[1] === n ? 0.37 : 0)
+      left *= 1 - q
+    })
+    return p + (local.includes(n) ? left / local.length : 0)
+  }
+  const plan = (name, two, near = two) => {
+    const prefs = late ? [[two[1], name]] : lists.map((_, i) => (i === lists.length - 1 ? near : two).slice())
+    return { name, prefs, min: name === local[0] ? 12 : name === local[1] ? 28 : 48, lab: lab(name), buddy: name === buddy, wish: name === wish, odds: chance(prefs, name) }
+  }
+  const [a, b] = local
+  return [plan(a, [a, b]), plan(b, [b, a]), ...(lists.length > 1 ? [plan(away[0], away.slice(0, 2), wish === b ? [b, a] : [a, b])] : [])]
+}
 // 자사고에 붙은 집이 다니는 학교. 갈래마다 다른 셈과 규칙은 모두 highs.js 에 있고, 여기 이름들은 그것을 부르기만 한다.
 const jasaSchool = highs.jasa.name
 // 잘하는 아이들끼리 시험을 보는 학교는 점수가 깎이고 같은 점수라도 석차가 밀린다. k 는 과목 번호다.
@@ -219,6 +249,8 @@ function schoolRank(s, score, sway = 0, sub = 0) {
   const usual = normOf(s) * 0.6 + 33 + jasaGap(s, sub) * 0.75
   return limit(Math.round(200 / (1 + Math.exp((score - usual) / 6.5)) + sway), 1, 200)
 }
+// 시험 전날 밤에 같이 봐서 번 점수는 그 학기 성적표에도 들어간다. 한 학기에 시험이 두 번이라 반씩 친다.
+const nightWork = (s, k) => sum((s.marksLog || []).filter((r) => s.turn - r.turn < 6).map((r) => r.rows[k]?.plus || 0)) / 2
 function recordTerm(s) {
   if (s.academic.some((r) => r.turn === s.turn)) return s.academic.at(-1)
   const first = s.academic.length === 0,
@@ -244,7 +276,8 @@ function recordTerm(s) {
         s.성실 * 0.063 +
         (roll(s, '교실' + k) - 0.5) * 10 -
         Math.max(0, s.피로 - 55) * 0.08 -
-        jasaGap(s, k),
+        jasaGap(s, k) +
+        nightWork(s, k),
     )
     // 고2 1학기 사회에는 4월에 한 발표가 들어간다. 발표가 없던 때의 저장이면 보통으로 했다고 친다.
     const task = limit(
@@ -1045,7 +1078,7 @@ function rushAt(s, c, regular = false) {
 function talkSlip(s, c) {
   if (!hasInterview(c)) return 0
   const odds = limit(
-    0.42 - (s.flags.interview || 0) * 0.1 - (s.표현 - 50) * 0.004 - (s.집중 - 50) * 0.003 + (s.스트레스 - 45) * 0.004,
+    0.42 - (typeof gifts === 'undefined' ? 0 : gifts.talk(s)) - (s.flags.interview || 0) * 0.1 - (s.표현 - 50) * 0.004 - (s.집중 - 50) * 0.003 + (s.스트레스 - 45) * 0.004,
     0,
     0.5,
   )
@@ -1428,7 +1461,7 @@ function extraResults(s, i) {
 
 // ── 시험 한 번, 성적표 한 장, 통지표 두 줄 ──
 // 셋 다 멈추지 않고 화면 구석에 떴다 사라지는 종이라서, 같은 말이 한 판에 두 번 나오지 않게 고른다.
-const { sitExam, middleReport, elementaryNote } = (() => {
+const { sitExam, gradeLines, middleReport, elementaryNote } = (() => {
   const five = skills.slice(0, 5)
   const letter = (score) => 'ABCDE'[[90, 80, 70, 60].findIndex((x) => score >= x)] || 'E'
   const worn = (s) => Math.max(0, s.피로 - 55) * 0.16 + Math.max(0, s.스트레스 - 55) * 0.12
@@ -1456,9 +1489,20 @@ const { sitExam, middleReport, elementaryNote } = (() => {
   }
   // 고등학교 등급은 학기말 성적표와 같은 셈이다. 이대로 가면 받을 것을 어림한 값이라 '쯤'을 붙인다.
   // 점수는 그 석차에서 거꾸로 낸다. 평균 57점인 학교에서 85점이 3등급이면 아무도 안 믿는다.
+  // 고1 첫 시험은 학교마다 어렵게 낸다. 등급은 석차라 그대로고 점수만 다 같이 떨어진다.
+  const highMean = (s, k, key) => schoolMean(s, [62, 52, 58, 62, 57], key, k, 10) - (s.turn === 85 ? 5 : 0)
+  // 등급이 바뀌는 점수. 중학교는 90, 80, 70, 60점이고, 고등학교는 석차로 자르므로 전교 평균이 높으면 선도 높다.
+  // 전날 밤에는 ‘2등급까지 3점’을 적고, 점수가 나온 날에는 넘었는지를 본다(examday.js).
+  function gradeLines(s, k, key) {
+    if (year(s) < 7 || s.school === highNames.gift) return [90, 80, 70, 60].map((at, i) => ({ name: 'ABCD'[i], at }))
+    const avg = highMean(s, k, key)
+    return [20, 68, 132, 180].map((rank, i) => ({
+      name: i + 1 + '등급',
+      at: Math.round(limit(curve(avg, Math.log((200.5 - rank) / (rank - 0.5)) / 1.7, 1.26), 7)),
+    }))
+  }
   function highScore(s, k, key) {
-    // 고1 첫 시험은 학교마다 어렵게 낸다. 등급은 석차라 그대로고 점수만 다 같이 떨어진다.
-    const avg = schoolMean(s, [62, 52, 58, 62, 57], key, k, 10) - (s.turn === 85 ? 5 : 0)
+    const avg = highMean(s, k, key)
     // 다섯 과목이 같이 흔들리는 날이 있다. 잘 잔 날과 배 아픈 날이다.
     const day = shake(s, '시험날/' + key, 7) + shake(s, '시험/' + key + k, 9) - worn(s) * 0.5
     const raw = s[skills[k]] * 0.93 + 3 + s.성실 * 0.063 + day - jasaGap(s, k)
@@ -1847,15 +1891,19 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     const rows = five.map((sub, k) => {
       const [raw, avg, band] = (high ? highScore : middleScore)(s, k, name)
       // 전날 밤에 같이 본 과목은 몇 점 더 나온다.
-      const score = Math.round(limit(raw + (s.eve?.turn === s.turn ? s.eve.plus?.[k] || 0 : 0)))
+      const plus = s.eve?.turn === s.turn ? s.eve.plus?.[k] || 0 : 0,
+        score = Math.round(limit(raw + plus + (typeof gifts === 'undefined' ? 0 : gifts.exam(s, k)))),
+        // 더 나온 점수로 선을 넘었으면 등급도 오른다. 점수만 오르고 등급이 그대로면 전날 밤이 헛일로 보인다.
+        rank = band && score > raw ? Math.min(band, gradeLines(s, k, name).findIndex((g) => score >= g.at) + 1 || 5) : band
       const before = last?.rows.find((r) => r.sub === sub)
       return {
         sub,
         score,
-        grade: high && !gifted ? band + '등급쯤' : letter(score),
+        grade: high && !gifted ? rank + '등급쯤' : letter(score),
         diff: before ? score - before.score : null,
         avg,
-        band: band ?? null,
+        band: rank ?? null,
+        ...(plus && { plus }),
       }
     })
     const average = round(mean(rows.map((r) => r.score))),
@@ -2277,5 +2325,5 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     box.push({ turn: s.turn, i, text })
     return text
   }
-  return { sitExam, middleReport, elementaryNote }
+  return { sitExam, gradeLines, middleReport, elementaryNote }
 })()

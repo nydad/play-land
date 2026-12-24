@@ -21,8 +21,8 @@ main[data-view='prologue'] header,
 header:has(~ #shell .st-make) {
   visibility: hidden;
 }
-/* 벚꽃 위에서도 읽히게 소리 단추와 목록으로 가는 링크에 바탕을 깐다 */
-main[data-view='start'] :is(nav button, .hubLink) {
+/* 벚꽃 위에서도 읽히게 소리 단추에 바탕을 깐다 */
+main[data-view='start'] nav button {
   min-height: 38px;
   padding: 4px 11px 6px;
   font:
@@ -39,7 +39,7 @@ main[data-view='start'] :is(nav button, .hubLink) {
     -3px 0 #2a1b33,
     3px 0 #2a1b33;
 }
-main[data-view='start'] :is(nav button, .hubLink):hover {
+main[data-view='start'] nav button:hover {
   background: #53446d;
 }
 main:is([data-view='start'], [data-view='prologue']) #paper {
@@ -124,6 +124,24 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
   from {
     transform: scale(1.42);
   }
+}
+/* 하던 집의 지금. 얼굴이 로고 아래로 나오게 그림을 내려 놓고 위쪽은 밤하늘로 잇는다. */
+.st-ours {
+  background: linear-gradient(#2a1f45, #4a3a6b);
+}
+.st-ours canvas {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: max(calc(100% - var(--sky, 190px) + 56px), 60vw);
+  object-fit: cover;
+  object-position: 50% 12%;
+  mask-image: linear-gradient(#0000, #000 64px);
+}
+.st-world[data-now='ours'] .st-stops,
+.st-world[data-now='ours'] .st-air {
+  visibility: hidden;
 }
 @keyframes st-slide {
   to {
@@ -456,10 +474,6 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
   --pad: clamp(24px, 6vh, 64px);
   padding: var(--pad) 0 clamp(24px, 7vh, 64px) max(32px, 5vw);
   pointer-events: none;
-}
-/* 공개판에는 왼쪽 위에 게임 목록으로 가는 링크가 있다. 로고가 그 아래로 내려간다. */
-header:has(.hubLink) ~ #shell .st-front {
-  --pad: max(56px, calc(env(safe-area-inset-top) + 50px), min(6vh, 64px));
 }
 .st-front > * {
   pointer-events: auto;
@@ -2452,7 +2466,7 @@ header:has(.hubLink) ~ #shell .st-front {
   }
 }
 @media (max-width: 810px) and (min-height: 561px), (max-width: 600px) {
-  main[data-view='start'] :is(nav button, .hubLink) {
+  main[data-view='start'] nav button {
     min-height: 44px;
   }
   .st-world {
@@ -2462,12 +2476,13 @@ header:has(.hubLink) ~ #shell .st-front {
   .st-hello img {
     left: auto;
     right: 0;
-    width: calc((100vh - var(--menu, 220px) + 6px) * 1.78);
+    /* 낮은 화면에서도 옆이 비지 않게 폭의 1.3배보다 좁아지지 않는다. */
+    width: max(calc((100vh - var(--menu, 220px) + 6px) * 1.78), 130vw);
     animation-name: st-slide;
     animation-duration: 7.4s;
   }
   .st-cut {
-    --w: calc((100vh - var(--menu, 220px) + 6px) * 1.32);
+    --w: max(calc((100vh - var(--menu, 220px) + 6px) * 1.32), 132vw);
     left: calc(50vw - var(--w) * var(--tall) / 100);
   }
   .st .st-above {
@@ -3131,14 +3146,6 @@ header:has(.hubLink) ~ #shell .st-front {
   .kept .st-two .st-go small {
     display: none;
   }
-  /* 게임 목록으로 가는 링크는 소리 단추 옆으로 보내고, 로고를 그만큼 올린다 */
-  main[data-view='start'] .hubLink {
-    order: 2;
-    margin-left: 12px;
-  }
-  header:has(.hubLink) ~ #shell .st-front {
-    padding-top: 22px;
-  }
   .st-actors .st-me {
     left: 9%;
   }
@@ -3231,7 +3238,7 @@ header:has(.hubLink) ~ #shell .st-front {
     font-size: 16px;
   }
   .st-purse small {
-    font-size: 11px;
+    font-size: max(11px, var(--least));
   }
   .st-purse canvas {
     height: 28px;
@@ -3610,7 +3617,7 @@ header:has(.hubLink) ~ #shell .st-front {
     font-size: 13px;
   }
   .st-key {
-    font-size: 11px;
+    font-size: max(11px, var(--least));
     line-height: 1.4;
   }
   .st-tell p {
@@ -3735,7 +3742,7 @@ header:has(.hubLink) ~ #shell .st-front {
 @media (max-width: 380px) {
   .st-road:has(li:nth-child(4)) li {
     width: 36px;
-    font-size: 11px;
+    font-size: max(11px, var(--least));
     letter-spacing: -0.5px;
   }
   .st-top:has(li:nth-child(4)) {
@@ -4448,4 +4455,20 @@ header:has(.hubLink) ~ #shell .st-front {
   .st-world:not([data-now='year']) .st-stops {
     display: none;
   }
+}
+/* 하는 법 아래의 오픈소스 이용 조건. 영어 원문이라 줄만 접는다. */
+.st-legal {
+  max-height: 46vh;
+  margin: 10px 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 2px solid #dcbf97;
+  background: #fffdf4;
+  font: 12px/1.6 monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* 조사서 빈칸을 고르는 동안 */
+.st-tale.asking .st-more-tell {
+  display: none;
 }

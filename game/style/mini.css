@@ -918,6 +918,139 @@ button.mini-food {
 .mini-act .mini-pair {
   margin-top: 0;
 }
+/* 응원할 과목. 아이가 했던 말이 과목 이름 옆에 붙는다. */
+#paper .mini-mutter {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+}
+@media (max-width: 810px) {
+  #paper .mini-mutter {
+    min-height: 46px;
+    padding-block: 5px 7px;
+  }
+}
+#paper .mini-mutter b {
+  flex: none;
+  font-size: 16px;
+}
+#paper .mini-mutter span {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  color: #7a3b2f;
+}
+/* 영어 듣기. 화면이 어두워지고 시계만 남는다. */
+.mini-quiet {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  align-content: center;
+  gap: 14px;
+  justify-items: center;
+  padding: 0 max(16px, calc(50vw - 230px)) max(22px, env(safe-area-inset-bottom));
+  color: #d9d2ea;
+  background: #0c0a16;
+  animation: mini-dim 1s ease-out both;
+}
+@keyframes mini-dim {
+  from {
+    opacity: 0;
+  }
+}
+.mini-quiet > b {
+  align-self: end;
+  font: 700 17px/1.3 Gal, monospace;
+  color: #a79cc4;
+}
+.mini-hands {
+  position: relative;
+  width: min(34vh, 190px);
+  aspect-ratio: 1;
+  border: 3px solid #3c3557;
+  border-radius: 50%;
+  background:
+    linear-gradient(#5b5280, #5b5280) 50% 5% / 3px 9px no-repeat,
+    linear-gradient(#5b5280, #5b5280) 50% 95% / 3px 9px no-repeat,
+    linear-gradient(#5b5280, #5b5280) 5% 50% / 9px 3px no-repeat,
+    linear-gradient(#5b5280, #5b5280) 95% 50% / 9px 3px no-repeat;
+}
+.mini-hands i {
+  position: absolute;
+  left: calc(50% - 1px);
+  bottom: 50%;
+  width: 2px;
+  height: 41%;
+  background: #ffcf6e;
+  transform-origin: 50% 100%;
+}
+#paper .mini-quiet p {
+  margin: 0;
+  min-height: 3em;
+  font-size: 17px;
+  line-height: 1.6;
+  text-align: center;
+  color: #efe9fb;
+}
+.mini-ringer {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 10px;
+  width: 100%;
+  height: 116px;
+}
+.mini-buzz {
+  display: block;
+  width: 26px;
+  height: 42px;
+  padding: 4px 3px 8px;
+  background: #4c4568;
+  border-radius: 5px;
+  animation: mini-buzz 0.09s linear infinite alternate;
+}
+.mini-buzz i {
+  display: block;
+  height: 100%;
+  background: #ffe9ad;
+  border-radius: 2px;
+}
+.mini-buzz.held {
+  animation: none;
+  opacity: 0.55;
+}
+@keyframes mini-buzz {
+  from {
+    transform: translateX(-3px) rotate(-4deg);
+  }
+  to {
+    transform: translateX(3px) rotate(4deg);
+  }
+}
+.mini-ringer button {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.mini-skip {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  width: 100%;
+  height: 64px;
+}
+.mini-skip .pale {
+  min-width: 120px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mini-quiet,
+  .mini-buzz {
+    animation: none;
+  }
+}
 /* 수능 날: 저녁 교문의 까만 패딩들 */
 .mini-want {
   display: inline-block;
@@ -947,6 +1080,77 @@ button.mini-kid[hidden] {
 }
 .mini-kid.found .mini-dot {
   animation: none;
+}
+/* 그림으로 온 교문과 사람들. 칸이 사람보다 넓어서 옆과 위로 넘치게 놓고, 자리는 점으로 찍은 사람과 똑같이 차지한다. */
+.mini-yard.drawn {
+  overflow: hidden;
+}
+.mini-yard.drawn i {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: max(126%, 510px);
+  aspect-ratio: 557 / 313;
+  transform: translateX(-59.8%);
+  image-rendering: auto;
+}
+.mini-stage.tall .mini-yard.drawn i {
+  width: max(126%, 690px);
+}
+.mini-yard.drawn:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#26306acc, #3a4a8a80 60%, #2a2f5a66);
+}
+.mini-yard.drawn.late:after {
+  background: linear-gradient(#2a1b3340, transparent 50%);
+}
+.mini-body {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding-top: 118%;
+}
+.mini-body > i {
+  position: absolute;
+  left: -34%;
+  bottom: -7.5%;
+  width: 168%;
+  padding-top: 168%;
+}
+.mini-body .mini-held {
+  position: absolute;
+  left: 63%;
+  top: 65%;
+  width: 34%;
+  animation: none;
+}
+.mini-yard.drawn ~ .mini-walk {
+  bottom: calc(3% + var(--far) * 32%);
+}
+.mini-yard.drawn ~ .mini-walk.gone {
+  bottom: 36%;
+}
+.mini-yard.drawn ~ .mini-ahead {
+  animation-name: mini-ahead-drawn;
+}
+@keyframes mini-ahead-drawn {
+  0% {
+    bottom: 2px;
+    transform: translateX(-50%) scale(0.95);
+    opacity: 0;
+  }
+  8%,
+  92% {
+    opacity: 1;
+  }
+  100% {
+    left: var(--door);
+    bottom: 36%;
+    transform: translateX(-50%) scale(0.42);
+    opacity: 0;
+  }
 }
 /* 데리러 가는 길 */
 .mini-road {
@@ -983,7 +1187,7 @@ button.mini-kid[hidden] {
 .mini-speed:after {
   content: 'km';
   margin-left: 3px;
-  font-size: 11px;
+  font-size: max(11px, var(--least));
 }
 .mini-speed.over {
   background: #d8462f;

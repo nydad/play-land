@@ -883,7 +883,7 @@ const homeLines = [
   { act: 'mood', mood: '의욕+', st: [0], months: [3, 4, 5, 6, 7, 9, 10, 11, 12], place: 'door', face: 'cheer',
     run: 'cheer', emote: '♪', light: 'day',
     t: '1교시가 피구라고 {아이}이/가 아침 일곱 시부터 신발을 신고 서 있다. 현관까지 밥을 들고 가서 먹였다.' },
-  { act: 'mood', mood: '의욕+', st: [0], place: 'kitchen', who: 'me', face: 'proud', run: 'cheer', emote: '♪',
+  { act: 'mood', mood: '의욕+', st: [0], if: (s) => !s.pet && !on(s, 'cat'), place: 'kitchen', who: 'me', face: 'proud', run: 'cheer', emote: '♪',
     t: '나더러 설거지할 때 들으라고 {아이}이/가 라디오 흉내를 내서 녹음해 줬다. 중간에 강아지를 키우자는 광고를 다섯 번이나 넣었다.' },
   { act: 'mood', mood: '의욕+', st: [0], months: [6, 7, 8, 9], place: 'street', face: 'cheer', run: 'walk',
     emote: '!', light: 'day',

@@ -36,7 +36,7 @@
     months: [3, 4, 5],
     within: 'class',
     // 막 전학 온 집은 새 학교 얘기를 따로 겪는다.
-    when: (s) => atSchool(s) && !chosen(s) && !hurt(s) && !(s.turn - (s.flags.moved ?? -99) < 8),
+    when: (s) => atSchool(s) && !chosen(s) && !hurt(s) && !(s.turn - (s.flags.moved ?? -99) < 8) && !(typeof klass !== 'undefined' && klass.buddyIn(s)?.same),
     truths: { quiet: 3, night: 3, right: 2 },
     heat: 58,
     creep: 2.1,
@@ -1197,11 +1197,10 @@
 {
   const why = (s) => truthOf(s, 'breakup'),
     atSchool = (s) => !isVacation(s) && !schoolOut(s),
-    // 중2부터 {그애} 이야기가 따로 이어지는 집이 있다. 그 집에서는 이 일에 나오는 애가 다른 아이여야 한다.
-    later = (s) => roll(s, 'crush', 0) < 0.4,
+    // {그애} 이야기는 첫사랑(hearts.js)으로 따로 이어진다. 이 일에 나오는 애는 다른 아이여야 한다.
     exName = (s) => {
       const pool = crushNames[s.family.girl ? 1 : 0].filter((n) => n !== s.name && n !== crushName(s))
-      return later(s) ? pool[Math.floor(roll(s, 'breakup/ex', 0) * pool.length)] : crushName(s)
+      return pool[Math.floor(roll(s, 'breakup/ex', 0) * pool.length)]
     },
     ex = (text) => (s) => tell(s, typeof text === 'function' ? text(s) : text, { 그애: calledName(exName(s)) }),
     byWhy = (texts) => ex((s) => texts[why(s)])
@@ -1213,11 +1212,9 @@
     kind: 'peer',
     open: 'w-breakup-open',
     span: [['초6-4', '고1-10']],
-    // 중2부터는 {그애} 이야기가 있는 집을 비켜 가느라 못 오는 집이 많아서 그만큼 더 잘 뽑히게 한다.
-    weight: 1.6,
     months: [3, 4, 5, 8, 9, 10],
     within: 'class',
-    when: (s) => s.seen['f-shampoo'] == null && (s.turn < 59 || !later(s)) && !(s.turn - (s.seen['b-tutu'] ?? -99) < 4),
+    when: (s) => s.seen['f-shampoo'] == null && !s.heart && (s.turn < 59 || hearts.is(s, 'breakup', 'library', 'secret')) && !(s.turn - (s.seen['b-tutu'] ?? -99) < 4),
     truths: { did: 2, got: 3, sides: 2 },
     heat: 56,
     creep: 2.6,

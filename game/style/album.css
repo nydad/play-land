@@ -281,7 +281,7 @@ button.fridgeStrip:hover:enabled {
   overflow: hidden;
   color: #3f5059;
   font-family: Gal, monospace;
-  font-size: 11px;
+  font-size: max(11px, var(--least));
   font-style: normal;
   font-weight: 400;
   line-height: 1.3;
@@ -1337,6 +1337,35 @@ dialog:has(.bookWide) {
   margin: 20px 0 8px;
 }
 /* 앨범 뒤쪽. 연필로 적어 둔 줄 */
+/* 졸업하고 10년: 이름을 앞에 세우고 한 사람에 한 줄 */
+.finPals {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.finPals li {
+  display: grid;
+  grid-template-columns: 3.2em 1fr;
+  gap: 6px;
+  padding: 5px 0;
+  font-size: 15px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+.finPals li + li {
+  border-top: 1px dashed rgba(107, 74, 50, 0.3);
+}
+.finRoll .finPals {
+  text-align: left;
+}
+.finRoll .finPals b {
+  color: #f2d9b6;
+  font-size: 15px;
+}
+.finRoll .finPals li + li {
+  border-color: rgba(242, 217, 182, 0.3);
+}
+
 .finPassed {
   margin: 0 0 14px;
   padding: 2px 14px 4px;
@@ -1670,7 +1699,7 @@ button.jumpCard {
 .vsChart text {
   fill: #6d5a5f;
   font-family: Gal, monospace;
-  font-size: 11px;
+  font-size: max(11px, var(--least));
 }
 .vsChart .line {
   fill: none;
@@ -1812,7 +1841,7 @@ button.jumpCard {
     padding: 6px 6px 9px;
   }
   .fridgeCell em {
-    font-size: 10px;
+    font-size: max(10px, var(--least));
   }
   .fridgeRow {
     gap: 3px;
@@ -2113,6 +2142,102 @@ button.jumpCard {
   #book.fin-one #caption .jump,
   #book.fin-later #caption {
     display: none;
+  }
+  #book.fin-text .frame,
+  #book.fin-short.fin-one header {
+    display: none;
+  }
+  #book.fin-short .finSnaps .snap {
+    display: grid;
+    grid-template-columns: 104px 1fr;
+    width: auto;
+    margin: 0;
+    transform: none;
+  }
+  #book.fin-short .finBody > p {
+    margin-bottom: 8px;
+    line-height: 1.55;
+  }
+  #book.fin-text .finBody > .tag {
+    display: none;
+  }
+  #book.fin-short .finBody.finTight > p,
+  #book.fin-short .finBody.finTight li,
+  #book.fin-short .finBody.finTight .finName p {
+    margin-bottom: 5px;
+    line-height: 1.42;
+  }
+  #book.fin-short .finTight .finVoices span,
+  #book.fin-short .finTight .finStampRow {
+    padding-block: 5px;
+  }
+  #book.fin-short .finPaper {
+    padding: 9px 13px 10px;
+  }
+  #book.fin-short .finDots {
+    margin-bottom: 7px;
+  }
+  #book.fin-short .finBody h1 {
+    margin-bottom: 5px;
+  }
+  #book.fin-short .finLetter {
+    --row: 25px;
+    --pad: 10px;
+  }
+  #book.fin-short .finAwards .aw {
+    padding: 12px 13px 9px;
+  }
+  #book.fin-short .finAwards {
+    gap: 5px;
+    margin-bottom: 7px;
+  }
+  #book.fin-short .finAwards .aw p {
+    line-height: 1.55;
+  }
+  #book.fin-short .finName {
+    margin-block: 6px;
+    padding: 8px 10px;
+  }
+  #book.fin-short .finName p {
+    margin-bottom: 4px;
+    line-height: 1.45;
+  }
+  #book.fin-short .finName .finSay {
+    margin-top: 4px;
+    font-size: 15px;
+  }
+  #book.fin-short .finName h1 {
+    font-size: 21px;
+    line-height: 1.3;
+  }
+  #book.fin-short .finBody .finMore {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-top: 6px;
+  }
+  #book.fin-short .finMore button {
+    grid-column: auto;
+    min-width: 0;
+    padding: 5px 4px;
+    font-size: 15px;
+    line-height: 1.3;
+  }
+  #book.fin-short .finMissed h3 {
+    margin-bottom: 5px;
+  }
+  #book.fin-short .finMissed ul {
+    gap: 5px;
+  }
+  #book.fin-short .finMissed .photo {
+    width: 64px;
+  }
+  #book.fin-short .finMissed li {
+    grid-template-columns: 64px 1fr;
+    padding: 5px 8px;
+  }
+  #book.fin-short .finFrame {
+    grid-template-columns: 64px 1fr;
+    padding: 6px 10px;
   }
   /* 그림 밑의 말은 그림 아랫자락에 걸친다. 얼굴은 안 가리고, 글이 놓일 자리를 그만큼 번다. */
   #book.fin-one #caption {

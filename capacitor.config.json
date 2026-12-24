@@ -1,0 +1,31 @@
+{
+  "appId": "io.github.nydad.hakbumo",
+  "appName": "학부모 1회차",
+  "webDir": "build/out/www",
+  "backgroundColor": "#262340",
+  "loggingBehavior": "debug",
+  "zoomEnabled": false,
+  "server": {
+    "errorPath": "old.html"
+  },
+  "includePlugins": [
+    "@capacitor-community/admob",
+    "@capacitor/app",
+    "@capacitor/filesystem",
+    "@capacitor/share",
+    "@capgo/native-purchases"
+  ],
+  "android": {
+    "minWebViewVersion": 105
+  },
+  "ios": {
+    "contentInset": "never",
+    "allowsLinkPreview": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "disable",
+      "style": "DARK"
+    }
+  }
+}

@@ -10,6 +10,8 @@
   font-weight: 700;
 }
 :root {
+  /* 휴대폰에서 가장 작은 글씨. 이보다 작게 적힌 자리는 모두 여기까지 올라온다. */
+  --least: 0px;
   --night: #23243f;
   --ink: #382d44;
   --violet: #53446d;
@@ -491,10 +493,10 @@ button.icon {
   min-height: 36px;
 }
 /* 작은 버튼은 보이는 크기를 그대로 두고, 눌리는 자리만 위아래로 넓혀 40px을 넘긴다. 옆 버튼과 안 겹치게 옆으로는 안 넓힌다. */
-:where(nav button, button.text, .chips button, button.icon, .hubLink) {
+:where(nav button, button.text, .chips button, button.icon) {
   position: relative;
 }
-:where(nav button, button.text, .chips button, button.icon, .hubLink)::after {
+:where(nav button, button.text, .chips button, button.icon)::after {
   content: '';
   position: absolute;
   inset: -4px 0;
@@ -953,7 +955,7 @@ summary {
     grid-template-columns: 1fr;
   }
   nav button {
-    font-size: 11px;
+    font-size: max(11px, var(--least));
     padding: 4px;
   }
 }
@@ -987,43 +989,6 @@ summary {
   }
   .chips {
     gap: 8px;
-  }
-}
-
-.hubLink {
-  font:
-    14px/1.4 Gal,
-    sans-serif;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  white-space: nowrap;
-  min-height: 36px;
-  color: #ffdfac;
-  padding: 4px 8px;
-  border: 1px solid #ffffff54;
-  text-decoration: none;
-}
-.hubLink:hover,
-.hubLink:focus-visible {
-  color: var(--cream);
-  background: #53446d;
-}
-.hubLink + .word {
-  margin-right: auto;
-}
-@media (max-width: 510px) {
-  .hubLink {
-    font-size: 11px;
-    min-height: 32px;
-    padding: 2px 4px;
-  }
-  .hubLink + .word {
-    margin-right: 0;
-  }
-  .hubLink ~ nav {
-    justify-content: flex-end;
-    margin-left: auto;
   }
 }
 
@@ -1124,9 +1089,29 @@ button.mn-switch.on:hover:enabled {
 .mn-go button {
   min-height: 48px;
 }
+/* 휴대폰에서는 저장하고 나가는 단추가 맨 위에 온다. 메뉴를 여는 까닭이 거의 그것이다. */
+@media (max-width: 810px) {
+  .mn {
+    display: flex;
+    flex-direction: column;
+  }
+  .mn-go {
+    order: -1;
+    margin: 12px 0 16px;
+  }
+  .mn-go button:last-child:nth-child(3n + 1) {
+    grid-column: 1 / -1;
+  }
+}
 .mn > .small {
   margin: 0;
   color: var(--dim);
+}
+
+@media (max-width: 810px) {
+  :root {
+    --least: 12px;
+  }
 }
 
 /* 새 판이 나왔다는 알림(fresh.js). 하던 일을 막지 않게 위쪽에 얹는다. */

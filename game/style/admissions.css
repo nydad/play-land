@@ -506,6 +506,39 @@
   color: #6f6259;
 }
 
+/* 가장 가고 싶은 대학 앞의 3초. 시계의 초침만 움직인다. */
+.ad-hush {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 18px;
+  background: #0c0a16;
+  animation: ad-dim 0.5s ease-out both;
+}
+.ad-hush b {
+  font-size: 20px;
+  color: #d9d2ea;
+}
+.ad-hush i {
+  width: 150px;
+  height: 150px;
+  border: 3px solid #3c3557;
+  border-radius: 50%;
+  background: linear-gradient(#ffcf6e, #ffcf6e) 50% 12px / 2px 60px no-repeat;
+}
+@keyframes ad-dim {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-hush {
+    animation: none;
+  }
+}
 /* 합격자 조회 창 */
 .ad-win {
   position: relative;
@@ -2128,7 +2161,7 @@ button.ad-path {
   .ad-tiles.line .ad-tile i {
     justify-self: start;
     margin-left: -2px;
-    font-size: 11px;
+    font-size: max(11px, var(--least));
   }
   /* 칸이 좁아서 화살표는 오른쪽 위 모서리에 걸친다. */
   .ad-tiles.line .ad-tile em {
@@ -2137,7 +2170,7 @@ button.ad-path {
     padding: 1px 2px;
     border-radius: 50%;
     background: #fffdf4;
-    font-size: 11px;
+    font-size: max(11px, var(--least));
     line-height: 1;
   }
   .ad-clock b {
@@ -3474,7 +3507,7 @@ button.ad-key.check {
   .ad-tiles:not(.line) .ad-tile em {
     top: 4px;
     right: 3px;
-    font-size: 11px;
+    font-size: max(11px, var(--least));
   }
 }
 
@@ -3689,7 +3722,7 @@ button.ad-key.check {
 @media (max-width: 380px) {
   /* 여섯 장짜리 발표 줄에서 넉 자짜리 대학 이름이 잘리지 않게 한다. */
   .ad-strip:has(> :nth-child(5)) .ad-mini :is(b, i) {
-    font-size: 11px;
+    font-size: max(11px, var(--least));
     letter-spacing: -0.7px;
   }
 }
@@ -4674,6 +4707,43 @@ button.ad-key.check {
 }
 .ad-schools .ad-meta {
   display: none;
+}
+/* 학교마다 고르면 달라지는 것과 될 가능성. 적은 종이에는 고른 학교를 크게 쓴다. */
+.hs-plans button.ad-card {
+  padding: 9px 12px 9px 18px;
+}
+.hs-line,
+.hs-odds {
+  display: block;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.hs-line u {
+  color: var(--pine, #26755f);
+  text-decoration: none;
+}
+.hs-odds {
+  color: var(--brown, #765443);
+  font-size: 14px;
+}
+.hs-slip {
+  margin: 0 0 10px;
+  padding: 14px 16px;
+  border: 2px solid #dcbf97;
+  border-radius: 8px;
+  background: #fffdf4;
+}
+.hs-slip b,
+.hs-slip span {
+  display: block;
+}
+.hs-slip b {
+  font-size: 22px;
+}
+.hs-slip span {
+  margin-top: 5px;
+  font-size: 15px;
+  line-height: 1.55;
 }
 .ad-seg {
   display: flex;

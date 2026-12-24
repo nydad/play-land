@@ -1032,10 +1032,18 @@ const passScreens = (() => {
       const text = grade == null ? r.score + '점' : gradeText(grade),
         then = grade == null || was == null ? '지난 학기' : `지난 학기(${gradeText(was)})`,
         moved = { up: `${then}보다 올라서 한시름 놨다`, down: `${then}보다 떨어져서 좀 걱정이다`, same: text === (was == null ? '' : gradeText(was)) ? '지난 학기와 똑같다' : `${then}와 비슷하다` }[way]
+      // 시험 점수는 내렸는데 등급은 오르는 학기가 있다. 까닭을 안 적으면 앞의 점수 줄과 어긋나 보인다.
+      const mean = (from, to) => {
+          const log = (s.marksLog || []).filter((m) => m.turn > from && m.turn <= to)
+          return log.length ? { my: sum(log.map((m) => m.mean)) / log.length, all: sum(log.map((m) => m.avg)) / log.length } : null
+        },
+        here = mean(s.academic.at(-1).turn, s.turn),
+        past = mean(s.academic.at(-2)?.turn ?? -99, s.academic.at(-1).turn),
+        hard = way === 'up' && here && past && here.my < past.my && here.all < past.all ? ' 시험 점수는 조금 내려갔지만 다들 어려워한 시험이라 등수가 올랐다.' : ''
       return {
         who: 'child',
         open: '자세히 보기',
-        what: tell(s, `{아이}이/가 ${name}를 가져왔다. ${grade == null ? '다섯 과목 평균이' : '평균'} ${text}으로 ${moved}. ${core[0].name}${particle(core[0].name, '을/를')} 제일 잘했고 ${core.at(-1).name}${particle(core.at(-1).name, '이/가')} 제일 아쉽다.`),
+        what: tell(s, `{아이}이/가 ${name}를 가져왔다. ${grade == null ? '다섯 과목 평균이' : '평균'} ${text}으로 ${moved}. ${core[0].name}${particle(core[0].name, '을/를')} 제일 잘했고 ${core.at(-1).name}${particle(core.at(-1).name, '이/가')} 제일 아쉽다.${hard}`),
         scene: { place: 'kitchenNight', who: 'child', face: { up: 'cheer', down: 'quiet', same: 'home' }[way], light: 'night' },
         take() {
           recordTerm(s)

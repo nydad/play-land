@@ -1,7 +1,8 @@
 'use strict'
 // 사진 찍는 날, 가방 싸기, 설날 윷놀이의 셈과 글. 화면(DOM)은 모른다. 그리는 것은 snaps.js 와 pack.js 가 한다.
 //   playDays.summerOn(s)        이번 여름 사진을 내가 찍나 (초6, 중2)
-//   playDays.stageOn(s)         이번 무대에서 사진을 찍나 (초5, 고1)
+//   playDays.stageOn(s)         이번 무대에서 사진을 찍나 (초5)
+//   playDays.wantsOf(s, 날)      그날 부탁받은 사진 { text, list: [{ name, kinds }] }. 없으면 null
 //   playDays.gradOn(s)          중학교 졸업식 날인가
 //   playDays.campOn(turn, s)    중1 수련회 전날. yutOn(turn, s) 윷놀이를 하는 설날(한 판에 한 번)
 //   playDays.keep(s, 날)        찍은 석 장을 s.snaps 에 남기고 움직인 수치를 돌려준다
@@ -21,8 +22,8 @@ const playDays = (() => {
     s.holiday.turn === s.turn &&
     s.holiday.kind !== 2 &&
     calmHome(s)
-  // 중1은 할 말을 알려 주고, 중3은 손뼉을 치고(졸업식에서 찍는다), 고2는 셋이 찍는다. 나머지 두 해에 아이를 찍는다.
-  const stageOn = (s) => [2, 7].includes(year(s))
+  // 중1과 고1은 할 말을 알려 주고, 중3은 손뼉을 치고(졸업식에서 찍는다), 고2는 셋이 찍는다. 초5에만 무대에 선 아이를 찍는다.
+  const stageOn = (s) => year(s) === 2
   // 아이가 힘든 가을. 무대에서 딱 한 번만 웃는다.
   const hardDay = (s) => !calmHome(s)
   const gradOn = (s) => year(s) === 6 && month(s) === 2 && calmHome(s)
@@ -78,6 +79,26 @@ const playDays = (() => {
       fresh = open.filter((t) => !used.has(tell(s, t)))
     return tell(s, pickOne(s, 'snap/' + kind + taken.length, fresh.length ? fresh : open))
   }
+  // 부탁받은 사진. 초5에는 웃을 때만 노리면 되고, 그 뒤로는 해마다 찍어 와야 할 것이 다르다.
+  const wants = {
+    summer3: {
+      text: '할머니가 이 둘은 꼭 보내 달라고 하셨어요.',
+      list: [{ name: '뛰는 사진', kinds: ['star', 'blur'], body: true }, { name: '웃는 사진', kinds: ['smile'] }],
+    },
+    summer5: {
+      text: '10년 뒤에 {아이}이랑/랑 같이 보면서 웃을 사진이에요.',
+      list: [{ name: '삐진 사진', kinds: ['pout'] }, { name: '브이 한 사진', kinds: ['star'] }],
+    },
+    grad: {
+      text: '얌전한 건 할머니 댁 액자에 넣고, 꽃다발 번쩍 든 건 친구들한테 보낼 거예요.',
+      list: [{ name: '얌전한 사진', kinds: ['calm'] }, { name: '꽃다발 번쩍 든 사진', kinds: ['star'] }],
+    },
+  }
+  const wantsOf = (s, id) => wants[dayKey(s, id)] || null
+  // body 는 온몸이 나온 그림이어야 한다. 서서 흔들린 얼굴은 뛰는 사진이 아니다.
+  const asked = (w, v) => w.kinds.includes(v.k) && (!w.body || /^b/.test(v.m))
+  // 찍은 것 가운데 부탁을 채운 것. 부탁마다 처음 맞은 한 장의 자리를 돌려준다. 없으면 -1.
+  const metOf = (s, id, shots) => (wantsOf(s, id)?.list || []).map((w) => shots.findIndex((v) => asked(w, v)))
   const bestOf = (shots) => shots.reduce((a, v, i) => (kinds[v.k].tier > kinds[shots[a].k].tier ? i : a), 0)
 
   // 사진 밑에 붙는 뒷이야기. [잘 나온 날, 얌전한 날, 다 망한 날]
@@ -98,19 +119,19 @@ const playDays = (() => {
       '세 장을 다 보여 줬더니 {아이}이/가 친구들한테 이걸 보여 주면 큰일 난다고 했다. 나만 갖고 있기로 했다.',
     ],
     summer3: [
-      '{아이}이/가 이 사진을 자기 책상 앞에 붙이겠다고 해서 저녁에 한 장 뽑아 줬다.',
-      '{아이}이/가 웃는 걸 찍고 싶었는데 휴대폰만 들면 차렷을 한다. 그것도 나중에 보면 웃길 것 같다.',
-      '잠깐도 서 있지를 않아서 다 이렇게 나왔다. {짝}한테 보여 줬더니 이게 제일 우리 애 같다고 한다.',
+      '뛰는 사진이랑 웃는 사진을 할머니께 보내 드렸다. 할머니가 노인정에 가서 한 바퀴를 다 돌리셨다고 한다.',
+      '부탁받은 둘 가운데 하나만 보내 드렸다. 할머니가 나머지 하나는 추석에 직접 찍겠다고 하셨다.',
+      '할머니가 부탁한 건 하나도 못 찍었다. {짝}한테 보여 줬더니 그래도 이게 제일 우리 애 같다고 한다.',
     ],
     summer5: [
-      '중2가 웃는 사진은 올해 이게 처음이다. {아이}은/는 어디 올리지만 않으면 괜찮다고 했다.',
-      '{아이}이/가 사진을 넘겨 보더니 하나만 남기고 지우라고 했다. 알았다고 하고 세 장 다 앨범에 꽂았다.',
-      '{아이}은/는 휴대폰만 들면 얼굴부터 돌린다. 잘 나온 건 없는데 중2 여름이 딱 이랬다.',
+      '삐진 얼굴도 브이도 다 찍었다. {아이}은/는 10년 뒤에는 이 사진부터 지우겠다고 했다.',
+      '둘 가운데 하나는 놓쳤다. {아이}이/가 사진을 넘겨 보더니 지우라길래 알았다고 하고 앨범에 꽂았다.',
+      '{아이}은/는 휴대폰만 들면 얼굴부터 돌린다. 노린 건 하나도 못 찍었는데 중2 여름이 딱 이랬다.',
     ],
     grad: [
-      '{아이}이/가 사진을 보더니 교복 입은 건 이게 제일 낫다고 했다. 집에 오자마자 뽑아서 냉장고에 붙였다.',
-      '{아이}은/는 졸업식 내내 이 얼굴이었다. 친구들 앞이라 웃기가 쑥스러웠다고 한다.',
-      '3년 만의 졸업식인데 사진은 이렇게 나왔다. {아이}이/가 그래도 냉장고에는 하나 붙이자고 했다.',
+      '얌전한 건 할머니 댁 액자로 가고, 꽃다발을 번쩍 든 건 친구들 단톡방으로 갔다. 냉장고에도 한 장 붙이기로 했다.',
+      '부탁받은 둘 가운데 하나만 찍었다. 나머지 하나는 집에 와서 교복을 한 번 더 입고 찍기로 했다.',
+      '3년 만의 졸업식인데 부탁받은 건 하나도 못 찍었다. {아이}이/가 그래도 냉장고에는 하나 붙이자고 했다.',
     ],
   }
   const hard = [
@@ -119,12 +140,12 @@ const playDays = (() => {
     '제대로 나온 게 없다. {아이}이/가 지우라고 하길래 지우는 척하고 남겨 뒀다.',
   ]
   const alone = {
-    summer3: '잠깐도 서 있지를 않아서 다 이렇게 나왔다. 할머니한테 보내 드렸더니 이게 제일 {아이} 같다고 하신다.',
+    summer3: '할머니가 부탁한 건 하나도 못 찍었다. 그래도 보내 드렸더니 이게 제일 {아이} 같다고 하신다.',
   }
   const rung = (kind) => [2, 2, 1, 0, 0][kinds[kind].tier]
-  function afterLine(s, id, kind) {
+  function afterLine(s, id, kind, met = null) {
     const key = dayKey(s, id),
-      n = rung(kind)
+      n = met == null ? rung(kind) : 2 - met
     if (id === 'stage' && hardDay(s)) return tell(s, hard[n])
     return tell(s, (n === 2 && on(s, 'separate') && alone[key]) || (after[key] || after.stage2)[n])
   }
@@ -140,8 +161,12 @@ const playDays = (() => {
     })
     const best = bestOf(shots),
       kind = shots[best].k,
-      text = afterLine(s, id, kind),
+      got = metOf(s, id, shots),
+      met = got.length ? got.filter((i) => i >= 0).length : null,
+      text = afterLine(s, id, kind, met),
       rec = { id, turn: s.turn, place, title, shots, best, text }
+    // 어느 부탁을 채운 사진인지 사진에 적어 둔다.
+    got.forEach((i, n) => i >= 0 && (shots[i].ask = wantsOf(s, id).list[n].name))
     ;(s.snaps ||= []).push(rec)
     if (id === 'summer') took(s)
     // 그날 앨범에 이미 꽂힌 사진이 있으면 내가 찍은 것으로 바꾼다.
@@ -149,7 +174,7 @@ const playDays = (() => {
       const row = list.findLast((r) => r.turn === s.turn && (r.title === title || r.title === '여름방학: ' + title))
       if (row) Object.assign(row, { place, shot: shots[best] })
     }
-    return { rec, best, kind, text, moved: applyEffects(s, gains(s, kind)) }
+    return { rec, best, kind, text, moved: applyEffects(s, met == null ? gains(s, kind) : ['', '신뢰+2 스트레스-1', '신뢰+3 스트레스-2'][met] || (kinds[kind].tier > 1 ? '신뢰+1' : gains(s, kind))) }
   }
   // 화면 없이 지나가는 집의 사진. 체력이 좋은 부모가 조금 더 잘 찍는다.
   function autoShots(s, id) {
@@ -463,6 +488,6 @@ const playDays = (() => {
   return {
     seats, summerOn, stageOn, gradOn, hardDay, kinds, nameShot, bestOf, keep, autoShots, autoDay, summerPlace, gradRow, pinGrad, afterLine, pin, pageOf, pagesOf,
     bags, WIDE, TALL, cellsOf, roomFor, firstRoom, settleBag, keepBag, autoBag, campOn,
-    yutOn, hides, walk, leftTo, throws, YUT_SWEET, castYut, oddsOf, yutStart, moveYut, wonYut, spots, bestYut, aheadYut, yutSays, settleYut, autoYut,
+    wantsOf, asked, metOf, yutOn, hides, walk, leftTo, throws, YUT_SWEET, castYut, oddsOf, yutStart, moveYut, wonYut, spots, bestYut, aheadYut, yutSays, settleYut, autoYut,
   }
 })()

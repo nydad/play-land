@@ -374,8 +374,14 @@ const packPlay = (() => {
         }
         paint()
         el('board').onclick = (e) => {
-          const man = e.target.closest('.yt-pick')
-          if (man) asked?.(+man.dataset.at)
+          if (!e.target.closest('.yt-pick')) return
+          // 바로 옆 칸이면 두 단추가 겹친다. 손가락에서 가까운 말로 친다.
+          const far = (n) => {
+              const b = n.getBoundingClientRect()
+              return Math.hypot(b.left + b.width / 2 - e.clientX, b.top + b.height / 2 - e.clientY)
+            },
+            man = e.detail ? [...el('board').querySelectorAll('.yt-pick')].reduce((a, b) => (far(b) < far(a) ? b : a)) : e.target.closest('.yt-pick')
+          asked?.(+man.dataset.at)
         }
         el('hand').dataset.ask = '1'
         el('hand').insertAdjacentHTML('beforeend', `<div class="yt-pair">${list.map((at, i) => btn(`${i ? '뒤의 말' : '앞의 말'}<small>${hint(playDays.moveYut(board, 'us', at, n))}</small>`, () => asked?.(at), 'option')).join('')}</div>`)

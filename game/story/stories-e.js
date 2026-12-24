@@ -1142,7 +1142,7 @@ const storiesE = (() => {
       alarm: 'letter',
       form: 'bill',
       title: '전단지 뒷면에 적은 돈 계산',
-      // 정시 발표가 첫 주에 있어서, 그사이 붙었을 수도 있다.
+      // 정시 발표가 같은 주에 먼저 있어서, 그사이 붙었을 수도 있다.
       lines: (s) => {
         const c = s.registered != null && typeof offerCosts === 'function' ? offerCosts(s, colleges[s.registered]) : null
         if (c) return [['첫 학기 등록금', c.fee - c.aid], [c.local ? '노트북, 책, 차비' : '방값, 이불, 노트북', c.travel + 160]]

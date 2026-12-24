@@ -37,8 +37,8 @@ function storyBook() {
     typeof storiesL === 'undefined' ? [] : storiesL,
     // u 는 고를 일이 비던 달(고2~고3 여름, 방학)의 이야기다.
     typeof storiesU === 'undefined' ? [] : storiesU,
-    // 고를 일이 비던 달의 이야기
-    typeof storiesU === 'undefined' ? [] : storiesU,
+    // v 는 그러고도 심심하던 봄, 중1 여름, 고2 11월, 고3 1월의 이야기다.
+    typeof storiesV === 'undefined' ? [] : storiesV,
     // 같이 사는 동물(thinglist.js)
     typeof storiesPet === 'undefined' ? [] : storiesPet,
     affairStories,
@@ -167,6 +167,8 @@ function scheduledTasks(s, turn = s.turn) {
   // 수련회 전날 밤의 가방과 설날 윷놀이(playdays.js, 화면은 pack.js)
   if (playDays.campOn(turn, s)) task('camp', 2)
   if (playDays.yutOn(turn, s)) task('yut', 3)
+  // 봄에 아이가 달력에 동그라미를 친 날. 초등학교에서 보내는 마지막 어린이날이라 어느 집이나 온다.
+  if (y === 3 && m === 5) tale('v-lastday', 0)
   // 고1 6월 실험은 7월 성적표의 과학에, 고2 4월 발표는 7월 성적표의 사회에 들어간다.
   if (y === 7 && m === 6) tale('c-socks', 2)
   if (y === 8 && m === 4) tale('d-survey', 1)
@@ -476,6 +478,7 @@ const sameSeat = [
   ['a-bill', 'f-autopay'], // 나가는 돈을 다 더해 본 날
   ['b-cars', 'c-night-ride'], // 밤에 차를 대고 아이를 기다린 날
   ['c-chuseok', 'd-chuseok'], // 고등학생이 된 뒤의 추석
+  ['v-locked', 'v-contest'], // 발표와 중간고사가 있는 고2 4월
 ]
 // 이름만 다르고 거의 같은 일. 한쪽을 겪은 집에는 다른 쪽이 오지 않는다. 고비(h-)도 여기에 넣는다.
 const twins = [
@@ -646,7 +649,8 @@ function issueMonth(s) {
     }
   }
   if (finished(s) || (y >= 9 && m === 12)) s.board = planBoard(s)
-  if (y >= 9 && m === 2 && s.admission === '정시') add({ kind: 'decisions', regular: true, week: 0 })
+  // 정시 발표는 2월 8일부터 10일까지라 둘째 주다. 첫째 주의 졸업식보다 뒤에 온다.
+  if (y >= 9 && m === 2 && s.admission === '정시') add({ kind: 'decisions', regular: true, week: 1 })
   for (const task of scheduledTasks(s)) {
     add(task)
     if (task.kind === 'route') s.flags.rode = true
@@ -1063,6 +1067,9 @@ function halfWay(s, e, p) {
 }
 const halfFx = (p, half) =>
   !half ? '' : readEffects(p.fx).filter(([k, n]) => moodKeys.includes(k) && n * half < 0).map(([k, n]) => k + (n > 0 ? '-' : '+') + round(Math.abs(n) / 2)).join(' ')
+// 실제로 움직인 만큼의 반만 되돌린다. 사이가 이미 좋은 집은 오르는 폭이 작아서, 적힌 수의 반을 빼면 아이가 좋아한 날에 사이가 내려간다.
+const halfMove = (s, plain, half) =>
+  plain.filter(([k, n]) => moodKeys.includes(k) && n * half < 0).map(([k, n]) => [k, adjust(s, k, round(-n / 2))]).filter(([, n]) => n)
 // 좋아하는 것도 자꾸 하면 시들하다. 요즘 고른 다섯 번 가운데 두 번이 같은 방식이면 덤이 반으로 준다.
 const staleNow = (s, mark) => (s.lately || []).filter((m) => m === mark).length > 1
 const staleFx = '신뢰+1 의욕+1'
@@ -1097,20 +1104,21 @@ const learnedLines = {
   정보: ['{나}이/가 알아 온 걸 길게 얘기하면 딴 데를 본다.', '{나}이/가 이것저것 알아 오면 꼼꼼히 다 들여다본다.'],
   맡기기: ['혼자 알아서 하라고 하면 뭐부터 할지 몰라 헤맨다.', '혼자 해 보라고 맡기면 더 잘하더라.'],
 }
-// 그 자리에서는 웃었거나 서운해했지만, 잘 맞는 방식인지는 다르게 보인 날에 뜨는 말. [싫어하는 쪽, 좋아하는 쪽]
+// 그 자리에서는 웃었거나 서운해했지만, 성격으로는 반대인 날에 뜨는 말. [싫어하는 쪽, 좋아하는 쪽]
+// 결과 글은 이야기마다 달라서 그날 아이가 무엇을 했는지는 적지 않는다. ‘이번에는’으로 그 글과 잇고, 평소에 어떤지만 말한다.
 const halfLines = {
-  나서기: ['고맙다고는 했는데, {나}이/가 대신 나서는 건 좀 창피한 모양이다.', '툴툴대기는 했는데, {나}이/가 나서 준 게 싫지는 않은 눈치다.'],
-  기다리기: ['괜찮다고는 했는데, {나}이/가 말이 없으면 화났나 하고 눈치를 본다.', '서운해하기는 했는데, 캐묻지 않은 건 편했던 모양이다.'],
-  밀기: ['하기는 했는데, 더 하라는 말이 부담스러운 눈치다.', '입은 나왔는데, 해 보라는 말에 오기는 생긴 모양이다.'],
-  쉬게: ['쉬기는 했는데, 자기가 못해서 쉬라는 줄 알고 찜찜해한다.', '투덜거리기는 했는데, 쉬라는 말은 반가웠던 모양이다.'],
-  돈: ['받기는 받았는데, 사 준다고 마음이 크게 움직이는 아이는 아니다.', '입은 나왔는데, 갖고 싶던 게 생기니 금세 누그러졌다.'],
-  아끼기: ['알겠다고는 했는데, 아끼자는 말에 조금 시무룩하다.', '아쉬워하기는 했는데, 싼 걸 찾는 건 재미있는 눈치다.'],
-  함께: ['같이 있기는 했는데, 혼자 있을 틈도 있었으면 하는 눈치다.', '틱틱대기는 했는데, {나}이/가 옆에 있는 게 싫지는 않은 모양이다.'],
-  규칙: ['지키기는 하는데, 정해 준 대로 하는 게 답답한 모양이다.', '입은 나왔는데, 딱 정해 주니 오히려 편한 눈치다.'],
-  웃기: ['웃기는 했는데, 진지하게 들어 줬으면 하는 눈치다.', '어이없어하기는 했는데, 농담 한마디에 조금은 풀린 모양이다.'],
-  묻기: ['대답은 했는데, 자꾸 묻는 건 귀찮은 모양이다.', '불편해하기는 했는데, 물어봐 준 건 고마운 눈치다.'],
-  정보: ['듣기는 했는데, 설명이 길어지자 딴 데를 봤다.', '귀찮아하기는 했는데, {나}이/가 찾아온 자료는 끝까지 읽었다.'],
-  맡기기: ['해 보기는 했는데, 뭐부터 할지 정해 줬으면 하는 눈치다.', '서운해하기는 했는데, 혼자 정하는 건 마음에 든 모양이다.'],
+  나서기: ['{나}이/가 대신 나서는 일이 잦으면 창피해한다.', '{나}이/가 대신 나서 주면 든든해한다.'],
+  기다리기: ['{나}이/가 며칠씩 말이 없으면 화난 줄 안다.', '{나}이/가 기다려 주면 먼저 와서 말한다.'],
+  밀기: ['더 하라는 말을 자꾸 들으면 하던 것도 하기 싫어한다.', '조금만 더 해 보라고 하면 신이 나서 한다.'],
+  쉬게: ['쉬라는 말을 자꾸 들으면 자기가 못해서 그러는 줄 안다.', '쉬어도 된다고 하면 얼굴이 펴진다.'],
+  돈: ['자꾸 돈이나 선물로 달래면 별로 안 좋아한다.', '갖고 싶던 걸 사 주면 금세 기분이 풀린다.'],
+  아끼기: ['아끼자는 말을 자꾸 들으면 시무룩해진다.', '아끼자고 하면 자기가 먼저 싼 걸 찾아본다.'],
+  함께: ['{나}이/가 날마다 붙어 있으면 답답해한다.', '{나}이/가 옆에 앉아만 있어도 기분이 풀린다.'],
+  규칙: ['정해 준 대로 할 일이 많아지면 답답해한다.', '규칙을 정해 주면 오히려 편해한다.'],
+  웃기: ['진지한 얘기까지 농담으로 넘기면 속상해한다.', '{나}이/가 농담 한마디만 해도 웃고 풀린다.'],
+  묻기: ['같은 걸 자꾸 물으면 입을 다문다.', '왜 그러는지 물어봐 주는 걸 좋아한다.'],
+  정보: ['설명이 길어지면 딴 데를 본다.', '{나}이/가 알아 온 걸 꼼꼼히 다 들여다본다.'],
+  맡기기: ['매번 알아서 하라고 하면 뭐부터 할지 몰라 헤맨다.', '혼자 해 보라고 맡기면 더 잘한다.'],
 }
 // 이 방식으로 알 수 있는 성향. 얼마나 감이 왔는지를 화면이 칸으로 그린다.
 function askedBy(s, mark) {
@@ -1128,7 +1136,7 @@ function learn(s, mark, half = 0) {
   return {
     mark,
     like,
-    text: tell(s, (half ? '{아이}이/가 ' + halfLines[mark][like > 0 ? 1 : 0] : '{아이}은/는 ' + learnedLines[mark][like > 0 ? 1 : 0])),
+    text: tell(s, (half ? `{아이}은/는 이번에는 ${like > 0 ? '안 통했지만 평소에는' : '괜찮았지만'} ` + halfLines[mark][like > 0 ? 1 : 0] : '{아이}은/는 ' + learnedLines[mark][like > 0 ? 1 : 0])),
     half: !!half,
     about: askedBy(s, mark),
     ...(nature ? { nature, moved: applyEffects(s, natureGift) } : {}),
@@ -1331,6 +1339,8 @@ function openStory(s, item) {
       high: typeof p.high === 'string' ? p.high : '',
       again: !!p.again,
       rule: (!(p.again || p.gift || p.dare) && ruleRow(e.id, i)?.months) || 0,
+      // 약속을 지키는 동안 달마다 나가는 돈
+      ruleWon: (!(p.again || p.gift || p.dare) && -(readEffects(ruleRow(e.id, i)?.keep || '').find(([k]) => k === '현금')?.[1] || 0)) || 0,
       bond: bondOf(p.fx),
       // 큰일이 될 이야기에서는 이름을 밝히지 않고 커질 일인지만 알려 준다.
       heat: s.affair || affairByOpen(e.id) ? p.heat || 0 : 0,
@@ -1343,6 +1353,8 @@ function openStory(s, item) {
       // 냉장고에 붙인 다짐이 깨지는 보기
       vow: vows.mark(s, e, p),
     }))
+    // 별 붙인 통장 부탁을 이번 달에 놓치게 되는 보기
+    .map((p) => ({ ...p, slip: (typeof asks !== 'undefined' && asks.slip(s, p.ruleWon - (p.chips.find((c) => c.key === '현금' && c.n < 0)?.n || 0))) || null }))
     .map((p) => (p.i === veil ? hideMood(s, p, list[p.i]) : p))
     .sort((a, b) => seat[a.i] - seat[b.i])
   // 돈이 없어 모두 막히면 가장 싼 길은 열어 둔다.
@@ -1507,6 +1519,8 @@ const weighty = (e) => (e.weighty ??= e.pick.some((p) => readEffects(p.fx).some(
 const canPass = (e) => isLight(e) && !weighty(e) && !!(handedRow(e) || tellsItself(e))
 // 고르지도 않았는데 한 번에 크게 움직이면 안 된다. 마음은 8, 과목은 3점, 돈은 50만 원부터가 크다. 그런 쪽은 내가 고를 때만 한다.
 const bigShift = (p) => p.chips.some((c) => (c.key === '현금' ? c.n < -50 : stirOf([c.key, c.n]) >= 8))
+// 5만 원이 넘는 돈은 묻지 않고 쓰지 않는다. 저절로 지나간 날에 통장이 줄어 있으면 속은 것 같다.
+const dearly = (p) => p.chips.some((c) => c.key === '현금' && c.n < -5)
 // 지금 방향에 맞는 방식과, 그동안 내가 자주 고른 방식. 내가 정하지 않은 작은 일은 이대로 간다.
 const dirManner = {
   study: { 밀기: 1, 정보: 0.7, 규칙: 0.5 },
@@ -1518,7 +1532,7 @@ const dirManner = {
 function usualPick(s, e, view) {
   const all = Math.max(4, sum(Object.values(s.style || {})))
   const rows = view.picks
-    .filter((p) => !p.why && !p.risk && !p.gift && !p.rule && !p.vow?.bad && !bigShift(p))
+    .filter((p) => !p.why && !p.risk && !p.gift && !p.rule && !p.vow?.bad && !bigShift(p) && !dearly(p))
     .map((p) => ({
       p,
       n:
@@ -1527,8 +1541,8 @@ function usualPick(s, e, view) {
         p.like * 0.7 +
         // 고르지도 않았는데 큰돈이 나가면 안 된다.
         p.chips.reduce((a, c) => a + (c.key === '현금' && c.n < 0 ? c.n / (s.현금 < 60 ? 8 : 22) : 0), 0) +
-        // 고르지도 않았는데 식구 사이가 틀어져도 안 된다. 그런 쪽은 내가 정하겠다고 할 때만 한다.
-        [...p.chips, ...(p.hidden?.chips || [])].reduce((a, c) => a + (['신뢰', '부부'].includes(c.key) && c.n < -2 ? c.n / 3 : 0), 0) +
+        // 고르지도 않았는데 식구 사이가 틀어지거나 아이가 크게 실망해도 안 된다. 그런 쪽은 내가 정하겠다고 할 때만 한다.
+        [...p.chips, ...(p.hidden?.chips || [])].reduce((a, c) => a + ((['신뢰', '부부'].includes(c.key) && c.n < -2) || (c.key === '열정' && c.n <= -4) ? c.n / 3 : 0), 0) +
         roll(s, 'usual/' + e.id + p.i, 0) * 0.6,
     }))
   // 고를 수 있는 것이 하나뿐이면 하던 대로 한 것이 아니라 어쩔 수 없었던 것이다. 그런 일은 내가 본다.
@@ -1567,7 +1581,7 @@ function passOf(s, item, lent = null) {
   if (!light || (item.from && !item.from.his && tailMine(e))) return null
   const view = openStory(s, item),
     // 큰돈이 들거나 수치가 크게 움직이는 일은 누가 하든 나한테 먼저 묻는다.
-    open = (i) => view.picks.some((p) => p.i === i && p.why === '' && !p.vow?.bad && !bigShift(p)),
+    open = (i) => view.picks.some((p) => p.i === i && p.why === '' && !p.vow?.bad && !bigShift(p) && !dearly(p)),
     ways = []
   if (row?.pick != null && !on(s, 'separate') && open(row.pick))
     ways.push({
@@ -1794,7 +1808,7 @@ function choose(s, item, i, by = '') {
     stale = like > 0 && !by && staleNow(s, p.mark),
     guessed = !by && !!view.picks.find((v) => v.i === i)?.hidden,
     plain = applyEffects(s, fx),
-    liked = applyEffects(s, half ? halfFx(p, half) : fresh ? firstFx : share(stale ? staleFx : likeFx[like])),
+    liked = half ? halfMove(s, plain, half) : applyEffects(s, fresh ? firstFx : share(stale ? staleFx : likeFx[like])),
     moved = joinMoved(plain, liked),
     // 무엇 때문에 더 움직였는지. 결과 화면이 ‘좋아하는 방식이라 +3’처럼 적는다.
     causes = liked.length ? [{ by: half ? (half > 0 ? 'less' : 'half') : stale ? 'stale' : like > 0 ? 'like' : 'dislike', moved: liked, nature: askedBy(s, p.mark)?.name || '' }] : []
@@ -1904,6 +1918,9 @@ function choose(s, item, i, by = '') {
     r.place || p.place || e.place,
     !!e.photo,
   )
+  // 치킨집이나 극장처럼 이름표로 정해지는 자리는 앨범에서도 그 자리로 보인다.
+  const tag = r.tag || (r.place ? '' : p.tag) || (r.place || p.place ? '' : e.tag)
+  if (tag) entry.tag = tell(s, tag)
   if (e.photo) Object.assign(entry, { who: r.who || castOf(s, e), face: r.face || p.face || e.face || '' })
   if (typeof onceTold === 'function') onceTold(s, e, view.title, then)
   const at = s.queue.indexOf(item)

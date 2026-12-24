@@ -246,16 +246,19 @@ function adjust(s, key, d) {
         : limit(before + d)
   return round(s[key] - before)
 }
-// 이미 가까운 사이는 같은 일로 더 가까워지기 어렵다. 60을 넘으면 오르는 폭이 줄어든다.
-// 입시 정보도 많이 알수록 새로 들을 말이 적다.
-const soften = (s, key, n) =>
-  n <= 0
-    ? n
-    : key === '정보'
-      ? Math.max(0.5, round(n * (1 - s.정보 / 125)))
-      : ['신뢰', '다른신뢰', '부부', '열정'].includes(key) && s[key] > 60
-        ? Math.max(Math.min(n, 1), round(n * (1 - (s[key] - 60) / 50)))
-        : n
+// 이미 높은 수치는 같은 일로 더 올리기 어렵다. 사이와 의욕은 66부터 조금씩 덜 오르고, 75를 넘으면 무엇이든 뚝 떨어져서
+// 90 위에서는 한 번에 1씩만 오른다. 내려가는 폭은 어디에서나 그대로다. 입시 정보도 많이 알수록 새로 들을 말이 적다.
+const climbFrom = { 신뢰: 66, 다른신뢰: 66, 부부: 66, 열정: 66, 자율: 75, 성실: 75, 집중: 75, 친구: 75 }
+const climbRate = (x, from) => (x < from ? 1 : x < 75 ? 1 - (x - 66) / 30 : Math.max(0.17, 0.7 - (x - 75) * 0.04))
+// 한 칸씩 밟아 올라간다. 74에서 11을 받아도 처음 폭 그대로 85까지 뛰지 않는다.
+function risen(s, key, n) {
+  const from = climbFrom[key]
+  if (!from || n <= 0 || s[key] + n <= from) return n
+  let x = s[key]
+  for (let left = n; left > 0 && x < 100; left--) x += Math.min(1, left) * climbRate(x, from)
+  return Math.max(Math.min(n, 0.6), round(x - s[key]))
+}
+const soften = (s, key, n) => (n > 0 && key === '정보' ? Math.max(0.5, round(n * (1 - s.정보 / 125))) : risen(s, key, n))
 // '신뢰+3 현금-5' 를 반영하고 실제로 움직인 만큼을 돌려준다.
 const interestNames = ['인문', '자연', '의약', '예술']
 function applyEffects(s, text) {

@@ -479,6 +479,8 @@ test(`기숙사: 학기 중 평일에 아이가 집에 있는 글이 하나도 �
           lines++
           // 식구 단톡방에는 기숙사에 있는 아이도 들어 있다.
           if (['dorm', 'high'].includes(l.act) || l.place === 'chat') continue
+          // 시험 점수가 나왔다는 소식은 아이가 집에 없어도 온다. 아이가 한 말이 붙으면 전화로 한 말이어야 한다.
+          if (l.act === 'exam' && (!l.text.includes('“') || l.text.includes('전화로'))) continue
           // 힘이 보이는 줄 가운데 학교에서 벌어진 일은 기숙사에 있는 아이가 전화로 들려준 것이다.
           // 물건 줄은 아이가 없어도 되는 것(alone)만 골라 낸다. 집에 남은 물건 얘기라 아이 이름이 나올 수 있다.
           if (away && (l.kept || l.thing || l.pet) && e.adultsOnly.has(l.who)) continue

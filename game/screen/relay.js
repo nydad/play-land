@@ -34,48 +34,13 @@ const relay = (() => {
       c = board(),
       g = c.getContext('2d')
     g.drawImage(back, 0, 0, W, H)
-    // second 는 휴대폰을 든 둘째 그림이다(docs/art-request.md). 들어오기 전까지는 kids 에 손과 휴대폰을 그려 넣는다.
-    const drawn = holding && extraArt.includes('second'),
-      sheet = drawn ? 'second' : 'kids'
+    // second 는 휴대폰을 든 둘째 그림이다(docs/art-request.md).
+    const sheet = holding ? 'second' : 'kids'
     await new Promise((done) => startKit.ready([sheet], done))
     const size = 640
-    g.drawImage(startKit.sprite(sheet, (girl ? 0 : 4) + (drawn && holding === 2 ? 1 : 0)), W / 2 - size * 0.55, H - size + 4, size, size)
-    if (holding && !drawn) phone(g, W / 2 - 6, H - 66)
+    g.drawImage(startKit.sprite(sheet, (girl ? 0 : 4) + (holding === 2 ? 1 : 0)), W / 2 - size * 0.55, H - size + 4, size, size)
     return c
   }
-  // 임시: 휴대폰을 든 손. second 그림이 들어오면 이 함수째 뺀다.
-  function phone(g, x, y) {
-    const u = 6,
-      box = (col, a, b, w, h) => {
-        g.fillStyle = col
-        g.fillRect(Math.round(x + a * u), Math.round(y + b * u), w * u, h * u)
-      }
-    // 휴대폰 뒷면
-    box('#2a1b33', -22, -13, 44, 24)
-    box('#2a1b33', -23, -12, 46, 22)
-    box('#5d6aa6', -22, -12, 44, 22)
-    box('#7e8bc4', -21, -12, 42, 2)
-    box('#46518a', -21, 8, 42, 2)
-    // 렌즈
-    box('#2a1b33', 8, -9, 10, 10)
-    box('#8f9bd0', 9, -8, 8, 8)
-    box('#241a30', 10, -7, 3, 3)
-    box('#241a30', 13, -4, 3, 3)
-    box('#dff1ff', 10, -7, 1, 1)
-    box('#ffe9a0', 14, -7, 2, 2)
-    // 양쪽에서 잡은 손
-    for (const side of [-1, 1]) {
-      const at = (a, w) => (side < 0 ? -a - w : a)
-      box('#6d2f2a', at(17, 14), -4, 14, 19)
-      box('#f0b083', at(18, 12), -3, 12, 18)
-      box('#ffcfa3', at(18, 11), -3, 11, 3)
-      for (const v of [1, 5, 9]) {
-        box('#c57f5a', at(17, 7), v, 7, 1)
-        box('#ffcfa3', at(17, 7), v + 1, 7, 2)
-      }
-    }
-  }
-
   // ── 넘기는 틀 ──
   // view 를 start 로 둔다. 그래야 뒤로 가기와 저장이 첫 화면과 똑같이 움직이고, 졸업한 집의 저장을 건드리지 않는다.
   function sheet(cls, body, back) {
@@ -121,8 +86,8 @@ const relay = (() => {
       text.className = ''
       void text.offsetWidth
       text.className = 'in'
-      // 마지막 말은 휴대폰을 내리고 한다. 그 그림이 있을 때만 바꾼다.
-      if (young && at === lines.length - 1 && extraArt.includes('second')) put1(behind, kidShot(girlOf(r), 'gate', 2))
+      // 마지막 말은 휴대폰을 내리고 한다.
+      if (young && at === lines.length - 1) put1(behind, kidShot(girlOf(r), 'gate', 2))
       if (flip) {
         el.classList.add('turned')
         sfx('page')
@@ -153,8 +118,8 @@ const relay = (() => {
         say(
           r,
           e.tidy
-            ? '“너는 5학년 되던 날 신발을 나란히 벗어 놓고 들어왔어.” 그 말을 했더니 {아이}은/는 기억이 안 난다면서, 자기 애는 어떻게 벗어 놓는지 내일 보고 알려 주겠다고 했다.'
-            : '“너는 5학년 되던 날 신발 한 짝을 거실까지 날렸어.” 그 말을 했더니 {아이}은/는 자기 애는 안 그럴 거라고 했다.',
+            ? '“너는 5학년 되던 날 신발을 나란히 벗어 놓고 들어왔어.” 내가 그 얘기를 했더니 {아이}은/는 기억이 안 난다면서, 자기 애는 어떻게 벗어 놓는지 내일 보고 알려 주겠다고 했다.'
+            : '“너는 5학년 되던 날 신발 한 짝을 거실까지 날렸어.” 내가 그 얘기를 했더니 {아이}은/는 자기 애는 안 그럴 거라고 했다.',
         ),
       ],
     ]

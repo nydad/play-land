@@ -364,8 +364,8 @@ const {
 
   // ── 남들 앞에 서는 날 ─────────────────────────────────
   // 신청서 → 집에서 하는 연습 → 부모석 → 첫 박수 → 그날 있었던 일 → 등수와 아이들 말.
-  // 중1은 할 말을 까먹은 아이에게 알려 주고(word), 중3은 합창에 맞춰 손뼉을 치고(beat), 고2는 셋이 사진을 찍는다(three).
-  // 초5와 고1은 아이 사진을 찍는다(snap, snaps.js). 중3은 2월 졸업식에서 사진을 찍으므로 가을에는 다른 것을 한다.
+  // 중1과 고1은 할 말을 까먹은 아이에게 알려 주고(word), 중3은 합창에 맞춰 손뼉을 치고(beat), 고2는 셋이 사진을 찍는다(three).
+  // 초5는 아이 사진을 찍는다(snap, snaps.js). 중3은 2월 졸업식에서 사진을 찍으므로 가을에는 다른 것을 한다.
   // 웃을 일이 없는 가을에는 끝까지 보고 박수만 친다. 셈과 등수, {이웃}은 yeardays.js 에 있다.
   // paper 신청서가 온 날, sheet 순서지(셋째 줄이 우리 아이), just 바로 앞 순서, hush 끝난 직후의 객석
   const falls = {
@@ -450,6 +450,9 @@ const {
       ],
       just: '바로 앞은 로봇이었다. 로봇이 허리를 굽히길래 {짝}도 같이 인사를 했다. 부모가 몇 명 안 와서 다들 봤다.',
       sit: '맨 뒷줄에 앉기',
+      seat: 'word',
+      tip: ['{아이}이/가 적어 온 종이를 책상에 두고 나왔어요', '막히는 데서 맞는 말을 골라 입 모양으로 알려 주세요'],
+      hit: '…',
       few: true,
       hush: '끝났다. 부모 여섯 명이 서로 눈치를 본다.',
     },
@@ -480,6 +483,13 @@ const {
     const alone = shunned(s) ? day.acts.filter((a) => !/\{친구\}/.test(a.name)) : day.acts
     return alone.length > 1 ? alone : day.acts
   }
+  const soreSkit = [
+    '요즘 학교에서는 서먹하다면서도 토요일마다 {친구}이/가 와서 둘이 연습했다. 방문 너머로 누가 틀렸는지 따지는 소리가 나다가, 조금 있으면 또 둘이 웃었다.',
+    '문 앞에 과자 놓고 오기',
+    'roomDay',
+    'friend',
+    'home',
+  ]
   // 무대에 서기까지 집에서 벌어진 일. [글, 단추, 장소, 누가, 얼굴]
   const rehearsals = {
     song: [
@@ -806,7 +816,9 @@ const {
   ]
   function homeView(item, day) {
     const hush = heavy() && aching(s) && hushPractice[/relay|cheer|map|foam|food/.test(item.show.key) ? 0 : 1]
-    const [text, go, place, who, look] = hush || rehearsals[item.show.key] || []
+    // 단짝과 틀어져 있는 동안에는 웃는 소리만 난다고 하지 않는다.
+    const apartPals = !hush && item.show.key === 'skit' && s.affair && ['three', 'cut'].includes(s.affair.id)
+    const [text, go, place, who, look] = hush || (apartPals ? soreSkit : rehearsals[item.show.key]) || []
     if (!text) return dayView(item, day)
     // area 는 지금 사는 동네의 길이다.
     const at = place === 'area' ? 'area:' + s.area : place
@@ -913,6 +925,14 @@ const {
       late: ['내가 늦게 알려 줬더니 {아이}이/가 “그거 있잖아요” 하고 알아서 넘어갔다.', '신뢰+1'],
       none: ['나도 떨려서 하나도 못 알려 줬다. 집에 와서 {아이}이/가 왜 보고만 있었냐고 따졌다.'],
     },
+    // 고1. 같은 자리에 앉아도 아이가 컸다.
+    word7: {
+      all: ['막힌 데를 다 알려 줬다. {아이}이/가 집에 와서 종이를 책상에 두고 나온 걸 어떻게 알았냐고 물었다.', '신뢰+2'],
+      wrong: ['한 번은 엉뚱한 말을 알려 줬다. {아이}이/가 “{나}, 그건 진짜 아니었어” 하면서도 웃었다.', '신뢰+1'],
+      laughed: ['{아이}이/가 내년에는 부모님 자리를 없애 달라고 건의하겠다고 했다. 미안해서 야식을 시켰다.'],
+      late: ['내가 늦게 알려 줘서 {아이}이/가 알아서 넘어갔다. 집에 와서는 다음에는 종이부터 챙기겠다고 했다.', '신뢰+1'],
+      none: ['눈이 마주쳤는데 나도 답을 몰랐다. {아이}이/가 “괜찮아, 어차피 못 봤어” 하고 넘어가 줬다.'],
+    },
     three: {
       best: ['셋이 찍은 사진이 잘 나왔다. {아이}이/가 자기한테도 보내 달라고 했다.', '신뢰+2'],
       me: ['셋이 찍은 사진에서 나만 눈을 감았다. 그런데 {아이}이/가 이게 제일 좋다고 한다.', '신뢰+1'],
@@ -929,7 +949,7 @@ const {
     },
   }
   // 손을 안 쓰고 끝까지 본 무대. 해마다 남는 것이 같다.
-  const outcomeOf = ({ seat, kind, line }) => (line ? [line, ''] : outcomes[seat]?.[kind] || ['', '신뢰+1'])
+  const outcomeOf = ({ seat, kind, line }) => (line ? [line, ''] : (outcomes[seat + year(s)] || outcomes[seat])?.[kind] || ['', '신뢰+1'])
   // 아이 사진을 찍는 해에 막이 오르기 전에 보이는 말
   const snapTip = ['{아이} 사진을 세 장 찍을 수 있어요', '웃을 때 누르세요']
   const crowdLines = {
@@ -939,7 +959,7 @@ const {
     laughed: ['“푸하하하!”', '“아이고, 배야.”'],
   }
   const shotNames = { best: '셋 다!', me: '나 눈 감음', mate: '{짝} 눈 감음', kid: '아이 눈 감음', two: '둘이나 눈 감음' }
-  // 중1이 까먹는 말. [아이가 하다 만 말, 맞는 말, 입 모양이 비슷한 엉뚱한 말]
+  // 중1과 고1이 까먹는 말. [아이가 하다 만 말, 맞는 말, 입 모양이 비슷한 엉뚱한 말]
   const prompts = {
     bake: [
       ['빵을 부풀게 하는 건 바로…', '효모', '효자'],
@@ -955,6 +975,21 @@ const {
       ['헬로! 하우\u00a0아…', '유?', '우유?'],
       ['투 비, 오어 낫\u00a0투…', '비!', '비누!'],
       ['굿바이, 마이…', '프렌드!', '프라이팬!'],
+    ],
+    foam: [
+      ['거품 속에 가득 든 기체는 바로…', '산소', '산삼'],
+      ['이 실험에서 꼭 써야 하는 건…', '보안경', '돋보기안경'],
+      ['다 끝나면 거품은 물로…', '씻어요', '씹어요'],
+    ],
+    court: [
+      ['재판장님, 놀부는…', '무죄입니다', '부자입니다'],
+      ['제비 다리를 바로…', '치료했고', '튀김했고'],
+      ['배심원 여러분, 한 번만…', '믿어 주세요', '밀어 주세요'],
+    ],
+    lunch: [
+      ['제일 많이 나온 반찬은…', '돈가스', '도넛'],
+      ['다 더해서 날수로 나눈 값이…', '평균', '병균'],
+      ['그래서 영양사 선생님께…', '건의합니다', '거인입니다'],
     ],
   }
   // 손을 쓰는 부모석 둘. press 누름, step 흐르는 시간, look 지금 보이는 것, gauge 눈금, end 남은 것. c 는 화면 쪽 손잡이.
@@ -1682,9 +1717,9 @@ const {
   const FOOT = 0.963
   function body(g, pose, { x, floor, size }, { flip = false, lift = 0, squat = 0 } = {}) {
     const sheet = kidMini(),
-      grown = pose === 'up' ? bodyOf(year(s), s.family.girl) : null,
-      // 가만히 선 모습은 그 학년의 그림(grow)이 있으면 그것으로 세운다. 칸마다 키가 달라서 크기를 맞춘다.
-      own = grown?.sheet === 'grow' && cut('grow', grown.cell),
+      // 중학생은 가만히 선 모습을 grow 로 세운다. 초6과 고2는 뛰는 그림과 옷이 달라서 쓰지 않는다. 칸마다 키가 달라 크기를 맞춘다.
+      grown = pose === 'up' && [4, 6].includes(year(s)) ? bodyOf(year(s), s.family.girl) : null,
+      own = grown && cut('grow', grown.cell),
       img = own || (pose === 'up' ? stood(sheet) : cut(sheet, { hop: 5, down: 7, walk: 0 }[pose])),
       k = own ? 0.7 / grown.tall : 1
     // 온몸 그림이 아직 안 왔으면 먼저 온 얼굴로 그린다. 무대에 아무도 없는 것보다 낫다.
@@ -3035,9 +3070,9 @@ const {
       slab(p, '#c68a52', w * 0.44, -10, w * 0.12, floor + 8)
       fill(p, '#dba468', w * 0.455, 0, w * 0.018, floor)
     })
-    // 해마다 크는 그림(grow)이 오면 왼쪽에는 올해의 아이, 오른쪽에는 새 학년의 아이가 선다. 없는 동안에는 가방 멘 그림을 쓴다.
-    // 고3은 3월에 입던 교복과 겨울 패딩이다.
-    const older = [bodyOf(Math.min(8, y), s.family.girl), bodyOf(y === 9 ? 9 : Math.min(8, y + 1), s.family.girl)]
+    // 왼쪽에는 올해의 아이, 오른쪽에는 새 학년의 아이가 선다.
+    // 고2는 가디건에서 재킷으로, 고3은 교복에서 겨울 패딩으로 갈아입는다.
+    const older = [bodyOf(Math.min(8, y), s.family.girl), y === 8 ? {} : bodyOf(Math.min(9, y + 1), s.family.girl)]
     const stand = (mini, x, tall, dim, who) => {
       const { sheet, cell, tall: part } = older[who].still && cut(older[who].sheet, older[who].cell) ? older[who] : { sheet: mini, cell: 0, tall: 0.7 },
         img = cut(sheet, cell)
@@ -3055,7 +3090,7 @@ const {
     const mark = (x0, x1, tall, text, col) => {
       const at = floor - tall
       dotted(g, (p) => fill(p, col, x0, at - 3, x1 - x0, 6))
-      print(g, text, x0 < w * 0.4 ? w * 0.22 : w * 0.78, at - w * 0.018, w * 0.042, col)
+      print(g, text, x0 < w * 0.4 ? w * 0.25 : w * 0.77, at - w * 0.018, w * 0.039, col)
     }
     if (then) {
       stand(kidMini(), w * 0.21, tallest * (1 - gap), 0.75, 0)

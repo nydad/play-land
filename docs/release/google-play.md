@@ -8,7 +8,7 @@
 1. **지금 시작하면 빨라야 2027년 2월 초에 나온다.** 새 개인 계정은 시험하는 사람 12명이 14일 동안 빠지지 않아야 정식 출시를 신청할 수 있다 [G1·12/24](https://support.google.com/googleplay/android-developer/answer/14151465). 심사 시간까지 더하면 6주쯤이다(계산은 10장).
 2. **2,200원을 받으려면 사업자등록번호와 통신판매업 신고번호가 있어야 한다.** 한국 개발자가 유료 앱이나 앱 안 결제가 있는 앱을 내면 구글이 이 번호를 적으라고 한다 [G2·12/24](https://support.google.com/googleplay/android-developer/answer/6223646).
 3. **개인 계정으로 돈을 받으면 이름과 주소 전체, 전화번호가 스토어에 나온다** [G3·12/24](https://support.google.com/googleplay/android-developer/answer/13628312) [G2·12/24](https://support.google.com/googleplay/android-developer/answer/6223646). 집 주소를 쓸지 먼저 정해야 한다.
-4. **지금 아이콘은 바꿔야 한다.** 웃는 여자아이 얼굴 하나만 있다. 구글은 아이용이 아닌 앱이 어린 캐릭터를 앞에 세우면 거절할 수 있다고 적어 두었다 [G4·12/24](https://support.google.com/googleplay/android-developer/answer/9867159).
+4. **아이콘은 부모 그림으로 바꿨다.** 전에는 웃는 여자아이 얼굴 하나만 있었다. 구글은 아이용이 아닌 앱이 어린 캐릭터를 앞에 세우면 거절할 수 있다고 적어 두었다 [G4·12/24](https://support.google.com/googleplay/android-developer/answer/9867159).
 5. **무료로 낸 앱은 유료 앱으로 못 바꾼다.** 반대로 유료를 무료로 바꾸는 것은 된다 [G5·12/24](https://support.google.com/googleplay/android-developer/answer/6334373).
 6. **처음부터 유료 앱으로 내면 비공개 시험을 하는 12명도 앱을 사야 한다** [G6·12/24](https://support.google.com/googleplay/android-developer/answer/9845334).
 7. **수수료는 15%다.** 한국은 2026년 12월 31일부터 서비스 수수료 10%와 결제 수수료 5%로 나뉜다. 한 해 100만 달러까지 이 요율이다 [G7·12/24](https://support.google.com/googleplay/android-developer/answer/112622) [G8·12/24](https://blog.google/intl/ko-kr/products/android-play-hardware/play-developer-update-2026-kr/). 그 전에도 신청하면 15%라서, 수수료 때문에 서두르거나 미룰 까닭은 없다.
@@ -99,8 +99,8 @@
 우리 게임에서 할 일(추천):
 
 1. 대상 나이는 **‘만 18세 이상’ 하나만** 고른다. 같은 화면에 있는 ‘미성년자 막기’ 칸은 비워 둔다. 켜면 18세 미만은 검색도 설치도 못 한다 [G4·12/24](https://support.google.com/googleplay/android-developer/answer/9867159). 이 게임에 그렇게까지 막을 내용은 없다.
-2. **아이콘을 새로 그린다.** 부모가 주인공이 되게 한다. 예: 학원비 봉투를 든 손, 가방끈을 고쳐 주는 어른의 손, 성적표 앞에 앉은 부모. 지금 아이콘은 테두리와 둥근 모서리도 그려져 있는데, 구글은 네모 가득 채운 그림을 달라고 한다. 모서리는 구글이 깎는다 [G33·12/24](https://developer.android.com/distribute/google-play/resources/icon-design-specifications).
-3. 가로 그림은 지금 `card.webp`(어른 손이 가방끈을 고쳐 주는 그림)가 좋은 출발점이다. 아이 뒷모습이 여럿이니 어른을 더 크게 둔다.
+2. **아이콘은 새로 그렸다**(`store/icon-512.png`). 엄마와 아빠가 학사모를 함께 받쳐 든 그림이다. 구글은 네모 가득 채운 그림을 달라고 하고 모서리는 구글이 깎아서, 테두리와 둥근 모서리는 뺐다 [G33·12/24](https://developer.android.com/distribute/google-play/resources/icon-design-specifications).
+3. 가로 그림도 만들었다(`store/feature.jpg`). 부모 둘이 밤에 식탁에 앉은 그림이고, 왼쪽에 게임 이름이 있다.
 4. 화면 그림 첫 세 장은 돈, 부부, 원서처럼 부모가 고민하는 장면으로 고른다.
 5. 짧은 설명 첫 낱말을 ‘학부모’로 시작한다. ‘아이와 함께’, ‘어린이’, ‘교육용’은 쓰지 않는다. 분류는 ‘게임, 시뮬레이션’으로 한다.
 

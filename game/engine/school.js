@@ -287,7 +287,7 @@ function recordTerm(s) {
       (s.turn === 100 && k === 3 ? 44 + 4 * (s.flags.presentation ?? 1.5) : 50) +
         s.성실 * 0.27 +
         s.표현 * 0.21 +
-        s.자율 * 0.13 +
+        s.자율 * 0.145 +
         (roll(s, '수행' + k) - 0.5) * 10,
     )
     if (k === 4 && assessment) assessment.final = Math.round(raw)
@@ -525,7 +525,7 @@ function sitTrial(s) {
 // 졸업하면 학교 성적과 기록은 그대로 굳는다. 재수로 바뀌는 건 수능 점수뿐이다.
 function completedSchool(s) {
   const 내신 = round(mean(s.marks))
-  const 학종 = round(내신 * 0.72 + s.표현 * 0.1 + s.성실 * 0.09 + s.자율 * 0.09 + Math.min(s.portfolio, 7))
+  const 학종 = round(내신 * 0.72 + s.표현 * 0.1 + s.성실 * 0.09 + s.자율 * 0.1 + Math.min(s.portfolio, 7))
   return { 내신, 학종, 성실: s.성실, fields: patterns.map((t) => mean(t.map((k) => s[skills[k]]))) }
 }
 function roadmap(s) {
@@ -533,7 +533,7 @@ function roadmap(s) {
   const 학종 =
     year(s) === 10 && s.transcript
       ? s.transcript.학종
-      : round(내신 * 0.72 + s.표현 * 0.1 + s.성실 * 0.09 + s.자율 * 0.09 + Math.min(s.portfolio, 7))
+      : round(내신 * 0.72 + s.표현 * 0.1 + s.성실 * 0.09 + s.자율 * 0.1 + Math.min(s.portfolio, 7))
   const 정시 = s.mock.length
     ? round(mean(s.mock.slice(-2).map((t) => t.mean)))
     : round(mean(skills.slice(0, 5).map((t) => s[t])))
@@ -1517,7 +1517,7 @@ const { sitExam, gradeLines, middleReport, elementaryNote } = (() => {
     // 다섯 과목이 같이 흔들리는 날이 있다. 잘 잔 날과 배 아픈 날이다.
     const day = shake(s, '시험날/' + key, 7) + shake(s, '시험/' + key + k, 9) - worn(s) * 0.5
     const raw = s[skills[k]] * 0.93 + 3 + s.성실 * 0.063 + day - jasaGap(s, k)
-    const task = 50 + s.성실 * 0.27 + s.표현 * 0.21 + s.자율 * 0.13
+    const task = 50 + s.성실 * 0.27 + s.표현 * 0.21 + s.자율 * 0.145
     const rank = schoolRank(s, raw * 0.65 + Math.min(100, task) * 0.35, 0, k)
     const place = Math.log((200.5 - rank) / (rank - 0.5)) / 1.7
     return [Math.round(limit(curve(avg, place, 1.26), 7)), Math.round(avg), classBand(rank)]
@@ -2138,7 +2138,7 @@ const { sitExam, gradeLines, middleReport, elementaryNote } = (() => {
         60 +
           s.성실 * 0.26 +
           s.표현 * 0.13 +
-          s.자율 * 0.12 +
+          s.자율 * 0.14 +
           (s[sub] - normOf(s)) * 0.45 -
           worn(s) +
           shake(s, '수행/' + k, 14),

@@ -170,8 +170,8 @@ const { thingList, petKinds, petLines, storiesPet } = (() => {
     },
     {
       id: 'readcard', name: '여름 독서 도장판', at: ['wall', 'hook'], from: ['trip:6'],
-      got: '여름방학에 {아이}이/가 동네 도서관에서 받은 도장판이다. 스무 칸을 다 채웠는데 거의 다 만화책이다.',
-      come: { place: 'library', who: 'child', face: 'proud', run: 'walk', emote: '♪', t: '{아이}이/가 동네 도서관에서 여름 내내 받은 독서 도장판 스무 칸을 다 채워 왔다. 책 이름을 보니 거의 다 만화다. 그래도 벽에 붙여 줬다.' },
+      got: '여름방학에 {아이}이/가 동네 도서관에서 받은 도장판이다. 열여섯 칸을 다 채웠는데 거의 다 만화책이다.',
+      come: { place: 'library', who: 'child', face: 'proud', run: 'walk', emote: '♪', t: '{아이}이/가 동네 도서관에서 여름 내내 받은 독서 도장판 열여섯 칸을 다 채워 왔다. 책 이름을 보니 거의 다 만화다. 그래도 벽에 붙여 줬다.' },
       later: { after: 10, place: 'library', who: 'child', face: 'home', run: 'walk', fx: '국어+0.3', t: '도서관에 갔더니 사서 선생님이 {아이}을/를 알아보셨다. 방학에 만화책을 다 읽고 간 애라고 한다. 이번에는 소설책을 한 권 빌렸다.' },
     },
     {
@@ -243,7 +243,7 @@ const { thingList, petKinds, petLines, storiesPet } = (() => {
     },
     {
       id: 'familyphoto', name: '사진관 가족사진', at: ['case', 'coffee'],
-      got: '{아이} 중학교 교복을 찾은 날 동네 사진관에서 셋이 찍었다. 여섯 장을 찍었는데 셋 다 눈을 뜬 건 이거 하나다.',
+      got: '{아이} 중학교 교복을 찾은 날 동네 사진관에서 셋이 찍었다. 노란 모자는 {아이}이/가 사진관 소품 통에서 꺼내 썼다. 여섯 장을 찍었는데 셋 다 눈을 뜬 건 이거 하나다.',
       come: { from: '초6-2', to: '초6-2', odds: 0.6, if: pair, place: 'street', who: 'family', face: 'cheer', run: 'rest', light: 'day', fx: '부부+1 신뢰+1', t: '{아이} 중학교 교복을 찾은 김에 사진관에서 셋이 사진을 찍었다. 여섯 장 가운데 셋 다 눈을 뜬 건 한 장이다. 그걸로 뽑았다.' },
       later: { after: 34, alone: true, place: 'living', who: 'me', face: 'home', run: 'rest', t: '중학교 교복을 입고 찍은 가족사진을 닦았다. 사진 속 {아이}은/는 소매가 손등까지 내려온다. 그 교복은 두 해도 못 입고 작아졌다.' },
     },
@@ -296,7 +296,7 @@ const { thingList, petKinds, petLines, storiesPet } = (() => {
     // ── 고양이 진짜. 어릴 때와 큰 뒤의 줄은 feed.js 에도 있다 ──
     { kind: 'cat', alone: true, place: 'living', who: 'partner', face: 'sleepy', run: 'sleep', emote: 'zzz', if: pair, t: '고양이를 제일 반대했던 {짝}이/가 회사에서 오면 손보다 먼저 “진짜야” 하고 부른다. 진짜는 한 번도 안 나와 봤다.' },
     { kind: 'cat', place: 'desk', who: 'child', face: 'giggle', run: 'write', t: '진짜가 펴 놓은 문제집 위에 엎드려서 안 비킨다. {아이}이/가 고양이가 깔고 앉은 문제는 건너뛰고 풀었다. 하필 그게 제일 쉬운 거였다.' },
-    { kind: 'cat', alone: true, place: 'clinic', who: 'me', face: 'uneasy', run: 'walk', emote: '돈', fx: '현금-7', t: '진짜 예방 주사를 맞히러 동물병원에 갔다. 7만 원이다. 가방에서 안 나오려고 버티는 걸 의사 선생님이 뒤집어서 꺼내셨다.' },
+    { kind: 'cat', alone: true, place: 'clinic', who: 'me', face: 'uneasy', run: 'walk', emote: '돈', fx: '현금-5', t: '진짜 예방 주사를 맞히러 동물병원에 갔다. 5만 원이다. 가방에서 안 나오려고 버티는 걸 의사 선생님이 뒤집어서 꺼내셨다.' },
     { kind: 'cat', age: [54, 999], place: 'room', who: 'child', face: 'home', run: 'rest', t: '진짜가 살이 쪄서 책상에 한 번에 못 올라간다. 꼭 의자를 밟고 올라간다. {아이}이/가 의자를 책상 옆에 붙여 놓고 다닌다.' },
     { kind: 'cat', alone: true, st: H, dorm: true, place: 'room', who: 'meOnly', face: 'quiet', run: 'rest', t: '{아이}이/가 기숙사에 간 뒤로 진짜가 빈방 문 앞에서 잔다. 사진을 찍어 보냈더니 {아이}이/가 왜 문을 닫아 놨냐고 화를 냈다. 열어 뒀다.' },
     { kind: 'cat', alone: true, apart: true, place: 'living', who: 'me', face: 'quiet', run: 'rest', t: '{짝}이/가 나가 산 뒤로 저녁 일곱 시만 되면 진짜가 현관에 가서 앉는다. {짝}이/가 들어오던 시간이다.' },
@@ -308,7 +308,7 @@ const { thingList, petKinds, petLines, storiesPet } = (() => {
     { kind: 'dog', alone: true, place: 'street', who: 'couple', face: 'home', run: 'walk', light: 'dusk', if: pair, fx: '부부+2', t: '보리 산책을 {짝}과/와 둘이 나간다. 보리 얘기만 하면서 동네를 한 바퀴 돈다. 결혼하고 이렇게 자주 걷기는 처음이다.' },
     { kind: 'dog', alone: true, place: 'elevator', who: 'moms', face: 'giggle', run: 'talk', if: (s) => pair(s) && s.area !== 5, t: '엘리베이터에서 만난 사람들이 보리 이름은 다 안다. 나는 보리 {나}, {짝}은/는 보리 {다른부모}로 통한다. {아이} 이름은 아무도 모른다.' },
     { kind: 'dog', place: 'desk', who: 'child', face: 'focus', run: 'write', fx: '집중+1', t: '{아이}이/가 공부하면 보리가 발등을 베고 잔다. 깨울까 봐 {아이}이/가 화장실도 못 가고 두 시간을 앉아 있었다.' },
-    { kind: 'dog', alone: true, place: 'clinic', who: 'me', face: 'uneasy', run: 'talk', emote: '돈', fx: '현금-14', t: '보리가 초콜릿 봉지를 물고 있어서 안고 동물병원으로 뛰었다. 봉지만 씹은 거라 멀쩡했다. 14만 원을 내고 나오는데 꼬리를 흔든다.' },
+    { kind: 'dog', alone: true, place: 'clinic', who: 'me', face: 'uneasy', run: 'talk', emote: '돈', fx: '현금-5', t: '보리가 초콜릿 봉지를 물고 있어서 안고 동물병원으로 뛰었다. 봉지만 씹은 거라 멀쩡했다. 5만 원을 내고 나오는데 꼬리를 흔든다.' },
     { kind: 'dog', months: [12, 1, 2], place: 'street', who: 'child', face: 'home', run: 'walk', light: 'snow', t: '눈 오는 날 산책을 나갔다가 {아이}이/가 보리를 안고 들어왔다. 발이 시려서 안 걷더란다. 9킬로그램이라 {아이} 팔이 다 풀렸다.' },
     { kind: 'dog', alone: true, st: H, dorm: true, place: 'living', who: 'meOnly', face: 'home', run: 'phone', t: '{아이}이/가 기숙사에서 영상 통화를 걸어 놓고 보리만 바꿔 달라고 한다. 나하고는 14초, 보리하고는 6분 통화했다.' },
     { kind: 'dog', alone: true, apart: true, place: 'street', who: 'meOnly', face: 'quiet', run: 'walk', light: 'dusk', t: '보리가 산책길에 {짝}과/와 비슷한 사람만 보면 줄을 당긴다. 가까이 가서 아닌 걸 알면 꼬리를 내린다.' },
@@ -319,7 +319,7 @@ const { thingList, petKinds, petLines, storiesPet } = (() => {
     { kind: 'turtle', alone: true, place: 'living', who: 'meOnly', face: 'home', run: 'rest', fx: '짜증-1', t: '저녁에 할 일을 두고 번개가 돌 위로 올라가는 걸 끝까지 봤다. 11분이 걸렸다. 다 올라가고 나서 설거지를 했다.' },
     { kind: 'turtle', alone: true, place: 'living', who: 'partner', face: 'uneasy', run: 'walk', emote: '땀', if: pair, fx: '짝체력-1', t: '번개 물 가는 날이다. {아이}이/가 하기로 했는데 {짝}이/가 바가지를 들고 있다. 물비린내 난다면서도 돌까지 닦아 줬다.' },
     { kind: 'turtle', place: 'living', who: 'family', face: 'startled', run: 'walk', emote: '!', t: '번개가 어항에서 없어졌다. 한 시간을 찾았는데 냉장고 밑에서 나왔다. 먼지를 뒤집어써서 {아이}이/가 칫솔로 씻겨 줬다.' },
-    { kind: 'turtle', st: [1, 2, 3], place: 'living', who: 'child', face: 'quiet', run: 'rest', fx: '스트레스-1', t: '시험을 망친 {아이}이/가 어항 앞에 앉아 있다. 번개가 목을 길게 빼고 {아이}을/를 본다. 둘이 삼십 분을 그러고 있었다.' },
+    { kind: 'turtle', st: [1, 2, 3], place: 'living', who: 'child', face: 'quiet', run: 'rest', fx: '스트레스-1', if: (s) => !(year(s) === 4 && month(s) < 9), t: '시험을 망친 {아이}이/가 어항 앞에 앉아 있다. 번개가 목을 길게 빼고 {아이}을/를 본다. 둘이 삼십 분을 그러고 있었다.' },
     { kind: 'turtle', months: [12, 1, 2], alone: true, place: 'living', who: 'me', face: 'home', run: 'rest', t: '추워지니까 번개가 밥도 안 먹고 잠만 잔다. 놀라서 찾아봤더니 원래 그렇단다. 물 데우는 기계를 틀어 줬더니 눈을 떴다.' },
     { kind: 'turtle', alone: true, with: [10, 999], place: 'living', who: 'couple', face: 'giggle', run: 'talk', if: pair, t: '거북이는 30년도 산다고 한다. {아이}이/가 결혼할 때도 번개는 저러고 있을 거라고 했더니 {짝}이/가 그럼 자기가 업고 가겠단다.' },
     { kind: 'turtle', alone: true, st: H, dorm: true, place: 'living', who: 'meOnly', face: 'home', run: 'phone', t: '기숙사에 있는 {아이}이/가 번개 사진을 보내 달라고 해서 보냈다. 어제 것과 똑같은 사진 아니냐고 한다. 새로 찍은 거다.' },
@@ -330,7 +330,7 @@ const { thingList, petKinds, petLines, storiesPet } = (() => {
     { kind: 'hamster', place: 'room', who: 'family', face: 'startled', run: 'walk', emote: '!', if: pair, t: '반장이 우리 밖으로 나갔다. 셋이 손전등을 들고 바닥에 엎드렸는데 {아이} 후드 주머니에서 자고 있었다.' },
     { kind: 'hamster', alone: true, place: 'room', who: 'meOnly', face: 'giggle', run: 'rest', t: '반장이 볼에 해바라기씨를 몇 개나 넣나 세어 봤다. 열네 개까지 셌는데 나를 보더니 뒤로 돌아 버렸다.' },
     { kind: 'hamster', place: 'room', who: 'child', face: 'quiet', run: 'rest', fx: '스트레스-1', t: '모의고사를 본 날 {아이}이/가 반장한테 시험 얘기를 다 했다. 문틈으로 보니 반장은 해바라기씨를 까면서 끝까지 들어 줬다.' },
-    { kind: 'hamster', alone: true, age: [16, 999], place: 'room', who: 'me', face: 'home', run: 'rest', t: '반장이 요즘은 쳇바퀴를 잘 안 돈다. {아이}이/가 씨를 까서 앞에 놔 준다. 쳇바퀴는 치우고 푹신한 톱밥을 더 깔아 줬다.' },
+    { kind: 'hamster', alone: true, age: [16, 999], place: 'room', who: 'me', face: 'home', run: 'rest', t: '반장이 요즘은 쳇바퀴를 잘 안 돈다. {아이}이/가 씨를 까서 앞에 놔 준다. 다니기 편하라고 푹신한 톱밥을 더 깔아 줬다.' },
     { kind: 'hamster', alone: true, apart: true, place: 'room', who: 'me', face: 'home', run: 'rest', t: '따로 사는 {짝}이/가 전화해서 반장은 밥 먹었냐고 묻는다. 우리 밥은 안 묻는다. 우리도 먹었다고 말해 줬다.' },
   ]
 

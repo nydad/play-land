@@ -1,12 +1,12 @@
-// 홈 화면에 붙일 아이콘을 만든다. 게임에 있는 초5 아이 그림(assets/kids.webp)에 로고의 학사모와 표지판을 도트로 얹는다.
-//   node tools/icons.mjs [저장할 폴더=icons]
+// 홈 화면과 앱의 아이콘을 만든다. 엄마와 아빠가 학사모를 받쳐 든 그림(store/art/icon-front.webp) 뒤에 하늘과 벚꽃을, 앞에 표지판을 도트로 얹는다.
+//   node tools/icons.mjs [저장할 폴더=game/icons]
 //     icon-48.png, icon-192.png, icon-512.png  모서리를 둥글린 판. 48 은 브라우저 탭에 쓴다
 //     maskable-192.png, maskable-512.png    안드로이드가 제 모양으로 오려 쓰는 판. 볼 것은 가운데 80% 안에 둔다
 //     apple-touch-icon.png                  아이폰용 180. 모서리는 아이폰이 둥글린다
-//   --app 을 주면 스토어에 올릴 앱의 아이콘으로 엄마와 아빠를 그린 full.png, mask.png 만 만든다(app_icons.mjs 가 부른다)
-//   store/art/icon-front.webp(엄마, 아빠, 학사모)가 있으면 그것을 쓰고, 안드로이드가 따로 움직이는 두 겹 front.png(사람과 표지판), sky.png(바탕)도 만든다
-//   --look 파일 을 주면 60px 로 줄인 모습까지 나란히 찍어 준다
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+//   --app 을 주면 스토어에 올릴 앱의 것만 만든다(app_icons.mjs 가 부른다)
+//     full.png(네모), mask.png(동그라미), front.png(사람과 표지판), sky.png(바탕). 뒤의 둘은 안드로이드가 따로 움직이는 두 겹이다
+//   --look 파일 을 주면 48px 로 줄인 모습까지 나란히 찍어 준다
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { launch, serve } from '../tests/browser.mjs'
 import { home, root } from '../build/web.mjs'
@@ -14,12 +14,10 @@ import { home, root } from '../build/web.mjs'
 const args = process.argv.slice(2),
   at = args.indexOf('--look'),
   look = at >= 0 ? resolve(args.splice(at, 2)[1]) : '',
-  // 아이 얼굴만 있는 그림은 스토어가 어린이용 앱으로 볼 수 있다.
   forApp = args.includes('--app') && !!args.splice(args.indexOf('--app'), 1),
   out = args[0] ? resolve(args[0]) : join(root, 'icons')
-const drawn = join(home, 'store/art/icon-front.webp'),
-  front = forApp && existsSync(drawn) ? 'data:image/webp;base64,' + readFileSync(drawn).toString('base64') : ''
-const list = forApp ? [['full.png', 512, 'full'], ['mask.png', 512, 'mask'], ...(front ? [['front.png', 512, 'front'], ['sky.png', 512, 'sky']] : [])] : [
+const front = 'data:image/webp;base64,' + readFileSync(join(home, 'store/art/icon-front.webp')).toString('base64')
+const list = forApp ? [['full.png', 512, 'full'], ['mask.png', 512, 'mask'], ['front.png', 512, 'front'], ['sky.png', 512, 'sky']] : [
   ['icon-512.png', 512, 'round'],
   ['icon-192.png', 192, 'round'],
   ['icon-48.png', 48, 'round'],
@@ -28,21 +26,13 @@ const list = forApp ? [['full.png', 512, 'full'], ['mask.png', 512, 'mask'], ...
   ['apple-touch-icon.png', 180, 'full'],
 ]
 // 페이지 안에서 돈다. 512 로 한 번 그리고 줄인다. 도트 하나는 4px 이다.
-async function draw([list, look, forApp, front]) {
+async function draw([list, look, front]) {
   const S = 512,
     D = 4,
     make = (w, h = w) => Object.assign(document.createElement('canvas'), { width: w, height: h })
-  const kids = new Image()
-  kids.src = 'assets/kids.webp'
-  await kids.decode()
-  const family = new Image()
-  family.src = 'assets/family.webp'
-  await family.decode()
   const people = new Image()
-  if (front) {
-    people.src = front
-    await people.decode()
-  }
+  people.src = front
+  await people.decode()
   await document.fonts.load('700 12px Gal', '1회차')
   // 도트 판. 매끈하게 그린 모양을 칸으로 바꾼다.
   const dots = (g, w, h, color, path) => {
@@ -54,28 +44,6 @@ async function draw([list, look, forApp, front]) {
     const d = p.getImageData(0, 0, w, h).data
     g.fillStyle = color
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 127) g.fillRect(x, y, 1, 1)
-  }
-  const poly = (points, wide = 0) => (p) => {
-    p.beginPath()
-    points.split(' ').forEach((v) => p.lineTo(...v.split(',').map(Number)))
-    p.closePath()
-    p.fill()
-    if (wide) {
-      p.lineWidth = wide
-      p.stroke()
-    }
-  }
-  // 어두운 테두리를 두른다.
-  const rim = (c, far = 1, color = '#241634') => {
-    const o = make(c.width, c.height),
-      g = o.getContext('2d')
-    for (let y = -far; y <= far; y++) for (let x = -far; x <= far; x++) if (x * x + y * y <= far * far + 0.5) g.drawImage(c, x, y)
-    g.globalCompositeOperation = 'source-in'
-    g.fillStyle = color
-    g.fillRect(0, 0, c.width, c.height)
-    g.globalCompositeOperation = 'source-over'
-    g.drawImage(c, 0, 0)
-    return o
   }
   function sky(g) {
     const n = S / D,
@@ -107,59 +75,6 @@ async function draw([list, look, forApp, front]) {
     petal(11, 66, 7, 0.9)
     petal(100, 12, 6, 0.2)
     g.drawImage(c, 0, 0, S, S)
-  }
-  function kid(g, scale, x, y) {
-    const w = kids.naturalWidth / 4,
-      h = kids.naturalHeight / 2,
-      c = make(w - 6, h - 5)
-    c.getContext('2d').drawImage(kids, 3, 4, w - 6, h - 5, 0, 0, w - 6, h - 5)
-    g.imageSmoothingEnabled = true
-    g.imageSmoothingQuality = 'high'
-    g.drawImage(c, x, y, c.width * scale, c.height * scale)
-  }
-  // 마주 보는 엄마와 아빠. 어깨 아래로는 옷 색을 판 밖까지 채운다.
-  function parents(g, k, z) {
-    const w = family.naturalWidth / 4,
-      h = family.naturalHeight / 2
-    g.imageSmoothingEnabled = true
-    g.imageSmoothingQuality = 'high'
-    for (const [cell, x, y, size, flip] of [[2, 206, -6, 0.98, true], [0, -122, 10, 1, false]]) {
-      const c = make(w - 8, h - 8),
-        p = c.getContext('2d')
-      if (flip) {
-        p.translate(c.width, 0)
-        p.scale(-1, 1)
-      }
-      p.drawImage(family, cell * w + 4, 4, w - 8, h - 8, 0, 0, c.width, c.height)
-      const low = c.height - 24,
-        [left, top, wide] = [z + x * k, z + y * k, c.width * size * k]
-      g.drawImage(c, 0, 0, c.width, low, left, top, wide, low * size * k)
-      g.fillStyle = flip ? '#507876' : '#a0574b'
-      g.fillRect(flip ? S / 2 : 0, top + low * size * k, S / 2, S)
-    }
-  }
-  function cap() {
-    const c = make(84, 60),
-      g = c.getContext('2d'),
-      put = (color, points, wide) => dots(g, 84, 60, color, (p) => {
-        p.translate(42, 28)
-        p.rotate(-0.1)
-        p.translate(-42, -28)
-        poly(points, wide)(p)
-      })
-    put('#2f2553', '22,27 62,27 60,45 24,45', 3)
-    put('#4b3d7c', '22,27 42,27 41,44 24,44', 2)
-    put('#241b45', '4,22 42,37 80,22 42,8', 3)
-    put('#5b4a94', '4,19 42,34 80,19 42,5', 2)
-    put('#7a69b8', '8,19 42,7 58,12 24,25')
-    put('#a89adf', '5,18.4 42,5 45,6 8,19.6')
-    put('#d9912c', '42,20 12,26 12,28.6 43,22.6', 1)
-    put('#ffd34f', '42,18.6 12,24.6 12,27 43,21', 1)
-    put('#ffd34f', '10.4,26 14.4,26 14.4,42 10.4,42')
-    put('#ffd34f', '8,41 17,41 17,45 8,45')
-    put('#f59a3a', '8,45 17,45 18.4,55 6.6,55')
-    put('#d9702a', '11.6,46 13.4,46 13.4,55 11.6,55')
-    return rim(c)
   }
   function sign() {
     const w = 92,
@@ -194,35 +109,21 @@ async function draw([list, look, forApp, front]) {
     }
     return c
   }
+  // 판마다 [사람 그림의 너비, 표지판의 위 끝, 표지판의 도트 크기].
+  // 오려 쓰는 판은 학사모 꼭대기와 표지판의 모서리까지 동그라미 안에 들어가야 한다.
+  const looks = { round: [719, 376, 3.5], full: [719, 376, 3.5], mask: [650, 332, 2.5], front: [512, 316, 2] }
   function face(kind) {
     const c = make(S),
       g = c.getContext('2d')
     if (kind !== 'front') sky(g)
     if (kind === 'sky') return c
-    // 오려 쓰는 판은 가운데로 모은다.
-    const k = { mask: 0.8, front: 0.548 }[kind] || 1,
-      z = (S * (1 - k)) / 2,
-      scale = 1.3 * k,
-      put = (part, x, y, dot) => {
-        g.imageSmoothingEnabled = false
-        g.drawImage(part, Math.round(z + x * k), Math.round(z + y * k), part.width * dot * k, part.height * dot * k)
-      }
-    // 어깨 아래는 판 밖으로 나가야 떠 있는 것처럼 보이지 않는다.
-    if (front) {
-      // 두 얼굴과 학사모가 든 지름 620 동그라미를 판의 85%로 맞춘다. 따로 움직이는 겹은 판이 108dp 라 그대로 채운다.
-      const size = kind === 'front' ? S : 719
-      g.imageSmoothingQuality = 'high'
-      g.drawImage(people, (S - size) / 2, (S - size) / 2, size, size)
-    } else if (forApp) {
-      parents(g, k, z)
-      kid(g, 0.72 * k, z + 104 * k, z + 152 * k)
-      put(cap(), 178, 120, 1.9)
-    }
-    else {
-      kid(g, scale, z - 36 * k, z + 34 * k)
-      put(cap(), 100, -12, 3.4)
-    }
-    put(sign(), 90, forApp ? 384 : 402, 3.6)
+    const [size, top, dot] = looks[kind],
+      board = sign()
+    // 어깨는 판 밖으로 나가야 떠 있는 것처럼 보이지 않는다.
+    g.imageSmoothingQuality = 'high'
+    g.drawImage(people, (S - size) / 2, (S - size) / 2, size, size)
+    g.imageSmoothingEnabled = false
+    g.drawImage(board, Math.round((S - board.width * dot) / 2), top, board.width * dot, board.height * dot)
     if (kind !== 'round') return c
     const o = make(S),
       p = o.getContext('2d')
@@ -297,7 +198,7 @@ try {
   // 게임은 띄우지 않고 글꼴과 그림만 쓴다.
   await page.route('**/*.js', (r) => r.fulfill({ contentType: 'text/javascript', body: '' }))
   await page.goto(server.url)
-  const { files, sheet } = await page.evaluate(draw, [list, !!look, forApp, front])
+  const { files, sheet } = await page.evaluate(draw, [list, !!look, front])
   mkdirSync(out, { recursive: true })
   for (const [name, data] of files) {
     writeFileSync(join(out, name), Buffer.from(data, 'base64'))

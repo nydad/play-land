@@ -1056,7 +1056,8 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
       say,
       then,
       moved,
-      tip: tell(s, why.tip, words),
+      // 고3 1학기 기말고사 뒤로는 학교 시험이 없다. 다음 시험 이야기를 뺀다.
+      tip: tell(s, why.next && !at ? why.tip.replace(/ 오늘 다시 푼.*$/, '') : why.tip, words),
       place: 'kitchenNight',
       who: 'me',
       face: why.face || 'proud',

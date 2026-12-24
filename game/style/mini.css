@@ -776,14 +776,13 @@ button.mini-food {
 .mini-yard {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  overflow: hidden;
 }
 .mini-walk {
   --far: 0;
   position: absolute;
   left: 50%;
-  bottom: calc(4.6% + var(--far) * 40.4%);
+  bottom: calc(3% + var(--far) * 32%);
   width: 78px;
   transform: translateX(-50%) scale(calc(1 - var(--far) * 0.5));
   transform-origin: 50% 100%;
@@ -824,21 +823,19 @@ button.mini-food {
     transform: translateX(-50%) scale(0.95);
     opacity: 0;
   }
-  8% {
-    opacity: 1;
-  }
+  8%,
   92% {
     opacity: 1;
   }
   100% {
     left: var(--door);
-    bottom: 49%;
+    bottom: 36%;
     transform: translateX(-50%) scale(0.42);
     opacity: 0;
   }
 }
 .mini-walk.gone {
-  bottom: 49.6%;
+  bottom: 36%;
   transform: translateX(-50%) scale(0.42);
   transition:
     bottom 1.1s linear,
@@ -1100,11 +1097,8 @@ button.mini-kid[hidden] {
 .mini-kid.found .mini-dot {
   animation: none;
 }
-/* 그림으로 온 교문과 사람들. 칸이 사람보다 넓어서 옆과 위로 넘치게 놓고, 자리는 점으로 찍은 사람과 똑같이 차지한다. */
-.mini-yard.drawn {
-  overflow: hidden;
-}
-.mini-yard.drawn i {
+/* 교문과 사람들. 그림의 칸이 사람보다 넓어서 옆과 위로 넘치게 놓는다. */
+.mini-yard i {
   position: absolute;
   left: 50%;
   bottom: 0;
@@ -1113,16 +1107,16 @@ button.mini-kid[hidden] {
   transform: translateX(-59.8%);
   image-rendering: auto;
 }
-.mini-stage.tall .mini-yard.drawn i {
+.mini-stage.tall .mini-yard i {
   width: max(126%, 690px);
 }
-.mini-yard.drawn:after {
+.mini-yard:after {
   content: '';
   position: absolute;
   inset: 0;
   background: linear-gradient(#26306acc, #3a4a8a80 60%, #2a2f5a66);
 }
-.mini-yard.drawn.late:after {
+.mini-yard.late:after {
   background: linear-gradient(#2a1b3340, transparent 50%);
 }
 .mini-body {
@@ -1140,36 +1134,10 @@ button.mini-kid[hidden] {
 }
 .mini-body .mini-held {
   position: absolute;
-  left: 63%;
-  top: 65%;
-  width: 34%;
+  left: 64%;
+  top: 63%;
+  width: 32%;
   animation: none;
-}
-.mini-yard.drawn ~ .mini-walk {
-  bottom: calc(3% + var(--far) * 32%);
-}
-.mini-yard.drawn ~ .mini-walk.gone {
-  bottom: 36%;
-}
-.mini-yard.drawn ~ .mini-ahead {
-  animation-name: mini-ahead-drawn;
-}
-@keyframes mini-ahead-drawn {
-  0% {
-    bottom: 2px;
-    transform: translateX(-50%) scale(0.95);
-    opacity: 0;
-  }
-  8%,
-  92% {
-    opacity: 1;
-  }
-  100% {
-    left: var(--door);
-    bottom: 36%;
-    transform: translateX(-50%) scale(0.42);
-    opacity: 0;
-  }
 }
 /* 데리러 가는 길 */
 .mini-road {
@@ -1741,21 +1709,21 @@ button.mini-bit.kept {
   bottom: 0;
   background-color: transparent !important;
   transform-origin: 50% 100%;
-  transform: translate(-50%, 29%) rotate(-3deg);
-  filter: brightness(0.74);
+  transform: translate(-50%, 20%);
+  filter: brightness(0.82);
 }
 .mini-near.up .mug {
-  transform: translate(-50%, 23%);
+  transform: translate(-50%, 17%);
   filter: none;
   animation: mini-look 0.28s ease-out;
 }
 @keyframes mini-look {
   0% {
-    transform: translate(-50%, 29%) rotate(-3deg);
-    filter: brightness(0.74);
+    transform: translate(-50%, 20%);
+    filter: brightness(0.82);
   }
   70% {
-    transform: translate(-50%, 21%);
+    transform: translate(-50%, 15%);
   }
 }
 .mini-near em {

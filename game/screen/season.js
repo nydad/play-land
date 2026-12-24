@@ -795,7 +795,8 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     way: ['나 언제 자?', '일주일이 8일이면 되겠네.', '숨은 언제 쉬어?', '이걸 다 하라고?'],
     over: ['저녁은 차에서 먹어?', '차에서 숙제해야겠네.', '씻고 바로 자야겠네.', '숙제만 하다 자겠네.'],
     overOld: ['저녁은 또 편의점이야?', '또 삼각김밥 먹겠네.', '집에 오면 열한 시겠네.', '숙제는 새벽에 해야겠네.'],
-    full: ['이제 시간표 꽉 찼어.', '여기서 더는 못 넣어.', '빈칸이 하나도 없네.', '꽉꽉 채웠네.'],
+    // 쉬는 저녁이 남아 있어도 나오는 말이라 빈칸이 없다고는 하지 않는다.
+    full: ['여기서 더는 못 넣어.', '이게 딱 내 한계야.', '하나만 더 늘면 힘들어.', '더 넣기 없기다?'],
     none: ['학원이 없어? 진짜지?', '학원 가방 치워도 돼?', '저녁마다 집에 있는 거야?', '나 저녁에 뭐 하지?', '이거 오래 갔으면 좋겠다.', '매일 집밥 먹겠네.'],
     fit: ['이 정도면 할 만해.', '이건 할 수 있어.', '나쁘지 않은데?', '이대로 하면 되겠네.', '생각보다 괜찮은데?', '딱 적당한 것 같아.', '이 정도는 버틸 수 있어.', '저녁은 집에서 먹겠네.'],
     // 학교에서 큰일을 겪는 아이는 신이 나서 말하지 않는다.
@@ -919,7 +920,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
   // 좋은 점에 이미 쓴 것. 같은 카드의 나쁜 점에는 그 이야기를 다시 쓰지 않는다.
   const goodAbout = { near: '신뢰', us: '부부', work: '돈', info: '정보', easy: '피로', save: '돈', study: '성적', balance: '성적', like: '재주' }
   // 한정 카드의 말은 once.js 에 손으로 적혀 있다. 옆 카드처럼 이름으로 부른다.
-  const named = (t) => say(t.replace('아이와 ', '{아이}과/와 ').replace('아이가 ', '{아이}이/가 ').replace(/^스트레스/, '{아이} 스트레스'))
+  const named = (t) => say(t.replace('아이와 ', '{아이}과/와 ').replace('아이가 ', '{아이}이/가 ').replace(/^스트레스/, '{이름} 스트레스'))
   function dealFacts(kind) {
     const list = cardsOf(kind)
     if (passed() || (kind === 'role' && !v.board)) return []
@@ -1000,6 +1001,8 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     if (meRoles[key] && f.change.신뢰 <= -1 && used !== '신뢰') return '{아이}과/와 조금 멀어져요'
     if (meRoles[key] && f.change.부부 <= -1 && used !== '부부') return '부부 사이가 조금 멀어져요'
     if (meRoles[key]) return '다른 일은 미뤄져요'
+    // 다른 카드보다 덜 쌓여도 크게 쌓이는 것은 쌓이는 것이다. 힘든 철에 ‘크게 잃는 건 없다’고 적으면 세 달 뒤 칸과 어긋난다.
+    if (used !== '스트레스' && f.change.스트레스 >= 10) return '스트레스가 쌓여요'
     if (used !== '성적' && !jobKid()) {
       if (Math.min(...f.growth.slice(0, 5)) < 0.45) return '안 배우는 과목은 제자리예요'
       if (key !== 'save' && f.total < most(seen, (g) => g.total) - 0.4) return '성적이 눈에 띄게 오르지는 않아요'
@@ -1402,7 +1405,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
       ${was ? `<span class="sn-was">지난${pastSeason()}</span>` : ''}
       ${late ? `<span class="sn-was sn-late" data-late="${c.since > 8 ? 2 : 1}">${longAgo(c.since)} 미룸</span>` : ''}
       ${vowCard.flag(kind, c)}
-      ${globalThis.asks?.tag?.(s, kind, c.key) || ''}
+      ${globalThis.asks?.tag?.(s, kind, c.key, ...starCost(kind, c)) || ''}
       <span class="sn-pic">${art(c.key)}</span>
       <b>${c.name}</b>
       ${dealt(fact.good || named(c.good), fact.bad || named(c.bad))}
@@ -1421,6 +1424,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
       cost = price ? price + '만 원' : monthly ? `한 달 ${monthly}만 원` : '0원'
     const body = `${magnet}
       <span class="sn-ribbon">이번 ${nowSeason()}에만</span>
+      ${globalThis.asks?.tag?.(s, 'dir', c.key, ...starCost('dir', c)) || ''}
       <span class="sn-pic">${onlyArt(c.only)}</span>
       <span class="sn-cost1">${cost}</span>
       <b>${c.name}</b>
@@ -1629,12 +1633,21 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     const more = gap.filter(([, g]) => g >= 0.2),
       less = gap.filter(([, g]) => g <= -0.2),
       tired = b.after.피로 - a.after.피로,
-      cost = boardCost(s, v.board) - boardCost(s, v.was)
+      // 학원비만 견주면 안 나가게 된 날의 차비가 빠져서, 더 든다고 적은 달에 세 달 뒤 판은 돈이 더 남는다.
+      cost = a.net - b.net
     const both = [more.length && names(more) + ' 더 늘', less.length && names(less) + ' 덜 늘'],
       learn = both.filter(Boolean).join('고 '),
       body = Math.abs(tired) >= 2 ? (tired > 0 ? '더' : '덜') + ' 피곤' : '',
       money = cost ? `한 달에 ${Math.abs(cost)}만 원 ${cost > 0 ? '더' : '덜'} 들어요.` : ''
-    if (!learn && !body) return money ? '바꾸기 전과 달라지는 건 돈뿐이에요. ' + money : '바꾸기 전과 거의 같아요.'
+    if (!learn && !body) {
+      // 가족 저녁은 성적도 피곤함도 그대로 두고 사이만 올린다. 돈만 드는 것처럼 적으면 고를 까닭이 안 보인다.
+      const near = [['신뢰', '{아이}과/와 사이가'], ['부부', '우리 부부 사이가']].map(([k, name]) => [b.after[k] - a.after[k], name]).filter(([d]) => Math.abs(d) >= 1)
+      if (near.length) {
+        const [d, name] = near.reduce((x, y) => (Math.abs(y[0]) > Math.abs(x[0]) ? y : x))
+        return say(`바꾸기 전보다 ${name} ${d > 0 ? '좋아져요' : '멀어져요'}. `) + money
+      }
+      return money ? '바꾸기 전과 달라지는 건 돈뿐이에요. ' + money : '바꾸기 전과 거의 같아요.'
+    }
     const rest = body ? body + (money ? '하고, ' + money : '해요.') : money
     return '바꾸기 전보다 ' + (learn ? learn + '어요. ' : '') + rest
   }
@@ -2223,10 +2236,29 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     return `<p class="sn-vow"><b>지키는 약속</b> ${vows.slice(0, 2).map(one).join(', ')}${rest}</p>`
   }
 
+  // 이 카드로 살면 별 붙인 통장 부탁을 세 달 가운데 몇 달 놓치나. 한정 카드의 값은 고른 날 바로 나간다.
+  function starLeak(role, dir, once, board) {
+    if (passed() || !globalThis.asks?.leak || !board) return 0
+    return globalThis.asks.leak(s, { role, dir, board, ...(once ? onceWith(s, once) : {}) }, once ? onceOf(once).price || 0 : 0)
+  }
+  function starCost(kind, c) {
+    if (c.only) return [starLeak(v.role || s.role, c.base, c.only.key, boardOf(c.base, true)), onceCost(c.only)]
+    return [kind === 'role' ? starLeak(c.key, v.dir || s.dir, v.once, v.board || s.board) : starLeak(v.role || s.role, c.key, '', boardOf(c.key)), 0]
+  }
+  // 통장 부탁은 급하지 않은 달에도 고르기 전에 말한다. 놓칠 달이 없으면 아무 말도 안 한다.
+  function purseLine(now, kind = 'dir') {
+    if (!['even', 'black'].includes(now.row.key)) return ''
+    const lost = Object.fromEntries(cardsOf(kind).map((c) => [c.key, starCost(kind, c)[0]]))
+    if (!Object.values(lost).some(Boolean)) return ''
+    return askTalk.purse(s, now.row, now, kind, lost, kind === 'dir' ? 0 : starLeak('work', 'save', '', boardOf('save')))
+  }
+
   // 별 붙인 부탁이 어디까지 왔나. 휴대폰에서는 그 부탁에 도움이 되는 걸음에서만 보인다(asks.js).
   function starLine(kind) {
     const now = !passed() && typeof asks !== 'undefined' ? globalThis.asks.now(s) : null
     if (!now) return ''
+    const purse = purseLine(now, kind)
+    if (purse) return `<p class="sn-vow sn-star" data-hot="${+now.hot}">${purse}</p>`
     const help = globalThis.asks.kinds[now.row.key],
       mine = help.help?.role && !help.fits ? 'role' : 'dir'
     const text = kind && kind !== mine ? '' : globalThis.asks.strip(s)
@@ -2602,7 +2634,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
       was && `<em class="sm-flag">지난${pastSeason()}에 고름</em>`,
       late && `<em class="sm-flag" data-kind="late">${longAgo(c.since)} 미룸</em>`,
       vowCard.flag(kind, c),
-      globalThis.asks?.tag?.(s, kind, c.key),
+      globalThis.asks?.tag?.(s, kind, c.key, ...starCost(kind, c)),
     ].filter(Boolean)
     const { price, monthly } = c.only || {},
       cost = c.only && `<span class="sm-cost">${price || monthly ? `드는 돈 ${price ? price + '만 원' : `한 달에 ${monthly}만 원`}` : '돈은 안 들어요'}</span>`,
@@ -2699,7 +2731,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     if (!passed() && !jobKid()) {
       const [grown, i] = f.growth.map((g, i) => (star?.key === 'subject' && i === star.sub ? [Math.max(g, 0), i, 1] : [g, i, 0])).reduce((a, b) => (b[2] > a[2] || (b[2] === a[2] && b[0] > a[0]) ? b : a)),
         now = s[skills[i]]
-      rows.push({ key: 'subject', name: say('{이름} ') + subjectName(i), text: `${Math.round(now)} → ${Math.round(now + grown * (v.keep ? 4 : 1))}쯤`, mark: '▲'.repeat(books(grown) > 2 ? 3 : Math.max(1, books(grown))), good: 'good', big: grown < 0.7 ? 0 : grown * 2.4 })
+      rows.push({ key: 'subject', name: say('{이름} ') + subjectName(i), text: `${Math.round(now)} → ${Math.round(now) + Math.round(grown * (v.keep ? 4 : 1))}쯤`, mark: '▲'.repeat(books(grown) > 2 ? 3 : Math.max(1, books(grown))), good: 'good', big: grown < 0.7 ? 0 : grown * 2.4 })
     }
     rows.push({ key: '현금', name: '통장, 한 달에', text: `${sizeOf(f.net)}만 원`, mark: f.net < 0 ? '모자라요' : '남아요', good: f.net < 0 ? 'bad' : 'good', big: f.net < 0 ? 80 : Math.min(9, f.net / 10) })
     // ‘자세히’가 열리기 전에는 늘 같은 셋을 보인다. 무엇이 얼마나 느는지, 얼마나 지치는지, 돈은 얼마나 드는지.

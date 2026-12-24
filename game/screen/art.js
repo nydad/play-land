@@ -66,6 +66,7 @@ const {
   avatar,
   photo,
   albumImage,
+  photoSpot,
   cardArt,
   placeName,
   // 보내는 그림에 쓰는 장면 한 장
@@ -74,6 +75,7 @@ const {
   troubleCss,
   bodyOf,
   cutCss,
+  sheetCss,
 } = (() => {
   const W = 1120,
     H = 630,
@@ -273,9 +275,9 @@ const {
       [32, '동네 마트'],
       [15, '동네 서점'],
       [3, '시장'],
-      [2, '야간 자율 학습', 'n'],
-      [14, '고속도로 휴게소'],
-      [3, '극장'],
+      [2, '야간 자율 학습', 'h'],
+      [3, '고속도로 휴게소'],
+      [3, '극장', 'x'],
       [15, '구립 도서관'],
       [23, '예식장'],
       [14, '치킨집', 'l'],
@@ -336,7 +338,8 @@ const {
     ['outside:2', 'street store', /서점/],
     ['outside:3', 'street', /시장/, /day/],
     ['outside:8', 'hall', /예식장/],
-    ['outside:9', 'snack street', /치킨집|호프집/],
+    // ‘치킨집 앞’은 길에 서 있는 날이라 가게 안을 보여 주지 않는다.
+    ['outside:9', 'snack street', /(치킨집|호프집)$/],
   ].map(([to, from, tag, light]) => ({ to, from: new Set(words(from)), tag, light }))
   function lentTo({ place, tag = '', light = '' }) {
     const hit = lent.find((v) => v.from.has(place) && v.tag.test(tag) && (!v.light || v.light.test(light)) && listed(v.to.split(':')[0]))
@@ -1321,6 +1324,24 @@ const {
         to: cold,
       },
     ],
+    // 우리 집을 다른 쪽에서 본 그림과 동네 바깥. 창밖과 길가의 나무만 옮기고 방 안의 화분과 채소는 둔다.
+    'house2:4': [
+      {
+        ...greens,
+        area: ['360,18 553,18 553,157 360,157'],
+        keep: ['358,98 402,98 402,160 358,160', '466,126 498,126 498,160 466,160', '500,98 553,98 553,160 500,160', '508,0 553,0 553,92 524,92'],
+        to: cold,
+      },
+    ],
+    'house2:6': [{ ...greens, sat: 0.12, hue: [48, 190], area: ['138,2 484,2 484,296 170,296 138,190'], to: { fall: 'fall', winter: 'bare' } }],
+    'house2:7': [{ ...greens, area: ['162,6 482,6 482,178 162,178'], keep: ['228,134 280,134 280,200 228,200'], to: cold }],
+    'outside:1': [{ ...greens, area: ['178,50 434,50 434,136 236,136 236,106 178,106'], to: cold }],
+    'outside:2': [{ ...greens, area: ['200,60 384,60 384,150 200,150'], keep: ['198,106 264,106 264,152 198,152'], to: cold }],
+    'outside:5': [
+      { ...greens, area: ['0,36 148,36 148,152 0,152', '408,56 553,56 553,152 408,152', '0,204 82,204 82,300 0,300'], to: cold },
+      { hue: [240, 310], sat: 0.12, val: 0.35, lum: [0.2, 1], area: ['0,204 76,204 80,262 0,262'], to: { fall: 'bare', winter: 'snow' } },
+    ],
+    'outside:7': [{ ...greens, area: ['214,60 553,60 553,146 240,146 240,116 214,116'], to: cold }],
     'works:5': [{ ...petals, area: ['498,6 553,0 553,120 500,104'], rough: 0.1, to: turned }],
     'works:8': [
       {
@@ -1886,7 +1907,11 @@ const {
       return glow === 'l' ? { ...spot, wash: 'lamp', light: 'l' } : spot
     }
     const fresh = redecorated(key, o, light)
-    if (fresh && listed(fresh.split(':')[0])) return { ...findPlace(fresh, o), key, name: places[key][0] }
+    if (fresh && listed(fresh.split(':')[0])) {
+      const spot = findPlace(fresh, o)
+      // 문이 조금 열린 복도에는 ‘닫힌 방문 앞’이라고 적지 않는다.
+      return { ...spot, key, ...(fresh !== 'house2:9' && { name: places[key][0] }), ...(o.view?.[2] && { mood: o.view[2] }) }
+    }
     const row = places[key] || places.living
     let [name, no, art, glow, fix = {}] = row
     if (key === 'living') {
@@ -2004,6 +2029,7 @@ const {
         g.restore()
       }
       if (spot.patch && !spot.fresh) patches[spot.patch](g)
+      if (spot.mood === 'tv') tvOn(g)
     }
     if (!spot.fresh && outside.has(spot.no) && spot.no !== 12) {
       if (term === 'winter') cover(g, '#e2e8fb', 'multiply')
@@ -2012,6 +2038,27 @@ const {
     if (lamp) lampLight(g, spot, dusky)
     else for (const kind of new Set(wash.split('+'))) repaintLight(g, kind, spot)
     return c
+  }
+  // 텔레비전을 보는 저녁. 그림 속 화면은 꺼져 있어서 켜 준다. 어떤 방송이든 어울리게 풍경을 둔다.
+  function tvOn(g) {
+    const [x, y, w, h] = [178, 61, 210, 113].map((n) => (n * W) / 557),
+      px = 8,
+      put = (u, v, a, b, col) => {
+        g.fillStyle = col
+        g.fillRect(x + u * w, y + v * h, a * w, b * h)
+      }
+    for (let v = 0; v < h; v += px) {
+      const t = v / h
+      g.fillStyle = `rgb(${Math.round(96 + 70 * t)},${Math.round(138 + 56 * t)},${Math.round(196 + 22 * t)})`
+      g.fillRect(x, y + v, w, Math.min(px, h - v))
+    }
+    // 바닷가 풍경. 해와 먼 산, 물결
+    put(0.62, 0.2, 0.07, 0.13, '#fff1c9')
+    for (const [u, top, wide] of [[0, 0.46, 0.3], [0.05, 0.4, 0.18], [0.66, 0.48, 0.34], [0.74, 0.42, 0.18]]) put(u, top, wide, 0.6 - top, '#7f93c0')
+    put(0, 0.6, 1, 0.4, '#5f8fb4')
+    for (const [u, v, a] of [[0.08, 0.68, 0.2], [0.54, 0.66, 0.24], [0.3, 0.77, 0.26], [0.7, 0.82, 0.18], [0.04, 0.88, 0.22], [0.46, 0.92, 0.2]]) put(u, v, a, 0.03, '#a9d0de')
+    put(0, 0, 1, 0.03, '#dfeaff')
+    halo(g, x + w / 2, y + h / 2, 340, '#4a68a8', 0.5)
   }
   function cover(g, col, mode = 'source-over', alpha = 1) {
     g.save()
@@ -2335,12 +2382,34 @@ const {
     cover(g, pool, 'multiply')
     halo(g, x, y, 420, warm ? '#7a4218' : '#3c4468', 0.8)
   }
+  // 낮으로 그려진 새 그림에서 밤이 보일 곳(553x310 칸 기준)과 나머지를 누르는 색
+  const nightPanes = {
+    'outside:1': ['177,48 434,48 434,137 236,137 236,107 177,107', '#e6dfee'],
+    'outside:2': ['200,61 384,61 384,149 262,149 262,108 200,108', '#f0d6c4'],
+    // 휴게소는 불 켜진 가게만 남기고 둘레를 밤으로 바꾼다.
+    'outside:5': ['0,0 84,0 85,18 144,50 144,214 133,214 137,299 418,299 424,214 409,214 409,50 468,18 468,0 553,0 553,310 0,310', '#e8d3d2'],
+    'outside:7': ['216,60 553,60 553,146 240,146 240,118 216,118', '#dedaec'],
+  }
   function repaintLight(g, kind, spot) {
+    // 비 오는 거실은 비 오는 날의 빛으로 그려져 있다.
+    if (kind === 'rain' && spot.sheet === 'house2') return
     const glow = spot.fresh || (spot.noon && kind !== 'night') ? spot.light : lightOf[spot.no]
     const dark = 'nxlmch'.includes(glow)
     const [sx, sy, sk] = (!spot.fresh && spot.shot) || [0, 0, 1],
       at = (x, y) => [((x / CW - sx) / sk) * W, ((y / CH - sy) / sk) * H]
-    if (kind === 'night' && !dark && spot.fresh && !outside.has(spot.no)) {
+    const late = kind === 'night' && spot.fresh && nightPanes[spot.sheet + ':' + (spot.cell + 1)]
+    if (late) {
+      // 창이 어디인지 아는 새 실내 그림은 창밖만 밤으로 바꾸고 방에는 등을 켜 둔다.
+      const [area, tone] = late
+      g.save()
+      g.beginPath()
+      words(area).forEach((p) => g.lineTo(...p.split(',').map((n) => +n * K)))
+      g.clip()
+      cover(g, '#4c56a6', 'multiply')
+      cover(g, '#1d2458', 'source-over', 0.5)
+      g.restore()
+      cover(g, tone, 'multiply')
+    } else if (kind === 'night' && !dark && spot.fresh && !outside.has(spot.no)) {
       // 창이 어디인지 모르는 새 실내 그림은 방에 불을 켠 저녁으로만 낮춘다.
       cover(g, slope(g, '#b795a6', '#c9a08f', '#8d76a0'), 'multiply')
       halo(g, W * 0.5, H * 0.02, 420, '#7a4a22', 0.8)
@@ -2907,6 +2976,38 @@ const {
       151 255 178 288 145 315 169 21 259 442 / 213 150 256 178 290 143 318 170 21 259 442 / 216 141 256 164
       281 141 311 165 21 260 441 / 215 141 255 164 280 141 310 165 21 260 442 / 215 141 255 164 279 141 310
       165 21 260 441 / 212 141 253 164 277 141 307 165 21 260 441`,
+    worried: `232 201 276 226 309 186 334 207 17 314 442 / 238 201 282 226 321 186 345 209 17 318 442 / 242
+      198 286 221 321 184 346 205 17 321 442 / 249 201 289 225 326 189 350 212 17 326 442 / 239 185 287 211
+      320 174 344 198 18 304 442 / 234 181 287 207 319 172 343 195 18 304 442 / 225 173 270 200 303 161 328
+      185 18 298 442 / 221 178 267 205 302 166 328 191 18 302 442`,
+    'pals-girl': `211 155 256 191 299 143 322 175 22 285 442 / 217 168 259 193 303 158 328 179 21 290 442 /
+      217 164 260 197 303 148 327 179 22 289 442 / 208 159 258 193 298 140 322 169 22 279 442 / 212 167 257
+      200 299 157 322 186 20 289 442 / 228 210 268 221 309 193 333 205 21 304 442 / 211 176 259 207 300 159
+      327 190 20 292 442 / 221 182 274 211 311 160 337 191 20 291 442`,
+    'pals-boy': `226 150 274 180 314 144 337 172 22 287 442 / 230 172 266 191 309 169 333 186 21 293 442 /
+      214 160 257 190 299 149 325 179 21 290 442 / 212 159 258 189 298 145 322 174 21 291 442 / 227 156 275
+      189 316 147 342 178 20 290 442 / 230 223 267 238 309 217 335 230 20 321 442 / 214 179 260 207 300 163
+      327 193 20 299 442 / 220 197 275 219 313 180 339 203 20 308 442`,
+    winter: `218 169 262 201 303 164 332 196 21 288 442 / 208 196 266 216 301 191 331 209 21 296 442 / 270
+      21 286 442 / 220 168 268 197 307 157 333 182 21 279 442 / 223 169 263 195 302 173 328 198 21 296 442 /
+      219 188 265 207 303 188 327 207 20 300 442 / 266 21 293 442 / 233 161 275 182 313 164 335 184 21 284
+      442`,
+    bowed: `220 235 275 258 311 245 337 262 21 320 442 / 231 249 281 272 313 263 336 278 21 330 442 / 220
+      235 275 261 308 251 335 268 22 323 442 / 220 234 275 258 311 247 337 263 22 320 442 / 220 224 273 250
+      308 236 336 257 20 319 442 / 235 230 280 253 313 236 338 257 21 322 442 / 233 226 277 247 311 233 337
+      251 20 318 442 / 228 224 271 244 304 231 333 249 20 318 442`,
+    elder: `217 154 260 182 299 146 325 174 21 267 442 / 226 188 268 207 304 194 329 213 21 293 442 / 244
+      220 288 242 322 229 348 248 21 323 442 / 213 154 255 182 292 145 320 174 21 278 442 / 225 151 257 169
+      294 148 317 167 20 276 442 / 235 188 272 204 307 189 330 204 20 300 442 / 244 202 281 216 312 212 333
+      226 21 313 442 / 226 155 261 174 297 151 321 169 20 284 442`,
+    second: `230 21 310 442 / 226 170 268 207 309 150 333 188 21 287 442 / 211 179 249 205 291 161 318 187
+      21 305 442 / 210 182 251 209 291 164 317 192 21 307 442 / 230 21 308 442 / 227 169 266 205 306 156 326
+      191 20 293 442 / 220 178 256 193 295 160 318 178 21 306 442 / 221 177 258 200 298 159 323 183 21 307
+      442`,
+    crush2: `222 182 262 213 302 173 328 206 25 301 442 / 205 217 257 240 289 212 319 236 25 311 442 / 217
+      174 261 213 301 167 326 204 25 301 442 / 214 191 264 213 300 183 325 202 22 299 442 / 243 183 285 218
+      324 168 350 204 20 296 442 / 221 223 275 244 305 215 336 238 20 314 442 / 242 179 285 219 322 163 347
+      201 20 296 442 / 234 192 285 220 319 176 346 202 21 296 442`,
   }
   for (const [name, text] of Object.entries(faces))
     faces[name] = text.split('/').map((row) => {
@@ -3169,7 +3270,8 @@ const {
   const glasses = new Set(
     words(`kids:67 quiet:67 cheer:7 phone:2367 focus:67 family:1345 years:1367 momdad1:1357 momdad2:1357
       momdad3:1357 momdad4:1357 people1:5 people2:4 buddy2:0123 grown:4567 home:567 uneasy:567 sulky:567
-      sleepy:567 giggle:567 homefocus:567 proud:567 startled:567`).flatMap((row) => {
+      sleepy:567 giggle:567 homefocus:567 proud:567 startled:567 worried:13 winter:4567 bowed:567
+      pals-girl:15 pals-boy:15 elder:4567 second:2367`).flatMap((row) => {
       const [sheet, cells] = row.split(':')
       return [...cells].map((i) => sheet + i)
     }),
@@ -3434,7 +3536,7 @@ const {
       own = ['buddy', i],
       // 단짝 말고 다른 친구. 열다섯쯤으로 그려져 있어서 중고등학생 때만 쓴다.
       pal = t.pal >= 0 && o.now % 3 ? [[o.girl ? 'pals-girl' : 'pals-boy', t.pal + (mirror[t.face] || t.face === 'sulky' ? 4 : 0)]] : [],
-      low = o.now < 3 && /uneasy|quiet|tears/.test(t.face) && ['buddy2', o.girl ? 6 : 7],
+      low = o.now < 3 && /uneasy|quiet|tears|sulky/.test(t.face) && ['buddy2', o.girl ? 6 : 7],
       body = o.now % 3 && !uniform ? ['buddy2', 5] : own,
       worried = low && body === own && listed('buddy3') ? [['buddy3', i]] : []
     return [
@@ -3489,7 +3591,7 @@ const {
     return [...weeping, weep && mirror[face] ? ['momdad1', i, weep] : cell, old]
   }
   // 수능을 마친 겨울에는 바깥에서 까만 패딩을 입는다.
-  const outdoors = new Set(words(`street busStop playground river riverBike beach shadows umbrella gate univ univSpring dorm
+  const outdoors = new Set(words(`street wayHome busStop playground river riverBike beach shadows umbrella gate univ univSpring dorm
     stars title carsNight graduation places:1 places:2 places:8 outside:3 outside:6 moments4:9`))
   const inPadding = (o, key) => o.year === 9 && !!o.sat && (o.month > 10 || o.month < 3) && (outdoors.has(key) || /^regions:/.test(key))
   function childArt(o, { face, tone, hold, key }, uniform) {
@@ -3523,7 +3625,7 @@ const {
     }
     const old = mirror[face] ? 'quiet' : /giggle|proud|cheer/.test(face) ? 'cheer' : 'kids',
       look = { shy: { blush: true }, tears: { tear: true } }[face],
-      padded = inPadding(o, key) && face !== 'startled' ? [['winter', row + (/sulky/.test(face) ? 3 : mirror[face] ? 1 : /giggle|cheer|proud/.test(face) ? 2 : 0)]] : []
+      padded = inPadding(o, key) ? [['winter', row + (/sleepy|quiet/.test(face) ? 1 : mirror[face] ? 3 : /giggle|cheer|proud/.test(face) ? 2 : 0)]] : []
     if (padded.length && listed('winter')) return [...padded, [old, was]]
     return [...(drawn[face] || (() => show('home')))(), [old, was]].map(([a, b]) => [a, b, look])
   }
@@ -3757,9 +3859,11 @@ const {
     return moved
   }
   // 낮게 잘린 무대에서는 배경도 볼 것이 많은 높이로 내려 맞춘다.
-  const eyeLine = { 10: 0.6, 14: 0.5, 17: 0.5, 29: 0.3, 31: 0.45 }
+  const eyeLine = { 10: 0.6, 14: 0.5, 17: 0.5, 29: 0.3, 31: 0.45 },
+    // 이야기의 물건이 아래쪽에 놓인 새 그림. 지우개, 편지지, 케이크, 공책
+    lowLine = { 'moments5:1': 0.95, 'moments5:3': 0.75, 'moments5:4': 0.7, 'moments5:6': 0.85 }
   const drop = (spot) =>
-    seen.h > H - 4 ? 0 : seen.y - (H - seen.h) * ((!spot.fresh && eyeLine[spot.no]) || 0.4)
+    seen.h > H - 4 ? 0 : seen.y - (H - seen.h) * ((spot.fresh ? lowLine[spot.sheet + ':' + (spot.cell + 1)] : eyeLine[spot.no]) || 0.4)
   // 배역 하나가 설 자리. floor 는 모두가 함께 딛는 높이다.
   function standAt(p, a) {
     const fit = [0.66, 0.66, 0.58, 0.44][p.cast.length] || 0.44
@@ -3788,6 +3892,10 @@ const {
     gate: { tall: 0.52, wide: 0.9, y: 0.985, go: [0.14, 0.6], up: [0.3, 0.6], suit: 1 },
     hallway: { tall: 0.62, wide: 0.92, y: 0.985, go: [0.22, 0.68], up: [0.4, 0.58] },
     door: { tall: 0.6, wide: 0.94, y: 0.99, go: [0.2, 0.5, 0.89], up: [0.3, 0.6], suit: 1 },
+    // 신발장 쪽에서 본 현관과 거실에서 본 현관. 문 앞은 그만큼 멀다.
+    'house2:1': { tall: 0.58, wide: 0.86, y: 0.985, go: [0.4, 0.62, 0.92], up: [0.5, 0.66], suit: 1 },
+    'house2:2': { tall: 0.54, wide: 0.8, y: 0.985, go: [0.68, 0.59, 0.92], up: [0.56, 0.62], suit: 1 },
+    'house2:6': { tall: 0.62, wide: 0.9, y: 0.985, go: [0.42, 0.72], up: [0.52, 0.6], low: [0.52, 0.6], home: 1 },
     elevator: { tall: 0.7, wide: 0.96, y: 0.995, up: [0.42, 0.6], suit: 1 },
     store: { tall: 0.58, wide: 0.9, y: 0.965, go: [0.14, 0.46], up: [0.34, 0.44], suit: 1 },
     subway: { tall: 0.56, wide: 0.9, y: 0.985, up: [0.4, 0.62], suit: 1 },
@@ -3825,7 +3933,9 @@ const {
   // 낮 정류장처럼 다른 곳의 그림을 빌리는 자리는 빌린 그림의 바닥을 딛는다.
   function groundOf(t) {
     const { month } = t.facts,
-      key = t.floor ? '' : findPlace(t.key, t.facts, t.light).key
+      // 우리 집을 다른 쪽에서 본 날은 그 그림의 바닥을 딛는다. 바닥이 안 보이는 그림에서는 상반신으로 선다.
+      other = t.facts.view?.[0] === t.key && t.facts.view[1],
+      key = t.floor ? '' : other || findPlace(t.key, t.facts, t.light).key
     return (t.floor ||= grounds[key === 'busStop' && (month > 11 || month < 3) ? 'snowStop' : key])
   }
   const stance = {
@@ -3889,7 +3999,7 @@ const {
       t.job,
       t.pal,
       t.first?.look,
-      o.view?.[1],
+      o.view?.slice(1),
       o.turn,
       o.girl,
       o.mom,
@@ -4068,7 +4178,7 @@ const {
   }
   // worried(docs/art-request.md 의 첫째 장)가 들어와 등록되면, 웃는 얼굴 하나로 버티던 부모의 전화와
   // 이웃 엄마, 의사, 반장 엄마가 걱정하는 장면에서 얼굴을 갈아 끼운다. 아이가 웃거나 웃고 끝나는 글이면 그대로 둔다.
-  const relief = /웃으[며면셨]|웃었|다 붙었|좋아[지졌]|좋죠/,
+  const relief = /웃으[며면셨]|웃었|먼저 계산|다 붙었|좋아[지졌]|좋죠/,
     onCall = /전화[가를로]? ?(왔|와서|받|했|하[셨셔니]|드리|돌)|통화/,
     badCall =
       /한숨|무슨 일 있으세|도박|빌렸|신고[하했를]|사고[가로]|119|쓰러|다쳤|안 (온다|탔|나온)|떨어졌다는|지구대|직접 전화하셨|죄송|놀란|얼굴이 뜨거|확인해 보겠|본 적이 없|어딘지 모르|두고 왔어|비워 드리|불안/,
@@ -4160,12 +4270,23 @@ const {
       (name === s?.name || name === say('{아이}') ? 'child' : '') ||
       (name === say('{친구}') || name === say('{친구이름}') ? 'friend' : '') ||
       (s?.elder?.kind === 'second' && (name === say('{첫째}') || name === say('{첫째이름}')) ? 'elder' : '') ||
-      (casting.palOf(s, name) >= 0 ? 'friend' : '') ||
       (name === say('{이웃} 엄마') ? 'moms' : '') ||
+      // ‘현준이 엄마’의 전화에 현준이 얼굴이 뜨지 않게, 어른인지부터 본다.
+      (/ 엄마$/.test(name) ? 'leader' : '') ||
+      (casting.palOf(s, name) >= 0 ? 'friend' : '') ||
       (name === other || name === say('{짝}') ? 'partner' : '') ||
       (listed('people3') && Object.entries(neighbors).find(([, who]) => who.test(name))?.[0]) ||
       (/실장/.test(name) ? 'choi' : /담임/.test(name) ? 'teacher' : /보건/.test(name) ? 'nurse' : 'stranger')
     return { name, role }
+  }
+  // 이웃 엄마 말고 다른 집 엄마가 나오는 글. 글에 먼저 나오는 이름이 그 자리에 선 사람이라, 얼굴도 다른 엄마로 바꾼다.
+  function otherMom(s, story) {
+    if (!s?.family || typeof tell !== 'function') return ''
+    const at = (name) => (story.includes(name) ? story.indexOf(name) : 1e9),
+      near = at(tell(s, '{이웃} 엄마')),
+      tags = ['{친구}', '{상대}', '{셋째}', ...(typeof paths === 'undefined' ? [] : Object.values(paths.tags).map((tag) => `{${tag}}`))],
+      names = tags.map((tag) => tell(s, tag + ' 엄마')).concat('그 집 엄마').sort((a, b) => at(a) - at(b))
+    return at(names[0]) < near ? names[0] : ''
   }
   // 어른이 된 아이의 일터(works 의 칸, 0이면 그 장소 그대로)와 옷(grown 의 칸).
   // 같은 곳이라도 하는 일이 다르면 결말이 job 에 [일터, 옷]을 따로 적는다. 옷이 없으면 재킷 차림이다.
@@ -4185,19 +4306,25 @@ const {
     if (listed('house2')) {
       const kept = s?.family && typeof homeThings !== 'undefined' && homeThings.rows
       o.settled = !!kept && !!(homeThings.petOf(s) || homeThings.set(s, 'living', homeThings.slotsIn.living).length)
-      const view = casting.viewOf(where, scene, o, listed)
-      if (view) o.view = [where, view]
+      // 동물 이야기는 어항이나 고양이가 보이는 쪽에서 본다.
+      const pet = kept && homeThings.petOf(s),
+        view = pet && where === 'living' && (scene.text || '').includes(pet.name) ? '' : casting.viewOf(where, scene, o, listed)
+      if (view) o.view = [where, ...view.split('/')]
     }
     const named = findPlace(where, o),
       spot = work?.[0] && listed('works') ? findPlace('works:' + work[0], o) : named,
       story = (scene.title || '') + ' ' + (scene.text || ''),
-      yellow = s?.heart?.id === 'secret' && /노랗게|노란 머리/.test(story),
-      firstborn = s?.elder?.kind === 'second' ? s.elder : null
+      // 처음 마주치는 이야기에서는 아직 s.heart 가 없다. 이 집에 오기로 된 줄거리로 안다.
+      yellow = !!s?.family && typeof hearts !== 'undefined' && hearts.is(s, 'secret') && /노랗게|노란 머리/.test(story),
+      // 첫째가 그 자리에 안 온 글이나 전화로만 나오는 글에는 첫째를 세우지 않는다.
+      firstborn = s?.elder?.kind === 'second' && !/이번 추석에도 안 왔|전화기 너머로/.test(story) ? s.elder : null
     let who = scene.who || (schoolish.has(named.key) ? 'child' : 'me')
     if (!firstborn) who = { firstMe: 'meOnly', firstKid: 'child', firstAll: 'family' }[who] || who
     // 첫째한테서 온 전화는 첫째 얼굴이 뜬다. 문자와 사진 얘기는 전화가 아니다.
     const ring = !scene.caller && firstborn && (scene.tone === 'call' || how.act === 'phone') && /Only$|^me$/.test(who) && /전화|통화|끊/.test(story) && story.includes(tell(s, '{첫째}')),
       caller = ring ? { name: tell(s, '{첫째}'), role: 'elder' } : callerOf(s, scene.caller)
+    const mother = who === 'moms' ? otherMom(s, story) : ''
+    if (mother) who = 'leader'
     if (who === 'me' && yellow && listed('crush2') && /물들인 애/.test(story)) who = 'crush'
     // 나이가 든 부모는 집에서 집 옷으로 돌아다닌다. 그 그림은 둘 다 나이 든 모습이라 고3부터 쓴다.
     o.homey = o.lateMom && homey.has(spot.key)
@@ -4214,17 +4341,18 @@ const {
       speaker: scene.speaker || '',
       caller,
       hold: holding(how, spot.key, scene.text || ''),
-      names: s?.family && typeof tell === 'function' ? { moms: tell(s, '{이웃} 엄마'), ...(firstborn && { elder: tell(s, '{첫째}') }) } : {},
+      names: s?.family && typeof tell === 'function' ? { moms: tell(s, '{이웃} 엄마'), ...(mother && { leader: mother }), ...(firstborn && { elder: tell(s, '{첫째}') }) } : {},
       pal: casting.palOf(s, (typeof scene.caller === 'string' ? scene.caller : '') + ' ' + story),
       first: firstborn && { girl: !!firstborn.girl, look: casting.firstLook({ ...scene, text: story, tone: caller?.role === 'elder' ? 'call' : tone }) },
       kin: s?.elder?.kind === 'next' ? (raisedByMom(s) ? 2 : 6) : 0,
       yellow,
       light: scene.light || '',
       still: !!scene.still,
+      text: scene.text || '',
       job: work?.[1],
       facts: o,
     }
-    t.title = scene.tag || placeName(spot.key, s)
+    t.title = scene.tag || (o.view ? named.name : placeName(spot.key, s))
     return t
   }
   function stageUp(s, scene, how) {
@@ -4382,7 +4510,7 @@ const {
   }
   // 새 그림 가운데 하늘이 트인 곳. 나머지 새 그림은 방 안이라 비나 눈을 날리지 않는다.
   const openAir =
-    /^(carsNight|umbrella|shadows|busStop|gate|dawn|graduation|dorm|univSpring|regions:\d+|places:[128])$/
+    /^(carsNight|umbrella|shadows|busStop|gate|dawn|graduation|dorm|univSpring|regions:\d+|places:[128]|outside:5)$/
   function drawWeather(kind, now, spot) {
     if (!kind) return
     const t = now / 1000,
@@ -5286,13 +5414,15 @@ const {
     }
     const w = name === '...' ? 104 : 84,
       h = 74,
-      x = clamp(hx + at.dir * (far + 38), seen.x + w / 2 + 16, seen.x + seen.w - w / 2 - 16),
-      y =
-        Math.max(top + 12, seen.y + Math.min(92, seen.h * 0.24), topAt(x - w / 2, x + w / 2) + h / 2 + 16) +
-        bob
+      side = clamp(hx + at.dir * (far + 38), seen.x + w / 2 + 16, seen.x + seen.w - w / 2 - 16),
+      over = Math.max(top + 12, seen.y + Math.min(92, seen.h * 0.24), topAt(side - w / 2, side + w / 2) + h / 2 + 16),
+      // 낮은 화면에서 이마까지 내려온 말풍선은 눈을 가린다. 그만큼 줄여서 얼굴 앞쪽 빈 곳으로 민다.
+      low = clamp((over - top - 12) / 60),
+      x = clamp(side + at.dir * low * 34, seen.x + w / 2 + 16, seen.x + seen.w - w / 2 - 16),
+      y = over + bob - low * h * 0.32
     pen.save()
     pen.translate(x, y + h / 2)
-    pen.scale(pop, pop)
+    pen.scale(pop * (1 - low * 0.32), pop * (1 - low * 0.32))
     pen.translate(-x, -y - h / 2)
     drawBubble(x, y, w, h, at.dir)
     if (name === '...') {
@@ -5463,9 +5593,10 @@ const {
           still: p.still,
           unit,
           turn: tableau?.facts?.turn,
+          text: tableau?.text,
           near,
           // 화면에 보이는 자리와 사람이 가리는 자리. 동물은 그 사이에 놓는다.
-          sight: { from: back(seen.x, x), to: back(seen.x + seen.w, x), floor: back(seen.y + seen.h, y) },
+          sight: { top: back(seen.y, y), from: back(seen.x, x), to: back(seen.x + seen.w, x), floor: back(seen.y + seen.h, y) },
           busy: people.map(([mid, half]) => [back(mid - half, x), back(mid + half, x)]),
           close: !view && people.length > 1,
         })
@@ -5526,6 +5657,8 @@ const {
     if (name === 'icons') dressIcons()
     develop()
     if (!play) return
+    // 집에 놓인 물건과 동물은 shelf.js 가 그린다. 멈춘 화면이면 한 번 더 그려야 나온다.
+    if (play.still && /^(things\d|pets)$/.test(name)) return draw(clock())
     const uses =
       play.spot.art?.[0] === name ||
       (!play.spot.fresh && bgName(play.spot.no) === name) ||
@@ -6093,6 +6226,16 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
   const photo = Object.assign((place = 0, s) => frameOf(photoCss(place, s), placeName(place)), {
     css: photoCss,
   })
+  // 앨범에 적힌 글로 그날 무대에 걸렸던 그림을 다시 찾는다. bare 는 사람을 세우지 않는 그림이다.
+  function photoSpot(r, z) {
+    if (typeof r.place !== 'string') return { place: r.place }
+    const o = typeof z === 'number' ? facts(null, z) : facts(z),
+      scene = { place: r.place, tag: r.tag || '', who: r.who, text: String(r.body || '') },
+      place = casting.placeOf({ ...scene, place: homeward(lentTo(scene), scene, o) }, o, listed)
+    // 그림이 아직 안 왔어도 사람을 뺄지는 이름으로 안다.
+    const [sheet, cell] = findPlace(place, o).art || ['']
+    return { place, bare: /^(moments|meals)/.test(sheet) && listed(sheet) && !(sheet === 'moments3' && cell > 6) }
+  }
   // 앨범과 기록이 부르던 옛 이름
   const albumImage = photo
   // 방향 카드 1~9. 카드 그림이 오기 전에는 뜻이 통하는 장소를 쓴다.
@@ -6112,10 +6255,11 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
   }
   const cardArt = Object.assign((n, year) => frameOf(cardCss(n, year)), { css: cardCss })
   // 큰일이 터진 날 휴대폰을 꽉 채우는 세로 그림. 자르는 셈은 flow.css 의 .curtain[data-trouble] 이 한다.
+  // sit 은 낮은 휴대폰에서 남는 높이를 위로 얼마나 자를지다. 이불 쓴 아이와 병원 의자는 머리가 이름표 밑에 들어가지 않게 가운데로 둔다.
   function troubleCss(id) {
     const cell = casting.troubleOf(id) - 1
     if (cell < 0 || !inHand.has('troubles')) return ''
-    return `--trouble:${sharedUrl('troubles')};--col:${cell % 4};--row:${Math.floor(cell / 4)}`
+    return `--trouble:${sharedUrl('troubles')};--col:${cell % 4};--row:${Math.floor(cell / 4)};--sit:${[2, 5].includes(cell) ? 0.5 : 1}`
   }
   const bodyOf = (year, girl) => casting.bodyOf(year, girl, listed)
   // 시트의 한 칸을 배경으로 쓴다. 그림이 손에 없으면 받아 두라고 이르고 빈 글을 준다.
@@ -6692,11 +6836,13 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
     avatar,
     photo,
     albumImage,
+    photoSpot,
     cardArt,
     placeName,
     sceneShot,
     troubleCss,
     bodyOf,
     cutCss,
+    sheetCss: crop,
   }
 })()

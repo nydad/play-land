@@ -99,11 +99,16 @@ function resetView(type = 'game', top = true) {
   for (const n of [$('caption'), $('under'), $('left').querySelector('.frame')]) n?.classList.remove('ad-off', 'ad-only')
   document.querySelector('.frame .ad-back')?.remove()
   $('caption').style.maxHeight = ''
-  $('book').classList.remove('curtain')
+  $('book').classList.remove('curtain', 'shut')
   setStep('')
   downButton.hidden = true
   flow.grip = false
   delete $('book').dataset.mood
+  // 계절 화면의 걸음 표시. 남겨 두면 휴대폰에서 그 계절 내내 도장과 큰일 이름(#stamp)이 안 보인다.
+  if (type !== 'season') {
+    delete $('book').dataset.sn
+    delete $('book').dataset.sm
+  }
   $('auto-spot').innerHTML = ''
   $('why').innerHTML = ''
   // 이어지는 일의 이름표는 날짜가 흐를 때와 이야기 앞에서만 보인다.

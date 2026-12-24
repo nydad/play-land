@@ -338,7 +338,9 @@ function* lines(node, path, seen = new Set()) {
 // 엔진이 줄을 내보낼 때 채우는 이름표. 정말 채우는지는 바로 아래에서 엔진을 시켜 본다.
 const filled = { giftLines: { 언제: '중1', 번: '208' }, thingList: { 붙은학교: '물빛외고', 떨어진학교: '노을예고' },
   examNewsLines: { 시험: '중간고사', 평균: 81, 지난: 77, 차: 4, 오른: '수학', 오른점: 84, 오른차: 9, 내린: '국어', 내린점: 70, 내린차: 7, 최고: '사회', 최고점: 91, 최저: '국어', 최저점: 70 },
-  rungSays: { 전: '수도권', 칸으로: '‘서울’로', 까닭: '수학 실력이 또래보다 빨리 늘어서' } }
+  rungSays: { 전: '수도권', 칸으로: '‘서울’로', 까닭: '수학 실력이 또래보다 빨리 늘어서' },
+  // 결말의 ‘우리 집은 요즘’은 간 대학과 내 다른 부모님을 그 집 것으로 채운다(homelater.js 의 page 안 say).
+  homeLater: { 대학: '한국대', 내다른부모: '아빠' } }
 done.add('againPicks')
 for (const name of Object.keys(e).filter((name) => !done.has(name) && typeof e[name] === 'object'))
   for (const [path, text] of lines(e[name], name)) each(path, text, { extra: filled[name] })

@@ -1741,6 +1741,19 @@
   background: var(--face);
   filter: brightness(1.18);
 }
+/* 넓은 화면의 이야기 그림은 낮아서 왼쪽 사람의 이마에 걸린다. 날짜 옆 빈 자리로 옮긴다. */
+@media (min-width: 1100px) {
+  #book[data-view='story'] #affair .fl-affair {
+    left: auto;
+    right: 160px;
+    top: 10px;
+  }
+  /* 전화나 문자가 온 날에는 그 자리에 보낸 사람의 얼굴이 뜬다. */
+  #book[data-view='story']:has(#caption .fl-form) #affair .fl-affair {
+    left: 150px;
+    right: auto;
+  }
+}
 /* 보이는 것보다 넉넉하게 눌린다. */
 .fl-affair::before {
   content: '';
@@ -2462,6 +2475,12 @@
 #book #auto-spot .fl-all-marks {
   display: none;
 }
+/* 고르기 전에 알아야 하는 말이라 넓은 화면에도 적는다. */
+#book .fl-unsure:is(.slip, .ask) {
+  display: block;
+  font-size: 14px;
+  color: #e9dcf7;
+}
 @media (max-width: 810px) {
   #book[data-view='story']:not(.all-marks) .fl-pick:not(.ed-pick) .fl-body > :is(.fl-tags, .chipRow) {
     display: none;
@@ -2483,6 +2502,9 @@
     font-size: 13px;
     line-height: 1.4;
     color: #d9cdec;
+  }
+  #book .fl-unsure.slip {
+    color: #ffd76b;
   }
   /* 고르는 걸음에서는 글을 마지막 한두 문장으로 접는다. 누르면 다시 펴진다. */
   .to-pick .fl-last {
@@ -2539,6 +2561,37 @@
 }
 /* 낮은 휴대폰의 흐르는 화면. 그림이 낮아 큰일 이름표의 안내와 자동 플레이 단추가 겹친다. 이름표를 한 번 누르면 안내는 없어진다. */
 @media (max-width: 810px) and (max-height: 640px) {
+  /* 두 줄짜리 이름표는 사람 눈을 가린다. 곳 이름이 있던 맨 윗줄에 한 줄로 놓는다. 누르는 자리는 44px 그대로다. */
+  .frame:has(#affair .fl-affair) #location,
+  #affair .fl-affair i,
+  #affair .fl-affair:has(.fl-tap)::after,
+  #affair .fl-affair:has(.fl-tap) span {
+    display: none;
+  }
+  #affair .fl-affair {
+    top: -4px;
+    display: flex;
+    gap: 6px;
+    height: 44px;
+    padding: 0 8px;
+    background: none;
+    border-color: transparent;
+    box-shadow: none;
+    isolation: isolate;
+  }
+  #affair .fl-affair::before {
+    z-index: -1;
+    inset: 7px -2px;
+    background: var(--face);
+    border: 2px solid #1a1830;
+    border-radius: 6px;
+  }
+  #affair .fl-tap {
+    position: static;
+    padding: 0 6px 1px 3px;
+    border: 0;
+    animation: none;
+  }
   .frame:has(#affair .fl-tap) #auto-spot {
     display: none;
   }
@@ -2626,6 +2679,59 @@
   }
   .curtain #stamp {
     z-index: 2;
+  }
+  /* 끝난 날은 이름표를 작게 올리고, 그 밑에 얼마나 나아졌는지를 한 장으로 놓는다(flow.js 의 shutScene). */
+  .shut #stage {
+    height: calc(100% - 18px - var(--foot, 300px));
+  }
+  .shut .frame:after {
+    background: linear-gradient(#17152cc4, #17152c4d 30%, transparent 44%, #17152c00 calc(100% - var(--foot, 300px) - 60px), #17152c calc(100% - var(--foot, 300px) - 6px));
+  }
+  .shut .fl-curtain {
+    inset: 44px 14px auto;
+    gap: 7px;
+  }
+  .shut .fl-curtain small {
+    padding: 2px 11px 4px;
+    font-size: 14px;
+  }
+  .shut .fl-curtain b {
+    padding: 7px 15px 11px;
+    font-size: clamp(22px, 7vw, 30px);
+    border-width: 5px;
+    box-shadow: 0 5px 0 #1a1830b0;
+  }
+  .shut .fl-curtain i {
+    padding: 2px 13px 5px;
+    font-size: 17px;
+  }
+  .shut #under {
+    max-height: calc(100% - 200px);
+    overflow-y: auto;
+    background: #17152c;
+    box-shadow: 0 0 0 8px #17152c;
+    border-radius: 7px;
+  }
+  .shut #under .fl-result {
+    gap: 6px;
+  }
+  .shut #under .fl-extra {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.45;
+  }
+  .shut #under .fl-count {
+    display: inline;
+    font-size: 12px;
+  }
+  .shut #under .fl-result:has(> .fl-big) > .fl-next {
+    bottom: 0;
+  }
+}
+/* 낮은 휴대폰에서는 지갑이나 휴대폰처럼 아래쪽에 놓인 것이 단추 뒤로 들어간다. 그림을 바닥에 맞춘다. */
+@media (max-width: 810px) and (max-height: 620px) {
+  .curtain.drawn .frame:before {
+    background-position-y: calc((100vh - var(--tw) * 1.7778) * var(--sit) - var(--tw) * 1.7778 * var(--row));
   }
 }
 .fl-curtain {

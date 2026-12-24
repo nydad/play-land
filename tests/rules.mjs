@@ -421,6 +421,8 @@ test('자사고: 그 학교 이야기가 한 판에 네 개 넘게 오고, 전�
       s = e.startFamily(options, seed)
     // 학교는 1월 넷째 주에 정해진다. 그 전에 등록한 집으로 만든다.
     e.fastForward(s, 82, policy)
+    // 스스로 다른 학교에 붙은 집이면 그 학교로 간다. 이 시험은 자사고만 붙은 집을 본다.
+    s.high.sent = {}
     s.flags.jasago = true
     e.fastForward(s, 85, policy)
     assert.equal(s.school, e.jasaSchool)
@@ -2818,7 +2820,7 @@ const castingRoom = () => {
   runInContext(codeOf('casting.js'), room)
   return room.casting
 }
-test('그림: 새 그림이 없으면 장소도 온몸도 지금 것 그대로이고, 등록되면 글에 맞는 칸으로 바뀐다', () => {
+test('그림: 새 그림이 없으면 장소는 지금 것 그대로이고, 등록되면 글에 맞는 칸으로 바뀐다', () => {
   const c = castingRoom(),
     none = () => false,
     all = () => true,
@@ -2836,10 +2838,9 @@ test('그림: 새 그림이 없으면 장소도 온몸도 지금 것 그대로�
   // 발밑과 키를 맞추는 셈이 학년마다 있어야 한다. 5~8번 칸은 아들이다.
   for (let y = 2; y < 13; y++)
     for (const girl of [0, 1]) {
-      const now = c.bodyOf(y, girl, none),
-        then = c.bodyOf(y, girl, all)
-      assert(now.sheet.startsWith(girl ? 'mini-girl' : 'mini-boy') && now.tall === 0.7, `${y}`)
-      assert(then.tall > 0.55 && then.tall < 0.8 && then.cell >= 0 && then.cell < 8)
+      const then = c.bodyOf(y, girl)
+      assert(then.tall > 0.55 && then.tall < 0.8 && then.cell >= 0 && then.cell < 8, `${y}`)
+      if (!then.still) assert(then.sheet.startsWith(girl ? 'mini-girl' : 'mini-boy'), `${y}`)
       if (then.sheet === 'grow') assert.equal(then.cell > 3, !girl)
     }
 })
@@ -3681,10 +3682,12 @@ test('첫 시험과 견준 말은 한 학년에 한 번이고 점수가 아니�
   assert.equal(say(64, 80, 72), '')
   assert(say(73, 80, 72))
 })
-test('무대 사진 놀이는 초5와 고1에만 오고, 중3에는 졸업식 사진만 남는다', () => {
+test('무대 사진 놀이는 초5에만 오고, 중3에는 졸업식 사진만 남는다', () => {
   const s = e.startFamily({ name: '하람', girl: 1, mom: 1 }, 31)
   assert.equal(e.yearDays.stageOn(6) != null && !!e.yearDays.stageOn(6), true, '중3 무대는 그대로 있다')
   assert.equal(e.playDays.autoDay(Object.assign(s, { turn: 79 }), 'stage') ?? null, null)
+  assert.equal(e.playDays.stageOn({ turn: 91 }), false, '고1에는 할 말을 알려 준다')
+  assert.equal(e.playDays.stageOn({ turn: 31 }), true)
 })
 test('중국집 그림은 등록한 뒤에, 중국집에 간 글에만 쓴다', () => {
   const c = castingRoom(),
@@ -3978,5 +3981,209 @@ test('거실 독서실: 공부해 보고 싶다던 아이한테 차려 주면 �
   const { glad } = e.onceDirs.find((d) => d.key === 'desk')
   assert.equal(glad({ wishDir: 'study' }), true)
   assert.equal(glad({ wishDir: 'like' }), false)
+})
+test('마지막 글 읽기: 눈치 줄은 그날 아이가 한 일을 지어내지 않고, 첫 시험을 지난번과 견주지 않는다', () => {
+  const s = e.startFamily({ diff: 1, name: '하람' }, 4242)
+  Object.assign(s, { turn: 60, known: {}, natures: {} })
+  let good = 0,
+    bad = 0
+  // 결과 글과 성격이 어긋나는 보기를 책에서 찾아 실제로 골라 본다.
+  for (const story of e.storyBook().all.values())
+    for (const [i, p] of story.pick.entries()) {
+      if (good > 40 && bad > 40) break
+      const z = copy(s)
+      if (!p.mark || !e.halfWay(z, story, p) || (typeof story.if === 'function' && !story.if(z))) continue
+      const item = { kind: 'story', id: story.id, week: 0 }
+      z.queue = [item]
+      // 사이가 이미 좋은 집에서도 좋아한 날에 사이가 내려가거나 서운한 날에 올라가지 않는다.
+      if (bad % 2) Object.assign(z, { 신뢰: 88, 열정: 88 })
+      const r = e.choose(z, item, i)
+      if (!r?.learned?.half) continue
+      for (const [k, n] of r.causes[0].moved) assert(r.learned.nature || r.affair || (r.moved.find((m) => m[0] === k)?.[1] || 0) * n <= 0, story.id + ' ' + JSON.stringify([r.moved, r.causes]))
+      r.learned.like > 0 ? good++ : bad++
+      assert(r.learned.text.includes(r.learned.like > 0 ? '이번에는 안 통했지만' : '이번에는 괜찮았지만'), story.id + ' ' + r.learned.text)
+    }
+  assert(good > 5 && bad > 5, good + ' ' + bad)
+  const rows = ['국어', '수학'].map((sub, k) => ({ sub, score: 70 + k * 9, diff: null })),
+    line = e.examNewsLine(copy(s), { name: '1학기 중간고사', turn: 60, mean: 75, diff: null, rows })
+  assert(!/지난번/.test(line.text) && /75점/.test(line.text), line.text)
+})
+// 봄과 고2 11월, 고3 1월의 이야기(stories-v.js)
+test('봄 이야기: 열여섯 편이 모두 멈춰서 고르는 일이고, 고른 보기마다 뒤에 흐르는 줄이나 뒷이야기가 있다', () => {
+  const own = e.storiesV.filter((x) => !x.chain),
+    backs = e.storiesV.filter((x) => x.chain)
+  assert(own.length >= 16 && backs.length >= 7, `${own.length}편, 뒷이야기 ${backs.length}편`)
+  for (const x of e.storiesV) {
+    assert(x.mine && x.pick.length === 3, x.id)
+    x.pick.forEach((p, i) => assert(p.next || e.afterBook[x.id]?.[i], `${x.id} ${i + 1}번째 보기 뒤에 아무 일도 없다`))
+  }
+  for (const b of backs) assert(own.some((x) => x.pick.some((p) => p.next?.startsWith(b.id + ':'))) && e.soonLines.due[b.id]?.length === 2, b.id)
+})
+test('마지막 어린이날: 어느 집에나 초6 5월 첫째 주에 한 번 오고, 그날 고른 것이 고3 1월에 종이로 나온다', () => {
+  for (const seed of [11, 12, 13]) {
+    const s = at(38, seed)
+    assert.deepEqual(e.scheduledTasks(s, 38).filter((q) => q.id === 'v-lastday').map((q) => q.week), [0])
+    assert(!e.scheduledTasks(s, 26).concat(e.scheduledTasks(s, 50)).some((q) => q.id === 'v-lastday'))
+  }
+  const box = e.storyOf('v-box'),
+    from = (flags) => box.text({ flags })
+  const texts = [{ kidsRide: true }, { kidsOut: true }, { kidsHouse: true }, {}].map(from)
+  assert.equal(new Set(texts).size, 4)
+  assert(/입장권/.test(texts[0]) && /5월/.test(texts[3]))
+  for (const p of box.pick) for (const flags of [{}, { kidsHouse: true, suneungNote: true }]) assert(!/undefined/.test(typeof p.then === 'function' ? p.then({ flags }) : p.then))
+})
+test('고3 1월: 붙은 집과 결과를 기다리는 집은 서로 다른 이야기를 하나씩 본다', () => {
+  const s = Object.assign(at(118, 7), { sat: { mean: 60 }, offers: [], registered: null, submissions: [], junior: null }),
+    may = (z) => ['v-box', 'v-busan'].filter((id) => e.storyOf(id).if(z))
+  delete s.flags.hired
+  assert.deepEqual(may(Object.assign(copy(s), { registered: 0 })), ['v-box'])
+  assert.deepEqual(may(s), ['v-busan'])
+  assert.deepEqual(may(Object.assign(copy(s), { flags: { ...s.flags, hired: true } })), [])
+})
+// 돈과 별, 사진(다듬기)
+test('5만 원이 넘는 돈은 묻지 않고 나가지 않는다: 저절로 지나간 일과 흐르는 줄 모두', () => {
+  for (let seed = 1; seed < 5; seed++) {
+    const { options, seed: n } = familyOf(seed),
+      s = e.startFamily(options, n),
+      pol = policyOf('읽는 공부')
+    for (let g = 0; s.turn < 100 && g < 6000 && !s.end; g++) {
+      const item = e.current(s)
+      if (!item) {
+        e.weekTick(s)
+        continue
+      }
+      const r = item.kind === 'story' && e.passOf(s, item)
+      if (r) assert(!e.openStory(s, item).picks.find((p) => p.i === r.pick)?.chips.some((c) => c.key === '현금' && c.n < -5), item.id)
+      e.autoItem(s, item, pol)
+    }
+  }
+  // 흐르는 줄. 수술비는 날짜를 잡는 날 값을 듣고, 빚은 첫 안내문에 달마다 낼 돈이 적혀 있고, 밀린 월급은 쓴 돈이 아니라 못 받은 돈이다.
+  const told = [118, 70, 100, 86, 57, 43, 36, 22],
+    rows = [...e.feedLines, ...Object.values(e.affairs).flatMap((a) => a.lines || [])]
+  for (const r of rows) {
+    const n = +(typeof r.fx === 'string' && r.fx.match(/현금-(\d+)/)?.[1])
+    assert(!(n > 5) || told.includes(n), r.fx + ' ' + (typeof r.t === 'string' ? r.t.slice(0, 40) : ''))
+  }
+})
+test('보기의 돈: 약속에 달마다 드는 돈이 고르기 전에 보인다', () => {
+  const s = at(60, 11),
+    view = e.openStory(s, { kind: 'story', id: 'h-cup' }),
+    i = view?.picks.find((p) => p.rule && p.ruleWon)
+  assert(i && i.ruleWon === 6, JSON.stringify(view?.picks.map((p) => [p.rule, p.ruleWon])))
+})
+test('통장 안 줄이기: 이번 달에 써도 되는 돈을 넘기는 보기만 놓친다고 하고, 돈을 더 벌면 덜 놓친다', () => {
+  const s = at(40, 5)
+  Object.assign(s, { 현금: 1000, monthStart: 1000, meter: null, history: s.history.filter((h) => h.turn < 36) })
+  s.asks = { y: 3, star: 0, list: [{ who: 'partner', key: 'even', lv: 2, need: 5 }], from: { cash: 1000, skills: [50, 50, 50, 50, 50, 50] } }
+  const net = e.monthMoney(s).net,
+    room = Math.max(0, Math.floor(net))
+  if (net >= 0) {
+    assert.equal(asks.slip(s, room), null)
+    assert.equal(asks.slip(s, room + 1).room, room)
+  } else assert.equal(asks.slip(s, 100), null, '벌써 못 채우는 달에는 보기를 탓하지 않는다')
+  assert.equal(asks.slip(s, 0), null)
+  const lost = (plan, price) => asks.leak(s, plan, price)
+  assert(lost({ role: 'work' }) <= lost({ role: 'us' }))
+  assert(lost({ role: 'work' }, 900) >= 1)
+  const before = JSON.stringify(s)
+  lost({ role: 'near' }, 30)
+  assert.equal(JSON.stringify(s), before, '미리 세는 것은 집을 건드리지 않는다')
+  s.asks.list[0].key = 'table'
+  assert.equal(asks.slip(s, 500), null, '통장 부탁이 아니면 말하지 않는다')
+})
+test('정시 발표는 졸업식이 있는 주보다 늦게 온다', () => {
+  const s = Object.assign(at(119, 7), { admission: '정시' })
+  e.issueMonth(s)
+  const all = s.queue.filter((q) => q.kind === 'decisions')
+  assert(all.length && all.every((q) => q.week >= 1), JSON.stringify(all))
+})
+test('부탁받은 사진: 해마다 찍어 올 것이 다르고, 둘 다 찍으면 더 가까워진다', () => {
+  const p = e.playDays,
+    days = [[41, 'summer'], [65, 'summer'], [83, 'grad']].map(([turn, id]) => [at(turn, 9), id]),
+    named = days.map(([s, id]) => p.wantsOf(s, id).list.map((w) => w.name).join())
+  assert.equal(new Set(named).size, 3)
+  assert.equal(p.wantsOf(at(31, 9), 'stage'), null)
+  for (const [s, id] of days) {
+    const shot = (w) => ({ k: w.kinds[0], m: w.body ? 'b5' : 'kids', x: 0, y: 0 }),
+      list = p.wantsOf(s, id).list,
+      gain = (shots) => {
+        const z = Object.assign(copy(s), { snaps: [], 신뢰: 40 })
+        return [p.keep(z, { id, place: 'gate', title: '그날', shots }), z]
+      }
+    const [both, z] = gain(list.map(shot)),
+      [none] = gain([{ k: 'yawn', m: 'sleepy', x: 0, y: 0 }])
+    assert(both.moved.find(([k]) => k === '신뢰')[1] > (none.moved.find(([k]) => k === '신뢰')?.[1] || 0))
+    assert.deepEqual(z.snaps[0].shots.map((v) => v.ask), list.map((w) => w.name))
+    assert.notEqual(both.text, none.text)
+  }
+})
+// ── 높은 자리의 셈 ──
+test('높은 자리: 75 아래에서는 크게 오르고, 75를 넘으면 뚝 줄고, 90 위에서는 한 번에 2를 못 넘긴다. 내려갈 때는 그대로다', () => {
+  const s = at(66),
+    shift = (key, from, n) => ((s[key] = from), e.applyEffects(s, key + (n > 0 ? '+' : '') + n)[0][1])
+  for (const key of ['신뢰', '부부', '열정', '자율', '성실', '집중', '친구']) {
+    assert(shift(key, 55, 8) === 8 && shift(key, 66, 8) >= 6, `${key} 낮은 데서 ${shift(key, 66, 8)}`)
+    assert(shift(key, 78, 8) < 5 && shift(key, 78, 8) >= 2, `${key} 78에서 ${shift(key, 78, 8)}`)
+    assert(shift(key, 92, 8) < 2 && shift(key, 92, 8) > 0, `${key} 92에서 ${shift(key, 92, 8)}`)
+    assert.equal(shift(key, 92, -8), -8)
+    // 둘로 나눠 받아도 한 번에 받은 것과 비슷하다. 높은 데로 건너뛰는 길이 없다.
+    s[key] = 72
+    e.applyEffects(s, key + '+4')
+    e.applyEffects(s, key + '+4')
+    const twice = s[key]
+    s[key] = 72
+    e.applyEffects(s, key + '+8')
+    assert(Math.abs(twice - s[key]) < 0.3, `${key} 두 번 ${twice}, 한 번 ${s[key]}`)
+  }
+})
+test('높은 자리: 보기의 화살표가 가리킨 수와 실제로 움직인 수가 같다', () => {
+  for (const from of [50, 70, 80, 88, 95])
+    for (const n of [2, 5, 9]) {
+      const s = Object.assign(at(66), { 신뢰: from, 자율: from, 열정: from }),
+        story = tale(`high${from}-${n}`, { who: 'home', pick: [['올린다', { fx: `신뢰+${n} 스스로+${n} 의욕+${n}` }], ['둔다', {}]] }),
+        item = ask(s, story),
+        chips = e.openStory(s, item).picks.find((p) => p.i === 0).chips,
+        was = e.snapshot(s)
+      e.choose(s, item, 0)
+      for (const c of chips) {
+        const real = s[c.key] - was[c.key]
+        assert(real > 0 && Math.abs(real - c.n) <= 0.6, `${c.key} ${from}에서 +${n}: 화살표 ${c.n}, 실제 ${real}`)
+      }
+    }
+})
+test('높은 자리: 안 챙기면 매주 내려오고, 챙기면 덜 내려오고, 사춘기에 더 내려온다. 75 아래에서는 셈이 그대로다', () => {
+  for (const key of Object.keys(e.holdRate)) {
+    const s = Object.assign(at(66), { role: 'info', dir: 'study', board: Array(7).fill('rest'), touch: {} })
+    s[key] = 75
+    assert.equal(e.letGo(s, key), 0)
+    s[key] = 90
+    const loose = e.letGo(s, key),
+      cared = e.letGo({ ...s, role: key === '부부' ? 'us' : 'near', dir: 'like', board: ['self:1', 'self:0', 'family', 'family', 'hobby:2', 'hobby:2', 'rest'], touch: { [key]: e.weekNo(s) } }, key)
+    assert(loose > 0.3 && cared > 0 && cared < loose / 2, `${key} 그냥 ${loose}, 챙기면 ${cared}`)
+    assert(loose > e.letGo({ ...s, turn: 30 }, key), key + ': 사춘기에 더 내려온다')
+    // 이 칸이 없던 저장
+    delete s.touch
+    assert(e.letGo(s, key) > 0)
+  }
+})
+test('부부 사이: 우리 둘을 챙긴다만 고른 집보다 가족 저녁과 이야기에서도 챙긴 집이 더 오른다', () => {
+  const grow = (more) => {
+    const s = Object.assign(at(66), { 부부: 50, role: 'us', slides: {}, board: ['self:1', 'self:0', 'self:2', 'rest', 'rest', 'rest', 'rest'] }, more)
+    for (let i = 0; i < 6; i++) {
+      e.passWeek(s, false)
+      s.week < 3 ? s.week++ : (s.turn++, (s.week = 0))
+    }
+    return s.부부 - 50
+  }
+  const card = grow({}),
+    more = grow({ board: ['self:1', 'self:0', 'self:2', 'family', 'family', 'rest', 'rest'], touch: { 부부: 66 * 4 + 5 } })
+  assert(more > card + 1, `카드만 ${card}, 더 챙기면 ${more}`)
+})
+test('높은 자리: 처음 올라선 주에 왜 조금씩만 오르는지 한 번 알려 준다', () => {
+  const s = Object.assign(at(66), { 신뢰: 84, 피로: 30, 스트레스: 30, 친구: 60, 체력: 70, 현금: 900 }),
+    said = e.edgeNote(s)
+  assert(/82를 넘었다/.test(said.why) && said.whyTone === 'good' && !/[{}]/.test(said.why), JSON.stringify(said))
+  s.week = 3
+  assert(!e.edgeNote(s)?.why?.includes('82를 넘었다'), '같은 말을 또 한다')
 })
 finish()

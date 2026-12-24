@@ -1,12 +1,11 @@
-// 앱 아이콘과 시작 그림을 게임 그림으로 만든다. 아이콘 그리개는 tools/icons.mjs 이고 앱에는 부모가 가운데 있는 그림을 쓴다. 그림이 바뀌었을 때만 돌린다.
-//   node tools/app_icons.mjs
-//     android  mipmap-xxxhdpi/ic_launcher_picture.webp  적응형 아이콘 108dp. 휴대폰이 가운데 72dp 를 제 모양으로 오린다
-//              store/art/icon-front.webp 가 있으면 사람과 바탕을 두 겹으로 나눠 ic_launcher_sky.webp 도 만들고 ic_launcher.xml 을 고친다
+// 앱 아이콘과 시작 그림을 게임 그림으로 만든다. 아이콘 그리개는 tools/icons.mjs 다. 그림이 바뀌었을 때만 돌린다.
+//   node tools/app_icons.mjs [눈으로 볼 그림을 둘 곳]
+//     android  mipmap-xxxhdpi/ic_launcher_picture.webp, ic_launcher_sky.webp  적응형 아이콘의 사람과 바탕, 108dp. 휴대폰이 가운데 72dp 를 제 모양으로 오린다
 //              drawable-xxxhdpi/splash_icon.webp        시작 그림 288dp. 가운데 동그라미 192dp 만 보인다
 //     ios      AppIcon-512@2x.png, splash-2732x2732*.png
 //     store    icon-512.png(구글 플레이), icon-1024.png(앱스토어)
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
@@ -42,17 +41,15 @@ async function draw([full, mask, front, sky]) {
     g.drawImage(c, at + inner - 1, 0, 1, size, at + inner, 0, far, size)
     return c
   }
-  // 휴대폰은 가운데 72dp 를 보여 준다. 표지판이 동그라미에 잘리지 않게 그림을 74dp 로 놓는다.
-  // 사람이 따로 온 그림이면 바탕과 사람을 두 겹으로 낸다. 휴대폰을 기울이면 두 겹이 조금 다르게 움직인다.
-  const two = front && { sky: spread(432, 296, await load(sky)), front: make(432) }
-  if (two) {
-    const g = two.front.getContext('2d')
-    g.imageSmoothingQuality = 'high'
-    g.drawImage(await load(front), 0, 0, 432, 432)
-  }
-  const icon = two ? make(432) : spread(432, 296, m),
-    splash = spread(1152, 789, m)
-  if (two) for (const c of [two.sky, two.front]) icon.getContext('2d').drawImage(c, 0, 0)
+  // 휴대폰은 가운데 72dp 를 보여 준다. 바탕과 사람을 두 겹으로 내면 휴대폰을 기울일 때 두 겹이 조금 다르게 움직인다.
+  const back = spread(432, 296, await load(sky)),
+    folk = make(432),
+    icon = make(432),
+    splash = spread(1152, 789, m),
+    k = folk.getContext('2d')
+  k.imageSmoothingQuality = 'high'
+  k.drawImage(await load(front), 0, 0, 432, 432)
+  for (const c of [back, folk]) icon.getContext('2d').drawImage(c, 0, 0)
   const twice = (n) => {
     const c = make(n),
       g = c.getContext('2d')
@@ -102,8 +99,8 @@ async function draw([full, mask, front, sky]) {
     return btoa(text)
   }
   return {
-    icon: out(two ? two.front : icon, 'image/webp', 0.94),
-    sky: two ? out(two.sky, 'image/webp', 0.94) : '',
+    folk: out(folk, 'image/webp', 0.94),
+    back: out(back, 'image/webp', 0.94),
     splash: out(splash, 'image/webp', 0.9),
     store: dots(twice(512)),
     apple: dots(twice(1024)),
@@ -133,7 +130,7 @@ function solid(rgb) {
 const browser = await launch()
 try {
   const page = await browser.newPage(),
-    got = await page.evaluate(draw, [uri('full.png'), uri('mask.png'), ...(existsSync(join(temp, 'front.png')) ? [uri('front.png'), uri('sky.png')] : [])]),
+    got = await page.evaluate(draw, ['full.png', 'mask.png', 'front.png', 'sky.png'].map(uri)),
     res = join(home, 'android/app/src/main/res'),
     assets = join(home, 'ios/App/App/Assets.xcassets')
   const put = (key, ...at) => {
@@ -144,12 +141,8 @@ try {
     writeFileSync(file, body)
     console.log(`${file.replace(home + '/', '')} ${(body.length / 1024).toFixed(0)}KB`)
   }
-  put('icon', res, 'mipmap-xxxhdpi/ic_launcher_picture.webp')
-  if (got.sky) {
-    put('sky', res, 'mipmap-xxxhdpi/ic_launcher_sky.webp')
-    const xml = join(res, 'mipmap-anydpi/ic_launcher.xml')
-    writeFileSync(xml, readFileSync(xml, 'utf8').replace('@color/icon_sky', '@mipmap/ic_launcher_sky'))
-  }
+  put('folk', res, 'mipmap-xxxhdpi/ic_launcher_picture.webp')
+  put('back', res, 'mipmap-xxxhdpi/ic_launcher_sky.webp')
   put('splash', res, 'drawable-xxxhdpi/splash_icon.webp')
   put('apple', assets, 'AppIcon.appiconset/AppIcon-512@2x.png')
   for (const n of ['', '-1', '-2']) put('night', assets, `Splash.imageset/splash-2732x2732${n}.png`)

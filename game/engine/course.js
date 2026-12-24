@@ -214,6 +214,8 @@ const clingFade = (s) => 1 - limit((clingMonths(s) - 11) * 0.05, 0, 0.4)
 const monthsSince = (s, role) => (s.role === role ? 0 : s.turn - (s.tended?.[role] ?? s.turn))
 // 화면에 ‘몇 달째 미룸’이라고 적을 때 쓴다. 고3 한 해만 맡은 집에서는 맡은 달부터 센다. 앞의 일곱 해에 못 챙긴 것은 내가 미룬 게 아니다.
 const putOff = (s, role) => Math.min(monthsSince(s, role), s.jumped == null ? 999 : s.turn - s.jumped)
+// 여섯 주 안에 고른 일로 이 수치가 올랐나. 때는 affairs.js 의 slideCare 가 적는다.
+const justRaised = (s, key) => weekNo(s) - (s.touch?.[key] ?? -99) <= 6
 // 시간표가 만드는 힘. 수치마다 '이대로 가면 닿는 곳'을 정해 두고 매주 조금씩 다가간다.
 function pressure(s) {
   const st = stage(s),
@@ -313,7 +315,7 @@ function pressure(s) {
       (on(s, 'burnout') ? 16 : 0),
   )
   // 사춘기에는 가만히 있어도 멀어진다.
-  const growing = [0, 0, 0, 3, 10, 21, 18, 13, 10, 7, 4][y]
+  const growing = [0, 0, 0, 3, 10, 20, 17, 11, 7, 2, 2][y]
   const T = limit(
     43 +
       n('family') * 4 +
@@ -322,7 +324,7 @@ function pressure(s) {
       beside * 17 * clingFade(s) -
       Math.min(12, away('near') * 1.2) -
       // 아이 혼자 있는 저녁이 3일을 넘고 부모는 일만 하는 집은 빨리 멀어진다.
-      work * (6 + Math.max(0, n('rest') - 3) * 5) -
+      work * (6 + (st === 2 ? 4 : 0) + Math.max(0, n('rest') - 3) * 5) -
       info +
       us -
       growing -
@@ -331,8 +333,12 @@ function pressure(s) {
       Math.max(0, s.스트레스 - 58) * 0.25 -
       Math.max(0, s.예민 - 30) * 0.2 +
       // 자기를 아는 부모한테서는 덜 멀어진다.
-      natureCount(s) * 1.2 -
-      (on(s, 'closed') ? 8 : 0),
+      natureCount(s) * 1.7 -
+      (on(s, 'closed') ? 8 : 0) +
+      // 수능이 끝나면 아이도 나도 말이 부드러워진다.
+      (done ? 11 : 0) +
+      // 고등학교에서는 같이 입시를 치르느라 할 말이 많아진다. 학원에 치이는 집에는 그럴 틈이 없다. 이미 가까운 집에는 조금만 보탠다.
+      (st === 2 && !done && board.filter((k) => slotSubject(k) != null).length > 2 ? Math.max(0, (s.신뢰 < 75 ? 7 : 4) - over * 2) : 0),
   )
   const H = limit(
     72 +
@@ -362,7 +368,8 @@ function pressure(s) {
     50 -
       behind * 0.3 +
       (s.root?.부부 || 0) +
-      us * 18 -
+      // ‘우리 둘을 챙긴다’만 골라 놓고 손을 놓으면 반만 오른다. 가족 저녁을 먹고, 이야기에서 짝의 편을 들어 줄수록 더 오른다.
+      us * (9 + Math.min(2, n('family')) * 3 + (justRaised(s, '부부') ? 6 : 0)) -
       Math.min(18, away('us') * 1.2) -
       work * 8 -
       info * 2 +
@@ -416,18 +423,20 @@ function pressure(s) {
       ],
       자율: [
         limit(
+          // 혼자 앉아 본 저녁이 길러 준다. 남이 시키는 저녁이 많거나 놀기만 하는 집에서는 도로 준다.
           40 +
             home.alone +
             st * 4 +
-            Math.min(3, n('self')) * 5 +
-            Math.min(2, n('online')) * 2 +
-            n('hobby') * 2 +
-            n('rest') -
-            over * 5 +
+            Math.min(3, n('self')) * 6 +
+            Math.min(2, n('online')) * 3 +
+            Math.min(3, n('hobby')) * 2 +
+            Math.min(2, n('rest')) -
+            lessons * 2 -
+            over * 4 +
             (t.order ? 4 : 0) +
             (s.dir === 'easy' ? 3 : 0),
         ),
-        0.016,
+        0.045,
       ],
       집중: [
         lean(
@@ -501,8 +510,8 @@ function slotGain(s, key) {
   if (!acts[type].gain) return 0
   let g = acts[type].gain
   // 혼자 하는 공부는 스스로 할 줄 아는 만큼만 남는다.
-  if (type === 'self') g = (0.06 + s.자율 * 0.0064) * (s.role === 'near' ? (s.신뢰 < 45 ? 0.92 : 1.12) : 1)
-  if (type === 'online') g = 0.14 + s.자율 * 0.0062
+  if (type === 'self') g = (0.06 + s.자율 * 0.0072) * (s.role === 'near' ? (s.신뢰 < 45 ? 0.92 : 1.12) : 1)
+  if (type === 'online') g = 0.14 + s.자율 * 0.0072
   // 큰 학원가에는 고를 수 있는 반이 많다. 비싼 월세를 내는 까닭이다.
   if (type === 'academy') g *= [0.94, 1, 1.07, 1.13][classLevel(s, +n)] * (0.84 + 0.26 * hub)
   // 어느 선생님이 우리 아이에게 맞는지 아는 집은 같은 돈을 내고 더 배운다.
@@ -514,7 +523,8 @@ const hobbyGrowth = { 2: { 과학: 0.05 }, 3: { 표현: 0.05 }, 4: { 국어: 0.0
 // 같은 취미를 되풀이하는 저녁은 갈수록 덜 는다. 공짜 책 읽기가 돈 낸 수업을 이기지 않게 한다.
 const hobbyAgain = [1, 0.7, 0.45, 0.3, 0.2, 0.15, 0.1]
 // 높이 올라갈수록 같은 저녁에 덜 는다. 0.62였을 때는 수능 달 실력이 골고루 87점, 읽는 공부 89점까지 올라가서 최상위가 너무 흔했다.
-const growthRoom = (x) => 1 - 0.75 * (x / 100) ** 2.4
+// 86점 위는 전국에서 몇 퍼센트 안에 드는 아이들 자리라 한 번 더 더디다.
+const growthRoom = (x) => 1 - 0.75 * (x / 100) ** 2.4 - Math.max(0, x - 86) * 0.025
 // 저녁마다 배우는 몫. 같은 과목을 겹치거나 혼자 하는 저녁이 길어지면 갈수록 덜 는다.
 // 요일 차례가 아니라 많이 배우는 저녁부터 센다.
 const sameAgain = [1, 0.88, 0.5, 0.25, 0.12, 0.08, 0.05],
@@ -553,7 +563,7 @@ const subjectPace = [1, 0.8, 0.95, 1.06, 1.06, 1]
 // 방향마다 배우는 빠르기가 다르다. 좋아하는 걸 밀어주는 동안 다른 과목은 조금 느리다.
 const dirPaces = {
   // [가장 좋아하는 과목, 나머지]
-  study: [1.38, 1.27],
+  study: [1.29, 1.17],
   balance: [1.18, 1.085],
   like: [1.18, 0.79],
 }
@@ -564,6 +574,21 @@ const pushPace = (s, n) => (s.dir === 'study' ? 1 + (n - 1) * limit(0.4 + s.열�
 const dirPace = (s, sub) =>
   pushPace(s, (dirPaces[s.dir] || [1.12, 1])[sub === s.affinity ? 0 : 1]) *
   (sub === s.affinity ? 1 : 1 - slackOf(s) * 0.022)
+// 높은 자리는 챙겨야 지켜진다. 75를 넘은 만큼 매주 조금씩 내려온다. 학년이 올라갈수록, 사춘기에 제일 많이 내려온다.
+// 그 수치를 돌보는 카드를 골랐거나 여섯 주 안에 그걸 올린 일이 있으면 덜 내려온다. 75 아래의 셈은 달라지지 않는다.
+const holdRate = { 신뢰: [0.03, 0.05, 0.08, 0.12, 0.12, 0.1, 0.1, 0.1], 부부: [0.03, 0.04, 0.05, 0.06, 0.06, 0.06, 0.06, 0.06], 열정: [0.03, 0.05, 0.07, 0.08, 0.08, 0.08, 0.08, 0.06], 자율: [0.03, 0.03, 0.04, 0.05, 0.05, 0.04, 0.04, 0.04] }
+const holdCare = {
+  신뢰: (s) => s.role === 'near' || s.board.filter((k) => k === 'family').length > 1,
+  부부: (s) => s.role === 'us',
+  열정: (s) => ['like', 'easy'].includes(s.dir) || s.board.filter((k) => k.startsWith('hobby:')).length > 1,
+  자율: (s) => s.board.filter((k) => /^(self|online)/.test(k)).length > 1,
+}
+function letGo(s, key) {
+  const over = s[key] - 75
+  if (!(over > 0) || !holdRate[key] || year(s) > 9) return 0
+  const care = (holdCare[key](s) ? 0.4 : 0) + (justRaised(s, key) ? 0.3 : 0)
+  return over * holdRate[key][Math.max(0, year(s) - 2)] * (1 - care)
+}
 // 한 주를 보낸다. luck 이 없으면 평균으로만 흘러 앞날을 어림할 때 쓴다.
 function passWeek(s, luck) {
   const p = pressure(s),
@@ -609,7 +634,7 @@ function passWeek(s, luck) {
     let shake = luck && ['피로', '스트레스', '열정'].includes(key) ? (roll(s, key + s.week) - 0.5) * 4 : 0
     // 내려가고 있는 의욕은 흔들려도 아래로만 흔들린다.
     if (key === '열정' && slideMark(s, key) === 'down') shake = -Math.abs(shake) / 3
-    adjust(s, key, (aim - s[key]) * speed + shake)
+    adjust(s, key, (aim - s[key]) * speed + shake - letGo(s, key))
   }
   return { ...p, power, nights, grown }
 }
@@ -1117,12 +1142,18 @@ function feedOf(act) {
           close: ['me', 'family'].includes(r.who) && /home|cheer|giggle|proud|shy/.test(r.face || '') && !String(r.if || '').includes('신뢰'),
           // {친구}과/와 싸웠다는 줄. 큰일로 이미 크게 싸운 집에는 한동안 안 나온다.
           spat: r.t.includes('{친구}') && /싸웠|싸우고|다투|다퉜|삐[졌쳤]|절교|가 버렸다|가 버려서/.test(r.t),
+          // 한 반이어야 말이 되는 줄과 반이 갈려야 말이 되는 줄. 2월에 뒤집은 이름표(klass.js)와 어긋나면 안 나온다.
+          room: r.t.includes('{친구}') && (r.place === 'classroom' || /수업 시간|급식 당번|급식에|교실/.test(r.t)),
+          split: r.t.includes('{친구}') && /반이 갈렸|반이 끝에서/.test(r.t),
           // 회사에 뽑힌 고3의 집에는 안 나오는 줄
           college: collegeTalk.test(r.t),
+          // 아이가 카톡을 보내거나 휴대폰을 보는 줄. 스마트폰이 없는 초등학생과 중학생 집에는 안 나온다.
+          kakao: says(r, /\{아이\}[^.]*(카톡|단톡방|이모티콘|스마트폰|휴대폰|유튜브 채널)/, 'phone') && !['meOnly', 'moms', 'partnerOnly'].includes(r.who),
           stuff: stuffIn(r.t),
           amiss: ['away', 'result', 'dormback'].includes(r.act) ? [] : amissOf(String(r.t)),
           grain: grainOf(r.t),
           habit: lineHabit(r.t),
+          mark: feedMark(r),
         },
       ]),
     )
@@ -1137,6 +1168,13 @@ const sunny = (r) =>
 // 남해에는 강변도 지하철도 없다. 짝이 나가 있는 동안에는 그림에도 짝이 서지 않는다.
 const seaside = { river: 'beach', riverBike: 'beach', subway: 'busStop' }
 const alone = { family: 'me', couple: 'meOnly', partner: 'child' }
+// 본 줄을 차례 번호로만 적어 두면 새 판에서 줄 하나만 끼워 넣어도 번호가 밀려 본 줄이 또 나온다. 그래서 글로 만든 짧은 이름도 같이 적는다.
+const feedMark = (r) => {
+  const text = r.act + String(r.t)
+  let n = 5381
+  for (let i = 0; i < text.length; i++) n = (Math.imul(n, 33) ^ text.charCodeAt(i)) >>> 0
+  return n.toString(36)
+}
 // 흐르는 화면의 한 줄. 이미 본 줄은 되도록 다시 쓰지 않는다.
 function feedLine(s, act, extra = {}) {
   if (typeof feedLines === 'undefined') return null
@@ -1148,7 +1186,10 @@ function feedLine(s, act, extra = {}) {
     cold = s.부부 < 40 && !!s.slides?.couple,
     far = s.신뢰 < 36 && !!s.slides?.bond,
     sore = palSoreNow(s),
-    mutes = affairMutes(s)
+    mutes = affairMutes(s),
+    pal = typeof klass === 'undefined' ? null : klass.buddyIn(s),
+    // 예전 저장에는 번호만 있다. 처음 한 번만 옮겨 적는다.
+    said = (s.feedSaid ??= Object.fromEntries(Object.entries(s.feed).flatMap(([i, turn]) => (feedLines[i] ? [[feedMark(feedLines[i]), turn]] : []))))
   let best = null
   for (const [r, i, odd] of feedOf(act)) {
     if ((r.st && !r.st.includes(st)) || (r.months && !r.months.includes(m))) continue
@@ -1161,6 +1202,8 @@ function feedLine(s, act, extra = {}) {
     if ((apart && odd.apart) || (odd.bed && on(s, 'rooms')) || (home && odd.home) || (extra.sub === 5 && odd.paper)) continue
     if ((s.area === 5 && odd.flat) || (odd.brag && !strong)) continue
     if ((cold && odd.pair) || (far && odd.close) || (sore && odd.spat)) continue
+    if (pal && (pal.same ? odd.split : odd.room)) continue
+    if (odd.kakao && st < 2 && !on(s, 'phone')) continue
     if (odd.college && act !== 'high' && on(s, 'hired')) continue
     // 회사에 다니는 아이도 1월이면 학교에 안 간다. 수능을 안 봐서 달력으로만 안다.
     if (s.turn >= 118 && year(s) === 9 && on(s, 'hired') && /교복|등교|교문|담임|급식|매점|야자|수업|교실/.test(String(r.t))) continue
@@ -1174,7 +1217,7 @@ function feedLine(s, act, extra = {}) {
     if (r.hob != null && r.hob !== extra.hob) continue
     if (extra.only && !extra.only(r)) continue
     if (r.if && !r.if(s)) continue
-    const last = s.feed[i]
+    const last = said[odd.mark]
     // 한 판에 같은 줄은 한 번만
     if (last != null) continue
     const score =
@@ -1194,6 +1237,7 @@ function feedLine(s, act, extra = {}) {
   if (!best) return null
   const { r, i } = best
   s.feed[i] = s.turn
+  said[best.odd.mark] = s.turn
   noteStuff(s, best.odd.stuff)
   s.grain = best.odd.grain
   noteHabit(s, best.odd.habit)
@@ -1529,30 +1573,35 @@ function weekSlips(s) {
 // 화면이 멈추지 않는 시험도 봤다는 말과 점수는 흐르는 줄로 꼭 나온다. 잘 봤거나 못 봤으면 아이가 한마디 한다.
 const examNewsLines = {
   up: [
-    '{아이}이/가 {시험}를 봤다. 평균 {평균}점으로 지난번보다 {차}점 올랐다. {오른}이/가 {오른점}점으로 제일 많이 올랐다.',
-    '{시험} 점수가 나왔다. {아이} 평균은 {평균}점이다. 지난번보다 {차}점 높고, {오른}은/는 {오른차}점이나 올라 {오른점}점이다.',
-    '{시험}가 끝났다. {아이} 평균이 {지난}점에서 {평균}점으로 올랐다. {오른}이/가 제일 많이 올라 {오른점}점이다.',
+    '{아이}이/가 {시험}을/를 봤다. 평균 {평균}점으로 지난번보다 {차}점 올랐다. {오른}이/가 {오른점}점으로 제일 많이 올랐다.',
+    '{시험} 점수가 나왔다. {아이} 평균은 {평균}점이다. 지난번보다 {차}점 높고, {오른}이/가 {오른차}점 올라 {오른점}점이다.',
+    '{시험}이/가 끝났다. {아이} 평균이 {지난}점에서 {평균}점으로 올랐다. {오른}이/가 제일 많이 올라 {오른점}점이다.',
   ],
   down: [
-    '{아이}이/가 {시험}를 봤다. 평균 {평균}점으로 지난번보다 {차}점 떨어졌다. {내린}이/가 {내린점}점으로 제일 많이 내려갔다.',
-    '{시험} 점수가 나왔다. {아이} 평균은 {평균}점이다. 지난번보다 {차}점 낮고, {내린}은/는 {내린차}점이나 떨어져 {내린점}점이다.',
-    '{시험}가 끝났다. {아이} 평균이 {지난}점에서 {평균}점으로 떨어졌다. {내린}이/가 제일 많이 떨어져 {내린점}점이다.',
+    '{아이}이/가 {시험}을/를 봤다. 평균 {평균}점으로 지난번보다 {차}점 떨어졌다. {내린}이/가 {내린점}점으로 제일 많이 내려갔다.',
+    '{시험} 점수가 나왔다. {아이} 평균은 {평균}점이다. 지난번보다 {차}점 낮고, {내린}이/가 {내린차}점 떨어져 {내린점}점이다.',
+    '{시험}이/가 끝났다. {아이} 평균이 {지난}점에서 {평균}점으로 떨어졌다. {내린}이/가 제일 많이 떨어져 {내린점}점이다.',
   ],
   same: [
-    '{아이}이/가 {시험}를 봤다. 평균 {평균}점으로 지난번과 거의 같다. {최고}은/는 {최고점}점, {최저}은/는 {최저점}점이다.',
+    '{아이}이/가 {시험}을/를 봤다. 평균 {평균}점으로 지난번과 거의 같다. {최고}은/는 {최고점}점, {최저}은/는 {최저점}점이다.',
     '{시험} 점수가 나왔다. {아이} 평균은 {평균}점이다. 지난번이 {지난}점이었으니 그대로인 셈이다. {최고} {최고점}점이 제일 높다.',
-    '{시험}가 끝났다. {아이} 평균은 {평균}점으로 지난번과 비슷하다. 제일 낮은 건 {최저} {최저점}점이다.',
+    '{시험}이/가 끝났다. {아이} 평균은 {평균}점으로 지난번과 비슷하다. 제일 낮은 건 {최저} {최저점}점이다.',
+  ],
+  // 견줄 지난 시험이 없는 첫 시험
+  first: [
+    '{아이}이/가 {시험}을/를 봤다. 평균은 {평균}점이다. {최고}이/가 {최고점}점으로 제일 높고 {최저}이/가 {최저점}점으로 제일 낮다.',
+    '{시험} 점수가 나왔다. {아이} 평균은 {평균}점이다. 제일 잘 본 건 {최고} {최고점}점, 제일 못 본 건 {최저} {최저점}점이다.',
   ],
   // 많이 오른 과목과 많이 떨어진 과목이 하나씩 있는 날
   mixed: [
-    '{아이}이/가 {시험}를 봤다. 평균은 {평균}점으로 지난번과 비슷한데 {오른}은/는 {오른차}점 오르고 {내린}은/는 {내린차}점 떨어졌다.',
+    '{아이}이/가 {시험}을/를 봤다. 평균은 {평균}점으로 지난번과 비슷한데 {오른}은/는 {오른차}점 오르고 {내린}은/는 {내린차}점 떨어졌다.',
     '{시험} 점수가 나왔다. {아이} {오른}이/가 {오른점}점으로 오른 대신 {내린}이/가 {내린점}점으로 떨어졌다. 평균은 {평균}점이다.',
   ],
   glad: [
-    '“{오른}부터 봐. 그거 내가 푼 거 맞아.”',
+    '“{오른}부터 봐. 찍은 거 하나도 없어.”',
     '“{오른} {오른점}점이면 치킨 먹어도 되는 거 아니야?”',
     '“나 {오른} 공부한 거 티 나지?”',
-    '“{오른} 선생님이 나보고 요즘 뭐 먹냐고 하셨어.”',
+    '“{오른} 선생님이 나보고 요즘 무슨 일 있냐고 하셨어. 좋은 쪽으로.”',
     '“다음에도 이렇게 나올 거라고 기대하지는 마.”',
     '“{다른부모}한테는 내가 말할래. {나}은/는 아직 말하지 마.”',
   ],
@@ -1560,7 +1609,7 @@ const examNewsLines = {
     '“{내린}은/는 나도 왜 이렇게 나왔는지 모르겠어.”',
     '“{내린} 얘기는 내일 하면 안 돼?”',
     '“{내린} 틀린 거 다시 풀어 보니까 알겠어. 시험 볼 때는 왜 몰랐지.”',
-    '“{내린} 공부한 데서 하나도 안 나왔어.”',
+    '“{내린}은/는 내가 공부한 데서 하나도 안 나왔어.”',
     '“다음 시험이 언제야? 나 이번 건 그냥 잊을래.”',
     '“괜찮냐고 묻지 마. 안 괜찮으니까.”',
   ],
@@ -1574,7 +1623,7 @@ function examNewsLine(s, slip) {
     low = by((r) => r.score)[0],
     top = by((r) => r.score).at(-1),
     now = Math.round(slip.mean),
-    way = diff == null ? 'same' : diff >= 2 && gap(up) > 0 ? 'up' : diff <= -2 && gap(down) < 0 ? 'down' : gap(up) >= 6 && gap(down) <= -6 ? 'mixed' : 'same',
+    way = diff == null ? 'first' : diff >= 2 && gap(up) > 0 ? 'up' : diff <= -2 && gap(down) < 0 ? 'down' : gap(up) >= 6 && gap(down) <= -6 ? 'mixed' : 'same',
     // 다 쓴 말은 처음부터 다시 돈다. 집마다 다른 데서 시작한다.
     next = (key) => {
       const list = examNewsLines[key].filter((t) => !(on(s, 'separate') && t.includes('{다른부모}')) && !(dormTerm(s) && /부터 봐|티 나/.test(t))),
@@ -1585,7 +1634,7 @@ function examNewsLine(s, slip) {
     mood = way === 'up' && (diff >= 4 || gap(up) >= 8) ? 'glad' : way === 'down' && (diff <= -4 || gap(down) <= -8) ? 'sad' : '',
     said = mood && next(mood),
     // 멀어진 집에서는 아이가 먼저 말하지 않는다. 기숙사에 사는 아이는 전화로 말한다.
-    tail = !said ? '' : s.신뢰 < 40 ? ` {아이}한테 물었더니 한마디만 한다. ${said}` : dormTerm(s) ? ` 전화로 {아이}이/가 말했다. ${said}` : ` ${said}`
+    tail = !said ? '' : s.신뢰 < 40 ? ` {아이}한테 ${dormTerm(s) ? '전화로 ' : ''}물었더니 한마디만 한다. ${said}` : dormTerm(s) ? ` 전화로 {아이}이/가 말했다. ${said}` : ` ${said}`
   return {
     act: 'exam',
     marks: slip.turn,
@@ -1635,7 +1684,7 @@ function weekTick(s) {
   // 처음 위험한 선을 넘은 주에는 그 줄 밑에 무슨 뜻인지 적어 준다.
   if (beat.lines.length && !beat.lines.some((l) => l.why)) {
     const why = edgeNote(s)
-    if (why) Object.assign(beat.lines.at(-1), { why, whyTone: 'bad' })
+    if (why) Object.assign(beat.lines.at(-1), why)
   }
   vows.week(s)
   countStreaks(s)

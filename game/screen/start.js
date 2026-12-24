@@ -1792,7 +1792,7 @@ const { home, prologue, help, careerStep, startKit } = (() => {
       bar.classList.toggle('over', left < 0)
       bar.querySelector('.live').innerHTML = `생활비 <b>${digits(base)}</b>`
       bar.querySelector('.rent').innerHTML = `월세 <b>${digits(rent)}</b>`
-      $$('.st-net').className = `st-net ${cost.nights ? 'up' : 'down'}`
+      $$('.st-net').className = `st-net ${cost.nights ? 'up' : 'down'}${left < 0 ? ' lack' : ''}`
       $$('.st-net').innerHTML =
         left < 0
           ? `<span>학원비는커녕</span> <b>▼ ${manwon(left)} 모자라요</b>`

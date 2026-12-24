@@ -327,6 +327,12 @@
   border-radius: 3px;
 }
 
+/* 이 카드로는 통장 부탁을 놓친다 */
+.ye-tag.ye-miss {
+  color: #fff;
+  background: #a8322b;
+}
+
 /* 3월 2일 현관. 신발 사진이 장면 오른쪽 아래에 붙는다 */
 #stamp:has(> .ye-door) {
   align-items: end;

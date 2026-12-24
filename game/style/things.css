@@ -1,7 +1,8 @@
 /* 집에 남은 물건과 같이 사는 동물(shelf.js). 수첩의 물건 갈피와, 새로 생겼을 때의 이름표 */
-.th-pic.dots,
-.th-thing.dots {
-  image-rendering: pixelated;
+.th-pic {
+  display: block;
+  width: var(--w);
+  height: var(--w);
 }
 .th-tabs {
   display: flex;
@@ -31,8 +32,6 @@
   aspect-ratio: 557 / 313;
   border: 3px solid #4a3040;
   border-radius: 10px;
-  background-size: 300% 300%;
-  image-rendering: pixelated;
   overflow: hidden;
 }
 .th-spot,
@@ -49,6 +48,7 @@
 }
 .th-thing {
   position: absolute;
+  aspect-ratio: 1;
   pointer-events: none;
   filter: drop-shadow(0 2px 0 #2f1c3640);
 }
@@ -133,9 +133,9 @@
 .th-kept button[aria-pressed='true'] {
   border-color: #6a4788;
 }
-.th-kept i,
-.th-chip i,
-.th-stamp i {
+.th-kept button > i,
+.th-chip > i,
+.th-stamp > i {
   display: grid;
   flex: none;
   place-items: center;
@@ -154,7 +154,7 @@
   background: #fff6e2;
   color: #3f2c46;
 }
-.th-stamp i {
+.th-stamp > i {
   width: 48px;
   height: 48px;
 }
@@ -166,6 +166,34 @@
 .th-stamp b {
   display: block;
   font-size: 17px;
+}
+/* 얼굴을 가리지 않게 오른쪽 아래에 붙인다. */
+#stamp:has(> .th-stamp) {
+  align-items: end;
+  justify-items: end;
+  padding: 0 8px 8px 0;
+}
+@media (max-width: 810px) and (max-height: 620px) {
+  .th-stamp {
+    gap: 5px;
+    padding: 0 8px 0 3px;
+  }
+  .th-stamp > i {
+    width: 28px;
+    height: 28px;
+  }
+  .th-stamp > i > .th-pic {
+    --w: 28px !important;
+  }
+  .th-stamp small {
+    display: none;
+  }
+  .th-stamp b {
+    font-size: 14px;
+  }
+  #stamp:has(> .th-stamp) {
+    padding: 0 4px 3px 0;
+  }
 }
 .th-chip {
   display: flex;
@@ -185,13 +213,9 @@
   .th-chip small {
     display: none;
   }
-  .th-chip i {
+  .th-chip > i,
+  .th-chip .th-pic {
     width: 30px;
     height: 30px;
-  }
-  .th-chip img {
-    max-width: 30px;
-    max-height: 30px;
-    object-fit: contain;
   }
 }

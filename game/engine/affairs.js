@@ -661,7 +661,7 @@ function talePick(s, id) {
   if (picks.some((p) => !p.why && bigShift(p))) return -1
   // 운이 걸렸거나, 큰돈이 들거나, 시간표나 약속이 바뀌는 보기는 내가 고를 때만 고른다.
   const rows = picks
-    .filter((p) => !p.why && !p.risk && !p.rule && taleBars.every((k) => e.pick[p.i][k] == null) && !p.chips.some((c) => c.key === '현금' && c.n < -50))
+    .filter((p) => !p.why && !p.risk && !p.rule && taleBars.every((k) => e.pick[p.i][k] == null) && !dearly(p))
     .map((p) => ({
       i: p.i,
       n:
@@ -914,8 +914,10 @@ function slideAim(s, key, aim, speed) {
   const id = slideByKey[key],
     e = slides[id]
   if (!s.slides?.[id] || (e.if && !e.if(s))) return aim
+  // 카드만 고른 집보다 그 사이에도 챙긴 집이 더 빨리 오른다.
   const now = s[key],
-    [least, most] = e.rise || [0.35, 1]
+    more = key === '부부' && justRaised(s, key) ? 0.4 : 0,
+    [least, most] = (e.rise || [0.35, 1]).map((n) => n + more)
   if (e.role?.includes(s.role) || e.dir?.includes(s.dir)) return limit(aim, now + least / speed, now + most / speed)
   if (slideHeld(s, id)) return limit(aim, now, now + most / speed)
   // 바닥에 닿으면 더 잃을 것이 없다.
@@ -925,6 +927,8 @@ function slideAim(s, key, aim, speed) {
 // 고른 일로 그 수치가 꽤 올랐으면 여섯 주는 멈춘다.
 function slideCare(s, moved) {
   for (const [key, n] of moved) {
+    // 요즘 이 수치를 올린 일이 있었나(course.js 의 letGo)
+    if (n > 0 && holdRate[key]) (s.touch ||= {})[key] = weekNo(s)
     const st = s.slides?.[slideByKey[key]]
     if (st && n >= 5) st.care = weekNo(s) + 6
   }
@@ -1079,8 +1083,8 @@ function troublesOf(s) {
 // ── 처음 선을 넘은 수치 ──
 // 흐르는 줄 밑에 내레이션으로 한 번 알려 준다. 한 해 반이 지나면 짧게 한 번 더 알려 주고, 그 뒤로는 가족 판의 숫자로만 본다.
 function edgeNote(s) {
-  if (s.turn < START + 2 || weekNo(s) - (s.whyAt ?? -9) < 2) return ''
-  for (const [key, past, text, again] of edgeNotes)
+  if (s.turn < START + 2 || weekNo(s) - (s.whyAt ?? -9) < 2) return null
+  for (const [key, past, text, again, tone = 'bad'] of edgeNotes)
     if (past(s) && s.turn - (s.flags['edge_' + key] ?? -99) >= 18 && !(s.count['edge/' + key] > 0)) {
       const first = s.flags['edge_' + key] == null
       if (!first) s.count['edge/' + key] = 1
@@ -1088,9 +1092,9 @@ function edgeNote(s) {
       s.whyAt = weekNo(s)
       // 기숙사에 사는 아이는 빠질 학원도 잠글 방문도 없다.
       const line = first ? text : again
-      return tell(s, highs[highKind(s)].dorm ? line.replace('이러다 학원을 빠지거나 방문을 잠글 수 있으니', '이러다 의욕까지 같이 떨어지니') : line)
+      return { why: tell(s, highs[highKind(s)].dorm ? line.replace('이러다 학원을 빠지거나 방문을 잠글 수 있으니', '이러다 의욕까지 같이 떨어지니') : line), whyTone: tone }
     }
-  return ''
+  return null
 }
 
 // ── 그 뒤 ──

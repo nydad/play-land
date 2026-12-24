@@ -50,6 +50,7 @@ const known = {
   ...Object.fromEntries(['a', 'b', 'c', 'd'].map((k) => [`after-${k}.js`, 'afterBook'])),
   // 이야기와 그 뒤의 줄을 한 파일에 담는다. afterBook 을 채우므로 affairs.js 다음에 읽는다.
   'stories-u.js': 'storiesU',
+  'stories-v.js': 'storiesV',
 }
 // 흐르는 한 줄을 모아 둔 파일
 const isLines = (f) => f.startsWith('feed') || f.startsWith('after') || f === 'slides.js'
@@ -309,7 +310,7 @@ for (const file of Object.keys(known).filter((f) => existsSync(join(root, seatOf
     if (Array.isArray(box)) loaded[file] = box.slice(before)
     else if (box) loaded[file] = Object.entries(box).filter(([id]) => !before.has(id))
     if (file.startsWith('affairs-')) affairsIn[file] = Object.entries(get('affairs')).filter(([k]) => !names.has(k))
-    if (/^((affairs|after)-|stories-u)/.test(file)) afterIn[file] = Object.entries(get('afterBook')).filter(([id]) => !told.has(id))
+    if (/^((affairs|after)-|stories-[uv])/.test(file)) afterIn[file] = Object.entries(get('afterBook')).filter(([id]) => !told.has(id))
   } catch (e) {
     if (files.includes(file)) errors.push(`${file}: 읽을 수 없다 — ${e.message}`)
   }

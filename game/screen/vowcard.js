@@ -55,7 +55,7 @@ const vowCard = (() => {
       const v = book[key]
       tellBox.innerHTML = key
         ? `<p class="vw-name"><b>${v.name}</b><em data-hard="${v.hard}">${hardWords[v.hard]}</em></p>${extra ? `<p class="vw-no">${extra}</p>` : ''}<p><i>깨질 때</i><span>${v.rule}</span></p><p><i>바뀔 것</i><span>${v.life}</span></p><p><i>받을 상</i><span>지킨 해마다 2월에 ${good(vows.worth(z, { key }, 1))}, 다음 해에는 +${vows.worth(z, { key }, 2).split('+')[1]}. 오래 지킬수록 커져요.</span></p>`
-        : '<p class="vw-first">쪽지를 누르면 언제 깨지는지 나와요. 지킨 해마다 2월에 상이 있고 오래 지킬수록 커져요. 깨지면 그 상이 끊겨요. 받은 것은 그대로예요.</p>'
+        : '<p class="vw-first">쪽지를 누르면 언제 깨지는지 나와요. 지킨 해마다 2월에 상이 있고 오래 지킬수록 커져요. 깨지면 그때부터는 상이 없어요. 이미 받은 상은 그대로예요.</p>'
     }
     const paint = () => {
       for (const b of box.querySelectorAll('.vw-pick')) {
@@ -178,7 +178,7 @@ const vowCard = (() => {
     shelfLeaf(
       '지킨 다짐',
       `<ul class="vw-shelf">${keys
-        .map((k) => `<li class="${all[k] ? '' : 'empty'}">${note(k)}<small>${all[k] ? `${calledName(all[k].name)}네서 지켰어요${all[k].runs.length > 1 ? `. 모두 ${all[k].runs.length}번` : ''}` : '아직 못 지켰어요'}</small></li>`)
+        .map((k) => `<li class="${all[k] ? '' : 'empty'}">${note(k)}<small>${all[k] ? `${calledName(all[k].name)}네에서 지켰어요${all[k].runs.length > 1 ? `. 모두 ${all[k].runs.length}번` : ''}` : '아직 못 지켰어요'}</small></li>`)
         .join('')}</ul>`,
       'vows',
     )
@@ -317,7 +317,7 @@ const vowCard = (() => {
       `<div class="vw-home"><span class="st-scene">${photoWithUs({ place: v.place, who: v.who, face: v.face, turn: z.turn }, z)}</span>
         <span class="st-who"><b>${v.name}</b><small>${z.name}, ${v.home}</small><small>${tell(z, '나는 {나}, 아이는 {딸}')}</small><span class="st-facts">${v.facts.map(([k, x]) => `<i>${k} <u>${x}</u></i>`).join('')}</span></span></div>
       <ul class="st-lines">${v.lines.map(([when, text]) => `<li><b>${when}</b><span>${text}</span></li>`).join('')}</ul>
-      ${done ? `<p class="vw-done">이번 주에 한 번 키웠어요. 우리 집 결말은 ‘${ending(done)}’였어요.</p>` : past ? `<p class="vw-done">${past[0]}주째 집은 ‘${ending(past[1])}’${particle(ending(past[1]), '으로/로')} 끝났어요.</p>` : ''}`,
+      ${done ? `<p class="vw-done">이번 주에 한 번 키웠어요. 우리 집 결말은 ‘${ending(done)}’${particle(ending(done), '이었어요/였어요')}.</p>` : past ? `<p class="vw-done">${past[0]}주째 집은 ‘${ending(past[1])}’${particle(ending(past[1]), '으로/로')} 끝났어요.</p>` : ''}`,
       btn(`<b>${calledName(z.name) + particle(calledName(z.name), '과/와')} 고3 ${done ? '다시 ' : ''}시작하기</b>`, () => {
         const mine = structuredClone(z)
         mine.weekly = { n: w.n, version: gameVersion }

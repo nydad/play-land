@@ -72,7 +72,8 @@ const buzzbox = (() => {
   // 한 줄에 하나씩: 누구의 무엇이 몇에서 몇이 됐나
   function gauges(r) {
     const rows = (r.moved || [])
-      .filter(([, d]) => d)
+      // 높은 수치는 조금씩만 올라서 반올림하면 ‘79 → 79’가 된다. 그런 줄은 적지 않는다.
+      .filter(([k, d]) => d && (k === '현금' || Math.round(s[k]) !== Math.round(s[k] - d)))
       .map(([k, d]) => {
         const good = badWhenHigh.includes(k) ? d < 0 : d > 0
         const now = Math.round(s[k]),

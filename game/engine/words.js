@@ -117,6 +117,11 @@ const nameTags = {
   짝: (s) => (s.family.mom ? '남편' : '아내'),
   딸: (s) => (s.family.girl ? '딸' : '아들'),
   친구: (s) => calledName(buddyName(s)),
+  // 한 반이어야 말이 되는 이야기에 나오는 친구. 단짝과 반이 갈린 해에는 옆자리 아이가 대신 나온다(klass.js).
+  반친구: (s) => {
+    const row = typeof klass === 'undefined' ? null : klass.buddyIn(s)
+    return calledName(row && !row.same ? castName(s, 1) : buddyName(s))
+  },
   친구이름: (s) => buddyName(s),
   // 우리 집 냉장고를 처음 연 날의 단짝. 그 뒤로 전학을 가도 이 아이 이야기는 이 아이 이야기다.
   단짝: (s) => calledName(buddyAt(s, s.seen?.['f-fridge'] ?? s.turn)),

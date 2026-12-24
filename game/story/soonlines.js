@@ -163,8 +163,8 @@ const soonLines = (() => {
       ['{아이}이/가 공책에 시험 문제를 적고 있다. 답을 아는 사람은 {아이}밖에 없다.', 'desk|child|giggle'],
     ],
     'b-napkin': [
-      ['{아이}이/가 안방 문에 미리 붙여 놓았던 자기 이름표를 떼어 갔다.', 'shutDoor|child|sulky'],
-      ['시험이 가까워졌는데 {아이}이/가 잘 보면 뭘 해 달라는 말을 안 한다. 전에는 그것부터 정하던 애다.', 'desk|child|sulky'],
+      ['{아이}이/가 안방을 받으면 쓰려고 문에 붙여 둔 자기 이름표를 떼어 갔다.', 'shutDoor|child|sulky'],
+      ['시험이 가까워졌는데 {아이}이/가 잘 보면 뭘 해 달라는 말을 안 한다. 전에는 상부터 정하던 애다.', 'desk|child|sulky'],
     ],
     'b-blue-after': [
       ['식구들 폰을 넣는 바구니에 {아이}이/가 방울을 달았다. 밤에 누가 꺼내면 딸랑 소리가 난다.', 'living|child|giggle|night'],
@@ -326,14 +326,14 @@ const soonLines = (() => {
     ],
     'd-fine-jar': [
       ['{아이}이/가 빈 유리병에 ‘일요일 벌금’이라고 써서 식탁에 올려놨다. 첫 만 원은 내 돈이다.', 'dinner|child|giggle'],
-      ['일요일 벌금통에 만 원짜리가 제법 찼다. {아이}은/는 어디에 쓸지 벌써 정해 놨다.', 'dinner|child|proud'],
+      ['일요일 벌금통에 만 원짜리가 제법 모였다. {아이}은/는 그 돈을 어디에 쓸지 벌써 정해 놨다.', 'dinner|child|proud'],
     ],
     'd-quitall-after': [
       ['{아이}이/가 달력에서 두 달 뒤 토요일에 동그라미를 쳤다. 그날 모의고사를 풀어 보고 다시 얘기하기로 했다.', 'living|child|focus'],
       ['{아이}이/가 학원에 가던 저녁 일곱 시에 모의고사를 편다. 점수는 두 달을 채우고 같이 매기기로 했다.', 'desk|child|focus|night'],
     ],
     'd-winter-home': [
-      ['독서실 사물함 열쇠를 {아이}이/가 열쇠고리에 달았다. 거기 “거기 휴게실 의자, 우리 집 소파보다 편해.”', 'studyCafe|child|home'],
+      ['독서실 사물함 열쇠를 {아이}이/가 열쇠고리에 달았다. “거기 휴게실 의자, 우리 집 소파보다 편해.”', 'studyCafe|child|home'],
       ['겨울방학에 갈 독서실에 {아이}이/가 먼저 가 보고 왔다. 책상 얘기는 안 하고 휴게실에 라면이 있다는 말만 한다.', 'studyCafe|child|cheer'],
     ],
     'd-winter-camp': [
@@ -354,7 +354,7 @@ const soonLines = (() => {
     ],
     'd-lie-street': [
       ['반장 엄마가 {아이}은/는 수학 학원을 어디 다니냐고 따로 물어 왔다. 아직 답을 못 했다.', 'chat|me|uneasy'],
-      ['반장 엄마가 {아이}을/를 만나면 꼭 축하해 주겠다고 썼다. 안 그러셔도 된다고 두 번이나 썼다.', 'chat|me|startled'],
+      ['반장 엄마가 {아이}을/를 만나면 꼭 축하해 주겠다고 문자를 보냈다. 나는 안 그러셔도 된다고 두 번이나 답했다.', 'chat|me|startled'],
     ],
     'd-clinic': [
       ['병원에서 {아이}이/가 하루에 몇 시간 자는지 적어 오라고 했다. 다섯 시간이라고 썼다가 물음표를 붙였다.', 'paper|me|uneasy'],
@@ -399,7 +399,7 @@ const soonLines = (() => {
     ],
     'e-tenpoints': [
       ['벌점 종이 뒷면에 {아이}이/가 ‘이름 물어보기’라고 적어 놨다. 누구 이름인지는 안 적혀 있다.', 'desk|child|shy'],
-      ['재수학원에서 {아이} 벌점이 하나 더 늘었다는 문자가 왔다. 까닭은 지난번이랑 똑같다.', 'screen|me|uneasy'],
+      ['재수학원에서 {아이} 벌점이 하나 더 늘었다는 문자가 왔다. 이유는 지난번이랑 똑같다.', 'screen|me|uneasy'],
     ],
     'e-payback': [
       ['{아이}이/가 공책에 ‘학원비’라고 적고 그 옆에 숫자를 길게 썼다. 보려고 하니 손으로 덮는다.', 'desk|child|focus'],
@@ -512,8 +512,8 @@ const soonLines = (() => {
       ['보리 산책 당번표에 {아이} 이름이 일곱 개 있는데 동그라미는 두 개다. 보리는 저녁마다 현관에 먼저 가 앉는다.', 'door|child|uneasy'],
     ],
     't-turtle-tank': [
-      ['{아이}이/가 거북이 번개 등에 자를 대 봤다. 5센티미터라고 달력에 적었다.', 'room|child|focus'],
-      ['밤마다 거북이 번개가 어항 벽에 부딪히는 소리가 난다. {아이}이/가 자를 들고 어항 앞에 앉아 있다.', 'room|child|uneasy|night'],
+      ['{아이}이/가 거북이 번개 등에 자를 대 봤다. 5센티미터라고 달력에 적었다.', 'living|child|focus'],
+      ['밤마다 거북이 번개가 어항 벽에 부딪히는 소리가 난다. {아이}이/가 자를 들고 어항 앞에 앉아 있다.', 'living|child|uneasy|night'],
     ],
     // ── 이사와 학교 옮기기, 동네 ──
     'z-moved-choi': [
@@ -561,7 +561,7 @@ const soonLines = (() => {
       ['옆 빈집에 며칠째 불이 켜져 있다. 누가 도배를 새로 한다고 이웃 할머니가 그러신다.', 'street|me|startled|night'],
     ],
     'z-nam-third2': [
-      ['할머니가 그 학원에 사람이 몇이냐고 물으셨다. 대답도 안 듣고 넉넉히 하면 되지, 하고 끊으셨다.', 'grandma|grandma|cheer'],
+      ['할머니가 {아이} 학원에 애들이 몇 명이냐고 물으셨다. 대답도 안 듣고 “넉넉히 하면 되지” 하고 끊으셨다.', 'grandma|grandma|cheer'],
       ['할머니가 읍내 떡집 전화번호를 물으셨다. 뭐 하시려고 그러냐니까 비밀이라고 하신다.', 'grandma|grandma|cheer'],
     ],
     'z-hae-guests2': [
@@ -619,7 +619,7 @@ const soonLines = (() => {
     ],
     'h-echo': [
       ['{아이} 방에서 한숨 쉬는 소리가 났다. 내가 내는 소리랑 똑같아서 깜짝 놀랐다.', 'shutDoor|child|sulky|night'],
-      ['{친구}이/가 {아이}한테 요즘 말투가 왜 그러냐고 했다. {아이}은/는 자기 말투가 어떤데, 하고 나한테 묻는다.', 'living|child|sulky'],
+      ['{친구}이/가 {아이}한테 요즘 말투가 왜 그러냐고 했다. {아이}이/가 “내 말투가 어떤데?” 하고 나한테 묻는다.', 'living|child|sulky'],
     ],
     'h-bill-back': [
       ['카드 회사에서 미룬 돈에는 이자가 붙는다는 문자가 왔다. {짝}한테는 아직 안 보여 줬다.', 'screen|me|uneasy|night'],
@@ -643,7 +643,7 @@ const soonLines = (() => {
   const affairLines = {
     left: ['{친구}이/가 오늘 {아이} 괜찮냐고 나한테 문자로 물었다. 그건 내가 묻고 싶은 말이다.', 'screen|me|uneasy'],
     night: [(s) => (on(s, 'nightTook') ? '맡아 둔 {아이} 폰이 서랍 안에서 자꾸 울린다. 누가 보내는지 안 보려고 서랍을 끝까지 닫았다.' : '새벽 한 시 반에 {아이} 방문 밑으로 파란 불빛이 새어 나왔다.'), 'shutDoor|meOnly||night'],
-    accused: ['{아이}이/가 옛날 단톡방을 열었다 닫았다 한다. 그때 자기가 뭐라고 썼는지 찾아보는 거라고 한다.', 'room|child|uneasy|night'],
+    accused: ['{아이}이/가 옛날 단톡방을 열었다 닫았다 한다. 전에 자기가 뭐라고 썼는지 찾아보는 거라고 한다.', 'room|child|uneasy|night'],
     debt: ['{짝}이/가 베란다에 나가서 전화를 받는다. 나를 보더니 유리문을 닫았다.', 'living|partner|uneasy|night'],
     sick: ['병원에서 온 문자를 {아이}이/가 먼저 봤다. “{나}, 이거 언제 가는 거야?” 하고 묻는데 대답을 얼버무렸다.', 'living|child|uneasy'],
     skip: [
@@ -666,7 +666,7 @@ const soonLines = (() => {
     bike: ['{아이} 운동화 앞코가 또 닳았다. 산 지 얼마 안 됐는데 땅에 대고 문지른 것처럼 앞만 닳았다.', 'door|child|uneasy'],
     lost: ['{아이}이/가 요즘은 종이 치기도 전에 가방부터 싸 둔다. 이어폰 일 뒤로는 교실에서 맨 나중에 나오기 싫다고 한다.', 'room|child|uneasy'],
     meme: ['{아이}이/가 내 휴대폰에서 자기 사진을 지우고 있다. 돌잔치 사진까지 지우려는 걸 겨우 말렸다.', 'living|child|sulky'],
-    scam: ['{아이}이/가 돈을 보낸 사람한테 쓴 메시지를 또 열어 봤다. 어제까지 있던 그 사람 프로필 사진이 없어졌다.', 'screen|child|uneasy'],
+    scam: ['{아이}이/가 돈을 받아 간 판매자하고 나눈 메시지를 또 열어 봤다. 어제까지 있던 그 사람 프로필 사진이 없어졌다.', 'screen|child|uneasy'],
     newkid: ['{아이} 책상에 반 애들 이름이 적힌 종이가 있다. 이름 하나 옆에만 작은 점이 찍혀 있다.', 'desk|child|quiet'],
     vote: ['{아이}이/가 버린 회장 선거 연설문이 쓰레기통 옆에 떨어져 있었다. 펴 보니 뒷장에 이름이 여러 개 적혀 있다.', 'room|child|sulky'],
     breakup: ['{아이}이/가 공책 표지에 붙인 스티커를 손톱으로 긁어낸다. 반쯤 떼었는데 글자가 아직 보인다.', 'desk|child|sulky'],
@@ -742,10 +742,10 @@ const soonLines = (() => {
     { id: 'y5-6', if: at(5, 6, test), t: '{아이}이/가 기말고사 범위를 적은 종이를 냉장고에 붙였다. 과학 칸에만 물음표가 세 개다.', scene: 'fridge|child|uneasy' },
     { id: 'y5-9', if: at(5, 9, test), t: '{아이} 책상에 중간고사 계획표가 붙었다. 이번 주는 줄을 다 그어 지우고 ‘다음 주부터’라고 적어 놨다.', scene: 'desk|child|home' },
     { id: 'y5-12', if: at(5, 12, test), t: '{아이}이/가 기말고사 날 아침에 먹을 걸 정해 놨다. 지난번에 시험을 잘 본 날 먹은 거란다.', scene: 'kitchen|child|home' },
-    { id: 'y6-3', if: at(6, 3, test), t: '{아이}이/가 작년 시험지를 다시 꺼내 놨다. 틀린 문제에만 접은 자국이 있다.', scene: 'desk|child|focus' },
+    { id: 'y6-3', if: at(6, 3, test), t: '{아이}이/가 작년 시험지를 다시 꺼내 놨다. 틀린 문제가 있는 쪽만 접어 놨다.', scene: 'desk|child|focus' },
     { id: 'y6-6', if: at(6, 6, test), t: '기말고사 첫날이 수학이란다. {아이}은/는 그 말을 하고 과자 봉지를 뜯으려다가 도로 묶었다.', scene: 'kitchen|child|uneasy' },
     { id: 'y6-9', if: at(6, 9, (s) => free(s) && !seen(s, 'o-tour')), t: '{아이} 반 애들이 고등학교를 어디 쓸 거냐고 서로 묻기 시작했다. {아이}은/는 아직 못 정했다고 한다.', scene: 'classroom|child|uneasy' },
-    { id: 'y6-9b', if: at(6, 9, test), t: '3학년 2학기 성적까지 고등학교에 간다. {아이}이/가 그 말을 듣고 게임하던 걸 껐다.', scene: 'desk|child|uneasy' },
+    { id: 'y6-9b', if: at(6, 9, test), t: '고등학교 원서에는 3학년 2학기 성적까지 들어간다. {아이}이/가 그 말을 듣고 하던 게임을 껐다.', scene: 'desk|child|uneasy' },
     { id: 'y6-12', if: at(6, 12, (s) => free(s) && has('school')(s)), t: '고등학교 지망을 적는 종이가 식탁에 있다. {아이}이/가 이름만 쓰고 나머지는 저녁에 하자고 한다.', scene: 'paper|child|uneasy' },
     { id: 'y6-12b', if: at(6, 12, highTaken), t: '{아이}이/가 새로 갈 고등학교까지 몇 분 걸리는지 벌써 재 봤다. 갈 때랑 올 때가 다르다고 한다.', scene: 'busStop|child|home' },
     { id: 'y7-3', if: at(7, 3), t: '고등학교 모의고사는 몇 시까지 보냐고 {아이}이/가 물었다. 네 시 넘어서까지라고 하니 “밥은 줘?” 했다.', scene: 'dinner|child|startled' },
@@ -761,7 +761,7 @@ const soonLines = (() => {
     { id: 'y9-9h', if: at(9, 9, (s) => on(s, 'hired')), t: '{아이}이/가 회사에 신고 갈 안전화를 현관에 꺼내 놨다. 끈을 세 번이나 다시 묶었다.', scene: 'door|child|proud' },
     { id: 'y9-9', if: at(9, 9, has('apply')), t: '수시 원서는 여섯 장이다. {아이}이/가 종이에 1부터 6까지 적고 1번 옆만 비워 놨다.', scene: 'desk|child|uneasy' },
     { id: 'y9-9b', if: at(9, 9, has('exam')), t: '수능 날 도시락에 뭘 넣을 거냐고 {아이}이/가 벌써 묻는다. 국은 싫고 귤은 두 개란다.', scene: 'kitchen|child|home' },
-    { id: 'y9-12', if: at(9, 12, (s) => has('decisions')(s) && !!s.picks?.length), t: '수시 합격자 발표는 금요일 다섯 시다. {짝}이/가 그날 반차를 냈다. 누가 물어본 것도 아닌데.', scene: 'living|partner|uneasy' },
+    { id: 'y9-12', if: at(9, 12, (s) => has('decisions')(s) && !!s.picks?.length), t: '수시 합격자 발표는 금요일 다섯 시다. {짝}이/가 그날 반차를 냈다. {아이}한테는 병원에 갈 일이 있다고 둘러댔다.', scene: 'living|partner|uneasy' },
     { id: 'y9-12b', if: at(9, 12), t: '{아이}이/가 졸업식까지 교복을 몇 번 더 입는지 세어 봤다. 열 번도 안 된다.', scene: 'door|child|quiet' },
     { id: 'y10-3s', if: at(10, 3, (s) => s.repeatMode < 2), t: '{아이}이/가 독서실 자리를 벌써 정해 놨다. 화장실에서 제일 멀고 벽을 보는 자리란다.', scene: 'studyCafe|child|focus' },
     { id: 'y10-3', if: at(10, 3, (s) => s.repeatMode >= 2), t: '{아이}이/가 재수학원 첫날 앉을 자리를 미리 보고 왔다. 화장실에서 제일 먼 자리로 정했다.', scene: 'academyDesk|child|focus' },

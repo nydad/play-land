@@ -181,8 +181,8 @@ const {
     'crush',
   ])
   function slim(r) {
-    const { turn, title, body, place, said, who, face, shot } = photoRecord(r)
-    return { turn, title, body, place, who, face, ...(shot && { shot }), ...(said && withChild.has(who) ? { said } : {}) }
+    const { turn, title, body, place, tag, said, who, face, shot } = photoRecord(r)
+    return { turn, title, body, place, ...(tag && { tag }), who, face, ...(shot && { shot }), ...(said && withChild.has(who) ? { said } : {}) }
   }
 
   // 그 계절에만 있던 카드를 그냥 보낸 일. 한 줄은 카드를 만든 once.js 에 적혀 있다.
@@ -256,7 +256,9 @@ const {
   function wishOf(s, list) {
     const all = list.map((_, i) => i),
       glad = all.filter((i) => !sour.test(list[i].face || '')),
-      from = glad.length ? glad : all
+      // 아이는 자기가 나온 사진을 고른다. 부부 둘이 방문 틈으로 들여다본 날 같은 사진을 들고 오지 않는다.
+      mine = glad.filter((i) => inFrame[list[i].who]?.includes('child')),
+      from = mine.length ? mine : glad.length ? glad : all
     return from[Math.floor(roll(s, 'photo/wish') * from.length)]
   }
 
@@ -371,8 +373,9 @@ const {
       if (day?.who) r = { ...r, who: day.who, face: day.face }
     }
     const then = z && r.turn != null ? { ...z, turn: r.turn } : null,
-      frame = albumImage(r.place, then || r.turn),
-      people = (then && typeof avatar === 'function' && inFrame[r.who]) || []
+      seen = photoSpot({ ...r, body: photoRecord(r).body }, then || r.turn),
+      frame = albumImage(seen.place, then || r.turn),
+      people = (then && !seen.bare && typeof avatar === 'function' && inFrame[r.who]) || []
     // 얼굴만 네모나게 자르면 머리 위와 옆이 칼로 자른 듯 끊긴다. 어깨까지 한 칸을 다 쓴다.
     // 그달의 나이, 그날의 표정으로 사진 아래쪽에 세운다. 달을 모르는 옛 사진에는 자리만 나온다.
     const face = r.face || 'home',

@@ -9,6 +9,8 @@
 //   asks.strip(s)             계절 화면 맨 위의 한 줄
 //   asks.settle(s)            한 해의 끝. [{ who, key, need, got, ok, star … }]. 여러 번 불러도 한 번만 준다
 //   asks.tag(s, 'dir', 카드)   계절 카드가 별 붙인 부탁에 맞으면 꼬리표
+//   asks.leak(s, 살림, 값)     별 붙인 통장 부탁을 그 살림으로 세 달에 몇 달이나 놓치나
+//   asks.slip(s, 드는 돈)      그 돈을 쓰면 이번 달을 놓치나. 놓치면 이번 달에 써도 되는 돈 { room }, 아니면 null
 //   asks.memo(s, r) rule words fact said   부탁 한 장에 적을 글
 //   asks.thanks(s)            작년에 별 붙인 부탁을 해낸 집에서 그 사람이 3월에 하는 말
 //   asks.record(s)            결말에 남길 여덟 해의 도장
@@ -58,13 +60,13 @@
     hobby: { who: 'child', about: 'hobby', art: 'hobby', unit: '번', set: (c) => climb(high(c.y) ? [40, 56, 76] : [48, 72, 92], [4, 12, 20], 132)(c), count: (s, rows) => hobbyOf(rows).n, may: (s) => !dorm(s), fits: (b) => Math.max(...[1, 2, 3, 4, 5].map((k) => nightsOf(b, (x) => x === 'hobby:' + k))) },
     drive: { who: 'child', about: 'drive', art: '열정', unit: '달', field: 'drive', set: (c) => mark(c, { stat: '열정', shift: [4, 0, -2, -2, -2, 0, 0, 2], step: 5, from: 35, to: 90 }), each: (r, a) => r.drive >= (a.line ?? 55), help: { dir: ['like'] } },
     us: { who: 'partner', about: 'couple', art: '부부', unit: '달', set: (c) => climb([4, 6, 9].map((n) => n - (c.y === 9)), [1, 2, 3], 12 - (c.y === 9))(c), each: (r) => r.role === 'us', may: (s) => !apart(s), help: { role: ['us'] }, vow: 'us' },
-    bond: { who: 'partner', about: 'couple', art: '부부', unit: '달', field: 'bond', set: (c) => mark(c, { stat: '부부', shift: [-2, -3, -2, 4, 1, 2, 3, 3], step: 5, from: 35, to: 85 }), each: (r, a) => r.bond >= (a.line ?? 50), may: (s) => !apart(s) && s.부부 >= 35, help: { role: ['us'] }, vow: 'us' },
+    bond: { who: 'partner', about: 'couple', art: '부부', unit: '달', field: 'bond', set: (c) => mark(c, { stat: '부부', shift: [-3, -4, -3, 3, 0, 1, 2, 2], step: 5, from: 35, to: 85 }), each: (r, a) => r.bond >= (a.line ?? 50), may: (s) => !apart(s) && s.부부 >= 35, help: { role: ['us'] }, vow: 'us' },
     black: { who: 'partner', about: 'money', art: '현금', unit: '달', set: (c) => (c.old == null || c.old > 9 ? null : Math.min(12 - (c.y === 9), Math.max([6, 7, 9][c.lv - 1], c.old + c.lv))), each: (r) => r.cash >= 0, may: (s) => s.현금 >= 0, help: { role: ['work'], dir: ['save'] }, vow: 'red' },
     even: { who: 'partner', about: 'money', art: '현금', unit: '달', set: (c) => limit(Math.max(Math.round(((c.old ?? 7) + 6) / 2) + c.lv - 1, (c.old ?? 0) + c.lv - 2) - (fresh(c.y) ? 2 : 0) - (c.lv < 3), 4, 12 - (c.y === 9)), count: (s, rows, a) => rows.filter((r, i) => (i ? rows[i - 1].cash : (a.from?.cash ?? 1e9)) <= r.cash).length, help: { role: ['work'], dir: ['save'] } },
     save: { who: 'partner', about: 'money', art: '현금', unit: '돈', set: (c) => (c.s.family.diff === 2 ? [50, 150, 300] : [100, 300, 500])[c.lv - 1], count: (s, rows, a) => Math.round(s.현금 - a.from.cash), may: (s) => ![3, 4, 7].includes(year(s)), help: { role: ['work'], dir: ['save'] } },
     tired: { who: 'teacher', about: 'load', art: '피로', unit: '달', field: 'tired', set: (c) => mark(c, { stat: '피로', shift: [0, 0, -6, -1, -1, -5, 3, -5], step: 6, down: true, from: 25, to: 65 }), each: (r, a) => r.tired < (a.line ?? 55), help: { dir: ['easy'] }, vow: 'tired' },
     stress: { who: 'teacher', about: 'stress', art: '스트레스', unit: '달', field: 'stress', set: (c) => mark(c, { stat: '스트레스', shift: [1, -3, -6, -1, 2, -7, 4, 1], step: 5, down: true, from: 25, to: 70 }), each: (r, a) => r.stress < (a.line ?? 60), help: { dir: ['easy'] } },
-    subject: { who: 'teacher', about: 'study', art: 'self', unit: '점', set: (c) => { const n = [9, 9, 9, 8, 7, 11, 10, 6][c.y - 2] + [-3, 1, 3][c.lv - 1]; return Math.max(n, Math.round((n + (c.old ?? 0)) / 2)) }, count: (s, rows, a) => Math.floor((s.asks?.sat?.[a.sub] ?? s[skills[a.sub]]) - a.from.skills[a.sub]), help: { dir: ['study'] } },
+    subject: { who: 'teacher', about: 'study', art: 'self', unit: '점', set: (c) => { const n = [9, 9, 9, 8, 7, 11, 10, 6][c.y - 2] + [-3, 0, 2][c.lv - 1]; return Math.max(n, Math.round((n + (c.old ?? 0)) / 2)) }, count: (s, rows, a) => Math.floor((s.asks?.sat?.[a.sub] ?? s[skills[a.sub]]) - a.from.skills[a.sub]), help: { dir: ['study'] } },
     rest: { who: 'teacher', about: 'load', art: 'rest', unit: '달', set: (c) => ({ need: [5, 7, 9][c.lv - 1], per: limit(Math.floor(c.avg.rest) + 1, 1, 3) }), each: (r, a) => nightsOf(r.board, (k) => k === 'rest') >= a.per, may: (s, avg) => !dorm(s) && avg.rest < 2.5, fits: (b, a) => +(nightsOf(b, (k) => k === 'rest') >= a.per), vow: 'rest' },
   }
   const people = ['child', 'partner', 'teacher'],
@@ -252,11 +254,12 @@
     if (star) return (lone ? alone : end ? grad : gifts[who])[lv - 1]
     return (lone ? '체력' : end ? '신뢰' : small[who]) + '+' + lv
   }
-  // 3월에 쪽지 밑에 적어 준 숫자 그대로 준다. 꽉 찬 수치만 덜 오른다.
+  // 3월에 쪽지 밑에 적어 준 숫자 그대로 준다. 90을 넘는 몫만 덜 오른다.
   const give = (s, fx) =>
     readEffects(fx).map(([key, n]) => {
-      const was = s[key]
-      s[key] = limit(was + n)
+      const was = s[key],
+        flat = Math.min(n, Math.max(0, 90 - was))
+      s[key] = limit(was + flat + (n > flat ? risen({ ...s, [key]: was + flat }, key, n - flat) : 0))
       return [key, Math.round(s[key] - was)]
     }).filter(([, n]) => n)
   function settle(s) {
@@ -319,8 +322,39 @@
     const { dirs } = boardsOf(s, at)
     return dirs.length < 4 && dirs.includes(key)
   }
+  // ── 통장 부탁 ──
+  // 달마다 통장을 보는 부탁은 큰돈 한 번에 그 달을 통째로 놓친다. 쓰기 전에 알려 줘야 한다.
+  const purse = (s) => {
+    const at = now(s)
+    return at && ['even', 'black'].includes(at.row.key) && !['done', 'lost', 'top', 'half'].includes(at.state) ? at : null
+  }
+  const closedCash = (s) => rowsOf(s, s.asks.y).at(-1)?.cash ?? s.asks.from?.cash ?? 0
+  function leak(s, plan = {}, price = 0) {
+    const at = purse(s)
+    if (!at) return 0
+    const z = { ...s, ...plan, flags: { ...s.flags }, meter: null }
+    let cash = s.현금 - price,
+      floor = closedCash(s),
+      lost = 0
+    for (let i = 0; i < Math.min(3, at.left); i++) {
+      z.turn = s.turn + i
+      z.현금 = cash
+      cash += monthMoney(z).net
+      lost += +(cash < (at.row.key === 'even' ? floor : 0))
+      floor = cash
+    }
+    return lost
+  }
+  function slip(s, cost) {
+    const at = cost > 0 && purse(s)
+    if (!at) return null
+    const room = Math.floor(s.현금 + monthMoney(s).net - (at.row.key === 'even' ? closedCash(s) : 0))
+    return room >= 0 && cost > room ? { room, row: at.row } : null
+  }
   // 그 카드로 세 달을 보내면 얼마가 채워지는지까지 적는다. 셈으로 알 수 있는 것만 적는다.
-  function tag(s, kind, key) {
+  function tag(s, kind, key, lost = 0, price = 0) {
+    if (lost) return `<em class="ye-tag ye-miss">★ ${['', '한', '두', '세'][lost]} 달 놓쳐요</em>`
+    if (price && now(s)?.row.key === 'save') return `<em class="ye-tag ye-miss">★ ${price}만 원 멀어져요</em>`
     if (!helps(s, kind, key)) return ''
     const at = now(s),
       { row } = at,
@@ -340,5 +374,5 @@
   }
   const record = (s) => (s.askLog || []).map((r) => ({ y: r.y, list: r.list.map(({ who, key, ok, star }) => ({ who, key, ok, star: !!star })) }))
 
-  globalThis.asks = { kinds, people, tasks, offers, take, auto, now, line, strip, standing: standingOf, month, settle, giftOf, helps, tag, thanks, record, askTurn }
+  globalThis.asks = { kinds, people, tasks, offers, take, auto, now, line, strip, leak, slip, standing: standingOf, month, settle, giftOf, helps, tag, thanks, record, askTurn }
 }

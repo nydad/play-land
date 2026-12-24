@@ -195,58 +195,13 @@ const miniKit = (() => {
   // 아이 얼굴
   const bust = (face) =>
     '<span class="mini-mug">' + (typeof avatar === 'function' ? avatar(s, 'child', face, 214) : '') + '</span>'
-  // 손에 드는 작은 가방의 무늬
+  // 손에 드는 도시락 가방. 손잡이와 테두리는 같고 무늬만 다르다.
+  const tote = (...rows) => ['...oooooo...', '..o......o..', '..o......o..', 'oooooooooooo', ...rows.map((r) => 'o' + r + 'o'), 'oooooooooooo']
   const weaves = {
-    check: ['.1..1.', '121212', '212121', '121212', '212121', '121212'],
-    line: ['.1..1.', '111111', '222222', '111111', '222222', '111111'],
-    heart: ['.1..1.', '121121', '222222', '122221', '112211', '111111'],
-    plain: ['.1..1.', '111111', '111111', '111111', '111111', '111111'],
-  }
-  // 까만 롱패딩을 입은 수험생. back 이면 뒷모습이고, 가방이 없으면 어른이다.
-  function kid(bag, look, back = false, cls = '') {
-    const long = look.long,
-      face = back
-        ? ['..hhhhhhhh..', '..hhhhhhhh..', long ? '..hhhhhhhh..' : '...hhhhhh...']
-        : [look.pin ? '..yhffffhh..' : '..hhffffhh..', '..hfeffefh..', long ? '..hffffffh..' : '...ffffff...']
-    const body = [
-      '...hhhhhh...',
-      '..hhhhhhhh..',
-      ...face,
-      !long ? '..cccccccc..' : back ? '..hhhhhhhh..' : '..hcccccch..',
-      !long ? '.pppppppppp.' : back ? '.phhhhhhhhp.' : '.phpppppphp.',
-      long && back ? 'pPPhhhhhhPPp' : 'pPPPPPPPPPPp',
-      'pppppppppppp',
-      'pPPPPPPPPPPp',
-      'ffpppppppppp',
-      '.PPPPPPPPP..',
-      '.ppppppppp..',
-      '.PPPPPPPPP..',
-      '..ppppppp...',
-      '...tt..tt...',
-      '...tt..tt...',
-      '..www..www..',
-    ]
-    const hands = bag && weaves[bag[1]]
-    const rows = body.map((r, y) =>
-      hands && y >= 10 && y < 16 ? r.slice(0, 10) + hands[y - 10] : r + '....'
-    )
-    return sprite(
-      rows,
-      {
-        h: look.hair,
-        f: '#f3c9a5',
-        e: '#33283c',
-        c: look.scarf,
-        p: look.coat || '#2a2733',
-        P: look.fold || '#403b4d',
-        t: '#55506a',
-        w: '#efe9dd',
-        y: '#ffd23f',
-        1: bag?.[2],
-        2: bag?.[3],
-      },
-      cls
-    )
+    check: tote('1122112211', '1122112211', '2211221122', '2211221122', '1122112211', '1122112211', '2211221122'),
+    line: tote('1111111111', '2222222222', '2222222222', '1111111111', '1111111111', '2222222222', '2222222222'),
+    heart: tote('1111111111', '1122112211', '1222222221', '1222222221', '1122222211', '1112222111', '1111221111'),
+    plain: tote(...Array(7).fill('1111111111')),
   }
   const mix = (list, key) =>
     list
@@ -280,7 +235,6 @@ const miniKit = (() => {
     hold,
     sprite,
     bust,
-    kid,
     weaves,
     mix,
     keyHint,
@@ -1053,7 +1007,7 @@ function rushView(item = {}) {
 // 수능 날은 부모의 하루다. 새벽 부엌, 아침 교문, 기다리는 낮, 저녁 교문. 모두 합쳐 1분쯤.
 // 하루의 선택은 점수에 아주 조금(examBonus -1~2), 아이와의 사이에는 크게 남는다.
 function examView(item) {
-  const { t, el, sfx, song, quiet, talk, intro, play, loop, after, shake, flash, sprite, kid: dotKid, weaves, mix } = miniKit
+  const { t, el, sfx, song, quiet, talk, intro, play, loop, after, shake, flash, sprite, weaves, mix } = miniKit
   const again = year(s) === 10,
     // 작년 수능 날에 어디서 기다렸고 저녁에 뭐라고 했는지. 놀이가 끝나면 올해 것으로 바뀐다.
     before = again ? s.flags.examDay : null,
@@ -1267,63 +1221,19 @@ function examView(item) {
     ['', 'plain', '#b8402a', '#b8402a'],
     ['', 'plain', '#2e4f46', '#2e4f46'],
   ]
-  const bagArt = ([name, weave, a, b], cls = '') => sprite(weaves[weave], { 1: a, 2: b }, cls, name)
-  const grown = { hair: '#6b6470', scarf: '#c9b8a8', coat: '#7a5542', fold: '#93705a' }
-  const looks = [
-    { hair: '#33283c', scarf: '#d9d2e0' },
-    { hair: '#4a3140', scarf: '#c9d6df', long: true },
-    { hair: '#5a4030', scarf: '#e3c9b0' },
-  ]
-  // 딸은 긴 머리에 노란 별 핀, 아들은 짧은 머리다. 이야기 그림 속 아이와 같다.
-  const mineLook = { hair: '#33283c', scarf: '#f1d8c0', long: s.family.girl, pin: s.family.girl }
-  // 교문의 사람들 그림(examcrowd)이 있으면 그것을 세우고 그 손에 가방을 얹는다. 없으면 점으로 찍은 아이다.
+  const bagArt = ([name, weave, a, b], cls = '') => sprite(weaves[weave], { 1: a, 2: b, o: '#2a1b33' }, cls, name)
+  // 교문의 사람들(examcrowd). 윗줄은 뒷모습이고 아랫줄은 앞모습이다. 0번이 딸, 1번이 아들, 3번이 부모다.
   // 다른 수험생이 모두 얼굴을 가렸으면 우리 아이가 바로 보인다. 셋 가운데 하나는 얼굴이 보이는 남의 집 아이로 세운다.
-  function kid(bag, look, back = false) {
-    const boy = s.family.girl ? 0 : 1,
-      cell = look === grown ? 3 : look === mineLook ? (back ? boy : 4 + boy) : back ? 2 : [6, 7, 5 - boy][looks.indexOf(look)],
-      drawn = typeof cutCss === 'undefined' ? '' : cutCss('examcrowd', cell)
-    if (!drawn) return dotKid(bag, look, back)
-    return `<span class="mini-dot mini-body"><i style="${drawn}"></i>${bag ? bagArt(bag, 'mini-held') : ''}</span>`
-  }
+  const boy = s.family.girl ? 0 : 1,
+    others = [6, 7, 5 - boy]
+  const person = (cell, bag) =>
+    `<span class="mini-dot mini-body"><i style="${sheetCss('examcrowd', 4, 2, cell)}"></i>${bag ? bagArt(bag, 'mini-held') : ''}</span>`
   // 교문 앞. 아침에는 푸르고 저녁에는 붉다.
-  function yard(late) {
-    const sky = late
-      ? ['#4b3a66', '#8a4f74', '#d9775f', '#f5ab6b']
-      : ['#232a52', '#3a4676', '#7d7ba3', '#e2ad93']
-    const lamp = late ? '#ffd98a' : '#ffe9a8'
-    // 사람 그림이 있으면 뒤에도 그림으로 된 교문을 깐다.
-    const drawn = typeof cutCss !== 'undefined' && cutCss('examcrowd', 0) && cutCss('season', 1, 3, 3)
-    if (drawn) return `<span class="mini-yard drawn${late ? ' late' : ''}"><i style="${drawn}"></i></span>`
-    let glass = ''
-    for (let y = 0; y < 3; y++)
-      for (let x = 0; x < 11; x++)
-        glass += `<rect x="${54 + x * 21}" y="${44 + y * 17}" width="11" height="9" fill="${
-          (x * 3 + y * 5) % 4 ? lamp : '#4f4a6b'
-        }"/>`
-    return (
-      '<svg class="mini-yard" viewBox="0 0 340 250" preserveAspectRatio="none"' +
-      ' shape-rendering="crispEdges" aria-hidden="true">' +
-      sky.map((c, i) => `<rect y="${i * 24}" width="340" height="25" fill="${c}"/>`).join('') +
-      `<rect y="96" width="340" height="154" fill="${late ? '#6e5a63' : '#565a78'}"/>` +
-      `<rect x="42" y="32" width="256" height="72"` +
-      ` fill="${late ? '#7b5a62' : '#454a70'}"/>${glass}` +
-      `<rect y="92" width="122" height="26" fill="#7a5b55"/>` +
-      `<rect x="218" y="92" width="122" height="26" fill="#7a5b55"/>` +
-      `<path d="M122 118H218L322 250H18Z" fill="${late ? '#a98a80' : '#8d8fab'}"/>` +
-      `<rect x="106" y="74" width="18" height="50" fill="#d8b08a"/>` +
-      `<rect x="216" y="74" width="18" height="50" fill="#d8b08a"/>` +
-      `<rect x="102" y="68" width="26" height="8" fill="#5d3f4a"/>` +
-      `<rect x="212" y="68" width="26" height="8" fill="#5d3f4a"/>` +
-      '<rect x="128" y="70" width="84" height="18" fill="#fff6df"/>' +
-      '<text x="170" y="83" text-anchor="middle" font-size="11" font-weight="700"' +
-      ' fill="#994235">수능 시험장</text>' +
-      '</svg>'
-    )
-  }
+  const yard = (late) => `<span class="mini-yard${late ? ' late' : ''}"><i style="${sheetCss('season', 3, 3, 1)}"></i></span>`
 
   // 1막. 새벽 부엌
   function morning() {
-    if (typeof artLoad !== 'undefined') artLoad(['examcrowd', 'season'])
+    artLoad(['examcrowd', 'season'])
     const start = (slow) => {
       day.slow = slow
       pack()
@@ -1546,14 +1456,14 @@ function examView(item) {
         .map(
           (i) =>
             `<div class="mini-ahead" style="--lane:${[17, 80, 27, 90][i]}%;--door:${i % 2 ? 57 : 43}%;--wait:${-i * 2.6}s">` +
-            kid(strangers[(i * 2 + 1) % 6], looks[i % 3], true) +
+            person(2, strangers[(i * 2 + 1) % 6]) +
             '</div>'
         )
         .join('') +
       '<div class="mini-walk mine" data-m="walk">' +
-      kid(bags[day.bag], mineLook, true) +
+      person(boy, bags[day.bag]) +
       '</div><div class="mini-walk me" data-m="me">' +
-      kid(null, grown, true) +
+      person(3) +
       '</div><div class="mini-word" data-m="word"></div></div>'
     const answer = (w) => {
       if (!w || day.word) return
@@ -2016,13 +1926,13 @@ function examView(item) {
               : lane + 0.27 + ((free < lane ? free / lane : (free - lane) / (1 - lane)) * (0.73 - lane))
       return {
         bag: strangers[i % strangers.length],
-        look: looks[i % 3],
+        look: i % 3,
         lane: side,
         born: 150 + i * 620 + roll(s, 'born' + i) * 250,
         pace: 4300 + roll(s, 'pace' + i) * 1500,
       }
     })
-    crowd[spot] = { ...crowd[spot], bag: mine, look: mineLook, lane, mine: true, pace: 5000 }
+    crowd[spot] = { ...crowd[spot], bag: mine, lane, mine: true, pace: 5000 }
     const say = (text) => (el('say').innerHTML = t(text))
     let missed = 0,
       closed = false
@@ -2073,7 +1983,7 @@ function examView(item) {
       b.className = 'mini-kid'
       b.dataset.kid = c.mine ? 'mine' : 'other'
       b.setAttribute('aria-label', (c.mine ? mine[0] : ways[i % 6]) + ' 가방을 든 아이')
-      b.innerHTML = kid(c.bag, c.look)
+      b.innerHTML = person(c.mine ? 4 + boy : others[c.look], c.bag)
       // 손가락은 아래의 판에서 받는다. 여기는 글쇠로 누를 때다.
       b.addEventListener('click', (e) => e.detail === 0 && pick(i))
       stage.append(b)
@@ -2096,8 +2006,7 @@ function examView(item) {
         .sort((a, b) => a[0] - b[0])[0]
       if (near) pick(near[1])
     })
-    // 그림으로 된 교문은 땅이 더 아래에서 시작한다.
-    const from = stage.querySelector('.drawn') ? 55 : 38
+    const from = 55
     const place = (b, x, far) => {
       b.style.left = 50 + (x - 0.5) * (24 + far * 66) + '%'
       b.style.top = from + far * (82 - from) + '%'
@@ -2773,11 +2682,11 @@ function talkView(item = {}) {
         '<div class="mini-pair mini-reply" data-m="act"></div>'
     )
   }
-  // 어깨까지 보이는 큰 그림. 고개를 숙인 그림은 손에 공책을 들고 있어서 아래쪽을 그림틀 밖으로 내린다.
+  // 어깨까지 보이는 큰 그림. 고개를 숙이면 bowed, 들면 uneasy 를 쓴다.
   function face(up) {
     const near = el('near'),
       box = el('kid'),
-      size = Math.round(Math.min(box.clientHeight / 0.76, box.clientWidth * 1.15))
+      size = Math.round(Math.min(box.clientHeight / 0.84, box.clientWidth * 1.15))
     near.classList.toggle('up', up)
     box.innerHTML = typeof avatar === 'function' ? avatar(s, 'child', up ? 'uneasy' : 'bowed', size, true) : ''
     el('mark').textContent = up ? '나를 봤어요. 지금 대답해요' : '아직 말하는 중이에요'

@@ -66,6 +66,36 @@
 .sp-how b {
   display: block;
 }
+/* 부탁받은 사진. 채우면 줄이 초록으로 바뀐다 */
+.sp-wants {
+  position: absolute;
+  top: 32px;
+  left: 12px;
+  display: flex;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  pointer-events: none;
+}
+.sp-wants li {
+  padding: 3px 9px 4px;
+  font: 700 14px/1.4 Gal, monospace;
+  color: #2a1b33;
+  background: #fffdf3;
+  border: 2px solid #1a1230;
+  border-radius: 4px;
+}
+.sp-wants li[data-got] {
+  color: #fff;
+  background: #1f7a68;
+}
+.sp-wants li[data-got]:before {
+  content: '✓ ';
+}
+.sp-cam[data-brief] .sp-wants {
+  display: none;
+}
 .sp-two {
   display: grid;
   gap: 8px;

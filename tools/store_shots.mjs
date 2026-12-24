@@ -1,10 +1,11 @@
 // 스토어에 올릴 화면 그림을 게임을 실제로 열어 찍는다. 게임이 바뀌면 다시 돌리기만 하면 된다. npm install 을 먼저 한다.
-//   node tools/store_shots.mjs [--only 1,3]   build/out/store/ 에 만든다
-//     google-1.jpg ~ google-8.jpg   1080x1920, 구글 플레이
-//     apple-1.jpg ~ apple-8.jpg     1206x2622, 앱스토어 6.3형
-//     feature.jpg                   1024x500, 구글 플레이의 가로 그림
+//   node tools/store_shots.mjs [--only 1,3]
+//     build/out/store/google-1.jpg ~ google-8.jpg   1080x1920, 구글 플레이
+//     build/out/store/apple-1.jpg ~ apple-8.jpg     1206x2622, 앱스토어 6.3형
+//     store/feature.jpg                             1024x500, 구글 플레이의 가로 그림
+//   node tools/store_shots.mjs --only 0       가로 그림만 만든다
 //   node tools/store_shots.mjs --text         store/등록글.md 의 글자 수가 스토어 한도 안인지 센다
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { home } from '../build/web.mjs'
 
@@ -112,7 +113,7 @@ async function stage(what) {
   return ''
 }
 const { page, errors } = await phone('store', { account: ['remove_ads', 'full_game'], size: { width: 400, height: 720 }, scale: 2.5 })
-const got = await page.evaluate(collect)
+const got = only.some(Boolean) ? await page.evaluate(collect) : []
 const shots = []
 for (const [size, view] of [
   ['google', { width: 400, height: 720 }],
@@ -121,7 +122,7 @@ for (const [size, view] of [
   // 결말 화면은 크기가 바뀌면 조금 뒤에 다시 그린다. 그걸 기다렸다가 다음 집을 연다.
   await page.setViewportSize(view)
   await page.waitForTimeout(500)
-  for (const n of only) {
+  for (const n of only.filter(Boolean)) {
     const [top, low, what] = scenes[n - 1],
       wrong = await page.evaluate(stage, what)
     if (wrong) throw Error(`${n}번 그림: ${wrong}. 모은 자리: ${got.join(', ')}`)
@@ -186,29 +187,30 @@ async function frame([size, top, low, shot]) {
   return c.toDataURL('image/jpeg', 0.94).split(',')[1]
 }
 for (const [name, ...v] of shots) writeFileSync(join(out, name), Buffer.from(await page.evaluate(frame, v), 'base64'))
-// 가로 그림. store/art/feature.webp 가 있으면 그것을 반으로 줄이고 왼쪽 빈 자리에 로고를 놓는다. 없으면 첫 화면의 그림을 쓴다.
+// 가로 그림. 부모가 식탁에 앉은 그림(store/art/feature.webp)을 반으로 줄이고, 비워 둔 왼쪽에 첫 화면의 로고를 놓는다.
 await page.setViewportSize({ width: 1280, height: 800 })
 await page.reload()
 await page.waitForSelector('.st-logo canvas')
 await page.waitForTimeout(3500)
-const wide = join(home, 'store/art/feature.webp')
-const feature = await page.evaluate(async (drawn) => {
-  const c = Object.assign(document.createElement('canvas'), { width: 1024, height: 500 }),
-    g = c.getContext('2d', { alpha: false }),
-    i = new Image(),
-    logo = document.querySelector('.st-logo canvas')
-  // 지은 파일은 이름 뒤에 글자가 붙어서 이미 받은 것에서 찾는다.
-  i.src = drawn || performance.getEntriesByType('resource').find((v) => /\/title[-.][^/]*webp/.test(v.name)).name
-  await i.decode()
-  const k = 1024 / i.width
-  g.imageSmoothingQuality = 'high'
-  g.drawImage(i, 0, -Math.min(i.height * k - 500, 60), 1024, i.height * k)
-  // 새 그림은 왼쪽 45% 가 비어 있다.
-  const w = drawn ? 400 : 470
-  g.drawImage(logo, 40, (500 - (logo.height * w) / logo.width) / 2, w, (logo.height * w) / logo.width)
-  return c.toDataURL('image/jpeg', 0.94).split(',')[1]
-}, existsSync(wide) ? 'data:image/webp;base64,' + readFileSync(wide).toString('base64') : '')
-writeFileSync(join(out, 'feature.jpg'), Buffer.from(feature, 'base64'))
+const feature = await page.evaluate(
+  async (drawn) => {
+    const c = Object.assign(document.createElement('canvas'), { width: 1024, height: 500 }),
+      g = c.getContext('2d', { alpha: false }),
+      i = new Image(),
+      logo = document.querySelector('.st-logo canvas'),
+      w = 400,
+      h = (logo.height * w) / logo.width
+    i.src = drawn
+    await i.decode()
+    g.imageSmoothingQuality = 'high'
+    g.drawImage(i, 0, 0, 1024, 500)
+    // 식탁 위, 창 높이의 한가운데에 둔다.
+    g.drawImage(logo, 48, 186 - h / 2, w, h)
+    return c.toDataURL('image/jpeg', 0.94).split(',')[1]
+  },
+  'data:image/webp;base64,' + readFileSync(join(home, 'store/art/feature.webp')).toString('base64'),
+)
+writeFileSync(join(home, 'store/feature.jpg'), Buffer.from(feature, 'base64'))
 await done(true)
 if (errors.length) console.log('찍는 동안 난 오류: ' + errors.join(' | '))
-console.log(`화면 그림 ${shots.length}장과 가로 그림을 ${out} 에 만들었다.`)
+console.log(`화면 그림 ${shots.length}장을 ${out} 에, 가로 그림을 store/feature.jpg 에 만들었다.`)

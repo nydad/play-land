@@ -264,7 +264,7 @@ const {
     if (gap > 16 && m.partner >= 56) {
       if (pushy) return m.self >= 38 ? 'repair' : made ? 'trophy' : 'distance'
       // 알아서 하게 두었고 아이도 혼자 잘 컸으면 멀어진 게 아니라 일찍 독립한 것이다.
-      return m.self >= 36 && s.자율 >= 76 && together < 0.34 ? 'separate' : 'uneven'
+      return m.self >= 36 && s.자율 >= 70 && together < 0.34 ? 'separate' : 'uneven'
     }
     if (warmth < 46 || Math.max(m.self, m.partner) < 42) return made && m.self < 38 ? 'trophy' : 'distance'
     if (home.ran) return 'comeback'
@@ -287,7 +287,7 @@ const {
     if (!made && !on(s, 'hired')) return 'table'
     if (m.bond >= 56 && home.share('맡기기', '쉬게', '웃기', '아끼기') >= 0.26) return 'couple'
     if (home.near > 0.34 && home.share('함께', '기다리기', '묻기') >= 0.4) return 'listener'
-    if (s.자율 >= 82 && together < 0.37) return 'separate'
+    if (s.자율 >= 74 && together < 0.37) return 'separate'
     return 'home'
   }
   // [제목, 이야기, 장소]. 전공으로 정해지는 일은 careers.js 에 있고, 여기에는 샛길로 간 아이들이 있다.
@@ -1014,7 +1014,7 @@ const {
               '저 {아이} 문제집 빌려서 풀었는데 답이 다 적혀 있었어요. 그냥 베껴서 냈다가 쌤한테 걸렸어요.',
             ],
             [made, '초등학교 때부터 급식 나오면 걔가 싫어하는 거 제가 다 먹어 줬어요. 걔는 기억 못 할걸요.'],
-            [made, '걔가 붙은 날 저한테 전화했어요. 둘이 하도 소리를 질러서 낮잠 자던 저희 할머니가 깨셨어요.'],
+            [made, '{아이}이/가 붙은 날 저한테 전화했어요. 둘이 하도 소리를 질러서 낮잠 자던 저희 할머니가 깨셨어요.'],
             [
               made,
               `걔 붙고 나서 저한테 떡볶이 샀어요. ${year(s) - 1}년 만에 처음이에요. 더 비싼 거 먹을걸 그랬어요.`,
@@ -2712,7 +2712,7 @@ const {
     return speak(s, 'cookie', [
       [
         once(s, 'gradTears'),
-        '반장 엄마한테서 다음 주 목요일에 되냐고 문자가 왔다. 졸업식 날 복도에서 같이 운 뒤로 계절마다 한 번씩 밥을 먹는다. 이번에는 족발집으로 하자고 답했다.',
+        '반장 엄마한테서 다음 주 목요일에 시간 되냐고 문자가 왔다. 졸업식 날 복도에서 같이 운 뒤로 계절마다 한 번씩 밥을 먹는다. 이번에는 족발집으로 하자고 답했다.',
         1,
       ],
       [

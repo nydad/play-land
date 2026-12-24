@@ -1411,7 +1411,7 @@
         {
           say: '“수업료 냈다고 치자” 하고 넘긴다',
           mark: '쉬게', plain: true,
-          fx: '스트레스-5 신뢰+2 정보-3 스스로-3',
+          fx: '스트레스-5 신뢰+2 스스로-3',
           heat: 5,
           face: 'quiet',
           tone: 'awkward',

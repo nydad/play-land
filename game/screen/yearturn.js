@@ -115,7 +115,7 @@
     }
     write(
       `<div class="ye-fridge"><h1>${s.askLog?.length ? '올해의 부탁' : '냉장고에 붙은 부탁 ' + ['', '한', '두', '세'][list.length] + ' 장'}</h1>` +
-        `<p class="ye-lead">별을 붙인 부탁만 큰 상을 줘요.${s.askLog?.length ? '' : ' 못 해내도 깎이는 건 없어요.'}</p>` +
+        `<p class="ye-lead">별을 붙이면 상이 더 커요.${s.askLog?.length ? '' : ' 못 해내도 깎이는 건 없어요.'}</p>` +
         `<div class="ye-memos">${list
           .map((r, i) => btn(memo(r, i, askTalk.was(r) ? `<em>${askTalk.was(r)}</em>` : '', prize(r)) + starShape, () => pick(i), `ye-memo ye-${r.who}`))
           .join('')}</div>` +
@@ -191,7 +191,7 @@
     draw()
     music('warm')
   }
-  const seal = (r) => `<span class="ye-seal${r.ok ? '' : ' ye-no'}">${r.ok ? '해냈<br>어요' : r.half ? '줄여서<br>해냄' : ['달', '번'].includes(asks.kinds[r.key].unit) ? `${r.got}<i>/${r.need}</i>` : '못 채움'}</span>`
+  const seal = (r) => `<span class="ye-seal${r.ok ? '' : ' ye-no'}">${r.ok ? '해냈<br>어요' : r.half ? '줄여서<br>해냄' : ['달', '번'].includes(asks.kinds[r.key].unit) ? `${r.got}<i>/${r.cut || r.need}</i>` : '못 채움'}</span>`
   function stampPage(item) {
     const list = asks.settle(s),
       good = list.filter((r) => r.ok).length
@@ -208,7 +208,7 @@
     flips(item, {
       cls: 'ye-stamps',
       title: '올해의 부탁, 어떻게 됐나',
-      lead: '3월에 냉장고에 붙인 쪽지를 하나씩 뒤집어 보세요.',
+      lead: year(s) === 2 ? '4월에 냉장고에 붙인 쪽지를 하나씩 뒤집어 보세요.' : '3월에 냉장고에 붙인 쪽지를 하나씩 뒤집어 보세요.',
       word: '쪽지 뒤집기',
       cards,
       after: good === list.length ? `${['', '한', '두', '세'][good]} 장 다 해냈어요!` : good ? `${list.length === 3 ? '세' : '두'} 장 가운데 ${['', '한', '두'][good]} 장을 해냈어요.` : '올해는 못 채웠어요. 나빠지는 건 없어요.',

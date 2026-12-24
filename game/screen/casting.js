@@ -6,7 +6,7 @@
 //   casting.palOf(s, 글)            그 글의 친구가 단짝이 아니면 그 아이의 칸(0~3), 아니면 -1
 //   casting.firstLook(장면)          첫째의 얼굴 칸(0 웃음, 1 서운함, 2 지침, 3 통화)
 //   casting.troubleOf(큰일 id)       troubles 의 칸(1~8), 없으면 0
-//   casting.bodyOf(학년, 딸인지, has)  그 학년의 온몸 그림 { sheet, cell, tall }. tall 은 칸 높이에 견준 키
+//   casting.bodyOf(학년, 딸인지)       그 학년의 온몸 그림 { sheet, cell, tall }. tall 은 칸 높이에 견준 키
 {
   const words = (text) => new Set(text.trim().split(/\s+/)),
     kitchens = words('kitchen kitchenNight'),
@@ -21,13 +21,14 @@
 
   // ── 밥상 ── 앞에 있을수록 먼저 본다. 둘째 칸이 있으면 그때는 아니다.
   const meals = [
-    [6, /(미역국|생일).*(케이크|미역국|초[를가])|케이크.*생일/, /케이크 대신|생일이라 .*굽/],
-    [2, /치킨|통닭|닭다리|튀겨 줬|튀겼/, /치킨(집|값|이 넘어)|치킨 (먹고 싶|시켜도|생각|앞|한 마리 값)|치킨을 시키려다|다음 치킨|사진이 왔다|안 드실|기숙사에서 먹은|다리 하나를 남겨/],
-    [3, /피자/, /가지 피자/],
+    [6, /(미역국|생일).*(케이크|미역국|초[를가])|케이크.*생일/, /케이크 대신|생일이라 .*굽|미역국만|케이크 굽는|케이크를 굽던/],
+    // 집에서 튀긴 닭은 배달 상자에 담겨 있지 않다.
+    [2, /치킨|통닭|닭다리|튀겨 줬/, /돈가스|닭을 (사다가|튀)|치킨(집|값|이 넘어)|치킨 (먹고 싶|시켜도|생각|앞|한 마리 값)|치킨을 시키려다|다음 치킨|사진이 왔다|안 드실|기숙사에서 먹은|다리 하나를 남겨/],
+    [3, /피자/, /가지 피자|가지인|가지는|냉동 피자/],
     [4, /라면.{0,70}(같이 먹|둘이|셋이|셋이서|한 젓가락|나눠|말아서)|(둘이|셋이|같이).{0,40}라면/, /컵라면|점심|안 된다|끓이면 안|모자라|급하게|PC방|이틀째/],
-    [1, /갈비|불고기|잡채/, /닭갈비|떡갈비|얼려|세 통|먹고 싶다|죽을 (먹|쑤)|순식간|회식/],
+    [1, /갈비|불고기|잡채/, /닭갈비|떡갈비|얼려|싸 줬|세 통|먹고 싶다|죽을 (먹|쑤)|순식간|회식/],
     [7, /볶음밥|계란밥|오므라이스/, /제육|어제 계란밥|아침|급식|내일은|한 달을|전화했다|만든다|계란은/],
-    [8, /(저녁|밥)을 혼자|혼자 (늦게 )?(저녁|밥)을? ?(먹|차)|식은 (밥|국)을? ?(먹|데워|마저|두 )|덮어 (둔|놨|뒀)|(밥|국|곰국)을 데워|국은 다 식어/, /급식|점심|자습|댓글|같이 먹/],
+    [8, /셋이 따로 먹|(저녁|밥)을 혼자|혼자 (늦게 )?(저녁|밥)을? ?(먹|차)|식은 (밥|국)을? ?(먹|데워|마저|두 )|덮어 (둔|놨|뒀)|(밥|국|곰국)을 데워|국은 다 식어/, /급식|점심|자습|댓글|같이 먹/],
     [9, /반찬 ?통|반찬을 (담|싸|꺼)|귤을 (까|먹)|귤만|(배|사과|감)[를을]? 깎|과일/, /반찬 ?통이 안|과일도|과일 맞/],
   ]
   function mealOf(text) {
@@ -37,7 +38,7 @@
 
   // ── 이야기의 물건과 장면 ── [칸, 그 장면이 벌어지는 곳, 글]
   const props = [
-    [1, words('desk room roomDay living kitchenNight drawer moments2:8'), /반쪽.*지우개|지우개.*반쪽/],
+    [1, words('desk room roomDay living kitchenNight drawer moments2:8'), /반쪽.*지우개|지우개.*반쪽/, /콩알|손톱/],
     [2, words('desk room door living'), /리본.*과자|과자 상자.*리본|리본을 (풀|묶)/],
     [3, words('desk room roomDay living kitchenNight'), /편지지|편지를? .{0,14}(쓰고 버리|쓰기 시작|고쳐 쓴|썼다 지웠)|몇 번을 고쳐 쓴 편지|줄 편지를 썼/],
     [4, kitchens, /케이크.*(태웠|굽|기울|찌그러|밀가루)|밀가루.*케이크/],
@@ -59,7 +60,8 @@
     if (has('moments5')) {
       const hit = props.find(([, at, yes, no]) => at.has(place) && yes.test(text) && !no?.test(text))
       if (hit) return 'moments5:' + hit[0]
-      if (pairs.has(who) && !day && bench.has(place) && /벤치|나란히 앉|놀이터에서 .{0,8}얘기/.test(text)) return 'moments5:7'
+      // 그림 속 둘은 겨울 겉옷을 입고 있다.
+      if (pairs.has(who) && !day && (o.month > 9 || o.month < 4) && bench.has(place) && /벤치|나란히 앉|놀이터에서 .{0,8}얘기/.test(text)) return 'moments5:7'
       // 처음 보는 장면에서는 얼굴이 먼저다. 고른 뒤나 흐르는 줄에서만 책상을 보여 준다.
       if (place === 'library' && !main && pairs.has(who) && /문제집|문제|시험|나란히|마주|공부/.test(text)) return 'moments5:8'
     }
@@ -69,7 +71,7 @@
         if (n) return 'meals:' + n
         if (/아침(밥|상)/.test(text) && !/night|dusk/.test(light)) return 'meals:5'
         // 무얼 먹었는지 안 적힌 저녁은 두 밥상을 번갈아 차린다.
-        if (!/찌개|국[을이물]|탕/.test(text) && dice('dinner/' + o.turn + text.length) < 0.4) return 'meals:9'
+        if (!/찌개|국[을이물]|탕|구이|구웠|구워|생선|고기|갈비|두부|가지[는를]|게장|샐러드|달걀찜|카레|만두|고등어|덮밥|제육/.test(text) && dice('dinner/' + o.turn + text.length) < 0.4) return 'meals:9'
       }
       // 부엌에서는 사람이 먼저다. 먹는 것이 그 장면의 전부인 글만 밥상으로 바꾼다.
       if (kitchens.has(place) && !main && n && !(day && (n === 4 || n === 8))) return 'meals:' + n
@@ -79,7 +81,7 @@
       if (place === 'classroom' && light === 'night' && /야자|야간 자율|자습/.test(text)) return 'outside:4'
       if (place === 'street' && day && /서점/.test(text)) return 'outside:2'
       if (place === 'street' && /시장 (끝|안|골목|입구)/.test(text)) return 'outside:3'
-      if (place === 'store' && /마트/.test(text)) return 'outside:1'
+      if (place === 'store' && /마트/.test(text) && !/편의점/.test(scene.tag || '')) return 'outside:1'
     }
     return place
   }
@@ -91,24 +93,27 @@
       text = (scene.title || '') + ' ' + (scene.text || ''),
       late = light === 'night',
       day = light === 'day',
-      half = dice(key + '/' + (o.seed || 0) + '/' + o.turn),
-      warm = o.month > 3 && o.month < 10
+      half = dice(key + '/' + (o.seed || 0) + '/' + o.turn)
     if (key === 'living') {
       if ((day || light === 'rain') && /비가 (오|와|내|쏟)|장마|빨래 건조대|빨래가 안 마/.test(text)) return 'house2:6'
       if (light === 'rain') return 'house2:6'
       // 여름의 거실은 빛을 안 적으면 낮이다.
       const evening = light === 'dusk' || late || (!light && (o.month < 6 || o.month > 8))
+      // 텔레비전을 보는 저녁에는 화면이 켜진 쪽을 보여 준다. '/tv' 는 art.js 가 화면을 켜라는 표시다.
+      if (/식탁보|텔레비전을 팔/.test(text)) return ''
+      if (evening && /텔레비전|드라마|연속극|배우가|뉴스에|영화/.test(text))
+        return /텔레비전[^.]{0,8}(끄|끈|꺼|껐|못 켜|못 켠|안 켠)|그냥 껐|폰으로|고장|앞에 섰|극장/.test(text) ? 'house2:5' : 'house2:5/tv'
       return evening && half < (o.settled ? 0.2 : 0.5) ? 'house2:5' : ''
     }
-    if (key === 'door') return half < 0.5 ? (day ? 'house2:1' : 'house2:2') : ''
-    if (key === 'kitchen') return !late && light !== 'dusk' && warm && half < 0.5 ? 'house2:4' : ''
+    if (key === 'door') return half < 0.5 ? (day || (!light && /아침|등교/.test(text)) ? 'house2:1' : 'house2:2') : ''
+    if (key === 'kitchen') return !late && light !== 'dusk' && half < 0.5 ? 'house2:4' : ''
     if (key === 'kitchenNight') return light !== 'dusk' && !day && half < 0.5 ? 'house2:3' : ''
     if (key === 'desk') {
       if (o.now === 0) return !late && half < 0.7 ? 'house2:7' : ''
       return o.now === 2 && !day && half < 0.7 ? 'house2:8' : ''
     }
     // 방문이 조금 열린 저녁 복도. 문을 닫았다는 글에는 안 맞는다.
-    if (key === 'shutDoor') return !day && /문틈|불빛|소리가|말소리|웃음소리|열리더니|새어/.test(text) && !/닫|잠갔|잠겼|쾅/.test(text) ? 'house2:9' : ''
+    if (key === 'shutDoor') return !day && /문틈|불빛|소리가|말소리|웃음소리|열리더니|새어/.test(text) && !/닫|잠갔|잠겼|쾅|밑으로|두드렸는데/.test(text) ? 'house2:9' : ''
     return ''
   }
 
@@ -126,19 +131,23 @@
         const n = at(`{${paths.tags[kind]}}`)
         if (n < best[1]) best = [i, n]
       })
-    if (best[0] < 0 && s.affair)
+    // 큰일이 끝난 뒤에 그 일을 돌아보는 글에서도 같은 얼굴이다. 이름을 고르는 affairNow 와 같은 일을 본다.
+    const affair = typeof affairNow === 'function' ? affairNow(s) : s.affair?.id
+    if (best[0] < 0 && affair)
       for (const [k, tag] of ['{상대}', '{셋째}'].entries()) {
         const n = at(tag)
-        if (n < best[1]) best = [(Math.floor(dice(s.seed + '/' + s.affair.id) * 4) + k) % 4, n]
+        if (n < best[1]) best = [(Math.floor(dice(s.seed + '/' + affair) * 4) + k) % 4, n]
       }
     return best[0]
   }
 
   // ── 첫째 ──
   function firstLook({ text = '', tone = '', face = '' }) {
-    if (tone === 'call') return 3
+    // 전화 카드에는 얼굴만 나온다. 속 얘기를 꺼내는 전화는 웃는 얼굴로 받지 않는다.
+    if (tone === 'call') return /모자란다|나 때도|먼저 전화한 건|빼 줘|실망할까/.test(text) ? 1 : 3
     if (/잠만 잤|그만뒀|지쳤|지친|녹초|야근|못 잤|한숨도/.test(text)) return 2
-    return /얼굴이 굳|서운|비교|싸늘|대답을 못|따졌|목소리를 높|화를 냈/.test(text) || (tone === 'upset' && face !== 'giggle') ? 1 : 0
+    if (/얼굴이 굳|서운|비교|싸늘|대답을 못|따졌|목소리를 높|화를 냈|해 줬잖아/.test(text) || (tone === 'upset' && face !== 'giggle')) return 1
+    return tone === 'tired' && !/giggle|cheer|home/.test(face) ? 2 : 0
   }
 
   // ── 큰일이 터진 날의 세로 장면 ── 여기 없는 큰일은 사람을 세운다.
@@ -149,21 +158,23 @@
   )
   const troubleOf = (id) => troubles[id] || 0
 
-  // ── 학년마다의 온몸 그림 ── [시트, 칸, 키]. 새 그림이 없으면 뒤의 것을 쓴다. 발은 모두 칸 바닥에서 20px 위다.
+  // ── 학년마다의 온몸 그림 ── [시트, 칸, 키]. 발은 모두 칸 바닥에서 20px 위다.
   const bodies = {
-    2: [['mini*1', 0, 0.7]],
-    3: [['grow', 0, 0.59], ['mini*1', 0, 0.7]],
-    4: [['grow', 1, 0.62], ['mini*2', 0, 0.7]],
-    5: [['mini*2', 0, 0.7]],
-    6: [['grow', 2, 0.69], ['mini*2', 0, 0.7]],
-    7: [['mini*3', 0, 0.7]],
-    8: [['grow', 3, 0.74], ['mini*3', 0, 0.7]],
-    9: [['examcrowd', 4, 0.7], ['mini*3', 0, 0.7]],
+    2: ['mini', 0, 0.7],
+    3: ['grow', 0, 0.59],
+    4: ['grow', 1, 0.62],
+    5: ['mini', 0, 0.7],
+    6: ['grow', 2, 0.69],
+    7: ['mini', 0, 0.7],
+    8: ['grow', 3, 0.74],
+    9: ['examcrowd', 4, 0.7],
   }
-  function bodyOf(year, girl, has) {
-    const [sheet, cell, tall] = (bodies[Math.min(9, Math.max(2, year))] || bodies[9]).find(([name]) => name.startsWith('mini') || has(name)),
-      mini = sheet.startsWith('mini')
-    return { sheet: mini ? sheet.replace('*', girl ? '-girl' : '-boy') : sheet, cell: mini ? cell : cell + (girl ? 0 : sheet === 'grow' ? 4 : 1), tall, still: !mini }
+  // 가방을 멘 mini 는 시트가 학교마다 다르고, 나머지는 한 시트에 딸과 아들이 함께 있다.
+  function bodyOf(year, girl) {
+    const y = Math.min(9, Math.max(2, year)),
+      [sheet, cell, tall] = bodies[y],
+      mini = sheet === 'mini'
+    return { sheet: mini ? `mini-${girl ? 'girl' : 'boy'}${y < 4 ? 1 : y < 7 ? 2 : 3}` : sheet, cell: cell + (mini || girl ? 0 : sheet === 'grow' ? 4 : 1), tall, still: !mini }
   }
 
   globalThis.casting = { placeOf, viewOf, palOf, firstLook, troubleOf, troubles, bodyOf, mealOf, dice }

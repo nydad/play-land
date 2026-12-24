@@ -194,7 +194,7 @@ const linesR = [
     t: '토요일에 배운 크림빵을 열두 개 구웠다. 두 개는 가게에서 파는 것 같고 열 개는 내가 만든 것 같다. 잘된 두 개만 사진을 찍었다.' },
   { act: 'life', if: (s) => on(s, 'r-stall') && !finished(s), st: [2], place: 'street', who: 'meOnly', run: 'talk', emote: '돈', light: 'day', fx: '현금+2',
     t: '토요일 장터에서 어떤 할아버지가 지난주 단팥빵이 맛있었다고 또 오셨다. 식구 말고 다른 사람한테 들은 건 처음이라 하나를 더 드렸다.' },
-  { act: 'life', if: (s) => on(s, 'r-shop'), st: [2], place: 'outside:1', who: 'meOnly', run: 'walk', emote: '...',
+  { act: 'life', if: (s) => on(s, 'r-shop'), st: [2], place: 'outside:3', who: 'meOnly', run: 'walk', emote: '...',
     t: '빵집을 하려고 계약한 시장 끝 가게를 겨울까지 비워 둔다. 퇴근길에 괜히 한 번씩 문이 잘 잠겼나 당겨 본다.' },
   { act: 'life', if: (s) => on(s, 'r-shop-later'), st: [2], place: 'street', who: 'meOnly', run: 'walk', emote: '...',
     t: '내가 빵집을 하려던 자리에 들어온 휴대폰 가게가 벌써 간판을 바꾼다. 안 하길 잘했나 싶다가도 유리창 안을 들여다보게 된다.' },

@@ -560,7 +560,7 @@ const homeLines = [
   { act: 'mood', mood: '부부-', st: [0, 1], place: 'wayHome', who: 'family', face: 'uneasy', run: 'rest',
     emote: '...', light: 'night',
     t: '놀러 갔다 오는 세 시간 동안 {짝}과/와 한마디도 안 했다. {아이}은/는 뒷자리에서 자는 척을 했다. 이럴 거면 가지 말걸.' },
-  { act: 'mood', mood: '부부-', place: 'outside:1', who: 'couple', run: 'rest', emote: '땀',
+  { act: 'mood', mood: '부부-', place: 'living', who: 'couple', run: 'rest', emote: '땀', light: 'night',
     t: '{짝}한테 할 말이 있으면 카톡으로 한다. 한집에 있는데 쓰레기 버려 달라, 전기세 냈냐, 그런 말밖에 없다.' },
 
   // 부부 사이가 아주 나쁘다
@@ -2027,6 +2027,13 @@ const homeLines = [
   { act: 'partner', st: [0, 1, 2], months: [12, 1, 2], if: (s) => s.board.some((k) => /^academy/.test(k)) && s.area !== 5,
     place: 'moments4:2', who: 'partnerOnly', run: 'phone', emote: '...', light: 'night',
     t: '{짝}이/가 학원 앞에서 천천히 나오라고 해 놓고 5분 만에 또 전화한다. 주차 단속 차가 왔단다. {아이}이/가 뛰어 내려갔다.' },
+  // 강가 벤치에 겨울옷을 입고 앉은 뒷모습(moments5:7). 강 건너로 남산이 보이는 서울 동네에서만 나온다.
+  { act: 'friend', st: [1, 2], months: [11, 12, 1, 2], if: (s) => [0, 1, 2, 4].includes(s.area), place: 'river', who: 'friend',
+    run: 'rest', emote: '♪', light: 'dusk', fx: '친구+1',
+    t: '{아이}이/가 이 추운 날 {친구}이랑/랑 강가 벤치에 한 시간을 앉아 있다 왔다. 무슨 얘기를 그렇게 했냐니까 “그냥”이란다.' },
+  { act: 'love', st: [2], months: [11, 12, 1, 2], if: (s) => dating(s) && [0, 1, 2, 4].includes(s.area), place: 'river', who: 'crush',
+    run: 'rest', emote: '♥', light: 'dusk',
+    t: '강가 벤치에 {아이}이랑/랑 {그애}이/가 나란히 앉아 있는 걸 봤다. 아는 척하면 싫어할 것 같아서 나는 다른 길로 돌아서 왔다.' },
   { act: 'friend', st: [0], months: [3, 4, 5, 6, 9, 10, 11, 12], place: 'moments4:8', who: 'friend', run: 'write', emote: '♪',
     light: 'day', fx: '친구+1',
     t: '{친구}이/가 수업 시간에 급식 뭐냐고 쪽지를 보냈단다. 급식표는 교실 벽에 붙어 있다. 둘이 노는 게 그렇게 재미있는 모양이다.' },

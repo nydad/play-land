@@ -170,7 +170,7 @@ function rungWhy(s, was, up) {
   const rows = [
     [(high ? 0.5 : 1.1) * mean(diffs), `${but}${skills[k]} 실력이 또래보다 ${up ? '빨리' : '느리게'} 늘어서`],
     [high ? 0 : (1.6 * (now.steady - was.steady)) / 10, `{아이} 꾸준함이 ${was.steady}에서 ${now.steady}${particle(String(now.steady), '으로/로')} ${up ? '올라서' : '내려가서'}`],
-    [1.7 * (now.pace - was.pace), up ? '요즘 시간표로는 공부가 전보다 잘 늘어서' : '요즘 시간표로는 공부가 전만큼 안 늘어서'],
+    [1.7 * (now.pace - was.pace), up ? '요즘 시간표로는 실력이 전보다 빨리 늘어서' : '요즘 시간표로는 실력이 전만큼 안 늘어서'],
     [high && was.grade ? 0.278 * (levelOfGrade(now.grade) - levelOfGrade(was.grade)) : 0, `내신이 ${gradeText(was.grade || 5)}에서 ${gradeText(now.grade || 5)}으로 ${up ? '올라서' : '떨어져서'}`],
     [high && was.pct != null && now.pct != null ? 0.278 * (levelOfPct(now.pct) - levelOfPct(was.pct)) : 0, `모의고사 백분위가 ${was.pct}에서 ${now.pct}${particle(String(now.pct), '으로/로')} ${up ? '올라서' : '떨어져서'}`],
     [high ? -0.235 * (now.turn - was.turn) : -0.136 * (now.turn - was.turn), '원서 쓸 날은 가까워지는데 점수가 그만큼은 안 올라서'],
@@ -180,13 +180,13 @@ function rungWhy(s, was, up) {
 const rungSays = {
   up: [
     '냉장고 배치표에서 {아이} 자리가 ‘{전}’에서 {칸으로} 올라갔다. {까닭} 그렇다.',
-    '{까닭} 냉장고 배치표 자리가 ‘{전}’에서 {칸으로} 올라갔다. 이대로 가면 원서 쓸 때 거기쯤이다.',
-    '{짝}이/가 냉장고 앞에서 나를 불렀다. {까닭} {아이} 자리가 ‘{전}’에서 {칸으로} 올라가 있었다.',
+    '{까닭} 냉장고 배치표에서 {아이} 자리가 ‘{전}’에서 {칸으로} 올라갔다. 이대로 가면 고3 때 그쯤에 원서를 쓴다.',
+    '{짝}이/가 냉장고 앞에서 나를 불렀다. {까닭} 배치표에서 {아이} 자리가 ‘{전}’에서 {칸으로} 올라가 있었다.',
   ],
   down: [
     '냉장고 배치표에서 {아이} 자리가 ‘{전}’에서 {칸으로} 내려갔다. {까닭} 그렇다.',
-    '{까닭} 냉장고 배치표 자리가 ‘{전}’에서 {칸으로} 내려갔다. 이대로 가면 원서 쓸 때 거기쯤이다.',
-    '{아이}이/가 배치표 자리가 왜 ‘{전}’에서 {칸으로} 내려갔냐고 물었다. {까닭} 그렇다고 말해 줬다.',
+    '{까닭} 냉장고 배치표에서 {아이} 자리가 ‘{전}’에서 {칸으로} 내려갔다. 이대로 가면 고3 때 그쯤에 원서를 쓴다.',
+    '{아이}이/가 배치표에서 자기 자리가 왜 ‘{전}’에서 {칸으로} 내려갔냐고 물었다. {까닭} 그렇다고 말해 줬다.',
   ],
 }
 function checkRung(s) {
@@ -197,15 +197,16 @@ function checkRung(s) {
   if (was != null && old) {
     const { mid } = outlook(s),
       edge = (n) => rungOf(mid + (live < was ? n : -n)) === was
-    // 한 번 옮긴 자리는 세 달 안에는 크게 달라졌을 때만 또 옮긴다.
-    if (live === was || edge(rungEdge) || (s.turn - old.turn < 3 && edge(2))) {
+    // 한 번 옮긴 자리는 세 달 안에는 크게 달라졌을 때만 또 옮긴다. 방금 떠나온 칸으로 되돌아가는 것은 여덟 달을 본다.
+    // 칸 끝에 걸린 집에서 두 칸을 자꾸 오가며 같은 말을 되풀이하지 않게 한다.
+    if (live === was || edge(rungEdge) || (s.turn - old.turn < (live === old.from ? 8 : 3) && edge(2))) {
       // 첫 내신이 나왔는데 자리는 그대로인 집. 다음에 옮길 때 이 등급과 견준다.
       if (old.grade == null && s.marks.length) Object.assign(old, { grade: rungParts(s).grade, pct: old.pct ?? rungParts(s).pct })
       return
     }
   }
   s.rung = live
-  s.rungAt = rungParts(s)
+  s.rungAt = { ...rungParts(s), from: was }
   // 처음 자리가 정해진 달과, 정보가 모자라 자리가 안 보이는 집에는 말하지 않는다.
   if (was != null && old && (s.정보 >= 20 || year(s) >= 9)) s.rungNews = { from: was, to: live, turn: s.turn, why: rungWhy(s, old, live > was) }
 }
@@ -246,6 +247,9 @@ function checkLamps(s) {
   // 두 칸 사이에서 다달이 깜박이는 집이 있다. 한 번 알린 불은 네 달 뒤에도 달라져 있을 때만 다시 알린다.
   s.lamp = was
   if (top === was || s.turn - (s.lampTold ?? -9) < 4) return
+  // 방금 본 시험이 크게 올랐는데 불이 꺼졌다고 하면 앞뒤가 안 맞게 들린다. 두 달 뒤에도 꺼져 있으면 그때 말한다.
+  const test = s.marksLog?.at(-1)
+  if (top < was && test?.diff > 2 && s.turn - test.turn < 3) return
   s.lamp = top
   s.lampTold = s.turn
   s.lampNews = { from: was, to: top, turn: s.turn }
@@ -339,19 +343,19 @@ function coolAhead(z) {
 // [초등, 중학교, 고등학교부터], 그리고 셈이 100에서 이만큼을 당긴다. 아주 높거나 낮은 어림일수록 실제로는 가운데로 온다.
 // 여섯 방식 집들을 끝까지 돌려 실제와 견준 값이다.
 const taleTide = {
-  피로: [[0.5, 2, 1], 0.05],
-  스트레스: [[0, 2.5, 0], 0.06],
-  신뢰: [[19, 17, 19], 0.17],
-  열정: [[5, 3.5, 7.5], 0.02],
-  부부: [[2, 1, 1.5], 0.02],
-  체력: [[-2, -3.5, -2], 0.04],
+  피로: [[0, 1, 1], 0.05],
+  스트레스: [[-1, 0.5, -3], 0.06],
+  신뢰: [[22, 22, 22], 0.21],
+  열정: [[16, 14.5, 19], 0.15],
+  부부: [[13.5, 13, 14.5], 0.2],
+  체력: [[-2.5, -3.5, -3.5], 0.04],
 }
 function tideAhead(z) {
   for (const [k, [by, pull]] of Object.entries(taleTide)) adjust(z, k, by[Math.min(2, stage(z))] - pull * z[k])
 }
 // 어떤 이야기를 만나 무엇을 고르느냐에 따라 위아래로 이만큼은 어긋난다. 열 번에 일곱 번쯤은 이 폭 안에 든다.
 // 한 해를 내다보면 폭도 넓어진다.
-const aheadBlur = { 피로: 4, 스트레스: 7, 신뢰: 9, 열정: 7, 부부: 7, 체력: 6 }
+const aheadBlur = { 피로: 4, 스트레스: 8, 신뢰: 8, 열정: 7, 부부: 7, 체력: 7 }
 const blurOf = (k, weeks = 12) => aheadBlur[k] * (weeks > 12 ? 1.4 : 1)
 const aheadSpan = (n, k, weeks) => [Math.round(limit(n - blurOf(k, weeks))), Math.round(limit(n + blurOf(k, weeks)))]
 // 화면에 적을 말. 폭 안에서 오르내리는 것은 올랐다고도 내렸다고도 하지 않는다.
@@ -369,7 +373,7 @@ function aheadWords(k, was, n, weeks) {
 }
 // 통장이 마이너스거나 곧 그렇게 될 집에 하는 말. 왜 모자라는지, 무엇을 바꾸면 메워지는지 한 번에 적는다.
 // z 는 지금 고르고 있는 방향, 내 일, 시간표대로인 집이고, cash 는 지금 통장, net 은 큰돈(bills)까지 나눠 낸 한 달 몫이다.
-const monthsWord = (n) => ['', '한 달', '두 달', '세 달', '네 달'][n] || n + '달'
+const monthsWord = (n) => ['', '한 달', '두 달', '세 달', '네 달', '다섯 달', '여섯 달', '일곱 달', '여덟 달', '아홉 달', '열 달', '열한 달', '열두 달'][n] || n + '달'
 function redWords(z, cash, net, money, bills, months) {
   const paid = z.board.map((k, day) => ({ day, n: lessonKind(k) ? slotCost(z, k) : 0 })).sort((a, b) => b.n - a.n)[0],
     still = (more) => Math.round(monthMoney({ ...z, ...more }, true).net - bills)

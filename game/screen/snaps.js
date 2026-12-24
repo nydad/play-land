@@ -1,6 +1,6 @@
 'use strict'
 // 사진 찍는 날과 사진첩. 셈과 글은 playdays.js 에 있고 여기서는 아이를 움직이고, 찍고, 그린다.
-//   snapDay.seat(c, id)      부모석(yearly.js)에서 쓰는 손. 가을 무대에서 석 장을 찍는다
+//   snapDay.seat(c, id)      부모석(yearly.js)에서 쓰는 손. 초5 무대에서 석 장을 찍는다
 //   snapDay.open(o)          제 화면을 여는 날(여름, 졸업식). 다 찍고 나면 o.then 을 부른다
 //   snapDay.picture(r, z)    앨범과 냉장고에 붙는, 내가 찍은 사진 한 장
 //   snapDay.book(학년)       사진첩. 해마다 넘겨 보고 한 장을 냉장고에 붙인다
@@ -376,6 +376,8 @@ const snapDay = (() => {
       slot.firstChild.getContext('2d').drawImage(lens, (lens.width - side) / 2, lens.height - side, side, side, 0, 0, 132, 132)
       slot.dataset.kind = kinds[shot.k].tier > 3 ? 'best' : shot.k
       slot.lastChild.textContent = kinds[shot.k].tag
+      // 부탁받은 것 가운데 이걸로 채운 줄에 표시한다.
+      playDays.metOf(s, id, shots).forEach((at, i) => at === shots.length - 1 && (root.querySelectorAll('.sp-wants li')[i].dataset.got = '1'))
       sound('tick')
       setTimeout(() => sound(kinds[shot.k].tier > 3 ? 'success' : kinds[shot.k].tier > 2 ? 'good' : 'pop'), 130)
       return true
@@ -400,7 +402,9 @@ const snapDay = (() => {
           sound('chat')
         }
         // 자동으로 볼 때는 부모가 대신 누른다. 늘 잘 찍지는 못한다.
-        if (typeof autoOn === 'function' && autoOn() && t > autoAt && (kinds[now.v.k].tier > 2 || (t > reel.len * (0.35 + shots.length * 0.25) && roll(s, 'snap/slip' + shots.length) < 0.6))) {
+        const asked = playDays.wantsOf(s, id)?.list,
+          open = playDays.metOf(s, id, shots)
+        if (typeof autoOn === 'function' && autoOn() && t > autoAt && ((asked ? asked.some((w, i) => open[i] < 0 && playDays.asked(w, now.v)) : kinds[now.v.k].tier > 2) || (t > reel.len * (0.35 + shots.length * 0.25) && roll(s, 'snap/slip' + shots.length) < 0.6))) {
           autoAt = t + 0.9
           press(lens, now.v)
         }
@@ -491,6 +495,7 @@ const snapDay = (() => {
   }
   function open(o) {
     const mine = ++turnNo,
+      wants = playDays.wantsOf(s, o.id),
       lv = Math.min(2, stage(s))
     artLoad(sheetsOf(lv, s.family.girl))
     show({ place: o.place, who: 'none' }, '', '', '', { view: 'yr-show' })
@@ -498,9 +503,11 @@ const snapDay = (() => {
     write(
       `<div class="yr-cam yr-phone sp-cam" data-seat="snap" data-skin="field" data-phase="wait" data-brief aria-live="off"><div class="yr-view">` +
         `<canvas class="yr-lens" width="${narrow() ? 720 : 960}" height="${narrow() ? 760 : 540}" role="img" aria-label="${tell(s, '휴대폰 화면 속의 {아이}')}"></canvas>` +
-        '<i class="yr-flash"></i><div class="yr-hud"><span class="yr-clock"><i></i></span></div><p class="yr-say"></p>' +
+        '<i class="yr-flash"></i><div class="yr-hud"><span class="yr-clock"><i></i></span></div>' +
+        (wants ? `<ul class="sp-wants" aria-label="부탁받은 사진">${wants.list.map((w) => `<li>${w.name}</li>`).join('')}</ul>` : '') +
+        '<p class="yr-say"></p>' +
         popHtml +
-        `</div><div class="yr-brief"><h1>${tell(s, o.title)}</h1><p>${tell(s, o.text)}</p><p class="sp-how"><b>웃을 때 누르면 돼요. 세 장 찍을 수 있어요.</b>${tell(s, o.shaky || (s.체력 < 40 ? '오늘은 내가 지쳐서 손이 떨려요.' : '잘 나오면 {아이}과/와 더 가까워져요.'))}</p>` +
+        `</div><div class="yr-brief"><h1>${tell(s, o.title)}</h1><p>${tell(s, o.text)}</p><p class="sp-how"><b>${wants ? `${wants.list.map((w) => w.name).join('과 ')}, 이 둘을 노려 보세요. 세 장 찍을 수 있어요.` : '웃을 때 누르면 돼요. 세 장 찍을 수 있어요.'}</b>${tell(s, wants ? wants.text + (s.체력 < 40 ? ' 오늘은 내가 지쳐서 손이 떨려요.' : '') : s.체력 < 40 ? '오늘은 내가 지쳐서 손이 떨려요.' : '잘 나오면 {아이}과/와 더 가까워져요.')}</p>` +
         `<div class="sp-two">${btn(tell(s, o.sit), start, 'yr-go')}${btn(tell(s, o.skip), () => leave(null), 'yr-go yr-soft sp-skip')}</div></div>` +
         `<div class="yr-keys"><div class="yr-shots">${'<span><canvas width="132" height="132"></canvas><b></b></span>'.repeat(FILM)}</div>` +
         `<button type="button" class="yr-hit"><b>찰칵</b></button></div></div>`,
@@ -601,6 +608,8 @@ const snapDay = (() => {
   // 찍은 석 장. 제일 잘 나온 것이 크게 놓이고, 나머지도 눌러 크게 볼 수 있다. 버리는 사진은 없다.
   function prints(rec, o) {
     let on = o.on ?? rec.best
+    // 찰칵을 누르는 순간 필름이 끝나면, 그 손가락이 같은 자리에 온 단추까지 눌러서 사진을 못 보고 지나간다.
+    const born = performance.now()
     show({ place: rec.place, who: 'none' }, '', '', '', { view: 'yr-bow' })
     $('caption').innerHTML = ''
     const draw = () => {
@@ -608,8 +617,8 @@ const snapDay = (() => {
       write(
         `<div class="sp-prints"><h1>${tell(s, o.head)}</h1>` +
           `<figure class="sp-big" data-tier="${kinds[v.k].tier}">${picture({ shot: v, place: rec.place, turn: rec.turn }, s)}<figcaption>${v.name}</figcaption></figure>` +
-          `<div class="sp-rest">${rec.shots.map((r, i) => `<button type="button" class="sp-small" data-shot="${i}" aria-pressed="${i === on}" aria-label="${r.name}">${picture({ shot: r, place: rec.place, turn: rec.turn }, s)}<small>${kinds[r.k].tag}</small></button>`).join('')}</div>` +
-          `<div class="sp-news"><p>${rec.text}</p>${o.more ? `<p>${o.more}</p>` : ''}${chips(o.moved)}${btn(tell(s, typeof o.go === 'function' ? o.go(on) : o.go), () => o.then(on), 'yr-go')}</div></div>`,
+          `<div class="sp-rest">${rec.shots.map((r, i) => `<button type="button" class="sp-small" data-shot="${i}" aria-pressed="${i === on}" aria-label="${r.name}">${picture({ shot: r, place: rec.place, turn: rec.turn }, s)}<small>${r.ask || kinds[r.k].tag}</small></button>`).join('')}</div>` +
+          `<div class="sp-news"><p>${rec.text}</p>${o.more ? `<p>${o.more}</p>` : ''}${chips(o.moved)}${btn(tell(s, typeof o.go === 'function' ? o.go(on) : o.go), () => performance.now() - born > 700 && o.then(on), 'yr-go')}</div></div>`,
       )
     }
     draw()

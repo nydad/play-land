@@ -4155,6 +4155,7 @@ const storiesC = (() => {
           then: '휴게소 편의점 앞에서 와이파이가 겨우 잡혔다. 셋이 휴대폰 하나를 둘러싸고 쪼그려 앉아 있다가 11시 59분에 도장을 찍었다. 얼마나 마음을 졸였는지 셋이 소리를 지르고 우동까지 한 그릇씩 먹고 왔다.',
           place: 'store',
           tag: '고속도로 휴게소',
+          light: 'night',
           face: 'cheer',
           tone: 'smile',
           next: 'c-refund3:3',

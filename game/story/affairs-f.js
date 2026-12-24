@@ -34,7 +34,8 @@
     span: [['초5-4', '중2-9']],
     months: [4, 5, 6, 9, 10],
     within: 'class',
-    when: atSchool,
+    // 모둠과 급식 자리에서 벌어지는 일이라, 단짝과 반이 갈린 해에는 오지 않는다.
+    when: (s) => atSchool(s) && !(typeof klass !== 'undefined' && klass.buddyIn(s)?.same === false),
     shun: true,
     truths: { held: 3, tease: 2, relay: 2 },
     parts: ['bad'],

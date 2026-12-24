@@ -146,7 +146,7 @@ const bigForms = (() => {
     if (a.form === 'wait' && a.grow) {
       if (a.grow > 2) s.selfDone = (s.selfDone || 0) + 1
       const more = readEffects(e.way.gain).map(([k, n]) => k + '+' + Math.round((n * a.grow) / (how === 'good' ? 1 : 2)))
-      return { why: tell(s, `{아이}이/가 스스로 해 본 힘이 ${count[a.grow]} 칸 자라서`), moved: applyEffects(s, more.join(' ')) }
+      return { why: tell(s, `{아이}이/가 스스로 푸는 힘이 ${count[a.grow]} 칸 자라서`), moved: applyEffects(s, more.join(' ')) }
     }
     return null
   }
@@ -176,10 +176,10 @@ const bigForms = (() => {
       good = how === 'good',
       best = list.reduce((x, y) => ((good ? y.n < (x?.n ?? 0) : y.n > (x?.n ?? 0)) ? y : x), null),
       say = best && best.say.replace(/[“”]/g, '')
-    if (a.form === 'clock') return good ? '날이 다 가기 전에 할 일을 다 해서 넘겼다.' : `할 일 ${count[affairs[a.id].way.todo.length]} 가지 가운데 ${count[a.got.length] || '한'} 가지${a.got.length ? '밖에' : '도'} 못 하고 날이 다 갔다.`
-    if (good) return best ? `제일 많이 나아진 것은 ‘${say}’ 쪽을 고른 날이다.` : '매주 조금씩 가라앉았다.'
-    if (a.slid > Math.max(12, best?.n || 0)) return '도움이 되는 카드를 안 든 동안 매주 조금씩 커졌다.'
-    return best ? `제일 크게 나빠진 것은 ‘${say}’ 쪽을 고른 날이다.` : '한 번에 나빠진 날은 없는데 매주 덜 가라앉았다.'
+    if (a.form === 'clock') return good ? '정해진 날이 오기 전에 할 일을 다 했다.' : `할 일 ${count[affairs[a.id].way.todo.length]} 가지 가운데 ${count[a.got.length] || '한'} 가지${a.got.length ? '밖에' : '도'} 못 했는데 정해진 날이 와 버렸다.`
+    if (good) return best ? `‘${say}’ 쪽을 고른 날 제일 많이 나아졌다.` : '매주 조금씩 가라앉았다.'
+    if (a.slid > Math.max(12, best?.n || 0)) return '도움이 되는 카드를 안 고른 동안 매주 조금씩 더 심해졌다.'
+    return best ? `‘${say}’ 쪽을 고른 날 제일 크게 나빠졌다.` : '크게 나빠진 날은 없었지만 끝까지 가라앉지 않았다.'
   }
   // 얼마나 힘든지는 숫자가 아니라 말로 한다.
   const words = [
@@ -187,15 +187,15 @@ const bigForms = (() => {
     [36, '많이 나아졌다'],
     [56, '아직 힘들다'],
     [76, '많이 힘들다'],
-    [101, '제일 힘들다'],
+    [101, '너무 힘들다'],
   ]
   const wordOf = (heat) => words.find(([n]) => heat < n)[1]
   // 막과 자세한 창에 적는 꼴의 이름
   const kinds = {
-    clock: ['날짜가 정해진 일', '그날까지 할 일을 다 하면 넘겨요. 고르는 것마다 며칠이 걸려요.'],
+    clock: ['날짜가 정해진 일', '그날까지 할 일을 다 하면 잘 끝나요. 고를 때마다 며칠씩 지나가요.'],
     side: ['편이 갈리는 일', '한쪽 말만 들으면 다른 쪽이 서운해해요. 서운함이 쌓이면 일이 커져요.'],
-    wait: ['아이가 풀어 볼 만한 일', '맡기면 천천히 낫고 아이 힘이 자라요. 내가 나서면 빨리 낫지만 힘은 안 자라요.'],
-    why: ['까닭을 알아야 하는 일', '까닭을 둘 알면 고르기 전에 결과가 보여요.'],
+    wait: ['아이가 풀어 볼 만한 일', '맡기면 천천히 풀리지만 아이가 스스로 푸는 힘이 자라요. 내가 나서면 빨리 풀리지만 그 힘은 안 자라요.'],
+    why: ['까닭을 알아야 하는 일', '까닭을 두 가지 알아내면 고르기 전에 결과가 보여요.'],
   }
   // 이름표, 이야기 위의 줄, 자세한 창이 함께 읽는다. 여는 이야기에서는 아직 고르기 전의 모습이다.
   function look(s, id = '') {

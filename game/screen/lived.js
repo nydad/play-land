@@ -10,7 +10,7 @@
 const livedKey = 'kipsi-lived-1'
 const { keepLived, gatherLived, livedOf, missedOf, affairTip, hideName, homeMark } = (() => {
   const homeMark = (z) => `${z.seed}-${z.round || (typeof roundOf === 'function' ? roundOf(z) : 1)}`
-  const blank = () => ({ affairs: {}, kids: {}, highs: {} }),
+  const blank = () => ({ affairs: {}, kids: {}, highs: {}, loves: {} }),
     book = () => ({ ...blank(), ...read(livedKey, {}) })
   // 한 칸에는 최근에 겪은 집 넷까지 남긴다. 저장 자리가 끝없이 커지지 않게 한다.
   const trimmed = (rows, most = 4) => Object.fromEntries(Object.entries(rows).slice(-most))
@@ -66,7 +66,7 @@ const { keepLived, gatherLived, livedOf, missedOf, affairTip, hideName, homeMark
       family: { girl: z.family?.girl, mom: z.family?.mom, diff: z.family?.diff },
     }
   }
-  // 알아낸 성향과 다니게 된 고등학교. 같은 집은 한 번만 적힌다.
+  // 알아낸 성향, 다니게 된 고등학교, 시작된 첫사랑. 같은 집은 한 번만 적힌다.
   function meet(all, z) {
     const mark = homeMark(z)
     for (const n of natures) {
@@ -78,6 +78,14 @@ const { keepLived, gatherLived, livedOf, missedOf, affairTip, hideName, homeMark
       const same = Object.keys(rows).filter((k) => rows[k].side === side)
       if (same.length > 1) delete rows[same[0]]
       rows[mark] = { side, child: z.name }
+    }
+    const love = z.heart?.id || (z.seen?.['f-shampoo'] != null ? 'gloves' : '')
+    if (hearts.plots[love]) {
+      const rows = { ...all.loves[love] }
+      delete rows[mark]
+      // 어떻게 끝났는지는 졸업한 뒤에 적는다.
+      rows[mark] = { child: z.name, line: z.end?.love || '' }
+      all.loves[love] = trimmed(rows)
     }
     if (z.school && year(z) >= 7) {
       // 이름을 정해 둔 학교 말고는 다 동네 일반고다. 체고는 예고와 한 칸에 둔다.

@@ -2741,9 +2741,10 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
     font-size: 12px;
   }
   /* 말풍선은 사진 아래쪽 옷자락에 얹는다. 옆에 두면 집을 설명하는 줄과 월급을 가린다. */
+  /* 사진 아래로 나오면 바로 밑의 ▲ 줄을 덮는다. */
   .st-quip {
     left: -13px;
-    bottom: -6px;
+    bottom: 5px;
     width: max-content;
     max-width: calc(100% + 22px);
     padding: 2px 5px 3px;
@@ -4471,4 +4472,82 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
 /* 조사서 빈칸을 고르는 동안 */
 .st-tale.asking .st-more-tell {
   display: none;
+}
+
+/* 직접 고르기를 연 낮은 휴대폰. 이름 걸음은 엄마/아빠, 딸/아들 단추까지, 동네 걸음은 동네 이야기 끝줄까지 한 화면에 넣는다. */
+@media (max-width: 600px) and (max-height: 740px) {
+  .st-make:not(.st-fast)[data-step='0'] .st-set {
+    --bust: min(36vw, 20vh);
+    grid-template-rows: minmax(150px, 1fr) auto auto;
+  }
+  .st-make:not(.st-fast) .st-cover {
+    height: 150px;
+  }
+  .st-make:not(.st-fast) .st-pair {
+    padding: 9px 0 10px;
+  }
+  .st-make[data-step='2'] .st-map {
+    width: min(calc(100% - 12px), max(314px, calc((100vh - 392px) * 1.069)));
+  }
+  .st-make[data-step='2'] .st-set {
+    gap: 11px;
+  }
+  .st-make[data-step='2'] .st-ask {
+    margin: 4px 10px 1px;
+  }
+  .st-make[data-step='2'] .st-ride {
+    min-height: 0;
+    padding: 0;
+  }
+  .st-make[data-step='2'] .st-about h2 {
+    margin-top: 3px;
+  }
+  .st-make[data-step='2'] .st-about p,
+  .st-make[data-step='2'] .st-ride {
+    margin-top: 3px;
+    font-size: 13px;
+    line-height: 1.42;
+  }
+  .st-make[data-step='2'] .st-town {
+    padding-bottom: 6px;
+  }
+  /* 남는 돈이 바로 밑에 숫자로 있어서 막대는 자리가 넉넉한 화면에서만 보인다 */
+  .st-make[data-step='2'] :is(.st-ride canvas, .st-bar) {
+    display: none;
+  }
+  .st-make[data-step='2'] .st-foot {
+    padding: 7px 18px max(10px, env(safe-area-inset-bottom));
+  }
+  .st-make[data-step='2'] .st-next {
+    min-height: 54px;
+  }
+  .st-make[data-step='2'] .st-ride p {
+    margin: 0;
+    line-height: 1.42;
+  }
+}
+@media (max-width: 600px) and (max-height: 620px) {
+  .st-make:not(.st-fast)[data-step='0'] .st-set {
+    --bust: 88px;
+    grid-template-rows: minmax(126px, 1fr) auto auto;
+  }
+  .st-make:not(.st-fast) .st-cover {
+    height: 128px;
+  }
+  .st-make:not(.st-fast) .st-subject {
+    top: 5%;
+    font-size: 24px;
+  }
+  .st-make:not(.st-fast) .st-subject i {
+    font-size: 14px;
+  }
+  .st-make:not(.st-fast)[data-step='0'] .st-label > span:first-child,
+  .st-make:not(.st-fast)[data-step='0'] .st-ask small {
+    display: none;
+  }
+  .st-make:not(.st-fast)[data-step='0'] .st-seat .st-say {
+    padding: 4px 9px 6px;
+    margin-bottom: calc(var(--bust) + 30px);
+    font-size: 15px;
+  }
 }

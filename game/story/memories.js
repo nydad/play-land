@@ -3,6 +3,7 @@
 // 고른 사진과 그때 아이가 한 말은 졸업한 뒤 편지에서 다시 나온다.
 const {
   photoRecord,
+  photoTitle,
   photoWithUs,
   photoChoices,
   keepPhoto,
@@ -324,7 +325,19 @@ const {
   }
 
   // 1.0 에서 모은 자석은 이름만 남아 있다. 옛 앨범에서도 빈칸으로 보이지 않게 같은 틀에 담는다.
-  const nameOf = (r) => r.title || r.thing || '이름 없는 사진'
+  // 이야기 제목이 ‘… 걱정이다’처럼 한 문장이면 사진 이름으로는 어색하다. 그런 사진은 어디에서 누가 어떤 얼굴이었는지로 부른다.
+  const spoken = /(?:[^바수]다|다며|[하보가]자|[하란]래|까|[?!…”]|요)$/,
+    spots = { paper: '식탁', chat: '집', screen: '집', shutDoor: '방문 앞', wayHome: '집에 오는 길', 'moments3:5': '교복 가게' },
+    looks = { cheer: '신난 ', giggle: '웃음이 터진 ', home: '웃는 ', smile: '웃는 ', proud: '뿌듯해하는 ', shy: '쑥스러워하는 ', sleepy: '졸린 ', sulky: '입이 나온 ', startled: '깜짝 놀란 ', quiet: '말이 없는 ', uneasy: '걱정이 많은 ' },
+    pairs = { meOnly: '나 혼자', partnerOnly: '{짝}', couple: '{짝}이랑/랑 나', family: '셋이 같이', friend: '{아이}이랑/랑 {친구}', partner: '{아이}이랑/랑 {짝}', grandma: '{아이}이랑/랑 할머니', grandpa: '{아이}이랑/랑 할아버지', grandmaMe: '할머니랑 나', grandpaMe: '할아버지랑 나', teacherMe: '선생님이랑 나', me: '{아이}이랑/랑 나' }
+  function photoTitle(r, z = s) {
+    const title = r?.title || r?.thing
+    if (!title) return '이름 없는 사진'
+    if (!z?.family || r.place == null || !spoken.test(title.trim()) || typeof placeName !== 'function') return title
+    const at = (spots[r.place] || placeName(r.place, z)).replace(/^우리 집 /, ''),
+      who = r.who || z.album?.find((v) => v.turn === r.turn && v.title === r.title)?.who
+    return tell(z, `${at}${at.endsWith('길') ? '에' : '에서'} ${pairs[who] || (who ? (looks[r.face] || '') + '{아이}' : '찍은 사진')}`)
+  }
   const oldLine = (r) =>
     r.resolved === 'kept'
       ? '봄에 한 약속을 지킨 날'
@@ -403,7 +416,7 @@ const {
         .map(
           (r) =>
             `<figure class="snap">${magnet(r.grade)}${picture(r, z)}` +
-            `<figcaption><small>${grades[r.grade]}</small><b>${nameOf(r)}</b>` +
+            `<figcaption><small>${grades[r.grade]}</small><b>${photoTitle(r, z)}</b>` +
             `<span>${r.line || (r.title && r.body ? photoRecord(r).body : oldLine(r))}</span>` +
             '</figcaption></figure>',
         )
@@ -446,7 +459,7 @@ const {
         show({ place: 'fridge', who: 'me', face: 'home' }, '', '', '', { view: 'yr-snap' })
         write(
           `<div class="yr-snap yr-kept"><h1>${grades[grade] + particle(grades[grade], '은/는')} 이 한 장</h1>` +
-            `<figure class="snap big drop">${magnet(grade)}${picture(kept)}<figcaption><small>${stamp(kept)}</small><b>${kept.title}</b><span>${kept.body}</span></figcaption></figure>` +
+            `<figure class="snap big drop">${magnet(grade)}${picture(kept)}<figcaption><small>${stamp(kept)}</small><b>${photoTitle(kept)}</b><span>${kept.body}</span></figcaption></figure>` +
             `<p class="yr-kidSay"><b>${s.name}</b> <q>${kept.line}</q></p>${chips(moved)}${fridgeStrip(s)}${btn('냉장고 문 닫기', () => done(), 'yr-go')}</div>`,
         )
         return
@@ -456,7 +469,7 @@ const {
         header('2월　/　올해의 사진', grades[grade] + particle(grades[grade], '은/는') + ' 이 한 장') +
           `<figure class="snap big drop">${magnet(grade)}${picture(kept)}<figcaption><small>${stamp(
             kept,
-          )}</small><b>${kept.title}</b><span>${kept.body}</span></figcaption></figure>` +
+          )}</small><b>${photoTitle(kept)}</b><span>${kept.body}</span></figcaption></figure>` +
           chips(moved) +
           fridgeStrip(s) +
           `<div class="finNav snapShut">${btn('냉장고 문 닫기', () => done(), 'gold primary')}</div>`,
@@ -477,7 +490,7 @@ const {
       show({ place: 'fridge', who: 'me', face: 'home' }, '', '', '', { view: 'yr-snap' })
       write(
         '<div class="yr-snap"><h1>냉장고에 붙일 사진을 골라 주세요</h1><div class="snapPick">' +
-          list.map((r, i) => btn(picture(r) + `<span><small>${stamp(r)}</small><b>${r.title}</b><em>${r.body}</em></span>${r === wish ? `<i class="yr-wish">${tell(s, '{아이}이/가 보는 사진')}</i>` : ''}`, () => take(i), 'snapCard')).join('') +
+          list.map((r, i) => btn(picture(r) + `<span><small>${stamp(r)}</small><b>${photoTitle(r)}</b><em>${r.body}</em></span>${r === wish ? `<i class="yr-wish">${tell(s, '{아이}이/가 보는 사진')}</i>` : ''}`, () => take(i), 'snapCard')).join('') +
           '</div></div>',
       )
       return
@@ -491,14 +504,14 @@ const {
       header('2월　/　올해의 사진', '냉장고에 붙일 한 장') +
         `<p><span class="snapLead">올해 있었던 일 가운데 셋이에요. </span>${tell(
           s,
-          `{아이}은/는 아까부터 <b>‘${wish.title}’</b> 사진을 보고 있어요.`,
+          `{아이}은/는 아까부터 <b>‘${photoTitle(wish)}’</b> 사진을 보고 있어요.`,
         )}</p>` +
         '<div class="snapPick">' +
         list
           .map((r, i) =>
             btn(
               picture(r) +
-                `<span><small>${stamp(r)}</small><b>${r.title}</b><em>${r.body}</em></span>`,
+                `<span><small>${stamp(r)}</small><b>${photoTitle(r)}</b><em>${r.body}</em></span>`,
               () => take(i),
               'snapCard',
             ),
@@ -648,6 +661,7 @@ const {
 
   return {
     photoRecord,
+    photoTitle,
     photoWithUs: picture,
     photoChoices,
     keepPhoto,

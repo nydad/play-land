@@ -156,7 +156,7 @@ const book = e.storyBook()
 const unmet = []
 // 큰일의 이야기는 속사정에 따라 글이 갈린다. 그 이야기가 어느 큰일의 것인지, 큰일이 끝난 뒤에 오는 것인지 안다.
 const affairIn = new Map()
-for (const [id, a] of Object.entries(e.affairs)) for (const story of [a.open, a.good, a.bad, a.away, ...a.beats.map((b) => b.id)]) if (story) affairIn.set(story, id)
+for (const [id, a] of Object.entries(e.affairs)) for (const story of [a.open, a.good, a.bad, a.away, ...(a.extra || []), ...a.beats.map((b) => b.id)]) if (story) affairIn.set(story, id)
 function turnsOf(story) {
   if (story.at) return [story.at].flat().map(e.turnOf)
   if (story.from) {
@@ -289,12 +289,14 @@ for (const [id, def] of Object.entries(e.affairs)) {
 // 고른 일이 몇 주 뒤에 돌아오는 줄
 for (const [id, rows] of Object.entries(e.afterBook)) {
   // 교복 맞추는 날의 뒷이야기는 이야기가 아니라 해마다 하는 일(yeardays.js)에서 온다. 중학교 내내 나온다.
-  const story = e.storyOf(id)
-  if (!story && id !== 'uniform') {
+  // 짝이 맡은 집안일(favor)은 계절이 열릴 때 backthen.js 가 넣는다. 첫 계절 다음부터 나온다.
+  const story = e.storyOf(id),
+    apart = { uniform: [36, 34], favor: [27, 87] }[id]
+  if (!story && !apart) {
     faults.add(`afterBook ${id}: 그런 이야기가 없다`, '')
     continue
   }
-  const turns = story ? turnsOf(story) : Array.from({ length: 34 }, (_, i) => 36 + i)
+  const turns = story ? turnsOf(story) : Array.from({ length: apart[1] }, (_, i) => apart[0] + i)
   for (const [i, row] of rows.entries())
     for (const [part, r] of [['', row], [' 틀어진 뒤', row?.slip]]) if (r) each(`afterBook ${id} ${i + 1}번 보기${part}`, r.t, { turn: (h) => turns[h % turns.length], if: r.if })
 }
@@ -334,7 +336,9 @@ function* lines(node, path, seen = new Set()) {
   }
 }
 // 엔진이 줄을 내보낼 때 채우는 이름표. 정말 채우는지는 바로 아래에서 엔진을 시켜 본다.
-const filled = { giftLines: { 언제: '중1', 번: '208' }, thingList: { 붙은학교: '물빛외고', 떨어진학교: '노을예고' } }
+const filled = { giftLines: { 언제: '중1', 번: '208' }, thingList: { 붙은학교: '물빛외고', 떨어진학교: '노을예고' },
+  examNewsLines: { 시험: '중간고사', 평균: 81, 지난: 77, 차: 4, 오른: '수학', 오른점: 84, 오른차: 9, 내린: '국어', 내린점: 70, 내린차: 7, 최고: '사회', 최고점: 91, 최저: '국어', 최저점: 70 },
+  rungSays: { 전: '수도권', 칸으로: '‘서울’로', 까닭: '수학 실력이 또래보다 빨리 늘어서' } }
 done.add('againPicks')
 for (const name of Object.keys(e).filter((name) => !done.has(name) && typeof e[name] === 'object'))
   for (const [path, text] of lines(e[name], name)) each(path, text, { extra: filled[name] })

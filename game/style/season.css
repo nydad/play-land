@@ -1768,6 +1768,25 @@ button.sn-day[data-kind='free']:hover:enabled {
   .sn-vow ~ .sn-acts {
     margin-top: 8px;
   }
+  /* 별 붙인 부탁 한 줄. 이 줄 때문에 화면이 길어지지 않게 위아래를 바짝 붙인다 */
+  #book .sn .sn-star {
+    margin: 1px 2px 0;
+    line-height: 1.1;
+  }
+  .sn-star b {
+    line-height: 1.2;
+  }
+  .sn-star + .sn-vow {
+    margin-top: 2px;
+  }
+  #book .sn .sn-star ~ .sn-acts {
+    margin-top: 2px;
+  }
+  #book .sn .sn-star ~ .sn-acts > * {
+    min-height: 46px;
+    padding-top: 2px;
+    padding-bottom: 3px;
+  }
 }
 .sn-swap {
   color: var(--ink);

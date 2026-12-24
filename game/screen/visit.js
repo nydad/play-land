@@ -3,7 +3,7 @@
 //   visit.nextUp(s, 몇 개)  그 집에 정말 오는 일 [{ name, months, when, line }]. 가까운 것부터. when 은 '다음 달', '세 달 뒤' 같은 말, line 은 한 문장
 //   visit.hanging(s)        지금 걸려 있는 일 하나 { name, line, who, weeks } 또는 null
 //   visit.rest(again, then) 여기까지 하고 첫 화면으로 간다. 저장은 저절로 된다. 휴대폰에서는 아이가 문 앞에서 반만 한 말을 먼저 보여 준다
-//                           again 은 ‘지금 들을래’로 다 듣고 하던 데로 돌아갈 때, then 은 첫 화면으로 나온 다음에 부른다
+//                           again 은 ‘다음 날 하는 말 바로 듣기’로 다 듣고 하던 데로 돌아갈 때, then 은 첫 화면으로 나온 다음에 부른다
 //   visit.coming(s, 예고)   계절 화면 맨 아래의 이어질 장면 한 컷(HTML). 무엇을 보여 줄지는 tease.js 가 고른다
 //   visit.now(s)            그 집의 지금을 보여 줄 장면 { place, who, face, light }. 첫 화면의 그림이 쓴다
 //   visit.line(s)           첫 화면의 이어하기 단추에 붙는 한 줄
@@ -77,7 +77,9 @@ const visit = (() => {
         if (name && !list.some((v) => v.name === name)) list.push({ name, rank, line: line || kinds[kind]?.[1] || `${name}${particle(name, '이/가')} 있어요` })
       }
     const test = examName({ turn })
-    if (test && (!now || (examWeek(s) > s.week && !s.sat))) add('test', test, `{아이}이/가 ${test}를 봐요`)
+    // 첫째 주에 보는 기말고사는 계절 화면에 서 있을 때 아직 안 본 시험이다.
+    const left = examWeek(s) > s.week || (examWeek(s) === s.week && current(s)?.kind === 'season')
+    if (test && (!now || (left && !s.sat))) add('test', test, `{아이}이/가 ${test}를 봐요`)
     // 이번 달 일은 줄에 서 있는 것만 남았다. 지금 하고 있는 일은 앞으로 올 일이 아니다.
     const at = now && current(s),
       tasks = now ? (s.queue || []).filter((q) => q !== at && !quiet.includes(q.kind)) : scheduledTasks(s, turn).filter((q) => !quiet.includes(q.kind))
@@ -297,15 +299,17 @@ const visit = (() => {
     return { place: place || 'living', who: who || 'child', face: face || '', light: light || '' }
   }
   const doorway = (z, h) => (dormTerm(z) ? { place: 'dorm', who: 'child', face: h.scene || 'home', light: 'night' } : { place: 'room', who: 'child', face: h.scene || 'home', light: 'night' })
+  const morning = (z, h) => ({ ...doorway(z, h), place: dormTerm(z) ? 'dorm' : 'kitchen', light: '' })
   const speech = (z, list) => list.map((t) => `<p class="vs-say"><small>${z.name}</small>“${t}”</p>`).join('')
   function halfPage(z, h, off, back) {
     const paint = (told) => {
       open(
         `<div class="vs-page vs-half"><div class="vs-pic"></div>
-        <div class="vs-talk">${speech(z, told ? h.rest : [h.say])}</div>
-        ${told ? btn('하던 데로 돌아간다', back, 'gold wide vs-go') : btn('<b>내일 듣기로 한다</b><small>저장하고 첫 화면으로</small>', off, 'gold wide vs-go') + btn('지금 들을래', () => paint(true), 'vs-alt')}</div>`,
+        <div class="vs-talk">${told ? `<p class="vs-was">“${h.say}”</p>` : ''}${speech(z, told ? h.rest : [h.say])}</div>
+        ${told ? btn('하던 데로 돌아간다', back, 'gold wide vs-go') : btn('<b>내일 듣기로 한다</b><small>저장하고 첫 화면으로</small>', off, 'gold wide vs-go') + btn('다음 날 하는 말 바로 듣기', () => paint(true), 'vs-alt')}</div>`,
       )
-      picture(z, doorway(z, h))
+      // 나머지는 다음 날 하는 말이다(‘어제 하려던 말’). 밤 그림 그대로면 앞뒤가 안 맞는다.
+      picture(z, told ? morning(z, h) : doorway(z, h))
     }
     paint(false)
   }
@@ -316,7 +320,7 @@ const visit = (() => {
         ${btn('이어서 한다', next, 'gold wide vs-go')}</div>`,
     )
     // 이번에는 밝은 데서 말한다.
-    picture(z, { ...doorway(z, h), place: dormTerm(z) ? 'dorm' : 'kitchen', light: '' })
+    picture(z, morning(z, h))
   }
 
   // ── 이어질 장면 한 컷 ─────────────────────────────────

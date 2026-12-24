@@ -54,6 +54,8 @@
       main = !!scene.title && !run,
       day = light === 'day'
     if (typeof place !== 'string') return place
+    // 중국집에 가서 먹은 날. 집에서 시켜 먹은 날은 아니다.
+    if (has('noodles') && ['snack', 'dinner'].includes(place) && /중국집(에서|에 갔|에 가면|으로 갔)/.test(text)) return 'noodles:1'
     if (has('moments5')) {
       const hit = props.find(([, at, yes, no]) => at.has(place) && yes.test(text) && !no?.test(text))
       if (hit) return 'moments5:' + hit[0]

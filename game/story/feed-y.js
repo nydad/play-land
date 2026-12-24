@@ -47,7 +47,7 @@ const linesY = (() => {
     // 손주한테는 다르시다
     { act: 'weekend', place: 'grandma', who: 'elder', face: 'giggle', run: 'talk', emote: '♥',
       t: byStyle({
-        기다리기: '{동네어른}은/는 {아이} 방문을 그냥 벌컥 여신다. 내 방 앞에서는 기다리시던 분인데 이제는 기다릴 시간이 없단다.',
+        기다리기: '{동네어른}은/는 {아이} 방문을 그냥 벌컥 여신다. 내 방 앞에서는 기다리시던 분인데 이제는 기다릴 시간이 없으신가 보다.',
         밀기: '{동네어른}이/가 {아이}한테 공부 그만하고 자라고 하신다. 내가 어릴 때는 한 번도 못 들어 본 말이다.',
         나서기: '{아이}이/가 친구하고 다퉜다는데 {동네어른}은/는 그냥 두라고 하신다. 내 친구 집에는 다 전화하시던 분이다.',
         쉬게: '{동네어른}이/가 {아이}한테 숙제는 했냐고 물으신다. 나한테는 쉬라는 말밖에 안 하시던 분이다. {아이}이/가 나를 째려본다.',
@@ -73,9 +73,9 @@ const linesY = (() => {
     { act: 'grandma', st: [0, 1], if: both, place: 'playground', who: 'child', face: 'cheer', run: 'ride', emote: '♪', light: 'day',
       t: '{다른어른}이/가 {아이}한테 두발자전거를 가르쳐 주셨다. 나한테 가르쳐 주실 때는 도랑에 빠뜨렸는데 이번에는 안 빠뜨렸다고 자랑하신다.' },
     { act: 'grandma', if: both, place: 'living', who: 'meOnly', face: 'uneasy', run: 'phone', emote: '땀',
-      t: '{동네어른}하고 {다른어른}이/가 텔레비전 소리 때문에 또 다투셨다. 번갈아 나한테 전화해서 이르신다. {아이}이/가 애들 같다고 한다.' },
+      t: '{동네어른}하고 {다른어른}이/가 텔레비전 소리 때문에 또 다투셨다. 번갈아 나한테 전화해서 이르신다. {아이}이/가 “애들 같아” 하고 웃었다.' },
     { act: 'grandma', if: split, place: 'kitchen', who: 'me', face: 'home', run: 'rest', emote: '♪',
-      t: '우리 {내부모}하고 {다른어른}은/는 따로 사신다. 생신이 일주일 차이라 케이크를 두 번 산다. {아이}은/는 두 번 먹어서 좋단다.' },
+      t: '우리 {내부모}하고 {다른어른}은/는 따로 사신다. 생신이 일주일 차이라 케이크를 두 번 산다. {아이}은/는 두 번 먹으니 신났다.' },
     { act: 'grandma', st: [1, 2], place: 'grandma', who: 'elder', face: 'giggle', run: 'cheer', emote: '♪',
       t: '{아이}이/가 {동네어른} 댁 옷장에서 내 고등학교 교복을 찾아 입고 나왔다. {집어른}이/가 사진을 찍자며 나까지 옆에 세우셨다.' },
     { act: 'grandma', st: [0, 1], place: 'grandma', who: 'elder', face: 'proud', run: 'talk', emote: '반짝',
@@ -85,7 +85,7 @@ const linesY = (() => {
 
     // 집에서
     { act: 'morning', st: [0, 1, 2], months: [11, 12, 1, 2], place: 'room', who: 'me', face: 'sleepy', run: 'sleep', emote: 'zzz',
-      t: '“해가 중천이다!” 하고 {아이}을/를 깨웠다. {내부모}이/가 나를 깨우던 말이다. {아이}이/가 창문을 보더니 아직 깜깜하단다.' },
+      t: '“해가 중천이다!” 하고 {아이}을/를 깨웠다. {내부모}이/가 나를 깨우던 말이다. {아이}이/가 창문을 보더니 “아직 깜깜한데?” 했다.' },
     { act: 'morning', st: [0, 1], place: 'door', who: 'child', face: 'uneasy', run: 'walk', emote: '땀',
       t: '{아이}이/가 아침마다 양말 한 짝을 못 찾는다. {동네어른}께 말씀드렸더니 나도 그랬다며 똑같은 양말을 열 켤레 보내셨다.' },
     { act: 'sleep', st: [0, 1, 2], place: 'room', who: 'child', face: 'sleepy', run: 'sleep', emote: 'zzz', light: 'night',
@@ -99,7 +99,7 @@ const linesY = (() => {
     { act: 'weekend', st: [0, 1, 2], months: [1, 2], place: 'grandma', who: 'elder', face: 'proud', run: 'talk', emote: '♪',
       t: '{동네어른} 댁에서 만두를 빚었다. 내가 만든 건 옆구리가 다 터졌고 {아이} 것만 멀쩡하다. {집어른}이/가 {아이}만 칭찬하신다.' },
     { act: 'weekend', st: [0, 1], place: 'river', who: 'me', face: 'home', run: 'walk', emote: '...', light: 'day',
-      t: '{아이}이/가 {나}은/는 어릴 때 주말에 뭐 했냐고 묻는다. {내부모}하고 싸우고 자전거를 탔다니까 누가 이겼냐고 한다. 기억이 안 난다.' },
+      t: '{아이}이/가 {나}은/는 어릴 때 주말에 뭐 했냐고 묻는다. {내부모}하고 싸우고 자전거를 탔다니까 누가 이겼냐고 물었다. 기억이 안 난다.' },
     { act: 'partner', if: (s) => !on(s, 'separate'), place: 'dinner', who: 'family', face: 'giggle', run: 'talk', emote: '땀',
       t: '{짝}이/가 {동네어른}한테 내가 어릴 때 제일 안 먹던 반찬이 뭐냐고 물었다. 오늘 저녁에 가지나물이 나왔다. {아이}도 안 먹는다.' },
     { act: 'partner', if: (s) => !on(s, 'separate'), place: 'kitchen', who: 'couple', face: 'home', run: 'talk', emote: '♪',
@@ -125,7 +125,7 @@ const linesY = (() => {
     { act: 'exam', st: [1, 2], when: -1, place: 'kitchen', who: 'me', face: 'home', run: 'rest', emote: '♪',
       t: '{아이} 시험 전날이라고 {동네어른}이/가 찹쌀떡을 보내셨다. 내 시험 때도 이 떡이었다. {아이}은/는 하나 먹고 나는 네 개를 먹었다.' },
     { act: 'exam', st: [1, 2], when: 0, place: 'living', who: 'meOnly', face: 'quiet', run: 'phone', emote: '...',
-      t: '{동네어른}이/가 {아이} 시험은 어떻게 됐냐고 나한테 물으셨다. {아이}한테는 안 물어보신단다. 내가 그 질문을 싫어했던 걸 기억하신다.' },
+      t: '{동네어른}이/가 {아이} 시험은 어떻게 됐냐고 나한테 물으셨다. {아이}한테는 안 물어보신다. 내가 그 질문을 싫어했던 걸 기억하신다.' },
     { act: 'exam', st: [1, 2], when: 1, place: 'living', who: 'meOnly', face: 'home', run: 'phone', emote: '♥',
       t: '{아이} 시험이 끝난 날 {동네어른}이/가 고생했다고 전화하셨다. {아이}을/를 바꿔 드리려고 했더니 너한테 한 말이라고 하신다.' },
 

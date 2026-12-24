@@ -262,15 +262,13 @@
   }
 }
 /* PC 의 방향 카드에서 부탁 꼬리표는 그림 위에 얹는다. 줄을 차지하면 단추가 아래로 밀린다. */
-#book .sn-card > .yt-tag {
+#book .sn-card > .ye-tag {
   position: absolute;
-  z-index: 1;
-  top: 8px;
-  right: -5px;
-  border: 2px solid var(--ink);
-}
-#book .sn-card > .sn-peek ~ .yt-tag {
-  top: 34px;
+  z-index: 2;
+  bottom: -21px;
+  left: 50%;
+  box-shadow: 0 0 0 2px var(--ink);
+  transform: translateX(-50%);
 }
 /* 수첩의 아이 갈피 */
 .fp-powers li {
@@ -292,4 +290,257 @@
   color: #6b3b0a;
   background: #ffe2a1;
   border-radius: 3px;
+}
+
+/* ── 처음 하는 집 ── */
+/* 첫 봄에는 시간표 없이 취미 다섯 칸만 크게 놓는다(season.js 의 extras) */
+.sn[data-fresh='week'] .sn-week > :not(.sn-hobby) {
+  display: none;
+}
+.sn[data-fresh='week'] .sn-week {
+  padding-bottom: 0;
+}
+.sn-hobbyask {
+  margin: 0 0 9px;
+  font: 700 18px/1.3 Gal, monospace;
+  color: var(--ink);
+}
+#book .sn-big button.sn-gift {
+  flex-direction: column;
+  min-height: 78px;
+  gap: 4px;
+  padding: 8px 2px 7px;
+}
+.sn-big .sn-gift span {
+  justify-items: center;
+}
+#book .sn-week .sn-hobby .sn-big + .sn-giftsay {
+  position: static;
+  margin-top: 8px;
+  font-size: 15px;
+  white-space: normal;
+}
+@media (min-width: 811px) {
+  .sn[data-fresh='week'] .sn-week:has(.sn-big) .sn-gifts {
+    position: static;
+    width: auto;
+    gap: 10px;
+  }
+  .sn[data-fresh='week'] .sn-week:has(.sn-big) .sn-gift b {
+    display: block;
+    font-size: 15px;
+  }
+  /* 세 달 뒤 판도 피곤함, 과목, 통장만 남긴다 */
+  .sn-later[data-brief='1'] :is(.sn-mind, .sn-cap2, .sn-num2, .sn-strain, .sn-reach, .sn-bond, .sn-body, .sn-news) {
+    display: none;
+  }
+  .sn-later[data-brief='1'] .sn-cells {
+    grid-template-columns: 1fr;
+  }
+}
+.sm-soon {
+  margin-top: 8px !important;
+  padding: 0 4px !important;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #f2dbc8;
+}
+.sm-first {
+  padding-top: 11px;
+}
+.sm-first .sn-hobbyask {
+  display: none;
+}
+.sm-first .sn-giftsay {
+  font-size: 14.5px;
+}
+/* 철마다 한 장씩 열리는 카드 */
+.sn-new {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 12px 0 6px;
+}
+.sn-newask {
+  margin: 0 !important;
+  font-size: 16px;
+}
+.sm .sn-newask {
+  color: #fff4d7;
+}
+.sn-newcard {
+  position: relative;
+  width: min(100%, 420px);
+  min-height: 218px;
+  perspective: 900px;
+}
+.sn-newback,
+.sn-newfront {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border: 3px solid var(--ink);
+  border-radius: 9px;
+  box-shadow: 0 4px 0 #17162d;
+  transition: transform 0.5s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.sn-newback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: repeating-linear-gradient(45deg, #53446d 0 12px, #5f4f7c 12px 24px);
+  box-shadow:
+    inset 0 0 0 5px #ffce72,
+    0 4px 0 #17162d;
+}
+.sn-newback b {
+  font: 700 76px/1 Gal, monospace;
+  color: #ffce72;
+}
+.sn-newfront {
+  position: relative;
+  min-height: 218px;
+  display: grid;
+  align-content: center;
+  gap: 9px;
+  padding: 34px 16px 16px;
+  text-align: center;
+  color: var(--ink);
+  background: #fffdf1;
+  transform: rotateY(-180deg);
+}
+.sn-new[data-turned='1'] .sn-newback {
+  transform: rotateY(180deg);
+}
+.sn-new[data-turned='1'] .sn-newfront {
+  transform: none;
+}
+.sn-newfront em {
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  translate: -50% 0;
+  padding: 2px 14px 4px;
+  font: 700 14px/1.4 Gal, monospace;
+  color: #fff;
+  background: #b04a34;
+  border-radius: 0 0 6px 6px;
+}
+#book .sn-newfront > b {
+  font: 700 21px/1.3 Gal, monospace;
+}
+#book .sn-newfront p {
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.5;
+}
+.sn-newweek {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.sn-newweek .sn-day {
+  min-height: 0;
+  padding: 4px 0 5px;
+  transform: none;
+}
+.sn-newweek .sn-day :is(small, .sn-long, .sn-own) {
+  display: none;
+}
+.sn-newweek .sn-day .sn-brief {
+  display: inline;
+}
+.sn-newweek .sn-day b {
+  font-size: 12px;
+  letter-spacing: -0.5px;
+}
+.sn-newrows {
+  display: grid;
+  gap: 7px;
+}
+.sn-newrows > span {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+.sn-newrows i {
+  font: 400 14px/1.3 Gal, monospace;
+}
+.sn-newrows .sn-gauge {
+  --good: #0b7f6d;
+  --full: #8f7fae;
+  --well: #e8dcc0;
+  height: 12px;
+  margin: 0;
+}
+.sn-newyear {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.sn-newyear i {
+  padding: 13px 0;
+  font: 700 17px/1.2 Gal, monospace;
+  background: #ffe2a1;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+}
+.sn-newyear i:nth-child(1) {
+  background: #f8cfd2;
+}
+.sn-newyear i:nth-child(2) {
+  background: #cfe8d3;
+}
+.sn-newyear i:nth-child(4) {
+  background: #d3e2f0;
+}
+@media (max-width: 810px) {
+  #book[data-view='season'][data-sm='new'] #road {
+    visibility: hidden;
+  }
+}
+@media (max-width: 810px) and (max-height: 620px) {
+  .sn-newcard,
+  .sn-newfront {
+    min-height: 186px;
+  }
+  .sn-new {
+    padding: 2px 0 0;
+    gap: 5px;
+  }
+  .sn-newfront {
+    gap: 4px;
+    padding: 24px 12px 10px;
+  }
+  #book .sn-newfront p {
+    line-height: 1.42;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sn-newback,
+  .sn-newfront {
+    transition: none;
+  }
+}
+/* 처음 만났을 때와 견준 줄의 숫자. 그때 → 지금 */
+.sn-grew {
+  display: inline-block;
+  padding: 0 6px 1px;
+  font: 700 14px/1.5 Gal, monospace;
+  color: #174f4b;
+  white-space: nowrap;
+  background: #cfeedd;
+  border-radius: 3px;
+}
+.sn-grew u {
+  text-decoration: none;
+}
+/* 접힌 줄 맨 위의 부탁. 폭이 360 인 휴대폰에서 끝 글자가 잘리지 않게 한다. */
+@media (max-width: 375px) {
+  .fp-way {
+    font-size: 13px !important;
+    letter-spacing: -0.3px;
+  }
 }

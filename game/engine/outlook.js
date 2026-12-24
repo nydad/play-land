@@ -69,13 +69,22 @@ function outlook(s, pace = s.pace ?? 1.5) {
   // 어릴수록 위아래로 멀리까지 열려 있다.
   return { mid, high: mid + 1.5 + left * 0.25, low: mid - 1.5 - left * 0.17, left }
 }
+// 배치표의 ‘이대로면 여기’ 칸. 두 칸의 경계에서 다달이 왔다 갔다 하면 까닭 없는 말이 되니, 선을 0.6점은 넘어야 옮긴다.
+// 지금 자리(pace 를 안 준 때)는 달이 바뀔 때만 옮기고, 그때 왜 옮겼는지를 한 줄로 알린다(checkRung). 카드를 견줄 때(pace)는 그 카드대로 간 자리다.
+const rungEdge = 0.6
+function rungAhead(s, mid, pace) {
+  const live = rungOf(mid),
+    held = s.rung
+  if (held == null || live === held || finished(s) || year(s) >= 10 || s.registered != null) return live
+  return pace == null || rungOf(mid + (live < held ? rungEdge : -rungEdge)) === held ? held : live
+}
 // 자석을 지금보다 몇 칸 위에 붙였나. 한 칸 위가 제일 힘이 나고, 멀어질수록 아이가 눌린다.
 const wishRung = (s) => s.magnet ?? 4
 // 배치표는 초5 봄에, 늦어도 7월에는 냉장고에 붙는다.
 const pinned = (s) => s.flags.chart != null || s.turn > START + 3
 function greedOf(s) {
   if (finished(s) || !pinned(s)) return 0
-  return limit(wishRung(s) - rungOf(outlook(s).mid), -2, 4)
+  return limit(wishRung(s) - rungAhead(s, outlook(s).mid), -2, 4)
 }
 const greedStress = [-4, -2, 0, 2, 5, 9, 12],
   greedWill = [-4, -2, 0, 3, 0, -4, -7],
@@ -97,8 +106,8 @@ function spotOf(s, mid, pace, months) {
 // 화면에 그릴 일곱 칸. 정보가 모자라면 지금 자리는 흐릿하다.
 function ladder(s, pace, months) {
   const { mid, high, low, left } = outlook(s, pace),
-    now = rungOf(mid),
-    top = rungOf(high),
+    now = rungAhead(s, mid, pace),
+    top = Math.max(now, rungOf(high)),
     // 원서를 낸 뒤로는 낸 곳과 붙은 곳이 보인다.
     sent = (year(s) >= 10 && s.regular?.length ? s.regular : [...(s.picks || []), ...(s.regular || [])])
       .map((id) => colleges[id])
@@ -135,6 +144,97 @@ function ladder(s, pace, months) {
             ? 'safe'
             : 'lit',
     })),
+  }
+}
+// ── ‘이대로면 여기’가 옮겨 간 날 ──
+// 그 자리를 정하는 것들(outlook 의 식)을 지난번과 견줘서, 옮겨 간 쪽으로 가장 많이 민 것 하나를 까닭으로 적는다.
+const rungParts = (s) => ({
+  turn: s.turn,
+  gaps: skills.slice(0, 5).map((k) => round(s[k] - normOf(s))),
+  steady: Math.round(s.성실),
+  pace: round(s.pace ?? 1.5),
+  grade: s.marks.length ? round(gradeNow(s)) : null,
+  pct: s.mock.length ? Math.round(pctNow(s.mock.at(-1))) : null,
+})
+function rungWhy(s, was, up) {
+  const now = rungParts(s),
+    side = up ? 1 : -1,
+    high = now.grade != null,
+    diffs = now.gaps.map((n, k) => n - was.gaps[k]),
+    k = diffs.indexOf(up ? Math.max(...diffs) : Math.min(...diffs)),
+    // 반대로 움직인 과목이 있으면 그것부터 말한다. 수학이 올랐는데 왜 내려갔냐고 묻게 된다.
+    other = diffs.indexOf(up ? Math.min(...diffs) : Math.max(...diffs)),
+    but = diffs[other] * side < -1 ? `${skills[other]}${particle(skills[other], '은/는')} ${up ? '또래보다 처졌지만' : '또래보다 많이 늘었는데'} ` : ''
+  // 고등학교 첫 성적표를 받으면 셈하는 바탕이 바뀐다.
+  if (high && was.grade == null) return `고등학교 내신이 처음으로 ${gradeText(now.grade)}이 나와서`
+  const rows = [
+    [(high ? 0.5 : 1.1) * mean(diffs), `${but}${skills[k]} 실력이 또래보다 ${up ? '빨리' : '느리게'} 늘어서`],
+    [high ? 0 : (1.6 * (now.steady - was.steady)) / 10, `{아이} 꾸준함이 ${was.steady}에서 ${now.steady}${particle(String(now.steady), '으로/로')} ${up ? '올라서' : '내려가서'}`],
+    [1.7 * (now.pace - was.pace), up ? '요즘 시간표로는 공부가 전보다 잘 늘어서' : '요즘 시간표로는 공부가 전만큼 안 늘어서'],
+    [high && was.grade ? 0.278 * (levelOfGrade(now.grade) - levelOfGrade(was.grade)) : 0, `내신이 ${gradeText(was.grade || 5)}에서 ${gradeText(now.grade || 5)}으로 ${up ? '올라서' : '떨어져서'}`],
+    [high && was.pct != null && now.pct != null ? 0.278 * (levelOfPct(now.pct) - levelOfPct(was.pct)) : 0, `모의고사 백분위가 ${was.pct}에서 ${now.pct}${particle(String(now.pct), '으로/로')} ${up ? '올라서' : '떨어져서'}`],
+    [high ? -0.235 * (now.turn - was.turn) : -0.136 * (now.turn - was.turn), '원서 쓸 날은 가까워지는데 점수가 그만큼은 안 올라서'],
+  ].filter(([n]) => n * side > 0.15)
+  return rows.length ? rows.reduce((a, b) => (b[0] * side > a[0] * side ? b : a))[1] : up ? '다섯 과목이 골고루 조금씩 늘어서' : '또래들이 {아이}보다 조금씩 더 늘어서'
+}
+const rungSays = {
+  up: [
+    '냉장고 배치표에서 {아이} 자리가 ‘{전}’에서 {칸으로} 올라갔다. {까닭} 그렇다.',
+    '{까닭} 냉장고 배치표 자리가 ‘{전}’에서 {칸으로} 올라갔다. 이대로 가면 원서 쓸 때 거기쯤이다.',
+    '{짝}이/가 냉장고 앞에서 나를 불렀다. {까닭} {아이} 자리가 ‘{전}’에서 {칸으로} 올라가 있었다.',
+  ],
+  down: [
+    '냉장고 배치표에서 {아이} 자리가 ‘{전}’에서 {칸으로} 내려갔다. {까닭} 그렇다.',
+    '{까닭} 냉장고 배치표 자리가 ‘{전}’에서 {칸으로} 내려갔다. 이대로 가면 원서 쓸 때 거기쯤이다.',
+    '{아이}이/가 배치표 자리가 왜 ‘{전}’에서 {칸으로} 내려갔냐고 물었다. {까닭} 그렇다고 말해 줬다.',
+  ],
+}
+function checkRung(s) {
+  if (finished(s) || year(s) >= 10 || !pinned(s) || on(s, 'hired') || s.registered != null) return void (s.rungNews = null)
+  const live = rungOf(outlook(s).mid),
+    was = s.rung,
+    old = s.rungAt
+  if (was != null && old) {
+    const { mid } = outlook(s),
+      edge = (n) => rungOf(mid + (live < was ? n : -n)) === was
+    // 한 번 옮긴 자리는 세 달 안에는 크게 달라졌을 때만 또 옮긴다.
+    if (live === was || edge(rungEdge) || (s.turn - old.turn < 3 && edge(2))) {
+      // 첫 내신이 나왔는데 자리는 그대로인 집. 다음에 옮길 때 이 등급과 견준다.
+      if (old.grade == null && s.marks.length) Object.assign(old, { grade: rungParts(s).grade, pct: old.pct ?? rungParts(s).pct })
+      return
+    }
+  }
+  s.rung = live
+  s.rungAt = rungParts(s)
+  // 처음 자리가 정해진 달과, 정보가 모자라 자리가 안 보이는 집에는 말하지 않는다.
+  if (was != null && old && (s.정보 >= 20 || year(s) >= 9)) s.rungNews = { from: was, to: live, turn: s.turn, why: rungWhy(s, old, live > was) }
+}
+// 한 줄. 급한 줄에 밀리면 그달 안에 다시 나온다.
+function rungLine(s) {
+  const news = s.rungNews
+  if (!news) return null
+  if (s.turn - news.turn > 1) return void (s.rungNews = null)
+  const up = news.to > news.from,
+    key = up ? 'rungUp' : 'rungDown',
+    list = rungSays[up ? 'up' : 'down'].filter((t) => !(on(s, 'separate') && t.includes('{짝}')) && !(dormTerm(s) && /내려갔냐고/.test(t))),
+    n = (s.count[key] = (s.count[key] || 0) + 1)
+  s.rungNews = null
+  // 배치표가 두 가지로 바뀐 달에 같은 말을 두 번 하지 않는다.
+  s.lampNews = null
+  return {
+    act: 'lamp',
+    rung: news.to,
+    text: tell(s, list[(n - 1) % list.length].replace('{까닭}', news.why), { 전: rungs[news.from][0], 칸: rungs[news.to][0], 칸으로: `‘${rungs[news.to][0]}’${particle(rungs[news.to][0], '으로/로')}` }),
+    out: null,
+    day: null,
+    key: '',
+    place: 'kitchen',
+    who: 'me',
+    face: up ? 'cheer' : 'worry',
+    run: up ? 'cheer' : 'walk',
+    emote: up ? '반짝' : '',
+    light: '',
+    moved: [],
   }
 }
 // 달이 바뀔 때 맨 위의 불이 꺼지거나 다시 켜지면 그 주에 한 줄로 알린다.
@@ -315,9 +415,9 @@ function redWords(z, cash, net, money, bills, months) {
 let nearKept = null
 function nearOf(s) {
   if (!pinned(s) || s.sat || s.registered != null || year(s) > 9 || on(s, 'hired')) return null
-  const key = [s.seed, s.turn, s.week, s.pace, s.marks.length, s.mock.length, ...skills.map((k) => s[k])].join()
+  const key = [s.seed, s.turn, s.week, s.pace, s.rung, s.marks.length, s.mock.length, ...skills.map((k) => s[k])].join()
   if (nearKept?.key === key) return nearKept.found
-  const now = rungOf(outlook(s).mid)
+  const now = rungAhead(s, outlook(s).mid)
   let found = null
   for (let n = 1; n <= 4 && now < rungs.length - 1 && !found; n++) {
     const z = { ...s, ...Object.fromEntries(skills.slice(0, 5).map((k) => [k, s[k] + n / 5])) }

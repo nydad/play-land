@@ -268,6 +268,13 @@
   width: 330px;
   max-width: 100%;
 }
+.vw-slip .vw-lost s {
+  color: #b8372a;
+}
+.vw-list .vw-paid {
+  font-size: 14px;
+  color: #22483f;
+}
 .vw-slip p {
   margin: 0 0 6px;
   line-height: 1.5;

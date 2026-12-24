@@ -385,7 +385,7 @@
         {
           say: '“때렸다고는 쓰지 마” 하고 일러 준다',
           mark: '밀기', plain: true,
-          fx: '체력+4 신뢰-5 스스로-4',
+          fx: '체력+4 스트레스-5 신뢰-3 스스로-3',
           heat: 11,
           place: 'counsel',
           who: 'teacherMe',
@@ -748,7 +748,7 @@
         {
           say: '저녁마다 {아이}이랑/랑 공을 차러 나간다',
           mark: '함께',
-          fx: '신뢰+5 의욕+3 체력-8',
+          fx: '신뢰+7 의욕+4 체력-6',
           place: 'playground',
           who: 'me',
           face: 'home',

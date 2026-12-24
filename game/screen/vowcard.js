@@ -16,6 +16,13 @@ const vowCard = (() => {
   const kept = () => read(vowKey, {}) || {}
   const note = (key, cls = '', more = '') => `<span class="vw-note ${cls}" style="--c:${tint[keys.indexOf(key) % 4]}">${icon(book[key].icon, 24)}<b>${book[key].name}</b>${more}</span>`
 
+  // 상 한 줄. ‘신뢰+4’를 ‘나와 사이 +4’로 읽는다.
+  const goodNames = { 신뢰: '나와 사이', 부부: '부부 사이', 의욕: '의욕', 꾸준: '꾸준함', 스스로: '스스로 하기', 체력: '내 체력' }
+  const good = (fx) => {
+    const [k, n] = fx.split('+')
+    return `${goodNames[k] || k} +${n}`
+  }
+
   // ── 고르는 화면 ──
   // 냉장고 문에 쪽지가 열두 장 놓여 있다. 누르면 바로 붙고, 한 번 더 누르면 떨어진다.
   function gate(z) {
@@ -47,8 +54,8 @@ const vowCard = (() => {
       shown = key
       const v = book[key]
       tellBox.innerHTML = key
-        ? `<p class="vw-name"><b>${v.name}</b><em data-hard="${v.hard}">${hardWords[v.hard]}</em></p>${extra ? `<p class="vw-no">${extra}</p>` : ''}<p><i>깨질 때</i><span>${v.rule}</span></p><p><i>바뀔 것</i><span>${v.life}</span></p>`
-        : '<p class="vw-first">쪽지를 누르면 언제 깨지는지 나와요. 끝까지 지킨 다짐은 결말과 졸업 앨범에 남아요. 깨져도 돈이나 사이는 그대로예요.</p>'
+        ? `<p class="vw-name"><b>${v.name}</b><em data-hard="${v.hard}">${hardWords[v.hard]}</em></p>${extra ? `<p class="vw-no">${extra}</p>` : ''}<p><i>깨질 때</i><span>${v.rule}</span></p><p><i>바뀔 것</i><span>${v.life}</span></p><p><i>받을 상</i><span>지킨 해마다 2월에 ${good(vows.worth(z, { key }, 1))}, 다음 해에는 +${vows.worth(z, { key }, 2).split('+')[1]}. 오래 지킬수록 커져요.</span></p>`
+        : '<p class="vw-first">쪽지를 누르면 언제 깨지는지 나와요. 지킨 해마다 2월에 상이 있고 오래 지킬수록 커져요. 깨지면 그 상이 끊겨요. 받은 것은 그대로예요.</p>'
     }
     const paint = () => {
       for (const b of box.querySelectorAll('.vw-pick')) {
@@ -86,30 +93,41 @@ const vowCard = (() => {
   const torn = (key) => `<div class="vw-torn">${note(key, 'l')}${note(key, 'r')}</div>`
   const slip = (p) => {
     const rest = s ? vows.live(s) : []
-    return `<div class="yr-slip vw-slip"><h3>다짐이 깨졌어요</h3>${torn(p.key)}<p>${tell(s, p.why)}</p><small>${
-      rest.length ? `‘${book[rest[0].key].name}’${particle(book[rest[0].key].name, '은/는')} 그대로 붙어 있어요.` : '깨져도 돈이나 사이는 그대로예요. 이어서 키우면 돼요.'
+    return `<div class="yr-slip vw-slip"><h3>다짐이 깨졌어요</h3>${torn(p.key)}<p>${tell(s, p.why)}</p>${
+      p.lost ? `<p class="vw-lost">${p.years ? `<b>${p.years}년</b> 지킨 다짐이에요. ` : ''}${year(s) === 9 ? '1월' : '2월'}에 받을 상 <s>${good(p.lost)}</s>${particle(p.lost.split('+')[1], '이/가')} 없어졌어요.${p.years ? ' 그동안 받은 것은 그대로예요.' : ''}</p>` : ''
+    }<small>${
+      rest.length ? `‘${book[rest[0].key].name}’${particle(book[rest[0].key].name, '은/는')} 그대로 붙어 있어요.` : '깎이는 것은 없어요. 이어서 키우면 돼요.'
     }</small></div>`
   }
   function spot() {
     let box = document.getElementById('vow-spot')
     const list = s ? vows.mine(s) : [],
-      live = list.filter((v) => !v.broke).length
+      live = list.filter((v) => !v.broke).length,
+      // 제일 오래 지킨 햇수
+      long = Math.max(0, ...list.filter((v) => !v.broke).map((v) => vows.years(s, v)))
     if (!list.length || year(s) > 9) return box?.remove()
     if (!box) {
       box = document.createElement('div')
       box.id = 'vow-spot'
       document.querySelector('.frame').append(box)
     }
-    box.innerHTML = btn(`${icon('bookmark', 22)}<span>다짐 ${live}</span>`, () => sheet(), live ? '' : 'none', false, '냉장고에 붙인 다짐 보기')
+    box.innerHTML = btn(`${icon('bookmark', 22)}<span>다짐 ${live}${long ? `<small> ${long}년</small>` : ''}</span>`, () => sheet(), live ? '' : 'none', false, '냉장고에 붙인 다짐 보기')
   }
   function sheet() {
     modal(
       '냉장고에 붙인 다짐',
       `<ul class="vw-list">${vows
         .mine(s)
-        .map((v) => `<li class="${v.broke ? 'broke' : ''}">${note(v.key)}<div><p class="vw-now">${tell(s, vows.state(s, v))}</p><p>${v.broke ? tell(s, v.broke.why) : book[v.key].rule}</p></div></li>`)
+        .map((v) => `<li class="${v.broke ? 'broke' : ''}">${note(v.key)}<div><p class="vw-now">${tell(s, vows.state(s, v))}</p>${paid(v)}<p>${v.broke ? tell(s, v.broke.why) : book[v.key].rule}</p></div></li>`)
         .join('')}</ul>`,
     )
+  }
+  // 몇 년을 지켰고 2월에 무엇을 받나. 깨진 것은 몇 년에서 멈췄는지 적는다.
+  const paid = (v) => {
+    const n = vows.years(s, v),
+      fx = vows.prize(s, v)
+    if (v.broke) return n ? `<p class="vw-paid">${n}년을 지켰어요</p>` : ''
+    return `<p class="vw-paid">${n ? `<b>${n}년</b> 지켰어요` : '올해가 첫해예요'}${fx ? ` · ${year(s) === 9 ? '1월' : '2월'}까지 지키면 <b>${good(fx)}</b>` : ''}</p>`
   }
   // 계절 카드에 붙이는 말
   const flag = (kind, c) => {
@@ -121,7 +139,12 @@ const vowCard = (() => {
   }
   const warns = (choice) => {
     const { breaks } = vows.card(s, choice)
-    return breaks.map((k) => `이대로 하면 ‘${book[k].name}’${particle(book[k].name, '이/가')} 깨져요.`)
+    return breaks.map((k) => {
+      const v = vows.on(s, k),
+        fx = v && vows.prize(s, v),
+        n = v ? vows.years(s, v) : 0
+      return `이대로 하면 ${n ? n + '년 지킨 ' : ''}‘${book[k].name}’${particle(book[k].name, '이/가')} 깨져요.${fx ? ` ${year(s) === 9 ? '1월' : '2월'}에 받을 상(${good(fx)})도 없어져요.` : ''}`
+    })
   }
 
   // ── 결말과 앨범 ──
@@ -129,7 +152,7 @@ const vowCard = (() => {
     if (!r.vows?.length) return ''
     return `${title}${r.vows
       .filter((v) => book[v.key])
-      .map((v) => `<div class="vw-end">${v.kept ? note(v.key, 'done', `<u>지켰다</u>`) : torn(v.key)}<p>${v.kept ? v.last : `<b>${v.when}에 찢어졌어요.</b> ${v.why}`}</p></div>`)
+      .map((v) => `<div class="vw-end">${v.kept ? note(v.key, 'done', `<u>지켰다</u>`) : torn(v.key)}<p>${v.kept ? v.last : `<b>${v.years ? `${v.years}년을 지키고 ` : ''}${v.when}에 찢어졌어요.</b> ${v.why}`}</p></div>`)
       .join('')}`
   }
   const stamps = (r) => (r.vows || []).filter((v) => v.kept && book[v.key]).map((v) => `<em class="vw-seal">지킨 다짐: ${book[v.key].name}</em>`).join('')

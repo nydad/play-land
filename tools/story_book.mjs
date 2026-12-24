@@ -43,7 +43,7 @@ const title = (id) => {
   return v ? safe(at(startTurn(v)), v.title) : id
 }
 const affairOf = new Map()
-for (const [id, a] of Object.entries(e.affairs)) for (const x of [a.open, a.good, a.bad, a.away, ...a.beats.map((b) => b.id)]) if (x) affairOf.set(x, id)
+for (const [id, a] of Object.entries(e.affairs)) for (const x of [a.open, a.good, a.bad, a.away, ...(a.extra || []), ...a.beats.map((b) => b.id)]) if (x) affairOf.set(x, id)
 function page(v) {
   const z = at(startTurn(v))
   z.flags = new Proxy({}, { get: () => undefined })

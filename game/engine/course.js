@@ -66,7 +66,7 @@ const meRoles = {
   },
   us: {
     name: '우리 둘을 챙긴다',
-    line: '부부가 같이 산책하고 밥을 먹는다.',
+    line: '부부가 같이 산책하고 밥을 먹는다. 세 달을 챙기면 배우자가 집안일 하나를 맡아 준다.',
     good: '부부가 가까워지고 기운이 나요',
     bad: '한 달 8만 원 들어요',
   },
@@ -93,7 +93,7 @@ function slotName(s, key, long = false) {
   return sub + ' ' + acts[type].name
 }
 // 취미는 하는 일이 바로 보이게 저마다 다른 그림을 쓴다. 순서는 base.js 의 hobbies 와 같다.
-const hobbyIcons = ['rest', '친구', '과학', 'hobby', '국어', 'camera', 'self', 'ride']
+const hobbyIcons = ['rest', '친구', '과학', 'hobby', '국어', '표현', 'self', 'ride']
 const slotIcon = (key) => {
   const [type, n] = splitSlot(key)
   if (type === 'hobby') return hobbyIcons[n] || 'hobby'
@@ -1261,6 +1261,11 @@ function weekLines(s, nights) {
   const lines = linesNow(s, nights),
     seat = lines.length < 2 && !lines.some((l) => l.why) && seatLine(s)
   if (seat) lines.push(seat)
+  // 본 시험은 다른 글에 밀려도 다음 주에는 꼭 나온다.
+  if (s.examNews && lines.length < 2) {
+    lines.push(s.examNews)
+    s.examNews = null
+  }
   for (const l of lines) if (!habitTold.has(l)) noteHabit(s, lineHabit(l.text, s.name))
   return lines
 }
@@ -1311,9 +1316,12 @@ function otherLines(s, nights, must) {
   // 기숙사에 살던 고3은 수능 달에 짐을 싸서 집에 온다.
   if (s.turn === suneungMonth && s.week === 0 && highs[highKind(s)].dorm && put(feedLine(s, 'dormback'))) return lines
   // 배치표의 불이 꺼지거나 켜진 주에는 그 얘기부터 한다.
+  if (typeof rungLine === 'function' && put(rungLine(s))) return lines
   if (typeof lampLine === 'function' && put(lampLine(s))) return lines
   if (awayNow(s) && put(feedLine(s, 'away'))) return lines
   if (put(stageOffLine(s))) return lines
+  // 아들이 안경을 맞춘 날. 다음 달 교복 그림에서 안경을 쓰고 있어서 그 전에 꼭 나와야 한다(backthen.js).
+  if (typeof backThen !== 'undefined' && put(backThen.specsLine(s))) return lines
   // 저절로 지나가는 큰일의 한 장면. 무슨 일이 있었는지와 어떻게 했는지, 두 줄이다.
   const tale = affairTale(s)
   if (tale) return tale
@@ -1449,6 +1457,7 @@ function dormLines(s) {
   if (!away) {
     const grownUps = (id) => affairs[id]?.who !== 'child',
       told = [
+        rungLine,
         lampLine,
         (s) => grownUps(s.affair?.id ?? s.calm?.id ?? s.omen?.id) && affairLine(s),
         (s) => grownUps(s.wake?.id) && wakeLine(s),
@@ -1488,7 +1497,10 @@ function weekSlips(s) {
     const slip = { kind: 'exam', ...sitExam(s, name) }
     // 큰 시험은 종이가 스쳐 지나가지 않는다. 화면을 멈추고 한 과목씩 뒤집어 본다.
     if (typeof examStops === 'function' && examStops(s, slip)) slips.marks = slip
-    else slips.push(slip)
+    else {
+      slips.push(slip)
+      if (!finished(s)) s.examNews = examNewsLine(s, slip)
+    }
   }
   if (trialDays[s.turn] === s.week && !s.trials.some((r) => r.turn === s.turn))
     slips.push({ kind: 'exam', ...sitTrial(s) })
@@ -1513,6 +1525,87 @@ function weekSlips(s) {
     slips.push({ kind: 'height', ...heightMark(s) })
   return slips
 }
+// ── 멈추지 않은 시험의 점수 ──
+// 화면이 멈추지 않는 시험도 봤다는 말과 점수는 흐르는 줄로 꼭 나온다. 잘 봤거나 못 봤으면 아이가 한마디 한다.
+const examNewsLines = {
+  up: [
+    '{아이}이/가 {시험}를 봤다. 평균 {평균}점으로 지난번보다 {차}점 올랐다. {오른}이/가 {오른점}점으로 제일 많이 올랐다.',
+    '{시험} 점수가 나왔다. {아이} 평균은 {평균}점이다. 지난번보다 {차}점 높고, {오른}은/는 {오른차}점이나 올라 {오른점}점이다.',
+    '{시험}가 끝났다. {아이} 평균이 {지난}점에서 {평균}점으로 올랐다. {오른}이/가 제일 많이 올라 {오른점}점이다.',
+  ],
+  down: [
+    '{아이}이/가 {시험}를 봤다. 평균 {평균}점으로 지난번보다 {차}점 떨어졌다. {내린}이/가 {내린점}점으로 제일 많이 내려갔다.',
+    '{시험} 점수가 나왔다. {아이} 평균은 {평균}점이다. 지난번보다 {차}점 낮고, {내린}은/는 {내린차}점이나 떨어져 {내린점}점이다.',
+    '{시험}가 끝났다. {아이} 평균이 {지난}점에서 {평균}점으로 떨어졌다. {내린}이/가 제일 많이 떨어져 {내린점}점이다.',
+  ],
+  same: [
+    '{아이}이/가 {시험}를 봤다. 평균 {평균}점으로 지난번과 거의 같다. {최고}은/는 {최고점}점, {최저}은/는 {최저점}점이다.',
+    '{시험} 점수가 나왔다. {아이} 평균은 {평균}점이다. 지난번이 {지난}점이었으니 그대로인 셈이다. {최고} {최고점}점이 제일 높다.',
+    '{시험}가 끝났다. {아이} 평균은 {평균}점으로 지난번과 비슷하다. 제일 낮은 건 {최저} {최저점}점이다.',
+  ],
+  // 많이 오른 과목과 많이 떨어진 과목이 하나씩 있는 날
+  mixed: [
+    '{아이}이/가 {시험}를 봤다. 평균은 {평균}점으로 지난번과 비슷한데 {오른}은/는 {오른차}점 오르고 {내린}은/는 {내린차}점 떨어졌다.',
+    '{시험} 점수가 나왔다. {아이} {오른}이/가 {오른점}점으로 오른 대신 {내린}이/가 {내린점}점으로 떨어졌다. 평균은 {평균}점이다.',
+  ],
+  glad: [
+    '“{오른}부터 봐. 그거 내가 푼 거 맞아.”',
+    '“{오른} {오른점}점이면 치킨 먹어도 되는 거 아니야?”',
+    '“나 {오른} 공부한 거 티 나지?”',
+    '“{오른} 선생님이 나보고 요즘 뭐 먹냐고 하셨어.”',
+    '“다음에도 이렇게 나올 거라고 기대하지는 마.”',
+    '“{다른부모}한테는 내가 말할래. {나}은/는 아직 말하지 마.”',
+  ],
+  sad: [
+    '“{내린}은/는 나도 왜 이렇게 나왔는지 모르겠어.”',
+    '“{내린} 얘기는 내일 하면 안 돼?”',
+    '“{내린} 틀린 거 다시 풀어 보니까 알겠어. 시험 볼 때는 왜 몰랐지.”',
+    '“{내린} 공부한 데서 하나도 안 나왔어.”',
+    '“다음 시험이 언제야? 나 이번 건 그냥 잊을래.”',
+    '“괜찮냐고 묻지 마. 안 괜찮으니까.”',
+  ],
+}
+function examNewsLine(s, slip) {
+  const { rows, diff } = slip,
+    gap = (r) => r.diff ?? 0,
+    by = (key) => [...rows].sort((a, b) => key(a) - key(b)),
+    down = by(gap)[0],
+    up = by(gap).at(-1),
+    low = by((r) => r.score)[0],
+    top = by((r) => r.score).at(-1),
+    now = Math.round(slip.mean),
+    way = diff == null ? 'same' : diff >= 2 && gap(up) > 0 ? 'up' : diff <= -2 && gap(down) < 0 ? 'down' : gap(up) >= 6 && gap(down) <= -6 ? 'mixed' : 'same',
+    // 다 쓴 말은 처음부터 다시 돈다. 집마다 다른 데서 시작한다.
+    next = (key) => {
+      const list = examNewsLines[key].filter((t) => !(on(s, 'separate') && t.includes('{다른부모}')) && !(dormTerm(s) && /부터 봐|티 나/.test(t))),
+        id = 'exam/' + key,
+        n = (s.count[id] = (s.count[id] || 0) + 1)
+      return list[(n - 1 + Math.floor(roll(s, id, 0) * list.length)) % list.length]
+    },
+    mood = way === 'up' && (diff >= 4 || gap(up) >= 8) ? 'glad' : way === 'down' && (diff <= -4 || gap(down) <= -8) ? 'sad' : '',
+    said = mood && next(mood),
+    // 멀어진 집에서는 아이가 먼저 말하지 않는다. 기숙사에 사는 아이는 전화로 말한다.
+    tail = !said ? '' : s.신뢰 < 40 ? ` {아이}한테 물었더니 한마디만 한다. ${said}` : dormTerm(s) ? ` 전화로 {아이}이/가 말했다. ${said}` : ` ${said}`
+  return {
+    act: 'exam',
+    marks: slip.turn,
+    text: tell(s, next(way) + tail, {
+      시험: slip.name, 평균: now, 지난: diff == null ? now : now - diff, 차: Math.abs(diff ?? 0),
+      오른: up.sub, 오른점: up.score, 오른차: gap(up), 내린: down.sub, 내린점: down.score, 내린차: -gap(down),
+      최고: top.sub, 최고점: top.score, 최저: low.sub, 최저점: low.score,
+    }),
+    out: null,
+    day: null,
+    key: '',
+    place: dormTerm(s) ? 'living' : 'desk',
+    who: dormTerm(s) ? 'meOnly' : 'child',
+    face: mood === 'glad' ? 'proud' : mood === 'sad' ? 'uneasy' : 'home',
+    run: dormTerm(s) ? 'phone' : 'rest',
+    emote: mood === 'glad' ? '♪' : mood === 'sad' ? '...' : '',
+    light: '',
+    moved: [],
+  }
+}
 const weekNames = ['첫째 주', '둘째 주', '셋째 주', '넷째 주']
 // 한 주가 저절로 지나간다. 화면은 돌려받은 beat 를 순서대로 보여 주기만 한다.
 function weekTick(s) {
@@ -1533,6 +1626,9 @@ function weekTick(s) {
   beat.lines = weekLines(s, passed.nights)
   // 아이가 보낸 문자. 일감 줄에 넣지 않으므로 날짜가 멈추지 않는다.
   beat.buzz = buzz.week(s)
+  // 별 붙인 부탁이 거의 다 됐거나 모자란 달에는 그 사람이 먼저 말한다(asks.js).
+  const asked = typeof asks !== 'undefined' && beat.lines.length < 2 ? asks.line(s) : null
+  if (asked) beat.lines.push(asked)
   // 다짐 때문에 생긴 일은 할 말이 없는 주에 한 줄로 흐른다.
   const vowed = beat.lines.length ? null : vows.line(s)
   if (vowed) beat.lines.push(vowed)
@@ -1579,6 +1675,8 @@ function weekTick(s) {
     if (s.stops?.length) s.stops[s.stops.length - 1]++
     beat.story = crisis.id
   }
+  // 고를 일이 몇 주째 없으면 하나를 세운다.
+  if (typeof keepPace === 'function') keepPace(s)
   return beat
 }
 // 방학이 끝나 아이가 기숙사로 돌아가는 주. 방학 동안 넣은 평일 학원과 가족 저녁은 더 못 한다.
@@ -1732,6 +1830,7 @@ function closeMonth(s) {
   s.week = 0
   backToDorm(s)
   if (typeof checkLamps === 'function') checkLamps(s)
+  if (typeof checkRung === 'function') checkRung(s)
   checkGrown(s)
   if (typeof closeDeed === 'function') {
     closeLateBet(s)
@@ -1865,7 +1964,7 @@ function planBoard(s, dir = s.dir) {
     const twin = list.findIndex((k) => lessonKind(k) && slotSubject(k) === s.flags.classSubject)
     list[twin < 0 ? 0 : twin] = seat
   }
-  list = vows.board(s, cheaper(s, list))
+  list = vows.board(s, cheaper(s, list), dir)
   // 학원 대신 인강을 듣는 집은 저녁을 거의 혼자 보낸다. 4일째부터는 친구와 하는 스터디로 돌린다.
   const lonely = () => list.filter((k) => /^(self|online)/.test(k)).length > 3
   for (let i = list.length - 1; !free && i >= 0 && lonely(); i--)

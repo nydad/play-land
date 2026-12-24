@@ -135,7 +135,9 @@ const { heirOf, heir } = (() => {
       // 재수한 해까지 치면 아홉 살 터울이다.
       gap: r.years?.some((y) => y.label === '재수') ? 9 : 8,
       // 앞 회차가 둘째를 키운 집이었으면 그 위의 첫째. 다음 세대의 이모나 삼촌이다.
-      sib: origin.elder ? { name: origin.elder.name, girl: +!!origin.elder.girl } : null,
+      // 네 번째 집처럼 다시 둘째를 키우는 집에서는 origin.elder 가 나 자신이다. 형제로 적으면 안 된다.
+      sib: kind === 'next' ? { name: origin.elder.name, girl: +!!origin.elder.girl } : null,
+      own: kind === 'second' ? origin.elder?.name || '' : '',
       diff: kind === 'next' ? meansOf(r) : origin.family.diff,
       left: kind === 'second' ? leftFor(r) : null,
     }
@@ -157,7 +159,7 @@ const { heirOf, heir } = (() => {
   // 이름을 안 지으면 첫째와 다른 이름을 하나 고른다.
   function nameFor(r, girl, i = 0) {
     const elder = heirOf(r),
-      taken = [elder?.name, elder?.sib?.name],
+      taken = [elder?.name, elder?.sib?.name, elder?.own],
       names = givenNames[girl].filter((n) => !taken.includes(n) && !taken.some((t) => t?.[0] === n[0]))
     return names[(Math.floor(randomAt(r.origin.seed, 'heir/name' + girl) * names.length) + i) % names.length]
   }
@@ -229,7 +231,7 @@ const { heirOf, heir } = (() => {
       (e.kind === 'next'
         ? e.left == null
         : !!e.left && ['cash', 'debt', 'deposit', 'lent', 'saved', 'gift', 'cost'].every((k) => num(e.left[k], 0, 1e5)) && ['bond', 'trust', 'info'].every((k) => num(e.left[k], 0, 100)))
-    return ok ? { ...e, girl: +!!e.girl, mom: +!!e.mom } : null
+    return ok ? { ...e, sib: e.kind === 'next' ? e.sib || null : null, own: word(e.own) ? e.own : '', girl: +!!e.girl, mom: +!!e.mom } : null
   }
   return { heirOf, heir: { kindOf, plan, family, inherit, upkeep, month, nameFor, check } }
 })()

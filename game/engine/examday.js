@@ -304,7 +304,13 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
   }
   // 점수를 모르는 채로 하는 한마디 셋
   const wordSay = {
-    chicken: ['“몇 점이든 오늘은 치킨이야”', '“점수는 됐고 치킨부터 시키자”', '“시험 보느라 고생했어. 오늘 치킨 먹자”'],
+    chicken: [
+      '“몇 점이든 오늘은 치킨이야”',
+      '“점수는 됐고 치킨부터 시키자”',
+      '“시험 보느라 고생했어. 오늘 치킨 먹자”',
+      // 첫 중간고사 수학을 치킨 앞에서 먼저 본 날. 벌써 시킨 치킨을 또 처음인 듯 시키지 않게 한다.
+      { first: true, if: (s) => s.seen?.['b-exam-low'] === s.turn, t: '“몇 점이든 치킨 한 마리 더 시켜 줄게”' },
+    ],
     guess: ['“평균 {짐작}점은 나왔을 것 같은데”', '“내 생각에는 평균 {짐작}점”', '“맞혀 볼까? 평균 {짐작}점”'],
     self: ['“네가 먼저 보고 불러 줘”', '“네가 뒤집고 하나씩 읽어 줘”', '“난 눈 감고 있을게. 네가 읽어 줘”'],
   }
@@ -1451,25 +1457,27 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
   }
   const arrow = (d) => (d == null ? '' : d > 0 ? '▲' + d : d < 0 ? '▼' + -d : '그대로')
   const swayed = (d) => (d == null || !Math.round(d) ? 'same' : d > 0 ? 'up' : 'down')
+  const gradeOf = (r) => (r.grade || '').replace('쯤', ''),
+    plainOf = (r, debut) => debut || r.diff == null,
+    noteOf = (r, debut) => (plainOf(r, debut) ? `평균 ${Math.round(r.avg)}` : arrow(r.diff)),
+    moveOf = (r, debut) =>
+      plainOf(r, debut)
+        ? `전교 평균 ${Math.round(r.avg)}점`
+        : r.diff
+          ? `지난번보다 ${Math.abs(r.diff)}점 ${r.diff > 0 ? '올랐어요' : '내렸어요'}`
+          : '지난번과 같아요',
+    saidOf = (r, debut) => `${r.sub} ${r.score}점, ${moveOf(r, debut)}`,
+    toneOf = (r, debut) => swayed(plainOf(r, debut) ? null : r.diff)
+  // 엎어 둔 시험지에는 점수를 어디에도 적지 않는다. 화면 읽기로 듣는 사람도 뒤집은 다음에 안다.
   function paperSheet(r, k, i, open, fn, debut) {
-    const plain = debut || r.diff == null,
-      move =
-        plain
-          ? `전교 평균 ${Math.round(r.avg)}점`
-          : r.diff
-            ? `지난번보다 ${Math.abs(r.diff)}점 ${r.diff > 0 ? '올랐어요' : '내렸어요'}`
-            : '지난번과 같아요',
-      note = plain ? `평균 ${Math.round(r.avg)}` : arrow(r.diff),
-      said = `${r.sub} ${r.score}점, ${move}`,
-      name = open ? said : r.sub + ' 시험지 뒤집기'
     return btn(
       `<span class="ed-turn"><span class="ed-back"><b>${r.sub}</b></span>` +
-        `<span class="ed-front"><b>${r.sub}</b><i class="ed-grade">${(r.grade || '').replace('쯤', '')}</i>` +
-        `<strong>${r.score}</strong><em class="${swayed(plain ? null : r.diff)}">${note}</em></span></span>`,
+        `<span class="ed-front"><b>${r.sub}</b><i class="ed-grade">${open ? gradeOf(r) : ''}</i>` +
+        `<strong>${open ? r.score : ''}</strong><em class="${open ? toneOf(r, debut) : ''}">${open ? noteOf(r, debut) : ''}</em></span></span>`,
       fn,
       `ed-paper p${i}` + (open ? ' open' : ''),
       open,
-    ).replace('<button', `<button data-k="${k}" data-said="${said}" aria-label="${name}"`)
+    ).replace('<button', `<button data-k="${k}" aria-label="${open ? saidOf(r, debut) : r.sub + ' 시험지 뒤집기'}"`)
   }
 
   // 그 과목이 미리 번 점수. 전날 밤과 늘린 저녁이 값을 했는지 그 자리에서 보인다.
@@ -1672,7 +1680,9 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
       for (const other of table.querySelectorAll('.now')) if (other !== paper) other.classList.remove('now')
       table.classList.remove('hush')
       paper.classList.add('open', 'now')
-      paper.setAttribute('aria-label', paper.dataset.said)
+      paper.setAttribute('aria-label', saidOf(r, debut))
+      paper.querySelector('.ed-grade').textContent = gradeOf(r)
+      Object.assign(paper.querySelector('em'), { textContent: noteOf(r, debut), className: toneOf(r, debut) })
       paper.disabled = true
       const roll = 620 * Math.min(1, pace())
       rise(paper.querySelector('strong'), Math.max(0, r.score - 18), r.score, roll, () => {
@@ -1795,7 +1805,9 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
         gap = freshStart(slip) ? null : +mean(slip.diff),
         moved = day.heard ? day.heard.moved : [...day.out.moved, ...(day.won?.moved || [])],
         paid = nightPaid(slip, line),
-        tip = heard?.tip || ''
+        tip = heard?.tip || '',
+        // 가끔 처음 본 시험과도 견준다. 한 번에 몇 점씩만 움직여서 그것만 보면 큰 줄을 모른다.
+        back = tone === 'bad' || typeof backThen === 'undefined' ? '' : backThen.exam(s, slip)
       talk(
         `<p class="ed-mean"><span>다섯 과목 평균</span><strong>${mean(slip.mean)}점</strong>` +
           (gap == null
@@ -1806,6 +1818,7 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
           (day.asked && !day.heard ? '' : `<div class="ed-learnt">${chipRow(movedChips(s, moved))}</div>`) +
           (tip ? `<p class="fl-extra learn">${icon('hand', 18)} <span>${tip}</span></p>` : '') +
           (paid && !heard ? `<p class="ed-help${line?.won ? ' met' : ''}">${icon('hand', 18)} <span>${fixParticles(paid)}</span></p>` : '') +
+          (back && !heard && !paid ? `<p class="ed-help">${icon('bookmark', 18)} <span>${back}</span></p>` : '') +
           (won && !heard ? `<p class="fl-extra">${icon('calendar', 18)} <span>${tell(s, '다음 계절 토요일 저녁에 뭐 할지는 {아이}이/가 정해요.')}</span></p>` : ''),
       )
       if (lost) {

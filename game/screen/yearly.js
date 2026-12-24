@@ -364,7 +364,8 @@ const {
 
   // ── 남들 앞에 서는 날 ─────────────────────────────────
   // 신청서 → 집에서 하는 연습 → 부모석 → 첫 박수 → 그날 있었던 일 → 등수와 아이들 말.
-  // 중1은 할 말을 까먹은 아이에게 알려 주고(word), 고2는 셋이 사진을 찍는다(three). 초5, 중3, 고1은 아이 사진을 찍는다(snap, snaps.js).
+  // 중1은 할 말을 까먹은 아이에게 알려 주고(word), 중3은 합창에 맞춰 손뼉을 치고(beat), 고2는 셋이 사진을 찍는다(three).
+  // 초5와 고1은 아이 사진을 찍는다(snap, snaps.js). 중3은 2월 졸업식에서 사진을 찍으므로 가을에는 다른 것을 한다.
   // 웃을 일이 없는 가을에는 끝까지 보고 박수만 친다. 셈과 등수, {이웃}은 yeardays.js 에 있다.
   // paper 신청서가 온 날, sheet 순서지(셋째 줄이 우리 아이), just 바로 앞 순서, hush 끝난 직후의 객석
   const falls = {
@@ -434,6 +435,9 @@ const {
       group: 1,
       just: '바로 앞 2반이 너무 잘했다. {짝}이/가 작게 물었다. “합창도 학원이 있어?”',
       sit: '강당 뒷자리에 앉기',
+      seat: 'beat',
+      tip: ['{아이}네 반이 떨려서 박자가 자꾸 빨라져요', '동그라미가 겹칠 때마다 손뼉을 쳐 주세요'],
+      hit: '짝!',
       hush: '끝났다. 강당이 조용하다. 여기저기서 코 푸는 소리가 난다.',
     },
     7: {
@@ -917,6 +921,12 @@ const {
       two: ['셋이 찍은 사진에서 둘이 눈을 감았다. 다들 웃고 있어서 그냥 갖고 있기로 했다.', '부부+1'],
       late: ['누르는 걸 놓쳐서 사진을 한 장도 못 찍었다. {아이}이/가 괜찮다고, 집에 가서 찍자고 했다.'],
     },
+    beat: {
+      all: ['내가 손뼉을 치니까 강당 사람들이 다 따라 쳤다. {아이}이/가 집에 와서 누가 먼저 쳤냐고 묻길래 손을 들었다.', '신뢰+2'],
+      some: ['내가 손뼉을 치니까 앞줄에서 몇 사람이 따라 쳤다. {아이}은/는 무대에서 그 소리가 들렸다고 한다.', '신뢰+1'],
+      few: ['박자를 자꾸 놓쳤다. {짝}이/가 내 손을 잡아 내리면서 그냥 듣자고 했다.', '부부+1'],
+      none: ['언제 쳐야 할지 몰라서 손만 들고 있다가 노래가 끝났다. {짝}이/가 벌서는 줄 알았다고 했다.'],
+    },
   }
   // 손을 안 쓰고 끝까지 본 무대. 해마다 남는 것이 같다.
   const outcomeOf = ({ seat, kind, line }) => (line ? [line, ''] : outcomes[seat]?.[kind] || ['', '신뢰+1'])
@@ -1016,6 +1026,32 @@ const {
         },
       }
     },
+    // 노래에 맞춰 여덟 번 손뼉을 친다. 맞게 칠수록 객석에서 따라 치는 사람이 는다.
+    beat(c) {
+      const beats = Array.from({ length: 8 }, (_, i) => 0.9 + i * 0.72),
+        got = []
+      let hitAt = -9
+      const good = () => got.reduce((n, k) => n + (k === 'good' ? 1 : k === 'near' ? 0.5 : 0), 0)
+      return {
+        press(t) {
+          hitAt = t
+          c.fly('짝', 0.3, 0.3, 0.72)
+          const i = beats.findIndex((at, n) => !got[n] && Math.abs(at - t) < 0.3)
+          if (i < 0) return sound('tap')
+          got[i] = Math.abs(beats[i] - t) < 0.17 ? 'good' : 'near'
+          sound(got[i] === 'good' ? 'knock' : 'tap')
+          // 따라 치는 사람들
+          if (good() >= 3) later(90, () => [0.62, 0.8, 0.94].slice(0, good() >= 6 ? 3 : 1).forEach((x) => c.fly('짝', 0.12, x, 0.8)))
+        },
+        step: (dt, t) => beats.forEach((at, i) => t > at + 0.3 && (got[i] ||= 'miss')),
+        look(t) {
+          const next = beats.findIndex((at, i) => !got[i] && t < at + 0.3)
+          return { since: t - hitAt, gap: next < 0 ? null : beats[next] - t, good: good() }
+        },
+        gauge: () => ['박자', beats.map((_, i) => ({ good: 'good', near: 'good', miss: 'miss' })[got[i]] || '')],
+        end: () => ({ kind: good() >= 6 ? 'all' : good() >= 3 ? 'some' : good() > 0 ? 'few' : 'none', good: good(), t: 5.2 }),
+      }
+    },
     three(c) {
       const wide = spread([1.4, 3.1, 4.95], 'wide', 0.4).map((at, i) => [at, at + (i > 1 ? 0.85 : 0.66)]),
         shots = []
@@ -1080,7 +1116,7 @@ const {
           ? `<div class="yr-shots">${'<span><canvas width="132" height="132"></canvas><b></b></span>'.repeat(3)}</div>`
           : '') +
         `<button type="button" class="yr-hit"><b>${snapping ? '찰칵' : fall.hit || '…'}</b></button>`.repeat(pair ? 2 : 1) +
-        `${seat ? btn(film ? '사진은 안 찍고 보기' : '안 알려 주고 보기', watch, 'yr-skip') : ''}</div></div>`,
+        `${seat ? btn(film ? '사진은 안 찍고 보기' : pair ? '안 알려 주고 보기' : '그냥 듣기', watch, 'yr-skip') : ''}</div></div>`,
     )
     music('wait')
     const root = $('paper').firstElementChild,
@@ -1484,6 +1520,31 @@ const {
       ours(g, talk ? 'call' : mate, mate)
       if (ask) inkText(g, '…?', x - size * 0.3, cam.deep * (cam.tall ? 0.4 : 0.3), size * 0.16)
       if (cry) inkText(g, `“${cry}”`, w / 2, h * 0.17, h * 0.1)
+    },
+    // 큰 동그라미가 줄어들어 작은 동그라미와 겹칠 때가 박자다.
+    beat(g, t, { since = 9, gap = null, good = 0 }, show) {
+      const { width: w, height: h } = g.canvas
+      stagePic(g, t, show, { face: t > POSE[0] ? undefined : [] })
+      crowd(g, t, show.loud || (good >= 6 ? 'win' : good >= 3 ? 'ok' : good >= 1 ? 'fail' : ''), show.few)
+      const me = ours(g, 'smile', good >= 1 ? 'smile' : 'watch')
+      if (since < 0.32) myHands(g, since, me)
+      if (gap == null || gap > 0.75) return
+      const r = Math.min(w, h) * 0.075,
+        [x, y] = [w * 0.8, h * (h > w ? 0.4 : 0.42)],
+        near = Math.abs(gap) < 0.17
+      for (const [far, col, line] of [
+        [0, '#2a1b33', 14],
+        [0, near ? '#8ff0b8' : '#fffdf3', 7],
+        [Math.max(0, gap) * 2.6, '#2a1b33', 12],
+        [Math.max(0, gap) * 2.6, near ? '#8ff0b8' : '#ffce72', 6],
+      ]) {
+        g.strokeStyle = col
+        g.lineWidth = line
+        g.beginPath()
+        g.arc(x, y, r * (1 + far), 0, 7)
+        g.stroke()
+      }
+      if (near) inkText(g, '짝!', x, y + r * 0.35, r * 0.9, '#8ff0b8')
     },
     three(g, t, { eyes, boxes }, show) {
       const { width: w, height: h } = g.canvas,
@@ -2824,7 +2885,7 @@ const {
         `<figcaption></figcaption></figure><div class="yr-side">` +
         (item.taken
           ? `<h1>${sizes[at].name} 샀어요</h1><p>${quote(item.taken.body)}</p>${movedRow(item.taken.moved)}${btn('확인', () => done(), 'yr-go')}`
-          : `<h1>교복을 얼마나 크게 살까요?</h1><p>${tell(s, `중학교에서 3년 입을 옷이다.${grew ? ` {아이}은/는 지난 한 해에 ${grew}cm 컸다.` : ''}`)}</p>` +
+          : `<h1>교복을 얼마나 크게 살까요?</h1><p>${tell(s, `중학교에서 3년 입을 옷이다.${grew ? ` {아이}은/는 지난 한 해에 ${grew}cm 컸다.` : ''}${s.family.girl ? '' : ' 겨울에 맞춘 안경까지 쓰니 벌써 중학생 같다.'}`)}</p>` +
             `<div class="yr-sizes">${sizes.map((v, i) => btn(v.name, () => wear(i), 'yr-size')).join('')}</div>` +
             btn('', () => buy(), 'yr-go')) +
         '</div></div>',

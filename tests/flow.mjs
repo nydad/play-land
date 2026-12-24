@@ -92,7 +92,7 @@ function readView(view, where) {
 
 // 3. 몇 달 가는 큰일과 내리막. 한 집을 따라다니며 앞뒤가 맞는지 본다.
 const bigIds = new Map() // 이야기 id → 큰일 이름. 몇 달 뒤의 뒷이야기는 큰일이 끝난 다음에 오므로 넣지 않는다.
-for (const [name, def] of Object.entries(e.affairs)) for (const id of [def.open, def.good, def.bad, def.away, ...def.beats.map((b) => b.id)]) if (id) bigIds.set(id, name)
+for (const [name, def] of Object.entries(e.affairs)) for (const id of [def.open, def.good, def.bad, def.away, ...(def.extra || []), ...def.beats.map((b) => b.id)]) if (id) bigIds.set(id, name)
 const bigs = { came: 0, good: 0, bad: 0, weeks: 0, gap: 0, stories: 0, more: 0 }
 const schoolOff = (s) => e.isVacation(s) || e.schoolOut(s) || e.awayNow(s)
 function watchBig(s, where) {

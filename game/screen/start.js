@@ -968,7 +968,7 @@ const { home, prologue, help, careerStep, startKit } = (() => {
       btn('하는 법', help),
       textButton(),
       // 저장해 둔 때가 있으면 그 창 안에서 꺼내고 넣는다. 빈 기기에서도 넣을 길은 있어야 한다.
-      spare ? btn('저장해 둔 곳에서 다시 하기', () => bookmarks()) : btn(old ? '저장 꺼내기와 넣기' : '다른 데서 하던 저장 넣기', () => keepsafe.sheet()),
+      spare ? btn('저장해 둔 곳, 저장 꺼내기', () => bookmarks()) : btn(old ? '저장 꺼내기와 넣기' : '다른 데서 하던 저장 넣기', () => keepsafe.sheet()),
       typeof shop === 'undefined' ? '' : shop.button(),
     ]
     const go = () => {
@@ -1781,7 +1781,7 @@ const { home, prologue, help, careerStep, startKit } = (() => {
       $$('.st-about h2').textContent = pins[i][4]
       $$('.st-about p').textContent = v[6]
       $$('.st-ride p').innerHTML =
-        `큰 학원가까지 <b>${v[3]}분</b>. 학원이 밤 10시에 끝나면 집에 <b>${late < 23 * 60 ? 10 : 11}시 ${late % 60}분</b>에 와요.`
+        `큰 학원가까지 <b>${v[3]}분</b>. 밤 10시에 끝나면 집에 <b>${late < 23 * 60 ? 10 : 11}시 ${late % 60}분</b>에 와요.`
       // 월급 한 줄을 생활비와 월세가 차례로 먹고, 남는 만큼이 학원비다. 모자라면 월세가 줄 밖으로 넘친다.
       const whole = Math.max(pay, base + rent),
         share = (n) => (Math.max(0, n) / whole) * 100 + '%'

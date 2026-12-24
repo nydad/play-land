@@ -4,6 +4,7 @@
 //   relay.card()             첫 화면에 놓을 단추. 이어 갈 집이 없으면 빈 글
 //   relay.deed(r)            졸업 앨범 한 권에 놓을 단추, relay.label(r) 결말 마지막 장의 단추에 쓸 말
 //   relay.tale(z, 짧게)      이어받은 집의 초5 첫날. start.js 의 prologue 가 읽는다
+//   relay.opening(z)         두 번째 집부터 첫 주에 나오는 한 줄. 처음 하는 사람의 안내 자리다(flow.js)
 // 무엇을 물려받는지는 engine/heir.js 가 정한다. 이 장면을 보기 전에는 어디에도 둘째 얘기를 적지 않는다.
 const relayKey = 'kipsi-heir-1'
 const relay = (() => {
@@ -199,9 +200,9 @@ const relay = (() => {
     const go = () => {
       const c = chosen()
       // 첫째와 이름이 같으면 이야기에서 누가 누구인지 알 수 없다.
-      if ([e.name, e.sib?.name].includes(c.name)) {
+      if ([e.name, e.sib?.name, e.own].includes(c.name)) {
         input.focus()
-        el.querySelector('h1').textContent = `${calledName(c.name)}${particle(calledName(c.name), '은/는')} ${c.name === e.name && !young ? '부모 이름이에요' : '벌써 우리 집에 있어요'}. 다른 이름으로 지어 주세요`
+        el.querySelector('h1').textContent = `${calledName(c.name)}${particle(calledName(c.name), '은/는')} ${c.name === (young ? e.own : e.name) ? '부모 이름이에요' : '벌써 우리 집에 있어요'}. 다른 이름으로 지어 주세요`
         return
       }
       keep({ runId: r.runId, ...c })
@@ -243,14 +244,17 @@ const relay = (() => {
         ['통장', won(z.현금), ''],
         [e.mom ? '할머니' : '할아버지', `${towns[e.area][0]}에 사신다`, e.far ? '명절에만 뵙는다' : '전화를 자주 하신다'],
       ]
-    const left = e.left
+    const left = e.left,
+      // 등록금을 낼 때는 집에서 다닌다고 했던 집이다. 왜 나가 사는지 적어 준다.
+      went = colleges.find((c) => c.title === e.college),
+      closeBy = !!went && offerCosts(z, went).local
     return [
       ['통장', won(z.현금), left.saved ? `${won(left.saved)}은 적금을 깨서 넣은 돈` : ''],
       ['집', ...place],
       ...(left.debt ? [['갚을 빚', won(left.debt), left.gift ? '나머지는 할머니가 갚아 주셨다' : '한 달에 20만 원씩 갚는다']] : []),
       e.hired
         ? [t('{첫째}한테 보내는 돈'), '없다', '회사에 다녀서 자기가 번다']
-        : [t('{첫째}한테 보내는 돈'), `한 달에 ${won(left.cost)}`, e.college ? '학교 앞에 방을 얻어 나갔다. 졸업할 때까지 방값과 용돈을 보낸다' : '용돈. 일자리를 구할 때까지 1년'],
+        : [t('{첫째}한테 보내는 돈'), `한 달에 ${won(left.cost)}`, e.college ? (closeBy ? '집에서도 다닐 만한데 혼자 살아 보겠다고 학교 앞에 방을 얻었다. 졸업할 때까지 용돈을 보탠다' : '학교 앞에 방을 얻어 나갔다. 졸업할 때까지 방값과 용돈을 보낸다') : '용돈. 일자리를 구할 때까지 1년'],
       ['우리 부부 사이', `100 가운데 ${z.부부}`, left.parted ? t(z.elder.tie === 'twohomes' ? '따로 살자는 얘기는 {아이}이/가 클 때까지 미뤘다' : '따로 지내다가 다시 한집에 산다') : ''],
       [t('{아이}과/와 나 사이'), `100 가운데 ${z.신뢰}`, t('{첫째}만 챙겨서 조금 서운해한다')],
     ]
@@ -300,11 +304,14 @@ const relay = (() => {
     const [title, line] = named
       ? [`${roundNo()}회차 시작하기`, `${calledName(m.name)}${particle(calledName(m.name), '이/가')} 기다려요`]
       : known(r)
-        ? [`${roundNo()}회차 시작하기`, say(r, heir.kindOf(r) === 'second' ? '이번에는 {아이} 동생을 키워요' : '{아이}이/가 부모가 됐어요')]
+        ? [`${roundNo()}회차 시작하기`, say(r, heir.kindOf(r) === 'second' ? '성격이 다른 {아이} 동생을 키워요' : '{아이}이/가 부모가 됐어요')]
         : ['졸업 사진 다시 보기', say(r, '{아이}네 이야기가 더 있어요')]
+    // 다음 판에서 달라지는 것 한 줄. 무엇이 남았는지는 앨범과 같은 수로 적는다.
+    const { ends, trials } = leftOver(),
+      more = [trials && `안 겪은 큰일 ${trials}`, ends && `못 본 결말 ${ends}`].filter(Boolean).join(', ')
     const girl = girlOf(r)
     return btn(
-      `${named || known(r) ? avatar({ ...makeFamily({ girl, mom: 1 }, 7), turn: 24 }, 'child', 'cheer', 52) : icon('album', 40)}<span><b>${title}</b><small>${line}</small></span>`,
+      `${named || known(r) ? avatar({ ...makeFamily({ girl, mom: 1 }, 7), turn: 24 }, 'child', 'cheer', 52) : icon('album', 40)}<span><b>${title}</b><small>${line}</small>${more ? `<small>${more}</small>` : ''}</span>`,
       () => resume(r),
       'st-go st-resume rl-card',
     )
@@ -418,5 +425,13 @@ const relay = (() => {
       },
     ]
   }
-  return { open, card, deed, label, tale }
+  // 두 번째 집부터 첫 주에 나오는 한 줄. 넘기는 법 대신 이번 집이 지난 집과 무엇이 다른지 적는다.
+  function opening(z) {
+    const e = z.elder
+    if (e?.kind === 'second')
+      return tell(z, '아침 식탁에 수저를 넷 놓았다가 한 벌을 도로 넣었다. 방을 얻어 나간 {첫째} 자리에 {아이}이/가 옮겨 앉았다.')
+    if (e) return tell(z, e.mom ? '5학년 첫 주부터 {내부모}한테서 전화가 왔다. 아침은 먹여 보냈냐고 물으신다. {나}이/가 되고 나니 그 말이 무슨 뜻인지 알겠다.' : '5학년 첫 주부터 {내부모}한테서 전화가 왔다. 학교까지 몇 분 걸리냐고 물으신다. 벌써 세 번째다.')
+    return tell(z, '{아이}은/는 이번 주부터 5학년이다. 냉장고에 새 시간표를 붙였다.')
+  }
+  return { open, card, deed, label, tale, opening }
 })()

@@ -144,6 +144,42 @@
   color: #7a4a33;
   background: #fff9;
 }
+/* 쪽지에 적힌 어려움과 상 */
+.ye-prize {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 9px;
+  align-items: center;
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.ye-prize em {
+  padding: 1px 7px 2px;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+  color: #fff;
+  border-radius: 3px;
+}
+.ye-prize em[data-lv='1'] {
+  background: #2f7d5b;
+}
+.ye-prize em[data-lv='2'] {
+  background: #9a5b12;
+}
+.ye-prize em[data-lv='3'] {
+  background: #b8372a;
+}
+.ye-prize i {
+  font-style: normal;
+  white-space: nowrap;
+}
+#paper .ye-prize i b {
+  font-size: inherit;
+  line-height: inherit;
+  color: #1f6a50;
+}
 .ye-tell {
   display: grid;
   gap: 6px;
@@ -493,6 +529,18 @@
     width: 12px;
     height: 12px;
   }
+  .ye-prize {
+    margin-top: 2px;
+  }
+  .ye-memos {
+    gap: 9px;
+  }
+  #book button.ye-memo {
+    padding: 7px 10px 8px;
+  }
+  #paper .ye-tell p {
+    line-height: 1.4;
+  }
   .ye-star {
     top: -15px;
     left: 0;
@@ -597,8 +645,28 @@
   .ye-cards {
     gap: 11px;
   }
-  #book button:is(.ye-memo, .ye-card) {
+  #paper .ye-fridge .ye-lead {
+    display: none;
+  }
+  .ye-memos {
+    gap: 7px;
+    margin-top: 4px;
+  }
+  .ye-memo {
+    line-height: 1.25;
+  }
+  .ye-memo .ye-words b {
+    line-height: 1.28;
+  }
+  #book .ye-fridge button.yr-go {
+    min-height: 44px;
+    padding-block: 6px;
+  }
+  #book button.ye-card {
     padding: 7px 10px 8px;
+  }
+  #book button.ye-memo {
+    padding: 4px 9px 5px;
   }
   /* 낮은 화면에서는 방금 뒤집은 것만 다 보이고 나머지는 한 줄이다 */
   .ye-end:not([data-open='0']) .ye-card:not(.open) b {
@@ -614,7 +682,7 @@
     top: 4px;
   }
   .ye-tell {
-    min-height: 54px;
+    min-height: 40px;
   }
   #book button.ye-tag-card {
     min-height: 60px;

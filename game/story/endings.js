@@ -913,7 +913,7 @@ const {
     const strong = rows.filter(([ok, , first]) => first && ok),
       rest = rows.filter(([ok, , first]) => !first && ok)
     const pool = strong.length ? strong : rest
-    return tell(s, pickOne(s, 'voice/' + key, pool)[1])
+    return tell(s, homeLater.choose(s, 'voice/' + key, pool, (r) => r[1])[1])
   }
   function voicesOf(s, m, tie, c) {
     const home = livedAs(s),
@@ -2349,10 +2349,11 @@ const {
       '월급날|만 원씩|장 볼 때|설거지는|두드리는 사람|놀다가도|면접|걸기로 한|일찍 자\\.',
   )
   // 사진 제목을 편지 속에 넣을 때는 '여름방학: ' 같은 앞말과 따옴표를 뗀다.
-  const photoName = (r) => '‘' + r.title.replace(/^[^:]{2,9}: */, '').replace(/[“”‘’]/g, '') + '’'
+  const nameInLetter = (r, z) => '‘' + photoTitle(r, z).replace(/^[^:]{2,9}: */, '').replace(/[“”‘’]/g, '') + '’'
 
   // 냉장고 사진을 고르던 날, 아이가 속으로 고른 사진이 따로 있었는지에 따라 할 말이 달라진다.
   function photoTalk(s, sad) {
+    const photoName = (r) => nameInLetter(r, s)
     const kept = s.keepsakes.map(photoRecord).filter((r) => r.title && r.grade < 9)
     const kinds = [
       [
@@ -2710,6 +2711,11 @@ const {
       )
     return speak(s, 'cookie', [
       [
+        once(s, 'gradTears'),
+        '반장 엄마한테서 다음 주 목요일에 되냐고 문자가 왔다. 졸업식 날 복도에서 같이 운 뒤로 계절마다 한 번씩 밥을 먹는다. 이번에는 족발집으로 하자고 답했다.',
+        1,
+      ],
+      [
         tie === 'twohomes',
         '{짝}한테서 전화가 왔다. 옛날 휴대폰에 {아이} 걸음마 찍은 게 있는데 맞는 충전기가 없다고 했다. 충전기는 우리 집 서랍에 있었다. 토요일에 셋이 모여서 같이 봤다.',
         1,
@@ -3038,7 +3044,7 @@ const {
         ? 'twoAgain'
         : 'two'
       : word.map((w, n) => (n ? w[0].toUpperCase() + w.slice(1) : w)).join('')
-    const [text, words, spot] = pickOne(s, 'day', rows[key], 0)
+    const [text, words, spot] = homeLater.choose(s, 'day', rows[key], (r) => r[0], 0)
     return [tell(s, text), tell(s, words), spot]
   }
   const applied = (s) => !!(s.outcomes?.length || s.lastOutcomes?.length)
@@ -3123,7 +3129,7 @@ const {
   ]
   function pairLine(s, m, tie) {
     if (tie === 'twohomes')
-      return pickOne(s, 'ending/pair', [
+      return homeLater.choose(s, 'ending/pair', [
         '{짝} 집까지는 버스로 여섯 정거장이다. 할머니가 김치를 보내 주시면 반을 덜어서 갖다준다.',
         '{짝}이랑/랑은 {아이} 일이 있을 때만 연락한다. 그래도 이제는 전화로 싸우지는 않는다.',
       ])
@@ -3140,20 +3146,20 @@ const {
       chose('와 한 말은 “불 꺼” 하나였다') &&
         '{짝}은/는 세 달 파견을 다녀온 뒤로 집에서도 말이 없다. 돌아온 날 잘 왔다고 한마디라도 할걸 그랬다.',
     ].filter(Boolean)
-    if (left.length) return pickOne(s, 'ending/pair', left)
+    if (left.length) return homeLater.choose(s, 'ending/pair', left)
     if (tie === 'couple')
-      return pickOne(s, 'ending/pair', [
+      return homeLater.choose(s, 'ending/pair', [
         '산책하면서 하는 얘기의 절반은 아직 {아이} 얘기다.',
         '화요일 산책은 비가 와도 한다. ' +
           (s.area === 5 ? '비 오는 날은 둘 다 장화를 신는다.' : '비 오는 날은 지하 주차장이라도 돈다.'),
       ])
     if (m.bond > 74)
-      return pickOne(s, 'ending/pair', [
+      return homeLater.choose(s, 'ending/pair', [
         '{짝}은/는 기타를 배우기 시작했다. 아직은 들어 주기 힘든데 저녁마다 열심히 하는 걸 보면 보기 좋다.',
         '{짝}이랑/랑 둘이 처음으로 여행을 갔다. 좋은 데 가서도 {아이} 데리고 올걸 하는 말만 하다가 왔다. 다음에는 우리끼리 좀 놀자고 했다.',
       ])
     if (m.bond < 46)
-      return pickOne(s, 'ending/pair', [
+      return homeLater.choose(s, 'ending/pair', [
         ...(tie === 'sameroof'
           ? []
           : ['{짝}이랑/랑은 같은 집에 살아도 말을 별로 안 한다. 그래도 저녁은 같이 먹으니까 거기서부터 다시 해 보려고 한다.']),
@@ -3166,7 +3172,7 @@ const {
           ? '{짝}하고는 할 얘기가 별로 없다. {아이} 프로필 사진이 바뀐 날에나 둘이 앉아서 얘기를 좀 한다.'
           : '{짝}하고는 할 얘기가 별로 없다. 그래도 {아이}한테서 사진이 오면 서로 보여 준다.',
       ])
-    return pickOne(s, 'ending/pair', [
+    return homeLater.choose(s, 'ending/pair', [
       '{짝}은/는 텃밭을 시작했다. 상추가 너무 잘돼서 일주일 내내 쌈을 먹는다.',
       `{짝}이랑/랑 저녁을 여섯 시에 먹는다. ${span(s)} 동안 아홉 시에 먹던 밥이다. 그러고는 열 시쯤 또 배가 고파서 과일을 깎는다.`,
       // 각방을 쓰다가 다시 한방을 쓰게 된 집
@@ -3201,6 +3207,8 @@ const {
     )
   }
   function epilogue(s, id) {
+    const runId = [s.seed, s.turn, s.family.mom, s.family.girl, s.family.diff, s.edition || ''].join('-')
+    homeLater.recall(runId)
     const c = schoolOf(s, id),
       metrics = endingMetrics(s),
       tie = relationshipEnding(s, metrics, id)
@@ -3210,12 +3218,12 @@ const {
       [day, dayWords, daySpot] = dayOf(s, metrics, tie, c),
       letter = letterOf(s, metrics, tie)
     const habit = cold(tie, metrics)
-      ? pickOne(s, 'after/far', [
+      ? homeLater.choose(s, 'after/far', [
           '{친구} 말로는 잘 지낸다고 한다. 더 물어보고 싶은데 {친구}이/가 난처해할까 봐 참는다.',
           '이사한 집 주소는 택배를 부치려고 물어봐서 안다. 가 본 적은 없다.',
           '이런 얘기는 거의 {친구}한테 들었다. {아이}한테 물으면 바쁘다고만 한다.',
         ])
-      : pickOne(
+      : homeLater.choose(
           s,
           'after/people',
           t.social
@@ -3231,7 +3239,7 @@ const {
               ],
         ) +
         ' ' +
-        pickOne(
+        homeLater.choose(
           s,
           'after/room',
           t.order
@@ -3252,6 +3260,22 @@ const {
         : '{아이}은/는 얘기하다가 자주 딴 데로 새는 아이였다.') +
       ' ' +
       (t.reason ? '왜 해야 하는지 알아야 움직였다.' : '내 기분이 안 좋은 날은 금방 알아챘다.')
+    // 졸업할 때는 같이 살고 있던 집이면 그 뒤 일을 한 줄 먼저 알려 준다.
+    const ahead =
+      tie !== 'twohomes' || livedAs(s).apart
+        ? ''
+        : once(s, 'partAfter')
+          ? '{아이}이/가 졸업하고 나서 {짝}과/와 나는 잠깐만 따로 살아 보기로 했다. 그런데 그대로 몇 해가 지났다. '
+          : '{아이}이/가 스무 살 되던 가을에 {짝}이랑/랑 따로 살기로 했다. 이번에는 싸우고 나간 게 아니라 둘이 의논해서 정했다. '
+    const later = homeLater.page(s, {
+      m: metrics,
+      tie,
+      cold: cold(tie, metrics),
+      c,
+      home: livedAs(s),
+      first: { text: sceneOf(s, tie, sea), place: sea ? sea[2] : '' },
+      ahead,
+    })
     const counts = {
       pledges: s.pledges,
       seasons: Math.round(s.history.length / 3),
@@ -3294,26 +3318,23 @@ const {
       ...workOf(headline, place, habit.includes('지금은 10월') ? 10 : 5),
       tie,
       // 졸업할 때는 같이 살고 있던 집이면 그 뒤 일을 한 줄 먼저 알려 준다.
-      scene: tell(
-        s,
-        (tie === 'twohomes' && !livedAs(s).apart && once(s, 'partAfter')
-          ? '{아이}이/가 졸업하고 나서 {짝}과/와 나는 잠깐만 따로 살아 보기로 했다. 그런데 그대로 몇 해가 지났다. '
-          : tie === 'twohomes' && !livedAs(s).apart
-          ? '{아이}이/가 스무 살 되던 가을에 {짝}이랑/랑 따로 살기로 했다. 이번에는 싸우고 나간 게 아니라 둘이 의논해서 정했다. '
-          : '') + sceneOf(s, tie, sea),
-      ),
-      homePlace: sea ? sea[2] : endings[tie][3],
+      scene: later.scene,
+      // 그 집에서 있던 일이 지금 어떻게 남았나(homelater.js). 옛 기록에는 없다.
+      before: later.before,
+      since: later.since,
+      homePlace: later.place || endings[tie][3],
       // 졸업하고 10년. 내가 무엇을 하고 사는지, 아이와 어떤지, 초5 때 넷이 어디 있는지(paths.js)
-      ten: typeof paths !== 'undefined' ? paths.tenYears(s, metrics, tie) : null,
+      ten: typeof paths !== 'undefined' ? { ...paths.tenYears(s, metrics, tie), me: later.me, kid: later.kid, last: later.last } : null,
       day,
       dayWords,
       daySpot,
       grownWords: tell(
         s,
-        pickOne(
+        homeLater.choose(
           s,
           'ending/grown',
           grownWords.filter(([ok]) => ok(s, metrics, headline)),
+          (r) => r[1],
         )[1],
       ),
       duo: tell(
@@ -3355,7 +3376,9 @@ const {
           )
         : '',
       round: s.round,
-      runId: [s.seed, s.turn, s.family.mom, s.family.girl, s.family.diff, s.edition || ''].join('-'),
+      // 이 집이 받은 글. 다음 회차의 결말은 이걸 보고 다른 글을 고른다.
+      told: homeLater.told(),
+      runId,
       title: c
         ? c.title + ' 입학'
         : on(s, 'hired')
@@ -3505,7 +3528,7 @@ const {
             word = words.find(([g]) => g === grade)
           return (
             `<section><h3>${grades[grade]}</h3>` +
-            (kept?.title ? `${photoWithUs(kept, z)}<b>${kept.title}</b>` : '') +
+            (kept?.title ? `${photoWithUs(kept, z)}<b>${photoTitle(kept, z)}</b>` : '') +
             (kept?.line ? `<p>${kept.line}</p>` : '') +
             (skipped(grade)
               ? `<p class="skipped"><small>${skipped(grade).when}, 안 한 것</small>${skipped(grade).text}</p>`
@@ -3670,6 +3693,7 @@ const {
           (r.love ? `<p>${r.love}</p>` : '') +
           (r.card ? `<p>${r.card}</p>` : '') +
           `<h3>몇 년 뒤, 우리 집</h3><p><b>${home[0]}</b></p><p>${r.scene || tell(z, home[1])}</p>` +
+          [r.before, r.since].map((v) => (v ? `<p>${v}</p>` : '')).join('') +
           (r.duo ? `<p>${r.duo}</p>` : '') +
           tenYears(r.ten) +
           tenPals(r.ten),
@@ -4179,7 +4203,7 @@ const {
   const homeTurn = (tie) => endings[tie]?.[6] || 109
   // 졸업하고 10년 뒤의 글. 옛 기록에는 없다.
   const tenYears = (ten) =>
-    ten ? `<h3 class="finTen">졸업하고 10년</h3><p>${ten.me}</p><p>${[ten.kid, innerWidth > 810 && ten.body].filter(Boolean).join(' ')}</p>` : ''
+    ten ? `<h3 class="finTen">졸업하고 10년</h3><p>${ten.me}</p><p>${[ten.kid, innerWidth > 810 && ten.body].filter(Boolean).join(' ')}</p>${ten.last ? `<p>${ten.last}</p>` : ''}` : ''
   // 넷의 소식은 엔딩 크레딧에서 올라가고 앨범에도 남는다. 결말에 넘길 화면을 더 만들지 않는다.
   const tenPals = (ten) =>
     ten?.pals?.length
@@ -4205,7 +4229,7 @@ const {
       r.call[1],
       '몇 년 뒤',
       // 휴대폰에서는 누르는 횟수가 늘지 않게 부부 얘기와 문틀은 앨범에서 본다.
-      header('몇 년 뒤　/　우리 집', home[0]) + `<p>${r.scene}</p>` + (r.ten && innerWidth <= 810 ? '' : `<p>${r.duo}</p>`) + tenYears(r.ten),
+      header('몇 년 뒤　/　우리 집', home[0]) + `<p>${r.scene}</p>` + [r.before, r.since].map((v) => (v ? `<p>${v}</p>` : '')).join('') + (r.before || (r.ten && innerWidth <= 810) ? '' : `<p>${r.duo}</p>`) + tenYears(r.ten),
       '편지 읽기',
       {
         side: grownBy(r.heights) && !(r.ten && innerWidth <= 810) ? doorCard(z, r.heights, innerWidth <= 810) : '',
@@ -4279,6 +4303,7 @@ const {
   function lastPage(r, z, part) {
     const home = endings[r.tie],
       wall = wallCount(),
+      left = leftOver(),
       far = cold(r.tie, r.metrics),
       wide = matchMedia('(min-width: 811px)').matches,
       others = typeof examples === 'function' ? examples : home0,
@@ -4321,7 +4346,7 @@ const {
       hung =
         `<div class="finFrame">${shot(r, { place: home[3], turn: homeTurn(r.tie) })}` +
         `<p>졸업 앨범에 <b>‘${home[0]}’</b> 액자가 걸렸어요.<br>` +
-        `<small>모은 결말 ${wall.found} / ${wall.all}</small></p></div>`,
+        `<small>모은 결말 ${wall.found} / ${wall.all}${preview || !left.loves ? '' : `, 못 만난 첫사랑 ${left.loves}가지`}${preview || !left.trials ? '' : `, 안 겪은 큰일 ${left.trials}가지`}</small></p></div>`,
       // 세로가 짧은 휴대폰에서는 단추 셋을 한 줄에 놓아 한 번 덜 넘긴다.
       brief = !wide && innerHeight <= 740,
       // 넓은 화면에서는 액자를 졸업 사진 옆에 건다. 종이에 두면 단추가 화면 아래로 밀린다.

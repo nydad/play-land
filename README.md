@@ -125,5 +125,5 @@ npm run test:balance     # 방식별 성적, 사이, 통장 표
 
 - 출시: [만든 사람이 정할 것](store/정할것.md), [출시 차례](store/출시순서.md), [출시 준비 한 장](docs/release/README.md)
 - 글: [사건 모음](docs/stories/README.md), [큰일과 작은 일 목록과 참고한 글](docs/incidents.md)
-- 그림: [마지막 그림 22장의 요청서](docs/art-request.md)
+- 그림: [마지막 그림 23장의 요청서](docs/art-request.md)
 - [옛 기록](docs/history/README.md): 1.0부터 5.0을 만들기 전까지의 기획과 리뷰

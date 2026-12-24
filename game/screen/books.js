@@ -6,6 +6,7 @@ const bookmarkKey = 'kipsi-bookmarks-2',
 const {
   keepRecord,
   wallCount,
+  leftOver,
   roundOf,
   albumView,
   canMakeCopy,
@@ -36,6 +37,21 @@ const {
       ties = Object.keys(endings)
     return { found: ties.filter((k) => wall[k]).length, all: ties.length }
   }
+  // 아직 못 본 것이 몇 가지인가. 앨범의 맨 앞, 결말 마지막 장, 첫 화면의 이어 하기 단추가 같은 수를 적는다.
+  function leftOver() {
+    const lived = read(livedKey, {}),
+      { found, all } = wallCount()
+    return {
+      ends: all - found,
+      loves: Object.keys(hearts.plots).length - lovesMet(lived).length,
+      trials: Object.keys(affairs).filter((id) => !lived.affairs?.[id]).length,
+    }
+  }
+  const leftLine = () => {
+    const { ends, loves, trials } = leftOver(),
+      rows = [ends && `못 본 결말 ${ends}`, loves && `못 만난 첫사랑 ${loves}`, trials && `안 겪은 큰일 ${trials}`].filter(Boolean)
+    return rows.length ? rows.join(', ') : '결말과 첫사랑과 큰일을 모두 봤어요.'
+  }
   // 제목의 '1회차'. 아이를 졸업시킬 때마다 하나씩 는다.
   // 저장해 둔 때로 돌아가 다시 끝내면 그 판의 회차 그대로다. 회차를 안 적던 때의 기록은 앨범의 권수로 센다.
   const lastRound = () => read(roundKey, 0) || read(archiveKey, []).length
@@ -47,6 +63,8 @@ const {
     wall[r.tie] = { count: (wall[r.tie]?.count || 0) + 1, name: childOf(r) }
     put(archiveKey, [r, ...old].slice(0, 12))
     put(frameKey, wall)
+    // 첫사랑이 어떻게 됐는지는 졸업한 뒤에야 적힌다.
+    gatherLived()
     if (typeof vowCard !== 'undefined') vowCard.keep(r)
   }
   // 어떤 집에서 어디서부터 산 이야기인지
@@ -235,6 +253,7 @@ const {
         (found < all
           ? '<p class="small">새로운 결말을 볼 때마다 액자가 하나씩 채워져요. 빈 액자 밑에 단서를 적어 뒀어요.</p>'
           : '') +
+        `<p class="small albumLeft">${leftLine()}</p>` +
         wallOf(endFrames().join('')) +
         awardRow() +
         (entries.length
@@ -298,6 +317,43 @@ const {
         btn('겪은 큰일로', () => trialWall(from), 'text wide albumLow'),
       { tab: 'trials' },
     )
+  }
+  // ── 첫사랑 ── 줄거리는 집마다 하나씩 온다(hearts.js). 못 만난 것은 어떻게 시작되는지와 언제쯤인지만 그림자로 건다.
+  const loveBook = {
+    eraser: ['짝꿍이 잘라 준 지우개', '필통에 반쪽짜리 지우개가 있는데 못 버리게 한다', '초6'],
+    silent: ['합창 연습을 안 빠지는 까닭', '노래를 싫어하던 아이가 합창 연습을 하루도 안 빠진다', '중1'],
+    pal: ['셋이 찍은 사진', '셋이 찍은 사진을 크게 키워서 보여 준다', '중1~중2'],
+    refuse: ['고백 편지에 답을 못 한 4일', '편지를 받고 나서 4일째 누구를 피해 다닌다', '중2'],
+    gloves: ['한 짝씩 나눠 낀 장갑', '새로 산 샴푸가 열흘 만에 없어진다', '중2~중3'],
+    library: ['토요일 도시락 2인분', '늦잠 자던 아이가 토요일 아침마다 도서관에 간다', '중3'],
+    secret: ['편의점 앞의 노란 머리', '편의점 앞에 같이 있던 사람이 누구인지 말을 안 한다', '중3'],
+    breakup: ['“나 사귀는 사람 있어”', '설거지하는 내 뒤에 와서 할 말이 있다고 한다', '고1'],
+  }
+  // 칸이 생기기 전에 겪은 집은 그 첫사랑의 첫 이야기를 읽었는지로 안다.
+  const lovesMet = (all) => {
+    const met = read('kipsi-met-2', [])
+    return Object.keys(loveBook).filter((id) => all.loves?.[id] || met.includes(hearts.plots[id].first))
+  }
+  function loveShelf(n = 0) {
+    const all = gatherLived(),
+      met = lovesMet(all),
+      picture = (id) => {
+        const e = storyOf(hearts.plots[id].first)
+        return albumImage(typeof e?.place === 'string' ? e.place : 'living')
+      }
+    const rows = Object.entries(loveBook)
+      .sort(([a], [b]) => met.includes(b) - met.includes(a))
+      .map(([id, [name, hint, when]]) => {
+        if (!met.includes(id)) return `<li class="wallFrame unmet"><span class="wallPicture">${picture(id)}</span><b>${hint}</b><small>${when}</small></li>`
+        const seen = Object.values(all.loves[id] || {}),
+          kids = [...new Set(seen.map((v) => calledName(v.child)))].join(', '),
+          line = seen.findLast((v) => v.line)?.line,
+          inside = `<span class="wallPicture">${picture(id)}<em>${when}</em></span><b>${name}</b><small>${kids || '만난 첫사랑'}</small>`
+        return `<li class="wallFrame met">${line ? btn(inside, () => leaf('첫사랑', `<div class="trial">${picture(id)}<p class="tag">${kids}</p><h3>${name}</h3><p>${line}</p></div>`, { back: () => loveShelf(n), tab: 'loves' })) : inside}</li>`
+      })
+    spread('첫사랑', 'loves', rows, 6, wallOf, n, {
+      lead: met.length ? '' : '<p class="small">아이마다 첫사랑이 하나씩 와요. 누구를 어떻게 좋아하는지는 키워 봐야 알아요.</p>',
+    })
   }
   // ── 아이 일기 ── 글은 story/diary.js, 어느 쪽을 읽을 수 있는지는 engine/recall.js 가 정한다.
   function openDiary(v, back) {
@@ -389,6 +445,7 @@ const {
       ['ends', '결말', `${found} / ${ends}`, 'family', endWall],
       ...(handy() && books.length ? [['books', '졸업한 아이들', String(books.length), 'album', kidsShelf]] : []),
       ['trials', '겪은 큰일', `${trials} / ${Object.keys(affairs).length}`, 'alert', trialWall],
+      ['loves', '첫사랑', `${lovesMet(all).length} / ${Object.keys(loveBook).length}`, 'heart', loveShelf],
       ...(typeof recall === 'undefined' ? [] : [['diary', '아이 일기', recall.count().join(' / '), 'bookmark', diaryShelf]]),
       ['kids', '아이 성향', `${sides} / ${kinds}`, 'heart', natureShelf],
       ['highs', '보낸 고등학교', `${Object.keys(all.highs).length} / ${Object.keys(highNames).length}`, 'cap', schoolShelf],
@@ -405,7 +462,7 @@ const {
     const awards = typeof awardShelf === 'function' ? awardShelf() : null
     leaf(
       '졸업 앨범',
-      `<div class="albumList">${shelves()
+      `<p class="small albumLeft">${leftLine()}</p><div class="albumList">${shelves()
         .map(([, name, count, pic, go]) => btn(`${icon(pic, 26)}<b>${name}</b><small>${count}</small>`, () => go()))
         .join('')}${awards?.found ? btn(`${icon('행운', 26)}<b>아이가 준 상장</b><small>${awards.found} / ${awards.all}</small>`, () => leaf('아이가 준 상장', awardRow(), { back: albumView })) : ''}</div>`,
     )
@@ -515,6 +572,8 @@ const {
     modal(
       can ? '여기서 저장해 두기' : '저장해 둔 때',
       (info ? noteBox(info, 'tip') : '') +
+        // 휴대폰에서는 칸 셋 아래에 두면 화면 밖이라 못 찾는다.
+        btn('저장 꺼내기와 넣기<small>다른 휴대폰이나 PC로 옮길 때 눌러요</small>', () => keepsafe.sheet(), 'wide ks-out') +
         '<p class="small">큰 결정을 앞두고 저장해 두면, 나중에 그때로 돌아가 다르게 해 볼 수 있어요.</p>' +
         slots +
         (previous
@@ -524,8 +583,7 @@ const {
               'wide',
             )
           : '') +
-        `<p class="sub">이 기기에만 저장돼요. ${nativeApp.on ? '앱을' : '브라우저 기록을'} 지우면 함께 사라져요. 꺼내 두면 다른 기기에서도 이어서 할 수 있어요.</p>` +
-        btn('저장 꺼내기와 넣기', () => keepsafe.sheet(), 'wide ks-out'),
+        `<p class="sub">이 기기에만 저장돼요. ${nativeApp.on ? '앱을' : '브라우저 기록을'} 지우면 함께 사라져요.</p>`,
     )
   }
 
@@ -786,6 +844,7 @@ const {
   return {
     keepRecord,
     wallCount,
+    leftOver,
     roundOf,
     albumView,
     canMakeCopy,

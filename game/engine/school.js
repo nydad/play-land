@@ -1176,6 +1176,13 @@ function riskIn(s, list, regular = false) {
   })
   return { none: mean(at.map(([p]) => p)), many: mean(at.map(([, n]) => n)) }
 }
+// 올해 지원자가 많거나 적다는 뉴스가 났거나, 작년에 비어서 올해 몰리기 쉬운 곳은 작년 선으로 붙인 이름표가 안 맞는다.
+// 그런 때만 올해 셈으로 다시 붙인 자리와 붙는 비율을 준다. 보통 해의 보통 학과면 null 이다.
+function fitThisYear(s, c, delta, room) {
+  if (!tideNews(s) && !quietAt(s, c)) return null
+  const odds = riskIn(s, [[c, delta, room]]).many
+  return { odds, level: Math.min(fitOdds.filter((p) => odds >= p).length, floorCap(room)) }
+}
 // 모의고사 성적으로 정시에 마음 놓고 갈 수 있는 가장 높은 자리. 수시에 하나라도 붙으면 정시를 못 쓰니, 이보다 낮은 데는 수시로 쓰지 않는다.
 function winterFloor(s) {
   const exam = s.mock.at(-1)

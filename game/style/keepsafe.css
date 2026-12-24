@@ -181,6 +181,7 @@ button.ks-big {
 /* 저장해 두기 창에서 여는 단추. 메뉴에 한 칸이 늘어도 PC 에서는 한 줄에 그대로 놓인다. */
 button.ks-out {
   min-height: 46px;
+  margin-bottom: 12px;
 }
 @media (min-width: 811px) {
   .mn-go {

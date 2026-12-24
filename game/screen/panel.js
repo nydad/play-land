@@ -1489,10 +1489,10 @@ const {
         const line =
           v == null
             ? ''
-            : `<span class="fp-meter" data-kind="${t.kind}" style="--v:${v};--z:${slide?.edge || 0};--end:${slide?.safe || 100}" role="img" aria-label="${slide ? `지금 ${v}, ${slide.left}` : `얼마나 심한지 100 가운데 ${v}`}">` +
+            : `<span class="fp-meter" data-kind="${t.kind}" style="--v:${v};--z:${slide?.edge || 0};--end:${slide?.safe || 100}" role="img" aria-label="${slide ? `지금 ${v}, ${slide.left}` : `${bigForms.wordOf(v)}`}">` +
               `<i>${slide ? { 부부: '부부 사이', 신뢰: tell(s, '{아이}이랑/랑 나'), 열정: tell(s, '{아이} 의욕') }[slide.key] : '얼마나 심한지'}</i>` +
               `<span class="fp-t"><u class="fp-f"></u>${slide ? `<s class="fp-edge" style="--at:${slide.edge}"></s><s class="fp-safe" style="--at:${slide.safe}"></s>` : ''}</span>` +
-              `<b class="fp-n">${v}</b>${slide ? `<small>${slide.left}</small>` : ''}</span>`
+              `<b class="fp-n">${slide ? v : t.kind === 'affair' ? '' : v}</b>${slide ? `<small>${slide.left}</small>` : ''}</span>`
         return (
           `<article class="fp-card" data-kind="${t.kind}" data-hot="${t.hot}"${t.ok ? ' data-ok' : ''}><h3>${t.name}${how}</h3>${line}` +
           `<p>${slide ? `${t.ok ? '' : `${t.tip}. `}${slide.safe}를 넘으면 챙기지 않아도 저절로 ${slide.fall}지지 않아요.` : t.tip.replace(/([가-힣])$/, '$1.')}</p>` +
@@ -2504,7 +2504,7 @@ const {
       const kept = s.keepsakes.find((r) => r.grade === g) || album.find((r) => Math.floor(r.turn / 12) === g && r.place != null)
       return (
         `<button type="button" class="fp-year" data-fp="grade:${g}">${kept ? snap(kept) : pic('album', 26)}` +
-        `<span><b>${grades[g]}</b><small>${kept?.title || '아직 사진이 없어요'}</small></span></button>`
+        `<span><b>${grades[g]}</b><small>${kept?.title ? photoTitle(kept, s) : '아직 사진이 없어요'}</small></span></button>`
       )
     }
     return (
@@ -2527,7 +2527,7 @@ const {
       backTo('기록') +
       `<h2 class="fp-grade">${grades[g]}</h2>` +
       (shots.length && !preview ? photoBook('wide', g) : '') +
-      (kept ? `<figure class="snap big">${snap(kept)}<figcaption><small>${stamp(kept)}</small><b>${kept.title}</b><span>${kept.line || ''}</span></figcaption></figure>` : '') +
+      (kept ? `<figure class="snap big">${snap(kept)}<figcaption><small>${stamp(kept)}</small><b>${photoTitle(kept, s)}</b><span>${kept.line || ''}</span></figcaption></figure>` : '') +
       (shots.length ? section('앨범', heap(shots, 2, (n) => `앨범 ${n}장 더 보기`)) : '') +
       (days.length ? more(`그 밖에 있었던 일 ${days.length}개`, heap(days, days.length)) : '') +
       (kept || shots.length || days.length ? '' : soft('아직 아무 일도 없었어요. 곧 생겨요.'))

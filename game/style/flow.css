@@ -1055,6 +1055,41 @@
 .fl-tag.clue {
   color: #195c57;
 }
+/* 아이가 어떻게 받아들일지 모르는 보기의 물음표 */
+.fl-tag.ask {
+  color: #6a3f86;
+}
+.fl-tag.ask u {
+  display: inline-block;
+  min-width: 17px;
+  font: 700 13px/17px Gal, monospace;
+  text-align: center;
+  text-decoration: none;
+  color: #fff8e3;
+  background: #7c4f9b;
+  border-radius: 3px;
+}
+/* 어떤 아이인지 얼마나 감이 왔는지 */
+.fl-sense {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+}
+.fl-sense i {
+  display: inline-flex;
+  flex: none;
+  gap: 3px;
+}
+.fl-sense u {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+}
+.fl-sense u.on {
+  background: currentColor;
+}
 /* 조짐이 보인 주에 한 번 물어볼 수 있다. */
 .fl-lines .fl-ask {
   display: flex;
@@ -3144,6 +3179,191 @@
   justify-content: space-between;
   gap: 10px;
 }
+/* 큰일의 꼴마다 색과 칸이 다르다. 시간과 다투는 일은 노란 달력, 편이 갈리는 일은 두 칸, 맡기는 일은 하늘색이다. */
+.ff[data-form='clock'] {
+  color: #4a3208;
+  background: #ffe9b3;
+  border-left-color: #d08a1e;
+}
+.ff[data-form='side'] {
+  color: #41214a;
+  background: #f0def2;
+  border-left-color: #9157a0;
+}
+.ff[data-form='wait'] {
+  color: #1c3a56;
+  background: #d9ebf7;
+  border-left-color: #3f7fb0;
+}
+.fl-dig.ff b:not(.ff-day) {
+  color: inherit;
+}
+.ff .ff-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 9px;
+}
+.fl-dig.ff .ff-day {
+  padding: 1px 8px 2px;
+  font: 700 15px/1.4 Gal, monospace;
+  color: #fff8e3;
+  background: #8a5410;
+  border-radius: 4px;
+}
+.fl-dig.ff .ff-day.near {
+  background: #a8322b;
+}
+#book .ff ul,
+.af .ff ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ff-todo {
+  display: grid;
+  gap: 1px;
+}
+.ff-todo li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.ff-todo u {
+  position: relative;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background: #fffdf1;
+  border: 2px solid #8a5410;
+  border-radius: 3px;
+}
+.ff-todo .on u {
+  background: #8a5410;
+}
+.ff-todo .on u::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 0;
+  width: 3px;
+  height: 6px;
+  border: solid #fff8e3;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.ff-todo .on > span {
+  text-decoration: line-through;
+  opacity: 0.75;
+}
+.ff-side {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.ff-side li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 6px;
+  padding: 3px 8px 4px;
+  background: #fff8;
+  border-radius: 4px;
+}
+.ff-side li > span {
+  grid-column: 1/-1;
+  font-size: 12.5px;
+}
+.ff-side li:is([data-sore='2'], [data-sore='3']) {
+  background: #ffd3c8;
+}
+.fl-sore {
+  display: inline-flex;
+  gap: 3px;
+}
+.fl-sore u {
+  width: 10px;
+  height: 10px;
+  background: #fffdf1;
+  border: 2px solid #9157a0;
+  border-radius: 50%;
+}
+.fl-sore u.on {
+  background: #b0402f;
+  border-color: #7a2321;
+}
+.ff-grow {
+  display: inline-flex;
+  gap: 3px;
+}
+.ff-grow u {
+  width: 24px;
+  height: 12px;
+  background: #fffdf1;
+  border: 2px solid #3f7fb0;
+  border-radius: 3px;
+}
+.ff-grow u.on {
+  background: #3f7fb0;
+}
+/* 보기 왼쪽의 번호 색도 꼴을 따라간다. */
+.ff ~ .fl-pick .fl-n {
+  color: #1a1830;
+}
+.ff[data-form='clock'] ~ .fl-pick .fl-n {
+  background: #ffd77a;
+}
+.ff[data-form='side'] ~ .fl-pick .fl-n {
+  background: #e3bfe8;
+}
+.ff[data-form='wait'] ~ .fl-pick .fl-n {
+  background: #a9d3ee;
+}
+.fl-affair[data-form='clock'] {
+  --face: #7a5210;
+}
+.fl-affair[data-form='side'] {
+  --face: #5f3270;
+}
+.fl-affair[data-form='wait'] {
+  --face: #275a82;
+}
+.fl-affair[data-form='clock'] i > u {
+  background: #ffe08a;
+}
+.fl-tag.form {
+  font-weight: 700;
+}
+.fl-curtain em {
+  padding: 5px 14px 7px;
+  font: 700 16px/1.4 Gal, monospace;
+  color: #fff4dc;
+  background: #1a1830e6;
+  border-radius: 5px;
+  animation: fl-in 0.35s 0.9s both;
+}
+.af .af-step {
+  margin-top: 9px;
+}
+.af .af-step small {
+  display: block;
+  font-size: 13px;
+}
+.fl-bign.words {
+  font-size: 15px;
+  line-height: 1.25;
+  white-space: normal;
+  text-align: right;
+}
+.fl-bign.words strong {
+  font-size: 19px;
+}
+/* 좁은 화면에서는 말이 길어 이름표와 한 줄에 못 선다. 말만 남긴다. */
+@media (max-width: 810px) {
+  #under .fl-bigrow:has(.words) > small {
+    display: none;
+  }
+}
 .fl-pips {
   display: inline-flex;
   flex: none;
@@ -3179,6 +3399,19 @@
 }
 .fl-heat .fl-heatbar {
   grid-template-columns: auto minmax(0, 1fr) auto;
+}
+/* 휴대폰에서는 앞의 말과 지금 말이 한 줄에 다 들어오게 줄이고, 남는 자리만 막대로 쓴다. */
+@media (max-width: 810px) {
+  .fl-heat > .fl-heatbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .fl-heatn {
+    font-size: 14px;
+  }
+  .fl-heatn s {
+    font-size: 12px;
+  }
 }
 /* 크게 잃는 것이 둘이면 표시가 두 줄이 되어도 다 적는다. */
 .fl-marks.two {
@@ -3506,5 +3739,26 @@
   }
   .go .fl-bigbar u {
     transition: none;
+  }
+}
+/* 낮은 노트북에서 글자를 크게 켠 때. 까닭을 묻는 큰일은 줄이 하나 더 있어서 셋째 보기가 화면 밑으로 밀린다. 글자는 두고 칸 사이만 줄인다. */
+@media (min-width: 811px) and (max-height: 720px) {
+  .big-pc #book:has(.fl-dig) #caption {
+    margin: 8px 0 6px;
+    padding: 5px 16px 6px;
+  }
+  .big-pc #book:has(.fl-dig) .capHead {
+    margin-bottom: 2px;
+  }
+  .big-pc #under .fl-picks:has(> .fl-dig) {
+    gap: 5px;
+  }
+  .big-pc #under .fl-picks > .fl-dig {
+    margin: 0;
+    padding: 3px 11px 4px;
+  }
+  .big-pc #book #under .fl-picks:has(> .fl-dig) > .fl-pick {
+    padding-top: 2px;
+    padding-bottom: 4px;
   }
 }

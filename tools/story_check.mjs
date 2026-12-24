@@ -48,6 +48,8 @@ const known = {
   // 이어지는 일과 그 뒤의 줄. 한 상자(affairStories, afterBook)에 여러 파일이 나눠 담는다.
   ...Object.fromEntries([...'abcdefghijklmnopqrst'].map((k) => [`affairs-${k}.js`, 'affairStories'])),
   ...Object.fromEntries(['a', 'b', 'c', 'd'].map((k) => [`after-${k}.js`, 'afterBook'])),
+  // 이야기와 그 뒤의 줄을 한 파일에 담는다. afterBook 을 채우므로 affairs.js 다음에 읽는다.
+  'stories-u.js': 'storiesU',
 }
 // 흐르는 한 줄을 모아 둔 파일
 const isLines = (f) => f.startsWith('feed') || f.startsWith('after') || f === 'slides.js'
@@ -284,7 +286,7 @@ const get = (code) => vm.runInContext(code, sandbox)
 const tell = get('tell')
 const loaded = {}
 // 고등학교 입시(highs.js)는 이야기의 글과 조건이 묻는 함수라 엔진 없이도 읽어 둔다.
-for (const file of ['highs.js', 'slides.js', 'affairs.js', 'paths.js', 'hearts.js']) {
+for (const file of ['highs.js', 'slides.js', 'affairs.js', 'forms.js', 'paths.js', 'hearts.js']) {
   try {
     vm.runInContext(codeOf(file).replace("'use strict'", ''), sandbox, { filename: file })
   } catch (e) {
@@ -307,7 +309,7 @@ for (const file of Object.keys(known).filter((f) => existsSync(join(root, seatOf
     if (Array.isArray(box)) loaded[file] = box.slice(before)
     else if (box) loaded[file] = Object.entries(box).filter(([id]) => !before.has(id))
     if (file.startsWith('affairs-')) affairsIn[file] = Object.entries(get('affairs')).filter(([k]) => !names.has(k))
-    if (/^(affairs|after)-/.test(file)) afterIn[file] = Object.entries(get('afterBook')).filter(([id]) => !told.has(id))
+    if (/^((affairs|after)-|stories-u)/.test(file)) afterIn[file] = Object.entries(get('afterBook')).filter(([id]) => !told.has(id))
   } catch (e) {
     if (files.includes(file)) errors.push(`${file}: 읽을 수 없다 — ${e.message}`)
   }
@@ -324,7 +326,7 @@ const extraIds = new Set()
 // 이야기가 어느 큰일에 딸렸는지와, 그 일에 숨은 속사정의 열쇠들
 const homeOf = new Map()
 for (const [key, a] of Object.values(affairsIn).flat())
-  for (const id of [a.open, a.good, a.bad, a.away, ...(a.beats || []).map((b) => b.id), ...Object.values(a.later || {}).map((l) => l?.[0])]) if (id) homeOf.set(id, [key, Object.keys(a.truths || {})])
+  for (const id of [a.open, a.good, a.bad, a.away, ...(a.extra || []), ...(a.beats || []).map((b) => b.id), ...Object.values(a.later || {}).map((l) => l?.[0])]) if (id) homeOf.set(id, [key, Object.keys(a.truths || {})])
 const withTruths = (id, list) => {
   const [key, truths] = homeOf.get(id) || []
   return truths?.length ? list.flatMap((s) => truths.map((t) => ({ ...s, truths: { [key]: t }, lastAffair: key }))) : list
@@ -429,7 +431,7 @@ for (const file of files.filter((f) => !isLines(f))) {
       const card = codeOf('once.js').split('\n').some((l) => /^\s*back: /.test(l) && l.includes(`'${e.id}'`))
       const beat = Object.values(affairsIn)
         .flat()
-        .some(([, a]) => [a.open, a.good, a.bad, a.away, ...(a.beats || []).map((b) => b.id), ...Object.values(a.later || {}).map((l) => l?.[0])].includes(e.id))
+        .some(([, a]) => [a.open, a.good, a.bad, a.away, ...(a.extra || []), ...(a.beats || []).map((b) => b.id), ...Object.values(a.later || {}).map((l) => l?.[0])].includes(e.id))
       if (!parent && !card && !beat) warns.push(`${at}: 이 사건으로 이어지는 선택이 없다`)
       turns = turns.length ? turns : [30, 60, 95, 112, 124]
     }
@@ -703,7 +705,7 @@ for (const file of files.filter((f) => afterIn[f]?.length)) {
       if (!r) return
       n++
       checkLine(`${file} ${id} [${i + 1}]`, r)
-      if (r.w != null && !(r.w >= 1 && r.w <= 8)) errors.push(`${file} ${id} [${i + 1}]: w ${r.w}`)
+      if (r.w != null && !(r.w >= 1 && r.w <= 14)) errors.push(`${file} ${id} [${i + 1}]: w ${r.w}`)
       if (r.slip) checkLine(`${file} ${id} [${i + 1}] slip`, r.slip)
       if (r.slip && !e.pick[i]?.risk) errors.push(`${file} ${id} [${i + 1}]: 틀어질 일이 없는 보기에 slip 이 있다`)
     })
@@ -757,12 +759,12 @@ for (const [file, list] of Object.entries(affairsIn).filter(([f]) => files.inclu
     for (const p of a.parts || []) if (!['good', 'bad'].includes(p)) errors.push(`${at}: parts '${p}'`)
     if (!['child', 'me', 'couple'].includes(a.who)) errors.push(`${at}: who '${a.who}'`)
     if (plain(a.name || '').length > 12) errors.push(`${at}: 이름표가 길다 '${a.name}'`)
-    for (const id of [a.open, a.good, a.bad, ...(a.beats || []).map((b) => b.id)]) if (id && !storyAt(id)) errors.push(`${at}: 이야기 '${id}' 가 없다`)
+    for (const id of [a.open, a.good, a.bad, ...(a.extra || []), ...(a.beats || []).map((b) => b.id)]) if (id && !storyAt(id)) errors.push(`${at}: 이야기 '${id}' 가 없다`)
     for (const k of Object.keys(a.push || {})) if (!['스트레스', '피로', '열정', '신뢰', '부부', '체력', '배우자', '예민', '친구', '집중'].includes(k)) errors.push(`${at}: push '${k}'`)
     for (const r of a.help?.role || []) if (!['near', 'work', 'info', 'us'].includes(r)) errors.push(`${at}: help.role '${r}'`)
     for (const d of a.help?.dir || []) if (!['study', 'balance', 'like', 'easy', 'save'].includes(d)) errors.push(`${at}: help.dir '${d}'`)
     // 이 일의 이야기들. 글이 앞에서 무엇을 겪었는지 물어볼 수 있다.
-    const mine = new Set([a.open, a.good, a.bad, a.away, ...(a.beats || []).map((b) => b.id)].filter(Boolean)),
+    const mine = new Set([a.open, a.good, a.bad, a.away, ...(a.extra || []), ...(a.beats || []).map((b) => b.id)].filter(Boolean)),
       seen = [...mine],
       eachText = (part, node, lo, hi, more = () => {}) => variants(`${at} ${part}`, node, seen).forEach((text) => (checkText(`${at} ${part}`, text, lo, hi), more(`${at} ${part}`, text)))
     // 무엇을 하면 잦아드는지는 셈과 글이 같은 카드를 말해야 한다.

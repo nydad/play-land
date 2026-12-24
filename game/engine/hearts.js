@@ -129,10 +129,11 @@ const hearts = (() => {
       at = draw(s, half + '/' + had, 0, more ? 3 : 5) + (had ? 3 : 0)
     return had <= +more && half !== draw(s, 'none', 5, 9) && s.turn % 6 >= at && s.turn > START && s.turn - (s.small?.at(-1) ?? -9) >= 2
   }
-  function small(s, taken, may = () => true) {
-    if (typeof storiesS === 'undefined' || !storiesS.length || !smallTurn(s)) return ''
+  // now 는 몇 주째 고를 일이 없어서 지금 하나가 있어야 할 때다(calendar.js 의 keepPace). 이때 온 만큼 그 반년의 차례가 준다.
+  function small(s, taken, may = () => true, now = false) {
+    if (typeof storiesS === 'undefined' || !storiesS.length || !(now || smallTurn(s))) return ''
     // 벌써 멈출 일이 있는 달은 비켜 간다. 조용한 달에 와야 멈추는 횟수가 늘지 않는다. 그 반년의 마지막 달이면 그냥 온다.
-    if (s.turn % 6 < 5 && s.queue.some((q) => !['season', 'mock', 'yearend'].includes(q.kind) && !passesBy(s, q))) return ''
+    if (!now && s.turn % 6 < 5 && s.queue.some((q) => !['season', 'mock', 'yearend'].includes(q.kind) && !passesBy(s, q))) return ''
     const met = s.flags.met || [],
       ready = storiesS.filter((e) => {
         const a = turnOf(e.from),

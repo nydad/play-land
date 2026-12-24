@@ -1,11 +1,11 @@
-# 학부모 1회차 그림 요청서 (출시판 마지막 22장)
+# 학부모 1회차 그림 요청서 (출시판 마지막 23장)
 
 그림을 그리는 에이전트에게 이 파일 하나만 넘긴다. 필요한 것은 모두 이 문서와 저장소에 있다. 예전 요청서는 읽지 않아도 된다.
 
 ## 0. 그대로 복사해서 넘길 말
 
 ```text
-nydad/play-land 저장소의 hakbumo-app 브랜치에서 docs/art-request.md 를 처음부터 끝까지 읽고, 거기 적힌 그림 22장을 그려 줘.
+nydad/play-land 저장소의 hakbumo-app 브랜치에서 docs/art-request.md 를 처음부터 끝까지 읽고, 거기 적힌 그림 23장을 그려 줘.
 - hakbumo-app 의 최신 커밋에서 codex/hakbumo-art 브랜치를 새로 만들어 거기에 커밋하고 푸시한다. hakbumo-app 과 main 에는 직접 올리지 않는다.
 - 그리기 전에 문서 2장에 적힌 본보기 그림(game/assets/*.webp)을 직접 열어 보고, 같은 사람이 그린 그림처럼 맞춘다. 본보기 그림은 그릴 때마다 함께 넣는다.
 - 1장 표의 차례대로 한 장씩 만든다. 한 장이 끝날 때마다 검사하고, 미리보기를 눈으로 보고, 통과하면 커밋한다. 중간에 멈춰도 그때까지 올린 그림은 쓸 수 있다.
@@ -46,6 +46,7 @@ nydad/play-land 저장소의 hakbumo-app 브랜치에서 docs/art-request.md 를
 | 20 | `things1` | 집에 남는 물건 1 | 8×3 | 1536×576 | 투명 | 좋음 | 아이 방, 거실, 수첩 |
 | 21 | `things2` | 집에 남는 물건 2 | 8×3 | 1536×576 | 투명 | 좋음 | 위와 같다 |
 | 22 | `pets` | 같이 사는 동물 | 4×6 | 768×1152 | 투명 | 좋음 | 동물을 키우는 집 |
+| 23 | `noodles` | 중국집 안 | 1 | 1672×941 | 꽉 참 | 좋음 | 셋이 짜장면을 먹으러 간 날. 한 판에 한두 번 |
 
 파일은 모두 `.webp` 다. 게임 그림은 `game/assets/이름.webp`, 스토어 그림 두 장(`icon-front`, `feature`)은 `store/art/이름.webp` 에 넣는다.
 
@@ -85,7 +86,7 @@ nydad/play-land 저장소의 hakbumo-app 브랜치에서 docs/art-request.md 를
 
 모든 프롬프트는 **[공통] + [종류] + 그림별 프롬프트** 차례로 이어 붙인다. [인물]은 `worried` `icon-front` `feature` `winter` `examcrowd` `bowed` `uniform` `elder` `second` `grow` 에만 [종류] 앞에 붙인다. 친구나 좋아하는 아이의 그림(`pals-girl` `pals-boy` `crush2`)에 붙이면 별 머리핀이 따라 나오니 붙이지 않는다.
 
-`icon-front` `feature` `troubles` `pets` 는 그림별 프롬프트에 판의 모양까지 적혀 있어 [종류]가 없다. `things1` `things2` 는 20, 21번 절의 앞부분이 [종류]를 대신한다. 앞뒤 말이 어긋나면 그림별 프롬프트를 따른다.
+`icon-front` `feature` `troubles` `pets` `noodles` 는 그림별 프롬프트에 판의 모양까지 적혀 있어 [종류]가 없다. `things1` `things2` 는 20, 21번 절의 앞부분이 [종류]를 대신한다. 앞뒤 말이 어긋나면 그림별 프롬프트를 따른다.
 
 [공통]
 
@@ -130,6 +131,7 @@ SHEET: 3 columns x 3 rows of full-bleed 16:9 pixel-art scenes, no gaps and no bo
 | 온몸 4×2 | 443.5×443.5 | RGBA. 발이 칸 바닥에서 20px 위에 있고 여덟 칸의 발 높이가 같다. 좌우 8px 이상 비움 |
 | 장소와 장면 3×3 | 557.3×313.7 | RGB. 투명한 곳 없음. 칸 사이에 선이나 여백 없음 |
 | 세로 장면 4×2 | 450×800 | RGB. 위와 같다 |
+| 한 장짜리 장면 `noodles` | 1672×941 | RGB. 칸을 나누지 않고 판 전체가 그림 한 장이다 |
 | 물건과 동물 | 192×192 | RGBA. 바닥이 칸 아래에서 10px 위. 좌우 6px 이상 비움 |
 
 - 파일 하나는 1,000KB 를 넘지 않는다. 처음에는 WebP 품질 95 안팎으로 저장하고(무손실은 거의 다 1,000KB 를 넘는다), 줄이는 일은 5장의 명령에 맡긴다. 스토어 그림 두 장은 명령이 줄이지 않으니 직접 1,000KB 아래로 맞춘다.
@@ -137,7 +139,7 @@ SHEET: 3 columns x 3 rows of full-bleed 16:9 pixel-art scenes, no gaps and no bo
 - 투명 배경을 바로 못 만들면 `#FF00FF` 단색 배경으로 뽑아 지운다. 외곽선에 분홍색이 남지 않게 한다.
 - 크기를 바꿀 때는 점을 그대로 늘리거나 줄이는 방식(nearest neighbour)만 쓴다. 흐리게 늘리면 도트가 뭉개진다.
 - 한 번에 여덟 칸이나 아홉 칸이 잘 안 나오면 한 줄이나 한 칸씩 뽑아 정해진 크기의 판에 붙여도 된다. 그때는 칸끼리 점의 크기, 선의 굵기, 얼굴 크기를 맞춘다.
-- `house2` 와 `outside` 는 게임이 사람을 왼쪽 아래와 오른쪽 아래에 세운다. 그 두 자리에는 중요한 물건을 두지 않는다.
+- `house2` 와 `outside`, `noodles` 는 게임이 사람을 왼쪽 아래와 오른쪽 아래에 세운다. 그 두 자리에는 중요한 물건을 두지 않는다.
 
 ## 4. 그림마다 할 일
 
@@ -628,6 +630,16 @@ ROW 5: 1 and 2 a palm-sized green pond turtle swimming, two leg phases. 3 the sa
 ROW 6: 1 and 2 a golden-brown hamster with a cream belly walking, two leg phases. 3 the same hamster sitting and holding a sunflower seed with both paws. 4 an EMPTY hamster cage filling the cell width with 6 px free on each side, about 130 px tall: blue tray, wood shavings, an exercise wheel on the right, a small blue house on the left, thin bars, no animal inside.
 ```
 
+### 23. `noodles` · 중국집 안
+
+셋이 중국집에 가서 짜장면을 먹는 이야기가 지금은 분식집이나 우리 집 밥상에서 벌어진다. 칸을 나누지 않고 한 장으로 그린다. 색과 선은 `places` 3번, 4번(고깃집, 국밥집)에 맞춘다. 사람은 게임이 얹는다. 휴대폰에서는 양옆이 잘리니 둥근 식탁을 가운데 60% 안에 둔다.
+
+```text
+ONE single full-bleed 16:9 pixel-art scene, not a sheet, no cells and no border lines. The inside of a small, ordinary neighbourhood Korean-Chinese restaurant in the early evening, same palette, outline and level of detail as reference "places", eye level, completely empty of people. In the centre a round table with three plain bowls of black-bean noodles, a shared plate of sweet-and-sour pork, a small dish of yellow pickled radish and raw onion, wooden chopsticks in paper sleeves and a steel water jug. Behind it a red-lacquered lattice partition, two round red paper lanterns, a half-open kitchen window with steam and a wok, a delivery box on the counter. Warm lamp light, a window onto a dusky street on one side. Simple, uncluttered areas in the lower left and lower right corners where characters will be placed. The menu board is a blank shape.
+```
+
+피할 것: 용 조각이나 금빛 기둥이 있는 큰 요릿집. 술병. 읽을 수 있는 메뉴판과 한자.
+
 ## 5. 검사하고 올리기
 
 준비: `python3 -m pip install pillow`. 모든 명령은 저장소 맨 위 폴더에서 돌린다.
@@ -671,7 +683,7 @@ ROW 6: 1 and 2 a golden-brown hamster with a cream belly walking, two leg phases
 | 48px 로 줄여도 사람 둘과 학사모가 보인다. 동그랗게 오려도 얼굴이 안 잘린다 | `icon-front` |
 | 왼쪽 45%가 비어 있고 아이가 나오지 않는다 | `feature` |
 | 같은 집, 같은 식탁, 같은 가구로 보인다 | `meals` `house2` `feature` |
-| 왼쪽 아래와 오른쪽 아래에 사람이 서도 중요한 물건이 안 가린다 | `house2` `outside` |
+| 왼쪽 아래와 오른쪽 아래에 사람이 서도 중요한 물건이 안 가린다 | `house2` `outside` `noodles` |
 | 이름표 자리(위에서 15~45%)와 단추 자리(맨 아래 12%)가 단순하다 | `troubles` |
 | 얼굴이 하나도 안 보인다. 다친 몸이나 싸움이 없다 | `troubles` `moments5` `cards2` |
 | 투명한 그림의 외곽선에 분홍색이나 흰색 테두리가 남지 않았다 | 배경이 투명한 그림 |
@@ -685,6 +697,7 @@ ROW 6: 1 and 2 a golden-brown hamster with a cream belly walking, two leg phases
 | 그림 | 이은 곳 |
 | --- | --- |
 | `worried`, `things1`, `things2`, `pets` | 등록하면 바로 나온다 |
+| `noodles` | 분식집이나 밥상 자리의 글에 중국집에 갔다는 말이 있을 때(`casting.js`). 이 그림이 오기 전까지는 전처럼 분식집, 국밥집, 밥상이 나온다 |
 | `outside` | 7번은 도서관 자리가 쓰고 치과 이야기는 전처럼 `town` 5번을 쓴다. 1번 마트, 2번 서점, 3번 시장, 4번 야간 자율 학습은 글에 그 말이 있을 때 쓴다 |
 | `icon-front` | `tools/icons.mjs --app`, `tools/app_icons.mjs`. 안드로이드는 사람과 바탕을 두 겹으로 내고 `ic_launcher.xml` 도 고친다. **그림을 넣은 뒤 `node tools/app_icons.mjs` 를 한 번 돌려야 바뀐다** |
 | `feature` | `tools/store_shots.mjs`. 이것도 다시 돌려야 바뀐다 |

@@ -386,8 +386,10 @@ header:has(~ #shell .rl) {
 }
 @media (min-width: 811px) {
   /* 세 칸으로 나뉜 첫 화면에서는 그림까지 넣으면 단추 이름이 두 줄이 된다 */
-  .rl-card > svg {
-    display: none;
+  /* 얼굴은 자리를 태그 안에 적어 둬서(art.js 의 avatar) 여기서 눌러야 안 보인다 */
+  .rl-card > svg,
+  .rl-card > .mug {
+    display: none !important;
   }
   .st-tale.heirs .st-picks {
     gap: 11px;

@@ -80,8 +80,12 @@
 
   // ── 3월의 부탁 ────────────────────────────────────────
   // 누르면 별이 붙고, 그 부탁이 무엇을 세는지와 해냈을 때 좋아지는 것이 바로 아래에 나온다.
-  const memo = (r, i, extra = '') =>
-    `<span class="ye-face">${face(r.who, mood(r), 44)}</span><span class="ye-words"><small>${whose(r)}의 부탁${extra}</small><b>${askTalk.memo(s, r)}</b></span>`
+  const memo = (r, i, extra = '', under = '') =>
+    `<span class="ye-face">${face(r.who, mood(r), 44)}</span><span class="ye-words"><small>${whose(r)}의 부탁${extra}</small><b>${askTalk.memo(s, r)}</b>${under}</span>`
+  // 어려움과 상. 세 장을 견주고 별을 고르라고 누르기 전부터 쪽지마다 적어 둔다.
+  const prizeNames = { 신뢰: '나와 사이', 열정: '의욕', 부부: '부부 사이', 체력: '내 체력', 성실: '꾸준함', 자율: '스스로 하기' }
+  const prize = (r) =>
+    `<span class="ye-prize"><em data-lv="${r.lv}">${askTalk.level(r)}</em>${readEffects(asks.giftOf(s, r.who, true, r.lv)).map(([k, n]) => `<i>${prizeNames[k] || k} <b>+${n}</b></i>`).join('')}</span>`
   function askView(item) {
     const list = s.asks?.y === year(s) ? null : asks.offers(s)
     if (!list?.length) return done()
@@ -96,7 +100,7 @@
         n.setAttribute('aria-pressed', k === i)
       })
       box.querySelector('.ye-tell').innerHTML =
-        `<p>${askTalk.rule(s, r)}</p><div><small>${askTalk.due(s, r)} 해내면</small>${movedRow(readEffects(asks.giftOf(s, r.who, true)))}</div>`
+        `<p>${askTalk.rule(s, r)}</p><small>${askTalk.due(s, r)}예요. 별을 안 붙이면 상은 ${readEffects(asks.giftOf(s, r.who, false, r.lv)).map(([k, n]) => `${prizeNames[k] || k} +${n}`).join(', ')}뿐이에요.</small>`
       const go = box.querySelector('.yr-go')
       go.disabled = false
       go.textContent = '이 부탁에 별 붙이기'
@@ -111,9 +115,9 @@
     }
     write(
       `<div class="ye-fridge"><h1>${s.askLog?.length ? '올해의 부탁' : '냉장고에 붙은 부탁 ' + ['', '한', '두', '세'][list.length] + ' 장'}</h1>` +
-        `<p class="ye-lead">별은 하나에만 붙여요.${s.askLog?.length ? '' : ' 못 해내도 괜찮아요.'}</p>` +
+        `<p class="ye-lead">별을 붙인 부탁만 큰 상을 줘요.${s.askLog?.length ? '' : ' 못 해내도 깎이는 건 없어요.'}</p>` +
         `<div class="ye-memos">${list
-          .map((r, i) => btn(memo(r, i, askTalk.was(r) ? `<em>${askTalk.was(r)}</em>` : '') + starShape, () => pick(i), `ye-memo ye-${r.who}`))
+          .map((r, i) => btn(memo(r, i, askTalk.was(r) ? `<em>${askTalk.was(r)}</em>` : '', prize(r)) + starShape, () => pick(i), `ye-memo ye-${r.who}`))
           .join('')}</div>` +
         '<div class="ye-tell"><p>어느 부탁을 제일 먼저 들어줄까요?</p></div>' +
         btn('별 붙일 부탁을 눌러 주세요', go, 'yr-go gold', true) +
@@ -157,7 +161,9 @@
   }
   // 하나씩 뒤집는 장. 카드를 눌러도 되고 아래 단추를 되풀이해 눌러도 된다. 다 뒤집으면 단추가 바뀐다.
   function flips(item, { title, lead, cards, word, cls, after }) {
-    let open = 0
+    // 다 뒤집어 보고 ‘오늘은 여기까지’에서 돌아온 장은 뒤집힌 채로 둔다.
+    const seen = item.seen === item.page
+    let open = seen ? cards.length : 0
     enter('end', { place: 'living', who: 'none' })
     const draw = () => {
       $('paper').querySelector('.ye-end').dataset.open = open
@@ -172,19 +178,20 @@
       sound(cards[i].good ? 'stamp' : 'page')
       if (cards[i].star && cards[i].good) later(260, () => sound('success'))
       open = $('paper').querySelectorAll('.ye-card.open').length
+      if (open === cards.length) item.seen = item.page
       if (open === cards.length && after) $('paper').querySelector('.ye-after').innerHTML = after
       draw()
     }
     const next = () => flip([...$('paper').querySelectorAll('.ye-card')].findIndex((n) => !n.classList.contains('open')))
     write(
       `<div class="ye-end ${cls}"><h1>${title}</h1>${lead ? `<p class="ye-lead">${lead}</p>` : ''}` +
-        `<div class="ye-cards">${cards.map((c, i) => btn(c.front, () => flip(i), 'ye-card ' + (c.cls || ''))).join('')}</div>` +
-        '<p class="ye-after"></p><div class="ye-foot yr-two"></div></div>',
+        `<div class="ye-cards">${cards.map((c, i) => btn(seen ? c.back : c.front, () => flip(i), 'ye-card ' + (c.cls || '') + (seen ? ' open' : ''))).join('')}</div>` +
+        `<p class="ye-after">${(seen && after) || ''}</p><div class="ye-foot yr-two"></div></div>`,
     )
     draw()
     music('warm')
   }
-  const seal = (r) => `<span class="ye-seal${r.ok ? '' : ' ye-no'}">${r.ok ? '해냈<br>어요' : asks.kinds[r.key].each || asks.kinds[r.key].unit === '번' ? `${r.got}<i>/${r.need}</i>` : '못 채움'}</span>`
+  const seal = (r) => `<span class="ye-seal${r.ok ? '' : ' ye-no'}">${r.ok ? '해냈<br>어요' : r.half ? '줄여서<br>해냄' : ['달', '번'].includes(asks.kinds[r.key].unit) ? `${r.got}<i>/${r.need}</i>` : '못 채움'}</span>`
   function stampPage(item) {
     const list = asks.settle(s),
       good = list.filter((r) => r.ok).length
@@ -211,7 +218,7 @@
     const k = klass.deal(s),
       room = `${grades[k.y]} ${k.cls}반`,
       buddy = k.list.find((r) => r.who === 'buddy'),
-      kind = { buddy: '단짝', crush: '좋아하는 아이', neighbor: '옆집 아이', pal: '같이 노는 친구' }
+      kind = { buddy: '단짝', crush: s.heart?.state === 'dating' ? '사귀는 아이' : '좋아하는 아이', neighbor: '옆집 아이', pal: '같이 노는 친구' }
     save()
     flips(item, {
       cls: 'ye-klass',

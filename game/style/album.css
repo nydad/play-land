@@ -121,14 +121,31 @@
   right: 2%;
   transform: scaleX(-1);
 }
+/* 네모난 사진에서 키대로 세우면 앞사람이 뒷사람을 통째로 가린다. 폭도 함께 보고 양옆으로 조금 비켜 선다. */
+.photo .us2 .mug {
+  width: min(88cqh, 66cqw) !important;
+  height: min(88cqh, 66cqw) !important;
+}
+.photo .us2 .mug:nth-child(1) {
+  left: min(2%, 58cqw - 64cqh);
+}
+.photo .us2 .mug:nth-child(2) {
+  right: min(2%, 58cqw - 64cqh);
+}
 .photo .us3 .mug {
-  width: 76cqh !important;
-  height: 76cqh !important;
+  width: min(76cqh, 56cqw) !important;
+  height: min(76cqh, 56cqw) !important;
+}
+.photo .us3 .mug:nth-child(1) {
+  left: min(2%, 45cqw - 56cqh);
+}
+.photo .us3 .mug:nth-child(2) {
+  right: min(2%, 45cqw - 56cqh);
 }
 .photo .us3 .mug:nth-child(3) {
-  left: calc(50% - 40cqh);
-  width: 80cqh !important;
-  height: 80cqh !important;
+  left: calc(50% - min(40cqh, 29cqw));
+  width: min(80cqh, 58cqw) !important;
+  height: min(80cqh, 58cqw) !important;
 }
 .photo .us1 .mug {
   left: calc(50% - 47cqh);

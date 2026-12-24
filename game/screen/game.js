@@ -226,9 +226,12 @@ function fitStage() {
       rows = [...(box?.querySelectorAll('.fl-gauges > li:not(.fl-gnote)') || [])],
       note = box?.querySelector('.fl-gnote'),
       last = rows.length > (box?.querySelector('.fl-pips') ? 1 : 2) && rows.at(-1),
-      out = box?.querySelector('.fl-cause') || (note && note.dataset.lv !== 'bad' && note) || last || note || box?.querySelector('.fl-gauges ~ .chipRow')
+      // 큰 막대가 있는 날은 덜 움직인 막대가 따로 없다. 알게 된 것에 붙은 덧말부터 뺀다.
+      wide = box?.querySelector('.fl-big') && (box.querySelector('.learn small:not(.fl-sense)') || box.querySelector('.fl-heat > span')),
+      out = box?.querySelector('.fl-cause') || (note && note.dataset.lv !== 'bad' && note) || last || note || box?.querySelector('.fl-gauges ~ .chipRow') || wide
     if (out) {
       if (out === last && last.nextElementSibling) last.nextElementSibling.remove()
+      if (out.previousElementSibling?.tagName === 'BR') out.previousElementSibling.remove()
       out.remove()
       return fitStage()
     }

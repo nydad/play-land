@@ -291,6 +291,8 @@ const {
       [21, '늦은 저녁', 'l'],
       [21, '저녁 밥상', 'l'],
     ],
+    // 칸을 나누지 않은 한 장(singles)
+    noodles: [[14, '중국집', 'l']],
     house2: [
       [0, '현관'],
       [0, '현관', 'l'],
@@ -316,8 +318,10 @@ const {
   }
   // 나중에 온 그림(docs/art-request.md, 옛 요청서는 docs/history/art). 들어와 등록되면, 빌려 쓰던 자리 대신 이름표가 맞는 이야기에 쓴다.
   // [새 그림, 빌려 쓰던 자리, 이름표나 글에 있어야 할 말, 그 빛일 때만]
+  const singles = new Set(['title', 'noodles'])
   const lent = [
     ['places:3', 'snack street', /고기|고깃|갈빗/],
+    ['noodles:1', 'snack dinner', /중국집/],
     ['places:4', 'snack', /국밥|국집|순두부|냉면|칼국|우동|돈가스|중국집/],
     ['places:5', 'snack', /햄버거/],
     ['places:9', 'street', /헬스장$/],
@@ -335,8 +339,8 @@ const {
     ['outside:9', 'snack street', /치킨집|호프집/],
   ].map(([to, from, tag, light]) => ({ to, from: new Set(words(from)), tag, light }))
   function lentTo({ place, tag = '', light = '' }) {
-    const hit = lent.find((v) => v.from.has(place) && v.tag.test(tag) && (!v.light || v.light.test(light)))
-    return hit && listed(hit.to.split(':')[0]) ? hit.to : place
+    const hit = lent.find((v) => v.from.has(place) && v.tag.test(tag) && (!v.light || v.light.test(light)) && listed(v.to.split(':')[0]))
+    return hit ? hit.to : place
   }
   // ‘집에 가는 길’ 그림은 차 안이다. 걸어서 온 날은 우리 동네 길을, 버스를 탄 날은 버스 안을 보여 준다.
   function homeward(place, { text = '', light = '' }, o) {
@@ -622,11 +626,10 @@ const {
       for (const bit of bits) {
         const { x, y, w, h } = cellIn(name, bit.i),
           [l, t] = [Math.floor(x), Math.floor(y)]
-        // 표지는 칸을 나누지 않은 한 장이다.
-        if (name === 'title') bit.pic = all
+        if (singles.has(name)) bit.pic = all
         else bit.pic = await createImageBitmap(all, l, t, Math.ceil(x + w) - l, Math.ceil(y + h) - t)
       }
-      if (name !== 'title') all.close()
+      if (!singles.has(name)) all.close()
     } catch {
       // 파일을 바로 연 화면이나 오래된 브라우저에서는 오리지 못한다. 그때는 시트를 그대로 그린다.
     }
@@ -1928,8 +1931,8 @@ const {
   }
   // 물건이나 뒷모습 하나로 말하는 그림. 그 위에 사람을 세우지 않는다.
   const wordless = (spot) => spot.fresh && /^(moments|meals)/.test(spot.sheet) && !(spot.sheet === 'moments3' && spot.cell > 6)
-  // 표지는 칸을 나누지 않은 한 장이다. 3x3 칸으로 치면 첫 칸의 세 배 크기다.
-  const wholeOf = (sheet) => (sheet === 'title' ? [0, 0, 3] : null)
+  // 표지와 중국집은 칸을 나누지 않은 한 장이다. 3x3 칸으로 치면 첫 칸의 세 배 크기다.
+  const wholeOf = (sheet) => (singles.has(sheet) ? [0, 0, 3] : null)
   // 새 그림이 손에 있으면 그것을, 아니면 지금 그림이나 코드로 그린 장면을 고른다.
   function settle(spot) {
     if (spot.art && listed(spot.art[0])) {

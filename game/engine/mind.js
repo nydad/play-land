@@ -208,6 +208,12 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     return say(s, key, words)
   }
 
+  // 큰일의 꼴마다 화면에 적힌 것(forms.js). 할 일이 되는 보기, 더 서운한 쪽을 달래는 보기, 아이 힘이 자라는 보기를 친다.
+  function formWorth(f) {
+    if (f.form === 'clock') return f.does.length * 9 - f.d * 0.5
+    if (f.form === 'side') return f.to === 2 ? 3 + f.sore[0] + f.sore[1] : f.to == null ? 0 : (f.sore[f.to] - f.sore[1 - f.to]) * 2.5
+    return f.way === 1 ? 3 : 0
+  }
   // ── 보기 하나를 저울에 올린다 ──────────────────────────
   // 무엇 때문에 몇 점인지를 갈래마다 적어 둔다. 그래야 까닭이 거짓말을 안 한다.
   function weigh(s, p, way, t, key) {
@@ -215,7 +221,8 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       put = {},
       add = (cat, n) => (put[cat] = (put[cat] || 0) + n)
     let cost = 0
-    for (const c of p.chips || []) {
+    // 물음표로 가린 것도 자동 부모는 어림해서 본다.
+    for (const c of [...(p.chips || []), ...(p.hidden?.chips || [])]) {
       const dir = c.good ? 1 : -1
       if (moneyKeys.includes(c.key)) {
         const thin = s.현금 < 0 ? 3.2 : 1 + t.현금 * 1.6,
@@ -232,6 +239,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     add('방식', manner[way][p.mark] || 0)
     // 이어지는 큰일을 잦아들게 하는 쪽. 아주 급할 때일수록 크게 본다.
     if (p.heat && p.heatShown) add('이어지는일', -p.heat * (0.12 + (s.affair?.heat ?? 40) / 420))
+    if (p.form) add('이어지는일', formWorth(p.form))
     // 까닭을 모를 때는 알아보는 쪽에 마음이 간다. 한 걸음 물러나 듣는 부모일수록 그렇다.
     if (p.clue) add('알아보기', { study: 2, balance: 4, like: 5, easy: 1.5, save: 2.5 }[way])
     if (p.lean) add('목표', p.lean)

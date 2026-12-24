@@ -386,6 +386,7 @@ const keepsafe = (() => {
       ),
       kids: cells('kids', (k) => natures.some((n) => n.key === k), (r) => whole(r.side, 0, 20)),
       highs: cells('highs', word, (r) => typeof r.school === 'string'),
+      loves: cells('loves', (k) => Object.hasOwn(hearts.plots, k), (r) => typeof r.line === 'string'),
     }
   }
   const vowsIn = (raw) => {
@@ -583,7 +584,9 @@ const keepsafe = (() => {
     const z = all[slot],
       books = all[archiveKey]?.length || 0,
       pins = all[bookmarkKey]?.filter(Boolean).length || 0,
-      more = [books && `졸업 앨범 ${books}권`, pins && `따로 저장해 둔 것 ${pins}개`].filter(Boolean).join(', ')
+      // 바로 전 저장에 있는 집도 같이 나간다(gather). 다른 사람한테 파일을 줄 때 모르고 넘기지 않게 누구네인지 적는다.
+      before = all[previousKey]?.family ? all[previousKey] : null,
+      more = [before && tell(before, `‘바로 전 저장’에 있는 {아이}네(${stamp(before)})`), books && `졸업 앨범 ${books}권`, pins && `따로 저장해 둔 것 ${pins}개`].filter(Boolean).join(', ')
     // 누른 다음에 눌러 담으면 사파리가 ‘사람이 누른 것이 아니다’라며 막는다. 창을 열 때 미리 담아 둔다.
     packed = null
     const job = pack()
@@ -591,7 +594,7 @@ const keepsafe = (() => {
     open(
       '저장 꺼내기와 넣기',
       say(info) +
-        (z ? card(z, more && more + '도 함께 꺼내요') : `<div class="ks-card"><div><b>졸업 앨범</b><small>${more}</small></div></div>`) +
+        (z ? card(z, more && '함께 꺼내는 것: ' + more) : `<div class="ks-card"><div><b>졸업 앨범</b><small>${more}</small></div></div>`) +
         (info
           ? ''
           : problem

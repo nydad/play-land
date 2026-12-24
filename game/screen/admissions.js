@@ -786,9 +786,13 @@ const admitKit = (() => {
       gap = know ? real : rumor(c, real)
     // 점수가 넉넉해도 수능 최저가 빠듯하면 안정이 아니다. 딱 맞으면 적정, 한 등급 모자라면 소신, 더 모자라면 무리로 친다(school.js 의 floorCap).
     const room = regular ? null : floorRoom(c, lastMock()),
-      fit = fits[Math.min(fits.indexOf(gap), floorCap(room))]
+      last = fits[Math.min(fits.indexOf(gap), floorCap(room))],
+      // 지원자가 몰리는 해에 ‘안정’이라고 적어 두고 다섯 명쯤 붙는다고 하면 안 된다. 이름표도 올해 셈으로 붙이고, 작년 선으로는 무엇이었는지 was 에 남긴다.
+      now = regular || !last ? null : fitThisYear(s, c, know ? delta : deltaIn(c, fits.indexOf(gap)), room),
+      fit = now ? fits[now.level] : last,
+      was = fit === last ? '' : last[0]
     // 작년에 지원자가 적었던 곳은 올해 몰리기 쉽다. 카드에 적어 두어야 나중에 억울하지 않다.
-    return { c, regular, score, mark, delta, floor, room, quiet: !regular && quietAt(s, c), real, know, gap, fit, near: offerCosts(s, c).local }
+    return { c, regular, score, mark, delta, floor, room, quiet: !regular && quietAt(s, c), real, know, gap, fit, now, was, near: offerCosts(s, c).local }
   }
   const floorShy = (c) => {
     const f = floorOf(c, lastMock())
@@ -810,11 +814,13 @@ const admitKit = (() => {
   }
   // 지원자가 몰리거나 줄 거라는 소식이 난 해에는 이름표만큼 안 붙는다. 그해에는 올해 셈으로 적어야 걱정 한 줄과 어긋나지 않는다.
   function chanceLine(p) {
-    const news = p.regular ? 0 : tideNews(s)
-    if (!news) return fitChance[p.fit[0]]
-    const n = Math.min(9, Math.round(10 * riskIn(s, [[p.c, p.know ? p.delta : deltaIn(p.c, fits.indexOf(p.gap)), p.room]]).many))
-    return (news > 0 ? '올해는 지원자가 많아서 ' : '올해는 지원자가 줄어서 ') + (n ? '열 명이 내면 ' + count[n] + ' 명쯤 붙어요' : '거의 못 붙어요')
+    if (!p.now) return fitChance[p.fit[0]]
+    const news = tideNews(s),
+      n = Math.min(9, Math.round(10 * p.now.odds))
+    return (news > 0 ? '올해는 지원자가 많아서 ' : news < 0 ? '올해는 지원자가 줄어서 ' : '올해는 몰릴 수 있어서 ') + (n ? '열 명이 내면 ' + count[n] + ' 명쯤 붙어요' : '거의 못 붙어요')
   }
+  // 이름표가 작년 선으로 본 것과 다르면 왜 다른지 한마디
+  const wasLine = (p) => (p.was ? '작년 선으로는 ' + p.was + ', 올해는 ' + (tideNews(s) < 0 && fits.indexOf(p.fit) > fits.findIndex((v) => v[0] === p.was) ? '한산' : '몰림') : '')
   // 작년 합격선과 우리 성적을 나란히 적는다. 수시는 내신 등급, 정시는 백분위다(school.js 의 lineWords, ourWords).
   // 실기와 논술은 내신으로 뽑지 않으니 합격선이라고 하지 않고, 작년에 붙은 아이들의 내신만 알려 준다.
   const sideBySide = ({ c, regular, score }) => {
@@ -937,7 +943,7 @@ const admitKit = (() => {
         (!regular && c.min !== '없음' && p.floor !== false
           ? p.room != null && p.room < 1 ? '<u class="no">최저 빠듯해요</u>' : '<u>수능 최저</u>'
           : '') +
-        (p.quiet ? '<u class="no">작년에 지원자가 적었어요</u>' : '') +
+        (p.was ? '<u class="no">' + wasLine(p) + '</u>' : p.quiet ? '<u class="no">작년에 지원자가 적었어요</u>' : '') +
         (highOwes(s, c) ? '<u class="no">가면 ' + (s.school === highNames.gift ? '영재학교' : '과학고') + '에 돌려줄 돈 ' + won(highOwes(s, c)) + '</u>' : '') +
         '</span><span class="ad-by ' +
         why[1] +
@@ -966,7 +972,7 @@ const admitKit = (() => {
       [2, 'ad-why', kindLine(c, regular) + '.' + (cause ? ' ' + cause + '.' : '')],
       [0, 'ad-why no', low || tight ? floorShort(c) + (tight ? ' 한 등급만 떨어져도 못 맞춰요.' : '') : ''],
       [5, 'ad-why ok', p.floor && !tight ? '지난 모의고사만큼 보면 수능 최저를 맞춰요.' : ''],
-      [3, 'ad-why no', p.quiet ? '작년에 지원자가 적었던 곳이라 올해는 몰릴 수 있어요.' : ''],
+      [3, 'ad-why no', !chance && p.was && !low ? wasLine(p) + '.' : p.quiet ? '작년에 지원자가 적었던 곳이라 올해는 몰릴 수 있어요.' : ''],
       [1, 'ad-why no', owesLine(c)],
       // 까닭이 수능 최저 얘기거나 집에서 다닌다는 말이면 바로 위에서 했다.
       [why[1] === 'own' ? 1 : 4, 'ad-why ' + why[1], why[0] && !(low && why[1] === 'no') && !(p.near && !c.free && why[0] === placeLine(c)) ? T(why[0]) : ''],
@@ -1000,7 +1006,7 @@ const admitKit = (() => {
           (blank ? '등급 없음' : big(ours)) +
           '</strong></span></span>'
         : '<span class="ad-vs none">' + fitSay[p.gap[0]] + (p.know ? '.' : '. 소문으로 들은 거예요.') + '</span>') +
-      (chance ? '<span class="ad-odds">' + (low ? '수능 최저를 못 맞추면 떨어져요' : p.fit[0] === '무리' ? '작년에 붙은 아이들보다 많이 모자라요' : chanceLine(p)) + '.</span>' : '') +
+      (chance ? '<span class="ad-odds">' + (low ? '수능 최저를 못 맞추면 떨어져요' : p.fit[0] === '무리' && !p.was ? '작년에 붙은 아이들보다 많이 모자라요' : chanceLine(p)) + '.' + (p.was && !low ? ' <small>' + wasLine(p) + '.</small>' : '') + '</span>' : '') +
       notes.filter((v) => keep.includes(v[0])).map((v) => '<span class="' + v[1] + '">' + v[2] + '</span>').join('') +
       more
     )
@@ -1056,6 +1062,7 @@ const admitKit = (() => {
       (p.floor == null || (brief && p.floor)
         ? ''
         : '<span class="ad-why ' + (p.floor && p.room >= 1 ? 'ok' : 'no') + '">' + floorShort(c) + (p.floor && p.room < 1 ? ' 한 등급만 떨어져도 못 맞춰요.' : '') + '</span>') +
+      (p.was ? '<span class="ad-why no">' + wasLine(p) + '.</span>' : '') +
       (p.quiet ? '<span class="ad-why no">작년에 지원자가 적었던 곳이에요. 올해는 몰릴 수 있어요.</span>' : '') +
       (owesLine(c) ? '<span class="ad-why no">' + owesLine(c) + '</span>' : '') +
       extra
@@ -1085,6 +1092,13 @@ const admitKit = (() => {
   // 잠깐 따로 지내는 달에도 큰일이 있는 날에는 셋이 앉는다.
   const visit = () => (on(s, 'separate') ? small(T('{시댁}에 가 있는 {짝}도 오늘은 집에 왔어요.')) : '')
   const seal = { win: '합격', wait: '예비', fail: '불합격', out: '끝' }
+  // 한 학교에 두 장을 냈으면 이름만으로는 어느 원서인지 몰라 과를 적는다.
+  const tab = (list, id) => {
+    const c = colleges[id],
+      name = c.school.replace(/대학교?$/, ''),
+      twice = list.filter(([v]) => colleges[v].school === c.school).length > 1
+    return !twice ? name : list.length > 3 ? c.major : name + ' ' + c.major
+  }
   // 원서를 쓸 때 채운 봉투가 발표 때 그대로 다시 나온다.
   const strip = (list) =>
     '<div class="ad-strip" style="--n:' +
@@ -1098,7 +1112,7 @@ const admitKit = (() => {
           '" title="' +
           colleges[id].title +
           '"><b>' +
-          colleges[id].school.replace(/대학교?$/, '') +
+          tab(list, id) +
           '</b><i>' +
           (seal[state] || (state === 'now' ? '지금' : '')) +
           '</i></span>',
@@ -2351,7 +2365,11 @@ function applicationDesk(regular) {
     K.go(item, 'spread', { at: null, redo: false, more: false })
   }
   function levelOf(id) {
-    return fitAt(s, colleges[id], regular).level
+    const c = colleges[id],
+      { delta, level } = fitAt(s, c, regular),
+      now = regular || !level ? null : fitThisYear(s, c, delta, floorRoom(c, s.mock.at(-1)))
+    // 봉투에 적힌 이름표와 같은 셈이라야 담임이 ‘안정’이라고 권한 곳에 ‘적정’이 붙지 않는다.
+    return now ? Math.max(1, now.level) : level
   }
 
   // 식탁 위의 봉투. 식구와 전화 너머의 사람들이 한 장씩 얹고, 다 찬 다음에 마음에 안 드는 것만 바꾼다.
@@ -2703,12 +2721,15 @@ function applicationDesk(regular) {
     K.go(item, regular && entries.length ? 'watch' : 'send', { at: null, redo: false })
   }
 
-  // 아이가 내민 곳 옆에 {짝}이 내미는 한 곳
+  // 아이가 내민 곳 옆에 {짝}이 내미는 한 곳. 둘이 똑같이 안정이면 견줄 것이 없다.
+  // 아이가 높이 쓰면 {짝}은 붙을 데를, 아이가 붙을 데를 말하면 {짝}은 조금 높은 데를 내민다.
   function ours() {
+    const his = kid && K.plan(kid, regular).real[0],
+      likes = his === '안정' ? { 안정: -6, 적정: 7, 소신: 5, 무리: -12 } : { 안정: 9, 적정: his === '적정' ? -4 : 4, 소신: -4, 무리: -12 }
     const rate = (c) => {
       const p = K.plan(c, regular)
       return (
-        ({ 안정: 9, 적정: 4, 소신: -4, 무리: -12 }[p.real[0]] ?? 0) +
+        (likes[p.real[0]] ?? 0) +
         (p.near ? 4 : 0) -
         (p.floor === false ? 9 : 0) +
         (p.real[0] === '무리' ? p.delta * 0.3 : c.cut * 0.08) -
@@ -2840,6 +2861,14 @@ function applicationDesk(regular) {
           : q.near && !p.near
             ? '“어차피 높이 쓸 거면 집에서 다닐 수 있는 데가 낫지 않아?”'
             : '“어차피 높이 쓸 거면 여기는 어때? 나는 여기가 더 끌리는데.”'
+        : q.fit[0] !== p.fit[0] && q.delta < p.delta
+          ? regular
+            ? '“거기는 붙겠지. 세 장이니까 한 장은 더 높이 써 보자.”'
+            : '“거기는 붙겠지. 여섯 장이니까 한 장은 더 높이 써 보자.”'
+        : q.near && !p.near
+          ? '“거기도 좋은데 방을 얻어야 하잖아. 여기는 집에서 다닐 수 있어.”'
+        : K.costMost(mine) < K.costMost(kid) - 100
+          ? '“거기도 좋은데 등록금 봤어? 여기가 훨씬 덜 들어.”'
         : kid.kind === '실기' && mine.kind === '종합'
           ? '“거기도 좋지. 근데 실기는 하루에 다 정해지잖아. 여기는 그동안 한 걸 봐 준대.”'
           : '“거기도 좋지. 근데 나는 여기가 더 낫겠는데.”'
@@ -2910,7 +2939,7 @@ function applicationDesk(regular) {
                     return why
                   }) +
                   (mine
-                    ? say('“둘 다 넣자.”', '두 곳 다 원서를 내요.', '열정+2 부부+2 스트레스+2', () => {
+                    ? say('“둘 다 넣자.”', regular ? '세 장 중 두 장을 써요.' : '여섯 장 중 두 장을 써요.', '열정+2 부부+2 스트레스+2', () => {
                         slip(kid, 0)
                         slip(mine, 1)
                         discussApplication(s, regular, true)
@@ -2935,7 +2964,7 @@ function applicationDesk(regular) {
                           applyEffects(s, '부부+4 신뢰-5 열정-2')
                           return again
                             ? '“나 민증도 나왔는데 내 말은 아직도 참고만 해?” {아이}이/가 젓가락을 내려놓았다. 다 큰 애를 아직 어린애 취급한 것 같아 미안했다.'
-                            : '“내 얘기 듣긴 들었어?” {아이}이/가 젓가락을 내려놓았다. 떨어질까 봐 그랬다고 했지만 {아이}은/는 아직도 화가 나 있다.'
+                            : '“내 얘기 듣긴 들었어?” {아이}이/가 젓가락을 내려놓았다. ' + (q.delta < p.delta ? '더 높은 데도 써 볼 만해서' : '떨어질까 봐') + ' 그랬다고 했지만 {아이}은/는 아직도 화가 나 있다.'
                         },
                       )
                     : ''),
@@ -3538,7 +3567,7 @@ function applicationDesk(regular) {
           '<p>수능에서 어느 등급까지는 받아야 붙는 곳도 있어요(수능 최저). 작년에 지원자가 적었던 곳은 그 숫자를 보고 올해 몰리기 쉬워요. ' +
           '예비 번호를 받으면 앞사람이 다른 대학으로 가야 차례가 와요. 교과는 빠지는 사람이 많고, 논술은 거의 없어요.</p>') +
       '<p>작년 합격선은 작년에 붙은 아이가 100명이라면 그중 70번째 아이의 성적이에요. 올해 합격선은 발표가 나야 알아요.</p>' +
-      '<p>‘안정’은 열 명이 내면 여덟 명쯤 붙는 곳이에요. ‘적정’은 네 명쯤, ‘소신’은 한두 명쯤 붙고, ‘무리’는 거의 못 붙어요. 지원자가 많은 해에는 이보다 덜 붙어요.</p>' +
+      '<p>‘안정’은 열 명이 내면 여덟 명쯤 붙는 곳이에요. ‘적정’은 네 명쯤, ‘소신’은 한두 명쯤 붙고, ‘무리’는 거의 못 붙어요. 지원자가 많은 해에는 올해 셈으로 이름표를 다시 붙여요. 작년 선으로는 안정이던 곳이 올해는 적정이 될 수 있어요.</p>' +
       T(
         '<p>봉투에 적힌 ‘좋아’나 ‘글쎄’는 {아이} 마음이에요. ‘담임이 권함’처럼 적힌 것은 그 원서를 쓰자고 한 사람이에요. ' +
           '직접 찾아볼 때는 {아이}이/가 관심 있는 곳에 ♥가 붙어요.</p>',
@@ -5148,7 +5177,7 @@ const admitLines = (() => {
       '“작년 번호 넣은 거 아니야?” 내가 물었다. {아이}이/가 맞게 넣었다고 짜증을 냈다. 혹시나 해서 물어봤는데 안 하느니만 못했다.',
     ],
     all: [
-      '“다 봤네.” {아이}이/가 창을 하나씩 닫았다. {장} 장이나 썼는데 붙은 데가 하나도 없어서 나도 허탈했다.',
+      '“다 봤네.” {아이}이/가 창을 하나씩 닫았다. 발표를 {장} 번 봤는데 붙은 데가 하나도 없어서 나도 허탈했다.',
       '“올해도 다 봤네.” {아이}이/가 의자에 축 늘어졌다. 1년을 더 했는데 이러니 나도 기운이 빠졌다.',
     ],
     allRegular: [
@@ -5608,7 +5637,7 @@ const admitLines = (() => {
         {
           say: '“{나}도 떨어져 봤어.”',
           fx: '신뢰+3 스트레스-4 예민+2',
-          then: '운전면허를 세 번 떨어진 얘기를 해 줬더니 오늘 처음 웃었다. 그때는 창피했는데 이럴 때 쓸 데가 있다.',
+          then: '{아이}은/는 대학 얘기인 줄 알고 듣다가 운전면허를 세 번 떨어진 얘기인 걸 알고 오늘 처음 웃었다. 그때는 창피했는데 이럴 때 쓸 데가 있다.',
         },
         {
           say: '“이제 다음 얘기 좀 하자.”',
@@ -7855,7 +7884,9 @@ function waitView(item) {
     function offer() {
       const id = now.id,
         prev = s.registered,
-        moving = Number.isInteger(prev) && prev !== id
+        moving = Number.isInteger(prev) && prev !== id,
+        // 한 대학에 두 장을 낸 집은 과끼리 옮긴다.
+        same = moving && colleges[prev].school === colleges[id].school
       if (item.said || item.took) {
         show(
           K.mood(item, {
@@ -7915,13 +7946,16 @@ function waitView(item) {
                   대학: title(prev),
                 }),
               )
-            : ''),
+            : // 여기서 받으면 다른 곳은 끝나는 줄 알고 거절하면 안 된다.
+              waits.some((r) => r.id !== id && !s.offers.includes(r.id))
+              ? K.small('여기 등록해도, 여섯 시 전에 다른 데서 전화가 오면 옮길 수 있어요.')
+              : ''),
       )
       K.turn(
         stack(
           btn(
             '“네, 등록할게요.”<small>' +
-              (moving ? school(prev) + ' 등록은 먼저 취소하고 옮겨요. ' : '') +
+              (moving ? (same ? title(prev) : school(prev)) + ' 등록은 먼저 취소하고 옮겨요. ' : '') +
               K.costLine(colleges[id]) +
               '</small>' +
               K.leftLine(colleges[id]),
@@ -7941,7 +7975,7 @@ function waitView(item) {
             'option',
           ) +
             btn(
-              moving ? '“다른 학교에 가기로 했어요.”' : '“죄송해요. 안 가기로 했어요.”',
+              moving ? (same ? '“먼저 등록한 과에 갈게요.”' : '“다른 학교에 가기로 했어요.”') : '“죄송해요. 안 가기로 했어요.”',
               () =>
                 moving
                   ? no()

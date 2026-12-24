@@ -217,7 +217,9 @@ const { fridgeDoor, ladderRow, ladderStrip, wayWord, fridgeRefresh, fridgeSheet,
       crowded = caresOf(s).length > 0,
       star = ask && (crowded ? ask.brief : ask.state === 'lost' ? '' : ask.text),
       next = near && (crowded ? `<b>${near.name}</b>까지 합쳐 ${near.gap}점` : nearText(near)),
-      turns = [star, next || (star ? standing(s) : '')].filter(Boolean)
+      // 몇 달 안 남은 부탁은 차례를 안 기다린다.
+      hot = ask?.hot && star,
+      turns = hot ? [hot] : [star, next || (star ? standing(s) : '')].filter(Boolean)
     return turns.length ? turns[s.turn % turns.length] : standing(s)
   }
   function standing(s) {

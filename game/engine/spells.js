@@ -79,6 +79,8 @@ const spells = {
     turns: [87, 90],
     who: 'child',
     name: '첫 시험 충격',
+    // 기말고사에서 점수가 확 오른 아이가 가을에 새삼 첫 시험 때문에 주저앉지는 않는다.
+    if: (s) => !(s.marksLog?.at(-1)?.diff >= 5),
     push: { 열정: -30, 스트레스: 26 },
     help: { role: ['info'], dir: ['balance'] },
     open: (s) =>

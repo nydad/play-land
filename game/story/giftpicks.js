@@ -366,7 +366,7 @@ const giftPicks = {
   'e-graduation': {
     make: {
       lv: 2,
-      over: 1,
+      over: 2,
       say: '{아이}이/가 만든 반 영상을 다 같이 본다',
       mark: '함께',
       fx: '친구+10 신뢰+4 피로+6',
@@ -382,7 +382,7 @@ const giftPicks = {
       over: 1,
       say: '{아이}이/가 드라이버 없이 뜯어 보겠다고 한다',
       mark: '맡기기',
-      fx: '스스로+5 의욕+4 피로+3',
+      fx: '스스로+5 의욕+2 피로+5',
       place: 'house:7',
       who: 'child',
       face: 'focus',

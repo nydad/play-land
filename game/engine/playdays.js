@@ -1,7 +1,7 @@
 'use strict'
 // 사진 찍는 날, 가방 싸기, 설날 윷놀이의 셈과 글. 화면(DOM)은 모른다. 그리는 것은 snaps.js 와 pack.js 가 한다.
 //   playDays.summerOn(s)        이번 여름 사진을 내가 찍나 (초6, 중2)
-//   playDays.stageOn(s)         이번 무대에서 사진을 찍나 (초5, 중3, 고1)
+//   playDays.stageOn(s)         이번 무대에서 사진을 찍나 (초5, 고1)
 //   playDays.gradOn(s)          중학교 졸업식 날인가
 //   playDays.campOn(turn, s)    중1 수련회 전날. yutOn(turn, s) 윷놀이를 하는 설날(한 판에 한 번)
 //   playDays.keep(s, 날)        찍은 석 장을 s.snaps 에 남기고 움직인 수치를 돌려준다
@@ -21,8 +21,8 @@ const playDays = (() => {
     s.holiday.turn === s.turn &&
     s.holiday.kind !== 2 &&
     calmHome(s)
-  // 중1은 할 말을 알려 주고 고2는 셋이 찍는다. 나머지 세 해에 아이를 찍는다.
-  const stageOn = (s) => [2, 6, 7].includes(year(s))
+  // 중1은 할 말을 알려 주고, 중3은 손뼉을 치고(졸업식에서 찍는다), 고2는 셋이 찍는다. 나머지 두 해에 아이를 찍는다.
+  const stageOn = (s) => [2, 7].includes(year(s))
   // 아이가 힘든 가을. 무대에서 딱 한 번만 웃는다.
   const hardDay = (s) => !calmHome(s)
   const gradOn = (s) => year(s) === 6 && month(s) === 2 && calmHome(s)

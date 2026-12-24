@@ -59,7 +59,7 @@ const linesL = (() => {
     row(secret('', (s) => !seen(s, 'l-secret-meet')), 'door', 'child', 'shy', 'walk', '{아이}한테서 미용실 냄새가 난다. 머리는 그대로인데 어디 다녀왔냐고 물으니 친구 따라 갔다 왔단다.', { emote: '...' }),
     row(secret('dating', (s) => shut(s) && school(s)), 'library', 'meOnly', undefined, 'walk', '{아이}이/가 도서관에 간 날이라 간식을 들고 가 봤다. 자리에 가방만 있다. 간식을 가방 위에 올려놓고 왔는데 저녁에 아무 말이 없다.', { emote: '?' }),
     row(secret('dating', (s) => open(s)), 'dinner', 'child', 'proud', 'talk', '{그애}이/가 미용 실기 시험에서 떨어졌다가 두 번째에 붙었단다. {아이}이/가 제 시험 붙은 것처럼 세 번을 말했다.', { emote: '♥' }),
-    row(secret('dating', (s) => seen(s, 'l-secret-meet')), 'living', 'me', 'giggle', 'rest', '{그애}이/가 나를 딱 한 번 봤는데 내 옆머리 길이가 서로 다르다고 했단다. 거울을 보니 정말 왼쪽이 더 길다. 10년 다닌 미용실에서도 안 해 준 말이다.'),
+    row(secret('dating', (s) => seen(s, 'l-secret-meet')), 'living', 'me', 'giggle', 'rest', '{그애}이/가 나를 현관에서 잠깐 본 게 다인데 내 옆머리 길이가 서로 다르다고 했단다. 거울을 보니 정말 왼쪽이 더 길다. 10년 다닌 미용실에서도 안 해 준 말이다.'),
     row(secret('dating', (s) => month(s) === 12 || month(s) === 1), 'door', 'child', 'home', 'walk', '{아이}이/가 목도리를 안 하고 들어왔다. 아침에는 하고 나갔다. {그애}이/가 미용실에서 나올 때 추워 보여서 줬다고 한다.', { light: 'night' }),
     row(secret('over', null), 'house:8', 'child', 'quiet', 'rest', '{아이}이/가 앞머리를 집에서 혼자 잘랐다. 삐뚤삐뚤하다. 미용실에 가자고 하니 {그애}이/가 일하는 데는 안 간단다. 나는 딴 데로 갈 생각이었다.'),
     row(secret('over', (s) => year(s) >= 8), 'street', 'me', 'uneasy', 'walk', '{그애}이/가 일하는 미용실 앞을 지나는데 {아이}이/가 길을 건너서 걷는다. 유리문 안에서 {그애}이/가 수건을 개고 있었다.', { light: 'dusk' }),

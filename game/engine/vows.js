@@ -14,7 +14,8 @@
 //   vows.line(s, 줄 수)       다짐 때문에 생긴 일 한 줄. 할 말이 없으면 null
 //   vows.state(s, v)          쪽지 밑에 적을 지금 형편
 //   vows.record(s)            졸업 기록에 남길 것
-// 깨져도 잃는 수치는 없다. 쪽지가 찢어지고, 끝까지 지킨 다짐만 결말과 앨범에 남는다.
+//   vows.years(s, v)          몇 년을 지켰나. vows.prize(s, v) 이번 학년까지 지키면 2월에 받을 상
+// 해마다 2월에 상을 하나 받고, 오래 지킬수록 커진다. 깨지면 그 상이 끊길 뿐 받은 것은 그대로고 깎이는 것도 없다.
 const vows = (() => {
   const most = 2,
     tiredMost = 65,
@@ -241,6 +242,10 @@ const vows = (() => {
       last: '중학교를 졸업하기 전에 {아이} 성향을 다섯 가지 넘게 알아냈다. 그 수첩을 {아이}한테 보여 줬더니 다 맞는데 하나는 틀렸다고 한다. 뭐가 틀렸는지는 안 알려 준다.',
     },
   }
+  // 해마다 받는 상이 어디로 가나. 다짐과 닿는 것으로 준다.
+  const goods = { two: '꾸준', none: '스스로', table: '신뢰', work: '체력', us: '부부', marks: '신뢰', push: '의욕', wish: '신뢰', red: '부부', rest: '의욕', tired: '의욕', know: '신뢰' },
+    // 이 학년까지만 지키면 끝나는 다짐
+    ends = { know: 6, rest: 8 }
   for (const [key, v] of Object.entries(book)) v.key = key
   Object.setPrototypeOf(book, null)
 
@@ -248,11 +253,32 @@ const vows = (() => {
     // 다짐은 고3 졸업까지다. 재수하는 해에는 더 깨지지 않는다.
     live = (s) => (year(s) > 9 ? [] : mine(s).filter((v) => !v.broke)),
     onNow = (s, key) => live(s).find((v) => v.key === key) || null
+  // 옛 저장에는 햇수가 없다. 붙인 학년부터 센다.
+  const yearsOf = (s, v) => v.years ?? Math.max(0, yearOf(v.broke?.turn ?? s.turn) - Math.max(2, yearOf(v.from)))
+  const worth = (s, v, n) => goods[v.key] + '+' + Math.min(9, book[v.key].hard + n)
+  const prize = (s, v) => (v.broke || year(s) > (ends[v.key] ?? 9) ? '' : worth(s, v, yearsOf(s, v) + 1))
+  // 학년이 끝날 때까지 지킨 다짐마다 상을 준다. 두 장이면 종이 한 장에 같이 적는다.
+  function reward(s) {
+    const rows = live(s)
+      .map((v) => [v, prize(s, v)])
+      .filter(([, fx]) => fx)
+      .map(([v, fx]) => {
+        v.years = yearsOf(s, v) + 1
+        const got = applyEffects(s, fx).filter(([, n]) => n),
+          next = prize({ ...s, turn: s.turn + 12 }, v)
+        return `${quote(v)} ${v.years === 1 ? '1년 지켰다' : v.years + '년째 지켰다'}. ${got.length ? `${statName(s, got[0][0])}${particle(statName(s, got[0][0]), '이/가')} ${Math.max(1, Math.round(got[0][1]))} 올랐다.` : ''}${next && s.turn < 108 ? ` 내년에도 지키면 ${next.split('+')[1]}까지 올라간다.` : ''}`
+      })
+    if (rows.length) (s.papers ||= []).push({ kind: 'note', title: '올해도 지킨 다짐', text: tell(s, rows.join(' ')) })
+  }
+  const quote = (v) => `‘${book[v.key].name}’${particle(book[v.key].name, '을/를')}`
   function tear(s, v, why) {
     if (v.broke) return
+    const years = yearsOf(s, v),
+      lost = prize(s, v)
+    v.years = years
     v.broke = { turn: s.turn, week: s.week, why }
     // 흐르는 화면이 이 종이를 먼저 펴서 보여 준다(flow.js 의 showSlips).
-    s.papers = [{ kind: 'vow', key: v.key, why }, ...(s.papers || [])]
+    s.papers = [{ kind: 'vow', key: v.key, why, years, lost }, ...(s.papers || [])]
     note(s, '다짐이 깨진 날', `‘${book[v.key].name}’${particle(book[v.key].name, '이/가')} 찢어졌다. ${why.replace(/어요\./g, '다.').replace(/예요\./g, '다.').replace(/몰라요\./, '몰랐다.')}`, 'fridge')
   }
 
@@ -266,7 +292,7 @@ const vows = (() => {
   }
   function start(s, keys = []) {
     s.vows = []
-    for (const key of keys) if (book[key] && s.vows.length < most && !shut(s, key, s.vows.map((v) => v.key))) s.vows.push({ key, from: s.turn, broke: null, n: 0, told: [] })
+    for (const key of keys) if (book[key] && s.vows.length < most && !shut(s, key, s.vows.map((v) => v.key))) s.vows.push({ key, from: s.turn, broke: null, n: 0, years: 0, told: [] })
     s.flags.vowed = s.turn
     // 첫 계절을 정하기 전이다. 처음부터 짜여 있던 저녁 때문에 붙이자마자 찢어지지 않게 한다.
     if (s.vows.length) s.board = allowed(s, planBoard(s))
@@ -275,7 +301,8 @@ const vows = (() => {
 
   // ── 시간표 ──
   // 학원이 넘치면 뒤에 적힌 것부터 인강, 스터디, 혼자 공부로 돌린다. 예체능은 집에서 하는 취미가 된다.
-  function board(s, list) {
+  // 골고루 하는 계절에는 공부하는 저녁을 네 번까지만 둔다. 학원만 다른 공부로 돌리면 힘주는 계절과 똑같은 시간표가 된다.
+  function board(s, list, dir = '') {
     const keep = onNow(s, 'none') ? 0 : onNow(s, 'two') ? 2 : 9
     let out = list.slice(0, 7),
       room = keep
@@ -290,6 +317,10 @@ const vows = (() => {
         if (at >= 0) return kept.splice(at, 1)[0]
         return slotSubject(k) > 4 ? 'hobby:5' : ways[i++ % 3] + ':' + slotSubject(k)
       })
+    }
+    if (dir === 'balance' && keep < 9) {
+      const works = (k) => slotSubject(k) != null && !k.startsWith('hobby')
+      for (let i = out.length - 1; i >= 0 && out.filter(works).length > 4; i--) if (works(out[i]) && !lessonKind(out[i])) out[i] = 'rest'
     }
     if (onNow(s, 'table') && !noTable(s) && !out.includes('family')) {
       const spare = ['rest', 'self', 'online', 'study', 'hobby', 'tutor', 'academy'].map((t) => out.findLastIndex((k) => k.startsWith(t))).find((i) => i >= 0)
@@ -387,6 +418,8 @@ const vows = (() => {
       else if (v.key === 'table' && !noTable(s) && s.turn > v.from && !s.board.includes('family')) tear(s, v, `${month(s)}월 한 달 동안 시간표에 가족 저녁이 한 번도 없었어요.`)
       else if (closing && b.due?.(s)) tear(s, v, `${grades[y]}이 끝날 때까지 ‘${b.role ? meRoles[b.role].name : childDirs[b.dir].name}’${b.role ? '를' : '를'} 한 번도 못 골랐어요.`)
     }
+    // 고3은 1월에 한 해를 닫는다. 2월에 한 번 더 주지 않는다.
+    if (closing && s.turn !== 119) reward(s)
   }
 
   // ── 지키는 동안의 한 줄 ── 학교급마다 하나씩, 세 달은 띄운다. 다른 줄이 없거나 하나뿐인 주에만 나온다.
@@ -407,6 +440,6 @@ const vows = (() => {
   const state = (s, v) => (v.broke ? `${stamp({ turn: v.broke.turn })}에 찢어졌어요` : year(s) > 9 ? '고3까지 다 지켰어요' : book[v.key].state(s, v))
   const last = (s, v) => tell(s, typeof book[v.key].last === 'function' ? book[v.key].last(s, v) : book[v.key].last)
   const record = (s) =>
-    mine(s).map((v) => (v.broke ? { key: v.key, when: stamp({ turn: v.broke.turn }), why: v.broke.why } : { key: v.key, kept: true, last: last(s, v) }))
-  return { book, most, mine, live, on: onNow, shut, start, board, mark, adds, nagTag, nag, card, look, chose, week, month: monthEnd, line, state, record, tiredMost }
+    mine(s).map((v) => (v.broke ? { key: v.key, years: yearsOf(s, v), when: stamp({ turn: v.broke.turn }), why: v.broke.why } : { key: v.key, kept: true, last: last(s, v) }))
+  return { book, most, mine, live, years: yearsOf, prize, worth, on: onNow, shut, start, board, mark, adds, nagTag, nag, card, look, chose, week, month: monthEnd, line, state, record, tiredMost }
 })()

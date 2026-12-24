@@ -245,6 +245,11 @@ function fundEnding(s) {
 // 한 번이라도 돈을 넣은 집만 은행에 간다.
 const fundWaits = (s) => !!s.fund?.closed && !s.fund.closed.seen && s.fund.book.some((r) => r.n > 0)
 
+// 다달이 넣을 돈을 고르는 자리라서 지금 한 달에 얼마가 남는지부터 알아야 한다.
+const leftNow = (s) => {
+  const n = typeof monthMoney === 'function' ? Math.round(monthMoney(s, true).net) : 0
+  return n > 0 ? ` 요즘 우리 집은 한 달에 ${n}만 원이 남는다.` : n < 0 ? ` 요즘 우리 집은 한 달에 ${-n}만 원이 모자란다.` : ''
+}
 const storiesFund = [
   {
     id: 'u-open',
@@ -266,7 +271,7 @@ const storiesFund = [
         ? '은행에 갔더니 직원이 {아이} 앞으로 대학 통장을 만들라며 ‘대학 4년 등록금 3,280만 원’이라고 적힌 종이를 보여 줬다. {첫째} 때도 본 종이다. ' +
           (s.elder.college ? '그때는 설마 했다. {짝}이/가 작게 말했다. “저거 진짜더라.”' : '{첫째}은/는 대학에 안 가서 그때 모은 돈은 방 보증금이 됐다. {아이}은/는 아직 모른다.')
         : '은행에 갔더니 직원이 {아이} 앞으로 대학 통장을 하나 만들라고 권했다. 보여 준 종이에 ‘대학 4년 등록금 3,280만 원’이라고 나와 있었다. 많이 드는 ' +
-          '줄은 알았지만 숫자로 보니 {짝}도 나도 놀랐다.',
+          '줄은 알았지만 숫자로 보니 {짝}도 나도 놀랐다.' + leftNow(s),
     pick: [
       {
         say: '한 달에 10만 원씩 넣는다',

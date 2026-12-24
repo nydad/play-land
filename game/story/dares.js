@@ -34,7 +34,7 @@ const dares = {
     say: '나도 앞머리를 똑같이 자르고 나온다',
     ask: '가위질을 두 번 하고 욕실 문을 열었다.',
     win: { fx: '신뢰+9 열정+5 스트레스-2', then: '{아이}이/가 나를 보고 바닥에 주저앉아 웃었다. 이튿날 아침 둘이 똑같은 이마로 엘리베이터에 탔다.', place: 'elevator', face: 'giggle' },
-    lose: { fx: '신뢰-4 스트레스+3', then: '“지금 나 놀려?” {아이}은/는 모자를 쓰고 학교에 갔다. 나는 그 머리로 회의에 들어갔다.', place: 'office', who: 'me', face: 'uneasy' },
+    lose: { fx: '신뢰-4 스트레스+3', then: '“지금 나 놀려?” {아이}은/는 모자를 쓰고 학교에 갔다. 나는 그 머리로 회의에 들어갔다.', place: 'office', who: 'meOnly', face: 'uneasy' },
   },
   's-gacha': {
     over: 2, mark: '돈',

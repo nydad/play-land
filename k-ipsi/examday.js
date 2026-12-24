@@ -1289,14 +1289,14 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
   function rise(node, from, to, ms, then) {
     const start = performance.now(),
       total = calm() ? 0 : ms * flow.warp
-    const step = (now) => {
+    const step = () => {
       if (!node.isConnected) return
-      const t = total ? Math.min(1, Math.max(0, now - start) / total) : 1
+      const t = total ? Math.min(1, (performance.now() - start) / total) : 1
       node.textContent = Math.round(from + (to - from) * (1 - (1 - t) ** 2))
       if (t < 1) requestAnimationFrame(step)
       else then?.()
     }
-    step(start)
+    step()
   }
 
   // 한 장의 표정. 지난 시험이 없으면 전교 평균과 견준다.

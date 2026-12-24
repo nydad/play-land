@@ -49,9 +49,16 @@ function playwright() {
 }
 export const launch = () => playwright().chromium.launch()
 
-export const sizes = { PC: { width: 1280, height: 800 }, 휴대폰: { width: 390, height: 844 } }
-// 따로 부를 때만 보는 크기. 낮은 노트북, 큰 모니터, 가장 작은 휴대폰.
-export const others = { 낮은PC: { width: 1366, height: 680 }, 큰PC: { width: 1920, height: 1080 }, 작은휴대폰: { width: 360, height: 640 } }
+// 휴대폰은 주소창과 아래 단추 줄이 자리를 차지하고 남은 크기로 본다. 390x844 로만 보면 진짜 사파리에서 가려지는 것을 놓친다.
+export const sizes = { PC: { width: 1280, height: 800 }, 휴대폰: { width: 390, height: 664 } }
+// 따로 부를 때만 보는 크기. 낮은 노트북, 큰 모니터, 가장 작은 휴대폰, 안드로이드 크롬, 홈 화면에 붙여 주소창이 없는 휴대폰.
+export const others = {
+  낮은PC: { width: 1366, height: 680 },
+  큰PC: { width: 1920, height: 1080 },
+  작은휴대폰: { width: 360, height: 560 },
+  안드로이드휴대폰: { width: 412, height: 780 },
+  홈화면휴대폰: { width: 390, height: 844 },
+}
 // 한 창에서 벌어지는 일을 지켜본다. faults 는 고쳐야 할 것, hints 는 눈으로 확인해 볼 것이다.
 export async function watch(browser, name, { shots = '', kind = name } = {}) {
   const size = sizes[kind] || others[kind],

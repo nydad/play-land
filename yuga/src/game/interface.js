@@ -50,7 +50,7 @@ globalThis.YugaUI=((Y,A)=>{
  const number=n=>Math.round(n).toLocaleString('ko-KR')
  const change=n=>(n>0?'+':'')+number(n)
  const percent=n=>Y.cap(Math.round(n))+'%'
- const money=n=>number(n)+'만'
+ const money=Y.won
  const total=s=>Y.age(s,s.d,true)
  const dayText=(s,d=s.d)=>Y.date(s,d,true)+' ('+'월화수목금토일'[Y.weekDay(s,d)]+')'
  const bar=(n,cls='',label='')=>`<span class="bar ${cls}" ${label?'role="meter" aria-valuenow="'+Y.cap(Math.round(n))+'" aria-label="'+h(label)+'"':'aria-hidden="true"'}><i style="width:${percent(n)}"></i></span>`
@@ -60,7 +60,7 @@ globalThis.YugaUI=((Y,A)=>{
   clearTimeout(U.tm);U.tm=setTimeout(()=>{toast.className=''},ms)
  }
  const speak=text=>{$('#announcement').textContent=text}
- const prefs={sound:true,music:false,speed:1,pause:false,style:'read',auto:'me',autoplan:true,reduce:matchMedia('(prefers-reduced-motion:reduce)').matches,large:false,numbers:true}
+ const prefs={sound:true,music:false,speed:1,pause:false,style:'read',auto:'me',autoplan:true,reduce:matchMedia('(prefers-reduced-motion:reduce)').matches,large:false,numbers:false,hold:false}
  const U={Y,A,$,$$,app,pop,join,each,h,html,ico,asset,picture,bg,sprite,item,button,hint,iconButton,pressed,disable,number,change,percent,money,total,dayText,bar,tap,actions,banner,speak,prefs,view:'home',mode:'wait',s:null,config:null,show:'',overlay:null,draft:null,panel:'',history:{turns:[],met:[],collect:[]},busy:0,context:null}
  return U
 })(globalThis.Yuga,globalThis.YugaArt);

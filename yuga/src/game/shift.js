@@ -3,19 +3,19 @@
 ((Y)=>{
  const {merge,cap,sum,clock,duration,apply,jobTimes,ledger,record,draw,price}=Y
  const helper={
-  a:['내가','내가 반차를 내고 데리러 가요. 이어서 4시간까지 한 번에 맡아요.'],
-  b:['배우자가','배우자가 반차를 내요. 이어서 4시간까지 한 번에 맡아요.'],
-  club:['돌봄교실','배정까지 확인한 시간만 쓸 수 있어요. 시작과 끝에는 어른이 인계해요.'],
-  kin:['할머니','가능하다고 약속한 시간에만 부탁해요. 이어서 두 칸까지예요. 인계 전 기관에 연락처도 등록해요.'],
-  sitter:['연결된 돌봄','미리 연결해 둔 돌봄을 써요. 최소 2시간으로 계산해요.'],
-  flex:['근무 변경','인수인계를 마친 쪽이 퇴근을 앞당겨요. 마지막 두 시간만 가능해요.'],
-  unpaid:['하루 비우기','한 사람이 하루 일을 비워 모든 칸을 맡아요. 급여가 24만 원 줄어요. 다른 사람을 누르면 한 칸씩 다시 고를 수 있어요.']
+  a:['나','반차를 쓰면 내가 연속 4시간까지 맡을 수 있어요.'],
+  b:['배우자','반차를 쓰면 배우자가 연속 4시간까지 맡을 수 있어요.'],
+  club:['돌봄교실','배정받은 시간에만 이용해요. 데려다줄 사람과 데리러 갈 사람도 필요해요.'],
+  kin:['할머니','미리 말씀드린 날, 연달아 두 칸까지 부탁할 수 있어요. 기관에 할머니 연락처도 등록해요.'],
+  sitter:['시간제 돌봄','예약해 둔 돌봄을 이용해요. 시간당 2만 원이며 최소 2시간부터 계산해요.'],
+  flex:['근무 변경','미리 일을 넘긴 사람이 최대 2시간 일찍 퇴근해요.'],
+  unpaid:['무급 휴가','한 사람이 하루 종일 돌보고 급여가 24만 원 줄어요. 다른 사람을 고르면 시간대별로 다시 정할 수 있어요.']
  }
  const puzzles={
-  start:['낮잠 전 아침반이 끝났다','첫 적응 날은 열한 시에 나와요. 짧게 인사한 뒤 가장 먼저 돌아올 사람을 정해요.','nursery'],
-  summer:['수요일, 일찍 마치는 날','신청한 날 중 하루는 방학 중 차량 시간이 달라요. 오후 세 시부터 차례를 정해요.','busstop'],
-  project:['하필 오늘 오후에','건물 점검으로 오늘만 두 시 반에 나와요. 달라진 근무표에서 먼저 퇴근할 사람까지 이어요.','yard'],
-  school:['첫 수업이 끝나는 열한 시','급식과 평소 시간표는 아직이에요. 점심을 챙기는 어른부터 퇴근 후 만날 사람까지 직접 이어요.','gate'],
+  start:['어린이집 첫날, 오전 11시 하원','오늘은 적응 기간이라 점심 전에 끝나요. 누가 데리러 갈까요?','nursery'],
+  summer:['수요일, 일찍 마치는 날','방학 중이라 통학차량이 일찍 와요. 오후 3시부터 누가 아이와 있을까요?','busstop'],
+  project:['하필 오늘 오후에','건물 점검으로 오늘은 오후 2시 30분에 끝나요. 바뀐 근무표에 맞춰 하원할 사람을 정해요.','yard'],
+  school:['첫 하교는 오전 11시','단축 수업이라 점심을 안 먹고 나와요. 누가 학교에 가고 누가 점심을 챙길까요?','gate'],
   break:['여름방학 첫 월요일','맞춤형 수업과 점심이 없는 날이에요. 누가 함께하고 무엇을 먹을지도 정해야 해요.','careclass']
  }
  const arr=(s,key=s.prompt?.key)=>{
@@ -26,7 +26,7 @@
   limits.push(end)
   let periods=limits.slice(1).map((to,i)=>({from:limits[i],to,n:to-limits[i],label:clock(limits[i])+' – '+clock(to)}))
   let school=key==='school'||key==='break',seat=key==='break'?s.flags.summerSeat:key==='school'?s.flags.seat:'',club=!!seat
-  const details=key==='summer'&&!s.flags.outside?['수요일, 일찍 마치는 날','어린이집 통합 보육을 마치는 날이에요. 원과 약속한 오후 네 시에 데리러 갈 사람을 골라요.','nursery']:puzzles[key]
+  const details=key==='summer'&&!s.flags.outside?['수요일, 일찍 마치는 날','오늘은 어린이집 통합보육이 오후 4시에 끝나요. 누가 데리러 갈까요?','nursery']:puzzles[key]
   let kinMid=s.flags.kinDay||s.home==='close'
   return {key,school,club,seat,back,title:details[0],body:details[1],place:details[2],end,begin,periods,total:end-begin,kinMid,until:club?(seat==='center'?1020:900):0}
  }
@@ -43,16 +43,16 @@
    old=x;n+=periods[i].n
   }
   out.coverage=n;out.transfers=hops
-  if(values.includes('unpaid')&&values.some(t=>t!=='unpaid'))return fail('하루를 비운 사람이 처음부터 끝까지 맡아요')
+  if(values.includes('unpaid')&&values.some(t=>t!=='unpaid'))return fail('무급 휴가를 낸 사람이 하루 종일 맡아요')
   let costs=0
   for(let x of new Set(values)){
    if(!x)continue
    out.uses.push(x)
    let mine=periods.filter((_,i)=>values[i]===x),mins=sum(mine.map(p=>p.n))
    let from=mine[0].from,to=mine.at(-1).to
-   if(to-from!==mins)return fail(helper[x][0]+' 몫은 붙어 있는 시간으로 골라요')
+   if(to-from!==mins)return fail('같은 사람이 맡는 시간은 연속으로 골라 주세요.')
    if(x==='a'||x==='b'){
-    if(s.points[x+'Off']<1)return fail(helper[x][0]+' 쓸 반차가 없어요')
+    if(s.points[x+'Off']<1)return fail((x==='a'?'내':'배우자')+' 반차를 다 썼어요')
     if(mins>240)return fail('반차 한 번으로는 4시간까지 가능해요')
     d=merge(d,{[x+'Off']:-1,[x+'Work']:-6,[x]:-Math.ceil(mins/42),bond:3})
     out.charges.push((x==='a'?'내':'배우자')+' 반차 1회')
@@ -65,23 +65,23 @@
     if(s.help.flex<1)return fail('미리 근무 인계가 필요해요')
     if(to!==puzzle.end||mins>120)return fail('퇴근 직전 2시간만 바꿀 수 있어요')
     const list=['a','b'].filter((t,i)=>!values.includes(t)&&puzzle.back[i]-from<=120)
-    if(!list.length)return fail('반차와 겹치지 않고 두 시간 안에 올 수 있는 사람이 없어요')
+    if(!list.length)return fail('반차를 쓰지 않은 사람 중 2시간 안에 올 수 있는 사람이 없어요')
     const who=list.length===1?list[0]:s.points.aWork>=s.points.bWork?'a':'b'
     d=merge(d,{[who+'Work']:-9,[who]:-4,bond:2})
     out.charges.push((who==='a'?'내':'배우자')+' 근무 변경 1회')
    }else if(x==='kin'){
     if(!s.points.kin||!kinMid)return fail('오늘은 할머니 일정이 있어요')
-    if(mine.length>2||from<660||to>1020)return fail('할머니가 가능한 시간은 11~17시 사이 두 칸까지예요')
+    if(mine.length>2||from<660||to>1020)return fail('할머니는 오전 11시부터 오후 5시 사이에 연달아 두 칸까지 맡을 수 있어요')
     d=merge(d,{kin:-1,bond:3});out.charges.push('가족 도움 1회 · 인계 등록')
    }else if(x==='club'){
     if(!school||!club)return fail('오늘 배정이 확인된 시간이 없어요')
-    if(from<780||to>puzzle.until)return fail('배정된 시간은 13시~'+clock(puzzle.until)+'예요')
+    if(from<780||to>puzzle.until)return fail('돌봄교실은 13:00~'+clock(puzzle.until)+'에 이용할 수 있어요')
     d=merge(d,{meet:4,rest:-1})
     out.charges.push('배정 확인')
    }else if(x==='unpaid'){
     const who=s.points.a>=s.points.b?'a':'b'
     d=merge(d,{cash:-24,[who]:-5,[who+'Work']:-5,bond:5})
-    out.charges.push((who==='a'?'내가':'배우자가')+' 하루 비움 · 24만 원')
+    out.charges.push((who==='a'?'내':'배우자')+' 무급 휴가 · 급여 24만 원 감소')
    }
   }
   if(costs>s.points.cash&&costs>0)return fail('시간제 돌봄 비용이 모자라요. 저금을 꺼낼 수 있어요')
@@ -166,11 +166,11 @@
   if(q.uses.includes('sitter'))s.help.service--
   if(q.uses.includes('kin')){s.count.called++;s.flags.contact=true;s.flags.kinDay=true}
   const flow=values.filter((v,i)=>i===0||values[i-1]!==v).map(x=>x==='club'&&p.seat==='center'?'지역 센터':helper[x][0]).join(' → ')
-  const note=q.uses.includes('kin')?'할머니는 약속한 시간에 가방을 메고 자기 일정을 보러 나섰다.':q.uses.includes('club')?'낮에 쓴 교실과 마지막에 나올 문을 적어 줬다.':q.uses.includes('flex')?'업무를 대신한 동료에게 다음 주에 내가 받을 일을 물었다.':q.uses.includes('unpaid')?'하루치 수입을 비웠다. 아이에게는 온종일 함께 있는 날이 하나 생겼다.':q.transfers<2?'낯익은 손을 잡고 계획대로 집으로 왔다.':'한 사람씩 바뀔 때마다 다음에 누가 오는지 다시 이야기했다.'
+  const note=q.uses.includes('kin')?'할머니가 가방을 챙겨 나서셨다. “나도 친구 만나야지. 다음엔 하루 전에만 알려 줘.”':q.uses.includes('club')?'아이 가방에 교실 이름과 만날 장소를 적은 쪽지를 넣어 뒀다.':q.uses.includes('flex')?'오늘 내 일을 맡아 준 동료에게 전화를 걸었다. 다음 주엔 내가 일찍 출근할 차례다.':q.uses.includes('unpaid')?'하루치 월급이 아깝긴 했다. 그래도 오늘은 시계를 안 보고 아이와 점심을 먹었다.':q.transfers<2?'낯익은 손을 잡고 계획대로 집으로 왔다.':'한 사람씩 바뀔 때마다 다음에 누가 오는지 다시 이야기했다.'
   const entry={d:s.d,key:p.key,by,flow,values:[...values],total:p.total,periods:p.periods,delta,transfers:q.transfers,description:note}
   s.meetings.push(entry)
   Y.logAction(s,['rota',s.d,[...values],by])
-  s.latest={kind:'rota',title:duration(p.total)+'을 이었다',line:flow+'. '+note,delta,d:s.d,place:p.place}
+  s.latest={kind:'rota',by,title:'돌봄 일정 · '+duration(p.total),line:flow+'. '+note,delta,d:s.d,place:p.place}
   s.flags[p.key+'First']=values[0]
   s.flags[p.key+'Flex']=q.uses.includes('flex')
   s.flags[p.key+'Club']=q.uses.includes('club')

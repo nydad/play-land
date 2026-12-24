@@ -43,8 +43,33 @@
   return `<div class="tabs bookTabs">${each(data,(k,label)=>btn(prefix+':'+k,h(label),'',pressed(active===k)))}</div>`
  }
  function lineItem(k,t){return `<div class="dataLine"><small>${h(k)}</small><p>${h(t)}</p></div>`}
+ function sleepHistory(s){
+  if(!s.weeknotes.length)return ''
+  const last=s.weeknotes.slice(-4),nights=last.filter(a=>a.night)
+  const count=last.length,n=nights.length
+  const period=count===1?'이번 주':'최근 '+count+'주'
+  const history=n===0?'한밤중에 깨서 달랜 기록이 없어요.':n===1?'한 번은 밤에 깨서 '+(nights[0].night==='a'?s.parent:s.partner)+'가 달랬어요.':'밤에 깨서 달래 준 기록이 '+n+'번 있어요.'
+  return `<div class="bedtimes">
+   <div class="between"><b>${period} 밤잠</b><span class="nightStrip">${join(last,a=>`<span class="${a.night?'woke':''}" title="${day(s,a.d)}">${a.night?'깸':'잠'}</span>`)}</span></div>
+   <p>${history}</p>
+  </div>`
+ }
+ function signals(s){
+  const recorded={roll:['roll','compare','littleTurn'],walk:['feet','follow','lateStep'],words:['word','talk','twoWords'],listen:['respond'],growth:['size'],feed:['feeding','spit']}
+  return join(db.signals,(v,i)=>{
+   const value=s.traits[v.id],observed=recorded[v.id]
+   if(observed){
+    const prior=s.decisions.filter(d=>observed.includes(d.key)).reverse()
+    const history=join(prior,d=>btn('recall:'+d.id,h(all[d.id].title)+' '+ico('right',14),'bare'))
+    const body=(history||'<p>관련 장면을 만나면 이곳에서 다시 볼 수 있어요.</p>')+lineItem('함께 살펴보기',v.plus)+lineItem('기억할 점',v.basis)+refs(v.refs)
+    return (i===8?headerRow('성장 기록','read'):'')+detail(v.axis,prior.length?'기록 '+prior.length+'개':'',body)
+   }
+   const text=value>=55?v.high:value<38?v.low:'상황에 따라 두 가지 모습이 번갈아 보여요.'
+   return detail(v.axis,U.prefs.numbers?value+' / 100':'',`<p>${h(text)}</p>${lineItem('평소 모습',v.plus)}${lineItem('이럴 때 살펴보세요',v.modifier)}<p class="small">${h(v.basis)}</p>${refs(v.refs)}`)
+  })
+ }
  function child(s){
-  const {points:p,traits:t}=s,keys=Object.keys(Y.traitsName)
+  const {points:p}=s
   const oldest=[...interests].sort((a,b)=>p[b]-p[a]),sum=Y.sum(oldest.map(k=>p[k]))||1
   const v=Y.view(s)
   const paths=['first','fifty','hundred','sound','compare','roll','twohundred','respond','threehundred','dol','feet','word','follow','talk','size','carestart','lateStep','littleTurn','potty','thousand','three','kind','offerKind','joinKind','newclass','four','five','lastcheck','six','notice','entry','seven','second','eight']
@@ -54,15 +79,12 @@
     <p class="small">${date(s,0,true)}생 · 가족 번호 ${s.seed}</p>
     <div class="spread">${status(s,'rest')}${status(s,'bond')}</div></div></div>
    <div class="tipTags">${join(U.glance(s,3),t=>`<span class="stick leaf">${h(t)}</span>`)}</div>
-   ${headerRow('함께 보낸 놀이 시간','blocks')}
-   ${s.m<2&&!p[oldest[0]]?'<p class="small">함께한 저녁과 사건들이 쌓이면 자주 한 놀이가 보여요.</p>':`<div class="interests">${join(oldest,k=>`<div class="flex">${schedulePic(s,k,24)}<span>${h(terrain[k])}</span><div class="grow">${bar(p[k]/sum*100)}</div><small>${number(p[k]/sum*100)}%</small></div>`)}</div>`}
-   ${headerRow('태어날 때부터 있었던 차이','sprout')}
-   ${noteBox('100칸 눈금은 이 게임에서 장면을 고를 때 쓰는 값이에요. 아이의 우열이나 실제 발달검사 결과를 뜻하지 않아요. 표현과 활동성도 따로 정해져요.')}
-   ${join(db.signals,(v,i)=>{
-    let high=t[v.id]>=55,low=t[v.id]<38
-    const text=i>=8&&!s.chosen[({roll:'roll',words:'word',walk:'follow',feed:'spit',listen:'respond',growth:'size'})[v.id]]?'앞으로 만날 장면에서 차이를 알게 돼요.':high?v.high:low?v.low:'상황과 익숙한 환경에 따라 양쪽 모습이 나와요.'
-    return detail(v.axis+'　'+t[v.id],i>=8?'성장 이야기':'기질',`<p>${h(text)}</p>${lineItem('놀이 속 단서',v.plus)}${lineItem('언제 보일까',v.modifier)}<p class="small">${h(v.basis)}</p>${refs(v.refs)}`)
-   })}
+   ${sleepHistory(s)}
+   ${headerRow('관심을 보인 놀이','blocks')}
+   ${s.m<2&&!p[oldest[0]]?'<p class="small">아이와 며칠 더 지내면 어떤 놀이를 자주 했는지 볼 수 있어요.</p>':`<div class="interests">${join(oldest,k=>`<div class="flex">${schedulePic(s,k,24)}<span>${h(terrain[k])}</span><div class="grow">${bar(p[k]/sum*100)}</div><small>${number(p[k]/sum*100)}%</small></div>`)}</div>`}
+   ${headerRow('우리 아이의 기질','sprout')}
+   ${noteBox('아이마다 소리나 낯선 사람을 대하는 모습이 달라요. 한창 뛰어노는 아이도 첫말은 늦을 수 있어요.'+(U.prefs.numbers?' 수치는 게임 속 성향을 나타내요.':''))}
+   ${signals(s)}
    ${headerRow('처음 만난 날들','cake')}
    ${join(met,r=>btn('recall:'+r.id,`<small>${day(s,r.day)}</small><b>${h(r.title)}</b>${ico('right',15)}`,'recordJump'))}
    ${btn('book:growth','나이별 발달과 돌봄 '+ico('right',16),'btn block')}
@@ -73,14 +95,14 @@
   if(!t)return ''
   const a=Y.duty(s),name=t.side==='a'?s.parent:s.partner
   const list=[s.pick.offerWork,s.pick.midWork]
-  const head=name+'의 여섯 달',progress=t.met+' / '+t.target+'주'
-  return detail(head,progress,`<p>${date(s,Y.monthDay(s,50),true)}부터 ${date(s,Y.monthDay(s,56)-1,true)}까지 두 번 나눠 일정을 골라요.</p>${join(list,(i,j)=>i==null?'':lineItem((j?'뒤':'앞')+' 석 달 · '+Y.dutyPlans[i].label,Y.dutyText(Y.dutyPlans[i])))}${bar(t.met/t.target*100)}
+  const head=name+'의 6개월 근무표',progress=t.met+' / '+t.target+'주'
+  return detail(head,progress,`<p>${date(s,Y.monthDay(s,50),true)}부터 ${date(s,Y.monthDay(s,56)-1,true)}까지 3개월씩 나눠 일정을 정해요.</p>${join(list,(i,j)=>i==null?'':lineItem((j?'이후 3개월':'처음 3개월')+' · '+Y.dutyPlans[i].label,Y.dutyText(Y.dutyPlans[i])))}${bar(t.met/t.target*100)}
     <p>${a?'이번 주는 '+a.hint+' · '+(Y.dutyMatch(a,Y.summarize(s))?'지킬 수 있어요.':'계획을 조금 바꿔 보세요.'):s.m<50?'다음 달부터 '+Y.dutyPlans[list[0]].hint+'에 도전해요.':'원래 근무표로 돌아왔어요.'}</p>
-    <p class="small">${s.flags.workWin?'함께 지켜 낸 덕분에 근무 변경을 두 번 더 받았어요.':s.chosen.endWork?'여섯 달 동안 '+t.met+'주를 지켰어요.':'우리 집에 맞춰 14주 이상 보내면 입학 전에 근무 변경을 두 번 더 쓸 수 있어요.'}</p>`,!!a)
+    <p class="small">${s.flags.workWin?'계획을 잘 지켜서 근무 시간을 두 번 더 바꿀 수 있어요.':s.chosen.endWork?'6개월 중 '+t.met+'주 동안 계획대로 지냈어요.':'14주 이상 계획대로 지내면 입학 전에 근무 시간을 두 번 더 바꿀 수 있어요.'}</p>`,!!a)
  }
  function familyWays(s){
   const recorded=Y.recentWays(s,true),ready=Y.recentWays(s),active=Object.keys(recorded).length
-  return detail('우리 집이 익힌 방법','지난 6주 · '+active+'가지',`<p>앞서 해 본 방법이 쌓이면 다른 날 새로운 답이 열리기도 해요. 한 번 쓸 때마다 다음 날부터 42일 동안 기억해요.</p>
+  return detail('우리 집이 익힌 방법','지난 6주 · '+active+'가지',`<p>최근에 해 본 방법 덕분에 새로운 선택지가 생길 수 있어요. 한 번 쓰면 다음 날부터 6주 동안 효과가 이어져요.</p>
    ${join(Object.entries(Y.ways),([key,[title,,copy]])=>{
     const p=recorded[key]
     return `<div class="wayLine"><span class="stick ${p?'leaf':''}">${h(title)}</span> ${p?p.d===s.d&&!ready[key]?'내일부터':p.d===s.d?'오늘도 한 번 더':p.left+'일 남음':'아직 없어요'}<p class="small">${h(copy)}</p>
@@ -105,10 +127,11 @@
    ${headerRow('함께 한 약속','ribbon')}
    ${s.contracts.length?join(s.contracts,r=>{
     let a=pacts[r.key],ok=z&&Y.matches(z,r.key)
-    return detail(a[0],r.met+' / '+a[2]+'주',`<p>${html(s,r.from)}에서 정한 일. ${r.last-s.w}주 남음.</p>
+    return detail(a[0],r.met+' / '+a[2]+'주',`<p>${html(s,r.from)} · ${r.last-s.w}주 남음</p>
     <p>${h(a[1])} · ${ok?'지금 일정으로 지킬 수 있어요.':'저녁 계획을 바꾸면 지킬 수 있어요.'}</p>${bar(100*r.met/a[2])}${U.deltas(a[3],true)}`,true)
-   }):'<p class="small">아직 걸려 있는 약속이 없어요.</p>'}
-   <p class="small">지킨 약속 ${s.count.kept}번 · 날짜를 바꾼 약속 ${s.count.changed}번 · 어려운 새벽 ${s.count.wakes}주</p>
+   }):'<p class="small">지금은 지킬 약속이 없어요.</p>'}
+   <p class="small">지킨 약속 ${s.count.kept}개 · 미룬 약속 ${s.count.changed}개 · 새벽에 깬 기록 ${s.weeknotes.filter(v=>v.night).length}회</p>
+   ${s.done.length?`<details class="earlierQuarter"><summary>최근 약속 돌아보기</summary>${join(s.done.slice(-5).reverse(),v=>`<div class="planReview"><b>${day(s,v.ended)} · ${pacts[v.key][0]}</b><p>${v.win?'지켰어요':'미뤘어요'} · ${html(s,v.result||'')}</p>${U.deltas(v.deltas,true)}</div>`)}</details>`:''}
    ${s.stage==='running'?btn('editFromFamily',item('calendar',21)+'저녁 계획 열기','btn block'):''}
    ${headerRow('우리 집이 넘긴 고비','ticket')}
    ${s.arcs.length?join(s.arcs,r=>detail(r.title,r.win?'함께 풀었다':'다른 길로',`<p>${day(s,r.start)} ~ ${day(s,r.end)}</p>${join(r.decisions,d=>lineItem(all[d.id].title,Y.say(s,all[d.id].options[d.i].label)))}<p>${html(s,r.last)}</p>`)):'<p class="small">오래 걸려 해결한 일은 이곳에 모여요.</p>'}
@@ -119,12 +142,12 @@
   const p=s.points,b=s.months.at(-1)||Y.monthBill(s),isPlay=s.stage==='running'
   let rates=s.board?Y.summarize(s).cost:0
   return `<div class="moneyFile">
-   <div class="profileFile">${item('coin',66)}<div class="grow"><small>오늘 통장 잔액</small><h2>${money(p.cash)} 원</h2><p class="small">돌봄 저금 ${money(p.fund)} 원 · 한 주 활동비 ${money(rates)} 원</p></div></div>
+   <div class="profileFile">${item('coin',66)}<div class="grow"><small>오늘 통장 잔액</small><h2>${money(p.cash)}</h2><p class="small">돌봄 저금 ${money(p.fund)} · 한 주 활동비 ${money(rates)}</p></div></div>
    ${p.fund>0&&isPlay?`<div class="spread">${btn('spend:10','10만 원 꺼내기','btn',disable(p.fund<10))}${btn('spend:all','저금 다 꺼내기','btn')}</div>`:''}
    ${noteBox('월 수입, 휴직 중 줄어든 몫, 돌봄 비용과 반차는 이 게임 속 가족의 설정입니다. 통장이 모자라도 급한 돌봄은 비상 생활비로 이어요.')}
    ${headerRow(s.months.length?'최근 월 정산':'첫 달 예상','calendar')}
-   <div class="bill">${join([['두 사람 월수입',b.income],['추가 근무',b.work],...(b.assignment?[['반년 근무표',b.assignment]]:[]),['주거비와 생활비',-b.rent],['돌봄과 기관',-b.care],[h(b.article),-b.basics],...(b.wardrobe?[[h(b.label),-b.wardrobe]]:[]),['휴직으로 줄어든 수입',-b.leave],['비상 생활비 이자',-b.interest],['저금으로 옮긴 돈',-b.funding],['통장 변화',b.delta]],([label,v])=>`<div class="between"><span>${label}</span><b class="${v>0?'good':v<0?'bad':''}">${change(v)}만 원</b></div>`)}</div>
-   ${b.ride?'<p class="small">돌봄과 기관 금액에 이 집의 통학·방과후 10만 원이 들어 있어요. 아침에는 통학차량을 써서 두 사람의 기운이 덜 들어요.</p>':''}
+   <div class="bill">${join([['두 사람 월수입',b.income],['추가 근무',b.work],...(b.assignment?[['6개월 근무 조정',b.assignment]]:[]),['주거비와 생활비',-b.rent],['돌봄과 기관',-b.care],[h(b.article),-b.basics],...(b.wardrobe?[[h(b.label),-b.wardrobe]]:[]),['휴직으로 줄어든 수입',-b.leave],['비상 생활비 이자',-b.interest],['저금으로 옮긴 돈',-b.funding],['통장 변화',b.delta]],([label,v])=>`<div class="between"><span>${label}</span><b class="${v>0?'good':v<0?'bad':''}">${price(v)}</b></div>`)}</div>
+   ${b.ride?'<p class="small">돌봄 비용에는 통학차량과 방과후 활동비 월 10만 원이 포함돼요. 아침에 통학차량을 이용하면 두 사람의 기운이 덜 들어요.</p>':''}
    <p class="small">일주일 활동비는 매주 나가요. 3·6·9·12월에는 계절옷 비용도 잡혀 있어요. 매달 생일과 같은 날 정산해요. 그 날짜가 없으면 그달의 마지막 날이에요.</p>
    ${headerRow('최근 거래','case')}
    <div class="bill">${join(s.ledger.slice(-32).reverse(),a=>`<div class="between"><small>${date(s,a.d)}</small><span class="grow">${html(s,a.title)}</span><b class="${a.delta>0?'good':'bad'}">${price(a.delta)}</b></div>`)||'<p class="small">아직 입출금이 없어요.</p>'}</div>
@@ -135,7 +158,7 @@
   const dates=Y.dates(s),ahead=Y.ahead(s),items=[]
   for(let r of dates){
    const who=Y.whose(s,r.key),festival=festivals[r.key]
-   let label=festival||({return:'복직 준비',wait:'어린이집 대기',carestart:'첫 등원',visit:'예비소집',schoolcare:'첫 하교 준비',notice:'취학통지서',lastcheck:'마지막 영유아검진',vaccine:'접종 수첩',center:'첫 센터 수업',boost:'검진과 접종 수첩',offerWork:'반년짜리 제안',midWork:'다음 석 달의 근무표',endWork:'여섯 달 마무리',second:'2학년 새 교실',summer:'여름 돌봄 준비',winter:'졸업 뒤 빈 시간',vacation:'방학 준비',newclass:'새 반으로',kind:'어린이집과 유치원',offerKind:'새 학기 회신',joinKind:'통학과 등록 확인',entry:'입학식'})[r.key]
+   let label=festival||({return:'복직 준비',wait:'어린이집 대기',carestart:'첫 등원',visit:'예비소집',schoolcare:'첫 하교 준비',notice:'취학통지서',lastcheck:'마지막 영유아검진',vaccine:'접종 수첩',center:'첫 센터 수업',boost:'검진과 접종 수첩',offerWork:'6개월 근무 제안',midWork:'남은 3개월 근무표',endWork:'6개월 근무를 마치는 날',second:'2학년 새 교실',summer:'여름 돌봄 준비',winter:'졸업 뒤 빈 시간',vacation:'방학 준비',newclass:'새 반으로',kind:'어린이집과 유치원',offerKind:'새 학기 회신',joinKind:'통학과 등록 확인',entry:'입학식'})[r.key]
    if(!label)continue
    items.push({d:who?.day??r.d,title:label,who,kind:festival?'cake':'ticket'})
   }
@@ -150,7 +173,7 @@
    return `<div class="dayLine ${done?'before':''}">${item(r.kind,25)}<span class="grow"><b>${h(r.title)}</b><small>${day(s,r.d)} · ${age(s,r.d)}</small></span>${r.who?btn('recall:'+r.who.id,'다시 보기 '+ico('right',13),'bare'):`<span class="stick">${r.d===s.d?'오늘':done?'지남':'D-'+(r.d-s.d)}</span>`}</div>`
   }
   let next=items.filter(r=>r.d>=s.d&&!r.who&&!r.fixed),past=items.filter(r=>!next.includes(r)).reverse()
-  return `<div class="datesFile"><div class="profileFile">${tiny(s,60)}<span><h3>${dayText(s)}</h3><small>${age(s)} · 태어난 날부터 ${number(s.d+1)}일째${Y.grade(s)?' · 초등 '+Y.grade(s)+'학년':''}${Y.recess(s)?' · '+Y.recess(s):''}${Y.holiday(s)?' · '+Y.holiday(s):''}</small></span></div>
+  return `<div class="datesFile"><div class="profileFile">${tiny(s,60)}<span><h3>${dayText(s)}</h3><small>${age(s)}${!s.d||age(s).endsWith('일째')?'':' · 태어난 날부터 '+number(s.d+1)+'일째'}${Y.grade(s)?' · 초등 '+Y.grade(s)+'학년':''}${Y.recess(s)?' · '+Y.recess(s):''}${Y.holiday(s)?' · '+Y.holiday(s):''}</small></span></div>
    ${headerRow('다가오는 날','ticket')}
    ${join(next.slice(0,6),line)||'<p>여기까지 왔어요.</p>'}
    ${next.length>6?detail('더 먼 날들',next.length-6+'건',join(next.slice(6),line)):''}
@@ -170,7 +193,7 @@
     ${d.repeated?btn('recall:'+d.repeated,ico('loop',14)+'방법을 익힌 날','bare'):''}
     ${d.from?btn('recall:'+d.from,ico('loop',14)+'앞서 있었던 일','bare'):''}
     ${btn('recall:'+d.id,item('photo',19)+'그림과 함께','bare')}${btn('record:'+d.id,'자료 '+ico('about',15),'bare')}`)
-  }):filter==='plans'?join(s.receipts.slice().reverse(),r=>detail(r.title,day(s,r.d),`<p>${h(r.desc)}</p><small>저금 ${money(r.b.fundRate)}</small>`)):filter==='echo'?join((s.crumbs||[]).slice().reverse(),n=>detail(n.from?.title||n.title||'늦게 온 소식',day(s,n.d),`<p>${html(s,n.line)}</p>${n.from?btn('recall:'+n.from.id,ico('loop',15)+'그날로','bare'):''}`)):join(s.weeknotes.slice().reverse(),r=>detail(r.title||'우리 집 일주일',day(s,r.d),`<p>${html(s,r.line)}</p><p>${html(s,r.extra||'')}</p>${join(r.notes||[],n=>`<small>${html(s,n)}</small>`)}${U.deltas(r.delta,true)}`))
+  }):filter==='plans'?join(s.receipts.slice().reverse(),r=>detail(r.title,day(s,r.d),`<p>${h(r.desc)}</p><small>매달 저금 ${money(r.b.fundRate)}</small>${U.review(s,r.report)}`)):filter==='echo'?join((s.crumbs||[]).slice().reverse(),n=>detail(n.from?.title||n.title||'늦게 온 소식',day(s,n.d),`<p>${html(s,n.line)}</p>${n.from?btn('recall:'+n.from.id,ico('loop',15)+'그날로','bare'):''}`)):join(s.weeknotes.slice().reverse(),r=>detail(r.title||'우리 집 일주일',day(s,r.d),`<p>${html(s,r.line)}</p><p>${html(s,r.extra||'')}</p>${join(r.notes||[],n=>`<small>${html(s,n)}</small>`)}${U.deltas(r.delta,true)}`))
   return `<div class="journalFile">${buttons(modes,filter,'journal')}${search('기억나는 말을 입력해 보세요')}${rows||empty('조금 더 시간이 흐르면 이곳에 남을 거예요.')}</div>`
  }
  function album(s){
@@ -280,7 +303,7 @@
   U.dialog('장면 속 육아 수첩',`<div class="stack">
     <div class="flex">${item('read',45)}<span><small>${h(v.title)}</small><h3>${h(m?.title||a.title)}</h3></span></div>
     ${guard?noteBox(guard):''}
-    ${trace?`<div class="adviceSlip"><b>이 이야기가 찾아온 단서 · ${h(trace.label)}</b><p>${trace.gap}일 전 「${h(trace.prior.title)}」에서 고른 일이에요. 비슷한 일상을 조금 더 자주 만날 수 있게 됐어요.</p>${btn('recall:'+trace.prior.id,ico('loop',14)+html(s,trace.prior.label),'bare')}</div>`:''}
+    ${trace?`<div class="adviceSlip"><b>이어진 이야기 · ${h(trace.label)}</b><p>${trace.gap}일 전 ‘${h(trace.prior.title)}’에서 이렇게 하기로 했어요. 그날의 선택으로 비슷한 일이 조금 더 자주 생겨요.</p>${btn('recall:'+trace.prior.id,ico('loop',14)+html(s,trace.prior.label),'bare')}</div>`:''}
     ${join(memos,(z,i)=>(i?`<h4>${h(z.title)}</h4>`:'')+`<p>${h(z.body)}</p>`)}
     <p>${h(a.issue)}</p>${lineItem('일하면서 부딪히는 일',a.work)}
     ${lineItem('다음에 생각할 점',a.next)}

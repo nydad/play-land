@@ -1,4 +1,4 @@
-/* 여덟 주 동안 아이가 만든 것들을 모아 가족 전시회를 연다. */
+/* 8주 동안 아이가 만든 것들을 모아 가족 전시회를 연다. */
 'use strict';
 ((Y)=>{
  const {top,terrain,menus,draw,pick,interests,natural,cap,monthNo,dayFor}=Y
@@ -40,7 +40,7 @@
   const t=s.studio
   if(step==='adjustStudio')t.way=o.pick
   if(step==='studio'||step==='adjustStudio'){
-   notes.push('앞으로 네 주 · '+hintArt(t.key,t.way)+' · 매주 한 작품씩 모은다. 이번 달에 한 번 고쳤어도 지금 다시 정할 수 있다.')
+   notes.push('앞으로 4주 · '+hintArt(t.key,t.way)+' · 매주 한 작품씩 모은다. 이번 달에 한 번 고쳤어도 지금 다시 정할 수 있다.')
    if(s.manualMonth===s.m)s.manualMonth=-1
   }
   if(step==='showcase'){
@@ -48,7 +48,7 @@
    // Capture this choice once. Changing the marked keepsakes later cannot change a completed poster.
    if(s.pocket?.length)t.kept=Y.packed(s)[0]
    s.flags.exhibit=t.pieces.length>=4
-   notes.push('여덟 주 동안 모은 작품 '+t.pieces.length+'점에 우리 집 추억도 꺼내 놓았다.')
+   notes.push('8주 동안 모은 작품 '+t.pieces.length+'점에 우리 집 추억도 꺼내 놓았다.')
   }
  }
  const stampCode=(key,n)=>'st'+key+n

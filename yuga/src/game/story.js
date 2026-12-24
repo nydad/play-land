@@ -3,17 +3,32 @@
 ((U,Y)=>{
  const {app,ico,item,sprite,portrait,emote,button:btn,hint,iconButton:ic,bg,join,each,h,html,pressed,disable,number,banner,actions,tiny,tap,bar,change,money,dayText,stage,person,brand}=U
  const {terrain,cast,menus,profile,roles,stances,age,monthNo,warning,price,ahead}=Y
- const names={a:'나',b:'배우자',cash:'통장',pair:'부부',bond:'교감',rest:'편안함',aWork:'내 여유',bWork:'배우자 여유',aOff:'내 반차',bOff:'배우자 반차',net:'이웃',kin:'가족',fund:'저금'}
+ const names={a:'내 기운',b:'배우자 기운',cash:'통장',pair:'부부 사이',bond:'교감',rest:'편안함',aWork:'내 업무 여유',bWork:'배우자 업무 여유',aOff:'내 반차',bOff:'배우자 반차',net:'이웃 도움',kin:'가족 도움',fund:'저금'}
  const colors={a:'me',b:'mate',rest:'sun',pair:'heart',bond:'leaf',aWork:'me',bWork:'mate',cash:'sun'}
  const glance=(s,k)=>bar(s.points[k],(s.alarms[k]?'low ': '')+colors[k],Y.terrain[k])
  const month=(s)=>Y.parts(Y.stamp(s))[1]
  const travelTime=s=>Y.jobTimes(s).map(Y.clock).join(' · ')
  const fmtTone=(v)=>v?.tone==='joy'?'leaf':v?.tone==='hard'?'red':''
  const scaleDelta=(n)=>Math.abs(n)<1?Math.abs(n)<.05?'':n>0?'↑':'↓':change(n)
- const deltaText=(delta,k,n,wide)=>`<span class="dip ${n>0?'good':'bad'}" title="${h(terrain[k])}">${h((wide&&terrain[k]||names[k]||terrain[k]).replace('배우자',U.s?Y.spouse(U.s):'배우자'))} <b>${scaleDelta(n)}${k==='cash'||k==='fund'?'만':''}</b></span>`
+ const deltaText=(delta,k,n,wide)=>`<span class="dip ${n>0?'good':'bad'}" title="${h(terrain[k])}">${h((wide&&terrain[k]||names[k]||terrain[k]).replace('배우자',U.s?Y.spouse(U.s):'배우자'))} <b>${k==='cash'||k==='fund'?price(n):scaleDelta(n)+(['kin','net','aOff','bOff'].includes(k)?'회':'')}</b></span>`
  function deltas(delta,wide=false,limit=14){
   if(!delta)return ''
   return `<span class="deltaRow">${join(Object.entries(delta).filter(([k,n])=>n&&Math.abs(n)>.03).slice(0,limit),([k,n])=>deltaText(delta,k,n,wide))}</span>`
+ }
+ // In the short view, never hide money, leave or favours. Show the main
+ // trade-off as well so that an optional detail view isn't needed for play.
+ function highlights(delta,compact,hasBadge){
+  const important=['cash','fund','aOff','bOff','kin','net']
+  const all=Object.entries(delta).filter(([,n])=>Math.abs(n)>.03)
+  const selected=all.filter(([k])=>important.includes(k))
+  const rest=all.filter(([k])=>!important.includes(k)).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]))
+  const limit=compact&&hasBadge?1:2
+  for(const sign of [-1,1]){
+   if(selected.length>=limit||selected.some(([,n])=>n*sign>0))continue
+   const item=rest.find(([,n])=>n*sign>0)
+   if(item)selected.push(item)
+  }
+  return selected.length?deltas(Object.fromEntries(selected)):''
  }
  function liveDelta(s,k){
   let n=U.mode==='result'&&s.latest?.delta?.[k]
@@ -79,18 +94,18 @@
  function magnets(s,b,action,active=-1){
   return `<div class="magnets">${join(Array.from('월화수목금토일'),(a,i)=>{
    let k=b.slots[i]
-   return btn(action+':'+i,`<span>${a}</span>${schedulePic(s,k)}<b>${k==='mate'?Y.spouse(s)+' 쉼':menus[k][1]}</b>`,'magnet '+(i===active?'on ':'')+(i>=5?'weekend':''),hint(a+'요일 · '+menus[k][0]))
+   return btn(action+':'+i,`<span>${a}</span>${schedulePic(s,k)}<b>${k==='mate'?Y.spouse(s)+' 휴식':menus[k][1]}</b>`,'magnet '+(i===active?'on ':'')+(i>=5?'weekend':''),hint(a+'요일 · '+menus[k][0]))
   })}</div>`
  }
  function agenda(s){
-  const b=s.board,w=Y.wish(s),due=ahead(s)
+  const proposing=U.autoChoice?.kind==='plan',b=proposing?U.autoChoice.value:s.board,w=Y.wish(s),due=ahead(s)
   let alerts=Object.values(s.alarms)
   return `<section class="weekBoard paper">
-   <div class="between boardTitle"><h2>${item('calendar',22)}일주일 저녁</h2>
+   <div class="between boardTitle"><h2>${item('calendar',22)}${proposing?'새 저녁 일정':'이번 주 저녁'}</h2>
     ${btn('plan',b?stances[b.dir][0]+' '+ico('pen',15):'계획 안내 '+ico('right',14),'bare')}
    </div>
-   ${b?magnets(s,b,'plan'):`<div class="unplanned">${item('pencil',32)}<span>내일 첫 주를 계획해요.<small>${U.prefs.autoplan?Y.particle(Y.spouse(s),'가')+' 짜 둔 계획은 언제든 고칠 수 있어요.':'하루씩 직접 일정을 바꿀 수 있어요.'}</small></span></div>`}
-   ${b?`<div class="between boardFoot"><span>${item(roles[b.role][2],19)}${roles[b.role][0]}</span><span>${schedulePic(s,w,19)}요즘은 ${menus[w][0]}</span><span>주 ${Y.summarize(s).cost}만</span></div>`:''}
+   ${b?magnets(s,b,'plan'):`<div class="unplanned">${item('pencil',32)}<span>내일 첫 주 일정을 정해요.<small>${U.prefs.autoplan?Y.particle(Y.spouse(s),'가')+' 짠 일정은 한 달에 한 번 바꿀 수 있어요.':'하루씩 직접 일정을 바꿀 수 있어요.'}</small></span></div>`}
+   ${b?`<div class="between boardFoot"><span>${item(roles[b.role][2],19)}${roles[b.role][0]}</span><span>${schedulePic(s,w,19)}요즘은 ${menus[w][0]}</span><span>주 ${money(Y.summarize(s,b).cost)}</span></div>`:''}
    ${alerts.length?btn('book:family',ico('mark',18)+h(alerts[0].title)+(alerts.length>1?' 외 '+(alerts.length-1)+'건':'')+ico('right',14),'alertBox'):''}
   </section>
   <section class="nextStrip paper">
@@ -107,7 +122,7 @@
  }
  function deal(s){
   let p=s.contracts[0],a=Y.pacts[p.key]
-  return btn('book:family',item('ribbon',35)+`<span class="grow"><small>함께 한 약속 · ${Math.max(p.last-s.w,0)}주 남음</small><b>${h(a[0])}</b></span><span class="daysLeft">${p.met} / ${a[2]}</span>`,'forecastLine')
+  return btn('book:family',item('ribbon',35)+`<span class="grow"><small>함께한 약속 · ${Math.max(p.last-s.w,0)}주 남음</small><b>${h(a[0])}</b></span><span class="daysLeft">${p.met} / ${a[2]}</span>`,'forecastLine')
  }
  const verbs={call:['전화','phone'],chat:['메시지','message'],bill:['결제 알림','coin'],letter:['편지','letter'],note:['메모','pencil'],scene:['','heart']}
  function formMark(s,v){
@@ -120,14 +135,15 @@
    ${format[0]?`<span class="modeTag ${v.form}">${item(format[1],17)}${format[0]}</span>`:''}
    ${v.origin==='arc'?`<span class="modeTag arcName">${h(s.trouble?.title||'')} · ${(s.trouble?.stage??0)+1}/5</span>`:''}
    ${v.from?btn('recall:'+v.from.id,ico('loop',14)+`<span>${h(v.from.title)}</span>`,'recall push',hint('지난 선택 · '+Y.say(s,v.from.label))):''}
-   ${btn('record:'+v.id,ico('about',16)+'<span>수첩</span>','openNotes '+(v.from?'':'push'),hint('이 장면의 육아 수첩과 출처'))}
+   ${!U.autoChoice?btn('numbers',U.prefs.numbers?'요약':'수치', 'effectSwitch '+(v.from?'':'push'),pressed(U.prefs.numbers)+' '+hint(U.prefs.numbers?'주요 변화만 보기':'모든 수치 보기')):''}
+   ${btn('record:'+v.id,ico('about',16)+'<span>수첩</span>','openNotes '+(!v.from&&U.autoChoice?'push':''),hint('이 장면의 육아 수첩과 출처'))}
   </div>`
  }
  function option(s,v,o,sel=false,compact=false){
   const unavailable=!!o.why
-  let badges=join(o.marks,(m)=>`<span class="effectNote">${h(m)}</span>`)
-  let risk=o.risk?`<span class="risk" title="이후 두 주 저녁에 미룬 일이 겹칠 가능성">밀릴 확률 ${o.risk}%</span>`:''
-  const values=U.prefs.numbers?deltas(o.delta):''
+  let badges=join(o.marks.filter(m=>U.prefs.numbers||!o.usedWay?.team||m!=='미리 한 업무 인계'),(m)=>`<span class="effectNote">${h(m)}</span>`)
+  let risk=o.risk?`<span class="risk" title="앞으로 2주 동안 밀린 일로 저녁이 바빠질 확률">일이 밀릴 확률 ${o.risk}%</span>`:''
+  const values=U.prefs.numbers?deltas(o.delta):highlights(o.delta,compact,!!(risk||badges))
   let more=unavailable?`<span class="locked">${ico('lock',13)}${h(o.why)}</span>`:(values||badges||risk)?`<span class="effect">${badges}${risk}${values}</span>`:''
   let vindex=sel?ico('ok',17):o.i+1
   return btn('choice:'+o.i,`<span class="choiceNo">${vindex}</span><span class="grow"><span class="choiceText">${html(s,o.label)}</span>${more}</span>${ico(unavailable?'lock':'right',16)}`,'choice '+(o.usedWay?'usedWay ':'')+(sel?'chosen ':'')+(unavailable?'closed':'')+(compact?' compact':''),'aria-keyshortcuts="'+(o.i+1)+'"'+disable(unavailable))
@@ -137,11 +153,31 @@
   let h= v.origin==='arc'&&a?'부담 '+number(a.heat)+' · '+Y.arcs[a.key].hint:r?.title||a&&a.title+' · 부담 '+number(a.heat)||p&&'약속 · '+Y.pacts[p.key][0]
   return h?btn('book:family',ico('clock',14)+h+ico('right',13),'mobile mobileHint'):''
  }
+ function routineDetail(s,v,o){
+  // Use a real connection, not a generic explanation recycled every week.
+  const prev=s.prompt.hint?.prior
+  if(o.usedWay?.id)return btn('recall:'+o.usedWay.id,ico('loop',14)+'전에 해 본 방법','routineLink')
+  if(o.bonus&&s.board?.want===o.bonus)return btn('book:child',ico('heart',14)+'요즘 좋아하는 놀이 · '+h(terrain[o.bonus]),'routineLink')
+  if(prev)return btn('recall:'+prev.id,ico('loop',14)+h(s.prompt.hint.label)+' · '+s.prompt.hint.gap+'일 전','routineLink')
+  const active=Object.entries(s.alarms).find(([k])=>o.delta[k]>0)
+  if(active)return btn('book:family',ico('about',14)+h(active[1].title),'routineLink')
+  return ''
+ }
+ function suggestion(s,v,rec){
+  const o=v.options[rec.value]
+  return `<section class="suggestion paper">
+    <div class="flex suggestionLead">${portrait(s,'mate',39,1)}<span class="grow"><small>${Y.spouse(s)}의 제안</small><b>${html(s,o.label)}</b></span></div>
+    <div class="suggestionWhy">${routineDetail(s,v,o)}${U.prefs.numbers?deltas(o.delta):highlights(o.delta,false,false)}</div>
+    <div class="between acceptRow">${btn('take',ico('pause',15)+'직접 고르기','btn')}${btn('accept','맡길게'+ico('ok',16),'btn primary')}</div>
+    ${U.prefs.pause||U.waitForReader(s)?'<div class="proposalTip">제안을 받아들이거나 직접 골라 주세요.</div>':`<div class="proposalTip">잠시 후 ${Y.particle(Y.spouse(s),'가')} 이대로 진행해요.</div>
+    <span class="autoLine" style="--wait:${U.proposalTime()}ms"></span>`}
+   </section>`
+ }
  function storyBody(s,v){
   let rec=U.autoChoice?.kind==='story'?U.autoChoice:null
-  let why=v.context&&v.origin!=='arc'?v.context:v.slot==='first'?v.guard:''
-  let safety=v.guard&&['food','fever','absence','cry','allergy','roll','night'].includes(v.topic)
-  let prev=s.messages.at(-1)
+  let why=v.context&&v.origin!=='arc'&&v.slot!=='sickcall'?v.context:v.slot==='first'?v.guard:''
+  let safety=v.guard&&(['food','fever','absence','cry','allergy','roll','night'].includes(v.topic)||v.id==='eat-2')
+  const routine=rec&&U.prefs.auto==='some'
   return `<div class="prose form-${v.form} mood-${v.tone}">
    <div class="textBox">
     ${formMark(s,v)}
@@ -151,10 +187,10 @@
     ${why?`<div class="contextLine">${ico('about',14)}${html(s,why)}</div>`:''}
    </div>
    ${safety?btn('record:'+v.id,ico('about',15)+'<span>'+h(v.topic==='fever'?v.guard.split('. ')[0]+'.':v.guard)+'</span>'+ico('right',14),'safetyLine'):''}
-    ${strip(s,v)}
+    ${v.slot==='sickcall'&&v.options.length>3?'':strip(s,v)}
    </div>
-   <div class="decide" aria-label="지금 나의 선택">${join(v.options,o=>option(s,v,o,rec?.value===o.i,v.options.length>3))}</div>
-   ${rec?btn('take',ico('pause',17)+`<span>${h(rec.reason)} <b>직접 고르기</b></span>`,'autoThought'):''}
+   ${routine?suggestion(s,v,rec):`<div class="decide" aria-label="지금 나의 선택">${join(v.options,o=>option(s,v,o,rec?.value===o.i,v.options.length>3))}</div>`}
+   ${rec&&!routine?btn('take',ico('pause',17)+`<span>${Y.spouse(s)}의 선택 · ${rec.value+1}번 <b>직접 고르기</b></span>`,'autoThought'):''}
    </div>`
  }
  function storyPanel(s,v){
@@ -162,7 +198,7 @@
  }
  function reaction(s){
   const a=s.latest,o=a.kind==='story'?Y.all[a.id]:null
-  let quote=o?o.options[a.i].label:a.kind==='game'?'사진첩에 담았다':a.kind==='rota'?'시간표 완성':'저녁을 정했어요'
+  let quote=o?o.options[a.i].label:a.kind==='game'?'사진첩에 담았다':a.kind==='rota'?'돌봄 시간표 완성':a.agreement?Y.particle(s.name,'와')+' 약속했어요':'저녁 계획을 정했어요'
   let lines=a.changes||[]
   let btnLabel=U.prefs.pause?'계속하기':'다음 장면'
   let poster=a.moment?.art
@@ -171,14 +207,14 @@
   let img=poster?U.posterView(s,poster,true):stage(s,o||a,{cls:'actualStage',talk:true,react:true,occasion:a.kind==='game'?a.title:'',d:a.moment?.image?.d??a.d,still:U.resultImage?.(s,a)})
   return `<article class="livePanel sheet">${img}
     <div class="replyCard slot-${a.kind}">
-     <div class="flex"><span class="replyToken">${item(a.icon&&U.A['item-'+a.icon]?a.icon:a.tone==='joy'?'heart':a.kind==='rota'?'clock':'letter',35)}</span><span class="grow"><small>${a.by&&a.by!=='me'?Y.particle(Y.spouse(s),'가')+' 고른 답':h(a.title)}</small><h3>${html(s,quote)}</h3></span></div>
+     <div class="flex"><span class="replyToken">${item(a.icon&&U.A['item-'+a.icon]?a.icon:a.tone==='joy'?'heart':a.kind==='rota'?'clock':'letter',35)}</span><span class="grow"><small>${a.by&&a.by!=='me'?Y.particle(Y.spouse(s),'가')+' 고른 답':html(s,a.title)}</small><h3>${html(s,quote)}</h3></span></div>
      <blockquote>${html(s,a.line)}</blockquote>
      ${deltas(a.delta,true)}
      ${o&&(past||s.decisions.length<=2||o.options.some(k=>k.way))?btn(past?'recall:'+past:'book:family',ico('loop',14)+(past?'이 방법을 익힌 날':'우리 집이 익힌 방법 · '+h(know))+ico('right',13),'practiceLink'):''}
      ${['studio','adjustStudio'].includes(o?.slot)&&Y.artActive(s)?btn('plan',item('calendar',23)+U.exhibitProgress(s)+' '+ico('right'),'btn block activeArtEdit'):''}
      ${join(lines,t=>`<div class="effectLine">${ico('star',14)}${html(s,t)}</div>`)}
      <div class="between replyNext">${U.drawerResult(s,a)}${btn('next',btnLabel+ico('jump'),'btn primary')}</div>
-     ${!U.prefs.pause?`<span class="autoLine" style="--wait:${U.waitTime()}ms"></span>`:''}
+     ${!U.prefs.pause&&!U.waitForReader(s)?`<span class="autoLine" style="--wait:${U.waitTime()}ms"></span>`:''}
     </div>
    </article>`
  }
@@ -190,24 +226,24 @@
     <div class="between"><b class="flex">${item('calendar',26)} ${h(v.title)}</b><span class="stick leaf">${s.w}주째</span></div>
     <blockquote>${html(s,a.line)}</blockquote>
     ${a.extra?`<p class="afterglow">${html(s,a.extra)}</p>`:''}
-    ${(a.notes||[]).length?`<div class="effectLine">${html(s,a.notes[0])}</div>`:''}
-    ${a.night?`<div class="caption">새벽에 깬 날 · ${a.night==='a'?s.parent:s.partner} 차례</div>`:''}
+    ${join(a.notes||[],t=>`<div class="effectLine">${html(s,t)}</div>`)}
+    ${a.night?`<div class="caption">아이가 밤에 깨서 ${a.night==='a'?s.parent:s.partner}가 달랬어요</div>`:''}
     ${s.board?magnets(s,s.board,'plan'):''}
-    <div class="between replyNext">${deltas(a.delta,false,5)}${btn('next',ico('skip',15)+'다음 일','btn')}</div>
+    <div class="between replyNext">${U.waitForReader(s)?btn('oneWeek','한 주씩 보기','btn'):deltas(a.delta,false,5)}${btn('next',ico('skip',15)+'다음 선택','btn')}</div>
    </div>
   </article>`
  }
 
  function controls(s){
   const {auto,pause,speed,style}=U.prefs
-  const going=s.stage==='running'&&(auto!=='me'||U.mode==='result'||!s.prompt)
+  const going=s.stage==='running'&&(!!U.autoChoice||!s.prompt)&&!U.waitForReader(s)
   return `<nav class="playBar" aria-label="진행 방식과 서랍">
     ${btn('book:diary',item('read',23)+'일기','playLink')}
     ${btn('book:album',item('photo',23)+'앨범','playLink mobile')}
     ${btn('plan',item('calendar',23)+'계획','playLink mobile')}
     ${btn('book:health',item('health',23)+'수첩','playLink mobile')}
     <div class="push"></div>
-    ${btn('auto',portrait(s,'mate',26,auto==='me'?0:1)+`<span>${auto==='me'?'맡기기':auto==='some'?'중요한 일만':Y.styles[style][0]}</span>`+ico('down',14),'playLink '+(auto!=='me'?'playing':''))}
+    ${btn('auto',portrait(s,'mate',26,auto==='me'?0:1)+`<span>${auto==='me'?'맡기기':auto==='some'?'일상 맡기기':Y.styles[style][0]}</span>`+ico('down',14),'playLink '+(auto!=='me'?'playing':''))}
     ${btn('speed',ico('fast',15)+speed+'배','speedControl',hint('진행 속도 변경'))}
     ${going||pause?ic('pause',pause?'play':'pause',pause?'계속하기':'자동 진행 잠시 멈춤','pauseControl'):btn('hint',ico('ask',17)+Y.spouse(s)+'의 생각','bare desktop')}
    </nav>`
@@ -263,7 +299,8 @@
    delta=panel.offsetHeight-available
   }
   const max=image.offsetHeight
-  const min=mobile?Math.min(147,Math.max(120,innerWidth*.34)):Math.min(241,Math.max(194,image.offsetWidth*.292))
+  const long=panel.querySelectorAll('.decide .choice').length>=4
+  const min=mobile?Math.min(147,Math.max(120,innerWidth*(long?.32:.34))):Math.min(241,Math.max(long?158:194,image.offsetWidth*(long?.219:.292)))
   if(delta>0)image.style.height=Math.min(max,Math.max(min,max-delta-1))+'px'
  }
  window.addEventListener('resize',fit)

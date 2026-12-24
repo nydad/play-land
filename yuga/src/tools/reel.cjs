@@ -10,7 +10,7 @@ const rows=[
   ['shift','fever-shift','교대까지 40분','아이가 점심을 남겼대요','place-naproom','@npc19'],
   ['main','return-2','복직과 등원이 겹쳤다','낮잠 전엔 누가 가지?','still-morningrush','cling'],
   ['fever','recover-team','내 일을 맡아 준 선배','다음 주엔 내가 도울 차례','still-emptydesk','spoon'],
-  ['fever','drawer-team','서로 비워 둔 한 칸','기쁜 날에도 써도 될까요?','place-office','@npc11']
+  ['fever','drawer-team','선배가 먼저 비워 둔 금요일','기쁜 날에도 써도 될까요?','place-office','@npc11']
  ]],
  ['첫돌까지','어제는 몰랐던 얼굴',[
   ['main','spit-2','분유가 안 맞을까','먹은 뒤 자꾸 게우는 아기','still-milknight','milk'],
@@ -24,37 +24,37 @@ const rows=[
   ['main','compare-1','벌써 뒤집었다고?','단톡방에 영상이 세 개나','place-mat','tummy'],
   ['main','follow-1','혼자 걷는 건 아직','손을 떼면 다시 앉는 아이','place-check','finger'],
   ['small','size-1','우리 아이가 작대요','한 번 잰 키보다 중요한 일','place-visit','height'],
-  ['five','say-fast','“빵!” 누구 부른 거야?','첫마디의 주인은 누구지?','place-kitchen','speak'],
+  ['five','say-fast','“빵!” 아니면 “아빠”?','아빠는 ‘아빠’로 들었대','place-kitchen','speak'],
   ['main','say-sign','손짓으로 보낸 출발 신호','엄마 무릎에서 아빠 쪽으로','place-living','point'],
   ['quiet','say-tray','작은 목소리로 “여기!”','가만히 블록 옆에 앉더니','place-room','blocks']
  ]],
  ['어린이집','집 바깥의 작은 모험',[
   ['main','tiny-center','문화센터 첫 수업','주말반은 딱 한 자리 남았다','place-center','sit'],
   ['main','carestart-2','입소가 확정됐어요','서류 다음에 꼭 챙길 것','place-nursery','doll'],
-  ['main','start','오늘은 11시에 끝나요','첫 적응 날을 잇는 시간표','place-playroom','cling'],
+  ['main','start','오늘은 11시에 끝나요','적응 기간엔 누가 데리러 가지?','place-playroom','cling'],
   ['main','in-hello','집과 원에서 다른 표정','“가만히 잘 놀아요”','place-naproom','book'],
   ['main','tool-2','기저귀 옆에 작은 의자','변기와 천천히 친해지는 날','place-wash','blocks'],
   ['main','two-sound','물이 혼자 내려가','밖에서 만난 무서운 소리','place-restroom','noise']
  ]],
  ['세 살부터','친구와 크게 웃던 날',[
-  ['main','party-three','생일 케이크를 지켜라','세 살이 된 우리 집의 파티','place-party','cake'],
+  ['main','party-three','생일 케이크를 지켜라','오늘은 세 번째 생일','place-party','cake'],
   ['main','kind-2','남을까, 옮길까','어린이집과 유치원 사이','place-kindergarten','shy'],
   ['main','mind-strip','한 편만 더 볼게','여기부터 다시 보면 안 돼?','place-sofa','pout'],
-  ['main','body-dino','공룡 팔은 너무 짧아','“그럼 누가 이 닦아 줘?”','place-bath','tooth'],
-  ['main','project','점검이라 일찍 마친대요','둘 다 근무 중인데 2시 반?','place-yard','@mom4'],
-  ['main','show.0','맨 앞줄에 서고 싶대','무대가 좋은데 떨린대','place-offstage','nervous']
+  ['friends','body-dino','공룡 팔은 너무 짧아','“그럼 누가 이 닦아 줘?”','place-bath','tooth'],
+  ['main','project','점검이라 일찍 마친대요','오후 2시 반엔 둘 다 회사인데','place-yard','@mom4'],
+  ['friends','show.0','맨 앞줄에 서고 싶대','무대가 좋은데 떨린대','place-offstage','nervous']
  ]],
  ['초등학교','오늘은 어디에서 만날까',[
   ['main','before-post','아이 앞으로 온 첫 편지','우리 집에 온 취학통지서','place-door','@bomi34'],
-  ['main','school','첫 하교까지 남은 숙제','일하는 동안의 7시간 45분','place-gate','school'],
-  ['main','bag','첫 책가방에 넣은 비밀','준비물 넷과 우리만의 선물','still-bagopen','baggy'],
+  ['main','school','첫 하교까지 남은 숙제','퇴근까지 7시간 45분','place-gate','school'],
+  ['main','bag','첫 책가방에 넣은 비밀','준비물 4개와 깜짝 선물','still-bagopen','baggy'],
   ['main','entry-1','다녀올게!','작은 손을 잠시 놓는 순간','still-stepoutB','bye'],
   ['main','break','여름방학 첫 월요일','점심도 우리끼리 챙긴다','place-careclass','desk'],
-  ['main','exhibit','여덟 주의 작은 전시회','용이 사는 빵집을 꾸며 보자','still-tabletops','book']
+  ['main','exhibit','8주 만에 여는 전시회','용이 사는 빵집을 꾸며 보자','still-tabletops','book']
  ]]
 ]
 const routes={
- main:{seed:266},fever:{seed:1,home:'close'},hybrid:{seed:266,job:'hybrid',parent:'아빠',kid:'maru'},shift:{seed:266,job:'shift',parent:'아빠',kid:'maru'},small:{seed:23,kid:'maru'},five:{seed:5},quiet:{seed:75}
+ main:{seed:266},friends:{seed:3},fever:{seed:1,home:'close'},hybrid:{seed:266,job:'hybrid',parent:'아빠',kid:'maru'},shift:{seed:266,job:'shift',parent:'아빠',kid:'maru'},small:{seed:23,kid:'maru'},five:{seed:5},quiet:{seed:75}
 }
 const cards=rows.flatMap(([name,title,group],k)=>group.map(([r,id,title,hint,img,pose],j)=>({r,id,title,hint,img,pose,k,j})))
 require('../game/artlist.js')

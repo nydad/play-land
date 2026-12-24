@@ -214,7 +214,7 @@
     const row=t.log[i],q=row?.met?items[row.index]:null
     return `<span class="pinRowItem" ${hint((i+1)+'번째 주 · '+(q?.title||(row?'다른 일을 했어요':'준비 중')))}>${q?item(q.id,'100%'):row?'·':i+1}</span>`
    })}</div>
-   ${!t.done?`<p class="small">앞뒤 네 주씩 여덟 주 동안 한 주에 한 작품을 모을 수 있어요. 네 점이면 전시 이야기가 달라져요. 못 모은 자리에도 우리 집 물건을 놓을 수 있어요.</p>${exhibitProgress(s)}${artActive(s)?btn('plan','일주일 저녁 열기','btn block'):''}`:''}
+   ${!t.done?`<p class="small">8주 동안 매주 작품을 하나씩 모아 보세요. 4점 이상 모으면 전시회 날 다른 이야기를 볼 수 있어요. 못 모은 자리에도 우리 집 물건을 놓을 수 있어요.</p>${exhibitProgress(s)}${artActive(s)?btn('plan','일주일 저녁 열기','btn block'):''}`:''}
    ${items.length?`<details><summary>그림과 아이가 남긴 말</summary>${join(items,i=>`<div class="flex">${item(i.id,41)}<p><b>${h(i.title)}</b><br>${h(i.line)}</p></div>`)}</details>`:''}
   </section>`
  }

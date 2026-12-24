@@ -20,10 +20,20 @@ for w,h,kid in [(1280,880,'bomi'),(375,812,'maru')]:
   snap(p,'end'+str(w))
   with p.expect_download() as d:
    a(p,'keepsake')
-  d.value.save_as(str(out/('card'+str(w)+'.png')))
+  def check_card(download,key):
+   assert download.suggested_filename.endswith('.png'),download.suggested_filename
+   target=out/(key+str(w)+'.png')
+   download.save_as(str(target))
+   raw=target.read_bytes()
+   assert raw[:8]==bytes.fromhex('89504e470d0a1a0a') and len(raw)>50000
+   size=[int.from_bytes(raw[i:i+4],'big') for i in (16,20)]
+   assert size==[1440,2500],size
+  check_card(d.value,'card')
   a(p,'continue')
   finish()
   snap(p,'endmore'+str(w))
+  with p.expect_download() as d:a(p,'keepsake')
+  check_card(d.value,'cardmore')
   a(p,'shelf')
   snap(p,'shelf'+str(w),190,False)
   a(p,'shelfRow:0')
@@ -33,7 +43,7 @@ for w,h,kid in [(1280,880,'bomi'),(375,812,'maru')]:
   a(p,'shelf')
   a(p,'shelfRow:0')
   with p.expect_download() as d:a(p,'postcard')
-  assert d.value.suggested_filename.endswith('.png'), d.value.suggested_filename
+  check_card(d.value,'cardshelf')
   a(p,'close')
   a(p,'resume')
   assert ev(p,"return s.stage==='end'")

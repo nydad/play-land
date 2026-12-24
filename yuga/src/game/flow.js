@@ -41,7 +41,7 @@
   switch(key){
    case 'night':case 'relayNight':
     s.support.shift=s.w+5;s.support.duty=['us','a','b'][i]
-    notes.push('앞으로 네 주는 '+(i===0?'두 사람이 밤을 나눈다.':(i===1?s.parent:s.partner)+'가 새벽을 먼저 맡는다.'))
+    notes.push('앞으로 4주 동안은 '+(i===0?'둘이 번갈아 밤에 아이를 돌본다.':(i===1?s.parent:s.partner)+'가 새벽을 먼저 맡는다.'))
     break
    case 'hundred':s.flags.hundredLetter=o.flag==='pen';break
    case 'wake':
@@ -49,13 +49,13 @@
     break
    case 'leave':
     s.join=cap(14+Math.floor(draw(s,'place')*5)+(i===0?-1:i===1?1:0),13,19)
-    repopulate(s);notes.push('입소를 기대하는 달은 생후 '+s.join+'개월 무렵. 아직 대기 전이다.')
+    repopulate(s);notes.push('생후 '+s.join+'개월쯤 어린이집에 보낼 생각이다. 이제 입소 대기를 알아보자.')
     break
    case 'wait':
     s.join=cap(s.join+[-1,1,0][i],13,19)
     if(i===2)s.flags.buddy=true
     repopulate(s)
-    notes.push('대기한 곳의 예상 입소 시기는 생후 '+s.join+'개월. 실제 이용은 배정 뒤에 정한다.')
+    notes.push('생후 '+s.join+'개월쯤 자리가 날 것 같다고 한다. 아직 입소가 확정된 건 아니다.')
     break
    case 'center':
     s.flags.attended=i===0
@@ -66,7 +66,7 @@
     s.flags.bridge=i===2?'kin':aid?'help':'flex'
     if(!aid&&i!==2)gift(s,'flex')
     if(i===2)s.flags.kinDay=true
-    notes.push('생후 '+s.join+'개월에 첫 등원. 그때까지의 인계 비용이 달라진다.')
+    notes.push('첫 등원은 생후 '+s.join+'개월 무렵이다. 그때까지 누가 아이를 돌보느냐에 따라 비용이 달라진다.')
     break
    }
    case 'carestart':
@@ -78,7 +78,7 @@
     s.flags.sourceCall=v.id
     if(i===4){
      s.help.flex--
-     notes.push('미리 맞춰 둔 근무 변경 한 번을 썼다. 선배가 내 일을 맡았다. 내일 아침에 서로 일정을 다시 맞춘다.')
+     notes.push('선배가 내 일을 맡아 줬다. 내일 아침에 서로 일정을 다시 맞추기로 했다. (근무 변경 1회 사용)')
     }
     if(i===2)s.count.called++
     break
@@ -86,17 +86,17 @@
    case 'offerWork':{
     const side=Y.test(s,'chance.manager<50')?'a':'b'
     s.serviceTerm={side,weeks:0,met:0,target:14}
-    notes.push((side==='a'?'내':'배우자의')+' 다음 석 달 · '+Y.dutyText(Y.dutyPlans[i])+' · '+Y.dutyPlans[i].hint)
+    notes.push((side==='a'?'내':'배우자의')+' 첫 3개월 근무표 · '+Y.dutyText(Y.dutyPlans[i])+' · '+Y.dutyPlans[i].hint)
     break
    }
    case 'midWork':
-    notes.push('다음 정산부터 석 달 · '+Y.dutyText(Y.dutyPlans[i])+' · '+Y.dutyPlans[i].hint)
+    notes.push('남은 3개월 · '+Y.dutyText(Y.dutyPlans[i])+' · '+Y.dutyPlans[i].hint)
     break
    case 'endWork':
     if(s.serviceTerm.met>=s.serviceTerm.target){
      gift(s,'flex',2);s.flags.workWin=true
-     notes.push('서로의 약속을 지킨 '+s.serviceTerm.met+'주. 입학 전에 쓸 근무 변경이 2회 늘었다.')
-    }else notes.push('함께 지킨 '+s.serviceTerm.met+'주. 이제 두 사람 모두 원래 근무표로 돌아왔다.')
+     notes.push(s.serviceTerm.met+'주 동안 계획을 지켰다. 입학 전에 근무 시간을 두 번 더 바꿀 수 있게 됐다.')
+    }else notes.push(s.serviceTerm.met+'주 동안 계획을 지켰다. 오늘부터는 둘 다 원래 근무 시간으로 돌아간다.')
     break
    case 'kind':s.flags.wantsKind=i===1;break
    case 'offerKind':
@@ -104,7 +104,7 @@
     break
    case 'joinKind':
     s.flags.planKind=!!i
-    notes.push(i===1?'3월에 유치원으로 간다. 아침에 차를 타면 기운이 덜 들고 매달 통학과 방과후로 10만 원이 더 든다.':'3월에도 어린이집에 다닌다. 새 반의 선생님을 미리 만나 보자.')
+    notes.push(i===1?'3월에 유치원으로 간다. 아침에 통학차량이 와서 한결 수월하다. 차량비와 방과후 활동비로 매달 10만 원이 더 든다.':'3월에도 어린이집에 다닌다. 새 반의 선생님을 미리 만나 보자.')
     break
    case 'newclass':
     s.flags.outside=s.pick.joinKind===1
@@ -116,7 +116,7 @@
     const center=i===1&&v.id==='schoolcare-2'
     s.flags.careApply=v.id==='schoolcare-1'&&i===0?'swap':center?'center':'school'
     if(s.flags.careApply==='swap')gift(s,'flex',2)
-    notes.push(s.flags.careApply==='swap'?'두 번의 근무 교대가 잡혔다.':'신청을 마쳤다. 다음 주에 이용 가능한 시간을 확인한다.')
+    notes.push(s.flags.careApply==='swap'?'동료와 두 번 근무를 바꿀 수 있게 됐다.':'신청을 마쳤다. 다음 주에 이용 가능한 시간을 확인한다.')
     break
    }
    case 'breakApply':
@@ -127,8 +127,8 @@
     const seat=i===0&&v.when?.find(t=>t.startsWith('offer='))?.slice(6)||''
     s.flags[key==='careReply'?'seat':'summerSeat']=seat
     const label=key==='careReply'?'첫 단축 수업일':'방학 첫 월요일'
-    const notice=seat==='center'?'지역 센터 13~17시':seat==='school'?'학교 돌봄 13~15시':'배정 시간 없음'
-    notes.push(label+' · '+notice+' · '+(key==='careReply'?'11시':'9시')+'부터 인계할 때 반영된다.')
+    const notice=seat==='center'?'지역 센터 오후 1~5시':seat==='school'?'학교 돌봄 오후 1~3시':'돌봄 미배정'
+    notes.push(label+' · '+notice+' · '+(key==='careReply'?'오전 11시':'오전 9시')+'부터 돌봄 시간표를 짠다.')
     break
    }
    case 'studio':case 'adjustStudio':case 'showcase':Y.studioChoice(s,v,o,notes);break
@@ -138,7 +138,14 @@
     add(s,Y.dayFor(s,{when:['day=0']},at(s,'Y7.7.22')),'rota','break')
     break
    case 'entry':{
-    let k=s.flags.hidden
+    // The first choice and the keepsake packed last night both come back here.
+    const memory=[
+     '태어난 날엔 둘이 번갈아 찍느라 셋이 나온 사진이 없었다. 오늘은 지나가던 분께 부탁해 셋이 한 장에 담겼다.',
+     '처음엔 작은 손이 내 손가락을 놓을 때까지 기다렸다. 오늘은 내가 먼저 손을 펴 줬다.',
+     '태어난 날 녹음한 목소리를 다시 들었다. 그날 이름을 부르자 재채기하던 아이가 오늘은 “네!” 하고 대답했다.'
+    ][s.pick.first]
+    if(memory)notes.push(memory)
+    const k=s.flags.hidden
     if(k)notes.push(Y.schoolBag[k][2])
     break
    }
@@ -178,11 +185,11 @@
   if(s.m>0&&s.m%3===0&&s.d<s.finish&&!(s.d<s.entry&&s.entry-s.d<10)){
    if(s.revision!==s.m)add(s,s.d,'plan','quarter',{priority:3})
   }
-  if(s.m>0&&s.m%12===0)s.deferred.push({d:s.d,line:'두 사람의 반차가 각각 여덟 번씩 돌아왔다. 이 집에서는 최대 열한 번까지 가지고 간다.'})
+  if(s.m>0&&s.m%12===0)s.deferred.push({d:s.d,line:'우리 둘 다 반차가 8번씩 생겼다. 작년 잔여분을 합쳐 한 사람당 최대 11번 쓸 수 있다.'})
   if(s.m===1||s.m===2||s.m===4||s.m===6||s.m===12||s.m===15||s.m===18||s.m===30||s.m===42||s.m===54||s.m===66){
    const due=db.health.filter(r=>r.anchor==='M'+s.m)
    if(due.length){
-    record(s.messages,{d:s.d,title:'건강 수첩 · '+s.m+'개월 무렵',line:due.map(t=>t.title).slice(0,4).join(' · ')+'을 확인할 무렵이다. 정확한 일정은 수첩과 의료기관에서 확인한다.'})
+    record(s.messages,{d:s.d,title:'건강 수첩 · '+s.m+'개월 무렵',line:'이번에 확인할 항목은 다음과 같다. '+due.map(t=>t.title).slice(0,4).join(' · ')+'. 정확한 날짜는 병원에 문의한다.'})
     s.flags.bookmark=s.d
    }
   }
@@ -268,7 +275,7 @@
  function ahead(s){
   const d=s.agenda.find(r=>['mark','rota','game'].includes(r.kind)&&(festivals[r.key]||r.kind==='rota'||['carestart','notice','return','visit','schoolcare','kind','offerKind','joinKind','newclass','summer','winter','vacation','offerWork','midWork','endWork','careReply','breakApply','breakReply','studio','adjustStudio','showcase'].includes(r.key)))
   if(!d)return {d:s.finish,title:'첫 사진을 펼치는 날'}
-  const title=festivals[d.key]||(d.kind==='rota'?Y.puzzles[d.key][0]:({carestart:'첫 등원',notice:'취학통지서',offerWork:'반년짜리 제안',midWork:'근무표 다시 맞추기',endWork:'여섯 달을 보낸 날',return:'복직 준비',kind:'어린이집·유치원 선택',offerKind:'새 학기 회신',joinKind:'통학과 등록 확인',newclass:'새로운 반',summer:'여름 돌봄',winter:'졸업 뒤 빈 시간',visit:'예비소집',schoolcare:'첫 하교 준비',vacation:'방학 돌봄',careReply:'첫 주 돌봄 회신',breakApply:'방학 돌봄 신청',breakReply:'방학 시간 확인',studio:'아이의 제안',adjustStudio:'전시 준비',showcase:'우리 집 전시회'})[d.key])
+  const title=festivals[d.key]||(d.kind==='rota'?Y.puzzles[d.key][0]:({carestart:'첫 등원',notice:'취학통지서',offerWork:'6개월 근무 제안',midWork:'근무표 다시 맞추기',endWork:'6개월 근무를 마치는 날',return:'복직 준비',kind:'어린이집·유치원 선택',offerKind:'새 학기 회신',joinKind:'통학과 등록 확인',newclass:'새로운 반',summer:'여름 돌봄',winter:'졸업 뒤 빈 시간',visit:'예비소집',schoolcare:'첫 하교 준비',vacation:'방학 돌봄',careReply:'첫 주 돌봄 회신',breakApply:'방학 돌봄 신청',breakReply:'방학 시간 확인',studio:'아이의 제안',adjustStudio:'전시 준비',showcase:'우리 집 전시회'})[d.key])
   return {d:d.d,title}
  }
  Object.assign(Y,{sort,add,repopulate,start,specials,agendaItem,processMonth,stepOn,advance,toNext,prepare,ahead})

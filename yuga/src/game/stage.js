@@ -41,28 +41,33 @@
  const act=(s,k,d)=>({kid:s.kid+'-',self:'person-'+adult(s),mate:'person-'+adult(s,'mate')})[k]+d
  function posture(s,m,v={},d=s.d){
   let given=v.pose,table=v.place||'living',t=v.topic
-  if(t==='fever')return m<36?'warm':'sick'
+  // A floor-level sprite on an upright background can read as an infant
+  // sitting alone. In the newborn period show the adult supporting them.
+  if(m<3){
+   if(['rock','milk','cradle','return'].includes(given))return given
+   if(t==='food')return 'milk'
+   if(t==='night'||t==='cry'||['sleep','startle','wail','cry'].includes(given))return 'rock'
+   if(v.plan)return s.partner==='아빠'?'return':'cradle'
+   return choose(s,d,v.id||t||table,'cradle return rock')
+  }
+  if(t==='fever')return m<6?'cradle':m<36?'warm':'sick'
   if(['four','five','six'].includes(v.slot))return 'cake'
   if(v.slot==='seven')return 'high'
   if(v.slot==='eight')return 'dancebig'
   const secret=v.id||t
   if(given&&(!A[s.kid+'-'+given]||given==='auto'))given=''
   if(given==='dol'&&v.slot==='dol')return A[s.kid+'-chair']?'chair':'dol'
-  if(given&&m<12&&['stand','speak','boots','point','step','doll','finger','cling','spoon','tantrum','blocks'].includes(given))given=m<5?'cradle':'sit'
+  if(m<6&&['sit','crawl','alert','yawn','clap','peek','eat','bib','warm','sour','fist'].includes(given))given='cradle'
+  if(given&&m<12&&['stand','speak','boots','point','step','doll','finger','cling','spoon','tantrum','blocks'].includes(given))given=m<6?'cradle':'sit'
   if(given&&m<36&&needsWalk.includes(given)&&!Y.canWalk({...s,m}))given=given==='finger'?'point':given==='boots'?'boots':given==='doll'?'cling':'blocks'
   if(given&&m>=36&&['point','speak','stand','spoon','temper','tantrum','blocks','boots','doll'].includes(given))given=({tantrum:'pout',point:'greet',speak:'greet',doll:'shy',blocks:'draw',boots:'rain'})[given]||'book'
   if(given)return given
   let joy=v.tone==='joy',hard=v.tone==='hard',isOut=walk.includes(table)
-  if(m<3){
-   if(t==='night'||t==='cry')return hard?'wail':'sleep'
-   if(t==='food')return hard?'wail':'milk'
-   return choose(s,d,secret,joy?'smile cradle awake':'lap return rock awake')
-  }
   if(m<8){
    if(t==='night')return hard?'rock':'sleep'
    if(t==='roll')return s.traits.roll>50?'roll':'tummy'
    if(t==='food')return m<6?'milk':'bib'
-   return choose(s,d,secret,hard?'wail startle rock':joy?'smile feet fist cradle':'tummy roll lap return')
+   return choose(s,d,secret,hard?'wail startle rock':joy?(m<6?'smile feet cradle':'smile feet fist cradle'):'tummy roll lap return')
   }
   if(m<18){
    if(['food','meal','allergy'].includes(t))return choose(s,d,secret,'eat bib sour')

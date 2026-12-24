@@ -52,7 +52,7 @@
  function routine(s){
   const icons={commute:'train',hybrid:'work',shift:'clock',two:'home',lean:'case',close:'help'}
   const list=(k,data)=>each(data,(id,v)=>{
-   let yes=s[k]===id,extra=k==='job'?'도착 '+v.when:'시작 '+number(v.cash)+'만'
+   let yes=s[k]===id,extra=k==='job'?'귀가 '+v.when:'통장 잔액 '+Y.won(v.cash)
    return btn('config:'+k+':'+id,item(icons[id],33)+`<span class="grow"><span class="between"><b>${v.name}</b><span class="optionTime">${extra}</span></span><small>${v.desc}</small></span>${markRadio(yes)}`,'settingItem',pressed(yes))
   })
   return `<div class="stack routine">
@@ -67,11 +67,11 @@
   return `<section class="stack babyCode">
    <div class="miniTitle">${portrait(s,'kid',72,1)}<div><small>${Y.date(s,0,true)} 첫 만남</small><h2>${Y.particle(s.name,'는')} 어떤 아이일까?</h2></div></div>
    <div class="flex wrap">${join(glance(s),k=>`<b class="stick leaf">${k}</b>`)}</div>
-   <p class="seedLead">태어날 때 열네 가지 특성이 정해져요. 잠들고, 뒤집고, 말을 꺼내는 모습은 살면서 하나씩 만나 봐요.</p>
+   <p class="seedLead">아이마다 14가지 특성이 달라요. 잠을 잘 자는지, 무엇에 먼저 웃는지 같이 지내며 알아가요.</p>
    <div class="formRow"><label for="seed">가족 번호</label><div class="flex"><input id="seed" value="${s.seed}" inputmode="numeric" type="number" min="1" max="999999">${btn('random',ico('dice')+'다시 뽑기','btn nowrap')}</div></div>
    <div class="caption">같은 가족 번호로 시작하면 아이의 특성은 같아요.</div>
-   <div class="subhead">저녁 일정을 어떻게 정할까요?</div>
-   ${join([[true,'사건에 집중','배우자가 석 달마다 일정을 짜요. 언제든 달력에서 고칠 수 있어요.'],[false,'계획도 직접','석 달마다 멈춰서 일곱 저녁과 살림을 함께 정해요.']],([v,title,description])=>btn('autob:'+Number(v),item(v?'message':'calendar',32)+`<span class="grow"><b>${title}</b><small>${description}</small></span>${markRadio(U.prefs.autoplan===v)}`,'settingItem',pressed(U.prefs.autoplan===v)))}
+   <div class="subhead">처음엔 어떻게 진행할까요?</div>
+   ${join([[true,'함께 키우기','배우자가 가벼운 일과 3개월 일정을 맡아요. 기념일과 중요한 일은 내가 골라요.'],[false,'모두 직접','일상의 작은 선택부터 3개월마다 저녁 일정과 저축을 정하는 일까지 직접 해요.']],([v,title,description])=>btn('autob:'+Number(v),item(v?'message':'calendar',32)+`<span class="grow"><b>${title}</b><small>${description}</small></span>${markRadio(U.prefs.autoplan===v)}`,'settingItem',pressed(U.prefs.autoplan===v)))}
   </section>`
  }
  function readConfig(){
@@ -79,7 +79,7 @@
   if(!c)return false
   if($('#childname')){
    const n=$('#childname').value.trim().normalize('NFC')
-   if(!/^[가-힣a-zA-Z]{1,6}$/.test(n)){banner('아기 이름은 한글이나 영문으로 여섯 글자까지 적어 주세요.');$('#childname').focus();return false}
+   if(!/^[가-힣a-zA-Z]{1,6}$/.test(n)){banner('이름은 한글이나 영문으로 1~6자까지 적어 주세요.');$('#childname').focus();return false}
    const d=$('#birth')
    if(!d.validity.valid||!d.value.startsWith('2026-')){banner('2026년 안에서 생일을 골라 주세요.');d.focus();return false}
    c.o.name=n;c.o.dob=d.value
@@ -103,7 +103,7 @@
    <header class="entryTop">
     ${btn('home',ico('left',16)+'뒤로','darkBtn btn')}
     <div class="stepLine">${join(['가족','생활','시작'],(k,j)=>`<span class="${!j?'has':''}">${k}</span>`)}</div>
-    ${btn('quick','바로 시작'+ico('fast'),'darkBtn btn',hint('둘 다 출근 · 우리 둘이서 · 사건에 집중'))}
+    ${btn('quick','바로 시작'+ico('fast'),'darkBtn btn',hint('둘 다 출근 · 우리 둘이서 · 함께 키우기'))}
    </header>
    <h1>아기 수첩에 이름을 적어 주세요</h1>
    <div class="oak"></div>
@@ -172,7 +172,7 @@
  tap('start',()=>{
   if(!readConfig())return
   const opts=U.config.o
-  U.prefs.auto='me';U.prefs.pause=false;U.s=Y.start(opts);U.view='live';U.mode='wait';U.config=null;U.newGame()
+  U.prefs.auto=U.prefs.autoplan?'some':'me';U.prefs.pause=false;U.s=Y.start(opts);U.view='live';U.mode='wait';U.config=null;U.newGame()
  })
  app.addEventListener('input',e=>{
   let c=U.config

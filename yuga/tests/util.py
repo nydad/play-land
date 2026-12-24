@@ -14,6 +14,8 @@ def game(width=1280,height=800,standalone=None,mobile=False,scale=1,quiet=False)
   ctx=browser.new_context(viewport=dict(width=width,height=height),has_touch=mobile,is_mobile=mobile,device_scale_factor=scale,locale='ko-KR')
   page=ctx.new_page()
   page.set_default_timeout(4000)
+  # A standalone HTML file transfers all embedded artwork through the Playwright route.
+  if standalone:page.set_default_navigation_timeout(40000)
   errors=[]
   def onerr(e):
    errors.append(str(e))

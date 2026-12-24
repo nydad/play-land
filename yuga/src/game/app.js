@@ -21,7 +21,7 @@
  const saveDate=z=>{try{return Y.date(Y.init(z.options),z.d,true)}catch{return '저장한 날'}}
  function preferences(){
   let o=read('options',{})
-  for(let k of ['sound','music','large','reduce','autoplan','numbers'])if(typeof o[k]==='boolean')prefs[k]=o[k]
+  for(let k of ['sound','music','large','reduce','autoplan','numbers','hold'])if(typeof o[k]==='boolean')prefs[k]=o[k]
   if([1,2,4].includes(o.speed))prefs.speed=o.speed
   if(Object.hasOwn(Y.styles,o.style))prefs.style=o.style
  }
@@ -47,6 +47,10 @@
   z.saved=Date.now()
   z.autoPlan=prefs.autoplan
   z.mode=U.mode
+  if(U.mode==='result'&&U.s.latest?.kind==='plan'&&U.s.latest.by==='me')z.planned=true
+  // Never resume unattended autoplay. An explicit interruption stays put on reload.
+  z.daily=prefs.auto==='some'
+  z.manual=!!U.s.prompt&&U.mine===U.s.prompt
   return z
  }
  function persist(n='current'){
@@ -79,7 +83,7 @@
   write('history',g)
  }
  function resetTemp(){
-  U.play=null;U.overlay=null;U.planDraft=null;U.rota=null;U.autoChoice=null
+  U.play=null;U.overlay=null;U.planDraft=null;U.rota=null;U.autoChoice=null;U.mine=null
  }
  function stop(){
   clearTimeout(U.timer);U.timer=0
@@ -91,20 +95,46 @@
    if(U.s===cur&&U.mode===mode&&cur.d===day&&!pop.open&&!document.hidden&&U.view==='live')fn()
   },Math.max(35,ms))
  }
+ function waitForReader(s=U.s){
+  if(!s||prefs.auto==='all')return false
+  if(prefs.hold)return true
+  if(U.mode!=='result')return false
+  const a=s.latest
+  if(a?.by!=='me')return false
+  if(a.kind==='game'||a.kind==='rota'||a.agreement)return true
+  const v=Y.all[a.id]
+  return !!v&&(Y.isFestival(v.slot)||['first','wake','spit','roll','feet','lateStep','littleTurn','word','carestart','sickcall','recover','size','offerWork','endWork','showcase','notice','eve'].includes(v.slot))
+ }
+ function delegated(s){
+  const p=s.prompt
+  if(!p||U.mine===p)return null
+  if(p.kind==='plan'&&prefs.autoplan||prefs.auto==='all')return Y.recommend(s,prefs.style)
+  if(prefs.auto!=='some'||p.kind!=='story')return null
+  const d=Y.recommend(s,prefs.style)
+  return Y.routine(s,prefs.style,d)?d:null
+ }
+ function proposalTime(){
+  if(prefs.auto==='all')return (U.autoChoice?.kind==='story'?2660:1920)/prefs.speed
+  if(U.autoChoice?.kind==='plan')return 6600/prefs.speed
+  const v=Y.all[U.s.prompt?.id]
+  return (3000+Math.min(4700,42*((v?.body||'').length+(v?.title||'').length)))/prefs.speed
+ }
  function waitTime(){
   const a=U.s?.latest||{}
   if(a.kind==='plan')return prefs.autoplan?1220/prefs.speed:1950/prefs.speed
   const chars=(a.line?.length||0)+(a.changes||[]).join('').length
-  return (2080+Math.min(4500,chars*47))/prefs.speed
+  return (a.by==='me'?2900+Math.min(6300,chars*67):1850+Math.min(3500,chars*42))/prefs.speed
  }
  function load(z){
   try{
    let s=Y.replay(z)
+   if(z.planned===true&&s.latest?.kind==='plan')s.latest.by='me'
    if(typeof z.autoPlan==='boolean')prefs.autoplan=z.autoPlan
-   prefs.pause=false;prefs.auto='me'
+   prefs.pause=false;prefs.auto=z.daily===true?'some':'me'
    U.s=s;U.view='live'
    U.mode=s.prompt||s.stage!=='running'?'wait':z.mode==='result'&&s.latest?'result':'run'
    U.config=null;resetTemp()
+   if(z.manual===true&&s.prompt)U.mine=s.prompt
    if(!s.prompt&&s.stage==='running')prefs.pause=true
    dismiss(false);persist();openPage()
    return true
@@ -131,19 +161,19 @@
   persist();openPage();snd('start')
  }
  function running(){
-  if(!U.s||U.view!=='live'||pop.open||document.hidden)return
+  if(!U.s||U.view!=='live'||pop.open||document.hidden||U.holding)return
   const s=U.s,p=s.prompt
-  if(s.stage!=='running'||prefs.pause)return
+  if(s.stage!=='running'||prefs.pause||waitForReader(s))return
   if(U.mode==='result')return after(()=>advance(),waitTime())
-  if(!p)return after(()=>advance(),(s.weeknotes.at(-1)?.extra?1500:980)/prefs.speed)
-  const autoPlan=p.kind==='plan'&&prefs.autoplan
-  const autoAll=prefs.auto==='all'||prefs.auto==='some'&&!Y.important(s)
-  if(autoPlan||autoAll){
-   const d=U.autoChoice||Y.recommend(s,prefs.style)
-   U.autoChoice=d
-   const ms=autoPlan?200:p.kind==='story'?2660:1920
-   after(()=>{if(s.prompt===p)take(d,prefs.style)},ms/prefs.speed)
+  if(!p){
+   const last=s.weeknotes.at(-1)
+   const duration=prefs.auto==='all'?630:!last?950:last.extra||last.notes?.length?Math.min(5500,1950+38*((last.extra||'').length+(last.notes?.[0]||'').length)):1750
+   return after(()=>advance(),duration/prefs.speed)
   }
+  const d=U.autoChoice
+  if(d&&U.mine!==p)after(()=>{
+   if(s.prompt===p&&U.mine!==p&&U.autoChoice===d)take(d,prefs.style,p.kind==='plan')
+  },proposalTime())
  }
  function position(){
   if(scrollY>0)window.scrollTo({top:0,left:0,behavior:'instant'})
@@ -157,13 +187,7 @@
    if(s.stage==='entry'||s.stage==='end')U.ending(s)
    else{
     let p=s.prompt
-    let auto=p&&!prefs.pause&&(p.kind==='plan'&&prefs.autoplan||prefs.auto==='all'||prefs.auto==='some'&&!Y.important(s))
-    U.autoChoice=auto?Y.recommend(s,prefs.style):null
-    if(auto&&p.kind==='plan'){
-     let b=U.autoChoice
-     take(b,prefs.style,true)
-     return
-    }
+    U.autoChoice=delegated(s)
     U.live(s)
     if(newTurn&&p)turnHint(s)
     running()
@@ -183,8 +207,6 @@
   if(!s.latest)return false
   persist()
   if(s.latest.kind==='plan'&&quiet){
-   const line=Y.stances[s.board.dir][0]+' · '+Y.roles[s.board.role][0]
-   banner('배우자가 저녁을 정했어요. '+line,Math.max(1350,2300/prefs.speed))
    advance(false,true);return true
   }
   speak(Y.say(s,s.latest.line||''))
@@ -194,7 +216,19 @@
   const s=U.s
   if(!s||U.view!=='live'||s.stage!=='running'||s.prompt)return
   stop();resetTemp()
-  if(skip)Y.toNext(s);else Y.advance(s)
+  if(skip)Y.toNext(s)
+  else{
+   Y.advance(s)
+   // Brisk play omits uneventful transitions. Every week is still simulated,
+   // kept in the diary and recoverable through the normal save / replay path.
+   if(prefs.speed>1&&!prefs.hold||prefs.auto==='all'){
+    for(let n=0;n<20&&!s.prompt&&s.stage==='running';n++){
+     const a=s.weeknotes.at(-1)
+     if(!a||a.extra||a.notes.length||prefs.speed===2&&prefs.auto!=='all'&&(a.night||s.w%3===0))break
+     Y.advance(s)
+    }
+   }
+  }
   U.mode=s.prompt||s.stage!=='running'?'wait':'run'
   if(s.stage!=='running'){register(s);snd('end')}
   persist()
@@ -224,8 +258,13 @@
   const f=U.oldFocus&&$$('main [data-act]').find(el=>el.dataset.act===U.oldFocus)
   if(f&&f.isConnected)f.focus({preventScroll:true})
   if(resume){
+   if(U.view==='live'&&U.s?.stage==='running'&&U.s.prompt){
+    refresh()
+    if(U.oldFocus)$$('main [data-act]').find(el=>el.dataset.act===U.oldFocus)?.focus({preventScroll:true})
+    return
+   }
    let watch=$('.autoLine')
-   if(watch){watch.style.animation='none';void watch.offsetWidth;watch.style.animation=''}
+   if(watch){watch.style.animation='none';void watch.offsetWidth;watch.style.animation='';watch.style.animationPlayState=''}
    running()
   }
  }
@@ -236,9 +275,11 @@
   ${opt('music','배경 음악','우리 집 오르골 · 전체 소리가 켜졌을 때 재생')}
   ${opt('reduce','움직임 줄이기','장식과 화면 전환에 들어가는 움직임 줄이기')}
   ${opt('large','글자 키우기','사건 본문과 선택지 글자를 키워요.')}
-  ${opt('numbers','변화량 미리 보기','답을 누르기 전 기운, 교감, 지출 등을 표시')}
-  ${opt('autoplan','사건에 집중','배우자가 석 달마다 저녁을 정해요. 계획에서 직접 바꿀 수 있어요.')}
+  ${opt('numbers','모든 수치 보기','끄면 선택에 필요한 비용과 주요 변화만 보여요.')}
+  ${opt('hold','글을 직접 넘기기','이야기와 배우자의 제안, 매주 일기를 내 속도로 넘겨요. ‘모두 맡기기’에서는 자동으로 진행해요.')}
+  ${opt('autoplan','사건에 집중','배우자가 3개월마다 일정을 짜요. 한 달에 한 번 ‘계획’에서 직접 바꿀 수 있어요.')}
   <div class="between"><b>진행 속도</b><div class="tabs">${join([1,2,4],n=>btn('pace:'+n,n+'배','',pressed(prefs.speed===n)))}</div></div>
+  <small>2배부터는 별일 없는 주를 건너뛰어요. 건너뛴 일도 일기에서 볼 수 있어요.</small>
   </div>`,'normal','menu')
  }
  function menu(){
@@ -254,7 +295,7 @@
  function autoPanel(){
   if(!U.s||U.s.stage!=='running')return banner('진행 중인 이야기에서 맡길 수 있어요.')
   const {auto,style}=prefs
-  let modes={me:['직접 고르기','사건이 올 때마다 내가 고릅니다.'],some:['큰일만 직접','기념일, 중요한 연락, 인계표와 놀이는 직접 합니다.'],all:['한동안 맡기기','일상과 큰일, 놀이도 배우자가 맡아요. 첫 등교 때 멈춥니다.']}
+  let modes={me:['직접 고르기','모든 이야기에 내가 직접 답해요.'],some:['일상 맡기기','가벼운 일은 연달아 두 번까지만 맡겨요. 마지막으로 직접 고른 뒤 4주가 지나면 다시 물어봐요. 아픈 날과 기념일, 돌봄 일정은 직접 골라요.'],all:['모두 맡기기','중요한 선택과 놀이까지 배우자에게 맡겨요. 입학식과 마지막 날에는 멈춰요.']}
   dialog(Y.spouse(U.s)+'에게 맡기기',`<div class="stack">
    <div class="flex">${portrait(U.s,'mate',56,1)}<p><b>${Y.voices[Y.character(U.s)][0]}</b><br>${Y.voices[Y.character(U.s)][1]}</p></div>
    <div class="subhead">진행 방식</div>
@@ -284,7 +325,7 @@
    const title=i?'저장 '+i:'자동 저장'
    return `<section class="fileRow">
     <div class="flex">${z?spriteHead(b,z):item('bag',42)}
-     <span class="grow"><b>${title}</b>${z?`<p>${h(b.name)} · ${b.turn}회차 · ${h(saveDate(z))}</p><small>${h(Y.jobs[b.job]?.name)} · ${z.actions?.length||0}번의 기록</small>`:'<p class="small">비어 있는 자리</p>'}</span>
+     <span class="grow"><b>${title}</b>${z?`<p>${h(b.name)} · ${b.turn}회차 · ${h(saveDate(z))}</p><small>${h(Y.jobs[b.job]?.name)} · 선택 ${z.actions?.length||0}회</small>`:'<p class="small">비어 있는 자리</p>'}</span>
     </div>
     <div class="flex wrap">${i&&live?btn('store:'+n,z?'덮어쓰기':'저장하기','btn squeeze'):''}${z?btn('restore:'+n,'불러오기','btn squeeze')+btn('sendfile:'+n,ico('dl',16)+'파일 받기','btn squeeze'):''}</div>
    </section>`
@@ -324,9 +365,15 @@
  tap('menu',menu)
  tap('settings',settings)
  tap('option',k=>{
-  if(!['sound','music','autoplan','numbers','large','reduce'].includes(k))return
+  if(!['sound','music','autoplan','numbers','large','reduce','hold'].includes(k))return
   prefs[k]=!prefs[k];if(k==='music'&&prefs.music)prefs.sound=true
-  settingsChanged();settings();if(U.view==='live')drawBehind();if(prefs.sound)snd('ok')
+  settingsChanged()
+  if(k==='autoplan'&&U.view==='live'){
+   // Changing future assistance must not discard an unfinished weekly plan.
+   if(U.s?.prompt?.kind==='plan'&&!U.autoChoice&&U.planDraft)U.mine=U.s.prompt
+   persist()
+  }
+  settings();if(U.view==='live')drawBehind();if(prefs.sound)snd('ok')
  })
  function drawBehind(){
   if(U.view==='live'&&U.s?.stage==='running')U.live()
@@ -334,7 +381,12 @@
   if(U.view==='setup')U.setup()
  }
  tap('pace',n=>{prefs.speed=Number(n);settingsChanged();settings();drawBehind()})
- tap('autoplan',()=>{prefs.autoplan=!prefs.autoplan;settingsChanged();U.updatePlan()})
+ tap('autoplan',()=>{
+  if(U.s?.prompt?.kind!=='plan'||!U.planDraft)return
+  U.mine=U.s.prompt
+  prefs.autoplan=!prefs.autoplan
+  settingsChanged();persist();U.updatePlan()
+ })
  tap('files',saveCards)
  tap('store',n=>{if(slot(n))confirmBox('이 자리에 덮어쓸까요?','선택한 자리의 기존 기록은 현재 가족의 기록으로 바뀝니다.','saveNow:'+n,'덮어쓰기');else actions.saveNow(n)})
  tap('saveNow',n=>{let ok=persist(n);saveCards();if(ok)banner('가족의 기록을 저장했어요.')})
@@ -350,14 +402,24 @@
  tap('resume',()=>{if(slot())load(slot())})
  tap('home',()=>{stop();dismiss(false);if(U.view==='live')persist();U.view='home';U.s=null;U.config=null;resetTemp();openPage()})
  tap('auto',autoPanel)
- tap('hand',k=>{if(k==='plan')prefs.autoplan=!prefs.autoplan;else prefs.auto=k;settingsChanged();autoPanel()})
+ tap('hand',k=>{if(k==='plan')prefs.autoplan=!prefs.autoplan;else prefs.auto=k;U.mine=null;settingsChanged();persist();autoPanel()})
  tap('style',k=>{if(Object.hasOwn(Y.styles,k))prefs.style=k;settingsChanged();autoPanel()})
- tap('returnNow',()=>{prefs.pause=false;dismiss(false);refresh()})
- tap('take',()=>{prefs.auto='me';prefs.pause=false;refresh()})
+ tap('returnNow',()=>{prefs.pause=false;dismiss(false);persist();refresh()})
+ tap('take',()=>{
+  if(!U.s?.prompt)return
+  if(prefs.auto==='all')prefs.auto='me'
+  U.mine=U.s.prompt;prefs.pause=false;persist();openPage()
+ })
+ tap('accept',()=>{
+  prefs.pause=false
+  if(U.autoChoice)take(U.autoChoice,prefs.style,U.autoChoice.kind==='plan')
+ })
+ tap('numbers',()=>{prefs.numbers=!prefs.numbers;settingsChanged();refresh()})
  tap('hint',askAdvice)
  tap('advice',()=>{let d=Y.recommend(U.s,prefs.style);dismiss(false);take(d,prefs.style)})
  tap('choice',i=>take({kind:'story',value:Number(i)},'me'))
- tap('pause',()=>{prefs.pause=!prefs.pause;refresh();banner(prefs.pause?'시간을 잠시 멈췄어요.':'계속 진행합니다.')})
+ tap('pause',()=>{prefs.pause=!prefs.pause;refresh();banner(prefs.pause?'잠시 멈췄어요.':'계속 진행해요.')})
+ tap('oneWeek',()=>{if(!U.s?.prompt&&U.mode==='run'){prefs.pause=false;advance()}})
  tap('next',()=>{
   if(U.s?.prompt)return
   if(prefs.pause)prefs.pause=false
@@ -390,14 +452,33 @@
   if(U.view!=='live'||!U.s||U.s.stage!=='running')return
   const p=U.s.prompt
   if(/^[1-5]$/.test(e.key)){
-   if(p?.kind==='story')act('choice:'+(Number(e.key)-1))
+   if(p?.kind==='story'&&!(U.autoChoice&&prefs.auto==='some'))act('choice:'+(Number(e.key)-1))
    if(p?.key==='beat'&&Number(e.key)<=3)act('soundkey:'+(Number(e.key)-1))
   }
   if(e.key===' '&&e.target.tagName!=='BUTTON')act('pause')
-  if(e.key==='Enter'&&!p&&e.target.tagName!=='BUTTON')act('next')
+  if(e.key==='Enter'&&e.target.tagName!=='BUTTON'){if(!p)act('next');else if(U.autoChoice)act('accept')}
   if(e.key.toLowerCase()==='s')act('files')
  })
- document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();if(U.s)persist()}else running()})
+ // Long press to read. Do not let a story vanish underneath a finger.
+ function holdScreen(){
+  stop()
+  const watch=$('.autoLine')
+  if(watch)watch.style.animationPlayState='paused'
+ }
+ function continueScreen(){
+  U.holding=false
+  if(pop.open||document.hidden||U.view!=='live')return
+  const watch=$('.autoLine')
+  if(watch){watch.style.animation='none';void watch.offsetWidth;watch.style.animation='';watch.style.animationPlayState=''}
+  running()
+ }
+ app.addEventListener('pointerdown',e=>{
+  if(e.isPrimary&&U.view==='live'&&U.s?.stage==='running'&&!pop.open&&e.target.closest('.playColumn')){
+   U.holding=true;holdScreen()
+  }
+ })
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(type,()=>{if(U.holding)continueScreen()})
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){U.holding=false;holdScreen();if(U.s)persist()}else continueScreen()})
  function initialize(){
   preferences()
   let g=read('history',null)
@@ -408,6 +489,6 @@
   if('scrollRestoration' in history)history.scrollRestoration='manual'
   applySettings();openPage()
  }
- Object.assign(U,{read,write,slot,saveDate,persist,saveState,register,download,load,dialog,dismiss,settingsChanged,settings,menu,snd,invoke,stop,running,waitTime,newGame,refresh,openPage,advance,take})
+ Object.assign(U,{read,write,slot,saveDate,persist,saveState,register,download,load,dialog,dismiss,settingsChanged,settings,menu,snd,invoke,stop,running,waitTime,waitForReader,proposalTime,newGame,refresh,openPage,advance,take})
  initialize()
 })(globalThis.YugaUI,globalThis.Yuga,globalThis.YugaSounds);

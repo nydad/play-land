@@ -16,35 +16,58 @@
   work:['앞날을 챙기는 편','“잠깐, 나 달력부터 꺼내 볼게.”','미리 시간을 맞춰 두면 마음이 좀 놓일 것 같아요.']
  }
  function character(s){return one(s,'partner.temper',Object.keys(voices))}
+ // The starter calendars are examples. A family should not acquire a lifetime
+ // preference for books simply because the template has a Sunday book slot.
+ function varyPlay(s,b,way){
+  if(s.taste!==2||s.m<6||b.dir==='out'||way==='save')return
+  const want=b.want
+  const free=b.slots.map((k,i)=>Y.interests.includes(k)?i:-1).filter(i=>i>=0)
+  if(b.dir==='love')free.splice(0,2)
+  let limit=free.reduce((n,i)=>n+Y.cost(s,b.slots[i]),s.points.cash>=210?1:0)
+  const played=b.slots.filter((k,i)=>!free.includes(i))
+  for(const day of free){
+   const options=Y.interests.filter(k=>!Y.available(s,k,day,b.slots)&&
+    Y.cost(s,k)<=limit&&played.filter(v=>v===k).length<2)
+   const next=Y.pick(s,'ideas.'+s.m+'.'+day,options,k=>{
+    const affinity=s.traits[Y.natural[k]]/100
+    const quiet=['book','sound'].includes(k)
+    const fit=(b.dir==='easy'&&!quiet)?.23:1
+    return (.25+4.8*affinity**2)*(played.includes(k)?.12:1)*(k===want?2.35:1)*fit
+   })
+   if(!next)continue
+   b.slots[day]=next;played.push(next);limit-=Y.cost(s,next)
+  }
+ }
  function draft(s,way='read'){
   const p=s.points,low=Math.min(p.a,p.b),want=wish(s)
-  let dir='share',role='beside',reason='아이와 지낼 저녁과 서로 쉴 날을 나눴어요.',fundRate=s.m>=12&&p.cash>=180?10:0
+  let dir='share',role='beside',reason='아이와 노는 날도, 각자 쉬는 날도 넣었어요.',fundRate=s.m>=12&&p.cash>=180?10:0
   if(way==='random')return {board:preset(s,one(s,'dir'+s.m,Object.keys(Y.stances)),one(s,'r'+s.m,Object.keys(roles)),one(s,'bank'+s.m,[0,5,10,20,35])),reason:'자동 검사'}
-  if(way==='child'){dir='love';reason='요즘 '+menus[want][0]+'에 마음이 가나 봐요.'}
-  if(way==='rest'){dir='easy';role='week';reason='둘 다 쉴 시간이 필요해요.'}
-  if(way==='save'){dir='easy';role='earn';fundRate=p.cash>100?20:0;reason='다가오는 돌봄에 쓸 돈을 모아 볼게요.'}
+  if(way==='child'){dir='love';reason='요즘 제일 좋아하는 걸 먼저 넣어 봤어요.'}
+  if(way==='rest'){dir='easy';role='week';reason='하루씩 번갈아 쉬고 주말에는 좀 일찍 자요.'}
+  if(way==='save'){dir='easy';role='earn';fundRate=p.cash>100?20:0;reason='돌봄 비용이 더 들 때를 대비해 조금씩 모아 둬요.'}
   if(way==='read'){
-   if(low<52||p.rest<40){dir='easy';role='week';reason=low<52?'두 사람 중 한쪽의 기운이 절반 안팎이에요.':'조금 덜 바쁜 주를 보내요.'}
-   else if(p.pair<49){dir='share';role='week';reason='둘이 오래 얘기한 게 언제였는지 모르겠어요.'}
-   else if(p.bond<53||s.m>20&&p.rest>65){dir='love';reason='좋아하는 놀이를 다시 할 틈이 있어요.'}
-   else if(!s.help.service&&s.m>=6){role='link';reason='먼저 만난 사람이 있으면 복직이나 방학에 부탁할 수 있어요.'}
-   else if(!s.help.flex||Math.min(p.aWork,p.bWork)<40){role='flex';reason='근무를 바꿔 줄 사람을 미리 정리해요.'}
+   if(low<52||p.rest<40){dir='easy';role='week';reason=low<52?(p.a<p.b?s.parent+'가 요즘 많이 지쳤어요.':p.b<p.a?s.partner+'가 요즘 많이 지쳤어요.':'요즘 둘 다 지쳤어요.')+' 약속을 조금 줄여요.':'아이가 피곤해 보여요. 일찍 들어와서 쉴 날을 늘려요.'}
+   else if(p.pair<49){dir='share';role='week';reason='아이 재우고 우리끼리 얘기할 시간을 따로 빼 둬요.'}
+   else if(p.bond<53||s.m>20&&p.rest>65){dir='love';reason='요즘 아이가 하고 싶어 하는 걸 같이 해 볼까요?'}
+   else if(!s.help.service&&s.m>=6){role='link';reason='급할 때 아이를 맡길 곳을 미리 알아봐요.'}
+   else if(!s.help.flex||Math.min(p.aWork,p.bWork)<40){role='flex';reason='갑자기 자리를 비워도 되게 동료와 맡은 일을 공유해 둬요.'}
    else if(p.rest>64&&low>68&&p.net<2&&s.m>=5){dir='out';role='link';reason='이번에는 이웃도 만나 볼 여유가 있겠어요.'}
-   if(p.cash<160&&low>=39){dir='easy';role='earn';reason='통장에 두 달치 여유를 다시 만들어요.'}
+   if(p.cash<160&&low>=39){dir='easy';role='earn';reason='통장 잔액이 줄어서 이번엔 추가 근무를 넣었어요.'}
   }
   if(way==='child'&&low<25)role='week'
   if(way!=='save'&&way!=='random'&&p.cash<95&&low>=38){
    dir='easy';role='earn';fundRate=0
-   reason='쓸 수 있는 돈이 얼마 안 남았어요. 약속을 줄이고 이번에는 추가 근무를 넣어요.'
+   reason='통장에 여윳돈이 얼마 안 남았어요. 외출을 줄이고 추가 근무를 할게요.'
   }
   if(s.m>=72)fundRate=p.cash>240?5:0
   const b=preset(s,dir,role,fundRate)
+  varyPlay(s,b,way)
   if(s.m>=5&&low>42&&p.cash>=130&&way!=='save'&&draw(s,'invite.'+s.m)<(way==='rest'?.29:.64)){
    const k=one(s,'curious.'+s.m,Y.interests)
    const day=way==='rest'?5:b.slots[4]==='pair'?5:4
    if(!Y.available(s,k,day,b.slots)&&!b.slots.includes(k)&&b.slots[day]!=='pair'){
     b.slots[day]=k
-    reason+=' '+menus[k][0]+'도 한 번씩 해 볼게요.'
+    reason+=' '+({walk:'동네도 한 바퀴 돌아요.',meet:'이웃도 만나 볼까요?',sound:'같이 노래할 시간도 넣었어요.',book:'책도 같이 읽어 봐요.',make:'뭐 하나 같이 만들어 봐요.'})[k]
    }
   }
   if(s.trouble&&way==='read'){
@@ -56,7 +79,7 @@
    if(a.plan==='share'){b.slots[1]='self';b.slots[3]='mate'}
    if(['sound','walk','meet'].includes(a.plan))b.slots[4]=a.plan
    if(a.second==='book'||a.second==='meet')b.slots[5]=a.second
-   reason='‘'+a.title+'’ 때문에 '+a.hint
+   reason=a.title+' · '+a.hint
   }
   if(way==='read'){
    const j=Y.duty(s)
@@ -83,7 +106,7 @@
    if(t.way===0)b.slots[4]=t.key
    if(t.way===1)b.slots[5]=t.key==='meet'?'make':'meet'
    if(t.way===2)b.slots[0]=b.slots[6]='home'
-   reason='아이가 준비하는 전시회에 맞춘 저녁을 넣었어요. '+Y.hintArt(t.key,t.way)
+   reason='전시 준비도 같이 해 봐요. '+Y.hintArt(t.key,t.way)
   }
   for(let [i,k] of b.slots.entries())if(Y.available(s,k,i,b.slots))b.slots[i]='home'
   return {board:b,reason}
@@ -127,7 +150,7 @@
   if(r.slot==='breakApply'&&o.pick!==2&&p.cash<180)sum+=5
   if(r.tone==='joy'&&o.bonus)sum+=1.75
   const good=parts.filter(x=>x.v>0).sort((a,b)=>b.v-a.v)[0]
-  let reason=o.heat<-3&&w?'이어지는 부담을 지금 조금 덜어요.':o.flag==='contact'?'먼저 등록하면 급한 날 한 분 더 올 수 있어요.':o.promise&&s.board&&Y.matches(summarize(s),o.promise)?'지금 저녁 계획으로 이 약속을 지킬 수 있어요.':o.help?'다음에 일정이 겹칠 때를 준비해 둬요.':good?({a:'내가 쉴 틈이 조금 더 생겨요.',b:'배우자에게 잠깐 쉴 시간을 줘요.',rest:'아이에게 조금 느슨한 시간이 필요해요.',bond:'함께하는 시간을 지켜요.',pair:'두 사람끼리 얘기할 틈이 생겨요.',net:'동네에 다음에 만날 사람이 생겨요.',kin:'가족과 시간을 먼저 맞춰 놓아요.',cash:'통장에 남길 돈을 챙겨요.',aWork:'내 업무 여유를 남겨 둬요.',bWork:'배우자의 일을 넘겨 둘 수 있어요.'}[good.k]||'아이가 관심을 보인 '+terrain[good.k]+' 쪽으로 가 봐요.'):'지금 가진 시간 안에 나눠 할 수 있어요.'
+  let reason=o.heat<-3&&w?'이번엔 밀린 일부터 해결해요.':o.flag==='contact'?'미리 등록하면 급할 때 대신 데리러 갈 수 있어요.':o.promise&&s.board&&Y.matches(summarize(s),o.promise)?'지금 저녁 계획으로 이 약속을 지킬 수 있어요.':o.help?'다음에 둘 다 바쁠 때를 대비해요.':good?({a:'내가 쉴 틈이 조금 더 생겨요.',b:'배우자에게 잠깐 쉴 시간을 줘요.',rest:'아이가 조금 더 편하게 쉴 수 있어요.',bond:'함께하는 시간을 지켜요.',pair:'두 사람끼리 얘기할 틈이 생겨요.',net:'동네에 아는 사람이 생기면 급할 때 서로 도울 수 있어요.',kin:'가족에게 언제 도와줄 수 있는지 미리 물어봐요.',cash:'나중에 쓸 돈을 조금 아낄 수 있어요.',aWork:'내일 회사에서 바쁠 일이 줄어요.',bWork:'배우자도 밀린 일을 마칠 수 있어요.',aOff:'내 반차를 아껴 뒀다가 급할 때 써요.',bOff:'배우자의 반차가 남으면 다음에 쓸 수 있어요.',walk:'바깥바람을 좀 쐬어요.',book:'아이와 이야기할 거리가 늘어요.',make:'아이와 손으로 만드는 재미가 있어요.',sound:'아이도 소리를 내며 놀 수 있어요.',meet:'다른 가족과 어울릴 기회가 생겨요.'}[good.k]||'다음번엔 시간에 덜 쫓기겠어요.'):'지금 가진 시간 안에 나눠 할 수 있어요.'
   const kind=character(s)
   const own=Y.methods[kind][o.code]
   if(own){
@@ -158,7 +181,7 @@
   if(p.kind==='game')return {kind:'game',value:gameAuto(s),reason:'아이 손이 가는 쪽을 먼저 볼게요.'}
   if(p.kind==='rota'){
    let j=arr(s)
-   return {kind:'rota',value:Y.suggested(s,j,way),reason:'비는 시간 없이, 이어 맡을 수 있는 시간을 먼저 맞췄어요.'}
+   return {kind:'rota',value:Y.suggested(s,j,way),reason:'퇴근하고 아이와 만날 때까지 각자 맡을 시간을 나눴어요.'}
   }
  }
  function important(s,p=s.prompt){
@@ -166,6 +189,31 @@
   if(p.kind!=='story')return true
   const v=all[p.id]
   return s.d===0||v.origin==='arc'&&(/\.0$|\.4/.test(v.id))||Y.isFestival(v.slot)||['spit','feeding','night','relayNight','leave','wait','return','center','carestart','sickcall','recover','talk','late','word','size','kind','offerKind','joinKind','newclass','notice','schoolcare','careReply','breakApply','breakReply','studio','adjustStudio','showcase','offerWork','midWork','endWork','winter','confirm','eve','lunch','vacation','second'].includes(v.slot)
+ }
+ // Only entrust routine decisions that the chosen parent can make without
+ // spending money or leave, accepting new obligations or ignoring a safety note.
+ // Decide from the actual recommendation. Changing style can change the answer.
+ const direct=new Set(('first paper night wake secondnight lateawake handoff roll littleTurn compare respond feet lateStep twoWords '+
+  'eat safe follow quarrel decision newclass clinic4 friend summer lastcheck visit firstTray firstBreak meetingOne projectAfter entryRecord').split(' '))
+ const sensitive=new Set('fever food cry allergy absence roll night step grow gesture word handoff leave health shot'.split(' '))
+ function routine(s,way='read',advice){
+  if(!s.prompt||s.prompt.kind!=='story'||s.m<2||important(s))return false
+  const v=all[s.prompt.id]
+  // Don't let an otherwise quiet month turn into several consecutive
+  // automated scenes. Full autoplay is a separate explicit mode.
+  const previous=s.decisions.findLast(d=>d.by==='me')
+  if(previous&&(s.d-previous.d>=28||s.decisions.slice(-2).every(d=>d.by!=='me')))return false
+  // A consequence of a personal decision is the player's to resolve.
+  if(v.origin==='reply'&&s.prompt.from&&s.decisions.some(d=>d.id===s.prompt.from.id&&d.by==='me'))return false
+  if(v.tone==='hard'||v.origin==='arc'||direct.has(v.slot)||sensitive.has(v.topic)||Y.guard(s,v))return false
+  const o=view(s).options[(advice||recommend(s,way)).value]
+  if(!o||o.why||o.promise||o.risk||o.help)return false
+  for(const k of ['cash','fund','kin','net','aOff','bOff'])if(o.delta[k]<0)return false
+  // If a choice might exhaust a parent or push a relationship into trouble, stop here.
+  for(const [k,n] of Object.entries(o.delta)){
+   if(n<0&&Y.warning[k]&&s.points[k]+n<=Y.warning[k][0])return false
+  }
+  return true
  }
  function act(s,decision,by='auto'){
   if(s.prompt?.kind!==decision?.kind||!s.prompt)return false
@@ -177,7 +225,7 @@
   return false
  }
  const auto=(s,way='read')=>act(s,recommend(s,way),way)
- function optionsOf(s){let {seed,kid,job,home,parent,dob,name,turn,previous}=s;return {seed,kid,job,home,parent,dob,name,turn,previous}}
+ function optionsOf(s){let {seed,kid,job,home,parent,dob,name,turn,previous,taste}=s;return {seed,kid,job,home,parent,dob,name,turn,previous,taste}}
  function save(s){
   const z={game:'yuga',version:3,options:optionsOf(s),actions:s.actions,positions:s.positions,tick:s.tick,d:s.d,prompt:s.prompt?.kind||'',stage:s.stage,...(s.prompt?.key==='exhibit'&&s.prompt.draft?{draft:s.prompt.draft}:{})}
   return JSON.parse(JSON.stringify(z))
@@ -189,7 +237,10 @@
     ||typeof o.job!=='string'||!Object.hasOwn(Y.jobs,o.job)||typeof o.home!=='string'||!Object.hasOwn(Y.homes,o.home)
     ||!Number.isInteger(o.seed)||o.seed<1||o.seed>999999||!Number.isInteger(o.turn)||o.turn<1||o.turn>9999||typeof o.dob!=='string')throw Error('저장본의 가족 설정이 맞지 않아요.')
   if(!Array.isArray(o.previous)||o.previous.length>2000||!o.previous.every(k=>typeof k==='string'&&Object.hasOwn(all,k)))throw Error('이전 가족 기록을 확인해 주세요.')
-  const s=Y.start(o)
+  // 1.0 saved just the inputs, before more varied requests were introduced.
+  // Keep its original schedule for the entire family, also after exporting again.
+  if(o.taste!==undefined&&![1,2].includes(o.taste))throw Error('저장한 놀이 설정을 읽을 수 없어요.')
+  const s=Y.start({...o,taste:o.taste??1})
   if(z.d<0||z.d>s.finish||!Number.isInteger(z.d))throw Error('저장 날짜가 맞지 않아요.')
   if(!Number.isInteger(z.tick)||z.tick<1||z.tick>2000||!Array.isArray(z.positions)||z.actions.length!==z.positions.length)throw Error('저장한 순서가 맞지 않아요.')
   function progress(d,tick){
@@ -226,5 +277,5 @@
   if((s.prompt?.kind||'')!==z.prompt||s.stage!==z.stage)throw Error('저장한 위치가 달라요.')
   return s
  }
- Object.assign(Y,{styles,voices,character,draft,forecastCost,recommend,important,act,auto,optionsOf,save,replay})
+ Object.assign(Y,{styles,voices,character,draft,forecastCost,recommend,important,routine,act,auto,optionsOf,save,replay})
 })(globalThis.Yuga);

@@ -3,7 +3,7 @@
 ((Y)=>{
  const {all,cap,draw,record,apply,pick,test,open,summarize,merge,whose,age}=Y
  const sets={
-  dawn:['새벽 세 시 당번',1,7,'rest','share','교대할 밤을 나누고 쉬는 날을 만들어요.',{a:-.57,b:-.56},['sense>60','rhythm<44','night','a<38','b<38']],
+  dawn:['새벽 3시 당번',1,7,'rest','share','교대할 밤을 나누고 쉬는 날을 만들어요.',{a:-.57,b:-.56},['sense>60','rhythm<44','night','a<38','b<38']],
   bridge:['출근일은 다가오는데',8,14,'work','share','인계할 동료와 서로 쉴 저녁을 확보해요.',{aWork:-.68,bWork:-.64,a:-.24},['leave=0','!service','hybrid','aWork<45']],
   door:['문 앞에서 도는 발',13,25,'rest','book','작별 인사와 돌아오는 시간을 일정하게, 짧게 쉴 놀이도 넣어요.',{rest:-.85,a:-.33},['adapt<42','approach<50','rest<38'],'join'],
   plate:['저녁 한 그릇',18,34,'pair','rest','식사 앞뒤로 바쁜 약속을 줄이고 어른끼리 대화해요.',{a:-.42,bond:-.44},['texture<50','strain','noisy']],
@@ -85,7 +85,7 @@
    if(!win)s.support.tight=s.w+5
    s.arcs.push({...t,end:s.d,win,outcome:r.title,last:o.echo})
    s.lastArcEnd=s.w;s.trouble=null
-   changes.push(win?'함께 풀었다. 두 사람 모두 한숨 돌린다.':'다른 방법으로 일단락했다. 밀린 일정이 네 주 남았다.')
+   changes.push(win?'함께 풀었다. 두 사람 모두 한숨 돌린다.':'다른 방법으로 일단락했다. 밀린 일을 정리하려면 4주 정도 더 걸릴 것 같다.')
    return real
   }
   t.path=o.method||((o.i===0||o.i===2&&o.heat<0)?'a':'b')

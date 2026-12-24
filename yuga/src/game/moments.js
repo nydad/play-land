@@ -3,10 +3,10 @@
 ((Y)=>{
  const {cap,record,at,apply,age,draw,one,pick,top,terrain,all,acts,say}=Y
  const festivals={
-  first:'태어난 날',fifty:'50일',hundred:'100일',twohundred:'200일',threehundred:'300일',dol:'첫돌',thousand:'1,000일',two:'두 돌',three:'세 번째 생일',four:'네 번째 생일',five:'다섯 번째 생일',six:'여섯 번째 생일',seven:'일곱 번째 생일',eight:'여덟 번째 생일',entry:'입학식',back:'만 여덟 살의 집'
+  first:'태어난 날',fifty:'50일',hundred:'100일',twohundred:'200일',threehundred:'300일',dol:'첫돌',thousand:'1,000일',two:'두 돌',three:'세 번째 생일',four:'네 번째 생일',five:'다섯 번째 생일',six:'여섯 번째 생일',seven:'일곱 번째 생일',eight:'여덟 번째 생일',entry:'입학식',back:'만 8세, 우리 집'
  }
  const toys={
-  thread:['실타래','make','실 끝이 어른 소매에 걸렸다. 아이는 둘을 한꺼번에 당겼다.'],
+  thread:['실타래','make','실 끝이 내 소매에 걸렸다. 아이가 실타래를 당기자 나까지 딸려 갔다.'],
   pencil:['붓','make','붓이 코에 닿았다. 웃다가 콧바람에 붓끝까지 들썩인다.'],
   bell:['딸랑이','sound','한 번 흔들고, 아무도 안 웃자 웃어 줄 때까지 또 흔들었다.'],
   ball:['공','walk','탁. 제일 가까이 서 있는 사람에게 공을 밀어 보냈다.'],
@@ -129,7 +129,7 @@
   if(p.key==='beat')s.flags.song=true
   s.through.push(r)
   Y.logAction(s,['game',s.d,p.key,value,by])
-  s.latest={kind:'game',title:r.label,line:r.line,delta,place:r.place,pose:r.pose,d:s.d,icon:r.icon,tone:'joy',moment:r}
+  s.latest={kind:'game',by,title:r.label,line:r.line,delta,place:r.place,pose:r.pose,d:s.d,icon:r.icon,tone:'joy',moment:r}
   s.prompt=null;return s.latest
  }
  function turnTile(s,n){

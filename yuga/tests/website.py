@@ -112,7 +112,7 @@ with sync_playwright() as pw:
    p.wait_for_url(release)
    p.locator('.yuga .play').click();p.wait_for_url(url)
    p.wait_for_selector('.welcome')
-  if prefix=='local-':
+  if prefix=='local-' or w==390:
    result=ev("""
    U.s=Y.replay(U.slot());U.view='live';U.mode='wait'
    const state=U.s
@@ -127,7 +127,11 @@ with sync_playwright() as pw:
    assert result[0]==result[4]=='end' and result[1]==105
    snap('end')
    assert ev('return U.posterPng(s).then(blob=>blob.size)')>50000
-   print(w,'ending',result)
+   with p.expect_download() as postcard:click('keepsake')
+   assert postcard.value.suggested_filename.endswith('.png')
+   path=postcard.value.path()
+   assert path.stat().st_size>50000 and path.read_bytes()[:8]==bytes.fromhex('89504e470d0a1a0a')
+   print(w,'ending',result,'postcard bytes',path.stat().st_size)
   print(w,'start, backup, resume, alternate scenes, slot isolation, hub link OK',flush=True)
   assert not errors,errors
   ctx.close()

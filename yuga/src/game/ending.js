@@ -39,7 +39,7 @@
   </div>`
   const main=`<div class="finishWords">${finishTitle(s,e)}${envelope(s,e)}${conversation(s,e)}
    <div class="endTools">
-    ${btn('keepsake',ico('dl',17)+'기념 엽서 받기','btn')}${btn(more?'continue':'new',(more?'여덟 살까지 더 놀기':'새 가족 만나기')+ico('right',16),'btn primary')}
+    ${btn('keepsake',ico('dl',17)+'기념 엽서 받기','btn')}${btn(more?'continue':'new',(more?'만 8세까지 이어하기':'새 가족 만나기')+ico('right',16),'btn primary')}
    </div>
    <small>${more?'여기서 마쳐도 가족 앨범에 남아요. 이어 가면 입학 뒤의 하교와 급식, 방학도 만나요.':'입학과 여덟 살의 두 편지가 가족 앨범에 남았어요.'}</small>
   </div>`
@@ -57,7 +57,7 @@
      ${more?'':btn('pastEnd',ico('letter',18)+'첫 등교 때의 편지 다시 읽기','btn')}
     </section>
     <div class="finishBar endTail"><small>${h(jobs[s.job].name)} · ${h(homes[s.home].name)} · 가족 번호 ${s.seed}</small>
-     <div class="flex wrap">${btn('files','저장함','btn')}${btn('home',ico('home',15)+'첫 화면','btn')}${more?btn('continue','여덟 살까지 더 놀기 '+ico('right',15),'btn primary'):btn('new','다시 시작 '+ico('right',15),'btn primary')}</div>
+     <div class="flex wrap">${btn('files','저장함','btn')}${btn('home',ico('home',15)+'첫 화면','btn')}${more?btn('continue','만 8세까지 이어하기 '+ico('right',15),'btn primary'):btn('new','다시 시작 '+ico('right',15),'btn primary')}</div>
     </div>
    </div>`
  }
@@ -162,18 +162,25 @@
     ctx.fillStyle=color
     ctx.fillText(str,x,y,max)
    }
-   const wrap=(line,x,y,size,gap,width,n=9)=>{
-    ctx.font='580 '+size+'px Round,sans-serif'
-    const words=line.split(' ')
-    let row=''
-    while(words.length){
-     const v=words.shift()
-     if(row&&ctx.measureText(row+' '+v).width>width&&n>1){
-      text(row,x,y,size,'Round','#51382e',width,580);y+=gap;n--;row=''
+   const wrap=(line,x,y,size,gap,width,n)=>{
+    let lines
+    do{
+     ctx.font='580 '+size+'px Round,sans-serif'
+     lines=[]
+     for(const part of line.split('\n')){
+      let row=''
+      for(const word of part.split(' ')){
+       const next=row?row+' '+word:word
+       if(row&&ctx.measureText(next).width>width){lines.push(row);row=word}
+       else row=next
+      }
+      lines.push(row)
      }
-     row+=(row?' ':'')+v
-    }
-    text(row,x,y,size,'Round','#51382e',width,580)
+     if(lines.length<=n||size<=26)break
+     size--
+    }while(true)
+    const step=Math.min(gap,Math.floor(gap*(n-1)/Math.max(1,lines.length-1)))
+    lines.forEach((row,i)=>text(row,x,y+i*step,size,'Round','#51382e',width,580))
    }
    const photo=(image,x,y,width,height,r=18)=>{
     const crop=Math.max(width/image.naturalWidth,height/image.naturalHeight),ww=image.naturalWidth*crop,hh=image.naturalHeight*crop
@@ -217,7 +224,7 @@
    }
    block(80,H-160,w-160,3,0,'#dfc4a1')
    text(terrain[e.fav]+'  ·  '+shelves[e.mode][0],84,H-82,35,'Dot','#347155',650)
-   text((s.d+1)+'일    /    이야기 '+e.picks+'편    /    함께 웃은 순간 '+e.smiles+'번',763,H-82,30,'Round','#785839',585,590)
+   text(U.number(s.d+1)+'일    /    이야기 '+e.picks+'편    /    함께 웃은 순간 '+e.smiles+'번',763,H-82,30,'Round','#785839',585,590)
    const blob=await new Promise(ok=>c.toBlob(ok,'image/png'))
    if(!blob)throw Error('canvas')
    U.download(blob,'육아'+s.turn+'회차-'+s.name+'-'+(s.stage==='entry'?'첫등교':'여덟살')+'.png')
@@ -231,16 +238,16 @@
   const box=(i,title,text)=>`<div class="how"><span>${item(i,39)}</span><div><h4>${title}</h4><p>${text}</p></div></div>`
   const sources=`<div class="spread">${btn('book:health','육아 수첩','btn')}${btn('book:cases','육아 사례','btn')}${btn('book:sources','자료 목록','btn')}</div>`
   const about=`<div class="sceneBox aboutCover" role="img" aria-label="질주하는 아이를 바라보는 두 부모" style="${U.bg('title-maru')}"></div><h2>육아 1회차</h2>
-    <p>우리 집에서 처음 태어난 아이와, 오늘 처음 부모가 된 두 사람. 2026년에 시작해 2033년 봄, 학교 앞에 설 때까지 작은 일부터 두 사람이 함께 고릅니다. 마음이 남으면 만 여덟 살의 저녁까지 더 지낼 수 있어요.</p>
+    <p>2026년, 맞벌이 부부에게 아기가 태어났어요. 새벽 수유부터 어린이집 하원까지, 두 사람의 일과 아이의 하루를 함께 꾸려 보세요. 2033년 봄 입학식에서 마치거나 만 8세 9개월까지 더 지낼 수 있어요.</p>
     <p>먼저 손을 내미는 아이가 낯선 노랫소리엔 귀를 막기도 해요. 잠을 설치는 횟수와 말이 트이는 시기, 새로운 맛을 만나는 기분도 서로 다릅니다. 아이를 보고 오늘의 일정을 맞춰 보세요.</p>
     <div class="spread">${btn('info:play','게임 방법','btn primary')}${btn('info:research','조사 자료','btn')}</div>`
-  const play=`${box('phone','연락이 오면 잠깐 멈춰요','그날 어디에 있는지, 누가 말하는지 읽고 답을 하나 골라요. 고른 답은 즉시 바뀌는 수치와 몇 주 뒤에 올 수 있는 연락에 영향을 줍니다.')}
-   ${box('clock','지금 답하고 다음 일을 기다려요','아이와 한 주씩 지내요. 결과를 더 읽고 싶으면 일시 정지, 다음 일을 빨리 만나려면 진행 버튼을 눌러요. 일기에서 지난 대화와 뒷이야기를 다시 읽을 수 있어요.')}
-   ${box('calendar','저녁 일곱 칸을 조절해요','처음에는 배우자가 석 달치 계획을 챙겨요. 계획에서 쉬는 날과 놀이, 일할 시간을 바꿔 보세요. 도중에도 한 달에 한 번 바꿀 수 있어요. 직접 계획하려면 설정에서 사건에 집중을 꺼요.')}
-   ${box('heart','기운은 두 사람 따로, 교감은 같이','아이의 편안함과 교감, 두 사람의 기운과 사이, 밀린 일, 통장에 여유를 남겨요. 불이 켜지면 가족 수첩에서 회복 방법을 찾아요. 오래 가는 일은 여러 번의 선택과 주간 계획이 함께 바꿔요.')}
-   ${box('case','비는 시간을 빈틈없이 이어요','반차는 이어서 네 시간까지, 근무 변경은 마지막 두 시간에 쓸 수 있어요. 가족과 연결된 돌봄도 먼저 약속해야 합니다. 자리가 없는 날은 하루 소득을 비우는 방법도 있어요.')}
-   ${box('rattle','여섯 가지 놀이가 기다려요','백일 사진, 양말 짝 맞추기, 돌잡이, 박자 맞추기, 해마다 한 장, 첫 가방을 직접 골라요. 맡기기 기능으로 넘겨도 계속됩니다.')}
-   ${box('letter','첫 등교 다음에는','첫 등교를 마치면 편지가 도착해요. 기념 엽서도 받고 만 여덟 살까지 더 지내거나 새 가족으로 다른 일을 만날 수 있어요.')}
+  const play=`${box('phone','연락이 오면 잠깐 멈춰요','무슨 일이 생겼는지 읽고 어떻게 할지 골라요. 미리 동료와 업무를 나눠 두면 어린이집에서 갑자기 전화가 왔을 때 바로 나설 수 있어요.')}
+   ${box('clock','가벼운 일은 함께 나눠요','‘함께 키우기’로 시작하면 가벼운 일은 배우자가 나서서 도와줘요. 다른 답을 고르고 싶으면 ‘직접 고르기’를 누르세요. ‘설정’에서 모든 결과를 읽고 넘기도록 바꿀 수도 있어요.')}
+   ${box('calendar','저녁 일정을 정해요','‘함께 키우기’에서는 배우자가 3개월마다 저녁 일정을 짜요. 한 달에 한 번 ‘계획’에서 누가 쉴지, 아이와 뭘 할지 바꿀 수 있어요. 처음부터 직접 짜려면 설정에서 ‘사건에 집중’을 꺼 주세요.')}
+   ${box('heart','기운은 두 사람 따로, 교감은 같이','밤새 아이를 돌보느라 한 사람이 지쳤다면 다른 사람이 저녁을 맡아 보세요. 가족의 얼굴을 누르면 요즘 뭐가 힘든지, 어떻게 쉬면 좋을지 볼 수 있어요.')}
+   ${box('case','누가 언제 아이를 볼까요?','반차를 쓰면 연속 4시간까지, 근무 시간을 바꾸면 마지막 2시간을 맡을 수 있어요. 친척이나 돌보미에게 부탁하려면 미리 약속해 두세요. 여의찮으면 하루 무급 휴가를 쓸 수 있어요.')}
+   ${box('rattle','아이와 기념일을 보내요','백일 사진을 찍고 돌상을 차려요. 아이의 작품을 모아 전시회도 열고 입학 전날엔 책가방을 같이 싸요.')}
+   ${box('letter','첫 등교 다음에는','첫 등교를 마치면 편지가 도착해요. 기념 엽서도 받고 만 8세까지 더 지내거나 새 가족으로 다른 일을 만날 수 있어요.')}
    ${detail('키보드와 저장','조작','<p>숫자 1~5로 답 고르기, 스페이스로 일시 정지, Enter로 다음, Esc로 메뉴, S로 저장함을 엽니다. 버튼은 Tab과 Enter로 조작해요. 이 게임은 서버로 기록을 전송하지 않아요. 기기나 브라우저를 바꾸려면 저장함에서 파일을 받으세요.</p>')}
    ${btn('info:research','건강과 돌봄 정보를 볼 때','btn')}`
   const research=`<p>대한민국에서 맞벌이 가정이 자주 맞닥뜨리는 문제를 시기별로 나눴어요. 검진과 접종 시기, 발달 자료, 돌봄과 일자리 제도, 보육 실태 조사 등 공개 자료 ${U.publicSources.length}건을 수첩에서 확인할 수 있어요.</p>

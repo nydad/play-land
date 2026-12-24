@@ -1,61 +1,106 @@
-/* 한 주에 일곱 저녁. 월급과 고정비는 달마다 한 번만, 일정은 7일마다 한 번만 적용한다. */
+/* 요일별 저녁 일정. 월급과 고정비는 달마다 한 번만, 일정은 7일마다 한 번만 적용한다. */
 'use strict';
 ((Y)=>{
  const {cap,sum,merge,apply,monthNo,monthDay,stamp,ageBand,record,draw,one,top,interests,terrain,jobs,homes,natural}=Y
  const menus={
-  home:['집에서','교대','한 사람이 아이를 보며 배우자와 중간에 교대해요.',0,'moon'],
-  self:['내 휴식','나 쉼','배우자가 저녁을 맡고 내가 먼저 쉬어요.',0,'self'],
-  mate:['배우자 휴식','상대 쉼','내가 저녁을 맡고 배우자가 먼저 쉬어요.',0,'mate'],
-  pair:['둘이 대화','대화','아이를 돌본 뒤 둘이 앉아요. 잠은 조금 늦어져요.',0,'heart'],
-  aid:['돌봄 도움','도움','함께할 사람을 시간제로 불러 둘 다 쉬어요.',11,'help'],
-  work:['업무 정리','일','한 명이 아이와 있고 다른 쪽이 일을 마무리해요.',0,'case'],
-  walk:['바깥바람','산책','걷거나 안겨서 가까운 곳을 둘러봐요.',1,'leaf'],
+  home:['집에서 교대','교대','번갈아 아이를 보며 잠깐씩 쉬어요.',0,'moon'],
+  self:['내 휴식','내 휴식','배우자가 저녁을 맡고 내가 먼저 쉬어요.',0,'self'],
+  mate:['배우자 휴식','배우자','내가 저녁을 맡고 배우자가 먼저 쉬어요.',0,'mate'],
+  pair:['둘이 대화','대화','아이를 재우고 둘이 얘기해요. 평소보다 조금 늦게 자게 돼요.',0,'heart'],
+  aid:['돌봄 도움','도움','시간제 돌봄을 이용하고 둘 다 쉬어요.',11,'help'],
+  work:['업무 정리','일','한 사람이 아이를 보는 동안 다른 한 사람은 밀린 일을 해요.',0,'case'],
+  walk:['바깥바람','산책','아이와 동네 한 바퀴를 돌아요.',1,'leaf'],
   book:['이야기','책','목소리를 들려주거나 함께 그림책을 봐요.',0,'read'],
-  make:['손으로 놀기','만들기','손끝으로 느끼고, 만들고, 늘어놓아요.',2,'blocks'],
+  make:['손으로 놀기','만들기','블록을 쌓거나 장난감을 늘어놓으며 놀아요.',2,'blocks'],
   sound:['노래와 리듬','노래','똑같은 노래를 몇 번이고 불러요.',0,'note'],
-  meet:['이웃 만나기','이웃','동네 모임에서 한 가족과 안부를 주고받아요.',3,'bench'],
-  class:['주말 수업','수업','보호자와 함께 센터에 가요. 주말 하루만 가능해요.',7,'bag']
+  meet:['이웃 만나기','이웃','동네 모임에서 다른 가족을 만나요.',3,'bench'],
+  class:['주말 수업','수업','아이와 문화센터에 가요. 주말에 한 번씩 다녀요.',7,'bag']
  }
  const stances={
   easy:['숨 고르기','아이 리듬에 맞춰 약속을 줄여요.','home self book mate home walk home','moon'],
   share:['같이 보내기','저녁 교대와 놀이를 골고루 해요.','book self walk mate pair make home','heart'],
-  out:['동네 탐험','약속과 외출을 늘려 아는 얼굴을 늘려요.','walk self work meet mate class home','leaf'],
-  love:['아이가 고른 대로','마음이 오래 머문 놀이에 저녁을 더 써요.','fav self fav mate pair walk book','sprout']
+  out:['동네 탐험','아이와 자주 나가서 동네 친구를 사귀어요.','walk self work meet mate class home','leaf'],
+  love:['아이가 고른 대로','요즘 아이가 좋아하는 놀이를 자주 해요.','fav self fav mate pair walk book','sprout']
  }
  const roles={
   beside:['아이 곁','대화와 놀이를 늘려요. 내 기운을 더 써요.','heart'],
-  earn:['한 건 더','추가 근무를 맡아요. 월 33만 원이 더 들어와요.','case'],
+  earn:['추가 근무','추가로 일하고 매달 33만 원을 더 받아요.','case'],
   week:['둘의 저녁','내가 가사를 더 맡고 배우자의 휴식을 지켜요.','moon'],
   link:['도움 찾기','돌봄 연락망을 넓혀 부탁할 곳을 만들어요.','help'],
-  flex:['일 넘기기','일을 인계해 다음 근무 변경을 준비해요.','clock']
+  flex:['업무 인계','미리 동료에게 업무를 공유해 두면 급할 때 근무를 바꿀 수 있어요.','clock']
  }
  const cost=(s,key)=>menus[key][3]+(key==='aid'&&s.m>=72?2:0)
  const fun=(s)=>s.m<2?'sound':s.m<6&&['walk','meet'].includes(top(s))?'book':top(s)
  function wish(s){
+  if(s.taste===2&&s.m>=6)return recentWish(s)
   let k=fun(s)
   const pref=Y.one(s,'want.'+Math.floor(s.m/3),interests)
   if(s.m>=18&&s.points.rest<39)return 'home'
   if(s.m>=9&&draw(s,'try.'+Math.floor(s.m/3))<.32)k=pref
   return k
  }
+ // Interests are accumulated over years, requests are short-lived. Keep both.
+ // A request is stable through edits to this quarter; only a new plan may change it.
+ function recentWish(s){
+  if(s.board&&s.revision===s.m-s.m%3)return s.board.want
+  if(s.m>=18&&s.points.rest<39)return 'home'
+  const requests=s.receipts.filter(r=>r.quarter).slice(-3).map(r=>r.b.want)
+  const favourite=top(s)
+  const minutes=Math.max(1,...interests.map(k=>s.points[k]))
+  const recent=s.decisions.slice(-9)
+  return Y.pick(s,'quarter.wish.'+Math.floor(s.m/3),interests,k=>{
+   let consecutive=0
+   for(let i=requests.length-1;i>=0&&requests[i]===k;i--)consecutive++
+   if(consecutive===3)return 0
+   const liked=s.traits[natural[k]]/100
+   const seen=recent.some(d=>allOption(d)?.mods?.includes('+'+k))
+   const affinity=.55+2.2*liked*liked+1.5*Math.sqrt(s.points[k]/minutes)+(seen?1.2:0)
+   return affinity*(favourite===k?2.4:1)*[1,1.15,.26][consecutive]
+  })
+ }
+ function allOption(d){return Y.all[d.id]?.options[d.i]}
  function gist(s,key){
-  let baby=s.m<12,small=s.m<36
-  return {
-   home:small?'품에서 잠깐만 더.':'오늘은 아무 데도 안 가면 좋겠어.',
-   walk:baby?'밖에서 나는 소리에 고개를 돌렸다.':small?'문 쪽을 보고 신발부터 가리켰다.':'그 길로 가자. 빵 냄새 나는 길!',
-   sound:baby?'어제 불러 준 노래에 또 입을 오물거렸다.':small?'발뒤꿈치로 탁, 탁. 다음 소리를 기다린다.':'내가 앞에 부를게. 뒤는 같이 하자.',
-   make:baby?'내 손등을 만지다 쥐었다 폈다 한다.':small?'같은 걸 또 쌓고 또 무너뜨린다.':'어제 만들던 거 버리면 안 돼. 이어서 할래.',
-   book:baby?'소리 내어 읽어 주니 손을 멈추고 듣는다.':small?'다 읽자마자 첫 장을 편다.':'오늘은 내가 읽어 줄게. 그림만 보고!',
-   meet:baby?'낯익은 목소리 쪽으로 얼굴을 돌린다.':small?'늘 마주치는 유모차를 보고 팔을 휘저었다.':'놀이터에서 만나면 뭐라고 할지 생각해 놨어.'
-  }[key]
+  const index=Math.min(Y.db.wishes.length-1,Math.floor(s.m/3))
+  return Y.db.wishes[index][key]||Y.db.wishes[index].home
+ }
+ // Keep the proposed work role and savings; trade the fewest evenings possible
+ // to make room for two evenings the child wants. Do not evict a rest day,
+ // a promise or a special school / work commitment.
+ function followWish(s,b){
+  if(s.m<24)return null
+  const target=wish(s),z=summarize(s,b)
+  if(z.wanted>=2)return null
+  const keep=s.contracts.filter(p=>Y.matches(z,p.key))
+  const job=Y.duty(s)
+  const drafts=[]
+  function check(slots,from){
+   const next={...b,slots,dir:'love',want:target}
+   const summary=summarize(s,next)
+   if(summary.wanted<2){
+    for(let i=from;i<7;i++){
+     const k=slots[i]
+     if(k===target||['self','mate','aid','work'].includes(k)||available(s,target,i,slots))continue
+     const repl=slots.slice();repl[i]=target;check(repl,i+1)
+    }
+    return
+   }
+   if(keep.some(p=>!Y.matches(summary,p.key)))return
+   if(job&&dutyMatch(job,z)&&!dutyMatch(job,summary))return
+   if(Y.artActive(s)&&Y.artMatch(s.studio.key,s.studio.way,z)&&!Y.artMatch(s.studio.key,s.studio.way,summary))return
+   if(summary.cost>z.cost&&s.points.cash<summary.cost*4)return
+   const score=summary.delta.bond+summary.delta.pair*1.6+summary.delta.rest-summary.cost*.13
+   drafts.push({next,score})
+  }
+  check([...b.slots],0)
+  return drafts.sort((a,b)=>b.score-a.score)[0]?.next||null
  }
  function available(s,key,day,slots){
   if(!menus[key])return '알 수 없는 일정'
-  if(s.m<2&&['class','meet','walk'].includes(key))return '두 달 뒤부터 여는 일정이에요'
-  if(s.m<5&&key==='class')return '생후 다섯 달부터 살펴봐요'
+  if(s.m<2&&['class','meet','walk'].includes(key))return '생후 2개월부터 할 수 있어요'
+  if(s.m<5&&key==='class')return '생후 5개월부터 갈 수 있어요'
   if(key==='class'&&day<5)return '수업은 주말만 열려요'
-  if(key==='class'&&slots.some((k,i)=>i!==day&&k==='class'))return '수업은 일주일에 한 번만'
-  if(key==='aid'&&slots.filter((k,i)=>i!==day&&k==='aid').length>1)return '지금은 일주일에 두 번까지 가능해요'
+  if(key==='class'&&slots.some((k,i)=>i!==day&&k==='class'))return '주말 수업은 주 1회만 가능해요'
+  if(key==='aid'&&slots.filter((k,i)=>i!==day&&k==='aid').length>1)return '시간제 돌봄은 주 2회까지 가능해요'
   return ''
  }
  function preset(s,dir='share',role='week',fundRate=s.fundRate){
@@ -263,22 +308,57 @@
   }
   return {points:f.points,weeks:f.w-s.w,delta:Object.fromEntries(Object.keys(f.points).map(k=>[k,Math.round(f.points[k]-s.points[k])])),bill:monthBill(s,s.m,board),summary:summarize(s,board)}
  }
+ // A quarterly snapshot is reconstructed from the normal action log, including in
+ // version 3 saves. A mid-month edit never resets the beginning of the period.
+ const measures=['rest','bond','a','b','pair','cash']
+ function periodStart(s){
+  return {d:s.d,w:s.w,wakes:s.count.wakes,kept:s.count.kept,
+   since:s.decisions.length,values:Object.fromEntries(measures.map(k=>[k,Math.round(s.points[k])]))}
+ }
+ function periodReview(s,start=s.period){
+  if(!start||s.d<=start.d)return null
+  const now=periodStart(s)
+  const events=s.decisions.slice(start.since)
+  const memories=events.filter(q=>q.tone==='joy')
+  const memory=memories.find(q=>Y.isFestival(q.key))||memories.find(q=>q.by==='me')||memories.at(-1)
+  return {start:start.d,d:s.d,weeks:s.w-start.w,wakes:s.weeknotes.slice(start.w).filter(a=>a.night).length,kept:now.kept-start.kept,
+   joy:memories.length,count:events.length,memory:memory?.id||'',before:start.values,after:now.values}
+ }
+ const nods={
+  home:['아이가 내 무릎으로 기어 올라왔다.','“그럼 오늘은 잠옷 입고 놀아도 돼?”','“그럼 오늘은 다 같이 쉴까?” 아이가 소파에 앉아 양옆으로 자리를 만든다.'],
+  walk:['아이가 벌써 신발 한 짝을 가져왔다.','“내가 길 알아. 따라와!” 그러고는 내 손부터 찾는다.','“갈 땐 내가 길 정할게. 올 땐 같이 정하자.” 내 손을 잡은 아이가 앞장선다.'],
+  book:['책을 펼친 아이가 내 자리를 두드렸다.','“딱 하나만 더 읽어 달라고 해도 돼?”','“주인공은 내가 할게. 나머지는 다 해 줘.” 아차, 오늘은 등장인물이 많은데.'],
+  make:['아이가 서랍 앞으로 나를 끌고 갔다.','“그럼 이거 안 치워도 되지? 내일 할 거니까.”','“이번에는 내가 가르쳐 줄게.” 내가 뭘 물어보기도 전에 시범부터 보인다.'],
+  sound:['벌써 고개가 까딱까딱 움직인다.','“내가 하나, 둘, 셋 하면 시작해.” 셋을 기다리다 둘 다 숨이 찼다.','“다른 사람이 들으면 안 돼.” 문을 꼭 닫고는 내 귀에 대고 노래를 시작했다.'],
+  meet:['아이가 현관 쪽을 가리켰다.','“나랑 같이 가 줄 거지?”','“친구한테 뭐 하고 싶은지도 물어봐야겠다.” 혼자 고르던 장난감을 도로 넣었다.']
+ }
+ function promiseGoal(key){
+  if(key==='rest')return '일주일에 이틀은 저녁에 쉬거나 교대해요. 4주 중 3주만 지키면 돼요.'
+  const action={walk:'함께 산책해요',book:'함께 책을 읽어요',sound:'함께 노래해요',make:'같이 만들기를 해요',meet:'동네 친구를 만나요'}[key]
+  return '한 주에 한 번 '+action+'. 4주 중 2주만 지키면 돼요.'
+ }
  function confirmBoard(s,board,between=false){
   if(s.stage!=='running'||(between?!s.board||s.manualMonth===s.m||s.prompt?.kind==='plan':s.prompt?.kind!=='plan'))return false
   const {dir,role,slots,fundRate}=board
   if(typeof dir!=='string'||typeof role!=='string'||!Object.hasOwn(stances,dir)||!Object.hasOwn(roles,role)||!Array.isArray(slots)||slots.length!==7||slots.some((k,i)=>typeof k!=='string'||!Object.hasOwn(menus,k)||available(s,k,i,slots))||![0,5,10,20,35].includes(fundRate))return false
   const want=between?s.board.want:wish(s)
+  const report=between?null:periodReview(s)
+  if(!between)s.period=periodStart(s)
   const b=s.board={dir,role,slots:[...slots],fundRate,want}
   s.fundRate=fundRate
   if(between)s.manualMonth=s.m
   else{s.prompt=null;s.revision=s.m}
   Y.logAction(s,['plan',s.d,b,between])
-  record(s.receipts,{kind:'plan',d:s.d,title:stances[dir][0]+' · '+roles[role][0],desc:slots.map(k=>menus[k][1]).join(' / '),b})
+  record(s.receipts,{kind:'plan',d:s.d,title:stances[dir][0]+' · '+roles[role][0],desc:slots.map(k=>menus[k][1]).join(' / '),b,report,quarter:!between},150)
   const z=summarize(s)
-  let foot=''
-  if(z.wanted>=2&&s.m>=24&&!between){Y.sign(s,want==='home'?'rest':want,'@와 정한 계절');foot='하나 약속했다.'}
-  if(!between)s.latest={title:'새 계획을 걸었다',line:stances[dir][0]+' · '+roles[role][0]+'. '+foot,kind:'plan',d:s.d}
+  const agreement=z.wanted>=2&&s.m>=24&&!between?(want==='home'?'rest':want):''
+  if(agreement)Y.sign(s,agreement,'@와 정한 저녁 계획')
+  if(!between){
+   const line=agreement?nods[want][s.m<42?0:s.m<72?1:2]:s.m<24?gist(s,want):roles[role][1]
+   s.latest={title:'우리 집 저녁 계획',line,kind:'plan',d:s.d,agreement,
+    changes:agreement?[promiseGoal(agreement)]:[]}
+  }
   return true
  }
- Object.assign(Y,{menus,stances,roles,preset,available,fun,wish,gist,cost,summarize,wakeChance,night,basicsBill,monthBill,pay,dutyMatch,weekStep,forecast,confirmBoard})
+ Object.assign(Y,{menus,stances,roles,preset,available,fun,wish,gist,followWish,cost,summarize,wakeChance,night,basicsBill,monthBill,pay,dutyMatch,weekStep,forecast,periodReview,promiseGoal,confirmBoard})
 })(globalThis.Yuga);

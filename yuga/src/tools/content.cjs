@@ -11,6 +11,13 @@ const db={}
 for(let name of ['project','signals','stories','days','health','services','development','memos','facts','daily','years','refs','holidays']){
  db[name]=JSON.parse(load('data/'+name+'.json'))
 }
+const desires=['home','walk','sound','make','book','meet']
+db.wishes=lines('wishes.txt').map((raw,i)=>{
+ const [m,...lines]=raw.split('|')
+ assert(Number(m)===i*3&&lines.length===desires.length&&lines.every(Boolean),'아이의 말 '+raw)
+ return Object.fromEntries(desires.map((k,j)=>[k,lines[j]]))
+})
+assert.equal(db.wishes.length,35)
 const refs=new Set(db.refs.map(x=>x.id))
 const cases={}
 for(let l of lines('cases.txt')){
@@ -57,7 +64,7 @@ if(fs.existsSync(path.join(dir,'content/choices.txt')))for(const line of lines('
 }
 for(let r of db.stories){
  if(bonus[r.id])r.options.push(bonus[r.id])
- if(r.id==='sickcall-1')r.options.push(option('U,aWork-3 발표를 부탁하고 오늘은 무급으로 쉰다|동료에게 발표 자료를 넘기고 뛰어나왔다. 선생님이 아이가 안고 있던 토끼 인형까지 챙겨 주셨다.'))
+ if(r.id==='sickcall-1')r.options.push(option('U,aWork-3 동료에게 발표를 맡기고 무급 휴가를 쓴다|동료에게 발표 자료를 넘기고 뛰어나왔다. 선생님이 아이가 안고 있던 토끼 인형까지 챙겨 주셨다.'))
  for(let [i,mods] of Object.entries(edits[r.id]||{}))r.options[i].mods=mods
  validate(r)
 }

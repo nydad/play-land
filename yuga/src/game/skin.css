@@ -652,6 +652,15 @@ button,summary,.sprite,.sceneBox{user-select:none;-webkit-user-select:none}
  .prevChip small{font-size:10px}.prevChip b{font-size:13px}
  .planPage h2{font-size:16px}
 }
+/* 금액과 단위는 한 줄에서 같이 읽을 수 있게 한다. */
+.saving .tabs button,.prevChip b,.prevChip span{white-space:nowrap}
+@media(max-width:510px){
+ .saving{display:grid;align-items:start;gap:4px}
+ .saving .tabs button{font-size:12px;min-height:34px}
+ .prevRow{grid-template-columns:repeat(5,minmax(0,1fr));row-gap:6px}
+ .prevRow>.prevChip:last-child{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:9px;border:0;border-top:1px dashed #cdad7f;padding-top:6px}
+}
+@media(max-width:350px){.saving .tabs button{font-size:11px}}
 /* 앨범·사진·박자·책가방 */
 .playStage{height:clamp(195px,36svh,385px);border-bottom:2px solid var(--rim)}
 .playStage.shortStage{height:clamp(155px,26svh,262px)}
@@ -867,7 +876,7 @@ body.reduce .flecks,body.reduce .autoLine,body.reduce .gain{display:none}
 .finishTitle p{font-size:17px;line-height:1.62}
 .keptLetter{background:repeating-linear-gradient(180deg,#fffbeb 0 29px,#e7d5b7 29px 30px);background-position:0 4px;border:1.5px solid #ccac7f;padding:10px 21px 18px;box-shadow:0 2px #cea97763;border-radius:11px}
 .keptLetter .flex{font-size:17px;min-height:48px;margin-bottom:4px}
-.keptLetter p{font-size:16.5px;font-weight:640;line-height:30px}
+.keptLetter p{white-space:pre-line;font-size:16.5px;font-weight:640;line-height:30px}
 .partnerNote{display:flex;align-items:flex-start;gap:11px;margin-bottom:auto}
 .partnerNote>div{padding:9px 14px 11px;background:#e3eed7;color:#30503b;border-radius:3px 14px 14px}
 .partnerNote>div>small{color:#467456;display:block;margin-bottom:3px;font-weight:750}

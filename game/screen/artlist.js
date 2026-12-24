@@ -68,4 +68,5 @@ const extraArt = [
   'things1',
   'things2',
   'pets',
+  'noodles',
 ]

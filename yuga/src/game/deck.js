@@ -124,6 +124,11 @@
   return null
  }
  function eligible(s,r,z,checkAge=true){
+  if(Y.earlyCalendar(s)){
+   if(/^drawer-|^child-(temp|close|night|remote|park|meter|picture|topup|note|fare|chair|read)$/.test(r.id)||r.id==='spit-ink'||r.id==='recover-team')return false
+   if(r.id==='tiny-200')return test(s,'hundred=1&sense<59')
+   if(r.id==='tiny-carrot')return test(s,'!hundred=1')
+  }
   return (!checkAge||(s.m>=r.lo&&s.m<=r.hi))&&(!r.when||r.when.every(t=>t[0]!=='?'||test(s,t.slice(1),r.id,z)))
  }
  const seasonKeys={blossom:'봄',green:'여름',leaves:'가을',snow:'겨울',sea:'여름',rainy:'여름',pool:'여름'}
@@ -144,7 +149,7 @@
  ].map(([label,cause,list])=>({label,cause:new Set(cause.split(' ')),topics:list.split(' ')}))
  const connects=Object.fromEntries(Object.keys(topics).map(k=>[k,patterns.filter(r=>r.topics.includes(k))]))
  function trail(s,r){
-  if(r.origin!=='pool'||!connects[r.topic]?.length)return
+  if(Y.earlyCalendar(s)||r.origin!=='pool'||!connects[r.topic]?.length)return
   for(let i=s.decisions.length-1;i>=0;i--){
    const d=s.decisions[i],gap=s.d-d.d
    if(gap>56)break
@@ -197,7 +202,7 @@
  }
  function mark(s,key){
   if(groups[key])return drawFrom(s,key,groups)
-  let r=slots[key].find(x=>test(s,x.rule,key))
+  let r=slots[key].find(x=>test(s,x.id==='twohundred-1'&&Y.earlyCalendar(s)?'hundred=1&sense<59':x.rule,key))
   if(!r)throw Error('달력의 빈칸 '+key)
   const alt=choices[key]
   if(alt){
@@ -236,6 +241,7 @@
   })
   rows.find(r=>r.key==='recover').d=rows.find(r=>r.key==='sickcall').d+1
   for(let [key,set] of Object.entries(groups)){
+   if(Y.earlyCalendar(s)&&['talkDay','third','oldBox','wishBox','relayNight','nextRing','askBaby'].includes(key))continue
    const anchor=set.find(v=>v.when?.some(q=>q.startsWith('at=')))?.when.find(q=>q.startsWith('at='))?.slice(3)
    if(!anchor)throw Error('날짜를 정하지 않은 장면 '+key)
    if(anchor==='WALK'&&s.traits.walk>=18)continue
@@ -244,7 +250,7 @@
    const appointment=set.some(t=>t.when?.includes('weekday'))
    rows.push({d:appointment?workDay(s,d):d,key,kind:'mark'})
   }
-  return rows.filter(v=>v.d<s.finish||v.d===s.finish&&v.key==='back').sort((a,b)=>a.d-b.d)
+  return rows.filter(v=>v.d<s.finish||v.d===s.finish&&(v.key==='back'||Y.earlyCalendar(s))).sort((a,b)=>a.d-b.d)
  }
  Object.assign(Y,{trail,dailyRule,dayFor,replyDay,basics,cast,faces,profile,topics,all,slots,pool,ties,groups,marks,choices,past,test,eligible,weight,findPool,mark,drawFrom,whose,canWalk,walkMonth,dates,ageclass})
 })(globalThis.Yuga);

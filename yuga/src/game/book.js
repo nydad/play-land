@@ -130,8 +130,9 @@
     return detail(a[0],r.met+' / '+a[2]+'주',`<p>${html(s,r.from)} · ${r.last-s.w}주 남음</p>
     <p>${h(a[1])} · ${ok?'지금 일정으로 지킬 수 있어요.':'저녁 계획을 바꾸면 지킬 수 있어요.'}</p>${bar(100*r.met/a[2])}${U.deltas(a[3],true)}`,true)
    }):'<p class="small">지금은 지킬 약속이 없어요.</p>'}
-   <p class="small">지킨 약속 ${s.count.kept}개 · 미룬 약속 ${s.count.changed}개 · 새벽에 깬 기록 ${s.weeknotes.filter(v=>v.night).length}회</p>
-   ${s.done.length?`<details class="earlierQuarter"><summary>최근 약속 돌아보기</summary>${join(s.done.slice(-5).reverse(),v=>`<div class="planReview"><b>${day(s,v.ended)} · ${pacts[v.key][0]}</b><p>${v.win?'지켰어요':'미뤘어요'} · ${html(s,v.result||'')}</p>${U.deltas(v.deltas,true)}</div>`)}</details>`:''}
+   <p class="small">지킨 약속 ${s.count.kept}개${s.mended.length?' (다시 잡은 약속 '+s.mended.length+'개 포함)':''} · 새벽에 깬 기록 ${s.weeknotes.filter(v=>v.night).length}회</p>
+   ${s.done.length?`<details class="earlierQuarter"><summary>최근 약속 돌아보기</summary>${join(s.done.slice(-5).reverse(),v=>`<div class="planReview"><b>${day(s,v.ended)} · ${pacts[v.key][0]}</b><p>${v.again?'다시 잡아 지켰어요':v.win?'지켰어요':'미뤘어요'} · ${html(s,v.result||'')}</p>${U.deltas(v.deltas,true)}</div>`)}</details>`:''}
+   ${Y.postponed(s).length&&s.stage==='running'&&s.board?btn('familyPlan',item('calendar',23)+'미룬 약속 다시 잡기','btn block'):''}
    ${s.stage==='running'?btn('editFromFamily',item('calendar',21)+'저녁 계획 열기','btn block'):''}
    ${headerRow('우리 집이 넘긴 고비','ticket')}
    ${s.arcs.length?join(s.arcs,r=>detail(r.title,r.win?'함께 풀었다':'다른 길로',`<p>${day(s,r.start)} ~ ${day(s,r.end)}</p>${join(r.decisions,d=>lineItem(all[d.id].title,Y.say(s,all[d.id].options[d.i].label)))}<p>${html(s,r.last)}</p>`)):'<p class="small">오래 걸려 해결한 일은 이곳에 모여요.</p>'}
@@ -147,6 +148,7 @@
    ${noteBox('월 수입, 휴직 중 줄어든 몫, 돌봄 비용과 반차는 이 게임 속 가족의 설정입니다. 통장이 모자라도 급한 돌봄은 비상 생활비로 이어요.')}
    ${headerRow(s.months.length?'최근 월 정산':'첫 달 예상','calendar')}
    <div class="bill">${join([['두 사람 월수입',b.income],['추가 근무',b.work],...(b.assignment?[['6개월 근무 조정',b.assignment]]:[]),['주거비와 생활비',-b.rent],['돌봄과 기관',-b.care],[h(b.article),-b.basics],...(b.wardrobe?[[h(b.label),-b.wardrobe]]:[]),['휴직으로 줄어든 수입',-b.leave],['비상 생활비 이자',-b.interest],['저금으로 옮긴 돈',-b.funding],['통장 변화',b.delta]],([label,v])=>`<div class="between"><span>${label}</span><b class="${v>0?'good':v<0?'bad':''}">${price(v)}</b></div>`)}</div>
+   ${b.paused?noteBox('이번 달은 생활비부터 쓰려고 저금을 쉬었어요. 이전에 모은 돈은 그대로예요.'):''}
    ${b.ride?'<p class="small">돌봄 비용에는 통학차량과 방과후 활동비 월 10만 원이 포함돼요. 아침에 통학차량을 이용하면 두 사람의 기운이 덜 들어요.</p>':''}
    <p class="small">일주일 활동비는 매주 나가요. 3·6·9·12월에는 계절옷 비용도 잡혀 있어요. 매달 생일과 같은 날 정산해요. 그 날짜가 없으면 그달의 마지막 날이에요.</p>
    ${headerRow('최근 거래','case')}
@@ -163,6 +165,13 @@
    items.push({d:who?.day??r.d,title:label,who,kind:festival?'cake':'ticket'})
   }
 
+  for(const p of [s.prompt,...s.agenda].filter(Y.familyGame)){
+   const d=p===s.prompt?s.d:p.d
+   items.push({d,title:Y.familyTitle(p),kind:Y.byPage[p.occasion]?.icon||'stbook3'})
+  }
+  for(const r of s.through.filter(r=>r.key==='family'||r.key==='bakery')){
+   items.push({d:r.d,title:Y.say(s,r.label),kind:r.icon,memory:r.memento,fixed:true})
+  }
   for(let r of s.agenda.filter(v=>v.kind==='rota')){
    items.push({d:r.d,title:Y.puzzles[r.key][0],kind:'clock'})
   }
@@ -170,10 +179,11 @@
   items.sort((a,b)=>a.d-b.d)
   const line=r=>{
    let done=r.fixed||r.who||r.d<s.d
-   return `<div class="dayLine ${done?'before':''}">${item(r.kind,25)}<span class="grow"><b>${h(r.title)}</b><small>${day(s,r.d)} · ${age(s,r.d)}</small></span>${r.who?btn('recall:'+r.who.id,'다시 보기 '+ico('right',13),'bare'):`<span class="stick">${r.d===s.d?'오늘':done?'지남':'D-'+(r.d-s.d)}</span>`}</div>`
+   return `<div class="dayLine ${done?'before':''}">${item(r.kind,25)}<span class="grow"><b>${h(r.title)}</b><small>${day(s,r.d)} · ${age(s,r.d)}</small></span>${r.memory?btn('familyView:'+r.memory,'사진 보기 '+ico('right',13),'bare'):r.who?btn('recall:'+r.who.id,'다시 보기 '+ico('right',13),'bare'):`<span class="stick">${done?'지남':r.d===s.d?'오늘':'D-'+(r.d-s.d)}</span>`}</div>`
   }
   let next=items.filter(r=>r.d>=s.d&&!r.who&&!r.fixed),past=items.filter(r=>!next.includes(r)).reverse()
   return `<div class="datesFile"><div class="profileFile">${tiny(s,60)}<span><h3>${dayText(s)}</h3><small>${age(s)}${!s.d||age(s).endsWith('일째')?'':' · 태어난 날부터 '+number(s.d+1)+'일째'}${Y.grade(s)?' · 초등 '+Y.grade(s)+'학년':''}${Y.recess(s)?' · '+Y.recess(s):''}${Y.holiday(s)?' · '+Y.holiday(s):''}</small></span></div>
+   ${btn('book:daily:years',item('calendar',24)+'해마다 챙길 일'+ico('right',14),'btn block')}
    ${headerRow('다가오는 날','ticket')}
    ${join(next.slice(0,6),line)||'<p>여기까지 왔어요.</p>'}
    ${next.length>6?detail('더 먼 날들',next.length-6+'건',join(next.slice(6),line)):''}
@@ -201,8 +211,8 @@
    let z=photo.image
    return btn('recall:'+z.id,stage(s,all[z.id],{small:true,d:z.d})+`<div class="stack"><small>${photo.year}번째 해 · ${date(s,z.d)}</small><b>${h(z.title)}</b></div>`,'photoTile')
   }
-  let m=s.through.filter(z=>z.key!=='album'&&z.key!=='exhibit')
-  return `<div class="albumFile">${U.miniDrawer(s)}${U.studioInfo(s)}${headerRow('생일에 고른 한 장','cake')}
+  let m=s.through.filter(z=>!['album','exhibit','bakery','family'].includes(z.key))
+  return `<div class="albumFile">${U.familyTiles(s)}${U.miniDrawer(s)}${U.studioInfo(s)}${headerRow('생일에 고른 한 장','cake')}
    ${s.photos.length?`<div class="photoGrid">${join(s.photos,pic)}</div>`:empty('첫돌에 한 해의 사진을 골라요.')}
    ${headerRow('기념일의 물건들','rattle')}
    ${m.length?join(m,z=>detail(z.label,day(s,z.d),`<div class="flex">${item(U.ornament(z.icon,z.key),49)}<p>${html(s,z.line)}</p></div>${z.pose?stage(s,z,{d:z.d,small:true}):''}`)):empty('백일 사진부터 차례로 한 칸씩 채워요.')}
@@ -246,16 +256,16 @@
   const filterNames={due:'이 무렵',v:'예방접종',k:'검진·구강',care:'안전·상담',whole:'전부'}
   const list=data.filter(r=>{
    if(filter==='whole')return true
-   if(filter==='v')return ['접종','확인'].includes(r.group)
+   if(filter==='v')return r.group==='접종'
    if(filter==='k')return ['검진','구강'].includes(r.group)
-   if(filter==='care')return !['접종','확인','검진','구강'].includes(r.group)
+   if(filter==='care')return !['접종','검진','구강'].includes(r.group)
    return r.d<=s.d+94&&r.d>=s.d-(s.m<12?50:s.m<36?145:355)
   }).sort((a,b)=>filter==='due'?Math.abs(a.d-s.d)-Math.abs(b.d-s.d):a.d-b.d)
   return `<div class="healthFile">
    ${noteBox(booknote)}
    ${buttons(filterNames,filter,'health')}
    ${search('예방접종 이름, 구강검진, 수면 등')}
-   <p class="small">${filter==='due'?'아이 나이와 가까운 항목을 우선 표시해요. ':''}미완료·완료를 판단하는 접종표가 아닙니다. 기록과 권장 기간을 함께 확인하세요.</p>
+   <p class="small">${filter==='due'?'아이 나이와 가까운 항목을 우선 표시해요. ':''}실제 검진과 예방접종을 받았는지는 우리 아이의 기록과 함께 확인하세요.</p>
    ${join(list,(r,i)=>detail(r.title,r.when,`<span class="stick blue">${h(r.group)}</span><p>${h(r.facts)}</p>${lineItem('미리 챙길 일',r.prepare)}${historyOf(s,r.id)}${refs(r.refs)}`,i===0&&filter==='due'))||empty('최근에 시작하는 항목이 없어요. 전부에서 접종 내역과 확인할 일을 살펴보세요.')}
   </div>`
  }
@@ -272,12 +282,29 @@
   ${search('가족돌봄휴가, 어린이집, 상담 등')}
   ${join(db.services,r=>detail(r.title,r.group+' · '+r.when,`<p>${h(r.facts)}</p>${lineItem('확인할 일',r.prepare)}${lineItem('우리 집에서는',r.play)}${historyOf(s,r.id)}${refs(r.refs)}`))}</div>`
  }
- function daily(s){
-  return `<div class="dailyFile">${noteBox('맞벌이 집의 하루를 구성해 본 예시입니다. 실제 가정의 표준 시간표로 읽지 마세요.')}
+ function daily(s,view='day'){
+  const annual=view==='years'
+  const years=annual?Y.yearbook(s):[]
+  const row=r=>{
+   const dates=r.marks.map(([d,title])=>date(s,d)+' '+title).join(' · ')
+   const checks=r.checks.filter(t=>t.id[0]!=='V')
+   const shots=r.checks.filter(t=>t.id[0]==='V')
+   const group=(a,title)=>a.length?lineItem(title,a.map(t=>t.title+' ('+t.when+')').join(' · ')):''
+   return detail(r.title,r.period+' · '+r.age,`<p>${h(r.life)}</p>
+    ${dates?lineItem('가족 달력',dates):''}
+    ${lineItem('챙길 일',r.key)}${lineItem('일과 집',r.home)}
+    ${group(checks,'이 해에 시작하는 검진 기간')}${group(shots,'예방접종 수첩에서 확인해요')}
+    ${r.checks.length?btn('book:health:whole','건강 수첩 열기 '+ico('right',14),'bare'):''}
+    ${refs(r.refs)}`,r.current,'yearRow')
+  }
+  return `<div class="dailyFile">
+   <div class="tabs bookTabs">${btn('book:daily:day','상황별 하루','',pressed(!annual))}${btn('book:daily:years','해마다 챙길 일','',pressed(annual))}</div>
+   ${annual?`${noteBox(date(s,0,true)+'에 태어난 '+(U.s?Y.say(s,'@의'):'아이의')+' 연표예요. 검진과 접종은 표준 시기가 시작되는 해에 표시해요. 실제 일정은 접종 기록과 의료기관 안내를 확인하세요.')}
+    ${search('연도, 기념일, 검진, 접종 등')}
+    ${join(years,row)}`:`${noteBox('맞벌이 가족이 하루를 보내는 예시예요. 출퇴근 시간과 돌봄 여건에 따라 달라질 수 있어요.')}
    ${search('연령, 아이가 아픈 날, 돌봄 등')}
    ${join(db.daily,r=>detail(r.title,r.age,`<p>${h(r.schedule)}</p>${lineItem('흔들리는 순간',r.issue)}${lineItem('미리 나눌 일',r.backup)}${historyOf(s,r.id)}${refs(r.refs)}`))}
-   ${headerRow('2026년 7월생 가족의 예시 연표','calendar')}
-   ${join(db.years,r=>detail(r.title,r.period+' · '+r.age,`<p>${h(r.life)}</p>${lineItem('챙길 일',r.key)}${lineItem('일과 집',r.home)}${refs(r.refs)}`))}
+   `}
    </div>`
  }
  function cases(){

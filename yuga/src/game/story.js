@@ -99,13 +99,14 @@
  }
  function agenda(s){
   const proposing=U.autoChoice?.kind==='plan',b=proposing?U.autoChoice.value:s.board,w=Y.wish(s),due=ahead(s)
+  const z=b&&Y.summarize(s,b),actual=z?.effective?{...b,slots:z.effective}:b
   let alerts=Object.values(s.alarms)
   return `<section class="weekBoard paper">
-   <div class="between boardTitle"><h2>${item('calendar',22)}${proposing?'새 저녁 일정':'이번 주 저녁'}</h2>
+   <div class="between boardTitle"><h2>${item('calendar',22)}${z?.effective?'조정한 저녁 일정':proposing?'새 저녁 일정':'이번 주 저녁'}</h2>
     ${btn('plan',b?stances[b.dir][0]+' '+ico('pen',15):'계획 안내 '+ico('right',14),'bare')}
    </div>
-   ${b?magnets(s,b,'plan'):`<div class="unplanned">${item('pencil',32)}<span>내일 첫 주 일정을 정해요.<small>${U.prefs.autoplan?Y.particle(Y.spouse(s),'가')+' 짠 일정은 한 달에 한 번 바꿀 수 있어요.':'하루씩 직접 일정을 바꿀 수 있어요.'}</small></span></div>`}
-   ${b?`<div class="between boardFoot"><span>${item(roles[b.role][2],19)}${roles[b.role][0]}</span><span>${schedulePic(s,w,19)}요즘은 ${menus[w][0]}</span><span>주 ${money(Y.summarize(s,b).cost)}</span></div>`:''}
+   ${b?magnets(s,actual,'plan'):`<div class="unplanned">${item('pencil',32)}<span>내일 첫 주 일정을 정해요.<small>${U.prefs.autoplan?Y.particle(Y.spouse(s),'가')+' 짠 일정은 한 달에 한 번 바꿀 수 있어요.':'하루씩 직접 일정을 바꿀 수 있어요.'}</small></span></div>`}
+   ${b?`<div class="between boardFoot"><span>${item(roles[b.role][2],19)}${roles[b.role][0]}</span><span>${schedulePic(s,w,19)}요즘은 ${menus[w][0]}</span><span>주 ${money(z.cost)}</span></div>`:''}
    ${alerts.length?btn('book:family',ico('mark',18)+h(alerts[0].title)+(alerts.length>1?' 외 '+(alerts.length-1)+'건':'')+ico('right',14),'alertBox'):''}
   </section>
   <section class="nextStrip paper">
@@ -197,6 +198,7 @@
   return `<article class="livePanel sheet">${stage(s,v,{cls:'actualStage',talk:true})}${storyBody(s,v)}</article>`
  }
  function reaction(s){
+  if(['family','bakery'].includes(s.latest?.moment?.key))return U.familyResultPanel(s)
   const a=s.latest,o=a.kind==='story'?Y.all[a.id]:null
   let quote=o?o.options[a.i].label:a.kind==='game'?'사진첩에 담았다':a.kind==='rota'?'돌봄 시간표 완성':a.agreement?Y.particle(s.name,'와')+' 약속했어요':'저녁 계획을 정했어요'
   let lines=a.changes||[]
@@ -228,7 +230,7 @@
     ${a.extra?`<p class="afterglow">${html(s,a.extra)}</p>`:''}
     ${join(a.notes||[],t=>`<div class="effectLine">${html(s,t)}</div>`)}
     ${a.night?`<div class="caption">아이가 밤에 깨서 ${a.night==='a'?s.parent:s.partner}가 달랬어요</div>`:''}
-    ${s.board?magnets(s,s.board,'plan'):''}
+    ${s.board?magnets(s,a.evenings?{...s.board,slots:a.evenings}:s.board,'plan'):''}
     <div class="between replyNext">${U.waitForReader(s)?btn('oneWeek','한 주씩 보기','btn'):deltas(a.delta,false,5)}${btn('next',ico('skip',15)+'다음 선택','btn')}</div>
    </div>
   </article>`
@@ -284,11 +286,22 @@
    </div>
    <div class="mobile mobileFooter">${controls(s)}</div>
   </div>`
-  if(key==='story')fit()
+  if(key==='story'||key==='plan'||Y.familyGame(s.prompt)||app.querySelector('.familyResult'))fit()
  }
  function fit(){
-  const panel=app.querySelector('.scene-story .livePanel')
-  if(!panel)return
+  const page=app.querySelector('.livePage')
+  if(!page)return
+  page.classList.remove('scrollControls')
+  const panel=page.querySelector('.scene-story .livePanel, .familyPlay')
+  const avoidOverlap=()=>{
+   if(innerWidth>760||!page.querySelector('.familyPlay,.familyResult,.planOffer'))return
+   const extra=page.querySelector('.mobileFooter').offsetHeight+5
+   // Short mobile screens need to scroll through the choices. Keep targets
+   // and the buttons below them in flow so the bar cannot hide a whole row.
+   if(page.querySelector('.playColumn').getBoundingClientRect().bottom+scrollY+extra>innerHeight)
+    page.classList.add('scrollControls')
+  }
+  if(!panel)return avoidOverlap()
   const image=panel.querySelector('.actualStage'),mobile=innerWidth<=760
   image.style.height=''
   panel.classList.remove('compactView')
@@ -302,6 +315,7 @@
   const long=panel.querySelectorAll('.decide .choice').length>=4
   const min=mobile?Math.min(147,Math.max(120,innerWidth*(long?.32:.34))):Math.min(241,Math.max(long?158:194,image.offsetWidth*(long?.219:.292)))
   if(delta>0)image.style.height=Math.min(max,Math.max(min,max-delta-1))+'px'
+  avoidOverlap()
  }
  window.addEventListener('resize',fit)
  document.fonts.ready.then(fit)

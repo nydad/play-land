@@ -47,8 +47,11 @@
    t.done=true
    // Capture this choice once. Changing the marked keepsakes later cannot change a completed poster.
    if(s.pocket?.length)t.kept=Y.packed(s)[0]
+   const bread=Y.familyMoments(s).find(r=>r.key==='bakery')
+   if(bread)t.bakery=bread.memento
    s.flags.exhibit=t.pieces.length>=4
-   notes.push('8주 동안 모은 작품 '+t.pieces.length+'점에 우리 집 추억도 꺼내 놓았다.')
+   notes.push(t.pieces.length?'8주 동안 모은 작품 '+t.pieces.length+'점과 우리 집 추억을 꺼내 놓았다.':'오늘은 집에 있던 물건으로 전시회를 열기로 했다.')
+   if(bread)notes.push('“이것도 붙일래.” 아이가 꺼내 온 건 다섯 살 때 함께 읽던 《용이 사는 빵집》이다.')
   }
  }
  const stampCode=(key,n)=>'st'+key+n
@@ -66,6 +69,12 @@
   }
  }
  const appearance={walk:'산책에 나선 날',book:'이야기를 읽은 날',make:'함께 만든 날',sound:'소리에 귀 기울인 날',meet:'친구를 만난 날'}
+ const bakeryCaption={
+  reader:'“용이 재채기하면 누가 먼저 자는지 기억나?”',
+  shop:'“우리 빵집에 의자가 딱 두 개라서 두 사람만 올 수 있어.”',
+  radio:'“방송 끝나고도 들어 봐. 퇴근하는 사람한테만 하는 얘기야.”',
+  draw:'“여기 큰 초인종은 용이 발톱으로 누르는 거야.”'
+ }
  function artObjects(s){
   const t=s.studio,pieces=[]
   const add=(id,title,line)=>{if(id&&!pieces.some(x=>x.id===id))pieces.push({id,title,line})}
@@ -74,6 +83,17 @@
    add(stampCode(t.key,j),title,wear[t.key][j])
   }
   const toy=s.flags.toy,bag=s.flags.hidden
+  if(t?.bakery){
+   const [title,image]=Y.bakeryEndings[t.bakery],line=bakeryCaption[t.bakery]
+   const used=[t.kept?.icon,toy&&Y.getToy(toy),bag&&Y.getBag(bag)]
+   const palette=image==='draw'?['draw','crayon','pencil','print']:image==='tape'?['tape','phone','message','music']:[image]
+   const id=palette.find(k=>!used.includes(k))||image
+   const existing=pieces.find(a=>a.id===id)
+   // The same dragon can be both an eight-week drawing and a remembered
+   // character. Keep the earned piece rather than duplicate its pin.
+   if(existing)Object.assign(existing,{bakery:true,line})
+   else pieces.push({bakery:true,id,title,line})
+  }
   if(t?.kept)add(t.kept.icon,t.kept.title,'“'+t.kept.line+'”')
   if(toy)add(Y.getToy(toy),Y.toys[toy][0],'“돌잡이 때 내 손이 여길 갔구나.”')
   if(bag)add(Y.getBag(bag),Y.schoolBag[bag][0],'“책가방에서 이거 나온 날 기억해?”')
@@ -104,6 +124,8 @@
  function autoPins(s){
   let a=artObjects(s)
   const c=a.length>5?[a[0],a[1],a[2],a.at(-5),a.at(-4)]:a
+  const bakery=a.find(q=>q.bakery)
+  if(bakery&&!c.includes(bakery))c.splice(3,0,bakery)
   const ids=[...new Set(c.concat(a).map(q=>q.id))].slice(0,5)
   return [Math.floor(draw(s,'poster')*4),ids.map((id,i)=>[id,...presetPins[i]])]
  }

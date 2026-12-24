@@ -87,13 +87,14 @@
  }
  const endings=Object.entries(scenes).flatMap(([fav,set])=>Object.entries(set).map(([mode,[title,body,letter]])=>({key:fav+'.'+mode,fav,mode,title,body,letter})))
  function wrap(s){
-  const {fav,mode}=finishScores(s),key=fav+'.'+mode,row=endings.find(e=>e.key===key)
+  const {fav,mode}=finishScores(s),key=fav+'.'+mode,row=Y.nextEnding(s,endings.find(e=>e.key===key))
   const closing=s.stage==='end'
   let heading=closing?'여덟 살, 그림을 펴 둔 밤':'첫 등교를 마치고'
   const salutation=say(s,'@가 {나}에게')
-  const word=closing?'내일 아침엔 내가 먼저 안아 줄 거야. 신발 신기 전에!':'내일 학교 갔다 와서 또 얘기해 줄게.'
+  const family=Y.familyEnding(s,closing)
+  const word=family?.line||(closing?'내일 아침엔 내가 먼저 안아 줄 거야. 신발 신기 전에!':'내일 학교 갔다 와서 또 얘기해 줄게.')
   const packed=Y.packed(s),memory=packed[0]
-  const letter=say(s,row.letter)+' '+word+(memory?'\n추신. '+memory.line:'')
+  const letter=say(s,row.letter)+(family?'\n':' ')+word+(memory?'\n추신. '+memory.line:'')
   const photo=s.through.find(r=>r.key==='camera')
   const after=s.through.find(r=>r.key==='grab')
   const fever=whose(s,'sickcall'),bag=s.through.find(r=>r.key==='bag'),first=whose(s,'first')
@@ -107,13 +108,13 @@
    meeting&&{day:meeting.d,label:(closing?'방학':'첫 하교')+' 돌봄 · '+Y.duration(meeting.total),text:meeting.flow,still:closing?'stars':'waitgate'}
   ].filter(Boolean).sort((a,b)=>a.day-b.day).map(v=>({...v,label:say(s,v.label),text:say(s,v.text)}))
   const intro=closing?'아이가 스케치북 가득 우리 집을 그렸다. 서랍에서 꺼낸 백일 사진을 옆에 붙였더니, 그림 속 신발장이 꼭 사진틀 같았다.':'집에 돌아와서야 준비물이 하나 빠진 걸 알았다. 아이가 오늘 신은 신발을 벗어 놓을 자리. 현관에 웅크리고 앉아 작은 신발들을 한 칸씩 밀었다.'
-  const reply={
+  const reply=family?.reply||{
    hands:'기억나? 처음엔 배냇저고리 한 벌 개는 데도 둘이 붙어 있었잖아. 오늘도 그랬어. 실내화에 이름 하나 쓰는데 둘이서.',
    hush:'설거지는 내일 아침에 내가 할게. 오늘은 우리도 애 옆에 누워서 좀 쉬자.',
    town:'사진 보내 드릴 분들 적다 보니까 끝이 없네. 우리, 참 여러 사람한테 신세 졌다. 주말엔 같이 인사하러 가자.',
    work:'우리 대화방에 ‘지금 퇴근해’가 이렇게 많은 줄 몰랐어. 오늘은 내가 먼저 왔으니까 천천히 와. 밥 해 놓을게.'
   }[mode]
-  return {key,fav,mode,title:row.title,heading,salutation,body:say(s,row.body),letter,reply,intro,notes,packed,smiles:s.decisions.filter(d=>d.tone==='joy').length,picks:s.decisions.length,family:s.turn,kept:s.count.kept}
+  return {key,fav,mode,title:row.title,heading,salutation,body:say(s,row.body),letter,reply,intro,notes,packed,...(family?{evenings:family}:{}),smiles:s.decisions.filter(d=>d.tone==='joy').length+(family?.shelf.length||0),picks:s.decisions.length,family:s.turn,kept:s.count.kept}
  }
  Object.assign(Y,{shelves,methods,finishScores,endings,wrap})
 })(globalThis.Yuga);

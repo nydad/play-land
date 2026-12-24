@@ -37,7 +37,7 @@
    <p>${h(e.intro)}</p>
    <div class="finishNumbers">${join([[s.d+1,'함께한 날'],[e.picks,'고른 이야기'],[e.smiles,'웃었던 순간'],[s.photos.length,'고른 사진']],([n,k])=>`<div><b>${number(n)}</b><small>${k}</small></div>`)}</div>
   </div>`
-  const main=`<div class="finishWords">${finishTitle(s,e)}${envelope(s,e)}${conversation(s,e)}
+  const main=`<div class="finishWords">${finishTitle(s,e)}${envelope(s,e)}${U.onLetter(s,e)}${conversation(s,e)}
    <div class="endTools">
     ${btn('keepsake',ico('dl',17)+'기념 엽서 받기','btn')}${btn(more?'continue':'new',(more?'만 8세까지 이어하기':'새 가족 만나기')+ico('right',16),'btn primary')}
    </div>
@@ -49,7 +49,7 @@
     <div class="finishBar">
     <div><h2>다시 돌아보면</h2><p class="small">${more?'한 손에 들어오던 날부터 첫 등교까지':'첫 사진부터 여덟 살까지'} · 기억을 눌러 그날의 답을 읽어 보세요.</p></div>
     <div class="flex wrap">${btn('book:album',item('photo',21)+'사진 펼치기','btn')}${btn('book:diary',item('pencil',21)+'생활 일기','btn')}</div>
-    </div>${U.keepsakeRow(s,e)}${timeline(s,e)}
+    </div>${U.reunion(s,e)}${U.keepsakeRow(s,e)}${timeline(s,e)}
     ${!more&&s.studio?.art?`<section class="endExhibit">${U.posterView(s,s.studio.art,true)}</section>`:''}
     <section class="sheet paper stack finalDetails">
      <div class="between wrap"><h2>함께 넘긴 고비</h2><small>지킨 약속 ${e.kept}번 · 돌봄 시간표 ${s.meetings.length}번</small></div>
@@ -74,6 +74,7 @@
    return btn('collect:'+e.key,(open?item(icon,29):ico('lock',20))+`<span>${h(mask)}</span>`,'collectTile '+(open?'opened':''),hint(open?mask:'아직 만나지 못한 장면 · '+mask))
   })}</div>`)
   U.dialog('가족 앨범',`<div class="stack">
+   ${btn('playIndex',item('ribbon',30)+'우리 집 놀이 찾기'+ico('right',15),'btn block')}
    <div class="between"><h3>우리 집 편지함</h3><small>${g.turns.length}가족</small></div>
    ${g.turns.length?g.turns.map(row).reverse().join(''):U.empty('첫 등교를 마치면 여기에 아이가 쓴 편지와 해마다 고른 사진이 남아요.')}
    <div class="between"><h3>우리가 만난 마지막 장면</h3><b>${known.length} / ${endings.length}</b></div>
@@ -85,12 +86,13 @@
  function oldLetter(s,e,pictures=[],more=false,back=''){
   U.showEnd={s,e}
   U.dialog(e.heading,`<div class="stack archiveStory">
-   ${endArtwork(s,e,true)}${finishTitle(s,e)}${envelope(s,e)}${conversation(s,e)}
+   ${endArtwork(s,e,true)}${finishTitle(s,e)}${envelope(s,e)}${U.onLetter(s,e,true)}${conversation(s,e)}
    <div class="between wrap">${btn('postcard',ico('dl')+'기념 엽서 받기','btn primary')}${more?btn('early:'+more,'첫 등교 때의 편지','btn'):''}</div>
    ${pictures.length?`<h3>해마다 고른 사진</h3><div class="photoGrid">${join(pictures,p=>{
     const row=all[p.id]
     return row?`<div class="photoTile">${stage(s,row,{small:true,d:p.d})}<b>${h(p.title)}</b><small>${date(s,p.d,true)}</small><p>${html(s,p.reply)}</p></div>`:''
    })}</div>`:''}
+   ${U.archivePlays(s,e)}${U.reunion(s,e)}
    ${U.keepsakeRow(s,e,true)}<h3>오래 남은 기억</h3>
    ${timeline(s,e,true)}
   </div>`,'wide',back)
@@ -142,6 +144,8 @@
    const [head,...memories]=await Promise.all([loadPhoto(key+(s.kid==='bomi'?'B':'')),...e.notes.map(n=>loadPhoto(n.still))])
    await document.fonts.ready
    const objects=(e.packed||[]).slice(0,3)
+   const memory=e.evenings?.memory
+   if(memory)objects.unshift({title:memory.title,icon:memory.icon,d:memory.day,selected:true})
    const strips=await Promise.all(objects.map(async v=>{
     const a=U.A['item-'+v.icon]
     if(!a)return null
@@ -198,20 +202,21 @@
    block(138,776,170,46,5,'#f6cb7fdb')
    text(e.title,84,914,67,'Dot','#472a25',1258)
    text(e.salutation,84,987,38,'Round','#296442')
-   wrap(e.letter,84,1050,36,57,1258,5)
+   wrap(e.letter,84,1048,36,46,1258,6)
    if(objects.length){
     block(76,1324,1288,268,16,'#f3e4bc')
     block(80,1328,1280,260,14,'#fff1cc')
     for(const [i,m] of objects.entries()){
      const q=strips[i]
-     const x=84+i*428
+     const width=1280/objects.length,center=80+(i+.5)*width,space=width-32
+     if(m.selected)block(center-width/2+9,1337,width-18,242,14,'#d9ebca')
      if(q){
       const {a,img}=q,sw=img.naturalWidth/a.cols,sh=img.naturalHeight/a.rows
-      ctx.drawImage(img,a.x*sw,a.y*sh,sw,sh,x+142,1348,126,126)
+      ctx.drawImage(img,a.x*sw,a.y*sh,sw,sh,center-63,1348,126,126)
      }
      ctx.textAlign='center'
-     text(m.title,x+205,1524,32,'Dot','#604524',386)
-     text(date(s,m.d,true),x+205,1568,24,'Round','#845636',380,550)
+     text(m.title,center,1524,objects.length>3?29:32,'Dot',m.selected?'#276048':'#604524',space)
+     text(date(s,m.d,true),center,1568,24,'Round',m.selected?'#37694a':'#845636',space,550)
      ctx.textAlign='left'
     }
    }
@@ -242,11 +247,13 @@
     <p>먼저 손을 내미는 아이가 낯선 노랫소리엔 귀를 막기도 해요. 잠을 설치는 횟수와 말이 트이는 시기, 새로운 맛을 만나는 기분도 서로 다릅니다. 아이를 보고 오늘의 일정을 맞춰 보세요.</p>
     <div class="spread">${btn('info:play','게임 방법','btn primary')}${btn('info:research','조사 자료','btn')}</div>`
   const play=`${box('phone','연락이 오면 잠깐 멈춰요','무슨 일이 생겼는지 읽고 어떻게 할지 골라요. 미리 동료와 업무를 나눠 두면 어린이집에서 갑자기 전화가 왔을 때 바로 나설 수 있어요.')}
-   ${box('clock','가벼운 일은 함께 나눠요','‘함께 키우기’로 시작하면 가벼운 일은 배우자가 나서서 도와줘요. 다른 답을 고르고 싶으면 ‘직접 고르기’를 누르세요. ‘설정’에서 모든 결과를 읽고 넘기도록 바꿀 수도 있어요.')}
+   ${box('clock','가벼운 일은 함께 나눠요','‘함께 키우기’로 시작하면 가벼운 일은 배우자가 맡아요. 다른 답을 고르고 싶으면 ‘직접 고르기’를 누르세요. ‘설정’에서 모든 결과를 읽고 넘기도록 바꿀 수도 있어요.')}
    ${box('calendar','저녁 일정을 정해요','‘함께 키우기’에서는 배우자가 3개월마다 저녁 일정을 짜요. 한 달에 한 번 ‘계획’에서 누가 쉴지, 아이와 뭘 할지 바꿀 수 있어요. 처음부터 직접 짜려면 설정에서 ‘사건에 집중’을 꺼 주세요.')}
    ${box('heart','기운은 두 사람 따로, 교감은 같이','밤새 아이를 돌보느라 한 사람이 지쳤다면 다른 사람이 저녁을 맡아 보세요. 가족의 얼굴을 누르면 요즘 뭐가 힘든지, 어떻게 쉬면 좋을지 볼 수 있어요.')}
    ${box('case','누가 언제 아이를 볼까요?','반차를 쓰면 연속 4시간까지, 근무 시간을 바꾸면 마지막 2시간을 맡을 수 있어요. 친척이나 돌보미에게 부탁하려면 미리 약속해 두세요. 여의찮으면 하루 무급 휴가를 쓸 수 있어요.')}
    ${box('rattle','아이와 기념일을 보내요','백일 사진을 찍고 돌상을 차려요. 아이의 작품을 모아 전시회도 열고 입학 전날엔 책가방을 같이 싸요.')}
+   ${box('photo','우리 집 놀이를 준비해요','저녁 계획에서 ‘놀이 고르기’를 눌러 보세요. 미리 시간을 내면 그날 할 수 있는 놀이가 늘어요. 사진첩에서 ‘다음 편지에 담기’를 누르면 아이가 그날 이야기를 편지에 써 줘요.')}
+   ${box('moon','갑자기 바빠졌다면','약속을 미뤘을 땐 가족 수첩에서 ‘미룬 약속 다시 잡기’를 눌러 보세요. 통장 잔액이 부족하면 그 주에는 돈이 들지 않는 놀이를 하고, 너무 지치면 바쁜 일정을 줄여요.')}
    ${box('letter','첫 등교 다음에는','첫 등교를 마치면 편지가 도착해요. 기념 엽서도 받고 만 8세까지 더 지내거나 새 가족으로 다른 일을 만날 수 있어요.')}
    ${detail('키보드와 저장','조작','<p>숫자 1~5로 답 고르기, 스페이스로 일시 정지, Enter로 다음, Esc로 메뉴, S로 저장함을 엽니다. 버튼은 Tab과 Enter로 조작해요. 이 게임은 서버로 기록을 전송하지 않아요. 기기나 브라우저를 바꾸려면 저장함에서 파일을 받으세요.</p>')}
    ${btn('info:research','건강과 돌봄 정보를 볼 때','btn')}`

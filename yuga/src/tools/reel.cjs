@@ -1,6 +1,7 @@
 'use strict'
 // Make starting points using actual actions from a fresh family. The shipped game itself stays byte-for-byte unchanged.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),Y=require('./engine.cjs')
+const sceneKey=p=>Y.familyGame(p)?p.occasion:(p.id||p.key)
 const out=path.resolve(process.argv[2]||'dist/scenes.html'),source=path.resolve(process.argv[3]||'dist/index.html')
 const lib=path.join(__dirname,'../reel')
 const rows=[
@@ -51,10 +52,18 @@ const rows=[
   ['main','entry-1','다녀올게!','작은 손을 잠시 놓는 순간','still-stepoutB','bye'],
   ['main','break','여름방학 첫 월요일','점심도 우리끼리 챙긴다','place-careclass','desk'],
   ['main','exhibit','8주 만에 여는 전시회','용이 사는 빵집을 꾸며 보자','still-tabletops','book']
+ ]],
+ ['우리 집 놀이','어제 같이 한 일을 아이가 기억해요',[
+  ['play','dawn','아기가 먼저 깬 새벽','잠든 사람에게 뭐라고 보낼까?','place-room','cradle'],
+  ['play','signal','어린이집 문틈으로 쏙','두 번 흔드는 손 인사','place-door','point'],
+  ['play','borrow','용이 사는 빵집','그림책을 빌린 첫 금요일','place-library','book'],
+  ['play','returnBook','오늘은 내가 읽어 줄게','네 가지 놀이가 열린 밤','place-bread','chef'],
+  ['play','raincheck','비 오는 날은 어디서 만나?','아이와 정하는 하교 약속','place-deskroom','draw'],
+  ['play','exchange','오늘은 내가 해 줄게','방석을 두드리는 아이','place-sofa','think']
  ]]
 ]
 const routes={
- main:{seed:266},friends:{seed:3},fever:{seed:1,home:'close'},hybrid:{seed:266,job:'hybrid',parent:'아빠',kid:'maru'},shift:{seed:266,job:'shift',parent:'아빠',kid:'maru'},small:{seed:23,kid:'maru'},five:{seed:5},quiet:{seed:75}
+ main:{seed:266},friends:{seed:2},play:{seed:72,job:'hybrid',parent:'아빠',kid:'maru'},fever:{seed:1,home:'close'},hybrid:{seed:266,job:'hybrid',parent:'아빠',kid:'maru'},shift:{seed:266,job:'shift',parent:'아빠',kid:'maru'},small:{seed:23,kid:'maru'},five:{seed:5},quiet:{seed:75}
 }
 const cards=rows.flatMap(([name,title,group],k)=>group.map(([r,id,title,hint,img,pose],j)=>({r,id,title,hint,img,pose,k,j})))
 require('../game/artlist.js')
@@ -65,17 +74,25 @@ for(let [r,o] of Object.entries(routes)){
   if(s.stage==='entry'){assert(Y.stepOn(s));continue}
   const p=Y.toNext(s)
   if(!p)continue
-  const card=missing.find(c=>c.id===(p.id||p.key))
+  const card=missing.find(c=>c.id===sceneKey(p))
   if(card){
    const z=Y.save(s),t=Y.replay(z)
    let a=Y.view(s)
-   assert.equal(t.prompt.id||t.prompt.key,card.id)
+   assert.equal(sceneKey(t.prompt),card.id)
+   if(card.id==='returnBook')assert.deepEqual(Y.familyScene(t).options.map(c=>c.id),['reader','shop','radio','draw'])
    card.actor=card.pose.startsWith('@')?'cast-'+card.pose.slice(1):s.kid+'-'+card.pose
    assert(globalThis.YugaArt[card.img]&&globalThis.YugaArt[card.actor],card.img+' '+card.pose)
    Object.assign(card,{z,short:Y.age(s,s.d,true),date:Y.date(s,s.d,true),name:s.name,kid:s.kid,job:Y.jobs[s.job].name,home:Y.homes[s.home].name,label:a?.title||Y.gameNames[p.key]||Y.arr(s).title})
    missing.splice(missing.indexOf(card),1)
    if(p.key==='exhibit')assert(s.studio.pieces.length>0)
    if(p.id==='sickcall-1')assert(!a.options[4].why&&a.options[4].usedWay.team)
+  }
+  if(r==='play'){
+   if(p.kind==='plan'&&[0,18,21].includes(s.m)){assert(Y.prepare(s,Y.preset(s,'share','week',5)));continue}
+   if(p.key==='bakery'){
+    assert(Y.playGame(s,({borrow:'tape',overtime:'playback',saturday:'break',returnBook:'shop'})[p.occasion]))
+    continue
+   }
   }
   if(r==='fever'){
    if(p.kind==='plan'){assert(Y.prepare(s,Y.preset(s,'share','flex',10)));continue}
@@ -89,7 +106,7 @@ for(let [r,o] of Object.entries(routes)){
  }
  assert(!missing.length,r+' '+missing.map(v=>v.id).join(' '))
 }
-assert.equal(cards.length,36)
+assert.equal(cards.length,42)
 if(process.argv.includes('--json')){
  fs.writeFileSync(1,JSON.stringify({cards,rows:rows.map(([t,d])=>[t,d])}))
  process.exit(0)
@@ -104,7 +121,7 @@ function replace(part,fresh){
 const take=name=>fs.readFileSync(path.join(lib,name),'utf8')
 replace("globalThis.YugaEdition='stable'","globalThis.YugaEdition='scenes'")
 replace('name="yuga-build" content="stable"','name="yuga-build" content="scenes"')
-replace('<title>육아 1회차 · 태어난 날부터 첫 등굣길까지</title>','<title>육아 1회차 · 장면 골라 보기</title>')
+replace('<title>육아 1회차 · 태어난 날부터 만 8세까지</title>','<title>육아 1회차 · 장면 골라 보기</title>')
 replace("['info:play','ticket','게임 방법']", "['openReel','photo','장면 골라 보기'],['info:play','ticket','게임 방법']")
 const data=JSON.stringify({cards,rows:rows.map(([t,d])=>[t,d])}).replaceAll('<','\\u003c')
 replace('</head>','<style>'+take('reel.css')+'</style></head>')

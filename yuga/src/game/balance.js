@@ -169,8 +169,15 @@
     const deltas=apply(s,win?bonus:p.key==='work'?{aWork:-4,bWork:-4}:p.key==='save'?{pair:-3}:interests.includes(p.key)?{bond:-5}:{pair:-5})
     s.count[win?'kept':'changed']++
     const result=promiseDay(s,p,win)
-    record(s.done,{...p,win,ended:s.d,deltas,result},120)
-    notes.push((win?'약속을 지켰다. ':'약속을 미뤘다. ')+result)
+    const delayed=s.laterPlans[p.key]
+    const again=win&&!!delayed&&Y.familyActive(s)
+    if(!win)s.laterPlans[p.key]={key:p.key,ended:s.d,from:p.from}
+    else{
+     if(again)s.mended.push({key:p.key,from:delayed.ended,d:s.d})
+     delete s.laterPlans[p.key]
+    }
+    record(s.done,{...p,win,ended:s.d,deltas,result,...(again?{again:delayed.ended}:{})},120)
+    notes.push((again?'다시 잡은 약속을 지켰다. ':win?'약속을 지켰다. ':'약속을 미뤘다. ')+result)
    }else next.push(p)
   }
   s.contracts=next

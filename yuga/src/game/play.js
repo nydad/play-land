@@ -72,6 +72,7 @@
    </div>`
  }
  function gamePanel(s){
+  if(Y.familyGame(s.prompt))return U.familyPanel(s)
   const p=s.prompt,t=nav(s),grab=p.key==='grab',bg=({camera:['party','hundred'],match:['wash','sit'],beat:p.occasion==='stage'?['stage','greet']:['music','dance'],grab:['party','chair'],bag:['deskroom','pack']})[p.key]
   const smallGame=['bag','grab','match'].includes(p.key)
   const v={tone:'joy',place:bg?.[0],pose:t.preview?.pose||bg?.[1],title:gameNames[p.key]}

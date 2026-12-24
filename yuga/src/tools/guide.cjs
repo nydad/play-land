@@ -6,7 +6,7 @@ const read=(f,enc='base64')=>fs.readFileSync(path.join(__dirname,'../game',f),en
 const photo=name=>'data:image/webp;base64,'+read('art/'+name+'.webp')
 const h=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const extras=[
- ['scenes.html','still-newphone','장면 골라 보기','발표 10분 전, 어린이집에서 전화가 왔다.','36개 장면 중 하나를 골라 바로 시작'],
+ ['scenes.html','still-newphone','장면 골라 보기','발표 10분 전, 어린이집에서 전화가 왔다.','42개 장면 중 하나를 골라 바로 시작'],
  ['art.html','still-picturepoint','우리 가족 사진관','방금 웃었어! 한 장 더 찍을까?','인물과 배경을 골라 사진으로 저장'],
  ['cases.html','still-craftB','육아 사례집','그때 다른 답을 골랐다면 어떻게 됐을까?','사건 1,005개와 뒷이야기 · 내용 미리 보기']
 ]
@@ -85,7 +85,7 @@ pre{white-space:pre-wrap;max-width:100%;font:12px/1.5 system-ui}
 <header class="frame">
  <div class="cover"><img src="${photo('title-morning')}" alt="아침 햇살 아래, 품에 안긴 아기에게 아빠가 인사한다."></div>
  <div class="intro">
-  <em>태어난 날부터 첫 등굣길까지</em>
+  <em>태어난 날부터 만 8세까지</em>
   <h1>육아 <b>1</b>회차</h1>
   <p>오늘은 누가 먼저 퇴근할까? 두 사람의 일정을 맞추고, 하루가 다르게 자라는 아이와 우리 집만의 추억을 만들어요.</p>
   <a class="play" href="yuga.html">본편 열기<i aria-hidden="true">▶</i></a>

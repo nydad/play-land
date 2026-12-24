@@ -3,7 +3,7 @@
  const {button:btn,join,h,sprite,bg,tap,dialog,pressed,item}=U
  const {cards,rows}=JSON.parse(document.getElementById('chapters').textContent)
  const stored=U.read('lastGroup',0)
- let active=Number.isInteger(stored)&&rows[stored]?stored:0
+ let active=location.hash==='#family'?rows.length-1:Number.isInteger(stored)&&rows[stored]?stored:0
  function picture(c){
   const child=c.img.startsWith('place-')?sprite(c.actor,100,'reelKid'+(c.actor.startsWith('cast-')?' reelActor':'')):''
   return `<span class="reelArt" style="${bg(c.img)}">${child}<span class="reelAge">${h(c.short)}</span></span>`

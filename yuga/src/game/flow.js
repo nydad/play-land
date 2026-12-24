@@ -177,11 +177,12 @@
  }
  function stepOn(s){
   if(s.stage!=='entry')return false
-  Y.logAction(s,['more',s.d]);s.after=true;s.stage='running';s.latest=null
+  Y.logAction(s,['more',s.d]);s.after=true;s.stage='running';s.latest=null;s.focus=''
   return true
  }
  function processMonth(s){
   const a=Y.pay(s)
+  if(a.paused&&!s.months.at(-2)?.paused)s.deferred.push({d:s.d,line:'생활비부터 쓰려고 이번 달 돌봄 저금은 쉬기로 했다. 모아 둔 돈은 그대로다.'})
   if(s.m>0&&s.m%3===0&&s.d<s.finish&&!(s.d<s.entry&&s.entry-s.d<10)){
    if(s.revision!==s.m)add(s,s.d,'plan','quarter',{priority:3})
   }
@@ -201,6 +202,13 @@
   // Only add an unplanned interruption if there is room between fixed moments.
   if(s.d<32||s.d>=s.finish-5||gap<5||days<4||s.d< s.entry&&s.entry-s.d<8||recent>=3)return false
   if(Y.offerArc?.(s,gap,days))return true
+  if(Y.familyActive(s)){
+   // Leave space for the child's own invitation. Never skip a pending reply,
+   // fixed visit, work rota, or an ongoing family story.
+   const recentPlay=s.through.findLast(r=>r.key==='family'||r.key==='bakery')
+   if(s.agenda.some(r=>Y.familyGame(r)&&r.d-s.d<=6)||recentPlay&&s.d-recentPlay.d<7)return false
+   if(gap<11||s.d-s.lastPool<18||recent>=2&&gap<19)return false
+  }
   if(s.d-s.lastPool<9||s.reply.length>=4)return false
   let want=gap>26?.99:gap>17?.76:gap>11?.51:.29
   if(recent>=2)want*=.39
@@ -219,6 +227,10 @@
  function advance(s){
   if(s.stage!=='running'||s.prompt)return s.prompt
   s.tick++
+  if(s.tick===s.transition+1){
+   if(s.early)repopulate(s)
+   Y.scheduleFamily(s)
+  }
   let ran=false
   for(let guard=0;guard<24;guard++){
    let d=Math.min(s.nextWeek,s.nextVisit??Infinity,monthDay(s,s.nextMonth),s.agenda[0]?.d??Infinity,nextReply(s))
@@ -273,9 +285,9 @@
   return true
  }
  function ahead(s){
-  const d=s.agenda.find(r=>['mark','rota','game'].includes(r.kind)&&(festivals[r.key]||r.kind==='rota'||['carestart','notice','return','visit','schoolcare','kind','offerKind','joinKind','newclass','summer','winter','vacation','offerWork','midWork','endWork','careReply','breakApply','breakReply','studio','adjustStudio','showcase'].includes(r.key)))
+  const d=s.agenda.find(r=>['mark','rota','game'].includes(r.kind)&&(festivals[r.key]||Y.familyGame(r)||r.kind==='rota'||['carestart','notice','return','visit','schoolcare','kind','offerKind','joinKind','newclass','summer','winter','vacation','offerWork','midWork','endWork','careReply','breakApply','breakReply','studio','adjustStudio','showcase'].includes(r.key)))
   if(!d)return {d:s.finish,title:'첫 사진을 펼치는 날'}
-  const title=festivals[d.key]||(d.kind==='rota'?Y.puzzles[d.key][0]:({carestart:'첫 등원',notice:'취학통지서',offerWork:'6개월 근무 제안',midWork:'근무표 다시 맞추기',endWork:'6개월 근무를 마치는 날',return:'복직 준비',kind:'어린이집·유치원 선택',offerKind:'새 학기 회신',joinKind:'통학과 등록 확인',newclass:'새로운 반',summer:'여름 돌봄',winter:'졸업 뒤 빈 시간',visit:'예비소집',schoolcare:'첫 하교 준비',vacation:'방학 돌봄',careReply:'첫 주 돌봄 회신',breakApply:'방학 돌봄 신청',breakReply:'방학 시간 확인',studio:'아이의 제안',adjustStudio:'전시 준비',showcase:'우리 집 전시회'})[d.key])
+  const title=festivals[d.key]||(Y.familyGame(d)?Y.byPage[d.occasion]?.title||'용이 사는 빵집':'')||(d.kind==='rota'?Y.puzzles[d.key][0]:({carestart:'첫 등원',notice:'취학통지서',offerWork:'6개월 근무 제안',midWork:'근무표 다시 맞추기',endWork:'6개월 근무를 마치는 날',return:'복직 준비',kind:'어린이집·유치원 선택',offerKind:'새 학기 회신',joinKind:'통학과 등록 확인',newclass:'새로운 반',summer:'여름 돌봄',winter:'졸업 뒤 빈 시간',visit:'예비소집',schoolcare:'첫 하교 준비',vacation:'방학 돌봄',careReply:'첫 주 돌봄 회신',breakApply:'방학 돌봄 신청',breakReply:'방학 시간 확인',studio:'아이의 제안',adjustStudio:'전시 준비',showcase:'우리 집 전시회'})[d.key])
   return {d:d.d,title}
  }
  Object.assign(Y,{sort,add,repopulate,start,specials,agendaItem,processMonth,stepOn,advance,toNext,prepare,ahead})

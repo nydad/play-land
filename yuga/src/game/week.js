@@ -111,11 +111,13 @@
  function summarize(s,board=s.board){
   const how={},d={a:0,b:0,pair:0,rest:0,bond:0,aWork:0,bWork:0}
   let z={how,delta:d,freeA:0,freeB:0,cost:0,pair:0,work:0,busy:0,quiet:0,outside:0,play:0,wanted:0}
-  const {slots,role}=board
+  const {role}=board
+  const {slots,saving,resting}=Y.trimWeek(s,board)
+  if(saving||resting)Object.assign(z,{saving,resting,effective:slots})
   slots.forEach((k,i)=>{
    const count=(how[k]||0)+1
    how[k]=count
-   z.cost+=cost(s,k)
+   if(!saving)z.cost+=cost(s,k)
    let a=0,b=0,c=0,f=0,p=0
    const favourite=k===board.want
    if(favourite)z.wanted++
@@ -137,6 +139,7 @@
     z.play++
     let lively=['class','meet','walk','make'].includes(k)
     let gain=1+s.traits[natural[key]]*.006+(favourite?.32:0)
+    if(saving&&cost(s,k))gain*=.75
     if(count>=3)gain*=.36
     d[key]=(d[key]||0)+gain
     if(lively)z.busy++
@@ -214,8 +217,11 @@
   const interest=s.points.cash<0?Math.min(14,Math.ceil(-s.points.cash*.015)):0
   const assignment=Y.duty(s,m)?.pay||0
   const bill=basicsBill(s,m)
+  if(Y.earlyCalendar(s)){bill.basics=0;bill.wardrobe=0}
   const net=j.income+work+assignment-rent-care-leave-interest-bill.basics-bill.wardrobe
-  return {m,...bill,income:j.income,work,assignment,rent,care,ride,leave,interest,net,funding,delta:net-funding}
+  const paused=Y.familyActive(s)&&funding>0&&(s.points.cash<0||s.points.cash+net<funding+20)
+  if(paused)funding=0
+  return {m,...bill,...(paused?{paused:true}:{}),income:j.income,work,assignment,rent,care,ride,leave,interest,net,funding,delta:net-funding}
  }
  function pay(s,estimate=false){
   const a=monthBill(s)
@@ -246,7 +252,10 @@
   const drift={a:1.92+(60-p.a)*.041,b:1.05+(60-p.b)*.041,pair:-1.64+(56-p.pair)*.029,rest:-.13+(63-p.rest)*.034,bond:-1.94+(62-p.bond)*.026,
    aWork:-.2+(60-p.aWork)*.036,bWork:-.2+(60-p.bWork)*.036}
   // There is more room for a helpful evening after a hard week. A great day can still hit 100.
-  for(let k of ['a','b','pair','bond','rest']){
+  if(Y.earlyCalendar(s)){
+   Object.assign(drift,{a:1.52+(60-p.a)*.035,b:1.31+(60-p.b)*.035,pair:-.8+(56-p.pair)*.022,
+    rest:.26+(63-p.rest)*.029,bond:-1.16+(62-p.bond)*.019})
+  }else for(let k of ['a','b','pair','bond','rest']){
    const top=k==='pair'||k==='bond'?.096:k==='rest'?.073:.055
    drift[k]+=Math.max(0,40-p[k])*.057-Math.max(0,p[k]-69)*top
   }
@@ -282,10 +291,13 @@
   const strain=s.trouble&&Y.arcWeek?Y.arcWeek(s,z,forecast):{}
   let delta=merge(z.delta,drift,n.delta,strain)
   const changes=apply(s,delta)
-  if(forecast)return
+  if(forecast)return z
   if(n.awake)s.count.wakes++
   Y.ledger(s,changes.cash,'일주일 생활비','week')
   const notes=Y.checkPromises(s,z).concat(Y.warn(s))
+  const adjusted=Y.reducedNote(z)
+  if(adjusted&&adjusted!==s.weeknotes.at(-1)?.adjusted)notes.unshift(adjusted)
+  Y.familyWeek(s,z)
   if(s.studio)Y.nextArt(s,z,notes)
   const frame={d:s.d,w:s.w,delta:changes,night:n.awake?n.person:'',notes,z}
   if(s.board.want&&z.wanted&&s.w%3===0)s.count.own++
@@ -295,18 +307,25 @@
  function forecast(s,board){
   const f={...s,points:{...s.points},alarms:{...s.alarms},count:{...s.count},help:{...s.help},board,trouble:s.trouble&&{...s.trouble}}
   // Forecast known work and major bills only. Unseen choices and future windfalls are excluded.
-  if(!s.months.length&&s.m===0)pay(f,true)
+  let reduced=0,rested=0,paused=0
+  if(!s.months.length&&s.m===0&&pay(f,true).paused)paused++
   let end=Math.min(s.finish,monthDay(s,s.m+3))
   for(;;){
    const next=Math.min(f.nextWeek,monthDay(f,f.nextMonth))
    if(next>=end)break
    f.d=next
    if(f.d===monthDay(f,f.nextMonth)){
-    f.m=f.nextMonth++;pay(f,true)
+    f.m=f.nextMonth++;if(pay(f,true).paused)paused++
    }
-   if(f.d===f.nextWeek){f.nextWeek+=7;f.w++;weekStep(f,true);Y.warn(f)}
+   if(f.d===f.nextWeek){
+    f.nextWeek+=7;f.w++
+    const t=weekStep(f,true)
+    if(t.saving)reduced++
+    if(t.resting)rested++
+    Y.warn(f)
+   }
   }
-  return {points:f.points,weeks:f.w-s.w,delta:Object.fromEntries(Object.keys(f.points).map(k=>[k,Math.round(f.points[k]-s.points[k])])),bill:monthBill(s,s.m,board),summary:summarize(s,board)}
+  return {points:f.points,reduced,rested,paused,weeks:f.w-s.w,delta:Object.fromEntries(Object.keys(f.points).map(k=>[k,Math.round(f.points[k]-s.points[k])])),bill:monthBill(s,s.m,board),summary:summarize(s,board)}
  }
  // A quarterly snapshot is reconstructed from the normal action log, including in
  // version 3 saves. A mid-month edit never resets the beginning of the period.
@@ -341,22 +360,27 @@
   if(s.stage!=='running'||(between?!s.board||s.manualMonth===s.m||s.prompt?.kind==='plan':s.prompt?.kind!=='plan'))return false
   const {dir,role,slots,fundRate}=board
   if(typeof dir!=='string'||typeof role!=='string'||!Object.hasOwn(stances,dir)||!Object.hasOwn(roles,role)||!Array.isArray(slots)||slots.length!==7||slots.some((k,i)=>typeof k!=='string'||!Object.hasOwn(menus,k)||available(s,k,i,slots))||![0,5,10,20,35].includes(fundRate))return false
+  if(board.aim!==undefined&&(typeof board.aim!=='string'||!Object.hasOwn(Y.byMemory,board.aim)))return false
+  const aim=Y.aimFor(s,board.aim)?.id
+  if(board.retry!==undefined&&!Y.retryFits(s,board))return false
+  const retry=board.retry
   const want=between?s.board.want:wish(s)
   const report=between?null:periodReview(s)
   if(!between)s.period=periodStart(s)
-  const b=s.board={dir,role,slots:[...slots],fundRate,want}
+  const b=s.board={dir,role,slots:[...slots],fundRate,want,...(aim?{aim}:{})}
   s.fundRate=fundRate
   if(between)s.manualMonth=s.m
   else{s.prompt=null;s.revision=s.m}
-  Y.logAction(s,['plan',s.d,b,between])
+  Y.logAction(s,['plan',s.d,retry?{...b,retry}:b,between])
   record(s.receipts,{kind:'plan',d:s.d,title:stances[dir][0]+' · '+roles[role][0],desc:slots.map(k=>menus[k][1]).join(' / '),b,report,quarter:!between},150)
   const z=summarize(s)
   const agreement=z.wanted>=2&&s.m>=24&&!between?(want==='home'?'rest':want):''
-  if(agreement)Y.sign(s,agreement,'@와 정한 저녁 계획')
+  if(retry)Y.sign(s,retry,'날짜를 바꿔 다시 한 약속')
+  if(agreement&&agreement!==retry)Y.sign(s,agreement,'@와 정한 저녁 계획')
   if(!between){
    const line=agreement?nods[want][s.m<42?0:s.m<72?1:2]:s.m<24?gist(s,want):roles[role][1]
    s.latest={title:'우리 집 저녁 계획',line,kind:'plan',d:s.d,agreement,
-    changes:agreement?[promiseGoal(agreement)]:[]}
+    changes:[...(agreement?[promiseGoal(agreement)]:[]),...(retry?['다시 잡은 약속 · '+Y.pacts[retry][0]]:[])]}
   }
   return true
  }

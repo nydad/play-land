@@ -5,7 +5,7 @@
 .reel .modalTop h2,.reelConfirm .modalTop h2{color:var(--snow);font-size:20px}
 .reel .modalBody{padding:16px 20px 14px;background:var(--paper)}
 .reelControls,.reelGrid{display:grid;gap:10px}
-.reelControls{grid-template-columns:repeat(6,minmax(0,1fr))}
+.reelControls{grid-template-columns:repeat(7,minmax(0,1fr))}
 .reelTab{border:var(--outline);background:var(--white);box-shadow:var(--bevel);font:16px/1.2 var(--dot);padding:5px 2px 8px;min-height:42px;letter-spacing:-.03em}
 .reelTab[aria-pressed="true"]{background:var(--gold);box-shadow:var(--tapped)}
 .reelHeadline{display:flex;align-items:center;gap:10px;min-height:37px;margin:14px 0 9px;color:var(--pine)}
@@ -40,7 +40,8 @@
  .reel .modalTop,.reelConfirm .modalTop{padding:6px 9px;gap:6px}
  .reel .modalTop h2,.reelConfirm .modalTop h2{font-size:17px}
  .reel .modalBody{padding:12px 10px}
- .reelControls{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px 7px}
+ .reelControls{grid-template-columns:repeat(12,minmax(0,1fr));gap:9px 7px}
+ .reelTab{grid-column:span 3}.reelTab:nth-child(-n+3){grid-column:span 4}
  .reelTab{font-size:14px;min-height:38px}
  .reelHeadline{gap:6px;min-height:34px;margin:11px 0 6px}
  .reelHeadline .sprite{width:23px;height:23px}
@@ -60,7 +61,7 @@
  .reelFoot{font-size:12px}.reelControls{gap:9px 5px}.reel .modalBody{padding:10px 8px}
 }
 @media(min-width:570px) and (max-width:680px) and (max-height:500px){
- .reelGrid{grid-template-columns:repeat(3,minmax(0,1fr))}.reelControls{grid-template-columns:repeat(6,minmax(0,1fr))}.reelTab{font-size:12px}.reelArt{height:96px}
+ .reelGrid{grid-template-columns:repeat(3,minmax(0,1fr))}.reelControls{grid-template-columns:repeat(7,minmax(0,1fr))}.reelTab:nth-child(n){grid-column:auto}.reelTab{font-size:12px}.reelArt{height:96px}
 }
 @media(max-width:369px) and (max-height:670px){
  .reelFoot{margin-top:9px}.reelHeadline{margin:9px 0 5px;min-height:30px}.reelName{line-height:1.32}

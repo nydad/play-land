@@ -60,6 +60,28 @@ globalThis.Yuga = ((db) => {
   if((m=/^Y(\d+)\.(\d+)\.(\d+)$/.exec(anchor)))return (Date.UTC(year(s,0)+Number(m[1]),+m[2]-1,+m[3])-s.birth)/DAY
   throw Error('기준일 확인 '+anchor)
  }
+ // A year in the notebook is a calendar year. The month a window opens
+ // belongs to this family's birth date. These are reminders, not appointments.
+ function yearbook(s){
+  const marks=[[0,'태어난 날'],[49,'50일'],[99,'백일'],[199,'200일'],[299,'300일'],[999,'1,000일'],[s.entry,'첫 등교']]
+  for(let i=1;i<=8;i++)marks.push([monthDay(s,i*12),i===1?'첫돌':'만 '+i+'세 생일'])
+  marks.sort((a,b)=>a[0]-b[0])
+  const checks=db.health.filter(t=>['검진','구강','접종'].includes(t.group))
+   .map(t=>({id:t.id,d:at(s,t.anchor),title:t.title,when:t.when})).sort((a,b)=>a.d-b.d)
+  return db.years.flatMap((r,i)=>{
+   const start=Math.max(0,at(s,'Y'+i+'.1.1')),end=Math.min(s.finish,at(s,'Y'+i+'.12.31'))
+   if(start>end)return []
+   const take=d=>d>=start&&d<=end
+   const short=m=>!m?'생후 1개월 미만':m<12?'생후 '+m+'개월':'만 '+Math.floor(m/12)+'세'+(m%12?' '+m%12+'개월':'')
+   const range=[start===0?'출생':short(monthNo(s,start)),short(monthNo(s,end))]
+   const a=monthNo(s,start),b=monthNo(s,end)
+   const age=end===0?'태어난 날':!b?'생후 1개월 미만':b<36?
+    (a?'생후 '+a:start?'첫 달':'출생')+'~'+b+'개월':[...new Set(range)].join('~')
+   const y=year(s,start)
+   return [{...r,age,period:y+'년',year:y,start,end,current:take(s.d),
+    marks:marks.filter(([d])=>take(d)),checks:checks.filter(t=>take(t.d))}]
+  })
+ }
  // All random draws are keyed to the situation. Inspecting previews never spends a draw.
  function roll(seed,key){
   let n=1779033703^seed
@@ -127,7 +149,7 @@ globalThis.Yuga = ((db) => {
   const seed=cap(Math.round(Number(o.seed)||167),1,999999),name=String(o.name||'').trim().normalize('NFC').replace(/[^가-힣a-zA-Z]/g,'').slice(0,6)||(kid==='bomi'?'봄이':'마루')
   const traits=Object.fromEntries(db.signals.map(t=>[t.id,1+Math.floor(roll(seed,'t.'+t.id)*100)]))
   const parent=o.parent==='아빠'?'아빠':'엄마',partner=parent==='아빠'?'엄마':'아빠'
-  let s={v:2,taste:o.taste===1?1:2,seed,kid,parent,partner,name,dob,birth,traits,job,home,turn:cap(Math.trunc(o.turn||1),1,9999),join:16,
+  let s={v:2,transition:o.transition??0,early:o.early===true,prep:{},daysOut:{},laterPlans:{},mended:[],focus:'',taste:o.taste===1?1:2,seed,kid,parent,partner,name,dob,birth,traits,job,home,turn:cap(Math.trunc(o.turn||1),1,9999),join:16,
    d:0,m:0,w:0,nextWeek:7,nextMonth:0,entry:0,finish:0,after:false,stage:'running',prompt:null,
    points:{rest:72,bond:58,a:73,b:74,pair:70,cash:homes[home].cash,aOff:8,bOff:8,aWork:62,bWork:64,kin:homes[home].kin,net:0,fund:0,walk:0,book:0,make:0,sound:0,meet:0},
    previous:Array.isArray(o.previous)?[...new Set(o.previous)]:[],pick:{},chosen:{},used:{},choiceCount:{},themes:{},flags:{},alarms:{},months:[],weeknotes:[],
@@ -139,6 +161,7 @@ globalThis.Yuga = ((db) => {
   s.finish=at(s,'M105')
   return s
  }
+ const earlyCalendar=s=>s.early&&s.tick<=s.transition
  const curve=(s,key)=>s.points[key]||0
  const top=(s)=>[...interests].sort((a,b)=>(s.points[b]+s.traits[natural[b]]*.12)-(s.points[a]+s.traits[natural[a]]*.12))[0]
  const ageBand=s=>s.d>=s.entry?'school':s.m<3?'new':s.m<12?'baby':s.m<36?'toddler':s.m<60?'young':'older'
@@ -164,5 +187,5 @@ globalThis.Yuga = ((db) => {
  // A calendar date can include a birthday, a game, and a weekly update.
  // Preserve their actual order on save, including pauses between two of them.
  function logAction(s,a){s.positions.push(s.tick);s.actions.push(a)}
- return {logAction,db,DAY,cap,sum,pad,iso,parts,stamp,monthDay,monthNo,date,age,year,weekDay,workDay,holiday,grade,recess,at,roll,draw,one,pick,won,price,clock,duration,seasonName,particle,spouse,say,jobs,homes,terrain,traitsName,interests,natural,init,curve,top,ageBand,record,dutyPlans,duty,onTime,dutyText,jobTimes}
+ return {logAction,yearbook,db,DAY,cap,sum,pad,iso,parts,stamp,monthDay,monthNo,date,age,year,weekDay,workDay,holiday,grade,recess,at,roll,draw,one,pick,won,price,clock,duration,seasonName,particle,spouse,say,jobs,homes,terrain,traitsName,interests,natural,init,earlyCalendar,curve,top,ageBand,record,dutyPlans,duty,onTime,dutyText,jobTimes}
 })(globalThis.YugaDB);

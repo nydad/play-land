@@ -172,7 +172,7 @@
   const scene=still&&A['still-'+still]?'still-'+still:'place-'+place
   const label=spotNames[place]||'우리 집'
   const joy=v.tone==='joy',his=opts.occasion||Y.festivals[v.slot]
-  const arts=scene.startsWith('still-')?'':(live?U.close(s,v,d,opts.react):'')||cast(s,v,d,opts.single)
+  const arts=scene.startsWith('still-')?'':opts.cast||(live?U.close(s,v,d,opts.react):'')||cast(s,v,d,opts.single)
   const badge=!small&&opts.caption!==false?`<div class="stageLabel">${item(work.includes(place)?'case':outside.includes(place)?'leaf':['night','crib','sofa'].includes(place)?'moon':['check','clinic','visit','healthcenter','ward'].includes(place)?'health':'home',19)}${h(label)}</div>`:''
   return `<div class="sceneBox ${small?'postcard':''} ${scene.startsWith('still')?'frameArt':''} ${opts.cls||''}" role="img" aria-label="${h(label+' · '+(v.title||s.name))}" style="${bg(scene)}">
    ${small||U.prefs.reduce?'':flecks(season,season==='rain'?37:12,s.seed+d)}

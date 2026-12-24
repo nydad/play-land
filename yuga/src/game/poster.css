@@ -84,3 +84,5 @@ button.studioPin.dragging{cursor:grabbing;z-index:5}
  .finishedPiece .between.wrap{align-items:center}
  .endExhibit{padding:4px}
 }
+.bakeryPin{position:absolute;top:-4px;left:-4px;display:flex;color:#973d26;pointer-events:none}
+.bakeryPin svg{fill:#ff9676;filter:drop-shadow(0 1px #fff9df) drop-shadow(0 -1px #fff9df)}

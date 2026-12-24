@@ -6341,8 +6341,13 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
         east = Math.round(xAt(from + 12)),
         right = wide - east >= west
       g.font = `400 ${Math.round(12 * dpr)}px Gal, sans-serif`
-      g.fillStyle = right ? '#e6dbf6' : '#4a2c33'
-      g.fillText(t > o.turn ? `${name}까지 ${t - o.turn}달` : `${name} 이번 달`, Math.round(right ? (east + wide) / 2 : west / 2), canvas.height - Math.round(3 * dpr))
+      // 학년 금이 글자를 가로지르지 않게 글 뒤를 길 색으로 덮는다.
+      const words = t > o.turn ? `${name}까지 ${t - o.turn}달` : `${name} 이번 달`,
+        half = Math.ceil(g.measureText(words).width / 2 + 4 * dpr),
+        mid = Math.round(right ? (east + wide) / 2 : west / 2)
+      box(mid - half, ground + 2 * px, half * 2, band, right ? '#443b6b' : '#dba268')
+      g.fillStyle = right ? '#f4ecff' : '#2b1420'
+      g.fillText(words, mid, canvas.height - Math.round(3 * dpr))
     }
     const taken = []
     const names2 = v.next ? [v.next, ...v.goals.filter((one) => one !== v.next)] : v.goals

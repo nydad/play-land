@@ -508,7 +508,7 @@ const passesBy = (s, q) =>
   s.turn >= START + 2 &&
   (q.kind === 'story'
     ? !q.affair && !q.crisis && !(q.from && !q.from.his && tailMine(storyOf(q.id))) && canPass(storyOf(q.id))
-    : ['summer', 'notice'].includes(q.kind) || (q.kind === 'placement' && byLetter(s)) || (q.kind === 'term' && s.academic.length > 0 && year(s) < 9) || (q.kind === 'photo' && ![3, 6].includes(year(s))) || (q.kind === 'stageform' && year(s) >= 4))
+    : ['summer', 'notice'].includes(q.kind) || (q.kind === 'placement' && byLetter(s)) || (q.kind === 'term' && s.academic.length > 0 && year(s) < 9) || (q.kind === 'photo' && year(s) !== 6) || (q.kind === 'stageform' && year(s) >= 4))
 // ── 붙은 학교에 들어가기까지 ──
 // 어느 집이든 고1 3월에는 다닐 학교가 있어야 한다. 붙은 집이 1월 안내문을 못 받았거나(옛 저장) 배정을 건너뛴 집을 여기서 챙긴다.
 function settleHigh(s) {

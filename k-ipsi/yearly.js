@@ -767,13 +767,14 @@ const {
       { place: fall.at || 'living', who: fall.who || 'child', face: ['cheer', 'school', 'school'][level()] },
       grades[year(s)] + ' 9월 첫째 주',
     )
+    const news = yearDays.rivalNews(s)
     // 휴대폰에서는 방금 읽은 글을 또 적지 않는다.
     $('caption').innerHTML = narrow() ? wall() : `<p>${quote(paperOf(day))}</p>${wall()}`
     write(
       `<div class="yr-form yr-done"><h1>${tell(s, day.name)} 신청서</h1>` +
         actCard(act, day.acts.indexOf(act), () => {}).replace('yr-act', 'yr-act yr-signed') +
         `<p class="yr-next"><b>무대는 10월 ${week}예요</b><span>${tell(s, way)}</span></p>` +
-        `<p class="yr-foe">${face('rival', 'smile', 40)}<span>${yearDays.rivalNews(s)}</span></p>` +
+        (news ? `<p class="yr-foe">${face('rival', 'smile', 40)}<span>${news}</span></p>` : '') +
         btn('냉장고에 붙이기', () => done(), 'yr-go') +
         '</div>',
     )

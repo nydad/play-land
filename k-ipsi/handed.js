@@ -1088,7 +1088,7 @@ const passScreens = (() => {
               hob && !s.board.includes('hobby:' + act.hob)
                 ? `사인해서 보냈다. 무대는 10월인데 그 전에 연습할 저녁이 하루는 있어야 할 것 같다. 시간표에 ${hob}${particle(hob, '을/를')} 넣어 줄지 생각해 봐야겠다.`
                 : '사인해서 보냈다. 무대는 10월이다. 그때까지 너무 지치지만 않게 해 주면 될 것 같다.',
-            ) + ' ' + yearDays.rivalNews(s),
+            ) + (yearDays.rivalNews(s) && ' ' + yearDays.rivalNews(s)),
             scene: { place: 'living', who: 'child', face: 'cheer' },
           }
         },

@@ -48,6 +48,8 @@ const miniKit = (() => {
   // 놀이 화면은 그림도 종이도 창 높이에 맞춰 키운다. 표시는 다음 화면이 열릴 때 resetView 가 지운다.
   const wide = matchMedia('(min-width: 811px)')
   function grow() {
+    // 화면 크기는 game.js 가 다 실리기 전에도 바뀔 수 있다.
+    if (typeof $ === 'undefined') return
     const book = $('book'),
       paper = $('paper')
     if (book.dataset.mood !== 'mini') return
@@ -1755,7 +1757,7 @@ function examView(item) {
         )
     )
   }
-  // 하루가 10초 남짓에 저절로 지나간다. 응원은 하루에 한 번이고, 언제 하느냐만 고른다.
+  // 하루를 한 시간씩 눌러서 넘긴다. 글은 저절로 넘어가지 않는다. 응원은 하루에 한 번이고, 언제 하느냐만 고른다.
   const periods = [
     ['국어', '오전 8시 40분', '지문이 길면 숨부터 쉬어.'],
     ['수학', '오전 10시 30분', '막히면 다음 문제로 가.'],
@@ -1774,8 +1776,8 @@ function examView(item) {
   function waitThrough() {
     day.place ??= 0
     const spot = places[day.place],
-      lines = linesAt(day.place),
-      span = 2150
+      lines = linesAt(day.place)
+    miniRun = null
     let now = -1,
       over = false
     play(
@@ -1802,16 +1804,11 @@ function examView(item) {
       el('say').textContent = '속으로 말했다. “' + periods[i][2] + '”'
     }
     const button = () => {
-      const kind = day.slow ? 'gold' : 'gold wide mini-tall',
-        cheer =
-          day.cheer == null
-            ? btn(periods[now]?.[0] + ' 시간에 응원한다', send, kind)
-            : btn(periods[day.cheer][0] + ' 시간에 응원했어요', null, kind, true)
+      const cheer = day.cheer == null ? btn('지금 응원한다', send, 'pale') : btn('응원했어요', null, 'pale', true),
+        on = btn(now < periods.length - 1 ? '다음 시간으로' : '시험이 끝날 때까지 기다린다', next, 'gold')
       el('act').innerHTML = over
         ? btn('교문으로 간다', () => go('meet'), 'gold wide mini-tall')
-        : day.slow
-          ? '<div class="mini-pair">' + cheer + btn('다음 시간으로', next, 'pale') + '</div>'
-          : cheer
+        : '<div class="mini-pair">' + cheer + on + '</div>'
     }
     function send() {
       if (over || day.cheer != null) return
@@ -1832,7 +1829,6 @@ function examView(item) {
         return button()
       }
       over = true
-      if (!day.slow) miniRun = { clock: miniClock() }
       el('row' + (now - 1)).className = 'past'
       el('hour').textContent = '오후 5시'
       el('say').innerHTML = t(apart ? '시험이 끝났다. 이제 나온다.' : '{짝}이/가 문자를 보냈다. “다섯 시가 오긴 오네. 이제 나오겠다.”')
@@ -1841,17 +1837,6 @@ function examView(item) {
     }
     next()
     if (day.cheer != null) heart(day.cheer)
-    if (day.slow) return
-    let time = 0
-    loop(
-      (dt) => {
-        time += dt
-        if (time < span) return
-        time = 0
-        next()
-      },
-      (key, down) => down && ['Enter', ' '].includes(key) && send()
-    )
   }
 
   // 4막. 다 똑같이 까만 패딩이다. 아침에 들려 보낸 가방을 찾는다.

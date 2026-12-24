@@ -2086,7 +2086,7 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
   function aidOf(note) {
     const slide = note.kind === 'slide' && slideNote(s, note.id)
     if (!slide) return note.aid
-    if (slide.state === 'held') return `지금 ${slide.now}이고 더는 안 내려가요. ${slide.left}. 그때까지만 챙기면 돼요.`
+    if (slide.state === 'held') return `지금 ${slide.now}에서 멈췄어요. ${slide.left.replace(/ 남았어요$/, ' 더 올리면 그 뒤로는 저절로 안 내려가요.')}`
     if (slide.state === 'floor' || troubles().length > 1) return `${note.tip}. 지금 ${slide.now}${slide.state === 'floor' ? '로 바닥이고' : '이고'}, ${slide.left}.`
     return `지금 ${slide.now}예요. ${note.aid}`
   }

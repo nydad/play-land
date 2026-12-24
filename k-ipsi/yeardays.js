@@ -94,8 +94,14 @@ const yearDays = (() => {
   }
   const fieldOf = (s) => fields[year(s)] || fields[2]
   // {이웃}은 일반고까지 같은 학교에 다닌다. 우리 아이가 다른 학교에 가면 자기 학교에서 받은 등수를 말해 준다.
-  const together = (s) => highKind(s) === 'local'
+  const together = (s) => highKind(s) === 'local' && !railway(s)
+  // {이웃}은 고1 가을에 학교를 쉬다가 기차 고치는 학교로 옮긴다(stories-f.js). 그 이야기를 들었거나 듣게 될 집에서는
+  // 쉬는 동안 무대에 안 나오고, 고2에는 다른 학교 아이다.
+  const nextDoor = (s) => s.area !== 5 && s.flags.moved == null
+  const resting = (s) => nextDoor(s) && year(s) === 7 && s.seen['f-rumor'] != null
+  const railway = (s) => nextDoor(s) && year(s) === 8 && (s.seen['f-rumor'] != null || s.seen['f-healthy'] != null)
   function rivalRow(s, v, rank) {
+    if (resting(s)) return null
     // 보통 집이 절반쯤 이기는 실력이다. 늘 지기만 하면 다음 무대를 기다리지 않는다.
     const power = 14 + roll(s, 'stage/rival') * 38,
       here = together(s)
@@ -155,6 +161,8 @@ const yearDays = (() => {
   const whenOf = (rec) => grades[Math.floor(rec.turn / 12)] + ' ' + rec.name
   const times = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱']
   function rivalNews(s) {
+    if (resting(s)) return ''
+    if (railway(s)) return tell(s, '{이웃}은/는 작년 겨울에 기차 고치는 학교로 옮겼다. 그 학교도 다음 달에 축제를 한다고 한다.')
     const last = metBefore(s).at(-1),
       field = fieldOf(s),
       tags = { 때: last && whenOf(last), 것: field.rival },

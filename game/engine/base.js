@@ -452,6 +452,8 @@ function makeFamily(options, seed) {
     buzz: [],
     // 직접 찍은 사진 [{ id, turn, shots, best }] (snaps.js)
     snaps: [],
+    // 첫사랑 { id, step, turn … } (hearts.js)
+    heart: null,
     partner: { mode: 'care', label: '저녁 챙기기', line: '' },
     // 옛 파일이 읽는 한 달의 대표값. 저녁 시간표에서 달마다 다시 만든다.
     plan: { lesson: 0, subject: 1, hobby: 0, drive: 0, intent: 0, pace: 1 },

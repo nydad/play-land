@@ -32,6 +32,9 @@ function storyBook() {
     typeof storiesN === 'undefined' ? [] : storiesN,
     typeof storiesY === 'undefined' ? [] : storiesY,
     typeof storiesR === 'undefined' ? [] : storiesR,
+    // s 는 소소한 하루, l 은 첫사랑과 연애다.
+    typeof storiesS === 'undefined' ? [] : storiesS,
+    typeof storiesL === 'undefined' ? [] : storiesL,
     affairStories,
   ].flat()
   const book = { all: new Map(), fixed: new Map(), pool: [], roam: [] }

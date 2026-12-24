@@ -31,6 +31,8 @@ const known = {
   'stories-n.js': 'storiesN',
   'stories-y.js': 'storiesY',
   'stories-r.js': 'storiesR',
+  'stories-s.js': 'storiesS',
+  'stories-l.js': 'storiesL',
   'once.js': 'storiesOnce',
   'fund.js': 'storiesFund',
   'crises.js': 'crises',
@@ -39,6 +41,7 @@ const known = {
   'feed-n.js': 'linesN',
   'feed-y.js': 'linesY',
   'feed-r.js': 'linesR',
+  'feed-l.js': 'linesL',
   'slides.js': 'slides',
   // 이어지는 일과 그 뒤의 줄. 한 상자(affairStories, afterBook)에 여러 파일이 나눠 담는다.
   ...Object.fromEntries([...'abcdefghijklmnopqrst'].map((k) => [`affairs-${k}.js`, 'affairStories'])),

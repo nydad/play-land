@@ -20,7 +20,9 @@
 #     kept game's folder would change. It then polls ghost-slugger/ and sw.js for this build.
 #
 #   hub/scripts/deploy-pages.sh [--dry-run] --k-ipsi <version> "<summary>"
-#     Only 학부모 1회차 (k-ipsi/) and the hub. Keeps the current three other games and the APKs from origin/gh-pages.
+#     Only 학부모 1회차 (k-ipsi/) and the hub. Keeps all other games and APKs from origin/gh-pages.
+#   hub/scripts/deploy-pages.sh [--dry-run] --yuga <version> "<summary>"
+#     Only 육아 1회차 (yuga/) and the hub. Keeps all other games and APKs from origin/gh-pages.
 #
 # The normal mode refuses, before building anything, when hub/apk/acorn-guard.apk or hub/apk/play-land.apk is missing,
 # is older than 2 hours, or has another versionName than <version>. versionName comes from `aapt dump badging` (the
@@ -43,20 +45,26 @@ set -euo pipefail
 
 DRY=0
 WEB=0
-KIPSI=0
+NARROW=
+select_web() {
+  if [ "$WEB" = 1 ]; then echo 'Choose one of --web-only, --k-ipsi or --yuga.' >&2; exit 2; fi
+  WEB=1
+  NARROW="$1"
+}
 ARGS=()
 for arg in "$@"; do
   case "$arg" in
     --dry-run) DRY=1 ;;
-    --web-only) WEB=1 ;;
-    --k-ipsi) WEB=1; KIPSI=1 ;;
+    --web-only) select_web '' ;;
+    --k-ipsi) select_web k-ipsi ;;
+    --yuga) select_web yuga ;;
     -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
     --*) echo "deploy-pages: unknown flag $arg" >&2; exit 2 ;;
     *) ARGS+=("$arg") ;;
   esac
 done
 if [ "${#ARGS[@]}" -ne 2 ]; then
-  echo 'usage: hub/scripts/deploy-pages.sh [--dry-run] [--web-only|--k-ipsi] <version> "<summary>"' >&2
+  echo 'usage: hub/scripts/deploy-pages.sh [--dry-run] [--web-only|--k-ipsi|--yuga] <version> "<summary>"' >&2
   exit 2
 fi
 VERSION=${ARGS[0]}
@@ -68,7 +76,10 @@ fail() { echo "deploy-pages: $*" >&2; exit 1; }
 ROOT=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 SITE="$ROOT/site-dist"
 PAGES=https://nydad.github.io/play-land
-if [ $KIPSI = 1 ]; then
+if [ "$NARROW" = yuga ]; then
+  GAME=yuga
+  SUBJECT="Deploy play land with 육아 1회차 $VERSION: $SUMMARY"
+elif [ "$NARROW" = k-ipsi ]; then
   GAME=k-ipsi
   SUBJECT="Deploy play land with 학부모 1회차 $VERSION: $SUMMARY"
 elif [ $WEB = 1 ]; then
@@ -195,11 +206,11 @@ echo "  gh-pages: $(git -C "$GHP" log -1 --format='%h %s')"
 # 3. The copy. --delete drops files the new site no longer has; .git stays (and apk/ with --web-only).
 EXCLUDE=(--exclude .git)
 [ $WEB = 1 ] && EXCLUDE+=(--exclude /apk/)
-if [ $KIPSI = 1 ]; then
-  # Narrow sync for the family game. Only its generated directory and hub files go into the worktree.
-  [ -f "$SITE/k-ipsi/index.html" ] && [ -d "$GHP/.git" -o -f "$GHP/.git" ] || fail 'missing build or Pages worktree'
-  if [ -d "$GHP/k-ipsi" ]; then mv "$GHP/k-ipsi" "$TMP/previous-k-ipsi"; fi
-  cp -a "$SITE/k-ipsi" "$GHP/"
+if [ -n "$NARROW" ]; then
+  # Narrow sync for one family game. Only its generated directory and hub files go into the worktree.
+  [ -f "$SITE/$GAME/index.html" ] && [ -d "$GHP/.git" -o -f "$GHP/.git" ] || fail 'missing build or Pages worktree'
+  if [ -d "$GHP/$GAME" ]; then mv "$GHP/$GAME" "$TMP/previous-$GAME"; fi
+  cp -a "$SITE/$GAME" "$GHP/"
   for name in index.html hub.css hub.js manifest.webmanifest sw.js; do cp "$SITE/$name" "$GHP/$name"; done
 elif command -v rsync >/dev/null; then
   rsync -a --delete "${EXCLUDE[@]}" "$SITE/" "$GHP/"
@@ -214,6 +225,8 @@ else
   fi
 fi
 [ -f "$GHP/.nojekyll" ] || : > "$GHP/.nojekyll"
+# A full deployment must also retain every game present in the current public hub.
+node "$ROOT/hub/scripts/verify-games.mjs" "$GHP" "$REV"
 git -C "$GHP" add -A
 if [ $WEB = 1 ]; then
   TOUCHED=$(git -C "$GHP" diff --cached --name-status -- apk "${KEPT[@]}")
@@ -222,7 +235,7 @@ if [ $WEB = 1 ]; then
 fi
 CHANGES=$(git -C "$GHP" status --short | wc -l)
 echo "  git status ($CHANGES changes):"
-git -C "$GHP" status --short | head -n 60 | sed 's/^/    /'
+git -C "$GHP" status --short | sed -n '1,60s/^/    /p'
 [ "$CHANGES" -le 60 ] || echo "    … $((CHANGES - 60)) more"
 echo '  git diff --cached --stat:'
 git -C "$GHP" diff --cached --stat=100 | tail -n 61 | sed 's/^/    /'

@@ -1,0 +1,77 @@
+[
+  {
+    "id": "tiny-rest",
+    "key": "rest",
+    "name": "처음 뜬 눈",
+    "file": "tiny-rest.png",
+    "cell": 48,
+    "width": 384,
+    "height": 96,
+    "columns": 8,
+    "rows": [
+      "bomi",
+      "maru"
+    ],
+    "loopMs": 2100
+  },
+  {
+    "id": "tiny-sit",
+    "key": "sit",
+    "name": "손끝으로 인사",
+    "file": "tiny-sit.png",
+    "cell": 48,
+    "width": 384,
+    "height": 96,
+    "columns": 8,
+    "rows": [
+      "bomi",
+      "maru"
+    ],
+    "loopMs": 1350
+  },
+  {
+    "id": "tiny-step",
+    "key": "step",
+    "name": "조심조심 걸음마",
+    "file": "tiny-step.png",
+    "cell": 48,
+    "width": 384,
+    "height": 96,
+    "columns": 8,
+    "rows": [
+      "bomi",
+      "maru"
+    ],
+    "loopMs": 1100
+  },
+  {
+    "id": "tiny-play",
+    "key": "play",
+    "name": "놀이터로 한 걸음",
+    "file": "tiny-play.png",
+    "cell": 48,
+    "width": 384,
+    "height": 96,
+    "columns": 8,
+    "rows": [
+      "bomi",
+      "maru"
+    ],
+    "loopMs": 850
+  },
+  {
+    "id": "tiny-school",
+    "key": "school",
+    "name": "가방 메고 마중",
+    "file": "tiny-school.png",
+    "cell": 48,
+    "width": 384,
+    "height": 96,
+    "columns": 8,
+    "rows": [
+      "bomi",
+      "maru"
+    ],
+    "loopMs": 950
+  }
+]

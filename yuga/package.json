@@ -1,0 +1,18 @@
+{
+  "name": "yuga",
+  "version": "1.0.0",
+  "description": "육아 1회차 · 태어난 날부터 첫 등굣길까지, 맞벌이 가족의 육아 시뮬레이션",
+  "private": true,
+  "engines": { "node": ">=18.18" },
+  "scripts": {
+    "content": "node src/tools/content.cjs && node src/tools/catalog.cjs src/data/catalog.json",
+    "build": "node web.mjs --outDir dist && node src/tools/catalog.cjs src/data/catalog.json",
+    "extras": "node src/tools/cases.cjs dist/cases.html && node src/tools/gallery.cjs dist/art.html",
+    "scenes": "node src/tools/reel.cjs dist/scenes.html dist/index.html",
+    "all": "npm run build && npm run extras && npm run scenes",
+    "test": "npm run content && node tests/deck.cjs && node tests/sanity.cjs 8 && node tests/saves.cjs 1",
+    "check:calendar": "npm run content && node tests/calendar.cjs 365 365",
+    "check:coverage": "npm run content && node tests/witness.cjs qa/traces.json && node tests/branches.cjs qa/traces.json qa/paths.json",
+    "check:comparison": "npm run content && node tests/comparison.cjs 0 144 qa/compare.json"
+  }
+}

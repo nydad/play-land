@@ -1,0 +1,1307 @@
+[
+  {
+    "id": "A01",
+    "key": "edureport",
+    "publisher": "교육부·육아정책연구소",
+    "title": "2024 전국보육실태조사 가구조사 보고서",
+    "note": "원문과 자료 설명. 2,494가구, 영유아 3,007명. 아래 쪽수는 인쇄면.",
+    "url": "https://www.moe.go.kr/boardCnts/viewRenew.do?boardID=312&boardSeq=103398&lev=0&m=0301",
+    "format": "웹"
+  },
+  {
+    "id": "A02",
+    "key": "report",
+    "publisher": "교육부·육아정책연구소",
+    "title": "가구조사 원문 · 표 Ⅳ-2-14, Ⅴ-1-2, Ⅴ-3-2·3, Ⅵ-1-16, Ⅵ-6-18, Ⅵ-8-1",
+    "note": "161·182·190·278·347·352쪽. 이용 집단과 응답자가 표마다 다름. PDF 페이지는 인쇄면에 28을 더함.",
+    "url": "https://www.moe.go.kr/boardCnts/fileDown.do?m=0301&s=moe&fileSeq=37072693b2b60372d2f3dac69017a7bb",
+    "format": "PDF"
+  },
+  {
+    "id": "A03",
+    "key": "time",
+    "publisher": "통계청",
+    "title": "2024년 생활시간조사 결과 브리핑",
+    "note": "18세 미만 자녀가 있는 양부모 맞벌이 가구의 가사노동시간. 영아 가정만의 수치로 쓸 수 없음.",
+    "url": "https://www.korea.kr/briefing/policyBriefingView.do?newsId=156721673",
+    "format": "웹"
+  },
+  {
+    "id": "A04",
+    "key": "actpdf",
+    "publisher": "성평등가족부",
+    "title": "2025년 아이돌봄서비스 실태조사 결과 · 2026.8.13.",
+    "note": "9~10쪽. 이용 가구 4천 표본, 평일 이용 희망 시간은 복수 응답. 매칭률과 구분.",
+    "url": "https://www.korea.kr/common/download.do?fileId=198524659&tblKey=GMN",
+    "format": "PDF"
+  },
+  {
+    "id": "A05",
+    "key": "safek",
+    "publisher": "질병관리청",
+    "title": "응급실손상환자심층조사 · 영유아 가정 내 손상",
+    "note": "2016~2024년 7세 이하 내원 사례의 분포. 전체 아동의 사고 확률로 쓰지 않음.",
+    "url": "https://www.kdca.go.kr/bbs/kdca/42/307335/download.do",
+    "format": "PDF"
+  },
+  {
+    "id": "B01",
+    "key": "birthreg",
+    "publisher": "법제처 찾기 쉬운 생활법령",
+    "title": "출생신고 방법과 신고 의무",
+    "note": "출생 후 1개월 이내. 의료기관 출생통보와 보호자 신고를 구분.",
+    "url": "https://www.easylaw.go.kr/CSA/template/hwp/csm/1830/2-1-1-3/parsed/content.view.html",
+    "format": "웹"
+  },
+  {
+    "id": "B02",
+    "key": "happy",
+    "publisher": "정부24",
+    "title": "출산 관련 서비스 통합처리 신청 · 행복출산",
+    "note": "통합 신청 항목과 별도 신청 항목을 거주지별로 확인.",
+    "url": "https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=17410000001",
+    "format": "웹"
+  },
+  {
+    "id": "B03",
+    "key": "birthpay",
+    "publisher": "법제처 찾기 쉬운 생활법령",
+    "title": "첫만남이용권 지급과 사용기한",
+    "note": "출생 순위에 따른 이용권. 실제 현금과 구분.",
+    "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=2604&csmfldClsfSeq=13&itrfldNo=2&itritmNo=1&itrrlNo=2",
+    "format": "웹"
+  },
+  {
+    "id": "B04",
+    "key": "parent26",
+    "publisher": "보건복지부 · 정책브리핑",
+    "title": "2026년 부모급여 안내",
+    "note": "0~23개월, 출생 60일 이내 신청과 보육료 전환 확인.",
+    "url": "https://www.korea.kr/multi/visualNewsView.do?newsId=148957936",
+    "format": "웹"
+  },
+  {
+    "id": "B05",
+    "key": "home",
+    "publisher": "법제처 찾기 쉬운 생활법령",
+    "title": "가정양육수당 지원",
+    "note": "기관 이용, 종일제 중복, 취학 전 연령과 지원 조건 확인.",
+    "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=626&csmfldClsfSeq=2&itrfldNo=3&itritmNo=1&itrrlNo=1",
+    "format": "웹"
+  },
+  {
+    "id": "B06",
+    "key": "childpay",
+    "publisher": "보건복지부",
+    "title": "아동수당 대상·금액 확대 · 2026",
+    "note": "2026년 9세 미만. 연도별 단계 확대와 지역 가산은 별도 규칙.",
+    "url": "https://www.mohw.go.kr/board.es?mid=a10503010100&bid=0027&act=view&list_no=1490257",
+    "format": "웹"
+  },
+  {
+    "id": "B07",
+    "key": "parents",
+    "publisher": "보건복지부",
+    "title": "산모·신생아 건강관리 지원사업",
+    "note": "신청 기간, 지원 대상과 예외, 유형별 이용 기간.",
+    "url": "https://www.mohw.go.kr/menu.es?mid=a10711020100",
+    "format": "웹"
+  },
+  {
+    "id": "B08",
+    "key": "earlycare",
+    "publisher": "e보건소",
+    "title": "생애초기 건강관리사업",
+    "note": "사업 지역, 등록과 기본·지속 방문의 차이. 기본방문은 출산 후 8주 이내 등록 대상.",
+    "url": "https://www.e-health.go.kr/gh/caSrvcGud/selectParSupGudInfo.do?appFlg=06&menuId=200007",
+    "format": "웹"
+  },
+  {
+    "id": "B09",
+    "key": "postn",
+    "publisher": "질병관리청 국가건강정보포털",
+    "title": "우울감과 산후 우울",
+    "note": "보호자 건강과 도움 요청. 우울 상태를 아이의 기질 탓으로 돌리지 않음.",
+    "url": "https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=6788",
+    "format": "웹"
+  },
+  {
+    "id": "B10",
+    "key": "mednew",
+    "publisher": "법제처 찾기 쉬운 생활법령",
+    "title": "선천성대사이상 검사비 지원",
+    "note": "선별 결과와 확진 검사 구별. 지원 범위는 해당 보건소 확인.",
+    "url": "https://www.easylaw.go.kr/CSA/template/hwp/csm/1830/2-2-1-7/parsed/content.view.html",
+    "format": "웹"
+  },
+  {
+    "id": "B11",
+    "key": "newhear",
+    "publisher": "인천광역시",
+    "title": "신생아 난청 검사와 보청기 지원",
+    "note": "선별·재검·확진 구별. 지원금은 지역 사례.",
+    "url": "https://www.incheon.go.kr/earlychild/EC050103",
+    "format": "웹"
+  },
+  {
+    "id": "L01",
+    "key": "matlaw",
+    "publisher": "국가법령정보센터",
+    "title": "근로기준법 제74조",
+    "note": "출산전후휴가 기간과 출산 후 보장 기간. 미숙아·다태아 구분.",
+    "url": "https://www.law.go.kr/lsLinkCommonInfo.do?lsJoLnkSeq=1000610397",
+    "format": "웹"
+  },
+  {
+    "id": "L02",
+    "key": "spouse",
+    "publisher": "법제처 찾기 쉬운 생활법령",
+    "title": "배우자 출산휴가",
+    "note": "유급 20일, 청구·사용 기한과 분할 사용 확인.",
+    "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=1380&csmfldClsfSeq=12&itrfldNo=1&itritmNo=2&itrrlNo=1",
+    "format": "웹"
+  },
+  {
+    "id": "L03",
+    "key": "leave",
+    "publisher": "법제처 찾기 쉬운 생활법령",
+    "title": "육아휴직 대상과 기간",
+    "note": "기본 1년과 추가 6개월 요건. 급여는 고용보험 요건 별도.",
+    "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=1380&csmfldClsfSeq=12&itrfldNo=2&itritmNo=1&itrrlNo=1",
+    "format": "웹"
+  },
+  {
+    "id": "L04",
+    "key": "short",
+    "publisher": "법제처 찾기 쉬운 생활법령",
+    "title": "육아기 근로시간 단축",
+    "note": "대상과 잔여 기간, 단축 후 주 15~35시간.",
+    "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=1380&csmfldClsfSeq=12&itrfldNo=2&itritmNo=2&itrrlNo=1",
+    "format": "웹"
+  },
+  {
+    "id": "L05",
+    "key": "famlaw",
+    "publisher": "국가법령정보센터",
+    "title": "남녀고용평등과 일·가정 양립 지원에 관한 법률 제22조의2",
+    "note": "가족돌봄휴가·휴직의 사유, 일수와 합산 관계.",
+    "url": "https://www.law.go.kr/lsLinkCommonInfo.do?lsJoLnkSeq=1029336261",
+    "format": "웹"
+  },
+  {
+    "id": "L06",
+    "key": "fam26",
+    "publisher": "고용노동부 고객상담센터",
+    "title": "가족돌봄휴가 관련 질의 회신",
+    "note": "원칙상 무급. 취업규칙, 단체협약과 구체 사유를 확인.",
+    "url": "https://1350.moel.go.kr/rtmview.do?id=1000323029",
+    "format": "웹"
+  },
+  {
+    "id": "L07",
+    "key": "short2",
+    "publisher": "고용노동부 · 정책브리핑",
+    "title": "단기 육아휴직과 배우자 출산휴가 제도 개편",
+    "note": "2026년 시행일과 신청 시기, 방학·긴급 사유 구별.",
+    "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148969857",
+    "format": "웹"
+  },
+  {
+    "id": "L08",
+    "key": "short3",
+    "publisher": "고용노동부 · 정책브리핑",
+    "title": "1~2주 단기 육아휴직 본격 시행",
+    "note": "2026.8.20. 시행. 연 1회 7일 또는 14일. 단순 감기로 자동 적용하지 않음.",
+    "url": "https://www.korea.kr/multi/visualNewsView.do?newsId=148970780",
+    "format": "웹"
+  },
+  {
+    "id": "C01",
+    "key": "eclass",
+    "publisher": "교육부",
+    "title": "2026년도 보육사업안내 · 1.30. 수정",
+    "note": "원문 게시물. 개정판 여부를 출시 전 확인.",
+    "url": "https://www.moe.go.kr/boardCnts/viewRenew.do?boardID=312&boardSeq=105027&lev=0",
+    "format": "웹"
+  },
+  {
+    "id": "C02",
+    "key": "guide",
+    "publisher": "교육부",
+    "title": "2026년도 보육사업안내 원문",
+    "note": "62쪽 반편성, 68~77쪽 입소, 78~80쪽 운영, 272쪽 시간제, 282쪽 자격 변경, 육아종합지원센터 절. PDF 쪽은 인쇄면에 8을 더함.",
+    "url": "https://www.moe.go.kr/boardCnts/fileDown.do?m=&s=moe&fileSeq=5b66bcb0db8dfab2712ea52822480941",
+    "format": "PDF"
+  },
+  {
+    "id": "C03",
+    "key": "houri",
+    "publisher": "인천광역시",
+    "title": "시간제보육 · 일시보육",
+    "note": "지원 유형·시간·비용과 예약의 지역 예시. 거주지와 기관 공지 우선.",
+    "url": "https://www.incheon.go.kr/earlychild/EC040103",
+    "format": "웹"
+  },
+  {
+    "id": "C04",
+    "key": "centers",
+    "publisher": "성평등가족부 · 정책브리핑",
+    "title": "공동육아나눔터",
+    "note": "공간 이용과 가족 간 돌봄품앗이. 상시 위탁과 구분.",
+    "url": "https://www.korea.kr/multi/visualNewsView.do?newsId=148976637",
+    "format": "웹"
+  },
+  {
+    "id": "C05",
+    "key": "replay2",
+    "publisher": "현대백화점 문화센터 울산동구점",
+    "title": "아기별 오감플레이 · 6~12개월",
+    "note": "2024 봄 표본 1개. 수 12:00~12:40, 12회. 가격·재료비는 시즌마다 다름.",
+    "url": "https://www.ehyundai.com/newCulture/CT/CT010100_V.do?stCd=250&sqCd=095&crsSqNo=19462",
+    "format": "웹"
+  },
+  {
+    "id": "C06",
+    "key": "idoltype",
+    "publisher": "법제처 찾기 쉬운 생활법령",
+    "title": "아이돌봄 서비스의 종류와 이용 기준",
+    "note": "시간제·영아종일제·질병감염아동지원 구별. 2026년 기준.",
+    "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=2986&csmfldClsfSeq=2&itrfldNo=1&itritmNo=1&itrrlNo=1",
+    "format": "웹"
+  },
+  {
+    "id": "C07",
+    "key": "actcare",
+    "publisher": "성평등가족부 · 정책브리핑",
+    "title": "2026년 아이돌봄 서비스 지원",
+    "note": "정부 지원 소득 기준과 유형별 본인부담. 신청이 곧 매칭은 아님.",
+    "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148958677",
+    "format": "웹"
+  },
+  {
+    "id": "C08",
+    "key": "edukind",
+    "publisher": "교육부 · 정책브리핑",
+    "title": "어린이집·유치원 신청 일정과 절차",
+    "note": "유보통합포털, 상시 대기와 유치원 우선·일반 모집 구분. 모집 연도 재확인.",
+    "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148973548",
+    "format": "웹"
+  },
+  {
+    "id": "C09",
+    "key": "nursery",
+    "publisher": "교육부",
+    "title": "유아학비 지원계획 · 2026학년도",
+    "note": "유치원 이용과 자격 전환. 필요경비는 기관별 확인.",
+    "url": "https://www.moe.go.kr/boardCnts/viewRenew.do?boardID=312&boardSeq=105235&lev=0&m=0301",
+    "format": "웹"
+  },
+  {
+    "id": "C10",
+    "key": "learn",
+    "publisher": "교육부 · 정책브리핑",
+    "title": "2026년 유아 무상교육·보육 확대",
+    "note": "4~5세 지원 확대. 모든 실비가 0원이라는 뜻은 아님.",
+    "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148960352",
+    "format": "웹"
+  },
+  {
+    "id": "C11",
+    "key": "nuri",
+    "publisher": "교육부 행복한 교육",
+    "title": "놀이 중심 누리과정",
+    "note": "아이 주도 놀이와 경험을 반영. 성취 서열을 만들지 않음.",
+    "url": "https://happyedu.moe.go.kr/happy/bbs/selectHappyArticle.do?bbsId=BBSMSTR_000000005083&nttId=9379",
+    "format": "웹"
+  },
+  {
+    "id": "C12",
+    "key": "edu5",
+    "publisher": "교육부 행복한 교육",
+    "title": "유·초 이음교육",
+    "note": "관계와 일상 적응, 공동 경험 위주의 취학 준비.",
+    "url": "https://happyedu.moe.go.kr/happy/bbs/selectHappyArticle.do?bbsId=BBSMSTR_000000005230&nttId=41315",
+    "format": "웹"
+  },
+  {
+    "id": "C13",
+    "key": "rehab",
+    "publisher": "보건복지부",
+    "title": "발달재활서비스",
+    "note": "지자체 신청, 연령·소득·장애 유형 및 미등록 예외와 서류. 일반 지연 상담과 이용권 자격은 별개.",
+    "url": "https://www.mohw.go.kr/menu.es?mid=a10710060600",
+    "format": "웹"
+  },
+  {
+    "id": "S01",
+    "key": "entry2",
+    "publisher": "국가법령정보센터",
+    "title": "초·중등교육법 제13조 취학 의무",
+    "note": "6세가 된 해의 이듬해 3월 1일 기준. 조기·연기 예외가 있음.",
+    "url": "https://www.law.go.kr/lsLinkCommonInfo.do?lsJoLnkSeq=1034331093",
+    "format": "웹"
+  },
+  {
+    "id": "S02",
+    "key": "notice",
+    "publisher": "행정안전부 · 정책브리핑",
+    "title": "2027학년도 취학통지서 안내",
+    "note": "2026년 12월의 온라인·우편 일정 예시. 다음 학년도에 복사 금지.",
+    "url": "https://www.korea.kr/multi/visualNewsView.do?newsId=148975545",
+    "format": "웹"
+  },
+  {
+    "id": "S03",
+    "key": "checkpdf",
+    "publisher": "교육부",
+    "title": "2026학년도 초등학교 예비소집 안내",
+    "note": "2025.12.16.~2026.1.30. 지역별 시행 사례. 아동 동반, 불참 시 학교와 연락.",
+    "url": "https://www.korea.kr/common/download.do?fileId=198370506&tblKey=GMN",
+    "format": "PDF"
+  },
+  {
+    "id": "S04",
+    "key": "schoolsa",
+    "publisher": "경기도교육청",
+    "title": "신입생 학부모를 위한 초등학교 안내서",
+    "note": "화장실·쉬는 시간·등하교·준비물. 학교마다 세부 절차 다름.",
+    "url": "https://www.goe.go.kr/goe/na/ntt/comm/nttFileDownload.do?fileKey=b010fdc4c82cc6aba5e309ea85c41576",
+    "format": "PDF"
+  },
+  {
+    "id": "S05",
+    "key": "schoolbell",
+    "publisher": "청주 중앙초등학교",
+    "title": "2026 새학년 등교 안내 가정통신문",
+    "note": "입학식 뒤 11시경 보호자 동반 하교, 2주간 4교시인 한 학교의 사례.",
+    "url": "https://school.cbe.go.kr/jungang-e/M010303/view/5675481",
+    "format": "웹"
+  },
+  {
+    "id": "S06",
+    "key": "afterplan",
+    "publisher": "교육부",
+    "title": "2026 온동네 초등돌봄·교육 추진 방안",
+    "note": "3쪽. 초1·2 희망자 맞춤형 프로그램과 장시간 돌봄 구별.",
+    "url": "https://www.korea.kr/common/download.do?fileId=198348087&tblKey=GMN",
+    "format": "PDF"
+  },
+  {
+    "id": "S07",
+    "key": "sitecare",
+    "publisher": "보건복지부",
+    "title": "다함께돌봄센터 운영",
+    "note": "이용 대상, 표준 운영시간, 지자체별 선정과 비용 확인.",
+    "url": "https://www.mohw.go.kr/menu.es?mid=a10711041100",
+    "format": "웹"
+  },
+  {
+    "id": "S08",
+    "key": "vacation",
+    "publisher": "보건복지부",
+    "title": "방학 중 초등 점심·돌봄 지원 사례",
+    "note": "방학 운영 및 급식은 사업과 센터별로 확인. 일괄 보장하지 않음.",
+    "url": "https://www.mohw.go.kr/board.es?mid=a10503010100&bid=0027&act=view&list_no=1491231",
+    "format": "웹"
+  },
+  {
+    "id": "S09",
+    "key": "grademid",
+    "publisher": "미국 CDC",
+    "title": "Positive Parenting Tips · 6–8 years",
+    "note": "친구 관계·자립·가족 대화의 예. 국내 취학 기준은 S01 사용.",
+    "url": "https://stacks.cdc.gov/view/cdc/155268/cdc_155268_DS1.pdf",
+    "format": "PDF"
+  },
+  {
+    "id": "H01",
+    "key": "nhis",
+    "publisher": "국민건강보험공단",
+    "title": "영유아 건강검진 안내",
+    "note": "일반 8회, 구강 4회. 월령별 문진·검진 항목과 결과 통보.",
+    "url": "https://www.nhis.or.kr/nhis/healthin/wbhaca04800m01.do",
+    "format": "웹"
+  },
+  {
+    "id": "H02",
+    "key": "earlyplay",
+    "publisher": "i-누리 학부모 포털",
+    "title": "영유아 발달 검사와 후속 지원",
+    "note": "추적검사 요망과 심화평가 권고 구별. 결과지를 가지고 의료진 상담.",
+    "url": "https://i-nuri.go.kr/parents/board/view.do?menu_idx=10&manage_idx=52&board_idx=5324&old_menu_idx=0&old_manage_idx=0&old_board_idx=0&group_depth=0&parent_idx=0&group_idx=5323&entire_check=&entire_idx=0&how_show=each&ismodal_yn=N&tk=26d629b2-4da7-4972-994b-739bd86fc5bd&viewPage=2&rowCount=10&search_type=title&search_text=&editMode=ADD&target_manage_idx=0&category1=",
+    "format": "웹"
+  },
+  {
+    "id": "H03",
+    "key": "growth2",
+    "publisher": "질병관리청",
+    "title": "2017 소아청소년 성장도표",
+    "note": "성별·연령에 맞춰 연속 측정을 해석. 다음 개정 고시 확인.",
+    "url": "https://www.kdca.go.kr/kdca/5458/subview.do",
+    "format": "웹"
+  },
+  {
+    "id": "H04",
+    "key": "nhsf",
+    "publisher": "영국 NHS",
+    "title": "Your baby’s weight and height",
+    "note": "성장 곡선의 변화, 보호자 걱정과 상담. 국내 기준표는 H03.",
+    "url": "https://www.nhs.uk/baby/babys-development/height-weight-and-reviews/baby-height-and-weight/",
+    "format": "웹"
+  },
+  {
+    "id": "H05",
+    "key": "infant",
+    "publisher": "서울대학교병원",
+    "title": "영유아구토",
+    "note": "흘려 게워냄과 강한 구토 구분. 진료 단서, 단독 원인 추정 금지.",
+    "url": "https://www.snuh.org/health/nMedInfo/nView.do?medid=AA001437",
+    "format": "웹"
+  },
+  {
+    "id": "H06",
+    "key": "nhs",
+    "publisher": "영국 NHS",
+    "title": "Reflux in babies",
+    "note": "수유 후 역류, 우유 단백 알레르기와 증상 중복, 긴급 신호.",
+    "url": "https://www.nhs.uk/conditions/reflux-in-babies/",
+    "format": "웹"
+  },
+  {
+    "id": "H07",
+    "key": "nhsr",
+    "publisher": "영국 NHS",
+    "title": "When to get urgent medical help for a child",
+    "note": "호흡·의식 등 긴급 신호. 연락 체계는 국내 응급 119 적용.",
+    "url": "https://www.nhs.uk/baby/health/is-your-baby-or-toddler-seriously-ill/",
+    "format": "웹"
+  },
+  {
+    "id": "H08",
+    "key": "sleep",
+    "publisher": "질병관리청 국가건강정보포털",
+    "title": "영아돌연사증후군",
+    "note": "영아 수면 환경과 안전 수칙.",
+    "url": "https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=5467",
+    "format": "웹"
+  },
+  {
+    "id": "H09",
+    "key": "aap",
+    "publisher": "미국소아과학회",
+    "title": "How to Keep Your Sleeping Baby Safe",
+    "note": "등을 대고 단단하고 평평한 독립 수면 공간에. 푹신한 물건 제거.",
+    "url": "https://www.healthychildren.org/English/ages-stages/baby/sleep/Pages/a-parents-guide-to-safe-sleep.aspx",
+    "format": "웹"
+  },
+  {
+    "id": "H10",
+    "key": "nhss",
+    "publisher": "영국 NHS",
+    "title": "Helping your baby to sleep",
+    "note": "야간 각성과 수면 양상의 개인차. 통잠 획득일을 정하지 않음.",
+    "url": "https://www.nhs.uk/baby/caring-for-a-newborn/helping-your-baby-to-sleep/",
+    "format": "웹"
+  },
+  {
+    "id": "H11",
+    "key": "whof",
+    "publisher": "세계보건기구",
+    "title": "Complementary feeding",
+    "note": "약 6개월경 보충식, 반응에 맞춘 먹이기.",
+    "url": "https://www.who.int/health-topics/complementary-feeding",
+    "format": "웹"
+  },
+  {
+    "id": "H12",
+    "key": "sickchild",
+    "publisher": "질병관리청",
+    "title": "수족구병 예방 수칙",
+    "note": "의심 시 진료, 아플 때 등원 자제, 손 씻기와 복귀 상담.",
+    "url": "https://www.kdca.go.kr/kdca/2847/subview.do?enc=Zm5jdDF8QEB8JTJGYmJzJTJGa2RjYSUyRjQxJTJGMzExNzMxJTJGYXJ0Y2xWaWV3LmRvJTNG",
+    "format": "웹"
+  },
+  {
+    "id": "H13",
+    "key": "carseat",
+    "publisher": "법제처 찾기 쉬운 생활법령",
+    "title": "영유아 보호용 장구와 안전띠",
+    "note": "6세 미만 보호장구 의무, 이후에도 체격에 맞는 안전장치 확인.",
+    "url": "https://www.easylaw.go.kr/CSA/template/hwp/csm/690/1-2-1-4/parsed/content.view.html",
+    "format": "웹"
+  },
+  {
+    "id": "H14",
+    "key": "brush",
+    "publisher": "영국 NHS",
+    "title": "Looking after your baby’s teeth",
+    "note": "첫니부터 보호자와 양치. 정기 구강검진은 H01.",
+    "url": "https://www.nhs.uk/baby/babys-development/teething/looking-after-your-babys-teeth/",
+    "format": "웹"
+  },
+  {
+    "id": "H15",
+    "key": "fussy",
+    "publisher": "영국 NHS",
+    "title": "Fussy eaters",
+    "note": "낯선 음식은 강요하지 않고 다시 기회를 줌.",
+    "url": "https://www.nhs.uk/baby/weaning-and-feeding/fussy-eaters/",
+    "format": "웹"
+  },
+  {
+    "id": "H16",
+    "key": "sepanx",
+    "publisher": "영국 NHS",
+    "title": "Separation anxiety",
+    "note": "낯가림·분리 불안, 짧은 예고와 재회 경험.",
+    "url": "https://www.nhs.uk/baby/babys-development/behaviour/separation-anxiety/",
+    "format": "웹"
+  },
+  {
+    "id": "H17",
+    "key": "media",
+    "publisher": "세계보건기구",
+    "title": "5세 미만 신체활동·좌식행동·수면 지침",
+    "note": "2019 권고. 가족의 움직임과 수면을 함께 봄.",
+    "url": "https://www.who.int/news/item/24-04-2019-to-grow-up-healthy-children-need-to-sit-less-and-play-more",
+    "format": "웹"
+  },
+  {
+    "id": "N01",
+    "key": "schedule",
+    "publisher": "질병관리청 예방접종도우미",
+    "title": "어린이 표준예방접종일정표",
+    "note": "2026 도표의 기본 경로. 의료기관과 개인별 기록 우선.",
+    "url": "https://nip.kdca.go.kr/irhp/infm/goVcntInfo.do?menuLv=1&menuCd=115",
+    "format": "웹"
+  },
+  {
+    "id": "N02",
+    "key": "disease",
+    "publisher": "질병관리청 예방접종도우미",
+    "title": "B형간염",
+    "note": "출생 직후, 단독제와 혼합백신 경로 구분.",
+    "url": "https://nip.kdca.go.kr/irhp/infm/goVcntInfo.do?menuLv=1&menuCd=1102",
+    "format": "웹"
+  },
+  {
+    "id": "N03",
+    "key": "nip133",
+    "publisher": "질병관리청 예방접종도우미",
+    "title": "B형간염 주산기감염 예방사업",
+    "note": "산모가 항원 양성인 경우 면역글로불린·백신·항원항체 검사 별도 경로. 혼합제 조건은 N02.",
+    "url": "https://nip.kdca.go.kr/irhp/infm/goVcntInfo.do?menuLv=1&menuCd=133",
+    "format": "웹"
+  },
+  {
+    "id": "N04",
+    "key": "nip1101",
+    "publisher": "질병관리청 예방접종도우미",
+    "title": "결핵 · BCG",
+    "note": "생후 4주 이내 피내 접종.",
+    "url": "https://nip.kdca.go.kr/irhp/infm/goVcntInfo.do?menuLv=1&menuCd=1101",
+    "format": "웹"
+  },
+  {
+    "id": "N05",
+    "key": "nip1115",
+    "publisher": "질병관리청 예방접종도우미",
+    "title": "로타바이러스 감염증",
+    "note": "제품별 2·3회와 첫 접종 상한, 마지막 접종 연령 상한.",
+    "url": "https://nip.kdca.go.kr/irhp/infm/goVcntInfo.do?menuLv=1&menuCd=1115",
+    "format": "웹"
+  },
+  {
+    "id": "N06",
+    "key": "nip1109",
+    "publisher": "질병관리청 예방접종도우미",
+    "title": "A형간염",
+    "note": "12~23개월 시작과 2차 간격. 제품·실제 첫 접종일 확인.",
+    "url": "https://nip.kdca.go.kr/irhp/infm/goVcntInfo.do?menuLv=1&menuCd=1109",
+    "format": "웹"
+  },
+  {
+    "id": "N07",
+    "key": "nip1110",
+    "publisher": "질병관리청 예방접종도우미",
+    "title": "일본뇌염",
+    "note": "불활성화와 약독화 생백신 중 한 계열. 차수별 간격 확인.",
+    "url": "https://nip.kdca.go.kr/irhp/infm/goVcntInfo.do?menuLv=1&menuCd=1110",
+    "format": "웹"
+  },
+  {
+    "id": "N08",
+    "key": "flu",
+    "publisher": "질병관리청 예방접종도우미",
+    "title": "인플루엔자 국가예방접종 지원사업",
+    "note": "매 절기 대상·접종력에 따른 횟수와 간격 확인.",
+    "url": "https://nip.kdca.go.kr/irhp/infm/goVcntInfo.do?menuLv=1&menuCd=134",
+    "format": "웹"
+  },
+  {
+    "id": "N09",
+    "key": "schoolnip",
+    "publisher": "질병관리청 예방접종도우미",
+    "title": "초·중학교 입학생 예방접종 확인사업",
+    "note": "초등 입학 전 확인 4종. 전산 누락·금기 별도 처리.",
+    "url": "https://nip.kdca.go.kr/irhp/infm/goVcntInfo.do?menuLv=1&menuCd=136",
+    "format": "웹"
+  },
+  {
+    "id": "D01",
+    "key": "cdc",
+    "publisher": "미국 CDC",
+    "title": "Learn the Signs. Act Early. 발달 이정표",
+    "note": "대부분의 아이가 보이는 관찰 예시. 표준화 선별검사 대체 불가.",
+    "url": "https://www.cdc.gov/act-early/milestones/index.html",
+    "format": "웹"
+  },
+  {
+    "id": "D02",
+    "key": "whom",
+    "publisher": "세계보건기구",
+    "title": "Motor development milestones",
+    "note": "대근육 동작 여섯 가지의 관찰 분포와 연구 범위.",
+    "url": "https://www.who.int/tools/child-growth-standards/standards/motor-development-milestones",
+    "format": "웹"
+  },
+  {
+    "id": "D03",
+    "key": "wmot0",
+    "publisher": "세계보건기구",
+    "title": "Windows of achievement for six gross motor milestones",
+    "note": "혼자 걷기 1~99백분위 8.2~17.6개월. 정상·지연 판정선으로 사용 금지.",
+    "url": "https://cdn.who.int/media/docs/default-source/child-growth/child-growth-standards/indicators/motor-development-milestones/mm_windows_table.pdf?sfvrsn=cb31ec78_5",
+    "format": "PDF"
+  },
+  {
+    "id": "D04",
+    "key": "cpreterm",
+    "publisher": "미국소아과학회",
+    "title": "Corrected age for preemies",
+    "note": "이른둥이의 초기 발달 관찰에 교정연령을 참고. 접종·행정일 일괄 이동 금지.",
+    "url": "https://www.healthychildren.org/English/ages-stages/baby/preemie/Pages/Corrected-Age-For-Preemies.aspx",
+    "format": "웹"
+  },
+  {
+    "id": "D05",
+    "key": "temper",
+    "publisher": "미국소아과학회",
+    "title": "Understanding your child’s temperament",
+    "note": "활동성, 접근, 적응, 반응 강도, 감각 역치 등의 차이. 게임 수치의 실측 근거는 아님.",
+    "url": "https://www.healthychildren.org/English/ages-stages/gradeschool/Pages/How-to-Understand-Your-Childs-Temperament.aspx",
+    "format": "웹"
+  },
+  {
+    "id": "D06",
+    "key": "active",
+    "publisher": "장유경·성지현 · 한국심리학회지 발달",
+    "title": "24개월 영아의 표현어휘 습득에 미치는 상대적 영향 · 2011",
+    "note": "24개월 영아와 어머니 320쌍. 적응성·어휘·언어 입력 등 여러 요인. 인과식 아님.",
+    "url": "https://journal.kci.go.kr/baldal/archive/articlePdf?artiId=ART001557693",
+    "format": "PDF"
+  },
+  {
+    "id": "D07",
+    "key": "edu100",
+    "publisher": "국립민속박물관",
+    "title": "한국민속대백과사전 · 백일",
+    "note": "가족 문화의 맥락. 200일과 300일은 이 게임의 선택 기념일.",
+    "url": "https://folkency.nfm.go.kr/topic/detail/147",
+    "format": "웹"
+  },
+  {
+    "id": "L09",
+    "key": "pay1",
+    "publisher": "법제처 찾기 쉬운 생활법령",
+    "title": "육아휴직 급여와 부모 동반 사용 특례",
+    "note": "고용보험 급여의 요건과 상·하한. 출생 후 18개월 이내에 두 부모가 사용하는 특례는 기간별 확인.",
+    "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=1380&csmfldClsfSeq=12&itrfldNo=2&itritmNo=1&itrrlNo=2",
+    "format": "웹"
+  },
+  {
+    "id": "L10",
+    "key": "pay2",
+    "publisher": "법제처 찾기 쉬운 생활법령",
+    "title": "육아기 근로시간 단축 급여",
+    "note": "매주 최초 10시간과 나머지 구간의 산정 기준. 단축 전 소정근로시간 대비 비율을 적용한다.",
+    "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=1380&csmfldClsfSeq=12&itrfldNo=2&itritmNo=2&itrrlNo=2",
+    "format": "웹"
+  },
+  {
+    "id": "C14",
+    "key": "public1",
+    "publisher": "부산 강서구육아종합지원센터",
+    "title": "2026년 9월 부모·자녀 프로그램 접수표",
+    "note": "가을학기 수요일 음악놀이. 연령반별 정원과 대기가 다른 지역 사례. 현 잔여석을 뜻하지 않는다.",
+    "url": "https://www.bgscc.or.kr/m3/sub4_1.asp?code=01&datToday=202609",
+    "format": "웹"
+  },
+  {
+    "id": "C15",
+    "key": "toy6",
+    "publisher": "성북구육아종합지원센터",
+    "title": "장난감 대여 이용 안내",
+    "note": "대여 수·기간·세척·연체 기준의 실제 사례. 기관에 따라 다르다.",
+    "url": "https://www.gongdan.go.kr/childCare/cnts/selectContents.do?cntnts_id=I200000019",
+    "format": "웹"
+  },
+  {
+    "id": "C16",
+    "key": "feequery",
+    "publisher": "인천광역시",
+    "title": "영유아 발달 정밀검사비 지원",
+    "note": "심화평가 권고와 검사·신청 시한, 지원 상한 및 제외 조건. 주소지 관할 보건소에 확인.",
+    "url": "https://www.incheon.go.kr/earlychild/EC050105",
+    "format": "웹"
+  },
+  {
+    "id": "H18",
+    "key": "kbrush",
+    "publisher": "질병관리청 국가건강정보포털",
+    "title": "불소도포와 연령에 따른 치약 사용",
+    "note": "치약의 불소 농도와 소량 사용, 보호자 지도·감독. 전문 불소도포와 구분한다.",
+    "url": "https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=6572",
+    "format": "웹"
+  },
+  {
+    "id": "H19",
+    "key": "fever",
+    "publisher": "영국 NHS",
+    "title": "High temperature (fever) in children",
+    "note": "생후 3개월 미만 영아의 38°C 이상 발열은 즉시 진료가 필요한 신호. 영국의 연락 체계는 적용하지 않는다.",
+    "url": "https://www.nhs.uk/symptoms/fever-in-children/",
+    "format": "웹"
+  },
+  {
+    "id": "H20",
+    "key": "kid4",
+    "publisher": "김포시보건소",
+    "title": "달빛어린이병원 지정 현황",
+    "note": "평일 야간과 휴일의 소아 경증 외래 진료 사례. 실제 접수 시간과 진료 가능 여부 별도 확인.",
+    "url": "https://www.gimpo.go.kr/health/contents.do?key=11737",
+    "format": "웹"
+  },
+  {
+    "id": "D08",
+    "key": "wmot2",
+    "publisher": "세계보건기구 · Acta Pædiatrica",
+    "title": "WHO Motor Development Study · 2006",
+    "note": "연구 대상에서 네 발 기기가 관찰되지 않은 사례가 있었다. 다른 기능과 함께 본다.",
+    "url": "https://cdn.who.int/media/docs/default-source/child-growth/child-growth-standards/indicators/motor-development-milestones/who-motor-development-study-windows-of-achievement-for-six-gross-motor-development-milestones.pdf?sfvrsn=3425c1dc_0",
+    "format": "PDF"
+  },
+  {
+    "id": "M02",
+    "key": "cdc2m",
+    "publisher": "미국 CDC",
+    "title": "발달 이정표 · 2개월",
+    "note": "이 시기까지 75% 이상에게서 보이는 관찰 예시. 개인의 진단·제한시간으로 쓰지 않는다.",
+    "url": "https://www.cdc.gov/act-early/milestones/2-months.html",
+    "format": "웹"
+  },
+  {
+    "id": "M04",
+    "key": "cdc4m",
+    "publisher": "미국 CDC",
+    "title": "발달 이정표 · 4개월",
+    "note": "이 시기까지 75% 이상에게서 보이는 관찰 예시. 개인의 진단·제한시간으로 쓰지 않는다.",
+    "url": "https://www.cdc.gov/act-early/milestones/4-months.html",
+    "format": "웹"
+  },
+  {
+    "id": "M06",
+    "key": "cdc6m",
+    "publisher": "미국 CDC",
+    "title": "발달 이정표 · 6개월",
+    "note": "이 시기까지 75% 이상에게서 보이는 관찰 예시. 개인의 진단·제한시간으로 쓰지 않는다.",
+    "url": "https://www.cdc.gov/act-early/milestones/6-months.html",
+    "format": "웹"
+  },
+  {
+    "id": "M09",
+    "key": "cdc9m",
+    "publisher": "미국 CDC",
+    "title": "발달 이정표 · 9개월",
+    "note": "이 시기까지 75% 이상에게서 보이는 관찰 예시. 개인의 진단·제한시간으로 쓰지 않는다.",
+    "url": "https://www.cdc.gov/act-early/milestones/9-months.html",
+    "format": "웹"
+  },
+  {
+    "id": "M12",
+    "key": "cdc1y",
+    "publisher": "미국 CDC",
+    "title": "발달 이정표 · 12개월",
+    "note": "이 시기까지 75% 이상에게서 보이는 관찰 예시. 개인의 진단·제한시간으로 쓰지 않는다.",
+    "url": "https://www.cdc.gov/act-early/milestones/1-year.html",
+    "format": "웹"
+  },
+  {
+    "id": "M15",
+    "key": "cdc15m",
+    "publisher": "미국 CDC",
+    "title": "발달 이정표 · 15개월",
+    "note": "이 시기까지 75% 이상에게서 보이는 관찰 예시. 개인의 진단·제한시간으로 쓰지 않는다.",
+    "url": "https://www.cdc.gov/act-early/milestones/15-months.html",
+    "format": "웹"
+  },
+  {
+    "id": "M18",
+    "key": "cdc18m",
+    "publisher": "미국 CDC",
+    "title": "발달 이정표 · 18개월",
+    "note": "이 시기까지 75% 이상에게서 보이는 관찰 예시. 개인의 진단·제한시간으로 쓰지 않는다.",
+    "url": "https://www.cdc.gov/act-early/milestones/18-months.html",
+    "format": "웹"
+  },
+  {
+    "id": "M24",
+    "key": "cdc2y",
+    "publisher": "미국 CDC",
+    "title": "발달 이정표 · 24개월",
+    "note": "이 시기까지 75% 이상에게서 보이는 관찰 예시. 개인의 진단·제한시간으로 쓰지 않는다.",
+    "url": "https://www.cdc.gov/act-early/milestones/2-years.html",
+    "format": "웹"
+  },
+  {
+    "id": "M30",
+    "key": "cdc30m",
+    "publisher": "미국 CDC",
+    "title": "발달 이정표 · 30개월",
+    "note": "이 시기까지 75% 이상에게서 보이는 관찰 예시. 개인의 진단·제한시간으로 쓰지 않는다.",
+    "url": "https://www.cdc.gov/act-early/milestones/30-months.html",
+    "format": "웹"
+  },
+  {
+    "id": "M36",
+    "key": "cdc3y",
+    "publisher": "미국 CDC",
+    "title": "발달 이정표 · 36개월",
+    "note": "이 시기까지 75% 이상에게서 보이는 관찰 예시. 개인의 진단·제한시간으로 쓰지 않는다.",
+    "url": "https://www.cdc.gov/act-early/milestones/3-years.html",
+    "format": "웹"
+  },
+  {
+    "id": "M48",
+    "key": "cdc4y",
+    "publisher": "미국 CDC",
+    "title": "발달 이정표 · 48개월",
+    "note": "이 시기까지 75% 이상에게서 보이는 관찰 예시. 개인의 진단·제한시간으로 쓰지 않는다.",
+    "url": "https://www.cdc.gov/act-early/milestones/4-years.html",
+    "format": "웹"
+  },
+  {
+    "id": "M60",
+    "key": "cdc5y",
+    "publisher": "미국 CDC",
+    "title": "발달 이정표 · 60개월",
+    "note": "이 시기까지 75% 이상에게서 보이는 관찰 예시. 개인의 진단·제한시간으로 쓰지 않는다.",
+    "url": "https://www.cdc.gov/act-early/milestones/5-years.html",
+    "format": "웹"
+  },
+  {
+    "id": "N10",
+    "key": "chart",
+    "publisher": "질병관리청 예방접종도우미",
+    "title": "어린이 표준예방접종일정표 · 2026년판",
+    "note": "N01에 게시된 실제 도표. 영유아부터 12세까지. 0~8세 구간을 참조했다.",
+    "url": "https://nip.kdca.go.kr/irhp/images/egovframework/rte/infm/Immunization_Schedule_for_Children_2026.jpg",
+    "format": "도표"
+  },
+  {
+    "id": "G01",
+    "key": "git-1",
+    "publisher": "nydad/play-land",
+    "title": "0de16ba8",
+    "note": "분석 기준 커밋. 다른 브랜치나 실제 서비스 반영 여부와 구분한다.",
+    "url": "https://github.com/nydad/play-land/commit/0de16ba82bcdf010810b4258e194a22ad380243a",
+    "format": "코드"
+  },
+  {
+    "id": "G02",
+    "key": "git-2",
+    "publisher": "nydad/play-land",
+    "title": "k-ipsi/package.json",
+    "note": "버전 2.1.0과 npm test 정의.",
+    "url": "https://github.com/nydad/play-land/blob/0de16ba82bcdf010810b4258e194a22ad380243a/k-ipsi/package.json",
+    "format": "코드"
+  },
+  {
+    "id": "G03",
+    "key": "git-3",
+    "publisher": "nydad/play-land",
+    "title": "k-ipsi/base.js · L37-L48",
+    "note": "맞벌이 집은 수입·통장·기본비용과 보호자 부담이 다르다.",
+    "url": "https://github.com/nydad/play-land/blob/0de16ba82bcdf010810b4258e194a22ad380243a/k-ipsi/base.js#L37-L48",
+    "format": "코드"
+  },
+  {
+    "id": "G04",
+    "key": "git-4",
+    "publisher": "nydad/play-land",
+    "title": "k-ipsi/base.js · L202-L325",
+    "note": "태그별 난수, 초기 가정과 일곱 성향, 관심과 적성의 분리.",
+    "url": "https://github.com/nydad/play-land/blob/0de16ba82bcdf010810b4258e194a22ad380243a/k-ipsi/base.js#L202-L325",
+    "format": "코드"
+  },
+  {
+    "id": "G05",
+    "key": "git-5",
+    "publisher": "nydad/play-land",
+    "title": "k-ipsi/course.js · L526-L650",
+    "note": "저녁 편성과 한 주 처리. 같은 파일 1206행 이후 실제 주 진행과 계절 선택.",
+    "url": "https://github.com/nydad/play-land/blob/0de16ba82bcdf010810b4258e194a22ad380243a/k-ipsi/course.js#L526-L650",
+    "format": "코드"
+  },
+  {
+    "id": "G06",
+    "key": "git-6",
+    "publisher": "nydad/play-land",
+    "title": "k-ipsi/calendar.js · L284-L376",
+    "note": "월별 이야기와 예정된 사건의 순서, 충돌과 다음 기회.",
+    "url": "https://github.com/nydad/play-land/blob/0de16ba82bcdf010810b4258e194a22ad380243a/k-ipsi/calendar.js#L284-L376",
+    "format": "코드"
+  },
+  {
+    "id": "G07",
+    "key": "git-7",
+    "publisher": "nydad/play-land",
+    "title": "k-ipsi/calendar.js · L836-L948",
+    "note": "선택 결과, 조건·대가와 후속 효과.",
+    "url": "https://github.com/nydad/play-land/blob/0de16ba82bcdf010810b4258e194a22ad380243a/k-ipsi/calendar.js#L836-L948",
+    "format": "코드"
+  },
+  {
+    "id": "G08",
+    "key": "git-8",
+    "publisher": "nydad/play-land",
+    "title": "k-ipsi/affairs.js · L60-L188",
+    "note": "장기 사건의 발생·주별 누적·종료와 여파.",
+    "url": "https://github.com/nydad/play-land/blob/0de16ba82bcdf010810b4258e194a22ad380243a/k-ipsi/affairs.js#L60-L188",
+    "format": "코드"
+  },
+  {
+    "id": "G09",
+    "key": "git-9",
+    "publisher": "nydad/play-land",
+    "title": "k-ipsi/affairs.js · L388-L463",
+    "note": "선택 뒤의 일상 반향과 유효 기간.",
+    "url": "https://github.com/nydad/play-land/blob/0de16ba82bcdf010810b4258e194a22ad380243a/k-ipsi/affairs.js#L388-L463",
+    "format": "코드"
+  },
+  {
+    "id": "G10",
+    "key": "git-10",
+    "publisher": "nydad/play-land",
+    "title": "k-ipsi/slides.js",
+    "note": "상태가 나빠지는 경계와 회복 경계를 분리.",
+    "url": "https://github.com/nydad/play-land/blob/0de16ba82bcdf010810b4258e194a22ad380243a/k-ipsi/slides.js",
+    "format": "코드"
+  },
+  {
+    "id": "G11",
+    "key": "git-11",
+    "publisher": "nydad/play-land",
+    "title": "k-ipsi/affairs-c.js · L24-L40",
+    "note": "말 안 한 빚의 기초값과 주당 변화.",
+    "url": "https://github.com/nydad/play-land/blob/0de16ba82bcdf010810b4258e194a22ad380243a/k-ipsi/affairs-c.js#L24-L40",
+    "format": "코드"
+  },
+  {
+    "id": "G12",
+    "key": "git-12",
+    "publisher": "nydad/play-land",
+    "title": "k-ipsi/tests/flow.mjs · L92-L126",
+    "note": "장기 사건 최소 장면 수 검사. 이사 중복 허용은 202행.",
+    "url": "https://github.com/nydad/play-land/blob/0de16ba82bcdf010810b4258e194a22ad380243a/k-ipsi/tests/flow.mjs#L92-L126",
+    "format": "코드"
+  },
+  {
+    "id": "G13",
+    "key": "git-13",
+    "publisher": "nydad/play-land",
+    "title": "k-ipsi/tests/balance.mjs · L1-L56",
+    "note": "6가지 자동 정책의 점검 방법, 5과목 평균, 초기 조건.",
+    "url": "https://github.com/nydad/play-land/blob/0de16ba82bcdf010810b4258e194a22ad380243a/k-ipsi/tests/balance.mjs#L1-L56",
+    "format": "코드"
+  },
+  {
+    "id": "G14",
+    "key": "git-14",
+    "publisher": "nydad/play-land",
+    "title": "k-ipsi/game.js · L1-L52",
+    "note": "저장 슬롯·이어하기·앨범 키. 별도 게임은 키와 범위를 격리한다.",
+    "url": "https://github.com/nydad/play-land/blob/0de16ba82bcdf010810b4258e194a22ad380243a/k-ipsi/game.js#L1-L52",
+    "format": "코드"
+  },
+  {
+    "id": "G15",
+    "key": "git-15",
+    "publisher": "nydad/play-land",
+    "title": "k-ipsi/art.js · L1-L26",
+    "note": "1120×630 캔버스와 인물·장소 격자.",
+    "url": "https://github.com/nydad/play-land/blob/0de16ba82bcdf010810b4258e194a22ad380243a/k-ipsi/art.js#L1-L26",
+    "format": "코드"
+  },
+  {
+    "id": "G16",
+    "key": "git-16",
+    "publisher": "nydad/play-land",
+    "title": "k-ipsi/docs/art-brief.md",
+    "note": "기존 픽셀 미술의 규격을 분석했다. 기존 게임 이미지의 재배포는 포함하지 않는다.",
+    "url": "https://github.com/nydad/play-land/blob/0de16ba82bcdf010810b4258e194a22ad380243a/k-ipsi/docs/art-brief.md",
+    "format": "코드"
+  },
+  {
+    "id": "G17",
+    "key": "git-17",
+    "publisher": "nydad/play-land",
+    "title": "k-ipsi/promises.js",
+    "note": "약속에 따른 후속 효과.",
+    "url": "https://github.com/nydad/play-land/blob/0de16ba82bcdf010810b4258e194a22ad380243a/k-ipsi/promises.js",
+    "format": "코드"
+  },
+  {
+    "id": "G18",
+    "key": "git-18",
+    "publisher": "nydad/play-land",
+    "title": "k-ipsi/flow.js",
+    "note": "흐르는 날과 정지·속도 조절.",
+    "url": "https://github.com/nydad/play-land/blob/0de16ba82bcdf010810b4258e194a22ad380243a/k-ipsi/flow.js",
+    "format": "코드"
+  },
+  {
+    "id": "G19",
+    "key": "git-19",
+    "publisher": "nydad/play-land",
+    "title": "k-ipsi/handed.js",
+    "note": "짝에게 결정을 넘기고 다시 가져오는 흐름.",
+    "url": "https://github.com/nydad/play-land/blob/0de16ba82bcdf010810b4258e194a22ad380243a/k-ipsi/handed.js",
+    "format": "코드"
+  },
+  {
+    "id": "G20",
+    "key": "git-20",
+    "publisher": "nydad/play-land",
+    "title": "k-ipsi/tests/engine.mjs · L108-L115",
+    "note": "가족별 시드 생성과 공통 시험 조건.",
+    "url": "https://github.com/nydad/play-land/blob/0de16ba82bcdf010810b4258e194a22ad380243a/k-ipsi/tests/engine.mjs#L108-L115",
+    "format": "코드"
+  },
+  {
+    "id": "G21",
+    "key": "git-21",
+    "publisher": "nydad/play-land",
+    "title": "hub/build.mjs · L40-L46",
+    "note": "독립 게임 빌드 분기. 원격 등록은 별도 작업.",
+    "url": "https://github.com/nydad/play-land/blob/0de16ba82bcdf010810b4258e194a22ad380243a/hub/build.mjs#L40-L46",
+    "format": "코드"
+  },
+  {
+    "id": "G22",
+    "key": "git-22",
+    "publisher": "nydad/play-land",
+    "title": "hub/index.html · L73",
+    "note": "허브 게임 카드의 배치.",
+    "url": "https://github.com/nydad/play-land/blob/0de16ba82bcdf010810b4258e194a22ad380243a/hub/index.html#L73",
+    "format": "코드"
+  },
+  {
+    "id": "G23",
+    "key": "git-23",
+    "publisher": "nydad/play-land",
+    "title": "k-ipsi/calendar.js · L10-L87",
+    "note": "이야기 모음의 단일 색인과 사건 유형 구분.",
+    "url": "https://github.com/nydad/play-land/blob/0de16ba82bcdf010810b4258e194a22ad380243a/k-ipsi/calendar.js#L10-L87",
+    "format": "코드"
+  },
+  {
+    "id": "G24",
+    "key": "git-24",
+    "publisher": "nydad/play-land",
+    "title": "k-ipsi/calendar.js · L448-L492",
+    "note": "행위자와 성향별 반응.",
+    "url": "https://github.com/nydad/play-land/blob/0de16ba82bcdf010810b4258e194a22ad380243a/k-ipsi/calendar.js#L448-L492",
+    "format": "코드"
+  },
+  {
+    "id": "G25",
+    "key": "git-25",
+    "publisher": "nydad/play-land",
+    "title": "k-ipsi/course.js · L1206-L1270",
+    "note": "주 처리 순서와 생활 상태의 변화.",
+    "url": "https://github.com/nydad/play-land/blob/0de16ba82bcdf010810b4258e194a22ad380243a/k-ipsi/course.js#L1206-L1270",
+    "format": "코드"
+  },
+  {
+    "id": "G26",
+    "key": "git-26",
+    "publisher": "nydad/play-land",
+    "title": "k-ipsi/course.js · L1451-L1525",
+    "note": "계절 선택과 다음 기간의 방향.",
+    "url": "https://github.com/nydad/play-land/blob/0de16ba82bcdf010810b4258e194a22ad380243a/k-ipsi/course.js#L1451-L1525",
+    "format": "코드"
+  },
+  {
+    "id": "AK1",
+    "key": "ycoach",
+    "publisher": "충청북도육아종합지원센터",
+    "title": "초보부모를 위한 육아코칭사례집 · 2023",
+    "note": "12~13쪽 기질, 30~45쪽 초보 부모 상담. 고민의 소재만 참고했다.",
+    "url": "https://cbportal.cbeducare.or.kr/upload/board/%EC%B4%88%EB%B3%B4%EB%B6%80%EB%AA%A8%EB%A5%BC%20%EC%9C%84%ED%95%9C%20%EC%9C%A1%EC%95%84%EC%BD%94%EC%B9%AD%EC%82%AC%EB%A1%80%EC%A7%91_%EB%82%B4%EC%A7%801116%20(3).pdf",
+    "format": "PDF"
+  },
+  {
+    "id": "AK2",
+    "key": "ycoach2",
+    "publisher": "경기도육아종합지원센터",
+    "title": "육아 상담 사례집 · 2022-1",
+    "note": "3쪽 키와 자신감, 8쪽 적응, 17~20쪽 일상, 25~27쪽 관계, 33~42쪽 감각과 잠, 47~48쪽 맞벌이 분담. 자료 보관처 인천권역 센터.",
+    "url": "https://www.id-incheon.co.kr/adm/bbs/down.php?code=pds&idx=5925&no=1",
+    "format": "PDF"
+  },
+  {
+    "id": "AK3",
+    "key": "ybite",
+    "publisher": "인천계양구 육아종합지원센터 · 한라일보",
+    "title": "가치 육아 ⑭ 친구를 깨무는 상황",
+    "note": "사례의 전후 맥락만 사용. 우선 다친 아이를 돌보고 교사와 상황을 파악한다.",
+    "url": "https://www.gyboyuk.go.kr/board/board_view.asp?sn=1418&BoardID=",
+    "format": "웹"
+  },
+  {
+    "id": "AK4",
+    "key": "ytalk",
+    "publisher": "질병관리청 국가건강정보포털",
+    "title": "언어장애 · 아동 언어장애의 진단과 치료",
+    "note": "알아듣기와 표현을 분리하고 청력과 전반적 발달 평가를 함께 고려한다.",
+    "url": "https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=6874",
+    "format": "웹"
+  },
+  {
+    "id": "AK5",
+    "key": "ykin",
+    "publisher": "한국여성정책연구원 · 마경희 외",
+    "title": "가족 내 손자녀 돌봄 현황과 정책방안 연구 · 2025",
+    "note": "제Ⅲ장 표 Ⅲ-28, 147쪽. 조부모의 체력·건강·개인 일정과 거절하기 어려운 사정을 함께 고려한다.",
+    "url": "https://kwdi.re.kr/inc/download.do?upIdx=133676",
+    "format": "PDF"
+  },
+  {
+    "id": "AK6",
+    "key": "ysocial",
+    "publisher": "경기도교육청",
+    "title": "2027 신입생 학부모를 위한 초등학교 안내서",
+    "note": "새 친구, 화장실, 시간표, 준비물을 아이의 관점에서도 살핀다. 입학 연도와 지역을 확인한다.",
+    "url": "https://more.goe.go.kr/upload/webzine/20261217153325/pdf/book.pdf",
+    "format": "PDF"
+  },
+  {
+    "id": "AK7",
+    "key": "yntan",
+    "publisher": "영국 NHS",
+    "title": "Temper tantrums",
+    "note": "표현의 어려움, 배고픔·피로, 감정 조절. 한 행동에 원인을 하나로 붙이지 않는다.",
+    "url": "https://www.nhs.uk/baby/babys-development/behaviour/temper-tantrums/",
+    "format": "웹"
+  },
+  {
+    "id": "AK8",
+    "key": "ynwet",
+    "publisher": "영국 NHS",
+    "title": "Bedwetting in children",
+    "note": "아이를 탓하지 않고, 아이가 조절할 수 있는 일에 집중한다. 이전과 달라지면 상담한다.",
+    "url": "https://www.nhs.uk/conditions/bedwetting/",
+    "format": "웹"
+  },
+  {
+    "id": "AK9",
+    "key": "ynanx",
+    "publisher": "영국 NHS",
+    "title": "Anxiety in children",
+    "note": "이사, 새 학교 등 변화. 일상과 학교생활을 방해하는 지속적인 불안은 전문가와 상의한다.",
+    "url": "https://www.nhs.uk/mental-health/children-and-young-adults/advice-for-parents/anxiety-in-children/",
+    "format": "웹"
+  },
+  {
+    "id": "AK10",
+    "key": "ynspeech",
+    "publisher": "CHSA · ASHA",
+    "title": "Learning More Than One Language",
+    "note": "여러 언어의 사용과 노출은 상황마다 다르고 그 자체가 언어장애의 원인은 아니다.",
+    "url": "https://www.asha.org/public/speech/development/learning-more-than-one-language/",
+    "format": "웹"
+  },
+  {
+    "id": "AK11",
+    "key": "yfood",
+    "publisher": "영국 NHS",
+    "title": "Food allergies in babies and young children",
+    "note": "표시를 확인하고 개별 진료 지침을 따른다. 중증 의심 시 즉시 응급대응한다.",
+    "url": "https://www.nhs.uk/baby/weaning-and-feeding/food-allergies-in-babies-and-young-children/",
+    "format": "웹"
+  },
+  {
+    "id": "AK12",
+    "key": "ycolic",
+    "publisher": "영국 NHS",
+    "title": "Colic",
+    "note": "울음의 여러 원인과 상담이 필요한 상황을 확인한다. 울음만으로 원인을 정하지 않는다.",
+    "url": "https://www.nhs.uk/conditions/colic/",
+    "format": "웹"
+  },
+  {
+    "id": "AK13",
+    "key": "ycry",
+    "publisher": "영국 NHS",
+    "title": "Soothing a crying baby",
+    "note": "오후·저녁에 몰리는 울음과 양육자의 피로, 안전하게 도움을 구하는 상황을 참고했다.",
+    "url": "https://www.nhs.uk/baby/caring-for-a-newborn/soothing-a-crying-baby/",
+    "format": "웹"
+  },
+  {
+    "id": "S10",
+    "key": "kasayear",
+    "publisher": "우주항공청",
+    "title": "「2027년 월력요항」 발표",
+    "note": "주 5일 근무 시 2026년 120일, 2027년 119일 휴일. 설·추석 연휴와 대체공휴일 대조에 사용했다.",
+    "url": "https://www.kasa.go.kr/prog/plcyBrf/brief/kor/sub01_01_04/view.do?plcyBrfNo=431",
+    "format": "웹"
+  },
+  {
+    "id": "S11",
+    "key": "kpolicy",
+    "publisher": "인사혁신처 · 정책브리핑",
+    "title": "올해부터 노동절, 제헌절 공휴일로",
+    "note": "2026년 4월 발표 기준을 참고했다. 향후 선거일이나 임시공휴일은 게임에서 예측하지 않는다.",
+    "url": "https://www.korea.kr/briefing/pressReleaseView.do?newsId=156758983",
+    "format": "웹"
+  },
+  {
+    "id": "S12",
+    "key": "schooldate1",
+    "publisher": "학장초등학교",
+    "title": "2026학년도 학사 일정",
+    "note": "여름방학 7월 17일~8월 27일. 겨울방학과 학년말 방학 사이에 1월 개학식이 있다. 현장 사례.",
+    "url": "https://school.busanedu.net/hakjang-e/cm/cntnts/cntntsView.do?mi=641693&cntntsId=8438",
+    "format": "웹"
+  },
+  {
+    "id": "S13",
+    "key": "schooldate2",
+    "publisher": "명호초등학교",
+    "title": "2026학년도 학사 운영 및 일과 운영 안내",
+    "note": "여름방학 7월 24일~8월 31일. 4교시 종료 12시, 점심 후 5교시는 13시 40분까지. 방학 중 돌봄 운영은 별도 안내한다.",
+    "url": "https://school.busanedu.net/myungho-e/cm/cntnts/cntntsView.do?mi=662526&cntntsId=6261",
+    "format": "웹"
+  },
+  {
+    "id": "S14",
+    "key": "schooldate3",
+    "publisher": "금강초등학교",
+    "title": "2026학년도 학사 일정",
+    "note": "여름방학식 7월 21일, 2학기 개학식 9월 1일. 인근 학교끼리도 방학 날짜가 다르므로 게임에 예시 학교 달력을 두었다.",
+    "url": "https://school.busanedu.net/geumgang-e/cm/cntnts/cntntsView.do?mi=633467&cntntsId=12032",
+    "format": "웹"
+  }
+]

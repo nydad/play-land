@@ -1,0 +1,10 @@
+dist/
+qa/
+node_modules/
+*.pyc
+__pycache__/
+src/game/data.js
+src/gallery/records.js
+src/data/catalog.json
+src/data/cases.json
+src/data/episodes.json

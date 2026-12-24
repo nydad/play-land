@@ -55,4 +55,5 @@ const extraArt = [
   'pals-boy',
   'troubles',
   'winter',
+  'examcrowd',
 ]

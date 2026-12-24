@@ -4,10 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#262340" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
-    <meta name="game-version" content="3.1.0" data-live />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+    <meta name="game-version" content="4.0.0" data-live />
     <title>학부모 1회차 · 대학 가는 길 8년</title>
-    <meta name="description" content="초5 봄부터 대학 원서까지. 방향을 정하면 날짜가 흐르고, 일이 벌어진다. 한국 학부모로 사는 육성 게임." />
+    <meta name="description" content="초등학교 5학년부터 대학 원서를 쓸 때까지, 한국 학부모가 되어 아이를 키우는 게임. 세 달마다 방향을 정하면 그사이에 여러 일이 생겨요." />
     <link rel="preload" href="assets/title-2a3689451461.webp" as="image" fetchpriority="high" />
     <style>
       .st-hello:only-child img { animation-play-state: paused }
@@ -15,21 +15,23 @@
       .st-wait { position: absolute; left: 24px; bottom: 24px; margin: 0; padding: 6px 14px 8px; background: #2a1b33; color: #fff4d7; font: 700 16px/1.4 Gal, monospace }
       noscript { position: fixed; z-index: 9; inset: 0 0 auto; padding: 12px; background: #fff4d7 }
     </style>
-    <link rel="stylesheet" href="game-6c0b5483e240.css" />
+    <link rel="stylesheet" href="game-6486e1b6e168.css" />
     <link rel="author" href="./assets/LICENSE.txt" title="글꼴 이용 조건" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="ko_KR" />
     <meta property="og:site_name" content="play land" />
     <meta property="og:title" content="학부모 1회차 · 대학 가는 길 8년" />
-    <meta property="og:description" content="초5 봄부터 대학 원서까지. 방향을 정하면 날짜가 흐르고, 일이 벌어진다. 한국 학부모로 사는 육성 게임." />
+    <meta property="og:description" content="초등학교 5학년부터 대학 원서를 쓸 때까지, 한국 학부모가 되어 아이를 키우는 게임. 세 달마다 방향을 정하면 그사이에 여러 일이 생겨요." />
     <meta property="og:url" content="https://nydad.github.io/play-land/k-ipsi/" />
     <meta property="og:image" content="https://nydad.github.io/play-land/k-ipsi/card.webp" />
     <meta property="og:image:alt" content="벚꽃 핀 학교 가는 길, 아이의 가방 끈을 고쳐 매 주는 부모의 손과 학부모 1회차 로고" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="apple-mobile-web-app-title" content="play land" />
-    <link rel="icon" href="../icon.svg" type="image/svg+xml" />
-    <link rel="manifest" href="../manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="학부모 1회차" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <link rel="icon" href="./icons/icon-48.png" type="image/png" sizes="48x48" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
   </head>
   <body>
     <main id="book" data-view="start">
@@ -54,12 +56,12 @@
           <div id="caption"></div>
           <div id="under"></div>
         </div>
-        <section id="paper" tabindex="-1" aria-live="polite"><div class="st"><div class="st-world"><div class="st-year st-hello on"><img src="assets/title-2a3689451461.webp" data-art="title" alt="" /></div></div><p class="st-wait">게임을 펼치고 있어요</p></div></section>
+        <section id="paper" tabindex="-1" aria-live="polite"><div class="st"><div class="st-world"><div class="st-year st-hello on"><img src="assets/title-2a3689451461.webp" data-art="title" alt="" /></div></div><p class="st-wait">게임을 불러오고 있어요</p></div></section>
       </div>
       <footer id="foot"></footer>
     </main>
     <dialog id="pop"><div id="inside"></div></dialog>
-    <noscript>이 게임은 자바스크립트를 사용하는 브라우저가 필요합니다.</noscript>
-    <script src="game-30b64ea3e76c.js"></script>
+    <noscript>이 게임을 하려면 브라우저에서 자바스크립트를 켜야 해요.</noscript>
+    <script src="game-f663a4cc163a.js"></script>
   </body>
 </html>

@@ -49,4 +49,5 @@ const extraArt = [
   'buddy3',
   'people3',
   'worried',
+  'meals',
 ]

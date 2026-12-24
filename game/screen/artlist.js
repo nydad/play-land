@@ -56,4 +56,5 @@ const extraArt = [
   'troubles',
   'winter',
   'examcrowd',
+  'bowed',
 ]

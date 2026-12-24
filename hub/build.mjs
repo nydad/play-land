@@ -15,6 +15,7 @@
 // site-dist/
 //   index.html, hub.css, hub.js, manifest.webmanifest, icons   the hub (play land), installs as one app
 //   sw.js                                                       the one service worker (scope ./)
+//   k-ipsi/sw.js                                                학부모 1회차's own (its folder only, caches named kipsi-*)
 //   acorn-guard/, tuna-land/, ghost-slugger/, k-ipsi/, yuga/              the games, built with PLAY_LAND_SITE=1
 //   acorn-guard/sw.js                                           retires Acorn Guard v2.0's own worker
 //   apk/                                                        APK files, when present
@@ -40,6 +41,8 @@ const out = APP ? path.join(hub, 'app-dist') : path.join(root, 'site-dist');
 const OWN_BUILD = { 'ghost-slugger': 'scripts/build.mjs', 'k-ipsi': 'web.mjs', 'yuga': 'web.mjs' };
 // Its page links its own manifest and iPhone icon by bare name ('manifest.webmanifest', 'icon-180.png').
 const OWN_LINKS = { 'ghost-slugger': { manifest: 'href="manifest.webmanifest"', touch: 'href="icon-180.png"' } };
+// Installs as an app of its own: its page keeps its own manifest, icon, name and service worker (k-ipsi/web.mjs).
+const OWN_APP = { 'k-ipsi': ['manifest.webmanifest', 'sw.js', 'icons/icon-192.png', 'icons/apple-touch-icon.png'] };
 const SITE_ONLY = ['ghost-slugger', 'k-ipsi', 'yuga'];
 const GAMES = ['acorn-guard', 'tuna-land', ...SITE_ONLY].filter(game => !APP || !SITE_ONLY.includes(game));
 // PLAY_LAND_KEEP: the games built anyway (the rest come from the live copy).
@@ -116,7 +119,12 @@ for (const game of SHOWN) {
     { cwd: dir, stdio: 'inherit', env: { ...process.env, PLAY_LAND_SITE: '1' } });
   if (run.status !== 0) fail(`${game} build failed`);
   versions[game] = versionOf(dir);
-  // Installing from a game page installs play land: the page links the hub's manifest, and the iPhone
+  if (OWN_APP[game]) {
+    const missing = OWN_APP[game].filter(name => !existsSync(path.join(out, game, name)));
+    if (missing.length) fail(`${game}: its own app has no ${missing.join(', ')}`);
+    continue;
+  }
+  // Installing from another game page installs play land: the page links the hub's manifest, and the iPhone
   // home-screen name and icon are play land's too.
   const page = path.join(out, game, 'index.html');
   let html = read(page);

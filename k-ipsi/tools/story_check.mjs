@@ -57,7 +57,7 @@ const keyText = {
   topic: '학원 학교 친구 가족 부부 할머니 직장 돈 몸 폰 사랑 꿈 이웃 명절 입시 집 사춘기 놀이',
   mark: '나서기 기다리기 밀기 쉬게 돈 아끼기 함께 규칙 웃기 묻기 정보 맡기기',
   form: 'scene chat bill letter call',
-  mini: 'route rush rubric experiment notice clinic talk boxes move',
+  mini: 'route rush notice talk move',
   run: 'walk write doze sleep cheer phone down ride talk rest',
   light: 'day dusk night rain snow',
   fx: '의욕 피로 스트레스 꾸준 집중 스스로 친구 신뢰 짝신뢰 부부 체력 짝체력 짜증 정보 운 현금 대학통장 국어 수학 영어 사회 과학 표현 인문 자연 의약 예술',

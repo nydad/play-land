@@ -1,5 +1,6 @@
 'use strict'
-// 시험 보는 날. 전날 밤에 한 번 고르고, 점수가 나온 날에는 식탁에서 한 과목씩 뒤집어 본다.
+// 시험 보는 날. 전날 밤에 한 번 고르고, 점수가 나온 날에는 식탁에서 시험지를 뒤집어 본다.
+// 다섯 장을 하나씩 뒤집는 것은 세 번뿐이고(byOne), 나머지 시험은 네 장을 펴 놓고 가장 많이 바뀐 한 장만 뒤집는다.
 // 전날 밤에 고른 것은 s.eve 에, 받은 날의 셈은 s.examDay 에 적는다.
 // 화면을 다시 열거나 저장했다 이어 해도 이 둘을 보고 이어 가서 같은 셈을 두 번 하지 않는다.
 const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (() => {
@@ -412,7 +413,7 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
       '반 애들도 다 어려웠다고 한다.',
       '{아이}이/가 점수를 손으로 가리고 있다.',
       '원래 이렇게 나오는 거냐고 묻는데 나도 잘 모르겠다.',
-      '“초등학교 때 시험이 쉬웠나 봐.”',
+      { if: (s) => s.turn < 84, t: '“초등학교 때 시험이 쉬웠나 봐.”' },
       '“어떻게 나오는지 알았으니까 다음엔 잘 볼 거야.”',
     ],
   }
@@ -548,9 +549,9 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
       tip: '저녁에 {과목}을/를 하는 날이 하루도 없어요. 오늘 다시 푼 만큼 다음 시험에서 2점쯤 더 나와요.',
       face: 'home',
       then: [
-        '“학교에서 한 번 들은 게 다야.” 저녁 시간표를 보니 {과목} 하는 날이 없다. 주말에 틀린 것만 같이 풀었다.',
-        '“처음 보는 문제였어.” 교과서 맨 뒤에 있는 문제였다. 집에서 {과목} 책을 편 날이 없으니 그럴 만했다.',
-        '저녁 시간표를 월요일부터 일요일까지 봐도 {과목} 하는 날이 없다. 못 봤다고 뭐라고 할 일이 아니었다. 틀린 문제부터 같이 다시 풀었다.',
+        '“학교에서 한 번 들은 게 다야.” 집에서 따로 시킨 적이 없으니 그럴 만했다. 주말에 틀린 것만 같이 풀었다.',
+        '“처음 보는 문제였어.” 교과서 맨 뒤에 있는 문제였다. 집에서 {과목} 책을 편 날이 없으니 처음 볼 수밖에 없다.',
+        '{과목} 문제집을 펴 보니 앞의 두 장만 풀고 뒤는 새 책이다. 언제 하라고 정해 준 적이 없으니 {아이}만 뭐라고 할 일이 아니었다. 틀린 문제부터 같이 다시 풀었다.',
       ],
     },
     {
@@ -689,7 +690,7 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
       fx: '의욕+3 신뢰+2',
       tip: '실력은 {짐작}점쯤이에요. 이번에는 운도 좋았어요.',
       then: [
-        '“찍은 게 네 개 다 맞았어.” {아이}이/가 목소리를 낮췄다. {다른부모}한테는 실력이라고 하기로 했다.',
+        '“{과목}은/는 찍은 게 네 개 다 맞았어.” {아이}이/가 목소리를 낮췄다. {다른부모}한테는 실력이라고 하기로 했다.',
         '“아침에 버스에서 본 쪽이 나왔어.” 그날 버스에서까지 책을 보길래 진작 좀 하지 그랬냐고 핀잔을 줬는데, 그때 본 게 나왔단다.',
       ],
     },
@@ -847,6 +848,14 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
   }
   // 견줄 지난 시험이 없는 날. 고등학교 첫 시험은 다 같이 떨어지는 시험이라 중학교 점수와 견주지 않는다.
   const freshStart = (slip) => slip.diff == null || slip.turn === 85
+  // 다섯 장을 하나씩 뒤집어 보는 시험. 중학교 첫 시험, 고등학교 첫 시험, 고3의 마지막 내신이다.
+  const byOne = (slip) => slip.diff == null || slip.turn === 85 || slip.turn === 112
+  // 나머지 시험에서 엎어 둘 한 장. 약속한 과목이 있으면 그것이고, 없으면 가장 많이 바뀐 과목이다.
+  function keptDown(slip, bet) {
+    if (bet) return bet.sub
+    const far = slip.rows.map((r) => Math.abs(r.diff ?? r.score - r.avg))
+    return far.indexOf(Math.max(...far))
+  }
   // 오늘이 어떤 날인지와, 이야기할 과목 둘(low 처진 과목, high 잘 본 과목)
   function moodOfDay(slip, bet) {
     const rows = slip.rows,
@@ -1195,14 +1204,16 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
   // 작은 휴대폰에서는 셋째 물건이 맨 아래 가족 줄에 걸린다. 걸린 만큼만 화면을 올린다.
   // 가족 줄과 그림이 1초 가까이 움직이다 멎으므로 몇 번 나눠 본다.
   function seeAll(waits = [0, 300, 700, 1200]) {
-    const last = [...document.querySelectorAll('.ed-pick')].at(-1),
+    const last = [...document.querySelectorAll('.ed-pick')].at(-1) || document.querySelector('.ed-go .fl-next'),
       paper = $('paper')
     fitStage()
     if (!last || !onPhone()) return
     for (const ms of waits)
       setTimeout(() => {
         if (!last.isConnected || last.disabled) return
-        const floor = Math.min(paper.getBoundingClientRect().top, innerHeight - paper.offsetHeight),
+        // 시험지가 한 줄로 모이는 동안 잰 그림은 너무 크다. 멎은 다음에 다시 잰다.
+        if (ms) fitStage()
+        const floor = paper.offsetHeight ? Math.min(paper.getBoundingClientRect().top, innerHeight - paper.offsetHeight) : innerHeight,
           over = last.getBoundingClientRect().bottom + 6 - floor
         if (over > 1 && over < 140) window.scrollBy(0, over)
       }, ms)
@@ -1300,8 +1311,8 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
   }
 
   // 한 장의 표정. 지난 시험이 없으면 전교 평균과 견준다.
-  const tierOf = (r) =>
-    r.diff == null
+  const tierOf = (r, debut) =>
+    debut || r.diff == null
       ? r.score - r.avg >= 6
         ? 'good'
         : r.score - r.avg >= -5
@@ -1330,20 +1341,21 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
   }
   const arrow = (d) => (d == null ? '' : d > 0 ? '▲' + d : d < 0 ? '▼' + -d : '그대로')
   const swayed = (d) => (d == null || !Math.round(d) ? 'same' : d > 0 ? 'up' : 'down')
-  function paperSheet(r, k, i, open, fn) {
-    const move =
-        r.diff == null
+  function paperSheet(r, k, i, open, fn, debut) {
+    const plain = debut || r.diff == null,
+      move =
+        plain
           ? `전교 평균 ${Math.round(r.avg)}점`
           : r.diff
             ? `지난번보다 ${Math.abs(r.diff)}점 ${r.diff > 0 ? '올랐어요' : '내렸어요'}`
             : '지난번과 같아요',
-      note = r.diff == null ? `평균 ${Math.round(r.avg)}` : arrow(r.diff),
+      note = plain ? `평균 ${Math.round(r.avg)}` : arrow(r.diff),
       said = `${r.sub} ${r.score}점, ${move}`,
       name = open ? said : r.sub + ' 시험지 뒤집기'
     return btn(
       `<span class="ed-turn"><span class="ed-back"><b>${r.sub}</b></span>` +
         `<span class="ed-front"><b>${r.sub}</b>` +
-        `<strong>${r.score}</strong><em class="${swayed(r.diff)}">${note}</em></span></span>`,
+        `<strong>${r.score}</strong><em class="${swayed(plain ? null : r.diff)}">${note}</em></span></span>`,
       fn,
       `ed-paper p${i}` + (open ? ' open' : ''),
       open,
@@ -1375,9 +1387,10 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
         : ''
     if (e.pick === 'sleep') {
       const back = sum((e.back || []).filter((_, k) => slip.rows[k]?.score < 100))
-      return back > 0 ? `시험 전날 일찍 재운 덕에 다섯 과목을 합쳐 ${back}점 더 나왔어요.` : ''
+      // 1점이나 2점 올랐다고 하면 일찍 재운 게 헛일로 읽힌다.
+      return back > 3 ? `시험 전날 일찍 재운 덕에 다섯 과목을 합쳐 ${back}점 더 나왔어요.` : ''
     }
-    return tell(s, '시험 전날 갖다준 과일로 점수가 오르지는 않았지만, {아이}이/가 고마워했어요.')
+    return ''
   }
 
   function marksView(item) {
@@ -1409,25 +1422,31 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
       }
     }
     const bet = promised(s, slip),
-      open = (day.open ||= day.seen ? [1] : []),
-      order = (day.order ||= orderOf(slip, bet, open)),
-      last = order.at(-1),
+      one = byOne(slip),
       { tone, won, low, high, debut } = moodOfDay(slip, bet),
       star = tone === 'good' ? high : low
-    day.intro ||= school(s, 'table', tableOpen, { debut, turn: slip.turn, 본과목: open.length ? slip.rows[open[0]].sub : '' })
+    if (!one && !day.order) {
+      const down = keptDown(slip, bet)
+      day.open = slip.rows.map((_, k) => k).filter((k) => k !== down)
+      day.order = [...day.open, down]
+    }
+    const open = (day.open ||= day.seen ? [1] : []),
+      order = (day.order ||= orderOf(slip, bet, open)),
+      last = order.at(-1)
+    if (one) day.intro ||= school(s, 'table', tableOpen, { debut, turn: slip.turn, 본과목: open.length ? slip.rows[open[0]].sub : '' })
     save()
 
     resetView('story')
     navBar()
     const scene = (face) =>
-      setScene(s, { place: 'kitchenNight', who: 'child', face, light: 'night', tag: '우리 집 식탁' })
+      setScene(s, { place: 'kitchenNight', who: 'child', face, light: 'night', tag: slip.name + ' 점수 나온 날' })
     $('time').textContent = stamp(s) + ' ' + weekNames[s.week]
     $('week').innerHTML = ''
     $('stamp').innerHTML = ''
     // 식탁은 글 칸 위쪽에 놓는다. 그림 위에 올리면 점수를 보는 아이 얼굴이 가려진다.
     $('caption').innerHTML =
       '<div class="ed-table"><div class="ed-papers">' +
-      order.map((k, i) => paperSheet(slip.rows[k], k, i, open.includes(k), () => touch(k))).join('') +
+      order.map((k, i) => paperSheet(slip.rows[k], k, i, open.includes(k), () => touch(k), debut)).join('') +
       '</div></div><div class="ed-talk" role="status"></div>'
     const table = $('caption').firstElementChild,
       sheetOf = (k) => table.querySelector(`[data-k="${k}"]`)
@@ -1437,8 +1456,8 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
     // 저절로 뒤집히기까지 남은 시간이 단추 밑에 줄어드는 줄로 보인다.
     function wait(ms, word) {
       flowClear()
-      // 두 번째 시험부터는 남은 장을 한꺼번에 뒤집어도 된다. 시험마다 다섯 장을 다 눌러야 하면 지겹다.
-      const more = !debut && tapOn() && left().length > 1
+      // 다섯 장을 하나씩 다 누르기 싫으면 한꺼번에 뒤집어도 된다.
+      const more = tapOn() && left().length > 1
       $('under').innerHTML = `<div class="ed-go">${btn(word, step, 'gold wide fl-next')}${more ? btn('한꺼번에', rush, 'ed-rush') : ''}</div>`
       const button = $('under').querySelector('.fl-next')
       button.style.setProperty('--wait', ms * flow.warp + 'ms')
@@ -1447,6 +1466,7 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
       button.classList.toggle('still', !goes)
       flowSync()
       if (goes) flowWait(ms, step).page = true
+      seeAll()
     }
     function step() {
       const [k, more] = left()
@@ -1454,16 +1474,18 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
       if (more == null && !day.hush) return hush(k)
       flip(k)
     }
-    const waiting = (rose) => (bet ? 'shy' : rose ? 'giggle' : 'uneasy')
+    const waiting = (rose) => (bet ? 'shy' : rose ? 'giggle' : 'uneasy'),
+      rose = (k) => ((debut ? null : slip.rows[k].diff) ?? slip.rows[k].score - slip.rows[k].avg) >= 3
+    function sayLast(k) {
+      const kind = bet ? 'bet' : rose(k) ? 'up' : 'down'
+      day.hush = fresh(s, 'last-' + kind, lastSaid[kind], { 과목: slip.rows[k].sub, 목표: bet?.goal })
+    }
     // 마지막 한 장 앞에서는 한 번 멈춘다.
     function hush(k) {
-      const r = slip.rows[k],
-        rose = (r.diff ?? r.score - r.avg) >= 3,
-        kind = bet ? 'bet' : rose ? 'up' : 'down'
-      day.hush = fresh(s, 'last-' + kind, lastSaid[kind], { 과목: r.sub, 목표: bet?.goal })
+      sayLast(k)
       save()
       table.classList.add('hush')
-      scene(waiting(rose))
+      scene(waiting(rose(k)))
       talk(`<p class="fl-text">${quoted(day.hush)}</p>`)
       sfx('heart')
       wait(2600 * pace(), '마지막 장 뒤집기')
@@ -1487,7 +1509,7 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
     function flip(k) {
       const r = slip.rows[k],
         vowed = bet?.sub === k,
-        tier = vowed ? (won ? 'met' : 'missed') : tierOf(r),
+        tier = vowed ? (won ? 'met' : 'missed') : tierOf(r, debut),
         paper = sheetOf(k),
         [face, noise] = looks[tier]
       open.push(k)
@@ -1495,6 +1517,8 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
         words = { 과목: r.sub, 점: r.score, 차: Math.abs(r.diff ?? 0), d: r.diff ?? 0, more: rest > 0, ...(vowed && betWords(slip, bet)) },
         said = fresh(s, 'flip-' + tier, flipSaid[tier], words),
         help = earned(slip, k)
+      // 껐다 켜도 마지막에 본 한 장부터 이어진다.
+      day.told = { k, said, help }
       save()
       sfx('page')
       table.classList.remove('hush')
@@ -1510,15 +1534,24 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
         if (open.at(-1) !== k || table.matches('.all')) return
         sfx(noise)
         scene(tier === 'down2' && r.diff <= -15 ? 'tears' : face)
-        talk(
-          `<p class="fl-text"><b class="ed-sub">${r.sub} ${r.score}점</b> ${quoted(said)}</p>` +
-            (help ? `<p class="ed-help">${icon('hand', 18)} <span>${help}</span></p>` : ''),
-        )
+        // 한 장만 뒤집는 날에는 아이의 말을 평균과 보기 옆에 같이 적는다. 누를 것이 하나 준다.
+        if (!one) return void setTimeout(() => table.isConnected && !table.matches('.all') && total(), calm() ? 0 : 420)
+        talk(toldLine())
+        seeAll()
       })
+      if (!one) return
       const more = help ? 1100 : 0
       wait(roll + (more + (rest ? 600 + said.length * 28 : 1300)) * pace(), rest ? '다음 장 뒤집기' : '다 봤다')
     }
 
+    // 방금 뒤집은 한 장의 점수와 아이의 말
+    const toldLine = () => {
+      const { k, said, help } = day.told
+      return (
+        `<p class="fl-text"><b class="ed-sub">${slip.rows[k].sub} ${slip.rows[k].score}점</b> ${quoted(said)}</p>` +
+        (help ? `<p class="ed-help">${icon('hand', 18)} <span>${help}</span></p>` : '')
+      )
+    }
     function total() {
       flowClear()
       const lost = bet && !won
@@ -1536,7 +1569,7 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
         ? ['good', '약속', '지켰다']
         : lost
           ? ['bad', bet.goal - slip.rows[bet.sub].score + '점', '모자람']
-          : tone === 'good'
+          : tone === 'good' && (debut || !slip.rows.some((r) => r.diff <= -5))
             ? ['good', '참 잘', '했어요']
             : ['', '부모님', '확인']
       const first = !table.matches('.all')
@@ -1552,7 +1585,9 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
       day.says ||= saysFor(lost)
       save()
       const heard = day.heard,
-        words = heard ? heard.then : day.line,
+        // 한 장만 뒤집은 날에는 그 과목 이야기만 적는다. 약속이 걸린 날에는 지켰는지가 먼저다.
+        react = !one && !heard && !won && !lost && day.told,
+        words = heard ? heard.then : react ? react.said : day.line,
         text = revealed(quoted(words), speed()),
         mean = (n) => Number(n).toFixed(1).replace(/\.0$/, ''),
         gap = freshStart(slip) ? null : +mean(slip.diff)
@@ -1562,7 +1597,7 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
             ? `<em class="same">전교 평균 ${mean(slip.avg)}</em>`
             : `<em class="${swayed(gap)}">${slip.than || '지난 시험보다'} ${arrow(gap)}</em>`) +
           `<i class="ed-seal ${seal[0]}"${first ? '' : ' style="animation:none"'}>${seal[1]}<br>${seal[2]}</i>` +
-          `</p><p class="fl-text">${text.html}</p>` +
+          `</p><p class="fl-text">${react ? `<b class="ed-sub">${slip.rows[react.k].sub} ${slip.rows[react.k].score}점</b> ` : ''}${text.html}</p>` +
           (heard
             ? `<div class="ed-learnt">${chipRow(movedChips(s, heard.moved))}` +
               (heard.tip ? `<p class="fl-extra learn">${icon('hand', 18)} <span>${heard.tip}</span></p>` : '') +
@@ -1627,8 +1662,9 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
       const good = tone === 'good',
         about = good ? high : low,
         why = heardAbout(s, slip, about, good)
+      // 약속을 지킨 날에는 저녁을 더 늘리자는 말을 꺼내지 않는다. 다음 계절 토요일은 아이가 정하기로 했다.
       return [
-        {
+        !won && {
           art: 'evening',
           say: day.says.evening,
           hint:
@@ -1646,15 +1682,15 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
           art: 'hear',
           say: day.says.hear,
           chips: effectChips(s, tell(s, why.why.fx, why.words)),
-          go: leaveWith(1, 'hear', () => hear(s, slip, about, good, day.says.hear)),
+          go: leaveWith(won ? 0 : 1, 'hear', () => hear(s, slip, about, good, day.says.hear)),
         },
         {
           art: good ? 'chicken' : 'fridge',
           say: day.says.fridge,
           chips: effectChips(s, fridgeFx[tone]),
-          go: leaveWith(2, 'fridge', () => onFridge(s, slip, star, tone, day.says.fridge)),
+          go: leaveWith(won ? 1 : 2, 'fridge', () => onFridge(s, slip, star, tone, day.says.fridge)),
         },
-      ]
+      ].filter(Boolean)
     }
     // 약속을 못 지킨 날. 까닭은 고르기 전에 들어 볼 수 있고, 듣는다고 하루가 끝나지는 않는다.
     function lostPicks(heard) {
@@ -1698,11 +1734,20 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
 
     tune('wait')
     if (!left().length) return total()
-    scene(day.hush ? waiting((slip.rows[last].diff ?? 0) >= 3) : 'home')
-    if (day.hush) table.classList.add('hush')
+    if (!one && !day.hush) sayLast(last)
+    save()
+    scene(day.hush ? waiting(rose(last)) : 'home')
+    if (day.hush && one) table.classList.add('hush')
+    if (!day.hush && day.told) {
+      talk(toldLine())
+      return wait(2600 * pace(), '다음 장 뒤집기')
+    }
     const text = revealed(quoted(day.hush || day.intro), speed())
     talk(`<p class="fl-text">${text.html}</p>`)
-    wait((text.ms + 1300) * Math.max(0.5, reading()), day.hush ? '마지막 장 뒤집기' : '한 장 뒤집기')
+    wait(
+      (text.ms + 1300) * Math.max(0.5, reading()),
+      !one ? slip.rows[last].sub + ' 시험지 뒤집기' : day.hush ? '마지막 장 뒤집기' : '한 장 뒤집기',
+    )
   }
   return { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay }
 })()

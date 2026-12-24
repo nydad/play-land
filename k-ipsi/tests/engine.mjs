@@ -10,7 +10,7 @@ import { stop } from './kit.mjs'
 const plain = new Set(
   `base words locations highs school aspiration careers endings memories
   stories-a stories-b stories-c stories-d stories-e stories-f stories-z stories-g stories-p stories-q stories-m feed feed-home crises
-  spells promises slides affairs affairs-a affairs-b affairs-c affairs-d affairs-e affairs-f affairs-g affairs-h affairs-i affairs-j affairs-k affairs-l affairs-m affairs-n affairs-o affairs-p affairs-q nature clues-a clues-b clues-c clues-d clues-e after-a after-b after-c after-d outlook course calendar examday once handed fund mind awards deadline`.split(/\s+/),
+  spells promises slides affairs affairs-a affairs-b affairs-c affairs-d affairs-e affairs-f affairs-g affairs-h affairs-i affairs-j affairs-k affairs-l affairs-m affairs-n affairs-o affairs-p affairs-q hear house nature clues-a clues-b clues-c clues-d clues-e after-a after-b after-c after-d yeardays outlook course calendar examday once handed fund mind awards deadline lastyear`.split(/\s+/),
 )
 export const missing = []
 // 상장 모음은 저장 칸을 읽는다. 화면 없이 돌 때는 늘 빈 칸이다.

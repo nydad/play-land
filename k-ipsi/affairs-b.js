@@ -168,6 +168,7 @@ affairStories.push(
       },
       {
         say: '옆에 누워 왜 잠이 안 오는지 듣는다',
+        mini: 'talk',
         mark: '함께', plain: true,
         heat: -6,
         fx: '신뢰+6 체력-6 피로-2',

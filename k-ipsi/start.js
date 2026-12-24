@@ -914,6 +914,9 @@ const { home, prologue, help, careerStep } = (() => {
     const left = z ? 10 - year(z) : 8
     return left > 0 ? [String(left), '년'] : ['1', '년 더']
   }
+  // 걸리는 시간. 1초에 8자에서 12자를 읽는 사람으로 어림한 값이다(한 학년 13분에서 30분, 고3 한 해 20분에서 30분).
+  const gradeTime = '20~30분',
+    shortTime = '30분쯤'
   function home(again) {
     resetView('start', !again)
     $('book').dataset.view = 'start'
@@ -930,12 +933,12 @@ const { home, prologue, help, careerStep } = (() => {
       btn(autoOn() ? '자동 켬' : '자동 플레이', () => autoSheet(), autoOn() ? 'st-auto' : '') +
       (typeof Sound === 'undefined' ? '' : btn(`<span id="sound-toggle">${soundName()}</span>`, soundToggle))
     const more = [
-      typeof jumpIntro === 'function' ? btn('고1부터 시작하기', () => wipe(() => stepName('jump'))) : '',
       typeof albumView === 'function'
         ? btn('졸업 앨범' + (wall?.found ? ` ${wall.found}/${wall.all}` : ''), albumView)
         : '',
       btn('하는 법', help),
-      spare ? btn('저장해 둔 때로 가기', () => bookmarks()) : '',
+      // 저장해 둔 때가 있으면 그 창 안에서 꺼내고 넣는다. 빈 기기에서도 넣을 길은 있어야 한다.
+      spare ? btn('저장해 둔 때로 가기', () => bookmarks()) : btn(old ? '저장 꺼내기와 넣기' : '다른 데서 하던 저장 넣기', () => keepsafe.sheet()),
     ]
     const go = () => {
       clearFlow()
@@ -950,8 +953,8 @@ const { home, prologue, help, careerStep } = (() => {
       ? btn(
           `<canvas class="st-face" aria-hidden="true"></canvas><span><b>${
             old.end ? '졸업 편지 다시 보기' : '이어하기'
-          }</b><small>${tell(old, `{아이}, ${old.end ? '졸업' : stamp(old)}, {동네}`)}</small></span>`,
-          () => wipe(go),
+          }</b><small>${tell(old, `{아이}, ${old.end ? '졸업' : stamp(old)}, {동네}`)}</small>${visit.line(old)}</span>`,
+          () => visit.back(old, () => wipe(go)),
           'st-go st-resume',
         )
       : ''
@@ -962,8 +965,8 @@ const { home, prologue, help, careerStep } = (() => {
           <ol class="st-stops">${journey.map((y) => `<li><i>${y.when}</i></li>`).join('')}</ol></div>
         <div class="st-front">
           <h1 class="st-logo"><canvas role="img" aria-label="학부모 ${round}회차, 대학 가는 길 8년"></canvas></h1>
-          <div class="st-menu">${resume}${btn(
-            `<span><b>처음부터 시작하기</b><small>${
+          <div class="st-menu">${resume}<div class="st-two">${btn(
+            `<span><b>처음부터<span> 시작하기</span></b><small>${
               worth(old) > 1
                 ? tell(old, '{아이}네는 ‘바로 전 저장’에 남아요')
                 : round > 1
@@ -972,7 +975,17 @@ const { home, prologue, help, careerStep } = (() => {
             }</small></span>`,
             () => wipe(() => stepName('')),
             'st-go' + (old ? '' : ' st-first'),
-          )}<div class="st-more">${more.join('')}</div>${warn}</div>
+          )}${btn(
+            `<span><b>고3 한 해만<span> 하기</span></b><small>${shortTime}<span>, 3월부터 졸업까지</span></small></span>`,
+            () => wipe(() => stepYear()),
+            'st-go st-short',
+          )}</div><div class="st-more">${more.join('')}</div>${warn}
+          <p class="st-free">${
+            // 이어하기가 있으면 단추가 좁아 고3 한 해의 시간이 안 들어간다. 여기에 적는다.
+            resume
+              ? `한 학년에 ${gradeTime}, 고3 한 해만 하면 ${shortTime} 걸려요.`
+              : `설치, 로그인, 광고 없이 바로 해요. 한 학년에 ${gradeTime} 걸려요.`
+          }</p></div>
         </div>
       </div>`,
     )
@@ -1035,15 +1048,19 @@ const { home, prologue, help, careerStep } = (() => {
   const stepsOf = () => ['이름', '우리 집', '동네', ...(offered() ? ['경력'] : [])]
   function table(n, ask, body, next, go, back = [() => home(true), stepName, stepHome, stepTown][n]) {
     const el = paint(
-      `<div class="st st-make" data-step="${n}">
-        <div class="st-top">${btn('◀ 뒤로', () => back(), 'st-small st-back-step')}
+      `<div class="st st-make${fast() ? ' st-fast' : ''}" data-step="${n}">
+        <div class="st-top">${btn('◀ 뒤로', () => back(), 'st-small st-back-step')}${
+          fast()
+            ? '<p class="st-span">초5부터 졸업까지 8년</p></div>'
+            : `
           <ol class="st-road" aria-label="${stepsOf().length}단계 가운데 ${n + 1}단계">${stepsOf()
             .map(
               (v, i) =>
                 `<li class="${i < n ? 'past' : ''}"${i === n ? ' aria-current="step"' : ''}>${v}</li>`,
             )
             .join('')}</ol>
-          ${btn('그냥 시작 ▶▶', () => quick(n), 'st-small', false, '나머지는 추천대로 정해요')}</div>
+          ${btn('그냥 시작 ▶▶', () => quick(n), 'st-small', false, '나머지는 추천대로 정해요')}</div>`
+        }
         <h1 class="st-ask">${ask}</h1>
         <div class="st-set">${body}</div>
         <div class="st-foot">${btn(`<b>${next}</b>`, go, 'st-go st-next')}</div>
@@ -1066,8 +1083,22 @@ const { home, prologue, help, careerStep } = (() => {
   const tidy = (v) => v.replace(/[^가-힣a-zA-Z]/g, '').slice(0, 6)
   const calling = () => plan.name || givenNames[plan.girl][plan.pick[plan.girl]]
   const high = () => plan.goal === 'jump'
+  // 휴대폰에서는 이름만 정하면 바로 시작한다. 형편과 동네는 골라 두고 한 줄로 보여 준다. PC 는 세 걸음을 다 걷는다.
+  const phone = () => innerWidth <= 810
+  const fast = () => !!plan.fast && !high()
+  // 처음이면 은평구 맞벌이 집이고, 두 번째 아이부터는 지난번에 안 살아 본 동네 가운데 학원비가 남는 곳이다.
+  function luckyTown() {
+    const home = presets[plan.diff].area,
+      last = lastBook()
+    if (!last) return home
+    const near = towns.map((_, i) => i).filter((i) => i !== last.area && budget(i).nights > 2)
+    return near.length ? near[Math.floor(randomAt(plan.seed, 'start/town') * near.length)] : home
+  }
   // 우리말 이름은 '서윤이로', 영어 이름은 읽는 법을 알 수 없어 조사 없이 쓴다.
   const settled = (n) => (/^[a-z]+$/i.test(n) ? `‘${n}’, 이 이름으로 할게요` : calledName(n) + '로 할게요')
+
+  const named = (n) =>
+    !fast() || offered() ? settled(n) : /^[a-z]+$/i.test(n) ? `‘${n}’, 이 이름으로 시작하기` : calledName(n) + '로 시작하기'
 
   // 첫 걸음. 새 교과서에 이름을 쓴다.
   // 지은 이름을 듣고 아이가 하는 말. 앞에 걸리는 것부터 쓴다.
@@ -1139,7 +1170,10 @@ const { home, prologue, help, careerStep } = (() => {
     // 뒤에 나올 집 사진과 동네 사진을 미리 부른다.
     ;['daily', 'momdad4', 'rooms', 'homefocus', 'regions', 'moments3'].forEach(grab)
     if (typeof goal === 'string')
-      plan = { girl: 1, mom: 1, diff: 1, area: 0, name: '', pick: [0, 0], seed: Date.now(), goal }
+{
+      plan = { girl: 1, mom: 1, diff: 1, area: 0, name: '', pick: [0, 0], seed: Date.now(), goal, fast: phone() }
+      if (fast()) plan.area = luckyTown()
+    }
     const pair = (key, tag, names) =>
       `<div class="st-pair" role="group" aria-label="${tag}"><i>${tag}</i>${names
         .map(([v, name]) => `<button type="button" data-${key}="${v}">${name}</button>`)
@@ -1149,7 +1183,8 @@ const { home, prologue, help, careerStep } = (() => {
         <div class="st-bust"><canvas width="${SPRITE}" height="${SPRITE}"></canvas></div>${controls}</div>`
     const el = table(
       0,
-      '새 교과서에 아이 이름을 써 주세요<small>성향은 아이마다 달라요. 키우면서 하나씩 알아 가요.</small>',
+      '새 교과서에 아이 이름을 써 주세요' +
+        (fast() ? '' : '<small>성향은 아이마다 달라요. 키우면서 하나씩 알아 가요.</small>'),
       `<div class="st-den" aria-hidden="true"><canvas></canvas></div><i class="st-edge"></i>
       ${seat('me', pair('mom', '나는', rows('1,엄마 0,아빠')))}
       ${seat('kid', pair('girl', '아이는', rows('1,딸 0,아들')))}
@@ -1161,10 +1196,15 @@ const { home, prologue, help, careerStep } = (() => {
             enterkeyhint="done" aria-label="아이 이름" /></span></label>
         <button type="button" class="st-dice" aria-label="다른 이름 뽑기">
           <canvas width="22" height="22"></canvas></button>
-      </div>`,
+      </div>${fast() ? lot() : ''}`,
       '',
-      () => stepHome(),
+      () => (!fast() ? stepHome() : offered() ? stepCareer(begin, stepName) : begin()),
     )
+    const own = el.querySelector('.st-own')
+    own?.addEventListener('click', () => {
+      plan.fast = false
+      stepHome()
+    })
     const input = el.querySelector('input'),
       [mine, kids] = el.querySelectorAll('.st-seat'),
       nextText = el.querySelector('.st-next b'),
@@ -1204,7 +1244,7 @@ const { home, prologue, help, careerStep } = (() => {
     const call = (word, mood = 'sulky') => {
       const n = calling()
       input.placeholder = givenNames[plan.girl][plan.pick[plan.girl]]
-      nextText.textContent = settled(n)
+      nextText.textContent = named(n)
       speak(mine, /[가-힣]$/.test(n) ? n + particle(n, '아/야') + '!' : n + '!')
       const joke = plan.name && jokes.find(([test]) => test.test(n))
       const [said, face] = word
@@ -1229,7 +1269,7 @@ const { home, prologue, help, careerStep } = (() => {
         half = /[ㄱ-ㅎㅏ-ㅣㆍᆞᆢ]$/.test(raw)
       plan.name = clean
       noise('tick')
-      nextText.textContent = settled(calling())
+      nextText.textContent = named(calling())
       const my = ++wait
       // 글자를 아직 만드는 중이면 부르지 않고 기다린다.
       later(half ? 900 : 320, () => {
@@ -1320,6 +1360,13 @@ const { home, prologue, help, careerStep } = (() => {
     mother()
     press()
     call()
+  }
+  // 골라 둔 집 한 줄. 마음에 안 들면 집과 동네를 직접 고르러 간다.
+  function lot() {
+    const v = presets[plan.diff]
+    return `<div class="st-lot"><p><b>${towns[plan.area][0]}, ${v.name}</b>
+      <span>월급 ${manwon(v.salary[0] + v.salary[1])}, 통장 ${manwon(v.bank)}</span></p>
+      <button type="button" class="st-own">직접 고르기</button></div>`
   }
   function drawDice(g, n) {
     const p = plot(g, 0, 0)
@@ -1977,6 +2024,153 @@ const { home, prologue, help, careerStep } = (() => {
       },
     )
   }
+  // ── 고3 한 해 ─────────────────────────────────────────
+  // 앞의 일곱 해를 엔진이 굴린 집 세 채가 카드로 깔린다. 고르면 지난 일을 두세 줄로 보고 바로 고3 3월이다.
+  // 굴리는 데 한 채에 1초 안팎이 걸려서, 화면이 멈추지 않게 조금씩 나눠 굴리고 다 된 집부터 뒤집는다.
+  let houses = { seed: 0, used: [], list: [] }
+  const yearsPast = ['초5', '초6', '중1', '중2', '중3', '고1', '고2']
+  // 조금씩 굴린다. 화면이 바뀌면 멈춘다.
+  function growing(work, tick, done) {
+    const mine = turn,
+      step = () => {
+        if (mine !== turn) return
+        const r = work.step(14)
+        if (r) return done(r)
+        tick?.(work.part)
+        setTimeout(step, 0)
+      }
+    step()
+  }
+  function desk(cls, back, ask, body, foot) {
+    const el = paint(
+      `<div class="st st-make st-only ${cls}">
+        <div class="st-top">${btn('◀ 뒤로', back, 'st-small st-back-step')}<p class="st-span">고3 3월부터 졸업까지</p></div>
+        <h1 class="st-ask">${ask}</h1>
+        <div class="st-set">${body}</div>
+        <div class="st-foot">${foot}</div>
+      </div>`,
+    )
+    el.style.backgroundImage = wood()
+    fence()
+    noise('page')
+    return el
+  }
+  function stepYear(fresh) {
+    if (fresh || !houses.list.length) {
+      const seed = crypto.getRandomValues(new Uint32Array(1))[0] >>> 1
+      houses = { seed, used: houses.list.map((r) => r.kind), list: lastYear.deal(seed, houses.list.map((r) => r.kind)) }
+    }
+    const list = houses.list
+    const el = desk(
+      'st-deal',
+      () => home(true),
+      '어느 집의 고3을 맡을까요?',
+      `<div class="st-houses">${list
+        .map(
+          (_, i) =>
+            `<button type="button" class="st-house" data-house="${i}" disabled style="--i:${i}">
+              <span class="st-wait"><b>초5</b><i></i><small>일곱 해가 지나가요</small></span></button>`,
+        )
+        .join('')}</div>`,
+      `<div class="st-under">${btn('다른 집 보기', () => stepYear(true), 'st-again')}${btn(
+        '고1, 고2부터 하기',
+        () => wipe(() => stepName('jump')),
+        'st-longer',
+      )}</div>`,
+    )
+    const cards = [...el.querySelectorAll('.st-house')]
+    const show = (i) => {
+      const { z, kind } = list[i],
+        w = lastYear.words(z, kind),
+        b = cards[i]
+      b.innerHTML = `<span class="st-scene">${photoWithUs({ place: w.place, who: w.who, face: w.face, turn: z.turn }, z)}</span>
+        <span class="st-who"><b>${w.name}</b><small>${z.name}, ${w.home}</small><small>${tell(z, '나는 {나}, 아이는 {딸}')}</small>
+          <span class="st-facts">${w.facts.map(([k, v]) => `<i>${k} <u>${v}</u></i>`).join('')}</span></span>`
+      b.disabled = false
+      b.classList.replace('run', 'up')
+      b.addEventListener('click', () => {
+        noise('pick')
+        stepPast(i)
+      })
+    }
+    const next = (i) => {
+      if (i >= list.length) return
+      if (list[i].z) {
+        cards[i].classList.add('run')
+        show(i)
+        return next(i + 1)
+      }
+      const label = cards[i].querySelector('b'),
+        bar = cards[i].querySelector('i')
+      cards[i].classList.add('run')
+      growing(
+        lastYear.grower(list[i], () => list.map((r) => r.kind)),
+        (part) => {
+          label.textContent = yearsPast[Math.min(6, Math.floor(part * 7))]
+          bar.style.setProperty('--part', Math.round(part * 100) + '%')
+        },
+        (r) => {
+          list[i] = { ...list[i], ...r }
+          noise('pop')
+          show(i)
+          next(i + 1)
+        },
+      )
+    }
+    next(0)
+  }
+  // 고른 집의 지난 일곱 해. 이름은 여기서 바꿀 수 있다. 지난 글에도 이름이 들어 있어서 같은 씨앗으로 다시 굴린다.
+  function stepPast(i) {
+    const r = houses.list[i],
+      { z, kind } = r,
+      w = lastYear.words(z, kind),
+      photo = z.keepsakes.filter((k) => k.place != null).at(-1)
+    const el = desk(
+      'st-past',
+      () => stepYear(),
+      tell(z, '{아이}의 지난 일곱 해'),
+      `<div class="st-shown">${
+        photo ? `${photoWithUs(photo, z)}<p><b>${grades[photo.grade]}</b> ${photo.title}</p>` : ''
+      }</div>
+      <ul class="st-lines">${w.lines.map(([when, text]) => `<li><b>${when}</b><span>${text}</span></li>`).join('')}</ul>
+      <label class="st-rename"><span>${z.family.girl ? '딸' : '아들'} 이름</span>
+        <input type="text" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="아이 이름" />
+        <small>바꿔도 돼요</small></label>`,
+      btn(`<b>${calledName(z.name) + particle(calledName(z.name), '과/와')} 고3 시작하기</b>`, () => enter(), 'st-go st-next'),
+    )
+    const input = el.querySelector('input'),
+      go = el.querySelector('.st-next')
+    input.value = z.name
+    let busy = false,
+      wanted = false
+    const enter = () => {
+      // 이름 칸을 떠나자마자 눌렀으면 다시 굴리는 것이 끝난 뒤에 시작한다.
+      if (busy) return (wanted = true)
+      const mine = lastYear.settle(structuredClone(houses.list[i].z))
+      mine.edition = String(crypto.getRandomValues(new Uint32Array(1))[0])
+      moveInto(mine)
+    }
+    input.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return
+      e.preventDefault()
+      input.blur()
+    })
+    input.addEventListener('blur', () => {
+      const name = tidy(input.value) || z.name
+      input.value = name
+      if (name === houses.list[i].z.name || busy) return
+      busy = true
+      go.querySelector('b').textContent = `지난 일에 ${name} 이름을 적는 중`
+      growing(lastYear.grower(lastYear.again(r, { ...r.options, name })), null, (v) => {
+        houses.list[i] = { ...r, z: v.z, options: { ...r.options, name } }
+        if (wanted) {
+          busy = false
+          return enter()
+        }
+        stepPast(i)
+      })
+    })
+  }
   // ── 동네 엽서 ─────────────────────────────────────────
   // 동네 사진이 들어오기 전까지는 코드로 그린 엽서를 붙인다.
   const PW = 112,
@@ -2410,12 +2604,15 @@ const { home, prologue, help, careerStep } = (() => {
       noise: 'bell',
       turns: ['mid'],
       text: '“{나}, 나 이제 5학년이야! 위에 6학년밖에 없어!”\n신발 한 짝은 벌써 거실까지 날아갔다.',
+      // 휴대폰에서 바로 시작한 사람이 읽는 글. 1분 안에 첫 사건까지 가게 짧게 쓴다.
+      short: '“{나}, 나 이제 5학년이야!”\n신발 한 짝은 벌써 거실까지 날아갔다.',
     },
     {
       art: ['after', 1],
       form: 1,
       noise: 'page',
       text: '가방에서 가정통신문이 한 뭉치 나왔는데 전부 내일까지다.\n‘부모님이 바라는 장래 희망’ 칸이 비었다. 뭐라고 쓸까?',
+      short: '가정통신문에 ‘부모님이 바라는 장래 희망’ 칸이 있다.\n뭐라고 쓸까?',
       peek: 'kids',
       // 내가 쓴 것, 주고받은 말, 앨범에 남을 내 말과 그 뒤
       picks: [
@@ -2460,11 +2657,16 @@ const { home, prologue, help, careerStep } = (() => {
     },
   ]
   // 경력직 학부모는 같은 하루를 조금 다르게 산다.
-  const taleOf = (z) => {
-    const talk = trades.find((v) => v.key === z.flags.veteran)?.talk
+  // brief 는 휴대폰에서 이름만 정하고 온 사람이다. 신발과 조사서 두 장만 보고 바로 첫 사건으로 간다.
+  // 경력을 고른 사람에게는 그 경력이 나오는 부부 대화까지 보여 준다.
+  const taleOf = (z, brief) => {
+    const talk = trades.find((v) => v.key === z.flags.veteran)?.talk,
+      day = brief
+        ? tale.filter((v, i) => i < 2 || (talk && v.art === couple.art && v.turns)).map((v) => (v.short ? { ...v, text: v.short } : v))
+        : tale
     return !talk
-      ? tale
-      : tale.map((v) =>
+      ? day
+      : day.map((v) =>
           v.years
             ? {
                 ...v,
@@ -2536,7 +2738,28 @@ const { home, prologue, help, careerStep } = (() => {
     g.fillRect(0, 0, 553, 310)
     return c
   }
-  function prologue() {
+  // 첫날이 끝나고 맨 먼저 올 일. 읽자마자 무슨 일인지 아는 집안일이라 설명이 없어도 고를 수 있다.
+  // 3월에 올 이야기에 이 가운데 하나가 있으면 그것을 앞으로 당기고, 없으면 아직 안 본 것을 하나 더 넣는다.
+  const openers = 'a-materials a-worksheet a-motto a-chin'.split(' ')
+  function openDay(z) {
+    const q = z.queue,
+      met = z.flags.met || [],
+      mine = q.find((v) => v.kind === 'story' && openers.includes(v.id)),
+      open = openers.filter((id) => storyOf(id) && fits(z, storyOf(id))),
+      fresh = open.filter((id) => !met.includes(id)),
+      pool = fresh.length ? fresh : open
+    if (!mine && !pool.length) return z
+    const first = mine || { kind: 'story', id: pool[Math.floor(randomAt(z.seed, 'start/first') * pool.length)] }
+    first.week = 0
+    z.queue = [first, ...q.filter((v) => v !== first)]
+    // 배치표 이야기는 다음 달에 온다. 첫 달부터 대학 이름을 늘어놓지 않는다.
+    if (z.queue.some((v) => v.id === 'a-chart')) {
+      z.queue = z.queue.filter((v) => v.id !== 'a-chart')
+      z.due.push({ id: 'a-chart', turn: z.turn + 1 })
+    }
+    return z
+  }
+  function prologue(brief) {
     resetView('prologue')
     save()
     fence()
@@ -2544,7 +2767,7 @@ const { home, prologue, help, careerStep } = (() => {
     let at = -1,
       typing = null,
       asking = null
-    const tale = taleOf(s)
+    const tale = taleOf(s, brief)
     const el = paint(
       `<div class="st st-tale" role="group" aria-label="초5 첫날">
         <div class="st-shots" aria-hidden="true"></div>
@@ -2552,7 +2775,9 @@ const { home, prologue, help, careerStep } = (() => {
         <div class="st-stage"></div>
         <div class="st-tell"><p aria-hidden="true"></p><span class="st-read" aria-live="polite"></span>
           <button type="button" class="st-more-tell" aria-label="다음"></button></div>
-        <div class="st-card"><small>초등학교 5학년</small><b>3월 2일</b></div>
+        <div class="st-card"><small>초등학교 5학년</small><b>3월 2일</b>${
+          brief ? '<em>졸업까지 8년</em>' : ''
+        }</div>
       </div>`,
     )
     const shots = el.querySelector('.st-shots'),
@@ -2725,6 +2950,7 @@ const { home, prologue, help, careerStep } = (() => {
       at++
       el.classList.remove('wait')
       if (at < tale.length) open(at)
+      else if (brief) leave()
       else close()
     }
     const keys = (e) => {
@@ -2762,10 +2988,10 @@ const { home, prologue, help, careerStep } = (() => {
         if (worth(old) && worth(old) >= worth(before)) put(previousKey, old)
         wipe(() => {
           clearFlow()
-          s = familyOf()
+          s = fast() ? openDay(familyOf()) : familyOf()
           preview = false
           miniRun = null
-          prologue()
+          prologue(fast())
         })
       }
     if (worth(old) < 2 || worth(before) < 2) return start()

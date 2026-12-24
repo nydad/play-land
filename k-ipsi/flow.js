@@ -29,6 +29,8 @@ const tune = (name) => typeof Sound !== 'undefined' && Sound.bgm(name)
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 // 옆으로 눕힌 휴대폰인가. 이때는 flow.css 가 화면을 두 칸으로 나눈다. 조건은 거기와 같아야 한다.
 const lying = () => matchMedia('(orientation: landscape) and (min-width: 600px) and (max-height: 430px)').matches
+// 손에 쥐고 하는 화면인가. PC 는 지금 모습을 그대로 둔다.
+const handset = () => innerWidth <= 810 || lying()
 // 밝은 계절 곡이 집안 사정을 모르는 척하지 않게, 시험과 큰일과 별거를 먼저 본다. 별거는 몇 해씩 가기도 해서 한 달씩 걸러 튼다.
 const seasonTune = (z) => {
   const m = month(z),
@@ -270,7 +272,7 @@ function showLine(line) {
   // 처음 한 번은 이 줄을 어디에 쓰는지 알려 준다.
   if (line.clue && !line.why && !read(clueKey, false)) {
     put(clueKey, true)
-    line = { ...line, why: tell(s, '아이마다 타고난 성향이 달라요. 이런 줄은 {아이}이/가 어떤 아이인지 알려 주는 단서예요. 나중에 무언가를 고를 때 다시 떠올라요.') }
+    line = { ...line, why: tell(s, '{아이}의 타고난 성향이 보이는 줄이에요. 고를 때 떠올려 보세요.') }
   }
   flow.lines.push(line)
   flow.lines = flow.lines.slice(-2)
@@ -893,6 +895,49 @@ function mainChips(chips = []) {
   if (missing) keep[2] = missing
   return chips.filter((c) => keep.includes(c) || money.includes(c))
 }
+// 휴대폰의 보기에는 표시를 둘까지만 붙인다. 이어지는 큰일이 커지는지 잦아드는지가 첫째고, 까닭을 알 수 있는 보기가 그다음이다.
+// 나머지는 크게 움직이는 것 하나와 그 반대쪽에서 가장 큰 것 하나다. 얻는 것만 남으면 고를 때 견줄 수가 없다.
+// 한 줄에 안 들어오면 짧은 말로 바꾸고, 그래도 넘치면 하나만 남긴다. 고른 뒤에는 결과에서 다 보인다.
+const penOf = document.createElement('canvas').getContext('2d')
+function markWide(html) {
+  const icons = (html.match(/<(svg|canvas|img|i class="icon|span class="icon)/g) || []).length
+  penOf.font = '400 12.5px Gal, sans-serif'
+  return penOf.measureText(html.replace(/<span class="fp-sr">[^<]*<\/span>/g, '').replace(/<[^>]*>/g, '')).width * 1.04 + icons * 20
+}
+function topMarks(p) {
+  if (p.why) return { html: '', hid: false }
+  const tag = (cls, body) => `<span class="fl-tag ${cls}">${body}</span>`,
+    list = [],
+    add = (w, full, brief) => full && list.push({ w, full, brief: brief || full }),
+    mood = likeMood(p),
+    first = (text) => text.split(',')[0].replace(/ \([^)]*\)/, ''),
+    // 다른 길이 닫히는 보기는 그 말이 먼저다.
+    warns = p.board && typeof p.high === 'string' && p.high
+  if (p.heat) add(100, heatTag(p.heat, affairNote(s)))
+  if (p.board) add(warns ? 90 : 3.2, tag('', `${icon('calendar', 16)} ${p.board}`), tag('', `${icon('calendar', 16)} ${first(p.board)}`))
+  if (p.clue) add(80, tag('clue', `${icon('bookmark', 16)} 까닭을 알 수 있어요`))
+  if (p.risk) add(3.3, tag('warn', `${icon('alert', 16)} ${p.risk}`), tag('warn', `${icon('alert', 16)} 잘못될 수도 있어요`))
+  if (mood) add(3.1, tag(mood[2], `${icon(mood[0], 16)} ${tell(s, '{아이}이/가 ')}${mood[1]}`))
+  if (p.rule) add(2.1, tag('', `${icon('pin', 16)} ${monthWords[p.rule]} 달 약속`))
+  const weigh = (c) => {
+      const n = Math.abs(c.n)
+      return moneyKeys.includes(c.key) ? (n >= 50 ? 3.4 : n >= 10 ? 2.9 : 1.2) : c.level + Math.min(0.09, n / 300)
+    },
+    chips = (typeof chipRow === 'function' ? p.chips || [] : []).map((c) => ({ c, w: weigh(c) })).sort((a, b) => b.w - a.w),
+    lead = chips[0]
+  for (const x of chips) if (lead && x.c.good !== lead.c.good) x.w += 0.9
+  const all = [...list, ...chips].sort((a, b) => b.w - a.w),
+    top = all.slice(0, 2),
+    // 누구의 무엇인지는 칩이 적는다. 둘 다 같은 사람 것이면 이름은 한 번만 나온다.
+    draw = (marks, brief) => {
+      const mine = marks.filter((m) => m.c).map((m) => m.c)
+      return marks.filter((m) => !m.c).map((m) => (m === brief || brief === true ? m.brief : m.full)).join('') + (mine.length ? chipRow(mine) : '')
+    },
+    room = (lying() ? innerWidth * 0.5 : Math.min(innerWidth, 600)) - 74 - (innerWidth > 390 ? 6 : 0),
+    ways = [draw(top), draw(top, top[1]), draw(top, true), draw(top.slice(0, 1)), draw(top.slice(0, 1), true)],
+    html = ways.find((v) => markWide(v) + 10 <= room) ?? ways.at(-1)
+  return { html, hid: all.length > 2 || html !== ways[0] }
+}
 // 이 보기로 큰일이 커지는지 잦아드는지. 큰일을 여는 이야기에서는 아직 이름이 없으므로 커질 수 있다고만 한다.
 function heatTag(heat, now) {
   const size = Math.abs(heat),
@@ -902,6 +947,7 @@ function heatTag(heat, now) {
 }
 function pickButton(p, fn, n) {
   const mood = likeMood(p),
+    brief = topMarks(p),
     tags =
     (p.heat ? heatTag(p.heat, affairNote(s)) : '') +
     (p.unsure ? `<span class="fl-tag dim">${icon('chat', 16)} 속사정에 따라 달라요</span>` : '') +
@@ -913,9 +959,9 @@ function pickButton(p, fn, n) {
   return btn(
     `<span class="fl-n">${n}</span><span class="fl-body"><b>${quoted(p.say)}</b>${tags && `<span class="fl-tags">${tags}</span>`}${
       p.why ? `<small class="fl-why">${p.why}</small>` : p.hint ? `<small>${p.hint}</small>` : ''
-    }${typeof chipRow === 'function' ? chipRow(mainChips(p.chips)) : ''}</span>`,
+    }${typeof chipRow === 'function' ? chipRow(mainChips(p.chips)) : ''}${brief.html && `<span class="fl-marks">${brief.html}</span>`}</span>`,
     fn,
-    'fl-pick',
+    'fl-pick' + (brief.hid ? ' more' : ''),
     !!p.why,
   )
 }
@@ -1128,6 +1174,19 @@ function meetStory(id) {
   const met = read(metKey, [])
   if (!preview && !met.includes(id)) put(metKey, [...met, id])
 }
+// 이야기를 처음 읽은 것이 몇 번째 아이 때인지. 앞의 아이 때 읽은 이야기는 휴대폰에서 읽는 걸음을 건너뛴다.
+// 이 표가 없던 때에 읽은 것은 저절로 지나가지 않는 이야기만 읽은 것으로 친다. 한번 정하면 껐다 켜도 그대로다.
+const readKey = 'kipsi-read-1'
+function readBefore(item, id) {
+  if (preview) return false
+  const book = read(readKey, {}),
+    now = roundOf(s)
+  const old = now > 1 && s.seen[id] == null && read(metKey, []).includes(id) && !(typeof handedBook !== 'undefined' && handedBook[id])
+  item.again ??= (book[id] ?? (old ? 0 : now)) < now
+  // 자동 플레이가 넘긴 이야기는 읽은 것으로 치지 않는다.
+  if (book[id] == null && !item.again && !autoOn()) put(readKey, { ...book, [id]: now })
+  return item.again
+}
 // 휴대폰에서 글과 보기가 한 화면에 안 들어오면 두 걸음으로 나눈다. 읽는 동안은 그림을 크게 두고,
 // 다 읽고 누르면 그림이 줄면서 보기가 모두 올라온다. 나눌지는 game.js 의 fitStage 가 재서 정한다.
 const readyButton = '<button type="button" class="fl-ready gold">어떻게 할지 고르기<i aria-hidden="true">▼</i></button>'
@@ -1136,15 +1195,60 @@ function setStep(step) {
   $('book').classList.toggle('to-read', step === 'read')
   $('book').classList.toggle('to-pick', step === 'pick')
 }
-// 글이 아직 나오는 중에 누르면 글부터 다 보인다.
+// 고르는 걸음에 남기는 말. 마지막 문장이 짧으면 그 앞 문장까지 붙인다. 문자와 통화는 마지막에 온 말, 명세서는 모두 얼마인지다.
+function lastSaying(v) {
+  const line = v.lines.at(-1)
+  if ((v.form === 'chat' || v.form === 'call') && Array.isArray(line)) {
+    const rows = v.lines.slice(line[1].length < 14 ? -2 : -1)
+    return rows.map(([from, text]) => `<span><small>${from}</small> ${text}</span>`).join('')
+  }
+  if (v.form === 'bill') {
+    const nums = v.lines.filter((l) => typeof l[1] === 'number')
+    if (nums.length) return `<span><small>${nums.length > 1 ? '모두' : nums[0][0]}</small> ${price(sum(nums.map((l) => l[1])))}</span>`
+  }
+  const parts = sentences(v.text).map((t) => t.trim())
+  let out = parts.pop() || ''
+  while (parts.length && out.length + parts.at(-1).length < 48) out = parts.pop() + ' ' + out
+  return quoted(out)
+}
+// 보기마다 표시를 둘까지만 붙이고 나머지는 접어 둔다. 다 보고 고르고 싶은 사람은 여기서 편다. 한번 고르면 다음 이야기에서도 그대로다.
+const marksKey = 'kipsi-marks'
+function drawMarks() {
+  const all = !!read(marksKey, false),
+    has = !!$('under').querySelector('.fl-pick.more')
+  $('book').classList.toggle('all-marks', all)
+  $('auto-spot').innerHTML = has
+    ? btn(all ? '큰 것 둘만 보기' : '바뀌는 것 모두 보기', () => {
+        put(marksKey, !all)
+        sfx('tick')
+        $('book').classList.remove('tight', 'gone', 'thin')
+        $('caption').style.maxHeight = ''
+        headUp = false
+        drawMarks()
+        fitStage()
+      }, 'au-chip fl-all-marks')
+    : ''
+}
+// 글이 아직 나오는 중에 누르면 글부터 다 보인다. 고르는 걸음에서 접힌 글을 누르면 읽는 걸음으로 돌아가 글이 다 펴진다.
 function storyTap(now = false) {
   const book = $('book')
+  if (!now && flow.step === 'pick' && !autoOn() && $('caption').querySelector('.fl-last')) {
+    book.classList.add('fl-all')
+    book.classList.remove('thin', ...trims)
+    $('caption').style.maxHeight = ''
+    headUp = false
+    setStep('read')
+    sfx('page')
+    return fitStage()
+  }
   if (flow.step !== 'read' || (!now && !autoOn() && performance.now() < flow.readAt && !book.classList.contains('fl-all')))
     return book.classList.add('fl-all')
   book.classList.add('fl-all')
   // 누른 손이 막 올라온 보기까지 고르지 않게 한다.
   flow.skipped = flow.tapped = performance.now()
   flow.slideTill = calm() ? 0 : performance.now() + 320
+  // 글이 접히면 화면이 짧아져 넘겨 둔 맨 윗줄이 도로 내려온다. 다시 넘기게 한다.
+  headUp = false
   setStep('pick')
   if (!autoOn()) sfx('page')
   $('under').querySelector('.fl-picks')?.style.setProperty('--wait', '0ms')
@@ -1153,8 +1257,26 @@ function storyTap(now = false) {
 function storyView(item) {
   const v = openStory(s, item)
   if (!v) return done()
+  // 몇 달 가는 큰일이 터진 날은 그림부터 크게 본다.
+  const heavy = !item.shown && !s.affair && tallPhone() && affairByOpen(v.id)
+  if (heavy && s.affairs?.[heavy] == null)
+    return curtain(
+      {
+        small: tell(s, { child: '{아이}에게 생긴 일', me: '나에게 생긴 일', couple: '우리 부부에게 생긴 일' }[affairs[heavy].who]),
+        name: bigName(heavy),
+        word: '눌러서 이야기 보기',
+        scene: portrait(affairs[heavy].who, v, /uneasy|quiet|startled|sulky|tears/.test(v.face) ? v.face : 'quiet'),
+        tune: 'tense',
+        noise: 'fail',
+      },
+      () => {
+        item.shown = true
+        render()
+      },
+    )
   // 무엇을 골라도 똑같이 좋아하면 그 표시는 고르는 데 도움이 안 된다.
   if (v.picks.every((p) => p.like === v.picks[0].like)) for (const p of v.picks) p.like = 0
+  const again = readBefore(item, v.id)
   meetStory(v.id)
   resetView('story')
   navBar()
@@ -1163,7 +1285,7 @@ function storyView(item) {
   $('book').dataset.mood = hard ? 'crisis' : v.big ? 'big' : ''
   // 전화나 문자면 보낸 사람의 얼굴이 함께 뜬다.
   const caller = v.form === 'call' ? v.lines?.map((l) => l[0]).find((name) => name !== '나') : ''
-  setScene(s, { ...v, big: v.big || hard, caller, text: [v.text, ...v.lines].join(' ') })
+  setScene(s, { ...(item.shown ? sober(v) : v), big: v.big || hard, caller, text: [v.text, ...v.lines].join(' ') })
   $('time').textContent = stamp(s) + ' ' + weekNames[s.week]
   $('week').innerHTML = ''
   $('stamp').innerHTML = ''
@@ -1180,6 +1302,8 @@ function storyView(item) {
       // 휴대폰의 이야기 그림은 낮아서 이름표가 얼굴을 덮는다. 그 일의 이야기일 때 제목 옆에 붙인다.
       item.affair ? affairBadge(s) : ''
     }</div>` +
+    (again ? `<small class="fl-again">지난 아이 때도 있던 일</small>` : '') +
+    `<p class="fl-last">${lastSaying(v)} </p>` +
     (box ? '<div class="fl-two"><div>' : '') +
     `<p class="fl-text" style="--wait:${Math.round(text.ms)}ms">${text.html}</p>` +
     (box ? (aside ? handRow(item, v) : '') + '</div>' + box + '</div>' : '')
@@ -1187,11 +1311,17 @@ function storyView(item) {
     `<div class="fl-picks" style="--wait:${Math.min(2600, Math.round(text.ms * 0.75))}ms">` +
     // 전에 본 아이의 모습 가운데 지금 쓸 만한 것. 답은 말하지 않는다.
     (v.hint ? `<p class="fl-recall">${icon('bookmark', 18)} <span><b>떠오르는 일</b> ${quoted(v.hint.text)}</span></p>` : '') +
+    // 휴대폰에서는 보기마다 적던 말을 한 줄로 모은다.
+    (v.picks.some((p) => p.unsure) ? '<p class="fl-unsure">아직 까닭을 몰라서, 적힌 것과 다르게 될 수도 있어요.</p>' : '') +
     v.picks.map((p, n) => pickButton(p, () => pickStory(item, v, p.i), n + 1)).join('') +
     hand +
     '</div>' +
-    `<div class="fl-read">${readyButton}${aside ? handRow(item, v) : ''}</div>`
+    `<div class="fl-read">${readyButton}${hand}</div>`
+  // 앞의 아이 때 읽은 이야기는 글이 다 나온 채로 고르는 걸음부터 연다.
   flow.step = null
+  flow.again = again
+  if (again && handset()) $('book').classList.add('fl-all')
+  if (handset()) drawMarks()
   flow.readAt = performance.now() + (calm() ? 0 : text.ms * flow.warp)
   write(typeof familyPanel === 'function' ? familyPanel(s) : '')
   hintPicks(v.picks)
@@ -1199,9 +1329,12 @@ function storyView(item) {
   flowSync()
 }
 function pickStory(item, v, i) {
-  const r = choose(s, item, i)
+  // 큰일이 끝나는 이야기면 얼마나 오래 겪었는지 여기서 세어 둔다. 고르고 나면 그 일은 치워진다.
+  const a = affairNote(s),
+    r = choose(s, item, i)
   if (!r) return
   if (r.hand != null) put(handKey, r.hand)
+  if (a && r.affair?.over) Object.assign(r.affair, { id: a.id, weeks: a.weeks, who: a.who })
   tellResult({ title: v.title, ...r })
 }
 // 결과를 읽다가 창을 닫아도, 다시 열면 그 결과부터 마저 읽는다.
@@ -1210,8 +1343,76 @@ function tellResult(r) {
   save()
   resultView(r, () => {
     s.unread = null
-    render()
+    const { id, over, weeks, who } = r.affair || {}
+    if (!over || !affairs[id] || !tallPhone()) return render()
+    save()
+    // 큰일이 끝난 날은 처음 터진 날과 같은 크기로 닫는다.
+    curtain(
+      {
+        small: tell(s, `${{ child: '{아이}이/가', me: '내가', couple: '우리 부부가' }[who]} ${weeks}주 동안 겪은 일`),
+        name: bigName(id),
+        seal: { good: '한고비 넘겼어요', moved: '이사 오면서 끝났어요' }[over] || '막지 못했어요',
+        tone: over,
+        word: '눌러서 계속',
+        scene: portrait(who, r, over === 'bad' ? 'quiet' : ''),
+        tune: over === 'bad' ? 'sad' : '',
+        noise: over === 'bad' ? 'fail' : 'success',
+      },
+      render,
+    )
   })
+}
+// ── 막 ──
+// 몇 달 가는 큰일이 터진 날과 끝난 날. 휴대폰에서는 그림이 화면을 꽉 채우고 그 일의 이름이 크게 찍힌다.
+// 누르면 하던 데로 간다.
+// ‘나만 빼고 놀러 갔다’처럼 아이가 하는 말로 된 이름은 따옴표로 싼다. 그대로 크게 찍으면 내 얘기로 읽힌다.
+const bigName = (id) => {
+  const name = tell(s, affairs[id].name)
+  return affairs[id].who === 'child' && /^나만/.test(name) ? `“${name}”` : name
+}
+// 막에는 그 일을 겪는 사람이 꼭 서 있다. 이야기 장면에 그 사람이 없거나 종이와 밥상만 나오면 제 방이나 거실에 세운다.
+// 글은 넘기지 않는다. 글에서 뽑는 소리 글자(‘쾅!’)가 이름표와 겹친다.
+function portrait(who, v, face) {
+  const here = {
+      child: /^(me|partner|family|child|friend|crush|rival|mate|tutor|teacher|grandma|grandpa|doctor|nurse|discipline)$/,
+      me: /^(me|meOnly|couple|family|teacherMe|teacherM|grandmaMe|choi|moms|boss|neighborDad)$/,
+      couple: /^(couple|family)$/,
+    }[who].test(v.who),
+    things = /^(paper|chat|dinner|fridge|screen|shutDoor|peek|phone)$/.test(v.place)
+  // 어른의 일이 나쁘게 흘러갈 때 어른이 웃고 있으면 안 된다.
+  const tone = who !== 'child' && face && !/tears|tired/.test(v.tone) ? 'upset' : v.tone === 'call' ? '' : v.tone
+  if (here && !things) return { place: v.place, tag: v.tag, who: v.who, face, tone, light: v.light }
+  return { place: who === 'child' ? 'room' : 'living', who: here ? v.who : { child: 'child', me: 'meOnly', couple: 'couple' }[who], face, tone }
+}
+const tallPhone = () => innerWidth <= 810 && innerHeight > innerWidth
+function curtain({ small, name, word, seal = '', scene, tone = 'open', tune: song = '', noise }, next) {
+  resetView('story')
+  navBar()
+  $('book').classList.add('curtain')
+  $('book').dataset.curtain = tone
+  setScene(s, { ...scene, big: true })
+  $('time').textContent = stamp(s) + ' ' + weekNames[s.week]
+  $('week').innerHTML = ''
+  $('caption').innerHTML = ''
+  $('stamp').innerHTML = `<div class="fl-curtain"><small>${small}</small><b>${name}</b>${seal ? `<i>${seal}</i>` : ''}</div>`
+  const born = performance.now(),
+    goes = flow.playing && autoOn()
+  let gone = false
+  const go = () => {
+    if (gone || performance.now() - born < 500 * flow.warp) return
+    gone = true
+    flowClear()
+    // 누른 손이 막 뜬 이야기의 보기까지 고르지 않게 한다.
+    flow.skipped = flow.tapped = performance.now()
+    sfx('page')
+    next()
+  }
+  $('under').innerHTML = btn(`${word} <i aria-hidden="true">▼</i>`, go, 'gold wide fl-next' + (goes ? '' : ' still'))
+  $('under').firstElementChild.style.setProperty('--wait', 2400 * reading() + 'ms')
+  if (song) tune(song)
+  sfx(noise)
+  flowSync()
+  if (goes) flowWait(2400 * reading(), go).page = true
 }
 // 고른 일로 이어지는 큰일이 시작되거나, 심해지거나, 끝났을 때 결과 맨 위에 붙는 줄
 function affairRow(a) {
@@ -1245,6 +1446,13 @@ function resultView(r, next = render) {
   $('caption').innerHTML =
     (r.say ? `<div class="fl-said">${quoted(r.say)}</div>` : `<div class="capHead">${r.title}</div>`) +
     `<p class="fl-text">${text.html}</p>`
+  // 성향이 드러나는 것은 여덟 해에 일곱 번뿐이다. 휴대폰에서는 막대 밑에 깔리지 않게 ‘확인’ 다음 한 화면을 따로 준다.
+  const found = r.learned?.nature,
+    nature = found
+      ? `<div class="fl-extra nature">${natureStamp(s, found)}<p>${found.line}</p><p><b>앞으로는</b> ${found.tip}</p><small>아이를 아는 만큼 공부도 조금 더 잘되고 사이도 덜 멀어진다.</small></div>`
+      : '',
+    apart = !!nature && handset()
+  if (apart) next = foundView(nature, next)
   const extra =
     (r.board || []).map((b) => `<p class="fl-extra">${icon('calendar', 18)} ${b}</p>`).join('') +
     (r.rule ? `<p class="fl-extra">${icon('pin', 18)} <span><b>냉장고에 붙였다</b> ‘${r.rule.say}’ (${monthWords[r.rule.months]} 달)${r.rule.off ? `<br>자리가 없어서 ‘${r.rule.off}’ 쪽지는 뗐다.` : ''}</span></p>` : '') +
@@ -1252,9 +1460,7 @@ function resultView(r, next = render) {
     (r.learned
       ? `<p class="fl-extra learn ${r.learned.like > 0 ? 'yes' : 'no'}">${icon(r.learned.like > 0 ? 'heart' : 'alert', 22)} <span><b>${r.learned.like > 0 ? '이런 걸 좋아한다!' : '이런 건 싫어한다'}</b> ${r.learned.text}</span></p>`
       : '') +
-    (r.learned?.nature
-      ? `<div class="fl-extra nature">${natureStamp(s, r.learned.nature)}<p>${r.learned.nature.line}</p><p><b>앞으로는</b> ${r.learned.nature.tip}</p><small>아이를 아는 만큼 공부도 조금 더 잘되고 사이도 덜 멀어진다.</small></div>`
-      : '') +
+    (apart ? '' : nature) +
     (r.tip ? `<p class="fl-extra learn">${icon('hand', 18)} ${r.tip}</p>` : '') +
     (r.later ? `<p class="fl-extra later">${icon('chat', 18)} 이 일은 여기서 끝나지 않는다.</p>` : '')
   // 자동으로 아주 빠르게 볼 때도 큰일이 시작된 날과 끝난 날은 덜 줄인다.
@@ -1287,6 +1493,25 @@ function resultView(r, next = render) {
   if (goes) flowWait(wait, next).page = true
 }
 const bareText = (html) => html.replace(/<[^>]*>/g, '')
+// 결과를 읽고 ‘확인’을 누르면 같은 그림 앞에서 성향만 크게 보여 준다. 여기서 껐다 켜면 결과부터 다시 읽는다.
+const foundView = (nature, next) => () => {
+  flowClear()
+  const goes = flow.playing && autoOn(),
+    wait = Math.max(2600, bareText(nature).length * 60) * reading()
+  flow.shownAt = performance.now()
+  $('stamp').innerHTML = ''
+  $('caption').innerHTML = ''
+  $('book').classList.remove(...trims)
+  headUp = false
+  $('under').innerHTML = `<div class="fl-result">${nature}${btn('확인', () => performance.now() - flow.shownAt > 400 * flow.warp && next(), 'gold wide fl-next' + (goes ? '' : ' still'))}</div>`
+  $('under').querySelector('.fl-next').style.setProperty('--wait', wait + 'ms')
+  sfx('success')
+  fitStage()
+  flowSync()
+  if (goes) flowWait(wait, next).page = true
+}
+// 전화받는 부모 그림은 웃는 얼굴뿐이다. 큰일을 알리는 전화에서는 수화기 없이 근심하는 얼굴로 선다.
+const sober = (v) => (v.tone === 'call' && v.place !== 'office' && /uneasy|quiet|startled|sulky|tears/.test(v.face) ? { ...v, tone: '' } : v)
 // 미니게임과 원서 화면이 남긴 결과도 같은 모양으로 보여 준다.
 function receiptView(item) {
   if (!item.moved) {
@@ -1345,6 +1570,8 @@ function flowBoot() {
     if (e.target.closest('.fl-ready')) return storyTap(true)
     if (e.target.closest('button')) return
     const box = e.target.closest('.frame, #week, #caption')
+    // 막이 내려온 동안에는 그림 어디를 눌러도 넘어간다.
+    if ($('book').classList.contains('curtain')) return $('under').querySelector('.fl-next')?.click()
     if (view !== 'flow') return box && (box === $('caption') || flow.step === 'read') && storyTap()
     if (box && (tapOn() || box === $('caption'))) flowSkip()
     else if (e.target === $('stage')) flowToggle()

@@ -82,10 +82,18 @@ function open(list) {
       }
       view = 'game'
       render()
+      // 큰일이 터지는 날은 휴대폰에서 그림이 화면을 꽉 채운다. 그 화면을 먼저 재고 눌러 넘긴 뒤의 이야기를 이어서 잰다.
+      const curtain = document.getElementById('book').classList.contains('curtain') ? window['시험 눈'](innerWidth) : null
+      if (curtain) {
+        s.queue[0].shown = true
+        render()
+      }
       if (pick != null) pickStory(s.queue[0], openStory(s, s.queue[0]), pick)
       if (pick != null && view === 'story' && !document.querySelector('.fl-result')) return { skip: true }
       document.getElementById('book').classList.add('fl-all')
       fitStage()
+      // 원서와 성적표는 휴대폰에서 화면을 장으로 나눈 뒤에 잰다.
+      admitKit.arrange?.()
       const low = () => {
         const ends = [...document.querySelectorAll(id ? '#under button' : '#under button, #paper button')].filter((n) => n.offsetHeight)
         return Math.round(Math.max(0, ...ends.map((n) => n.getBoundingClientRect().bottom)) - innerHeight)
@@ -93,7 +101,9 @@ function open(list) {
       // 휴대폰의 긴 이야기는 두 걸음이다. 읽는 걸음을 재고, 눌러서 보기를 올린 뒤에 다시 잰다.
       const read = low()
       if (flow.step === 'read') storyTap(true)
-      return { ...window['시험 눈'](innerWidth), below: Math.max(read, low()) }
+      const seen = { ...window['시험 눈'](innerWidth), below: Math.max(read, low()) }
+      if (curtain) for (const k of ['wide', 'push', 'small', 'cut']) seen[k] = [...curtain[k], ...seen[k]]
+      return curtain ? { ...seen, over: Math.max(curtain.over, seen.over) } : seen
     } catch (error) {
       return { error: String(error.stack || error).split('\n').slice(0, 2).join(' ') }
     }

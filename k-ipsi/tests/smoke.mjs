@@ -35,10 +35,9 @@ async function open() {
   if (!has('--built') && !has('--site')) return serve()
   const site = has('--site')
   build({ out: join(temp, 'k-ipsi'), site })
-  // 허브 빌드가 나중에 넣는 파일의 자리를 잡아 둔다.
+  // 게임 목록으로 돌아가는 링크가 갈 자리를 잡아 둔다.
   if (site)
-    for (const file of ['sw.js', 'icon.svg', 'index.html', 'k-ipsi/manifest.webmanifest', 'k-ipsi/apple-touch-icon.png'])
-      writeFileSync(join(temp, file), file.endsWith('manifest') ? '{}' : '')
+    writeFileSync(join(temp, 'index.html'), '')
   const server = await serve(temp)
   return { ...server, url: server.url + 'k-ipsi/' }
 }
@@ -308,7 +307,8 @@ async function reopen(w) {
 async function finale(w, p) {
   const { page } = w
   p.forget()
-  for (let i = 1; i <= 14; i++) {
+  // 휴대폰에서는 졸업한 뒤의 여덟 장이 한 화면씩 서른 번쯤 넘어간다.
+  for (let i = 1, most = page.viewportSize().width > 810 ? 14 : 44; i <= most; i++) {
     w.at('졸업 ' + i + '번째 화면')
     await page.waitForTimeout(500)
     await w.inspect()

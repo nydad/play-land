@@ -1206,8 +1206,28 @@ const dating = (s) => s.seen['f-hangup'] != null && !['w-breakup-open', 'e-enlis
 // 고등학교에 가기 전. 이때는 멈추는 일도 글도 적게 한다.
 const early = (s) => year(s) < 7
 // 사이나 의욕이 내리막에 들어서거나 멈춘 주에는 그 얘기부터 한다. 쓸 줄을 다 쓴 집에서는 그 주의 다른 줄 밑에 숫자만 붙인다.
+// 고2 12월에 현강 자리가 이어졌는지 알리는 한 줄. 다른 글이 두 줄이면 다음 주로 미룬다.
+function seatLine(s) {
+  const news = s.flags.seatNews,
+    what = skills[s.flags.classSubject]
+  if (!news || news === 'told') return null
+  s.flags.seatNews = 'told'
+  return {
+    text: tell(
+      s,
+      news === 'kept'
+        ? `학원에서 문자가 왔다. {아이}이/가 올봄까지 듣던 ${what} 현강 자리를 내년 5월까지 이어서 쓸 수 있다고 한다. 한 달에 ${slotCost(s, 'live:' + s.flags.classSubject)}만 원이다.`
+        : `학원에서 문자가 왔다. {아이}이/가 올봄까지 듣던 ${what} 현강 자리를 이어서 쓰겠냐고 묻는다. 통장이 마이너스라 이번에는 못 한다고 답했다.`,
+    ),
+    place: 'chat',
+    who: 'meOnly',
+    run: 'phone',
+  }
+}
 function weekLines(s, nights) {
-  const lines = linesNow(s, nights)
+  const lines = linesNow(s, nights),
+    seat = lines.length < 2 && !lines.some((l) => l.why) && seatLine(s)
+  if (seat) lines.push(seat)
   for (const l of lines) if (!habitTold.has(l)) noteHabit(s, lineHabit(l.text, s.name))
   return lines
 }

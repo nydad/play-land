@@ -290,51 +290,21 @@ function verificationView(item) {
       ),
   })
 }
-// 데리러 가는 길의 셈. drive = { minutes 차로 걸린 분, spill 국물을 흘렸나, shots 단속 카메라에 찍힌 횟수 }
-// 5시 3분에 태워서 5시 30분까지 가야 한다.
-// night 는 고등학생을 밤에 태워 올 때. 편의점 값은 사러 갈 때 이미 냈다.
-const pickupSnacks = [
-  {
-    name: '주먹밥',
-    note: '집에서 만들었어요',
-    cost: 0,
-    fx: '신뢰+2 체력-2',
-    night: { name: '삼각김밥', note: '한 손으로 먹어요', cost: 0, fx: '신뢰+2' },
-  },
-  {
-    name: '김밥',
-    note: '1만 원, 흘릴 게 없어요',
-    cost: 1,
-    fx: '피로-3',
-    night: { name: '딸기우유', note: '마시면 잠이 와요', cost: 0, fx: '피로-3' },
-  },
-  {
-    name: '컵떡볶이',
-    note: '1만 원, 국물이 튀어요',
-    cost: 1,
-    fx: '열정+4',
-    night: { name: '컵라면', note: '국물이 튀어요', cost: 0, fx: '열정+4' },
-  },
-]
-function pickupPlan(s, snack, drive = {}) {
-  const { minutes = 22, spill = false, shots = 0, night = false } = drive
-  const food = night ? pickupSnacks[snack].night : pickupSnacks[snack],
-    at = minutes + 3,
-    margin = 30 - at,
-    fine = shots * 7,
-    cost = food.cost + fine + (spill ? 3 : 0)
-  // 낮에는 5시 3분, 밤에는 12시 18분에 나선다.
-  const shown = night ? at + 15 : at,
-    hours = night ? ['12시 ', '1시 '] : ['5시 ', '6시 ']
-  const arrive = hours[shown < 60 ? 0 : 1] + String(shown % 60).padStart(2, '0') + '분'
+// 밤에 데리러 가는 길의 셈. 12시 18분에 나서서 12시 45분까지 집에 가야 한다.
+// minutes 차로 걸린 분, reds 지나친 빨간불, fast 학교 앞에서 빨리 달린 횟수. plain 은 놀이를 건너뛴 보통 결과다.
+// 규칙을 지키면 사이가 좋아지고, 어기면 어긴 만큼 과태료가 나오고 사이가 깎인다. 빨리 온다고 더 좋아지는 것은 없다.
+function pickupPlan({ minutes = 24, reds = 0, fast = 0, plain = false } = {}) {
+  const at = 18 + Math.floor(minutes),
+    margin = 45 - at,
+    broken = reds + fast,
+    fine = broken * 7
+  const arrive = (at < 60 ? '12시 ' : '1시 ') + String(at % 60).padStart(2, '0') + '분'
   const fx = [
-    food.fx,
-    cost ? '현금-' + cost : '',
-    margin >= 0 ? (night ? '피로-2' : '집중+2') : night ? '피로+3' : '스트레스+3',
-    shots ? '예민+' + shots * 2 : '',
-    spill ? '신뢰+1' : '',
+    margin >= 0 ? '피로-5' : '피로+1',
+    broken ? '신뢰-' + (1 + broken * 2) : margin >= 0 && !plain ? '신뢰+3' : '',
+    broken ? '예민+' + broken * 2 + ' 현금-' + fine : '',
   ]
     .filter(Boolean)
     .join(' ')
-  return { raining: roll(s, 'rain') < 0.4, food, minutes, margin, arrive, fine, cost, fx }
+  return { margin, arrive, fine, fx }
 }

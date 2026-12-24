@@ -68,6 +68,8 @@ const {
   albumImage,
   cardArt,
   placeName,
+  // 보내는 그림에 쓰는 장면 한 장
+  sceneShot,
 } = (() => {
   const W = 1120,
     H = 630,
@@ -4088,7 +4090,7 @@ const {
       return [place, [...cells].map(Number)]
     }),
   )
-  function stageUp(s, scene, how) {
+  function tableauOf(s, scene, how) {
     const o = facts(s, scene.turn),
       work = scene.who === 'later' && (scene.job || jobs[scene.place]),
       named = findPlace(lentTo(scene), o),
@@ -4099,7 +4101,7 @@ const {
     const tone =
         scene.tone || (scene.upset ? 'upset' : toneFor(oldWho[who] || who, scene.face || how.face, how.act)),
       worry = worryOf({ ...scene, who, tone, act: how.act, key: spot.key })
-    tableau = {
+    const t = {
       ...how,
       key: spot.key,
       who,
@@ -4115,10 +4117,58 @@ const {
       job: work?.[1],
       facts: o,
     }
-    tableau.title = scene.tag || placeName(spot.key, s)
-    board.setAttribute('aria-label', describe(tableau, o, s))
+    t.title = scene.tag || placeName(spot.key, s)
+    return t
+  }
+  function stageUp(s, scene, how) {
+    tableau = tableauOf(s, scene, how)
+    board.setAttribute('aria-label', describe(tableau, tableau.facts, s))
     getReady(tableau)
     followRoad(s)
+  }
+  // 무대와 따로 장면 한 장(1120x630)을 그려 준다. 보내는 그림(share.js)이 쓴다. 지금 무대에 벌어진 장면은 건드리지 않는다.
+  // 그림이 오는 중이면 기다렸다가 그리고, 끝내 안 오면 온 것까지만 그린다. crowd 는 사람이 이미 그려진 곳에도 우리 식구를 세운다.
+  async function sceneShot(s, scene, patience = 7000) {
+    const t = tableauOf(s, scene, { act: '', face: scene.face || '', emote: '', big: false, alarm: '' }),
+      o = t.facts,
+      soon = (f) => setTimeout(f, 0),
+      till = clock() + patience,
+      sky = t.light === 'day' ? '' : t.light,
+      people = makeCast(t, o).filter((a) => a.art.length || a.mug),
+      names = () => {
+        const spot = findPlace(t.key, o, t.light)
+        return [
+          ...(spot.draw && !listed(spot.art?.[0]) ? [] : [listed(spot.art?.[0]) ? spot.art[0] : bgName(spot.no)]),
+          ...people.flatMap((a) => sheetsOf((a.mug || a.art)[0])),
+        ]
+      }
+    later(names())
+    while (names().some((name) => !inHand.has(name)) && clock() < till) await new Promise((f) => setTimeout(f, 60))
+    const spot = settle(findPlace(t.key, o, t.light)),
+      c = sheetOf(W, H),
+      g = c.getContext('2d')
+    await cutOut(cellsOf(t))
+    const back = await slowly(paintBack(spot, termOf(o.month), [spot.wash, sky].filter(Boolean).join('+')), soon)
+    if (back) {
+      g.drawImage(back, 0, 0)
+      back.width = 0
+    } else {
+      g.fillStyle = slope(g, '#3d3764', '#7d6590', '#c9908c')
+      g.fillRect(0, 0, W, H)
+    }
+    const painted = spot.fresh && spot.sheet.startsWith('moments') && !(spot.sheet === 'moments3' && spot.cell > 6)
+    if (painted && !scene.crowd) return c
+    const light = lightOn({ sky }, spot),
+      picks = people.map((a) => [a, (a.mug || a.art).find(ready)]).filter(([, pick]) => pick),
+      fit = [0.66, 0.66, 0.58, 0.44][picks.length] || 0.44,
+      sizes = picks.map(([a]) => Math.min(a.size || 505, W * fit)),
+      floor = Math.max(H, ...picks.map(([, [sheet, idx]], i) => 12 + sizes[i] * (1 - faceOf(sheet, idx).top / CELL)))
+    for (const [i, [a, [sheet, idx, look = {}]]] of picks.entries()) {
+      await new Promise(soon)
+      const img = bake(sheet, idx, { ...look, tint: mix2(light, a.dim ? '#e6e0f0' : ''), rim: beamOn({ sky }, spot, a.flip) })
+      drawStrips(g, img, a.x, floor + ((CELL - faceOf(sheet, idx).bot + 4) * sizes[i]) / CELL, sizes[i], a.flip, still)
+    }
+    return c
   }
   // 쓸 칸과 배경을 뒤에서 마련한 다음 장면을 연다. 그동안은 앞 장면이 남아 있다.
   // 마련하는 사이에 장면이 또 바뀌면 지나간 것은 건너뛴다. 1초 넘게 밀리면 마련된 것부터 보여 준다.
@@ -5935,20 +5985,22 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
   // 파일로 바로 연 화면처럼 그림을 떠낼 수 없는 곳에서는 시트의 얼굴을 그대로 쓴다.
   const mugs = new Map()
   function mugCss([sheet, idx, look], x, y, side) {
-    const key = [sheet, idx, JSON.stringify(look)].join()
+    const key = [sheet, idx, JSON.stringify(look), Math.round(side)].join()
     if (mugs.has(key)) return mugs.get(key)
     let css = ''
     try {
-      const c = sheetOf(160, 160),
+      const px = side > CELL * 0.9 ? 400 : 160,
+        c = sheetOf(px, px),
         g = c.getContext('2d')
       g.imageSmoothingQuality = 'high'
-      g.drawImage(bake(sheet, idx, look), PADX + x, y, side, side, 0, 0, 160, 160)
+      g.drawImage(bake(sheet, idx, look), PADX + x, y, side, side, 0, 0, px, px)
       css = `background-image:url(${c.toDataURL('image/webp', 0.92)});background-size:100% 100%`
     } catch {}
     mugs.set(key, css)
     return css
   }
-  function avatar(s, who = 'child', face = '', size = 48) {
+  // whole 이면 얼굴만 자르지 않고 어깨와 손까지 한 칸을 다 보여 준다(끝까지 듣기).
+  function avatar(s, who = 'child', face = '', size = 48, whole = false) {
     const o = facts(s)
     // 여럿을 부르는 이름이면 그 가운데 첫 사람의 얼굴을 쓴다.
     if (!artOf(who, { key: 'living', face: '' }, o, '').length)
@@ -5957,6 +6009,8 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
     const t = { key: who === 'teacher' ? 'counsel' : 'living', face: adult ? '' : oldMood[face] || face }
     // 어른이 된 아이는 표정이 하나라서 표정 자리에 옷 번호를 받는다.
     if (who === 'later' && face !== '') t.job = face
+    // 고개 숙인 그림은 공책을 든 그림뿐이라, 다 보여 줄 때에는 손에 든 것이 있어도 받는다.
+    if (whole) t.hold = true
     // 얼굴만 보이니 갈아입은 그림은 얼굴이 온 칸을 그대로 자른다.
     const list = artOf(who, t, o, adult ? face || 'smile' : '')
       .filter(usable)
@@ -5967,7 +6021,7 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
       box = `display:inline-block;flex:none;width:${size}px;height:${size}px`
     if (!pick) return icon('tutor', size)
     list.slice(0, 1).forEach((v) => later(sheetsOf(v)))
-    const [x, y, side] = headBox(pick)
+    const [x, y, side] = whole ? [0, 0, CELL] : headBox(pick)
     const redrawn = Object.values(pick[2] || {}).some(Boolean) && ready(pick)
     const css =
       (redrawn && mugCss(pick, x, y, side)) ||
@@ -6268,7 +6322,8 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
       if (here) box(b, ground + px, px, band, '#8a5a3c')
       g.font = `${here ? 700 : 400} ${Math.round(12 * dpr)}px Gal, sans-serif`
       g.fillStyle = here ? '#2b2540' : o.turn > t ? '#54343a' : '#cdbfe6'
-      // 휴대폰처럼 길이 짧으면 이름끼리 붙는다. 지금 학년과 양 끝만 적는다.
+      // 휴대폰처럼 길이 짧으면 지금 학년만 적고, 나머지 자리에는 먼 목표를 적는다.
+      if (narrow && !here) continue
       const beside = Math.abs(t + 6 - o.turn) < 18
       if (b - a < g.measureText(names[i]).width + 7 * dpr && !here && (beside || (i && t + 12 < last))) continue
       g.fillText(names[i], Math.round((a + b) / 2 + px / 2), canvas.height - Math.round(3 * dpr))
@@ -6276,6 +6331,19 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
     drawCampus(box, wide - Math.round((narrow ? 25 : 42) * dpr), ground, px, leaf)
     // 큰 고비의 깃발
     v.next = v.goals.find(([t]) => t >= o.turn)
+    // 하늘에 적을 가장 가까운 일과 같은 달이면 그다음 목표를 적는다.
+    const soon = narrow && nearOf(v, r.s)?.turn,
+      far = narrow && v.goals.find(([t]) => t >= o.turn && t !== soon)
+    if (far) {
+      const [t, name] = far,
+        from = Math.floor((o.turn - 24) / 12) * 12 + 24,
+        west = from > 24 ? Math.round(xAt(from)) : 0,
+        east = Math.round(xAt(from + 12)),
+        right = wide - east >= west
+      g.font = `400 ${Math.round(12 * dpr)}px Gal, sans-serif`
+      g.fillStyle = right ? '#e6dbf6' : '#4a2c33'
+      g.fillText(t > o.turn ? `${name}까지 ${t - o.turn}달` : `${name} 이번 달`, Math.round(right ? (east + wide) / 2 : west / 2), canvas.height - Math.round(3 * dpr))
+    }
     const taken = []
     const names2 = v.next ? [v.next, ...v.goals.filter((one) => one !== v.next)] : v.goals
     for (const goal of names2) {
@@ -6379,6 +6447,7 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
       kid = kidDots(o, frame, px),
       hop = going && frame ? Math.round(px * 0.7) : 0,
       x = Math.round(r.at - kid.width / 2)
+    nearOf(v, s)
     drawNext(g, v, now, x, kid.width)
     g.fillStyle = '#1912304d'
     g.fillRect(x + px * 3, ground, px * 10, px)
@@ -6386,9 +6455,11 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
     const left = v.next ? v.next[0] - o.turn : 0
     const grade = ['초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3', '재수'][o.year - 2] || ''
     const say = `지금 ${grade} ${o.month}월이에요.`
+    const near = nearOf(v, s)
     r.canvas.setAttribute(
       'aria-label',
       say +
+        (near ? ` ${near.when}: ${near.name}.` : '') +
         (v.next
           ? left
             ? ` ${v.next[2]}까지 ${left}달 남았어요.`
@@ -6414,16 +6485,40 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
     for (let i = 0; i < 7; i++)
       box(x + px * (1 + i), ground - up + ((i + wave) % 4 > 1 ? px : 0), px, px * (i > 5 ? 3 : 4), col)
     if (!narrow) return
-    const text = t > o.turn ? `${name}까지 ${t - o.turn}달` : `${name} 이번 달`
-    g.font = `700 ${Math.round(12 * dpr)}px Gal, sans-serif`
-    const w = g.measureText(text).width,
+    // 휴대폰에서는 가장 가까운 일을 하늘에 크게 적는다. 먼 목표는 길 위에 작게 있다. 아이를 비켜서 넓은 쪽에 둔다.
+    const near = v.near,
+      gap = 6 * dpr,
       wide = g.canvas.width,
-      gap = 5 * dpr
-    // 깃발 오른쪽, 왼쪽, 아이 왼쪽 차례로 빈자리를 찾는다.
-    const free = [x + px * 10, x - px * 3 - w, kidX - gap - w, kidX + kidW + gap].find(
-      (a) => a > 2 * dpr && a + w < wide - 2 * dpr && (a > kidX + kidW || a + w < kidX),
-    )
-    if (free != null) write2(g, text, free, Math.round(13 * dpr), dpr, '#ffe9a8')
+      east = wide - 3 * dpr - (kidX + kidW + gap),
+      west = kidX - gap - 3 * dpr,
+      right = east >= west,
+      room = Math.max(east, west)
+    if (!near) return
+    const full = `${near.name} ${near.when}`,
+      // 되도록 길 끝의 대학까지 가리지 않는다.
+      clear = right ? room - 24 * dpr : room
+    for (const [text, size, space] of [[full, 15, clear], [full, 13, clear], [full, 13, room], [near.name, 13, room]]) {
+      g.font = `700 ${Math.round(size * dpr)}px Gal, sans-serif`
+      const w = g.measureText(text).width
+      if (w <= space) return write2(g, text, right ? kidX + kidW + gap : kidX - gap - w, Math.round(ground / 2 + size * 0.36 * dpr), dpr, '#ffe9a8')
+    }
+  }
+  // 가장 가까운 일 하나(visit.js). 사진 고르기와 신청서 쓰기는 다른 일이 있으면 건너뛴다. 주가 바뀔 때만 다시 셈한다.
+  function nearOf(v, s) {
+    const mark = `${s.turn}/${s.week}/${s.queue?.length}`
+    if (v.mark === mark || typeof visit === 'undefined') return v.near
+    v.mark = mark
+    let list = []
+    try {
+      list = visit.nextUp(s, 4)
+    } catch {}
+    const it = list.find((one) => !/사진|신청서/.test(one.name)) || list[0]
+    v.near = it && {
+      turn: s.turn + it.months,
+      when: it.when,
+      name: it.name.replace(/^태어나서 처음 보는 /, '첫 ').replace(/^[12]학기 /, '').replace(/^3월부터 다닐 고등학교$/, '고등학교 배정').replace(/^중학교 (?=교복)/, '').replace(/ 찍는 날$/, ''),
+    }
+    return v.near
   }
 
   return {
@@ -6438,5 +6533,6 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
     albumImage,
     cardArt,
     placeName,
+    sceneShot,
   }
 })()

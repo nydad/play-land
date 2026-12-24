@@ -3606,19 +3606,21 @@ const {
   const grownBy = (heights) =>
     heights?.length > 1 ? Math.round((heights.at(-1).cm - heights[0].cm) * 10) / 10 : 0
   // 문틀 옆에는 키를 재며 했던 말 세 마디를 둔다. 처음, 제일 많이 큰 해, 그리고 나를 넘긴 해나 마지막 해.
-  function doorCard(z, heights) {
+  function doorCard(z, heights, small = false) {
     const most = heights.slice().sort((a, b) => (b.diff || 0) - (a.diff || 0))[0],
       over = heights.find((r) => r.over)
     const picked = [...new Set([heights[0], most, over || heights.at(-1)])]
       .filter((r) => r?.line)
       .sort((a, b) => a.grade - b.grade)
     return (
-      `<div class="finDoor">${doorFrame(z, heights)}<div><h3>문틀에 잰 키</h3><p>${tell(
+      `<div class="finDoor">${small ? '' : doorFrame(z, heights)}<div><h3>문틀에 잰 키</h3><p>${tell(
         z,
         `처음 잰 날부터 지금까지 {아이}이/가 ${grownBy(heights)}cm 컸다. 언제 이렇게 컸나 싶다.`,
       )}</p><ul>` +
       picked.map((r) => `<li><b>${grades[r.grade]}</b>${r.line}</li>`).join('') +
-      '</ul></div></div>'
+      '</ul>' +
+      (small ? btn('문틀에 그은 줄 보기', () => modal('문틀에 잰 키', doorFrame(z, heights)), 'pale') : '') +
+      '</div></div>'
     )
   }
 
@@ -3685,6 +3687,8 @@ const {
   }
   // 졸업 앨범의 목록과 견주기에서도 같은 사진을 쓴다.
   endingBook.workShot = workShot
+  // 보내는 그림(share.js)이 졸업 사진의 표정을 고를 때 묻는다.
+  endingBook.far = (r) => cold(r.tie, r.metrics)
   // 예전 기록에는 made 가 없다.
   const madeIt = (r) => r.made ?? r.id >= 0
   const stampRow = (r) =>
@@ -3704,9 +3708,16 @@ const {
     ['엔딩 크레딧', creditPage],
     ['나는 어떤 부모였나', lastPage],
   ]
-  function finaleView(part = s.end?.page || 0) {
+  // step 은 휴대폰에서 그 장의 몇 번째 화면부터 볼까. 뒤로 갈 때는 앞 장의 마지막 화면이다.
+  function finaleView(part = s.end?.page || 0, step = 0) {
     const r = s.end
     part = limit(Math.round(part) || 0, 0, pages.length - 1)
+    // 겪은 큰일과 안 온 일은 보내는 그림과 마지막 장에서 쓴다. 4.0 전에 졸업한 집도 여기서 채운다.
+    if (!preview && !r.lived && typeof livedOf === 'function') {
+      gatherLived()
+      r.lived = livedOf(s)
+      r.missed = missedOf(s, 3)
+    }
     if (!preview && !r.archived) {
       r.archived = true
       keepRecord(r)
@@ -3716,13 +3727,18 @@ const {
     if (pages[part][1] === awardPage && !awardStack(r, s)) part += r.page > part ? -1 : 1
     r.page = part
     save()
+    openAt = step
     pages[part][1](r, s, part)
   }
+  let openAt = 0
   // 결말 화면은 모두 같은 틀을 쓴다. 위에는 어디까지 왔는지, 아래에는 다음 장으로 가는 단추 하나.
   // side 는 곁들여 보는 것이다. 넓은 화면에서는 그림 아래 빈자리에, 휴대폰에서는 글 다음에 놓는다.
-  function paper(part, scene, who, words, date, body, next, { side = '', tail = '', go } = {}) {
+  // turn 은 다음 장 대신 이 장에서 누를 단추(상장 뒤집기), low 는 글이 길어 그림을 낮게 두는 장이다.
+  function paper(part, scene, who, words, date, body, next, { side = '', tail = '', go, turn = '', low = false } = {}) {
     const wide = matchMedia('(min-width: 811px)').matches,
-      aside = side ? `<div class="finSide">${side}</div>` : ''
+      aside = side ? `<div class="finSide">${side}</div>` : '',
+      step = openAt
+    openAt = 0
     show(scene, who, words, wide ? aside : '', { date })
     $('paper').classList.add('finPaper')
     const dots =
@@ -3731,11 +3747,178 @@ const {
         .map(([name], i) => `<li class="${i === part ? 'on' : i < part ? 'seen' : ''}" title="${name}"></li>`)
         .join('') +
       '</ol>'
-    const arrow = '<span aria-hidden="true">‹</span>',
-      back = part ? btn(arrow, () => finaleView(part - 1), 'finBack', false, '앞 장으로') : '',
-      // 상장을 뒤집는 동안에는 다음 장으로 가는 단추가 없다.
-      ahead = next ? btn(next, go || (() => finaleView(part + 1)), 'gold primary') : ''
-    write(dots + body + (wide ? '' : aside) + tail + `<div class="finNav">${back}${ahead}</div>`)
+    const ahead = () => (next ? btn(next, go || (() => finaleView(part + 1)), 'gold primary') : '')
+    if (!wide) {
+      write(dots + `<div class="finBody">${body}${aside}${tail}</div><div class="finNav"></div>`)
+      return walk(part, step, turn || ahead(), low)
+    }
+    const back = part ? btn(arrow, () => finaleView(part - 1), 'finBack', false, '앞 장으로') : ''
+    // 상장을 뒤집는 동안에는 다음 장으로 가는 단추가 없다.
+    write(dots + body + turn + tail + `<div class="finNav">${back}${ahead()}</div>`)
+  }
+  const arrow = '<span aria-hidden="true">‹</span>',
+    // 휴대폰에서 여기부터 새 화면으로 넘긴다. 넓은 화면에서는 아무것도 아니다.
+    cut = '<i class="finCut"></i>'
+
+  // ── 휴대폰에서 한 장을 한 화면씩 ──
+  // 그림과 단추는 제자리에 두고 가운데 글만 바뀐다. 글자를 줄이는 대신 들어가는 만큼 담고 나머지는 다음 화면으로 넘긴다.
+  const holders = '.finLetter, .finBill, .finVoices, .finOwed, .finSnaps, .finAwards, .finSide, .bookPages, .bookPages > div, .bookPages section'
+  // 정해진 높이의 자리(body)에 들어가는 만큼씩 글 덩어리를 나눈다. before(몇 번째) 는 재기 전에 자리를 맞추는 일이다.
+  // 앨범에서 한 권을 넘겨 볼 때도 쓴다. 돌려주는 lay(i) 는 i 번째 화면만 보여 준다.
+  // skip 은 세지 않고 지나칠 덩어리다(시상식에서는 앞에서 이미 본 상장).
+  function pour(body, before = () => {}, skip = '.finAwards details:not(.fresh)') {
+    const units = [],
+      boxes = []
+    const dig = (box) => {
+      // 앨범의 책은 읽는 차례(order)가 놓인 차례와 다르다.
+      const list = [...box.children].flatMap((n) => (n.matches('.bookPages > div') ? [...n.children] : [n]))
+      for (const n of list.sort((a, b) => (a.style?.order || 0) - (b.style?.order || 0)))
+        if (n.matches(holders) && (n.children.length > 1 || n.matches('.bookPages section'))) {
+          if (n.matches('.bookPages section')) units.push({ matches: (v) => v === '.finCut' })
+          boxes.push(n)
+          dig(n)
+        } else if (!skip || !n.matches(skip)) units.push(n)
+    }
+    dig(body)
+    const lay = (list) => {
+      for (const n of units) n.classList?.toggle('finOff', !list.includes(n))
+      for (const n of boxes) n.classList.toggle('finOff', !list.some((u) => n.contains(u)))
+    }
+    const over = () => body.scrollHeight - body.clientHeight
+    const glued = (n) => n.matches('h1, h3, .tag, .small, .sub')
+    const steps = []
+    let now = []
+    const turnOver = () => {
+      // 제목만 남기고 넘어가지 않게, 끝에 매달린 제목은 다음 화면으로 데려간다.
+      const carry = []
+      while (now.length && glued(now.at(-1))) carry.unshift(now.pop())
+      if (now.length) steps.push(now)
+      now = carry
+    }
+    for (let i = 0; i < units.length; i++) {
+      const n = units[i]
+      if (n.matches('.finCut')) {
+        turnOver()
+        continue
+      }
+      before(steps.length)
+      lay([...now, n])
+      if (over() <= 1) {
+        now.push(n)
+        continue
+      }
+      // 문단이 길면 문장 사이에서 나눈다.
+      const rest = n.matches('p') && !n.children.length && n.textContent.match(/.+?[.?!…]+[”’)]*(?=\s|$)\s*|.+$/g)
+      if (rest?.length > 1) {
+        const more = n.cloneNode()
+        let k = rest.length - 1
+        for (; k > 0; k--) {
+          n.textContent = rest.slice(0, k).join('')
+          if (over() <= 1) break
+        }
+        if (k > 0) {
+          more.textContent = rest.slice(k).join('')
+          n.after(more)
+          units.splice(i + 1, 0, more)
+          now.push(n)
+          turnOver()
+          continue
+        }
+        n.textContent = rest.join('')
+      }
+      if (now.some((v) => !glued(v))) {
+        turnOver()
+        i--
+        continue
+      }
+      // 한 덩어리가 화면보다 크면(작은 휴대폰) 그 안에서 다시 나눈다.
+      if (n.matches('.finBill ul, .finMissed, .finMissed ul, .finName, .finDoor') && n.children.length > 1) {
+        boxes.push(n)
+        units.splice(i--, 1, ...n.children)
+        continue
+      }
+      now.push(n)
+    }
+    if (now.length) steps.push(now)
+    if (!steps.length) steps.push([])
+    return { steps, lay: (i) => lay(steps[i]), over }
+  }
+  endingBook.pour = pour
+  let walking = null
+  function walk(part, start, last, low) {
+    const book = $('book'),
+      sheet = $('paper'),
+      body = sheet.querySelector('.finBody'),
+      nav = sheet.querySelector('.finNav'),
+      frame = document.querySelector('.frame')
+    book.classList.add('fin-one')
+    hook()
+    const full = innerHeight - (typeof autoRoom === 'function' ? autoRoom() : 0),
+      wideAs = (frame.clientWidth * 9) / 16,
+      tall = Math.round(limit(full * (low ? 0.24 : 0.32), 150, wideAs))
+    // 그림 높이를 정하고 종이를 화면 끝까지 편다. 그림 밑의 말은 첫 화면에만 둔다.
+    const fit = (first, high = tall) => {
+      book.classList.toggle('fin-later', !first)
+      book.style.setProperty('--fin-pic', high + 'px')
+      book.style.setProperty('--fin-paper', Math.max(200, Math.floor(full - sheet.getBoundingClientRect().top - scrollY - parseFloat(getComputedStyle(book).paddingBottom))) + 'px')
+    }
+    nav.innerHTML = '<button class="gold primary">재는 중</button>'
+    const { steps, lay, over } = pour(body, (n) => fit(!n))
+    const open = (at, loud) => {
+      const first = !at,
+        end = at === steps.length - 1
+      walking = { back: at ? () => open(at - 1, true) : part ? () => finaleView(part - 1, 99) : null, next: end ? null : () => open(at + 1, true) }
+      nav.innerHTML =
+        (walking.back ? btn(arrow, walking.back, 'finBack', false, '앞으로') : '') +
+        (end ? last : btn('계속 읽기', walking.next, 'gold primary'))
+      sheet.querySelector('.finDots .on')?.style.setProperty('--at', Math.round(((at + 1) / steps.length) * 100) + '%')
+      fit(first)
+      lay(at)
+      // 그래도 넘치면 그림을 얼굴이 보이는 만큼까지만 낮춘다.
+      for (let high = tall; over() > 1 && high > 150; ) fit(first, (high = Math.max(150, high - over())))
+      body.classList.toggle('finMoreBelow', over() > 1)
+      body.scrollTop = 0
+      if (loud) {
+        ring('page')
+        body.classList.remove('finIn')
+        void body.offsetWidth
+        body.classList.add('finIn')
+      }
+      if (body.querySelector('.finRoll')) rollUp(body.querySelector('.finRoll'))
+    }
+    open(limit(start, 0, steps.length - 1))
+    walking.redo = () => {
+      const at = steps.findIndex((list) => list.some((n) => !n.classList.contains('finOff')))
+      finaleView(part, Math.max(0, at))
+    }
+  }
+  // 옆으로 밀어도 넘어간다. 화면 왼쪽 끝에서 미는 것은 브라우저의 뒤로 가기라 비켜 준다.
+  let hooked = false
+  function hook() {
+    if (hooked) return
+    hooked = true
+    let from = null
+    const live = () => $('book').classList.contains('fin-one') && !$('pop').open
+    $('paper').addEventListener('touchstart', (e) => (from = live() && e.touches.length === 1 && e.touches[0].clientX > 26 ? [e.touches[0].clientX, e.touches[0].clientY] : null), { passive: true })
+    $('paper').addEventListener('touchend', (e) => {
+      if (!from || !live()) return
+      const x = e.changedTouches[0].clientX - from[0],
+        y = e.changedTouches[0].clientY - from[1]
+      from = null
+      if (Math.abs(x) < 56 || Math.abs(y) > Math.abs(x) * 0.6) return
+      if (x > 0) walking?.back?.()
+      else walking?.next ? walking.next() : $('paper').querySelector('.finNav .gold:not(.finHome)')?.click()
+    })
+    // 화면을 돌리거나 크기가 바뀌면 다시 잰다. 주소 줄이 접히는 정도로는 다시 재지 않는다.
+    let size = [innerWidth, innerHeight],
+      soon = 0
+    addEventListener('resize', () => {
+      if (!$('paper').classList.contains('finPaper') || typeof s === 'undefined' || !s?.end) return
+      if (Math.abs(innerWidth - size[0]) < 8 && Math.abs(innerHeight - size[1]) < 90) return
+      size = [innerWidth, innerHeight]
+      clearTimeout(soon)
+      soon = setTimeout(() => (live() && walking?.redo ? walking.redo() : finaleView()), 160)
+    })
   }
   // 결말은 표가 아니라 2월 마지막 밤의 냉장고 앞에서 열린다. [제목, 그날을 떠올리게 된 까닭]
   function dayLead(r, z, far) {
@@ -3810,7 +3993,7 @@ const {
       ring('page')
       finaleView(part)
       ring('stamp')
-      $('paper').querySelector('.fresh')?.scrollIntoView({ block: 'nearest' })
+      if (!$('book').classList.contains('fin-one')) $('paper').querySelector('.fresh')?.scrollIntoView({ block: 'nearest' })
     }
     paper(
       part,
@@ -3830,13 +4013,18 @@ const {
             ][Math.min(2, 3 - left)]
           : '“이상으로 시상식을 마치겠습니다. 상금은 없습니다.”',
       '그날 저녁',
-      header(
-        far ? '그날 저녁　/　빈 부엌' : '그날 저녁　/　거실',
-        far ? '엎어 놓은 종이' : '상 받을 사람은 나 하나',
-      ) +
+      // 휴대폰에서 상장을 펼친 동안에는 상장이 제목이다.
+      (open && innerWidth <= 810
+        ? ''
+        : header(
+            far ? '그날 저녁　/　빈 부엌' : '그날 저녁　/　거실',
+            far ? '엎어 놓은 종이' : '상 받을 사람은 나 하나',
+          )) +
         (open ? '' : `<p>${tell(z, lead)}</p>`) +
-        `<div class="finAwards">${awardStack(r, z, open)}</div>` +
-        (left
+        `<div class="finAwards">${awardStack(r, z, open)}</div>`,
+      left ? '' : '그날 밤',
+      {
+        turn: left
           ? btn(
               `<span>${
                 far
@@ -3850,8 +4038,8 @@ const {
               flip,
               'finTurn' + (left === 1 ? ' last' : ''),
             )
-          : ''),
-      left ? '' : '그날 밤',
+          : '',
+      },
     )
     play(far ? 'sad' : 'ending')
   }
@@ -3870,7 +4058,7 @@ const {
       '그날 밤',
       header(apart ? '그날 밤　/　전화로' : '그날 밤　/　식탁에서', '그동안 든 돈을 계산해 봤다') + bill(r),
       '몇 년 뒤로',
-      { side: billNotes(r) },
+      { side: billNotes(r), low: true },
     )
     play(cold(r.tie, r.metrics) ? 'sad' : 'night')
     ring('coin')
@@ -3943,7 +4131,7 @@ const {
       header('몇 년 뒤　/　우리 집', home[0]) + `<p>${r.scene}</p><p>${r.duo}</p>`,
       '편지 읽기',
       {
-        side: grownBy(r.heights) ? doorCard(z, r.heights) : '',
+        side: grownBy(r.heights) ? doorCard(z, r.heights, innerWidth <= 810) : '',
       },
     )
     play(cold(r.tie, r.metrics) ? 'sad' : 'warm')
@@ -3967,7 +4155,7 @@ const {
       '몇 년 뒤',
       header('편지', r.letter.title) + letterPaper(r.letter),
       span(z) + '를 돌아본다',
-      { side: envelope(r), tail: `<p class="finAfter">${r.letter.after}</p>` },
+      { side: envelope(r), tail: `<p class="finAfter">${r.letter.after}</p>`, low: true },
     )
     play(drawer ? 'sad' : 'warm')
     ring('letter')
@@ -3990,10 +4178,24 @@ const {
       '엔딩 크레딧',
       `<div class="finRoll" tabindex="0" aria-label="엔딩 크레딧">${creditRoll(r)}</div>`,
       '마지막 장',
+      { low: true },
     )
     play('ending')
-    rollUp($('paper').querySelector('.finRoll'))
+    if (!$('book').classList.contains('fin-one')) rollUp($('paper').querySelector('.finRoll'))
   }
+  // 이번 집에는 안 온 큰일 셋. 무슨 일인지는 말하지 않고 시작할 때의 한 장면과 언제쯤 오는지만 보여 준다.
+  const missedList = (r, title = '<h3>이번 집에는 안 온 일</h3>') =>
+    r.missed?.length
+      ? `<section class="finMissed">${title}<ul>` +
+        r.missed
+          .filter((id) => affairs[id])
+          .map((id) => {
+            const { hint, when } = affairTip(id)
+            return `<li>${albumImage(storyOf(affairs[id].open)?.place || 'living')}<span><b>${hint}</b><small>${when}</small></span></li>`
+          })
+          .join('') +
+        '</ul></section>'
+      : ''
   // 여덟 해의 끝은 표가 아니라 졸업 사진 한 장, 아이가 붙인 별명, 그리고 아이의 한마디다.
   function lastPage(r, z, part) {
     const home = endings[r.tie],
@@ -4042,7 +4244,7 @@ const {
       tell(z, room),
       '다시 봄',
       header(tell(z, '다시 봄　/　{아이} 방'), '나는 어떤 부모였나') +
-        (wide ? '' : print) +
+        (wide ? '' : print + cut) +
         styleStory(r.style) +
         (r.thanks
           ? nameCard(r, z, `“${r.thanks.say}”`, tell(z, `키우면서 보니 {아이}은/는 ${r.thanks.name}였다. 그 말을 했더니 이렇게 대답했다.`))
@@ -4052,14 +4254,18 @@ const {
         side: wide ? print : '',
         go: home0,
         tail:
+          // 넓은 화면은 한 장이 이미 꽉 차서 안 온 일은 단추 뒤에 둔다.
+          (wide ? '' : cut + missedList(r) + cut) +
           (preview
             ? noteBox('예시로 지어낸 집이에요. 앨범에는 남지 않아요.', 'tip')
             : `<div class="finFrame">${shot(r, { place: home[3], turn: homeTurn(r.tie) })}` +
               `<p>졸업 앨범에 <b>‘${home[0]}’</b> 액자가 걸렸어요.<br>` +
               `<small>모은 결말 ${wall.found} / ${wall.all}</small></p></div>`) +
           '<div class="finMore">' +
-          btn(preview ? '다른 집 보기' : '졸업 앨범 보기', preview ? others : albumView, 'mint') +
+          (preview || typeof share === 'undefined' ? '' : btn('우리 집 이야기 그림으로 보내기', () => share.card(r), 'mint finSend')) +
+          btn(preview ? '다른 집 보기' : '졸업 앨범 보기', preview ? others : albumView, preview ? 'mint' : '') +
           (preview ? '' : btn('같은 아이 다시 키우기', () => returnTo(r.origin, true))) +
+          (wide && r.missed?.length ? btn('이번 집에는 안 온 일 보기', () => modal('이번 집에는 안 온 일', missedList(r, ''))) : '') +
           (pinned ? btn('저장해 둔 때로 가기', () => bookmarks()) : '') +
           '</div>',
       },

@@ -45,10 +45,8 @@
 //   retake       { mode }            repeatOptions 번호
 //   eve          { pick }            'study' | 'sleep' | 'fruit'
 //   marks        { pick, picks }     'hear' | 'fridge' | 'evening' | 'forgive' | 'keep'. picks 는 마음에 드는 차례
-//   pray         { site, noise }     빌러 갈 곳 번호, 못 털어 낼 딴생각 수
 //   notice       { known }           소문 셋(0~2) 가운데 맞힐 것
-//   놀이         { grade, result }   exam rush rubric experiment interview essay audition talk clinic route boxes
-//                                    notice pray. grade 0~3 은 얼마나 잘했는지, result 는 { title, body, fx, scene }
+//   놀이         { grade, result }   exam rush interview audition talk route notice. grade 0~3 은 얼마나 잘했는지, result 는 { title, body, fx, scene }
 //   그 밖        {}
 const autoWays = [
   { key: 'study', name: '공부 먼저', line: '학원부터 챙기고 성적을 가장 먼저 따져요. 그래도 아이가 지치면 쉬게 해요.' },
@@ -938,32 +936,6 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
         },
       }
     },
-    pray(s, item, asked) {
-      const site = roll(s, 'mind/pray') < 0.45 ? 3 : Math.floor(roll(s, 'mind/pray/site') * 3),
-        grade = gradeOf(s, 'pray', 60, 2),
-        // 못 털어 낸 딴생각의 수. 화면에서 손으로 할 때와 같은 셈으로 운이 붙는다.
-        noise = [4, 2, 0][grade],
-        [where, place] = [['절에 가서', 'temple'], ['성당에 가서', 'cathedral'], ['교회에 가서', 'church'], ['식탁에 물 한 그릇을 떠 놓고', 'kitchen']][site]
-      return {
-        site,
-        grade,
-        noise,
-        why: site === 3 ? '멀리 갈 것 없이 집에서' : '가만히 있기 힘들어서',
-        result: {
-          title: ['반은 딴생각이었던 기도', '짧게 하고 온 기도', '오래 앉아 있던 기도'][grade],
-          body:
-            where +
-            ' 눈을 감았다. ' +
-            [
-              '자꾸 가스 불을 껐는지가 생각나서 {아이} 얘기는 끝에 조금밖에 못 했다.',
-              '붙게 해 달라고 하려다가 안 아프게만 해 달라고 했다.',
-              '하다 보니 한 시간이 지나 있었다. 다리는 저렸지만 마음은 좀 가라앉았다.',
-            ][grade],
-          fx: '행운+' + (12 - noise * 2) + ' 예민-' + (7 - noise) + ' 신뢰+1',
-          scene: { place, who: 'meOnly', tone: 'listen' },
-        },
-      }
-    },
     interview(s) {
       const grade = gradeOf(s, 'interview', (s.표현 + s.신뢰 + s.자율) / 3, 2)
       return {
@@ -977,26 +949,8 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
               '처음에는 책 읽듯이 하더니 뒤로 갈수록 자기 말이 나왔다. 면접에서도 비슷했다고 한다. 연습을 며칠만 더 했으면 좋았겠다 싶지만 그만하면 잘했다.',
               '{아이}이/가 겪은 일만 골라서 말하게 했다. 면접을 보고 나온 얼굴이 환했다. 떨리지도 않았는지 오는 내내 면접 얘기만 했다.',
             ][grade],
-          fx: '표현+' + (grade + 1) + ' 신뢰+' + (grade + 1) + ' 체력-2',
+          fx: '신뢰+' + (grade + 1) + ' 체력-2',
           scene: { place: 'interviewRoom', who: 'child', face: ['quiet', 'school', 'proud'][grade] },
-          keep: grade === 2,
-        },
-      }
-    },
-    essay(s) {
-      const grade = gradeOf(s, 'essay', s.정보 + 20, 2)
-      return {
-        grade,
-        why: '길이라도 같이 찾아 주려고',
-        result: {
-          title: ['시작종이 울릴 때 겨우 들어간 논술', '뛰어서 들어간 논술', '여유 있게 들어간 논술'][grade],
-          body: [
-            '건물 이름이 다 비슷해서 두 번이나 잘못 들어갔다. 종이 울릴 때 겨우 {아이}을/를 들여보내고 나니 다리에 힘이 풀렸다.',
-            '건물을 한 번 잘못 찾아서 둘이 뛰었다. 겨우 시간에 맞췄는데 뛰느라 힘을 빼서 시험에 지장이 있을까 걱정됐다.',
-            '표지판을 하나씩 읽고 갔더니 시간이 남았다. 자판기 앞에서 코코아를 나눠 마시고 {아이}은/는 걸어서 들어갔다.',
-          ][grade],
-          fx: '신뢰+' + (grade + 1) + ' 체력-3' + (grade ? '' : ' 스트레스+4'),
-          scene: { place: 'univ', who: 'me', face: ['startled', 'giggle', 'home'][grade] },
           keep: grade === 2,
         },
       }
@@ -1050,79 +1004,14 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
             },
       }
     },
-    rubric(s, item) {
-      const grade = gradeOf(s, 'rubric', (s.표현 + s.신뢰) / 2, 3)
-      return {
-        grade,
-        why: '한 번 들어 주면 덜 떨 것 같아서',
-        result: {
-          title: ['작은 목소리로 한 발표', '너무 빨리 끝난 발표', '막혔다가 다시 한 발표', '끝까지 앞을 본 발표'][grade],
-          body: '전날 밤 거실에서 연습을 들어 줬다. ' +
-            [
-              '교실에서는 목소리가 작았다고 한다. 그래도 {아이}이/가 끝까지 하기는 했다니 다음에는 나아지겠지.',
-              '교실에서는 말이 빨라졌다고 한다. 3분짜리를 2분 만에 끝냈단다. 그래도 끝까지 했으니 됐다고 했다.',
-              '교실에서는 한 번 막혔다가 다시 했다고 한다. 집에서 막혔던 데서 또 막혔단다. 거기를 한 번 더 해 볼걸 그랬다.',
-              '교실에서는 종이를 한 번도 안 봤다고 한다. 선생님한테 칭찬도 들었단다. 저녁 내내 그 얘기를 했다.',
-            ][grade],
-          fx: '표현+' + Math.max(grade, 1) + ' 꾸준+2' + (grade > 1 ? ' 의욕+3' : ''),
-          scene: { place: 'classroom', who: 'child', face: grade > 1 ? 'proud' : 'school' },
-          keep: grade === 3,
-        },
-      }
-    },
-    experiment(s) {
-      const grade = gradeOf(s, 'experiment', (s.과학 + s.집중) / 2, 2),
-        score = [5, 7, 9][grade]
-      return {
-        grade,
-        score,
-        why: '집에서 한 번 해 보고 가라고',
-        result: {
-          title: ['온도를 군데군데 못 적은 실험', '물을 두 번 끓인 실험', '실수까지 적은 실험'][grade],
-          body: [
-            '밤에 부엌에서 연습을 했다. 온도를 재다가 둘 다 졸아서 숫자가 군데군데 비었다. {아이}한테 지어서 쓰지는 말자고 하고 빈칸은 그대로 뒀다.',
-            '밤에 부엌에서 연습을 했다. 한 번 쏟고 물을 다시 끓였다. 숫자는 고르게 나왔고 잠은 12시에 잤다.',
-            '밤에 부엌에서 연습을 하다가 내가 찬물을 부었다. {아이}은/는 그것까지 그대로 적어 냈는데 오히려 점수를 잘 받았다.',
-          ][grade],
-          fx: '꾸준+2 ' + (grade ? '의욕+3' : '스스로+2') + (grade === 1 ? ' 체력-2 피로+2' : ''),
-          scene: { place: 'lab', who: 'child', face: grade ? 'proud' : 'school' },
-          keep: grade === 2,
-        },
-      }
-    },
-    talk(s) {
-      const grade = gradeOf(s, 'talk', s.신뢰 + 4 - troubleOf(s).예민 * 12, 2)
+    talk(s, item) {
+      const grade = gradeOf(s, 'talk', s.신뢰 + 4 - troubleOf(s).예민 * 12, 2),
+        said = hearing.of(item).beats.map((b) => b[2])
+      const { title, body, fx } = hearing.ending(item, { heard: grade + 1, cuts: said.slice(0, 2 - grade) })
       return {
         grade,
         why: tell(s, '{아이} 말을 끝까지 들으려고'),
-        result: {
-          title: ['내가 말을 끊어 버린 밤', '반쯤 들어 준 밤', '끝까지 들어 준 밤'][grade],
-          body: [
-            '듣겠다고 앉아 놓고 내가 먼저 잔소리를 해 버렸다. {아이}은/는 됐다면서 이불을 뒤집어썼다. 미안하다고 했지만 벌써 늦었다.',
-            '두 번쯤 말을 끊었다. 그래도 {아이}은/는 끝까지 얘기했다. 끊긴 데는 나중에 다시 물어봤다.',
-            '나는 “응”만 했다. {아이}은/는 20분을 얘기하고 나서 이제 좀 괜찮다고 했다. 끼어들고 싶은 걸 참기를 잘했다.',
-          ][grade],
-          fx: ['스트레스+3 신뢰-1', '신뢰+3 스트레스-2', '신뢰+7 스트레스-4'][grade],
-          scene: { place: 'room', who: 'child', face: grade ? 'home' : 'quiet' },
-          keep: grade === 2,
-        },
-      }
-    },
-    clinic(s) {
-      const grade = gradeOf(s, 'clinic', 62 - troubleOf(s).예민 * 12, 2)
-      return {
-        grade,
-        why: '혼자 보내기는 마음이 쓰여서',
-        result: {
-          title: grade ? '조용히 다녀온 병원' : '내 목소리가 너무 컸던 병원',
-          body: [
-            '접수하면서 여드름 얘기를 너무 크게 했다. {아이}은/는 창피했는지 집에 올 때까지 말도 안 하고 앞에서 걸었다.',
-            '작게 말한다고 했는데 한 번 목소리가 커졌다. {아이}이/가 눈치를 주더니, 나와서는 저번보다 낫다고 봐줬다.',
-            '끝까지 작게 말했다. {아이}이/가 다음에도 같이 가자고 했다. 다음 진료는 2주 뒤다.',
-          ][grade],
-          fx: '현금-4 피로-2 스트레스-' + (grade ? 5 : 3) + ' ' + ['신뢰-1', '신뢰+3', '신뢰+6'][grade],
-          scene: { place: 'pharmacy', who: 'me', face: grade ? 'home' : 'sulky' },
-        },
+        result: { title, body, fx, scene: { place: 'room', who: 'child', face: grade ? 'home' : 'quiet' }, keep: grade === 2 },
       }
     },
     route(s) {
@@ -1131,28 +1020,12 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
         grade,
         why: tell(s, '데리러 가면 {아이}이/가 덜 지쳐서'),
         result: {
-          title: grade ? '시간 맞춰 데려다준 날' : '조금 늦은 날',
+          title: grade ? '밤 12시 42분, 집 앞' : '밤 12시 35분, 집 앞',
           body: grade
-            ? '김밥을 사서 데리러 갔다. {아이}은/는 차에서 다 먹고 잠깐 눈도 붙였다. 조금이라도 쉬고 들어가서 다행이다.'
-            : '빨간불마다 걸려서 5분 늦었다. {아이}은/는 뒷자리에서 김밥을 먹다 말고 뛰어 들어갔다. 더 일찍 나올걸 그랬다.',
-          fx: grade ? '현금-1 피로-3 집중+2' : '현금-1 피로-3 스트레스+3',
-          scene: { place: 'wayHome', who: 'me', face: grade ? 'giggle' : 'startled' },
-        },
-      }
-    },
-    boxes(s, item, asked) {
-      const way = wayNow(s, asked, 'boxes'),
-        grade = way === 'study' || way === 'save' ? 1 : 0
-      return {
-        grade,
-        why: grade ? '봐주면 금방 알아채서' : tell(s, '{아이}이/가 이기고 싶어 해서'),
-        result: {
-          title: grade ? '봐주지 않은 저녁' : '설거지 내기에서 진 저녁',
-          body: grade
-            ? '연필 나누기 내기에서 내가 이겼다. 설거지는 {아이}이/가 했다. 하도 툴툴대서 그냥 내가 하는 게 나을 뻔했다.'
-            : '연필 나누기 내기에서 져 줬다. 설거지는 내가 했다. {아이}이/가 이겼다고 좋아하는 걸 보니 져 준 보람이 있다.',
-          fx: grade ? '수학+2' + (s.temper.competitive ? ' 의욕+2' : ' 의욕-1') : '수학+1 의욕+3 체력-1',
-          scene: { place: 'kitchen', who: 'me', face: grade ? 'sulky' : 'giggle' },
+            ? '스터디카페 앞에서 {아이}을/를 태워 왔다. 삼각김밥을 먹다가 잠들어서 신호마다 살살 섰다. 깨워서 양치만 시키고 한 시 전에 재웠다.'
+            : '스터디카페 앞에서 {아이}을/를 태워 오다가 빨간불을 하나 지나쳤다. {아이}이/가 그냥 천천히 가자고 했다. 2주 뒤에 과태료 고지서가 왔다. 7만 원이었다.',
+          fx: pickupPlan({ minutes: grade ? 24 : 17, reds: grade ? 0 : 1 }).fx,
+          scene: { place: 'wayHome', who: 'me', face: grade ? 'sleepy' : 'startled' },
         },
       }
     },
@@ -1209,6 +1082,8 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     stageform: (s, item, way) => stageAct(s, way),
     stageday: (s, item, way) => stageAct(s, way),
     photo: (s, item, way) => photo(s, way),
+    grad: (s) => ({ n: yearDays.grad.wish(s), line: Math.floor(roll(s, 'mind/grad') * 3), why: tell(s, '{아이}이/가 마음에 들어 해서') }),
+    uniform: (s, item, way) => ({ n: way === 'save' ? 2 : 1, why: way === 'save' ? '3년 입히려고' : '제일 많이들 이렇게 사 가서' }),
     move: (s, item, way) => move(s, way),
     school: (s, item, way) => school(s, way),
     course: (s, item, way) => course(s, way),
@@ -1255,7 +1130,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
   // ── 화면 없이 끝내기 ──────────────────────────────────
   // 결과 한 장. 그 일이 있던 자리에 놓아서 바로 다음에 읽게 한다. moved 를 주면 이미 움직인 수치라 다시 주지 않는다.
   function hand(s, item, { title, body, fx = '', scene = {}, keep = false }, moved = null) {
-    const slip = { kind: 'receipt', week: s.week, title: tell(s, title), body: tell(s, body), fx, scene }
+    const slip = { kind: 'receipt', from: item.kind, week: s.week, title: tell(s, title), body: tell(s, body), fx, scene }
     if (moved) slip.moved = moved
     Object.assign(note(s, slip.title, slip.body, scene.place || 'living', keep), { who: scene.who, face: scene.face })
     const at = s.queue.indexOf(item)
@@ -1283,20 +1158,12 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       s.sat = csat(s)
       s.flags.examDay = { word: 'wave', place: 0, lunch: 2, end: 'bag' }
     },
-    pray: (s) => (s.flags.prayerOffered = true),
-    interview: (s, d) => (s.flags.interview = d.grade),
-    essay: (s, d) => (s.flags.essay = d.grade),
+    // 말솜씨가 는 만큼은 화면에서 손으로 할 때(mini.js)처럼 조용히 더한다.
+    interview(s, d) {
+      s.flags.interview = d.grade
+      s.표현 = limit(s.표현 + d.grade + 1, 0, 100)
+    },
     audition: (s, d) => (s.flags.audition = [-7, 0, 6][d.grade]),
-    rubric(s, d) {
-      if (year(s) > 6) s.portfolio += d.grade * 0.33
-      s.flags.presentation = d.grade
-    },
-    experiment(s, d) {
-      s.flags.labReport = labComponents(s, d.score)
-      s.flags.labHonest = d.grade === 2
-      s.flags.labMine = true
-      s.portfolio += d.score * 0.17
-    },
     rush(s, d) {
       if (!d.grade) return
       if (s.repeatMode === 3) return void (s.examPractice += 0.7)
@@ -1447,12 +1314,14 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     },
     stageday(s, item, way) {
       // 무대에 이미 섰으면(item.show) 다시 세우지 않는다.
+      // open 은 부모석에 앉기만 하고 아직 끝까지 안 본 무대다.
       const { key } = stageAct(s, way),
-        r = item.show || (key && playStage(s, key))
+        seen = item.show && !item.show.open,
+        r = seen ? item.show : key && playStage(s, key)
       if (!r) return gone(s, item)
       const face = { win: 'cheer', ok: 'home', fail: 'uneasy' }[r.grade]
       // 화면에서는 휴대폰을 내려놓고 눈으로 본다. 그만큼 가까워지는 것도 같이 셈한다.
-      const moved = item.show ? [] : joinedMoves(r.moved, applyEffects(s, year(s) === 2 ? '신뢰+2' : '신뢰+1'))
+      const moved = seen ? [] : joinedMoves(r.moved, applyEffects(s, year(s) === 2 ? '신뢰+2' : '신뢰+1'))
       const at = s.queue.indexOf(item),
         slip = { kind: 'receipt', week: s.week, title: r.name, body: r.text, fx: '', moved, scene: { place: r.place, who: 'child', face } }
       if (at < 0) s.queue.unshift(slip)
@@ -1461,6 +1330,15 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     },
     photo(s, item, way) {
       if (!item.result) keepPhoto(s, photo(s, way).n)
+      return gone(s, item)
+    },
+    grad(s, item, way) {
+      const { n, line } = answers.grad(s, item, way)
+      if (!item.taken) yearDays.grad.take(s, item.shot ?? n, line)
+      return gone(s, item)
+    },
+    uniform(s, item, way) {
+      if (!item.taken) yearDays.uniform.take(s, answers.uniform(s, item, way).n)
       return gone(s, item)
     },
     // 봉투를 열고, 어떻게 됐는지를 그 자리에 한 장으로 둔다. 앨범에는 여는 자리(openHigh)에서 벌써 끼웠다.

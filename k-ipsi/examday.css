@@ -505,7 +505,13 @@
   font-size: 14px;
   line-height: 1.45;
   color: var(--mint);
-  animation: ed-press 0.3s 0.25s cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
+  /* 넓은 줄을 키웠다 줄이면 화면 폭이 늘어나 아래 단추가 밀린다. 흐렸다가 진해지기만 한다. */
+  animation: ed-show 0.3s 0.15s ease-out backwards;
+}
+@keyframes ed-show {
+  from {
+    opacity: 0;
+  }
 }
 
 /* 다 뒤집은 뒤의 한 줄 성적표와 도장 */
@@ -580,6 +586,13 @@
   from {
     opacity: 0;
     transform: scale(2.4) rotate(14deg);
+  }
+}
+
+@keyframes ed-seal-phone {
+  from {
+    opacity: 0;
+    transform: scale(2.2);
   }
 }
 
@@ -675,6 +688,12 @@
     height: 124px;
     margin-inline: -13px;
   }
+  /* 도장이 크게 떨어지는 동안 오른쪽으로 삐져나가면 휴대폰이 화면을 통째로 줄여 버린다. 오른쪽 끝을 붙잡고 왼쪽으로만 커진다. */
+  .ed-seal {
+    margin-top: -44px;
+    transform-origin: 100% 50%;
+    animation-name: ed-seal-phone;
+  }
   .ed-table.all {
     height: 84px;
   }
@@ -749,9 +768,6 @@
   .ed-eve .capHead {
     display: none;
   }
-  #book:has(.ed-table.all) .frame {
-    max-height: 92px !important;
-  }
   #caption .ed-mean {
     min-height: 50px;
     margin-bottom: 5px;
@@ -760,7 +776,7 @@
   .ed-seal {
     width: 66px;
     height: 66px;
-    margin-top: -33px;
+    margin-top: -40px;
     font-size: 13px;
   }
   /* 수치 줄은 그림 밑까지 넓게 쓴다 */
@@ -799,6 +815,12 @@
   }
   .ed-pick.ed-wide .chipRow {
     grid-column: 1 / -1;
+  }
+}
+/* 아주 작은 휴대폰에서 약속을 지킨 날. 토요일 저녁 이야기는 계절 화면이 다시 알려 주므로 여기서는 접는다. */
+@media (max-width: 810px) and (max-height: 620px) {
+  .ed-learnt .fl-extra:not(.learn) {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

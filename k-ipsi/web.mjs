@@ -14,6 +14,28 @@ export const title = '학부모 1회차 · 대학 가는 길 8년'
 export const description =
   '초5 봄부터 대학 원서까지. 방향을 정하면 날짜가 흐르고, 일이 벌어진다. 한국 학부모로 사는 육성 게임.'
 
+// 홈 화면에 붙이는 이 게임만의 앱. 시작 주소의 ?app 으로 허브 앱 안에서 열린 것과 구별한다(keepsafe.js).
+const short = '학부모 1회차'
+export const manifest = {
+  id: './',
+  name: short,
+  short_name: short,
+  description,
+  lang: 'ko',
+  start_url: './?app',
+  scope: './',
+  display: 'standalone',
+  orientation: 'portrait',
+  theme_color: '#262340',
+  background_color: '#262340',
+  categories: ['games'],
+  icons: ['any', 'maskable'].flatMap((purpose) =>
+    [192, 512].map((n) => ({ src: `./icons/${purpose === 'any' ? 'icon' : purpose}-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose })),
+  ),
+}
+// 웹에 올린 판에만 들어가는 조각은 늘 이 폴더의 것을 쓴다.
+const own = (file) => readFileSync(resolve(root, file), 'utf8')
+
 // 꼭 한 번 있어야 하는 자리를 바꾼다. 없거나 둘이면 조용히 지나가지 않고 멈춘다.
 export function swap(html, pattern, to) {
   const found = html.match(new RegExp(pattern.source, pattern.flags.replace('g', '') + 'g')) || []
@@ -201,12 +223,8 @@ export function build({ dir = root, out = resolve(root, 'dist'), site = false } 
   output.set('assets/LICENSE.txt', raw('assets/LICENSE.txt'))
   output.set('card.webp', raw('card.webp'))
   const parts = ["'use strict';\nconst packedArt=" + JSON.stringify(images), ...source.scripts.map((v) => v.body)]
-  // 오프라인 저장은 허브의 모든 게임을 한꺼번에 받는다. 처음 온 사람이 볼 그림을 다 받은 다음에 시작한다.
-  if (site)
-    parts.push(`
-if (isSecureContext && 'serviceWorker' in navigator && location.protocol !== 'file:') {
-  addEventListener('artdone',()=>navigator.serviceWorker.register('../sw.js').catch(()=>{}),{once:true})
-}`)
+  // 오프라인 저장은 이 게임 폴더만 다룬다. 허브의 다른 게임은 허브에서 연 사람만 받는다.
+  if (site) parts.push(own('pwa/open.js'))
   const bundle = parts.join('\n;\n')
   new Script(bundle)
   const js = hashed('game.js', bundle)
@@ -257,10 +275,12 @@ if (isSecureContext && 'serviceWorker' in navigator && location.protocol !== 'fi
     <meta property="og:image" content="https://nydad.github.io/play-land/k-ipsi/card.webp" />
     <meta property="og:image:alt" content="벚꽃 핀 학교 가는 길, 아이의 가방 끈을 고쳐 매 주는 부모의 손과 학부모 1회차 로고" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="apple-mobile-web-app-title" content="play land" />
-    <link rel="icon" href="../icon.svg" type="image/svg+xml" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="${short}" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <link rel="icon" href="./icons/icon-48.png" type="image/png" sizes="48x48" />
     <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
   </head>`,
     )
     page = swap(
@@ -270,6 +290,18 @@ if (isSecureContext && 'serviceWorker' in navigator && location.protocol !== 'fi
     )
   }
   output.set('index.html', page)
+  if (site) {
+    for (const file of readdirSync(resolve(root, 'icons'))) output.set('icons/' + file, readFileSync(resolve(root, 'icons', file)))
+    output.set('manifest.webmanifest', JSON.stringify(manifest, null, 2) + '\n')
+    // 첫 화면에 꼭 있어야 하는 것과, 게임이 부를 때 담을 그림을 나눠 적어 준다. 글꼴 이용 조건과 표지는 담지 않는다.
+    const listed = [...output.keys()].filter((path) => /-[a-f0-9]{12}\.\w+$/.test(path)),
+      art = new Set(Object.values(images).filter((path) => path !== images.title)),
+      fill = (text, name, list) => swap(text, new RegExp(`^const ${name} = .*$`, 'm'), `const ${name} = ${JSON.stringify(list)}`)
+    let worker = fill(own('pwa/sw.js'), 'CORE', ['./', ...listed.filter((path) => !art.has(path))])
+    worker = fill(worker, 'REST', [...art])
+    new Script(worker)
+    output.set('sw.js', `// ${short} ${version} (web.mjs)\n` + worker)
+  }
 
   // 빈 폴더이거나 이 게임의 예전 빌드일 때만 쓴다. 엉뚱한 폴더의 파일은 건드리지 않는다.
   if (existsSync(out) && readdirSync(out).length) {
@@ -282,7 +314,7 @@ if (isSecureContext && 'serviceWorker' in navigator && location.protocol !== 'fi
       for (const file of readdirSync(resolve(out, 'assets')))
         if (/^[\w-]+-[a-f0-9]{12}\.(woff2|webp)$/.test(file)) rmSync(resolve(out, 'assets', file))
   }
-  mkdirSync(resolve(out, 'assets'), { recursive: true })
+  for (const path of new Set([...output.keys()].map(dirname))) mkdirSync(resolve(out, path), { recursive: true })
   let bytes = 0
   for (const [path, body] of output) {
     writeFileSync(resolve(out, path), body)

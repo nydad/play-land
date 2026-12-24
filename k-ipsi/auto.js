@@ -8,15 +8,16 @@ const autoKey = 'kipsi-auto',
   stopsAt = (mode) => read(stopKey, null) ?? mode !== 'all'
 const auto = {
   on: false,
-  mode: 'all', // all 끝까지 맡기기, mine 방향은 내가
+  mode: 'all', // all 끝까지 맡기기, once 한 계절만 맡기기, mine 방향은 내가
   way: 'balance',
+  from: null, // 한 계절만 맡기기를 켠 달. 그 뒤의 석 달 결과에서 꺼진다
   clock: 0, // 자동이 보낸 시간. 시험할 때는 flow.warp 만큼 빨리 간다
   leap: 500, // 한 박자가 이보다 길면 기계가 버벅인 것으로 보고 잘라 낸다
   skipped: [], // 막혀서 셈으로 끝낸 화면. 시험할 때 본다
 }
 const autoOn = () => auto.on
 // 조짐을 보고 물어보는 부모인지. 아이 말을 듣는 부모일수록 자주 묻는다.
-const autoAsks = (s) => roll(s, 'auto/ask/' + s.omen?.id, 0) < ({ study: 0.35, balance: 0.7, like: 0.9, easy: 0.2, save: 0.5 }[auto.mode === 'all' ? auto.way : 'balance'] ?? 0.6)
+const autoAsks = (s) => roll(s, 'auto/ask/' + s.omen?.id, 0) < ({ study: 0.35, balance: 0.7, like: 0.9, easy: 0.2, save: 0.5 }[auto.mode === 'mine' ? 'balance' : auto.way] ?? 0.6)
 // 아주 빠르게는 자동일 때만 더 줄인다. 손으로 할 때의 빠르기는 그대로다.
 const autoHurry = (by) => (auto.on && flow.speed === 3 ? by : 1)
 const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
@@ -45,22 +46,30 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     'retake',
   ]
   // 고등학교 목표를 붙이거나 원서를 내는 이야기도 방향을 정하는 일이다.
-  const steers = (item) => mine.includes(item.kind) || (item.kind === 'story' && !!storyOf(item.id)?.pick.some((p) => /aim:|send:|hired/.test(String(p.high || ''))))
+  const steers = (item) => mine.includes(item.kind) || (item.kind === 'story' && (!!storyOf(item.id)?.pick.some((p) => /aim:|send:|hired/.test(String(p.high || ''))) || heavyDay(item)))
+  // 내가 고를 큰일. 이어지는 큰일은 시작된 날과, 잘 끝날지 갈리는 마지막 이야기에서만 멈춘다. 가운데 이야기와 웬만한 고비까지
+  // 다 멈추면 여덟 해에 멈추는 수가 마흔한 번에서 일흔한 번이 되어 자동으로 보는 맛이 없다. 이렇게 하면 쉰세 번쯤이다.
+  // 집을 나가거나 쓰러지는 것처럼 가장 무거운 고비(level 3)도 내가 고른다.
+  function heavyDay(item) {
+    const e = storyOf(item.id),
+      a = s.affair,
+      now = a && affairs[a.id]
+    if (!e || passesBy(s, item)) return false
+    if (affairByOpen(item.id)) return true
+    if (item.crisis) return (e.level || 1) > 2 && !openStory(s, item).warm
+    if (!now?.beats?.some((b) => b.id === item.id)) return false
+    return (a.count || 0) >= (a.shape ? affairBeatsOf(a.id, a.shape) : 99) || a.step >= now.beats.length
+  }
   // 손으로 맞추는 놀이. 자동일 때는 첫 장을 보여 준 다음 셈으로 끝내고, 어떻게 됐는지 한 장으로 보여 준다.
   const games = [
     'exam',
     'rush',
-    'rubric',
-    'experiment',
     'interview',
-    'essay',
     'audition',
     'talk',
-    'clinic',
     'route',
-    'boxes',
   ]
-  const wayNow = () => (auto.mode === 'all' ? auto.way : null)
+  const wayNow = () => (auto.mode === 'mine' ? null : auto.way)
   const vis = (n) => {
     if (!n?.isConnected || n.disabled) return false
     const b = n.getBoundingClientRect()
@@ -113,7 +122,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   const ways = {
     season(item) {
       if (kept?.item !== item) kept = { item, ...mind(item) }
-      const step = $('paper').querySelector('.sn')?.dataset.step,
+      const step = $('paper').querySelector('.sn, .sm')?.dataset.step,
         button = (q) => all(`button[data-sn="${q}"]`)[0]
       const bet = all('button[data-sn="bet"]')
       if (bet.length)
@@ -155,6 +164,8 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
         // 아이 카드가 지난번 그대로면 내 카드만 바꾼다.
         return skimming() && set('dir', dir) && all('button[data-sn="role"]').length ? pick('role', kept.role, roleWhy(kept.role)) : pick('dir', dir, kept.why)
       }
+      // 휴대폰의 마지막 걸음. 빨리 지나가는 때가 아니면 무엇을 정했는지 읽을 만큼 둔다.
+      if (step === 'sure') return { el: button('main'), why: '', quick: skimming(), brief: true }
       if (step === 'me')
         return pick(
           'role',
@@ -195,6 +206,19 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       if (phase === 'hush') return { el: all('.yr-hit')[0], why: '제일 먼저 박수 치려고', quick: true }
       return { wait: true }
     },
+    grad(item) {
+      const r = mind(item)
+      if (item.taken) return go() && { el: go(), why: '' }
+      if (item.shot != null) return { el: nth('.yr-vow', r.line), why: '' }
+      return all('.yr-film[aria-pressed="true"]').length ? { el: go(), why: '', quick: true } : { el: nth('.yr-film', r.n), why: r.why }
+    },
+    uniform(item) {
+      const r = mind(item),
+        worn = [...document.querySelectorAll('.yr-size')].findIndex((n) => n.getAttribute('aria-pressed') === 'true')
+      return item.taken || worn === r.n ? go() && { el: go(), why: item.taken ? '' : r.why } : { el: nth('.yr-size', r.n), why: r.why, quick: true }
+    },
+    // 단추가 둘이다. 쉬러 가지 않고 다음 학년으로 넘어간다.
+    yearend: () => go() && { el: go(), why: '' },
     photo(item) {
       const r = mind(item)
       return all('.snapCard').length ? { el: nth('.snapCard', r.n ?? 0), why: r.why } : undefined
@@ -228,6 +252,12 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     // 식구들이 봉투를 놓기 전에 마음 정한 곳을 먼저 적어 둔다. 그러면 여섯 장이 놓인 식탁이 열린다.
     apply: (item) => desk(item),
     regular: (item) => desk(item),
+    // 원서 마지막 날에는 접수증을 하나씩 불러 보고 빠진 한 장을 찾는다. 벌써 시간을 재고 있으면 맞는 단추(.ad-yes)만 누른다.
+    deadline(item) {
+      if (item.step === 'rush') return { el: all('#ad-page .ad-yes:not(.on)')[0] || all('#ad-page .ad-press')[0], why: '', quick: true, ...(!all('#ad-page button').length && { wait: true }) }
+      const call = !item.said && all('#under button, #paper button').find((n) => /번호부터|맡기기/.test(words(n)))
+      return call ? { el: call, why: '한 장이라도 빠졌을까 봐' } : undefined
+    },
     eve(item) {
       const r = mind(item)
       return all('.ed-pick').length
@@ -299,28 +329,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       const r = mind(item)
       return { el: nth('#paper .stack button', r.mode ?? 0), why: r.why }
     },
-    pray(item) {
-      const r = mind(item)
-      // 한 가지씩 떠오르면 아이 생각만 남기고 딴생각은 턴다.
-      const thought = all('.mini-line')[0],
-        [shake, keep] = all('.mini-pair button')
-      if (thought && keep && !all('.mini-sky').length) {
-        // 마음이 어수선한 날에는 딴생각 몇 개를 못 털어 낸다. 몇 개인지는 마음이 정해 둔다.
-        const line = words(thought),
-          mine = dear.test(line)
-        if (strays.item !== item) strays = { item, list: new Set() }
-        if (!mine && strays.list.size < (r.noise || 0)) strays.list.add(line)
-        return { el: mine || strays.list.has(line) ? keep : shake, quick: true }
-      }
-      const slow = all('.mini-sky').length && all('#paper button').find((n) => /천천히 하기/.test(words(n)))
-      if (slow) return { el: slow, quick: true }
-      return all('.mini-top, .mini-sky').length
-        ? undefined
-        : { el: nth('#paper .stack button, #paper .gold', r.site ?? 0), why: r.why }
-    },
   }
-  let strays = {} // 기도하다가 못 털어 낸 딴생각
-  const dear = /저녁은 먹었나|덜 떨렸으면|사진|배냇저고리|웃는 얼굴|뭐부터 묻지|뭐 해 줄까|뭐 사 갈까/
   // 계절마다 한 번씩 나오는 말이라 돌려 쓴다.
   const roleWords = {
     near: [
@@ -401,10 +410,13 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   }
 
   // ── 지금 화면을 보고 무엇을 할지 정한다 ───────────────
+  const greeted = () => $('pop').open && $('pop').classList.contains('vs-pop')
   function look() {
     const item = !s || s.end ? null : current(s)
     // 다른 집 이야기를 열어 보는 중이면 부모가 넘긴다.
     if (preview) return { wait: true, theirs: true }
+    // 다시 온 사람이 읽는 쪽지와 지난 이야기는 부모가 넘긴다. 아무도 안 넘기면 한참 뒤에 넘긴다.
+    if (greeted()) return { el: all('.vs-go')[0], quiet: true, long: 20000 }
     if ($('pop').open) return ownPop ? popPlan() : { wait: true }
     if (hands === view) return { wait: true, theirs: true }
     if (view === 'start' || view === 'prologue') return opening()
@@ -419,11 +431,12 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     if (!item) return plain()
     if (hands === item) return { wait: true, theirs: true }
     // 석 달 결과는 자동일 때도 부모가 보고 넘긴다. 자동 플레이 창에서 끌 수 있다.
-    if (stops() && item.kind === 'season' && $('paper').querySelector('.sn')?.dataset.step === 'report')
-      return { wait: true, ask: true, say: '다 보면 확인을 눌러 주세요' }
+    if (stops() && item.kind === 'season' && $('paper').querySelector('.sn, .sm')?.dataset.step === 'report')
+      return { wait: true, ask: true, say: '다 보면 눌러서 넘겨 주세요' }
     if (asks() && steers(item)) {
+      if (item.kind === 'story' && heavyDay(item)) return { wait: true, ask: true, say: '큰일이에요. 직접 골라 주세요' }
       // 고르고 난 뒤의 넘김은 자동이 맡는다. 계절의 결산과 대답이 그렇다.
-      const step = item.kind === 'season' && $('paper').querySelector('.sn')?.dataset.step
+      const step = item.kind === 'season' && $('paper').querySelector('.sn, .sm')?.dataset.step
       if (!['report', 'react'].includes(step)) return { wait: true, ask: true }
       if (step === 'react' && all('button[data-sn="bet"]').length) return { wait: true, ask: true }
     }
@@ -500,7 +513,10 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     if (step)
       return byHand
         ? { wait: true }
-        : { el: all('.st-foot .st-go')[0] || all('.st-top .st-small').at(-1), why: '이대로 시작하려고', long: 5000 }
+        : step.matches('.st-deal')
+          ? // 고3 한 해. 뒤집힌 집 가운데 맨 앞을 고른다.
+            all('.st-house.up').length ? { el: all('.st-house.up')[0], why: '이 집이 마음에 걸려서', long: 5000 } : { wait: true }
+          : { el: all('.st-foot .st-go')[0] || all('.st-top .st-small').at(-1), why: '이대로 시작하려고', long: 5000 }
     if (view !== 'prologue') {
       byHand = false
       return { wait: true }
@@ -515,10 +531,11 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   }
   // 졸업 장면은 읽을 만큼 두고 넘긴다. 마지막 장에서는 선다.
   function finale() {
-    // 마지막 장은 넘길 것이 없다. 휴대폰에서는 결론이 화면 밖에 있으니 끝까지 내려 주고 선다.
-    if ($('paper').querySelector('.finDots li:last-child.on'))
-      return { el: $('paper').lastElementChild, quiet: true, page: true, over: true, stay: true }
+    // 마지막 장은 넘길 것이 없으니 끝까지 내려 주고 선다.
+    // 휴대폰에서는 마지막 장도 여러 화면으로 나뉘어 있어서, 읽을 것이 남았으면 마저 넘긴다.
     const next = all('#paper .finNav .gold')[0]
+    if ($('paper').querySelector('.finDots li:last-child.on') && !(next && /^계속 읽기/.test(words(next))))
+      return { el: $('paper').lastElementChild, quiet: true, page: true, over: true, stay: true }
     if (next) return { el: next, quiet: true, page: true }
     return plain()
   }
@@ -610,7 +627,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     tag.innerHTML = '<i></i><b></b>'
     document.body.append(bar, hand, tag)
   }
-  const label = () => (auto.mode === 'mine' ? '방향은 내가' : wayOf(auto.way).name)
+  const label = () => (auto.mode === 'mine' ? '방향은 내가' : auto.mode === 'once' ? '한 계절만' : wayOf(auto.way).name)
   // 띠에는 누가 하고 있는지와 부모가 끼어들 버튼 하나만 둔다.
   function drawBar() {
     const p = plan || {},
@@ -705,7 +722,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     hand.style.transform = `translate(${Math.round(x - size * 0.34)}px, ${Math.round(y)}px)`
     const w = tag.offsetWidth,
       // 계절 카드는 위쪽이 그림이라 까닭을 그림 아래쪽에 얹는다. 바로 위에는 글이 있고, 그림 위쪽에는 아이 얼굴이 붙는다.
-      pic = plan.el.matches('.sn-card, .sn-job') && plan.el.querySelector('.sn-pic')?.getBoundingClientRect(),
+      pic = plan.el.matches('.sn-card, .sn-job, .sm-card') && plan.el.querySelector('.sn-pic')?.getBoundingClientRect(),
       up = pic ? Math.max(10, pic.height * by - tag.offsetHeight) : 6 - tag.offsetHeight,
       left = pic ? (r.left + r.right - w) / 2 : r.right - w - 12
     tag.style.transform = `translate(${Math.round(limit(left, 6, innerWidth - w - 6))}px, ${Math.round(Math.max(4, r.top + up))}px)`
@@ -713,7 +730,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   // 고를 보기가 화면 밖이나 아래에 붙은 판 뒤에 있으면 그만큼만 민다.
   function seeIt(el) {
     const slide = calm() ? 'auto' : 'smooth',
-      lane = el.closest('.sn-hand'),
+      lane = el.closest('.sn-hand, .sm-lane'),
       b = el.getBoundingClientRect()
     if (lane && (b.left < 8 || b.right > innerWidth - 8))
       lane.scrollBy({ left: b.left - (innerWidth - b.width) / 2, behavior: slide })
@@ -812,15 +829,10 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       '교문이 열렸다',
     ],
     interview: ['식탁 의자를 마주 놓았다', '첫 번째 질문', '두 번째 질문', '마지막으로 하고 싶은 말'],
-    essay: ['수험표에 적힌 건물 이름을 읽었다', '표지판 앞에 섰다', '시험 보는 건물에 도착했다'],
     audition: ['번호표를 받았다', '대기실에서 몸을 풀었다', '이름이 불렸다', '시험장 문이 닫혔다'],
     rush: ['9시 59분', '10시 정각, 접수가 열렸다'],
-    rubric: ['소파에 앉아서 들었다', '{아이}이/가 첫 줄을 읽었다', '절반쯤 읽었다', '마지막 줄까지 읽었다'],
-    experiment: ['컵에 물을 부었다', '3분이 지났다', '6분이 지났다', '9분이 지났다'],
     talk: ['침대 끝에 앉았다', '{아이}이/가 입을 열었다', '밤이 깊었다'],
-    clinic: ['접수대에 이름을 적었다', '차례가 왔다', '약국에 들렀다'],
     route: ['시동을 걸었다', '신호에 걸렸다', '골목으로 들어섰다', '차를 세웠다'],
-    boxes: ['상자마다 연필을 담았다', '연필을 많은 상자에서 적은 상자로 옮겼다', '다 같이 세어 봤다'],
   }
   let doing = null
   function perform(item) {
@@ -922,13 +934,17 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   function step(dt) {
     if (!$('pop').open) ownPop = false
     const outside = view === 'start' || view === 'prologue'
+    if (auto.mode === 'once' && !outside && seasonOver()) return
     if (typeof hands === 'string' && hands !== hereNow()) hands = null
     if (typeof lent === 'string' && lent !== hereNow()) lent = null
     document.documentElement.dataset.au = outside ? view : 'play'
-    if ((flow.held && !ownPop) || document.hidden) {
+    if ((flow.held && !ownPop && !greeted()) || document.hidden) {
+      lamp(false)
       drawBar()
       return
     }
+    // 저절로 가는 동안에만 화면을 켜 둔다. 부모가 고르기를 기다릴 때는 휴대폰이 하던 대로 꺼지게 둔다.
+    lamp(!outside && !(plan?.wait && (plan.ask || plan.theirs || plan.over)))
     auto.clock += dt
     // 부모가 먼저 눌러 화면이 바뀌었으면 손을 거둔다.
     if (plan?.el && !vis(plan.el)) {
@@ -1003,10 +1019,58 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   }
   const now2 = () => performance.now()
 
+  // 자동으로 보는 동안 손을 안 대도 휴대폰 화면이 꺼지지 않게 한다. 이 기능이 없거나 배터리가 모자라 안 된다고 하면 그냥 넘어간다.
+  // 다른 앱에 다녀오면 풀려 있으므로 돌아온 뒤 첫 박자에 다시 건다.
+  let light = null,
+    asking = false,
+    askedAt = -1e5
+  async function lamp(on) {
+    if (!on) {
+      const old = light
+      light = null
+      return void old?.release?.().catch(() => {})
+    }
+    if (light || asking || !navigator.wakeLock || document.hidden || now2() - askedAt < 5000) return
+    asking = true
+    askedAt = now2()
+    try {
+      const got = await navigator.wakeLock.request('screen')
+      got.addEventListener('release', () => {
+        if (light === got) light = null
+        askedAt = -1e5
+      })
+      if (auto.on) light = got
+      else got.release().catch(() => {})
+    } catch {}
+    asking = false
+  }
+  // 한 계절만 맡긴 집은 다음 석 달 결과가 나오면 끈다. 결과는 부모가 직접 본다.
+  function seasonOver() {
+    if (!s) return false
+    if (auto.from == null || auto.from > s.turn) {
+      auto.from = s.turn
+      put(autoKey, { on: true, mode: auto.mode, way: auto.way, from: auto.from })
+    }
+    if (!s.end && !(s.turn > auto.from && current(s)?.kind === 'season')) return false
+    turn(false)
+    announce('맡긴 계절이 끝나서 자동 플레이를 껐어요')
+    return true
+  }
+  // 화면 위쪽에 잠깐 떴다 사라지는 한 줄
+  function announce(text) {
+    document.querySelector('#auto-said')?.remove()
+    const n = document.createElement('p')
+    n.id = 'auto-said'
+    n.setAttribute('role', 'status')
+    n.textContent = text
+    document.body.append(n)
+    setTimeout(() => n.remove(), 5200)
+  }
+
   // ── 켜고 끄기 ───────────────────────────────────────
-  function turn(on, mode = auto.mode, way = auto.way) {
-    Object.assign(auto, { on, mode, way })
-    put(autoKey, { on, mode, way })
+  function turn(on, mode = auto.mode, way = auto.way, from = null) {
+    Object.assign(auto, { on, mode, way, from })
+    put(autoKey, { on, mode, way, from })
     plan = null
     hands = lent = null
     face = ''
@@ -1027,6 +1091,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     } else {
       clearInterval(auto.timer)
       auto.timer = 0
+      lamp(false)
       bar.innerHTML = ''
     }
     // 켜면 서 있던 글이 저절로 넘어가고, 끄면 지금 읽던 자리에 그대로 선다.
@@ -1036,6 +1101,8 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   // 졸업까지 걸리는 시간. 초5 3월부터 졸업하는 날까지 세 집을 자동으로 돌려 재어 보니 보통은 72~80분, 아주 빠르게는 15분이었다.
   const lasts = { normal: '1시간 15분', fast: '15분' }
   function autoSheet(mode = auto.mode, way = auto.way) {
+    // 휴대폰에서는 고를 것부터 한 화면에 놓고, 긴 설명은 눌러서 편다.
+    const small = innerWidth <= 810
     const card = (on, pic, name, line, fn, cls) =>
       btn(
         `${pic}<span><b>${name}</b>${line && `<small>${line}</small>`}</span>`,
@@ -1049,10 +1116,18 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       sfx('pick')
     }
     const modes = [
-      ['mine', 'compass', '방향은 내가', '석 달마다 정하는 방향과 큰일만 내가 골라요. 나머지는 저절로 가요.'],
+      ['mine', 'compass', '방향은 내가', '석 달마다 방향을 정할 때와 큰일이 생긴 날에만 멈춰요. 나머지는 저절로 가요.'],
+      ['once', 'calendar', '한 계절만 맡기기', '다음 석 달 결과가 나올 때까지만 대신 골라요. 결과가 나오면 저절로 꺼져요.'],
       ['all', 'play', '끝까지 맡기기', '졸업하는 날까지 전부 대신 골라요. 드라마처럼 보기만 하면 돼요.'],
-    ]
+    ].filter(([key]) => key !== 'once' || small || mode === 'once') // 넓은 화면의 창은 전과 같이 둘이다
     const time = `빠르기가 ‘보통’이면 졸업까지 약 ${lasts.normal}, ‘아주 빠르게’면 약 ${lasts.fast} 걸려요. 초등학교와 중학교는 큰일 위주로 빨리 지나가요. 작은 일까지 다 보려면 빠르기를 ‘천천히’로 바꾸세요. 보다가 언제든 직접 고르거나 끌 수 있어요.`
+    const quick = {
+        mine: '석 달에 한두 번쯤 멈춰요.',
+        once: '빠르기가 ‘보통’이면 몇 분이면 끝나요.',
+        all: `빠르기가 ‘보통’이면 약 ${lasts.normal} 걸려요.`,
+      }[mode],
+      fold = (name, body) => `<details class="au-more"><summary>${name}</summary>${body}</details>`,
+      deeds = (view !== 'start' && s?.flags.autoDeeds) || []
     const start = btn(
       auto.on ? '이대로 바꾸기' : view === 'start' ? '자동으로 켜 두기' : '자동으로 보기',
       () => {
@@ -1065,7 +1140,15 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     )
     const stop = stopsAt(mode),
       halt = btn(
-        `<span><b>석 달 결과에서 멈추기</b><small>${stop ? '석 달이 끝날 때마다 멈춰요. 결과를 다 보고 ‘확인’을 누르면 이어서 가요.' : '석 달 결과도 잠깐 보여 주고 저절로 넘어가요.'}</small></span><i aria-hidden="true"></i>`,
+        `<span><b>석 달 결과에서 멈추기</b><small>${
+          small
+            ? stop
+              ? '결과를 다 보고 누르면 이어서 가요.'
+              : '결과도 저절로 넘어가요.'
+            : stop
+              ? '석 달이 끝날 때마다 멈춰요. 결과를 다 보고 ‘확인’을 누르면 이어서 가요.'
+              : '석 달 결과도 잠깐 보여 주고 저절로 넘어가요.'
+        }</small></span><i aria-hidden="true"></i>`,
         () => {
           put(stopKey, !stop)
           again(mode, way)
@@ -1089,25 +1172,30 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       `<div class="au-sheet"><p>나 대신 고르고 눌러 줘요. 무엇을 왜 골랐는지도 그때그때 보여 줘요.</p>` +
         `<div class="au-modes" role="radiogroup" aria-label="얼마나 맡길까">${modes
           .map(([key, pic, name, line]) =>
-            card(mode === key, icon(pic, 30), name, line, () => again(key, way), 'au-mode')
+            card(mode === key, icon(pic, 30), small ? name.replace(/ 맡기기$/, '') : name, line, () => again(key, way), 'au-mode')
           )
           .join('')}</div>` +
-        (mode === 'all'
+        (small ? `<p class="au-say">${modes.find(([key]) => key === mode)[3].replace(/ 드라마처럼.*$/, '')} <b>${quick}</b></p>` : '') +
+        (mode !== 'mine'
           ? `<h3>어떤 부모에게 맡길까요?</h3><div class="au-ways" role="radiogroup" aria-label="어떤 부모에게 맡길까">${autoWays
               .map((w) =>
                 card(way === w.key, icon(wayPics[w.key], 28), w.name, '', () => again(mode, w.key), 'au-way')
               )
               .join('')}</div><p class="au-line">${wayOf(way).line}</p>`
-          : `<p class="au-line">고등학교와 과목을 고르는 날, 이사하는 날, 원서 쓰는 날에도 멈춰서 기다려요.</p>`) +
-        `${halt}<p class="small">${time}</p>${start}${off}` +
-        (view !== 'start' && s?.flags.autoDeeds?.length
-          ? `<h3>자동이 고른 큰일</h3><ul class="au-deeds">${s.flags.autoDeeds
-              .toReversed()
-              .map((d) => `<li><b>${d.when}</b> ${d.text} <small>(${d.why})</small></li>`)
-              .join('')}</ul>`
+          : `<p class="au-line">큰일은 처음 생긴 날 물어보고, 끝나기 전에 한 번 더 묻기도 해요. 고등학교와 과목을 고르는 날, 이사하는 날, 원서 쓰는 날에도 멈춰서 기다려요.</p>`) +
+        `${mode === 'once' ? '' : halt}${small ? '' : `<p class="small">${time}</p>`}<div class="au-go">${start}${off}</div>` +
+        (small ? fold('걸리는 시간과 빠르기', `<p class="small">${time}</p>`) : '') +
+        (deeds.length
+          ? ((body) => (small ? fold(`자동이 고른 큰일 ${deeds.length}가지`, body) : `<h3>자동이 고른 큰일</h3>${body}`))(
+              `<ul class="au-deeds">${deeds
+                .toReversed()
+                .map((d) => `<li><b>${d.when}</b> ${d.text} <small>(${d.why})</small></li>`)
+                .join('')}</ul>`
+            )
           : '') +
         '</div>'
     )
+    $('pop').scrollTop = 0
   }
   // 흐르는 화면의 그림 구석에 놓는 작은 버튼. 켜져 있으면 아래 띠가 대신하고, 띠를 놓을 자리가 없는 낮은 노트북에서만 남는다.
   const autoChip = () =>
@@ -1116,7 +1204,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       () => autoSheet(),
       'au-chip' + (auto.on ? ' au-live' : '')
     )
-  const autoLabel = () => (auto.mode === 'mine' ? '방향은 내가 정해요.' : `‘${label()}’ 부모가 골라요.`)
+  const autoLabel = () => (auto.mode === 'mine' ? '방향과 큰일은 내가 정해요.' : auto.mode === 'once' ? '다음 석 달 결과까지만 맡겨요.' : `‘${label()}’ 부모가 골라요.`)
   // 화면 아래에서 띠가 차지하는 높이. 넓은 화면의 띠는 바닥에서 조금 떠 있어서 그 틈까지 센다.
   const autoRoom = () =>
     auto.on && bar?.offsetHeight && view !== 'start' && view !== 'prologue' ? innerHeight - bar.getBoundingClientRect().top : 0
@@ -1145,8 +1233,9 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       true
     )
     addEventListener('wheel', () => auto.on && (touched = performance.now() + 900), { passive: true })
-    if (old?.on) turn(true, old.mode === 'mine' ? 'mine' : 'all', wayOf(old.way).key)
-    else if (old) Object.assign(auto, { mode: old.mode === 'mine' ? 'mine' : 'all', way: wayOf(old.way).key })
+    const mode = ['mine', 'once'].includes(old?.mode) ? old.mode : 'all'
+    if (old?.on) turn(true, mode, wayOf(old.way).key, old.from ?? null)
+    else if (old) Object.assign(auto, { mode, way: wayOf(old.way).key })
   }
   return { autoBoot, autoSheet, autoRoom, autoChip, autoLabel }
 })()

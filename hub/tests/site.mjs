@@ -29,6 +29,8 @@ const versionOf = game => builtHeader.match(new RegExp(` · ${game} ([0-9][^ ]*)
 // Every game of this site, in order. A web-only build also keeps live games this branch does not know (hub/build.mjs).
 const SITE_GAMES = [...builtHeader.matchAll(/ · ([a-z][a-z0-9-]*) [0-9]+\.[^ ]*(?= )/g)].map(m => m[1]);
 const OWN_GAMES = ['acorn-guard', 'tuna-land', 'ghost-slugger', 'k-ipsi', 'yuga'];
+// 학부모 1회차 installs as an app of its own with a worker of its own (a kept live copy from before 4.0 does not yet).
+const FAMILY_APP = existsSync(path.join(dist, 'k-ipsi', 'sw.js'));
 const EXTRA_GAMES = SITE_GAMES.filter(game => !OWN_GAMES.includes(game));
 
 let fails = 0;
@@ -130,6 +132,12 @@ try {
   await section('site files', async () => {
     for (const game of OWN_GAMES) {
       const html = readFileSync(path.join(dist, game, 'index.html'), 'utf8');
+      if (game === 'k-ipsi' && FAMILY_APP) {
+        check('k-ipsi page: its own manifest, iPhone icon and name', html.includes('rel="manifest" href="./manifest.webmanifest"')
+          && html.includes('rel="apple-touch-icon" href="./icons/apple-touch-icon.png"') && html.includes('name="apple-mobile-web-app-title" content="학부모 1회차"')
+          && ['manifest.webmanifest', 'icons/apple-touch-icon.png'].every(name => existsSync(path.join(dist, game, name))));
+        continue;
+      }
       check(`${game} page: the hub's manifest, iPhone icon and name`, html.includes('rel="manifest" href="../manifest.webmanifest"')
         && html.includes('rel="apple-touch-icon" href="../apple-touch-icon.png"') && html.includes('name="apple-mobile-web-app-title" content="play land"'));
     }
@@ -496,9 +504,19 @@ try {
       const tab = await direct.newPage();
       await tab.setViewportSize({ width: 360, height: 820 });
       await tab.goto(base + 'k-ipsi/');
-      const ready = await poll(() => byRoot(tab));
+      // Its own worker stores this game only, not the whole site.
+      const home = FAMILY_APP ? base + 'k-ipsi/' : base;
+      const ready = await poll(async () => (await workers(tab)).controller === home + 'sw.js');
       const w = await workers(tab);
-      check('학부모 1회차 alone installs the shared worker', ready && w.scopes.length === 1 && w.scopes[0] === base, JSON.stringify(w));
+      check(`학부모 1회차 alone installs ${FAMILY_APP ? 'its own' : 'the shared'} worker`, ready && w.scopes.length === 1 && w.scopes[0] === home, JSON.stringify(w));
+      if (FAMILY_APP) {
+        const art = readdirSync(path.join(dist, 'k-ipsi', 'assets')).filter(name => name.endsWith('.webp')).length;
+        const have = await poll(() => tab.evaluate(async art => {
+          const kept = await (await caches.open('kipsi-app-1')).keys();
+          return kept.filter(request => request.url.endsWith('.webp')).length >= art && kept.every(request => request.url.includes('/k-ipsi/'));
+        }, art));
+        check('its own worker stores every picture of this game and nothing else', !!have);
+      }
       site.down = true;
       await direct.setOffline(true);
       const reply = await tab.reload();
@@ -508,7 +526,8 @@ try {
       await tab.getByRole('button', { name: /^처음부터 시작하기/ }).click();
       await tab.getByRole('textbox', { name: '아이 이름' }).fill('하람');
       // 게임은 같은 자리를 0.3초 안에 또 누르면 잘못 누른 것으로 보고 버린다. 사람만큼 천천히 누른다.
-      for (let step = 0; step < 3; step++) {
+      // 휴대폰에서는 한 장이면 끝나고 넓은 화면에서는 세 장을 넘긴다.
+      for (let step = 0; step < 3 && await tab.locator('.st-next').count(); step++) {
         await tab.locator('.st-next').click();
         await tab.waitForTimeout(450);
       }
@@ -521,11 +540,16 @@ try {
       await resume.click();
       check('offline family slot survived a reload', label.includes('하람') && (await tab.evaluate('s.name+"/"+s.turn')) === chosen, label);
       await tab.reload();
+      if (FAMILY_APP) {
+        // The hub itself was never opened here, so it needs the network.
+        site.down = false;
+        await direct.setOffline(false);
+      }
       await tab.locator('.hubLink').click();
       await tab.waitForURL(base);
       await tab.locator('.k-ipsi .play').click();
       await tab.waitForURL(base + 'k-ipsi/');
-      check('back to the hub and into 학부모 1회차 offline', await tab.getByRole('button', { name: /^이어하기/ }).isVisible());
+      check(`back to the hub and into 학부모 1회차${FAMILY_APP ? '' : ' offline'}`, await tab.getByRole('button', { name: /^이어하기/ }).isVisible());
     } finally {
       site.down = false;
       await direct.close();

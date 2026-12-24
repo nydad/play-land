@@ -679,6 +679,8 @@ function adoptAffairs(s) {
 function closeAffair(s, how) {
   const id = s.affair?.id,
     e = affairs[id]
+  // 앨범의 ‘겪은 큰일’에 바로 적는다(lived.js). 화면 없이 셈만 하는 시험에는 이 함수가 없다.
+  if (typeof keepLived === 'function') keepLived(s, how)
   s.affair = null
   s.affairEnd = weekNo(s)
   s.affairRest = affairRestOf(s, e)
@@ -753,7 +755,8 @@ function affairNote(s, flowing = false) {
     who: e.who,
     heat: Math.round(s.affair.heat),
     // 흐르는 동안에는 벌써 한 주를 셈한 뒤다. 화면에 보이는 주는 그 앞 주다.
-    weeks: Math.max(1, weekNo(s) - s.affair.from + (flowing ? 0 : 1)),
+    // 셈한 주의 글을 다 읽기 전에 껐다 켜도(unsaid) 같은 주다.
+    weeks: Math.max(1, weekNo(s) - s.affair.from + (flowing || s.unsaid ? 0 : 1)),
     phase,
     word: heatWords[phase],
     aid: tell(s, e.aid || ''),
@@ -993,7 +996,8 @@ function afterLine(s) {
     if (on(s, 'hired') && !x.id.startsWith('g-work-') && collegeTalk.test(r.t)) continue
     s.after.splice(s.after.indexOf(x), 1)
     s.count['after/' + x.id + x.i] = 1
-    const ago = agoWords(now - x.from)
+    // 몇 달을 건너 돌아오는 줄(교복)은 그때를 적어 둔 대로 부른다.
+    const ago = x.ago || agoWords(now - x.from)
     return sceneLine(s, 'after', r, { back: ago + ', ' + x.title, ago, by: x.by, pick: tell(s, storyOf(x.id)?.pick?.[x.i]?.say || '') })
   }
   return null

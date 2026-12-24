@@ -1316,6 +1316,19 @@ button.fp-next:hover:enabled {
   .fp[data-open="true"] :is(.fp-chain, .fp-purse > :not(em)) {
     display: none;
   }
+  /* 펼치면 배치표가 맨 위다. 이대로면 어디쯤인지부터 본다. */
+  .fp-full > .fr-door {
+    order: -1;
+  }
+}
+/* 아이폰 홈 막대 자리. 접힌 줄이 화면 끝까지 내려가고, 누르는 것은 막대 위에 남는다. */
+@supports (padding: env(safe-area-inset-bottom)) {
+  @media (max-width: 810px) {
+    #paper:has(> .fp) {
+      margin-bottom: calc(-1 * env(safe-area-inset-bottom));
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+  }
 }
 @keyframes fp-rise {
   0% {
@@ -1615,6 +1628,45 @@ button.fp-next:hover:enabled {
     padding-block: 5px 4px;
   }
 }
+/* 접힌 줄에는 숫자를 줄인다. 위험한 수치와 방금 움직인 수치만 얼굴 밑에 적고, 나머지는 펼치면 있다.
+   글자가 나타날 때마다 줄의 키가 바뀌면 그림이 출렁이므로, 얼굴 밑의 한 줄은 늘 비워 두고 그 자리에 겹쳐 적는다. */
+@media (max-width: 810px) {
+  .fp-strip .fp-by,
+  .fp:not([data-open="true"]) .fp-line.on:not([data-lv="bad"], .fp-lit) {
+    display: none !important;
+  }
+}
+@media (max-width: 480px) and (max-height: 640px) {
+  .fp:not([data-open="true"]) .fp-line.on:not([data-lv="bad"]) {
+    display: none !important;
+  }
+}
+@media (max-width: 480px) and (min-height: 641px) {
+  .fp:not([data-open="true"]) .fp-chain {
+    padding-bottom: 12px;
+  }
+  .fp:not([data-open="true"]) .fp-mini .fp-line.on {
+    position: absolute;
+    top: calc(var(--zf) + 12px);
+    left: -4px;
+    justify-content: center;
+    gap: 4px;
+    width: calc(100% + 8px);
+    margin: 0;
+  }
+  .fp:not([data-open="true"]) .fp-line.on .fp-t {
+    display: none;
+  }
+  #book .fp:not([data-open="true"]) .fp-strip {
+    padding-bottom: 4px;
+  }
+  /* 배치표가 붙는 긴 휴대폰에서는 ‘예상’ 꼬리표가 칸 밑으로 나온다. */
+  @media (min-height: 700px) {
+    #book[data-view="flow"] .fp:not([data-open="true"]) .fp-strip {
+      padding-bottom: 13px;
+    }
+  }
+}
 /* 흐르는 화면은 길이가 남는 만큼 더 보인다. 배치표, 한마디, 그다음 모든 막대.
    화면이 넓으면 그림이 커져 단추가 아래로 내려가니 더 길어야 한다. */
 @media (max-width: 480px) and (min-height: 700px), (max-width: 810px) and (min-height: 840px) {
@@ -1627,7 +1679,7 @@ button.fp-next:hover:enabled {
     display: flex;
   }
 }
-@media (max-width: 430px) and (min-height: 836px), (max-width: 810px) and (min-height: 980px) {
+@media (min-width: 481px) and (max-width: 810px) and (min-height: 980px) {
   [data-view="flow"] .fp-line {
     display: grid;
   }
@@ -3072,7 +3124,7 @@ button.fp-next:hover:enabled {
 }
 @media (max-width: 810px) {
   #under .fl-result:has(> .fl-gauges) > .fl-next {
-    bottom: 82px;
+    bottom: calc(var(--strip, 76px) + 6px);
   }
   #book:has(.fl-result > .fl-gauges) .fp:before {
     display: none;
@@ -3181,11 +3233,53 @@ button.fp-next:hover:enabled {
   .fp-strip .fp-careline {
     grid-column: 1/3;
   }
-  [data-view="flow"] .fp:not([data-open="true"]) .fp-careline {
-    display: block;
+  .fp:not([data-open="true"]) .fp-careline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 24px;
   }
-  /* 한 줄이 더 들어오면 그만큼 배치표의 머리말이 비켜 준다. 아이가 건 약속은 그대로 둔다. */
-  .fp-strip:has(.fp-care) .fr-head:not(:has(.fr-bet)) {
+  .fp-way {
+    flex: none;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 400 14px/1.4 Gal, monospace;
+    color: #4b3f5e;
+  }
+  .fp-way b {
+    font-size: 15px;
+    color: #7a2436;
+  }
+  /* 챙길 일은 이름이 먼저다. 뒤의 말은 자리가 없으면 통째로 빠진다. */
+  .fp-strip .fp-care {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    height: 24px;
+    margin-left: auto;
+    padding-right: 0;
+  }
+  .fp-strip .fp-care b {
+    height: 24px;
+    padding-block: 3px 4px;
+  }
+  .fp-strip .fp-way + .fp-care span {
+    display: none;
+  }
+  .fp-strip .fp-care span {
+    flex: 0 0 auto;
+    padding-right: 8px;
+    line-height: 24px;
+  }
+  /* 이야기에서는 큰일의 이름이 그림에도 있고 글이 먼저다. 어디쯤인지만 남긴다. */
+  #book:not([data-view="flow"]) .fp-strip .fp-care {
+    display: none;
+  }
+  /* 어디쯤인지는 맨 위에 적었다. 칸 위에는 아이가 건 약속만 남긴다. */
+  .fp-strip .fr-head:not(:has(.fr-bet)),
+  .fp-strip .fr-head > span:not(.fr-bet) {
     display: none;
   }
   .fp-cares:not(:empty) {
@@ -3288,5 +3382,147 @@ button.fp-next:hover:enabled {
 @media (prefers-reduced-motion: reduce) {
   .fp-heart::after {
     animation: none !important;
+  }
+}
+
+/* ── 휴대폰의 수첩 ──
+   갈피마다 첫 화면 하나와, 누르면 그 부분만 열리는 단추들 */
+.fp-now .photo {
+  border-width: 4px;
+}
+.fp-now > div {
+  margin-top: 8px;
+}
+.fp-now b {
+  font:
+    700 18px/1.4 Gal,
+    monospace;
+}
+.fp-now .fp-words {
+  margin: 1px 0 4px;
+  font-size: 16px;
+}
+.fp-now small {
+  display: block;
+  line-height: 1.5;
+}
+.fp-parts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+.fp-parts button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 50px;
+  margin: 0;
+  padding: 6px 9px;
+  text-align: left;
+}
+.fp-parts .fp-save {
+  justify-content: center;
+  text-align: center;
+}
+.fp-parts .fp-part-go svg {
+  flex: none;
+}
+.fp-parts b {
+  display: block;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.fp-parts small {
+  display: block;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.fp-parts button:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.fp-back {
+  min-height: 44px;
+  margin: 0 0 10px;
+  padding: 6px 14px 6px 10px;
+}
+.fp-years {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.fp-years button {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  min-height: 54px;
+  margin: 0;
+  padding: 5px 7px;
+  text-align: left;
+}
+.fp-years .photo {
+  border-width: 2px;
+}
+.fp-years .icon {
+  justify-self: center;
+}
+.fp-years b {
+  display: block;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.fp-years small {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.fp-grade {
+  margin: 0 0 6px;
+}
+@media (max-width: 810px) {
+  dialog.fp-pop {
+    width: calc(100% - 12px);
+    max-width: 560px;
+    height: 97vh;
+    height: 97svh;
+    max-height: none;
+    padding: 12px 15px;
+  }
+  .fp-pop .fp-page > .fp-back + .fp-part {
+    margin-top: 0;
+  }
+}
+/* 키가 작은 휴대폰에서는 그림과 빈칸을 줄인다. 글자는 그대로 둔다. */
+@media (max-width: 810px) and (max-height: 600px) {
+  .fp-now .photo {
+    height: 150px;
+    aspect-ratio: auto;
+  }
+  .fp-now > div {
+    margin-top: 4px;
+  }
+  .fp-pop .fp-page {
+    padding-top: 8px;
+  }
+  .fp-parts {
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .fp-parts button {
+    min-height: 46px;
+    padding: 3px 8px;
+  }
+  .fp-years {
+    gap: 6px;
+  }
+  .fp-years button {
+    min-height: 48px;
+    padding: 3px 7px;
   }
 }

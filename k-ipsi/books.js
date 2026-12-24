@@ -13,6 +13,7 @@ const {
   returnTo,
   compareLetters,
   jumpIntro,
+  moveInto,
 } = (() => {
   // 앨범에는 최근 열두 권만 남는다. 한 번 본 결말은 따로 적어 두어 액자가 도로 비지 않게 한다.
   const frameKey = 'kipsi-frames-2',
@@ -71,18 +72,106 @@ const {
       go,
       'bookRow',
     )
-  function openBook(entries, i) {
-    const r = entries[i]
+  // ── 앨범을 넘기는 틀 ──
+  // 휴대폰에서는 차례 한 장에서 칸을 고르고, 칸마다 한 화면에 들어가는 만큼씩 넘긴다. 넓은 화면에서는 갈피가 위에 있고 한 칸을 통째로 편다.
+  const handy = () => innerWidth <= 810
+  let flipping = null
+  function leaf(title, body, { n = 0, all = 1, go, foot = '', back, tab = '' } = {}) {
     modal(
-      tell(recordFamily(r), '{아이}네 이야기'),
-      `<p class="small bookWide">${lineage(r)}</p>` +
-        endingBook(r) +
-        '<hr><div class="bookDeeds">' +
+      title,
+      `<div class="album" data-tab="${tab}">${handy() ? '' : tabRow(tab)}${body}` +
+        (all > 1
+          ? `<div class="albumTurn">${btn('‹', () => go(n - 1), '', !n, '앞 장')}<span>${n + 1} / ${all}</span>${btn('›', () => go(n + 1), '', n === all - 1, '뒤 장')}</div>`
+          : '') +
+        foot +
+        (back ? btn(handy() ? '앨범 차례로' : '앨범으로', back, 'text wide' + (all > 1 ? '' : ' albumLow')) : '') +
+        '</div>',
+    )
+    flipping = all > 1 ? { back: () => n && go(n - 1), next: () => n < all - 1 && go(n + 1) } : null
+    hookSwipe()
+  }
+  let hooked = false
+  function hookSwipe() {
+    if (hooked) return
+    hooked = true
+    let from = null
+    const open = () => $('pop').open && $('inside').querySelector('.albumTurn') && flipping
+    $('inside').addEventListener('touchstart', (e) => (from = open() && e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null), { passive: true })
+    $('inside').addEventListener('touchend', (e) => {
+      const at = from && open()
+      if (!at) return
+      const x = e.changedTouches[0].clientX - from[0],
+        y = e.changedTouches[0].clientY - from[1]
+      from = null
+      if (Math.abs(x) > 56 && Math.abs(y) < Math.abs(x) * 0.6) at[x > 0 ? 'back' : 'next']()
+    })
+  }
+  // 한 칸을 size 개씩 나눈다. 넓은 화면에서는 나누지 않는다.
+  function spread(title, tab, rows, size, wrap, n = 0, { lead = '', foot = '' } = {}) {
+    // 키가 작은 휴대폰에서는 한 장에 덜 담는다.
+    const per = handy() ? (innerHeight < 620 ? Math.ceil(size * 0.65) : size) : rows.length || 1,
+      all = Math.max(1, Math.ceil(rows.length / per))
+    n = Math.max(0, Math.min(n, all - 1))
+    leaf(title, (n ? '' : lead) + wrap(rows.slice(n * per, (n + 1) * per).join('')), {
+      n,
+      all,
+      go: (to) => spread(title, tab, rows, size, wrap, to, { lead, foot }),
+      foot,
+      back: handy() ? albumView : null,
+      tab,
+    })
+  }
+  const nameTag = (name) => tell({ ...recordFamily({}), name }, '{아이}네 집')
+
+  // 창에 무엇이 들었는지에 따라 휴대폰에서 창의 크기를 정한다. 수첩, 앨범, 보내는 그림은 화면을 꽉 채운다.
+  new MutationObserver(() => {
+    for (const [name, inside] of [
+      ['albumPop', '.album'],
+      ['sharePop', '.shareBox'],
+      ['fp-pop', '.fp-book'],
+    ])
+      document.getElementById('pop').classList.toggle(name, !!document.querySelector('#inside ' + inside))
+  }).observe(document.getElementById('inside'), { childList: true })
+
+  // ── 결말 ──
+  function openBook(entries, i) {
+    const r = entries[i],
+      title = tell(recordFamily(r), '{아이}네 이야기'),
+      deeds =
+        '<div class="bookDeeds">' +
+        btn('그림 한 장으로 보내기', () => share.card(r, () => openBook(entries, i)), 'gold') +
         (entries.length > 1 ? btn('다른 이야기와 견줘 보기', () => pickPair(entries, i), 'mint') : '') +
         (r.origin ? btn('같은 아이 다시 키우기', () => returnTo(r.origin, true)) : '') +
-        '</div>' +
-        btn('앨범으로', albumView, 'text wide'),
+        '</div>'
+    if (!handy()) return leaf(title, `<p class="small bookWide">${lineage(r)}</p>` + endingBook(r) + '<hr>' + deeds, { back: albumView, tab: 'ends' })
+    leaf(
+      title,
+      `<div class="bookCover">${endingBook.workShot(r)}<h3>${(endings[r.tie] || endings.repair)[0]}</h3>` +
+        `<p>${r.title}<small>${lineage(r)}</small></p></div>` +
+        btn('처음부터 읽기', () => readBook(entries, i), 'primary wide') +
+        deeds,
+      { back: albumView, tab: 'ends' },
     )
+  }
+  // 휴대폰에서 한 권을 한 화면씩 읽는다. 결말 화면과 같은 방법으로 나눈다.
+  function readBook(entries, i) {
+    const r = entries[i]
+    leaf(tell(recordFamily(r), '{아이}네 이야기'), `<div class="bookLeaf">${endingBook(r)}</div><div class="albumTurn"></div>`, { tab: 'ends' })
+    const box = $('inside').querySelector('.bookLeaf'),
+      bar = $('inside').querySelector('.albumTurn'),
+      { steps, lay, over } = endingBook.pour(box, undefined, '')
+    const open = (at) => {
+      lay(at)
+      box.scrollTop = 0
+      box.classList.toggle('finMoreBelow', over() > 1)
+      const last = at === steps.length - 1
+      bar.innerHTML =
+        btn('‹', () => (at ? open(at - 1) : openBook(entries, i)), '', false, '앞 장') +
+        `<span>${at + 1} / ${steps.length}</span>` +
+        btn(last ? '덮기' : '›', () => (last ? openBook(entries, i) : open(at + 1)), '', false, last ? '' : '뒤 장')
+      flipping = { back: () => (at ? open(at - 1) : openBook(entries, i)), next: () => !last && open(at + 1) }
+    }
+    open(0)
   }
   // 아이가 준 상장. 이름만 모아 두고, 못 받은 것은 몇 장인지만 알려 준다.
   function awardRow() {
@@ -98,11 +187,10 @@ const {
       '</ul>'
     )
   }
-  function albumView() {
+  function endFrames() {
     const entries = read(archiveKey, []),
-      wall = frames(),
-      { found, all } = wallCount()
-    const frame = ([tie, row]) => {
+      wall = frames()
+    return Object.entries(endings).map(([tie, row]) => {
       const seen = wall[tie]
       if (!seen)
         return (
@@ -113,22 +201,29 @@ const {
       // 액자 속 달은 결말 화면의 우리 집과 같다.
       const home = { ...recordFamily(entries[at]), turn: row[6] || 109 }
       const inside = `<span class="wallPicture">${albumImage(row[3], home)}</span><b>${row[0]}</b><small>${
-        seen.count > 1
-          ? seen.count + '번 봤어요'
-          : tell({ ...recordFamily({}), name: seen.name }, '{아이}네 집')
+        seen.count > 1 ? seen.count + '번 봤어요' : nameTag(seen.name)
       }</small>`
       // 오래된 권은 사라졌어도 액자는 남는다. 그때는 결말 글만 다시 읽는다.
       return `<li class="wallFrame">${btn(inside, () =>
         at >= 0
           ? openBook(entries, at)
-          : modal(
-              row[0],
-              `<p>${tell({ ...recordFamily({}), name: seen.name }, row[1])}</p>` +
-                btn('앨범으로', albumView, 'text wide'),
-            ),
+          : leaf(row[0], `<div class="bookCover">${albumImage(row[3], home)}</div><p>${tell({ ...recordFamily({}), name: seen.name }, row[1])}</p>`, {
+              back: () => endWall(),
+              tab: 'ends',
+            }),
       )}</li>`
+    })
+  }
+  const wallOf = (rows) => `<ul class="wall">${rows}</ul>`
+  function endWall(n = 0) {
+    const { found, all } = wallCount()
+    if (handy()) {
+      // 본 결말을 앞에 건다. 빈 액자부터 나오면 내가 본 것을 찾아 넘겨야 한다.
+      const rows = endFrames().sort((a, b) => a.includes(' empty"') - b.includes(' empty"'))
+      return spread('결말', 'ends', rows, 6, wallOf, n)
     }
-    modal(
+    const entries = read(archiveKey, [])
+    leaf(
       '졸업 앨범',
       `<p class="wallTop bookWide"><b>모은 결말 ${found} / ${all}</b><span class="wallBar"><i style="width:${
         (found / all) * 100
@@ -136,7 +231,7 @@ const {
         (found < all
           ? '<p class="small">새로운 결말을 볼 때마다 액자가 하나씩 채워져요. 빈 액자 밑에 단서를 적어 뒀어요.</p>'
           : '') +
-        `<ul class="wall">${Object.entries(endings).map(frame).join('')}</ul>` +
+        wallOf(endFrames().join('')) +
         awardRow() +
         (entries.length
           ? '<h3>졸업한 아이들</h3><p class="small">최근 열두 명까지 남아요.</p><div class="stack bookRows">' +
@@ -144,6 +239,146 @@ const {
             '</div>' +
             (entries.length > 1 ? btn('두 이야기 견줘 보기', () => pickPair(entries), 'mint wide') : '')
           : ''),
+      { tab: 'ends' },
+    )
+  }
+  function kidsShelf(n = 0) {
+    const entries = read(archiveKey, [])
+    spread('졸업한 아이들', 'books', entries.map((r, i) => bookRow(r, () => openBook(entries, i))), 4, (t) => `<div class="stack bookRows">${t}</div>`, n, {
+      foot: entries.length > 1 ? btn('두 이야기 견줘 보기', () => pickPair(entries), 'mint wide') : '',
+    })
+  }
+
+  // ── 겪은 큰일 ──
+  const gradeOf = (turn) => grades[Math.floor(turn / 12)] || ''
+  const placeOf = (row) => photoWithUs(row, recordFamily({ origin: { name: row.child, seed: row.seed, area: row.area, family: row.family } }))
+  const homesOf = (all, id) => Object.values(all.affairs[id] || {}).reverse()
+  function trialWall(n = 0) {
+    const all = gatherLived()
+    const met = Object.keys(affairs)
+      .filter((id) => all.affairs[id])
+      .sort((a, b) => homesOf(all, b)[0].turn - homesOf(all, a)[0].turn)
+      .map((id) => {
+        const rows = homesOf(all, id),
+          { name, line, turn } = rows[0]
+        return `<li class="wallFrame met">${btn(
+          `<span class="wallPicture">${placeOf(rows[0])}<em>${gradeOf(turn)}</em></span><b>${name}</b><small>${line}</small>`,
+          () => openTrial(id, 0, n),
+        )}</li>`
+      })
+    // 안 겪은 일은 이름을 적지 않는다. 시작할 때의 한 장면과 언제쯤 어떤 집에 오는지만 알려 준다.
+    const unmet = Object.keys(affairs)
+      .filter((id) => !all.affairs[id] && affairs[id].hint)
+      .map((id) => {
+        const { hint, short } = affairTip(id)
+        return `<li class="wallFrame unmet"><span class="wallPicture">${albumImage(storyOf(affairs[id].open)?.place || 'living')}</span><b>${hint}</b><small>${short}</small></li>`
+      })
+    spread('겪은 큰일', 'trials', [...met, ...unmet], 6, wallOf, n, {
+      lead: met.length ? '' : '<p class="small">큰일이 끝나면 여기에 바로 적혀요. 졸업할 때까지 안 기다려도 돼요.</p>',
+    })
+  }
+  // 큰일 하나. 여러 집에서 겪었으면 집을 바꿔 가며 본다.
+  function openTrial(id, which = 0, from = 0) {
+    const rows = homesOf(gatherLived(), id),
+      r = rows[which],
+      z = recordFamily({ origin: { name: r.child, family: r.family } })
+    leaf(
+      r.name,
+      `<div class="trial">${placeOf(r)}<p class="tag">${tell(z, '{아이}네')}, ${stamp({ turn: r.turn })}${r.weeks > 5 ? ` / ${countMonths(r.weeks)} 동안` : ''}</p>` +
+        `<h3>${r.line}</h3>${r.text ? `<p>${r.text}</p>` : ''}</div>` +
+        (rows.length > 1
+          ? '<div class="chips">' + rows.map((v, i) => btn(tell(recordFamily({ origin: { name: v.child } }), '{아이}네') + ' ' + gradeOf(v.turn), () => openTrial(id, i, from), i === which ? 'on' : '')).join('') + '</div>'
+          : '') +
+        btn('그림 한 장으로 보내기', () => share.day(r, () => openTrial(id, which, from)), 'gold wide') +
+        btn('겪은 큰일로', () => trialWall(from), 'text wide albumLow'),
+      { tab: 'trials' },
+    )
+  }
+  const countMonths = (weeks) => ['', '한', '두', '석', '넉', '다섯', '여섯', '일곱', '여덟', '아홉', '열'][Math.min(10, Math.max(1, Math.round(weeks / 4.3)))] + ' 달'
+
+  // ── 만난 아이 ──
+  function natureShelf(n = 0) {
+    const all = gatherLived()
+    const rows = natures.map((v) => {
+      const seen = Object.values(all.kids[v.key] || {})
+      const cells = natureWords[v.key].map((w, side) => {
+        const who = [...new Set(seen.filter((k) => k.side === side).map((k) => k.child))]
+        return who.length
+          ? `<span class="on"><b>${w.name}</b><small>${who.map(calledName).join(', ')}</small></span>`
+          : '<span><b>아직 못 만났어요</b></span>'
+      })
+      return `<li><h4>${icon(natureIcons[v.key], 22)}${v.ask}</h4><div>${cells.join('')}</div></li>`
+    })
+    spread('만난 아이', 'kids', rows, 4, (t) => `<ul class="metKids">${t}</ul>`, n, {
+      lead: '<p class="small">키우면서 알아낸 성향이에요. 아이마다 달라요.</p>',
+    })
+  }
+
+  // ── 보낸 고등학교 ──
+  function schoolShelf(n = 0) {
+    const all = gatherLived()
+    const rows = Object.keys(highNames).map((k) => {
+      const seen = Object.values(all.highs[k] || {}),
+        [kind, about] = highAbout[k].split(': ')
+      return seen.length
+        ? `<li class="on">${icon('cap', 26)}<span><b>${seen.at(-1).school}</b><small>${kind}. ${[...new Set(seen.map((v) => calledName(v.child)))].join(', ')}</small></span></li>`
+        : `<li>${icon('cap', 26)}<span><b>${kind}</b><small>${about}</small></span></li>`
+    })
+    if (handy()) rows.sort((a, b) => b.startsWith('<li class="on"') - a.startsWith('<li class="on"'))
+    spread('보낸 고등학교', 'highs', rows, 6, (t) => `<ul class="metHighs">${t}</ul>`, n)
+  }
+
+  // ── 받은 쪽지 ── 글과 모양은 visit.js 가 갖고 있다.
+  const notesOf = () => (typeof visit !== 'undefined' && visit.notes ? visit.notes() : [])
+  function noteShelf(n = 0) {
+    const list = notesOf().slice().reverse()
+    const rows = list.map((v, i) =>
+      btn(`<b>${v.lines[0]}</b><small>${v.stamp}, ${calledName(v.name)}</small>`, () => openNote(list, i, n), 'noteRow'),
+    )
+    spread('받은 쪽지', 'notes', rows, 6, (t) => `<div class="noteRows">${t}</div>`, n, {
+      lead: list.length ? '' : '<p class="small">며칠 쉬었다가 다시 켜면 아이가 쪽지를 남겨 둘 때가 있어요. 받은 쪽지는 여기에 모여요.</p>',
+    })
+  }
+  function openNote(list, i, from) {
+    const v = list[i]
+    leaf('받은 쪽지', `<div class="noteOpen"><p class="small">${v.seen || ''}</p>${visit.noteHtml(v)}</div>`, {
+      n: i,
+      all: list.length,
+      go: (to) => openNote(list, to, from),
+      foot: btn('쪽지 모두 보기', () => noteShelf(from), 'text wide' + (list.length > 1 ? '' : ' albumLow')),
+      tab: 'notes',
+    })
+  }
+
+  // ── 차례 ──
+  function shelves() {
+    const all = gatherLived(),
+      { found, all: ends } = wallCount(),
+      books = read(archiveKey, []),
+      sides = sum(Object.values(all.kids).map((rows) => new Set(Object.values(rows).map((v) => v.side)).size)),
+      kinds = sum(natures.map((n) => natureWords[n.key].length)),
+      trials = Object.keys(all.affairs).filter((id) => affairs[id]).length
+    return [
+      ['ends', '결말', `${found} / ${ends}`, 'family', endWall],
+      ...(handy() && books.length ? [['books', '졸업한 아이들', String(books.length), 'album', kidsShelf]] : []),
+      ['trials', '겪은 큰일', `${trials} / ${Object.keys(affairs).length}`, 'alert', trialWall],
+      ['kids', '만난 아이', `${sides} / ${kinds}`, 'heart', natureShelf],
+      ['highs', '보낸 고등학교', `${Object.keys(all.highs).length} / ${Object.keys(highNames).length}`, 'cap', schoolShelf],
+      ['notes', '받은 쪽지', `${notesOf().length}${typeof visit !== 'undefined' && visit.noteAll ? ' / ' + visit.noteAll : ''}`, 'letter', noteShelf],
+    ]
+  }
+  const tabRow = (now) =>
+    `<div class="albumTabs">${shelves()
+      .map(([key, name, count, , go]) => btn(`${name}<small>${count}</small>`, () => go(), key === now ? 'on' : ''))
+      .join('')}</div>`
+  function albumView() {
+    if (!handy()) return endWall()
+    const awards = typeof awardShelf === 'function' ? awardShelf() : null
+    leaf(
+      '졸업 앨범',
+      `<div class="albumList">${shelves()
+        .map(([, name, count, pic, go]) => btn(`${icon(pic, 26)}<b>${name}</b><small>${count}</small>`, () => go()))
+        .join('')}${awards?.found ? btn(`${icon('행운', 26)}<b>아이가 준 상장</b><small>${awards.found} / ${awards.all}</small>`, () => leaf('아이가 준 상장', awardRow(), { back: albumView })) : ''}</div>`,
     )
   }
 
@@ -260,7 +495,8 @@ const {
               'wide',
             )
           : '') +
-        '<p class="sub">이 기기에만 저장돼요. 브라우저 기록을 지우면 함께 사라져요.</p>',
+        '<p class="sub">이 기기에만 저장돼요. 브라우저 기록을 지우면 함께 사라져요. 꺼내 두면 다른 기기에서도 이어서 할 수 있어요.</p>' +
+        btn('저장 꺼내기와 넣기', () => keepsafe.sheet(), 'wide ks-out'),
     )
   }
 
@@ -458,13 +694,8 @@ const {
   function grownFamily(plan, turn) {
     const z = startFamily({ girl: 1, mom: 1, diff: 1, area: 0, ...plan, random: false }, freshNumber())
     fastForward(z, turn)
-    // 저절로 붙은 사진에 아이 말이 없으면 그해로 돌아가 다시 고른다. 값은 이미 다 반영됐다.
-    if (z.keepsakes.some((r) => !r.line)) {
-      const years = z.keepsakes.map((r) => r.grade)
-      z.keepsakes = []
-      for (const grade of years) keepPhoto({ ...z, turn: grade * 12 + 11 })
-    }
-    z.rewind = stamp(z)
+    // 저절로 고른 것을 내가 골랐다고 하지 않게 지난 표시를 지운다(lastyear.js).
+    lastYear.settle(z)
     z.edition = String(freshNumber())
     return z
   }
@@ -532,5 +763,6 @@ const {
     returnTo,
     compareLetters,
     jumpIntro,
+    moveInto,
   }
 })()

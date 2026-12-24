@@ -1,0 +1,67 @@
+/* 보내는 그림 창. 그림과 단추가 한 화면에 다 보이게 그림의 높이를 화면에 맞춘다. */
+.shareBox {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+.sharePic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  height: min(620px, calc(88vh - 290px));
+  height: min(620px, calc(88dvh - 290px));
+  min-height: 230px;
+  max-width: 100%;
+  min-width: 200px;
+  background: #e9d5b0;
+  box-shadow: 0 3px 10px #4b2c3f59;
+}
+.sharePic img,
+.sharePic canvas {
+  display: block;
+  flex: none;
+  max-width: 100%;
+  max-height: 100%;
+  -webkit-touch-callout: default;
+  -webkit-user-select: auto;
+  user-select: auto;
+}
+.sharePic p {
+  margin: 0;
+  color: var(--brown);
+}
+.shareSay {
+  margin: 0;
+  color: var(--dim);
+  font-size: 13px;
+  text-align: center;
+}
+.shareBox > button,
+.shareGo button {
+  min-height: 46px;
+}
+.shareGo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  width: 100%;
+}
+.shareBox .shareName {
+  width: 100%;
+}
+@media (max-width: 810px) {
+  dialog.sharePop {
+    width: calc(100% - 12px);
+    max-height: 97vh;
+    max-height: 97svh;
+    padding: 12px 13px;
+  }
+  .sharePic {
+    height: min(620px, calc(97vh - 288px));
+    height: min(620px, calc(97dvh - 288px));
+  }
+  .shareBox > .text {
+    margin: 0;
+  }
+}

@@ -799,7 +799,7 @@ test('재수 네 가지: 기숙 학원에서는 밖에 못 나가고, 돈이 모
 // ── 달력 ──
 test('정해진 날은 제달에 온다', () => {
   const days = {
-    28: ['holiday'], 31: ['stageday'], 35: ['photo'], 62: ['rubric'], 81: ['school'], 82: ['placement'], 83: ['placement'], 87: ['experiment'],
+    28: ['holiday'], 31: ['stageday'], 35: ['photo', 'yearend'], 43: ['grad'], 47: ['uniform', 'photo', 'yearend'], 81: ['school'], 82: ['placement'], 83: ['placement'],
     88: ['term'], 90: ['course'], 93: ['term'], 100: ['term'], 102: ['course'], 105: ['term'], 110: ['recommend'], 111: ['mock'],
     112: ['term'], 113: ['mock'], 114: ['apply'], 116: ['exam'], 117: ['decisions'], 118: ['regular'], 123: ['mock'], 125: ['mock'], 126: ['apply'], 128: ['exam'], 129: ['decisions'], 130: ['regular'],
   }
@@ -810,9 +810,48 @@ test('정해진 날은 제달에 온다', () => {
       assert(s.queue.some((q) => q.kind === kind), `${e.stamp(s)} ${kind} 이 줄에 없다`)
     }
   }
-  // 현강 접수는 해마다 한 번 이상
-  for (const [from, to] of [[84, 96], [96, 108], [108, 120]])
-    assert(Array.from({ length: to - from }, (_, i) => from + i).some((turn) => e.scheduledTasks({ turn }).some((t) => t.kind === 'rush')))
+  // 놀이에서 이야기로 바뀐 날. 형편이 어떻든 그달에 꼭 오고, 달력에는 그날의 이름으로 적힌다.
+  for (const [turn, id] of [[87, 'c-socks'], [97, 'd-survey'], [115, 'e-pray'], [127, 'e-pray-again']]) {
+    const s = at(turn)
+    assert(s.queue.filter((q) => q.kind === 'story' && q.id === id).length === 1, `${e.stamp(s)} ${id} 이 줄에 한 번 없다`)
+    assert(e.comingUp(at(turn - 1), 1)[0].names.includes(e.storyOf(id).day), e.stamp(s) + ' 달력에 이름이 없다')
+  }
+  // 현강 접수는 고1 11월과 고3 8월 두 번이다. 고2 12월에는 잡아 둔 자리가 저절로 이어지고 한 줄로 알린다.
+  const asked = (from, to) => Array.from({ length: to - from }, (_, i) => from + i).filter((turn) => e.scheduledTasks({ turn }).some((t) => t.kind === 'rush'))
+  same([asked(84, 96).length, asked(96, 108).length, asked(108, 120).length], [1, 0, 1])
+  // 밤에 데리러 가는 날은 고2 5월에 한 번. 이야기에서 벌써 다녀온 집에는 안 온다.
+  assert(e.scheduledTasks({ turn: 98 }).some((t) => t.kind === 'route'))
+  assert(!e.scheduledTasks({ turn: 98, flags: { rode: true } }).some((t) => t.kind === 'route'))
+})
+test('남긴 놀이: 지킨 사람이 제시간에 오고, 아이 말을 끝까지 듣는 자리는 한 집에 두 번까지다', () => {
+  const safe = e.pickupPlan({ minutes: 20 }),
+    rough = e.pickupPlan({ minutes: 14, reds: 2, fast: 1 }),
+    plain = e.pickupPlan({ plain: true })
+  assert(safe.margin > 0 && /신뢰\+/.test(safe.fx) && !/현금/.test(safe.fx))
+  assert(/신뢰-/.test(rough.fx) && rough.fine > 0 && !/신뢰\+/.test(rough.fx))
+  assert(!/신뢰/.test(plain.fx) && plain.margin > 0)
+  const s = at(98)
+  for (const [heard, room] of [[undefined, true], [1, true], [2, false]]) {
+    s.flags.heard = heard
+    same(e.hearing.room(s), room)
+  }
+  // 고2 12월에 현강 자리가 이어진다. 통장이 많이 빈 집은 자리를 놓친다.
+  for (const [cash, news] of [[500, 'kept'], [-300, 'lost']]) {
+    const z = Object.assign(at(105), { 현금: cash })
+    Object.assign(z.flags, { classSubject: 1, classUntil: 97 })
+    delete z.flags.seatNews
+    e.keepSeat(z)
+    same(z.flags.seatNews, news)
+    same(z.flags.classUntil, news === 'kept' ? 110 : 97)
+  }
+})
+test('옛 저장: 줄에 남은 뺀 놀이는 그날의 이야기로 바뀌거나 말없이 빠진다', () => {
+  for (const [turn, kind, id] of [[87, 'experiment', 'c-socks'], [97, 'rubric', 'd-survey'], [62, 'rubric', ''], [115, 'pray', 'e-pray'], [116, 'essay', 'e-essay'], [127, 'pray', 'e-pray-again'], [128, 'essay', 'e-essay-again'], [67, 'clinic', ''], [40, 'boxes', '']]) {
+    const s = at(turn)
+    s.queue = [{ kind, week: 2 }, { kind: 'term', week: 3 }]
+    e.renewDays(s)
+    same(s.queue, [...(id ? [{ kind: 'story', id, week: 2 }] : []), { kind: 'term', week: 3 }])
+  }
 })
 test('앞으로의 일정은 실제로 벌어질 일과 같고, 모든 일정에 이름이 있다', () => {
   for (let turn = e.START; turn < 132; turn++) {
@@ -1975,7 +2014,7 @@ test('자동: 여섯 부모가 저마다 결말까지 가고, 막힌 보기를 �
   assert(mixed >= 1, '안정과 적정과 소신을 섞은 집 ' + mixed)
 })
 test('자동: 화면에 나오는 일마다 답이 있고, 모르는 일에는 빈 답을 준다', () => {
-  const kinds = 'holiday stageform stageday photo move school course recommend apply regular shortlist decisions wait winterStage additional end retake eve boxes notice exam pray clinic talk route rubric experiment rush interview essay audition'
+  const kinds = 'holiday stageform stageday photo grad uniform move school course recommend apply regular shortlist decisions wait winterStage additional end retake eve notice exam talk route rush interview audition'
   const s = graduate()
   s.board = e.planBoard(s, 'balance')
   s.picks = [0, 1]
@@ -1987,7 +2026,7 @@ test('자동: 화면에 나오는 일마다 답이 있고, 모르는 일에는 �
       if (d.result) assert(d.result.title && d.result.body && !/[{}]|undefined/.test(d.result.title + d.result.body), kind)
       assert.equal(JSON.stringify(s), before, kind + '은 묻기만 했는데 집이 바뀌었다')
     }
-  for (const kind of ['receipt', 'summer', 'placement', 'term', 'mock', 'deadline', '처음 보는 일']) same(e.autoOther(s, { kind }, 'study'), {})
+  for (const kind of ['receipt', 'summer', 'yearend', 'placement', 'term', 'mock', 'deadline', '처음 보는 일']) same(e.autoOther(s, { kind }, 'study'), {})
 })
 test('자동: 지치거나 통장이 비거나 부부 사이가 나쁘면 어느 부모든 그것부터 챙긴다', () => {
   const calm = { 피로: 25, 스트레스: 20, 신뢰: 72, 부부: 70, 체력: 70, 현금: 2500 }
@@ -2036,16 +2075,14 @@ test('자동: 화면 없이 돌려도 화면에서처럼 다니던 저녁을 이
   }
   assert(same > 3, '같은 방향을 이어 간 계절 ' + same)
 })
-test('자동: 소문은 정한 만큼만 맞히고, 못 턴 딴생각만큼 운이 덜 붙는다', () => {
+test('자동: 소문은 정한 만큼만 맞힌다', () => {
   const right = new Set()
   for (let seed = 1; seed < 13; seed++) {
     const s = e.startFamily({}, seed * 7),
-      rumor = e.autoOther(s, { kind: 'notice', week: 0 }, 'balance'),
-      pray = e.autoOther(s, { kind: 'pray', week: 0 }, 'balance')
+      rumor = e.autoOther(s, { kind: 'notice', week: 0 }, 'balance')
     assert.equal(new Set(rumor.known).size, rumor.grade)
     assert(rumor.known.every((n) => [0, 1, 2].includes(n)))
     right.add(rumor.grade)
-    assert(pray.result.fx.startsWith('행운+' + (12 - pray.noise * 2) + ' '), pray.result.fx)
   }
   assert(right.size > 1, '늘 같은 개수를 맞힌다')
 })
@@ -2063,7 +2100,7 @@ test('자동: 원서는 낼 수 있는 곳에만 낸다', () => {
     }
 })
 test('자동: 셈으로 끝낸 놀이도 말없이 사라지지 않는다. 결과 한 장이 바로 다음에 나온다', () => {
-  for (const kind of 'exam pray interview essay audition rush rubric experiment talk clinic route boxes notice'.split(' ')) {
+  for (const kind of 'exam interview audition rush talk route notice'.split(' ')) {
     const s = graduate(),
       item = { kind, week: 0 }
     s.week = 0

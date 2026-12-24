@@ -750,6 +750,8 @@ th {
     --edge: 12px;
     max-width: 600px;
     padding: 12px;
+    /* 아이폰 홈 막대 자리. 화면 맨 아래의 단추가 그 밑에 깔리지 않게 한다. */
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
   }
   header {
     flex-wrap: wrap;
@@ -833,6 +835,7 @@ th {
   main {
     --edge: 9px;
     padding: 9px;
+    padding-bottom: max(9px, env(safe-area-inset-bottom));
   }
   .word {
     font-size: 18px;

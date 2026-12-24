@@ -193,14 +193,21 @@ function labComponents(s, practical) {
   const mid = Math.round(
     limit(0.85 * s.과학 + 0.09 * s.성실 + 0.1 * s.집중 + (roll(s, '중간') - 0.5) * 8 + 3),
   )
-  const oral = Math.round(
-    limit(
-      0.06 * s.표현 + 0.025 * s.성실 + 0.015 * s.자율 + (s.flags.experiment === 'explain' ? 0.8 : 0),
-      0,
-      10,
-    ),
-  )
+  const oral = Math.round(limit(0.06 * s.표현 + 0.025 * s.성실 + 0.015 * s.자율, 0, 10))
   return { mid, oral, practical }
+}
+// 고1 6월 부엌에서 한 실험을 어떻게 적어 냈나. 1학기 과학 성적에 들어가고, 정직하게 적은 집은 고3 면접과 졸업 뒤 이야기에서 다시 나온다.
+function sendLab(s, score, honest = false) {
+  s.flags.labReport = labComponents(s, score)
+  s.flags.labHonest = honest
+  // 찬물을 누가 부었는지. 짝과 따로 사는 달이면 나밖에 없다.
+  s.flags.labMine = on(s, 'separate')
+  s.portfolio += score * 0.17
+}
+// 고2 4월 사회 발표. 1 은 빨라진 발표, 2.6 은 앞을 보고 한 발표다. 7월 성적표의 사회 수행평가가 된다.
+function presented(s, grade) {
+  s.flags.presentation = grade
+  s.portfolio += grade * 0.33
 }
 function labTotal({ mid, oral, practical }, final) {
   return round(mid * 0.3 + final * 0.3 + oral * 2 + practical * 2)
@@ -251,9 +258,7 @@ function recordTerm(s) {
     const score =
       k === 4 && assessment
         ? labTotal(assessment, assessment.final)
-        : first && k === 4 && s.flags.experimentMark != null
-          ? s.flags.experimentMark
-          : Math.round(raw * 0.65 + task * 0.35)
+        : Math.round(raw * 0.65 + task * 0.35)
     const rank = schoolRank(s, score, (roll(s, '순위' + k) - 0.5) * 8, k)
     const selected = course?.exam === k
     const attended = 1 - Math.min(1, (s.flags.schoolMiss || 0) / 48)
@@ -922,6 +927,8 @@ function drillMonths(s) {
     h.board?.some((k) => k === mine || /^(academy|tutor|live|study|self):5$/.test(k)),
   ).length
 }
+// 원서를 내는 9월부터 논술을 보는 11월까지 두 달 더 써 보며 오르는 몫. 3.1 까지는 길 찾기 놀이가 0~2점을 줬다. 그 평균이다.
+const essayGain = 1.6
 function earlyScore(s, c) {
   const profile = roadmap(s),
     t = patterns[c.field],
@@ -952,7 +959,7 @@ function earlyScore(s, c) {
       84,
     )
   if (c.kind === '논술')
-    return placed(s.국어 * 0.35 + s.표현 * 0.28 + field * 0.37 + cold + (s.flags.essay || 0), 70)
+    return placed(s.국어 * 0.35 + s.표현 * 0.28 + field * 0.37 + cold + (s.sat ? essayGain : 0), 70)
   return placed(profile.학종 * 0.8 + field * 0.2 + fit + taught + (hasInterview(c) ? s.flags.interview || 0 : 0), 76)
 }
 const subjectWeights = [
@@ -1191,7 +1198,7 @@ function evaluateOffers(s, regular = false) {
     const bonus = hasInterview(c)
       ? s.flags.interview || 0
       : c.kind === '논술'
-        ? s.flags.essay || 0
+        ? essayGain
         : c.kind === '실기'
           ? s.flags.audition || 0
           : 0
@@ -1319,13 +1326,12 @@ function startRetake(s, mode) {
   s.juniorBid = null
   s.flags.finalists = null
   s.scoreFreeze = null
-  s.flags.prayerOffered = false
+  s.flags.prayed = ''
   s.flags.submitted = false
   s.admission = ''
   s.repeatMode = mode
   s.repeatFee = repeatOptions[mode].fee
   s.flags.examBonus = 0
-  s.flags.essay = 0
   s.flags.interview = 0
   s.flags.classUntil = -1
   s.flags.candidate = undefined
@@ -1539,7 +1545,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     {
       first: true,
       if: (x, s) => x.diff < 3 && x.down.diff <= -7 && !evenings(s, x.down, studyKinds) && taught(s) > 0,
-      t: '{내린}이/가 {내린차}점 떨어졌다. 월요일부터 일요일까지 {내린} 하는 날이 하루도 없었다. 이러니 떨어지지 싶어서 저녁에 시간표를 다시 짰다.',
+      t: '{내린}이/가 {내린차}점 떨어졌다. 월요일부터 일요일까지 {내린} 하는 날이 하루도 없었으니 떨어질 만도 하다.',
     },
     {
       first: true,

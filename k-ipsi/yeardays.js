@@ -1,0 +1,312 @@
+'use strict'
+// 해마다 오는 날의 셈과 글. 화면(DOM)은 모른다. 그리는 것은 yearly.js 가, 달력에 놓는 것은 calendar.js 가 한다.
+//   yearDays.stageOn(y)          그해 가을에 무대가 있나. 달력, 무대 벽, ‘다음 무대’가 같이 읽는다
+//   yearDays.stagesOf(s)         이 집이 서는 무대만
+//   yearDays.helps(s, act)       무대까지 지낸 석 달 [{ name, word, by }]. by 가 0보다 크면 도움이 됐다
+//   yearDays.rankOf(v)           그날의 점수 v 로 다섯 가운데 몇 등인지
+//   yearDays.rivalRow(s, v, r)   {이웃}의 그날. 저장에는 s.flags.stages 의 rival 로 남는다
+//   yearDays.board(s, rec)       등수표 다섯 줄. 1등부터
+//   yearDays.rivalNews(s)        신청서에 붙는 한마디. 지난번에 누가 위였는지 기억한다
+//   yearDays.rivalSays(s, rec)   끝나고 {이웃}이 하는 말
+//   yearDays.grad, uniform       초6 가을의 졸업 앨범, 초6 2월의 교복
+//   yearDays.yearEnd(s)          2월의 ‘한 학년 끝’에 적을 것
+const yearDays = (() => {
+  // 초등과 중학교는 빨리 지나가게 여름 여행과 가을 무대가 한 해씩 번갈아 온다. 고등학교부터는 해마다 온다.
+  const stageOn = (y) => y < 9 && (y >= 7 || [2, 4, 6].includes(y))
+  const tripOn = (y) => y < 9 && (y >= 7 || [2, 3, 5].includes(y))
+  const stagesOf = () => stageDays.filter((d) => stageOn(d.year))
+  const nextStage = (y) => stagesOf().find((d) => d.year > y) || null
+
+  // ── 석 달이 무대에 닿는 길 ──
+  // 가을에 고른 방향. 연습할 저녁이 남았는지를 가른다. 다 더하면 0에 가까워서 전체 난이도는 그대로다.
+  const autumn = { like: 3, easy: 1, study: -2 }
+  const autumnHelp = (s) => (month(s) === 10 ? autumn[s.dir] || 0 : 0)
+  const practiced = (s, act) => (act.hob ? s.history.slice(-12).filter((h) => h.board?.includes('hobby:' + act.hob)).length : 0)
+  function helps(s, act) {
+    const at = skills.indexOf(act.stat),
+      n = practiced(s, act),
+      word = at < 0 ? '' : standing(s, at).word
+    return [
+      act.hob
+        ? { name: `저녁에 ${hobbies[act.hob][0]}`, word: n ? `${n}달 했어요` : '한 달도 못 했어요', by: n > 2 ? 1 : n ? 0 : -1 }
+        : { name: at < 0 ? '친구 사이' : subjectName(at) + ' 실력', word: word || '보통이에요', by: at < 0 ? 0 : Math.sign(standing(s, at).level - 2) },
+      { name: '가을에 정한 방향', word: childDirs[s.dir]?.name || '이번 가을만 하는 일', by: Math.sign(autumnHelp(s)) },
+      { name: '의욕', word: s.열정 >= 60 ? '하고 싶어 해요' : s.열정 >= 42 ? '보통이에요' : '하기 싫어해요', by: s.열정 >= 60 ? 1 : s.열정 >= 42 ? 0 : -1 },
+      { name: '몸', word: s.피로 > 62 ? '많이 피곤해요' : s.피로 > 50 ? '조금 피곤해요' : '잘 쉬었어요', by: s.피로 > 62 ? -1 : s.피로 > 50 ? 0 : 1 },
+    ]
+  }
+
+  // ── 등수 ──
+  // 다섯 가운데 몇 등인지. 1·2등이면 잘한 날, 3·4등이면 보통, 5등이면 못한 날이다.
+  const tiers = [
+    [57, 1],
+    [46, 2],
+    [35, 3],
+    [24, 4],
+  ]
+  const rankOf = (v) => tiers.find(([least]) => v >= least)?.[1] || 5
+  // how 는 무엇으로 매긴 등수인지, rival 은 {이웃}이 하는 것, rest 는 나머지. medal 은 상이 있는 대회의 상 이름이다.
+  const fields = {
+    2: {
+      title: '반 아이들이 뽑은 무대',
+      how: '교실에 돌아가서 제일 재미있던 무대에 스티커를 하나씩 붙였어요.',
+      rival: '바이올린 독주',
+      rest: ['태권도 격파', '줄넘기 이단 뛰기', '리코더 이중주', '훌라후프 오래 돌리기'],
+    },
+    3: {
+      title: '반 아이들이 뽑은 경기',
+      how: '운동회가 끝나고 제일 재미있던 것에 스티커를 하나씩 붙였어요.',
+      rival: '장애물 달리기',
+      rest: ['큰 공 굴리기', '줄다리기', '단체 줄넘기', '박 터뜨리기'],
+    },
+    4: {
+      title: '구경 온 사람들이 뽑은 발표',
+      how: '발표를 본 사람들이 제일 좋았던 데에 스티커를 붙였어요.',
+      rival: '드론 띄우기',
+      rest: ['꽃 이름 40개 외우기', '구구단 랩', '내가 만든 의자', '종이비행기 멀리 날리기'],
+    },
+    5: {
+      title: '학생들이 뽑은 무대',
+      how: '축제가 끝나고 학생회에서 투표를 했어요.',
+      rival: '기타 치며 노래',
+      rest: ['댄스부', '교가 록 버전', '태권도 시범', '선생님 밴드'],
+    },
+    6: {
+      title: '3학년 합창 대회 등수',
+      how: '음악 선생님 세 분이 점수를 매겼어요.',
+      mine: '3학년 3반',
+      rival: '3학년 5반',
+      rest: ['3학년 1반', '3학년 2반', '3학년 4반', '3학년 6반'],
+      medal: ['', '금상', '은상'],
+    },
+    7: {
+      title: '학생들이 뽑은 동아리',
+      how: '1학년과 2학년이 제일 좋았던 동아리에 스티커를 붙였어요.',
+      rival: '교내 뉴스 만들기',
+      rest: ['별 사진 전시', '인사하는 로봇', '바둑 두 판', '마술 카드 만들기'],
+    },
+    8: {
+      title: '다시 가고 싶은 교실',
+      how: '축제가 끝나고 학생회에서 투표를 했어요.',
+      rival: '방 탈출 교실',
+      rest: ['타로 보는 교실', '식혜 가게', '보드게임 카페', '사진 찍어 주는 교실'],
+    },
+  }
+  const fieldOf = (s) => fields[year(s)] || fields[2]
+  // {이웃}은 일반고까지 같은 학교에 다닌다. 우리 아이가 다른 학교에 가면 자기 학교에서 받은 등수를 말해 준다.
+  const together = (s) => highKind(s) === 'local'
+  function rivalRow(s, v, rank) {
+    // 보통 집이 절반쯤 이기는 실력이다. 늘 지기만 하면 다음 무대를 기다리지 않는다.
+    const power = 14 + roll(s, 'stage/rival') * 38,
+      here = together(s)
+    let at = rankOf(power)
+    // 같은 무대에 섰으면 같은 등수일 수 없다. 점수가 높은 쪽이 위다.
+    if (here && at === rank) at = (power > v && rank > 1) || rank === 5 ? rank - 1 : rank + 1
+    return { name: neighborName(s), act: fieldOf(s).rival, rank: at, here }
+  }
+  // 저장에 등수가 없는 옛 무대는 결과만 보고 놓는다.
+  const board = (s, rec) => {
+    const field = fields[Math.floor(rec.turn / 12)] || fields[2],
+      rows = Array(6).fill(null)
+    rows[rec.rank] = { mine: true, name: s.name, act: field.mine || rec.act }
+    if (rec.rival?.here) rows[rec.rival.rank] = { rival: true, name: rec.rival.name, act: rec.rival.act }
+    const rest = field.rest.map((act, i) => [roll({ ...s, turn: rec.turn }, 'stage/rest/' + i), act]).sort((a, b) => a[0] - b[0])
+    for (let rank = 1; rank < 6; rank++) rows[rank] ||= { act: rest.pop()[1] }
+    return rows.slice(1).map((row, i) => ({ rank: i + 1, medal: field.medal?.[i + 1] || '', ...row }))
+  }
+  const prizeOf = (rec) => {
+    if (!rec?.rank) return ''
+    const medal = fields[Math.floor(rec.turn / 12)]?.medal?.[rec.rank]
+    return medal || rec.rank + '등'
+  }
+  // 반 아이들이 던지는 한마디. 초·중·고, 잘한 날 보통 날 못한 날 순서다.
+  const cheers = [
+    {
+      win: ['한 번 더 하면 안 돼?', '나도 가르쳐 줘!'],
+      ok: ['나는 네 거에 붙였어.', '재밌었어. 근데 너 떨었지?'],
+      fail: ['괜찮아. 나도 3학년 때 망했어.', '올라간 것만 해도 대단한 거야.'],
+    },
+    {
+      win: ['너 이런 것도 할 줄 알았어?', '언제 연습했어? 잘하더라.'],
+      ok: ['생각보다 괜찮던데?', '중간에 웃겨서 더 좋았어.'],
+      fail: ['애들 벌써 다 까먹었어.', '매점 가자. 내가 살게.'],
+    },
+    {
+      win: ['진짜 잘하더라.', '너 덕분에 우리 데가 제일 북적였어.'],
+      ok: ['수고했다. 이 정도면 잘한 거야.', '치우고 밥 먹으러 가자.'],
+      fail: ['고생했어. 치우는 거 도와줄게.', '그래도 재밌었어. 나는 만족.'],
+    },
+  ]
+  // 학교 아이들과 얽힌 일을 겪는 아이에게는 담임 선생님이 말을 건다.
+  const teacherSays = {
+    win: '오늘 네 무대가 제일 좋더라.',
+    ok: '떨렸을 텐데 끝까지 잘했다.',
+    fail: '끝까지 한 게 어디야. 수고했어.',
+  }
+  function reaction(s, grade) {
+    if (shunned(s)) return { who: '담임 선생님', text: teacherSays[grade] }
+    const list = cheers[Math.min(2, stage(s))][grade]
+    return { who: '', text: list[Math.floor(roll(s, 'stage/cheer') * list.length)] }
+  }
+
+  // ── 해마다 다시 만나는 {이웃} ──
+  // 이사를 가서 이웃이 바뀌었으면 처음 보는 사이다. 예전 저장의 무대에는 등수가 없어서 기억하지 않는다.
+  const metBefore = (s, till = s.turn) => (s.flags.stages || []).filter((r) => r.rival?.name === neighborName(s) && r.rank && r.turn < till)
+  const whenOf = (rec) => grades[Math.floor(rec.turn / 12)] + ' ' + rec.name
+  const times = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱']
+  function rivalNews(s) {
+    const last = metBefore(s).at(-1),
+      field = fieldOf(s),
+      tags = { 때: last && whenOf(last), 것: field.rival },
+      first = !together(s)
+        ? '{이웃}네 학교도 다음 달에 같은 걸 한다고 한다.'
+        : year(s) === 6
+          ? '{이웃}은/는 {것}이다. 그 반은 벌써 아침마다 연습한다고 한다.'
+          : `${last ? '' : s.area === 5 ? '한 반인 ' : '같은 동에 사는 '}{이웃}도 나온다. ‘{것}’을/를 한다고 한다.`
+    const then = !last
+      ? ''
+      : last.rival.rank < last.rank
+        ? ' {때} 때는 {이웃}이/가 {아이}보다 등수가 높았다. {아이}은/는 이번에는 이기고 싶다고 한다.'
+        : ' {때} 때 {아이}한테 진 {이웃}이/가 이번에는 꼭 이기겠다고 했단다.'
+    return tell(s, first + then, tags).replace(/‘([^’]+)’을\/를/, (_, w) => `‘${w}’${particle(w, '을/를')}`)
+  }
+  // 이번에 누가 위였는지와 지난번에 누가 위였는지, 둘을 놓고 고른다.
+  function rivalSays(s, rec) {
+    const now = rec.rival
+    if (!now) return null
+    const past = metBefore(s, rec.turn),
+      last = past.at(-1),
+      up = rec.rank < now.rank,
+      same = rec.rank === now.rank,
+      was = last && last.rank < last.rival.rank,
+      old = stage(s) > 1,
+      all = past.length + 1,
+      wins = past.filter((r) => r.rank < r.rival.rank).length + (up ? 1 : 0)
+    let text
+    if (!now.here)
+      text = up
+        ? `우리 학교는 지난주에 했는데 나는 ${now.rank}등이었어. 이번에는 네가 이겼다.`
+        : same
+          ? `우리 학교는 지난주에 했는데 나도 ${now.rank}등이었어. 우리 비겼네.`
+          : `우리 학교는 지난주에 했는데 나는 ${now.rank}등이었어. 이번에는 내가 이겼다.`
+    // 마지막 무대에서는 그동안 몇 번 이겼는지를 세어 준다.
+    else if (year(s) === 8 && all > 2)
+      text = wins ? `우리 ${times[all]} 번 붙어서 네가 ${times[wins]} 번 이겼어. 나 다 세고 있었거든.` : `우리 ${times[all]} 번 붙었는데 내가 다 이겼네. 대학 가서 또 하자.`
+    else if (!last) text = up ? (old ? '잘하더라. 다음에는 내가 이긴다.' : '너 이런 것도 할 줄 알았어? 다음에는 내가 이긴다!') : old ? '이번에는 내가 위네. 너도 잘했어.' : '내가 너보다 등수 높다! 다음에 또 하자.'
+    else if (was) text = up ? '{때} 때도 지고 또 졌네. 너 집에서 연습 얼마나 해?' : '{때} 때 내가 졌잖아. 이제 갚았다.'
+    else text = up ? '{때} 때는 내가 이겼는데. 너 그동안 연습 많이 했지?' : rec.rank < last.rank ? '이번에도 내가 위네. 그래도 너 {때} 때보다 잘하더라.' : '{때} 때도 내가 이겼잖아. 다음에는 좀 봐줄까?'
+    return { name: now.name, text: tell(s, text, { 때: last && whenOf(last) }), up }
+  }
+  // 엉뚱한 말을 두 번 넘게 알려 준 중1 발표. 그대로 따라 한 말에 교실이 웃음바다가 된다.
+  const laughed = (s, word) =>
+    tell(s, `“${word}!” 내가 알려 준 대로 {아이}이/가 크게 말하자 교실이 웃음바다가 됐다. {아이}은/는 왜 웃는지 몰라서 나만 쳐다봤다. 발표가 끝날 때까지 애들이 자꾸 그 말을 따라 해서 뒷부분은 아무도 못 들었다.`)
+
+  // ── 초6 가을, 졸업 앨범 ──
+  // 사진 석 장 가운데 하나는 아이가 마음에 들어 한다. 고른 한마디는 2월에 앨범으로 돌아오고, 중학교를 마칠 때 한 번 더 나온다.
+  const shots = [
+    { face: 'cheer', name: '활짝 웃은 사진', no: '이가 너무 많이 보여. 그래도 잘 나오긴 했다.' },
+    { face: 'home', name: '얌전한 사진', no: '너무 얌전해서 나 아닌 것 같아.' },
+    { face: 'startled', name: '놀란 사진', no: '이건 플래시 터질 때 놀란 거잖아.' },
+  ]
+  const shotYes = '나는 이게 제일 마음에 들어.'
+  const words = [
+    { key: 'pals', to: '친구들에게', text: '중학교 가도 우리 집에 놀러 와.', fx: '친구+3', then: '{아이}은/는 앨범이 나오면 애들한테 이것부터 보여 주겠다고 한다.' },
+    { key: 'later', to: '10년 뒤 나에게', text: '키 많이 컸지?', fx: '의욕+3', then: '10년 뒤에 앨범을 같이 펴 보기로 {아이}과/와 약속했다.' },
+    { key: 'teacher', to: '선생님께', text: '많이 떠들어서 죄송했어요.', fx: '스트레스-3', then: '담임 선생님이 이걸 보고 한참 웃으셨다고 한다.' },
+  ]
+  const alone = { key: 'me', to: '나에게', text: '6년 동안 수고했어.', fx: '스트레스-3', then: '{아이}이/가 한참 고민하다가 고른 말이다. 앨범이 나오면 나도 꼭 봐야겠다.' }
+  const grad = {
+    shots,
+    wish: (s) => Math.floor(roll(s, 'grad/wish', 0) * shots.length),
+    says: (s, i) => (i === grad.wish(s) ? shotYes : shots[i].no),
+    // 반 아이들과 틀어진 아이는 친구들에게 쓰지 않는다.
+    lines: (s) => (shunned(s) ? [alone, ...words.slice(1)] : words),
+    take(s, i, n) {
+      const line = grad.lines(s)[n],
+        moved = joinMoved(applyEffects(s, i === grad.wish(s) ? '신뢰+3' : '신뢰+1'), applyEffects(s, line.fx)),
+        body = tell(s, line.then)
+      s.flags.grad = { turn: s.turn, face: shots[i].face, key: line.key }
+      Object.assign(note(s, '졸업 앨범 사진 찍은 날', body, 'classroom', true), { who: 'child', face: shots[i].face })
+      return { i, n, moved, body }
+    },
+    kept: (s) => [...words, alone].find((w) => w.key === s.flags.grad?.key) || null,
+  }
+
+  // ── 초6 2월, 중학교 교복 ──
+  // 딱 맞게 사면 중1 가을에 작아지고(b-ankle), 두 치수 크게 사면 중2 봄에야 맞는다(b-fit). 한 치수는 흐르는 줄로 돌아온다.
+  const sizes = [
+    { name: '딱 맞게', kid: '딱 좋아! 나 이걸로 할래.', shop: '애들은 금방 커요. 가을이면 작을 수도 있어요.', fx: '의욕+5', then: '{아이}은/는 집에 와서도 교복을 안 벗었다. 할머니한테 사진까지 보내 드렸다.' },
+    { name: '한 치수 크게', kid: '손등이 조금 덮이네. 이 정도는 괜찮아.', shop: '제일 많이들 이렇게 사 가세요.', fx: '의욕+2 신뢰+2', then: '소매를 한 번 접으니 딱 맞는다. {아이}도 나도 이 정도면 됐다고 했다.' },
+    { name: '두 치수 크게', kid: '{나}, 나 손 없어졌어.', shop: '3년 입히려면 이 정도는 돼야죠.', fx: '의욕-2', then: '{아이}이/가 긴 소매를 펄럭거리면서 가게를 나왔다. 입학식 사진은 소매를 접고 찍기로 했다.' },
+  ]
+  // [고른 치수, 몇 달 뒤, 몇째 주, afterBook 의 몇째 줄]
+  const sleeves = [
+    [0, 2, 1, 0],
+    [1, 3, 1, 1],
+    [1, 13, 1, 2],
+    [1, 26, 2, 3],
+    [2, 2, 1, 4],
+  ]
+  const uniform = {
+    sizes,
+    take(s, i) {
+      const { fx, then, name } = sizes[i],
+        moved = applyEffects(s, fx),
+        body = tell(s, then)
+      s.flags.uniform = i
+      Object.assign(note(s, '중학교 교복 맞춘 날', body, 'moments3:5', true), { who: 'child', face: ['cheer', 'home', 'startled'][i] })
+      const next = [['b-ankle', 8], null, ['b-fit', 13]][i]
+      if (next && !s.seen[next[0]]) s.due.push({ turn: s.turn + next[1], id: next[0], from: { title: '교복 맞추기', say: name, turn: s.turn } })
+      for (const [size, months, week, row] of sleeves)
+        if (size === i) (s.after ||= []).push({ id: 'uniform', i: row, at: (s.turn + months) * 4 + week, from: weekNo(s), title: '초6 때 맞춘 교복', ago: '초6 2월' })
+      return { i, moved, body }
+    },
+  }
+  afterBook.uniform = [
+    { t: '반 애들은 다 소매가 손등을 덮는데 {아이}만 교복이 몸에 딱 맞는다. 딱 맞게 사길 잘했다고 {아이}이/가 아침마다 거울을 본다.', place: 'door', who: 'child', face: 'proud', run: 'rest', emote: '♪' },
+    { t: '한 치수 크게 산 교복이 {아이}한테 아직 조금 크다. 소매를 한 번 접어서 입고 다닌다. 더 크게 샀으면 어쩔 뻔했나 싶다.', place: 'door', who: 'child', face: 'home', run: 'walk' },
+    { t: '한 치수 크게 산 교복이 이제 {아이}한테 딱 맞는다. 작년에 접어 입던 소매를 다 폈다. 올해는 새로 안 사도 되겠다.', place: 'door', who: 'me', face: 'home', run: 'rest', emote: '♪' },
+    { t: '{아이} 교복 소매 밖으로 손목이 다 나온다. 2년 입었으니 작아질 만도 하다. 졸업이 얼마 안 남아서 새로 안 사고 소매 단만 내려 줬다.', place: 'moments3:1', who: 'me', face: 'quiet', run: 'rest', light: 'night' },
+    { t: '{아이} 교복 소매에 급식 국이 또 묻었다. 두 치수나 크게 샀더니 소매가 손등을 덮어서 밥 먹을 때마다 적신다. 밤마다 소매 끝만 빨아서 넌다.', place: 'living', who: 'me', face: 'quiet', run: 'rest', light: 'night' },
+  ]
+
+  // ── 한 학년 끝 ──
+  // 3월에 문틀에 그을 키를 미리 잰다. 같은 수가 3월에 저장되므로 여기서는 복사본에서만 잰다.
+  function growth(s) {
+    const y = year(s),
+      then = (s.heights || []).findLast((h) => h.grade <= y),
+      z = structuredClone(s)
+    z.turn = (y + 1) * 12
+    const now = heightMark(z)
+    return { then: then?.cm ?? null, now: now.cm, line: now.line }
+  }
+  // 올해 있었던 일. 무대 등수와 냉장고에 붙인 사진이 먼저고, 나머지는 앨범에서 채운다.
+  function yearThings(s, count = 3) {
+    const y = year(s),
+      mine = (r) => Math.floor(r.turn / 12) === y,
+      show = (s.flags.stages || []).filter(mine).at(-1),
+      kept = s.keepsakes.find((k) => k.grade === y),
+      rows = []
+    const add = (turn, text) => turn != null && rows.length < count && !rows.some((r) => r.text === text) && rows.push({ turn, text })
+    if (show) add(show.turn, tell(s, show.name) + (show.rank ? ' ' + prizeOf(show) : ': ' + tell(s, show.act)))
+    if (kept?.title && kept.title !== tell(s, show?.name || '')) add(kept.turn, kept.title)
+    const rest = s.album.filter((r) => mine(r) && r.title !== kept?.title && r.title !== tell(s, show?.name || ''))
+    // 앨범이 두꺼운 해에는 앞뒤에서 고르게 뽑는다.
+    for (const at of [0.5, 0, 0.99, 0.25, 0.75]) add(rest[Math.floor(rest.length * at)]?.turn, rest[Math.floor(rest.length * at)]?.title)
+    return rows.sort((a, b) => a.turn - b.turn).map((r) => ({ month: month(r) + '월', text: r.text }))
+  }
+  function yearEnd(s) {
+    const y = year(s),
+      line = grad.kept(s)
+    const extra = !line
+      ? ''
+      : y === 3
+        ? `졸업 앨범이 나왔다. {아이} 사진 밑에 ‘${line.text}’라고 적혀 있다.`
+        : y === 6
+          ? `책장에서 초등학교 졸업 앨범을 꺼내 봤다. {아이}이/가 ‘${line.text}’라고 쓴 걸 보더니 창피하다고 얼른 덮었다.`
+          : ''
+    return { grade: grades[y], next: grades[y + 1], ...growth(s), things: yearThings(s), extra: tell(s, extra) }
+  }
+
+  return { stageOn, tripOn, stagesOf, nextStage, helps, autumnHelp, practiced, rankOf, fieldOf, rivalRow, rivalNews, rivalSays, board, prizeOf, reaction, laughed, grad, uniform, yearEnd }
+})()

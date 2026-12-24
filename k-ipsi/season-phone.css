@@ -1,0 +1,1203 @@
+/* 휴대폰의 계절 화면. 한 걸음에 하나만 묻는다(season.js 의 ‘휴대폰: 한 화면에 하나씩’).
+   #book 의 data-sm 이 지금 걸음이다: past 지난 석 달, dir 아이는, role 나는, sure 확인. 대답은 data-sn='react' 다. */
+.sm-flags,
+.sm-aid,
+.sm-wish {
+  pointer-events: none;
+}
+@media (max-width: 810px) {
+  /* 그림, 종이, 단추가 화면 하나를 꼭 채운다. 남는 높이는 그림이 다 가져간다. */
+  #book[data-view='season'][data-sm] {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding-bottom: 0;
+  }
+  html.au[data-au='play'] #book[data-view='season'][data-sm] {
+    padding-bottom: var(--au);
+  }
+  #book[data-view='season'][data-sm] header {
+    flex: none;
+    padding-bottom: 9px;
+  }
+  #book[data-view='season'][data-sm] #shell {
+    position: relative;
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 0;
+  }
+  #book[data-view='season'][data-sm] #left {
+    display: contents;
+  }
+  #book[data-view='season'][data-sm] :is(#time, #location, #why),
+  #book[data-view='season'][data-sm] #caption:empty,
+  #book[data-view='season'][data-sm] #paper:before,
+  #book[data-view='season'][data-sm] #caption:after {
+    display: none;
+  }
+  /* 걸음 이름은 맨 윗줄, 수능까지 남은 달을 적는 띠 자리에 놓는다. 띠는 지난 석 달 화면에서 이미 봤다.
+     한 줄을 아끼는 만큼 그림이 커지고, 수첩과 메뉴는 그 옆에 그대로 있다. */
+  #book[data-view='season']:is([data-sm='dir'], [data-sm='role'], [data-sm='sure']) #road {
+    visibility: hidden;
+  }
+  #book[data-view='season'][data-sm] #caption {
+    position: absolute;
+    left: 0;
+    right: 112px;
+    top: -9px;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    transform: translateY(-100%);
+  }
+  #book[data-view='season'][data-sm] footer:empty {
+    display: none;
+  }
+  #book[data-view='season'][data-sm] #paper {
+    flex: 0 0 auto;
+    margin: 9px 0 0;
+    padding: 0 0 9px;
+    background: none;
+    border: 0;
+    outline: 0;
+    box-shadow: none;
+  }
+  #book[data-view='season'][data-sm] .frame {
+    flex: 1 1 150px;
+    order: 0;
+    min-height: 150px;
+    max-height: 82vw;
+    height: auto;
+    aspect-ratio: auto;
+    margin: 0;
+    overflow: hidden;
+  }
+  #book[data-view='season'][data-sm] #stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    /* 말이 놓이는 위쪽을 다 보이면 식구들 얼굴이 그만큼 아래에 온다. */
+    object-position: 50% 0;
+  }
+  #book[data-view='season'][data-sm]:is([data-sm='dir'], [data-sm='role']) .frame {
+    display: none;
+  }
+  #book[data-view='season'][data-sm] #under {
+    order: 9;
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin: auto calc(50% - 50vw) 0;
+    padding: 9px 12px max(10px, env(safe-area-inset-bottom));
+    background: #262743;
+    border-top: 3px solid #17162d;
+    box-shadow: 0 -2px 0 #6a6286;
+  }
+  #book[data-view='season'][data-sm] #under .sn-acts {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+  }
+  #book[data-view='season'][data-sm] #under .sn-acts[data-n='1'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #book[data-view='season'][data-sm] #under .sn-acts[data-n='2'] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  }
+  /* 단추 이름이 한 줄에 들어가게 스위치는 두 줄로 좁게 둔다. */
+  #book[data-view='season'][data-sm='sure'] #under .sn-acts[data-n='2'] {
+    grid-template-columns: 118px minmax(0, 1fr);
+  }
+  #book[data-view='season'][data-sm] #under :is(.sn-main, .sn-side) {
+    min-height: 54px;
+  }
+  .sm-rest,
+  #under .sm-rest {
+    display: block;
+    width: auto;
+    min-height: 44px;
+    margin: 2px auto -7px;
+    padding: 4px 18px;
+    font: 400 14px/1.3 Gal, monospace;
+    color: #d9c8dc;
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+  .sm-here {
+    animation: sm-here 0.45s;
+  }
+  #under:not(.sm-tight) .sm-instead,
+  #under.sm-tight small:not(:last-child) {
+    display: none;
+  }
+}
+@keyframes sm-here {
+  30% {
+    transform: translateY(-6px);
+  }
+  60% {
+    transform: translateY(2px);
+  }
+}
+.sm {
+  color: var(--cream);
+}
+/* 옆에서 밀려 들어오게 하면 그동안 화면이 폭보다 넓어져 휴대폰이 화면을 줄여 버린다. 제자리에서 나타난다. */
+.sm[data-way='on'],
+.sm[data-way='back'] {
+  animation: sm-on 0.22s ease-out;
+}
+@keyframes sm-on {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+.sm p,
+.sm ul,
+.sm h1 {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 걸음 이름과 뒤로 */
+.sm-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 46px;
+}
+.sm-head h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: 700 19px/1.2 Gal, monospace;
+  letter-spacing: -0.4px;
+  word-break: keep-all;
+  color: #fff4d7;
+}
+.sm-head .sn-when {
+  display: none;
+}
+#book button.sm-back {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 11px 5px 9px;
+  font: 400 14px/1.3 Gal, monospace;
+  color: #ffe7c4;
+  background: #463c62;
+  border-color: #1a1a36;
+  box-shadow:
+    0 2px #16142e,
+    inset 0 0 0 1px #796793;
+}
+.sm-back i {
+  margin-right: 4px;
+  font-size: 11px;
+  font-style: normal;
+}
+
+/* 1. 지난 석 달 */
+#book[data-view='season'][data-sm] .sm-said.sn-bubble {
+  left: 10px;
+  right: 10px;
+  top: 8px;
+  bottom: auto;
+  max-width: none;
+  padding: 5px 12px 6px;
+}
+#book[data-view='season'][data-sm] .sm-said.sn-bubble small {
+  display: inline;
+  margin-right: 6px;
+}
+#book[data-view='season'][data-sm] .sm-said.sn-bubble p {
+  display: inline;
+  font-size: 16px;
+  line-height: 1.4;
+}
+/* 식구들은 그림 아래쪽에 서 있다. 말은 위쪽 창문 자리에 놓고 꼬리를 아이한테 내린다. */
+#book[data-view='season'][data-sm] .sm-said.sn-bubble:before {
+  left: calc(50% - 8px);
+  top: auto;
+  bottom: -16px;
+  border-width: 14px 8px 0;
+  border-color: var(--ink) transparent transparent;
+}
+#book[data-view='season'][data-sm] .sm-said.sn-bubble:after {
+  left: calc(50% - 5px);
+  top: auto;
+  bottom: -8px;
+  border-width: 9px 5px 0;
+  border-color: #fffdf1 transparent transparent;
+}
+.sm-box {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 11px;
+  padding: 13px 8px 8px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: 0 3px 0 #17162d;
+}
+.sm-box .sm-key,
+#book .sm-box .sm-key {
+  position: absolute;
+  left: 10px;
+  top: -12px;
+  padding: 1px 9px 2px;
+  font: 700 13px/1.4 Gal, monospace;
+  color: #fff4d7;
+  background: var(--ink);
+  border-radius: 4px;
+}
+.sm-key i {
+  margin-left: 5px;
+  font-weight: 400;
+  font-style: normal;
+  color: #d9c8dc;
+}
+.sm-two,
+.sm-three {
+  flex: 1;
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+  gap: 8px;
+}
+.sm-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sm-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.sm-tile {
+  display: grid;
+  align-content: space-between;
+  gap: 3px;
+  min-width: 0;
+  padding: 6px 8px 8px;
+  background: #fffdf1;
+  border: 2px solid #cdb48e;
+  border-radius: 6px;
+}
+.sm-tile[data-hot='1'] {
+  background: #ffe8dc;
+  border-color: #b4532f;
+}
+.sm-who {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.sm-who > :first-child {
+  flex: none;
+  border-radius: 50%;
+}
+.sm-tile[data-cash='1'] .sm-who b {
+  white-space: nowrap;
+}
+.sm-who b {
+  min-width: 0;
+  font: 700 14px/1.3 Gal, monospace;
+  word-break: keep-all;
+}
+.sm-num {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font: 700 28px/1.15 Gal, monospace;
+  white-space: nowrap;
+}
+.sm-num i {
+  font: 400 19px/1.15 Gal, monospace;
+  color: #7d6350;
+}
+.sm-num u {
+  font-size: 14px;
+  text-decoration: none;
+  color: #7d6350;
+}
+.sm-num small {
+  margin: 0;
+  font: 400 13px/1.15 Gal, monospace;
+}
+.sm-tile[data-good='bad'] .sm-num b {
+  color: #a5342c;
+}
+.sm-tile[data-good='good'] .sm-num b {
+  color: #1c6b5c;
+}
+/* 통장은 자릿수가 많다. 석 달 전 값을 이름 줄로 올린다. */
+.sm-tile[data-cash='1'] .sm-num {
+  gap: 4px;
+  font-size: 24px;
+  letter-spacing: -0.5px;
+}
+.sm-who i {
+  margin-left: auto;
+  font: 400 13px/1.3 Gal, monospace;
+  letter-spacing: -0.4px;
+  white-space: nowrap;
+  color: #7d6350;
+}
+.sm-went {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.sm-box .sn-delta {
+  flex: none;
+  padding: 0 6px;
+  font-size: 13px;
+  line-height: 19px;
+  color: #5c4740;
+}
+.sm-box .sn-delta[data-good='good'] {
+  color: #0b5f52;
+  background: #d5eee0;
+  box-shadow: inset 0 0 0 1px #0b7f6d;
+}
+.sm-box .sn-delta[data-good='bad'] {
+  color: #fff8ec;
+  background: #b03f2c;
+}
+.sm-box .sn-gauge {
+  --bad: #b03f2c;
+  --good: #0b7f6d;
+  --full: #8f7fae;
+  --well: #e8dcc0;
+}
+.sm-box .sn-risk {
+  background: #f3b8a4;
+}
+.sm-box .sn-gauge > u {
+  background: var(--ink);
+}
+.sm-went .sn-gauge {
+  flex: 1;
+  min-width: 0;
+  height: 11px;
+  margin: 0;
+}
+.sm-box .sn-say {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.sm-box button.sm-more {
+  flex: none;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 3px;
+  width: 52px;
+  min-height: 44px;
+  padding: 4px 0;
+  font: 700 13px/1.3 Gal, monospace;
+  color: #6d4b2c;
+  background: #ffe3ad;
+  box-shadow: 0 2px 0 #624656;
+}
+.sm-more i {
+  font-size: 11px;
+  font-style: normal;
+}
+.sm-note {
+  margin-top: 9px !important;
+  padding: 0 4px !important;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.sm-note small {
+  margin: 0 7px 0 0;
+  padding: 1px 7px 2px;
+  font: 700 13px/1.4 Gal, monospace;
+  color: var(--ink);
+  background: #ffe48f;
+  border-radius: 3px;
+}
+.sm-note[data-kind='good'] small {
+  background: #a9e2c4;
+}
+.sm-note[data-kind='alert'] {
+  padding: 5px 10px 6px !important;
+  color: #ffe3d6;
+  background: #6b2f38;
+  border-radius: 6px;
+}
+.sm-note[data-kind='alert'] small {
+  color: #fff;
+  background: #b4532f;
+}
+.sm-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  margin-top: 8px !important;
+  padding: 0 4px !important;
+  font: 400 14px/1.5 Gal, monospace;
+}
+.sm-next[hidden],
+.sm-warn[hidden],
+.sm-ask[hidden] {
+  display: none !important;
+}
+.sm-next b {
+  color: #ffce72;
+}
+.sm-next i {
+  font-style: normal;
+  color: #c5b6d6;
+}
+
+/* 2와 3. 큰 카드 한 장 */
+#book[data-view='season'][data-sm]:is([data-sm='dir'], [data-sm='role']) #paper,
+#book[data-view='season'][data-sm]:is([data-sm='dir'], [data-sm='role']) .sm {
+  display: flex;
+  flex-direction: column;
+}
+#book[data-view='season'][data-sm]:is([data-sm='dir'], [data-sm='role']) #paper {
+  flex: 1 1 auto;
+  margin-top: 0;
+}
+#book[data-view='season'][data-sm]:is([data-sm='dir'], [data-sm='role']) .sm {
+  flex: 1;
+}
+.sm-hello {
+  padding: 2px 2px 0 !important;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #f2dbc8;
+}
+.sm-ask {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 6px !important;
+}
+.sm-ask > :first-child {
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background-color: #ffe3ad;
+}
+.sm-ask q {
+  quotes: none;
+  position: relative;
+  padding: 6px 12px 7px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--ink);
+  background: #fffdf1;
+  border: 2px solid var(--ink);
+  border-radius: 10px 10px 10px 3px;
+}
+.sm-ask[data-who='mail'] q {
+  background: #dcf3e2;
+}
+.sm-lane {
+  --w: min(74vw, 340px);
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: stretch;
+  gap: 11px;
+  margin: 10px calc(50% - 50vw) 0;
+  padding: 4px 0 9px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.sm-lane::-webkit-scrollbar {
+  display: none;
+}
+/* 맨 앞과 맨 뒤 카드도 가운데로 온다. 옛 사파리는 넘치는 칸의 오른쪽 여백을 세지 않아 빈 칸을 하나씩 세운다. */
+.sm-lane:before,
+.sm-lane:after {
+  content: '';
+  flex: none;
+  width: calc((100vw - var(--w)) / 2 - 11px);
+}
+.sm-lane .sm-card {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: var(--w);
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  color: var(--ink);
+  background: #fffdf1;
+  border: 4px solid var(--ink);
+  border-radius: 12px;
+  box-shadow: 0 5px 0 #17162d;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  transform: scale(0.95);
+  transition:
+    transform 0.18s,
+    border-color 0.18s;
+}
+.sm-lane .sm-card[aria-pressed='true'] {
+  border-color: #ffb648;
+  box-shadow:
+    0 0 0 2px var(--ink),
+    0 6px 0 #17162d;
+  transform: none;
+}
+.sm-lane .sm-card:hover:enabled {
+  background: #fffdf1;
+}
+.sm-card > * {
+  transition: opacity 0.18s;
+}
+.sm-card[aria-pressed='false'] > * {
+  opacity: 0.62;
+}
+.sm-card .sn-pic {
+  flex: 1 1 150px;
+  aspect-ratio: auto;
+  min-height: 150px;
+  max-height: 100vw;
+  margin: 0;
+  border-radius: 0;
+}
+@supports not (width: 1cqw) {
+  .sm-card .photo > i {
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+  }
+}
+.sm-flags {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+.sm-flag {
+  padding: 3px 9px 4px;
+  font: 700 14px/1.3 Gal, monospace;
+  color: #fff4d7;
+  background: #53446d;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+}
+.sm-flag[data-kind='once'] {
+  background: #b3352b;
+}
+.sm-flag[data-kind='late'] {
+  background: #7a5a10;
+}
+.sm-wish {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-start;
+}
+.sm-wish > :first-child {
+  background-color: #ffe3ad;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+}
+.sm-wish em {
+  margin: 4px -7px 0 0;
+  padding: 3px 11px 4px 8px;
+  font: 700 14px/1.3 Gal, monospace;
+  white-space: nowrap;
+  color: #fff;
+  background: #b4532f;
+  border: 2px solid var(--ink);
+  border-radius: 9px 9px 2px 9px;
+}
+.sm-aid {
+  align-self: stretch;
+  padding: 3px 12px 4px;
+  font: 700 14px/1.4 Gal, monospace;
+  color: #143f33;
+  background: #a9e2c4;
+  border-bottom: 2px solid var(--ink);
+}
+.sm-text {
+  flex: 0 0 auto;
+  display: grid;
+  gap: 4px;
+  padding: 9px 13px 12px;
+}
+.sm-text > b {
+  font: 700 21px/1.3 Gal, monospace;
+}
+.sm-line {
+  margin-bottom: 3px;
+  font:
+    400 15px/1.5 'Apple SD Gothic Neo',
+    'Noto Sans CJK KR',
+    'Malgun Gothic',
+    sans-serif;
+  word-break: keep-all;
+}
+.sm-gain,
+.sm-loss {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font:
+    400 15px/1.45 'Apple SD Gothic Neo',
+    'Noto Sans CJK KR',
+    'Malgun Gothic',
+    sans-serif;
+  color: #174f4b;
+  word-break: keep-all;
+}
+.sm-loss {
+  color: #8c3a2c;
+}
+.sm-gain i,
+.sm-loss i {
+  flex: none;
+  min-width: 38px;
+  font: 400 12px/1.4 Gal, monospace;
+  letter-spacing: -1px;
+}
+.sm-gain b,
+.sm-loss b {
+  font: 700 14px/1.4 Gal, monospace;
+}
+.sm-cost {
+  font: 400 13px/1.4 Gal, monospace;
+  color: #6d5247;
+}
+.sm-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 22px;
+}
+.sm-dots i {
+  width: 9px;
+  height: 9px;
+  background: #6a6286;
+  border-radius: 50%;
+}
+.sm-dots i.on {
+  width: 22px;
+  background: #ffce72;
+  border-radius: 5px;
+}
+.sm-dots span {
+  margin-left: 6px;
+  font: 400 13px/1.4 Gal, monospace;
+  color: #d9c8dc;
+}
+
+/* 4. 확인 */
+.sm-deal {
+  align-self: start;
+  width: 100%;
+  padding: 6px 9px 7px;
+  color: #fff8e6;
+  background: #1f1a33d9;
+}
+.sm-deal p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.38;
+}
+.sm-deal p + p {
+  margin-top: 5px;
+}
+.sm-deal .mug {
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+.sm-deal b {
+  margin-right: 5px;
+  font: 700 14px/1.4 Gal, monospace;
+  color: #ffce72;
+}
+.sm-days {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.sm-days .sn-day {
+  min-height: 0;
+  padding: 2px 0 4px;
+  box-shadow: none;
+}
+.sm-days .sn-day > :nth-child(2) {
+  width: 26px !important;
+  height: 26px !important;
+}
+.sm-days .sn-day b {
+  font-size: 12px;
+  letter-spacing: -0.5px;
+}
+.sm-days .sn-day small,
+.sm-days .sn-long,
+.sm-days .sn-own {
+  display: none;
+}
+.sm-days .sn-brief {
+  display: inline;
+}
+.sm-edit span {
+  line-height: 1.25;
+}
+.sm-three li {
+  display: grid;
+  align-content: space-between;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 2px 6px;
+  text-align: center;
+  background: #fffdf1;
+  border: 2px solid #cdb48e;
+  border-radius: 6px;
+}
+.sm-three small {
+  margin: 0;
+  font: 400 12px/1.3 Gal, monospace;
+  letter-spacing: -0.4px;
+  color: #5c4740;
+}
+.sm-three b {
+  font: 700 15px/1.3 Gal, monospace;
+  letter-spacing: -0.5px;
+  white-space: nowrap;
+}
+.sm-warn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 7px !important;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #f2dbc8;
+}
+.sm-warn > :first-child {
+  flex: none;
+  border-radius: 50%;
+}
+.sm-warn[data-kind='bad'] {
+  color: #ffc9b8;
+}
+
+/* 키가 작은 휴대폰. 글자는 그대로 두고 틈을 줄인다. */
+@media (max-width: 810px) and (max-height: 620px) {
+  #book[data-view='season'][data-sm] header {
+    padding-bottom: 6px;
+  }
+  #book[data-view='season'][data-sm] #caption {
+    top: -6px;
+  }
+  #book[data-view='season'][data-sm] #paper {
+    margin-top: 7px;
+  }
+  .sm-box {
+    margin-top: 10px;
+    padding: 11px 7px 6px;
+    gap: 6px;
+  }
+  .sm-two,
+  .sm-three {
+    gap: 6px;
+  }
+  .sm-tile {
+    padding: 4px 6px 6px;
+  }
+  .sm-who {
+    gap: 4px;
+  }
+  .sm-who b {
+    font-size: 13px;
+    letter-spacing: -0.4px;
+  }
+  .sm-num {
+    font-size: 25px;
+  }
+  .sm-days .sn-day {
+    padding: 0 0 2px;
+  }
+  .sm-days .sn-day > :nth-child(2) {
+    width: 23px !important;
+    height: 23px !important;
+  }
+  .sm-three li {
+    padding: 2px 1px 4px;
+  }
+  .sm-warn {
+    margin-top: 5px !important;
+    line-height: 1.34;
+  }
+  .sm-note {
+    margin-top: 7px !important;
+  }
+  .sm-next {
+    margin-top: 5px !important;
+  }
+  /* 자동 플레이 띠가 아래를 차지하면 자리가 없다. 여기까지 하기는 메뉴에도 있다. */
+  html.au[data-au='play'] #under .sm-rest {
+    display: none;
+  }
+  .sm[data-tight='1'] .sm-note {
+    font-size: 14px;
+    line-height: 1.36;
+  }
+  .sm[data-tight='1'] .sm-warn {
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  #book[data-view='season'][data-sm] #under {
+    padding: 7px 10px max(8px, env(safe-area-inset-bottom));
+  }
+  #book[data-view='season'][data-sm] #under :is(.sn-main, .sn-side) {
+    min-height: 50px;
+  }
+  #book[data-view='season'][data-sm] #paper {
+    padding-bottom: 5px;
+  }
+  .sm-note,
+  .sm-gain,
+  .sm-loss {
+    font-size: 15px;
+    line-height: 1.42;
+  }
+  .sm-line {
+    line-height: 1.42;
+  }
+  .sm-text {
+    gap: 3px;
+    padding: 7px 11px 9px;
+  }
+  .sm-text > b {
+    font-size: 19px;
+  }
+  .sm-lane {
+    margin-top: 6px;
+  }
+  .sm-gain i,
+  .sm-loss i {
+    min-width: 32px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sm,
+  .sm-here,
+  .sm-lane .sm-card,
+  .sm-card > * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* 폭이 좁은 휴대폰을 옆으로 눕혔을 때(667x375). 카드는 그림과 글을 나란히 놓고, 식구 그림은 얼굴이 있는 가운데를 보인다. */
+@media (max-width: 810px) and (max-height: 430px) and (orientation: landscape) {
+  #book[data-view='season'][data-sm] #stage {
+    object-position: 50% 62%;
+  }
+  #book[data-view='season'][data-sm] #under .sm-rest {
+    display: none;
+  }
+  .sm-lane {
+    --w: min(80vw, 560px);
+  }
+  .sm-lane .sm-card {
+    flex-direction: row;
+  }
+  .sm-card .sn-pic {
+    flex: 0 0 42%;
+    max-height: none;
+  }
+  .sm-card .sm-text {
+    flex: 1;
+    align-content: center;
+  }
+  .sm-card .sm-aid {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 42%;
+    border-top: 2px solid var(--ink);
+    border-bottom: 0;
+  }
+}
+/* 정한 뒤의 대답. 아이 말은 그림 위쪽에, 짝의 말은 그림 바로 밑에 붙는다. */
+@media (max-width: 810px) {
+  #book[data-view='season'][data-sm='react'] #paper {
+    margin-top: 11px;
+    padding: 10px 14px 12px;
+    background: var(--paper);
+    border: 3px solid var(--ink);
+    border-radius: 8px;
+  }
+  #book[data-view='season'][data-sm='react'] .frame {
+    max-height: 92vw;
+  }
+  #book[data-view='season'][data-sm='react'] #under .sn-moved {
+    margin: 0;
+    padding: 0 0 8px;
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+  #book[data-view='season'][data-sm='react'] #under .sn-acts[data-n='2'] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  }
+  #book[data-view='season'][data-sm='react'] #week {
+    flex: none;
+  }
+  #book[data-view='season'][data-sm='react'] #week .sn-said {
+    display: none;
+  }
+  #book[data-view='season'][data-sm='react'] #week .sn-reply {
+    display: block;
+    margin: -14px 30px 0 12px;
+    padding: 6px 12px 7px;
+  }
+  #book[data-view='season'][data-sm='react'] #week .sn-reply small {
+    display: inline;
+    margin-right: 6px;
+  }
+  #book[data-view='season'][data-sm='react'] #week .sn-reply p {
+    display: inline;
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  #book[data-view='season'][data-sm='react'] #stamp {
+    display: block;
+  }
+  #book[data-view='season'][data-sm='react'] #stamp .sn-bubble {
+    left: 10px;
+    right: 10px;
+    top: 8px;
+    bottom: auto;
+    max-width: none;
+    padding: 6px 12px 7px;
+  }
+  #book[data-view='season'][data-sm='react'] #stamp .sn-bubble p {
+    font-size: 17px;
+    line-height: 1.4;
+  }
+  #book[data-view='season'][data-sm='react'] #stamp .sn-bubble:before {
+    left: calc(68% - 8px);
+    top: auto;
+    bottom: -16px;
+    border-width: 14px 8px 0;
+    border-color: var(--ink) transparent transparent;
+  }
+  #book[data-view='season'][data-sm='react'] #stamp .sn-bubble:after {
+    left: calc(68% - 5px);
+    top: auto;
+    bottom: -8px;
+    border-width: 9px 5px 0;
+    border-color: #fffdf1 transparent transparent;
+  }
+  .sm-done .sn-seal {
+    top: 4px;
+    right: -4px;
+    padding: 4px 9px;
+    font-size: 17px;
+  }
+  .sm-done .sn-signs {
+    margin-top: 8px;
+  }
+  .sm-done .sn-sign {
+    height: 38px;
+  }
+}
+@media (max-width: 810px) {
+  .sm-done[data-bet='1'] > :not(.sn-bet) {
+    display: none;
+  }
+  .sm-done[data-bet='1'] .sn-bet {
+    position: relative;
+    left: auto;
+    top: auto;
+    width: min(270px, 88%);
+    margin: 2px auto;
+    translate: none;
+    rotate: -2deg;
+  }
+  #under .sn-nobet {
+    padding-inline: 4px;
+    font-size: 16px;
+    letter-spacing: -0.5px;
+    word-break: keep-all;
+  }
+}
+@media (max-width: 810px) and (max-height: 620px) {
+  #book[data-view='season'][data-sm='react'] #stamp .sn-bubble p {
+    font-size: 15px;
+  }
+  .sm-done[data-bet='1'] .sn-bet {
+    padding: 15px 12px 6px;
+  }
+  .sm-done[data-bet='1'] .sn-bet b {
+    font-size: 20px;
+  }
+  .sm-done[data-bet='1'] .sn-bet i {
+    margin-top: 3px;
+  }
+  .sm-done h1,
+  .sm-done .sn-signs {
+    display: none;
+  }
+  #book .sm-did {
+    margin-top: 0;
+  }
+  .sm-done .sn-seal {
+    position: static;
+    display: table;
+    margin: 3px 0 0 auto;
+  }
+}
+.sm-did {
+  display: grid;
+  gap: 5px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.sm-did li {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+}
+.sm-did small {
+  flex: none;
+  min-width: 34px;
+  margin: 0;
+  font: 400 14px/1.4 Gal, monospace;
+  color: #6d5247;
+}
+.sm-did b {
+  max-width: 60%;
+  font: 700 17px/1.4 Gal, monospace;
+}
+
+/* 자세히 창. 지난 석 달은 결산을, 확인은 석 달 뒤 예상을 모두 편다. 창 제목과 같은 제목은 다시 적지 않는다. */
+.sm-sheet .sn-word {
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.sm-sheet .sn-past > h1,
+.sm-sheet .sn-later h2 {
+  display: none;
+}
+@media (max-width: 810px) {
+  .sm-sheet .sn-later {
+    margin: 4px -14px 0;
+    padding: 13px 14px 14px;
+  }
+  .sm-sheet .sn-title {
+    display: block;
+  }
+  .sm-sheet .sn-mind {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    margin-bottom: 12px;
+    font-size: 14px;
+  }
+  .sm-sheet .sn-mind .sn-gauge {
+    align-self: stretch;
+    width: auto;
+    height: 11px;
+  }
+  /* 이름과 숫자를 한 줄에, 막대를 그 밑에 놓는다. */
+  .sm-sheet .sn-tired {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .sm-sheet .sn-tired .sn-cap {
+    grid-area: 1 / 1;
+  }
+  .sm-sheet .sn-tired .sn-num {
+    grid-area: 1 / 2;
+  }
+  .sm-sheet .sn-tired .sn-track {
+    grid-area: 2 / 1 / auto / -1;
+    margin: 12px 2px 24px;
+  }
+  .sm-sheet .sn-tired .sn-cap2 {
+    grid-area: 3 / 1;
+  }
+  .sm-sheet .sn-tired .sn-num2 {
+    grid-area: 3 / 2;
+  }
+  .sm-sheet .sn-tired .sn-strain {
+    grid-area: 4 / 1 / auto / -1;
+    margin: 6px 2px 12px;
+  }
+  .sm-sheet .sn-tired :is(.sn-cap, .sn-num, .sn-num2),
+  .sm-sheet .sn-cells .sn-cap,
+  #book .sm-sheet .sn-cells b,
+  .sm-sheet .sn-cells b {
+    font-size: 14px;
+  }
+  .sm-sheet .sn-cells {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sm-sheet .sn-warn {
+    font-size: 15px;
+  }
+  .sm-sheet .sn-keephint {
+    margin: 12px 0 0;
+    font-size: 15px;
+  }
+  /* 수첩에서 여는 시간표 창은 맨 위 안내가 같은 말을 한다. 저녁 칸 밑의 꼬리말이 내 카드 그림을 덮으므로 뺀다. */
+  .sn-sheet .sn-week[data-hint='1'] .sn-days:after {
+    display: none;
+  }
+  .sn.sn-sheet .sn-week[data-hint='1'] .sn-days {
+    padding-bottom: 6px !important;
+  }
+  /* 시간표 창. 저녁을 고르는 판이 열리면 이미 읽은 안내는 접어 둘 다 한 화면에 넣는다. */
+  .sn-plan .sm-box {
+    margin-top: 12px;
+  }
+  .sn-plan .sn-tip {
+    min-height: 0;
+  }
+  .sn-plan.sn-open .sn-tip {
+    display: none;
+  }
+}

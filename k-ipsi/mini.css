@@ -265,6 +265,7 @@ button.mini-quit {
 }
 /* 마흔 자리. 한 칸이 한 자리라, 숫자를 안 읽어도 줄어드는 게 보인다. */
 .mini-seats {
+  position: relative;
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: repeat(20, 1fr);
@@ -680,17 +681,45 @@ button.mini-check.on {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  align-content: flex-start;
-  gap: 0 2px;
+  align-content: center;
+  gap: 0 4px;
+  height: calc(100% - 20px);
 }
+.mini-lunch + .mini-say {
+  margin: 8px 0 6px;
+}
+/* 담은 것은 조금씩 겹쳐 쌓고 몇 개인지 옆에 적는다. */
 button.mini-put {
-  width: min(44px, 32%);
-  min-height: 44px;
-  padding: 1px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 48px;
+  min-height: 46px;
+  padding: 1px 12px 1px 1px;
   border: 0;
   background: none;
   box-shadow: none;
   animation: mini-hit 0.2s ease-out;
+}
+.mini-put .mini-dot {
+  flex: none;
+  width: 46px;
+}
+.mini-put .mini-dot + .mini-dot {
+  margin-left: -39px;
+}
+.mini-put b {
+  position: absolute;
+  right: 0;
+  bottom: 1px;
+  min-width: 18px;
+  padding: 1px 3px;
+  border-radius: 9px;
+  background: #382d44;
+  color: #fff8e2;
+  font-size: 13px;
+  line-height: 1.25;
+  text-align: center;
 }
 .mini-shelf {
   display: grid;
@@ -707,44 +736,6 @@ button.mini-food {
 .mini-food .mini-dot {
   width: 44px;
   margin: 0 auto 2px;
-}
-.mini-lid {
-  position: relative;
-  display: grid;
-  place-items: center;
-  height: 176px;
-}
-.mini-lid svg {
-  width: 164px;
-}
-.mini-lid g {
-  transform-origin: 40px 40px;
-  transition: transform 0.22s cubic-bezier(0.3, 1.6, 0.6, 1);
-}
-.mini-grip {
-  position: relative;
-  height: 24px;
-  margin: 10px 0;
-  border: 3px solid #382d44;
-  border-radius: 4px;
-  background: linear-gradient(90deg, #f3e4c4 0 56%, #f0b9a2 80%);
-}
-.mini-grip span {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  background: #7fd1a6;
-}
-.mini-grip i {
-  position: absolute;
-  top: -8px;
-  left: 0;
-  width: 7px;
-  height: 34px;
-  margin-left: -3px;
-  background: #382d44;
-  border-radius: 2px;
-  transition: left 0.18s ease-out;
 }
 .mini-bags {
   display: grid;
@@ -783,7 +774,7 @@ button.mini-food {
   --far: 0;
   position: absolute;
   left: 50%;
-  bottom: calc(12px + var(--far) * 106px);
+  bottom: calc(4.6% + var(--far) * 40.4%);
   width: 78px;
   transform: translateX(-50%) scale(calc(1 - var(--far) * 0.5));
   transform-origin: 50% 100%;
@@ -798,7 +789,18 @@ button.mini-food {
 .mini-walk.stop .mini-dot {
   animation: none;
 }
-/* 앞서 들어가는 다른 아이들 */
+/* 까만 패딩들 사이에서 우리 아이가 누구인지 */
+.mini-walk.mine:before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -15px;
+  margin-left: -15px;
+  border: 9px solid transparent;
+  border-top: 11px solid #ffd23f;
+  border-bottom: 0;
+}
+/* 앞서 들어가는 다른 아이들. 우리 아이와 겹치지 않게 양옆으로 간다. */
 .mini-ahead {
   position: absolute;
   left: var(--lane);
@@ -820,14 +822,14 @@ button.mini-food {
     opacity: 1;
   }
   100% {
-    left: 50%;
-    bottom: 128px;
+    left: var(--door);
+    bottom: 49%;
     transform: translateX(-50%) scale(0.42);
     opacity: 0;
   }
 }
 .mini-walk.gone {
-  bottom: 130px;
+  bottom: 49.6%;
   transform: translateX(-50%) scale(0.42);
   transition:
     bottom 1.1s linear,
@@ -860,114 +862,57 @@ button.mini-food {
 .mini-word.mini-hit {
   animation: none;
 }
+/* 끝에 단추가 나와도 판이 줄거나 밀리지 않게 자리를 비워 둔다. */
 .mini-stage + div {
+  min-height: 138px;
   margin-top: 12px;
 }
-/* 수능 날: 기다리는 낮 */
-.mini-wait {
-  position: relative;
-  display: grid;
-  grid-template-columns: 112px 1fr;
-  align-items: center;
-  gap: 12px;
-}
-.mini-clock {
-  width: 100%;
-}
-.mini-periods {
+/* 수능 날: 기다리는 낮. 지나간 줄은 남아 있어서 천천히 읽어도 된다. */
+.mini-day {
   display: grid;
   gap: 5px;
-  margin: 0;
+  margin: 0 0 9px;
   padding: 0;
   list-style: none;
 }
-.mini-periods li {
-  position: relative;
-  display: flex;
-  justify-content: space-between;
+.mini-day li {
+  display: grid;
+  grid-template-columns: 38px 1fr 20px;
   align-items: center;
-  min-height: 31px;
-  padding: 3px 9px;
-  border: 2px solid #d4ae85;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 9px;
+  border: 2px solid #e2c8a4;
   border-radius: 4px;
   background: #fffdf4;
-  font-size: 14px;
-  overflow: hidden;
+  font-size: 15px;
+  line-height: 1.4;
 }
-.mini-periods li.on {
-  border-color: #382d44;
-  font-weight: 700;
-}
-.mini-periods li.past {
+.mini-day li:not(.on):not(.past) b {
   color: #8a7a83;
 }
-.mini-periods span,
-.mini-periods b {
-  position: relative;
-  z-index: 1;
+.mini-day li.on {
+  border-color: #382d44;
+  background: #ffe9b0;
 }
-.mini-periods b {
+.mini-day i {
   color: #c23b4e;
-  letter-spacing: 1px;
-}
-.mini-periods i {
-  position: absolute;
-  inset: 0;
-  background: #ffdf96;
-  transform: scaleX(0);
-  transform-origin: left center;
-}
-.mini-periods li.past i {
-  background: #efe3cc;
-}
-.mini-line {
-  position: relative;
-  display: grid;
-  align-items: center;
-  min-height: 82px;
-  margin: 12px 0;
-  padding: 10px 13px;
-  border-radius: 6px;
-  background: #37304e;
-  color: #fff4d5;
-  font-size: 15px;
-  line-height: 1.6;
+  font-style: normal;
+  font-size: 18px;
 }
 .mini-act {
   position: relative;
-  min-height: 128px;
 }
 .mini-act .wide {
   margin-top: 0;
 }
-.mini-act .wide + .wide {
-  margin-top: 9px;
-}
-.mini-block {
-  margin-bottom: 9px;
-  padding: 8px 12px;
-  border: 2px solid #b8402a;
-  border-radius: 5px;
-  background: #ffe1d3;
-  font-size: 15px;
-  line-height: 1.5;
-}
-.mini-block.mate {
-  border-color: #3767b5;
-  background: #d3ecff;
-}
-.mini-block.mate + .mini-pair {
+.mini-act .mini-pair {
   margin-top: 0;
-}
-.mini-block b {
-  display: block;
-  font-size: 13px;
-  color: #994235;
 }
 /* 수능 날: 저녁 교문의 까만 패딩들 */
 .mini-want {
   display: inline-block;
-  width: 34px;
+  width: 26px;
 }
 button.mini-kid {
   position: absolute;
@@ -995,10 +940,6 @@ button.mini-kid[hidden] {
   animation: none;
 }
 /* 데리러 가는 길 */
-.mini-ask {
-  margin: 0 0 8px;
-  font-size: 15px;
-}
 .mini-road {
   position: relative;
   border: 3px solid #382d44;
@@ -1057,32 +998,39 @@ button.mini-kid[hidden] {
 .mini-back.bad {
   background: #7a2b2a;
 }
-.mini-late {
-  animation: mini-hit 0.7s infinite;
+#paper [data-m='time'].mini-late {
+  color: #d8462f;
 }
-.mini-snacks {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+/* 옆자리 아이의 얼굴과 하는 말 */
+.mini-ride {
+  display: flex;
+  align-items: stretch;
   gap: 8px;
+  margin: 9px 0 10px;
 }
-.mini-snacks button {
-  padding: 10px 4px 9px;
-  line-height: 1.4;
+.mini-ride i {
+  flex: none;
+  width: 62px;
+  height: 62px;
+  overflow: hidden;
+  border: 3px solid #382d44;
+  border-radius: 6px;
 }
-.mini-snacks b {
-  display: block;
-  font-size: 15px;
+.mini-ride .mini-back {
+  flex: 1;
+  margin: 0;
+  min-height: 62px;
 }
-.mini-snacks small {
-  font-size: 12px;
-  line-height: 1.4;
-}
-.mini-snacks .mini-dot {
-  width: 64px;
-  margin: 0 auto 7px;
+.mini-foot {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 118px;
 }
 #paper .mini-pedal {
+  flex: 1;
   min-height: 108px;
+  max-height: 170px;
   margin-top: 0;
   font-size: 19px;
   touch-action: none;
@@ -1095,19 +1043,13 @@ button.mini-pedal.down {
   transform: translateY(3px);
   box-shadow: 0 0 #624656;
 }
-/* 끝까지 듣기, 피부과 */
-.mini-listen {
-  display: grid;
-  grid-template-columns: 104px 1fr;
-  gap: 12px;
-  align-items: center;
+button.mini-pedal.warn {
+  background: #ffb9a0;
 }
-.mini-listen > div {
-  position: relative;
-  border: 3px solid #382d44;
-  border-radius: 6px;
+button.mini-pedal.warn.down {
+  background: #f08a6a;
 }
-/* 아이 얼굴. 고개를 숙이면 크게 당겨서 앞머리만 보이게 한다. */
+/* 아이 얼굴 */
 .mini-mug {
   display: block;
   overflow: hidden;
@@ -1122,14 +1064,6 @@ button.mini-pedal.down {
   background-color: transparent !important;
   animation: mini-lift 0.3s ease-out;
 }
-.mini-mug.bow .mug {
-  transform: rotate(-8deg) scale(1.9) translateY(20%);
-  filter: brightness(0.86);
-  animation: mini-bow 0.26s ease-out;
-}
-.mini-mug.speak .mug {
-  animation: mini-speak 0.17s ease-in-out infinite alternate;
-}
 .night {
   --wall: #a99fcb;
 }
@@ -1141,55 +1075,40 @@ button.mini-pedal.down {
     transform: scale(1.05) translateY(-2%);
   }
 }
-@keyframes mini-bow {
-  0% {
-    transform: none;
-    filter: none;
-  }
-}
-@keyframes mini-speak {
-  to {
-    transform: translateY(-2.5%);
-  }
-}
-/* 면접: 제목 줄에 아이 얼굴을 둔다. */
+/* 면접: 아이 얼굴 옆에 면접관의 질문을 둔다. */
 .mini-chair {
+  display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+  margin-bottom: 10px;
 }
 .mini-chair i {
   flex: none;
-  width: 58px;
+  width: 84px;
   border: 3px solid #382d44;
   border-radius: 6px;
 }
-.mini-chair > span {
+.mini-chair > div {
   flex: 1;
+  min-width: 0;
 }
-.mini-listen .mini-line {
-  min-height: 118px;
-  margin: 0;
-  font-size: 16px;
+.mini-chair small {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.mini-chair small b {
+  color: #994235;
+}
+.mini-chair p {
+  margin: 4px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.45;
 }
 /* 단추 위에 떠오르는 말이 엉뚱한 자리로 가지 않게 붙잡는다. */
 #paper [data-m='act'] {
   position: relative;
-}
-/* 말하는 동안 볼 것은 얼굴 하나뿐이라, 자리가 있으면 크게 둔다. */
-.mini-listen.near {
-  grid-template-columns: 190px 1fr;
-}
-.mini-listen.near .mini-line {
-  font-size: 18px;
-}
-@media (max-width: 470px) {
-  .mini-listen.near {
-    grid-template-columns: 1fr;
-  }
-  .mini-listen.near > div {
-    width: 214px;
-    margin: 0 auto;
-  }
 }
 .mini-reply {
   min-height: 74px;
@@ -1207,79 +1126,11 @@ button.mini-pedal.down {
 }
 @keyframes mini-itch {
   0% {
-    transform: scale(var(--itch, 1)) translateX(-1px);
+    transform: translateX(-1px);
   }
   100% {
-    transform: scale(var(--itch, 1)) translateX(2px);
+    transform: translateX(2px);
   }
-}
-.mini-poses {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin-bottom: 14px;
-}
-.mini-poses > span {
-  display: grid;
-  grid-template-columns: 50px 1fr;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
-  border: 2px solid #d4ae85;
-  border-radius: 5px;
-  background: #fffdf4;
-  font-size: 14px;
-  line-height: 1.35;
-}
-.mini-crowd {
-  position: relative;
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 11px;
-  padding: 10px 14px 0;
-  border: 3px solid #382d44;
-  border-radius: 6px;
-  background: linear-gradient(#e7efe6 0 76%, #a9b8c9 76%);
-}
-.mini-crowd .mini-dot {
-  width: 15%;
-}
-.mini-crowd .mini-dot:only-child {
-  margin: 0 auto;
-}
-.mini-voice {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 9px;
-  margin: 14px 0 12px;
-}
-.mini-voice small {
-  font-size: 13px;
-}
-.mini-voice div {
-  position: relative;
-  height: 24px;
-  border: 3px solid #382d44;
-  border-radius: 4px;
-  background: linear-gradient(90deg, #fffdf4 20%, #f0b9a2);
-}
-.mini-voice span {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  background: #7fd1a6;
-}
-.mini-voice i {
-  position: absolute;
-  top: -8px;
-  left: 0;
-  width: 7px;
-  height: 34px;
-  margin-left: -3px;
-  border-radius: 2px;
-  background: #382d44;
 }
 .mini-pair.three {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1288,109 +1139,13 @@ button.mini-pedal.down {
   padding-left: 4px;
   padding-right: 4px;
 }
-/* 발표 연습: 글자가 곧 목소리다 */
-.mini-listen .mini-line.mini-small {
-  font-size: 11px;
-  color: #cbbfd6;
-}
-.mini-listen .mini-fast {
-  letter-spacing: -0.13em;
-  font-style: italic;
-}
-.mini-listen .mini-down {
-  color: #b9aecb;
-  align-content: end;
-}
-/* 실험 연습 */
-.mini-lab {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
-  gap: 10px;
-}
-.mini-dial {
-  position: relative;
-  width: 100%;
-  max-width: 190px;
-  justify-self: center;
-}
-.mini-cups {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  text-align: center;
-}
-.mini-cups b {
-  position: relative;
-  display: block;
-  font:
-    700 19px/1.4 Gal,
-    monospace;
-  font-variant-numeric: tabular-nums;
-}
-.mini-cups small {
-  display: block;
-  margin-top: 6px;
-  font-size: 12px;
-  line-height: 1.35;
-}
-.mini-cups .cup {
-  display: block;
-  width: 46px;
-  height: 52px;
-  margin: 3px auto 0;
-  border: 4px solid #382d44;
-  border-radius: 3px 3px 9px 9px;
-  background: linear-gradient(#fffdf4 0 16%, #8fc4dc 16%);
-}
-.mini-cups .cup.sock {
-  background: repeating-linear-gradient(0deg, #d9694a 0 7px, #fff1dc 7px 14px);
-}
-.mini-notes {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 7px;
-  margin: 12px 0;
-  padding: 0;
-  list-style: none;
-}
-.mini-notes li {
-  position: relative;
-  min-height: 70px;
-  padding: 5px 4px;
-  border: 2px dashed #c9a87f;
-  border-radius: 4px;
-  text-align: center;
-  font-size: 12px;
-  line-height: 1.45;
-}
-.mini-notes li.on {
-  border-style: solid;
-  border-color: #2f8f7c;
-  background: #e2f3e4;
-}
-.mini-notes li.off {
-  border-color: #b8402a;
-  background: #ffe6d8;
-}
-.mini-notes li.odd {
-  border: 2px solid #b8402a;
-  background: #ffe6d8;
-}
-.mini-notes span {
-  display: block;
-  font:
-    700 14px/1.4 Gal,
-    monospace;
-}
 /* 모의 면접 */
 .mini-speech {
   display: flex;
   flex-wrap: wrap;
   align-content: flex-start;
   gap: 8px;
-  min-height: 268px;
+  min-height: 252px;
   margin: 12px 0;
 }
 button.mini-bit {
@@ -1426,146 +1181,122 @@ button.mini-bit.kept {
     transform: translateY(8px);
   }
 }
-/* 논술 날 */
-.mini-ticket {
-  display: grid;
-  margin: 0 0 14px;
-  padding: 10px 14px 12px;
-  border: 3px solid #382d44;
-  border-left-width: 14px;
-  border-radius: 5px;
-  background: #fffdf4;
+/* 수능 날을 휴대폰 한 화면에 담는다. 도시락과 교문 판이 남는 높이를 나눠 쓴다. */
+@media (max-width: 810px) {
+  #book[data-fit='board'] #paper > .mini-lunch {
+    flex: 1 0 auto;
+    grid-template-rows: repeat(2, minmax(72px, 1fr));
+    padding: 8px;
+  }
+  #book[data-fit='board'] .mini-lunch > div {
+    height: auto;
+    padding: 2px 4px;
+  }
+  #book[data-fit='board'] #paper > .mini-lunch + .mini-say {
+    margin: 6px 0;
+  }
+  #book[data-fit='board'] button.mini-put {
+    min-height: 44px;
+  }
+  #book[data-fit='board'] .mini-put .mini-dot {
+    width: 38px;
+  }
+  #book[data-fit='board'] .mini-put .mini-dot + .mini-dot {
+    margin-left: -32px;
+  }
+  /* 한 칸에 세 가지를 담아도 한 줄에 놓는다. 두 줄이 되면 아래 단추가 화면 밖으로 밀린다. */
+  #book[data-fit='board'] .mini-lunch > div > div {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0;
+  }
+  #book[data-fit='board'] .mini-put:nth-last-child(n + 3),
+  #book[data-fit='board'] .mini-put:nth-last-child(n + 3) ~ .mini-put {
+    flex: 1 1 0;
+    min-width: 44px;
+    padding-right: 0;
+    justify-content: center;
+  }
+  #book[data-fit='board'] .mini-put:nth-last-child(n + 3) .mini-dot,
+  #book[data-fit='board'] .mini-put:nth-last-child(n + 3) ~ .mini-put .mini-dot {
+    width: 34px;
+  }
+  #book[data-fit='board'] .mini-put:nth-last-child(n + 3) .mini-dot + .mini-dot,
+  #book[data-fit='board'] .mini-put:nth-last-child(n + 3) ~ .mini-put .mini-dot + .mini-dot {
+    margin-left: -31px;
+  }
+  #book[data-fit='board'] .mini-shelf {
+    margin-top: 0;
+  }
+  #book[data-fit='board'] button.mini-food {
+    min-height: 60px;
+    padding: 3px 2px 4px;
+  }
+  #book[data-fit='board'] #paper > .mini-stage {
+    flex: 1 0 236px;
+    height: auto;
+    max-height: 420px;
+  }
+  /* 천천히 하기에서는 할 말 여섯 개가 한꺼번에 보여야 한다. */
+  #book[data-fit='low'] #paper > .mini-stage {
+    flex: 1 0 90px;
+    height: auto;
+  }
+  #book[data-mood='mini'][data-fit='low'][data-view='race'] .frame,
+  #book[data-fit='low'][data-view='race'] #caption {
+    display: none;
+  }
+  #book[data-fit='board'] #paper > .mini-stage.tall {
+    flex-basis: 256px;
+  }
+  #book[data-fit='board'] #paper > .mini-stage + div {
+    display: flex;
+    flex-direction: column;
+    min-height: 128px;
+  }
+  #book[data-fit='board'] .mini-stage + div > button.wide {
+    margin-top: auto;
+  }
+  /* 그림 아래에 하루가 줄줄이 쌓인다. 그림 밑 글은 접는다. */
+  #book[data-fit='list'][data-view='race'] #caption {
+    display: none;
+  }
+  #book[data-fit='list'] #paper > .mini-act {
+    margin-top: auto;
+  }
+  .mini-day li {
+    min-height: 38px;
+    padding: 2px 8px;
+    line-height: 1.3;
+  }
 }
-.mini-ticket b {
-  font:
-    700 22px/1.4 Gal,
-    monospace;
+/* 세로로 넉넉한 휴대폰에서는 담은 반찬도 크게 그린다. */
+@media (max-width: 810px) and (min-height: 720px) {
+  #book[data-fit='board'] .mini-put .mini-dot {
+    width: 54px;
+  }
+  #book[data-fit='board'] .mini-put .mini-dot + .mini-dot {
+    margin-left: -47px;
+  }
 }
-.mini-ticket span,
-.mini-ticket small {
-  font-size: 13px;
-}
-.mini-signs {
-  position: relative;
-  display: grid;
-  gap: 9px;
-}
-.mini-signs button {
-  position: relative;
-  display: grid;
-  grid-template-columns: 40px 1fr auto;
-  align-items: center;
-  gap: 10px;
-  min-height: 62px;
-  padding: 6px 12px;
-  border-width: 3px;
-  background: #2f6b5a;
-  color: #fffbe6;
-  text-align: left;
-}
-.mini-signs button:hover:enabled {
-  background: #38806b;
-}
-.mini-signs button:disabled {
-  background: #8a8496;
-}
-.mini-signs i {
-  font:
-    700 24px/1 Gal,
-    monospace;
-  text-align: center;
-}
-.mini-signs b {
-  font-size: 19px;
-}
-.mini-signs .runners {
-  display: flex;
-}
-.mini-signs .runners .mini-dot {
-  width: 30px;
-  margin-left: -8px;
-  animation: mini-bob 0.4s steps(2) infinite;
-}
-.mini-signs .runners .mini-dot:nth-child(2) {
-  animation-delay: -0.2s;
-}
-/* 연필 똑같이 나누기 */
-.mini-boxes {
-  display: grid;
-  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
-  gap: 8px;
-  margin: 12px 0;
-}
-.mini-boxes button {
-  display: grid;
-  grid-template-rows: 1fr auto;
-  align-items: stretch;
-  align-content: stretch;
-  min-height: 168px;
-  padding: 8px 5px 6px;
-  background: #f3dcb4;
-}
-.mini-boxes button.held {
-  background: #ffd98a;
-  transform: translateY(-5px);
-  box-shadow: 0 8px 0 #624656;
-}
-.mini-boxes button.even b {
-  color: #19705f;
-}
-.mini-boxes .pencils {
-  display: flex;
-  flex-wrap: wrap;
-  align-content: flex-end;
-  justify-content: center;
-  gap: 4px;
-}
-.mini-boxes .pencils i {
-  width: 9px;
-  height: 36px;
-  border-radius: 1px;
-  background: linear-gradient(
-    #382d44 0 4px,
-    #ffe9c9 4px 9px,
-    var(--pencil, #d9694a) 9px 30px,
-    #c9c4d4 30px 33px,
-    #f2a0a0 33px
-  );
-}
-.mini-boxes b {
-  font:
-    700 22px/1.3 Gal,
-    monospace;
-}
-/* 기도 */
-.mini-sky {
-  position: relative;
-  height: 392px;
-  border: 3px solid #382d44;
-  border-radius: 6px;
-  overflow: hidden;
-  background: linear-gradient(#2a2549, #4d3f6e 62%, #8a5a6e);
-}
-.mini-sky .candle {
-  position: absolute;
-  left: 50%;
-  bottom: 10px;
-  width: 58px;
-  transform: translateX(-50%);
-}
-.mini-sky button.mini-thought {
-  position: absolute;
-  bottom: 0;
-  width: max-content;
-  max-width: 48%;
-  min-height: 46px;
-  padding: 8px 13px;
-  border-radius: 22px;
-  font-family: inherit;
-  font-size: 15px;
-  line-height: 1.35;
-  background: #fffdf4;
-  box-shadow: none;
+/* 주소창까지 있는 작은 휴대폰에서는 놀이하는 동안 그림과 그림 밑 글을 접는다. */
+@media (max-width: 810px) and (max-height: 620px) {
+  #book[data-fit='board'][data-view='race'] #caption,
+  #book[data-fit='list'][data-view='race'] .frame {
+    display: none !important;
+  }
+  #book[data-fit='board'] #paper > .mini-lunch {
+    grid-template-rows: repeat(2, minmax(68px, 1fr));
+  }
+  /* 이야기 끝에 묻는 화면은 작은 휴대폰에서도 물음을 남긴다. */
+  #book[data-mood='mini'][data-fit='ask'] #paper h1 {
+    display: block !important;
+  }
+  /* 저녁에 할 말이 길어도 보기 셋이 다 보이게 그림을 낮춘다. */
+  #book[data-mood='mini'][data-fit='ask']:not([data-view='race']) .frame {
+    flex-basis: 108px;
+    min-height: 108px;
+  }
 }
 /* 폭 360짜리 휴대폰 */
 @media (max-width: 380px) {
@@ -1594,7 +1325,6 @@ button.mini-bit.kept {
   }
   .mini-walk .mini-dot,
   .mini-kid .mini-dot,
-  .mini-signs .runners .mini-dot,
   button.mini-bit,
   .mini-ahead,
   .mini-put {
@@ -1604,13 +1334,9 @@ button.mini-bit.kept {
     display: none;
   }
   .mini-reply button.itch,
-  .mini-mug .mug,
-  .mini-mug.bow .mug,
-  .mini-mug.speak .mug {
+  .mini-mug .mug {
     animation: none;
   }
-  .mini-lid g,
-  .mini-grip i,
   .mini-walk.gone {
     transition: none;
   }
@@ -1630,5 +1356,367 @@ button.mini-bit.kept {
     aspect-ratio: auto;
     border-inline: 0;
     border-radius: 0;
+  }
+}
+
+/* 그림과 글과 단추를 한 화면에 담는 놀이. 그림은 남는 자리만큼만 커지고 150px 아래로는 줄지 않는다. */
+@media (max-width: 810px) {
+  #book[data-mood='mini'][data-fit] {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding-bottom: 14px;
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
+  #book[data-mood='mini'][data-fit] > header {
+    flex: none;
+  }
+  #book[data-mood='mini'][data-fit] #shell {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+  /* 그림, 글, 종이가 한 줄로 늘어서야 남는 자리를 그림이 먼저 받는다. */
+  #book[data-mood='mini'][data-fit] #left {
+    display: contents;
+  }
+  #book[data-mood='mini'][data-fit] .frame {
+    display: block;
+    flex: 1000 1 150px;
+    height: auto;
+    min-height: 150px;
+    max-height: 72vw;
+  }
+  #book[data-mood='mini'][data-fit='board'][data-view='race'] .frame {
+    display: none;
+  }
+  #book[data-mood='mini'][data-fit] #caption {
+    flex: none;
+    padding: 9px 12px;
+    line-height: 1.5;
+  }
+  #book[data-mood='mini'][data-fit] #caption .jump {
+    display: none;
+  }
+  #book[data-mood='mini'][data-fit] #paper {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    margin-top: 11px;
+    padding: 12px 13px 14px;
+  }
+  #book[data-mood='mini'][data-fit] #paper:before,
+  #book[data-mood='mini'][data-fit]:not([data-view='race']) #paper > .tag {
+    display: none;
+  }
+  #book[data-mood='mini'][data-fit] #paper h1 {
+    margin: 0 0 5px;
+    font-size: 19px;
+  }
+  #book[data-mood='mini'][data-fit] .mini-rule {
+    margin-bottom: 8px;
+    line-height: 1.55;
+  }
+  #book[data-mood='mini'][data-fit] #paper > button.primary {
+    margin-top: auto;
+  }
+  #book[data-mood='mini'][data-fit] #paper > .mini-pair {
+    margin-top: 9px;
+  }
+}
+/* 무엇이 걸린 놀이인지 시작하기 전에 적는 줄 */
+.mini-stake {
+  margin: 0 0 12px;
+  padding: 7px 10px;
+  border-left: 4px solid #2f8f7c;
+  background: #e9f3e4;
+  color: #33463f;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* 놀이판만 남기고 위의 말 상자도 접는 놀이(끝까지 듣기) */
+@media (max-width: 810px) {
+  #book[data-mood='mini'][data-fit='full'][data-view='race'] .frame,
+  #book[data-mood='mini'][data-fit='full'][data-view='race'] #caption {
+    display: none;
+  }
+  #book[data-mood='mini'][data-fit='full'][data-view='race'] #paper {
+    margin-top: 0;
+  }
+  #book[data-mood='mini'][data-fit] .mini-foot {
+    flex: 1 1 auto;
+  }
+}
+/* 긴 휴대폰에서는 데리러 가는 길 아래가 비지 않게 아이 얼굴과 페달을 키운다. */
+@media (max-width: 810px) and (min-height: 740px) {
+  #book[data-mood='mini'][data-fit='full'] .mini-ride i {
+    width: 92px;
+    height: 92px;
+  }
+  #book[data-mood='mini'][data-fit='full'] .mini-ride i > * {
+    transform: scale(1.54);
+    transform-origin: 0 0;
+  }
+  #book[data-mood='mini'][data-fit='full'] .mini-ride .mini-back {
+    min-height: 92px;
+    font-size: 17px;
+  }
+  #book[data-mood='mini'][data-fit='full'] #paper .mini-pedal {
+    max-height: 250px;
+    font-size: 21px;
+  }
+}
+/* 잘하면 무엇이 달라지는지 시작하기 전에 보여 주는 줄 */
+.mini-worth {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+.mini-worth .chipRow,
+.mini-worth > :not(b) {
+  margin: 0;
+}
+.mini-worth > b {
+  font-weight: 700;
+}
+/* 끝까지 듣기. 볼 것은 아이 얼굴 하나다. */
+.mini-near {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 220px;
+  overflow: hidden;
+  border: 3px solid #382d44;
+  border-radius: 6px;
+  background-color: #4a4468;
+}
+.mini-near > div {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  background: rgba(24, 20, 56, 0.55);
+}
+.mini-near .mug {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  background-color: transparent !important;
+  transform-origin: 50% 100%;
+  transform: translate(-50%, 29%) rotate(-3deg);
+  filter: brightness(0.74);
+}
+.mini-near.up .mug {
+  transform: translate(-50%, 23%);
+  filter: none;
+  animation: mini-look 0.28s ease-out;
+}
+@keyframes mini-look {
+  0% {
+    transform: translate(-50%, 29%) rotate(-3deg);
+    filter: brightness(0.74);
+  }
+  70% {
+    transform: translate(-50%, 21%);
+  }
+}
+.mini-near em {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  z-index: 2;
+  transform: translateX(-50%);
+  padding: 4px 14px;
+  border: 2px solid #382d44;
+  border-radius: 20px;
+  background: #d9d2e6;
+  color: #453a5c;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.mini-near.up {
+  border-color: #d9952b;
+  box-shadow: 0 0 0 3px #ffd46b;
+}
+.mini-near.up em {
+  background: #ffd46b;
+  color: #382d44;
+}
+.mini-said {
+  flex: none;
+  min-height: 60px;
+  margin: 10px 0 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.55;
+}
+.mini-near ~ .mini-reply button {
+  min-height: 62px;
+  line-height: 1.35;
+}
+@media (min-width: 811px) {
+  .mini-near {
+    min-height: 330px;
+  }
+}
+/* 아직 대답할 때가 아니면 흐리게 두었다가, 고개를 드는 순간 켠다. */
+.mini-reply button.wait {
+  background: #e9dfc6;
+  color: #75685c;
+  box-shadow: none;
+}
+/* 키가 작은 휴대폰(360x560). 제목과 이름을 접고 사이를 줄여야 시작 단추까지 한 화면에 든다. */
+@media (max-width: 810px) and (max-height: 620px) {
+  #book[data-mood='mini'][data-fit] {
+    padding-bottom: 9px;
+    padding-bottom: max(9px, env(safe-area-inset-bottom));
+  }
+  #book[data-mood='mini'][data-fit] > header {
+    padding-bottom: 8px;
+  }
+  #book[data-mood='mini'][data-fit] #caption {
+    margin-top: 8px;
+    padding: 6px 11px;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  #book[data-mood='mini'][data-fit]:not([data-view='race']) .capHead,
+  #book[data-mood='mini'][data-fit]:not([data-view='race']) #paper h1,
+  #book[data-mood='mini'][data-fit] .mini-worth > b,
+  #book[data-mood='mini'][data-fit] .mini-other small {
+    display: none;
+  }
+  #book[data-mood='mini'][data-fit] #paper {
+    margin-top: 8px;
+    padding: 9px 11px 11px;
+  }
+  #book[data-mood='mini'][data-fit] .mini-rule {
+    margin-bottom: 6px;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  #book[data-mood='mini'][data-fit] .mini-worth,
+  #book[data-mood='mini'][data-fit] .mini-stake {
+    margin-bottom: 7px;
+  }
+  #book[data-mood='mini'][data-fit] .mini-other button {
+    min-height: 44px;
+  }
+  #book[data-mood='mini'][data-fit] #paper > .mini-pair {
+    margin-top: 8px;
+  }
+}
+.mini-foot > button.wide {
+  min-height: 52px;
+}
+/* 수강 신청 창. 휴대폰에서는 시계와 남은 자리를 한 줄에 놓아 반 네 개가 한 화면에 든다. */
+@media (max-width: 810px) {
+  #book[data-mood='mini'][data-fit] .mini-web {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+  }
+  #book[data-mood='mini'][data-fit] .mini-server {
+    grid-template-columns: auto 1fr auto auto;
+    padding: 7px 12px 8px;
+  }
+  #book[data-mood='mini'][data-fit] .mini-server b {
+    font-size: 22px;
+    text-align: left;
+  }
+  #book[data-mood='mini'][data-fit] .mini-server span {
+    order: 1;
+  }
+  #book[data-mood='mini'][data-fit] .mini-seats {
+    order: 2;
+    margin: 8px 0 1px;
+  }
+  #book[data-mood='mini'][data-fit] .mini-page {
+    flex: 1 1 auto;
+    min-height: 292px;
+    padding: 11px 12px;
+  }
+  #book[data-mood='mini'][data-fit] .mini-page .mini-say {
+    min-height: 40px;
+    margin-bottom: 4px;
+  }
+  #book[data-mood='mini'][data-fit] .mini-class {
+    min-height: 47px;
+  }
+  #book[data-mood='mini'][data-fit] .mini-toast {
+    min-height: 48px;
+    margin-top: 8px;
+    padding: 5px 12px;
+  }
+  #book[data-mood='mini'][data-fit] .mini-quit {
+    margin-top: 0;
+  }
+}
+@media (max-width: 810px) and (max-height: 620px) {
+  #book[data-mood='mini'][data-fit] .mini-url {
+    display: none;
+  }
+  #book[data-mood='mini'][data-fit] .mini-page {
+    min-height: 262px;
+  }
+  #book[data-mood='mini'][data-fit] .mini-page .mini-say {
+    min-height: 23px;
+  }
+  #book[data-mood='mini'][data-fit] .mini-toast {
+    min-height: 42px;
+    margin-top: 5px;
+    padding: 2px 10px;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  #book[data-mood='mini'][data-fit] .mini-list {
+    gap: 6px;
+  }
+  #book[data-mood='mini'][data-fit] .mini-class {
+    min-height: 44px;
+  }
+}
+@media (max-width: 810px) {
+  #book[data-mood='mini'][data-fit] .mini-speech {
+    gap: 7px;
+    min-height: 240px;
+    margin: 8px 0 4px;
+  }
+  #book[data-mood='mini'][data-fit] button.mini-bit {
+    padding: 7px 12px;
+  }
+}
+@media (max-width: 810px) and (max-height: 620px) {
+  #book[data-mood='mini'][data-fit] .mini-chair {
+    margin-bottom: 6px;
+  }
+  #book[data-mood='mini'][data-fit] .mini-chair i {
+    width: 52px;
+  }
+  #book[data-mood='mini'][data-fit] .mini-chair p {
+    font-size: 16px;
+  }
+  #book[data-mood='mini'][data-fit] .mini-speech {
+    gap: 6px;
+    min-height: 236px;
+    margin: 4px 0 2px;
+  }
+  #book[data-mood='mini'][data-fit] button.mini-bit {
+    min-height: 44px;
+    padding: 5px 10px;
+    font-size: 14px;
+    line-height: 1.35;
+  }
+  #book[data-mood='mini'][data-fit] .mini-speech + .mini-foot {
+    min-height: 86px;
   }
 }

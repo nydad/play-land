@@ -2,7 +2,7 @@
 // 냉장고 문. 배치표에는 아직 갈 수 있는 칸에만 불이 켜져 있고, 하트 자석은 부모의 욕심이다.
 // 옆에는 요즘 우리 집이 어떤 철인지 적은 쪽지가 붙는다.
 // 중학생이 가고 싶은 고등학교를 정하면 그 쪽지가 맨 앞에 붙는다. 아이가 학교 쪽으로 얼마나 걸어갔는지가 그림으로 보인다.
-const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNote, caresOf, aimOf, aimThen, aimWay, aimMoved, aimNews, aimSheet, schoolArt } = (() => {
+const { fridgeDoor, ladderRow, ladderStrip, wayWord, fridgeRefresh, fridgeSheet, slideNote, caresOf, aimOf, aimThen, aimWay, aimMoved, aimSheet, schoolArt } = (() => {
   // 자석이 지금 자리에서 얼마나 떨어져 있나: [어디에, 그래서 아이가 어떤지]
   const words = {
     '-2': ['지금 자리보다 한참 아래', '{아이} 마음은 편한데 의욕이 떨어져요.'],
@@ -203,10 +203,12 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNot
   // 휴대폰의 접힌 줄에 배치표 대신 들어간다. 중학생에게는 대학보다 이 학교가 먼저다.
   const aimRowOf = (s, a) =>
     `<span class="fr-go">${aimWay(s, a, 26, 36)}<span class="fr-near"><strong>${a.school}</strong>${aimWord(a)}</span></span>`
-  // 작은 휴대폰에는 길이 들어갈 자리가 없어서 한 줄로만 적는다(panel.js 의 topLine).
-  function aimNews(s) {
+  // 휴대폰의 접힌 가족 줄 맨 위에 늘 붙어 있는 한마디. 고등학교를 정한 중학생 집은 그 학교, 나머지 집은 배치표의 자리다.
+  function wayWord(s) {
+    if (!pinned(s)) return ''
     const a = aimOf(s)
-    return a ? `<span class="fp-goal"><b>${a.school}</b><span>${a.word}${a.move ? (a.move > 0 ? ' ▲' : ' ▼') : ''}${a.left ? `, ${a.left}` : ''}</span></span>` : ''
+    if (a) return `<b>${a.school}</b> ${a.word}${a.move ? (a.move > 0 ? ' ▲' : ' ▼') : ''}`
+    return headline(s).replace(/^지금 /, '')
   }
   // 휴대폰의 접힌 가족 판에 들어가는 두 줄. 칸만 있으면 무슨 표인지 모른다.
   function ladderStrip(s) {
@@ -556,5 +558,5 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNot
         if (typeof panelRefresh === 'function') panelRefresh()
       }
     })
-  return { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet, slideNote, caresOf, aimOf, aimThen, aimWay, aimMoved, aimNews, aimSheet, schoolArt }
+  return { fridgeDoor, ladderRow, ladderStrip, wayWord, fridgeRefresh, fridgeSheet, slideNote, caresOf, aimOf, aimThen, aimWay, aimMoved, aimSheet, schoolArt }
 })()

@@ -124,23 +124,34 @@ test('그림은 art.js 와 artlist.js 두 곳 것을 모두 싣고, 글꼴과 �
   assert(html.includes(`<img src="${packed.title}" data-art="title"`) && html.includes('data-view="start"'))
   assert(!read(make({ 'artlist.js': 'const extraArt = []\n' }).out, 'index.html').includes('data-view'))
 })
-test('허브 빌드에는 돌아가는 링크, 오프라인 저장, 허브가 찾는 세 태그가 하나씩 있다', () => {
+test('허브 빌드에는 돌아가는 링크와 이 게임만의 앱(서비스 워커, 홈 화면 아이콘과 이름)이 있다', () => {
   const { out, error } = make({}, true)
   assert.ifError(error)
   const html = read(out, 'index.html')
   assert.equal(times(html, 'class="hubLink" href="../"'), 1)
-  assert(read(out, only(out, /\.js$/)).includes("serviceWorker.register('../sw.js')"))
-  // hub/build.mjs 가 이 모양 그대로 찾아 바꾼다.
+  const js = read(out, only(out, /^game-.*\.js$/))
+  assert(js.includes("serviceWorker.register('./sw.js')") && !js.includes("register('../sw.js')"))
+  // hub/tests/site.mjs 도 이 모양 그대로 찾는다.
   for (const [tag, part] of [
     [/<link\b[^>]*\brel="manifest"[^>]*>/g, 'href="./manifest.webmanifest"'],
-    [/<link\b[^>]*\brel="apple-touch-icon"[^>]*>/g, 'href="./apple-touch-icon.png"'],
-    [/<meta\b[^>]*\bname="apple-mobile-web-app-title"[^>]*>/g, 'content="'],
+    [/<link\b[^>]*\brel="apple-touch-icon"[^>]*>/g, 'href="./icons/apple-touch-icon.png"'],
+    [/<meta\b[^>]*\bname="apple-mobile-web-app-title"[^>]*>/g, 'content="학부모 1회차"'],
   ]) {
     const found = html.match(tag) || []
     assert.equal(found.length, 1, String(tag))
     assert(found[0].includes(part), found[0])
   }
   assert(existsSync(join(out, 'card.webp')) && html.includes('og:image'))
+  const app = JSON.parse(read(out, 'manifest.webmanifest'))
+  assert.deepEqual([app.name, app.start_url, app.scope, app.display, app.orientation], ['학부모 1회차', './?app', './', 'standalone', 'portrait'])
+  for (const src of [...app.icons.map((i) => i.src), './icons/apple-touch-icon.png']) assert(existsSync(join(out, src)), src)
+  // 서비스 워커가 부르는 파일은 다 있고, 빌드가 만든 해시 파일은 하나도 빠지지 않는다.
+  const worker = read(out, 'sw.js'),
+    [core, rest] = ['CORE', 'REST'].map((name) => JSON.parse(new RegExp(`^const ${name} = (.*)$`, 'm').exec(worker)[1])),
+    made = [...readdirSync(out), ...readdirSync(join(out, 'assets')).map((f) => 'assets/' + f)].filter((f) => /-[a-f0-9]{12}\./.test(f))
+  assert.equal(core[0], './')
+  assert.deepEqual([...core.slice(1), ...rest].sort(), made.sort())
+  assert(core.some((f) => f.includes('title')) && !rest.some((f) => /title|\.(?:js|css|woff2)$/.test(f)))
 })
 test('다시 빌드하면 예전 파일만 치우고, 남의 폴더에는 쓰지 않는다', () => {
   const g = game()

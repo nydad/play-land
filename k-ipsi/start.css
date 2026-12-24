@@ -3125,10 +3125,10 @@ header:has(.hubLink) ~ #shell .st-front {
     width: 42px;
     height: 42px;
   }
-  .kept .st-go + .st-go {
+  .kept .st-two .st-go {
     min-height: 46px;
   }
-  .kept .st-go + .st-go small {
+  .kept .st-two .st-go small {
     display: none;
   }
   /* 게임 목록으로 가는 링크는 소리 단추 옆으로 보내고, 로고를 그만큼 올린다 */
@@ -3357,7 +3357,7 @@ header:has(.hubLink) ~ #shell .st-front {
     padding-top: 6px;
     padding-bottom: 9px;
   }
-  .kept .st-go + .st-go small {
+  .kept .st-two .st-go small {
     display: none;
   }
   .kept .st-more {
@@ -3745,5 +3745,642 @@ header:has(.hubLink) ~ #shell .st-front {
   .st-top:has(li:nth-child(4)) .st-small {
     padding-inline: 9px;
     font-size: 13px;
+  }
+}
+/* 휴대폰의 빠른 시작. 이름 하나만 정하면 되니 걸음 표시를 떼고, 골라 둔 집을 한 줄로 붙인다. */
+.st-span {
+  margin: 0;
+  padding: 4px 11px 6px;
+  font:
+    700 14px/1.4 Gal,
+    monospace;
+  color: #fff4d7;
+  background: rgb(42 27 51 / 0.72);
+}
+.st-lot {
+  position: relative;
+  z-index: 2;
+  grid-area: 4 / 1 / 5 / 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: min(calc(100% - 38px), 500px);
+  min-height: 56px;
+  margin: 6px auto 12px;
+  padding: 4px 6px 4px 13px;
+  color: var(--ink);
+  background: #fff6df;
+  box-shadow:
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33;
+}
+.st-lot p {
+  margin: 0;
+  min-width: 0;
+}
+.st-lot b {
+  display: block;
+  font:
+    700 16px/1.4 Gal,
+    monospace;
+}
+.st-lot span {
+  display: block;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #5f4d5e;
+}
+.st-own {
+  flex: none;
+  min-height: 44px;
+  padding: 4px 11px 7px;
+  border: 0;
+  border-radius: 0;
+  font-size: 14px;
+  color: var(--ink);
+  background: #ffe0a3;
+  box-shadow:
+    inset 0 -3px #e9b566,
+    0 0 0 2px #2a1b33;
+}
+.st-fast[data-step='0'] .st-set {
+  grid-template-rows: minmax(150px, 1fr) auto auto auto;
+}
+.st-fast[data-step='0'] :is(.st-den, .st-edge) {
+  margin-bottom: 74px;
+}
+.st-card em {
+  display: block;
+  margin-top: 8px;
+  font:
+    700 16px/1.4 Gal,
+    monospace;
+  color: #ffd873;
+}
+@media (max-width: 600px) and (max-height: 740px) {
+  .st-fast[data-step='0'] .st-set {
+    --bust: min(33vw, 19.5vh);
+  }
+  .st-fast .st-cover {
+    height: 156px;
+  }
+  .st-fast .st-pair {
+    padding: 10px 0 8px;
+  }
+}
+@media (max-width: 600px) and (max-height: 620px) {
+  .st-fast[data-step='0'] .st-set {
+    --bust: 84px;
+    grid-template-rows: minmax(120px, 1fr) auto auto auto;
+  }
+  .st-fast .st-seat .st-say {
+    padding: 4px 9px 6px;
+    margin-bottom: calc(var(--bust) + 30px);
+    font-size: 15px;
+  }
+  .st-fast .st-cover {
+    height: 132px;
+  }
+  .st-fast .st-subject {
+    top: 5%;
+    font-size: 24px;
+  }
+  .st-fast .st-subject i {
+    font-size: 14px;
+  }
+  .st-fast .st-label > span:first-child {
+    display: none;
+  }
+  .st-fast .st-lot {
+    margin-bottom: 9px;
+  }
+}
+/* 고3 한 해. 집 세 채를 카드로 깔고, 다 굴린 집부터 뒤집는다. */
+.st-only .st-set {
+  display: flex;
+  flex-direction: column;
+  width: min(1080px, 100%);
+  margin: 0 auto;
+  padding: 6px 30px 0;
+}
+.st-only .st-foot {
+  background: none;
+  box-shadow: none;
+}
+.st-houses {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 26px;
+  align-content: center;
+}
+.st-house {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 330px;
+  padding: 10px 10px 14px;
+  border: 0;
+  border-radius: 0;
+  text-align: left;
+  color: var(--ink);
+  background: #fff6df;
+  box-shadow:
+    inset 0 -4px #ecc99a,
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33,
+    0 9px #2a1b3377;
+}
+.st-house:disabled {
+  opacity: 1;
+  background: #4a3a63;
+  box-shadow:
+    inset 0 0 0 3px #6b5a86,
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33;
+}
+.st-house.up {
+  animation: st-flip 0.26s both;
+}
+@keyframes st-flip {
+  from {
+    transform: scaleX(0.08);
+  }
+}
+.st-house:hover:enabled {
+  background: #ffe9b0;
+}
+.st-house:active:enabled {
+  transform: translateY(4px);
+}
+.st-wait {
+  margin: auto;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  color: #d9c9ea;
+}
+.st-wait b {
+  font:
+    700 24px/1.2 Gal,
+    monospace;
+  color: #8f7ca9;
+}
+.run .st-wait b {
+  color: #ffd98a;
+}
+.st-wait i {
+  width: 128px;
+  height: 8px;
+  background: linear-gradient(#ffce72, #ffce72) 0 0 / var(--part, 0%) 100% no-repeat #2a1b33;
+}
+.st-house .st-wait small {
+  font-size: 13px;
+  color: #cdbce2;
+}
+.st-scene {
+  flex: none;
+  display: block;
+  height: 176px;
+  overflow: hidden;
+  background: #8d7a95;
+  box-shadow: 0 0 0 2px #2a1b33;
+}
+.st-scene .photo,
+.st-shown .photo {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0;
+  background-size: cover;
+}
+.st-who {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  padding: 11px 4px 0;
+}
+.st-who b {
+  font:
+    700 19px/1.35 Gal,
+    monospace;
+  word-break: keep-all;
+}
+.st-who small {
+  margin-top: 3px;
+  font-size: 14px;
+  color: #5f4d5e;
+}
+.st-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+.st-facts i {
+  padding: 3px 8px 4px;
+  font-style: normal;
+  font-size: 13px;
+  color: #4a3a49;
+  background: #f0dcb8;
+  white-space: nowrap;
+}
+.st-facts u {
+  text-decoration: none;
+  font:
+    700 15px/1.3 Gal,
+    monospace;
+  color: #a63c28;
+}
+.st-under {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+}
+.st-under button {
+  min-height: 50px;
+  padding: 7px 20px 11px;
+  border: 0;
+  border-radius: 0;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--sun);
+  box-shadow:
+    inset 0 3px #fff0bd,
+    inset 0 -4px #ee9b4b,
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33;
+}
+.st-under .st-longer {
+  color: #fff4d7;
+  background: #3a3058;
+  box-shadow:
+    inset 0 2px #6b5a94,
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33;
+}
+/* 고른 집의 지난 일곱 해 */
+.st-past .st-set {
+  width: min(620px, 100%);
+  justify-content: center;
+}
+.st-shown {
+  position: relative;
+  height: 250px;
+  overflow: hidden;
+  background: #8d7a95;
+  box-shadow:
+    0 0 0 6px #fffdf3,
+    0 0 0 9px #2a1b33;
+}
+.st-shown p {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: 0;
+  padding: 5px 11px 7px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #fff4d7;
+  background: rgb(42 27 51 / 0.84);
+}
+.st-shown p b {
+  margin-right: 5px;
+  color: #ffd98a;
+}
+.st-lines {
+  margin: 20px 0 0;
+  padding: 12px 15px 13px;
+  list-style: none;
+  background: #fff6df;
+  box-shadow: 0 0 0 3px #2a1b33;
+}
+.st-lines li {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  gap: 8px;
+  font-size: 16px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+.st-lines li + li {
+  margin-top: 7px;
+}
+.st-lines b {
+  align-self: start;
+  margin-top: 2px;
+  padding: 1px 0 3px;
+  text-align: center;
+  font:
+    700 14px/1.4 Gal,
+    monospace;
+  color: #fff4d7;
+  background: #53446d;
+}
+.st .st-rename {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 11px;
+  margin: 13px 0 4px;
+  padding: 3px 14px 4px;
+  font-size: 15px;
+  color: var(--ink);
+  background: #fffdf3;
+  box-shadow: 0 0 0 3px #2a1b33;
+  cursor: text;
+}
+.st .st-rename input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 2px;
+  font:
+    700 23px/1.2 Gal,
+    monospace;
+  letter-spacing: 2px;
+  color: #27408f;
+  background: none;
+  border: 0;
+  border-bottom: 3px dashed #c9a58c;
+  border-radius: 0;
+  box-shadow: none;
+}
+.st-rename input:focus {
+  outline: none;
+  border-bottom-color: #c35a36;
+}
+.st-rename small {
+  font-size: 13px;
+  color: #6b5860;
+}
+@media (max-width: 810px) {
+  .st-only .st-set {
+    padding: 4px 16px 0;
+  }
+  .st-deal .st-set {
+    flex: 1 1 0;
+  }
+  .st-houses {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    gap: 13px;
+    min-height: 0;
+    max-height: 556px;
+    margin: auto 0;
+    height: 100%;
+  }
+  .st-house {
+    flex-direction: row;
+    min-height: 0;
+    padding: 7px;
+  }
+  .st-scene {
+    width: 116px;
+    height: 100%;
+  }
+  .st-who {
+    padding: 1px 2px 2px 12px;
+  }
+  .st-who b {
+    font-size: 17px;
+  }
+  .st-who small {
+    font-size: 13px;
+  }
+  .st-only .st-foot {
+    padding: 14px 16px max(16px, env(safe-area-inset-bottom));
+  }
+  .st-under {
+    gap: 12px;
+  }
+  .st-under button {
+    flex: 1;
+    padding: 7px 6px 11px;
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  .st-shown {
+    height: clamp(150px, 27vh, 250px);
+    margin: 0 6px;
+  }
+  .st-lines {
+    margin-top: 17px;
+    padding: 10px 11px 11px;
+  }
+  .st-lines li {
+    font-size: 15px;
+  }
+}
+/* 가장 낮은 휴대폰. 세 채와 지난 일이 밀지 않고 다 보이게 줄인다. */
+@media (max-width: 600px) and (max-height: 620px) {
+  .st-houses {
+    gap: 10px;
+  }
+  .st-scene {
+    width: 96px;
+  }
+  .st-who b {
+    font-size: 16px;
+    line-height: 1.25;
+  }
+  .st-who small {
+    margin-top: 1px;
+    line-height: 1.35;
+  }
+  .st-facts {
+    padding-top: 4px;
+  }
+  .st-facts i {
+    padding: 1px 6px 2px;
+  }
+  .st-only .st-foot {
+    padding: 11px 16px max(12px, env(safe-area-inset-bottom));
+  }
+  .st-shown {
+    height: 128px;
+  }
+  .st-lines {
+    margin-top: 13px;
+    padding: 7px 9px 8px;
+  }
+  .st-lines li {
+    grid-template-columns: 40px minmax(0, 1fr);
+    line-height: 1.42;
+  }
+  .st-lines li + li {
+    margin-top: 4px;
+  }
+  .st-only .st-rename {
+    margin-top: 9px;
+  }
+}
+/* 첫 화면의 두 갈래. 처음부터 8년, 아니면 고3 한 해 */
+.st-two {
+  display: contents;
+}
+.st-free {
+  display: none;
+}
+/* 이어서 할 집이 있으면 금빛은 이어하기 하나만 쓴다 */
+.kept .st-two .st-go:first-child {
+  background: #fff6df;
+  box-shadow:
+    inset 0 3px #fffef6,
+    inset 0 -4px #ecc99a,
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33,
+    0 8px #2a1b3377;
+}
+.kept .st-two .st-go:first-child:after {
+  animation: none;
+}
+@media (min-width: 811px) {
+  .kept .st-menu {
+    max-width: min(960px, 92vw);
+  }
+}
+@media (max-width: 810px) {
+  .st-free {
+    display: block;
+    flex: 1 1 100%;
+    margin: -1px 0 -4px;
+    text-align: center;
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: #d9c9ea;
+    word-break: keep-all;
+  }
+  .kept .st-two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 13px;
+    width: 100%;
+  }
+  .kept .st-two .st-go {
+    padding-left: 13px;
+    padding-right: 11px;
+    gap: 6px;
+  }
+  .kept .st-two .st-go b {
+    font-size: 17px;
+    white-space: nowrap;
+  }
+  .kept .st-two .st-go b span,
+  .kept .st-two .st-short small span {
+    display: none;
+  }
+}
+@media (max-width: 600px) and (max-height: 740px) {
+  .st-menu {
+    gap: 11px;
+    padding: 16px 18px max(13px, env(safe-area-inset-bottom));
+  }
+  .st-menu .st-go {
+    min-height: 60px;
+    padding-top: 6px;
+    padding-bottom: 10px;
+  }
+}
+@media (max-width: 600px) and (max-height: 620px) {
+  .st-menu .st-go {
+    min-height: 52px;
+  }
+  .st-menu .st-go b {
+    font-size: 18px;
+  }
+  .st-menu .st-go small {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.3;
+  }
+}
+@media (min-width: 811px) and (max-height: 759px) {
+  .st-shown {
+    height: 186px;
+  }
+  .st-lines {
+    margin-top: 16px;
+    padding-block: 8px 9px;
+  }
+  .st-rename {
+    margin-top: 10px;
+  }
+}
+/* 눕힌 휴대폰. 세 채를 옆으로 나란히 놓고, 지난 일은 사진 옆에 적는다. */
+@media (min-width: 561px) and (max-height: 560px) {
+  .st-houses {
+    grid-template: none / repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    align-content: center;
+  }
+  .st-house {
+    flex-direction: column;
+    min-height: 206px;
+    padding: 7px;
+  }
+  .st-scene {
+    flex: none;
+    width: 100%;
+    height: 78px;
+  }
+  .st-who {
+    padding: 6px 3px 2px;
+  }
+  .st-who b {
+    font-size: 15px;
+    line-height: 1.25;
+  }
+  .st-who small {
+    margin-top: 1px;
+    font-size: 12.5px;
+    line-height: 1.35;
+  }
+  .st-facts {
+    padding-top: 5px;
+  }
+  .st-only .st-foot {
+    padding: 10px 16px max(12px, env(safe-area-inset-bottom));
+  }
+  .st-past .st-set {
+    display: grid;
+    grid-template: auto auto / minmax(0, 5fr) minmax(0, 6fr);
+    gap: 8px 22px;
+    align-content: center;
+    width: min(780px, 100%);
+  }
+  .st-past .st-shown {
+    height: 128px;
+    margin: 0 0 0 9px;
+  }
+  .st-past .st-lines {
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: center;
+    margin: 0 3px 0 0;
+    padding: 7px 9px 8px;
+  }
+  .st-past .st-lines li {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .st-past .st-rename {
+    margin: 4px 0 0 3px;
   }
 }

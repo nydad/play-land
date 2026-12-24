@@ -1,5 +1,5 @@
 'use strict'
-// 원서 마지막 날 오후. 창 두 개를 오가다 두 번 고르고, 한 장을 잊은 집은 마지막 60초를 진짜로 센다.
+// 원서 마지막 날 오후. 냉장고에 붙인 접수증에서 빠진 한 장을 찾고, 못 찾은 집은 여섯 시까지 남은 시간을 진짜로 센다.
 // 접수 번호는 원서를 정말 낼 때 issueReceipts 가 한 번만 만든다. 못 낸 한 장은 그 전에 봉투에서 뺀다.
 function submissionPractice(s, regular, entries = []) {
   // 아이가 넣고 싶다고 한 곳은 급한 창에 둔다. 거기는 어떻게 해도 들어간다.
@@ -21,171 +21,159 @@ function missDeadline(s, item) {
   if (list.includes(id)) list.splice(list.indexOf(id), 1)
   s.flags.missedMail = { year: year(s), regular: !!item.regular, id }
 }
+// 마지막 한 장을 낼 시간. 잘못 누를 때마다 4초씩 더 간다.
+const closingSeconds = 36
 function deadlineView(item) {
   const K = admitKit,
     [late, soon] = item.ids,
+    list = () => s[item.regular ? 'regular' : 'picks'],
     names = { 남은곳: colleges[late].title, 급한곳: colleges[soon].title, 값: item.regular ? 4 : 5 }
   const T = (text) => K.T(text, names)
-  const steps = { white, chicken, awake, rush, over }
-  if (!steps[item.step]) item.step = 'white'
-  const tag = (item.regular ? '정시' : '수시') + ' 마지막 날'
+  const steps = { white, awake, rush, over }
+  if (!steps[item.step]) Object.assign(item, { step: 'white', said: null })
+  // 냉장고에 붙일 접수증. 못 낸 한 장은 봉투에서 빠지므로 처음 본 대로 적어 둔다. 늘 같은 자리에 놓이지 않게 집마다 섞는다.
+  item.all ??= [...new Set(list().includes(late) ? list() : [late, soon, ...list()])].sort(
+    (a, b) => roll(s, '냉장고' + a) - roll(s, '냉장고' + b),
+  )
+  const tag = (item.regular ? '정시' : '수시') + ' 마지막 날',
+    slept = item.how === 'rest'
   const clock = (time, limitAt) =>
     '<div class="ad-clock mid' +
     (limitAt - time < 16 ? ' late' : '') +
     '"><small>오후</small><b>' +
     K.clock(time) +
-    '</b><small>' +
+    '</b><small>접수 끝까지 ' +
     (limitAt - time) +
-    '분 남았다</small></div>'
-  const sheets = (rows) =>
-    '<div class="ad-sheets">' +
-    rows
-      .map(
-        ([id, state, cls = '']) =>
-          '<div class="ad-sheet ' + cls + '"><b>' + colleges[id].title + '</b><span>' + state + '</span></div>',
-      )
+    '분</small></div>'
+  // state 는 남은 한 장이 어떤 꼴인가. 아무 말도 안 하고 도장 자리만 다르게 둔다.
+  const fridge = (state, press) =>
+    '<div class="ad-fridge' +
+    (item.said ? ' heard' : '') +
+    '"' +
+    (state === 'saved' ? '' : ' data-on="after"') +
+    '>' +
+    item.all
+      .map((id) => {
+        const ok = id !== late || state === 'ok',
+          [school, ...major] = colleges[id].title.split(' '),
+          body =
+            '<b>' + school + '</b><span>' + major.join(' ') + '</span><em>' + (ok ? '접수 완료' : state === 'shut' ? '접수 못 함' : '저장됨') + '</em>',
+          cls = 'ad-rcpt' + (ok ? '' : ' no') + (state !== 'saved' && id === late ? ' new' : '')
+        return press ? btn(body, () => press(id), cls) : '<div class="' + cls + '">' + body + '</div>'
+      })
       .join('') +
     '</div>'
-  const texts = (list) => list.map((v) => ({ ...v, say: T(v.say), then: T(v.then), cost: T(v.cost) }))
-  const next = (label, step) => () => btn(label, () => K.go(item, step), 'gold primary wide')
   K.music('tense')
   return steps[item.step]()
 
-  // 4시 49분. 돈은 나갔는데 화면이 하얗다. 무엇을 누르느냐에 따라 돈이나 시간이 나간다.
+  // 5시 8분. 다 낸 줄 알고 접수증을 붙였는데 한 장은 저장만 해 둔 것이다. 글로는 말하지 않는다.
+  // 도장이 다른 것을 보고 그 종이를 누르면 가장 좋고, 번호를 하나씩 불러 봐도 찾는다. 그냥 넘어가면 5시 59분에 다시 만난다.
   function white() {
-    const got = item.said,
-      rest = Math.max(0, s[item.regular ? 'regular' : 'picks'].length - 2)
-    show(
-      {
-        // 노트북 그림은 한밤이라 오후 다섯 시에 안 맞는다. 처음부터 셋이 붙어 앉은 책상이다.
-        place: 'desk',
-        who: 'family',
-        face: got ? 'home' : 'startled',
-        tone: got ? 'smile' : 'upset',
-      },
-      T('{이름}'),
-      got
-        ? T('“원서 들어갔대. 들어갔으면 됐어.” {아이}이/가 얼른 뛰어가서 접수증부터 뽑아 왔다.')
-        : T(
-            '“하얘. 화면이 하얘.” 돈이 나갔다는 문자는 왔는데 접수 번호가 안 나왔다. {짝}이/가 “한 번 더 눌러 봐” 하면서 벌써 손을 뻗었다.',
-          ),
-      '',
-      K.stay(item),
-    )
-    write(
-      K.head(tag, got ? '접수 번호가 나왔다' : '돈을 냈는데 화면이 하얗다') +
-        K.small(
-          (rest ? '나머지 ' + K.count[rest] + ' 장은 세 시 전에 냈다. ' : '') +
-            T('5시에 마감하는 {급한곳} 원서부터 썼다. 옛날 전화번호가 적혀 있어서 셋이 새 번호를 소리 내어 읽고 고쳤다.'),
-        ) +
-        clock(1009 + (got?.min || 0), 1020) +
-        sheets([
-          got ? [soon, '접수됐다', 'ok'] : [soon, '돈은 나갔다. 원서가 들어갔는지는 모른다', 'hot'],
-          [late, '오후 6시까지. 쓰다가 저장해 뒀다'],
-        ]),
-    )
-    const options = texts([
-      {
-        say: '손을 떼고 접수 내역부터 찾아본다',
-        cost: '찾는 데 2분쯤 걸려요. 그동안 아무것도 안 누르고 참아야 해요.',
-        fx: '신뢰+2 예민+2',
-        then: '내역 맨 위에 {이름} 이름이 있었다. 벌써 들어가 있었던 거다. 한 번 더 눌렀으면 돈이 또 나갈 뻔했다.',
-        min: 2,
-      },
-      {
-        say: '한 번 더 누른다',
-        cost: '화면이 바로 넘어갈 수도 있어요. 돈이 두 번 나갈 수도 있고요.',
-        fx: '현금-' + names.값 + ' 스트레스+3',
-        then: '돈이 나갔다는 문자가 또 왔다. 원서는 한 장만 들어갔고 {값}만 원은 나중에 돌려준다는데 언제인지는 모르겠다.',
-        min: 1,
-        hide: '현금',
-      },
-      {
-        say: '학부모 단톡방에 물어본다',
-        cost: '우리만 이런 건지 알 수 있어요. 시간은 계속 가요.',
-        fx: '정보+2 스트레스+4',
-        then: '“저희도 하얘요”라는 답이 줄줄이 올라왔다. 다 읽고 나니 4시 58분이었다. 얼른 접수 내역을 열어 봤더니 {이름} 이름이 있었다.',
-        min: 9,
-      },
-    ])
-    choose('white', options, next('접수증을 냉장고에 붙인다', 'chicken'))
-  }
-
-  // 5시 8분. 접수증 한 장이 모자란 걸 알아채면 여기서 끝나고, 못 알아채면 5시 52분에 다시 만난다.
-  function chicken() {
     const got = item.said
     show(
-      {
-        place: got ? 'desk' : 'living',
-        who: 'family',
-        face: got ? 'cheer' : 'home',
-        tone: 'smile',
-      },
+      { place: got ? 'desk' : 'living', who: 'family', face: got ? 'cheer' : 'home', tone: 'smile' },
       T(got ? '{이름}' : '{짝}'),
       T(
         got
-          ? '“다 있다. 이제 진짜 다 냈다.” {아이}이/가 접수증을 나란히 붙이고 사진을 찍었다.'
-          : '“끝났다! 치킨 시키자.” {짝}은/는 벌써 배달 앱을 열었다. 냉장고에 접수증을 붙이는 {아이}을/를 보고 있는데 한 장이 모자란다.',
+          ? '“이제 진짜 다 냈다.” {아이}이/가 번호가 찍힌 접수증을 마저 붙이고 사진을 찍었다.'
+          : '“끝났다! 치킨 시키자.” {짝}은/는 배달 앱을 열고, {아이}은/는 접수증을 냉장고에 붙였다.',
       ),
       '',
       K.stay(item),
     )
+    const find = (how) => {
+      if (item.said || item.step !== 'white') return
+      const [say, then, fx] =
+        how === 'seen'
+          ? [
+              '접수증 한 장에 도장이 없는 걸 봤다',
+              '{남은곳} 원서는 저장만 하고 돈을 안 낸 거였다. 얼른 돈을 냈는데 이번에는 화면이 하얬다. 한 번 더 누르려는 {짝}을/를 말리고 접수 내역을 열었더니 번호가 나와 있었다. 5시 14분이었다.',
+              '신뢰+3 부부+2 현금-2',
+            ]
+          : [
+              '“번호부터 하나씩 불러 봐.”',
+              '다들 배고프다고 투덜거렸다. 그런데 {남은곳}에서 {아이}이/가 “어, 이건 번호가 없는데?” 했다. 저장만 하고 돈을 안 낸 거였다. 5시 31분에 접수 번호를 받았다.',
+              '신뢰+1 스트레스+2 부부-1',
+            ]
+      const moved = K.movedText(applyEffects(s, fx))
+      K.hear('pick')
+      item.said = { key: 'white', say: T(say), then: T(then), fx: moved, min: how === 'seen' ? 6 : 23 }
+      item.still = true
+      render()
+    }
     write(
-      K.head(tag, got ? '마지막 접수 번호도 나왔다' : '치킨부터 시킬까?') +
-        clock(got ? 1032 : 1028, 1080) +
-        sheets([
-          [soon, '접수됐다. 번호가 나왔다', 'ok'],
-          got ? [late, '접수됐다. 번호가 나왔다', 'ok'] : [late, '오후 6시까지. 쓰다가 저장해 뒀다'],
-        ]),
+      K.head(got ? tag : '오후 5시 8분', got ? '빠진 한 장을 찾았다' : '치킨부터 시킬까?', got ? 'solo' : 'solo ad-door') +
+        clock(1028 + (got?.min || 0), 1080) +
+        fridge(got ? 'ok' : 'saved', got ? null : (id) => (id === late ? find('seen') : look())) +
+        (got ? '' : '<p class="ad-hint" id="ad-hint" aria-live="polite">접수증을 누르면 자세히 봐요.</p>'),
     )
-    const options = texts([
-      {
-        say: '“접수증 한 장이 비는데?”',
-        cost: '',
-        fx: '신뢰+3 부부+2 현금-2',
-        then: '{남은곳} 원서를 저장만 해 놓고 원서비를 안 냈다. 모르고 넘어갈 뻔했다. 5시 12분에 접수 번호를 받고 나서 치킨을 시켰다. 여섯 시 넘어서 온다는데 다 냈으니 급할 것도 없다.',
-      },
-      {
-        say: '“두 마리 시켜. 오늘은 그래도 돼.”',
-        cost: '셋 다 점심도 못 먹었어요.',
-        fx: '현금-4 스트레스-3',
-        step: 'awake',
-      },
-      {
-        say: '“6시까지면 멀었네. 먹고 마저 하자.”',
-        cost: '치킨은 5시 40분쯤 온대요.',
-        fx: '현금-2 피로-2',
-        step: 'awake',
-      },
-    ])
-    choose('chicken', options, () => btn('다 냈으니 치킨을 기다린다', finish, 'gold primary wide'), '뭐라고 할까?')
+    const look = () => {
+      $('ad-hint').textContent = '접수 번호가 찍혀 있다. 이 한 장은 잘 들어갔다.'
+      K.hear('tick')
+    }
+    if (got) return K.words(item, 'white', [], () => btn('이제 치킨을 시킨다', finish, 'gold primary wide'))
+    const leave = (how, fx) => () => {
+      if (item.said || item.step !== 'white') return
+      applyEffects(s, fx)
+      K.hear('pick')
+      K.go(item, 'awake', { how })
+    }
+    const options = [
+      ['“두 마리 시켜. 오늘은 그래도 돼.”', '', '현금-4 스트레스-3', leave('chicken', '현금-4 스트레스-3')],
+      ['“번호부터 하나씩 불러 봐.”', '20분쯤 걸려요', '스트레스+2 부부-1', () => find('call')],
+      ['“다들 고생했어. 나는 좀 누울게.”', '', '체력+3', leave('rest', '체력+3')],
+    ]
+    K.turn(
+      stack(
+        options
+          .map((v, i) => [v, roll(s, '마지막 날 보기' + i)])
+          .sort((x, y) => x[1] - y[1])
+          .map(([[say, cost, fx, run]]) => btn(say + (cost ? '<small>' + cost + '</small>' : '') + K.chips(fx, true), run, 'option brief'))
+          .join(''),
+      ),
+    )
   }
 
-  // 5시 52분. 노트북은 꼭 이럴 때 업데이트를 한다.
+  // 5시 59분. 노트북은 꼭 이럴 때 업데이트를 한다.
   function awake() {
     show(
       { place: 'desk', who: 'family', face: 'startled', tone: 'upset' },
       T('{이름}'),
       T(
-        '5시 52분에 {아이}이/가 벌떡 일어났다. “{남은곳} 안 냈잖아!” 셋 다 치킨을 한 조각씩 들고 있었다.',
+        slept
+          ? '5시 52분에 {아이}이/가 방문을 벌컥 열었다. “{남은곳} 안 냈잖아!” 나는 누웠다가 깜빡 잠이 들어 있었다.'
+          : '5시 52분에 {아이}이/가 벌떡 일어났다. “{남은곳} 안 냈잖아!” 셋 다 치킨을 한 조각씩 들고 있었다.',
       ),
       '',
       K.stay(item),
     )
     write(
-      K.head(tag, '한 장이 남아 있었다') +
-        '<p class="ad-did">노트북이 그새 꺼져 있었다. 하필 업데이트까지 돌아가서 다시 켜고 나니 벌써 5시 59분이다.</p>' +
-        clock(1079, 1080) +
-        K.small('여기서부터 60초는 진짜로 가요. 여섯 시가 되기 전에 접수 번호를 받아야 해요.'),
+      K.head(tag + ', 5시 59분', '한 장이 남아 있었다', 'solo') +
+        '<p class="ad-did">노트북이 업데이트를 하느라 이제야 켜졌다. ' +
+        T('{남은곳} 원서는 여섯 시까지만 받는다.') +
+        '</p>' +
+        K.small(closingSeconds + '초 안에 접수 번호를 받아요. 잘못 누르면 4초씩 더 가요. 못 받으면 이 대학에는 원서를 못 내요.'),
     )
+    const start = (slow) => () => K.go(item, 'rush', { left: closingSeconds, at: 0, ticks: [], slow })
     K.turn(
       K.foot(
-        btn('“비켜 봐. 앉아, 앉아.”', () => K.go(item, 'rush', { left: 60, at: 0, ticks: [] }), 'gold primary wide'),
+        btn('“비켜 봐. 앉아, 앉아.”', start(false), 'gold primary wide') +
+          '<div class="ad-two">' +
+          btn('천천히 하기<small>잘못 누를 때만 시간이 가요</small>', start(true), 'mint') +
+          btn(
+            T('{짝}에게 맡기기') + '<small>원서는 들어가요</small>',
+            () => {
+              const moved = applyEffects(s, '스트레스+4')
+              K.go(item, 'over', { won: true, by: 'partner', left: 4, fx: K.movedText(moved) })
+            },
+            'plain',
+          ) +
+          '</div>',
       ),
     )
   }
 
-  // 진짜 60초. 맞는 창을 찾고, 확인란 셋을 누르고, 돈을 내고, 인증 번호를 고른다.
+  // 맞는 창을 찾고, 확인란 셋을 누르고, 인증 번호를 고르고, 하얀 화면 앞에서 참는다.
   function rush() {
     show(
       { place: 'desk', who: 'family', face: 'focus', tone: 'upset' },
@@ -195,11 +183,13 @@ function deadlineView(item) {
       ' ',
       K.stay(item),
     )
+    // 휴대폰에서는 그림과 말을 접고 창 하나가 화면을 다 쓴다(admissions.css).
+    $('book').dataset.mood = 'hurry'
     write(
       K.head(tag + ', 5시 59분', T('{남은곳} 원서')) +
         '<div class="ad-rush"><div class="ad-clock mid late"><small>여섯 시까지</small><b id="ad-left">' +
         item.left +
-        '</b><small>초</small></div><div class="ad-win"><div class="ad-tabs" id="ad-tabs"></div>' +
+        '</b><small>초</small></div><p class="ad-oops" id="ad-oops" aria-live="polite"></p><div class="ad-win"><div class="ad-tabs" id="ad-tabs"></div>' +
         '<div class="ad-page" id="ad-page"></div></div></div>',
     )
     const box = $('ad-left')
@@ -208,6 +198,7 @@ function deadlineView(item) {
       item.left = Math.max(0, item.left - n)
       save()
       box.textContent = item.left
+      box.parentElement.classList.toggle('last', item.left < 11)
     }
     const end = (won) => {
       if (!alive()) return
@@ -221,15 +212,14 @@ function deadlineView(item) {
       if (!$('pop').open) {
         spend(1)
         K.hear('tick')
-        box.parentElement.classList.toggle('last', item.left < 11)
         if (!item.left) return end(false)
       }
       setTimeout(tick, 1000)
     }
     // 불러오는 동안에도 초는 간다. 기다리다 여섯 시가 되면 거기서 끝난다.
     const loading = (line, sec, then) => {
-      $('ad-page').innerHTML =
-        '<div class="ad-load"><p>' + line + '</p><div class="ad-gauge"></div></div>'
+      say('')
+      $('ad-page').innerHTML = '<div class="ad-load"><p>' + line + '</p><div class="ad-gauge"></div></div>'
       const bar = $('ad-page').querySelector('.ad-gauge')
       let n = 0
       const step = () => {
@@ -240,63 +230,58 @@ function deadlineView(item) {
       }
       step()
     }
+    // 틀린 까닭은 시계 바로 밑에 뜬다. 다음에 맞게 누를 때까지 안 사라진다.
+    const say = (html) => ($('ad-oops').innerHTML = html)
     const page = (title, body, note = '') => {
-      $('ad-page').innerHTML = '<h2>' + title + '</h2>' + body + '<p class="ad-slip" id="ad-slip" aria-live="polite">' + T(note) + '</p>'
+      say(T(note))
+      $('ad-page').innerHTML = '<h2>' + title + '</h2>' + body
     }
-    const slip = (text, n) => {
-      $('ad-slip').innerHTML = T(text) + ' <b>' + n + '초가 갔다.</b>'
+    const slip = (text, n = 4) => {
+      say('<b>' + n + '초가 더 갔다.</b> ' + T(text))
       K.hear('bad')
       spend(n)
       if (!item.left) end(false)
     }
     // 창이 다섯 개 떠 있고 이름은 앞 몇 글자만 보인다.
     const tabs = [
-      ['치킨 할인 쿠폰', '2천 원 할인 쿠폰이 떴다. 치킨은 벌써 왔다.'],
-      [colleges[soon].school + ' 접수 완료', '여기는 아까 냈다. 급하면 꼭 이 창부터 누르게 된다.'],
+      ['치킨 할인 쿠폰', '2천 원 할인 쿠폰 창이다. 이건 아니다.'],
+      [colleges[soon].school + ' 접수 완료', '여기는 아까 냈다.'],
       [colleges[late].school + ' 원서 쓰기', ''],
-      ['오늘 날씨', '내일은 맑다고 한다. 지금 이걸 볼 때가 아니다.'],
-      ['무릎 안 아프게 앉는 법', '{짝}이/가 보던 창이다. 이것도 아니다.'],
+      ['오늘 날씨', '내일은 맑다고 한다. 이건 아니다.'],
+      ['무릎 안 아프게 앉는 법', '{짝}이/가 보던 창이다. 이건 아니다.'],
     ]
-    const order = tabs.map((v, i) => [v, roll(s, '창' + i)]).sort((a, b) => a[1] - b[1]).map(([v]) => v)
+    const mixed = (rows, key) => rows.map((v, i) => [v, roll(s, key + i)]).sort((a, b) => a[1] - b[1]).map(([v]) => v),
+      order = mixed(tabs, '창')
     const showTabs = (on) => {
       $('ad-tabs').innerHTML = order.map((v) => '<i class="' + (on && !v[1] ? 'on' : '') + '">' + v[0] + '</i>').join('')
     }
+    const keys = (rows, cls = '') => '<div class="ad-keys' + cls + '">' + rows.join('') + '</div>'
     const stages = [
       () => {
         showTabs(false)
         page(
-          '창이 다섯 개나 떠 있다',
-          '<div class="ad-keys">' +
-            order
-              .map((v) =>
-                btn(v[0], () => (v[1] ? slip(v[1], 4) : go(1)), 'ad-key'),
-              )
-              .join('') +
-            '</div>',
           '원서를 쓰던 창은 어느 걸까?',
+          // ad-yes 는 자동 플레이(auto.js)가 맞는 단추를 찾는 이름이다. 모양은 똑같다.
+          keys(order.map((v) => btn(v[0], () => (v[1] ? slip(v[1]) : go(1)), 'ad-key' + (v[1] ? '' : ' ad-yes')))),
         )
       },
       () => {
-        showTabs(true)
         const boxes = ['이름과 전화번호가 맞아요', '학과를 제대로 골랐어요', '한번 내면 못 고치는 걸 알아요']
         page(
           '확인했으면 모두 눌러 주세요',
-          '<div class="ad-keys">' +
-            boxes
-              .map((v, i) =>
-                btn(
-                  '<i aria-hidden="true"></i>' + v,
-                  () => {
-                    if (!item.ticks.includes(i)) item.ticks.push(i)
-                    K.hear('tick')
-                    mark()
-                  },
-                  'ad-key check',
-                ).replace('>', ' role="checkbox" aria-checked="false">'),
-              )
-              .join('') +
-            '</div>' +
-            btn('돈 내기', () => (item.ticks.length < 3 ? slip('‘모두 확인해 주세요.’ 안 누른 칸이 있었다.', 3) : go(2)), 'ad-press'),
+          keys(
+            boxes.map((v, i) =>
+              btn(
+                '<i aria-hidden="true"></i>' + v,
+                () => {
+                  if (!item.ticks.includes(i)) item.ticks.push(i)
+                  K.hear('tick')
+                  mark()
+                },
+                'ad-key check ad-yes',
+              ).replace('>', ' role="checkbox" aria-checked="false">'),
+            ),
+          ) + btn('원서비 내기', () => (item.ticks.length < 3 ? slip('안 누른 칸이 있다.') : go(2)), 'ad-press'),
         )
         const mark = () =>
           document.querySelectorAll('.ad-key.check').forEach((b, i) => {
@@ -306,40 +291,62 @@ function deadlineView(item) {
           })
         mark()
       },
-      () =>
-        loading(T('돈 내는 창을 부르고 있어요.<br>{짝}이/가 “빨리, 빨리” 하고 노트북에 대고 말했다.'), 6, () => go(3)),
+      () => loading(T('돈 내는 창을 부르고 있어요.<br>{짝}이/가 “빨리, 빨리” 하고 노트북에 대고 말했다.'), 3, () => go(3)),
       () => {
         const right = 1000 + Math.floor(roll(s, '인증 번호') * 8999),
           text = String(right)
         const near = [text, text[0] + text[2] + text[1] + text[3], text[1] + text[0] + text[2] + text[3], text.slice(0, 2) + text[3] + text[2]]
-        const codes = [...new Set([...near, String((right + 90) % 9000 + 1000)])].slice(0, 3)
+        const codes = [...new Set([...near, String(((right + 90) % 9000) + 1000)])].slice(0, 3)
         codes.sort((a, b) => roll(s, '번호 자리' + a) - roll(s, '번호 자리' + b))
         page(
           '인증 번호를 눌러 주세요',
           '<p class="ad-code">' +
             T('{짝} 휴대폰으로 번호가 왔다. “불러 줄게. ') +
             [...text].map((n) => '영일이삼사오육칠팔구'[n]).join(', ') +
-            '!”</p><div class="ad-keys three">' +
-            codes
-              .map((c) => btn(c, () => (c === text ? go(4) : slip('‘번호가 달라요.’ 새 번호를 다시 받았다. 같은 번호였다.', 6)), 'ad-key code'))
-              .join('') +
-            '</div>',
+            '!”</p>' +
+            keys(
+              codes.map((c) => btn(c, () => (c === text ? go(4) : slip('번호가 달라서 한 번 더 불러 달라고 했다.')), 'ad-key code' + (c === text ? ' ad-yes' : ''))),
+              ' three',
+            ),
         )
       },
-      () => loading('원서를 보내고 있어요.<br>셋 다 숨을 안 쉬었다.', 5, () => end(true)),
+      // 돈은 나갔는데 화면이 하얗다. 원서를 내 본 집이면 다 아는 그 화면이다.
+      () =>
+        page(
+          '화면이 하얗다',
+          '<p class="ad-code">돈이 나갔다는 문자는 왔는데 접수 번호가 안 나온다.</p>' +
+            keys(
+              mixed(
+                [
+                  ['접수 내역을 열어 본다', () => go(5)],
+                  [
+                    '한 번 더 누른다',
+                    () => {
+                      applyEffects(s, '현금-' + names.값)
+                      slip('돈이 또 나갔다는 문자가 왔다. {값}만 원은 나중에 돌려준다고 한다.')
+                    },
+                  ],
+                  ['단톡방에 물어본다', () => slip('“저희도 하얘요”라는 답만 올라왔다.')],
+                ],
+                '하얀 화면',
+              ).map(([label, run]) => btn(label, run, 'ad-key' + (/내역/.test(label) ? ' ad-yes' : ''))),
+            ),
+        ),
+      () => loading('접수 내역을 찾고 있어요.<br>셋 다 숨을 안 쉬었다.', 3, () => end(true)),
     ]
     const go = (n) => {
       item.at = n
+      showTabs(n > 0)
       stages[n]()
     }
     go(item.at || 0)
     K.lookAt('.ad-rush')
-    setTimeout(tick, 1000)
+    if (!item.slow) setTimeout(tick, 1000)
   }
 
   function over() {
     const won = item.won,
-      left = s[item.regular ? 'regular' : 'picks'].length
+      left = list().length
     show(
       // 못 낸 날 무슨 말을 들었느냐에 따라 아이 얼굴이 달라진다.
       K.mood(item, {
@@ -351,7 +358,11 @@ function deadlineView(item) {
       T('{이름}'),
       T(
         won
-          ? '“나왔다. 번호 나왔다!” 여섯 시까지 {초}초가 남아 있었다. 치킨은 다 식었는데 셋 다 맛있다고 했다.'
+          ? (item.by
+              ? '“나왔다. 번호 나왔다!” {짝}이/가 접수 번호를 받았다. 옆에서 보는 내가 더 떨렸다. '
+              : '“나왔다. 번호 나왔다!” ') +
+              '여섯 시까지 {초}초가 남아 있었다. ' +
+              (slept ? '셋이 바닥에 주저앉아 한참 웃었다.' : '치킨은 다 식었는데 셋 다 맛있다고 했다.')
           : '‘접수 시간이 끝났습니다.’ 여섯 시가 되자 창이 저절로 닫혔다. {아이}이/가 “…닫혔어” 하고는 화면만 보고 있다.',
       ).replace('{초}', item.left),
       '',
@@ -359,69 +370,41 @@ function deadlineView(item) {
     )
     K.music(won ? 'warm' : 'sad')
     write(
-      K.head(tag + ', 오후 6시', won ? '마지막 접수 번호도 나왔다' : '한 장을 못 냈다') +
+      K.head(tag + ', 오후 6시', won ? '마지막 접수 번호도 나왔다' : '한 장을 못 냈다', won ? 'solo' : '') +
         K.chips(item.fx) +
-        sheets([
-          [soon, '접수됐다. 번호가 나왔다', 'ok'],
-          won ? [late, '접수됐다. 번호가 나왔다', 'ok'] : [late, '여섯 시까지 번호를 못 받았다', 'hot'],
-        ]) +
-        (won
-          ? ''
-          : K.small('안 낸 원서라 돈은 나가지 않아요. 나머지 ' + K.count[left] + ' 장은 잘 들어갔어요.')),
+        fridge(won ? 'ok' : 'shut') +
+        (won || !left ? '' : K.small('안 낸 원서라 돈은 나가지 않아요. 나머지 ' + K.count[left] + ' 장은 잘 들어갔어요.')),
     )
     if (won) return K.turn(K.foot(btn('한숨 돌린다', finish, 'gold primary wide')))
     K.words(
       item,
       'over',
-      texts([
-        {
-          say: '“내 탓이야. 치킨부터 먹자고 한 건 나야.”',
-          fx: '신뢰+4 체력-3',
-          then: '“나도 먹었어.” {아이}이/가 그렇게 말해 주니까 더 미안했다.',
-        },
-        {
-          say: '“{장} 장은 냈잖아.”'.replace('{장}', K.count[left]),
+      [
+        slept
+          ? {
+              say: '“내 탓이야. 내가 한 번 더 봤어야 했는데.”',
+              fx: '신뢰+4 체력-3',
+              then: '“나도 다 낸 줄 알았어.” {아이}이/가 그렇게 말해 주니까 더 미안했다.',
+            }
+          : {
+              say: '“내 탓이야. 치킨부터 먹자고 한 건 나야.”',
+              fx: '신뢰+4 체력-3',
+              then: '“나도 먹었어.” {아이}이/가 그렇게 말해 주니까 더 미안했다.',
+            },
+        left && {
+          say: '“{장} 장은 냈잖아.”',
           fx: '스트레스-2 신뢰-2',
-          then: '“낸 거 말고 이걸 못 냈잖아.” {아이}이/가 까만 화면만 봤다. 지금은 무슨 말을 해도 안 들릴 것 같다.'.replace('{장}', K.count[left]),
+          then: '“낸 거 말고 이걸 못 냈잖아.” {아이}이/가 까만 화면만 봤다. 지금은 무슨 말을 해도 안 들릴 것 같다.',
         },
         {
           say: '“네 원서는 네가 챙겼어야지.”',
           fx: '예민-4 신뢰-6 자율+2',
           then: '{아이}은/는 대답도 안 하고 고개를 숙였다. 지금 그게 애한테 할 말이냐고 {짝}이/가 화를 냈다.',
         },
-      ]),
-      () => btn('치킨 상자를 치운다', finish, 'gold primary wide'),
-    )
-  }
-
-  // 고르면 그 자리에서 벌어진 일을 보여 주거나, 바로 다음 장면으로 넘어간다.
-  function choose(key, options, after, ask = '어떻게 할까?') {
-    if (item.said?.key === key) return K.words(item, key, [], after)
-    K.turn(
-      stack(
-        // 늘 첫째가 좋은 보기면 읽지 않고 첫째를 누른다.
-        options
-          .map((v, i) => [v, roll(s, '마지막 날' + key + i)])
-          .sort((x, y) => x[1] - y[1])
-          .map(([v]) => {
-            const plain = v.hide ? v.fx.replace(new RegExp(v.hide + '\\S+ ?'), '') : v.fx
-            return btn(
-              v.say + (v.cost ? '<small>' + v.cost + '</small>' : '') + K.chips(plain, true),
-              () => {
-                if (item.said || item.step !== key) return
-                const fx = K.movedText(applyEffects(s, v.fx))
-                K.hear('pick')
-                if (v.step) return K.go(item, v.step)
-                item.said = { key, say: v.say, then: v.then, fx, min: v.min }
-                item.still = true
-                render()
-              },
-              'option',
-            )
-          })
-          .join(''),
-      ),
-      ask,
+      ]
+        .filter(Boolean)
+        .map((v) => ({ ...v, say: T(v.say.replace('{장}', K.count[left])), then: T(v.then) })),
+      () => btn('노트북을 덮는다', finish, 'gold primary wide'),
     )
   }
   function finish() {
@@ -431,10 +414,10 @@ function deadlineView(item) {
       item.won === false ? '여섯 시에 창이 닫혔다' : '원서 마지막 날 오후',
       T(
         item.won === false
-          ? '{남은곳} 원서를 못 냈다. 60초가 모자랐다.'
+          ? '{남은곳} 원서를 못 냈다. ' + closingSeconds + '초가 모자랐다.'
           : item.won
             ? '{남은곳} 원서는 여섯 시가 되기 ' + item.left + '초 전에 들어갔다.'
-            : '{급한곳}, {남은곳}. 두 장 다 제시간에 냈다.',
+            : '냉장고에 접수증을 붙이다가 빠진 한 장을 찾았다. {남은곳} 원서도 제시간에 냈다.',
       ),
       'desk',
       true,

@@ -435,6 +435,15 @@ const {
     if (!item.result && s.keepsakes.some((r) => r.grade === grade)) return done()
     if (item.result) {
       const { kept, moved, wished } = item.result
+      if (innerWidth <= 810) {
+        show({ place: 'fridge', who: 'me', face: 'home' }, '', '', '', { view: 'yr-snap' })
+        write(
+          `<div class="yr-snap yr-kept"><h1>${grades[grade] + particle(grades[grade], '은/는')} 이 한 장</h1>` +
+            `<figure class="snap big drop">${magnet(grade)}${picture(kept)}<figcaption><small>${stamp(kept)}</small><b>${kept.title}</b><span>${kept.body}</span></figcaption></figure>` +
+            `<p class="yr-kidSay"><b>${s.name}</b> <q>${kept.line}</q></p>${chips(moved)}${fridgeStrip(s)}${btn('냉장고 문 닫기', () => done(), 'yr-go')}</div>`,
+        )
+        return
+      }
       show({ place: 'fridge', who: 'me', face: wished ? 'cheer' : 'home' }, s.name, kept.line)
       write(
         header('2월　/　올해의 사진', grades[grade] + particle(grades[grade], '은/는') + ' 이 한 장') +
@@ -450,6 +459,22 @@ const {
     const list = photoChoices(s),
       wish = list[wishOf(s, list)],
       far = spread(s) === 'cold'
+    const take = (i) => {
+      item.result = keepPhoto(s, i)
+      if (typeof sfx === 'function') sfx('stamp')
+      save()
+      photoView(item)
+    }
+    // 휴대폰에서는 석 장이 처음부터 다 보이게 놓고, 아이가 보고 있는 사진에 표를 붙인다. 모양은 yearly.css 에 있다.
+    if (innerWidth <= 810) {
+      show({ place: 'fridge', who: 'me', face: 'home' }, '', '', '', { view: 'yr-snap' })
+      write(
+        '<div class="yr-snap"><h1>냉장고에 붙일 사진을 골라 주세요</h1><div class="snapPick">' +
+          list.map((r, i) => btn(picture(r) + `<span><small>${stamp(r)}</small><b>${r.title}</b><em>${r.body}</em></span>${r === wish ? `<i class="yr-wish">${tell(s, '{아이}이/가 보는 사진')}</i>` : ''}`, () => take(i), 'snapCard')).join('') +
+          '</div></div>',
+      )
+      return
+    }
     show(
       { place: 'fridge', who: 'me', face: far ? 'quiet' : ['giggle', 'home', 'home'][stageOf(grade)] },
       s.name,
@@ -467,12 +492,7 @@ const {
             btn(
               picture(r) +
                 `<span><small>${stamp(r)}</small><b>${r.title}</b><em>${r.body}</em></span>`,
-              () => {
-                item.result = keepPhoto(s, i)
-                if (typeof sfx === 'function') sfx('stamp')
-                save()
-                photoView(item)
-              },
+              () => take(i),
               'snapCard',
             ),
           )

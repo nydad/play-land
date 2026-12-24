@@ -181,6 +181,7 @@
       pick: [
         {
           say: '“{상대}은/는 어떤 애야?” 하고 묻는다',
+          mini: 'talk',
           mark: '묻기', plain: true,
           fx: '신뢰+3 스트레스+2 체력-3',
           heat: -5,

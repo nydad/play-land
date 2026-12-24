@@ -2019,3 +2019,630 @@ button.jumpCard {
     grid-template-columns: 178px 1fr;
   }
 }
+
+/* ── 이번 집에는 안 온 일 ── */
+.finMissed {
+  margin: 14px 0;
+}
+.finMissed h3 {
+  margin: 0 0 8px;
+}
+.finMissed ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.finMissed li {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 7px;
+  border: 1px dashed #c9a778;
+  background: #fffaf0;
+}
+.finMissed .photo {
+  border-width: 2px;
+  filter: grayscale(0.7) brightness(0.86);
+}
+.finMissed b,
+.finMissed small {
+  display: block;
+}
+.finMissed b {
+  font-size: 15px;
+  line-height: 1.4;
+}
+.finMissed small {
+  margin-top: 2px;
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* ── 휴대폰에서 결말 한 장을 한 화면씩 ──
+   그림과 단추는 제자리에 두고 가운데 글만 바뀐다. 높이는 endings.js 의 walk 가 재서 넣는다. */
+@media (max-width: 810px) {
+  .finCut,
+  #paper .finOff {
+    display: none;
+  }
+  #book.fin-one #road {
+    display: none;
+  }
+  #book.fin-one header {
+    padding-bottom: 8px;
+  }
+  #book.fin-one #shell {
+    gap: 9px;
+  }
+  #book.fin-one .frame {
+    height: var(--fin-pic, 200px);
+    max-height: none;
+    aspect-ratio: auto;
+    transition: none;
+  }
+  #book.fin-one .frame canvas {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 62%;
+  }
+  #book.fin-one #caption .jump,
+  #book.fin-later #caption {
+    display: none;
+  }
+  /* 그림 밑의 말은 그림 아랫자락에 걸친다. 얼굴은 안 가리고, 글이 놓일 자리를 그만큼 번다. */
+  #book.fin-one #caption {
+    position: relative;
+    z-index: 2;
+    margin: -46px 9px 0;
+    padding: 7px 12px;
+    line-height: 1.5;
+    box-shadow: 0 2px 8px #17162a99;
+  }
+  #book.fin-one .capHead {
+    display: inline;
+    margin-right: 8px;
+  }
+  #book.fin-one .finPaper {
+    display: flex;
+    flex-direction: column;
+    height: var(--fin-paper);
+    padding: 12px 14px;
+  }
+  #book.fin-one .finPaper:before {
+    display: none;
+  }
+  .fin-one .finBody {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .fin-one .finBody.finMoreBelow {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .fin-one .finBody > :last-child {
+    margin-bottom: 0;
+  }
+  .fin-one .finBody h1 {
+    margin: 2px 0 8px;
+  }
+  .fin-one .finBody > p {
+    margin: 0 0 10px;
+    font-size: 16px;
+    line-height: 1.68;
+  }
+  .fin-one .finDots {
+    flex: none;
+    margin-bottom: 10px;
+  }
+  /* 지금 장은 몇 화면째인지까지 채워 보여 준다. */
+  .fin-one .finDots .on {
+    flex: 2.4;
+    background: linear-gradient(var(--rose), var(--rose)) 0 0 / var(--at, 100%) 100% no-repeat #eab7a0;
+  }
+  .fin-one .finNav {
+    flex: none;
+    margin-top: 10px;
+  }
+  .fin-one .finNav button {
+    min-height: 48px;
+  }
+  .fin-one .finNav .finTurn {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    justify-content: center;
+    margin: 0;
+    padding: 12px;
+  }
+  .fin-one .finAwards {
+    margin: 0;
+  }
+  .fin-one .finAwards .aw {
+    margin: 0 0 4px;
+    padding: 16px 14px 12px;
+  }
+  .fin-one .aw .aw-to {
+    margin: -6px 0 4px;
+  }
+  .fin-one .aw p {
+    margin-bottom: 0;
+    line-height: 1.65;
+  }
+  .fin-one .aw .aw-from {
+    margin-top: 6px;
+  }
+  .fin-one .snap.finLast {
+    width: 56%;
+    margin: 4px auto 0;
+  }
+  .fin-one .finMore {
+    grid-template-columns: 1fr 1fr;
+  }
+  .fin-one .finMore .finSend {
+    grid-column: 1 / -1;
+  }
+  .fin-one .finFrame,
+  .fin-one .finMissed {
+    margin: 0 0 10px;
+  }
+  .fin-one .finDoor {
+    margin: 0;
+    border: 0;
+    padding: 0;
+    background: none;
+  }
+  .fin-one .finDoor button {
+    width: 100%;
+    min-height: 46px;
+    margin-top: 6px;
+  }
+  .fin-one .finVoices {
+    gap: 8px;
+    margin: 4px 0 8px;
+  }
+  .fin-one .finStampRow {
+    margin: 4px 0 0;
+  }
+  .fin-one .finBill {
+    margin: 0 0 8px;
+    padding: 6px 16px 14px;
+  }
+  .fin-one .finBill h3 {
+    margin: 0 0 5px;
+    padding-bottom: 5px;
+  }
+  .fin-one .finBill ul {
+    margin: 0 0 5px;
+    padding-bottom: 5px;
+  }
+  .fin-one .finBill li {
+    padding: 2px 0;
+  }
+  .fin-one .finAwards summary {
+    display: none;
+  }
+  .fin-one .finRoll {
+    height: 100%;
+    margin: 0;
+  }
+  .finIn {
+    animation: finIn 0.2s ease-out;
+  }
+  @keyframes finIn {
+    from {
+      opacity: 0;
+      transform: translateX(12px);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .finIn {
+    animation: none;
+  }
+}
+
+/* ── 앨범의 갈피와 넘기는 단추 ── */
+.albumTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 0 0 12px;
+}
+.albumTabs button {
+  min-height: 40px;
+  padding: 6px 12px;
+}
+.albumTabs button.on {
+  background: var(--pine);
+  color: var(--cream);
+}
+.albumTabs small {
+  display: inline;
+  margin-left: 6px;
+  color: inherit;
+  font-family: Gal, monospace;
+  font-size: 12px;
+  opacity: 0.8;
+}
+.albumTurn {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 12px;
+  align-items: center;
+  margin-top: 8px;
+}
+.albumTurn button {
+  min-height: 46px;
+  margin: 0;
+  font-size: 20px;
+}
+.albumTurn span {
+  min-width: 62px;
+  color: var(--dim);
+  font-family: Gal, monospace;
+  font-size: 14px;
+  text-align: center;
+}
+.album .wall {
+  margin-bottom: 8px;
+}
+/* 겪은 일은 뚜렷하게, 안 겪은 일은 흐리게 */
+.wallFrame .wallPicture {
+  position: relative;
+}
+.wallPicture em {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  padding: 1px 7px;
+  background: #23243fd9;
+  color: #ffe3ad;
+  font-family: Gal, monospace;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+}
+.wallFrame.unmet .wallPicture {
+  overflow: hidden;
+  border: 6px solid #c3ad90;
+}
+.wallFrame.unmet .photo {
+  border: 0;
+  box-shadow: none;
+  filter: blur(3px) grayscale(0.75) brightness(0.94);
+  opacity: 0.72;
+}
+.wallFrame.unmet b {
+  display: block;
+  color: #5f4d3f;
+  font-weight: 400;
+}
+.wallFrame.unmet small {
+  color: #6d5b4c;
+}
+.trial .photo {
+  border-width: 5px;
+}
+.trial .tag {
+  margin: 10px 0 2px;
+}
+.trial h3 {
+  margin: 0 0 6px;
+  font-size: 20px;
+}
+.trial > p:not(.tag) {
+  margin: 0 0 12px;
+  line-height: 1.7;
+}
+.trial ~ .chips button {
+  min-height: 44px;
+}
+.metKids,
+.metHighs {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.metKids h4 {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+.metKids li > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.metKids li > div > span {
+  display: grid;
+  align-content: center;
+  min-height: 48px;
+  padding: 5px 9px;
+  border: 1px dashed #cdb28d;
+  color: #75634f;
+}
+.metKids .on {
+  border: 1px solid #7fb79d;
+  background: #eaf5ea;
+  color: var(--ink);
+}
+.metKids span b {
+  font-size: 14px;
+  line-height: 1.35;
+}
+.metKids span:not(.on) b {
+  font-weight: 400;
+  font-size: 13px;
+}
+.metKids small,
+.metHighs small {
+  display: block;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.metHighs li {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  gap: 10px;
+  align-items: center;
+  min-height: 50px;
+  padding: 5px 10px;
+  border: 1px dashed #cdb28d;
+  color: #75634f;
+}
+.metHighs li .icon {
+  opacity: 0.35;
+}
+.metHighs .on {
+  border: 1px solid #7fb79d;
+  background: #eaf5ea;
+  color: var(--ink);
+}
+.metHighs .on .icon {
+  opacity: 1;
+}
+.metHighs b {
+  font-size: 15px;
+}
+.noteRows {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0 8px;
+}
+.noteRows button {
+  display: grid;
+  gap: 2px;
+  min-height: 58px;
+  text-align: left;
+}
+.noteRow b {
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.noteRow small {
+  font-size: 12px;
+}
+/* 휴대폰의 앨범 차례와 한 권의 겉장 */
+.albumList {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.albumList button {
+  display: grid;
+  grid-template-columns: 30px 1fr auto;
+  gap: 11px;
+  align-items: center;
+  min-height: 58px;
+  padding: 8px 14px;
+  text-align: left;
+}
+.albumList b {
+  font-size: 16px;
+}
+.albumList small {
+  margin: 0;
+  color: var(--dim);
+  font-family: Gal, monospace;
+  font-size: 13px;
+}
+.bookCover {
+  margin: 6px 0 10px;
+}
+.bookCover h3 {
+  margin: 12px 0 2px;
+  font-size: 21px;
+}
+.bookCover p {
+  margin: 0;
+}
+.bookCover p small {
+  display: block;
+  color: var(--dim);
+  font-size: 13px;
+}
+.album > button.wide {
+  min-height: 46px;
+}
+@media (min-width: 811px) {
+  .album[data-tab] {
+    min-height: 60vh;
+  }
+  .metKids,
+  .metHighs {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 16px;
+  }
+  .noteRows {
+    grid-template-columns: 1fr 1fr;
+  }
+  .trial {
+    display: grid;
+    grid-template-columns: 46% 1fr;
+    gap: 0 20px;
+    align-content: start;
+  }
+  .trial .photo {
+    grid-row: 1 / 9;
+  }
+  dialog.albumPop {
+    width: min(1080px, calc(100% - 22px));
+    max-height: calc(92vh / var(--zoom, 1));
+    max-height: calc(92svh / var(--zoom, 1));
+  }
+}
+@media (max-width: 810px) {
+  dialog.albumPop {
+    width: calc(100% - 12px);
+    max-width: 560px;
+    height: 97vh;
+    height: 97svh;
+    max-height: none;
+    padding: 12px 13px;
+  }
+  /* 장마다 글 길이가 달라도 넘기는 단추는 제자리에 있다. */
+  .albumPop #inside,
+  .album {
+    display: flex;
+    flex-direction: column;
+  }
+  .albumPop #inside {
+    min-height: 100%;
+  }
+  .album {
+    flex: 1;
+  }
+  .album > * {
+    flex: none;
+  }
+  .album > .albumTurn,
+  .album > button.text.wide.albumLow {
+    margin-top: auto;
+  }
+  .album .wall {
+    gap: 9px 10px;
+    margin: 4px 0;
+    padding: 9px 9px 18px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .album .wallFrame .photo,
+  .album .wallFrame.empty .wallPicture {
+    aspect-ratio: 16/9;
+  }
+  .album .wallFrame.unmet .photo {
+    aspect-ratio: 2/1;
+  }
+  .album .wallFrame b {
+    margin-top: 3px;
+  }
+  .album .wallFrame small {
+    line-height: 1.35;
+  }
+  .album .wallFrame.empty .wallPicture {
+    margin-bottom: 3px;
+  }
+  .album > button.text.wide {
+    margin-top: 4px;
+  }
+  .album .bookDeeds {
+    gap: 7px;
+    margin: 8px 0 0;
+  }
+  .album .bookDeeds button {
+    flex-basis: 100%;
+    min-height: 46px;
+  }
+  .bookLeaf {
+    height: calc(97vh - 160px);
+    height: calc(97svh - 160px);
+    max-height: 600px;
+    overflow: hidden;
+  }
+  .bookLeaf.finMoreBelow {
+    overflow-y: auto;
+  }
+  .bookLeaf .finOff,
+  .bookLeaf .finCut {
+    display: none;
+  }
+}
+/* 아주 작은 휴대폰에서는 꾸밈을 줄이고 글자는 그대로 둔다. */
+@media (max-width: 810px) and (max-height: 600px) {
+  .fin-one .finPaper {
+    padding: 9px 12px !important;
+  }
+  .fin-one .finDots {
+    margin-bottom: 7px;
+  }
+  .fin-one .finNav {
+    margin-top: 6px;
+  }
+  .fin-one .finAwards .aw {
+    padding: 10px 12px 8px;
+  }
+  .fin-one .aw small,
+  .fin-one .aw .aw-to {
+    display: none;
+  }
+  .fin-one .aw h3 {
+    margin: 0 0 4px;
+  }
+  .fin-one .aw p {
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  .fin-one .aw .aw-from {
+    margin-top: 2px;
+  }
+  .fin-one .aw-seal {
+    width: 34px;
+    height: 34px;
+    font-size: 12px;
+  }
+  .fin-one .snap.finLast {
+    display: grid;
+    grid-template-columns: 46% 1fr;
+    gap: 8px;
+    align-items: center;
+    width: 100%;
+  }
+}
+@media (max-width: 810px) {
+  /* 안에서 더 내려 읽을 것이 있으면 아래가 살짝 어둡다. */
+  .finMoreBelow {
+    box-shadow: inset 0 -16px 12px -13px #a8765a;
+  }
+}
+@media (max-width: 810px) and (max-height: 600px) {
+  .albumPop .bookCover .photo {
+    height: 150px;
+    aspect-ratio: auto;
+  }
+  .albumPop .trial .photo {
+    height: 150px;
+    aspect-ratio: auto;
+  }
+  .albumPop .bookDeeds {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .albumPop .bookDeeds .gold,
+  .albumPop .bookDeeds button:last-child:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+}

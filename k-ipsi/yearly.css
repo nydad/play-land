@@ -34,8 +34,7 @@
   display: none;
 }
 /* 카메라 화면은 무대 캔버스를 베껴 쓴다. 없애 버리면 그림이 멈추므로 안 보이는 크기로만 줄인다 */
-#book[data-view='yr-show'] #left,
-#book[data-view='yr-bow'] #left {
+#book:is([data-view='yr-show'], [data-view='yr-bow'], [data-view='yr-grad'], [data-view='yr-fit'], [data-view='yr-end']) #left {
   position: absolute;
   width: 4px;
   height: 4px;
@@ -726,7 +725,8 @@
 /* 해마다 한 장씩 붙는 벽 */
 .yr-wall {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 8px;
   margin: 16px 2px 0;
   padding-top: 13px;
@@ -887,8 +887,7 @@
   justify-content: center;
   text-align: center;
 }
-.yr-nerve i,
-.yr-beat i {
+.yr-nerve i {
   height: 16px;
   background: #d9c4b0;
   clip-path: polygon(50% 100%, 0 45%, 0 15%, 22% 0, 50% 18%, 78% 0, 100% 15%, 100% 45%);
@@ -1233,7 +1232,6 @@
   gap: 14px;
   pointer-events: none;
 }
-.yr-beat,
 .yr-gauge {
   display: flex;
   align-items: center;
@@ -1246,25 +1244,8 @@
 .yr-gauge:empty {
   display: none;
 }
-.yr-beat i {
-  width: 18px;
-  background: #f0604a;
-  animation: yr-beat var(--beat, 0.7s) infinite;
-}
-.yr-beat b {
-  min-width: 2.2ch;
-  font:
-    700 20px/1 Gal,
-    monospace;
-}
-#paper .yr-beat small,
 #paper .yr-gauge small {
   color: #ecd6dd;
-}
-@keyframes yr-beat {
-  20% {
-    transform: scale(1.4);
-  }
 }
 .yr-gauge em {
   min-width: 6.4em;
@@ -1288,9 +1269,6 @@
   height: 100%;
   background: linear-gradient(90deg, #ffce72, #f0604a);
   transform-origin: left;
-}
-[data-seat='tears'] .yr-bar b {
-  background: linear-gradient(90deg, #a5dcff, #5b9bea);
 }
 .yr-pip {
   width: 17px;
@@ -1339,14 +1317,6 @@
   border: 3px solid var(--ink);
   border-radius: 11px 11px 11px 2px;
   opacity: 0;
-}
-/* 짝이 하는 말은 짝의 얼굴을 가리지 않게 가슴께에 뜬다 */
-#paper [data-seat='sit']:is([data-phase='wait'], [data-phase='open']) .yr-say {
-  bottom: 5%;
-}
-/* 사진을 찍는 동안에는 우리 얼굴이 없다. 앞줄에서 나는 말이라 앞줄에 붙인다 */
-#paper [data-seat='shoot'][data-phase='open'] .yr-say {
-  bottom: 23%;
 }
 .yr-say.yr-now {
   animation: yr-say 1.9s both;
@@ -1480,12 +1450,6 @@
   color: #5b2415;
   background: #ffce72;
 }
-.yr-shots [data-kind='clear'] b {
-  background: #1f7a68;
-}
-.yr-shots [data-kind='head'] b {
-  background: #a83a33;
-}
 @keyframes yr-pop {
   from {
     transform: scale(0.5) rotate(-10deg);
@@ -1523,19 +1487,6 @@
   box-shadow:
     0 2px 0 #6e4654,
     inset 0 5px #e89f52;
-}
-#paper .yr-seat[data-cue='go'] button.yr-hit {
-  background: #ffe27a;
-  outline: 5px solid #fffdf3;
-  outline-offset: 2px;
-}
-#paper .yr-seat[data-cue='stop'] button.yr-hit {
-  color: #fff6e6;
-  background: #b8402f;
-  box-shadow:
-    0 9px 0 #5b1f22,
-    inset 0 3px #e4705a,
-    inset 0 -5px #8f2c26;
 }
 [data-phase='hush']:not([data-ready='1']) .yr-hit {
   opacity: 0.35;
@@ -1633,22 +1584,6 @@
     400 17px/1.6 Gal,
     monospace;
   color: #4b3b52;
-}
-/* 눈에만 담은 장면은 사진이 아니라서 테두리가 없다 */
-.yr-shot[data-eyes] {
-  padding: 0;
-  background: none;
-  box-shadow: none;
-  transform: none;
-}
-.yr-shot[data-eyes] canvas {
-  border: 5px solid #ffdf9a;
-  border-radius: 46% / 42%;
-  box-shadow: 0 0 34px #ffcf7a80;
-}
-.yr-shot[data-eyes] figcaption {
-  text-align: center;
-  color: #ffeccb;
 }
 .yr-seal {
   position: absolute;
@@ -3052,14 +2987,6 @@
     bottom: 35%;
     font-size: 17px;
   }
-  #paper [data-seat='shoot'][data-phase='open'] .yr-say {
-    bottom: 40%;
-  }
-  #paper [data-seat='sit']:is([data-phase='wait'], [data-phase='open']) .yr-say {
-    left: auto;
-    right: 3%;
-    bottom: 3%;
-  }
   #paper .yr-gap {
     left: 50%;
     bottom: 33%;
@@ -3686,5 +3613,1423 @@
     > details {
       margin-top: 4px;
     }
+  }
+}
+
+/* ── 가을 무대: 준비, 등수표, 해마다 만나는 이웃 아이 ── */
+.yr-ready {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.yr-ready li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 56px;
+  gap: 10px;
+  align-items: center;
+  padding: 5px 5px 5px 12px;
+  color: #43304a;
+  background: #fffaf0;
+  border-left: 6px solid #b9adc8;
+  border-radius: 4px;
+}
+.yr-ready li[data-by='1'] {
+  border-color: #1f7a68;
+}
+.yr-ready li[data-by='-1'] {
+  border-color: #c8432f;
+}
+#book .yr-ready small {
+  font-size: 14px;
+  color: #6b5870;
+}
+.yr-ready b {
+  font-size: 15px;
+}
+.yr-ready i {
+  padding: 3px 0;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+  text-align: center;
+  color: #5b4a68;
+  background: #e5deee;
+  border-radius: 4px;
+}
+.yr-ready [data-by='1'] i {
+  color: #fff;
+  background: #1f7a68;
+}
+.yr-ready [data-by='-1'] i {
+  color: #fff;
+  background: #b03c2a;
+}
+#book #caption p.yr-hint {
+  margin: 10px 0 0;
+  font-size: 15px;
+  text-align: center;
+}
+#paper .yr-foe {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #43304a;
+  background: #e9f1ff;
+  border-left: 6px solid #5b82c9;
+}
+/* 색종이는 사진 안에서만 떨어진다. 글을 덮지 않는다 */
+.yr-print {
+  position: relative;
+  overflow: hidden;
+}
+.yr-print .yr-confetti {
+  inset: 0;
+}
+/* 우리 아이를 마주 보게 뒤집어 세운다 */
+.yr-foeArt {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  transform: scaleX(-1);
+}
+.yr-foeArt .mug,
+.yr-page .mug {
+  display: block !important;
+  background-color: transparent !important;
+}
+.yr-ranks .yr-shot {
+  overflow: hidden;
+}
+.yr-board {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.yr-board li {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-height: 40px;
+  padding: 2px 10px;
+  color: #43304a;
+  background: #f3e6cf;
+  border-radius: 4px;
+  opacity: 0;
+  transform: translateY(12px);
+}
+.yr-board .yr-out {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.25s,
+    transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.yr-board b {
+  font:
+    700 18px/1 Gal,
+    monospace;
+}
+.yr-board li span {
+  overflow: hidden;
+  font-size: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#paper .yr-board small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: inherit;
+}
+.yr-board em {
+  padding: 2px 7px;
+  font-style: normal;
+  font-weight: 700;
+  color: #5b2415;
+  background: #ffce72;
+  border-radius: 4px;
+}
+.yr-board .yr-mine {
+  color: #5b2415;
+  background: #ffe08a;
+  box-shadow: 0 0 0 3px #c8432f;
+}
+.yr-board .yr-mine span,
+.yr-board .yr-mine small {
+  font-weight: 700;
+}
+.yr-board .yr-foeRow {
+  background: #d7e5ff;
+}
+.yr-ranks .yr-late {
+  opacity: 0;
+  transform: translateY(10px);
+}
+.yr-ranks[data-all] .yr-late {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.3s,
+    transform 0.3s;
+}
+#paper .yr-ranks .yr-how {
+  margin: 4px 0 0;
+  font-size: 15px;
+}
+#paper .yr-cheer {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  margin: 11px 0 0;
+}
+#paper .yr-cheer small {
+  flex: none;
+  font-size: 13px;
+  color: #7a5b4a;
+}
+.yr-ranks .yr-shot figcaption {
+  margin-top: 10px;
+  padding: 9px 12px 10px;
+  color: #2b2140;
+  background: #e9f1ff;
+}
+.yr-ranks figcaption b {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 14px;
+  color: #3c5fa3;
+}
+#book #paper button.yr-soft {
+  color: #4b3b52;
+  background: #efe2c8;
+  box-shadow: 0 4px 0 #b9a27c;
+}
+.yr-brief,
+.yr-tip:empty {
+  display: none;
+}
+@media (min-width: 811px) {
+  #book[data-view='yr-home'] .frame {
+    max-height: calc(100vh / var(--zoom, 1) - 506px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yr-board li,
+  .yr-ranks .yr-late {
+    transition: none !important;
+  }
+}
+@media (max-width: 810px) {
+  #paper .yr-foe {
+    margin-top: 8px;
+    padding: 7px 10px;
+  }
+  /* 집에서 연습하는 동안 */
+  #book[data-view='yr-home'] #shell {
+    min-height: 0;
+  }
+  #book[data-view='yr-home'] .frame {
+    aspect-ratio: auto;
+    height: clamp(150px, calc(100vh - 470px - var(--yr-cut, 0px)), 74vw);
+    height: clamp(150px, calc(100svh - 470px - var(--yr-cut, 0px)), 74vw);
+  }
+  #book[data-view='yr-home'] #caption p {
+    margin-top: 9px;
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  .yr-ready {
+    gap: 4px;
+    margin-top: 9px;
+  }
+  .yr-ready li {
+    gap: 7px;
+    padding: 3px 4px 3px 9px;
+  }
+  #book .yr-ready small {
+    font-size: 13px;
+  }
+  .yr-ready b {
+    font-size: 14px;
+  }
+  .yr-ready i {
+    font-size: 12px;
+  }
+  /* 부모석. 다 읽고 자리에 앉으면 그림이 글 자리까지 커진다 */
+  #book[data-view='yr-show'] .yr-cam {
+    gap: 10px;
+    padding: 4px 4px 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  #book[data-view='yr-show'] .yr-view {
+    border: 3px solid #0b0914;
+    border-radius: 8px;
+  }
+  #book[data-view='yr-show'] .yr-lens {
+    height: calc(100vh - 226px);
+    height: calc(100svh - 226px);
+    min-height: 210px;
+    max-height: 128vw;
+  }
+  #book[data-view='yr-show'] [data-seat=''] .yr-lens {
+    height: calc(100vh - 162px);
+    height: calc(100svh - 162px);
+  }
+  #book[data-view='yr-show'] [data-seat='three'] .yr-lens {
+    height: calc(100vh - 306px);
+    height: calc(100svh - 306px);
+  }
+  #book[data-view='yr-show'] [data-brief] .yr-lens {
+    height: calc(100vh - 322px);
+    height: calc(100svh - 322px);
+  }
+  /* 끝난 뒤의 고요. 글이 아이를 덮지 않게 천장에 붙인다 */
+  .yr-cam[data-phase='hush'] .yr-tip {
+    top: 3%;
+    padding: 7px 14px 8px;
+    transform: translateX(-50%);
+  }
+  .yr-cam[data-phase='hush'] .yr-tip b {
+    font-size: 17px;
+  }
+  .yr-cam[data-brief] :is(.yr-keys, .yr-hud, .yr-tip, .yr-gap, .yr-wing) {
+    display: none !important;
+  }
+  .yr-cam[data-brief] .yr-brief {
+    display: block;
+    padding: 10px 13px 13px;
+    background: var(--paper);
+    border: 3px solid #291f37;
+    border-radius: 6px;
+  }
+  #paper .yr-brief h1 {
+    margin: 0;
+    font-size: 20px;
+  }
+  #paper .yr-brief p {
+    margin: 4px 0 0;
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  .yr-cam .yr-keys,
+  #paper .yr-phone .yr-keys {
+    display: flex;
+    flex-flow: row wrap;
+    justify-content: center;
+    gap: 9px;
+    padding: 0;
+  }
+  #paper .yr-cam button.yr-hit,
+  #paper .yr-cam.yr-phone button.yr-hit,
+  #paper :is([data-phase='hush'], [data-phase='clap'], [data-phase='shut']).yr-phone button.yr-hit {
+    display: block;
+    flex: 1 1 100%;
+    width: auto;
+    min-height: 68px;
+    margin: 0;
+    padding: 6px 10px 10px;
+    color: var(--ink);
+    background: var(--sun);
+    border: 4px solid var(--ink);
+    border-radius: 14px;
+    box-shadow:
+      0 6px 0 #6e4654,
+      inset 0 3px #ffe6a4;
+  }
+  #paper .yr-cam[data-seat='word']:is([data-phase='wait'], [data-phase='open']) button.yr-hit {
+    flex: 1 1 38%;
+  }
+  #paper .yr-cam[data-seat='word']:is([data-phase='hush'], [data-phase='clap'], [data-phase='shut']) button.yr-hit + button.yr-hit,
+  .yr-cam:not([data-seat='word'], [data-seat='three']):is([data-phase='wait'], [data-phase='open']) .yr-keys {
+    display: none;
+  }
+  #book[data-view='yr-show'] .yr-hit b {
+    font-size: 21px;
+  }
+  .yr-shots {
+    flex: 1 1 100%;
+    gap: 10px;
+  }
+  .yr-shots span {
+    width: 72px;
+    height: 72px;
+  }
+  .yr-say {
+    bottom: 38%;
+    font-size: 16px;
+  }
+  #paper .yr-gap {
+    bottom: 4%;
+    padding: 7px 14px 9px;
+    font-size: 19px;
+  }
+  .yr-tip b {
+    font-size: 20px;
+  }
+  /* 막이 내린 뒤 */
+  .yr-bow {
+    gap: 10px;
+    padding: 6px 4px 0;
+  }
+  #book .yr-bow .yr-wall {
+    display: none;
+  }
+  .yr-shot {
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    transform: none;
+  }
+  .yr-shot canvas {
+    height: 250px;
+    object-fit: cover;
+    border: 3px solid #0b0914;
+    border-radius: 8px;
+  }
+  .yr-bow:not(.yr-ranks) .yr-shot figcaption {
+    margin-top: 6px;
+    padding: 7px 11px 8px;
+    font-size: 15px;
+    color: #4b3b52;
+    background: #fffdf5;
+    border-radius: 4px;
+  }
+  .yr-seal {
+    right: 6px;
+    top: 6px;
+    width: 72px;
+    height: 72px;
+    font-size: 19px;
+  }
+  .yr-ranks .yr-shot canvas {
+    height: 206px;
+  }
+  /* 이웃 아이의 말은 그림 아랫단에 얹는다 */
+  .yr-foeArt {
+    right: 1%;
+    bottom: auto;
+    top: 0;
+  }
+  .yr-ranks .yr-shot figcaption {
+    position: absolute;
+    z-index: 2;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    margin: 0;
+    padding: 6px 11px 7px;
+    font-size: 15px;
+    line-height: 1.45;
+    background: #f3f7fff2;
+    border: 3px solid #0b0914;
+    border-radius: 8px;
+  }
+  .yr-ranks figcaption b {
+    display: inline;
+    margin-right: 7px;
+  }
+  #paper .yr-ranks h1 {
+    font-size: 19px;
+  }
+  #paper .yr-ranks .yr-how {
+    margin: 1px 0 0;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .yr-board {
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .yr-board li {
+    grid-template-columns: 30px minmax(0, 1fr) auto;
+    min-height: 31px;
+    padding: 0 8px;
+  }
+  .yr-board b {
+    font-size: 15px;
+  }
+  .yr-board li span {
+    font-size: 14.5px;
+  }
+  #paper .yr-board small {
+    font-size: 13px;
+  }
+  #paper .yr-cheer {
+    margin: 7px 0 0;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  #paper .yr-ranks .yr-next {
+    display: block;
+    margin-top: 6px;
+    padding: 4px 10px 5px;
+  }
+  .yr-ranks .yr-next b {
+    font-size: 14.5px;
+    line-height: 1.4;
+  }
+  .yr-ranks .yr-next span {
+    display: block;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+}
+@media (max-width: 810px) and (max-height: 620px) {
+  #book[data-view='yr-show'] [data-brief] .yr-lens {
+    height: calc(100vh - 336px);
+    height: calc(100svh - 336px);
+  }
+  #paper .yr-cam button.yr-hit,
+  #paper .yr-cam.yr-phone button.yr-hit,
+  #paper :is([data-phase='hush'], [data-phase='clap'], [data-phase='shut']).yr-phone button.yr-hit {
+    min-height: 56px;
+  }
+  #paper .yr-ranks :is(.yr-how, .yr-next),
+  #book #caption p.yr-hint {
+    display: none;
+  }
+  #paper .yr-bow:not(.yr-ranks) h1 {
+    display: none;
+  }
+  #paper .yr-bow:not(.yr-ranks) .yr-news p {
+    font-size: 14.5px;
+    line-height: 1.45;
+  }
+  #book .yr-bow button.yr-go {
+    min-height: 48px;
+    margin-top: 7px;
+  }
+  .yr-bow {
+    gap: 7px;
+    padding-top: 0;
+  }
+  .yr-bow:not(.yr-ranks) .yr-shot figcaption {
+    margin-top: 4px;
+    padding: 4px 9px 5px;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+}
+@media (max-width: 810px) and (min-height: 780px) {
+  #book .yr-ranks .yr-wall {
+    display: grid;
+  }
+}
+
+/* ── 졸업 앨범, 중학교 교복, 한 학년 끝 ── 왼쪽에 그림, 오른쪽에 종이 한 장 */
+.yr-album,
+.yr-fit,
+.yr-yearend {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 34px;
+  align-items: center;
+  padding: 18px 26px;
+}
+.yr-side {
+  padding: 22px 24px 26px;
+  background: var(--paper);
+  border: 3px solid #291f37;
+  border-radius: 6px;
+  box-shadow: 0 6px #14142b;
+}
+#paper .yr-side h1 {
+  margin: 0 0 6px;
+  font-size: 25px;
+  text-wrap: balance;
+}
+#paper .yr-side p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.6;
+}
+#book .yr-side button.yr-go {
+  width: 100%;
+  margin-top: 14px;
+}
+#paper button.yr-alt {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  margin-top: 8px;
+  color: #5b3d2c;
+  background: none;
+  border: 2px solid #cdb08a;
+  border-radius: 8px;
+  box-shadow: none;
+}
+/* 앨범에 실릴 자리. 사진 밑에 이름과 한마디가 들어간다 */
+.yr-page {
+  justify-self: center;
+  width: min(100%, 380px);
+  margin: 0;
+  padding: 18px 18px 16px;
+  text-align: center;
+  background: #fffdf5;
+  box-shadow: 6px 8px 0 #14142b;
+}
+.yr-page .yr-print {
+  display: grid;
+  justify-items: center;
+  background: linear-gradient(#a9d3e6, #e4f2f4);
+  border: 3px solid #6d8fa3;
+}
+.yr-page figcaption {
+  display: grid;
+  gap: 4px;
+  padding-top: 10px;
+  color: #43304a;
+}
+.yr-page figcaption b {
+  font-size: 19px;
+}
+.yr-page figcaption span {
+  display: grid;
+  min-height: 48px;
+  font-size: 18px;
+}
+#paper .yr-page small {
+  font-size: 13px;
+  color: #7a6680;
+}
+#paper .yr-page .yr-empty {
+  width: 74%;
+  min-height: 34px;
+  margin: 0 auto 6px;
+  border: 0;
+  border-bottom: 2px dashed #c9b7a0;
+}
+.yr-films {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 12px;
+}
+#paper button.yr-film {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 6px 3px 7px;
+  color: #43304a;
+  background: #fffdf5;
+  border: 3px solid #cdb08a;
+  border-radius: 7px;
+  box-shadow: 0 4px 0 #cdb08a;
+}
+#paper .yr-film small {
+  font-size: 13px;
+  color: inherit;
+  word-break: keep-all;
+}
+#paper :is(button.yr-film, button.yr-size)[aria-pressed='true'] {
+  background: #ffe08a;
+  border-color: #c8432f;
+  box-shadow: 0 4px 0 #8f2c26;
+}
+#paper .yr-side p.yr-kidSay {
+  min-height: 51px;
+}
+.yr-lines {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+#paper button.yr-vow {
+  display: grid;
+  gap: 2px;
+  min-height: 60px;
+  padding: 8px 14px 9px;
+  text-align: left;
+  color: #43304a;
+  background: #fffdf5;
+  border: 3px solid #cdb08a;
+  border-radius: 7px;
+  box-shadow: 0 4px 0 #cdb08a;
+}
+#paper .yr-vow small {
+  font-size: 13px;
+  color: #7a6680;
+}
+.yr-vow b {
+  font-size: 18px;
+}
+/* 교복 가게 */
+.yr-fit .yr-shot,
+.yr-yearend .yr-shot {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  transform: none;
+}
+.yr-fit .yr-shot canvas,
+.yr-yearend .yr-shot canvas {
+  border: 3px solid #0b0914;
+  border-radius: 8px;
+}
+.yr-fit .yr-shot figcaption {
+  display: grid;
+  align-content: center;
+  gap: 5px;
+  margin-top: 9px;
+  padding: 9px 13px 10px;
+  background: #fffdf5;
+  border-radius: 6px;
+}
+#paper .yr-fit figcaption p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+#paper .yr-fit figcaption p b {
+  margin-right: 4px;
+  font-size: 14px;
+  color: #a8322a;
+}
+.yr-sizes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 12px;
+}
+#paper button.yr-size {
+  min-width: 0;
+  min-height: 56px;
+  padding: 5px 4px 7px;
+  font-size: 16px;
+  line-height: 1.3;
+  word-break: keep-all;
+  color: #43304a;
+  background: #fffdf5;
+  border: 3px solid #cdb08a;
+  border-radius: 7px;
+  box-shadow: 0 4px 0 #cdb08a;
+}
+/* 한 학년 끝 */
+.yr-things {
+  display: grid;
+  gap: 5px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.yr-things li {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  padding: 5px 10px 6px;
+  background: #fffaf0;
+  border-left: 5px solid #e0a94b;
+}
+#paper .yr-things small {
+  font-size: 13px;
+  color: #7a5b4a;
+}
+.yr-things b {
+  font-size: 16px;
+  line-height: 1.4;
+}
+#paper .yr-side p.yr-extra {
+  margin-top: 9px;
+}
+#paper .yr-side p.yr-ahead {
+  display: grid;
+  gap: 1px;
+  margin-top: 10px;
+  padding: 7px 12px 8px;
+  color: #22483f;
+  background: #dcefe6;
+  border-left: 5px solid #1f7a68;
+}
+#paper .yr-ahead small {
+  font-size: 13px;
+  color: #2f6457;
+}
+@media (max-width: 810px) {
+  .yr-album,
+  .yr-fit,
+  .yr-yearend {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+    padding: 4px 4px 0;
+  }
+  .yr-side {
+    padding: 10px 13px 13px;
+    box-shadow: 0 4px #14142b;
+  }
+  #paper .yr-side h1 {
+    margin: 0 0 3px;
+    font-size: 20px;
+  }
+  #paper .yr-side p {
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  #book .yr-side button.yr-go {
+    margin-top: 11px;
+  }
+  .yr-page {
+    display: block;
+    width: min(100%, 250px);
+    padding: 9px 9px 7px;
+    box-shadow: 4px 5px 0 #14142b;
+  }
+  .yr-page figcaption {
+    gap: 1px;
+    padding-top: 5px;
+  }
+  .yr-page figcaption b {
+    font-size: 16px;
+  }
+  .yr-page figcaption span {
+    min-height: 40px;
+    font-size: 16px;
+    line-height: 1.35;
+  }
+  .yr-films,
+  .yr-sizes {
+    gap: 7px;
+    margin-top: 8px;
+  }
+  .yr-lines {
+    gap: 8px;
+    margin-top: 6px;
+  }
+  #paper button.yr-vow {
+    min-height: 54px;
+    padding: 5px 12px 6px;
+  }
+  .yr-vow b {
+    font-size: 16px;
+  }
+  .yr-fit .yr-shot canvas,
+  .yr-yearend .yr-shot canvas {
+    height: 250px;
+  }
+  .yr-fit .yr-shot figcaption {
+    gap: 2px;
+    margin-top: 6px;
+    padding: 6px 11px 7px;
+  }
+  #paper .yr-fit figcaption p {
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  .yr-things {
+    gap: 4px;
+    margin-top: 4px;
+  }
+  .yr-things li {
+    padding: 3px 9px 4px;
+  }
+  .yr-things b {
+    font-size: 15px;
+  }
+  #paper .yr-side p.yr-extra {
+    margin-top: 6px;
+  }
+  #paper .yr-side p.yr-ahead {
+    margin-top: 7px;
+    padding: 4px 11px 5px;
+  }
+}
+@media (max-width: 810px) {
+  /* 두 단추를 나란히 놓고 넘어가는 쪽을 넓게 */
+  .yr-two {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    gap: 8px;
+    margin-top: 11px;
+  }
+  #book .yr-two button.yr-go {
+    order: 2;
+    margin: 0;
+  }
+  #paper .yr-two button.yr-alt {
+    margin: 0;
+    padding-inline: 4px;
+    font-size: 15px;
+  }
+}
+@media (max-width: 810px) and (max-height: 620px) {
+  #paper button.yr-vow {
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 6px;
+    align-items: center;
+    min-height: 46px;
+    padding: 3px 9px 4px;
+  }
+  .yr-vow b {
+    font-size: 15px;
+  }
+  #paper .yr-page .yr-empty {
+    min-height: 16px;
+    margin-bottom: 2px;
+  }
+  .yr-page {
+    padding: 6px 6px 5px;
+  }
+  .yr-side {
+    padding: 7px 11px 10px;
+  }
+  .yr-lines {
+    gap: 6px;
+    margin-top: 3px;
+  }
+  .yr-ready li {
+    padding-block: 1px;
+  }
+  .yr-page figcaption b {
+    font-size: 14px;
+  }
+  #paper .yr-side h1 {
+    font-size: 18px;
+  }
+  #paper .yr-side p.yr-extra {
+    margin-top: 4px;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .yr-album,
+  .yr-fit,
+  .yr-yearend {
+    gap: 7px;
+    padding-top: 0;
+  }
+  #paper button.yr-size {
+    min-height: 48px;
+  }
+  .yr-fit .yr-shot figcaption {
+    margin-top: 4px;
+    padding: 4px 9px 5px;
+  }
+  #paper .yr-fit figcaption p {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+}
+@media (max-width: 810px) {
+  .yr-fit.yr-picking .yr-shot figcaption {
+    min-height: 78px;
+  }
+}
+@media (max-width: 810px) and (max-height: 620px) {
+  .yr-fit.yr-picking .yr-shot figcaption {
+    min-height: 68px;
+  }
+}
+
+/* ── 이사 (휴대폰) ── 동네를 하나씩 크게 넘겨 본다. 계약서는 그림을 이고 아래에서 올라온다 */
+.yr-flip {
+  display: none;
+}
+@media (max-width: 810px) {
+  .yr-flip {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr) 52px;
+    align-items: center;
+    margin-top: 8px;
+    text-align: center;
+    font-size: 15px;
+    color: #14323a;
+  }
+  #paper .yr-flip button {
+    min-height: 44px;
+    padding: 0;
+    font-size: 20px;
+    color: #3d2b3c;
+    background: #fffaf0;
+    border: 3px solid #3d2b3c;
+    border-radius: 8px;
+    box-shadow: 0 3px 0 #3d2b3c;
+  }
+  .yr-street .yr-houses {
+    display: flex;
+    gap: 10px;
+    margin: 0 -2px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .yr-street .yr-houses::-webkit-scrollbar {
+    display: none;
+  }
+  #paper .yr-street button.yr-house {
+    flex: 0 0 100%;
+    padding: 7px 8px 9px;
+    scroll-snap-align: center;
+  }
+  .yr-street .yr-house .yr-pic {
+    height: clamp(150px, calc(100vh - 492px), 260px);
+    height: clamp(150px, calc(100svh - 492px), 260px);
+  }
+  .yr-street .yr-house b {
+    margin: 6px 3px 0;
+    font-size: 22px;
+  }
+  .yr-street .yr-house .yr-word {
+    display: block;
+    margin: 1px 3px 4px;
+    font-size: 15px;
+    line-height: 1.45;
+    color: #5b4a55;
+    white-space: normal;
+  }
+  .yr-street .yr-line {
+    display: flex;
+    justify-content: space-between;
+    padding: 4px 3px;
+    font-size: 15px;
+    border-top: 1px dashed #cdb08a;
+  }
+  .yr-street .yr-line em {
+    font-style: normal;
+    font-weight: 700;
+  }
+  .yr-street .yr-line i {
+    font-size: 14px;
+  }
+  .yr-see {
+    display: block;
+    margin-top: 5px;
+    padding: 9px 0 10px;
+    font-size: 17px;
+    font-weight: 700;
+    text-align: center;
+    color: var(--ink);
+    background: var(--sun);
+    border: 2px solid var(--ink);
+    border-radius: 6px;
+  }
+  .yr-street + .yr-deal:not([data-open]) .text,
+  .yr-street + .yr-deal:not([data-open]) .pale {
+    min-height: 46px;
+  }
+  .yr-deal[data-open] .yr-spot {
+    position: relative;
+    display: block;
+    margin: -12px -14px 0;
+  }
+  .yr-deal[data-open] .yr-spot .yr-pic {
+    width: 100%;
+    height: clamp(150px, calc(100vh - 502px), 230px);
+    height: clamp(150px, calc(100svh - 502px), 230px);
+    border-radius: 12px 12px 0 0;
+  }
+  #paper .yr-deal[data-open] .yr-spot h1 {
+    position: absolute;
+    left: 12px;
+    bottom: 9px;
+    margin: 0;
+    padding: 1px 11px 3px;
+    font-size: 21px;
+    background: #fffdf3;
+    border: 3px solid var(--ink);
+  }
+  /* 앞의 동네 카드에서 본 것은 계약서에 다시 적지 않는다 */
+  .yr-deal[data-open] :is(.yr-known, .yr-word) {
+    display: none !important;
+  }
+}
+@media (max-width: 810px) and (max-height: 620px) {
+  .yr-street .yr-house .yr-word,
+  .yr-street .yr-sign {
+    display: none;
+  }
+  #paper .yr-deal[data-open] .yr-sum p {
+    font-size: 13.5px;
+    line-height: 1.22;
+  }
+  .yr-deal[data-open] .chipRow {
+    margin: 2px 0 3px;
+  }
+  #paper .yr-deal[data-open] .yr-facts p {
+    padding: 1px 0;
+    line-height: 1.35;
+  }
+  .yr-street.yr-window {
+    padding-bottom: 8px;
+  }
+}
+
+/* ── 냉장고에 붙일 사진 (휴대폰) ── 석 장이 처음부터 다 보인다 */
+@media (max-width: 810px) {
+  #book[data-view='yr-snap'] #left {
+    display: none;
+  }
+  .yr-snap {
+    padding: 8px 10px 12px;
+    background: var(--paper);
+    border: 3px solid #291f37;
+    border-radius: 6px;
+  }
+  #paper .yr-snap h1 {
+    margin: 0 0 7px;
+    font-size: 20px;
+  }
+  .yr-snap .snapPick {
+    display: grid;
+    gap: 9px;
+    margin: 0;
+  }
+  #paper .yr-snap button.snapCard {
+    position: relative;
+    display: grid;
+    grid-template-columns: 47% minmax(0, 1fr);
+    gap: 10px;
+    align-items: center;
+    height: clamp(128px, calc((100vh - 156px) / 3), 200px);
+    height: clamp(128px, calc((100svh - 156px) / 3), 200px);
+    margin: 0;
+    padding: 7px;
+    text-align: left;
+  }
+  .yr-snap .snapCard > :first-child {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+  }
+  .yr-snap .snapCard > span b {
+    font-size: 16px;
+    line-height: 1.35;
+  }
+  .yr-snap .snapCard > span em {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 1.4;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .yr-wish {
+    position: absolute;
+    left: 11px;
+    top: 11px;
+    padding: 2px 8px 3px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #5b2415;
+    background: #ffce72;
+    border-radius: 4px;
+  }
+}
+
+/* ── 신청서와 방학 (휴대폰) ── 그림을 150 밑으로 줄이지 않고 한 화면에 넣는다 */
+@media (max-width: 810px) {
+  #book[data-view='yr-form'] .frame {
+    height: max(150px, calc((100vw - 50px) * 0.62 - var(--yr-cut, 0px)));
+  }
+  #book[data-view='yr-form'] #shell {
+    gap: 7px;
+    padding-top: 6px;
+  }
+  #book[data-view='yr-form'] #left {
+    padding: 7px 9px 8px;
+  }
+  #book[data-view='yr-form'] #caption p {
+    margin-top: 6px;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .yr-form {
+    padding: 7px 11px 11px;
+  }
+  .yr-three {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 10px;
+    align-items: baseline;
+  }
+  .yr-three button {
+    grid-column: 1 / -1;
+  }
+  #paper .yr-form h1 {
+    margin: 0;
+    font-size: 18px;
+    text-align: left;
+  }
+  #paper .yr-form .yr-rule {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .yr-form .yr-rule b {
+    font-size: 14px;
+  }
+  #paper .yr-form button.yr-act {
+    margin-top: 7px;
+  }
+}
+@media (max-width: 810px) and (max-height: 620px) {
+  /* 아이가 하는 말은 접고 무대 이름과 자신감, 해 둔 것만 남긴다 */
+  .yr-three .yr-act q {
+    display: none;
+  }
+  #paper .yr-form button.yr-act {
+    min-height: 50px;
+    margin-top: 6px;
+    padding: 2px 6px 3px;
+  }
+  .yr-form .yr-act .yr-face > * {
+    zoom: 0.8;
+  }
+  .yr-form .yr-act b {
+    padding-right: 56px;
+    font-size: 15px;
+  }
+  .yr-form .yr-nerve:before,
+  .yr-done .yr-act q,
+  #paper .yr-done .yr-next span,
+  #paper .yr-three .yr-rule {
+    display: none;
+  }
+  #book[data-view='yr-form'] #left:before {
+    display: none;
+  }
+  #book[data-view='yr-form'] #caption p {
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  #paper .yr-foe {
+    margin-top: 6px;
+    padding: 5px 8px;
+    font-size: 14px;
+    line-height: 1.42;
+  }
+  #paper .yr-form .yr-next {
+    margin-top: 6px;
+    padding: 5px 10px 6px;
+  }
+  .yr-form .yr-next span {
+    font-size: 13.5px;
+    line-height: 1.4;
+  }
+}
+/* 냉장고에 붙인 뒤. 지난 해들의 사진은 자리가 남는 휴대폰에서만 보인다 */
+@media (max-width: 810px) {
+  #paper .yr-kept figure.snap.big {
+    width: auto;
+    margin: 4px auto 0;
+  }
+  .yr-kept .snap.big .photo {
+    max-height: 40vh;
+  }
+  #paper .yr-kept .yr-kidSay {
+    margin: 9px 2px 7px;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+}
+@media (max-width: 810px) and (max-height: 760px) {
+  .yr-kept .fridgeStrip {
+    display: none;
+  }
+}
+/* 가장 작은 휴대폰의 방학. 전단지 석 장과 떠나는 날, 방학 사진 */
+@media (max-width: 810px) and (max-height: 620px) {
+  #book[data-view='yr-fridge'] #shell,
+  #book[data-view='yr-photo'] #shell {
+    padding: 6px 10px 9px 24px;
+  }
+  .yr-top .yr-ask .yr-face > * {
+    zoom: 0.8;
+  }
+  .yr-top .yr-ask p {
+    padding: 4px 9px;
+    line-height: 1.3;
+  }
+  .yr-flyers {
+    gap: 8px;
+    margin-top: 7px;
+  }
+  #paper button.yr-flyer {
+    grid-template-columns: 32% minmax(0, 1fr);
+    column-gap: 8px;
+    padding: 5px 5px 0 6px;
+  }
+  .yr-flyer .yr-pic {
+    height: calc(100% - 5px);
+    min-height: 96px;
+  }
+  .yr-flyer .yr-body {
+    gap: 1px;
+    padding-bottom: 3px;
+  }
+  .yr-flyer .yr-body > b {
+    font-size: 16px;
+    line-height: 1.25;
+  }
+  .yr-flyer .chipRow {
+    gap: 3px;
+  }
+  .yr-leave {
+    gap: 12px;
+    padding-top: 8px;
+  }
+  .yr-ticket {
+    padding: 8px 9px 9px;
+  }
+  .yr-ticket .yr-pic {
+    height: 150px;
+  }
+  .yr-ticket b {
+    margin-top: 5px;
+    font-size: 18px;
+  }
+  .yr-ticket small,
+  #paper .yr-bye > p {
+    display: none;
+  }
+  .yr-bye {
+    padding: 9px 11px 10px;
+  }
+  .yr-bye .yr-ask p {
+    padding: 5px 9px;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  #book[data-view='yr-photo'] .frame {
+    height: 150px;
+    border-width: 8px 8px 38px;
+  }
+  #book[data-view='yr-photo'] #time {
+    bottom: -31px;
+  }
+  #book[data-view='yr-photo'] #left {
+    gap: 10px;
+    padding-top: 10px;
+  }
+  #book[data-view='yr-photo'] #caption {
+    padding: 8px 11px;
+  }
+  #book[data-view='yr-photo'] #caption p {
+    font-size: 15px;
+    line-height: 1.45;
+  }
+}
+/* 집을 꼭 비워 줘야 하는 달이 아니면 낮은 휴대폰에서 {짝}의 말을 접는다 */
+@media (max-width: 810px) and (max-height: 760px) {
+  #book[data-view='yr-town'] .yr-first:not(.yr-must) {
+    display: none;
+  }
+}
+@media (max-width: 380px) {
+  #paper .yr-form h1 {
+    font-size: 17px;
+  }
+}
+@media (max-width: 810px) {
+  /* 확인 도장이 해 둔 것을 적은 글자를 덮지 않게 자리를 비운다 */
+  .yr-done .yr-act.yr-signed {
+    padding-right: 74px !important;
+  }
+  .yr-done .yr-act.yr-signed b {
+    padding-right: 0;
+  }
+}
+@media (max-width: 810px) and (max-height: 620px) {
+  .yr-again {
+    left: -2px;
+    top: 0;
+    max-width: none;
+    padding: 0 5px 2px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  /* 통장이 언제 바닥나는지까지 단추 위에 보이게 판을 조금 더 올린다 */
+  .yr-deal[data-open] {
+    max-height: 94vh;
+    max-height: 94svh;
+  }
+}
+/* 가장 작은 휴대폰에서 부모석 이야기까지 붙는 해. 단추가 화면 안에 남게 글을 한 번 더 조인다 */
+@media (max-width: 810px) and (max-height: 620px) {
+  .yr-bow.yr-tight .yr-lead .tag {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .yr-bow.yr-tight .yr-shot figcaption {
+    padding: 4px 9px 5px;
+    line-height: 1.36;
+  }
+  #paper .yr-bow.yr-tight .yr-news p {
+    line-height: 1.42;
+  }
+}
+@media (max-width: 810px) and (max-height: 620px) {
+  .yr-flyers {
+    gap: 11px;
+  }
+  .yr-kept .snap.big .photo {
+    max-height: 26vh;
+  }
+}
+/* 이사 계약서 (휴대폰). 통장이 언제 바닥나는지는 접힌 자리에 두지 않는다. 돈 줄은 두 줄로 나란히 놓아 자리를 번다 */
+@media (max-width: 810px) {
+  .yr-deal[data-open] .yr-later {
+    display: flex;
+    flex-direction: column;
+  }
+  .yr-deal[data-open] .yr-later > p.yr-worse {
+    order: -1;
+  }
+}
+@media (max-width: 810px) and (max-height: 860px) {
+  .yr-deal[data-open] .yr-sum {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+    padding: 6px 10px;
+  }
+  #paper .yr-deal[data-open] .yr-sum p {
+    font-size: 13px;
+    letter-spacing: -0.02em;
+  }
+  #paper .yr-deal[data-open] .yr-sum p b {
+    font-size: 15px;
+  }
+  #paper .yr-deal[data-open] .yr-sum .yr-total {
+    grid-column: 1 / -1;
+  }
+  #paper .yr-deal[data-open] .yr-sum .yr-total b {
+    font-size: 22px;
+  }
+}
+@media (max-width: 810px) and (min-height: 761px) {
+  .yr-street .yr-house .yr-pic {
+    height: clamp(150px, calc(100vh - 616px), 260px);
+    height: clamp(150px, calc(100svh - 616px), 260px);
+  }
+}
+@media (max-width: 380px) {
+  .yr-deal[data-open] .yr-sum {
+    column-gap: 10px;
+    padding: 6px 8px;
+  }
+  #paper .yr-deal[data-open] .yr-sum p:not(.yr-total) {
+    font-size: 12px;
+    letter-spacing: -0.04em;
+  }
+  #paper .yr-deal[data-open] .yr-sum p:not(.yr-total) b {
+    font-size: 14px;
   }
 }

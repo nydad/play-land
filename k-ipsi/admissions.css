@@ -1529,36 +1529,121 @@ button.ad-rate.pick:focus-visible {
   color: #a5402f;
 }
 
-/* 원서 마지막 날 오후의 창 두 개 */
-.ad-sheets {
+/* 원서 마지막 날 냉장고에 붙인 접수증. 도장이 다른 한 장은 저장만 해 둔 것이다. */
+.ad-fridge {
   display: grid;
-  gap: 8px;
-  margin: 0 0 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 9px;
+  margin: 0 0 8px;
+  padding: 14px 11px 12px;
+  border: 3px solid #a9b7bd;
+  border-radius: 8px;
+  background: linear-gradient(100deg, #dfe8ea, #f4f8f8 45%, #d5dfe2);
 }
-.ad-sheet {
+#paper .ad-rcpt {
+  position: relative;
   display: grid;
-  gap: 2px;
-  padding: 9px 13px 10px;
-  border: 2px solid #b9aed0;
-  border-top-width: 9px;
-  border-radius: 5px;
-  background: #fff;
+  align-content: start;
+  gap: 1px;
+  min-width: 0;
+  min-height: 92px;
+  margin: 0;
+  padding: 11px 6px 6px;
+  border: 1px solid #c9bfae;
+  border-radius: 2px;
+  background: #fffef8;
+  box-shadow: 0 2px 0 #382d4426;
+  color: var(--ink, #382d44);
+  font-family: inherit;
+  text-align: center;
 }
-.ad-sheet.hot {
-  border-color: #cf8a77;
+#paper .ad-rcpt::before {
+  position: absolute;
+  top: -6px;
+  left: calc(50% - 7px);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #3a73bd;
+  box-shadow: inset -2px -2px 0 #0003;
+  content: '';
 }
-.ad-sheet.ok {
-  border-color: #6fb298;
+#paper .ad-rcpt:nth-child(3n + 2)::before {
+  background: #d1573f;
 }
-.ad-sheet b {
-  font:
-    700 15px/1.4 Gal,
-    monospace;
+#paper .ad-rcpt:nth-child(3n)::before {
+  background: #e0a52c;
 }
-.ad-sheet span {
+.ad-rcpt b {
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ad-rcpt span {
+  overflow: hidden;
+  color: #51486a;
+  font-size: 12px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ad-rcpt em {
+  align-self: end;
+  justify-self: center;
+  margin-top: 6px;
+  padding: 1px 6px;
+  border: 2px solid #c23b3b;
+  border-radius: 3px;
+  color: #b32f2f;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.4;
+  transform: rotate(-5deg);
+}
+.ad-rcpt.no em {
+  border-color: transparent;
+  color: #6f6479;
+  font-weight: 400;
+  transform: none;
+}
+.ad-rcpt.new em {
+  animation: ad-stamp 0.5s 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+.ad-rcpt.no.new em {
+  animation: none;
+  color: #a5402f;
+  font-weight: 700;
+}
+.low .ad-fridge.heard {
+  display: none;
+}
+.low .ad-fridge:not(.heard) {
+  gap: 9px;
+  margin-bottom: 4px;
+  padding: 11px 11px 8px;
+}
+.low #paper .ad-rcpt {
+  min-height: 84px;
+  padding-top: 9px;
+}
+.ad-hint {
+  min-height: 22px;
+  margin: 0;
   color: #51486a;
   font-size: 14px;
   line-height: 1.5;
+}
+.ad-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+.ad-two button {
+  margin: 0;
 }
 
 /* 실기 대기실의 두 줄 */
@@ -2121,7 +2206,7 @@ button.ad-path {
   }
 }
 /* 발표와 등록 */
-/* 원서 마지막 날의 60초. 창 하나가 화면을 차지한다. */
+/* 원서 마지막 날의 마지막 1분. 창 하나가 화면을 차지한다. */
 .ad-clock.mid.last b {
   animation: ad-beat 1s infinite;
 }
@@ -2200,14 +2285,14 @@ button.ad-key.check {
   font-size: 17px;
   line-height: 1.6;
 }
-.ad-slip {
+.ad-oops {
   min-height: 24px;
-  margin: 8px 0 0;
+  margin: 0 0 8px;
   color: #51486a;
-  font-size: 14px;
-  line-height: 1.6;
+  font-size: 15px;
+  line-height: 1.5;
 }
-.ad-slip b {
+.ad-oops b {
   color: #a5402f;
 }
 .ad-rush .ad-clock b {
@@ -2216,7 +2301,31 @@ button.ad-key.check {
 }
 /* 작은 휴대폰에서는 그림을 접어야 초와 버튼이 한눈에 들어온다. */
 @media (max-width: 480px) and (max-height: 760px) {
-  #book:has(.ad-rush) .frame {
+  #book[data-mood='hurry'] .frame {
+    display: none;
+  }
+}
+@media (max-width: 810px) {
+  #book[data-mood='hurry'] #caption {
+    display: none;
+  }
+  .ad-rush .ad-clock.mid {
+    margin: 4px 0 6px;
+    padding: 5px 10px;
+  }
+  .ad-rush .ad-win {
+    margin: 0;
+  }
+  .ad-rush .ad-page {
+    min-height: 318px;
+    padding: 12px 12px 14px;
+  }
+  .ad-rush .ad-page h2 {
+    margin-bottom: 10px;
+  }
+}
+@media (max-width: 810px) and (max-height: 620px) {
+  .ad-rush .ad-tabs {
     display: none;
   }
 }
@@ -2590,14 +2699,6 @@ button.ad-key.check {
   #paper > .ad-turn {
     margin-top: 10px;
   }
-  .ad-sheets {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-  .ad-sheet {
-    margin: 0;
-  }
   /* 경쟁률 석 장도 한 줄씩 접어야 고를 말이 첫 화면에 들어온다. */
   .ad-rate:not(.pick) {
     grid-template-columns: auto 1fr auto auto;
@@ -2829,14 +2930,6 @@ button.ad-key.check {
 }
 /* 1280×800 노트북: 접수증과 예비 번호를 두 칸씩 놓아 셋째 보기까지 한 화면에 든다. */
 @media (min-width: 811px) and (max-height: 880px) {
-  .ad-sheets {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-  .ad-sheet {
-    margin: 0;
-  }
   .ad-numbers:has(> :nth-child(3)) {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -3697,5 +3790,1056 @@ button.ad-key.check {
   /* 고를 말이 넷이면 빈 봉투 여섯 장을 접는다. */
   #paper:has(> .ad-turn .stack > :nth-child(4)) > .ad-slim:has(~ .ad-sides) {
     display: none;
+  }
+}
+
+/* ── 휴대폰의 한 장 ── */
+/* 휴대폰에서는 화면 하나를 넘치지 않는 장으로 나눈다(admissions.js 의 arrange). 그림이 남는 자리를 다 쓰고, 고를 단추는 맨 아래에 온다. */
+/* 다른 화면으로 가면 #book 의 ad-one 이 떨어지므로(game.js 의 resetView) 숨긴 것과 되돌리는 단추도 같이 사라진다. */
+#book.ad-one .ad-off,
+#book:not(.ad-one) .ad-back {
+  display: none !important;
+}
+@media (max-width: 810px) {
+  #book.ad-one {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-height: var(--ad-h, 100vh);
+  }
+  #book.ad-one > * {
+    flex: none;
+  }
+  #book.ad-one #road,
+  #book.ad-one > #down,
+  .ad-one .capHead .jump {
+    display: none;
+  }
+  #book.ad-one > header {
+    padding-bottom: 7px;
+  }
+  #book.ad-one #shell {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+  #book.ad-one #shell > *,
+  #book.ad-one #left > * {
+    align-self: stretch;
+  }
+  #book.ad-one #left {
+    display: contents;
+  }
+  #book.ad-one .frame {
+    order: 0;
+    flex: 1000 1 var(--ad-art, 150px);
+    box-sizing: border-box;
+    width: 100%;
+    height: auto;
+    min-height: var(--ad-art, 150px);
+    max-height: 74vw;
+    margin: 0;
+    aspect-ratio: auto;
+    transition: none;
+  }
+  #book.ad-one #caption {
+    order: 1;
+    flex: none;
+    max-height: none;
+    margin: 8px 0 0;
+    padding: 8px 13px 10px;
+    font-size: 16px;
+    line-height: 1.55;
+  }
+  #book.ad-one #caption.ad-only {
+    flex: 1 0 auto;
+    padding: 12px 16px 14px;
+    font-size: 17px;
+    line-height: 1.65;
+  }
+  .ad-one #caption .capHead {
+    margin-bottom: 1px;
+    font-size: 16px;
+  }
+  #book.ad-one #paper {
+    position: relative;
+    display: flex;
+    order: 2;
+    flex: 1 0 auto;
+    flex-direction: column;
+    margin: 8px 0 0;
+    padding: 10px 13px 13px;
+  }
+  .ad-one #paper::before {
+    display: none;
+  }
+  .ad-one #paper > * {
+    flex: none;
+  }
+  #book.ad-one #under {
+    position: static;
+    order: 3;
+    flex: none;
+    /* 옛 휴대폰 규칙(#book:has(…) #under)이 더 세서 못을 박는다. */
+    margin: auto 0 0 !important;
+    padding-top: 9px;
+  }
+  #book.ad-one #under .ad-turn {
+    margin: 0;
+  }
+  .ad-one .ad-head {
+    display: flex;
+    flex-wrap: wrap-reverse;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 7px;
+  }
+  .ad-one .ad-head .tag {
+    order: 2;
+    margin: 0;
+    font-size: 13px;
+  }
+  #book.ad-one #paper .ad-head h1 {
+    margin: 0 10px 0 0;
+    font-size: 19px;
+    line-height: 1.35;
+  }
+  #paper .ad-head button.ad-q {
+    order: 3;
+    flex: none;
+    align-self: center;
+    width: auto;
+    min-width: 62px;
+    min-height: 44px;
+    margin: -10px -6px -10px 4px;
+    padding: 4px 6px;
+    font-size: 14px;
+  }
+  .ad-one .ad-head:has(.ad-q) .tag {
+    margin-left: auto;
+  }
+  .ad-one .ad-lay .ad-env,
+  .ad-one .ad-lay button.ad-env,
+  .ad-one .ad-lay .ad-env.empty {
+    min-height: 98px;
+  }
+  /* 누가 권했는지는 봉투를 놓을 때 그림과 말칸에 나온다. 봉투에 또 안 적는다. */
+  .ad-one .ad-lay .ad-env .ad-from {
+    display: none;
+  }
+  /* 휴대폰에서는 말하는 사람이 위에 있다. */
+  .ad-one .ad-lay .ad-env.fresh {
+    animation-name: ad-fly-down;
+  }
+  .ad-one .ad-small {
+    margin: 2px 0 8px;
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  .ad-one #paper > :last-child {
+    margin-bottom: 0;
+  }
+  /* 글자만 있는 단추 줄은 제 안에 빈자리가 있다. */
+  .ad-one #paper > .ad-links:last-child {
+    margin-bottom: -8px;
+  }
+  #book.ad-one #caption.ad-first,
+  #book.ad-one #paper.ad-first {
+    margin-top: 0;
+  }
+  /* 확정 단추는 종이 맨 아래 */
+  .ad-one #paper > .ad-foot {
+    position: static;
+    margin: auto 0 0;
+    padding: 8px 0 0;
+    background: none;
+  }
+  #book.ad-one .ad-foot button.wide {
+    margin: 0;
+  }
+  #book.ad-one .ad-foot button.gold {
+    min-height: 52px;
+    font-size: 17px;
+  }
+  .ad-one .ad-foot button + button {
+    margin-top: 6px;
+  }
+  .ad-one .ad-turn .stack {
+    gap: 7px;
+  }
+  .ad-one .ad-turn .ad-ask {
+    margin: 0 2px 5px;
+    font-size: 15px;
+  }
+  .ad-one :is(#under, #paper) .ad-turn button.option {
+    min-height: 50px;
+    padding: 6px 10px 9px 47px;
+  }
+  /* 보기 둘을 나란히 */
+  .ad-one .ad-turn .stack.ad-half {
+    display: flex;
+    flex-direction: row;
+    gap: 0;
+  }
+  .ad-one :is(#under, #paper) .ad-turn .ad-half button.option {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    min-height: 54px;
+    padding: 6px 8px 8px 42px;
+  }
+  .ad-one .ad-turn .ad-half button + button {
+    margin-left: 8px !important;
+  }
+  .ad-one .ad-clock:not(.mid) {
+    margin: 4px 0 8px;
+    padding: 8px 10px 9px;
+  }
+  .ad-one .ad-clock:not(.mid) b {
+    font-size: 42px;
+  }
+  .ad-one .ad-called.two {
+    display: block;
+  }
+  .ad-one .ad-called.two .ad-row {
+    margin: 7px 0;
+    font-size: 15px;
+  }
+  .ad-one .ad-tiles .ad-tile {
+    min-height: 80px;
+  }
+  /* 경쟁률 표. 소문까지 여섯 줄이 한눈에 들어온다. */
+  .ad-one .ad-rates .ad-rate {
+    min-height: 0;
+    margin: 0 0 5px;
+    padding: 3px 11px 5px;
+  }
+  .ad-one .ad-rates .ad-rate.pick {
+    min-height: 48px;
+  }
+  .ad-one .ad-rates .ad-rate:last-child {
+    margin-bottom: 0;
+  }
+  .ad-one .ad-turn .ad-after {
+    margin: 0;
+  }
+  #under .ad-next button.wide {
+    display: block;
+    width: 100%;
+    min-height: 52px;
+    margin: 0;
+    background: var(--sun, #ffce72);
+    box-shadow:
+      0 3px #16142e,
+      inset 0 2px #ffe6a4,
+      inset 0 -3px #e89f52;
+    color: var(--ink, #382d44);
+    font-size: 17px;
+  }
+  /* 앞 장으로. 그림 오른쪽 아래에 걸쳐 놓아 글자리를 뺏지 않는다. */
+  .ad-back {
+    position: absolute;
+    z-index: 4;
+    bottom: 4px;
+    left: 4px;
+  }
+  #book.ad-one .ad-back button.text {
+    display: block;
+    width: auto;
+    min-height: 44px;
+    margin: 0;
+    padding: 6px 12px 8px;
+    border: 0;
+    border-radius: 22px;
+    background: #1c1934d9;
+    box-shadow: none;
+    color: #ffe6a4;
+    font-size: 14px;
+    text-decoration: none;
+  }
+
+  /* 그림이 접힌 장에서는 제목 앞에 놓는다. */
+  .ad-back.mini {
+    position: static;
+    flex: none;
+    align-self: center;
+    margin: -10px 4px -10px -8px;
+  }
+  .ad-back.mini span {
+    display: none;
+  }
+  #book.ad-one .ad-back.mini button.text {
+    min-width: 44px;
+    padding: 4px;
+    background: none;
+    color: var(--pine, #26755f);
+    font-size: 17px;
+  }
+  #under .ad-back.mini button.text {
+    color: #ffe6a4 !important;
+  }
+  .ad-one .ad-back.mini ~ h1 {
+    margin-right: auto !important;
+  }
+  .ad-one .ad-back.mini ~ .tag {
+    display: none;
+  }
+  .ad-one .ad-ask .ad-back.mini {
+    display: inline-block;
+    margin: -12px 0 -12px -6px;
+    vertical-align: middle;
+  }
+
+  /* 고르는 장 맨 위의 요점 한 줄. 앞 장에서 본 것을 잊지 않게 한다. */
+  .ad-gist {
+    margin: 0 0 6px;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .ad-gist > b,
+  .ad-gist p b {
+    font-weight: 700;
+  }
+  .ad-gist > em,
+  .ad-gist p em {
+    margin-left: 8px;
+    color: var(--brown, #765443);
+    font-size: 14px;
+    font-style: normal;
+  }
+  .ad-gist em.up,
+  .ad-gist em.safe {
+    color: #1f6b52;
+  }
+  .ad-gist em.down,
+  .ad-gist em.far {
+    color: #a33b2e;
+  }
+  .ad-gist em.bold {
+    color: #8a5312;
+  }
+  .ad-gist p {
+    display: flex;
+    align-items: baseline;
+    margin: 0;
+    padding: 3px 0;
+  }
+  .ad-gist p + p {
+    border-top: 1px dotted #d9bf98;
+  }
+  .ad-gist p span {
+    flex: none;
+    margin-right: 8px;
+    color: var(--brown, #765443);
+    font-size: 13px;
+  }
+  .ad-gist p b {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* 옆으로 넘기는 큰 카드 */
+  .ad-one #paper > .ad-deck {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+  .ad-one .ad-rail.stack {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 0;
+    margin: 0 -13px;
+    padding: 2px 13px 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding: 0 13px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ad-rail::-webkit-scrollbar {
+    display: none;
+  }
+  .ad-one .ad-rail > button.ad-big {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    width: calc(100% - 26px);
+    margin: 0 10px 0 0;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+  .ad-one .ad-rail.one > button.ad-big {
+    width: 100%;
+    margin: 0;
+  }
+  .ad-rail:not(.one)::after {
+    flex: none;
+    width: 16px;
+    content: '';
+  }
+}
+.ad-big,
+.ad-one-card {
+  position: relative;
+  padding: 10px 13px 11px;
+  border: 2px solid #dcbf97;
+  border-left: 7px solid #a98d6d;
+  border-radius: 9px;
+  background: #fffdf4;
+  color: var(--ink, #382d44);
+  text-align: left;
+}
+.ad-one-card {
+  display: flex;
+  flex-direction: column;
+}
+.ad-big::before {
+  display: none !important;
+}
+:is(.ad-big, .ad-one-card).safe {
+  border-left-color: #2f8a64;
+}
+:is(.ad-big, .ad-one-card).even {
+  border-left-color: #4a78b5;
+}
+:is(.ad-big, .ad-one-card).bold {
+  border-left-color: #d18a25;
+}
+:is(.ad-big, .ad-one-card).far {
+  border-left-color: #b4483a;
+}
+.ad-bt {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+}
+.ad-bt > svg,
+.ad-bt > img,
+.ad-bt > canvas {
+  flex: none;
+  margin-right: 8px;
+}
+.ad-bt > :first-child:not(i) {
+  margin-right: 9px;
+}
+.ad-bt > i {
+  flex: 1;
+  min-width: 0;
+  color: var(--brown, #765443);
+  font-size: 15px;
+  font-style: normal;
+  line-height: 1.35;
+}
+.ad-bt > i > i {
+  margin-right: 4px;
+  font-style: normal;
+}
+:is(.ad-big, .ad-one-card) .ad-bt > em {
+  position: static;
+  flex: none;
+  margin: 0 0 0 8px;
+  padding: 2px 10px 4px;
+  border-radius: 14px;
+  background: #e8dcc6;
+  color: #4b3c33;
+  font:
+    700 15px/1.4 Gal,
+    monospace;
+}
+:is(.ad-big, .ad-one-card) .ad-bt > em.safe {
+  background: #cfeadb;
+  color: #17553f;
+}
+:is(.ad-big, .ad-one-card) .ad-bt > em.even {
+  background: #d5e3f5;
+  color: #234a7c;
+}
+:is(.ad-big, .ad-one-card) .ad-bt > em.bold {
+  background: #ffe2ad;
+  color: #704207;
+}
+:is(.ad-big, .ad-one-card) .ad-bt > em.far {
+  background: #f6d2c9;
+  color: #8a2a1d;
+}
+:is(.ad-big, .ad-one-card) b.ad-bn {
+  display: block;
+  margin: 3px 0 1px;
+  font:
+    700 22px/1.3 Gal,
+    monospace;
+}
+.ad-bn span {
+  font-size: 18px;
+  font-weight: 400;
+}
+:is(.ad-big, .ad-one-card) .ad-meta {
+  display: block;
+  margin: 0;
+  color: var(--brown, #765443);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.ad-vs {
+  display: flex;
+  margin: 7px 0 5px;
+  padding: 7px 4px 8px;
+  border-radius: 8px;
+  background: #f6ead2;
+}
+.ad-vs > span {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+.ad-vs > span + span {
+  border-left: 2px dotted #cfae83;
+}
+.ad-vs i {
+  display: block;
+  color: var(--brown, #765443);
+  font-size: 13px;
+  font-style: normal;
+}
+.ad-vs strong {
+  display: block;
+  font:
+    700 21px/1.3 Gal,
+    monospace;
+}
+.ad-vs u {
+  font-size: 13px;
+  font-weight: 400;
+  text-decoration: none;
+}
+.ad-vs .safe strong {
+  color: #1f6b52;
+}
+.ad-vs .even strong {
+  color: #2c5a92;
+}
+.ad-vs .bold strong {
+  color: #8a5312;
+}
+.ad-vs .far strong {
+  color: #a33b2e;
+}
+.ad-vs.none {
+  display: block;
+  padding: 9px 12px 10px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.ad-odds {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+:is(.ad-big, .ad-one-card) .ad-why {
+  display: block;
+  margin: 2px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.ad-topic {
+  display: block;
+  margin: 4px 0 6px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.ad-now {
+  display: block;
+  margin-top: 4px;
+  font-size: 15px;
+}
+.ad-nth {
+  min-height: 14px;
+  margin: 0 0 6px !important;
+  color: var(--brown, #765443);
+  font-size: 13px;
+  line-height: 14px;
+  text-align: center;
+}
+.ad-nth i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 4px;
+  border-radius: 50%;
+  background: #cdb08b;
+}
+.ad-nth i.on {
+  background: #53446d;
+  transform: scale(1.35);
+}
+.ad-choose {
+  display: flex;
+}
+.ad-choose button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 52px;
+  margin: 0;
+  font-size: 16px;
+}
+.ad-choose button + button {
+  margin-left: 8px;
+}
+#paper .ad-choose button.ad-yes {
+  flex-grow: 1.35;
+  border-color: #1a1a36;
+  background: var(--sun, #ffce72);
+  box-shadow:
+    0 3px #16142e,
+    inset 0 2px #ffe6a4,
+    inset 0 -3px #e89f52;
+  color: var(--ink, #382d44);
+  font-size: 17px;
+  font-weight: 700;
+}
+#paper .ad-choose button.ad-yes:disabled {
+  background: #e2d3ba;
+  box-shadow: none;
+  color: #6a5b50;
+  font-size: 14px;
+  opacity: 1;
+}
+
+/* 성적표 맨 위의 큰 값 하나 */
+.ad-mark {
+  position: relative;
+  margin: 0 0 7px;
+  padding: 7px 10px 8px;
+  border-radius: 10px;
+  background: #f6ead2;
+  text-align: center;
+}
+.ad-mark > i {
+  display: block;
+  color: var(--brown, #765443);
+  font-size: 14px;
+  font-style: normal;
+}
+.ad-mark > strong {
+  display: block;
+  font:
+    700 36px/1.15 Gal,
+    monospace;
+}
+.ad-mark > strong u {
+  font-size: 18px;
+  font-weight: 400;
+  text-decoration: none;
+}
+.ad-mark > em {
+  display: block;
+  font-size: 15px;
+  font-style: normal;
+  line-height: 1.5;
+}
+.ad-mark > em.up {
+  color: #1f6b52;
+  font-weight: 700;
+}
+.ad-mark > em.down {
+  color: #a33b2e;
+  font-weight: 700;
+}
+.ad-mark > p {
+  margin: 1px 0 0 !important;
+  font-size: 15px;
+  line-height: 1.5;
+}
+#paper .ad-mark button.ad-ask-more {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 58px;
+  min-height: 48px;
+  margin: 0;
+  padding: 3px 2px 5px;
+  border: 2px solid #c9a475;
+  background: #fffdf4;
+  box-shadow: 0 2px #c9a475;
+  color: var(--ink, #382d44);
+  font-size: 14px;
+  line-height: 1.25;
+  text-decoration: none;
+}
+.ad-means h3 {
+  margin: 14px 0 4px;
+  font-size: 16px;
+}
+/* 여섯 과목의 등급 한 줄 */
+.ad-grades {
+  display: flex;
+  margin: 2px -3px 8px;
+}
+.ad-grades > div {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0 3px;
+  padding: 4px 1px 6px;
+  border: 2px solid #dcbf97;
+  border-radius: 7px;
+  background: #fffdf4;
+  text-align: center;
+}
+.ad-grades span {
+  display: block;
+  overflow: hidden;
+  color: var(--brown, #765443);
+  font-size: 12px;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+}
+.ad-grades b {
+  display: block;
+  font:
+    700 23px/1.15 Gal,
+    monospace;
+}
+.ad-grades em {
+  position: absolute;
+  top: -7px;
+  right: -4px;
+  padding: 1px 3px;
+  border-radius: 8px;
+  background: #fffdf4;
+  font-size: 12px;
+  font-style: normal;
+  line-height: 1;
+}
+.ad-grades em.up {
+  color: #1f6b52;
+}
+.ad-grades em.down {
+  color: #a33b2e;
+}
+.ad-grades .g1 b,
+.ad-grades .g2 b {
+  color: #1f6b52;
+}
+.ad-grades .g5 b {
+  color: #a33b2e;
+}
+/* 잘한 과목과 아쉬운 과목 두 칸 */
+.ad-pair {
+  display: flex;
+  margin: 0 -4px 8px;
+}
+.ad-pair > div {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0 4px;
+  padding: 6px 10px 8px;
+  border: 2px solid #dcbf97;
+  border-radius: 8px;
+  background: #fffdf4;
+}
+.ad-pair i {
+  display: block;
+  color: var(--brown, #765443);
+  font-size: 13px;
+  font-style: normal;
+}
+.ad-pair b {
+  margin-right: 6px;
+  font-size: 16px;
+}
+.ad-pair span {
+  font-size: 14px;
+  white-space: nowrap;
+}
+.ad-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 2px 0 0;
+}
+#paper .ad-links button.text {
+  flex: 0 1 auto;
+  width: auto;
+  min-height: 44px;
+  margin: 0 2px;
+  padding: 6px 4px;
+  font-size: 14px;
+}
+.ad-means p {
+  margin: 0 0 10px;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.ad-means small {
+  display: block;
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.ad-voice {
+  margin: 0 0 7px !important;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.ad-voice b {
+  margin-right: 5px;
+  color: var(--pine, #26755f);
+}
+/* 고등학교 지망 두 칸과 학교 네 줄 */
+.ad-seats2 {
+  display: flex;
+  margin: 0 -4px 7px;
+}
+.ad-seats2 > * {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 48px;
+  margin: 0 4px;
+  padding: 4px 6px 6px;
+  border: 2px dashed #b79468;
+  border-radius: 8px;
+  background: #f6ead2;
+  box-shadow: none;
+  color: var(--ink, #382d44);
+  text-align: center;
+}
+.ad-seats2 > .now {
+  border-color: #26755f;
+  background: #e2f1e6;
+}
+.ad-seats2 > .full {
+  border-style: solid;
+  border-color: #26755f;
+  background: #fffdf4;
+}
+.ad-seats2 > .shut {
+  opacity: 0.75;
+}
+.ad-seats2 i {
+  color: var(--brown, #765443);
+  font-size: 12px;
+  font-style: normal;
+  line-height: 1.2;
+}
+.ad-seats2 b {
+  font-size: 16px;
+  line-height: 1.25;
+}
+.ad-seats2.big > * {
+  min-height: 92px;
+}
+.ad-seats2.big b {
+  font-size: 20px;
+}
+.ad-schools button.ad-card {
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  margin: 0 0 7px;
+  padding: 6px 10px 7px 16px;
+}
+.ad-schools button.ad-card:last-child {
+  margin-bottom: 0;
+}
+.ad-schools .ad-meta {
+  display: none;
+}
+.ad-seg {
+  display: flex;
+  margin: 0 -3px 7px;
+}
+.ad-seg button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0 3px;
+  padding: 4px 2px;
+  border: 2px solid #dcbf97;
+  background: #fffdf4;
+  box-shadow: none;
+  color: var(--ink, #382d44);
+  font-size: 15px;
+}
+.ad-seg button i {
+  color: var(--brown, #765443);
+  font-size: 13px;
+  font-style: normal;
+}
+.ad-seg button.on {
+  border-color: #53446d;
+  background: #53446d;
+  color: #fff4d5;
+}
+.ad-seg button.on i {
+  color: #ffdfac;
+}
+.ad-seg button:disabled {
+  opacity: 0.45;
+}
+.ad-line2 {
+  font-size: 16px;
+  line-height: 1.55;
+}
+@media (max-width: 810px) {
+  .ad-one .ad-kinds.ad-strip-row {
+    display: flex;
+    flex-wrap: nowrap;
+    margin: 0 -13px 6px;
+    padding: 0 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ad-kinds.ad-strip-row::-webkit-scrollbar {
+    display: none;
+  }
+  .ad-one .ad-kinds.ad-strip-row button {
+    flex: none;
+    min-height: 44px;
+    margin: 0 3px;
+    padding: 4px 13px;
+    font-size: 14px;
+  }
+}
+@keyframes ad-fly-down {
+  from {
+    opacity: 0;
+    transform: translate(-16px, -90px) rotate(-12deg) scale(1.08);
+  }
+}
+
+/* 원서 마지막 날의 첫 장. 접수증과 보기 셋이 휴대폰 한 화면에 들어온다. */
+@media (max-width: 810px) {
+  .ad-head.ad-door + .ad-clock {
+    display: none;
+  }
+  .ad-fridge {
+    gap: 9px 7px;
+    margin: 2px 0 5px;
+    padding: 11px 8px 8px;
+  }
+  #paper .ad-rcpt {
+    min-height: 72px;
+    padding: 8px 4px 4px;
+  }
+  .ad-rcpt em {
+    margin-top: 2px;
+  }
+  .ad-fridge[data-on] .ad-rcpt {
+    min-height: 58px;
+  }
+  .ad-fridge[data-on] .ad-rcpt span {
+    display: none;
+  }
+  .ad-hint {
+    min-height: 20px;
+    font-size: 13px;
+  }
+  #book #under .ad-turn button.option.brief {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    align-items: center;
+    align-content: center;
+    min-height: 52px;
+    padding-top: 3px;
+    padding-bottom: 5px;
+  }
+  #book #under .ad-turn button.option.brief > small,
+  #book #under .ad-turn button.option.brief > .ad-chips {
+    width: auto;
+    margin: 0;
+  }
+}
+@media (max-width: 810px) and (max-height: 620px) {
+  .ad-fridge {
+    gap: 6px;
+    margin: 0;
+    padding: 8px 6px 4px;
+  }
+  #paper .ad-rcpt {
+    min-height: 44px;
+    padding-top: 4px;
+    padding-bottom: 1px;
+  }
+  .ad-rcpt span,
+  #paper .ad-fridge.heard .ad-rcpt:not(.new) {
+    display: none;
+  }
+  .ad-fridge.heard {
+    grid-template-columns: 1fr;
+    padding: 6px 6px 2px;
+  }
+  #book #under .ad-turn button.option.brief {
+    min-height: 44px;
+    padding: 0 6px 1px 40px;
+    font-size: 15px;
+    line-height: 1.3;
+  }
+  #book #under .ad-turn button.option.brief > * {
+    line-height: 1.2;
+  }
+  .ad-head.ad-door ~ .ad-hint {
+    min-height: 17px;
+    font-size: 12px;
+  }
+  .ad-rush .ad-keys {
+    gap: 5px;
+    margin-bottom: 4px;
+  }
+  .ad-rush button.ad-key {
+    min-height: 44px;
+    padding: 6px 12px;
+  }
+  .ad-rush .ad-oops {
+    margin-bottom: 2px;
+  }
+  .ad-rcpt em {
+    margin-top: 1px;
+    padding: 0 5px;
+    font-size: 12px;
+  }
+  .ad-rush .ad-clock.mid b {
+    font-size: 28px;
+  }
+  .ad-rush .ad-page {
+    min-height: 290px;
+    padding: 8px 10px;
+  }
+  #book[data-mood='hurry'] .ad-head .tag {
+    display: none;
+  }
+}
+@media (max-width: 810px) and (max-height: 620px) {
+  .ad-one .ad-phone {
+    margin-top: 6px;
+    margin-bottom: 0;
+    padding: 10px 18px 12px;
+  }
+  .ad-one .ad-phone i {
+    display: none;
+  }
+  .ad-one .ad-strip-row {
+    margin-bottom: 4px;
+  }
+}
+/* 원서와 등록을 한 번 더 묻는 창의 두 단추. 손가락 크기에 맞춘다. */
+@media (max-width: 810px) {
+  #book.ad-one ~ #pop .row button {
+    min-height: 48px;
   }
 }

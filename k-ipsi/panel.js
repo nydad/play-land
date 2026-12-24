@@ -1290,7 +1290,7 @@ const {
         `<li class="${good ? 'good' : 'bad'}" data-lv="${lv}" style="--a:${Math.min(was, now)};--b:${Math.max(was, now)};--was:${was};--now:${now};--z:${redLine(key)}">` +
         `<span><i>${owner}</i> ${what}</span><em class="fl-track"><u></u><s></s>` +
         `<i class="fl-zone${high ? ' high' : ''}">${pressing.includes(key) ? `<small>${redLine(key)}</small>` : ''}</i></em>` +
-        `<b><small>${Math.round(was)}</small> → ${Math.round(now)}</b>` +
+        `<b><small>${Math.round(was)}</small><i> → </i>${Math.round(now)}</b>` +
         `<strong class="fl-by">${by ? arrow(by > 0) + Math.abs(by) : ''}</strong></li>` +
         (note?.key === key ? `<li class="fl-gnote" data-lv="${lv}">${note.text}</li>` : '')
       )
@@ -1456,13 +1456,10 @@ const {
       t = (bad.length ? bad : all)[bad.length > 1 ? s.week % 2 : 0]
     return t ? `<span class="fp-care" data-kind="${t.kind}" data-hot="${t.hot}"${t.ok ? ' data-ok' : ''}><b>${t.name}</b><span>${t.brief}</span></span>` : ''
   }
-  // 작은 휴대폰에는 배치표도 학교 가는 길도 안 들어가서(panel.css 의 .fp-ladder) 가고 싶은 고등학교를 여기에 한 줄로 적는다.
-  // 챙길 일이 있는 집에는 그 얘기가 먼저고, 넷째 주에만 학교를 적는다.
-  const roadFits = matchMedia('(max-width: 480px) and (min-height: 700px), (max-width: 810px) and (min-height: 840px), (min-width: 811px)')
+  // 휴대폰의 접힌 줄 맨 위에는 이대로면 어디쯤인지가 늘 있고, 챙길 일이 있으면 그 이름이 옆에 붙는다.
   const topLine = (s) => {
-    const care = careLine(s),
-      goal = !roadFits.matches && typeof aimNews === 'function' ? aimNews(s) : ''
-    return goal && (!care || s.week === 3) ? goal : care
+    const way = typeof wayWord === 'function' ? wayWord(s) : ''
+    return (way && `<span class="fp-way">${way}</span>`) + careLine(s)
   }
   // 펼친 판의 맨 위. 무슨 일이고, 얼마나 심하고, 무엇을 하면 되고, 지금 고른 것이 도움이 되는지 적는다.
   const quotedName = (x) => `‘${x}’`
@@ -1607,11 +1604,13 @@ const {
     turning = requestAnimationFrame(step)
   }
   // 접힌 줄에서 한 사람의 어느 수치를 보일지 바꾼다.
-  function spotlight(mini, key) {
+  function spotlight(mini, key, moved = false) {
     const list = lineup(s, mini.dataset.who, key)
     for (const line of mini.querySelectorAll('.fp-line')) {
       const now = line.dataset.k === key
       if (now && !line.classList.contains('on')) again(line, 'fp-pop', 400)
+      // 접힌 줄에서는 괜찮은 수치를 안 적는다. 방금 움직인 것은 잠깐 적어 둔다.
+      if (now && moved) again(line, 'fp-lit', 3200)
       line.classList.toggle('on', now)
       line.classList.toggle('first', line.dataset.k === list[0])
       line.hidden = !list.includes(line.dataset.k)
@@ -1901,7 +1900,7 @@ const {
     for (const mini of root.querySelectorAll('.fp-mini')) {
       const [key] = list.find(([k]) => theirs[mini.dataset.who].includes(k)) || []
       if (!key) continue
-      spotlight(mini, key)
+      spotlight(mini, key, true)
       clearTimeout(mini.busy)
       mini.busy = setTimeout(() => {
         mini.busy = 0
@@ -1994,7 +1993,8 @@ const {
     for (const c of [...chips].sort((a, b) => b.good - a.good)) {
       const [owner, what] = chipName(c.key)
       if (!sets.has(owner)) sets.set(owner, { of: ownerOf(c.key), list: [] })
-      sets.get(owner).list.push(chip(c, what))
+      // 발표와 면접에서 오른 표현은 calendar.js 가 ‘말하기’라고 이름을 지어 보낸다.
+      sets.get(owner).list.push(chip(c, c.label === '말하기' ? c.label : what))
     }
     const first = ['child', 'bond', 'me', 'other', 'partner', 'couple', 'home']
     const rows = [...sets]
@@ -2339,7 +2339,7 @@ const {
   }
   const townName = (s) => tell(s, '우리 동네, {동네}')
 
-  function pageRecord(s) {
+  function pageRecord(s, grade = null) {
     const post = (r) => {
       // 고른 말과 그 뒤에 벌어진 일이 한 줄에 화살표로 이어져 있다.
       // 짝이 봐 준 일은 내가 고른 말이 없으므로 벌어진 일만 적는다.
@@ -2374,6 +2374,8 @@ const {
       // 앨범에 꽂힌 일은 아래에서 또 적지 않는다.
       kept = new Set(album.map((r) => r.turn + r.title)),
       lately = s.log.filter((r) => !kept.has(r.turn + r.title))
+    if (grade != null) return oneGrade(s, grade, album, lately, heap)
+    if (onPhone()) return recordShelf(s, album, lately, height, heap)
     return (
       (typeof bookmarks === 'function' && !preview
         ? btn('여기서 저장해 두기', () => bookmarks(), 'mint wide fp-save')
@@ -2397,6 +2399,119 @@ const {
           : soft('아직 아무 일도 없었어요. 곧 생겨요.'),
       )
     )
+  }
+
+  // ── 휴대폰의 수첩 ──
+  // 갈피마다 첫 화면 하나만 보여 주고, 나머지는 이름만 늘어놓는다. 누르면 그 부분만 열린다. 넓은 화면은 한 번에 다 편다.
+  const onPhone = () => innerWidth <= 810
+  let parts = [],
+    partOf = ''
+  const partArt = [
+    [/어떤 아이/, 'heart'],
+    [/^과목/, '국어'],
+    [/사용 설명서/, 'album'],
+    [/버릇/, '자율'],
+    [/살림/, '현금'],
+    [/열두 달/, 'calendar'],
+    [/빚/, 'family'],
+    [/동네|사는 곳/, 'compass'],
+    [/입시 정보/, '정보'],
+    [/대학에 낼/, '성실'],
+    [/모의고사/, '시간'],
+    [/시험|성적/, 'letter'],
+    [/키/, 'up'],
+    [/요즘/, 'chat'],
+    [/다가오는/, 'calendar'],
+  ]
+  const partButton = (title, what, small = '') =>
+    `<button type="button" class="fp-part-go" data-fp="${what}">${pic(partArt.find(([re]) => re.test(title))?.[1] || 'cap', 22)}` +
+    `<span><b>${title}</b>${small ? `<small>${small}</small>` : ''}</span></button>`
+  // keep 는 첫 화면에 그대로 펴 둘 부분의 수. 부분(section)이 아닌 것은 늘 첫 화면에 남는다.
+  function folded(html, name, keep = 0) {
+    const box = document.createElement('div')
+    box.innerHTML = html
+    parts = []
+    partOf = name
+    let shown = 0
+    for (const n of [...box.children]) {
+      if (!n.matches('section.fp-part') || shown++ < keep) continue
+      parts.push([n.querySelector('h3').textContent, n.outerHTML])
+      n.remove()
+    }
+    // 다가오는 일은 서넛만 첫 화면에 두고 나머지는 한 번 눌러 본다.
+    const days = [...box.querySelectorAll('.fp-agenda li')]
+    const room = parts.length > 7 ? 3 : 4
+    if (days.length > room) {
+      parts.unshift(['다가오는 일 모두', box.querySelector('.fp-agenda').closest('section').outerHTML])
+      for (const n of days.slice(room)) n.remove()
+    }
+    return box.innerHTML + `<div class="fp-parts">${parts.map(([title], i) => partButton(title, 'part:' + i)).join('')}</div>`
+  }
+  const backTo = (name) => `<button type="button" class="fp-back" data-fp="tab:${name}"><i aria-hidden="true">‹</i> ${name === '아이' ? '요즘 우리 아이' : name === '학교' ? '다가오는 일' : name}</button>`
+  // 첫 쪽. 지금 아이가 어떤지 그림과 말 한마디로 본다.
+  function childNow(s) {
+    const mood = moodOf(s, 'child'),
+      best = six.reduce((a, b) => (s[b] > s[a] ? b : a)),
+      least = six.reduce((a, b) => (s[b] < s[a] ? b : a)),
+      room = typeof photoWithUs === 'function' ? photoWithUs({ place: 'room', who: 'child', face: mood.face, turn: s.turn }, s) : ''
+    return (
+      `<div class="fp-now">${room}<div><b>${s.name}, ${grades[year(s)]} ${seasons[seasonOf(s)]}</b>` +
+      `<p class="fp-words">${beats(mood.text)}</p>` +
+      `<small>${subject(best)}${particle(subject(best), '을/를')} 제일 잘하고 ${subject(least)}${particle(subject(least), '이/가')} 제일 약해요. ${trackText(s)} 쪽에 관심이 많아요. ${promises(s)}</small></div></div>`
+    )
+  }
+  // 기록은 학년으로 접는다. 그해 사진이 문패다.
+  function recordShelf(s, album, lately, height, heap) {
+    const turns = [...album, ...lately, ...s.keepsakes].map((r) => Math.floor(r.turn / 12)),
+      all = [...new Set([...turns, year(s)])].filter((g) => grades[g]).sort((a, b) => b - a)
+    parts = [
+      ['키 재는 문틀', section('키 재는 문틀', height)],
+      [
+        '요즘 있었던 일',
+        section(
+          '요즘 있었던 일',
+          lately.length
+            ? heap(lately.slice(0, 40).map((r) => ({ ...r, place: null })), 4, (n) => `지난 일 ${n}개 더 보기`)
+            : soft('아직 아무 일도 없었어요. 곧 생겨요.'),
+        ),
+      ],
+    ]
+    partOf = '기록'
+    const tile = (g) => {
+      const kept = s.keepsakes.find((r) => r.grade === g) || album.find((r) => Math.floor(r.turn / 12) === g && r.place != null)
+      return (
+        `<button type="button" class="fp-year" data-fp="grade:${g}">${kept ? snap(kept) : pic('album', 26)}` +
+        `<span><b>${grades[g]}</b><small>${kept?.title || '아직 사진이 없어요'}</small></span></button>`
+      )
+    }
+    return (
+      '<div class="fp-parts">' +
+      (typeof bookmarks === 'function' && !preview ? btn('여기서 저장해 두기', () => bookmarks(), 'mint fp-save') : '') +
+      partButton('키 재는 문틀', 'part:0', s.heights.at(-1) ? s.heights.at(-1).cm + 'cm' : '') +
+      partButton('요즘 있었던 일', 'part:1') +
+      '</div>' +
+      section('학년마다 있었던 일', `<div class="fp-years">${all.map(tile).join('')}</div>`)
+    )
+  }
+  function oneGrade(s, g, album, lately, heap) {
+    const mine = (list) => list.filter((r) => Math.floor(r.turn / 12) === g),
+      kept = s.keepsakes.find((r) => r.grade === g),
+      shots = mine(album),
+      days = mine(lately).map((r) => ({ ...r, place: null }))
+    return (
+      backTo('기록') +
+      `<h2 class="fp-grade">${grades[g]}</h2>` +
+      (kept ? `<figure class="snap big">${snap(kept)}<figcaption><small>${stamp(kept)}</small><b>${kept.title}</b><span>${kept.line || ''}</span></figcaption></figure>` : '') +
+      (shots.length ? section('앨범', heap(shots, 2, (n) => `앨범 ${n}장 더 보기`)) : '') +
+      (days.length ? more(`그 밖에 있었던 일 ${days.length}개`, heap(days, days.length)) : '') +
+      (kept || shots.length || days.length ? '' : soft('아직 아무 일도 없었어요. 곧 생겨요.'))
+    )
+  }
+  // 갈피 한 쪽. 휴대폰에서는 접고 넓은 화면에서는 그대로 편다.
+  function leafOf(name) {
+    const html = pages[name](s)
+    if (!onPhone() || name === '기록') return html
+    return folded(name === '아이' ? childNow(s) + html.slice(html.indexOf('<section')) : html, name, name === '학교' ? 1 : 0)
   }
 
   const plain = (name) => name.replaceAll('모의평가', '모의고사')
@@ -2436,7 +2551,7 @@ const {
     gap < 1 ? '이번 달' : gap < 2 ? '다음 달' : counts[gap] ? counts[gap] + ' 달 뒤' : '내년'
   // comingUp 은 다음 달부터 센다. 이번 달에 아직 안 치른 일은 줄 서 있는 일에서 찾는다.
   function thisMonth(s) {
-    const names = (s.queue || []).filter((q) => q.kind !== 'season').map((q) => agendaNames[q.kind]),
+    const names = (s.queue || []).filter((q) => q.kind !== 'season').map(dayName),
       test = examName(s)
     if (test && !(s.marksLog || []).some((r) => r.turn === s.turn)) names.unshift(test)
     if (s.turn === lastTurn(s)) names.push(agendaNames.end)
@@ -2638,17 +2753,18 @@ const {
     modal(
       tell(s, '{아이}네 수첩'),
       `<div class="fp-book"><div class="fp-tabs" role="group" aria-label="수첩 갈피">${marks.join('')}</div>` +
-        `<div class="fp-page">${pages[now](s)}</div></div>`,
+        `<div class="fp-page">${leafOf(now)}</div></div>`,
     )
   }
-  function turnTo(name) {
+  // html 을 주면 갈피는 그대로 두고 그 안의 한 부분만 편다.
+  function turnTo(name, html = '') {
     const book = document.querySelector('.fp-book')
     if (!book || !pages[name]) return
     book
       .querySelectorAll('.fp-tabs button')
       .forEach((b) => b.setAttribute('aria-pressed', b.dataset.fp === 'tab:' + name))
     const page = book.querySelector('.fp-page')
-    page.innerHTML = pages[name](s)
+    page.innerHTML = html || leafOf(name)
     again(page, 'fp-turn', 260)
     const pop = book.closest('dialog')
     if (pop) pop.scrollTop = 0
@@ -2682,6 +2798,12 @@ const {
       } else if (what === 'tab') {
         noise('page')
         turnTo(name)
+      } else if (what === 'part') {
+        noise('page')
+        if (parts[name]) turnTo(partOf, backTo(partOf) + parts[name][1])
+      } else if (what === 'grade') {
+        noise('page')
+        turnTo('기록', pageRecord(s, +name))
       } else if (what === 'col') {
         const chart = b.closest('.fp-chart')
         chart.querySelectorAll('[data-fp=col]').forEach((c) => c.setAttribute('aria-pressed', c === b))

@@ -2225,4 +2225,14 @@ test('오래된 아이폰에 채워 주는 기능(older.js)이 원래 기능과 
   ])
     same(runInContext(`(${work})(${home})`, room), runInThisContext(`(${work})(${home})`), work)
 })
+test('횟수: 친구 사이의 흔한 일은 자주, 심한 따돌림과 괴롭힘은 드물게 온다', () => {
+  const homes = Array.from({ length: 400 }, (_, i) => e.startFamily({ girl: i % 2 }, 5000 + i)),
+    rare = homes.map((s) => Object.keys(e.affairRare).filter((id) => !e.affairBarred(s, id)))
+  assert(rare.every((x) => x.length <= 1), '드문 일이 한 집에 둘 온다')
+  const share = rare.filter((x) => x.length).length / homes.length
+  assert(share > 0.24 && share < 0.42, '드문 일이 올 수 있는 집: ' + share)
+  const planned = homes.slice(0, 80).map((s) => e.planAffairs(s).filter((p) => e.affairFriends.includes(p.id)).length)
+  assert(Math.max(...planned) <= 3, '친구 일이 한 판에 네 번 넘게 잡혔다')
+  assert(planned.filter(Boolean).length > 56, '친구 일이 없는 집이 너무 많다: ' + planned.filter((n) => !n).length)
+})
 finish()

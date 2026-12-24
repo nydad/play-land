@@ -195,10 +195,22 @@ const affairFaces = {
   parttime: { with: '혼자', for: '거짓말' },
 }
 // 집마다 고르게 오도록 재어서 맞춘 무게. 안 적힌 일은 1이다.
-const affairPull = { left: 0.77, accused: 0.56, debt: 1.34, sick: 1.36, skip: 0.62, ai: 1.06, lend: 3.34, cut: 0.98, party: 2.23, three: 0.98, leak: 6, punch: 0.87, team: 6, boss: 1.37, account: 6, bet: 1.1, bike: 6, lost: 1.06, meme: 1.06, scam: 0.03, newkid: 1.04, breakup: 5.3, notes: 0.69, insult: 0.86, moms: 1.7, hakwon: 0.3, voice: 0.1, granny: 0.85, floor: 0.03, group: 0.43, cast: 0.44, scold: 0.11, parttime: 0.05, talk: 1.06, copy: 0.54 }
+const affairPull = { left: 0.77, accused: 0.56, debt: 1.34, sick: 1.36, skip: 0.62, ai: 1.06, lend: 3.34, cut: 0.98, party: 2.23, three: 0.98, leak: 6, punch: 0.87, team: 6, boss: 0.7, account: 6, bet: 1.1, bike: 6, lost: 1.06, meme: 1.06, scam: 0.03, newkid: 1.04, breakup: 5.3, notes: 0.69, insult: 0.86, moms: 1.7, hakwon: 0.3, voice: 0.1, granny: 0.85, floor: 0.03, group: 0.43, cast: 0.44, scold: 0.11, parttime: 0.05, talk: 1.06, copy: 0.54 }
 // 고등학교 뒤쪽에는 올 수 있는 작은 일이 몇 안 돼서 무게를 낮춰도 거의 모든 집에 온다. 그런 일은 이만큼의 집에만 온다.
 const affairFew = { parttime: 0.7, floor: 0.75 }
-const affairBarred = (s, id) => roll(s, 'few/' + id, 0) >= (affairFew[id] ?? 1)
+// 실제로 흔한 일은 흔하게, 드문 일은 드물게 온다(만든 사람의 뜻이다. 횟수를 다시 줄이지 않는다).
+// 뒷말, 절교, 셋 중에 한 명 같은 일은 8년을 키우면 거의 모든 집이 겪는다. 한 판에 세 번까지 온다.
+const affairFriends = ['three', 'cut', 'party', 'talk', 'meme', 'leak', 'team', 'newkid', 'boss', 'insult']
+// 드문 일은 집마다 많아야 하나다. 숫자는 이 일이 올 수 있는 집의 비율이고, 학교폭력 실태조사(2026년)의 한 해 피해 응답률
+// 초등 5.7%, 중 2.3%, 고 0.8%를 8년 치로 어림해서 정했다(docs/incidents.md).
+const affairRare = { left: 0.16, accused: 0.1, punch: 0.07 }
+const affairRareOf = (s) => {
+  let n = roll(s, 'rare', 0)
+  return Object.keys(affairRare).find((id) => (n -= affairRare[id]) < 0) || ''
+}
+const affairMet = (s) => [...Object.keys(s.affairs || {}), ...Object.keys(s.eased || {}), s.affair?.id, s.nap?.id].filter(Boolean)
+const affairFull = (s, id, more = []) => affairFriends.includes(id) && new Set([...affairMet(s), ...more].filter((x) => x !== id && affairFriends.includes(x))).size >= 3
+const affairBarred = (s, id) => roll(s, 'few/' + id, 0) >= (affairFew[id] ?? 1) || (id in affairRare && affairRareOf(s) !== id)
 // 두 큰일이 얼마나 닮았나. 1이 넘으면 이어서 오지 않는 것이 좋다.
 function affairKin(a, b) {
   const x = affairFaces[a] || {},
@@ -242,6 +254,7 @@ const affairMay = (s, id, turn = s.turn) => {
     s.eased?.[id] == null &&
     s.seen[e.open] == null &&
     !!storyOf(e.open) &&
+    !affairFull(s, id) &&
     spansOf(e).some(([a, b]) => turn >= a && turn <= b) &&
     (!e.months || e.months.includes(month({ turn }))) &&
     turn + affairSpan(e) <= wallOf(e, turn)
@@ -273,7 +286,7 @@ function affairDraw(s, turn, short, taken, salt, now = false) {
     kinds = taken.map((id) => affairs[id]?.kind),
     beside = [s.lastAffair, s.affairPlan?.[1]?.id]
   const list = Object.keys(affairs)
-    .filter((id) => !!affairs[id].short === short && !taken.includes(id) && !affairBarred(s, id) && affairMay(s, id, turn) && (!now || (!dormMisses(s, storyOf(affairs[id].open)) && (!affairs[id].when || affairs[id].when(s)))))
+    .filter((id) => !!affairs[id].short === short && !taken.includes(id) && !affairFull(s, id, taken) && !affairBarred(s, id) && affairMay(s, id, turn) && (!now || (!dormMisses(s, storyOf(affairs[id].open)) && (!affairs[id].when || affairs[id].when(s)))))
     .map((id) => {
       const e = affairs[id],
         same = kinds.filter((k) => k === e.kind).length
@@ -304,6 +317,7 @@ function planAffairs(s) {
       })
       .sort((a, b) => b.at - a.at)
   const seat = (id) => {
+    if (affairFull(s, id, plan.map((p) => p.id))) return false
     const near = (turn) => ({ before: plan.findLast((p) => p.turn <= turn), after: plan.find((p) => p.turn > turn) }),
       spots = Array.from({ length: Math.max(0, lastAffairTurn - first + 1) }, (_, n) => first + n).filter((turn) => {
         if (!affairMay(s, id, turn)) return false
@@ -369,7 +383,7 @@ function startAffair(s) {
   while (plan.length && (!affairs[plan[0].id] || s.affairs?.[plan[0].id] != null)) plan.shift()
   const ready = (id) => affairMay(s, id) && !dormMisses(s, storyOf(affairs[id].open)) && (!affairs[id].when || affairs[id].when(s))
   // 아이가 많이 지쳤거나 사이가 틀어진 집에는 그 형편에서 나올 일이 먼저 온다.
-  let id = s.week === 0 ? Object.keys(affairs).find((k) => affairs[k].urge?.(s) && ready(k) && roll(s, 'urge/' + k) < 0.4) || '' : ''
+  let id = s.week === 0 ? Object.keys(affairs).find((k) => affairs[k].urge?.(s) && !affairBarred(s, k) && ready(k) && roll(s, 'urge/' + k) < 0.4) || '' : ''
   if (!id) {
     const next = plan[0]
     if (!next || next.turn > s.turn) return
@@ -494,6 +508,8 @@ function affairWeek(s) {
     done = told && now - a.last >= (a.shape === 'brief' ? 2 + Math.floor(roll(s, 'brief/' + a.id, 0) * 2) : e.short ? 2 : 4)
   // 더 할 이야기가 없거나 다 가라앉았으면 정해 둔 때보다 일찍 맺는다.
   const ending = weeks < (e.min ?? 8) && !((a.heat <= 4 || done) && weeks >= (a.shape === 'brief' ? 2 : e.short ? 3 : 8)) ? '' : a.heat <= 12 ? 'good' : a.heat >= 92 ? 'bad' : done || weeks >= (e.max ?? 28) ? (a.heat < 46 ? 'good' : 'bad') : ''
+  // 반에서 벌어진 일은 방학에 맺지 않는다. 끝 이야기가 다 교실 얘기라서 개학하는 주까지 기다린다.
+  if (ending && e.within === 'class' && isVacation(s) && weeks < (e.max ?? 28) + 3) return
   if (ending) {
     a.over ??= now
     if (now - a.last < 2 || busy) if (!late) return
@@ -809,7 +825,7 @@ function slideCare(s, moved) {
 function unseenRow(s, key, rows, told) {
   const [best] = rows
     .map((r, i) => ({ r, i }))
-    .filter(({ r, i }) => !told.includes(i) && (!r.if || r.if(s)))
+    .filter(({ r, i }) => !told.includes(i) && (!r.if || r.if(s)) && !(key.startsWith('slide/') && amiss(s, String(r.t))))
     .map((x) => ({ ...x, score: roll(s, key + x.i, 0) + (x.r.if ? 0.3 : 0) - (staleStuff(s, stuffIn(x.r.t)) ? 1 : 0) }))
     .sort((a, b) => b.score - a.score)
   if (!best) return null
@@ -991,7 +1007,7 @@ function afterLine(s) {
     if (x.at > now) continue
     const row = afterBook[x.id]?.[x.i],
       r = x.slipped ? row?.slip : row
-    if (!r || (r.if && !r.if(s)) || (heavy && sunny(r))) continue
+    if (!r || (r.if && !r.if(s)) || (heavy && sunny(r)) || amiss(s, String(r.t))) continue
     if (on(s, 'separate') && /\{(짝|다른부모)\}|셋이|셋 다|둘 다|세 식구/.test(r.t)) continue
     if (on(s, 'hired') && !x.id.startsWith('g-work-') && collegeTalk.test(r.t)) continue
     s.after.splice(s.after.indexOf(x), 1)
@@ -1060,6 +1076,7 @@ function affairLine(s) {
   const pool = (e.lines || [])
     .map((r, i) => ({ r, i }))
     .filter(({ r }) => !mutes.some((m) => m.test(String(r.t))))
+    .filter(({ r }) => a.id === 'skip' || !amiss(s, String(r.t)))
     .filter(({ r, i }) => (r.when || 'mid') === phase && !(a.used || []).includes(i) && (!r.if || r.if(s)))
     .filter(({ r }) => !(on(s, 'separate') && /\{(짝|다른부모)\}|셋이|세 식구/.test(r.t)))
   if (!pool.length) return null

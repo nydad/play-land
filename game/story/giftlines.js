@@ -16,18 +16,18 @@ const giftLines = {
       ],
       3: [
         { t: '새벽에 {아이}이/가 혼자 일어나 뛰고 왔다. 내가 알람을 끄고 나와 보니 벌써 신발을 신고 있었다.', place: 'door', run: 'walk', face: 'proud', light: 'dusk', home: 1 },
-        { t: '학교 오래달리기에서 {아이}이/가 1등을 했단다. 먼저 들어와서 뒤에 오는 애들 물까지 떠다 줬다고 한다.', place: 'field', run: 'cheer', face: 'cheer', light: 'day' },
-        { t: '체육 대회에서 {아이}이/가 네 경기를 다 뛰었다. 이튿날 반 애들은 다리를 절었는데 {아이}은/는 계단으로 올라갔단다.', place: 'field', run: 'cheer', face: 'giggle', light: 'day' },
+        { t: '“나 오래달리기 1등 했어.” {아이}은/는 먼저 들어와서 뒤에 오는 애들 물까지 떠다 줬다고 한다.', place: 'field', run: 'cheer', face: 'cheer', light: 'day' },
+        { t: '체육 대회에서 {아이}이/가 네 경기를 다 뛰었다. 이튿날 반 애들은 다리를 절면서 왔는데 {아이}은/는 계단을 두 칸씩 올라갔다고 한다.', place: 'field', run: 'cheer', face: 'giggle', light: 'day' },
       ],
     },
     shown: [
       { t: '온 식구가 감기에 걸렸는데 {아이}만 멀쩡하다. 나한테 물을 떠다 주고 학교에 갔다.', place: 'living', run: 'walk', face: 'school', home: 1 },
-      { t: '버스를 놓친 {아이}이/가 세 정거장을 뛰어서 갔단다. 버스보다 먼저 도착했다고 한다.', place: 'street', run: 'walk', face: 'proud', light: 'day' },
-      { t: '밤늦게까지 시험공부를 한 이튿날에도 {아이}은/는 5교시에 안 졸았단다. 앞줄에서 안 자는 애가 넷뿐이었다고 한다.', place: 'classroom', run: 'write', face: 'focus', st: [1, 2, 3] },
+      { t: '버스를 놓친 {아이}이/가 세 정거장을 뛰어서 버스보다 먼저 도착했다. “버스는 신호에 다 걸리더라.”', place: 'street', run: 'walk', face: 'proud', light: 'day' },
+      { t: '밤늦게까지 시험공부를 한 이튿날에도 {아이}은/는 5교시에 안 졸았다. “우리 줄에서 눈 뜨고 있는 애가 나밖에 없었어.”', place: 'classroom', run: 'write', face: 'focus', st: [1, 2, 3] },
     ],
     last: [
       { t: '여섯 시에 일어났더니 {아이}이/가 벌써 운동장을 돌고 와서 물을 마시고 있었다. {언제} 때부터 뛰던 애라 고3이 되어서도 뛴다.', place: 'kitchen', run: 'rest', face: 'home', light: 'dusk', home: 1 },
-      { t: '점심을 먹고 나면 고3 교실이 다 엎드려 잔다고 한다. {아이}은/는 그 시간에 운동장을 세 바퀴 돌고 와서 5교시를 듣는단다. {언제} 때부터 하던 거다.', place: 'field', run: 'walk', face: 'focus', light: 'day' },
+      { t: '점심을 먹고 나면 고3 교실은 다 엎드려 잔다. {아이}은/는 그 시간에 운동장을 세 바퀴 돌고 와서 5교시를 듣는다고 한다. {언제} 때부터 뛰던 애다.', place: 'field', run: 'walk', face: 'focus', light: 'day' },
     ],
     fx: '피로-4',
     day: {
@@ -59,7 +59,7 @@ const giftLines = {
       1: [
         { t: '{아이}이/가 읽던 책을 화장실까지 들고 갔다. 밖에서 세 번을 불러도 “이 쪽만” 하고 안 나온다.', place: 'living', run: 'write', face: 'focus', home: 1 },
         { t: '{아이}이/가 도서관에서 빌린 책 다섯 권을 일주일 만에 다 읽고 돌려줬다. 작년에는 한 권을 빌려서 반도 못 읽었다.', place: 'library', run: 'write', face: 'proud', light: 'day' },
-        { t: '선생님이 {아이}한테 책을 어디서 그렇게 읽었냐고 물으셨단다. 아무도 안 읽어 온 소설을 {아이} 혼자 끝까지 읽어 갔다고 한다.', place: 'classroom', run: 'write', face: 'shy', light: 'day' },
+        { t: '국어 시간에 소설을 끝까지 읽어 온 사람이 {아이}뿐이었다. 선생님이 결말을 물으시자 반 애들이 말하지 말라고 소리를 질렀다고 한다.', place: 'classroom', run: 'write', face: 'shy', light: 'day' },
       ],
       3: [
         { t: '{아이}이/가 세 권짜리 소설을 3일 만에 다 읽었다. 끝이 마음에 안 든다면서 공책에 다시 써 놨다.', place: 'library', run: 'write', face: 'focus', light: 'day' },
@@ -70,11 +70,11 @@ const giftLines = {
     shown: [
       { t: '{아이}이/가 보험 약관을 나보다 먼저 다 읽었다. “{나}, 치과는 안 된다고 여기 적혀 있어.” 나는 그 줄을 못 봤다.', place: 'living', run: 'talk', face: 'proud', home: 1 },
       { t: '모둠에서 긴 글을 나눠 읽는데 {아이}이/가 제 몫을 10분 만에 끝내고 옆 사람 것까지 읽어 줬단다.', place: 'classroom', run: 'write', face: 'focus', light: 'day' },
-      { t: '국어 모의고사에서 {아이}은/는 시간이 8분 남았다고 한다. 옆자리 애는 마지막 글을 못 읽고 냈단다.', place: 'classroom', run: 'write', face: 'proud', light: 'day', st: [2, 3] },
+      { t: '국어 모의고사에서 {아이}은/는 시간이 8분 남았다고 한다. 남은 시간에 답을 두 개 고쳤는데 하나는 처음 게 맞았다.', place: 'classroom', run: 'write', face: 'proud', light: 'day', st: [2, 3] },
     ],
     last: [
       { t: '{아이}이/가 수능 국어의 긴 글을 한 번만 읽고 바로 문제로 내려갔다. {언제} 때부터 저녁마다 책을 읽던 애다.', place: 'desk', run: 'write', face: 'focus', light: 'night', home: 1 },
-      { t: '국어 시간에 두 쪽짜리 글이 나왔는데 {아이}은/는 재미있는 글이라고 했단다. 반 애들이 다 쳐다봤다고 한다. {언제} 때부터 책을 읽은 저녁이 {번}번이다.', place: 'classroom', run: 'write', face: 'giggle', light: 'day' },
+      { t: '국어 시간에 두 쪽짜리 글이 나왔는데 {아이}이/가 재미있다고 했다가 반 애들이 다 쳐다봤다고 한다. {언제} 때부터 책을 읽은 저녁이 {번}번이다.', place: 'classroom', run: 'write', face: 'giggle', light: 'day' },
     ],
     fx: '의욕+3',
     day: {
@@ -105,19 +105,19 @@ const giftLines = {
     up: {
       1: [
         { t: '{아이}이/가 달걀을 식초에 담가 놓고 3일 동안 들여다봤다. 껍데기가 없어진 달걀을 나한테 만져 보라고 했다.', place: 'kitchen', run: 'write', face: 'giggle', home: 1 },
-        { t: '과학 시간에 불이 안 켜지던 꼬마전구를 {아이}이/가 켰단다. 전선 속이 끊어져 있던 것을 찾았다고 한다.', place: 'lab', run: 'cheer', face: 'proud', light: 'day' },
+        { t: '과학 시간에 불이 안 켜지던 꼬마전구를 {아이}이/가 켰다고 한다. “전선 속이 끊어져 있었어. 겉만 보면 멀쩡해.”', place: 'lab', run: 'cheer', face: 'proud', light: 'day' },
         { t: '{아이}이/가 라면 물 끓는 시간을 뚜껑 덮고 한 번, 열고 한 번 쟀다. 냉장고에 ‘덮으면 1분 10초 빠름’이라고 붙여 놨다.', place: 'kitchen', run: 'write', face: 'focus', home: 1 },
       ],
       3: [
         { t: '{아이}이/가 안 돌아가는 선풍기를 뜯어서 까맣게 탄 선을 찾아냈다. 고치지는 못했는데 왜 안 도는지는 이제 우리 식구가 다 안다.', place: 'living', run: 'write', face: 'focus', home: 1 },
-        { t: '과학 선생님이 실험 준비를 {아이}한테 맡기셨단다. {아이}이/가 다른 반 실험까지 세 번을 미리 해 봤다고 한다.', place: 'lab', run: 'write', face: 'proud', light: 'day' },
+        { t: '과학 선생님이 실험 준비를 {아이}한테 맡기셨다. {아이}은/는 다른 반이 할 실험까지 미리 다 해 봤다고 한다.', place: 'lab', run: 'write', face: 'proud', light: 'day' },
         { t: '세탁기에서 덜그럭 소리가 나는데 {아이}이/가 듣더니 거름망에 동전이 걸렸을 거라고 했다. 열어 보니 백 원짜리가 세 개 나왔다.', place: 'living', run: 'talk', face: 'proud', home: 1 },
       ],
     },
     shown: [
       { t: '인터넷이 느리다고 {아이}이/가 방마다 다니면서 속도를 적었다. 공유기를 신발장에서 꺼내 놓으니 내 방에서도 잘 된다.', place: 'living', run: 'write', face: 'focus', home: 1 },
-      { t: '{아이}이/가 실험 보고서에 왜 틀리게 나왔는지까지 적어 냈단다. 선생님이 그 쪽을 복사해서 반에 나눠 주셨다고 한다.', place: 'lab', run: 'write', face: 'shy', light: 'day' },
-      { t: '과학 모의고사에서 {아이}이/가 표를 읽는 문제를 다 맞혔단다. 실험하면서 표를 하도 많이 그려서 쉬웠다고 한다.', place: 'classroom', run: 'write', face: 'proud', light: 'day', st: [2, 3] },
+      { t: '{아이}이/가 실험 보고서에 왜 틀리게 나왔는지까지 적어 냈다. 선생님이 그 쪽을 복사해서 반에 나눠 주셨다고 한다.', place: 'lab', run: 'write', face: 'shy', light: 'day' },
+      { t: '과학 모의고사에서 {아이}이/가 표를 읽는 문제를 다 맞혔다. “우리 반에서 표는 내가 제일 많이 그려 봤을걸.”', place: 'classroom', run: 'write', face: 'proud', light: 'day', st: [2, 3] },
     ],
     last: [
       { t: '{아이}이/가 틀린 문제를 표로 만들어 책상 앞에 붙였다. 세 번 틀린 것만 빨간색이다. {언제} 때도 실험한 것을 저렇게 표로 그렸다.', place: 'desk', run: 'write', face: 'focus', light: 'night', home: 1 },
@@ -153,22 +153,22 @@ const giftLines = {
       1: [
         { t: '{아이}이/가 만든 15초짜리 영상을 할머니한테 보냈다. 할머니가 끄는 법을 몰라서 하루 종일 보셨단다.', place: 'living', run: 'phone', face: 'giggle' },
         { t: '{아이}이/가 택배 상자로 만든 집에 창문을 열두 개나 뚫었다. 버리지 말라고 지붕에 크게 적어 놨다.', place: 'living', run: 'write', face: 'focus', home: 1 },
-        { t: '교실 뒤 게시판에 {아이} 그림이 붙었단다. 선생님이 떼지 말라고 하셔서 한 달째 그대로 있다고 한다.', place: 'classroom', run: 'cheer', face: 'shy', light: 'day' },
+        { t: '교실 뒤 게시판에 {아이} 그림이 붙었다. 다른 그림은 다 바뀌었는데 {아이} 것은 선생님이 한 달째 안 떼셨다고 한다.', place: 'classroom', run: 'cheer', face: 'shy', light: 'day' },
       ],
       3: [
         { t: '동네 분식집 사장님이 {아이}한테 메뉴판 그림을 부탁했다. 그림값은 2만 원이고 떡볶이는 앞으로 공짜란다.', place: 'snack', run: 'write', face: 'proud', light: 'day' },
         { t: '{아이}이/가 할머니 사진을 모아 3분짜리 영상을 만들었다. 할머니는 다 보시고 나서 한 번 더 틀어 달라고 하셨다.', place: 'living', run: 'talk', face: 'shy', home: 1 },
-        { t: '학교 축제 포스터를 {아이}이/가 그렸단다. 밑에 그린 사람 이름을 적어 준 건 올해가 처음이라고 한다.', place: 'hallway', run: 'cheer', face: 'proud', light: 'day' },
+        { t: '올해 학교 축제 포스터는 {아이}이/가 그렸다. 학교에서 포스터에 그린 사람 이름을 적어 준 건 처음이라고 한다.', place: 'hallway', run: 'cheer', face: 'proud', light: 'day' },
       ],
     },
     shown: [
       { t: '{아이}이/가 반 티셔츠 그림을 맡았다. 밤 열한 시까지 세 장을 그려 놓고 셋 다 마음에 안 든다고 한다.', place: 'desk', run: 'write', face: 'focus', light: 'night', home: 1 },
-      { t: '{아이}이/가 친구 생일에 영상을 만들어 줬다. 그 친구는 제 어머니한테까지 보여 줬다고 한다.', place: 'classroom', run: 'phone', face: 'giggle', light: 'day' },
-      { t: '모둠 발표 자료를 {아이}이/가 혼자 다 만들었단다. 힘들었냐고 물으니 남이 만든 걸 고치는 게 더 힘들다고 한다.', place: 'classroom', run: 'write', face: 'focus', light: 'day' },
+      { t: '{아이}이/가 친구 생일에 영상을 만들어 줬다. 그 친구는 그날 쉬는 시간마다 그것만 봤다고 한다.', place: 'classroom', run: 'phone', face: 'giggle', light: 'day' },
+      { t: '모둠 발표 자료를 {아이}이/가 혼자 다 만들었다. 힘들었겠다고 했더니 “남이 만든 거 고치는 게 더 힘들어” 한다.', place: 'classroom', run: 'write', face: 'focus', light: 'day' },
     ],
     last: [
-      { t: '{아이}이/가 수능이 끝나면 만들 것을 공책에 적어 놨다. 열네 개다. 오늘은 하나도 안 만들고 책상 앞에 앉아 있다.', place: 'desk', run: 'write', face: 'focus', light: 'night', home: 1 },
-      { t: '{아이}은/는 쉬는 시간 10분에 작은 그림을 하나 그리고 다시 문제를 푼다고 한다. {언제} 때부터 그리던 애라 그래야 숨이 트인단다.', place: 'classroom', run: 'write', face: 'home', light: 'day' },
+      { t: '{아이}이/가 수능이 끝나면 만들 것을 공책에 적어 놨다. 열네 개다. 다 적고 나서는 그 공책을 서랍에 넣고 문제집을 폈다.', place: 'desk', run: 'write', face: 'focus', light: 'night', home: 1 },
+      { t: '{아이}은/는 쉬는 시간 10분에 작은 그림을 하나 그리고 다시 문제를 푼다고 한다. {언제} 때부터 그리던 애라 문제집 귀퉁이마다 그림이 있다.', place: 'classroom', run: 'write', face: 'home', light: 'day' },
     ],
     fx: '의욕+4',
     day: {
@@ -199,28 +199,28 @@ const giftLines = {
     up: {
       1: [
         { t: '놀이터에 처음 보는 애가 있었는데 10분 뒤에 {아이}이/가 그 애 자전거를 타고 있었다.', place: 'playground', run: 'cheer', face: 'cheer', light: 'day', st: [0] },
-        { t: '새로 전학 온 애가 급식실에 혼자 앉아 있길래 {아이}이/가 식판을 들고 옆으로 갔단다. 오늘은 넷이 같이 먹었다고 한다.', place: 'cafeteria', run: 'talk', face: 'giggle', light: 'day' },
+        { t: '새로 전학 온 애가 급식실에 혼자 앉아 있길래 {아이}이/가 식판을 들고 옆으로 갔다고 한다. 어제는 둘이 먹었고 오늘은 넷이 먹었다.', place: 'cafeteria', run: 'talk', face: 'giggle', light: 'day' },
         { t: '토요일에 {아이} 친구가 여섯 명이나 왔다. 신발이 현관에 다 안 들어가서 두 켤레는 문밖에 뒀다.', place: 'living', run: 'cheer', face: 'cheer', light: 'day', home: 1 },
       ],
       3: [
-        { t: '{아이}은/는 반장 선거에 안 나갔는데 네 표가 나왔단다. 누가 적었는지는 아직 모른다고 한다.', place: 'classroom', run: 'cheer', face: 'startled', light: 'day' },
+        { t: '{아이}은/는 반장 선거에 안 나갔는데 네 표가 나왔다. “나는 나 안 찍었어.” 넷이 누구인지 며칠째 찾고 있다.', place: 'classroom', run: 'cheer', face: 'startled', light: 'day' },
         { t: '{아이}이/가 감기로 하루 결석했는데 필기를 찍어 보낸 애가 다섯이다. 똑같은 수학 공책 사진이 다섯 장 왔다.', place: 'room', run: 'phone', face: 'giggle', home: 1 },
         { t: '학교에 갔더니 처음 보는 애들이 나한테 인사를 했다. “{이름} {나}시죠?” 세 명이 똑같이 물었다.', place: 'gate', who: 'me', run: 'walk', face: 'startled', light: 'day' },
       ],
     },
     shown: [
-      { t: '{아이}이/가 버스에서 졸았는데 얼굴만 아는 옆 반 애가 깨워 줘서 제때 내렸단다. 그 애는 {아이} 이름을 알고 있었다고 한다.', place: 'busStop', run: 'walk', face: 'startled', light: 'dusk' },
+      { t: '{아이}이/가 버스에서 졸았는데 얼굴만 아는 옆 반 애가 깨워 줘서 제때 내렸다고 한다. {아이}은/는 그 애 이름을 모르는데 그 애는 {아이} 이름을 불렀다.', place: 'busStop', run: 'walk', face: 'startled', light: 'dusk' },
       { t: '싸운 애 둘이 {아이}한테 따로따로 전화를 했다. {아이}은/는 저녁을 먹다가 전화를 두 번 받더니 내일 셋이 떡볶이를 먹기로 했다고 한다.', place: 'dinner', run: 'phone', face: 'home', home: 1 },
-      { t: '반 대항 경기에 나갈 사람을 {아이}이/가 제일 먼저 다 적었단다. 누가 뭘 잘하는지 다 안다고 한다.', place: 'classroom', run: 'write', face: 'proud', light: 'day' },
+      { t: '반 대항 경기에 나갈 사람을 {아이}이/가 제일 먼저 다 적었다. 반에서 누가 뭘 잘하는지 안 물어봐도 안다.', place: 'classroom', run: 'write', face: 'proud', light: 'day' },
     ],
     last: [
       { t: '수학 문제에 막힌 {아이}이/가 친구한테 전화를 걸더니 3분 만에 풀었다. 국어는 누구, 과학은 누구한테 물을지 다 정해 놨단다.', place: 'desk', run: 'phone', face: 'giggle', light: 'night', home: 1 },
-      { t: '저녁 먹기 전에 {아이}이/가 고3 애들을 데리고 운동장을 한 바퀴 걷는다고 한다. 처음에는 둘이었는데 이제 아홉 명이란다.', place: 'field', run: 'walk', face: 'cheer', light: 'dusk' },
+      { t: '저녁 먹기 전에 {아이}이/가 고3 애들을 데리고 운동장을 한 바퀴 걷는다고 한다. 처음에는 둘이었는데 이제 아홉 명이 따라 걷는다.', place: 'field', run: 'walk', face: 'cheer', light: 'dusk' },
     ],
     fx: '스트레스-4',
     day: {
       title: '토요일마다 모이는 아이들',
-      text: '{아이}이/가 토요일마다 애들을 불러 모은다. 지난주에는 여섯이었는데 이번 주에는 열 명이 온단다. 그런데 {친구}은/는 둘이서만 놀던 때가 더 좋았다고 했단다.',
+      text: '{아이}이/가 토요일마다 애들을 불러 모은다. 지난주에는 여섯이었는데 이번 주에는 열 명이 온다. 그런데 {친구}은/는 둘이서만 놀던 때가 더 좋았다고 했단다.',
       scene: { place: 'playground', who: 'friend', face: 'cheer', light: 'day' },
       a: {
         name: '여럿이',
@@ -248,7 +248,7 @@ const giftNicks = {
   'run+read': ['새벽 운동장', '아침에 제일 먼저 나와서 뛰고 교실에 들어와 책을 읽어서'],
   'run+dig': ['초시계', '뛸 때마다 몇 초인지 재서 공책에 적어서'],
   'run+make': ['해설 위원', '애들 뛰는 것을 찍어서 해설까지 붙여 줘서'],
-  'run+mix': ['공 가진 애', '공 하나만 들고 나가면 애들이 다 따라 나와서'],
+  'run+mix': ['주장', '공 하나만 들고 나가면 애들이 다 따라 나와서'],
   'read+dig': ['걸어 다니는 도감', '벌레든 별이든 이름을 물으면 바로 대답해 줘서'],
   'read+make': ['작가님', '지어낸 이야기를 만화로 그려서 반에 돌려서'],
   'read+mix': ['줄거리', '책을 안 읽은 애들한테 쉬는 시간마다 줄거리를 얘기해 줘서'],

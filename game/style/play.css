@@ -80,10 +80,6 @@
   border-bottom: 0;
   border-radius: 12px 12px 0 0;
 }
-.pk[data-bag='exam'] .pk-bag {
-  background: #4b4560;
-  box-shadow: inset 0 4px #7a7298;
-}
 .pk-cells {
   position: relative;
   display: grid;
@@ -151,28 +147,16 @@
 .pk-star {
   color: #ffc928;
 }
-.pk-ban {
-  color: #ff5a47;
-}
 .pk-heart {
   color: #ff8fb0;
 }
-.pk-top .pk-star,
-.pk-top .pk-ban {
+.pk-top .pk-star {
   color: #b86e00;
-}
-.pk-top .pk-ban {
-  margin-left: 6px;
-  color: #b3261a;
 }
 .pk-tray {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 5px;
-}
-.pk[data-bag='exam'] .pk-tray {
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 3px;
 }
 .pk-spot {
   display: flex;
@@ -465,8 +449,7 @@
     align-items: center;
     gap: 20px;
   }
-  .pk-tray,
-  .pk[data-bag='exam'] .pk-tray {
+  .pk-tray {
     flex: 1;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
@@ -584,13 +567,5 @@
   }
   .pk-spot {
     height: auto;
-  }
-}
-@media (max-width: 372px) {
-  .pk[data-bag='exam'] .pk-tray {
-    column-gap: 0;
-  }
-  .pk[data-bag='exam'] .pk-spot {
-    box-shadow: inset 0 0 0 1px var(--paper);
   }
 }

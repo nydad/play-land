@@ -11,12 +11,14 @@
 //   }
 //   bold.pick(s, e, by)   승부수를 넣은 보기 목록. 이 집, 이 이야기에 없으면 null
 //   bold.odds(s, p)       { n: 통할 확률(%), say: ‘열 번에 일곱 번은 통해요’, why: 그렇게 보는 까닭 }. 화면에 적은 것과 셈이 같다
-//   bold.times(n)         확률을 ‘일곱 번’처럼 읽는다. 탈이 날 수 있는 보기도 이 말을 쓴다
+//   bold.often(n)         확률을 ‘일곱 번은’, ‘일곱 번 넘게’처럼 읽는다. 탈이 날 수 있는 보기도 이 말을 쓴다
 // 셈은 calendar.js 의 choose 가 탈(risk)과 같은 길로 한다. 굴림은 집의 씨앗에서 나와서 껐다 켜도 같다.
 {
   // 다섯 단위로 읽는다. 적힌 말을 그대로 믿어도 되게 확률도 다섯 단위로만 움직인다.
   const tries = { 5: '한 번', 10: '한 번', 15: '한두 번', 20: '두 번', 25: '두세 번', 30: '세 번', 35: '서너 번', 40: '네 번', 45: '네다섯 번', 50: '다섯 번', 55: '대여섯 번', 60: '여섯 번', 65: '여섯 번 넘게', 70: '일곱 번', 75: '일곱 번 넘게', 80: '여덟 번', 85: '여덟 번 넘게', 90: '아홉 번', 95: '아홉 번 넘게' }
-  const times = (n) => tries[limit(Math.round(n / 5) * 5, 5, 95)]
+  const times = (n) => tries[limit(Math.round(n / 5) * 5, 5, 95)],
+    // ‘일곱 번은’, ‘일곱 번 넘게’. 넘게 뒤에는 은을 붙이지 않는다.
+    often = (n) => times(n).replace(/번$/, '번은')
   // [싫어하는 줄 알아낸 아이, 좋아하는 줄 알아낸 아이]
   const why = {
     나서기: ['{아이}은/는 {나}이/가 나서면 창피해해요', '{아이}은/는 {나}이/가 나서 주면 든든해해요'],
@@ -46,11 +48,15 @@
       if (like > 0) (n += 25), says.push([25, why[p.mark]?.[1]])
       if (like < 0) (n -= 20), says.push([-20, why[p.mark]?.[0]])
       if (!like) says.push([12, '{아이}이/가 이런 걸 좋아하는지 아직 몰라요'])
+      // 성향을 알아낸 집은 그 방식을 좋아하는지 몰라도 어림이 맞는다.
+      const known = natureCount(s)
+      if (known > 4) (n += 10), says.push([13, '{아이}이/가 어떤 아이인지 이제 잘 알아요'])
+      else if (known > 2) (n += 5), says.push([5, '{아이}이/가 어떤 아이인지 조금 알아요'])
       if (s.신뢰 >= 65) (n += 10), says.push([10, '{아이}과/와 나 사이가 좋아요'])
       if (s.신뢰 < 40) (n -= 10), says.push([-14, '{아이}과/와 나 사이가 서먹해요'])
     }
     n = limit(n, 20, 85)
-    return { n, say: `열 번에 ${times(n)}은 통해요`, why: tell(s, signed(says)) }
+    return { n, say: `열 번에 ${often(n)} 통해요`, why: tell(s, signed(says)) }
   }
   const both = (row) => /[{](짝|다른부모)[}]|셋이|셋 다/.test([row.say, row.ask, row.win.then, row.lose.then].map(String).join(' '))
   const made = new WeakMap()
@@ -67,5 +73,5 @@
     if (!row || !e.pick[row.over] || s.sat || (row.if && !row.if(s)) || (on(s, 'separate') && both(row))) return null
     return e.pick.map((p, i) => (i === row.over ? pickOf(row) : p))
   }
-  globalThis.bold = { pick, odds, times }
+  globalThis.bold = { pick, odds, times, often }
 }

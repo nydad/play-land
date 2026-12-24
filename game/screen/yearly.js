@@ -703,7 +703,7 @@ const {
   function prepOf(act) {
     if (act.hob) {
       const n = yearDays.practiced(s, act)
-      return [`저녁에 ${hobbies[act.hob][0]}`, Math.min(8, n), 8, n ? n + '달 했어요' : '안 했어요']
+      return [`저녁에 ${hobbies[act.hob][0]}`, Math.min(8, n), 8, n ? monthsSaid(n) + ' 했어요' : '안 했어요']
     }
     const at = skills.indexOf(act.stat),
       now = at < 0 ? { level: 2, word: '보통이에요' } : standing(s, at)
@@ -1773,6 +1773,8 @@ const {
   function banner(g, text, x, y, size, cloth, col) {
     g.font = `700 ${Math.round(size)}px Gal, monospace`
     const half = g.measureText(text).width / 2 + size * 0.7
+    // 휴대폰은 무대의 양옆이 잘린다. 현수막은 안으로 들여 건다.
+    x = Math.max(half + 10, Math.min(g.canvas.width - half - 10, x))
     dotted(g, (p) => {
       for (const side of [-1, 1]) fill(p, '#00000066', x + side * half * 0.86, y - size * 2.4, 4, size * 1.5)
       slab(p, cloth, x - half, y - size * 1.06, half * 2, size * 1.5)
@@ -1782,8 +1784,10 @@ const {
   }
   // 칠판 글씨. 칠판이 비스듬해서 글씨도 같이 기운다.
   function chalk(g, { cam }, lines) {
-    const x = cam.x(0.845),
-      size = Math.min(cam.deep * 0.085, g.canvas.width * 0.07)
+    const size = Math.min(cam.deep * 0.085, g.canvas.width * 0.07)
+    g.font = `700 ${Math.round(size)}px Gal, monospace`
+    // 휴대폰은 교실의 오른쪽이 잘린다. 칠판 글씨가 끊기지 않게 안으로 들인다.
+    const x = Math.min(cam.x(0.845), g.canvas.width - g.measureText(lines[0]).width / 2 - 14)
     g.save()
     g.transform(1, -0.1, 0, 1, x, cam.y(0.262))
     print(g, lines[0], 0, 0, size, '#f4fbef')

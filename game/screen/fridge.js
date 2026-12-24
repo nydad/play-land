@@ -22,7 +22,7 @@ const { fridgeDoor, ladderRow, ladderStrip, wayWord, fridgeRefresh, fridgeSheet,
     // 정시 발표까지 다 끝났는데 갈 곳이 없으면 있는 그대로 적는다.
     if (s.turn >= 119 && !s.queue?.some((q) => q.kind === 'decisions')) return '갈 곳은 아직 정하지 않았어요'
     if (finished(s)) return '이제 기다리는 일만 남았어요'
-    if (!look.clear) return '이대로면 어디쯤인지 아직 몰라요'
+    if (!look.clear) return `어디쯤인지는 입시 정보 20부터 보여요. 지금 ${Math.round(s.정보)}`
     // 초등과 중학생 집의 자리는 고3까지 자랐을 때를 셈한 것이다. 지금 등수로 거기에 간다는 말로 읽히면 안 된다.
     return `${year(s) < 7 ? '이대로 크면' : '지금 이대로면'} <b>${place(look)}</b>쯤`
   }

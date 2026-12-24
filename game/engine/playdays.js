@@ -235,8 +235,8 @@ const playDays = (() => {
   const pagesOf = (s) => [...new Set([...(s.snaps || []), ...s.album, ...s.keepsakes].map((r) => year(r)))].filter((g) => grades[g]).sort((a, b) => a - b)
 
   // ── 가방 싸기 ─────────────────────────────────────────
-  // 가방은 가로 다섯 칸, 세로 네 칸. 물건마다 [가로, 세로]가 다르다. must 는 꼭 챙길 것, kid 는 아이가 넣고 싶어 하는 것,
-  // ban 은 시험장에 못 가져가는 것이다. say 는 넣을 때 하는 말, yes 와 no 는 넣었을 때와 뺐을 때 벌어진 일이다.
+  // 가방은 가로 다섯 칸, 세로 네 칸. 물건마다 [가로, 세로]가 다르다. must 는 꼭 챙길 것, kid 는 아이가 넣고 싶어 하는 것이다.
+  // say 는 넣을 때 하는 말, yes 와 no 는 넣었을 때와 뺐을 때 벌어진 일이다.
   const WIDE = 5,
     TALL = 4
   const bags = {
@@ -258,39 +258,11 @@ const playDays = (() => {
         { id: 'pill', name: '멀미약', w: 1, h: 1, must: 1, say: '“버스 타기 전에 먹으면 되지?”', no: '버스에서 멀미가 나서 맨 앞 선생님 옆자리로 옮겨 앉았다고 한다.' },
         { id: 'umbrella', name: '우산', w: 1, h: 3, say: '“비 안 온다던데.”', rain: ['둘째 날 비가 왔는데 우산이 있어서 {친구}이랑/랑 같이 쓰고 다녔다고 한다.', '둘째 날 비가 쏟아졌는데 우산이 없어서 모자만 쓰고 뛰었다고 한다.'], yes: '비는 한 방울도 안 왔다. 우산은 묶인 그대로 돌아왔다.' },
         { id: 'snack', name: '과자', w: 2, h: 1, kid: 1, say: '“이건 꼭 가져가야 돼.”', yes: '밤에 과자를 뜯었더니 옆방 애들까지 열 명이 몰려왔다고 한다.', no: '과자가 없어서 {친구} 것을 얻어먹었다고 한다. 다음에는 꼭 넣어 달란다.' },
-        { id: 'game', name: '보드게임', w: 2, h: 2, kid: 1, say: '“이거 있으면 애들이 다 우리 방으로 와.”', yes: '보드게임을 꺼냈더니 말도 안 해 본 애들까지 와서 같이 했다고 한다.', no: '밤에 할 게 없어서 다 같이 천장만 보고 누워 있었다고 한다.' },
+        { id: 'game', name: '보드게임', w: 2, h: 2, kid: 1, say: '“이거 있으면 애들이 다 우리 방으로 와.”', yes: '보드게임을 꺼냈더니 말도 안 해 본 애들까지 와서 같이 했다고 한다.', no: '보드게임을 두고 가서 둘째 날 낮에는 다들 심심해했단다.' },
         { id: 'torch', name: '손전등', w: 1, h: 1, kid: 1, say: '“담력 훈련 한대. 이거 있어야 돼.”', yes: '담력 훈련 때 손전등이 있어서 {아이}이/가 맨 앞에 섰다고 한다.', no: '담력 훈련 때 앞이 안 보여서 {친구} 옷을 붙잡고 따라갔다고 한다.' },
         { id: 'doll', name: '작은 인형', w: 1, h: 1, kid: 1, say: '“…그거 넣어 줘. 애들한테는 말하지 말고.”', yes: '인형은 베개 밑에 숨겨 놓고 잤는데 아무한테도 안 들켰다고 한다.', no: '인형이 없어서 첫날은 잠이 잘 안 왔다고 나한테만 말했다.' },
         { id: 'shoes', name: '슬리퍼', w: 2, h: 1, say: '“방에서만 신을 거야.”', yes: '슬리퍼를 가져온 애가 셋뿐이라 화장실 갈 때마다 빌려줬다고 한다.' },
         { id: 'book', name: '문제집', w: 1, h: 2, say: '“수련회에 문제집을 왜 가져가?”', yes: '문제집은 한 장도 안 펴고 그대로 돌아왔다. 무겁기만 했다고 한다.' },
-      ],
-    },
-    exam: {
-      place: 'roomDay',
-      tag: '수능 전날 밤',
-      title: '내일 시험장에 가져갈 가방',
-      text: '{아이}이/가 싸 놓은 가방이 너무 무거워서 열어 봤다. 문제집이 반이고 시험장에 못 가져가는 것도 셋이나 들어 있다.',
-      rule: '빨간 가위표는 끌어서 꺼내고, 노란 별 네 가지를 빈자리에 맞춰 넣어요.',
-      stake: '잘 챙기면 {아이}이/가 덜 긴장하고 시험에 더 집중해요. 잘못 챙겨도 시험은 볼 수 있어요.',
-      go: '가방 다시 싸기',
-      skip: '{아이}이/가 싼 대로 두기',
-      close: '지퍼 닫기',
-      start: { workbook: 0, workbook2: 2, phone: 4, watch0: 9, ear: 14, note: 10 },
-      items: [
-        { id: 'ticket', name: '수험표', w: 1, h: 1, must: 1, say: '“아까 책상에 뒀는데 여기 있었네.”', no: '수험표를 두고 가서 시험장 본부에서 다시 받았다고 한다. 들어가기도 전에 땀을 흘렸단다.' },
-        { id: 'idcard', name: '신분증', w: 1, h: 1, must: 1, say: '“학생증 말고 이거 가져가면 되지?”', no: '신분증이 없어서 본부에 가서 확인을 받고 들어갔다고 한다.' },
-        { id: 'lunch', name: '도시락통', w: 2, h: 2, must: 1, say: '“이거 넣을 자리는 있어야지. 내일 밥 담아 줘.”', no: '도시락이 가방에 안 들어가서 손에 따로 들고 갔다고 한다.' },
-        { id: 'watch', name: '바늘 시계', w: 1, h: 1, must: 1, say: '“교실에 시계가 없대. 이건 가져가도 된대.”', no: '교실에 시계가 없어서 시간이 얼마나 남았는지 몰라 불안했다고 한다.' },
-        { id: 'coat', name: '겉옷', w: 2, h: 2, say: '“더우면 벗고 추우면 입을게.”', yes: '히터 때문에 더웠다가 추웠다가 했는데 겉옷이 있어서 괜찮았다고 한다.' },
-        { id: 'seat', name: '방석', w: 2, h: 1, say: '“이거 독서실에서 쓰던 거야.”', yes: '의자가 딱딱했는데 방석이 있어서 살았다고 한다.' },
-        { id: 'choco', name: '초콜릿', w: 1, h: 1, say: '“하나만 까 놓으면 안 돼? 소리 나잖아.”', yes: '영어 듣기 전에 초콜릿을 하나 먹었더니 정신이 들었다고 한다.' },
-        { id: 'tissue', name: '휴지', w: 1, h: 1, say: '“콧물 나면 큰일이니까.”', yes: '옆자리 애가 코를 훌쩍거려서 휴지를 나눠 줬다고 한다.' },
-        { id: 'note', name: '오답 노트', w: 1, h: 2, say: '“쉬는 시간에 이것만 볼 거야.”', yes: '쉬는 시간에 오답 노트를 봤는데 거기 있던 게 진짜 나왔다고 한다.' },
-        { id: 'workbook', name: '수학 책', w: 2, h: 2, say: '“어차피 못 볼 건 아는데 없으면 불안해.”', yes: '문제집은 꺼내 보지도 못했다. 어깨만 아팠다고 한다.' },
-        { id: 'workbook2', name: '국어 책', w: 2, h: 2, say: '“한 권만 빼면 안 돼?”', yes: '문제집은 꺼내 보지도 못했다. 어깨만 아팠다고 한다.' },
-        { id: 'phone', name: '휴대폰', w: 1, h: 1, ban: 1, say: '“끄고 넣어 두면 되는 거 아니야?”', yes: '가방에 휴대폰이 있어서 1교시 전에 감독 선생님한테 냈다고 한다.' },
-        { id: 'watch0', name: '전자시계', w: 1, h: 1, ban: 1, say: '“숫자 나오는 건 안 된대.”', yes: '전자시계를 차고 있다가 안 된다고 해서 시험 전에 냈다고 한다.' },
-        { id: 'ear', name: '이어폰', w: 1, h: 1, ban: 1, say: '“아침에 노래 들으면서 가려고 했는데.”', yes: '이어폰도 못 가져간다고 해서 시험 전에 감독 선생님한테 냈다고 한다.' },
       ],
     },
   }
@@ -318,40 +290,35 @@ const playDays = (() => {
       say = (text, good) => text && lines.length < 3 && !lines.some((l) => l.text === tell(s, text)) && lines.push({ text: tell(s, text), good })
     const must = items.filter((v) => v.must),
       missed = must.filter((v) => !inside(v)),
-      banned = items.filter((v) => v.ban && inside(v)),
       liked = items.filter((v) => v.kid && inside(v))
     missed.slice(0, 2).forEach((v) => say(v.no, false))
-    banned.slice(0, 1).forEach((v) => say(v.yes, false))
     const umbrella = items.find((v) => v.rain)
     if (umbrella && rains) say(umbrella.rain[inside(umbrella) ? 0 : 1], inside(umbrella))
     // 넣은 것과 뺀 것이 하나씩은 꼭 나온다. 같은 물건을 싸도 집마다 다른 얘기가 나온다.
-    const rest = items.filter((v) => !v.must && !v.ban && !(v.rain && rains)),
+    const rest = items.filter((v) => !v.must && !(v.rain && rains)),
       by = (v) => roll(s, 'bag/' + v.id)
     const good = rest.filter((v) => inside(v) && v.yes).sort((a, b) => by(a) - by(b)),
       sorry = rest.filter((v) => !inside(v) && v.no).sort((a, b) => by(a) - by(b))
     const mix = [good[0], sorry[0], ...good.slice(1), ...sorry.slice(1)].filter(Boolean)
     for (const v of mix) say(inside(v) ? v.yes : v.no, inside(v))
     const ready = must.length - missed.length,
-      fx =
-        kind === 'camp'
-          ? [!missed.length ? '신뢰+2 피로-3' : missed.length < 3 ? '신뢰+1' : '', liked.length ? '친구+' + Math.min(4, liked.length + (packed.game != null ? 1 : 0)) : '', !missed.length ? '스스로+1' : '']
-          : [!missed.length && !banned.length ? '스트레스-6 집중+3 신뢰+2' : missed.length + banned.length < 3 ? '스트레스-3 신뢰+1' : '신뢰+1']
-    return { lines, ready, need: must.length, missed: missed.map((v) => v.id), banned: banned.map((v) => v.id), rains, wet: !!umbrella && rains && !inside(umbrella), fx: fx.filter(Boolean).join(' ') }
+      fx = [!missed.length ? '신뢰+2 피로-3' : missed.length < 3 ? '신뢰+1' : '', liked.length ? '친구+' + Math.min(4, liked.length + (packed.game != null ? 1 : 0)) : '', !missed.length ? '스스로+1' : '']
+    return { lines, ready, need: must.length, missed: missed.map((v) => v.id), rains, wet: !!umbrella && rains && !inside(umbrella), fx: fx.filter(Boolean).join(' ') }
   }
   const campOn = (turn, s) => turn === 50 && (turn !== s.turn || calmHome(s))
   function keepBag(s, kind, packed) {
     const r = settleBag(s, kind, packed)
     r.moved = r.fx ? applyEffects(s, r.fx) : []
-    s.flags[kind === 'camp' ? 'campBag' : 'examBag'] = { turn: s.turn, missed: r.missed, banned: r.banned, lines: r.lines.map((l) => l.text) }
-    if (kind === 'camp') took(s)
-    if (kind === 'camp') Object.assign(note(s, '수련회에 다녀온 날', r.lines.slice(0, 2).map((l) => l.text).join(' '), 'tripBus', true), { who: 'child', face: r.missed.length > 1 || r.wet ? 'sleepy' : 'cheer' })
+    s.flags.campBag = { turn: s.turn, missed: r.missed, lines: r.lines.map((l) => l.text) }
+    took(s)
+    Object.assign(note(s, '수련회에 다녀온 날', r.lines.slice(0, 2).map((l) => l.text).join(' '), 'tripBus', true), { who: 'child', face: r.missed.length > 1 || r.wet ? 'sleepy' : 'cheer' })
     return r
   }
   // 화면 없이 지나가는 집은 꼭 필요한 것부터 넣고 남는 자리에 이것저것 넣는다.
   function autoBag(s, kind) {
     const packed = {}
     for (const v of bags[kind].items.toSorted((a, b) => (b.must || 0) - (a.must || 0) || roll(s, 'bag/auto/' + a.id) - roll(s, 'bag/auto/' + b.id))) {
-      if (v.ban || /^(work)?book/.test(v.id)) continue
+      if (v.id === 'book') continue
       const at = firstRoom(kind, packed, v.id)
       if (at >= 0 && roll(s, 'bag/slip/' + v.id) > 0.12) packed[v.id] = at
     }

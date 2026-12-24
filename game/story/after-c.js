@@ -175,7 +175,7 @@ Object.assign(afterBook, {
   ],
   'h-shoes': [
     { t: '집안일을 혼자 다 맡았더니 이번에는 내가 지쳐서 현관에 주저앉았다. {짝}이/가 보더니 이제 반씩 하자고 했다. 오늘 설거지는 {짝}이/가 하는 중이다.', place: 'door', who: 'couple', face: 'sleepy', run: 'rest', emote: 'zzz', light: 'night', fx: '체력-1 부부+1' },
-    { t: '집안일 도와주는 분을 부르기로 한 한 달이 끝났다. 이틀 만에 싱크대에 그릇이 쌓였다. {짝}이/가 한 달만 더 부를까 하는데 이번 달은 돈이 없다.', w: 5, place: 'kitchen', who: 'couple', face: 'uneasy', run: 'rest', emote: '돈' },
+    { t: '집안일 도와주는 분을 부르기로 한 한 달이 끝났다. 이틀 만에 싱크대에 그릇이 쌓였다. {짝}이/가 한 달만 더 부를까 하는데 한 번에 6만 5천 원이라 우리가 하기로 했다.', w: 5, place: 'kitchen', who: 'couple', face: 'uneasy', run: 'rest', emote: '돈' },
     { t: '{짝}이/가 집에 와서도 차에서 안 내린다. 창밖을 보니 삼십 분째 실내등만 켜 놓고 앉아 있다. 내려가 보려다가 혼자 있고 싶은가 싶어 그냥 뒀다.', place: 'carsNight', who: 'partnerOnly', face: 'quiet', run: 'rest', emote: '...', light: 'night', fx: '부부-1' },
   ],
   'h-us-3': [
@@ -350,7 +350,7 @@ Object.assign(afterBook, {
   ],
   'f-who-goes': [
     { t: '할머니가 퇴원하시면서 내 손에 5만 원을 쥐여 주셨다. 수술 날 내가 굶고 온 게 계속 걸리셨던 거다. 안 받겠다고 실랑이를 하다가 결국 받아 왔다.', place: 'grandma', who: 'grandmaMe', face: 'home', run: 'rest' },
-    { t: '간병비를 세 집이 나눈 뒤로 가족 단톡방에 영수증이 올라온다. 귤값 8천 원은 누가 내냐는데 아무도 답이 없어서 그냥 내가 보냈다.', place: 'chat', who: 'meOnly', face: 'uneasy', run: 'phone', emote: '돈' },
+    { t: '간병비를 세 집이 나눈 뒤로 가족 단톡방에 영수증이 올라온다. 사과값 8천 원은 누가 내냐는데 아무도 답이 없어서 그냥 내가 보냈다.', place: 'chat', who: 'meOnly', face: 'uneasy', run: 'phone', emote: '돈' },
     { t: '{아이}이/가 할머니 병실에 문제집을 들고 갔다. 할머니가 옆 침대 분한테 우리 애가 중3이라고 자랑하셨다. {아이}은/는 창피하다면서도 그 옆에 앉아 두 쪽을 풀고 왔다.', place: 'hospital', who: 'grandma', face: 'proud', run: 'rest', fx: '의욕+1' },
   ],
   'f-envelopes': [

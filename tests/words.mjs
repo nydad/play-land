@@ -333,8 +333,52 @@ function* lines(node, path, seen = new Set()) {
     for (const [key, value] of Object.entries(node)) yield* lines(value, path + '.' + key, seen)
   }
 }
+// 엔진이 줄을 내보낼 때 채우는 이름표. 정말 채우는지는 바로 아래에서 엔진을 시켜 본다.
+const filled = { giftLines: { 언제: '중1', 번: '208' }, thingList: { 붙은학교: '물빛외고', 떨어진학교: '노을예고' } }
+done.add('againPicks')
 for (const name of Object.keys(e).filter((name) => !done.has(name) && typeof e[name] === 'object'))
-  for (const [path, text] of lines(e[name], name)) each(path, text)
+  for (const [path, text] of lines(e[name], name)) each(path, text, { extra: filled[name] })
+// 두 번째 겪는 집의 보기. 이어지지 않은 집, 둘째를 키우는 집, 그 아이가 부모가 된 집에서 저마다 읽는다.
+{
+  const plainRead = globalThis.read,
+    books = Object.fromEntries(Object.keys(e.againPicks).map((id) => [id, [[1, 0, 0, '']]]))
+  globalThis.read = (key, def) => (key === 'kipsi-picks-1' ? books : def)
+  for (const kind of ['', 'second', 'next'])
+    for (const [id, row] of Object.entries(e.againPicks)) {
+      const story = e.storyOf(id)
+      if (!story) {
+        faults.add(`againPicks ${id}: 그런 이야기가 없다`, '')
+        continue
+      }
+      const turns = turnsOf(story)
+      let met = false
+      homes.forEach((_, h) => {
+        const s = { ...stateFor(shots[h], turns[h % turns.length], row.if && ((z) => row.if(z, { i: 0 })), row.if), round: 2, elder: kind ? { ...homes[4].elder, kind, round: 1 } : null }
+        s.seen = { ...s.seen, [id]: undefined }
+        const p = e.recall.picks(s, story, 'me').find((p) => p.again)
+        if (!p) return
+        met = true
+        for (const [part, text] of [['보기', p.say], ['결과', p.then], ['탈', p.risk?.then]]) if (text != null) read(`againPicks.${id} ${kind} ${part}`, s, text)
+      })
+      if (!met) faults.add(`againPicks ${id} ${kind}: 새 보기가 어느 집에도 안 나온다`, '')
+    }
+  globalThis.read = plainRead
+}
+// 몸에 붙은 힘의 마지막 가을 줄과 고등학교에서 온 종이. 이름표를 엔진이 채운다.
+homes.forEach((_, h) => {
+  const s = structuredClone(shots[h].findLast((shot) => shot.turn < 114))
+  for (const { key, hobby } of globalThis.gifts.rows(s))
+    for (const turn of [114, 115, 116]) {
+      const z = { ...s, turn, sat: null, hush: 0, affair: null, gifts: { [key]: 'a' }, giftSeen: {}, history: s.history.map((row) => ({ ...row, board: Array(7).fill('hobby:' + hobby) })) }
+      const line = globalThis.gifts.echo(z)
+      if (line) readDone(`giftLines.${key}.last 화면`, z, line.text)
+    }
+  for (const [key, won] of Object.keys(e.highs).flatMap((k) => [[k, true], [k, false]])) {
+    const z = { ...structuredClone(s), turn: 69, week: 0, omen: null, affair: null, hush: 0, things: [], thingAt: null, high: { ...s.high, sent: { [key]: { open: 69, in: won } } } },
+      got = e.homeThings.line(z)
+    if (got) for (const text of [got.text, got.thing?.got]) if (text) readDone('thingList 고등학교 ' + (won ? '합격' : '불합격'), z, text)
+  }
+})
 
 // 4. 계절 화면과 가계부. 실제로 여는 순간의 상태로 만든다.
 shots.forEach((list) =>

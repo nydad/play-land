@@ -178,11 +178,11 @@ const {
     gym: ['학교 체육관', 23, 'campus:7', 'd'],
     hall: ['학교 강당', 23],
     counsel: ['학교 상담실', 5],
-    tripBus: ['수학여행 버스', 7, 'campus:9', 'd'],
+    tripBus: ['학교 버스', 7, 'campus:9', 'd'],
     editRoom: ['편집실', 26],
     examRoom: ['시험장', 27],
     interviewRoom: ['면접장', 5, 'campus:8', 'd'],
-    dawn: ['수능 날 새벽', 28, 'moments:1', 'c', { light: 'dawn' }],
+    dawn: ['수능 날 아침', 28, 'moments:1', 'c', { light: 'dawn' }],
     lunchbox: ['도시락 싸는 부엌', 21, 'moments2:5', 'l', { light: 'lamp' }],
     graduation: ['졸업식', 28, 'moments:4', 'd'],
     univ: ['대학 교정', 8],
@@ -314,7 +314,7 @@ const {
       [0, '현관'],
     ],
   }
-  // 나중에 온 그림(docs/art-request.md, 옛 요청서는 docs/art-history). 들어와 등록되면, 빌려 쓰던 자리 대신 이름표가 맞는 이야기에 쓴다.
+  // 나중에 온 그림(docs/art-request.md, 옛 요청서는 docs/history/art). 들어와 등록되면, 빌려 쓰던 자리 대신 이름표가 맞는 이야기에 쓴다.
   // [새 그림, 빌려 쓰던 자리, 이름표나 글에 있어야 할 말, 그 빛일 때만]
   const lent = [
     ['places:3', 'snack street', /고기|고깃|갈빗/],
@@ -337,6 +337,12 @@ const {
   function lentTo({ place, tag = '', light = '' }) {
     const hit = lent.find((v) => v.from.has(place) && v.tag.test(tag) && (!v.light || v.light.test(light)))
     return hit && listed(hit.to.split(':')[0]) ? hit.to : place
+  }
+  // ‘집에 가는 길’ 그림은 차 안이다. 걸어서 온 날은 우리 동네 길을, 버스를 탄 날은 버스 안을 보여 준다.
+  function homeward(place, { text = '', light = '' }, o) {
+    if (place !== 'wayHome' || /차 안|차에서|차에 |차를 |차 댈|창문을 내|운전|조수석|뒷자리|주차|신호|시동|택시/.test(text)) return place
+    if (/걸었|걸어[왔오갔]|걸으면|걷자|걸음|나란히 걷/.test(text)) return /night|dusk/.test(light) ? 'busStop' : 'area:' + (o.area || 0)
+    return /버스에서|버스 안/.test(text) && listed('places') ? 'places:6' : place
   }
   // 이름표 없이 철과 시간으로 갈아 끼우는 자리. 열쇠말은 그대로 둔다.
   function redecorated(key, o, light) {
@@ -1846,7 +1852,7 @@ const {
       lateDad: y >= 7,
       lateMom: y >= 9,
       name: s.name,
-      seed: s.seed | 0,
+      seed: s.seed >>> 0, // | 0 은 요즘 시각을 음수로 만들어 담임의 칸 번호가 어긋난다
       area: s.area,
       sat: !!s.sat,
       // 새 그림의 열(초5–6, 중, 고, 스무 살)과 지금 그림의 열(초3–4, 초5–6, 중, 고)
@@ -4171,7 +4177,7 @@ const {
   function tableauOf(s, scene, how) {
     const o = facts(s, scene.turn),
       work = scene.who === 'later' && (scene.job || jobs[scene.place]),
-      lent = lentTo(scene),
+      lent = homeward(lentTo(scene), scene, o),
       where = casting.placeOf({ ...scene, place: lent, run: how.run }, o, listed)
     if (listed('house2')) {
       const kept = s?.family && typeof homeThings !== 'undefined' && homeThings.rows
@@ -5438,19 +5444,38 @@ const {
     if (pic && !p.still) drawSteam(now, spot)
     pen.restore()
     // 집에 남은 물건과 같이 사는 동물(shelf.js). 배경과 똑같이 밀고 키운다.
-    if (pic && typeof homeShelf !== 'undefined' && typeof s !== 'undefined' && s) {
-      pen.save()
-      if (view) pen.setTransform(view.z, 0, 0, view.z, view.x, view.y)
-      else pen.setTransform(zoom, 0, 0, zoom, -W * (zoom - 1) * slide, down - H * (zoom - 1) * 0.6)
-      homeShelf.stage(pen, { s, spot, night: p.sky === 'night' || p.sky === 'dusk', now, still: p.still, cast: p.cast, unit: W / 557, turn: tableau?.facts?.turn })
-      pen.restore()
-    }
+    const shelfOn = pic && typeof homeShelf !== 'undefined' && typeof s !== 'undefined' && s,
+      shelf = (near) => {
+        const [z, x, y] = view ? [view.z, view.x, view.y] : [zoom, -W * (zoom - 1) * slide, down - H * (zoom - 1) * 0.6],
+          unit = W / 557,
+          back = (n, off) => (n - off) / z / unit,
+          people = alone ? [] : p.cast.map((a) => (view ? [view.x + p.way.x * W * view.z, 0.2 * miniSize(a, p, p.way.y, view.z)] : [standAt(p, a).x, 0.35 * standAt(p, a).size]))
+        pen.save()
+        pen.setTransform(z, 0, 0, z, x, y)
+        homeShelf.stage(pen, {
+          s,
+          spot,
+          night: p.sky === 'night' || p.sky === 'dusk',
+          now,
+          still: p.still,
+          unit,
+          turn: tableau?.facts?.turn,
+          near,
+          // 화면에 보이는 자리와 사람이 가리는 자리. 동물은 그 사이에 놓는다.
+          sight: { from: back(seen.x, x), to: back(seen.x + seen.w, x), floor: back(seen.y + seen.h, y) },
+          busy: people.map(([mid, half]) => [back(mid - half, x), back(mid + half, x)]),
+          close: !view && people.length > 1,
+        })
+        pen.restore()
+      }
+    if (shelfOn) shelf(false)
     if (spot.key === 'chat' && !spot.fresh && p.cast.length < 2) drawPhone(now, p)
     let lead = null
     for (const a of alone ? [] : p.cast) {
       const at = view ? drawMini(a, now, p, spot, view) : drawActor(a, now, p, spot)
       if (at && (a.role === 'child' || !lead)) lead = at
     }
+    if (shelfOn) shelf(true)
     if (outside.has(spot.no) && !spot.fresh && p.weather !== 'spark') drawFront(p.weather, now, p)
     drawEmote(p.emote || (p.act === 'talk' ? '...' : ''), lead, now, p)
     if (reveal < 1500) {
@@ -6595,7 +6620,7 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
         (near ? ` ${near.when}: ${near.name}.` : '') +
         (v.next
           ? left
-            ? ` ${v.next[2]}까지 ${left}달 남았어요.`
+            ? ` ${v.next[2]}까지 ${monthsSaid(left)} 남았어요.`
             : ` 이번 달에 ${v.next[2]}${particle(v.next[2], '이/가')} 있어요.`
           : ''),
     )

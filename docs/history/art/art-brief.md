@@ -1,3 +1,5 @@
+> 옛 기록이다. 지금 쓰는 요청서는 [docs/art-request.md](../../art-request.md) 하나다.
+
 # K-입시 이미지 제작 요청서
 
 > **2026-12-22 받음. 36장 모두 받아 검사를 통과했고, 게임에 들어가 있다.** 아래는 그때 보낸 요청서 그대로다.
@@ -52,9 +54,9 @@
 
 | 무엇을 만들 때 | 참조 그림 |
 | --- | --- |
-| 아이 | [kids](../../game/assets/kids.webp), [quiet](../../game/assets/quiet.webp), [focus](../../game/assets/focus.webp), [phone](../../game/assets/phone.webp) |
-| 부모와 주변 사람 | [family](../../game/assets/family.webp), [years](../../game/assets/years.webp) |
-| 장소와 장면 | [town](../../game/assets/town.webp), [after](../../game/assets/after.webp), [dream](../../game/assets/dream.webp), [season](../../game/assets/season.webp) |
+| 아이 | [kids](../../../game/assets/kids.webp), [quiet](../../../game/assets/quiet.webp), [focus](../../../game/assets/focus.webp), [phone](../../../game/assets/phone.webp) |
+| 부모와 주변 사람 | [family](../../../game/assets/family.webp), [years](../../../game/assets/years.webp) |
+| 장소와 장면 | [town](../../../game/assets/town.webp), [after](../../../game/assets/after.webp), [dream](../../../game/assets/dream.webp), [season](../../../game/assets/season.webp) |
 
 공통 프롬프트. 아래 모든 프롬프트 앞에 붙인다.
 

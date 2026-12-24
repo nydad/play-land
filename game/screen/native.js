@@ -4,7 +4,7 @@
 //   nativeApp.on            앱 안에서 돌고 있나
 //   nativeApp.keep(file)    그림을 사진첩에 저장한다. 화면에 띄울 한 줄을 돌려준다
 //   nativeApp.flush()       기기에 두는 저장 사본을 지금 끝까지 쓴다
-// 하는 일: 저장 사본, 뒤로 가기, 보내기와 저장, 앱이 뒤로 갈 때 저장, 앱다운 손맛.
+// 하는 일: 저장 사본, 뒤로 가기, 보내기와 저장, 앱이 뒤로 갈 때 저장, 앱다운 손맛. 손에 오는 떨림은 thump.js 가 앱의 도구를 바로 부른다.
 const nativeApp = (() => {
   const cap = globalThis.Capacitor
   if (!cap?.isNativePlatform?.()) return { on: false, keep: async () => '', flush: async () => {} }

@@ -12,6 +12,7 @@
     "@capacitor-community/admob",
     "@capacitor/app",
     "@capacitor/filesystem",
+    "@capacitor/haptics",
     "@capacitor/share",
     "@capgo/native-purchases"
   ],

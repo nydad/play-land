@@ -48,7 +48,7 @@ const homeLines = [
     t: '북한산에서 멧돼지가 내려왔다고 문자가 왔다. {아이}이/가 혼자 올 시간이라 버스 정류장까지 데리러 나갔다.' },
   { act: 'town', town: 0, st: [1, 2], months: [4], place: 'living', who: 'meOnly', run: 'rest', emote: '♪',
     light: 'dusk',
-    t: '불광천 벚꽃 축제 노래가 집까지 들린다. {아이}이/가 시험공부하는데 시끄럽다고 해서 창문을 닫고 선풍기를 틀어 줬다.' },
+    t: '불광천 벚꽃 축제 노래가 집까지 들린다. {아이}이/가 숙제하는데 시끄럽다고 해서 창문을 닫아 줬다. 닫아도 다 들린다.' },
   { act: 'town', town: 0, st: [1, 2], place: 'wayHome', who: 'me', face: 'home', run: 'talk', emote: '!',
     light: 'night',
     t: '은평구에도 신사동이 있다. 택시를 타고 신사동이라고만 했다가 강남으로 갈 뻔했다.' },

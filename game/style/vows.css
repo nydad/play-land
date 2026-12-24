@@ -278,6 +278,17 @@
   line-height: 1.5;
   color: var(--dim);
 }
+/* 작은 휴대폰은 그림이 쪽지보다 낮다. 까닭까지 다 읽히게 그림 아래로 내려온다. */
+@media (max-width: 810px) {
+  .frame:has(.vw-slip) {
+    z-index: 6;
+    overflow: visible;
+  }
+  #book .fl-slip:has(.vw-slip) {
+    top: 8px;
+    bottom: auto;
+  }
+}
 .vw-list,
 .vw-shelf {
   display: grid;

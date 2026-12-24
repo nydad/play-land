@@ -159,7 +159,7 @@ const miniKit = (() => {
   }
   function shake(key) {
     flash(key, 'mini-shake')
-    if (!quiet()) navigator.vibrate?.(35)
+    if (!quiet() && typeof thump === 'function') thump('heavy')
   }
   // 누르고 있는 동안만 켜지는 단추. 손가락이 밖으로 미끄러져도 놓친 것으로 치지 않는다.
   function hold(key, on, off) {
@@ -2327,8 +2327,7 @@ function examView(item) {
         bag: again ? '수능 날 저녁, 도로 들고 온 문제집' : '수능 날 저녁, 가벼워진 가방',
         listen: '수능 날 저녁, 붕어빵 봉투',
       }[how],
-      // 어젯밤에 같이 싼 가방 얘기(pack.js)도 집에 가면서 듣는다.
-      text + (how === 'ask' ? '' : (again || !s.flags.examBag?.lines?.length ? '' : ' ' + s.flags.examBag.lines[0]) + prayTalk()) + ' 성적표는 12월에 나온다.',
+      text + (how === 'ask' ? '' : prayTalk()) + ' 성적표는 12월에 나온다.',
       (total < 0 ? '신뢰' + total : '신뢰+' + total) +
         ' 스트레스-' +
         (how === 'ask' ? 1 : 5) +
@@ -2358,8 +2357,6 @@ function examView(item) {
   }
   const acts = { lunch: morning, bag: bagTime, gate, place: choosePlace, wait: waitThrough, meet, evening }
   if (!acts[day.at]) day.at = 'lunch'
-  // 고3 수능 전날 밤에는 가방부터 같이 싼다(pack.js). 다 싸면 여기로 돌아온다.
-  if (typeof packPlay !== 'undefined' && !again && day.at === 'lunch' && !s.flags.examBag) return packPlay.exam()
   acts[day.at]()
 }
 // 밤에 데리러 가는 길. 누르면 달리고 떼면 선다. 지킬 것은 둘뿐이다. 빨간불에 서기, 학교 앞에서는 시속 30까지.
@@ -2858,7 +2855,7 @@ function talkView(item = {}) {
             face(true)
             flash('kid', 'mini-hit', 300)
             sfx('tick')
-            if (!quiet()) navigator.vibrate?.(20)
+            if (!quiet() && typeof thump === 'function') thump('light')
           }
           if (time - lifted > 5000) {
             sfx('sad')

@@ -70,11 +70,11 @@
       }
     const apart = on(z, 'separate')
     return (
-      `<figure class="ye-years"><svg viewBox="40 0 240 130" shape-rendering="crispEdges" role="img" aria-label="${tell(z, '초5부터 고3까지 {아이} 신발이 지나가고 현관에 어른 신발만 남았다')}"><rect width="320" height="130" fill="#d8c8b2"/>` +
+      `<figure class="ye-years"><svg viewBox="40 0 240 130" shape-rendering="crispEdges" role="img" aria-label="${tell(z, '초5부터 고3까지 {아이} 신발이 지나가고 현관에 어른 신발이 놓여 있다')}"><rect width="320" height="130" fill="#d8c8b2"/>` +
       [0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<rect x="${i * 40}" y="${20 + (i % 2) * 55}" width="40" height="55" fill="#cbb9a3"/>`).join('') +
       [2, 3, 4, 5, 6, 7, 8, 9].map(step).join('') +
       `<g class="ye-stay">${pair('adult', colors.me, mine(z), apart ? 160 : 110, 118)}${apart ? '' : pair('adult', colors.partner, z.family.mom ? 1.12 : 1, 212, 118)}</g></svg>` +
-      `<figcaption>${tell(z, apart ? '현관에 내 신발만 남았다.' : '현관에 내 신발과 {짝} 신발만 남았다.')}</figcaption></figure>`
+      `<figcaption>${tell(z, '이제 현관에 {아이} 신발이 없다.')}</figcaption></figure>`
     )
   }
 
@@ -96,7 +96,7 @@
         n.setAttribute('aria-pressed', k === i)
       })
       box.querySelector('.ye-tell').innerHTML =
-        `<p>${askTalk.rule(s, r)}</p><div><small>2월까지 해내면</small>${movedRow(readEffects(asks.giftOf(s, r.who, true)))}</div>`
+        `<p>${askTalk.rule(s, r)}</p><div><small>${askTalk.due(s, r)} 해내면</small>${movedRow(readEffects(asks.giftOf(s, r.who, true)))}</div>`
       const go = box.querySelector('.yr-go')
       go.disabled = false
       go.textContent = '이 부탁에 별 붙이기'

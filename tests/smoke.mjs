@@ -325,8 +325,8 @@ async function play(w, p, url) {
   await page.goto(url)
   await page.waitForTimeout(700)
   w.at('시작 화면')
-  if (has('--site') && !(await page.getByRole('link', { name: /play land/i }).first().isVisible().catch(() => false)))
-    w.wrong('첫 화면에 게임 목록으로 돌아가는 링크가 보이지 않는다')
+  // 이 게임만 따로 파는 판이라 여러 게임의 목록으로 나가는 링크가 없어야 한다.
+  if (await page.getByRole('link', { name: /play land/i }).count()) w.wrong('첫 화면에 다른 게임 목록으로 나가는 링크가 남아 있다')
   if (from)
     await page.evaluate(
       ([text, n, empty]) => {

@@ -15,6 +15,7 @@ const recall = (() => {
     freshSeat = 9,
     // 글자 수로 잰 크기. 한 판에 6천 자쯤 는다. 브라우저의 저장 자리 5백만 자를 앨범과 나눠 쓴다.
     most = 60000,
+    longest = 100,
     from = (key, def) => (typeof read === 'function' ? read(key, def) : null) ?? def,
     acting = () => typeof preview !== 'undefined' && !!preview,
     roundNow = (s) => s.round || (typeof roundOf === 'function' ? roundOf(s) : 1)
@@ -37,14 +38,12 @@ const recall = (() => {
     if (now.trim()) out.push(now.trim())
     return out
   }
-  // 결과의 첫 문장. 너무 짧으면 다음 문장까지, 길면 말이 끊기는 데서 자른다.
+  // 결과의 첫 문장. 너무 짧으면 다음 문장까지 잇는다. 중간에서 자르면 어떻게 됐는지 모르게 되어, 한 문장은 통째로 적는다.
   function brief(text) {
     const list = sentences(String(text || ''))
     let out = list.shift() || ''
     while (list.length && out.length < 16 && out.length + list[0].length < 44) out += ' ' + list.shift()
-    if (out.length <= 48) return out
-    const cut = out.slice(0, 46).lastIndexOf(' ')
-    return out.slice(0, cut > 20 ? cut : 46).replace(/[,.“‘]$/, '') + '…'
+    return out.slice(0, longest)
   }
   // 자리가 넘치면 두 번 전에 고른 것, 오래된 회차의 결과 글, 오래된 회차의 순서로 버린다.
   function trimmed(book) {
@@ -76,7 +75,7 @@ const recall = (() => {
             const good = (Array.isArray(rows) ? rows : [])
               .filter((r) => Array.isArray(r) && whole(r[0], 9999) && whole(r[1], freshSeat) && whole(r[2], 1))
               .slice(0, 2)
-              .map(([n, i, bad, got]) => [n, i, bad, ...(typeof got === 'string' ? [got.replace(/[<>&"]/g, '').slice(0, 60)] : [])])
+              .map(([n, i, bad, got]) => [n, i, bad, ...(typeof got === 'string' ? [got.replace(/[<>&"]/g, '').slice(0, longest)] : [])])
             return /^[\w-]{1,60}$/.test(id) && !/^__/.test(id) && good.length ? [[id, good]] : []
           }),
         ),

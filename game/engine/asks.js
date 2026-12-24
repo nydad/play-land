@@ -23,26 +23,33 @@
       const n = [1, 2, 3, 4, 5].map((k) => sum(rows.map((r) => nightsOf(r.board, (x) => x === 'hobby:' + k) * weeks)))
       return { n: Math.max(...n), k: indexMax(n) + 1 }
     }
+  // 중학교와 고등학교에 막 간 해. 학원이 늘고 쉬는 저녁과 취미가 줄어서, 작년 것을 그대로 바라면 아무도 못 한다.
+  const fresh = (y) => [4, 7].includes(y),
+    grows = (s) => fresh(year(s)),
+    // 통장이 제일 많이 주는 해. 초6, 중1, 고1에는 늘리자고 하지 않고 마이너스만 막자고 한다.
+    costly = (y) => [3, 4, 7].includes(y)
   // who 누가, about 무엇을 보나(같은 것을 보는 부탁은 한 해에 하나만), unit 세는 말
   // from 첫해, by 한 걸음, top 꼭대기(초5부터 고3까지 학년마다)
+  // keep 그 해에는 작년 것을 안 보고 첫해만큼 다시 부탁한다
   // each 그 달을 셀까, count 한 해를 한꺼번에 셈하는 부탁, may 이 집에 낼 수 있나, vow 다짐과 같은 내용
   // help 계절 카드 가운데 무엇이 도움이 되나. 저녁으로 세는 부탁은 시간표를 직접 견준다(fits)
   const kinds = {
     table: { who: 'child', about: 'table', art: 'family', unit: '번', from: 36, by: 12, top: [48, 48, 48, 48, 48, 48, 48, 44], count: (s, rows) => sum(rows.map((r) => nightsOf(r.board, (k) => k === 'family') * weeks)), may: (s) => !dorm(s) && !apart(s), fits: (b) => nightsOf(b, (k) => k === 'family'), vow: 'table' },
-    light: { who: 'child', about: 'load', art: 'academy', unit: '달', from: 6, by: 2, top: 10, per: (s, avg) => limit(Math.round(avg.lessons - 0.3), 1, 4), each: (r, a) => lessonsIn(r.board) <= a.per, may: (s, avg) => !dorm(s) && avg.lessons >= 1.6, fits: (b, a) => +(lessonsIn(b) <= a.per), vow: 'two none' },
-    hobby: { who: 'child', about: 'hobby', art: 'hobby', unit: '번', from: 36, by: 12, top: [96, 96, 84, 84, 84, 60, 60, 48], count: (s, rows) => hobbyOf(rows).n, may: (s) => !dorm(s), fits: (b) => Math.max(...[1, 2, 3, 4, 5].map((k) => nightsOf(b, (x) => x === 'hobby:' + k))) },
+    light: { who: 'child', about: 'load', art: 'academy', unit: '달', from: 5, by: 1, top: 9, per: (s, avg) => limit(Math.round(avg.lessons - 0.3) + (grows(s) ? 1 : 0), 1, 4), each: (r, a) => lessonsIn(r.board) <= a.per, may: (s, avg) => !dorm(s) && avg.lessons >= 1.6, fits: (b, a) => +(lessonsIn(b) <= a.per), vow: 'two none' },
+    hobby: { who: 'child', about: 'hobby', art: 'hobby', unit: '번', from: 28, by: 8, top: 48, keep: fresh, count: (s, rows) => hobbyOf(rows).n, may: (s) => !dorm(s), fits: (b) => Math.max(...[1, 2, 3, 4, 5].map((k) => nightsOf(b, (x) => x === 'hobby:' + k))) },
     drive: { who: 'child', about: 'drive', art: '열정', unit: '달', from: 3, by: 1, top: [11, 11, 10, 9, 8, 8, 7, 7], each: (r) => r.drive >= 55, help: { dir: ['like'] } },
-    us: { who: 'partner', about: 'couple', art: '부부', unit: '달', from: 3, by: 3, top: 6, each: (r) => r.role === 'us', may: (s) => !apart(s), help: { role: ['us'] }, vow: 'us' },
-    bond: { who: 'partner', about: 'couple', art: '부부', unit: '달', from: 3, by: 1, top: [10, 9, 7, 6, 6, 6, 6, 6], each: (r) => r.bond >= 50, may: (s) => !apart(s) && s.부부 >= 38, help: { role: ['us'] }, vow: 'us' },
-    black: { who: 'partner', about: 'money', art: '현금', unit: '달', from: 8, by: 1, top: 12, each: (r) => r.cash >= 0, may: (s) => s.현금 >= 0, help: { role: ['work'], dir: ['save'] }, vow: 'red' },
-    save: { who: 'partner', about: 'money', art: '현금', unit: '돈', step: (old) => (old < 0 ? 1 : old < 100 ? 100 : old < 200 ? 200 : null), first: 1, count: (s, rows, a) => Math.round(s.현금 - a.from.cash), help: { role: ['work'], dir: ['save'] } },
+    us: { who: 'partner', about: 'couple', art: '부부', unit: '달', from: 6, by: 1, top: 9, each: (r) => r.role === 'us', may: (s) => !apart(s), help: { role: ['us'] }, vow: 'us' },
+    bond: { who: 'partner', about: 'couple', art: '부부', unit: '달', from: 3, by: 1, top: [10, 9, 7, 6, 6, 6, 6, 6], each: (r) => r.bond >= 50, may: (s) => !apart(s) && s.부부 >= 40, help: { role: ['us'] }, vow: 'us' },
+    black: { who: 'partner', about: 'money', art: '현금', unit: '달', from: 11, by: 1, top: [12, 12, 12, 12, 12, 12, 12, 11], keep: costly, each: (r) => r.cash >= 0, may: (s) => s.현금 >= 0, help: { role: ['work'], dir: ['save'] }, vow: 'red' },
+    save: { who: 'partner', about: 'money', art: '현금', unit: '돈', step: (old) => (old < 50 ? 50 : old < 100 ? 100 : old < 200 ? 200 : null), first: 50, count: (s, rows, a) => Math.round(s.현금 - a.from.cash), may: (s) => !costly(year(s)), help: { role: ['work'], dir: ['save'] } },
     tired: { who: 'teacher', about: 'load', art: '피로', unit: '달', from: 6, by: 1, top: 11, each: (r) => r.tired < 55, help: { dir: ['easy'] }, vow: 'tired' },
     stress: { who: 'teacher', about: 'stress', art: '스트레스', unit: '달', from: 3, by: 1, top: [11, 11, 10, 9, 8, 8, 7, 6], each: (r) => r.stress < 60, help: { dir: ['easy'] } },
-    subject: { who: 'teacher', about: 'study', art: 'self', unit: '점', from: 5, by: 1, top: 9, count: (s, rows, a) => Math.floor(s[skills[a.sub]] - a.from.skills[a.sub]), help: { dir: ['study'] } },
-    rest: { who: 'teacher', about: 'load', art: 'rest', unit: '달', from: 5, by: 2, top: 10, per: (s, avg) => limit(Math.ceil(avg.rest + 0.1), 1, 3), each: (r, a) => nightsOf(r.board, (k) => k === 'rest') >= a.per, may: (s, avg) => !dorm(s) && avg.rest < 2.5, fits: (b, a) => +(nightsOf(b, (k) => k === 'rest') >= a.per), vow: 'rest' },
+    subject: { who: 'teacher', about: 'study', art: 'self', unit: '점', from: 5, by: 1, top: 9, count: (s, rows, a) => Math.floor((s.asks?.sat?.[a.sub] ?? s[skills[a.sub]]) - a.from.skills[a.sub]), help: { dir: ['study'] } },
+    rest: { who: 'teacher', about: 'load', art: 'rest', unit: '달', from: 5, by: 1, top: 9, per: (s, avg) => limit(Math.ceil(avg.rest + (grows(s) ? -0.6 : 0.1)), 1, 3), each: (r, a) => nightsOf(r.board, (k) => k === 'rest') >= a.per, may: (s, avg) => !dorm(s) && avg.rest < 2.5, fits: (b, a) => +(nightsOf(b, (k) => k === 'rest') >= a.per), vow: 'rest' },
   }
   // 작년보다 한 걸음 위. 학년이 오르면 어려워지는 것은 꼭대기(top)를 낮춘다. 작년에 벌써 꼭대기까지 갔으면 부탁이 안 된다.
   function stepOf(k, y, old) {
+    if (k.keep?.(y)) return k.from
     if (k.step) return old == null ? k.first : k.step(old)
     const top = Array.isArray(k.top) ? k.top[limit(y - 2, 0, 7)] : k.top
     return old == null ? Math.min(k.from, top) : old >= top ? null : limit(old + k.by, Math.min(k.from, top), top)
@@ -137,6 +144,8 @@
   // ── 달을 닫을 때와 한 해의 끝 ──
   function month(s) {
     if (s.asks?.y === year(s) && !s.asks.done) {
+      // 수능을 보고 나면 공부를 놓는다. 고3 과목은 수능 본 달의 실력으로 센다.
+      if (s.turn === 116) s.asks.sat = skills.map((k) => s[k])
       const row = s.asks.list[s.asks.star]
       // 별 붙인 부탁을 미리 다 채운 달에는 냉장고 앞에서 한 장면을 본다.
       if (!s.asks.told && standingOf(s, row).state === 'done' && s.turn < lastOf(s.asks.y) - 1) {
@@ -151,8 +160,9 @@
     }
     if (typeof klass !== 'undefined' && s.turn % 12 === 11) klass.deal(s)
   }
-  const gifts = { child: '신뢰+4 의욕+3', partner: '부부+4 의욕+3', teacher: '꾸준+4 의욕+3' },
-    apartGift = '체력+4 의욕+3',
+  // 1년을 지킨 값이라 하루의 고르기(보통 5~6)보다 커야 한다.
+  const gifts = { child: '신뢰+8 의욕+5', partner: '부부+8 의욕+5', teacher: '꾸준+7 의욕+5' },
+    apartGift = '체력+8 의욕+5',
     small = { child: '신뢰+2', partner: '부부+2', teacher: '꾸준+2' }
   const giftOf = (s, who, star) => (who === 'partner' && apart(s) ? (star ? apartGift : '체력+2') : (star ? gifts : small)[who])
   // 3월에 쪽지 밑에 적어 준 숫자 그대로 준다. 꽉 찬 수치만 덜 오른다.

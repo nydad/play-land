@@ -808,6 +808,13 @@ const admitKit = (() => {
     소신: '열 명이 내면 한두 명쯤 붙어요',
     무리: '성적이나 실기가 많이 모자라거나 수능 최저를 못 맞춰요',
   }
+  // 지원자가 몰리거나 줄 거라는 소식이 난 해에는 이름표만큼 안 붙는다. 그해에는 올해 셈으로 적어야 걱정 한 줄과 어긋나지 않는다.
+  function chanceLine(p) {
+    const news = p.regular ? 0 : tideNews(s)
+    if (!news) return fitChance[p.fit[0]]
+    const n = Math.min(9, Math.round(10 * riskIn(s, [[p.c, p.know ? p.delta : deltaIn(p.c, fits.indexOf(p.gap)), p.room]]).many))
+    return (news > 0 ? '올해는 지원자가 많아서 ' : '올해는 지원자가 줄어서 ') + (n ? '열 명이 내면 ' + count[n] + ' 명쯤 붙어요' : '거의 못 붙어요')
+  }
   // 작년 합격선과 우리 성적을 나란히 적는다. 수시는 내신 등급, 정시는 백분위다(school.js 의 lineWords, ourWords).
   // 실기와 논술은 내신으로 뽑지 않으니 합격선이라고 하지 않고, 작년에 붙은 아이들의 내신만 알려 준다.
   const sideBySide = ({ c, regular, score }) => {
@@ -993,7 +1000,7 @@ const admitKit = (() => {
           (blank ? '등급 없음' : big(ours)) +
           '</strong></span></span>'
         : '<span class="ad-vs none">' + fitSay[p.gap[0]] + (p.know ? '.' : '. 소문으로 들은 거예요.') + '</span>') +
-      (chance ? '<span class="ad-odds">' + (low ? '수능 최저를 못 맞추면 떨어져요' : fitChance[p.fit[0]]) + '.</span>' : '') +
+      (chance ? '<span class="ad-odds">' + (low ? '수능 최저를 못 맞추면 떨어져요' : p.fit[0] === '무리' ? '작년에 붙은 아이들보다 많이 모자라요' : chanceLine(p)) + '.</span>' : '') +
       notes.filter((v) => keep.includes(v[0])).map((v) => '<span class="' + v[1] + '">' + v[2] + '</span>').join('') +
       more
     )
@@ -2133,7 +2140,7 @@ function mockView(item = s.queue[0]) {
     )
   if (K.phone())
     return write(
-      K.head(month(s) + '월 모의고사', again && s.repeatMode === 3 ? '학원에서 문자로 온 성적' : '집에 와서 채점했다') +
+      K.head(month(s) + '월 모의고사 등급', again && s.repeatMode === 3 ? '학원에서 문자로 온 성적' : '집에 와서 채점했다') +
         gradeRow(t, last, true) +
         averageMark(s, pct, last, last && (again && first ? '작년 수능' : (((last.turn + 2) % 12) + 1) + '월'), () =>
           modal(
@@ -2658,7 +2665,7 @@ function applicationDesk(regular) {
       name = (id) => colleges[id].school,
       quiet = entries.filter((id) => !regular && levelOf(id) > 1 && quietAt(s, colleges[id])),
       tight = entries.filter((id) => { const p = K.plan(colleges[id], regular); return p.floor != null && p.room < 1 }).length
-    const some = many < 0.8 ? '한 곳도 붙기 어렵고' : '보통 ' + K.count[limit(Math.round(many), 1, 6)] + ' 곳쯤 붙고'
+    const some = fall > 5 ? '한 곳도 붙기 어렵고' : many < 1.5 ? '붙어도 한 곳쯤이고' : '보통 ' + K.count[limit(Math.round(many), 1, 6)] + ' 곳쯤 붙고'
     return (
       '<div class="ad-worry"><p>' +
       (news ? '<b>' + (news > 0 ? '올해는 지원자가 많아서 합격선이 오를 거래요.' : '올해는 지원자가 줄어서 합격선이 내려갈 거래요.') + '</b> ' : '') +
@@ -3097,8 +3104,7 @@ function applicationDesk(regular) {
   }
   // 왜 이 대학인지 한 줄. 나중에 후회할 일부터, 그다음에 우리 집 얘기, 그다음에 내민 사람의 말이다.
   function reason(i, c) {
-    const p = K.plan(c, regular),
-      at = offerCosts(s, c)
+    const p = K.plan(c, regular)
     if (p.floor === false) return [K.floorGap(c), 'no']
     // 과학고에서 의대를 쓰면 왜 멀리 뜨는지 까닭이 보여야 한다(school.js 의 cold, highs.js 의 doc).
     if (!regular && year(s) < 10 && wentTo(s) === 'sci' && doctorish(c)) return ['우리 학교는 의대와 약대 원서를 안 도와줘요. 그만큼 붙기 어려워요.', 'no']
@@ -3122,12 +3128,12 @@ function applicationDesk(regular) {
     if (i === 3 && p.real[0] === '소신' && nth === Math.floor(roll(s, '현수막', 0) * 3))
       return ['붙으면 학원 건물에 현수막이 걸린대요.', '']
     if (i === 4 && c.kind === '논술') return ['원서만 내고 시험 보러 안 오는 사람이 많대요.', '']
-    if (i === 4 && p.quiet) return ['작년에 지원자가 적었던 데라 올해도 적을 거래요.', '']
+    if (i === 4 && p.quiet) return ['{이웃} 엄마 말로는 올해도 지원자가 적을 거래요.', '']
     if (i === 5) {
-      const said = ['학교 밥이 맛있대요. ', '학교 앞에 시장이 있대요. ', '절에서 만난 분 손자가 다닌대요. ']
+      const said = ['학교 밥이 맛있대요.', '학교 앞에 시장이 있대요.', '절에서 만난 분 손자가 다닌대요.']
       return [
-        said[(Math.max(0, nth) + Math.floor(roll(s, '할머니 말', 0) * 3) + (again ? 1 : 0)) % 3] +
-          (c.free ? '등록금도 0원이에요.' : at.local ? '집에서 다녀요.' : ''),
+        // 등록금과 집에서 다니는지는 학교 이름 밑에 벌써 적혀 있다.
+        said[(Math.max(0, nth) + Math.floor(roll(s, '할머니 말', 0) * 3) + (again ? 1 : 0)) % 3],
         '',
       ]
     }
@@ -3532,7 +3538,7 @@ function applicationDesk(regular) {
           '<p>수능에서 어느 등급까지는 받아야 붙는 곳도 있어요(수능 최저). 작년에 지원자가 적었던 곳은 그 숫자를 보고 올해 몰리기 쉬워요. ' +
           '예비 번호를 받으면 앞사람이 다른 대학으로 가야 차례가 와요. 교과는 빠지는 사람이 많고, 논술은 거의 없어요.</p>') +
       '<p>작년 합격선은 작년에 붙은 아이가 100명이라면 그중 70번째 아이의 성적이에요. 올해 합격선은 발표가 나야 알아요.</p>' +
-      '<p>‘안정’은 열 명이 내면 여덟 명쯤 붙는 곳이에요. ‘적정’은 네 명쯤, ‘소신’은 한두 명쯤 붙고, ‘무리’는 거의 못 붙어요.</p>' +
+      '<p>‘안정’은 열 명이 내면 여덟 명쯤 붙는 곳이에요. ‘적정’은 네 명쯤, ‘소신’은 한두 명쯤 붙고, ‘무리’는 거의 못 붙어요. 지원자가 많은 해에는 이보다 덜 붙어요.</p>' +
       T(
         '<p>봉투에 적힌 ‘좋아’나 ‘글쎄’는 {아이} 마음이에요. ‘담임이 권함’처럼 적힌 것은 그 원서를 쓰자고 한 사람이에요. ' +
           '직접 찾아볼 때는 {아이}이/가 관심 있는 곳에 ♥가 붙어요.</p>',
@@ -8549,10 +8555,10 @@ function endChoice() {
         ? K.small(
             T(
               !s.broken
-                ? '그동안 {아이} 부탁을 {들음}번 들어줬고, 약속은 한 번도 어기지 않았어요.'
+                ? '그동안 {아이}이/가 하자는 대로 보낸 계절이 {들음}번이에요.'
                 : s.pledges
-                  ? '그동안 {아이} 부탁을 {들음}번 들어줬고, 약속을 {어김}번 어겼어요.'
-                  : '그동안 {아이}과/와 한 약속을 {어김}번 어겼어요.',
+                  ? '그동안 {아이}이/가 하자는 대로 보낸 계절이 {들음}번이에요. 넣어 준다던 원서를 뺀 적도 {어김}번 있어요.'
+                  : '그동안 {아이}한테 넣어 준다던 원서를 {어김}번 뺐어요.',
               { 들음: s.pledges, 어김: s.broken },
             ),
           )

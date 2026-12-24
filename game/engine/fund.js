@@ -198,6 +198,12 @@ function fundRows(s) {
   return rows
 }
 const fundReach = (have) => fundGoals.findLast(([v]) => have >= v)
+// 졸업하고 남은 돈이 몇 학기 등록금인지. 아이가 실제로 내는 한 학기 값으로 센다. 예전 저장에는 그 값이 없어 평균으로 센다.
+function fundLeft(paid) {
+  if (!(paid.term > 0)) return (fundReach(paid.left)?.[1] || '') && fundReach(paid.left)[1] + ' 치'
+  const n = Math.floor(paid.left / paid.term)
+  return n >= paid.rest ? '졸업할 때까지 낼' : n >= 8 ? '네 해 치' : n >= 6 ? '세 해 치' : n >= 4 ? '두 해 치' : n >= 2 ? '한 해 치' : n ? '한 학기 치' : ''
+}
 const fundMan = (n) => Math.round(n).toLocaleString('ko-KR') + '만'
 // 졸업하는 날. 봄에 갈 학교에 낼 돈을 대학 통장, 살림 통장, 학자금 대출 차례로 낸다. endings.js 의 enroll 이 부른다.
 function settleTuition(s, cost) {
@@ -206,10 +212,11 @@ function settleTuition(s, cost) {
     from = Math.min(had, need),
     cash = Math.min(need - from, Math.max(0, s.현금)),
     loan = need - from - cash
-  if (from) fundBook(s, -from, '첫 등록금' + (cost.deposit ? '과 자취방 보증금' : ''), 'pay')
+  if (from) fundBook(s, -from, (cost.free ? '첫 학기에 쓸 돈' : '첫 등록금') + (cost.deposit ? '과 자취방 보증금' : ''), 'pay')
   s.대학통장 = had - from
   s.현금 -= cash
-  const paid = { turn: s.turn, need, had, from, cash, loan, left: s.대학통장 }
+  const paid = { turn: s.turn, need, had, from, cash, loan, left: s.대학통장, ...(cost?.free && { free: true }) }
+  if (need && !cost.free) Object.assign(paid, { term: cost.fee - cost.aid, rest: (cost.terms || 8) - 1 })
   if (s.fund) s.fund.closed = paid
   return paid
 }
@@ -221,10 +228,16 @@ function fundEnding(s) {
     return f.had >= 100
       ? `대학 통장에는 ${fundMan(f.had)} 원이 그대로 있다. 어디에 쓸지는 {아이}이/가 정하기로 했다.`
       : ''
+  if (f.free)
+    return f.loan
+      ? '대학 통장을 다 털고도 첫 학기에 쓸 돈이 모자랐다.'
+      : f.cash
+        ? '등록금은 0원이었지만 대학 통장을 다 털고도 살림 통장에서 더 보탰다.'
+        : `등록금이 0원이라 첫 학기에 쓸 돈을 내고도 대학 통장에 ${fundMan(f.left)} 원이 남았다.`
   if (f.loan) return '대학 통장을 다 털고도 첫 등록금이 모자랐다.'
-  const reach = fundReach(f.left)
+  const reach = fundLeft(f)
   return reach
-    ? `등록금을 내고도 대학 통장에 ${reach[1]} 치 등록금이 더 남았다.`
+    ? `첫 등록금을 내고도 대학 통장에 ${reach} 등록금이 더 남았다.`
     : f.cash
       ? '대학 통장을 다 털고, 모자란 등록금은 살림 통장에서 보탰다.'
       : `첫 등록금은 ${stamp({ turn: s.fund.from })}부터 부은 대학 통장에서 냈다.`
@@ -593,9 +606,13 @@ const storiesFund = [
     who: 'couple',
     tone: 'tired',
     alarm: 'pay',
-    title: '재수 학원비 낼 돈이 없다',
-    text: '재수 학원비 낼 날이 3일 남았는데 돈이 없다. {짝}이/가 대학 통장을 꺼내 왔다. 대학 가려고 쓰는 거니까 써도 되지 않냐는데, 말은 맞아도 둘 다 선뜻 ' +
-      '손이 안 간다.',
+    title: '재수 학원비는 어디서 내나',
+    // 살림 통장에 이번 달 낼 돈이 있는 집에 ‘돈이 없다’고 하면 화면의 숫자와 어긋난다
+    text: (s) =>
+      (s.현금 >= s.repeatFee
+        ? `재수 학원비가 11월까지 달마다 ${s.repeatFee}만 원씩 나간다. 다 더해 본 {짝}이/가 대학 통장을 꺼내 왔다. `
+        : '재수 학원비 낼 날이 3일 남았는데 돈이 없다. {짝}이/가 대학 통장을 꺼내 왔다. ') +
+      '대학 가려고 쓰는 거니까 써도 되지 않냐는데, 말은 맞아도 둘 다 선뜻 손이 안 간다.',
     pick: [
       {
         say: '대학 통장에서 250만 원을 꺼낸다',
@@ -751,18 +768,19 @@ function fundLast(s, c, paid) {
     return paid.had >= 100
       ? `마지막 줄에 ${fundMan(paid.had)} 원이 찍혔다. 아직 쓸 데가 정해지지 않은 돈이다. {짝}이/가 통장을 {아이}에게 줬다. 뭘 하든 이걸로 시작하라고 했다.`
       : `마지막 줄에 ${fundMan(paid.had)} 원이 찍혔다. {짝}이/가 말했다. “이걸로 고기나 먹자.” {아이}이/가 제일 먼저 일어났다.`
-  const place = `${c.school} 첫 등록금`
+  // 등록금이 0원인 국립대는 기숙사비나 방값만 낸다
+  const place = `${c.school} ${c.free ? '첫 학기에 쓸 돈' : '첫 등록금'}`
   if (paid.loan && !paid.had)
     return `${place}이 ${fundMan(paid.need)} 원이다. 대학 통장은 비어 있고 살림 통장도 모자라서 학자금 대출을 ${fundMan(paid.loan)} 원 받았다. {아이}이/가 서류에 자기 이름을 직접 썼다. 시작부터 빚을 지게 한 것 같아 미안했다.`
   if (paid.loan)
     return `${place} ${fundMan(paid.need)} 원에 통장에 든 돈을 다 넣었다. 그래도 모자라서 학자금 대출을 ${fundMan(paid.loan)} 원 받았다. {아이}이/가 서류에 자기 이름을 쓰면서 이건 자기가 갚겠다고 했다.`
   if (paid.cash)
     return `${place}을 내고 나니 대학 통장에 0원이 찍혔다. 모자란 ${fundMan(paid.cash)} 원은 살림 통장에서 보탰다. 0원에서 시작해서 다시 0원이 됐지만, 그동안 모아 두길 정말 잘했다.`
-  const reach = fundReach(paid.left),
+  const reach = fundLeft(paid),
     asked = s.fund.book.some((r) => r.kind === 'miss')
       ? '“이때는 왜 몇 달 동안 돈을 안 넣었어?” 그때 우리 집에 돈이 없었다고 말해 줬다.'
       : '“매달 하루도 안 늦고 넣었네?” 자동이체라서 그렇다고 {짝}이/가 바로 말했다.'
   return reach
-    ? `${place}을 내고도 ${fundMan(paid.left)} 원이 남았다. ${reach[1]} 치 등록금이 더 있는 셈이다. {아이}이/가 통장을 받아 들고 물었다. ${asked}`
+    ? `${place}을 내고도 ${fundMan(paid.left)} 원이 남았다. ${c.free ? '' : `${reach} 등록금이 더 있는 셈이다. `}{아이}이/가 통장을 받아 들고 물었다. ${asked}`
     : `${place}을 대학 통장에서 냈다. ${fundMan(paid.left)} 원이 남았다. 다달이 넣을 때는 힘들었는데, 막상 이럴 때 쓰니까 모아 두길 잘했다 싶다.`
 }

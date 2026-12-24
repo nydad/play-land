@@ -119,7 +119,7 @@ const {
   ])
 
   // 학원 등록이나 학교 배정처럼 앨범에는 남아도 두고두고 꺼내 볼 날은 아닌 것. 다른 사진이 없을 때만 내놓는다.
-  const paperwork = /특강|배정$|원서|모의고사|수행평가|등록|^내년에 들을/
+  const paperwork = /특강|배정$|원서|모의고사|수행평가|등록|사진이 없|^내년에 들을/
   // 짝에게 맡긴 일에는 예전에 ‘남편이 골랐다: ’가 앞에 붙었다. 내가 한 말이 아니니 내 말로 꺼내지 않는다.
   const theirs = /^\S+ 골랐다: /
   // 일지에는 '고른 말 → 벌어진 일'로 적힌다. 사진 밑에는 벌어진 일만 쓰고, 내가 한 말은 편지와 자막에서 다시 꺼낸다.
@@ -360,10 +360,11 @@ const {
     const then = z && r.turn != null ? { ...z, turn: r.turn } : null,
       frame = albumImage(r.place, then || r.turn),
       people = (then && typeof avatar === 'function' && inFrame[r.who]) || []
+    // 얼굴만 네모나게 자르면 머리 위와 옆이 칼로 자른 듯 끊긴다. 어깨까지 한 칸을 다 쓴다.
     // 그달의 나이, 그날의 표정으로 사진 아래쪽에 세운다. 달을 모르는 옛 사진에는 자리만 나온다.
     const face = r.face || 'home',
       tone = bright.test(face) ? 'smile' : 'listen',
-      faces = people.map((who) => avatar(then, who, who === 'child' ? face : tone, 96))
+      faces = people.map((who) => avatar(then, who, who === 'child' ? face : tone, 96, true))
     if (!faces.length) return frame
     return frame.replace(/<\/span>$/, `<span class="us us${faces.length}">${faces.join('')}</span></span>`)
   }

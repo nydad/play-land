@@ -402,6 +402,10 @@
   font-size: 14px;
   line-height: 1.35;
 }
+/* 이 줄이 있으면 단추 띠와의 사이를 조금 좁힌다. 몇 점 차이로 화면이 밀리면 줄 끝이 띠에 깔린다. */
+#book[data-view='season'][data-sm] #paper:has(.vs-soon:not([hidden])) {
+  padding-bottom: 3px;
+}
 @media (max-width: 380px) {
   .vs-soon i {
     flex-basis: 76px;

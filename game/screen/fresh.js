@@ -29,7 +29,7 @@ async function lookFresh() {
   if (!versionTag?.hasAttribute('data-live') || navigator.onLine === false || Date.now() - freshAt < 6e5) return
   freshAt = Date.now()
   try {
-    // 앞의 4KB만 받는다. 범위를 적은 요청은 오프라인 저장(sw.js)도 건드리지 않아서 늘 웹에 있는 판을 본다.
+    // 앞의 4KB만 받는다. 판 번호는 맨 앞에 있다.
     const page = await fetch('./?look=' + freshAt, { cache: 'no-store', headers: { Range: 'bytes=0-4095' } }),
       found = /name="game-version" content="([\d.]+)"/.exec(await page.text())?.[1]
     if (page.ok && found && laterVersion(found, gameVersion)) sayFresh(found)

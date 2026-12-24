@@ -1,5 +1,5 @@
 // 파일 하나로 열 수 있는 게임을 만든다. 그림, 글꼴, 스타일, 스크립트를 전부 한 HTML 안에 넣는다.
-//   node build/single.mjs [결과.html]   기본은 지금 폴더의 K-ipsi.html
+//   node build/single.mjs [결과.html]   기본은 지금 폴더의 hakbumo.html
 // 파일이 25MB 를 넘지 않게, 글로 된 스타일과 스크립트는 눌러 담고 열 때 브라우저가 푼다.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -64,4 +64,4 @@ export function single(destination, dir = root) {
   console.log('한 파일로 만들었다 ·', destination, '·', (Buffer.byteLength(html) / 1048576).toFixed(2), 'MiB')
   return destination
 }
-if (direct(import.meta.url)) run(() => single(resolve(process.argv[2] || 'K-ipsi.html')))
+if (direct(import.meta.url)) run(() => single(resolve(process.argv[2] || 'hakbumo.html')))

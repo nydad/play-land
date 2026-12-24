@@ -105,7 +105,7 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
     [
       {
         first: true,
-        if: (s) => s.turn === 55,
+        if: (s) => s.turn === 55 && !elderKid(s),
         t: '내일이 중학교 첫 시험이다. {아이}이/가 컴퓨터용 사인펜은 몇 개 가져가야 하냐고 묻는데 나도 잘 모르겠다.',
       },
       '냉장고에 붙은 시험 시간표를 나도 모르게 또 읽고 있었다. {아이}이/가 “{나}가 시험 봐?” 한다.',
@@ -125,6 +125,11 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
       },
       '“교복 입고 자면 아침에 5분 버는데.” {아이}은/는 진심이다. 외울 것이 아직 많아서 오늘은 늦게 잘 것 같다.',
       '“{다른부모}은/는 중학교 때 몇 점 맞았어?” 거실에 있던 {짝}이/가 못 들은 척하고 텔레비전만 본다. 점수가 별로였던 모양이다.',
+      {
+        first: true,
+        if: (s) => s.turn === 55 && elderKid(s),
+        t: '내일이 중학교 첫 시험이다. {아이}이/가 컴퓨터용 사인펜은 몇 개 가져가야 하냐고 묻는다. {첫째} 때도 챙겨 줬는데 몇 개였는지 하나도 기억이 안 난다.',
+      },
     ],
     [
       {
@@ -443,6 +448,12 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
       '{아이}이/가 냉장고 쪽지 쪽은 쳐다보지도 않는다.',
       '“알아. 못 넘었어.”',
       '{아이}이/가 점수를 처음부터 다시 더해 봤다. 그래도 {점}점이다.',
+    ],
+    // 시험 전날 같이 보며 바라던 등급이 나왔을 때
+    line: [
+      '“{선다}!” {아이}이/가 시험지를 두 손으로 들어 보였다.',
+      '“{나}, 여기 봐. {선다}.” {아이}이/가 등급을 손가락으로 짚어 보인다.',
+      '{선가} 맞는지 둘이 번갈아 확인했다.',
     ],
     // 견줄 지난 점수가 없는 첫 시험
     good: [
@@ -873,7 +884,7 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
       ? tired >= 44
         ? '푹 자서 내일은 졸다가 틀리는 게 줄어요.'
         : ''
-      : `내일 ${x.과목}은/는 ${row.add}점쯤 더 나와요.` + (row.line ? ` ${row.line.name}까지 ${row.line.gap}점 남았어요.` : '')
+      : `내일 ${x.과목}은/는 ${row.add}점쯤 더 나와요.` + (!row.line ? '' : row.line.gap > row.add ? ` 그러면 ${row.line.name}까지 ${row.line.gap - row.add}점 남아요.` : ` 그러면 ${row.line.name}도 바라볼 만해요.`)
     note(s, '시험 전날 밤', then, nightScenes[pick].place)
     return { title: '시험 전날 밤', say, then, moved, tip: fixParticles(tip), fruit: !study, ...nightScenes[pick] }
   }
@@ -1427,6 +1438,7 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
               : 'down2'
   const looks = {
     met: ['cheer', 'up'],
+    line: ['cheer', 'up'],
     missed: ['quiet', 'down'],
     up2: ['cheer', 'up'],
     up: ['proud', 'up'],
@@ -1480,7 +1492,7 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
     const e = s.eve
     if (e?.turn !== slip.turn || !e.pick) return ''
     if (line?.won)
-      return line.saved ? `시험 전날 같이 본 ${line.add}점으로 ${line.sub} ${line.name}${/[A-D]/.test(line.name) ? '를' : '을'} 넘었어요.` : `${line.sub}이/가 ${line.name}${/[A-D]/.test(line.name) ? '를' : '을'} 넘었어요. 시험 전날 같이 본 과목이에요.`
+      return line.saved ? `시험 전날 같이 본 ${line.add}점 덕분에 ${line.sub}이/가 ${line.name}${/[A-D]/.test(line.name) ? '가' : '이'} 됐어요.` : `${line.sub}이/가 ${line.name}${/[A-D]/.test(line.name) ? '가' : '이'} 됐어요. 시험 전날 같이 본 과목이에요.`
     if (line) return `${line.sub} ${line.name}까지 ${line.short}점 모자랐어요. 시험 전날 같이 봐서 ${line.add}점은 더 나왔어요.`
     if (e.pick === 'study')
       return e.add && slip.rows[e.sub]?.score < 100
@@ -1703,11 +1715,12 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
       if (open.includes(k)) return
       const r = slip.rows[k],
         vowed = bet?.sub === k,
-        tier = vowed ? (won ? 'met' : 'missed') : tierOf(r, debut),
+        cleared = k === night && lineMet(s, slip)?.won ? s.eve.line.name : '',
+        tier = vowed ? (won ? 'met' : 'missed') : cleared ? 'line' : tierOf(r, debut),
         [face, noise] = looks[tier]
       open.push(k)
       const rest = left().length,
-        words = { 과목: r.sub, 점: r.score, 차: Math.abs(r.diff ?? 0), d: r.diff ?? 0, more: rest > 0, ...(vowed && betWords(slip, bet)) },
+        words = { 과목: r.sub, 점: r.score, 차: Math.abs(r.diff ?? 0), d: r.diff ?? 0, more: rest > 0, 선가: cleared + (/[A-D]/.test(cleared) ? '가' : '이'), 선다: cleared + (/[A-D]/.test(cleared) ? '다' : '이다'), ...(vowed && betWords(slip, bet)) },
         said = fresh(s, 'flip-' + tier, flipSaid[tier], words),
         help = earned(slip, k)
       // 껐다 켜도 마지막에 본 한 장부터 이어진다.

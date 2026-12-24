@@ -1,3 +1,5 @@
+> 옛 기록이다. 지금 쓰는 요청서는 [docs/art-request.md](../../art-request.md) 하나다.
+
 # 학부모 1회차 세 번째 이미지 요청서 (두 장, 있으면 좋은 그림)
 
 > 게임 이름이 K-입시에서 **학부모 1회차**로 바뀌었다. 폴더와 웹 주소는 그대로 `k-ipsi`다.
@@ -18,7 +20,7 @@
 
 ## 1. `outside` · 동네 바깥 아홉 곳 (3×3)
 
-칸 사이에 선이나 여백을 두지 않는다. 색과 선은 바로 앞에 만든 [places](../../game/assets/places.webp)에 맞춘다. 두 장이 같은 동네로 보여야 한다.
+칸 사이에 선이나 여백을 두지 않는다. 색과 선은 바로 앞에 만든 [places](../../../game/assets/places.webp)에 맞춘다. 두 장이 같은 동네로 보여야 한다.
 
 어느 칸을 어느 이야기에 쓸지는 게임에 이미 이어 두었다. **칸의 차례를 지켜 `--register`까지 하면 바로 화면에 나온다.**
 
@@ -68,7 +70,7 @@ SHEET: 3 columns x 3 rows of full-bleed 16:9 pixel-art locations in an ordinary 
 
 한 전화가 여러 학년에 걸쳐 오기도 해서 1번에서 4번까지의 수를 더하면 134보다 많다. 1번에서 4번까지는 **같은 표정, 같은 자세**이고 사람만 다르다. 여덟 칸 모두 새 사람이 아니다. 머리, 안경, 귀걸이, 옷은 아래에 적은 그림과 똑같이 두고 표정만 바꾼다. 게임에서는 웃는 얼굴과 번갈아 나오므로 얼굴의 크기와 자리도 그 그림에 맞춘다.
 
-참조 그림: [family](../../game/assets/family.webp), [momdad3](../../game/assets/momdad3.webp), [people1](../../game/assets/people1.webp), [people2](../../game/assets/people2.webp).
+참조 그림: [family](../../../game/assets/family.webp), [momdad3](../../../game/assets/momdad3.webp), [people1](../../../game/assets/people1.webp), [people2](../../../game/assets/people2.webp).
 
 ```text
 SHEET: 4 columns x 2 rows, 8 separate bust portraits, each centred in its own equal cell, transparent background. Three-quarter view facing the viewer's right, cut at mid-chest, torso touching the bottom edge of the cell, at least 8 px of empty space above the hair, nothing crossing into a neighbouring cell. Keep every face, hairstyle, pair of glasses, earring and piece of clothing identical to the attached reference sheets; change only the expression. Nobody smiles, no teeth, no tears, no sweat drops, no anger marks.

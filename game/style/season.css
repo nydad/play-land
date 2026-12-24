@@ -1418,7 +1418,8 @@ button.sn-day[data-kind='free']:hover:enabled {
   text-decoration: none;
 }
 .sn-later:is([data-fit='close'], [data-fit='arrow']) .sn-cells .sn-nums u,
-.sn-later[data-fit='arrow'] .sn-cells .sn-nums {
+.sn-later[data-fit='arrow'] .sn-cells .sn-nums,
+.sn-later[data-fit='arrow'] .sn-news b span {
   display: none;
 }
 /* 움직인 만큼. 나빠진 쪽은 속을 채우고 좋아진 쪽은 테두리만 둘러 색을 몰라도 갈린다. */

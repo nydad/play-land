@@ -371,7 +371,8 @@ const homeShelf = (() => {
     return null
   }
   // put 은 배경과 같은 확대와 밀기를 건 다음에 부른다. 1 은 배경 칸(557)의 한 칸이다.
-  function stage(pen, { s, spot, night, now, still, cast, unit, turn = s.turn }) {
+  // near 가 참이면 사람 앞에 앉은 동물만 그린다.
+  function stage(pen, { s, spot, night, now, still, unit, near, sight, busy, close, turn = s.turn }) {
     // 지난날의 장면에는 놓지 않는다. 그때는 없던 물건이다.
     if (!homeThings.rows || turn !== s.turn) return
     const scene = sceneOf(spot, night)
@@ -386,13 +387,15 @@ const homeShelf = (() => {
       pen.drawImage(a[0], a[1], a[2], a[3], a[4], 0, 0, Math.round(w * unit), Math.round(h * unit))
       pen.restore()
     }
+    const pet = homeThings.petOf(s),
+      front = !!pet && close && !cages[pet.kind]
+    if (near && !front) return
     const things = lay(s, scene)
-    for (const o of things) {
+    for (const o of near ? [] : things) {
       if (o.slot !== 'wall' && o.slot !== 'hook') shadow(pen, o, unit)
       put(o.art, o.x, o.y, o.w, o.h)
     }
-    const pet = homeThings.petOf(s)
-    if (pet) drawPet(pen, put, { pet, scene, now, still, cast, unit, cage: things.find((o) => o.pet) })
+    if (pet && front === near) drawPet(pen, put, { pet, scene, now, still, unit, front, sight, busy, cage: things.find((o) => o.pet) })
     pen.imageSmoothingEnabled = wasSmooth
   }
   function shadow(pen, o, unit) {
@@ -401,8 +404,9 @@ const homeShelf = (() => {
     pen.ellipse((o.x + o.w / 2 + 2) * unit, (o.y + o.h - 1) * unit, o.w * 0.5 * unit, 3.4 * unit, 0, 0, 7)
     pen.fill()
   }
-  // 고양이와 강아지는 바닥을 걷다가 앉고 눕는다. 사람이 서 있는 가운데를 피해 옆에 있는다.
-  function drawPet(pen, put, { pet, scene, now, still, cast, unit, cage }) {
+  // 고양이와 강아지는 바닥을 걷다가 앉고 눕는다. 한 사람이면 그 오른쪽 바닥에 있고,
+  // 상반신 둘이 화면을 채우면 그 앞에 앉는다.
+  function drawPet(pen, put, { pet, scene, now, still, unit, front, sight, busy, cage }) {
     const t = still ? 5200 : now
     if (cage) {
       const art = petArt(pet, 'walk' + (Math.floor(t / (pet.kind === 'turtle' ? 700 : 180)) % 2)),
@@ -414,29 +418,36 @@ const homeShelf = (() => {
         hop = pet.kind === 'hamster' ? Math.abs(Math.sin(t / 130)) * (go > 0.05 && go < 0.95 ? 1.5 : 0) : 0
       return put(art, cage.x + 6 + (cage.w - w - 12) * go, cage.y + cage.h - h - 7 - hop, w, h, k >= 0.5)
     }
-    // 셋이 다 서 있으면 바닥이 안 보인다.
-    if (cast.length > 2) return
-    const [from, to] = cast.length > 1 ? [372, 500] : scene.room === 'room' ? [300, 400] : [250, 400],
+    if (cages[pet.kind]) return
+    const edge = Math.max(0, ...busy.map((b) => b[1])),
+      // 그림이 낮게 잘린 화면에서는 보이는 바닥까지 올라온다.
+      ground = Math.min(303, sight.floor - 2),
+      gap = [...busy].sort((a, b) => a[0] - b[0]),
+      // 앞에 앉을 때는 오른쪽 두 사람의 사이다. 왼쪽 아래에는 자동 플레이 단추가 있다.
+      seat = front && (gap.at(-2)[1] + gap.at(-1)[0]) / 2,
+      from = front ? seat : limit(edge + 34, scene.room === 'room' ? 300 : 250, sight.to - 40),
+      to = front ? seat : limit(from + 60, 400, sight.to - 30),
       old = pet.look === 'old',
       round = old ? 21000 : 15000,
       k = (t % round) / round,
       walk = old ? 0.12 : 0.22
-    // 걸어가서 앉고, 돌아와서 잔다.
+    // 걸어가서 앉고, 돌아와서 잔다. 사람 앞에서는 걷지 않는다.
     let x = to,
       pose = 'sit',
       flip = true
-    if (k < walk) [x, pose, flip] = [from + (to - from) * (k / walk), 'walk' + (Math.floor(t / (old ? 260 : 170)) % 2), false]
+    if (from === to) [pose, flip] = k < 0.6 ? ['sit', k > 0.3] : ['sleep', false]
+    else if (k < walk) [x, pose, flip] = [from + (to - from) * (k / walk), 'walk' + (Math.floor(t / (old ? 260 : 170)) % 2), false]
     else if (k < 0.45) flip = k > 0.32
     else if (k < 0.45 + walk) [x, pose] = [to - (to - from) * ((k - 0.45) / walk), 'walk' + (Math.floor(t / (old ? 260 : 170)) % 2)]
     else [x, pose, flip] = [from, 'sleep', false]
     const art = petArt(pet, pose),
-      size = pet.look === 'young' && pet.kind === 'cat' ? 1.3 : 1.6,
+      size = (pet.look === 'young' && pet.kind === 'cat' ? 1.3 : 1.6) * (front ? 1.3 : 1),
       w = art[5] * size,
       h = art[6] * size,
       // 자는 동안 등이 오르내린다.
       puff = pose === 'sleep' && !still ? Math.round(Math.sin(t / 700) + 1) * 0.5 : 0
-    shadow(pen, { x: x - w / 2, y: 304 - h, w, h }, unit)
-    put(art, x - w / 2, 303 - h - puff, w, h + puff, flip)
+    shadow(pen, { x: x - w / 2, y: ground + 1 - h, w, h }, unit)
+    put(art, x - w / 2, ground - h - puff, w, h + puff, flip)
   }
 
   // ── 화면 조각 ──
@@ -485,18 +496,21 @@ const homeShelf = (() => {
     const src = typeof packedArt === 'undefined' ? `assets/${scene.sheet}.webp` : packedArt[scene.sheet]
     const pos = `${((scene.cell - 1) % 3) * 50}% ${Math.floor((scene.cell - 1) / 3) * 50}%`
     const at = (o) => `left:${((o.x / 557) * 100).toFixed(2)}%;top:${((o.y / 313) * 100).toFixed(2)}%;width:${((o.w / 557) * 100).toFixed(2)}%;height:${((o.h / 313) * 100).toFixed(2)}%`
-    const pics = laid.map((o) => {
-      const id = o.pet ? 'pet' : o.id,
-        name = o.pet ? pet.name : homeThings.byId(o.id).name
-      return `<button type="button" class="th-spot" data-th="see:${id}" aria-pressed="${looking.id === id}" aria-label="${name}" style="${at(o)}"><img src="${urlOf(o)}" class="${o.art[0].src ? '' : 'dots'}" alt="" /></button>`
-    })
+    // 그림은 제 크기로 두고 누르는 단추만 44px 밑으로 안 줄어들게 한다. 방 가장자리에서도 단추가 잘리지 않는다.
+    const hit = (o) => {
+      const mid = (n, all) => `clamp(22px, ${((n / all) * 100).toFixed(2)}%, calc(100% - 22px))`,
+        size = (n, all) => `max(44px, ${((n / all) * 100).toFixed(2)}%)`
+      return `left:${mid(o.x + o.w / 2, 557)};top:${mid(o.y + o.h / 2, 313)};width:${size(o.w, 557)};height:${size(o.h, 313)}`
+    }
+    const spot = (o, id, name) =>
+      `<button type="button" class="th-spot" data-th="see:${id}" aria-pressed="${looking.id === id}" aria-label="${name}" style="${hit(o)}"></button>` +
+      `<img src="${urlOf(o)}" class="th-thing${o.art[0].src ? '' : ' dots'}" style="${at(o)}" alt="" />`
+    const pics = laid.map((o) => (o.pet ? spot(o, 'pet', pet.name) : spot(o, o.id, homeThings.byId(o.id).name)))
     if (free && room === 'living') {
       const art = petArt(pet, pet.look === 'old' ? 'sleep' : 'sit'),
         w = art[5] * 1.6,
         h = art[6] * 1.6
-      pics.push(
-        `<button type="button" class="th-spot" data-th="see:pet" aria-pressed="${looking.id === 'pet'}" aria-label="${pet.name}" style="${at({ x: 330 - w / 2, y: 303 - h, w, h })}"><img src="${urlOf({ art, pet: pet.kind + pet.look })}" class="${art[0].src ? '' : 'dots'}" alt="" /></button>`,
-      )
+      pics.push(spot({ x: 330 - w / 2, y: 303 - h, w, h, art, pet: pet.kind + pet.look }, 'pet', pet.name))
     }
     return `<div class="th-room" style="background-image:url(${src});background-position:${pos}">${pics.join('')}</div>`
   }

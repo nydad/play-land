@@ -65,7 +65,7 @@ SPEC = {
     'buddy2': ('portrait', 4, 2, 4),
     'grown': ('portrait', 4, 2, 4),
     'works': ('scene', 3, 3, 4),
-    # 두 번째 요청서(docs/art-history/art-brief-2.md) 11장
+    # 두 번째 요청서(docs/history/art/art-brief-2.md) 11장
     'teachers': ('portrait', 4, 2, 5),
     'house': ('scene', 3, 3, 5),
     'places': ('scene', 3, 3, 5),

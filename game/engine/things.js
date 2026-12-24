@@ -42,7 +42,7 @@ const homeThings = (() => {
         return { pet: kind, name: pet.word + ' ' + pet.name, got: s.pet.say }
       }
     const keys = [`${id}:${i}`, `${id}:*`].flatMap((k) => (slipped ? [k + '!'] : [k, k + '!']))
-    const thing = thingList.find((t) => t.from?.some((f) => keys.includes(f)) && !owns(s, t.id))
+    const thing = thingList.find((t) => t.from?.some((f) => keys.includes(f)) && !owns(s, t.id) && (!t.if || t.if(s)))
     if (!thing) return null
     return keep(s, thing, thing.from.find((f) => keys.includes(f)))
   }
@@ -52,7 +52,7 @@ const homeThings = (() => {
     if (!t.come.from)
       return t.from.some((f) => {
         const [what, n] = f.split(':')
-        if (what === 'trip') return (s.holidayHistory || []).some((h) => h.kind === +n && s.turn > h.turn && s.turn - h.turn < 5)
+        if (what === 'trip') return (s.holidayHistory || []).some((h) => h.kind === +n && s.turn > h.turn + 1 && s.turn - h.turn < 5) // 8월 끝에 여름 사진을 찍고 나서 온다
         if (what === 'stage') return (s.flags.stages || []).some((r) => r.grade === n && s.turn - r.turn < 3)
         const key = what === 'high' && highRow(s, n === 'won')
         return !!key && s.turn - s.high.sent[key].open < 4

@@ -42,7 +42,7 @@
     [3, words('desk room roomDay living kitchenNight'), /편지지|편지를? .{0,14}(쓰고 버리|쓰기 시작|고쳐 쓴|썼다 지웠)|몇 번을 고쳐 쓴 편지|줄 편지를 썼/],
     [4, kitchens, /케이크.*(태웠|굽|기울|찌그러|밀가루)|밀가루.*케이크/],
     [5, words('living room roomDay desk'), /앨범.*(꺼내|넘겨|넘겼|넘기|펴|만들었|꽂|끼)|사진을 (끼|오려)/, /아이돌|CD|표지|사진 카드/],
-    [6, words('kitchenNight living desk paper'), /공책 여덟 권|여덟 권/],
+    [6, words('kitchenNight living desk paper'), /해마다 쓴 공책|공책 (여덟|아홉) 권/],
     [9, words('door living'), /(며칠|주말) (와 있|자고 가)|현관에 .{0,12}(운동화|신발).{0,20}(낯선|처음 보는|큰)|(낯선|처음 보는) (운동화|신발|구두)/],
   ]
   const bench = words('playground river shadows street regions:5'),

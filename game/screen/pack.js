@@ -1,7 +1,6 @@
 'use strict'
 // 가방 싸기와 설날 윷놀이. 물건과 규칙, 글은 playdays.js 에 있고 여기서는 손가락과 그림만 맡는다.
 //   packPlay.camp(item)      중1 수련회 전날 밤
-//   packPlay.exam()          고3 수능 전날 밤. 다 싸면 결과 한 장이 나오고 그다음이 수능 날(mini.js)이다
 //   packPlay.yut(item)       설날 윷놀이
 const packPlay = (() => {
   const { bags, WIDE, TALL } = playDays
@@ -31,19 +30,6 @@ const packPlay = (() => {
     doll: [[6, 2, 4, 5, '#c98d5a', 2], [11, 2, 4, 5, '#c98d5a', 2], [5, 4, 11, 8, '#dba56f', 4], [6, 11, 9, 7, '#dba56f', 3], [8, 7, 1, 2, L], [12, 7, 1, 2, L], [9, 9, 3, 2, '#fff1d6', 1], [8, 12, 5, 4, '#fff1d6', 2]],
     shoes: [[4, 6, 14, 10, '#7fc4e8', 4], [22, 6, 14, 10, '#7fc4e8', 4], [9, 5, 7, 12, '#3f86b8', 2], [27, 5, 7, 12, '#3f86b8', 2]],
     book: [[4, 5, 12, 30, '#e8583e', 1], [6, 5, 2, 30, '#b83c28'], [9, 10, 5, 8, '#fff', 0], [10, 12, 3, 1, L], [10, 15, 3, 1, L], [9, 25, 5, 2, '#ffd35c']],
-    ticket: [[3, 4, 14, 13, '#fff', 1], [3, 4, 14, 3, '#5b8bd6'], [5, 9, 4, 5, '#f3c9a5', 1], [11, 9, 4, 1, L], [11, 12, 4, 1, L]],
-    idcard: [[2, 6, 16, 10, '#cfe6d6', 2], [4, 8, 4, 5, '#f3c9a5', 1], [10, 8, 6, 1, '#4b7c5e'], [10, 11, 6, 1, '#4b7c5e'], [2, 6, 16, 1, '#58a06a']],
-    lunch: [[6, 9, 28, 26, '#5b8bd6', 5], [6, 14, 28, 4, '#8db4ee'], [14, 4, 12, 7, '#3f69ad', 3], [16, 6, 8, 5, '#dcebff', 2], [16, 21, 8, 8, '#ffd35c', 4], [6, 32, 28, 3, '#3f69ad', 2]],
-    watch: [[7, 1, 6, 18, '#8a5a3a', 1], [4, 5, 12, 11, '#f1d27a', 6], [6, 7, 8, 7, '#fff', 4], [9, 8, 1, 3, L], [10, 10, 3, 1, L]],
-    seat: [[3, 5, 34, 11, '#a98bd0', 5], [7, 7, 26, 4, '#c7b0e6', 2], [19, 8, 2, 2, L, 1]],
-    choco: [[4, 4, 13, 13, '#7a4a35', 1], [4, 4, 13, 5, '#e8583e', 0], [6, 11, 4, 4, '#9a6448'], [11, 11, 4, 4, '#9a6448']],
-    tissue: [[3, 8, 14, 9, '#8fd6c4', 2], [7, 3, 6, 7, '#fff', 2], [6, 8, 8, 1, '#4b9c8a']],
-    note: [[4, 4, 12, 32, '#ffd35c', 1], [6, 4, 1, 32, '#d99a2b'], [9, 9, 5, 1, '#c4304a'], [9, 12, 4, 1, '#c4304a'], [9, 17, 5, 1, L], [9, 20, 5, 1, L], [9, 23, 3, 1, L]],
-    workbook: [[4, 4, 32, 32, '#5b8bd6', 1], [7, 4, 3, 32, '#3f69ad'], [14, 9, 18, 9, '#fff', 1], [17, 12, 3, 3, '#e8583e'], [22, 13, 7, 1, L], [14, 24, 12, 2, '#cfe0fa'], [14, 28, 8, 2, '#cfe0fa']],
-    workbook2: [[4, 4, 32, 32, '#58a06a', 1], [7, 4, 3, 32, '#3c7a4d'], [14, 9, 18, 9, '#fff', 1], [17, 12, 12, 1, L], [17, 15, 8, 1, L], [14, 24, 12, 2, '#cdeed6'], [14, 28, 8, 2, '#cdeed6']],
-    phone: [[5, 2, 10, 16, '#3a3350', 2], [6, 4, 8, 11, '#7fd0e8', 0], [7, 5, 3, 3, '#fff'], [9, 16, 2, 1, '#fff']],
-    watch0: [[7, 1, 6, 18, '#3a3350', 1], [3, 5, 14, 10, '#55506a', 2], [5, 7, 10, 6, '#b8e0a0', 0], [6, 8, 2, 4, L], [9, 8, 2, 4, L], [12, 8, 2, 4, L]],
-    ear: [[4, 7, 12, 10, '#fff', 4], [4, 11, 12, 1, '#b9b2c8'], [6, 2, 3, 6, '#fff', 1], [11, 2, 3, 6, '#fff', 1], [9, 13, 2, 1, '#58a06a']],
   }
   // 윤곽은 안쪽 무늬까지 두르지 않도록 테두리에 닿는 앞의 몇 조각에만 깐다.
   function draw(v) {
@@ -57,7 +43,7 @@ const packPlay = (() => {
   const LONG = 40
   function bagGame(kind, then) {
     const bag = bags[kind],
-      packed = { ...(bag.start || {}) },
+      packed = {},
       find = (id) => bag.items.find((v) => v.id === id),
       must = bag.items.filter((v) => v.must),
       auto = watching()
@@ -86,8 +72,8 @@ const packPlay = (() => {
         px = phone ? Math.min((root.clientWidth - 30) / WIDE, (room - root.offsetTop - $('paper').offsetTop - $('shell').offsetTop - 300) / TALL) : Math.min(86, (room - 330) / TALL)
       root.style.setProperty('--pk', Math.floor(Math.max(44, Math.min(phone ? 64 : 86, px))) + 'px')
     }
-    const mark = (v) => (v.must ? '<em class="pk-star">★</em>' : v.ban ? '<em class="pk-ban">✕</em>' : v.kid ? '<em class="pk-heart">♥</em>' : '')
-    const label = (v) => `${v.name}${v.must ? ', 꼭 필요한 것' : v.ban ? ', 시험장에 못 가져가는 것' : v.kid ? t(', {아이}이/가 넣고 싶어 하는 것') : ''}`
+    const mark = (v) => (v.must ? '<em class="pk-star">★</em>' : v.kid ? '<em class="pk-heart">♥</em>' : '')
+    const label = (v) => `${v.name}${v.must ? ', 꼭 필요한 것' : v.kid ? t(', {아이}이/가 넣고 싶어 하는 것') : ''}`
     function piece(v, inside) {
       const at = packed[v.id]
       return (
@@ -100,10 +86,9 @@ const packPlay = (() => {
       cells.insertAdjacentHTML('beforeend', bag.items.filter((v) => packed[v.id] != null).map((v) => piece(v, true)).join(''))
       // 침대 위의 자리는 바뀌지 않는다. 넣은 것은 자리만 비워 둔다.
       tray.innerHTML = bag.items.map((v) => `<span class="pk-spot">${packed[v.id] == null ? piece(v, false) + `<small>${v.name}</small>` : ''}</span>`).join('')
-      const got = must.filter((v) => packed[v.id] != null).length,
-        bad = bag.items.filter((v) => v.ban && packed[v.id] != null).length
-      el('need').innerHTML = `<span class="pk-star">★</span> 꼭 필요한 것 ${got}/${must.length}` + (kind === 'exam' ? ` <span class="pk-ban">✕</span> ${bad ? '뺄 것 ' + bad + '개' : '다 뺐다'}` : '')
-      root.querySelector('.pk-close').classList.toggle('pk-ready', got === must.length && !bad)
+      const got = must.filter((v) => packed[v.id] != null).length
+      el('need').innerHTML = `<span class="pk-star">★</span> 꼭 필요한 것 ${got}/${must.length}`
+      root.querySelector('.pk-close').classList.toggle('pk-ready', got === must.length)
     }
     const say = (text) => {
       el('say').textContent = t(text)
@@ -123,7 +108,7 @@ const packPlay = (() => {
       delete packed[id]
       paint()
       sfx('tick')
-      say(v.must ? (v.id === 'lunch' ? '“그럼 도시락은 어디에 넣어?”' : '“그건 있어야 하는 거 아니야?”') : v.ban ? '“알았어. 이건 집에 두고 갈게.”' : v.kid ? '“왜 빼? 그거 가져갈 건데.”' : '“그래, 그건 없어도 돼.”')
+      say(v.must ? '“그건 있어야 하는 거 아니야?”' : v.kid ? '“왜 빼? 그거 가져갈 건데.”' : '“그래, 그건 없어도 돼.”')
     }
     const full = (id) => {
       sfx('bad')
@@ -210,7 +195,7 @@ const packPlay = (() => {
     const wired = new AbortController()
     addEventListener('resize', size, { signal: wired.signal })
     paint()
-    say(kind === 'camp' ? '“{나}, 이거 다 들어가?”' : '“내일 이거 메고 가야 되는데 너무 무거워.”')
+    say('“{나}, 이거 다 들어가?”')
     loop((ms) => {
       if (!root.isConnected) return wired.abort()
       clock += ms / 1000
@@ -253,23 +238,6 @@ const packPlay = (() => {
       )
     }
     brief('camp', () => bagGame('camp', after), () => after(playDays.keepBag(s, 'camp', playDays.autoBag(s, 'camp'))))
-  }
-  // 수능 전날. 가방에 넣은 것이 어떻게 됐는지는 내일 저녁 교문에서 듣는다(mini.js 의 evening).
-  function exam() {
-    const names = (ids) => ids.map((id) => bags.exam.items.find((v) => v.id === id).name)
-    const after = (r) => {
-      const bad = names(r.banned),
-        lack = names(r.missed)
-      const text = bad.length
-        ? `가방 앞주머니에 ${bad.join(', ')}${particle(bad.at(-1), '이/가')} 그대로 있는데 못 보고 지퍼를 닫았다. 괜찮아야 할 텐데 자꾸 마음에 걸렸다.`
-        : lack.length
-          ? `지퍼를 닫고 누웠는데 ${lack.join(', ')} 생각이 났다. 가방에 넣었는지 안 넣었는지 기억이 안 나서 잠이 안 왔다.`
-          : '{아이}이/가 가방을 메 보더니 “어, 가벼워졌다” 했다. 수험표를 넣은 앞주머니를 두 번 열어 보고 일찍 자러 들어갔다.'
-      s.queue.unshift({ kind: 'receipt', week: s.week })
-      paper('수능 전날 밤', t(text), r.moved, { place: 'roomDay', who: 'child', face: bad.length || lack.length ? 'uneasy' : 'home', light: 'night' })
-    }
-    // 아이가 싼 대로 두면 무거운 가방을 그대로 메고 간다.
-    brief('exam', () => bagGame('exam', after), () => after(playDays.keepBag(s, 'exam', { ...bags.exam.start, ticket: 13, idcard: 18 })))
   }
   // ── 설날 윷놀이 ───────────────────────────────────────
   // 꾹 누르면 힘이 오르내리고 떼면 던진다. 노란 칸에서 떼면 윷과 모가 잘 나오고, 넘기면 윷가락이 멍석 밖으로 나간다.
@@ -533,5 +501,5 @@ const packPlay = (() => {
       },
     })
   }
-  return { camp, exam, yut }
+  return { camp, yut }
 })()

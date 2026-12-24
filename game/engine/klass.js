@@ -17,7 +17,7 @@
         taken.add(name)
         list.push({ who, name, odds })
       }
-    if (!(s.affair && affairs[affairNow(s)]?.with === '단짝')) add('buddy', buddyName(s), 0.45)
+    if (!(s.affair && affairFaces[affairNow(s)]?.with === '단짝')) add('buddy', buddyName(s), 0.45)
     const heart = hearts.state(s)
     if (['like', 'dating'].includes(heart)) add('crush', crushName(s), 0.35)
     if (y < 6 ? s.flags?.moved == null : yearDays.together(s)) add('neighbor', neighborName(s), 0.35)

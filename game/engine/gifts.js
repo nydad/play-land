@@ -3,7 +3,7 @@
 //   gifts.rows(s)            다섯 힘의 지금 모습 [{ key, hobby, name, n, lv, next, need, side }]
 //   gifts.count(s, 취미)     그 취미를 한 저녁 수. gifts.level(s, key) 는 0~3단계
 //   gifts.push(s, 수치)      이대로 가면 닿는 곳을 얼마나 옮기나(course.js 의 pressure)
-//   gifts.exam(s, 과목)      학교 시험에서 더 나오는 점수(school.js)
+//   gifts.exam(s, 과목)      학교 시험에서 더 나오는 점수. 고등학교 성적표에는 그 절반이 들어간다(school.js)
 //   gifts.stage(s) gifts.talk(s) gifts.calm(s) gifts.mend(s)   가을 무대, 면접, 친구 문제, 친구 사이가 풀리는 빠르기
 //   gifts.tasks(s, 달) gifts.auto(s, 일) gifts.settle(s, 일, 'a'|'b')   2단계가 되어 멈추는 날
 //   gifts.month(s) gifts.line(s) gifts.echo(s)   달이 끝날 때, 단계가 오른 줄, 몇 달에 한 번 그 힘이 보이는 줄
@@ -107,10 +107,12 @@
   // 9월과 12월은 벌써 바쁘고 2월과 3월에는 한 해를 맺고 여는 일이 있다. 그 달에 찬 힘은 다음 달에 묻는다.
   const full = [2, 3, 9, 12]
   function tasks(s, turn = s.turn) {
-    if (turn !== s.turn || full.includes(month(s)) || turn > lastTurnIn || finished(s) || atCamp(s) || !waiting(s).length) return []
+    // 친구 일로 시끄러운 동안에는 애들이 모이는 얘기를 미룬다.
+    const key = waiting(s).find((k) => k !== 'mix' || !['친구', '단짝'].includes(affairFaces[s.affair?.id]?.with))
+    if (turn !== s.turn || full.includes(month(s)) || turn > lastTurnIn || finished(s) || atCamp(s) || !key) return []
     // 기숙사에 사는 아이는 집에 오는 주에 이 얘기를 한다.
     const week = [1, 2, 3].find((w) => w !== examWeek(s) && !dormWeek({ ...s, week: w }))
-    return week == null ? [] : [{ kind: 'gift', week }]
+    return week == null ? [] : [{ kind: 'gift', week, key }]
   }
   function settle(s, item, which) {
     const key = item.key || waiting(s)[0],

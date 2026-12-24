@@ -251,6 +251,8 @@ function schoolRank(s, score, sway = 0, sub = 0) {
 }
 // 시험 전날 밤에 같이 봐서 번 점수는 그 학기 성적표에도 들어간다. 한 학기에 시험이 두 번이라 반씩 친다.
 const nightWork = (s, k) => sum((s.marksLog || []).filter((r) => s.turn - r.turn < 6).map((r) => r.rows[k]?.plus || 0)) / 2
+// 시험지에 더 나온 힘의 점수도 성적표에 절반은 남는다. 시험은 올랐는데 등급이 그대로면 힘이 헛일로 보인다(gifts.js).
+const giftWork = (s, k) => (typeof gifts === 'undefined' || k > 4 ? 0 : gifts.exam(s, k) / 2)
 function recordTerm(s) {
   if (s.academic.some((r) => r.turn === s.turn)) return s.academic.at(-1)
   const first = s.academic.length === 0,
@@ -277,7 +279,8 @@ function recordTerm(s) {
         (roll(s, '교실' + k) - 0.5) * 10 -
         Math.max(0, s.피로 - 55) * 0.08 -
         jasaGap(s, k) +
-        nightWork(s, k),
+        nightWork(s, k) +
+        giftWork(s, k),
     )
     // 고2 1학기 사회에는 4월에 한 발표가 들어간다. 발표가 없던 때의 저장이면 보통으로 했다고 친다.
     const task = limit(
@@ -1334,6 +1337,7 @@ function offerCosts(s, c) {
     either: local ? null : either,
     owes,
     total,
+    terms: 2 * (c.years || (medical ? 6 : 4)),
     need: total + deposit,
   }
 }
@@ -1551,7 +1555,7 @@ const { sitExam, gradeLines, middleReport, elementaryNote } = (() => {
     {
       first: 2,
       if: (x) => x.debut && x.mean >= x.avg - 8 && x.mean < x.avg + 6,
-      t: '첫 시험이다. “중간이야. 위에도 많고 아래에도 많아.” 평균 {평균}점이라는데 처음이라 나도 잘한 건지 모르겠다.',
+      t: '첫 시험이다. “중간이야. 위에도 많고 아래에도 많아.” 평균 {평균}점이라는데 이게 잘한 건지 나도 모르겠다.',
     },
     {
       first: 2,

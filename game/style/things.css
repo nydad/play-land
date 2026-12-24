@@ -1,6 +1,6 @@
 /* 집에 남은 물건과 같이 사는 동물(shelf.js). 수첩의 물건 갈피와, 새로 생겼을 때의 이름표 */
 .th-pic.dots,
-.th-spot img.dots {
+.th-thing.dots {
   image-rendering: pixelated;
 }
 .th-tabs {
@@ -44,25 +44,15 @@
   border: 0;
   background: none;
   box-shadow: none;
-  transform: none;
+  transform: translate(-50%, -50%);
   cursor: pointer;
 }
-/* 작은 물건도 손가락으로 누를 수 있게 누르는 자리만 넓힌다. */
-.th-spot::before {
-  content: '';
+.th-thing {
   position: absolute;
-  inset: 50% auto auto 50%;
-  width: max(100%, 44px);
-  height: max(100%, 44px);
-  transform: translate(-50%, -50%);
-}
-.th-spot img {
-  display: block;
-  width: 100%;
-  height: 100%;
+  pointer-events: none;
   filter: drop-shadow(0 2px 0 #2f1c3640);
 }
-.th-spot[aria-pressed='true'] img {
+.th-spot[aria-pressed='true'] + .th-thing {
   filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 2px #ffe28a) drop-shadow(0 0 5px #ffe28a);
 }
 .th-spot:focus-visible {

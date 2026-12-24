@@ -701,7 +701,8 @@ const {
           : '') +
         (deeds.length ? '<div><h3>그동안 있었던 일</h3>' + twoBars(deeds) + '</div>' : '') +
         '</div>' +
-        (a.letter && b.letter
+        // 결말이 같은 두 집은 마지막 줄도 같다. 견줄 것이 없으면 뺀다.
+        (a.letter && b.letter && a.letter.lines.at(-1) !== b.letter.lines.at(-1)
           ? '<h3>편지의 마지막 줄</h3><div class="vs">' +
             both.map((r) => `<div class="finLetter"><p>${r.letter.lines.at(-1)}</p></div>`).join('') +
             '</div>'

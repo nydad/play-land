@@ -2110,7 +2110,7 @@ const {
     })
     const know = natureCount(s)
     return section(
-      `${s.name}은 어떤 아이일까`.replace(s.name + '은', s.name + particle(s.name, '은/는')),
+      tell(s, '{아이}은/는 어떤 아이일까'),
       list('fp-natures', rows),
       know
         ? `일곱 가지 가운데 ${know}가지를 알아냈어요. 하나를 알 때마다 공부가 조금 더 잘되고 사이도 덜 멀어져요.`
@@ -2176,7 +2176,7 @@ const {
     const { pledges, broken } = s
     return tell(
       s,
-      (pledges ? `{아이}이/가 하자는 대로 보낸 계절이 ${pledges}번이에요. ` : '') +
+      (pledges ? `{아이}이/가 하자는 대로 보낸 계절이 ${pledges > 9 ? pledges : ["", "한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉"][pledges]} 번이에요. ` : '') +
         (broken ? `{아이}은/는 내가 안 지킨 약속 ${broken}개를 다 기억해요.` : ''),
     )
   }

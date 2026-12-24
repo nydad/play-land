@@ -202,8 +202,8 @@ const affairFew = { parttime: 0.7, floor: 0.75 }
 // 뒷말, 절교, 셋 중에 한 명 같은 일은 8년을 키우면 거의 모든 집이 겪는다. 한 판에 세 번까지 온다.
 const affairFriends = ['three', 'cut', 'party', 'talk', 'meme', 'leak', 'team', 'newkid', 'boss', 'insult']
 // 드문 일은 집마다 많아야 하나다. 숫자는 이 일이 올 수 있는 집의 비율이고, 학교폭력 실태조사(2026년)의 한 해 피해 응답률
-// 초등 5.7%, 중 2.3%, 고 0.8%를 8년 치로 어림해서 정했다(docs/incidents.md).
-const affairRare = { left: 0.16, accused: 0.1, punch: 0.07 }
+// 초등 5.7%, 중 2.3%, 고 0.8%를 8년 치로 어림해서 정했다. 자리가 겹쳐 못 오는 집이 많아서 실제로 겪는 집은 따돌림 5.5%, 나머지 둘은 1.8%다(docs/incidents.md).
+const affairRare = { left: 0.25, accused: 0.11, punch: 0.09 }
 const affairRareOf = (s) => {
   let n = roll(s, 'rare', 0)
   return Object.keys(affairRare).find((id) => (n -= affairRare[id]) < 0) || ''
@@ -715,8 +715,9 @@ function closeAffair(s, how) {
   if (next && storyOf(next)) s.due.push({ turn: s.turn + months, id: next, from: { title: e.name, say: '', turn: s.turn } })
 }
 // 이야기 하나를 고른 뒤에 부른다. 큰일을 열고, 세기를 옮기고, 끝을 닫는다. 화면이 보여 줄 앞뒤 세기를 돌려준다.
-function affairChoice(s, e, r, title, say) {
-  const told = { title, say, turn: s.turn }
+// auto: 멈추지 않고 저절로 지나간 날이다. 뒷이야기가 ‘고른 것’이라고 하지 않게 적어 둔다.
+function affairChoice(s, e, r, title, say, auto = false) {
+  const told = { title, say, turn: s.turn, ...(auto ? { auto } : {}) }
   const id = affairByOpen(e.id)
   if (id && !s.affair && s.affairs?.[id] == null) {
     const omen = s.omen?.id === id ? s.omen : null,

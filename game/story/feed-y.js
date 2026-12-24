@@ -43,7 +43,7 @@ const linesY = (() => {
         묻기: '{아이}한테 오늘 어땠냐고 물었더니 “{나}, 지금 다섯 번째 물어봤어.” 한다. 내가 {내부모}한테 자주 하던 말이다.',
         정보: '{아이} 학원을 비교하느라 식탁에 종이를 가득 펴 놨다. {내부모} 식탁도 늘 이랬다. {아이}은/는 과자만 집어 갔다.',
         맡기기: '{아이}이/가 뭘 입을지 묻길래 알아서 입으라고 했다. 나는 그 말을 듣고 한겨울에 반바지로 나간 적이 있다. 잠바를 챙겨 줬다.',
-      }, '{아이}한테 잔소리를 하다가 중간에 멈췄다. {내부모}이/가 나한테 하던 말을 차례까지 똑같이 하고 있었다.') },
+      }, '{아이}한테 잔소리를 하다가 중간에 멈췄다. {내부모}이/가 나한테 하던 말을 한 글자도 안 틀리고 똑같이 하고 있었다.') },
     // 손주한테는 다르시다
     { act: 'weekend', place: 'grandma', who: 'elder', face: 'giggle', run: 'talk', emote: '♥',
       t: byStyle({
@@ -81,7 +81,7 @@ const linesY = (() => {
     { act: 'grandma', st: [0, 1], place: 'grandma', who: 'elder', face: 'proud', run: 'talk', emote: '반짝',
       t: '{동네어른} 댁 문틀에 어릴 때 내 키를 잰 눈금이 남아 있다. {아이}을/를 세워 보니 같은 나이 때 나보다 손가락 하나만큼 크다.' },
     { act: 'grandma', st: [1, 2], if: near, place: 'chat', who: 'child', face: 'giggle', run: 'phone', emote: '♪',
-      t: '{아이}이/가 {동네어른}한테 휴대폰 게임을 가르쳐 드렸다. 어제는 {집어른}이/가 먼저 한 판 하자고 전화하셨다. 나는 안 바꿔 줬다.' },
+      t: '{아이}이/가 {동네어른}한테 휴대폰 게임을 가르쳐 드렸다. 어제는 {집어른}이/가 먼저 한 판 하자고 전화하셨다. {아이}이/가 숙제하는 중이라 나는 안 바꿔 드렸다.' },
 
     // 집에서
     { act: 'morning', st: [0, 1, 2], months: [11, 12, 1, 2], place: 'room', who: 'me', face: 'sleepy', run: 'sleep', emote: 'zzz',
@@ -103,7 +103,7 @@ const linesY = (() => {
     { act: 'partner', if: (s) => !on(s, 'separate'), place: 'dinner', who: 'family', face: 'giggle', run: 'talk', emote: '땀',
       t: '{짝}이/가 {동네어른}한테 내가 어릴 때 제일 안 먹던 반찬이 뭐냐고 물었다. 오늘 저녁에 가지나물이 나왔다. {아이}도 안 먹는다.' },
     { act: 'partner', if: (s) => !on(s, 'separate'), place: 'kitchen', who: 'couple', face: 'home', run: 'talk', emote: '♪',
-      t: '{짝}이/가 {아이} 고집은 누구를 닮았냐고 했다. 우리 {내부모}한테 여쭤봤더니 듣지도 않고 나라고 하셨다. {짝}만 신이 났다.' },
+      t: '{짝}이/가 {아이} 고집은 누구를 닮았냐고 했다. 우리 {내부모}한테 여쭤봤더니 끝까지 듣지도 않고 나를 닮았다고 하셨다. {짝}만 신이 났다.' },
     { act: 'me', if: (s) => !!my(s).girl === raisedByMom(s), place: 'elevator', who: 'meOnly', face: 'startled', run: 'walk', emote: '!',
       t: '엘리베이터 거울을 보다가 {내부모}이/가 서 있는 줄 알고 놀랐다. {아이}한테 말했더니 자기는 벌써부터 알고 있었다고 한다.' },
     { act: 'me', place: 'kitchen', who: 'meOnly', face: 'quiet', run: 'rest', emote: '♥',

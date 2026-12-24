@@ -925,6 +925,38 @@
     font-size: 13px;
     padding-block: 0;
   }
+  /* 먼저 본 한 장은 과목과 점수만 남긴다 */
+  .ed-table.ask .ed-front {
+    gap: 0;
+    padding: 1px 0;
+  }
+  .ed-table.ask .ed-front > :is(i, em) {
+    display: none;
+  }
+  .ed-table.ask .ed-front b {
+    font-size: 12px;
+    line-height: 1.1;
+  }
+  .ed-table.ask .ed-front strong {
+    font-size: 19px;
+  }
+  /* 점수에 따라 갈리는 보기 셋은 작은 그림을 빼야 값이 한 줄에 들어가고 위에 아이 얼굴이 남는다 */
+  #under .ed-pick:has(.ed-ifs) {
+    display: block;
+    min-height: 44px;
+    padding: 3px 10px 5px;
+    text-align: left;
+  }
+  #under .ed-pick:has(.ed-ifs) .ed-thing {
+    display: none;
+  }
+  #under .ed-pick:has(.ed-ifs) .ed-ifs small {
+    line-height: 1.35;
+    letter-spacing: -0.3px;
+  }
+  .ed-picks:has(.ed-ifs) {
+    gap: 4px;
+  }
   #under .ed-pick.ed-one.ed-one {
     min-height: 92px;
     padding-block: 5px 6px;

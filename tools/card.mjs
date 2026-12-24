@@ -1,4 +1,4 @@
-// play land 목록에 거는 표지(card.webp)를 게임의 시작 화면에서 찍는다. 시작 화면이나 그림이 바뀌면 다시 돌린다.
+// 웹 주소를 보냈을 때 함께 뜨는 표지(card.webp)를 게임의 시작 화면에서 찍는다. 시작 화면이나 그림이 바뀌면 다시 돌린다.
 //   node tools/card.mjs [저장할 곳=card.webp]
 import { statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -9,7 +9,7 @@ const out = process.argv[2] ? resolve(process.argv[2]) : join(root, 'card.webp')
 const server = await serve(),
   browser = await launch()
 try {
-  // 허브가 보여 주는 크기는 560×280이다. 두 배로 찍어 선명하게 둔다.
+  // 보통 560×280 쯤으로 줄어서 나온다. 두 배로 찍어 선명하게 둔다.
   const page = await browser.newPage({ viewport: { width: 1120, height: 560 }, reducedMotion: 'reduce' })
   await page.goto(server.url)
   await page.waitForFunction('Object.values(gallery).every((x) => x.naturalWidth > 0)')

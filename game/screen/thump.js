@@ -8,8 +8,10 @@
   const key = 'kipsi-thump',
     // 웹은 밀리초(울림, 쉼, 울림 …)로 적고, 앱은 세기의 이름으로 부른다.
     ways = { light: [12, 'LIGHT'], heavy: [38, 'HEAVY'], beat: [[14, 110, 14], 'MEDIUM'], long: [[30, 60, 30, 60, 160], 'HEAVY'] },
+    // 앱에서는 @capacitor/haptics 를 쓴다. 아이패드는 그 도구가 있어도 떨리지 않아서 없는 것으로 친다.
+    still = () => globalThis.Capacitor?.getPlatform?.() === 'ios' && Math.min(screen.width, screen.height) >= 700,
     native = () => globalThis.Capacitor?.Plugins?.Haptics,
-    able = () => !!native() || (typeof navigator.vibrate === 'function' && matchMedia('(pointer: coarse)').matches),
+    able = () => !still() && (!!native() || (typeof navigator.vibrate === 'function' && matchMedia('(pointer: coarse)').matches)),
     on = () => read(key, true) !== false
   function thump(kind = 'light') {
     const way = ways[kind]

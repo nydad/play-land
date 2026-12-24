@@ -184,6 +184,7 @@ const hobbies = [
   ['가족 나들이', 9, '우리 셋이 어디 간 지 진짜 오래됐다.'],
 ]
 const seasons = ['봄', '여름', '가을', '겨울']
+const monthsSaid = (n) => (n > 12 ? n + '개월' : ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한', '열두'][n] + ' 달')
 const limit = (x, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, x))
 const round = (v) => Math.round(10 * v) / 10,
   sum = (arr) => arr.reduce((a, b) => a + b, 0),

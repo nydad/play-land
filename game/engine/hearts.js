@@ -74,7 +74,7 @@ const hearts = (() => {
     refuse: {
       dating: '중학교 때 {아이}한테 고백했다가 거절당한 {그애}이/가 고3 때는 고백을 받았다. 둘은 지금도 사귄다.',
       friend: (s) => '{아이}은/는 중학교 때 {그애} 고백을 거절했다. ' + (was(s, 'l-refuse-bus') ? '고3 때 버스에서 그 일을 사과했고, 지금은 만나면 밥을 먹는 사이다.' : '한동안 어색했는데 졸업할 때는 둘이 사진도 찍었다.'),
-      like: '{아이}은/는 중학교 때 {그애} 고백에 제대로 답을 못 했다. 그때 받은 편지는 아직 책상 맨 아래 서랍에 있다.',
+      like: '중학교 때 {그애}이/가 {아이}한테 준 고백 편지는 아직 {아이} 책상 맨 아래 서랍에 있다. 둘이 사귄 적은 없다.',
     },
     secret: {
       dating: '편의점 앞에서 처음 본 노란 머리 {그애}은/는 이제 미용실에서 일한다. {아이} 머리도 내 머리도 {그애}이/가 자른다.',
@@ -89,7 +89,7 @@ const hearts = (() => {
     },
     library: {
       dating: '토요일마다 도서관에 같이 다니던 {그애}이랑/랑 {아이}은/는 졸업하고도 만난다. 둘은 아직도 도서관에서 만난다고 한다.',
-      friend: (s) => '{아이}이랑/랑 토요일마다 도서관에 다니던 {그애}은/는 ' + (was(s, 'l-library-apply') ? '부산으로 갔다. 시험 때마다 컵라면 사진을 서로 보낸다고 한다.' : '친구로 남았다. 어려운 문제가 나오면 아직도 서로 사진을 찍어 보낸다.'),
+      friend: (s) => '{아이}이랑/랑 토요일마다 도서관에 다니던 {그애}은/는 ' + (was(s, 'l-library-apply') ? '제주로 갔다. 시험 때마다 컵라면 사진을 서로 보낸다고 한다.' : '친구로 남았다. 어려운 문제가 나오면 아직도 서로 사진을 찍어 보낸다.'),
       over: '{아이}은/는 {그애}이랑/랑 토요일마다 도서관에서 같이 공부했다. 그만 만난 뒤에도 토요일 아침 아홉 시면 일어났다.',
       like: '{아이}은/는 {그애}이랑/랑 토요일마다 도서관에서 같이 공부했다. 그때 쓴 수학 공책에는 {그애} 글씨가 절반이다.',
     },
@@ -141,10 +141,11 @@ const hearts = (() => {
       })
     if (!ready.length) return ''
     // 넷에 하나는 내 하루(own)고 나머지는 아이의 하루다. 바로 앞에 온 것과 덜 닮은 것이 먼저 온다. 승부수가 든 날은 조금 더 자주 부른다.
+    // 잘 오는 이야기가 집마다 다르다. 절반쯤은 좀처럼 안 온다.
     const mine = ready.filter((e) => e.own),
       kids = ready.filter((e) => !e.own),
       list = mine.length && (!kids.length || roll(s, 'small/own') < 0.24) ? mine : kids
-    const w = (e) => (e.months?.length < 6 ? 2.2 : 1) * (met.includes(e.id) ? 0.08 : 1) * (typeof dares !== 'undefined' && dares[e.id] ? 1.8 : 1) * 0.3 ** alike(s, e, taken) * (s.topics.at(-1) === e.topic ? 0.4 : 1)
+    const w = (e) => (e.months?.length < 6 ? 2.2 : 1) * (met.includes(e.id) ? 0.08 : 1) * (typeof dares !== 'undefined' && dares[e.id] ? 1.4 : 1) * (roll(s, 'mine/' + e.id, 0) < 0.45 ? 0.2 : 1) * 0.3 ** alike(s, e, taken) * (s.topics.at(-1) === e.topic ? 0.4 : 1)
     let at = roll(s, 'small/pick') * list.reduce((n, e) => n + w(e), 0)
     const e = list.find((x) => (at -= w(x)) <= 0) || list.at(-1)
     ;(s.small ||= []).push(s.turn)

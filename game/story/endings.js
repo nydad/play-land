@@ -223,7 +223,7 @@ const {
       owes: (s.debt || 0) + Math.max(0, -s.현금) + (on(s, 'debt') ? 500 : 0),
     }
   }
-  const span = (s) => (year(s) === 10 ? '아홉 해' : '여덟 해')
+  const span = (s) => (year(s) === 10 ? '9년' : '8년')
   const dull = (r) => photoRecord(r).dull
   // 깃발은 기한이 지나도 자리가 남는다. 그 일을 겪었는지만 본다.
   const once = (s, flag) => s.flags?.[flag] != null
@@ -561,7 +561,7 @@ const {
     ],
     함께: [
       '같이 하기',
-      '시키기만 하지 않고 {아이}이랑/랑 {번}번 같이 했다.',
+      '{아이}이/가 하는 일을 보고만 있지 않고 {번}번 같이 했다.',
       '{아이} 휴대폰에는 같이 다니면서 찍은 내 사진이 꽤 많다.',
       '옆에 앉아 있으면서도 {아이} 말은 건성으로 들을 때가 많았다.',
     ],
@@ -1014,7 +1014,7 @@ const {
               '저 {아이} 문제집 빌려서 풀었는데 답이 다 적혀 있었어요. 그냥 베껴서 냈다가 쌤한테 걸렸어요.',
             ],
             [made, '초등학교 때부터 급식 나오면 걔가 싫어하는 거 제가 다 먹어 줬어요. 걔는 기억 못 할걸요.'],
-            [made, '걔가 붙은 날 저한테 제일 먼저 전화했어요. 둘이 소리 지르느라 {나}한테는 늦게 알린 거예요. 죄송해요.'],
+            [made, '걔가 붙은 날 저한테 전화했어요. 둘이 하도 소리를 질러서 낮잠 자던 저희 할머니가 깨셨어요.'],
             [
               made,
               `걔 붙고 나서 저한테 떡볶이 샀어요. ${year(s) - 1}년 만에 처음이에요. 더 비싼 거 먹을걸 그랬어요.`,
@@ -1294,7 +1294,7 @@ const {
     payday: [
       '첫 월급날 온 편지',
       '봉투에 돈은 없고 편지만 있었다. 돈은 통장으로 보냈다고 한다.',
-      '{나}, 오늘 첫 월급 들어왔어. 세금 떼니까 생각보다 적더라. 이걸로 한 달 어떻게 사나 계산하다가 {나} 생각이 났어. 우리 집은 셋이었는데 어떻게 다 먹여 살렸어?',
+      '{나}, 오늘 첫 월급 들어왔어. 세금 떼니까 생각보다 적더라. 이걸로 한 달 어떻게 사나 계산하다가 {나} 생각이 났어. {나}은/는 이걸로 우리를 어떻게 다 먹여 살렸어?',
     ],
     card: [
       '어버이날에 온 편지',
@@ -1895,8 +1895,8 @@ const {
       '',
     ],
     [
-      '기사님이랑 나란히 앉아 귤을',
-      '버스에서 자다가 종점까지 간 날, 기사님이 귤 주셔서 같이 먹고 있었잖아. 안 무서운 척했는데 좀 무서웠어. {나} 차 보이니까 살 것 같더라.',
+      '기사님이랑 나란히 앉아 땅콩을',
+      '버스에서 자다가 종점까지 간 날, 기사님이 땅콩 주셔서 같이 먹고 있었잖아. 안 무서운 척했는데 좀 무서웠어. {나} 차 보이니까 살 것 같더라.',
       '버스에서 자다가 종점까지 간 날 {나}이/가 바로 왔잖아. 오는 길에 나 안 잤어. {나}이/가 아무 말도 안 하는 게 좋아서 자는 척했어.',
     ],
     [
@@ -3031,7 +3031,8 @@ const {
         ],
       ],
     }
-    const word = [again && 'again', far && 'far', made ? 'made' : on(s, 'hired') ? 'hired' : 'not'].filter(Boolean)
+    // 고3에 취직한 집은 재수하지 않는다. 그래도 그런 저장이 들어오면 대학 말고 다른 길로 간 글을 쓴다.
+    const word = [again && 'again', far && 'far', made ? 'made' : !again && on(s, 'hired') ? 'hired' : 'not'].filter(Boolean)
     const key = livedAs(s).apart
       ? again
         ? 'twoAgain'
@@ -3923,7 +3924,7 @@ const {
       body.classList.toggle('finTight', !!steps[at].tight)
       lay(at)
       // 글이 짧아 아래가 반쯤 비는 화면에는 그림을 다시 놓는다.
-      const free = short && !first && !bare ? body.clientHeight - Math.max(...[...body.children].map((n) => (n.offsetHeight ? n.offsetTop + n.offsetHeight : 0))) : 0
+      const free = short && !first ? body.clientHeight - Math.max(...[...body.children].map((n) => (n.offsetHeight ? n.offsetTop + n.offsetHeight : 0))) : 0
       if (free > 160) fit(first, Math.min(free - 24, wideAs), true)
       // 그래도 넘치면 그림을 얼굴이 보이는 만큼까지만 낮춘다.
       for (let high = tall; over() > 1 && high > 150 && (first || !short); ) fit(first, (high = Math.max(150, high - over())))
@@ -4178,7 +4179,7 @@ const {
   const homeTurn = (tie) => endings[tie]?.[6] || 109
   // 졸업하고 10년 뒤의 글. 옛 기록에는 없다.
   const tenYears = (ten) =>
-    ten ? `<h3>졸업하고 10년</h3><p>${ten.me}</p><p>${[ten.kid, innerWidth > 810 && ten.body].filter(Boolean).join(' ')}</p>` : ''
+    ten ? `<h3 class="finTen">졸업하고 10년</h3><p>${ten.me}</p><p>${[ten.kid, innerWidth > 810 && ten.body].filter(Boolean).join(' ')}</p>` : ''
   // 넷의 소식은 엔딩 크레딧에서 올라가고 앨범에도 남는다. 결말에 넘길 화면을 더 만들지 않는다.
   const tenPals = (ten) =>
     ten?.pals?.length
@@ -4230,10 +4231,10 @@ const {
       drawer ? '방을 치우다가' : '그날 저녁',
       r.letter.lead,
       '몇 년 뒤',
-      // 휴대폰에서는 편지 앞에 현관의 신발과 여덟 해의 도장이 한 장면으로 먼저 온다. 넓은 화면에서는 그림 아래에 함께 놓인다.
+      // 휴대폰에서는 편지 앞에 현관의 신발과 여덟 해의 도장이 한 장면으로 먼저 온다. 넓은 화면에서는 다음 장의 그림 아래에 놓인다. 편지 장에는 사진 석 장이 있어 자리가 없다.
       (narrow && !preview ? yearTurn.years(z, r) + cut : '') + header('편지', r.letter.title) + letterPaper(r.letter),
-      span(z) + '를 돌아본다',
-      { side: (narrow || preview ? '' : yearTurn.years(z, r)) + envelope(r, narrow), tail: `<p class="finAfter">${r.letter.after}</p>`, low: true },
+      span(z) + '을 돌아본다',
+      { side: envelope(r, narrow), tail: `<p class="finAfter">${r.letter.after}</p>`, low: true },
     )
     play(drawer ? 'sad' : 'warm')
     ring('letter')
@@ -4256,7 +4257,7 @@ const {
       '엔딩 크레딧',
       `<div class="finRoll" tabindex="0" aria-label="엔딩 크레딧">${creditRoll(r)}</div>`,
       '마지막 장',
-      { low: true },
+      { side: preview || innerWidth <= 810 ? '' : yearTurn.years(z, r), low: true },
     )
     play('ending')
     if (!$('book').classList.contains('fin-one')) rollUp($('paper').querySelector('.finRoll'))

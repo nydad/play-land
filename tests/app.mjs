@@ -104,6 +104,33 @@ const texts = (page) => page.evaluate(() => Object.fromEntries(Object.keys(local
   check('앱: 오류가 없다', !quiet.length, quiet.join(' | '))
   await context.close()
 }
+// ── 글자 크게 ──
+// 웹뷰도 화면 폭(meta viewport)을 따른다고 보고 잰다. 안드로이드에서는 MainActivity 가 그 설정을 켠다.
+for (const [name, options] of [['안드로이드', { size: { width: 390, height: 780 } }], ['아이폰', { platform: 'ios', size: { width: 390, height: 844 } }]]) {
+  const { page, errors, shoot, context } = await phone(name + '-글자', options)
+  const wide = () => page.evaluate(() => [innerWidth, document.documentElement.scrollWidth])
+  const plain = await wide()
+  await page.evaluate(() => textToggle())
+  await page.waitForTimeout(400)
+  const big = await wide()
+  await shoot('크게')
+  await page.evaluate(() => textToggle())
+  await page.waitForTimeout(400)
+  const back = await wide()
+  check(`${name}: 글자 크게를 켜면 화면이 339칸 폭으로 커지고 옆으로 안 넘친다`, plain[0] === 390 && big[0] === 339 && big[1] <= 339 && back[0] === 390, [plain, big, back].join(' / '))
+  check(`${name}: 글자 크기를 바꿔도 오류가 없다`, !errors.length, errors.join(' | '))
+  await context.close()
+}
+// ── 떨림 ──
+for (const [name, options, works] of [['안드로이드', {}, true], ['아이폰', { platform: 'ios', size: { width: 390, height: 844 } }, true], ['아이패드', { platform: 'ios', size: { width: 820, height: 1180 } }, false]]) {
+  const { page, errors, context } = await phone(name + '-떨림', options)
+  const hits = async (kind) => (await page.evaluate((kind) => thump(kind), kind), await page.waitForTimeout(250), (await calls(page, 'impact')).length)
+  check(`${name}: ${works ? '앱의 떨림 도구를 부른다' : '떨리지 않는 기기에는 부르지도, 단추를 보이지도 않는다'}`, (await hits('beat')) === (works ? 2 : 0) && (await page.evaluate(() => thump.able())) === works)
+  await page.evaluate(() => put('kipsi-thump', false))
+  check(`${name}: 메뉴에서 끄면 안 떨린다`, (await hits('heavy')) === (works ? 2 : 0))
+  check(`${name}: 떨림 오류가 없다`, !errors.length, errors.join(' | '))
+  await context.close()
+}
 // ── 결말 그림 보내기와 저장, 저장 꺼내기 ──
 for (const [name, options] of [['안드로이드', { sdk: 36 }], ['안드로이드9', { sdk: 28 }], ['아이폰', { platform: 'ios' }]]) {
   const { page, errors, shoot, context } = await phone(name + '-보내기', options)

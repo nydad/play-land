@@ -257,7 +257,8 @@
   bottom: auto;
 }
 /* 종이가 누를 때까지 떠 있으므로 그 위에 다른 단추가 겹치지 않게 한다 */
-.frame:has(.fl-slip.stay) :is(#auto-spot, .fl-tap) {
+.frame:has(.fl-slip.stay) :is(#auto-spot, .fl-tap),
+.frame:has(.fl-slip.stay:not(.small)) #affair {
   visibility: hidden;
 }
 .fl-year {
@@ -673,6 +674,8 @@
   background: #ffce72;
   border-radius: 3px;
   padding: 2px 7px;
+  flex: none;
+  white-space: nowrap;
 }
 .fl-echo {
   display: flex;
@@ -1770,6 +1773,16 @@
   border-top: 0;
   border-bottom-color: #1a1830;
 }
+/* 낮은 그림에서는 이름표 밑에 놓으면 걸어가는 아이를 덮는다. 이름표 옆에 둔다. */
+@media (max-width: 810px) and (max-height: 620px) {
+  .fl-tap {
+    top: 7px;
+    left: calc(100% + 7px);
+  }
+  .fl-tap::before {
+    display: none;
+  }
+}
 @keyframes fl-tap {
   to {
     transform: translateY(4px);
@@ -2042,8 +2055,8 @@
     left: 6px;
     top: 33px;
     gap: 3px 7px;
-    min-height: 40px;
-    padding: 3px 8px 6px;
+    min-height: 44px;
+    padding: 5px 8px 8px;
   }
   .fl-affair b {
     font-size: 13px;
@@ -2070,9 +2083,11 @@
     flex: none;
     gap: 6px;
     align-self: flex-start;
-    min-height: 0;
-    margin-left: auto;
-    padding: 2px 7px 4px;
+    isolation: isolate;
+    margin: -8px 0 -10px auto;
+    padding: 0 7px;
+    background: none;
+    border-color: transparent;
     box-shadow: none;
   }
   /* 이름만 남긴다. 제목이 길면 제목이 두 줄이 되고 이름표는 옆에 그대로 있다. */
@@ -2082,8 +2097,13 @@
   #book[data-view='story'] .capHead:has(.fl-affair) {
     flex-wrap: nowrap;
   }
+  /* 단추는 44px 그대로 두고 보이는 이름표만 제목 한 줄 높이로 그린다. */
   .capHead .fl-affair::before {
-    inset: -10px -6px;
+    z-index: -1;
+    inset: 6px -2px 8px;
+    background: var(--face);
+    border: 2px solid #1a1830;
+    border-radius: 6px;
   }
   /* 내레이션은 일곱 칸이 있던 자리에 놓인다. 높아진 만큼 글 칸을 줄여 그림이 출렁이지 않게 한다. */
   #week .fl-narr {
@@ -2241,9 +2261,9 @@
   #book.crowd[data-view='flow'] #paper:has(> .fp) {
     position: relative;
   }
-  /* 가족 줄을 접었으면 확인 단추도 그만큼 내려온다. */
+  /* 가족 줄을 접었으면 확인 단추도 그만큼 내려온다. 화면 끝까지 밀었을 때의 제자리(9px)보다 높으면 결과의 끝줄에 닿는다. */
   html .bare #under .fl-result:has(> .fl-gauges) > .fl-next {
-    bottom: 12px;
+    bottom: 8px;
   }
   .gone .frame {
     border-width: 0;
@@ -3429,6 +3449,12 @@
     transform: translateX(5px);
   }
 }
+/* 글자를 크게 켠 PC에서는 결과를 볼 동안 일곱 저녁을 접어야 막대 끝줄이 ‘확인’ 밑에 깔리지 않는다. */
+@media (min-width: 811px) {
+  .big-pc.low #book:has(.fl-result) #week {
+    display: none;
+  }
+}
 /* 줄이 늘어 화면을 넘어도 ‘확인’은 늘 보인다. */
 #under .fl-result:has(> .fl-big) > .fl-next {
   position: sticky;
@@ -3443,7 +3469,7 @@
     display: none;
   }
   html .bare #under .fl-result:has(> .fl-big) > .fl-next {
-    bottom: 12px;
+    bottom: 8px;
   }
   html.au[data-au='play'] #under .fl-result:has(> .fl-big) > .fl-next {
     bottom: calc(var(--au) + 6px);

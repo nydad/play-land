@@ -178,7 +178,7 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
         '집에 오면 가방 내려놓을 힘도 없어.',
         '이번에는 저녁에 쉬는 날도 좀 넣어 줘.',
         '머리가 꽉 찼어. 좀 쉬었다 할래.',
-        '나 요즘 {친구}이랑/랑도 안 놀아. 힘들어서.',
+        '나 요즘 {친구}이랑/랑 놀다가도 하품이 나. 쉬고 싶어.',
       ],
       [
         '나 좀 자고 싶어. 일요일만 말고.',
@@ -497,9 +497,10 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
   }
   // ── 취미 저녁 ──
   // 이 시간표에서 가장 많이 하는 취미의 번호. 아이가 정한 저녁은 빼고 센다. 없으면 0 이다.
+  // 가족 나들이와 밀린 공부는 힘이 붙는 취미가 아니라서 세지 않는다. 이번 계절에만 카드를 쓴 다음 계절에 남아 있을 수 있다.
   function hobbyIn(board) {
     const n = {}
-    board?.forEach((k, d) => k.startsWith('hobby:') && !nightAt(d) && (n[k.slice(6)] = (n[k.slice(6)] || 0) + 1))
+    board?.forEach((k, d) => /^hobby:[1-5]$/.test(k) && !nightAt(d) && (n[k.slice(6)] = (n[k.slice(6)] || 0) + 1))
     return +(Object.keys(n).sort((a, b) => n[b] - n[a])[0] || 0)
   }
   const swapHobby = (board, to) => {
@@ -530,6 +531,8 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
       wish = now === s.wish ? say(' {아이}이/가 요즘 제일 하고 싶어 해요. 의욕이 3 올라요.') : ''
     if (r.next == null) return [`${did} ${r.name}이 3단계까지 다 찼어요.`, wish || say(`{아이} ${gifts.gain(r.key, 3)}.`)]
     const soon = nights >= r.need
+    // 처음 보는 사람은 이 다섯 칸이 무엇인지 모른다. 저녁과 횟수를 먼저 잇는다.
+    if (!r.n) return [`취미는 <b>${hobbies[now][0]}</b>. ${r.next}번 하면 <b>${r.name} 1단계</b>가 돼요.`, wish || say(`1단계가 되면 {아이} ${gifts.gain(r.key, 1)}.`)]
     return [
       `${did} ${soon ? `${v.keep ? '1년 안에' : `이번 ${nowSeason()}에`} <b>${r.name} ${r.lv + 1}단계</b>가 돼요.` : `<b>${r.name} ${r.lv + 1}단계</b>까지 ${r.need}번 남았어요.`}`,
       wish || say(`${r.lv + 1}단계가 되면 {아이} ${gifts.gain(r.key, r.lv + 1)}.`),
@@ -538,7 +541,8 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
   function hobbyStrip() {
     if (!hobbyOpen()) return ''
     const now = hobbyIn(v.board)
-    if (!now) return `<p class="sn-nogift">이번 ${nowSeason()}에는 취미 저녁이 없어요.</p>`
+    // 약속을 지킨 아이가 정한 저녁에 친구랑 노는데 취미가 없다고 하면 표와 말이 안 맞는다.
+    if (!now) return `<p class="sn-nogift">${night()?.key.startsWith('hobby:') ? say(`${'월화수목금토일'[night().day]}요일 저녁에 뭐 할지는 {아이}이/가 정했어요.`) : `이번 ${nowSeason()}에는 취미 저녁이 없어요.`}</p>`
     const [first, more] = hobbyWords(now)
     return `<div class="sn-gifts" role="group" aria-label="취미 저녁에 할 것">${gifts.rows(s).map((r) => hobbyTile(r, now)).join('')}</div><p class="sn-giftsay">${first} <span data-drop="2">${more}</span></p>`
   }
@@ -914,7 +918,9 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
         find = (words, sign) => {
           // 내 카드의 나쁜 점은 내 몸과 사이뿐이다. 아이 성적이나 학원비는 앞에서 고른 카드 탓인데 이 카드 탓으로 읽힌다.
           const strong = keys.filter(
-            (k) => words[k] && k !== used && edge(k) * sign > 0.01 && !(kind === 'role' && sign < 0 && !['신뢰', '부부', '체력'].includes(k)),
+            (k) => words[k] && k !== used && edge(k) * sign > 0.01 && !(kind === 'role' && sign < 0 && !['신뢰', '부부', '체력'].includes(k)) &&
+              // 부부 사이와 내 체력은 내 카드가 정한다. 방향 카드에 적으면 아이 저녁 때문에 부부가 멀어진다고 읽힌다.
+              !(kind === 'dir' && (['부부', '체력'].includes(k) || (k === '신뢰' && Math.abs(edge(k)) < 0.3))),
           )
           for (const k of strong.sort((a, b) => (edge(b) - edge(a)) * sign)) {
             const text = words[k](f, alone(k, sign))
@@ -964,15 +970,16 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
   }
   function plainBad(key, f, seen, used) {
     if (key === 'us') return '한 달 8만 원 들어요'
-    if (f.change.체력 <= -1) return '내 체력이 조금 빠져요'
-    if (f.change.신뢰 <= -1 && used !== '신뢰') return '{아이}과/와 조금 멀어져요'
-    if (f.change.부부 <= -1 && used !== '부부') return '부부 사이가 조금 멀어져요'
+    if (meRoles[key] && f.change.체력 <= -1) return '내 체력이 조금 빠져요'
+    if (meRoles[key] && f.change.신뢰 <= -1 && used !== '신뢰') return '{아이}과/와 조금 멀어져요'
+    if (meRoles[key] && f.change.부부 <= -1 && used !== '부부') return '부부 사이가 조금 멀어져요'
     if (meRoles[key]) return '다른 일은 미뤄져요'
     if (used !== '성적' && !jobKid()) {
       if (Math.min(...f.growth.slice(0, 5)) < 0.45) return '안 배우는 과목은 제자리예요'
       if (key !== 'save' && f.total < most(seen, (g) => g.total) - 0.4) return '성적이 눈에 띄게 오르지는 않아요'
     }
     if (key === 'save' && s.자율 < 56) return '혼자 하는 힘이 있어야 해요'
+    if (key === 'balance' && !jobKid()) return '확 느는 과목은 없어요'
     return '크게 잃는 건 없어요'
   }
   function childFace(f) {
@@ -1033,7 +1040,7 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
     if (f.lessons > f.comfort || f.after.피로 >= 52) return ['피로', '버티기는 해요. 여기서 학원을 하나만 더 넣으면 탈이 나요.']
     if (f.change.스트레스 >= 8) return ['피로', say('{아이} 몸은 버티는데 스트레스가 쌓여요. 금요일쯤이면 별일 아닌데도 화를 내요.')]
     if (sum(f.growth) < 3.2) return ['rest', say('{아이} 몸은 편해요. 성적은 제자리걸음이에요.')]
-    if (f.after.피로 <= 30) return ['smile', say('{아이}은/는 힘이 남아요. 학원을 하루쯤 더 넣어도 버텨요.')]
+    if (f.after.피로 <= 30) return ['smile', say(`{아이}은/는 힘이 남아요. ${vows.on(s, 'none') || vows.on(s, 'two') ? '저녁에 뭘 하나 더 해도' : '학원을 하루쯤 더 넣어도'} 버텨요.`)]
     return ['smile', '이 정도면 탈 없이 지나가요.']
   }
   const cell = (key, name, cap, body) =>
@@ -1307,7 +1314,7 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
   const eased = (t) => !!t.help.dir?.includes(v.dir) || !!t.help.role?.includes(v.role)
   const hard = () => troubles().find((t) => !eased(t)) || troubles()[0] || null
   const eases = (kind, key) => troubles().find((t) => t.help[kind]?.includes(key))
-  const aidWords = { affair: '큰일이 잦아들어요', scar: '나아지는 데 힘이 돼요', spell: '힘든 때가 빨리 지나가요' }
+  const aidWords = { affair: '큰일이 잦아들어요', scar: '남은 걱정이 나아져요', spell: '힘든 때가 빨리 지나가요' }
   const slideAid = { couple: '부부가 더 안 멀어져요', bond: '아이와 더 안 멀어져요', will: '의욕이 더 안 떨어져요' }
   const easing = () => troubles().length > 0 && troubles().every(eased)
   // 고른 카드로 어떻게 되는지 한 줄. 챙길 때와 모른 척할 때
@@ -2139,13 +2146,21 @@ const { seasonView, seasonSheet, seasonMoney } = (() => {
   }
   // 새로 시작한 힘든 철이나 방금 지나간 철을 쪽지로 붙인다.
   const since = (note) => ({ affair: `${note.weeks}주째 이어지는 일, `, scar: '아직 남은 일, ' })[note.kind] || '요즘 '
+  // 이번 계절에 빠진 카드를 고르라고 하지 않는다. 다른 길이 같이 적혀 있을 때만 뺀다.
+  function withoutGone(text) {
+    const name = onceCard()?.instead?.name
+    if (!name || !text) return text
+    return text
+      .replace(new RegExp(`‘${name}’(이나|나) (?=‘)`), '')
+      .replace(new RegExp(`‘([^’]+)’(이나|나) ‘${name}’(을|를)`), (_, other) => `‘${other}’${particle(other, '을/를')}`)
+  }
   // 내리막은 지금 몇이고 얼마나 올라와야 끝나는지까지 적는다. 이미 멈췄으면 멈췄다고 한다.
   function aidOf(note) {
     const slide = note.kind === 'slide' && slideNote(s, note.id)
-    if (!slide) return note.aid
+    if (!slide) return withoutGone(note.aid)
     if (slide.state === 'held') return `지금 ${slide.now}에서 멈췄어요. ${slide.left.replace(/ 남았어요$/, ' 더 올리면 그 뒤로는 저절로 안 내려가요.')}`
     if (slide.state === 'floor' || troubles().length > 1) return `${note.tip}. 지금 ${slide.now}${slide.state === 'floor' ? '로 바닥이고' : '이고'}, ${slide.left}.`
-    return `지금 ${slide.now}예요. ${note.aid}`
+    return `지금 ${slide.now}${particle(String(slide.now), '이에요/예요')}. ${note.aid}`
   }
   function spellHtml(note) {
     if (!note || passed()) return ''

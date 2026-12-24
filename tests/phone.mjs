@@ -55,6 +55,7 @@ function fake({ platform, sdk, account = [], ads = 'ok', net = true, price = 'â‚
   const plugins = {
     Filesystem,
     App: { exitApp: log('exitApp', () => {}) },
+    Haptics: { impact: log('impact', () => {}), vibrate: log('vibrate', () => {}) },
     Share: {
       share: log('share', () => {
         if (window.phone.cancel) throw Error('Share canceled')

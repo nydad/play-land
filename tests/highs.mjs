@@ -169,8 +169,9 @@ test('표와 함수: 8-2에 적은 이름과 모양', () => {
   }
   assert.equal(e.highs.jasa.name, e.jasaSchool)
   assert.deepEqual([...e.highSkips.jasa].sort(), [...e.jasaSkips].sort(), '자사고에 안 오는 이야기가 두 곳에서 다르다')
-  const s = started(3)
-  smart(ways.골고루)(s, 60)
+  // 중학교 때 이야기에서 목표를 벌써 붙이는 집도 있다. 여기서는 안 붙인 집에서 시작한다.
+  let s
+  for (let i = 3; !s || s.high.aim; i++) smart(ways.골고루)((s = started(i)), 60)
   for (const kind of kinds) {
     const near = e.highNear(s, kind)
     assert(near.odds >= 0 && near.odds <= 1 && near.word && near.lack && Array.isArray(near.rows), kind)

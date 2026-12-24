@@ -33,8 +33,12 @@
 html {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+  /* body 에만 적으면 창 전체의 규칙으로 올라가 버려서, 무엇이든 잠깐 화면 밖으로 나가면 휴대폰이 그것까지 보이게 화면을 통째로 줄인다.
+     창의 규칙은 여기서 정하고, 삐져나온 것은 body 가 제 테두리에서 자른다. */
+  overflow-x: clip;
 }
 body {
+  position: relative;
   margin: 0;
   background-color: #272844;
   background-image:

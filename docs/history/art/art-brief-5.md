@@ -1,3 +1,5 @@
+> 옛 기록이다. 지금 쓰는 요청서는 [docs/art-request.md](../../art-request.md) 하나다.
+
 # 학부모 1회차 다섯 번째 이미지 요청서
 
 그림체, 인물 설정, 규격, 공통 프롬프트는 [첫 요청서](art-brief.md)의 2, 3장과 같다. 그림은 `game/assets/` 에 넣고 `tools/art_check.py --register` 로 등록한다. 없어도 게임은 막히지 않는다.
@@ -15,7 +17,7 @@
 | 3 | 운동화 한 짝을 들고 웃는다 | 7 | 같은 자세 |
 | 4 | 종이 한 장을 내민다 | 8 | 같은 자세 |
 
-참조 그림: [kids](../../game/assets/kids.webp), [home](../../game/assets/home.webp).
+참조 그림: [kids](../../../game/assets/kids.webp), [home](../../../game/assets/home.webp).
 
 ```text
 SHEET: 4 columns x 2 rows, 8 separate bust portraits, each centred in its own equal cell, transparent background, cut at mid-chest, torso touching the bottom edge, at least 8 px of empty space above the hair, nothing crossing into a neighbouring cell. Same chunky pixel size and palette as reference "kids".
@@ -34,7 +36,7 @@ CELL 1 and 5: facing the viewer straight on, holding a plain dark-blue smartphon
 - 종이, 상장, 통장에는 글자 대신 짧은 줄만 넣는다
 - 벽에 거는 것(상장, 엽서, 이름표, 물안경, 열쇠고리, 어깨띠)은 정면에서 본 모양, 나머지는 살짝 위에서 본 모양이다
 
-참조 그림: [rooms](../../game/assets/rooms.webp), [house](../../game/assets/house.webp), [icons](../../game/assets/icons.webp).
+참조 그림: [rooms](../../../game/assets/rooms.webp), [house](../../../game/assets/house.webp), [icons](../../../game/assets/icons.webp).
 
 ### `things1`
 

@@ -61,16 +61,18 @@ const { heirOf, heir } = (() => {
   }
 
   // 둘째가 물려받는 살림. 첫째 때 모은 것이 많아도 처음 돈의 1.6배까지만 받아서 처음 집보다 쉬워지지 않게 하고,
-  // 통장이 빈 집은 적금 하나를 깨서 첫 달부터 마이너스로 시작하지는 않게 한다.
-  const debtMost = [1200, 800, 400],
-    keep = [38, 24, 10]
+  // 통장이 빈 집은 적금을 깨서 처음 집과 비슷하게 채운다. 첫째 때 돈을 다 쓴 집이 많고 첫째한테 보내는 돈도 있어서,
+  // 덜 채우면 똑같이 키워도 마이너스인 달이 처음 집의 두 배가 된다.
+  const debtMost = [200, 200, 150],
+    keep = [24, 16, 8],
+    fill = [1, 1, 0.9]
   function leftFor(r) {
     const { diff } = r.origin.family,
       { bank, area: usual } = presets[diff],
       area = towns[r.origin.area] ? r.origin.area : usual,
       had = whole(r.money?.cash, Math.round(bank * 0.6)),
       cash = limit(had, 0, Math.round(bank * 1.6)),
-      saved = Math.max(0, Math.round(bank * 0.6) - cash),
+      saved = Math.max(0, Math.round(bank * fill[diff]) - cash),
       // 첫 등록금으로 빌린 돈은 첫째가 벌어서 갚는다.
       owed = Math.max(0, whole(r.money?.debt, 0) - whole(r.loan, 0)),
       debt = Math.min(owed, debtMost[diff]),

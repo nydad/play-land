@@ -40,7 +40,8 @@ const storiesP = (() => {
 
   // ── 중1, 학교 이름이 처음 나온 날 ──
   // 영재원에 다닌 아이는 봄에, 나머지는 가을에 온다. 그 안에서 어느 달인지는 집마다 다르다.
-  const nameMonth = (s) => (on(s, 'gifted') ? 48 : 55) + Math.floor(roll(s, 'p/name', 0) * 3)
+  // 10월에는 첫 중간고사와 가을 무대가 있어서 11월부터 온다. 붐비는 12월보다 11월에 더 많이 온다.
+  const nameMonth = (s) => (on(s, 'gifted') ? 48 + Math.floor(roll(s, 'p/name', 0) * 3) : 56 + +(roll(s, 'p/name', 0) > 0.7))
   const childSays = (s) =>
     ({
       sci: on(s, 'gifted')

@@ -931,6 +931,25 @@ button.mini-food {
     padding-block: 5px 7px;
   }
 }
+/* 가장 작은 휴대폰에서도 과목 넷이 밀지 않고 다 보인다 */
+@media (max-width: 810px) and (max-height: 620px) {
+  #paper .stack:has(> .mini-mutter) {
+    gap: 5px;
+  }
+  #paper .mini-hint:has(+ .stack > .mini-mutter) {
+    margin: 0 0 6px;
+    line-height: 1.35;
+  }
+  #book[data-mood='mini'] #paper .mini-mutter {
+    gap: 7px;
+    min-height: 44px;
+    padding: 3px 8px 5px;
+  }
+  #paper .mini-mutter b,
+  #paper .mini-mutter span {
+    font-size: 14px;
+  }
+}
 #paper .mini-mutter b {
   flex: none;
   font-size: 16px;

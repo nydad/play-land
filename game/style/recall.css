@@ -7,8 +7,7 @@
   font-size: 12.5px;
   line-height: 1.45;
   color: #5b4a72;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  word-break: keep-all;
 }
 #under .fl-pick .rc-past b {
   padding: 0 5px 1px;
@@ -86,13 +85,6 @@
 /* 밝은 종이 위에서는 따옴표 안의 노란 글이 안 보인다. */
 .fl-recall .fl-q {
   color: inherit;
-}
-/* 키가 넉넉한 화면에서는 어떻게 됐는지를 끝까지 보인다. */
-@media (min-height: 760px) {
-  #under .fl-pick .rc-past {
-    white-space: normal;
-    word-break: keep-all;
-  }
 }
 /* 휴대폰과 낮은 노트북에서는 그림보다 긴 쪽이 있다. 종이를 위에서부터 놓고 그림 아래까지 내려오게 둔다. */
 @media (max-width: 810px), (max-height: 760px) {

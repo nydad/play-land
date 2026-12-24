@@ -979,6 +979,8 @@ function topMarks(p) {
   if (p.board) add(warns ? 90 : 3.2, tag('', `${icon('calendar', 16)} ${p.board}`), tag('', `${icon('calendar', 16)} ${first(p.board)}`))
   if (p.clue) add(80, tag('clue', `${icon('bookmark', 16)} 까닭을 알 수 있어요`))
   if (p.risk) add(3.3, tag('warn', `${icon('alert', 16)} ${p.slips || p.risk}`), tag('warn', `${icon('alert', 16)} 탈이 날 수 있어요`))
+  // 탈이 날 수 있다는 말은 칸이 모자라도 뺀 채로 고르게 하지 않는다.
+  const must = p.risk ? list.at(-1) : null
   if (mood) add(3.1, tag(mood[2], `${icon(mood[0], 16)} ${tell(s, '{아이}이/가 ')}${mood[1]}`))
   if (p.rule) add(2.1, tag('', `${icon('pin', 16)} ${monthWords[p.rule]} 달 약속`))
   const weigh = (c) => {
@@ -988,11 +990,16 @@ function topMarks(p) {
       return moneyKeys.includes(c.key) ? (n >= 50 ? 3.4 : n >= 10 ? 2.9 : 1.2) : c.level + Math.min(0.09, n / 300)
     },
     chips = (typeof chipRow === 'function' ? p.chips || [] : []).map((c) => ({ c, w: weigh(c) })).sort((a, b) => b.w - a.w),
-    lead = chips[0]
-  for (const x of chips) if (lead && x.c.good !== lead.c.good) x.w += 0.9
+    // 몇만 원짜리는 앞에 세우지 않는다. 그 값이 맨 앞이면 나머지 반대쪽이 다 올라와 잃는 것이 가려진다.
+    solid = chips.filter((x) => !(moneyKeys.includes(x.c.key) && x.w < 2)),
+    lead = solid[0] || chips[0],
+    other = lead && (solid.find((x) => x.c.good !== lead.c.good) || chips.find((x) => x.c.good !== lead.c.good))
+  if (other) other.w = Math.max(other.w, lead.w) + 0.9
+  // 아이가 싫어한다는 말과 잃는 것만 나란히 서면 고를 까닭이 안 보인다. 얻는 것을 앞세운다.
+  if (other && mood && (mood[2] === 'good') === other.c.good) lead.w = Math.max(lead.w, 3.15)
   const all = [...list, ...chips].sort((a, b) => b.w - a.w),
     // 크게 잃는 것은 빼놓지 않는다. 칸이 모자라면 줄을 늘려서라도 적는다.
-    loss = all.filter((m) => m.c && !m.c.good && m.c.level >= 2),
+    loss = all.filter((m) => m === must || (m.c && !m.c.good && m.c.level >= 2)),
     top = [...new Set([all[0], ...loss, ...all])].filter(Boolean),
     // 누구의 무엇인지는 칩이 적는다. 둘 다 같은 사람 것이면 이름은 한 번만 나온다.
     draw = (marks, brief) => {
@@ -1130,7 +1137,7 @@ const sentences = (text) =>
 const passWho = {
   partner: ['{짝}이/가 하는 중', '{짝}이/가 했다'],
   child: ['{아이}이/가 혼자 하는 중', '{아이}이/가 알아서 했다'],
-  me: ['내가 하는 중', '내가 했다'],
+  me: ['하던 대로 하는 중', '하던 대로 했다'],
 }
 const passToldKey = 'kipsi-pass-told'
 function passScene(scene, text) {
@@ -1441,7 +1448,7 @@ function storyView(item) {
     aside = hand.startsWith('<button')
   $('caption').innerHTML =
     (v.echo
-      ? `<div class="fl-echo">${icon('album', 18)} <span>${v.echo.when}에 ${v.echo.sign ? `보인 조짐: ${v.echo.title}. 그때 나는 ${v.echo.say}.` : v.echo.say ? '고른 것: ' + quoted(v.echo.say) : (v.echo.his ? tell(s, '{짝}이/가 대신 해 준 일: ') : '있었던 일: ') + v.echo.title}</span></div>`
+      ? `<div class="fl-echo">${icon('album', 18)} <span>${v.echo.when}에 ${v.echo.sign ? `보인 조짐: ${v.echo.title}. 그때 나는 ${v.echo.say}.` : v.echo.say ? (v.echo.auto ? '한 일: ' : '고른 것: ') + quoted(v.echo.say) : (v.echo.his ? tell(s, '{짝}이/가 대신 해 준 일: ') : '있었던 일: ') + v.echo.title}</span></div>`
       : '') +
     `<div class="capHead">${v.form !== 'scene' ? `<i class="fl-form">${formName(v)}</i>` : ''}<span>${v.title}</span>${aside && !box ? handRow(item, v) : ''}${
       // 휴대폰의 이야기 그림은 낮아서 이름표가 얼굴을 덮는다. 그 일의 이야기일 때 제목 옆에 붙인다.
@@ -1591,7 +1598,7 @@ function affairRow(a) {
   if (a.over === 'good') return row('good', '한고비를 넘겼다. 다 없던 일이 된 것은 아니다.')
   if (a.over === 'moved') return row('moved', '이사 와서 학교를 옮기면서 이 일은 끝났다.')
   if (a.over) return row('bad', '막지 못했다. 앞으로 한 해 동안은 그 영향이 남는다.', tell(s, scarOf(s)?.scar?.[1] || ''))
-  if (a.was == null) return row('bad', '오늘 하루로 안 끝난다. 몇 달 동안 이어진다.', a.aid, meter)
+  if (a.was == null) return row('bad', `오늘 하루로 안 끝난다. ${s.affair && (affairs[s.affair.id]?.short || s.affair.shape === 'brief') ? '몇 주' : '몇 달'} 동안 이어진다.`, a.aid, meter)
   // 벌써 다 가라앉았거나 더 심해질 데가 없으면 막대는 그대로다. 그때는 고른 쪽을 보고 말한다.
   const by = a.now - a.was || a.turn || 0,
     far = Math.abs(a.now - a.was) >= 16
@@ -1719,7 +1726,7 @@ function causeRow(s, r) {
       .map((c) => [c.by === 'shock' ? `${c.name} 때문에` : tell(s, words[c.by] || ''), movedChips(s, c.moved)])
       .filter(([, chips]) => chips.length)
   return (
-    (r.slips ? `<p class="fl-cause">${icon('dice', 16)} <span>열 번에 ${r.slips}은 이렇게 탈이 나요.</span></p>` : '') +
+    (r.slips ? `<p class="fl-cause">${icon('dice', 16)} <span>열 번에 ${r.slips} 이렇게 탈이 나요.</span></p>` : '') +
     list.slice(-1).map(([why, chips]) => `<p class="fl-cause"><span>${why} ${soMuch(chips)}</span></p>`).join('')
   )
 }
@@ -1758,7 +1765,8 @@ function resultView(r, next = render) {
     nature = found
       ? `<div class="fl-extra nature">${natureStamp(s, found)}<p>${found.line}</p><p><b>앞으로는</b> ${found.tip}</p><small>아이를 아는 만큼 공부도 조금 더 잘되고 사이도 덜 멀어진다.</small></div>`
       : '',
-    apart = !!nature && handset()
+    // 낮은 PC 창에서도 막대와 성향을 한 장에 놓으면 ‘확인’ 밑에 깔린다.
+    apart = !!nature && (handset() || document.documentElement.classList.contains('low'))
   if (apart) next = foundView(nature, next)
   const extra =
     (r.board || []).map((b) => `<p class="fl-extra">${icon('calendar', 18)} ${b}</p>`).join('') +
@@ -1773,6 +1781,7 @@ function resultView(r, next = render) {
     (r.thing ? homeShelf.chip(r.thing) : '') +
     (r.near ? `<p class="fl-extra">${icon('hand', 18)} <span>${r.near}</span></p>` : '') +
     (r.tip ? `<p class="fl-extra learn">${icon('hand', 18)} ${r.tip}</p>` : '') +
+    (r.road ? `<p class="fl-extra later">${icon('home', 18)} ${r.road}</p>` : '') +
     (r.later ? `<p class="fl-extra later">${icon('chat', 18)} ${(typeof tease !== 'undefined' && tease.after(s, r)) || '이 일은 여기서 끝나지 않는다.'}</p>` : '')
   // 자동으로 아주 빠르게 볼 때도 큰일이 시작된 날과 끝난 날은 덜 줄인다.
   const stay = !!r.affair && (r.affair.was == null || !!r.affair.over),

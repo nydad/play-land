@@ -9,7 +9,8 @@ const storiesM = [
     from: '초5-9',
     to: '중1-12',
     money: 300,
-    if: (s) => !on(s, 'separate') && s.family.diff === 1 && bothIn(s) && !on(s, 'jobless') && roll(s, 'some/m-sitter', 0) < 0.6,
+    // 여섯 시에 나오기로 한 지 얼마 안 된 집에 둘 다 야근이라는 말이 오지 않게 한다.
+    if: (s) => !on(s, 'separate') && s.family.diff === 1 && bothIn(s) && !on(s, 'jobless') && s.turn - (s.seen['h-work-1'] ?? -99) > 5 && roll(s, 'some/m-sitter', 0) < 0.6,
     topic: '집',
     place: 'dinner',
     who: 'child',
@@ -253,7 +254,7 @@ const storiesM = [
         },
       },
       {
-        say: '5백만 원을 대학 통장으로 옮긴다',
+        say: '500만 원을 대학 통장으로 옮긴다',
         mark: '아끼기',
         fx: '현금-500 대학통장+500 부부-2 짜증+2',
         memo: '한꺼번에 넣음',

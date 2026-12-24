@@ -48,7 +48,7 @@ const vowCard = (() => {
       const v = book[key]
       tellBox.innerHTML = key
         ? `<p class="vw-name"><b>${v.name}</b><em data-hard="${v.hard}">${hardWords[v.hard]}</em></p>${extra ? `<p class="vw-no">${extra}</p>` : ''}<p><i>깨질 때</i><span>${v.rule}</span></p><p><i>바뀔 것</i><span>${v.life}</span></p>`
-        : '<p class="vw-first">쪽지를 누르면 언제 깨지는지 나와요. 깨져도 돈이나 사이가 나빠지지는 않아요. 안 붙여도 돼요.</p>'
+        : '<p class="vw-first">쪽지를 누르면 언제 깨지는지 나와요. 끝까지 지킨 다짐은 결말과 졸업 앨범에 남아요. 깨져도 돈이나 사이는 그대로예요.</p>'
     }
     const paint = () => {
       for (const b of box.querySelectorAll('.vw-pick')) {
@@ -266,7 +266,10 @@ const vowCard = (() => {
     const past = Object.entries(weeks())
       .filter(([n]) => +n !== w.n)
       .sort((a, b) => b[0] - a[0])[0]
-    const words = `<p class="vw-week-say">월요일마다 다른 집이 나와요. 이번 주에는 이 게임을 하는 사람 모두 같은 집을 키워요. 안 해도 괜찮아요.</p>`
+    // 키우던 집이 없어지는 줄 알고 못 누르지 않게, 어디에 남는지 적는다.
+    const old = read(slot),
+      kept = old?.version === 3 && !old.end && (old.turn > START || old.week > 0)
+    const words = `<p class="vw-week-say">월요일마다 다른 집이 나와요. 이번 주에는 이 게임을 하는 사람 모두 같은 집을 키워요. ${kept ? tell(old, '하던 {아이}네는 ‘바로 전 저장’에 남아요.') : '안 해도 괜찮아요.'}</p>`
     const page = (body, foot) => desk('st-past st-week', () => startKit.stepYear(), `이번 주의 집, ${w.n}주째`, words + body, foot)
     if (grown?.n !== w.n) {
       const el = page('<div class="vw-grow"><b>초5</b><i></i><small>고3까지 키우는 중이에요</small></div>', ''),

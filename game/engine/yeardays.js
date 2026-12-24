@@ -32,7 +32,7 @@ const yearDays = (() => {
         ? { name: '친구 사이', word: s.친구 >= 62 ? '아주 좋아요' : s.친구 >= 45 ? '보통이에요' : '좋지 않아요', by: s.친구 >= 62 ? 1 : s.친구 >= 45 ? 0 : -1 }
         : { name: subjectName(at) + (at === 5 ? ' 솜씨' : ' 실력'), word, by: Math.sign(standing(s, at).level - 2) }
     return [
-      ...(act.hob ? [{ name: `저녁에 ${hobbies[act.hob][0]}`, word: n ? `${n}달 했어요` : '한 달도 못 했어요', by: n > 2 ? 1 : n ? 0 : -1 }] : []),
+      ...(act.hob ? [{ name: `저녁에 ${hobbies[act.hob][0]}`, word: n ? `${monthsSaid(n)} 했어요` : '한 달도 못 했어요', by: n > 2 ? 1 : n ? 0 : -1 }] : []),
       known,
       { name: '가을에 정한 방향', word: childDirs[s.dir]?.name || '이번 가을에만 하는 일', by: Math.sign(autumnHelp(s)) },
       { name: '의욕', word: s.열정 >= 60 ? '하고 싶어 해요' : s.열정 >= 42 ? '보통이에요' : '하기 싫어해요', by: s.열정 >= 60 ? 1 : s.열정 >= 42 ? 0 : -1 },

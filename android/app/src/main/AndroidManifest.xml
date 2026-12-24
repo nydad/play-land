@@ -5,7 +5,7 @@
     <!-- 게임 파일은 모두 앱 안에 있다. 인터넷은 광고와 결제에만 쓴다. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="com.android.vending.BILLING" />
-    <!-- 미니게임에서 잠깐 떨리는 데 쓴다. 물어보지 않는 권한이다. -->
+    <!-- 합격한 날처럼 크게 달라진 순간과 놀이에서 짧게 떨리는 데 쓴다. 물어보지 않는 권한이다. -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <!-- 맞춤 광고를 쓰지 않는다. 광고 도구가 저절로 더하는 광고 ID, 관심사, 광고 효과 재기 권한을 뺀다. -->

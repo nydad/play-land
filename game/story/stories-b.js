@@ -1324,6 +1324,8 @@ const storiesB = [
   },
   {
     id: 'b-pc',
+    // 중1 여름에는 고를 일이 드물다. 이 웃긴 전화는 내가 받는다.
+    mine: true,
     from: '중1-7',
     to: '중2-2',
     weight: 2,

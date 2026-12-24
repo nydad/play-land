@@ -52,4 +52,5 @@ const extraArt = [
   'meals',
   'house2',
   'pals-girl',
+  'pals-boy',
 ]

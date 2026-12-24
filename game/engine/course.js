@@ -1246,6 +1246,18 @@ function linesNow(s, nights) {
 }
 // 중학생 집에서 고등학교 얘기가 흐를 때인가. 목표나 낸 원서가 있는 집과, 배정을 기다리는 중3 1월이다.
 const highTalk = (s) => year(s) < 7 && s.turn < 83 && !!s.high && (!!s.high.aim || Object.keys(s.high.sent).length > 0 || s.turn === 82)
+// 학교 안 가는 아침(affairs-d.js)이 한창이라 학교에 거의 못 가는 때
+const absentNow = (s) => s.affair?.id === 'skip' && s.affair.heat >= 46
+// 달력과 어긋나는 글을 거른다. [글에 이런 말이 있으면, 이런 때에는 안 나온다]
+const amissBook = [
+  [/급식|조퇴하고|모둠 발표|학교에서 와서|학교에 가서 물어|체육 시간[만을]|[1-7]교시|쉬는 시간|체육복|흰 양말|학교에서 온|학교에 늦|하굣길|등굣길|수업 시간|알림장/, (s, t) => (isVacation(s) || schoolOut(s)) && !/방학|윈터스쿨|개학/.test(t)],
+  [/붕어빵|귤|목도리|뜨개질|군고구마|손난로|핫팩/, (s) => month(s) > 3 && month(s) < 10],
+  [/모기|선풍기|에어컨|수박|팥빙수|매미/, (s, t) => (month(s) > 10 || month(s) < 4) && !/지난여름|작년 여름|여름에/.test(t)],
+  [/시험 기간|시험이 다음 주/, (s) => [1, 2, 3, 8].includes(month(s))],
+  [/학교에서|급식|교실|수업|체육|등교|하굣길|동아리|발표|쪽지 시험|지난번 시험지|반 애들|학교에 있다|학교에 남아서|선생님이 시험에|선생님한테 물어|조별 과제|쉬는 시간/, (s, t) => absentNow(s)],
+]
+const amissOf = (t) => amissBook.flatMap(([words], i) => (words.test(t) ? [i] : []))
+const amiss = (s, t, list = amissOf(t)) => list.some((i) => amissBook[i][1](s, t))
 function otherLines(s, nights, must) {
   const lines = [],
     put = (line) => line && lines.push(line)

@@ -233,7 +233,7 @@ export function build({ dir = root, out = resolve(root, 'dist'), site = false } 
   page = swap(
     page,
     /<title>.*?<\/title>/,
-    `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+    `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
     <meta name="game-version" content="${version}"${site ? ' data-live' : ''} />
     <title>${title}</title>
     <meta name="description" content="${description}" />

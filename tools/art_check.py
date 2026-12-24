@@ -7,10 +7,13 @@
   python3 tools/art_check.py --slim             큰 그림을 눈에 안 띄게 가볍게 다시 저장 (한 번만)
   python3 tools/art_check.py --register         통과한 그림을 게임에 등록 (artlist.js 를 고쳐 쓴다)
 
-필요한 것은 Pillow 하나다. 요구사항은 docs/art-brief.md 에 있다.
+그림은 game/assets/이름.webp 에 넣는다. 스토어 그림(icon-front, feature)은 store/art/ 에 넣고 등록하지 않는다. 등록하면 game/screen/artlist.js 가 바뀌고, 등록한 그림만 게임과 앱에 들어간다.
+어느 폴더에서 돌려도 이 파일이 있는 저장소의 그림을 본다.
+필요한 것은 Pillow 하나다(python3 -m pip install pillow). 요구사항은 docs/art-request.md 에 있다.
 """
 import argparse
 import io
+import re
 import sys
 from pathlib import Path
 
@@ -18,6 +21,7 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent / 'game'
 ASSETS = ROOT / 'assets'
+STORE = ROOT.parent / 'store' / 'art'
 
 # 이름: (종류, 가로 칸, 세로 칸, 묶음). 한 판에 많이 나오는 순서다.
 SPEC = {
@@ -61,7 +65,7 @@ SPEC = {
     'buddy2': ('portrait', 4, 2, 4),
     'grown': ('portrait', 4, 2, 4),
     'works': ('scene', 3, 3, 4),
-    # 두 번째 요청서(docs/art-brief-2.md) 11장
+    # 두 번째 요청서(docs/art-history/art-brief-2.md) 11장
     'teachers': ('portrait', 4, 2, 5),
     'house': ('scene', 3, 3, 5),
     'places': ('scene', 3, 3, 5),
@@ -73,24 +77,44 @@ SPEC = {
     'crush': ('portrait', 4, 2, 5),
     'buddy3': ('portrait', 4, 2, 5),
     'people3': ('portrait', 4, 2, 5),
-    # 세 번째 요청서(docs/art-brief-3.md) 2장
-    'outside': ('scene', 3, 3, 6),
+    # 출시판 요청서(docs/art-request.md) 22장, 그 문서의 차례대로.
+    # 물건은 story/thinglist.js 의 차례이고 동물은 screen/shelf.js 의 petRows, petCols 차례다.
     'worried': ('portrait', 4, 2, 6),
-    # 네 번째 요청서(docs/art-brief-4.md) 7장
-    'winter': ('portrait', 4, 2, 7),
-    'onstage': ('portrait', 4, 2, 7),
-    'cover': ('cover', 1, 1, 7),
-    'uniformshop': ('single', 1, 1, 7),
-    'grow-girl': ('mini', 4, 2, 7),
-    'grow-boy': ('mini', 4, 2, 7),
-    'troubles': ('tall', 4, 2, 7),
+    'icon-front': ('mark', 1, 1, 6),
+    'feature': ('wide', 1, 1, 6),
+    'meals': ('scene', 3, 3, 6),
+    'house2': ('scene', 3, 3, 6),
+    'pals-girl': ('portrait', 4, 2, 6),
+    'pals-boy': ('portrait', 4, 2, 6),
+    'troubles': ('tall', 4, 2, 6),
+    'winter': ('portrait', 4, 2, 6),
+    'examcrowd': ('mini', 4, 2, 6),
+    'bowed': ('portrait', 4, 2, 6),
+    'uniform': ('portrait', 4, 2, 6),
+    'elder': ('portrait', 4, 2, 6),
+    'second': ('portrait', 4, 2, 6),
+    'outside': ('scene', 3, 3, 6),
+    'cards2': ('scene', 3, 3, 6),
+    'crush2': ('portrait', 4, 2, 6),
+    'moments5': ('scene', 3, 3, 6),
+    'grow': ('mini', 4, 2, 6),
+    'things1': ('thing', 8, 3, 6),
+    'things2': ('thing', 8, 3, 6),
+    'pets': ('thing', 4, 6, 6),
 }
-GROUPS = ['먼저 만들 12장', '이어서 만들 10장', '여유가 있을 때 만들 8장', '맨 나중 6장', '두 번째 요청서 11장', '세 번째 요청서 2장', '네 번째 요청서 7장']
-RATIO = {'portrait': 2.0, 'mini': 2.0, 'icon': 2.0, 'scene': 16 / 9, 'single': 16 / 9, 'cover': 9 / 16, 'tall': 9 / 8}
-MIN_WIDTH = {'portrait': 1760, 'mini': 1760, 'icon': 1020, 'scene': 1660, 'single': 1660, 'cover': 1080, 'tall': 1800}
+GROUPS = ['먼저 만들 12장', '이어서 만들 10장', '여유가 있을 때 만들 8장', '맨 나중 6장', '두 번째 요청서 11장', '출시판 요청서 22장']
+RATIO = {'portrait': 2.0, 'mini': 2.0, 'icon': 2.0, 'scene': 16 / 9, 'single': 16 / 9, 'tall': 9 / 8, 'mark': 1.0, 'wide': 2.048}
+MIN_WIDTH = {'portrait': 1760, 'mini': 1760, 'icon': 1020, 'scene': 1660, 'single': 1660, 'tall': 1800, 'mark': 1024, 'wide': 2048}
 # 이 크기(KB)를 넘는 그림만 줄인다. 줄인 그림에는 표시를 남겨, 다시 돌려도 또 줄이지 않는다.
-SLIM_OVER = {'portrait': 300, 'mini': 160, 'icon': 240, 'scene': 400, 'single': 300, 'cover': 350, 'tall': 600}
+SLIM_OVER = {'portrait': 300, 'mini': 160, 'icon': 240, 'thing': 350, 'scene': 400, 'single': 300, 'tall': 600}
+# 폴더 이름이 k-ipsi 이던 때에 줄인 그림에 이 글이 적혀 있다. 바꾸면 그 그림들을 한 번 더 뭉갠다.
 SLIM_MARK = 'k-ipsi slim q85'
+# 스토어에만 쓰는 그림. 게임에 등록하지 않고 줄이지도 않는다.
+OUTSIDE = ('mark', 'wide')
+
+
+def file_of(name):
+    return (STORE if name in SPEC and SPEC[name][0] in OUTSIDE else ASSETS) / f'{name}.webp'
 
 
 def cells(im, cols, rows):
@@ -112,16 +136,30 @@ def check(name, path):
     im = Image.open(path)
     faults = []
     ratio = im.width / im.height
-    if abs(ratio - RATIO[kind]) > 0.02:
-        faults.append(f'가로세로 비율 {ratio:.3f} (필요 {RATIO[kind]:.3f})')
-    if im.width < MIN_WIDTH[kind]:
-        faults.append(f'가로 {im.width}px (최소 {MIN_WIDTH[kind]}px)')
+    # 물건과 동물은 한 칸이 정사각형이고 192px 이상이다.
+    need, least = (cols / rows, cols * 192) if kind == 'thing' else (RATIO[kind], MIN_WIDTH[kind])
+    if abs(ratio - need) > 0.02:
+        faults.append(f'가로세로 비율 {ratio:.3f} (필요 {need:.3f})')
+    if im.width < least:
+        faults.append(f'가로 {im.width}px (최소 {least}px)')
     if path.stat().st_size > 1_100_000:
         faults.append(f'용량 {path.stat().st_size // 1024}KB (1,000KB 이하로)')
-    if kind in ('scene', 'single', 'cover', 'tall'):
+    if kind in ('scene', 'single', 'tall', 'wide'):
+        if 'A' in im.getbands() and im.getchannel('A').getextrema()[0] < 255:
+            faults.append('꽉 찬 그림인데 비치는 곳이 있음 (RGB 로 저장)')
         return im, faults
     if im.mode != 'RGBA' or im.getchannel('A').getextrema()[0] > 0:
         return im, faults + ['배경이 투명하지 않음 (RGBA, 빈 곳 알파 0)']
+    if kind == 'mark':
+        # 어깨가 캔버스 끝까지 이어지지 않으면 아이콘에 잘린 단면이 보인다.
+        a, (w, h) = im.getchannel('A'), im.size
+        if solid(a, (0, h - 2, w, h)) < 0.9:
+            faults.append('어깨와 옷이 아래 끝까지 이어지지 않음')
+        if solid(a, (0, h - 60, 2, h)) < 0.5 or solid(a, (w - 2, h - 60, w, h)) < 0.5:
+            faults.append('어깨와 옷이 양옆 끝에 닿지 않음')
+        if solid(a, (0, 0, w, 60)) > 0:
+            faults.append('위쪽 60px 안에 그림이 있음')
+        return im, faults
     bottoms = []
     for r, c, cell in cells(im, cols, rows):
         a = cell.getchannel('A')
@@ -143,6 +181,9 @@ def check(name, path):
                 faults.append(where + ' 얼굴 높이에서 좌우 칸을 침범')
         elif box[0] < 4 or box[2] > w - 4:
             faults.append(where + ' 좌우 여백이 4px보다 좁음')
+        # 물건은 칸의 맨 아래가 책상이나 바닥에 닿게 놓인다. 떠 있으면 허공에 뜬 것처럼 보인다.
+        if kind == 'thing' and not 2 <= h - box[3] <= h * 0.08:
+            faults.append(f'{where} 바닥에서 {h - box[3]}px 떠 있음 (2~{int(h * 0.08)}px)')
     if kind == 'mini' and bottoms and max(bottoms) - min(bottoms) > 8:
         faults.append(f'발 높이가 칸마다 다름 (차이 {max(bottoms) - min(bottoms)}px)')
     return im, faults
@@ -188,7 +229,22 @@ def preview(found, out):
     for name, im in found:
         kind, cols, rows, _ = SPEC[name]
         rgba = im.convert('RGBA')
-        if kind == 'portrait':
+        if kind == 'mark':
+            # 동그랗게 오린 모습, 휴대폰에 보이는 크기(48px), 그대로
+            bg = Image.new('RGBA', (560, 315), '#c9d3dc')
+            icon = Image.new('RGBA', im.size, '#62b8ee')
+            icon.alpha_composite(rgba)
+            side = im.width * 72 // 108
+            cut = icon.crop(((im.width - side) // 2,) * 2 + ((im.width + side) // 2,) * 2).resize((240, 240))
+            ring = Image.new('L', (240, 240), 0)
+            ImageDraw.Draw(ring).ellipse((0, 0, 239, 239), fill=255)
+            bg.paste(cut, (12, 38), ring)
+            bg.paste(cut.resize((48, 48)), (262, 134), ring.resize((48, 48)))
+            bg.paste(icon.resize((236, 236)), (318, 40))
+            tiles.append((name, bg))
+        elif kind == 'wide':
+            tiles.append((name, rgba.resize((560, 273))))
+        elif kind == 'portrait':
             for i in range(8):
                 bg = stage([21, 0, 10, 1][i % 4])
                 b = bust(rgba, i, 240)
@@ -201,10 +257,17 @@ def preview(found, out):
                 cell.thumbnail((150, 150), Image.NEAREST)
                 bg.alpha_composite(cell, (205, 150))
                 tiles.append((f'{name} {r + 1}-{c + 1}', bg))
+        elif kind == 'thing':
+            # 방에 놓이는 크기(왼쪽)와 수첩에서 크게 보는 크기(오른쪽)를 나란히 본다.
+            for r, c, cell in cells(rgba, cols, rows):
+                bg = stage(1)
+                bg.alpha_composite(cell.resize((72, 72), Image.NEAREST), (120, 200))
+                bg.alpha_composite(cell.resize((200, 200), Image.NEAREST), (300, 80))
+                tiles.append((f'{name} {r + 1}-{c + 1}', bg))
         else:
             kids = Image.open(ASSETS / 'kids.webp').convert('RGBA')
             for r, c, cell in cells(rgba, cols, rows):
-                if kind in ('cover', 'tall'):
+                if kind == 'tall':
                     # 세로 그림은 가운데에 세워 둔다. 옆은 비운다.
                     bg = Image.new('RGBA', (560, 315), '#262340')
                     part = cell.resize((177, 315), Image.NEAREST)
@@ -228,8 +291,23 @@ def preview(found, out):
     print('미리보기', out)
 
 
+def listed():
+    """지금 artlist.js 에 적힌 이름"""
+    text = (ROOT / 'screen' / 'artlist.js').read_text(encoding='utf-8')
+    return re.findall(r"^\s*'([\w-]+)',", text, re.M)
+
+
 def register(names):
     """게임은 여기 적힌 이름만 불러온다. 없는 그림은 원래 있던 그림으로 대신한다."""
+    old = listed()
+    # 요청서 표에 없는 이름을 손으로 적어 둔 것이면 파일이 있는 한 지우지 않는다.
+    names = names + [n for n in old if n not in SPEC and (ASSETS / f'{n}.webp').exists()]
+    for n in names:
+        if n not in old:
+            print('새로 등록', n)
+    for n in old:
+        if n not in names:
+            print('등록에서 뺌', n)
     body = ''.join(f"  '{n}',\n" for n in names)
     (ROOT / 'screen' / 'artlist.js').write_text(
         "'use strict'\n"
@@ -250,21 +328,21 @@ def main():
     names = args.only.split(',') if args.only else list(SPEC)
     if args.slim:
         for name in names:
-            path = ASSETS / f'{name}.webp'
-            if name in SPEC and path.exists() and (done := slim(name, path)):
+            path = file_of(name)
+            if name in SPEC and SPEC[name][0] not in OUTSIDE and path.exists() and (done := slim(name, path)):
                 print(f'줄임   {name}.webp {done[0] // 1024}KB → {done[1] // 1024}KB', flush=True)
     found, passed, bad, missing = [], [], 0, {n + 1: [] for n in range(len(GROUPS))}
     for name in names:
         if name not in SPEC:
             sys.exit(f'요청서에 없는 이름: {name}')
-        path = ASSETS / f'{name}.webp'
+        path = file_of(name)
         if not path.exists():
             missing[SPEC[name][3]].append(name)
             continue
         im, faults = check(name, path)
         found.append((name, im))
         bad += bool(faults)
-        if not faults:
+        if not faults and SPEC[name][0] not in OUTSIDE:
             passed.append(name)
         print(('통과  ' if not faults else '고칠 것') + f' {name}.webp {im.width}×{im.height}')
         for line in faults:

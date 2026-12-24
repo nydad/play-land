@@ -118,7 +118,7 @@ npm run test:webkit      # 사파리와 같은 엔진으로 열어 보기. webki
 
 - [모바일 육성 게임과 견준 리뷰와 4.0 에서 한 일](docs/mobile.md)
 - [1.0.1 을 뜯어본 리뷰와 2.0, 2.1, 3.0, 3.1 에서 한 일](docs/review.md)
-- 이미지 제작 요청서: [첫 번째(36장, 받음)](docs/art-brief.md) · [두 번째(11장, 받음)](docs/art-brief-2.md) · [세 번째(두 장, 있으면 좋음)](docs/art-brief-3.md) · [네 번째(휴대폰판 일곱 장)](docs/art-brief-4.md)
+- [그림 요청서: 출시판에 필요한 마지막 22장](docs/art-request.md) · [지난 요청서](docs/art-history/README.md)
 - [큰일과 작은 일 목록과 참고한 글](docs/incidents.md)
 - [점수 기준을 어디서 가져왔나](docs/scores.md)
 - [사건 모음](docs/stories/README.md)

@@ -39,7 +39,7 @@
 | 7 | 초등 아들, 같은 자세 | 같음 |
 | 8 | 중고등 아들, 같은 자세 | 같음 |
 
-참조 그림: [kids](../assets/kids.webp), [home](../assets/home.webp), [quiet](../assets/quiet.webp), [cheer](../assets/cheer.webp).
+참조 그림: [kids](../../game/assets/kids.webp), [home](../../game/assets/home.webp), [quiet](../../game/assets/quiet.webp), [cheer](../../game/assets/cheer.webp).
 
 ```text
 SHEET: 4 columns x 2 rows, 8 separate bust portraits, each centred in its own equal cell, transparent background, three-quarter view facing the viewer's right, cut at mid-chest, torso touching the bottom edge, at least 8 px of empty space above the hair, nothing crossing into a neighbouring cell. Keep faces, hairstyles, the yellow star hairpin of the daughter and the thin round glasses of the teenage son identical to the attached reference sheets. No pencils, books or phones. Hands not visible.
@@ -56,7 +56,7 @@ ROW 2, home clothes identical to reference "home", head bowed about 25 degrees s
 | 칸 | 사람 |
 | ---: | --- |
 | 1, 2, 3 | 딸: 초등(평상복), 중등(교복), 고등(교복). 마이크를 두 손으로 잡고 입을 연 얼굴 |
-| 4 | 초등 옆집 여자아이. 중등 모습인 [buddy](../assets/buddy.webp)의 같은 아이가 어렸을 때, 평상복, 자신 있는 웃음 |
+| 4 | 초등 옆집 여자아이. 중등 모습인 [buddy](../../game/assets/buddy.webp)의 같은 아이가 어렸을 때, 평상복, 자신 있는 웃음 |
 | 5, 6, 7 | 아들: 초등, 중등, 고등. 1~3번과 같은 자세 |
 | 8 | 초등 옆집 남자아이. 4번과 같은 조건 |
 
@@ -70,7 +70,7 @@ CELL 8: the neighbour boy of reference "buddy" as an eleven-year-old in casual c
 
 ## 3. `cover` · 세로 표지 (1080×1920)
 
-휴대폰 첫 화면과, 나중에 앱 장터에 낼 때의 소개 그림에 쓴다. 장면은 지금 표지 [title](../assets/title.webp)과 같다. 벚꽃 핀 오르막길에서 부모가 뒤에서 아이의 책가방 끈을 바로잡아 준다. 얼굴은 안 보인다.
+휴대폰 첫 화면과, 나중에 앱 장터에 낼 때의 소개 그림에 쓴다. 장면은 지금 표지 [title](../../game/assets/title.webp)과 같다. 벚꽃 핀 오르막길에서 부모가 뒤에서 아이의 책가방 끈을 바로잡아 준다. 얼굴은 안 보인다.
 
 ```text
 A single vertical 9:16 pixel-art scene, same hand, palette and moment as reference "title": spring morning, a steep neighbourhood road lined with cherry trees going up to a hill with a university building far away in the haze, city apartments and a tower on the skyline. In the lower half, seen from behind at chest height, a parent's two hands straighten the strap of a child's dark navy backpack with a small gold star keychain. The child wears a mint hoodie with the hood up so that hair and gender are not visible. A few other children with parents walk uphill in the distance.

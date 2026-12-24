@@ -58,4 +58,5 @@ const extraArt = [
   'examcrowd',
   'bowed',
   'uniform',
+  'elder',
 ]

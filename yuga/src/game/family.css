@@ -1,0 +1,142 @@
+/* The evening album uses the same frames as the family calendar. */
+.playMotto{display:flex;gap:6px;align-items:center;position:absolute;z-index:3;top:10px;left:10px;max-width:93%;background:#fff3cd;border:2px solid var(--rim);border-radius:4px;padding:2px 10px 3px 5px;box-shadow:0 2px #49314b95;color:var(--ink);font:15px/1.35 var(--dot)}
+.familyPlay .familyHeading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 3px}
+.familyHeading h2{font-size:21px;color:#ffe29e}
+.familyHeading .bare{font-size:13px;font-weight:450;color:var(--sugar);flex:none;gap:4px;min-height:32px;padding:4px 0 4px 5px}
+.familyHeading .bare:hover,.familyFoot .bare:hover{background:#213a52;color:white}
+.familyPlay .textBox p{font:16px/1.6 var(--main);color:#fffbef}
+.familyPlay .textBox p b{color:#cdf4d7}
+.familyFoot{margin-top:8px}
+.familyFoot .bare{color:#fff6df;font-weight:510;padding:5px;font-size:14px}
+.familyFoot .bare:first-child{color:#bbefdb}
+.familyChoice .familyItem{display:flex;align-items:center;justify-content:center;background:#f7dfb5;border:1px solid #cc996a;border-radius:4px;box-shadow:inset 0 2px #ffefca;width:42px;aspect-ratio:1;flex:none}
+.familyPlay .decide .familyChoice.fromFamily{background:#edf8e4;box-shadow:0 3px #162334,inset 0 -3px #abcba8,inset 0 2px #fcfff1}
+.familyChoice.fromFamily .familyItem{border-color:#8ab29d;background:#cfeada;box-shadow:inset 0 2px #f2ffe3}
+.familyPlay .decide .familyChoice{padding:7px 12px 10px;min-height:56px;text-align:left}
+.familyWhy{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;margin-top:4px;font:13px/1.48 var(--main);color:#65503c}
+.familyWhy em,.familyThanks{display:inline-flex;align-items:center;gap:3px;color:var(--pine);font-weight:670}
+.breadBar,.familyRecap{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;font-size:13px;line-height:1.45}
+.breadBar{border:2px solid var(--rim);box-shadow:0 2px #2b3649;background:#ffe8bc;border-radius:4px;padding:3px 12px;margin-bottom:9px;color:#513b32}
+.breadBar>span,.familyRecap>span{display:flex;align-items:center;gap:5px}
+.breadBar .bare{margin-left:auto;gap:4px;min-height:28px;padding:0}
+.breadBar b{color:var(--pine)}
+.familyResult .replyCard h3{font-size:17px}
+.familyRecap{justify-content:space-between;color:var(--sugar)}
+.breadStep{padding-block:9px 12px;border-bottom:1px dashed #bba480}
+.breadStep b,.breadStep small{display:block;margin-bottom:3px}
+.breadStep p{font-size:14px}
+.markMoment{min-height:35px;color:var(--pine);background:#e2f1d9;padding:4px 10px 6px;font-size:13px;border:1px solid #6d9584}
+.markMoment.nightMark{color:#ffedc2;background:#244054;border-color:#ebc990}
+.markMoment[aria-pressed=true]{color:#842f22;background:#ffe6c2;border-color:#d7926f}
+.markMoment[aria-pressed=true] svg{fill:#e8755f}
+.familyShelf{display:grid;gap:10px;margin-bottom:18px;min-width:0}
+.familyTiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;min-width:0}
+.familyTile{display:flex;flex-direction:column;align-items:stretch;justify-content:start;gap:5px;text-align:left;padding:6px 6px 9px;border:2px solid #946456;box-shadow:0 3px #cba37b;background:var(--white);line-height:1.35}
+.familyTile small,.familyTile b{display:block;padding-inline:3px;font-size:12px}
+.familyTile b{margin-top:3px;font-size:14px}
+.memoryPhoto{position:relative}
+.memoryPhoto>i{position:absolute;top:4px;right:4px;color:#97392a}
+.memoryPhoto>i svg{fill:#ff986a;filter:drop-shadow(0 1px #fff9df) drop-shadow(0 -1px #fff9df)}
+.sceneBox.storyPrint{aspect-ratio:1.9;border:1px solid #b68766;border-radius:3px}
+.familyPreview>.storyPrint{aspect-ratio:1.86}
+.familyPreview aside,.familyThanks{font-size:14px;line-height:1.55;background:#e4f0da;padding:7px 11px;border-radius:4px}
+.familyArchive summary,.familyPreview summary{cursor:pointer;font-size:15px;display:flex;align-items:center;gap:7px;padding:12px 0}
+.familyPreview summary:after,.familyArchive summary:after{content:'＋';margin-left:auto}
+.familyPreview details[open] summary:after,.familyArchive[open] summary:after{content:'−'}
+.familyArchive{border-block:1px dashed #bf8860}
+.familyArchive[open]{padding-bottom:12px}
+.onLetter,.familyInvite,.planInvitation,.togetherOption{display:flex;gap:10px;align-items:center;width:100%;text-align:left;justify-content:flex-start;line-height:1.5;background:#e1efd5;color:#214f47;padding:7px 12px;border:1px solid #779880;border-radius:4px}
+.onLetter small,.familyInvite small{display:block;color:#316254;font-size:12px}
+.reunionNote{margin:15px auto 12px;padding:16px;border:2px solid var(--rim);border-radius:4px;background:#fff5d8;box-shadow:0 3px #2b3b50}
+.reunionNote>div{display:flex;align-items:center;gap:9px}
+.reunionNote small{display:block;margin-top:4px;font-size:13px}
+.reunionNote p{margin-top:8px;color:var(--pine);font-size:15px}
+.planInvitation{font-size:14px;padding:4px 10px;border:1.5px dashed #608675;min-height:37px;gap:6px}
+.planInvitation em,.togetherOption em{font-size:13px;flex:none;display:flex;align-items:center;gap:2px;margin-left:auto}
+.invitationTitle{display:flex;align-items:center;gap:10px}
+.invitationList p,.invitationList .small{font-size:14px}
+.invitationList .small{color:#614936}
+.togetherOption{min-height:70px;background:#fffaf0;border:2px solid var(--rim);box-shadow:0 2px #b98e6c;gap:9px;color:var(--ink);padding:10px}
+.togetherOption .grow>*{display:block}
+.togetherOption .grow>span,.togetherOption small{font-weight:440;font-size:13px;margin-top:3px;color:#624834}
+.togetherOption em{background:var(--gold);padding:5px 7px;border-radius:4px;color:#4f3628}
+.togetherOption.possible{background:#f4fbe9}
+.togetherOption.possible em{color:#215b4f;background:#cee6c3}
+.adjustNote{display:flex;align-items:center;gap:5px;font-size:13px;line-height:1.4;color:#8f442a}
+@media(hover:hover){
+ .planInvitation:hover,.familyInvite:hover,.onLetter:is(button):hover,.togetherOption:not(:disabled):hover,.markMoment:hover{background:#ffdf96;color:#453042}
+ .familyTile:hover{background:#ffedc3}
+ .familyPlay .decide .familyChoice:hover{background:#ffdf97}
+}
+@media(max-width:760px){
+ .playMotto{left:6px;top:6px;font-size:12px;padding:1px 6px 2px 4px;gap:4px;border-width:1px}
+ .playMotto .sprite{width:21px;height:21px}
+ .familyHeading h2{font-size:17px}
+ .familyPlay .familyHeading{gap:5px}
+ .familyPlay .textBox p{font-size:14px;line-height:1.6}
+ .familyHeading .bare,.familyFoot .bare{font-size:12px}
+ .familyPlay .decide .familyChoice{padding:7px 8px 10px;gap:8px;min-height:52px}
+ .familyChoice .familyItem{width:33px}
+ .familyItem .sprite{width:31px;height:31px}
+ .familyWhy{font-size:11.5px;gap:1px 5px;margin-top:3px}
+ .familyFoot{margin-top:5px}
+ .familyResult .replyCard h3{font-size:15px}
+ .breadBar{padding:3px 7px;gap:2px 9px;font-size:12px}
+ .breadBar>span{gap:3px}
+ .breadBar .bare{font-size:11px}
+ .breadBar .sprite{width:20px;height:20px}
+ .familyTiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .familyTile b{font-size:13px}
+ .familyTile small{font-size:11px}
+ .memoryPhoto .sceneBox{aspect-ratio:1.52}
+ .familyShelf h3{font-size:16px}
+ .familyShelf .bare,.planInvitation,.togetherOption em,.onLetter,.familyInvite{font-size:13px}
+ .planInvitation{padding:4px 7px;min-height:35px}
+ .planInvitation em{font-size:11px}
+ .togetherOption{display:grid;grid-template-columns:35px 1fr;gap:6px 9px;padding:8px}
+ .togetherOption .sprite{width:34px;height:34px;grid-row:span 2}
+ .togetherOption em{margin-left:0;justify-self:start;font-size:12px;padding:3px 7px}
+ .togetherOption span b{font-size:15px}
+ .familyRecap{gap:10px;flex-wrap:wrap}
+ .familyRecap>span{font-size:12px}
+}
+@media(max-width:365px){
+ .breadBar{font-size:11px;gap:1px 5px}
+ .breadBar .bare{gap:1px}
+ .breadBar .sprite{width:18px;height:18px}
+ .playMotto{font-size:11px}
+ .familyHeading .bare{font-size:11px}
+ .familyHeading h2{font-size:16px}
+}
+body.large .familyPlay .textBox p{font-size:18px}
+body.large .familyPlay .choiceText{font-size:17px}
+body.large .familyWhy{font-size:15px}
+@media(max-width:760px){
+ .livePage.scrollControls{padding-bottom:5px}
+ .livePage.scrollControls .mobileFooter{position:static;margin:8px -5px 0}
+ .livePage.scrollControls .playBar{padding-bottom:5px}
+ .familyPlay.compactView .familyHeading .bare{min-height:28px}
+ .familyPlay.compactView .familyHeading{margin-bottom:1px}
+ .familyPlay.compactView .familyWhy{line-height:1.3}
+ .familyPlay.compactView .decide .familyChoice{padding-block:6px 8px}
+}
+@media(max-width:365px) and (max-height:695px){
+ .familyPlay.compactView .familyItem{width:30px}
+ .familyPlay.compactView .familyItem .sprite{width:29px;height:29px}
+ .familyPlay.compactView .decide .familyChoice{padding-inline:6px;gap:6px}
+ .familyPlay.compactView .textBox p{line-height:1.46}
+ .offerPage .planOffer{padding:10px;gap:5px}
+ .offerPage .offerBoard{gap:3px}
+ .offerPage .proposalTip{font-size:11px}
+}
+.playGuide>p{line-height:1.62;font-size:15px}
+.playChapter{border-top:1px dashed #c69460;padding-block:2px}
+.playChapter summary{cursor:pointer;display:flex;align-items:center;gap:11px;padding:8px 4px}
+.playChapter summary b,.playChapter summary small{display:block;line-height:1.45}
+.playChapter summary small{font-size:13px;color:var(--pine)}
+.playChapter summary:after{content:'＋';margin-left:auto}
+.playChapter[open] summary:after{content:'−'}
+.findPlay{display:flex;align-items:center;gap:10px;padding:10px 9px;margin:5px 0;background:#fffaf0;border:1px solid #dab98c;border-radius:5px}
+.findPlay p,.findPlay .bare{font-size:13px;line-height:1.5}
+.findPlay p{margin:4px 0 0}
+.findPlay .bare{padding-left:0;color:var(--pine)}

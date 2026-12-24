@@ -60,7 +60,7 @@
    <div class="pinTray" style="--pin-count:${items.length}">${join(items,o=>{
     const ix=pins.findIndex(x=>x[0]===o.id)
     const chosen=ix>=0
-    return btn('insertPin:'+o.id,item(o.id,'100%')+(chosen?`<em>${ix+1}</em>`:''),'trayIcon '+(chosen?'pinned':'')+(o.id===t.pick?' focusPin':''),hint(o.title+(chosen?' 선택':' 붙이기'))+pressed(chosen))
+    return btn('insertPin:'+o.id,item(o.id,'100%')+(o.bakery?`<span class="bakeryPin">${ico('heart',14)}</span>`:'')+(chosen?`<em>${ix+1}</em>`:''),'trayIcon '+(chosen?'pinned':'')+(o.id===t.pick?' focusPin':''),hint((o.bakery?'다섯 살 때 본 그림책 · ':'')+o.title+(chosen?' 선택':' 붙이기'))+pressed(chosen))
    })}</div>
    <div class="between">
     ${btn('tidyPins',ico('star',15)+'자동 배치','bare')}

@@ -225,13 +225,15 @@
   return false
  }
  const auto=(s,way='read')=>act(s,recommend(s,way),way)
- function optionsOf(s){let {seed,kid,job,home,parent,dob,name,turn,previous,taste}=s;return {seed,kid,job,home,parent,dob,name,turn,previous,taste}}
+ function optionsOf(s){let {seed,kid,job,home,parent,dob,name,turn,previous,taste,transition}=s;return {seed,kid,job,home,parent,dob,name,turn,previous,taste,transition,...(s.early?{early:true}:{})}}
  function save(s){
   const z={game:'yuga',version:3,options:optionsOf(s),actions:s.actions,positions:s.positions,tick:s.tick,d:s.d,prompt:s.prompt?.kind||'',stage:s.stage,...(s.prompt?.key==='exhibit'&&s.prompt.draft?{draft:s.prompt.draft}:{})}
   return JSON.parse(JSON.stringify(z))
  }
- function replay(z){
-  if(!z||z.game!=='yuga'||z.version!==3||!z.options||!Array.isArray(z.actions)||z.actions.length>4096)throw Error('육아 1회차 저장본이 아니에요.')
+ function replay(z){return readLog(z,false)}
+ function importEarlier(z){return readLog(z,true)}
+ function readLog(z,legacy){
+  if(!z||z.game!=='yuga'||z.version!==(legacy?2:3)||!z.options||!Array.isArray(z.actions)||z.actions.length>4096)throw Error('육아 1회차 저장본이 아니에요.')
   const o=z.options
   if(typeof o.name!=='string'||!/^[가-힣a-zA-Z]{1,6}$/.test(o.name)||!['아빠','엄마'].includes(o.parent)||!['bomi','maru'].includes(o.kid)
     ||typeof o.job!=='string'||!Object.hasOwn(Y.jobs,o.job)||typeof o.home!=='string'||!Object.hasOwn(Y.homes,o.home)
@@ -240,9 +242,25 @@
   // 1.0 saved just the inputs, before more varied requests were introduced.
   // Keep its original schedule for the entire family, also after exporting again.
   if(o.taste!==undefined&&![1,2].includes(o.taste))throw Error('저장한 놀이 설정을 읽을 수 없어요.')
-  const s=Y.start({...o,taste:o.taste??1})
+  // 1.0/1.1 action logs don't include the new calendar. Replay the old family
+  // exactly through this tick, then schedule only the dates still ahead.
+  if(legacy&&('positions' in z||'tick' in z||'transition' in o||'taste' in o||'early' in o))throw Error('저장 형식이 맞지 않아요.')
+  const transition=legacy?2000:(o.transition??z.tick)
+  const early=legacy||o.early===true
+  if(!legacy&&'early' in o&&(!early||transition<1||o.taste!==1))throw Error('저장 형식을 확인해 주세요.')
+  if(!Number.isInteger(transition)||transition<0||transition>z.tick||o.transition===null)throw Error('저장한 가족의 달력을 확인해 주세요.')
+  const s=Y.start({...o,taste:o.taste??1,transition,early})
   if(z.d<0||z.d>s.finish||!Number.isInteger(z.d))throw Error('저장 날짜가 맞지 않아요.')
-  if(!Number.isInteger(z.tick)||z.tick<1||z.tick>2000||!Array.isArray(z.positions)||z.actions.length!==z.positions.length)throw Error('저장한 순서가 맞지 않아요.')
+  if(!legacy&&(!Number.isInteger(z.tick)||z.tick<1||z.tick>2000||!Array.isArray(z.positions)||z.actions.length!==z.positions.length))throw Error('저장한 순서가 맞지 않아요.')
+  // The original file only has days. Several prompts can share one date.
+  // Recover the position by running the old calendar before switching rules.
+  function earlyProgress(d,wait){
+   while(!s.prompt&&s.stage==='running'&&(s.d<d||s.d===d&&wait)){
+    if(s.tick>=2000)throw Error('저장한 날짜가 맞지 않아요.')
+    Y.advance(s)
+   }
+   if(s.d!==d)throw Error('이어서 열 수 없는 날짜예요.')
+  }
   function progress(d,tick){
    if(!Number.isInteger(tick)||tick<s.tick||tick>z.tick)throw Error('저장한 순서가 맞지 않아요.')
    while(s.tick<tick&&!s.prompt&&s.stage==='running')Y.advance(s)
@@ -251,9 +269,10 @@
   for(let [index,action] of z.actions.entries()){
    if(!Array.isArray(action))throw Error('저장된 선택을 다시 확인해 주세요.')
    let [kind,d,a,b,c]=action
-   const length={story:5,game:5,rota:4,plan:4,fund:3,tile:3,keep:3,more:2}
+   const length={story:5,game:5,rota:4,plan:4,fund:3,tile:3,keep:3,focus:3,more:2}
    if(typeof kind!=='string'||!Object.hasOwn(length,kind)||action.length!==length[kind]||!Number.isInteger(d)||d<s.d||d>z.d)throw Error('저장된 순서가 맞지 않아요.')
-   progress(d,z.positions[index])
+   if(legacy)earlyProgress(d,!(kind==='fund'||kind==='plan'&&b))
+   else progress(d,z.positions[index])
    const by=v=>{
     if(!['me','auto','read','rest','save','child','random'].includes(v))throw Error('저장된 선택 방식이 맞지 않아요.')
     return v
@@ -263,13 +282,15 @@
    if(kind==='plan'&&typeof b==='boolean'&&a)done=Y.prepare(s,a,b)
    if(kind==='rota')done=Y.settle(s,a,by(b))
    if(kind==='game'&&s.prompt?.key===a)done=Y.playGame(s,b,by(c))
+   if(kind==='focus')done=Y.markFamily(s,a)
    if(kind==='keep')done=Y.chooseStamp(s,a)
    if(kind==='tile')done=Y.turnTile(s,a)
    if(kind==='more')done=Y.stepOn(s)
    if(kind==='fund'&&Number.isSafeInteger(a)&&a>0&&a<=s.points.fund)done=Y.withdraw(s,a)
    if(!done)throw Error('가족 기록을 읽을 수 없어요. '+s.actions.length+'번째 선택')
   }
-  progress(z.d,z.tick)
+  if(legacy){earlyProgress(z.d,!!z.prompt||z.stage!=='running');s.transition=s.tick}
+  else progress(z.d,z.tick)
   if(z.draft!==undefined){
    if(s.prompt?.key!=='exhibit'||!Y.validPins(s,z.draft,true))throw Error('전시회 그림을 읽을 수 없어요.')
    s.prompt.draft=z.draft
@@ -277,5 +298,5 @@
   if((s.prompt?.kind||'')!==z.prompt||s.stage!==z.stage)throw Error('저장한 위치가 달라요.')
   return s
  }
- Object.assign(Y,{styles,voices,character,draft,forecastCost,recommend,important,routine,act,auto,optionsOf,save,replay})
+ Object.assign(Y,{styles,voices,character,draft,forecastCost,recommend,important,routine,act,auto,optionsOf,save,replay,importEarlier})
 })(globalThis.Yuga);

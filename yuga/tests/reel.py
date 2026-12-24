@@ -43,7 +43,7 @@ for w,hgt in [(1366,860),(390,844),(320,640),(768,700),(640,430),(1024,625)]:
   ev(p,'localStorage.setItem("yuga.2.stable.current","untouched"); U.prefs.sound=false')
   assert ev(p,'return U.pop.open && !!U.pop.querySelector(".reelGrid")')
   metrics=[]
-  for k in range(6):
+  for k in range(7):
    if k:a(p,'reelTab:'+str(k))
    if w in [1366,390,320] or k in [0,2]:snap(p,'reel'+str(w)+'-'+str(k),65,False)
    counts=ev(p,"""const b=U.pop.querySelector('.modalBody')
@@ -75,19 +75,20 @@ for w,hgt in [(1366,860),(390,844),(320,640),(768,700),(640,430),(1024,625)]:
   assert ev(p,'return s.prompt.key')=='grab'
   checks=ev(p,"""
   U.prefs.sound=false
+  const sceneKey=p=>Y.familyGame(p)?p.occasion:(p.id||p.key)
   const cards=JSON.parse(document.getElementById('chapters').textContent).cards
   return cards.map((c,i)=>{
    U.invoke("openReel"); U.invoke("reelTab:"+c.k)
    U.invoke("reelPick:"+i)
    if(U.pop.open)U.invoke('reelStart:'+i)
    const active=U.s, t=Y.replay(U.slot())
-   if(U.pop.open||U.view!=='live'||U.prefs.auto!=='me'||(active.prompt.id||active.prompt.key)!==c.id||(t.prompt.id||t.prompt.key)!==c.id||
+   if(U.pop.open||U.view!=='live'||U.prefs.auto!=='me'||sceneKey(active.prompt)!==c.id||sceneKey(t.prompt)!==c.id||
      active.d!==t.d||active.seed!==t.seed||document.querySelector('.missing')||active.name!==c.name)
       throw Error('saved scene '+c.id)
-   return active.prompt.id||active.prompt.key
+   return sceneKey(active.prompt)
   })
   """)
-  assert len(set(checks))==36 and len(checks)==36
+  assert len(set(checks))==42 and len(checks)==42
   assert ev(p,'return localStorage.getItem("yuga.2.stable.current")')=='untouched'
   assert not err,err
   print(w,'restored all',len(checks),'stories, left main copy intact, errors',len(err),flush=True)

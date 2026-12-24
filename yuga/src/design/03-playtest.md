@@ -1,6 +1,8 @@
 # 육아 1회차 1.1.0 플레이 점검
 
-2026년 12월 24일 · [본편](https://nydad.github.io/play-land/yuga/) · [36개 장면](https://nydad.github.io/play-land/yuga/scenes.html)
+2026년 12월 24일 · [본편](https://nydad.github.io/play-land/yuga/) · [장면 선택](https://nydad.github.io/play-land/yuga/scenes.html)
+
+이 문서는 장면 36개가 있던 1.1.0 당시의 기록이다. 현재 놀이와 후속 이야기는 [1.2.0 출시 기록](04-release.md)에서 볼 수 있다.
 
 ## 이번에 손본 것
 

@@ -64,6 +64,7 @@
   const tone=['idea','joy','class','sound','make','walk','meet','book','word'].includes(it)?'joy':'life'
   s.life[r.id]=s.w
   const v={d:s.d,night:frame.night,line:r.text,title,action:it,beat:r.id,place:r.place,pose:r.pose,tone,notes:frame.notes.slice(),delta:frame.delta}
+  if(frame.z.effective){v.adjusted=Y.reducedNote(frame.z);v.evenings=frame.z.effective}
   if(fresh.length){
    const carry=fresh.find(p=>p.from)||fresh[0]
    v.extra=carry.line

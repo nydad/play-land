@@ -21,6 +21,14 @@ for(const key of ['health','development','daily','services','years','memos','sig
   for(const t of Object.values(a))if(typeof t==='string')add(key+'/'+i,t)
  }
 }
+for(const t of Y.familyPages){
+ for(const c of t.choices)add(c.id,c.title,c.label,c.line,c.reply,c.after,c.letter,c.also?.[1],Y.ideaText(c.plan))
+}
+for(const [k,v] of Object.entries(Y.bakeryEndings))add(k,v[0],...v.slice(4))
+for(const e of Y.endings)add(e.key,e.title,e.letter,e.body,...Y.followEnd[e.key])
+for(const r of [...Y.db.health,...Y.db.development,...Y.db.years]){
+ assert.doesNotMatch(JSON.stringify(r),/연출|처리하지 않는다|달성 실패|수치가 아닌|벌점|일괄 강제|할당|플레이어/)
+}
 assert.equal(Y.db.wishes.length,35)
 assert.equal(Y.db.stroll.length,1000)
 const badNumber=/(?:석\s*달|넉\s*달|\d만원|\d천원|\d만\s{2,}원|\d+\s*개월\s*개월|\d시\s+0\d분|(?<![\d,])1000일|기운\s*기운|0시간\s+0분|(?<![0-9])0만 원)/u

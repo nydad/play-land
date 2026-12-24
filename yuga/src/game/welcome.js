@@ -19,11 +19,11 @@
     <section class="intro">
      <div class="lettering">
      <h1 aria-label="육아 ${turn}회차">${U.sign()}<span class="sr">육아 </span></h1>
-     <div class="ribbonSign"><b>${turn}회차</b><p>태어난 날부터<br>첫 등굣길까지</p>${item('booties','1.38em')}</div>
+     <div class="ribbonSign"><b>${turn}회차</b><p>태어난 날부터<br>만 8세까지</p>${item('booties','1.38em')}</div>
      </div>
      <div class="startset">
       ${more?btn('resume',item('read',37)+`<span>이어하기<small>${h(s.name)} · ${h(U.saveDate(z))}</small></span>`+ico('right',19),'startBtn btn primary cont'):''}
-      ${btn('new',`<span>${more?'새 가족 만들기':'처음부터 시작하기<small>둘 다 출근하는 집, 오늘부터 셋</small>'}</span>`+ico('play',20),'startBtn btn '+(more?'newstart':'primary'))}
+      ${btn('new',`<span>${more?'새 가족 만들기':'처음부터 시작하기<small>오늘부터 셋이 사는 집</small>'}</span>`+ico('play',20),'startBtn btn '+(more?'newstart':'primary'))}
       <div class="titleTools">
        ${btn('files',item('bag',23)+'저장함','titleTool')}
        ${btn('shelf',item('photo',24)+'가족 앨범','titleTool')}

@@ -25,6 +25,7 @@
    <div class="prevRow">${join(rings,k=>`<div class="prevChip"><small>${k==='cash'?'통장':k==='b'?Y.spouse(s)+' 기운':terrain[k]}</small><b>${k==='cash'?money(f.points[k]):number(f.points[k])}</b><span class="${ds[k]>0?'teal':ds[k]<0?'hot':'muted'}">${ds[k]?change(ds[k])+(k==='cash'?'만 원':''):'–'}</span></div>`)}</div>
    <div class="between"><small class="${warn.length?'hot':'teal'}">${words}</small>${btn('forecast','계산 방식 '+ico('about',15),'bare')}</div>
    ${s.m>=24&&count>=2&&!U.planDraft?.mid?`<small class="teal">${Y.promiseGoal(key)}</small>`:''}
+   ${U.planNotes(f)}
    ${s.trouble?`<div class="caption">${h(s.trouble.title)} · ${Y.arcs[s.trouble.key].hint}</div>`:''}
    ${Y.artActive(s)?U.exhibitProgress(s,f.summary):''}
    ${term?`<div class="caption ${Y.dutyMatch(term,f.summary)?'teal':'hot'}">${term.label} · ${term.hint}　${Y.dutyMatch(term,f.summary)?'✓':'○'} ${s.serviceTerm.met}/14주</div>`:''}
@@ -43,6 +44,7 @@
     ${portrait(s,'kid',48,0)}<span class="grow"><b>${s.name} · ${menus[want][0]}</b><span>${html(s,gist(s,want))}</span></span>
     ${mid?btn('recPlan',ico('loop',15)+'배우자의 제안','btn squeeze'):wishButton(s,b)}
    </div>
+   ${U.invitation(s,b)}
    <div class="planControls">
     <div class="between"><h4>저녁 일정</h4>${btn('aboutPlan','각 일정의 효과 '+ico('about',15),'bare')}</div>
     <div class="tabs presets">${each(stances,(id,stance)=>btn('stance:'+id,stance[0],'',pressed(b.dir===id)))}</div>
@@ -105,12 +107,14 @@
     <div class="between"><h2>${s.m?year:'우리 집 첫 3개월'}</h2>${btn('book:calendar',ico('clock',15)+h(next.title)+' · '+(next.d>s.d?'D-'+(next.d-s.d):'오늘'),'upcoming')}</div>
     <div class="offerVoice">${portrait(s,'kid',42,1)}<span class="grow">${html(s,gist(s,want))}</span>${wishButton(s,b)}</div>
     ${review(s,r,true)}
+    ${U.invitation(s,b,true)}
     <div class="offerBoard">
      <small>${Y.spouse(s)}의 제안 · 앞으로 3개월</small>
      <div class="between"><b>${stances[b.dir][0]} · ${roles[b.role][0]}</b><small>주 ${money(f.summary.cost)}</small></div>
      ${magnets(s,b,'plan')}
      <p>${html(s,a.reason)}</p>
     </div>
+    ${U.planNotes(f)}
     <div class="between acceptRow">${btn('take',ico('pen',15)+'일정 바꾸기','btn')}${btn('accept','이대로 지내기'+ico('ok',16),'btn primary')}</div>
     ${U.prefs.pause||U.waitForReader(s)?'<div class="proposalTip">일정을 확인해 주세요. 매달 한 번 바꿀 수 있어요.</div>':`<div class="proposalTip">잠시 후 이 일정으로 시작해요. 한 달에 한 번 바꿀 수 있어요.</div>
     <span class="autoLine" style="--wait:${U.proposalTime()}ms"></span>`}
@@ -295,5 +299,5 @@
   <div class="subnote">${ico('about')}<span>시간과 이용료, 반차 횟수는 이 가족의 게임 설정이에요. 실제 제도는 수첩에서 확인해요.</span></div></div>`)
  })
  tap('setRoute',()=>U.take({kind:'rota',value:U.rota.values},'me'))
- Object.assign(U,{review,planTable,planning,updatePlan,preview,rotaPanel,rotaDraw,paintRoute,hicon,shortCrew})
+ Object.assign(U,{getDraft,review,planTable,planning,updatePlan,preview,rotaPanel,rotaDraw,paintRoute,hicon,shortCrew})
 })(globalThis.YugaUI,globalThis.Yuga);

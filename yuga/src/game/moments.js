@@ -21,7 +21,7 @@
   photo:['같이 웃은 사진',0,'그때 찍은 사진 뒷면에 아이가 오늘 날짜를 적어 달란다.','meet'],
   music:['악보 그림',0,'그림에 맞춰 혼자 흥얼거렸다가 나까지 끌어들였다.','sound']
  }
- const gameNames={exhibit:'우리 집 전시회',album:'올해의 한 장',camera:'우리 집 사진관',grab:'돌잡이',bag:'첫 책가방',beat:'우리 집 박자',match:'서랍 속 짝 찾기'}
+ const gameNames={family:'우리 집 놀이',bakery:'용이 사는 빵집',exhibit:'우리 집 전시회',album:'올해의 한 장',camera:'우리 집 사진관',grab:'돌잡이',bag:'첫 책가방',beat:'우리 집 박자',match:'서랍 속 짝 찾기'}
  const shots=['사뿐히 손짓','입으로 뽁','다 같이 까꿍']
  function makeGame(s,key,occasion){
   const rows={key,kind:'game',occasion}
@@ -54,6 +54,7 @@
  function result(s,p,value,auto=false){
   let line='',label='',icon='',pose='',place='living',bonus={},text='',extra={},stamp=''
   switch(p.key){
+   case 'family':case 'bakery':return Y.familyResult(s,p,value)
    case 'exhibit':return Y.posterResult(s,value)
    case 'album':{
     if(!p.ids.includes(value))return
@@ -127,6 +128,10 @@
   if(p.key==='grab')s.flags.toy=r.toy
   if(p.key==='bag')s.flags.hidden=r.hidden
   if(p.key==='beat')s.flags.song=true
+  if(Y.familyGame(p)){
+   Y.keepFamily(s,r,by)
+   if(p.key==='bakery'&&r.answer==='renew')Y.add(s,s.d+8,'game','bakery',{occasion:'again',priority:2})
+  }
   s.through.push(r)
   Y.logAction(s,['game',s.d,p.key,value,by])
   s.latest={kind:'game',by,title:r.label,line:r.line,delta,place:r.place,pose:r.pose,d:s.d,icon:r.icon,tone:'joy',moment:r}
@@ -146,6 +151,7 @@
   return true
  }
  function gameAuto(s,p=s.prompt){
+  if(Y.familyGame(p))return Y.familyAuto(s,p)
   if(p.key==='exhibit')return Y.autoPins(s)
   if(p.key==='album')return one(s,'album'+p.occasion,p.ids)
   if(p.key==='camera')return [s.traits.sense>58?0:s.traits.approach>56?2:1]

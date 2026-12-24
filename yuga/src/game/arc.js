@@ -37,7 +37,7 @@
    const a=arcs[t.key],p=t.decisions.at(-1),suffix=t.stage===4?(win?'a':'b'):t.stage===2?(t.heat<52?'a':'b'):t.path
    const next=all[t.key+'.'+t.stage+suffix]
    if(!next)throw Error('고비 원고가 없어요 '+t.key+' '+t.stage+' '+suffix)
-   if(s.m<next.lo)return false
+   if(s.m<next.lo&&!Y.earlyCalendar(s))return false
    const when=Y.dayFor(s,next,s.d)
    if(when!==s.d&&when<s.nextWeek&&when<(s.after?s.finish:s.entry)-2){
     s.nextVisit=when

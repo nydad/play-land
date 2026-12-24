@@ -311,7 +311,7 @@
   const s=U.s
   if(!s?.prompt)return banner('다음 사건이 오면 배우자의 생각을 물어볼 수 있어요.')
   const d=Y.recommend(s,prefs.style)
-  const title=d.kind==='story'?Y.view(s).options[d.value].label:d.kind==='plan'?Y.stances[d.value.dir][0]:d.kind==='rota'?d.value.map(v=>U.shortCrew[v]).join(' → '):Y.gameNames[s.prompt.key]
+  const title=d.kind==='story'?Y.view(s).options[d.value].label:d.kind==='plan'?Y.stances[d.value.dir][0]:d.kind==='rota'?d.value.map(v=>U.shortCrew[v]).join(' → '):Y.familyGame(s.prompt)?Y.familyScene(s).options.find(o=>o.id===d.value)?.label:Y.gameNames[s.prompt.key]
   dialog(Y.spouse(s)+'의 생각',`<div class="stack">
     <div class="flex">${portrait(s,'mate',75,1)}<p>${h(d.reason)}</p></div>
     <div class="adviceSlip">${html(s,title)}</div>
@@ -355,8 +355,13 @@
   if(!f)return
   try{
    if(f.size>1500000)throw Error('size')
-   const z=JSON.parse(await f.text())
-   if(z?.game==='yuga'&&z.version===2)return banner('체험판의 기록은 체험판에서 이어서 열어 주세요.',5200)
+   let z=JSON.parse(await f.text())
+   if(z?.game==='yuga'&&z.version===2){
+    try{
+     const s=Y.importEarlier(z)
+     z={...Y.save(s),mode:z.mode==='result'?'result':'wait',autoPlan:z.autoPlan===true}
+    }catch{return banner('이전 형식의 날짜와 선택이 맞지 않아요. 기존 저장은 그대로예요.',5200)}
+   }
    if(!z?.options||z.game!=='yuga'||z.version!==3||!Array.isArray(z.actions))throw Error('invalid')
    loadFrom(z)
   }catch{banner('육아 1회차에서 저장한 JSON 파일을 확인해 주세요.',3500)}
@@ -453,6 +458,10 @@
   const p=U.s.prompt
   if(/^[1-5]$/.test(e.key)){
    if(p?.kind==='story'&&!(U.autoChoice&&prefs.auto==='some'))act('choice:'+(Number(e.key)-1))
+   if(Y.familyGame(p)){
+    const choice=Y.familyScene(U.s).options.filter(c=>!c.locked)[Number(e.key)-1]
+    if(choice)act('familyChoose:'+choice.id)
+   }
    if(p?.key==='beat'&&Number(e.key)<=3)act('soundkey:'+(Number(e.key)-1))
   }
   if(e.key===' '&&e.target.tagName!=='BUTTON')act('pause')

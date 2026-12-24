@@ -6,6 +6,26 @@ for(let i=0;i<n;i++){
  const dob=Y.iso(Date.UTC(2026,0,1+(i*199)%365))
  let s=Y.start({dob,job:Object.keys(Y.jobs)[i%3],home:Object.keys(Y.homes)[Math.floor(i/3)%3],seed:9201+(i*1763)%973972,kid:i%2?'bomi':'maru'})
  assert.equal(Y.iso(s.birth),dob)
+ const years=Y.yearbook(s)
+ assert.equal(years[0].start,0);assert.equal(years.at(-1).end,s.finish)
+ assert.equal(years.filter(t=>t.current).length,1)
+ assert.equal(years.flatMap(t=>t.marks).length,15)
+ assert.equal(years.flatMap(t=>t.checks).length,27)
+ for(const [i,t] of years.entries()){
+  if(i>0)assert.equal(t.start,years[i-1].end+1)
+  for(const [d] of t.marks)assert.equal(Y.year(s,d),t.year)
+  for(const m of t.checks)assert.equal(Y.year(s,m.d),t.year)
+ }
+ for(const job of Object.keys(Y.jobs)){
+  const x=Y.start({job,dob}),parts=x.agenda.filter(Y.familyGame)
+  assert.equal(parts.length,13)
+  for(const item of parts){
+   if(item.key==='bakery')assert.equal(Y.weekDay(x,item.d),item.occasion==='saturday'?5:4)
+   if(item.occasion==='overtime'&&job==='shift')assert(Y.jobTimes(x,Math.floor((item.d-1)/7),61)[0]>=1140)
+   if(['signal','wayhome','clockout'].includes(item.occasion))assert(Y.weekDay(x,item.d)<5&&!Y.holiday(x,item.d))
+   if(item.occasion==='wayhome')assert.equal(Y.recess(x,item.d),'')
+  }
+ }
  assert.equal(Y.at(s,'D99')+1,100)
  assert.equal(Y.at(s,'D199')+1,200)
  assert.equal(Y.at(s,'D299')+1,300)

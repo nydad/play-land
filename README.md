@@ -59,7 +59,7 @@ npm test                                    # site-dist/를 /play-land/ 아래�
 | `acorn-guard/`, `tuna-land/` | 사이트용 게임 빌드(`PLAY_LAND_SITE=1`, Vite). 페이지가 허브의 매니페스트를 가리키고, 메뉴에 `← play land` 단추가 있다 |
 | `ghost-slugger/` | 고스트 슬러거의 사이트용 빌드. Vite가 아니라 게임의 `scripts/build.mjs`(esbuild)를 `PLAY_LAND_SITE=1 … --outDir`로 부른다. 페이지 하나(스크립트를 안에 넣음)와 `assets/`의 그림, 허브 카드의 간판 `card.webp`(제목 포스터와 로고를 2:1로 자른 도트 그림). 타이틀 메뉴 맨 아래에 `← play land`가 있다. 게임 폴더의 `dist/`와 `release/`는 건드리지 않는다 |
 | `k-ipsi/` | 가족 육성 게임의 웹 빌드. `web.mjs`가 실행 파일·그림·글꼴·라이선스·표지를 준비한다. 기획서와 검사용 자료는 저장소에 남긴다. |
-| `yuga/` | 육아 1회차 본편과 대표 장면 36개를 고르는 `scenes.html`. 두 판은 그림·글꼴·코드를 공유하고 저장은 분리한다. |
+| `yuga/` | 육아 1회차 본편과 대표 장면 42개를 고르는 `scenes.html`. 두 판은 그림·글꼴·코드를 공유하고 저장은 분리한다. |
 | `acorn-guard/sw.js` | v2.0이 깔아 둔 게임 전용 서비스 워커를 물리는 사본(`hub/acorn-guard-sw.js`) |
 | `apk/` | APK 파일(있을 때만) |
 | `.nojekyll` | Jekyll 끄기 |

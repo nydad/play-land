@@ -53,4 +53,5 @@ const extraArt = [
   'house2',
   'pals-girl',
   'pals-boy',
+  'troubles',
 ]

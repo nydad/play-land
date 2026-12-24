@@ -92,6 +92,9 @@ function resetView(type = 'game', top = true) {
   $('paper').className = ''
   $('book').dataset.view = type
   $('book').classList.remove('fl-all', 'thin', 'ad-one', 'fin-one', 'fin-later', ...trims)
+  // 한 장씩 넘기는 화면(admissions.js 의 arrange)이 붙인 이름표와 ‘다시 보기’ 단추를 뗀다. 남아 있으면 그 화면의 작은 그림이 다음 화면에도 그대로 간다.
+  for (const n of [$('caption'), $('under'), $('left').querySelector('.frame')]) n?.classList.remove('ad-off', 'ad-only')
+  document.querySelector('.frame .ad-back')?.remove()
   $('caption').style.maxHeight = ''
   $('book').classList.remove('curtain')
   setStep('')
@@ -191,6 +194,19 @@ function fitStage() {
     book.add(trim)
     return fitStage()
   }
+  // 작은 휴대폰에서 다 줄이고도 ‘알게 된 것’이 ‘확인’ 밑에 깔리면 덜 움직인 막대부터 뺀다. 뺀 값은 가족 판에 있다.
+  if (told && phone && !trim && spare < 75) {
+    const box = $('under').querySelector('.fl-result'),
+      rows = [...(box?.querySelectorAll('.fl-gauges > li:not(.fl-gnote)') || [])],
+      note = box?.querySelector('.fl-gnote'),
+      last = rows.length > 2 && rows.at(-1),
+      out = (note && note.dataset.lv !== 'bad' && note) || last || note || box?.querySelector('.fl-gauges ~ .chipRow')
+    if (out) {
+      if (out === last && last.nextElementSibling) last.nextElementSibling.remove()
+      out.remove()
+      return fitStage()
+    }
+  }
   if (gone && spare < -1) $('caption').style.maxHeight = Math.max(110, $('caption').offsetHeight + spare) + 'px'
   // 흐르는 화면은 네 버튼이 먼저다. 아주 작은 휴대폰에서는 그림이 더 줄어든다.
   // 보기가 어차피 화면 아래로 넘치는 긴 이야기에서는 그림을 줄여도 얻는 것이 없다. 얼굴이 보일 만큼 남긴다.
@@ -215,6 +231,7 @@ function fitStage() {
   const slide = picking && performance.now() < flow.slideTill && stage < frame.offsetHeight
   frame.style.transition = !slide && (over || stage < frame.offsetHeight) ? 'none' : ''
   book.toggle('thin', picking && stage < 140)
+  book.toggle('lowpic', phone && $('book').dataset.view === 'flow' && stage < 130)
   frame.style.setProperty('--stage', stage + 'px')
   frame.style.setProperty('--sheet', sheet >= 104 ? sheet + 'px' : 'none')
   // 그림을 다 키우고도 자리가 남으면 접힌 가족 줄을 화면 맨 아래로 내린다.
@@ -440,8 +457,8 @@ function menuView(at) {
     }${now && !autoOn() ? ' 고른 뒤의 결과는 ‘확인’을 눌러야 넘어가요.' : ''}</p>${hand}${self}<div class="mn-go">${handset() ? btn(soundName(), soundToggle, 'mn-sound', false, '누를 때마다 켬, 작게, 끔으로 바뀌어요') : ''}${btn('하는 법', help)}${btn('저장해 두기', () => bookmarks())}${btn('저장 꺼내기', () => keepsafe.sheet())}${btn(
       '첫 화면으로',
       goHome,
-    )}</div><p class="small">지금까지 한 것은 저절로 저장돼요. 첫 화면에서 ‘이어하기’를 누르면 여기로 돌아와요.${
-      gameVersion ? ' 지금 하는 판은 ' + gameVersion + '이에요.' : ''
+    )}</div><p class="small">${problem ? '이 브라우저는 저장을 막고 있어요. 창을 닫기 전에 ‘저장 꺼내기’를 눌러 꺼내 두세요.' : '지금까지 한 것은 저절로 저장돼요. 첫 화면에서 ‘이어하기’를 누르면 여기로 돌아와요.'}${
+      gameVersion ? ' 지금 하는 게임은 ' + gameVersion + ' 버전이에요.' : ''
     }</p></div>`,
   )
   if (at) $('inside').querySelector(at)?.focus({ preventScroll: true })

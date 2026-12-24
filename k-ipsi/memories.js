@@ -465,7 +465,7 @@ const {
       save()
       photoView(item)
     }
-    // 휴대폰에서는 석 장이 처음부터 다 보이게 놓고, 아이가 보고 있는 사진에 표를 붙인다. 모양은 yearly.css 에 있다.
+    // 휴대폰에서는 세 장이 처음부터 다 보이게 놓고, 아이가 보고 있는 사진에 표를 붙인다. 모양은 yearly.css 에 있다.
     if (innerWidth <= 810) {
       show({ place: 'fridge', who: 'me', face: 'home' }, '', '', '', { view: 'yr-snap' })
       write(

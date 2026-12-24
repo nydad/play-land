@@ -31,7 +31,7 @@ const lastYear = (() => {
   const be = (word) => word + particle(word, '이에요/예요')
   // 지금까지 학원과 과외에 쓴 돈
   const feeSoFar = (z) => z.costs.학비
-  // 지금까지 내리 그 선 아래였으면 언제부터인지. 석 달이 안 됐으면 빈칸이다.
+  // 지금까지 내리 그 선 아래였으면 언제부터인지. 세 달이 안 됐으면 빈칸이다.
   function sinceUnder(z, key, line) {
     let i = z.record.length
     while (i && z.record[i - 1][key] < line) i--
@@ -59,8 +59,8 @@ const lastYear = (() => {
         z.스트레스 >= z.피로 ? ['스트레스', num(z.스트레스)] : ['피곤함', num(z.피로)],
       ],
       now: (z) =>
-        `학원과 과외를 일주일에 ${lessonsOf(z)}번 가요. 내신은 ${grade(z)}인데 ` +
-        (z.스트레스 >= z.피로 ? `스트레스가 ${be(num(z.스트레스))}.` : `피곤함이 ${be(num(z.피로))}.`),
+        `학원과 과외가 일주일에 ${lessonsOf(z)}번이에요. 내신은 ${grade(z)}인데 ` +
+        (z.스트레스 >= z.피로 ? `스트레스가 100 가운데 ${num(z.스트레스)}까지 찼어요.` : `피곤함이 100 가운데 ${num(z.피로)}까지 찼어요.`),
     },
     late: {
       name: '이제야 해 보겠다는 아이',
@@ -78,8 +78,8 @@ const lastYear = (() => {
         ['의욕', num(z.열정)],
       ],
       now: (z) =>
-        `고1 때는 의욕이 ${num(mean3(z, 'drive', 84, 93))}쯤이었는데 지금은 ${be(num(z.열정))}.` +
-        (goalWords(z) ? ` 책상 앞에 ${goalWords(z)}${particle(goalWords(z), '을/를')} 붙여 놨어요.` : ''),
+        `고1 때는 의욕이 100 가운데 ${num(mean3(z, 'drive', 84, 93))}쯤이었는데 지금은 ${be(num(z.열정))}.` +
+        (goalWords(z) ? ` 책상 앞에 ‘${goalWords(z)}’${particle(goalWords(z), '이라고/라고')} 써 붙여 놨어요.` : ''),
     },
     couple: {
       name: '말 안 하는 엄마 아빠',
@@ -94,7 +94,7 @@ const lastYear = (() => {
         ['내신', grade(z)],
       ],
       now: (z) =>
-        `{짝}과/와 사이가 ${stampOf(partner(z))}부터 내내 나빠요. 지금은 ${be(num(z.부부))}. {아이}은/는 아직 {나} 편이에요.`,
+        `{짝}과/와 사이가 ${stampOf(partner(z))}부터 내내 나빠요. 지금은 100 가운데 ${be(num(z.부부))}. {아이}이랑/랑 나는 아직 잘 지내요.`,
     },
     broke: {
       name: '학원비로 통장이 빈 집',
@@ -122,7 +122,7 @@ const lastYear = (() => {
         ['나와 사이', num(z.신뢰)],
         ['내신', grade(z)],
       ],
-      now: (z) => `{아이}과/와 나 사이가 ${stampOf(sinceUnder(z, 'trust', 46))}부터 내내 나빠요. 지금은 ${be(num(z.신뢰))}.`,
+      now: (z) => `{아이}과/와 나 사이가 ${stampOf(sinceUnder(z, 'trust', 46))}부터 내내 나빠요. 지금은 100 가운데 ${be(num(z.신뢰))}.`,
     },
     close: {
       name: '성적은 낮아도 사이좋은 집',
@@ -136,7 +136,7 @@ const lastYear = (() => {
         ['나와 사이', num(z.신뢰)],
         ['내신', grade(z)],
       ],
-      now: (z) => `{아이}과/와 나 사이는 ${num(z.신뢰)}, 우리 부부는 ${be(num(z.부부))}. 내신은 ${grade(z)}이라 갈 만한 대학을 찾아야 해요.`,
+      now: (z) => `{아이}이랑/랑 나도, 우리 부부도 사이가 좋아요. 그런데 내신이 ${grade(z)}이라 갈 만한 대학을 찾아야 해요.`,
     },
   }
 
@@ -239,7 +239,7 @@ const lastYear = (() => {
       home = towns[z.area][0] + (kind === 'broke' ? '에 사는 집' : ' ' + presets[z.family.diff].name),
       // 고등학교에 들어간 뒤에 이사한 집은 학교를 그대로 다닌다.
       far = z.schoolArea !== z.area,
-      wish = kind !== 'late' && goalWords(z) ? ` 가고 싶은 데는 ${be(goalWords(z))}.` : ''
+      wish = kind !== 'late' && goalWords(z) ? ` 가고 싶은 대학은 ${be(goalWords(z))}.` : ''
     return {
       name: v.name,
       face: v.face,
@@ -255,7 +255,7 @@ const lastYear = (() => {
             (far ? `${towns[z.area][0]}${particle(towns[z.area][0], '으로/로')} 이사했는데 학교는 그대로 {학교}예요.` : `${towns[z.area][0]}에 살고 {학교}에 다녀요.`) + wish,
           ),
         ],
-        big && [grades[Math.floor(z.seen[affairs[big.id].open] / 12)], tell(z, `‘${big.name}’ 일을 겪었어요. ${big.how === 'good' ? '그때는 잘 넘겼어요.' : big.how === 'moved' ? '이사하면서 끝났어요.' : '끝이 좋지는 않았어요.'}`)],
+        big && [grades[Math.floor(z.seen[affairs[big.id].open] / 12)], tell(z, `${(typeof visit !== 'undefined' && visit.past(z, big.id)) || `‘${big.name}’ 일을 겪었어요.`} ${big.how === 'good' ? '그때는 잘 넘겼어요.' : big.how === 'moved' ? '이사하면서 끝났어요.' : '끝이 좋지는 않았어요.'}`)],
         ['지금', tell(z, v.now(z))],
       ].filter(Boolean),
     }
@@ -267,7 +267,7 @@ const lastYear = (() => {
       z.keepsakes = []
       for (const year of years) keepPhoto({ ...z, turn: year * 12 + 11 })
     }
-    // 지난 석 달 결과와 ‘지난겨울처럼’은 내가 겪은 계절이 있을 때만 나온다.
+    // 지난 세 달 결과와 ‘지난겨울처럼’은 내가 겪은 계절이 있을 때만 나온다.
     z.since = null
     z.unheard = 0
     z.heardRow = 0

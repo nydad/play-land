@@ -314,7 +314,8 @@ function rushView(item = {}) {
     seat = 'live:' + weak,
     what = dorm ? '주말 특강' : '주말 ' + skills[weak] + ' 현강'
   // 재수하는 해에는 옆집 아이도 단짝도 벌써 대학에 갔을 수 있다.
-  const rival = again10 ? '재수생 학부모방' : '{이웃} 엄마',
+  // {이웃}이 학교를 쉬는 가을에는 그 집에서 현강을 신청하지 않는다.
+  const rival = again10 ? '재수생 학부모방' : s.seen['f-rumor'] != null ? '같은 반 엄마' : '{이웃} 엄마',
     gone = s.seen['f-culinary'] != null,
     pal = by('{친구}', gone ? '같은 반 친구' : '{친구}', '같이 재수하는 친구', '같은 방 친구')
   // 기숙 학원 일은 최 실장이 아니라 그 학원 상담실이 받는다.
@@ -567,7 +568,7 @@ function rushView(item = {}) {
     el('page').innerHTML = pages[to]()
   }
   const seatText = (name, i) =>
-    '남은 자리 ' + (name === goal ? left() : 18 + Math.floor(roll(s, 'seat' + i) * 40))
+    '남은 자리 ' + (name === goal ? left() : 18 + Math.floor(roll(s, 'seat' + i) * 22))
   // 나간 만큼 자리판을 채운다. 열 자리가 남으면 하나 나갈 때마다 소리가 난다.
   function fill() {
     const rest = left(),
@@ -596,7 +597,7 @@ function rushView(item = {}) {
     shake('web')
     if (slow) chances--
     else time += 900
-    pop('seats', text || (slow ? '한 자리 줄었어요' : '0.9초 늦었어요'), 'bad')
+    pop('seats', text || (slow ? '한 자리 줄었어요' : '0.9초 더 걸렸어요'), 'bad')
     fill()
     if (slow && !chances) finish(false)
   }
@@ -871,9 +872,9 @@ function rushView(item = {}) {
         : mine + '마다 아침 7시 40분에 ' + skills[weak] + ' 현강을 듣는다. ' + till + '월까지 다니고 한 달에 ' + fee + '만 원이 나간다. ') +
         (book ? '교재는 세 권이었는데 그중 한 권은 우리 집에도 있었다. ' : '') +
         by(
-          '첫날 {아이}이/가 이게 무슨 오전반이냐고 투덜거리면서 나갔다. 값을 하는지는 다음 모의고사 점수를 보면 알 거다.',
+          '첫날 {아이}이/가 이 시간이면 새벽반이라고 투덜거리면서 나갔다. 돈값을 하는지는 다음 모의고사 점수를 보면 알 거다.',
           '첫 시간부터 시험지를 풀게 했다고 한다. {아이}은/는 반도 못 풀었다면서 풀이 죽어서 왔는데, 다음 날 틀린 걸 다시 풀고 있었다.',
-          '{아이}은/는 맨 뒤에 앉았다고 한다. 앞에서 셋째 줄에 작년 같은 반 애가 있었는데, 쉬는 시간에 둘이 자판기 앞에서 얘기도 했단다.',
+          '{아이}은/는 맨 뒤에 앉았다고 한다. 작년 같은 반 애도 와 있어서 쉬는 시간에 둘이 자판기 앞에서 얘기도 했단다.',
           '첫날 저녁 {아이}이/가 전화해서 주말에도 새벽에 일어난다고 투덜거렸다. 힘들면 빼 달라고 할 줄 알았는데 그 말은 안 했다.'
         ),
       '열정+3 피로+2' + (book ? ' 현금-' + book : ''),
@@ -1322,7 +1323,7 @@ function examView(item) {
       tag: again ? '두 번째 수능 날' : '수능 날',
       title: again ? '다시 새벽 5시 40분, 부엌' : '새벽 5시 40분, 부엌',
       rule: '{아이}이/가 부탁한 세 가지를 기억해 두고 도시락을 싸요. 싸는 동안에는 다시 안 보여요.',
-      stake: '도시락과 교문 앞에서 하는 말은 {아이} 마음에 남고, 점수에도 조금 들어가요.',
+      stake: '도시락과 교문 앞에서 하는 말은 {아이} 마음에 남고, 점수에도 조금 영향을 줘요.',
       start: '도시락을 싼다',
       go: () => start(false),
       slow: () => start(true),
@@ -1337,7 +1338,7 @@ function examView(item) {
     play(
       { place: 'lunchbox', who: 'meOnly', tone: 'tired' },
       '새벽 부엌',
-      '밥솥이 울렸다. 집에서 나갈 시간은 7시.',
+      '밥솥이 울렸다. 7시에는 집에서 나가야 한다.',
       'board'
     )
     const note = (text) => (el('say').innerHTML = t(text))
@@ -1590,7 +1591,7 @@ function examView(item) {
         now = -1,
         steps = 10
       el('foot').innerHTML =
-        '<p class="mini-rule">하루에 한마디만 할 수 있어요.</p>' +
+        '<p class="mini-rule">오늘은 한마디만 할 수 있어요.</p>' +
         btn('<span data-m="sayit">지금 이 말을 한다</span>', () => answer(order[now]), 'gold wide mini-tall')
       el('word').hidden = false
       loop(
@@ -1639,7 +1640,7 @@ function examView(item) {
       lines: [
         '방석이 모자라서 서 있는 사람도 많다.',
         '절을 서른 번 하니까 무릎이 아팠다.',
-        '앞사람이 “우리 애도 먹겠죠” 했다.',
+        '옆 사람이 “우리 애도 밥 먹겠죠?” 했다.',
         '듣기 시간이라 목탁 소리도 그쳤다.',
         '다리에 쥐가 나서 코에 침을 발랐다.',
       ],
@@ -1674,7 +1675,7 @@ function examView(item) {
       place: 'living',
       lines: [
         '어제 돌린 청소기를 또 돌렸다.',
-        '냉장고를 열고 한참 서 있었다.',
+        '냉장고를 왜 열었는지 까먹고 서 있었다.',
         '아침에 남은 반찬을 서서 먹었다.',
         '위층이 쿵쿵거려서 화가 났다.',
         '{아이} 침대에 앉아서 기다렸다.',
@@ -1687,12 +1688,12 @@ function examView(item) {
     {
       same: { 0: '작년처럼 일이 손에 안 잡혔다.' },
       other: { 0: '일하면 나을까 했는데 아니었다.' },
-      both: { 1: '다들 내 옆에서 전화를 작게 받는다.', 4: '박 부장이 내 가방을 들고 왔다.' },
+      both: { 1: '다들 내 눈치를 보며 전화를 작게 받는다.', 4: '박 부장이 가방을 주며 퇴근하라고 했다.' },
     },
     {
       same: { 0: '작년 자리는 싫어서 다른 데 앉았다.' },
       other: { 0: '절할 줄 몰라서 앞사람만 따라 했다.' },
-      both: { 4: '귤을 준 옆 사람네 애는 세 번째란다.' },
+      both: { 4: '옆 사람은 애가 세 번째 수능이란다.' },
     },
     {
       same: { 0: '작년 그 자리에 초를 또 켰다.', 4: '올해는 내가 옆 사람한테 휴지를 줬다.' },
@@ -1709,7 +1710,7 @@ function examView(item) {
       other: { 0: '가만히 못 있고 신발장을 정리했다.' },
       both: {
         2: '{아이} 점심시간에 맞춰 밥을 먹었다.',
-        4: '책상에 ‘넷째 주부터 놀기’라고 써 있다.',
+        4: '{아이} 책상에 ‘끝나면 놀기’라고 써 있다.',
       },
     },
   ]
@@ -1734,7 +1735,7 @@ function examView(item) {
       pears
         ? '{아이}이/가 들어갔다. 길 건너에서 반장 엄마가 손을 들었다. 같이 기다리기로 한 걸 안 잊고 보온병까지 들고 왔다.'
         : again
-          ? '{아이}이/가 들어가고 교문 앞에 부모들만 남았다. 작년에 본 얼굴이 둘 있었는데 서로 모르는 척해 줬다.'
+          ? '{아이}이/가 들어가고 교문 앞에 부모들만 남았다. 작년에 본 얼굴도 있었는데 서로 모르는 척했다.'
           : '{아이}이/가 들어가고 교문 앞에 부모들만 남았다. 다들 발이 안 떨어지는지 교문만 보고 있었다.',
       { fit: 'ask' }
     )
@@ -2082,11 +2083,11 @@ function examView(item) {
   function prayTalk() {
     const [where, secret] =
       (again
-        ? { temple: ['절에 가서 초 켠', '날짜를 잘못 써서 두 번 갔다고는'], church: ['성당에 갔던', '똑같은 말만 열 번 했다고는'], home: ['식탁 앞에서 빈', '중간에 졸았다고는'] }
-        : { temple: ['절에 갔던', '가스 불 생각만 했다고는'], church: ['성당에 갔던', '주차 생각만 했다고는'], home: ['식탁에 물 떠 놓고 빈', '저녁 반찬 생각만 했다고는'] })[s.flags.prayed] || []
+        ? { temple: ['절에 가서 초를 켠', '날짜를 잘못 써서 두 번이나 갔다는 말은'], church: ['성당에 가서 기도한', '똑같은 말만 열 번 했다는 말은'], home: ['식탁 앞에서 빈', '실은 딴생각도 많이 했다는 말은'] }
+        : { temple: ['절에 가서 기도한', '실은 가스 불 걱정만 했다는 말은'], church: ['성당에 가서 기도한', '실은 주차 걱정만 했다는 말은'], home: ['식탁에 물 떠 놓고 빈', '실은 저녁 반찬 생각만 했다는 말은'] })[s.flags.prayed] || []
     if (!where) return ''
     return s.sat?.fortuity
-      ? ' 찍은 게 하나 맞은 것 같다길래 지난달에 ' + where + ' 얘기를 했다. ' + secret + ' 말 안 했다.'
+      ? ' 찍은 게 하나 맞은 것 같다길래 지난달에 ' + where + ' 얘기를 했다. ' + secret + ' 안 했다.'
       : ' 지난달에 ' + where + ' 얘기를 했더니 {아이}이/가 “그래서 덜 떨렸나?” 하고 웃었다.'
   }
   function evening() {
@@ -2106,7 +2107,7 @@ function examView(item) {
     write(
       header('저녁 5시 반', '뭐라고 할까요?') +
         '<p class="mini-hint always">' +
-        ['도시락 부탁은 하나도 못 맞췄어요.', '도시락 부탁은 셋 중 하나를 맞췄어요.', '도시락 부탁은 셋 중 둘을 맞췄어요.', '도시락 부탁 셋을 다 맞췄어요.'][
+        ['도시락 부탁을 하나도 못 들어줬어요.', '도시락 부탁 셋 중 하나를 들어줬어요.', '도시락 부탁 셋 중 둘을 들어줬어요.', '도시락 부탁 셋을 다 들어줬어요.'][
           kept()
         ] +
         '</p>' +
@@ -2217,7 +2218,7 @@ function routeView() {
     hello: '“아, 타니까 살 것 같다. 가자.”',
     chatter: [
       '“내일 1교시가 체육이야. 말이 돼?”',
-      '“참치가 맨 밑에 다 몰려 있어.”',
+      '“이 삼각김밥은 참치가 다 밑에 있어.”',
       '“나 휴대폰 두고 왔… 아, 손에 있네.”',
       apart ? '“거실 불 켜 놓고 나왔어? 아깝게.”' : '“거실 불 켜져 있다. {다른부모}도 안 자네.”',
     ],
@@ -2468,7 +2469,7 @@ function routeView() {
           said++
         }
         if (stop) label(stop === 2 ? '빨간불이에요. 손을 떼요' : '노란불이에요. 손을 떼요', true)
-        else if (at > zone[0] - 45 && at < zone[1]) label('학교 앞이에요. 눌렀다 뗐다 하며 30까지', true)
+        else if (at > zone[0] - 45 && at < zone[1]) label('학교 앞은 시속 30까지. 눌렀다 뗐다 해요', true)
         else label('누르고 있으면 달려요')
         el('time').textContent = plan(time / 1000).arrive
         el('time').classList.toggle('mini-late', time > 27000)
@@ -2496,7 +2497,7 @@ function routeView() {
       '<p class="mini-rule">' +
       p.arrive +
       ', 집 앞이에요. ' +
-      (p.margin > 0 ? p.margin + '분 남았어요.' : p.margin ? -p.margin + '분 늦었어요.' : '딱 맞춰 왔어요.') +
+      (p.margin > 0 ? p.margin + '분 일찍 왔어요.' : p.margin ? -p.margin + '분 늦었어요.' : '딱 맞춰 왔어요.') +
       '</p>' +
       btn('시동을 끈다', () => finish(p), 'gold wide')
   }
@@ -2585,7 +2586,7 @@ function routeView() {
     start: '출발한다',
     go: drive,
     slow: walkThrough,
-    skip: '건너뛰기<small>보통으로 온 걸로 쳐요</small>',
+    skip: '건너뛰기<small>평소처럼 잘 데려온 걸로 해요</small>',
     pass: () => {
       const p = pickupPlan({ minutes: 24, plain: true })
       award(p.arrive + ', 집 앞', '{아이}은/는 삼각김밥을 하나 먹고 잠들었다. 집 앞에서 깨우니 아직도 스터디카페인 줄 알았다.', p.fx, {
@@ -2759,7 +2760,7 @@ function talkView(item = {}) {
       board()
       calmly()
     },
-    skip: '건너뛰기<small>보통으로 들은 걸로 쳐요</small>',
+    skip: '건너뛰기<small>평소처럼 들어 준 걸로 해요</small>',
     pass: () => end(hearing.passed(item)),
   })
 }
@@ -2778,7 +2779,7 @@ function interviewView() {
   const survey = [
     '우리 반 애들이 학교에 어떻게 오는지 조사했습니다.',
     '여덟 명이 부모님 차로 왔고 저도 그랬습니다.',
-    '왜 그렇게 오는지 물으니 다들 할 말이 많았습니다.',
+    '왜 그런지 물어봤더니 거의 다 늦잠이었습니다.',
   ]
   const why = first(
     [
@@ -2809,7 +2810,7 @@ function interviewView() {
         [
           s.flags.labHonest,
           '컵에 양말을 신기고 식는 시간을 쟀습니다.',
-          (s.flags.labMine ? '{나}이/가' : '{다른부모}이/가 라면 물인 줄 알고') + ' 찬물을 부었습니다.',
+          (s.flags.labMine ? '{나}이/가' : '{다른부모}이/가 마실 물인 줄 알고') + ' 찬물을 부었습니다.',
           '이상하게 떨어진 온도도 그대로 적었습니다.',
         ],
         [
@@ -2961,8 +2962,8 @@ function interviewView() {
             0,
             [
               '작년에는 떨어진 게 다 운 탓이라고 했습니다.',
-              '올해는 틀린 문제부터 친구한테 보여 줬습니다.',
-              '모르는 걸 모른다고 말하는 게 제일 많이 늘었습니다.',
+              '올해는 틀린 문제를 친구한테 보여 주고 물어봤습니다.',
+              '모르면 모른다고 말하게 된 게 제일 달라졌습니다.',
             ],
             ['실패는 성공의 어머니라고 생각합니다.', '한층 더 성장한 모습을 보여 드리겠습니다.']
           ),
@@ -2973,9 +2974,9 @@ function interviewView() {
           weave(
             2,
             [
-              '‘떨어지면 어떻게 할 거예요?’를 준비해 왔습니다.',
-              '안 물어보셔서 다행이라고 생각했습니다.',
-              '작년에도 이 의자에 앉았는데 올해는 덜 떨립니다.',
+              '또 떨어지면 어떻게 할지 물어보실 줄 알았습니다.',
+              '안 물어보셔서 다행입니다.',
+              '작년 이맘때보다 덜 떨리는 것 같습니다.',
             ],
             ['뽑아 주시면 뼈를 묻겠습니다.', '무엇이든 할 준비가 되어 있습니다.']
           ),
@@ -3033,7 +3034,8 @@ function interviewView() {
         '</p></div></div>' +
         (slow ? '' : bar) +
         '<div class="mini-speech" data-m="speech"></div><div class="mini-foot" data-m="act">' +
-        (slow ? btn('이대로 말하게 한다', () => close(), 'gold wide') : '<p class="mini-say">누구나 하는 말을 눌러서 빼요.</p>') +
+        (slow && innerWidth > 810 ? '' : '<p class="mini-say">누구나 하는 말을 눌러서 빼요.</p>') +
+        (slow ? btn('이대로 말하게 한다', () => close(), 'gold wide') : '') +
         '</div>'
     )
     let shown = 0,
@@ -3066,7 +3068,11 @@ function interviewView() {
       sfx('bad')
       el('kid').innerHTML = bust('sulky')
       shake(bit)
-      pop(bit, '그건 진짜 있었던 일이야', 'bad')
+      // 휴대폰에서는 글 위에 띄우면 방금 누른 말을 가린다. 밑의 안내 자리에 적는다.
+      const say = innerWidth <= 810 && el('act').querySelector('.mini-say')
+      if (!say) return pop(bit, '그건 진짜 있었던 일이야', 'bad')
+      say.classList.add('no')
+      say.textContent = '“그건 진짜 있었던 일이야.”'
     }
     function close() {
       if (over) return
@@ -3151,13 +3157,13 @@ function interviewView() {
       return result(
         slips > 3 ? 0 : 1,
         '한 번 말이 막힌 면접',
-        '외운 말은 하나도 안 하고 왔다고 한다. 그런데 연습할 때 내가 정말 있었던 일까지 빼라고 한 게 생각나서 한 번 말이 막혔단다. 교수님이 괜찮다고 기다려 주셨다고 한다.'
+        '외운 말은 하나도 안 하고 왔다. 그런데 연습할 때 내가 정말 있었던 일까지 빼라고 한 게 생각나서 한 번 말이 막혔단다. “교수님이 괜찮다고 기다려 주셨어.”'
       )
     result(
       2,
       '자기 얘기로 다 한 면접',
       again
-        ? '“왜 또 왔냐고는 안 물어보셨어. 그냥 ‘잘 왔어요’ 하셨어.” {아이}은/는 집에 오는 내내 그 말을 몇 번이나 했다.'
+        ? '“작년에 왜 떨어졌냐고는 안 물어보셨어. 그냥 ‘잘 왔어요’ 하셨어.” {아이}은/는 집에 오는 내내 그 말을 몇 번이나 했다.'
         : '“' + laugh + '에서 교수님이 진짜로 웃으셨어. 그다음부터는 하나도 안 떨렸어.” {아이}이/가 집에 오는 버스에서 그 얘기만 했다.'
     )
   }

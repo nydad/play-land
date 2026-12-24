@@ -650,7 +650,7 @@
 //   fled    원장이 옆 동네로 옮겨 이름만 바꿔 열려고 연락을 끊었다
 //   broke   버티다가 망했다. 선생님들 월급도 두 달 밀렸다
 //   merged  건너편 큰 학원에 넘어갔다. 남은 횟수를 거기서 쓸 수 있는데 안내가 늦었다
-// 석 달 치 78만 원을 여섯 달 할부(한 달 13만 원)로 냈다. 카드사는 수업을 못 듣게 된 경우에만 남은 할부를 멈춰 준다.
+// 세 달 치 78만 원을 여섯 달 할부(한 달 13만 원)로 냈다. 카드사는 수업을 못 듣게 된 경우에만 남은 할부를 멈춰 준다.
 {
   const why = (s) => truthOf(s, 'hakwon')
 
@@ -661,7 +661,7 @@
     kind: 'home',
     open: 'w-hakwon-open',
     span: [['초6-4', '고2-9']],
-    // 남해의 작은 학원은 석 달 치를 미리 받지 않는다. 비슷한 고비(h-gone)를 벌써 겪은 집에도 오지 않는다.
+    // 남해의 작은 학원은 세 달 치를 미리 받지 않는다. 비슷한 고비(h-gone)를 벌써 겪은 집에도 오지 않는다.
     when: (s) => has(s, 'academy') && s.area !== 5 && s.seen['h-gone'] == null,
     truths: { fled: 2, broke: 3, merged: 2 },
     heat: 47,
@@ -673,11 +673,11 @@
     hint: '학원 선생님이 자꾸 바뀌었다',
     signs: [
       { t: '{아이} 학원 선생님이 한 달 만에 또 바뀌었다. 이번에는 {아이}이/가 좋아하던 선생님인데 인사도 못 했다고 한다.', place: 'kitchen', who: 'me', face: 'quiet', run: 'talk' },
-      { t: '학원에서 석 달 치를 한꺼번에 내면 10퍼센트를 깎아 준다고 한다. 78만 원을 여섯 달 할부로 냈다.', place: 'academyDesk', who: 'meOnly', face: 'home', run: 'phone', emote: '돈' },
+      { t: '학원에서 세 달 치를 한꺼번에 내면 10퍼센트를 깎아 준다고 한다. 78만 원을 여섯 달 할부로 냈다.', place: 'academyDesk', who: 'meOnly', face: 'home', run: 'phone', emote: '돈' },
       { t: '학원에 가 보니 복도 불이 반은 꺼져 있고 두 반을 합쳐서 수업을 하고 있었다. 원장님은 잠깐 그런 거라고 했다.', place: 'academy', who: 'meOnly', face: 'uneasy', run: 'walk' },
     ],
     ask: {
-      open: '{짝}한테 학원이 좀 이상하다고 했더니 석 달 치를 벌써 냈냐고 물었다. 냈다고 하니 영수증은 꼭 챙겨 두라고 했다.',
+      open: '{짝}한테 학원이 좀 이상하다고 했더니 세 달 치를 벌써 냈냐고 물었다. 냈다고 하니 영수증은 꼭 챙겨 두라고 했다.',
       shut: '{짝}한테 학원 얘기를 꺼냈더니 “그런 건 당신이 알아서 했잖아” 했다. 더 말하면 싸울 것 같아서 그만뒀다.',
     },
     say: {
@@ -688,7 +688,7 @@
     lines: [
       { when: 'hot', place: 'office', who: 'meOnly', face: 'uneasy', run: 'phone', t: '점심시간마다 문 닫은 학원 원장한테 전화를 건다. 오늘도 신호만 가다가 끊겼다. 식판을 앞에 놓고 몇 숟갈 못 떴다.' },
       { when: 'hot', place: 'living', who: 'child', face: 'sulky', run: 'rest', t: '{아이}이/가 저녁 내내 소파에 누워 있다. 다니던 학원이 없어져서 그 시간에 할 게 없단다. 네 책상은 뭐냐고 했더니 못 들은 척한다.' },
-      { when: 'hot', place: 'kitchenNight', who: 'couple', face: 'sulky', run: 'talk', emote: '욱', light: 'night', t: '{짝}이/가 석 달 치를 왜 한꺼번에 냈냐고 했다. 깎아 준다니까 그랬지, 하고 말하면서도 내 속이 제일 쓰리다.' },
+      { when: 'hot', place: 'kitchenNight', who: 'couple', face: 'sulky', run: 'talk', emote: '욱', light: 'night', t: '{짝}이/가 세 달 치를 왜 한꺼번에 냈냐고 했다. 깎아 준다니까 그랬지, 하고 말하면서도 내 속이 제일 쓰리다.' },
       { when: 'mid', place: 'desk', who: 'meOnly', face: 'focus', run: 'write', t: '학원비 영수증을 찾느라 서랍을 다 뒤졌다. 결국 휴대폰에 있던 결제 문자를 뽑아서 서류에 붙였다.' },
       { when: 'mid', place: 'chat', who: 'meOnly', face: 'quiet', run: 'phone', if: (s) => s.seen['w-hakwon-room'] != null, t: '학원에 돈을 낸 집들이 모인 방에 하루 종일 글이 올라온다. 새로운 소식은 없는데 다들 걱정돼서 자꾸 쓰는 것 같다.' },
       { when: 'mid', place: 'street', who: 'child', face: 'quiet', run: 'walk', t: '{아이}이/가 문 닫은 학원 앞을 지나다가 안을 들여다봤다. 필통을 놓고 왔다면서 유리에 얼굴을 대고 찾았다.' },
@@ -715,7 +715,7 @@
       ease: ['학원이 문을 닫아 어수선하던 저녁이 자리를 잡아 간다. {아이}은/는 공부할 시간을 다시 정했고 나는 원장한테 전화하는 걸 그만뒀다.'],
     },
     wake: {
-      good: [{ t: '새 학원에서 석 달 치를 한꺼번에 내면 깎아 준다고 했다. 문 닫은 학원 때문에 한 번 데어서 한 달 치만 냈다.', place: 'academyDesk', who: 'meOnly', face: 'home', run: 'talk' }],
+      good: [{ t: '새 학원에서 세 달 치를 한꺼번에 내면 깎아 준다고 했다. 문 닫은 학원 때문에 한 번 데어서 한 달 치만 냈다.', place: 'academyDesk', who: 'meOnly', face: 'home', run: 'talk' }],
       bad: [
         { t: '카드값에 문 닫은 학원 할부 13만 원이 또 찍혔다. 다니지도 않는 학원에 내는 돈이라 볼 때마다 속이 쓰리다.', place: 'chat', who: 'meOnly', face: 'quiet', run: 'phone', emote: '돈' },
         { t: '{아이}이/가 새 학원 선생님은 언제까지 있냐고 물었다. 학원이 갑자기 없어진 뒤로 어디를 가도 정을 잘 못 붙인다.', place: 'wayHome', who: 'child', face: 'uneasy', run: 'walk' },
@@ -734,7 +734,7 @@
       tone: 'awkward',
       alarm: 'talk',
       title: '학원 안이 텅 비어 있었다',
-      text: '학원에 간 {아이}이/가 금방 돌아왔다. 문이 잠겨 있어서 유리로 들여다보니 책상이 하나도 없더란다. 얼마 전에 석 달 치 78만 원을 여섯 달 할부로 낸 학원이다. 원장님은 전화를 안 받는다.',
+      text: '학원에 간 {아이}이/가 금방 돌아왔다. 문이 잠겨 있어서 유리로 들여다보니 책상이 하나도 없더란다. 얼마 전에 세 달 치 78만 원을 여섯 달 할부로 낸 학원이다. 원장님은 전화를 안 받는다.',
       pick: [
         {
           say: '학원 건물에 가서 직접 알아본다',

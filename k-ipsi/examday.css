@@ -844,3 +844,49 @@
     transition: none !important;
   }
 }
+/* 눕힌 휴대폰(844x390). 왼쪽 칸이 좁아 글 옆에 표를 놓으면 점수가 서로 붙는다. 표를 글 밑으로 내리고, 고를 것은 한 줄에 하나씩 둔다. */
+@media (min-width: 811px) and (max-height: 430px) {
+  .ed-eve {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .ed-eve .capHead,
+  .ed-range caption,
+  #caption .ed-range th small {
+    display: none;
+  }
+  .ed-picks {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+  #under .ed-pick {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 3px 10px;
+    align-items: center;
+    min-height: 56px;
+    padding: 5px 10px 7px 9px;
+    text-align: left;
+  }
+  .ed-thing i {
+    display: none;
+  }
+  .ed-art {
+    width: 48px;
+    height: 40px;
+  }
+  .ed-say {
+    justify-items: start;
+  }
+  .ed-say .chipRow {
+    justify-content: flex-start;
+  }
+}
+/* 두 이름표가 좁은 그림 위에서 겹치지 않게 글자를 조금 줄인다. */
+@media (max-width: 810px) and (max-height: 430px) and (orientation: landscape) {
+  #book[data-view='story'] :is(#location, #time) {
+    font-size: 12px;
+    padding-inline: 5px;
+    letter-spacing: -0.3px;
+  }
+}

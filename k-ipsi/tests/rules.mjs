@@ -251,7 +251,7 @@ test('달 중간에 시간표를 바꾸면 지나간 주는 지나간 시간표�
   e.weekTick(s)
   assert.equal(e.monthMoney(s).tuition, 0, '다음 달까지 따라오지는 않는다')
 })
-test('계절 화면이 어림한 통장은 석 달 뒤 통장과 크게 다르지 않다', () => {
+test('계절 화면이 어림한 통장은 세 달 뒤 통장과 크게 다르지 않다', () => {
   for (const [turn, seed] of [[48, 3], [51, 4], [54, 5], [57, 6]]) {
     const s = at(turn, seed),
       guess = e.forecast(s).net * 3,
@@ -1209,7 +1209,7 @@ test('큰일: 같이 오면 말이 안 되는 이야기(clash)는 그 일이 벌
     assert(!e.affairHushes(s, e.storyOf(def.bad)), id + ': 제 이야기를 막는다')
   }
 })
-test('큰일: 끝나면 줄에 남지 않고, 못 막은 일은 열두 달(작은 일은 넉 달) 동안만 자리를 남긴다', () => {
+test('큰일: 끝나면 줄에 남지 않고, 못 막은 일은 열두 달(작은 일은 네 달) 동안만 자리를 남긴다', () => {
   for (const { id, def } of bigOnes)
     for (const { s, how } of [...allFates()[id].read, ...allFates()[id].spoil]) {
       assert.equal(s.affair, null, id)
@@ -1504,7 +1504,7 @@ test('내리막: 선 아래에서 안 챙기면 매주 내려가고, 선이 없�
         assert(s[key] < before, `${c.id} ${week}주: ${before} 에서 ${s[key]}`)
         assert(s[key] <= plain[key] + 0.001, `${c.id} ${week}주: 선 아래인데 ${s[key]}, 선이 없으면 ${plain[key]}`)
       }
-      assert(s[key] < c.def.edge - 5, `${c.id}: 넉 달을 안 챙겼는데 ${s[key]}`)
+      assert(s[key] < c.def.edge - 5, `${c.id}: 네 달을 안 챙겼는데 ${s[key]}`)
     }
 })
 test('내리막: 챙기면 멈추고 오르며, 손을 놓으면 다시 내려가고, safe 를 넘으면 끝난다', () => {
@@ -2032,7 +2032,7 @@ test('자동: 지치거나 통장이 비거나 부부 사이가 나쁘면 어느
   const calm = { 피로: 25, 스트레스: 20, 신뢰: 72, 부부: 70, 체력: 70, 현금: 2500 }
   const home = e.fastForward(e.startFamily({}, 21), 66)
   const cases = [
-    // 어느 방향이든, 고른 대로 석 달을 살면 아이의 피로가 눈에 띄게 풀려야 한다.
+    // 어느 방향이든, 고른 대로 세 달을 살면 아이의 피로가 눈에 띄게 풀려야 한다.
     [{ 피로: 84, 스트레스: 78, 체력: 34 }, (d, s) => d.dir !== 'study' && e.seasonDirs(s).find((r) => r.key === (d.once ? 'once' : d.dir)).after.피로 <= 60, '지친 아이'],
     [{ 현금: -420 }, (d) => d.dir === 'save' || d.role === 'work', '빈 통장'],
     [{ 부부: 26 }, (d) => d.role === 'us', '서먹한 부부'],

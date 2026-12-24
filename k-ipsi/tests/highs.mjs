@@ -425,11 +425,14 @@ function halts(i, { off, aim, school, from = 24, until = 86 }) {
   return { all, high }
 }
 const few = Math.min(N, 8),
-  houses = (options) => Array.from({ length: few }, (_, i) => halts(i, options))
-test(`멈춤: 초5부터 고1 봄까지 입시 때문에 늘어난 멈춤이 두 번 안쪽이고, 한 갈래에서 평균 다섯 번을 넘지 않는다 (${few}집씩)`, () => {
+  // 같은 씨앗이라도 이야기 하나가 빠지면 그 뒤가 다 달라져서, 멈춘 횟수는 집마다 열 번 가까이 오르내린다. 여덟 집으로 재면 우연히 떨어지거나 붙는다.
+  many = 72,
+  plenty = 24,
+  houses = (options, count = few) => Array.from({ length: count }, (_, i) => halts(i, options))
+test(`멈춤: 초5부터 고1 봄까지 입시 때문에 늘어난 멈춤이 두 번 안쪽이고, 한 갈래에서 평균 다섯 번을 넘지 않는다 (${many}집)`, () => {
   const count = (list) => mean(list.map((r) => r.all)),
-    before = count(houses({ off: true })),
-    after = count(houses({}))
+    before = count(houses({ off: true }, many)),
+    after = count(houses({}, many))
   console.log(`    입시 이야기가 없을 때 ${before.toFixed(1)}번, 있을 때 ${after.toFixed(1)}번`)
   assert(after - before <= 2, (after - before).toFixed(1) + '번 늘었다')
   const rows = kinds.map((aim) => [aim, houses({ aim })])
@@ -437,8 +440,8 @@ test(`멈춤: 초5부터 고1 봄까지 입시 때문에 늘어난 멈춤이 두
   for (const [aim, l] of rows) assert(mean(l.map((r) => r.high)) <= 5, aim)
 })
 // 기숙사 집은 시험 전날 밤이 안 오고 아이가 집에서 겪는 이야기도 적다. 회사에 뽑힌 고3은 원서와 수능이 없다. 이 둘은 조금 덜 멈춰서 0.4번까지 둔다.
-test(`멈춤: 고등학교 세 해는 갈래끼리 한 달에 0.3번, 과학고와 공고는 0.4번 안쪽으로 차이 난다 (${few}집씩)`, () => {
-  const rows = kinds.map((k) => [k, mean(houses({ school: k === 'local' ? '' : k, from: 84, until: 120 }).map((r) => r.all)) / 36])
+test(`멈춤: 고등학교 세 해는 갈래끼리 한 달에 0.3번, 과학고와 공고는 0.4번 안쪽으로 차이 난다 (${plenty}집씩)`, () => {
+  const rows = kinds.map((k) => [k, mean(houses({ school: k === 'local' ? '' : k, from: 84, until: 120 }, plenty).map((r) => r.all)) / 36])
   console.log('    한 달에 ' + rows.map(([k, n]) => k + ' ' + n.toFixed(2)).join('  '))
   const gap = (list) => Math.max(...list.map(([, n]) => n)) - Math.min(...list.map(([, n]) => n))
   const usual = rows.filter(([k]) => !['sci', 'work'].includes(k))

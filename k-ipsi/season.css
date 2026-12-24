@@ -126,7 +126,7 @@
     line-height: 1.4;
   }
 }
-/* 카드를 고르기 시작하면 말 상자 자리에 석 달 뒤가 놓인다. */
+/* 카드를 고르기 시작하면 말 상자 자리에 세 달 뒤가 놓인다. */
 #book[data-view='season']:is([data-sn='pick'], [data-sn='react']) #caption {
   display: none;
 }
@@ -997,7 +997,7 @@ button.sn-day[data-kind='free']:hover:enabled {
   display: none;
 }
 
-/* 석 달 뒤 */
+/* 세 달 뒤 */
 .sn-later {
   container: snlater / inline-size;
   margin-top: 14px;
@@ -1492,7 +1492,7 @@ button.sn-day[data-kind='free']:hover:enabled {
   display: block;
 }
 
-/* 석 달 뒤를 두 줄로 추린 꼴. 휴대폰 아래 판과 '저녁 바꾸기' 종이에 쓴다. */
+/* 세 달 뒤를 두 줄로 추린 꼴. 휴대폰 아래 판과 '저녁 바꾸기' 종이에 쓴다. */
 .sn-slim {
   container: snslim / inline-size;
   display: grid;
@@ -1792,7 +1792,7 @@ button.sn-day[data-kind='free']:hover:enabled {
   margin: 6px 0 0;
   color: #8c3a2c;
 }
-/* 석 달 결과. 피곤함과 스트레스 두 줄, 그 그래프와 풀이 한 줄이 한 덩어리다. */
+/* 세 달 결과. 피곤함과 스트레스 두 줄, 그 그래프와 풀이 한 줄이 한 덩어리다. */
 .sn-weary {
   position: relative;
   padding: 9px 11px 10px;
@@ -1931,7 +1931,7 @@ button.sn-day[data-kind='free']:hover:enabled {
   color: #fff8ec;
   background: #b03f2c;
 }
-/* 석 달 동안의 피곤함. 스트레스는 뒤에 옅게 깔고 이름은 선 끝에 적는다. */
+/* 세 달 동안의 피곤함. 스트레스는 뒤에 옅게 깔고 이름은 선 끝에 적는다. */
 .sn-graph {
   display: grid;
   grid-template-columns: 20px minmax(0, 1fr) auto;
@@ -2577,7 +2577,7 @@ dialog:has(.sn-none) {
   color: #6c5340;
 }
 
-/* 휴대폰: 카드는 옆으로 넘기고, 석 달 뒤와 단추는 아래에 붙는다. */
+/* 휴대폰: 카드는 옆으로 넘기고, 세 달 뒤와 단추는 아래에 붙는다. */
 /* 노트북 브라우저처럼 낮은 화면. 그림과 여백을 낮춰 확인 단추까지 한 화면에 넣는다. */
 @media (min-width: 811px) and (max-height: 767px) {
   #book[data-view='season'] #paper {
@@ -4276,7 +4276,7 @@ dialog:has(.sn-none) {
   }
 }
 /* 휴대폰에서는 무대를 접고 아이의 얼굴과 말을 줄 머리에 옮긴다. 두 줄과 일주일 저녁이 한 화면에 들어온다.
-   눕힌 휴대폰도 같다. 무대가 있던 자리에는 석 달 뒤가 올라온다. */
+   눕힌 휴대폰도 같다. 무대가 있던 자리에는 세 달 뒤가 올라온다. */
 @media (max-width: 599px) and (max-height: 880px), (max-height: 500px) {
   #book[data-view='season'][data-sn='pick'] .frame {
     display: none;
@@ -4400,7 +4400,7 @@ dialog:has(.sn-none) {
     font-size: 16px;
   }
 }
-/* 눕힌 휴대폰. 두 줄을 나란히 놓고 그 밑에 일주일 저녁과 단추를, 맨 밑에 석 달 뒤를 깐다. */
+/* 눕힌 휴대폰. 두 줄을 나란히 놓고 그 밑에 일주일 저녁과 단추를, 맨 밑에 세 달 뒤를 깐다. */
 @media (min-width: 811px) and (max-height: 500px) {
   #book[data-view='season'] header {
     padding-bottom: 5px;
@@ -4522,7 +4522,7 @@ dialog:has(.sn-none) {
 }
 
 /* ── 가고 싶은 고등학교까지 가는 길 ── */
-/* 석 달 뒤 판에서는 대학 배치표 자리에 놓인다. 길은 왼쪽, 학교 이름과 말은 오른쪽이다. */
+/* 세 달 뒤 판에서는 대학 배치표 자리에 놓인다. 길은 왼쪽, 학교 이름과 말은 오른쪽이다. */
 .sn-road {
   display: none;
 }

@@ -586,7 +586,7 @@ function issueMonth(s) {
     })
   })
   if (needsSeason(s)) {
-    // 냉장고에 붙인 고등학교에 석 달 동안 얼마나 가까워졌는지. 계절 화면이 이것을 읽으니 먼저 적는다.
+    // 냉장고에 붙인 고등학교에 세 달 동안 얼마나 가까워졌는지. 계절 화면이 이것을 읽으니 먼저 적는다.
     aimCheck(s)
     turnSpell(s)
     s.wishDir = wantedDir(s)
@@ -707,7 +707,7 @@ function issueMonth(s) {
       taken.push(came.id)
       add({ kind: 'story', id: came.id, week: storyWeek(s, came) })
     }
-  // 멈추는 횟수를 석 달 치로 맞춘다. 지난 두 달이 바빴으면 이번 달은 흘려보내고, 조용했으면 하나를 더 부른다.
+  // 멈추는 횟수를 세 달 치로 맞춘다. 지난 두 달이 바빴으면 이번 달은 흘려보내고, 조용했으면 하나를 더 부른다.
   // 저절로 지나가는 뒷이야기도 그달의 이야기다. 그 자리를 다른 멈춤으로 다 채우지 않는다.
   const busy = sum(s.queue.map((q) => (q.kind === 'yearend' ? 0 : passesBy(s, q) ? (q.from ? 0.5 : 0) : ['season', 'summer', 'stageform'].includes(q.kind) ? 0.5 : 1))),
     past = s.stops || [],
@@ -716,7 +716,7 @@ function issueMonth(s) {
       : 2 * stopsWanted(s)
   const room = finished(s) && busy >= 1 ? 0 : Math.max(busy < 1 && !early(s) ? 0.35 : 0, stopsWanted(s) * 3 - calm - busy - (s.affair ? 1 : 0))
   // 이야기 없이 한 달을 보냈으면 이번 달에는 하나가 꼭 온다.
-  // 처음 석 달은 달마다 하나씩 온다. 늘 같은 이야기로 시작하지 않게 섞어 뽑는다.
+  // 처음 세 달은 달마다 하나씩 온다. 늘 같은 이야기로 시작하지 않게 섞어 뽑는다.
   const dry = !finished(s) && !s.affair && !s.queue.some((q) => q.kind === 'story') && (s.turn < START + 3 || s.turn - (s.lastStory ?? s.turn) > (early(s) ? 2 : 1))
   let more = 0
   const call = (salt, which) => {
@@ -909,11 +909,10 @@ const statSteps = {
 }
 // 발표와 면접에서 느는 것은 같은 수치라도 예체능이 아니라 말하기라고 적는다.
 function speaking(s) {
-  const q = current(s),
-    last = s.recent?.at(-1)
-  if (q) return q.kind === 'interview' || q.from === 'interview' || !!(q.id && storyOf(q.id)?.speak)
-  // 고르고 나면 줄에서 빠진다. 결과 화면은 방금 고른 이야기를 본다.
-  return !!last && s.seen[last] === s.turn && !!storyOf(last)?.speak
+  // 고르고 나면 줄에서 빠지고 다음 일이 맨 앞에 선다. 결과를 읽는 동안에는 방금 고른 이야기를 본다.
+  if (s.unread) return !!s.unread.speak
+  const q = current(s)
+  return !!q && (q.kind === 'interview' || q.from === 'interview' || !!(q.id && storyOf(q.id)?.speak))
 }
 function effectChips(s, fx) {
   const total = new Map()
@@ -951,6 +950,17 @@ const needWords = {
   집중: '{이름} 집중력',
   다른신뢰: '{짝}과/와 {이름} 사이',
 }
+// 시간표에 넣겠다는 저녁이 하나도 안 들어가는 까닭. 들어가면 빈 글이다. 과목을 안 적은 보기는 changeBoard 처럼 제일 약한 과목으로 본다.
+function boardShut(s, ops) {
+  const adds = ops.split(/\s+/).filter((op) => op[0] === '+' && !op.startsWith('+live')).map((op) => op.slice(1).split('@')[0])
+  if (!adds.length) return ''
+  const whys = adds.map((what) => {
+    const key = ['academy', 'tutor', 'study', 'online', 'self'].includes(what) ? what + ':' + weakOrder(s)[0] : what === 'hobby' ? what + ':' + favoriteHobby(s) : what,
+      days = [...s.board.keys()].map((d) => slotReason(s, key, d))
+    return days.every(Boolean) ? days[0] : ''
+  })
+  return whys.every(Boolean) ? whys[0] : ''
+}
 function pickReason(s, p) {
   // no: 숫자로 잴 수 없는 까닭으로 못 고르는 때. 까닭을 글로 돌려준다.
   const no = p.no?.(s)
@@ -972,6 +982,9 @@ function pickReason(s, p) {
   }
   const cost = -(readEffects(p.fx).find(([k]) => k === '현금')?.[1] || 0)
   if (cost > 0 && s.현금 - cost < -150) return '통장에 돈이 모자라요. ' + cost + '만 원이 들어요.'
+  // 통장이 비어 학원이 새 등록을 안 받는 집에서는 학원을 늘리는 보기를 골라도 시간표가 그대로였다. 등록했다는 글만 나오지 않게 미리 막는다.
+  const full = p.board && boardShut(s, boardOps(p))
+  if (full) return full
   return ''
 }
 // 일이 잘못되면 보통 결과보다 가장 크게 나빠지는 것 하나. 어차피 잃는 것을 되풀이하면 두 번 잃는 줄 안다.
@@ -1045,7 +1058,7 @@ function openStory(s, item) {
   // 돈이 없어 모두 막히면 가장 싼 길은 열어 둔다.
   if (picks.every((p) => p.why)) {
     const cost = ({ i }) =>
-      -(readEffects(e.pick[i].fx).find(([k]) => k === '현금')?.[1] || 0) + (e.pick[i].need ? 9999 : 0)
+      -(readEffects(e.pick[i].fx).find(([k]) => k === '현금')?.[1] || 0) + (e.pick[i].need ? 9999 : 0) + (e.pick[i].board && boardShut(s, boardOps(e.pick[i])) ? 999 : 0)
     picks.reduce((a, b) => (cost(b) < cost(a) ? b : a)).why = ''
   }
   const lines = typeof e.lines === 'function' ? e.lines(s) : e.lines
@@ -1553,6 +1566,7 @@ function choose(s, item, i, by = '') {
     say,
     then,
     moved,
+    speak: !!e.speak,
     like,
     learned,
     slipped,
@@ -1602,13 +1616,13 @@ function findCrisis(s) {
   // 멈출 일이 벌써 있는 주에는 아주 급한 고비만 온다. 나머지는 다음 주를 기다린다. 앞 주를 보내고 이번 주를 여는 자리에서 부른다.
   const busyWeek = s.queue.some((q) => q.kind !== 'season' && q.week === s.week)
   const rest = s.turn - (s.flags.lastCrisis ?? -9)
-  // 부부 사이가 바닥인 채로 석 달이 가면 크게 싸우고, 그러고도 안 챙기면 갈림길이 온다. 거기서 붙잡지 않은 집만 따로 산다(crises.js 의 forkNow).
+  // 부부 사이가 바닥인 채로 세 달이 가면 크게 싸우고, 그러고도 안 챙기면 갈림길이 온다. 거기서 붙잡지 않은 집만 따로 산다(crises.js 의 forkNow).
   const cold = coldWeeks(s),
     fought = s.seen['h-fight'],
     due = cold < 12 ? '' : fought == null || s.turn - fought >= 24 ? 'h-fight' : cold >= 34 && s.turn - fought >= 5 ? 'h-separate' : ''
   const forced = due && !busyWeek && rest >= 1 && (s.count[due] || 0) < 2 && storyOf(due)
   if (forced && forced.crisis(s) && !(due === 'h-separate' && s.affair?.id === 'debt')) return crisisFace(s, forced)
-  // 돈 고비가 석 달마다, 몸져눕는 일이 달마다 오면 다 같은 얼굴로 보인다.
+  // 돈 고비가 세 달마다, 몸져눕는 일이 달마다 오면 다 같은 얼굴로 보인다.
   const lately = (e) => s.turn - (s.crisisTopics?.[e.topic] ?? -9) < 6
   const ready = crises.filter((e) => {
     const last = s.seen[e.id]

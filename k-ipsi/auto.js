@@ -4,13 +4,13 @@
 // 끄면 아무 일도 하지 않는다. 화면마다 다른 자리는 아래 ways 표에 모여 있다.
 const autoKey = 'kipsi-auto',
   stopKey = 'kipsi-stop-season',
-  // 따로 고르지 않았으면, 방향을 내가 정할 때는 석 달 결과에서 멈추고 끝까지 맡기면 멈추지 않는다.
+  // 따로 고르지 않았으면, 방향을 내가 정할 때는 세 달 결과에서 멈추고 끝까지 맡기면 멈추지 않는다.
   stopsAt = (mode) => read(stopKey, null) ?? mode !== 'all'
 const auto = {
   on: false,
   mode: 'all', // all 끝까지 맡기기, once 한 계절만 맡기기, mine 방향은 내가
   way: 'balance',
-  from: null, // 한 계절만 맡기기를 켠 달. 그 뒤의 석 달 결과에서 꺼진다
+  from: null, // 한 계절만 맡기기를 켠 달. 그 뒤의 세 달 결과에서 꺼진다
   clock: 0, // 자동이 보낸 시간. 시험할 때는 flow.warp 만큼 빨리 간다
   leap: 500, // 한 박자가 이보다 길면 기계가 버벅인 것으로 보고 잘라 낸다
   skipped: [], // 막혀서 셈으로 끝낸 화면. 시험할 때 본다
@@ -430,7 +430,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     if (inTown()) return hands === 'town' ? { wait: true, theirs: true } : town()
     if (!item) return plain()
     if (hands === item) return { wait: true, theirs: true }
-    // 석 달 결과는 자동일 때도 부모가 보고 넘긴다. 자동 플레이 창에서 끌 수 있다.
+    // 세 달 결과는 자동일 때도 부모가 보고 넘긴다. 자동 플레이 창에서 끌 수 있다.
     if (stops() && item.kind === 'season' && $('paper').querySelector('.sn, .sm')?.dataset.step === 'report')
       return { wait: true, ask: true, say: '다 보면 눌러서 넘겨 주세요' }
     if (asks() && steers(item)) {
@@ -557,7 +557,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
         ? words($('caption')).length +
           sum(picks.map((n) => sum([n.querySelector('b'), ...n.querySelectorAll('.fl-tag')].map((v) => words(v).length)) + 12))
         : sum(news.map((v) => v.length))
-    // 계절 카드는 석 달마다 같은 얼굴이 온다. 처음 보는 글처럼 오래 읽지 않는다.
+    // 계절 카드는 세 달마다 같은 얼굴이 온다. 처음 보는 글처럼 오래 읽지 않는다.
     const time = p.skim
       ? limit(500 + size * 11, 900, 4200)
       : p.quick
@@ -937,7 +937,12 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     if (auto.mode === 'once' && !outside && seasonOver()) return
     if (typeof hands === 'string' && hands !== hereNow()) hands = null
     if (typeof lent === 'string' && lent !== hereNow()) lent = null
-    document.documentElement.dataset.au = outside ? view : 'play'
+    // 띠가 자리를 차지하거나 비켜 주면 벌써 맞춰 놓은 화면을 다시 잰다.
+    const place = outside ? view : 'play'
+    if (document.documentElement.dataset.au !== place) {
+      document.documentElement.dataset.au = place
+      if (!outside) dispatchEvent(new Event('resize'))
+    }
     if ((flow.held && !ownPop && !greeted()) || document.hidden) {
       lamp(false)
       drawBar()
@@ -1044,7 +1049,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     } catch {}
     asking = false
   }
-  // 한 계절만 맡긴 집은 다음 석 달 결과가 나오면 끈다. 결과는 부모가 직접 본다.
+  // 한 계절만 맡긴 집은 다음 세 달 결과가 나오면 끈다. 결과는 부모가 직접 본다.
   function seasonOver() {
     if (!s) return false
     if (auto.from == null || auto.from > s.turn) {
@@ -1097,6 +1102,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     // 켜면 서 있던 글이 저절로 넘어가고, 끄면 지금 읽던 자리에 그대로 선다.
     flowTurn()
     fitStage()
+    dispatchEvent(new Event('resize'))
   }
   // 졸업까지 걸리는 시간. 초5 3월부터 졸업하는 날까지 세 집을 자동으로 돌려 재어 보니 보통은 72~80분, 아주 빠르게는 15분이었다.
   const lasts = { normal: '1시간 15분', fast: '15분' }
@@ -1116,13 +1122,13 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       sfx('pick')
     }
     const modes = [
-      ['mine', 'compass', '방향은 내가', '석 달마다 방향을 정할 때와 큰일이 생긴 날에만 멈춰요. 나머지는 저절로 가요.'],
-      ['once', 'calendar', '한 계절만 맡기기', '다음 석 달 결과가 나올 때까지만 대신 골라요. 결과가 나오면 저절로 꺼져요.'],
+      ['mine', 'compass', '방향은 내가', '세 달마다 방향을 정할 때와 큰일이 생긴 날에만 멈춰요. 나머지는 저절로 가요.'],
+      ['once', 'calendar', '한 계절만 맡기기', '다음 세 달 결과가 나올 때까지만 대신 골라요. 결과가 나오면 저절로 꺼져요.'],
       ['all', 'play', '끝까지 맡기기', '졸업하는 날까지 전부 대신 골라요. 드라마처럼 보기만 하면 돼요.'],
     ].filter(([key]) => key !== 'once' || small || mode === 'once') // 넓은 화면의 창은 전과 같이 둘이다
     const time = `빠르기가 ‘보통’이면 졸업까지 약 ${lasts.normal}, ‘아주 빠르게’면 약 ${lasts.fast} 걸려요. 초등학교와 중학교는 큰일 위주로 빨리 지나가요. 작은 일까지 다 보려면 빠르기를 ‘천천히’로 바꾸세요. 보다가 언제든 직접 고르거나 끌 수 있어요.`
     const quick = {
-        mine: '석 달에 한두 번쯤 멈춰요.',
+        mine: '세 달에 한두 번쯤 멈춰요.',
         once: '빠르기가 ‘보통’이면 몇 분이면 끝나요.',
         all: `빠르기가 ‘보통’이면 약 ${lasts.normal} 걸려요.`,
       }[mode],
@@ -1140,14 +1146,14 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     )
     const stop = stopsAt(mode),
       halt = btn(
-        `<span><b>석 달 결과에서 멈추기</b><small>${
+        `<span><b>세 달 결과에서 멈추기</b><small>${
           small
             ? stop
               ? '결과를 다 보고 누르면 이어서 가요.'
               : '결과도 저절로 넘어가요.'
             : stop
-              ? '석 달이 끝날 때마다 멈춰요. 결과를 다 보고 ‘확인’을 누르면 이어서 가요.'
-              : '석 달 결과도 잠깐 보여 주고 저절로 넘어가요.'
+              ? '세 달이 끝날 때마다 멈춰요. 결과를 다 보고 ‘확인’을 누르면 이어서 가요.'
+              : '세 달 결과도 잠깐 보여 주고 저절로 넘어가요.'
         }</small></span><i aria-hidden="true"></i>`,
         () => {
           put(stopKey, !stop)
@@ -1204,7 +1210,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       () => autoSheet(),
       'au-chip' + (auto.on ? ' au-live' : '')
     )
-  const autoLabel = () => (auto.mode === 'mine' ? '방향과 큰일은 내가 정해요.' : auto.mode === 'once' ? '다음 석 달 결과까지만 맡겨요.' : `‘${label()}’ 부모가 골라요.`)
+  const autoLabel = () => (auto.mode === 'mine' ? '방향과 큰일은 내가 정해요.' : auto.mode === 'once' ? '다음 세 달 결과까지만 맡겨요.' : `‘${label()}’ 부모가 골라요.`)
   // 화면 아래에서 띠가 차지하는 높이. 넓은 화면의 띠는 바닥에서 조금 떠 있어서 그 틈까지 센다.
   const autoRoom = () =>
     auto.on && bar?.offsetHeight && view !== 'start' && view !== 'prologue' ? innerHeight - bar.getBoundingClientRect().top : 0

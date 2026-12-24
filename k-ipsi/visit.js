@@ -1,6 +1,6 @@
 'use strict'
 // 잠깐 하고 끄고 며칠 뒤에 다시 켜는 사람을 위한 것들. 앞으로 올 일과 걸려 있는 일을 한곳에서 묻고, 다시 켠 사람을 맞는다.
-//   visit.nextUp(s, 몇 개)  그 집에 정말 오는 일 [{ name, months, when, line }]. 가까운 것부터. when 은 '다음 달', '석 달 뒤' 같은 말, line 은 한 문장
+//   visit.nextUp(s, 몇 개)  그 집에 정말 오는 일 [{ name, months, when, line }]. 가까운 것부터. when 은 '다음 달', '세 달 뒤' 같은 말, line 은 한 문장
 //   visit.hanging(s)        지금 걸려 있는 일 하나 { name, line, who, weeks } 또는 null
 //   visit.rest()            여기까지 하고 첫 화면으로 간다. 저장은 저절로 된다
 //   visit.line(s)           첫 화면의 이어하기 단추에 붙는 한 줄
@@ -12,7 +12,7 @@ const visit = (() => {
   const phone = () => innerWidth <= 810
 
   // ── 앞으로 올 일 ──────────────────────────────────────
-  const counts = ['', '한', '두', '석', '넉', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한'],
+  const counts = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한'],
     whenOf = (n) => (n < 1 ? '이번 달' : n < 2 ? '다음 달' : counts[n] ? counts[n] + ' 달 뒤' : n % 12 ? n + '달 뒤' : n / 12 + '년 뒤')
   // 일의 종류마다 [같은 달에 여럿일 때 먼저 말할 차례, 한 문장, 다른 이름]. 문장 앞에는 ‘다음 달에’가 붙는다.
   const kinds = {
@@ -37,7 +37,7 @@ const visit = (() => {
     rubric: [4, '{아이}이/가 수행평가 발표를 해요'],
     experiment: [4, '{아이}이/가 과학 실험 수행평가를 해요'],
     rush: [3, '인기 강의를 신청해요'],
-    route: [3, '밤에 {아이}을/를 데리러 가요'],
+    route: [3, '학원 끝난 {아이}을/를 밤에 데리러 가요'],
     pray: [3, '수능을 앞두고 기도를 해요'],
     photo: [3, '올해의 사진을 한 장 골라요'],
     stageform: [2, '가을 무대 신청서를 써요'],
@@ -108,37 +108,37 @@ const visit = (() => {
   // ── 걸려 있는 일 ──────────────────────────────────────
   // 큰일마다 ‘무엇이 어떻게 된 지’까지. 뒤에 몇 주째인지가 붙는다. 속사정은 아직 모를 수 있으니 처음에 알게 된 것만 적는다.
   const since = {
-    left: '애들이 {아이}을/를 놀리는 단톡방이 있다는 걸 안 지',
+    left: '애들이 단톡방에서 {아이}을/를 놀리는 걸 안 지',
     night: '{아이}이/가 새벽까지 폰을 하는 걸 안 지',
     accused: '{아이}이/가 친구를 놀린 일로 학교 조사를 받은 지',
     debt: '{짝}이/가 숨긴 빚을 알게 된 지',
     sick: '건강검진에서 재검사를 받으라는 말을 들은 지',
     skip: '{아이}이/가 아침마다 학교에 안 가겠다고 한 지',
     ai: '{아이}이/가 보고서를 AI로 썼다고 의심받은 지',
-    lend: '{아이}이/가 친구한테 돈을 못 받고 있는 걸 안 지',
+    lend: '{아이}이/가 친구한테 빌려준 돈을 못 받은 걸 안 지',
     cut: '{아이}이/가 단짝이랑 절교한 지',
     party: '친구들이 {아이}만 빼고 놀러 간 걸 안 지',
     three: '늘 셋이 다니던 {아이}이/가 친구들이랑 다툰 지',
     leak: '{아이}이/가 누구를 좋아하는지 반에 다 퍼진 지',
     talk: '{아이}이/가 뒷말 때문에 친구랑 크게 싸운 지',
-    copy: '{아이}이/가 똑같은 필통 때문에 친구랑 다툰 지',
+    copy: '{아이}이/가 친구랑 필통이 똑같다고 다툰 지',
     punch: '{아이}이/가 친구를 때렸다는 말을 들은 지',
     team: '친구들 게임 팀에서 {아이}만 빠진 지',
     boss: '{아이}이/가 다른 애 PC방비를 대신 내 주는 걸 안 지',
     account: '{아이}이/가 빌려준 게임 계정에 못 들어간 지',
     bet: '{아이}이/가 친구한테 빚진 걸 알게 된 지',
-    bike: '{아이}이/가 브레이크 없는 자전거 일로 경찰 전화를 받은 지',
+    bike: '브레이크 없는 자전거 때문에 경찰이 집에 전화한 지',
     lost: '{아이}이/가 친구 이어폰을 가져갔다고 의심받은 지',
     meme: '{아이}의 웃긴 사진이 반 단톡방에 도는 걸 안 지',
     scam: '{아이}이/가 모르는 사람한테 돈만 보내고 물건을 못 받은 지',
     newkid: '{아이}이/가 새 반에서 혼자 다니는 걸 안 지',
     vote: '{아이}이/가 회장 선거에서 떨어진 지',
     breakup: '{아이}이/가 사귀던 애랑 헤어진 지',
-    notes: '{아이}이/가 필기 때문에 스터디 친구들이랑 틀어진 지',
+    notes: '{아이}이/가 필기를 나눠 주다가 스터디 친구들이랑 틀어진 지',
     insult: '{아이}이/가 욕 문자 때문에 학폭 신고를 당한 지',
-    moms: '학부모 모임 방에서 세 사람이 나간 지',
+    moms: '학부모 모임 단톡방에서 엄마 셋이 나가 버린 지',
     hakwon: '{아이}이/가 다니던 학원이 갑자기 문을 닫은 지',
-    voice: '{아이} 목소리로 우는 전화를 받은 지',
+    voice: '{아이}이랑/랑 똑같은 목소리로 돈을 보내라는 전화를 받은 지',
     granny: '할머니가 집에 오는 길을 잊으신 지',
     floor: '아랫집에서 시끄럽다고 인터폰이 온 지',
     group: '{아이}이/가 모둠 과제를 혼자 다 한 걸 안 지',
@@ -146,6 +146,8 @@ const visit = (() => {
     scold: '{아이}이/가 선생님이 자기만 혼낸다고 말한 지',
     parttime: '{아이}이/가 말 안 하고 알바한 걸 알게 된 지',
   }
+  // 다 지난 일로 말할 때. ‘절교한 지’가 ‘절교한 일이 있었어요’가 된다. 고3 한 해만 하는 판(lastyear.js)에서 쓴다.
+  const past = (s, id) => (since[id] ? tell(s, since[id].replace(/( 걸 (안|알게 된))? 지$/, ' 일이 있었어요.')) : '')
   // 챙기지 않으면 매주 내려가는 세 가지(slides.js)와 몇 달 가는 힘든 때(spells.js)
   const sinking = {
     couple: '우리 부부 사이가 매주 조금씩 멀어지고 있어요',
@@ -157,7 +159,7 @@ const visit = (() => {
     money: '{짝} 회사가 수당을 안 줘서 월급이 줄었어요',
     teen: '{아이}이/가 방문을 닫고 잘 안 나와요',
     tired: '{짝}도 나도 많이 지쳐 있어요',
-    first: '{아이}이/가 첫 시험을 못 봐서 풀이 죽어 있어요',
+    first: '{아이}이/가 고등학교 첫 시험을 망쳐서 풀이 죽어 있어요',
     slump: '{아이}이/가 성적이 안 올라서 힘들어해요',
     body: '{아이}이/가 아침마다 배가 아프다고 해요',
     left: '친구들은 대학에 가고 {아이}만 남아서 힘들어해요',
@@ -217,7 +219,7 @@ const visit = (() => {
     if (item.kind === 'story') {
       const e = storyOf(item.id)
       if (!e || passesBy(s, item)) return null
-      return { line: `‘${plainTitle(tell(s, e.title))}’에서 고르던 중이에요`, big: !(item.affair && s.affair) }
+      return { line: `‘${plainTitle(tell(s, e.title))}’ 이야기에서 고르던 중이에요`, big: !(item.affair && s.affair) }
     }
     const line = doings[item.kind]
     return line ? { line: tell(s, line, { 철: seasons[seasonOf(s)] }), big: mainKinds.has(item.kind) } : null
@@ -240,7 +242,8 @@ const visit = (() => {
   }
   const line = (s) => {
     lookBack()
-    const row = s && !s.end && safely(() => lineOf(s))
+    // 3.1 까지 하던 집의 줄에 남은 옛 놀이는 이어하기를 누르면 이야기로 바뀌거나 빠진다. 바뀐 줄을 보고 말한다.
+    const row = s && !s.end && safely(() => (renewDays(s), lineOf(s)))
     return row ? `<small class="vs-line">${row.line}</small>` : ''
   }
 
@@ -248,14 +251,15 @@ const visit = (() => {
   function rest() {
     const z = s
     goHome()
-    if (!phone() || !z || z.end) return
+    // 저장이 막힌 창에서는 ‘저장했어요’가 거짓말이 된다. 첫 화면에 이미 막혔다는 안내가 있다.
+    if (!phone() || !z || z.end || problem) return
     const at = document.querySelector('.st-resume'),
       row = safely(() => lineOf(z)),
       next = safely(() => nextUp(z, 1)[0])
     // 단추에 벌써 다음 일이 적혀 있으면 같은 말을 두 번 하지 않는다.
     at?.insertAdjacentHTML(
       'afterend',
-      `<p class="vs-rest" role="status"><b>${icon('bookmark', 20)}여기까지 저장했어요</b>${next && !row?.next ? `<span>${next.line}</span>` : '<span>이어하기를 누르면 여기부터 다시 해요</span>'}</p>`,
+      `<p class="vs-rest" role="status"><b>${icon('bookmark', 20)}여기까지 저장했어요</b>${next && !row?.next ? `<span>${next.line}</span>` : '<span>이어하기를 누르면 여기부터 이어서 해요</span>'}</p>`,
     )
   }
 
@@ -394,13 +398,13 @@ const visit = (() => {
       ['hands', 'text', '네 시 반쯤 문자가 왔다.', ['집 비번 바꿨어?', '문 안 열려', '아 됐다', '손 시려서 잘못 누름'], { months: [12, 1, 2], place: 'door' }],
       ['hoodie', 'paper', '세탁기에 종이가 붙어 있었다.', ['내 후드티 뜨거운 물로 빨지 마.', '저번 거 줄어서 배꼽 보여.', '이건 내 용돈으로 산 거란 말이야.'], { home: 1, place: 'living' }],
       ['sleep', 'paper', '토요일 아침에 보니 방문에 종이가 붙어 있었다.', ['자는 중. 깨우지 마세요.', '밥은 일어나서 먹을게요.', '청소기도 이따가 돌려 주세요.'], { home: 1, not: 'skip night', place: 'shutDoor' }],
-      ['umbrella', 'text', '비가 오는데 학교에서 문자가 왔다.', ['우리 집에 우산 없지', '그거 다 학교에 있어. 세 개', '오늘 두 개 갖고 갈게'], { class: 1, months: [5, 6, 7, 9], place: 'classroom' }],
+      ['umbrella', 'text', '비 오는 날 점심때 학교에 간 아이한테서 문자가 왔다.', ['우리 집에 우산 없지', '그거 다 학교에 있어. 세 개', '오늘 두 개 갖고 갈게'], { class: 1, months: [5, 6, 7, 9], place: 'classroom' }],
       ['uniform', 'text', '점심때 문자가 왔다.', ['체육복 잃어버림', '다시 사야 되는데 이만 구천 원이래', '화내지 마. 나도 지금 나한테 짜증 나'], { class: 1, not: 'lost', place: 'classroom' }],
       ['pudding', 'paper', '냉장고 문에 종이가 붙어 있었다.', ['푸딩 하나 남은 거 내 거.', '뚜껑에 이름도 써 놨음.', '{다른부모}한테도 말해 줘.'], { home: 1, both: 1, place: 'kitchen' }],
       ['nextdoor', 'text', '자려는데 바로 옆방에서 문자가 왔다.', ['아까 들어오지 말라고 한 거', '통화 중이라 그런 거야', '이제 들어와도 돼', '올 때 물 좀'], { home: 1, not: 'night', place: 'shutDoor' }],
       ['sky', 'text', '집에 오는 길에 찍었다며 사진을 보내왔다.', ['이거 봐', '@riverBike', '보정 안 한 거야'], { sunny: 1, place: 'living' }],
       ['walk', 'text', '다섯 시쯤 문자가 왔다.', ['버스 카드에 돈이 없대', '그래서 걸어가는 중. 삼십 분쯤 걸려', '오늘 안에 충전 좀'], { place: 'busStop' }],
-      ['quiet', 'paper', '거실 텔레비전에 종이가 붙어 있었다.', ['나 시험공부 한다고 티비 안 봐도 돼.', '너무 조용하니까 더 졸려.', '대신 소리는 작게.'], { home: 1, if: (s) => !!examName(s) && examWeek(s) >= s.week, place: 'living' }],
+      ['quiet', 'paper', '거실 텔레비전에 종이가 붙어 있었다.', ['나 시험공부 한다고 티비 끄고 있지 마.', '너무 조용하니까 더 졸려.', '대신 소리는 작게 틀어 줘.'], { home: 1, if: (s) => !!examName(s) && examWeek(s) >= s.week, place: 'living' }],
       ['rice', 'paper', '밥솥 뚜껑에 종이가 붙어 있었다.', ['밥이 없어서 내가 해 놨어.', '물을 맞게 넣었는지는 모르겠음.', '질면 미안.'], { home: 1, not: 'cast', place: 'kitchen' }],
       ['bangs', 'text', '미용실에 간다더니 문자가 왔다.', ['앞머리 망했어', '나 집에 들어가면 아무 말도 하지 마', '웃지도 마'], { sunny: 1, place: 'street' }],
     ],
@@ -412,8 +416,8 @@ const visit = (() => {
       ['pencil', 'text', '아침 여덟 시 반에 문자가 왔다.', ['필통 집에 두고 옴', '안 갖다줘도 돼', '앞자리 애한테 샤프 빌렸어'], { home: 1, again: 1, if: inSchool, not: 'skip', place: 'classroom' }],
       ['coffee', 'paper', '냉장고에 종이가 붙어 있었다.', ['{나} 커피 내가 마셨어.', '잠 깨려고 마셨는데 그래도 졸려.', '이따 하나 사다 놓을게.'], { home: 1, again: 1, if: (s) => !finished(s), place: 'kitchen' }],
       ['report', 'paper', '식탁에 성적표가 엎어져 있고 그 위에 종이가 있었다.', ['봐도 되는데 보고 나서 아무 말 안 해 줬으면 좋겠어.', '저녁에 내가 먼저 말할게.'], { home: 1, if: (s) => [7, 12].includes(month(s)) && s.week === 3 && !finished(s) && !on(s, 'hired'), place: 'kitchen' }],
-      ['missed', 'text', '점심 지나서 보니 문자가 와 있었다.', ['전화를 왜 세 통이나 했어', '무슨 일 있어?', '아 저녁 뭐 먹을 거냐고? 놀랐잖아'], { home: 1, again: 1, place: 'screen' }],
-      ['nurse', 'text', '점심때 학교에서 문자가 왔다.', ['목 아파서 보건실 갔다 왔어', '약 먹었으니까 전화 안 해도 돼', '조퇴는 안 할래'], { class: 1, not: 'skip', place: 'classroom' }],
+      ['missed', 'text', '저녁에 뭐 먹을지 물어보려고 전화했더니 한참 뒤에 문자가 왔다.', ['전화를 왜 세 통이나 했어', '무슨 일 난 줄 알고 놀랐잖아', '저녁은 아무거나 줘'], { home: 1, again: 1, place: 'screen' }],
+      ['nurse', 'text', '점심때 학교에 간 아이한테서 문자가 왔다.', ['목 아파서 보건실 갔다 왔어', '약 먹었으니까 전화 안 해도 돼', '조퇴는 안 할래'], { class: 1, not: 'skip', place: 'classroom' }],
       ['shoes', 'paper', '현관에 젖은 운동화가 있고 그 안에 종이가 꽂혀 있었다.', ['운동화가 덜 말라서 {나} 거 신고 갔어.', '이제 나한테 딱 맞아.', '좀 신기했음.'], { home: 1, class: 1, sunny: 1, if: (s) => !!s.family.girl === !!s.family.mom, place: 'door' }],
       ['flower', 'paper', '식탁에 카네이션 한 송이랑 종이가 있었다.', ['편의점에서 산 거라 좀 시들었어.', '물에 꽂으면 살아난대.', '고맙다는 말은 부끄러워서 여기다 써.'], { home: 1, again: 1, trust: 45, months: [5], place: 'kitchen' }],
       ['lastbus', 'text', '밤 열한 시에 문자가 왔다.', ['버스에서 졸다가 종점까지 갔어', '다시 타고 가는 중', '데리러 안 와도 돼. 이번엔 서서 갈게'], { home: 1, again: 1, place: 'busStop' }],
@@ -470,5 +474,5 @@ const visit = (() => {
     )
     sfx('page')
   }
-  return { nextUp, hanging, rest, line, back, notes, noteHtml, noteAll }
+  return { nextUp, hanging, past, rest, line, back, notes, noteHtml, noteAll }
 })()

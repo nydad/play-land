@@ -316,7 +316,7 @@ const {
     if (m.stress > 72 && m.spirit < 42)
       return [
         '두 해 늦게 한 취직',
-        '많이 지쳐 있어서 남들보다 두 해 늦게 취직했다. 그 두 해 동안 수영을 배웠는데 물에 뜨는 데만 석 달이 걸렸다. 나는 속이 탔지만 재촉하지는 않았다. 면접에서도 수영 ' +
+        '많이 지쳐 있어서 남들보다 두 해 늦게 취직했다. 그 두 해 동안 수영을 배웠는데 물에 뜨는 데만 세 달이 걸렸다. 나는 속이 탔지만 재촉하지는 않았다. 면접에서도 수영 ' +
           '배웠다고 그대로 말했는데 붙었다.',
         'river',
       ]
@@ -664,7 +664,7 @@ const {
     ],
     '기다리기 규칙': [
       '이유부터 들어 준 {나}',
-      '약속을 어긴 날에도 바로 혼내지 않고 이유를 말할 때까지 기다렸다. 사흘이 걸린 적도 있는데 그때는 나도 속이 말이 아니었다.',
+      '약속을 어긴 날에도 바로 혼내지 않고 이유를 말할 때까지 기다렸다. 3일이 걸린 적도 있는데 그때는 나도 속이 말이 아니었다.',
     ],
     '기다리기 웃기': [
       '모른 척의 달인 {나}',
@@ -959,7 +959,7 @@ const {
       [hired && met('p-work-tour'), '공고 보낸다고 할 때 내가 많이 반대했잖니. 내가 잘 몰라서 그랬다. {아이}한테는 네가 말 좀 잘해 줘라.', 1],
       [went === 'sci' && !again, '기숙사에 있는 애 먹인다고 두 주마다 게장 담그느라 나도 3년을 바빴다. 이제 집으로 보내면 되지?'],
       [went === 'art', '그걸로 밥은 먹고 살겠냐고 내가 참 여러 번 물었다. {아이}한테 미안하다고 전해 줘라. 내 입으로는 못 하겠다.'],
-      [!made, '나는 학교를 석 달밖에 못 다녔다. 대학 안 가도 다 산다. 걱정 마라.'],
+      [!made, '나는 학교를 세 달밖에 못 다녔다. 대학 안 가도 다 산다. 걱정 마라.'],
       [!made, '손주들 중에 {아이}이/가 전화를 제일 자주 한다. 나는 그게 제일 좋다.'],
       [far, '{아이}이/가 멀리 간다며. 김치는 택배로 보내도 밥은 못 보내잖니. 밥솥부터 사 줘라.'],
       [made, '대학 이름은 어려워서 못 외웠다. 거기 밥은 잘 나온다니?'],
@@ -1268,15 +1268,15 @@ const {
       list.push(
         `집 보증금에는 할머니 돈 ${won(lent)}이 들어 있다. 언제 갚으면 되냐고 전화했더니 천천히 하라고 하셨다.`,
       )
-    // 석 달만 쉬겠다던 연금. 다시 넣기로 한 날이 있으면 그날까지만 센다.
+    // 세 달만 쉬겠다던 연금. 다시 넣기로 한 날이 있으면 그날까지만 센다.
     if (s.flags['pension-cut'] != null) {
       const from = s.seen?.['f-three'] ?? s.turn,
         back = s.flags['pension-back'] != null || trace(s, '밀린 연금부터 넣자'),
         gone = Math.max(3, (back ? (s.seen?.['f-newcard'] ?? s.turn) : s.turn) - from)
       list.push(
         back
-          ? `석 달만 쉬고 다시 넣기로 한 연금은 ${gone}달을 거르고 나서야 다시 넣고 있다. 일흔까지 일하면 못 넣은 만큼 얼추 채워진다고 한다.`
-          : `석 달만 쉬고 다시 넣기로 한 연금은 ${gone}달째 못 넣고 있다. 다음 달부터는 꼭 넣어야 한다.`,
+          ? `세 달만 쉬고 다시 넣기로 한 연금은 ${gone}달을 거르고 나서야 다시 넣고 있다. 일흔까지 일하면 못 넣은 만큼 얼추 채워진다고 한다.`
+          : `세 달만 쉬고 다시 넣기로 한 연금은 ${gone}달째 못 넣고 있다. 다음 달부터는 꼭 넣어야 한다.`,
       )
     }
     return list.map((t) => tell(s, t))
@@ -1303,7 +1303,7 @@ const {
     ],
     room: [
       '자취방에서 온 편지',
-      '이사한 지 사흘 만에 편지가 왔다. 봉투가 없었는지 택배 상자에 붙이던 테이프로 여기저기 붙여 놨다.',
+      '이사한 지 3일 만에 편지가 왔다. 봉투가 없었는지 택배 상자에 붙이던 테이프로 여기저기 붙여 놨다.',
       '{나}, 짐은 거의 다 풀었어. 이 방은 밤에 냉장고 소리가 커서 자꾸 깨. 집에 있을 때는 {나} 코 고는 소리 시끄럽다고 짜증 냈는데 막상 없으니까 좀 이상해.',
     ],
     drawer: [
@@ -1391,7 +1391,7 @@ const {
         '우리 집은 치킨도 한 마리 시켜서 셋이 나눠 먹었잖아. {친구}네처럼 두 마리 시키면 좋겠다고 생각했는데, 혼자 살아 보니까 다 먹지도 못해.',
       ],
       [
-        '문제집 살 돈 달라는 말을 사흘 동안 못 했어. {나}이/가 가계부 보면서 한숨 쉬는 거 봤거든. ' +
+        '문제집 살 돈 달라는 말을 3일 동안 못 했어. {나}이/가 가계부 보면서 한숨 쉬는 거 봤거든. ' +
           '결국 {친구} 거 빌려서 풀었어.',
         '나 운동화 작아진 지 두 달 됐어. 말하면 {나}이/가 미안하다고 할까 봐 말 안 했어. 발 아픈 ' +
           '것보다 그 말 듣는 게 더 싫어.',
@@ -1473,7 +1473,7 @@ const {
       [
         '알아서 하라는 말이 나는 ‘너한테 신경 쓸 시간 없어’로 들려. 알아서 하고는 있어. 근데 잘하고 ' +
           '있는지 모르겠어.',
-        '선택 과목 종이를 내밀었더니 {나}이/가 “네가 알아서 해” 하고 사인만 했잖아. 나 그거 사흘 ' +
+        '선택 과목 종이를 내밀었더니 {나}이/가 “네가 알아서 해” 하고 사인만 했잖아. 나 그거 3일 ' +
           '고민한 거였어. 왜 그걸로 했냐고 한 번만 물어봐 주지.',
       ],
     ],
@@ -1593,7 +1593,7 @@ const {
     [
       '깜빡하고 모자를 안 쓰고',
       '머리 빠졌을 때 모자 깜빡하고 나갔다 온 날 있잖아. 사실 깜빡한 거 아니야. 한번 그냥 나가 보고 싶었는데 생각보다 아무도 안 쳐다보더라.',
-      '머리 다시 난 거 {나}은/는 언제 알았어? 나는 석 달 동안 매일 거울로 봤는데, {나}은/는 아무 말이 없었잖아.',
+      '머리 다시 난 거 {나}은/는 언제 알았어? 나는 세 달 동안 매일 거울로 봤는데, {나}은/는 아무 말이 없었잖아.',
     ],
     [
       '맨 뒷자리로 옮겼다고',
@@ -1740,7 +1740,7 @@ const {
     ],
     [
       '차 키를 자기 주머니에',
-      '{나} 졸면서 운전한 거 비밀이라고 했는데 내가 사흘 만에 말해 버렸잖아. 그때 두 사람 싸우게 해서 미안해. 근데 무서워서 말 안 할 수가 없었어.',
+      '{나} 졸면서 운전한 거 비밀이라고 했는데 내가 3일 만에 말해 버렸잖아. 그때 두 사람 싸우게 해서 미안해. 근데 무서워서 말 안 할 수가 없었어.',
       '차에서 {나}이/가 존 거 내가 말해 버렸잖아. 고자질한 거 아니야. 무서워서 그랬어.',
     ],
     [
@@ -2853,7 +2853,7 @@ const {
       ],
       [
         went === 'work' && !!c && together,
-        '{아이}이/가 대학에 가고 나서 부엌 불이 나갔다. 우리 집에서 고치는 일은 늘 {아이}이/가 해서 {짝}도 나도 두꺼비집이 어디 있는지 몰랐다. 사흘을 손전등으로 버티다가 전화로 물어봤다.',
+        '{아이}이/가 대학에 가고 나서 부엌 불이 나갔다. 우리 집에서 고치는 일은 늘 {아이}이/가 해서 {짝}도 나도 두꺼비집이 어디 있는지 몰랐다. 3일을 손전등으로 버티다가 전화로 물어봤다.',
       ],
       [
         went === 'local' && s.high?.sent?.sci?.in === false && s.수학 >= normOf(s),
@@ -3132,10 +3132,10 @@ const {
         '{짝}은/는 아직도 거실에서 잔다. 이제 와서 들어오라고 하기도 어색하다. 겨울에 추울 것 같아서 전기장판만 사다 놨다.',
       chose('읽은 표시가 떠 있으니') &&
         '{짝}이/가 예전에 상담 받으러 가자고 보낸 카톡을 아직 안 지웠다. 그때 답이라도 할걸 그랬다고 가끔 후회한다.',
-      chose('혼자 가서 사흘을 있다 왔다') &&
+      chose('혼자 가서 3일을 있다 왔다') &&
         '{시댁} 큰아버지 장례 때 {짝} 혼자 보낸 일을 {짝}은/는 아직도 서운해한다. 올해 제사에는 나도 같이 가겠다고 했다.',
       chose('와 한 말은 “불 꺼” 하나였다') &&
-        '{짝}은/는 석 달 파견을 다녀온 뒤로 집에서도 말이 없다. 돌아온 날 잘 왔다고 한마디라도 할걸 그랬다.',
+        '{짝}은/는 세 달 파견을 다녀온 뒤로 집에서도 말이 없다. 돌아온 날 잘 왔다고 한마디라도 할걸 그랬다.',
     ].filter(Boolean)
     if (left.length) return pickOne(s, 'ending/pair', left)
     if (tie === 'couple')
@@ -3305,7 +3305,7 @@ const {
         pairLine(s, metrics, tie) +
           // 아이 탐구 보고서에 이름이 올라간 사람
           (s.flags.labHonest && tie !== 'twohomes' && metrics.bond >= 46
-            ? ' {아이}이/가 물 온도 재는 숙제를 할 때 우리가 모르고 찬물을 부어서 망칠 뻔한 적이 있는데, {짝}은/는 아직도 라면을 끓일 때마다 그 얘기를 한다.'
+            ? ' {아이}이/가 물 온도 재는 숙제를 할 때 우리가 모르고 찬물을 부어서 망칠 뻔한 적이 있는데, {짝}은/는 아직도 물을 끓일 때마다 그 얘기를 한다.'
             : ''),
       ),
       memories: memoriesOf(s, letter.photo),
@@ -3438,7 +3438,9 @@ const {
     `<div class="finLetter${l.kind === 'drawer' ? ' drawer' : ''}">${l.lines
       .map((t) => `<p>${t.replace(theirs, '')}</p>`)
       .join('')}<p class="finSign">${l.sign}</p>${l.ps ? `<p class="finPs">${l.ps}</p>` : ''}</div>`
-  const envelope = (r) =>
+  // 휴대폰의 결말에서는 사진을 한 장만 크게 보여 준다. 한 장에 한 번씩 누르게 하면 편지를 읽던 마음이 끊긴다. 나머지는 앨범에 있다.
+  // 고3 한 해만 한 집은 내가 겪은 해의 사진으로 고른다.
+  const envelope = (r, one = false) =>
     r.memories?.length
       ? `<h3>${
           !r.letter
@@ -3446,12 +3448,12 @@ const {
             : r.letter.kind === 'drawer'
               ? '편지 사이에 끼어 있던 사진'
               : '봉투에 같이 들어 있던 사진'
-        }</h3><div class="finSnaps">${r.memories.map((v) => small(v, r)).join('')}</div>`
+        }</h3><div class="finSnaps">${(one ? [r.memories.at(r.origin?.rewind ? -1 : 0)] : r.memories).map((v) => small(v, r)).join('')}</div>`
       : ''
-  const voiceList = (r) =>
+  const voiceList = (r, most = 9) =>
     r.voices
       ? '<ul class="finVoices">' +
-        r.voices.map(([who, text]) => `<li><b>${who}</b><span>${text}</span></li>`).join('') +
+        r.voices.slice(0, most).map(([who, text]) => `<li><b>${who}</b><span>${text}</span></li>`).join('') +
         '</ul>'
       : ''
   // 저녁을 어디에 썼는지. 막대 하나를 다섯 토막으로 나눈다.
@@ -3615,11 +3617,12 @@ const {
     return (
       `<div class="finDoor">${small ? '' : doorFrame(z, heights)}<div><h3>문틀에 잰 키</h3><p>${tell(
         z,
-        `처음 잰 날부터 지금까지 {아이}이/가 ${grownBy(heights)}cm 컸다. 언제 이렇게 컸나 싶다.`,
+        small ? `처음 잰 날부터 지금까지 ${grownBy(heights)}cm 컸다.` : `처음 잰 날부터 지금까지 {아이}이/가 ${grownBy(heights)}cm 컸다. 언제 이렇게 컸나 싶다.`,
       )}</p><ul>` +
       picked.map((r) => `<li><b>${grades[r.grade]}</b>${r.line}</li>`).join('') +
       '</ul>' +
-      (small ? btn('문틀에 그은 줄 보기', () => modal('문틀에 잰 키', doorFrame(z, heights)), 'pale') : '') +
+      // 휴대폰에서는 그때 한 말들도 줄과 함께 창에서 본다.
+      (small ? btn('문틀에 그은 줄 보기', () => modal('문틀에 잰 키', doorFrame(z, heights) + `<ul class="finDoorSaid">${picked.map((r) => `<li><b>${grades[r.grade]}</b> ${r.line}</li>`).join('')}</ul>`), 'pale') : '') +
       '</div></div>'
     )
   }
@@ -3863,7 +3866,16 @@ const {
       book.style.setProperty('--fin-paper', Math.max(200, Math.floor(full - sheet.getBoundingClientRect().top - scrollY - parseFloat(getComputedStyle(book).paddingBottom))) + 'px')
     }
     nav.innerHTML = '<button class="gold primary">재는 중</button>'
-    const { steps, lay, over } = pour(body, (n) => fit(!n))
+    const { steps, lay, over } = pour(body, (n) => fit(!n)),
+      floor = innerHeight > 620 ? (low ? 150 : 168) : low ? 138 : 146
+    // 글이 한두 줄뿐인 화면은 앞 화면에 붙인다. 그림을 조금(많아도 40px쯤)만 낮추면 다 들어올 때만 그렇게 한다.
+    for (let i = steps.length - 1; i > 0; i--) {
+      fit(i === 1, floor)
+      steps[i - 1].push(...steps[i])
+      lay(i - 1)
+      if (over() <= 1) steps.splice(i, 1)
+      else steps[i - 1].splice(-steps[i].length)
+    }
     const open = (at, loud) => {
       const first = !at,
         end = at === steps.length - 1
@@ -3949,6 +3961,7 @@ const {
   function dayPage(r, z, part) {
     const again = year(z) === 10,
       far = cold(r.tie, r.metrics),
+      phone = innerWidth <= 810,
       [title, lead] = dayLead(r, z, far)
     paper(
       part,
@@ -3966,9 +3979,14 @@ const {
       again ? '한 해 뒤 2월' : '졸업식 날',
       header('2월 마지막 밤　/　냉장고 앞', title) +
         (z.keepsakes.length ? fridgeStrip(z) : '') +
-        `<p>${tell(z, lead)}</p><p>${r.day}</p>`,
+        `<p>${tell(z, lead)}</p>` +
+        // 휴대폰에서는 사진, 그날 있었던 일과 합격 도장, 온 문자로 세 번에 나눈다.
+        // 아주 작은 휴대폰에서는 나누면 오히려 빈 화면이 는다. 들어가는 대로 담는다.
+        (phone && innerHeight > 620 ? cut : '') +
+        `<p>${r.day}</p>` +
+        (phone ? stampRow(r) + (innerHeight > 620 ? cut : '') : ''),
       awardStack(r, z) ? (again ? '그날 저녁' : '그날 집에 와 보니') : '그날 밤',
-      { side: '<h3>그날 온 문자</h3>' + voiceList(r), tail: stampRow(r) },
+      { side: '<h3>그날 온 문자</h3>' + voiceList(r, !phone ? 9 : innerHeight > 620 ? 2 : 1), tail: phone ? '' : stampRow(r) },
     )
     play(far ? 'sad' : 'ending')
     ring(madeIt(r) || r.hired ? 'cheer' : 'schoolbell')
@@ -4063,7 +4081,7 @@ const {
     play(cold(r.tie, r.metrics) ? 'sad' : 'night')
     ring('coin')
   }
-  // 초5의 얼굴이 어떻게 어른이 됐는지 증명사진 넉 장으로 한눈에 보여 준다. 멀어진 집에는 지금 사진이 없다.
+  // 초5의 얼굴이 어떻게 어른이 됐는지 증명사진 네 장으로 한눈에 보여 준다. 멀어진 집에는 지금 사진이 없다.
   const idPhotos = (r, z) =>
     '<h3>지갑에 넣고 다니는 증명사진</h3><ol class="finFaces">' +
     [
@@ -4155,7 +4173,7 @@ const {
       '몇 년 뒤',
       header('편지', r.letter.title) + letterPaper(r.letter),
       span(z) + '를 돌아본다',
-      { side: envelope(r), tail: `<p class="finAfter">${r.letter.after}</p>`, low: true },
+      { side: envelope(r, innerWidth <= 810), tail: `<p class="finAfter">${r.letter.after}</p>`, low: true },
     )
     play(drawer ? 'sad' : 'warm')
     ring('letter')
@@ -4184,7 +4202,7 @@ const {
     if (!$('book').classList.contains('fin-one')) rollUp($('paper').querySelector('.finRoll'))
   }
   // 이번 집에는 안 온 큰일 셋. 무슨 일인지는 말하지 않고 시작할 때의 한 장면과 언제쯤 오는지만 보여 준다.
-  const missedList = (r, title = '<h3>이번 집에는 안 온 일</h3>') =>
+  const missedList = (r, title = '<h3>이번에 안 겪은 큰일</h3>') =>
     r.missed?.length
       ? `<section class="finMissed">${title}<ul>` +
         r.missed
@@ -4231,12 +4249,18 @@ const {
             '{아이} 방에 이불을 널었다. 올 사람이 없는 주말인데도 해가 좋으면 널게 된다.',
           ],
     )
-    // 졸업 사진. 휴대폰에서는 별명 앞에, 넓은 화면에서는 그림 아래에 둔다.
+    // 졸업 사진은 넓은 화면에서만 그림 아래에 둔다. 휴대폰에서는 첫 장에서 이미 크게 봤다.
     const last = z.keepsakes.at(-1),
       print = last
         ? `<figure class="snap big finLast">${photoWithUs(last, z)}<figcaption><small>${stamp(last)}</small>` +
           `<b>${last.title}</b><span>${last.line || ''}</span></figcaption></figure>`
-        : ''
+        : '',
+      hung =
+        `<div class="finFrame">${shot(r, { place: home[3], turn: homeTurn(r.tie) })}` +
+        `<p>졸업 앨범에 <b>‘${home[0]}’</b> 액자가 걸렸어요.<br>` +
+        `<small>모은 결말 ${wall.found} / ${wall.all}</small></p></div>`,
+      // 넓은 화면에서는 액자를 졸업 사진 옆에 건다. 종이에 두면 단추가 화면 아래로 밀린다.
+      beside = wide && !preview
     paper(
       part,
       { place: 'emptyRoom', who: 'meOnly', tone: far ? 'tired' : 'smile', turn: 109 },
@@ -4244,29 +4268,28 @@ const {
       tell(z, room),
       '다시 봄',
       header(tell(z, '다시 봄　/　{아이} 방'), '나는 어떤 부모였나') +
-        (wide ? '' : print + cut) +
         styleStory(r.style) +
         (r.thanks
           ? nameCard(r, z, `“${r.thanks.say}”`, tell(z, `키우면서 보니 {아이}은/는 ${r.thanks.name}였다. 그 말을 했더니 이렇게 대답했다.`))
           : nameCard(r, z, tell(z, say))),
       '처음 화면으로',
       {
-        side: wide ? print : '',
+        side: beside ? `<div class="finPair">${print}${hung}</div>` : wide ? print : '',
         go: home0,
         tail:
           // 넓은 화면은 한 장이 이미 꽉 차서 안 온 일은 단추 뒤에 둔다.
           (wide ? '' : cut + missedList(r) + cut) +
           (preview
             ? noteBox('예시로 지어낸 집이에요. 앨범에는 남지 않아요.', 'tip')
-            : `<div class="finFrame">${shot(r, { place: home[3], turn: homeTurn(r.tie) })}` +
-              `<p>졸업 앨범에 <b>‘${home[0]}’</b> 액자가 걸렸어요.<br>` +
-              `<small>모은 결말 ${wall.found} / ${wall.all}</small></p></div>`) +
+            : beside
+              ? ''
+              : hung) +
           '<div class="finMore">' +
           (preview || typeof share === 'undefined' ? '' : btn('우리 집 이야기 그림으로 보내기', () => share.card(r), 'mint finSend')) +
           btn(preview ? '다른 집 보기' : '졸업 앨범 보기', preview ? others : albumView, preview ? 'mint' : '') +
           (preview ? '' : btn('같은 아이 다시 키우기', () => returnTo(r.origin, true))) +
-          (wide && r.missed?.length ? btn('이번 집에는 안 온 일 보기', () => modal('이번 집에는 안 온 일', missedList(r, ''))) : '') +
-          (pinned ? btn('저장해 둔 때로 가기', () => bookmarks()) : '') +
+          (wide && r.missed?.length ? btn('이번에 안 겪은 큰일 보기', () => modal('이번에 안 겪은 큰일', missedList(r, ''))) : '') +
+          (pinned ? btn('저장해 둔 곳에서 다시 하기', () => bookmarks()) : '') +
           '</div>',
       },
     )

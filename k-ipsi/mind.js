@@ -415,7 +415,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       // 아끼는 집도 모일 만큼 모였으면 아이한테 쓴다.
       if (way === 'save' && base !== 'save' && base !== 'easy') add('여유', over(s.현금, 1500, 5000) * 3)
       add('공부', r.total * wantGrow[way])
-      // 이미 지친 아이에게는 더 지치는 석 달을 고르지 않는다. 멀쩡해도 쓰러질 만큼은 피한다.
+      // 이미 지친 아이에게는 더 지치는 세 달을 고르지 않는다. 멀쩡해도 쓰러질 만큼은 피한다.
       add('피로', (-Math.max(0, r.after.피로 - 58) / 6) * (way === 'study' ? 0.7 : 1) - ((r.after.피로 - 45) / 7) * t.피로)
       // 목표 학교에 맞춘 저녁이 가벼워 보여도, 많이 지친 아이에게 공부에 힘주자고 하지는 않는다.
       if (base === 'study') add('피로', -Math.max(0, t.피로 - 0.5) * 6)
@@ -486,7 +486,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       return got || k
     })
   }
-  // 석 달 동안 내가 할 일. 급한 데로 가고, 오래 못 챙긴 일을 돌아가며 챙긴다.
+  // 세 달 동안 내가 할 일. 급한 데로 가고, 오래 못 챙긴 일을 돌아가며 챙긴다.
   function roleFor(s, way, t, helps, net) {
     const bias = {
       study: { near: 0.25, work: 0.05, info: 0.45, us: -0.1 },

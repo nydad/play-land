@@ -76,7 +76,7 @@ async function saving() {
   await tap(page, '저장 꺼내기')
   const had = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).map((k) => [k, localStorage[k]])))
   const sheet = await says(page)
-  check('꺼내기 창이 누구네 몇 학년인지 보여 준다', /하린이네/.test(sheet) && /초6 7월/.test(sheet) && /저장해 둔 때 2개/.test(sheet), sheet)
+  check('꺼내기 창이 누구네 몇 학년인지 보여 준다', /하린이네/.test(sheet) && /초6 7월/.test(sheet) && /저장해 둔 것 2개/.test(sheet), sheet)
   await shoot(page, '꺼내기')
   await tap(page, /^글자로 복사하기/)
   const text = await page.evaluate(() => navigator.clipboard.readText())
@@ -147,7 +147,7 @@ async function saving() {
   })
   await pick(saved)
   await button(page, '넣기', true).waitFor()
-  check('이 기기가 더 앞서 있으면 되돌아간다고 알려 준다', /하린이네가 더 나중이에요/.test(await says(page)), await says(page))
+  check('이 기기가 더 앞서 있으면 되돌아간다고 알려 준다', /하린이네를 더 나중까지 했어요/.test(await says(page)), await says(page))
   await shoot(page, '더-앞서-있다')
 
   // 망가진 것과 남의 것
@@ -164,7 +164,7 @@ async function saving() {
   await refuse('남의 파일', '오늘 저녁은 김치찌개', /이 게임에서 꺼낸 저장이 아니에요/)
   await refuse('그림 파일', Buffer.from(readFileSync(join(root, 'icons/icon-48.png'))), /이 게임에서 꺼낸 저장이 아니에요/)
   await refuse('빈 파일', '', /이 게임에서 꺼낸 저장이 아니에요/)
-  await refuse('더 새로운 판', text.replace('KIPSI1z', 'KIPSI2z'), /더 새로운 판/)
+  await refuse('더 새로운 판', text.replace('KIPSI1z', 'KIPSI2z'), /새로 바뀐 뒤에/)
   await refuse('학년이 말이 안 되는 집', JSON.stringify({ ...JSON.parse(mine), turn: 9999 }), /망가져서/)
   await refuse('가족이 없는 집', JSON.stringify({ family: 1, version: 3 }), /망가져서/)
   await shoot(page, '거절')
@@ -305,7 +305,7 @@ async function asking() {
     })
   const asked = (page) => page.waitForFunction(() => $('pop').open && document.querySelector('.ks'), null, { timeout: 9000 }).then(() => true, () => false)
   for (const [agent, pattern] of [
-    ['아이폰', /홈 화면에 붙여 둘까요[\s\S]*저장을 따로[\s\S]*공유[\s\S]*홈 화면에 추가/],
+    ['아이폰', /홈 화면에 붙여 둘까요[\s\S]*저장이 저절로 따라가지 않아요[\s\S]*공유[\s\S]*홈 화면에 추가/],
     ['안드로이드', /홈 화면에 붙여 둘까요[\s\S]*앱 설치/],
     ['카카오톡아이폰', /사파리로 옮겨서 하기[\s\S]*카카오톡 안에서/],
     ['인스타안드로이드', /크롬으로 옮겨서 하기[\s\S]*인스타그램 안에서/],
@@ -352,7 +352,7 @@ async function asking() {
   }
   {
     const { page, context } = await enter('아이폰', { app: true, at: '?app' })
-    check('아이폰 앱을 처음 열면 사파리에서 하던 집을 묻는다', (await asked(page)) && /사파리에서 하던 집/.test(await says(page)))
+    check('아이폰 앱을 처음 열면 사파리에서 하던 집을 묻는다', (await asked(page)) && /사파리에서 키우던 아이/.test(await says(page)))
     await shoot(page, '앱-처음')
     check('게임 목록으로 가는 단추는 감춘다', await page.evaluate(() => document.documentElement.classList.contains('own-app')))
     await page.evaluate(() => setClose())

@@ -1134,7 +1134,7 @@ header:has(.hubLink) ~ #shell .st-front {
   }
 }
 
-/* 둘째 걸음: 저녁 여섯 시에 찍은 사진 석 장 */
+/* 둘째 걸음: 저녁 여섯 시에 찍은 사진 세 장 */
 .st-make[data-step='1'] .st-set {
   display: flex;
   flex-direction: column;
@@ -3524,7 +3524,7 @@ header:has(.hubLink) ~ #shell .st-front {
   }
 }
 /* 눕혔을 때 폭이 810px 이 안 되는 휴대폰 */
-/* 옆으로 눕힌 휴대폰은 사진이 낮다. 말풍선을 석 줄로 세우면 위로 삐져나가 묻는 말을 가려서, 사진 아래쪽에 납작하게 눕힌다. */
+/* 옆으로 눕힌 휴대폰은 사진이 낮다. 말풍선을 세 줄로 세우면 위로 삐져나가 묻는 말을 가려서, 사진 아래쪽에 납작하게 눕힌다. */
 @media (min-width: 601px) and (max-height: 560px) {
   .st-quip {
     left: -8px;
@@ -4300,6 +4300,17 @@ header:has(.hubLink) ~ #shell .st-front {
   }
 }
 @media (max-width: 600px) and (max-height: 620px) {
+  /* 조사서 제목이 ‘건너뛰기’ 밑에 깔리지 않게 종이를 줄여 아래로 내린다. */
+  .st-tale > .st-stage:has(.st-form) {
+    align-content: end;
+    padding-bottom: 4px;
+  }
+  .st-form {
+    padding: 12px 18px 14px;
+  }
+  .st-form p {
+    min-height: 43px;
+  }
   .st-menu .st-go {
     min-height: 52px;
   }
@@ -4382,5 +4393,59 @@ header:has(.hubLink) ~ #shell .st-front {
   }
   .st-past .st-rename {
     margin: 4px 0 0 3px;
+  }
+}
+/* 폭이 좁은 창에서는 노선도가 ‘다른 데서 하던 저장 넣기’ 단추를 덮는다. 지금 서 있는 정류장만 남긴다. */
+@media (min-width: 811px) and (max-width: 1000px) {
+  .st-stops li {
+    display: none;
+    width: auto;
+    min-height: 0;
+    padding: 5px 11px 6px;
+    pointer-events: none;
+  }
+  .st-stops li.on {
+    display: block;
+  }
+  .st-stops li:before,
+  .st-stops li + li:after {
+    display: none;
+  }
+}
+/* 눕힌 휴대폰의 첫 화면. 두 갈래를 나란히 놓아야 맨 아랫줄 단추까지 다 보인다. */
+@media (min-width: 601px) and (max-height: 430px) {
+  .st-title .st-menu {
+    width: min(560px, 74vw);
+    max-width: none;
+  }
+  .st-title .st-two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 13px;
+    width: 100%;
+  }
+}
+@media (min-width: 601px) and (max-width: 810px) and (max-height: 430px) {
+  .st-title .st-two .st-go {
+    min-height: 58px;
+    padding: 6px 12px 9px 14px;
+  }
+  .st-title .st-two .st-go b {
+    font-size: 17px;
+    white-space: nowrap;
+  }
+  .st-title .st-two .st-go small {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  /* 세워 들었을 때 어두운 바탕에 적는 줄이라, 그림 위에서는 안 읽힌다. */
+  .st-free {
+    display: none;
+  }
+}
+/* 서 있는 정류장이 없을 때 노선도의 빈 테두리만 남지 않게 한다. */
+@media (min-width: 811px) and (max-width: 1000px) {
+  .st-world:not([data-now='year']) .st-stops {
+    display: none;
   }
 }

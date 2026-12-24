@@ -5,6 +5,9 @@ const spoken = (word) =>
   String(word)
     .trim()
     .replace(/(\([^)]*\)|[”’"'」』》\]\s])+$/, '')
+    // ‘미적분Ⅰ’의 로마 숫자는 1, 2로 읽는다.
+    .replace(/Ⅰ$/, '1')
+    .replace(/Ⅱ$/, '2')
 // 영어 이름은 우리말로 적었을 때의 받침을 따른다. Jack은 잭, Scott은 스콧, David는 데이비드다.
 const latinTail = (word) =>
   /^[A-Z0-9]+$/.test(word) ? /[LMNR]$/.test(word) : /([lmn]|ng|[aeiou](t|tt|k|ck|p|b|bb|c|g))$/i.test(word)

@@ -212,7 +212,7 @@ function verificationView(item) {
         ? btn('다음 말 보기', ask, 'gold wide')
         : btn('휴대폰을 내려놓는다', () => close(), 'gold wide')
   }
-  // 석 달에 한 번 여는 방이라, 여는 말도 맺는 말도 차례로 돌려 쓴다.
+  // 세 달에 한 번 여는 방이라, 여는 말도 맺는 말도 차례로 돌려 쓴다.
   const turnTo = (list) => list[Math.floor(s.turn / 3) % list.length]
   function close() {
     // 따로 사는 달에는 짝이 옆에서 한마디 하지 않는다.
@@ -297,7 +297,7 @@ function pickupPlan({ minutes = 24, reds = 0, fast = 0, plain = false } = {}) {
   const at = 18 + Math.floor(minutes),
     margin = 45 - at,
     broken = reds + fast,
-    fine = broken * 7
+    fine = reds * 7 + fast * 4 // 신호 위반 7만 원, 밤 8시가 지난 학교 앞에서 조금 빨리 달린 것 4만 원
   const arrive = (at < 60 ? '12시 ' : '1시 ') + String(at % 60).padStart(2, '0') + '분'
   const fx = [
     margin >= 0 ? '피로-5' : '피로+1',

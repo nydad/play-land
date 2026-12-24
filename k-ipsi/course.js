@@ -212,6 +212,8 @@ const clingMonths = (s) => (s.role === 'near' && s.nearFrom != null && year(s) >
 const clingFade = (s) => 1 - limit((clingMonths(s) - 11) * 0.05, 0, 0.4)
 // 부모는 한 계절에 한 가지만 챙길 수 있다. 그 일을 마지막으로 챙긴 지 몇 달이 지났는지 센다.
 const monthsSince = (s, role) => (s.role === role ? 0 : s.turn - (s.tended?.[role] ?? s.turn))
+// 화면에 ‘몇 달째 미룸’이라고 적을 때 쓴다. 고3 한 해만 맡은 집에서는 맡은 달부터 센다. 앞의 일곱 해에 못 챙긴 것은 내가 미룬 게 아니다.
+const putOff = (s, role) => Math.min(monthsSince(s, role), s.jumped == null ? 999 : s.turn - s.jumped)
 // 시간표가 만드는 힘. 수치마다 '이대로 가면 닿는 곳'을 정해 두고 매주 조금씩 다가간다.
 function pressure(s) {
   const st = stage(s),
@@ -220,12 +222,12 @@ function pressure(s) {
     board = s.board,
     home = presets[s.family.diff].load
   const n = (k) => board.filter((x) => x === k || x.split(':')[0] === k).length
-  // 석 달까지는 괜찮다. 그보다 오래 미룬 일은 한 달에 한 걸음씩 멀어진다.
+  // 세 달까지는 괜찮다. 그보다 오래 미룬 일은 한 달에 한 걸음씩 멀어진다.
   const away = (k) => Math.max(0, monthsSince(s, k) - 3)
   const lessons = lessonCount(board),
     // 한 칸 욕심까지는 버틴다. 그다음부터는 학원비를 내고 마음을 잃는다.
     over = Math.max(0, lessons - comfort(s) - 1),
-    // 혼자 하는 저녁은 사흘까지가 약이다. 그보다 길면 지루하고 외롭다. 기숙 학원과 기숙사에서는 다 같이 앉아서 한다.
+    // 혼자 하는 저녁은 3일까지가 약이다. 그보다 길면 지루하고 외롭다. 기숙 학원과 기숙사에서는 다 같이 앉아서 한다.
     dorm = dormTerm(s),
     alone = dorm || (st === 3 && s.repeatMode === 3) ? 0 : Math.max(0, n('self') + n('online') - 3),
     hub = towns[s.area][7],
@@ -314,7 +316,7 @@ function pressure(s) {
       (s.root?.신뢰 || 0) +
       beside * 17 * clingFade(s) -
       Math.min(12, away('near') * 1.2) -
-      // 아이 혼자 있는 저녁이 사흘을 넘고 부모는 일만 하는 집은 빨리 멀어진다.
+      // 아이 혼자 있는 저녁이 3일을 넘고 부모는 일만 하는 집은 빨리 멀어진다.
       work * (6 + Math.max(0, n('rest') - 3) * 5) -
       info +
       us -
@@ -362,7 +364,7 @@ function pressure(s) {
       (s.현금 < 0 ? 14 : s.현금 < 200 ? 4 : 0) -
       (s.배우자 < 35 ? 6 : 0),
   )
-  // 힘든 철에는 같은 하루도 더 무겁다. 이번 계절에만 고른 카드도 저마다 석 달의 결을 바꾼다.
+  // 힘든 철에는 같은 하루도 더 무겁다. 이번 계절에만 고른 카드도 저마다 세 달의 결을 바꾼다.
   const heavy = spellOf(s)?.push || {},
     weight = spellWeight(s),
     only = (typeof onceNow === 'function' && onceNow(s)?.push) || {},
@@ -445,7 +447,7 @@ function pressure(s) {
     },
   }
 }
-// 석 달 넘게 짓눌리거나 하기 싫은 채로 앉아 있는 아이는 학원에 가도 남는 것이 없다.
+// 세 달 넘게 짓눌리거나 하기 싫은 채로 앉아 있는 아이는 학원에 가도 남는 것이 없다.
 const numb = (s) => (s.streak.numb || 0) >= 12
 // 배우는 힘. 피곤하고 짓눌리면 같은 학원비를 내고 절반도 못 가져온다.
 function learningPower(s) {
@@ -602,13 +604,13 @@ function passWeek(s, luck) {
 // 입시 정보는 달마다 조금씩 잊는다. 모으는 사람이 있는 집에만 쌓인다.
 const infoDrift = (s, role, now) =>
   0.3 + towns[s.area][7] * 0.5 + (role === 'info' ? 2.6 * (1 - now / 105) : 0) - now * 0.014
-// 그 일을 맡고 몇 달을 보내면 정보가 얼마나 쌓이나. 설명회를 다니는 석 달에는 학원 고르는 날이 한 번 온다.
+// 그 일을 맡고 몇 달을 보내면 정보가 얼마나 쌓이나. 설명회를 다니는 세 달에는 학원 고르는 날이 한 번 온다.
 function infoIn(s, role, months) {
   let now = s.정보
   for (let i = 0; i < months; i++) now = limit(now + infoDrift(s, role, now))
   return now
 }
-// 선 아래로 내려간 사이와 의욕은 그 주부터 내리막이다. 내다보는 셈에도 넣지 않으면 ‘그대로’라고 해 놓고 석 달 내내 내려간다.
+// 선 아래로 내려간 사이와 의욕은 그 주부터 내리막이다. 내다보는 셈에도 넣지 않으면 ‘그대로’라고 해 놓고 세 달 내내 내려간다.
 function slideAhead(z) {
   if (z.turn < START + 2) return
   for (const [id, e] of Object.entries(slides)) {
@@ -620,7 +622,7 @@ function slideAhead(z) {
     }
   }
 }
-// 이 방향으로 석 달을 보내면 어디쯤 가 있을지. 계절 화면이 고르기 전에 보여 준다.
+// 이 방향으로 세 달을 보내면 어디쯤 가 있을지. 계절 화면이 고르기 전에 보여 준다.
 function forecast(s, choice = {}, weeks = 12) {
   const z = { ...s, flags: { ...s.flags }, week: 0, ...choice }
   const now = Object.fromEntries(['피로', '스트레스', '신뢰', '열정', '부부', '체력'].map((k) => [k, s[k]]))
@@ -637,21 +639,21 @@ function forecast(s, choice = {}, weeks = 12) {
     peak = Math.max(peak, z.피로)
     coolAhead(z)
     if (z.week === 3) wearRoots(z)
-    // 한 주씩 셈하는 데에는 이야기가 빠져 있다. 석 달마다 그 평균 몫을 보탠다(outlook.js).
+    // 한 주씩 셈하는 데에는 이야기가 빠져 있다. 세 달마다 그 평균 몫을 보탠다(outlook.js).
     if (i % 12 === 11 && !finished(s)) tideAhead(z)
   }
   z.turn = s.turn
   z.week = 0
   const money = monthMoney(z, true),
     months = Math.round(weeks / 4)
-  // 이번에 새로 넣어 보는 한정 카드의 값도 석 달 안에 나갈 돈이다.
+  // 이번에 새로 넣어 보는 한정 카드의 값도 세 달 안에 나갈 돈이다.
   const only = z.once !== s.once && typeof onceNow === 'function' ? onceNow(z)?.price || 0 : 0
   const due = [...Array(months).keys()].map((i) => yearlyBills[month({ turn: s.turn + i })]).filter(Boolean)
   if (only) due.push(['이번에 고른 카드', only])
   const bills = sum(due.map(([, n]) => n))
   // 명절과 보험료처럼 그동안 나갈 돈까지 넣어 다달이 얼마가 남는지 말한다.
   const net = Math.round(money.net - bills / months)
-  // 한 해를 내다볼 때도 책 더미는 석 달 치로 센다. 그래야 방향끼리 견줄 수 있다.
+  // 한 해를 내다볼 때도 책 더미는 세 달 치로 센다. 그래야 방향끼리 견줄 수 있다.
   const growth = skills.map((k, i) => round(((z[k] - start[i]) * 12) / weeks))
   const warns = []
   const lessons = lessonCount(z.board),
@@ -660,7 +662,7 @@ function forecast(s, choice = {}, weeks = 12) {
   // 급한 것부터 적는다. 화면에는 앞의 둘만 보인다. 아이가 쓰러지는 일은 돈보다 먼저다.
   // 회사에 먼저 뽑힌 고3은 학원도 시험도 없어서 말을 달리한다.
   const job = year(s) === 9 && on(s, 'hired')
-  if (numb(s)) warns.push(job ? '아이가 석 달 넘게 뭘 해도 시큰둥해요. 좋아하는 걸 하는 저녁을 넣어 주세요.' : '아이가 석 달 넘게 앉아만 있어요. 이대로는 배워도 거의 안 남아요.')
+  if (numb(s)) warns.push(job ? '아이가 세 달 넘게 뭘 해도 시큰둥해요. 좋아하는 걸 하는 저녁을 넣어 주세요.' : '아이가 세 달 넘게 앉아만 있어요. 이대로는 배워도 거의 안 남아요.')
   if (z.피로 >= 72) warns.push('이대로면 아이가 코피를 쏟거나 쓰러질 수 있어요.')
   if (z.스트레스 >= 65) warns.push(highs[highKind(s)].dorm || job ? '아이 스트레스가 너무 심해요. 이대로면 의욕도 같이 떨어져요.' : '아이 스트레스가 너무 심해요. 학원을 빠지거나 문을 잠글 수 있어요.')
   if (lessons > ok + 1)
@@ -1216,8 +1218,8 @@ function seatLine(s) {
     text: tell(
       s,
       news === 'kept'
-        ? `학원에서 문자가 왔다. {아이}이/가 올봄까지 듣던 ${what} 현강 자리를 내년 5월까지 이어서 쓸 수 있다고 한다. 한 달에 ${slotCost(s, 'live:' + s.flags.classSubject)}만 원이다.`
-        : `학원에서 문자가 왔다. {아이}이/가 올봄까지 듣던 ${what} 현강 자리를 이어서 쓰겠냐고 묻는다. 통장이 마이너스라 이번에는 못 한다고 답했다.`,
+        ? `학원에서 문자가 왔다. {아이}이/가 올봄까지 듣던 ${what} 현강을 내년 5월까지 이어서 들을 수 있다고 한다. 한 달에 ${slotCost(s, 'live:' + s.flags.classSubject)}만 원이다.`
+        : `학원에서 문자가 왔다. {아이}이/가 올봄까지 듣던 ${what} 현강을 이어서 듣겠냐고 묻는다. 통장이 마이너스라 이번에는 못 한다고 답했다.`,
     ),
     place: 'chat',
     who: 'meOnly',
@@ -1313,7 +1315,7 @@ function otherLines(s, nights, must) {
     put(feedLine(s, 'spell', { spell: s.spell.id, phase: spellPhase(s) }))
   )
     return lines
-  // 다니는 고등학교. 학교마다 하루가 다르게 보인다. 원서를 내서 들어간 학교는 학기 중에 한 달에 한 번쯤, 동네 학교는 석 달에 한 번쯤이다.
+  // 다니는 고등학교. 학교마다 하루가 다르게 보인다. 원서를 내서 들어간 학교는 학기 중에 한 달에 한 번쯤, 동네 학교는 세 달에 한 번쯤이다.
   // 일반고로 옮긴 뒤 한 해는 달라진 하루가 자주 보이고, 회사에 나가는 고3은 방학에도 회사의 하루가 보인다.
   if (
     s.school &&
@@ -1460,7 +1462,7 @@ function weekTick(s) {
     if (why) Object.assign(beat.lines.at(-1), { why, whyTone: 'bad' })
   }
   countStreaks(s)
-  // 석 달 결과의 그래프에 쓴다. 피곤함과 스트레스를 주마다 적고 열세 주만 남긴다.
+  // 세 달 결과의 그래프에 쓴다. 피곤함과 스트레스를 주마다 적고 열세 주만 남긴다.
   s.trace = [...(s.trace || []), [Math.round(s.피로), Math.round(s.스트레스)]].slice(-13)
   beat.moved = movedSince(s, before)
   s.week++
@@ -1700,7 +1702,7 @@ function weakOrder(s) {
       s[skills[a]] - s[skills[b]] + ([1, 2, 0].includes(a) ? -4 : 0) - ([1, 2, 0].includes(b) ? -4 : 0),
   )
 }
-// 그 표로 석 달을 보내면 다섯 과목이 모두 얼마나 느나. 추천 시간표끼리만 견주려고 가볍게 센다.
+// 그 표로 세 달을 보내면 다섯 과목이 모두 얼마나 느나. 추천 시간표끼리만 견주려고 가볍게 센다.
 function yieldOf(s, plan, dir = 'study') {
   const z = { ...s, flags: { ...s.flags }, week: 0, dir, board: arrangeWeek(plan) },
     five = skills.slice(0, 5)
@@ -1771,7 +1773,7 @@ function planBoard(s, dir = s.dir) {
     list[twin < 0 ? 0 : twin] = seat
   }
   list = cheaper(s, list)
-  // 학원 대신 인강을 듣는 집은 저녁을 거의 혼자 보낸다. 나흘째부터는 친구와 하는 스터디로 돌린다.
+  // 학원 대신 인강을 듣는 집은 저녁을 거의 혼자 보낸다. 4일째부터는 친구와 하는 스터디로 돌린다.
   const lonely = () => list.filter((k) => /^(self|online)/.test(k)).length > 3
   for (let i = list.length - 1; !free && i >= 0 && lonely(); i--)
     if (list[i].startsWith('online')) list[i] = 'study:' + splitSlot(list[i])[1]
@@ -2011,7 +2013,7 @@ function openSeason(s) {
       key,
       ...d,
       now: key === s.role,
-      since: monthsSince(s, key),
+      since: putOff(s, key),
     })),
     now: { dir: s.dir, role: s.role, board: [...s.board] },
     money,
@@ -2034,7 +2036,7 @@ function seasonHeart(s, { dir = s.dir, board, once = '' } = {}) {
     .join(' ')
   return { heard, full, fx }
 }
-// 석 달에 한 과목이 몇 점씩 느나
+// 세 달에 한 과목이 몇 점씩 느나
 const paceOf = (f) => mean(f.growth.slice(0, 5))
 function setSeason(s, choice = {}) {
   remember(s, 'open', openRow(s))
@@ -2154,7 +2156,7 @@ const courseToll = (s, more) =>
     : more < 0 && s.flags.eased !== s.turn
       ? '스트레스-' + Math.min(3, 1 - more)
       : ''
-// 지난 석 달을 되짚는다. 한 계절을 겪으면 무엇이 잘 맞는지 드러난다.
+// 지난 세 달을 되짚는다. 한 계절을 겪으면 무엇이 잘 맞는지 드러난다.
 function lookBack(s) {
   const d = {
     피로: round(s.피로 - s.since.피로),
@@ -2180,8 +2182,8 @@ function lookBack(s) {
     fit: type ? { key: 'fit:' + type, type, good: fitOf(s, type) >= 1.03 } : null,
   }
 }
-// 내 손으로 바꾼 저녁 하나하나를, 추천한 저녁 그대로 뒀을 때와 견준다. 석 달을 두 번 어림해 그 차이만 적는다.
-// 석 달 동안 변한 것을 통째로 그 저녁 탓으로 돌리면, 놀게 해서 지쳤다는 엉뚱한 말이 된다.
+// 내 손으로 바꾼 저녁 하나하나를, 추천한 저녁 그대로 뒀을 때와 견준다. 세 달을 두 번 어림해 그 차이만 적는다.
+// 세 달 동안 변한 것을 통째로 그 저녁 탓으로 돌리면, 놀게 해서 지쳤다는 엉뚱한 말이 된다.
 function swapsOf(s, plan, mine) {
   const end = forecast(s, { board: s.board })
   // 견줄 것은 화면에 놓여 있던 저녁(was)이다. 다니던 시간표를 이어 가는 계절에는 새로 짠 추천과 다르다.

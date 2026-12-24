@@ -470,7 +470,7 @@ const {
   }
   // 앞의 것을 다 부른 다음에 줄을 설 묶음. 아이 그림은 딸인지 아들인지 정해진 뒤에 고른다.
   const bundles = [
-    // 첫 석 달에 자주 나오는 것
+    // 첫 세 달에 자주 나오는 것
     () => [
       kidSheet(),
       ...words(
@@ -5859,10 +5859,13 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
   }
   {
     const css = document.createElement('style')
+    // iOS 15 는 칸을 재는 단위(cqw)를 몰라, 앞의 값이 없으면 사진이 통째로 안 보인다. 칸이 가로로 납작하면 조금 늘어난다.
     css.textContent =
-      '.photo>i{display:block;width:max(100cqw,177.8cqh);height:max(100cqh,56.25cqw);' +
-      'margin:calc(50cqh - max(50cqh,28.13cqw)) 0 0 calc(50cqw - max(50cqw,88.9cqh));' +
-      'background-repeat:no-repeat;image-rendering:auto}'
+      '.photo>i{display:block;width:100%;height:100%;background-repeat:no-repeat;image-rendering:auto}' +
+      '@supports (aspect-ratio:1) and (not (width:1cqw)){' +
+      '.photo>i{position:relative;left:50%;width:auto;min-width:100%;aspect-ratio:16/9;transform:translateX(-50%)}}' +
+      '@supports (width:1cqw){.photo>i{width:max(100cqw,177.8cqh);height:max(100cqh,56.25cqw);' +
+      'margin:calc(50cqh - max(50cqh,28.13cqw)) 0 0 calc(50cqw - max(50cqw,88.9cqh))}}'
     document.head.append(css)
   }
   // 무대에서 고쳐 그리는 곳(불 켠 밤의 방, 철 따라 칠한 나무, 코드로 그린 곳)은 그 모습을 작게 떠서 사진으로 쓴다.
@@ -6342,7 +6345,7 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
         right = wide - east >= west
       g.font = `400 ${Math.round(12 * dpr)}px Gal, sans-serif`
       // 학년 금이 글자를 가로지르지 않게 글 뒤를 길 색으로 덮는다.
-      const words = t > o.turn ? `${name}까지 ${t - o.turn}달` : `${name} 이번 달`,
+      const words = t > o.turn ? `${name}까지 ${t - o.turn}개월` : `${name} 이번 달`,
         half = Math.ceil(g.measureText(words).width / 2 + 4 * dpr),
         mid = Math.round(right ? (east + wide) / 2 : west / 2)
       box(mid - half, ground + 2 * px, half * 2, band, right ? '#443b6b' : '#dba268')
@@ -6364,7 +6367,7 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
       }
       if (narrow) continue
       // 이름은 깃발 위 하늘에 적는다. 다음 고비가 먼저 자리를 잡고, 겹치는 이름은 적지 않는다.
-      const text = goal === v.next ? `${name}${t > o.turn ? `까지 ${t - o.turn}달` : ' 이번 달'}` : name.replace(' 배정', '')
+      const text = goal === v.next ? `${name}${t > o.turn ? `까지 ${t - o.turn}개월` : ' 이번 달'}` : name.replace(' 배정', '')
       g.font = `${goal === v.next ? 700 : 400} ${Math.round(12 * dpr)}px Gal, sans-serif`
       const w = g.measureText(text).width,
         ahead = t % 12 === 6 || (goal === v.next && x > v.right - w),

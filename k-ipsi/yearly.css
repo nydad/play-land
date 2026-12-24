@@ -2483,7 +2483,7 @@
 .yr-lowest .yr-house .yr-pic {
   height: 54px;
 }
-/* 낮은 노트북에서도 전단지 석 장의 맨 아랫줄까지 한 화면에 든다. */
+/* 낮은 노트북에서도 전단지 세 장의 맨 아랫줄까지 한 화면에 든다. */
 .yr-lowest .yr-flyer .yr-pic {
   aspect-ratio: 16/9;
 }
@@ -3420,7 +3420,7 @@
     line-height: 1.35;
   }
 }
-/* 낮은 휴대폰에서는 부모의 대답을 접어 전단지 석 장을 한 화면에 넣는다. 못 고르는 까닭은 남긴다 */
+/* 낮은 휴대폰에서는 부모의 대답을 접어 전단지 세 장을 한 화면에 넣는다. 못 고르는 까닭은 남긴다 */
 @media (max-width: 810px) and (max-height: 745px) {
   .yr-flyers {
     gap: 12px;
@@ -4669,7 +4669,7 @@
   }
 }
 
-/* ── 냉장고에 붙일 사진 (휴대폰) ── 석 장이 처음부터 다 보인다 */
+/* ── 냉장고에 붙일 사진 (휴대폰) ── 세 장이 처음부터 다 보인다 */
 @media (max-width: 810px) {
   #book[data-view='yr-snap'] #left {
     display: none;
@@ -4843,7 +4843,7 @@
     display: none;
   }
 }
-/* 가장 작은 휴대폰의 방학. 전단지 석 장과 떠나는 날, 방학 사진 */
+/* 가장 작은 휴대폰의 방학. 전단지 세 장과 떠나는 날, 방학 사진 */
 @media (max-width: 810px) and (max-height: 620px) {
   #book[data-view='yr-fridge'] #shell,
   #book[data-view='yr-photo'] #shell {
@@ -5031,5 +5031,36 @@
   }
   #paper .yr-deal[data-open] .yr-sum p:not(.yr-total) b {
     font-size: 14px;
+  }
+}
+/* 눕힌 휴대폰(844x390). 화면 높이에서 뺄셈으로 정한 폭이 거의 0이 되어 그림이 손톱만 해지고, 밑의 말이 한 글자씩 꺾였다. */
+@media (min-width: 811px) and (max-height: 430px) {
+  #book[data-view^='yr-'] #shell {
+    min-height: calc(100vh - 90px);
+  }
+  .yr-lower .yr-shot {
+    width: min(100%, max(300px, calc((100vh - 120px) * 1.2)));
+  }
+  .yr-seat {
+    grid-template-columns: minmax(0, 1fr) 190px;
+    align-items: center;
+    width: min(100%, calc((100vh - 118px) * 1.7778 + 205px));
+  }
+  .yr-side {
+    padding: 13px 18px 15px;
+  }
+  #paper .yr-side h1 {
+    font-size: 21px;
+  }
+  /* 살짝 기울인 종이의 모서리가 화면 오른쪽 밖으로 나가지 않게 한다. */
+  #book:is([data-view='yr-form'], [data-view='yr-day']) #shell {
+    align-items: start;
+    padding: 6px 14px;
+  }
+}
+@media (min-width: 811px) and (max-width: 1060px) {
+  #book[data-view^='yr-'] {
+    overflow-x: hidden;
+    overflow-x: clip;
   }
 }

@@ -638,7 +638,7 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
       then: [
         {
           if: (s, x) => ['학원', '과외', '현강'].includes(x.방식),
-          t: '“{방식}에서 푼 거랑 숫자만 달랐어.” {아이}이/가 두 문제를 나란히 놓고 보여 줬다. 이번 달 {방식}비는 제값을 했다.',
+          t: '“{방식}에서 푼 거랑 거의 똑같은 게 나왔어.” {아이}이/가 두 문제를 나란히 놓고 보여 줬다. 이번 달 {방식}비는 하나도 안 아깝다.',
         },
         {
           if: (s, x) => ['학원', '과외', '현강'].includes(x.방식),

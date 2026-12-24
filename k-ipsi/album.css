@@ -662,7 +662,7 @@ button.fridgeStrip:hover:enabled {
 #under .finSnaps .snap figcaption {
   padding: 7px 3px 0;
 }
-/* 증명사진 넉 장: 사진관 하늘색 바탕에 흰 테두리 */
+/* 증명사진 네 장: 사진관 하늘색 바탕에 흰 테두리 */
 .finFaces {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1001,6 +1001,26 @@ button.finTurn small {
 #under .snap.finLast {
   width: min(340px, 78%);
   margin: 12px auto 0;
+}
+/* 마지막 장의 졸업 사진과 앨범에 걸린 액자. 넓은 화면에서만 나란히 선다. */
+.finPair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  align-items: center;
+  margin-top: 12px;
+}
+#under .finPair .snap.finLast {
+  flex: 0 1 300px;
+  margin: 0;
+}
+.finPair .finFrame {
+  flex: 1 1 250px;
+  margin: 0;
+  color: var(--ink);
+}
+#under .finPair .finFrame :is(b, small) {
+  color: inherit;
 }
 /* 결말은 몇 해 뒤 이야기까지 간다. ‘졸업 이번 달’에 멈춘 길 그림은 치운다. */
 #book:has(.finPaper) #road {
@@ -1741,7 +1761,7 @@ button.jumpCard {
   background: #b8601a;
 }
 @media (max-width: 480px) {
-  /* 사진 석 장이 한눈에 들어와야 고를 수 있다. 위의 그림을 낮추고 글을 두 줄까지만 보여 준다. */
+  /* 사진 세 장이 한눈에 들어와야 고를 수 있다. 위의 그림을 낮추고 글을 두 줄까지만 보여 준다. */
   #book:has(.snapPick, .snap.drop) .frame {
     --stage: 116px !important;
   }
@@ -2005,7 +2025,7 @@ button.jumpCard {
   }
 }
 
-/* 고를 사진을 크게 보인다. 휴대폰에서는 빈 달력 그림을 접어 석 장이 한눈에 들어온다. */
+/* 고를 사진을 크게 보인다. 휴대폰에서는 빈 달력 그림을 접어 세 장이 한눈에 들어온다. */
 @media (max-width: 480px) {
   #paper .snapPick button.snapCard {
     grid-template-columns: 138px 1fr;
@@ -2214,9 +2234,55 @@ button.jumpCard {
     margin: 0 0 8px;
     padding: 6px 16px 14px;
   }
-  .fin-one .finBill h3 {
-    margin: 0 0 5px;
-    padding-bottom: 5px;
+  /* 영수증의 제목은 바로 위 제목과 같은 말이고, 나머지는 앨범이나 창에서 다시 볼 수 있다. */
+  .fin-one .finBill h3,
+  .fin-one .finBill > p,
+  .fin-one .finDoor ul,
+  .fin-one .finSnaps figcaption span {
+    display: none;
+  }
+  .fin-one .finBill {
+    padding-block: 9px 8px;
+  }
+  .fin-one .finBill .total {
+    margin-top: 0;
+  }
+  .fin-one .finLetter {
+    --row: 27px;
+    --pad: 14px;
+  }
+  .fin-one .finOwed {
+    margin: 6px 0 0;
+    padding: 9px 14px;
+  }
+  .fin-one .finOwed p + p {
+    margin-top: 6px;
+    padding-top: 6px;
+  }
+  /* ‘문틀에 그은 줄 보기’를 누르면 그때 한 말도 같이 나온다. */
+  .finDoorSaid {
+    display: grid;
+    gap: 7px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .finDoorSaid b {
+    margin-right: 6px;
+    color: var(--pine);
+    font-family: Gal, monospace;
+    font-weight: 400;
+  }
+  /* 봉투에 든 사진은 한 장만 크게. 그날 일은 앨범에 적혀 있다. */
+  .fin-one .finSnaps {
+    margin: 6px 0 10px;
+  }
+  .fin-one .finSnaps .snap {
+    display: block;
+    width: 64%;
+    margin: 0 auto;
   }
   .fin-one .finBill ul {
     margin: 0 0 5px;
@@ -2591,6 +2657,21 @@ button.jumpCard {
   .fin-one .finNav {
     margin-top: 6px;
   }
+  .fin-one .finBody > p {
+    margin-bottom: 7px;
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  .fin-one .finName {
+    padding-block: 8px;
+  }
+  .fin-one .finName p,
+  .fin-one .finName h1 {
+    margin-block: 4px;
+  }
+  .fin-one .finMissed li {
+    padding-block: 3px;
+  }
   .fin-one .finAwards .aw {
     padding: 10px 12px 8px;
   }
@@ -2644,5 +2725,58 @@ button.jumpCard {
   .albumPop .bookDeeds .gold,
   .albumPop .bookDeeds button:last-child:nth-child(2) {
     grid-column: 1 / -1;
+  }
+}
+/* 폭이 좁은 창과 눕힌 휴대폰. 글이 놓이는 종이를 그림보다 넓게 둔다. */
+@media (min-width: 811px) and (max-width: 1060px) {
+  #shell:has(#paper.finPaper) {
+    grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+  }
+}
+/* 667x375 처럼 눕힌 휴대폰에서는 그림 옆에 글을 놓아야 글 여러 줄과 ‘계속 읽기’가 함께 보인다. */
+@media (max-width: 810px) and (max-height: 430px) and (orientation: landscape) {
+  main#book.fin-one {
+    max-width: none;
+  }
+  #book.fin-one #shell {
+    grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);
+    align-items: start;
+  }
+  #book.fin-one .frame {
+    height: calc(100vh - 128px);
+  }
+}
+/* 아주 작은 휴대폰. 한두 줄이 다음 화면으로 밀려나 빈 화면이 생기지 않게 사이를 좁히고, 안 겪은 큰일은 둘만 보여 준다. */
+@media (max-width: 810px) and (max-height: 620px) {
+  .fin-one .finMissed li:nth-child(n + 3) {
+    display: none;
+  }
+  .fin-one .finBody > p {
+    margin-bottom: 5px;
+    line-height: 1.5;
+  }
+  .fin-one .finName .finSay {
+    margin-top: 5px;
+    font-size: 15px;
+  }
+  .fin-one .finLetter {
+    --pad: 11px;
+    --row: 26px;
+  }
+  .fin-one .finLetter p {
+    font-size: 15px;
+  }
+  .fin-one .finLetter .finPs {
+    font-size: 14px;
+  }
+  .fin-one .finSnaps .snap {
+    width: 47%;
+  }
+  .fin-one .finStampRow {
+    margin-bottom: 6px;
+  }
+  .fin-one .finStampRow,
+  .fin-one .finOwed {
+    padding-block: 8px;
   }
 }

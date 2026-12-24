@@ -30,6 +30,10 @@ function deadlineView(item) {
     names = { 남은곳: colleges[late].title, 급한곳: colleges[soon].title, 값: item.regular ? 4 : 5 }
   const T = (text) => K.T(text, names)
   const steps = { white, awake, rush, over }
+  // 3.1 까지는 하얀 화면(white)이 먼저 나오고 치킨 시키는 장(chicken)이 따로 있었다. 거기서 끈 집은 접수증을 붙이는 장부터 이어진다.
+  // 빠진 한 장을 벌써 찾은 집은 찾은 결과를 그대로 다시 읽는다. 처음부터 물으면 같은 것을 두 번 받는다.
+  if (!item.all && item.step === 'white') item.said = null
+  if (item.step === 'chicken' && item.said) Object.assign(item, { step: 'white', said: { ...item.said, key: 'white', min: 4 } })
   if (!steps[item.step]) Object.assign(item, { step: 'white', said: null })
   // 냉장고에 붙일 접수증. 못 낸 한 장은 봉투에서 빠지므로 처음 본 대로 적어 둔다. 늘 같은 자리에 놓이지 않게 집마다 섞는다.
   item.all ??= [...new Set(list().includes(late) ? list() : [late, soon, ...list()])].sort(
@@ -86,12 +90,12 @@ function deadlineView(item) {
       const [say, then, fx] =
         how === 'seen'
           ? [
-              '접수증 한 장에 도장이 없는 걸 봤다',
-              '{남은곳} 원서는 저장만 하고 돈을 안 낸 거였다. 얼른 돈을 냈는데 이번에는 화면이 하얬다. 한 번 더 누르려는 {짝}을/를 말리고 접수 내역을 열었더니 번호가 나와 있었다. 5시 14분이었다.',
+              '“잠깐, 이건 ‘저장됨’이라고 적혀 있는데?”',
+              '{남은곳} 원서는 저장만 하고 돈을 안 낸 거였다. 얼른 돈을 냈는데 이번에는 화면이 하얬다. 한 번 더 누르려는 {짝}을/를 말리고 접수 내역을 열었더니 접수 번호가 나와 있었다. 5시 14분이었다.',
               '신뢰+3 부부+2 현금-2',
             ]
           : [
-              '“번호부터 하나씩 불러 봐.”',
+              '“접수 번호부터 하나씩 불러 봐.”',
               '다들 배고프다고 투덜거렸다. 그런데 {남은곳}에서 {아이}이/가 “어, 이건 번호가 없는데?” 했다. 저장만 하고 돈을 안 낸 거였다. 5시 31분에 접수 번호를 받았다.',
               '신뢰+1 스트레스+2 부부-1',
             ]
@@ -120,7 +124,7 @@ function deadlineView(item) {
     }
     const options = [
       ['“두 마리 시켜. 오늘은 그래도 돼.”', '', '현금-4 스트레스-3', leave('chicken', '현금-4 스트레스-3')],
-      ['“번호부터 하나씩 불러 봐.”', '20분쯤 걸려요', '스트레스+2 부부-1', () => find('call')],
+      ['“접수 번호부터 하나씩 불러 봐.”', '20분쯤 걸려요', '스트레스+2 부부-1', () => find('call')],
       ['“다들 고생했어. 나는 좀 누울게.”', '', '체력+3', leave('rest', '체력+3')],
     ]
     K.turn(
@@ -148,7 +152,7 @@ function deadlineView(item) {
       K.stay(item),
     )
     write(
-      K.head(tag + ', 5시 59분', '한 장이 남아 있었다', 'solo') +
+      K.head(tag + ', 5시 59분', '안 낸 원서가 한 장 있었다', 'solo') +
         '<p class="ad-did">노트북이 업데이트를 하느라 이제야 켜졌다. ' +
         T('{남은곳} 원서는 여섯 시까지만 받는다.') +
         '</p>' +
@@ -157,7 +161,7 @@ function deadlineView(item) {
     const start = (slow) => () => K.go(item, 'rush', { left: closingSeconds, at: 0, ticks: [], slow })
     K.turn(
       K.foot(
-        btn('“비켜 봐. 앉아, 앉아.”', start(false), 'gold primary wide') +
+        btn('“비켜 봐. 내가 할게.”', start(false), 'gold primary wide') +
           '<div class="ad-two">' +
           btn('천천히 하기<small>잘못 누를 때만 시간이 가요</small>', start(true), 'mint') +
           btn(
@@ -291,7 +295,7 @@ function deadlineView(item) {
           })
         mark()
       },
-      () => loading(T('돈 내는 창을 부르고 있어요.<br>{짝}이/가 “빨리, 빨리” 하고 노트북에 대고 말했다.'), 3, () => go(3)),
+      () => loading(T('결제 창을 불러오고 있어요.<br>{짝}이/가 “빨리, 빨리” 하고 노트북에 대고 말했다.'), 3, () => go(3)),
       () => {
         const right = 1000 + Math.floor(roll(s, '인증 번호') * 8999),
           text = String(right)
@@ -332,7 +336,7 @@ function deadlineView(item) {
               ).map(([label, run]) => btn(label, run, 'ad-key' + (/내역/.test(label) ? ' ad-yes' : ''))),
             ),
         ),
-      () => loading('접수 내역을 찾고 있어요.<br>셋 다 숨을 안 쉬었다.', 3, () => end(true)),
+      () => loading('접수 내역을 찾고 있어요.<br>셋 다 숨도 못 쉬고 화면만 봤다.', 3, () => end(true)),
     ]
     const go = (n) => {
       item.at = n
@@ -389,10 +393,10 @@ function deadlineView(item) {
           : {
               say: '“내 탓이야. 치킨부터 먹자고 한 건 나야.”',
               fx: '신뢰+4 체력-3',
-              then: '“나도 먹었어.” {아이}이/가 그렇게 말해 주니까 더 미안했다.',
+              then: '“나도 같이 먹었잖아.” {아이}이/가 그렇게 말해 주니까 더 미안했다.',
             },
         left && {
-          say: '“{장} 장은 냈잖아.”',
+          say: '“그래도 {장} 장은 냈잖아.”',
           fx: '스트레스-2 신뢰-2',
           then: '“낸 거 말고 이걸 못 냈잖아.” {아이}이/가 까만 화면만 봤다. 지금은 무슨 말을 해도 안 들릴 것 같다.',
         },
@@ -414,7 +418,7 @@ function deadlineView(item) {
       item.won === false ? '여섯 시에 창이 닫혔다' : '원서 마지막 날 오후',
       T(
         item.won === false
-          ? '{남은곳} 원서를 못 냈다. ' + closingSeconds + '초가 모자랐다.'
+          ? '{남은곳} 원서를 못 냈다. 접수 번호를 받기 전에 여섯 시가 됐다.'
           : item.won
             ? '{남은곳} 원서는 여섯 시가 되기 ' + item.left + '초 전에 들어갔다.'
             : '냉장고에 접수증을 붙이다가 빠진 한 장을 찾았다. {남은곳} 원서도 제시간에 냈다.',

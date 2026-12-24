@@ -294,7 +294,7 @@ const {
       { tab: 'trials' },
     )
   }
-  const countMonths = (weeks) => ['', '한', '두', '석', '넉', '다섯', '여섯', '일곱', '여덟', '아홉', '열'][Math.min(10, Math.max(1, Math.round(weeks / 4.3)))] + ' 달'
+  const countMonths = (weeks) => ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'][Math.min(10, Math.max(1, Math.round(weeks / 4.3)))] + ' 달'
 
   // ── 만난 아이 ──
   function natureShelf(n = 0) {
@@ -305,12 +305,12 @@ const {
         const who = [...new Set(seen.filter((k) => k.side === side).map((k) => k.child))]
         return who.length
           ? `<span class="on"><b>${w.name}</b><small>${who.map(calledName).join(', ')}</small></span>`
-          : '<span><b>아직 못 만났어요</b></span>'
+          : '<span><b>아직 못 본 성향</b></span>'
       })
       return `<li><h4>${icon(natureIcons[v.key], 22)}${v.ask}</h4><div>${cells.join('')}</div></li>`
     })
-    spread('만난 아이', 'kids', rows, 4, (t) => `<ul class="metKids">${t}</ul>`, n, {
-      lead: '<p class="small">키우면서 알아낸 성향이에요. 아이마다 달라요.</p>',
+    spread('아이 성향', 'kids', rows, 4, (t) => `<ul class="metKids">${t}</ul>`, n, {
+      lead: '<p class="small">키우면서 알아낸 아이 성향이에요. 아이마다 달라요.</p>',
     })
   }
 
@@ -336,7 +336,7 @@ const {
       btn(`<b>${v.lines[0]}</b><small>${v.stamp}, ${calledName(v.name)}</small>`, () => openNote(list, i, n), 'noteRow'),
     )
     spread('받은 쪽지', 'notes', rows, 6, (t) => `<div class="noteRows">${t}</div>`, n, {
-      lead: list.length ? '' : '<p class="small">며칠 쉬었다가 다시 켜면 아이가 쪽지를 남겨 둘 때가 있어요. 받은 쪽지는 여기에 모여요.</p>',
+      lead: list.length ? '' : '<p class="small">다음 날 다시 켜면 아이가 쪽지를 남겨 두었을 때가 있어요. 받은 쪽지는 여기에 모여요.</p>',
     })
   }
   function openNote(list, i, from) {
@@ -362,7 +362,7 @@ const {
       ['ends', '결말', `${found} / ${ends}`, 'family', endWall],
       ...(handy() && books.length ? [['books', '졸업한 아이들', String(books.length), 'album', kidsShelf]] : []),
       ['trials', '겪은 큰일', `${trials} / ${Object.keys(affairs).length}`, 'alert', trialWall],
-      ['kids', '만난 아이', `${sides} / ${kinds}`, 'heart', natureShelf],
+      ['kids', '아이 성향', `${sides} / ${kinds}`, 'heart', natureShelf],
       ['highs', '보낸 고등학교', `${Object.keys(all.highs).length} / ${Object.keys(highNames).length}`, 'cap', schoolShelf],
       ['notes', '받은 쪽지', `${notesOf().length}${typeof visit !== 'undefined' && visit.noteAll ? ' / ' + visit.noteAll : ''}`, 'letter', noteShelf],
     ]

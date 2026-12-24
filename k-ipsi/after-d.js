@@ -10,7 +10,7 @@ Object.assign(afterBook, {
   ],
   'g-yaja': [
     { t: '{아이}이/가 자율 학습을 마치고 열한 시가 다 돼서 들어왔다. 배고프다고 해서 만두를 구웠는데 씻고 나오더니 그냥 잔다. 그렇게 피곤한가 싶다.', place: 'kitchenNight', who: 'me', face: 'sleepy', run: 'walk', light: 'night' },
-    { t: '자율 학습을 사흘만 하기로 한 {아이}이/가 안 하는 날에도 도서관에 들렀다 온다. 집에 오면 눕게 돼서 그런단다. 저녁을 같이 먹자고 뺀 건데 좀 허탈하다.', place: 'door', who: 'me', face: 'home', run: 'walk' },
+    { t: '자율 학습을 3일만 하기로 한 {아이}이/가 안 하는 날에도 도서관에 들렀다 온다. 집에 오면 눕게 돼서 그런단다. 저녁을 같이 먹자고 뺀 건데 좀 허탈하다.', place: 'door', who: 'me', face: 'home', run: 'walk' },
     { t: '자율 학습 대신 집에서 하겠다던 {아이}이/가 저녁 먹고 소파에서 잠들었다. 학교에 남은 애들은 지금도 앉아 있을 텐데 싶어서 깨웠더니 짜증을 낸다.', place: 'living', who: 'me', face: 'sulky', run: 'sleep', light: 'night' },
   ],
   'g-first': [
@@ -178,7 +178,7 @@ Object.assign(afterBook, {
   ],
   'p-sci-camp': [
     { t: '한 달 200만 원짜리 대비반에 다니는 {아이}이/가 차에서 저녁을 먹다가 잠들었다. 젓가락을 쥐고 잔다. 남은 김밥은 내가 먹었다.', place: 'carsNight', who: 'me', face: 'sleepy', run: 'sleep', emote: 'zzz', light: 'night' },
-    { t: '학교에서 하던 달걀 껍데기 실험을 {아이}이/가 집에서도 한다. 식초를 한 병 다 써서 부엌에서 사흘째 신 냄새가 난다.', place: 'kitchen', who: 'child', face: 'focus', run: 'write' },
+    { t: '학교에서 하던 달걀 껍데기 실험을 {아이}이/가 집에서도 한다. 식초를 한 병 다 써서 부엌에서 3일째 신 냄새가 난다.', place: 'kitchen', who: 'child', face: 'focus', run: 'write' },
     { t: '서점에서 사 온 어려운 문제집에서 우리가 못 푼 문제가 열일곱 개 모였다. {아이}이/가 그것만 적어서 수학 선생님께 여쭤보러 갔다.', place: 'desk', who: 'child', face: 'focus', run: 'write' },
   ],
   'p-lang-form': [
@@ -288,7 +288,7 @@ Object.assign(afterBook, {
   ],
   'g-sci-paper': [
     { t: '온도계가 틀렸다고 발표한 뒤로 다른 조 애들이 {아이}한테 온도계를 봐 달라고 온단다. 집에 와서는 우리 집 체온계도 재 봤다. 그것도 틀렸다.', place: 'living', who: 'child', face: 'proud', run: 'write' },
-    { t: '실험을 나흘 만에 다시 한 {아이}이/가 집에 와서 열네 시간을 잤다. 일어나서 처음 한 말이 새로 산 온도계는 잘 맞는다는 거였다.', place: 'room', who: 'child', face: 'sleepy', run: 'sleep', emote: 'zzz', light: 'day' },
+    { t: '실험을 4일 만에 다시 한 {아이}이/가 집에 와서 열네 시간을 잤다. 일어나서 처음 한 말이 새로 산 온도계는 잘 맞는다는 거였다.', place: 'room', who: 'child', face: 'sleepy', run: 'sleep', emote: 'zzz', light: 'day' },
     { t: '실험 숫자만 고쳐서 내자던 애가 {아이} 앞에 식판을 들고 와 앉았단다. 선생님께 일렀다고 밥을 따로 먹던 애다. 온도계 얘기는 서로 안 했다고 한다.', place: 'dinner', who: 'me', face: 'home', run: 'talk' },
   ],
   'g-sci-doctor': [
@@ -318,13 +318,13 @@ Object.assign(afterBook, {
     { t: '문과에서도 뽑는 과를 찾아 준 뒤로 {아이}이/가 나한테 대학 얘기를 안 한다. 책상 위에는 제가 따로 뽑아 온 이과 안내문이 있었다.', place: 'desk', who: 'meOnly', run: 'rest', emote: '...' },
   ],
   'g-lang-fee': [
-    { t: '연수를 가기로 한 {아이}이/가 벌써 여행 가방을 꺼내 놨다. 여름까지 석 달도 더 남았다. 세탁기는 오늘도 덜덜거린다.', place: 'room', who: 'child', face: 'cheer', run: 'walk', emote: '♪', if: (s) => s.turn < 98 },
+    { t: '연수를 가기로 한 {아이}이/가 벌써 여행 가방을 꺼내 놨다. 여름까지 세 달도 더 남았다. 세탁기는 오늘도 덜덜거린다.', place: 'room', who: 'child', face: 'cheer', run: 'walk', emote: '♪', if: (s) => s.turn < 98 },
     { t: '연수를 안 가는 {아이}이/가 중국어 자격시험을 접수했다. 시험비는 세뱃돈으로 냈단다. 접수 문자가 내 폰으로도 와서 알았다.', place: 'chat', who: 'child', face: 'quiet', run: 'phone' },
     { t: '연수비를 보탠 {아이}이/가 가서 쓸 돈을 모은다고 떡볶이도 안 사 먹는다. 보다 못해 만 원을 줬더니 그것도 저금통에 넣었다.', place: 'living', who: 'me', face: 'focus', run: 'rest', emote: '돈' },
   ],
   'g-lang-guest': [
     { t: '우리 집에서 지내고 간 중국 학생이 거기 짜장면 사진을 보내왔다. 우리 집에서 먹은 맛이 아니란다. {아이}이/가 또 오라고 답장을 썼다.', place: 'chat', who: 'child', face: 'cheer', run: 'phone' },
-    { t: '우리가 싸 준 김을 중국 학생이 사흘 만에 다 먹었다고 연락했다. {아이}이/가 더 보내 주자고 해서 스무 봉지를 샀다. 김보다 부치는 값이 더 나왔다.', place: 'store', who: 'me', face: 'home', run: 'talk', emote: '돈' },
+    { t: '우리가 싸 준 김을 중국 학생이 3일 만에 다 먹었다고 연락했다. {아이}이/가 더 보내 주자고 해서 스무 봉지를 샀다. 김보다 부치는 값이 더 나왔다.', place: 'store', who: 'me', face: 'home', run: 'talk', emote: '돈' },
     { t: '{아이}이/가 집에 왔던 중국 학생이랑 아직도 연락한다. 버스를 반대로 탄 얘기를 하면서 웃는다. 나는 그 밤만 생각하면 지금도 속이 탄다.', place: 'chat', who: 'child', face: 'giggle', run: 'phone' },
   ],
   // ── g-art. 예고와 체고 ──

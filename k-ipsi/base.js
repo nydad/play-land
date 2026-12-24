@@ -369,7 +369,7 @@ function makeFamily(options, seed) {
     truths: {},
     slides: {},
     after: [],
-    // 냉장고 배치표: 내 욕심을 붙인 칸, 켜진 맨 윗칸, 지금 방향으로 석 달에 느는 점수
+    // 냉장고 배치표: 내 욕심을 붙인 칸, 켜진 맨 윗칸, 지금 방향으로 세 달에 느는 점수
     magnet: 4,
     lamp: null,
     lampNews: null,

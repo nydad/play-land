@@ -160,7 +160,7 @@ Object.assign(afterBook, {
   ],
   'h-post-back': [
     { t: '파견에서 돌아오면서 {짝}이/가 {시댁}에서 받아 온 김치통이 아직 가득하다. 저녁마다 셋이 그걸로 김치찌개를 끓여 먹는다.', place: 'dinner', who: 'family', face: 'home', run: 'rest', fx: '부부+1' },
-    { t: '석 달 만에 {짝}이/가 빨래를 맡았는데 {아이} 흰 체육복이 분홍색이 됐다. {아이}이/가 이걸 어떻게 입냐고 했다. 새로 사러 셋이 같이 나갔다.', place: 'store', who: 'family', face: 'giggle', run: 'walk', emote: '땀' },
+    { t: '세 달 만에 {짝}이/가 빨래를 맡았는데 {아이} 흰 체육복이 분홍색이 됐다. {아이}이/가 이걸 어떻게 입냐고 했다. 새로 사러 셋이 같이 나갔다.', place: 'store', who: 'family', face: 'giggle', run: 'walk', emote: '땀' },
     { t: '파견에서 돌아온 {짝}이/가 짐 가방을 아직 다 안 풀었다. 거실 구석에 그대로 있는데 내가 치우면 싸울 것 같아서 옆으로 밀어 놓고 청소기만 돌렸다.', place: 'living', who: 'meOnly', face: 'quiet', run: 'walk', emote: '...', fx: '부부-1' },
   ],
   'h-bed': [
@@ -189,7 +189,7 @@ Object.assign(afterBook, {
   ],
   'h-ring': [
     { t: '안 팔고 남긴 돌반지가 장롱에 안 보여서 온 집을 뒤졌다. {아이}이/가 자기 서랍에 옮겨 놨다고 한다. 또 팔까 봐 걱정이 됐나 보다.', place: 'room', who: 'me', face: 'startled', run: 'walk', emote: '!' },
-    { t: '건강검진에서 위내시경을 다시 하자고 해서 사흘 동안 잠을 못 잤다. 괜찮다는 연락은 받았지만 암보험을 깬 게 후회됐다. {짝}도 같은 생각인 것 같다.', place: 'clinic', who: 'couple', face: 'uneasy', run: 'rest', emote: '...', fx: '짜증+2' },
+    { t: '건강검진에서 위내시경을 다시 하자고 해서 3일 동안 잠을 못 잤다. 괜찮다는 연락은 받았지만 암보험을 깬 게 후회됐다. {짝}도 같은 생각인 것 같다.', place: 'clinic', who: 'couple', face: 'uneasy', run: 'rest', emote: '...', fx: '짜증+2' },
     { t: '학원을 끊은 뒤로 {아이}이/가 저녁마다 식탁에서 문제집을 푼다. 채점은 내가 하는데 답지를 봐도 모르는 게 많다. 모르는 건 {아이}이/가 학교에 가서 물어 온다.', place: 'kitchenNight', who: 'me', face: 'uneasy', run: 'write', emote: '?' },
   ],
   'h-fridge': [
@@ -251,8 +251,8 @@ Object.assign(afterBook, {
     { t: '잔소리를 하다가 멈췄다. {아이}이/가 통화하면서 흉내 내던 내 말투가 그대로 나왔다. {아이}은/는 왜 하다 마냐며 그게 더 무섭다고 한다.', place: 'kitchen', who: 'me', face: 'startled', run: 'talk', emote: '!' },
   ],
   'h-asked': [
-    { t: '그만둔 학원에서 빈자리가 났다고 문자가 왔다. 석 달이나 기다려서 넣은 데였다. {아이}은/는 그 시간에 낮잠을 잔다. 나만 아까워서 문자를 자꾸 본다.', place: 'living', who: 'me', face: 'sleepy', run: 'sleep', emote: 'zzz' },
-    { t: '다 그만두라고 했다가 도로 보낸 학원에서 나흘 치 숙제가 한꺼번에 왔다. {아이}이/가 내 탓이라는데 할 말이 없어서 옆에 앉아 채점을 해 줬다.', place: 'kitchenNight', who: 'me', face: 'sulky', run: 'write', emote: '욱' },
+    { t: '그만둔 학원에서 빈자리가 났다고 문자가 왔다. 세 달이나 기다려서 넣은 데였다. {아이}은/는 그 시간에 낮잠을 잔다. 나만 아까워서 문자를 자꾸 본다.', place: 'living', who: 'me', face: 'sleepy', run: 'sleep', emote: 'zzz' },
+    { t: '다 그만두라고 했다가 도로 보낸 학원에서 4일 치 숙제가 한꺼번에 왔다. {아이}이/가 내 탓이라는데 할 말이 없어서 옆에 앉아 채점을 해 줬다.', place: 'kitchenNight', who: 'me', face: 'sulky', run: 'write', emote: '욱' },
     { t: '앞이 벌어진 운동화를 새로 사 줬더니 {아이}이/가 값부터 보고 반품되냐고 물었다. 우리 집 형편을 다 아는 거다. 그런 걱정은 안 시키고 싶었는데.', place: 'door', who: 'me', face: 'uneasy', run: 'rest', emote: '돈', fx: '스트레스+1' },
   ],
   'h-umbrella': [
@@ -365,7 +365,7 @@ Object.assign(afterBook, {
   ],
   'c-fork-lang': [
     { t: '외고에 낸 자기소개서를 {아이}이/가 다시 읽다가 “이건 내 말투가 아닌데” 했다. 내가 넣어 준 줄이다. 면접에서 그걸 물어볼까 봐 둘 다 걱정이다.', place: 'desk', who: 'me', face: 'uneasy', run: 'talk', emote: '땀' },
-    { t: '외고에 보낸 엄마 얘기를 들은 뒤로 {아이}이/가 여섯 시에 일어나 보는 중이다. 사흘은 일어났고 오늘은 내가 깨웠다. 그 엄마가 대단해 보인다.', place: 'room', who: 'me', face: 'sleepy', run: 'sleep', light: 'day' },
+    { t: '외고에 보낸 엄마 얘기를 들은 뒤로 {아이}이/가 여섯 시에 일어나 보는 중이다. 3일은 일어났고 오늘은 내가 깨웠다. 그 엄마가 대단해 보인다.', place: 'room', who: 'me', face: 'sleepy', run: 'sleep', light: 'day' },
     {
       t: '외고 원서를 안 쓰기로 한 뒤로 {아이}이/가 영어책 말고 만화책만 본다. 푹 쉬게 두려고 했는데 일반고는 언제 쓰냐고 먼저 물어본다.',
       place: 'living', who: 'me', face: 'home', run: 'rest',
@@ -374,7 +374,7 @@ Object.assign(afterBook, {
   ],
   'c-fork-jasa': [
     { t: '별마루고에 원서를 낸 뒤로 {아이}이/가 자기 전에 면접 대답을 혼자 중얼거린다. 문 앞에서 듣다가 들켜서 화장실에 가던 척했다.', place: 'hallway', who: 'me', face: 'shy', run: 'talk', emote: '땀', light: 'night' },
-    { t: '전에 만났던 별마루고 학생한테 {아이}이/가 면접 때 뭘 입고 갔냐고 물어봤다. 교복이라는 답이 왔다. 그걸 못 물어봐서 사흘을 고민했단다.', place: 'chat', who: 'child', face: 'shy', run: 'phone' },
+    { t: '전에 만났던 별마루고 학생한테 {아이}이/가 면접 때 뭘 입고 갔냐고 물어봤다. 교복이라는 답이 왔다. 그걸 못 물어봐서 3일을 고민했단다.', place: 'chat', who: 'child', face: 'shy', run: 'phone' },
     {
       t: '별마루고를 안 쓰기로 한 {아이}이/가 집 앞 고등학교에 다니는 선배한테 몇 시에 일어나냐고 물어봤단다. 8시는 늦는다는 말에 조금 실망했다.',
       place: 'street', who: 'mate', face: 'home', run: 'talk',
@@ -534,7 +534,7 @@ Object.assign(afterBook, {
   ],
   'd-laundry': [
     {
-      t: '{아이}이/가 원서 얘기는 {짝}한테 직접 하겠다더니 나흘째 말을 못 꺼낸다. 욕실 앞까지 따라갔다가 그냥 돌아온다. 보고 있는 내가 다 답답하다.',
+      t: '{아이}이/가 원서 얘기는 {짝}한테 직접 하겠다더니 4일째 말을 못 꺼낸다. 욕실 앞까지 따라갔다가 그냥 돌아온다. 보고 있는 내가 다 답답하다.',
       w: 1, if: (s) => month(s) === 9 && s.week < 3, place: 'hallway', who: 'me', face: 'uneasy', run: 'rest', emote: '땀',
       slip: { t: '{아이}이/가 가고 싶다는 과 때문에 한바탕한 뒤로 {짝}이/가 그 과를 몰래 찾아본다. 검색한 걸 안 지워서 알았다. {아이}한테는 말을 꺼내려다 만다.', place: 'screen', who: 'partnerOnly', face: 'quiet', run: 'rest', light: 'night' },
     },
@@ -543,7 +543,7 @@ Object.assign(afterBook, {
   ],
   'd-chuseok-again': [
     { t: '휴학한 사촌이 {아이}한테 안대를 보내 줬다. {아이}은/는 점심시간마다 그걸 쓰고 엎드려 잔다. 작은아버지는 추석에 둘이 공부 얘기를 한 줄로만 아신다.', place: 'classroom', who: 'child', face: 'sleepy', run: 'sleep', emote: 'zzz' },
-    { t: '휴학한 사촌이 나한테 문자를 보냈다. ‘저 다음 주부터 빵집에서 일해요. 아빠한테는 비밀이요.’ {짝}한테는 말해도 되나 사흘째 고민 중이다.', place: 'chat', who: 'meOnly', face: 'uneasy', run: 'phone', emote: '땀', fx: '짜증+1' },
+    { t: '휴학한 사촌이 나한테 문자를 보냈다. ‘저 다음 주부터 빵집에서 일해요. 아빠한테는 비밀이요.’ {짝}한테는 말해도 되나 3일째 고민 중이다.', place: 'chat', who: 'meOnly', face: 'uneasy', run: 'phone', emote: '땀', fx: '짜증+1' },
     { t: '밤에 {아이}이/가 사촌이랑 통화하다가 나를 보고 끊었다. 무슨 얘기냐고 물어도 됐다고만 한다. 추석날 사촌이랑 얘기하는데 공부하라고 부른 게 아직도 서운한 것 같다.', place: 'kitchenNight', who: 'me', face: 'quiet', run: 'phone', emote: '...', light: 'night', fx: '신뢰-1' },
   ],
   'd-until': [
@@ -557,7 +557,7 @@ Object.assign(afterBook, {
     { t: '수능 날 {아이}이/가 안 가져간 새 보온통은 이제 {짝}이/가 쓴다. 점심에 뚜껑이 안 열려서 국을 그대로 들고 왔고, 저녁에 {아이}이/가 매달려서 열었다.', place: 'kitchen', who: 'family', face: 'giggle', run: 'rest', emote: '!' },
   ],
   'e-until': [
-    { t: '{짝}과/와 싸우러 놀이터에 나갔다가 추워서 10분 만에 들어왔다. 들어오고 나니 뭐 때문에 싸웠는지도 잘 생각이 안 난다.', place: 'door', who: 'family', face: 'home', run: 'walk', light: 'night' },
+    { t: '싸울 일이 생겨서 {짝}과/와 밖에 나가려는데 {아이}이/가 “춥다, 목도리 하고 가” 했다. 둘 다 웃어 버려서 그날은 안 싸웠다.', place: 'door', who: 'family', face: 'home', run: 'walk', light: 'night' },
     { t: '{아이}은/는 집에 오면 우리 둘 얼굴부터 살핀다. 어제는 {짝}하고 양파를 까다가 눈물이 났는데 싸운 거냐고 물었다. 아니라고 몇 번을 말해 줬다.', place: 'kitchenNight', who: 'family', face: 'uneasy', run: 'rest', emote: '?' },
     { t: '{아이}이/가 저녁을 먹고 들어온다고 문자를 보냈다. 이번 주에 네 번째다. {짝}과/와 둘이 먹으니 할 말도 없어서 텔레비전만 봤다.', place: 'dinner', who: 'couple', face: 'quiet', run: 'rest', emote: '...', fx: '신뢰-1' },
   ],

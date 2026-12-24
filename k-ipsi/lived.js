@@ -36,9 +36,12 @@ const { keepLived, gatherLived, livedOf, missedOf, affairTip, hideName, homeMark
   }
 
   // 끝 이야기의 제목이 그대로 ‘우리 집이 어떻게 넘겼는지’ 한 줄이다.
-  function rowOf(z, id, how) {
+  function rowOf(home, id, how) {
     const e = affairs[id],
       ending = storyOf(how === 'good' ? e.good : how === 'bad' ? e.bad : e.away || ''),
+      // 이어받은 저장에서 뒤늦게 적을 때도 그 일이 끝난 달로 돌아가서 적는다. 지금 달로 적으면 친구 이름과 학기가 그때와 달라진다.
+      ended = home.seen?.[ending?.id],
+      z = ended < home.turn ? { ...home, turn: ended, affair: { id } } : home,
       opening = storyOf(e.open),
       worded = (t, extra) => quietly(() => (typeof t === 'function' || typeof t === 'string' ? tell(z, t, extra) : '')),
       value = (v) => quietly(() => (typeof v === 'function' ? v(z) : v)),
@@ -147,7 +150,7 @@ const { keepLived, gatherLived, livedOf, missedOf, affairTip, hideName, homeMark
       home = e.girl === true ? '딸을 키우면 ' : e.girl === false ? '아들을 키우면 ' : ''
     return {
       hint: quietly(() => tell(recordFamily({}), e.hint, { 아이: '아이', 친구: '단짝', 짝: '배우자' })),
-      when: `${home}${spanWords(e)} 올 수 있어요`,
+      when: `${home}${spanWords(e)} 생길 수 있어요`,
       short: spanShort(e),
     }
   }

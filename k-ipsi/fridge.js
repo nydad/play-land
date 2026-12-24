@@ -17,7 +17,7 @@ const { fridgeDoor, ladderRow, ladderStrip, wayWord, fridgeRefresh, fridgeSheet,
   // 표 위에 붙는 한마디
   function headline(s, look = ladder(s)) {
     if (s.registered != null) return `갈 곳은 <b>${colleges[s.registered].title}</b>`
-    if (look.cells.some((c) => c.mail)) return '봉투가 붙은 칸에 원서를 냈어요'
+    if (look.cells.some((c) => c.mail)) return '원서를 낸 칸에 봉투가 붙어 있어요'
     if (finished(s)) return '이제 기다리는 일만 남았어요'
     if (!look.clear) return '이대로면 어디쯤인지 아직 몰라요'
     // 초등과 중학생 집의 자리는 고3까지 자랐을 때를 셈한 것이다. 지금 등수로 거기에 간다는 말로 읽히면 안 된다.
@@ -162,8 +162,8 @@ const { fridgeDoor, ladderRow, ladderStrip, wayWord, fridgeRefresh, fridgeSheet,
       face: by === 'parent' ? (note.move > 0 ? 'home' : 'sulky') : note.move < 0 ? 'uneasy' : row && highLevel(row[1]) > 1 ? 'cheer' : 'focus',
     }
   }
-  // 이대로 석 달을 보내면 어디쯤 설까. 는 실력만 얹어서 같은 셈을 한 번 더 한다. 계절 화면(season.js)이 카드마다 부른다.
-  // 공고는 성적이 아니라 꾸준함과 스스로 하기를 봐서 석 달 뒤를 미리 말하지 못한다. 그때는 지금 자리만 보여 준다.
+  // 이대로 세 달을 보내면 어디쯤 설까. 는 실력만 얹어서 같은 셈을 한 번 더 한다. 계절 화면(season.js)이 카드마다 부른다.
+  // 공고는 성적이 아니라 꾸준함과 스스로 하기를 봐서 세 달 뒤를 미리 말하지 못한다. 그때는 지금 자리만 보여 준다.
   function aimThen(s, growth, months = 3) {
     const a = aimOf(s)
     if (!a || a.won || a.kind === 'local') return null
@@ -175,7 +175,7 @@ const { fridgeDoor, ladderRow, ladderStrip, wayWord, fridgeRefresh, fridgeSheet,
       move = aimMove(aimRow(s), row)
     return { ...a, from: a.at, at: move ? footing(row) : a.at, move, level: highLevel(row[1]), word: highWords[highLevel(row[1])], face: move < 0 ? 'uneasy' : move > 0 ? 'cheer' : a.face }
   }
-  const aimMoved = (move) => (move > 0 ? '▲ 석 달 전보다 가까워졌어요' : move < 0 ? '▼ 석 달 전보다 멀어졌어요' : '')
+  const aimMoved = (move) => (move > 0 ? '▲ 세 달 전보다 가까워졌어요' : move < 0 ? '▼ 세 달 전보다 멀어졌어요' : '')
   // 길 하나. 아이 얼굴이 학교 쪽으로 가 있을수록 붙기 쉽다.
   // 가까움을 적은 말은 아이가 없는 쪽 하늘에 뜬다.
   const arrowOf = (move) => (move ? `<em data-move="${move > 0 ? 'up' : 'down'}">${move > 0 ? '▲' : '▼'}</em>` : '')
@@ -208,6 +208,9 @@ const { fridgeDoor, ladderRow, ladderStrip, wayWord, fridgeRefresh, fridgeSheet,
     if (!pinned(s)) return ''
     const a = aimOf(s)
     if (a) return `<b>${a.school}</b> ${a.word}${a.move ? (a.move > 0 ? ' ▲' : ' ▼') : ''}`
+    // 접힌 줄에는 칸이 안 보인다. 봉투가 붙은 칸 대신 몇 장 냈는지를 적는다.
+    const mails = s.registered == null ? ladder(s).cells.reduce((n, c) => n + (c.mail || 0), 0) : 0
+    if (mails) return `원서 <b>${mails}장</b>을 냈어요`
     return headline(s).replace(/^지금 /, '')
   }
   // 휴대폰의 접힌 가족 판에 들어가는 두 줄. 칸만 있으면 무슨 표인지 모른다.
@@ -228,7 +231,7 @@ const { fridgeDoor, ladderRow, ladderStrip, wayWord, fridgeRefresh, fridgeSheet,
     return `<span class="fr-head"><i>배치표</i><span>${headline(s, look)}</span><small>${tail(s, look)}</small></span>${ladderRow(s, pace)}${key(s, look)}`
   }
   // 달 수를 읽는 대로 적는다.
-  const months = ['', '한', '두', '석', '넉', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한', '열두']
+  const months = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한', '열두']
   const promisesOf = (s) => (typeof rulesOf === 'function' ? rulesOf(s) : [])
   const until = ({ left }) => (left <= 1 ? '이번 달까지예요' : `${months[left] ? months[left] + ' 달' : left + '달'} 남았어요`)
 
@@ -288,9 +291,9 @@ const { fridgeDoor, ladderRow, ladderStrip, wayWord, fridgeRefresh, fridgeSheet,
     const rule = promisesOf(s).at(-1)
     if (rule) return `<b>${rule.say}</b><span>우리 집 약속, ${until(rule)}</span>`
     const late = [
-      ['us', monthsSince(s, 'us'), tell(s, '{짝}과/와 단둘이 밥 먹기')],
-      ['near', monthsSince(s, 'near'), tell(s, '{아이} 옆에 앉기')],
-      ['info', monthsSince(s, 'info'), '설명회 가 보기'],
+      ['us', putOff(s, 'us'), tell(s, '{짝}과/와 단둘이 밥 먹기')],
+      ['near', putOff(s, 'near'), tell(s, '{아이} 옆에 앉기')],
+      ['info', putOff(s, 'info'), '설명회 가 보기'],
     ]
       .filter(([k, n]) => n >= 6 && k !== s.role && !on(s, 'separate'))
       .sort((a, b) => b[1] - a[1])[0]

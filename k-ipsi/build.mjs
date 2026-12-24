@@ -9,7 +9,7 @@ import { description, direct, gather, report, root, run, shell, swap, title } fr
 const types = { woff2: 'font/woff2', webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml' }
 // 풀리기 전까지 보이는 화면
 const wait = `html{background:#23243f}body{visibility:hidden}noscript{visibility:visible;color:#fff}
-html::before{content:'게임을 펼치고 있어요';position:fixed;inset:45% 0 auto;text-align:center;color:#fff;font:16px sans-serif}`
+html::before{content:'게임을 불러오고 있어요';position:fixed;inset:45% 0 auto;text-align:center;color:#fff;font:16px sans-serif}`
 // 눌러 담은 스타일과 스크립트를 풀어 넣는다. 이 코드만 눌리지 않은 채 들어간다.
 const unpack = `(async () => {
   const bytes = Uint8Array.from(atob(document.querySelector('#packed').textContent), (c) => c.charCodeAt(0))

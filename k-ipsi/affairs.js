@@ -32,7 +32,7 @@
 //   beats    [{ id, after: 앞 이야기 뒤로 몇 주, if: (s, a) => 올까 }]
 //   good · bad  잘 넘긴 끝과 못 막은 끝의 이야기 id       min · max  아무리 빨라도, 아무리 끌어도 몇 주
 //   later    { good: [id, 몇 달 뒤], bad: [id, 몇 달 뒤] }
-//   wake     { good: [줄], bad: [줄] } 끝난 뒤 석 달 동안 서너 주에 하나씩 흐르는 줄. 모양은 lines 와 같다
+//   wake     { good: [줄], bad: [줄] } 끝난 뒤 세 달 동안 서너 주에 하나씩 흐르는 줄. 모양은 lines 와 같다
 //   scar     [이름, 한 문장] 못 막은 일이 한 해 동안 남기는 자리. 가족 판과 냉장고에 붙는다
 //   away     이사해서 전학하면 오는 끝 이야기의 id. '' 이면 이사하는 날 말없이 접는다
 //   clash    이 일이 벌어지는 동안 오면 말이 안 되는 이야기의 id 들
@@ -634,10 +634,10 @@ function affairTale(s) {
     r.learned?.text,
   ].filter(Boolean)
   return [
-    row(view.text, view, { back: name + '. ' + view.title, tale: '', ...(first ? { why: '가벼운 날은 이렇게 멈추지 않고, 그동안 자주 고른 쪽으로 저절로 골라요. 직접 고르고 싶으면 메뉴에서 ‘작은 일은 저절로 지나가기’를 끄세요.' } : {}) }),
+    row(view.text, view, { back: view.title.includes(name) ? view.title : name + '. ' + view.title, tale: '', ...(first ? { why: '가벼운 날은 이렇게 멈추지 않고, 그동안 자주 고른 쪽으로 저절로 골라요. 직접 고르고 싶으면 메뉴에서 ‘작은 일은 저절로 지나가기’를 끄세요.' } : {}) }),
     row(r.then, r, {
       back: r.say,
-      did: '늘 하던 대로: ' + r.say,
+      did: '내가 한 일: ' + r.say,
       moved: r.moved.toSorted((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 3),
       ...(why.length ? { why: why.join(' '), whyTone: a?.over ? (a.over === 'good' ? 'good' : 'bad') : a && a.now > a.was ? 'bad' : 'good' } : {}),
       ...(r.learned?.nature ? { nature: r.learned.nature } : {}),
@@ -1072,7 +1072,7 @@ function affairLine(s) {
   return sceneLine(s, 'affair', r, { affair: true, ...(first && e.why ? { why: tell(s, e.why), whyTone: 'bad' } : {}) })
 }
 
-// 끝난 큰일은 석 달 동안 서너 주에 한 번씩 되돌아온다. 다 끝난 줄 알았는데 급식실에서 다시 생각나는 식이다.
+// 끝난 큰일은 세 달 동안 서너 주에 한 번씩 되돌아온다. 다 끝난 줄 알았는데 급식실에서 다시 생각나는 식이다.
 function wakeLine(s) {
   const w = s.wake,
     rows = affairs[w?.id]?.wake?.[w?.how]

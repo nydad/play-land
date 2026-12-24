@@ -380,7 +380,7 @@ const {
           'giggle',
           [
             '하루에 열두 시간을 잔다',
-            '사흘 연속 영화를 보러 갔다',
+            '3일 연속 영화를 보러 갔다',
             '문제집을 묶어 현관에 내놨다',
             '머리를 무슨 색으로 할지 고민한다',
           ],
@@ -399,7 +399,7 @@ const {
           ],
         ],
         [
-          // 수능을 석 달 앞둔 8월은 방학이 아니다.
+          // 수능을 세 달 앞둔 8월은 방학이 아니다.
           (s) => isVacation(s) && !(year(s) === 9 && !s.sat),
           'giggle',
           [
@@ -683,7 +683,7 @@ const {
         [
           (s) => year(s) === 9 && !s.sat,
           'listen',
-          ['수능 날 도시락 반찬을 석 달째 고민한다', '수능이 며칠 남았는지 나 혼자 센다'],
+          ['수능 날 도시락 반찬을 세 달째 고민한다', '수능이 며칠 남았는지 나 혼자 센다'],
         ],
         [
           (s) => stage(s) === 3 && !finished(s),
@@ -743,7 +743,7 @@ const {
           (s) => s.partner.mode === 'work',
           'tired',
           [
-            '사흘째 야근이라 얼굴을 못 봤다',
+            '3일째 야근이라 얼굴을 못 봤다',
             '밤 열한 시에 들어와 컵라면을 먹는다',
             '“먼저 먹어” 문자가 매일 온다',
             '식탁에서도 회사 메일을 본다',
@@ -771,7 +771,7 @@ const {
           (s) => s.partner.mode === 'care',
           'smile',
           [
-            '카레를 끓였다. 나흘은 먹겠다',
+            '카레를 끓였다. 4일은 먹겠다',
             '저녁은 맡기라더니 배달 앱을 켠다',
             '김치볶음밥에 달걀을 두 개 올렸다',
             '된장찌개를 끓였는데 두부를 빼먹었다',
@@ -833,7 +833,7 @@ const {
   // 수와 단위가 줄 끝에서 갈라지지 않게 붙인다.
   const together = (text) =>
     text.replace(
-      /(^| )(한|두|세|석|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두|열네|몇) (?=[가-힣])/g,
+      /(^| )(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두|열네|몇) (?=[가-힣])/g,
       '$1$2\u00a0',
     )
   // 한 달 동안은 같은 줄을 보이고, 달이 바뀌면 요즘 안 쓴 줄로 넘어간다.
@@ -1178,7 +1178,7 @@ const {
     부부: (s) => [
       [apart(s), '따로 지내서'],
       [s.현금 < 0, '돈 때문에'],
-      [monthsSince(s, 'us') >= 5, `둘이 외출한 지 ${monthsSince(s, 'us')}달 돼서`],
+      [putOff(s, 'us') >= 5, `둘이 외출한 지 ${putOff(s, 'us')}달 돼서`],
       [s.role === 'work', '야근 때문에'],
     ],
   }
@@ -2056,7 +2056,7 @@ const {
     성실: [
       [75, '시키지 않아도 매일 해요'],
       [62, '한번 시작하면 일주일은 가요'],
-      [48, '한번 시작하면 사흘은 가요'],
+      [48, '한번 시작하면 3일은 가요'],
       [32, '하루 하고 이틀 쉬어요'],
       [0, '계획표를 짜는 데까지는 해요'],
     ],
@@ -2380,7 +2380,7 @@ const {
       (typeof bookmarks === 'function' && !preview
         ? btn('여기서 저장해 두기', () => bookmarks(), 'mint wide fp-save')
         : '') +
-      section('키 재는 문틀', height) +
+      section('문틀에 잰 키', height) +
       section('올해의 사진', snaps) +
       section(
         '앨범',
@@ -2465,7 +2465,7 @@ const {
     const turns = [...album, ...lately, ...s.keepsakes].map((r) => Math.floor(r.turn / 12)),
       all = [...new Set([...turns, year(s)])].filter((g) => grades[g]).sort((a, b) => b - a)
     parts = [
-      ['키 재는 문틀', section('키 재는 문틀', height)],
+      ['문틀에 잰 키', section('문틀에 잰 키', height)],
       [
         '요즘 있었던 일',
         section(
@@ -2487,7 +2487,7 @@ const {
     return (
       '<div class="fp-parts">' +
       (typeof bookmarks === 'function' && !preview ? btn('여기서 저장해 두기', () => bookmarks(), 'mint fp-save') : '') +
-      partButton('키 재는 문틀', 'part:0', s.heights.at(-1) ? s.heights.at(-1).cm + 'cm' : '') +
+      partButton('문틀에 잰 키', 'part:0', s.heights.at(-1) ? s.heights.at(-1).cm + 'cm' : '') +
       partButton('요즘 있었던 일', 'part:1') +
       '</div>' +
       section('학년마다 있었던 일', `<div class="fp-years">${all.map(tile).join('')}</div>`)
@@ -2538,7 +2538,7 @@ const {
     return bands.length ? gradeText(mean(bands)) : ''
   }
   const testMean = (r) => `평균 ${Math.round(r.mean)}점` + (bandOf(r.rows) ? `, 내신 ${bandOf(r.rows)}쯤` : '')
-  const counts = ['', '한', '두', '석', '넉', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한', '열두']
+  const counts = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한', '열두']
   // 많이 알수록 고른 일이 틀어질 확률이 준다(calendar.js 의 riskOf).
   const rumors = [
     [80, '{이웃} 엄마가 나한테 물어봐요'],

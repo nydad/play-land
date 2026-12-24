@@ -31,16 +31,16 @@ const marksNow = (s, exam = s.mock.at(-1)) => {
 }
 // 다섯 과목이 같은 학년 보통보다 몇 점 앞서나
 const aheadBy = (s) => mean([0, 1, 2, 3, 4].map((k) => s[skills[k]])) - normOf(s)
-// 석 달에 pace 점씩 늘면 months 달 뒤 또래보다 얼마나 더 앞서 있나. 또래도 그동안 자란다.
+// 세 달에 pace 점씩 늘면 months 달 뒤 또래보다 얼마나 더 앞서 있나. 또래도 그동안 자란다.
 const gainOn = (s, pace, months) =>
   pace == null ? 0 : (pace * months) / 3 + normOf(s) - normOf({ ...s, turn: s.turn + months })
 // 한 학년 삼백 명 가운데 몇 번째쯤인지. pace 를 주면 그 빠르기로 months 달을 보낸 뒤의 자리다.
-// 백 명으로 세면 석 달에 한두 등밖에 안 움직여서, 어느 카드를 눌러도 같은 등수로 보인다.
+// 백 명으로 세면 세 달에 한두 등밖에 안 움직여서, 어느 카드를 눌러도 같은 등수로 보인다.
 const crowd = 300
 const rankOf = (s, pace, months = 3) =>
   limit(Math.round(crowd / (1 + Math.exp((aheadBy(s) + gainOn(s, pace, months)) / 4.6))), 1, crowd - 1)
 // 고3 9월에 내신과 모의고사로 배치표의 어디쯤일지 어림한다(marksNow 와 같은 자). 아흔여섯 집을 끝까지 돌려 맞춘 식이다.
-// pace 는 석 달에 한 과목이 몇 점씩 느는지. 방향을 바꾸면 여기가 바뀐다.
+// pace 는 세 달에 한 과목이 몇 점씩 느는지. 방향을 바꾸면 여기가 바뀐다.
 function outlook(s, pace = s.pace ?? 1.5) {
   const t = s.turn,
     again = year(s) >= 10
@@ -143,7 +143,7 @@ function checkLamps(s) {
   if (finished(s) || year(s) >= 10 || !pinned(s) || on(s, 'hired')) return
   const top = rungOf(outlook(s).high),
     was = s.lamp ?? top
-  // 두 칸 사이에서 다달이 깜박이는 집이 있다. 한 번 알린 불은 넉 달 뒤에도 달라져 있을 때만 다시 알린다.
+  // 두 칸 사이에서 다달이 깜박이는 집이 있다. 한 번 알린 불은 네 달 뒤에도 달라져 있을 때만 다시 알린다.
   s.lamp = was
   if (top === was || s.turn - (s.lampTold ?? -9) < 4) return
   s.lamp = top
@@ -224,10 +224,10 @@ function lampLine(s) {
   }
 }
 
-// ── 석 달 뒤 어림 ──
-// 계절 화면의 석 달 뒤는 course.js 의 forecast 가 한 주씩 셈한다. 여기에는 그 셈이 빌려 쓰는 것이 산다:
+// ── 세 달 뒤 어림 ──
+// 계절 화면의 세 달 뒤는 course.js 의 forecast 가 한 주씩 셈한다. 여기에는 그 셈이 빌려 쓰는 것이 산다:
 // 큰일이 식는 빠르기, 이야기로 움직이는 평균 몫, 그래도 남는 오차(폭), 통장이 마이너스일 때 할 말.
-// 벌어진 큰일은 이야기를 겪는 동안 한 주에 조금씩 식고, 길어도 정해진 주(max)에는 끝난다. 지금 세기로 석 달을 내리 밀면 너무 나쁘게 나온다.
+// 벌어진 큰일은 이야기를 겪는 동안 한 주에 조금씩 식고, 길어도 정해진 주(max)에는 끝난다. 지금 세기로 세 달을 내리 밀면 너무 나쁘게 나온다.
 function coolAhead(z) {
   const a = z.affair,
     e = a && affairOf(z)
@@ -235,7 +235,7 @@ function coolAhead(z) {
   a.heat = limit(a.heat + (e.creep ?? 1) - affairCool[affairHelp(z)] - 1.6)
   if (!a.heat || weekNo(z) - a.from >= (e.max ?? 28)) z.affair = null
 }
-// 이야기와 고비는 언제 무엇이 올지 모르지만 석 달을 모으면 평균은 있다. 함께 겪으며 정이 들고, 그때마다 내 체력이 빠진다.
+// 이야기와 고비는 언제 무엇이 올지 모르지만 세 달을 모으면 평균은 있다. 함께 겪으며 정이 들고, 그때마다 내 체력이 빠진다.
 // [초등, 중학교, 고등학교부터], 그리고 셈이 100에서 이만큼을 당긴다. 아주 높거나 낮은 어림일수록 실제로는 가운데로 온다.
 // 여섯 방식 집들을 끝까지 돌려 실제와 견준 값이다.
 const taleTide = {
@@ -269,7 +269,7 @@ function aheadWords(k, was, n, weeks) {
 }
 // 통장이 마이너스거나 곧 그렇게 될 집에 하는 말. 왜 모자라는지, 무엇을 바꾸면 메워지는지 한 번에 적는다.
 // z 는 지금 고르고 있는 방향, 내 일, 시간표대로인 집이고, cash 는 지금 통장, net 은 큰돈(bills)까지 나눠 낸 한 달 몫이다.
-const monthsWord = (n) => ['', '한 달', '두 달', '석 달', '넉 달'][n] || n + '달'
+const monthsWord = (n) => ['', '한 달', '두 달', '세 달', '네 달'][n] || n + '달'
 function redWords(z, cash, net, money, bills, months) {
   const paid = z.board.map((k, day) => ({ day, n: lessonKind(k) ? slotCost(z, k) : 0 })).sort((a, b) => b.n - a.n)[0],
     still = (more) => Math.round(monthMoney({ ...z, ...more }, true).net - bills)
@@ -280,7 +280,7 @@ function redWords(z, cash, net, money, bills, months) {
     z.role !== 'work' && ['‘돈을 더 번다’를 고르면', still({ role: 'work' })],
   ].filter(Boolean)
   if (cash >= 0) {
-    const when = months > 3 ? monthsWord(Math.max(1, Math.ceil(cash / -net))) + '이면 통장이 비어요.' : '석 달 안에 통장이 마이너스가 돼요.',
+    const when = months > 3 ? monthsWord(Math.max(1, Math.ceil(cash / -net))) + '이면 통장이 비어요.' : '세 달 안에 통장이 마이너스가 돼요.',
       way = ways.find(([, n]) => cash + n * months >= 0)
     return when + (way ? ` ${way[0]} 마이너스까지는 안 가요.` : '')
   }

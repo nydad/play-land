@@ -7,7 +7,7 @@
 //
 // 상태는 s.high 한 칸에 모은다(base.js).
 //   want 아이 마음 · hope 부모가 바라는 갈래 · aim 냉장고에 붙은 목표 · from 붙인 달 · prep 준비 0~2
-//   log  [달, 붙을 확률, 자르기 전 값] 석 달마다 하나
+//   log  [달, 붙을 확률, 자르기 전 값] 세 달마다 하나
 //   sent { key: { turn, in: null | true | false, gone, edge, more } }. gone 은 접은 원서, edge 는 낸 날의 실력, more 는 그날 일로 더하거나 뺀 확률
 //   fee  다달이 나가는 돈 · low 너른들공고면 true · left 일반고로 옮긴 [달, 전에 다닌 갈래]
 //
@@ -194,7 +194,7 @@ function highNear(s, kind) {
 }
 
 // ── 아이 마음 ──
-// 요 아홉 달 저녁에 그 취미를 석 달 넘게 했나. 번호는 base.js 의 hobbies 차례다.
+// 요 아홉 달 저녁에 그 취미를 세 달 넘게 했나. 번호는 base.js 의 hobbies 차례다.
 const hobbyKept = (s, ...list) =>
   s.history.slice(-9).filter((h) => (h.board || []).some((k) => list.includes(Number(k.replace('hobby:', '')) || -1))).length >= 3
 // 갈래마다 [점수, 까닭]. 까닭은 그 갈래에서 제일 큰 것 하나다.
@@ -309,7 +309,7 @@ function aimCheck(s) {
   return aimMove(last, row)
 }
 const dueWords = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한']
-// 냉장고 쪽지에 적을 것. move 는 석 달 전보다 가까워졌으면 1, 멀어졌으면 -1 이다.
+// 냉장고 쪽지에 적을 것. move 는 세 달 전보다 가까워졌으면 1, 멀어졌으면 -1 이다.
 function aimNote(s) {
   if (!aiming(s)) return null
   const kind = s.high.aim,

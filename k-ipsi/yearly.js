@@ -128,7 +128,7 @@ const {
       face: 'cheer',
     },
     {
-      ad: ['오션뷰 (화장실 창문 기준)', '사춘기 동반 가능', '셋이 시간 되는 날, 딱 사흘'],
+      ad: ['오션뷰 (화장실 창문 기준)', '사춘기 동반 가능', '셋이 시간 되는 날, 딱 3일'],
       yes: '“짐 싸자.”',
       who: 'family',
       face: 'cheer',
@@ -198,7 +198,7 @@ const {
   // 사진 밑에 붙는 뒷이야기. 초·중·고 순서이고, 두 개뿐이면 돌려 쓴다.
   const aftermath = [
     [
-      '냉동실에 넣어 둔 하드 열두 개가 사흘 만에 없어졌다.',
+      '냉동실에 넣어 둔 하드 열두 개가 3일 만에 없어졌다.',
       '오후에 일어나는 날이 많았다. 깨울까 하다가 방학이니까 그냥 뒀다.',
       '하루는 나도 옆에 누웠다가 박 부장 전화를 두 통 못 받았다.',
     ],
@@ -459,7 +459,7 @@ const {
       sit: '{아이}이/가 내준 의자에 앉기',
       seat: 'three',
       few: true,
-      tip: ['셋이 나오는 사진을 석 장 찍어요', '셋 다 눈을 떴을 때 누르세요'],
+      tip: ['셋이 나오는 사진을 세 장 찍어요', '셋 다 눈을 떴을 때 누르세요'],
       hit: '찰칵',
       hush: '끝났다. {아이}이/가 의자를 하나씩 접는다.',
       clap: '혼자라도 박수 치기',
@@ -808,8 +808,8 @@ const {
     $('under').innerHTML = btn(go, () => dayView(item, day), 'yr-go')
     squeeze()
   }
-  // 석 달 동안 해 둔 것이 무대에 어떻게 닿는지 한 줄씩. 보탬이 된 것과 모자란 것을 색과 말로 가른다.
-  const readyWords = { 1: '도움', 0: '보통', '-1': '모자람' }
+  // 세 달 동안 해 둔 것이 무대에 어떻게 닿는지 한 줄씩. 보탬이 된 것과 모자란 것을 색과 말로 가른다.
+  const readyWords = { 1: '도움', 0: '보통', '-1': '아쉬움' }
   const readiness = ({ helps, hint }) =>
     !helps
       ? ''
@@ -1033,7 +1033,7 @@ const {
           paints.three(c.lens.getContext('2d'), t, { eyes }, c.show)
           c.snap(shots.length - 1, kind)
         },
-        // 석 장을 다 쓰면 나머지는 빨리 지나간다.
+        // 세 장을 다 쓰면 나머지는 빨리 지나간다.
         rate: () => (shots.length > 2 ? 1.8 : 1),
         look: (t) => ({ eyes: shut(t), boxes: true }),
         end: () => bestOf(shots, ['best', 'kid', 'me', 'mate', 'two']) || { kind: 'late', t: 5.2, eyes: [0, 0, 0] },
@@ -2698,7 +2698,7 @@ const {
     const hobs = [...new Set(next.acts.filter((a) => a.hob).map((a) => hobbies[a.hob][0]))].join(', ')
     return (
       `<p class="yr-next"><b>다음 무대는 ${grades[next.year]} 10월 ${tell(s, next.name)}</b>` +
-      `<span>${tell(s, `그해 저녁에 ${particleOn(hobs)} 해 두면 {아이}이/가 덜 떨어요.`)}</span></p>`
+      `<span>${tell(s, `그때까지 저녁에 ${particleOn(hobs)} 해 두면 {아이}이/가 덜 떨어요.`)}</span></p>`
     )
   }
   const particleOn = (word) => word + particle(word, '을/를')
@@ -2750,10 +2750,11 @@ const {
       return
     }
     let now = null
+    // 힘든 때에도 사진 속 표정은 찍은 그대로다. face 를 거치면 ‘활짝 웃은 사진’까지 풀 죽은 얼굴이 된다.
     write(
       `<div class="yr-album">${albumPage(0)}<div class="yr-side"><h1>앨범에 어느 사진을 실을까요?</h1>` +
-        `<p class="yr-kidSay">${tell(s, '졸업 앨범에 실을 사진이 석 장 나왔다. 하나씩 눌러서 {아이}한테 물어보자.')}</p>` +
-        `<div class="yr-films">${shots.map((v, i) => btn(face('child', v.face, narrow() ? 74 : 92) + `<small>${v.name}</small>`, () => look(i), 'yr-film')).join('')}</div>` +
+        `<p class="yr-kidSay">${tell(s, '졸업 앨범에 실을 사진이 세 장 나왔다. 하나씩 눌러서 {아이}한테 물어보자.')}</p>` +
+        `<div class="yr-films">${shots.map((v, i) => btn(`<span class="yr-face">${typeof avatar === 'function' ? avatar(s, 'child', v.face, narrow() ? 74 : 92) : ''}</span><small>${v.name}</small>`, () => look(i), 'yr-film')).join('')}</div>` +
         `<div class="yr-foot">${btn('사진을 먼저 골라 주세요', () => {}, 'yr-go', true)}</div></div></div>`,
     )
     const root = $('paper').firstElementChild
@@ -2783,7 +2784,7 @@ const {
       `<div class="yr-fit${item.taken ? '' : ' yr-picking'}"><figure class="yr-shot"><canvas width="720" height="${narrow() ? 460 : 540}" role="img" aria-label="${tell(s, '교복을 입어 본 {아이}')}"></canvas>` +
         `<figcaption></figcaption></figure><div class="yr-side">` +
         (item.taken
-          ? `<h1>${sizes[at].name} 샀어요</h1><p>${quote(item.taken.body)}</p>${movedRow(item.taken.moved)}${btn('교복 들고 나오기', () => done(), 'yr-go')}`
+          ? `<h1>${sizes[at].name} 샀어요</h1><p>${quote(item.taken.body)}</p>${movedRow(item.taken.moved)}${btn('확인', () => done(), 'yr-go')}`
           : `<h1>교복을 얼마나 크게 살까요?</h1><p>${tell(s, `중학교에서 3년 입을 옷이다.${grew ? ` {아이}은/는 지난 한 해에 ${grew}cm 컸다.` : ''}`)}</p>` +
             `<div class="yr-sizes">${sizes.map((v, i) => btn(v.name, () => wear(i), 'yr-size')).join('')}</div>` +
             btn('', () => buy(), 'yr-go')) +
@@ -2875,7 +2876,7 @@ const {
   // ── 한 학년 끝 ────────────────────────────────────────
   // 2월 올해의 사진 뒤. 3월에 잰 키와 지금 키를 나란히 세우고, 올해 있었던 일과 다음 학년에 올 일을 적는다. 쉬어 가기 좋은 자리다.
   function yearEndView() {
-    const r = yearDays.yearEnd(s),
+    const r = yearDays.yearEnd(s, narrow()),
       y = year(s),
       // 사진 고르기나 신청서처럼 기다릴 것 없는 일은 빼고 적는다.
       ahead = visit.nextUp(s, 5).filter((v) => !/(사진|신청서)$/.test(v.name)).slice(0, 2),
@@ -2886,8 +2887,7 @@ const {
     write(
       `<div class="yr-yearend"><figure class="yr-shot"><canvas width="720" height="${narrow() ? 470 : 560}" role="img" aria-label="${tell(s, `{아이} 키, 3월 ${r.then ?? r.now}cm 지금 ${r.now}cm`)}"></canvas></figure>` +
         `<div class="yr-side"><h1>${{ 3: '초등학교를 졸업했어요', 6: '중학교를 졸업했어요' }[y] || r.grade + particle(r.grade, '이/가') + ' 끝났어요'}</h1>` +
-        // 앨범 이야기가 있는 해에는 휴대폰에서 두 줄만 적는다.
-        (r.things.length ? `<ul class="yr-things">${r.things.slice(narrow() && r.extra ? -2 : 0).map((v) => `<li><small>${v.month}</small><b>${v.text}</b></li>`).join('')}</ul>` : '') +
+        (r.things.length ? `<ul class="yr-things">${r.things.map((v) => `<li><small>${v.month}</small><b>${v.text}</b></li>`).join('')}</ul>` : '') +
         (r.extra ? `<p class="yr-extra">${r.extra}</p>` : '') +
         (ahead.length ? `<p class="yr-ahead"><small>${r.next}에 올 일</small>${ahead.map((v) => `<span><b>${v.name}</b> ${v.when}</span>`).join('')}</p>` : '') +
         '<div class="yr-two">' +
@@ -2904,7 +2904,7 @@ const {
         ) +
         '</div></div></div>',
     )
-    const g = fitShot(150),
+    const g = fitShot(innerHeight < 600 ? 120 : 150),
       from = performance.now()
     artLoad([kidMini(), nextMini(y)])
     const develop = () => {
@@ -3095,7 +3095,7 @@ const {
       (cash.repaid > 0 ? line('남은 대출 갚기', signed(-cash.repaid)) : '') +
       line('새 집 보증금', signed(-towns[i][1])) +
       line('이사비와 복비', signed(-cash.cost)) +
-      (deal.draw ? line('은행에서 빌리는 돈', signed(deal.draw)) : '') +
+      (deal.draw ? line('빌리는 돈', signed(deal.draw)) : '') +
       line(
         deal.after < 0 ? '모자라는 돈' : '이사하고 남는 돈',
         comma(deal.after) + '만',
@@ -3123,7 +3123,7 @@ const {
     return chips(effectChips(s, toll.map(([k, d]) => k + (d > 0 ? '+' : '') + d).join(' ')))
   }
   // 이사 뒤의 보통 달. 진짜로 옮기지 않고 복사본에서만 셈한다. 몇 달이나 버티는지가 진짜로 궁금한 것이다.
-  const months = ['', '한', '두', '석', '넉', '다섯', '여섯', '일곱', '여덟', '아홉', '열']
+  const months = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열']
   function laterMonth(i, deal) {
     const after = structuredClone(s)
     Object.assign(after, { area: i, debt: deal.debt, 현금: deal.after })

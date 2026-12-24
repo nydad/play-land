@@ -85,7 +85,7 @@ Object.assign(afterBook, {
   'b-range-self': [
     { t: '중간고사가 끝났는데 {아이} 계획표에는 못 한 칸이 네 개나 남았다. {아이}이/가 ‘중간’을 ‘기말’로 고쳐 쓰더니, 색칠은 다시 안 해도 된다며 좋아했다.', place: 'desk', who: 'child', face: 'giggle', run: 'write', emote: '♪', w: 4 },
     { t: '내가 치운 시험 계획표를 {아이}이/가 재활용 상자에서 도로 꺼내 왔다. 이번에는 색칠은 빼고 할 일만 적고 있길래 그냥 두고 보기로 했다.', place: 'desk', who: 'me', face: 'sulky', run: 'write', emote: '욱' },
-    { t: '저녁을 먹고 누우려는데 {아이}이/가 내 운동화를 들고 왔다. 매일 걷겠다던 내가 사흘이나 안 나갔기 때문이다. 같이 가자고 했더니 {아이}은/는 소파에 누웠다.', place: 'door', who: 'me', face: 'giggle', run: 'rest', emote: '땀', w: 4 },
+    { t: '저녁을 먹고 누우려는데 {아이}이/가 내 운동화를 들고 왔다. 매일 걷겠다던 내가 3일이나 안 나갔기 때문이다. 같이 가자고 했더니 {아이}은/는 소파에 누웠다.', place: 'door', who: 'me', face: 'giggle', run: 'rest', emote: '땀', w: 4 },
   ],
   'b-parents': [
     { t: '{아이}한테 올 때 우유 좀 사 오라고 카톡을 보냈더니 하트만 하나 왔다. 어버이날에 내가 하트를 잔뜩 보낸 뒤로 이런다. 우유는 안 사 왔다.', place: 'chat', who: 'me', face: 'giggle', run: 'phone', emote: '♥' },
@@ -240,7 +240,7 @@ Object.assign(afterBook, {
     { t: '{아이}이/가 가스비를 아낀다고 찬물로 머리를 감았다. 월세 밀린 얘기를 들었나 보다. 집주인하고 약속한 두 달이 얼마 안 남았다.', place: 'living', who: 'me', face: 'quiet', run: 'walk', emote: '...', fx: '스트레스+1' },
   ],
   'h-teeth': [
-    { t: '이를 심은 할머니가 죽만 드신다고 전화하셨다. 그래도 {아이}한테 갈비를 사 주신다고 석 달 뒤 토요일로 벌써 예약까지 해 놓으셨다.', place: 'living', who: 'meOnly', face: 'home', run: 'phone' },
+    { t: '이를 심은 할머니가 죽만 드신다고 전화하셨다. 그래도 {아이}한테 갈비를 사 주신다고 세 달 뒤 토요일로 벌써 예약까지 해 놓으셨다.', place: 'living', who: 'meOnly', face: 'home', run: 'phone' },
     { t: '할머니 댁 냉동실에 내가 만든 갈비찜이 그대로 있었다. 아까워서 안 드셨다는데 이가 아파서 못 드신 것 같다. 잘게 잘라 드려도 국물만 드셨다.', place: 'grandma', who: 'grandma', face: 'quiet', run: 'rest', emote: '...' },
     { t: '할머니가 한쪽으로만 씹었더니 턱이 아프다고 하신다. 빠진 이를 마저 심으면 얼마냐고 {아이}이/가 물으니 말을 돌리셨다. 돈 걱정을 하시는 것 같다.', place: 'grandma', who: 'grandma', face: 'uneasy', run: 'talk', emote: '...' },
   ],
@@ -324,10 +324,11 @@ Object.assign(afterBook, {
       slip: { t: '학교에 자기 폰 대신 내 헌 폰을 낸 걸 들킨 뒤로 담임 선생님이 아침마다 {아이} 폰만 켜 보신다. 창피해 죽겠다는데, 자기가 한 짓이라 뭐라고도 못 한다.', place: 'classroom', who: 'teacher', face: 'shy', run: 'phone', emote: '땀' },
     },
   ],
+  // 과목은 이 이야기 다음 주에 course 화면에서 정한다. 아이가 말한 과목을 골랐는지에 맞는 줄만 나온다.
   'c-subject': [
-    { t: '{아이}이/가 고른 과목이 사람이 모자라서 없어질 뻔했다. 쉬는 시간마다 옆 반을 돌며 네 명을 데려왔단다. 그렇게까지 듣고 싶어 하는 줄 몰랐다.', place: 'hallway', who: 'mate', face: 'proud', run: 'talk', emote: '반짝' },
-    { t: '{아이}이/가 2학년 과목을 듣는 사람이 제일 많은 걸로만 채워서 냈다. 재밌겠다던 과목은 지우고 없었다. 내가 너무 겁을 줬나 싶다.', place: 'paper', who: 'me', face: 'quiet', run: 'rest', emote: '...', fx: '의욕-1' },
-    { t: '2학년 과목을 고를 때 그걸로 뭐가 되냐고 물었더니 {아이}이/가 밤마다 갈 수 있는 학과를 찾아본다. 이 정도로 듣고 싶어 하면 시켜 봐야겠다.', place: 'shutDoor', who: 'meOnly', face: 'startled', run: 'rest', emote: '땀' },
+    { if: (s) => menus[s.subjects.at(-1)]?.field === mainTrack(s), t: '{아이}이/가 고른 과목이 사람이 모자라서 없어질 뻔했다. 쉬는 시간마다 옆 반을 돌며 네 명을 데려왔단다. 그렇게까지 듣고 싶어 하는 줄 몰랐다.', place: 'hallway', who: 'mate', face: 'proud', run: 'talk', emote: '반짝' },
+    { if: (s) => menus[s.subjects.at(-1)]?.field !== mainTrack(s), t: '{아이}이/가 2학년 과목을 듣는 사람이 제일 많은 걸로만 채워서 냈다. 재밌겠다던 과목은 지우고 없었다. 내가 너무 겁을 줬나 싶다.', place: 'paper', who: 'me', face: 'quiet', run: 'rest', emote: '...', fx: '의욕-1' },
+    { t: '2학년 과목을 고를 때 그걸로 뭐가 되냐고 물었더니 그 뒤로 {아이}이/가 밤마다 대학 학과를 찾아본다. 잔소리로 들은 줄 알았는데 마음에 두고 있었나 보다.', place: 'shutDoor', who: 'meOnly', face: 'startled', run: 'rest', emote: '땀' },
   ],
   'c-mock': [
     { t: '할머니는 {아이}이/가 전국 1등인 줄 아신다. 친구분 손주한테 수학을 가르쳐 주라고 문제집까지 보내셨다. {아이}은/는 답지부터 사러 나갔다.', place: 'door', who: 'child', face: 'uneasy', run: 'walk', emote: '땀' },

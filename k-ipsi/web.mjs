@@ -12,7 +12,7 @@ export const root = dirname(fileURLToPath(import.meta.url))
 const { version } = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'))
 export const title = '학부모 1회차 · 대학 가는 길 8년'
 export const description =
-  '초5 봄부터 대학 원서까지. 방향을 정하면 날짜가 흐르고, 일이 벌어진다. 한국 학부모로 사는 육성 게임.'
+  '초등학교 5학년부터 대학 원서를 쓸 때까지, 한국 학부모가 되어 아이를 키우는 게임. 세 달마다 방향을 정하면 그사이에 여러 일이 생겨요.'
 
 // 홈 화면에 붙이는 이 게임만의 앱. 시작 주소의 ?app 으로 허브 앱 안에서 열린 것과 구별한다(keepsafe.js).
 const short = '학부모 1회차'
@@ -259,7 +259,7 @@ export function build({ dir = root, out = resolve(root, 'dist'), site = false } 
     page = swap(
       page,
       /(?<=<section id="paper"[^>]*>)(?=<\/section>)/,
-      `<div class="st"><div class="st-world"><div class="st-year st-hello on"><img src="${images.title}" data-art="title" alt="" /></div></div><p class="st-wait">게임을 펼치고 있어요</p></div>`,
+      `<div class="st"><div class="st-world"><div class="st-year st-hello on"><img src="${images.title}" data-art="title" alt="" /></div></div><p class="st-wait">게임을 불러오고 있어요</p></div>`,
     )
   }
   if (site) {

@@ -1,5 +1,5 @@
 /* 휴대폰의 계절 화면. 한 걸음에 하나만 묻는다(season.js 의 ‘휴대폰: 한 화면에 하나씩’).
-   #book 의 data-sm 이 지금 걸음이다: past 지난 석 달, dir 아이는, role 나는, sure 확인. 대답은 data-sn='react' 다. */
+   #book 의 data-sm 이 지금 걸음이다: past 지난 세 달, dir 아이는, role 나는, sure 확인. 대답은 data-sn='react' 다. */
 .sm-flags,
 .sm-aid,
 .sm-wish {
@@ -39,7 +39,7 @@
   #book[data-view='season'][data-sm] #caption:after {
     display: none;
   }
-  /* 걸음 이름은 맨 윗줄, 수능까지 남은 달을 적는 띠 자리에 놓는다. 띠는 지난 석 달 화면에서 이미 봤다.
+  /* 걸음 이름은 맨 윗줄, 수능까지 남은 달을 적는 띠 자리에 놓는다. 띠는 지난 세 달 화면에서 이미 봤다.
      한 줄을 아끼는 만큼 그림이 커지고, 수첩과 메뉴는 그 옆에 그대로 있다. */
   #book[data-view='season']:is([data-sm='dir'], [data-sm='role'], [data-sm='sure']) #road {
     visibility: hidden;
@@ -209,7 +209,7 @@
   font-style: normal;
 }
 
-/* 1. 지난 석 달 */
+/* 1. 지난 세 달 */
 #book[data-view='season'][data-sm] .sm-said.sn-bubble {
   left: 10px;
   right: 10px;
@@ -346,7 +346,7 @@
 .sm-tile[data-good='good'] .sm-num b {
   color: #1c6b5c;
 }
-/* 통장은 자릿수가 많다. 석 달 전 값을 이름 줄로 올린다. */
+/* 통장은 자릿수가 많다. 세 달 전 값을 이름 줄로 올린다. */
 .sm-tile[data-cash='1'] .sm-num {
   gap: 4px;
   font-size: 24px;
@@ -422,6 +422,14 @@
 .sm-more i {
   font-size: 11px;
   font-style: normal;
+}
+/* 급한 한 줄을 접었을 때 ‘자세히’ 위에 붙는 표 */
+.sm-more.sm-alert::before {
+  content: '주의';
+  padding: 1px 6px 2px;
+  color: #fff;
+  background: #b3352b;
+  border-radius: 3px;
 }
 .sm-note {
   margin-top: 9px !important;
@@ -587,13 +595,6 @@
   max-height: 100vw;
   margin: 0;
   border-radius: 0;
-}
-@supports not (width: 1cqw) {
-  .sm-card .photo > i {
-    width: 100% !important;
-    height: 100% !important;
-    margin: 0 !important;
-  }
 }
 .sm-flags {
   position: absolute;
@@ -885,6 +886,18 @@
     font-size: 13px;
     line-height: 1.3;
   }
+  .sm[data-tight='1'] .sm-box {
+    margin-top: 9px;
+    padding-top: 9px;
+  }
+  .sm[data-tight='1'] .sm-text {
+    gap: 2px;
+    padding-block: 5px 6px;
+  }
+  /* 양옆에 다음 카드가 보이므로 몇째 카드인지 찍는 점은 없어도 된다 */
+  .sm[data-tight='1'] .sm-dots {
+    display: none;
+  }
   #book[data-view='season'][data-sm] #under {
     padding: 7px 10px max(8px, env(safe-area-inset-bottom));
   }
@@ -957,6 +970,10 @@
     width: 42%;
     border-top: 2px solid var(--ink);
     border-bottom: 0;
+  }
+  /* 글이 오른쪽에 있으니 딱지는 그림 위에 붙인다. 그대로 두면 카드 이름을 덮는다. */
+  .sm-wish {
+    right: calc(58% + 6px);
   }
 }
 /* 정한 뒤의 대답. 아이 말은 그림 위쪽에, 짝의 말은 그림 바로 밑에 붙는다. */
@@ -1031,7 +1048,8 @@
     border-color: #fffdf1 transparent transparent;
   }
   .sm-done .sn-seal {
-    top: 4px;
+    /* 방향 이름이 긴 줄(좋아하는 걸 밀어준다)의 끝 글자를 덮지 않게 위로 붙인다. */
+    top: -7px;
     right: -4px;
     padding: 4px 9px;
     font-size: 17px;
@@ -1113,7 +1131,7 @@
   font: 700 17px/1.4 Gal, monospace;
 }
 
-/* 자세히 창. 지난 석 달은 결산을, 확인은 석 달 뒤 예상을 모두 편다. 창 제목과 같은 제목은 다시 적지 않는다. */
+/* 자세히 창. 지난 세 달은 결산을, 확인은 세 달 뒤 예상을 모두 편다. 창 제목과 같은 제목은 다시 적지 않는다. */
 .sm-sheet .sn-word {
   margin: 0 0 12px;
   font-size: 15px;

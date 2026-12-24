@@ -745,6 +745,12 @@ th {
   position: sticky;
   top: 8px;
 }
+/* 폭이 좁은 창과 눕힌 휴대폰에서는 그림이 자리를 다 가져가 글이 두세 자씩 꺾인다. 반씩 나눈다. */
+@media (min-width: 811px) and (max-width: 1060px) {
+  #shell {
+    grid-template-columns: minmax(0, 49fr) minmax(0, 51fr);
+  }
+}
 @media (max-width: 810px) {
   main {
     --edge: 12px;

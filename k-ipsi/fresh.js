@@ -16,7 +16,7 @@ function sayFresh(found) {
   const box = document.createElement('div')
   box.id = 'fresh'
   box.setAttribute('role', 'status')
-  box.innerHTML = '<p><b>새 판이 나왔어요.</b> 새로 고치고 ‘이어하기’를 누르면 하던 데서 이어져요.</p><button>새로 고침</button><button>나중에</button>'
+  box.innerHTML = '<p><b>게임이 새로 바뀌었어요.</b> 새로 고치고 ‘이어하기’를 누르면 하던 데서 이어져요.</p><button>새로 고침</button><button>나중에</button>'
   const [go, later] = box.querySelectorAll('button')
   go.onclick = () => location.reload()
   later.onclick = () => {

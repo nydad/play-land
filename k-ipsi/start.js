@@ -938,7 +938,7 @@ const { home, prologue, help, careerStep } = (() => {
         : '',
       btn('하는 법', help),
       // 저장해 둔 때가 있으면 그 창 안에서 꺼내고 넣는다. 빈 기기에서도 넣을 길은 있어야 한다.
-      spare ? btn('저장해 둔 때로 가기', () => bookmarks()) : btn(old ? '저장 꺼내기와 넣기' : '다른 데서 하던 저장 넣기', () => keepsafe.sheet()),
+      spare ? btn('저장해 둔 곳에서 다시 하기', () => bookmarks()) : btn(old ? '저장 꺼내기와 넣기' : '다른 데서 하던 저장 넣기', () => keepsafe.sheet()),
     ]
     const go = () => {
       clearFlow()
@@ -1418,7 +1418,7 @@ const { home, prologue, help, careerStep } = (() => {
     p(shine, 1, 0, 1, 96)
     p(edge, 0, 94, 150, 2)
   }
-  // 둘째 걸음. 저녁 여섯 시에 찍은 사진 석 장 가운데 하나를 고른다.
+  // 둘째 걸음. 저녁 여섯 시에 찍은 사진 세 장 가운데 하나를 고른다.
   const digits = (n) => Math.abs(Math.round(n)).toLocaleString('ko-KR')
   const manwon = (n) => digits(n) + '만 원'
   const familyOf = () => {
@@ -2064,12 +2064,12 @@ const { home, prologue, help, careerStep } = (() => {
     const el = desk(
       'st-deal',
       () => home(true),
-      '어느 집의 고3을 맡을까요?',
+      '어느 집 고3을 키워 볼까요?',
       `<div class="st-houses">${list
         .map(
           (_, i) =>
             `<button type="button" class="st-house" data-house="${i}" disabled style="--i:${i}">
-              <span class="st-wait"><b>초5</b><i></i><small>일곱 해가 지나가요</small></span></button>`,
+              <span class="st-wait"><b>초5</b><i></i><small>고3까지 키우는 중이에요</small></span></button>`,
         )
         .join('')}</div>`,
       `<div class="st-under">${btn('다른 집 보기', () => stepYear(true), 'st-again')}${btn(
@@ -2160,7 +2160,7 @@ const { home, prologue, help, careerStep } = (() => {
       input.value = name
       if (name === houses.list[i].z.name || busy) return
       busy = true
-      go.querySelector('b').textContent = `지난 일에 ${name} 이름을 적는 중`
+      go.querySelector('b').textContent = `이름을 ‘${name}’${particle(name, '으로/로')} 바꾸는 중`
       growing(lastYear.grower(lastYear.again(r, { ...r.options, name })), null, (v) => {
         houses.list[i] = { ...r, z: v.z, options: { ...r.options, name } }
         if (wanted) {
@@ -3008,7 +3008,7 @@ const { home, prologue, help, careerStep } = (() => {
   const lessons3 = [
     [
       '방향을 정해요',
-      '석 달에 한 번, 아이와 내가 힘쓸 곳을 골라요.',
+      '세 달에 한 번, 아이와 내가 힘쓸 곳을 골라요.',
       (p) => {
         p('#ffe3ad', 0, 0, 96, 60)
         const card = (x, y, col, up) => {

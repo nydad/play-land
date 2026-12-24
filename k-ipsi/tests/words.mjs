@@ -24,7 +24,7 @@ const faults = ledger(),
   shown = []
 let texts = 0
 
-// 가족마다 방식을 달리해 끝까지 굴리고, 석 달마다 상태를 떠 둔다. 조건이 붙은 글은 맞는 상태를 골라 읽는다.
+// 가족마다 방식을 달리해 끝까지 굴리고, 세 달마다 상태를 떠 둔다. 조건이 붙은 글은 맞는 상태를 골라 읽는다.
 const shots = homes.map((home, h) => {
   const list = [],
     way = Object.keys(ways)[h % Object.keys(ways).length],
@@ -286,12 +286,13 @@ for (const [id, def] of Object.entries(e.affairs)) {
 }
 // 고른 일이 몇 주 뒤에 돌아오는 줄
 for (const [id, rows] of Object.entries(e.afterBook)) {
+  // 교복 맞추는 날의 뒷이야기는 이야기가 아니라 해마다 하는 일(yeardays.js)에서 온다. 중학교 내내 나온다.
   const story = e.storyOf(id)
-  if (!story) {
+  if (!story && id !== 'uniform') {
     faults.add(`afterBook ${id}: 그런 이야기가 없다`, '')
     continue
   }
-  const turns = turnsOf(story)
+  const turns = story ? turnsOf(story) : Array.from({ length: 34 }, (_, i) => 36 + i)
   for (const [i, row] of rows.entries())
     for (const [part, r] of [['', row], [' 틀어진 뒤', row?.slip]]) if (r) each(`afterBook ${id} ${i + 1}번 보기${part}`, r.t, { turn: (h) => turns[h % turns.length], if: r.if })
 }

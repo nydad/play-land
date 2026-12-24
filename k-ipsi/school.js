@@ -450,7 +450,7 @@ const trialLines = [
   {
     turn: 99,
     if: (x) => x.gain <= -0.4,
-    t: '{아이}이/가 성적표를 가방에 사흘이나 넣고 다녔다고 한다. 혼자 얼마나 끙끙댔을지 생각하니 점수 얘기를 꺼낼 수가 없었다.',
+    t: '{아이}이/가 성적표를 가방에 3일이나 넣고 다녔다고 한다. 혼자 얼마나 끙끙댔을지 생각하니 점수 얘기를 꺼낼 수가 없었다.',
   },
   {
     turn: 99,
@@ -786,7 +786,7 @@ const juniorPlaces = (() => {
   const kin = { 'jr-film': 0, 'jr-room': 0, 'jr-draw': 0, 'jr-music': 1, 'jr-gym': 2 }
   // 나와서 하는 일
   const jobs = {
-    'jr-kids': '유치원과 어린이집 선생님이 돼요. 사흘이면 스무 명의 이름과 못 먹는 반찬을 다 외워요.',
+    'jr-kids': '유치원과 어린이집 선생님이 돼요. 3일이면 스무 명의 이름과 못 먹는 반찬을 다 외워요.',
     'jr-care': '혼자 사는 어르신이나 형편이 어려운 집을 찾아가요. 받을 수 있는 지원을 알아봐 줘요.',
     'jr-hotel': '호텔과 여행사, 공항에서 손님을 맞아요. 외국어를 매일 써요.',
     'jr-tax': '회사와 동네 가게의 장부를 맡아요. 세금 낼 날을 사장님보다 먼저 챙겨요.',
@@ -1841,7 +1841,8 @@ const { sitExam, middleReport, elementaryNote } = (() => {
       // 영재학교는 등급을 안 매긴다. 종이에는 A~E 로 적고, 등급을 말하는 줄도 안 고른다.
       gifted = high && s.school === highNames.gift,
       // 기숙사에 있는 아이의 시험은 전화로 듣는다. 집에서 시험지를 펴는 줄도 안 고른다.
-      hidden = [gifted && /등급/, dormTerm(s) && atHomeExam].filter(Boolean),
+      // {이웃}이 학교를 쉬고 옮긴 뒤로는 그 아이 점수와 견주는 줄도 안 고른다.
+      hidden = [gifted && /등급/, dormTerm(s) && atHomeExam, high && s.seen['f-rumor'] != null && /\{이웃\}/].filter(Boolean),
       last = log.at(-1)
     const rows = five.map((sub, k) => {
       const [raw, avg, band] = (high ? highScore : middleScore)(s, k, name)

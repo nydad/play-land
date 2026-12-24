@@ -93,7 +93,7 @@ Object.assign(afterBook, {
   ],
   'a-cat': [
     null,
-    { t: '석 달 동안 방을 치우면 고양이를 키우자고 했는데 {아이}이/가 못 채웠다. 이번에는 손이 덜 가는 거북이를 키우자길래 방 청소부터 다시 하라고 했다.', place: 'living', who: 'me', face: 'home', run: 'talk' },
+    { t: '세 달 동안 방을 치우면 고양이를 키우자고 했는데 {아이}이/가 못 채웠다. 이번에는 손이 덜 가는 거북이를 키우자길래 방 청소부터 다시 하라고 했다.', place: 'living', who: 'me', face: 'home', run: 'talk' },
     { t: '텔레비전을 보다가 내가 웃으면 {아이}이/가 “웃었다” 하고 꼭 말한다. 그 말을 들을 때마다 내가 얼마나 안 웃고 살았나 싶다.', place: 'dinner', who: 'family', face: 'giggle', run: 'write' },
   ],
   'a-level-test': [
@@ -191,7 +191,7 @@ Object.assign(afterBook, {
   ],
   'f-healthy': [
     { t: '{이웃} 엄마가 접시에 약과를 담아 보냈다. 이번에는 우리가 보낼 차례인데 냉장고에 아무것도 없어서 퇴근길에 또 귤을 한 봉지 샀다.', place: 'door', who: 'couple', run: 'walk', emote: '땀', light: 'night' },
-    { t: '{이웃} 엄마가 전에 {이웃}은/는 영재원에 붙었고 {아이}은/는 건강하지 않냐고 해서 얄미웠다. 그런데 감기가 돌아 {이웃}이/가 사흘을 결석해도 {아이}은/는 멀쩡하니 칭찬으로 들린다.', place: 'playground', who: 'child', face: 'cheer', run: 'cheer' },
+    { t: '{이웃} 엄마가 전에 {이웃}은/는 영재원에 붙었고 {아이}은/는 건강하지 않냐고 해서 얄미웠다. 그런데 감기가 돌아 {이웃}이/가 3일을 결석해도 {아이}은/는 멀쩡하니 칭찬으로 들린다.', place: 'playground', who: 'child', face: 'cheer', run: 'cheer' },
     { t: '{아이}이/가 {이웃}한테 영재원 문제를 하나 얻어 와서 둘이 거실 바닥에 엎드려 풀었다. 저녁때가 지나도 안 일어나서 {이웃} 엄마한테 밥 먹여 보내겠다고 전화했다.', place: 'living', who: 'friend', face: 'focus', run: 'write', light: 'night' },
   ],
   'a-lie-gift': [
@@ -282,7 +282,7 @@ Object.assign(afterBook, {
   ],
   'c-office2': [
     { t: '박 부장네 둘째가 부모 직장에 따라가 보는 숙제를 하러 왔다. 애가 보고 있으니 박 부장이 우리한테 온종일 존댓말을 썼다. 저렇게 조심하는 건 처음 봤다.', place: 'office', who: 'boss', run: 'rest' },
-    { t: '박 부장이 점심때 옆에 앉더니, 내 말대로 애한테 안 묻고 기다렸더니 사흘째 말이 없다고 했다. 비결이 있는 척한 게 미안해서 사실 우리 집도 그렇다고 했다.', place: 'cafeteria', who: 'boss', run: 'talk', emote: '땀' },
+    { t: '박 부장이 점심때 옆에 앉더니, 내 말대로 애한테 안 묻고 기다렸더니 3일째 말이 없다고 했다. 비결이 있는 척한 게 미안해서 사실 우리 집도 그렇다고 했다.', place: 'cafeteria', who: 'boss', run: 'talk', emote: '땀' },
   ],
   'f-apprentice': [
     { t: '{단짝}이/가 집에서 만든 제육볶음 사진을 보냈는데 새까맣게 탔다. {아이}이/가 전화를 걸어 불 세기부터 알려 줬다. 둘이 요리 얘기로 한 시간을 떠들었다.', place: 'chat', who: 'friend', face: 'giggle', run: 'phone' },
@@ -384,7 +384,7 @@ Object.assign(afterBook, {
   // ── 고비 ──
   'h-enough': [
     { t: '학원비 본전을 뽑겠다던 {아이}이/가 질문을 안 끝내서 선생님이 퇴근을 못 하신다고 학원에서 전화가 왔다. 죄송해서 질문은 하루에 세 개만 하라고 했다.', place: 'academyDesk', who: 'meOnly', run: 'phone', emote: '땀' },
-    { t: '돈 때문에 학원을 석 달 쉬기로 한 {아이}이/가 다니던 학원 앞을 지나는데 고개를 돌려 끝까지 봤다. 아직 두 달이 넘게 남았다. 보내고 싶은 마음은 나도 굴뚝같다.', place: 'street', who: 'me', face: 'quiet', run: 'walk', emote: '...', fx: '의욕-1' },
+    { t: '돈 때문에 학원을 세 달 쉬기로 한 {아이}이/가 다니던 학원 앞을 지나는데 고개를 돌려 끝까지 봤다. 아직 두 달이 넘게 남았다. 보내고 싶은 마음은 나도 굴뚝같다.', place: 'street', who: 'me', face: 'quiet', run: 'walk', emote: '...', fx: '의욕-1' },
     { t: '가계부를 같이 본 뒤로 {아이}이/가 마트에서 내 카트를 검사한다. 맥주도 두 캔은 도로 갖다 놨다. 귀찮기는 해도 이번 달은 좀 덜 썼다.', place: 'store', who: 'me', face: 'focus', run: 'walk', emote: '돈' },
   ],
   'h-listless': [
@@ -436,7 +436,7 @@ Object.assign(afterBook, {
           ? '{아이}을/를 방에서 나오게 하려고 “택배 왔다” 하고 속이는 게 이제 안 통한다. 무슨 택배냐고 되묻는데 대답을 못 했다. 그래도 어이가 없는지 문은 열어 줬다.'
           : '방에서 나오게 하려고 택배라고 속인 뒤로는 진짜 택배가 와도 {아이}이/가 문틈으로 진짜냐고 묻는다. 그래도 문이 하루에 한 번쯤은 열린다. 속인 건 사과했다.',
       place: 'door', who: 'me', face: 'home', run: 'talk', emote: '?',
-      slip: { t: '방에서 안 나오는 {아이}을/를 택배 왔다고 속여서 불러냈더니 화가 나서 이제 더 안 나온다. 진짜 택배 상자도 방문 앞에 사흘째 그대로 있다. 괜히 장난을 쳤다.', place: 'shutDoor', who: 'meOnly', face: 'quiet', run: 'rest', light: 'night' },
+      slip: { t: '방에서 안 나오는 {아이}을/를 택배 왔다고 속여서 불러냈더니 화가 나서 이제 더 안 나온다. 진짜 택배 상자도 방문 앞에 3일째 그대로 있다. 괜히 장난을 쳤다.', place: 'shutDoor', who: 'meOnly', face: 'quiet', run: 'rest', light: 'night' },
     },
   ],
   'h-big-car': [
@@ -449,7 +449,7 @@ Object.assign(afterBook, {
     { t: '승합차가 있는 집이라고 소문이 나서 이번 토요일에는 동네 축구부 열 명을 태웠다. {아이}은/는 창피하다고 맨 뒷줄에 앉아 모르는 척했다.', place: 'carBack', who: 'me', face: 'sulky', run: 'ride', emote: '땀' },
   ],
   'h-loan': [
-    { t: '500만 원을 넣고 마이너스 통장을 없앴다. 저녁은 사흘째 콩나물인데도 은행 앞을 지날 때 {짝}이/가 기분 좋게 손을 흔들었다.', place: 'street', who: 'couple', face: 'home', run: 'walk' },
+    { t: '500만 원을 넣고 마이너스 통장을 없앴다. 저녁은 3일째 콩나물인데도 은행 앞을 지날 때 {짝}이/가 기분 좋게 손을 흔들었다.', place: 'street', who: 'couple', face: 'home', run: 'walk' },
     {
       t: (s) =>
         s.count['h-loan'] > 1

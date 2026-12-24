@@ -109,7 +109,7 @@ function affairPage([id, a]) {
     ]),
     ...some('여름 사진의 한마디', many(a.photo)),
     ...some('가을 무대 신청서가 온 날', many(a.stage)),
-    ...Object.entries({ good: '잘 넘긴 뒤', bad: '못 막은 뒤', moved: '전학한 뒤' }).flatMap(([how, name]) => some(`${name} 석 달 동안`, (a.wake?.[how] || []).map((r) => lineOf(z, r)))),
+    ...Object.entries({ good: '잘 넘긴 뒤', bad: '못 막은 뒤', moved: '전학한 뒤' }).flatMap(([how, name]) => some(`${name} 세 달 동안`, (a.wake?.[how] || []).map((r) => lineOf(z, r)))),
     ...some('못 막은 집에 한 해 동안 남는 자리', a.scar ? [`- **${safe(z, a.scar[0])}** ${safe(z, a.scar[1])}`] : []),
     ...some('졸업하는 날 아이의 편지', ['good', 'bad'].filter((how) => a.letter?.[how]).map((how) => `- ${how === 'good' ? '잘 넘겼으면' : '못 막았으면'}: ${safe(z, a.letter[how])}`)),
   ].join('\n')

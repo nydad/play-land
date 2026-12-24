@@ -17,7 +17,7 @@
   const gradeAt = (s) => ['초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3'][Math.floor((s.seen['w-newkid-open'] ?? s.turn) / 12) - 2] || '그'
   // 새 학년이 되고 얼마나 지났는지. 3월부터 센다.
   const since = (s) =>
-    (little(s) ? '6학년이 된 지 ' : s.turn < 60 ? '중학교에 간 지 ' : s.turn < 84 ? '2학년이 된 지 ' : '고등학교에 간 지 ') + (['한 달', '한 달', '두 달', '석 달', '넉 달'][s.turn % 12] || '다섯 달')
+    (little(s) ? '6학년이 된 지 ' : s.turn < 60 ? '중학교에 간 지 ' : s.turn < 84 ? '2학년이 된 지 ' : '고등학교에 간 지 ') + (['한 달', '한 달', '두 달', '세 달', '네 달'][s.turn % 12] || '다섯 달')
   // 그해에 반장이 됐거나 전교 회장 선거에 나간 아이는 반에서 말 한마디 못 거는 아이일 수 없다.
   const picked = (s, id) => s.seen[id] != null && s.turn - s.seen[id] < 10,
     chosen = (s) => ['o-vote-win', 'o-vote-lose', 'c-burger'].some((id) => picked(s, id)) || (s.due || []).some((d) => /^o-vote-/.test(d.id)),

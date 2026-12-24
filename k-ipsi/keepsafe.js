@@ -230,18 +230,18 @@ const keepsafe = (() => {
     let data
     if (found) {
       const [, form, kind, body, sum] = found
-      if (form !== '1') throw refuse('더 새로운 판에서 꺼낸 저장이에요. 게임을 새로 고친 다음 다시 넣어 주세요.')
+      if (form !== '1') throw refuse('게임이 새로 바뀐 뒤에 꺼낸 저장이에요. 이 화면을 새로 고친 다음 다시 넣어 주세요.')
       let bytes
       try {
         bytes = toBytes(body.replace(/\s/g, ''))
       } catch {}
-      if (!bytes || checksum(bytes) !== sum.replace(/\s/g, '')) throw refuse('저장 글자가 중간에 빠졌거나 바뀌었어요. 꺼낸 글자를 처음부터 끝까지 다시 복사해 주세요.')
+      if (!bytes || checksum(bytes) !== sum.replace(/\s/g, '')) throw refuse('글자가 중간에 빠졌거나 바뀌었어요. 저장을 꺼낼 때 나온 글자를 처음부터 끝까지 다시 복사해 주세요.')
       try {
         data = JSON.parse(new TextDecoder().decode(kind === 'z' ? await spread(bytes) : bytes))
       } catch {
         throw refuse('저장이 망가져서 열 수 없어요. 저장을 다시 꺼내 주세요.')
       }
-    } else if (/KIPSI\d/.test(text)) throw refuse('저장 글자가 끝까지 들어 있지 않아요. 꺼낸 글자를 처음부터 끝까지 다시 복사해 주세요.')
+    } else if (/KIPSI\d/.test(text)) throw refuse('글자가 끝까지 들어 있지 않아요. 저장을 꺼낼 때 나온 글자를 처음부터 끝까지 다시 복사해 주세요.')
     else {
       // 브라우저에 있던 저장을 그대로 떠 온 것도 받는다.
       try {
@@ -250,7 +250,7 @@ const keepsafe = (() => {
       if (data?.family) data = { game: 'kipsi', form: 1, all: { [slot]: data } }
     }
     if (data?.game !== 'kipsi' || !isRow(data.all)) throw refuse('이 게임에서 꺼낸 저장이 아니에요. ‘학부모 1회차 저장’으로 시작하는 파일이나 글자를 넣어 주세요.')
-    if (data.form !== 1) throw refuse('더 새로운 판에서 꺼낸 저장이에요. 게임을 새로 고친 다음 다시 넣어 주세요.')
+    if (data.form !== 1) throw refuse('게임이 새로 바뀐 뒤에 꺼낸 저장이에요. 이 화면을 새로 고친 다음 다시 넣어 주세요.')
     return { made: Number.isFinite(data.made) ? new Date(data.made) : null, ...sift(data.all) }
   }
 
@@ -455,7 +455,7 @@ const keepsafe = (() => {
       if (!previous) previous = got.before
       else if (worth(got.before) > 1 && pin(got.before) === null) lost++
     }
-    if (came) told.push(`저장해 둔 때 ${came}개도 함께 들어가요.`)
+    if (came) told.push(`따로 저장해 둔 것 ${came}개도 함께 들어가요.`)
     if (lost) left.push(`함께 꺼낸 다른 저장 ${lost}개는 넣을 칸이 없어서 빠져요.`)
     if (previous && !same(previous, before)) out.set(previousKey, previous)
     if (!same(pins, pinsOf())) out.set(bookmarkKey, pins)
@@ -535,7 +535,7 @@ const keepsafe = (() => {
     const z = all[slot],
       books = all[archiveKey]?.length || 0,
       pins = all[bookmarkKey]?.filter(Boolean).length || 0,
-      more = [books && `졸업 앨범 ${books}권`, pins && `저장해 둔 때 ${pins}개`].filter(Boolean).join(', ')
+      more = [books && `졸업 앨범 ${books}권`, pins && `따로 저장해 둔 것 ${pins}개`].filter(Boolean).join(', ')
     // 누른 다음에 눌러 담으면 사파리가 ‘사람이 누른 것이 아니다’라며 막는다. 창을 열 때 미리 담아 둔다.
     packed = null
     const job = pack()
@@ -546,8 +546,10 @@ const keepsafe = (() => {
         (z ? card(z, more && more + '도 함께 꺼내요') : `<div class="ks-card"><div><b>졸업 앨범</b><small>${more}</small></div></div>`) +
         (info
           ? ''
-          : `<p>저장은 지금 이 ${asApp() ? '앱' : '브라우저'}에만 있어요. 꺼내 두면 다른 휴대폰이나 PC에서도 이어서 할 수 있어요.${
-              apple && !asApp() && !inside ? ' 사파리를 쓰면서 이 게임을 일주일 넘게 안 열면 저장이 지워질 수 있어요.' : ''
+          : problem
+            ? '<p class="ks-warn">이 브라우저는 저장을 막고 있어요. 창을 닫기 전에 꺼내 두면 나중에 다시 넣어서 이어서 할 수 있어요.</p>'
+            : `<p>저장은 지금 이 ${asApp() ? '앱' : '브라우저'}에만 있어요. 꺼내 두면 다른 휴대폰이나 PC에서도 이어서 할 수 있어요.${
+              apple && !asApp() && !inside ? ' 사파리에서는 이 게임을 일주일 넘게 안 열면 저장이 지워질 수 있어요.' : ''
             }</p>`) +
         big('파일로 꺼내기', touch() ? '카카오톡이나 메일로 보내거나 휴대폰에 저장해요' : '내려받은 파일을 다른 기기로 옮겨요', () => giveFile(job), 'gold') +
         big('글자로 복사하기', '복사해서 메모나 메일에 붙여 넣어 둬요', () => giveText(job)) +
@@ -598,7 +600,7 @@ const keepsafe = (() => {
   }
   async function giveText(job) {
     const { text } = packed || (await job)
-    if (await copy(text)) return sheet('', `저장 글자를 복사했어요. 메모나 메일에 붙여 넣어 두세요. ${guide}`)
+    if (await copy(text)) return sheet('', `저장을 글자로 복사했어요. 메모나 메일에 붙여 넣어 두세요. ${guide}`)
     open(
       '글자로 복사하기',
       '<p>이 브라우저에서는 저절로 복사되지 않아요. 아래 글자를 모두 골라 직접 복사해 주세요.</p>' +
@@ -655,7 +657,7 @@ const keepsafe = (() => {
       z = got.now || got.before || got.pins.find(Boolean)
     if (!out.size) return putIn('이 저장은 이미 이 기기에 있어요.', 'tip')
     const warn = [
-      ahead && `이 기기에서 하던 ${tell(ahead, '{아이}네')}가 더 나중이에요. 지금은 ${stamp(ahead)}인데, 넣으면 ${stamp(got.now)}로 돌아가요.`,
+      ahead && `이 기기에서 ${tell(ahead, '{아이}네')}를 더 나중까지 했어요. 지금은 ${stamp(ahead)}인데, 넣으면 ${stamp(got.now)}로 돌아가요.`,
       ...left,
     ].filter(Boolean)
     open(
@@ -776,7 +778,7 @@ const keepsafe = (() => {
         '홈 화면에 붙여 둘까요?',
         `<div class="ks-top">${appIcon}<p>앱처럼 화면을 넓게 쓰고 인터넷이 끊겨도 할 수 있어요. 사파리에서만 하면 일주일 넘게 안 열었을 때 저장이 지워질 수 있어요.</p></div>` +
           steps([
-            ...(z ? [[pics.copy, '홈 화면 앱은 저장을 따로 써요. 먼저 아래 단추로 저장을 복사하세요.']] : []),
+            ...(z ? [[pics.copy, '홈 화면에 붙인 앱에는 저장이 저절로 따라가지 않아요. 먼저 아래 단추로 저장을 복사하세요.']] : []),
             [pics.share, '사파리의 <b>공유</b> 단추를 눌러요. 안 보이면 <b>⋯</b> 단추를 먼저 누르세요.'],
             [pics.plus, `<b>홈 화면에 추가</b>를 눌러요.${z ? ' 새로 생긴 앱을 열면 복사한 저장을 넣을 수 있어요.' : ''}`],
           ]) +
@@ -832,9 +834,9 @@ const keepsafe = (() => {
     if (!apple || !asApp() || memo().greeted || view !== 'start' || $('pop').open || !nothing(gather())) return
     jot({ greeted: true })
     open(
-      '사파리에서 하던 집이 있나요?',
+      '사파리에서 키우던 아이가 있나요?',
       `<div class="ks-move" aria-hidden="true">${moving}</div>` +
-        '<p>홈 화면 앱은 저장을 따로 써서, 사파리에서 키우던 아이가 여기에는 아직 없어요. 사파리에서 저장을 복사해 왔으면 붙여 넣고 이어서 하세요.</p>' +
+        '<p>사파리에서 하던 저장은 이 앱으로 저절로 넘어오지 않아요. 사파리에서 저장을 복사해 왔으면 붙여 넣고 이어서 하세요.</p>' +
         btn('복사한 저장 붙여 넣기', pasteIn, 'gold wide') +
         btn('파일에서 넣기', () => putIn(), 'wide') +
         btn('처음부터 할게요', () => setClose(), 'text wide'),

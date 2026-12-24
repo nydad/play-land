@@ -513,6 +513,26 @@
   #caption .flat .fl-tale {
     line-height: 1.42;
   }
+  /* 두 장으로 나눈 글도 네 단추를 가족 줄 밑으로 밀지 않게 똑같이 줄이고, 그래도 모자라면 가족 줄의 한마디를 잠깐 접는다. */
+  #book[data-view='flow'] #caption:has(.flat) {
+    padding-block: 5px 6px;
+  }
+  #caption .flat .now {
+    font-size: 15px;
+    line-height: 1.42;
+  }
+  #book[data-view='flow'] #caption.asks {
+    height: auto;
+    min-height: var(--cap);
+  }
+  #book:has(.flat) .fp:not([data-open='true']) .fp-careline,
+  #caption .flat .fl-more span {
+    display: none;
+  }
+  /* 그림이 띠처럼 낮아진 주에는 자동 플레이 단추가 얼굴을 덮는다. 메뉴에도 있으니 잠깐 뺀다. */
+  #book.lowpic[data-view='flow'] :is(#auto-spot, .fl-tap) {
+    display: none;
+  }
 }
 .fl-note p {
   margin: 0 0 12px;
@@ -582,6 +602,11 @@
   margin: 0;
   font-size: 11px;
   color: #cbc2e2;
+}
+@media (max-width: 810px) {
+  #under .fl-pace small {
+    font-size: 12px;
+  }
 }
 #under .fl-pace b {
   font: inherit;
@@ -1063,7 +1088,6 @@
 .fl-extra {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 4px 7px;
   margin: 0;
   padding: 7px 11px;
@@ -1071,6 +1095,10 @@
   color: #f7e6cf;
   background: #3a3559;
   border-radius: 4px;
+}
+/* 글이 두 줄이 되어도 그림이 혼자 윗줄에 남지 않게 한다. */
+.fl-extra > :first-child {
+  flex: none;
 }
 .fl-extra.learn {
   color: #203c34;
@@ -1255,6 +1283,7 @@
 /* 글을 누르면 기다리지 않고 다 보여 준다 */
 .fl-all .fl-text .w,
 .fl-all .fl-picks,
+#book.fl-all[data-view='story'] #auto-spot .fl-all-marks,
 .fl-all .fl-chat p,
 .fl-all .fl-bill p,
 .fl-all .fl-letter p,
@@ -1557,7 +1586,7 @@
     }
   }
   #book[data-view='flow'] {
-    /* 지금 줄 셋이 들어가는 높이. 넉 줄이면 글자를 조금 줄인다. */
+    /* 지금 줄 셋이 들어가는 높이. 네 줄이면 글자를 조금 줄인다. */
     --cap: 108px;
     .fl-week {
       margin-top: 9px;
@@ -1595,7 +1624,7 @@
   }
 }
 @media (max-width: 810px) {
-  /* 넉 줄이 넘는 글에 수치 칸까지 붙으면 마지막 줄 끝에 잇는다. */
+  /* 네 줄이 넘는 글에 수치 칸까지 붙으면 마지막 줄 끝에 잇는다. */
   .fl-lines.snug .chipRow {
     display: inline-flex;
     margin: 0 0 0 6px;
@@ -2208,6 +2237,10 @@
   .bare #paper:has(> .fp) {
     display: none;
   }
+  /* 글이 너무 길면 가족 줄이 ‘다음’ 밑으로 내려간다. */
+  #book.crowd[data-view='flow'] #paper:has(> .fp) {
+    position: relative;
+  }
   /* 가족 줄을 접었으면 확인 단추도 그만큼 내려온다. */
   html .bare #under .fl-result:has(> .fl-gauges) > .fl-next {
     bottom: 12px;
@@ -2442,6 +2475,8 @@
   /* 그림 구석의 작은 단추. 보이는 것은 작아도 누르는 자리는 44px 이다. 읽는 걸음에는 보기가 없으니 안 보인다. */
   #book:not(.to-read)[data-view='story'] #auto-spot .fl-all-marks {
     display: flex;
+    animation: fl-rise 0.3s both;
+    animation-delay: var(--wait, 0ms);
   }
   .thin #auto-spot {
     display: none;
@@ -2475,6 +2510,10 @@
     border: 0;
     box-shadow: none;
     transition: none;
+  }
+  /* 지난주에 오른 과목 표시가 아직 떠 있으면 단추 밑으로 삐져나온다. */
+  .curtain .fl-rise {
+    display: none;
   }
   .curtain .frame:after {
     content: '';

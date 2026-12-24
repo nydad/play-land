@@ -88,6 +88,13 @@ const badWords = [
   '돌아온 질문',
   '자살',
   '자해',
+  // 세 달, 네 달, 3일, 4일처럼 흔히 쓰는 말로 적는다.
+  '석 달',
+  '넉 달',
+  '사흘',
+  '나흘',
+  '닷새',
+  '엿새',
 ]
 const softWords = ['확정', '대조', '응시', '조용히', '천천히', '가만히', '한참', '조금씩', '비로소', '문득']
 const goodDown = new Set(['피로', '스트레스', '짜증'])
@@ -751,7 +758,7 @@ for (const [file, list] of Object.entries(affairsIn).filter(([f]) => files.inclu
       if (!a.letter?.[how]) errors.push(`${at}: letter.${how} 가 없다`)
       eachText(`letter.${how}`, a.letter?.[how], 20, 120)
     }
-    // 끝난 뒤 석 달 동안 흐르는 줄. 철에 따라 갈아 끼우는 줄(if)이 있으면 그만큼 더 적는다. moved 는 전학으로 끝난 집의 줄이다.
+    // 끝난 뒤 세 달 동안 흐르는 줄. 철에 따라 갈아 끼우는 줄(if)이 있으면 그만큼 더 적는다. moved 는 전학으로 끝난 집의 줄이다.
     for (const [how, least, most] of [['good', small ? 1 : 2, 3], ['bad', small ? 2 : 4, 5], ...(a.wake?.moved ? [['moved', 1, 4]] : [])])
       for (const [i, r] of enough(`${at} wake.${how}`, a.wake?.[how], least, most + (a.wake?.[how] || []).filter((r) => r?.if).length).entries()) {
         const w = `${at} wake.${how} ${i + 1}`

@@ -2699,7 +2699,7 @@ button.ad-key.check {
   #paper > .ad-turn {
     margin-top: 10px;
   }
-  /* 경쟁률 석 장도 한 줄씩 접어야 고를 말이 첫 화면에 들어온다. */
+  /* 경쟁률 세 장도 한 줄씩 접어야 고를 말이 첫 화면에 들어온다. */
   .ad-rate:not(.pick) {
     grid-template-columns: auto 1fr auto auto;
     gap: 0 8px;
@@ -3136,7 +3136,7 @@ button.ad-key.check {
     height: 146px;
   }
 }
-/* 좁은 두 칸에서는 봉투 여섯 장을 한 줄에 놓으면 대학 이름이 잘린다. 석 장씩 두 줄로 놓는다. */
+/* 좁은 두 칸에서는 봉투 여섯 장을 한 줄에 놓으면 대학 이름이 잘린다. 세 장씩 두 줄로 놓는다. */
 @media (min-width: 811px) and (max-width: 1000px) {
   .ad-envs.ad-slim {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -3919,6 +3919,17 @@ button.ad-key.check {
   }
   .ad-one .ad-head:has(.ad-q) .tag {
     margin-left: auto;
+    white-space: nowrap;
+  }
+  /* 셋을 한 줄에 둔다. 줄이 바뀌면 ‘무슨 뜻?’만 제목 위로 올라가 제목처럼 보였다. */
+  .ad-one .ad-head:has(.ad-q) {
+    flex-wrap: nowrap;
+    gap: 0 4px;
+  }
+  #book.ad-one #paper .ad-head:has(.ad-q) h1 {
+    min-width: 0;
+    margin-right: 2px;
+    word-break: keep-all;
   }
   .ad-one .ad-lay .ad-env,
   .ad-one .ad-lay button.ad-env,
@@ -4227,8 +4238,13 @@ button.ad-key.check {
   flex: none;
   margin-right: 8px;
 }
-.ad-bt > :first-child:not(i) {
+.ad-bt > :not(i, em) {
+  flex: none;
   margin-right: 9px;
+}
+/* 둘이 같이 원하는 곳에서는 두 얼굴을 붙여 놓는다. */
+.ad-bt > :not(i, em):has(+ :not(i, em)) {
+  margin-right: 4px;
 }
 .ad-bt > i {
   flex: 1;
@@ -4764,6 +4780,10 @@ button.ad-key.check {
     width: auto;
     margin: 0;
   }
+  /* 다른 화면에서 줄을 바꾸려고 넣는 빈 줄이 여기서는 ‘20분쯤 걸려요’를 옆의 칩보다 아래로 밀어냈다. */
+  #book #under .ad-turn button.option.brief > small::before {
+    content: none;
+  }
 }
 @media (max-width: 810px) and (max-height: 620px) {
   .ad-fridge {
@@ -4841,5 +4861,18 @@ button.ad-key.check {
 @media (max-width: 810px) {
   #book.ad-one ~ #pop .row button {
     min-height: 48px;
+  }
+}
+/* 눕힌 휴대폰과 폭이 좁은 창. 종이가 그림보다 좁으면 대학 이름이 한 글자씩 꺾이고 등급 숫자가 겹친다. 종이를 넓히고 보기는 한 줄에 하나만 놓는다. */
+@media (min-width: 811px) and (max-width: 1060px) {
+  #shell:has(#paper > .ad-head) {
+    grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+  }
+  .ad-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #paper > .ad-turn .stack:has(> :nth-child(3)),
+  #paper:has(> .ad-rates.many) > .ad-turn .stack {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -229,7 +229,7 @@ function affairKin(a, b) {
 // 같은 일도 집마다 다른 모양으로 온다. 어느 큰일이나 열리고, 몇 주 지나고, 끝나는 것이 똑같으면 이름만 바뀐 같은 일이 된다.
 //   brief  첫날에 어떻게 했느냐로 두어 주 만에 끝난다. 초등과 중학교에서는 끝도 저절로 지나간다
 //   pass   가운데는 저절로 지나가고, 여는 날과 끝나는 날만 내가 고른다
-//   again  가라앉아서 끝난 줄 알았는데 몇 달 뒤 다시 온다
+//   again  가라앉았다가 몇 달 뒤 다시 온다. 한 판에 같은 일이 두 번 온 것으로 읽혀서 이제 새로 뽑지 않는다. 이 모양으로 시작한 옛 저장만 끝까지 간다
 //   deep   깊어져서 여러 번 고른다. 무거운 일은 거의 이 모양이다
 // 조짐만 보이고 안 터지는 집도 있다(openAffair 의 calm). 3.0에서 하던 일에는 모양이 없고, 그런 일은 예전처럼 끝까지 고른다.
 function affairShape(s, id) {
@@ -240,16 +240,42 @@ function affairShape(s, id) {
   // 마감이 있는 일은 날이 다 갈 때까지 한 주에 한 장면씩 온다.
   if (form === 'clock') return 'clock'
   // 편이 갈리는 일과 맡겨 두는 일은 여러 번 골라야 그 꼴이 보인다. 가운데가 저절로 지나가지 않는다.
-  if (form) return f.back && n < 0.3 ? 'again' : short && n < 0.1 ? 'brief' : 'deep'
+  if (form) return short && n < 0.1 ? 'brief' : 'deep'
   const odds = affairs[id].short
       ? young ? { brief: 0.55, pass: 0.4 } : { brief: 0.3, pass: 0.2 }
-      : f.hand ? { again: 0.5 } : young ? { again: 0.35, pass: 0.55 } : { again: 0.35, pass: 0.15 }
+      : f.hand ? {} : young ? { pass: 0.72 } : { pass: 0.15 }
   let at = 0
-  const shape = Object.keys(odds).find((k) => (at += odds[k]) > n) || 'deep'
-  return shape === 'again' && !f.back ? (f.hand ? 'deep' : young ? 'pass' : 'deep') : shape
+  return Object.keys(odds).find((k) => (at += odds[k]) > n) || 'deep'
 }
 // 가운데 이야기를 몇 편이나 겪나. 앞뒤가 이어지는 일은 적힌 대로 다 온다.
 const affairBeatsOf = (id, shape) => (shape === 'brief' ? 0 : shape === 'clock' ? 99 : affairFaces[id]?.row ? affairFaces[id].most || 99 : affairs[id].short ? (shape === 'pass' ? 1 : 2) : { pass: 2, again: 2 }[shape] ?? 3)
+// ── 고1과 고2의 긴 큰일 ──
+// 고1과 고2 사이에는 어느 집이든 네 달을 넘게 끄는 큰일을 하나 겪는다. 무엇이 언제 오는지는 집마다 다르다.
+// 초·중에서 따돌림이나 폭력을 겪은 집에는 비슷한 일을 또 주지 않고, 겪은 것과 까닭이 같은 일은 뒤로 미룬다.
+const longWeeks = 17
+const roughFor = ['따돌림', '폭력']
+const isLongAffair = (id) => !affairs[id].short && !affairs[id].senior && !affairs[id].form?.includes('clock') && (affairs[id].max ?? 28) >= 16
+const inHighTwo = (turn) => turn >= 84 && turn < 108
+const roughMet = (s) => affairMet(s).some((id) => id !== 'newkid' && roughFor.includes(affairFaces[id]?.for))
+// 고등학교에 와서 또 겪게 하지 않을 일인가
+const roughTwice = (s, id, turn = s.turn) => turn >= 84 && roughFor.includes(affairFaces[id]?.for) && roughMet(s)
+// 이 집의 긴 큰일이 시작될 달. 고1 4월부터 고2 6월 사이다.
+const longFrom = (s) => 85 + Math.floor(roll(s, 'long/from', 0) * 13)
+const longDue = (s) => inHighTwo(s.turn) && s.turn >= longFrom(s) && s.longHigh == null && s.turn <= 104 && !Object.keys(affairs).some((id) => isLongAffair(id) && s.seen[affairs[id].open] >= 84)
+function pickLong(s, ready) {
+  const why = affairMet(s).map((id) => affairFaces[id]?.for),
+    list = Object.keys(affairs)
+      .filter((id) => isLongAffair(id) && !affairBarred(s, id) && !roughTwice(s, id) && ready(id))
+      .map((id) => ({ id, at: (why.includes(affairFaces[id]?.for) ? -0.3 : 0) + (s.flags.met?.includes(affairs[id].open) ? -0.6 : 0) + roll(s, 'long/' + id, 0) ** (1 / (affairLean(s, id) * ({ granny: 0.25, sick: 0.5 }[id] || 1))) }))
+      .sort((a, b) => b.at - a.at)
+  return list[0]?.id || ''
+}
+// 긴 큰일은 세 달쯤은 저절로 가라앉지 않는다. 이야기에서 고른 만큼은 그대로 내려가지만, 다 풀리기 전이라 주마다 조금씩 다시 오른다.
+// 터지고 두 주 동안은 일이 알려지면서 한 번 더 커진다.
+const longSwell = (s, was) => {
+  const weeks = s.affair?.long ? weekNo(s) - s.affair.from : 99
+  return weeks < 3 ? Math.min(84, was + 5) : weeks < 11 && was < 46 ? was + 1.5 : 0
+}
 // ── 큰일 달력 ──
 // 어떤 큰일이 언제 오는지는 집마다 다르다. 여덟 해 치를 미리 뽑아 두고, 그때 형편에 안 맞으면 다른 일로 바꾼다.
 // 큰 것 사이의 빈 몇 달에 작은 것이 한두 번 온다.
@@ -296,20 +322,22 @@ const affairTurns = (s, id) =>
 // 큰일의 꼴(engine/forms.js). 이어서 오는 두 일은 되도록 꼴이 다르다.
 const formOf = (id) => affairs[id]?.form || 'why'
 const sameForm = (a, b) => !!affairs[a] && !!affairs[b] && formOf(a) === formOf(b)
+// 아이 성향에 맞는 일은 조금 더 잘 뽑힌다(nature.js).
+const affairLean = (s, id) => leanOf(s, affairLeans[id], leanAffair)
 // 그달에 올 수 있는 일 가운데 하나를 뽑는다. 앞에 키운 아이가 겪은 일은 덜 오고, 방금 온 갈래가 또 오지 않게 한다.
 function affairDraw(s, turn, short, taken, salt, now = false) {
   const met = s.flags.met || [],
     kinds = taken.map((id) => affairs[id]?.kind),
     beside = [s.lastAffair, s.affairPlan?.[1]?.id]
   const list = Object.keys(affairs)
-    .filter((id) => !affairs[id].senior && !!affairs[id].short === short && !taken.includes(id) && !affairFull(s, id, taken) && !affairBarred(s, id) && affairMay(s, id, turn) && (!now || (!dormMisses(s, storyOf(affairs[id].open)) && (!affairs[id].when || affairs[id].when(s)))))
+    .filter((id) => !affairs[id].senior && !!affairs[id].short === short && !taken.includes(id) && !affairFull(s, id, taken) && !affairBarred(s, id) && !roughTwice(s, id, turn) && affairMay(s, id, turn) && (!now || (!dormMisses(s, storyOf(affairs[id].open)) && (!affairs[id].when || affairs[id].when(s)))))
     .map((id) => {
       const e = affairs[id],
         same = kinds.filter((k) => k === e.kind).length
       return {
         id,
         // 올 수 있는 달이 짧은 일은 그달에 조금 더 잘 뽑혀야 긴 일과 비슷하게 온다.
-        w: (beside.some((x) => sameForm(id, x)) ? 0.3 : 1) * (typeof e.weight === 'function' ? e.weight(s) : e.weight ?? 1) * limit((affairPull[id] ?? 1) ** 0.5, 0.25, 1.6) * 0.12 ** Math.max(0, ...beside.map((x) => affairKin(id, x) - 0.4)) * (e.girl == null ? 1 : 1.5) * (met.includes(e.open) ? 0.05 : 1) * (kinds.at(-1) === e.kind ? 0.4 : 1) * 0.75 ** same * limit(24 / openMonths(e), 0.4, 4) * (kindWeight[e.kind] ?? 1),
+        w: affairLean(s, id) * (beside.some((x) => sameForm(id, x)) ? 0.3 : 1) * (typeof e.weight === 'function' ? e.weight(s) : e.weight ?? 1) * limit((affairPull[id] ?? 1) ** 0.5, 0.25, 1.6) * 0.12 ** Math.max(0, ...beside.map((x) => affairKin(id, x) - 0.4)) * (e.girl == null ? 1 : 1.5) * (met.includes(e.open) ? 0.05 : 1) * (kinds.at(-1) === e.kind ? 0.4 : 1) * 0.75 ** same * limit(24 / openMonths(e), 0.4, 4) * (kindWeight[e.kind] ?? 1),
       }
     })
   let at = roll(s, 'affairs/' + salt, 0) * list.reduce((n, x) => n + x.w, 0)
@@ -327,7 +355,7 @@ function planAffairs(s) {
       .filter((id) => !affairs[id].senior && !affairBarred(s, id))
       .map((id) => {
         const e = affairs[id],
-          w = (typeof e.weight === 'function' ? e.weight(s) : e.weight ?? 1) * (affairPull[id] ?? 1) * (kindWeight[e.kind] ?? 1) * (e.girl == null ? 1 : 1.3) * (met.includes(e.open) ? 0.06 : 1)
+          w = (typeof e.weight === 'function' ? e.weight(s) : e.weight ?? 1) * (affairPull[id] ?? 1) * (kindWeight[e.kind] ?? 1) * (e.girl == null ? 1 : 1.3) * (met.includes(e.open) ? 0.06 : 1) * affairLean(s, id)
         // 무게가 클수록 앞자리에 설 때가 많은 제비
         return { id, at: chance('lot/' + id) ** (1 / w) }
       })
@@ -417,16 +445,17 @@ function startAffair(s) {
     ready = (id) => affairMay(s, id) && !dormMisses(s, storyOf(affairs[id].open)) && (!affairs[id].when || affairs[id].when(s)),
     // 고3 봄과 여름의 큰일은 달력에 없다(senior.js). 9월 전에 끝나야 해서 앞일이 끝나고 오래 못 쉰다.
     senior = typeof seniorYear !== 'undefined' && rest >= 5 ? seniorYear.pick(s, ready) : ''
-  if (!senior && rest < (s.affairRest ?? (early(s) ? 16 : 12))) return
+  const long = !senior && rest >= 5 && longDue(s) ? pickLong(s, ready) : ''
+  if (!senior && !long && rest < (s.affairRest ?? (early(s) ? 16 : 12))) return
   const plan = (s.affairPlan ||= planAffairs(s))
   while (plan.length && (!affairs[plan[0].id] || s.affairs?.[plan[0].id] != null)) plan.shift()
   // 아이가 많이 지쳤거나 사이가 틀어진 집에는 그 형편에서 나올 일이 먼저 온다.
-  let id = senior || (s.week === 0 ? Object.keys(affairs).find((k) => affairs[k].urge?.(s) && !affairBarred(s, k) && ready(k) && roll(s, 'urge/' + k) < (s.flags.met?.includes(affairs[k].open) ? 0.06 : 0.4)) || '' : '')
+  let id = senior || long || (s.week === 0 ? Object.keys(affairs).find((k) => affairs[k].urge?.(s) && !affairBarred(s, k) && !roughTwice(s, k) && ready(k) && roll(s, 'urge/' + k) < (s.flags.met?.includes(affairs[k].open) ? 0.06 : 0.4)) || '' : '')
   if (!id) {
     const next = plan[0]
     if (!next || next.turn > s.turn) return
     // 형편이 안 맞으면 두 달까지 기다려 보고, 그래도 안 맞으면 지금 올 수 있는 다른 일로 바꾼다.
-    if (ready(next.id)) id = next.id
+    if (ready(next.id) && !roughTwice(s, next.id)) id = next.id
     else if (s.turn - next.turn < 2) return
     else id = affairDraw(s, s.turn, !!affairs[next.id].short, [...Object.keys(s.affairs || {}), ...plan.map((p) => p.id)], 'swap/' + s.turn, true)
     plan.shift()
@@ -494,6 +523,7 @@ function hushQueue(s, now) {
 }
 // 한 주가 지날 때마다 부른다. 세기를 옮기고, 때가 된 다음 이야기를 줄에 세운다.
 function affairWeek(s) {
+  if (typeof collegeNights === 'function') collegeNights(s)
   if (!s.affair) {
     hushQueue(s)
     if (s.nap) return wakeNap(s)
@@ -509,9 +539,10 @@ function affairWeek(s) {
     // 고3 봄과 여름의 큰일은 원서를 내는 9월 전에 끝을 본다(senior.js).
     max = e.senior ? Math.min(e.max ?? 28, seniorYear.close - a.from) : e.max ?? 28,
     // 가운데 이야기를 이만큼 겪으면 끝을 본다.
-    most = a.shape ? affairBeatsOf(a.id, a.shape) : 99
+    most = a.long ? Math.max(5, affairBeatsOf(a.id, a.shape)) : a.shape ? affairBeatsOf(a.id, a.shape) : 99
   const slid = a.heat
   a.heat = limit(a.heat + (e.creep ?? 1) - affairCool[affairHelp(s)] - (typeof gifts === 'undefined' ? 0 : gifts.calm(s)) + bigForms.drift(s))
+  a.heat = Math.max(a.heat, longSwell(s, slid))
   a.slid = (a.slid || 0) + a.heat - slid
   a.peak = Math.max(a.peak, a.heat)
   // 학교에 안 가려는 일이 한창이면 한 주에 이틀쯤 빠진다. 결석은 학점과 특성화고 원서가 본다.
@@ -573,7 +604,7 @@ function affairWeek(s) {
     done = told && now - a.last >= (a.shape === 'brief' ? 2 + Math.floor(roll(s, 'brief/' + a.id, 0) * 2) : e.short ? 2 : 4)
   // 더 할 이야기가 없거나 다 가라앉았으면 정해 둔 때보다 일찍 맺는다.
   // 큰일은 가운데 이야기 둘은 보고 맺는다. 한 번 잘 골라 금세 가라앉아도 한 장면은 더 온다.
-  const thin = !told && !e.short && (a.count || 0) + (a.more || 0) < 2 && weeks < max + 2,
+  const thin = (a.long && weeks < Math.min(longWeeks, max)) || (!told && !e.short && (a.count || 0) + (a.more || 0) < 2 && weeks < max + 2),
     ending = thin ? '' : weeks < (e.min ?? 8) && !((a.heat <= 4 || done) && weeks >= (a.shape === 'brief' ? 2 : e.short ? 3 : 8)) ? '' : a.heat <= 12 ? 'good' : a.heat >= 92 ? 'bad' : done || weeks >= max ? (a.heat < 46 ? 'good' : 'bad') : ''
   // 반에서 벌어진 일은 방학에 맺지 않는다. 끝 이야기가 다 교실 얘기라서 개학하는 주까지 기다린다.
   if (ending && e.within === 'class' && isVacation(s) && weeks < max + 3) return
@@ -784,6 +815,10 @@ function closeAffair(s, how) {
 // 이야기 하나를 고른 뒤에 부른다. 큰일을 열고, 세기를 옮기고, 끝을 닫는다. 화면이 보여 줄 앞뒤 세기를 돌려준다.
 // auto: 멈추지 않고 저절로 지나간 날이다. 뒷이야기가 ‘고른 것’이라고 하지 않게 적어 둔다.
 // i 는 고른 보기의 자리다. 자리를 빌려 온 보기(gifts, bold, recall)면 -1 이다.
+// 내가 직접 고른 날만 따로 모은다. 큰일이 풀리는 날에 아이가 그 가운데 제일 고마웠던 것을 묻는다(play-home.js).
+function keepSay(s, e, title, say, n, auto) {
+  if (!auto && say && n) (s.affair.says ||= []).push({ id: e.id, turn: s.turn, title, say, n: Math.round(n), near: e.place })
+}
 function affairChoice(s, e, r, title, say, auto = false, i = -1) {
   const told = { title, say, turn: s.turn, ...(auto ? { auto } : {}) }
   const id = affairByOpen(e.id)
@@ -797,8 +832,15 @@ function affairChoice(s, e, r, title, say, auto = false, i = -1) {
     if (!(s.truths ||= {})[id]) s.truths[id] = drawTruth(s, id)
     if (typeof meetStory === 'function' && s.truths[id]) meetStory(truthMark(id, s.truths[id]))
     s.affair = { id, from: weekNo(s), last: weekNo(s), heat, first: heat, peak: heat, step: 0, told, ...(shape ? { shape } : {}), ...(omen?.heard ? { clues: [omen.heard], heard: true } : {}), ...(omen?.seen ? { sign: omen.seen } : {}) }
+    // 고1과 고2에 처음 온 큰일은 네 달을 넘게 간다.
+    if (s.longHigh == null && inHighTwo(s.turn) && isLongAffair(id)) {
+      s.longHigh = id
+      s.affair.long = true
+      if (!shape || shape === 'pass') s.affair.shape = 'deep'
+    }
     bigForms.open(s, s.affair, affairs[id])
     bigForms.keepTurn(s.affair, say, r.heat || 0)
+    keepSay(s, e, title, say, r.heat, auto)
     const step = bigForms.chose(s, s.affair, e, i)
     // 터진 날의 충격. 앞으로 매주 밀 방향으로 한 걸음 먼저 간다. 무엇을 골랐든 없던 일이 되지는 않는다.
     const blow = Object.entries(affairs[id].push || {})
@@ -806,7 +848,7 @@ function affairChoice(s, e, r, title, say, auto = false, i = -1) {
       .filter(([, n]) => Math.abs(n) > 1)
     hushQueue(s, e.id)
     const shock = applyEffects(s, blow.map(([key, n]) => key + (n > 0 ? '+' : '') + n).join(' '))
-    return { name: affairs[id].name, was: null, now: Math.round(heat), aid: tell(s, affairs[id].aid || ''), shock, ...(step ? { step } : {}) }
+    return { name: tell(s, affairs[id].name), was: null, now: Math.round(heat), aid: tell(s, affairs[id].aid || ''), shock, ...(step ? { step } : {}) }
   }
   const a = s.affair,
     def = affairOf(s)
@@ -825,6 +867,7 @@ function affairChoice(s, e, r, title, say, auto = false, i = -1) {
   const was = Math.round(a.heat)
   a.heat = limit(a.heat + (r.heat || 0))
   bigForms.keepTurn(a, say, r.heat || 0)
+  keepSay(s, e, title, say, r.heat, auto)
   a.last = weekNo(s)
   a.told = told
   hushQueue(s, e.id)

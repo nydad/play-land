@@ -339,7 +339,7 @@ gate.pass({
 2. 애드몹에 앱 두 개(안드로이드, 아이폰)와 전면 광고 자리 하나씩 만들기.
 3. 앱이 스토어에 **공개된 뒤** 애드몹과 잇고 심사받기. 보통 2~3일이다. 그 전에는 광고가 적게 나오거나 안 나온다(같은 글). 출시 첫 주에 광고가 안 보여도 고장이 아닐 수 있다.
 4. app-ads.txt를 올릴 웹사이트 맨 위 주소 정하기.
-5. 구글 플레이 콘솔에서 ‘광고 포함’ 밝히기([안내](https://support.google.com/googleplay/android-developer/answer/9859455?hl=en)), 광고 ID 쓴다고 밝히기([안내](https://support.google.com/googleplay/android-developer/answer/6048248?hl=en)), 데이터 보안 양식 채우기. 광고 도구는 IP 주소, 앱에서 누른 기록, 고장 기록, 기기와 광고 ID를 모으고 나눈다([구글이 준 목록](https://developers.google.com/admob/android/privacy/play-data-disclosure)). 지금 README의 “외부로 나가는 요청은 없다”는 앱판에서 틀린 말이 된다.
+5. 구글 플레이 콘솔에서 ‘광고 포함’ 밝히기([안내](https://support.google.com/googleplay/android-developer/answer/9859455?hl=en)), 광고 ID는 안 쓴다고 밝히기(앱에서 `AD_ID` 허락을 뺐다)([안내](https://support.google.com/googleplay/android-developer/answer/6048248?hl=en)), 데이터 보안 양식 채우기. 광고 도구는 IP 주소, 앱에서 누른 기록, 고장 기록, 기기 번호를 모으고 나눈다([구글이 준 목록](https://developers.google.com/admob/android/privacy/play-data-disclosure)). 지금 README의 “외부로 나가는 요청은 없다”는 앱판에서 틀린 말이 된다.
 6. 애드몹 차단 설정에서 막을 갈래 고르기.
 7. 두 스토어에 `remove_ads` 만들고 값 2,200원 정하기.
 8. 부적절한 광고를 알릴 이메일이나 양식 주소 정하기. 메뉴에 ‘광고 신고’로 붙인다.

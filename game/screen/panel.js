@@ -2101,11 +2101,14 @@ const {
   const ways6 = ['academy', 'tutor', 'study', 'self', 'online', 'live']
   // 타고난 성향 일곱 가지. 알아낸 것은 이름과 뜻이, 아직 모르는 것은 물음과 지금까지 온 단서 수가 보인다.
   function natureCards(s) {
+    // 이 아이에게서 제일 두드러진 둘. 알아낸 다음에만 ‘특히’가 붙는다.
+    const bold = boldNatures(s),
+      told = bold.some((k) => s.natures?.[k] != null)
     const rows = natures.map((n) => {
       const seen = s.natures?.[n.key] != null && natureCard(s, n.key),
         sense = Math.min(2, Math.floor((natureSense(s, n) / natureNeed) * 3))
       return seen
-        ? `<li class="on">${pic(natureIcons[n.key], 26)}<span><b>${seen.name}</b><small>${seen.line}</small>${seen.tip ? `<em>${seen.tip}</em>` : ''}</span></li>`
+        ? `<li class="on">${pic(natureIcons[n.key], 26)}<span><b>${bold.includes(n.key) ? '<i>특히</i> ' : ''}${seen.name}</b><small>${seen.line}</small>${seen.tip ? `<em>${seen.tip}</em>` : ''}</span></li>`
         : `<li>${pic('ask', 26)}<span><b>${n.ask}?</b><small>${sense ? (sense > 1 ? '거의 알 것 같다' : '단서를 하나 봤다') : '아직 모른다'}</small></span></li>`
     })
     const know = natureCount(s)
@@ -2113,8 +2116,8 @@ const {
       tell(s, '{아이}은/는 어떤 아이일까'),
       list('fp-natures', rows),
       know
-        ? `일곱 가지 가운데 ${know}가지를 알아냈어요. 하나를 알 때마다 공부가 조금 더 잘되고 사이도 덜 멀어져요.`
-        : '아이마다 타고난 성향이 달라요. 지내다 보면 단서가 보이고, 고를 때 다시 떠올라요. 맞게 고르면 하나씩 드러나요.',
+        ? `일곱 가지 가운데 ${know}가지를 알아냈어요. 하나를 알 때마다 공부가 조금 더 잘되고 사이도 덜 멀어져요.${told ? ' ‘특히’는 이 아이에게서 제일 두드러진 성향이에요.' : ''}`
+        : '아이마다 타고난 성향이 달라요. 지내다 보면 단서가 보여요. 단서를 떠올려서 잘 고르면 하나씩 드러나요.',
     )
   }
   function manual(s) {
@@ -2219,7 +2222,7 @@ const {
       )
     })
     const ways = Object.entries(habits).map(([key, words]) => trait(s, key, saying(words, s[key])))
-    ways.push(trait(s, '행운', '수능 날 찍은 문제가 맞을 운이에요. 이 운은 한 과목에만 통해요'))
+    ways.push(trait(s, '행운', '수능 날 찍은 문제가 맞을 운이에요. 한 과목에서만 쓸 수 있어요'))
     return (
       '<div class="fp-intro"><span class="fp-frame">' +
       `<span class="fp-pic">${face(s, 'child', mood.face, 84)}</span></span>` +
@@ -2653,9 +2656,9 @@ const {
       section('다가오는 일', agenda) +
       wishSchool(s) +
       section(
-        '나의 입시 정보',
+        '내가 아는 입시 정보',
         list('fp-list', [trait(s, '정보', saying(rumors, s.정보), '아는 만큼')]),
-        '많이 알수록 내가 고른 일이 잘못될 때가 적어요.',
+        '많이 알수록 잘못 고르는 일이 줄어요.',
       ) +
       (high?.power || '') +
       (high?.tested ? high.mocks : '') +

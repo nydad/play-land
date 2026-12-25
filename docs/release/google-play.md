@@ -75,7 +75,7 @@
 
 1. **게임 파일을 앱 안에 넣는다.** 웹 주소를 여는 앱으로 만들지 않는다. 안드로이드 문서는 WebViewAssetLoader 로 `https://appassets.androidplatform.net` 주소처럼 여는 방법을 권하고, `file://` 는 쓰지 말라고 한다 [G25·12/24](https://developer.android.com/develop/ui/views/layout/webapps/load-local-content). 이 게임은 저장을 브라우저 저장소에 하므로 **이 주소를 첫 출시 뒤에 바꾸면 저장이 사라진다(짐작, 시험 필요)**. 처음에 정하고 고정한다.
 2. **보내기와 저장 꺼내기를 앱용으로 다시 잇는다.** 게임은 `navigator.share` 로 그림과 저장 파일을 보낸다(`share.js`, `keepsafe.js`). 안드로이드 웹뷰는 이 기능을 지원하지 않는다 [G26·12/24](https://github.com/mdn/browser-compat-data/blob/main/api/Navigator.json). 앱 쪽 코드로 보내기 창을 열어야 한다. 파일 내려받기와 붙여넣기도 실제 휴대폰에서 시험한다.
-3. **뒤로 가기를 새로 처리한다.** 목표 API 36이면 예전 방식(`onBackPressed`)이 불리지 않는다 [G27·12/24](https://developer.android.com/about/versions/16/behavior-changes-16). 창이 열려 있으면 창을 닫고, 첫 화면이면 앱을 닫게 만든다.
+3. **뒤로 가기를 새로 처리한다.** 목표 API 36 이상이면(지금 앱은 37) 예전 방식(`onBackPressed`)이 불리지 않는다 [G27·12/24](https://developer.android.com/about/versions/16/behavior-changes-16). 창이 열려 있으면 창을 닫고, 첫 화면이면 앱을 닫게 만든다.
 4. **화면이 상태 줄과 아래 막대 밑까지 깔린다.** 목표 API 36에서는 끌 수 없다 [G27·12/24](https://developer.android.com/about/versions/16/behavior-changes-16). 위아래 여백을 휴대폰에서 확인한다.
 5. **게임이라고 표시한다**(`android:appCategory="game"`). 그러면 태블릿에서도 세로 고정을 지킬 수 있다 [G27·12/24](https://developer.android.com/about/versions/16/behavior-changes-16).
 6. 안드로이드 버전은 7.0(API 24) 이상으로 잡는다. 결제 라이브러리는 6.0(API 23) 이상을 요구하고 [G22·12/24](https://developer.android.com/google/play/billing/release-notes), 체험판 기능 문서는 7.0 이상이라고 적었다 [G28·12/24](https://developer.android.com/games/distribute/game-trials).

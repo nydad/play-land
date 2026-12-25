@@ -127,13 +127,12 @@ try {
   await goOn(page)
   const reads = (text) => until(page, (text) => document.querySelector('.fl-lines .now')?.innerText.replace(/\s/g, '').includes(text.replace(/\s/g, '')), text)
   check('첫째 줄이 나온다', await reads('첫째 줄이다.'))
-  await page.keyboard.press('ArrowRight')
-  await page.waitForTimeout(400)
-  await page.keyboard.press('ArrowRight')
-  check('누르면 둘째 줄이 나온다', await reads('둘째 줄이다.'))
+  // 같은 주의 줄은 한 장면이다. 누르지 않아도 첫 줄 밑에 둘째 줄이 이어 나오고, 다음 주로는 저절로 넘어가지 않는다.
+  check('둘째 줄이 이어 나온다', await reads('둘째 줄이다.'))
+  check('앞줄도 그대로 있다', await page.evaluate(() => document.querySelectorAll('.fl-lines li').length === 2))
   await page.reload()
   await goOn(page)
-  check('둘째 줄을 읽다가 새로고침해도 그 줄부터 나온다', await reads('둘째 줄이다.'))
+  check('읽다가 새로고침해도 그 줄이 다시 나온다', await reads('둘째 줄이다.'))
   check('오류가 없다', !w.faults.size)
   w.faults.print()
 } finally {

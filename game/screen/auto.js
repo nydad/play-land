@@ -121,11 +121,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   const go = () => all('#paper .gold.primary, #paper .yr-go, #under .yr-go, #paper .gold, #under .gold')[0]
   const placeName = (q, id) => colleges[id] && (named(q, colleges[id].title) || named(q, colleges[id].school))
   let kept = null // 계절에 한 번 정한 마음은 그 화면이 끝날 때까지 바꾸지 않는다
-  const shooting = () => {
-    const cam = $('paper').querySelector('.sp-cam')
-    return cam && !('brief' in cam.dataset) ? { wait: true } : go() && { el: go(), why: '' }
-  }
-  const playing = () => ($('paper').querySelector('.pk-on') ? { wait: true } : all('#paper .primary')[0] && { el: all('#paper .primary')[0], why: '' })
+  const playing = () => all('#paper .primary')[0] && { el: all('#paper .primary')[0], why: '' }
   const ways = {
     season(item) {
       if (kept?.item !== item) kept = { item, ...mind(item) }
@@ -202,23 +198,12 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
         n = r.n ?? stageDayOf(s)?.acts.findIndex((a) => a.key === r.key)
       return { el: nth('.yr-act', n), why: r.why }
     },
-    // 사진 찍는 날에는 휴대폰만 꺼낸다. 언제 누를지는 snaps.js 가 정한다.
-    summer: () => shooting(),
+    // 놀이의 단추는 look() 이 [data-auto] 로 먼저 찾는다. 여기는 그 표시가 없는 걸음만 본다.
+    summer: () => go() && { el: go(), why: '' },
     camp: () => playing(),
     yut: () => playing(),
-    exam: () => ($('paper').querySelector('.pk-on') ? { wait: true } : undefined),
-    stageday(item) {
-      const cam = $('paper').querySelector('.yr-cam')
-      // 무대가 끝난 뒤의 넘김에는 까닭을 붙이지 않는다. 신청서에 적은 까닭이 엉뚱한 버튼에 붙는다.
-      if (!cam) return $('paper').querySelector('.yr-act') ? ways.stageform(item) : go() && { el: go(), why: '' }
-      // 무대는 손대지 않고 본다. 끝나면 첫 박수만 친다.
-      const { phase } = cam.dataset
-      if (cam.dataset.seat === 'snap' && ['wait', 'open'].includes(phase)) return 'brief' in cam.dataset ? { el: go(), why: '' } : { wait: true }
-      if (cam.dataset.idle !== 'true' && ['wait', 'open'].includes(phase))
-        return { el: all('.yr-skip')[0], why: '눈으로 보고 싶어서' }
-      if (phase === 'hush') return { el: all('.yr-hit')[0], why: '제일 먼저 박수 치려고', quick: true }
-      return { wait: true }
-    },
+    // 무대가 끝난 뒤의 넘김에는 까닭을 붙이지 않는다. 신청서에 적은 까닭이 엉뚱한 버튼에 붙는다.
+    stageday: (item) => ($('paper').querySelector('.yr-act') ? ways.stageform(item) : go() && { el: go(), why: '' }),
     grad(item) {
       const r = mind(item)
       if (item.taken) return go() && { el: go(), why: '' }
@@ -233,9 +218,8 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     // 단추가 둘이다. 쉬러 가지 않고 다음 학년으로 넘어간다.
     yearend: () => go() && { el: go(), why: '' },
     photo(item) {
-      if ($('paper').querySelector('.sp-cam, .sp-prints')) return shooting()
       const r = mind(item)
-      return all('.snapCard').length ? { el: nth('.snapCard', r.n ?? 0), why: r.why } : undefined
+      return all('.snapCard').length ? { el: nth('.snapCard', r.n ?? 0), why: r.why } : go() && { el: go(), why: '' }
     },
     school(item) {
       const r = mind(item)
@@ -259,12 +243,6 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     // 식구들이 봉투를 놓기 전에 마음 정한 곳을 먼저 적어 둔다. 그러면 여섯 장이 놓인 식탁이 열린다.
     apply: (item) => desk(item),
     regular: (item) => desk(item),
-    // 원서 마지막 날에는 접수증을 하나씩 불러 보고 빠진 한 장을 찾는다. 벌써 시간을 재고 있으면 맞는 단추(.ad-yes)만 누른다.
-    deadline(item) {
-      if (item.step === 'rush') return { el: all('#ad-page .ad-yes:not(.on)')[0] || all('#ad-page .ad-press')[0], why: '', quick: true, ...(!all('#ad-page button').length && { wait: true }) }
-      const call = !item.said && all('#under button, #paper button').find((n) => /번호부터|맡기기/.test(words(n)))
-      return call ? { el: call, why: '한 장이라도 빠졌을까 봐' } : undefined
-    },
     eve(item) {
       const r = mind(item)
       return all('.ed-pick').length
@@ -437,6 +415,9 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     if (inTown()) return hands === 'town' ? { wait: true, theirs: true } : town()
     if (!item) return plain()
     if (hands === item) return { wait: true, theirs: true }
+    // 놀이는 화면마다 자동 플레이가 누를 단추를 하나씩 정해 둔다(ui-plays.js).
+    const marked = all('[data-auto]').find((n) => !n.disabled)
+    if (marked) return { el: marked, why: '' }
     // 세 달 결과는 자동일 때도 부모가 보고 넘긴다. 자동 플레이 창에서 끌 수 있다.
     if (stops() && item.kind === 'season' && $('paper').querySelector('.sn, .sm')?.dataset.step === 'report')
       return { wait: true, ask: true, say: '다 보면 눌러서 넘겨 주세요' }

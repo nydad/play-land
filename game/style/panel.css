@@ -2301,6 +2301,10 @@ button.fp-next:hover:enabled {
 .fp-natures b {
   font-size: 15px;
 }
+.fp-natures b i {
+  font-style: normal;
+  color: #195c57;
+}
 .fp-natures small {
   font-size: 13px;
 }

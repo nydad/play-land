@@ -399,7 +399,8 @@ function makeFamily(options, seed) {
     seen: {},
     count: {},
     topics: [],
-    flags: towns[area][1] > towns[level.area][1] ? { lent: towns[area][1] - towns[level.area][1] } : {},
+    // names 는 친구 이름을 짓는 법이다(words.js 의 soundsLike). 옛 저장에는 없어야 부르던 이름이 그대로다.
+    flags: { names: 1, ...(towns[area][1] > towns[level.area][1] ? { lent: towns[area][1] - towns[level.area][1] } : {}) },
     streak: { tired: 0, stress: 0, cold: 0, low: 0, worn: 0, wornPartner: 0, rift: 0, red: 0, good: 0 },
     // 부모가 고른 방식의 횟수와, 겪어 보고 알게 된 아이의 반응
     style: {},

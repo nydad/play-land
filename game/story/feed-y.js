@@ -80,13 +80,13 @@ const linesY = (() => {
       t: '{아이}이/가 {동네어른} 댁 옷장에서 내 고등학교 교복을 찾아 입고 나왔다. {집어른}이/가 사진을 찍자며 나까지 옆에 세우셨다.' },
     { act: 'grandma', st: [0, 1], place: 'grandma', who: 'elder', face: 'proud', run: 'talk', emote: '반짝',
       t: '{동네어른} 댁 문틀에 어릴 때 내 키를 잰 눈금이 남아 있다. {아이}을/를 세워 보니 같은 나이 때 나보다 손가락 하나만큼 크다.' },
-    { act: 'grandma', st: [1, 2], if: near, place: 'chat', who: 'child', face: 'giggle', run: 'phone', emote: '♪',
+    { act: 'grandma', lean: 'social', st: [1, 2], if: near, place: 'chat', who: 'child', face: 'giggle', run: 'phone', emote: '♪',
       t: '{아이}이/가 {동네어른}한테 휴대폰 게임을 가르쳐 드렸다. 어제는 {집어른}이/가 먼저 한 판 하자고 전화하셨다. {아이}이/가 숙제하는 중이라 나는 안 바꿔 드렸다.' },
 
     // 집에서
     { act: 'morning', st: [0, 1, 2], months: [11, 12, 1, 2], place: 'room', who: 'me', face: 'sleepy', run: 'sleep', emote: 'zzz',
       t: '“해가 중천이다!” 하고 {아이}을/를 깨웠다. {내부모}이/가 나를 깨우던 말이다. {아이}이/가 창문을 보더니 “아직 깜깜한데?” 했다.' },
-    { act: 'morning', st: [0, 1], place: 'door', who: 'child', face: 'uneasy', run: 'walk', emote: '땀',
+    { act: 'morning', lean: '-order', st: [0, 1], place: 'door', who: 'child', face: 'uneasy', run: 'walk', emote: '땀',
       t: '{아이}이/가 아침마다 양말 한 짝을 못 찾는다. {동네어른}께 말씀드렸더니 나도 그랬다며 똑같은 양말을 열 켤레 보내셨다.' },
     { act: 'sleep', st: [0, 1, 2], place: 'room', who: 'child', face: 'sleepy', run: 'sleep', emote: 'zzz', light: 'night',
       t: '{아이}이/가 이불을 다 걷어차고 잔다. {내부모}한테 ‘나도 이불 찼어?’ 하고 문자를 보냈더니 ‘지금도 찰걸’ 하고 답이 왔다.' },
@@ -98,7 +98,7 @@ const linesY = (() => {
       t: '밥을 먹고 {동네어른}하고 서로 돈을 내겠다고 카드를 밀었다. {아이}은/는 창피하다며 먼저 나갔다. 결국 {집어른}이/가 내셨다.' },
     { act: 'weekend', st: [0, 1, 2], months: [1, 2], place: 'grandma', who: 'elder', face: 'proud', run: 'talk', emote: '♪',
       t: '{동네어른} 댁에서 만두를 빚었다. 내가 만든 건 옆구리가 다 터졌고 {아이} 것만 멀쩡하다. {집어른}이/가 {아이}만 칭찬하신다.' },
-    { act: 'weekend', st: [0, 1], place: 'river', who: 'me', face: 'home', run: 'walk', emote: '...', light: 'day',
+    { act: 'weekend', lean: 'love3', st: [0, 1], place: 'river', who: 'me', face: 'home', run: 'walk', emote: '...', light: 'day',
       t: '{아이}이/가 {나}은/는 어릴 때 주말에 뭐 했냐고 묻는다. {내부모}하고 싸우고 자전거를 탔다니까 누가 이겼냐고 물었다. 기억이 안 난다.' },
     { act: 'partner', if: (s) => !on(s, 'separate'), place: 'dinner', who: 'family', face: 'giggle', run: 'talk', emote: '땀',
       t: '{짝}이/가 {동네어른}한테 내가 어릴 때 제일 안 먹던 반찬이 뭐냐고 물었다. 오늘 저녁에 가지나물이 나왔다. {아이}도 안 먹는다.' },
@@ -112,7 +112,7 @@ const linesY = (() => {
       t: '{내부모}한테 전화해서 {아이} 흉을 20분이나 봤다. 끊고 보니 {아이} 방문이 열려 있었다. {아이}이/가 “다 들었어” 한다.' },
 
     // 학교와 학원
-    { act: 'school', st: [0, 1], place: 'paper', who: 'me', face: 'uneasy', run: 'write', emote: '땀',
+    { act: 'school', lean: '-order', st: [0, 1], place: 'paper', who: 'me', face: 'uneasy', run: 'write', emote: '땀',
       t: '{아이}이/가 안내문을 일주일 늦게 줘서 한 소리 했다. 저녁에 {동네어른}한테 그 얘기를 했더니 내가 어릴 때는 한 달 치를 모아서 줬다고 하신다.' },
     { act: 'study', st: [1, 2], place: 'desk', who: 'me', face: 'focus', run: 'write', emote: '땀',
       t: '{아이}이/가 수학 문제를 물어보길래 설거지할 게 있다고 하고 나왔다. {내부모}도 수학만 물어보면 설거지를 하러 가셨다.' },
@@ -144,13 +144,13 @@ const linesY = (() => {
       t: '엘리베이터에서 만난 할머니가 나를 보고 “너 {첫째} 아니니?” 하셨다. 어릴 때 아랫집에 사시던 분이다. {아이}이/가 옆에서 신기해한다.' },
     { act: 'friend', st: [0, 1], if: (s) => !!my(s).girl === !!s.family.girl, place: 'street', who: 'me', face: 'shy', run: 'talk', emote: '♪',
       t: '길에서 만난 동창이 {아이}을/를 보더니 “너 초등학교 때랑 얼굴이 똑같다” 했다. {아이}은/는 별로 안 좋아하는 눈치다.' },
-    { act: 'friend', st: [0, 1, 2], place: 'roomDay', who: 'friend', face: 'giggle', run: 'talk', emote: '땀',
+    { act: 'friend', lean: 'social', st: [0, 1, 2], place: 'roomDay', who: 'friend', face: 'giggle', run: 'talk', emote: '땀',
       t: '{아이}이/가 놀러 온 친구한테 {나} 어릴 때 얘기를 해 준다. 다 {동네어른}한테 들은 거다. 간식을 들고 갔다가 못 들어갔다.' },
 
     // 내가 고3이던 때
     { act: 'study', st: [2], if: (s) => !!my(s).college, place: 'living', who: 'me', face: 'giggle', run: 'talk', emote: '땀',
       t: '{아이}한테 내 대학교 1학년 때 학점을 말해 줬다. {동네어른}은/는 아직 모르시는 얘기다. 말하지 말라고 치킨을 사 줬다.' },
-    { act: 'study', st: [2], if: (s) => !!my(s).hired, place: 'living', who: 'me', face: 'home', run: 'talk', emote: '♪',
+    { act: 'study', lean: 'love3', st: [2], if: (s) => !!my(s).hired, place: 'living', who: 'me', face: 'home', run: 'talk', emote: '♪',
       t: '{아이}이/가 {나}은/는 열아홉에 받은 첫 월급으로 뭘 했냐고 묻는다. {동네어른} 내복을 사고 남은 돈으로 내 운동화를 샀다고 했다.' },
     { act: 'exam', st: [2], place: 'desk', who: 'me', face: 'sleepy', run: 'talk', emote: '...',
       t: '{아이}이/가 내 고등학교 졸업 앨범을 보다가 {나}은/는 왜 사진마다 졸려 보이냐고 묻는다. 고3이라 그랬다니까 앨범을 덮었다.' },

@@ -8,6 +8,8 @@ const linesL = (() => {
     school = (s) => !isVacation(s) && !schoolOut(s),
     open = (s) => hearts.tells(s),
     shut = (s) => !hearts.tells(s),
+    // 아직 아무 일도 없던 때의 조짐(hearts.js 의 omen). 어느 줄거리에나 맞게 쓴다.
+    before = (more) => (s) => !s.heart && s.seen?.['f-shampoo'] == null && (!more || !!more(s)),
     row = (cond, place, who, face, run, t, more = {}) => ({ act: 'heart', if: cond, place, who, face, run, t, ...more })
   const eraser = (states, more) => on1('eraser', states, more),
     pal = (states, more) => on1('pal', states, more),
@@ -17,6 +19,14 @@ const linesL = (() => {
     library = (states, more) => on1('library', states, more),
     silent = (states, more) => on1('silent', states, more)
   return [
+    // ── 첫 이야기가 오기 전 ──
+    row(before((s) => school(s)), 'door', 'child', 'shy', 'walk', '{아이}이/가 학교에 가려다가 신발을 벗고 도로 들어와서 거울을 봤다. 앞머리를 한 번 만지고 다시 나갔다.', { emote: '...' }),
+    row(before(), 'room', 'child', 'giggle', 'rest', '{아이} 방에서 노랫소리가 난다. 사랑 노래만 네 곡째다. 노크를 했더니 뚝 그쳤다.'),
+    row(before((s) => school(s)), 'dinner', 'child', 'uneasy', 'talk', '“{나}은/는 {다른부모} 처음에 어떻게 만났어?” {아이}이/가 밥을 먹다가 물었다. 왜 묻냐고 하니 그냥 궁금하단다.'),
+    row(before(), 'living', 'child', 'shy', 'rest', '드라마에서 고백하는 장면이 나오자 {아이}이/가 갑자기 물을 마시러 갔다. 끝날 때쯤 돌아와서 어떻게 됐냐고 물었다.'),
+    row(before((s) => school(s)), 'desk', 'child', 'focus', 'write', '{아이}이/가 옷장에서 티셔츠를 다 꺼내 놓고 내일 입을 걸 고른다. 어제까지는 맨 위에 있는 걸 그냥 입던 애다.'),
+    row(before(), 'kitchen', 'child', 'shy', 'talk', '“사귀는 건 몇 살부터 돼?” {아이}이/가 등을 돌린 채로 물었다. 누구 얘기냐고 하니 반 애들 얘기란다.'),
+
     // ── 반쪽 지우개 ──
     row(eraser('', (s) => year(s) === 3 && school(s) && open(s)), 'desk', 'child', 'home', 'write', '{아이}이/가 숙제를 하다가 글자를 틀리면 짝꿍이 준 반쪽 지우개부터 찾는다. 벌써 손톱만 해졌다. 다 닳으면 어떡하냐고 나한테 묻는다.'),
     row(eraser('', (s) => year(s) === 3 && school(s) && open(s)), 'kitchen', 'child', 'giggle', 'talk', '자리를 바꾼 날이다. {아이}은/는 {그애}이랑/랑 이제 세 줄이나 떨어졌다고 한다. {그애}은/는 우유를 못 먹는데 급식 우유를 누가 대신 먹어 주냐고 걱정한다.', { emote: '?' }),

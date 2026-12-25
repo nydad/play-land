@@ -41,6 +41,8 @@ function storyBook() {
     typeof storiesV === 'undefined' ? [] : storiesV,
     // w 는 첫사랑 사이사이에 부모가 고르는 일과 가족 여행에서 벌어진 일이다.
     typeof storiesW === 'undefined' ? [] : storiesW,
+    // q2 는 합격 발표가 난 뒤의 밤이다. aspiration.js 의 collegeNights 가 연다.
+    typeof storiesQ2 === 'undefined' ? [] : storiesQ2,
     // 같이 사는 동물(thinglist.js)
     typeof storiesPet === 'undefined' ? [] : storiesPet,
     affairStories,
@@ -392,6 +394,8 @@ const inSeason = (s, { e, a, b }) =>
   (!e.months || e.months.includes(month(s))) &&
   // 시험 앞뒤의 이야기는 시험이 있는 달에만 온다.
   (typeof e.week !== 'string' || examWeek(s) >= 0)
+// 아이 성향에 맞는 이야기는 조금 더 자주 온다(nature.js). 꼭 오는 이야기와 앞을 겪은 이야기에는 듣지 않는다.
+const storyLean = (s, e) => (!storyLeans[e.id] || e.must || everyHome.includes(e.id) || followsUp(e) ? 1 : leanOf(s, storyLeans[e.id]))
 function poolPick(s, taken, salt, around = () => true) {
   const ready = storyBook().pool.filter(
     (r) =>
@@ -440,7 +444,8 @@ function poolPick(s, taken, salt, around = () => true) {
     (same.has(r.e.topic) ? 0.08 : 1) *
     (r.e.if ? 1.35 : 1) *
     ([0, 2.6, 1.9, 1.5, 1.25, 1.1][chances(r)] || 1) *
-    (s.flags.met?.includes(r.e.id) ? 0.15 : 1)
+    (s.flags.met?.includes(r.e.id) ? 0.15 : 1) *
+    storyLean(s, r.e)
   let at = roll(s, 'pool/' + salt) * sum(ready.map(weight))
   for (const r of ready) if ((at -= weight(r)) <= 0) return r.e
   return ready.at(-1).e
@@ -513,10 +518,13 @@ function outbid(s, e) {
 // 일부러 드물게 둔 이야기: 큰일 도중에 이사한 집(-away, z-moved), 겨울 캠프에 보낸 집(f-winter-camp), 먼 자사고에 다니는 집(g-far),
 // 전화가 없는 집(b-parents-borrow), 두 번 바닥난 집(h-broke-again), 이번 계절 카드(o-). 그 집에서만 말이 되므로 넓히지 않는다.
 function comesTo(s, e) {
-  const met = s.flags.met || []
+  const met = s.flags.met || [],
+    // 성향에 맞아도 꼭 오지는 않고, 안 맞아도 아주 안 오지는 않는다.
+    lean = storyLean(s, e),
+    by = (n) => (lean === 1 ? n : Math.min(Math.max(n, 0.92), n * lean))
   if (outbid(s, e)) return false
   // odds 는 이 집에 올 확률이다. 앞에 키운 아이와 겪은 일은 그 넷에 하나만 온다.
-  if (e.odds != null && roll(s, 'odds/' + e.id, 0) >= e.odds * (met.includes(e.id) ? 0.25 : 1)) return false
+  if (e.odds != null && roll(s, 'odds/' + e.id, 0) >= by(e.odds * (met.includes(e.id) ? 0.25 : 1))) return false
   if (guides.includes(e.id) && met.includes(e.id)) return roll(s, 'comes/' + e.id, 0) < (e.odds != null ? 0.4 : 0.1)
   if (e.arc) {
     // 여러 해 이어지는 갈래는 통째로 오거나 통째로 빠진다. 넷 가운데 하나가 빠지고, 셋에 한 집과 다 겪어 본 집은 둘이 빠진다.
@@ -537,12 +545,12 @@ function comesTo(s, e) {
   if (e.must || e.odds != null) return true
   // 회사에 뽑힌 고3에게는 올 수 있는 이야기가 몇 없어서 거르지 않는다.
   if (hiredNow(s) && jobOk.has(e.id)) return true
-  if (e.big) return everyHome.includes(e.id) || luck < (known ? 0.3 : 0.86)
+  if (e.big) return everyHome.includes(e.id) || luck < by(known ? 0.3 : 0.86)
   // 재수하는 해는 한 해뿐이라 웬만하면 온다.
-  if (year(s) >= 10) return luck < (known ? 0.35 : 0.75)
+  if (year(s) >= 10) return luck < by(known ? 0.35 : 0.75)
   // 처음 키울 때는 정해진 달의 일이 웬만하면 온다. 두 번째 아이부터는 못 본 이야기에 자리를 내준다.
-  if (!met.length) return firstTime.includes(e.id) || luck < 0.62
-  return luck < (known ? 0.08 : 0.55)
+  if (!met.length) return firstTime.includes(e.id) || luck < by(0.62)
+  return luck < by(known ? 0.08 : 0.55)
 }
 // 한 달에 멈춰서 직접 고르는 횟수의 목표. 고3은 원서와 시험이 몰려 저절로 바쁘다.
 // 멈추는 달과 그냥 흐르는 달이 갈려야 시간이 흐르는 것이 느껴진다.
@@ -559,7 +567,7 @@ const passesBy = (s, q) =>
   !q.mine &&
   s.turn >= START + 2 &&
   (q.kind === 'story'
-    ? !q.affair && !q.crisis && !(q.from && !q.from.his && tailMine(storyOf(q.id))) && canPass(storyOf(q.id))
+    ? !q.affair && !q.crisis && !(q.from && !q.from.his && tailMine(storyOf(q.id))) && canPass(storyOf(q.id)) && !eventPlays.stops(s, q)
     : q.kind === 'notice' || (q.kind === 'summer' && !playDays.summerOn(s)) || (q.kind === 'placement' && byLetter(s)) || (q.kind === 'term' && s.academic.length > 0 && year(s) < 9) || (q.kind === 'photo' && year(s) !== 6) || (q.kind === 'stageform' && year(s) >= 4 && !stageEarned(s)))
 // ── 붙은 학교에 들어가기까지 ──
 // 어느 집이든 고1 3월에는 다닐 학교가 있어야 한다. 붙은 집이 1월 안내문을 못 받았거나(옛 저장) 배정을 건너뛴 집을 여기서 챙긴다.
@@ -1578,6 +1586,8 @@ function passOf(s, item, lent = null) {
   if (item.kind === 'placement') return letterOf(s)
   if (item.kind !== 'story') return typeof passScreens === 'undefined' ? null : passScreens[item.kind]?.(s, item) || null
   if (item.affair || item.crisis) return null
+  // 앞에 꼭 할 놀이가 있는 이야기
+  if (eventPlays.stops(s, item)) return null
   const e = storyOf(item.id),
     row = handedRow(e),
     light = isLight(e) && !weighty(e)
@@ -2418,6 +2428,7 @@ function autoItem(s, item, policy = plainPolicy) {
       break
     case 'story': {
       if (policy.pass !== false && takePass(s, item, passOf(s, item))) return
+      eventPlays.auto(s, item)
       const view = openStory(s, item)
       if (view && choose(s, item, policy.pick(s, view))) return
       break
@@ -2445,7 +2456,6 @@ function autoItem(s, item, policy = plainPolicy) {
       const day = stageDayOf(s)
       if (day) {
         playStage(s, day.acts[Math.floor(roll(s, 'auto/stage') * day.acts.length)].key)
-        playDays.autoDay(s, 'stage')
       }
       break
     }

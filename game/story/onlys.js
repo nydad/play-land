@@ -4,6 +4,7 @@
 // 어느 카드든 한 판에 한 번만 내민다. 고르면 그 계절에 flow 두 줄이 흐르고, 계절이 끝나면 last 한마디가 결산에 붙는다.
 //   span   [처음, 마지막] 나올 수 있는 달         in     나올 수 있는 철(0 봄 1 여름 2 가을 3 겨울). 안 적으면 아무 때나
 //   if     그 집에 맞는가                        w      뽑힐 무게. 그 집 사정이 있어야 오는 카드일수록 크다
+//   lean   그런 아이에게 조금 더 자주 온다(story/leans.js 의 말)
 //   size   [얻는 것, 잃는 것] 카드에 그릴 화살표 수. 안 적으면 세 달 어림으로 센다
 //   price  음수면 버는 돈                        fx, name, line, good, place 는 (s) => 로도 적는다
 //   apart  따로 사는 집에만                       dorm   기숙사에 사는 아이에게만
@@ -86,7 +87,7 @@
       why: '돈 쓰는 법은 일찍 배우는 게 나아서',
     },
     {
-      key: 'lastsummer', span: [T(3, 1), T(3, 1)], w: 3,
+      key: 'lastsummer', lean: '-competitive', span: [T(3, 1), T(3, 1)], w: 3,
       name: '학원 없는 여름방학',
       line: '초등학교 마지막 여름이다. 세 달 동안 학원을 하나도 안 보낸다.',
       good: '마음껏 놀아서 신나요', bad: '배운 걸 까먹어요', size: [3, 3],
@@ -103,7 +104,7 @@
       why: '초등학교 여름방학은 이번이 마지막이라서',
     },
     {
-      key: 'english', span: [T(4, 1), T(5, 3)],
+      key: 'english', lean: 'love2', span: [T(4, 1), T(5, 3)],
       name: '영어 학원 대신 영화',
       line: '영어 학원을 쉬고 저녁마다 영화를 30분씩 본다. 자막은 영어로만 켠다.',
       good: '영어가 귀에 들어와요', bad: '문법은 까먹어요', size: [2, 2],
@@ -186,7 +187,7 @@
       why: '배우는 사람이 고르는 게 맞는 것 같아서',
     },
     {
-      key: 'clubhead', span: [T(7, 2), T(8, 2)], in: [0, 2], if: (s) => s.temper.social || s.친구 >= 60, w: 1.5,
+      key: 'clubhead', lean: 'social', span: [T(7, 2), T(8, 2)], in: [0, 2], if: (s) => s.temper.social || s.친구 >= 60, w: 1.5,
       name: '동아리 회장을 맡는다',
       line: '{아이}이/가 동아리 회장을 맡는다. 일주일에 이틀은 여덟 시에 온다.',
       good: '친구가 많아져요', bad: '공부하는 저녁이 줄어요', size: [3, 2],
@@ -203,7 +204,7 @@
       why: '앞에 서 보는 것도 배우는 거라서',
     },
     {
-      key: 'satday', span: [T(8, 2), T(9, 1)], w: 1.4,
+      key: 'satday', lean: 'order', span: [T(8, 2), T(9, 1)], w: 1.4,
       name: '토요일은 수능 보는 날',
       line: '{아이}이/가 토요일마다 수능 시간표대로 문제를 풀고 점심도 먹는다.',
       good: '집중이 좋아져요', bad: '주말에 못 쉬어서 지쳐요', size: [3, 0],
@@ -237,7 +238,7 @@
       why: '밤마다 휴대폰 때문에 늦게 자서',
     },
     {
-      key: 'pastpaper', span: [T(9, 0), T(9, 1)], w: 2,
+      key: 'pastpaper', lean: 'order', span: [T(9, 0), T(9, 1)], w: 2,
       name: '지난 시험지만 푼다',
       line: '새 문제집을 안 산다. {아이}은/는 지난 10년 치 수능 문제를 두 번씩 푼다.',
       good: '집중이 좋아져요', bad: '지겨워서 의욕이 떨어져요', size: [2, 0],
@@ -465,7 +466,7 @@
     },
     // ── 취미 ──
     {
-      key: 'fivekm', span: [T(3, 0), T(8, 2)], in: [0, 1, 2], if: (s) => s.hobbyPick === 3 || favoriteHobby(s) === 3, w: 1.8,
+      key: 'fivekm', lean: 'competitive', span: [T(3, 0), T(8, 2)], in: [0, 1, 2], if: (s) => s.hobbyPick === 3 || favoriteHobby(s) === 3, w: 1.8,
       name: '둘이 달리기 대회에 나간다',
       line: '{아이}이랑/랑 토요일 새벽마다 뛰고, 세 달 뒤에 5킬로미터 대회에 나간다.',
       good: '아이와 가까워져요', bad: '토요일에도 못 자서 피곤해요', size: [0, 0],
@@ -484,7 +485,7 @@
       why: '같이 뛸 수 있을 때 뛰어 보고 싶어서',
     },
     {
-      key: 'thirty', span: [T(2, 2), T(8, 1)], if: (s) => s.hobbyPick === 4 || favoriteHobby(s) === 4, w: 1.8,
+      key: 'thirty', lean: 'love0', span: [T(2, 2), T(8, 1)], if: (s) => s.hobbyPick === 4 || favoriteHobby(s) === 4, w: 1.8,
       name: '셋이 책 30권 읽기 내기',
       line: '셋이 합쳐서 책 30권을 읽는다. 못 채우면 한 달 동안 텔레비전을 안 켠다.',
       good: '국어가 올라요', bad: '친구랑 놀 틈이 줄어요', size: [2, 2],
@@ -502,7 +503,7 @@
       why: '{아이}이/가 책을 좋아해서 셋이 같이 해 보려고',
     },
     {
-      key: 'poster', span: [T(3, 2), T(8, 1)], if: (s) => s.hobbyPick === 5 || favoriteHobby(s) === 5, w: 1.8,
+      key: 'poster', lean: 'love5', span: [T(3, 2), T(8, 1)], if: (s) => s.hobbyPick === 5 || favoriteHobby(s) === 5, w: 1.8,
       name: '그림 공모전에 낸다',
       line: '{아이}이/가 그린 그림을 전국 공모전에 낸다. 세 달 동안 한 장만 고쳐 그린다.',
       good: '예체능이 훌쩍 올라요', bad: '밤늦게까지 그려서 피곤해요', size: [3, 0],

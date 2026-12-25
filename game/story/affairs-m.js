@@ -27,7 +27,7 @@
     high = (s) => s.turn >= 84
 
   affairs.newkid = {
-    name: '새로운 반에 친구가 없다',
+    name: '새 반에 친구가 없다',
     who: 'child',
     kind: 'peer',
     shun: true,
@@ -1201,7 +1201,7 @@
     atSchool = (s) => !isVacation(s) && !schoolOut(s),
     // {그애} 이야기는 첫사랑(hearts.js)으로 따로 이어진다. 이 일에 나오는 애는 다른 아이여야 한다.
     exName = (s) => {
-      const pool = crushNames[s.family.girl ? 1 : 0].filter((n) => n !== s.name && n !== crushName(s))
+      const pool = crushNames[s.family.girl ? 1 : 0].filter((n) => !soundsLike(s, n) && n !== crushName(s))
       return pool[Math.floor(roll(s, 'breakup/ex', 0) * pool.length)]
     },
     ex = (text) => (s) => tell(s, typeof text === 'function' ? text(s) : text, { 그애: calledName(exName(s)) }),

@@ -9,8 +9,8 @@ import { stop } from './kit.mjs'
 // 읽는 것만으로는 화면(DOM)을 건드리지 않는 파일. 순서는 index.html 에서 가져온다.
 const plain = new Set(
   `base words locations highs school aspiration careers endings homelater memories
-  stories-a stories-b stories-c stories-d stories-e stories-f stories-z stories-g stories-p stories-q stories-m stories-n stories-y stories-r stories-s stories-l feed feed-home feed-n feed-y feed-r feed-l crises
-  spells promises slides affairs forms senior affairs-a affairs-b affairs-c affairs-d affairs-e affairs-f affairs-g affairs-h affairs-i affairs-j affairs-k affairs-l affairs-m affairs-n affairs-o affairs-p affairs-q affairs-r affairs-s affairs-t affairs-u hear house nature clues-a clues-b clues-c clues-d clues-e after-a after-b after-c after-d yeardays backthen heir recall vows things buzz paths hearts bold gifts asks klass tease giftlines giftpicks asklines doorlines soonlines stories-u stories-v stories-w dares playdays again diary thinglist buzzlines outlook course calendar examday once onlys handed fund mind awards deadline lastyear`.split(/\s+/),
+  stories-a stories-b stories-c stories-d stories-e stories-f stories-z stories-g stories-p stories-q stories-m stories-n stories-y stories-r stories-s stories-l feed feed-home feed-n feed-y feed-r feed-l feed-kid feed-kid2 crises
+  spells promises slides affairs forms senior affairs-a affairs-b affairs-c affairs-d affairs-e affairs-f affairs-g affairs-h affairs-i affairs-j affairs-k affairs-l affairs-m affairs-n affairs-o affairs-p affairs-q affairs-r affairs-s affairs-t affairs-u hear house nature leans clues-a clues-b clues-c clues-d clues-e after-a after-b after-c after-d yeardays backthen heir recall vows things buzz paths hearts bold gifts asks klass tease giftlines giftpicks asklines doorlines soonlines stories-u stories-v stories-w stories-q2 dares playdays plays play-home play-love play-match play-trip again diary thinglist buzzlines outlook course calendar examday once onlys handed fund mind awards deadline lastyear`.split(/\s+/),
 )
 export const missing = []
 // 상장 모음은 저장 칸을 읽는다. 화면 없이 돌 때는 늘 빈 칸이다.

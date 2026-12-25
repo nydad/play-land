@@ -469,6 +469,40 @@
 .fl-lines .out-1 {
   background: #a83a33;
 }
+/* 한 장면으로 이어 나온 줄. 앞줄도 흐려지지 않고, 휴대폰에서는 칸이 글만큼 커진다. */
+#caption.scene .fl-lines li {
+  font-size: 15.5px;
+  line-height: 1.5;
+  color: #fff4d5;
+}
+#caption.scene li + .now {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 2px dashed #6d659688;
+}
+#caption.scene .same + .same {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 2px dashed #6d659688;
+}
+#caption .fl-when {
+  margin-right: 6px;
+  font: 400 12px/1.4 Gal, monospace;
+  color: #ffce72;
+  white-space: nowrap;
+}
+@media (max-width: 810px) {
+  #caption.scene .fl-lines li {
+    font-size: 15px;
+    line-height: 1.45;
+  }
+}
+@media not all and (orientation: landscape) and (min-width: 600px) and (max-height: 430px) {
+  #book[data-view='flow'] #caption:is(.scene, .asks) {
+    height: auto;
+    min-height: var(--cap, 114px);
+  }
+}
 /* 저절로 지나간 작은 일. 위는 무슨 일이 생겼는지, 줄 아래는 어떻게 했는지다. 칸이 글만큼 커지고 그림이 그만큼 낮아진다. */
 #book[data-view='flow'] #caption:has(.fl-tale) {
   height: auto;
@@ -1321,7 +1355,6 @@
 /* 글을 누르면 기다리지 않고 다 보여 준다 */
 .fl-all .fl-text .w,
 .fl-all .fl-picks,
-#book.fl-all[data-view='story'] #auto-spot .fl-all-marks,
 .fl-all .fl-chat p,
 .fl-all .fl-bill p,
 .fl-all .fl-letter p,
@@ -2471,12 +2504,11 @@
   }
 }
 
-/* 휴대폰의 보기에는 표시를 둘까지만 붙인다(flow.js 의 topMarks). 원래 표시는 접어 두고, 그림 구석의 단추로 편다. */
+/* 보기에는 표시를 둘까지만 붙인다(flow.js 의 topMarks). 나머지는 접어 두고, 보기 밑의 ‘자세히’로 편다. */
 .fl-last,
 .fl-again,
 .fl-marks,
-.fl-unsure,
-#book #auto-spot .fl-all-marks {
+.fl-unsure {
   display: none;
 }
 /* 고르기 전에 알아야 하는 말이라 넓은 화면에도 적는다. */
@@ -2485,18 +2517,67 @@
   font-size: 14px;
   color: #e9dcf7;
 }
+#book[data-view='story']:not(.all-marks) .fl-pick:not(.ed-pick) .fl-body > :is(.fl-tags, .chipRow) {
+  display: none;
+}
+#book[data-view='story']:not(.all-marks) .fl-pick:not(.ed-pick) .fl-marks {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: 0 10px;
+  min-width: 0;
+  white-space: nowrap;
+}
+#book[data-view='story'] .fl-marks > .chipRow {
+  margin: 0;
+}
+/* 물음표가 하나도 안 보이는데 물음표가 무슨 뜻인지부터 적으면 더 헷갈린다. */
+#book:not(.all-marks) .fl-picks:not(:has(.fl-marks .ask)) .fl-unsure.ask {
+  display: none;
+}
+#book[data-view='story'] .fl-fork.all,
+#book.all-marks .fl-fork.one,
+#book:not(.all-marks) .fl-odds small {
+  display: none;
+}
+#book.all-marks[data-view='story'] .fl-fork.all {
+  display: grid;
+}
+#book[data-view='story'] .fl-fork.all > span {
+  align-items: flex-start;
+}
+#book[data-view='story'] .fl-fork.all .chipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  min-width: 0;
+}
+#book .fl-detail {
+  position: relative;
+  justify-self: end;
+  min-height: 0;
+  margin: -3px 2px -2px;
+  padding: 2px 6px 4px;
+  font: 400 13px/1.4 Gal, monospace;
+  color: #ffce72;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+/* 글자는 작아도 누르는 자리는 넉넉하게 둔다. */
+#book .fl-detail::before {
+  content: '';
+  position: absolute;
+  inset: -4px -14px -14px -34px;
+}
+#book .fl-detail i {
+  font-size: 10px;
+  font-style: normal;
+}
+.low .fl-picks:has(> .fl-pick:nth-of-type(4)) > .fl-detail {
+  grid-column: 1 / -1;
+}
 @media (max-width: 810px) {
-  #book[data-view='story']:not(.all-marks) .fl-pick:not(.ed-pick) .fl-body > :is(.fl-tags, .chipRow) {
-    display: none;
-  }
-  #book[data-view='story']:not(.all-marks) .fl-pick:not(.ed-pick) .fl-marks {
-    display: flex;
-    flex: 1 0 100%;
-    align-items: center;
-    gap: 0 10px;
-    min-width: 0;
-    white-space: nowrap;
-  }
   .fl-marks .fl-tag {
     font-size: 12.5px;
   }
@@ -2552,12 +2633,6 @@
     color: #2b2540;
     background: #c9bfe6;
     border-radius: 3px;
-  }
-  /* 그림 구석의 작은 단추. 보이는 것은 작아도 누르는 자리는 44px 이다. 읽는 걸음에는 보기가 없으니 안 보인다. */
-  #book:not(.to-read)[data-view='story'] #auto-spot .fl-all-marks {
-    display: flex;
-    animation: fl-rise 0.3s both;
-    animation-delay: var(--wait, 0ms);
   }
   .thin #auto-spot {
     display: none;
@@ -2684,7 +2759,7 @@
   .curtain #stamp {
     z-index: 2;
   }
-  /* 끝난 날은 이름표를 작게 올리고, 그 밑에 얼마나 나아졌는지를 한 장으로 놓는다(flow.js 의 shutScene). */
+  /* 끝난 날은 이름표를 작게 올리고, 그 밑에 이야기의 끝과 마지막 한마디를 한 장으로 놓는다(flow.js 의 shutScene). */
   .shut #stage {
     height: calc(100% - 18px - var(--foot, 300px));
   }
@@ -2728,7 +2803,8 @@
     display: inline;
     font-size: 12px;
   }
-  .shut #under .fl-result:has(> .fl-big) > .fl-next {
+  .shut #under .fl-result > .fl-next {
+    position: sticky;
     bottom: 0;
   }
 }
@@ -3477,20 +3553,8 @@
   display: block;
   font-size: 13px;
 }
-.fl-bign.words {
-  font-size: 15px;
-  line-height: 1.25;
-  white-space: normal;
-  text-align: right;
-}
-.fl-bign.words strong {
-  font-size: 19px;
-}
 /* 좁은 화면에서는 말이 길어 이름표와 한 줄에 못 선다. 말만 남긴다. */
 @media (max-width: 810px) {
-  #under .fl-bigrow:has(.words) > small {
-    display: none;
-  }
 }
 .fl-pips {
   display: inline-flex;
@@ -3781,12 +3845,6 @@
   width: 2px;
   background: #fff4dc;
 }
-#under .fl-bigmore {
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.45;
-  color: #e6dcf5;
-}
 .stop > .fl-big.good {
   border-color: #a6e6b0;
   animation: fl-thud 0.34s both !important;
@@ -3934,5 +3992,193 @@
   .low .tight #under .fl-pick {
     min-height: 48px;
     padding: 2px 10px 5px 8px;
+  }
+}
+/* ── 큰일이 끝난 날 ── 사람의 말이 가장 크고, 내가 해 준 일이 그다음이고, 바뀐 수치는 맨 밑에 작게 선다(flow.js 의 endRows). */
+.fl-result.end > p {
+  margin: 0;
+}
+.fl-result.end.hold > .fl-endtext {
+  visibility: visible;
+}
+.fl-endtext {
+  display: none;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: #fff4dc;
+}
+.fl-endword {
+  display: grid;
+  gap: 2px;
+  padding: 9px 14px 12px;
+  color: #2b2540;
+  background: #fffdf1;
+  border: 3px solid #1a1830;
+  border-radius: 9px;
+}
+#under .fl-endword small {
+  margin: 0;
+  font: 700 13px/1.4 Gal, monospace;
+  color: #7a4d05;
+}
+#under .fl-endword b {
+  font: 700 clamp(18px, 5vw, 23px) / 1.45 Gal, monospace;
+  text-wrap: balance;
+  word-break: keep-all;
+  color: #2b2540;
+}
+.fl-enddeed {
+  padding-left: 10px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: #ffe9b8;
+  border-left: 3px solid #ffce72;
+}
+#under .fl-enddeed small {
+  display: block;
+  margin: 0;
+  font-size: 13px;
+  color: #d9cdec;
+}
+.fl-endname {
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: #d9cdec;
+}
+.fl-result.end:not(.hold) > .fl-endtext {
+  animation: none;
+}
+.fl-result.end:not(.hold) > .fl-endword {
+  animation: fl-in 0.6s 0.15s both;
+}
+.fl-result.end:not(.hold) > .fl-enddeed {
+  animation: fl-in 0.6s 0.9s both;
+}
+.fl-result.end:not(.hold) > :is(.fl-endname, .chipRow, .fl-extra) {
+  animation: fl-in 0.4s 1.5s both;
+}
+.fl-extra.star b {
+  color: #ffd76b;
+}
+@media (max-width: 810px) {
+  .shut .fl-endtext {
+    display: block;
+  }
+  /* 이름과 끝난 때는 그림 위의 이름표에 적혀 있다. */
+  .shut[data-curtain='good'] .fl-endname,
+  .shut[data-curtain='moved'] .fl-endname {
+    display: none;
+  }
+  .shut .fl-result.end .chipRow {
+    zoom: 0.92;
+  }
+  /* 이야기를 읽는 동안 맨 위 가족 줄에 부탁이나 배치표가 끼어들지 않게 한다. 반쯤 왔을 때와 다 됐을 때만 결과에 적힌다. */
+  #book[data-view='story']:has(.fl-result) .fp-strip .fp-way {
+    display: none;
+  }
+}
+@media (max-width: 810px) {
+  .shut #under .fl-result > .fl-next {
+    margin-top: 5px;
+    box-shadow: 0 0 0 5px #17152c;
+  }
+}
+/* 낮은 휴대폰에서는 이름표가 얼굴을 덮는다. 이름과 언제 끝났는지만 작게 남긴다. */
+@media (max-width: 810px) and (max-height: 620px) {
+  .shut .fl-curtain {
+    inset: 38px 10px auto;
+    gap: 3px;
+  }
+  .shut .fl-curtain small {
+    display: none;
+  }
+  .shut .fl-curtain b {
+    padding: 2px 11px 5px;
+    font-size: 18px;
+    border-width: 3px;
+    transform: none;
+  }
+  .shut .fl-curtain i {
+    padding: 0 9px 2px;
+    font-size: 13px;
+  }
+  .shut .fl-endtext {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+}
+@media (min-width: 811px) {
+  .fl-result.end > .fl-next {
+    position: sticky;
+    z-index: 4;
+    bottom: 8px;
+  }
+}
+/* 펼친 폴드를 옆으로 돌린 화면. 셋째 보기와 ‘확인’까지 들어오게 표시의 상자를 벗기고 그림과 글 사이를 줄인다. */
+@media (min-width: 811px) and (max-width: 1199px) and (max-height: 580px) {
+  #book.tight[data-view='story'] .frame:not(#left:has(.fl-two) *) {
+    height: 78px;
+    min-height: 0;
+  }
+  #book.tight[data-view='story'] #caption {
+    margin: 8px 0 6px;
+    padding: 5px 13px 6px;
+  }
+  .tight #caption .capHead {
+    margin-bottom: 1px;
+    font-size: 17px;
+  }
+  #book.tight[data-view='story'] #caption .fl-text {
+    font-size: 14.5px;
+    line-height: 1.45;
+  }
+  .tight .fl-dig {
+    margin: 0;
+    padding: 2px 9px 3px;
+    font-size: 13px;
+  }
+  #book.tight[data-view='story'] .fl-marks .fp-set {
+    background: none;
+    border: 0;
+  }
+  #book.tight[data-view='story'] .fl-marks .fp-set > i,
+  #book.tight[data-view='story'] .fl-marks .fp-chip {
+    padding-block: 0;
+    background: none;
+  }
+  #book.tight[data-view='story'] .fl-marks .fp-set > i {
+    padding-left: 0;
+    color: var(--own, var(--ink));
+  }
+  .low .tight #under .fl-pick:not(.ed-pick) {
+    min-height: 44px;
+    padding: 0 9px 3px 7px;
+  }
+  .tight .fl-pick .fl-body {
+    gap: 0 10px;
+  }
+  .tight .fl-endword {
+    padding: 3px 12px 5px;
+  }
+  .tight #under .fl-endword b {
+    font-size: 17px;
+  }
+  .tight .fl-result.end > .fl-next {
+    min-height: 44px;
+  }
+  .tight .fl-picks {
+    gap: 5px;
+  }
+  /* 그림이 낮아서 큰일 이름표가 반만 보인다. 그 일의 이름은 결과와 흐르는 화면에 있다. */
+  #book.tight[data-view='story'] #affair {
+    display: none;
+  }
+  .tight .fl-result.end {
+    gap: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fl-result.end > * {
+    animation: none !important;
   }
 }

@@ -20,7 +20,7 @@ const seniorYear = (() => {
     // 여는 이야기가 이 주를 넘기면 9월 전에 못 끝낸다.
     latest = 112 * 4 + 2,
     has = (s, flag) => year(s) === 9 && on(s, flag),
-    weigh = (s, id) => ((w) => (typeof w === 'function' ? w(s) : w ?? 1))(affairs[id].weight),
+    weigh = (s, id) => ((w) => (typeof w === 'function' ? w(s) : w ?? 1))(affairs[id].weight) * affairLean(s, id),
     ids = () => Object.keys(affairs).filter((id) => affairs[id].senior)
   function pick(s, ready) {
     if (year(s) !== 9 || s.turn > 112 || hiredNow(s) || ids().some((id) => s.affairs?.[id] != null || s.eased?.[id] != null) || roll(s, 'senior', 0) >= odds) return ''

@@ -38,8 +38,11 @@ const crushNames = [
   ['서아', '유나', '다인'],
   ['은우', '이안', '태오'],
 ]
+// 우리 아이와 헷갈리는 이름. 첫 글자가 같으면(채은과 채원) 끝 글자만 다른 이름이 된다.
+// flags.names 가 없는 옛 저장은 그동안 부르던 이름이 바뀌지 않게 똑같은 이름만 뺀다.
+const soundsLike = (s, n) => n === s.name || (!!s.flags?.names && n[0] === s.name[0])
 function otherName(s, pool, key) {
-  const names = pool.filter((n) => n !== s.name)
+  const names = pool.filter((n) => !soundsLike(s, n))
   return names[Math.floor(randomAt(s.seed, 'name/' + key) * names.length)]
 }
 // 전학을 가면 단짝이 새로 생긴다. 옛 동네 단짝의 이야기를 할 때만 {옛친구}라고 적는다.
@@ -82,12 +85,12 @@ const crushName = (s) => {
   const pool = crushNames[s.family.girl ? 1 : 0],
     name = otherName(s, pool, 'crush')
   if (![affairAside, s.affair?.id, s.omen?.id].includes('leak') || typeof hearts === 'undefined' || hearts.is(s, 'gloves')) return name
-  return pool.find((n) => n !== name && n !== s.name)
+  return pool.find((n) => n !== name && !soundsLike(s, n))
 }
 // 이웃도 이사를 가면 바뀐다. 카레 사진을 보고 따라 이사 온 집만 옛 이웃 그대로다.
 const neighborName = (s) => {
-  const old = s.name === '민준' ? '현우' : '민준'
-  return s.flags?.moved == null || s.seen?.['z-moved-neighbor'] != null ? old : ['현우', '건우'].find((n) => n !== old && n !== s.name)
+  const old = soundsLike(s, '민준') ? '현우' : '민준'
+  return s.flags?.moved == null || s.seen?.['z-moved-neighbor'] != null ? old : ['현우', '건우'].find((n) => n !== old && !soundsLike(s, n))
 }
 function subjectBy(s, best) {
   const core = [0, 1, 2, 3, 4].map((i) => [s[skills[i]] ?? 0, i])

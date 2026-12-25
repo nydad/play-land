@@ -230,8 +230,7 @@ const admitKit = (() => {
       [paper, caption, under] = ['paper', 'caption', 'under'].map($),
       item = s?.queue?.[0],
       title = [...paper.children].find((n) => n.matches('.ad-head'))
-    // 60초를 재는 접수 창(deadline.js)은 제 모양이 따로 있다.
-    if (!phone() || view !== 'game' || !item || !title || $('ad-tabs')) return
+    if (!phone() || view !== 'game' || !item || !title) return
     document.querySelectorAll('.ad-next, .ad-back').forEach((n) => n.remove())
     const full = innerHeight - autoRoom(),
       turnBox = under.querySelector('.ad-turn'),
@@ -2174,7 +2173,7 @@ function mockView(item = s.queue[0]) {
         averageMark(s, pct, last, last && (again && first ? '작년 수능' : (((last.turn + 2) % 12) + 1) + '월'), () =>
           modal(
             month(s) + '월 모의고사',
-            '<div class="ad-means">' + pctTable(t, last) + '<p>' + ['시험이 쉬웠대요.', '시험은 평소만큼 어려웠대요.', '시험이 어려웠대요.'][t.type] + ' 우리는 지금 ' + r.hint + '</p><h3>무슨 뜻이에요?</h3>' + pctHelp(pct) + '</div>',
+            '<div class="ad-means">' + pctTable(t, last) + '<p>' + ['시험이 쉬웠대요.', '시험 난이도는 평소와 비슷했대요.', '시험이 어려웠대요.'][t.type] + ' 우리는 지금 ' + r.hint + '</p><h3>무슨 뜻이에요?</h3>' + pctHelp(pct) + '</div>',
           ),
         ) +
         K.gist('평균 <b>' + tight(pctText(pct)) + '</b><em>' + tierWords(s, pct, true) + '</em>') +
@@ -2189,7 +2188,7 @@ function mockView(item = s.queue[0]) {
       tiles +
       '</div>' +
       K.small(
-        ['시험이 쉬웠대요.', '시험은 평소만큼 어려웠대요.', '시험이 어려웠대요.'][t.type] +
+        ['시험이 쉬웠대요.', '시험 난이도는 평소와 비슷했대요.', '시험이 어려웠대요.'][t.type] +
           ' 입시 사이트에 답을 넣어 봤어요. ' +
           averageLine(s, pct) +
           (last
@@ -3690,7 +3689,7 @@ function applicationDesk(regular) {
           '예비 번호를 받으면 앞사람이 다른 대학으로 가야 차례가 와요. 교과는 빠지는 사람이 많고, 논술은 거의 없어요.</p>') +
       '<p>작년 합격선은 작년에 붙은 아이가 100명이라면 그중 70번째 아이의 성적이에요. 올해 합격선은 발표가 나야 알아요.</p>' +
       '<p>‘안정’은 열 명이 내면 여덟 명쯤 붙는 곳이에요. ‘적정’은 네 명쯤, ‘소신’은 한두 명쯤 붙고, ‘무리’는 거의 못 붙어요. 올해 지원자가 몰리면 작년 선으로 안정이던 곳도 적정이 될 수 있어요.</p>' +
-      (regular ? '' : '<p>안정이어도 수능 최저를 못 맞추거나 시험에 빠지면 떨어져요. 이 게임에서는 면접과 논술이 같은 토요일이라 둘 다 보러 갈 수는 없어요.</p>') +
+      (regular ? '' : '<p>안정이어도 수능 최저를 못 맞추거나 시험에 빠지면 떨어져요. 올해는 면접과 논술이 같은 토요일이라 둘 다 보러 갈 수는 없어요.</p>') +
       T(
         '<p>봉투에 적힌 ‘좋아’나 ‘글쎄’는 {아이} 마음이에요. ‘담임이 권함’처럼 적힌 것은 그 원서를 쓰자고 한 사람이에요. ' +
           '직접 찾아볼 때는 {아이}이/가 관심 있는 곳에 ♥가 붙어요.</p>',
@@ -3890,7 +3889,7 @@ function applicationDesk(regular) {
     )
   }
 
-  // 봉투를 다 펴 놓고 보는 자리. 마감 연습을 하고 돌아온 뒤에는 이미 두 장이 나가서 바꿀 수 없다.
+  // 봉투를 다 펴 놓고 보는 자리. 옛 저장에서 마감 놀이를 하다 온 집은 벌써 낸 것이라 바꿀 수 없다.
   function send() {
     const broken = talk?.promise && !has(talk.id),
       last = s.flags.practiceTurn === s.turn,
@@ -4357,12 +4356,12 @@ function applicationDesk(regular) {
         (K.phone() && !item.swapped ? rateList(list.map(([id, h]) => rateRow(id, h))).replace('<div ', '<div data-on="pick" data-open="경쟁률을 본다" ') : ''),
     )
     if (item.swapped)
-      return K.turn(K.foot(btn('이대로 낸다 (' + cost + '만 원)', send2, 'gold primary wide')))
+      return K.turn(K.foot(btn('이대로 낸다 (' + cost + '만 원)', submit, 'gold primary wide')))
     if (K.phone())
       return K.turn(
         '<div class="stack ad-half">' +
           btn('한 장만 바꾼다', () => K.go(item, 'swap', { from: null }), 'option') +
-          btn('이대로 낸다', send2, 'option') +
+          btn('이대로 낸다', submit, 'option') +
           '</div>' +
           (regular ? btn('원서를 다시 본다', settle, 'text wide') : ''),
         '네 시간 뒤면 접수가 끝난다. 지금 한 장은 바꿀 수 있다.',
@@ -4371,7 +4370,7 @@ function applicationDesk(regular) {
       stack(
         btn(
           '이대로 낸다<small>' + entries.length + '장에 ' + cost + '만 원이에요.</small>',
-          send2,
+          submit,
           'option',
         ) +
           btn(
@@ -4382,13 +4381,6 @@ function applicationDesk(regular) {
       ) + (regular ? btn('원서를 다시 본다', settle, 'text wide') : ''),
       '네 시간 뒤면 접수가 끝난다. 어떻게 할까?',
     )
-  }
-  // 수시는 여러 장을 한꺼번에 내야 해서 오후에 창과 씨름을 한 번 한다.
-  function send2() {
-    if (regular || again || entries.length < 2) return submit()
-    item.step = 'send'
-    s.queue.unshift({ week: s.week, ...submissionPractice(s, regular, entries) })
-    render()
   }
   function swap() {
     const from = entries.length === 1 ? entries[0] : item.from
@@ -6103,7 +6095,7 @@ const admitLines = (() => {
       {
         say: '“만두나 빚을까?”',
         fx: '현금-4 신뢰+3 스트레스-4',
-        then: '손에 밀가루가 묻으니까 조회를 하고 싶어도 못 했다. 덕분에 두 시간은 잊고 지냈다.',
+        then: '손에 밀가루가 묻으니까 발표 창을 열고 싶어도 못 열었다. 덕분에 두 시간은 잊고 지냈다.',
       },
       {
         say: '“조회는 {나}가 할게. 너는 나갔다 와.”',
@@ -7599,6 +7591,7 @@ function waitView(item) {
       (id === wish ? 6 : 0) + (colleges[id].field === mainTrack(s) ? 5 : 0) + colleges[id].cut * 0.1
     const kid = s.offers.slice().sort((a, b) => pull(b) - pull(a))[0],
       mate = s.offers.slice().sort((a, b) => cost(a) - cost(b))[0]
+    if (item.night && !item.picked) return night(kid, item.night.mine)
     const one = s.offers.length === 1,
       got = item.picked,
       local = (id) => offerCosts(s, colleges[id]).local,
@@ -7610,7 +7603,9 @@ function waitView(item) {
         : '등록금은 2월에 내요. 그때까지 월급이 더 들어와요.'
     show(
       // 아이 말을 접은 자리에서 셋이 웃고 있으면 안 된다.
-      K.mood({ said: got }, { place: 'kitchenNight', who: 'family', face: got ? 'home' : 'cheer', tone: 'smile' }),
+      got?.shut
+        ? { place: 'shutDoor', who: 'child', face: 'sulky', tone: 'awkward' }
+        : K.mood({ said: got }, { place: 'kitchenNight', who: 'family', face: got ? 'home' : 'cheer', tone: 'smile' }),
       T('{이름}'),
       got
         ? T(got.then)
@@ -7675,9 +7670,11 @@ function waitView(item) {
     const settle = (id) =>
       ask(
         T('{대학}으로/로 할까요?', { 대학: school(id) }),
-        '한 곳에만 등록할 수 있어요. 다른 곳은 포기하게 돼요. 정말 입학할지는 2월 말 가족회의에서 정해요.',
-        () => take(id),
-        '여기로 한다',
+        id === kid
+          ? '한 곳에만 등록할 수 있어요. 다른 곳은 포기하게 돼요. 정말 입학할지는 2월 말 가족회의에서 정해요.'
+          : T('{아이}은/는 {대학}에 가고 싶어 해요. 등록하기 전에 {아이}과/와 먼저 이야기해요.', { 대학: school(kid) }),
+        () => (id === kid ? take(id) : K.go(item, 'notice', { night: { mine: id, step: 'ask' } })),
+        id === kid ? '여기로 한다' : '이야기한다',
       )
     const offerDeck = (id) => {
       const c = colleges[id],
@@ -7784,6 +7781,102 @@ function waitView(item) {
           'text wide',
         ),
     )
+  }
+
+  // 아이가 바란 곳과 내가 바란 곳이 다른 밤. 아이가 까닭을 말하고, 내가 한마디 하고, 아이가 받아들이거나 한 번 더 버틴다.
+  function night(kid, mine) {
+    const held = item.night.step === 'held',
+      a = school(mine) === school(kid) ? title(mine) : school(mine),
+      b = school(mine) === school(kid) ? title(kid) : school(kid),
+      names = { 내대학: a, 아이대학: b },
+      alone = on(s, 'separate')
+    show(
+      K.mood(item, { place: 'kitchenNight', who: 'child', face: held ? 'sulky' : 'uneasy', tone: 'listen' }),
+      T('{이름}'),
+      held
+        ? T('“{나} 말은 알겠어. 그래도 나는 {아이대학} 갈래. 내가 4년 다닐 학교잖아. 힘들어도 내가 고른 데서 힘들래.”', names)
+        : T(kidReason(s, kid, mine)),
+      '',
+      K.stay(item),
+    )
+    K.music('wait')
+    const end = (how, fx, then) => {
+      const id = how === 'gave' || how === 'yielded' ? kid : mine
+      s.registered = id
+      applyEffects(s, fx)
+      keepNight(s, { mine, kid, final: id, how })
+      Object.assign(note(s, T('{대학}으로/로 정한 밤', { 대학: title(id) }), T(then, names), how === 'forced' ? 'shutDoor' : 'kitchenNight', true), {
+        who: 'child',
+        face: how === 'forced' ? 'sulky' : 'home',
+      })
+      item.night = null
+      item.picked = { id, fx, then: T(then, names), shut: how === 'forced' }
+      item.still = true
+      K.hear('stamp')
+      render()
+    }
+    // 고르기 전에는 화살표 대신 누가 어떻게 받아들일지만 말로 적는다. 움직인 수는 등록한 뒤에 보여 준다.
+    const line = (say, hint, run) => btn(T(say, names) + '<small>' + T(hint) + '</small>', run, 'option'),
+      gaveFx = '신뢰+9 열정+6 부부-6',
+      yieldFx = '신뢰+7 열정+8 부부-8 체력-4',
+      forceFx = '부부+6 신뢰-12 열정-7',
+      hardFx = '부부+6 신뢰-15 열정-8 스트레스+6'
+    write(
+      K.head(regular ? '2월, 등록하기 전' : '12월, 등록하기 전', held ? T('{아이}이/가 한 번 더 말했다') : '서로 다른 대학을 바란 밤') +
+        '<p class="ad-then">' +
+        T('나는 {내대학}, {아이}은/는 {아이대학}을/를 바란다. 한 곳만 갈 수 있다.', names) +
+        '</p>',
+    )
+    K.turn(
+      stack(
+        held
+          ? line('“그래. {아이대학} 가자. 대신 힘들면 바로 말해.”', '{아이}과/와 가까워지지만 {짝}이/가 많이 서운해해요.', () =>
+              end(
+                'yielded',
+                yieldFx,
+                '{아이}이/가 내 팔을 잡고 흔들었다. “나 진짜 잘할게.” 밤 열두 시에 둘이 같이 {아이대학} 등록 버튼을 눌렀다. ' +
+                  (alone ? '{짝}한테는 문자로 알렸다. 왜 안 말렸냐는 답이 왔다.' : '{짝}은/는 왜 끝까지 안 말렸냐며 먼저 들어가 잤다.'),
+              ),
+            ) +
+              line('“이번에는 {나} 말 들어. {내대학}으로/로 해.”', '{짝}은/는 좋아하지만 {아이}이/가 오래 서운해할 거예요.', () =>
+                end(
+                  'forced',
+                  hardFx,
+                  '“두 번이나 말했잖아.” {아이}이/가 울면서 방문을 닫았다. {내대학} 등록 버튼은 내가 눌렀다. 새벽에 나와 보니 {아이} 방에 아직 불이 켜져 있었다.',
+                ),
+              )
+          : line('“네가 다닐 학교잖아. {아이대학}으로/로 가자.”', '{아이}은/는 좋아하지만 {짝}이/가 서운해해요.', () =>
+              end(
+                'gave',
+                gaveFx,
+                '“진짜? 진짜지?” {아이}이/가 몇 번이나 물었다. {아이대학} 등록 버튼은 {아이}이/가 눌렀다. ' +
+                  (alone ? '{짝}은/는 전화로 {내대학}이/가 아깝다고 했다.' : '{짝}은/는 {내대학}이/가 아깝다고 밤새 말했다.'),
+              ),
+            ) +
+              btn(
+                T('“' + myReason(s, kid, mine) + '. 그래서 {나}는 {내대학}이/가 좋아.”', names) + '<small>' + T('{아이}이/가 듣고 마음을 바꿀 수도, 버틸 수도 있어요.') + '</small>',
+                () => {
+                  if (!kidYields(s, kid)) return K.go(item, 'notice', { night: { mine, step: 'held' } })
+                  end(
+                    'agreed',
+                    '부부+6 신뢰-3 열정-5',
+                    '{아이}이/가 식탁을 보고 한참 말이 없었다. “…알았어. {내대학} 갈게.” 등록 버튼은 {아이}이/가 눌렀다. {아이대학} 합격 화면은 한 번 더 보고 껐다.',
+                  )
+                },
+                'option',
+              ) +
+              line('“돈은 {나}가 내잖아. {내대학}으로/로 해.”', '{짝}은/는 좋아하지만 {아이}과/와 많이 멀어져요.', () =>
+                end(
+                  'forced',
+                  forceFx,
+                  '“그럼 왜 물어봤어.” {아이}이/가 방문을 닫았다. {내대학} 등록 버튼은 내가 눌렀다. 다음 날 아침까지 {아이}은/는 나한테 한마디도 안 했다.',
+                ),
+              ),
+      ),
+      '뭐라고 할까?',
+    )
+    // 자동 플레이가 이름만 보고 늘 내가 바란 곳을 누르지 않게, 버틴 뒤에 누를 단추를 집마다 정해 둔다.
+    if (held) setTimeout(() => document.querySelectorAll('.ad-turn .option')[roll(s, 'college/night') < 0.6 ? 0 : 1]?.setAttribute('data-auto', ''))
   }
 
   function count() {

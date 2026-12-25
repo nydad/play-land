@@ -48,6 +48,9 @@ jobs:
             printf 'keyAlias=%s\n' "${KEY_ALIAS//\\/\\\\}"
             printf 'keyPassword=%s\n' "${KEY_PASSWORD//\\/\\\\}"
           } > android/keystore.properties
+      - name: 스토어에 낼 준비가 됐는지 본다 (태그로 올릴 때만 멈춘다)
+        run: npm run app:preflight -- android
+        continue-on-error: ${{ !startsWith(github.ref, 'refs/tags/') }}
       - run: npm run app:aab
       - name: 키 지우기
         if: ${{ always() }}

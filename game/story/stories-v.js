@@ -1693,7 +1693,7 @@ const storiesV = (() => {
       { w: 5, if: school, t: '일주일에 두 번 뛰던 {아이}이/가 반 이어달리기 마지막 주자로 뽑혔다. 아침에 깨우지 않아도 일어나는 날이 월요일과 목요일이다.', place: 'field', who: 'child', face: 'proud', run: 'walk' },
     ],
     'v-track-race': [
-      { w: 4, slip: { w: 4, t: '벗겨진 육상화 얘기를 반 애들이 다 안다. {아이}이/가 이제는 자기가 먼저 한쪽 발을 들고 뛰는 흉내를 낸단다.', place: 'classroom', who: 'child', face: 'giggle', run: 'cheer' }, t: (s) => (matches.of(s, 'sprint') ? '{아이}이/가 새 육상화를 상자에서 꺼내 끈만 다시 매고 도로 넣었다. 일주일에 한 번은 그런다. 내년 대회까지는 한참 남았다.' : '{아이} 동메달이 방문 손잡이에 걸려 있다. 문을 열 때마다 소리가 난다. {아이}은/는 그 소리가 나면 꼭 한 번 만지고 들어간다.'), place: 'room', who: 'child', face: 'proud', run: 'walk' },
+      { w: 4, t: (s) => (matches.of(s, 'sprint') ? '{아이}이/가 새 육상화를 상자에서 꺼내 끈만 다시 매고 도로 넣었다. 일주일에 한 번은 그런다. 내년 대회까지는 한참 남았다.' : '{아이} 동메달이 방문 손잡이에 걸려 있다. 문을 열 때마다 소리가 난다. {아이}은/는 그 소리가 나면 꼭 한 번 만지고 들어간다.'), place: 'room', who: 'child', face: 'proud', run: 'walk' },
       {
         w: 4,
         t: (s) => {

@@ -1,0 +1,28 @@
+diff --git a/tools/story_check.mjs b/tools/story_check.mjs
+index a669981a..ca98e4fd 100644
+--- a/tools/story_check.mjs
++++ b/tools/story_check.mjs
+@@ -291,7 +291,7 @@ const get = (code) => vm.runInContext(code, sandbox)
+ const tell = get('tell')
+ const loaded = {}
+ // 고등학교 입시(highs.js)는 이야기의 글과 조건이 묻는 함수라 엔진 없이도 읽어 둔다.
+-for (const file of ['highs.js', 'slides.js', 'affairs.js', 'forms.js', 'paths.js', 'hearts.js']) {
++for (const file of ['highs.js', 'slides.js', 'affairs.js', 'forms.js', 'paths.js', 'hearts.js', 'plays.js', 'play-match.js']) {
+   try {
+     vm.runInContext(codeOf(file).replace("'use strict'", ''), sandbox, { filename: file })
+   } catch (e) {
+@@ -975,7 +975,13 @@ if (files.includes('slides.js')) {
+     checkWhy(w, text)
+     // 넘었다고 적은 수는 조건이 보는 수다.
+     const first = /\d\d/.exec(String(text))?.[0]
+-    if (first && /\d\d/.test(String(test)) && !String(test).includes(first)) errors.push(`${w}: 글은 ${first}, 조건은 ${/\d\d/.exec(String(test))[0]} 이다`)
++    if (key.startsWith('윗점수')) {
++      // 이 네 줄에서 −99는 쪽지를 보낸 적 없는 달이다. 실제 과목 평균은 topBlock이 검사한다.
++      const block = /function topBlock\(s\) \{([\s\S]*?)\n\}/.exec(codeOf('course.js'))?.[1]
++      const score = /mean\(skills\.slice\(0, 5\)\.map\(\(k\) => s\[k\]\)\)\s*<\s*(\d+)/.exec(block || '')?.[1]
++      if (!String(test).includes('topBlock(s)') || !score || !first || first !== score)
++        errors.push(`${w}: 글은 ${first}, topBlock의 다섯 과목 조건은 ${score} 이다`)
++    } else if (first && /\d\d/.test(String(test)) && !String(test).includes(first)) errors.push(`${w}: 글은 ${first}, 조건은 ${/\d\d/.exec(String(test))[0]} 이다`)
+   }
+   if (!get("typeof clingLines !== 'undefined' && typeof clingWhy !== 'undefined'")) blanks.push('slides.js clingLines, clingWhy: 없다')
+   else {

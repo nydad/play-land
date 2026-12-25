@@ -1331,7 +1331,7 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
           : r.line
             ? `<em class="near">${r.line.name}까지 ${r.line.gap}점</em>`
             : `<em class="far">${r.before == null ? '첫 시험' : '지난번 ' + r.before}</em>`) +
-        `<u class="${r.strong ? 'strong' : ''}">${r.strong ? icon(r.k === 4 ? '과학' : '국어', 16) : ''}+${r.add}</u>`,
+        `<u class="${r.strong ? 'strong' : ''}">${r.strong ? icon(r.k === 4 ? '과학' : '국어', 16) : ''}+${r.add}점</u>`,
       fn,
       'fl-pick ed-pick ed-one',
     ).replace('<button', `<button data-k="${r.k}" aria-label="${r.sub} 같이 보기. 짐작 ${r.guess}점, ${r.goal ? '약속한 점수 ' + r.goal + '점' : r.line ? r.line.name + '까지 ' + r.line.gap + '점' : ''} 고르면 ${r.add}점 더"`)
@@ -1652,17 +1652,23 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
       scene(day.face === 'smile' ? 'giggle' : 'uneasy')
       if (one) {
         if (!open.length || open.length === (day.seen ? 1 : 0)) talk(`<p class="fl-text">${replied()}</p>`)
-        return wait(2200 * pace(), day.word === 'self' ? '첫 장 듣기' : '한 장 뒤집기')
+        return wait(readSpan(replied()), day.word === 'self' ? '첫 장 듣기' : '한 장 뒤집기')
       }
       const reads = stuck() && open.length < 2 ? 2 - open.length : rest.length - 1
-      $('under').innerHTML = ''
       talk(`<p class="fl-text">${replied()}</p>`)
-      cascade(rest.slice(0, reads), () => {
+      // 아이의 대답을 다 읽고 눌러야 종이가 넘어간다.
+      wait(readSpan(replied()), day.word === 'self' ? '점수 듣기' : '시험지 뒤집기', () => {
+        flowClear()
+        $('under').innerHTML = ''
+        cascade(rest.slice(0, reads).filter((k) => !open.includes(k)), pause)
+      })
+      function pause() {
         if (left().length === 1) return hush(left()[0])
         scene('quiet')
-        talk(`<p class="fl-text">${tell(s, pickOne(s, 'stuck/' + slip.turn, ['두 장을 읽고 {아이}이/가 멈췄다.', '{아이} 목소리가 점점 작아지더니 두 장에서 끝났다.', '두 장까지 읽고 {아이}이/가 시험지를 내려놓았다.']))}</p>`)
-        wait(2200 * pace(), '나머지는 내가 뒤집는다', () => turnOver())
-      })
+        const said = tell(s, pickOne(s, 'stuck/' + slip.turn, ['두 장을 읽고 {아이}이/가 멈췄다.', '{아이} 목소리가 점점 작아지더니 두 장에서 끝났다.', '두 장까지 읽고 {아이}이/가 시험지를 내려놓았다.']))
+        talk(`<p class="fl-text">${said}</p>`)
+        wait(readSpan(said), '나머지는 내가 뒤집는다', () => turnOver())
+      }
     }
     // 네 장이 차르륵 넘어간다. 숫자는 저마다 굴러 올라가 멈춘다.
     function cascade(list, then) {
@@ -1704,7 +1710,7 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
       talk(`<p class="fl-text">${quoted(day.hush)}</p>`)
       sfx('heart')
       shudder('beat')
-      wait(2600 * pace(), slip.rows[k].sub + ' 시험지 뒤집기', () => flip(k))
+      wait(readSpan(day.hush), slip.rows[k].sub + ' 시험지 뒤집기', () => flip(k))
     }
     function rush() {
       flowClear()
@@ -1749,7 +1755,7 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
         talk(toldLine())
         seeAll()
       })
-      wait(roll + ((help ? 1100 : 0) + (rest ? 600 + said.length * 28 : 1300)) * pace(), rest ? '다음 장 뒤집기' : '다 봤다')
+      wait(roll + readSpan(said + help), rest ? '다음 장 뒤집기' : '다 봤다')
     }
     // 방금 뒤집은 한 장의 점수와 아이의 말
     const toldLine = () => {
@@ -1834,7 +1840,7 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
             done()
           },
           goes = flow.playing && autoOn(),
-          hold = Math.max(2300, Math.min(9000, text.ms + 900 + words.length * 40)) * reading()
+          hold = readSpan(words + tip + (heard ? '' : paid || back))
         $('under').innerHTML =
           '<div class="ed-after">' +
           (day.asked ? '' : btn(icon('chat', 18) + '<span>점수 나온 까닭 듣기</span>', () => ((day.asked = 1), sfx('talk'), total()), 'ed-small')) +

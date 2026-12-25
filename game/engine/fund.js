@@ -192,7 +192,7 @@ function fundRows(s) {
     for (const r of list.filter((r) => r.turn === s.fund.from && !r.kind)) add(by(r))
     if (put.length)
       add({ when: grades[y], why: `돈을 ${put.length}번 넣음`, n: sum(put.map((r) => r.n)), kind: 'in' })
-    if (miss) add({ when: grades[y], why: `돈을 못 넣은 달이 ${miss}달`, n: 0, kind: 'miss' })
+    if (miss) add({ when: grades[y], why: `돈을 못 넣은 달이 ${monthsWord(miss)}`, n: 0, kind: 'miss' })
     for (const r of list.filter((r) => ['out', 'back', 'gift', 'rate', 'pay'].includes(r.kind))) add(by(r))
   }
   return rows
@@ -738,8 +738,7 @@ function fundView() {
   let at = 0
   const finish = () => {
     flowClear()
-    list.forEach((n) => n.classList.add('in'))
-    box.scrollTop = box.scrollHeight
+    showAll()
     sfx(paid.loan ? 'bad' : 'stamp')
     const text = tell(s, fundLast(s, c, paid))
     $('caption').querySelector('.fl-text').textContent = text
@@ -755,17 +754,27 @@ function fundView() {
     save()
     $('under').innerHTML = btn('통장을 가방에 넣는다', render, 'gold wide fl-next still')
   }
+  // 마지막 줄까지 찍히면 멈춰 선다. 글은 다 읽고 눌러야 바뀐다.
+  function showAll() {
+    list.forEach((n) => n.classList.add('in'))
+    box.scrollTop = box.scrollHeight
+  }
+  const stop = () => {
+    flowClear()
+    showAll()
+    $('under').innerHTML = btn('마지막 줄 보기', finish, 'gold wide fl-next still')
+  }
   const print = () => {
     const n = list[at++]
-    if (!n) return finish()
+    if (!n) return stop()
     n.classList.add('in')
     box.scrollTop = n.offsetTop - box.clientHeight + n.offsetHeight + 8
     sfx('type')
     flowWait(at === list.length ? 900 : Math.max(240, 5200 / list.length), print)
   }
-  $('under').innerHTML = btn('한꺼번에 보기', finish, 'wide')
+  $('under').innerHTML = btn('한꺼번에 보기', stop, 'wide')
   flowClear()
-  if (calm()) return finish()
+  if (calm()) return stop()
   flowWait(700, print)
 }
 function fundLast(s, c, paid) {

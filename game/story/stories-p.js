@@ -411,7 +411,7 @@ const storiesP = (() => {
       who: 'teacherMe',
       tone: 'listen',
       alarm: 'calendar',
-      title: '담임 선생님이 본 지금 자리',
+      title: '담임 선생님이 본 합격 가능성',
       text: (s) => teacherLooks(s) + teacherSays[level(s)] + teacherAdds(s),
       pick: [
         {

@@ -295,7 +295,7 @@ function deadlineView(item) {
           })
         mark()
       },
-      () => loading(T('결제 창을 불러오고 있어요.<br>{짝}이/가 “빨리, 빨리” 하고 노트북에 대고 말했다.'), 3, () => go(3)),
+      () => loading(T('결제 창을 불러오고 있어요.<br>“빨리, 빨리!”'), 3, () => go(3)),
       () => {
         const right = 1000 + Math.floor(roll(s, '인증 번호') * 8999),
           text = String(right)
@@ -336,7 +336,7 @@ function deadlineView(item) {
               ).map(([label, run]) => btn(label, run, 'ad-key' + (/내역/.test(label) ? ' ad-yes' : ''))),
             ),
         ),
-      () => loading('접수 내역을 찾고 있어요.<br>셋 다 숨도 못 쉬고 화면만 봤다.', 3, () => end(true)),
+      () => loading('접수 내역을 찾고 있어요.<br>“제발, 제발.”', 3, () => end(true)),
     ]
     const go = (n) => {
       item.at = n

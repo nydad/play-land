@@ -1275,8 +1275,8 @@ const {
         gone = Math.max(3, (back ? (s.seen?.['f-newcard'] ?? s.turn) : s.turn) - from)
       list.push(
         back
-          ? `세 달만 쉬고 다시 넣기로 한 연금은 ${gone}달을 거르고 나서야 다시 넣고 있다. 일흔까지 일하면 못 넣은 만큼 얼추 채워진다고 한다.`
-          : `세 달만 쉬고 다시 넣기로 한 연금은 ${gone}달째 못 넣고 있다. 다음 달부터는 꼭 넣어야 한다.`,
+          ? `세 달만 쉬고 다시 넣기로 한 연금은 ${monthsWord(gone)}을 거르고 나서야 다시 넣고 있다. 일흔까지 일하면 못 넣은 만큼 얼추 채워진다고 한다.`
+          : `세 달만 쉬고 다시 넣기로 한 연금은 ${monthsWord(gone)}째 못 넣고 있다. 다음 달부터는 꼭 넣어야 한다.`,
       )
     }
     return list.map((t) => tell(s, t))
@@ -3547,24 +3547,26 @@ const {
       `<h2 class="end">끝</h2><section class="cookie"><h3>그리고</h3><p>${cookie}</p></section>`
     )
   }
-  // 자막은 저절로 올라가고, 손을 대면 잠깐 멈춘다. 움직임을 줄인 기기에서는 직접 넘겨 읽는다.
+  // 자막은 저절로 올라가고, 손을 대면 거기 서서 그때부터는 직접 넘겨 읽는다. 움직임을 줄인 기기에서는 직접 넘겨 읽는다.
   function rollUp(box) {
     if (!box || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     let at = 0,
       last = 0,
-      wait = 1100
-    const hold = () => (wait = 2400)
+      wait = 1100,
+      mine = false
+    const hold = () => (mine = true)
     for (const type of ['pointerdown', 'wheel', 'touchmove', 'keydown'])
       box.addEventListener(type, hold, { passive: true })
     const step = (now) => {
-      if (!box.isConnected) return
+      if (!box.isConnected || mine) return
       const gone = Math.min(60, now - (last || now))
       last = now
       if (wait > 0 || document.hidden || $('pop').open) {
         wait -= gone
         at = box.scrollTop
       } else {
-        at += gone * 0.046
+        // 해마다 한 칸씩 읽을 수 있게 천천히 올린다. 자동 플레이는 넘기는 때가 정해져 있어 조금 빠르다.
+        at += gone * (autoOn() ? 0.046 : 0.026)
         box.scrollTop = at
       }
       if (box.scrollTop + box.clientHeight < box.scrollHeight - 1) requestAnimationFrame(step)

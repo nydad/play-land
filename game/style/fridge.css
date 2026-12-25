@@ -1161,3 +1161,12 @@
   background: #d9573f;
   border-color: #7a2c1d;
 }
+/* 좁은 두 칸 화면. 칸 밑에 매달린 ‘지금’이 아래 글을 덮지 않게 그만큼 띄우고, 원서까지 남은 달은 학교 이름과 겹치므로 뺀다. 남은 달은 맨 위 길 그림에도 있다. */
+@media (min-width: 811px) and (max-width: 1179px) {
+  #under .fr-door:has(.fr-memo:not([hidden])) .fr-chart:has(.fr-cell[data-now]) .fr-rungs {
+    margin-bottom: 11px;
+  }
+  #under .fr-ahead small {
+    display: none;
+  }
+}

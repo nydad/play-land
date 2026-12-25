@@ -544,12 +544,12 @@ test('농어촌 전형은 여섯 해 내내 그 자리여야 하고, 졸업한 �
 test('원서를 낸 날의 점수로 굳고, 시험에 안 가면 떨어지고, 조금 모자라면 예비다', () => {
   const s = graduate()
   s.picks = [0]
-  s.scoreFreeze = { 0: 98 }
+  s.scoreFreeze = { 0: 118 }
   s.sat = exam(1, 2, 2, 1, 1, 4)
   e.captureOffers(s, false)
   same(s.offers, [0])
   s.수학 = 10
-  assert.equal(e.evaluateOffers(s)[0].score, 98)
+  assert.equal(e.evaluateOffers(s)[0].score, 118)
   s.flags.forgone = 0
   e.captureOffers(s, false)
   assert(!s.offers.length && !s.pending.length)
@@ -2856,8 +2856,10 @@ test('그림: 큰일의 세로 그림 표에는 있는 큰일만 있고, 칸은 
 test('시험 장면: 전날 밤에 선을 넘긴 과목은 등급이 오르고 고등학교 학기 점수에도 남는다', () => {
   let crossed = 0
   for (let seed = 1; seed <= 24; seed++) {
-    const s = at(97, seed),
-      plain = copy(s),
+    const s = at(97, seed)
+    // 고등학생답게 키워 놓고 본다. 초5 점수 그대로면 거의 다 맨 아래 등급이라 넘을 선이 없다.
+    for (const k of e.skills) s[k] = 74 + (seed % 8)
+    const plain = copy(s),
       name = e.examName(s)
     s.queue = [{ kind: 'eve', week: 0 }]
     e.autoExamDay(s, s.queue[0], { exam: () => String(seed % 5) })
@@ -4659,5 +4661,79 @@ test('고3 큰일: 그 일이 있는 집은 원서를 내기 전까지 바쁜 �
   assert(e.seniorYear.full({ ...s, affairs: { rival: 'good' } }))
   assert(e.seniorYear.full({ ...s, seen: { ...s.seen, 'u-dream-bus': 110 } }))
   assert(!e.seniorYear.full({ ...s, turn: 114, affairs: { rival: 'good' } }))
+})
+// 해마다 3월에 키를 잰 집. tired 는 그 여덟 해 내내의 피곤함이다.
+function measuredHome(seed, girl, tired) {
+  const s = e.makeFamily({ girl }, seed)
+  s.heights = []
+  s.record = []
+  for (let t = 24; t < 120; t++) {
+    s.turn = t
+    if (t % 12 === 0) e.heightMark(s)
+    s.record.push({ turn: t, tired })
+  }
+  return s
+}
+test('키: 우리 아이는 평균보다 2cm쯤 크고, 많이 벌어져도 6cm 안팎이다', () => {
+  const adult = [174.1, 161.5]
+  for (const girl of [0, 1]) {
+    const gaps = Array.from({ length: 200 }, (_, i) => measuredHome(i * 13 + 1, girl, 45).heights.at(-1).cm - adult[girl])
+    const mean = gaps.reduce((a, b) => a + b, 0) / gaps.length
+    assert(mean > 1.2 && mean < 2.8, `가운데 ${mean}`)
+    assert(Math.min(...gaps) > -5.5 && Math.max(...gaps) < 9.5, `${Math.min(...gaps)} ${Math.max(...gaps)}`)
+  }
+})
+test('키: 푹 쉰 아이가 더 크지만 여덟 해를 합쳐 3cm 를 넘지 않고, 줄어드는 해는 없다', () => {
+  for (let seed = 1; seed < 40; seed++) {
+    const [well, plain, worn] = [15, 45, 80].map((tired) => measuredHome(seed, seed % 2, tired))
+    const last = (s) => s.heights.at(-1).cm
+    assert(last(well) > last(plain) && last(plain) >= last(worn), `${seed}`)
+    assert(well.heights.reduce((sum, r) => sum + (r.care || 0), 0) <= 3.01)
+    for (const s of [well, plain, worn])
+      s.heights.slice(1).forEach((r, i) => assert(r.cm > s.heights[i].cm, `${seed}: ${s.heights[i].cm} > ${r.cm}`))
+    // 까닭은 더 크거나 덜 큰 해에만 적힌다.
+    assert(well.heights[1].why && worn.heights[1].why && !plain.heights[1].why)
+  }
+})
+test('키: 2월에 미리 본 키와 3월에 잰 키가 같고, 예전에 재 둔 키에서 이어진다', () => {
+  const s = measuredHome(9, 0, 20)
+  Object.assign(s, { turn: 59, heights: s.heights.filter((r) => r.grade <= 4), record: s.record.filter((r) => r.turn < 59) })
+  const soon = e.yearDays.yearEnd(s).now
+  s.record.push({ turn: 59, tired: 90 })
+  s.turn = 60
+  assert.equal(e.heightMark(s).cm, soon)
+  // 예전 방식으로 잰 작은 아이도 재 둔 키에서 한 해 치만 큰다.
+  const old = measuredHome(9, 0, 45)
+  old.heights = [{ grade: 4, turn: 48, cm: 150, diff: 5, line: '' }]
+  old.turn = 60
+  const next = e.heightMark(old)
+  assert(next.cm > 150 && next.cm < 162, `${next.cm}`)
+})
+test('월급: 해마다 3월에 오르고 생활비도 늘고, 승진은 발표를 들은 달에 한 번만 오른다', () => {
+  for (const diff of [0, 1, 2]) {
+    const s = e.startFamily({ name: '채은', girl: 1, mom: 0, diff, area: 2 }, 31),
+      pay = e.sum(s.salary),
+      policy = e.autoPolicy('balance')
+    let guard = 0
+    while (s.turn < 37 && guard++ < 900) {
+      const item = e.current(s)
+      if (item) e.autoItem(s, item, policy)
+      else e.weekTick(s)
+    }
+    const up = e.sum(s.salary) - pay
+    assert(up >= 11 && up <= 60, `${diff}: ${up}`)
+    // 승진한 집
+    Object.assign(s, { turn: 70, week: 0, queue: [] })
+    delete s.flags.raise
+    delete s.flags.raise2
+    Object.assign(s.flags, { rise: 1, riseWin: true })
+    s.seen['r-rise-win'] = 70
+    const before = s.salary[0]
+    e.closeMonth(s)
+    assert.equal(s.salary[0] - before, 38)
+    s.seen['r-rise-win'] = s.turn
+    e.closeMonth(s)
+    assert.equal(s.salary[0] - before, 38)
+  }
 })
 finish()

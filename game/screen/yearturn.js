@@ -115,7 +115,7 @@
     }
     write(
       `<div class="ye-fridge"><h1>${s.askLog?.length ? '올해의 부탁' : '냉장고에 붙은 부탁 ' + ['', '한', '두', '세'][list.length] + ' 장'}</h1>` +
-        `<p class="ye-lead">별을 붙이면 상이 더 커요.${s.askLog?.length ? '' : ' 못 해내도 깎이는 건 없어요.'}</p>` +
+        `<p class="ye-lead">별 붙인 부탁은 상이 더 커요.${s.askLog?.length ? '' : ' 못 해도 깎이지 않아요.'}</p>` +
         `<div class="ye-memos">${list
           .map((r, i) => btn(memo(r, i, askTalk.was(r) ? `<em>${askTalk.was(r)}</em>` : '', prize(r)) + starShape, () => pick(i), `ye-memo ye-${r.who}`))
           .join('')}</div>` +
@@ -191,7 +191,7 @@
     draw()
     music('warm')
   }
-  const seal = (r) => `<span class="ye-seal${r.ok ? '' : ' ye-no'}">${r.ok ? '해냈<br>어요' : r.half ? '줄여서<br>해냄' : ['달', '번'].includes(asks.kinds[r.key].unit) ? `${r.got}<i>/${r.cut || r.need}</i>` : '못 채움'}</span>`
+  const seal = (r) => `<span class="ye-seal${r.ok ? '' : ' ye-no'}">${r.ok ? '해냈<br>어요' : r.half ? '줄여서<br>해냄' : ['달', '번'].includes(asks.kinds[r.key].unit) ? `${r.got}<i>/${r.cut || r.need}</i>` : '못<br>해냄'}</span>`
   function stampPage(item) {
     const list = asks.settle(s),
       good = list.filter((r) => r.ok).length
@@ -211,7 +211,7 @@
       lead: year(s) === 2 ? '4월에 냉장고에 붙인 쪽지를 하나씩 뒤집어 보세요.' : '3월에 냉장고에 붙인 쪽지를 하나씩 뒤집어 보세요.',
       word: '쪽지 뒤집기',
       cards,
-      after: good === list.length ? `${['', '한', '두', '세'][good]} 장 다 해냈어요!` : good ? `${list.length === 3 ? '세' : '두'} 장 가운데 ${['', '한', '두'][good]} 장을 해냈어요.` : '올해는 못 채웠어요. 나빠지는 건 없어요.',
+      after: good === list.length ? `${['', '한', '두', '세'][good]} 장 다 해냈어요!` : good ? `${list.length === 3 ? '세' : '두'} 장 가운데 ${['', '한', '두'][good]} 장을 해냈어요.` : '올해는 못 해냈어요. 나빠지는 건 없어요.',
     })
   }
   function klassPage(item) {
@@ -274,7 +274,7 @@
     // 신발은 장면 한쪽에 작은 사진으로 붙는다. 아이는 그대로 보인다.
     $('stamp').innerHTML = `<div class="fl-year ye-door"><b>3월 2일, ${grades[year(z)]}</b>${hall(z, inDorm)}</div>`
     sound('schoolbell')
-    const wait = (text, fn) => flowPause((900 + text.length * 45) * Math.max(0.5, pace()), fn, { ready: 450, hold: 350 })
+    const wait = (text, fn) => flowPause(Math.max(readSpan(text), 1200), fn, { ready: 450, hold: 350 })
     // 작년에 별 붙인 부탁을 해낸 집에는 그 사람의 말이 한마디 더 온다.
     wait(line, () => {
       if (!kept) return next()

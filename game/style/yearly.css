@@ -3957,7 +3957,7 @@
     flex: 1 1 38%;
   }
   #paper .yr-cam[data-seat='word']:is([data-phase='hush'], [data-phase='clap'], [data-phase='shut']) button.yr-hit + button.yr-hit,
-  .yr-cam:not([data-seat='word'], [data-seat='three'], [data-seat='beat']):is([data-phase='wait'], [data-phase='open']) .yr-keys {
+  .yr-cam:not([data-seat='word'], [data-seat='three']):is([data-phase='wait'], [data-phase='open']) .yr-keys {
     display: none;
   }
   #book[data-view='yr-show'] .yr-hit b {

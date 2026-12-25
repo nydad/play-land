@@ -9,7 +9,7 @@
 //   asks.strip(s)             계절 화면 맨 위의 한 줄
 //   asks.settle(s)            한 해의 끝. [{ who, key, need, got, ok, star … }]. 여러 번 불러도 한 번만 준다
 //   asks.tag(s, 'dir', 카드)   계절 카드가 별 붙인 부탁에 맞으면 꼬리표
-//   asks.leak(s, 살림, 값)     별 붙인 통장 부탁을 그 살림으로 세 달에 몇 달이나 놓치나
+//   asks.leak(s, 살림, 값)     별 붙인 통장 부탁이 있을 때 그 살림으로 세 달에 몇 달이나 적자(또는 마이너스)인가
 //   asks.slip(s, 드는 돈)      그 돈을 쓰면 이번 달을 놓치나. 놓치면 이번 달에 써도 되는 돈 { room }, 아니면 null
 //   asks.memo(s, r) rule words fact said   부탁 한 장에 적을 글
 //   asks.thanks(s)            작년에 별 붙인 부탁을 해낸 집에서 그 사람이 3월에 하는 말
@@ -353,14 +353,14 @@
   }
   // 그 카드로 세 달을 보내면 얼마가 채워지는지까지 적는다. 셈으로 알 수 있는 것만 적는다.
   function tag(s, kind, key, lost = 0, price = 0) {
-    if (lost) return `<em class="ye-tag ye-miss">★ ${['', '한', '두', '세'][lost]} 달 놓쳐요</em>`
-    if (price && now(s)?.row.key === 'save') return `<em class="ye-tag ye-miss">★ ${price}만 원 멀어져요</em>`
+    if (lost) return `<em class="ye-tag ye-miss">${askTalk.short(now(s).row, lost)}</em>`
+    if (price && now(s)?.row.key === 'save') return `<em class="ye-tag ye-miss">통장 ${price}만 원 줄어요</em>`
     if (!helps(s, kind, key)) return ''
     const at = now(s),
       { row } = at,
       months = Math.min(3, at.left),
       n = kinds[row.key].unit === '번' ? boardsOf(s, at).fits[key] * weeks * months : row.key === 'us' || (kinds[row.key].fits && boardsOf(s, at).fits[key]) ? months : 0
-    return `<em class="ye-tag">★ 부탁${n ? ' +' + askTalk.amount(row, n) : ''}</em>`
+    return `<em class="ye-tag">★ ${!n ? '부탁에 도움' : kinds[row.key].unit === '번' ? `${askTalk.name(s, row)} ${askTalk.amount(row, n)}` : `부탁 ${askTalk.amount(row, n)} 지킴`}</em>`
   }
   function strip(s) {
     const at = now(s)

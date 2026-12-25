@@ -1641,6 +1641,13 @@ button.fp-next:hover:enabled {
     display: none !important;
   }
 }
+/* 펼친 폴드처럼 폭이 넉넉하면 이름과 숫자가 양 끝으로 벌어져 따로 논다. */
+@media (min-width: 481px) and (max-width: 810px) {
+  .fp:not([data-open="true"]) .fp-mini .fp-line.on {
+    justify-content: center;
+    gap: 5px;
+  }
+}
 @media (max-width: 480px) and (min-height: 641px) {
   .fp:not([data-open="true"]) .fp-chain {
     padding-bottom: 12px;
@@ -1828,6 +1835,20 @@ button.fp-next:hover:enabled {
 @media (max-width: 810px) {
   .fp-lean {
     display: none;
+  }
+}
+/* 태블릿 폭에서는 천만 원대 통장이 칸 밖으로 잘린다. 사이를 좁힌다. */
+@media (min-width: 811px) and (max-width: 1279px) {
+  .fp-crew {
+    grid-template-columns: 52px auto 52px minmax(104px, 1fr) 52px auto;
+    gap: 9px;
+  }
+  .fp-till {
+    min-width: 0;
+    padding-left: 9px;
+  }
+  .fp-till .fp-n {
+    font-size: 17px;
   }
 }
 
@@ -3541,4 +3562,28 @@ button.fp-next:hover:enabled {
   #book .fp-both i {
     font-size: 10.5px;
   }
+}
+
+/* 통장이 마이너스면 벌어지는 일. 벌써 벌어진 줄에만 색이 들어온다. */
+.fp-red {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fp-red li {
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  border-left: 5px solid #b9a78f;
+  background: #0000000a;
+  line-height: 1.5;
+}
+.fp-red li.on {
+  border-color: #c8432f;
+  background: #c8432f1f;
+}
+.fp-red li.on b {
+  color: #a8321f;
 }

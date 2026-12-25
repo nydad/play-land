@@ -105,7 +105,7 @@ const {
           ? `<div class="albumTurn">${btn('‹', () => go(n - 1), '', !n, '앞 장')}<span>${n + 1} / ${all}</span>${btn('›', () => go(n + 1), '', n === all - 1, '뒤 장')}</div>`
           : '') +
         foot +
-        (back ? btn(handy() ? '앨범 차례로' : '앨범으로', back, 'text wide' + (all > 1 ? '' : ' albumLow')) : '') +
+        (back ? btn(handy() ? '앨범 목차로' : '앨범으로', back, 'text wide' + (all > 1 ? '' : ' albumLow')) : '') +
         '</div>',
     )
     flipping = all > 1 ? { back: () => n && go(n - 1), next: () => n < all - 1 && go(n + 1) } : null

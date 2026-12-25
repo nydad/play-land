@@ -3020,7 +3020,7 @@ const { home, prologue, help, careerStep, startKit } = (() => {
       else if (!e.target.closest('.st-last, .st-picks button')) next()
     })
     noise('schoolbell')
-    later(still() ? 900 : 1500, () => at < 0 && next())
+    later(2500, () => at < 0 && next())
   }
   function begin() {
     remember()
@@ -3134,9 +3134,9 @@ const { home, prologue, help, careerStep, startKit } = (() => {
         }
         choice(11, 0)
         choice(33, 1)
-        p('#2a1b33', 79, 42, 9, 13)
-        p('#ffd9b8', 81, 43, 3, 10)
-        p('#ffd9b8', 84, 47, 3, 6)
+        // 둘째 보기를 짚는 검지
+        const hand = '..kk....../.kffk...../.kffk...../.kffkkk.../.kffkffkk./.kffkffkfk/kkfffffffk/kfffffffk./.kffffffk./..kfffffk./..kkkkkkk.'
+        hand.split('/').forEach((row, y) => [...row].forEach((c, x) => c !== '.' && p(c === 'k' ? '#2a1b33' : '#ffd9b8', 77 + x, 42 + y, 1, 1)))
       },
     ],
   ]

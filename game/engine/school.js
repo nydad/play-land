@@ -243,10 +243,10 @@ function labTotal({ mid, oral, practical }, final) {
   return round(mid * 0.3 + final * 0.3 + oral * 2 + practical * 2)
 }
 // 200명 가운데 몇 등쯤인지. 점수는 가운데에 몰려 있고, 학년이 오르면 다 같이 오른다.
-// 모의고사 등급과 같은 자리에 놓이게 맞췄다. 90점이면 1등급, 가운데 아이는 3등급이다.
+// 90점이면 1등급, 가운데 아이는 3등급이다. 고등학교에 가면 다들 공부를 시작해서, 중학교 때와 같은 점수라도 자리가 조금 뒤다.
 // sub 는 과목 번호. 외고는 영어, 과학고는 수학과 과학에서 석차가 크게 밀린다.
 function schoolRank(s, score, sway = 0, sub = 0) {
-  const usual = normOf(s) * 0.6 + 33 + jasaGap(s, sub) * 0.75
+  const usual = normOf(s) * 0.6 + 34.4 + jasaGap(s, sub) * 0.75
   return limit(Math.round(200 / (1 + Math.exp((score - usual) / 6.5)) + sway), 1, 200)
 }
 // 시험 전날 밤에 같이 봐서 번 점수는 그 학기 성적표에도 들어간다. 한 학기에 시험이 두 번이라 반씩 친다.
@@ -385,7 +385,7 @@ function examDifficulty(s, mod = 'real') {
 // 통합사회와 통합과학은 다들 늦게 시작해서 조금 후하다. 점수는 그대로라 정시 셈은 바뀌지 않는다.
 const rivals = [0, 2, 0, -6, -6, 0]
 // 고3 6월 모의고사부터는 졸업생이 같이 본다. 재수하는 해에도 그렇다. 수능은 셋에 하나가 졸업생이라, 학교에서는 앞이던 아이도 뒤로 밀린다.
-const veterans = 5
+const veterans = 6
 const withVeterans = (s) => s.turn >= 111
 function csat(s, mod = 'real', override) {
   const type = override ?? examDifficulty(s, mod),
@@ -598,9 +598,12 @@ const pctNow = (exam) => (pctPart(exam, 0) + pctPart(exam, 1) + (pctPart(exam, 3
 // 그 대학에 붙는 아이들이 보통 받는 영어 등급
 const usualEnglish = (pct) => (pct >= 97 ? 1 : pct >= 86 ? 2 : pct >= 70 ? 3 : 4)
 const testLine = (pct) => ranked(pointOf(pct) - (usualEnglish(pct) - 1) * 1.35)
-const fileLine = (grade, kind) => placed(recordOf(grade), kind === '종합' ? 74.7 : 73)
-// 실기와 논술 날 넘어야 하는 점수
-const dayLines = { 4: 88, 9: 82, 16: 76, 17: 65, 19: 67, 35: 71, 46: 74, 47: 80, 48: 84, 49: 70, 50: 58, 51: 65, 52: 57, 53: 82, 54: 70, 55: 58, 58: 76, 68: 73, 69: 73 }
+// 작년 합격선은 붙은 아이 100명 가운데 70번째다. 종합전형에 붙은 아이들은 대부분 그보다 등급이 좋거나, 등급이 같으면 활동 기록이 좋다.
+// 그 덤이 없을 때는 종합으로 붙은 집 열에 여섯이 작년 합격선보다 등급이 모자랐다. 3등급 아래에서 뽑는 곳은 서류를 덜 따진다.
+const fileExtra = (grade, kind) => (kind === '종합' ? limit((3 - grade) / 0.6, 0, 1) * 6 + Math.max(0, 1.5 - grade) * 4 : 0)
+const fileLine = (grade, kind) => round(placed(recordOf(grade), kind === '종합' ? 74.7 : 73) + fileExtra(grade, kind))
+// 실기와 논술 날 넘어야 하는 점수. 논술은 한 자리에 수십 명이 몰리고, 약대 논술(4번)에는 전국에서 제일 잘하는 아이들이 온다.
+const dayLines = { 4: 94, 9: 88, 16: 76, 17: 65, 19: 67, 35: 71, 46: 74, 47: 80, 48: 84, 49: 70, 50: 58, 51: 65, 52: 57, 53: 82, 54: 70, 55: 58, 58: 84, 68: 73, 69: 73 }
 // 대학 이름은 산과 강, 옛 동네에서 따온 지어낸 이름이다. campus 의 이름만 고치면 게임 전체가 바뀐다.
 const collegeTiers = [
   '서울 최상위',

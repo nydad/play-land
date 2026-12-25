@@ -512,19 +512,44 @@ function slotGain(s, key) {
   // 혼자 하는 공부는 스스로 할 줄 아는 만큼만 남는다.
   if (type === 'self') g = (0.06 + s.자율 * 0.0072) * (s.role === 'near' ? (s.신뢰 < 45 ? 0.92 : 1.12) : 1)
   if (type === 'online') g = 0.14 + s.자율 * 0.0072
+  // 고등학교 공부는 스스로 푼 시간이 남는다. 알아서 하는 아이는 학원비를 안 들이고도 많이 는다. 돈이 빠듯한 집이 최상위를 바라볼 길이 여기다.
+  if (['self', 'online', 'study'].includes(type) && year(s) > 6) g *= 1 + limit((s.자율 - 68) * 0.045, -0.15, 0.45)
   // 큰 학원가에는 고를 수 있는 반이 많다. 비싼 월세를 내는 까닭이다.
   if (type === 'academy') g *= [0.94, 1, 1.07, 1.13][classLevel(s, +n)] * (0.84 + 0.26 * hub)
   // 어느 선생님이 우리 아이에게 맞는지 아는 집은 같은 돈을 내고 더 배운다.
   if (acts[type].paid) g *= 1 + limit((s.정보 - 40) * 0.004, -0.06, 0.16)
   if (type === 'live') g *= 0.92 + 0.16 * hub
+  // 학원은 모르는 것을 알려 준다. 80점 위에서 갈리는 것은 틀린 문제를 혼자 다시 풀어 본 시간이라, 거기서부터는 돈을 써도 덜 오른다.
+  if (acts[type].paid && year(s) > 6 && n < 5) g *= 1 - limit((s[skills[n]] - 78) * 0.045, 0, 0.4)
   return g * fitOf(s, type)
 }
 const hobbyGrowth = { 2: { 과학: 0.05 }, 3: { 표현: 0.05 }, 4: { 국어: 0.06, 사회: 0.02 }, 5: { 표현: 0.1 } }
 // 같은 취미를 되풀이하는 저녁은 갈수록 덜 는다. 공짜 책 읽기가 돈 낸 수업을 이기지 않게 한다.
 const hobbyAgain = [1, 0.7, 0.45, 0.3, 0.2, 0.15, 0.1]
 // 높이 올라갈수록 같은 저녁에 덜 는다. 0.62였을 때는 수능 달 실력이 골고루 87점, 읽는 공부 89점까지 올라가서 최상위가 너무 흔했다.
-// 86점 위는 전국에서 몇 퍼센트 안에 드는 아이들 자리라 한 번 더 더디다.
-const growthRoom = (x) => 1 - 0.75 * (x / 100) ** 2.4 - Math.max(0, x - 86) * 0.025
+const growthRoom = (x) => 1 - 0.75 * (x / 100) ** 2.4
+// 고등학교의 윗 점수. 76점을 넘은 과목부터는 저녁에 앉혀 놓는 것만으로는 잘 안 오른다. 하고 싶어서 하고(의욕), 잘 자고(피곤함), 집에 내 편이 있고(사이),
+// 시키지 않아도 하는(스스로 하기) 아이라야 끝까지 오른다. [이만큼이면 하나도 안 챙긴 것, 이만큼이면 다 챙긴 것]
+// 넷을 평균 내되 제일 모자란 것이 절반을 정한다. 여섯쯤 챙긴 집이 보통이고, 그보다 못 챙긴 집은 80점대에서 멈춘다.
+// 86점부터 더 더디게 하는 것으로는 안 됐다. 모두 똑같이 느려질 뿐이고, 이야기에서 오르는 점수(base.js 의 learnedRate)가 그 셈을 안 거쳤다.
+const topNeeds = { 열정: [48, 68], 피로: [66, 53], 신뢰: [52, 72], 자율: [60, 80] }
+const topCares = (s) => Object.entries(topNeeds).map(([k, [none, full]]) => [k, limit((s[k] - none) / (full - none), 0, 1)])
+function topCare(s) {
+  const list = topCares(s).map(([, v]) => v)
+  return Math.min(...list) * 0.5 + mean(list) * 0.5
+}
+const topRoom = (s, x) => (year(s) < 7 || finished(s) ? 1 : 1 - limit((x - 76) / 10, 0, 1) * (0.61 - topCare(s)) * 1.5)
+// 윗 점수에서 막힌 집에 알려 줄 것. 다섯 과목 평균이 80점은 되는데 덜 챙긴 것이 있을 때만, 제일 모자란 것의 이름을 준다.
+function topBlock(s) {
+  if (year(s) < 7 || finished(s) || mean(skills.slice(0, 5).map((k) => s[k])) < 80 || topCare(s) >= 0.5) return null
+  return topCares(s).reduce((a, b) => (b[1] < a[1] ? b : a))[0]
+}
+const topWhy = {
+  열정: '의욕이 모자라서 80점 위로는 잘 안 올라요. 좋아하는 걸 하는 저녁이 있어야 해요.',
+  피로: '피곤해서 80점 위로는 잘 안 올라요. 쉬는 저녁이 있어야 해요.',
+  신뢰: '나와 사이가 멀어서 80점 위로는 잘 안 올라요. 같이 있는 저녁이 있어야 해요.',
+  자율: '스스로 하는 힘이 모자라서 80점 위로는 잘 안 올라요. 혼자 공부하는 저녁이 있어야 해요.',
+}
 // 저녁마다 배우는 몫. 같은 과목을 겹치거나 혼자 하는 저녁이 길어지면 갈수록 덜 는다.
 // 요일 차례가 아니라 많이 배우는 저녁부터 센다.
 const sameAgain = [1, 0.88, 0.5, 0.25, 0.12, 0.08, 0.05],
@@ -556,8 +581,8 @@ const evenLuck = (ease) => {
   return nightLuck[0] * low + nightLuck[1] * (top - low) + nightLuck[2] * (1 - top)
 }
 // 학교마다 저녁 공부가 실력이 되는 빠르기. 고등학교부터는 매일 앉아 있는 만큼 크게 갈린다.
-// 3.0까지는 어느 때나 1이라 아무리 잘 키워도 고3에 또래 평균(69점)을 못 넘었다.
-const stagePace = [1.1, 1.28, 1.79, 1.5]
+// 3.0까지는 어느 때나 1이라 아무리 잘 키워도 고3에 또래 평균(69점)을 못 넘었고, 4.0에서는 고등학교가 1.79라 공부에 힘준 집 셋에 둘이 최상위에 갔다.
+const stagePace = [1.1, 1.28, 1.5, 1.5]
 // 과목마다 느는 빠르기. 수학은 같은 저녁을 써도 더디고, 사회와 과학은 외운 만큼 는다.
 const subjectPace = [1, 0.8, 0.95, 1.06, 1.06, 1]
 // 방향마다 배우는 빠르기가 다르다. 좋아하는 걸 밀어주는 동안 다른 과목은 조금 느리다.
@@ -627,7 +652,7 @@ function passWeek(s, luck) {
   skills.forEach((k, i) => {
     const before = s[k]
     // 학교마다 많이 가르치는 과목이 다르다(highs.js 의 power).
-    adjust(s, k, (daily * power * kept + grown[i]) * growthRoom(before) * highPower(s, i))
+    adjust(s, k, (daily * power * kept + grown[i]) * growthRoom(before) * (i < 5 ? topRoom(s, before) : 1) * highPower(s, i))
     grown[i] = s[k] - before
   })
   for (const [key, [aim, speed]] of Object.entries(p.aims)) {
@@ -715,6 +740,8 @@ function forecast(s, choice = {}, weeks = 12) {
   if (z.피로 < 72 && leak && lessons <= ok + 1 && !job)
     warns.push(z.피로 >= 50 ? '너무 지쳐서 배워도 절반은 흘려들어요.' : '아이 마음이 딴 데 가 있어서 배워도 절반은 흘려들어요.')
   else if (z.피로 >= 62 && z.피로 < 72) warns.push(job ? '아이가 많이 지쳐요. 저녁에는 쉬게 해 주세요.' : '아이가 많이 지쳐요. 시험 기간이 겹치면 탈이 나요.')
+  const stuck = !job && topBlock(z)
+  if (stuck && z.피로 < 62) warns.push(topWhy[stuck])
   if (z.체력 < 38) warns.push(z.체력 < 27 ? '내가 먼저 쓰러지겠어요.' : '내 체력이 바닥나요. 나도 하루는 쉬어야 해요.')
   if (![2, 3].includes(s.repeatMode) && !highOf(s).dorm && z.board.filter((k) => /^(self|online)/.test(k)).length > 4)
     warns.push('혼자 공부하는 저녁이 너무 많아요. 금방 지루해져요.')
@@ -1270,7 +1297,7 @@ const atCamp = (s) => s.seen['d-winter-camp'] === s.turn || s.queue.some((q) => 
 const awayNow = (s) => atCamp(s) || (s.holiday?.kind === 3 && s.holiday.turn === s.turn && s.week < 2) || dormWeek(s)
 // 2월은 종업식이 지나면 학교에 안 간다. 이때는 등교하는 줄이 나오지 않는다.
 const schoolOut = (s) => month(s) === 2 && s.week > 1
-// 학교 안 가는 아침(affairs-d.js)이 한창이라 학교에 거의 못 가는 때
+// 학교에 못 가는 아침(affairs-d.js)이 한창이라 학교에 거의 못 가는 때
 const absentNow = (s) => s.affair?.id === 'skip' && s.affair.heat >= 46
 // 달력과 어긋나는 글을 거른다. [글에 이런 말이 있으면, 이런 때에는 안 나온다]
 const amissBook = [
@@ -1789,6 +1816,42 @@ function cutLessons(s) {
   }
   return names
 }
+// 해마다 3월에 두 사람 월급이 2.5퍼센트쯤 오르고, 물가를 따라 생활비도 는다. 남는 돈은 한 해에 3만 원쯤 커진다.
+// 크게 느는 것은 승진이다. 형편이 넉넉한 집은 월급도 생활비도 더 많이 오른다.
+const RISE = 38,
+  MATE_RISE = 24,
+  payUps = [
+    [13, 8, 17],
+    [9, 6, 12],
+    [7, 4, 8],
+  ]
+function payday(s) {
+  const [mine, theirs, prices] = payUps[s.family.diff],
+    // 희망퇴직을 한 짝은 새로 구한 일의 월급이라 그대로다.
+    other = on(s, 'jobless') ? 0 : theirs,
+    up = mine + other
+  s.salary[0] += mine
+  s.salary[1] += other
+  s.living += prices
+  const ends = [
+    '마트에 가면 오른 티도 안 난다.',
+    '{짝}과/와 치킨 한 마리를 시켜 먹었다.',
+    '월급 명세서를 냉장고에 붙였더니 {아이}이/가 제 용돈도 올려 달라고 한다.',
+    '그래도 안 오른 것보다는 낫다.',
+  ]
+  const left = up - prices
+  ;(s.papers ||= []).push({
+    kind: 'note',
+    title: '올해 월급이 올랐다',
+    text: tell(
+      s,
+      (other ? `내 월급은 ${mine}만 원, {짝} 월급은 ${other}만 원 올랐다. ` : `내 월급이 ${mine}만 원 올랐다. `) +
+        `물가도 올라서 생활비가 한 달에 ${prices}만 원 더 든다. ` +
+        (on(s, 'separate') ? '' : ends[year(s) % ends.length] + ' ') +
+        (left > 0 ? `다달이 ${left}만 원이 더 남아요.` : left < 0 ? `다달이 ${-left}만 원이 덜 남아요.` : '남는 돈은 그대로예요.'),
+    ),
+  })
+}
 // 내가 ‘돈을 더 번다’를 골라 번 돈. 짝이 번 돈과 둘이 나간 주말 일은 넣지 않는다.
 const earnedByMe = (s) => s.costs.내야근 ?? 45 * s.history.filter((h) => h.role === 'work').length
 // 사이에 남은 일은 몇 해를 가고, 몸과 마음에 남은 일은 반년쯤 간다.
@@ -1831,6 +1894,20 @@ function closeMonth(s) {
   if (s.flags.raise2 && !s.flags.raise2Done) {
     s.salary[1] += 18
     s.flags.raise2Done = true
+  }
+  // 승진 발표를 들은 다음 달 월급부터 오른다(stories-r.js 의 r-rise). 따로 살게 돼 발표 장면을 못 본 집도 이듬해 봄에는 오른다.
+  if (s.flags.riseWin && !s.flags.riseDone && (['r-rise-win', 'r-rise-late'].some((id) => s.seen[id] === s.turn) || month(s) === 3)) {
+    s.salary[0] += RISE
+    s.flags.riseDone = true
+  }
+  // 두 번 떨어지면 승진 대신 월급만 조금 오른다.
+  if (s.seen['r-rise-end'] === s.turn && !s.flags.riseDone) {
+    s.salary[0] += 12
+    s.flags.riseDone = true
+  }
+  if (s.flags.mateUp && !s.flags.mateUpDone) {
+    s.salary[1] += MATE_RISE
+    s.flags.mateUpDone = true
   }
   if (s.flags.small && !s.flags.smallDone) {
     s.보증금 = Math.max(0, s.보증금 - 600)
@@ -1883,6 +1960,7 @@ function closeMonth(s) {
   const closed = { turn: s.turn, stamp: stamp(s), ...money, cash: s.현금, cut }
   s.turn++
   s.week = 0
+  if (month(s) === 3) payday(s)
   backToDorm(s)
   if (typeof checkLamps === 'function') checkLamps(s)
   if (typeof checkRung === 'function') checkRung(s)

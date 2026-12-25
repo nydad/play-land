@@ -828,7 +828,8 @@ const admitKit = (() => {
   // 올해는 다들 덜 쓴다고 해 놓고 몰린다고 하면 앞뒤가 안 맞아 보인다. 여기만 다르다고 적는다.
   const quietLine = () => (tideNews(s) < 0 ? '다른 대학은 지원자가 줄었어도 여기는 몰릴 수 있어요. 작년에 지원자가 적었던 곳이에요.' : '작년에 지원자가 적었던 곳이라 올해는 몰릴 수 있어요.')
   // 이름표가 작년 선으로 본 것과 다르면 왜 다른지 한마디
-  const wasLine = (p) => (p.was ? '작년 선으로는 ' + p.was + ', 올해는 ' + (tideNews(s) < 0 && fits.indexOf(p.fit) > fits.findIndex((v) => v[0] === p.was) ? '한산' : '몰림') : '')
+  const wasLine = (p) =>
+    p.was ? '작년 합격선만 보면 ‘' + p.was + '’인데 올해는 지원자가 ' + (tideNews(s) < 0 && fits.indexOf(p.fit) > fits.findIndex((v) => v[0] === p.was) ? '줄었어요' : '많아요') : ''
   // 작년 합격선과 우리 성적을 나란히 적는다. 수시는 내신 등급, 정시는 백분위다(school.js 의 lineWords, ourWords).
   // 실기와 논술은 내신으로 뽑지 않으니 합격선이라고 하지 않고, 작년에 붙은 아이들의 내신만 알려 준다.
   const sideBySide = ({ c, regular, score }) => {
@@ -860,7 +861,10 @@ const admitKit = (() => {
     // 내신은 넉넉한데 소신이나 무리로 나오는 실기와 논술
     if (know > 1 && !regular && handsOn(c) && /소신|무리/.test(real[0]))
       return c.kind === '논술' ? '논술 준비가 아직 모자라요' : handsWhy(c, score)
-    return regular ? '' : besideGrade(s, c, score)
+    const beside = regular ? '' : besideGrade(s, c, score)
+    // 등급은 작년 합격선 안에 드는데 안정이 아닌 종합. 붙은 아이들은 등급이 더 좋거나 활동 기록이 더 좋았다.
+    if (!/보통/.test(beside) || real[0] === '안정' || Math.round(gradeSent(s) * 10) > Math.round(c.grade * 10)) return beside
+    return real[0] === '적정' ? '활동 기록이 보통이라 장담은 못 해요' : '활동 기록이 더 좋아야 붙어요'
   }
   // 실기 전형도 셋에 하나쯤은 내신을 본다(school.js 의 earlyScore). 모자란 것이 실기인지 내신인지 둘 다인지 가려서 말한다.
   const handsWhy = (c, score) => {
@@ -895,7 +899,7 @@ const admitKit = (() => {
       return '같은 학교에 같은 방식으로는 한 장만 낼 수 있어요.'
     return why
   }
-  const gapMark = (p) => (p.floor === false ? '최저 모자람' : p.fit[0])
+  const gapMark = (p) => (p.floor === false ? '수능 최저 모자람' : p.fit[0])
   // 등급과 백분위, 작년 합격선이 무엇인지 처음 보는 자리에서 한 번 풀어 준다.
   const meaning = (list, regular) => {
     const all = list.map((c) => plan(c, regular)),
@@ -952,7 +956,7 @@ const admitKit = (() => {
         (brief ? [sideBySide(p), fitWhy(p)].filter(Boolean).join('. ') : swayLine(c, regular, p)) +
         (brief ? '. ' : '.') +
         (!regular && c.min !== '없음' && p.floor !== false
-          ? p.room != null && p.room < 1 ? '<u class="no">최저 빠듯해요</u>' : '<u>수능 최저</u>'
+          ? p.room != null && p.room < 1 ? '<u class="no">수능 최저 빠듯해요</u>' : '<u>수능 최저</u>'
           : '') +
         (p.was ? '<u class="no">' + wasLine(p) + '</u>' : p.quiet ? '<u class="no">작년에 지원자가 적었어요</u>' : '') +
         (highOwes(s, c) ? '<u class="no">가면 ' + (s.school === highNames.gift ? '영재학교' : '과학고') + '에 돌려줄 돈 ' + won(highOwes(s, c)) + '</u>' : '') +
@@ -1017,7 +1021,7 @@ const admitKit = (() => {
           (blank ? '등급 없음' : big(ours)) +
           '</strong></span></span>'
         : '<span class="ad-vs none">' + fitSay[p.gap[0]] + (p.know ? '.' : '. 소문으로 들은 거예요.') + '</span>') +
-      (chance ? '<span class="ad-odds">' + (low ? '수능 최저를 못 맞추면 떨어져요' : p.fit[0] === '무리' && !p.was ? '작년에 붙은 아이들보다 많이 모자라요' : chanceLine(p)) + '.' + (p.was && !low ? ' <small>' + wasLine(p) + '.</small>' : '') + '</span>' : '') +
+      (chance ? '<span class="ad-odds">' + (low ? '수능 최저를 못 맞추면 떨어져요' : p.fit[0] === '무리' && !p.was ? '작년에 붙은 아이들보다 많이 모자라요' : chanceLine(p)) + '.' + (p.was && !low ? ' <small>작년 합격선만 보면 ‘' + p.was + '’이에요.</small>' : '') + '</span>' : '') +
       notes.filter((v) => keep.includes(v[0])).map((v) => '<span class="' + v[1] + '">' + v[2] + '</span>').join('') +
       more
     )
@@ -1276,7 +1280,7 @@ function schoolView(item = s.queue[0]) {
   const ride = { 12: '걸어서 12분', 28: '버스로 28분', 48: shut === 'far' ? '버스로 48분' : '지하철로 48분' },
     tired = { 12: '아침에 더 잘 수 있어요.', 28: '저녁에 조금 더 피곤해요.', 48: '저녁마다 많이 피곤해요. 아는 애도 거의 없어요.' },
     tenth = ['', '하나는', '둘은', '셋은', '넷은', '다섯은', '여섯은', '일곱은', '여덟은', '아홉은'],
-    chanceOf = (p) => (p.odds >= 1 ? '적으면 여기로 정해져요' : '열에 ' + tenth[Math.max(1, Math.round(p.odds * 10))] + ' 여기로 정해져요')
+    chanceOf = (p) => (p.odds >= 1 ? '적으면 여기로 배정돼요' : '적으면 열에 ' + tenth[Math.max(1, Math.round(p.odds * 10))] + ' 여기로 배정돼요')
   const card = (p, i) => {
     const min = shut === 'far' ? 48 : p.min,
       why = p.wish ? '{아이}이/가 가고 싶대요.' : p.buddy ? '{친구}이/가 여기 쓴대요.' : ''
@@ -2355,6 +2359,8 @@ function applicationDesk(regular) {
   // 재수하는 해에는 작년에 들은 말이 다시 나오지 않게 한 칸씩 민다.
   const tone = (key, list) =>
     list[(Math.floor(roll(s, '봉투 앞 말' + key, 0) * list.length) + (again ? 1 : 0)) % list.length]
+  // 봉투를 놓은 사람의 말을 듣는 동안 멈춰 둔 다음 걸음
+  let heard = null
   item.step ??= kid && !talk ? 'table' : 'spread'
   return { table, spread, desk, find, sixth, seventh, send, pick, watch, swap, rates }[item.step]()
 
@@ -2422,7 +2428,7 @@ function applicationDesk(regular) {
           envelopes(regular ? slots(-1) : seatRow(-1), laying ? null : change, true) +
           '</div>' +
           (laying
-            ? K.foot(btn('한꺼번에 편다', () => ((item.rush = true), $('ad-foot').remove()), 'text wide'))
+            ? layFoot()
             : '<p class="ad-small" data-on="spare">바꾸고 싶은 봉투를 누르면 다른 곳을 볼 수 있어요.</p>' +
               '<div data-cut="1" data-open="이렇게 내면 어떨까?">' +
               '<p class="ad-mix">' +
@@ -2452,7 +2458,7 @@ function applicationDesk(regular) {
         '</div>' +
         (laying
           ? '<div class="ad-heard" id="ad-heard"></div>' +
-            K.foot(btn('한꺼번에 편다', () => ((item.rush = true), $('ad-foot').remove()), 'text wide'))
+            layFoot()
           : '<p class="ad-mix">' +
             mixLine() +
             '</p>' +
@@ -2488,6 +2494,18 @@ function applicationDesk(regular) {
       ? K.go(item, 'pick', { g: i, more: false, redo: true })
       : K.go(item, 'desk', { at: i, redo: true, look: 'all', open: '' })
   }
+  // 누가 한마디 하면서 놓은 봉투는 그 말을 읽고 눌러야 다음 봉투가 놓인다.
+  function layFoot() {
+    const next = (rush) => () => {
+      const go = heard
+      heard = null
+      if (rush) item.rush = true
+      if (rush) $('ad-foot').remove()
+      else if (go) $('ad-foot').querySelector('button').disabled = true
+      go?.()
+    }
+    return K.foot(btn('확인', next(false), 'gold primary wide', true) + btn('한꺼번에 편다', next(true), 'text wide'))
+  }
   // 봉투가 한 장씩 날아와 놓인다. 화면을 통째로 다시 그리지 않고 봉투와 말풍선만 바꾼다.
   function lay(all) {
     const step = () => {
@@ -2505,7 +2523,10 @@ function applicationDesk(regular) {
       if (said && $('ad-heard')) $('ad-heard').innerHTML = K.bubble(said.who, said.line)
       else if (said) voice(said)
       if (K.phone()) K.arrange()
-      setTimeout(step, K.still() || item.rush ? 90 : said ? 1350 : 120)
+      const button = $('ad-foot')?.querySelector('button')
+      if (!said || item.rush || !button) return void setTimeout(step, K.still() || item.rush ? 90 : 120)
+      heard = step
+      button.disabled = false
     }
     setTimeout(step, K.still() || item.rush ? 90 : 650)
   }
@@ -2929,7 +2950,7 @@ function applicationDesk(regular) {
     // 휴대폰에서는 아이가 내민 곳, 짝이 내민 곳을 한 장씩 크게 보고 나서 대답한다.
     if (K.phone()) {
       const near = (who, c, v) =>
-        '<p><span>' + T(whose(who)) + '</span><b>' + c.title + '</b><em class="' + v.fit[1] + '">' + (v.floor === false ? '최저 모자람' : v.fit[0]) + '</em></p>'
+        '<p><span>' + T(whose(who)) + '</span><b>' + c.title + '</b><em class="' + v.fit[1] + '">' + (v.floor === false ? '수능 최저 모자람' : v.fit[0]) + '</em></p>'
       return write(
         K.head(regular ? '1월, 정시 원서' : '9월, 수시 원서', regular ? '나온 점수로 어디에 쓸까' : '첫째 원서', '', { base: facing, help: helpBody() }) +
           '<div class="ad-one-card ' +
@@ -3661,7 +3682,7 @@ function applicationDesk(regular) {
           '<b>한 곳이라도 붙으면, 거기에 안 가더라도 정시는 쓸 수 없어요.</b></p>' +
           '<p>내신으로 뽑는 곳(교과), 학교생활 기록을 보는 곳(종합), 글 시험을 보는 곳(논술), 실기 시험을 보는 곳이 있어요. ' +
           '내신 등급은 1이 가장 좋고 5까지 있어요.</p>' +
-          '<p>교과는 내신만 보니까 합격선이 작년과 비슷해요. 평균 등급이 같으면 과목별 성적까지 따져요. 종합은 등급이 좋아도 활동 기록이 모자라면 떨어져요. ' +
+          '<p>교과는 내신만 보니까 합격선이 작년과 비슷해요. 평균 등급이 같으면 과목별 성적까지 따져요. 종합은 등급이 작년 합격선과 같아도 활동 기록이 더 좋아야 붙어요. ' +
           '논술과 실기는 시험 보는 날 하루에 많이 달려 있어서, 내신이 좋아도 떨어질 수 있어요.</p>' +
           '<p>수능에서 어느 등급까지는 받아야 붙는 곳도 있어요(수능 최저). 작년에 지원자가 적었던 곳은 그 숫자를 보고 올해 몰리기 쉬워요. ' +
           '예비 번호를 받으면 앞사람이 다른 대학으로 가야 차례가 와요. 교과는 빠지는 사람이 많고, 논술은 거의 없어요.</p>') +
@@ -3719,7 +3740,7 @@ function applicationDesk(regular) {
       K.stay(item),
     )
     write(
-      K.head('원서를 내기 전날', '안정 한 장') +
+      K.head('원서를 내기 전날', '붙을 만한 곳도 한 장 넣을까') +
         (K.phone() ? '' : lineup(-1)) +
         K.words(
           item,
@@ -4931,7 +4952,7 @@ function auditionView(item = s.queue[0]) {
       true,
     )
   }
-  const board = '<div class="ad-board">' + pips('몸에 익은 만큼', skill, 4, 3) + pips('남은 힘', Math.max(0, item.energy), 6, 2) + '</div>',
+  const board = '<div class="ad-board">' + pips('연습한 만큼', skill, 4, 3) + pips('남은 체력', Math.max(0, item.energy), 6, 2) + '</div>',
     again = K.phone() && !!item.last && left > 0
   write(
     K.head('실기 시험 날, 대기실', left ? '연습하거나 쉴 기회가 ' + K.count[left] + ' 번' : '이름이 불렸다', again ? 'solo mute' : '') +
@@ -7177,7 +7198,9 @@ function decisionsView(item) {
       // 작은 휴대폰에서는 다음 버튼이 도장 아래로 밀린다. 도장을 볼 틈을 준 뒤 끌어 올린다.
       const top = scrollY,
         now = item.now
+      // 눌러서 넘기는 사람에게는 끌어 올리지 않고 내려가는 단추를 띄운다(words 와 같다).
       setTimeout(() => {
+        if (tapOn()) return
         const foot = $('ad-foot')
         if (item.now === now && foot && scrollY === top && innerWidth <= 810 && !$('pop').open)
           if (foot.getBoundingClientRect().bottom > innerHeight) K.lookAt('#ad-foot')
@@ -7309,10 +7332,14 @@ function decisionsView(item) {
     const open = () => {
       if (s.queue[0] !== item || (!rows[0]?.isConnected && rows.length)) return
       const row = rows.shift()
+      // 다 열려도 그대로 서 있는다. 아이 말과 결과를 다 읽고 눌러야 넘어간다.
       if (!row) {
-        item.shut = false
-        item.still = true
-        return render()
+        const over = () => {
+          item.shut = false
+          item.still = true
+          render()
+        }
+        return void $('paper').insertAdjacentHTML('beforeend', K.foot(btn('확인', over, 'gold primary wide')))
       }
       K.hear(row.classList.contains('win') ? 'good' : 'page')
       row.classList.remove('shut')
@@ -7885,8 +7912,13 @@ function waitView(item) {
         const bell = () => {
           if (!box.isConnected || s.queue[0] !== item) return
           if ($('pop').open) return void setTimeout(bell, 600)
-          // 너무 오래 두면 한 번 끊긴다. 다시 걸려 오므로 결과는 달라지지 않는다.
-          if (late && !item.again && rings > 5) return move('missed')
+          // 너무 오래 두면 한 번 끊긴다. 다시 걸려 오므로 결과는 달라지지 않는다. 읽던 글은 그대로 두고 전화기만 바뀐다.
+          if (late && !item.again && rings > 5) {
+            box.style.animation = 'none'
+            box.innerHTML = '<span>전화가 끊겼다</span><b>' + number + '</b>' + btn('확인', () => move('missed'), 'ad-answer')
+            return
+          }
+          if (rings > 7) return
           rings++
           K.hear('phone')
           setTimeout(bell, 2300)
@@ -7918,12 +7950,8 @@ function waitView(item) {
         write(
           K.head(days[3], '통화 중이에요', 'solo') +
             clock(now.at + 2, 'small') +
-            '<p class="ad-hold" id="ad-busy">뚜. 뚜. 뚜.</p>',
-        )
-        const box = $('ad-busy')
-        setTimeout(
-          () => box?.isConnected && s.queue[0] === item && move('ring', { again: true }),
-          K.still() ? 900 : 2600,
+            '<p class="ad-hold">뚜. 뚜. 뚜.</p>' +
+            K.foot(btn('다시 걸려 오기를 기다린다', () => move('ring', { again: true }), 'gold primary wide')),
         )
       },
       talk() {

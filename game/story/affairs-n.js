@@ -304,7 +304,7 @@
     away: 'w-insult-away',
     // 조별 과제에서 점수를 매기거나 친구들이랑 신나게 노는 이야기, 생기부 얘기를 모르는 척하는 이야기는 이 일이 끝난 뒤에 온다.
     clash: ['c-peer', 'c-breakfast', 'c-examover', 'c-festival', 'c-burger', 'c-nowadays', 'h-buddy', 'h-lie', 'd-baby', 'd-seteuk', 'd-translate', 'm-consult'],
-    scar: ['욕 문자로 받은 신고', '{아이}이/가 조별 과제 때마다 말을 안 하려고 해요. ‘정보를 모은다’나 ‘쉬엄쉬엄 간다’를 고르면 나아져요.'],
+    scar: ['욕 문자로 신고된 일', '{아이}이/가 조별 과제 때마다 말을 안 하려고 해요. ‘정보를 모은다’나 ‘쉬엄쉬엄 간다’를 고르면 나아져요.'],
     wake: {
       good: [
         { t: '{아이}이/가 약속에 늦는 {친구}한테 문자를 쓰다가 지우고 전화를 했다. 욕 문자로 신고된 뒤로는 그런다. 글로 쓰면 화난 것처럼 보인단다.', place: 'room', who: 'child', face: 'home', run: 'phone' },

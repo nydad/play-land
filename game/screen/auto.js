@@ -1199,7 +1199,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
         `${mode === 'once' ? '' : halt}${small ? '' : `<p class="small">${time}</p>`}<div class="au-go">${start}${off}</div>` +
         (small ? fold('걸리는 시간과 빠르기', `<p class="small">${time}</p>`) : '') +
         (deeds.length
-          ? ((body) => (small ? fold(`자동이 고른 큰일 ${deeds.length}가지`, body) : `<h3>자동이 고른 큰일</h3>${body}`))(
+          ? ((body) => (small ? fold(`자동 플레이가 고른 큰일 ${deeds.length}가지`, body) : `<h3>자동 플레이가 고른 큰일</h3>${body}`))(
               `<ul class="au-deeds">${deeds
                 .toReversed()
                 .map((d) => `<li><b>${d.when}</b> ${d.text} <small>(${d.why})</small></li>`)

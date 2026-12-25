@@ -1342,7 +1342,7 @@ function openStory(s, item) {
       // 아이가 제 힘으로 나서는 보기(gifts.js)
       gift: p.gift || null,
       // owe 는 공짜처럼 보이는 돈에 붙는 말이다(‘500만 원은 나중에 갚아야 해요’).
-      board: p.transfer ? transferWords(s) : p.board ? tell(s, boardWords(s, boardOps(p))) : highWarn(s, p.high) || p.owe || '',
+      board: p.transfer ? transferWords(s) : p.board ? tell(s, boardWords(s, boardOps(p))) : highWarn(s, p.high) || (typeof p.owe === 'function' ? tell(s, p.owe(s)) : p.owe) || '',
       // 고등학교 목표나 원서를 바꾸는 낱말. 자동 부모가 읽는다.
       high: typeof p.high === 'string' ? p.high : '',
       again: !!p.again,
@@ -1423,7 +1423,7 @@ function boardWords(s, ops) {
     // 달마다 나가는 돈이라 한 번 내는 값보다 크다. 얼마인지 고르기 전에 적는다.
     price = (what) =>
       slotCost(s, what.includes(':') ? what : s.board.find((k) => splitSlot(k)[0] === what) || what + ':1'),
-    monthly = (what, less) => (price(what) >= 10 ? ` (달마다 ${price(what)}만 원${less ? ' 덜' : ''})` : '')
+    monthly = (what, less) => (price(what) >= 10 ? ` (달마다 ${price(what)}만 원${less ? ' 덜 나가요' : ''})` : '')
   // 같은 것을 여러 번 빼는 보기는 한 줄로 묶는다. 셋 이상 빼면 다 그만둔다는 뜻이다.
   const all = ops.split(/\s+/)
   const gone = (op) =>
@@ -1431,7 +1431,7 @@ function boardWords(s, ops) {
   const cut = (op, list) =>
     name(op.slice(1)) +
     (list.length > 2 ? ' 전부 그만둬요' : ' 둘 다 그만둬요') +
-    ` (달마다 ${sum(list.map((k) => slotCost(s, k)))}만 원 덜)`
+    ` (달마다 ${sum(list.map((k) => slotCost(s, k)))}만 원 덜 나가요)`
   // 요일이 정해진 저녁은 요일까지 적는다.
   const more = (what, day) =>
     name(what) + particle(name(what), '이/가') + (day ? ` ${weekdays[day]}요일에` : ' 일주일에') + ' 하루 늘어요' + monthly(what)

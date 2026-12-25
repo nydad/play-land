@@ -39,8 +39,11 @@ const gainOn = (s, pace, months) =>
 const crowd = 300
 const rankOf = (s, pace, months = 3) =>
   limit(Math.round(crowd / (1 + Math.exp((aheadBy(s) + gainOn(s, pace, months)) / 4.6))), 1, crowd - 1)
-// 고3 9월에 내신과 모의고사로 배치표의 어디쯤일지 어림한다(marksNow 와 같은 자). 아흔여섯 집을 끝까지 돌려 맞춘 식이다.
+// 원서를 다 쓰고 나면 배치표의 어느 칸에 붙을지 어림한다. 사백마흔다섯 집을 끝까지 돌려, 그 칸보다 위에 붙은 집과 아래에 붙은 집이 반반이 되게 맞췄다.
+// 5.0 전에는 성적만 어림해서, 여섯 장 가운데 제일 좋은 데를 고르는 몫이 빠졌다. 고3 9월에 ‘서울’이라던 집 둘에 하나가 최상위에 붙었다.
+// 내신을 모의고사보다 무겁게 보는 것은 여섯 장이 거의 다 내신으로 가기 때문이다.
 // pace 는 세 달에 한 과목이 몇 점씩 느는지. 방향을 바꾸면 여기가 바뀐다.
+const weigh = { grade: 0.717, pct: 0.121, ahead: 0.35, pace: 2.18 }
 function outlook(s, pace = s.pace ?? 1.5) {
   const t = s.turn,
     again = year(s) >= 10
@@ -58,7 +61,7 @@ function outlook(s, pace = s.pace ?? 1.5) {
     // 고등학교부터는 받아 본 내신과 모의고사, 또래보다 앞선 만큼으로 어림한다.
     const g = levelOfGrade(gradeNow(s)),
       m = s.mock.length ? levelOfPct(pctNow(s.mock.at(-1))) : g
-    mid = 64.8 + left * 0.235 + 0.278 * (g - 73) + 0.278 * (m - 73) + 0.5 * aheadBy(s) + 1.36 * (pace - 1.2)
+    mid = 70.25 + left * 0.207 + weigh.grade * (g - 73) + weigh.pct * (m - 73) + weigh.ahead * aheadBy(s) + weigh.pace * (pace - 1.2)
   } else
     mid =
       72.8 -
@@ -168,12 +171,12 @@ function rungWhy(s, was, up) {
   // 고등학교 첫 성적표를 받으면 셈하는 바탕이 바뀐다.
   if (high && was.grade == null) return `고등학교 내신이 처음으로 ${gradeText(now.grade)}이 나와서`
   const rows = [
-    [(high ? 0.5 : 1.1) * mean(diffs), `${but}${skills[k]} 실력이 또래보다 ${up ? '빨리' : '느리게'} 늘어서`],
+    [(high ? weigh.ahead : 1.1) * mean(diffs), `${but}${skills[k]} 실력이 또래보다 ${up ? '빨리' : '느리게'} 늘어서`],
     [high ? 0 : (1.6 * (now.steady - was.steady)) / 10, `{아이} 꾸준함이 ${was.steady}에서 ${now.steady}${particle(String(now.steady), '으로/로')} ${up ? '올라서' : '내려가서'}`],
-    [1.7 * (now.pace - was.pace), up ? '요즘 시간표로는 실력이 전보다 빨리 늘어서' : '요즘 시간표로는 실력이 전만큼 안 늘어서'],
-    [high && was.grade ? 0.278 * (levelOfGrade(now.grade) - levelOfGrade(was.grade)) : 0, `내신이 ${gradeText(was.grade || 5)}에서 ${gradeText(now.grade || 5)}으로 ${up ? '올라서' : '떨어져서'}`],
-    [high && was.pct != null && now.pct != null ? 0.278 * (levelOfPct(now.pct) - levelOfPct(was.pct)) : 0, `모의고사 백분위가 ${was.pct}에서 ${now.pct}${particle(String(now.pct), '으로/로')} ${up ? '올라서' : '떨어져서'}`],
-    [high ? -0.235 * (now.turn - was.turn) : -0.136 * (now.turn - was.turn), '원서 쓸 날은 가까워지는데 점수가 그만큼은 안 올라서'],
+    [(high ? weigh.pace : 1.7) * (now.pace - was.pace), up ? '요즘 시간표로는 실력이 전보다 빨리 늘어서' : '요즘 시간표로는 실력이 전만큼 안 늘어서'],
+    [high && was.grade ? weigh.grade * (levelOfGrade(now.grade) - levelOfGrade(was.grade)) : 0, `내신이 ${gradeText(was.grade || 5)}에서 ${gradeText(now.grade || 5)}으로 ${up ? '올라서' : '떨어져서'}`],
+    [high && was.pct != null && now.pct != null ? weigh.pct * (levelOfPct(now.pct) - levelOfPct(was.pct)) : 0, `모의고사 백분위가 ${was.pct}에서 ${now.pct}${particle(String(now.pct), '으로/로')} ${up ? '올라서' : '떨어져서'}`],
+    [high ? -0.207 * (now.turn - was.turn) : -0.136 * (now.turn - was.turn), '원서 쓸 날은 가까워지는데 점수가 그만큼은 안 올라서'],
   ].filter(([n]) => n * side > 0.15)
   return rows.length ? rows.reduce((a, b) => (b[0] * side > a[0] * side ? b : a))[1] : up ? '다섯 과목이 골고루 조금씩 늘어서' : '또래들이 {아이}보다 조금씩 더 늘어서'
 }
@@ -412,6 +415,14 @@ function redWords(z, cash, net, money, bills, months) {
     (fast ? ` ${fast[0]} ${monthsWord(fast[1])} 만에 다 메워요.` : '')
   )
 }
+// 통장이 마이너스면 벌어지는 일. [얼마부터(만 원), 무슨 일]. 셈은 course.js 의 slotReason, monthMoney, seasonal 목표값, cutLessons, sunk 와 같다.
+// 수첩의 ‘우리 집’ 쪽과 처음 마이너스가 된 달의 쪽지가 함께 읽는다.
+const redSteps = (s) => [
+  [0, '이자가 다달이 나가고, 부부 사이는 나빠지고 {나} 짜증은 늘어요. 대학 통장에도 돈이 안 들어가요.'],
+  [200, '새 학원이나 과외를 등록할 수 없어요. 다니던 데는 계속 다녀요.'],
+  [overdraft(s), '빌릴 수 있는 돈이 끝나요. 비싼 수업부터 저절로 끊겨요.'],
+  ...(year(s) < 9 && towns.some((t) => t[2] < towns[s.area][2]) ? [[overdraft(s) * 1.5, '월세가 밀려서 집주인한테 전화가 와요.']] : []),
+]
 // 다음 칸이 코앞인가. 지금 실력에서 다섯 과목이 조금씩 올랐다고 치고 배치표를 다시 셈해 본다.
 // 다섯 과목을 합쳐 4점 안에 다음 칸이 있을 때만 { name, gap(합쳐서 몇 점), pips(눈금 다섯 가운데 찬 칸) }.
 // 4점까지로 하면 적힌 집 둘에 하나가 반년 안에 넘고, 10점까지로 하면 다섯에 하나로 떨어진다.

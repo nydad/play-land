@@ -137,7 +137,7 @@
     },
     {
       key: 'breakfast', span: [T(4, 0), T(8, 2)], in: [0, 2],
-      name: '일곱 시에 국 있는 아침밥',
+      name: '아침 일곱 시에 국 끓이기',
       line: '아침마다 일곱 시에 내가 국을 끓인다. {아이}은/는 꼭 먹고 나간다.',
       good: '집중이 좋아져요', bad: '내 체력이 빠져요', size: [3, 0],
       place: 'meals:5', base: 'balance', glad: false,
@@ -414,7 +414,7 @@
     },
     {
       key: 'kidplan', span: [T(4, 0), T(9, 0)], if: (s) => met(s, 'order') && s.temper.order, w: 2.4,
-      name: '온 식구가 아이 표대로',
+      name: '온 식구가 아이 시간표대로',
       line: '온 식구가 {아이}이/가 짠 표대로 산다. 저녁 시간에 늦으면 설거지를 한다.',
       good: '집중이 좋아져요', bad: '부부가 표에 매여 답답해요', size: [3, 2],
       place: 'cards2:2', base: 'balance', glad: true,

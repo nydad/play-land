@@ -65,7 +65,7 @@ const spells = {
     turns: [72, 75, 78],
     if: (s) => !on(s, 'separate'),
     who: 'me',
-    name: '지친 우리 둘',
+    name: '지친 우리 부부',
     push: { 체력: -26, 부부: -44, 배우자: -24, 예민: 12 },
     help: { role: ['us'], dir: ['easy'] },
     open: '텔레비전을 켜 놓고 소파에 앉았다가 그대로 잠들었다. 새벽에 깨 보니 {짝}도 옆에서 자고 있었다. 요즘 둘 다 너무 지쳤다.',
@@ -134,7 +134,7 @@ const spells = {
   left: {
     turns: [123, 126],
     who: 'child',
-    name: '혼자 남은 계절',
+    name: '말할 친구가 없는 아이',
     push: { 열정: -28, 스트레스: 22, 친구: -12 },
     help: { role: ['near'], dir: ['like', 'balance'] },
     open: (s) =>

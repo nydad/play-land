@@ -4,7 +4,7 @@
 //   packPlay.yut(item)       설날 윷놀이
 const packPlay = (() => {
   const { bags, WIDE, TALL } = playDays
-  const { t, el, sfx, intro, play, loop, pop, shake, flash, quiet } = miniKit
+  const { t, el, sfx, intro, play, loop, spell, shake, flash, quiet } = miniKit
   const watching = () => typeof autoOn === 'function' && autoOn()
   // 결과는 확인을 눌러야 넘어가는 종이 한 장이다. 수치는 벌써 움직였으므로 moved 로 넘긴다.
   function paper(title, body, moved, scene) {
@@ -50,7 +50,8 @@ const packPlay = (() => {
     let left = LONG,
       drag = null,
       over = false,
-      told = -9,
+      till = 0,
+      late = false,
       clock = 0
     play({ place: bag.place, who: 'none' }, '', '', 'board')
     $('book').dataset.game = 'pack'
@@ -92,16 +93,16 @@ const packPlay = (() => {
     }
     const say = (text) => {
       el('say').textContent = t(text)
-      told = clock
+      till = clock + spell(text) / 1000
     }
-    function put(id, at) {
+    function put(id, at, mute = false) {
       const v = find(id),
         fresh = packed[id] == null
       packed[id] = at
       paint()
       sfx('pop')
       flash(cells.querySelector(`[data-id="${id}"]`), 'pk-in', 260)
-      if (fresh) say(v.say)
+      if (fresh && !mute) say(v.say)
     }
     function out(id) {
       const v = find(id)
@@ -153,7 +154,7 @@ const packPlay = (() => {
     }
     root.addEventListener('pointerdown', (e) => {
       const node = e.target.closest('.pk-item')
-      if (!node || e.button || drag || over || auto) return
+      if (!node || e.button || drag || over || late || auto) return
       e.preventDefault()
       const box = node.getBoundingClientRect()
       root.setPointerCapture?.(e.pointerId)
@@ -177,7 +178,7 @@ const packPlay = (() => {
     root.addEventListener('pointercancel', (e) => drag?.key === e.pointerId && drop(false))
     root.addEventListener('contextmenu', (e) => e.preventDefault())
     // 화면 읽어 주는 도구와 자판은 손가락 없이 click 만 보낸다.
-    root.addEventListener('click', (e) => e.detail === 0 && !over && e.target.closest('.pk-item') && tap(e.target.closest('.pk-item').dataset.id))
+    root.addEventListener('click', (e) => e.detail === 0 && !over && !late && e.target.closest('.pk-item') && tap(e.target.closest('.pk-item').dataset.id))
     function close() {
       if (over) return
       over = true
@@ -190,7 +191,7 @@ const packPlay = (() => {
     }
     // 끝까지 맡긴 집에서는 {아이}가 하나씩 넣는 것을 본다.
     const plan = auto ? playDays.autoBag(s, kind) : null,
-      steps = plan ? [...Object.keys(packed).filter((id) => plan[id] == null || plan[id] !== packed[id]).map((id) => () => out(id)), ...Object.keys(plan).map((id) => () => put(id, plan[id]))] : []
+      steps = plan ? [...Object.keys(packed).filter((id) => plan[id] == null || plan[id] !== packed[id]).map((id) => () => out(id)), ...Object.keys(plan).map((id) => () => put(id, plan[id], true)), () => say('{아이}이/가 꼭 가져갈 것부터 차례로 넣었다.')] : []
     size()
     const wired = new AbortController()
     addEventListener('resize', size, { signal: wired.signal })
@@ -200,15 +201,28 @@ const packPlay = (() => {
       if (!root.isConnected) return wired.abort()
       clock += ms / 1000
       if (auto) {
-        if (steps.length && clock > 0.5 + told) return steps.shift()()
-        if (!steps.length && clock > told + 1.2) return close()
+        // 넣는 동안에는 말을 띄우지 않고, 다 넣은 다음에 한 줄을 읽게 한다.
+        if (steps.length && clock > till) {
+          till = clock + 0.5
+          return steps.shift()()
+        }
+        if (!steps.length && clock > till) close()
         return
       }
+      if (late) return void (!tapOn() && clock > till && close())
+      // 방금 뜬 말을 읽는 동안에는 시계가 선다.
+      if (clock < till) return
       left -= ms / 1000
       const k = Math.max(0, left / LONG)
       el('bar').style.transform = `scaleX(${k})`
       el('bar').className = k < 0.25 ? 'pk-low' : ''
-      if (left <= 0) close()
+      if (left > 0) return
+      // 시간이 다 되면 더 못 넣는다. 가방은 직접 닫고 나간다.
+      late = true
+      drop(false)
+      sfx('chat')
+      say('이제 잘 시간이다. 지금까지 넣은 것만 가져간다.')
+      root.querySelector('.pk-close').classList.add('pk-ready')
     })
   }
   const brief = (kind, go, skip) => {
@@ -271,6 +285,8 @@ const packPlay = (() => {
       power = 0,
       holding = false,
       asked = null,
+      gate = null, // 글을 읽고 누르기를 기다리는 자리
+      till = 0, // 지금 뜬 글을 다 읽을 때
       clock = 0,
       used = {}
     play({ place: 'grandma', who: 'none' }, '', '', 'board')
@@ -295,7 +311,27 @@ const packPlay = (() => {
       used[key] = (used[key] ?? Math.floor(roll(s, 'yut/say/' + key) * list.length)) + 1
       return list[used[key] % list.length]
     }
-    const say = (text) => (el('say').textContent = t(text))
+    const say = (text) => {
+      el('say').textContent = t(text)
+      till = run.clock.now() + spell(text)
+    }
+    // 지금 뜬 글을 읽을 때까지 기다린다. 상대가 두는 동안에만 쓴다.
+    const read = () => new Promise((ok) => miniKit.after(Math.max(0, till - run.clock.now()), ok))
+    // 글을 읽고 나서 눌러야 넘어간다. 저절로 넘기게 해 둔 때에는 읽을 만큼 기다린다.
+    const press = (word) =>
+      new Promise((ok) => {
+        const go = () => {
+          if (gate !== go) return
+          gate = null
+          till = 0
+          el('throw').disabled = true
+          ok()
+        }
+        gate = go
+        el('throw').disabled = false
+        el('throw').textContent = word
+        if (!tapOn()) read().then(go)
+      })
     // 길이 막혀 있지 않으면 놓인 말을 그대로 그린다. 같은 칸의 둘은 업은 말이다.
     function paint(lift = null) {
       el('board').querySelectorAll('.yt-man').forEach((n) => n.remove())
@@ -395,8 +431,11 @@ const packPlay = (() => {
       let again = !!r.more
       if (!r.n) say(line('out'))
       else {
-        say(r.more ? line('more') : `${r.name}${particle(r.name, '이/가')} 나왔다. ${['', '한', '두', '세'][r.n]} 칸을 간다.${playDays.spots(board, 'us').length > 1 ? ' 어느 말을 옮길까?' : ''}`)
+        // 고를 말이 둘이면 몇 칸을 가는지 적어 두고 기다린다. 하나뿐이면 바로 옮기고 그다음에 말한다.
+        if (playDays.spots(board, 'us').length > 1 && !watching())
+          say(`${r.name}${particle(r.name, '이/가')} 나왔다. ${['', '한', '두', '세', '네', '다섯'][r.n]} 칸을 간다. 어느 말을 옮길까?`)
         const at = await choose(r.n)
+        till = 0
         delete el('hand').dataset.ask
         el('hand').querySelector('.yt-pair')?.remove()
         paint()
@@ -406,18 +445,22 @@ const packPlay = (() => {
         if (m.caught) say(line('catch'))
         else if (m.to === 99 && !playDays.wonYut(board)) say(line('home')), sfx('good')
         else if (m.joined) say(line('join'))
-        else if (!r.more) say(line(cast < 0.35 ? 'low' : 'ok'))
+        else if (r.more) say(line('more'))
+        else say(line(cast < 0.35 ? 'low' : 'ok'))
         again ||= m.caught
       }
       if (playDays.wonYut(board)) return end('us')
       if (again) return ready('한 번 더 던지기')
-      await wait(650)
+      await press('상대 차례 보기')
       if (live()) theirs()
     }
     async function theirs() {
       for (let again = true; again; ) {
-        el('throw').textContent = sides.them + ' 차례'
-        say(line('theirs'))
+        el('throw').textContent = '상대가 던지는 중'
+        await read()
+        if (!live()) return
+        // 자동으로 볼 때는 판이 너무 길어지지 않게 상대가 던지는 말은 뺀다.
+        if (!watching()) say(line('theirs'))
         await wait(420)
         if (!live()) return
         const r = playDays.castYut(0.3 + Math.random() * 0.52, Math.random())
@@ -427,7 +470,11 @@ const packPlay = (() => {
         if (r.n) {
           const m = await go('them', playDays.bestYut(board, 'them', r.n), r.n)
           if (!live()) return
-          if (m.caught) say(line('caught')), await wait(700)
+          if (m.caught) {
+            await read()
+            if (!live()) return
+            say(line('caught'))
+          }
           again ||= m.caught
         }
         if (playDays.wonYut(board)) return end('them')
@@ -436,8 +483,10 @@ const packPlay = (() => {
       if (turn > ROUNDS) {
         // 다 던졌으면 집까지 남은 칸이 적은 편이 이긴다.
         el('turn').textContent = '끝'
+        await read()
+        if (!live()) return
         say('떡국이 식는다고 해서 여기까지 두기로 했다. 집까지 남은 칸을 세어 보자.')
-        await wait(1500)
+        await press('남은 칸 세기')
         return live() && end(playDays.aheadYut(board))
       }
       await wait(250)
@@ -453,6 +502,7 @@ const packPlay = (() => {
     function hold() {
       if (el('throw').disabled || holding) return
       holding = true
+      if (gate) return
       clock = 0
       sfx('tick')
       root.dataset.hold = '1'
@@ -460,14 +510,18 @@ const packPlay = (() => {
     function release() {
       if (!holding) return
       holding = false
+      if (gate) return gate()
+      if (!root.dataset.hold) return
       delete root.dataset.hold
       mine(power)
     }
     async function end(won) {
       paint()
+      await read()
+      if (!live()) return
       sfx(won === 'us' ? 'success' : 'fail')
       say(won === 'us' ? '할머니: “이겼다! 고무장갑 갖다줘라!”' : '{아이}: “우리가 이겼다! {나}, 설거지!”')
-      await wait(1500)
+      await press('확인')
       if (!live()) return
       const r = playDays.settleYut(s, won === 'us')
       paper(won === 'us' ? '설날 윷놀이에서 이겼다' : '설날 윷놀이에서 졌다', r.text, r.moved, { place: 'grandma', who: 'grandmaMe', face: 'cheer' })
@@ -477,10 +531,10 @@ const packPlay = (() => {
       (ms) => {
         if (!root.isConnected) return
         clock += ms / 1000
-        if (watching() && !holding && !el('throw').disabled && clock > 0.9) return void mine(0.5 + Math.random() * 0.45)
+        if (watching() && !gate && !holding && !el('throw').disabled && clock > 0.9 && run.clock.now() > till) return void mine(0.5 + Math.random() * 0.45)
         // 힘은 1초쯤에 끝까지 올랐다가 다시 내려온다.
-        if (holding) power = 1 - Math.abs(((clock / 1.05) % 2) - 1)
-        el('power').style.transform = `scaleX(${holding ? power : el('throw').disabled ? power : 0})`
+        if (root.dataset.hold) power = 1 - Math.abs(((clock / 1.05) % 2) - 1)
+        el('power').style.transform = `scaleX(${root.dataset.hold ? power : el('throw').disabled || gate ? power : 0})`
       },
       (key, down) => (key === ' ' || key === 'Enter') && (down ? hold() : release()),
     )

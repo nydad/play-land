@@ -364,7 +364,7 @@ const {
 
   // ── 남들 앞에 서는 날 ─────────────────────────────────
   // 신청서 → 집에서 하는 연습 → 부모석 → 첫 박수 → 그날 있었던 일 → 등수와 아이들 말.
-  // 중1과 고1은 할 말을 까먹은 아이에게 알려 주고(word), 중3은 합창에 맞춰 손뼉을 치고(beat), 고2는 셋이 사진을 찍는다(three).
+  // 중1과 고1은 할 말을 까먹은 아이에게 알려 주고(word), 고2는 셋이 사진을 찍는다(three).
   // 초5는 아이 사진을 찍는다(snap, snaps.js). 중3은 2월 졸업식에서 사진을 찍으므로 가을에는 다른 것을 한다.
   // 웃을 일이 없는 가을에는 끝까지 보고 박수만 친다. 셈과 등수, {이웃}은 yeardays.js 에 있다.
   // paper 신청서가 온 날, sheet 순서지(셋째 줄이 우리 아이), just 바로 앞 순서, hush 끝난 직후의 객석
@@ -435,9 +435,6 @@ const {
       group: 1,
       just: '바로 앞 2반이 너무 잘했다. {짝}이/가 작게 물었다. “합창도 학원이 있어?”',
       sit: '강당 뒷자리에 앉기',
-      seat: 'beat',
-      tip: ['{아이}네 반이 떨려서 박자가 자꾸 빨라져요', '동그라미가 겹칠 때마다 손뼉을 쳐 주세요'],
-      hit: '짝!',
       hush: '끝났다. 강당이 조용하다. 여기저기서 코 푸는 소리가 난다.',
     },
     7: {
@@ -922,16 +919,12 @@ const {
       all: ['까먹을 때마다 입 모양으로 다 알려 줬더니 {아이}이/가 덕분에 안 막혔다고 한다.', '신뢰+2'],
       wrong: ['한 번은 엉뚱한 말을 알려 줬다. {아이}이/가 집에 와서 그것 때문에 틀렸다고 화를 냈다.', '신뢰+1'],
       laughed: ['{아이}이/가 집에 와서 다음부터는 오지 말라고 했다. 미안하다고 하고 치킨을 시켰다.'],
-      late: ['내가 늦게 알려 줬더니 {아이}이/가 “그거 있잖아요” 하고 알아서 넘어갔다.', '신뢰+1'],
-      none: ['나도 떨려서 하나도 못 알려 줬다. 집에 와서 {아이}이/가 왜 보고만 있었냐고 따졌다.'],
     },
     // 고1. 같은 자리에 앉아도 아이가 컸다.
     word7: {
       all: ['막힌 데를 다 알려 줬다. {아이}이/가 집에 와서 종이를 책상에 두고 나온 걸 어떻게 알았냐고 물었다.', '신뢰+2'],
       wrong: ['한 번은 엉뚱한 말을 알려 줬다. {아이}이/가 “{나}, 그건 진짜 아니었어” 하면서도 웃었다.', '신뢰+1'],
       laughed: ['{아이}이/가 내년에는 부모님 자리를 없애 달라고 건의하겠다고 했다. 미안해서 야식을 시켰다.'],
-      late: ['내가 늦게 알려 줘서 {아이}이/가 알아서 넘어갔다. 집에 와서는 다음에는 종이부터 챙기겠다고 했다.', '신뢰+1'],
-      none: ['눈이 마주쳤는데 나도 답을 몰랐다. {아이}이/가 “괜찮아, 어차피 못 봤어” 하고 넘어가 줬다.'],
     },
     three: {
       best: ['셋이 찍은 사진이 잘 나왔다. {아이}이/가 자기한테도 보내 달라고 했다.', '신뢰+2'],
@@ -940,12 +933,6 @@ const {
       kid: ['셋이 찍은 사진에서 {아이}만 눈을 감았다. 지워 달라는데 아까워서 안 지웠다.', '부부+1'],
       two: ['셋이 찍은 사진에서 둘이 눈을 감았다. 다들 웃고 있어서 그냥 갖고 있기로 했다.', '부부+1'],
       late: ['누르는 걸 놓쳐서 사진을 한 장도 못 찍었다. {아이}이/가 괜찮다고, 집에 가서 찍자고 했다.'],
-    },
-    beat: {
-      all: ['내가 손뼉을 치니까 강당 사람들이 다 따라 쳤다. {아이}이/가 집에 와서 누가 먼저 쳤냐고 묻길래 손을 들었다.', '신뢰+2'],
-      some: ['내가 손뼉을 치니까 앞줄에서 몇 사람이 따라 쳤다. {아이}은/는 무대에서 그 소리가 들렸다고 한다.', '신뢰+1'],
-      few: ['박자를 자꾸 놓쳤다. {짝}이/가 내 손을 잡아 내리면서 그냥 듣자고 했다.', '부부+1'],
-      none: ['언제 쳐야 할지 몰라서 손만 들고 있다가 노래가 끝났다. {짝}이/가 벌서는 줄 알았다고 했다.'],
     },
   }
   // 손을 안 쓰고 끝까지 본 무대. 해마다 남는 것이 같다.
@@ -996,13 +983,15 @@ const {
   const seats = {
     // 신호를 보고 누르는 놀이가 아니라 말을 고르는 놀이다. 틀리면 아이가 믿고 그대로 크게 말한다.
     word(c) {
+      // 물을 때마다 놀란 얼굴이 다 열린 다음에 무대가 멈춘다.
       const starts = [0.3, 2.3, 4.3],
-        WIDE = 1.4,
+        OPEN = 0.24,
         list = prompts[c.show.key] || prompts.bake,
         got = [],
         sides = starts.map((_, i) => +(roll(s, 'yr/word/' + i) < 0.5))
       let on = -1,
         doneAt = -9,
+        now = 0,
         cry = ''
       const asking = () => on >= 0 && !got[on]
       function answer(kind, word, t) {
@@ -1011,8 +1000,7 @@ const {
         c.line(list[on][0], word, kind)
         c.words()
         if (kind === 'good') return sound('good')
-        sound(kind === 'wrong' ? 'bad' : 'tap')
-        if (kind !== 'wrong') return
+        sound('bad')
         cry ||= word
         later(260, () => {
           sound('cheer')
@@ -1028,63 +1016,37 @@ const {
           answer(right ? 'good' : 'wrong', word, t)
         },
         step(dt, t) {
+          now = t
           const i = starts.findLastIndex((at) => t >= at)
           if (i !== on) {
             on = i
             c.line(list[i][0])
             c.words(sides[i] ? [list[i][2], list[i][1]] : [list[i][1], list[i][2]])
             sound('pop')
-          } else if (asking() && t > starts[i] + WIDE) answer('late', '그거 있잖아요', t)
+          }
         },
-        // 읽고 고르는 동안은 무대도 천천히 간다.
-        rate: () => (asking() ? 0.6 : 1.2),
+        // 읽고 고르는 동안은 무대가 멈춰 서서 기다린다. 고른 말을 아이가 따라 하는 것까지 읽고 다음으로 간다.
+        rate: () => (asking() && now > starts[on] + OPEN ? 0 : 0.75),
         // 엉뚱한 말도 아이는 맞는 줄 알고 씩씩하게 한다.
         look: (t) => ({
           ask: asking(),
           since: t - starts[Math.max(0, on)],
-          mood: asking() || t - doneAt > 1.5 ? '' : got[on] === 'late' ? 'quiet' : 'cheer',
-          talk: !asking() && t - doneAt < 0.6 && got[on] !== 'late',
+          mood: asking() || t - doneAt > 1.5 ? '' : 'cheer',
+          talk: !asking() && t - doneAt < 0.6,
         }),
         gauge: () => ['입 모양', starts.map((_, i) => (got[i] === 'good' ? 'good' : got[i] ? 'miss' : ''))],
         // 셋 다 맞게 알려 줬으면 발표가 더 잘되고, 두 번 넘게 엉뚱한 말을 알려 줬으면 웃음거리가 된다.
         end() {
           const n = (kind) => got.filter((x) => x === kind).length,
-            wrong = n('wrong'),
-            late = 3 - n('good') - wrong
+            wrong = n('wrong')
           return {
-            kind: wrong > 1 ? 'laughed' : wrong ? 'wrong' : late > 2 ? 'none' : late ? 'late' : 'all',
-            hand: wrong > 1 ? -1 : wrong || late ? 0 : 1,
+            kind: wrong > 1 ? 'laughed' : wrong ? 'wrong' : 'all',
+            hand: wrong > 1 ? -1 : wrong ? 0 : 1,
             t: 5.2,
             mood: wrong > 1 ? 'startled' : 'cheer',
             cry: wrong > 1 ? cry : '',
           }
         },
-      }
-    },
-    // 노래에 맞춰 여덟 번 손뼉을 친다. 맞게 칠수록 객석에서 따라 치는 사람이 는다.
-    beat(c) {
-      const beats = Array.from({ length: 8 }, (_, i) => 0.9 + i * 0.72),
-        got = []
-      let hitAt = -9
-      const good = () => got.reduce((n, k) => n + (k === 'good' ? 1 : k === 'near' ? 0.5 : 0), 0)
-      return {
-        press(t) {
-          hitAt = t
-          c.fly('짝', 0.3, 0.3, 0.72)
-          const i = beats.findIndex((at, n) => !got[n] && Math.abs(at - t) < 0.3)
-          if (i < 0) return sound('tap')
-          got[i] = Math.abs(beats[i] - t) < 0.17 ? 'good' : 'near'
-          sound(got[i] === 'good' ? 'knock' : 'tap')
-          // 따라 치는 사람들
-          if (good() >= 3) later(90, () => [0.62, 0.8, 0.94].slice(0, good() >= 6 ? 3 : 1).forEach((x) => c.fly('짝', 0.12, x, 0.8)))
-        },
-        step: (dt, t) => beats.forEach((at, i) => t > at + 0.3 && (got[i] ||= 'miss')),
-        look(t) {
-          const next = beats.findIndex((at, i) => !got[i] && t < at + 0.3)
-          return { since: t - hitAt, gap: next < 0 ? null : beats[next] - t, good: good() }
-        },
-        gauge: () => ['박자', beats.map((_, i) => ({ good: 'good', near: 'good', miss: 'miss' })[got[i]] || '')],
-        end: () => ({ kind: good() >= 6 ? 'all' : good() >= 3 ? 'some' : good() > 0 ? 'few' : 'none', good: good(), t: 5.2 }),
       }
     },
     three(c) {
@@ -1257,7 +1219,14 @@ const {
       if (phase === 'wait') t = Math.max(t, -0.35)
       else if (phase === 'open' && !watched) play.press(t, side)
       else if (phase === 'hush' && rest > 0.5) clap()
-      else if (phase === 'clap') clapAt = clock
+      else if (phase === 'clap' && root.dataset.ready) leave()
+    }
+    // 객석에서 하는 말까지 읽고 눌러야 결과로 넘어간다.
+    function leave() {
+      if (phase !== 'clap') return
+      to('shut')
+      sound('whoosh')
+      later(still() ? 0 : 420, () => bowView(item, day))
     }
     function watch() {
       if (phase !== 'wait' && phase !== 'open') return
@@ -1292,12 +1261,13 @@ const {
       hit.focus({ preventScroll: true })
     }
     // 첫 박수는 부모가 친다. 그다음에야 객석이 따라오고 결과가 들린다.
-    function clap(late) {
+    function clap() {
       to('clap')
+      root.dataset.ready = ''
+      hit.innerHTML = '<b>확인</b>'
       clapAt = clock
       sound('knock')
       c.fly('짝!', 0.45, lens.height > lens.width ? 0.5 : 0.27, lens.height > lens.width ? 0.72 : 0.62)
-      if (late) c.say('옆 사람이 먼저 손뼉을 쳤다.')
       const many = { win: 11, ok: 7, fail: 4 }[show.grade] || 7
       later(520, () => {
         show.loud = show.grade
@@ -1339,8 +1309,8 @@ const {
         stagePic(g, at, show, { pose: glad ? 'hop' : 'up', squat: bend, dark: quiet, face: [] })
         crowd(g, clock, show.loud, show.few)
         const mine = quiet || rest < 0.5 ? 'watch' : { win: 'cry', ok: 'smile' }[show.grade] || 'sorry',
-          me = ours(g, mine, mine, quiet ? 0 : Math.min(1, rest * 4) * lens.height * 0.05)
-        if (!quiet) myHands(g, clock - clapAt, me)
+          me = ours(g, mine, mine, quiet ? 0 : (Math.min(1, rest * 4) * 0.035 + clapHop(clock - clapAt) * 0.014) * lens.height)
+        if (!quiet) clapMark(g, clock - clapAt, me)
         words()
       }
     }
@@ -1365,14 +1335,10 @@ const {
           if (t >= SHOW) finish()
         } else if (!reading) {
           rest += dt
-          root.dataset.ready = rest > 0.5 ? '1' : ''
-          if (phase === 'hush' && rest > 9) clap(true)
-          if (phase === 'clap' && clock - clapAt > 0.28 && rest < 1.5) clapAt = clock
-          if (phase === 'clap' && rest > 1.8) {
-            to('shut')
-            sound('whoosh')
-            later(still() ? 0 : 420, () => bowView(item, day))
-          }
+          root.dataset.ready = rest > (phase === 'clap' ? 1.3 : 0.5) ? '1' : ''
+          if (phase === 'clap' && clock - clapAt > 0.42) clapAt = clock
+          // 자동 플레이는 객석의 말을 읽을 만큼 있다가 스스로 넘어간다.
+          if (phase === 'clap' && autoOn() && rest > 3.4) leave()
         }
         draw()
         hud(now)
@@ -1522,7 +1488,9 @@ const {
       size = Math.min(cam.deep * 0.86, canvas.width * 0.78),
       floor = cam.y(kid[1]),
       floorX = cam.x(kid[0] + cam.pan)
-    return { cam, x: floorX, floor, size, face: floor - size * 0.55 }
+    // 얼굴 가운데와 입의 높이. 아이가 자라면 함께 올라간다.
+    const { high, head } = tallness(size, floor)
+    return { cam, x: floorX, floor, size, face: floor - high + head * 0.6, mouth: high - head }
   }
   // 셋이 찍은 사진은 옆으로 길게 다 들어가야 한다.
   const together = ({ width: w, height: h }) => {
@@ -1555,31 +1523,6 @@ const {
       ours(g, talk ? 'call' : mate, mate)
       if (ask) inkText(g, '…?', x - size * 0.3, cam.deep * (cam.tall ? 0.4 : 0.3), size * 0.16)
       if (cry) inkText(g, `“${cry}”`, w / 2, h * 0.17, h * 0.1)
-    },
-    // 큰 동그라미가 줄어들어 작은 동그라미와 겹칠 때가 박자다.
-    beat(g, t, { since = 9, gap = null, good = 0 }, show) {
-      const { width: w, height: h } = g.canvas
-      stagePic(g, t, show, { face: t > POSE[0] ? undefined : [] })
-      crowd(g, t, show.loud || (good >= 6 ? 'win' : good >= 3 ? 'ok' : good >= 1 ? 'fail' : ''), show.few)
-      const me = ours(g, 'smile', good >= 1 ? 'smile' : 'watch')
-      if (since < 0.32) myHands(g, since, me)
-      if (gap == null || gap > 0.75) return
-      const r = Math.min(w, h) * 0.075,
-        [x, y] = [w * 0.8, h * (h > w ? 0.4 : 0.42)],
-        near = Math.abs(gap) < 0.17
-      for (const [far, col, line] of [
-        [0, '#2a1b33', 14],
-        [0, near ? '#8ff0b8' : '#fffdf3', 7],
-        [Math.max(0, gap) * 2.6, '#2a1b33', 12],
-        [Math.max(0, gap) * 2.6, near ? '#8ff0b8' : '#ffce72', 6],
-      ]) {
-        g.strokeStyle = col
-        g.lineWidth = line
-        g.beginPath()
-        g.arc(x, y, r * (1 + far), 0, 7)
-        g.stroke()
-      }
-      if (near) inkText(g, '짝!', x, y + r * 0.35, r * 0.9, '#8ff0b8')
     },
     three(g, t, { eyes, boxes }, show) {
       const { width: w, height: h } = g.canvas,
@@ -1697,6 +1640,8 @@ const {
     'mini-boy3': [310, 169],
   }
   function stood(sheet) {
+    // 등신이 맞게 새로 받은 그림은 오려 붙이지 않는다. 만세 하는 칸을 그대로 쓴다.
+    if (fitted(sheet)) return cut(sheet, 5)
     const key = sheet + ':up'
     if (cuts.has(key)) return cuts.get(key)
     const top = cut(sheet, 5),
@@ -1714,17 +1659,30 @@ const {
     cuts.set(key, c)
     return c
   }
-  const FOOT = 0.963
+  // 무대에 선 아이의 키와 머리 크기. size 는 아이가 설 칸의 크기다. 학년과 잰 키를 따라 자란다.
+  // 그림을 아직 못 받았어도 자리는 같아야 해서 등신은 어림으로 잡는다.
+  const kidCm = () => heightNow(s)[0]
+  // 바닥이 높은 무대에서는 만세 한 손이 사진 위로 나가지 않을 만큼만 크게 선다.
+  function tallness(size, floor = 1e9) {
+    const tall = tallOf(kidCm()),
+      high = Math.min(size * (0.54 + 0.28 * tall), floor * 0.88)
+    return { high, head: high / (3.35 + (tall - 0.76) * 4) }
+  }
+  // 나이에 맞는 등신으로 늘인 그림(art.js 의 tallPic). 한 번 늘인 것은 두고 쓴다.
+  function grownPic(sheet, cell, cm = kidCm()) {
+    const key = [sheet, cell, 'tall', cm].join(':'),
+      img = cuts.has(key) ? null : cell === 'up' ? stood(sheet) : cut(sheet, cell)
+    if (img) cuts.set(key, tallPic(img, sheet, cell, cm, [4, 6]))
+    return cuts.get(key)
+  }
   function body(g, pose, { x, floor, size }, { flip = false, lift = 0, squat = 0 } = {}) {
     const sheet = kidMini(),
-      // 중학생은 가만히 선 모습을 grow 로 세운다. 초6과 고2는 뛰는 그림과 옷이 달라서 쓰지 않는다. 칸마다 키가 달라 크기를 맞춘다.
+      // 중학생은 가만히 선 모습을 grow 로 세운다. 초6과 고2는 뛰는 그림과 옷이 달라서 쓰지 않는다.
       grown = pose === 'up' && [4, 6].includes(year(s)) ? bodyOf(year(s), s.family.girl) : null,
-      own = grown && cut('grow', grown.cell),
-      img = own || (pose === 'up' ? stood(sheet) : cut(sheet, { hop: 5, down: 7, walk: 0 }[pose])),
-      k = own ? 0.7 / grown.tall : 1
+      own = (grown && grownPic('grow', grown.cell)) || grownPic(sheet, { hop: 5, down: 7, walk: 0, up: 'up' }[pose])
     // 온몸 그림이 아직 안 왔으면 먼저 온 얼굴로 그린다. 무대에 아무도 없는 것보다 낫다.
-    if (!img) return drawKid(g, 'kids', x - size * 0.4, floor - size * 0.8 - lift, size * 0.8, { flip })
-    const high = size * (1 - squat * 0.1),
+    if (!own) return drawKid(g, 'kids', x - size * 0.4, floor - size * 0.8 - lift, size * 0.8, { flip })
+    const k = tallness(size, floor).high / own.tall,
       thin = 1 - Math.min(0.5, (lift / size) * 4)
     g.fillStyle = 'rgba(20,12,36,.36)'
     g.beginPath()
@@ -1734,7 +1692,9 @@ const {
     g.translate(Math.round(x), Math.round(floor - lift))
     if (pose === 'up' && !still()) g.rotate(Math.sin(performance.now() / 420) * 0.02)
     if (flip) g.scale(-1, 1)
-    g.drawImage(img, 0, 0, 436, 434, -size * 0.52 * k, -high * FOOT * k, size * k, high * k)
+    g.imageSmoothingEnabled = true
+    g.scale(k, k * (1 - squat * 0.1))
+    g.drawImage(own.pic, -own.x, -own.foot)
     g.restore()
   }
   // 결정적인 순간에 얼굴을 크게 끼워 넣는다. 아이 뒤로 비스듬히 들어온다.
@@ -1949,13 +1909,20 @@ const {
     slab(p, '#fff3d0', left - u * 0.02, y - u * 0.3, u * 0.9, u * 0.035)
   }
   // 두 손의 자리. 만세 하는 그림에서 [왼손, 오른손] 이다. up 은 떠오른 만큼.
-  const handsOf = ({ x, floor, size: u }, up, flip) =>
-    [-0.21, 0.19].map((side) => [x + (flip ? -side : side) * u, floor - u * 0.595 - up])
+  function handsOf({ x, floor, size: u }, up, flip) {
+    const own = grownPic(kidMini(), 'up')
+    if (!own) return [-0.21, 0.19].map((side) => [x + (flip ? -side : side) * u, floor - u * 0.595 - up])
+    const k = tallness(u, floor).high / own.tall
+    return [139, 313].map((at) => {
+      const [hx, hy] = own.spot(at, 166)
+      return [x + (flip ? -1 : 1) * (hx - own.x) * k, floor - (own.foot - hy) * k - up]
+    })
+  }
   const label = (text, col = '#5b3a2c', size = 0.075) => (g, { x, floor, size: u }) =>
     print(g, text, x + u * 0.02, floor - u * 0.14, u * size, col)
   // 순서마다 앞뒤에 놓는 것과 손에 든 것. sit 은 책상 앞에 앉아서 하고, fall 은 실수하면 바닥에 쪼그려 앉는다.
   const acts = {
-    song: { front: (g, k) => dotted(g, (p) => micStand(p, k.x + k.size * 0.13, k.floor, k.size * 0.46)) },
+    song: { front: (g, k) => dotted(g, (p) => micStand(p, k.x + k.size * 0.13, k.floor, k.mouth + k.size * 0.04)) },
     magic: {
       sit: 1,
       fall: 1,
@@ -2180,7 +2147,7 @@ const {
       sit: 1,
       front(g, k, t, { grade }) {
         const { cam, size: u } = k,
-          [x, y] = [k.x + u * 0.17, k.floor - u * 0.42]
+          [x, y] = [k.x + u * 0.25, k.floor - u * 0.42]
         dotted(g, (p) => {
           slab(p, '#bfe4ea', x - u * 0.035, y, u * 0.07, u * 0.13)
           fill(p, '#ff9fc4', x - u * 0.035, y + u * 0.06, u * 0.07, u * 0.07)
@@ -2194,8 +2161,9 @@ const {
         dotted(g, (p) => {
           for (let i = 0; i < 26; i++) {
             const up = i / 26,
-              side = Math.sin(i * 2.4 + t * 3) * (0.25 + up) * k.size * 0.17
-            disc(p, i % 3 ? '#fffdf8' : '#ffd6ea', x + side, y - up * high, k.size * (0.05 + up * 0.035))
+              side = Math.sin(i * 2.4 + t * 3) * (0.25 + up) * k.size * 0.1
+            // 위로 갈수록 창가 쪽으로 기울어 아이 얼굴을 비켜 간다.
+            disc(p, i % 3 ? '#fffdf8' : '#ffd6ea', x + side + up * k.size * 0.1, y - up * high, k.size * (0.05 + up * 0.035))
           }
         })
       },
@@ -2510,17 +2478,6 @@ const {
       g.globalAlpha = 1
     }
   }
-  const palm = [
-    ' x x x  ',
-    ' x x x x',
-    ' x x x x',
-    ' xxxxx x',
-    ' xxxxxxx',
-    ' xxxxxx ',
-    '  xxxx  ',
-    '  xxxx  ',
-    '  xxxx  ',
-  ]
   // 앞줄 부모들의 뒤통수. 작은 판에 그려 키워서 그림의 도트와 굵기를 맞춘다.
   let board = null
   function dots(w, h) {
@@ -2551,7 +2508,7 @@ const {
       blob(cx, top + r * 3.5 + up, r * 1.7, r * 1.5)
     }
   }
-  // loud 는 결과다. 잘하면 다 같이 손을 들고, 얼어붙었으면 한 사람만 먼저 손을 든다.
+  // loud 는 결과다. 잘하면 다 같이 들썩이고, 얼어붙었으면 한 사람만 먼저 들썩인다.
   // few 는 몇 명 안 온 해다. 앞자리 네 명만 남긴다.
   function crowd(g, t, loud, few) {
     const { width: w, height: h } = g.canvas,
@@ -2568,66 +2525,37 @@ const {
     for (let i = 0; i < many + 1; i++) {
       if (few && (i < many * 0.42 || i > many - 0.5)) continue
       const cx = (i + 0.02 + (i % 2) * 0.1) * (lw / many),
-        nod = calmly ? 0 : Math.sin(t * 1.4 + i * 1.9) * 1.6,
+        glad = loud === 'win' || (loud === 'ok' && i % 2) || (loud === 'fail' && i === 1),
+        nod = calmly ? 0 : glad ? -Math.abs(Math.sin(t * 7 + i * 1.3)) * r * 0.34 : Math.sin(t * 1.4 + i * 1.9) * 1.6,
         top = lh * (tall ? 0.61 : 0.83) + ((i * 7) % 5) + nod,
         dark = i % 2 ? one : two
-      if (loud === 'win' || (loud === 'ok' && i % 2) || (loud === 'fail' && i === 1)) {
-        p.fillStyle = dark
-        const wave = calmly ? 0 : Math.round(Math.sin(t * 13 + i * 2) * r * 0.3)
-        for (const side of [-1, 1]) {
-          const hx = Math.round(cx + side * r * 0.95 + wave),
-            hy = Math.round(top - r * 0.95)
-          for (const [col, up] of [
-            [rim, 1],
-            [dark, 0],
-          ]) {
-            p.fillStyle = col
-            p.beginPath()
-            p.moveTo(hx - 3 - up, hy + 5)
-            p.lineTo(hx + 3 + up, hy + 5)
-            p.lineTo(cx + side * r * 1.75 + 5 + up, lh)
-            p.lineTo(cx + side * r * 1.75 - 5 - up, lh)
-            p.fill()
-            palm.forEach((row, y) =>
-              [...row].forEach((c, x) => c > ' ' && p.fillRect(hx - 4 + x, hy - 4 + y - up, 1, 1)),
-            )
-          }
-        }
-      }
       person(p, cx, top, r, ['perm', '', 'bun', '', 'perm', 'bun', '', ''][i], dark, rim)
     }
     g.drawImage(p.canvas, 0, 0, lw, lh, 0, 0, w, h)
   }
-  // 내 손 하나. 소매는 그때 입고 있는 내 옷이다.
-  function myHand(g, x, y, k, side, turn) {
-    g.save()
-    g.translate(x, y)
-    g.rotate(turn)
-    g.scale(side, 1)
-    g.fillStyle = ink.k
-    g.fillRect(-k * 3.4, k * 8, k * 6.8, k * 14)
-    g.fillStyle = ['#a2553b', '#e08a35', '#2f7f6a', '#2f4f7c'][parentNo(true)]
-    g.fillRect(-k * 2.6, k * 9, k * 5.2, k * 14)
-    for (const [col, grow] of [
-      [ink.k, k * 0.55],
-      ['#f3c19a', 0],
+  // 내가 손뼉을 치는 순간. 손은 그리지 않는다(코드로 그린 손은 어색하다). 가슴께에서 소리가 튀는 금만 짧게 그린다.
+  function clapMark(g, since, me) {
+    if (since > 0.22) return
+    const k = me.size / 150,
+      far = still() ? 0.5 : since / 0.22,
+      [x, y] = [me.x, me.y + me.size * 0.9]
+    g.lineCap = 'round'
+    for (const [col, wide] of [
+      ['#2a1b33', 7],
+      ['#ffe58a', 3.5],
     ]) {
-      g.fillStyle = col
-      palm.forEach((row, j) =>
-        [...row].forEach((c, i) => {
-          if (c > ' ') g.fillRect((i - 4) * k - grow, j * k - grow, k + grow * 2 + 0.6, k + grow * 2 + 0.6)
-        }),
-      )
+      g.strokeStyle = col
+      g.lineWidth = k * wide
+      g.beginPath()
+      for (const a of [-2.7, -2.15, -1.57, -0.99, -0.44]) {
+        g.moveTo(x + Math.cos(a) * k * (20 + far * 12), y + Math.sin(a) * k * (18 + far * 12))
+        g.lineTo(x + Math.cos(a) * k * (31 + far * 16), y + Math.sin(a) * k * (29 + far * 16))
+      }
+      g.stroke()
     }
-    g.restore()
   }
-  // 객석에서 제일 먼저 부딪히는 내 두 손. since 는 마지막으로 친 뒤 지난 시간, me 는 내가 앉은 자리다.
-  function myHands(g, since, me) {
-    const k = me.size / 40,
-      gap = Math.min(1, since / 0.14)
-    for (const side of [-1, 1])
-      myHand(g, me.x + side * k * (3.6 + gap * 5), me.y + me.size * 0.7, k, side, side * (0.12 + gap * 0.2))
-  }
+  // 손뼉을 칠 때마다 어깨가 한 번 들썩인다.
+  const clapHop = (since) => (still() || since > 0.24 ? 0 : Math.sin((since / 0.24) * Math.PI))
 
   // 막이 내린 뒤. 제목은 객석에서 들린 소리이고, 단추는 부모가 하는 말이다. 클수록 모르는 척해 줘야 한다.
   const bows = {
@@ -2953,7 +2881,7 @@ const {
     const again = (n) => (tryOn(g, at), n && later(260, () => again(n - 1)))
     again(12)
   }
-  // 교복을 입은 아이와, 동그라미 안에 크게 보이는 소매. 소매가 손을 얼마나 덮는지로 크기를 안다.
+  // 교복을 입어 보는 아이와 가게 사장님
   function tryOn(g, i) {
     const { width: w, height: h } = g.canvas,
       place = $('stage'),
@@ -2968,55 +2896,15 @@ const {
     else g.drawImage(place, 0, 0, place.width, place.height, 0, 0, w, h)
     g.fillStyle = '#1d163852'
     g.fillRect(0, 0, w, h)
-    // 교복을 입어 보는 그림(uniform)이 오면 소매가 그림에 다 있으니 동그라미를 빼고 사장님을 옆에 세운다.
     if (cut('uniform', i)) {
       const tall = Math.min(h * 0.98, w * 0.56)
       drawSprite(g, 'uniform', i === 1 ? 3 : 7, w * 0.77 - tall * 0.42, h - tall * 0.84, tall * 0.84, { flip: true })
       drawSprite(g, 'uniform', i + (s.family.girl ? 0 : 4), w * 0.32 - tall / 2, h - tall * 0.99, tall)
       return
     }
-    // 놀란 얼굴은 시트의 칸이 하나 앞이다. 그림이 아직 안 왔으면 보통 얼굴로 그린다.
+    // 교복 그림이 아직 안 왔으면 아이 혼자 가운데 선다. 놀란 얼굴은 시트의 칸이 하나 앞이다.
     const worn = [['cheer', no], ['kids', no], ['startled', no - 1]][i]
-    for (const [sheet, k] of [worn, ['kids', no]]) if (drawSprite(g, sheet, k, w * 0.31 - size / 2, h - size * 0.99, size)) break
-    const r = h * 0.37,
-      [cx, cy] = [w * 0.76, h * 0.45]
-    g.save()
-    g.beginPath()
-    g.arc(cx, cy, r, 0, 7)
-    g.fillStyle = '#ffe9c4'
-    g.fill()
-    g.clip()
-    sleeve(g, cx, cy, r, i)
-    g.restore()
-    for (const [col, line] of [
-      [ink.k, h * 0.034],
-      ['#fffdf3', h * 0.017],
-    ]) {
-      g.strokeStyle = col
-      g.lineWidth = line
-      g.beginPath()
-      g.arc(cx, cy, r, 0, 7)
-      g.stroke()
-    }
-  }
-  // 아래로 내린 팔 하나. 손을 먼저 그리고 그 위에 소매를 덮는다. i 가 클수록 소매 끝이 내려온다.
-  function sleeve(g, cx, cy, r, i) {
-    const u = r / 10,
-      [skin, dark] = ['#f3bd94', '#d18f6b']
-    dotted(g, (p) => {
-      // 팔목, 손등, 손가락 넷, 엄지
-      slab(p, skin, cx - u * 2.1, cy - u * 6, u * 4.2, u * 6)
-      slab(p, skin, cx - u * 2.9, cy - u * 1, u * 5.8, u * 4.6)
-      for (let k = 0; k < 4; k++) slab(p, skin, cx - u * 2.9 + u * 1.45 * k, cy + u * 3, u * 1.45, u * [3.2, 3.9, 3.7, 2.7][k])
-      slab(p, skin, cx + u * 2.7, cy + u * 0.2, u * 1.5, u * 3.4)
-      fill(p, dark, cx - u * 2.4, cy + u * 2.9, u * 4.8, u * 0.3)
-      const end = cy + u * [-3.4, 0.7, 4.6][i],
-        half = u * [3, 3.5, 4.2][i]
-      slab(p, '#2b3a6b', cx - half, cy - u * 12, half * 2, end - cy + u * 12)
-      fill(p, '#3b4d88', cx - half + u * 0.5, cy - u * 12, u * 0.8, end - cy + u * 11.6)
-      fill(p, '#f0c25a', cx - half, end - u * 1.5, half * 2, u * 0.45)
-      for (const at of [2.6, 3.9]) disc(p, '#f0c25a', cx + half - u * 1.1, end - u * at, u * 0.5)
-    })
+    for (const [sheet, k] of [worn, ['kids', no]]) if (drawSprite(g, sheet, k, w * 0.5 - size / 2, h - size * 0.99, size)) break
   }
 
   // ── 한 학년 끝 ────────────────────────────────────────
@@ -3052,53 +2940,60 @@ const {
   }
   // 학교가 바뀌는 2월에는 새 교복을 입고 잰다.
   const nextMini = (y) => `mini-${s.family.girl ? 'girl' : 'boy'}${y < 3 ? 1 : y < 6 ? 2 : 3}`
-  // 문틀 앞에 선 아이. 왼쪽이 3월, 오른쪽이 지금이다. 몇 cm 차이는 그대로 그리면 안 보여서 키 차이만 크게 그린다.
+  // 문틀 앞에 선 아이. 왼쪽이 3월, 오른쪽이 지금이다. 문틀에는 엄마와 아빠의 키도 그어 두어 얼마나 따라왔는지 보인다.
+  // 몇 cm 차이는 그대로 그리면 안 보여서 1cm 를 실제보다 조금 크게 그린다.
   function growing(g, { then, now, grade }, y, k) {
     const { width: w, height: h } = g.canvas,
       place = $('stage'),
-      high = Math.min(1, ((h / w) * place.width) / place.height),
+      share = Math.min(1, ((h / w) * place.width) / place.height),
       floor = h * 0.94,
-      // 가방을 멘 그림은 칸의 가운데 7할이 키다.
-      tallest = h * 0.74,
-      gap = then ? within((now - then) * 0.022, 0.03, 0.2) : 0
+      [, mom, dad] = heightNow(s),
+      most = Math.max(now, mom, dad),
+      high = (cm) => h * 0.8 * (1 - (most - cm) * 0.0088)
     g.imageSmoothingEnabled = false
-    g.drawImage(place, 0, place.height * (1 - high) * 0.5, place.width, place.height * high, 0, 0, w, h)
+    g.drawImage(place, 0, place.height * (1 - share) * 0.5, place.width, place.height * share, 0, 0, w, h)
     g.fillStyle = '#fff3dc99'
     g.fillRect(0, 0, w, h)
     dotted(g, (p) => {
       fill(p, '#d9ad78', 0, floor - 4, w, h - floor + 4)
-      slab(p, '#c68a52', w * 0.44, -10, w * 0.12, floor + 8)
-      fill(p, '#dba468', w * 0.455, 0, w * 0.018, floor)
+      slab(p, '#c68a52', w * 0.43, -10, w * 0.14, floor + 8)
+      fill(p, '#dba468', w * 0.443, 0, w * 0.018, floor)
     })
     // 왼쪽에는 올해의 아이, 오른쪽에는 새 학년의 아이가 선다.
     // 고2는 가디건에서 재킷으로, 고3은 교복에서 겨울 패딩으로 갈아입는다.
     const older = [bodyOf(Math.min(8, y), s.family.girl), y === 8 ? {} : bodyOf(Math.min(9, y + 1), s.family.girl)]
-    const stand = (mini, x, tall, dim, who) => {
-      const { sheet, cell, tall: part } = older[who].still && cut(older[who].sheet, older[who].cell) ? older[who] : { sheet: mini, cell: 0, tall: 0.7 },
-        img = cut(sheet, cell)
-      if (!img) return
-      const size = tall / part / 1.023
+    const stand = (mini, x, cm, tall, dim, who) => {
+      const own = (older[who].still && grownPic(older[who].sheet, older[who].cell, cm)) || grownPic(mini, 0, cm)
+      if (!own) return
+      const k = tall / own.tall
       g.save()
       g.globalAlpha = dim
       g.fillStyle = 'rgba(40,20,20,.28)'
       g.beginPath()
-      g.ellipse(x, floor, tall * 0.24, tall * 0.035, 0, 0, 7)
+      g.ellipse(x, floor, tall * 0.2, tall * 0.03, 0, 0, 7)
       g.fill()
-      g.drawImage(img, x - size / 2, floor - size * FOOT, size, size)
+      g.imageSmoothingEnabled = true
+      g.drawImage(own.pic, x - own.x * k, floor - own.foot * k, own.pic.width * k, own.pic.height * k)
       g.restore()
+    }
+    // 부모의 키는 가운데 문틀에 그은 금으로 남아 있다.
+    for (const [cm, who] of [[dad, '아빠'], [mom, '엄마']]) {
+      const at = floor - high(cm)
+      dotted(g, (p) => fill(p, '#5a3418', w * 0.43, at - 2, w * 0.14, 5))
+      print(g, `${who} ${Math.round(cm)}`, w * 0.503, at - w * 0.013, w * 0.032, '#3f220f')
     }
     const mark = (x0, x1, tall, text, col) => {
       const at = floor - tall
       dotted(g, (p) => fill(p, col, x0, at - 3, x1 - x0, 6))
-      print(g, text, x0 < w * 0.4 ? w * 0.25 : w * 0.77, at - w * 0.018, w * 0.039, col)
+      print(g, text, x0 < w * 0.4 ? w * 0.245 : w * 0.775, at - w * 0.018, w * 0.039, col)
     }
     if (then) {
-      stand(kidMini(), w * 0.21, tallest * (1 - gap), 0.75, 0)
-      mark(w * 0.08, w * 0.56, tallest * (1 - gap), `${grade} 3월 ${then}cm`, '#7a5b4a')
+      stand(kidMini(), w * 0.21, then, high(then), 0.75, 0)
+      mark(w * 0.08, w * 0.43, high(then), `${grade} 3월 ${then}cm`, '#7a5b4a')
     }
-    stand(nextMini(y), then ? w * 0.79 : w * 0.72, tallest * (1 - gap * (1 - k)), 1, 1)
+    stand(nextMini(y), then ? w * 0.79 : w * 0.72, now, high(then ? then + (now - then) * k : now), 1, 1)
     if (k > 0.98) {
-      mark(w * 0.44, w * 0.92, tallest, `지금 ${now}cm`, '#a8322a')
+      mark(w * 0.57, w * 0.92, high(now), `지금 ${now}cm`, '#a8322a')
       if (then) {
         const up = Math.round((now - then) * 10) / 10
         dotted(g, (p) => slab(p, '#fff6d8', w * 0.4, floor - w * 0.15, w * 0.2, w * 0.066))
@@ -3477,7 +3372,7 @@ const {
   const heightSlip = (slip) =>
     `<div class="yr-slip yr-tall"><i></i><div><h3>키 재는 날</h3><p class="yr-cm"><b>${Number(slip.cm).toFixed(1)}</b>cm` +
     (slip.diff > 0 ? `<em class="yr-up" style="--i:1">▲${slip.diff}</em>` : '') +
-    `</p>${slip.line ? `<p>${quote(slip.line)}</p>` : ''}</div></div>`
+    `</p>${slip.why ? `<p class="yr-why">${slip.why}</p>` : ''}${slip.line ? `<p>${quote(slip.line)}</p>` : ''}</div></div>`
 
   return {
     holidayView,

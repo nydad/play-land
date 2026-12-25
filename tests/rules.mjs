@@ -4759,17 +4759,19 @@ test('월급: 해마다 3월에 오르고 생활비도 늘고, 승진은 발표�
     const up = e.sum(s.salary) - pay
     assert(up >= 11 && up <= 60, `${diff}: ${up}`)
     // 승진한 집
-    Object.assign(s, { turn: 66, week: 0, queue: [] })
+    Object.assign(s, { turn: 70, week: 0, queue: [] })
     delete s.flags.raise
     delete s.flags.raise2
     Object.assign(s.flags, { rise: 1, riseWin: true })
-    s.seen['r-rise-win'] = 66
-    const before = s.salary[0]
-    e.closeMonth(s)
-    assert.equal(s.salary[0] - before, 38)
-    s.seen['r-rise-win'] = s.turn
-    e.closeMonth(s)
-    assert.equal(s.salary[0] - before, 38)
+    // 1월 말에는 승진분만, 2월 말에는 3월에 오르는 월급과 생활비가 더해진다. 발표를 또 봐도 승진분은 한 번뿐이다.
+    const before = [...s.salary],
+      living = s.living,
+      [mine, other, prices] = [[13, 8, 17], [9, 6, 12], [7, 4, 8]][diff]
+    for (const [turn, add, more, cost] of [[71, 38, 0, 0], [72, 38 + mine, other, prices], [73, 38 + mine, other, prices]]) {
+      s.seen['r-rise-win'] = s.turn
+      e.closeMonth(s)
+      assert.deepEqual([s.turn, ...s.salary, s.living], [turn, before[0] + add, before[1] + more, living + cost])
+    }
   }
 })
 // ── 성향에 맞는 일이 조금 더 자주 ──

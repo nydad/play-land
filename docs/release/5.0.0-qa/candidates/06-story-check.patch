@@ -1,0 +1,80 @@
+diff --git a/game/story/affairs-m.js b/game/story/affairs-m.js
+index adbb4717..af2fa6a2 100644
+--- a/game/story/affairs-m.js
++++ b/game/story/affairs-m.js
+@@ -27,7 +27,7 @@
+     high = (s) => s.turn >= 84
+
+   affairs.newkid = {
+-    name: '새로운 반에 친구가 없다',
++    name: '새 반에 친구가 없다',
+     who: 'child',
+     kind: 'peer',
+     shun: true,
+diff --git a/game/story/stories-r.js b/game/story/stories-r.js
+index a8823585..e08caf79 100644
+--- a/game/story/stories-r.js
++++ b/game/story/stories-r.js
+@@ -1137,7 +1137,7 @@ const storiesR = (() => {
+       topic: '직장',
+       place: 'office',
+       who: 'boss',
+-      tone: 'talk',
++      tone: 'listen',
+       title: '올해 승진 대상자',
+       text: (s) =>
+         '박 부장이 올해 차장 승진 대상자에 내 이름이 있다고 했다. 붙으면 월급이 38만 원 오른다. ' +
+@@ -1258,10 +1258,10 @@ const storiesR = (() => {
+           mark: '묻기', plain: true,
+           next: 'r-rise-again:9',
+           fx: '정보+3 체력-3 짜증+2',
+-          then: '박 부장이 발표 자료를 꺼내서 모자란 데를 하나씩 짚어 줬다. 듣기 싫은 말인데 다 맞는 말이라 받아 적었다. 내년 가을에 다시 볼 종이라 서랍 맨 위에 넣었다.',
++          then: '박 부장이 발표 자료의 빈틈을 짚었다. 듣기 싫지만 다 맞는 말이었다. 받아 적다 보니 종이 뒷면은 진학 설명회 안내장이었다. “그거 자네도 가 봐. 나도 작년에 갔어.”',
+           place: 'office',
+           who: 'boss',
+-          tone: 'talk',
++          tone: 'listen',
+         },
+       ],
+     },
+@@ -1273,7 +1273,7 @@ const storiesR = (() => {
+       topic: '직장',
+       place: 'office',
+       who: 'boss',
+-      tone: 'talk',
++      tone: 'listen',
+       title: '두 번째 승진 심사',
+       text: '작년에 떨어진 차장 승진 심사가 돌아왔다. 박 부장은 올해는 점수가 더 좋다고 한다. 여기서 또 떨어지면 내후년에나 차례가 온다. 저녁에 말했더니 {아이}이/가 물었다. “{나}도 재수하는 거야?”',
+       pick: [
+@@ -1375,10 +1375,10 @@ const storiesR = (() => {
+           say: '박 부장한테 뭐가 모자랐는지 묻는다',
+           mark: '묻기', plain: true,
+           fx: '정보+3 체력-3 짜증+2',
+-          then: '이유를 물었더니 자리가 하나 줄었다고 한다. 내가 못해서가 아니라는 말을 듣고 나니 오히려 속이 풀렸다. 퇴근 시간에 가방을 들고 바로 일어났다.',
++          then: '올해는 자리가 하나 줄었단다. 내 탓은 아니라니 속이 좀 풀렸다. 같이 퇴근하는 길에 박 부장한테 물었다. “따님 다니는 학원은 보강을 어떻게 해 줘요?” 버스를 두 대 보냈다.',
+           place: 'office',
+           who: 'boss',
+-          tone: 'talk',
++          tone: 'listen',
+         },
+       ],
+     },
+diff --git a/tools/story_check.mjs b/tools/story_check.mjs
+index 83ab610b..14bf8af8 100644
+--- a/tools/story_check.mjs
++++ b/tools/story_check.mjs
+@@ -969,7 +969,13 @@ if (files.includes('slides.js')) {
+     checkWhy(w, text)
+     // 넘었다고 적은 수는 조건이 보는 수다.
+     const first = /\d\d/.exec(String(text))?.[0]
+-    if (first && /\d\d/.test(String(test)) && !String(test).includes(first)) errors.push(`${w}: 글은 ${first}, 조건은 ${/\d\d/.exec(String(test))[0]} 이다`)
++    if (key.startsWith('윗점수')) {
++      // 이 네 줄에서 −99는 쪽지를 보낸 적 없는 달이다. 실제 과목 평균은 topBlock이 검사한다.
++      const block = /function topBlock\(s\) \{([\s\S]*?)\n\}/.exec(codeOf('course.js'))?.[1]
++      const score = /mean\(skills\.slice\(0, 5\)\.map\(\(k\) => s\[k\]\)\)\s*<\s*(\d+)/.exec(block || '')?.[1]
++      if (!String(test).includes('topBlock(s)') || !score || !first || first !== score)
++        errors.push(`${w}: 글은 ${first}, topBlock의 다섯 과목 조건은 ${score} 이다`)
++    } else if (first && /\d\d/.test(String(test)) && !String(test).includes(first)) errors.push(`${w}: 글은 ${first}, 조건은 ${/\d\d/.exec(String(test))[0]} 이다`)
+   }
+   if (!get("typeof clingLines !== 'undefined' && typeof clingWhy !== 'undefined'")) blanks.push('slides.js clingLines, clingWhy: 없다')
+   else {

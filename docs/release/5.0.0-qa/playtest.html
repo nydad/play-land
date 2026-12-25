@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>한 판의 기억 · 학부모 1회차 플레이테스트</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f2e9;color:#302938;font:16px/1.6 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','맑은 고딕','Noto Sans KR',system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}button,input,select,textarea{font:inherit;color:inherit;min-width:0}button,select,label:has(input){cursor:pointer}
+button{padding:10px 16px;border:1px solid #afa5a2;border-radius:10px;background:#fffdfa;font-size:14px;font-weight:700;min-height:45px}button:hover{background:#efe8dc}button.ink,[role=tab][aria-selected=true]{background:#332841;color:#fff;border-color:#332841}button.ink:hover{background:#504464}button.main{background:#0c655d;color:#fff;border-color:#0c655d;font-size:16px;padding:13px 24px}button.main:hover{background:#164e49}button:disabled{opacity:.55;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #c45629;outline-offset:3px}
+header{background:#342940;color:white}header>div,main,footer{max-width:1010px;margin:auto;padding:22px clamp(15px,4vw,40px)}header>div,.flex,.right,.brand,.tabs{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header>div,.split{justify-content:space-between}.brand{font-size:17px;font-weight:800;line-height:1.37}.brand span{font-size:11px;letter-spacing:.13em;color:#ddcfe2;display:block}.tabs{gap:5px;background:#f0e9de;padding:4px;border-radius:13px}.tabs button{border:0;background:transparent;color:#40374b;padding:8px 14px;min-height:42px}.lead{font-size:13px;letter-spacing:.08em;color:#16665e;font-weight:800;padding-top:5px}h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.28;margin:8px 0 13px}h2{font-size:21px;margin:0 0 9px;line-height:1.38;letter-spacing:-.028em}p{margin:4px 0 10px}small,.sub{display:block;color:#645967;font-size:14px}strong{font-weight:800}section,aside,fieldset{min-width:0;margin:0;padding:0;border:none}section[hidden],[hidden]{display:none!important}
+.card,aside{border:1px solid #ded5c8;background:#fffefa;border-radius:16px;padding:clamp(16px,3vw,26px);margin:17px 0;box-shadow:0 3px 0 #ece6da}.idgrid,.grid,.summary{display:grid;grid-template-columns:1fr 1fr;gap:14px}.idgrid{grid-template-columns:1fr 1.2fr 1.38fr}.idgrid>*,.grid>*,.summary>*{min-width:0}
+label,legend{display:block;line-height:1.47;font-weight:700;font-size:15px}legend{font-size:17px;margin-bottom:12px}.field{margin-top:15px}.field:first-child{margin-top:0}input:not([type=checkbox],[type=radio]),textarea,select{appearance:auto;border:1px solid #bcb1ac;border-radius:9px;padding:9px 11px;width:100%;margin-top:6px;background:#fff;min-height:46px;font-size:16px;font-weight:500}input[type=checkbox],input[type=radio]{height:21px;width:21px;margin:0;flex-shrink:0;accent-color:#0c655d}label:has(input[type=checkbox]),label:has(input[type=radio]){display:flex;align-items:center;gap:9px;font-weight:500;min-height:43px}label small{font-weight:400}.idrow{display:flex;gap:6px;align-items:end}.idrow>button{padding:10px 11px;flex-shrink:0;font-size:13px}.note{color:#786343;background:#fff5d9;padding:12px 15px;border-radius:10px;font-size:14px}.answer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.answer input[type=number]{width:100px;text-align:center;font-size:25px;font-weight:750;margin:0}.answer b{font-weight:600;color:#655b6c;margin-right:15px}
+textarea{resize:vertical;min-height:88px}.choices{display:flex;gap:6px 11px;flex-wrap:wrap}.choices label{border-radius:9px;padding:5px 11px;border:1px solid #d4c9bc;background:#fff}.choices label:has(:checked){background:#e4f4ed;border-color:#187066}.right{justify-content:end}.alert{background:#e4f4ed;color:#13473d;padding:14px 18px;margin:14px 0;border-radius:11px;font-size:15px}.alert:empty{display:none}.bad{background:#fbe4e0;color:#8f2d1b}
+.summary{grid-template-columns:repeat(4,1fr);gap:10px;margin-top:15px}.stat{padding:13px 16px;background:#e9f3ed;border-radius:12px}.stat span{display:block;color:#275247;font-size:13px}.stat b{font-size:clamp(20px,3.4vw,31px);letter-spacing:-.045em;font-variant-numeric:tabular-nums}.stat:nth-child(1){background:#332841;color:#fff}.stat:nth-child(1) span{color:#f7d28e}
+h3{font-size:16px;margin:17px 0 7px}.bars{display:grid;gap:7px;margin:12px 0 18px}.bar{display:grid;gap:8px;grid-template-columns:82px 1fr 50px;align-items:center;font-size:14px;font-variant-numeric:tabular-nums}.bar b{text-align:right}.track{height:16px;background:#ebe9ea;border-radius:4px;overflow:hidden}.track i{display:block;background:#147a6f;height:100%;border-radius:4px}
+summary{cursor:pointer;font-size:15px;font-weight:700;min-height:44px;padding:8px 0}details>p{font-size:14px;color:#675b65}footer{border-top:1px solid #d5cbbe;color:#65586a;font-size:13px;margin-top:20px}.wrap{overflow-x:auto;margin:12px 0}table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid #ded8cf;text-align:left;vertical-align:top;padding:10px 9px;white-space:nowrap}th{color:#65586a;background:#f5f1e9}td.wide{white-space:normal;min-width:145px;max-width:315px}.danger{border-color:#bd8e80;color:#802d1c}.filter{min-width:min(100%,185px)}
+@media(max-width:690px){.idgrid,.grid{grid-template-columns:1fr;gap:13px}.summary{grid-template-columns:1fr 1fr}header>div{padding-top:15px;padding-bottom:15px}.tabs{width:100%;display:grid;grid-template-columns:1fr 1fr}.tabs button{padding:7px 5px}.right button{width:100%}.answer label{width:100%}.choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}.choices>label{padding:6px 8px;font-size:14px}.card,aside{margin:13px 0}.stat{padding:11px 12px}.filter{flex:1 1 130px}.bar{grid-template-columns:70px 1fr 38px}.right{gap:8px}}
+@media(max-width:360px){.choices{grid-template-columns:1fr}.card,aside{padding:13px}.brand{font-size:16px}.tabs button{font-size:13px}}
+@media print{body{background:#fff;font-size:11pt}header,.tabs,.right,footer,.tools,.action,#flash,.help{display:none}.card{box-shadow:none;break-inside:avoid}.wrap{overflow:visible}td,th{white-space:normal;font-size:8pt}td.wide{min-width:auto}main{padding:0}}
+</style></head>
+<body>
+<header><div><div class="brand"><svg width="42" height="42" viewBox="0 0 38 38" aria-hidden="true" shape-rendering="crispEdges"><path fill="#f7d28e" d="M1 9h4V5h28v4h4v22h-4v4H5v-4H1z"/><path fill="#fdf9ef" d="M5 13h28v18H5z"/><path fill="#209282" d="M9 1h5v8H9zm15 0h5v8h-5z"/><path fill="#bc4d39" d="M11 18h6v3h4v-3h6v6h-3v3h-3v2h-4v-2h-3v-3h-3z"/></svg><div><span>학부모 1회차</span>한 판의 기억</div></div>
+<div role="tablist" class="tabs" aria-label="기록과 집계">
+<button type="button" id="inTab" role="tab" aria-controls="inPanel" aria-selected="true">참가자 기록</button>
+<button type="button" id="statsTab" role="tab" aria-controls="statsPanel" aria-selected="false" tabindex="-1">진행자 집계</button>
+</div></div></header>
+<main>
+<div role="status" aria-live="polite" id="flash" class="alert" tabindex="-1"></div>
+<section role="tabpanel" id="inPanel" aria-labelledby="inTab">
+<div class="lead">대학 가는 길 8년 · 플레이테스트</div>
+<h1>무슨 장면이 생각나세요?</h1>
+<p class="sub">성인 참가자가 직접 남기는 기록입니다. 중간에 그만둬도 좋습니다. 실명과 실제 학교, 자녀에 관한 정보는 적지 마세요.</p>
+<form id="response">
+<aside>
+<div class="idgrid">
+<label>버전 코드<input id="build" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9._\-]{0,31}" required placeholder="예) A" autocomplete="off"></label>
+<div><label for="code">참가 번호</label><div class="idrow"><input id="code" maxlength="18" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{1,17}" required placeholder="예) T01" autocomplete="off"><button id="random" type="button">새 번호</button></div></div>
+<label>기록 시점<select id="phase"><option value="start">시작 등록</option><option value="minute">첫 15분</option><option value="finish">첫 판 종료</option><option value="stop">첫 판 중단</option><option value="again">재도전 후</option></select></label>
+</div><p class="sub" style="margin:12px 0 0">버전과 번호는 같은 판이 끝날 때까지 유지하세요. 시작 전에 번호를 등록하면 끝까지 따라갈 수 있습니다.</p>
+</aside>
+<div id="questions" hidden>
+<section class="card">
+<fieldset><legend>지금까지 얼마나 재미있었나요?</legend>
+<div class="answer"><input id="score" type="number" min="0" max="100" step="1" aria-label="재미 점수 0점에서 100점" inputmode="numeric" placeholder="점수">
+<b>/ 100</b><label><input type="checkbox" id="skip">점수를 남기지 않을게요</label></div>
+<small>0점은 전혀 재미없다, 100점은 아주 재미있다입니다. 지금 드는 생각을 정수로 적어 주세요.</small></fieldset>
+<fieldset class="field"><legend>이 가족을 한 번 더 만나고 싶나요?</legend>
+<div class="choices" id="return"><label><input type="radio" name="again" value="yes">다시 하고 싶다</label><label><input type="radio" name="again" value="unsure">아직 모르겠다</label><label><input type="radio" name="again" value="no">여기까지가 좋다</label></div></fieldset>
+</section>
+<section class="card">
+<h2>기억나는 만큼만 적어 주세요</h2>
+<label class="field">장면 하나와 그때 내 선택<textarea id="moment" maxlength="240" placeholder="어떤 일이 있었나요? 선택 뒤에 무슨 일이 생겼나요?"></textarea></label>
+<label class="field">아쉬웠거나 손을 놓게 된 순간<textarea id="friction" maxlength="240" placeholder="없으면 비워 두세요."></textarea></label>
+<div class="grid field">
+<label>마지막으로 본 구간<select id="period"><option value="">선택하지 않음</option><option>시작 화면</option><option>초등학교</option><option>중학교</option><option>고1·고2</option><option>고3·원서</option><option>재수</option><option>졸업·결말</option><option>둘째·다음 세대</option></select></label>
+<label>이번 판 누적 시간 <span class="sub" style="display:inline">선택</span><input id="minutes" type="number" min="0" max="5000" step="1" inputmode="numeric" placeholder="분"></label>
+</div>
+<label class="field">다음 판에서 한 가지만 바뀐다면?<select id="next"><option value="">선택하지 않음</option><option>아이의 말과 표정</option><option>배우자와 집안일</option><option>학원비와 부모의 시간</option><option>같은 장면의 반복</option><option>읽는 양과 진행 속도</option><option>미니게임과 조작</option><option>입시 정보와 원서</option><option>결말과 나의 선택</option><option>그림과 화면 배치</option><option>저장과 복귀</option><option>다른 부분</option><option>그대로도 좋다</option></select></label>
+</section>
+</div>
+<div class="note" id="beginNote">시작할 때는 참가 번호와 버전만 적습니다. 15분 후와 종료 또는 중단 때 같은 번호로 돌아와 주세요.</div>
+<label class="field"><input type="checkbox" id="consent" required>만 18세 이상이며 익명 기록을 검수에 사용하는 데 동의합니다.</label>
+<div class="right field"><button type="button" id="newForm">입력 비우기</button><button class="main" id="submit" type="submit">시작 등록</button></div>
+</form>
+</section>
+<section role="tabpanel" id="statsPanel" aria-labelledby="statsTab" hidden>
+<div class="lead">진행자용 · 버전과 시점 분리</div>
+<h1>마지막까지 남은 사람과 떠난 사람</h1>
+<p class="sub">참가 전에 목표와 다른 사람의 응답을 보여 주지 마세요. 운영자 탭은 같은 기기에서 열 수 있으므로 여러 참가자가 함께 쓸 때에는 한 사람씩 따로 내보내세요.</p>
+<div class="card">
+<div class="flex split"><h2 id="caption">기록 없음</h2><div class="flex">
+<label class="filter">버전<select id="filter"></select></label>
+<label class="filter">시점<select id="kind"><option value="terminal">첫 판 종료와 중단</option><option value="minute">첫 15분</option><option value="again">재도전 후</option><option value="finish">첫 판 종료만</option><option value="stop">첫 판 중단만</option></select></label>
+</div></div>
+<div id="board"></div>
+</div>
+<div class="card" id="summaries"><h2>첫 판을 마친 사람과 중단한 사람</h2><small>한 버전에서 같은 참가 번호를 한 번만 셉니다. 시작만 등록한 사람과 점수를 유보한 사람도 표시합니다.</small><div class="wrap" id="versions"></div></div>
+<div class="card"><h2>기록 관리</h2>
+<p id="total" class="sub"></p><div class="flex tools"><button id="json" type="button" class="ink">JSON 저장</button><button id="csv" type="button">CSV 저장</button><button id="open" type="button">JSON 합치기</button><input id="pick" type="file" accept=".json,application/json" hidden><button id="print" type="button">집계 인쇄</button></div>
+<details><summary>선택한 응답과 메모 확인</summary><div class="wrap" id="entries"></div></details>
+<details><summary>계산 방법과 보관 안내</summary>
+<p>유효한 직접 입력 점수의 산술평균을 씁니다. 점수 유보는 0점으로 환산하지 않습니다. 0점 응답은 빠지지 않습니다. 중간 50% 범위는 값 사이를 직선으로 보간한 25·75백분위수입니다. 소수점은 표시할 때만 반올림합니다.</p>
+<p>첫 판은 종료와 중단을 한 집계로 봅니다. 시작과 15분 응답으로 같은 참가자가 두 번 세어지지 않습니다. 첫 판 응답 중 평점 평균이 95점을 실제로 초과했는지만 표시합니다. 참가자가 적거나 미응답이 있으면 다른 팀과 함께 다시 검증하세요. 표본으로 전체 구매자의 반응을 단정하지 않습니다.</p>
+<p>CSV는 스프레드시트용이며 JSON이 원본입니다. 중복 내용은 한 번만 가져오고 같은 번호의 서로 다른 응답은 모아서 덮어쓰지 않습니다. 실제 이름이나 연락처가 있는 파일을 가져오지 마세요. 브라우저 저장은 기본으로 꺼져 있습니다.</p></details>
+<div class="right tools"><button type="button" id="delete" class="danger">현재 기록 모두 비우기</button></div>
+</div></section>
+<aside class="help"><label><input type="checkbox" id="keep">이 브라우저에만 기록 보관</label><small id="keeping">현재 창에서만 유지됩니다. 닫거나 새로고침하기 전에 진행자 집계에서 JSON으로 저장하세요.</small></aside>
+</main>
+<footer>학부모 1회차 · 오프라인 플레이테스트 &nbsp; / &nbsp; 게임과 별도로 작동합니다. 입력한 정보는 전송되지 않습니다.</footer>
+<script>
+'use strict'
+
+const el=id=>document.getElementById(id)
+const phases={start:'시작 등록',minute:'첫 15분',finish:'첫 판 종료',stop:'첫 판 중단',again:'재도전 후'}
+const answer={yes:'다시 하고 싶다',no:'여기까지가 좋다',unsure:'모름','':'—'}
+const optional={period:[...el('period').options].map(x=>x.value),next:[...el('next').options].map(x=>x.value)}
+const storageKey='hakbumo-study-v1',ver='hakbumo-feedback/1',max=12000
+const keys=['build','code','phase','score','again','period','minutes','moment','friction','next']
+const terminal=r=>r.phase==='finish'||r.phase==='stop'
+const unique=r=>JSON.stringify([r.build,r.code,terminal(r)?'first':r.phase])
+const blank=()=>({score:null,again:'',period:'',minutes:null,moment:'',friction:'',next:''})
+const tag=(name,txt,cls='')=>{const x=document.createElement(name);if(txt!=null)x.textContent=txt;if(cls)x.className=cls;return x}
+let entries=[],pending=false
+function flash(text,problem=false){
+ const t=el('flash')
+ t.textContent=text
+ t.classList.toggle('bad',problem)
+ if(text)t.focus()
+}
+function valid(record){
+ if(!record||typeof record!=='object'||Array.isArray(record))throw Error('기록 형식을 확인하세요.')
+ if(Object.keys(record).length!==keys.length||keys.some(k=>!Object.hasOwn(record,k)))throw Error('저장 항목이 맞지 않습니다.')
+ const r=Object.fromEntries(keys.map(k=>[k,record[k]]))
+ if(typeof r.build!=='string'||!/^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/.test(r.build))throw Error('버전은 영문 또는 숫자로 시작하는 32자 안쪽의 코드입니다.')
+ if(typeof r.code!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_-]{1,17}$/.test(r.code))throw Error('참가 번호는 영문 또는 숫자로 시작하는 2~18자입니다.')
+ r.code=r.code.toUpperCase()
+ if(typeof r.phase!=='string'||!Object.hasOwn(phases,r.phase)||typeof r.again!=='string'||!Object.hasOwn(answer,r.again))throw Error('응답 종류가 맞지 않습니다.')
+ for(const [k,opts]of Object.entries(optional))if(!opts.includes(r[k]))throw Error('선택지가 맞지 않습니다.')
+ for(const [k,v]of [['score',100],['minutes',5000]])if(r[k]!==null&&(!Number.isSafeInteger(r[k])||r[k]<0||r[k]>v))throw Error('점수와 시간은 지정된 범위의 정수로 적어 주세요.')
+ for(const k of ['moment','friction'])if(typeof r[k]!=='string'||r[k].length>240||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(r[k]))throw Error('메모는 240자 이내여야 합니다.')
+ if(r.phase==='start'&&Object.entries(blank()).some(([k,v])=>r[k]!==v))throw Error('시작 기록에는 점수나 메모를 넣을 수 없습니다.')
+ return r
+}
+function combined(current,batch){
+ if(!Array.isArray(batch)||batch.length>max)throw Error('가져올 기록 수가 올바르지 않습니다.')
+ const map=new Map(current.map(x=>[unique(x),x]))
+ for(const item of batch){
+   const r=valid(item),key=unique(r)
+   if(map.has(key)&&JSON.stringify(map.get(key))!==JSON.stringify(r))throw Error('같은 버전과 참가 번호에 다른 응답이 있습니다. 원래 기록을 유지했습니다. '+r.build+' · '+r.code+' · '+phases[r.phase])
+   map.set(key,r)
+ }
+ if(map.size>max)throw Error('한 창에서는 최대 12,000건까지 모을 수 있습니다.')
+ return [...map.values()]
+}
+const content=rows=>JSON.stringify({format:ver,rows})
+function importText(raw){
+ const data=JSON.parse(raw.replace(/^\uFEFF/,''))
+ if(data?.format!==ver||!Array.isArray(data.rows))throw Error('이 도구에서 받은 JSON을 선택하세요.')
+ return combined(entries,data.rows)
+}
+function persist(){
+ if(!el('keep').checked)return true
+ try{
+  localStorage.setItem(storageKey,content(entries))
+  el('keeping').textContent='현재 브라우저에 보관 중입니다. 다른 기기로 옮길 때 JSON으로 저장하세요.'
+  return true
+ }catch{
+  el('keep').checked=false
+  el('keeping').textContent='브라우저에 쓰지 못했습니다. 현재 창에서 JSON을 저장해 주세요. 전에 저장한 사본이 있을 수 있습니다.'
+  return false
+ }
+}
+function setPhase(reset=false){
+ const first=el('phase').value==='start'
+ el('questions').hidden=first;el('beginNote').hidden=!first
+ if(reset){
+  el('score').value='';el('skip').checked=false
+  for(const x of ['minutes','moment','friction','period','next'])el(x).value=''
+  for(const i of document.getElementsByName('again'))i.checked=false
+  el('consent').checked=false
+ }
+ el('score').required=!first&&!el('skip').checked
+ el('score').disabled=first||el('skip').checked
+ el('minutes').disabled=first
+ el('submit').textContent=first?'시작 등록':'응답 기록'
+}
+el('phase').onchange=()=>{setPhase();flash('')}
+el('skip').onchange=()=>{if(el('skip').checked)el('score').value='';setPhase()}
+el('random').onclick=()=>{el('code').value='T'+Array.from(crypto.getRandomValues(new Uint8Array(5)),b=>b.toString(16).padStart(2,'0')).join('').toUpperCase();flash('')}
+function filled(){return ['score','moment','friction','minutes','period','next'].some(k=>el(k).value!=='')||el('skip').checked||!!document.querySelector('[name=again]:checked')}
+el('newForm').onclick=()=>{
+ if(filled()&&!confirm('아직 제출하지 않은 입력을 비울까요?'))return
+ const build=el('build').value
+ el('response').reset();el('build').value=build
+ setPhase(true);flash('');el('code').focus()
+}
+el('response').onsubmit=ev=>{
+ ev.preventDefault()
+ try{
+  const base={build:el('build').value.trim(),code:el('code').value.trim().toUpperCase(),phase:el('phase').value}
+  if(!el('consent').checked)throw Error('성인 참가자의 기록 동의를 확인하세요.')
+  if(base.phase==='start'&&filled())throw Error('점수나 메모가 있습니다. 응답할 시점을 선택하거나 입력을 먼저 비워 주세요.')
+  if(base.phase!=='start'&&!el('skip').checked&&el('score').value==='')throw Error('재미 점수를 입력하거나 유보를 선택하세요.')
+  const info=base.phase==='start'?blank():{
+    score:el('skip').checked?null:el('score').valueAsNumber,
+    again:document.querySelector('[name=again]:checked')?.value||'',
+    minutes:el('minutes').value===''?null:el('minutes').valueAsNumber,
+    moment:el('moment').value.trim(),friction:el('friction').value.trim(),
+    period:el('period').value,next:el('next').value
+  }
+  const r=valid({...base,...info})
+  if(entries.some(x=>unique(x)===unique(r)))throw Error('이 번호의 같은 시점 응답이 있습니다. 첫 판 종료와 중단은 한 번만 기록됩니다.')
+  entries=combined(entries,[r]);pending=true
+  const saved=persist()
+  el('code').value=base.code
+  el('phase').value={start:'minute',minute:'finish',finish:'again',stop:'again',again:'start'}[base.phase]
+  if(base.phase==='again')el('code').value=''
+  setPhase(true)
+  flash(base.build+' · '+base.code+' · '+phases[base.phase]+' 기록을 마쳤습니다. '+(saved?'진행자에게 알려 주세요.':'현재 창에서만 유지됩니다. JSON을 저장하세요.'),!saved)
+ }catch(e){flash(e.message,true)}
+}
+function selectTab(stats){
+ el('inPanel').hidden=stats;el('statsPanel').hidden=!stats
+ for(const id of ['inTab','statsTab']){
+  const on=stats===(id==='statsTab')
+  el(id).setAttribute('aria-selected',String(on));el(id).tabIndex=on?0:-1
+ }
+ flash('')
+ if(stats)render()
+}
+for(const id of ['inTab','statsTab']){
+ el(id).onclick=()=>selectTab(id==='statsTab')
+ el(id).onkeydown=ev=>{
+  if(!['ArrowRight','ArrowLeft','Home','End'].includes(ev.key))return
+  ev.preventDefault()
+  const state=ev.key==='End'||(ev.key!=='Home'&&id==='inTab')
+  selectTab(state);el(state?'statsTab':'inTab').focus()
+ }
+}
+const showNum=n=>n===null?'—':Number(n.toFixed(2)).toLocaleString('ko-KR',{maximumFractionDigits:2})
+function measure(rows){
+ const v=rows.filter(x=>x.score!==null).map(x=>x.score).sort((a,b)=>a-b)
+ const sum=v.reduce((a,b)=>a+b,0),n=v.length
+ const q=p=>{
+  if(!n)return null
+  const at=(n-1)*p,lo=Math.floor(at)
+  return v[lo]+(v[Math.ceil(at)]-v[lo])*(at-lo)
+ }
+ const say=rows.filter(x=>x.again!=='')
+ return {n,sum,count:rows.length,yes:say.filter(x=>x.again==='yes').length,answer:say.length,
+         mean:n?sum/n:null,med:q(.5),lo:q(.25),hi:q(.75),missing:rows.length-n,over:n>0&&sum>95*n,
+         bins:[[0,39],[40,59],[60,79],[80,89],[90,95],[96,100]].map(([a,b])=>[a+'~'+b,v.filter(x=>x>=a&&x<=b).length])}
+}
+function bars(list,n){
+ const root=tag('div',null,'bars')
+ for(const [name,count] of list){
+  const row=tag('div',null,'bar'),track=tag('div',null,'track'),line=tag('i')
+  line.style.width=(n?Math.min(100,count/n*100):0)+'%'
+  track.append(line);row.append(tag('span',name),track,tag('b',count+'명'));root.append(row)
+ }
+ return root
+}
+function table(headers,rows,action=false){
+ const box=tag('table'),head=tag('thead'),headrow=tag('tr'),body=tag('tbody')
+ for(const h of headers){const th=tag('th',h);th.scope='col';headrow.append(th)}
+ head.append(headrow)
+ for(const row of rows){
+  const tr=tag('tr')
+  for(const [i,v]of row.entries()){
+   const td=tag('td',null,action&&[5,6,7].includes(i)?'wide':'')
+   if(v instanceof HTMLElement)td.append(v);else td.textContent=v??'—'
+   tr.append(td)
+  }
+  body.append(tr)
+ }
+ box.append(head,body);return box
+}
+function stat(key,val){
+ const x=tag('div',null,'stat');x.append(tag('span',key),tag('b',val));return x
+}
+function render(){
+ const versions=[...new Set(entries.map(r=>r.build))].sort(),keep=el('filter').value
+ el('filter').replaceChildren(...versions.map(v=>new Option(v,v)))
+ if(versions.includes(keep))el('filter').value=keep
+ const b=el('filter').value,kind=el('kind').value,base=entries.filter(r=>r.build===b)
+ const rows=base.filter(r=>kind==='terminal'?terminal(r):r.phase===kind),v=measure(rows)
+ el('caption').textContent=b?b+' · '+el('kind').selectedOptions[0].text:'기록 없음'
+ const board=el('board')
+ board.replaceChildren()
+ const metric=tag('div',null,'summary')
+ metric.append(stat('재미 평균',showNum(v.mean)),stat('중앙값',showNum(v.med)),stat('입력 / 응답',v.n+' / '+v.count),stat('재도전 희망 / 답변',v.yes+' / '+v.answer))
+ board.append(metric)
+ if(!v.n)board.append(tag('p','아직 점수가 없습니다. 미응답과 유보를 0점으로 계산하지 않습니다.','note'))
+ else{
+  board.append(tag('p','중간 50% 범위 '+showNum(v.lo)+'~'+showNum(v.hi)+'점 · 점수 유보 '+v.missing+'명 · 점수 합계 '+v.sum+'점','sub'))
+  if(kind==='terminal'){
+   const stopped=rows.filter(x=>x.phase==='stop')
+   const group=measure(stopped)
+   const t=(v.over?'이 표본의 첫 판 평균은 95점을 넘었습니다.':'이 표본의 첫 판 평균은 95점 이하입니다.')+
+    ' 종료 '+(rows.length-stopped.length)+'명, 중단 '+stopped.length+'명'+(group.n?'(응답 평균 '+showNum(group.mean)+'점)':'')+'.'
+   board.append(tag('p',t+' 버전별 미응답도 같이 확인하세요.','note'))
+  }
+  board.append(tag('h3','점수 분포'),bars(v.bins,v.n))
+ }
+ const asks=new Map()
+ for(const row of rows)if(row.next)asks.set(row.next,(asks.get(row.next)||0)+1)
+ if(asks.size)board.append(tag('h3','다음 판에서 바꿀 한 가지'),bars([...asks].sort((a,b)=>b[1]-a[1]),rows.length))
+ const records=rows.map(r=>{
+   const del=tag('button','삭제','danger action')
+   del.type='button';del.setAttribute('aria-label',r.code+' '+phases[r.phase]+' 응답 삭제')
+   del.onclick=()=>{
+    if(!confirm(r.code+'의 '+phases[r.phase]+' 기록만 삭제할까요?'))return
+    entries=entries.filter(x=>unique(x)!==unique(r));pending=true;persist();render();flash('한 건을 삭제했습니다.')
+   }
+   return [r.code,phases[r.phase],r.score??'유보',r.minutes,answer[r.again],r.moment,r.friction,r.next,r.period,del]
+ })
+ el('entries').replaceChildren(rows.length?table(['번호','시점','점수','분','다시','기억','아쉬움','변경 희망','구간','관리'],records,true):tag('p','해당하는 기록이 없습니다.'))
+ const groups=versions.map(build=>{
+  const all=entries.filter(x=>x.build===build),first=all.filter(terminal),u=measure(first)
+  const people=new Set(all.map(r=>r.code)),end=new Set(first.map(r=>r.code))
+  return [build,people.size,all.filter(r=>r.phase==='start').length,all.filter(r=>r.phase==='minute').length,first.filter(r=>r.phase==='finish').length,first.filter(r=>r.phase==='stop').length,people.size-end.size,u.missing,u.n,showNum(u.mean),showNum(u.med),all.filter(r=>r.phase==='again').length]
+ })
+ el('versions').replaceChildren(versions.length?table(['버전','인원','시작 등록','15분','종료','중단','첫 판 미응답','점수 유보','점수 수','평균','중앙값','재도전 응답'],groups):tag('p','가져오거나 작성한 기록이 없습니다.'))
+ el('total').textContent='전체 '+entries.length+'건 · '+versions.length+'개 버전. 저장할 때는 모든 버전과 시점을 담습니다.'
+ for(const id of ['json','csv','delete'])el(id).disabled=entries.length===0
+}
+el('filter').onchange=el('kind').onchange=render
+function download(kind,data){
+ const url=URL.createObjectURL(new Blob([data],{type:kind==='csv'?'text/csv;charset=utf-8':'application/json;charset=utf-8'}))
+ const a=tag('a')
+ a.download='hakbumo-playtest-'+entries.length+'.'+kind
+ a.href=url;document.body.append(a);a.click();a.remove()
+ setTimeout(()=>URL.revokeObjectURL(url),15000)
+}
+el('json').onclick=()=>{download('json',content(entries));pending=false;flash('JSON 저장을 요청했습니다. 다운로드한 파일을 확인하세요.')}
+function quote(value){
+ let t=value===null?'':String(value)
+ if(/^[\s\u200b\uFEFF]*[=+\-@＝＋－＠]/.test(t)||/^[\t\r\n]/.test(t))t="'"+t
+ return '"'+t.replaceAll('"','""')+'"'
+}
+el('csv').onclick=()=>{
+ const header=['버전','번호','시점','점수','재도전 의향','구간','누적 분','기억','아쉬움','변경 희망']
+ const data=[header,...entries.map(r=>keys.map(k=>k==='phase'?phases[r[k]]:k==='again'?answer[r[k]]:r[k]))]
+ download('csv','\uFEFF'+data.map(row=>row.map(quote).join(',')).join('\r\n')+'\r\n')
+}
+el('open').onclick=()=>el('pick').click()
+el('pick').onchange=async()=>{
+ try{
+  const f=el('pick').files[0];if(!f)return
+  if(f.size>16*1024*1024)throw Error('16MB 이하의 JSON을 선택하세요.')
+  const raw=await f.text(),before=entries.length,merged=importText(raw)
+  entries=merged;const count=entries.length-before
+  const saved=persist()
+  if(count)pending=true
+  render();flash('새 기록 '+count+'건을 합쳤습니다. 동일한 기록은 한 번만 셉니다.'+(saved?'':' 브라우저에 보관할 수 없습니다. JSON으로 저장하세요.'),!saved)
+ }catch(e){flash(e instanceof SyntaxError?'JSON을 읽을 수 없습니다. 원래 기록을 유지했습니다.':e.message,true)}
+ finally{el('pick').value=''}
+}
+el('delete').onclick=()=>{
+ if(!confirm('전체 버전의 '+entries.length+'건을 이 창과 브라우저에서 비울까요? 저장한 JSON 파일은 유지됩니다.'))return
+ try{localStorage.removeItem(storageKey)}catch{
+   if(el('keep').checked){flash('브라우저 보관 기록을 지울 수 없습니다. 사이트 설정에서 확인해 주세요.',true);return}
+ }
+ entries=[];pending=false;render();flash('이 창의 기록을 비웠습니다.')
+}
+el('keep').onchange=()=>{
+ if(el('keep').checked){
+  try{
+   const stored=localStorage.getItem(storageKey)
+   if(stored)entries=importText(stored)
+  }catch{el('keep').checked=false;flash('기존 기록과 병합할 수 없습니다. 현재 창의 기록을 JSON으로 먼저 저장하세요.',true);return}
+  if(!persist())flash('브라우저에 쓰지 못했습니다. JSON으로 저장하세요.',true)
+  render()
+ }else{
+  if(entries.length&&!confirm('브라우저 보관을 끄고 저장된 사본을 지울까요? 현재 창의 기록은 유지됩니다.')){el('keep').checked=true;return}
+  try{localStorage.removeItem(storageKey)}catch{el('keep').checked=true;flash('브라우저 사본을 지울 수 없습니다.',true);return}
+  pending=entries.length>0
+  el('keeping').textContent='현재 창에서만 유지됩니다. 닫거나 새로고침하기 전에 JSON을 저장하세요.'
+ }
+}
+el('print').onclick=()=>window.print()
+function initial(){
+ el('response').reset()
+ try{
+  const raw=localStorage.getItem(storageKey)
+  if(raw){
+   entries=importText(raw);el('keep').checked=true
+   el('keeping').textContent='이 브라우저의 기록을 불러왔습니다. 같은 기기를 여러 사람이 함께 쓸 때에는 개인정보가 없도록 확인하세요.'
+  }
+ }catch{
+  el('keep').checked=false
+  el('keeping').textContent='브라우저 보관 기록을 사용할 수 없습니다. 닫기 전에 JSON을 저장하세요.'
+ }
+ setPhase(true)
+}
+window.addEventListener('beforeunload',e=>{
+ if((pending&&!el('keep').checked)||filled()){e.preventDefault();e.returnValue=''}
+})
+initial()
+</script>
+</body></html>

@@ -1,0 +1,1003 @@
+{
+ "controlChanged": 0,
+ "n": 72,
+ "full": {
+  "0": {
+   "n": 72,
+   "reg": 0,
+   "per": 1.62,
+   "worry": 0.04,
+   "red": 5.56,
+   "grade": 1.72,
+   "self": 75.92,
+   "stress": 20.86,
+   "bond": 67.35,
+   "spirit": 74.76,
+   "tired": 26.26,
+   "lessons": 3625.07,
+   "debt": 63.21,
+   "cash": 648.94,
+   "stress11": 36.57,
+   "trust11": 81.39,
+   "money11": 662.33,
+   "burn": 0,
+   "negative": 44,
+   "debtFlag": 18,
+   "repeat": 2,
+   "four": 72
+  },
+  "48": {
+   "n": 72,
+   "reg": 5.14,
+   "per": 2.39,
+   "worry": 7.47,
+   "red": 13.78,
+   "grade": 2.06,
+   "self": 74.1,
+   "stress": 26.0,
+   "bond": 65.59,
+   "spirit": 72.01,
+   "tired": 29.16,
+   "lessons": 4974.85,
+   "debt": 60.25,
+   "cash": 393.33,
+   "stress11": 36.39,
+   "trust11": 81.17,
+   "money11": 392.29,
+   "burn": 6,
+   "negative": 51,
+   "debtFlag": 14,
+   "repeat": 3,
+   "four": 72
+  },
+  "84": {
+   "n": 72,
+   "reg": 14.18,
+   "per": 3.33,
+   "worry": 23.4,
+   "red": 39.74,
+   "grade": 2.89,
+   "self": 71.43,
+   "stress": 34.25,
+   "bond": 61.32,
+   "spirit": 66.89,
+   "tired": 30.71,
+   "lessons": 6934.15,
+   "debt": 110.69,
+   "cash": 340.25,
+   "stress11": 42.51,
+   "trust11": 81.07,
+   "money11": 323.18,
+   "burn": 21,
+   "negative": 68,
+   "debtFlag": 23,
+   "repeat": 1,
+   "four": 71
+  },
+  "108": {
+   "n": 72,
+   "reg": 19.51,
+   "per": 3.77,
+   "worry": 31,
+   "red": 53.58,
+   "grade": 3.27,
+   "self": 67.32,
+   "stress": 39.94,
+   "bond": 55.45,
+   "spirit": 60.42,
+   "tired": 30.74,
+   "lessons": 8147.62,
+   "debt": 313.35,
+   "cash": 95.28,
+   "stress11": 50.18,
+   "trust11": 77.08,
+   "money11": -34.39,
+   "burn": 25,
+   "negative": 72,
+   "debtFlag": 32,
+   "repeat": 3,
+   "four": 65
+  },
+  "120": {
+   "n": 72,
+   "reg": 21.75,
+   "per": 3.97,
+   "worry": 33.46,
+   "red": 56.86,
+   "grade": 3.33,
+   "self": 65.44,
+   "stress": 41.91,
+   "bond": 53.07,
+   "spirit": 57.85,
+   "tired": 31.65,
+   "lessons": 8649.53,
+   "debt": 614.32,
+   "cash": -191.32,
+   "stress11": 57.57,
+   "trust11": 73.03,
+   "money11": -419.97,
+   "burn": 26,
+   "negative": 72,
+   "debtFlag": 56,
+   "repeat": 4,
+   "four": 63
+  }
+ },
+ "each": [
+  {
+   "diff": 0,
+   "drop": 0,
+   "n": 24,
+   "reg": 0,
+   "per": 2.34,
+   "worry": 0.08,
+   "red": 0.12,
+   "grade": 1.39,
+   "self": 78.26,
+   "stress": 24.05,
+   "bond": 71.28,
+   "spirit": 74.81,
+   "tired": 29.96,
+   "lessons": 5442.92,
+   "debt": 0,
+   "cash": 1734,
+   "stress11": 44.08,
+   "trust11": 82.62,
+   "money11": 1710.79,
+   "burn": 0,
+   "negative": 1,
+   "debtFlag": 0,
+   "repeat": 1,
+   "four": 24
+  },
+  {
+   "diff": 1,
+   "drop": 0,
+   "n": 24,
+   "reg": 0,
+   "per": 2.05,
+   "worry": 0.04,
+   "red": 8,
+   "grade": 1.65,
+   "self": 75.55,
+   "stress": 19.68,
+   "bond": 66.13,
+   "spirit": 74.47,
+   "tired": 27.57,
+   "lessons": 4110.46,
+   "debt": 90.33,
+   "cash": 138.58,
+   "stress11": 33.79,
+   "trust11": 81.04,
+   "money11": 167.92,
+   "burn": 0,
+   "negative": 21,
+   "debtFlag": 7,
+   "repeat": 1,
+   "four": 24
+  },
+  {
+   "diff": 2,
+   "drop": 0,
+   "n": 24,
+   "reg": 0,
+   "per": 0.48,
+   "worry": 0,
+   "red": 8.54,
+   "grade": 2.11,
+   "self": 73.95,
+   "stress": 18.85,
+   "bond": 64.64,
+   "spirit": 75.01,
+   "tired": 21.25,
+   "lessons": 1321.83,
+   "debt": 99.29,
+   "cash": 74.25,
+   "stress11": 31.83,
+   "trust11": 80.5,
+   "money11": 108.29,
+   "burn": 0,
+   "negative": 22,
+   "debtFlag": 11,
+   "repeat": 0,
+   "four": 24
+  },
+  {
+   "diff": 0,
+   "drop": 48,
+   "n": 24,
+   "reg": 5.17,
+   "per": 3.22,
+   "worry": 11.29,
+   "red": 0.75,
+   "grade": 1.83,
+   "self": 77.32,
+   "stress": 28.74,
+   "bond": 69.32,
+   "spirit": 71.67,
+   "tired": 32.99,
+   "lessons": 6877.79,
+   "debt": 0,
+   "cash": 979.62,
+   "stress11": 41.83,
+   "trust11": 82.75,
+   "money11": 965.58,
+   "burn": 3,
+   "negative": 4,
+   "debtFlag": 0,
+   "repeat": 2,
+   "four": 24
+  },
+  {
+   "diff": 1,
+   "drop": 48,
+   "n": 24,
+   "reg": 5.25,
+   "per": 2.82,
+   "worry": 6.71,
+   "red": 13.46,
+   "grade": 2.04,
+   "self": 73.17,
+   "stress": 25.3,
+   "bond": 64.15,
+   "spirit": 71.66,
+   "tired": 30.9,
+   "lessons": 5483.38,
+   "debt": 85,
+   "cash": 107.08,
+   "stress11": 33,
+   "trust11": 81.04,
+   "money11": 103.5,
+   "burn": 2,
+   "negative": 23,
+   "debtFlag": 6,
+   "repeat": 1,
+   "four": 24
+  },
+  {
+   "diff": 2,
+   "drop": 48,
+   "n": 24,
+   "reg": 5,
+   "per": 1.15,
+   "worry": 4.42,
+   "red": 27.12,
+   "grade": 2.32,
+   "self": 71.82,
+   "stress": 23.96,
+   "bond": 63.31,
+   "spirit": 72.7,
+   "tired": 23.6,
+   "lessons": 2563.38,
+   "debt": 95.75,
+   "cash": 93.29,
+   "stress11": 34.33,
+   "trust11": 79.71,
+   "money11": 107.79,
+   "burn": 1,
+   "negative": 24,
+   "debtFlag": 8,
+   "repeat": 0,
+   "four": 24
+  },
+  {
+   "diff": 0,
+   "drop": 84,
+   "n": 24,
+   "reg": 15,
+   "per": 4.5,
+   "worry": 37.21,
+   "red": 14.83,
+   "grade": 3.02,
+   "self": 73.79,
+   "stress": 38.96,
+   "bond": 64.53,
+   "spirit": 66.28,
+   "tired": 36.2,
+   "lessons": 9569.83,
+   "debt": 0,
+   "cash": 824.88,
+   "stress11": 49.12,
+   "trust11": 82.79,
+   "money11": 755.29,
+   "burn": 14,
+   "negative": 20,
+   "debtFlag": 0,
+   "repeat": 1,
+   "four": 23
+  },
+  {
+   "diff": 1,
+   "drop": 84,
+   "n": 24,
+   "reg": 14.04,
+   "per": 3.51,
+   "worry": 21.42,
+   "red": 41.79,
+   "grade": 2.87,
+   "self": 70.0,
+   "stress": 33.37,
+   "bond": 59.76,
+   "spirit": 66.68,
+   "tired": 31.5,
+   "lessons": 7174.54,
+   "debt": 104.58,
+   "cash": 137.58,
+   "stress11": 39.38,
+   "trust11": 80.58,
+   "money11": 109.67,
+   "burn": 6,
+   "negative": 24,
+   "debtFlag": 10,
+   "repeat": 0,
+   "four": 24
+  },
+  {
+   "diff": 2,
+   "drop": 84,
+   "n": 24,
+   "reg": 13.5,
+   "per": 2.0,
+   "worry": 11.58,
+   "red": 62.58,
+   "grade": 2.78,
+   "self": 70.52,
+   "stress": 30.41,
+   "bond": 59.66,
+   "spirit": 67.72,
+   "tired": 24.43,
+   "lessons": 4058.08,
+   "debt": 227.5,
+   "cash": 58.29,
+   "stress11": 39.04,
+   "trust11": 79.83,
+   "money11": 104.58,
+   "burn": 1,
+   "negative": 24,
+   "debtFlag": 13,
+   "repeat": 0,
+   "four": 24
+  },
+  {
+   "diff": 0,
+   "drop": 108,
+   "n": 24,
+   "reg": 20.83,
+   "per": 5.12,
+   "worry": 50.12,
+   "red": 27,
+   "grade": 3.54,
+   "self": 68.64,
+   "stress": 47.12,
+   "bond": 56.91,
+   "spirit": 57.92,
+   "tired": 39.22,
+   "lessons": 11487.04,
+   "debt": 142.42,
+   "cash": 354.42,
+   "stress11": 58,
+   "trust11": 77.79,
+   "money11": 187.42,
+   "burn": 16,
+   "negative": 24,
+   "debtFlag": 4,
+   "repeat": 2,
+   "four": 19
+  },
+  {
+   "diff": 1,
+   "drop": 108,
+   "n": 24,
+   "reg": 19.17,
+   "per": 3.79,
+   "worry": 27.33,
+   "red": 56.75,
+   "grade": 3.19,
+   "self": 67.18,
+   "stress": 37.85,
+   "bond": 55.75,
+   "spirit": 60.87,
+   "tired": 29.73,
+   "lessons": 8026.33,
+   "debt": 363.04,
+   "cash": -48.79,
+   "stress11": 46.96,
+   "trust11": 76.54,
+   "money11": -181.42,
+   "burn": 7,
+   "negative": 24,
+   "debtFlag": 13,
+   "repeat": 1,
+   "four": 23
+  },
+  {
+   "diff": 2,
+   "drop": 108,
+   "n": 24,
+   "reg": 18.54,
+   "per": 2.4,
+   "worry": 15.54,
+   "red": 77,
+   "grade": 3.07,
+   "self": 66.12,
+   "stress": 34.84,
+   "bond": 53.7,
+   "spirit": 62.48,
+   "tired": 23.27,
+   "lessons": 4929.5,
+   "debt": 434.58,
+   "cash": -19.79,
+   "stress11": 45.58,
+   "trust11": 76.92,
+   "money11": -109.17,
+   "burn": 2,
+   "negative": 24,
+   "debtFlag": 15,
+   "repeat": 0,
+   "four": 23
+  },
+  {
+   "diff": 0,
+   "drop": 120,
+   "n": 24,
+   "reg": 23.17,
+   "per": 5.35,
+   "worry": 53.71,
+   "red": 31.5,
+   "grade": 3.58,
+   "self": 65.6,
+   "stress": 49.99,
+   "bond": 53.73,
+   "spirit": 54.82,
+   "tired": 42.06,
+   "lessons": 12140.17,
+   "debt": 282.58,
+   "cash": 12.46,
+   "stress11": 69.83,
+   "trust11": 70.83,
+   "money11": -292.21,
+   "burn": 16,
+   "negative": 24,
+   "debtFlag": 12,
+   "repeat": 2,
+   "four": 18
+  },
+  {
+   "diff": 1,
+   "drop": 120,
+   "n": 24,
+   "reg": 21.25,
+   "per": 3.95,
+   "worry": 29.58,
+   "red": 59.67,
+   "grade": 3.27,
+   "self": 66.22,
+   "stress": 39.59,
+   "bond": 52.7,
+   "spirit": 58.95,
+   "tired": 30.31,
+   "lessons": 8520.33,
+   "debt": 701.17,
+   "cash": -337.79,
+   "stress11": 50.04,
+   "trust11": 74.71,
+   "money11": -567.38,
+   "burn": 8,
+   "negative": 24,
+   "debtFlag": 20,
+   "repeat": 2,
+   "four": 23
+  },
+  {
+   "diff": 2,
+   "drop": 120,
+   "n": 24,
+   "reg": 20.83,
+   "per": 2.6,
+   "worry": 17.08,
+   "red": 79.42,
+   "grade": 3.14,
+   "self": 64.52,
+   "stress": 36.15,
+   "bond": 52.79,
+   "spirit": 59.79,
+   "tired": 22.58,
+   "lessons": 5288.08,
+   "debt": 859.21,
+   "cash": -248.62,
+   "stress11": 52.83,
+   "trust11": 73.54,
+   "money11": -400.33,
+   "burn": 2,
+   "negative": 24,
+   "debtFlag": 24,
+   "repeat": 0,
+   "four": 22
+  }
+ ],
+ "tag": {
+  "0": "처음부터 골고루",
+  "48": "중1부터 골고루",
+  "84": "고1부터 골고루",
+  "108": "고3부터 골고루",
+  "120": "고3까지 과밀"
+ },
+ "delta": {
+  "120/0": {
+   "lessons": {
+    "up": 72,
+    "down": 0,
+    "same": 0,
+    "avg": 5024.46
+   },
+   "grade": {
+    "up": 72,
+    "down": 0,
+    "same": 0,
+    "avg": 1.62
+   },
+   "worry": {
+    "up": 72,
+    "down": 0,
+    "same": 0,
+    "avg": 33.42
+   },
+   "stress": {
+    "up": 72,
+    "down": 0,
+    "same": 0,
+    "avg": 21.05
+   },
+   "debt": {
+    "up": 53,
+    "down": 4,
+    "same": 15,
+    "avg": 551.11
+   },
+   "bond": {
+    "up": 0,
+    "down": 72,
+    "same": 0,
+    "avg": -14.28
+   },
+   "red": {
+    "up": 72,
+    "down": 0,
+    "same": 0,
+    "avg": 51.31
+   },
+   "self": {
+    "up": 0,
+    "down": 72,
+    "same": 0,
+    "avg": -10.47
+   },
+   "tired": {
+    "up": 61,
+    "down": 11,
+    "same": 0,
+    "avg": 5.39
+   },
+   "stress11": {
+    "up": 68,
+    "down": 3,
+    "same": 1,
+    "avg": 21
+   },
+   "trust11": {
+    "up": 5,
+    "down": 63,
+    "same": 4,
+    "avg": -8.36
+   }
+  },
+  "48/120": {
+   "lessons": {
+    "up": 0,
+    "down": 72,
+    "same": 0,
+    "avg": -3674.68
+   },
+   "grade": {
+    "up": 0,
+    "down": 72,
+    "same": 0,
+    "avg": -1.27
+   },
+   "worry": {
+    "up": 0,
+    "down": 72,
+    "same": 0,
+    "avg": -25.99
+   },
+   "stress": {
+    "up": 0,
+    "down": 72,
+    "same": 0,
+    "avg": -15.91
+   },
+   "debt": {
+    "up": 2,
+    "down": 55,
+    "same": 15,
+    "avg": -554.07
+   },
+   "bond": {
+    "up": 72,
+    "down": 0,
+    "same": 0,
+    "avg": 12.52
+   },
+   "red": {
+    "up": 0,
+    "down": 72,
+    "same": 0,
+    "avg": -43.08
+   },
+   "self": {
+    "up": 71,
+    "down": 1,
+    "same": 0,
+    "avg": 8.66
+   },
+   "tired": {
+    "up": 29,
+    "down": 42,
+    "same": 1,
+    "avg": -2.49
+   },
+   "stress11": {
+    "up": 3,
+    "down": 69,
+    "same": 0,
+    "avg": -21.18
+   },
+   "trust11": {
+    "up": 65,
+    "down": 5,
+    "same": 2,
+    "avg": 8.14
+   }
+  },
+  "84/120": {
+   "lessons": {
+    "up": 0,
+    "down": 72,
+    "same": 0,
+    "avg": -1715.38
+   },
+   "grade": {
+    "up": 1,
+    "down": 71,
+    "same": 0,
+    "avg": -0.44
+   },
+   "worry": {
+    "up": 0,
+    "down": 70,
+    "same": 2,
+    "avg": -10.06
+   },
+   "stress": {
+    "up": 2,
+    "down": 70,
+    "same": 0,
+    "avg": -7.66
+   },
+   "debt": {
+    "up": 4,
+    "down": 51,
+    "same": 17,
+    "avg": -503.62
+   },
+   "bond": {
+    "up": 71,
+    "down": 1,
+    "same": 0,
+    "avg": 8.25
+   },
+   "red": {
+    "up": 0,
+    "down": 71,
+    "same": 1,
+    "avg": -17.12
+   },
+   "self": {
+    "up": 69,
+    "down": 3,
+    "same": 0,
+    "avg": 5.99
+   },
+   "tired": {
+    "up": 32,
+    "down": 40,
+    "same": 0,
+    "avg": -0.94
+   },
+   "stress11": {
+    "up": 4,
+    "down": 65,
+    "same": 3,
+    "avg": -15.06
+   },
+   "trust11": {
+    "up": 65,
+    "down": 5,
+    "same": 2,
+    "avg": 8.04
+   }
+  },
+  "108/120": {
+   "lessons": {
+    "up": 11,
+    "down": 52,
+    "same": 9,
+    "avg": -501.9
+   },
+   "grade": {
+    "up": 3,
+    "down": 52,
+    "same": 17,
+    "avg": -0.06
+   },
+   "worry": {
+    "up": 2,
+    "down": 46,
+    "same": 24,
+    "avg": -2.46
+   },
+   "stress": {
+    "up": 10,
+    "down": 54,
+    "same": 8,
+    "avg": -1.97
+   },
+   "debt": {
+    "up": 9,
+    "down": 41,
+    "same": 22,
+    "avg": -300.97
+   },
+   "bond": {
+    "up": 46,
+    "down": 15,
+    "same": 11,
+    "avg": 2.38
+   },
+   "red": {
+    "up": 2,
+    "down": 45,
+    "same": 25,
+    "avg": -3.28
+   },
+   "self": {
+    "up": 50,
+    "down": 12,
+    "same": 10,
+    "avg": 1.87
+   },
+   "tired": {
+    "up": 22,
+    "down": 41,
+    "same": 9,
+    "avg": -0.91
+   },
+   "stress11": {
+    "up": 17,
+    "down": 44,
+    "same": 11,
+    "avg": -7.39
+   },
+   "trust11": {
+    "up": 47,
+    "down": 9,
+    "same": 16,
+    "avg": 4.06
+   }
+  },
+  "48/0": {
+   "lessons": {
+    "up": 70,
+    "down": 2,
+    "same": 0,
+    "avg": 1349.78
+   },
+   "grade": {
+    "up": 63,
+    "down": 8,
+    "same": 1,
+    "avg": 0.35
+   },
+   "worry": {
+    "up": 65,
+    "down": 0,
+    "same": 7,
+    "avg": 7.43
+   },
+   "stress": {
+    "up": 67,
+    "down": 4,
+    "same": 1,
+    "avg": 5.14
+   },
+   "debt": {
+    "up": 11,
+    "down": 13,
+    "same": 48,
+    "avg": -2.96
+   },
+   "bond": {
+    "up": 22,
+    "down": 49,
+    "same": 1,
+    "avg": -1.76
+   },
+   "red": {
+    "up": 45,
+    "down": 5,
+    "same": 22,
+    "avg": 8.22
+   },
+   "self": {
+    "up": 16,
+    "down": 55,
+    "same": 1,
+    "avg": -1.82
+   },
+   "tired": {
+    "up": 58,
+    "down": 14,
+    "same": 0,
+    "avg": 2.9
+   },
+   "stress11": {
+    "up": 33,
+    "down": 37,
+    "same": 2,
+    "avg": -0.18
+   },
+   "trust11": {
+    "up": 28,
+    "down": 35,
+    "same": 9,
+    "avg": -0.22
+   }
+  },
+  "84/0": {
+   "lessons": {
+    "up": 72,
+    "down": 0,
+    "same": 0,
+    "avg": 3309.08
+   },
+   "grade": {
+    "up": 72,
+    "down": 0,
+    "same": 0,
+    "avg": 1.17
+   },
+   "worry": {
+    "up": 72,
+    "down": 0,
+    "same": 0,
+    "avg": 23.36
+   },
+   "stress": {
+    "up": 72,
+    "down": 0,
+    "same": 0,
+    "avg": 13.39
+   },
+   "debt": {
+    "up": 17,
+    "down": 11,
+    "same": 44,
+    "avg": 47.49
+   },
+   "bond": {
+    "up": 3,
+    "down": 69,
+    "same": 0,
+    "avg": -6.03
+   },
+   "red": {
+    "up": 68,
+    "down": 0,
+    "same": 4,
+    "avg": 34.18
+   },
+   "self": {
+    "up": 5,
+    "down": 66,
+    "same": 1,
+    "avg": -4.49
+   },
+   "tired": {
+    "up": 63,
+    "down": 8,
+    "same": 1,
+    "avg": 4.45
+   },
+   "stress11": {
+    "up": 55,
+    "down": 13,
+    "same": 4,
+    "avg": 5.94
+   },
+   "trust11": {
+    "up": 29,
+    "down": 31,
+    "same": 12,
+    "avg": -0.32
+   }
+  },
+  "108/0": {
+   "lessons": {
+    "up": 72,
+    "down": 0,
+    "same": 0,
+    "avg": 4522.56
+   },
+   "grade": {
+    "up": 72,
+    "down": 0,
+    "same": 0,
+    "avg": 1.55
+   },
+   "worry": {
+    "up": 72,
+    "down": 0,
+    "same": 0,
+    "avg": 30.96
+   },
+   "stress": {
+    "up": 72,
+    "down": 0,
+    "same": 0,
+    "avg": 19.08
+   },
+   "debt": {
+    "up": 29,
+    "down": 10,
+    "same": 33,
+    "avg": 250.14
+   },
+   "bond": {
+    "up": 1,
+    "down": 71,
+    "same": 0,
+    "avg": -11.9
+   },
+   "red": {
+    "up": 72,
+    "down": 0,
+    "same": 0,
+    "avg": 48.03
+   },
+   "self": {
+    "up": 1,
+    "down": 71,
+    "same": 0,
+    "avg": -8.6
+   },
+   "tired": {
+    "up": 54,
+    "down": 16,
+    "same": 2,
+    "avg": 4.48
+   },
+   "stress11": {
+    "up": 67,
+    "down": 3,
+    "same": 2,
+    "avg": 13.61
+   },
+   "trust11": {
+    "up": 15,
+    "down": 51,
+    "same": 6,
+    "avg": -4.31
+   }
+  }
+ }
+}

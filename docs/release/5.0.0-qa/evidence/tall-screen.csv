@@ -1,0 +1,71 @@
+﻿촬영코드,장소,행동,등장시트,프레임수,만세도약정점,이동,키표시
+girl3-0-walk,gate,walk,mini-girl3,4,0,1,
+girl3-1-walk,regions:2,walk,"mini-parents,mini-girl3",4,0,1,
+girl3-2-write,classroom,write,mini-girl3,1,0,0,
+girl3-3-doze,classroom,doze,mini-girl3,1,0,0,
+girl3-4-sleep,classroom,sleep,mini-girl3,1,0,0,
+girl3-5-cheer,playground,cheer,mini-girl3,1,1,0,
+girl3-6-phone,playground,phone,mini-girl3,1,0,0,
+girl3-7-down,playground,down,mini-girl3,1,0,0,
+girl3-8-phone,regions:2,phone,mini-parents,1,0,0,
+boy2-0-walk,gate,walk,mini-boy2,4,0,1,
+boy2-1-walk,regions:2,walk,"mini-parents,mini-boy2",4,0,1,
+boy2-2-write,classroom,write,mini-boy2,1,0,0,
+boy2-3-doze,classroom,doze,mini-boy2,1,0,0,
+boy2-4-sleep,classroom,sleep,mini-boy2,1,0,0,
+boy2-5-cheer,playground,cheer,mini-boy2,1,1,0,
+boy2-6-phone,playground,phone,mini-boy2,1,0,0,
+boy2-7-down,playground,down,mini-boy2,1,0,0,
+boy2-8-phone,regions:2,phone,mini-parents,1,0,0,
+girl2-0-walk,gate,walk,mini-girl2,4,0,1,
+girl2-1-walk,regions:2,walk,"mini-parents,mini-girl2",4,0,1,
+girl2-2-write,classroom,write,mini-girl2,1,0,0,
+girl2-3-doze,classroom,doze,mini-girl2,1,0,0,
+girl2-4-sleep,classroom,sleep,mini-girl2,1,0,0,
+girl2-5-cheer,playground,cheer,mini-girl2,1,1,0,
+girl2-6-phone,playground,phone,mini-girl2,1,0,0,
+girl2-7-down,playground,down,mini-girl2,1,0,0,
+girl2-8-phone,regions:2,phone,mini-parents,1,0,0,
+boy3-0-walk,gate,walk,mini-boy3,4,0,1,
+boy3-1-walk,regions:2,walk,"mini-parents,mini-boy3",4,0,1,
+boy3-2-write,classroom,write,mini-boy3,1,0,0,
+boy3-3-doze,classroom,doze,mini-boy3,1,0,0,
+boy3-4-sleep,classroom,sleep,mini-boy3,1,0,0,
+boy3-5-cheer,playground,cheer,mini-boy3,1,1,0,
+boy3-6-phone,playground,phone,mini-boy3,1,0,0,
+boy3-7-down,playground,down,mini-boy3,1,0,0,
+boy3-8-phone,regions:2,phone,mini-parents,1,0,0,
+girl4-0-walk,gate,walk,mini-girl4,4,0,1,
+girl4-1-walk,regions:2,walk,"mini-parents,mini-girl4",4,0,1,
+girl4-2-write,classroom,write,mini-girl4,1,0,0,
+girl4-3-doze,classroom,doze,mini-girl4,1,0,0,
+girl4-4-sleep,classroom,sleep,mini-girl4,1,0,0,
+girl4-5-cheer,playground,cheer,mini-girl4,1,1,0,
+girl4-6-phone,playground,phone,mini-girl4,1,0,0,
+girl4-7-down,playground,down,mini-girl4,1,0,0,
+girl4-8-phone,regions:2,phone,mini-parents,1,0,0,
+boy4-0-walk,gate,walk,mini-boy4,4,0,1,
+boy4-1-walk,regions:2,walk,"mini-parents,mini-boy4",4,0,1,
+boy4-2-write,classroom,write,mini-boy4,1,0,0,
+boy4-3-doze,classroom,doze,mini-boy4,1,0,0,
+boy4-4-sleep,classroom,sleep,mini-boy4,1,0,0,
+boy4-5-cheer,playground,cheer,mini-boy4,1,1,0,
+boy4-6-phone,playground,phone,mini-boy4,1,0,0,
+boy4-7-down,playground,down,mini-boy4,1,0,0,
+boy4-8-phone,regions:2,phone,mini-parents,1,0,0,
+year-girl2,학년말,키 재기,,1,,,"하람이 키, 3월 146.7cm 지금 153.1cm"
+year-girl3,학년말,키 재기,,1,,,"하람이 키, 3월 153.1cm 지금 158.3cm"
+year-girl4,학년말,키 재기,,1,,,"하람이 키, 3월 158.3cm 지금 161.2cm"
+year-girl5,학년말,키 재기,,1,,,"하람이 키, 3월 161.2cm 지금 162.6cm"
+year-girl6,학년말,키 재기,,1,,,"하람이 키, 3월 162.6cm 지금 163.3cm"
+year-girl7,학년말,키 재기,,1,,,"하람이 키, 3월 163.3cm 지금 163.6cm"
+year-girl8,학년말,키 재기,,1,,,"하람이 키, 3월 163.6cm 지금 164cm"
+year-girl9,학년말,키 재기,,1,,,"하람이 키, 3월 164cm 지금 164.1cm"
+year-boy2,학년말,키 재기,,1,,,"하람이 키, 3월 147.8cm 지금 155.1cm"
+year-boy3,학년말,키 재기,,1,,,"하람이 키, 3월 155.1cm 지금 163.8cm"
+year-boy4,학년말,키 재기,,1,,,"하람이 키, 3월 163.8cm 지금 169.8cm"
+year-boy5,학년말,키 재기,,1,,,"하람이 키, 3월 169.8cm 지금 173.4cm"
+year-boy6,학년말,키 재기,,1,,,"하람이 키, 3월 173.4cm 지금 175.2cm"
+year-boy7,학년말,키 재기,,1,,,"하람이 키, 3월 175.2cm 지금 176.1cm"
+year-boy8,학년말,키 재기,,1,,,"하람이 키, 3월 176.1cm 지금 176.7cm"
+year-boy9,학년말,키 재기,,1,,,"하람이 키, 3월 176.7cm 지금 177cm"

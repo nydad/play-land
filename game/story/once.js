@@ -76,7 +76,7 @@ const onceDirs = [
     line: '11월에 수학 경시대회에 나간다. 두 시간에 다섯 문제만 푸는 어려운 시험이라 저녁마다 한 문제씩 풀어 본다.',
     good: '수학이 빨리 올라요',
     bad: '스트레스가 쌓여요',
-    place: 'moments:6',
+    place: 'moments8:8',
     base: 'study',
     glad: (s) => s.temper.competitive || s.affinity === 1,
     board: (s) => ['academy:1', 'academy:1', 'self:1', 'self:1', 'hobby:' + favoriteHobby(s), 'family'],

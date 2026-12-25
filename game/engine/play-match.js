@@ -189,7 +189,7 @@ const matches = (() => {
       title: out ? '배영 50미터, 옆 레인으로 들어왔다' : `배영 50미터 ${place}등, ${time.toFixed(1)}초`,
       body,
       fx: out ? '의욕-2 신뢰+4' : place === 1 ? '의욕+8 신뢰+4' : place < 4 ? '의욕+6 신뢰+3' : '의욕+3 꾸준+2',
-      scene: { place: 'wayHome', who: 'child', face: out ? 'uneasy' : place < 4 ? 'cheer' : 'giggle' },
+      scene: { place: out ? 'moments8:3' : 'moments8:4', who: out ? 'child' : 'none', face: out ? 'uneasy' : place < 4 ? 'cheer' : 'giggle' },
       keep: swimKeep(r),
       album: out ? '구청 어린이 수영 대회 배영 50미터. 4번에서 출발해 5번으로 들어와서 실격이다. 그래도 끝까지 헤엄쳤다.' : `구청 어린이 수영 대회 배영 50미터에서 ${place}등을 했다. ${time.toFixed(1)}초.${medal ? ` ${medal}메달을 받았다.` : ''} 나는 관중석에서 수건으로 신호를 보냈다.`,
     }
@@ -308,7 +308,7 @@ const matches = (() => {
       title: r.won ? `${r.mine} 대 ${r.foe}, 전교 회장이 됐다` : `${r.mine} 대 ${r.foe}, ${gap} 차이로 졌다`,
       body,
       fx: (r.won ? '의욕+8 친구+5 스스로+3 스트레스+4' : '의욕-3 신뢰+4 표현+2') + (after || ''),
-      scene: { place: 'chat', who: 'child', face: r.won ? 'cheer' : 'quiet' },
+      scene: { place: 'moments8:7', who: 'none' },
       keep: { won: r.won, mine: r.mine, foe: r.foe, gap: r.gap, home: r.home, pledge: r.refused ? '' : r.key, reply: r.reply, best: best.grade, rows: r.rows.map((x) => [x.mine, x.foe, x.other]) },
       album: r.won
         ? `전교 회장 선거에서 ${r.mine} 대 ${r.foe}${particle(String(r.foe), '으로/로')} {이웃}을/를 이겼다. ${best.grade}학년에서 제일 많이 앞섰다. 공약은 ‘화장실에 휴지가 안 떨어지게’였다.`
@@ -447,7 +447,7 @@ const matches = (() => {
       title: r.off ? `100미터 ${r.place}등, 한쪽은 양말 바람으로 뛰었다` : `100미터 ${r.place}등, ${clockSay(r.time)}${medal ? `. ${medal}` : ''}`,
       body,
       fx: (r.shout === 'hush' ? '신뢰+3 ' : '') + (r.off ? '스스로+4 의욕-4 스트레스+5 피로+6' : medal ? '의욕+10 꾸준+4 피로+6' : r.place < 7 ? '의욕+4 꾸준+5 피로+5' : '신뢰+5 스트레스-3 피로+5'),
-      scene: { place: 'moments3:2', who: 'child', face: r.off ? 'quiet' : medal ? 'cheer' : 'giggle' },
+      scene: { place: r.place === 1 && !r.off ? 'moments8:6' : 'moments8:5', who: 'child', face: r.off ? 'quiet' : medal ? 'cheer' : 'giggle' },
       keep: sprintKeep(r),
       album: r.off
         ? '시 대회 100미터에서 빌린 육상화 한 짝이 벗겨졌다. {아이}은/는 한쪽은 양말 바람으로 결승선까지 다 뛰었다.'

@@ -129,5 +129,5 @@ npm run test:balance     # 방식별 성적, 사이, 통장 표
 
 - 출시: [만든 사람이 정할 것](store/정할것.md), [출시 차례](store/출시순서.md), [출시 준비 한 장](docs/release/README.md)
 - 글: [사건 모음](docs/stories/README.md), [큰일과 작은 일 목록과 참고한 글](docs/incidents.md)
-- 그림: [그림 요청서](docs/art-request.md). 지난 요청 그림과 나이별 온몸 그림 여덟 장은 모두 받아 넣었고, 9장의 새 놀이 장면이 남았다
+- 그림: [그림 요청서](docs/art-request.md). 지난 요청 그림과 나이별 온몸 그림 여덟 장, 새 놀이 장면, 앱 아이콘까지 모두 받아 넣었다
 - [옛 기록](docs/history/README.md): 1.0부터 5.0을 만들기 전까지의 기획과 리뷰

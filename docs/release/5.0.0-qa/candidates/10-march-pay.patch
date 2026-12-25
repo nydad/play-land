@@ -1,0 +1,34 @@
+diff --git a/tests/rules.mjs b/tests/rules.mjs
+index 0bc562b9..c5f8d53b 100644
+--- a/tests/rules.mjs
++++ b/tests/rules.mjs
+@@ -4728,12 +4728,26 @@ test('월급: 해마다 3월에 오르고 생활비도 늘고, 승진은 발표
+     delete s.flags.raise2
+     Object.assign(s.flags, { rise: 1, riseWin: true })
+     s.seen['r-rise-win'] = 70
+-    const before = s.salary[0]
++    const before = [...s.salary],
++      living = s.living,
++      // 1월 말에는 승진분만, 2월 말에는 두 사람의 3월 정기 인상과 생활비가 더해진다.
++      [mine, other, prices] = [[13, 8, 17], [9, 6, 12], [7, 4, 8]][diff]
+     e.closeMonth(s)
+-    assert.equal(s.salary[0] - before, 38)
++    assert.equal(s.turn, 71)
++    assert.deepEqual(s.salary, [before[0] + 38, before[1]])
++    assert.equal(s.living, living)
++    const promoted = s.salary[0]
+     s.seen['r-rise-win'] = s.turn
+     e.closeMonth(s)
+-    assert.equal(s.salary[0] - before, 38)
++    assert.equal(s.turn, 72)
++    assert.deepEqual(s.salary, [promoted + mine, before[1] + other])
++    assert.equal(s.living, living + prices)
++    // 3월에도 같은 발표가 다시 보여도 한 번 올린 승진분을 또 받지 않는다.
++    s.seen['r-rise-win'] = s.turn
++    e.closeMonth(s)
++    assert.equal(s.turn, 73)
++    assert.deepEqual(s.salary, [promoted + mine, before[1] + other])
++    assert.equal(s.living, living + prices)
+   }
+ })
+ finish()

@@ -48,7 +48,7 @@
       .join('')}</ol>`
 
   // ── 수영 대회 ─────────────────────────────────────────
-  const poolScene = () => ({ place: 'places:1', tag: '수영장 앞', who: 'child', face: 'cheer', light: 'day' })
+  const poolScene = () => ({ place: 'moments8:3', who: 'child', face: 'cheer', light: 'day' })
   function swimOpen(item) {
     const now = kit.at(item)
     if (now.board != null) return swimBoard(item, true)
@@ -150,7 +150,7 @@
 
   // ── 전교 회장 선거 ─────────────────────────────────────
   const eveScene = () => ({ place: 'kitchenNight', who: 'child', face: 'uneasy', light: 'night' }),
-    chatScene = () => ({ place: 'chat', who: 'child', face: 'uneasy', light: 'day' })
+    chatScene = () => ({ place: 'moments8:7', who: 'none', light: 'day' })
   function voteOpen(item) {
     const now = kit.at(item)
     if (now.pledge) return voteCount(item)

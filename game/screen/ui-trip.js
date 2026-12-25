@@ -5,7 +5,7 @@ eventPlays.view('trip', (item) => {
     { t, sfx } = miniKit,
     at = saved(item),
     apart = tripPlay.apart(s),
-    scene = { place: 'restStop', tag: '바다 가는 길', who: apart ? 'me' : 'family', face: 'home' }
+    scene = { place: 'moments8:2', who: apart ? 'me' : 'family', face: 'home', light: 'day' }
   const go = (next) => {
     save(item, next)
     if (next.step === 'end') {
@@ -36,7 +36,7 @@ eventPlays.view('trip', (item) => {
     },
     lost() {
       board({
-        scene: { ...scene, face: 'uneasy' },
+        scene: { ...scene, ...(apart ? {} : { place: 'moments8:1', who: 'none' }), face: 'uneasy' },
         html:
           `<div class="pl">${top('길을 잘못 들었다')}` +
           `<p class="pl-text">${t(at.told)}</p><p class="pl-text">${t(tripPlay.lost(s))}</p>` +

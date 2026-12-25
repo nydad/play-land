@@ -345,6 +345,18 @@ const {
       [34, '바닷가'],
       [14, '조개구이집', 's'],
     ],
+    // 놀이의 장면들. 사람이 함께 그려진 칸(1, 4, 7, 8, 9)은 인물 없이 쓴다.
+    moments8: [
+      [7, '고속도로', 'c'],
+      [16, '휴게소'],
+      [15, '실내 수영장'],
+      [15, '결승점'],
+      [13, '100미터 결승선'],
+      [13, '시상대'],
+      [15, '투표하는 교실'],
+      [13, '경시대회장 앞'],
+      [15, '강당 객석', 's'],
+    ],
   }
   // 나중에 그린 그림(칸의 차례는 docs/art-request.md 와 docs/history/art). 이름표가 맞는 이야기에서는 빌려 쓰던 자리 대신 이것을 쓴다.
   // [새 그림, 빌려 쓰던 자리, 이름표나 글에 있어야 할 말, 그 빛일 때만]
@@ -560,7 +572,7 @@ const {
     ],
     // 다른 학년의 아이 그림과 상담 표정은 쓸 때, 여행 사진은 여행을 정할 때 받는다.
     // 앨범에서 먼저 열어도 photoCss가 그 장만 불러온다.
-    () => [...assets, ...extra.filter((name) => !name.startsWith('mini-') && !['teachers2', 'moments6', 'moments7'].includes(name))],
+    () => [...assets, ...extra.filter((name) => !name.startsWith('mini-') && !['teachers2', 'moments6', 'moments7', 'moments8'].includes(name))],
   ]
   function pump() {
     while (started && loading < 2 && (queue.length || bundles.length))
@@ -3547,18 +3559,31 @@ const {
     doze: 'desk',
     sleep: 'desk',
   }
-  // 온몸 그림에서 쓰는 칸. 적히지 않은 몸짓은 걷는 두 칸으로 그린다. 부모는 걷기와 통화뿐이다.
+  // 온몸 그림에서 쓰는 칸. 적히지 않은 몸짓은 걷는 두 칸으로 그린다. 중년 부모는 거실에서 소파에 기대 졸기도 한다.
   const poses = { write: [2], doze: [3, 2], sleep: [4], cheer: [5, 0, 1], phone: [6], down: [7] }
   // 신나게 걸어온 아이는 닿은 자리에서 깡충 뛴다.
   const hops = (role, act, face) => role === 'child' && act === 'walk' && face === 'cheer'
+  // 중년 부모가 깨어 있는 칸에는 휴대폰이 있다. 졸 때는 소파에서 갑자기 의자로 옮기지 않는다.
+  const parentPoses = { phone: [2], sleep: [3], doze: [3, 3] }
   const posesOf = (role, act, face) =>
-    hops(role, act, face) ? [0, 1, 5] : (role === 'child' ? poses[act] : act === 'phone' && [2]) || [0, 1]
+    hops(role, act, face) ? [0, 1, 5] : (role === 'child' ? poses[act] : parentPoses[act]) || [0, 1]
   // 온몸 그림으로 보여 줄 장면이면 자리의 이름을, 아니면 빈 글을 준다.
   function fitsSmall(t, cast) {
     const g = groundOf(t),
       kid = cast.length === 1 && cast[0].role === 'child',
       call = cast.length === 1 && !kid && t.act === 'phone',
       kind = call ? 'up' : stance[t.act]
+    // 고3부터 혼자 거실에 있을 때만 집 옷을 쓴다. 속상해하거나 통화하는 얼굴은 크게 둔다.
+    if (
+      t.run && !t.worry && !t.caller && t.facts.homey && t.key === 'living' && g?.home &&
+      cast.length === 1 && !kid && miniSheet(cast[0].role, t.facts) === 'mini-parents2' && fitted('mini-parents2')
+    ) {
+      if (g.low && (t.act === 'sleep' || t.act === 'doze') && (!mirror[t.face] || t.face === 'sleepy')) return 'low'
+      if (!mirror[t.face] && !sad.has(t.tone) && !badCall.test(t.text) && !sadTalk.test(t.text) && !coldTalk.test(t.text)) {
+        if (g.low && call && !/전화|통화|수화기/.test(t.text)) return 'low'
+        if (g.go && t.act === 'walk') return 'go'
+      }
+    }
     // 온몸 그림의 부모는 웃으면서 전화한다. 걱정스러운 전화는 얼굴이 보이게 상반신으로 둔다.
     if (!t.run || t.worry || !g?.[kind] || !cast.length || !cast.every((a) => miniSheet(a.role, t.facts)))
       return ''
@@ -5009,7 +5034,7 @@ const {
     // 졸다가 고개를 번쩍 드는 짧은 동안은 눈을 뜬 그림으로 바꾼다.
     else img = pose(p.act === 'doze' && !p.still && t % 3.3 > 2.56 ? second : cell)
     if (!bend && !p.still && !air && !(p.small === 'go' && way.moving && !halted())) {
-      const nod = nodOf(p.act === 'walk' ? 'rest' : p.act, t, cell)
+      const nod = nodOf(!kid && cell === 3 ? 'sleep' : p.act === 'walk' ? 'rest' : p.act, t, cell)
       bend = (u) => nod(u).map((v) => v * k)
     }
     pen.fillStyle = '#1d1230'

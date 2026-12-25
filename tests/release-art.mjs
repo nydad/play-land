@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { engine as e } from './engine.mjs'
 import { codeOf, root } from '../build/web.mjs'
 
-for (const name of ['moments6', 'moments7', 'teachers2']) {
+for (const name of ['moments6', 'moments7', 'moments8', 'teachers2']) {
   assert(existsSync(join(root, 'assets', name + '.webp')), name)
   assert(codeOf('artlist.js').includes(`'${name}'`), name)
 }
@@ -57,7 +57,8 @@ for (const [name, cells] of Object.entries(trips)) {
     const len = again.album.length
     e.endHoliday(again)
     assert.equal(again.album.length, len, key)
-    if (name === 'rain') assert.equal(e.playDays.summerPlace(s), 'moments6:2', key)
+    // 비 때문에 하루 일찍 온 집은 우리 동네에서 찍는다.
+    if (name === 'rain') assert.equal(e.playDays.summerPlace(s), e.playDays.homeEarly(s) ? 'playground' : 'moments6:2', key)
     if (name === 'room') assert.equal(e.playDays.summerPlace(s), choice === 0 ? 'moments6:4' : 'moments6:3', key)
     seen.add(target)
     cases++

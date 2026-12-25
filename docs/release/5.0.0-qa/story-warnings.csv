@@ -1,0 +1,229 @@
+﻿종류,검사 위치,사건 또는 자료 키,원문,표본 경험 판수,검토 지시
+본문·후일담 길이,stories-a.js a-assign text,a-assign,길이 120자 (15~100자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,stories-a.js a-assign text,a-assign,길이 121자 (15~100자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,stories-a.js a-assign [2] then,a-assign,길이 154자 (40~150자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,stories-a.js a-assign [2] then,a-assign,길이 158자 (40~150자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,stories-a.js a-assign [2] then,a-assign,길이 158자 (40~150자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,stories-a.js a-assign [2] then,a-assign,길이 158자 (40~150자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,stories-a.js a-assign [2] then,a-assign,길이 157자 (40~150자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,stories-a.js a-assign [2] then,a-assign,길이 157자 (40~150자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,stories-a.js a-laps text,a-laps,길이 119자 (15~100자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,stories-a.js a-basic text,a-basic,길이 123자 (15~100자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,stories-a.js a-tablet-deal text,a-tablet-deal,길이 105자 (15~100자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,stories-b.js b-borrow [3] then,b-borrow,길이 153자 (40~150자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,stories-b.js b-contract text,b-contract,길이 112자 (15~100자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+조건 표본 부족,stories-c.js c-interview,c-interview,표본 상태에서 조건이 한 번도 맞지 않았다,93,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+본문·후일담 길이,stories-c.js c-grade3 text,c-grade3,길이 162자 (40~160자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+동일 행동 분류,stories-c.js c-pads,c-pads,두 선택의 방식(mark)이 같다,,부모의 행동 기록이 두 선택을 구별해야 하는지 확인
+본문·후일담 길이,stories-c.js c-receipt text,c-receipt,길이 102자 (15~100자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,stories-d.js d-winter text,d-winter,길이 104자 (15~100자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,stories-d.js d-winter [1] then,d-winter,길이 159자 (40~150자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+제목 길이,stories-d.js d-lovelaw,d-lovelaw,제목이 길다 '드라마 보다가 나온 연애 금지 얘기',,작은 화면·앨범에서 이름 치환 후 줄바꿈 확인
+본문·후일담 길이,stories-e.js e-eve [1] then,e-eve,길이 154자 (40~150자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,stories-e.js e-graduation [2] then,e-graduation,길이 153자 (40~150자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,stories-e.js e-graduation [2] then,e-graduation,길이 153자 (40~150자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,stories-e.js e-pray [2] then,e-pray,길이 159자 (40~150자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+반복 표현,stories-e.js e-pray-again text,e-pray-again,다시 볼 말 '가만히',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,stories-e.js e-pray-again text,e-pray-again,다시 볼 말 '가만히',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+본문·후일담 길이,stories-e.js e-pray-again [2] then,e-pray-again,길이 153자 (40~150자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+반복 표현,stories-e.js e-pray-again [3] say,e-pray-again,다시 볼 말 '조용히',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,stories-e.js e-essay [2] then,e-essay,다시 볼 말 '한참',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+조건 표본 부족,stories-f.js f-winter-camp,f-winter-camp,표본 상태에서 조건이 한 번도 맞지 않았다,0,해당 가족·시점·전제 상태를 만드는 고정 시험 추가
+반복 표현,stories-f.js f-library [1] then,f-library,다시 볼 말 '한참',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+동일 행동 분류,stories-z.js z-jung-pride,z-jung-pride,두 선택의 방식(mark)이 같다,,부모의 행동 기록이 두 선택을 구별해야 하는지 확인
+직접 예약,stories-z.js z-moved,z-moved,이 사건으로 이어지는 선택이 없다,5,course.js 2596행에서 이사 직후 직접 예약. 일반 후속 선택이 필요 없는 구조
+조건 표본 부족,stories-g.js g-newdesk,g-newdesk,표본 상태에서 조건이 한 번도 맞지 않았다,20,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+조건 표본 부족,stories-g.js g-lab-sci,g-lab-sci,표본 상태에서 조건이 한 번도 맞지 않았다,8,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+변동 규모·개수,stories-q.js g-art-money [1] fx,g-art-money,효과가 크다 표현6,,결정 전 현금·피로 예상과 정산 결과를 대조
+변동 규모·개수,stories-m.js m-phish [1] fx,m-phish,효과가 크다 현금-1430,,결정 전 현금·피로 예상과 정산 결과를 대조
+변동 규모·개수,stories-m.js m-grad [1] fx,m-grad,효과가 크다 현금-1380,,결정 전 현금·피로 예상과 정산 결과를 대조
+조건 표본 부족,stories-m.js m-market,m-market,표본 상태에서 조건이 한 번도 맞지 않았다,103,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+변동 규모·개수,stories-m.js m-market [1] fx,m-market,효과가 크다 현금-1000,,결정 전 현금·피로 예상과 정산 결과를 대조
+변동 규모·개수,stories-m.js m-market [1] risk.fx,m-market,효과가 크다 현금-1000,,결정 전 현금·피로 예상과 정산 결과를 대조
+반복 표현,stories-m.js m-market [3] then,m-market,다시 볼 말 '가만히',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+제목 길이,stories-m.js m-market-down,m-market-down,제목이 길다 '주식 천만 원이 610만 원이 됐다',,작은 화면·앨범에서 이름 치환 후 줄바꿈 확인
+변동 규모·개수,stories-m.js m-market-down [3] fx,m-market-down,효과가 크다 현금1000,,결정 전 현금·피로 예상과 정산 결과를 대조
+제목 길이,stories-m.js m-market-up,m-market-up,"제목이 길다 '주식 천만 원이 1,320만 원이 됐다'",,작은 화면·앨범에서 이름 치환 후 줄바꿈 확인
+변동 규모·개수,stories-m.js m-market-up [1] fx,m-market-up,효과가 크다 현금1320,,결정 전 현금·피로 예상과 정산 결과를 대조
+변동 규모·개수,stories-m.js m-market-up [2] fx,m-market-up,효과가 크다 현금1560,,결정 전 현금·피로 예상과 정산 결과를 대조
+변동 규모·개수,stories-m.js m-market-up [3] fx,m-market-up,효과가 크다 현금1000,,결정 전 현금·피로 예상과 정산 결과를 대조
+변동 규모·개수,stories-m.js m-consult [1] fx,m-consult,효과가 크다 정보20,,결정 전 현금·피로 예상과 정산 결과를 대조
+변동 규모·개수,stories-m.js m-land [1] fx,m-land,효과가 크다 현금1200,,결정 전 현금·피로 예상과 정산 결과를 대조
+변동 규모·개수,stories-m.js m-roof [1] fx,m-roof,효과가 크다 현금-1900,,결정 전 현금·피로 예상과 정산 결과를 대조
+조건 표본 부족,stories-m.js m-rent,m-rent,표본 상태에서 조건이 한 번도 맞지 않았다,20,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+변동 규모·개수,stories-m.js m-rent [1] fx,m-rent,효과가 크다 현금-4000,,결정 전 현금·피로 예상과 정산 결과를 대조
+반복 표현,stories-m.js m-rent [1] then,m-rent,다시 볼 말 '확정',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+변동 규모·개수,stories-m.js m-rent [2] fx,m-rent,효과가 크다 현금-2000,,결정 전 현금·피로 예상과 정산 결과를 대조
+변동 규모·개수,stories-m.js m-rent [3] fx,m-rent,효과가 크다 현금-1640,,결정 전 현금·피로 예상과 정산 결과를 대조
+변동 규모·개수,stories-m.js m-rent [3] fx,m-rent,효과가 크다 대학통장1640,,결정 전 현금·피로 예상과 정산 결과를 대조
+조건 표본 부족,stories-r.js r-sci-back,r-sci-back,표본 상태에서 조건이 한 번도 맞지 않았다,155,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+조건 표본 부족,stories-r.js r-dad-stay,r-dad-stay,표본 상태에서 조건이 한 번도 맞지 않았다,137,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+조건 표본 부족,stories-r.js r-tool-pay,r-tool-pay,표본 상태에서 조건이 한 번도 맞지 않았다,44,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+조건 표본 부족,stories-r.js r-stall,r-stall,표본 상태에서 조건이 한 번도 맞지 않았다,79,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+조건 표본 부족,stories-r.js r-race,r-race,표본 상태에서 조건이 한 번도 맞지 않았다,300,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+변동 규모·개수,stories-r.js r-trip [1],r-trip,효과가 6개,,결정 전 현금·피로 예상과 정산 결과를 대조
+조건 표본 부족,stories-r.js r-pal-night,r-pal-night,표본 상태에서 조건이 한 번도 맞지 않았다,164,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+조건 표본 부족,stories-r.js r-stairs,r-stairs,표본 상태에서 조건이 한 번도 맞지 않았다,288,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+일방 이득,stories-s.js s-coffee [1],s-coffee,잃는 것이 없다 (피로-4 체력+3 신뢰+1),,회복·사과 등 의도한 안전 선택인지 검토
+반복 표현,stories-s.js s-refund [2] then,s-refund,다시 볼 말 '조금씩',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+조건 표본 부족,thinglist.js t-dog,t-dog,표본 상태에서 조건이 한 번도 맞지 않았다,90,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+조건 표본 부족,thinglist.js t-dog-walk,t-dog-walk,표본 상태에서 조건이 한 번도 맞지 않았다,33,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+조건 표본 부족,thinglist.js t-dog-slow,t-dog-slow,표본 상태에서 조건이 한 번도 맞지 않았다,33,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+조건 표본 부족,thinglist.js t-turtle,t-turtle,표본 상태에서 조건이 한 번도 맞지 않았다,72,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+조건 표본 부족,thinglist.js t-turtle-tank,t-turtle-tank,표본 상태에서 조건이 한 번도 맞지 않았다,8,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+조건 표본 부족,thinglist.js t-hamster,t-hamster,표본 상태에서 조건이 한 번도 맞지 않았다,0,해당 가족·시점·전제 상태를 만드는 고정 시험 추가
+조건 표본 부족,once.js o-savings-trip,o-savings-trip,표본 상태에서 조건이 한 번도 맞지 않았다,59,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+조건 표본 부족,fund.js u-raise,u-raise,표본 상태에서 조건이 한 번도 맞지 않았다,12,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+조건 표본 부족,fund.js u-cut,u-cut,표본 상태에서 조건이 한 번도 맞지 않았다,6,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+조건 표본 부족,fund.js u-mine,u-mine,표본 상태에서 조건이 한 번도 맞지 않았다,22,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+조건 표본 부족,fund.js u-uncle,u-uncle,표본 상태에서 조건이 한 번도 맞지 않았다,5,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+반복 표현,fund.js u-uncle-back [3] then,u-uncle-back,다시 볼 말 '한참',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+조건 표본 부족,fund.js u-count,u-count,표본 상태에서 조건이 한 번도 맞지 않았다,198,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+조건 표본 부족,fund.js u-short,u-short,표본 상태에서 조건이 한 번도 맞지 않았다,92,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+반복 표현,fund.js u-short [1] then,u-short,다시 볼 말 '한참',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,fund.js u-short [3] then,u-short,다시 볼 말 '한참',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+조건 표본 부족,fund.js u-again,u-again,표본 상태에서 조건이 한 번도 맞지 않았다,28,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+변동 규모·개수,crises.js h-collapse [1] fx,h-collapse,효과가 크다 피로-30,,결정 전 현금·피로 예상과 정산 결과를 대조
+변동 규모·개수,crises.js h-collapse [3] fx,h-collapse,효과가 크다 피로-24,,결정 전 현금·피로 예상과 정산 결과를 대조
+본문·후일담 길이,crises.js h-burnout [1] then,h-burnout,길이 168자 (40~150자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+반복 표현,crises.js h-shingles text,h-shingles,다시 볼 말 '한참',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,crises.js h-cold-fever [1] then,h-cold-fever,다시 볼 말 '한참',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+제목 길이,crises.js h-cold-paper,h-cold-paper,제목이 길다 '{아이}이/가 종이에 적은 부탁 세 가지',,작은 화면·앨범에서 이름 치환 후 줄바꿈 확인
+반복 표현,crises.js h-cold-paper [2] then,h-cold-paper,다시 볼 말 '한참',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+제목 길이,crises.js h-rider,h-rider,제목이 길다 '{짝}이/가 밤마다 배달을 하고 있었다',,작은 화면·앨범에서 이름 치환 후 줄바꿈 확인
+반복 표현,crises.js h-secret [2] then,h-secret,다시 볼 말 '천천히',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+일방 이득,crises.js h-sorry [1],h-sorry,잃는 것이 없다 (신뢰+5 스트레스-8),,회복·사과 등 의도한 안전 선택인지 검토
+본문·후일담 길이,crises.js h-alone text,h-alone,길이 120자 (15~100자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+변동 규모·개수,crises.js h-broke [2],h-broke,효과가 6개,,결정 전 현금·피로 예상과 정산 결과를 대조
+변동 규모·개수,crises.js h-evict [2] fx,h-evict,효과가 크다 현금1200,,결정 전 현금·피로 예상과 정산 결과를 대조
+변동 규모·개수,crises.js h-big-car [1] fx,h-big-car,효과가 크다 현금-1450,,결정 전 현금·피로 예상과 정산 결과를 대조
+변동 규모·개수,crises.js h-big-car [2] risk.fx,h-big-car,효과가 크다 현금-910,,결정 전 현금·피로 예상과 정산 결과를 대조
+변동 규모·개수,crises.js h-big-care [1] fx,h-big-care,효과가 크다 현금-1220,,결정 전 현금·피로 예상과 정산 결과를 대조
+변동 규모·개수,crises.js h-big-deposit [1] fx,h-big-deposit,효과가 크다 현금-1000,,결정 전 현금·피로 예상과 정산 결과를 대조
+변동 규모·개수,crises.js h-big-deposit [3] risk.fx,h-big-deposit,효과가 크다 현금-1003,,결정 전 현금·피로 예상과 정산 결과를 대조
+변동 규모·개수,crises.js h-big-loan-back [1] fx,h-big-loan-back,효과가 크다 현금-1180,,결정 전 현금·피로 예상과 정산 결과를 대조
+본문·후일담 길이,crises.js h-us-1 [3] then,h-us-1,길이 154자 (40~150자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,crises.js h-us-3 text,h-us-3,길이 114자 (15~100자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,crises.js h-us-3 [3] then,h-us-3,길이 160자 (40~150자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,crises.js h-near-1 [2] then,h-near-1,길이 160자 (40~150자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,crises.js h-near-2 text,h-near-2,길이 113자 (15~100자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,crises.js h-work-3 text,h-work-3,길이 180자 (40~160자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,crises.js h-work-3 text,h-work-3,길이 180자 (40~160자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,crises.js h-work-3 text,h-work-3,길이 180자 (40~160자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,crises.js h-work-3 text,h-work-3,길이 178자 (40~160자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,crises.js h-work-3 text,h-work-3,길이 186자 (40~160자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,crises.js h-work-3 text,h-work-3,길이 184자 (40~160자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,crises.js h-work-3 text,h-work-3,길이 185자 (40~160자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,crises.js h-work-3 text,h-work-3,길이 181자 (40~160자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,crises.js h-work-3 text,h-work-3,길이 186자 (40~160자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,crises.js h-work-3 text,h-work-3,길이 186자 (40~160자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,crises.js h-work-3 text,h-work-3,길이 185자 (40~160자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,crises.js h-work-3 text,h-work-3,길이 181자 (40~160자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,crises.js h-work-3 text,h-work-3,길이 179자 (40~160자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,crises.js h-work-3 text,h-work-3,길이 181자 (40~160자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,crises.js h-work-3 text,h-work-3,길이 183자 (40~160자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,crises.js h-work-3 [3] then,h-work-3,길이 164자 (40~150자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,crises.js h-info-1 [3] then,h-info-1,길이 153자 (40~150자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+반복 표현,crises.js h-info-2 [2] then,h-info-2,다시 볼 말 '조용히',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+본문·후일담 길이,affairs-a.js a-left-teacher [2] then,a-left-teacher,길이 151자 (40~150자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,affairs-a.js w-left-good text,w-left-good,길이 163자 (40~160자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,affairs-a.js w-left-good text,w-left-good,길이 164자 (40~160자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,affairs-a.js w-left-good text,w-left-good,길이 161자 (40~160자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+일방 이득,affairs-a.js w-left-good [1],w-left-good,잃는 것이 없다 (신뢰+4 스트레스-6 의욕+1),,회복·사과 등 의도한 안전 선택인지 검토
+본문·후일담 길이,affairs-a.js w-left-bad text,w-left-bad,길이 161자 (40~160자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,affairs-c.js w-debt-pay [2] then,w-debt-pay,길이 151자 (40~150자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,affairs-d.js w-skip-good text,w-skip-good,길이 161자 (40~160자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+반복 표현,affairs-e.js w-lend-open [1] then,w-lend-open,다시 볼 말 '한참',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,affairs-e.js w-lend-open [2] then,w-lend-open,다시 볼 말 '가만히',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+본문·후일담 길이,affairs-g.js w-three-told [2] then,w-three-told,길이 152자 (40~150자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+동일 행동 분류,affairs-g.js w-leak-good,w-leak-good,두 선택의 방식(mark)이 같다,,부모의 행동 기록이 두 선택을 구별해야 하는지 확인
+본문·후일담 길이,affairs-h.js w-talk-sorry [2] then,w-talk-sorry,길이 159자 (40~150자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+일방 이득,affairs-j.js w-boss-good [1],w-boss-good,잃는 것이 없다 (신뢰+4 스트레스-6),,회복·사과 등 의도한 안전 선택인지 검토
+일방 이득,affairs-l.js w-lost-good [2],w-lost-good,잃는 것이 없다 (스트레스-6 친구+4),,회복·사과 등 의도한 안전 선택인지 검토
+본문·후일담 길이,affairs-l.js w-meme-bad [1] then,w-meme-bad,길이 154자 (40~150자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+동일 행동 분류,affairs-m.js w-breakup-good,w-breakup-good,두 선택의 방식(mark)이 같다,,부모의 행동 기록이 두 선택을 구별해야 하는지 확인
+본문·후일담 길이,affairs-n.js w-insult-sorry [2] then,w-insult-sorry,길이 161자 (40~150자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,affairs-o.js w-moms-open text,w-moms-open,길이 101자 (15~100자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,affairs-o.js w-moms-open text,w-moms-open,길이 124자 (15~100자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+일방 이득,affairs-o.js w-moms-good [2],w-moms-good,잃는 것이 없다 (체력+3 짜증-4),,회복·사과 등 의도한 안전 선택인지 검토
+일방 이득,affairs-o.js w-moms-later [2],w-moms-later,잃는 것이 없다 (체력+3 짜증-1),,회복·사과 등 의도한 안전 선택인지 검토
+본문·후일담 길이,affairs-q.js w-group-open text,w-group-open,길이 172자 (40~160자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+반복 표현,affairs-q.js w-scold-open [1] clue,w-scold-open,다시 볼 말 '조용히',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,affairs-q.js w-scold-open [1] then,w-scold-open,다시 볼 말 '조용히',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,affairs-q.js w-scold-open [1] then,w-scold-open,다시 볼 말 '조용히',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+제목 길이,affairs-s.js w-talk-hurt-me,w-talk-hurt-me,제목이 길다 '“{나}도 내가 뒷말했다고 생각하지?”',,작은 화면·앨범에서 이름 치환 후 줄바꿈 확인
+일방 이득,affairs-s.js w-insult-hurt-you [3],w-insult-hurt-you,잃는 것이 없다 (체력+4 짜증-1),,회복·사과 등 의도한 안전 선택인지 검토
+변동 규모·개수,stories-u.js u-three [1],u-three,효과가 6개,,결정 전 현금·피로 예상과 정산 결과를 대조
+변동 규모·개수,stories-u.js u-four [1],u-four,효과가 6개,,결정 전 현금·피로 예상과 정산 결과를 대조
+변동 규모·개수,stories-u.js u-pool [1],u-pool,효과가 6개,,결정 전 현금·피로 예상과 정산 결과를 대조
+변동 규모·개수,stories-u.js u-pool [3],u-pool,효과가 6개,,결정 전 현금·피로 예상과 정산 결과를 대조
+반복 표현,stories-v.js v-days-end [1] then,v-days-end,다시 볼 말 '한참',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,stories-v.js v-parrot-owner [1] then,v-parrot-owner,다시 볼 말 '천천히',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+조건 표본 부족,stories-v.js v-busan,v-busan,표본 상태에서 조건이 한 번도 맞지 않았다,54,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+조건 표본 부족,stories-v.js v-carpool-ear,v-carpool-ear,표본 상태에서 조건이 한 번도 맞지 않았다,15,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+조건 표본 부족,stories-v.js v-floor,v-floor,표본 상태에서 조건이 한 번도 맞지 않았다,12,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+조건 표본 부족,stories-v.js v-early-bed,v-early-bed,표본 상태에서 조건이 한 번도 맞지 않았다,12,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+조건 표본 부족,stories-v.js v-cold-voice,v-cold-voice,표본 상태에서 조건이 한 번도 맞지 않았다,12,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+조건 표본 부족,stories-v.js v-lastroom,v-lastroom,표본 상태에서 조건이 한 번도 맞지 않았다,12,자동 진행에서 도달 확인. 일반 표본의 전제 보강
+반복 표현,after-a.js a-phone [2],a-phone,다시 볼 말 '한참',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,after-a.js c-vac [1],c-vac,다시 볼 말 '가만히',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,after-b.js c-noise2 [2],c-noise2,다시 볼 말 '조용히',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+독립 검사 범위,after-b.js c-subject [1],c-subject,엔진 없이는 조건을 못 읽는다 — menus is not defined,,화면과 엔진을 함께 읽는 tests/words.mjs 결과와 비교
+독립 검사 범위,after-b.js c-subject [2],c-subject,엔진 없이는 조건을 못 읽는다 — menus is not defined,,화면과 엔진을 함께 읽는 tests/words.mjs 결과와 비교
+반복 표현,after-c.js f-leader [1],f-leader,다시 볼 말 '한참',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+독립 검사 범위,onlys.js dig,dig,엔진 없이는 못 읽는다 — weakOrder is not defined. tests/words.mjs 가 읽는다,,화면과 엔진을 함께 읽는 tests/words.mjs 결과와 비교
+독립 검사 범위,onlys.js dig,dig,엔진 없이는 못 읽는다 — weakOrder is not defined. tests/words.mjs 가 읽는다,,화면과 엔진을 함께 읽는 tests/words.mjs 결과와 비교
+독립 검사 범위,onlys.js dig,dig,엔진 없이는 못 읽는다 — weakOrder is not defined. tests/words.mjs 가 읽는다,,화면과 엔진을 함께 읽는 tests/words.mjs 결과와 비교
+독립 검사 범위,onlys.js dig,dig,엔진 없이는 못 읽는다 — weakOrder is not defined. tests/words.mjs 가 읽는다,,화면과 엔진을 함께 읽는 tests/words.mjs 결과와 비교
+독립 검사 범위,onlys.js dig,dig,엔진 없이는 못 읽는다 — weakOrder is not defined. tests/words.mjs 가 읽는다,,화면과 엔진을 함께 읽는 tests/words.mjs 결과와 비교
+독립 검사 범위,onlys.js dig,dig,엔진 없이는 못 읽는다 — weakOrder is not defined. tests/words.mjs 가 읽는다,,화면과 엔진을 함께 읽는 tests/words.mjs 결과와 비교
+독립 검사 범위,onlys.js dig 1번째 줄,dig,엔진 없이는 못 읽는다 — weakOrder is not defined. tests/words.mjs 가 읽는다,,화면과 엔진을 함께 읽는 tests/words.mjs 결과와 비교
+독립 검사 범위,onlys.js dig 2번째 줄,dig,엔진 없이는 못 읽는다 — weakOrder is not defined. tests/words.mjs 가 읽는다,,화면과 엔진을 함께 읽는 tests/words.mjs 결과와 비교
+독립 검사 범위,onlys.js startutor,startutor,엔진 없이는 못 읽는다 — weakOrder is not defined. tests/words.mjs 가 읽는다,,화면과 엔진을 함께 읽는 tests/words.mjs 결과와 비교
+독립 검사 범위,onlys.js startutor,startutor,엔진 없이는 못 읽는다 — weakOrder is not defined. tests/words.mjs 가 읽는다,,화면과 엔진을 함께 읽는 tests/words.mjs 결과와 비교
+독립 검사 범위,onlys.js startutor,startutor,엔진 없이는 못 읽는다 — weakOrder is not defined. tests/words.mjs 가 읽는다,,화면과 엔진을 함께 읽는 tests/words.mjs 결과와 비교
+독립 검사 범위,onlys.js startutor,startutor,엔진 없이는 못 읽는다 — weakOrder is not defined. tests/words.mjs 가 읽는다,,화면과 엔진을 함께 읽는 tests/words.mjs 결과와 비교
+독립 검사 범위,onlys.js startutor,startutor,엔진 없이는 못 읽는다 — weakOrder is not defined. tests/words.mjs 가 읽는다,,화면과 엔진을 함께 읽는 tests/words.mjs 결과와 비교
+독립 검사 범위,onlys.js startutor,startutor,엔진 없이는 못 읽는다 — weakOrder is not defined. tests/words.mjs 가 읽는다,,화면과 엔진을 함께 읽는 tests/words.mjs 결과와 비교
+독립 검사 범위,onlys.js startutor 1번째 줄,startutor,엔진 없이는 못 읽는다 — weakOrder is not defined. tests/words.mjs 가 읽는다,,화면과 엔진을 함께 읽는 tests/words.mjs 결과와 비교
+본문·후일담 길이,onlys.js openbook good,openbook,길이 19자 (5~16자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,onlys.js mywork line,mywork,길이 47자 (24~46자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+반복 표현,slides.js couple hold 5,couple,다시 볼 말 '한참',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,slides.js edgeNotes 높은신뢰,edgeNotes,다시 볼 말 '조금씩',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,slides.js edgeNotes 높은열정,edgeNotes,다시 볼 말 '조금씩',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,slides.js edgeNotes 높은자율,edgeNotes,다시 볼 말 '조금씩',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,slides.js edgeNotes 높은부부,edgeNotes,다시 볼 말 '조금씩',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,feed 183 (academy),183,다시 볼 말 '응시',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,feed 575 (academy),575,다시 볼 말 '한참',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,feed 726 (tutor),726,다시 볼 말 '가만히',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,feed 747 (tutor),747,다시 볼 말 '한참',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,feed 791 (tutor),791,다시 볼 말 '한참',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,feed 830 (tutor),830,다시 볼 말 '한참',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,feed 963 (live),963,다시 볼 말 '한참',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,feed 1001 (study),1001,다시 볼 말 '조용히',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,feed 1077 (online),1077,다시 볼 말 '천천히',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,feed 1111 (online),1111,다시 볼 말 '조금씩',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,feed 1127 (online),1127,다시 볼 말 '한참',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,feed 1149 (online),1149,다시 볼 말 '천천히',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,feed 1368 (self),1368,다시 볼 말 '한참',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,feed 1388 (self),1388,다시 볼 말 '조금씩',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+본문·후일담 길이,feed 1710 (result),1710,길이 95자 (14~88자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+반복 표현,feed 1711 (result),1711,다시 볼 말 '한참',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+본문·후일담 길이,feed 1719 (result),1719,길이 90자 (14~88자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+반복 표현,feed 1875 (family),1875,다시 볼 말 '천천히',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,feed 2455 (ride-me),2455,다시 볼 말 '천천히',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,feed 2930 (weekend),2930,다시 볼 말 '천천히',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+본문·후일담 길이,feed 3496 (heart),3496,길이 89자 (14~88자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,feed 3505 (heart),3505,길이 92자 (14~88자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+반복 표현,feed-home 310 (mood),310,다시 볼 말 '한참',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,feed-home 655 (hush),655,다시 볼 말 '한참',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,feed-home 657 (hush),657,다시 볼 말 '한참',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,feed-home 663 (hush),663,다시 볼 말 '한참',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,feed-home 664 (hush),664,다시 볼 말 '가만히',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,feed-home 688 (partner),688,다시 볼 말 '천천히',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+본문·후일담 길이,feed-l 26 (heart),26,길이 89자 (14~88자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+본문·후일담 길이,feed-l 35 (heart),35,길이 92자 (14~88자 권장),,선택 직전 핵심만 첫 두 문장에 남기고 360px에서 읽기 확인
+반복 표현,giftpicks.js e-eve run then,e-eve,다시 볼 말 '천천히',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,giftpicks.js s-stars dig then,s-stars,다시 볼 말 '조금씩',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,giftpicks.js s-pizza dig then,s-pizza,다시 볼 말 '조금씩',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단
+반복 표현,diary.js fee bad,fee,다시 볼 말 '가만히',,같은 인물·계절에서 연속으로 쓰이는지 듣고 판단

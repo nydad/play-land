@@ -824,11 +824,17 @@ const admitKit = (() => {
       n = Math.min(9, Math.round(10 * p.now.odds))
     return (news > 0 ? '올해는 지원자가 많아서 ' : news < 0 ? '올해는 지원자가 줄어서 ' : '올해는 몰릴 수 있어서 ') + (n ? '열 명이 내면 ' + count[n] + ' 명쯤 붙어요' : '거의 못 붙어요')
   }
+  // 등급은 작년 합격선 안에 드는데 이름표가 낮은 학생부 전형. 왜 그런지부터 말해야 바로 위의 등급과 어긋나 보이지 않는다.
+  const gradeButRisky = ({ c, regular, know, fit, now }) =>
+    know > 1 && !(now?.odds >= 0.45) && !regular && !handsOn(c) && s.school !== highNames.gift && /소신|적정|무리/.test(fit[0]) && Math.round(gradeSent(s) * 10) <= Math.round(c.grade * 10)
+      ? '학생부 전형은 등급이 합격선을 넘어도 많이 떨어져요. '
+      : ''
   // 올해는 다들 덜 쓴다고 해 놓고 몰린다고 하면 앞뒤가 안 맞아 보인다. 여기만 다르다고 적는다.
   const quietLine = () => (tideNews(s) < 0 ? '다른 대학은 지원자가 줄었어도 여기는 몰릴 수 있어요. 작년에 지원자가 적었던 곳이에요.' : '작년에 지원자가 적었던 곳이라 올해는 몰릴 수 있어요.')
   // 이름표가 작년 선으로 본 것과 다르면 왜 다른지 한마디
+  const wasCount = { 안정: '여덟', 적정: '네', 소신: '한두', 무리: '한' }
   const wasLine = (p) =>
-    p.was ? '작년 합격선만 보면 ‘' + p.was + '’인데 올해는 지원자가 ' + (tideNews(s) < 0 && fits.indexOf(p.fit) > fits.findIndex((v) => v[0] === p.was) ? '줄었어요' : '많아요') : ''
+    p.was ? '작년이라면 열 명에 ' + wasCount[p.was] + ' 명쯤 붙었을 곳인데 올해는 지원자가 ' + (tideNews(s) < 0 && fits.indexOf(p.fit) > fits.findIndex((v) => v[0] === p.was) ? '줄었어요' : '많아요') : ''
   // 작년 합격선과 우리 성적을 나란히 적는다. 수시는 내신 등급, 정시는 백분위다(school.js 의 lineWords, ourWords).
   // 실기와 논술은 내신으로 뽑지 않으니 합격선이라고 하지 않고, 작년에 붙은 아이들의 내신만 알려 준다.
   const sideBySide = ({ c, regular, score }) => {
@@ -1020,7 +1026,7 @@ const admitKit = (() => {
           (blank ? '등급 없음' : big(ours)) +
           '</strong></span></span>'
         : '<span class="ad-vs none">' + fitSay[p.gap[0]] + (p.know ? '.' : '. 소문으로 들은 거예요.') + '</span>') +
-      (chance ? '<span class="ad-odds">' + (low ? '수능 최저를 못 맞추면 떨어져요' : p.fit[0] === '무리' && !p.was ? '작년에 붙은 아이들보다 많이 모자라요' : chanceLine(p)) + '.' + (p.was && !low ? ' <small>작년 합격선만 보면 ‘' + p.was + '’이에요.</small>' : '') + '</span>' : '') +
+      (chance ? '<span class="ad-odds">' + (low ? '수능 최저를 못 맞추면 떨어져요' : p.fit[0] === '무리' && !p.was ? '작년에 붙은 아이들보다 많이 모자라요' : gradeButRisky(p) + chanceLine(p)) + '.' + (p.was && !low && !gradeButRisky(p) ? ' <small>작년이라면 열 명에 ' + wasCount[p.was] + ' 명쯤 붙었을 곳이에요.</small>' : '') + '</span>' : '') +
       notes.filter((v) => keep.includes(v[0])).map((v) => '<span class="' + v[1] + '">' + v[2] + '</span>').join('') +
       more
     )
@@ -2092,11 +2098,14 @@ const pctMeaning = (pct) => {
 }
 function mockView(item = s.queue[0]) {
   const K = admitKit,
-    T = K.T,
-    t = mockTest(s),
+    T = K.T
+  // 고3의 6월과 8월 모의고사도 전날 밤에 목표를 걸고, 목표가 걸린 과목을 마지막에 뒤집는다(examday.js).
+  if (year(s) === 9 && examAims.ask(item)) return
+  const t = mockTest(s),
     last = s.mock.at(-2) || (year(s) >= 10 ? s.lastExam : null)
   save()
   if (year(s) < 9) return done()
+  if (year(s) === 9 && examAims.flip(item, t)) return
   const r = roadmap(s),
     target = t.scores.slice(0, 5).reduce((w, v, i) => (v.grade > t.scores[w].grade ? i : w), 0),
     name = t.scores[target].name
@@ -6643,7 +6652,12 @@ function decisionsView(item) {
       if (at % 6) days.push([n, '일월화수목금토'[at]])
     }
     const live = s.outcomes.filter((r) => !closed(r)),
-      wish = live.find((r) => r.id === talk?.id),
+      // 맨 나중에 볼 곳. 이야기해서 정한 곳이 먼저고, 없으면 고1 때 적어 붙인 대학, 그다음은 가장 높은 데다.
+      wish =
+        live.find((r) => r.id === talk?.id) ||
+        live.find((r) => r.id === s.goal?.id) ||
+        live.find((r) => colleges[r.id].school === colleges[s.goal?.id]?.school) ||
+        [...live].sort((a, b) => levelOf(colleges[b.id]) - levelOf(colleges[a.id]))[0],
       free = days.slice(wish ? 1 : 0).sort((a, b) => roll(s, '발표일' + a[0]) - roll(s, '발표일' + b[0]))
     item.order = live
       .map((r) => {
@@ -7208,28 +7222,24 @@ function decisionsView(item) {
     function tail() {
       const r = find(c.id),
         next = item.order[item.at + 1],
-        left = item.order.length - item.at - 1,
-        wins = item.order.slice(0, item.at + 1).filter((v) => stateOf(v.id) === 'win').length
-      // 두 곳이 붙고 나면 하나씩 누르는 맛이 없다. 남은 봉투는 한꺼번에 열어도 된다.
-      // 아이가 고른 곳은 맨 뒤에 남겨서 따로 연다. 그 한 장까지 묶어 열면 제일 떨리는 자리가 사라진다.
-      const saved = left && item.order.at(-1).id === talk?.id ? 1 : 0,
-        bulk = wins > 1 && left - saved > 1 ? left - saved : 0
+        left = item.order.length - item.at - 1
+      // 첫 곳과 마지막 곳만 하나씩 떨면서 본다. 같은 차례를 다섯 번 되풀이하면 가운데가 늘어지므로, 가운데는 한 장에서 차례로 연다.
+      const bulk = left > 2 ? left - 1 : 0
       const forward = () =>
-        (bulk
+        bulk
           ? btn(
-              (saved ? '' : '남은 ') + K.count[bulk] + ' 곳은 한꺼번에 연다',
+              '가운데 ' + K.count[bulk] + ' 곳을 이어서 본다',
               () => {
                 K.hear('letter')
                 K.go(item, 'rest', { at: item.at + 1, upto: item.at + 1 + bulk, now: null, shut: true })
               },
               'gold primary wide',
             )
-          : '') +
-        btn(
-          next ? '다음 발표를 기다린다' : '결과를 한데 모아 본다',
-          () => (next ? K.go(item, 'look', { at: item.at + 1, phase: 'before', now: null }) : toSum()),
-          bulk ? 'text wide' : 'gold primary wide',
-        )
+          : btn(
+              next ? '다음 발표를 기다린다' : '결과를 한데 모아 본다',
+              () => (next ? K.go(item, 'look', { at: item.at + 1, phase: 'before', now: null }) : toSum()),
+              'gold primary wide',
+            )
       return (
         (item.now.mate ? '<p class="ad-did">' + item.now.mate + '</p>' : '') +
         (K.phone() ? lineBox(r) : '') +
@@ -7272,26 +7282,36 @@ function decisionsView(item) {
       final = item.order[item.upto],
       states = list.map((v) => stateOf(v.id)),
       won = states.includes('win'),
-      held = states.includes('wait')
+      held = states.includes('wait'),
+      before = item.order.slice(0, item.at).some((v) => stateOf(v.id) === 'win'),
+      sad = !won && !held && !before
     show(
-      { place: 'living', who: 'family', face: item.shut || won ? 'cheer' : 'home', tone: 'smile' },
+      { place: 'living', who: 'family', face: item.shut ? 'uneasy' : won ? 'cheer' : sad ? 'quiet' : 'home', tone: item.shut || sad ? 'listen' : 'smile' },
       T('{이름}'),
       T(
         item.shut
-          ? '“나머지는 한 번에 볼래. 하나씩은 더 못 보겠어.” {아이}이/가 창을 다 띄워 놓고 한꺼번에 눌렀다.'
+          ? '발표는 하루에 한 곳씩 났다. {아이}이/가 “이건 내가 먼저 보고 모아서 보여 줄게” 하더니 며칠 뒤에 종이 한 장을 들고 왔다.'
           : (won
-              ? '“또 있어. 또 붙었어.” {아이}이/가 소파에서 일어났다 앉았다 했다. {짝}은/는 어느 학교 말이냐고 자꾸 되물었다.'
+              ? before
+                ? '“또 있어. 또 붙었어.” {아이}이/가 소파에서 일어났다 앉았다 했다. {짝}은/는 어느 학교 말이냐고 자꾸 되물었다.'
+                : '“붙은 데 있어. 여기 봐, 여기.” {아이}이/가 종이에서 한 줄을 손가락으로 짚었다. {짝}이/가 안경을 가지러 뛰어갔다.'
               : held
                 ? '“예비가 있네. 이건 기다려 보래.” {아이}이/가 번호를 손등에 적었다. {짝}은/는 앞에 몇 명인지부터 물었다.'
-                : '“나머지는 안 됐네. 괜찮아, 붙은 데 있잖아.” {아이}이/가 창을 하나씩 닫고 붙은 창만 남겨 놨다.') +
-              (final ? ' 이제 {아이}이/가 고른 한 곳만 남았다.' : ''),
+                : before
+                  ? '“여기는 다 안 됐어. 그래도 붙은 데 있잖아.” {아이}이/가 종이를 접어서 탁자에 내려놓았다.'
+                  : '“다 안 됐어.” {아이}이/가 종이를 뒤집어 놓았다. 셋 다 한참 말이 없었다.') +
+              (final ? (final.id === talk?.id ? ' 이제 {아이}이/가 고른 한 곳만 남았다.' : ' 이제 제일 가고 싶은 한 곳만 남았다.') : ''),
       ),
       '',
       K.stay(item),
     )
-    K.music('warm')
+    K.music(item.shut ? 'wait' : sad ? 'sad' : 'warm')
     write(
-      K.head((regular ? '2월' : '12월') + ', 남은 발표', '한꺼번에 열었다', item.shut ? 'solo' : '') +
+      K.head(
+        (regular ? '2월 ' : '12월 ') + list[0].day + '일부터 ' + list.at(-1).day + '일까지',
+        (regular ? '정시' : '수시') + ' 발표 ' + (item.at + 1) + '~' + item.upto + ' / ' + item.order.length,
+        item.shut ? 'solo' : '',
+      ) +
         '<div class="ad-all ad-rest">' +
         list
           .map((v, i) => {

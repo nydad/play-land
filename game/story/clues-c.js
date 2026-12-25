@@ -169,7 +169,8 @@
   )
   // 웃기: 농담으로 넘기면 무시당했다고 느끼는 아이
   clueBook.push(
-    { mark: '웃기', like: -1, st: [0], if: together, place: 'living', who: 'partner', face: 'uneasy', run: 'talk', emote: '...',
+    // 마지막 젖니(a-tooth)가 빠진 집에서는 이가 또 흔들리지 않는다.
+    { mark: '웃기', like: -1, st: [0], if: (s) => together(s) && s.seen?.['a-tooth'] == null, place: 'living', who: 'partner', face: 'uneasy', run: 'talk', emote: '...',
       t: '이가 흔들려서 겁이 난 {아이}한테 {짝}이/가 할머니 틀니를 빌려야겠다고 놀렸다. {아이}은/는 진짜로 묻는 거라면서 눈물을 글썽였다.',
       say: '흔들리는 이를 걱정하던 {아이}은/는 {짝}이/가 농담으로 받자 눈물을 글썽였다.' },
     { mark: '웃기', like: -1, st: [0], place: 'dinner', who: 'grandma', face: 'sulky', run: 'rest', emote: '...',

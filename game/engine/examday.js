@@ -2,9 +2,10 @@
 // 시험 보는 날. 전날 밤에 과목 하나를 골라 같이 보고, 점수가 나온 날에는 시험지가 엎어진 채로 아이 얼굴만 보고 한마디를 한다.
 // 그다음에 뒤집는다. 다섯 장을 하나씩 누르는 것은 세 번뿐이고(byOne), 나머지 시험은 네 장이 차례로 넘어간 뒤 마지막 한 장만 누른다.
 // 마지막 한 장은 전날 밤에 같이 본 과목이다. 조건을 건 과목이 있으면 그것이 먼저다.
+// 고등학교 시험과 고3의 6월, 8월 모의고사에는 전날 밤에 목표를 하나 건다(s.examGoal). 점수가 나온 날 그 과목이 마지막 한 장으로 남고, 지난 목표는 s.goalLog 에 쌓인다.
 // 전날 밤에 고른 것은 s.eve 에, 받은 날의 셈은 s.examDay 에 적는다.
 // 화면을 다시 열거나 저장했다 이어 해도 이 둘을 보고 이어 가서 같은 셈을 두 번 하지 않는다.
-const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExamDay } = (() => {
+const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExamDay, examAims } = (() => {
   const five = skills.slice(0, 5)
   // 한 판에 화면이 멈추는 시험. 약속이 걸리지 않은 집이라도 이쯤에서 그만 멈춘다.
   const plenty = 7
@@ -20,7 +21,9 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
     for (let t = turn - (turn % 12); t < turn; t++) if (examName({ turn: t })) return false
     return !!examName({ turn })
   }
-  const planned = (s, turn) => !!examName({ turn }) && (opens(turn) || !!betAt(s, turn))
+  // 고등학교 시험은 하나하나가 내신이라 전날 밤마다 목표를 걸고, 점수가 나오면 넘었는지 본다.
+  const inHigh = (turn) => turn >= 84 && turn < 120
+  const planned = (s, turn) => !!examName({ turn }) && (opens(turn) || inHigh(turn) || !!betAt(s, turn))
   const examPlanned = (s) => planned(s, s.turn)
   // 점수가 나온 날 멈출까. 멈춘 시험에는 표시를 남기고, 왜 그 점수가 나왔는지 들려줄 그날의 형편도 적어 둔다.
   function examStops(s, slip) {
@@ -34,13 +37,16 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
     let more = 0
     for (let t = slip.turn + 1; t < 120; t++) if (opens(t)) more++
     const room = log.filter((r) => r.stop && r.turn < slip.turn).length + more < plenty
-    if (!planned(s, slip.turn) && !((fell || rose) && room)) return false
+    const due = opens(slip.turn) || !!betAt(s, slip.turn) || !!aimAt(s, slip.turn)
+    if (!due && !((fell || rose) && room)) return false
     // 달 끝에 보는 시험은 점수를 받기 전에 달이 넘어간다. 그사이 약속이 지워지지 않게 시험지에 같이 적어 둔다.
     const bet = betAt(s, slip.turn),
+      goal = !bet && aimAt(s, slip.turn),
       mark = {
         stop: true,
         why: { tired: Math.round(s.피로), stress: Math.round(s.스트레스), guess: examGuess(s, slip.turn) },
         ...(bet && { bet: { sub: bet.sub, goal: bet.goal } }),
+        ...(goal && { goal }),
       }
     if (at >= 0) Object.assign(log[at], mark)
     Object.assign(slip, mark)
@@ -822,6 +828,246 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
     ],
   }
 
+  // ── 시험 목표 ─────────────────────────────────────────
+  // type 은 sub 한 과목의 등급, avg 다섯 과목 평균 등급, score 한 과목의 점수(등급을 안 매기는 영재학교)다.
+  // want 는 넘어야 할 값이고, avg 는 다섯 과목 등급을 더한 수로 적어 둔다.
+  const aimAt = (s, turn = s.turn) => (s.examGoal?.turn === turn ? s.examGoal : null)
+  const avgText = (sum) => (sum / 5).toFixed(1) + '등급'
+  const aimName = (g) => (g.type === 'avg' ? '평균 ' + avgText(g.want) : five[g.sub] + ' ' + g.want + (g.type === 'score' ? '점' : '등급'))
+  // 그날의 운만 다른 아이 스물넷을 앉혀 본다. 과목마다 점수와 등급을 돌려준다.
+  function tries(s, mock) {
+    return Array.from({ length: 24 }, (_, i) => {
+      const z = { ...s, seed: (s.seed ^ Math.imul(i + 1, 0x9e3779b1)) | 0, eve: null, marksLog: [], flags: { ...s.flags, examSaid: [] } }
+      return mock
+        ? csat(z, 'mock' + s.turn).scores.slice(0, 5).map((r) => ({ score: r.point, band: r.grade }))
+        : sitExam(z, examName(s)).rows.map((r) => ({ score: r.score, band: r.band }))
+    })
+  }
+  // ‘할 만하게’는 열 번에 여섯 번쯤, ‘조금 높게’는 두세 번쯤 넘는 것으로 고른다. 늘 넘거나 도저히 안 될 것은 내놓지 않는다.
+  const reach = { easy: [0.42, 0.8, 0.6], hard: [0.1, 0.4, 0.25] }
+  function aimOffer(s, mock = false) {
+    const rows = tries(s, mock),
+      last = (s.goalLog || []).at(-1),
+      kept = last?.keep && !last.won && !!last.mock === mock ? last : null,
+      nth = mock ? s.turn - 110 : (s.marksLog || []).filter((r) => inHigh(r.turn)).length,
+      graded = rows[0][0].band != null
+    const rate = (f) => rows.filter(f).length / rows.length,
+      bands = (r) => sum(r.map((q) => q.band))
+    const listOf = {
+      avg: () => Array.from({ length: mock ? 36 : 16 }, (_, i) => i + 5).map((want) => ({ type: 'avg', want, odds: rate((r) => bands(r) <= want) })),
+      sub: () => five.flatMap((_, sub) => Array.from({ length: mock ? 7 : 4 }, (_, i) => ({ type: 'sub', sub, want: i + 1, odds: rate((r) => r[sub].band <= i + 1) }))),
+      score: () =>
+        five.flatMap((_, sub) => [...new Set(rows.map((r) => r[sub].score))].filter((n) => n < 100).map((want) => ({ type: 'score', sub, want, odds: rate((r) => r[sub].score >= want) }))),
+    }
+    // 중간고사에는 한 과목, 기말고사에는 다섯 과목 평균을 건다. 아깝게 놓친 목표가 있으면 그것과 같은 꼴이다.
+    const first = kept?.type || (nth % 2 ? 'avg' : 'sub'),
+      types = graded ? [first, ...['sub', 'avg', ...(mock ? [] : ['score'])].filter((k) => k !== first)] : ['score']
+    // 한 꼴에서 둘 다 못 찾으면 다음 꼴에서 모자란 하나를 채운다.
+    const out = {}
+    for (const type of types) {
+      const list = listOf[type]()
+      const again = kept && kept.type === type && list.find((r) => r.sub === kept.sub && r.want === kept.want)
+      if (again && !out.easy && !out.hard && again.odds >= reach.hard[0] && again.odds < 0.9) out[again.odds >= reach.easy[0] ? 'easy' : 'hard'] = { ...again, again: true }
+      for (const key of ['easy', 'hard']) {
+        const [low, high, best] = reach[key],
+          far = (r) => Math.abs(r.odds - best) + roll(s, 'aim/' + r.type + (r.sub ?? '') + r.want) * 0.12
+        out[key] ||= list.filter((r) => r.odds >= low && r.odds <= high).sort((a, b) => far(a) - far(b))[0]
+      }
+      if (out.easy && out.hard) return out
+    }
+    return out.easy || out.hard ? out : null
+  }
+  // 걸 때 드는 것과 넘었을 때, 못 넘었을 때 오는 것
+  const aimFx = {
+    easy: { put: '', won: '의욕+4 신뢰+1', near: '스트레스+2', far: '의욕-2' },
+    hard: { put: '스트레스+4', won: '의욕+8 신뢰+3 스스로+2', near: '스트레스+4', far: '스트레스+4 의욕-3' },
+  }
+  function aimSet(s, offer, key, mock = false) {
+    const r = offer?.[key]
+    if (!r || aimAt(s)) return []
+    s.examGoal = { turn: s.turn, type: r.type, ...(r.sub != null && { sub: r.sub }), want: r.want, hard: key === 'hard', ...(r.again && { again: true }), ...(mock && { mock: true }) }
+    return aimFx[key].put ? applyEffects(s, aimFx[key].put) : []
+  }
+  // 모의고사에서 그 등급이 되는 점수. 국어, 수학, 탐구는 다른 아이들과 견준 점수, 영어는 원점수다(school.js 의 csat).
+  const mockLine = (k, grade) => (k === 2 ? 100 - grade * 10 : Math.min([91, 85, 79, 70, 60, 52, 44, 36][grade - 1] + rivals[k], 97))
+  // 넘었나, 못 넘었으면 몇 점이 모자랐나. near 는 한두 문제 차이로 놓친 날이다.
+  function aimJudge(s, slip, goal) {
+    const mock = !!goal.mock,
+      rows = mock ? slip.scores.slice(0, 5).map((r) => ({ score: r.point, band: r.grade })) : slip.rows,
+      lineAt = (k, band) => (mock ? mockLine(k, band) : gradeLines({ ...s, turn: slip.turn }, k, slip.name)[band - 1]?.at),
+      gapTo = (k, band) => Math.max(1, Math.round((lineAt(k, band) ?? 100) - rows[k].score))
+    if (goal.type === 'score') {
+      const short = goal.want - rows[goal.sub].score
+      return { won: short <= 0, sub: goal.sub, short, near: short > 0 && short <= 6 }
+    }
+    if (goal.type === 'sub') {
+      const won = rows[goal.sub].band <= goal.want,
+        short = won ? 0 : gapTo(goal.sub, goal.want)
+      return { won, sub: goal.sub, short, near: !won && short <= 6 }
+    }
+    const total = sum(rows.map((r) => r.band)),
+      won = total <= goal.want,
+      close = rows.map((r, k) => ({ k, gap: r.band > 1 ? gapTo(k, r.band - 1) : 99 })).reduce((a, b) => (b.gap < a.gap ? b : a))
+    return { won, sub: close.k, short: close.gap, total, off: total - goal.want, near: !won && total - goal.want === 1 && close.gap <= 6 }
+  }
+  // 마지막에 남길 한 장. 평균을 건 날에는 그 한 장으로 갈리는 과목을 고른다. 전날 밤에 같이 본 과목이면 더 좋다.
+  function aimLast(rows, goal, night) {
+    if (goal.type !== 'avg') return goal.sub
+    const total = sum(rows.map((r) => r.band)),
+      worst = goal.mock ? 9 : 5,
+      open = rows.map((r, k) => ({ k, need: goal.want - total + r.band })).filter((v) => v.need >= 1 && v.need < worst)
+    return (open.find((v) => v.k === night) || open.sort((a, b) => Math.abs(a.need - 2.4) - Math.abs(b.need - 2.4))[0])?.k ?? night ?? 1
+  }
+  const aimSaid = {
+    ask: [
+      '“이번에는 목표 하나 정하고 볼래.” {아이}이/가 포스트잇을 들고 왔다.',
+      '{아이}이/가 냉장고에서 포스트잇을 떼어 왔다. “이번 목표 뭐로 할까?”',
+      '“너무 낮게 걸면 재미없고, 너무 높으면 하기 싫어져.” {아이}이/가 포스트잇을 두 장 놓고 고민한다.',
+      '“{나}가 정해 줘. 내가 정하면 자꾸 낮게 잡게 돼.” {아이}이/가 포스트잇이랑 볼펜을 내밀었다.',
+      '{아이}이/가 지난 시험 등급을 옆에 적어 놓고 이번 목표를 뭐로 할지 묻는다.',
+    ],
+    askAgain: [
+      '“지난번에 진짜 아까웠잖아. 이번에는 꼭 넘을래.” {아이}이/가 그때 목표 쪽지를 다시 꺼냈다.',
+      '냉장고에 아직 지난번 목표 쪽지가 붙어 있다. {아이}이/가 그걸 떼어 와서 식탁에 놓았다. “한 번 더 해 볼까?”',
+    ],
+    set: [
+      '‘{목표}’이라고 크게 써서 냉장고에 붙였다. 이제 오늘 밤에 뭘 할지만 정하면 된다.',
+      '{아이}이/가 ‘{목표}’이라고 쓴 포스트잇을 책상 앞에 붙였다. 남은 건 오늘 하룻밤이다.',
+      '“좋아, {목표}.” {아이}이/가 쪽지를 붙이고 의자를 당겨 앉았다.',
+    ],
+    setHard: [
+      '“진짜 이걸로 해?” {아이}이/가 ‘{목표}’이라고 쓰고 한숨을 쉬었다. 그래도 포스트잇은 제일 잘 보이는 데 붙였다.',
+      '‘{목표}’. 쓰고 나니 나까지 떨린다. {아이}은/는 못 하겠다는 말은 안 했다.',
+    ],
+    open: [
+      '목표로 건 과목은 맨 나중에 보기로 했다. 나머지 네 장부터 뒤집는다.',
+      '“{과목}은/는 마지막에 봐.” {아이}이/가 {과목} 시험지를 맨 끝으로 밀어 놓았다.',
+      '{아이}이/가 {과목} 시험지만 빼서 팔꿈치로 눌러 놨다. “이건 제일 나중에.”',
+    ],
+    last: [
+      '이제 {과목} 한 장이다. {필요}이면 목표를 넘는다. {아이}이/가 시험지에 손을 올리고 안 뗀다.',
+      '남은 건 {과목}이다. {필요}이 나와야 한다. 둘 다 시험지만 쳐다보고 말이 없다.',
+      '“{과목} {필요}. 제발.” {아이}이/가 눈을 감고 시험지 끝을 잡았다.',
+      '{과목} 시험지만 남았다. “{필요} 나왔을까?” {아이}이/가 나보고 뒤집으라고 한다.',
+    ],
+    lastAvg: [
+      '{아이}이/가 네 과목 등급을 더해 봤다. 남은 {과목}이/가 {필요}이면 목표한 평균을 넘는다.',
+      '계산해 보니 {과목}에 달렸다. {필요}이 나오면 넘고, 아니면 못 넘는다.',
+      '“{과목}이/가 {필요}이면 돼.” {아이}이/가 계산을 두 번이나 다시 했다. 한 장 남았다.',
+    ],
+    lastSafe: ['네 과목만 더해도 목표는 넘을 것 같다. 그래도 {과목} 한 장이 남아서 아직 좋아하지는 못한다.'],
+    lastHard: ['네 과목을 더해 보니 {과목}을/를 아무리 잘 봐도 목표는 어렵다. {아이}도 벌써 아는 얼굴이다.'],
+    flipWon: ['“{점}점! {등급}!” {아이}이/가 의자에서 벌떡 일어났다.', '“됐다!” {아이}이/가 시험지를 머리 위로 들었다.', '{아이}이/가 등급을 보고 소리를 질렀다. 나도 같이 질렀다.'],
+    flipNear: ['“…아.” {아이}이/가 점수를 보고 입을 다물었다. {등급}이다.', '{아이}이/가 점수를 처음부터 다시 더해 봤다. 그래도 {점}점이다.', '“{점}점? 아, 진짜.” {아이}이/가 시험지에 이마를 댔다.'],
+    flipFar: ['{등급}이다. {아이}이/가 시험지를 조용히 내려놓았다.', '“안 됐네.” {아이}이/가 먼저 말했다.', '{아이}이/가 점수를 보고 고개를 숙였다. {등급}이다.'],
+    won: [
+      '{아이}이/가 시험지를 들고 거실을 한 바퀴 뛰었다. “됐어! 진짜 됐어!” 냉장고에 붙인 ‘{목표}’ 쪽지에 빨간 펜으로 동그라미를 크게 쳤다.',
+      '{아이}이/가 ‘{목표}’ 쪽지를 떼서 시험지 옆에 놓고 사진을 찍었다. {짝}한테 보내고 할머니한테도 보냈다. 할머니한테서 바로 전화가 왔다.',
+      '{아이}이/가 손바닥을 내밀어서 세게 마주쳤다. 손이 얼얼했다. “다음에는 더 높게 걸자.” 다음 목표 얘기를 {아이}이/가 먼저 꺼냈다.',
+      '“{나}, 나 이거 진짜 하고 싶었어.” {아이}이/가 목표 쪽지를 지갑에 넣었다. 저녁은 {아이}이/가 고른 걸로 시켜서 늦게까지 먹었다.',
+      '‘{목표}’ 쪽지랑 시험지를 번갈아 보던 {아이}이/가 나를 꽉 안았다. 다 커서 이러는 게 얼마 만인지 모르겠다.',
+    ],
+    wonHard: [
+      '솔직히 {목표}은/는 나도 어려울 줄 알았다. {아이}이/가 울먹이면서 웃는데 나까지 눈물이 났다. 오늘은 먹고 싶다는 걸 다 시켜 주기로 했다.',
+      '“높게 걸기를 잘했지?” {아이}이/가 ‘{목표}’ 쪽지를 흔들었다. 전날 밤에 한숨 쉬던 얼굴은 어디 가고 없다. 방에 들어가서도 노랫소리가 났다.',
+      '늦게 들어온 {짝}이/가 쪽지를 보고 “이걸 넘었어?” 하고 되물었다. {아이}이/가 시험지를 펴서 한 과목씩 설명했다. 셋이 자정까지 안 잤다.',
+    ],
+    near: [
+      { if: (s, x) => x.type !== 'avg', t: '{과목}이/가 {모자란}점 모자라서 {목표}을/를 놓쳤다. “{문제} 더 맞혔으면 됐는데.” {아이}이/가 틀린 문제를 들여다보다가 책상에 엎드렸다.' },
+      { if: (s, x) => x.type !== 'avg', t: '딱 {모자란}점이었다. “답 고치지 말걸. 처음에 쓴 게 맞았어.” {아이}이/가 지우개 자국을 손가락으로 문질렀다. 나도 아까워서 얼른 말이 안 나왔다.' },
+      { if: (s, x) => x.type !== 'avg' && /수학|과학/.test(x.과목), t: '{모자란}점이 모자랐다. 틀린 문제를 보니 식은 맞게 써 놓고 마지막 계산에서 틀렸다. “아, 이거 아는 건데.” {아이}이/가 그 문제를 세 번이나 다시 풀었다.' },
+      { if: (s, x) => x.type === 'avg', t: '평균 {지금}. 목표에서 한 과목, 한 등급이 모자란다. {과목}이/가 {모자란}점만 높았으면 넘었다. “{문제} 더 맞혔으면.” {아이}이/가 그 말을 세 번 했다.' },
+      { if: (s, x) => x.type === 'avg', t: '목표는 {목표}인데 {지금}이다. {과목}에서 {모자란}점이 모자랐다. {아이}이/가 {과목} 시험지를 펴서 틀린 문제를 손가락으로 톡톡 두드렸다. “이거 하나 때문에.”' },
+    ],
+    far: [
+      '목표한 {목표}은/는 못 넘었다. {아이}이/가 쪽지를 떼서 서랍에 넣었다. “다음에는 좀 낮게 걸까?” 얼른 대답이 안 나왔다.',
+      '{목표}에는 많이 모자랐다. {아이}이/가 냉장고 쪽을 안 본다. 저녁은 {아이}이/가 좋아하는 걸로 차렸다.',
+      '{목표}은/는 이번에 안 됐다. “그래도 공부는 했어.” 밤마다 앉아 있던 건 나도 안다. 그렇게 말해 줬더니 고개만 끄덕였다.',
+      '“쪽지 떼도 돼?” 떼도 된다고 했다. {목표}이라고 적힌 종이를 {아이}이/가 반으로 접어서 버렸다.',
+    ],
+    sayAgain: ['“그 문제부터 다시 풀자. 다음 시험에도 이 목표로 가자”', '“다음에는 꼭 넘자. 틀린 것만 지금 같이 볼까?”', '“이 목표 안 뗀다. 다음 시험에 한 번 더 걸자”'],
+    sayEase: ['“한두 문제 차이면 잘한 거야. 오늘은 쉬자”', '“아깝지만 잘했어. 시험지 덮고 밥 먹자”', '“여기까지 온 게 어디야. 오늘은 그만 보자”'],
+    again: [
+      '그날 밤에 {과목} 틀린 문제를 다시 풀었다. 이번에는 맞혔다. {아이}이/가 쪽지 밑에 ‘다음 시험’이라고 적어서 냉장고에 다시 붙였다.',
+      '{과목} 시험지를 가운데 놓고 둘이 앉았다. 틀린 걸 다 풀고 나니 열한 시였다. “다음에는 안 틀려.” {아이}이/가 시험지를 오답 공책에 끼웠다.',
+      '{아이}이/가 {과목} 틀린 문제를 큰 종이에 옮겨 적어서 책상 앞에 붙였다. 목표 쪽지도 그 옆으로 옮겼다. 다음 시험까지 안 뗀다고 한다.',
+    ],
+    ease: [
+      '시험지를 덮고 라면을 끓여 먹었다. “나 잘한 거 맞지?” 맞다고 했더니 {아이}이/가 그제야 웃었다.',
+      '목표 쪽지는 떼고 셋이 산책을 나갔다. {아이}이/가 편의점 앞에서 아이스크림을 골랐다. 시험 얘기는 아무도 안 했다.',
+      '{아이}이/가 시험지를 가방에 넣고 일찍 누웠다. 문을 닫는데 “{나}, 고마워” 하는 소리가 들렸다.',
+    ],
+    lastExam: ['이제 학교 시험은 없다. 다시 걸어 볼 수가 없어서 더 아쉽다.'],
+  }
+  const nearFx = { again: '의욕+4 스트레스+3', ease: '스트레스-6 신뢰+1' }
+  const aimWords = (s, slip, goal, res) => {
+    const row = goal.mock ? { score: slip.scores[res.sub].point, band: slip.scores[res.sub].grade } : slip.rows[res.sub]
+    return {
+      type: goal.type,
+      목표: aimName(goal),
+      과목: five[res.sub],
+      점: row.score,
+      등급: row.band == null || goal.type === 'score' ? row.score + '점' : row.band + '등급',
+      모자란: res.short,
+      문제: res.short <= 4 ? '4점짜리 하나만' : '두 문제만',
+      지금: res.total ? avgText(res.total) : '',
+    }
+  }
+  // 값은 한 번만 치른다. 다음 목표가 이것을 보고 이어지도록 적어 둔다.
+  function aimPay(s, slip, goal) {
+    const done = (s.goalLog || []).find((r) => r.turn === goal.turn && r.want === goal.want && r.type === goal.type && r.then)
+    if (done) return { ...done, moved: [] }
+    const res = aimJudge(s, slip, goal),
+      how = res.won ? 'won' : res.near ? 'near' : 'far',
+      box = how === 'won' && goal.hard ? 'wonHard' : how,
+      last = how === 'near' && !goal.mock && nextExam(s) == null,
+      then = fresh(s, 'aim-' + box, aimSaid[box], aimWords(s, slip, goal, res)) + (last ? ' ' + aimSaid.lastExam[0] : ''),
+      moved = applyEffects(s, aimFx[goal.hard ? 'hard' : 'easy'][how])
+    const row = { turn: goal.turn, type: goal.type, ...(goal.sub != null && { sub: goal.sub }), want: goal.want, hard: goal.hard, won: res.won, near: res.near, short: res.short, at: res.sub, ...(res.total && { total: res.total }), ...(goal.mock && { mock: true }), then }
+    ;(s.goalLog ||= []).push(row)
+    const saved = note(s, how === 'won' ? '목표를 넘은 날' : how === 'near' ? '아깝게 놓친 날' : '점수 나온 날', then, 'kitchenNight', how === 'won')
+    if (how === 'won' && saved) Object.assign(saved, { who: 'child', face: 'cheer' })
+    return { ...row, moved }
+  }
+  // 아깝게 놓친 날의 한마디. 다시 걸면 그 과목이 다음 시험에서 몇 점 더 나온다.
+  function aimAfter(s, key, say = '') {
+    const row = s.goalLog.at(-1),
+      at = nextExam(s),
+      words = { 과목: five[row.at] },
+      then = fresh(s, 'aim-' + key, aimSaid[key], words),
+      moved = applyEffects(s, nearFx[key])
+    row.keep = key === 'again'
+    if (row.keep && at) {
+      const plus = s.eve?.turn === at ? s.eve.plus || {} : {}
+      s.eve = { ...(s.eve?.turn === at && s.eve), turn: at, plus: { ...plus, [row.at]: (plus[row.at] || 0) + 2 } }
+    }
+    note(s, '점수 나온 날', then, 'kitchenNight')
+    return {
+      title: '아깝게 놓친 날',
+      say,
+      then,
+      moved,
+      tip: row.keep && at ? `다음 시험에서 ${words.과목}이/가 2점쯤 더 나와요. 목표도 그대로 이어져요.`.replace(words.과목 + '이/가', words.과목 + particle(words.과목, '이/가')) : '',
+      ...(key === 'again' ? { place: 'desk', who: 'child', face: 'focus', light: 'night' } : { place: 'kitchenNight', who: 'me', face: 'home' }),
+    }
+  }
+  // 이번 시험까지 셋이 어디로 가고 있나. 고등학교는 다섯 과목 평균 등급, 중학교는 평균 점수로 본다.
+  function runOf(s, turn) {
+    const rows = (s.marksLog || [])
+      .filter((r) => inHigh(r.turn) === inHigh(turn) && r.turn <= turn && r.rows?.length === 5)
+      .slice(-3)
+      .map((r) => {
+        const graded = r.rows.every((q) => q.band != null)
+        return { turn: r.turn, name: r.name.replace('고사', ''), n: graded ? mean(r.rows.map((q) => q.band)) : Math.round(r.mean), graded }
+      })
+    if (rows.length < 2 || rows.some((r) => r.graded !== rows[0].graded)) return null
+    const up = (a, b) => (rows[0].graded ? a.n - b.n : (b.n - a.n) / 10),
+      // 한 과목에서 한 등급이 바뀌면 평균은 0.2 움직인다
+      all = up(rows[0], rows.at(-1)),
+      step = up(rows.at(-2), rows.at(-1))
+    return { rows, way: all > 0.15 && step > -0.05 ? 'up' : all < -0.15 && step < 0.05 ? 'down' : Math.max(...rows.map((r) => r.n)) - Math.min(...rows.map((r) => r.n)) > (rows[0].graded ? 0.3 : 3) ? 'mix' : 'same' }
+  }
+
   // ── 전날 밤의 셈 ──────────────────────────────────────
   const eveDone = (s) => s.eve?.turn === s.turn && !!s.eve.pick
   // 까닭을 듣고 미리 받아 둔 몇 점은 전날 밤에 고른 몫과 더한다.
@@ -843,6 +1089,7 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
         // 고1 첫 시험은 중학교 시험과 어려운 정도가 달라서 ‘지난번’이라고 하지 않는다.
         middle: s.turn >= 84 && last?.turn < 84,
         goal: bet?.sub === k ? bet.goal : null,
+        aim: !bet && aimAt(s)?.sub === k ? aimAt(s).want + (aimAt(s).type === 'score' ? '점' : '등급') : '',
         line: lineOver(s, k, now),
         strong,
         add: (strong ? 5 : 3) - less,
@@ -853,6 +1100,7 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
   // 어느 과목을 잡는 것이 나을까. 약속한 과목이 먼저고, 그다음은 하룻밤으로 넘을 만한 과목이다. 자동으로 돌아갈 때만 쓴다.
   function eveBest(s, sheet = eveSheet(s)) {
     if (sheet.bet) return sheet.bet.sub
+    if (aimAt(s)?.sub != null) return aimAt(s).sub
     const hope = (r) => (r.line ? 4 - Math.abs(r.line.gap - r.add) + (r.strong ? 0.5 : 0) : 0) - r.guess / 200
     return sheet.rows.reduce((a, b) => (hope(b) > hope(a) ? b : a)).k
   }
@@ -912,12 +1160,12 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
   const dayOf = (s, slip) =>
     s.examDay?.turn === slip.turn ? s.examDay : (s.examDay = { turn: slip.turn, pick: '' })
   // 약속한 과목이 맨 나중이고, 전날 밤에 같이 본 과목이 그 앞이다. 둘 다 없으면 가장 많이 떨어진 과목, 하나도 안 떨어졌으면 가장 많이 오른 과목을 아껴 둔다.
-  function orderOf(slip, bet, night, seen = []) {
+  function orderOf(slip, bet, night, seen = [], goal = null) {
     const rows = slip.rows.map((r, k) => ({ k, d: r.diff ?? r.score - r.avg })),
       low = rows.reduce((a, b) => (b.d < a.d ? b : a)),
       high = rows.reduce((a, b) => (b.d > a.d ? b : a)),
       star = low.d <= -3 ? low.k : high.d >= 3 ? high.k : low.k
-    const end = [night ?? star, ...(bet ? [bet.sub] : [])].filter((k, i, all) => all.lastIndexOf(k) === i)
+    const end = [night ?? star, ...(bet ? [bet.sub] : goal ? [aimLast(slip.rows, goal, night)] : [])].filter((k, i, all) => all.lastIndexOf(k) === i)
     const rest = rows.map((r) => r.k).filter((k) => !end.includes(k) && !seen.includes(k))
     return [...seen, ...rest, ...end.filter((k) => !seen.includes(k))]
   }
@@ -976,6 +1224,11 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
     return { key, how, then, moved, line }
   }
 
+  // 짐작을 말하지 않은 시험. 전날 밤에 같이 본 과목이 바라던 등급을 넘었으면 그 몫만 준다.
+  function spendNight(s, slip) {
+    const line = lineMet(s, slip)
+    return { key: 'goal', how: '', then: '', moved: line?.won ? applyEffects(s, '의욕+2') : [], line }
+  }
   // 오늘이 어떤 날인지와, 이야기할 과목 둘(low 처진 과목, high 잘 본 과목)
   function moodOfDay(slip, bet) {
     const rows = slip.rows,
@@ -1157,6 +1410,8 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
   // ── 화면 없이 ────────────────────────────────────────
   // policy.exam(s, 'eve' | 'word' | 'marks', 고를 수 있는 이름들) 이 있으면 그대로 따른다. 전날 밤에 'study' 라고 답하면 과목은 여기서 정한다.
   // 방식이 정해진 집은 형편을 보고 그럴듯하게, 아무 방식도 없는 집은 고르게 고른다.
+  // 전날 밤에 목표부터 정할 시험인가. 아이가 먼저 건 약속이 있으면 그것이 목표다.
+  const needsAim = (s) => inHigh(s.turn) && !!examName(s) && !aimAt(s) && !betAt(s) && !eveDone(s)
   function autoExamDay(s, item, policy = null) {
     const ask = (when, keys, wise) => {
       const mine = policy?.exam?.(s, when, keys)
@@ -1166,6 +1421,7 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
     }
     if (item.kind === 'eve') {
       if (eveDone(s) || !examName(s)) return
+      if (needsAim(s)) aimSet(s, aimOffer(s), roll(s, 'auto/aim') < (s.스트레스 > 55 ? 0.2 : 0.45) ? 'hard' : 'easy')
       const key = ask('eve', ['0', '1', '2', '3', '4', 'sleep'], s.피로 >= 58 ? 'sleep' : String(eveBest(s)))
       return void takeEve(s, key === 'sleep' ? key : key === 'study' ? eveBest(s) : +key)
     }
@@ -1182,6 +1438,8 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
       return
     }
     if (bet && !day.paid) winBet(s, slip)
+    const goal = !bet && aimAt(s, slip.turn)
+    if (goal && aimPay(s, slip, goal).near && nextExam(s)) aimAfter(s, roll(s, 'auto/again') < 0.6 ? 'again' : 'ease')
     day.pick = word
   }
   // ── 화면 ─────────────────────────────────────────────
@@ -1333,9 +1591,11 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
   const magnet = '<i class="ed-magnet" aria-hidden="true"></i>'
   const subButton = (r, fn) =>
     btn(
-      `<b>${r.sub}</b>${r.goal ? magnet : ''}<strong><span>${r.guess}</span><i>점쯤</i></strong>` +
+      `<b>${r.sub}</b>${r.goal || r.aim ? magnet : ''}<strong><span>${r.guess}</span><i>점쯤</i></strong>` +
         (r.goal
           ? `<em>${ring}약속 ${r.goal}점</em>`
+          : r.aim
+            ? `<em>${ring}목표 ${r.aim}</em>`
           : r.line
             ? `<em class="near">${r.line.name}까지 ${r.line.gap}점</em>`
             : `<em class="far">${r.before == null ? '첫 시험' : (r.middle ? '중3 때 ' : '지난번 ') + r.before}</em>`) +
@@ -1353,12 +1613,18 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
     }
     if (item.after) return after(item.after)
     if (eveDone(s)) return done()
+    // 고등학교 시험은 목표부터 정한다. 정하고 나면 같은 밤의 다음 장이 열린다.
+    if (needsAim(s)) {
+      const offer = (item.aims ||= aimOffer(s))
+      if (offer) return aimView(item, offer, { then: () => eveView(item) })
+    }
+    const goal = !betAt(s) && aimAt(s)
     const sheet = eveSheet(s),
       worn = s.피로 >= 56,
       // 정말 돌려받을 몫을 적으면 내일 시험이 어떤지까지 새어 나간다. 여러 번 재 본 평균으로 적는다.
       rest = Math.round(10 * sleepShare(s.피로))
     // 다시 열어도 같은 말이 나온다.
-    item.says ||= { open: school(s, 'eve', eveOpen), sleep: fresh(s, 'say-sleep', eveSay.sleep) }
+    item.says ||= { open: goal ? item.aimSet || aimName(goal) : school(s, 'eve', eveOpen), sleep: fresh(s, 'say-sleep', eveSay.sleep) }
     save()
     resetView('story')
     navBar()
@@ -1370,7 +1636,7 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
       '<i class="h"></i><i class="m"></i><i class="s"></i></div></div>'
     const text = revealed(quoted(item.says.open), speed())
     $('caption').innerHTML =
-      `<div class="capHead"><span>${examName(s)} 전날 밤</span></div>` + `<p class="fl-text">${text.html}</p>`
+      `<div class="capHead"><span>${examName(s)} 전날 밤</span></div>` + `<p class="fl-text">${text.html}</p>` + (goal ? aimNote(goal) : '')
     const go = (n, key) => {
       const say = key === 'sleep' ? item.says.sleep : fresh(s, 'say-study', eveSay.study, { 과목: five[key] }),
         r = takeEve(s, key, say)
@@ -1529,6 +1795,183 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
       .join(', ')
   const ifs = (list) => list.map(([when, fx]) => `<small><i>${when}</i> ${fxWords(fx)}</small>`).join('')
 
+  // ── 목표 쪽지와 세 번의 흐름 ──
+  // 냉장고에 붙인 목표와, 그 옆에 적어 둔 가고 싶은 대학의 작년 등급
+  const schoolLine = (both = false) => {
+    const c = colleges[s.goal?.id]
+    if (!c || s.school === highNames.gift) return ''
+    return `${c.title} ${handsOn(c) ? '작년 합격자' : '작년 합격선'} ${lineWords(c, false)}` + (both && s.academic?.length ? `</span><span>우리는 지금까지 ${gradeText(gradeNow(s))}` : '')
+  }
+  const aimNote = (goal, seal = '') => {
+    const school = schoolLine()
+    return `<div class="ed-aim${goal.hard ? ' hard' : ''}${seal ? ' ' + seal : ''}">${magnet}<b><i>목표</i> ${aimName(goal)}</b>${school ? `<span>${school}</span>` : ''}</div>`
+  }
+  const runWords = { up: '오르는 중', down: '떨어지는 중', same: '제자리', mix: '들쑥날쑥' }
+  function runView(turn, now = true) {
+    const run = runOf(s, turn)
+    if (!run) return ''
+    const { rows, way } = run,
+      graded = rows[0].graded,
+      ns = rows.map((r) => (graded ? -r.n : r.n)),
+      mid = (Math.max(...ns) + Math.min(...ns)) / 2,
+      half = Math.max((Math.max(...ns) - Math.min(...ns)) / 2, graded ? 0.35 : 4),
+      y = (n) => Math.round(50 - ((n - mid) / half) * 34),
+      x = (i) => Math.round(((i + 0.5) * 1000) / rows.length) / 10
+    return (
+      `<div class="ed-run ${way}"><b>${rows.length > 2 ? '최근 세 번' : '최근 두 번'}<br>${runWords[way]}</b><div class="ed-dots">` +
+      `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${ns.map((n, i) => x(i) + ',' + y(n)).join(' ')}"/></svg>` +
+      rows.map((r, i) => `<span style="--x:${x(i)}%;--y:${y(ns[i])}%"><i></i><strong>${graded ? r.n.toFixed(1) + '등급' : r.n + '점'}</strong><small>${now && i === rows.length - 1 ? '이번' : r.name}</small></span>`).join('') +
+      '</div></div>'
+    )
+  }
+  // 전날 밤에 목표를 고르는 장. 모의고사(admissions.js)도 이 장을 먼저 편다. then 은 고른 다음에 부른다.
+  const oddsWords = (n) => ['한', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '아홉'][Math.round(n * 10)]
+  function aimView(item, offer, { mock = false, then }) {
+    const again = offer.easy?.again || offer.hard?.again,
+      title = mock ? month(s) + '월 모의고사' : examName(s)
+    item.aimAsk ||= fresh(s, again ? 'aim-askAgain' : 'aim-ask', again ? aimSaid.askAgain : aimSaid.ask)
+    save()
+    resetView('story')
+    navBar()
+    setScene(s, { place: 'fridge', who: 'child', face: 'focus', light: 'night', tag: '시험 전날 밤', text: item.aimAsk })
+    $('time').textContent = stamp(s) + ' ' + weekNames[s.week]
+    $('week').innerHTML = ''
+    $('stamp').innerHTML = ''
+    const text = revealed(quoted(item.aimAsk), speed()),
+      school = schoolLine(true),
+      last = s.marksLog?.at(-1)
+    $('caption').innerHTML =
+      `<div class="capHead"><span>${title} 전날 밤</span></div><p class="fl-text">${text.html}</p>` +
+      (school ? `<div class="ed-aim wish">${magnet}<b><i>가고 싶은 대학</i></b><span>${school}</span></div>` : '') +
+      (last ? runView(last.turn, false) : '')
+    const keys = ['easy', 'hard'].filter((k) => offer[k])
+    $('under').innerHTML =
+      `<p class="ed-rule"><b>이번 시험 목표를 하나 건다</b><span>오늘 밤에 같이 보면 더 올라가요</span></p>` +
+      `<div class="fl-picks ed-aims" style="--wait:${Math.round(Math.min(2000, text.ms * 0.7))}ms">` +
+      keys
+        .map((k, i) =>
+          btn(
+            `<i>${k === 'easy' ? '할 만하게' : '조금 높게'}</i><b>${aimName(offer[k])}</b>` +
+              `<small class="odds">지금 실력이면 열 번에 ${oddsWords(offer[k].odds)} 번은 넘어요</small>` +
+              (offer[k].again ? '<small class="again">지난번에 아깝게 놓친 목표</small>' : '') +
+              `<small><u>넘으면</u> ${fxWords(aimFx[k].won)}</small>` +
+              `<small class="no"><u>${k === 'easy' ? '못 넘으면' : '대신'}</u> ${k === 'easy' ? fxWords(aimFx.easy.far) : '오늘부터 ' + fxWords(aimFx.hard.put) + ', 못 넘으면 더 속상해해요'}</small>`,
+            () => {
+              if (aimAt(s)) return
+              const moved = aimSet(s, offer, k, mock),
+                box = k === 'hard' ? 'setHard' : 'set'
+              item.aimSet = fresh(s, 'aim-' + box, aimSaid[box], { 목표: aimName(aimAt(s)) })
+              save()
+              sfx('stamp')
+              shudder('light')
+              if (moved.length && typeof panelMoved === 'function') panelMoved(moved)
+              leave(i, 520, then)
+            },
+            'fl-pick ed-pick ed-goal ' + k,
+          ),
+        )
+        .join('') +
+      '</div>'
+    write(typeof familyPanel === 'function' ? familyPanel(s) : '')
+    requestAnimationFrame(() => seeAll())
+    tune('night')
+    flowSync()
+  }
+  // 모의고사 등급 다섯 장. 넷은 차례로 넘어가고, 목표가 걸린 한 장만 직접 뒤집는다. 다 보면 next 로 성적표를 편다.
+  function mockFlip(item, exam, next) {
+    const goal = aimAt(s, exam.turn)
+    if (!goal) return next()
+    const rows = exam.scores.slice(0, 5).map((r) => ({ sub: five.includes(r.name) ? r.name : r.name.replace('통합', ''), score: r.point, band: r.grade })),
+      k = aimLast(rows, goal, null),
+      order = [...[0, 1, 2, 3, 4].filter((i) => i !== k), k],
+      need = goal.type === 'avg' ? goal.want - sum(rows.map((r) => r.band)) + rows[k].band : goal.want,
+      paid = item.aimPaid,
+      open = paid ? [0, 1, 2, 3, 4] : (item.open ||= [])
+    resetView('story')
+    navBar()
+    const scene = (face) => setScene(s, { place: 'desk', who: 'child', face, light: 'night', tag: month(s) + '월 모의고사 채점' })
+    $('time').textContent = stamp(s) + ' ' + weekNames[s.week]
+    $('week').innerHTML = ''
+    $('stamp').innerHTML = ''
+    const face = (i) => `<span class="ed-turn"><span class="ed-back"><b>${rows[i].sub}</b></span><span class="ed-front big"><b>${rows[i].sub}</b><strong>${open.includes(i) ? rows[i].band : ''}</strong><em>등급</em></span></span>`
+    $('caption').innerHTML =
+      aimNote(goal, paid ? (paid.won ? 'won' : 'lost') : '') +
+      `<div class="ed-table${paid ? ' all' : ''}"><div class="ed-papers">` +
+      order.map((i, n) => btn(face(i), () => {}, `ed-paper p${n}` + (open.includes(i) ? ' open' : ''), true).replace('<button', `<button data-k="${i}"`)).join('') +
+      '</div></div><div class="ed-talk" role="status"></div>'
+    write(typeof familyPanel === 'function' ? familyPanel(s) : '')
+    const table = $('caption').querySelector('.ed-table'),
+      talk = (html) => (table.nextElementSibling.innerHTML = html),
+      ask = (word, act) => {
+        $('under').innerHTML = `<div class="ed-go">${btn(word, act, 'gold wide fl-next')}</div>`
+        const goes = flow.playing && !tapOn()
+        $('under').querySelector('.fl-next').classList.toggle('still', !goes)
+        flowSync()
+        if (goes) flowWait(2600, act).page = true
+        seeAll()
+      }
+    const turnUp = (i) => {
+      const paper = table.querySelector(`[data-k="${i}"]`)
+      for (const n of table.querySelectorAll('.now')) n.classList.remove('now')
+      paper.querySelector('strong').textContent = rows[i].band
+      paper.classList.add('open', 'now', 'stop')
+      if (!open.includes(i)) open.push(i)
+      sfx('page')
+    }
+    const hush = () => {
+      item.hushed ||= fresh(s, 'aim-' + (goal.type === 'avg' ? (need < 1 ? 'lastHard' : need > 8 ? 'lastSafe' : 'lastAvg') : 'last'), aimSaid[goal.type === 'avg' ? (need < 1 ? 'lastHard' : need > 8 ? 'lastSafe' : 'lastAvg') : 'last'], { 과목: five[k], 필요: need + '등급' })
+      save()
+      table.classList.add('hush')
+      scene('shy')
+      talk(`<p class="fl-text">${quoted(item.hushed)}</p>`)
+      sfx('heart')
+      shudder('beat')
+      ask(rows[k].sub + ' 등급 보기', () => {
+        flowClear()
+        $('under').innerHTML = ''
+        table.classList.remove('hush')
+        turnUp(k)
+        item.aimPaid = aimPay(s, exam, goal)
+        save()
+        setTimeout(() => table.isConnected && mockFlip(item, exam, next), calm() ? 0 : 900 * Math.min(1, pace()) * flow.warp)
+      })
+    }
+    if (paid) {
+      scene(paid.won ? 'cheer' : paid.near ? 'quiet' : 'uneasy')
+      tune(paid.won ? 'warm' : paid.near ? 'sad' : seasonTune(s))
+      sfx(paid.won ? 'success' : 'fail')
+      if (paid.won) shudder('heavy')
+      $('stamp').innerHTML = `<div class="fl-seal ${paid.won ? 'good' : 'bad'}"><b>${paid.won ? '넘었다!' : paid.near ? '아깝다!' : '못 넘었다'}</b></div>`
+      $('caption').querySelector('.ed-aim').hidden = true
+      talk(`<p class="ed-verdict ${paid.won ? 'good' : 'bad'}">${verdict(paid)}</p><p class="fl-text">${quoted(paid.then)}</p><div class="ed-learnt">${chipRow(movedChips(s, paid.moved || []))}</div>`)
+      return ask('성적표를 펴 본다', next)
+    }
+    if (open.length > 3) return hush()
+    scene('uneasy')
+    talk(`<p class="fl-text">${tell(s, '집에 오자마자 답을 맞춰 봤다. 목표가 걸린 {과목}은/는 맨 나중에 보기로 했다.', { 과목: five[k] })}</p>`)
+    ask('네 과목 먼저 보기', () => {
+      flowClear()
+      $('under').innerHTML = ''
+      const go = (list) => {
+        if (!table.isConnected) return
+        if (!list.length) return void setTimeout(() => table.isConnected && hush(), calm() ? 0 : 560 * flow.warp)
+        turnUp(list[0])
+        save()
+        setTimeout(() => go(list.slice(1)), calm() ? 0 : 320 * flow.warp)
+      }
+      go(order.slice(0, 4).filter((i) => !open.includes(i)))
+    })
+  }
+  // 넘었는지 아닌지를 가장 크게 적는 한 줄
+  const verdict = (r) =>
+    r.won
+      ? r.total && r.total < r.want
+        ? `<b>평균 ${avgText(r.total)}</b><span>${r.hard ? '높게 건 ' : ''}목표 ${avgText(r.want)}을 넘었다</span>`
+        : `<b>${aimName(r)}</b><span>${r.hard ? '높게 건 목표를 넘었다' : '이번 목표를 넘었다'}</span>`
+      : r.near
+        ? `<b>${five[r.at]} ${r.short}점 모자람</b><span>${aimName(r)}을 아깝게 놓쳤다</span>`
+        : `<b>${aimName(r)}</b><span>이번 목표는 못 넘었다</span>`
+
   function marksView(item) {
     const slip = item.slip?.rows ? item.slip : lostSlip(s)
     if (!slip) return done()
@@ -1561,12 +2004,18 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
     const bet = promised(s, slip),
       one = byOne(slip),
       night = nightSub(s, slip),
-      { tone, won, low, high, debut } = moodOfDay(slip, bet),
+      { tone: plainTone, won, low, high, debut } = moodOfDay(slip, bet),
       open = (day.open ||= day.seen ? [1] : []),
-      order = (day.order ||= orderOf(slip, bet, night, open)),
-      last = order.at(-1)
+      goal = bet ? null : slip.goal || aimAt(s, slip.turn),
+      judged = goal && aimJudge(s, slip, goal),
+      order = (day.order ||= orderOf(slip, bet, night, open, goal)),
+      last = order.at(-1),
+      tone = judged?.won ? 'good' : judged && plainTone === 'good' ? 'even' : plainTone
+    // 목표를 건 시험은 뒤집는 재미가 목표에 있다. 짐작을 말하는 한마디는 학교에서 처음과 마지막으로 보는 시험에만 남긴다.
+    if (goal && !one && !day.word) day.word = 'goal'
+    day.laid ||= day.intro || school(s, 'table', tableOpen, { debut, turn: slip.turn, smile: day.face === 'smile', 본과목: open.length ? slip.rows[open[0]].sub : '' })
     day.intro ||=
-      school(s, 'table', tableOpen, { debut, turn: slip.turn, smile: day.face === 'smile', 본과목: open.length ? slip.rows[open[0]].sub : '' }) +
+      day.laid +
       ' ' +
       fresh(s, 'face-' + day.face, faceSaid[day.face])
     save()
@@ -1580,10 +2029,11 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
     $('stamp').innerHTML = ''
     // 식탁은 글 칸 위쪽에 놓는다. 그림 위에 올리면 점수를 보는 아이 얼굴이 가려진다.
     $('caption').innerHTML =
+      (goal ? aimNote(goal, day.aim ? (day.aim.won ? 'won' : 'lost') : '') : '') +
       '<div class="ed-table"><div class="ed-papers">' +
       order.map((k, i) => paperSheet(slip.rows[k], k, i, open.includes(k), () => touch(k), debut)).join('') +
       '</div></div><div class="ed-talk" role="status"></div>'
-    const table = $('caption').firstElementChild,
+    const table = $('caption').querySelector('.ed-table'),
       sheetOf = (k) => table.querySelector(`[data-k="${k}"]`)
     write(typeof familyPanel === 'function' ? familyPanel(s) : '')
     const talk = (html) => (table.nextElementSibling.innerHTML = html)
@@ -1610,7 +2060,7 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
       flip(k)
     }
     const rose = (k) => ((debut ? null : slip.rows[k].diff) ?? slip.rows[k].score - slip.rows[k].avg) >= 3,
-      waiting = (k) => (bet || k === night ? 'shy' : rose(k) ? 'giggle' : 'uneasy')
+      waiting = (k) => (bet || goal || k === night ? 'shy' : rose(k) ? 'giggle' : 'uneasy')
 
     // ── 1. 아직 아무 점수도 모른다. 얼굴만 보고 한마디를 한다 ──
     function ask() {
@@ -1650,6 +2100,7 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
     const stuck = () => day.word === 'self' && !roseOf(slip)
     // 한마디를 들은 아이의 대답
     const replied = () =>
+      day.word === 'goal' ? quoted((day.reply ||= day.laid + ' ' + fresh(s, 'aim-open', aimSaid.open, { 과목: five[last] }))) :
       quoted((day.reply ||= fresh(s, 'reply-' + day.word, wordReply[day.word], { 짐작: day.guess })))
     function turnOver() {
       flowClear()
@@ -1708,6 +2159,9 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
     }
     // 마지막 한 장 앞에서는 한 번 멈춘다.
     function hush(k) {
+      const need = goal?.type === 'avg' ? goal.want - judged.total + slip.rows[k].band : goal?.want,
+        aimKind = !goal ? '' : goal.type !== 'avg' ? 'last' : need < 1 ? 'lastHard' : need > 4 ? 'lastSafe' : 'lastAvg'
+      if (goal) day.hush ||= fresh(s, 'aim-' + aimKind, aimSaid[aimKind], { 과목: slip.rows[k].sub, 필요: need + (goal.type === 'score' ? '점' : '등급') })
       const kind = bet ? 'bet' : k === night ? 'eve' : rose(k) ? 'up' : 'down'
       const mark = (k === night && s.eve.line?.name) || ''
       day.hush ||= fresh(s, 'last-' + kind, lastSaid[kind], { 과목: slip.rows[k].sub, 목표: bet?.goal, 선: mark, 선가: mark + (/[A-D]/.test(mark) ? '가' : '이') })
@@ -1741,12 +2195,14 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
       const r = slip.rows[k],
         vowed = bet?.sub === k,
         cleared = k === night && lineMet(s, slip)?.won ? s.eve.line.name : '',
-        tier = vowed ? (won ? 'met' : 'missed') : cleared ? 'line' : tierOf(r, debut),
+        aimed = goal && k === last,
+        tier = vowed ? (won ? 'met' : 'missed') : aimed ? (judged.won ? 'met' : judged.near && judged.sub === k ? 'missed' : 'down') : cleared ? 'line' : tierOf(r, debut),
         [face, noise] = looks[tier]
       open.push(k)
       const rest = left().length,
         words = { 과목: r.sub, 점: r.score, 차: Math.abs(r.diff ?? 0), d: r.diff ?? 0, more: rest > 0, 선가: cleared + (/[A-D]/.test(cleared) ? '가' : '이'), 선다: cleared + (/[A-D]/.test(cleared) ? '다' : '이다'), ...(vowed && betWords(slip, bet)) },
-        said = fresh(s, 'flip-' + tier, flipSaid[tier], words),
+        aimBox = !aimed ? '' : judged.won ? 'flipWon' : judged.near && judged.sub === k ? 'flipNear' : 'flipFar',
+        said = aimed ? fresh(s, 'aim-' + aimBox, aimSaid[aimBox], { ...words, 등급: goal.type === 'score' ? r.score + '점' : r.band + '등급' }) : fresh(s, 'flip-' + tier, flipSaid[tier], words),
         help = earned(slip, k)
       // 껐다 켜도 마지막에 본 한 장부터 이어진다.
       day.told = { k, said, help }
@@ -1780,14 +2236,21 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
       const lost = bet && !won,
         first = !table.matches('.all')
       if (!day.out) {
-        day.out = spendWord(s, slip, day.word || 'chicken')
+        day.out = day.word === 'goal' ? spendNight(s, slip) : spendWord(s, slip, day.word || 'chicken')
+        if (goal) day.aim = aimPay(s, slip, goal)
         if (won && !day.won) day.won = winBet(s, slip)
         if (typeof familyPanel === 'function') write(familyPanel(s))
-        if (typeof panelMoved === 'function') panelMoved([...day.out.moved, ...(day.won?.moved || [])])
+        if (typeof panelMoved === 'function') panelMoved([...day.out.moved, ...(day.won?.moved || []), ...(day.aim?.moved || [])])
+        if (goal) table.previousElementSibling?.classList.add(day.aim.won ? 'won' : 'lost')
       }
       const { line } = day.out
+      if (goal && day.aim) day.line = day.aim.then
       day.line ||= won ? day.won.then : lost ? fresh(s, 'bet-lost', betSaid.lost, betWords(slip, bet)) : ''
-      const seal = won
+      const seal = day.aim
+        ? day.aim.won
+          ? ['good', '목표', '넘었다']
+          : ['bad', day.aim.near ? day.aim.short + '점' : '다음', day.aim.near ? '모자람' : '시험에']
+        : won
         ? ['good', '약속', '지켰다']
         : lost
           ? ['bad', bet.goal - slip.rows[bet.sub].score + '점', '모자람']
@@ -1800,11 +2263,11 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
         if (table.querySelector('.now')) gather()
         else table.classList.add('all')
         sfx('stamp')
-        const big = won || line?.won
+        const big = won || line?.won || day.aim?.won
         if (big) shudder('heavy')
         const cry = big || tone === 'good' ? 'success' : lost ? 'fail' : 'page'
         setTimeout(() => table.isConnected && sfx(cry), 260)
-        scene(won || line?.won ? 'cheer' : lost ? 'quiet' : { good: 'proud', even: 'home', bad: 'uneasy' }[tone])
+        scene(won || line?.won || day.aim?.won ? 'cheer' : lost || day.aim?.near ? 'quiet' : { good: 'proud', even: 'home', bad: 'uneasy' }[tone])
         tune(tone === 'good' || big ? 'warm' : tone === 'bad' ? 'sad' : seasonTune(s))
       }
       if (lost) {
@@ -1814,29 +2277,52 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
       }
       save()
       const heard = day.heard || (day.asked ? { ...heardLine(), moved: [] } : null),
-        words = heard ? heard.then : lost ? day.line : won ? day.line + (day.word === 'guess' ? ' ' + day.out.then : '') : day.out.then,
+        words = heard ? heard.then : day.aim ? day.line : lost ? day.line : won ? day.line + (day.word === 'guess' ? ' ' + day.out.then : '') : day.out.then,
         text = revealed(quoted(words), speed()),
         mean = (n) => Number(n).toFixed(1).replace(/\.0$/, ''),
         gap = freshStart(slip) ? null : +mean(slip.diff),
-        moved = day.heard ? day.heard.moved : [...day.out.moved, ...(day.won?.moved || [])],
+        moved = day.heard ? day.heard.moved : [...day.out.moved, ...(day.won?.moved || []), ...(day.aim?.moved || [])],
         paid = nightPaid(slip, line),
         tip = heard?.tip || '',
         // 가끔 처음 본 시험과도 견준다. 한 번에 몇 점씩만 움직여서 그것만 보면 큰 줄을 모른다.
         back = tone === 'bad' || typeof backThen === 'undefined' ? '' : backThen.exam(s, slip)
+      // 목표가 걸린 날에는 평균 대신 넘었는지를 가장 크게 적는다. 평균은 바로 아래의 세 번 흐름에 있다.
+      const aimCard = day.aim && !heard ? `<p class="ed-verdict ${day.aim.won ? 'good' : 'bad'}">${verdict(day.aim)}</p>` : ''
+      if (day.aim) {
+        const note = table.previousElementSibling
+        if (note?.matches('.ed-aim')) note.hidden = true
+        $('stamp').innerHTML = `<div class="fl-seal ${day.aim.won ? 'good' : 'bad'}"><b>${day.aim.won ? '넘었다!' : day.aim.near ? '아깝다!' : '못 넘었다'}</b></div>`
+      }
       talk(
-        `<p class="ed-mean"><span>다섯 과목 평균</span><strong>${mean(slip.mean)}점</strong>` +
+        aimCard + (aimCard && runOf(s, slip.turn) ? '' : `<p class="ed-mean"><span>다섯 과목 평균</span><strong>${mean(slip.mean)}점</strong>` +
           (gap == null
             ? `<em class="same">전교 평균 ${mean(slip.avg)}</em>`
             : `<em class="${swayed(gap)}">${slip.than || '지난 시험보다'} ${arrow(gap)}</em>`) +
           `<i class="ed-seal ${seal[0]}"${first ? '' : ' style="animation:none"'}>${seal[1]}<br>${seal[2]}</i>` +
-          `</p><p class="fl-text">${text.html}</p>` +
+          `</p>`) +
+          `<p class="fl-text">${text.html}</p>` +
+          (heard ? '' : runView(slip.turn)) +
           (day.asked && !day.heard ? '' : `<div class="ed-learnt">${chipRow(movedChips(s, moved))}</div>`) +
           (tip ? `<p class="fl-extra learn">${icon('hand', 18)} <span>${tip}</span></p>` : '') +
           (paid && !heard ? `<p class="ed-help${line?.won ? ' met' : ''}">${icon('hand', 18)} <span>${fixParticles(paid)}</span></p>` : '') +
-          (back && !heard && !paid ? `<p class="ed-help">${icon('bookmark', 18)} <span>${back}</span></p>` : '') +
+          (back && !heard && !paid && !goal ? `<p class="ed-help">${icon('bookmark', 18)} <span>${back}</span></p>` : '') +
           (won && !heard ? `<p class="fl-extra">${icon('calendar', 18)} <span>${tell(s, '다음 계절 토요일 저녁에 뭐 할지는 {아이}이/가 정해요.')}</span></p>` : ''),
       )
-      if (lost) {
+      // 한두 문제 차이로 놓친 날. 다음 시험에 또 걸지, 오늘은 접고 쉴지 정한다.
+      if (day.aim?.near && nextExam(s) != null) {
+        for (const key of ['again', 'ease']) day.says = { ...day.says, [key]: day.says?.[key] || fresh(s, 'aim-say-' + key, aimSaid[key === 'again' ? 'sayAgain' : 'sayEase']) }
+        save()
+        table.classList.add('near')
+        const picks = ['again', 'ease'].map((key, i) => ({
+          art: key === 'again' ? 'study' : 'fruit',
+          say: day.says[key],
+          hint: key === 'again' ? '다음 시험에서 ' + five[day.aim.at] + ' 점수가 조금 더 나와요' : '',
+          chips: effectChips(s, nearFx[key]),
+          go: leaveWith(i, day.word, () => aimAfter(s, key, day.says[key])),
+        }))
+        $('under').innerHTML = thingRow(picks, Math.min(2200, text.ms * 0.6 + (first ? 500 : 0)))
+        hintPicks(picks)
+      } else if (lost) {
         const picks = lostPicks(day.heard)
         $('under').innerHTML = thingRow(picks, Math.min(2200, text.ms * 0.6 + (first ? 500 : 0)))
         hintPicks(picks)
@@ -1949,5 +2435,31 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
     scene(day.hush ? waiting(last) : 'home')
     turnOver()
   }
-  return { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExamDay }
+  // 모의고사 화면(admissions.js)이 부른다. 목표를 아직 안 걸었으면 전날 밤부터, 채점을 안 했으면 다섯 장부터 편다. 다 했으면 false.
+  const examAims = {
+    at: aimAt,
+    offer: aimOffer,
+    set: aimSet,
+    judge: aimJudge,
+    pay: aimPay,
+    name: aimName,
+    run: runOf,
+    ask(item) {
+      if (item.said || item.aimSkip || aimAt(s) || s.mock.at(-1)?.turn === s.turn) return false
+      const offer = (item.aims ||= aimOffer(s, true))
+      if (!offer) return ((item.aimSkip = 1), false)
+      aimView(item, offer, { mock: true, then: () => render() })
+      return true
+    },
+    flip(item, exam) {
+      if (item.said || item.shown || !aimAt(s, exam.turn)) return false
+      mockFlip(item, exam, () => {
+        flowClear()
+        item.shown = 1
+        render()
+      })
+      return true
+    },
+  }
+  return { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExamDay, examAims }
 })()

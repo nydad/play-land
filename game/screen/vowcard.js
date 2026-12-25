@@ -42,6 +42,12 @@ const vowCard = (() => {
     reason: ['기분이 좋아야 말을 듣는다.', '뭘 시키면 “왜?”부터 묻는다.'],
     detail: ['과자 하나 고르는 데 3초면 된다.', '과자 하나를 사도 값을 다 비교한다.'],
   }
+  // 형편 칸에는 돈과 어른들 얘기만 적는다. 아이 성격은 아래 ‘아이’ 칸이 말한다.
+  const purseSaid = [
+    '학원을 셋 다녀도 통장이 버텨요. 그 대신 주위에서 기대를 많이 해요.',
+    '달마다 조금은 남아요. 그 대신 둘 다 회사에 다녀서 우리 부부가 빨리 지쳐요.',
+    '학원을 하나만 늘려도 통장이 비어요. 큰돈 쓸 일은 미리 따져 봐야 해요.',
+  ]
   function front(z) {
     const last = read(archiveKey, [])[0],
       was = last?.origin && { ...recordFamily(last), ...last.origin },
@@ -67,7 +73,7 @@ const vowCard = (() => {
       <div class="vw-kid">${avatar(z, 'child', 'smile', 84)}<p><b>${z.name}</b><span>${tell(z, '초5 {딸}, 나는 {나}')}</span></p></div>
       <ul class="vw-news">
         ${row('home', '동네', town[0], !was ? '' : was.area === z.area ? '지난번과 같은 동네' : `지난번은 ${towns[was.area]?.[0]}`, town[6])}
-        ${row('현금', '형편', home.name, !was ? '' : was.family.diff === z.family.diff ? '지난번과 같은 형편' : `지난번은 ${presets[was.family.diff]?.name}`, `${home.good}. ${home.hard}.`)}
+        ${row('현금', '형편', home.name, !was ? '' : was.family.diff === z.family.diff ? '지난번과 같은 형편' : `지난번은 ${presets[was.family.diff]?.name}`, purseSaid[z.family.diff])}
         ${row('heart', '아이', other.length ? tell(was, '{아이}과/와는 다른 아이') : '어떤 아이일까', '', clue.map((k) => hints[k][side(k, z)]).join('<br>'))}
         ${row('bookmark', '새로 열린 것', '냉장고에 붙이는 다짐', '', `지키면 해마다 2월에 상을 받아요.${left > 0 ? ` 아직 못 겪은 큰일도 ${left}가지 남았어요.` : ''}`)}
       </ul>

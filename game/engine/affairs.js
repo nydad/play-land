@@ -58,14 +58,15 @@ const affairPhase = (s) => (s.affair.heat >= 60 ? 'hot' : s.affair.heat >= 30 ||
 const scarOf = (s) => (s.scar && s.turn < s.scar.until && affairs[s.scar.id]) || null
 const scarHeat = (s) => (scarOf(s) ? (50 * (s.scar.until - s.turn)) / 12 : 0)
 // 무거운 일이 한창이거나 막 못 막고 끝난 집에는 신난 줄과 반가운 고비가 끼어들지 않는다.
-const affairHeavy = (s) => (affairOf(s) ? s.affair.heat >= 42 : !!scarOf(s) && weekNo(s) - (s.affairEnd ?? -99) < 8)
+const affairHeavy = (s) => (typeof crux !== 'undefined' && crux.heavy(s)) || (affairOf(s) ? s.affair.heat >= 42 : !!scarOf(s) && weekNo(s) - (s.affairEnd ?? -99) < 8)
 // 아이가 겪는 큰일은 조금 잦아들어도 아직 웃을 때가 아니다. 다 풀려 갈 때까지 앞뒤와 상관없는 신난 줄을 쉰다.
 const affairLow = (s) => affairHeavy(s) || (affairOf(s)?.who === 'child' && affairPhase(s) !== 'ease')
 // 큰일이 이어지는 동안에는 말이 안 되는 이야기(clash)를 부르지 않는다.
 // 한창일 때는 신난 이야기도, 아이가 겪는 일이면 친구랑 노는 이야기도 지나갈 때까지 기다린다.
 const affairHushes = (s, e) => {
   const now = affairOf(s) || (affairHeavy(s) && scarOf(s))
-  if (!now) return false
+  // 고등학교의 위기(senior.js 의 crux)가 한창이면 신난 이야기가 비킨다.
+  if (!now) return affairHeavy(s) && !e.must && !e.big && !/^hx-/.test(e.id) && sunny(e)
   if (now.clash?.includes(e.id)) return true
   if (e.must || affairStories.includes(e)) return false
   return affairHeavy(s) && !e.big && (sunny(e) || (now.who === 'child' && ['친구', '놀이', '사랑'].includes(e.topic)))
@@ -260,7 +261,8 @@ const roughMet = (s) => affairMet(s).some((id) => id !== 'newkid' && roughFor.in
 // 고등학교에 와서 또 겪게 하지 않을 일인가
 const roughTwice = (s, id, turn = s.turn) => turn >= 84 && roughFor.includes(affairFaces[id]?.for) && roughMet(s)
 // 이 집의 긴 큰일이 시작될 달. 고1 4월부터 고2 6월 사이다.
-const longFrom = (s) => 85 + Math.floor(roll(s, 'long/from', 0) * 13)
+// 고1에 다른 위기가 먼저 오는 집(senior.js 의 crux.early)은 고2 봄에 시작한다.
+const longFrom = (s) => (typeof crux !== 'undefined' && crux.early(s) ? 96 + Math.floor(roll(s, 'long/from', 0) * 4) : 85 + Math.floor(roll(s, 'long/from', 0) * 13))
 const longDue = (s) => inHighTwo(s.turn) && s.turn >= longFrom(s) && s.longHigh == null && s.turn <= 104 && !Object.keys(affairs).some((id) => isLongAffair(id) && s.seen[affairs[id].open] >= 84)
 function pickLong(s, ready) {
   const why = affairMet(s).map((id) => affairFaces[id]?.for),
@@ -432,6 +434,8 @@ function affairIdOf(id) {
 // miss 가 적힌 보기는 아이가 그 방식을 싫어하면 다른 결과가 된다.
 // 아이에게 맡기는 꼴의 일은 맡기느냐 나서느냐에 따라 세기가 다르게 움직인다(forms.js).
 const pickNow = (s, e, p) => {
+  // 고등학교의 위기에서 앞에 들은 말에 맞게 골랐는지로 갈리는 보기(stories-hx.js 의 forks)
+  if (p?.forks) return { ...p, ...p.forks[crux.fits(s, e.id.split('-')[1], e.pick.indexOf(p)) ? 'right' : 'wrong'] }
   const row = p?.by?.[truthOf(s, affairIdOf(e.id))],
     now = row ? { ...p, ...row } : p?.miss && likes(s, p.mark) < 0 ? { ...p, ...p.miss } : p,
     heat = now?.heat ? bigForms.heatOf(s, e, e.pick.indexOf(p), now.heat) : now?.heat
@@ -532,16 +536,17 @@ const yarnKeys = {
   meal: () => true,
 }
 const yarnGaps = [0, 2, 1, 2]
+// 고등학교의 위기(hx-)로 멈춘 것도 같이 센다.
 const isYarn = (q) => q.kind === 'story' && String(q.id).startsWith('z2-')
 // 이 이야기들로 멈춘 만큼 섞어 뽑는 이야기가 덜 온다(calendar.js 의 late).
-const yarnOwes = (s) => (s.flags.yarnGave || 0) < Object.keys(s.seen).filter((id) => id.startsWith('z2-')).length
+const yarnOwes = (s) => (s.flags.yarnGave || 0) < Object.keys(s.seen).filter((id) => /^(z2|hx)-/.test(id)).length
 // 이달에 잡아 둔 단발 이야기도 온 만큼 자리를 내준다. 소소한 하루는 내주지 않는다. 뒤가 이어지거나 달이 정해진 이야기는 그대로 두고, 내준 이야기는 나중에 다시 뽑힐 수 있다.
 // 요 두 주 사이에 고른 일이 있을 때만 비운다. 안 그러면 고를 일이 몇 주씩 빈다.
 function giveWay(s) {
   if (!yarnOwes(s) || weekNo(s) - (s.acted ?? -9) > 2) return
   const at = s.queue.findIndex((q) => {
     const e = q.kind === 'story' && !q.from && !q.affair && !q.crisis && !q.play && q.week >= s.week && storyOf(q.id)
-    return e && !e.small && !e.must && !e.at && !e.day && !e.big && !e.arc && !e.chain && !e.photo && e.money == null && !isYarn(q) && !passesBy(s, q) && !followsUp(e) && !strand(e.id) && !kinTale(e) && !everyHome.includes(e.id) && !firstTime.includes(e.id) && !e.pick.some((p) => p.next || p.risk?.next || p.high)
+    return e && !e.small && !e.must && !e.at && !e.day && !e.big && !e.arc && !e.chain && !e.photo && e.money == null && !isYarn(q) && !/^hx-/.test(q.id) && !passesBy(s, q) && !followsUp(e) && !strand(e.id) && !kinTale(e) && !everyHome.includes(e.id) && !firstTime.includes(e.id) && !e.pick.some((p) => p.next || p.risk?.next || p.high)
   })
   if (at < 0) return
   s.queue.splice(at, 1)
@@ -609,14 +614,18 @@ function purseWeek(s) {
 // 한 주가 지날 때마다 부른다. 세기를 옮기고, 때가 된 다음 이야기를 줄에 세운다.
 function affairWeek(s) {
   if (typeof collegeNights === 'function') collegeNights(s)
+  crux.tick(s)
   giveWay(s)
   if (!s.affair) {
     hushQueue(s)
     if (s.nap) return wakeNap(s)
+    // 고등학교의 위기가 벌어지는 동안에는 다른 큰일이 끼어들지 않는다(senior.js).
+    if (crux.week(s)) return
     // 짧은 줄기가 오는 동안에는 큰일이 끼어들지 않는다.
     if (yarnWeek(s)) return
     // 여는 이야기가 줄에 서 있으면 고를 때까지 기다린다.
     if (s.queue.some((q) => q.affair)) return
+    if (!s.omen && (crux.start(s) || crux.hold(s))) return
     startAffair(s)
     if (!s.omen && !s.queue.some((q) => q.affair)) startYarn(s) || purseWeek(s)
     return
@@ -1215,7 +1224,9 @@ const slideMark = (s, key) => {
 // 지금 이 집이 챙겨야 할 것. 벌어진 큰일, 내리막, 힘든 철 순서로 많아야 둘. 계절 화면과 냉장고 쪽지가 읽는다.
 function troublesOf(s) {
   const list = [],
-    a = affairNote(s)
+    a = affairNote(s),
+    c = !a && typeof crux !== 'undefined' && crux.trouble(s)
+  if (c) list.push(c)
   if (a) list.push({ ...a, kind: 'affair', tip: a.aid, state: 'on', fresh: a.weeks < 5 })
   const scar = !a && scarOf(s)
   if (scar?.scar) {
@@ -1342,7 +1353,7 @@ function affairLine(s) {
     const { who } = affairs[(s.nap || a).id]
     return sceneLine(s, 'affair', { t: word, place: turn === 'rest' ? 'living' : 'kitchenNight', who: who === 'child' ? 'child' : 'me', face: turn === 'rest' ? 'home' : 'uneasy', run: turn === 'rest' ? 'rest' : 'talk' }, { affair: true })
   }
-  if (!e) return s.nap ? null : signLine(s)
+  if (!e) return s.nap ? null : (typeof crux !== 'undefined' && !s.omen && crux.line(s)) || signLine(s)
   if (now - (a.line ?? a.from - 1) < 2 && roll(s, 'affair/line/' + s.week) > 0.5) return null
   const phase = affairPhase(s),
     // 다른 큰일이 남긴 자리와 어긋나는 줄은 뺀다. 인사만 하게 된 이웃이 다정하게 말을 걸지 않는다.
@@ -1418,5 +1429,5 @@ function weighStory(e, by = 1) {
     if (r.heat) r.heat = Math.round(r.heat * weightOf.heat)
   }
   // 속사정에 따라 갈리는 결과(by)도 바깥에 적힌 결과와 똑같이 키운다.
-  for (const p of e.pick || []) for (const r of [p, p.miss, ...Object.values(p.by || {})]) if (r) (weigh(r), weigh(r.risk))
+  for (const p of e.pick || []) for (const r of [p, p.miss, ...Object.values(p.by || {}), ...Object.values(p.forks || {})]) if (r) (weigh(r), weigh(r.risk))
 }

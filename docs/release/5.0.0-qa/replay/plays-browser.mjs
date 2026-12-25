@@ -7,7 +7,7 @@ const [states,out,looks='360,390,1280',kinds='swim,sprint,vote,trip,thanks,love'
 const {launch,serve}=await import(pathToFileURL(resolve('tests/browser.mjs')))
 mkdirSync(out,{recursive:true})
 const files=readdirSync(states).filter(f=>f.endsWith('.json')).sort()
-const browser=await launch(),server=await serve(),errors=[],notes=[]
+const browser=await launch(),server=await serve(process.env.DIST==='1'?resolve('dist'):undefined),errors=[],notes=[]
 const log=msg=>console.log(msg)
 const values=(obj)=>JSON.stringify(obj)
 const brief=ms=>String(ms).slice(0,180)

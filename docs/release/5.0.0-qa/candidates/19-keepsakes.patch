@@ -1,0 +1,62 @@
+diff --git a/game/screen/art.js b/game/screen/art.js
+index 4cd595c1..929cb371 100644
+--- a/game/screen/art.js
++++ b/game/screen/art.js
+@@ -359,2 +359,14 @@ const {
+     ],
++    // 2학기에 남은 물건들. 4·5번만 부모와 아이를 각각 함께 그린다.
++    moments9: [
++      [1, '서랍 속 봉투', 'n'],
++      [0, '할머니의 겨울 신발'],
++      [10, '가방 속 공책'],
++      [33, '회사 1층'],
++      [12, '집으로 가는 버스', 's'],
++      [21, '절반 남은 장조림'],
++      [0, '돌아온 반찬통'],
++      [32, '마트 계산대'],
++      [3, '트렁크 속 배달 가방', 'n'],
++    ],
+   }
+@@ -574,3 +586,3 @@ const {
+     // 앨범에서 먼저 열어도 photoCss가 그 장만 불러온다.
+-    () => [...assets, ...extra.filter((name) => !name.startsWith('mini-') && !['teachers2', 'moments6', 'moments7', 'moments8'].includes(name))],
++    () => [...assets, ...extra.filter((name) => !name.startsWith('mini-') && !['teachers2', 'moments6', 'moments7', 'moments8', 'moments9'].includes(name))],
+   ]
+@@ -2003,2 +2015,3 @@ const {
+     spot.fresh && /^(moments|meals)/.test(spot.sheet) &&
++    !(spot.sheet === 'moments9' && [3, 4].includes(spot.cell)) &&
+     !(spot.sheet === 'moments3' && spot.cell > 6) && !(spot.sheet === 'moments2' && spot.cell === 0)
+diff --git a/game/screen/flow.js b/game/screen/flow.js
+index 2877e714..4eab9b7b 100644
+--- a/game/screen/flow.js
++++ b/game/screen/flow.js
+@@ -1697,2 +1697,20 @@ function storyTap(now = false) {
+ }
++// 단서를 발견하는 첫 장만 가까이 본다. 결정을 내린 뒤에는 원래 장소와 가족의 표정으로 돌아간다.
++const yarnPhotos = {
++  'z2-shoes-3': 1,
++  'z2-shoes-4': 2,
++  'z2-desk-1': 3,
++  'z2-work-2': 4,
++  'z2-work-3': 5,
++  'z2-meal-1': 6,
++  'z2-meal-4': 7,
++  'z2-red-mart': 8,
++  'z2-red-mate': 9,
++}
++function yarnPhoto(v) {
++  const cell = yarnPhotos[v.id]
++  if (!cell || !extraArt.includes('moments9')) return v
++  const close = cell !== 4 && cell !== 5
++  return { ...v, place: 'moments9:' + cell, tag: '', ...(close ? { who: 'none', face: '', emote: '' } : {}) }
++}
+ function storyView(item) {
+@@ -1700,2 +1718,3 @@ function storyView(item) {
+   if (item.id === 'o-band' && !on(s, 'separate')) artLoad(['moments8'])
++  if (item.id?.startsWith('z2-')) artLoad(['moments9'])
+   const v = openStory(s, item)
+@@ -1741,3 +1760,3 @@ function storyView(item) {
+   const caller = v.form === 'call' ? v.lines?.map((l) => l[0]).find((name) => name !== '나') : ''
+-  setScene(s, { ...(item.shown ? sober(v) : v), big: v.big || hard, caller, text: [v.text, ...v.lines].join(' ') })
++  setScene(s, { ...yarnPhoto(item.shown ? sober(v) : v), big: v.big || hard, caller, text: [v.text, ...v.lines].join(' ') })
+   $('time').textContent = stamp(s) + ' ' + weekNames[s.week]

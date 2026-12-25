@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 const {serve,launch}=await import(pathToFileURL(resolve('tests/browser.mjs')))
 const [dir,out]=process.argv.slice(2)
 mkdirSync(out,{recursive:true})
-const browser=await launch(),server=await serve()
+const browser=await launch(),server=await serve(process.env.DIST==='1'?resolve('dist'):undefined)
 const errors=[],cases=[]
 try{
  for(const width of [360,1280]){

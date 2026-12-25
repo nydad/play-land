@@ -871,7 +871,7 @@
   .ed-thing {
     grid-row: span 2;
   }
-  .ed-say > :is(small, .chipRow) {
+  .ed-say > :is(small, .chipRow, .fl-tags) {
     grid-column: 2 / -1;
   }
   .ed-say > .fl-tag {
@@ -1037,5 +1037,265 @@
 }
 /* 시험 전날 밤에는 책상 앞의 아이가 먼저 보이게, 진행 중인 큰일 표시를 잠깐 거둔다. */
 #book:has(#under .ed-eve) #affair {
+  display: none;
+}
+/* ── 시험 목표 ── */
+/* 냉장고에 붙인 목표 쪽지. 전날 밤부터 점수가 다 나올 때까지 같은 자리에 붙어 있다. */
+#caption .ed-aim {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  margin: 8px 0 0;
+  padding: 5px 24px 6px 11px;
+  font-family: Gal, monospace;
+  line-height: 1.4;
+  color: #3a2c22;
+  background: #ffe27a;
+  box-shadow: 0 3px 0 #0004;
+}
+#caption .ed-aim.hard {
+  background: #ffc49a;
+}
+#caption .ed-aim.wish {
+  background: #cfe9d4;
+}
+#caption .ed-aim.lost {
+  background: #d9d2c4;
+}
+#caption .ed-aim b {
+  font-size: 16px;
+  color: #3a2c22;
+}
+#caption .ed-aim b i {
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 400;
+}
+#caption .ed-aim span {
+  font-size: 13px;
+  color: #4f3d30;
+}
+#caption .ed-aim + .ed-table {
+  margin-top: 8px;
+}
+#caption .ed-aim.won b {
+  text-decoration: underline 3px #c0473a;
+  text-underline-offset: 3px;
+}
+/* 목표 둘. 나란히 놓고 견준다. */
+.ed-aims {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 8px;
+}
+#under .ed-pick.ed-goal.ed-goal {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 5px;
+  min-height: 0;
+  padding: 10px 11px 12px;
+  text-align: left;
+  background: #ffe9a3;
+}
+#under .ed-pick.ed-goal.hard {
+  background: #ffd0ae;
+}
+#under .ed-goal > i {
+  font-size: 13px;
+  font-style: normal;
+  color: #6b4a2c;
+}
+#under .ed-goal > b {
+  font-family: Gal, monospace;
+  font-size: 20px;
+  line-height: 1.2;
+  color: #a02c25;
+}
+#under .ed-goal small {
+  font-size: 13px;
+  line-height: 1.4;
+  color: #145a50;
+  word-break: keep-all;
+}
+#under .ed-goal small.no {
+  color: #96352b;
+}
+#under .ed-goal small.odds,
+#under .ed-goal small.again {
+  color: #3a2c22;
+}
+#under .ed-goal small.again {
+  font-weight: 700;
+}
+#under .ed-goal u {
+  text-decoration: none;
+  font-weight: 700;
+}
+/* 시험 셋이 어디로 가고 있나 */
+#caption .ed-run {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  align-items: center;
+  margin: 8px 0 0;
+  color: #cfc4e2;
+  background: #0003;
+  border-left: 5px solid #8d81a8;
+  animation: ed-show 0.3s 0.15s ease-out backwards;
+}
+#caption .ed-run > b {
+  padding-left: 9px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: inherit;
+}
+#caption .ed-run.up {
+  color: #9fe0c4;
+  border-color: #4f9a7c;
+}
+#caption .ed-run.down {
+  color: #ffb39f;
+  border-color: #c0473a;
+}
+.ed-dots {
+  position: relative;
+  height: 64px;
+}
+.ed-dots svg {
+  position: absolute;
+  left: 0;
+  top: 17px;
+  width: 100%;
+  height: 30px;
+}
+.ed-dots polyline {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+}
+.ed-dots span {
+  position: absolute;
+  left: var(--x);
+  top: 17px;
+  width: 0;
+  height: 30px;
+}
+.ed-dots i {
+  position: absolute;
+  left: -5px;
+  top: calc(var(--y) - 5px);
+  width: 10px;
+  height: 10px;
+  background: currentcolor;
+  border-radius: 50%;
+}
+.ed-dots :is(strong, small) {
+  position: absolute;
+  left: 0;
+  font-size: 13px;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: #fff6df;
+  transform: translateX(-50%);
+}
+.ed-dots strong {
+  top: calc(var(--y) - 22px);
+}
+.ed-dots small {
+  bottom: -16px;
+  font-size: 12px;
+  color: #cfc4e2;
+}
+#caption .ed-aim[hidden] {
+  display: none;
+}
+#caption .ed-verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1px 10px;
+  margin: 0 0 7px;
+  padding: 6px 12px 7px;
+  background: #d9d2c4;
+  border-left: 5px solid #765443;
+}
+#caption .ed-verdict b {
+  font-family: Gal, monospace;
+  font-size: 22px;
+  line-height: 1.25;
+  color: #96352b;
+}
+#caption .ed-verdict span {
+  font-size: 14px;
+  color: #3a2c22;
+}
+#caption .ed-verdict.good {
+  background: #ffe27a;
+  border-color: #c0473a;
+}
+#caption .ed-verdict.good b {
+  color: #a02c25;
+  animation: ed-hop 0.6s both;
+}
+.ed-front.big em {
+  color: #67566b;
+}
+@media (max-width: 810px) and (max-height: 720px) {
+  #caption .ed-aim {
+    margin-top: 5px;
+    padding-block: 3px 4px;
+  }
+  #caption .ed-aim + .ed-table {
+    margin-top: 5px;
+  }
+  #under .ed-pick.ed-goal.ed-goal {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding: 8px 9px 10px;
+  }
+}
+/* 작은 휴대폰에서 아깝게 놓친 날. 방금 본 시험지와 달라진 수치를 접어야 다음을 정하는 두 줄이 한눈에 든다. */
+@media (max-width: 810px) and (max-height: 720px) {
+  .ed-table.near,
+  .ed-table.near + .ed-talk .ed-learnt {
+    display: none;
+  }
+}
+/* 펼친 폴드나 낮은 노트북. 고를 것까지 한 화면에 들게 제목과 덧붙인 줄을 줄인다. */
+.low #under .ed-pick.ed-goal.ed-goal {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 7px 10px 9px;
+  gap: 2px;
+}
+.low .ed-goal > :is(i, b, small) {
+  grid-column: 1;
+}
+@media (min-width: 811px) {
+  .low #caption:has(> .ed-aim) .capHead,
+  .low #book:has(#under .ed-aims) #caption .ed-run,
+  .low .ed-table.near,
+  .low .ed-table.near + .ed-talk .ed-learnt {
+    display: none;
+  }
+  .low .ed-aims {
+    margin-top: 5px;
+  }
+  .low #under .ed-goal > b {
+    font-size: 18px;
+  }
+  .low #book:has(#caption > .ed-aim) #under .ed-pick.ed-one.ed-one {
+    min-height: 96px;
+    padding-block: 5px 6px;
+    gap: 2px;
+  }
+  .low #book:has(#caption > .ed-aim) .ed-eve {
+    gap: 5px;
+  }
+}
+#book:has(#caption .ed-table) #affair {
   display: none;
 }

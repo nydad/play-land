@@ -293,7 +293,9 @@ async function fold(w, label) {
     if (at !== from) return w.wrong(`폭만 바꿨는데 다른 데로 넘어갔다. ${from} 에서 ${at}`)
   }
   const after = await seen()
-  if (after !== before) w.wrong(`접었다 펴고 돌아오니 하던 데가 달라졌다. 앞: ${before.slice(0, 160)} 뒤: ${after.slice(0, 160)}`)
+  // 읽던 글이 그대로이고 자리가 생겨 보기까지 한 번에 다 보이는 것은 괜찮다.
+  const opened = before.includes('어떻게 할지 고르기') && after.startsWith(before.split('어떻게 할지 고르기')[0])
+  if (after !== before && !opened) w.wrong(`접었다 펴고 돌아오니 하던 데가 달라졌다. 앞: ${before.slice(0, 160)} 뒤: ${after.slice(0, 160)}`)
 }
 // 이어하기를 누르면 화면이 덮였다가 걷히는 사이에 집이 열린다. 여섯 초가 지나도 안 열리면 단추가 듣지 않는 것이다.
 async function enter(page, button) {

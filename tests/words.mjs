@@ -299,6 +299,16 @@ for (const [id, rows] of Object.entries(e.afterBook)) {
       if (text != null) each(`onceDirs ${only.key} ${part}`, text, { turn: (h) => months[(h * 5) % months.length], if: only.if })
     continue
   }
+  // 이번 계절의 고민(seasonasks.js). 고민과 보기는 그 계절에, 포기한 것이 돌아오는 줄은 다음 계절에 읽는다. 고3 가을 것은 그 안에 돌아온다.
+  const fork = id.startsWith('only-fork-') && e.forks.book.find((f) => 'only-fork-' + f.id === id)
+  if (fork) {
+    const at = fork.at || [30, 54, 78, 99],
+      later = at.map((t) => (t >= 114 ? t + 1 : t + 3))
+    each(`고민 ${fork.id}`, fork.ask, { turn: (h) => at[h % at.length] })
+    for (const [i, p] of fork.picks.entries()) for (const text of p.slice(0, 3)) each(`고민 ${fork.id} ${i + 1}번`, text, { turn: (h) => at[h % at.length] })
+    for (const [i, r] of rows.entries()) each(`고민 ${fork.id} ${i + 1}번 뒷일`, r.t, { turn: (h) => later[h % later.length] })
+    continue
+  }
   const story = e.storyOf(id),
     apart = { uniform: [36, 34], favor: [27, 87] }[id]
   if (!story && !apart) {

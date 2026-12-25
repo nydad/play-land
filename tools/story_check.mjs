@@ -56,6 +56,8 @@ const known = {
   'stories-w.js': 'storiesW',
   'stories-q2.js': 'storiesQ2',
   'stories-z2.js': 'storiesZ2',
+  'stories-hx.js': 'storiesHx',
+  'stories-ho.js': 'storiesHo',
 }
 // 흐르는 한 줄을 모아 둔 파일
 const isLines = (f) => f.startsWith('feed') || f.startsWith('after') || f === 'slides.js'
@@ -315,7 +317,7 @@ for (const file of Object.keys(known).filter((f) => existsSync(join(root, seatOf
     if (Array.isArray(box)) loaded[file] = box.slice(before)
     else if (box) loaded[file] = Object.entries(box).filter(([id]) => !before.has(id))
     if (file.startsWith('affairs-')) affairsIn[file] = Object.entries(get('affairs')).filter(([k]) => !names.has(k))
-    if (/^((affairs|after)-|stories-[uvw])/.test(file)) afterIn[file] = Object.entries(get('afterBook')).filter(([id]) => !told.has(id))
+    if (/^((affairs|after)-|stories-([uvw]|ho))/.test(file)) afterIn[file] = Object.entries(get('afterBook')).filter(([id]) => !told.has(id))
   } catch (e) {
     if (files.includes(file)) errors.push(`${file}: 읽을 수 없다 — ${e.message}`)
   }
@@ -401,7 +403,7 @@ function checkKey(where, name, value, optional = true) {
     return
   }
   // 요청서의 그림 한 칸을 바로 부르는 자리('moments3:2')도 쓸 수 있다.
-  if (name === 'place' && /^(moments[234567]|works|regions|house|places|outside):[1-9]$/.test(value)) return
+  if (name === 'place' && /^(moments[2-9]|works|regions|house|places|outside):[1-9]$/.test(value)) return
   if (!keys[name].has(value)) errors.push(`${where}: ${name} 열쇠말이 아니다 '${value}'`)
 }
 let quoted = 0,
@@ -416,7 +418,7 @@ for (const file of files.filter((f) => !isLines(f))) {
   const prefix = { 'crises.js': 'h-', 'once.js': 'o-', 'fund.js': 'u-', 'thinglist.js': 't-' }[file] || (file.match(/stories-(\w)/)?.[1] || 'w') + '-',
     // 예전 이야기에서 옮겨 온 두 갈래는 예전 id 를 그대로 쓴다.
     // stories-q.js 는 고등학교에 들어간 뒤의 이야기라 stories-g.js 와 같은 앞글자를 쓴다.
-    ours = (id) => id.startsWith(file === 'stories-q.js' ? 'g-' : file === 'stories-q2.js' ? 'q2-' : file === 'stories-z2.js' ? 'z2-' : prefix) || (file.startsWith('affairs-') && /^(a-left|c-bully)/.test(id))
+    ours = (id) => id.startsWith(file === 'stories-q.js' ? 'g-' : file === 'stories-q2.js' ? 'q2-' : file === 'stories-z2.js' ? 'z2-' : file === 'stories-hx.js' ? 'hx-' : file === 'stories-ho.js' ? 'ho-' : prefix) || (file.startsWith('affairs-') && /^(a-left|c-bully)/.test(id))
   for (const e of list) {
     const at = `${file} ${e.id}`
     total++
@@ -603,6 +605,8 @@ for (const file of files.filter((f) => !isLines(f))) {
         told.add(then)
         if (typeof mine !== 'function' && !p.by) break
       }
+      // 앞에 들은 말에 맞게 골랐는지로 갈리는 보기(stories-hx.js)
+      for (const [t, r] of Object.entries(p.forks || {})) if (r.then) (checkFx(`${w} forks.${t} fx`, r.fx), checkText(`${w} forks.${t} then`, r.then, 40, 150), ['face', 'who', 'place'].forEach((n) => checkKey(`${w} forks.${t}`, n, r[n])))
       if (whole && p.then) warns.push(`${w}: by 가 속사정을 다 적었으니 바깥의 then 은 아무도 안 읽는다`)
       for (const n of ['face', 'tone', 'who', 'place', 'mini', 'light']) checkKey(w, n, p[n])
       if (p.need && !/^[가-힣]+(>=|<=)-?\d+$/.test(p.need)) errors.push(`${w}: need 모양 '${p.need}'`)

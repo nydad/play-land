@@ -657,7 +657,8 @@ function rushView(item = {}) {
   if (item.rush) return start()
   intro({
     fit: 'full',
-    scene,
+    // 휴대폰은 접수 창을 여는 순간 그림을 접는다. 기숙 학원은 전화로 부탁한다.
+    scene: dorm ? scene : schoolDetail(scene, 8),
     name: '{이름}',
     line: dorm
       ? '“여기서는 휴대폰도 못 써. {나}이/가 대신 신청해 줘. ' + goal + '이야.”'

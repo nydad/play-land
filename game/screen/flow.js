@@ -1872,6 +1872,21 @@ function yarnPhoto(v) {
   const close = cell !== 4 && cell !== 5
   return { ...v, place: 'moments9:' + cell, tag: '', ...(close ? { who: 'none', face: '', emote: '' } : {}) }
 }
+// 아이가 말을 꺼내는 순간에만 물건을 가까이 본다. 응답과 앨범에는 원래 장면을 남긴다.
+const schoolDetails = {
+  'a-chart': 1,
+  'c-socks': 2,
+  'a-bus': 3,
+  'c-tasks': 4,
+  'b-nightfood': 5,
+  'b-pimple': 6,
+  'c-interview': 7,
+}
+function schoolDetail(v, cell) {
+  if (!cell || !extraArt.includes('moments10')) return v
+  artLoad(['moments10'])
+  return { ...v, place: 'moments10:' + cell, tag: '', who: 'none', face: '', emote: '' }
+}
 function storyView(item) {
   // 공연이 끝나면 무대에서 객석으로 옮긴다. 처음 읽는 동안 사진을 준비한다.
   if (item.id === 'o-band' && !on(s, 'separate')) artLoad(['moments8'])
@@ -1920,7 +1935,8 @@ function storyView(item) {
   $('book').dataset.mood = hard ? 'crisis' : v.big ? 'big' : ''
   // 전화나 문자면 보낸 사람의 얼굴이 함께 뜬다.
   const caller = v.form === 'call' ? v.lines?.map((l) => l[0]).find((name) => name !== '나') : ''
-  setScene(s, { ...yarnPhoto(item.shown ? sober(v) : v), big: v.big || hard, caller, text: [v.text, ...v.lines].join(' ') })
+  const photo = schoolDetail(yarnPhoto(item.shown ? sober(v) : v), schoolDetails[v.id])
+  setScene(s, { ...photo, big: v.big || hard, caller, text: [v.text, ...v.lines].join(' ') })
   $('time').textContent = stamp(s) + ' ' + weekNames[s.week]
   $('week').innerHTML = ''
   $('stamp').innerHTML = ''

@@ -8006,8 +8006,10 @@ function waitView(item) {
         )
       },
       ring() {
+        // 해가 진 뒤 걸려 온 첫 벨이다. 어느 전화든 같은 그림이라 합격 여부가 먼저 보이지 않는다.
+        const ringing = { place: at(now.at), who: 'family', face: 'startled', tone: 'listen', alarm: 'phone' }
         show(
-          { place: at(now.at), who: 'family', face: 'startled', tone: 'listen', alarm: 'phone' },
+          !item.again && now.at > 1020 ? schoolDetail(ringing, 9) : ringing,
           T('{이름}'),
           T(
             item.again

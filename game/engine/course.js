@@ -1185,6 +1185,7 @@ function feedOf(act) {
           stuff: stuffIn(r.t),
           amiss: ['away', 'result', 'dormback'].includes(r.act) ? [] : amissOf(String(r.t)),
           grain: grainOf(r.t),
+          thin: thinLine(String(r.t)),
           habit: lineHabit(r.t),
           mark: feedMark(r),
         },
@@ -1204,6 +1205,8 @@ const merry = /장기 ?자랑|학예회|발표회|축제|체육 대회|운동회
 const seaside = { river: 'beach', riverBike: 'beach', subway: 'busStop' }
 const alone = { family: 'me', couple: 'meOnly', partner: 'child' }
 // 본 줄을 차례 번호로만 적어 두면 새 판에서 줄 하나만 끼워 넣어도 번호가 밀려 본 줄이 또 나온다. 그래서 글로 만든 짧은 이름도 같이 적는다.
+// 누가 뭘 했다로 끝나고 웃음도 걱정도 새로 아는 것도 없는 줄. 초등과 중학교에서는 뒤로 미룬다.
+const thinLine = (t) => t.length < 46 || (sentencesOf(t).length < 2 && !/[“‘]/.test(t) && !/는데|더니|길래|바람에|면서|지만|줄 알|걱정|서운|다행|모르겠|단다|대요/.test(t))
 const feedMark = (r) => {
   const text = r.act + String(r.t)
   let n = 5381
@@ -1265,6 +1268,7 @@ function feedLine(s, act, extra = {}) {
       (r.own || 0) +
       (r.st ? 0.15 : 0) -
       (odd.grain && odd.grain === s.grain ? 0.9 : 0) -
+      (odd.thin && st < 2 ? 1.6 : 0) -
       habitCost(s.habit, odd.habit) -
       // 같은 그림이 두 주 이어지면 멈춘 화면처럼 보인다.
       (r.place && s.lastPlaces?.includes(r.place) ? 0.6 : 0)
@@ -1385,7 +1389,7 @@ const quietWeek = (s) => {
 const plainRest = (s) => {
   const gap = weekNo(s) - (s.plainAt ?? -9),
     soon = s.queue.some((q) => (q.week ?? 0) <= s.week + 1)
-  return early(s) ? gap < (soon ? 8 : 5) : soon ? gap < 3 : gap < 2
+  return early(s) ? gap < (soon ? 12 : 9) : soon ? gap < 3 : gap < 2
 }
 function linesNow(s, nights) {
   const fell = slideLine(s)
@@ -1400,9 +1404,9 @@ function linesNow(s, nights) {
 }
 // 중학생 집에서 고등학교 얘기가 흐를 때인가. 목표나 낸 원서가 있는 집과, 배정을 기다리는 중3 1월이다.
 const highTalk = (s) => year(s) < 7 && s.turn < 83 && !!s.high && (!!s.high.aim || Object.keys(s.high.sent).length > 0 || s.turn === 82)
-// 짝, 할머니, 이웃, 날씨 같은 살림 얘기. 초등과 중학교는 네 주, 고등학교는 두 주에 한 번 차례가 온다.
+// 짝, 할머니, 이웃, 날씨 같은 살림 얘기. 초등과 중학교는 여덟 주, 고등학교는 두 주에 한 번 차례가 온다.
 // 조짐이 보이는 동안과 무거운 일이 있던 주, 시험 주는 건너뛴다. 덜 나온 갈래부터 나와서 같은 사람 얘기가 잇달지 않는다.
-const lifeGap = (s) => (early(s) ? 4 : 2)
+const lifeGap = (s) => (early(s) ? 8 : 2)
 function lifeLine(s) {
   if (s.omen || s.hush > 0 || examPhase(s) === 0 || weekNo(s) - (s.lifeAt ?? -9) < lifeGap(s)) return null
   const told = (s.lifeTold ||= {}),
@@ -1458,11 +1462,11 @@ function otherLines(s, nights, must) {
   if (!must && !s.omen && examPhase(s) !== 0 && put(buzz.line(s))) return lines
   // 걱정거리와 뒷이야기만 몇 달씩 이어지면 사는 집처럼 안 보인다. 한동안 안 나왔으면 그 주는 살림 얘기부터 한다.
   // 집에 새로 생긴 물건, 몇 해 지난 물건, 같이 사는 동물(things.js)
-  // 줄이 막 나온 집은 이번 주를 쉰다. 걸려 있는 큰일은 두 주마다, 전에 고른 일의 뒷모습은 두 주(초등과 중학교는 네 주)마다 한 줄씩 보인다.
+  // 줄이 막 나온 집은 이번 주를 쉰다. 걸려 있는 큰일은 두 주(초등과 중학교는 네 주)마다, 전에 고른 일의 뒷모습은 두 주(초등과 중학교는 네 주)마다 한 줄씩 보인다.
   if (!must && examPhase(s) !== 0 && quietWeek(s)) {
     // 일이 터지기 전에 조짐을 한 번은 봐야 물어볼 수 있다. 아직 못 본 조짐은 쉬는 주에도 나온다.
     const unseen = s.omen && !s.omen.used?.length
-    if (unseen || lineGap(s) > 1) put(affairLine(s))
+    if (unseen || lineGap(s) > (early(s) ? 3 : 1)) put(affairLine(s))
     if (!lines.length && lineGap(s) > (early(s) ? 3 : 1)) put(afterLine(s))
     if (s.hush > 0) s.hush--
     return lines
@@ -2443,12 +2447,14 @@ function seasonHeart(s, { dir = s.dir, board, once = '' } = {}) {
     heard = (only ? onceGlad(s, only) : dir === s.wishDir) && lessons <= lessonCount(plan) + 1,
     full = Math.max(0, lessons - comfort(s) - 1),
     toll = full && full + 1
-  const [will, trust, stress] = heard ? [6, 2, 0] : s.unheard >= 2 ? [-5, -5, 4] : [-3, -1, 0]
+  // 부탁을 한 번 넘긴 것은 그냥 지나간다. 같은 부탁을 연달아 두 번 넘기면 그때 크게 서운해한다(s.passedWish).
+  const twice = !heard && s.passedWish === s.wishDir,
+    [will, trust, stress] = heard ? [6, 2, 0] : twice ? [-9, -8, 6] : [0, 0, 0]
   const fx = Object.entries({ 의욕: will, 신뢰: trust - toll, 스트레스: stress + toll })
     .filter(([, n]) => n)
     .map(([k, n]) => k + (n > 0 ? '+' : '') + n)
     .join(' ')
-  return { heard, full, fx }
+  return { heard, full, fx, twice }
 }
 // 세 달에 한 과목이 몇 점씩 느나
 const paceOf = (f) => mean(f.growth.slice(0, 5))
@@ -2490,7 +2496,7 @@ function setSeason(s, choice = {}) {
   s.seasonAt = s.turn
   // 마음이 움직이는 것과 카드값이 나가는 것까지 이 계절의 일로 친다.
   const before = snapshot(s),
-    { heard, full, fx } = seasonHeart(s, { dir: s.dir, board: s.board, once: only?.key }),
+    { heard, full, fx, twice } = seasonHeart(s, { dir: s.dir, board: s.board, once: only?.key }),
     spent = offers.length ? settleOnce(s, only?.key, offers) : null
   s.pace = paceOf(forecast(s))
   const moved = joinedMoves(spent?.moved || [], applyEffects(s, fx), wished ? applyEffects(s, '의욕+3') : []),
@@ -2498,11 +2504,14 @@ function setSeason(s, choice = {}) {
   s.since = { ...before, turn: s.turn, ...(mine.length ? { mine } : {}) }
   s.unheard = heard ? 0 : s.unheard + 1
   s.heardRow = heard ? (s.heardRow || 0) + 1 : 0
+  s.passedWish = heard || twice ? '' : s.wishDir
   vows.look(s)
   if (heard) s.pledges++
   if (choice.keep) s.flags.keepUntil = s.turn + 11
   else s.flags.keepUntil = undefined
-  const child = only
+  const child = twice
+    ? forks.hurt(s)
+    : only
     ? tell(s, only.child)
     : heard
     ? tell(
@@ -2534,7 +2543,7 @@ function setSeason(s, choice = {}) {
   const offer = heard && !only && typeof betOffer === 'function' ? betOffer(s) : null
   if (offer && choice.bet != null) answerBet(s, offer, !!choice.bet)
   return {
-    ...{ heard, moved, child, offer, only: only?.key || '' },
+    ...{ heard, twice, moved, child, offer, only: only?.key || '' },
     partner: tell(s, partner?.t || '“그래, 그렇게 해 보자.”'),
   }
 }

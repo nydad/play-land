@@ -491,3 +491,19 @@
     transition: none;
   }
 }
+/* 접었다 편 휴대폰처럼 낮은 화면에서는 길 그림을 빼서 보기 셋이 한 번에 보이게 한다. */
+@media (max-height: 560px) {
+  #paper .pl-road {
+    display: none;
+  }
+}
+/* 듣기 놀이의 물음. 고르는 동안에만 보인다. */
+#paper .pl-ask {
+  margin: 10px 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+#paper .pl-ask:empty {
+  display: none;
+}

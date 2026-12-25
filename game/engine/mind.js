@@ -702,6 +702,9 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       chicken: { study: 0.8, balance: 1.4, like: 1.8, easy: 2.2, save: 0 }[way] + t.신뢰 * 2 + (smile ? 0 : 0.8),
       guess: { study: 1.7, balance: 1.3, like: 0.8, easy: 0.9, save: 1.4 }[way] + ((day?.hits ?? 6) - 6) * 0.5,
       self: { study: 1.4, balance: 1.4, like: 1.6, easy: 1.1, save: 1.6 }[way] + (smile ? 0.7 : -0.3),
+      // 목표를 아깝게 놓친 날(examday.js)
+      again: { study: 2.4, balance: 1.5, like: 1, easy: 0.5, save: 1.5 }[way] - t.스트레스 * 3,
+      ease: { study: 0.6, balance: 1.3, like: 1.8, easy: 2.2, save: 1.2 }[way] + t.스트레스 * 2,
     }
     if (vows.on(s, 'marks')) score.keep -= 9
     const at = (k) => score[k] + roll(s, 'mind/marks/' + k) * 1.4,
@@ -711,6 +714,8 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       keep: ['약속은 약속이라서', '한 번 봐주면 끝이 없어서'],
       chicken: smile ? ['시험 보느라 고생했으니까'] : ['{아이}이/가 눈을 피해서', '시험 보느라 고생했으니까'],
       guess: ['이번에는 맞힐 것 같아서', '몇 점인지 짐작이 가서'],
+      again: ['한 문제만 더 맞히면 될 것 같아서', '이대로 떼기는 아까워서'],
+      ease: ['잘한 거라고 말해 주고 싶어서', '{아이}이/가 지쳐 보여서'],
       self: smile ? ['{아이}이/가 말하고 싶어 하는 얼굴이라서'] : ['제 점수는 직접 보는 게 나아서'],
     }[picks[0]]
     return { pick: picks[0], picks, why: say(s, 'marks', why) }

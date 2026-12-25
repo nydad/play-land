@@ -498,7 +498,7 @@ const visit = (() => {
   const letters = [
     [
       ['egg', 'paper', '아침에 부엌에 나가 보니 식탁에 쪽지가 있었다.', ['계란 내가 부쳐 먹었어.', '하나는 타서 그것도 내가 먹음.', '프라이팬은 뜨거워서 안 씻었어.'], { home: 1, not: 'cast', place: 'kitchen' }],
-      ['tooth', 'paper', '세면대 옆에 뭉친 휴지랑 쪽지가 있었다.', ['어금니 빠졌어!!', '휴지에 싼 거 버리지 마.', '학교 가서 애들 보여 줄 거야.'], { home: 1, class: 1, sunny: 1, not: 'left newkid', place: 'living' }],
+      ['tooth', 'paper', '세면대 옆에 뭉친 휴지랑 쪽지가 있었다.', ['어금니 빠졌어!!', '휴지에 싼 거 버리지 마.', '학교 가서 애들 보여 줄 거야.'], { home: 1, class: 1, sunny: 1, not: 'left newkid', if: (s) => s.seen['a-tooth'] == null, place: 'living' }],
       ['form', 'paper', '내 신발 위에 종이가 한 장 놓여 있었다.', ['체험 학습 신청서에 사인해 줘. 가방 앞주머니에 있어.', '내일까지 내야 돼.', '선생님이 또 까먹으면 안 된대.'], { home: 1, class: 1, not: 'skip', place: 'door' }],
       ['cat', 'paper', '방에 가 보니 아이는 없고 책상에 쪽지만 있었다.', ['경비실 앞에 고양이 또 왔대.', '보고만 올게. 안 만질게.', '다섯 시 반까지 옴.'], { home: 1, sunny: 1, place: 'room' }],
       ['ramen', 'paper', '저녁에 와 보니 라면 한 봉지 밑에 쪽지가 깔려 있었다.', ['라면 끓여 먹으려다가 참았어.', '혼자 있을 때 가스 켜지 말랬잖아.', '그러니까 저녁에 이거 끓여 줘.'], { home: 1, place: 'kitchen' }],

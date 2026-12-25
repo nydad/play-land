@@ -4277,7 +4277,8 @@ const storiesA = [
   },
   {
     id: 'a-tooth',
-    if: (s) => !on(s, 'separate'),
+    // 이가 흔들린다는 줄(clues-c.js)을 본 집은 여섯 달 뒤에나 온다.
+    if: (s) => !on(s, 'separate') && !(/흔들리는 이/.test(s.clues?.웃기?.say) && s.turn - s.clues.웃기.turn < 6),
     from: '초5-4',
     to: '초6-6',
     weight: 1.2,

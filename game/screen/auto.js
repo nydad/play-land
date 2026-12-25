@@ -158,6 +158,13 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel, autoRush } = (() => 
   const go = () => all('#paper .gold.primary, #paper .yr-go, #under .yr-go, #paper .gold, #under .gold')[0]
   const placeName = (q, id) => colleges[id] && (named(q, colleges[id].title) || named(q, colleges[id].school))
   let kept = null // 계절에 한 번 정한 마음은 그 화면이 끝날 때까지 바꾸지 않는다
+  // 시험 목표. 힘들어하는 아이에게는 할 만한 것을, 기운이 있으면 높은 것도 건다.
+  const goalPick = () => {
+    const list = all('.ed-goal')
+    if (!list.length) return
+    const hard = s.스트레스 < 50 && roll(s, 'auto/aim') < 0.45
+    return { el: list[hard ? list.length - 1 : 0], why: hard ? '이번에는 될 것 같아서' : '넘을 만한 걸로 하려고' }
+  }
   const playing = () => all('#paper .primary')[0] && { el: all('#paper .primary')[0], why: '' }
   const ways = {
     season(item) {
@@ -175,6 +182,8 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel, autoRush } = (() => 
         const again = skimming() && !kept.once && kept.dir === s.dir && kept.role === s.role && button('same')
         return again ? { el: again, why: '하던 대로', brief: true } : { el: button('next'), why: '', quiet: true, brief: skimming() }
       }
+      // 고민 화면을 연 채로 끝까지 맡기면 지난번처럼 간다(season.js 의 openFork).
+      if (step === 'fork') return { el: button('same') || button('hand'), why: '하던 대로', brief: true }
       if (step === 'react') {
         const next = button('skip')
         // 대답은 저절로 넘어간다. 여기서는 읽을 만큼 지났을 때 한 번 재촉만 한다.
@@ -280,7 +289,9 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel, autoRush } = (() => 
     // 식구들이 봉투를 놓기 전에 마음 정한 곳을 먼저 적어 둔다. 그러면 여섯 장이 놓인 식탁이 열린다.
     apply: (item) => desk(item),
     regular: (item) => desk(item),
+    mock: () => goalPick(),
     eve(item) {
+      if (all('.ed-goal').length) return goalPick()
       const r = mind(item)
       return all('.ed-pick').length
         ? { el: r.pick === 'sleep' ? all('.ed-pick').at(-1) : nth('.ed-pick', r.sub ?? 0), why: r.why }

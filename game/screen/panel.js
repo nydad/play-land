@@ -1260,14 +1260,15 @@ const {
     if (left <= 0) return say(3, `${name} 좀 내려왔지만 아직 위험해요. ${line} 아래로 내려갈 때까지 더 쉬게 해 주세요.`)
     if (was >= line)
       return say(3, `${name} ${line} 아래로 내려왔어요. ${tired ? '이제 배운 게 전보다 잘 남아요.' : '한고비는 넘겼어요.'}`)
-    if (left <= 10 && now > was) return say(2, `${name} ${line}을 넘으면 ${harm}. 이제 ${left} 남았어요.`)
+    // 위험한 선까지 얼마인지는 정말 가까울 때만 적는다.
+    if (left <= 5 && now > was) return say(2, `${name} ${line}을 넘으면 ${harm}. 이제 ${left} 남았어요.`)
     if (by < 10) return null
-    if (now > was) return say(1, `${name} 한꺼번에 ${by} 올랐어요. 위험한 ${line}까지는 ${left} 남았어요.`)
+    if (now > was) return say(1, `${name} 한꺼번에 ${by} 올랐어요.`)
     // 배우는 힘은 피곤함 56부터, 의욕은 스트레스 50부터 깎인다.
     if (was > 56) return say(1, `${name} ${by} 줄었어요. ${tired ? '덜 지치면 같은 시간을 공부해도 더 많이 배워요.' : '이만하면 의욕도 덜 떨어져요.'}`)
     // 한참 낮은데 ‘위험한 데까지 얼마’라고 하면 걱정하라는 말로 들린다.
     if (now < 40) return say(1, `${name} ${by} 줄었어요. ${turn('이 정도면 한동안 걱정 없어요.', '지금은 마음 놓아도 돼요.')}`)
-    return say(1, `${name} ${by} 줄어서 위험한 ${line}까지 ${left} 남았어요.`)
+    return say(1, `${name} ${by} 줄었어요.${left <= 5 ? ` 위험한 ${line}까지는 아직 ${left} 남았어요.` : ''}`)
   }
   // 고른 일로 막대가 어디에서 어디로 갔는지. 크게 움직인 것부터 넷까지 보이고, 돈과 과목은 칩으로 남긴다.
   function gaugeRows(s, moved) {

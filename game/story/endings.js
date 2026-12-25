@@ -2214,6 +2214,9 @@ const {
     return said.length ? pickOne(s, 'letter/affair', big.length ? big : said)[1] : ''
   }
   function bigEcho(s, sad) {
+    // 고등학교의 위기(senior.js 의 crux)를 겪은 집은 그 얘기부터 한다.
+    const turned = crux.echo(s, sad)
+    if (turned) return turned
     // 큰일을 겪은 집도 편지마다 그 얘기만 하지는 않는다.
     const long = affairEcho(s, sad),
       found = echoesOf(s, sad, bigEchoes)

@@ -2211,9 +2211,11 @@ function talkView(item = {}) {
       reply = hearing.replyOf(row.beats[n])
     dots(n)
     face(false)
-    say('<b>내가 본 것:</b> ' + see)
+    el('ask').textContent = t('{아이}이/가 한 말 가운데, 내가 본 것과 이어지는 말은?')
+    say('<b>내가 본 것</b><br>' + see)
     function right() {
       act('')
+      el('ask').textContent = ''
       say('“' + again + '”')
       sfx('tap')
       const answered = () => {
@@ -2230,6 +2232,7 @@ function talkView(item = {}) {
     }
     function wrong(i) {
       item.hear.cuts.push(blurt)
+      el('ask').textContent = ''
       item.hear.missed.push(i)
       const more = left > 0
       if (more) item.hear.left--
@@ -2238,14 +2241,12 @@ function talkView(item = {}) {
       sfx('bad')
       shake('near')
       say(
-        '“' + blurt + '” 나도 모르게 그 말부터 나왔다. ' +
-          ['{아이}이/가 고개를 돌렸다.', '{아이}은/는 손톱만 만졌다.', '{아이}이/가 등을 돌리고 앉았다.'][n] +
-          '<br><b>“…아니야. 됐어.”</b>',
+        hearing.missed(row.beats[n], i, n) + '<br><b>“…아니야. 됐어.”</b>',
         'bad'
       )
       act(
         more
-          ? btn('“미안. 계속 말해 줘.”<small>같은 얘기를 다시 물어봐요</small>', ask, 'gold wide mini-tall')
+          ? btn('“미안. 계속 말해 줘.”<small>내가 본 것을 다시 읽고 골라요</small>', ask, 'gold wide mini-tall')
           : btn('가만히 옆에 있는다', ask, 'gold wide mini-tall')
       )
     }
@@ -2261,12 +2262,13 @@ function talkView(item = {}) {
     miniKit.play(scene, '{아이}의 방', row.open, 'full')
     write(
       '<div class="pl"><div class="mini-top"><span>' +
-        t('무슨 말이 마음에 걸리나요?') +
+        t('{아이}의 말 듣기') +
         '</span><b data-m="step"></b></div>' +
-        '<div class="mini-near" data-m="near" style="min-height:clamp(110px,27vh,300px);' +
+        '<div class="mini-near" data-m="near" style="min-height:clamp(100px,21vh,300px);' +
         (typeof albumImage === 'function' ? albumImage.css('room', s) : '') +
         '"><div data-m="kid"></div></div>' +
         '<div class="pl-say" data-m="say" aria-live="polite"></div>' +
+        '<p class="pl-ask" data-m="ask"></p>' +
         '<div data-m="act"></div></div>'
     )
     ask()
@@ -2279,8 +2281,8 @@ function talkView(item = {}) {
     line: row.door + row.open,
     tag: '{아이}의 방',
     title: '말 못 한 것까지 듣기',
-    rule: '내가 본 것과 {아이}이/가 한 말을 견줘 보고, 마음에 걸리는 말을 눌러서 다시 물어봐요.',
-    stake: '엉뚱한 걸 물으면 {아이}이/가 입을 다물어요.',
+    rule: '내가 본 것이 하나 나와요. {아이}이/가 한 말 셋 가운데 그것과 이어지는 말을 눌러 물어봐요.',
+    stake: '맞게 물으면 {아이}이/가 못 하던 말을 해 줘요. 엉뚱한 걸 물으면 입을 다물어요.',
     art: '<div class="mini-worth">' + tips('신뢰+7 스트레스-4') + '</div>',
     start: '옆에 앉아서 듣는다',
     go: () => {

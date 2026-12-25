@@ -45,6 +45,10 @@ function storyBook() {
     typeof storiesQ2 === 'undefined' ? [] : storiesQ2,
     // z2 는 큰일이 없는 2학기의 짧은 줄기와 통장이 오래 마이너스인 집의 이야기다. affairs.js 의 yarnWeek 가 연다.
     typeof storiesZ2 === 'undefined' ? [] : storiesZ2,
+    // hx 는 고등학교의 위기 다섯이다. senior.js 의 crux 가 연다.
+    typeof storiesHx === 'undefined' ? [] : storiesHx,
+    // ho 는 첫 봄에 그 동네와 그 형편의 집에만 나는 이야기다. 아래 issueMonth 가 homeTale 로 부른다.
+    typeof storiesHo === 'undefined' ? [] : storiesHo,
     // 같이 사는 동물(thinglist.js)
     typeof storiesPet === 'undefined' ? [] : storiesPet,
     affairStories,
@@ -716,9 +720,17 @@ function issueMonth(s) {
     taken.push(costly)
     add({ kind: 'story', id: costly, week: storyWeek(s, storyOf(costly)) })
   }
+  // 첫 봄에는 그 집에서만 나는 이야기(stories-ho.js)가 먼저 자리를 잡고, 온 만큼 어느 집에나 나는 이야기가 비킨다.
+  const ours = typeof homeTale === 'undefined' ? '' : homeTale(s, taken, around)
+  if (ours) {
+    taken.push(ours)
+    add({ kind: 'story', id: ours, week: storyWeek(s, storyOf(ours)), mine: true })
+    // 비킬 차례가 된 보통 이야기가 다 비키지는 않아서(아래의 late) 세 자리를 비우게 한다.
+    s.flags.smallSeats = (s.flags.smallSeats || 0) - 3
+  }
   // 소소한 하루가 먼저 자리를 잡고, 그만큼 아래의 다른 이야기가 비킨다.
   // 앞 회차를 이은 집은 그 집에만 오는 소소한 이야기가 따로 있어서 반년 걸러 한 번만 부른다.
-  const homely = typeof hearts !== 'undefined' && !s.sat && !finished(s) && !seniorYear.full(s) && !(s.elder && roll(s, 'small/kin' + Math.floor(s.turn / 6), 0) < 0.5) && hearts.small(s, taken, around)
+  const homely = !(typeof homeTale !== 'undefined' && !s.elder && s.turn > START && s.turn < START + 4) && typeof hearts !== 'undefined' && !s.sat && !finished(s) && !seniorYear.full(s) && !(s.elder && roll(s, 'small/kin' + Math.floor(s.turn / 6), 0) < 0.5) && hearts.small(s, taken, around)
   if (homely) {
     taken.push(homely)
     add({ kind: 'story', id: homely, week: storyWeek(s, storyOf(homely)) })
@@ -1116,7 +1128,7 @@ const learnedLines = {
   밀기: ['더 하라고 하면 하던 것도 그만두더라.', '조금만 더 해 보라고 하면 신이 나서 한다.'],
   쉬게: ['쉬라고 하면 자기가 못해서 그러는 줄 안다.', '쉬어도 된다고 하면 얼굴이 확 펴진다.'],
   돈: ['용돈이나 선물로 달래도 별로 안 좋아하더라.', '갖고 싶던 걸 사 주면 금세 기분이 풀린다.'],
-  아끼기: ['아끼자는 말만 나오면 시무룩해진다.', '아끼자고 하면 자기가 먼저 싼 걸 찾아본다.'],
+  아끼기: ['싼 걸로 해 주면 말은 안 해도 시무룩해지더라.', '아끼자고 하면 자기가 먼저 싼 걸 찾아본다.'],
   함께: ['{나}이/가 옆에 붙어 있으면 답답해하더라.', '{나}이/가 옆에 앉아만 있어도 기분이 풀린다.'],
   규칙: ['규칙을 정해 주면 더 하기 싫어한다.', '규칙을 정해 주면 오히려 편해하더라.'],
   웃기: ['진지한 얘기를 농담으로 넘기면 속상해하더라.', '{나}이/가 농담 한마디만 해도 웃고 풀린다.'],
@@ -1132,7 +1144,7 @@ const halfLines = {
   밀기: ['더 하라는 말을 자꾸 들으면 하던 것도 하기 싫어한다.', '조금만 더 해 보라고 하면 신이 나서 한다.'],
   쉬게: ['쉬라는 말을 자꾸 들으면 자기가 못해서 그러는 줄 안다.', '쉬어도 된다고 하면 얼굴이 펴진다.'],
   돈: ['자꾸 돈이나 선물로 달래면 별로 안 좋아한다.', '갖고 싶던 걸 사 주면 금세 기분이 풀린다.'],
-  아끼기: ['아끼자는 말을 자꾸 들으면 시무룩해진다.', '아끼자고 하면 자기가 먼저 싼 걸 찾아본다.'],
+  아끼기: ['돈을 아끼려고 그런 줄 알면 시무룩해진다.', '아끼자고 하면 자기가 먼저 싼 걸 찾아본다.'],
   함께: ['{나}이/가 날마다 붙어 있으면 답답해한다.', '{나}이/가 옆에 앉아만 있어도 기분이 풀린다.'],
   규칙: ['정해 준 대로 할 일이 많아지면 답답해한다.', '규칙을 정해 주면 오히려 편해한다.'],
   웃기: ['진지한 얘기까지 농담으로 넘기면 속상해한다.', '{나}이/가 농담 한마디만 해도 웃고 풀린다.'],

@@ -277,13 +277,16 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
       '처럼 하자. 수업만 하나 줄여서.',
     ],
   ]
-  // 아이가 바라는 카드에 붙는 말
-  const cardWords = [
-    ['나 이거!', '이거 할래!', '나는 이거!', '이거 하자!', '이거 이거!', '여기 봐!', '이거 어때?', '난 이걸로!'],
-    ['나 이거 할래', '이걸로 해', '나는 이거', '이거 안 돼?', '이게 나아', '난 이쪽', '이거 괜찮네', '여기 한 표'],
-    ['난 이거', '이걸로 할래', '이거면 돼', '이게 낫겠어', '이쪽으로', '이거 하자', '이거로 갈래', '여기 한 표'],
-    ['이걸로 할게', '이번에는 이거', '이거면 돼', '나는 이거'],
-  ]
+  // 아이가 바라는 카드에 붙는 말. 그 카드에 적힌 일을 두고 하는 말이라야 한다. 초등, 중학교, 고등학교, 재수 차례다.
+  const cardWords = {
+    study: [['나 이번에는 공부할래!', '문제집 다 풀어 볼래!'], ['이번에는 공부 좀 할래', '나 공부할 거야, 진짜로'], ['이번에는 공부할래', '학원 더 다녀도 돼'], ['공부만 할게', '이번에는 끝까지 할게']],
+    balance: [['공부도 하고 놀기도 할래!', '반은 놀고 반은 공부!'], ['공부도 하고 놀기도 할래', '적당히 하는 게 좋아'], ['한 과목만 파기는 싫어', '나눠서 골고루 할래'], ['매일 조금씩 나눠서 할게', '한쪽으로 몰지는 말자']],
+    like: [['좋아하는 거 할래!', '나 하고 싶은 거 있어!'], ['내가 좋아하는 거 할래', '하고 싶은 거 하나만'], ['좋아하는 것도 하고 싶어', '하고 싶은 게 생겼어'], ['좋아하는 것도 조금 할래', '하루에 하나는 내가 고를래']],
+    easy: [['나 좀 쉴래!', '늦잠 자고 싶어!'], ['나 좀 쉬고 싶어', '학원 좀 줄여 줘'], ['나 좀 쉬고 싶어', '잠 좀 자고 싶어'], ['조금만 쉬었다 할래', '잠부터 좀 잘게']],
+    save: [['학원 하나 안 다녀도 돼!', '돈 아껴서 치킨 먹자!'], ['인강으로 해 볼게', '학원 하나 줄여도 돼'], ['학원 안 늘려도 돼', '인강으로 할게'], ['독서실만 있으면 돼', '작년 책으로 할게']],
+  }
+  // 학교에서 큰일을 겪는 아이는 신이 나서 말하지 않는다.
+  const wishWordOf = (key) => cardWords[key][stage(s)][Math.floor(s.turn / 3) % 2].replace(hurtKid() ? /!/g : /$^/, '')
   // 계절마다 앉는 자리가 다르다. 겨울 거실 창밖에는 눈이 온다. 짝수 해와 홀수 해를 번갈아 쓴다.
   // 카드를 고를 때마다 표정이 바뀌어야 하므로 얼굴이 나오는 자리만 쓴다.
   const rooms = [['kitchen', 'living'], ['living'], ['desk', 'kitchenNight'], ['living']]
@@ -894,7 +897,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
   const falls = 27,
     spentWords = (f) => (f.after.체력 < falls ? '내가 쓰러져요' : f.after.체력 < 38 ? '내 체력이 바닥나요' : '')
   const praise = {
-    성적: (f, top) => f.total >= 2 && (top ? '성적이 가장 빨리 올라요' : f.total >= 3.2 && '성적이 꾸준히 올라요'),
+    성적: (f, top) => f.total >= 2 && (top ? '성적이 가장 빨리 올라요' : f.total >= 3.2 && '성적도 꾸준히 올라요'),
     재주: (f) => f.growth[5] >= 0.9 && '예체능 솜씨가 늘어요',
     돈: (f, top) => (f.net >= 1 ? `한 달 평균 ${f.net}만 원 남아요` : top && '돈이 가장 덜 들어요'),
     피로: ({ after, change }) =>
@@ -960,7 +963,8 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
               !(kind === 'dir' && (['부부', '체력'].includes(k) || (k === '신뢰' && Math.abs(edge(k)) < 0.3))),
           )
           for (const k of strong.sort((a, b) => (edge(b) - edge(a)) * sign)) {
-            const text = words[k](f, alone(k, sign))
+            // ‘가장 빨리’는 공부에 힘주는 카드에만 적는다. 다른 카드에 적으면 두 카드의 말이 거꾸로 읽힌다.
+            const text = words[k](f, alone(k, sign) && !(k === '성적' && sign > 0 && key !== 'study'))
             if (!text) continue
             used = k
             // 아이 카드에서는 누구 이야기인지 제목이 말한다. 내 카드에서만 아이 이름을 붙인다.
@@ -971,6 +975,11 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
       // 수업이 더 많지도 않은 카드가 눈에 띄게 앞설 때만 이렇게 말한다.
       if (key === 'study' && !jobKid() && seen.some((g) => g.total > f.total + 0.3 && g.lessons <= f.lessons))
         return { good: f.total >= 3.2 ? '학원 숙제는 안 밀려요' : '학원 진도는 따라가요', bad: '성적은 더 안 올라요', up: '', down: '성적', f }
+      // 조금이라도 앞서는 카드가 있으면 공부 카드에는 얼마나 오르는지 대신 무엇을 하는지 적는다.
+      if (key === 'study' && !jobKid() && marks.some((m, j) => j !== i && m.성적 > marks[i].성적 + 0.02)) {
+        const lost = f.after.피로 >= 72 ? '쓰러질 만큼 지쳐요' : f.change.피로 >= 4 ? '지쳐서 배운 걸 자꾸 잊어요' : '쉬는 저녁이 적어요'
+        return { good: '공부하는 저녁이 제일 많아요', bad: lost, up: '성적', down: '피로', f }
+      }
       const mine = myGood[key]
       let good = kind === 'dir' ? find(praise, 1) : mine && say(mine(f))
       if (kind === 'dir' && !good) {
@@ -1065,31 +1074,40 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     if (f.red && s.현금 < 0 && !told.includes(f.red)) told[told.length - 1] = f.red
     return told
   }
-  // 바라던 것과 다른 카드를 고르는 첫 번째부터 아이 말과 떨어질 마음을 적는다.
+  // 한 번 넘기는 부탁은 무엇이었는지만 적는다. 같은 부탁을 연달아 두 번 넘길 때만 얼마나 서운해할지 적는다.
   function nayLine() {
-    if (v.sheet || passed() || heart().heard) return ''
-    const n = s.unheard + 1,
-      cost = pangs().join(', '),
-      told =
-        v.dir === v.o.wish.dir && !v.once
-          ? '학원을 이렇게 늘리면 부탁을 들어준 게 아니래요'
-          : n > 12
-            ? `${Math.floor(n / 4)}년째 {아이} 말을 안 들어줬어요`
-            : n > 2
-              ? `${count[n]} 계절째 부탁을 안 들어줬어요` + (phone() ? '' : `. {아이}은/는 ${wishShort()}`)
-              : '{아이}은/는 ' + wishShort()
+    if (v.sheet || passed()) return ''
+    const h = heart()
+    if (h.heard || (!h.twice && !h.fx)) return ''
+    const cost = pangs().join(', '),
+      told = h.twice ? '같은 부탁을 두 번 넘겨서 {아이}이/가 많이 서운해해요' : '쉬는 날이 없어서 {아이}이/가 힘들어해요'
     return { nay: true, text: say(told) + (cost ? '. ' + cost : '') }
   }
   // 겁줄 일이 없을 때 하는 말. [아이콘, 글]
   function calmLine(f) {
     if (passed()) return ['smile', '이제 성적표는 안 와요.']
     if (easing()) return ['heart', hard().name + easeWords[hard().kind][0]]
-    if (jobKid()) return f.after.피로 >= 52 ? ['피로', '버티기는 해요. 저녁에 하나만 더 시키면 탈이 나요.'] : ['smile', '이 정도면 탈 없이 지나가요.']
-    if (f.lessons > f.comfort || f.after.피로 >= 52) return ['피로', '버티기는 해요. 여기서 학원을 하나만 더 넣으면 탈이 나요.']
+    if (f.after.피로 >= 52) return ['피로', jobKid() ? '버티기는 해요. 저녁에 하나만 더 시키면 탈이 나요.' : '버티기는 해요. 여기서 학원을 하나만 더 넣으면 탈이 나요.']
+    if (jobKid()) return missLine(f) || ['smile', '이 정도면 탈 없이 지나가요.']
+    if (f.lessons > f.comfort) return ['피로', '버티기는 해요. 여기서 학원을 하나만 더 넣으면 탈이 나요.']
     if (f.change.스트레스 >= 8) return ['피로', say('{아이} 몸은 버티는데 스트레스가 쌓여요. 금요일쯤이면 별일 아닌데도 화를 내요.')]
-    if (sum(f.growth) < 3.2) return ['rest', say('{아이} 몸은 편해요. 성적은 제자리걸음이에요.')]
+    return missLine(f) || ['smile', '이 정도면 탈 없이 지나가요.']
+  }
+  // 이대로 가면 놓치는 것 하나. 가장 크게 놓치는 것부터 적는다.
+  function missLine(f) {
+    if (f.net <= -5) return ['현금', `이대로면 통장이 한 달에 ${sizeOf(f.net)}만 원씩 줄어요.`]
+    const late = v.role && !v.sheet && [...v.o.roles].filter((r) => r.key !== v.role && r.since >= 6 && ['near', 'us'].includes(r.key)).sort((a, b) => b.since - a.since)[0]
+    if (late?.key === 'us' && !away() && s.부부 < 75) return ['부부', `이대로면 우리 둘만의 시간이 ${longAgo(late.since + 3).replace(' 달째', ' 달 동안').replace('넘게', '넘도록')} 없어요.`]
+    if (late?.key === 'near' && s.신뢰 < 80) return ['신뢰', say('이대로면 {아이} 옆에 있어 줄 저녁이 별로 없어요.')]
+    if (f.change.열정 <= -3) return ['열정', say('이대로면 {아이}이/가 재미를 조금씩 잃어요.')]
+    if (jobKid()) return null
+    const at = f.growth.slice(0, 5).reduce((low, g, i, all) => (g < all[low] ? i : low), 0),
+      name = subjectName(at)
+    if (sum(f.growth) < 3.2) return ['rest', say('{아이} 몸은 편해요. 그 대신 성적은 거의 그대로예요.')]
+    if (f.growth[at] < 0.6) return [skills[at], `이대로면 ${name}${particle(name, '은/는')} 세 달 뒤에도 제자리예요.`]
+    if (!v.board.some((k) => k.startsWith('hobby')) && f.change.스트레스 > 0) return ['rest', say('이대로면 {아이}이/가 좋아하는 걸 할 저녁이 하루도 없어요.')]
     if (f.after.피로 <= 30) return ['smile', say(`{아이}은/는 힘이 남아요. ${vows.on(s, 'none') || vows.on(s, 'two') ? '저녁에 뭘 하나 더 해도' : '학원을 하루쯤 더 넣어도'} 버텨요.`)]
-    return ['smile', '이 정도면 탈 없이 지나가요.']
+    return null
   }
   const cell = (key, name, cap, body) =>
     `<div class="${name}" data-cell="${key}"><span class="sn-cap">${cap}</span>${body}<b></b></div>`
@@ -1417,7 +1435,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
   function cardHtml(kind, raw, i) {
     const c = words(raw),
       fact = v.facts[kind][i] || {},
-      wishWord = hurtKid() ? '나는 이거' : cardWords[stage(s)][Math.floor(s.turn / 3) % cardWords[stage(s)].length],
+      wishWord = !c.only && kind === 'dir' ? wishWordOf(c.key) : '',
       was = repeats() && v.o.now[kind] === c.key && !c.only && !(kind === 'dir' && lastOnce()),
       late = kind === 'role' && !passed() && c.since > 5,
       helps = eases(kind, c.key)
@@ -1751,7 +1769,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     if (examIn() < 3 && !jobKid()) return '이렇게 수능까지 간다'
     const later = v.noHint && laterChange() ? '<small>방향만 빼고 나중에 바꿀 수 있어요</small>' : ''
     if (changed()) return '이렇게 세 달을 보낸다' + later
-    const nay = !heart().heard && say('{아이}이/가 바란 것과 달라요'),
+    const nay = heart().twice && say('같은 부탁을 두 번 넘겨요'),
       bad = [nay, v.f && toll(v.f)].filter(Boolean).join(' · ')
     return `이대로 가기<small ${bad ? 'data-bad="1"' : ''}>${bad || sameWord()}</small>`
   }
@@ -1774,10 +1792,10 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
       // 좁은 단추라 의욕과 사이까지만 적는다.
       moves = passed() ? '' : pangs(now).slice(0, 2).join(', '),
       word = gaps ? `빈 저녁 ${nightsWord[gaps]} 채워서` : words({ key: v.o.now.dir, ...childDirs[v.o.now.dir] }).name
-    const why = moves && `<small ${heard ? 'data-yes="1"' : 'data-nay="1"'}>${say(heard ? '{아이}이/가 바란 대로라서' : '{아이}이/가 바란 것과 달라서')} <em class="sn-pang">${moves}</em></small>`
+    const why = moves && `<small ${heard ? 'data-yes="1"' : 'data-nay="1"'}>${say(heard ? '{아이}이/가 바란 대로라서' : heart(now).twice ? '같은 부탁을 두 번 넘겨서' : '쉬는 날이 없어서')} <em class="sn-pang">${moves}</em></small>`
     return (why || '') + (bad ? `<small data-bad="1">${bad}</small>` : why ? '' : `<small>${word}</small>`)
   }
-  const sameGood = () => !toll(v.last) && (passed() || heart({ ...v.o.now, board: boardOf(v.o.now.dir), once: '' }).heard)
+  const sameGood = () => !toll(v.last) && (passed() || !heart({ ...v.o.now, board: boardOf(v.o.now.dir), once: '' }).twice)
   const sameKnob = () =>
     repeats() ? knob('sn-side sn-same', 'same', '', `<span>${lastOnce() ? '지난번과 비슷하게' : `지난${pastSeason()}과 똑같이`}</span>${lastTime()}`) : ''
   function drawActs() {
@@ -2403,6 +2421,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     if (first && brisk() && o.dirs.some((d) => d.key === o.wish.dir)) Object.assign(v, { dir: o.wish.dir, role: 'near', quick: true })
     if (v.dir) v.board = [...plannedBoard()]
     v.last = repeats() ? ahead() : null
+    if (openFork()) return
     if (phone()) return openWalk(pickUp() || (o.report && !item.read ? 'past' : v.quick ? 'sure' : 'dir'))
     pickUp()
     openWide(o.report && !item.read)
@@ -2487,6 +2506,160 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     holdOn(500)
   }
 
+  // ── 이번 계절의 고민 ────────────────────────────────
+  // 두 번째 계절부터는 고민 하나가 첫 화면이다(story/seasonasks.js). 하나를 고르면 시간표와 내 일이 저절로 짜이고,
+  // 얻는 것과 포기하는 것을 읽고 바로 시작한다. 지난 세 달의 결과는 그 위에 한 줄로 있고 누르면 다 펼쳐진다.
+  // 지금 걸음은 v.fk 에 적는다: ask 고민, gist 고른 뒤. ‘직접 고치기’를 누르면 v.fk 를 비우고 예전 화면으로 간다.
+  // 끝까지 맡긴 자동 플레이, 재수, 수능이 끝난 겨울에는 예전 화면을 그대로 쓴다.
+  const letsFork = () => typeof forks !== 'undefined' && repeats() && !passed() && (!autoOn() || auto.mode === 'mine')
+  function openFork() {
+    if (!letsFork() || v.item.byHand) return false
+    v.fork = forks.now(s, onceCards())
+    if (!v.fork) return false
+    v.fk = 'ask'
+    show(stand({ place: v.place, who: 'child', face: nowFace() }), v.o.label, `<p>${v.o.open}</p>`, '', { view: 'season' })
+    tune(seasonTune(s))
+    drawFork()
+    const mine = v
+    document.fonts?.ready.then(() => v === mine && v.fk && fitFork())
+    sfx('chat')
+    return true
+  }
+  // 그 보기대로 짠 세 달. 추천 시간표에서 시작해 보기에 적힌 저녁을 넣는다.
+  const forkBoard = (p) => (p.only ? boardOf(p.dir, p.only.key) : withNight(usable(vows.board(s, forks.plan(s, dressed(withNight(tip(p.dir))), p)))))
+  function chooseFork(at) {
+    if (performance.now() < v.hold) return
+    const p = v.fork.picks[at]
+    if (!p) return
+    Object.assign(v, { fk: 'gist', chosen: p, dir: p.dir, role: p.role, once: p.only?.key || '', keep: false, board: forkBoard(p), step: 'sure', look: 'role', told: {} })
+    sfx('pick')
+    drawFork()
+  }
+  const forkMoves = () =>
+    chips(movedList(v.chosen.only ? onceMoves(s, v.chosen.only) : joinedMoves(forks.moves(s, v.chosen), applyEffects({ ...s, interests: [...s.interests], flags: { ...s.flags } }, heart().fx))))
+  // 아이의 대답. 정할 때 엔진이 고를 말을 미리 읽는다.
+  function forkSaid() {
+    const h = heart(),
+      z = { ...s, dir: v.dir }
+    if (h.twice) return forks.hurt(s)
+    if (v.chosen.only) return tell(s, v.chosen.only.child)
+    if (hushed()) return hushSaid(h.heard)
+    return tell(s, talkRow(z, h.heard ? 'yes' : 'no', (r) => r.dir === v.dir)?.t || (h.heard ? '“진짜? 약속했다.”' : '“알았어. 그렇게 해 볼게.”'))
+  }
+  // 지난 세 달을 한 줄로. 제일 크게 바뀐 것 둘이다.
+  function pastStrip() {
+    const cell = (r) => {
+      if (r.gift) return `<b>${r.gift.name} ${r.now}단계</b>`
+      const d = r.now - r.was,
+        good = r.good ? (d > 0 ? 'good' : d < 0 ? 'bad' : '') : goodOf(r.key, d)
+      return `<span>${r.name.replace(say('{이름} '), '')} <b>${r.cash ? wonText(r.now) + '만 원' : r.now}</b>${d ? ` <em data-good="${good}">${d > 0 ? '▲' : '▼'}${sizeOf(d)}</em>` : ''}</span>`
+    }
+    return knob('sf-past', 'more', '', `<small>${pastTitle()}</small><span class="sf-two">${bigMoves().map(cell).join('')}</span><i>자세히 ▶</i>`)
+  }
+  function askPage() {
+    const { fork } = v,
+      [kind, label, text] = pastNote(v.o.report),
+      note = text !== reviewLine(v.o.report) && `<p class="sm-note" data-kind="${kind}" data-drop="${kind === 'alert' ? 1 : 2}">${label ? `<small>${label}</small>` : ''}<span>${text}</span></p>`
+    return {
+      sm: 'fork',
+      step: 'fork',
+      scene: { place: v.place, who: 'child', face: nowFace() },
+      said: askedBy('dir'),
+      body: `<p class="sm-ask sf-quote" data-who="child">${face('child', nowFace(), 40)}<q>${askedBy('dir')}</q></p>${pastStrip()}${note || ''}
+        <div class="sf-ask"><h1>${say('{이름}')}${particle(s.name, '이')}의 ${grades[year(s)]} ${nowSeason()}</h1><p>${fork.ask}</p></div>
+        <div class="sf-picks" role="group" aria-label="이번 계절에 할 것">${fork.picks
+          .map((p, i) => knob('sf-pick', 'fork', i, `<b>${p.name}</b>${p.only ? `<em class="sf-tab">이번 ${nowSeason()}에만</em>` : p.dir === v.o.wish.dir ? `<em class="sf-tab" data-wish="1">${say('{이름}이/가 바라던 쪽')}</em>` : ''}<span class="sf-get"><i role="img" aria-label="얻는 것">▲</i>${named(p.good)}</span><span class="sf-lose"><i role="img" aria-label="포기하는 것">▼</i>${named(p.bad)}</span>`))
+          .join('')}</div>`,
+      acts: `${sameKnob()}${knob('sn-side', 'hand', '', '<span>시간표 직접 고치기</span><small>방향, 저녁, 내 일을 하나씩</small>')}`,
+      n: 2,
+      rest: typeof visit === 'undefined' ? '' : knob('sm-rest', 'rest', '', '오늘은 여기까지'),
+    }
+  }
+  function gistPage() {
+    const p = v.chosen,
+      f = (v.f = ahead())
+    v.still = true
+    const week = v.board.map((k, d) => tile(k, d, false)).join('')
+    v.still = false
+    return {
+      sm: 'gist',
+      step: 'sure',
+      scene: { place: v.place, who: 'child', face: childFace(f) },
+      said: forkSaid(),
+      body: `<p class="sm-ask sf-quote" data-who="child">${face('child', childFace(f), 40)}<q>${forkSaid()}</q></p><div class="sf-gist"><h1>${p.name}</h1>${p.line ? `<p class="sf-line" data-drop="2">${p.line}</p>` : ''}
+          <p class="sf-row" data-kind="get"><small>얻는 것</small><span>${named(p.good)}</span></p>
+          <p class="sf-row" data-kind="lose"><small>포기하는 것</small><span>${named(p.bad)}</span></p>
+          <p class="sf-row"><small>그동안 나는</small><span>${words(pickedOf('role')).name}</span></p>
+          <div class="sf-moves"><small>정하면 바로</small>${forkMoves()}${p.only && onceCost(p.only) ? `<span class="sn-price">${costOf(p.only)}</span>` : ''}</div></div>
+        <div class="sm-box sf-week"><p class="sm-key">매주 이렇게 보내요</p><div class="sm-days">${week}</div></div>
+        ${warnRows(f, true)}`,
+      acts: `${knob('sn-side', 'unfork', '', '다시 고르기')}${knob('sn-main', 'main', '', sureWords())}`,
+      n: 2,
+      rest: knob('sm-rest', 'hand', '', '시간표 직접 고치기'),
+    }
+  }
+  function drawFork() {
+    const p = v.fk === 'gist' ? gistPage() : askPage(),
+      small = phone(),
+      foot = `<div class="sn-acts sf-acts" data-n="${p.n}">${p.acts}</div>${p.rest}`
+    v.step = p.step
+    v.at = ''
+    v.day = -1
+    v.root = $('paper')
+    v.mood = ''
+    if (small) (($('book').dataset.sm = p.sm), delete $('book').dataset.sn)
+    else (($('book').dataset.sn = p.sm), delete $('book').dataset.sm)
+    delete $('book').dataset.nopic
+    write(`<div class="sm sf" data-step="${p.step}" data-page="${p.sm}">${p.body}</div>`)
+    // 넓은 화면에서도 단추는 그림 아래에 있다. 보기 셋과 고른 뒤의 요약이 한눈에 다 들어와야 한다.
+    $('under').innerHTML = foot
+    $('caption').innerHTML = small ? '' : `<p>${v.o.open}</p>`
+    $('stamp').innerHTML = `<div class="sn-bubble sm-said" data-who="child"><small>${say('{아이}')}</small><p>${p.said}</p></div>`
+    setScene(s, stand(p.scene))
+    fitFork()
+    // 글꼴이 조금 늦게 오면 줄 수가 달라진다. 잠깐 뒤에 한 번 더 잰다.
+    const mine = v,
+      at = v.fk
+    setTimeout(() => v === mine && v.fk === at && view === 'season' && !$('pop').open && fitFork(), 260)
+    window.scrollTo(0, 0)
+    holdOn(350)
+  }
+  // 보기가 셋이거나 휴대폰이 작으면 그림을 접고 아이 얼굴과 말만 한 줄로 놓는다. 보기가 단추에 가리면 안 된다.
+  function fitFork() {
+    if (!phone()) {
+      const note = v.root.querySelector('.sf > .sm-note')
+      if (note) note.hidden = $('paper').getBoundingClientRect().bottom + scrollY > innerHeight + 1
+      return
+    }
+    const frame = $('left').querySelector('.frame')
+    delete $('book').dataset.nopic
+    fitPage()
+    if ($('book').offsetHeight > innerHeight + 1 || frame.offsetHeight < 130) {
+      $('book').dataset.nopic = 1
+      fitPage()
+    }
+  }
+  // 고민을 두고 예전처럼 카드와 시간표를 하나씩 고친다. 고른 보기가 있으면 그대로 들고 간다.
+  function byHand() {
+    if (performance.now() < v.hold) return
+    if (v.fk === 'ask') Object.assign(v, { dir: v.o.now.dir, role: v.o.now.role, once: '', board: boardOf(v.o.now.dir) })
+    Object.assign(v, { fk: '', chosen: null, told: {} })
+    v.item.byHand = true
+    v.item.read = true
+    v.near = { dir: cardKey('dir'), role: v.role }
+    sfx('page')
+    if (phone()) return walkTo(fresh() ? 'new' : 'sure')
+    $('stamp').innerHTML = ''
+    fresh() ? openNew() : openBoard()
+  }
+  function unfork() {
+    if (performance.now() < v.hold) return
+    Object.assign(v, { fk: 'ask', chosen: null, once: '', dir: v.o.now.dir, role: v.o.now.role, told: {} })
+    v.board = [...plannedBoard()]
+    sfx('page')
+    drawFork()
+  }
+
   // ── 휴대폰: 한 화면에 하나씩 ────────────────────────
   // 넓은 화면을 접어 넣으면 카드 아홉 장과 숫자 스무 개가 한꺼번에 놓인다. 휴대폰에서는 네 걸음으로 나눈다.
   // past 지난 세 달, dir 아이는 어떻게, role 나는 무엇을, sure 확인. 지금 걸음은 v.at 과 #book 의 data-sm 에 적는다.
@@ -2559,7 +2732,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
       // 카드를 고르는 걸음이 빡빡하면(tight) 펼친 카드의 그림이 글 옆에 놓여 키를 차지하지 않는다.
       pics = lane ? [...v.root.querySelectorAll('.sm-card[aria-pressed="true"] .sn-pic')] : [$('left').querySelector('.frame')],
       // 확인 걸음에는 고른 카드 두 장과 취미를 고르는 줄이 더 있어서 그림이 조금 낮다.
-      least = lane ? 72 : v.at === 'sure' ? (low ? 64 : 120) : low ? 120 : 160,
+      least = $('book').dataset.nopic ? 0 : v.fk ? 88 : lane ? 72 : v.at === 'sure' ? (low ? 64 : 120) : low ? 120 : 160,
       extras = [...v.root.querySelectorAll('[data-drop]')],
       over = () => book.offsetHeight + (lane && page.dataset.tight ? 0 : least - Math.min(...pics.map((n) => n.offsetHeight))) > innerHeight + 1
     const last = v.root.querySelector('[data-last]')
@@ -2716,7 +2889,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     workerWords = { study: '회사에서 쓰는 말부터 볼게.', balance: '놀 때도 있어야지.', like: '출근하기 전에 실컷 할래.', easy: '나 좀 자도 되지?', save: '이제 내가 벌 거잖아.' },
     farWords = { near: '일요일에 전화할게.', work: '너무 무리하지는 마.', info: '학교 얘기는 내가 해 줄게.', us: '둘이 잘 지내고 있어.' }
   function cardSaid(kind, c, i) {
-    if (c.wished) return hurtKid() ? '나는 이거' : cardWords[stage(s)][Math.floor(s.turn / 3) % cardWords[stage(s)].length]
+    if (c.wished) return wishWordOf(c.key)
     if (passed() && winterWords[c.key]) return winterWords[c.key]
     // 큰일로 힘든 아이는 농담으로 대답하지 않는다.
     if (hushed() || hurtKid()) return ['응.', '알았어.', '그렇게 해.'][i % 3]
@@ -2826,11 +2999,11 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
       .map((r) => `<li data-good="${r.good}"><small>${r.name}</small><b>${r.text}</b><em class="sn-delta" data-good="${r.good}">${r.mark}</em></li>`)
       .join('')}</ul>`
   // 넓은 화면은 세 달 뒤 판에 세 줄까지 적는다. 여기서는 가장 급한 한 줄이고, 자리가 남으면 둘째 줄까지다.
-  function warnRows(f) {
+  function warnRows(f, quiet = false) {
     const bad = warnLines(f).sort((a, b) => !!b.nay - !!a.nay),
       list = bad.length ? bad : [calmLine(f)]
     // 아이가 바란 대로면 좋아지는 것도 적는다.
-    const yes = !passed() && heart().heard ? pangs().join(', ') : '',
+    const yes = !quiet && !passed() && heart().heard ? pangs().join(', ') : '',
       glad = yes && `<p class="sm-warn" data-kind="yes" data-drop="3">${face('child', 'giggle', 24)}<span>${say('{아이}이/가 바란 대로라서')} ${yes}</span></p>`
     return (glad || '') + list
       .map((w, i) => {
@@ -2951,6 +3124,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
   // 휴대폰을 돌리거나 창을 넓혀 810px 를 넘나들면 고른 것을 들고 다른 모양으로 옮겨 간다.
   addEventListener('resize', () => {
     if (!v || v.sheet || view !== 'season' || v.step === 'react' || $('pop').open) return
+    if (v.fk) return drawFork()
     if (phone() && v.at) return fitPage()
     // 접었다 펴도 하던 걸음으로 돌아온다.
     if (phone()) return openWalk(v.step === 'report' ? 'past' : v.left || 'dir')
@@ -2990,8 +3164,10 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     v.after = null
     fn()
   }
-  function confirm(choice) {
+  // straight: 고민에서 바로 시작한다. 아이의 대답은 벌써 읽었으니, 새로 할 말이 있을 때만 대답 화면을 연다.
+  function confirm(choice, straight = false) {
     if (v.item.settled) return
+    const { fork, chosen } = v
     // ‘다시 정하기’를 누르면 고른 카드가 그대로 놓인 방향 걸음으로 돌아온다.
     holdSeason(s, v.item, { at: 'dir', once: '', keep: false, hobby: v.hobby || 0, ...choice, board: [...choice.board] })
     if (v.tired) s.tiredSaid = [...(s.tiredSaid || []).filter((w) => w !== v.tired), v.tired].slice(-24)
@@ -3000,7 +3176,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     const heardNow = Object.values(v.says || {})
     if (heardNow.length) s.snSaid = [...(s.snSaid || []).filter((w) => !heardNow.includes(w)), ...heardNow].slice(-40)
     if (v.ask) s.snAsk = v.ask
-    const plan = boardOf(choice.dir, choice.once)
+    const plan = chosen ? choice.board : boardOf(choice.dir, choice.once)
     if (!passed()) keepBlank(choice.board, plan, !!choice.once || choice.dir !== v.o.now.dir)
     // 내 손으로 바꾼 저녁은 세 달 뒤 결산에서 무엇이 됐는지 말해 준다.
     const mine = choice.board
@@ -3010,12 +3186,23 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     // 자동 플레이는 아이가 바라는 대로 바꿔 가며 시킨다. 내가 고른 집은 다음 계절에도 그 취미를 잇는다.
     const hobby = choice.once || passed() || (autoOn() && !v.hobby) ? 0 : hobbyIn(choice.board)
     const r = setSeason(s, { ...choice, mine, hobby })
+    // 보기에 적힌 만큼은 계절을 정한 뒤에 움직인다. 그래야 세 달 뒤 결과에 이번 계절의 일로 잡힌다.
+    if (straight && fork) forks.take(s, fork, chosen || { i: -1 })
     if (hushed()) r.child = hushSaid(r.heard)
     if (passed()) r.child = r.heard ? '“진짜지? 녹음할게. 다시 말해 봐.”' : say('“수능도 끝났는데 아직도 {나}이/가 정해?”')
     // 대답을 읽다가 껐다 켜도 같은 대답부터 나오게 적어 둔다.
     v.item.told = { ...r, name: r.only ? onceCard(r.only).name : '', keep: !!choice.keep }
+    const small = !!v.at || (!!v.fk && phone())
+    v.fk = ''
+    // ‘지난번처럼’은 한 번에 시작한다. 두 번 넘긴 부탁에 아이가 한마디 할 때만 멈춘다. 고민을 고른 집에는 아이가 거는 약속도 묻는다.
+    if (straight && (chosen ? !r.offer : !r.twice)) {
+      v.item.told = null
+      save()
+      sfx('stamp')
+      return done()
+    }
     save()
-    drawTold(v.item.told, !!v.at)
+    drawTold(v.item.told, small)
   }
   // 정하기 전으로 되돌린다. 고른 카드는 그대로 놓여 있고, 방향부터 다시 본다.
   function redo() {
@@ -3257,7 +3444,10 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     role: (key) => (v.at ? slideTo('role', key) : choose('role', key)),
     prev: stepBack,
     turn: turnTo,
-    more: () => (v.at === 'past' ? pastMore() : sureMore()),
+    more: () => (v.at === 'past' || v.fk ? pastMore() : sureMore()),
+    fork: (key) => chooseFork(+key),
+    hand: byHand,
+    unfork,
     plan: planSheet,
     planned: () => setClose(),
     rest: () => performance.now() < v.hold || visit.rest(),
@@ -3306,7 +3496,11 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
       drawLater()
       drawActs()
     },
-    same: () => performance.now() < v.hold || confirm({ ...v.o.now, board: boardOf(v.o.now.dir) }),
+    same() {
+      if (performance.now() < v.hold) return
+      v.chosen = null
+      confirm({ ...v.o.now, board: boardOf(v.o.now.dir) }, !!v.fk)
+    },
     next: leaveReport,
     skip,
     redo,
@@ -3318,7 +3512,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
       if (v.at === 'dir' || v.at === 'role') return performance.now() < v.hold || takeCard()
       // 결산의 확인을 연달아 두 번 누른 손이 방향까지 정해 버리지 않게 한다.
       if (!v.dir || !v.role || performance.now() < v.hold) return
-      confirm({ dir: v.dir, once: v.once, role: v.role, board: v.board, keep: v.keep })
+      confirm({ dir: v.dir, once: v.once, role: v.role, board: v.board, keep: v.keep }, !!v.fk)
     },
   }
   // 시간표 창을 닫고 연 수첩에서도 이쪽이 자판을 가로채지 않게, 지금 열린 창이 시간표인지까지 본다.
@@ -3351,6 +3545,12 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
       if (onward) (e.preventDefault(), leaveReport())
       return
     }
+    if (v.fk) {
+      const list = [...v.root.querySelectorAll('.sf-pick')]
+      if (/^[1-4]$/.test(e.key) && list[e.key - 1]) return list[e.key - 1].click()
+      if (free && !e.repeat && e.key === 'Enter' && v.fk === 'gist') (e.preventDefault(), press.main())
+      return
+    }
     if (v.at) {
       const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
       if (by && v.at !== 'sure') (e.preventDefault(), slideBy(by))
@@ -3378,8 +3578,9 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
   })
   // 계절 화면을 연 채로 수첩에서 대학 통장을 바꾸면 카드와 세 달 뒤의 돈을 새로 셈한다.
   function seasonMoney() {
-    if (!v || v.fresh || view !== 'season' || !['child', 'me', 'sure'].includes(v.step)) return
+    if (!v || v.fresh || view !== 'season' || !['fork', 'child', 'me', 'sure'].includes(v.step)) return
     Object.assign(v, { told: {}, facts: {}, factsOf: {} })
+    if (v.fk) return drawFork()
     if (v.at) return drawPage()
     rows.forEach((kind) => drawHand(kind, true))
     refresh()

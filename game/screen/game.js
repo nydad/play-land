@@ -223,7 +223,8 @@ function fitStage() {
     gone = book.contains('gone'),
     spare = room + over,
     // 그림이 이만큼은 남아야 한다. 화면 높이의 열에 셋이고, 작은 휴대폰에서도 얼굴이 보이는 150 이다.
-    good = Math.min(full * 0.8, Math.max(150, height * 0.3))
+    // 초등과 중학교는 그림이 조금 작아도 글과 보기를 한 번에 다 보인다. 누르는 수가 준다.
+    good = Math.min(full * 0.8, s && early(s) ? 126 : Math.max(150, height * 0.3))
   // 그림이 웬만큼 큰 채로 글과 보기가 다 들어오면 한 걸음에 다 보인다. 가족 줄을 접어서 들어오면 접는다.
   // 그래도 안 되면 읽는 걸음과 고르는 걸음으로 나눈다. 앞의 아이 때 읽은 이야기는 고르는 걸음부터 연다.
   if (flow.step === null) {
@@ -288,6 +289,8 @@ function fitStage() {
   book.toggle('thin', picking && stage < 140)
   book.toggle('lowpic', phone && $('book').dataset.view === 'flow' && stage < 130)
   frame.style.setProperty('--stage', stage + 'px')
+  // 폴드를 눕힌 낮은 화면에서는 남은 자리만큼만 그림을 키운다(flow.css).
+  frame.style.setProperty('--room', Math.floor(room - 4) + 'px')
   frame.style.setProperty('--sheet', sheet >= 104 ? sheet + 'px' : 'none')
   // 그림을 다 키우고도 자리가 남으면 접힌 가족 줄을 화면 맨 아래로 내린다.
   if (fold)
@@ -312,7 +315,7 @@ $('book').append(downButton)
 const noDown = ['start', 'prologue', 'flow', 'race']
 function rowsBelow() {
   if ((innerWidth > 810 && innerHeight > 430) || noDown.includes(view) || autoOn() || !s || s.end || miniRun) return []
-  const rows = [...document.querySelectorAll('#under button, #paper button')].filter((n) => n.offsetHeight && !n.closest('.fp') && !n.matches('.text'))
+  const rows = [...document.querySelectorAll('#under button, #paper button')].filter((n) => n.offsetHeight && !n.closest('.fp') && !n.matches('.text, .fl-detail'))
   // 단추가 화면에 붙어 다니는 화면에서는 늘 보이므로 알릴 것이 없다. 글이 길어 아직 안 보일 때만 알린다.
   // 아래에서 올라온 판(이사 계약서)은 화면에 붙어 있다. 그 위에 겹쳐 뜨면 계약 단추를 가린다.
   for (const n of rows)
@@ -536,7 +539,8 @@ function menuView(at) {
 function sayer(who, line) {
   if (!s?.family || ![s.name, tell(s, '{짝}')].includes(who)) return who
   const told = String(line).replace(/<[^>]*>/g, '').replace(/“[^”]*”/g, '').trim()
-  return told ? '나' : who
+  // 아이나 짝의 말로 시작하는 글에 ‘나’라고 붙이면 내가 한 말로 읽힌다. 그런 글에는 이름표를 달지 않는다.
+  return told ? (/^\s*(<[^>]*>\s*)*“/.test(line) ? '' : '나') : who
 }
 function show(scene, who, line, extra = '', opts = {}) {
   who = sayer(who, line)

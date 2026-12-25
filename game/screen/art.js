@@ -357,6 +357,18 @@ const {
       [13, '경시대회장 앞'],
       [15, '강당 객석', 's'],
     ],
+    // 2학기에 남은 물건들. 4·5번만 부모와 아이를 각각 함께 그린다.
+    moments9: [
+      [1, '서랍 속 봉투', 'n'],
+      [0, '할머니의 겨울 신발'],
+      [10, '가방 속 공책'],
+      [33, '회사 1층'],
+      [12, '집으로 가는 버스', 's'],
+      [21, '절반 남은 장조림'],
+      [0, '돌아온 반찬통'],
+      [32, '마트 계산대'],
+      [3, '트렁크 속 배달 가방', 'n'],
+    ],
   }
   // 나중에 그린 그림(칸의 차례는 docs/art-request.md 와 docs/history/art). 이름표가 맞는 이야기에서는 빌려 쓰던 자리 대신 이것을 쓴다.
   // [새 그림, 빌려 쓰던 자리, 이름표나 글에 있어야 할 말, 그 빛일 때만]
@@ -572,7 +584,7 @@ const {
     ],
     // 다른 학년의 아이 그림과 상담 표정은 쓸 때, 여행 사진은 여행을 정할 때 받는다.
     // 앨범에서 먼저 열어도 photoCss가 그 장만 불러온다.
-    () => [...assets, ...extra.filter((name) => !name.startsWith('mini-') && !['teachers2', 'moments6', 'moments7', 'moments8'].includes(name))],
+    () => [...assets, ...extra.filter((name) => !name.startsWith('mini-') && !['teachers2', 'moments6', 'moments7', 'moments8', 'moments9', 'moments10'].includes(name))],
   ]
   function pump() {
     while (started && loading < 2 && (queue.length || bundles.length))
@@ -2000,7 +2012,10 @@ const {
   // 물건이나 뒷모습 하나로 말하는 그림. 그 위에 사람을 세우지 않는다.
   // 차에 가방만 놓인 쪽은 대화 배경이다. 잠든 아이가 그려진 쪽에는 인물을 다시 세우지 않는다.
   const wordless = (spot) =>
+    // 휴게소·수영장·결승선·시상대에는 부모나 아이의 표정이 따로 올라간다.
+    !(spot.sheet === 'moments8' && [1, 2, 4, 5].includes(spot.cell)) &&
     spot.fresh && /^(moments|meals)/.test(spot.sheet) &&
+    !(spot.sheet === 'moments9' && [3, 4].includes(spot.cell)) &&
     !(spot.sheet === 'moments3' && spot.cell > 6) && !(spot.sheet === 'moments2' && spot.cell === 0)
   // 표지와 중국집은 칸을 나누지 않은 한 장이다. 3x3 칸으로 치면 첫 칸의 세 배 크기다.
   const wholeOf = (sheet) => (singles.has(sheet) ? [0, 0, 3] : null)

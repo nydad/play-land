@@ -49,6 +49,38 @@ for (const [kind, round] of [['폴드가로태블릿', 1], ['폴드가로태블�
   } catch (error) {
     check(false, String(error).split('\n')[0])
   }
+  // 두 번째 계절부터는 고민 하나가 첫 화면이다. 고르고 시작하는 두 번으로 끝나고, ‘지난번처럼’은 한 번이다.
+  for (const way of round > 1 ? [] : ['고민', '지난번']) {
+    w.at(`${name} ${way}`)
+    try {
+      await page.goto(site.url)
+      await page.waitForTimeout(600)
+      await page.evaluate(() => {
+        s = startFamily({ name: '민준' }, 11)
+        s.flags.vowed = []
+        while (!(current(s)?.kind === 'season' && s.turn >= 27)) current(s) ? autoItem(s, current(s), autoPolicy('balance')) : weekTick(s)
+        view = 'game'
+        render()
+      })
+      await page.waitForTimeout(800)
+      await w.inspect()
+      const seen = await page.evaluate(() => {
+        const floor = innerWidth <= 810 ? document.querySelector('#under').getBoundingClientRect().top : innerHeight
+        return [...document.querySelectorAll('.sf-pick')].map((n) => n.getBoundingClientRect().bottom <= floor + 1)
+      })
+      check(seen.length >= 2 && seen.length <= 3, `고민의 보기가 ${seen.length}개다`)
+      if (kind !== '작은휴대폰') check(seen.every(Boolean), '단추에 가린 보기가 있다')
+      if (way === '지난번') await press('[data-sn="same"]:visible')
+      else {
+        await press('.sf-pick')
+        await w.inspect()
+        await press('.sn-main:visible')
+      }
+      check(await page.evaluate(() => s.seasonAt === s.turn), `${way}: 계절이 시작되지 않는다`)
+    } catch (error) {
+      check(false, String(error).split('\n')[0])
+    }
+  }
   if (w.faults.size) (bad++, w.faults.print())
   await page.close()
 }

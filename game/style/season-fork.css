@@ -1,0 +1,301 @@
+/* 이번 계절의 고민(season.js 의 openFork). 휴대폰에서는 #book 의 data-sm 이 fork(고민)와 gist(고른 뒤)이고,
+   넓은 화면에서는 같은 이름이 data-sn 에 적힌다. */
+.sf {
+  display: grid;
+  gap: 8px;
+}
+.sf p,
+.sf h1 {
+  margin: 0;
+}
+/* 지난 세 달 한 줄. 누르면 다 펼쳐진다. */
+#book button.sf-past {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 10px;
+  text-align: left;
+  font: 400 14px/1.35 Gal, monospace;
+  color: #ffe7c4;
+  background: #463c62;
+  border-color: #1a1a36;
+  box-shadow:
+    0 2px #16142e,
+    inset 0 0 0 1px #796793;
+}
+#book .sf-past small {
+  flex: none;
+  font-size: 13px;
+  color: #d9c8dc;
+}
+.sf-two {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  min-width: 0;
+}
+.sf-two > * {
+  white-space: nowrap;
+}
+.sf-past em {
+  font-style: normal;
+}
+.sf-past em[data-good='good'] {
+  color: #9fe3bf;
+}
+.sf-past em[data-good='bad'] {
+  color: #ffb09a;
+}
+#book .sf-past > i {
+  flex: none;
+  font-size: 13px;
+  font-style: normal;
+  color: #ffce72;
+}
+#book .sf .sm-note {
+  margin: 0;
+}
+/* 고민 */
+.sf-ask {
+  padding: 9px 12px 11px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+}
+#book .sf-ask h1 {
+  margin-bottom: 3px;
+  font: 700 14px/1.3 Gal, monospace;
+  color: #994235;
+}
+#book .sf-ask p {
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink);
+  word-break: keep-all;
+}
+.sf-picks {
+  display: grid;
+  gap: 8px;
+}
+#book button.sf-pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  align-items: center;
+  width: 100%;
+  min-height: 72px;
+  padding: 7px 12px 8px;
+  text-align: left;
+  word-break: keep-all;
+  font: 400 15px/1.35 Gal, monospace;
+  color: var(--ink);
+  background: #fffdf1;
+}
+#book button.sf-pick:hover,
+#book button.sf-pick:focus-visible {
+  background: #ffefc6;
+}
+#book .sf-pick b {
+  font-size: 17px;
+  line-height: 1.3;
+}
+#book .sf-pick > span {
+  grid-column: 1 / -1;
+}
+.sf-pick span i {
+  margin-right: 5px;
+  font-size: 12px;
+  font-style: normal;
+}
+#book .sf-get {
+  color: #14594f;
+}
+#book .sf-lose {
+  color: #963427;
+}
+#book .sf-tab {
+  padding: 1px 7px 2px;
+  font: 400 12px/1.3 Gal, monospace;
+  color: #fff4d7;
+  background: #a8412f;
+  border-radius: 4px;
+}
+#book .sf-tab[data-wish] {
+  color: #14473f;
+  background: #bfe8d3;
+}
+/* 고른 뒤 */
+.sf-gist {
+  display: grid;
+  gap: 6px;
+  padding: 11px 13px 12px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+}
+#book .sf-gist h1 {
+  margin-bottom: 2px;
+  font: 700 20px/1.3 Gal, monospace;
+  color: var(--ink);
+  word-break: keep-all;
+}
+#book .sf-line {
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink);
+  word-break: keep-all;
+}
+#book .sf-row {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--ink);
+  word-break: keep-all;
+}
+#book .sf-gist small {
+  font: 400 14px/1.4 Gal, monospace;
+  color: var(--dim);
+}
+#book .sf-row[data-kind='get'] span {
+  color: #14594f;
+}
+#book .sf-row[data-kind='lose'] span {
+  color: #963427;
+}
+.sf-moves {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.sf-moves > small {
+  flex: none;
+  width: 82px;
+}
+.sf-week {
+  margin-top: 10px;
+}
+.sf-week .sm-days {
+  flex: 1;
+}
+.sf-quote {
+  display: none;
+}
+/* 넓은 화면은 종이 바탕이 밝다. */
+#book:not([data-sm]) .sf .sm-note:not([data-kind='alert']) {
+  color: var(--ink);
+}
+#book[data-view='season']:is([data-sn='fork'], [data-sn='gist']) #under .sf-acts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  margin: 10px 0 0;
+}
+#book:is([data-sn='fork'], [data-sn='gist']) #under .sm-rest {
+  display: block;
+  min-height: 40px;
+  margin: 4px auto 0;
+  padding: 4px 16px;
+  font: 400 14px/1.3 Gal, monospace;
+  color: #d9c8dc;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+#book[data-sn='fork'] #under .sn-side > small {
+  display: block;
+  color: #675769;
+}
+#book[data-view='season'][data-sn='gist'] #under .sf-acts {
+  grid-template-columns: 104px minmax(0, 1fr);
+}
+.sf [hidden] {
+  display: none !important;
+}
+#book:not([data-sm]) .sf {
+  gap: 10px;
+}
+#book:not([data-sm]) .sf :is(.sf-ask, .sf-gist) {
+  background: #fffdf1;
+  border-width: 2px;
+}
+#book:not([data-sm]) .sf .sm-warn {
+  color: var(--ink);
+}
+@media (max-width: 810px) {
+  #book[data-view='season']:is([data-sm='fork'], [data-sm='gist']) .frame {
+    flex-basis: 88px;
+    min-height: 88px;
+  }
+  #book[data-view='season'][data-sm][data-nopic] .frame {
+    display: none;
+  }
+  #book[data-nopic] .sf-quote {
+    display: flex;
+  }
+  /* 그림이 낮아지면 얼굴이 있는 데를 보인다. */
+  #book[data-view='season']:is([data-sm='fork'], [data-sm='gist']) #stage {
+    object-position: 50% 42%;
+  }
+  #book[data-view='season']:is([data-sm='fork'], [data-sm='gist']) .sm-said.sn-bubble p {
+    font-size: 15px;
+  }
+  #book[data-view='season'][data-sm='fork'] #under .sn-acts[data-n='2'] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  #book[data-view='season'][data-sm='gist'] #under .sn-acts[data-n='2'] {
+    grid-template-columns: 104px minmax(0, 1fr);
+  }
+  #book[data-view='season'][data-sm='fork'] #under .sn-side > small {
+    display: block;
+    color: #675769;
+  }
+  /* 두 번째 것이 한 줄에 안 들어가면 접는다. 다 보려면 누르면 된다. */
+  .sf-two {
+    height: 20px;
+    line-height: 20px;
+    overflow: hidden;
+  }
+  .sf-two > * {
+    height: 20px;
+  }
+  #book[data-sm] .sf-quote {
+    margin: 0;
+  }
+  /* 보기 셋이 한 화면에 안 들어가면 제목을 접고 칸을 얇게 한다. 딱지는 칸 위에 걸친다. */
+  .sf[data-tight='1'] {
+    gap: 7px;
+  }
+  #book .sf[data-tight='1'] .sf-pick {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    min-height: 60px;
+    padding: 4px 10px 5px;
+  }
+  #book .sf[data-tight='1'] .sf-pick b {
+    font-size: 16px;
+  }
+  #book .sf[data-tight='1'] .sf-tab {
+    position: absolute;
+    right: 7px;
+    top: -8px;
+  }
+  #book .sf[data-tight='1'] .sf-ask {
+    padding: 5px 10px 6px;
+  }
+  #book .sf[data-tight='1'] .sf-ask p {
+    line-height: 1.4;
+  }
+  #book .sf[data-tight='1'] .sf-ask h1 {
+    display: none;
+  }
+}

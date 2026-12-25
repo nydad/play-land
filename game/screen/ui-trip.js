@@ -19,18 +19,17 @@ eventPlays.view('trip', (item) => {
   const top = (name) => `<div class="pl-top"><b>${name}</b><span>${tripPlay.clock(at)}</span></div>`
   const steps = {
     stop() {
-      const says = tripPlay.say(s, at),
-        list = tripPlay.choices(s, at),
+      const now = tripPlay.eventAt(s, at),
         best = tripPlay.guess(s, at)
       board({
-        scene,
+        scene: { ...scene, tag: tripPlay.stops(s)[at.n] + ' 휴게소 앞', ...now.scene },
         html:
-          `<div class="pl">${top(tripPlay.stops(s)[at.n] + ' 휴게소')}${road()}` +
-          `<p class="pl-odds">내비로는 ${tripPlay.eta(at)} 도착, 약속은 여섯 시예요.</p>` +
-          (at.told ? `<p class="pl-text">${t(at.told)}</p>` : '') +
-          `<ul class="pl-seen"><li><b>${t('{아이}')}</b> ${t(says.child)}</li><li><b>${t(apart ? '{나}' : '{짝}')}</b> ${t(says.driver)}</li></ul>` +
-          `<div class="pl-cards">${list
-            .map((c) => pick(`${t(c.name)}<small>${t(c.note)}</small>`, () => (sfx(c.key === 'pass' ? 'tap' : 'pick'), go(tripPlay.act(s, at, c.key))), 'pl-card', c.key === best))
+          `<div class="pl">${top(tripPlay.stops(s)[at.n] + ' 휴게소 · ' + t(now.name))}${road()}` +
+          (at.told ? `<p class="pl-text pl-past">${t(at.told)}</p>` : '') +
+          `<p class="pl-text">${t(now.text)}</p>` +
+          `<p class="pl-odds">이대로 가면 ${tripPlay.eta(at)} 도착. 약속은 여섯 시예요.</p>` +
+          `<div class="pl-picks">${now.picks
+            .map((c) => pick(`${t(c.name)}<small>${t(c.note)}</small>`, () => (sfx(c.t ? 'pick' : 'tap'), go(tripPlay.act(s, at, c.key))), '', c.key === best))
             .join('')}</div></div>`,
       })
     },

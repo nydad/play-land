@@ -32,6 +32,7 @@
     "app:check": "node build/app.mjs check",
     "app:preflight": "node build/app.mjs preflight",
     "test:preflight": "node tests/preflight.mjs",
+    "test:route": "node tests/route.mjs",
     "app:icons": "node tools/app_icons.mjs",
     "app:shots": "node tools/store_shots.mjs",
     "test:app": "node tests/app.mjs && node tests/shop.mjs"

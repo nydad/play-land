@@ -32,7 +32,11 @@ function miniClock() {
     },
   }
 }
-document.addEventListener('visibilitychange', () => miniRun?.clock?.sync())
+document.addEventListener('visibilitychange', () => {
+  miniRun?.clock?.sync()
+  if (document.hidden) miniRun?.release?.()
+})
+window.addEventListener('blur', () => miniRun?.release?.())
 document.getElementById('pop').addEventListener('close', () => miniRun?.clock?.sync())
 // 놀이마다 쓰는 도구. 다른 파일과 이름이 겹치지 않게 한 묶음으로 둔다.
 const miniKit = (() => {
@@ -246,6 +250,8 @@ const miniKit = (() => {
 // 놀이 중에만 받는 글쇠. 다른 단추에 초점이 있으면 그 단추가 먼저다.
 for (const type of ['keydown', 'keyup'])
   document.addEventListener(type, (e) => {
+    // 운전 중 수첩이 열리거나 다른 단추로 초점이 옮겨도 이미 누른 키는 놓을 수 있어야 한다.
+    if (type === 'keyup' && e.key === ' ' && view === 'race' && miniRun?.release) return miniRun.release()
     if (!miniRun?.key || view !== 'race' || $('pop').open || e.altKey || e.metaKey || e.ctrlKey) return
     if (!['1', '2', '3', '4', 'Enter', ' ', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return
     const focus = document.activeElement?.closest?.('button, a, input, select, summary')
@@ -2491,12 +2497,13 @@ function routeView() {
       pedal.classList.toggle('down', down)
       if (!down && home) leave()
     }
-    for (const key of ['pedal', 'road'])
-      hold(
-        key,
-        () => step(true),
-        () => step(false)
-      )
+    const release = () => {
+      if (press) step(false)
+    }
+    for (const key of ['pedal', 'road']) {
+      hold(key, () => step(true), release)
+      el(key).addEventListener('lostpointercapture', release)
+    }
     voice(words.hello)
     // 다 와서도 누르고 있던 손가락이 다음 단추를 누르지 않게, 손을 뗀 다음에 단추를 낸다.
     let left = false
@@ -2505,7 +2512,7 @@ function routeView() {
       left = true
       after(500, () => arrive(plan(time / 1000)))
     }
-    loop(
+    const run = loop(
       (dt) => {
         const sec = dt / 1000,
           before = at
@@ -2543,7 +2550,8 @@ function routeView() {
           home = true
           paint(g, at, time, 0, state)
           speed.textContent = 0
-          miniRun = { clock: miniClock() }
+          // 주행이 끝나도 키를 떼는 신호는 받아야 다음 화면으로 간다.
+          miniRun = { clock: miniClock(), release }
           el('time').textContent = plan(time / 1000).arrive
           sfx(plan(time / 1000).margin >= 0 ? 'success' : 'fail')
           pop('road', plan(time / 1000).arrive + ' 도착', plan(time / 1000).margin >= 0 ? 'good' : 'bad')
@@ -2553,6 +2561,7 @@ function routeView() {
       },
       (key, down) => key === ' ' && step(down)
     )
+    run.release = release
   }
   function arrive(p) {
     el('foot').innerHTML =

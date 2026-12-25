@@ -58,3 +58,22 @@ node "$QA"/replay/tall-places.mjs . "$D/after.json"
 node "$QA"/replay/parent-screen.mjs . "$D/photos"
 python3 "$QA"/replay/parent-diff.py "$D/before.json" "$D/after.json" "$D/photos/status.json" "$D/compare"
 ```
+
+## 월급 인상 시점
+
+[10 월급 검사](10-march-pay.patch)는 `tests/rules.mjs` 한 곳만 변경한다. 50ce85a5의 규칙 248개 중 247개가 통과했다. 나머지 한 검사는 `s.turn = 70`인 1월에 승진한 뒤 2월 말에 다시 마감할 때, 3월 정기 인상까지 합친 월급 차를 승진액 38과 비교했다. 첫 가정에서 51이 나왔다. `game/engine/course.js`의 `closeMonth`는 그달의 승진수당을 더한 다음 다음 달이 3월이면 `payday`를 호출한다.
+
+| 형편 | 2월 내 월급 변화 | 3월 내 월급 변화 | 3월 배우자 월급 변화 | 3월 생활비 변화 |
+| --- | ---: | ---: | ---: | ---: |
+| 넉넉 | +38 | +51 | +8 | +17 |
+| 맞벌이 | +38 | +47 | +6 | +12 |
+| 빠듯 | +38 | +45 | +4 | +8 |
+
+단위는 1월 월급과 생활비를 기준으로 한 만 원이다. 이 세 집 모두 배우자가 재직 중이다. 수정안은 2월과 3월에 같은 발표가 다시 기록되어도 4월 초까지 승진액은 한 번만 더해지는지 각각 확인한다. 급여·물가·승진 계산이나 난수는 건드리지 않는다. `node tests/rules.mjs --only 월급` 두 건이 통과했다.
+
+```sh
+QA=docs/release/5.0.0-qa
+git apply --check "$QA"/candidates/10-*.patch
+git apply "$QA"/candidates/10-*.patch
+node tests/rules.mjs --only 월급
+```

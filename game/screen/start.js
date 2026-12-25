@@ -3044,6 +3044,7 @@ const { home, prologue, help, careerStep, startKit } = (() => {
         if (worth(old) && worth(old) >= worth(before)) put(previousKey, old)
         wipe(() => {
           clearFlow()
+          autoFresh(old)
           s = make()
           preview = false
           miniRun = null

@@ -122,7 +122,7 @@ try{
     if(route.error||route.errors.length||route.over>1||route.stuck.length)errors.push([kind,width,route.error,route.errors,route.over,route.stuck.slice(0,3)])
     notes.push(route)
     writeFileSync(join(out,'routes-'+mode+'-'+looks+'.json'),JSON.stringify(notes,null,2))
-    log([width,kind,route.done?'도착':'중단',route.steps.length,'가로 '+route.over,'메모 '+route.stuck.length,route.error||'',route.errors.join(' ')].join(' '))
+    log([width,kind,route.done?'도착':'중단',route.steps.filter(step=>'chosen' in step).length,'관찰 '+route.steps.length,'가로 '+route.over,'메모 '+route.stuck.length,route.error||'',route.errors.join(' ')].join(' '))
   }
   await page.close()
  }

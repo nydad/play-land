@@ -2,6 +2,10 @@
 
 ## 21 · 등수 밖에 남는 신호
 
+![같은 수영 대회에서 신호 조합 네 가지에 따라 달라지는 지우의 말](evidence/swim4.jpg)
+
+[배포용 빌드에서 22번 확인한 말](evidence/ride-web.tsv). 열한 상황을 하나씩 골라 360×560과 1280×800에서 실제 신호를 보냈다. 두 번째 신호를 보낸 직후 저장을 되읽고 세 번째 신호부터 이어서 눌렀다. 22건 모두 예정된 말·시간·순위가 나왔고, 가로 넘침과 두 번째 보상은 없었다. 파일에는 화면 번호, 상황, 등수, 초, 누른 횟수, 저장 복귀 횟수, 가로 넘침, 대사 순으로 기록했다.
+
 한 집에서 네 번 내리 천장을 가리켰다. 51.0초, 6등. 다음 판에는 수건을 한 번씩 들었다. 47.8초, 5등. 어느 쪽이든 집에 오는 차 안에서는 부모가 수건을 ‘빙빙 돌렸다’고 했다. 실제로 빙빙 돌리는 건 ‘세게’라는 세 번째 의미를 가진 별도 신호다.
 
 [21번 비교안](candidates/21-swim.patch)에서 아이는 처음 판에 “천장에 뭐 있어?” 하고 부모를 놀린다. 두 번째 판에서는 “왜 네 번 다 똑같이 들었어?”라고 묻는다. “네 번 다 잘 가고 있길래.” 아이가 창문 쪽으로 고개를 돌리고 웃는다.
@@ -34,6 +38,8 @@ git apply --check "$Q"/candidates/21-*.patch
 git apply "$Q"/candidates/21-*.patch
 node "$Q"/replay/ride-home.mjs "$D/new-states" "$D/before.js" > "$D/ride.ndjson"
 python3 "$Q"/replay/ride-ledger.py "$D/ride.ndjson" "$D"
+npm run build
+node "$Q"/replay/ride-web.mjs "$D/new-states" "$D/ride11.json" "$D/swim" > "$D/ride-web.tsv"
 ```
 
 ## 17 · 연기된 경기

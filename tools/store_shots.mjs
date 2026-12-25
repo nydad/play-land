@@ -1,5 +1,6 @@
 // 스토어에 올릴 화면 그림을 게임을 실제로 열어 찍는다. 게임이 바뀌면 다시 돌리기만 하면 된다. npm install 을 먼저 한다.
 //   node tools/store_shots.mjs [--only 1,3]
+//   node tools/store_shots.mjs --review   출시 검토용 세 벌. 기존 스토어 그림은 덮어쓰지 않는다
 //     build/out/store/google-1.jpg ~ google-8.jpg   1080x1920, 구글 플레이
 //     build/out/store/apple-1.jpg ~ apple-8.jpg     1206x2622, 앱스토어 6.3형
 //     store/feature.jpg                             1024x500, 구글 플레이의 가로 그림
@@ -34,7 +35,17 @@ if (process.argv.includes('--text')) {
 const { done, phone } = await import('../tests/phone.mjs')
 
 // [윗줄, 아랫줄, 화면을 펴는 일]. 부모가 고민하는 장면을 앞에 둔다. 아이만 크게 나오는 그림은 앞에 두지 않는다.
-const scenes = [
+const review = process.argv.includes('--review')
+const scenes = review ? [
+  ['수행평가 점수를 보려면', '약속부터 하래요', 'story:b-table'],
+  ['앞으로 세 달,', '무엇을 밀어줄까요?', 'season'],
+  ['수시 원서 여섯 장,', '어디에 써 볼까요?', 'apply'],
+  ['세 달이 지났어요', '아이와 통장은 어때요?', 'recap'],
+  ['모처럼 떠난 바다에', '사흘 내내 비 예보', 'story:w-trip-rain'],
+  ['한 장씩 뒤집을 때마다', '같이 떨리는 시험지', 'marks'],
+  ['한 해가 지나면', '이만큼 자랐어요', 'yearend'],
+  ['초5부터 함께한 8년', '아이는 뭘 기억할까요?', 'ending'],
+] : [
   ['할머니 전화가 왔어요', '어떻게 할지는 내가 골라요', 'story:a-game-pay'],
   ['세 달 뒤에', '무엇이 달라졌는지 봐요', 'recap'],
   ['세 달에 한 번,', '어떻게 키울지 정해요', 'season'],
@@ -45,7 +56,7 @@ const scenes = [
   ['8년이 지나면', '졸업하는 날이 와요', 'ending'],
 ]
 const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1].split(',').map(Number) : scenes.map((_, i) => i + 1),
-  out = join(home, 'build/out/store')
+  out = join(home, review ? 'build/out/review' : 'build/out/store')
 mkdirSync(out, { recursive: true })
 
 // 페이지 안에서 돈다. 여러 집을 졸업까지 굴려 화면마다 쓸 자리를 하나씩 모은다.
@@ -101,7 +112,15 @@ async function stage(what) {
   for (const k of Object.keys(localStorage)) if (!/shop|copy/.test(k)) localStorage.removeItem(k)
   flowClear()
   flow.lines = []
-  if (id) {
+  if (id === 'b-table' || id === 'w-trip-rain') {
+    // 실제 사건과 선택지 그대로, 남·녀 아이와 보호자 두 조합을 보여 준다.
+    s = id === 'b-table' ? startFamily({ name: '준호', girl: 0, mom: 0, diff: 1, area: 4 }, 77) : structuredClone(spots.season)
+    s.turn = id === 'b-table' ? 56 : 53 // 중1 11월과 8월
+    s.week = 1
+    if (id === 'w-trip-rain') s.holiday = { kind: 4, turn: s.turn, title: '가족 여행' }
+    // 작은 일을 맡겨 두는 설정에서도 ‘내가 볼게’로 여는 실제 선택 화면을 찍는다.
+    s.queue = [{ kind: 'story', id, week: s.week, mine: true }]
+  } else if (id) {
     s = structuredClone(spots.season)
     s.turn = 40
     s.현금 = 620
@@ -118,21 +137,34 @@ async function stage(what) {
 }
 const { page, errors } = await phone('store', { account: ['remove_ads', 'full_game'], size: { width: 400, height: 720 }, scale: 2.5 })
 const got = only.some(Boolean) ? await page.evaluate(collect) : []
+if (review) {
+  await page.evaluate(() => artLoad(['moments6']))
+  await page.waitForFunction(() => !!gallery.moments6?.naturalWidth && document.fonts.status === 'loaded', null, { timeout: 60000 })
+}
 const shots = []
 for (const [size, view] of [
-  ['google', { width: 400, height: 720 }],
-  ['apple', { width: 400, height: 880 }],
+  ['google', { width: 400, height: review ? 768 : 720 }],
+  ['apple', { width: 400, height: review ? 868 : 880 }],
 ]) {
   // 결말 화면은 크기가 바뀌면 조금 뒤에 다시 그린다. 그걸 기다렸다가 다음 집을 연다.
   await page.setViewportSize(view)
   await page.waitForTimeout(500)
   for (const n of only.filter(Boolean)) {
-    const [top, low, what] = scenes[n - 1],
-      wrong = await page.evaluate(stage, what)
+    const [top, low, what] = scenes[n - 1]
+    if (review && size === 'google') await page.setViewportSize(what.startsWith('story') ? { width: 400, height: 880 } : view)
+    const wrong = await page.evaluate(stage, what)
     if (wrong) throw Error(`${n}번 그림: ${wrong}. 모은 자리: ${got.join(', ')}`)
     await page.waitForTimeout(1800)
     // 긴 이야기는 다 읽고 한 번 눌러야 보기가 올라온다.
     if (what.startsWith('story')) await page.evaluate(() => flow.step === 'read' && storyTap(true))
+    if (review && what.startsWith('story')) {
+      const choices = page.locator('#under .fl-pick')
+      await choices.first().waitFor({ state: 'visible' })
+      // ‘이어서 가요’ 화면이나 하단 보기가 잘린 채로 상품 소개에 들어가지 않게 한다.
+      const state = await page.evaluate(() => [current(s)?.id, $('under').querySelectorAll('.fl-pick').length, $('caption').innerText])
+      const expected = what === 'story:b-table' ? 2 : 3
+      if (state[0] !== what.split(':')[1] || state[1] !== expected) throw Error(`${n}번의 선택지를 기다려야 한다. ${state}`)
+    }
     // 아이가 하고 싶은 대학을 말하는 장면을 넘기면 원서 쓰는 화면이다.
     if (what === 'apply')
       for (let i = 0; i < 4 && (await page.locator('#under button, #paper button', { hasText: /^다음$/ }).count()); i++) {
@@ -160,12 +192,25 @@ for (const [size, view] of [
     if (what === 'yearend') await page.waitForTimeout(1500)
     await page.evaluate(() => scrollTo(0, 0))
     await page.waitForTimeout(600)
-    shots.push([`${size}-${n}.jpg`, size, top, low, (await page.screenshot()).toString('base64')])
+    if (review && what.startsWith('story')) {
+      // 스크롤 위치와 하단 고정 영역이 확정된 뒤, 각 보기의 위와 아래가 모두 터치 가능한지 본다.
+      await page.waitForFunction(() => {
+        const buttons = [...document.querySelectorAll('#under .fl-pick')]
+        return scrollY === 0 && buttons.length > 0 && buttons.every((b) => {
+          const box = b.getBoundingClientRect()
+          return box.y >= 0 && box.height > 0 && box.bottom <= innerHeight &&
+            [box.y + 4, box.bottom - 4].every((y) => b.contains(document.elementFromPoint(box.x + box.width / 2, y)))
+        })
+      }, null, { timeout: 10000 })
+    }
+    const picture = (await page.screenshot()).toString('base64')
+    shots.push([`${size}-${n}.jpg`, size, top, low, picture])
+    if (review && size === 'apple') shots.push([`apple-large-${n}.jpg`, 'apple-large', top, low, picture])
   }
 }
 // 글씨를 얹어 스토어 크기에 맞춘다. 애플은 투명한 칸이 있는 PNG 를 받지 않아서 JPG 로 만든다. 글씨는 게임 글꼴로 그린다.
 async function frame([size, top, low, shot]) {
-  const [w, h, band] = size === 'google' ? [1080, 1920, 268] : [1206, 2622, 330],
+  const [w, h, band] = size === 'google' ? [1080, 1920, 268] : size === 'apple-large' ? [1320, 2868, 360] : [1206, 2622, 330],
     c = Object.assign(document.createElement('canvas'), { width: w, height: h }),
     g = c.getContext('2d', { alpha: false }),
     i = new Image()
@@ -175,8 +220,9 @@ async function frame([size, top, low, shot]) {
   g.fillStyle = '#262340'
   g.fillRect(0, 0, w, h)
   g.textAlign = 'center'
-  const px = size === 'google' ? 70 : 80
+  const px = size === 'google' ? 70 : size === 'apple-large' ? 88 : 80
   g.font = `700 ${px}px Gal`
+  if (Math.max(g.measureText(top).width, g.measureText(low).width) > w - 54) throw Error('문구가 너무 길다. ' + top)
   g.fillStyle = '#fff4d7'
   g.fillText(top, w / 2, band * 0.42)
   g.fillStyle = '#ffd34f'
@@ -214,7 +260,11 @@ const feature = await page.evaluate(
   },
   'data:image/webp;base64,' + readFileSync(join(home, 'store/art/feature.webp')).toString('base64'),
 )
-writeFileSync(join(home, 'store/feature.jpg'), Buffer.from(feature, 'base64'))
+const banner = review ? join(out, 'feature.jpg') : join(home, 'store/feature.jpg')
+writeFileSync(banner, Buffer.from(feature, 'base64'))
 await done(true)
-if (errors.length) console.log('찍는 동안 난 오류: ' + errors.join(' | '))
-console.log(`화면 그림 ${shots.length}장을 ${out} 에, 가로 그림을 store/feature.jpg 에 만들었다.`)
+if (errors.length) {
+  console.log('찍는 동안 난 오류: ' + errors.join(' | '))
+  if (review) process.exitCode = 1
+}
+console.log(`화면 그림 ${shots.length}장을 ${out} 에, 가로 그림을 ${banner} 에 만들었다.`)

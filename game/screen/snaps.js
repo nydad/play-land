@@ -776,7 +776,9 @@ const snapDay = (() => {
       place,
       title: grades[year(s)] + ' 여름방학 사진',
       name: h.title,
-      text: summerTold[h.kind][year(s) > 3 ? 1 : 0],
+      text: h.kind === 4 && h.tripScene?.id === 'w-trip-rain' ? '창문에 빗방울이 자꾸 흐른다. {아이}이/가 손바닥으로 김을 닦았다. 그때 사진을 한 장 남기고 싶었다.'
+        : h.kind === 4 && h.tripScene?.id === 'w-trip-room' ? '짐을 싸기 전에 숙소 창가에서 한 장만 찍자고 했다. {아이}이/가 커튼을 활짝 열었다.'
+          : summerTold[h.kind][year(s) > 3 ? 1 : 0],
       sit: '휴대폰 꺼내기',
       skip: '눈으로만 보기',
       // 앨범에는 이 여름에 있던 일이 먼저 꽂히고, 그 사진 자리에 내가 찍은 것이 들어간다.

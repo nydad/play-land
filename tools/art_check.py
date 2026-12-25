@@ -102,8 +102,12 @@ SPEC = {
     'things2': ('thing', 8, 3, 6),
     'pets': ('thing', 4, 6, 6),
     'noodles': ('single', 1, 1, 6),
+    # 5.0 출시 검수. 담임의 차례는 teachers, 두 여름 판의 차례는 screen/art.js 의 spare 에 맞춘다.
+    'teachers2': ('portrait', 4, 2, 7),
+    'moments6': ('scene', 3, 3, 7),
+    'moments7': ('scene', 3, 3, 7),
 }
-GROUPS = ['먼저 만들 12장', '이어서 만들 10장', '여유가 있을 때 만들 8장', '맨 나중 6장', '두 번째 요청서 11장', '출시판 요청서 23장']
+GROUPS = ['먼저 만들 12장', '이어서 만들 10장', '여유가 있을 때 만들 8장', '맨 나중 6장', '두 번째 요청서 11장', '출시판 요청서 23장', '5.0 검수 3장']
 RATIO = {'portrait': 2.0, 'mini': 2.0, 'icon': 2.0, 'scene': 16 / 9, 'single': 16 / 9, 'tall': 9 / 8, 'mark': 1.0, 'wide': 2.048}
 MIN_WIDTH = {'portrait': 1760, 'mini': 1760, 'icon': 1020, 'scene': 1660, 'single': 1660, 'tall': 1800, 'mark': 1024, 'wide': 2048}
 # 이 크기(KB)를 넘는 그림만 줄인다. 줄인 그림에는 표시를 남겨, 다시 돌려도 또 줄이지 않는다.

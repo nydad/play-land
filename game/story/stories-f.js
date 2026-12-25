@@ -327,6 +327,8 @@ const storiesF = [
     arc: '할머니',
     at: '고2-1',
     week: 3,
+    // 기숙 학원 외출 신청서가 이미 이달의 일반 자리를 쓴다. 그때에만 가능한 설날 후속도 남겨 둔다.
+    must: true,
     if: (s) => atCamp(s),
     topic: '명절',
     place: 'living',

@@ -1933,6 +1933,9 @@ function choose(s, item, i, by = '') {
   // 치킨집이나 극장처럼 이름표로 정해지는 자리는 앨범에서도 그 자리로 보인다.
   const tag = r.tag || (r.place ? '' : p.tag) || (r.place || p.place ? '' : e.tag)
   if (tag) entry.tag = tell(s, tag)
+  // 여름 끝에 같은 사진을 꺼낸다. 비가 쏟아져 방에만 있던 집도 맑은 바다로 돌아가던 것을 막는다.
+  if (s.holiday?.kind === 4 && s.holiday.turn === s.turn && e.id.startsWith('w-trip-'))
+    s.holiday.tripScene = { id: e.id, place: entry.place }
   if (e.photo) Object.assign(entry, { who: r.who || castOf(s, e), face: r.face || p.face || e.face || '' })
   if (typeof onceTold === 'function') onceTold(s, e, view.title, then)
   const at = s.queue.indexOf(item)
@@ -2371,7 +2374,11 @@ function endHoliday(s) {
   const h = s.holiday
   if (!h?.text || h.turn !== s.turn) return null
   const v = vacationTypes[h.kind],
-    title = h.title || v.title
+    title = h.title || v.title,
+    // 예전 저장과 여행 중에 따로 살게 된 집도 있다. 이미 셋이 서 있는 그림은 둘만 간 날에 쓰지 않는다.
+    place = h.kind !== 4 ? v.place : on(s, 'separate') && h.tripScene?.id !== 'w-trip-two'
+      ? (s.area === 6 ? 'regions:9' : 'regions:8')
+      : h.tripScene?.place || v.place
   if (!h.kept) {
     h.kept = true
     // 방학 동안에도 아이의 큰일이 이어졌으면 아이는 그 얘기를 하고, 사진 속 얼굴도 웃지 않는다.
@@ -2379,12 +2386,12 @@ function endHoliday(s) {
     if (hurt) h.text = hurt
     h.quiet = !!hurt || gloomy(s)
     // 앨범 사진에 그날 있던 사람을 세운다.
-    Object.assign(note(s, '여름방학: ' + title, h.text, v.place, true), {
+    Object.assign(note(s, '여름방학: ' + title, h.text, place, true), {
       who: h.kind !== 4 ? 'child' : on(s, 'separate') ? 'me' : 'family',
       face: h.quiet ? 'quiet' : 'giggle',
     })
   }
-  return { i: h.kind, title, text: h.text, place: v.place, quiet: !!h.quiet }
+  return { i: h.kind, title, text: h.text, place, quiet: !!h.quiet }
 }
 // 화면 없이 혼자 진행한다. '고1부터 시작하기'와 밸런스 시험이 함께 쓴다.
 const plainPolicy = {

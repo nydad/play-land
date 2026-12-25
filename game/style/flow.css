@@ -3344,6 +3344,14 @@
   display: grid;
   gap: 1px;
 }
+/* PC에서 기한·할 일·선택 효과가 한꺼번에 뜨는 큰일. 보기 맨 아래를 가리지 않게 긴 항목만 줄을 바꾼다. */
+@media (min-width: 811px) {
+  #book.tight #under .ff-todo {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px 16px;
+  }
+}
 .ff-todo li {
   display: flex;
   align-items: center;

@@ -732,14 +732,23 @@ function forecast(s, choice = {}, weeks = 12) {
           : due.length > 1
             ? `${names}에 모두 ${bills}만 원`
             : `${big[0]}에 모두 ${bills}만 원`
-    warns.push(
-      !extra
-        ? `달마다 ${-net}만 원씩 통장이 줄어요.`
-        : each >= 1
-          ? `달마다 ${each}만 원 남아도 ${due.length > 1 ? extra : extra.replace('모두 ', '')}을 쓰면 모자라요.`
-          : (each < 0 ? `달마다 ${-each}만 원 모자라요.` : '달마다 남는 돈이 없어요.') +
-            ` 여기에 ${extra.replace('에 모두', '')}까지 달마다 나눠 낸다고 치면 한 달에 ${-net}만 원씩 모자라는 셈이에요.`,
-    )
+    // 통장에 적힌 월평균을 다시 곱하면 반올림 때문에 총액이 달라진다.
+    // 평소 월 +9만, 특별 지출 38만이면 세 달 합계는 -11만(월평균 -4만).
+    if (months === 3 && big && only >= 0) {
+      const usual = each ? `${each > 0 ? '+' : '−'}${Math.abs(each)}만` : '0원',
+        what = due.length > 1 ? names.replaceAll(', ', '·') : big[0],
+        loss = Math.round(bills - money.net * months)
+      warns.push(`평소 월 ${usual}, ${what} −${bills}만. 세 달에 ${loss}만 원 줄어요.`)
+    } else {
+      warns.push(
+        !extra
+          ? `달마다 ${-net}만 원씩 통장이 줄어요.`
+          : each >= 1
+            ? `달마다 ${each}만 원 남아도 ${due.length > 1 ? extra : extra.replace('모두 ', '')}을 쓰면 모자라요.`
+            : (each < 0 ? `달마다 ${-each}만 원 모자라요.` : '달마다 남는 돈이 없어요.') +
+              ` 여기에 ${extra.replace('에 모두', '')}까지 달마다 나눠 낸다고 치면 한 달에 ${-net}만 원씩 모자라는 셈이에요.`,
+      )
+    }
   }
   // 다섯 계절 내내 바라는 대로만 해 주면 싫은 과목부터 손을 놓는다.
   if (slackOf(z) >= 3 && !job) warns.push('하고 싶다는 것만 한 지 오래예요. 싫은 과목이 뒤로 밀려요.')

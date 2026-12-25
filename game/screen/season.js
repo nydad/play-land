@@ -1212,8 +1212,8 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     const cash = box.querySelector('[data-cell="cash"]')
     cash.dataset.way = f.net < 0 ? 'down' : 'up'
     // 화살표를 붙이면 '모자란 돈이 줄었다'로도 읽힌다. 남는지 모자라는지 말로 적는다.
-    cash.querySelector('.sn-cap').innerHTML = '통장<span>, 한 달에</span>'
-    cash.querySelector('b').innerHTML = `${Math.abs(f.net)}만 원 <span>${f.net < 0 ? '모자라요' : '남아요'}</span>`
+    cash.querySelector('.sn-cap').innerHTML = '통장<span>, 월평균</span>'
+    cash.querySelector('b').innerHTML = f.net ? `${Math.abs(f.net)}만 원 <span>${f.net < 0 ? '모자라요' : '남아요'}</span>` : '0원 안팎'
     // 남으면 돈이 쌓이고, 모자라면 그만큼 빈자리가 보인다.
     const heap = limit(Math.ceil(Math.abs(f.net) / 25), 1, 7)
     if (cash.dataset.heap !== heap + cash.dataset.way)
@@ -2666,7 +2666,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     const cost = c.only && `<span class="sm-cost sm-moves">고르면 바로 ${movesOf(c.only)} <span>${costOf(c.only)}</span></span>`,
       // 돈은 어느 카드에서나 견줄 수 있어야 한다. 내 역할을 바꾸면 버는 돈이 달라져서 역할 카드에도 적는다. 위의 두 줄이 이미 돈 이야기면 또 적지 않는다.
       net = !c.only && !passed() && fact.f && ![fact.up, fact.down].includes('돈') ? Math.round(fact.f.net) : null,
-      purse = net === null ? '' : `<span class="sm-cost">통장, 한 달에 ${net < 0 ? `<b>${-net}만 원 모자라요</b>` : net ? `${net}만 원 남아요` : '남는 돈이 없어요'}</span>`
+      purse = net === null ? '' : `<span class="sm-cost">통장, 월평균 ${net < 0 ? `<b>${-net}만 원 모자라요</b>` : net ? `${net}만 원 남아요` : '0원 안팎'}</span>`
     const body = `<span class="sn-pic">${c.only ? onlyArt(c.only) : art(c.key)}</span>
       ${flags.length ? `<span class="sm-flags">${flags.join('')}</span>` : ''}
       ${c.wished ? `<span class="sm-wish">${face('child', 'giggle', 46)}<em>${said}</em></span>` : ''}
@@ -2759,7 +2759,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
         now = s[skills[i]]
       rows.push({ key: 'subject', name: say('{이름} ') + subjectName(i), text: `${Math.round(now)} → ${Math.round(now) + Math.round(grown * (v.keep ? 4 : 1))}쯤`, mark: '▲'.repeat(books(grown) > 2 ? 3 : Math.max(1, books(grown))), good: 'good', big: grown < 0.7 ? 0 : grown * 2.4 })
     }
-    rows.push({ key: '현금', name: '통장, 한 달에', text: `${sizeOf(f.net)}만 원`, mark: f.net < 0 ? '모자라요' : '남아요', good: f.net < 0 ? 'bad' : 'good', big: f.net < 0 ? 80 : Math.min(9, f.net / 10) })
+    rows.push({ key: '현금', name: '통장, 월평균', text: f.net ? `${sizeOf(f.net)}만 원` : '0원', mark: f.net < 0 ? '모자라요' : f.net ? '남아요' : '안팎', good: f.net < 0 ? 'bad' : 'good', big: f.net < 0 ? 80 : Math.min(9, f.net / 10) })
     // ‘자세히’가 열리기 전에는 늘 같은 셋을 보인다. 무엇이 얼마나 느는지, 얼마나 지치는지, 돈은 얼마나 드는지.
     if (locks('more')) return [rows.at(-2), rows[0], rows.at(-1)]
     const held = star && rows.find((r) => r.key === ({ tired: '피로', stress: '스트레스', drive: '열정', bond: '부부', us: '부부', subject: 'subject', black: '현금', even: '현금', save: '현금' })[star.key])

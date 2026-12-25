@@ -1792,7 +1792,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
       // 좁은 단추라 의욕과 사이까지만 적는다.
       moves = passed() ? '' : pangs(now).slice(0, 2).join(', '),
       word = gaps ? `빈 저녁 ${nightsWord[gaps]} 채워서` : words({ key: v.o.now.dir, ...childDirs[v.o.now.dir] }).name
-    const why = moves && `<small ${heard ? 'data-yes="1"' : 'data-nay="1"'}>${say(heard ? '{아이}이/가 바란 대로라서' : heart(now).twice ? '같은 부탁을 두 번 넘겨서' : '쉬는 날이 없어서')} <em class="sn-pang">${moves}</em></small>`
+    const why = moves && `<small ${heard ? 'data-yes="1"' : 'data-nay="1"'}>${say(heard ? '{아이}이/가 바란 대로라서' : heart(now).twice ? '지난번처럼 {아이} 부탁을 또 넘기면' : '쉬는 날이 없어서')} <em class="sn-pang">${moves}</em></small>`
     return (why || '') + (bad ? `<small data-bad="1">${bad}</small>` : why ? '' : `<small>${word}</small>`)
   }
   const sameGood = () => !toll(v.last) && (passed() || !heart({ ...v.o.now, board: boardOf(v.o.now.dir), once: '' }).twice)

@@ -13,6 +13,7 @@ const auto = {
   from: null, // 한 계절만 맡기기를 켠 달. 그 뒤의 세 달 결과에서 꺼진다
   clock: 0, // 자동이 보낸 시간. 시험할 때는 flow.warp 만큼 빨리 간다
   leap: 500, // 한 박자가 이보다 길면 기계가 버벅인 것으로 보고 잘라 낸다
+  chosen: false, // 시작 화면에서 켰나. 지난 집을 키울 때 켜 둔 것은 새 집으로 넘어가지 않는다
   skipped: [], // 막혀서 셈으로 끝낸 화면. 시험할 때 본다
 }
 const autoOn = () => auto.on
@@ -20,7 +21,7 @@ const autoOn = () => auto.on
 const autoAsks = (s) => roll(s, 'auto/ask/' + s.omen?.id, 0) < ({ study: 0.35, balance: 0.7, like: 0.9, easy: 0.2, save: 0.5 }[auto.mode === 'mine' ? 'balance' : auto.way] ?? 0.6)
 // 아주 빠르게는 자동일 때만 더 줄인다. 손으로 할 때의 빠르기는 그대로다.
 const autoHurry = (by) => (auto.on && flow.speed === 3 ? by : 1)
-const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel, autoRush } = (() => {
+const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel, autoRush, autoFresh } = (() => {
   const wayOf = (key) => autoWays.find((w) => w.key === key) || autoWays[1]
   const wayPics = {
     study: 'study',
@@ -1111,7 +1112,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel, autoRush } = (() => 
 
   // ── 켜고 끄기 ───────────────────────────────────────
   function turn(on, mode = auto.mode, way = auto.way, from = null) {
-    Object.assign(auto, { on, mode, way, from })
+    Object.assign(auto, { on, mode, way, from, chosen: on && view === 'start' })
     put(autoKey, { on, mode, way, from })
     plan = null
     hands = lent = null
@@ -1253,6 +1254,8 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel, autoRush } = (() => 
   // 화면 아래에서 띠가 차지하는 높이. 넓은 화면의 띠는 바닥에서 조금 떠 있어서 그 틈까지 센다.
   const autoRoom = () =>
     auto.on && bar?.offsetHeight && view !== 'start' && view !== 'prologue' ? innerHeight - bar.getBoundingClientRect().top : 0
+  // 다 키운 집에서 켜 둔 자동은 새 집을 시작할 때 끈다. 시작 화면에서 새로 켰으면 그대로 둔다.
+  const autoFresh = (old) => auto.on && !auto.chosen && old?.end && turn(false)
   function autoBoot() {
     const old = read(autoKey, null),
       kept = read('kipsi-speed', null)
@@ -1295,5 +1298,5 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel, autoRush } = (() => 
     if (old?.on) turn(true, mode, wayOf(old.way).key, old.from ?? null)
     else if (old) Object.assign(auto, { mode, way: wayOf(old.way).key })
   }
-  return { autoBoot, autoSheet, autoRoom, autoChip, autoLabel, autoRush }
+  return { autoBoot, autoSheet, autoRoom, autoChip, autoLabel, autoRush, autoFresh }
 })()

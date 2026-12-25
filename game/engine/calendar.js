@@ -286,7 +286,7 @@ function milestone(s) {
 }
 const agendaNames = {
   season: '방향 정하기',
-  holiday: '여름방학 계획',
+  holiday: '여름방학 계획 세우기',
   summer: '여름방학 사진',
   stageform: '가을 무대 신청서',
   stageday: '가을 무대',

@@ -29,11 +29,11 @@ const buzzbox = (() => {
     box.innerHTML = btn(`${icon('chat', 28)}<span><b>${whose(r)}</b> <em></em></span>`, () => open())
     $('road').append(box)
     sfx('chat')
-    // 진짜 휴대폰처럼 한 줄씩 온다. 앞의 말은 남겨 둔다. 마지막 말만 보이면 무슨 일인지 모른다. 내가 물은 말은 빼고, 재촉이면 새로 온 말만 보여 준다.
-    const said = r.said.slice(r.late ? -newOf(r) : 0).flatMap(([who, text]) => (who === 0 ? [text] : who === 2 ? ['사진을 보냈다'] : [])),
+    // 진짜 휴대폰처럼 한 줄씩 온다. 바로 앞의 말만 남겨 둔다. 셋을 이으면 알림이 넘쳐서 끝말만 보인다. 마지막 말만 보이면 무슨 일인지 모른다. 내가 물은 말은 빼고, 재촉이면 새로 온 말만 보여 준다.
+    const said = r.said.slice(r.late ? -newOf(r) : 0).flatMap(([who, text]) => (who === 0 ? [text] : who === 2 ? ['사진을 보냈다'] : [])).filter((text, i, all) => text !== 'ㅇㅇ' || all.every((t) => t === 'ㅇㅇ')),
       say = (i) => {
         const text = box.querySelector('em')
-        text.textContent = said.slice(0, i + 1).join(' · ')
+        text.textContent = said.slice(Math.max(0, i - 1), i + 1).join(' · ')
         // 휴대폰에서 두 줄이 넘으면 알림을 아래로 늘린다. 뒷말이 잘리면 무슨 일인지 모른다.
         const words = box.querySelector('span')
         box.classList.toggle('tall', box.classList.contains('tall') || words.scrollHeight > words.clientHeight + 2)

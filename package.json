@@ -34,6 +34,7 @@
     "test:preflight": "node tests/preflight.mjs",
     "test:shop-edge": "node tests/shop-edge.mjs",
     "test:route": "node tests/route.mjs",
+    "test:camp": "node tests/camp-story.mjs",
     "app:icons": "node tools/app_icons.mjs",
     "app:shots": "node tools/store_shots.mjs",
     "test:app": "node tests/app.mjs && node tests/shop.mjs"

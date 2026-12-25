@@ -1,0 +1,143 @@
+diff --git a/game/engine/play-match.js b/game/engine/play-match.js
+index 04fcbf16..f38bdbcf 100644
+--- a/game/engine/play-match.js
++++ b/game/engine/play-match.js
+@@ -372,9 +372,9 @@ const matches = (() => {
+   }
+   // 뛰는 중에 관중석에서 지르는 말. 신발이 벗겨질 아이인지, 떨고 있는 아이인지에 따라 약이 되기도 하고 독이 되기도 한다.
+   const shouts = {
+-    arms: { say: '“팔! 팔을 더 흔들어!”', note: '떨지 않는 아이면 더 빨라져요. 많이 떨고 있으면 폼이 무너져요' },
+-    shoe: { say: '“신발 벗겨져도 그냥 뛰어!”', note: '벗겨져도 덜 늦어요. 멀쩡하면 괜히 발밑을 봐요' },
+-    hush: { say: '소리치지 않고 끝까지 본다', note: '빨라지지는 않아요. {아이}이/가 제 힘으로 뛰어요' },
++    arms: { say: '“팔! 팔을 더 흔들어!”', note: '덜 떨면 빨라지고, 긴장하면 폼이 무너져요' },
++    shoe: { say: '“신발 벗겨져도 그냥 뛰어!”', note: '벗겨지면 도움 돼요. 아니면 발밑을 봐요' },
++    hush: { say: '소리치지 않고 끝까지 본다', note: '빠르기는 그대로. 제 힘으로 뛰어요' },
+   }
+   const shoutOf = (s, key, off) => (key === 'arms' ? (s.스트레스 < 45 ? -0.14 : 0.12) : key === 'shoe' ? (off ? -1.5 : 0.07) : 0)
+   function sprint(s, tried = [], cheer = '', shout = '') {
+diff --git a/game/screen/ui-match.js b/game/screen/ui-match.js
+index ae511b9f..ef4a5310 100644
+--- a/game/screen/ui-match.js
++++ b/game/screen/ui-match.js
+@@ -17,9 +17,9 @@
+     return `<i style="display:block;width:${size}px;height:${size}px;border:2px solid var(--ink);border-radius:50%;background-color:#fff4d7;box-sizing:border-box;${sheetCss(name, 4, 2, 0, stage(s) ? [0.42, 0.155, 0.2, 0.2] : [0.405, 0.3, 0.27, 0.27])}"></i>`
+   }
+   const badge = (no, size) =>
+-    `<i style="display:grid;place-items:center;width:${size}px;height:${size}px;border:2px solid var(--ink);border-radius:50%;background:#fff;color:var(--ink);font:700 15px/1 Gal,monospace;box-sizing:border-box">${no}</i>`
++    `<i style="display:grid;place-items:center;width:${size}px;height:${size}px;border:${size < 22 ? 1 : 2}px solid var(--ink);border-radius:50%;background:#fff;color:var(--ink);font:700 ${size < 22 ? 12 : 15}px/1 Gal,monospace;box-sizing:border-box">${no}</i>`
+   // 레인을 앞의 자리에 그려 놓고, 바로 다음에 지금 자리로 옮긴다. 그래야 달리는 것이 보인다.
+-  function lanes(kind, rows, was, { tall, size, mark = '', shift = 0, seat = 0 }) {
++  function lanes(kind, rows, was, { tall, size, mark = '', shift = 0, seat = 0, state = '', tight = false }) {
+     const html = rows
+       .map((r, i) => {
+         const here = seat ? r.no === seat : r.mine,
+@@ -28,7 +28,9 @@
+         return `<div class="pl-lane${r.mine ? ' mine' : ''}" style="height:${tall}px">${mark}${r.mine && seat ? '' : one(r, r.mine ? head(size) : badge(r.no, size), r.mine ? shift : 0)}${here && seat ? one(mine, head(size), 0).replace('<span', '<span class="pl-over"') : ''}</div>`
+       })
+       .join('')
+-    return `<div class="pl-lanes ${kind}" style="gap:4px" role="img" aria-label="${tell(s, `{아이}은/는 지금 ${1 + rows.filter((r) => !r.mine && r.at > rows.find((x) => x.mine).at).length}등`)}">${html}</div>`
++    const mine = rows.find((row) => row.mine)
++    const status = state || (rows.every((r) => r.at === 0) ? '출발 전' : `지금 ${1 + rows.filter((r) => !r.mine && r.at > mine.at).length}등`)
++    return `<div class="pl-lanes ${kind}" style="gap:${tight ? 2 : 4}px" role="img" aria-label="${tell(s, '{아이} · ' + status)}">${html}</div>`
+   }
+   const glide = () =>
+     requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll('#paper [data-to]').forEach((n) => n.style.setProperty('--at', n.dataset.to))))
+@@ -73,7 +75,7 @@
+       r = matches.swim(s, calls),
+       last = r.steps.at(-1),
+       size = laneSize(6),
+-      auto = r.drift ? 'straight' : r.left > 4 - r.at ? 'fast' : r.options[1].shut ? 'straight' : 'keep',
++      auto = r.drift ? 'straight' : r.left > 4 - r.at && !r.options[0].shut ? 'fast' : r.options[1].shut ? 'straight' : 'keep',
+       mark = '<i style="position:absolute;left:50%;top:0;bottom:0;border-left:2px dashed #ffffffb0"></i>'
+     const words = {
+       fast: () => `1초쯤 빨라져요. ${kit.odds(r.bend).replace(/번$/, '번은')} 옆으로 휘어요`,
+@@ -83,8 +85,8 @@
+     const gap = r.ahead ? `앞과 ${Math.max(0.1, r.ahead.gap).toFixed(1)}초 차` : r.behind ? `뒤와 ${Math.max(0.1, r.behind.gap).toFixed(1)}초 차` : ''
+     const picks = r.done
+       ? next('전광판을 본다', () => {
+-          kit.save(item, { board: 0 })
+-          swimBoard(item)
++          kit.save(item, { board: r.out ? 6 : 3 })
++          swimBoard(item, true)
+         })
+       : `<div class="pl-picks" style="margin-top:auto">${r.options
+           .map((o) =>
+@@ -100,8 +102,8 @@
+     const end = r.done && !r.out ? (Math.min(r.ahead?.gap ?? 9, r.behind?.gap ?? 9) < 0.5 ? ' 옆 레인과 거의 같이 벽을 짚었다.' : ' {아이}이/가 벽을 짚었다.') : ''
+     lay(
+       poolScene(),
+-      `<div class="pl-top"><span>남은 힘 ${dots(r.left, r.power)}</span><span>${r.out ? '옆 레인' : last ? `${r.place}등${gap ? ', ' + gap : ''}` : '출발 전'}</span></div>` +
+-        lanes('pl-water', r.lanes, was, { ...size, mark, shift: r.drift === 1 ? 9 : 0, seat: r.out ? 5 : 0 }) +
++      `<div class="pl-top"><span>남은 힘 ${dots(r.left, r.power)}</span><span>${r.out ? '옆 레인' : r.done ? '기록 확인 중' : last ? `${r.place}등${gap ? ', ' + gap : ''}` : '출발 전'}</span></div>` +
++        lanes('pl-water', r.lanes, was, { ...size, mark, shift: r.drift === 1 ? 9 : 0, seat: r.out ? 5 : 0, state: r.out ? '옆 레인' : r.done ? '기록 확인 중' : '' }) +
+         say(last ? last.say + (r.done ? end : r.at === 3 ? ` 10미터 남았다.${r.tired ? ' 지쳐서 힘이 한 칸 더 든다.' : ''}` : '') : r.ask, r.out || (last && last.drift > last.was.drift) ? 'bad' : last && last.place < last.was.place ? 'good' : '') +
+         picks,
+     )
+@@ -144,7 +146,11 @@
+         ? next('{아이}을/를 만나러 내려간다', () => kit.close(item, matches.ends.swim(s, r)))
+         : mineSeen
+           ? next('남은 줄도 본다', go(rows.length))
+-          : next('다음 줄 보기', go(open + 1)))
++          : open < 3
++            ? next('아래 세 줄을 본다', go(3))
++            : open === 3 && at < 2
++              ? next('3등까지 본다', go(4))
++              : next('나머지 순위를 본다', go(rows.length)))
+     back || !open ? lay(poolScene(), html) : redo(item, html)
+   }
+
+@@ -351,13 +357,15 @@
+       k = now.scene - 1,
+       line = [1, 2, 3, 4, 5, 6, 7, 8].map((no) => ({ no, mine: no === 5, at: 0 })),
+       here = k < 0 ? line : r.scenes[k].lanes,
+-      was = k < 0 ? null : k ? r.scenes[k - 1].lanes : line
++      was = k < 0 ? null : k ? r.scenes[k - 1].lanes : line,
++      tight = k === 0 && innerWidth <= 810 && innerHeight <= 720,
++      track = tight ? { tall: innerHeight < 600 ? 20 : 24, size: innerHeight < 600 ? 19 : 22 } : laneSize(8)
+     const html =
+-      `<div class="pl-top"><span>${['출발선', '출발', '60미터', '결승선'][k + 1]}</span><span>${k < 0 ? '5번 줄' : k === 2 ? '' : `지금 ${r.scenes[k].place}등`}</span></div>` +
+-      lanes('pl-track', here, fresh ? null : was, laneSize(8)) +
++      `<div class="pl-top"><span>${['출발선', '출발 · 응원 한마디', '60미터', '결승선'][k + 1]}</span><span>${k < 0 ? '5번 줄' : k === 2 ? '' : `지금 ${r.scenes[k].place}등`}</span></div>` +
++      lanes('pl-track', here, fresh ? null : was, { ...track, tight, state: k === 2 ? '기록 확인 중' : '' }) +
+       say(k < 0 ? cheerBack(r) : matches.sprintSay(s, r, k), k === 1 && r.off ? 'bad' : '') +
+       (k === 0
+-        ? `<p class="pl-odds">관중석에서 한마디 외칠 수 있다.</p><div class="pl-picks">${Object.entries(matches.shouts)
++        ? `<div class="pl-picks pl-call">${Object.entries(matches.shouts)
+             .map(([key, c]) =>
+               kit.pick(`${c.say}<small>${tell(s, c.note)}</small>`, () => {
+                 kit.save(item, { shout: key, scene: 2 })
+@@ -373,7 +381,7 @@
+             sprintRace(item)
+           })
+         : next('기록판을 본다', () => {
+-            kit.save(item, { board: 0 })
++            kit.save(item, { board: 1 })
+             sprintBoard(item, true)
+           }))
+     fresh ? lay(trackScene(), html) : redo(item, html)
+diff --git a/game/style/plays.css b/game/style/plays.css
+index 2185b6de..a30e663e 100644
+--- a/game/style/plays.css
++++ b/game/style/plays.css
+@@ -467,6 +467,21 @@
+     min-height: 34px;
+   }
+ }
++/* 첫 응원은 경기와 세 보기가 한꺼번에 보이게 한다. */
++@media (max-width: 810px) and (max-height: 720px) {
++  #paper .pl-call {
++    gap: 6px;
++  }
++  #paper .pl-call > button {
++    min-height: 48px;
++    padding: 4px 7px;
++    line-height: 1.25;
++  }
++  #paper .pl-call > button small {
++    margin-top: 2px;
++    line-height: 1.3;
++  }
++}
+ @media (prefers-reduced-motion: reduce) {
+   #paper .pl .pl-flip[data-fresh] {
+     animation: none;

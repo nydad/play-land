@@ -357,14 +357,16 @@ const shop = (() => {
   // 갑자기 광고가 뜨지 않게 먼저 한 장을 보여 준다. 광고를 없애는 길도 여기에 있다.
   function notice() {
     const now = grades[year(s)],
-      again = $('book').dataset.view === 'yr-ad'
+      again = $('book').dataset.view === 'yr-ad',
+      offer = wants() && fresh()
     if (!again) {
       show({ place: 'living', who: 'none' }, '', '', '', { view: 'yr-ad' })
       $('caption').innerHTML = ''
     }
     write(
-      `<div class="shop shop-card"><h1>여기서 광고가 하나 나와요</h1><p>광고를 보고 나면 ${now}${particle(now, '이/가')} 어떻게 끝났는지 나와요. 지금까지 한 것은 저장해 뒀어요.</p>` +
-        btn(wants() && fresh() ? '광고 보기' : '계속하기', () => watch(), 'yr-go shop-watch', !!busy) +
+      `<div class="shop shop-card"><h1>${offer ? '여기서 광고가 하나 나와요' : '그대로 이어서 할 수 있어요'}</h1>` +
+        `<p>${offer ? '광고를 보고 나면' : '계속하면'} ${now}${particle(now, '이/가')} 어떻게 끝났는지 나와요. 지금까지 한 것은 저장해 뒀어요.</p>` +
+        btn(offer ? '광고 보기' : '계속하기', () => watch(offer), 'yr-go shop-watch', !!busy) +
         buyButton() +
         answer() +
         '<p class="shop-tip">광고는 한 학년에 한 번, 학년이 끝날 때만 나와요.</p>' +
@@ -374,11 +376,12 @@ const shop = (() => {
     )
     if (!again && typeof Sound !== 'undefined') Sound.sfx('page')
   }
-  function watch() {
+  function watch(offer) {
     const now = current(s)
     if (busy || covering || !now) return
     now.ad = true
-    const ready = wants() && fresh()
+    // 화면에 '계속하기'를 보여 줬으면 그 사이 광고 준비가 끝나도 틀지 않는다.
+    const ready = offer && wants() && fresh()
     if (ready) put(shownKey, { seed: s.seed, turn: s.turn, at: Date.now() })
     page = null
     save()

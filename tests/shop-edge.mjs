@@ -147,6 +147,14 @@ for (const platform of ['android', 'ios'])
         }
         if (kind === 'buy') {
           check(name + ' 중복 청구 차단', snap.disabled[1] === true && (await active(page, () => phone.orders === 1)))
+          check(
+            name + ' 계속하기와 광고 안내가 충돌하지 않음',
+            await active(page, () => {
+              const go = document.querySelector('.shop-watch')?.innerText
+              const title = document.querySelector('.shop-card h1')?.innerText
+              return go === '계속하기' && title && !title.includes('광고')
+            }),
+          )
           await active(page, () => window.buyAnswer({ transactionId: 'T', productIdentifier: 'remove_ads', purchaseState: '1' }))
           await page.waitForFunction(() => shop.paid())
           check(name + ' 늦은 정상 결제도 반영', await active(page, () => shop.paid() && $('book').dataset.view !== 'yr-ad'))

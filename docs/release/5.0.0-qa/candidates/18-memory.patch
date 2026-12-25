@@ -1,0 +1,33 @@
+diff --git a/game/engine/play-home.js b/game/engine/play-home.js
+index 235206c2..290aa4f6 100644
+--- a/game/engine/play-home.js
++++ b/game/engine/play-home.js
+@@ -44,5 +44,15 @@ const thanksPlay = (() => {
+     return list[0].right ? '요즘 일은 아니고 좀 된 거야.' : '맨 처음에 해 준 건 아니야.'
+   }
+-  // 물어보면 언제쯤이었는지 말한다.
++  // 같은 달에 겹친 두 기억은 달력만으로 고르기 어렵다. 날짜 대신 그날의 한 장면을 돌려준다.
++  const remembered = {
++    'w-scold-hurt-teacher': '담임 선생님이 잠깐 만나자고 하셨던 날이야.',
++    'w-talk-sorry': '내가 먼저 미안하다고 하면 지는 거냐고 물었잖아.',
++    'w-cut-mart': '장 보다가 과자 앞에서 딱 마주친 날 있잖아.',
++    'w-cut-note': '나 그거 다 써 놓고도 두 시간이나 못 보냈잖아.',
++    'w-cut-own': '내가 먼저 지우개 빌려 달라고 한 날 있잖아.',
++    'w-copy-hurt-you': '그 애가 나보다 먼저 교문에 나와 있던 날이야.',
++    'w-copy-hurt-me': '나 그때 필통도 갖다 버렸잖아. 내 편이 아닌 것 같아서.',
++    'w-three-hurt-you': '집 앞에서 애들이 인사도 안 하고 돌아갔던 날이야.',
++  }
+   function hint(s, list) {
+     const at = list.findIndex((r) => r.right),
+@@ -50,5 +60,10 @@ const thanksPlay = (() => {
+     if (at === 0) return '나 처음에 제일 힘들어할 때 있잖아. 그때야.'
+     if (at === list.length - 1) return '얼마 안 됐어. 이 중에 제일 요즘 일이야.'
+-    return list.filter((r) => month(r) === m).length === 1 ? `그때가 ${m}월이었어.` : '처음도 아니고 요즘도 아니고, 그 중간쯤이야.'
++    if (list.filter((r) => month(r) === m).length === 1) return `그때가 ${m}월이었어.`
++    if (list.length === 3) return '처음도 아니고 요즘도 아니고, 그 중간쯤이야.'
++    const day = list[at]
++    if (remembered[day.id] && list.filter((r) => r.id === day.id).length === 1) return remembered[day.id]
++    // 예전 저장에 이야기 번호가 없어도 양옆의 기억을 단서로 쓴다.
++    return at === 1 ? '처음 일 바로 다음이야. 하나만 더 떠올려 봐.' : '마지막 일 바로 전이야. 하나만 더 거슬러 가 봐.'
+   }
+   const heat = (s) => ({ worst: bigForms.wordOf(s.affair.peak), now: bigForms.wordOf(s.affair.heat) })

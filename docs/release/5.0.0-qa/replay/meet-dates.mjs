@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 const [states,out,mode='new',sizes='360,1280']=process.argv.slice(2)
 const {serve,launch}=await import(pathToFileURL(resolve('tests/browser.mjs')))
 const files=readdirSync(states).filter(f=>/^(swim|sprint)-/.test(f)&&f.endsWith('.json')).sort()
-const browser=await launch(),server=await serve(),errors=[]
+const browser=await launch(),server=await serve(process.env.DIST==='1'?resolve('dist'):undefined),errors=[]
 mkdirSync(out,{recursive:true})
 const picked=new Set()
 let off=0,repeat=0

@@ -8,7 +8,7 @@ const linesKid2 = (() => {
     // ── 왜 그런지 알아야 움직이는 아이
     ...like('reason', [
       { act: 'weather', st: [0], place: 'door', who: 'me', face: 'focus', run: 'talk', emote: '?', light: 'rain', t: '우산을 가져가라니까 {아이}이/가 비 올 확률이 몇 퍼센트냐고 묻는다. 40퍼센트라고 했더니 안 올 확률이 더 높다며 두고 갔다. 저녁에 다 젖어서 왔다.' },
-      { act: 'sleep', st: [0], place: 'room', who: 'me', face: 'focus', run: 'talk', emote: '?', light: 'night', t: '왜 벌써 자야 하냐고 {아이}이/가 따진다. 자야 키가 큰다고 했더니 {나}은/는 그렇게 자는데 왜 안 크냐고 한다.' },
+      { act: 'sleep', st: [0], place: 'room', who: 'me', face: 'focus', run: 'talk', emote: '?', light: 'night', t: '왜 벌써 자야 하냐고 {아이}이/가 따진다. 자야 키가 큰다고 했더니 “{나}은/는 맨날 자는데 왜 안 커?” 한다. 할 말이 없어서 불부터 껐다.' },
       { act: 'family', st: [0, 1], place: 'living', who: 'me', face: 'home', run: 'talk', emote: '♪', t: '양말을 뒤집어 벗지 말라니까 {아이}이/가 빨면 똑같은데 왜 안 되냐고 한다. 빨래를 한 번 개게 했다. 다음 날부터 뒤집힌 양말이 하나도 없다.' },
       { act: 'school', st: [1], months: [11, 12], place: 'classroom', face: 'focus', run: 'write', emote: '!', t: '교실에서 패딩을 못 입게 하는 게 이상하다고 {아이}이/가 까닭을 적어 냈단다. 담임 선생님이 다음 회의 때 얘기해 보겠다고 하셨다고 한다.' },
       { act: 'money', st: [1, 2], place: 'paper', who: 'me', face: 'proud', run: 'write', emote: '돈', fx: '현금-1', t: '용돈을 올려 달라고 {아이}이/가 까닭을 다섯 가지나 적어 왔다. 네 번째가 ‘떡볶이가 500원 올랐음’이다. 그건 맞는 말이라 올려 줬다.' },
@@ -54,7 +54,7 @@ const linesKid2 = (() => {
       { act: 'weekend', st: [0], place: 'playground', who: 'me', face: 'cheer', run: 'walk', emote: '!', t: '{아이}이/가 인라인스케이트를 배우면서 여섯 번 넘어졌다. 일곱 번째에 놀이터 끝까지 가더니 “봤어?” 하고 돌아보다가 또 넘어졌다.' },
       { act: 'school', st: [0], place: 'classroom', who: 'friend', face: 'giggle', run: 'talk', emote: '♪', t: '리코더 시험에서 {아이}이/가 삑 소리를 냈는데 반 애들이 다 웃었단다. 창피했냐니까 재미있어하길래 한 번 더 냈다고 한다.' },
       { act: 'family', st: [0, 1], place: 'kitchen', who: 'me', face: 'focus', run: 'talk', emote: '♥', t: '{아이}이/가 부친 달걀말이가 뒤집다가 바닥에 떨어졌다. 말없이 달걀을 세 개 더 꺼낸다. 두 번째 것은 다음 날 내 도시락에 들어 있었다.' },
-      { act: 'school', st: [1], place: 'dinner', who: 'me', face: 'giggle', run: 'talk', emote: '♪', t: '쪽지 시험에서 반밖에 못 맞았다고 {아이}이/가 시무룩하게 들어왔다. 저녁이 되니 반이나 맞았으니까 치킨 반 마리는 사 줘야 한단다.' },
+      { act: 'school', st: [1], place: 'dinner', who: 'me', face: 'giggle', run: 'talk', emote: '♪', t: '쪽지 시험에서 반밖에 못 맞았다고 {아이}이/가 시무룩하게 들어왔다. 저녁이 되니 말이 바뀌었다. “반이나 맞았으니까 치킨 반 마리는 사 줘야지.”' },
       { act: 'weather', st: [1], place: 'door', face: 'cheer', run: 'walk', emote: '♪', light: 'rain', t: '바람에 우산이 뒤집혀서 {아이}이/가 흠뻑 젖어 왔다. 수건을 가지러 간 사이에 어차피 젖었으니 더 놀다 오겠다며 도로 나갔다.' },
       { act: 'rest', st: [1, 2], place: 'living', who: 'partner', face: 'home', run: 'talk', emote: '♥', t: '아끼던 컵 손잡이가 떨어졌는데 {아이}이/가 조금 보고 있더니 연필꽂이로 쓰면 되겠단다. {짝}이/가 손이 안 베이게 사포로 갈아 줬다.' },
       { act: 'morning', st: [2], place: 'kitchen', who: 'me', face: 'home', run: 'talk', emote: '♪', light: 'day', t: '어제는 다 망했다면서 저녁도 안 먹고 자던 {아이}이/가 아침에 밥을 두 그릇째 먹는다. 한 그릇은 어제 못 먹은 거란다.' },

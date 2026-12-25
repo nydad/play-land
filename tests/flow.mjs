@@ -155,7 +155,8 @@ function watchBig(s, where) {
   }
   const slides = (beat) => {
       for (const { slide, why } of beat.lines) {
-        if (!slide) continue
+        // 숫자까지 똑같은 설명은 반년 안에 다시 안 적는다(course.js 의 sameWhy).
+        if (!slide || !why) continue
         const value = Math.round(s[slide.key]),
           numbers = (why.match(/\d+/g) || []).map(Number),
           last = said[slide.id]

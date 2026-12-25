@@ -1290,9 +1290,9 @@ const {
       return (
         `<li class="${good ? 'good' : 'bad'}" data-lv="${lv}" style="--a:${Math.min(was, now)};--b:${Math.max(was, now)};--was:${was};--now:${now};--z:${redLine(key)}">` +
         `<span><i>${owner}</i> ${what}</span><em class="fl-track"><u></u><s></s>` +
-        `<i class="fl-zone${high ? ' high' : ''}">${pressing.includes(key) ? `<small>${redLine(key)}</small>` : ''}</i></em>` +
+        `<i class="fl-zone${high ? ' high' : ''}"></i></em>` +
         `<b><small>${Math.round(was)}</small><i> → </i>${Math.round(now)}</b>` +
-        `<strong class="fl-by">${by ? arrow(by > 0) + Math.abs(by) : ''}</strong></li>` +
+        `<strong class="fl-by">${by ? Math.abs(by) + (by > 0 ? ' 올랐어요' : ' 내렸어요') : ''}</strong></li>` +
         (note?.key === key ? `<li class="fl-gnote" data-lv="${lv}">${note.text}</li>` : '')
       )
     })

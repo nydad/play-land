@@ -2799,6 +2799,12 @@ const { home, prologue, help, careerStep, startKit } = (() => {
     return z
   }
   function prologue(brief) {
+    // 다시 하는 사람은 첫날 이야기를 벌써 봤다. 지난번 집과 달라진 것 한 장(vowcard.js)으로 바로 간다.
+    if (roundOf(s) > 1 && !s.elder && !autoOn()) {
+      fence()
+      turn++
+      return render()
+    }
     resetView('prologue')
     save()
     fence()

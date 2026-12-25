@@ -177,6 +177,75 @@
   font-size: 17px;
 }
 
+/* 다시 하는 판의 첫 장 */
+.vw.vw-front {
+  width: min(100%, 720px);
+  margin: 0 auto;
+}
+.vw-kid {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.vw-kid p {
+  display: grid;
+  margin: 0;
+  color: #fff4d7;
+}
+.vw-kid b {
+  font: 700 26px/1.25 Gal, monospace;
+}
+.vw-kid span {
+  font-size: 15px;
+}
+.vw-news {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vw-news li {
+  display: flex;
+  gap: 10px;
+  padding: 9px 13px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 3px solid #16142e;
+  border-radius: 6px;
+}
+.vw-news li > .icon {
+  flex: none;
+}
+.vw-news div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1px 8px;
+  min-width: 0;
+}
+.vw-news small {
+  color: var(--dim);
+  font-size: 13px;
+}
+.vw-news b {
+  font: 700 18px/1.3 Gal, monospace;
+}
+.vw-news em {
+  padding: 0 6px;
+  font: 400 13px/1.5 Gal, monospace;
+  background: #ffe6a6;
+  border-radius: 3px;
+}
+.vw-news p {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  word-break: keep-all;
+}
+
 /* ── 노는 동안 ── */
 #vow-spot {
   position: absolute;
@@ -735,4 +804,18 @@
   align-self: flex-start;
   width: max-content;
   white-space: nowrap;
+}
+
+@media (max-width: 810px) {
+  .vw.vw-front {
+    height: auto;
+    min-height: calc(100svh - 18px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    justify-content: space-between;
+  }
+  .vw-front .vw-news {
+    gap: 6px;
+  }
+  .vw-front .vw-news li {
+    padding: 7px 10px;
+  }
 }

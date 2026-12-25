@@ -2391,6 +2391,25 @@ test('문자: 한 판에 스무 번 넘게 오고, 안 읽어도 멈추지 않�
     assert(s.buzz.every((r) => r.said.every(([, text]) => text && !/[{}]|undefined/.test(text))), '이름이 안 풀린 문자가 있다')
   }
 })
+test('흐르는 줄: 한 판에 같은 글이 두 번 나오지 않고, 똑같은 설명은 반년 안에 다시 안 붙는다', () => {
+  const s = e.startFamily({ name: '지호', girl: 0, mom: 1 }, 8),
+    seen = new Set(),
+    whys = new Map()
+  for (let n = 0; s.turn < 84 && n < 4000; n++) {
+    const item = e.current(s)
+    if (item) {
+      e.autoItem(s, item)
+      continue
+    }
+    for (const { act, text, why } of e.weekTick(s).lines) {
+      if (act !== 'ask') assert(!seen.has(text), '두 번 나온 글: ' + text)
+      seen.add(text)
+      if (why) assert(!(s.turn - whys.get(why) < 5), '바로 또 붙은 설명: ' + why)
+      whys.set(why, s.turn)
+    }
+  }
+  assert(seen.size > 60)
+})
 test('문자: 답을 안 하면 한 번 재촉하고 끝나며, 늦게라도 답하면 그때부터 기다리지 않는다', () => {
   const s = e.startFamily({}, 73)
   e.fastForward(s, 62)
@@ -3344,7 +3363,7 @@ test('해 보기: 자리를 빌린 보기(아이가 나서는 보기, 승부수)
   assert(tried > 20, `${tried}번밖에 못 골라 봤다`)
 })
 // 박자: 고를 일이 비지도 몰리지도 않게 한다(calendar.js 의 keepPace, thinMonth)
-test('박자: 고를 일이 다섯 주를 넘게 비지 않고, 한 판에 멈추는 수는 평균 260번, 많은 집도 280번을 안 넘는다', () => {
+test('박자: 고를 일이 다섯 주를 넘게 비지 않고, 한 판에 멈추는 수는 평균 265번, 많은 집도 280번을 안 넘는다', () => {
   const plain = new Set(['season', 'yearend', 'term', 'placement', 'asks', 'photo', 'end', 'notice'])
   let long = 0,
     all = 0
@@ -3375,8 +3394,46 @@ test('박자: 고를 일이 다섯 주를 넘게 비지 않고, 한 판에 멈�
     assert(stops > 190 && stops <= 280, `${seed}: ${stops}번`)
     all += stops
   }
-  assert(all / 3 <= 260, `평균 ${all / 3}번`)
+  assert(all / 3 <= 265, `평균 ${all / 3}번`)
   assert(long <= 2, `네 주를 넘게 빈 곳이 ${long}군데`)
+})
+test('줄기: 큰일이 없는 2학기에 네 걸음 이야기가 차례로 오고, 고른 것이 뒤의 글에 남는다', () => {
+  for (const id of Object.keys(e.yarnKeys)) {
+    const read = [0, 1, 2].map((i) => {
+      const s = at(e.turnOf('초6-9'), 7)
+      Object.assign(s, { affair: null, omen: null, nap: null, queue: [], affairs: {}, week: 1 })
+      s.yarn = { id, step: 1, at: e.weekNo(s), how: [], told: null }
+      const texts = []
+      for (let step = 1; step <= 4; step++) {
+        const item = { kind: 'story', id: `z2-${id}-${step}`, week: 1 }
+        s.queue = [item]
+        texts.push(e.openStory(s, item).text)
+        assert(e.choose(s, item, i, 'me'), id + step)
+        assert.equal(s.yarn.how[step - 1], i)
+        assert(s.yarn.told.say)
+      }
+      return texts
+    })
+    for (const step of [1, 2, 3]) assert.equal(new Set(read.map((x) => x[step])).size, 3, `${id} ${step + 1}걸음: 앞에서 무엇을 골랐든 글이 같다`)
+  }
+})
+test('통장: 세 달 넘게 마이너스면 사람 장면이 하나 오고, 다 갚은 달에 후련한 날이 한 번 온다', () => {
+  const s = at(e.turnOf('초6-4'), 7)
+  Object.assign(s, { affair: null, omen: null, nap: null, yarn: null, queue: [], week: 0, 현금: -120 })
+  for (const id of ['z2-red-fee', 'z2-red-mart', 'z2-red-mate', 'z2-black', 'h-limit', 'h-broke', 'h-ring']) delete s.seen[id]
+  s.streak.red = 2
+  assert(!e.purseWeek(s), '두 달 만에 왔다')
+  s.streak.red = 5
+  for (let n = 0; n < 4 && !s.queue.length; n++) if (!e.purseWeek(s)) s.turn++
+  assert(/^z2-red-/.test(s.queue[0]?.id))
+  s.seen[s.queue[0].id] = s.turn
+  Object.assign(s, { queue: [], turn: s.turn + 2, 현금: 40 })
+  s.streak.red = 0
+  for (let n = 0; n < 4 && !s.queue.length; n++) if (!e.purseWeek(s)) s.turn++
+  assert.equal(s.queue[0]?.id, 'z2-black')
+  s.seen['z2-black'] = s.turn
+  s.queue = []
+  assert(!e.purseWeek(s), '두 번 왔다')
 })
 test('박자: 옛 저장도 이어지고, 비어 있던 집에는 곧 고를 일이 선다', () => {
   const s = at(54, 7)

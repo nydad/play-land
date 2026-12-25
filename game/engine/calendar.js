@@ -43,6 +43,8 @@ function storyBook() {
     typeof storiesW === 'undefined' ? [] : storiesW,
     // q2 는 합격 발표가 난 뒤의 밤이다. aspiration.js 의 collegeNights 가 연다.
     typeof storiesQ2 === 'undefined' ? [] : storiesQ2,
+    // z2 는 큰일이 없는 2학기의 짧은 줄기와 통장이 오래 마이너스인 집의 이야기다. affairs.js 의 yarnWeek 가 연다.
+    typeof storiesZ2 === 'undefined' ? [] : storiesZ2,
     // 같이 사는 동물(thinglist.js)
     typeof storiesPet === 'undefined' ? [] : storiesPet,
     affairStories,
@@ -828,8 +830,10 @@ function issueMonth(s) {
   // 그 집에만 오는 이야기가 가져간 자리를 다 못 비켰으면 여기서도 한 번씩 덜 부른다.
   const owed = s.elder && !dry && (s.flags.gaveSeats || 0) < highSeats(s) + kinSeats(s) && roll(s, 'more/0') < room
   if (owed) s.flags.gaveSeats = (s.flags.gaveSeats || 0) + 1
-  const late = !owed && !dry && (s.flags.smallSeats || 0) < owedSeats(s) && roll(s, 'more/0') < room && (thick || roll(s, 'more/give') < 0.5)
-  if (late) s.flags.smallSeats = (s.flags.smallSeats || 0) + 1
+  const yarned = yarnOwes(s),
+    late = !owed && !dry && (yarned || (s.flags.smallSeats || 0) < owedSeats(s)) && roll(s, 'more/0') < room && (yarned || thick || roll(s, 'more/give') < 0.5)
+  if (late && yarned) s.flags.yarnGave = (s.flags.yarnGave || 0) + 1
+  else if (late) s.flags.smallSeats = (s.flags.smallSeats || 0) + 1
   for (let i = owed || late ? 1 : 0; i < 2; i++) if (roll(s, 'more/' + i) < (dry && !i ? 1 : room - i) && call(i, (e) => around(e) && (s.turn < START + 2 || !canPass(e)))) more++
   // 회사에 뽑힌 고3의 가을에는 대학 일이 통째로 빠진다. 두 달 내리 조용하면 때를 놓친 부부 이야기 가운데 하나를 부른다.
   if (hiredNow(s) && s.turn >= 114 && !s.queue.some((q) => q.kind === 'story') && s.turn - (s.lastStory ?? s.turn) > 1) {

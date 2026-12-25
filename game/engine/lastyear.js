@@ -5,6 +5,7 @@
 //   lastYear.grower(씨앗)      조금씩 굴리는 손잡이. step(밀리초) 를 부르다 보면 { z, kind } 가 나온다
 //   lastYear.words(z, kind)   카드와 다음 화면에 적을 말
 //   lastYear.week(때)         이번 주의 집 { n, kind, options, seed }. 날짜만 보고 정해서 누구에게나 같은 집이다
+//   lastYear.own(z)           고3 한 해만 한 집에서 내가 겪은 한 해만 남긴 것. 결말은 이것만 보고 말한다. 다른 집은 그대로 돌려준다
 //   lastYear.settle(z)        이제부터 내가 고른다. 저절로 고른 것을 내가 골랐다고 하지 않게 지난 표시를 지운다
 // 화면은 start.js 에 있다.
 const lastYear = (() => {
@@ -271,7 +272,59 @@ const lastYear = (() => {
       ].filter(Boolean),
     }
   }
+  // 앞의 일곱 해는 저절로 흘러간 것이라 결말에서 내가 겪은 일로 세지 않는다. 볼 때마다 새로 만들고 저장하지 않는다.
+  function own(z) {
+    if (z?.jumped == null || z.short) return z
+    const at = z.jumped,
+      now = (rows) => (rows || []).filter((r) => (r.turn ?? r.grade * 12 + 11) >= at),
+      was = z.before || {},
+      part = (now(z.history).length || 1) / Math.max(1, (z.history || []).length),
+      // 5.0 전에 시작한 집에는 시작할 때의 숫자가 없다. 지낸 달만큼으로 어림한다.
+      less = (all, old) =>
+        Object.fromEntries(Object.entries(all || {}).map(([k, v]) => [k, typeof v !== 'number' ? v : z.before ? Math.max(0, v - (old?.[k] || 0)) : Math.round(v * part)])),
+      met = Object.fromEntries(Object.entries(z.seen || {}).filter(([, turn]) => turn >= at)),
+      mine = ([id]) => affairs[id] && [affairs[id].open, ...affairEnds(affairs[id])].some((k) => met[k] != null),
+      // 지금도 이어지는 형편은 남기고, 전에 있던 일의 표시만 뺀다.
+      still = /^(debt|rooms|separate|hired|lent|moved|newSchool|parted|partAfter|heard|met)$/
+    return {
+      ...z,
+      short: true,
+      history: now(z.history),
+      record: now(z.record),
+      keepsakes: now(z.keepsakes),
+      album: now(z.album),
+      log: now(z.log),
+      heights: now(z.heights),
+      betLog: now(z.betLog),
+      passedBy: now(z.passedBy),
+      holidayHistory: now(z.holidayHistory),
+      residences: [(z.residences || []).filter((r) => r.turn < at).at(-1), ...now(z.residences)].filter(Boolean),
+      askLog: (z.askLog || []).filter((r) => r.y * 12 >= at),
+      seen: met,
+      affairs: Object.fromEntries(Object.entries(z.affairs || {}).filter(mine)),
+      costs: less(z.costs, was.costs),
+      count: less(z.count, was.count),
+      pledges: less({ n: z.pledges || 0 }, { n: was.pledges }).n,
+      broken: less({ n: z.broken || 0 }, { n: was.broken }).n,
+      known: Object.fromEntries(Object.entries(z.known || {}).filter(([k]) => !was.known?.includes(k))),
+      flags: Object.fromEntries(
+        Object.entries(z.flags || {})
+          .filter(([k, v]) => still.test(k) || !was.flags || !(k in was.flags) || was.flags[k] !== v)
+          .map(([k, v]) => [k, k === 'stages' ? now(v) : v]),
+      ),
+    }
+  }
   function settle(z) {
+    // 결말에서 이 한 해에 쓴 돈과 겪은 일만 셀 수 있게 지금 숫자를 적어 둔다.
+    z.before = {
+      costs: { ...z.costs },
+      count: { ...z.count },
+      pledges: z.pledges || 0,
+      broken: z.broken || 0,
+      start: { 신뢰: z.신뢰, 부부: z.부부, 스트레스: z.스트레스 },
+      known: Object.keys(z.known || {}),
+      flags: Object.fromEntries(Object.entries(z.flags).filter(([, v]) => v === null || typeof v !== 'object')),
+    }
     // 저절로 붙은 사진에 아이 말이 없으면 그해로 돌아가 다시 고른다. 값은 이미 다 반영됐다.
     if (z.keepsakes.some((r) => !r.line)) {
       const years = z.keepsakes.map((r) => r.grade)
@@ -293,5 +346,5 @@ const lastYear = (() => {
     z.rewind = stamp(z)
     return z
   }
-  return { from, kinds, homes, deal, week, grower, again, words, settle }
+  return { from, kinds, homes, deal, week, grower, again, words, own, settle }
 })()

@@ -29,8 +29,49 @@ const vowCard = (() => {
     if (z.flags.vowed != null || z.turn !== START || z.week || z.seasonAt >= START || z.jumped || preview || roundOf(z) < 2) return false
     // 끝까지 맡겨 둔 집은 다짐을 고를 사람이 없다.
     if (autoOn()) return false
-    draw(z)
+    if (z.flags.fronted) draw(z)
+    else front(z)
     return true
+  }
+  // 다시 하는 판의 첫 장. 지난번 집과 무엇이 다른지 한 장에 보여 주고, 단추 한 번이면 첫 달이 시작된다.
+  const hints = {
+    people: ['친구들이 놀다 간 날은 방에서 한참 혼자 있다.', '방에 혼자 두면 금방 거실로 나온다.'],
+    heart: ['싸우고 들어가도 저녁밥 먹을 때는 다 잊고 있다.', '속상한 일이 있으면 며칠 뒤에야 말한다.'],
+    drive: ['“빨리해”라고 하면 하던 것도 멈춘다.', '“하나만 더 해 볼래?” 하면 눈이 반짝인다.'],
+    order: ['방학 계획표를 짜 주면 이틀을 못 간다.', '가방을 전날 밤에 싸 놔야 잠이 온다.'],
+    reason: ['기분이 좋아야 말을 듣는다.', '뭘 시키면 “왜?”부터 묻는다.'],
+    detail: ['과자 하나 고르는 데 3초면 된다.', '과자 하나를 사도 값을 다 비교한다.'],
+  }
+  function front(z) {
+    const last = read(archiveKey, [])[0],
+      was = last?.origin && { ...recordFamily(last), ...last.origin },
+      town = towns[z.area],
+      home = presets[z.family.diff],
+      // 지난번 아이와 다른 데를 먼저 보여 준다.
+      side = (k, who) => +natures.find((n) => n.key === k).is(who),
+      keys = Object.keys(hints).sort((a, b) => randomAt(z.seed, 'front/' + a) - randomAt(z.seed, 'front/' + b)),
+      other = was?.temper && Object.keys(was.temper).length ? keys.filter((k) => side(k, z) !== side(k, was)) : [],
+      clue = [...other, ...keys.filter((k) => !other.includes(k))].slice(0, 2),
+      left = Object.values(affairs).length - Object.keys(read(livedKey, {}).affairs || {}).length,
+      row = (pic, name, now, old, text) => `<li>${icon(pic, 30)}<div><small>${name}</small><b>${now}</b>${old ? `<em>${old}</em>` : ''}<p>${text}</p></div></li>`,
+      go = (after) => {
+        z.flags.fronted = true
+        sfx('good')
+        after()
+      }
+    resetView('yr-vow')
+    navBar()
+    flowRoad()
+    $('stamp').innerHTML = $('caption').innerHTML = $('under').innerHTML = ''
+    write(`<section class="vw vw-front"><h1>${roundOf(z)}회차, 이번에는 이런 집이에요</h1>
+      <div class="vw-kid">${avatar(z, 'child', 'smile', 84)}<p><b>${z.name}</b><span>${tell(z, '초5 {딸}, 나는 {나}')}</span></p></div>
+      <ul class="vw-news">
+        ${row('home', '동네', town[0], !was ? '' : was.area === z.area ? '지난번과 같은 동네' : `지난번은 ${towns[was.area]?.[0]}`, town[6])}
+        ${row('현금', '형편', home.name, !was ? '' : was.family.diff === z.family.diff ? '지난번과 같은 형편' : `지난번은 ${presets[was.family.diff]?.name}`, `${home.good}. ${home.hard}.`)}
+        ${row('heart', '아이', other.length ? tell(was, '{아이}과/와는 다른 아이') : '어떤 아이일까', '', clue.map((k) => hints[k][side(k, z)]).join('<br>'))}
+        ${row('bookmark', '새로 열린 것', '냉장고에 붙이는 다짐', '', `지키면 해마다 2월에 상을 받아요.${left > 0 ? ` 아직 못 겪은 큰일도 ${left}가지 남았어요.` : ''}`)}
+      </ul>
+      <div class="vw-foot">${btn('다짐부터 붙이기', () => go(() => draw(z)))}${btn('바로 시작하기', () => go(() => (vows.start(z, []), save(), render())), 'gold vw-go')}</div></section>`)
   }
   function draw(z) {
     const done = kept(),

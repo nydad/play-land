@@ -223,7 +223,7 @@ const {
       owes: (s.debt || 0) + Math.max(0, -s.현금) + (on(s, 'debt') ? 500 : 0),
     }
   }
-  const span = (s) => (year(s) === 10 ? '9년' : '8년')
+  const span = (s) => (s.jumped != null ? (year(s) === 10 ? '두 해' : '한 해') : year(s) === 10 ? '9년' : '8년')
   const dull = (r) => photoRecord(r).dull
   // 깃발은 기한이 지나도 자리가 남는다. 그 일을 겪었는지만 본다.
   const once = (s, flag) => s.flags?.[flag] != null
@@ -1017,7 +1017,7 @@ const {
             [made, '{아이}이/가 붙은 날 저한테 전화했어요. 둘이 하도 소리를 질러서 낮잠 자던 저희 할머니가 깨셨어요.'],
             [
               made,
-              `걔 붙고 나서 저한테 떡볶이 샀어요. ${year(s) - 1}년 만에 처음이에요. 더 비싼 거 먹을걸 그랬어요.`,
+              `걔 붙고 나서 저한테 떡볶이 샀어요. ${s.short ? '얻어먹은 거' : year(s) - 1 + '년 만에'} 처음이에요. 더 비싼 거 먹을걸 그랬어요.`,
             ],
             [
               met('f-gram'),
@@ -1091,7 +1091,7 @@ const {
       [(s.정보 || 0) >= 60, '제가 알려 드린 입시 정보, 어디서 들었냐고 물어보셨잖아요. 사실 저도 그날 처음 들은 거였어요.'],
       [true, '저 학부모 단톡방에서 나왔어요. 알림이 안 오니까 저녁이 한가하네요. 진작 나올걸.'],
       [
-        sameDoor,
+        sameDoor && !s.short,
         `우리 엘리베이터에서 만나면 ${year(s) - 1}년 내내 학원 얘기만 했잖아요. 저 사실 등산 좋아해요. 모르셨죠?`,
       ],
       [
@@ -1161,7 +1161,7 @@ const {
               [money.debt >= 800, '“빚이 아직 <빚> 남았어. 정년 전에는 다 갚아야 할 텐데. 내년부터는 좀 더 갚아 보자.”', 1],
               [
                 money.debt >= 200,
-                '빚이 <빚> 남았다. 한 달에 10만 원씩 갚으면 몇 년인지 {짝}이/가 세어 보다가 그만뒀다. “둘 다 아프지나 말자.”',
+                '빚이 <빚> 남았다. 한 달에 10만 원씩 갚으면 몇 년인지 {짝}이/가 세어 보다가 그만뒀다. 둘 다 아프지나 말자고 했다.',
                 1,
               ],
               [
@@ -1177,7 +1177,7 @@ const {
               ],
               [
                 money.debt > 0 && money.debt < 500,
-                '“이제 빚 <빚>만 갚으면 끝이야. 이만하면 우리 잘 버텼지?” 빚이 생각보다 적게 남아서 한시름 놨다.',
+                '“이제 빚 <빚>만 갚으면 끝이야. 이만하면 우리 잘 버텼지?” {짝}이/가 말했다. 빚이 생각보다 적게 남아서 한시름 놨다.',
                 1,
               ],
               [
@@ -1206,10 +1206,10 @@ const {
               ],
               [
                 money.cash >= 2500,
-                '“통장에 <남은돈> 남았어. {아이} 주자.” {짝}이/가 그럼 우리 노후는 어떡하냐고 했다. 내일 다시 얘기하기로 했다.',
+                '통장에 <남은돈>이 남았다. 내가 {아이} 주자고 했더니 {짝}이/가 그럼 우리 노후는 어떡하냐고 했다. 내일 다시 얘기하기로 했다.',
               ],
               [
-                money.lessons < 3000 && money.cash >= 100,
+                money.lessons < (s.short ? 300 : 3000) && money.cash >= 100,
                 '학원비 아낀 돈으로 둘이 여행을 가기로 했는데, {짝} 여권을 꺼내 보니 기한이 벌써 지나 있었다. 다음 주에 사진부터 찍기로 했다.',
               ],
               [
@@ -1218,7 +1218,7 @@ const {
               ],
               [
                 money.cash >= 1200,
-                '“연금은 언제부터 나온대?” “예순다섯.” 그때까지는 우리 힘으로 버텨야 한다. 남은 돈은 이제 건드리지 말고 모으기로 했다.',
+                '연금은 언제부터 나오냐고 물었더니 {짝}이/가 예순다섯부터란다. 그때까지는 우리 힘으로 버텨야 한다. 남은 돈은 이제 건드리지 말고 모으기로 했다.',
               ],
               [
                 money.lessons >= 5000,
@@ -2252,12 +2252,12 @@ const {
         '두 사람 싸울 때 나 이어폰 끼고 있어도 다 들려. 나 때문에 싸우는 건 아니지?',
       ],
       [
-        s.costs.학비 >= 7000,
+        s.costs.학비 * (s.short ? 8 : 1) >= 7000,
         '그때 학원을 진짜 많이 다녔잖아. 솔직히 배운 건 반은 까먹었어. 그 돈이 다 얼마였나 싶어서 이제 와서 좀 미안해.',
         '학원 도는 날에는 저녁을 걸어가면서 먹어. {나}은/는 내가 뭐 먹는지 안 물어보더라.',
       ],
       [
-        s.costs.학비 < 2500,
+        s.costs.학비 * (s.short ? 8 : 1) < 2500,
         '애들이 학원 어디 다녔냐고 물어보면 나는 별로 할 말이 없어. 거의 집 식탁에서 했잖아. 그때는 불안했는데 지금 생각하면 그것도 괜찮았어.',
         '우리 반에서 내가 학원 제일 적게 다니는 거, 괜찮은 척했어. 학원 얘기 나오면 화장실 갔어.',
       ],
@@ -2469,6 +2469,8 @@ const {
     ],
   }
   function highSay(s, sad) {
+    // 고3 한 해만 한 집은 고등학교를 정하던 때를 겪지 않았다.
+    if (s.short) return ''
     const left = s.high?.left?.[0] ?? s.flags.leftJasa,
       lost = Object.keys(s.high?.sent || {}).findLast((k) => s.high.sent[k].in === false),
       kind = left != null ? 'left' : wentTo(s) !== 'local' ? wentTo(s) : lost ? 'lost' : ''
@@ -2483,6 +2485,29 @@ const {
     const list = natures.filter((n) => natureThanks[n.key] && s.natures[n.key] < before && fit(n) > 0).sort((a, b) => fit(b) - fit(a)),
       n = list.length && pickOne(s, 'ending/thanks', list.slice(0, 3))
     return n ? { name: natureCard(s, n.key).name, say: tell(s, natureThanks[n.key][+n.is(s)]) } : null
+  }
+  // 고3 한 해만 한 집의 편지는 사진 얘기 대신 수능 날 아침 얘기로 시작한다.
+  function gateSay(s) {
+    const day = s.short && s.flags.examDay
+    if (!day) return ''
+    return (
+      {
+        slip: '수능 날 교문 앞에서 {나}이/가 한 말 있잖아. 그 말 듣고 솔직히 더 떨렸어. 그래도 잘 보라고 한 말인 건 알아.',
+        check: '수능 날 교문 앞에서 수험표 챙겼냐고 물었잖아. 있는 거 알면서도 들어가서 또 꺼내 봤어. 그러고 나니까 좀 괜찮아졌어.',
+        usual: '수능 날 교문 앞에서 {나}이/가 해 준 말, 1교시 시작하기 전에 계속 생각했어. 그래서 덜 떨었어.',
+        promise: '수능 날 아침에 시험 끝나면 내 얘기부터 듣겠다고 했잖아. 점심 먹으면서 무슨 얘기부터 할지 생각했어. 그래서 덜 떨었어.',
+        hand: '수능 날 교문 앞에서 아무 말도 안 하고 내 손만 꽉 잡았잖아. 손에 땀이 나 있길래 {나}도 떨리는구나 했어. 그래서 나는 좀 덜 떨렸어.',
+      }[day.word] || '수능 날 교문 앞에서 손만 흔들었잖아. 들어가다가 한 번 돌아봤는데 아직 서 있더라. 그게 자꾸 생각나.'
+    )
+  }
+  // 고3 3월과 견줘 가장 많이 달라진 것 하나
+  function turnSay(s) {
+    const was = s.short && s.before?.start
+    if (!was) return ''
+    if (s.신뢰 - was.신뢰 >= 18) return '3월만 해도 나 집에 오면 말도 안 하고 방에 들어갔잖아. 지금은 이렇게 편지도 써. 좀 웃기지.'
+    if (s.부부 - was.부부 >= 18) return '3월에는 두 사람이 저녁 먹을 때 한마디도 안 했잖아. 요즘은 거실에서 둘이 얘기하는 소리가 내 방까지 들렸어. 나는 그게 제일 좋았어.'
+    if (was.스트레스 - s.스트레스 >= 20) return '3월에는 매일 도망가고 싶었어. 끝까지 한 게 나도 신기해. 내 옆에 {나}이/가 있어서 그런 것 같아.'
+    return ''
   }
   function letterOf(s, m, tie) {
     const sad = cold(tie, m),
@@ -2513,12 +2538,14 @@ const {
       thanks = sad && thanksOf(s, 105)
     const lines = [
       first,
-      photo?.say(camp),
+      photo?.say(camp) || (sad ? '' : gateSay(s)),
       high && photo && event && !swap ? '' : swap || !habit.say ? little : (camp && habit.camp) || habit.say,
       event === little && !habit.say ? '' : event,
       high,
       // 취미로 얻은 별명(gifts.js). 고등학교 얘기까지 든 긴 편지에는 넣지 않는다.
       !sad && !high && typeof gifts !== 'undefined' && gifts.nick(s) ? `학교 애들은 만나면 아직도 나보고 ‘${gifts.nick(s)}’${particle(gifts.nick(s), '이라고/라고')} 해. 하긴 저녁마다 그러고 살았으니까.` : '',
+      sad ? '' : turnSay(s),
+      !sad && s.short && '고3 되기 전 얘기는 만나서 할게. 쓰기 시작하면 끝이 없어.',
       thanks && '싫은 것만 쓴 것 같아서 하나만 더 쓸게. ' + thanks.say,
       sad && tie === 'twohomes'
         ? s.seen?.['h-separate'] < 108
@@ -2631,6 +2658,12 @@ const {
   // 해마다 내가 실제로 했던 말을 하나씩 골라 사진 사이에 다시 흘려보낸다.
   function wordsOf(s) {
     const mine = [...s.album, ...s.log].map(photoRecord).filter((r) => r.said && r.said.length <= 34)
+    // 한 해만 한 집은 봄부터 겨울까지 네 마디를 고르게 뽑는다.
+    if (s.short) {
+      const list = [...new Map(mine.map((r) => [r.said, r])).values()].sort((a, b) => a.turn - b.turn),
+        n = Math.min(4, list.length)
+      return Array.from({ length: n }, (_, i) => list[Math.floor((i * list.length) / n)]).map((r) => [Math.floor(r.turn / 12), stamp(r), r.said])
+    }
     return grades.flatMap((_, grade) => {
       const list = mine.filter((r) => Math.floor(r.turn / 12) === grade)
       const r = list.length ? pickOne(s, 'credits/' + grade, list, 0) : null
@@ -2646,7 +2679,7 @@ const {
       [tie === 'twohomes' ? '두 번째 집' : '야식, 눈치 보기', '{다른부모}'],
       [s.seen?.['f-refill'] != null ? '제육볶음' : '급식 이야기', '{친구이름}'],
       once(s, 'jasa') && ['자기소개서 첫 줄', '‘급식이 맛있다고 들었습니다’'],
-      ...highCredits(s),
+      ...(s.short ? [] : highCredits(s)),
       seen('사랑') && ['첫사랑', '{그애이름} (본인 부탁으로 통편집)'],
       [s.seen?.['f-railway'] != null ? '기차 정비' : '전교 1등', '{이웃이름}'],
       ['소문 배달', '{이웃} 엄마'],
@@ -3206,13 +3239,21 @@ const {
         : '한동안 {아이}하고 통화가 길게 안 됐다. “밥 먹었어?” “응.” 그러고 나면 둘 다 할 말이 없었다. ',
     )
   }
-  function epilogue(s, id) {
+  // 앞의 일곱 해는 ‘지난 얘기’로 한 줄만 적는다.
+  function pastLine(s) {
+    if (s.jumped == null || typeof livedOf !== 'function') return ''
+    const own = lastYear.own(s),
+      list = livedOf(s).filter((v) => !own.affairs[v.id]).slice(-2).map((v) => `${grades[Math.floor(v.turn / 12)]} 때 ‘${v.name}’`)
+    return list.length ? `고3이 되기 전에는 ${list.join(', ')} 일을 겪었다.` : ''
+  }
+  function epilogue(run, id) {
+    const s = lastYear.own(run)
     const runId = [s.seed, s.turn, s.family.mom, s.family.girl, s.family.diff, s.edition || ''].join('-')
     homeLater.recall(runId)
     const c = schoolOf(s, id),
       metrics = endingMetrics(s),
       tie = relationshipEnding(s, metrics, id)
-    const [headline, body, place] = careerEnding(s, c, metrics)
+    const [headline, body, place] = careerEnding(run, c, metrics)
     const sea = s.area === 5 && seaside[tie]
     const t = s.temper,
       [day, dayWords, daySpot] = dayOf(s, metrics, tie, c),
@@ -3287,6 +3328,9 @@ const {
       id,
       // 앨범에서 다시 펼칠 때 합격한 집인지 본다.
       made: !!c,
+      // 고3 한 해만 한 집인가. 그 전의 일은 past 한 줄뿐이다.
+      short: !!s.short,
+      past: pastLine(run),
       hired: !c && on(s, 'hired'),
       metrics,
       origin: {
@@ -3324,7 +3368,7 @@ const {
       since: later.since,
       homePlace: later.place || endings[tie][3],
       // 졸업하고 10년. 내가 무엇을 하고 사는지, 아이와 어떤지, 초5 때 넷이 어디 있는지(paths.js)
-      ten: typeof paths !== 'undefined' ? { ...paths.tenYears(s, metrics, tie), me: later.me, kid: later.kid, last: later.last } : null,
+      ten: typeof paths !== 'undefined' ? { ...paths.tenYears(s, metrics, tie), ...(s.short && { pals: [] }), me: later.me, kid: later.kid, last: later.last } : null,
       day,
       dayWords,
       daySpot,
@@ -3362,7 +3406,7 @@ const {
       trait: tell(s, trait),
       echo: tell(s, habit),
       // 첫사랑이 어떻게 됐는지 한 줄(hearts.js)
-      love: typeof hearts !== 'undefined' ? hearts.ending(s) : '',
+      love: ((line) => (s.short && /초[56]|중[123]|고[12]/.test(line) ? '' : line))(typeof hearts !== 'undefined' ? hearts.ending(s) || '' : ''),
       // 초5 때 받은, 직업 칸이 빈 명함
       // 성향을 넷 넘게 알아낸 집에서 아이가 마지막에 하는 말. 멀어진 집에서는 서랍 속 편지에 들어간다.
       thanks: cold(tie, metrics) ? null : thanksOf(s),
@@ -3399,6 +3443,7 @@ const {
     )
       return false
     s.end = epilogue(s, id)
+    const own = lastYear.own(s)
     // 첫 학기 돈에 자취방 보증금까지 대학 통장과 살림 통장에서 나가고, 모자라면 빌린다.
     const paid = settleTuition(s, s.end.cost)
     if (s.end.cost) s.end.loan = paid.loan
@@ -3407,16 +3452,16 @@ const {
       // s.보증금 은 우리 돈만 센 값이다. 할머니가 보탠 돈까지 더해야 집주인에게 맡긴 돈이 된다.
       deposit: s.보증금 + (s.flags.lent || 0),
       debt: s.debt + (s.end.loan || 0) + (on(s, 'debt') ? 500 : 0) + Math.max(0, -s.현금),
-      lessons: s.costs.학비,
-      rides: s.costs.이동,
-      fun: s.costs.여가,
-      extra: s.costs.추가소득,
-      own: earnedByMe(s),
-      earned: earnings(s),
+      lessons: own.costs.학비,
+      rides: own.costs.이동,
+      fun: own.costs.여가,
+      extra: own.costs.추가소득,
+      own: earnedByMe(own),
+      earned: earnings(own),
       lent: s.flags.lent || 0,
     })
-    money.notes = moneyNotes(s, s.end.cost, s.end.loan || 0, money.lent)
-    money.line = moneyLine(s, s.end.metrics, s.end.tie, money)
+    money.notes = moneyNotes(own, s.end.cost, s.end.loan || 0, money.lent)
+    money.line = moneyLine(own, s.end.metrics, s.end.tie, money)
     // 졸업 사진은 고르지 않아도 냉장고에 붙는다.
     const grade = year(s)
     if (!s.keepsakes.some((r) => r.grade === grade))
@@ -3430,6 +3475,7 @@ const {
         face: cold(s.end.tie, s.end.metrics) ? 'quiet' : 'cheer',
         line: s.end.dayWords,
       })
+    if (s.end.short) s.end.keepsakes = lastYear.own(s).keepsakes
     return true
   }
 
@@ -3515,7 +3561,6 @@ const {
       words = r.credits.words.filter(([, , said]) => said.search(theirs) < 0),
       z = recordFamily(r)
     // 안 한 것은 한 해에 하나만 올린다. 다 올리면 자막이 후회로 가득 찬다.
-    const skipped = (grade) => (r.passed || []).find((v) => v.grade === grade)
     const years = [...new Set([...(r.keepsakes || []).map((k) => k.grade), ...words.map(([g]) => g)])].sort(
       (a, b) => a - b,
     )
@@ -3525,15 +3570,14 @@ const {
       years
         .map((grade) => {
           const kept = (r.keepsakes || []).find((k) => k.grade === grade),
-            word = words.find(([g]) => g === grade)
+            said = words.filter(([g]) => g === grade),
+            skips = (r.passed || []).filter((v) => v.grade === grade).slice(0, r.short ? 3 : 1)
           return (
             `<section><h3>${grades[grade]}</h3>` +
             (kept?.title ? `${photoWithUs(kept, z)}<b>${photoTitle(kept, z)}</b>` : '') +
             (kept?.line ? `<p>${kept.line}</p>` : '') +
-            (skipped(grade)
-              ? `<p class="skipped"><small>${skipped(grade).when}, 안 한 것</small>${skipped(grade).text}</p>`
-              : '') +
-            (word ? `<p class="mine"><small>${tell(z, '{나}')}, ${word[1]}</small>“${word[2]}”</p>` : '') +
+            skips.map((v) => `<p class="skipped"><small>${v.when}, 안 한 것</small>${v.text}</p>`).join('') +
+            said.map((v) => `<p class="mine"><small>${tell(z, '{나}')}, ${v[1]}</small>“${v[2]}”</p>`).join('') +
             (gate?.grade === grade
               ? `<p class="mine"><small>${tell(z, '{나}')}, 수능 날 교문 앞</small>${gate.word}<br>${gate.end}</p>`
               : '') +
@@ -3543,6 +3587,7 @@ const {
         .join('') +
       (evenings.length ? eveningBar(evenings) : '') +
       (r.ten?.pals?.length ? `<section>${tenPals(r.ten)}</section>` : '') +
+      (r.past ? `<section><h3>지난 얘기</h3><p>${r.past}</p></section>` : '') +
       '<p class="fine">이 이야기에 나온 잔소리는 모두 실제입니다.<br>냉장고를 연 횟수는 세다가 그만뒀습니다.</p>' +
       `<h2 class="end">끝</h2><section class="cookie"><h3>그리고</h3><p>${cookie}</p></section>`
     )
@@ -3610,7 +3655,7 @@ const {
       `<li class="${cls}"><span>${name}</span><i></i><b>${text}</b></li>`
     const line = (name, v, cls) => plain(name, won(v), cls)
     return (
-      '<div class="finBill"><h3>아이 키우는 데 든 돈</h3><ul>' +
+      `<div class="finBill"><h3>${r.short ? '이 한 해에 든 돈' : '아이 키우는 데 든 돈'}</h3><ul>` +
       rows.map(([k, v]) => line(k, v)).join('') +
       line('모두 더하면', total, 'total') +
       '</ul><ul>' +
@@ -3768,8 +3813,10 @@ const {
     // 겪은 큰일과 안 온 일은 보내는 그림과 마지막 장에서 쓴다. 4.0 전에 졸업한 집도 여기서 채운다.
     if (!preview && !r.lived && typeof livedOf === 'function') {
       gatherLived()
-      r.lived = livedOf(s)
-      r.missed = missedOf(s, 3)
+      r.lived = livedOf(lastYear.own(s))
+      // 고3 한 해만 한 집에는 고3 때 올 수 있던 일만 보여 준다.
+      const could = s.jumped == null ? [] : missedOf(s, 999).filter((id) => affairs[id].span?.some(([, b]) => /^고3/.test(b)))
+      r.missed = s.jumped == null ? missedOf(s, 3) : could.slice(0, 3)
     }
     if (!preview && !r.archived) {
       r.archived = true
@@ -3781,7 +3828,7 @@ const {
     r.page = part
     save()
     openAt = step
-    pages[part][1](r, s, part)
+    pages[part][1](r, lastYear.own(s), part)
   }
   let openAt = 0
   // 결말 화면은 모두 같은 틀을 쓴다. 위에는 어디까지 왔는지, 아래에는 다음 장으로 가는 단추 하나.
@@ -4044,7 +4091,7 @@ const {
       r.dayWords,
       again ? '한 해 뒤 2월' : '졸업식 날',
       header('2월 마지막 밤　/　냉장고 앞', title) +
-        (z.keepsakes.length ? fridgeStrip(z) : '') +
+        (z.keepsakes.length && !r.short ? fridgeStrip(z) : '') +
         `<p>${tell(z, lead)}</p>` +
         `<p>${r.day}</p>` +
         (phone ? stampRow(r) : ''),
@@ -4149,7 +4196,7 @@ const {
       tell(z, '{짝}'),
       r.money.line,
       '그날 밤',
-      header(apart ? '그날 밤　/　전화로' : '그날 밤　/　식탁에서', '그동안 든 돈을 계산해 봤다') + bill(r),
+      header(apart ? '그날 밤　/　전화로' : '그날 밤　/　식탁에서', r.short ? '올해 든 돈을 계산해 봤다' : '그동안 든 돈을 계산해 봤다') + bill(r),
       '몇 년 뒤로',
       { side: billNotes(r), low: true },
     )
@@ -4165,6 +4212,7 @@ const {
       ['고3', 108, 'home'],
       ['지금', 120, r.job?.[1] ?? '', 'later'],
     ]
+      .slice(r.short ? 2 : 0)
       .map(
         ([name, turn, face, who = 'child']) =>
           `<li>${
@@ -4259,7 +4307,7 @@ const {
       '몇 년 뒤',
       // 휴대폰에서는 편지 앞에 현관의 신발과 여덟 해의 도장이 한 장면으로 먼저 온다. 넓은 화면에서는 다음 장의 그림 아래에 놓인다. 편지 장에는 사진 석 장이 있어 자리가 없다.
       (narrow && !preview ? yearTurn.years(z, r) + cut : '') + header('편지', r.letter.title) + letterPaper(r.letter),
-      span(z) + '을 돌아본다',
+      span(z) + (r.short ? '를' : '을') + ' 돌아본다',
       { side: envelope(r, narrow), tail: `<p class="finAfter">${r.letter.after}</p>`, low: true },
     )
     play(drawer ? 'sad' : 'warm')
@@ -4289,7 +4337,7 @@ const {
     if (!$('book').classList.contains('fin-one')) rollUp($('paper').querySelector('.finRoll'))
   }
   // 이번 집에는 안 온 큰일 셋. 무슨 일인지는 말하지 않고 시작할 때의 한 장면과 언제쯤 오는지만 보여 준다.
-  const missedList = (r, title = '<h3>이번에 안 겪은 큰일</h3>') =>
+  const missedList = (r, title = `<h3>${r.short ? '고3 때 올 수 있던 다른 큰일' : '이번에 안 겪은 큰일'}</h3>`) =>
     r.missed?.length
       ? `<section class="finMissed">${title}<ul>` +
         r.missed

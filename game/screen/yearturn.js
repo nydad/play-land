@@ -63,18 +63,21 @@
   }
   // 결말 편지 앞. 초5부터 고3까지 한 켤레씩 지나가고, 마지막에 어른 신발만 남는다.
   function shoes(z) {
+    // 고3 한 해만 한 집은 그해 신발만 지나간다.
+    const first = z.jumped != null ? 9 : 2,
+      wait = (9 - first) * 0.7 + 1.2
     const ways = new Map((z.door || []).map((d) => [d.y, d.neat])),
       step = (y) => {
-        const i = y - 2
+        const i = y - first
         return `<g class="ye-pass" style="--i:${i}">${pair('kid', kidTint(y), kidSize(z, y), 160, 112, ways.get(y) ?? 2)}<text x="160" y="16" text-anchor="middle" font-size="15" fill="#5a4334">${grades[y]}</text></g>`
       }
     const apart = on(z, 'separate')
     return (
-      `<figure class="ye-years"><svg viewBox="40 0 240 130" shape-rendering="crispEdges" role="img" aria-label="${tell(z, '초5부터 고3까지 {아이} 신발이 지나가고 현관에 어른 신발이 놓여 있다')}"><rect width="320" height="130" fill="#d8c8b2"/>` +
+      `<figure class="ye-years"><svg viewBox="40 0 240 130" shape-rendering="crispEdges" role="img" aria-label="${tell(z, (first > 2 ? '고3 때 신던' : '초5부터 고3까지') + ' {아이} 신발이 지나가고 현관에 어른 신발이 놓여 있다')}"><rect width="320" height="130" fill="#d8c8b2"/>` +
       [0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<rect x="${i * 40}" y="${20 + (i % 2) * 55}" width="40" height="55" fill="#cbb9a3"/>`).join('') +
-      [2, 3, 4, 5, 6, 7, 8, 9].map(step).join('') +
-      `<g class="ye-stay">${pair('adult', colors.me, mine(z), apart ? 160 : 110, 118)}${apart ? '' : pair('adult', colors.partner, z.family.mom ? 1.12 : 1, 212, 118)}</g></svg>` +
-      `<figcaption>${tell(z, '이제 현관에 {아이} 신발이 없다.')}</figcaption></figure>`
+      [2, 3, 4, 5, 6, 7, 8, 9].filter((y) => y >= first).map(step).join('') +
+      `<g class="ye-stay" style="animation-delay:${wait.toFixed(1)}s">${pair('adult', colors.me, mine(z), apart ? 160 : 110, 118)}${apart ? '' : pair('adult', colors.partner, z.family.mom ? 1.12 : 1, 212, 118)}</g></svg>` +
+      `<figcaption style="animation-delay:${(wait + 0.4).toFixed(1)}s">${tell(z, '이제 현관에 {아이} 신발이 없다.')}</figcaption></figure>`
     )
   }
 
@@ -250,7 +253,7 @@
     if (!all.length) return ''
     const kept = `부탁 ${all.length}장 가운데 ${done ? done + '장을 들어줬어요' : '들어준 것이 없어요'}`
     return (
-      `<div class="ye-log" role="img" aria-label="${kept}"><b>해마다 냉장고에 붙은 부탁</b><ol>` +
+      `<div class="ye-log" role="img" aria-label="${kept}"><b>${r.short ? '고3 때' : '해마다'} 냉장고에 붙은 부탁</b><ol>` +
       list.map((y) => `<li><span>${y.list.map((a) => `<i class="${a.ok ? 'on' : ''}${a.star ? ' star' : ''}">${a.star ? '★' : '●'}</i>`).join('')}</span><small>${grades[y.y]}</small></li>`).join('') +
       `</ol><p>${kept}.</p></div>`
     )

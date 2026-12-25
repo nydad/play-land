@@ -381,6 +381,12 @@ function drawLines(hint = '', fresh = false) {
   $('caption').classList.toggle('asks', !!$('caption').querySelector('.fl-ask'))
   fitLines()
 }
+// 읽을 글이 없는 동안. 이미 읽은 글을 남겨 두면 새 일로 읽힌다. 몇 월 몇째 주인지만 흐리게 적는다.
+function quietLine(label = stamp(s) + ' ' + weekNames[s.week]) {
+  flow.lines = []
+  drawLines(label.split(' ').slice(1).join(' '))
+  $('caption').classList.add('idle')
+}
 // 누구한테 묻는지는 그 일을 겪는 사람을 따른다.
 const askWords = (s) => (signNow(s)?.who === 'child' ? tell(s, '{아이}한테 무슨 일 있냐고 묻기') : tell(s, '{짝}한테 얘기 꺼내기'))
 function askNow() {
@@ -628,10 +634,14 @@ function flowView() {
   $('stamp').innerHTML = ''
   flowRoad()
   runScene({ ...nightScene(s.board.map((key, day) => ({ day, key, out: null }))) , run: 'walk' })
-  if (flow.seed !== s.seed) Object.assign(flow, { seed: s.seed, lines: [], hush: 0, yearShown: -1 })
+  const opened = flow.seed !== s.seed
+  if (opened) Object.assign(flow, { seed: s.seed, hush: 0, yearShown: -1 })
+  // 이야기를 닫고 돌아오면 아까 읽은 글은 치운다. 아직 안 읽은 글은 showUnsaid 가 다시 보여 준다.
+  flow.lines = []
   const first = !s.history.length && s.week === 0 && flow.hush < 1,
     tap = tapOn()
-  drawLines(
+  if (!first && !(opened && s.history.length)) quietLine()
+  else drawLines(
     // 이어 키우거나 다시 키우는 사람은 넘기는 법을 이미 안다. 그 집의 첫 줄을 적는다(relay.js).
     first && roundOf(s) > 1
       ? relay.opening(s)
@@ -639,9 +649,7 @@ function flowView() {
       ? tap
         ? '이제 한 주씩 지나가요. 다 읽고 글이나 그림을 누르면 다음으로 넘어가요.'
         : '날짜는 저절로 흘러요. 일이 생기면 알아서 멈춰요. 글을 누르면 바로 다음으로 넘어가요.'
-      : flow.lines.length
-        ? ''
-        : `${stamp(s)} ${weekNames[s.week]}부터 이어서 가요.`,
+      : `${stamp(s)} ${weekNames[s.week]}부터 이어서 가요.`,
   )
   flowButtons()
   buzzbox.spot()
@@ -835,13 +843,16 @@ function runWeeks() {
 }
 function runWeek() {
   if (view !== 'flow') return
+  // ‘큰일만 보기’는 다음 큰일이 있는 날로 바로 간다.
+  if (autoRush(true)) return
   const low = !!$('week').querySelector('.fl-pass, .fl-narr')
   $('week').innerHTML = weekStrip(s.board)
   $('stamp').innerHTML = ''
   showWhy(null)
-  // 저절로 지나간 일이나 내레이션 다음에는 글 칸이 도로 낮아진다. 어떻게 됐는지만 남겨 새 칸에 다시 맞춘다.
+  // 저절로 지나간 일이나 내레이션 다음에는 글 칸이 도로 낮아진다. 새 칸에 다시 맞춘다.
   if (low) {
-    drawLines()
+    if (tapOn()) quietLine()
+    else drawLines()
     if (handset()) fitStage()
   }
   const had = skills.map((k) => Math.round(s[k])),
@@ -944,9 +955,7 @@ function runWeek() {
     drawLines(lesson)
     return flowPause(run, leave(pinSmall(120)))
   }
-  // 글 없는 주에는 지난주에 물어보던 단추를 치운다.
-  $('caption').querySelector('.fl-ask')?.remove()
-  $('caption').classList.add('idle')
+  quietLine(beat.label)
   flowWait(tap ? run : wait * ends, leave(pinSmall(120)))
 }
 function showSlip(slip, stay) {
@@ -1050,6 +1059,7 @@ function arrive(item) {
   const text =
     item.kind === 'season' ? seasons[seasonOf(s)] + '이 왔다' : e ? words(s, who) : agendaNames[item.kind] || words(s)
   $('time').textContent = stamp(s) + ' ' + weekNames[s.week]
+  if ($('caption').classList.contains('idle')) quietLine()
   // 작은 일은 부르지 않는다. 흐르던 자리에서 그대로 한 장면이 된다.
   if (passNow(item)) return passing(item)
   flow.small = weekNo(s)
@@ -1140,8 +1150,41 @@ function mainChips(chips = []) {
   if (missing) keep[2] = missing
   return chips.filter((c) => keep.includes(c) || money.includes(c))
 }
-// 보기에는 글이 먼저다. 표시는 가장 크게 얻는 것 하나와 가장 크게 잃는 것 하나뿐이고, 말로 된 딱지는 그 가운데 하나까지다.
-// 통장이 크게 줄거나 내 체력이 바닥나는 보기는 그것이 잃는 것 자리에 선다. 나머지는 보기 밑의 ‘자세히’를 누르면 다 보인다.
+// 수치가 움직이는 것을 화살표와 숫자 대신 말로 적는다. [오를 때, 내릴 때, 올랐을 때, 내렸을 때] # 자리에 ‘조금’이나 ‘많이’가 들어간다.
+const moveTalk = {
+  신뢰: ['{아이}과/와 # 가까워져요', '{아이}과/와 # 서먹해져요', '{아이}과/와 # 가까워졌어요', '{아이}과/와 # 서먹해졌어요'],
+  다른신뢰: ['{아이}이/가 {짝}과/와 # 가까워져요', '{아이}이/가 {짝}과/와 # 서먹해져요', '{아이}이/가 {짝}과/와 # 가까워졌어요', '{아이}이/가 {짝}과/와 # 서먹해졌어요'],
+  부부: ['우리 부부가 # 가까워져요', '우리 부부가 # 서먹해져요', '우리 부부가 # 가까워졌어요', '우리 부부가 # 서먹해졌어요'],
+  스트레스: ['{아이} 스트레스가 # 쌓여요', '{아이} 스트레스가 # 풀려요', '{아이} 스트레스가 # 쌓였어요', '{아이} 스트레스가 # 풀렸어요'],
+  피로: ['{아이}이/가 # 피곤해져요', '{아이} 피로가 # 풀려요', '{아이}이/가 # 피곤해졌어요', '{아이} 피로가 # 풀렸어요'],
+  예민: ['내 짜증이 # 늘어요', '내 짜증이 # 가라앉아요', '내 짜증이 # 늘었어요', '내 짜증이 # 가라앉았어요'],
+  열정: ['{아이} 의욕이 # 올라요', '{아이} 의욕이 # 떨어져요', '{아이} 의욕이 # 올랐어요', '{아이} 의욕이 # 떨어졌어요'],
+  성실: ['{아이}이/가 # 꾸준해져요', '{아이} 꾸준함이 # 줄어요', '{아이}이/가 # 꾸준해졌어요', '{아이} 꾸준함이 # 줄었어요'],
+  집중: ['{아이} 집중력이 # 좋아져요', '{아이} 집중력이 # 떨어져요', '{아이} 집중력이 # 좋아졌어요', '{아이} 집중력이 # 떨어졌어요'],
+  자율: ['{아이}이/가 스스로 하는 일이 # 늘어요', '{아이}이/가 스스로 하는 일이 # 줄어요', '{아이}이/가 스스로 하는 일이 # 늘었어요', '{아이}이/가 스스로 하는 일이 # 줄었어요'],
+  친구: ['{아이}이/가 친구들과 # 가까워져요', '{아이}이/가 친구들과 # 멀어져요', '{아이}이/가 친구들과 # 가까워졌어요', '{아이}이/가 친구들과 # 멀어졌어요'],
+  체력: ['내 체력이 # 돌아와요', '내가 # 지쳐요', '내 체력이 # 돌아왔어요', '내가 # 지쳤어요'],
+  배우자: ['{짝} 체력이 # 돌아와요', '{짝}이/가 # 지쳐요', '{짝} 체력이 # 돌아왔어요', '{짝}이/가 # 지쳤어요'],
+  정보: ['입시 정보가 # 늘어요', '입시 정보가 # 줄어요', '입시 정보가 # 늘었어요', '입시 정보가 # 줄었어요'],
+  행운: ['수능 날 운이 # 좋아져요', '수능 날 운이 # 나빠져요', '수능 날 운이 # 좋아졌어요', '수능 날 운이 # 나빠졌어요'],
+}
+function moveWords(c, past = false) {
+  const at = (past ? 2 : 0) + (c.n > 0 ? 0 : 1),
+    won = Math.abs(Math.round(c.n)).toLocaleString('ko-KR') + '만 원'
+  if (c.key === '현금') return won + [' 생겨요', ' 들어요', ' 생겼어요', ' 썼어요'][at]
+  if (c.key === '대학통장') return [`대학 통장에 ${won} 넣어요`, `대학 통장에서 ${won} 빠져요`, `대학 통장에 ${won} 넣었어요`, `대학 통장에서 ${won} 빠졌어요`][at]
+  const row =
+    moveTalk[c.key] ||
+    (interestNames.includes(c.key)
+      ? ['늘어요', '줄어요', '늘었어요', '줄었어요'].map((end) => `{아이}이/가 ${c.key} 쪽에 관심이 # ${end}`)
+      : ['늘어요', '떨어져요', '늘었어요', '떨어졌어요'].map((end) => `${c.label} 실력이 # ${end}`))
+  return tell(s, row[at].replace('# ', ['', '조금 ', '', '많이 '][c.level]))
+}
+// 부모가 고르기 전에 아는 것. 우리 집 돈, 내 몸, 부부 사이다. 아이 마음은 아이를 알아낸 만큼만 적는다.
+const plainToMe = ['현금', '대학통장', '체력', '예민', '부부', '배우자', '정보']
+// 보기에는 글이 먼저다. 부모가 아는 것 하나와, 아이가 좋아할지 싫어할지 하나만 말로 붙는다.
+// 큰일이나 큰돈, 원서처럼 되돌리기 어려운 이야기(p.heavy)에서는 가장 크게 얻는 것과 잃는 것을 말로 적는다.
+// 나머지와 수치는 보기 밑의 ‘자세히’를 누르면 다 보인다.
 const penOf = document.createElement('canvas').getContext('2d')
 function markWide(html) {
   const icons = (html.match(/<(svg|canvas|img|u aria|i class="icon|span class="icon)/g) || []).length
@@ -1153,10 +1196,39 @@ const promiseWords = (p) => `${monthWords[p.rule]} 달 동안 지킬 약속${p.r
 const slipTag = ({ row }) => `<span class="fl-tag warn">이번 달 ${row.key === 'even' ? '적자' : '마이너스'}</span>`
 function topMarks(p) {
   if (p.why) return { html: '', hid: false }
+  const marks = marksOf(p).filter((m) => !p.same?.includes(m.k)),
+    top = (list) => list.toSorted((a, b) => b.w - a.w)[0],
+    get = top(marks.filter((m) => m.get)),
+    cost = top(marks.filter((m) => !m.get)),
+    mine = marks.filter((m) => m.mine),
+    kid = marks.find((m) => m.kid),
+    shown = (p.heavy ? (cost?.w >= 90 ? [cost, get] : [get, cost]) : [kid, top(mine.filter((m) => !m.get)) || top(mine)]).filter(Boolean),
+    draw = (brief) => shown.map((m) => (brief ? m.brief : m.full)).join(''),
+    room = (lying() ? innerWidth * 0.5 : Math.min(innerWidth, 600)) - 74 - (innerWidth > 390 ? 6 : 0),
+    fits = (v) => markWide(v) + 10 <= room,
+    html = fits(draw()) ? draw() : draw(true)
+  return { html, two: !fits(html), hid: !!p.chips?.length || marks.length > shown.length || !!p.unsure || !!p.rule || !!p.like }
+}
+// 한 이야기의 보기들을 견줘서, 어느 보기에나 똑같이 붙는 말은 뺀다. 고르는 데 도움이 안 된다.
+function weighPicks(picks, heavy) {
+  const open = picks.filter((p) => !p.why && !p.dare)
+  for (const p of picks) p.heavy = heavy
+  if (open.length < 2) return
+  // 마음은 보기마다 말이 붙었을 때만 견준다. 하나라도 말이 없으면 그것도 고르는 데 도움이 된다.
+  const all = open.map((p) => marksOf(p).map((m) => m.k)),
+    same = all[0].filter((k) => all.every((list) => list.includes(k)))
+  for (const p of open) p.same = same
+}
+// 되돌리기 어려운 이야기. 큰일, 고비, 큰돈, 학교나 원서가 바뀌는 보기가 있을 때다.
+const hardPick = (v) => v.big || (v.crisis && !v.warm) || !!v.dig || !!v.look || v.picks.some((p) => p.high || p.safe || (p.heat && p.heatShown) || p.chips.some((c) => moneyKeys.includes(c.key) && Math.abs(c.n) >= 100))
+// 한 보기에 붙일 수 있는 말을 모두 모은다. mine 은 부모가 고르기 전에 아는 것, kid 는 아이가 어떻게 받아들일지다.
+function marksOf(p) {
   const tag = (cls, body) => `<span class="fl-tag ${cls}">${body}</span>`,
-    gets = [],
-    costs = [],
-    add = (list, w, full, brief = full) => full && list.push({ w, full, brief }),
+    list = [],
+    gets = true,
+    costs = false,
+    // 아이 얘기만 빼고는 다 부모가 고르기 전에 아는 것이다.
+    add = (get, w, full, brief = full, more = { mine: true }) => full && list.push({ get, w, full, brief, k: bareText(full), ...more }),
     mood = likeMood(p),
     alarm = icon('alert', 16),
     // 달마다 나갈 돈은 짧은 줄에서도 빼지 않는다. 모르고 등록하면 다음 달에야 통장을 보고 안다.
@@ -1173,18 +1245,18 @@ function topMarks(p) {
   if (p.board) add(costs, typeof p.high === 'string' && p.high ? 95 : /달마다 \d+만 원/.test(p.board) ? 84 : 57, tag('', `${icon('calendar', 16)} ${p.board}`), tag('', `${icon('calendar', 16)} ${first(p.board)}`))
   if (p.ruleWon) add(costs, 83, tag('', `${icon('pin', 16)} ${promiseWords(p)}`))
   if (p.vow) add(p.vow.bad ? costs : gets, p.vow.bad ? 90 : 80, tag(p.vow.bad ? 'warn' : 'clue', `${icon('bookmark', 16)} ${p.vow.text}`))
-  if (p.heat && p.heatShown) add(p.heat < 0 ? gets : costs, 88, heatTag(p.heat, affairNote(s)), heatTag(p.heat, affairNote(s), true))
+  if (p.heat && p.heatShown) add(p.heat < 0 ? gets : costs, 88, heatTag(p.heat, affairNote(s), false, true), heatTag(p.heat, affairNote(s), true))
   const kind = formTag(p.form)
   if (kind && /form (good|bad)/.test(kind[0])) add(kind[0].includes('form good') ? gets : costs, 89, ...kind)
   if (p.safe) add(gets, 95, safeTag, tag('clue safe', `${shield} 도움을 청해요`))
   if (p.clue) add(gets, 82, tag('clue', `${icon('bookmark', 16)} 까닭을 알 수 있어요`))
-  // 아이가 어떻게 받아들일지 모르는 보기. 크게 얻는 것이 따로 있으면 ‘자세히’에만 적는다.
-  if (p.hidden) add(gets, 65, askTag(p, tell(s, '{아이} 마음은 아직 몰라요')), askTag(p, tell(s, '{아이} 마음을 몰라요')))
   if (p.risk) add(costs, 75, tag('warn', `${alarm} 탈이 날 수 있어요`))
-  if (mood && mood[2] !== 'dim') {
-    const says = (end) => tag(mood[2], `${icon(mood[0], 16)} ${tell(s, '{아이}이/가 ')}${end}`)
-    add(mood[2] === 'good' ? gets : costs, 58, says(mood[1].replace(/(좋아|싫어)한다$/, '$1하는 방식')), says(mood[1]))
-  }
+  const kid = { kid: true }
+  if (mood && mood !== likeFace[0]) {
+    const good = mood[2] !== 'bad'
+    add(good ? gets : costs, 58, tag(good ? 'good' : 'bad', `${icon(mood[0], 16)} ${tell(s, `{아이}이/가 ${good ? '좋아할' : '싫어할'} 거예요`)}`), undefined, kid)
+  } else if (p.sure) add(p.sure > 0 ? gets : costs, 56, tag(p.sure > 0 ? 'good' : 'bad', `${icon(p.sure > 0 ? 'heart' : 'alert', 16)} ${tell(s, `{아이}이/가 ${p.sure > 0 ? '좋아할' : '싫어할'} 거예요`)}`), undefined, kid)
+  else if (p.ask || p.hidden) add(gets, 20, askTag('어떨지 모르겠어요'), undefined, kid)
   const weigh = (c) => {
     const n = Math.abs(c.n)
     if (!moneyKeys.includes(c.key)) return 40 + c.level * 10 + Math.min(9, n / 10)
@@ -1192,28 +1264,8 @@ function topMarks(p) {
     if (!c.good && (n >= 50 || (c.key === '현금' && s.현금 + c.n < -150))) return 96
     return n >= 50 ? 76 : n >= 10 ? 59 : 35
   }
-  for (const c of typeof chipRow === 'function' ? p.chips || [] : []) if (c !== spent) (c.good ? gets : costs).push({ w: weigh(c), c })
-  const top = (list) => list.toSorted((a, b) => b.w - a.w)[0],
-    chipOf = (list) => top(list.filter((m) => m.c))
-  let get = top(gets),
-    cost = top(costs)
-  // 딱지는 한 보기에 하나까지다. 급한 경고가 아니면 잃는 쪽을 수치로 바꾼다.
-  if (get && cost && !get.c && !cost.c) {
-    const loss = cost.w < 90 && chipOf(costs)
-    if (loss) cost = loss
-    else get = chipOf(gets)
-  }
-  const marks = (cost?.w >= 90 ? [cost, get] : [get, cost]).filter(Boolean),
-    draw = (brief) => {
-      const mine = marks.filter((m) => m.c).map((m) => m.c),
-        chips = mine.length ? chipRow(mine) : '',
-        tags = marks.filter((m) => !m.c).map((m) => (brief ? m.brief : m.full)).join('')
-      return marks[0]?.c ? chips + tags : tags + chips
-    },
-    room = (lying() ? innerWidth * 0.5 : Math.min(innerWidth, 600)) - 74 - (innerWidth > 390 ? 6 : 0),
-    fits = (v) => markWide(v) + 10 <= room,
-    html = fits(draw()) ? draw() : draw(true)
-  return { html, two: !fits(html), hid: gets.length + costs.length > marks.length || !!p.unsure || !!p.rule || !!mood }
+  for (const c of p.chips || []) if (c !== spent) add(c.good, weigh(c), tag(c.good ? 'good' : 'bad', moveWords(c)), undefined, { mine: plainToMe.includes(c.key) })
+  return list
 }
 // 큰일의 꼴마다 보기에 붙는 말. 며칠이 걸리고 무슨 일이 되는지, 누가 서운해하는지, 누가 푸는지 적는다. [다 적은 것, 줄인 것]
 function formTag(f) {
@@ -1222,9 +1274,9 @@ function formTag(f) {
   if (f.form === 'clock') {
     const days = f.d ? `${f.d}일 걸려요` : '',
       cal = icon('calendar', 16)
-    if (f.does.length) return [tag('good', `${cal} ${days ? days + '. ' : ''}‘${f.does.join('’, ‘')}’ 끝나요`), tag('good', `${cal} ${f.d}일 걸려 할 일 ${f.does.length}개 끝`)]
+    if (f.does.length) return [tag('good', `${cal} ${days ? days + '. ' : ''}‘${f.does.join('’, ‘')}’ 끝나요`), tag('good', `${cal} ${f.d}일 걸리고 할 일 ${f.does.length}개가 끝나요`)]
     if (!days) return [tag('bad', `${cal} 할 일은 그대로 남아요`), tag('bad', `${cal} 할 일은 그대로`)]
-    return [tag('bad', `${cal} ${days}. ${f.again ? '벌써 한 일이에요' : '할 일은 그대로예요'}`), tag('bad', `${cal} ${f.d}일 가고 할 일은 그대로`)]
+    return [tag('bad', `${cal} ${days}. ${f.again ? '벌써 한 일이에요' : '할 일은 그대로예요'}`), tag('bad', `${cal} ${f.d}일 걸리고 할 일은 그대로예요`)]
   }
   if (f.form === 'side') {
     if (f.to == null) return null
@@ -1236,18 +1288,20 @@ function formTag(f) {
   if (f.way === -1) return [tag('bad', tell(s, '내가 나서요. {아이}이/가 스스로 푸는 힘 −1칸')), tag('bad', '스스로 푸는 힘 −1칸')]
   return null
 }
-// 물음표 하나. 골라 보면 알게 되고, 그다음부터는 화살표가 보인다.
-const askTag = (p, text) => `<span class="fl-tag ask"><span class="fp-sr">${p.hidden.say}</span><span aria-hidden="true">${text}</span><u aria-hidden="true">?</u></span>`
+// 물음표 하나. 골라 보면 알게 되고, 그다음부터는 좋아할지 싫어할지가 보인다.
+const askTag = (text) => `<span class="fl-tag ask"><u aria-hidden="true">?</u><span>${text}</span></span>`
 // 방패는 아이콘 시트에 없어서 점을 찍어 그린다.
 const shield =
     '<svg class="fl-shield" viewBox="0 0 12 12" width="16" height="16" aria-hidden="true"><path fill="#1a1830" d="M1 1h10v6h-1v2H8v2H4V9H2V7H1z"/><path fill="#4f9a8c" d="M2 2h8v5H9v1H7v2H5V8H3V7H2z"/><path fill="#d9f0e1" d="M5 3h2v1h1v2H7v1H5V6H4V4h1z"/></svg>',
   safeTag = `<span class="fl-tag clue safe">${shield} 도와주는 곳에 알려요</span>`
 // 이 보기로 큰일이 커지는지 잦아드는지. 큰일을 여는 이야기에서는 아직 이름이 없으므로 커질 수 있다고만 한다.
-function heatTag(heat, now, brief = false) {
+// say 가 참이면 화살표 대신 말로 적는다.
+function heatTag(heat, now, brief = false, say = false) {
   const size = Math.abs(heat),
-    mark = (heat < 0 ? '▼' : '▲').repeat(size >= 16 ? 3 : size >= 8 ? 2 : 1),
-    text = now ? (heat < 0 ? '이 일이 잦아들어요' : '이 일이 더 커져요') : heat < 0 ? '이 일이 덜 커져요' : '이 일이 커질 수 있어요'
-  return `<span class="fl-tag heat ${heat < 0 ? 'good' : 'bad'}">${brief ? (heat < 0 ? '일이 잦아들어요' : '일이 커져요') : text} ${mark}</span>`
+    much = size >= 16 ? '많이 ' : size >= 8 ? '' : '조금 ',
+    mark = brief || say ? '' : (heat < 0 ? '▼' : '▲').repeat(size >= 16 ? 3 : size >= 8 ? 2 : 1),
+    text = now ? `이 일이 ${mark ? '' : much}${heat < 0 ? '잦아들어요' : mark ? '더 커져요' : '커져요'}` : heat < 0 ? '이 일이 덜 커져요' : '이 일이 커질 수 있어요'
+  return `<span class="fl-tag heat ${heat < 0 ? 'good' : 'bad'}">${brief ? `일이 ${much}${heat < 0 ? '잦아들어요' : '커져요'}` : text} ${mark}</span>`
 }
 // 큰일의 이야기에서 보기 위에 놓는 줄. 지금까지 본 것 하나와, 까닭을 알아 가는 책갈피 칸 둘이다.
 // 까닭을 알기 전에는 이 일이 커질지 잦아들지를 보기에 적지 않는다. 무엇을 봤는지 읽고 고르게 한다.
@@ -1279,7 +1333,7 @@ function darePick(p, fn, n) {
     fork = (draw) => `<span class="win"><i>통하면</i> ${draw(p.dare.win, true)}</span><span class="lose"><i>안 통하면</i> ${draw(p.dare.lose, false)}</span>`
   return btn(
     `<span class="fl-n">${icon('dice', 22)}</span><span class="fl-body"><b>${quoted(p.say)}</b><span class="fl-odds"><strong>${p.dare.say}</strong> <small>${p.dare.why}</small></span>` +
-      `<span class="fl-fork one">${fork((chips, good) => chipRow([main(chips, good)].filter(Boolean)))}</span><span class="fl-fork all">${fork((chips) => chipRow(rank(chips)))}</span>${p.why ? `<small class="fl-why">${p.why}</small>` : ''}</span>`,
+      `<span class="fl-fork one">${fork((chips, good) => [main(chips, good)].filter(Boolean).map((c) => `<span class="${c.good ? 'good' : 'bad'}">${moveWords(c)}</span>`).join(''))}</span><span class="fl-fork all">${fork((chips) => chipRow(rank(chips)))}</span>${p.why ? `<small class="fl-why">${p.why}</small>` : ''}</span>`,
     fn,
     'fl-pick dare more',
     !!p.why,
@@ -1295,7 +1349,7 @@ function pickButton(p, fn, n, past = '') {
     (p.slip ? slipTag(p.slip) : '') +
     (p.heat && p.heatShown ? heatTag(p.heat, affairNote(s)) : '') +
     (p.safe ? safeTag : '') +
-    (p.hidden ? askTag(p, p.hidden.say) : '') +
+    (p.hidden ? askTag(p.hidden.say) : '') +
     (p.unsure && !p.hidden ? `<span class="fl-tag dim">${icon('chat', 16)} ${p.unsure === 'kid' ? tell(s, '결과는 {아이} 성격에 따라 달라요') : '결과는 속사정에 따라 달라요'}</span>` : '') +
     (p.clue ? `<span class="fl-tag clue">${icon('bookmark', 16)} 까닭을 알 수 있어요</span>` : '') +
     (p.board ? `<span class="fl-tag">${icon('calendar', 16)} ${p.board}</span>` : '') +
@@ -1319,7 +1373,8 @@ function hintPicks(picks) {
   if (typeof panelHint !== 'function') return
   const nodes = [...$('under').querySelectorAll('.fl-pick')]
   nodes.forEach((n, i) => {
-    const show = () => panelHint(picks[i].chips),
+    // 화살표는 ‘자세히’를 켠 사람에게만 보인다.
+    const show = () => panelHint($('book').classList.contains('all-marks') ? picks[i].chips : null),
       hide = () => panelHint(null)
     n.addEventListener('pointerenter', show)
     n.addEventListener('focus', show)
@@ -1500,9 +1555,9 @@ function passing(item) {
       showWhy(teach || line)
       drawLines('', true)
     }
-  // 처음 두 번은 이것이 무엇이고 어떻게 끼어드는지 알려 준다.
+  // 처음 한 번은 이것이 무엇이고 어떻게 끼어드는지 알려 준다.
   let teach =
-      open && !now.why && told < 2
+      open && !now.why && !told
         ? { why: `작은 일은 이렇게 식구들이 알아서 하고 지나가요. 내가 고르고 싶으면 ‘${open}’${particle(open, '을/를')} 누르세요. 그러면 방금 한 일은 없던 일이 되고 새로 고를 수 있어요.` }
         : null
   sfx(noise)
@@ -1665,6 +1720,14 @@ function storyView(item) {
     )
   // 무엇을 골라도 똑같이 좋아하면 그 표시는 고르는 데 도움이 안 된다.
   if (v.picks.every((p) => p.like === v.picks[0].like)) for (const p of v.picks) p.like = 0
+  const from = storyOf(v.id),
+    raws = picksOf(s, from)
+  // 아직 겪어 보지 않아서 아이가 좋아할지 모르는 보기
+  for (const p of v.picks) {
+    p.ask = notYet(from, raws[p.i])
+    p.sure = p.ask || p.like || p.dare || !childThere(s, from, raws[p.i]) ? 0 : surely(p.chips)
+  }
+  weighPicks(v.picks, hardPick(v))
   const again = readBefore(item, v.id)
   meetStory(v.id)
   resetView('story')
@@ -1709,11 +1772,7 @@ function storyView(item) {
       ? ''
       : v.picks.some((p) => p.unsure === true)
       ? '<p class="fl-unsure">왜 그러는지 아직 몰라서, 적힌 것과 다르게 될 수도 있어요.</p>'
-      : v.picks.some((p) => p.hidden)
-        ? askLine(s)
-      : v.picks.some((p) => p.unsure)
-        ? `<p class="fl-unsure">${tell(s, '{아이} 성격에 안 맞으면 다르게 될 수도 있어요.')}</p>`
-        : '') +
+        : askLine(v)) +
     slipLine(v) +
     v.picks.map((p, n) => pickButton(p, () => pickStory(item, v, p.i), n + 1, typeof recall === 'undefined' ? '' : recall.onPick(v, p))).join('') +
     hand +
@@ -1735,9 +1794,20 @@ const slipLine = (v) => {
   const at = v.picks.find((p) => p.slip && !p.why)?.slip
   return at ? `<p class="fl-unsure slip">${askTalk.slip(s, at)}</p>` : ''
 }
-// 물음표를 처음 몇 번 볼 때만 무슨 뜻인지 한 줄로 알려 준다.
-const askLine = (s) =>
-  Object.values(s.known || {}).filter(Boolean).length < 3 ? '<p class="fl-unsure ask">' + tell(s, '물음표는 아직 모르는 {아이} 마음이에요. 마음에 들면 더 오르고, 싫으면 덜 올라요. 한 번 골라 보면 다음부터 보여요.') + '</p>' : ''
+const notYet = (e, p) => !!p && !!tastes[p.mark] && !s.known[p.mark] && !p.plain && !p.only && !p.gift && !p.dare && childThere(s, e, p)
+// 성향과 상관없이 누구나 좋아하거나 싫어할 일. 아이를 네 가지쯤 알게 된 집에서만 짐작해서 적는다.
+function surely(chips) {
+  if (Object.values(s.known || {}).filter(Boolean).length < 4) return 0
+  const n = sum(chips.map((c) => (moodKeys.includes(c.key) ? c.n : c.key === '스트레스' ? -c.n : 0)))
+  return n >= 5 ? 1 : n <= -5 ? -1 : 0
+}
+// 보기에 붙는 말이 무슨 뜻인지, 처음 만나는 이야기에서 한 번만 알려 준다. 껐다 켜도 그 이야기에서는 그대로 보인다.
+function askLine(v) {
+  const told = s.flags.askTold
+  if (told ? told !== v.id : !v.picks.some((p) => p.ask) || Object.values(s.known || {}).filter(Boolean).length > 2) return ''
+  s.flags.askTold = v.id
+  return `<p class="fl-unsure ask">${tell(s, '골라 보면 {아이}이/가 뭘 좋아하는지 알게 돼요. 알게 된 것은 다음부터 보기에 적혀요.')}</p>`
+}
 function pickStory(item, v, i) {
   // 큰일이 끝나는 이야기면 얼마나 오래 겪었는지 여기서 세어 둔다. 고르고 나면 그 일은 치워진다.
   const a = affairNote(s),
@@ -1991,47 +2061,78 @@ const bigBar = (b) =>
   `<span class="fl-bigrow"><small>${b.label}</small><span class="fl-bign"><s>${b.was.toLocaleString('ko-KR')}</s> <i>→</i> <strong data-was="${b.was}" data-now="${b.now}">${b.was.toLocaleString('ko-KR')}</strong>${b.cash ? '<small>만 원</small>' : ''}</span></span>` +
   (b.cash ? '' : `<em class="fl-bigbar"><u></u>${b.red ? `<s style="--ok:${b.red}"></s>` : ''}</em>`) +
   '</div>'
-// 무엇 때문에 더 움직였는지. 가장 큰 까닭 하나나 둘만 적는다.
+// 왜 더 잘 통했는지, 왜 덜 통했는지 한 줄로 적는다. 좋아하는지 처음 알아낸 날에는 그 줄(learnedRow)이 대신한다.
 function causeRow(s, r) {
   const words = {
-      like: '{아이}이/가 이렇게 해 주는 걸 좋아해서',
-      dislike: '{아이}이/가 이러는 걸 싫어해서',
-      less: '{아이}이/가 이렇게 해 주는 걸 좋아해서',
-      half: '{아이}이/가 이러는 걸 썩 좋아하지는 않아서',
-      stale: '{아이}이/가 좋아하는 건데 요즘 자주 그래서 전만큼은 안 좋아한다.',
-      nature: '{아이}을/를 하나 더 알게 돼서',
+      like: ['heart', '{아이}이/가 좋아하는 방식이라 더 잘 통했어요', '더 잘 통했어요'],
+      dislike: ['alert', '{아이}이/가 싫어하는 방식이라 덜 통했어요', '덜 통했어요'],
+      less: ['heart', '{아이}이/가 원래 좋아하는 방식이라 덜 서운해했어요', '덜 서운해했어요'],
+      half: ['chat', '{아이}이/가 썩 좋아하는 방식은 아니라서 조금 덜 통했어요', '조금 덜 통했어요'],
+      stale: ['chat', '좋아하는 일도 자주 하니까 {아이}이/가 시큰둥해졌어요', ''],
     },
-    // 성향을 아는 집에는 그 성향의 이름으로 까닭을 적는다.
-    why = (c) =>
-      c.nature && ['like', 'dislike', 'less', 'half'].includes(c.by)
-        ? `‘${c.nature}’라서`
-        : tell(s, words[c.by] || ''),
-    // 좋아하는지 알아낸 날에는 바로 밑에 그 줄이 따로 나온다.
+    c = (r.causes || []).findLast((c) => words[c.by]),
     // 큰일이 막 터진 날은 그 이름이 위에 크게 있다.
-    list = (r.causes || [])
-      .filter((c) => (c.by === 'shock' ? r.affair?.was != null : !r.learned))
-      .map((c) => [c.by === 'shock' ? c.why || `${c.name} 때문에` : why(c), movedChips(s, c.moved), c.by])
-      .filter(([, chips]) => chips.length)
-  // 반만 맞은 날에 ‘사이 −2’라고 적으면 바로 위의 ▲2 와 어긋나 보인다. 덜 오르거나 덜 내려간 만큼이라고 적는다.
-  const eased = (chips, end) => chips.slice(0, 2).map((c) => `<b class="${c.good ? 'good' : 'bad'}">${c.label + particle(c.label, '이/가')} ${c.text.replace(/^[+−-]/, '')} ${end}</b>`).join(', ')
+    shock = r.affair?.was != null && (r.causes || []).findLast((c) => c.by === 'shock'),
+    hit = shock && movedChips(s, shock.moved)[0]
+  let why = ''
+  if (c && !r.learned && (c.by !== 'stale' || staleTold(r))) {
+    const [pic, text, end] = words[c.by]
+    // 성향을 아는 집에는 그 성향의 이름으로 까닭을 적는다.
+    why = `<p class="fl-why-so ${c.by}">${icon(pic, 20)} <b>${c.nature && end ? `‘${c.nature}’라서 ${end}` : tell(s, text)}</b></p>`
+  }
   return (
     (r.slips ? `<p class="fl-cause">${icon('dice', 16)} <span>열 번에 ${r.slips} 이렇게 탈이 나요.</span></p>` : '') +
-    list.slice(-1).map(([why, chips, by]) => `<p class="fl-cause"><span>${why} ${by === 'half' ? eased(chips, '덜 올랐다') : by === 'less' ? eased(chips, '덜 내려갔다') : soMuch(chips)}</span></p>`).join('')
+    why +
+    (hit ? `<p class="fl-cause"><span>${shock.why || `${shock.name} 때문에`} ${moveWords(hit, true)}</span></p>` : '')
   )
 }
-// ‘하람 스트레스 +2, 사이 −3’처럼 한 줄로 적는다. 같은 사람의 것이면 이름은 한 번만 적는다.
-const soMuch = (chips) => chips.slice(0, 3).map((c) => `<b class="${c.good ? 'good' : 'bad'}">${c.label} ${c.text}</b>`).join(', ')
-const likedChips = (s, r) => {
-  // 성향을 알아내서 오른 것(nature)은 다음 장의 이야기다. 섞으면 ‘싫어한다’ 밑에 의욕이 올랐다고 적힌다.
-  const all = (r.causes || []).filter((c) => !['shock', 'nature'].includes(c.by)).flatMap((c) => c.moved)
-  return all.length && typeof movedChips === 'function' ? `<br><small>그래서 ${soMuch(movedChips(s, all).slice(0, 2))}</small>` : ''
+// 자주 해서 시큰둥하다는 말은 한 해에 두 번까지만 한다. 껐다 켜서 같은 결과를 다시 읽을 때는 그대로 보인다.
+function staleTold(r) {
+  if (r.staleSaid != null) return r.staleSaid
+  const at = s.staleSaid?.year === year(s) ? s.staleSaid : (s.staleSaid = { year: year(s), n: 0 })
+  r.staleSaid = at.n < 2
+  if (r.staleSaid) at.n++
+  return r.staleSaid
 }
-// 처음 겪어 보고 알게 된 것. 무엇을 좋아하는지, 그래서 얼마나 달라졌는지, 어떤 아이인지 알기까지 얼마나 남았는지 적는다.
+// 바뀐 것은 가장 큰 것 둘까지만 막대나 말로 보이고, 나머지는 단추 하나로 접는다. 작은 변화뿐이면 말 한 줄로 끝낸다.
+function changeRows(s, r, big, ended) {
+  const size = (c) => stirOf([c.key, c.n]),
+    of = new Map((r.moved || []).map(([key, n]) => [effectAlias[key] || key, n])),
+    list = movedChips(s, r.moved || [])
+      .map((c) => ({ ...c, n: of.get(c.key) ?? c.n }))
+      .filter((c) => c.key !== big?.key)
+      .sort((a, b) => size(b) - size(a))
+  // 졸업하는 날에는 점수표를 펴지 않는다.
+  if (!list.length || s.turn === lastTurn(s)) return [chipRow(list), '']
+  const small = !big && !ended && list.every((c) => size(c) < 3),
+    cash = list.find((c) => moneyKeys.includes(c.key)),
+    top = small ? [...new Set([cash, ...list])].filter(Boolean).slice(0, 2) : big || ended ? [] : list.slice(0, 2),
+    bars = small ? [] : top.filter((c) => moveTalk[c.key] && c.key !== '행운' && s[c.key] != null && Math.abs(c.n) >= 3),
+    told = top.filter((c) => !bars.includes(c)),
+    rest = small ? [] : list.filter((c) => !top.includes(c)),
+    all = chipRow(rest)
+  return [
+    (bars.length ? gaugeRows(s, bars.map((c) => [c.key, c.n])) : '') +
+      (told.length ? `<p class="fl-told">${told.map((c) => `<span class="${c.good ? 'good' : 'bad'}">${moveWords(c, true)}</span>`).join(' ')}</p>` : ''),
+    !all || read(marksKey, false)
+      ? all
+      : btn(`${big || top.length ? '그 밖에' : '오늘 바뀐 것'} ${rest.length}가지 <i aria-hidden="true">▼</i>`, () => {
+          const button = $('under').querySelector('.fl-rest')
+          if (!button) return
+          button.outerHTML = all
+          sfx('tick')
+          fitStage()
+        }, 'fl-rest'),
+  ]
+}
+// 처음 겪어 보고 알게 된 것. 무엇을 좋아하는지, 어떤 아이인지 알기까지 얼마나 남았는지 적는다.
 function learnedRow(s, r) {
   const l = r.learned,
     good = l.like > 0,
     a = l.about,
-    head = l.half ? (good ? '원래는 이런 걸 좋아한다' : '자주 하면 싫어한다') : good ? '이런 걸 좋아한다!' : '이런 건 싫어한다',
+    head = tell(s, '{아이}을/를 하나 더 알았어요!'),
+    // 알게 된 것이 보기에 어떻게 보이는지는 처음 몇 번만 적는다.
+    next = l.half || Object.values(s.known || {}).filter(Boolean).length > 3 ? '' : `<br><small>${tell(s, `이런 보기에는 이제 ‘{아이}이/가 ${good ? '좋아할' : '싫어할'} 거예요’라고 적혀요.`)}</small>`,
     left = a ? a.need - a.have : 0,
     // 성향의 이름이 드러난 날에는 바로 뒤에 이름표가 크게 나온다.
     pips =
@@ -2039,8 +2140,8 @@ function learnedRow(s, r) {
         ? `<small class="fl-sense"><i role="img" aria-label="다섯 칸 가운데 ${a.have}칸">${Array.from({ length: a.need }, (_, n) => `<u${n < a.have ? ' class="on"' : ''}></u>`).join('')}</i>${left <= 2 ? tell(s, '조금만 더 보면 {아이}이/가 어떤 아이인지 알 것 같아요') : `‘${a.ask}’ ${['', '한', '두', '세', '네', '다섯'][left] || left} 번쯤 더 겪어 보면 알아요`}</small>`
         : ''
   return (
-    `<p class="fl-extra learn ${good ? 'yes' : 'no'}">${icon(good ? 'heart' : 'alert', 22)} <span><b>${head}</b> ${l.text}` +
-    (l.half ? '' : likedChips(s, r)) +
+    `<p class="fl-extra learn new ${good ? 'yes' : 'no'}">${icon(good ? 'heart' : 'bookmark', 26)} <span><b>${head}</b><br>${l.text}` +
+    next +
     (r.unlike ? `<br><small>${r.unlike}</small>` : '') +
     `${pips}</span></p>`
   )
@@ -2098,7 +2199,7 @@ function resultView(r, next = render) {
     // 큰일이 끝난 장에서는 알게 된 일과 성향의 이름을 한 칸에 적는다.
     (found && ended
       ? `<p class="fl-extra learn ${r.learned.like > 0 ? 'yes' : 'no'}">${icon(natureIcons[found.key], 24)} <span><b>${found.name}</b> <small class="fl-count">알아낸 성향 ${natureCount(s)}/${natures.length}</small><br>${r.learned.text} <b>앞으로는</b> ${found.tip}</span></p>`
-      : (r.learned && !ended ? learnedRow(s, r) : '') + (apart ? '' : nature)) +
+      : apart ? '' : nature) +
     (r.thing ? homeShelf.chip(r.thing) : '') +
     (r.near && !ended ? `<p class="fl-extra">${icon('hand', 18)} <span>${r.near}</span></p>` : '') +
     (r.tip && !ended ? `<p class="fl-extra learn">${icon('hand', 18)} ${r.tip}</p>` : '') +
@@ -2108,27 +2209,27 @@ function resultView(r, next = render) {
   // 자동으로 아주 빠르게 볼 때도 큰일이 시작된 날과 끝난 날은 덜 줄인다.
   const stay = !!r.affair && (r.affair.was == null || !!r.affair.over),
     heat = ended ? '' : affairRow(r.affair),
-    // 크게 보여 준 것은 아래 칩에서 뺀다.
-    rest = (r.moved || []).filter(([key]) => key !== big?.key),
-    moves = ready ? movedChips(s, rest) : [],
-    // 큰일이 끝난 날은 크게 움직인 것 셋과 돈만 작게 적는다. 다 적으면 끝이 셈으로 보인다.
-    gauges = size === 'mid' ? gaugeRows(s, rest) : ready ? chipRow(ended ? moves.filter((c, i) => i < 3 || moneyKeys.includes(c.key)) : moves) : ''
+    known = r.learned && !ended ? learnedRow(s, r) : '',
+    // 크게 보여 준 것은 여기서 뺀다. 큰일이 끝난 날은 끝이 셈으로 보이지 않게 모두 접어 둔다.
+    [gauges, fold] = ready ? changeRows(s, r, big, ended) : ['', '']
   // 짧은 결과는 글만 읽고 넘어가고, 글이 길거나 큰일이 움직였으면 막대까지 볼 틈을 준다.
   // 막대와 숫자는 읽는 것이 아니라 훑는 것이라 한글만 센다.
   const slow = stay ? Math.max(0.36, reading()) : reading(),
     much = heat || big ? 0.5 : limit((r.then.length - 90) / 40, 0, 1),
-    look = (gauges.split('<li').length - 1) * 150 * much + bareText(heat).replace(/[^가-힣]/g, '').length * 55 + bareText(extra).length * 42,
+    look = (gauges.split('<li').length - 1) * 150 * much + bareText(heat).replace(/[^가-힣]/g, '').length * 55 + bareText(known + extra).length * 42,
     wait = Math.max(2500, r.then.length * 130, Math.min(14000, text.ms + 200 + r.then.length * 36 + look)) * slow,
     fill = calm() ? 0 : 900 * (goes ? Math.max(0.35, slow) : 1),
     hush = calm() ? 0 : fill / 3
   $('under').innerHTML =
     `<div class="fl-result hold ${size}">` +
     (ended ? endRows(r) : '') +
+    known +
+    (ready && !ended ? causeRow(s, r) : '') +
     (big ? bigBar(big) : '') +
     heat +
     gauges +
-    (ready && !ended ? causeRow(s, r) : '') +
     extra +
+    fold +
     btn('확인', () => tap(), 'gold wide fl-next') +
     '</div>'
   const box = $('under').querySelector('.fl-result'),
@@ -2156,6 +2257,8 @@ function resultView(r, next = render) {
   const seen = () => {
     if (step === 'done') return
     step = 'done'
+    // 아이를 하나 더 알아낸 날에는 소리가 한 번 더 난다.
+    if (known) flowWait(big ? 700 : 320, () => sfx('heart'), true)
     if (goes) flowWait(Math.max(900 * slow, wait - text.ms * slow), next).page = true
     else requestAnimationFrame(() => button.isConnected && bringUp(button))
   }
@@ -2298,6 +2401,11 @@ function nudgeSheet() {
   $('stamp').innerHTML = ''
   $('week').innerHTML = ''
   sfx('page')
+  for (const n of list) {
+    const raw = nudges.find((x) => x.id === n.id)
+    n.ask = notYet(raw, raw)
+  }
+  weighPicks(list, false)
   $('caption').innerHTML = `<div class="capHead">이번 달, 한 번은 내가 나설 수 있다</div><p class="fl-text">${tell(s, '보고만 있기 답답하면 하나를 골라서 한다. {아이}이/가 좋아할지 싫어할지는 해 봐야 안다.')}</p>`
   $('under').innerHTML =
     '<div class="fl-picks" style="--wait:0ms">' +

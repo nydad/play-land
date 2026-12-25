@@ -5,10 +5,10 @@
 const autoKey = 'kipsi-auto',
   stopKey = 'kipsi-stop-season',
   // 따로 고르지 않았으면, 방향을 내가 정할 때는 세 달 결과에서 멈추고 끝까지 맡기면 멈추지 않는다.
-  stopsAt = (mode) => read(stopKey, null) ?? mode !== 'all'
+  stopsAt = (mode) => mode !== 'big' && (read(stopKey, null) ?? mode !== 'all')
 const auto = {
   on: false,
-  mode: 'all', // all 끝까지 맡기기, once 한 계절만 맡기기, mine 방향은 내가
+  mode: 'all', // all 끝까지 맡기기, big 큰일만 보기, once 한 계절만 맡기기, mine 방향은 내가
   way: 'balance',
   from: null, // 한 계절만 맡기기를 켠 달. 그 뒤의 세 달 결과에서 꺼진다
   clock: 0, // 자동이 보낸 시간. 시험할 때는 flow.warp 만큼 빨리 간다
@@ -20,7 +20,7 @@ const autoOn = () => auto.on
 const autoAsks = (s) => roll(s, 'auto/ask/' + s.omen?.id, 0) < ({ study: 0.35, balance: 0.7, like: 0.9, easy: 0.2, save: 0.5 }[auto.mode === 'mine' ? 'balance' : auto.way] ?? 0.6)
 // 아주 빠르게는 자동일 때만 더 줄인다. 손으로 할 때의 빠르기는 그대로다.
 const autoHurry = (by) => (auto.on && flow.speed === 3 ? by : 1)
-const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
+const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel, autoRush } = (() => {
   const wayOf = (key) => autoWays.find((w) => w.key === key) || autoWays[1]
   const wayPics = {
     study: 'study',
@@ -61,6 +61,43 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     if (item.crisis) return (e.level || 1) > 2 && !openStory(s, item).warm
     if (!now?.beats?.some((b) => b.id === item.id)) return false
     return (a.count || 0) >= (a.shape ? affairBeatsOf(a.id, a.shape) : 99) || a.step >= now.beats.length
+  }
+  // ‘큰일만 보기’에서 멈춰 보여 주는 것. 나머지는 같은 부모가 고른 것으로 치고 넘어간다.
+  const shown = ['marks', 'mock', 'school', 'highday', 'apply', 'exam', 'decisions', 'wait', 'additional', 'regular', 'end', 'retake']
+  const isBig = (item) => shown.includes(item.kind) || (item.kind === 'story' && heavyDay(item))
+  // 다음 큰일까지 날짜를 넘긴다. 넘겼으면 그 화면을 열고 true. week 는 흐르는 화면에서 불렀나.
+  function autoRush(week = false) {
+    if (!auto.on || auto.mode !== 'big' || !s || s.end || preview || hands) return false
+    const first = current(s)
+    if (first ? isBig(first) : !week) return false
+    const from = s.turn,
+      way = autoPolicy(auto.way)
+    let papers = []
+    for (let n = 0; n < 9000 && !s.end && !papers.length; n++) {
+      const item = current(s)
+      if (item) {
+        if (isBig(item)) break
+        try {
+          autoItem(s, item, way)
+        } catch (error) {
+          console.error(error)
+        }
+        if (s.queue[0] === item) s.queue.shift()
+        s.unread = null
+        continue
+      }
+      const beat = weekTick(s)
+      // 점수를 확인하는 화면이 따로 없는 성적표만 종이로 보여 준다.
+      papers = beat.slips.filter((p) => p.kind === 'exam' && !s.queue.some((q) => q.kind === 'marks'))
+      if (signNow(s) && autoAsks(s)) askSign(s)
+    }
+    s.papers = papers
+    s.unsaid = null
+    save()
+    if (s.turn - from > 1) announce(`${stamp({ turn: from })}에서 ${stamp(s)}로 넘어왔어요`)
+    if (papers.length) flowView()
+    else render()
+    return true
   }
   // 손으로 맞추는 놀이. 자동일 때는 첫 장을 보여 준 다음 셈으로 끝내고, 어떻게 됐는지 한 장으로 보여 준다.
   const games = [
@@ -556,7 +593,8 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
             ? limit(2000 + size * 55, 3500, 28000)
             : limit(250 + size * 25, 700, p.brief ? 5000 : 7000)
     // 8년을 본 끝에 나오는 졸업 장면은 아주 빠르게로 보던 사람도 읽을 수 있게 덜 줄인다.
-    return time * (p.page ? Math.max(0.45, reading()) : reading())
+    // 큰일만 보는 사람은 한 판을 20분 안에 끝내려는 사람이라 조금 빨리 읽는다.
+    return time * (p.page ? Math.max(0.45, reading()) : reading() * (auto.mode === 'big' ? 0.75 : 1))
   }
   // 아무리 빨라도 무엇을 골랐는지는 눈에 들어와야 한다. 까닭이 길면 그만큼 더 짚고 있는다.
   const aimTime = (p) =>
@@ -615,7 +653,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     tag.innerHTML = '<i></i><b></b>'
     document.body.append(bar, hand, tag)
   }
-  const label = () => (auto.mode === 'mine' ? '방향은 내가' : auto.mode === 'once' ? '한 계절만' : wayOf(auto.way).name)
+  const label = () => (auto.mode === 'big' ? '큰일만' : auto.mode === 'mine' ? '방향은 내가' : auto.mode === 'once' ? '한 계절만' : wayOf(auto.way).name)
   // 띠에는 누가 하고 있는지와 부모가 끼어들 버튼 하나만 둔다.
   function drawBar() {
     const p = plan || {},
@@ -1093,7 +1131,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     dispatchEvent(new Event('resize'))
   }
   // 졸업까지 걸리는 시간. 초5 3월부터 졸업하는 날까지 세 집을 자동으로 돌려 재어 보니 보통은 72~80분, 아주 빠르게는 15분이었다.
-  const lasts = { normal: '1시간 15분', fast: '15분' }
+  const lasts = { normal: '1시간 15분', fast: '15분', big: '20분' }
   function autoSheet(mode = auto.mode, way = auto.way) {
     // 휴대폰에서는 고를 것부터 한 화면에 놓고, 긴 설명은 눌러서 편다.
     const small = innerWidth <= 810
@@ -1111,12 +1149,14 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     }
     const modes = [
       ['mine', 'compass', '방향은 내가', '세 달마다 방향을 정할 때와 큰일이 생긴 날에만 멈춰요. 나머지는 저절로 가요.'],
+      ['big', 'alert', '큰일만 보기', `큰일, 시험 성적, 원서와 발표, 결말만 보여 줘요. 나머지는 알아서 고르고 건너뛰어요. 화면을 누르면 거기서부터 직접 해요.`],
       ['once', 'calendar', '한 계절만 맡기기', '다음 세 달 결과가 나올 때까지만 대신 골라요. 결과가 나오면 저절로 꺼져요.'],
       ['all', 'play', '끝까지 맡기기', '졸업하는 날까지 전부 대신 골라요. 드라마처럼 보기만 하면 돼요.'],
     ].filter(([key]) => key !== 'once' || small || mode === 'once') // 넓은 화면의 창은 전과 같이 둘이다
     const time = `빠르기가 ‘보통’이면 졸업까지 약 ${lasts.normal}, ‘아주 빠르게’면 약 ${lasts.fast} 걸려요. 초등학교와 중학교는 큰일 위주로 빨리 지나가요. 작은 일까지 다 보려면 빠르기를 ‘천천히’로 바꾸세요. 보다가 언제든 직접 고르거나 끌 수 있어요.`
     const quick = {
         mine: '세 달에 한두 번쯤 멈춰요.',
+        big: `빠르기가 ‘보통’이면 졸업까지 약 ${lasts.big} 걸려요.`,
         once: '빠르기가 ‘보통’이면 몇 분이면 끝나요.',
         all: `빠르기가 ‘보통’이면 약 ${lasts.normal} 걸려요.`,
       }[mode],
@@ -1166,7 +1206,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       `<div class="au-sheet"><p>나 대신 고르고 눌러 줘요. 무엇을 왜 골랐는지도 그때그때 보여 줘요.</p>` +
         `<div class="au-modes" role="radiogroup" aria-label="얼마나 맡길까">${modes
           .map(([key, pic, name, line]) =>
-            card(mode === key, icon(pic, 30), small ? name.replace(/ 맡기기$/, '') : name, line, () => again(key, way), 'au-mode')
+            card(mode === key, icon(pic, 30), small ? name.replace(/ (맡기기|보기)$/, '') : name, line, () => again(key, way), 'au-mode')
           )
           .join('')}</div>` +
         (small ? `<p class="au-say">${modes.find(([key]) => key === mode)[3].replace(/ 드라마처럼.*$/, '')} <b>${quick}</b></p>` : '') +
@@ -1177,7 +1217,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
               )
               .join('')}</div><p class="au-line">${wayOf(way).line}</p>`
           : `<p class="au-line">큰일은 처음 생긴 날 물어보고, 끝나기 전에 한 번 더 묻기도 해요. 고등학교와 과목을 고르는 날, 이사하는 날, 원서 쓰는 날에도 멈춰서 기다려요.</p>`) +
-        `${mode === 'once' ? '' : halt}${small ? '' : `<p class="small">${time}</p>`}<div class="au-go">${start}${off}</div>` +
+        `${['once', 'big'].includes(mode) ? '' : halt}${small ? '' : `<p class="small">${time}</p>`}<div class="au-go">${start}${off}</div>` +
         (small ? fold('걸리는 시간과 빠르기', `<p class="small">${time}</p>`) : '') +
         (deeds.length
           ? ((body) => (small ? fold(`자동 플레이가 고른 큰일 ${deeds.length}가지`, body) : `<h3>자동 플레이가 고른 큰일</h3>${body}`))(
@@ -1198,7 +1238,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       () => autoSheet(),
       'au-chip' + (auto.on ? ' au-live' : '')
     )
-  const autoLabel = () => (auto.mode === 'mine' ? '방향과 큰일은 내가 정해요.' : auto.mode === 'once' ? '다음 세 달 결과까지만 맡겨요.' : `‘${label()}’ 부모가 골라요.`)
+  const autoLabel = () => (auto.mode === 'mine' ? '방향과 큰일은 내가 정해요.' : auto.mode === 'big' ? '큰일만 보고 나머지는 건너뛰어요.' : auto.mode === 'once' ? '다음 세 달 결과까지만 맡겨요.' : `‘${label()}’ 부모가 골라요.`)
   // 화면 아래에서 띠가 차지하는 높이. 넓은 화면의 띠는 바닥에서 조금 떠 있어서 그 틈까지 센다.
   const autoRoom = () =>
     auto.on && bar?.offsetHeight && view !== 'start' && view !== 'prologue' ? innerHeight - bar.getBoundingClientRect().top : 0
@@ -1227,9 +1267,22 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       true
     )
     addEventListener('wheel', () => auto.on && (touched = performance.now() + 900), { passive: true })
-    const mode = ['mine', 'once'].includes(old?.mode) ? old.mode : 'all'
+    // 큰일만 보다가 화면을 누르면 거기서 멈추고 그때부터 내가 한다. 밀어서 읽는 것은 누른 것으로 치지 않는다.
+    addEventListener(
+      'click',
+      (e) => {
+        if (!auto.on || auto.mode !== 'big' || !e.isTrusted || view === 'start' || view === 'prologue' || !s || s.end || e.target.closest('#auto, #pop, header')) return
+        turn(false)
+        announce('자동을 멈췄어요. 여기서부터 직접 하면 돼요.')
+        // 넘기려고 누른 것이 그 자리의 보기까지 고르지 않게 한다.
+        e.stopPropagation()
+        e.preventDefault()
+      },
+      true
+    )
+    const mode = ['mine', 'once', 'big'].includes(old?.mode) ? old.mode : 'all'
     if (old?.on) turn(true, mode, wayOf(old.way).key, old.from ?? null)
     else if (old) Object.assign(auto, { mode, way: wayOf(old.way).key })
   }
-  return { autoBoot, autoSheet, autoRoom, autoChip, autoLabel }
+  return { autoBoot, autoSheet, autoRoom, autoChip, autoLabel, autoRush }
 })()

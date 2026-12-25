@@ -311,7 +311,7 @@ const homeLines = [
     t: '셋이 모처럼 시간이 맞아 수성못에 갔는데 월요일이라 음악분수가 쉬는 날이었다. 오리배만 타고 왔다.' },
   { act: 'town', town: 4, st: [1, 2], months: [7, 8], place: 'street', who: 'me', face: 'sulky',
     run: 'rest', emote: '땀', light: 'day',
-    t: '대구가 37도였다. 양산을 쓰자고 하니 {아이}은/는 창피하다고 싫단다. 만촌네거리쯤 가니까 더운지 슬쩍 양산 밑으로 들어온다.' },
+    t: '대구가 37도였다. 양산을 쓰자고 하니 {아이}이/가 “창피해. 혼자 써” 한다. 만촌네거리쯤 가니까 더운지 슬쩍 양산 밑으로 들어온다.' },
   { act: 'town', town: 4, st: [1, 2], if: (s) => lessonsOf(s) > 0, months: [4, 5, 6, 7, 8, 9],
     place: 'door', who: 'partner', face: 'cheer', run: 'cheer', emote: '!', light: 'night', fx: '짝신뢰+1',
     t: '2호선에서 {아이}이/가 야구 보고 오는 사람들을 만났다며 오늘 이겼다고 신나서 들어왔다. {짝}은/는 중계를 다 봐 놓고 몰랐던 척해 줬다.' },
@@ -688,7 +688,7 @@ const homeLines = [
     t: '셋 셀 동안 나오라고 하고 셋까지 셌는데 {아이}이/가 안 나왔다. 더 할 말도 없어서 그냥 부엌으로 갔다.' },
   { act: 'mood', mood: '짜증-', st: [1, 2], place: 'kitchen', who: 'me', face: 'uneasy', run: 'talk',
     emote: '땀', light: 'night',
-    t: '{아이}이/가 저녁 언제 먹냐고 묻고는 얼른 그냥 물어본 거라고 한다. 내가 하도 짜증을 내서 애가 눈치를 본다.' },
+    t: '“저녁 언제 먹어? 아니, 그냥 물어본 거야.” {아이}이/가 묻다 말고 내 얼굴을 본다. 내가 하도 짜증을 내서 애가 눈치를 본다.' },
   { act: 'mood', mood: '짜증-', place: 'office', who: 'boss', run: 'talk', emote: '땀', light: 'day',
     t: '회의 중에 그래서 한다는 거냐 만다는 거냐 하고 짜증을 냈다. 다들 조용해졌다. 박 부장이 끝나고 잠깐 보자고 했다.' },
   { act: 'mood', mood: '짜증-', st: [0, 1, 2], place: 'kitchen', who: 'meOnly', run: 'rest', emote: '!',
@@ -1251,7 +1251,7 @@ const homeLines = [
 
   // 무거운 일이 있던 주: 중학교
   { act: 'hush', st: [1], place: 'room', who: 'child', face: 'quiet', run: 'rest', light: 'night',
-    t: '{아이}이/가 방문을 열어 놓고 자겠다고 한다. 잠들 때까지 거실에 텔레비전을 작게 켜 놓고 앉아 있었다.' },
+    t: '“오늘은 문 열어 놓고 잘래.” {아이}이/가 말했다. 잠들 때까지 거실에 텔레비전을 작게 켜 놓고 앉아 있었다.' },
   { act: 'hush', st: [1], place: 'room', who: 'friend', face: 'quiet', run: 'rest',
     t: '{친구}이/가 와서 {아이} 옆에 있다가 갔다. {아이}이/가 힘들어하는 걸 알고 온 것 같다. 내일 또 와도 되냐고 하길래 매일 와도 된다고 했다.' },
   { act: 'hush', st: [1, 2], place: 'kitchenNight', who: 'meOnly', light: 'night',
@@ -1274,7 +1274,7 @@ const homeLines = [
 
   // 무거운 일이 있던 주: 고등학교
   { act: 'hush', st: [2], place: 'room', who: 'me', face: 'quiet', run: 'rest', light: 'night', fx: '신뢰+1',
-    t: '{아이}이/가 잠깐 옆에 있다 가라고 한다. 빨래를 들고 들어가 옆에서 갰다. 다 갰는데도 좀 더 앉아 있었다.' },
+    t: '“잠깐만 여기 있다 가.” {아이}이/가 그러길래 빨래를 들고 들어가 옆에서 갰다. 다 갰는데도 좀 더 앉아 있었다.' },
   { act: 'hush', st: [2], if: (s) => !s.sat, place: 'dinner', who: 'me', face: 'home', run: 'talk',
     t: '저녁 먹을 때는 성적 얘기를 안 하기로 했더니 {아이}이/가 어릴 때 키우던 달팽이 얘기를 꺼냈다. 이름이 생각 안 나서 옛날 사진까지 찾아봤다.' },
   { act: 'hush', st: [2], months: [2, 3, 4, 5, 6, 7, 9, 10, 11, 12], if: (s) => !s.sat, place: 'gate',

@@ -2,6 +2,27 @@
 // 저절로 지나가는 작은 일. 짝이나 아이가 한 날의 글을 이야기마다 따로 적어 둔다. 내가 한 날은 이야기 파일의 글을 그대로 쓴다.
 // what 은 무슨 일인지, pick 은 짝이 고른 보기(이야기 파일에 적힌 차례), did 는 짝이 어떻게 했는지, kid 는 아이가 알아서 했을 때의 pick 과 did.
 // 무엇이 작은 일인지는 calendar.js 의 isLight 가 이야기의 무게로 정한다.
+// 아이가 골라 온 사진이 몇 월 무슨 날 것인지. 그날 이야기를 두 문장쯤 붙인다. 제목만 적으면 무슨 사진인지 모른다.
+function photoDay(s, r) {
+  const head = `{아이}이/가 ${month(r)}월 사진을 골라서 들고 왔다. `
+  // 초5 첫날 가정통신문을 쓰던 저녁. 앨범에는 아이 말과 그 뒤의 일이 화살표로 이어져 있다.
+  if (r.title === '부모님이 바라는 장래 희망') {
+    const hope = s.flags.hope ? `내가 ‘${s.flags.hope}’${particle(s.flags.hope, '이라고/라고')} 썼더니 {아이}이/가 옆에서 들여다봤다.` : '{아이}이/가 옆에 붙어 앉아서 내가 뭐라고 쓰나 들여다봤다.'
+    return tell(s, head + '가정통신문을 쓰던 저녁이다. ‘부모님이 바라는 장래 희망’ 칸에 ' + hope)
+  }
+  // 따옴표 안에서는 자르지 않는다.
+  const parts = []
+  for (const bit of String(r.body).replace(/([.!?”])\s+/g, '$1\n').split('\n')) {
+    const open = parts.length && parts.at(-1).split('“').length > parts.at(-1).split('”').length
+    open ? (parts[parts.length - 1] += ' ' + bit) : parts.push(bit)
+  }
+  let day = parts[0]
+  for (const bit of parts.slice(1)) {
+    if (day.length >= 45 || day.length + bit.length > 95) break
+    day += ' ' + bit
+  }
+  return tell(s, head + `‘${r.title.replaceAll('‘', '“').replaceAll('’', '”')}’ 사진이다. `) + day
+}
 const handedBook = {
   'a-dream': {
     pick: 0,
@@ -1112,7 +1133,7 @@ const passScreens = (() => {
         r && {
           who: 'child',
           open: '내가 고르기',
-          what: tell(s, `냉장고에 붙일 올해 사진을 고르는 날이다. {아이}이/가 ‘${r.kept.title}’ 사진을 골라서 들고 왔다.`),
+          what: tell(s, '냉장고에 붙일 올해 사진을 고르는 날이다. ') + photoDay(s, r.kept),
           scene: { place: 'fridge', who: 'child', face: 'home' },
           take() {
             const k = keepPhoto(s)

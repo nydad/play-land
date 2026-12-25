@@ -2623,10 +2623,10 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
       num = r.cash ? wonText : String,
       told = d ? `${num(r.was)}에서 ${num(r.now)}${unit}` : `${num(r.now)}${unit} 그대로`
     return `<li class="sm-tile" data-good="${good}" data-hot="${hot ? 1 : ''}" data-cash="${r.cash ? 1 : ''}" style="--a:${limit(r.was)}%;--b:${limit(r.now)}%" data-down="${d < 0 ? 1 : ''}">
-      <span class="sm-who">${r.key === '피로' ? face('child', hot ? 'sleepy' : 'home', 24) : pic(r.img, 20)}<b>${r.name}</b>${r.cash ? `<i aria-hidden="true">${num(r.was)} →</i>` : ''}</span>
+      <span class="sm-who">${r.key === '피로' ? face('child', hot ? 'sleepy' : 'home', 24) : pic(r.img, 20)}<b>${r.name}${r.cash ? ', 지금' : ''}</b></span>
       <span class="sn-say">${told}</span>
       <span class="sm-num" aria-hidden="true">${r.cash ? `<b>${num(r.now)}</b><small>만 원</small>` : `<i>${num(r.was)}</i><u>→</u><b>${num(r.now)}</b>`}</span>
-      <span class="sm-went" data-good="${good}" data-down="${d < 0 ? 1 : ''}" aria-hidden="true"><em class="sn-delta" data-good="${good}">${d ? (d > 0 ? '▲' : '▼') + sizeOf(d) + (r.cash ? '만' : '') : '그대로'}</em>${gauges[r.key] ? gaugeFrame(r.key) : ''}</span>
+      <span class="sm-went" data-good="${good}" data-down="${d < 0 ? 1 : ''}" aria-hidden="true"><em class="sn-delta" data-good="${r.cash ? '' : good}">${!d ? '그대로' : r.cash ? `${agoShort()} ${num(r.was)}만 원` : (d > 0 ? '▲' : '▼') + sizeOf(d)}</em>${gauges[r.key] ? gaugeFrame(r.key) : ''}</span>
     </li>`
   }
   // 한 줄만 적는다. 급한 것부터: 위험한 피곤함, 다시 묻는 까닭, 이어지는 큰일, 지킨 약속, 새로 안 것.

@@ -55,6 +55,7 @@ const known = {
   'stories-v.js': 'storiesV',
   'stories-w.js': 'storiesW',
   'stories-q2.js': 'storiesQ2',
+  'stories-z2.js': 'storiesZ2',
 }
 // 흐르는 한 줄을 모아 둔 파일
 const isLines = (f) => f.startsWith('feed') || f.startsWith('after') || f === 'slides.js'
@@ -415,7 +416,7 @@ for (const file of files.filter((f) => !isLines(f))) {
   const prefix = { 'crises.js': 'h-', 'once.js': 'o-', 'fund.js': 'u-', 'thinglist.js': 't-' }[file] || (file.match(/stories-(\w)/)?.[1] || 'w') + '-',
     // 예전 이야기에서 옮겨 온 두 갈래는 예전 id 를 그대로 쓴다.
     // stories-q.js 는 고등학교에 들어간 뒤의 이야기라 stories-g.js 와 같은 앞글자를 쓴다.
-    ours = (id) => id.startsWith(file === 'stories-q.js' ? 'g-' : file === 'stories-q2.js' ? 'q2-' : prefix) || (file.startsWith('affairs-') && /^(a-left|c-bully)/.test(id))
+    ours = (id) => id.startsWith(file === 'stories-q.js' ? 'g-' : file === 'stories-q2.js' ? 'q2-' : file === 'stories-z2.js' ? 'z2-' : prefix) || (file.startsWith('affairs-') && /^(a-left|c-bully)/.test(id))
   for (const e of list) {
     const at = `${file} ${e.id}`
     total++

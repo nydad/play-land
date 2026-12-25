@@ -521,14 +521,105 @@ function hushQueue(s, now) {
   s.queue = s.queue.filter((q) => !shifted.includes(q))
   s.due.push(...shifted.filter((q) => !staleBy(storyOf(q.id), s.turn + 1)).map((q) => ({ id: q.id, turn: s.turn + 1, from: q.from })))
 }
+// ── 큰일이 없는 2학기의 짧은 줄기 ── 글은 story/stories-z2.js 에 있다.
+// 초5부터 중2까지, 9월에서 이듬해 1월 사이에 큰일이 하나도 없는 집에 네 걸음짜리 이야기가 하나 온다. 세기도 끝의 좋고 나쁨도 없다.
+//   s.yarn  { id, step 다음 걸음, at 마지막으로 고른 주, how [걸음마다 고른 자리], told 앞에서 고른 것 }     s.yarns  { 이름: 끝난 달 }
+const yarnKeys = {
+  shoes: (s) => s.affairs?.granny == null,
+  // 학교에 가는 날이 있어야 한다. 겨울방학 전에 끝나게 10월까지만 연다.
+  desk: (s) => month(s) < 11,
+  work: () => true,
+  meal: () => true,
+}
+const yarnGaps = [0, 2, 1, 2]
+const isYarn = (q) => q.kind === 'story' && String(q.id).startsWith('z2-')
+// 이 이야기들로 멈춘 만큼 섞어 뽑는 이야기가 덜 온다(calendar.js 의 late).
+const yarnOwes = (s) => (s.flags.yarnGave || 0) < Object.keys(s.seen).filter((id) => id.startsWith('z2-')).length
+// 이달에 잡아 둔 단발 이야기도 온 만큼 자리를 내준다. 소소한 하루는 내주지 않는다. 뒤가 이어지거나 달이 정해진 이야기는 그대로 두고, 내준 이야기는 나중에 다시 뽑힐 수 있다.
+// 요 두 주 사이에 고른 일이 있을 때만 비운다. 안 그러면 고를 일이 몇 주씩 빈다.
+function giveWay(s) {
+  if (!yarnOwes(s) || weekNo(s) - (s.acted ?? -9) > 2) return
+  const at = s.queue.findIndex((q) => {
+    const e = q.kind === 'story' && !q.from && !q.affair && !q.crisis && !q.play && q.week >= s.week && storyOf(q.id)
+    return e && !e.small && !e.must && !e.at && !e.day && !e.big && !e.arc && !e.chain && !e.photo && e.money == null && !isYarn(q) && !passesBy(s, q) && !followsUp(e) && !strand(e.id) && !kinTale(e) && !everyHome.includes(e.id) && !firstTime.includes(e.id) && !e.pick.some((p) => p.next || p.risk?.next || p.high)
+  })
+  if (at < 0) return
+  s.queue.splice(at, 1)
+  s.flags.yarnGave = (s.flags.yarnGave || 0) + 1
+}
+function openTale(s, id, from) {
+  s.queue.unshift({ kind: 'story', id, week: s.week, ...(from ? { from } : {}) })
+  if (s.stops?.length) s.stops[s.stops.length - 1]++
+  s.lastStory = s.turn
+  return true
+}
+// 이번 주에 다른 일이 있거나 시험 주면 다음 주로 미룬다.
+const weekTaken = (s) => examWeek(s) === s.week || awayNow(s) || s.queue.some((q) => q.kind !== 'season' && q.week === s.week && !passesBy(s, q))
+// 벌어지고 있는 줄기가 있으면 다음 걸음을 줄에 세우고 true 를 준다.
+function yarnWeek(s) {
+  const y = s.yarn
+  if (!y) return false
+  if (s.queue.some(isYarn)) return true
+  while (y.step <= 4 && s.seen[`z2-${y.id}-${y.step}`] != null) y.step++
+  const page = storyOf(`z2-${y.id}-${y.step}`),
+    wait = weekNo(s) - y.at - (yarnGaps[y.step - 1] || 0)
+  // 여덟 주를 넘게 못 이은 줄기는 접는다. 끝난 줄기는 다시 오지 않는다.
+  if (!page || wait > 8 || s.sat) {
+    ;(s.yarns ||= {})[y.id] = s.turn
+    s.yarn = null
+    return false
+  }
+  if (wait >= 0 && fits(s, page) && !awayNow(s) && examWeek(s) !== s.week && (wait > 2 || !weekTaken(s))) openTale(s, page.id, y.told)
+  return true
+}
+function startYarn(s) {
+  const at = s.turn % 12,
+    from = s.turn - at + 6
+  if (year(s) > 5 || at < 6 || at > 8 || s.yarn || s.sat || typeof storiesZ2 === 'undefined') return false
+  // 이 학기에 벌써 큰일이나 줄기를 겪었거나, 1월 안에 큰일이 올 집은 기다린다.
+  if ((s.affairEnd ?? -99) >= from * 4 || Object.values(s.yarns || {}).some((t) => t >= from)) return false
+  if (s.affairPlan?.some((p) => p.turn > s.turn && p.turn <= from + 4)) return false
+  if (s.turn < from + Math.floor(roll(s, 'yarn/when/' + from, 0) * 2) || weekTaken(s)) return false
+  const rank = (id) => roll(s, 'yarn/' + id, 0) + (s.flags.met?.includes(`z2-${id}-1`) ? 1 : 0),
+    [id] = Object.keys(yarnKeys)
+      .filter((id) => s.yarns?.[id] == null && yarnKeys[id](s) && s.seen[`z2-${id}-1`] == null)
+      .sort((a, b) => rank(a) - rank(b))
+  if (!id || !fits(s, storyOf(`z2-${id}-1`))) return false
+  s.yarn = { id, step: 1, at: weekNo(s), how: [], told: null }
+  return openTale(s, `z2-${id}-1`)
+}
+// ── 통장이 오래 마이너스인 집 ──
+// 세 달을 넘게 마이너스면 사람 장면이 하나씩 온다. 여덟 달은 띄우고 한 집에 셋까지다. 장면을 본 집이 0원 위로 올라온 달에는 후련한 날이 한 번 온다.
+const purseTales = ['z2-red-fee', 'z2-red-mart', 'z2-red-mate']
+function purseWeek(s) {
+  if (year(s) > 8 || s.sat || s.week > 2 || typeof storiesZ2 === 'undefined' || s.queue.some((q) => isYarn(q) || q.crisis) || weekTaken(s)) return false
+  const met = purseTales.filter((id) => s.seen[id] != null),
+    last = Math.max(-99, ...met.map((id) => s.seen[id]))
+  if (!s.streak.red) return met.length > 0 && s.현금 >= 10 && s.turn > last && s.seen['z2-black'] == null && !dormTerm(s) ? openTale(s, 'z2-black') : false
+  // 한도가 차거나 월급날에 싸운 고비가 막 지나간 집에는 돈 얘기를 바로 또 하지 않는다.
+  const sore = ['h-broke', 'h-broke-again', 'h-limit', 'h-ring'].some((id) => s.turn - (s.seen[id] ?? -99) < 4)
+  if (s.streak.red <= 3 || s.현금 > -30 || s.turn - last < 8 || sore) return false
+  // 학원에 다니는 동안에만 오는 장면은 조금 앞에 세운다.
+  const rank = (id) => roll(s, 'purse/' + id, 0) * (id === 'z2-red-fee' ? 0.5 : 1)
+  const [id] = purseTales
+    .filter((id) => !met.includes(id) && fits(s, storyOf(id)) && (id === 'z2-red-mate' ? !on(s, 'moonlight') : !dormTerm(s)))
+    .sort((a, b) => rank(a) - rank(b))
+  return id ? openTale(s, id) : false
+}
 // 한 주가 지날 때마다 부른다. 세기를 옮기고, 때가 된 다음 이야기를 줄에 세운다.
 function affairWeek(s) {
   if (typeof collegeNights === 'function') collegeNights(s)
+  giveWay(s)
   if (!s.affair) {
     hushQueue(s)
     if (s.nap) return wakeNap(s)
+    // 짧은 줄기가 오는 동안에는 큰일이 끼어들지 않는다.
+    if (yarnWeek(s)) return
     // 여는 이야기가 줄에 서 있으면 고를 때까지 기다린다.
-    return s.queue.some((q) => q.affair) ? undefined : startAffair(s)
+    if (s.queue.some((q) => q.affair)) return
+    startAffair(s)
+    if (!s.omen && !s.queue.some((q) => q.affair)) startYarn(s) || purseWeek(s)
+    return
   }
   const a = s.affair,
     e = affairOf(s)
@@ -1030,7 +1121,7 @@ function slideSaid(s, { id, kind, n, was, way = slideWay(s, id, kind) }) {
     why = e[way + 'Why'],
     list = [typeof why === 'function' ? why(s) : why].flat(),
     now = Math.round(s[e.key])
-  return { why: tell(s, list[e.brief[way] ? n - 1 : 0] ?? e.brief[way], { 값: now, 앞값: was, 남은: Math.max(1, e.safe - now) }) }
+  return { why: tell(s, list[e.brief[way] ? n - 1 : 0] ?? [e.brief[way]].flat()[n % [e.brief[way]].flat().length], { 값: now, 앞값: was, 남은: Math.max(1, e.safe - now) }) }
 }
 // 월말 셈으로 수가 달라졌으면 글의 수도 맞춘다. 그 셈으로 도로 올랐으면 더 멀어졌다는 말은 지운다.
 function slideSettle(s, line) {
@@ -1260,11 +1351,13 @@ function affairLine(s) {
     .map((r, i) => ({ r, i }))
     .filter(({ r }) => !mutes.some((m) => m.test(String(r.t))))
     .filter(({ r }) => a.id === 'skip' || !amiss(s, String(r.t)))
-    .filter(({ r, i }) => (r.when || 'mid') === phase && !(a.used || []).includes(i) && (!r.if || r.if(s)))
+    .filter(({ r, i }) => (r.when || 'mid') === phase && !(a.used || []).includes(i) && !(s.affairSaid || []).includes(feedMark({ act: a.id, t: r.t })) && (!r.if || r.if(s)))
     .filter(({ r }) => !(on(s, 'separate') && /\{(짝|다른부모)\}|셋이|세 식구/.test(r.t)))
   if (!pool.length) return null
   const { r, i } = pool[Math.floor(roll(s, 'affair/pick/' + s.week) * pool.length)]
   ;(a.used ||= []).push(i)
+  // 같은 큰일이 몇 해 뒤에 또 와도 한 번 본 줄은 다시 안 나온다.
+  ;(s.affairSaid ||= []).push(feedMark({ act: a.id, t: r.t }))
   a.line = now
   const first = !a.why
   a.why = true

@@ -12,6 +12,8 @@ const buzzbox = (() => {
     whole = false
   const when = (r) => `${stamp(r)} ${weekNames[r.week % 4]} · ${r.at}`
 
+  // 남의 폰으로 보낸 문자도 우리 아이가 보낸 것이다. 이름을 먼저 적는다.
+  const whose = (r) => (r.from === s.name ? s.name : `${s.name} (${r.from})`)
   function drop() {
     clearTimeout(gone)
     document.getElementById('buzz-note')?.remove()
@@ -24,14 +26,17 @@ const buzzbox = (() => {
     // 길 표지만 잠깐 가린다. 단추도 가족 수치도 그림 속 얼굴도 덮지 않는 자리가 여기뿐이다.
     const box = document.createElement('div')
     box.id = 'buzz-note'
-    box.innerHTML = btn(`${icon('chat', 28)}<span><b>${r.from}</b> <em></em></span>`, () => open())
+    box.innerHTML = btn(`${icon('chat', 28)}<span><b>${whose(r)}</b> <em></em></span>`, () => open())
     $('road').append(box)
     sfx('chat')
-    // 진짜 휴대폰처럼 한 줄씩 온다. 내가 물은 말은 빼고, 재촉이면 새로 온 말만 보여 준다.
+    // 진짜 휴대폰처럼 한 줄씩 온다. 앞의 말은 남겨 둔다. 마지막 말만 보이면 무슨 일인지 모른다. 내가 물은 말은 빼고, 재촉이면 새로 온 말만 보여 준다.
     const said = r.said.slice(r.late ? -newOf(r) : 0).flatMap(([who, text]) => (who === 0 ? [text] : who === 2 ? ['사진을 보냈다'] : [])),
       say = (i) => {
         const text = box.querySelector('em')
-        text.textContent = said[i] || ''
+        text.textContent = said.slice(0, i + 1).join(' · ')
+        // 휴대폰에서 두 줄이 넘으면 알림을 아래로 늘린다. 뒷말이 잘리면 무슨 일인지 모른다.
+        const words = box.querySelector('span')
+        box.classList.toggle('tall', box.classList.contains('tall') || words.scrollHeight > words.clientHeight + 2)
         text.classList.remove('on')
         void text.offsetWidth
         text.classList.add('on')
@@ -52,7 +57,7 @@ const buzzbox = (() => {
     const wait = s ? buzz.waits(s) : [],
       n = wait.length
     // 자동으로 볼 때도 숫자는 남긴다. 나중에 몰아서 읽을 수 있다.
-    const html = n ? btn(`${icon('chat', 26)}<i>${n}</i>`, () => open(), '', false, `${wait.at(-1).from}한테서 온 문자가 있어요`) : ''
+    const html = n ? btn(`${icon('chat', 26)}<i>${n}</i>`, () => open(), '', false, tell(s, '{아이}이/가 보낸 문자가 있어요')) : ''
     if (box.dataset.n === String(n) && n && box.isConnected && view === box.dataset.view) return
     box.dataset.n = n
     box.dataset.view = view
@@ -94,7 +99,7 @@ const buzzbox = (() => {
       at += l[0] === 1 ? 700 : 550
       return html
     })
-    return `<section><h3>${when(r)}${r.from !== s.name ? ` · ${r.from}` : ''}</h3>${lines.join('')}</section>`
+    return `<section><h3>${when(r)}${r.from !== s.name ? ` · ${r.from}으로 보냄` : ''}</h3>${lines.join('')}</section>`
   }
   function open(answered = null, fresh = 0) {
     if (!s) return

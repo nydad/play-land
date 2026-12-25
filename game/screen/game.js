@@ -532,7 +532,14 @@ function menuView(at) {
   )
   if (at) $('inside').querySelector(at)?.focus({ preventScroll: true })
 }
+// 이름표는 그 말을 한 사람이다. 따옴표 밖에 내 얘기가 섞인 글에 식구 이름표를 달면 누가 한 말인지 뒤섞여서 ‘나’로 바꾼다.
+function sayer(who, line) {
+  if (!s?.family || ![s.name, tell(s, '{짝}')].includes(who)) return who
+  const told = String(line).replace(/<[^>]*>/g, '').replace(/“[^”]*”/g, '').trim()
+  return told ? '나' : who
+}
 function show(scene, who, line, extra = '', opts = {}) {
+  who = sayer(who, line)
   resetView(opts.view || 'game', !opts.still)
   navBar()
   setScene(s, scene)
@@ -645,6 +652,7 @@ function render() {
   if (typeof shop !== 'undefined' && shop.gate(s)) return
   renewDays(s)
   if (typeof vowCard !== 'undefined' && vowCard.gate(s)) return
+  if (autoRush()) return
   const item = current(s)
   // 저절로 지나갈 작은 일은 어느 길로 왔든 흐르는 화면으로 간다. 내가 보겠다고 한 일만 바로 연다.
   // 덜 읽은 줄이 남아 있으면 그 줄부터 읽고 나서 다음 일을 만난다.

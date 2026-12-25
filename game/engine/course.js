@@ -1667,6 +1667,14 @@ function weekSlips(s) {
 // ── 멈추지 않은 시험의 점수 ──
 // 화면이 멈추지 않는 시험도 봤다는 말과 점수는 흐르는 줄로 꼭 나온다. 잘 봤거나 못 봤으면 아이가 한마디 한다.
 const examNewsLines = {
+  // 사이가 멀어진 집에서 아이한테 시험이 어땠는지 물었을 때
+  cold: [
+    '{아이}한테 물었더니 한마디만 한다.',
+    '시험 어땠냐고 했더니 {아이}이/가 휴대폰을 보면서 대답한다.',
+    '{아이}은/는 성적표를 내밀고 방으로 들어가면서 말한다.',
+    '밥 먹다가 시험 얘기를 꺼냈다. {아이}이/가 밥그릇만 보면서 말한다.',
+    '더 물어보려는데 {아이}이/가 먼저 말을 자른다.',
+  ],
   up: [
     '{아이}이/가 {시험}을/를 봤다. 평균 {평균}점으로 지난번보다 {차}점 올랐다. {오른}이/가 {오른점}점으로 제일 많이 올랐다.',
     '{시험} 점수가 나왔다. {아이} 평균은 {평균}점이다. 지난번보다 {차}점 높고, {오른}이/가 {오른차}점 올라 {오른점}점이다.',
@@ -1729,7 +1737,7 @@ function examNewsLine(s, slip) {
     mood = way === 'up' && (diff >= 4 || gap(up) >= 8) ? 'glad' : way === 'down' && (diff <= -4 || gap(down) <= -8) ? 'sad' : '',
     said = mood && next(mood),
     // 멀어진 집에서는 아이가 먼저 말하지 않는다. 기숙사에 사는 아이는 전화로 말한다.
-    tail = !said ? '' : s.신뢰 < 40 ? ` {아이}한테 ${dormTerm(s) ? '전화로 ' : ''}물었더니 한마디만 한다. ${said}` : dormTerm(s) ? ` 전화로 {아이}이/가 말했다. ${said}` : ` ${said}`
+    tail = !said ? '' : s.신뢰 < 40 ? ` ${dormTerm(s) ? '{아이}한테 전화로 물었더니 한마디만 한다.' : next('cold')} ${said}` : dormTerm(s) ? ` 전화로 {아이}이/가 말했다. ${said}` : ` ${said}`
   return {
     act: 'exam',
     marks: slip.turn,
@@ -1748,6 +1756,18 @@ function examNewsLine(s, slip) {
     emote: mood === 'glad' ? '♪' : mood === 'sad' ? '...' : '',
     light: '',
     moved: [],
+  }
+}
+// 글 밑에 붙는 설명이 숫자까지 똑같으면 반년 안에는 다시 안 적는다. 달라진 것이 없는데 또 나오면 고장처럼 보인다.
+function sameWhy(s, lines) {
+  s.whySaid = (s.whySaid || []).filter(([, turn]) => s.turn - turn < 6)
+  for (const l of lines) {
+    if (!l.why) continue
+    const mark = feedMark({ act: 'why', t: l.why })
+    if (s.whySaid.some(([m]) => m === mark)) {
+      delete l.why
+      delete l.whyTone
+    } else s.whySaid.push([mark, s.turn])
   }
 }
 const weekNames = ['첫째 주', '둘째 주', '셋째 주', '넷째 주']
@@ -1798,6 +1818,7 @@ function weekTick(s) {
   } else backToDorm(s)
   // 그 주의 다른 줄과 월말 셈까지 끝난 값으로 적는다. 가족 판의 수와 글의 수가 다르면 안 된다.
   for (const l of beat.lines) if (l.slide) slideSettle(s, l)
+  sameWhy(s, beat.lines)
   if (beat.slips.marks) {
     // 기숙사에 있는 아이의 시험지는 집에 오는 주에 같이 편다.
     const task = { kind: 'marks', week: dormWeek(s) ? s.week + 1 : s.week, slip: beat.slips.marks }

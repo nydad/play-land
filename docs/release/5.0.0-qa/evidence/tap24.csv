@@ -1,0 +1,25 @@
+﻿version,w,h,kind,seed,diff,clicks,result,scene,complete,bottom,over,saved,stuck,js
+92fab8df,360,560,swim,510007,0,11,"{""turn"":29,""place"":4,""time"":46.7,""out"":false}",moments8:4,,,0,True,0,0
+92fab8df,360,560,sprint,510007,0,11,"{""turn"":50,""place"":4,""time"":13.34,""off"":false,""shoe"":2,""feel"":""fit""}",moments8:5,1,548 622 695,0,True,1,0
+92fab8df,360,560,vote,510007,0,7,"{""turn"":37,""won"":true,""mine"":137,""foe"":107,""gap"":30,""home"":11,""pledge"":""ball"",""reply"":""out"",""best"":4,""rows"":[[41,25,24],[39,41,20],[57,41,12]]}",moments8:7,,,0,True,0,0
+92fab8df,360,560,trip,510007,0,6,"{""turn"":29,""how"":""fine"",""late"":0,""food"":""핫도그"",""times"":1}",house:9,,,0,True,0,0
+92fab8df,360,560,thanks,510007,0,4,"{""turn"":39,""how"":""late"",""say"":""지우를 불러 셋이 같이 얘기한다"",""count"":1}",kitchenNight,,,0,True,0,0
+92fab8df,360,560,love,541683,0,6,"{""turn"":43,""how"":""quiet"",""right"":true,""lean"":1}",kitchen,,,0,True,0,0
+92fab8df,390,664,swim,510007,0,11,"{""turn"":29,""place"":4,""time"":46.7,""out"":false}",moments8:4,,,0,True,0,0
+92fab8df,390,664,sprint,510007,0,11,"{""turn"":50,""place"":4,""time"":13.34,""off"":false,""shoe"":2,""feel"":""fit""}",moments8:5,1,596 672 747,0,True,1,0
+92fab8df,390,664,vote,510007,0,7,"{""turn"":37,""won"":true,""mine"":137,""foe"":107,""gap"":30,""home"":11,""pledge"":""ball"",""reply"":""out"",""best"":4,""rows"":[[41,25,24],[39,41,20],[57,41,12]]}",moments8:7,,,0,True,0,0
+92fab8df,390,664,trip,510007,0,6,"{""turn"":29,""how"":""fine"",""late"":0,""food"":""핫도그"",""times"":1}",house:9,,,0,True,0,0
+92fab8df,390,664,thanks,510007,0,4,"{""turn"":39,""how"":""late"",""say"":""지우를 불러 셋이 같이 얘기한다"",""count"":1}",kitchenNight,,,0,True,0,0
+92fab8df,390,664,love,541683,0,6,"{""turn"":43,""how"":""quiet"",""right"":true,""lean"":1}",kitchen,,,0,True,0,0
+92fab8df,1280,800,swim,510007,0,11,"{""turn"":29,""place"":4,""time"":46.7,""out"":false}",moments8:4,,,0,True,0,0
+92fab8df,1280,800,sprint,510007,0,11,"{""turn"":50,""place"":4,""time"":13.34,""off"":false,""shoe"":2,""feel"":""fit""}",moments8:5,3,633 699 764,0,True,0,0
+92fab8df,1280,800,vote,510007,0,7,"{""turn"":37,""won"":true,""mine"":137,""foe"":107,""gap"":30,""home"":11,""pledge"":""ball"",""reply"":""out"",""best"":4,""rows"":[[41,25,24],[39,41,20],[57,41,12]]}",moments8:7,,,0,True,0,0
+92fab8df,1280,800,trip,510007,0,6,"{""turn"":29,""how"":""fine"",""late"":0,""food"":""핫도그"",""times"":1}",house:9,,,0,True,0,0
+92fab8df,1280,800,thanks,510007,0,4,"{""turn"":39,""how"":""late"",""say"":""지우를 불러 셋이 같이 얘기한다"",""count"":1}",kitchenNight,,,0,True,0,0
+92fab8df,1280,800,love,541683,0,6,"{""turn"":43,""how"":""quiet"",""right"":true,""lean"":1}",kitchen,,,0,True,0,0
+14,360,560,swim,510007,0,8,"{""turn"":29,""place"":4,""time"":46.7,""out"":false}",moments8:4,,,0,True,0,0
+14,360,560,sprint,510007,0,10,"{""turn"":50,""place"":4,""time"":13.34,""off"":false,""shoe"":2,""feel"":""fit""}",moments8:5,3,406 465 525,0,True,0,0
+14,390,664,swim,510007,0,8,"{""turn"":29,""place"":4,""time"":46.7,""out"":false}",moments8:4,,,0,True,0,0
+14,390,664,sprint,510007,0,10,"{""turn"":50,""place"":4,""time"":13.34,""off"":false,""shoe"":2,""feel"":""fit""}",moments8:5,3,459 518 578,0,True,0,0
+14,1280,800,swim,510007,0,8,"{""turn"":29,""place"":4,""time"":46.7,""out"":false}",moments8:4,,,0,True,0,0
+14,1280,800,sprint,510007,0,10,"{""turn"":50,""place"":4,""time"":13.34,""off"":false,""shoe"":2,""feel"":""fit""}",moments8:5,3,615 681 746,0,True,0,0

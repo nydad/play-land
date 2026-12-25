@@ -461,7 +461,7 @@ html.au .fl-picks {
     display: none;
   }
   .au-modes {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 7px;
     margin-top: 6px;
   }

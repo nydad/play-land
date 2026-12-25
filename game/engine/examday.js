@@ -840,6 +840,8 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
         sub,
         guess: now,
         before: last?.rows.find((r) => r.sub === sub)?.score ?? null,
+        // 고1 첫 시험은 중학교 시험과 어려운 정도가 달라서 ‘지난번’이라고 하지 않는다.
+        middle: s.turn >= 84 && last?.turn < 84,
         goal: bet?.sub === k ? bet.goal : null,
         line: lineOver(s, k, now),
         strong,
@@ -1330,7 +1332,7 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
           ? `<em>${ring}약속 ${r.goal}점</em>`
           : r.line
             ? `<em class="near">${r.line.name}까지 ${r.line.gap}점</em>`
-            : `<em class="far">${r.before == null ? '첫 시험' : '지난번 ' + r.before}</em>`) +
+            : `<em class="far">${r.before == null ? '첫 시험' : (r.middle ? '중3 때 ' : '지난번 ') + r.before}</em>`) +
         `<u class="${r.strong ? 'strong' : ''}">${r.strong ? icon(r.k === 4 ? '과학' : '국어', 16) : ''}+${r.add}점</u>`,
       fn,
       'fl-pick ed-pick ed-one',

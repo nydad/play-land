@@ -174,22 +174,9 @@ ROW 2, no phones, hands not visible:
 
 피할 것: 화를 내거나 우는 얼굴. 5번과 6번이 줄였을 때 같은 표정으로 보이는 것. 휴대폰의 상표 모양.
 
-### 2. `icon-front` · 앱 아이콘의 사람 (`store/art/icon-front.webp`)
+### 2. `icon-front` · 앱 아이콘의 아이 (`store/art/icon-front.webp`)
 
-**2026-12-25에 바뀌었다.** 부모 둘이 아니라 **아이 하나**가 주인공이다. 아래대로 그린 그림을 받아서 쓰고 있다. 하늘과 벚꽃 바탕, ‘1회차’ 표지판은 게임 도구가 따로 그려 얹는다. 여기서는 **아이와 학사모만 투명 배경에** 그린다.
-
-- 고등학교 졸업하는 날의 여자아이. `cheer` 윗줄 4번과 같은 얼굴, 같은 긴 머리, 같은 노란 별 핀, 같은 남색 교복이다
-- 보라색 학사모를 조금 비스듬히 썼다. 노란 술이 이마 옆으로 내려온다. 술이 눈을 가리지 않는다
-- 눈에 눈물이 조금 맺힌 채 활짝 웃는다. 눈은 화면 오른쪽 위를 본다
-- 얼굴과 학사모는 캔버스 한가운데 지름 620px 동그라미 안에 넣고, 입은 그 동그라미의 위쪽 3분의 2 안에 둔다. 아래쪽 3분의 1은 목과 교복이고 표지판이 덮는다
-- 캔버스 위쪽 60px 는 완전히 비운다. 머리카락과 어깨는 캔버스 아래 끝까지 이어 그린다
-
-```text
-A single 1024x1024 app-icon foreground, transparent background. Bust of ONE Korean high-school girl on her graduation day, exactly the face, long dark hair, yellow star hair pin and navy school blazer of reference "cheer" row 1 column 4. She wears a deep purple graduation cap tilted slightly, its yellow tassel hanging beside her forehead and never covering an eye. She laughs with happy tears in the corners of her eyes and looks up to the viewer's right. Light from the upper left.
-COMPOSITION: face and cap fit inside a centred circle 620 px in diameter; eyes and mouth stay in its upper two thirds; the lower third shows only neck and blazer and will be covered by a sign. Hair and shoulders run off the bottom edge with real folds, never ending in a flat block of colour. The top 60 px of the canvas are completely empty. Thick outer outline, same pixel-art finish as the reference. No hands, no parents, no other person, no sign, no text, no background, no frame, no drop shadow.
-```
-
-확인: 48px 로 줄여도 학사모를 쓴 아이가 웃는 얼굴로 보이는가.
+**더 그리지 않는다.** 학사모를 쓴 졸업생 그림은 어색하다는 의견이 있어서 뺐다. 지금은 게임의 `cheer.webp` 첫 칸(책가방을 멘 초5 아이)을 그대로 쓴다. 학사모, ‘1회차’ 팻말, 벚꽃은 다시 넣지 않는다.
 
 ### 3. `feature` · 스토어 가로 소개 그림 (`store/art/feature.webp`)
 
@@ -682,7 +669,6 @@ ONE single full-bleed 16:9 pixel-art scene, not a sheet, no cells and no border 
 | 휴대폰 화면 크기(한 칸 180px)로 줄여도 표정이 서로 다르다 | `worried` `pals-girl` `pals-boy` `winter` `elder` |
 | 아무도 웃지 않는다 | `worried` `bowed` |
 | 화난 것처럼 보이지 않는다 | `bowed`, `worried` 1~5번과 7번 |
-| 48px 로 줄여도 사람 둘과 학사모가 보인다. 동그랗게 오려도 얼굴이 안 잘린다 | `icon-front` |
 | 왼쪽 45%가 비어 있고 아이가 나오지 않는다 | `feature` |
 | 같은 집, 같은 식탁, 같은 가구로 보인다 | `meals` `house2` `feature` |
 | 왼쪽 아래와 오른쪽 아래에 사람이 서도 중요한 물건이 안 가린다 | `house2` `outside` `noodles` |
@@ -928,4 +914,4 @@ nydad/play-land 저장소의 hakbumo-app 브랜치에서 docs/art-request.md 의
 
 ### 2. `icon-front` · 앱 아이콘의 아이 (`store/art/icon-front.webp`)
 
-4장의 2번에 새로 적었다. 부모 둘을 빼고 졸업하는 아이 하나로 바꿨다. 지금 아이콘은 있는 그림으로 짠 것이라 그대로 써도 되지만, 학사모까지 한 번에 그린 그림이 더 좋다.
+그리지 않아도 된다. 4장의 2번을 본다.

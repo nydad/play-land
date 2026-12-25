@@ -1,10 +1,10 @@
-// 홈 화면과 앱의 아이콘을 만든다. 학사모를 쓴 아이 그림(store/art/icon-front.webp) 뒤에 하늘과 벚꽃을, 앞에 표지판을 도트로 얹는다.
+// 홈 화면과 앱의 아이콘을 만든다. 책가방을 멘 초등학생 그림(store/art/icon-front.webp, 게임의 cheer.webp 첫 칸) 뒤에 하늘을 도트로 깐다.
 //   node tools/icons.mjs [저장할 폴더=game/icons]
 //     icon-48.png, icon-192.png, icon-512.png  모서리를 둥글린 판. 48 은 브라우저 탭에 쓴다
 //     maskable-192.png, maskable-512.png    안드로이드가 제 모양으로 오려 쓰는 판. 볼 것은 가운데 80% 안에 둔다
 //     apple-touch-icon.png                  아이폰용 180. 모서리는 아이폰이 둥글린다
 //   --app 을 주면 스토어에 올릴 앱의 것만 만든다(app_icons.mjs 가 부른다)
-//     full.png(네모), mask.png(동그라미), front.png(사람과 표지판), sky.png(바탕). 뒤의 둘은 안드로이드가 따로 움직이는 두 겹이다
+//     full.png(네모), mask.png(동그라미), front.png(사람), sky.png(바탕). 뒤의 둘은 안드로이드가 따로 움직이는 두 겹이다
 //   --look 파일 을 주면 48px 로 줄인 모습까지 나란히 찍어 준다
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -33,18 +33,6 @@ async function draw([list, look, front]) {
   const people = new Image()
   people.src = front
   await people.decode()
-  await document.fonts.load('700 12px Gal', '1회차')
-  // 도트 판. 매끈하게 그린 모양을 칸으로 바꾼다.
-  const dots = (g, w, h, color, path) => {
-    const c = make(w, h),
-      p = c.getContext('2d')
-    p.fillStyle = p.strokeStyle = '#fff'
-    p.lineJoin = 'round'
-    path(p)
-    const d = p.getImageData(0, 0, w, h).data
-    g.fillStyle = color
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 127) g.fillRect(x, y, 1, 1)
-  }
   function sky(g) {
     const n = S / D,
       c = make(n),
@@ -57,73 +45,19 @@ async function draw([list, look, front]) {
         p.fillStyle = bands[t - i > ((x + y) % 2) * 0.5 + 0.25 ? i + 1 : i]
         p.fillRect(x, y, 1, 1)
       }
-    const petal = (x, y, r, turn = 0) => {
-      for (let i = 0; i < 5; i++) {
-        const a = (i * Math.PI * 2) / 5 - Math.PI / 2 + turn
-        for (const [color, far, size] of [['#f58fb2', r * 0.62, r * 0.52], ['#ffc4d8', r * 0.6, r * 0.38]])
-          dots(p, n, n, color, (k) => {
-            k.beginPath()
-            k.arc(x + Math.cos(a) * far, y + Math.sin(a) * far, size, 0, 7)
-            k.fill()
-          })
-      }
-      p.fillStyle = '#ffd34f'
-      p.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3)
-    }
-    petal(15, 24, 11)
-    petal(114, 50, 9, 0.4)
-    petal(11, 66, 7, 0.9)
-    petal(100, 12, 6, 0.2)
     g.drawImage(c, 0, 0, S, S)
   }
-  function sign() {
-    const w = 92,
-      h = 34,
-      c = make(w, h),
-      g = c.getContext('2d'),
-      plate = (color, m, r, low = 0) =>
-        dots(g, w, h, color, (p) => {
-          p.beginPath()
-          p.roundRect(m, m, w - m * 2, h - m * 2 - low, r)
-          p.fill()
-        })
-    plate('#241634', 0, 7)
-    plate('#0f4a44', 2, 5)
-    plate('#1f7a6c', 2, 5, 2)
-    plate('#f2fff8', 4, 4, 1)
-    plate('#1b6b60', 6, 3, 1)
-    const t = make(60, 16),
-      p = t.getContext('2d')
-    p.font = '700 12px Gal'
-    p.fillText('1회차', 0, 12)
-    const d = p.getImageData(0, 0, 60, 16).data,
-      on = (x, y) => x >= 0 && y >= 0 && x < 60 && y < 16 && d[(y * 60 + x) * 4 + 3] > 120
-    let [x0, x1, y0, y1] = [60, 0, 16, 0]
-    for (let y = 0; y < 16; y++) for (let x = 0; x < 60; x++) if (on(x, y)) [x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)]
-    const k = 2,
-      left = Math.round((w - (x1 - x0 + 1) * k) / 2),
-      top = Math.round((h - 1 - (y1 - y0 + 1) * k) / 2)
-    for (const [color, off] of [['#0f4a44', 1], ['#ffffff', 0]]) {
-      g.fillStyle = color
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (on(x, y)) g.fillRect(left + (x - x0) * k + off, top + (y - y0) * k + off, k, k)
-    }
-    return c
-  }
-  // 판마다 [사람 그림의 너비, 표지판의 위 끝, 표지판의 도트 크기].
-  // 오려 쓰는 판은 학사모 꼭대기와 표지판의 모서리까지 동그라미 안에 들어가야 한다.
-  const looks = { round: [719, 376, 3.5], full: [719, 376, 3.5], mask: [650, 356, 2.25], front: [512, 335, 1.75] }
+  // 그림은 안드로이드의 108dp 판에 맞춰 두었고 볼 것은 가운데 3분의 2에 있다. 판마다 그림을 놓는 너비를 적는다.
+  const looks = { round: 768, full: 768, mask: 614, front: 512 }
   function face(kind) {
     const c = make(S),
       g = c.getContext('2d')
     if (kind !== 'front') sky(g)
     if (kind === 'sky') return c
-    const [size, top, dot] = looks[kind],
-      board = sign()
+    const size = looks[kind]
     // 어깨는 판 밖으로 나가야 떠 있는 것처럼 보이지 않는다.
     g.imageSmoothingQuality = 'high'
     g.drawImage(people, (S - size) / 2, (S - size) / 2, size, size)
-    g.imageSmoothingEnabled = false
-    g.drawImage(board, Math.round((S - board.width * dot) / 2), top, board.width * dot, board.height * dot)
     if (kind !== 'round') return c
     const o = make(S),
       p = o.getContext('2d')

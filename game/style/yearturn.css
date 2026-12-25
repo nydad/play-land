@@ -137,6 +137,11 @@
   font-size: 16px;
   color: #22483f;
 }
+.ye-goal {
+  font-size: 15px;
+  line-height: 1.4;
+  color: #22483f;
+}
 .ye-words small em {
   float: right;
   padding: 0 6px 1px;

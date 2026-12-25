@@ -81,7 +81,7 @@
   // ── 3월의 부탁 ────────────────────────────────────────
   // 누르면 별이 붙고, 그 부탁이 무엇을 세는지와 해냈을 때 좋아지는 것이 바로 아래에 나온다.
   const memo = (r, i, extra = '', under = '') =>
-    `<span class="ye-face">${face(r.who, mood(r), 44)}</span><span class="ye-words"><small>${whose(r)}의 부탁${extra}</small><b>${askTalk.memo(s, r)}</b>${under}</span>`
+    `<span class="ye-face">${face(r.who, mood(r), 44)}</span><span class="ye-words"><small>${whose(r)}의 부탁${extra}</small><b>“${askTalk.why(s, r)}”</b><span class="ye-goal">${askTalk.goal(s, r)}</span>${under}</span>`
   // 어려움과 상. 세 장을 견주고 별을 고르라고 누르기 전부터 쪽지마다 적어 둔다.
   const prizeNames = { 신뢰: '나와 사이', 열정: '의욕', 부부: '부부 사이', 체력: '내 체력', 성실: '꾸준함', 자율: '스스로 하기' }
   const prize = (r) =>

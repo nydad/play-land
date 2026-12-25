@@ -34,7 +34,6 @@
 //   recommend    { id }              추천 받을 colleges 번호, 안 받으면 null
 //   apply        { ids, wish }       수시 원서 여섯 장까지(colleges 번호). wish 는 아이가 고른 한 장
 //   regular      { ids }             정시 원서 세 장까지(가·나·다 한 장씩)
-//   deadline     {}                  고른 원서를 낸다
 //   clash        { id }              겹친 두 시험 가운데 보러 갈 곳
 //   shortlist    { i }               명단을 다 본 뒤에 할 말(0~2)
 //   decisions    { id }              붙은 곳 가운데 자리를 잡을 곳, 없으면 null
@@ -1330,9 +1329,8 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
         r = seen ? item.show : key && playStage(s, key)
       if (!r) return gone(s, item)
       const face = { win: 'cheer', ok: 'home', fail: 'uneasy' }[r.grade]
-      // 화면에서는 휴대폰을 내려놓고 눈으로 본다. 그만큼 가까워지는 것도 같이 셈한다.
-      const shot = seen ? null : playDays.autoDay(s, 'stage'),
-        moved = seen ? [] : joinedMoves(r.moved, shot ? shot.moved : applyEffects(s, year(s) === 2 ? '신뢰+2' : '신뢰+1'))
+      // 화면에서는 부모석에서 본 만큼 가까워진다. 그것도 같이 셈한다.
+      const moved = seen ? [] : joinedMoves(r.moved, applyEffects(s, year(s) === 2 ? '신뢰+2' : '신뢰+1'))
       const at = s.queue.indexOf(item),
         slip = { kind: 'receipt', week: s.week, title: r.name, body: r.text, fx: '', moved, scene: { place: r.place, who: 'child', face } }
       if (at < 0) s.queue.unshift(slip)
@@ -1422,14 +1420,10 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       if (index != null) relocate(s, index, loan)
       return gone(s, item)
     },
-    // 마지막 날 창 두 개를 오가는 화면. 급하면 두 장 다 낸 것으로 친다.
+    // 없앤 놀이. 옛 저장의 줄에만 남아 있다.
     deadline(s, item) {
-      s.flags.practiceTurn = s.turn
-      return hand(s, item, {
-        title: '원서 마지막 날 오후',
-        body: titles(item.ids).join(', ') + '. 두 장 다 여섯 시 전에 들어갔다. {아이}이/가 접수 번호를 받아 적는 걸 보고 나서야 마음이 놓였다.',
-        scene: { place: 'desk', who: 'family', face: 'focus' },
-      })
+      endDeadline(s, item)
+      return gone(s, item)
     },
     apply: (s, item, way) => sendPapers(s, item, way, false),
     regular(s, item, way) {
@@ -1534,6 +1528,8 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     return hand(s, item, d.result)
   }
   function tellStory(s, item, way, home) {
+    // 이야기 앞에 놀이가 있으면 그것부터 끝낸다. 뒤의 글과 보기가 그 결과를 읽는다.
+    eventPlays.auto(s, item)
     const v = openStory(s, item)
     if (!v) return gone(s, item)
     const r = choose(s, item, autoPick(s, v, way).i)

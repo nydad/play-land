@@ -29,7 +29,7 @@ nydad/play-land 저장소의 hakbumo-app 브랜치에서 docs/art-request.md 를
 | 차례 | 파일 | 무엇 | 칸 | 크기(px) | 배경 | 필요 | 쓰이는 곳 |
 | ---: | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `worried` | 걱정하는 어른들 | 4×2 | 1774×887 | 투명 | 꼭 | 걱정스러운 전화, 따지러 온 이웃, 진료실. 한 판에 12번 |
-| 2 | `icon-front` | 앱 아이콘의 사람 | 1 | 1024×1024 | 투명 | 꼭 | 두 스토어, 휴대폰 화면, 앱을 켤 때 |
+| 2 | `icon-front` | 앱 아이콘의 아이 | 1 | 1024×1024 | 투명 | 꼭 | 두 스토어, 휴대폰 화면, 앱을 켤 때 |
 | 3 | `feature` | 스토어 가로 소개 그림 | 1 | 2048×1000 | 꽉 참 | 꼭 | 구글 플레이 소개 맨 위 |
 | 4 | `meals` | 밥상 아홉 가지 | 3×3 | 1672×941 | 꽉 참 | 꼭 | 저녁 먹는 장면. 한 판에 30번 |
 | 5 | `house2` | 우리 집을 다른 쪽에서 본 그림 | 3×3 | 1672×941 | 꽉 참 | 꼭 | 집 안 장면. 매달 여러 번 |
@@ -176,22 +176,20 @@ ROW 2, no phones, hands not visible:
 
 ### 2. `icon-front` · 앱 아이콘의 사람 (`store/art/icon-front.webp`)
 
-지금 아이콘은 아이 얼굴이 가운데 있어서 어린이용 앱처럼 보이고, 있는 그림을 오려 붙여 어깨 아래가 색 네모로 끊긴다. 하늘과 벚꽃 바탕, ‘1회차’ 표지판은 게임 도구가 따로 그려 얹는다. 여기서는 **사람과 학사모만 투명 배경에** 그린다.
+**2026-12-25에 바뀌었다.** 부모 둘이 아니라 **아이 하나**가 주인공이다. 지금은 게임 그림(`cheer` 윗줄 4번)에 학사모를 얹어 쓴다(`tools/icon_front.py`). 더 좋은 그림을 받으면 같은 이름으로 바꾼다. 하늘과 벚꽃 바탕, ‘1회차’ 표지판은 게임 도구가 따로 그려 얹는다. 여기서는 **아이와 학사모만 투명 배경에** 그린다.
 
-- 엄마(화면 왼쪽)와 아빠(화면 오른쪽). `family` 윗줄 1번과 3번의 젊은 엄마, 젊은 아빠와 같은 얼굴과 옷이다. 서로 마주 보는 쪽으로 몸을 조금 돌린다
-- 두 머리 사이 위쪽에 보라색 학사모 하나. 노란 술이 달렸다. 둘이 한 손씩 뻗어 양쪽에서 받친다
-- 눈은 학사모를 올려다본다. 입은 웃고 눈썹에는 걱정이 조금 있다
-- 두 얼굴과 학사모는 캔버스 한가운데 지름 620px 동그라미 안에 넣고, 그 동그라미의 위쪽 3분의 2에 둔다. 휴대폰이 동그랗게 오려도 남아야 한다. 아래쪽 3분의 1은 가슴 높이이고 표지판이 덮는다
-- 캔버스 위쪽 60px 는 완전히 비운다. 검사 명령이 이것을 본다
-- 아빠는 본보기와 반대로 화면 왼쪽을 본다. 빛은 그대로 왼쪽 위에서 온다
-- 어깨와 옷은 동그라미 밖까지 이어 그려 캔버스 아래 끝과 양옆 끝에 닿게 한다
+- 고등학교 졸업하는 날의 여자아이. `cheer` 윗줄 4번과 같은 얼굴, 같은 긴 머리, 같은 노란 별 핀, 같은 남색 교복이다
+- 보라색 학사모를 조금 비스듬히 썼다. 노란 술이 이마 옆으로 내려온다. 술이 눈을 가리지 않는다
+- 눈에 눈물이 조금 맺힌 채 활짝 웃는다. 눈은 화면 오른쪽 위를 본다
+- 얼굴과 학사모는 캔버스 한가운데 지름 620px 동그라미 안에 넣고, 입은 그 동그라미의 위쪽 3분의 2 안에 둔다. 아래쪽 3분의 1은 목과 교복이고 표지판이 덮는다
+- 캔버스 위쪽 60px 는 완전히 비운다. 머리카락과 어깨는 캔버스 아래 끝까지 이어 그린다
 
 ```text
-A single 1024x1024 app-icon foreground, transparent background. Bust of two Korean parents side by side: on the viewer's left the YOUNG MOTHER and on the right the YOUNG FATHER, exactly the people and clothes of reference "family" row 1 columns 1 and 3, bodies turned slightly toward each other (the father is turned to the viewer's left, the light still comes from the upper left). Between and just above their heads floats one deep purple graduation cap with a yellow tassel; each parent reaches up with one hand and supports it from either side. Both look up at the cap with a hopeful smile and slightly worried eyebrows.
-COMPOSITION: both faces and the cap fit inside a centred circle 620 px in diameter, in its upper two thirds; the lower third of that circle shows only chests and will be covered by a sign. Shoulders and clothes continue past the circle and run off the bottom, left and right edges of the canvas with real folds, never ending in a flat block of colour. The top 60 px of the canvas are completely empty. Only three big readable shapes: two heads and one cap. Thick outer outline. No child, no sign, no text, no background, no frame, no rounded corners, no drop shadow.
+A single 1024x1024 app-icon foreground, transparent background. Bust of ONE Korean high-school girl on her graduation day, exactly the face, long dark hair, yellow star hair pin and navy school blazer of reference "cheer" row 1 column 4. She wears a deep purple graduation cap tilted slightly, its yellow tassel hanging beside her forehead and never covering an eye. She laughs with happy tears in the corners of her eyes and looks up to the viewer's right. Light from the upper left.
+COMPOSITION: face and cap fit inside a centred circle 620 px in diameter; eyes and mouth stay in its upper two thirds; the lower third shows only neck and blazer and will be covered by a sign. Hair and shoulders run off the bottom edge with real folds, never ending in a flat block of colour. The top 60 px of the canvas are completely empty. Thick outer outline, same pixel-art finish as the reference. No hands, no parents, no other person, no sign, no text, no background, no frame, no drop shadow.
 ```
 
-확인: 48px 로 줄여도 사람 둘과 학사모가 따로 보이는가.
+확인: 48px 로 줄여도 학사모를 쓴 아이가 웃는 얼굴로 보이는가.
 
 ### 3. `feature` · 스토어 가로 소개 그림 (`store/art/feature.webp`)
 
@@ -735,7 +733,7 @@ ONE single full-bleed 16:9 pixel-art scene, not a sheet, no cells and no border 
 - 미용실, 문방구, 원룸, 수영장 같은 바깥 자리: 한 판에 한두 번이라 있는 그림을 쓴다.
 - 학년마다 한 칸씩 다 그린 온몸 그림: 있는 온몸 그림과 섞어 `grow` 한 장으로 줄였다.
 
-## 8. 다음 그림: 나이에 맞게 키가 큰 온몸 그림 여덟 장
+## 8. 나이에 맞게 키가 큰 온몸 그림 여덟 장 (2026-12-25에 모두 받아서 넣었다)
 
 지금 온몸 그림은 초등학생도 고3도 부모도 머리가 큰 2.5등신이다. 그래서 고3이 되어도 아이가 작아 보인다. 지금은 게임이 턱 아래를 늘여 키를 맞추는데, 바짓단과 신발이 조금 길쭉하고 팔이 짧다. 같은 사람을 같은 자세로, 등신만 나이에 맞게 새로 그린다.
 
@@ -897,3 +895,37 @@ PY
 ### 그림을 받은 뒤 할 일 (게임을 만드는 쪽)
 
 `game/screen/art.js` 의 `builds` 표에서 받은 시트의 앞 수를 `1` 로 바꾼다. 그러면 그 시트는 늘이지 않고 그대로 쓴다. 예: `'mini-boy3': [2.2, 175]` 를 `'mini-boy3': [1, 175]` 로. 한 장씩 바꿔도 된다. 정수리와 두 다리의 자리는 게임이 새 그림에서 다시 재고, 지금 그림에 맞춘 입과 치맛단과 팔 손질은 저절로 꺼진다. 바꾼 뒤에는 혼자 걷기, 부모와 함께 걷기, 책상, 만세, 학년 끝의 키 재는 화면을 휴대폰 크기로 한 번씩 본다.
+
+## 9. 다음 그림: 새 놀이 장면 한 장과 앱 아이콘
+
+미니게임을 새로 만들면서 맞는 그림이 없는 자리가 생겼다. 지금은 비슷한 그림이나 글로만 나온다.
+
+### 그대로 복사해서 넘길 말
+
+```text
+nydad/play-land 저장소의 hakbumo-app 브랜치에서 docs/art-request.md 의 2장, 3장, 5장, 9장을 읽고, 9장의 그림 두 장을 그려 줘.
+- hakbumo-app 의 최신 커밋에서 codex/hakbumo-plays 브랜치를 새로 만들어 거기에 커밋하고 푸시한다. hakbumo-app 과 main 에는 직접 올리지 않는다.
+- 게임 코드와 글은 고치지 않는다. 한 장이 끝날 때마다 5장의 검사를 하고 커밋한다.
+- 글자, 숫자, 상표, 학교 이름, 실존 인물은 그리지 않는다. 수영하는 아이는 물 밖으로 머리와 팔만 보이게 하고, 물 밖에 선 아이는 긴 수건이나 겉옷을 두른다.
+- 다 끝나면 그린 그림과 못 그린 그림을 나눠 알려 준다.
+```
+
+### 1. `moments8` · 새 놀이의 장면 아홉 칸 (`game/assets/moments8.webp`)
+
+1672×941, 3×3칸. 그림체와 칸 나누기는 `moments6` 과 같다. 칸 사이에 줄이나 테두리를 긋지 않는다.
+
+| 칸 | 장면 | 나오는 자리 |
+| ---: | --- | --- |
+| 1 | 낮의 고속도로를 달리는 차 안. 뒷자리에서 앞을 본 그림. 앞 유리 너머로 막힌 차들과 파란 하늘, 앞자리 사이에 과자 봉지 | 바다까지 가는 길 |
+| 2 | 여름 한낮 휴게소 주차장. 트렁크를 연 우리 차, 간식 가게 줄, 멀리 산 | 바다까지 가는 길 |
+| 3 | 실내 수영장 관중석에서 내려다본 레인 여섯 줄. 앞쪽 난간에 놓인 수건과 물통 | 수영 대회 시작 |
+| 4 | 물속에서 벽을 막 짚은 아이의 손과 수영모를 쓴 뒷머리. 물보라 | 수영 대회 끝 |
+| 5 | 학교 운동장 100미터 결승선. 하얀 테이프가 막 끊겨 날린다. 사람은 멀리 작게 | 시 대회 100미터 |
+| 6 | 운동장에 놓인 나무 시상대와 목에 거는 금메달 하나 | 이긴 날 |
+| 7 | 초등학교 교실. 교탁에 놓인 투표함, 접은 종이들, 줄 선 아이들의 뒷모습 | 전교 회장 선거 |
+| 8 | 토요일 아침 시험장 앞. 필통을 든 아이의 뒷모습과 교문에서 손을 흔드는 부모 | 수학 경시대회 |
+| 9 | 어두운 강당 객석에서 일어나 박수 치는 부모 두 사람의 뒷모습. 앞쪽 무대만 환하다. 손은 어깨 너머로 작게만 보인다 | 발표회가 끝난 뒤 |
+
+### 2. `icon-front` · 앱 아이콘의 아이 (`store/art/icon-front.webp`)
+
+4장의 2번에 새로 적었다. 부모 둘을 빼고 졸업하는 아이 하나로 바꿨다. 지금 아이콘은 있는 그림으로 짠 것이라 그대로 써도 되지만, 학사모까지 한 번에 그린 그림이 더 좋다.

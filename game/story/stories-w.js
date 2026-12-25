@@ -594,7 +594,7 @@ const storiesW = (() => {
     // ── 가족 여행 ──
     trip('wave', {
       from: '초5-8',
-      to: '중2-8',
+      to: '초6-8',
       place: 'moments6:1',
       tag: '숙소 현관',
       who: 'child',
@@ -950,7 +950,7 @@ function tripTale(s) {
   if (on(s, 'separate')) return id('two')
   const y = year(s),
     work = highKind(s) === 'work',
-    own = y >= 8 ? ['last'] : y === 7 ? (work ? ['phone'] : ['book', 'phone']) : y >= 4 ? ['phone', 'wave'] : ['wave'],
+    own = y >= 8 ? ['last'] : y === 7 ? (work ? ['phone'] : ['book', 'phone']) : y >= 4 ? ['phone'] : ['wave'],
     list = [
       // 큰일로 마음이 무거운 여름에는 신난 장면을 뒤로 돌린다.
       ...(affairHeavy(s) ? ['phone', 'rain', 'room'] : []),
@@ -958,7 +958,7 @@ function tripTale(s) {
       ...(s.현금 < 150 ? ['room'] : []),
       ...(roll(s, 'trip/rain', y) < 0.25 ? ['rain'] : []),
       ...own,
-      ...['rain', 'room', 'phone', 'book'],
+      ...['room', 'rain', 'phone', 'book'],
     ].filter((k) => !(k === 'phone' && (y < 4 || !on(s, 'phone'))) && !(k === 'book' && (y < 6 || work)))
   return id(list.find((k) => s.seen[id(k)] == null) || list[0])
 }

@@ -17,7 +17,7 @@ const storiesR = (() => {
   // 한 번 더 도전하는 해에는 경력이 쌓여서 조금 더 잘 붙는다. 열 달 넘게 야근한 집도 그렇다.
   const lateYears = (s) => s.history.filter((h) => h.role === 'work').length >= 10,
     riseOdds = (s, base) => Math.min(0.95, base + (lateYears(s) ? 0.1 : 0) + (s.flags.rise ? 0.15 : 0)),
-    riseSays = (base) => (s) => `열 번에 ${Math.round(riseOdds(s, base) * 10)}번은 승진해요`,
+    riseSays = (base) => (s) => `승진 가능성 ${Math.round(riseOdds(s, base) * 100)}%`,
     // 붙었는지는 고른 날 정하고 12월에 듣는다. 그래서 뒷이야기도 여기서 고른다.
     riseTry = (base) => (s) => {
       const odds = riseOdds(s, base)
@@ -1137,7 +1137,7 @@ const storiesR = (() => {
       topic: '직장',
       place: 'office',
       who: 'boss',
-      tone: 'talk',
+      tone: 'listen',
       title: '올해 승진 대상자',
       text: (s) =>
         '박 부장이 올해 차장 승진 대상자에 내 이름이 있다고 했다. 붙으면 월급이 38만 원 오른다. ' +
@@ -1257,11 +1257,11 @@ const storiesR = (() => {
           say: '박 부장한테 뭐가 모자랐는지 묻는다',
           mark: '묻기', plain: true,
           next: 'r-rise-again:9',
-          fx: '정보+3 체력-3 짜증+2',
+          fx: '체력-3 짜증+2',
           then: '박 부장이 발표 자료를 꺼내서 모자란 데를 하나씩 짚어 줬다. 듣기 싫은 말인데 다 맞는 말이라 받아 적었다. 내년 가을에 다시 볼 종이라 서랍 맨 위에 넣었다.',
           place: 'office',
           who: 'boss',
-          tone: 'talk',
+          tone: 'listen',
         },
       ],
     },
@@ -1273,7 +1273,7 @@ const storiesR = (() => {
       topic: '직장',
       place: 'office',
       who: 'boss',
-      tone: 'talk',
+      tone: 'listen',
       title: '두 번째 승진 심사',
       text: '작년에 떨어진 차장 승진 심사가 돌아왔다. 박 부장은 올해는 점수가 더 좋다고 한다. 여기서 또 떨어지면 내후년에나 차례가 온다. 저녁에 말했더니 {아이}이/가 물었다. “{나}도 재수하는 거야?”',
       pick: [
@@ -1374,11 +1374,11 @@ const storiesR = (() => {
         {
           say: '박 부장한테 뭐가 모자랐는지 묻는다',
           mark: '묻기', plain: true,
-          fx: '정보+3 체력-3 짜증+2',
+          fx: '체력-3 짜증+2',
           then: '이유를 물었더니 자리가 하나 줄었다고 한다. 내가 못해서가 아니라는 말을 듣고 나니 오히려 속이 풀렸다. 퇴근 시간에 가방을 들고 바로 일어났다.',
           place: 'office',
           who: 'boss',
-          tone: 'talk',
+          tone: 'listen',
         },
       ],
     },

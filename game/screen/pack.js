@@ -4,7 +4,7 @@
 //   packPlay.yut(item)       설날 윷놀이
 const packPlay = (() => {
   const { bags, WIDE, TALL } = playDays
-  const { t, el, sfx, intro, play, loop, spell, shake, flash, quiet } = miniKit
+  const { t, el, sfx, intro, play, shake, flash, quiet } = miniKit
   const watching = () => typeof autoOn === 'function' && autoOn()
   // 결과는 확인을 눌러야 넘어가는 종이 한 장이다. 수치는 벌써 움직였으므로 moved 로 넘긴다.
   function paper(title, body, moved, scene) {
@@ -40,27 +40,22 @@ const packPlay = (() => {
   }
 
   // ── 가방 싸기 ─────────────────────────────────────────
-  const LONG = 40
   function bagGame(kind, then) {
     const bag = bags[kind],
       packed = {},
       find = (id) => bag.items.find((v) => v.id === id),
       must = bag.items.filter((v) => v.must),
       auto = watching()
-    let left = LONG,
-      drag = null,
-      over = false,
-      till = 0,
-      late = false,
-      clock = 0
+    let drag = null,
+      over = false
     play({ place: bag.place, who: 'none' }, '', '', 'board')
     $('book').dataset.game = 'pack'
     write(
-      `<div class="pk pk-on" data-bag="${kind}"><div class="pk-top"><b data-m="need"></b><span class="pk-clock"><i data-m="bar"></i></span></div>` +
+      `<div class="pk" data-bag="${kind}"><div class="pk-top"><b data-m="need"></b><b data-m="room" style="margin-left:auto"></b></div>` +
         `<p class="pk-say" data-m="say" aria-live="polite"></p>` +
         `<div class="pk-room"><div class="pk-bag" data-m="bag"><div class="pk-cells" data-m="cells">${'<i></i>'.repeat(WIDE * TALL)}</div></div>` +
         `<div class="pk-tray" data-m="tray" aria-label="침대 위에 꺼내 놓은 것"></div></div>` +
-        btn(t(bag.close), () => close(), 'gold wide pk-close') +
+        btn(t(bag.close), () => close(), 'gold wide pk-close' + (auto ? ' primary' : '')) +
         '</div>',
     )
     const root = $('paper').querySelector('.pk'),
@@ -68,6 +63,7 @@ const packPlay = (() => {
       tray = el('tray')
     // 칸의 크기는 남는 자리에 맞춘다. 가장 작은 휴대폰에서도 손가락으로 집을 수 있는 44점은 지킨다.
     function size() {
+      if (!root.isConnected) return wired.abort()
       const phone = innerWidth <= 810,
         room = innerHeight / (+getComputedStyle($('book')).zoom || 1),
         px = phone ? Math.min((root.clientWidth - 30) / WIDE, (room - root.offsetTop - $('paper').offsetTop - $('shell').offsetTop - 300) / TALL) : Math.min(86, (room - 330) / TALL)
@@ -89,20 +85,18 @@ const packPlay = (() => {
       tray.innerHTML = bag.items.map((v) => `<span class="pk-spot">${packed[v.id] == null ? piece(v, false) + `<small>${v.name}</small>` : ''}</span>`).join('')
       const got = must.filter((v) => packed[v.id] != null).length
       el('need').innerHTML = `<span class="pk-star">★</span> 꼭 필요한 것 ${got}/${must.length}`
+      el('room').textContent = `남은 칸 ${WIDE * TALL - bag.items.reduce((n, v) => n + (packed[v.id] == null ? 0 : v.w * v.h), 0)}`
       root.querySelector('.pk-close').classList.toggle('pk-ready', got === must.length)
     }
-    const say = (text) => {
-      el('say').textContent = t(text)
-      till = clock + spell(text) / 1000
-    }
-    function put(id, at, mute = false) {
+    const say = (text) => (el('say').textContent = t(text))
+    function put(id, at) {
       const v = find(id),
         fresh = packed[id] == null
       packed[id] = at
       paint()
       sfx('pop')
       flash(cells.querySelector(`[data-id="${id}"]`), 'pk-in', 260)
-      if (fresh && !mute) say(v.say)
+      if (fresh) say(v.say)
     }
     function out(id) {
       const v = find(id)
@@ -154,7 +148,7 @@ const packPlay = (() => {
     }
     root.addEventListener('pointerdown', (e) => {
       const node = e.target.closest('.pk-item')
-      if (!node || e.button || drag || over || late || auto) return
+      if (!node || e.button || drag || over) return
       e.preventDefault()
       const box = node.getBoundingClientRect()
       root.setPointerCapture?.(e.pointerId)
@@ -178,7 +172,7 @@ const packPlay = (() => {
     root.addEventListener('pointercancel', (e) => drag?.key === e.pointerId && drop(false))
     root.addEventListener('contextmenu', (e) => e.preventDefault())
     // 화면 읽어 주는 도구와 자판은 손가락 없이 click 만 보낸다.
-    root.addEventListener('click', (e) => e.detail === 0 && !over && !late && e.target.closest('.pk-item') && tap(e.target.closest('.pk-item').dataset.id))
+    root.addEventListener('click', (e) => e.detail === 0 && !over && e.target.closest('.pk-item') && tap(e.target.closest('.pk-item').dataset.id))
     function close() {
       if (over) return
       over = true
@@ -189,41 +183,14 @@ const packPlay = (() => {
       const r = playDays.keepBag(s, kind, packed)
       then(r)
     }
-    // 끝까지 맡긴 집에서는 {아이}가 하나씩 넣는 것을 본다.
-    const plan = auto ? playDays.autoBag(s, kind) : null,
-      steps = plan ? [...Object.keys(packed).filter((id) => plan[id] == null || plan[id] !== packed[id]).map((id) => () => out(id)), ...Object.keys(plan).map((id) => () => put(id, plan[id], true)), () => say('{아이}이/가 꼭 가져갈 것부터 차례로 넣었다.')] : []
-    size()
+    // 끝까지 맡긴 집에서는 {아이}가 다 싸 놓은 가방을 보여 주고 지퍼만 닫는다.
+    if (auto) Object.assign(packed, playDays.autoBag(s, kind))
     const wired = new AbortController()
+    root.querySelector('.pk-close').dataset.auto = '1'
+    size()
     addEventListener('resize', size, { signal: wired.signal })
     paint()
-    say('“{나}, 이거 다 들어가?”')
-    loop((ms) => {
-      if (!root.isConnected) return wired.abort()
-      clock += ms / 1000
-      if (auto) {
-        // 넣는 동안에는 말을 띄우지 않고, 다 넣은 다음에 한 줄을 읽게 한다.
-        if (steps.length && clock > till) {
-          till = clock + 0.5
-          return steps.shift()()
-        }
-        if (!steps.length && clock > till) close()
-        return
-      }
-      if (late) return void (!tapOn() && clock > till && close())
-      // 방금 뜬 말을 읽는 동안에는 시계가 선다.
-      if (clock < till) return
-      left -= ms / 1000
-      const k = Math.max(0, left / LONG)
-      el('bar').style.transform = `scaleX(${k})`
-      el('bar').className = k < 0.25 ? 'pk-low' : ''
-      if (left > 0) return
-      // 시간이 다 되면 더 못 넣는다. 가방은 직접 닫고 나간다.
-      late = true
-      drop(false)
-      sfx('chat')
-      say('이제 잘 시간이다. 지금까지 넣은 것만 가져간다.')
-      root.querySelector('.pk-close').classList.add('pk-ready')
-    })
+    say(auto ? '{아이}이/가 꼭 필요한 것부터 넣고 남는 자리에 이것저것 넣었다.' : '“{나}, 이거 다 들어가?”')
   }
   const brief = (kind, go, skip) => {
     const b = bags[kind]
@@ -231,7 +198,7 @@ const packPlay = (() => {
       fit: 'pic',
       scene: { place: 'roomDay', who: 'child', face: 'home', light: 'night' },
       name: b.tag,
-      line: b.text,
+      line: typeof b.text === 'function' ? b.text(s) : b.text,
       tag: b.tag,
       title: b.title,
       rule: b.rule,
@@ -254,7 +221,7 @@ const packPlay = (() => {
     brief('camp', () => bagGame('camp', after), () => after(playDays.keepBag(s, 'camp', playDays.autoBag(s, 'camp'))))
   }
   // ── 설날 윷놀이 ───────────────────────────────────────
-  // 꾹 누르면 힘이 오르내리고 떼면 던진다. 노란 칸에서 떼면 윷과 모가 잘 나오고, 넘기면 윷가락이 멍석 밖으로 나간다.
+  // 살살, 그냥, 세게 가운데 하나로 던진다. 판은 하던 일(item.yut)에 저장되고, 무엇이 나올지는 차례마다 정해져 있어서 다시 켜도 같다.
   const ROUNDS = 6
   const spotAt = (n) => {
     if (n === 20 || n === 0) return [5, 5]
@@ -277,68 +244,41 @@ const packPlay = (() => {
       `<text x="${dot(20)[0]}" y="${dot(20)[1] + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="${L}">집</text></svg>`
     )
   }
-  function yutGame() {
+  function yutGame(item) {
     const apart = on(s, 'separate'),
-      sides = { us: '할머니와 나', them: t(apart ? '{아이}과/와 사촌' : '{짝}과/와 {아이}') }
-    let board = structuredClone(playDays.yutStart(s)),
-      turn = 1,
-      power = 0,
-      holding = false,
-      asked = null,
-      gate = null, // 글을 읽고 누르기를 기다리는 자리
-      till = 0, // 지금 뜬 글을 다 읽을 때
-      clock = 0,
-      used = {}
+      sides = { us: '할머니와 나', them: t(apart ? '{아이}과/와 사촌' : '{짝}과/와 {아이}') },
+      steps = ['', '한', '두', '세', '네', '다섯'],
+      // step: throw 던지는 법 고르기, pick 옮길 말 고르기, theirs 상대 차례(누르지 않아도 던진다), count 남은 칸 세기, end 끝
+      z = (item.yut ||= { board: structuredClone(playDays.yutStart(s)), turn: 1, n: 0, step: 'throw', say: '', cry: '' })
+    // 예전에는 상대 차례 뒤에 읽고 넘어가는 장이 따로 있었다.
+    if (z.step === 'read') z.step = 'throw'
+    let busy = false
     play({ place: 'grandma', who: 'none' }, '', '', 'board')
     $('book').dataset.game = 'yut'
     write(
-      `<div class="yt pk-on"><div class="yt-top"><span class="yt-us"><i></i>${sides.us}<b data-m="us"></b></span><small data-m="turn"></small><span class="yt-them"><i></i>${sides.them}<b data-m="them"></b></span></div>` +
-        `<div class="yt-room"><div class="yt-board" data-m="board">${boardArt()}</div>` +
+      `<div class="yt"><div class="yt-top"><span class="yt-us"><i></i>${sides.us}<b data-m="us"></b></span><small data-m="turn"></small><span class="yt-them"><i></i>${sides.them}<b data-m="them"></b></span></div>` +
+        `<div class="yt-room"><div class="yt-board" data-m="board" style="${innerWidth <= 810 && innerHeight > 620 ? 'width:min(100%, calc(100svh - 478px))' : ''}">${boardArt()}</div>` +
         `<div class="yt-side"><div class="yt-mat" data-m="mat"><b data-m="name"></b>${[-1.5, -0.5, 0.5, 1.5].map((x) => `<span class="yt-stick${x < 0 ? ' yt-flat' : ''}" style="transform: translate(${x * 24}%, 0)"><i></i></span>`).join('')}</div>` +
-        `<p class="yt-say" data-m="say" aria-live="polite"></p>` +
-        `<div class="yt-act" data-m="hand"><div class="yt-power" aria-hidden="true"><u></u><i data-m="power"></i></div>` +
-        `<button type="button" class="gold wide yt-throw" data-m="throw">꾹 눌렀다 떼서 던지기</button></div></div></div></div>`,
+        `<p class="yt-say" data-m="say" aria-live="polite" style="min-height:90px"></p>` +
+        `<div class="yt-act" data-m="hand" style="min-height:92px;align-items:stretch"></div></div></div></div>`,
     )
     const root = $('paper').querySelector('.yt'),
       sticks = [...root.querySelectorAll('.yt-stick')],
-      live = () => root.isConnected && miniRun === run
-    root.style.setProperty('--sweet', playDays.YUT_SWEET[0] * 100 + '%')
-    root.style.setProperty('--sweet-w', (playDays.YUT_SWEET[1] - playDays.YUT_SWEET[0]) * 100 + '%')
-    const wait = (ms) => new Promise((ok) => miniKit.after(quiet() ? Math.min(ms, 260) : ms, ok))
+      run = miniRun,
+      live = () => root.isConnected && miniRun === run,
+      wait = (ms) => new Promise((ok) => miniKit.after(quiet() ? Math.min(ms, 260) : ms, ok))
     // 같은 말이 잇달아 나오지 않게 돌려 쓴다.
     const line = (key) => {
       const list = playDays.yutSays[key]
-      used[key] = (used[key] ?? Math.floor(roll(s, 'yut/say/' + key) * list.length)) + 1
-      return list[used[key] % list.length]
+      return t(list[(Math.floor(roll(s, 'yut/say/' + key) * list.length) + z.n) % list.length])
     }
-    const say = (text) => {
-      el('say').textContent = t(text)
-      till = run.clock.now() + spell(text)
-    }
-    // 지금 뜬 글을 읽을 때까지 기다린다. 상대가 두는 동안에만 쓴다.
-    const read = () => new Promise((ok) => miniKit.after(Math.max(0, till - run.clock.now()), ok))
-    // 글을 읽고 나서 눌러야 넘어간다. 저절로 넘기게 해 둔 때에는 읽을 만큼 기다린다.
-    const press = (word) =>
-      new Promise((ok) => {
-        const go = () => {
-          if (gate !== go) return
-          gate = null
-          till = 0
-          el('throw').disabled = true
-          ok()
-        }
-        gate = go
-        el('throw').disabled = false
-        el('throw').textContent = word
-        if (!tapOn()) read().then(go)
-      })
-    // 길이 막혀 있지 않으면 놓인 말을 그대로 그린다. 같은 칸의 둘은 업은 말이다.
-    function paint(lift = null) {
+    // 같은 칸의 둘은 업은 말이다.
+    function paint(lift = null, asked = false) {
       el('board').querySelectorAll('.yt-man').forEach((n) => n.remove())
       let html = ''
       for (const side of ['us', 'them'])
-        for (const at of new Set(board[side])) {
-          const n = board[side].filter((p) => p === at).length,
+        for (const at of new Set(z.board[side])) {
+          const n = z.board[side].filter((p) => p === at).length,
             home = at === 99 && lift?.[0] === side && lift[1] === 99,
             [x, y] = at === 99 ? dot(20) : at === 0 ? [side === 'us' ? 176 : 150, 158] : dot(at)
           // 집에 들어간 말은 집을 한 번 밟고 판에서 내려간다.
@@ -347,8 +287,8 @@ const packPlay = (() => {
           html += `<${pick ? 'button type="button"' : 'span'} class="yt-man yt-${side}${pick ? ' yt-pick' : ''}" data-at="${at}" style="left:${x / 2}%;top:${y / 2}%"${pick ? ` aria-label="이 말로 가기"` : ''}>${n > 1 ? n : ''}</${pick ? 'button' : 'span'}>`
         }
       el('board').insertAdjacentHTML('beforeend', html)
-      for (const side of ['us', 'them']) el(side).textContent = '남은 말 ' + board[side].filter((p) => p !== 99).length
-      el('turn').textContent = turn > ROUNDS ? '끝' : `${turn}/${ROUNDS}번째`
+      for (const side of ['us', 'them']) el(side).textContent = '남은 말 ' + z.board[side].filter((p) => p !== 99).length
+      el('turn').textContent = z.turn > ROUNDS || z.step === 'end' ? '끝' : `${z.turn} / ${ROUNDS}번째`
       if (lift) flash(el('board').querySelector(`.yt-${lift[0]}[data-at="${lift[1]}"]`), 'yt-hop', 200)
     }
     // 윷가락 넷이 떠올랐다가 돌면서 떨어진다.
@@ -378,16 +318,16 @@ const packPlay = (() => {
     }
     // 말을 한 칸씩 옮긴다.
     async function go(side, at, n) {
-      const m = playDays.moveYut(board, side, at, n)
+      const m = playDays.moveYut(z.board, side, at, n)
       for (const step of m.path.slice(1)) {
-        board = { ...board, [side]: board[side].map((p) => (p === at ? step : p)) }
+        z.board = { ...z.board, [side]: z.board[side].map((p) => (p === at ? step : p)) }
         at = step
         paint([side, step])
         sfx('tick')
         await wait(150)
         if (!live()) return m
       }
-      board = m.board
+      z.board = m.board
       paint()
       if (m.caught) {
         sfx(side === 'us' ? 'success' : 'miss')
@@ -395,153 +335,152 @@ const packPlay = (() => {
       } else if (m.to === 99) sfx('stamp')
       return m
     }
-    const hint = (m) => (m.caught ? '상대 말을 잡아요' : m.to === 99 ? '집에 들어가요' : m.joined ? '둘을 업어요' : m.to === 5 || m.to === 10 || m.to === 23 ? '지름길에 서요' : `집까지 ${playDays.leftTo(m.to)}칸`)
-    function choose(n) {
-      const list = playDays.spots(board, 'us')
-      if (list.length < 2) return Promise.resolve(list[0])
-      if (watching()) return Promise.resolve(playDays.bestYut(board, 'us', n))
-      // 앞에 있는 말을 먼저 적는다. 판 위의 말을 눌러도 된다.
-      list.sort((a, b) => playDays.leftTo(a) - playDays.leftTo(b))
-      return new Promise((ok) => {
-        asked = (at) => {
-          asked = null
-          el('board').onclick = null
-          ok(at)
-        }
-        paint()
+    // 그 말을 옮기면 어떻게 되는지 적는다. 바로 뒤에 상대 말이 있으면 무엇에 잡히는지도 알려 준다.
+    function hint(m) {
+      if (m.caught) return '상대 말을 잡아요. 한 번 더 던져요'
+      if (m.to === 99) return '집에 들어가요'
+      if (m.joined) return '둘을 업어요. 잡히면 둘 다 처음부터예요'
+      const by = [1, 2, 3].find((n) => playDays.spots(z.board, 'them').some((p) => playDays.walk(p, n).at(-1) === m.to))
+      return `집까지 ${playDays.leftTo(m.to)}칸 남아요.` + (by ? ` 상대가 ${['', '도를', '개를', '걸을'][by]} 던지면 잡혀요` : '')
+    }
+    const step = (name, say) => {
+      z.step = name
+      z.say = say
+    }
+    // 하던 일의 지금 모습을 그린다. 다시 켜도 여기서부터다.
+    function draw() {
+      busy = false
+      item.yut = z
+      save()
+      const hand = el('hand'),
+        one = (word, fn) => (hand.innerHTML = btn(word, () => act(fn), 'gold wide primary yt-throw')),
+        ways = z.step === 'throw',
+        pick = z.step === 'pick'
+      el('board').onclick = null
+      hand.style.gridTemplateColumns = ways ? 'repeat(3, minmax(0, 1fr))' : pick ? '1fr 1fr' : '1fr'
+      paint(null, pick)
+      el('say').innerHTML = (z.say ? `<span>${z.say}</span>` : '') + (ways ? `<b>할머니: ${playDays.granny(s, z.board, z.cry)}</b>` : '')
+      if (ways) {
+        const tip = playDays.grannyWay(s, z.board)
+        hand.innerHTML = playDays.yutWays.map((w, i) => btn(`${w.name}<small style="display:block;margin-top:4px;font-size:14px;line-height:1.4">${w.note}</small>`, () => act(() => mine(i)), 'option' + (watching() && i === tip ? ' primary' : ''))).join('')
+        hand.children[tip].dataset.auto = '1'
+        for (const n of hand.children) Object.assign(n.style, { margin: 0, padding: '7px 4px', textAlign: 'center', minHeight: '56px' })
+      } else if (pick) {
+        const r = playDays.throws[z.r],
+          list = playDays.spots(z.board, 'us').sort((a, b) => playDays.leftTo(a) - playDays.leftTo(b)),
+          best = playDays.bestYut(z.board, 'us', r.n)
+        hand.innerHTML = list.map((at, i) => btn(`${i ? '뒤의 말' : '앞의 말'}<small style="display:block;margin-top:4px;font-size:14px;line-height:1.4">${hint(playDays.moveYut(z.board, 'us', at, r.n))}</small>`, () => act(() => carry(at)), 'option' + (watching() && at === best ? ' primary' : ''))).join('')
+        hand.children[Math.max(0, list.indexOf(best))].dataset.auto = '1'
+        for (const n of hand.children) Object.assign(n.style, { margin: 0, padding: '7px 8px', textAlign: 'center', minHeight: '56px' })
+        // 판 위의 말을 눌러도 된다. 바로 옆 칸이면 두 단추가 겹치니 손가락에서 가까운 말로 친다.
         el('board').onclick = (e) => {
           if (!e.target.closest('.yt-pick')) return
-          // 바로 옆 칸이면 두 단추가 겹친다. 손가락에서 가까운 말로 친다.
           const far = (n) => {
               const b = n.getBoundingClientRect()
               return Math.hypot(b.left + b.width / 2 - e.clientX, b.top + b.height / 2 - e.clientY)
             },
             man = e.detail ? [...el('board').querySelectorAll('.yt-pick')].reduce((a, b) => (far(b) < far(a) ? b : a)) : e.target.closest('.yt-pick')
-          asked?.(+man.dataset.at)
+          act(() => carry(+man.dataset.at))
         }
-        el('hand').dataset.ask = '1'
-        el('hand').insertAdjacentHTML('beforeend', `<div class="yt-pair">${list.map((at, i) => btn(`${i ? '뒤의 말' : '앞의 말'}<small>${hint(playDays.moveYut(board, 'us', at, n))}</small>`, () => asked?.(at), 'option')).join('')}</div>`)
-      })
+      } else if (z.step === 'theirs') act(theirs)
+      else if (z.step === 'count') one('남은 칸을 센다', count)
+      else one('확인', end)
+      if (hand.children.length === 1) hand.firstElementChild.dataset.auto = '1'
     }
-    async function mine(cast) {
-      el('throw').disabled = true
-      const r = playDays.castYut(cast, Math.random())
+    // 움직이는 동안에는 단추를 받지 않고, 다 움직이면 다음 모습을 그린다.
+    async function act(fn) {
+      if (busy || !live()) return
+      busy = true
+      // 말이 움직이다가 꺼져도 던지기 전 모습에서 다시 시작하고, 다시 던져도 같은 것이 나온다.
+      item.yut = structuredClone(z)
+      el('board').onclick = null
+      el('hand').querySelectorAll('button').forEach((n) => (n.disabled = true))
+      await fn()
+      if (live()) draw()
+    }
+    async function mine(way) {
+      const r = playDays.throwAt(s, 'us', way, z.n++)
+      el('say').innerHTML = ''
       await toss('us', r)
       if (!live()) return
-      let again = !!r.more
-      if (!r.n) say(line('out'))
-      else {
-        // 고를 말이 둘이면 몇 칸을 가는지 적어 두고 기다린다. 하나뿐이면 바로 옮기고 그다음에 말한다.
-        if (playDays.spots(board, 'us').length > 1 && !watching())
-          say(`${r.name}${particle(r.name, '이/가')} 나왔다. ${['', '한', '두', '세', '네', '다섯'][r.n]} 칸을 간다. 어느 말을 옮길까?`)
-        const at = await choose(r.n)
-        till = 0
-        delete el('hand').dataset.ask
-        el('hand').querySelector('.yt-pair')?.remove()
-        paint()
-        if (!live()) return
-        const m = await go('us', at, r.n)
-        if (!live()) return
-        if (m.caught) say(line('catch'))
-        else if (m.to === 99 && !playDays.wonYut(board)) say(line('home')), sfx('good')
-        else if (m.joined) say(line('join'))
-        else if (r.more) say(line('more'))
-        else say(line(cast < 0.35 ? 'low' : 'ok'))
-        again ||= m.caught
+      z.cry = ''
+      if (!r.n) return pass(line('out'))
+      z.r = r.n
+      const list = playDays.spots(z.board, 'us')
+      // 고를 말이 둘이면 몇 칸을 가는지 적어 두고 기다린다. 하나뿐이면 바로 옮긴다.
+      if (list.length > 1) return step('pick', `${r.name}${particle(r.name, '이/가')} 나왔다. ${steps[r.n]} 칸을 간다. 어느 말을 옮길까?`)
+      await carry(list[0])
+    }
+    async function carry(at) {
+      const r = playDays.throws[z.r]
+      paint()
+      const m = await go('us', at, r.n)
+      if (!live()) return
+      if (playDays.wonYut(z.board)) return over('us')
+      if (m.to === 99) sfx('good')
+      if (r.more || m.caught) {
+        z.cry = m.caught ? 'catch' : 'more'
+        return step('throw', '')
       }
-      if (playDays.wonYut(board)) return end('us')
-      if (again) return ready('한 번 더 던지기')
-      await press('상대 차례 보기')
-      if (live()) theirs()
+      pass(m.to === 99 ? line('home') : m.joined ? line('join') : '')
+    }
+    // 상대 차례는 누르지 않아도 이어진다. 그동안 나온 글은 지우지 않고 밑에 붙여서 내가 다시 던질 때까지 남긴다.
+    const pass = (say) => {
+      z.again = false
+      step('theirs', say)
+    }
+    const add = (say) => {
+      z.say = [z.say, say].filter(Boolean).join(' ')
+      el('say').innerHTML = `<span>${z.say}</span>`
     }
     async function theirs() {
-      for (let again = true; again; ) {
-        el('throw').textContent = '상대가 던지는 중'
-        await read()
-        if (!live()) return
-        // 자동으로 볼 때는 판이 너무 길어지지 않게 상대가 던지는 말은 뺀다.
-        if (!watching()) say(line('theirs'))
-        await wait(420)
-        if (!live()) return
-        const r = playDays.castYut(0.3 + Math.random() * 0.52, Math.random())
-        await toss('them', r)
-        if (!live()) return
+      const key = z.n++,
+        r = playDays.throwAt(s, 'them', playDays.theirWay(s, key), key)
+      if (!z.again) add(z.say ? '이제 상대가 던졌다.' : line('theirs'))
+      await wait(450)
+      if (!live()) return
+      await toss('them', r)
+      if (!live()) return
+      let say = line('theirOut'),
         again = !!r.more
-        if (r.n) {
-          const m = await go('them', playDays.bestYut(board, 'them', r.n), r.n)
-          if (!live()) return
-          if (m.caught) {
-            await read()
-            if (!live()) return
-            say(line('caught'))
-          }
-          again ||= m.caught
-        }
-        if (playDays.wonYut(board)) return end('them')
-      }
-      turn++
-      if (turn > ROUNDS) {
-        // 다 던졌으면 집까지 남은 칸이 적은 편이 이긴다.
-        el('turn').textContent = '끝'
-        await read()
+      if (r.n) {
+        const { at, spared } = playDays.theirMove(s, z.board, r.n, z.spared),
+          m = await go('them', at, r.n)
         if (!live()) return
-        say('떡국이 식는다고 해서 여기까지 두기로 했다. 집까지 남은 칸을 세어 보자.')
-        await press('남은 칸 세기')
-        return live() && end(playDays.aheadYut(board))
+        z.spared ||= spared
+        again ||= m.caught
+        say = m.caught ? line('caught') : spared ? line('spared') : `${r.name}${particle(r.name, '이/가')} 나와서 ${m.to === 99 ? '말 하나가 집에 들어갔다' : steps[r.n] + ' 칸 갔다'}.`
       }
-      await wait(250)
-      if (live()) ready()
+      add((z.again ? '한 번 더 던졌다. ' : '') + say)
+      if (playDays.wonYut(z.board)) return over('them', z.say + ' ' + t('{아이}: “우리가 이겼다! {나}, 설거지!”'))
+      if (r.n && again) {
+        z.again = true
+        return step('theirs', z.say)
+      }
+      z.turn++
+      if (z.turn > ROUNDS) return step('count', z.say + ' 떡국이 식는다고 해서 여기까지 두기로 했다. 집까지 남은 칸을 세어서 적은 편이 이긴다.')
+      step('throw', z.say)
     }
-    function ready(text = '꾹 눌렀다 떼서 던지기') {
-      paint()
-      el('throw').disabled = false
-      el('throw').textContent = text
-      power = 0
-      clock = 0
+    async function count() {
+      const [us, them] = ['us', 'them'].map((side) => playDays.leftOf(z.board, side))
+      over(playDays.aheadYut(z.board), `우리는 ${us}칸, 상대는 ${them}칸 남았다. ${us === them ? '똑같다. 할머니가 어른 편이 이긴 거라고 하셨다.' : us < them ? '우리가 이겼다!' : '상대가 이겼다.'}`)
     }
-    function hold() {
-      if (el('throw').disabled || holding) return
-      holding = true
-      if (gate) return
-      clock = 0
-      sfx('tick')
-      root.dataset.hold = '1'
-    }
-    function release() {
-      if (!holding) return
-      holding = false
-      if (gate) return gate()
-      if (!root.dataset.hold) return
-      delete root.dataset.hold
-      mine(power)
-    }
-    async function end(won) {
-      paint()
-      await read()
-      if (!live()) return
+    function over(won, say) {
+      z.won = won
       sfx(won === 'us' ? 'success' : 'fail')
-      say(won === 'us' ? '할머니: “이겼다! 고무장갑 갖다줘라!”' : '{아이}: “우리가 이겼다! {나}, 설거지!”')
-      await press('확인')
-      if (!live()) return
-      const r = playDays.settleYut(s, won === 'us')
-      paper(won === 'us' ? '설날 윷놀이에서 이겼다' : '설날 윷놀이에서 졌다', r.text, r.moved, { place: 'grandma', who: 'grandmaMe', face: 'cheer' })
+      step('end', say || '할머니: “이겼다! 고무장갑 갖다줘라!”')
     }
-    miniKit.hold('throw', hold, release)
-    const run = loop(
-      (ms) => {
-        if (!root.isConnected) return
-        clock += ms / 1000
-        if (watching() && !gate && !holding && !el('throw').disabled && clock > 0.9 && run.clock.now() > till) return void mine(0.5 + Math.random() * 0.45)
-        // 힘은 1초쯤에 끝까지 올랐다가 다시 내려온다.
-        if (root.dataset.hold) power = 1 - Math.abs(((clock / 1.05) % 2) - 1)
-        el('power').style.transform = `scaleX(${root.dataset.hold ? power : el('throw').disabled || gate ? power : 0})`
-      },
-      (key, down) => (key === ' ' || key === 'Enter') && (down ? hold() : release()),
-    )
-    say('할머니: “노란 칸에서 떼라. 넘기면 윷가락이 멍석 밖으로 나간다.”')
-    ready()
+    async function end() {
+      // 결과 글을 읽다가 껐다 켜도 수치는 한 번만 움직인다.
+      const r = (z.paid ||= playDays.settleYut(s, z.won === 'us'))
+      item.yut = z
+      save()
+      paper(r.won ? '설날 윷놀이에서 이겼다' : '설날 윷놀이에서 졌다', r.text, r.moved, { place: 'grandma', who: 'grandmaMe', face: 'cheer' })
+    }
+    draw()
   }
-  function yut() {
+  function yut(item) {
+    if (item.yut) return yutGame(item)
     const apart = on(s, 'separate')
     intro({
       fit: 'pic',
@@ -550,11 +489,11 @@ const packPlay = (() => {
       line: apart ? playDays.yutSays.alone : pickOne(s, 'yut/intro', playDays.yutSays.intro),
       tag: '설날 낮',
       title: '윷놀이 막판',
-      rule: '꾹 눌렀다가 노란 칸에서 떼면 잘 나와요. 말 둘을 먼저 집에 넣으면 이겨요.',
-      stake: '이기면 부부 사이가 좋아지고 체력이 올라요. 져도 {아이}과/와 가까워져요.',
-      start: '윷 던지러 가기',
-      go: yutGame,
-      skip: '옆에서 구경만 하기',
+      rule: '세게 던지면 윷과 모가 잘 나오지만 멍석 밖으로 나가면 한 번 쉬어요. 말 둘을 먼저 집에 넣으면 이겨요.',
+      stake: '이겨도 져도 {아이}과/와 가까워져요.',
+      start: '윷을 던지러 간다',
+      go: () => yutGame(item),
+      skip: '옆에서 구경만 한다',
       pass() {
         const r = playDays.autoYut(s)
         paper(r.won ? '설날 윷놀이에서 이겼다' : '설날 윷놀이에서 졌다', r.text, r.moved, { place: 'grandma', who: 'grandmaMe', face: 'cheer' })

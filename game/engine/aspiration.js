@@ -212,18 +212,105 @@ function resolveApplicationTalk(s, regular, entries) {
 }
 // 몇 년 뒤에 아이가 꺼내는 그때 그 원서 얘기
 function applicationEcho(s, finalId) {
+  const night = nightEcho(s, finalId)
+  if (night) return night
   const dream = typeof seniorYear === 'undefined' ? '' : seniorYear.echo(s, finalId)
   if (dream) return dream
   const history = s.conversations || []
   const v =
     history.findLast((r) => r.id === finalId && r.resolved && r.sent) ||
     history.findLast((r) => r.resolved)
-  if (!v) return ''
+  if (!v) return dreamEcho(s, finalId)
   const name = '“' + colleges[v.id].title
   if (!v.sent && (v.promise || v.turnedDown))
     return name + ' 원서 안 낸 거 기억나? 나 그때 서운했어. 이제는 아닌데 그래도 한 번은 말하고 싶었어.”'
   if (v.sent && v.id === finalId)
     return name + ', 내가 원서 넣자고 했잖아. 그때 학교 지도를 하도 봐서 입학하는 날 아무한테도 길을 안 물어봤어.”'
+  // 붙었는데 안 간 대학과 넣었다가 떨어진 대학은 할 말이 다르다.
+  if (v.sent && v.year === Math.min(year(s), 10) && s.offers?.includes(v.id))
+    return name + ', 내가 넣자고 해서 붙었는데 결국 안 갔잖아. 지금도 거기 갔으면 어땠을지 가끔 궁금해.”'
   if (v.sent) return name + ', 그때 원서 넣어 봐서 후회는 없어. 지금도 그 앞을 지나가면 괜히 한 번 보긴 해.”'
   return name + ' 얘기하다가 새벽 한 시 넘긴 날 있잖아. 그때 같이 고민해 줘서 고마웠어.”'
+}
+
+// ── 붙은 곳이 둘 이상이고 아이와 내 마음이 다른 밤 ──
+// 화면은 admissions.js 의 waitView 가 그린다. s.collegeNight = { year, turn, week, mine, kid, final, how }
+//   how  gave 바로 아이 말대로 · agreed 아이가 내 말을 받아들임 · yielded 아이가 버텨서 내가 보내 줌 · forced 내가 정함
+// 아이가 왜 거기에 가고 싶은가. 고1 때 적어 붙인 대학, 직접 고른 원서, 배우고 싶은 과 순서로 본다.
+function kidReason(s, kid, mine) {
+  const c = colleges[kid],
+    m = colleges[mine],
+    goal = colleges[s.goal?.id],
+    talk = currentApplicationTalk(s, s.admission === '정시')
+  if (goal?.id === kid) return `“${c.school}${particle(c.school, '은/는')} 고1 때 내가 책상 앞에 이름 적어서 붙인 데잖아. 3년 동안 가고 싶었는데 이제 붙었어.”`
+  if (goal?.school === c.school) return `“${c.school}이잖아. 고1 때부터 가고 싶던 학교야. 그때 적은 과는 아니어도 나는 여기 갈래.”`
+  if (talk?.id === kid) return `“${c.title} 원서는 내가 넣자고 한 거잖아. 그냥 넣은 거 아니야. 진짜 다니고 싶어서 넣었어.”`
+  if (c.major !== m.major) return `“나 ${c.major} 배우고 싶어. ${m.major}${particle(m.major, '은/는')} 엄마 아빠가 좋다고 한 거지 내가 좋다고 한 적은 없어.”`
+  return `“붙은 날부터 ${c.school}만 생각했어. 학교도 가 봤는데 거기 다니는 내가 상상이 돼.”`
+}
+// 내가 다른 대학을 권하는 까닭. 화면에 적힌 돈과 통학과 맞아야 한다.
+function myReason(s, kid, mine) {
+  const a = offerCosts(s, colleges[mine]),
+    b = offerCosts(s, colleges[kid])
+  if (a.local && !b.local) return '집에서 다닐 수 있어서 방값이 안 들어'
+  if (b.total - a.total >= 30) return '등록금이 덜 들어'
+  if (colleges[mine].cut > colleges[kid].cut) return '점수가 더 높은 대학이라 나중에 도움이 될 거야'
+  return `${colleges[mine].major} 쪽이 일자리 구하기가 낫대`
+}
+// 까닭을 듣고 아이가 마음을 바꿀까. 꿈꾸던 대학이면 좀처럼 안 바꾼다.
+const kidYields = (s, kid) => s.신뢰 >= (colleges[s.goal?.id]?.school === colleges[kid].school ? 80 : 62)
+function keepNight(s, row) {
+  s.collegeNight = { year: year(s), turn: s.turn, week: weekNo(s), ...row }
+}
+function nightEcho(s, finalId) {
+  const n = s.collegeNight
+  if (!n || n.final !== finalId) return ''
+  const kid = colleges[n.kid].title,
+    mine = colleges[n.mine].title
+  return tell(
+    s,
+    {
+      gave: `“둘 다 붙은 날 밤에 {나}는 ${mine} 가라고 하려다가 내 말 듣고 바로 ${kid} 보내 줬잖아. 내가 고른 데라서 힘들 때도 남 탓을 못 했어.”`,
+      agreed: `“나 원래 ${kid} 가고 싶었잖아. 그날 밤에 {나}가 왜 ${mine}인지 얘기해 줘서 마음 바꾼 거야. 가끔 ${kid} 갔으면 어땠을까 하긴 해.”`,
+      yielded: `“{나}는 ${mine} 가라고 했는데 내가 끝까지 버텨서 ${kid} 갔잖아. 그날 밤에 등록 버튼 같이 누른 거 아직도 기억나.”`,
+      forced: `“나 ${kid}도 붙었는데 그날 밤에 {나}가 ${mine}으로/로 정했잖아. 학교는 잘 다녔어. 근데 그 일은 꽤 오래 서운했어.”`,
+    }[n.how],
+  ).replace(/([가-힣])으로\/로/g, (_, w) => w + particle(w, '으로/로'))
+}
+// 원서를 두고 따로 한 이야기가 없는 집은 발표 뒤에 이야기한 꿈의 대학이 남는다.
+function dreamEcho(s, finalId) {
+  const c = colleges[s.goal?.id]
+  if (!c || !['q2-dream-go', 'q2-dream-won', 'q2-dream-lost'].some((id) => s.seen?.[id] != null)) return ''
+  if (finalId === c.id) return `“고1 때 책상 앞에 ${c.school} 적어서 붙였잖아. 입학하는 날 그 종이 사진부터 다시 봤어.”`
+  if (s.seen['q2-dream-won'] != null) return `“나 ${c.school}도 붙었는데 안 갔잖아. 그 합격 화면 아직도 안 지웠어.”`
+  return tell(s, `“${c.school} 못 간 거 {나}한테 얘기한 날 있잖아. 그날 말 안 했으면 더 오래 속상했을 거야.”`)
+}
+// ── 고1 때 책상 앞에 적어 붙인 대학이 어떻게 됐나 ──
+//   go 그 대학에 간다 · won 붙었는데 안 간다 · near 같은 학교 다른 과에 간다 · fail 냈는데 떨어졌다 · none 원서를 못 냈다 · '' 아직 모른다
+function dreamEnd(s) {
+  const c = colleges[s.goal?.id]
+  if (!c || year(s) !== 9 || s.turn < 117 || !s.outcomes || hiredNow(s)) return ''
+  if (s.queue.some((q) => ['decisions', 'wait'].includes(q.kind))) return ''
+  if (s.offers?.includes(c.id)) return s.registered === c.id ? 'go' : 'won'
+  // 수시에 다 떨어진 집은 정시 발표까지 남았다.
+  if (s.registered == null && !s.offers?.length && !juniorWon(s) && s.turn < 119) return ''
+  if (colleges[s.registered]?.school === c.school) return 'near'
+  return s.picks?.includes(c.id) || s.regular?.includes(c.id) ? 'fail' : 'none'
+}
+// 발표가 다 난 다음 주부터 한 주에 하나씩 연다. 달력에 없는 이야기라 여기서 줄에 세운다(story/stories-q2.js).
+function collegeNights(s) {
+  if (year(s) !== 9 || s.turn < 117 || s.end || s.queue.some((q) => q.kind === 'story' && q.id.startsWith('q2-'))) return
+  const n = s.collegeNight,
+    open = (id) => {
+      if (!storyOf(id) || s.seen[id] != null) return false
+      s.queue.unshift({ kind: 'story', id, week: s.week })
+      if (s.stops?.length) s.stops[s.stops.length - 1]++
+      return true
+    },
+    end = dreamEnd(s),
+    told = ['q2-dream-go', 'q2-dream-won', 'q2-dream-lost'].some((id) => s.seen[id] != null)
+  if (end && !told && open({ go: 'q2-dream-go', won: 'q2-dream-won' }[end] || 'q2-dream-lost')) return
+  // 그 밤의 일은 2월에 한 번 더 나온다. 정시 발표가 난 집은 그다음 주다.
+  if (n && n.year === year(s) && s.turn === 119 && weekNo(s) > n.week && s.registered === n.final)
+    open({ gave: 'q2-night-kid', yielded: 'q2-night-kid', agreed: 'q2-night-mine', forced: 'q2-night-forced' }[n.how])
 }

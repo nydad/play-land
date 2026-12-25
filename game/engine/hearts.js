@@ -48,16 +48,29 @@ const hearts = (() => {
   const mark =
     (id, trust, more = {}) =>
     (s) => {
-      s.heart ||= { id, from: s.turn, turn: s.turn, trust: 0, state: 'like', step: 0, note: '' }
+      // 누구인지 몰래 알아보던 날(play-love.js)이 첫 말문을 정한다. 비밀을 지켜 준 집은 한 칸 열려서, 들킨 집은 한 칸 닫혀서 시작한다.
+      s.heart ||= { id, from: s.turn, turn: s.turn, trust: s.flags?.plays?.love?.lean || 0, state: 'like', step: 0, note: '' }
       Object.assign(s.heart, { turn: s.turn, step: s.heart.step + 1, trust: limit(s.heart.trust + trust, -2, 2) }, more)
     }
   // w-love- 의 보기가 부른다. 줄거리가 몇 편째인지(turn, step, state)는 안 건드리고 말문만 움직인다.
   const lean = (s, trust) => {
     if (s.heart) Object.assign(s.heart, { side: s.turn, sides: (s.heart.sides || 0) + 1, trust: limit((s.heart.trust || 0) + trust, -2, 2) })
   }
+  // 첫 이야기가 오기 전에 흐르는 조짐. 초6 봄부터, 첫 이야기가 올 수 있는 달의 한 해 전부터 두세 달에 한 번 나온다. 이름은 말하지 않는다.
+  function omen(s) {
+    const first = plots[plotOf(s)].first,
+      e = storyOf(first),
+      from = turnOf(e?.from || e?.at?.[0] || '')
+    if (s.turn < 36 || !from || s.turn < from - 12 || s.seen?.[first] != null || s.turn > turnOf(e.to || e.at.at(-1))) return null
+    if (s.affairs?.leak != null || s.hush > 0 || examPhase(s) === 0 || !calm(s) || (early(s) && s.week % 2) || weekNo(s) - (s.flags.heartOmen ?? -99) < 10) return null
+    const row = feedLine(s, 'heart')
+    if (row) s.flags.heartOmen = weekNo(s)
+    return row
+  }
   // 흐르는 한 줄. 두 달에 한 번쯤, 그 줄거리의 지금 형편에 맞는 것만 나온다.
   function line(s) {
-    if (!s.heart || left(s) || s.hush > 0 || examPhase(s) === 0 || !calm(s)) return null
+    if (!s.heart) return omen(s)
+    if (left(s) || s.hush > 0 || examPhase(s) === 0 || !calm(s)) return null
     if (weekNo(s) - Math.max(s.heart.line ?? -99, s.heart.turn * 4 + 2) < (early(s) ? 9 : 7) || (early(s) && s.week % 2)) return null
     const row = feedLine(s, 'heart')
     if (row) s.heart.line = weekNo(s)
@@ -154,7 +167,7 @@ const hearts = (() => {
     const mine = ready.filter((e) => e.own),
       kids = ready.filter((e) => !e.own),
       list = mine.length && (!kids.length || roll(s, 'small/own') < 0.24) ? mine : kids
-    const w = (e) => (e.months?.length < 6 ? 2.2 : 1) * (met.includes(e.id) ? 0.08 : 1) * (typeof dares !== 'undefined' && dares[e.id] ? 1.4 : 1) * (roll(s, 'mine/' + e.id, 0) < 0.45 ? 0.2 : 1) * 0.3 ** alike(s, e, taken) * (s.topics.at(-1) === e.topic ? 0.4 : 1)
+    const w = (e) => (e.months?.length < 6 ? 2.2 : 1) * (met.includes(e.id) ? 0.08 : 1) * (typeof dares !== 'undefined' && dares[e.id] ? 1.4 : 1) * (roll(s, 'mine/' + e.id, 0) < 0.45 ? 0.2 : 1) * 0.3 ** alike(s, e, taken) * (s.topics.at(-1) === e.topic ? 0.4 : 1) * storyLean(s, e)
     let at = roll(s, 'small/pick') * list.reduce((n, e) => n + w(e), 0)
     const e = list.find((x) => (at -= w(x)) <= 0) || list.at(-1)
     ;(s.small ||= []).push(s.turn)

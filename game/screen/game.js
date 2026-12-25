@@ -104,6 +104,7 @@ function resetView(type = 'game', top = true) {
   downButton.hidden = true
   flow.grip = false
   delete $('book').dataset.mood
+  delete $('book').dataset.game
   // 계절 화면의 걸음 표시. 남겨 두면 휴대폰에서 그 계절 내내 도장과 큰일 이름(#stamp)이 안 보인다.
   if (type !== 'season') {
     delete $('book').dataset.sn
@@ -361,7 +362,7 @@ $('pop').addEventListener('close', () => {
   foldedAt = 0
   if (!turned || !s) return
   // 원서와 발표는 두 모양을 다르게 짜서 다시 그려야 한다.
-  if (view === 'game' && $('paper').querySelector('.ad-head') && !$('ad-tabs')) render()
+  if (view === 'game' && $('paper').querySelector('.ad-head')) render()
   dispatchEvent(new Event('resize'))
 })
 function ask(title, text, fn, ok = '확인') {
@@ -580,7 +581,11 @@ function complete(
 }
 const viewTable = () => ({
   season: seasonView,
-  story: storyView,
+  // 이야기 앞에 서는 놀이가 있으면 그것부터 한다. 다 하고 나면 같은 이야기가 열린다.
+  story: (item) => {
+    const kind = eventPlays.front(s, item)
+    return kind ? eventPlays.open(kind, item) : storyView(item)
+  },
   receipt: receiptView,
   holiday: holidayView,
   summer: summerView,
@@ -599,7 +604,11 @@ const viewTable = () => ({
     moveView()
   },
   notice: verificationView,
-  deadline: deadlineView,
+  // 없앤 놀이. 옛 저장에 남아 있으면 말없이 끝낸다.
+  deadline(item) {
+    endDeadline(s, item)
+    done()
+  },
   winterStage: winterStageView,
   school: schoolView,
   placement: placementView,
@@ -669,6 +678,7 @@ const bornWith = [
   'fx',
   'scene',
   'moved',
+  'play',
 ]
 let retried = null
 function rescue(error, item) {

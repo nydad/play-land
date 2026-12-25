@@ -83,7 +83,8 @@ function open(list) {
       if (id) {
         s.turn = turn
         s.현금 = Math.max(s.현금, 2000)
-        s.queue = [{ kind: 'story', id, week: s.week, from }]
+        // 이야기 앞의 놀이는 끝낸 것으로 친다. 놀이는 --tasks 가 끝까지 해 본다.
+        s.queue = [{ kind: 'story', id, week: s.week, from, play: { done: true } }]
       }
       view = 'game'
       render()
@@ -150,7 +151,7 @@ async function terms(w) {
     await look(`${name} 계절 처음`)
     for (let i = 0; i < 4; i++)
       await press(() => {
-        const b = [...document.querySelectorAll('button')].find((n) => n.offsetParent && /^(확인|다음)/.test(n.innerText.trim()) && !n.closest('dialog, header'))
+        const b = [...document.querySelectorAll('button')].find((n) => n.offsetParent && /^(확인|다음)|정하러 가기/.test(n.innerText.trim()) && !n.closest('dialog, header'))
         b?.click()
         return !!b
       })
@@ -233,6 +234,8 @@ function gather([wanted, homes]) {
         weekTick(z)
         continue
       }
+      const play = eventPlays.front(z, item)
+      if (play && !passOf(z, item)) spots['놀이 ' + play] ||= structuredClone({ ...z, queue: [item] })
       if (!['story', 'season'].includes(item.kind)) spots[item.kind] ||= structuredClone({ ...z, queue: [item] })
       if (item.kind === 'end') break
       autoItem(z, item, { ...plainPolicy, other: window['시험 사무'] })
@@ -271,9 +274,9 @@ async function perform(name) {
     }, kind)
     p.forget()
     for (let step = 1, since = Date.now(); ; step++) {
-      const at = await page.evaluate(() => ({ kind: current(s)?.kind || '', view, end: !!s.end }))
-      if (at.end || at.view === 'flow' || at.kind === 'story' || at.kind === 'season') break
-      if (at.kind) met.add(at.kind)
+      const at = await page.evaluate(() => ({ kind: current(s)?.kind || '', view, end: !!s.end, play: eventPlays.front(s, current(s)) }))
+      if (at.end || at.view === 'flow' || (at.kind === 'story' && !at.play) || at.kind === 'season') break
+      if (at.kind) met.add(at.play ? '놀이 ' + at.play : at.kind)
       w.at(`${at.kind || kind} ${step}번째`)
       // 수능 날은 도시락부터 교문까지 이어져서 누를 것이 많다.
       if (step > (kind === 'exam' ? 220 : 120) || Date.now() - since > 120000) {

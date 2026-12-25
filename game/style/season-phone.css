@@ -1,7 +1,5 @@
 /* 휴대폰의 계절 화면. 한 걸음에 하나만 묻는다(season.js 의 ‘휴대폰: 한 화면에 하나씩’).
    #book 의 data-sm 이 지금 걸음이다: past 지난 세 달, dir 아이는, role 나는, sure 확인. 대답은 data-sn='react' 다. */
-.sm-flags,
-.sm-aid,
 .sm-wish {
   pointer-events: none;
 }
@@ -136,6 +134,10 @@
   .sm-here {
     animation: sm-here 0.45s;
   }
+  /* 확인 걸음에는 말풍선이 없다. 그림이 낮아지면 창문 말고 식구들 얼굴이 있는 데를 보인다. */
+  #book[data-view='season'][data-sm='sure'] #stage {
+    object-position: 50% 48%;
+  }
   #under:not(.sm-tight) .sm-instead,
   #under.sm-tight small:not(:last-child) {
     display: none;
@@ -189,6 +191,23 @@
 }
 .sm-head .sn-when {
   display: none;
+}
+@media (max-width: 380px) {
+  .sm-long {
+    display: none;
+  }
+}
+/* 두 걸음 가운데 몇째인가 */
+.sm-step {
+  display: inline-block;
+  margin-right: 7px;
+  padding: 1px 7px 2px;
+  font: 700 14px/1.3 Gal, monospace;
+  letter-spacing: 0;
+  color: var(--ink);
+  background: var(--sun);
+  border-radius: 4px;
+  vertical-align: 2px;
 }
 #book button.sm-back {
   flex: none;
@@ -546,161 +565,156 @@
 .sm-ask[data-who='mail'] q {
   background: #dcf3e2;
 }
+/* 다섯 장이 한눈에 들어온다. 고른 한 장만 펼쳐지고, 남는 높이는 그 카드의 그림이 가져간다. */
 .sm-lane {
-  --w: min(74vw, 340px);
-  position: relative;
   flex: 1;
   display: flex;
-  align-items: stretch;
-  gap: 11px;
-  margin: 10px calc(50% - 50vw) 0;
-  padding: 4px 0 9px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  -webkit-overflow-scrolling: touch;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-}
-.sm-lane::-webkit-scrollbar {
-  display: none;
-}
-/* 맨 앞과 맨 뒤 카드도 가운데로 온다. 옛 사파리는 넘치는 칸의 오른쪽 여백을 세지 않아 빈 칸을 하나씩 세운다. */
-.sm-lane:before,
-.sm-lane:after {
-  content: '';
-  flex: none;
-  width: calc((100vw - var(--w)) / 2 - 11px);
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding-bottom: 5px;
 }
 .sm-lane .sm-card {
   position: relative;
   flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  width: var(--w);
-  min-height: 0;
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr);
+  width: 100%;
+  min-height: 60px;
   padding: 0;
   overflow: hidden;
   text-align: left;
   color: var(--ink);
-  background: #fffdf1;
-  border: 4px solid var(--ink);
-  border-radius: 12px;
-  box-shadow: 0 5px 0 #17162d;
-  scroll-snap-align: center;
-  scroll-snap-stop: always;
-  transform: scale(0.95);
-  transition:
-    transform 0.18s,
-    border-color 0.18s;
+  background: #f3e9d6;
+  border: 3px solid var(--ink);
+  border-radius: 9px;
+  box-shadow: 0 3px 0 #17162d;
+}
+.sm-lane .sm-card:hover:enabled {
+  background: #fff6e2;
 }
 .sm-lane .sm-card[aria-pressed='true'] {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  background: #fffdf1;
   border-color: #ffb648;
   box-shadow:
     0 0 0 2px var(--ink),
-    0 6px 0 #17162d;
-  transform: none;
-}
-.sm-lane .sm-card:hover:enabled {
-  background: #fffdf1;
-}
-.sm-card > * {
-  transition: opacity 0.18s;
-}
-.sm-card[aria-pressed='false'] > * {
-  opacity: 0.62;
+    0 5px 0 #17162d;
 }
 .sm-card .sn-pic {
-  flex: 1 1 150px;
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 60px;
+  height: auto;
   aspect-ratio: auto;
-  min-height: 150px;
-  max-height: 100vw;
+  min-height: 0;
   margin: 0;
+  border: 0;
+  border-right: 2px solid var(--ink);
   border-radius: 0;
 }
-.sm-flags {
-  position: absolute;
-  left: 8px;
-  top: 8px;
-  display: grid;
-  justify-items: start;
-  gap: 4px;
+.sm-card[aria-pressed='true'] .sn-pic {
+  position: relative;
+  flex: 1 1 72px;
+  width: auto;
+  min-height: 72px;
+  max-height: 62vw;
+  border-right: 0;
+  border-bottom: 2px solid var(--ink);
 }
 .sm-flag {
-  padding: 3px 9px 4px;
-  font: 700 14px/1.3 Gal, monospace;
+  flex: none;
+  padding: 1px 6px 2px;
+  font: 700 12px/1.3 Gal, monospace;
+  white-space: nowrap;
   color: #fff4d7;
   background: #53446d;
-  border: 2px solid var(--ink);
   border-radius: 4px;
-}
-.sm-flag[data-kind='once'] {
-  background: #b3352b;
 }
 .sm-flag[data-kind='late'] {
   background: #7a5a10;
 }
 .sm-wish {
   position: absolute;
+  left: 11px;
+  bottom: 3px;
+}
+.sm-card[aria-pressed='true'] .sm-wish {
+  left: auto;
   right: 6px;
   top: 6px;
-  display: flex;
-  flex-direction: row-reverse;
-  align-items: flex-start;
+  bottom: auto;
 }
 .sm-wish > :first-child {
   background-color: #ffe3ad;
-  border: 3px solid var(--ink);
+  border: 2px solid var(--ink);
   border-radius: 50%;
 }
-.sm-wish em {
-  margin: 4px -7px 0 0;
-  padding: 3px 11px 4px 8px;
-  font: 700 14px/1.3 Gal, monospace;
-  white-space: nowrap;
-  color: #fff;
-  background: #b4532f;
-  border: 2px solid var(--ink);
-  border-radius: 9px 9px 2px 9px;
-}
-.sm-aid {
-  align-self: stretch;
-  padding: 3px 12px 4px;
-  font: 700 14px/1.4 Gal, monospace;
-  color: #143f33;
-  background: #a9e2c4;
-  border-bottom: 2px solid var(--ink);
-}
 .sm-text {
-  flex: 0 0 auto;
+  grid-column: 2;
+  align-self: center;
   display: grid;
-  gap: 4px;
-  padding: 9px 13px 12px;
+  gap: 0;
+  min-width: 0;
+  padding: 2px 8px 4px 9px;
 }
-.sm-text > b {
-  font: 700 21px/1.3 Gal, monospace;
+.sm-card[aria-pressed='true'] .sm-text {
+  align-self: stretch;
+  gap: 3px;
+  padding: 7px 12px 9px;
 }
-.sm-line {
-  margin-bottom: 3px;
+.sm-card[aria-pressed='false'] .sm-deep {
+  display: none;
+}
+.sm-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.sm-top b {
+  font: 700 16px/1.2 Gal, monospace;
+  letter-spacing: -0.3px;
+}
+.sm-card[aria-pressed='true'] .sm-top b {
+  font-size: 20px;
+}
+.sm-word,
+.sm-line,
+.sm-pair {
   font:
-    400 15px/1.5 'Apple SD Gothic Neo',
+    400 13px/1.35 'Apple SD Gothic Neo',
     'Noto Sans CJK KR',
     'Malgun Gothic',
     sans-serif;
   word-break: keep-all;
+}
+.sm-word {
+  color: #5a4334;
+}
+.sm-word[data-only] {
+  color: #a8322c;
+}
+.sm-card[aria-pressed='true'] .sm-word {
+  font-size: 15.5px;
+}
+.sm-card[aria-pressed='true'] :is(.sm-line, .sm-pair) {
+  font-size: 14.5px;
+}
+.sm-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  letter-spacing: -0.3px;
 }
 .sm-gain,
 .sm-loss {
   display: flex;
   align-items: baseline;
-  gap: 7px;
-  font:
-    400 15px/1.45 'Apple SD Gothic Neo',
-    'Noto Sans CJK KR',
-    'Malgun Gothic',
-    sans-serif;
+  gap: 3px;
   color: #174f4b;
-  word-break: keep-all;
 }
 .sm-loss {
   color: #8c3a2c;
@@ -708,13 +722,20 @@
 .sm-gain i,
 .sm-loss i {
   flex: none;
-  min-width: 38px;
-  font: 400 12px/1.4 Gal, monospace;
-  letter-spacing: -1px;
+  font: 400 11px/1.4 Gal, monospace;
 }
-.sm-gain b,
-.sm-loss b {
-  font: 700 14px/1.4 Gal, monospace;
+.sm-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 2px 0;
+}
+.sm-flags > .sm-aid {
+  padding: 1px 7px 2px;
+  font: 700 13px/1.4 Gal, monospace;
+  color: #143f33;
+  background: #a9e2c4;
+  border-radius: 4px;
 }
 .sm-cost {
   font: 400 13px/1.4 Gal, monospace;
@@ -729,22 +750,118 @@
   white-space: nowrap;
   color: #4a3b52;
 }
-.sm-moves > span {
-  display: block;
-}
-/* 키가 작은 휴대폰에서 글이 넘칠 때는 돈을 같은 줄에 잇는다. */
-[data-tight='1'] .sm-text:has(.sm-moves) {
-  padding-bottom: 4px;
-}
-[data-tight='1'] .sm-moves > span {
-  display: inline-block;
-  margin-left: 6px;
-}
 .sm-moves i[data-good='good'] {
   color: #1d6a4a;
 }
 .sm-moves i[data-good='bad'] {
   color: #a8322c;
+}
+#book .sm-broke,
+#book .sn-broke {
+  margin: 6px 0 0;
+  padding: 5px 9px 6px;
+  font:
+    400 14px/1.4 'Apple SD Gothic Neo',
+    'Noto Sans CJK KR',
+    'Malgun Gothic',
+    sans-serif;
+  word-break: keep-all;
+  color: #5b1f17;
+  background: #ffd9cc;
+  border-radius: 6px;
+}
+#book .sn-broke {
+  margin: 0 0 6px;
+}
+#book .sn-broke:empty {
+  display: none;
+}
+/* 자리가 모자라면(낮은 휴대폰, 알림 줄이 있는 계절) 펼친 카드도 옆으로 눕힌다. */
+.sm[data-tight='1'] .sm-lane .sm-card[aria-pressed='true'] {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+}
+.sm[data-tight='1'] .sm-card[aria-pressed='true'] .sn-pic {
+  position: absolute;
+  width: 104px;
+  min-height: 0;
+  max-height: none;
+  border-right: 2px solid var(--ink);
+  border-bottom: 0;
+}
+.sm[data-tight='1'] .sm-card[aria-pressed='true'] .sm-text {
+  align-self: center;
+  gap: 2px;
+  padding: 5px 9px 6px;
+}
+.sm[data-tight='1'] .sm-card[aria-pressed='true'] .sm-top {
+  flex-wrap: wrap;
+  gap: 0 6px;
+}
+.sm[data-tight='1'] .sm-card[aria-pressed='true'] .sm-top b {
+  font-size: 18px;
+}
+.sm[data-tight='1'] .sm-card[aria-pressed='true'] .sm-wish {
+  left: 62px;
+  right: auto;
+}
+.sm[data-tight='1'] .sm-card[aria-pressed='true'] .sm-word {
+  font-size: 14.5px;
+}
+.sm[data-tight='1'] .sm-card[aria-pressed='true'] :is(.sm-line, .sm-pair) {
+  font-size: 13.5px;
+}
+.sm[data-tight='1'] .sm-lane .sm-card {
+  min-height: 56px;
+}
+.sm[data-tight='1'] .sm-text {
+  padding-block: 1px 3px;
+}
+/* 확인 화면 맨 위의 카드 두 장. 누르면 그 카드만 바꾼다. */
+.sm-picks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 9px;
+}
+#book .sm-pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  gap: 0 6px;
+  min-height: 48px;
+  padding: 3px 9px 5px;
+  text-align: left;
+  color: var(--ink);
+  background: #fffdf1;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+}
+.sm-pick small {
+  margin: 0;
+  font: 400 13px/1.3 Gal, monospace;
+  color: #6d5247;
+}
+.sm-pick i {
+  grid-area: 1/2;
+  font: 400 13px/1.3 Gal, monospace;
+  color: #b4532f;
+  text-decoration: underline;
+}
+.sm-pick b {
+  grid-column: 1/-1;
+  font: 700 15px/1.3 Gal, monospace;
+  letter-spacing: -0.5px;
+  word-break: keep-all;
+}
+.sm-pick em {
+  grid-column: 1/-1;
+  font: 400 12px/1.35 Gal, monospace;
+  letter-spacing: -0.3px;
+  color: #7a5a10;
+}
+.sm-dots:empty {
+  display: none;
 }
 .sm-dots {
   display: flex;
@@ -752,17 +869,6 @@
   justify-content: center;
   gap: 8px;
   min-height: 22px;
-}
-.sm-dots i {
-  width: 9px;
-  height: 9px;
-  background: #6a6286;
-  border-radius: 50%;
-}
-.sm-dots i.on {
-  width: 22px;
-  background: #ffce72;
-  border-radius: 5px;
 }
 .sm-dots span {
   margin-left: 6px;
@@ -868,6 +974,9 @@
 .sm-warn[data-kind='bad'] {
   color: #ffc9b8;
 }
+.sm-warn[data-kind='yes'] {
+  color: #bdebd2;
+}
 
 /* 키가 작은 휴대폰. 글자는 그대로 두고 틈을 줄인다. */
 @media (max-width: 810px) and (max-height: 620px) {
@@ -938,14 +1047,6 @@
     margin-top: 9px;
     padding-top: 9px;
   }
-  .sm[data-tight='1'] .sm-text {
-    gap: 2px;
-    padding-block: 5px 6px;
-  }
-  /* 양옆에 다음 카드가 보이므로 몇째 카드인지 찍는 점은 없어도 된다 */
-  .sm[data-tight='1'] .sm-dots {
-    display: none;
-  }
   #book[data-view='season'][data-sm] #under {
     padding: 7px 10px max(8px, env(safe-area-inset-bottom));
   }
@@ -955,41 +1056,39 @@
   #book[data-view='season'][data-sm] #paper {
     padding-bottom: 5px;
   }
-  .sm-note,
-  .sm-gain,
-  .sm-loss {
+  .sm-note {
     font-size: 15px;
     line-height: 1.42;
   }
-  .sm-line {
-    line-height: 1.42;
-  }
-  .sm-text {
-    gap: 3px;
-    padding: 7px 11px 9px;
-  }
-  .sm-text > b {
-    font-size: 19px;
-  }
   .sm-lane {
+    gap: 4px;
+    margin-top: 4px;
+    padding-bottom: 3px;
+  }
+  .sm[data-tight='1'] .sm-lane .sm-card {
+    min-height: 52px;
+  }
+  .sm-lane .sm-card :is(.sm-word, .sm-pair, .sm-line) {
+    line-height: 1.26;
+  }
+  .sm-picks {
     margin-top: 6px;
   }
-  .sm-gain i,
-  .sm-loss i {
-    min-width: 32px;
+  /* 취미 이름과 칸은 바로 위 그림에 있다. */
+  .sm-hobby .sn-gifts:not(.sn-big) + .sn-giftsay {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .sm,
   .sm-here,
-  .sm-lane .sm-card,
-  .sm-card > * {
+  .sm-lane .sm-card {
     animation: none !important;
     transition: none !important;
   }
 }
 
-/* 폭이 좁은 휴대폰을 옆으로 눕혔을 때(667x375). 카드는 그림과 글을 나란히 놓고, 식구 그림은 얼굴이 있는 가운데를 보인다. */
+/* 폭이 좁은 휴대폰을 옆으로 눕혔을 때(667x375). 카드는 두 줄로 놓고, 식구 그림은 얼굴이 있는 가운데를 보인다. */
 @media (max-width: 810px) and (max-height: 430px) and (orientation: landscape) {
   #book[data-view='season'][data-sm] #stage {
     object-position: 50% 62%;
@@ -998,30 +1097,11 @@
     display: none;
   }
   .sm-lane {
-    --w: min(80vw, 560px);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .sm-lane .sm-card {
-    flex-direction: row;
-  }
-  .sm-card .sn-pic {
-    flex: 0 0 42%;
-    max-height: none;
-  }
-  .sm-card .sm-text {
-    flex: 1;
-    align-content: center;
-  }
-  .sm-card .sm-aid {
-    position: absolute;
-    left: 0;
-    bottom: 0;
-    width: 42%;
-    border-top: 2px solid var(--ink);
-    border-bottom: 0;
-  }
-  /* 글이 오른쪽에 있으니 딱지는 그림 위에 붙인다. 그대로 두면 카드 이름을 덮는다. */
-  .sm-wish {
-    right: calc(58% + 6px);
+  .sm-lane .sm-card[aria-pressed='true'] {
+    grid-column: 1/-1;
   }
 }
 /* 정한 뒤의 대답. 아이 말은 그림 위쪽에, 짝의 말은 그림 바로 밑에 붙는다. */
@@ -1296,4 +1376,8 @@
   #book[data-view='season'][data-sm] #stage {
     object-position: 50% 72%;
   }
+}
+/* 지난번 그대로 가도 아이가 바라는 대로면 그 단추가 먼저 눈에 띈다. */
+#book[data-view='season'] .sn-acts[data-lead='same'] .sn-same {
+  background: var(--gold, #ffce72);
 }

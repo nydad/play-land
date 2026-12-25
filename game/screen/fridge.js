@@ -14,15 +14,23 @@ const { fridgeDoor, ladderRow, ladderStrip, wayWord, fridgeRefresh, fridgeSheet,
     4: ['지금 자리에서 너무 먼 칸', '{아이} 스트레스가 많이 쌓이고 의욕이 뚝 떨어져요.'],
   }
   const place = (look) => rungs[look.now][0]
+  // 입시 정보가 모자라 배치표가 안 켜진 집. 무엇이 모자란지는 처음 한 달과, 열을 넘겨 반쯤 온 달에만 길게 적는다. 그 뒤로는 자리를 비운다. 표를 누르면 나오는 큰 배치표에는 늘 적혀 있다.
+  function infoWord(s, full = false) {
+    const n = Math.round(s.정보),
+      step = n >= 10 ? 2 : 1,
+      told = (s.flags.infoTold ||= [])
+    if (!full && !told[step]) told[step] = s.turn
+    return full || told[step] === s.turn ? `입시 정보를 20까지 모으면 갈 만한 대학이 보여요. 지금은 ${n}` : ''
+  }
   // 표 위에 붙는 한마디
-  function headline(s, look = ladder(s)) {
+  function headline(s, look = ladder(s), full = false) {
     if (s.registered != null) return `갈 곳은 <b>${colleges[s.registered].title}</b>`
     if (look.cells.some((c) => c.mail)) return '원서를 낸 칸에 봉투가 붙어 있어요'
     if (s.offers?.length) return '붙은 곳 가운데 갈 곳을 고르는 중이에요'
     // 정시 발표까지 다 끝났는데 갈 곳이 없으면 있는 그대로 적는다.
     if (s.turn >= 119 && !s.queue?.some((q) => q.kind === 'decisions')) return '갈 곳은 아직 정하지 않았어요'
     if (finished(s)) return '이제 기다리는 일만 남았어요'
-    if (!look.clear) return `입시 정보 20이면 갈 만한 대학이 보여요. 지금 ${Math.round(s.정보)}`
+    if (!look.clear) return infoWord(s, full)
     // 초등과 중학생 집의 자리는 고3까지 자랐을 때를 셈한 것이다. 지금 등수로 거기에 간다는 말로 읽히면 안 된다.
     return `${year(s) < 7 ? '이대로 크면' : '지금 이대로면'} 대학은 <b>${place(look)}</b>쯤`
   }
@@ -220,7 +228,7 @@ const { fridgeDoor, ladderRow, ladderStrip, wayWord, fridgeRefresh, fridgeSheet,
       // 몇 달 안 남은 부탁은 차례를 안 기다린다.
       hot = ask?.hot && star,
       turns = hot ? [hot] : [star, next || (star ? standing(s) : '')].filter(Boolean)
-    return turns.length ? turns[s.turn % turns.length] : crowded && !ladder(s).clear ? '갈 대학은 아직 몰라요' : standing(s)
+    return turns.length ? turns[s.turn % turns.length] : crowded && !ladder(s).clear && infoWord(s) ? '갈 대학은 아직 몰라요' : standing(s)
   }
   function standing(s) {
     if (!pinned(s)) return ''
@@ -257,7 +265,7 @@ const { fridgeDoor, ladderRow, ladderStrip, wayWord, fridgeRefresh, fridgeSheet,
   const chart = (s, pace) => {
     if (!pinned(s)) return lunch(s)
     const look = ladder(s, pace)
-    return `<span class="fr-head"><i>배치표</i><span>${look.clear || finished(s) || s.registered != null || look.cells.some((c) => c.mail) || s.offers?.length ? headline(s, look) : `지금 ${Math.round(s.정보)}, 20이 되면 보여요`}</span><small>${tail(s, look)}</small></span>${ladderRow(s, pace)}${key(s, look)}${goals(s)}`
+    return `<span class="fr-head"><i>배치표</i><span>${look.clear || finished(s) || s.registered != null || look.cells.some((c) => c.mail) || s.offers?.length ? headline(s, look) : !infoWord(s) ? '' : `지금 ${Math.round(s.정보)}, 20이 되면 보여요`}</span><small>${tail(s, look)}</small></span>${ladderRow(s, pace)}${key(s, look)}${goals(s)}`
   }
   // 달 수를 읽는 대로 적는다.
   const months = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한', '열두']
@@ -454,7 +462,7 @@ const { fridgeDoor, ladderRow, ladderStrip, wayWord, fridgeRefresh, fridgeSheet,
       sent = look.cells.some((c) => c.mail),
       [spot, mood] = words[look.greed]
     return (
-      `<div class="fr-sheet"><div class="fr-side"><p class="fr-now">${headline(s, look)}${
+      `<div class="fr-sheet"><div class="fr-side"><p class="fr-now">${headline(s, look, true)}${
         look.clear && still && !sent
           ? `이에요. ${
               year(s) < 7

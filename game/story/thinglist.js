@@ -102,8 +102,18 @@ const { thingList, petKinds, petLines, storiesPet } = (() => {
     },
     {
       id: 'goggles', name: '물안경', at: ['hook', 'shelf'], from: ['o-swim:*'],
-      got: '{아이}이/가 수영 대회에 쓰고 나간 물안경이다. 천장만 보고 배영을 하다가 옆 레인으로 들어가서 실격됐다.',
-      later: { after: 18, place: 'room', who: 'child', face: 'giggle', run: 'rest', t: '방 벽에 걸린 물안경을 보고 놀러 온 친구가 대회도 나갔냐고 물었다. {아이}은/는 끝까지 갔다고만 하고 실격 얘기는 뺐다.' },
+      got: {
+        'o-swim:*': (s) => {
+          const r = matches.of(s, 'swim')
+          return !r || r.out
+            ? '{아이}이/가 수영 대회에 쓰고 나간 물안경이다. 천장만 보고 배영을 하다가 옆 레인으로 들어가서 실격됐다.'
+            : `{아이}이/가 구청 수영 대회에 쓰고 나간 물안경이다. 배영 50미터에서 ${r.place}등을 했다.${r.place < 4 ? ` ${['', '금', '은', '동'][r.place]}메달도 같이 걸어 뒀다.` : ` ${r.time.toFixed(1)}초다.`}`
+        },
+      },
+      later: { after: 18, place: 'room', who: 'child', face: 'giggle', run: 'rest', t: (s) => {
+        const r = matches.of(s, 'swim')
+        return '방 벽에 걸린 물안경을 보고 놀러 온 친구가 대회도 나갔냐고 물었다. ' + (!r || r.out ? '{아이}은/는 끝까지 갔다고만 하고 실격 얘기는 뺐다.' : r.place < 4 ? '{아이}은/는 별거 아니라면서 메달을 꺼내 왔다.' : `{아이}은/는 ${r.place}등이었다고 했다. 여섯 명이 나갔다는 얘기는 안 했다.`)
+      } },
     },
     {
       id: 'guitar', name: '중고 기타', at: ['lean'], from: ['o-band:*'],
@@ -112,7 +122,13 @@ const { thingList, petKinds, petLines, storiesPet } = (() => {
     },
     {
       id: 'sash', name: '회장 후보 어깨띠', at: ['wall', 'hook'], from: ['o-vote-win:*', 'o-vote-lose:*'],
-      got: { 'o-vote-win:*': '전교 회장 선거에 두르고 나간 어깨띠다. ‘화장실에 휴지가 안 떨어지게’ 하겠다고 하고 {아이}이/가 됐다.', 'o-vote-lose:*': '전교 회장 선거에 두르고 나간 어깨띠다. {아이}은/는 열아홉 표 차이로 졌다. 이긴 애 공약은 급식에 치킨이었다.' },
+      got: {
+        'o-vote-win:*': '전교 회장 선거에 두르고 나간 어깨띠다. ‘화장실에 휴지가 안 떨어지게’ 하겠다고 하고 {아이}이/가 됐다.',
+        'o-vote-lose:*': (s) => {
+          const r = matches.of(s, 'vote')
+          return `전교 회장 선거에 두르고 나간 어깨띠다. {아이}은/는 ${r ? matches.many(r.gap) : '열아홉'} 표 차이로 졌다. 이긴 애 공약은 급식에 치킨이었다.`
+        },
+      },
       later: { after: 16, place: 'store', who: 'child', face: 'giggle', run: 'walk', t: '마트에서 휴지를 고르는데 {아이}이/가 제일 싼 걸 집었다. 전교 회장 나갈 때 값을 다 외웠다고 한다.' },
     },
     {

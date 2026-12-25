@@ -261,10 +261,9 @@ for (const type of ['keydown', 'keyup'])
     e.preventDefault()
     if (!e.repeat) miniRun.key(e.key, type === 'keydown')
   })
-// 현강 접수. 10시 정각에 한 번, 기다리는 동안은 참기, 들어가면 빨리.
-// 마흔 자리가 눈앞에서 하나씩 찬다. 고1 11월은 처음 배우는 판이고, 고3 8월은 광고 창과 뒤바뀐 단추가 나오는 어려운 판이다.
+// 현강 접수. 세 반의 자리가 줄어드는 것을 보면서, 기다릴지 다른 반으로 옮길지 정한다. 한 번 고를 때마다 1분이 간다.
 function rushView(item = {}) {
-  const { t, el, sfx, song, tips, intro, play, loop, spell, onRead, pop, flash, shake, mix, keyHint, sir } = miniKit,
+  const { t, sfx, song, tips, intro, shake, flash, sir } = miniKit,
     talk = (scene, name, line) => miniKit.talk(scene, name, line, { fit: 'full' })
   const dorm = s.repeatMode === 3 && s.turn % 12 < 10,
     again10 = year(s) > 9
@@ -273,8 +272,7 @@ function rushView(item = {}) {
     by = (...list) => list[Math.min(nth, list.length - 1)]
   // 국어, 수학, 영어 가운데 가장 뒤처진 과목의 반을 찾는다.
   const weak = [1, 0, 2].sort((a, b) => s[skills[a]] - s[skills[b]])[0],
-    seat = 'live:' + weak,
-    what = dorm ? '주말 특강' : '주말 ' + skills[weak] + ' 현강'
+    seat = 'live:' + weak
   // 재수하는 해에는 옆집 아이도 단짝도 벌써 대학에 갔을 수 있다.
   // {이웃}이 학교를 쉬는 가을에는 그 집에서 현강을 신청하지 않는다.
   const rival = again10 ? '재수생 학부모방' : s.seen['f-rumor'] != null ? '같은 반 엄마' : '{이웃} 엄마',
@@ -303,31 +301,44 @@ function rushView(item = {}) {
     slid = by(14, 17, 23, 14),
     goal = mine + ' 오전 ' + kind
   const fee = !dorm && typeof slotCost === 'function' ? slotCost(s, seat) : 0
-  const wrong = {
-    [mine + ' 오후 ' + kind]: by(
-      '오후 반이에요. {친구}이랑/랑 약속 있는 시간이에요.',
-      '오후 반이에요. 그 시간에는 모의고사를 풀어야 해요.',
-      '오후 반이에요. 작년 같은 반 애가 조교예요.',
-      '오후 반이에요. 그때는 빨래하는 시간이에요.'
-    ),
-    [other + ' 오전 ' + kind]:
-      other +
-      ' 반이에요. ' +
-      by(
-        '그날은 늦잠 자는 날이에요.',
-        '그날은 밀린 과목을 하는 날이에요.',
-        '그날 하루는 푹 쉬기로 했어요.',
-        '그날은 집에 전화하는 날이에요.'
-      ),
-    [mine + ' 오전 개념반']:
-      '개념반이에요. ' +
-      by(
-        '중3 겨울방학에 들은 수업이에요.',
-        '고3 8월에 듣기에는 늦었어요.',
-        '작년에 두 번 들은 수업이에요.'
-      ),
-  }
-  // 왜 오전이어야 하는지. 접수 화면에서는 같은 말을 또 하지 않는다.
+  // 반 셋. seats 는 처음 남은 자리, out 은 1분에 나가는 자리, pass 는 몇 분째에 누르면 될 가능성, line 은 못 들어갔을 때의 대기 번호, drop 은 1분에 빠지는 사람 수다.
+  // 오전 반만 붙들면 셋에 하나쯤, 형편을 보고 옮기면 넷에 셋쯤 자리를 잡는다.
+  const classes = [
+    {
+      name: goal,
+      note: '{아이}이/가 듣고 싶다는 반이라 의욕이 제일 많이 올라요.',
+      seats: 40,
+      out: 20,
+      pass: [0.3, 0.1],
+      line: [7, 10],
+      drop: [0, 0, 1, 2, 3],
+    },
+    {
+      name: mine + ' 오후 ' + kind,
+      note:
+        '선생님은 같은데 ' +
+        by(
+          '{친구}이랑/랑 놀 시간이 없어져서 더 피곤해요.',
+          '모의고사를 밤에 풀어야 해서 더 피곤해요.',
+          '하루가 다 가서 더 피곤해요.',
+          '빨래를 밤에 해야 해서 더 피곤해요.'
+        ),
+      seats: 40,
+      out: 10,
+      pass: [0.4, 0.3, 0.2, 0.1],
+      line: [4, 7],
+      drop: [0, 0, 1, 2, 2],
+    },
+    {
+      name: other + ' 오전 개념반',
+      note: '다른 선생님의 4주 ' + (dorm ? '특강' : '무료 특강') + '이에요. 성적은 조금만 올라요.',
+      seats: 60,
+      out: 5,
+      pass: [0.5, 0.5, 0.4, 0.3, 0.2, 0.1],
+      line: [3, 5],
+      drop: [0, 0, 1, 1, 2],
+    },
+  ]
   const why =
     (s.area === 5 ? '첫차 타면 돼. ' : '') +
     by(
@@ -335,516 +346,236 @@ function rushView(item = {}) {
       '오후에는 모의고사 풀어야 돼.',
       '오후 반은 작년 우리 반 애가 조교래.'
     )
-  const classes = mix([goal, ...Object.keys(wrong)], 'rushRow')
-  // 신청서 앞을 막는 것: 고1 환불 규정, 고3 광고 창, 재수 때는 보안 글자까지. 단추 자리를 뒤바꿔 놓는 것은 고3부터다.
-  const traps = [['rules'], ['ads'], ['ads', 'letters']][Math.min(nth, 2)],
-    hard = nth > 0
-  const pictures = mix(
-    [
-      ['오답', '오담', '요답', '모답'],
-      ['예약', '예악', '여약', '애약'],
-      ['기출', '기줄', '기춤', '개출'],
-      ['주말', '주밀', '추말', '주발'],
-    ],
-    'letters'
-  )
-  const ads = [
-    ['수시 설명회 안내', '선착순 300명, 자리에 물도 드려요', '일정 자세히 보기'],
-    ['친구를 데려오세요', '친구 한 명에 문제집 한 권!', '친구 데려오기'],
-    ['오늘만 이 가격', '작년에도 오늘만이었어요', '지금 바로 결제하기'],
-  ]
-  const openFor = hard ? 12500 : 16000,
-    // 자리는 앞줄부터 차례로 차지 않는다.
-    order = mix(
-      Array.from({ length: 40 }, (_, i) => i),
-      'seat'
-    )
-  let time = -4400,
-    stage = 'wait',
-    slow = false,
-    busy = 0,
-    queue = 0,
-    waited = 0,
-    lead = -1,
-    agreed = false,
-    chances = 3,
-    lastSecond = null,
-    full = 0,
-    trap = 0,
-    ad = 0,
-    round = 0,
-    turnedAt = 0,
-    rest = 0,
-    over = false
-  const told = new Set()
-  const left = () =>
-    slow ? chances : time < 0 ? 40 : Math.ceil(40 * Math.max(0, 1 - time / openFor) ** 1.25)
-  const crowd = () => (1204 + Math.max(0, Math.floor((time + 4400) / 160)) * 13).toLocaleString('ko-KR')
-  const clockText = () => {
-    const at = 36000 + Math.floor(time / 1000)
-    return [Math.floor(at / 3600), Math.floor(at / 60) % 60, at % 60]
-      .map((n) => String(n).padStart(2, '0'))
-      .join(':')
-  }
-  // 옆에서 거드는 사람과 약 올리는 사람. 같은 말은 한 번만 한다.
-  const chat = (who, text) => {
-    const box = el('chat')
-    if (!box || told.has(text)) return
-    told.add(text)
-    sfx('chat')
-    box.innerHTML = '<b>' + t(who) + '</b><span>' + t(text) + '</span>'
-    box.className = 'mini-toast on' + (who === '{짝}' ? ' mate' : '')
-    flash(box, 'mini-hit', 260)
-  }
-  // 떨어져 사는 짝은 옆에서 같이 누르지 않는다.
-  const mate = (text) => on(s, 'separate') || chat('{짝}', text)
-  const say = (text, bad) => {
-    const box = el('say')
-    if (!box) return
-    box.innerHTML = t(text)
-    box.className = 'mini-say' + (bad ? ' bad' : '')
-    // 왜 안 됐는지 읽는 동안에는 시계와 남은 자리가 멈춘다. 다시 누르면 이어서 간다.
-    if (bad && time > 0) rest = spell(text)
-  }
-  // 화면이 막 바뀐 순간의 헛손질은 치지 않는다.
-  const tap = (fn) => () => {
-    if (over || miniRun?.clock.now() - turnedAt <= 180) return
-    rest = 0
-    fn()
-  }
-  const forms = {
-    rules: () =>
-      '<p data-m="say" class="mini-say">신청서를 확인해 주세요.</p>' +
-      btn(
-        (agreed ? '☑' : '☐') + ' 환불 규정을 읽었어요',
-        tap(agree),
-        'mini-check wide' + (agreed ? ' on' : '')
-      ) +
-      btn('신청하기', tap(apply), 'gold primary wide'),
-    letters: () => {
-      const set = pictures[round % pictures.length]
-      return (
-        '<p data-m="say" class="mini-say">사람이 맞는지 볼게요. 그림과 같은 글자를 눌러요.</p>' +
-        '<div class="mini-letters" aria-label="' +
-        set[0] +
-        '"><i>' +
-        [...set[0]].join('</i><i>') +
-        '</i></div><div class="mini-pair mini-words">' +
-        mix(set, 'word' + round)
-          .map((word) =>
-            btn(
-              word,
-              tap(() => read(word === set[0])),
-              'gold'
-            )
-          )
-          .join('') +
-        '</div>'
-      )
-    },
-    ads: () => {
-      const [head, text, bait] = ads[ad] || []
-      const form =
-        '<p data-m="say" class="mini-say">신청서를 확인해 주세요.</p>' +
-        btn('신청하기', tap(next), 'gold primary wide', !!head)
-      if (!head) return form
-      const cross = btn(
-        '✕ 닫기',
-        tap(() => shut(true)),
-        'mini-cross'
-      )
-      return (
-        form +
-        '<div class="mini-ad" data-n="' +
-        ad +
-        '">' +
-        cross +
-        '<b>' +
-        head +
-        '</b><span>' +
-        text +
-        '</span>' +
-        btn(
-          bait,
-          tap(() => shut(false)),
-          'gold wide'
-        ) +
-        '</div>'
-      )
-    },
-  }
-  function page(to) {
-    stage = to
-    turnedAt = miniRun?.clock.now() ?? 0
-    const pages = {
-      wait: () =>
-        '<h2>' +
-        what +
-        ' 접수</h2><p data-m="say" class="mini-say">10시 정각에 새로고침을 눌러요. 그 전에는 안 열려요.</p>' +
-        '<div class="mini-seat"><small>지금 이 화면을 보는 사람</small><b data-m="crowd">' +
-        crowd() +
-        '</b></div>' +
-        btn('새로고침', tap(refresh), 'gold primary wide mini-tall'),
-      busy: () =>
-        '<h2>' +
-        what +
-        ' 접수</h2><div class="mini-spin"><i></i></div>' +
-        '<p data-m="say" class="mini-say">불러오는 중이에요.</p>' +
-        btn('새로고침', () => {}, 'wide', true),
-      queue: () =>
-        '<h2>접속한 사람이 많아요</h2><p class="mini-say">' +
-        (lead < 3000 ? (lead / 1000).toFixed(2) + '초 만에 눌렀어요. ' : '') +
-        '내 앞에</p><div class="mini-count" data-m="count">' +
-        queue +
-        '명</div><div class="mini-bar"><i data-m="bar"></i></div>' +
-        btn('새로고침<small>누르면 맨 뒤로 가요</small>', tap(again), 'pale wide'),
-      list: () =>
-        '<h2>반을 골라 주세요</h2><p data-m="say" class="mini-say">신청할 반: <b>' +
-        goal +
-        '</b></p><div class="mini-list">' +
-        classes
-          .map((name, i) =>
-            btn(
-              '<span>' + name + '</span><i data-m="seat' + i + '">' + seatText(name, i) + '</i>',
-              tap(() => choose(name)),
-              'mini-class'
-            )
-          )
-          .join('') +
-        '</div>',
-      form: () => '<h2>' + goal + '</h2>' + forms[traps[trap]](),
-      sure: () =>
-        '<h2>신청을 마칠까요?</h2>' +
-        '<p data-m="say" class="mini-say">창을 닫으면 처음부터 다시 해야 해요.</p>' +
-        // 처음 배우는 판은 맞는 단추가 크고 밝다. 그다음부터는 둘이 똑같이 생기고 차례가 바뀐다. 색에 속는 게 아니라 읽어야 한다.
-        [btn('신청 마치기', tap(() => finish(true)), 'mini-done wide ' + (hard ? 'pale' : 'gold primary')), btn('처음으로', tap(back), 'pale wide')][
-          hard ? 'reverse' : 'slice'
-        ]().join(''),
-      seated: () =>
-        '<h2>' +
-        goal +
-        '</h2><div class="mini-paid"><b>신청 완료</b><span>' +
-        (41 - Math.max(1, left())) +
-        '번째 자리</span></div><div data-m="next"></div>',
-      closed: () =>
-        '<h2>접수가 끝났어요</h2><div class="mini-count">마감</div>' +
-        '<p class="mini-say bad">방금 마지막 자리가 나갔어요.</p><div data-m="next"></div>',
-    }
-    el('page').innerHTML = pages[to]()
-  }
-  const seatText = (name, i) =>
-    '남은 자리 ' + (name === goal ? left() : 18 + Math.floor(roll(s, 'seat' + i) * 22))
-  // 나간 만큼 자리판을 채운다. 열 자리가 남으면 하나 나갈 때마다 소리가 난다.
-  function fill() {
-    const rest = left(),
-      seats = el('seats')
-    if (40 - rest === full) return
-    for (; full < 40 - rest; full++) seats.children[order[full]].className = 'off'
-    el('left').textContent = rest
-    if (slow || rest > 10) return
-    el('left').className = 'low'
-    seats.classList.add('low')
-    if (!over && stage !== 'queue') sfx('tick')
-    if (rest) flash('left', 'mini-beat', 260)
-    // 단톡방은 세 번만 울린다. 열 자리쯤, 다섯 자리쯤, 마감.
-    if (rest && !over) {
-      if (!told.has('ten')) {
-        told.add('ten')
-        chat(rival, by('벌써 ' + rest + '자리 남았네요. 저희는 잡았어요 ㅎㅎ', rest + '자리 남았어요. 저희는 결제까지 했어요 ㅎㅎ', rest + '자리 남았대요. 다들 들어가셨어요?'))
-      } else if (rest <= 5 && !told.has('five')) {
-        told.add('five')
-        chat(rival, by(rest + '자리요! 아직 못 하신 분 빨리 누르세요!', rest + '자리요! 얼른요!', '이제 ' + rest + '자리예요. 저는 못 들어갔어요.'))
-      }
-    }
-  }
-  function lose(text) {
-    sfx('bad')
-    shake('web')
-    if (slow) chances--
-    else time += 900
-    pop('seats', text || (slow ? '한 자리 줄었어요' : '0.9초 더 걸렸어요'), 'bad')
-    fill()
-    if (slow && !chances) finish(false)
-  }
-  function refresh() {
-    lead = time
-    busy = 850
-    sfx('tap')
-    page('busy')
-    if (lead >= 0) pop('page', (lead / 1000).toFixed(2) + '초!', lead < 450 ? 'good' : '')
-  }
-  function again() {
-    queue += 240
-    waited = 0
-    sfx('bad')
-    shake('web')
-    pop('page', '+240명', 'bad')
-  }
-  function choose(name) {
-    if (name === goal) {
-      sfx('good')
-      trap = 0
-      ad = 0
-      return page('form')
-    }
-    lose()
-    say(wrong[name], true)
-    mate(
-      name.includes('오후')
-        ? '거기 오후잖아!!'
-        : name.includes('개념')
-          ? '개념 말고 ' + kind.replace('반', '') + '!!'
-          : '요일!! 요일!!'
-    )
-  }
-  function next() {
-    sfx('tap')
-    trap++
-    page(trap < traps.length ? 'form' : 'sure')
-  }
-  function agree() {
-    agreed = !agreed
-    sfx('tap')
-    page('form')
-    turnedAt = 0
-  }
-  function apply() {
-    if (agreed) return next()
-    sfx('bad')
-    shake('web')
-    say('환불 규정에 체크해 주세요.', true)
-  }
-  function read(right) {
-    if (right) return next()
-    round++
-    page('form')
-    lose()
-    say('그림과 달라요. 다시 볼게요.', true)
-    mate('안경 써, 안경')
-  }
-  function shut(closed) {
-    if (closed) {
-      ad++
-      sfx('pop')
-      return page('form')
-    }
-    lose()
-    mate('그걸 왜 눌러!!')
-  }
-  function back() {
-    sfx('bad')
-    shake('web')
-    agreed = false
-    page('list')
-    say('처음 화면으로 돌아왔어요. 신청할 반: <b>' + goal + '</b>', true)
-    mate('왜 처음으로 가!!')
-  }
-  function finish(ok) {
-    if (over) return
-    over = true
-    item.out = ok ? 'seat' : 'closed'
+  const hard = nth > 0,
+    // 입시 정보를 모아 둔 집은 될 가능성이 숫자로 보인다.
+    knows = s.정보 > 50,
+    chances = s.role === 'info' ? 6 : 5
+  const luck = (key) => roll(s, 'rush/' + key),
+    seatsAt = (k, n) => (n ? Math.max(0, seatsAt(k, n - 1) - Math.round(classes[k].out * (0.8 + luck('seats/' + k + n) * 0.4))) : classes[k].seats),
+    chanceOf = (k, n) => (seatsAt(k, n) ? classes[k].pass[n] || 0 : 0)
+  // 지금 번호로 끝까지 기다렸을 때 들어갈 가능성
+  const waitOdds = (k, line, left) =>
+    line <= 0 ? 1 : left < 1 ? 0 : sum(classes[k].drop.map((d) => waitOdds(k, line - d, left - 1))) / classes[k].drop.length
+  const odds = (p) => eventPlays.odds(p) + '은 돼요'
+  // 지금 판. n 은 지난 분, at 은 대기를 걸어 둔 반, line 은 그 번호, tried 는 한 번 누른 반이다. 누를 때마다 저장해서 껐다 켜도 같은 자리에서 이어진다.
+  const now = () => item.rush
+  function store(bits) {
+    Object.assign(item.rush, bits)
     save()
-    document.querySelector('#paper .mini-quit')?.remove()
-    if (!ok) {
-      page('closed')
-      sfx('fail')
-      shake('web')
-      chat(rival, by('마감됐네요. 다들 되셨어요?', '마감이래요. 다들 되셨어요?', '마감이래요. 저도 못 했어요.'))
-      return onRead('next', '접수가 끝났어요. 방금 마지막 자리가 나갔어요.', '확인', waiting)
-    }
-    const rest = left()
-    page('seated')
-    el('seats').children[order[Math.min(39, full)]].className = 'mine'
-    sfx('success')
-    mate(
-      by(
-        '됐어? 나는 아직 앞에 1,100명 있어',
-        '됐어? 나는 아직 비밀번호 찾는 중이야',
-        '됐어? 진짜지? 창 닫지 마. 사진부터 찍어.'
-      )
-    )
-    onRead('next', el('page').innerText + el('chat').innerText, '확인', () => seated(slow ? 0 : rest))
   }
-  function start(calm) {
-    slow = calm
-    play(
+  function got(k) {
+    item.out = 'seat'
+    item.seat = k
+    save()
+    sfx('success')
+    board(
+      '<b>신청됐습니다. ' + (classes[k].seats - Math.max(0, seatsAt(k, now().n) - 1)) + '번째입니다.</b>' +
+        (on(s, 'separate') || dorm ? '' : '<br>{짝}: “' + by('됐어? 나는 아직 앞에 1,100명 있어.', '됐어? 진짜? 나는 이제 막 들어갔어.', '됐어? 진짜지? 창 닫지 말고 사진부터 찍어.') + '”'),
+      'good',
+      btn('확인', seated, 'gold primary wide')
+    )
+  }
+  function lost() {
+    item.out = 'closed'
+    save()
+    sfx('fail')
+    board(
+      '<b>접수가 끝났습니다. 대기 ' + now().line + '번입니다.</b><br>창을 닫고도 한참 앉아 있었다.',
+      'bad',
+      btn('확인', betrayed, 'gold primary wide')
+    )
+  }
+  // 고른 뒤 1분이 지난 자리. 기회가 다했으면 끝난다.
+  function after(text, tone) {
+    if (now().n >= chances) return lost()
+    // 고3과 재수에서는 기회가 둘 남았을 때 최 실장이 전화한다.
+    if (hard && !dorm && !now().called && chances - now().n === 2) return call(text)
+    board(text, tone)
+  }
+  function apply(k) {
+    const { n, tried } = now(),
+      left = now().at != null,
+      ok = luck('try/' + n + k) < chanceOf(k, n),
+      [low, high] = classes[k].line
+    store({ n: n + 1, tried: [...tried, k], at: k, line: low + Math.floor(luck('line/' + k) * (high - low + 1)) })
+    if (ok) return got(k)
+    sfx('bad')
+    shake('web')
+    after((left ? '걸어 둔 대기를 빼고 옮겼다. ' : '') + classes[k].name + '은 대기 ' + now().line + '번입니다.', 'bad')
+  }
+  function wait() {
+    const { n, at, line } = now(),
+      { drop } = classes[at],
+      out = drop[Math.floor(luck('drop/' + n) * drop.length)],
+      rest = line - out
+    store({ n: n + 1, line: Math.max(0, rest) })
+    if (rest <= 0) return got(at)
+    sfx(out ? 'good' : 'bad')
+    after(
+      out
+        ? pickOne(s, 'rush/said' + n, ['결제를 안 한 사람이 빠졌다.', '다른 반으로 옮긴 사람이 있었다.', '시간이 안 맞는다고 취소한 사람이 있었다.']) + ' 대기 ' + line + '번에서 ' + rest + '번이 됐다.'
+        : (n % 2 ? '1분 동안 아무도 안 빠졌다.' : first + '이 먼저 들어갔다.') + ' 대기 ' + line + '번 그대로다.',
+      out ? 'good' : 'bad'
+    )
+  }
+  function call(text) {
+    sfx('phone')
+    board(
+      text + '<br><b>' + clerk + ' 전화:</b> “' + mine + ' 오후 반에 자리가 하나 있긴 하세요. 교재비가 따로세요. 9만 원이세요.”',
+      '',
+      btn('9만 원을 내고 오후 반에 등록한다' + tips('열정+1 피로+4 현금-9'), () => join(1, 9), 'gold wide', s.현금 < 9) +
+        btn(
+          '끊고 마저 기다린다',
+          () => {
+            store({ called: true })
+            board('전화를 끊고 다시 화면을 봤다. 남은 기회는 두 번이다.')
+          },
+          'pale wide'
+        )
+    )
+  }
+  // 옆에서 한마디씩 거드는 사람. 같은 말은 한 번만 나온다.
+  const chatter = () => {
+    const { n } = now()
+    if (n === 1) return [rival, by('벌써 다 나갔네요. 저희는 잡았어요 ㅎㅎ', '저희는 결제까지 했어요 ㅎㅎ', '다들 들어가셨어요? 저는 아직이에요.')]
+    if (n === 3 && !dorm && !on(s, 'separate')) return ['{짝}', by('됐어? 나는 이제 로그인했어.', '됐어? 나는 아직 비밀번호 찾는 중이야.', '시계는 내가 볼게. 너무 빨리 누르지 마.')]
+    return null
+  }
+  function card(c, k, still) {
+    const { n, at, line, tried } = now(),
+      left = chances - n,
+      seats = seatsAt(k, n),
+      here = at === k,
+      p = here ? waitOdds(k, line, left) : chanceOf(k, n),
+      gone = !here && (tried.includes(k) || !p)
+    const state = here ? (item.out === 'seat' ? '신청 완료' : '대기 ' + line + '번') : seats ? '남은 자리 ' + seats : '마감'
+    const head = '<span style="display:flex;justify-content:space-between;gap:8px"><span>' + c.name + '</span><b style="color:#994235;white-space:nowrap">' + state + '</b></span>'
+    // 전화를 받는 동안과 다 끝난 뒤에는 세 반이 어떻게 됐는지만 보여 준다.
+    if (still) return btn(head, null, here && item.out === 'seat' ? 'gold' : 'pale', true)
+    const tip = here
+      ? knows
+        ? '1분 더 기다린다. ' + (p < 0.05 ? '끝까지 기다려도 거의 안 돼요.' : '끝까지 기다리면 ' + odds(p) + '.')
+        : '1분 더 기다린다'
+      : tried.includes(k)
+        ? '대기를 뺀 반이에요.'
+        : !p
+          ? '이제는 눌러도 안 돼요.'
+          : knows
+            ? '1분에 ' + c.out + '자리쯤 나가요. 지금 누르면 ' + odds(p) + '.'
+            : (c.out > 15 ? '자리가 아주 빨리 나가요.' : c.out > 7 ? '자리가 빨리 나가요.' : '자리가 천천히 나가요.')
+    return btn(
+      head +
+        '<small style="display:block">' + t(n || here ? '' : c.note + ' ') + tip + '</small>',
+      () => (here ? wait() : apply(k)),
+      here ? 'gold' : gone ? 'pale' : '',
+      gone
+    )
+  }
+  function board(text, tone = '', end = '') {
+    const { n, at } = now(),
+      left = chances - n,
+      said = end ? null : chatter()
+    miniKit.play(
       scene,
       dorm ? '전화 메모' : '{이름}',
-      dorm
-        ? '{아이}이/가 전화로 불러 준 반 이름을 손등에 적어 두었다. ' + goal + '.'
-        : '“' +
-            goal +
-            '이야. ' +
-            by(
-              '나 손 떨려. {나}이/가 눌러.',
-              '오전! 오전이야!',
-              '오후 반 조교가 작년 우리 반 애래. 나 걔한테 선생님이라고 해야 돼.'
-            ) +
-            '”',
+      dorm ? '{아이}이/가 전화로 불러 준 반 이름을 적어 두었다. ' + goal + '.' : '“' + goal + '이 제일 좋아. ' + by('나 손 떨려. {나}이/가 눌러.', '안 되면 {나}이/가 알아서 해 줘.', '안 돼도 괜찮으니까 천천히 해.') + '”',
       'full'
     )
     song('tense')
     write(
-      '<div class="mini-web" data-m="web"><div class="mini-url"><i></i><i></i><i></i><span>' +
-        (dorm ? '기숙 학원 특강 신청' : '학원 수강 신청') +
-        '</span></div><div class="mini-server">' +
-        (slow
-          ? ''
-          : '<small>서버 시각</small><b data-m="clock">' +
-            clockText() +
-            '</b><span><i data-m="sec"></i></span>') +
-        '<div class="mini-seats" data-m="seats" aria-hidden="true">' +
-        '<i></i>'.repeat(40) +
-        '</div><small>남은 자리</small><b data-m="left">' +
-        left() +
-        '</b></div><div class="mini-page" data-m="page"></div></div>' +
-        '<div class="mini-toast" data-m="chat"></div>' +
-        btn('그만두고 나가기', () => over || skip(), 'text wide mini-quit')
+      '<div class="pl" data-m="web"><div class="mini-top"><span>오전 10시' + (n ? ' ' + n + '분' : ' 정각') + '</span><b>' + (left ? '남은 기회 ' + left + '번' : '접수 마감') + '</b></div>' +
+        '<div class="pl-say"' + (tone ? ' data-tone="' + tone + '"' : '') + ' data-m="say" aria-live="polite"><span>' + t(text) + '</span></div>' +
+        '<div class="pl-picks">' + classes.map((c, k) => card(c, k, !!end)).join('') + '</div>' +
+        (end
+          ? '<div class="pl-foot">' + end + '</div>'
+          : '<div class="pl-foot">' +
+            (said ? '<p class="mini-toast on' + (said[0] === '{짝}' ? ' mate' : '') + '" style="margin:0"><b>' + t(said[0]) + '</b><span>' + t(said[1]) + '</span></p>' : '') +
+            (at == null ? btn('그만두고 나가기', skip, 'text wide mini-quit') : '') +
+            '</div>') +
+        '</div>'
     )
-    if (slow) {
-      page('list')
-      return fill()
-    }
-    page('wait')
-    loop(step, (key, down) => {
-      if (!down) return
-      const press = (sel, n = 0) => el('page').querySelectorAll(sel)[n]?.click()
-      if ('1234'.includes(key)) press(stage === 'list' ? '.mini-class' : '.mini-words button', +key - 1)
-      else if (['Enter', ' '].includes(key)) {
-        if (stage === 'wait') press('button')
-        else if (stage === 'form' && traps[trap] === 'rules') press(agreed ? '.gold' : '.mini-check')
-        else if (stage === 'form' && traps[trap] === 'ads') press(ads[ad] ? '.mini-cross' : '.gold')
-        else if (stage === 'sure') press('.mini-done')
-      }
-    })
+    flash('say', 'mini-hit', 260)
   }
-  function step(dt) {
-    if (over) return
-    if (rest > 0) return void (rest -= dt)
-    time += dt
-    const second = Math.floor(time / 1000)
-    el('clock').textContent = clockText()
-    el('sec').style.transform = 'scaleX(' + ((((time % 1000) + 1000) % 1000) / 1000).toFixed(3) + ')'
-    if (second !== lastSecond) {
-      lastSecond = second
-      if (second < 0) sfx('tick')
-      if (second >= -3 && second < 0) flash('clock', 'mini-beat', 300)
-      if (second === 0) {
-        sfx('schoolbell')
-        el('clock').classList.add('open')
-        if (stage === 'wait') say('접수가 시작됐어요. 새로고침을 눌러요!')
-      }
-      if (second === -2)
-        mate(
-          by(
-            '나도 옆에서 누를게. 하나, 둘 하면 눌러?',
-            '나 아이디가 뭐였지? 빨리.',
-            '시계는 내가 볼게. 손만 준비해.'
-          )
-        )
-    }
-    fill()
-    if (time > 0 && !left()) return finish(false)
-    if (stage === 'busy' && (busy -= dt) <= 0) {
-      if (lead < 0) {
-        page('wait')
-        say(time < 0 ? '조금 빨랐어요. 10시 정각에 다시 눌러요.' : '너무 빨리 눌렀어요. 다시 눌러요!', true)
-      } else {
-        queue = 40 + Math.floor(lead * 0.24)
-        waited = 0
-        page('queue')
-      }
-    }
-    if (stage === 'queue') {
-      waited += dt
-      const total = 1100 + Math.min(queue, 900) * 6.5,
-        part = Math.min(1, waited / total)
-      // 줄은 고르게 줄지 않는다. 뭉텅이로 줄었다가 멈춘다.
-      const steps = Math.floor(part * 9) / 9
-      const now = Math.max(0, Math.round(queue * (1 - steps) ** 1.4))
-      const text = now + '명'
-      if (el('count').textContent !== text) {
-        el('count').textContent = text
-        sfx('tick')
-      }
-      el('bar').style.transform = 'scaleX(' + part + ')'
-      if (part >= 1) {
-        sfx('good')
-        page('list')
-      }
-    }
-    if (stage === 'wait') el('crowd').textContent = crowd()
-    if (stage === 'list') el('seat' + classes.indexOf(goal)).textContent = seatText(goal)
+  function start() {
+    if (!item.rush) item.rush = { n: 0, at: null, line: 0, tried: [] }
+    save()
+    after(now().n ? '접수 창을 다시 열었다. 대기 번호는 그대로다.' : '접수 창이 열렸다. 앞에 716명이 있다. 어느 반을 누를까?')
   }
-  function seated(rest) {
+  // 자리를 잡았다. 어느 반인지에 따라 얻는 것이 다르다.
+  function seated() {
+    const k = item.seat || 0
     song(seasonTune(s))
-    const quick = (lead / 1000).toFixed(2) + '초'
     talk(
-      { place: dorm ? 'bootcamp' : 'academy', who: 'child', face: 'cheer' },
+      { place: dorm ? 'bootcamp' : 'academy', who: 'child', face: k ? 'home' : 'cheer' },
       '{이름}',
-      rest && rest < 6
-        ? '“' +
-            rest +
-            by(
-              '자리 남았을 때 들어갔다고? 나 지금 팔에 소름 돋았어.”',
-              '자리 남았을 때였어? 그 얘기는 수능 끝나고 해 주지.”',
-              '자리 남았을 때 들어갔어? 작년에 못 쓴 운이 이제 왔네.”'
-            )
-        : lead >= 0 && lead < 350
-          ? '“' +
-            by(
-              '됐어? ' + quick + ' 만에 눌렀다고? {나}, 게임하면 나보다 잘하겠다.”',
-              quick + '? 나 대신 마킹도 좀 해 주면 안 돼?”',
-              quick + '? 이제 {나}이/가 나보다 선수네.”'
-            )
-          : '“' +
-            by('됐어? 진짜? ', '진짜 오전 맞지? 화면 찍어서 보내 줘. ', '됐어? 고마워. ') +
-            (rest ? rest + '자리 남았을 때 들어간 거야?' : '자리가 있었어?') +
-            '”'
+      [
+        by('“됐어? 진짜? 나 지금 팔에 소름 돋았어.”', '“진짜 오전 맞지? 화면 찍어서 보내 줘.”', '“됐어? 고마워. 작년에 못 쓴 운이 이제 왔나 봐.”'),
+        by(
+          '“오후 반? 그럼 {친구}이랑/랑 저녁에 봐야겠다.”',
+          '“오후네. 모의고사는 밤에 풀면 되지, 뭐.”',
+          '“오후 반이면 조교가 작년 우리 반 애인데. 선생님이라고 불러야 되나?”',
+          '“오후네. 빨래는 밤에 할게.”'
+        ),
+        '“개념반이라도 된 게 어디야. 선생님이 누군지 찾아볼게.”',
+      ][k]
     )
-    const price = fee ? ' 한 달에 ' + fee + '만 원이에요.' : ''
     write(
-      header('접수 끝', mine + ' 오전, 한 자리 잡았어요') +
+      header('접수 끝', classes[k].name + ', 한 자리 잡았어요') +
         '<p class="mini-rule">' +
         (dorm
-          ? '등록하면 이번 달 주말마다 오답 특강을 들어요.'
-          : '등록하면 ' +
-            (hard ? '수능 때까지 ' : '여섯 달 동안 ') +
-            mine +
-            '마다 ' +
-            skills[weak] +
-            ' 현강이 있어요.' +
-            price) +
+          ? '등록하면 이번 달 주말마다 특강을 들어요.'
+          : k > 1
+            ? '4주 동안 듣는 무료 특강이에요. 다음 모의고사 전에 끝나요.'
+            : '등록하면 ' + (hard ? '수능 때까지 ' : '여섯 달 동안 ') + mine + '마다 ' + skills[weak] + ' 현강이 있어요.' + (fee ? ' 한 달에 ' + fee + '만 원이에요.' : '')) +
         '</p>' +
         stack(
-          btn('등록하고 다닌다' + (dorm ? '' : vows.adds(s, '+' + seat)) + tips('열정+3 피로+2'), () => join(0), 'gold primary') +
+          btn((k > 1 ? '듣는다' : '등록하고 다닌다' + (dorm ? '' : vows.adds(s, '+' + seat))) + tips(gains[k]), () => join(k), 'gold primary') +
             btn(t('이 자리를 ' + pal + '에게 양보한다') + tips('친구+4 피로-3'), give, 'mint')
         )
     )
   }
-  function join(book) {
-    if (dorm) s.examPractice += 0.7
-    else {
-      s.flags.classUntil = s.turn + 5
-      s.flags.classSubject = weak
-      if (day >= 0) changeBoard(s, '+' + seat)
+  const gains = ['열정+3 피로+2', '열정+1 피로+4', skills[weak] + '+2 피로+1']
+  function join(k, book = 0) {
+    if (k < 2) {
+      if (dorm) s.examPractice += 0.7
+      else {
+        s.flags.classUntil = s.turn + 5
+        s.flags.classSubject = weak
+        if (day >= 0) changeBoard(s, '+' + seat)
+      }
     }
     // 고른 것이 앞으로 무엇을 바꾸는지부터 적는다.
-    const till = month({ turn: s.turn + (hard ? 3 : 5) })
+    const till = month({ turn: s.turn + (hard ? 3 : 5) }),
+      at = k ? '낮 1시 반' : '아침 7시 40분'
     award(
-      goal,
-      (dorm
-        ? '이번 달 주말마다 아침 7시 40분에 오답 특강을 듣는다. '
-        : mine + '마다 아침 7시 40분에 ' + skills[weak] + ' 현강을 듣는다. ' + till + '월까지 다니고 한 달에 ' + fee + '만 원이 나간다. ') +
+      classes[k].name,
+      (k > 1
+        ? '4주 동안 ' + (dorm ? '주말' : other) + '마다 ' + skills[weak] + ' 개념 수업을 듣는다. '
+        : dorm
+          ? '이번 달 주말마다 ' + at + '에 오답 특강을 듣는다. '
+          : mine + '마다 ' + at + '에 ' + skills[weak] + ' 현강을 듣는다. ' + till + '월까지 다니고 한 달에 ' + fee + '만 원이 나간다. ') +
         (book ? '교재는 세 권이었는데 그중 한 권은 우리 집에도 있었다. ' : '') +
-        by(
-          '첫날 {아이}이/가 이 시간이면 새벽반이라고 투덜거리면서 나갔다. 돈값을 하는지는 다음 모의고사 점수를 보면 알 거다.',
-          '첫 시간부터 시험지를 풀게 했다고 한다. {아이}은/는 반도 못 풀었다면서 풀이 죽어서 왔는데, 다음 날 틀린 걸 다시 풀고 있었다.',
-          '{아이}은/는 맨 뒤에 앉았다고 한다. 작년 같은 반 애도 와 있어서 쉬는 시간에 둘이 자판기 앞에서 얘기도 했단다.',
-          '첫날 저녁 {아이}이/가 전화해서 주말에도 새벽에 일어난다고 투덜거렸다. 힘들면 빼 달라고 할 줄 알았는데 그 말은 안 했다.'
-        ),
-      '열정+3 피로+2' + (book ? ' 현금-' + book : ''),
-      { place: dorm ? 'bootcamp' : 'liveClass', who: 'child', face: 'sleepy' },
+        [
+          by(
+            '첫날 {아이}이/가 이 시간이면 새벽반이라고 투덜거리면서 나갔다. 돈값을 하는지는 다음 모의고사 점수를 보면 알 거다.',
+            '첫 시간부터 시험지를 풀게 했다고 한다. {아이}은/는 반도 못 풀었다면서 풀이 죽어서 왔는데, 다음 날 틀린 걸 다시 풀고 있었다.',
+            '{아이}은/는 맨 뒤에 앉았다고 한다. 작년 같은 반 애도 와 있어서 쉬는 시간에 둘이 자판기 앞에서 얘기도 했단다.',
+            '첫날 저녁 {아이}이/가 전화해서 주말에도 새벽에 일어난다고 투덜거렸다. 힘들면 빼 달라고 할 줄 알았는데 그 말은 안 했다.'
+          ),
+          by(
+            '첫날 {아이}이/가 {친구}이랑/랑 놀다 말고 학원에 갔다. 돈값을 하는지는 다음 모의고사 점수를 보면 알 거다.',
+            '첫 시간부터 시험지를 풀게 했다고 한다. 집에 와서는 그날 풀기로 한 모의고사를 밤 열한 시까지 풀었다. 배운 걸 바로 써먹었다고 한다.',
+            '조교가 정말 작년 같은 반 애였다. {아이}은/는 쉬는 시간에 그 애가 사 준 음료수를 마시고 왔다고 한다. 선생님이라고는 끝내 못 불렀단다.',
+            '첫날 저녁 {아이}이/가 전화해서 밀린 빨래를 밤 열 시에 했다고 했다. 그래도 수업은 들을 만하단다.'
+          ),
+          by(
+            '설명이 여태 들은 것 가운데 제일 쉬웠다고 한다. {아이}은/는 중3 때 대충 넘어간 데를 이제 알겠다고 했다.',
+            '“나 이거 여태 외워서 풀었네.” {아이}이/가 첫 수업을 듣고 와서 교과서 앞쪽을 다시 폈다. 늦었다고 생각했는데 지금이라도 들어서 다행이다.',
+            '작년에 두 번 들은 단원인데도 한 군데를 잘못 알고 있었다고 한다. {아이}은/는 그날 밤에 그 문제만 열 개를 풀었다.'
+          ),
+        ][k],
+      gains[k] + (book ? ' 현금-' + book : ''),
+      { place: dorm ? 'bootcamp' : 'liveClass', who: 'child', face: k > 1 ? 'focus' : 'sleepy' },
       null,
       true
     )
@@ -882,79 +613,6 @@ function rushView(item = {}) {
       ),
       '자율+2 피로-2',
       { place: dorm ? 'dorm' : 'room', who: 'child', face: 'home' }
-    )
-  }
-  // 대기 번호의 배신. 줄어들던 숫자가 재원생 앞에서 다시 늘어난다.
-  function waiting() {
-    song(seasonTune(s))
-    talk(
-      { place: 'academyDesk', who: desk, tone: 'awkward', alarm: 'academy' },
-      clerk,
-      '“' +
-        sir() +
-        ', ' +
-        by(
-          '대기 2번이시면 거의 되신 거예요. 저희가 바로 연락드릴게요.”',
-          '대기 2번이세요. 8월에는 마음 바꾸시는 분들이 많으세요.”',
-          '원래 더 뒤신데 제가 2번에 올려 드렸어요. 어디 가서 말씀하지 마세요.”',
-          '대기 2번이시면 거의 되신 거예요. 자리가 나면 {아이}한테 바로 알려 줄게요.”'
-        )
-    )
-    write(
-      header('접수 마감', '대기 2번') +
-        '<p class="mini-rule">거의 다 왔어요. 어떻게 할까요?</p>' +
-        stack(
-          btn('순서가 올 때까지 기다린다', line, 'gold primary') +
-            btn(clerk + (dorm ? '에' : '에게') + ' 전화해 본다', call, 'option') +
-            btn('이번에는 신청을 포기한다' + tips('자율+2 피로-2'), skip, 'pale')
-        )
-    )
-  }
-  function line() {
-    const lucky = roll(s, 'waiting') < 0.3
-    play({ place: 'academyDesk', who: desk, tone: 'call' }, '대기 순서', '화면을 켜 둔 채 저녁을 차렸다.')
-    write(
-      header('접수 마감', '대기 순서') +
-        '<div class="mini-count big" data-m="count">2번</div>' +
-        '<p class="mini-say" data-m="say">앞에 한 명 있어요.</p><div class="mini-act" data-m="act"></div>'
-    )
-    // 번호가 바뀔 때마다 눌러서 다음으로 간다.
-    const turn = (text, line, sound, bad, word, next) => {
-      el('count').textContent = text
-      say(line, bad)
-      sfx(sound)
-      bad ? shake('count') : flash('count', 'mini-hit', 300)
-      onRead('act', line, word, next)
-    }
-    onRead('act', '앞에 한 명 있어요.', '순서를 기다린다', () =>
-      turn('1번', '다음 차례예요!', 'good', false, '조금 더 기다린다', () =>
-        lucky
-          ? turn('0번', '전화가 울려요.', 'phone', false, '전화를 받는다', () => seated(0))
-          : turn(slid + '번', first + '이 먼저예요.', 'fail', true, '확인', betrayed)
-      )
-    )
-  }
-  function call() {
-    talk(
-      { place: 'academyDesk', who: desk, tone: 'smile' },
-      clerk,
-      '“아, 자리가 하나 있긴 하세요. 그런데 교재비가 따로세요. 9만 원이세요.”'
-    )
-    write(
-      header('전화 상담', '자리가 하나 남았대요') +
-        '<p class="mini-hint always">' +
-        (s.현금 >= 9
-          ? '통장에 ' + Math.floor(s.현금).toLocaleString('ko-KR') + '만 원이 있어요.'
-          : '통장에 9만 원이 없어요.') +
-        '</p>' +
-        stack(
-          btn(
-            '9만 원을 내고 등록한다' + tips('열정+3 피로+2 현금-9'),
-            () => join(9),
-            'gold primary',
-            s.현금 < 9
-          ) + btn('“교재는 나중에 사면 안 되나요?”', betrayed, 'option')
-        )
     )
   }
   function betrayed() {
@@ -995,7 +653,8 @@ function rushView(item = {}) {
     )
   }
   // 결과를 보고 나갔다 와도 다시 누를 수는 없다.
-  if (item.out) return item.out === 'seat' ? seated(0) : waiting()
+  if (item.out) return item.out === 'seat' ? seated() : betrayed()
+  if (item.rush) return start()
   intro({
     fit: 'full',
     scene,
@@ -1004,23 +663,21 @@ function rushView(item = {}) {
       ? '“여기서는 휴대폰도 못 써. {나}이/가 대신 신청해 줘. ' + goal + '이야.”'
       : '“' + skills[weak] + ' 현장 강의 신청해 줘. 꼭 ' + mine + ' 오전이어야 돼. ' + why + '”',
     tag: '수강 신청',
-    title: by('아침 10시, 선착순 마흔 명', '8월에도 선착순 마흔 명', '또 선착순 마흔 명', '전화로 부탁받은 수강 신청'),
-    rule: '10시 정각에 새로고침을 누르고, 자리가 차기 전에 ‘' + goal + '’을 신청해요.',
+    title: by('아침 10시, 선착순 마감', '8월에도 선착순 마감', '또 선착순 마감', '전화로 부탁받은 수강 신청'),
+    rule: '한 번 고를 때마다 1분이 가고 자리가 줄어요. ' + (chances > 5 ? '여섯' : '다섯') + ' 번 안에 한 자리를 잡아 봐요.',
     stake: dorm
       ? '주말 아침 7시 40분 수업이에요. 돈은 더 안 들고, 모의고사 연습이 돼요.'
       : skills[weak] + particle(skills[weak], '이/가') + ' 학원보다 빨리 올라요. 아침 7시 40분 수업이고 ' + (hard ? '수능 때까지' : '여섯 달 동안') + ' 한 달에 ' + fee + '만 원이 들어요.',
-    start: '시계 보며 신청하기',
-    go: () => start(false),
-    slow: () => start(true),
-    skip: '신청하지 않는다<small>주말은 쉬어요</small>',
+    start: '접수 창을 연다',
+    go: start,
+    skip: '신청하지 않는다',
     pass: skip,
-    art: keyHint('키보드로 할 때는 스페이스로 큰 버튼을 누르고, 숫자 1~4로 골라요.'),
   })
 }
-// 수능 날은 부모의 하루다. 새벽 부엌, 아침 교문, 기다리는 낮, 저녁 교문. 모두 합쳐 1분쯤.
+// 수능 날은 부모의 하루다. 새벽 부엌, 아침 교문, 기다리는 낮, 저녁 교문.
 // 하루의 선택은 점수에 아주 조금(examBonus -1~2), 아이와의 사이에는 크게 남는다.
 function examView(item) {
-  const { t, el, sfx, song, quiet, talk, intro, play, loop, after, spell, shake, flash, sprite, weaves, mix } = miniKit
+  const { t, el, sfx, song, quiet, talk, intro, play, after, shake, flash, sprite, weaves, mix } = miniKit
   const again = year(s) === 10,
     // 작년 수능 날에 어디서 기다렸고 저녁에 뭐라고 했는지. 놀이가 끝나면 올해 것으로 바뀐다.
     before = again ? s.flags.examDay : null,
@@ -1028,7 +685,7 @@ function examView(item) {
     // 배 한 상자를 들고 왔던 반장 엄마와 손가락을 건 집
     pears = again && [...s.log, ...s.album].some((r) => r.body?.includes('수능 날 같이 기다려요'))
   // 막이 끝날 때마다 저장한다. 껐다 켜면 하던 막부터 이어진다.
-  const day = (item.day ||= { at: 'lunch', slow: false })
+  const day = (item.day ||= { at: 'lunch' })
   // 3.1 까지는 막을 번호로 적었고 응원도 세 번이었다.
   if (!day.at) {
     day.at = ['lunch', 'gate', 'place', 'wait', 'meet', 'evening'][day.step] || 'lunch'
@@ -1177,49 +834,72 @@ function examView(item) {
   // 단짝이 요리 학교로 간 뒤에는 시험장에 같이 갈 사람이 같은 반 친구다.
   const [seatmate, withMate] =
     s.seen['f-culinary'] == null ? ['{친구}', '{친구}이랑/랑'] : ['우리 반 애', '우리 반 애랑']
-  // 어젯밤 아이가 한 부탁. [무엇, 몇 개, 어겼을 때 저녁에 하는 말, 짝이 기억하는 말]
+  // 모의고사 날에도 도시락을 싸 보내서 무엇이 남아 왔는지 안다. 두 날을 견주면 오늘 담을 양이 하나로 정해진다.
+  //   notes  모의고사 두 날의 쪽지. more 는 사이가 가까운 집의 쪽지에만 한 줄 더 있다. [무엇, 쪽지의 줄, 담아 주면 저녁에 하는 말]
+  //   list   [무엇, 맞는 개수, 저녁에 하는 말, {짝}이 본 것]. 저녁 말이 둘이면 모자랐을 때와 많았을 때다
   const wishes = again
     ? [
         {
-          say: '“찹쌀떡은 빼자. 올해는 떡 말고 내가 붙을게. 귤은 두 개, 국은 한 국자만.”',
-          list: [
-            [cake, 0, '찹쌀떡 넣었더라. 떡 말고 내가 붙는다니까.', '찹쌀떡은 빼랬어'],
-            [orange, 2, '귤 두 개라니까. 옆자리 애랑 하나씩 먹으려고 했거든.', '귤은 두 개랬어'],
-            [soup, 1, '국은 한 국자라니까. 작년에도 많아서 남겼잖아.', '국은 한 국자랬어'],
+          notes: [
+            '국을 두 국자 담았더니 반을 남겼다. 찹쌀떡은 손도 안 댔다. “올해는 떡 말고 내가 붙을 거야.”',
+            '국은 지난번의 반만 담았더니 싹 비웠다. 귤은 하나 넣었는데 점심에 먹고 나니 탐구 전에 먹을 게 없었다고 한다. “하나만 더 있으면 딱인데.”',
           ],
-          fine: '도시락 다 먹었어. 작년엔 반도 못 먹었는데.',
+          more: [choco, '초콜릿은 껍질만 남았다.', '초콜릿은 영어 끝나고 먹었어.'],
+          list: [
+            [cake, 0, '찹쌀떡은 가방에 그대로 있어. 떡 말고 내가 붙는다니까.', '찹쌀떡은 냉장고에 도로 들어가 있던데.'],
+            [orange, 2, ['귤 하나 더 있었으면 좋았을 텐데. 탐구 전에 배고팠어.', '귤은 하나 남겼어. 그건 {나} 먹어.'], '귤은 두 개는 있어야 한다던데.'],
+            [soup, 1, '국이 많아서 남겼어. 영어 시간에 화장실 가고 싶을까 봐.', '국은 한 국자 담은 날만 안 남겼어.'],
+          ],
+          fine: '도시락 딱 맞았어. 귤 두 개인 거 어떻게 알았어?',
         },
       ]
     : [
         {
-          say: '“국은 한 국자만. 김치는 냄새 나니까 빼고. 계란말이는 꼭 세 개.”',
-          list: [
-            [soup, 1, '국 많이 줬더라. 영어 시간 내내 화장실 생각만 했어.', '국은 한 국자랬어'],
-            [kimchi, 0, '김치 넣었더라. 냄새 날까 봐 뚜껑을 반만 열고 먹었어.', '김치는 빼랬어'],
-            [egg, 3, '계란말이 세 개라니까. 세어 봤어.', '계란말이는 세 개랬어'],
+          notes: [
+            '국을 두 국자 담았더니 반이 남아 왔다. 영어 시간에 화장실에 가고 싶을까 봐 남겼단다. 김치는 뚜껑도 안 열었다.',
+            '국은 지난번의 반만 담았더니 싹 비웠다. 계란말이는 두 개 넣었는데 모자랐다고 한다. “하나만 더 있었으면 딱인데.”',
           ],
-          fine: '계란말이 진짜 세 개더라. 먹기 전에 세어 봤어.',
+          more: [choco, '초콜릿은 빈 껍질만 돌아왔다.', '초콜릿은 수학 끝나고 먹었어.'],
+          list: [
+            [soup, 1, '국이 많아서 남겼어. 영어 시간에 화장실 가고 싶을까 봐.', '국은 한 국자 담은 날만 안 남겼어.'],
+            [kimchi, 0, '김치는 냄새 날까 봐 뚜껑도 안 열었어.', '김치는 두 번 다 그대로 왔던데.'],
+            [egg, 3, ['계란말이 하나만 더 있었으면 딱인데.', '계란말이가 많아서 남겼어. 배부르면 졸리잖아.'], '계란말이는 세 개면 딱이라던데.'],
+          ],
+          fine: '국 딱 좋았어. 계란말이 세 개인 거 어떻게 알았어?',
         },
         {
-          say: '“찹쌀떡은 됐어, 체할 것 같아. 귤은 두 개. 하나는 ' + seatmate + ' 거야. 국은 한 국자만.”',
-          list: [
-            [cake, 0, '찹쌀떡은 ' + seatmate + ' 줬어. 받자마자 다 먹었어. 체하지도 않아, 걔는.', '찹쌀떡은 빼랬어'],
-            [orange, 2, '귤은 하나씩 먹어야 되는데. ' + withMate + ' 가위바위보 했어.', '귤은 두 개랬어'],
-            [soup, 1, '국 많이 줬더라. 영어 시간 내내 화장실 생각만 했어.', '국은 한 국자랬어'],
+          notes: [
+            '찹쌀떡이 그대로 돌아왔다. 시험 보는 날에 먹으면 체할 것 같단다. 국은 두 국자 담았더니 반이 남았다.',
+            '국은 지난번의 반만 담았더니 싹 비웠다. 귤은 하나 넣었는데 ' + withMate + ' 반씩 나눠 먹었단다. “하나씩 먹었으면 좋았을 텐데.”',
           ],
-          fine: '귤 하나는 ' + seatmate + ' 줬어. {나}한테 고맙대.',
+          more: [choco, '초콜릿은 빈 껍질만 돌아왔다.', '초콜릿은 수학 끝나고 먹었어.'],
+          list: [
+            [cake, 0, '찹쌀떡은 ' + seatmate + ' 줬어. 나는 체할 것 같아서.', '찹쌀떡은 냉장고에 도로 들어가 있던데.'],
+            [orange, 2, ['귤이 하나라서 ' + withMate + ' 가위바위보 했어.', '귤은 ' + withMate + ' 하나씩 먹고도 남았어.'], '귤은 하나로 둘이 나눠 먹었다던데.'],
+            [soup, 1, '국이 많아서 남겼어. 영어 시간에 화장실 가고 싶을까 봐.', '국은 한 국자 담은 날만 안 남겼어.'],
+          ],
+          fine: '귤 하나는 ' + seatmate + ' 줬어. 두 개 넣어 줄 줄 알았어.',
         },
         {
-          say: '“밥은 한 주걱만. 배부르면 영어 시간에 졸려. 초콜릿 세 개. 김치는 빼고.”',
-          list: [
-            [rice, 1, '밥이 너무 많았어. 영어 시간에 진짜 졸렸어.', '밥은 한 주걱이랬어'],
-            [choco, 3, '초콜릿은 쉬는 시간마다 하나씩 먹으려고 했는데. 모자랐어.', '초콜릿은 세 개랬어'],
-            [kimchi, 0, '김치 넣었더라. 빼 달라고 했잖아. 냄새 나서 눈치 보였어.', '김치는 빼랬어'],
+          notes: [
+            '밥을 두 주걱 담았더니 배가 불러서 영어 시간에 졸았단다. “반만 먹을걸.” 김치는 냄새가 날까 봐 뚜껑도 안 열었다.',
+            '밥은 지난번의 반만 담았더니 딱 좋았다고 한다. 초콜릿은 두 개 넣었는데 국어와 수학이 끝나고 하나씩 먹었다. “영어 끝나고 먹을 게 없었어.”',
           ],
-          fine: '초콜릿 쉬는 시간마다 하나씩 먹었어. 딱 맞았어.',
+          more: [orange, '귤은 껍질만 돌아왔다.', '귤은 점심에 먹었어. 달더라.'],
+          list: [
+            [rice, 1, '밥이 너무 많았어. 영어 시간에 진짜 졸렸어.', '밥은 한 주걱 먹은 날이 안 졸렸대.'],
+            [choco, 3, '초콜릿이 하나 모자랐어. 영어 끝나고 먹을 게 없더라.', '초콜릿은 시험 하나 끝날 때마다 하나씩 먹는대.'],
+            [kimchi, 0, '김치는 냄새 날까 봐 뚜껑도 안 열었어.', '김치는 두 번 다 그대로 왔던데.'],
+          ],
+          fine: '밥 딱 좋았어. 초콜릿 세 개인 거 어떻게 알았어?',
         },
       ]
-  const wish = wishes[Math.floor(roll(s, 'wish') * wishes.length)]
+  const wish = wishes[Math.floor(roll(s, 'wish') * wishes.length)],
+    // 기숙 학원에 있던 해에는 휴가 나온 날 집에서 풀어 본 모의고사다.
+    noteDays = s.repeatMode === 3 ? ['8월 휴가 때', '10월 휴가 때'] : ['6월 모의고사 날', '8월 모의고사 날'],
+    close60 = s.신뢰 > 60,
+    noteText = (i) => wish.notes[i] + (i && close60 ? ' ' + wish.more[1] : '')
+
   // 도시락 가방. 저녁에 까만 패딩 사이에서 이 가방으로 아이를 찾는다. 무늬는 miniKit.weaves.
   const bags = [
     ['초록 체크', 'check', '#23806c', '#d8f3df'],
@@ -1227,12 +907,18 @@ function examView(item) {
     ['노란 하트', 'heart', '#f0b52e', '#d1402c'],
   ]
   const strangers = [
-    ['', 'check', '#b8402a', '#ffe0d4'],
-    ['', 'line', '#c2578b', '#ffe6f1'],
-    ['', 'heart', '#7a5fa5', '#efe6ff'],
-    ['', 'plain', '#7d7684', '#7d7684'],
-    ['', 'plain', '#b8402a', '#b8402a'],
-    ['', 'plain', '#2e4f46', '#2e4f46'],
+    ['빨간 체크', 'check', '#b8402a', '#ffe0d4'],
+    ['분홍 줄무늬', 'line', '#c2578b', '#ffe6f1'],
+    ['보라 하트', 'heart', '#7a5fa5', '#efe6ff'],
+    ['회색', 'plain', '#7d7684', '#7d7684'],
+    ['빨간색', 'plain', '#b8402a', '#b8402a'],
+    ['초록색', 'plain', '#2e4f46', '#2e4f46'],
+  ]
+  // 우리 아이 가방과 헷갈리는 가방 둘. 빛깔만 같거나 무늬만 같다.
+  const lookalikes = [
+    [['초록 줄무늬', 'line', '#23806c', '#d8f3df'], ['파란 체크', 'check', '#3767b5', '#eaf2ff']],
+    [['파란 체크', 'check', '#3767b5', '#eaf2ff'], ['초록 줄무늬', 'line', '#23806c', '#d8f3df']],
+    [['노란 줄무늬', 'line', '#f0b52e', '#fff3d0'], ['보라 하트', 'heart', '#7a5fa5', '#efe6ff']],
   ]
   const bagArt = ([name, weave, a, b], cls = '') => sprite(weaves[weave], { 1: a, 2: b, o: '#2a1b33' }, cls, name)
   // 교문의 사람들(examcrowd). 윗줄은 뒷모습이고 아랫줄은 앞모습이다. 0번이 딸, 1번이 아들, 3번이 부모다.
@@ -1247,22 +933,17 @@ function examView(item) {
   // 1막. 새벽 부엌
   function morning() {
     artLoad(['examcrowd', 'season'])
-    const start = (slow) => {
-      day.slow = slow
-      pack()
-    }
     intro({
       fit: 'pic',
       scene: { place: 'lunchbox', who: 'meOnly', tone: 'tired', alarm: 'calendar' },
-      name: '어젯밤 {이름}',
-      line: wish.say,
+      name: '새벽 부엌',
+      line: '어젯밤에 뭐 싸 줄까 물었더니 {아이}은/는 “알아서 해 줘. {나}이/가 알잖아” 하고 들어갔다.',
       tag: again ? '두 번째 수능 날' : '수능 날',
       title: again ? '다시 새벽 5시 40분, 부엌' : '새벽 5시 40분, 부엌',
-      rule: '{아이}이/가 부탁한 세 가지를 기억해 두고 도시락을 싸요. 싸는 동안에는 다시 안 보여요.',
+      rule: '수능 날처럼 먹어 보려고 ' + (s.repeatMode === 3 ? '집에서 모의고사를 푼 날' : '모의고사 날') + '에도 도시락을 쌌어요. 그날 남은 걸 보고 양을 정해요.',
       stake: '도시락과 교문 앞에서 하는 말은 {아이} 마음에 남고, 점수에도 조금 영향을 줘요.',
       start: '도시락을 싼다',
-      go: () => start(false),
-      slow: () => start(true),
+      go: pack,
       skip: '저녁까지 건너뛴다',
       pass: brief,
     })
@@ -1270,13 +951,10 @@ function examView(item) {
   const tally = ['', '한', '두', '세', '네', '다섯']
   function pack() {
     const box = foods.map(() => 0),
-      rooms = ['국통', '밥통', '반찬 칸', '주머니']
-    play(
-      { place: 'lunchbox', who: 'meOnly', tone: 'tired' },
-      '새벽 부엌',
-      '밥솥이 울렸다. 7시에는 집에서 나가야 한다.',
-      'board'
-    )
+      rooms = ['국통', '밥통', '반찬 칸', '주머니'],
+      // 키가 작은 화면에서는 머리글을 접고 도시락 네 칸을 한 줄로 놓아야 마지막 단추까지 한 화면에 든다.
+      wide = innerWidth > 810,
+      low = innerHeight < (wide ? 700 : 620)
     const note = (text) => (el('say').innerHTML = t(text))
     const draw = () => {
       el('box').innerHTML = rooms
@@ -1286,7 +964,9 @@ function examView(item) {
             r +
             '"><small>' +
             name +
-            '</small><div>' +
+            '</small><div' +
+            (low ? ' style="flex-wrap:nowrap;gap:0"' : '') +
+            '>' +
             foods
               .map((f, i) =>
                 f.room === r && box[i]
@@ -1296,7 +976,7 @@ function examView(item) {
                       'mini-put',
                       false,
                       f.name + ' ' + box[i] + ', 누르면 하나 빼기'
-                    )
+                    ).replace('<button', low ? '<button style="min-width:0;padding-inline:0"' : '<button')
                   : ''
               )
               .join('') +
@@ -1324,16 +1004,15 @@ function examView(item) {
       draw()
       count(i)
     }
-    // 셋 가운데 하나만 알려 준다. 다 알려 주면 기억할 것이 없다.
+    // 쪽지는 언제든 다시 본다. {짝}은 셋 가운데 하나만 알려 준다.
+    const look = (i) => {
+      sfx('page')
+      note('<b>' + noteDays[i] + ':</b> ' + noteText(i))
+    }
     const ask = () => {
       const told = wish.list[Math.floor(roll(s, 'wishHint') * wish.list.length)][3]
       sfx(apart ? 'tap' : 'chat')
-      el('ask').disabled = true
-      note(
-        apart
-          ? '휴대폰 메모장에 하나만 적혀 있다. ‘' + told.replace(/(이)?랬어$/, '') + '’'
-          : '자던 {짝}이/가 눈을 감은 채 말했다. “' + told + '. 나머지는 몰라.”'
-      )
+      note(apart ? '휴대폰 메모장에 하나만 적어 놨다. ‘' + told.replace(/(던데|던대)?\.$/, '') + '’' : '자던 {짝}이/가 눈을 감은 채 말했다. “' + told + ' 나머지는 몰라.”')
     }
     const done = () => {
       if (!box[rice] && !box[soup] && !box[egg]) {
@@ -1345,24 +1024,25 @@ function examView(item) {
       sfx('good')
       go('bag')
     }
-    write(
-      '<div class="mini-top"><span>도시락 싸기</span><b>누르면 담고, 담은 걸 누르면 빼요</b></div>' +
-        '<div class="mini-lunch" data-m="box"></div>' +
-        '<p class="mini-say" data-m="say">부탁받은 세 가지를 떠올려 담아요.</p>' +
+    const html =
+      (low ? '' : '<div class="mini-top"><span>도시락 싸기</span><b>누르면 담고, 담은 걸 누르면 빼요</b></div>') +
+        '<div class="pl-cards" data-cols="3" style="margin-bottom:8px">' +
+        [btn(noteDays[0].replace(/ .+/, '') + ' 쪽지', () => look(0)), btn(noteDays[1].replace(/ .+/, '') + ' 쪽지', () => look(1)), btn(t(apart ? '내 메모' : '{짝}한테 묻기'), ask)]
+          .map((b) => b.replace('<button', '<button style="min-height:44px;margin:0;padding:4px;font-size:15px"'))
+          .join('') +
+        '</div>' +
+        '<div class="pl-note" data-m="say" aria-live="polite" style="min-height:' + (wide && low ? 84 : 104) + 'px;margin-bottom:8px;padding:6px 11px;font-size:15px;line-height:1.5"></div>' +
+        '<div class="mini-lunch" data-m="box"' + (low ? ' style="grid-template:' + (wide ? 113 : 82) + 'px / 1fr 1fr minmax(0,2.3fr) minmax(0,2.3fr);gap:4px;padding:5px"' : '') + '></div>' +
         '<div class="mini-shelf">' +
         foods
           .map((f, i) =>
             btn(sprite(f.dots, f.hue) + '<span>' + f.name + '</span>', () => put(i), 'mini-food')
           )
           .join('') +
-        '</div><div class="mini-pair">' +
-        btn(t(apart ? '메모를 본다' : '{짝}에게 묻는다') + '<small>하나만 알 수 있어요</small>', ask, 'pale').replace(
-          '<button',
-          '<button data-m="ask"'
-        ) +
-        btn('다 담았다', done, 'gold') +
-        '</div>'
-    )
+        '</div>' +
+        btn('이만하면 됐다', done, 'gold wide')
+    playKit.board({ scene: { place: 'lunchbox', who: 'meOnly', tone: 'tired' }, html })
+    note('<b>' + noteDays[0] + ':</b> ' + noteText(0))
     draw()
   }
   function bagTime() {
@@ -1370,7 +1050,7 @@ function examView(item) {
     play(
       { place: 'lunchbox', who: 'meOnly', tone: 'tired' },
       '아침 7시',
-      '보온통 뚜껑까지 닫았다. 이제 가방에 넣고 나가면 된다.',
+      '뚜껑을 닫는데 {아이}이/가 뒤에서 보고 있었다. 아무 말도 안 했다.',
       'pic'
     )
     write(
@@ -1784,244 +1464,130 @@ function examView(item) {
     )
   }
   const hush = (ms) => typeof Sound !== 'undefined' && Sound.still?.(ms)
-  // 오후 1시 10분, 영어 듣기. 음악이 꺼지고 초침 소리만 난다. 내 휴대폰을 붙잡고 있는 것은 점수와 아무 상관이 없다.
+  // 오후 1시 10분, 영어 듣기. 음악이 꺼진다. 무엇을 고르든 점수와는 아무 상관이 없다.
   function listening() {
     day.hour = 3
-    const long = again ? 9000 : 12000,
-      rings = 8000
     miniRun = null
     play({ place: places[day.place].place, who: 'meOnly', tone: 'listen' }, '오후 1시 10분', '영어 듣기 시간이다.', 'list')
+    const answer = (text) => {
+      day.heard = text
+      save()
+      sfx('chat')
+      el('buzz').classList.add('held')
+      el('quiet').querySelector('p').innerHTML = t(text)
+      el('act').className = ''
+      el('act').innerHTML = btn('계속 기다린다', waitThrough, 'gold wide mini-tall')
+    }
     write(
-      '<div class="mini-quiet" data-m="quiet">' +
-        '<b>오후 1시 10분</b>' +
-        '<span class="mini-hands" aria-hidden="true"><i data-m="hand"></i></span>' +
-        '<p>' + t(again ? '영어 듣기 시간이다. 작년에는 이때 전화가 와서 놀랐다. 올해는 아침부터 휴대폰을 꺼 뒀다.' : '영어 듣기 시간이다. 지금은 비행기도 못 뜬다.') + '</p>' +
-        '<div class="mini-ringer" data-m="ringer"></div>' +
-        '<div class="mini-skip" data-m="skip"></div></div>'
+      '<div class="mini-quiet" data-m="quiet"><b>오후 1시 10분</b><span class="mini-buzz" data-m="buzz" aria-hidden="true"><i></i></span><p>' +
+        t(again ? '영어 듣기 시간이다. 비행기도 안 뜬다. 그때 내 휴대폰이 떨렸다. 올해도 할머니다.' : '영어 듣기 시간이다. 비행기도 안 뜬다. 그때 내 휴대폰이 떨렸다. 할머니다.') +
+        '</p><div class="pl-picks" data-m="act" style="width:100%">' +
+        btn('끊고 문자를 보낸다', () => answer('할머니한테서 답장이 왔다. “끊었냐. 잘했다.”'), 'option') +
+        btn('밖으로 나가서 받는다', () => answer('“어머니, 지금 듣기 시간이에요.” 작게 말했더니 할머니가 먼저 끊으셨다. 조금 있다가 문자가 왔다. “미안하다. 나도 떨려서.”'), 'option') +
+        btn('전원을 끈다', () => answer('휴대폰을 끄니 몇 시인지도 모르겠다. 벽시계만 보면서 듣기 시간이 끝나기를 기다렸다.'), 'option') +
+        '</div></div>'
     )
     hush(1000)
-    let time = 0,
-      sec = 0,
-      held = false,
-      late = 0,
-      buzz = 1e9,
-      ringing = false,
-      closed = false
-    const box = el('ringer'),
-      press = (down) => {
-        if (!ringing || closed) return
-        held = down
-        box.firstElementChild.classList.toggle('held', held)
-        el('hold').querySelector('span').textContent = held ? '누르고 있는 중' : '꾹 눌러서 막기'
-        if (!held) buzz = 1e9
-      }
-    const finish = (skipped) => {
-      if (closed) return
-      closed = true
-      day.heard = again
-        ? '듣기 시간이 끝났다. 휴대폰은 저녁까지 꺼 두기로 했다.'
-        : !ringing && skipped
-          ? '듣기 시간이 끝났다. 휴대폰을 무음으로 바꿔 놓았다.'
-          : late < 1600 && (held || !skipped)
-            ? '할머니한테서 문자가 와 있었다. “끊었냐. 잘했다.”'
-            : '할머니 전화였다. “지금 듣기 시간이야.” 작게 말하고 얼른 끊었다. 할머니도 놀라서 미안하다고 하셨다.'
-      save()
-      miniRun = null
-      const next = () => waitThrough()
-      if (skipped) return next()
-      box.innerHTML = ''
-      el('quiet').querySelector('p').innerHTML = t(day.heard)
-      el('skip').innerHTML = btn('계속 기다린다', next, 'gold wide mini-tall')
-    }
-    loop(
-      (dt) => {
-        time += dt
-        if (Math.floor(time / 1000) > sec) {
-          sec = Math.floor(time / 1000)
-          el('hand').style.transform = `rotate(${sec * 6}deg)`
-          if (time > 1000) sfx('tick')
-          if (sec === 5) el('skip').innerHTML = btn('넘기기', () => finish(true), 'pale')
-        }
-        if (!again && time >= rings && !ringing) {
-          ringing = true
-          box.innerHTML =
-            '<span class="mini-buzz" aria-hidden="true"><i></i></span>' +
-            btn('<span>꾹 눌러서 막기</span>', null, 'gold wide mini-tall').replace('<button', '<button data-m="hold" aria-label="떨리는 휴대폰을 눌러서 막기"')
-          miniKit.hold('hold', () => press(true), () => press(false))
-          el('skip').innerHTML = ''
-        }
-        if (ringing && !held) {
-          late += dt
-          buzz += dt
-          if (buzz > 1300) {
-            buzz = 0
-            sfx('phone')
-            typeof thump === 'function' && thump('beat')
-          }
-        }
-        if (time >= long) finish(false)
-      },
-      (key, down) => ['Enter', ' '].includes(key) && press(down)
-    )
+    sfx('phone')
+    typeof thump === 'function' && thump('beat')
   }
 
   // 4막. 다 똑같이 까만 패딩이다. 아침에 들려 보낸 가방을 찾는다.
-  const ways = ['빨간 체크', '분홍 줄무늬', '보라 하트', '회색', '빨간색', '초록색']
   function meet() {
     day.bag ??= 0
     song('gate')
-    const mine = bags[day.bag]
+    const mine = bags[day.bag],
+      home = Math.floor(roll(s, 'mineAt') * 3),
+      seat = Math.floor(roll(s, 'mineSeat') * 4),
+      look = (day.look ||= { g: 0, wrong: 0, out: [] })
+    // 네 명씩 세 무리. 비슷한 가방은 우리 아이가 없는 무리와 같이 있는 무리에 하나씩 섞는다.
+    const bagsAt = (g) => {
+      const list = mix(strangers.filter(([name]) => !lookalikes[day.bag].some((b) => b[0] === name)), 'crowd' + g).slice(0, 4)
+      const trick = Math.floor(roll(s, 'trick' + g) * 3)
+      list[g === home ? (seat + 1 + trick) % 4 : trick] = lookalikes[day.bag][g % 2]
+      if (g === home) list[seat] = mine
+      return list
+    }
     play(
       { place: 'gate', tag: '시험장 교문', who: 'meOnly', tone: 'listen' },
       '저녁 교문',
       again
-        ? '문이 열렸다. 올해도 다 까만 패딩을 입고 나와서 누가 누군지 모르겠다.'
-        : '문이 열리자 까만 패딩이 쏟아져 나왔다. 다 똑같아 보여서 우리 애를 못 찾겠다.',
+        ? '문이 열렸다. 올해도 다 까만 패딩이다.'
+        : '문이 열렸다. 다 까만 패딩이다.',
       'board'
     )
-    const spot = 3 + Math.floor(roll(s, 'mineAt') * 4),
-      // 우리 아이가 판 가장자리로 나오면 반이 잘린다. 가운데 쪽으로만 걷게 한다.
-      lane = 0.25 + roll(s, 'lane' + spot) * 0.5
-    const crowd = Array.from({ length: 11 }, (_, i) => {
-      const free = roll(s, 'lane' + i),
-        room = lane - 0.27,
-        // 앞뒤로 같이 걷는 애들이 우리 아이를 가리지 않게 양옆으로 비켜 세운다.
-        side =
-          Math.abs(i - spot) > 3
-            ? free
-            : free < lane && room > 0.05
-              ? (free / lane) * room
-              : lane + 0.27 + ((free < lane ? free / lane : (free - lane) / (1 - lane)) * (0.73 - lane))
-      return {
-        bag: strangers[i % strangers.length],
-        look: i % 3,
-        lane: side,
-        born: 150 + i * 620 + roll(s, 'born' + i) * 250,
-        pace: 4300 + roll(s, 'pace' + i) * 1500,
-      }
-    })
-    crowd[spot] = { ...crowd[spot], bag: mine, lane, mine: true, pace: 5000 }
+    write(
+      '<div class="mini-top"><span>아침에 들려 보낸 가방: ' + mine[0] + '</span><b data-m="group"></b></div>' +
+        '<div class="mini-stage tall" data-m="stage"></div>' +
+        '<div data-m="foot"><p class="mini-rule" data-m="say"></p><div data-m="act"></div></div>'
+    )
     const say = (text) => (el('say').innerHTML = t(text))
-    let missed = 0,
-      closed = false,
-      rest = 0
     const end = (how) => {
-      if (closed) return
-      closed = true
       day.found = how
-      day.wrong = missed
+      day.wrong = look.wrong
       s.flags.examBonus = bonus()
       s.sat = csat(s)
       keep('evening')
       sfx(how ? 'success' : 'chat')
-      miniRun = { clock: miniClock() }
-      const line = how
-        ? missed
-          ? '남의 집 아이를 ' + (tally[missed] || '여러') + ' 번 부르고 나서야 찾았다.'
-          : '한 번에 찾았다. 걸음걸이만 보고 알았다고 우겼는데 실은 가방을 봤다.'
-        : '등 뒤에서 누가 패딩을 잡아당겼다. “{나}, 어딜 봐. 나 여기 있어.”'
-      el('foot').innerHTML =
-        '<p class="mini-rule">' + t(line) + '</p>' + btn('나란히 걷는다', evening, 'gold wide mini-tall')
+      say(
+        how
+          ? look.wrong
+            ? '남의 집 아이를 ' + (tally[look.wrong] || '여러') + ' 번 부르고 나서야 찾았다. “{나}, 방금 누구한테 인사한 거야?”'
+            : '한 번에 찾았다. “어떻게 바로 알았어?” 걸음걸이만 보고 알았다고 우겼는데 실은 가방을 봤다.'
+          : '등 뒤에서 누가 패딩을 잡아당겼다. “{나}, 어딜 봐. 나 여기 있어.”'
+      )
+      el('act').innerHTML = btn('나란히 걷는다', evening, 'gold wide mini-tall')
     }
-    const pick = (i) => {
-      if (closed) return
-      if (crowd[i].mine) {
-        people[i].classList.add('found')
+    const pick = (i, button) => {
+      if (day.at !== 'meet' || button.disabled) return
+      if (look.g === home && i === seat) {
+        button.classList.add('found')
         return end(true)
       }
-      missed++
+      look.wrong++
+      look.out.push(i)
+      save()
       sfx('bad')
-      shake(people[i])
-      const sorry = '“죄송합니다, 우리 애인 줄 알고.” 그 애가 든 건 ' + ways[i % 6] + ' 가방이에요. 다시 찾아봐요.'
-      say(sorry)
-      // 이 글을 읽는 동안에는 걸어 나오던 아이들도 서 있는다. 다른 아이를 누르면 바로 이어진다.
-      rest = spell(sorry)
+      shake(button)
+      button.disabled = true
+      button.style.opacity = 0.45
+      say('“미안해요, 우리 아이인 줄 알았어요.” 그 애가 든 건 ' + bagsAt(look.g)[i][0] + ' 가방이었다.')
     }
-    write(
-      '<div class="mini-top"><span>' +
-        mine[0] +
-        ' 가방 찾기</span><b class="mini-want">' +
-        bagArt(mine) +
-        '</b></div><div class="mini-stage tall" data-m="stage">' +
-        yard(true) +
-        '</div><div data-m="foot"><p class="mini-rule" data-m="say">' +
-        t('아침에 들려 보낸 ' + mine[0] + ' 가방을 든 아이를 눌러요. 한 번에 찾으면 {아이}이/가 좋아해요.') +
-        '</p><div data-m="begin"></div></div>'
-    )
-    const stage = el('stage')
-    const people = crowd.map((c, i) => {
-      const b = document.createElement('button')
-      b.type = 'button'
-      b.className = 'mini-kid'
-      b.dataset.kid = c.mine ? 'mine' : 'other'
-      b.setAttribute('aria-label', (c.mine ? mine[0] : ways[i % 6]) + ' 가방을 든 아이')
-      b.innerHTML = person(c.mine ? 4 + boy : others[c.look], c.bag)
-      // 손가락은 아래의 판에서 받는다. 여기는 글쇠로 누를 때다.
-      b.addEventListener('click', (e) => e.detail === 0 && pick(i))
-      stage.append(b)
-      return b
-    })
-    // 겹쳐 있으면 우리 아이를 먼저 누른 것으로 친다. 아니면 손가락에서 제일 가까운 아이다.
-    stage.addEventListener('pointerdown', (e) => {
-      e.preventDefault()
-      const near = people
-        .map((b, i) => {
-          if (b.hidden) return null
-          const box = b.getBoundingClientRect(),
-            pad = crowd[i].mine ? 12 : 2
-          if (e.clientX < box.left - pad || e.clientX > box.right + pad) return null
-          if (e.clientY < box.top - pad || e.clientY > box.bottom + pad) return null
-          const far = Math.hypot(e.clientX - box.left - box.width / 2, e.clientY - box.top - box.height / 2)
-          return [crowd[i].mine ? -1 : far, i]
-        })
-        .filter(Boolean)
-        .sort((a, b) => a[0] - b[0])[0]
-      if (near) pick(near[1])
-    })
-    const from = 55
-    const place = (b, x, far) => {
-      b.style.left = 50 + (x - 0.5) * (24 + far * 66) + '%'
-      b.style.top = from + far * (82 - from) + '%'
-      b.style.transform = 'translate(-50%,-50%) scale(' + (0.62 + far * 0.6).toFixed(3) + ')'
-      b.style.zIndex = Math.round(far * 90)
+    const pass = () => {
+      if (look.g === home) return end(false)
+      look.g++
+      look.out = []
+      save()
+      sfx('page')
+      group()
     }
-    if (day.slow || miniKit.quiet()) {
-      // 움직이지 않는 단체 사진처럼 세워 둔다.
-      const spots = mix(
-        people.map((_, i) => i),
-        'photo'
-      )
-      people.forEach((b, i) => {
-        const at = spots[i]
-        b.style.left = 13 + (at % 4) * 24.5 + '%'
-        b.style.top = (from > 38 ? 51 : 45) + Math.floor(at / 4) * (from > 38 ? 18 : 20) + '%'
-        b.style.transform = `translate(-50%,-50%) scale(${from > 38 ? 0.76 : 0.95})`
-        b.style.zIndex = at
+    function group() {
+      el('group').textContent = look.g + 1 + ' / 3'
+      el('stage').innerHTML = yard(true)
+      bagsAt(look.g).forEach((bag, i) => {
+        const b = document.createElement('button'),
+          own = look.g === home && i === seat
+        b.type = 'button'
+        b.className = 'mini-kid'
+        b.setAttribute('aria-label', bag[0] + ' 가방을 든 아이')
+        b.innerHTML = person(own ? 4 + boy : others[(i + look.g) % 3], bag)
+        b.firstElementChild.style.animation = 'none'
+        b.style.cssText = 'left:' + (14 + i * 24) + '%;top:' + (i % 2 ? 70 : 60) + '%;transform:translate(-50%,-50%) scale(' + (i % 2 ? 1.5 : 1.3) + ');z-index:' + (i % 2 ? 2 : 1)
+        if (look.out.includes(i)) {
+          b.disabled = true
+          b.style.opacity = 0.45
+        }
+        b.addEventListener('click', () => pick(i, b))
+        el('stage').append(b)
       })
-      return
+      say(look.g ? '다음 아이들이 나왔다. {아이}이/가 있으면 눌러요.' : '{아이}이/가 있으면 눌러요. 비슷한 가방을 든 아이도 있어요.')
+      el('act').innerHTML = btn('여기에는 없다', pass, 'wide mini-tall')
     }
-    // 무엇을 찾는지 읽고 나서 눌러야 아이들이 나온다.
-    let time = 0
-    people.forEach((b) => (b.hidden = true))
-    miniKit.onRead('begin', el('say').textContent, '교문을 지켜본다', () => {
-      el('begin').innerHTML = ''
-      loop(walkOut)
-    })
-    function walkOut(dt) {
-      if (closed) return
-      if (rest > 0) return void (rest -= dt)
-      time += dt
-      crowd.forEach((c, i) => {
-        const far = (time - c.born) / c.pace
-        people[i].hidden = far < 0 || far > 1
-        if (far >= 0 && far <= 1) place(people[i], c.lane + Math.sin(time / 170 + i) * 0.006, far)
-      })
-      if (time > crowd[spot].born + crowd[spot].pace) end(false)
-    }
+    group()
   }
 
   // 하루가 시험에 남긴 아주 작은 차이. 셈은 옛 규칙의 폭(-1~2)을 그대로 쓴다.
-  const kept = () => wish.list.filter(([i, n]) => day.box?.[i] === n).length
+  const kept = () => wish.list.filter(([i, n]) => (day.box?.[i] || 0) === n).length
   function bonus() {
     const word = [...words, wave].find((w) => w.id === day.word)
     return limit(
@@ -2099,23 +1665,29 @@ function examView(item) {
     if (!up && gap[worst] > -1) return steady[s.sat.type]
     return pickOne(s, 'examTalk', lines[which][up ? 0 : 1])
   }
-  // 부탁한 것을 하나도 안 담았을 때. 많이 담았을 때와는 할 말이 다르다.
+  // 하나도 안 담았을 때. 모자랐을 때와는 할 말이 다르다.
   const missing = {
     [rice]: '밥이 없던데? 반찬만 먹었어. 짰어.',
     [soup]: '국통이 비어 있던데? 밥이 잘 안 넘어갔어.',
     [egg]: '계란말이 어디 갔어? 칸칸이 다 열어 봤어.',
-    [orange]: again
-      ? '귤 없더라. 옆자리 애한테 하나 준다고 말까지 해 놨는데.'
-      : '귤 없더라. 하나는 ' + seatmate + ' 거라니까. 좀 미안했어.',
+    [orange]: '귤 없더라. 점심에 그거 생각했는데.',
     [choco]: '초콜릿 없더라. 쉬는 시간마다 빈 주머니만 뒤졌어.',
   }
   function lunchTalk() {
-    const broken = wish.list.find(([i, n]) => day.box[i] !== n)
-    if (broken) return (!day.box[broken[0]] && missing[broken[0]]) || broken[2]
+    const has = (i) => day.box[i] > 0
+    // 쪽지에 한 줄 더 적혀 있던 것을 넣어 준 집에서는 그 얘기도 한다.
+    const more = close60 && has(wish.more[0]) ? ' ' + wish.more[2] : ''
+    const broken = wish.list.find(([i, n]) => (day.box[i] || 0) !== n)
+    if (broken) {
+      const [i, n, lines] = broken
+      if (!has(i) && missing[i]) return missing[i] + more
+      const line = Array.isArray(lines) ? lines[+(day.box[i] > n)] : lines
+      return line + (more || (i !== orange && !wish.list.some((w) => w[0] === orange) && has(orange) ? ' 그래도 귤은 다 먹었어.' : ''))
+    }
     // 국을 끝까지 채운 날에는 뚜껑이 꽉 끼어 있다. 전날 밤 뚜껑을 같이 여닫아 봤거나 손에 익은 옛 통을 꺼내 준 집은 그럴 일이 없다.
     const eased = s.log.some((r) => /토끼 그림이 반쯤 지워진|냉장고 밑/.test(r.body || ''))
     if (day.box[soup] > 2 && !eased) return '보온통이 안 열려서 한참 낑낑댔어. 옆자리 애가 열어 줬어.'
-    return wish.fine
+    return wish.fine + more
   }
   // 10월에 빌었던 일이 수능 날 저녁에 한 번 돌아온다. 운이 좋은 해는 school.js 의 luckyDay 와 같은 셈이다.
   function prayTalk() {
@@ -2147,7 +1719,7 @@ function examView(item) {
     write(
       header('저녁 5시 반', '뭐라고 할까요?') +
         '<p class="mini-hint always">' +
-        ['도시락 부탁을 하나도 못 들어줬어요.', '도시락 부탁 셋 중 하나를 들어줬어요.', '도시락 부탁 셋 중 둘을 들어줬어요.', '도시락 부탁 셋을 다 들어줬어요.'][
+        ['도시락 양은 셋 다 못 맞혔어요.', '도시락 양은 셋 가운데 하나를 맞혔어요.', '도시락 양은 셋 가운데 둘을 맞혔어요.', '도시락 양을 셋 다 맞혔어요.'][
           kept()
         ] +
         '</p>' +
@@ -2589,28 +2161,21 @@ function routeView() {
     },
   })
 }
-// 아이가 어렵게 꺼낸 말을 끝까지 듣는다. 고개를 숙이고 있는 동안은 아직 말하는 중이고, 고개를 들면 대답할 때다.
+// 아이가 밤에 어렵게 꺼낸 말을 듣는다. 내가 본 것과 안 맞는 말을 골라 다시 물어보면 말 못 한 것까지 해 준다.
 // 아이가 하는 말은 hear.js 에 일마다 따로 있다.
 function talkView(item = {}) {
-  const { t, el, sfx, play, loop, pop, shake, flash, quiet, tips, keyHint } = miniKit
+  const { t, el, sfx, shake, flash, after, quiet, tips } = miniKit
   const scene = { place: 'room', who: 'me', face: 'uneasy', tone: 'listen' },
     row = hearing.of(item),
-    cuts = []
-  let heard = 0
-  const end = (r) =>
-    award(r.title, r.body, r.fx, { ...scene, face: r.grade ? 'home' : 'quiet' }, null, r.grade === 2)
-  const finish = () => end(hearing.ending(item, { heard, cuts }))
-  function board() {
-    play(scene, '{아이}의 방', row.open, 'full')
-    write(
-      '<div class="mini-top"><span>' +
-        t('{아이} 말 끝까지 듣기') +
-        '</span><b data-m="step"></b></div>' +
-        '<div class="mini-near" data-m="near" style="' +
-        (typeof albumImage === 'function' ? albumImage.css('room', s) : '') +
-        '"><div data-m="kid"></div><em data-m="mark"></em></div>' +
-        '<p class="mini-said" data-m="said"></p>' +
-        '<div class="mini-pair mini-reply" data-m="act"></div>'
+    all = row.beats.length,
+    counts = ['하나도 못 들었다', '하나를 들었다', '둘을 들었다']
+  const end = (r, first = '') =>
+    award(r.title, first + r.body, r.fx, { ...scene, face: r.grade ? 'home' : 'quiet' }, null, r.grade === 2)
+  function finish() {
+    const { heard, cuts } = item.hear
+    end(
+      hearing.ending(item, { heard, cuts }),
+      heard === all ? '{아이}이/가 말 못 한 것 셋을 다 들었다. ' : '{아이}이/가 말 못 한 것 셋 가운데 ' + counts[heard] + '. '
     )
   }
   // 어깨까지 보이는 큰 그림. 고개를 숙이면 bowed, 들면 uneasy 를 쓴다.
@@ -2620,137 +2185,110 @@ function talkView(item = {}) {
       size = Math.round(Math.min(box.clientHeight / 0.84, box.clientWidth * 1.15))
     near.classList.toggle('up', up)
     box.innerHTML = typeof avatar === 'function' ? avatar(s, 'child', up ? 'uneasy' : 'bowed', size, true) : ''
-    el('mark').textContent = up ? '나를 봤어요. 지금 대답해요' : '아직 말하는 중이에요'
   }
-  const replies = (n) => {
-    const beat = row.beats[n]
-    return (
-      btn('“' + t(beat[2]) + '”', () => cutIn(beat[2]), 'pale') +
-      btn('“' + t(hearing.replyOf(beat)) + '”', () => answer(), 'gold wait')
-    )
+  const say = (text, tone = '') => {
+    el('say').dataset.tone = tone
+    el('say').innerHTML = '<span>' + t(text) + '</span>'
   }
-  let cutIn = () => {},
-    answer = () => {}
-  function live(n = 0) {
-    if (n === row.beats.length) return finish()
-    const [first, second] = row.beats[n].map(t),
-      wait = 1500 + roll(s, 'hush' + n) * 900
-    let time = 0,
-      shown = '',
-      over = false,
-      lifted = false
-    el('step').textContent = n + 1 + ' / ' + row.beats.length
-    el('act').innerHTML = replies(n)
-    const [itch, reply] = el('act').children
+  const act = (html) => (el('act').innerHTML = html)
+  // 들은 만큼 불이 켜진다.
+  const dots = (n) =>
+    (el('step').innerHTML =
+      '<span class="pl-dots" aria-hidden="true">' +
+      row.beats.map((_, i) => '<i' + (i < item.hear.heard ? ' class="on"' : '') + '></i>').join('') +
+      '</span>&nbsp; ' + (n + 1) + ' / ' + all)
+  // 한 가지 얘기가 끝날 때마다 저장한다. 껐다 켜면 다음 얘기부터 이어진다.
+  function next(got) {
+    item.hear.n++
+    item.hear.heard += got
+    item.hear.missed = []
+    save()
+  }
+  function ask() {
+    const { n, left, missed } = item.hear
+    if (n >= all) return finish()
+    const [, hidden, blurt, , { see, bits, at, ask: again }] = row.beats[n],
+      reply = hearing.replyOf(row.beats[n])
+    dots(n)
     face(false)
-    const say = (text) => {
-      if (text === shown) return
-      shown = text
-      el('said').textContent = text ? '“' + text + '”' : ''
+    say('<b>내가 본 것:</b> ' + see)
+    function right() {
+      act('')
+      say('“' + again + '”')
+      sfx('tap')
+      const answered = () => {
+        if (!el('say')) return
+        next(1)
+        dots(n)
+        face(true)
+        flash('kid', 'mini-hit', 300)
+        sfx('good')
+        say('“' + again + '” 하고 물으니 {아이}이/가 고개를 들었다.<br><b>“' + hidden + '”</b>', 'good')
+        act(btn(reply === '응.' ? '고개를 끄덕인다' : '“' + t(reply) + '”', ask, 'gold wide mini-tall'))
+      }
+      quiet() ? answered() : after(900, answered)
     }
-    const stop = () => {
-      over = true
-      miniRun = { clock: miniClock() }
-      for (const b of el('act').children) b.disabled = true
-    }
-    cutIn = (words, early) => {
-      if (over) return
-      cuts.push(words)
+    function wrong(i) {
+      item.hear.cuts.push(blurt)
+      item.hear.missed.push(i)
+      const more = left > 0
+      if (more) item.hear.left--
+      else next(0)
+      save()
       sfx('bad')
-      shake('said')
-      face(false)
-      el('mark').textContent = early ? '말이 덜 끝났는데 대답했어요' : '내가 말을 끊었어요'
-      stop()
-      say('…아니야. 됐어.')
-      miniKit.onRead('act', '…아니야. 됐어.' + el('mark').textContent, '미안하다고 하고 다시 듣는다', () => live(n + 1))
+      shake('near')
+      say(
+        '“' + blurt + '” 나도 모르게 그 말부터 나왔다. ' +
+          ['{아이}이/가 고개를 돌렸다.', '{아이}은/는 손톱만 만졌다.', '{아이}이/가 등을 돌리고 앉았다.'][n] +
+          '<br><b>“…아니야. 됐어.”</b>',
+        'bad'
+      )
+      act(
+        more
+          ? btn('“미안. 계속 말해 줘.”<small>같은 얘기를 다시 물어봐요</small>', ask, 'gold wide mini-tall')
+          : btn('가만히 옆에 있는다', ask, 'gold wide mini-tall')
+      )
     }
-    answer = () => {
-      if (over) return
-      if (!lifted) return cutIn(hearing.replyOf(row.beats[n]), true)
-      heard++
-      sfx('good')
-      pop('near', '끄덕', 'good')
-      el('mark').textContent = '끝까지 들었어요'
-      stop()
-      miniKit.after(900, () => live(n + 1))
-    }
-    const a = first.length * 75,
-      b = a + wait,
-      c = b + second.length * 75
-    loop(
-      (dt) => {
-        if (over) return
-        time += dt
-        if (time < a) say(first.slice(0, Math.ceil(time / 75)))
-        else if (time < b) {
-          // 말이 끊기면 내 입이 근질거린다. 끼어들 말이 그 자리에서 떨린다.
-          say(first + ' …')
-          itch.classList.add('itch')
-        } else if (time < c) say(first + ' … ' + second.slice(0, Math.ceil((time - b) / 75)))
-        else if (time > c + 380) {
-          // 고개를 든 뒤에는 대답할 때까지 기다려 준다.
-          if (!lifted) {
-            lifted = true
-            itch.classList.remove('itch')
-            reply.classList.remove('wait')
-            say(first + ' … ' + second)
-            face(true)
-            flash('kid', 'mini-hit', 300)
-            sfx('tick')
-            if (!quiet() && typeof thump === 'function') thump('light')
-          }
-        }
-      },
-      (key, down) => down && ['Enter', ' '].includes(key) && answer()
+    act(
+      '<div class="pl-picks">' +
+        bits.map((text, i) => btn('“' + t(text) + '”', () => (i === at ? right() : wrong(i)), missed.includes(i) ? 'pale' : '', missed.includes(i))).join('') +
+        '</div><p class="mini-hint always" style="margin:8px 0 0">' +
+        (left ? '엉뚱한 걸 물어도 ' + ['', '한', '두'][left] + ' 번은 다시 물어볼 수 있어요.' : '이제 엉뚱한 걸 물으면 그 얘기는 못 들어요.') +
+        '</p>'
     )
   }
-  // 천천히 하기: 시계 없이 기다릴지 대답할지만 고른다.
-  function calmly(n = 0, more = false) {
-    if (n === row.beats.length) return finish()
-    const [first, second, urge] = row.beats[n].map(t),
-      reply = t(hearing.replyOf(row.beats[n]))
-    el('step').textContent = n + 1 + ' / ' + row.beats.length
-    face(more)
-    el('said').textContent = more ? '“' + first + ' … ' + second + '”' : '“' + first + ' …”'
-    const cut = () => {
-      cuts.push(row.beats[n][2])
-      sfx('bad')
-      el('said').textContent = '“…아니야. 됐어.”'
-      face(false)
-      el('mark').textContent = '내가 말을 끊었어요'
-      el('act').innerHTML = btn('미안하다고 하고 다시 듣는다', () => calmly(n + 1), 'gold wide')
-    }
-    el('act').innerHTML = more
-      ? btn(
-          '“' + reply + '”',
-          () => {
-            heard++
-            sfx('good')
-            calmly(n + 1)
-          },
-          'gold wide'
-        )
-      : btn('“' + urge + '”', cut, 'pale') + btn('더 기다린다', () => calmly(n, true), 'mint')
+  function board() {
+    miniKit.play(scene, '{아이}의 방', row.open, 'full')
+    write(
+      '<div class="pl"><div class="mini-top"><span>' +
+        t('무슨 말이 마음에 걸리나요?') +
+        '</span><b data-m="step"></b></div>' +
+        '<div class="mini-near" data-m="near" style="min-height:clamp(110px,27vh,300px);' +
+        (typeof albumImage === 'function' ? albumImage.css('room', s) : '') +
+        '"><div data-m="kid"></div></div>' +
+        '<div class="pl-say" data-m="say" aria-live="polite"></div>' +
+        '<div data-m="act"></div></div>'
+    )
+    ask()
   }
+  if (item.hear) return board()
   miniKit.intro({
     fit: 'full',
     scene,
     name: '{이름}',
     line: row.door + row.open,
     tag: '{아이}의 방',
-    title: '말 끊지 않고 끝까지 듣기',
-    rule: '{아이}이/가 고개를 숙이고 있으면 아직 말하는 중이에요. 고개를 들고 나를 볼 때 대답해요.',
-    art: '<div class="mini-worth"><b>잘하면</b>' + tips('신뢰+7 스트레스-4') + '</div>' + keyHint('스페이스를 눌러도 대답해요.'),
+    title: '말 못 한 것까지 듣기',
+    rule: '내가 본 것과 {아이}이/가 한 말을 견줘 보고, 마음에 걸리는 말을 눌러서 다시 물어봐요.',
+    stake: '엉뚱한 걸 물으면 {아이}이/가 입을 다물어요.',
+    art: '<div class="mini-worth">' + tips('신뢰+7 스트레스-4') + '</div>',
     start: '옆에 앉아서 듣는다',
     go: () => {
+      item.hear = { n: 0, heard: 0, left: hearing.tries(s), cuts: [], missed: [] }
+      save()
       board()
-      live()
     },
-    slow: () => {
-      board()
-      calmly()
-    },
-    skip: '건너뛰기<small>평소처럼 들어 준 걸로 해요</small>',
+    skip: '건너뛰기',
     pass: () => end(hearing.passed(item)),
   })
 }

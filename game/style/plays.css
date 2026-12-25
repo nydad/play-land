@@ -1,0 +1,478 @@
+/* 이야기 앞에 서는 놀이들이 함께 쓰는 모양. 이름은 모두 pl- 로 시작한다. 화면 도구는 screen/ui-plays.js */
+.pl {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.pl-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font:
+    700 17px/1.4 Gal,
+    monospace;
+}
+.pl-top > :last-child:not(:first-child) {
+  flex: none;
+  color: #994235;
+  font-size: 15px;
+}
+/* 말 한두 줄. 글이 바뀌어도 아래 단추가 오르내리지 않게 두 줄 자리를 잡아 둔다. */
+#paper .pl-say {
+  display: grid;
+  align-content: center;
+  min-height: 60px;
+  margin: 0;
+  padding: 7px 12px;
+  background: #fffdf3;
+  border: 2px solid #c9b48c;
+  font-size: 16px;
+  line-height: 1.5;
+}
+#paper .pl-say[data-tone='good'] {
+  background: #e6f5df;
+  border-color: #7fae78;
+}
+#paper .pl-say[data-tone='bad'] {
+  background: #fbe5dc;
+  border-color: #cc8a76;
+}
+#paper .pl-text {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.7;
+}
+/* 카드 */
+.pl-cards {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 9px;
+}
+.pl-cards[data-cols='1'] {
+  --cols: 1;
+}
+.pl-cards[data-cols='3'] {
+  --cols: 3;
+}
+#paper .pl .pl-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 72px;
+  margin: 0;
+  padding: 9px 8px;
+  background: #fffdf1;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  color: var(--ink);
+  font: 700 16px/1.4 Gal, monospace;
+  text-align: center;
+}
+#paper .pl .pl-card small {
+  display: block;
+  margin: 0;
+  color: #5d4f61;
+  font: 400 15px/1.45 'Apple SD Gothic Neo', 'Noto Sans CJK KR', 'Malgun Gothic', sans-serif;
+}
+#paper .pl .pl-card[data-state='on'] {
+  background: var(--sun);
+}
+#paper .pl .pl-card[data-state='off'] {
+  background: #e9dfc9;
+  color: #7a6c70;
+  border-color: #a89a94;
+  box-shadow: none;
+}
+#paper .pl .pl-card[data-state='good'] {
+  background: #cdeccb;
+  border-color: #3b7a4a;
+}
+#paper .pl .pl-card[data-state='bad'] {
+  background: #f7d3c8;
+  border-color: #a9503c;
+}
+/* 세로로 늘어선 보기 */
+.pl-picks {
+  display: grid;
+  gap: 9px;
+}
+#paper .pl button {
+  min-height: 48px;
+  margin: 0;
+  font-size: 16px;
+}
+#paper .pl button small {
+  font-size: 15px;
+}
+#paper .pl-picks > button {
+  width: 100%;
+  text-align: left;
+}
+/* 이름, 막대, 값 */
+.pl-row {
+  display: grid;
+  grid-template-columns: minmax(64px, auto) minmax(0, 1fr) minmax(34px, auto);
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: 15px;
+}
+.pl-row > i {
+  height: 14px;
+  background: linear-gradient(90deg, #3f8f6f calc(var(--v, 0) * 1%), #dccdb2 0);
+  border: 2px solid var(--ink);
+}
+.pl-row.low > i {
+  background: linear-gradient(90deg, #d9483a calc(var(--v, 0) * 1%), #dccdb2 0);
+}
+.pl-row > b {
+  text-align: right;
+}
+.pl-dots {
+  display: inline-flex;
+  gap: 5px;
+  vertical-align: middle;
+}
+.pl-dots > i {
+  width: 14px;
+  height: 14px;
+  background: #e6d8bd;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+.pl-dots > i.on {
+  background: #d9483a;
+}
+/* 레인. --at 은 0(출발)에서 1(도착) */
+.pl-lanes {
+  display: grid;
+  gap: 5px;
+}
+.pl-lane {
+  position: relative;
+  height: 40px;
+  background: #cbb48c;
+  border: 2px solid var(--ink);
+}
+.pl-lane > span {
+  position: absolute;
+  top: 50%;
+  left: calc((100% - 38px) * var(--at, 0));
+  width: 38px;
+  transform: translateY(-50%);
+  transition: left 0.6s ease-out;
+}
+.pl-lane > small {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 15px;
+}
+.pl-lane.mine {
+  box-shadow: inset 0 0 0 3px var(--sun);
+}
+.pl-water .pl-lane {
+  background: repeating-linear-gradient(90deg, #5fb0dc 0 18px, #74bfe6 18px 36px);
+}
+.pl-track .pl-lane {
+  background: #c9694c;
+  border-color: #fff4e2;
+}
+/* 길. 지금 어디까지 왔는지 */
+.pl-road {
+  position: relative;
+  height: 46px;
+  background:
+    linear-gradient(90deg, transparent 0 0),
+    repeating-linear-gradient(90deg, #fff4d7 0 14px, transparent 14px 28px) 0 50% / 100% 3px no-repeat,
+    #6b6675;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+}
+.pl-road > span {
+  position: absolute;
+  top: 50%;
+  left: calc((100% - 40px) * var(--at, 0));
+  width: 40px;
+  transform: translateY(-50%);
+  transition: left 0.6s ease-out;
+}
+/* 엎어 둔 카드. 누르면 뒤집힌다 */
+#paper .pl .pl-flip {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 104px;
+  margin: 0;
+  padding: 10px 11px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: #fffdf1;
+  color: var(--ink);
+  font: 700 16px/1.45 Gal, monospace;
+  text-align: center;
+  word-break: keep-all;
+}
+#paper .pl .pl-flip > small {
+  margin: 0;
+  color: #6c5961;
+  font: 400 15px/1.4 'Apple SD Gothic Neo', 'Noto Sans CJK KR', 'Malgun Gothic', sans-serif;
+}
+#paper .pl .pl-flip:not([data-open]) {
+  align-items: center;
+  background:
+    repeating-linear-gradient(45deg, #ffffff14 0 6px, transparent 6px 12px),
+    #53446d;
+  color: #ffe7c4;
+}
+#paper .pl .pl-flip[data-open] {
+  opacity: 1;
+}
+#paper .pl .pl-flip[data-fresh] {
+  animation: pl-turn 0.34s ease-out;
+}
+#paper .pl .pl-flip[data-state='off'] {
+  background: #e4d9c2;
+  border-color: #a89a94;
+  color: #85777a;
+  box-shadow: none;
+}
+@keyframes pl-turn {
+  from {
+    transform: scaleX(0.05);
+  }
+}
+/* 셋이면 마지막 카드가 한 줄을 다 쓴다 */
+.pl-thanks .pl-cards > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+/* 얼굴 옆에 하는 말 */
+.pl-talk {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+/* 놀이가 끝난 장면. 카드 하나를 크게 놓는다 */
+.pl-big {
+  display: grid;
+}
+#paper .pl .pl-big > .pl-flip {
+  border-color: #3b7a4a;
+  background: #e6f5df;
+  box-shadow: 0 4px 0 #0002;
+}
+.pl-heat {
+  display: grid;
+  gap: 5px;
+}
+.pl-heat .pl-row {
+  grid-template-columns: 92px minmax(0, 1fr) 104px;
+}
+/* 이름과 한 줄 소개, 지금까지 알아낸 것 */
+.pl-who,
+.pl-seen {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pl-who > li {
+  padding: 5px 10px;
+  background: #f1e3c4;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.pl-who b {
+  margin-right: 5px;
+  font-family: Gal, monospace;
+}
+.pl-seen {
+  gap: 7px;
+}
+.pl-seen > li {
+  padding: 7px 11px 8px;
+  background: #fffdf3;
+  border-left: 4px solid #2f8f7c;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.pl-seen b {
+  display: block;
+  color: #2a6e61;
+  font: 700 15px/1.4 Gal, monospace;
+}
+.pl-seen em {
+  color: #7a3a2a;
+  font-style: normal;
+}
+/* 등수표와 얼굴 줄 */
+.pl-rank {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pl-rank > li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  padding: 4px 10px;
+  background: #fffdf3;
+  border: 1px solid #c9b48c;
+  font-size: 16px;
+}
+.pl-rank > li.mine {
+  background: #ffe6a4;
+  border-color: var(--ink);
+  font-weight: 700;
+}
+.pl-rank > li > :last-child:not(:first-child) {
+  margin-left: auto;
+}
+.pl-faces {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+/* 종이 쪽지 */
+#paper .pl-note {
+  margin: 0;
+  padding: 10px 13px;
+  background: #fff9c9;
+  border: 1px solid #cdbb74;
+  box-shadow: 2px 3px 0 #0002;
+  font-size: 16px;
+  line-height: 1.6;
+}
+#paper .pl-odds {
+  margin: 0;
+  color: #7a3a2a;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+/* 맨 아래 단추 자리. 판이 짧아도 단추는 늘 같은 데 있다. */
+.pl-foot {
+  display: grid;
+  gap: 8px;
+  margin-top: auto;
+}
+.pl-foot.two {
+  grid-template-columns: 1fr 1fr;
+}
+#paper .pl-foot button.pale {
+  background: #efe3cd;
+}
+/* 넓은 화면: 왼쪽에 그림과 말, 오른쪽에 놀이판. 말이 없는 판은 말 상자를 접는다. */
+@media (min-width: 811px) {
+  #book[data-game='play'][data-view='race'] #shell {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(430px, 1fr);
+  }
+  #book[data-game='play'][data-view='race'] #caption {
+    display: block !important;
+  }
+  #book[data-game='play'].pl-mute #caption {
+    display: none !important;
+  }
+}
+/* 그림에 아이 얼굴이 크게 있는 판에서는 말 옆의 작은 얼굴을 뺀다 */
+@media (min-width: 811px), (min-height: 621px) {
+  #book[data-fit='pic'] .pl-talk {
+    display: block;
+  }
+  #book[data-fit='pic'] .pl-talk > .mug {
+    display: none !important;
+  }
+}
+/* 휴대폰에서 그림까지 두는 장면. 글이 길면 그림이 먼저 줄어든다. */
+@media (max-width: 810px) {
+  #book[data-game='play'][data-fit='pic'][data-view='race'] .frame {
+    min-height: 120px;
+    flex-basis: 120px;
+  }
+  #book[data-game='play'].pl-mute #paper {
+    margin-top: 0;
+  }
+  #book[data-game='play'].pl-mute #caption {
+    display: none;
+  }
+}
+/* 키가 작은 휴대폰(360x560) */
+@media (max-width: 810px) and (max-height: 620px) {
+  #book[data-game='play'][data-fit='pic'][data-view='race'] .frame {
+    display: none;
+  }
+  .pl {
+    gap: 7px;
+  }
+  #paper .pl-say {
+    min-height: 52px;
+    padding: 4px 10px;
+    font-size: 15px;
+    line-height: 1.42;
+  }
+  #paper .pl-text {
+    font-size: 16px;
+    line-height: 1.6;
+  }
+  .pl-cards,
+  .pl-picks {
+    gap: 7px;
+  }
+  #paper .pl .pl-card {
+    min-height: 60px;
+    padding: 5px 6px;
+    font-size: 15px;
+  }
+  #paper .pl .pl-flip {
+    min-height: 88px;
+    padding: 6px 8px;
+    font-size: 15px;
+  }
+  #paper .pl button {
+    min-height: 44px;
+  }
+  .pl-who > li {
+    padding: 2px 9px;
+    font-size: 15px;
+  }
+  .pl-seen > li {
+    padding: 4px 9px 5px;
+    font-size: 15px;
+    line-height: 1.42;
+  }
+  .pl-lane {
+    height: 34px;
+  }
+  .pl-rank > li {
+    min-height: 34px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #paper .pl .pl-flip[data-fresh] {
+    animation: none;
+  }
+  .pl-lane > span,
+  .pl-road > span {
+    transition: none;
+  }
+}

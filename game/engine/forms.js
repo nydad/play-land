@@ -164,7 +164,7 @@ const bigForms = (() => {
     const moved = applyEffects(s, '체력-6 자율-3'),
       text = tell(s, wayOf(s).step)
     keepTurn(a, '내가 바로 나섰다', a.heat - was)
-    note(s, tell(s, `‘${affairOf(s).name}’에 내가 나섰다`), text, 'living')
+    note(s, tell(s, `‘${tell(s, affairOf(s).name)}’에 내가 나섰다`), text, 'living')
     return { text, moved, less }
   }
   // 무엇이 이 일을 가장 크게 움직였나. 끝난 날 까닭으로 적는다.

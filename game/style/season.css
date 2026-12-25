@@ -621,16 +621,24 @@ button.sn-day[data-kind='free']:hover:enabled {
   background: var(--ink);
   border-radius: 9px;
 }
+/* 두 칸 화면이 좁으면 ‘매주 이렇게’만 남기고, 휴대폰의 시간표 창에서는 위의 안내가 그 말을 한다. */
 @container snweek (max-width: 520px) {
-  .sn-weekhead h2,
-  .sn-day small span,
-  .sn-back:not([hidden]) ~ .sn-murmur > :first-child,
-  .sn-cost:has(~ .sn-back:not([hidden])) span {
-    display: none !important;
+  .sn-weekhead h2 {
+    font-size: 13.5px;
+    white-space: nowrap;
   }
-  /* 설명은 감춰도 다달이 드는 돈이라는 말은 남긴다. */
-  .sn-cost:has(~ .sn-back:not([hidden])):before {
-    content: '한 달 ';
+  .sn-span,
+  .sn-weekhead:has(.sn-back:not([hidden])) h2 {
+    display: none;
+  }
+  @media (max-width: 810px) {
+    .sn-weekhead h2 {
+      display: none;
+    }
+  }
+  .sn-day small span,
+  .sn-back:not([hidden]) ~ .sn-murmur > :first-child {
+    display: none !important;
   }
   .sn-back {
     padding-inline: 7px;
@@ -3501,9 +3509,8 @@ dialog:has(.sn-none) {
     box-shadow: 0 0 0 4px var(--sun);
   }
 }
-/* 되풀이 단추에 적힌 아이 말. 떨어질 마음은 단추 이름 옆에, 아이가 바라는 것은 아랫줄에 적는다. */
+/* 되풀이 단추에 적힌 아이 말. 까닭과 움직일 마음을 한 줄에 이어 적는다. */
 .sn-pang {
-  margin-left: 5px;
   font: 700 12px/1.3 Gal, monospace;
   white-space: nowrap;
   color: #a5342c;
@@ -3511,7 +3518,15 @@ dialog:has(.sn-none) {
 .sn-same small[data-nay='1'],
 #under .sn-same small[data-nay='1'] {
   color: #8c3a2c;
-  white-space: nowrap;
+  word-break: keep-all;
+}
+.sn-same small[data-yes='1'],
+#under .sn-same small[data-yes='1'] {
+  color: #1c6b5c;
+  word-break: keep-all;
+}
+.sn-same small[data-yes='1'] .sn-pang {
+  color: #0b5f52;
 }
 @media (max-width: 560px) {
   .sn-roomy {
@@ -3521,7 +3536,6 @@ dialog:has(.sn-none) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
   }
   .sn-pang {
-    margin-left: 3px;
     letter-spacing: -0.5px;
   }
   .sn-same small[data-nay='1'],
@@ -3530,14 +3544,31 @@ dialog:has(.sn-none) {
   }
 }
 @media (max-width: 380px) {
-  .sn-weekhead .sn-cost:before {
-    content: none !important;
+  #book[data-view='season'][data-sm] #under .sn-acts[data-n='2']:has(.sn-pang) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr);
+  }
+  #under .sn-acts:has(.sn-pang) .sn-main {
+    font-size: 17px;
+    letter-spacing: -0.8px;
   }
   .sn-weekhead .sn-murmur > :first-child {
     display: none !important;
   }
   .sn-weekhead .sn-murmur q {
     white-space: nowrap;
+  }
+}
+/* 낮은 두 칸 화면. 까닭과 숫자가 한 줄에 놓이게 되풀이 단추를 넓혀, 종이 끝에 붙은 단추가 위의 글을 덜 덮게 한다. */
+@media (min-width: 811px) and (max-width: 1060px) and (max-height: 700px) {
+  .sn[data-step='report'] .sn-acts:has(.sn-pang) {
+    grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr);
+  }
+  .sn[data-step='report'] .sn-same small {
+    letter-spacing: -0.5px;
+  }
+  .sn[data-step='report'] .sn-ok {
+    font-size: 17px;
+    letter-spacing: -0.5px;
   }
 }
 /* 낮은 휴대폰: 아이가 바라던 것을 적는 줄이 하나 늘어난 만큼 위 칸을 낮춘다. */
@@ -4797,5 +4828,106 @@ dialog:has(.sn-none) {
   }
   #paper .sn[data-step='report'] .sn-tab {
     top: -14px;
+  }
+}
+/* 카드 이름 밑의 아이 말. 자리가 있는 화면에서만 적는다. */
+.sn-kid {
+  display: none;
+}
+@media (min-width: 1200px) and (min-height: 900px) {
+  .sn-hand .sn-kid {
+    display: block;
+    font:
+      400 12.5px/1.35 'Apple SD Gothic Neo',
+      'Noto Sans CJK KR',
+      'Malgun Gothic',
+      sans-serif;
+    letter-spacing: -0.3px;
+    word-break: keep-all;
+    color: #5a4334;
+  }
+}
+/* 펼친 폴더블. 다섯 칸으로 쪼개면 한 줄에 네 글자씩 끊긴다. 휴대폰처럼 한 줄에 한 장씩 놓는다. */
+@media (min-width: 811px) and (max-width: 1199px) and (min-height: 501px) {
+  .sn-row[data-open='1'] {
+    .sn-hand,
+    .sn-hand[data-n='4'] {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 5px;
+      padding: 7px 7px 10px;
+    }
+    .sn-card,
+    .sn-card.sn-once {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-content: center;
+      gap: 0 8px;
+      min-height: 52px;
+      padding: 3px 40px 4px 78px;
+      text-align: left;
+    }
+    .sn-card .sn-pic,
+    .sn-card.sn-once .sn-pic {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 68px;
+      height: auto;
+      min-height: 0;
+      margin: 0;
+      border-width: 0 2px 0 0;
+    }
+    .sn-hand[data-n] .sn-card b,
+    .sn-card.sn-once b {
+      margin: 0;
+      font-size: 15px;
+      letter-spacing: -0.4px;
+    }
+    .sn-kid {
+      display: block;
+      align-self: center;
+      font:
+        400 12.5px/1.35 'Apple SD Gothic Neo',
+        'Noto Sans CJK KR',
+        'Malgun Gothic',
+        sans-serif;
+      letter-spacing: -0.4px;
+      word-break: keep-all;
+      color: #5a4334;
+    }
+    .sn-card :is(.sn-get, .sn-lose) {
+      font-size: 12.5px;
+      letter-spacing: -0.4px;
+    }
+    .sn-card .sn-peek,
+    .sn-card:first-of-type .sn-peek {
+      top: 5px;
+      right: 4px;
+    }
+    #book & .sn-card > .ye-tag {
+      position: absolute;
+      inset: auto 4px 3px auto;
+      width: auto;
+      margin: 0;
+      padding: 0 5px 1px;
+      font-size: 11.5px;
+    }
+    .sn-card .sn-peek em,
+    .sn-card .sn-aid,
+    .sn-card .sn-was {
+      display: none;
+    }
+    .sn-card .sn-peek > :first-child {
+      width: 32px !important;
+      height: 32px !important;
+    }
+    .sn-card.sn-once .sn-cost1 {
+      align-self: center;
+      justify-self: start;
+      grid-area: 1/2;
+      margin: 0;
+    }
+  }
+  #book .sn-row:not([data-open='1']) .sn-broke {
+    display: none;
   }
 }

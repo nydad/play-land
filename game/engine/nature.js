@@ -89,6 +89,40 @@ function seeNature(s) {
   return natureCard(s, n.key)
 }
 
+// ── 기울기 ──
+// 같은 일도 그런 아이에게 조금 더 자주 온다. 아예 안 오는 일은 없다.
+// 말은 story/leans.js 의 두 표와 흐르는 줄, 계절 카드의 lean 칸에 적는다. 'social', '-social', 'love1' 처럼 하나나 둘이다.
+const leanNature = { social: 'people', sensitive: 'heart', competitive: 'drive', resilient: 'drive', order: 'order', reason: 'reason', detail: 'detail' }
+// 흐르는 줄은 때와 조건에 맞는 몫이 따로 더해져서 같은 세기로는 덜 느껴진다. 이야기보다 조금 세게 둔다.
+const leanStory = [1.6, 0.7],
+  leanLine = [1.8, 0.65],
+  leanAffair = [1.35, 0.8]
+// 아이마다 제일 두드러진 성향 둘. 씨앗에서 셈하므로 저장에 적지 않는다. 이 둘은 기울기가 조금 더 세게 듣는다.
+const boldNatures = (s) =>
+  natures
+    .map((n) => [n.key, randomAt(s.seed, 'born/bold/' + n.key)])
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 2)
+    .map(([key]) => key)
+// 이 말이 이 아이에게 맞으면 1보다 크고, 반대면 1보다 작다. 빈 말은 1이다.
+function leanOf(s, words, [up, down] = leanStory) {
+  if (!words) return 1
+  const bold = boldNatures(s),
+    list = words.split(' '),
+    loves = list.filter((w) => w.startsWith('love')),
+    // 하나로는 두 배를 넘지 않는다.
+    push = (n, key) => Math.min(2, n ** (bold.includes(key) ? 1.35 : 1))
+  let n = 1
+  for (const w of list) {
+    if (loves.includes(w)) continue
+    const key = w.replace('-', '')
+    n *= push(!!s.temper[key] === !w.startsWith('-') ? up : down, leanNature[key])
+  }
+  // 좋아하는 것은 여섯 가운데 하나라 반대쪽이 없다. 둘을 적으면 하나만 맞아도 맞는 것이고, 안 맞는 다섯은 아주 조금만 덜 온다.
+  if (loves.length) n *= loves.includes('love' + s.affinity) ? push(up, 'love') : down ** 0.35
+  return limit(n, 0.5, 2.2)
+}
+
 // 이 이야기에서 아이마다 갈리는 방식들
 const marksIn = (s, e) => [...new Set(e.pick.filter((p) => childCares(s, e, p) && likes(s, p.mark)).map((p) => p.mark))]
 const clueGap = [1, 2, 3, 3]

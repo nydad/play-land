@@ -759,14 +759,19 @@ function forecast(s, choice = {}, weeks = 12) {
           : due.length > 1
             ? `${names}에 모두 ${bills}만 원`
             : `${big[0]}에 모두 ${bills}만 원`
-    warns.push(
-      !extra
-        ? `달마다 ${-net}만 원씩 통장이 줄어요.`
-        : each >= 1
-          ? `달마다 ${each}만 원 남아도 ${due.length > 1 ? extra : extra.replace('모두 ', '')}을 쓰면 모자라요.`
-          : (each < 0 ? `달마다 ${-each}만 원 모자라요.` : '달마다 남는 돈이 없어요.') +
-            ` 여기에 ${extra.replace('에 모두', '')}까지 달마다 나눠 낸다고 치면 한 달에 ${-net}만 원씩 모자라는 셈이에요.`,
-    )
+    // 통장 칸의 한 달 평균에 다시 3을 곱하면 반올림 때문에 합계가 어긋난다. 세 달 합계는 반올림하기 전의 돈으로 셈한다.
+    if (months === 3 && big && only >= 0) {
+      const usual = each ? `평소에는 한 달에 ${Math.abs(each)}만 원 ${each > 0 ? '남아요' : '모자라요'}.` : '평소에는 남는 돈이 없어요.'
+      warns.push(`${usual} ${due.length > 1 ? names : big[0]}에 ${bills}만 원이 나가서 세 달 동안 ${Math.round(bills - money.net * months)}만 원이 줄어요.`)
+    } else
+      warns.push(
+        !extra
+          ? `달마다 ${-net}만 원씩 통장이 줄어요.`
+          : each >= 1
+            ? `달마다 ${each}만 원 남아도 ${due.length > 1 ? extra : extra.replace('모두 ', '')}을 쓰면 모자라요.`
+            : (each < 0 ? `달마다 ${-each}만 원 모자라요.` : '달마다 남는 돈이 없어요.') +
+              ` 여기에 ${extra.replace('에 모두', '')}까지 달마다 나눠 낸다고 치면 한 달에 ${-net}만 원씩 모자라는 셈이에요.`,
+      )
   }
   // 다섯 계절 내내 바라는 대로만 해 주면 싫은 과목부터 손을 놓는다.
   if (slackOf(z) >= 3 && !job) warns.push('하고 싶다는 것만 한 지 오래예요. 싫은 과목이 뒤로 밀려요.')
@@ -1251,7 +1256,8 @@ function feedLine(s, act, extra = {}) {
     // 한 판에 같은 줄은 한 번만
     if (last != null) continue
     const score =
-      roll(s, 'feed/' + s.week + '/' + act + i) +
+      // 아이 성향에 맞는 줄은 조금 더 자주 뽑힌다(nature.js).
+      roll(s, 'feed/' + s.week + '/' + act + i) ** (1 / leanOf(s, r.lean, leanLine)) +
       (last == null ? 2 : 0) +
       (r.sub != null ? 0.25 : 0) +
       (r.if || r.months ? 0.35 : 0) +
@@ -1332,6 +1338,13 @@ function seatLine(s) {
     run: 'phone',
   }
 }
+// 전에 고른 말을 꼬리표로 다는 것은 그 말마다 한 해에 한 번이다. 뒷이야기가 두 달 이어지면 같은 말이 또 붙는다.
+function pickOnce(s, words) {
+  const told = (s.pickTold = (s.pickTold || []).filter(([, turn]) => s.turn - turn < 12))
+  if (told.some(([t]) => t === words)) return false
+  told.push([words, s.turn])
+  return true
+}
 function weekLines(s, nights) {
   const lines = linesNow(s, nights),
     seat = lines.length < 2 && !lines.some((l) => l.why) && seatLine(s)
@@ -1341,8 +1354,38 @@ function weekLines(s, nights) {
     lines.push(s.examNews)
     s.examNews = null
   }
+  // 줄이 하나뿐인 주에는 살림 얘기를 한 줄 곁들인다(전에 고른 일의 뒷모습, 초5 때 친구들 소식이 있으면 그것부터). 한 장면에 이어 나오므로 누르는 수는 그대로다.
+  const one = lines.length === 1 && lines[0]
+  if (one && !one.why && !one.sign && !one.grew && !one.gift && !one.nature && !one.thing && one.text.length < 105 && !awayNow(s) && !dormTerm(s)) {
+    const life = afterLine(s) || (typeof paths !== 'undefined' && paths.line(s)) || lifeLine(s)
+    if (life) lines.push(life)
+  }
+  for (const l of lines) if (l.pick && !l.did && !pickOnce(s, l.pick)) l.pick = ''
   for (const l of lines) if (!habitTold.has(l)) noteHabit(s, lineHabit(l.text, s.name))
+  // 우리 집 일과 이어진 줄이 언제 나왔고, 여느 집에도 있을 줄이 몇 번 잇달았는지 센다.
+  if (lines.length) {
+    s.lineAt = weekNo(s)
+    const plain = !lines.some(ourLine)
+    s.plainRow = plain ? (s.plainRow || 0) + 1 : 0
+    if (lines.some((l) => !ourLine(l))) s.plainAt = weekNo(s)
+  }
   return lines
+}
+// 앞에서 고른 일, 지금 걸린 큰일, 아이 성향, 우리 집 약속과 이어진 줄인가
+const ourActs = ['affair', 'after', 'wake', 'cling', 'rule', 'fund', 'lamp', 'aim', 'grew', 'exam', 'hush', 'spell', 'high', 'love', 'result']
+const ourLine = (l) => !!(l.back || l.affair || l.sign || l.clue || l.nature || l.slide || l.grew || l.gift || l.thing || l.rung != null || ourActs.includes(l.act))
+// 여느 집에도 있을 얘기를 쉬는 주. 이번 주나 다음 주에 고를 일이 기다리거나, 얼마 전에 한 번 나왔으면 쉰다. 초등과 중학교는 더 오래 쉰다.
+// 줄마다 한 번씩 누르면 이야기와 이야기 사이가 길어진다.
+// 이야기와 이야기 사이에 줄이 너무 자주 끼면 한 줄씩 누르기만 한다. 그래서 이번 주는 통째로 조용히 지나가는지 본다.
+const lineGap = (s) => weekNo(s) - (s.lineAt ?? -9)
+const quietWeek = (s) => {
+  const soon = s.queue.some((q) => (q.week ?? 0) <= s.week + 1)
+  return lineGap(s) < (early(s) ? (soon ? 7 : 4) : soon ? 3 : 2)
+}
+const plainRest = (s) => {
+  const gap = weekNo(s) - (s.plainAt ?? -9),
+    soon = s.queue.some((q) => (q.week ?? 0) <= s.week + 1)
+  return early(s) ? gap < (soon ? 8 : 5) : soon ? gap < 3 : gap < 2
 }
 function linesNow(s, nights) {
   const fell = slideLine(s)
@@ -1357,11 +1400,11 @@ function linesNow(s, nights) {
 }
 // 중학생 집에서 고등학교 얘기가 흐를 때인가. 목표나 낸 원서가 있는 집과, 배정을 기다리는 중3 1월이다.
 const highTalk = (s) => year(s) < 7 && s.turn < 83 && !!s.high && (!!s.high.aim || Object.keys(s.high.sent).length > 0 || s.turn === 82)
-// 짝, 할머니, 이웃, 날씨 같은 살림 얘기. 초등과 중학교는 여섯 주, 고등학교는 네 주에 한 번 차례가 온다.
+// 짝, 할머니, 이웃, 날씨 같은 살림 얘기. 초등과 중학교는 네 주, 고등학교는 두 주에 한 번 차례가 온다.
 // 조짐이 보이는 동안과 무거운 일이 있던 주, 시험 주는 건너뛴다. 덜 나온 갈래부터 나와서 같은 사람 얘기가 잇달지 않는다.
-const lifeGap = (s) => (early(s) ? 6 : 4)
+const lifeGap = (s) => (early(s) ? 4 : 2)
 function lifeLine(s) {
-  if (s.omen || s.hush > 0 || examPhase(s) === 0 || (early(s) && s.week % 2) || weekNo(s) - (s.lifeAt ?? -9) < lifeGap(s)) return null
+  if (s.omen || s.hush > 0 || examPhase(s) === 0 || weekNo(s) - (s.lifeAt ?? -9) < lifeGap(s)) return null
   const told = (s.lifeTold ||= {}),
     off = isVacation(s) ? 'vacation' : schoolOut(s) ? 'sleep' : year(s) >= 10 ? 'morning' : 'school',
     kinds = ['partner', 'me', 'friend', 'weekend', 'neighbor', 'grandma', 'weather', 'town', off, schoolOut(s) ? 'sleep' : 'morning', s.week === 3 ? 'money' : 'sleep']
@@ -1391,7 +1434,12 @@ function otherLines(s, nights, must) {
   // 기숙사에 살던 고3은 수능 달에 짐을 싸서 집에 온다.
   if (s.turn === suneungMonth && s.week === 0 && highs[highKind(s)].dorm && put(feedLine(s, 'dormback'))) return lines
   // 배치표의 불이 꺼지거나 켜진 주에는 그 얘기부터 한다.
-  if (typeof rungLine === 'function' && put(rungLine(s))) return lines
+  // 자리가 오르내릴 때마다 똑같은 글이 또 나오지는 않게 한다. 한 번 한 말이면 그 주는 다른 얘기를 한다.
+  const rung = typeof rungLine === 'function' ? rungLine(s) : null
+  if (rung && !(s.rungSaid ||= []).includes(rung.text)) {
+    s.rungSaid.push(rung.text)
+    return [rung]
+  }
   if (typeof lampLine === 'function' && put(lampLine(s))) return lines
   if (awayNow(s) && put(feedLine(s, 'away'))) return lines
   if (put(stageOffLine(s))) return lines
@@ -1410,14 +1458,27 @@ function otherLines(s, nights, must) {
   if (!must && !s.omen && examPhase(s) !== 0 && put(buzz.line(s))) return lines
   // 걱정거리와 뒷이야기만 몇 달씩 이어지면 사는 집처럼 안 보인다. 한동안 안 나왔으면 그 주는 살림 얘기부터 한다.
   // 집에 새로 생긴 물건, 몇 해 지난 물건, 같이 사는 동물(things.js)
+  // 줄이 막 나온 집은 이번 주를 쉰다. 걸려 있는 큰일은 두 주마다, 전에 고른 일의 뒷모습은 두 주(초등과 중학교는 네 주)마다 한 줄씩 보인다.
+  if (!must && examPhase(s) !== 0 && quietWeek(s)) {
+    // 일이 터지기 전에 조짐을 한 번은 봐야 물어볼 수 있다. 아직 못 본 조짐은 쉬는 주에도 나온다.
+    const unseen = s.omen && !s.omen.used?.length
+    if (unseen || lineGap(s) > 1) put(affairLine(s))
+    if (!lines.length && lineGap(s) > (early(s) ? 3 : 1)) put(afterLine(s))
+    if (s.hush > 0) s.hush--
+    return lines
+  }
+  const calm = !must && examPhase(s) !== 0 && plainRest(s)
+  // 여느 줄이 두 번 잇달았으면 이번에는 우리 집 일부터 본다.
+  const ours = () => put(affairLine(s)) || put(clueLine(s, true)) || put(afterLine(s)) || put(wakeLine(s))
+  if (!must && (calm || (s.plainRow || 0) > 1) && ours()) return lines
   if (!must && !(young && s.week % 2) && typeof homeThings !== 'undefined' && put(homeThings.line(s))) return lines
   if (!must && typeof gifts !== 'undefined' && put(gifts.echo(s))) return lines
-  if (!must && put(lifeLine(s))) return lines
+  if (!must && !calm && put(lifeLine(s))) return lines
   // 첫사랑이 있는 집에는 두 달에 한 번쯤 그 아이 얘기가 흐른다.
   if (!must && typeof hearts !== 'undefined' && put(hearts.line(s))) return lines
   // 지금 벌어진 큰일이 먼저고, 그다음이 몇 주 전에 고른 일의 뒷모습이다.
   if (put(affairLine(s))) return lines
-  if (young && s.week % 2 && examPhase(s) !== 0 && !must) {
+  if (calm && s.hush > 0 && young) {
     if (s.hush > 0) s.hush--
     return lines
   }
@@ -1444,6 +1505,7 @@ function otherLines(s, nights, must) {
   if (year(s) === 9 && dating(s) && roll(s, 'love/' + s.week) < 0.09 && put(feedLine(s, 'love'))) return lines
   // 수능이 끝난 겨울에는 대학이 어떻게 됐는지가 두 주에 한 번쯤 보인다.
   if (year(s) === 9 && s.sat && s.turn >= 117 && !on(s, 'hired') && roll(s, 'result/' + s.week) < 0.55 && put(feedLine(s, 'result'))) return lines
+  if (calm) return lines
   // 가장 이야기가 될 만한 저녁 하나. 빠진 날과 막힌 날이 먼저다.
   const told = nights
     .map((n) => ({
@@ -1712,7 +1774,7 @@ function weekTick(s) {
   const asked = typeof asks !== 'undefined' && beat.lines.length < 2 ? asks.line(s) : null
   if (asked) beat.lines.push(asked)
   // 다짐 때문에 생긴 일은 할 말이 없는 주에 한 줄로 흐른다.
-  const vowed = beat.lines.length ? null : vows.line(s)
+  const vowed = beat.lines.length || lineGap(s) < 3 ? null : vows.line(s)
   if (vowed) beat.lines.push(vowed)
   // 처음 위험한 선을 넘은 주에는 그 줄 밑에 무슨 뜻인지 적어 준다.
   if (beat.lines.length && !beat.lines.some((l) => l.why)) {
@@ -2369,6 +2431,19 @@ function seasonHeart(s, { dir = s.dir, board, once = '' } = {}) {
 }
 // 세 달에 한 과목이 몇 점씩 느나
 const paceOf = (f) => mean(f.growth.slice(0, 5))
+// 다시 정하기. 정하기 바로 전의 집을 통째로 줄에 선 일(item)에 넣어 둔다. 그 일이 끝나 줄에서 빠지면 함께 없어진다.
+function holdSeason(s, item, pick) {
+  Object.assign(item, { read: true, pick })
+  const undo = structuredClone(s)
+  Object.assign(item, { settled: true, undo })
+}
+function undoSeason(s, item) {
+  const { undo } = item
+  if (!undo) return false
+  for (const k of Object.keys(s)) delete s[k]
+  Object.assign(s, undo)
+  return true
+}
 function setSeason(s, choice = {}) {
   remember(s, 'open', openRow(s))
   remember(s, 'wish', wishRow(s))

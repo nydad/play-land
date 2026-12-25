@@ -44,6 +44,8 @@ const known = {
   'feed-y.js': 'linesY',
   'feed-r.js': 'linesR',
   'feed-l.js': 'linesL',
+  'feed-kid2.js': 'linesKid2',
+  'feed-kid.js': 'linesKid',
   'slides.js': 'slides',
   // 이어지는 일과 그 뒤의 줄. 한 상자(affairStories, afterBook)에 여러 파일이 나눠 담는다.
   ...Object.fromEntries([...'abcdefghijklmnopqrstu'].map((k) => [`affairs-${k}.js`, 'affairStories'])),
@@ -52,6 +54,7 @@ const known = {
   'stories-u.js': 'storiesU',
   'stories-v.js': 'storiesV',
   'stories-w.js': 'storiesW',
+  'stories-q2.js': 'storiesQ2',
 }
 // 흐르는 한 줄을 모아 둔 파일
 const isLines = (f) => f.startsWith('feed') || f.startsWith('after') || f === 'slides.js'
@@ -338,7 +341,7 @@ const turnOf = (text) => {
   if (!m || +m[2] < 1 || +m[2] > 12) return null
   return grades.indexOf(m[1]) * 12 + ((+m[2] + 9) % 12)
 }
-const plain = (t) => t.replace(/\{[가-힣]+\}/g, '이름')
+const plain = (t) => String(typeof t === 'function' ? '' : t).replace(/\{[가-힣]+\}/g, '이름')
 function checkText(where, text, lo, hi, extra = {}) {
   if (typeof text !== 'string' || !text.trim()) {
     errors.push(`${where}: 글이 비었다`)
@@ -412,7 +415,7 @@ for (const file of files.filter((f) => !isLines(f))) {
   const prefix = { 'crises.js': 'h-', 'once.js': 'o-', 'fund.js': 'u-', 'thinglist.js': 't-' }[file] || (file.match(/stories-(\w)/)?.[1] || 'w') + '-',
     // 예전 이야기에서 옮겨 온 두 갈래는 예전 id 를 그대로 쓴다.
     // stories-q.js 는 고등학교에 들어간 뒤의 이야기라 stories-g.js 와 같은 앞글자를 쓴다.
-    ours = (id) => id.startsWith(file === 'stories-q.js' ? 'g-' : prefix) || (file.startsWith('affairs-') && /^(a-left|c-bully)/.test(id))
+    ours = (id) => id.startsWith(file === 'stories-q.js' ? 'g-' : file === 'stories-q2.js' ? 'q2-' : prefix) || (file.startsWith('affairs-') && /^(a-left|c-bully)/.test(id))
   for (const e of list) {
     const at = `${file} ${e.id}`
     total++
@@ -458,7 +461,8 @@ for (const file of files.filter((f) => !isLines(f))) {
     checkKey(at, 'alarm', e.alarm)
     checkKey(at, 'light', e.light)
     checkKey(at, 'form', e.form)
-    if (!e.title || plain(e.title).length > 22) errors.push(`${at}: 제목 '${e.title}'`)
+    if (typeof e.title === 'function') warns.push(`${at}: 제목을 셈해서 짓는다`)
+    else if (!e.title || plain(e.title).length > 22) errors.push(`${at}: 제목 '${e.title}'`)
     else if (plain(e.title).length > 18) warns.push(`${at}: 제목이 길다 '${e.title}'`)
     const states = turns.filter((t) => t != null).slice(0, 12).flatMap((t) => [0, 1, 2, 3].map((i) => sampleState(t, i)))
     if (!states.length) states.push(sampleState(40, 1))
@@ -538,11 +542,13 @@ for (const file of files.filter((f) => !isLines(f))) {
     e.pick.forEach((p, i) => {
       const w = `${at} [${i + 1}]`
       options++
-      if (!p.say || plain(p.say).length > 38) errors.push(`${w}: 선택지 글 '${p.say}'`)
+      // 놀이 결과를 읽는 이야기는 보기 글이 함수다. 결과가 없을 때의 글로 본다.
+      const sayText = typeof p.say === 'function' ? sayOf(p.say) : p.say
+      if (!p.say || plain(sayText).length > 38) errors.push(`${w}: 선택지 글 '${p.say}'`)
       else {
-        if (plain(p.say).length > 32) warns.push(`${w}: 선택지가 길다 '${p.say}'`)
-        checkText(`${w} say`, p.say, 3, 38)
-        if (!/(다|요|”|죠|자|까\?|까)[.!?]?$/.test(p.say.trim())) {
+        if (plain(sayText).length > 32) warns.push(`${w}: 선택지가 길다 '${p.say}'`)
+        checkText(`${w} say`, sayText, 3, 38)
+        if (!/(다|요|”|죠|자|까\?|까)[.!?]?$/.test(sayText.trim())) {
           nounEnd++
           errors.push(`${w}: 문장이나 한마디로 끝낸다 '${p.say}'`)
         }
@@ -1197,3 +1203,10 @@ blanks.slice(0, 80).forEach((e) => console.log('  □ ' + e))
 warns.slice(0, 60).forEach((e) => console.log('  · ' + e))
 if (warns.length > 60) console.log(`  · 그 밖의 경고 ${warns.length - 60}개`)
 process.exit(errors.length || blanks.length ? 1 : 0)
+function sayOf(f) {
+  try {
+    return String(f({ flags: {} }) || '')
+  } catch {
+    return '놀이를 해야 정해진다'
+  }
+}

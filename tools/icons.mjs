@@ -1,4 +1,4 @@
-// 홈 화면과 앱의 아이콘을 만든다. 엄마와 아빠가 학사모를 받쳐 든 그림(store/art/icon-front.webp) 뒤에 하늘과 벚꽃을, 앞에 표지판을 도트로 얹는다.
+// 홈 화면과 앱의 아이콘을 만든다. 학사모를 쓴 아이 그림(store/art/icon-front.webp) 뒤에 하늘과 벚꽃을, 앞에 표지판을 도트로 얹는다.
 //   node tools/icons.mjs [저장할 폴더=game/icons]
 //     icon-48.png, icon-192.png, icon-512.png  모서리를 둥글린 판. 48 은 브라우저 탭에 쓴다
 //     maskable-192.png, maskable-512.png    안드로이드가 제 모양으로 오려 쓰는 판. 볼 것은 가운데 80% 안에 둔다
@@ -111,7 +111,7 @@ async function draw([list, look, front]) {
   }
   // 판마다 [사람 그림의 너비, 표지판의 위 끝, 표지판의 도트 크기].
   // 오려 쓰는 판은 학사모 꼭대기와 표지판의 모서리까지 동그라미 안에 들어가야 한다.
-  const looks = { round: [719, 376, 3.5], full: [719, 376, 3.5], mask: [650, 332, 2.5], front: [512, 316, 2] }
+  const looks = { round: [719, 376, 3.5], full: [719, 376, 3.5], mask: [650, 356, 2.25], front: [512, 335, 1.75] }
   function face(kind) {
     const c = make(S),
       g = c.getContext('2d')

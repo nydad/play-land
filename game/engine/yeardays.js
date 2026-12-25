@@ -8,6 +8,8 @@
 //   yearDays.board(s, rec)       등수표 다섯 줄. 1등부터
 //   yearDays.rivalNews(s)        신청서에 붙는 한마디. 지난번에 누가 위였는지 기억한다
 //   yearDays.rivalSays(s, rec)   끝나고 {이웃}이 하는 말
+//   yearDays.talkScene(s, act)   발표하다가 막힌 장면의 글. cares 는 그때 고를 셋, careClue 는 아는 성향 한 줄, careTold 는 고른 뒤의 일
+//   yearDays.duelLine(s, rec)    {이웃}과 몇 번 붙어 몇 번 이겼나
 //   yearDays.grad, uniform       초6 가을의 졸업 앨범, 초6 2월의 교복
 //   yearDays.yearEnd(s)          2월의 ‘한 학년 끝’에 적을 것
 const yearDays = (() => {
@@ -34,7 +36,7 @@ const yearDays = (() => {
     return [
       ...(act.hob ? [{ name: `저녁에 ${hobbies[act.hob][0]}`, word: n ? `${monthsSaid(n)} 했어요` : '한 달도 못 했어요', by: n > 2 ? 1 : n ? 0 : -1 }] : []),
       known,
-      { name: '가을에 정한 방향', word: childDirs[s.dir]?.name || '이번 가을에만 하는 일', by: Math.sign(autumnHelp(s)) },
+      { name: '가을에 정한 방향', word: (month(s) === 10 && onceNow(s) && onceSay(s, onceNow(s), 'name')) || childDirs[s.dir]?.name || '이번 가을에만 하는 일', by: Math.sign(autumnHelp(s)) },
       { name: '의욕', word: s.열정 >= 60 ? '하고 싶어 해요' : s.열정 >= 42 ? '보통이에요' : '하기 싫어해요', by: s.열정 >= 60 ? 1 : s.열정 >= 42 ? 0 : -1 },
       { name: '몸', word: s.피로 > 62 ? '많이 피곤해요' : s.피로 > 50 ? '조금 피곤해요' : '잘 쉬었어요', by: s.피로 > 62 ? -1 : s.피로 > 50 ? 0 : 1 },
     ]
@@ -209,9 +211,78 @@ const yearDays = (() => {
     else text = up ? '{때} 때는 내가 이겼는데. 너 그동안 연습 많이 했지?' : rec.rank < last.rank ? '이번에도 내가 위네. 그래도 너 {때} 때보다 잘하더라.' : '{때} 때도 내가 이겼잖아. 다음에는 좀 봐줄까?'
     return { name: now.name, text: tell(s, text, { 때: last && whenOf(last) }), up }
   }
-  // 엉뚱한 말을 두 번 넘게 알려 준 중1 발표. 그대로 따라 한 말에 교실이 웃음바다가 된다.
-  const laughed = (s, word) =>
-    tell(s, `“${word}!” 내가 알려 준 대로 {아이}이/가 크게 말하자 교실이 웃음바다가 됐다. {아이}은/는 왜 웃는지 몰라서 나만 쳐다봤다. 발표가 끝날 때까지 애들이 자꾸 그 말을 따라 해서 뒷부분은 아무도 못 들었다.`)
+  // ── 발표회(중1, 고1) ──
+  // 발표하다가 말이 한 번 막힌다. 그때 내가 뒤에서 무엇을 해 줄지 한 번 고른다.
+  // 막히는 자리는 순서마다 셋이고 집마다 하나가 나온다. [무슨 장면인가, 막힌 모습]. 막힌 모습이 없으면 jams 에서 고른다.
+  // 결과 글(crises.js)보다 먼저 읽는 글이라 거품이 나왔는지, 반죽이 부풀었는지는 여기서 말하지 않는다.
+  const talkBook = {
+    bake: [['“안녕하세요. 빵이 왜 부푸는지 알아본 1학년 {이름}입니다.”'], ['{아이}이/가 효모를 담은 그릇을 들어 보였다. 물이 왜 미지근해야 하는지 말할 차례다.'], ['이제 마지막 한마디만 남았다. ‘빵은 기다려야 맛있습니다’로 끝내기로 했다.']],
+    map: [['{아이}이/가 칠판에 커다란 종이를 붙였다. “저는 우리 동네를 토요일마다 걸었습니다.”'], ['{아이}이/가 막대기로 골목을 하나씩 짚는다. 여기가 왜 중요한지 말할 차례다.'], ['막대기를 내려놓고 앞으로 나왔다. 동네를 걸으면서 무엇을 느꼈는지 말할 차례다.']],
+    play: [
+      ['연극을 시작하기 전에 한 명씩 나와서 인사를 한다. {아이}은/는 나무 옷을 입고 세 번째로 나왔다.', '이름만 말하면 되는데 입이 안 떨어지는 모양이다. 앞줄에서 누가 기침을 했다.'],
+      ['다 같이 영어 노래를 부르는 장면이다. 나무도 두 팔을 들고 같이 부른다.', '노래하다가 {아이}만 가사를 놓쳤다. 입을 다물고 바닥만 본다.'],
+      ['노래가 끝났다. 이제 {아이} 대사가 나올 차례다. 다들 {아이} 쪽을 본다.', '두 팔이 자꾸 내려간다. 얼굴이 하얗다.'],
+    ],
+    foam: [['{아이}이/가 비커를 들었다. “안녕하세요. 거품 실험을 할 1학년 {이름}입니다.”'], ['재료를 하나씩 들어 보이면서 무엇인지 설명한다. 세 번째 병을 들었다.'], ['이제 마지막 병만 부으면 된다. 붓기 전에 왜 이 실험을 골랐는지 말할 차례다.']],
+    court: [['{아이}이/가 일어났다. “놀부의 변호를 맡은 {이름}입니다.”'], ['상대편이 놀부는 욕심쟁이라고 했다. {아이}이/가 놀부 편을 들어 줄 차례다.'], ['재판장이 변호인은 마지막으로 할 말이 있느냐고 물었다. {아이}이/가 의자를 밀고 일어났다.', '일어나기만 하고 말이 없다. 종이만 앞뒤로 넘긴다.']],
+    lunch: [['“1학년 {이름}입니다. 3월부터 나온 급식을 전부 세어 봤습니다.”'], ['숫자를 다 더해서 날수로 나눴다고 한다. 왜 그렇게 했는지 말할 차례다.'], ['영양사 선생님께 부탁드리고 싶은 게 있다고 한다. 마침 선생님이 교실 뒤에 와 계신다.']],
+  }
+  const jams = ['그런데 다음 말이 안 나온다. 앞줄에서 누가 기침을 했다.', '말을 하다가 뚝 끊겼다. 종이를 봐도 못 찾겠는지 같은 줄만 본다.', '입은 벌렸는데 소리가 안 나온다. 교실이 조용하다.']
+  const talkOn = (y) => y === 4 || y === 7
+  function talkScene(s, act) {
+    const [text, jam] = pickOne(s, 'talk/big', talkBook[act.key] || talkBook.bake)
+    return tell(s, text + ' ' + (jam || pickOne(s, 'talk/tail', jams)))
+  }
+  const cares = [
+    { key: 'nod', say: '고개를 끄덕여 준다' },
+    { key: 'lips', say: '입 모양으로 첫 낱말을 알려 준다' },
+    { key: 'away', say: '일부러 다른 데를 본다' },
+  ]
+  // 누가 보면 더 떠는 아이와 나와 서먹한 아이는 안 봐 주는 게 낫다. 나머지는 외운 대로 해야 편한 아이면 첫 낱말, 아니면 끄덕임이 제일 잘 통한다.
+  const coldTo = (s) => s.신뢰 < 45,
+    watchedBad = (s) => coldTo(s) || likes(s, '나서기') < 0,
+    bestCare = (s) => (watchedBad(s) ? 'away' : likes(s, '규칙') > 0 ? 'lips' : 'nod')
+  const careWent = (s, care) => (care === bestCare(s) ? 'hit' : watchedBad(s) || care === 'away' ? 'miss' : 'so')
+  // 벌써 아는 것만 한 줄. 답은 말하지 않는다.
+  const careClue = (s) =>
+    coldTo(s)
+      ? tell(s, '요즘 {아이}은/는 나랑 눈이 마주치면 고개를 돌린다.')
+      : tell(s, learnedLines[clueMark(s)]?.[s.known[clueMark(s)] > 0 ? 1 : 0])
+  const clueMark = (s) => (s.known.나서기 < 0 || !s.known.규칙 ? (s.known.나서기 ? '나서기' : '') : '규칙')
+  // 자동으로 볼 때 고를 것. 아는 집만 맞게 고른다.
+  const careAuto = (s) => (coldTo(s) || s.known.나서기 < 0 || (s.known.나서기 && s.known.규칙) ? bestCare(s) : 'nod')
+  // [그 자리에서 있었던 일, 집에 오는 길에 한 말]
+  const careBook = {
+    nod: {
+      hit: ['눈이 마주쳤다. 내가 고개를 끄덕이자 {아이}이/가 숨을 한 번 크게 쉬고 다시 시작했다.', '“아까 {나} 봤어. 그래서 다음 말 생각났어.”'],
+      so: ['눈이 마주치자 {아이}도 고개를 끄덕였다. 그런데 다음 말은 바로 안 나왔다. 종이를 한참 찾아보고 나서야 다시 시작했다.', '“{나}이/가 끄덕이는 건 봤는데, 다음 말이 뭔지 생각이 안 났어.”'],
+      miss: ['눈이 마주치자 {아이}이/가 얼른 고개를 숙였다. 귀가 빨개졌고, 한참 뒤에야 작은 목소리로 다시 시작했다.', '“아까 나 쳐다보지 말지. 그래서 더 떨렸단 말이야.”'],
+    },
+    lips: {
+      hit: ['내 입 모양을 보더니 {아이} 얼굴이 환해졌다. 그다음부터는 외운 대로 끝까지 말했다.', '“{나} 입만 보고 알았어. 첫마디가 생각나니까 뒤는 다 나오더라.”'],
+      so: ['{아이}이/가 내 입을 보고 눈만 깜빡였다. 못 알아본 모양이다. 그냥 생각나는 말로 이어서 했다.', '“아까 뭐라고 한 거야? 하나도 모르겠던데.”'],
+      miss: ['내가 입을 크게 움직이니까 앞에 앉은 애가 뒤를 돌아봤다. {아이} 얼굴이 빨개졌고, 한참 뒤에야 다시 시작했다.', '“다음에는 입으로 알려 주지 마. 애들이 다 봤잖아.”'],
+    },
+    away: {
+      hit: ['나는 창밖을 보는 척했다. 조금 있으니 {아이} 목소리가 다시 들렸다. 아까보다 또박또박했다.', '“{나}이/가 딴 데 보고 있어서 덜 떨렸어.”'],
+      miss: ['나는 창밖을 보는 척했다. {아이}이/가 뒤쪽을 몇 번이나 두리번거렸다. 나를 찾은 것 같다. 한참 만에 혼자 다시 시작했다.', '“아까 왜 딴 데 봤어? 나 계속 {나} 찾았는데.”'],
+    },
+  }
+  // hand 는 무대에 닿은 만큼(playStage), fx 는 그 밖에 움직이는 것
+  function careTold(s, care) {
+    const went = careWent(s, care),
+      [now, later] = careBook[care][went]
+    return { went, hand: went === 'hit' ? 1 : 0, now: tell(s, now), later: tell(s, '집에 오는 길에 {아이}이/가 말했다. ' + later), fx: went === 'miss' ? '스트레스+2' : '' }
+  }
+  // 등수표 밑에 적는 {이웃}과의 전적. 다른 학교에 다니거나 이사를 갔거나, 마지막 무대에서 {이웃}이 벌써 세어 줬으면 적지 않는다.
+  function duelLine(s, rec) {
+    if (!rec.rival?.here || s.flags.moved != null || typeof eventPlays === 'undefined' || (year(s) === 8 && metBefore(s, rec.turn).length > 1)) return ''
+    const [won, lost] = eventPlays.duels(s),
+      all = won + lost
+    if (all < 2) return ''
+    const n = (v) => times[v] || v
+    return tell(s, `{이웃}과/와 지금까지 ${n(all)} 번 붙어서 ${won === all ? '다 이겼다' : won ? `${n(won)} 번 이겼다` : '한 번도 못 이겼다'}.`)
+  }
 
   // ── 초6 가을, 졸업 앨범 ──
   // 사진 세 장 가운데 하나는 아이가 마음에 들어 한다. 고른 한마디는 2월에 앨범으로 돌아오고, 중학교를 마칠 때 한 번 더 나온다.
@@ -333,5 +404,5 @@ const yearDays = (() => {
     return { grade: grades[y], next: grades[y + 1], ...growth(s), things: yearThings(s, few && extra ? 2 : 3), extra: tell(s, extra) }
   }
 
-  return { together, stageOn, tripOn, stagesOf, nextStage, helps, autumnHelp, practiced, rankOf, fieldOf, rivalRow, rivalNews, rivalSays, board, prizeOf, reaction, laughed, grad, uniform, yearEnd }
+  return { together, stageOn, tripOn, stagesOf, nextStage, helps, autumnHelp, practiced, rankOf, fieldOf, rivalRow, rivalNews, rivalSays, board, prizeOf, reaction, talkOn, talkScene, cares, careClue, careAuto, careTold, duelLine, grad, uniform, yearEnd }
 })()

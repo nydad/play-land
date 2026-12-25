@@ -1,0 +1,45 @@
+--- a/game/screen/art.js
++++ b/game/screen/art.js
+@@ -3547,18 +3547,31 @@
+     doze: 'desk',
+     sleep: 'desk',
+   }
+-  // 온몸 그림에서 쓰는 칸. 적히지 않은 몸짓은 걷는 두 칸으로 그린다. 부모는 걷기와 통화뿐이다.
++  // 온몸 그림에서 쓰는 칸. 적히지 않은 몸짓은 걷는 두 칸으로 그린다. 중년 부모는 거실에서 소파에 기대 졸기도 한다.
+   const poses = { write: [2], doze: [3, 2], sleep: [4], cheer: [5, 0, 1], phone: [6], down: [7] }
+   // 신나게 걸어온 아이는 닿은 자리에서 깡충 뛴다.
+   const hops = (role, act, face) => role === 'child' && act === 'walk' && face === 'cheer'
++  // 중년 부모가 깨어 있는 칸에는 휴대폰이 있다. 졸 때는 소파에서 갑자기 의자로 옮기지 않는다.
++  const parentPoses = { phone: [2], sleep: [3], doze: [3, 3] }
+   const posesOf = (role, act, face) =>
+-    hops(role, act, face) ? [0, 1, 5] : (role === 'child' ? poses[act] : act === 'phone' && [2]) || [0, 1]
++    hops(role, act, face) ? [0, 1, 5] : (role === 'child' ? poses[act] : parentPoses[act]) || [0, 1]
+   // 온몸 그림으로 보여 줄 장면이면 자리의 이름을, 아니면 빈 글을 준다.
+   function fitsSmall(t, cast) {
+     const g = groundOf(t),
+       kid = cast.length === 1 && cast[0].role === 'child',
+       call = cast.length === 1 && !kid && t.act === 'phone',
+       kind = call ? 'up' : stance[t.act]
++    // 고3부터 혼자 거실에 있을 때만 집 옷을 쓴다. 속상해하거나 통화하는 얼굴은 크게 둔다.
++    if (
++      t.run && !t.worry && !t.caller && t.facts.homey && t.key === 'living' && g?.home &&
++      cast.length === 1 && !kid && miniSheet(cast[0].role, t.facts) === 'mini-parents2' && fitted('mini-parents2')
++    ) {
++      if (g.low && (t.act === 'sleep' || t.act === 'doze') && (!mirror[t.face] || t.face === 'sleepy')) return 'low'
++      if (!mirror[t.face] && !sad.has(t.tone) && !badCall.test(t.text) && !sadTalk.test(t.text) && !coldTalk.test(t.text)) {
++        if (g.low && call && !/전화|통화|수화기/.test(t.text)) return 'low'
++        if (g.go && t.act === 'walk') return 'go'
++      }
++    }
+     // 온몸 그림의 부모는 웃으면서 전화한다. 걱정스러운 전화는 얼굴이 보이게 상반신으로 둔다.
+     if (!t.run || t.worry || !g?.[kind] || !cast.length || !cast.every((a) => miniSheet(a.role, t.facts)))
+       return ''
+@@ -5009,7 +5022,7 @@
+     // 졸다가 고개를 번쩍 드는 짧은 동안은 눈을 뜬 그림으로 바꾼다.
+     else img = pose(p.act === 'doze' && !p.still && t % 3.3 > 2.56 ? second : cell)
+     if (!bend && !p.still && !air && !(p.small === 'go' && way.moving && !halted())) {
+-      const nod = nodOf(p.act === 'walk' ? 'rest' : p.act, t, cell)
++      const nod = nodOf(!kid && cell === 3 ? 'sleep' : p.act === 'walk' ? 'rest' : p.act, t, cell)
+       bend = (u) => nod(u).map((v) => v * k)
+     }
+     pen.fillStyle = '#1d1230'

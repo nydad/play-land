@@ -36,3 +36,25 @@ node "$QA"/replay/tall-screen.mjs . "$D/frames" 6 "$D/years"
 ```
 
 이미 합친 커밋이면 `git apply`는 생략한다. 승진 원문을 재현할 때는 `--exact` 없이 실행한다. 그림 도구는 일반 브라우저 빌드와 Playwright Chromium이 필요하고 시험 서버는 루프백에만 열린다. 참가자의 저장 파일을 읽지 않는다.
+
+## 고3과 재수 시기의 거실
+
+[08 거실 장면](08-parents-living.patch)은 `mini-parents2`를 포함한 보행 시트 여덟 장과 05를 반영한 뒤에 적용한다. 집 안에서 중년 부모를 고른 뒤 양복을 입고 나갈 수 있는 장소인지 다시 걸렀기 때문에 거실에서 이 시트를 볼 수 없었다. 고3부터 혼자 사진을 보거나 소파에서 졸거나 거실을 걸을 때 전신이 나온다. 전화·다툼·걱정은 상반신으로 두고, 졸 때는 휴대폰을 든 의자 그림과 소파 그림이 번갈아 나오지 않게 했다.
+
+- [12장면 비교](../evidence/parents-12.jpg)에서 위 두 줄은 엄마, 아래 두 줄은 아빠로 시작한 집이다. 첫 줄은 내 휴대폰·배우자 낮잠·내가 걷는 모습이다. 다음 줄은 내가 조는 모습·일반 전화·걱정하는 통화다.
+- [변경된 30개 조건](../evidence/parents-30.csv)은 화면 표시 가능 범위를 재는 시험이다. 고2·고3·재수에 부모와 아이 조합을 두 가지씩 배정해 6가지 가정을 만들었다. 여기에 장소 12곳과 주야 2종, 동작 7종, 등장인물 5종을 교차한 5,040건에서 휴대폰·수면·걷기가 각각 10건만 바뀌었다. 중년 시트가 선택된 2,520건 중 전신 출력은 0건에서 30건이 됐다. 나머지 5,010건의 표시 방식은 같다. **자연스럽게 이야기로 만날 확률은 이 비율에서 알 수 없다.**
+- [휴대폰 판형 34건](../evidence/parents-34.csv)은 `showLine`에 시험 문장을 넣어 실제 캔버스를 그린 것이다. 390×760 Chromium에서 엄마와 아빠 각각 17장면을 확인했다. 통화, 문자의 걱정, 다툼, 고2, 재수, 학교, 거리도 포함한다. 출력 방식·칸·위치 또는 화면 가로 넘침에서 오류가 발견되지 않았다. 실기기의 가독성은 따로 확인한다.
+
+```sh
+QA=docs/release/5.0.0-qa
+D=$(mktemp -d)
+# 그림과 05까지 반영한 작업 사본에서 실행
+npm run build
+node "$QA"/replay/tall-places.mjs . "$D/before.json"
+git apply --check "$QA"/candidates/08-*.patch
+git apply "$QA"/candidates/08-*.patch
+npm run build
+node "$QA"/replay/tall-places.mjs . "$D/after.json"
+node "$QA"/replay/parent-screen.mjs . "$D/photos"
+python3 "$QA"/replay/parent-diff.py "$D/before.json" "$D/after.json" "$D/photos/status.json" "$D/compare"
+```

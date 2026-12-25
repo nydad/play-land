@@ -1,0 +1,35 @@
+﻿화면,장소,동작,최종표현,표정,걱정표정,가로넘침,그린그림과칸
+1-00-phone,living,phone,low,giggle,,0,mini-parents2 2
+1-01-sleep,living,sleep,low,sleepy,,0,mini-parents2 7
+1-02-walk,living,walk,go,,,0,mini-parents2 0
+1-03-doze,living,doze,low,sleepy,,0,mini-parents2 3
+1-04-phone,living,phone,상반신,giggle,,0,
+1-05-phone,living,phone,상반신,quiet,,0,
+1-06-phone,living,phone,상반신,giggle,,0,
+1-07-sleep,living,sleep,상반신,sleepy,,0,
+1-08-walk,living,rest,상반신,quiet,,0,
+1-09-walk,regions:2,walk,go,,,0,mini-parents 0 / mini-girl3 0
+1-10-write,classroom,write,desk,focus,,0,mini-girl3 2
+1-11-phone,living,phone,상반신,home,,0,
+1-12-phone,living,phone,상반신,giggle,,0,
+1-13-walk,living,rest,상반신,home,,0,
+1-14-sleep,living,sleep,상반신,quiet,,0,
+1-15-phone,living,phone,low,giggle,,0,mini-parents2 6
+1-16-sleep,living,sleep,low,sleepy,,0,mini-parents2 7
+0-00-phone,living,phone,low,giggle,,0,mini-parents2 6
+0-01-sleep,living,sleep,low,sleepy,,0,mini-parents2 3
+0-02-walk,living,walk,go,,,0,mini-parents2 4
+0-03-doze,living,doze,low,sleepy,,0,mini-parents2 7
+0-04-phone,living,phone,상반신,giggle,,0,
+0-05-phone,living,phone,상반신,quiet,,0,
+0-06-phone,living,phone,상반신,giggle,,0,
+0-07-sleep,living,sleep,상반신,sleepy,,0,
+0-08-walk,living,rest,상반신,quiet,,0,
+0-09-walk,regions:2,walk,go,,,0,mini-parents 4 / mini-boy3 0
+0-10-write,classroom,write,desk,focus,,0,mini-boy3 2
+0-11-phone,living,phone,상반신,home,,0,
+0-12-phone,living,phone,상반신,giggle,,0,
+0-13-walk,living,rest,상반신,home,,0,
+0-14-sleep,living,sleep,상반신,quiet,,0,
+0-15-phone,living,phone,low,giggle,,0,mini-parents2 2
+0-16-sleep,living,sleep,low,sleepy,,0,mini-parents2 3

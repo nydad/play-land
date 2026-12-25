@@ -1,6 +1,6 @@
 # 학부모 1회차 5.0.0 검수 자료
 
-**[최종 검수와 출시 판단](LIVE.md)** · [비교작과 표본](PEERS.md) · [실제 버튼 입력](evidence/clicks.csv) · [72쌍 비교](evidence/pace-summary.csv)
+**[최종 검수 PDF](report.pdf)** · [출시 판단](LIVE.md) · [비교작과 표본](PEERS.md) · [실제 버튼 입력](evidence/clicks.csv) · [72쌍 비교](evidence/pace-summary.csv)
 
 2026년 12월 25일 기준이다. [검수 의견과 수정 커밋](../5.0.0-review.md)에서 시작한다. 통합에는 `codex/hakbumo-500-safety` 한 브랜치만 필요하다. 아래 표는 개인 이름이나 실제 수험생 기록을 쓰지 않았다. 출시는 보류하고 수정 후보로 비공개 테스트를 진행하는 것을 권한다.
 

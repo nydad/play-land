@@ -30,6 +30,8 @@
     "app:apk": "node build/app.mjs apk",
     "app:aab": "node build/app.mjs aab",
     "app:check": "node build/app.mjs check",
+    "app:preflight": "node build/app.mjs preflight",
+    "test:preflight": "node tests/preflight.mjs",
     "app:icons": "node tools/app_icons.mjs",
     "app:shots": "node tools/store_shots.mjs",
     "test:app": "node tests/app.mjs && node tests/shop.mjs"

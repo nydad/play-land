@@ -4,6 +4,7 @@
 //   node build/app.mjs apk          시험용 APK. 휴대폰에 바로 깔아 본다
 //   node build/app.mjs aab          구글 플레이에 올릴 AAB. android/keystore.properties 가 있으면 서명하고, 없으면 서명 안 한 것을 만든다
 //   node build/app.mjs check [파일] 만든 파일의 목표 API, 권한, 16KB 정렬, 서명을 살핀다
+//   node build/app.mjs preflight [android|ios] 스토어에 올리기 전 소스 설정만 검사한다
 // 만든 것은 build/out 에 모인다. 필요한 것: Node 24, JDK 21, 안드로이드 SDK(platforms;android-37.0, build-tools;37.0.0).
 // SDK 자리는 ANDROID_HOME 이나 android/local.properties 로 알린다. 한글이 든 폴더 안에서는 Gradle 이 파일을 못 찾을 수 있다.
 import { spawnSync } from 'node:child_process'
@@ -158,16 +159,27 @@ const ask = (command, args) => {
   const { stdout, stderr, status } = spawnSync(command, args, { encoding: 'utf8', shell: windows, maxBuffer: 1e8 })
   return { ok: status === 0, text: (stdout || '') + (status ? stderr || '' : '') }
 }
-function check(file) {
+function check(file, strict = false) {
   if (!existsSync(file)) stop(file + ' 이 없다.')
+  if (!/\.(apk|aab)$/.test(file) || !statSync(file).isFile() || !statSync(file).size) stop('검사할 APK 또는 AAB 파일이 필요하다.')
   console.log(`\n${relative(home, file)} · ${(statSync(file).size / 1048576).toFixed(2)} MiB`)
   if (file.endsWith('.aab')) {
-    console.log('서명: ' + (/jar verified/.test(ask('jarsigner', ['-verify', file]).text) ? '있음' : '없음. 스토어에 올리려면 android/keystore.properties 를 만들고 다시 빌드한다'))
+    if (strict) {
+      const entries = ask('jar', ['tf', file])
+      if (!entries.ok || !/^BundleConfig\.pb\r?$/m.test(entries.text) || !/^base\/manifest\/AndroidManifest\.xml\r?$/m.test(entries.text))
+        stop('AAB의 BundleConfig.pb와 기본 모듈 매니페스트를 확인하지 못했다. JDK와 번들 파일을 확인한다.')
+    }
+    const result = ask('jarsigner', ['-J-Duser.language=en', '-verify', file]),
+      ok = result.ok && /jar verified\./.test(result.text) && !/unsigned entries/i.test(result.text)
+    console.log('서명: ' + (ok ? '있음' : '확인할 수 없음. JDK와 android/keystore.properties 를 확인하고 다시 빌드한다'))
+    if (strict && !ok) stop('AAB 서명 확인 실패')
     return console.log('자세한 검사: bundletool validate --bundle=' + relative(home, file))
   }
   const at = tools(),
-    badge = ask(join(at, 'aapt2'), ['dump', 'badging', file]).text,
+    info = ask(join(at, 'aapt2'), ['dump', 'badging', file]),
+    badge = info.text,
     pick = (find) => [...badge.matchAll(find)].map((m) => m[1])
+  if (strict && (!info.ok || !/^package: /m.test(badge))) stop('APK 정보를 읽지 못했다.')
   console.log('ID와 판: ' + pick(/^(package: .*?) platformBuild/gm))
   console.log('이름: ' + pick(/^application-label:'(.*)'/gm))
   console.log(`가장 낮은 API ${pick(/^(?:sdkVersion|minSdkVersion):'(\d+)'/gm)} · 목표 API ${pick(/^targetSdkVersion:'(\d+)'/gm)}`)
@@ -177,6 +189,25 @@ function check(file) {
   console.log('16KB 정렬: ' + (line.ok ? '통과' : '실패\n' + line.text.slice(0, 500)))
   const sign = ask(join(at, windows ? 'apksigner.bat' : 'apksigner'), ['verify', '--print-certs', file])
   console.log('서명: ' + (sign.ok ? /DN: (.*)/.exec(sign.text)?.[1] : '없음'))
+  if (strict && (!line.ok || !sign.ok)) stop('APK 정렬 또는 서명 확인 실패')
+}
+// 테스트 중에는 시험 번호와 빈 판매자 정보를 허용한다. 제출 전 별도 명령에서만 막는다.
+function preflight(platform) {
+  const targets = platform ? [platform] : ['android', 'ios']
+  const errors = []
+  if (!['ads', 'unlock'].includes(plan.way) || !plan.items[plan.way]?.trim()) errors.push('상품 ID 또는 판매 방식을 확인한다.')
+  if (!plan.seller.name?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(plan.seller.mail || ''))
+    errors.push('개인정보 처리방침에 쓸 판매자 이름과 이메일을 채운다.')
+  for (const target of targets) {
+    if (!['android', 'ios'].includes(target)) stop('android 또는 ios 를 적는다.')
+    if (!sellsAds) continue
+    const ad = plan.ads[target]
+    if (!ad?.app || !ad.unit || ad.app.startsWith(testing) || ad.unit.startsWith(testing))
+      errors.push(`${target} 광고 앱 ID와 전면 광고 단위 ID를 실서비스 번호로 확인한다.`)
+  }
+  console.log(`${about.name} ${about.version} (${about.code}) · ${targets.join(', ')} · ${plan.way} · ${plan.items[plan.way]}`)
+  if (errors.length) stop(errors.join('\n✕ ') + '\nstore/정할것.md 를 참고한다.')
+  console.log('소스 설정만 확인했다. 서명, 스토어 상품·가격, 공개 처리방침, 실기기 결제와 동의는 별도로 검사한다.')
 }
 // 스토어에 올리기 전에 채워야 하는 것. 빠뜨린 채로 올리지 않게 만들 때마다 알려 준다.
 function left() {
@@ -192,8 +223,12 @@ if (direct(import.meta.url))
     const [work = 'sync', file] = process.argv.slice(2)
     if (work === 'www') console.log(www(file ? resolve(file) : undefined))
     else if (work === 'sync') sync()
-    else if (work === 'check') for (const f of file ? [resolve(file)] : readdirSync(outDir).filter((f) => /\.(apk|aab)$/.test(f)).map((f) => join(outDir, f))) check(f)
-    else if (made[work]) {
+    else if (work === 'preflight') preflight(file)
+    else if (work === 'check') {
+      const files = file ? [resolve(file)] : (existsSync(outDir) ? readdirSync(outDir) : []).filter((f) => /\.(apk|aab)$/.test(f)).map((f) => join(outDir, f))
+      if (!files.length) stop('build/out 에 검사할 APK 또는 AAB가 없다. 먼저 npm run app:apk 또는 npm run app:aab 를 실행한다.')
+      for (const f of files) check(f, true)
+    } else if (made[work]) {
       const [task, from, name] = made[work],
         to = join(outDir, name())
       sync()
@@ -201,7 +236,7 @@ if (direct(import.meta.url))
       copyFileSync(join(home, from), to)
       check(to)
       if (work === 'aab') left()
-    } else stop('www, sync, apk, aab, check 가운데 하나를 고른다.')
+    } else stop('www, sync, apk, aab, check, preflight 가운데 하나를 고른다.')
   } catch (e) {
     console.error('✕ ' + e.message)
     process.exitCode = 1

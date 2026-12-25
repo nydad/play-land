@@ -39,14 +39,27 @@ try {
   assert.match(when[2], /11월 20일.*22일.*이틀/)
   assert.match(when[3], /12월 25일.*11월 20일/)
   console.log('○ 고2 1월 약속과 녹음, 11월과 12월 회상')
+  // 검수 후보는 세 달 합계, 통합판은 큰돈과 평소의 차이를 문장으로 안내한다.
+  // 한 빌드의 적자 사례는 모두 같은 방식이어야 한다. 금액 계산은 양쪽이 같다.
+  const total = money[0][2].includes('세 달에 ')
+  console.log(total ? '가계 · 세 달 합계형' : '가계 · 월 설명형')
   for (const [i, due] of [9, 0, -4, 13].entries()) {
     const [monthly, net, warning] = money[i]
     assert.equal(monthly, due)
     assert.equal(net, Math.round(due - 38 / 3))
-    if (net < 0) {
+    if (net >= 0) {
+      assert.doesNotMatch(warning, /세 달에 .*만 원 줄어요|어버이날과 생일/)
+    } else if (total) {
       assert.ok(warning.includes('어버이날과 생일 −38만'), warning)
       assert.ok(warning.includes('세 달에 ' + (38 - 3 * due) + '만 원 줄어요'), warning)
-    } else assert.doesNotMatch(warning, /세 달에 .*만 원 줄어요/)
+    } else if (due > 0) {
+      assert.ok(warning.includes('달마다 ' + due + '만 원 남아도 어버이날과 생일에 38만 원을 쓰면 모자라요.'), warning)
+    } else {
+      const plain = due ? -due + '만 원 모자라요.' : '남는 돈이 없어요.'
+      assert.ok(warning.includes('달마다 ' + plain), warning)
+      assert.ok(warning.includes('어버이날과 생일 38만 원까지'), warning)
+      assert.ok(warning.includes('한 달에 ' + -net + '만 원씩 모자라는 셈이에요.'), warning)
+    }
     console.log('○ 평소', due, '월평균', net, warning)
   }
   await page.evaluate(() => {

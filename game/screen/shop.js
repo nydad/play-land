@@ -62,22 +62,29 @@ const shop = (() => {
     shownKey = 'kipsi-ad-1',
     // 자동 플레이 파일은 이 파일보다 나중에 읽힌다. 그래서 부를 때 찾는다.
     hand = () => typeof autoOn === 'function' && autoOn(),
-    within = (job, ms) =>
-      Promise.race([
-        job,
-        new Promise((_, no) => {
-          setTimeout(() => no(Error('늦다')), ms)
-        }),
-      ])
+    within = async (job, ms) => {
+      let timer
+      const limit = new Promise((_, no) => {
+        timer = setTimeout(() => no(Error('늦다')), ms)
+      })
+      try {
+        return await Promise.race([job, limit])
+      } finally {
+        clearTimeout(timer)
+      }
+    }
 
   // ── 산 것 ─────────────────────────────────────────────
   // 산 표시는 이 기기에만 둔다. 저장 꺼내기에는 담지 않는다. 휴대폰을 바꾸면 스토어에 물어서 되찾는다.
   // 저장을 읽는 코드(game.js)는 이 파일보다 나중에 읽힌다. 처음 물을 때 읽는다.
   let memo = null,
     price = '',
+    pricing = false,
+    noPrice = false,
+    checked = false,
+    buying = false,
     busy = '',
-    said = '',
-    thanks = null // 산 다음에 할 일. 광고 알림에서 샀으면 학년 끝 화면으로 간다
+    said = ''
   const kept = () => (memo ||= read(keptKey, null) || {}),
     paid = () => !!kept().paid,
     keep = (v) => put(keptKey, (memo = { ...kept(), ...v }))
@@ -86,9 +93,11 @@ const shop = (() => {
     keep({ paid: true, at: kept().at || Date.now(), misses: 0 })
     if (!first) return
     said = ads ? '이제 광고가 안 나와요. 고마워요.' : '이제 졸업까지 이어서 할 수 있어요. 고마워요.'
-    const go = thanks
-    thanks = null
-    if (go) return go()
+    // 늦게 온 구매 확인은 지금도 안내 화면에 머물러 있을 때만 다음 장을 연다.
+    if (page && view !== 'start' && $('book').dataset.view === page.view) {
+      page = null
+      return render()
+    }
     if (view !== 'start') return
     // 첫 화면의 단추 이름이 바뀐다. 첫 화면을 다시 그리면 열려 있던 창이 닫혀서 도로 연다.
     const was = sheetOpen()
@@ -96,10 +105,13 @@ const shop = (() => {
     if (was) sheet(true)
   }
   // 안드로이드는 1이 산 것, 2는 결제를 기다리는 것이다. 아이폰은 이 값이 없고 환불한 것에 날짜가 붙는다.
-  const mine = (t) => !!t && Object.values(shopPlan.items).includes(t.productIdentifier) && !t.revocationDate && [undefined, null, '', '1', 'PURCHASED'].includes(t.purchaseState)
+  const mine = (t) => !!t && Object.values(shopPlan.items).includes(t.productIdentifier) && !t.revocationDate &&
+    ((apple && !t.purchaseState) || ['1', 'PURCHASED'].includes(t.purchaseState))
   async function owned() {
-    const { purchases = [] } = await Store.getPurchases({ productType: 'inapp', onlyCurrentEntitlements: true }),
-      found = purchases.filter(mine)
+    const { purchases } = await Store.getPurchases({ productType: 'inapp', onlyCurrentEntitlements: true })
+    if (!Array.isArray(purchases)) throw Error('구매 내역을 받지 못했다')
+    const found = purchases.filter(mine)
+    checked = true
     // 결제가 늦게 끝난 것은 받았다고 알려야 한다. 3일 안에 안 알리면 구글이 돈을 돌려준다.
     if (!apple) for (const t of found) if (t.isAcknowledged === false && t.purchaseToken) Store.acknowledgePurchase({ purchaseToken: t.purchaseToken }).catch(() => {})
     return found.length > 0
@@ -107,62 +119,84 @@ const shop = (() => {
   // 켤 때 한 번 묻는다. 인터넷이 없으면 갖고 있던 표시를 믿는다. 환불했으면 세 번 물어 세 번 다 없을 때 거둔다.
   async function look() {
     try {
+      const before = kept()
       if (await owned()) own()
-      else if (paid()) {
+      else if (paid() && kept() === before) {
         const misses = (kept().misses || 0) + 1
         keep(misses < 3 ? { misses } : { paid: false, at: 0, misses: 0 })
       }
     } catch {}
   }
-  async function ask4price() {
-    if (price) return
+  async function ask4price(retry = false) {
+    if (paid() || price || pricing || (noPrice && !retry)) return
+    pricing = true
+    noPrice = false
+    if (retry) redraw()
     try {
-      const { products = [] } = await Store.getProducts({ productIdentifiers: [item], productType: 'inapp' })
-      price = products.find((v) => v.identifier === item)?.priceString || ''
-      if (price) redraw()
+      const { products = [] } = await within(Store.getProducts({ productIdentifiers: [item], productType: 'inapp' }), 12000)
+      price = products.find((v) => v.identifier === item)?.priceString?.trim() || ''
     } catch {}
+    pricing = false
+    noPrice = !price
+    redraw()
   }
   const why = (e) => `${e?.code || ''} ${e?.message || ''}`
-  async function buy(then) {
-    if (busy) return
+  async function buy() {
+    if (busy || paid() || buying || !price) return
     busy = 'buy'
+    buying = true
     said = ''
-    thanks = then || null
     redraw()
+    // 기다리는 화면이 끝나도 스토어 결제 자체를 취소한 것은 아니다.
+    // 같은 결제를 두 번 열지 않고, 나중에 온 정상 응답도 여기서 받는다.
+    const order = async () => {
+      try {
+        const t = await Store.purchaseProduct({ productIdentifier: item, productType: 'inapp', quantity: 1 })
+        if (mine(t)) own()
+        else if (!paid()) said = waiting
+      } catch (e) {
+        if (!/already.?owned/i.test(why(e))) throw e
+        if (await owned()) own()
+        else if (!paid()) said = '산 내역을 확인하지 못했어요. ‘산 것 되찾기’를 눌러 주세요.'
+      } finally {
+        buying = false
+        if (!busy) redraw()
+      }
+    }
     try {
-      const t = await Store.purchaseProduct({ productIdentifier: item, productType: 'inapp', quantity: 1 })
-      if (mine(t)) own()
-      else said = waiting
+      await within(order(), 60000)
     } catch (e) {
       const m = why(e)
-      if (/cancel/i.test(m)) said = '사지 않았어요. 돈도 나가지 않았어요.'
+      if (buying) said = '결제 답이 늦어져요. 다시 사지 말고 ‘산 것 되찾기’로 확인해 주세요.'
+      else if (/cancel/i.test(m)) said = '사지 않았어요. 돈도 나가지 않았어요.'
       else if (/pending/i.test(m)) said = waiting
-      else if (/already.?owned/i.test(m)) own()
       else if (navigator.onLine === false || /network|internet|offline|service|billing|timed? ?out/i.test(m)) said = '결제를 끝내지 못했어요. 인터넷이 되는지 보고 다시 눌러 주세요. 벌써 샀으면 ‘산 것 되찾기’를 눌러 주세요.'
       else said = '지금은 살 수 없어요. 조금 뒤에 다시 눌러 주세요.'
     }
     busy = ''
-    if (!paid()) thanks = null
     redraw()
   }
   const waiting = '아직 결제가 끝나지 않았어요. 결제가 끝나면 다음에 켤 때부터 산 것으로 나와요.'
-  async function restore(then) {
+  async function restore() {
     if (busy) return
     busy = 'restore'
     said = ''
-    thanks = then || null
     redraw()
-    try {
+    const recover = async () => {
       await Store.restorePurchases()
-      if (await owned()) {
-        own()
+      if (!(await owned())) return false
+      own()
+      if (!busy) redraw()
+      return true
+    }
+    try {
+      if (await within(recover(), 15000)) {
         said = '산 것을 되찾았어요. ' + (ads ? '이제 광고가 안 나와요.' : '이제 졸업까지 이어서 할 수 있어요.')
       } else said = `이 휴대폰의 ${apple ? '애플' : '구글'} 계정으로 산 것이 없어요. 살 때 쓴 계정인지 확인해 주세요.`
     } catch (e) {
       said = /cancel/i.test(why(e)) ? '되찾기를 그만뒀어요.' : `${store}에 물어보지 못했어요. 인터넷이 되는지 보고 다시 눌러 주세요.`
     }
     busy = ''
-    if (!paid()) thanks = null
     redraw()
   }
 
@@ -171,13 +205,14 @@ const shop = (() => {
     rules =
       '<p class="shop-rules">만 19세 미만이면 부모님 허락을 받고 사 주세요. 허락 없이 산 것은 본인이나 부모님이 취소할 수 있어요. ' +
       `산 날부터 7일 안에는 ${store}에서 환불을 신청할 수 있어요.</p>`,
-    buyButton = (then) =>
-      btn(`<b>${busy === 'buy' ? `${store} 창을 여는 중이에요` : goods}</b><small>${price ? price + ', 한 번만 내요' : '한 번만 내요'}</small>`, () => buy(then), 'shop-buy', !!busy),
-    backButton = (then) => btn(busy === 'restore' ? '찾는 중이에요' : '산 것 되찾기', () => restore(then), 'shop-back', !!busy),
+    buyButton = () =>
+      btn(`<b>${buying ? '결제 확인 중이에요' : goods}</b><small>${price ? price + ', 한 번만 내요' : noPrice ? '가격을 받지 못했어요' : '가격 확인 중이에요'}</small>`, buy, 'shop-buy', !!busy || !price || buying) +
+      (noPrice ? btn('가격 다시 확인', () => ask4price(true), 'shop-back shop-retry wide', !!busy) : ''),
+    backButton = () => btn(busy === 'restore' ? '찾는 중이에요' : '산 것 되찾기', restore, 'shop-back', !!busy),
     answer = () => `<p class="shop-say" role="status">${said}</p>`
   // 열려 있는 창이나 화면만 다시 그린다.
   let page = null
-  const sheetOpen = () => $('pop').open && !!$('inside').querySelector('.shop')
+  const sheetOpen = () => $('pop').open && !!$('inside').querySelector('.shop-menu')
   const redraw = () => {
     if (sheetOpen()) return sheet(true)
     if (page && $('book').dataset.view === page.view) page.draw()
@@ -186,7 +221,7 @@ const shop = (() => {
     if (!again) said = ''
     modal(
       paid() ? '앱 정보' : goods,
-      '<div class="shop">' +
+      '<div class="shop shop-menu">' +
         (paid()
           ? `<p>${ads ? '광고 없애기를 샀어요. 광고가 나오지 않아요.' : '끝까지 열기를 샀어요. 졸업까지 할 수 있어요.'}</p>${answer()}`
           : `<p>${
@@ -220,7 +255,7 @@ const shop = (() => {
         )}</p>` +
         (ads && !paid() ? '<h3>광고</h3><p>광고는 구글이 보내요. 보기 불편한 광고가 나오면 광고 구석의 작은 표시를 눌러 신고할 수 있어요.</p>' : '') +
         `<div class="shop-row">${btn('개인정보 처리방침', () => paper('개인정보 처리방침', 'privacy.html'), 'shop-back')}${btn('오픈소스', () => paper('오픈소스', 'notices.txt'), 'shop-back')}</div>` +
-        (consent?.privacyOptionsRequirementStatus === 'REQUIRED' && !paid() ? btn('광고 동의 바꾸기', () => AdMob.showPrivacyOptionsForm().catch(() => {}), 'shop-back wide') : '') +
+        (consent?.privacyOptionsRequirementStatus === 'REQUIRED' ? btn('광고 동의 바꾸기', changeConsent, 'shop-back wide') : '') +
         `${btn('뒤로', () => sheet(), 'text wide')}</div>`,
     )
   }
@@ -241,33 +276,59 @@ const shop = (() => {
 
   // ── 광고 ──────────────────────────────────────────────
   let consent = null,
+    revision = 0,
+    changing = false,
     begun = false,
     loading = false,
     loadedAt = 0,
     nextTry = 0,
     wait = minute,
     covering = null
-  const fresh = () => loadedAt > 0 && Date.now() - loadedAt < 55 * minute
-  const wants = () => ads && !!AdMob && !paid() && !hand()
+  const fresh = () => consent?.canRequestAds === true && loadedAt > 0 && Date.now() - loadedAt < 55 * minute
+  // 인터넷이 없거나 켤 때 물어본 구매 내역이 아직 안 왔으면 이번 광고는 건너뛴다.
+  const wants = () => ads && !!AdMob && checked && !paid() && !buying && !changing && !hand()
+  async function changeConsent() {
+    if (changing) return
+    changing = true
+    revision++
+    loadedAt = 0
+    consent = { ...consent, canRequestAds: false }
+    try {
+      await AdMob.showPrivacyOptionsForm()
+    } catch {
+      // 실패해도 이전 동의로 받은 광고를 다시 쓰지 않는다.
+    } finally {
+      changing = false
+      redraw()
+    }
+  }
   async function fetchAd() {
     if (!wants() || loading || fresh() || Date.now() < nextTry) return
+    const seen = revision,
+      valid = () => seen === revision && wants()
     loading = true
     try {
+      if (consent?.canRequestAds !== true) {
+        const info = await within(AdMob.requestConsentInfo(), 8000)
+        if (!valid()) return
+        consent = info
+        if (info?.canRequestAds !== true && info?.isConsentFormAvailable) {
+          const result = await AdMob.showConsentForm()
+          if (!valid()) return
+          consent = { ...info, ...result, canRequestAds: result?.canRequestAds === true }
+        }
+        if (consent?.canRequestAds !== true) throw Error('광고 요청 여부를 확인하지 못했다')
+      }
       if (!begun) {
-        // 우리나라에서는 묻는 창이 안 나온다. 물어야 하는 나라에서 켰으면 구글이 만든 창으로 먼저 묻는다.
-        try {
-          consent = await within(AdMob.requestConsentInfo(), 8000)
-          if (!consent.canRequestAds && consent.isConsentFormAvailable) consent = await AdMob.showConsentForm()
-        } catch {}
-        if (consent && !consent.canRequestAds) throw Error('동의가 없다')
         await AdMob.initialize({ maxAdContentRating: 'ParentalGuidance' })
         AdMob.addListener('interstitialAdShowed', () => covering?.shown())
         AdMob.addListener('interstitialAdFailedToShow', () => covering?.over())
         AdMob.addListener('interstitialAdDismissed', () => covering?.over())
         begun = true
       }
-      if (!wants()) return
+      if (!valid()) return
       await within(AdMob.prepareInterstitial({ adId: unit, npa: true }), 30000)
+      if (!valid()) return
       loadedAt = Date.now()
       wait = minute
     } catch {
@@ -303,12 +364,12 @@ const shop = (() => {
     }
     write(
       `<div class="shop shop-card"><h1>여기서 광고가 하나 나와요</h1><p>광고를 보고 나면 ${now}${particle(now, '이/가')} 어떻게 끝났는지 나와요. 지금까지 한 것은 저장해 뒀어요.</p>` +
-        btn('광고 보기', () => watch(), 'yr-go shop-watch', !!busy) +
-        buyButton(render) +
+        btn(wants() && fresh() ? '광고 보기' : '계속하기', () => watch(), 'yr-go shop-watch', !!busy) +
+        buyButton() +
         answer() +
         '<p class="shop-tip">광고는 한 학년에 한 번, 학년이 끝날 때만 나와요.</p>' +
         rules +
-        btn('산 것 되찾기', () => restore(render), 'text shop-lost', !!busy) +
+        btn('산 것 되찾기', restore, 'text shop-lost', !!busy) +
         '</div>',
     )
     if (!again && typeof Sound !== 'undefined') Sound.sfx('page')
@@ -317,12 +378,13 @@ const shop = (() => {
     const now = current(s)
     if (busy || covering || !now) return
     now.ad = true
-    put(shownKey, { seed: s.seed, turn: s.turn, at: Date.now() })
+    const ready = wants() && fresh()
+    if (ready) put(shownKey, { seed: s.seed, turn: s.turn, at: Date.now() })
     page = null
     save()
     // 광고 밑에 학년 끝 화면을 미리 그려 둔다. 광고가 안 떠도 그대로 이어진다.
     render()
-    if (!wants()) return
+    if (!ready || !wants() || !fresh()) return
     loadedAt = 0
     const cloth = document.createElement('div')
     cloth.className = 'shop-cloth'
@@ -369,10 +431,10 @@ const shop = (() => {
     }
     write(
       `<div class="shop shop-card"><h1>${tell(s, '{아이}이/가 초등학교를 졸업했어요')}</h1><p>무료로 하는 것은 여기까지예요. 한 번 사면 중1부터 졸업까지 하고, 다음 아이도 계속 키울 수 있어요. 지금까지 한 것은 저장해 뒀어요.</p>` +
-        buyButton(render) +
+        buyButton() +
         answer() +
         rules +
-        `<div class="shop-row">${backButton(render)}${btn('첫 화면으로', goHome, 'shop-back')}</div></div>`,
+        `<div class="shop-row">${backButton()}${btn('첫 화면으로', goHome, 'shop-back')}</div></div>`,
     )
     ask4price()
   }

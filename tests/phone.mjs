@@ -18,7 +18,7 @@ export const check = (name, ok, more = '') => {
 }
 
 // 페이지 안에서 게임보다 먼저 돈다. 파일은 sessionStorage 가 아니라 window.name 으로 새로고침을 건너 남긴다.
-function fake({ platform, sdk, account = [], ads = 'ok', net = true, price = '₩2,200' }) {
+function fake({ platform, sdk, account = [], ads = 'ok', net = true, price = '₩2,200', holdFirstLookup = false }) {
   const disk = new Map(JSON.parse(window.name || '[]')),
     keep = () => (window.name = JSON.stringify([...disk])),
     calls = [],
@@ -119,11 +119,16 @@ function fake({ platform, sdk, account = [], ads = 'ok', net = true, price = '�
       else window.Capacitor.fromNative(v)
     }
     if (pluginId === 'Console') return
+    if (holdFirstLookup && pluginId === 'NativePurchases' && methodName === 'getPurchases') {
+      holdFirstLookup = false
+      await new Promise((resolve) => { window.confirmStore = resolve })
+    }
     if (methodName === 'addListener') return void (ears[options.eventName] ||= []).push((data) => answer({ success: true, data }))
     const work = plugins[pluginId]?.[methodName]
     if (!work) return answer({ success: false, error: { message: `${pluginId}.${methodName} 이 없다`, code: 'UNIMPLEMENTED' } })
     try {
       answer({ success: true, data: await work(options) })
+      if (pluginId === 'NativePurchases' && methodName === 'getPurchases') window.phone.checked = true
     } catch (e) {
       answer({ success: false, error: { message: e.message, code: e.code } })
     }
@@ -155,7 +160,7 @@ const bridge = {
 const folder = mkdtempSync(join(tmpdir(), 'hakbumo-app-')),
   server = await serve(www(folder)),
   browser = await launch()
-export async function phone(name, { app = true, inset = 0, size = { width: 412, height: 868 }, scale = 2, fix, ...how } = {}) {
+export async function phone(name, { app = true, inset = 0, size = { width: 412, height: 868 }, scale = 2, fix, boot, ...how } = {}) {
   const { platform = 'android', sdk = 36 } = how,
     context = await browser.newContext({ viewport: size, deviceScaleFactor: scale, hasTouch: true, isMobile: size.width < 811 }),
     page = await context.newPage(),
@@ -165,8 +170,8 @@ export async function phone(name, { app = true, inset = 0, size = { width: 412, 
   if (fix) await context.route(/\/game-[^/]*\.js$/, async (route) => route.fulfill({ response: await route.fetch(), body: fix(await (await route.fetch()).text()) }))
   if (inset) await (await context.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: inset, bottomMax: inset } })
   if (app) await page.addInitScript({ content: `(${fake})(${JSON.stringify({ ...how, platform, sdk })});\n${bridge[platform]};\n(${exportPlugins})()` })
-  await page.goto(server.url)
-  await page.waitForFunction('typeof view !== "undefined" && view === "start"', null, { timeout: 15000 }).catch((e) => {
+  await page.goto(server.url, { timeout: boot || 30000 })
+  await page.waitForFunction('typeof view !== "undefined" && view === "start"', null, { timeout: boot || 15000 }).catch((e) => {
     throw Error(`${name}: 첫 화면이 안 떴다. ${errors.join(' | ')}`, { cause: e })
   })
   await page.waitForTimeout(600)

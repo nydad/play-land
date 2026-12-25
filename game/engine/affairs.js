@@ -65,8 +65,9 @@ const affairLow = (s) => affairHeavy(s) || (affairOf(s)?.who === 'child' && affa
 // 한창일 때는 신난 이야기도, 아이가 겪는 일이면 친구랑 노는 이야기도 지나갈 때까지 기다린다.
 const affairHushes = (s, e) => {
   const now = affairOf(s) || (affairHeavy(s) && scarOf(s))
-  if (!now || e.must || affairStories.includes(e)) return false
+  if (!now) return false
   if (now.clash?.includes(e.id)) return true
+  if (e.must || affairStories.includes(e)) return false
   return affairHeavy(s) && !e.big && (sunny(e) || (now.who === 'child' && ['친구', '놀이', '사랑'].includes(e.topic)))
 }
 const affairHelp = (s) => {

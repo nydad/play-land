@@ -1,0 +1,64 @@
+diff --git a/game/engine/calendar.js b/game/engine/calendar.js
+index 8fb07dcd..80ebe296 100644
+--- a/game/engine/calendar.js
++++ b/game/engine/calendar.js
+@@ -1933,11 +1933,13 @@ function choose(s, item, i, by = '') {
+     // 고비를 겪은 달은 그만큼 바빴던 달로 센다. 다음 달에 부르는 이야기가 준다.
+     if (s.stops?.length) s.stops[s.stops.length - 1] += 0.6
+   }
++  // 공연 전의 선택과 박수가 나온 뒤를 구분한다. 별거 중이거나 다른 사람이 정한 날엔 두 부모를 그리지 않는다.
++  const applause = e.id === 'o-band' && p === e.pick[0] && !slipped && (!by || by === 'me') && !on(s, 'separate')
+   const entry = note(
+     s,
+     view.title,
+     told ? then : bareSay(say) + ' → ' + then,
+-    r.place || p.place || e.place,
++    applause ? 'moments8:9' : r.place || p.place || e.place,
+     !!e.photo,
+   )
+   // 치킨집이나 극장처럼 이름표로 정해지는 자리는 앨범에서도 그 자리로 보인다.
+@@ -1947,7 +1949,10 @@ function choose(s, item, i, by = '') {
+   if (s.holiday?.kind === 4 && s.holiday.turn === s.turn && e.id.startsWith('w-trip-'))
+     s.holiday.tripScene = { id: e.id, place: entry.place }
+   if (e.photo) Object.assign(entry, { who: r.who || castOf(s, e), face: r.face || p.face || e.face || '' })
+-  if (typeof onceTold === 'function') onceTold(s, e, view.title, then)
++  if (typeof onceTold === 'function') {
++    const photo = onceTold(s, e, view.title, then)
++    if (applause && photo) Object.assign(photo, { place: entry.place, who: 'none' })
++  }
+   const at = s.queue.indexOf(item)
+   if (at >= 0) s.queue.splice(at, 1)
+   let mini = slipped ? p.risk.mini : p.mini
+@@ -1997,6 +2002,7 @@ function choose(s, item, i, by = '') {
+     light: r.light || (slipped && r.place ? '' : q.light) || (r.place || q.place ? '' : e.light) || '',
+     // 자리를 옮기지 않았으면 처음 장면의 이름표를 그대로 쓴다.
+     tag: tell(s, r.tag || (slipped && r.place ? '' : q.tag) || (r.place || q.place ? '' : e.tag) || ''),
++    ...(applause ? { place: entry.place, who: 'none', face: '', tag: '강당 객석' } : {}),
+   }
+ }
+ // 같은 까닭으로 벌어지는 고비도 집마다, 올 때마다 다른 일로 온다. 고비에 as 를 적으면 그 고비의 다른 모습이다.
+diff --git a/game/screen/flow.js b/game/screen/flow.js
+index 0d400dbf..25a602b0 100644
+--- a/game/screen/flow.js
++++ b/game/screen/flow.js
+@@ -1641,6 +1641,8 @@ function storyTap(now = false) {
+   fitStage()
+ }
+ function storyView(item) {
++  // 공연이 끝나면 무대에서 객석으로 옮긴다. 처음 읽는 동안 사진을 준비한다.
++  if (item.id === 'o-band' && !on(s, 'separate')) artLoad(['moments8'])
+   const v = openStory(s, item)
+   if (!v) return done()
+   // 몇 달 가는 큰일이 터진 날은 그림부터 크게 본다.
+diff --git a/game/story/once.js b/game/story/once.js
+index 29c30924..31513fe5 100644
+--- a/game/story/once.js
++++ b/game/story/once.js
+@@ -481,6 +481,7 @@ const onceEnd = (s) => (s.flags.onceEnd?.turn === s.turn ? s.flags.onceEnd : nul
+ function onceTold(s, e, title, then) {
+   const photo = s.album.find((n) => n.once === e.id)
+   if (photo) Object.assign(photo, { title, body: then, once: '' })
++  return photo
+ }
+
+ // ── 아이가 거는 조건 ───────────────────────────────────

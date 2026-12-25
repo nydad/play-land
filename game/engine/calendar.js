@@ -1937,11 +1937,13 @@ function choose(s, item, i, by = '') {
     // 고비를 겪은 달은 그만큼 바빴던 달로 센다. 다음 달에 부르는 이야기가 준다.
     if (s.stops?.length) s.stops[s.stops.length - 1] += 0.6
   }
+  // 공연 전의 선택과 박수가 나온 뒤를 구분한다. 별거 중이거나 다른 사람이 정한 날엔 두 부모를 그리지 않는다.
+  const applause = e.id === 'o-band' && p === e.pick[0] && !slipped && (!by || by === 'me') && !on(s, 'separate')
   const entry = note(
     s,
     view.title,
     told ? then : bareSay(say) + ' → ' + then,
-    r.place || p.place || e.place,
+    applause ? 'moments8:9' : r.place || p.place || e.place,
     !!e.photo,
   )
   // 치킨집이나 극장처럼 이름표로 정해지는 자리는 앨범에서도 그 자리로 보인다.
@@ -1951,7 +1953,10 @@ function choose(s, item, i, by = '') {
   if (s.holiday?.kind === 4 && s.holiday.turn === s.turn && e.id.startsWith('w-trip-'))
     s.holiday.tripScene = { id: e.id, place: entry.place }
   if (e.photo) Object.assign(entry, { who: r.who || castOf(s, e), face: r.face || p.face || e.face || '' })
-  if (typeof onceTold === 'function') onceTold(s, e, view.title, then)
+  if (typeof onceTold === 'function') {
+    const photo = onceTold(s, e, view.title, then)
+    if (applause && photo) Object.assign(photo, { place: entry.place, who: 'none' })
+  }
   const at = s.queue.indexOf(item)
   if (at >= 0) s.queue.splice(at, 1)
   let mini = slipped ? p.risk.mini : p.mini
@@ -2001,6 +2006,7 @@ function choose(s, item, i, by = '') {
     light: r.light || (slipped && r.place ? '' : q.light) || (r.place || q.place ? '' : e.light) || '',
     // 자리를 옮기지 않았으면 처음 장면의 이름표를 그대로 쓴다.
     tag: tell(s, r.tag || (slipped && r.place ? '' : q.tag) || (r.place || q.place ? '' : e.tag) || ''),
+    ...(applause ? { place: entry.place, who: 'none', face: '', tag: '강당 객석' } : {}),
   }
 }
 // 같은 까닭으로 벌어지는 고비도 집마다, 올 때마다 다른 일로 온다. 고비에 as 를 적으면 그 고비의 다른 모습이다.

@@ -1696,6 +1696,8 @@ function storyTap(now = false) {
   fitStage()
 }
 function storyView(item) {
+  // 공연이 끝나면 무대에서 객석으로 옮긴다. 처음 읽는 동안 사진을 준비한다.
+  if (item.id === 'o-band' && !on(s, 'separate')) artLoad(['moments8'])
   const v = openStory(s, item)
   if (!v) return done()
   // 몇 달 가는 큰일이 터진 날은 그림부터 크게 본다.

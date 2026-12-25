@@ -297,6 +297,12 @@
   font-size: 13px;
   color: #cfc4e2;
 }
+#under .ed-cost .fl-tag.bad {
+  color: #ffb39f;
+}
+#under .ed-cost .fl-tag.good {
+  color: #9fe0c4;
+}
 #under .ed-pick.ed-bed.ed-bed {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -1028,4 +1034,8 @@
     padding-inline: 5px;
     letter-spacing: -0.3px;
   }
+}
+/* 시험 전날 밤에는 책상 앞의 아이가 먼저 보이게, 진행 중인 큰일 표시를 잠깐 거둔다. */
+#book:has(#under .ed-eve) #affair {
+  display: none;
 }

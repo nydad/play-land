@@ -1270,6 +1270,12 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
       '</svg>'
     )
   }
+  // 보기에는 가장 크게 얻는 것과 잃는 것 하나씩을 말로 적는다. 흐르는 화면의 보기와 같은 말투다.
+  const wordRow = (chips) => {
+    const top = (good) => chips.filter((c) => !!c.good === good).sort((a, b) => b.level - a.level || Math.abs(b.n) - Math.abs(a.n))[0],
+      two = [top(true), top(false)].filter(Boolean)
+    return two.length ? `<span class="fl-tags">${two.map((c) => `<span class="fl-tag ${c.good ? 'good' : 'bad'}">${moveWords(c)}</span>`).join('')}</span>` : ''
+  }
   // 물건 하나가 보기 하나다. 넓은 화면에서는 셋이 나란히 놓이고, 휴대폰에서는 위아래로 놓인다.
   const thingRow = (picks, wait) =>
     `<div class="fl-picks ed-picks" style="--wait:${Math.round(wait)}ms">` +
@@ -1282,7 +1288,7 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
             (p.ifs ? `<span class="ed-ifs">${p.ifs}</span>` : '') +
             (p.vow || '') +
             (p.board ? `<span class="fl-tag">${icon('calendar', 16)} ${p.board}</span>` : '') +
-            (p.chips?.length ? chipRow(mainChips(p.chips)) : '') +
+            (p.chips?.length ? wordRow(p.chips) : '') +
             '</span>',
           (e) => p.go(e),
           'fl-pick ed-pick' + (p.hint || p.ifs || p.board || sum((p.chips || []).map((c) => c.level)) > 2 ? ' ed-wide' : ''),
@@ -1385,11 +1391,11 @@ const { examPlanned, examStops, examGuess, eveBest, eveView, marksView, autoExam
       `<div class="fl-picks ed-eve" style="--wait:${Math.round(Math.min(2400, text.ms * 0.7))}ms">` +
       `<p class="ed-rule"><b>한 과목만 같이 볼 수 있어요</b><span>점수는 내 짐작이에요</span></p>` +
       `<div class="ed-subs">${sheet.rows.map((r) => subButton(r, () => go(r.k, r.k))).join('')}</div>` +
-      `<p class="ed-cost"><span>같이 보면</span>${chipRow(picks[0].chips)}</p>` +
+      `<p class="ed-cost"><span>같이 보면</span>${wordRow(picks[0].chips)}</p>` +
       btn(
         `<span class="ed-thing">${picture('sleep')}</span><span class="ed-say"><b>${quoted(item.says.sleep)}</b>` +
           `<small>${worn ? `많이 지쳤어요. ${rest > 3 ? `안 졸면 다섯 과목 합쳐 ${rest}점쯤 더 나와요.` : '지금 재우면 졸다가 틀리는 게 줄어요.'}` : rest > 3 ? `안 졸면 다섯 과목 합쳐 ${rest}점쯤 더 나와요.` : '오늘은 별로 안 지쳤어요. 일찍 재워도 내일 점수는 거의 그대로예요.'}</small>` +
-          `${chipRow(picks[5].chips)}</span>`,
+          `${wordRow(picks[5].chips)}</span>`,
         () => go(5, 'sleep'),
         'fl-pick ed-pick ed-bed',
       ) +

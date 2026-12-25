@@ -481,6 +481,7 @@ const onceEnd = (s) => (s.flags.onceEnd?.turn === s.turn ? s.flags.onceEnd : nul
 function onceTold(s, e, title, then) {
   const photo = s.album.find((n) => n.once === e.id)
   if (photo) Object.assign(photo, { title, body: then, once: '' })
+  return photo
 }
 
 // ── 아이가 거는 조건 ───────────────────────────────────

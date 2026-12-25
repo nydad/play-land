@@ -1,0 +1,9 @@
+diff --git a/game/screen/art.js b/game/screen/art.js
+index 4cd595c1..8124fbfd 100644
+--- a/game/screen/art.js
++++ b/game/screen/art.js
+@@ -2002,2 +2002,4 @@ const {
+   const wordless = (spot) =>
++    // 휴게소·수영장·결승선·시상대에는 부모나 아이의 표정이 따로 올라간다.
++    !(spot.sheet === 'moments8' && [1, 2, 4, 5].includes(spot.cell)) &&
+     spot.fresh && /^(moments|meals)/.test(spot.sheet) &&

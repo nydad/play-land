@@ -1111,8 +1111,8 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel, autoRush, autoFresh 
   }
 
   // ── 켜고 끄기 ───────────────────────────────────────
-  function turn(on, mode = auto.mode, way = auto.way, from = null) {
-    Object.assign(auto, { on, mode, way, from, chosen: on && view === 'start' })
+  function turn(on, mode = auto.mode, way = auto.way, from = null, chosen = false) {
+    Object.assign(auto, { on, mode, way, from, chosen })
     put(autoKey, { on, mode, way, from })
     plan = null
     hands = lent = null
@@ -1178,7 +1178,8 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel, autoRush, autoFresh 
       auto.on ? '이대로 바꾸기' : view === 'start' ? '자동으로 켜 두기' : '자동으로 보기',
       () => {
         setClose()
-        turn(true, mode, way)
+        // 저장을 복원할 때도 view는 start다. 직접 누른 경우에만 다음 집에 넘긴다.
+        turn(true, mode, way, null, view === 'start')
         sfx('good')
         if (view === 'start') home(true)
       },
@@ -1255,7 +1256,10 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel, autoRush, autoFresh 
   const autoRoom = () =>
     auto.on && bar?.offsetHeight && view !== 'start' && view !== 'prologue' ? innerHeight - bar.getBoundingClientRect().top : 0
   // 다 키운 집에서 켜 둔 자동은 새 집을 시작할 때 끈다. 시작 화면에서 새로 켰으면 그대로 둔다.
-  const autoFresh = (old) => auto.on && !auto.chosen && old?.end && turn(false)
+  function autoFresh(old) {
+    if (auto.on && !auto.chosen && old?.end) turn(false)
+    auto.chosen = false
+  }
   function autoBoot() {
     const old = read(autoKey, null),
       kept = read('kipsi-speed', null)

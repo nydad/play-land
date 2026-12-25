@@ -345,8 +345,8 @@ function drawLines(hint = '', fresh = false) {
   const more = '<small class="fl-more" aria-hidden="true"><span>눌러서 계속 </span><i>▼</i></small>'
   $('book').classList.remove('crowd')
   $('book').classList.toggle('by-tap', tapOn())
-  // 한 장면으로 이어진 줄이 몇째 줄부터인가
-  const head = flow.lines.findLastIndex((l) => !l.with),
+  // 좁은 화면에서 내레이션이 뜨면 이어진 줄 하나만 남기도 한다. 그 줄이 새 첫 줄이다.
+  const head = Math.max(0, flow.lines.findLastIndex((l) => !l.with)),
     scene = flow.lines.length - head > 1
   $('caption').classList.toggle('scene', scene)
   // 여러 주의 일을 한 장에 모은 때. 요일 칸은 한 주만 보여 주므로 접고 그 자리까지 글과 그림이 쓴다.
@@ -375,7 +375,8 @@ function drawLines(hint = '', fresh = false) {
         }
         // 큰일이 터지기 전의 조짐. 이때 한 번 물어볼 수 있다.
         const ask = now && l.sign && signNow(s) && !autoOn() ? btn(`${icon('chat', 20)} ${askWords(s)}`, askNow, 'fl-ask') : ''
-        const when = scene && l.week && (i === head || l.week !== flow.lines[i - 1].week) && l.week !== flow.lines.at(i === head ? -1 : head).week ? `<small class="fl-when">${l.week}</small>` : ''
+        // 자동 진행에서 흐리게 남긴 지난 장면에는 이번 장면의 주차를 붙이지 않는다.
+        const when = here && scene && l.week && (i === head || l.week !== flow.lines[i - 1].week) && l.week !== flow.lines.at(i === head ? -1 : head).week ? `<small class="fl-when">${l.week}</small>` : ''
         return `<li class="${now ? 'now' : i >= head ? 'same' : 'past'}${l.sign ? ' sign' : ''}${sheet && here && ourLine(l) ? ' ours' : ''}">${when}${back}${clue}${now && fresh ? unrolled(l.text) : quoted(l.text)} ${here && l.note ? `<small class="fl-note">${l.note}</small>` : ''}${mark}${chips}${ask}${now && !hint ? more : ''}</li>`
       })
       .join('') +

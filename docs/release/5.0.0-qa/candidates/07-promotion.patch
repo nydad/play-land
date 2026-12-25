@@ -1,0 +1,11 @@
+--- a/game/story/stories-r.js
++++ b/game/story/stories-r.js
+@@ -17,7 +17,7 @@
+   // 한 번 더 도전하는 해에는 경력이 쌓여서 조금 더 잘 붙는다. 열 달 넘게 야근한 집도 그렇다.
+   const lateYears = (s) => s.history.filter((h) => h.role === 'work').length >= 10,
+     riseOdds = (s, base) => Math.min(0.95, base + (lateYears(s) ? 0.1 : 0) + (s.flags.rise ? 0.15 : 0)),
+-    riseSays = (base) => (s) => `열 번에 ${Math.round(riseOdds(s, base) * 10)}번은 승진해요`,
++    riseSays = (base) => (s) => `승진 가능성 ${Math.round(riseOdds(s, base) * 100)}%`,
+     // 붙었는지는 고른 날 정하고 12월에 듣는다. 그래서 뒷이야기도 여기서 고른다.
+     riseTry = (base) => (s) => {
+       const odds = riseOdds(s, base)

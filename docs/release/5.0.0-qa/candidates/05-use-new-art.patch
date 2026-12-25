@@ -1,0 +1,27 @@
+diff --git a/game/screen/art.js b/game/screen/art.js
+index 2fe0c144..9fd44905 100644
+--- a/game/screen/art.js
++++ b/game/screen/art.js
+@@ -4595,14 +4595,14 @@ const {
+   const builds = {
+     'mini-girl1': [1.5, 151],
+     'mini-boy1': [1.5, 152],
+-    'mini-girl2': [1.85, 160],
+-    'mini-boy2': [1.9, 167],
+-    'mini-girl3': [2.1, 163],
+-    'mini-boy3': [2.2, 175],
+-    'mini-girl4': [2.1, 163],
+-    'mini-boy4': [2.2, 176],
+-    'mini-parents': [2.15, 167],
+-    'mini-parents2': [2.1, 167],
++    'mini-girl2': [1, 160],
++    'mini-boy2': [1, 167],
++    'mini-girl3': [1, 163],
++    'mini-boy3': [1, 175],
++    'mini-girl4': [1, 163],
++    'mini-boy4': [1, 176],
++    'mini-parents': [1, 167],
++    'mini-parents2': [1, 167],
+     // 가만히 선 그림 넷(초6, 중1, 중3, 고2)과 고3의 겨울 그림. 학년 끝 화면과 무대에 나온다.
+     'grow:0': [1.4, 153],
+     'grow:1': [1.5, 158],

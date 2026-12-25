@@ -2,7 +2,8 @@
 //   node tests/smoke.mjs [달 수=12]
 //     --from 고3-6    시작 화면을 건너뛰고 그달부터. 그 앞은 셈으로만 빨리 지나간다. 재수-3 처럼 재수도 된다
 //     --only 휴대폰   하나만. 보통은 PC, 휴대폰, 그리고 1.0 저장을 이어 하는 '예전 저장'을 나란히 돌린다
-//     --size 낮은PC   PC 와 휴대폰 대신 이 크기로. 낮은PC, 큰PC, 작은휴대폰, 안드로이드휴대폰, 홈화면휴대폰
+//     --size 낮은PC   PC 와 휴대폰 대신 이 크기로. 낮은PC, 큰PC, 작은휴대폰, 안드로이드휴대폰, 홈화면휴대폰,
+//                     폴드가로태블릿, 폴드세로태블릿, 네모폴드태블릿, 네모폴드세로태블릿, 태블릿
 //     --seconds 55    이만큼 지나면 간 데까지만 보고 끝낸다
 //     --seed 3        다른 집, 다른 손버릇으로. 홀수는 졸업하고 짝수는 재수한다
 //     --end 전문대    마지막 가족회의에서 갈 길. 대학, 재수, 전문대, 다른길. '빈손'이면 낸 원서의 점수를 모두 0으로 바꿔
@@ -265,8 +266,34 @@ async function live(w, p, until, share, stops) {
     }
     await p.press(at.kind === 'end' ? roads[way] : null)
     step++
+    // 계절 카드를 고르는 중과 이야기를 읽고 난 뒤에 한 번씩 접었다 펴 본다. 손으로 들고 하는 기기에서만 한다.
+    if (w.folds?.[at.view] && !--w.folds[at.view]) {
+      await page.waitForTimeout(900)
+      await fold(w, label)
+    }
     await page.waitForTimeout(40)
   }
+}
+// 하던 도중에 폴드를 펴고 돌리고 접어 본다. 어느 폭에서도 넘치지 않고, 저절로 넘어가지 않고, 처음 크기로 돌아오면 고르던 것과 읽던 데가 그대로여야 한다.
+const folds = { '펴서 눕힌 폴드': { width: 816, height: 536 }, '펴서 세운 폴드': { width: 536, height: 780 }, '접은 폴드': { width: 344, height: 780 } }
+async function fold(w, label) {
+  const { page } = w,
+    // 막대와 숫자는 돌리는 사이에도 차오르므로 글과 단추만 견준다.
+    seen = () => page.evaluate(() => [document.getElementById('caption'), ...document.querySelectorAll('#under button, #paper button')].map((n) => n.innerText.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' / ')),
+    spot = ({ view, turn, week, left, kind, id }) => [view, turn, week, left, kind, id].join()
+  const from = spot(await stand(page)),
+    before = await seen()
+  for (const [name, size] of Object.entries({ ...folds, '처음 크기': w.size })) {
+    await page.setViewportSize(size)
+    await page.waitForTimeout(500)
+    w.at(`${label} 하다가 ${name}`)
+    await w.inspect()
+    if (shots) await w.shoot(`${label}-${name}`)
+    const at = spot(await stand(page))
+    if (at !== from) return w.wrong(`폭만 바꿨는데 다른 데로 넘어갔다. ${from} 에서 ${at}`)
+  }
+  const after = await seen()
+  if (after !== before) w.wrong(`접었다 펴고 돌아오니 하던 데가 달라졌다. 앞: ${before.slice(0, 160)} 뒤: ${after.slice(0, 160)}`)
 }
 // 이어하기를 누르면 화면이 덮였다가 걷히는 사이에 집이 열린다. 여섯 초가 지나도 안 열리면 단추가 듣지 않는 것이다.
 async function enter(page, button) {
@@ -324,6 +351,7 @@ const told = (stops) => {
 async function play(w, p, url) {
   const { page } = w,
     stops = {}
+  if (/(휴대폰|태블릿)$/.test(w.name)) w.folds = { season: 2, story: 1 }
   await page.goto(url)
   await page.waitForTimeout(700)
   w.at('시작 화면')

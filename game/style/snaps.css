@@ -36,15 +36,15 @@
   background: #ffe27a;
 }
 .sp-pop.sp-now {
-  animation: sp-pop 1.05s both;
+  animation: sp-pop 1.8s both;
 }
 @keyframes sp-pop {
   0% {
     opacity: 0;
     transform: translate(-50%, -50%) scale(1.25) rotate(4deg);
   }
-  12%,
-  82% {
+  8%,
+  88% {
     opacity: 1;
     transform: translate(-50%, -50%) rotate(-3deg);
   }
@@ -330,7 +330,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .sp-pop.sp-now {
-    animation-duration: 0.5s;
+    animation-timing-function: step-end;
   }
 }
 /* 넓은 화면에서는 읽는 종이가 휴대폰 화면 위에 놓인다 */

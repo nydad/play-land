@@ -21,6 +21,7 @@ public class MainActivity extends BridgeActivity {
     private static final int WEBVIEW_KNOWS_INSETS = 144;
     /** 게임이 이보다 늦게 떠도 시작 그림은 걷는다. */
     private static final long SPLASH_MOST_MS = 4000;
+    private static final int TURNS_FROM_DP = 520;
 
     private volatile boolean drawn = false;
 
@@ -39,7 +40,8 @@ public class MainActivity extends BridgeActivity {
         WebView web = bridge.getWebView();
         // 휴대폰의 글자 크기 설정은 웹뷰의 글자만 키우고 칸은 그대로 둔다. 글이 칸을 넘지 않게 게임이 정한 크기로 둔다.
         web.getSettings().setTextZoom(100);
-        // 게임의 ‘글자 크게’는 화면 폭(meta viewport)을 줄여서 키운다. 웹뷰는 이 둘을 켜야 그 폭을 따른다.
+        // 게임의 ‘글자 크게’는 화면 폭(meta viewport)을 줄여서 키운다. 펼친 폴드와 작은 태블릿에서는 반대로 폭을 넓게 적어 두 칸을 제대로 앉힌다.
+        // 웹뷰는 이 둘을 켜야 그 폭을 따른다.
         web.getSettings().setUseWideViewPort(true);
         web.getSettings().setLoadWithOverviewMode(true);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -55,10 +57,13 @@ public class MainActivity extends BridgeActivity {
         makeRoom(findViewById(android.R.id.content));
     }
 
-    /** 휴대폰은 세로로만, 태블릿과 펼친 폴더블은 돌리는 대로. */
+    /**
+     * 휴대폰은 세로로만, 태블릿과 펼친 폴더블은 돌리는 대로.
+     * 흔히 쓰는 600 으로 가르면 화면 확대를 크게 해 둔 갤럭시 폴드(펼치면 짧은 쪽이 540~590)가 휴대폰으로 잡혀, 눕혀 들어도 화면이 옆으로 선다.
+     */
     private void turnFor(int smallestWidthDp) {
         setRequestedOrientation(
-            smallestWidthDp >= 600 ? ActivityInfo.SCREEN_ORIENTATION_FULL_USER : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            smallestWidthDp >= TURNS_FROM_DP ? ActivityInfo.SCREEN_ORIENTATION_FULL_USER : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         );
     }
 

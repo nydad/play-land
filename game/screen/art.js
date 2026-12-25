@@ -76,6 +76,10 @@ const {
   bodyOf,
   cutCss,
   sheetCss,
+  // 자란 키만큼 몸을 늘인 온몸 그림
+  tallOf,
+  tallPic,
+  fitted,
 } = (() => {
   const W = 1120,
     H = 630,
@@ -1904,6 +1908,8 @@ const {
       seed: s.seed >>> 0, // | 0 은 요즘 시각을 음수로 만들어 담임의 칸 번호가 어긋난다
       area: s.area,
       sat: !!s.sat,
+      // 아이, 엄마, 아빠의 키(cm). 온몸 그림의 키와 등신이 여기서 나온다.
+      cm: typeof heightNow === 'function' ? heightNow(s, y) : [y < 4 ? 148 : y < 7 ? 160 : 168, 161, 173],
       // 새 그림의 열(초5–6, 중, 고, 스무 살)과 지금 그림의 열(초3–4, 초5–6, 중, 고)
       now: y < 4 ? 0 : y < 7 ? 1 : y < 10 ? 2 : 3,
       old: y < 2 ? 0 : y < 4 ? 1 : y < 7 ? 2 : 3,
@@ -4529,39 +4535,257 @@ const {
   const HIP = 332,
     FOOT = 423,
     CROWN = 112,
-    STRIDE = 118
+    STRIDE = 118,
+    // 서 있을 때 두 발의 벌어진 정도. 걸음을 이만큼에서 멈춘다.
+    STAND = 0.38
+  // 치마는 다리와 함께 밀지 않는다. 밀면 치맛단이 뾰족하게 접힌다. 칸마다 치맛단을 따라가는 점이다.
+  const skirts = {
+    'mini-girl2': ['184,349 198,355 226,364 244,363 262,357 276,348', '170,345 190,354 222,364 242,363 262,357 268,350'],
+    'mini-girl3': ['177,341 196,348 225,357 245,356 262,350 281,343', '164,340 186,348 220,358 240,357 262,350 278,342'],
+  }
   const tread = sheetOf(Math.ceil(CELL) + PADX * 2, Math.ceil(CELL))
-  // step 은 걸은 걸음 수. 정수에서 다리가 가장 벌어지고 그 가운데서 모인다. 0.43 이면 서 있는 몸이 된다.
+  // step 은 걸은 걸음 수. 정수에서 다리가 가장 벌어지고 그 가운데서 모인다. STAND 이면 서 있는 몸이 된다.
   // short 는 그림의 보폭을 얼마나 쓰는지다.
-  function strideOf(pose, step, rise, lift, short = 1) {
+  function strideOf(pose, step, rise, lift, short = 1, sheet = '', row = 0) {
     const turn = step % 2,
       cell = turn >= 0.5 && turn < 1.5 ? 1 : 0,
       open = Math.abs(1 - 2 * (step % 1)),
       closing = step % 1 < 0.5
     const img = pose(cell),
       g = tread.getContext('2d'),
-      [mid, back, front, fix] = legs[cell],
+      // 새 그림은 가랑이와 두 발의 자리를 그림에서 잰다.
+      own = fitted(sheet) && gauge(sheet, row + cell),
+      [mid, back, front, fix] = own ? own.leg : legs[cell],
+      top = own ? own.hip : HIP,
       up = Math.round(rise * (1 - open)),
-      hip = HIP - up
+      hip = top - up
     g.clearRect(0, 0, tread.width, tread.height)
     // 가까운 쪽 다리를 나중에 그린다.
     for (const fore of cell ? [1, 0] : [0, 1]) {
       const raised = closing === !fore ? lift * (1 - open) : 0,
-        grow = 1 + (up - raised) / (FOOT - HIP),
+        grow = 1 + (up - raised) / (FOOT - top),
         x = fore ? PADX + mid : 100,
         w = fore ? 270 - mid + 100 : PADX + mid - 100,
         pull = (mid - (fore ? front : back)) * (1 - open * short)
       for (let y = hip - 3; y < tread.height; y += 3) {
-        const from = HIP + (y - hip) / grow
+        const from = top + (y - hip) / grow
         if (from > CELL - 5) break
-        g.drawImage(img, x, from, w, 3 / grow, x + fix + (pull * (from - HIP)) / (FOOT - HIP), y, w, 3)
+        g.drawImage(img, x, from, w, 3 / grow, x + fix + (pull * (from - top)) / (FOOT - top), y, w, 3)
       }
     }
-    const waist = fix ? 215 : HIP
+    if (skirts[sheet] && !own) {
+      const hem = skirts[sheet][cell].split(' ').map((v) => v.split(',').map(Number))
+      g.save()
+      g.translate(PADX + fix, -up)
+      g.clip(new Path2D(`M${hem[0][0]},${HIP - 6}L${hem.join('L')}V${HIP - 6}Z`))
+      g.drawImage(img, -PADX, 0)
+      g.restore()
+    }
+    const waist = fix ? 215 : top
     g.drawImage(img, 0, 0, tread.width, waist, 0, -up, tread.width, waist)
-    for (let y = waist; y < HIP; y += 3)
-      g.drawImage(img, 60, y, 340, 3, 60 + (fix * (y - waist)) / (HIP - waist), y - up, 340, 3)
+    for (let y = waist; y < top; y += 3)
+      g.drawImage(img, 60, y, 340, 3, 60 + (fix * (y - waist)) / (top - waist), y - up, 340, 3)
     return tread
+  }
+  // ── 자라는 몸 ─────────────────────────────────────────
+  // 받은 온몸 그림은 초5도 고3도 부모도 머리가 큰 2.5등신이다. 머리는 그대로 두고 턱 아래만 늘여서 나이에 맞춘다.
+  // 시트마다 턱 아래를 몇 배로 늘이는지를 여기 한 곳에만 적는다. 등신이 맞는 새 그림이 오면 그 줄의 앞 수를 1로 바꾼다.
+  // 1이면 받은 그림을 그대로 쓰고, 정수리와 두 다리의 자리도 그림에서 잰다. 입, 가방, 치맛단을 고쳐 그리던 손질도 멈춘다.
+  // 뒤의 수는 그 시트를 입는 때의 보통 키(cm)다. 같은 시트라도 이보다 크면 조금 더, 작으면 조금 덜 늘인다.
+  const builds = {
+    'mini-girl1': [1.5, 151],
+    'mini-boy1': [1.5, 152],
+    'mini-girl2': [1.85, 160],
+    'mini-boy2': [1.9, 167],
+    'mini-girl3': [2.1, 163],
+    'mini-boy3': [2.2, 175],
+    'mini-girl4': [2.1, 163],
+    'mini-boy4': [2.2, 176],
+    'mini-parents': [2.15, 167],
+    'mini-parents2': [2.1, 167],
+    // 가만히 선 그림 넷(초6, 중1, 중3, 고2)과 고3의 겨울 그림. 학년 끝 화면과 무대에 나온다.
+    'grow:0': [1.4, 153],
+    'grow:1': [1.5, 158],
+    'grow:2': [1.42, 165],
+    'grow:3': [1.42, 169],
+    examcrowd: [1.34, 169],
+  }
+  const buildOf = (sheet, cell) => builds[sheet + ':' + (cell % 4)] || builds[sheet] || [1, 172]
+  const fitted = (sheet, cell = 0) => buildOf(sheet, cell)[0] === 1
+  // 새 그림의 정수리, 가랑이, 두 발의 자리를 투명도로 잰다. 걷는 두 칸은 다리 사이가 벌어져 있어서 아래에서 올라가며 두 다리가 만나는 높이를 찾는다.
+  const measures = new Map()
+  function gauge(sheet, cell) {
+    const key = sheet + cell
+    if (measures.has(key)) return measures.get(key)
+    if (!inHand.has(sheet)) return null
+    const n = Math.round(CELL),
+      g = sheetOf(n, n).getContext('2d'),
+      out = { top: 20, hip: 260, leg: legs[0] }
+    try {
+      pasteCell(g, sheet, cell, -PADX)
+      const dots = g.getImageData(0, 0, n, n).data,
+        runs = (y) => {
+          const list = []
+          for (let x = 0, from = -1; x <= n; x++) {
+            const inked = x < n && dots[(y * n + x) * 4 + 3] > 110
+            if (inked && from < 0) from = x
+            if (!inked && from >= 0) {
+              if (x - from > 5) list.push([from, x])
+              from = -1
+            }
+          }
+          return list
+        }
+      let y = 0
+      while (y < FOOT - 40 && !runs(y).length) y++
+      out.top = y
+      const feet = runs(FOOT - 14)
+      if (feet.length > 1) {
+        const mids = [feet[0], feet.at(-1)].map(([a, b]) => (a + b) / 2)
+        y = FOOT - 30
+        // 두 발 사이가 메워지는 높이가 가랑이다. 그보다 조금 위에서부터 다리로 친다.
+        const middle = (mids[0] + mids[1]) / 2,
+          apart = () => !runs(y).some(([a, b]) => a < middle && b > middle)
+        while (y > out.top + 60 && apart()) y--
+        out.hip = y - 12
+        const [a, b] = runs(y).find(([a, b]) => a < middle && b > middle) || mids
+        out.leg = [Math.round((a + b) / 2), Math.round(mids[0]), Math.round(mids[1]), 0]
+      }
+    } catch {}
+    measures.set(key, out)
+    return out
+  }
+  // 칸마다 정수리, 턱, 손끝, 신발이 시작되는 높이. 넷이 다르면 선 몸이고, 뒤의 둘이 같으면 책상이나 소파가 시작되는 높이다.
+  // 손끝이 없으면 웅크리거나 뛰는 몸이라 턱 아래를 고르게 늘인다. up 은 yearly.js 가 이어 붙인 만세 그림이다.
+  const walks = [112, 238, 344, 383],
+    joints = {
+      child: { 0: walks, 1: walks, 2: [112, 250, 312, 312], 3: [112, 264, 312, 312], 4: [112, 262, 312, 312], 5: [112, 226], 6: [112, 300], 7: [112, 312], up: [112, 238, 336, 392] },
+      'mini-parents': [walks, walks, [112, 240, 340, 394], [112, 262, 330, 330]],
+      'mini-parents2': [walks, walks, [112, 276], [112, 262, 330, 330]],
+      grow: [[163, 256, 346, 400], [151, 249, 358, 402], [119, 215, 340, 402], [98, 196, 330, 402]],
+      examcrowd: [[114, 203, 316, 390], [114, 203, 316, 390]],
+    }
+  // 키 차이는 실제보다 조금 크게 보여야 자란 것이 눈에 띈다. 172cm 가 1이다.
+  const tallOf = (cm) => clamp(1 + ((cm - 172) / 172) * 1.7, 0.62, 1.15)
+  // 그림 속 높이마다 머리에 견줘 몇 배로 늘일지 미리 더해 둔다. up(높이)는 그 자리가 발바닥에서 얼마나 위인지다.
+  const frames = new Map()
+  // 늘이지 않는 그림의 뼈대. 앉은 칸도 같은 줄 첫 칸에 선 사람의 키로 잰다.
+  function plainFrame(sheet, cell) {
+    const from = sheet.startsWith('mini') ? (sheet.startsWith('mini-parents') && cell > 3 ? 4 : 0) : cell,
+      top = gauge(sheet, from)?.top ?? 112
+    return { wide: 1, v: 1, tall: FOOT - top, up: (y) => FOOT - y, from: (h) => FOOT - h, span: () => 1 }
+  }
+  function bodyFrame(sheet, cell, cm) {
+    if (fitted(sheet, cell)) return plainFrame(sheet, cell)
+    const [base, usual] = buildOf(sheet, cell),
+      own = joints[sheet] || joints.child,
+      [top, chin, hand, shoe] = own[own.length ? (cell % 4) % own.length : cell],
+      // 선 몸의 머리와 몸 길이. 앉은 칸도 같은 사람이 선 키로 잰다.
+      stood = sheet.startsWith('mini') ? walks : [top, chin],
+      head = stood[1] - stood[0],
+      trunk = FOOT - stood[0] - head,
+      // 머리 크기는 그대로 두고 키가 큰 만큼 몸만 길어진다.
+      v = Math.max(1, (((head + trunk * base) * tallOf(cm)) / tallOf(usual) - head) / trunk),
+      key = [sheet, cell, v.toFixed(2)].join(),
+      old = frames.get(key)
+    if (old) return old
+    const wide = 1 + (v - 1) * 0.3,
+      part = (k) => 1 + (v - 1) * k,
+      sole = 1 + (wide - 1) * 0.55,
+      rate = new Float64Array(CELL + 2).fill(1)
+    // 허벅지부터 발목까지는 다른 곳을 늘이고 남은 만큼 늘인다. 그래야 선 키가 딱 맞는다.
+    const leg = (head + trunk * v - (chin - top) - (hand - 30 - chin) * part(0.95) - 30 * part(0.85) - (FOOT - shoe) * sole) / (shoe - hand || 1)
+    for (let y = Math.round(chin); y < rate.length; y++)
+      rate[y] =
+        hand == null
+          ? part(chin < 240 ? 0.92 : 0.72)
+          : shoe === hand
+            ? y < hand - 4 ? part(1) : part(0.42)
+            : y < hand - 30 ? part(0.95) : y < hand ? part(0.85) : y < shoe ? leg : sole
+    // 이음매가 보이지 않게 배율을 둘레와 섞는다.
+    const soft = rate.map((_, y) => {
+      let sum = 0
+      for (let i = -7; i <= 7; i++) sum += rate[Math.max(0, Math.min(rate.length - 1, y + i))]
+      return sum / 15
+    })
+    const sums = new Float64Array(soft.length)
+    for (let y = 1; y < sums.length; y++) sums[y] = sums[y - 1] + soft[y - 1]
+    const at = (y) => {
+      const i = Math.max(0, Math.min(sums.length - 2, Math.floor(y)))
+      return sums[i] + (y - i) * soft[i]
+    }
+    const foot = at(FOOT)
+    const out = {
+      wide,
+      v,
+      // 선 키. 앉거나 뛰는 칸도 같은 사람이 섰을 때의 키를 준다.
+      tall: head + trunk * v,
+      up: (y) => foot - at(y),
+      // 발바닥에서 h 만큼 위에 오는 그림 속 높이
+      from(h) {
+        const want = foot - h
+        let a = 0,
+          b = sums.length - 1
+        if (want <= 0) return want
+        if (want >= sums[b]) return b
+        while (b - a > 1) {
+          const m = (a + b) >> 1
+          if (sums[m] <= want) a = m
+          else b = m
+        }
+        return a + (want - sums[a]) / soft[a]
+      },
+      // 몸통과 다리는 옆으로도 조금 넓힌다. 턱 언저리에서 천천히 넓어진다.
+      // 신발까지 넓히면 광대 신발이 되어 발목 아래는 덜 넓힌다.
+      span: (y) => 1 + (wide - 1) * step(chin - 14, chin + 34, y) * (shoe > hand ? 1 - 0.45 * step(shoe - 30, shoe, y) : 1),
+    }
+    frames.set(key, out)
+    return out
+  }
+  // 온몸 그림 한 칸을 늘여 그린다. img 는 칸의 그림이고 [ox, oy] 는 그 그림의 왼쪽 위가 칸의 어디인지다.
+  // x, foot 은 발 가운데가 닿을 자리, k 는 머리의 배율이다. bend 는 높이(0–1)마다 밀 거리다.
+  function drawTall(g, img, frame, x, foot, k, { flip = false, bend = null, ox = -PADX, oy = 0, gap = 3 } = {}) {
+    g.save()
+    g.imageSmoothingEnabled = true
+    g.translate(x, 0)
+    if (flip) g.scale(-1, 1)
+    const last = oy + img.height,
+      source = (v) => {
+        const y = frame.from((foot - v) / k)
+        if (!bend) return [0, y]
+        const [dx, dy] = bend(1 - y / CELL)
+        return [dx, frame.from((foot - v + dy) / k)]
+      },
+      end = Math.ceil(foot - frame.up(CELL) * k)
+    let v = Math.floor(foot - frame.up(0) * k) - 12,
+      [dx, y] = source(v)
+    for (; v < end; v += gap) {
+      const [nx, ny] = source(v + gap),
+        a = Math.max(y, oy),
+        b = Math.min(ny, last)
+      if (b > a) {
+        const w = frame.span((a + b) / 2) * k,
+          // 그림의 끝에 걸친 띠는 걸친 만큼만 그린다.
+          top = v + ((a - y) / (ny - y)) * gap,
+          high = ((b - a) / (ny - y)) * gap
+        g.drawImage(img, 0, a - oy, img.width, b - a, (ox - CELL / 2) * w + dx, top, img.width * w, high)
+      }
+      dx = nx
+      y = ny
+    }
+    g.restore()
+  }
+  // 늘인 그림을 한 장으로 구워 준다. 무대와 학년 끝 화면(yearly.js)이 쓴다. x, foot 은 구운 그림에서 발 가운데의 자리다.
+  function tallPic(img, sheet, cell, cm, off) {
+    const frame = bodyFrame(sheet, cell, cm)
+    const armed = frame.v > 1 && (cell === 5 || cell === 'up')
+    if (armed) img = reach(img, armsOf(frame.v), off)
+    const c = sheetOf(Math.ceil(CELL * frame.wide) + 8, Math.ceil(frame.up(0) - frame.up(CELL)) + 8),
+      out = { pic: c, x: c.width / 2, foot: Math.round(frame.up(0)) + 4, tall: frame.tall }
+    // 칸의 어느 자리가 구운 그림의 어디로 갔는지. 손에 물건을 쥐여 줄 때 쓴다.
+    out.spot = (x, y) => [out.x + (x - CELL / 2) * frame.span(y), out.foot - frame.up(y - (armed && y < 196 ? 44 * (armsOf(frame.v) - 1) : 0))]
+    drawTall(c.getContext('2d'), img, frame, out.x, out.foot, 1, { ox: off[0], oy: off[1], gap: 1 })
+    return out
   }
   // 온몸 그림은 늘 웃으며 걷는다. 시무룩한 장면에서는 입을 다물린다. 입 가운데의 자리다.
   const smiles = {
@@ -4596,16 +4820,38 @@ const {
     hushed.set(img, c)
     return c
   }
+  // 만세 하는 칸은 팔이 머리 옆에 있어 턱 아래만 늘이면 팔이 짧아진다. 머리 바깥쪽의 팔뚝만 위로 늘인다. by 는 몇 배로 늘일지다.
+  // [ox, oy] 는 그림의 왼쪽 위가 칸의 어디인지다.
+  function reach(img, by, [ox, oy] = [-PADX, 0]) {
+    const c = sheetOf(img.width, img.height),
+      g = c.getContext('2d'),
+      [wrist, elbow] = [196 - oy, 240 - oy],
+      high = elbow - wrist
+    for (let x = 0; x < img.width; x += 2) {
+      const far = Math.abs(x + ox - 222),
+        up = high * (by - 1) * step(56, 78, far)
+      if (up < 1) {
+        g.drawImage(img, x, 0, 2, elbow, x, 0, 2, elbow)
+        continue
+      }
+      g.drawImage(img, x, up, 2, wrist - up, x, 0, 2, wrist - up)
+      g.drawImage(img, x, wrist, 2, high, x, wrist - up, 2, high + up)
+    }
+    g.drawImage(img, 0, elbow, img.width, img.height - elbow, 0, elbow, img.width, img.height - elbow)
+    return c
+  }
   // 뛰는 칸에는 책가방이 없다. 걷는 칸의 가방 옆자락을 등 뒤에 끼워 준다.
   const bagged = new WeakMap()
-  function shoulder(img, from, tint) {
+  const armsOf = (v) => 1 + (v - 1) * 0.85
+  function shoulder(img, from, tint, v) {
     if (bagged.has(img)) return bagged.get(img)
-    const c = sheetOf(img.width, img.height),
+    let c = sheetOf(img.width, img.height),
       g = c.getContext('2d')
     g.fillStyle = mix2(INK, tint)
     g.fillRect(PADX + 168, 301, 24, 5)
     g.drawImage(from, PADX + 136, 238, 30, 66, PADX + 161, 236, 30, 66)
     g.drawImage(img, 0, 0)
+    if (v > 1) c = reach(c, armsOf(v))
     bagged.set(img, c)
     return c
   }
@@ -4621,15 +4867,25 @@ const {
     sleepy: [1.2, 5],
   }
   const miniTime = (p, now) => (p.still ? 0 : (now - p.born - p.held) / 1000)
-  function miniSize(a, p, y, z) {
-    const grown = a.role === 'child' ? [0.86, 0.94, 1, 1][p.o.now] : 1.03,
-      high = groundOf(p.tableau).tall * H * z * grown * (1 + (y - 0.96) * 2.2)
-    return (Math.min(high, seen.h * 0.8) * CELL) / (FOOT - CROWN)
+  const cmOf = (a, o) => (a.role === 'child' ? o.cm[0] : (a.role === 'me') === o.mom ? o.cm[1] : o.cm[2])
+  // 온몸 그림 한 사람의 뼈대와 크기. k 는 머리의 배율, foot 은 걸음과 그림자를 재는 몸의 너비다.
+  function miniSize(a, p, y, z, cell = 0) {
+    const cm = cmOf(a, p.o),
+      sheet = miniSheet(a.role, p.o),
+      frame = bodyFrame(sheet, rowOf(a.role, p.o) + cell, cm),
+      high = groundOf(p.tableau).tall * TALL * H * z * tallOf(cm) * (1 + (y - 0.96) * 2.2),
+      k = Math.min(high, seen.h * ROOF * Math.min(1, tallOf(cm))) / frame.tall
+    return { frame, k, size: k * CELL, foot: k * CELL * frame.wide }
   }
+  // 배경에 견준 키를 얼마나 키우고, 배경에 얼마나 다가가서 볼지. 휴대폰에서도 사람이 먼저 보이게 한다.
+  const TALL = 1.2,
+    NEAR = 0.88,
+    // 머리가 위에 걸리지 않는 가장 큰 키
+    ROOF = 0.84
   // 온몸 그림일 때 배경의 어디를 얼마나 크게 볼지. 바닥이 보이게 아래에 맞추고, 걷는 사람을 따라 옆으로 간다.
   function viewOf(p, now) {
     // 바닥에 앉으면 작아지므로 조금 다가가서 본다.
-    const wide = groundOf(p.tableau).wide * (p.small === 'low' ? 0.8 : 1),
+    const wide = groundOf(p.tableau).wide * NEAR * (p.small === 'low' ? 0.86 : 1),
       way = p.way,
       t = miniTime(p, now),
       go = p.small === 'go',
@@ -4642,14 +4898,15 @@ const {
     let left
     if (go) {
       const lead = p.cast.find((a) => a.role === 'child') || p.cast.at(-1),
-        full = (STRIDE * miniSize(lead, p, (way.y0 + way.y1) / 2, z)) / CELL / (W * z)
+        apart = fitted(miniSheet(lead.role, p.o)) && gauge(miniSheet(lead.role, p.o), rowOf(lead.role, p.o))?.leg,
+        full = ((apart ? apart[2] - apart[1] : STRIDE) * miniSize(lead, p, (way.y0 + way.y1) / 2, z).foot) / CELL / (W * z)
       // 짧은 길은 보폭을 줄여 종종걸음으로 간다.
-      way.short ??= clamp(Math.abs(way.x1 - way.x0) / full / 4.43, 0.6, 0.86)
+      way.short ??= clamp(Math.abs(way.x1 - way.x0) / full / (4 + STAND), 0.6, 0.86)
       const reach = full * way.short,
         [brisk, rise] = gaits[p.tableau.face] || [1.75, 8],
         // 서 있는 몸으로 끝나도록 걸음 수를 맞춘다.
-        far = (Math.abs(way.x1 - way.x0) / reach + way.beat - 0.43) / 2,
-        all = Math.max(1, Math.round(far)) * 2 + 0.43 - way.beat,
+        far = (Math.abs(way.x1 - way.x0) / reach + way.beat - STAND) / 2,
+        all = Math.max(1, Math.round(far)) * 2 + STAND - way.beat,
         // 글이 길면 걸음을 늦춰 다 읽을 때쯤 닿는다.
         pace = clamp(all / ((way.span ??= p.tableau.span) - 0.8), Math.max(1.2, brisk * 0.72), brisk),
         over = all / pace + 0.25,
@@ -4661,7 +4918,8 @@ const {
       if (way.from == null) way.x0 = way.x1 - way.dir * all * reach
       way.x = way.x0 + way.dir * step * reach
       way.y = way.y0 + (way.y1 - way.y0) * done
-      const from = kept ?? leftAt(way.x0, 0.2),
+      // 뒤따르는 식구까지 처음부터 다 보이게 한다.
+      const from = kept ?? leftAt(way.x0, 0.2 + 0.17 * (p.cast.length - 1)),
         to = leftAt(way.x1, 0.62)
       left = from + (to - from) * done * done * (3 - 2 * done)
     } else left = kept ?? leftAt(way.x, 0.42)
@@ -4705,14 +4963,14 @@ const {
       row = rowOf(a.role, p.o),
       way = p.way,
       flip = way.dir < 0,
-      size = miniSize(a, p, way.y, view.z),
-      k = size / CELL,
+      [first, second] = posesOf(a.role, p.act),
+      { k, size, foot: girth, frame: standing } = miniSize(a, p, way.y, view.z),
       t = miniTime(p, now) + (kid ? 0 : 0.7)
     // 작은 그림은 어두운 배경에 묻히기 쉬워 장소의 빛을 반만 입힌다.
     const tint = halfOf(lightOn(p, spot)),
       rim = beamOn(p, spot, flip),
       shut = kid ? glum.has(p.tableau.face) : !!p.tableau.tone,
-      mouth = smiles[kid ? sheet : sheet + row]
+      mouth = !fitted(sheet) && smiles[kid ? sheet : sheet + row]
     const pose = (n) => {
       const img = bake(sheet, row + n, { tint, rim })
       return shut && mouth && n < 2 ? hush(img, mouth, tint) : img
@@ -4720,9 +4978,8 @@ const {
     // 여럿이 걸으면 아이가 앞서고 부모가 반걸음 뒤에서 따라간다.
     const ahead = (b) => b !== a && (b.role === 'child' || a.role === 'partner'),
       rank = kid ? 0 : p.cast.filter(ahead).length,
-      x = view.x + way.x * W * view.z - way.dir * rank * size * 0.44,
+      x = view.x + way.x * W * view.z - way.dir * rank * girth * 0.4,
       ground = view.y + (way.y - rank * 0.006) * H * view.z
-    const [first, second] = posesOf(a.role, p.act)
     let cell = first,
       air = 0,
       wide = { desk: 0.29, low: 0.19 }[p.small] || 0.15,
@@ -4730,10 +4987,10 @@ const {
       bend = null
     if (p.small === 'go' && (way.moving || p.still) && !halted()) {
       // 다리 길이가 달라도 함께 가도록 걸음 수를 맞춘다.
-      const own = miniSize(p.cast.find((b) => b.role === 'child') || p.cast.at(-1), p, way.y, view.z) / size,
-        all = Math.max(1, Math.round((way.all * own - 0.43) / 2)) * 2 + 0.43,
+      const own = miniSize(p.cast.find((b) => b.role === 'child') || p.cast.at(-1), p, way.y, view.z).foot / girth,
+        all = Math.max(1, Math.round((way.all * own - STAND) / 2)) * 2 + STAND,
         beat = kid || own === 1 ? way.step : way.done * all
-      img = strideOf(pose, beat, way.rise, 12, way.short)
+      img = strideOf(pose, beat, way.rise, 12, way.short, sheet, row)
       wide += 0.05 * Math.abs(1 - 2 * (beat % 1))
     } else if (p.act === 'cheer' || (!way.moving && hops(a.role, p.act, p.tableau.face))) {
       // 무릎을 굽혔다가 뛰어오르고, 내려앉아 한숨 돌린다.
@@ -4741,14 +4998,14 @@ const {
         up = clamp((c - 0.16) / 0.6)
       if (up > 0 && up < 1) {
         air = 4 * up * (1 - up)
-        img = shoulder(pose(5), pose(0), tint)
+        img = fitted(sheet) ? pose(5) : shoulder(pose(5), pose(0), tint, standing.v)
       } else {
         const squat = c < 0.16 ? c / 0.16 : Math.max(0, 1 - (c - 0.76) / 0.16)
         cell = 0
-        img = strideOf(pose, 0.43, 6, 0)
+        img = strideOf(pose, STAND, 6, 0, 1, sheet, row)
         bend = (u) => [0, squat * 15 * u]
       }
-    } else if (cell === 0) img = strideOf(pose, 0.43, 6, 0)
+    } else if (cell === 0) img = strideOf(pose, STAND, 6, 0, 1, sheet, row)
     // 졸다가 고개를 번쩍 드는 짧은 동안은 눈을 뜬 그림으로 바꾼다.
     else img = pose(p.act === 'doze' && !p.still && t % 3.3 > 2.56 ? second : cell)
     if (!bend && !p.still && !air && !(p.small === 'go' && way.moving && !halted())) {
@@ -4762,20 +5019,15 @@ const {
     ]) {
       pen.globalAlpha = dark * (1 - air * 0.35)
       pen.beginPath()
-      pen.ellipse(x, ground, size * wide * grow * (1 - air * 0.3), size * 0.028 * grow, 0, 0, 7)
+      pen.ellipse(x, ground, girth * wide * grow * (1 - air * 0.3), girth * 0.028 * grow, 0, 0, 7)
       pen.fill()
     }
     pen.globalAlpha = 1
-    const base = ground + (CELL - FOOT) * k - air * size * 0.17
-    const stand = () => {
-      if (bend) return drawStrips(pen, img, x, base, size, flip, bend)
-      pen.save()
-      pen.translate(x, base - size)
-      if (flip) pen.scale(-1, 1)
-      pen.imageSmoothingEnabled = true
-      pen.drawImage(img, -size / 2 - PADX * k, 0, img.width * k, img.height * k)
-      pen.restore()
-    }
+    const frame = cell === 0 && !air ? standing : bodyFrame(sheet, row + (air ? 5 : cell), cmOf(a, p.o)),
+      // 큰 아이가 뛰어도 손끝이 화면 위로 나가지 않게 뛰는 높이를 줄인다.
+      leap = clamp(ground - frame.up(150 - 44 * (armsOf(frame.v) - 1)) * k - seen.y - 8, standing.tall * k * 0.02, standing.tall * k * 0.2),
+      sole = ground - air * leap
+    const stand = () => drawTall(pen, img, frame, x, sole, k, { flip, bend })
     if (groundOf(p.tableau).wet) {
       pen.save()
       pen.beginPath()
@@ -4794,7 +5046,7 @@ const {
       k,
       f: null,
       dir: way.dir,
-      crown: base - size + m.top * k,
+      crown: sole - frame.up(m.top) * k,
       face: x + (m.mid - CELL / 2) * k * way.dir,
       age: now - p.born,
       small: true,
@@ -5108,7 +5360,7 @@ const {
         const [z, x, y] = view ? [view.z, view.x, view.y] : [zoom, -W * (zoom - 1) * slide, down - H * (zoom - 1) * 0.6],
           unit = W / 557,
           back = (n, off) => (n - off) / z / unit,
-          people = alone ? [] : p.cast.map((a) => (view ? [view.x + p.way.x * W * view.z, 0.2 * miniSize(a, p, p.way.y, view.z)] : [standAt(p, a).x, 0.35 * standAt(p, a).size]))
+          people = alone ? [] : p.cast.map((a) => (view ? [view.x + p.way.x * W * view.z, 0.2 * miniSize(a, p, p.way.y, view.z).foot] : [standAt(p, a).x, 0.35 * standAt(p, a).size]))
         pen.save()
         pen.setTransform(z, 0, 0, z, x, y)
         homeShelf.stage(pen, {
@@ -6369,5 +6621,8 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
     bodyOf,
     cutCss,
     sheetCss: crop,
+    tallOf,
+    tallPic,
+    fitted,
   }
 })()

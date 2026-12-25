@@ -28,7 +28,7 @@ const grannyIll = (s) => ['good', 'bad'].includes(s.affairs?.granny) && truthOf(
     byWhy = (texts) => (s) => texts[why(s)]
 
   affairs.granny = {
-    name: '같은 말 하시는 할머니',
+    name: '자꾸 깜빡하시는 할머니',
     who: 'me',
     kind: 'home',
     open: 'w-granny-open',
@@ -124,7 +124,7 @@ const grannyIll = (s) => ['good', 'bad'].includes(s.affairs?.granny) && truthOf(
     // 깜빡하시는 집에서도 그대로 말이 되는 줄과 남의 할머니 줄은 남긴다.
     mute: /^(?!.*(?:살이 쏙 빠졌|갈비를 자꾸|배부르다고 해도|몇 번을 말씀|세 번째 같은 글|천장만 나온다|재작년 떡|아랫목|할머니 댁에서도|할머니 말투|할머니 생신|할머니 나오는 데|동네 할머니|옆집 할머니|윗집 할머니|시장 할머니|할머니들|고추 널던|앞차가)).*할머니/,
     muteOn: grannyIll,
-    scar: ['할머니 걱정이 남은 집', '할머니를 챙기느라 내 체력이 쉽게 떨어져요. ‘우리 둘을 챙긴다’를 고르면 나아져요.'],
+    scar: ['할머니 챙기다 지친 몸', '할머니를 챙기느라 내 체력이 쉽게 떨어져요. ‘우리 둘을 챙긴다’를 고르면 나아져요.'],
     wake: {
       good: [
         { if: (s) => why(s) !== 'pills', t: '할머니가 전화를 끊고 금방 또 거셨다. 이제는 안 놀라고 “네, 먹었어요” 한다. 옆에서 {아이}도 큰 소리로 먹었다고 거들었다.', place: 'living', who: 'me', face: 'home', run: 'phone' },

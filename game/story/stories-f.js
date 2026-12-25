@@ -1993,7 +1993,7 @@ const storiesF = [
     face: 'shy',
     tone: 'listen',
     alarm: 'talk',
-    title: '빌려 간 지우개를 안 돌려받는단다',
+    title: '빌려준 지우개를 안 돌려받는단다',
     text: (s) =>
       '분식집에서 {아이}이/가 묻지도 않은 얘기를 꺼냈다. ' +
       (s.affairs?.leak != null

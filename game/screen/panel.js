@@ -1179,7 +1179,7 @@ const {
     부부: (s) => [
       [apart(s), '따로 지내서'],
       [s.현금 < 0, '돈 때문에'],
-      [putOff(s, 'us') >= 5, `둘이 외출한 지 ${putOff(s, 'us')}달 돼서`],
+      [putOff(s, 'us') >= 5, `둘이 외출한 지 ${monthsWord(putOff(s, 'us'))} 돼서`],
       [s.role === 'work', '야근 때문에'],
     ],
   }
@@ -1384,7 +1384,7 @@ const {
     if (months < 3) return weeks + '주 남았어요'
     const y = Math.floor(months / 12),
       m = months % 12
-    return [y && y + '년', m && m + (y ? '개월' : '달')].filter(Boolean).join(' ') + ' 남았어요'
+    return [y && y + '년', m && (y ? m + '개월' : monthWords[m] + ' 달')].filter(Boolean).join(' ') + ' 남았어요'
   }
   // 졸업이나 방학은 고비가 아니라 그냥 오는 날이다. 시험 앞에서만 지금 이대로면 어디쯤인지 함께 적는다.
   const easyDay = /졸업|방학|끝나는 날|가족회의/
@@ -2192,7 +2192,7 @@ const {
         return `<li data-on="${r.lv ? 1 : 0}">${pic(slotIcon('hobby:' + r.hobby), 22)}<b>${r.name}</b>${giftDay.pips(r.lv)}<em>${r.did} ${r.n}번</em><small>${now}${tell(s, way)}${next}</small></li>`
       })
     rows.push(`<li data-on="1">${pic(slotIcon('self:1'), 22)}<b>공부</b><i></i><em>공부한 저녁 ${study}번</em><small>학원, 과외, 혼자 공부를 합쳤어요. 이 저녁은 과목 실력에 들어갔어요.</small></li>`)
-    return section(tell(s, '{아이}이/가 할 줄 아는 것'), list('fp-list fp-powers', rows), '취미 저녁이 쌓이면 힘이 돼요. 세 달마다 무슨 취미를 시킬지 고를 수 있어요.')
+    return section(tell(s, '{아이}이/가 할 줄 아는 것'), list('fp-list fp-powers', rows), '취미를 오래 하면 아래 힘이 한 단계씩 올라가요. 세 달마다 무슨 취미를 시킬지 고를 수 있어요.')
   }
   const calledBy = (s) => {
     const nick = typeof gifts === 'undefined' ? '' : gifts.nick(s)
@@ -2263,6 +2263,20 @@ const {
       `style="--zero:${(-lo / span) * 100};--n:${items.length}">${cols}</div></div>`
     )
   }
+  // 통장이 마이너스면 무슨 일이 생기는지. 벌써 벌어진 줄에는 색이 들어온다. 넉넉한 집에서는 접어 둔다.
+  function redBox(s) {
+    if (finished(s) || year(s) >= 10) return ''
+    const rows = redSteps(s)
+        .map(([at, text]) => {
+          const on = at ? s.현금 < -at : s.현금 < 0
+          return `<li${on ? ' class="on"' : ''}><b>${at ? man(-at) + ' 아래' : '마이너스가 되면'}</b><span>${tell(s, text)}</span></li>`
+        })
+        .join(''),
+      box = `<ol class="fp-red">${rows}</ol>`
+    return s.현금 < 300 ? section('통장이 마이너스면', box) : more('통장이 마이너스가 되면 어떻게 돼요?', box)
+  }
+  // 이 집을 시작한 달보다 두 사람 월급이 얼마나 올랐나
+  const paidMore = (s) => sum(s.salary) - sum(presets[s.family.diff].salary)
   function pageHome(s) {
     const money = monthMoney(s, true),
       come = money.rows.filter(([, v]) => v > 0),
@@ -2318,12 +2332,14 @@ const {
             'total ' + (money.net < 0 ? 'down' : 'up'),
           ),
         [
+          paidMore(s) > 0 && `월급은 처음보다 ${paidMore(s)}만 원 올랐어요. 해마다 3월에 조금씩 오르고, 승진하면 더 올라요.`,
           bill && `이번 달은 ${bill[0]}${particle(bill[0], '으로/로')} ${bill[1]}만 원이 더 나가요.`,
           s.fund && !s.fund.closed && looseSpending(s) >= 10 && '통장에 3천만 원이 넘게 있으면 씀씀이도 커져요. 대학 통장으로 옮긴 돈은 안 새요.',
         ]
           .filter(Boolean)
           .join(' '),
       ) +
+      redBox(s) +
       section('지난 열두 달', chart) +
       section(
         '집과 빚',

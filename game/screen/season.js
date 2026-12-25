@@ -1087,7 +1087,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     <div class="sn-tired">
       <span class="sn-cap"></span><span class="sn-num"></span>
       <div class="sn-track" style="--zone:${ill}%">
-        <i class="sn-zone">탈 나요</i><i class="sn-trail"></i><i class="sn-from">지금</i>
+        <i class="sn-zone">위험</i><i class="sn-trail"></i><i class="sn-from">지금</i>
         <span class="sn-face"></span>
       </div>
       <span class="sn-cap sn-cap2"></span><span class="sn-num2"></span>
@@ -1212,8 +1212,8 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     const cash = box.querySelector('[data-cell="cash"]')
     cash.dataset.way = f.net < 0 ? 'down' : 'up'
     // 화살표를 붙이면 '모자란 돈이 줄었다'로도 읽힌다. 남는지 모자라는지 말로 적는다.
-    cash.querySelector('.sn-cap').innerHTML = '통장<span>, 월평균</span>'
-    cash.querySelector('b').innerHTML = f.net ? `${Math.abs(f.net)}만 원 <span>${f.net < 0 ? '모자라요' : '남아요'}</span>` : '0원 안팎'
+    cash.querySelector('.sn-cap').innerHTML = '통장<span>, 한 달에</span>'
+    cash.querySelector('b').innerHTML = `${Math.abs(f.net)}만 원 <span>${f.net < 0 ? '모자라요' : '남아요'}</span>`
     // 남으면 돈이 쌓이고, 모자라면 그만큼 빈자리가 보인다.
     const heap = limit(Math.ceil(Math.abs(f.net) / 25), 1, 7)
     if (cash.dataset.heap !== heap + cash.dataset.way)
@@ -1307,11 +1307,11 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     const goal = typeof aimThen === 'function' ? aimThen(s, f.growth, v.keep ? 12 : 3) : null
     row.toggleAttribute('data-aim', !!goal)
     if (goal) {
-      const move = goal.still ? '' : ` <b>${goal.move > 0 ? '▲ 가까워져요' : goal.move < 0 ? '▼ 멀어져요' : '그대로예요'}</b>`
+      const move = goal.still ? '' : ` <b>${goal.move > 0 ? '▲ 가까워져요' : goal.move < 0 ? '▼ 멀어져요' : '변화 없음'}</b>`
       row.querySelector('.sn-road').innerHTML = aimWay(s, goal, 26, 36)
       row.querySelector('.sn-aim').innerHTML = `<b>${goal.school}</b>`
       row.querySelector('.sn-rank').dataset.way = way(goal.move, 1)
-      row.querySelector('.sn-rank').innerHTML = goal.waiting ? '발표를 기다려요' : goal.word + move
+      row.querySelector('.sn-rank').innerHTML = goal.waiting ? '발표를 기다려요' : goal.word + (move && !goal.move ? ',' : '') + move
       return
     }
     const look = ladder(s, paceOf(f), v.keep ? 12 : 3),
@@ -1349,6 +1349,8 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
   const eases = (kind, key) => troubles().find((t) => t.help[kind]?.includes(key))
   const aidWords = { affair: '큰일이 잦아들어요', scar: '남은 걱정이 나아져요', spell: '힘든 때가 빨리 지나가요' }
   const slideAid = { couple: '부부가 더 안 멀어져요', bond: '아이와 더 안 멀어져요', will: '의욕이 더 안 떨어져요' }
+  // 카드가 아주 좁은 화면에는 이 짧은 말만 보인다.
+  const aidBrief = (t) => (t.kind === 'slide' ? { couple: '부부에 도움', bond: '사이에 도움', will: '의욕에 도움' }[t.id] : t.kind === 'affair' ? '큰일에 도움' : '걱정에 도움')
   const easing = () => troubles().length > 0 && troubles().every(eased)
   // 고른 카드로 어떻게 되는지 한 줄. 챙길 때와 모른 척할 때
   const easeWords = {
@@ -1405,14 +1407,14 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     if (c.only) return onceHtml(c, fact, i)
     const body = `${magnet}
       ${c.wished ? `<span class="sn-peek">${face('child', 'giggle', 52)}<em>${wishWord}</em></span>` : ''}
-      ${was ? `<span class="sn-was">지난${pastSeason()}</span>` : ''}
-      ${late ? `<span class="sn-was sn-late" data-late="${c.since > 8 ? 2 : 1}">${longAgo(c.since)} 미룸</span>` : ''}
+      ${was ? `<span class="sn-was">지난${pastSeason()}에 고름</span>` : ''}
+      ${late ? `<span class="sn-was sn-late" data-late="${c.since > 8 ? 2 : 1}">${longAgo(c.since).replace('달째', '달')} 안 고름</span>` : ''}
       ${vowCard.flag(kind, c)}
-      ${globalThis.asks?.tag?.(s, kind, c.key, ...starCost(kind, c)) || ''}
+      ${globalThis.asks?.tag?.(s, kind, c.key, ...starMark(kind, c)) || ''}
       <span class="sn-pic">${art(c.key)}</span>
       <b>${c.name}</b>
       ${dealt(fact.good || named(c.good), fact.bad || named(c.bad))}
-      ${helps ? `<span class="sn-aid"><span>${aidOn(helps)}</span><i>힘이 돼요</i></span>` : ''}`
+      ${helps ? `<span class="sn-aid"><span>${aidOn(helps)}</span><i>${aidBrief(helps)}</i></span>` : ''}`
     return knob('sn-card', kind, c.key, body, `${picked(cardKey(kind) === c.key)} ${waits(kind) ? 'disabled' : ''} style="--i:${i}"`)
   }
   // 고른 카드는 자석으로 냉장고에 붙는다.
@@ -1430,7 +1432,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     return !n ? '돈은 안 들어요' : back ? sum + (price ? '이 생겨요' : ' 덜 나가요') : '드는 돈 ' + sum
   }
   // 고르면 그 자리에서 움직이는 숫자(once.js 의 onceMoves)
-  const moveNames = { 열정: '의욕', 신뢰: '사이', 피로: '피곤', 성실: '꾸준함', 자율: '스스로', 체력: '내 체력', 예민: '내 짜증', 정보: '입시 정보', 행운: '수능 운', 표현: '예체능' }
+  const moveNames = { 열정: '의욕', 신뢰: '나와 사이', 피로: '피곤함', 성실: '꾸준함', 자율: '스스로 하기', 체력: '내 체력', 예민: '내 짜증', 정보: '입시 정보', 행운: '수능 운', 표현: '예체능' }
   const movesOf = (only) => {
     const chip = ([k, n]) => `<i data-good="${goodOf(k, n)}">${k === '다른신뢰' ? say('{짝} 사이') : moveNames[k] || k}\u00a0${n > 0 ? '+' : '−'}${Math.abs(n)}</i>`
     return onceMoves(s, only)
@@ -1444,7 +1446,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     const cost = costOf(c.only, true)
     const body = `${magnet}
       <span class="sn-ribbon">이번 ${nowSeason()}에만</span>
-      ${globalThis.asks?.tag?.(s, 'dir', c.key, ...starCost('dir', c)) || ''}
+      ${globalThis.asks?.tag?.(s, 'dir', c.key, ...starMark('dir', c)) || ''}
       <span class="sn-pic">${onlyArt(c.only)}</span>
       <span class="sn-cost1">${cost}</span>
       <b>${c.name}</b>
@@ -1536,7 +1538,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
       look = `data-kind="${locked(d) ? 'lesson' : kindOf(key)}" style="--d:${d}"`
     // 아이가 정한 저녁에는 아이 도장이 찍혀 있다. 누르면 아이가 대답한다.
     if (own) {
-      const stamp = `<em class="sn-own">${face('child', 'proud', 22)}내가 정함</em>`
+      const stamp = `<em class="sn-own">${face('child', 'proud', 22)}아이가 정함</em>`
       return off
         ? `<span class="${name}" data-own="1" ${look}>${body}${stamp}</span>`
         : knob(name, 'night', d, body + stamp, `data-own="1" ${look} aria-label="${say('토요일은 {아이}이/가 정했어요')}"`)
@@ -1558,7 +1560,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
       const over = lessonCount(board) - comfort(s),
         tight = over < 0 ? 0 : over + 1,
         more = v.sheet || !sameDir() || !sameBoard(board, plannedBoard()) ? 0 : refill(),
-        [mood, line] = more ? ['home', `${count[more]} 칸에 뭘 더 넣은 거야?`] : v.asks || murmur(board),
+        [mood, line] = more ? ['home', '빈 저녁에 뭘 더 넣은 거야?'] : v.asks || murmur(board),
         than = v.asks ? '' : thanLine()
       if (tight > 1 && !(box.dataset.tight > 1)) sfx('bad')
       box.dataset.tight = Math.min(3, tight)
@@ -1722,7 +1724,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
   }
   // 지난 계절에서 무엇이든 바꾸었나. 되풀이할 지난 계절이 없으면 늘 새로 정하는 것이다.
   const changed = () => !repeats() || (v.hobby && v.hobby !== v.hobbyWas) || !sameDir() || v.role !== v.o.now.role || !sameBoard(v.board, plannedBoard())
-  const sameWord = () => (refill() ? `빈 저녁 ${count[refill()]} 칸 채워서` : lastOnce() ? '지난번과 비슷하게' : `지난${pastSeason()}과 똑같이`)
+  const sameWord = () => (refill() ? `빈 저녁 ${nightsWord[refill()]} 채워서` : lastOnce() ? '지난번과 비슷하게' : `지난${pastSeason()}과 똑같이`)
   // 이대로 가면 날 탈. 단추가 먼저 말한다.
   const toll = (f) =>
     f.after.피로 >= 72
@@ -1737,12 +1739,12 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     // 아이가 바라는 것과 다르면 카드를 고를 때와 똑같은 말을 단추에도 적는다.
     const now = { ...v.o.now, board: boardOf(v.o.now.dir), once: '' },
       nay = !passed() && !heart(now).heard && wishShort(),
-      word = gaps ? `빈 저녁 ${count[gaps]} 칸 채워서` : words({ key: v.o.now.dir, ...childDirs[v.o.now.dir] }).name
+      word = gaps ? `빈 저녁 ${nightsWord[gaps]} 채워서` : words({ key: v.o.now.dir, ...childDirs[v.o.now.dir] }).name
     const small = `<small ${bad ? 'data-bad="1"' : nay ? 'data-nay="1"' : ''}>${bad || nay || word}</small>`
     return nay ? `<em class="sn-pang">${pangs(now)[0]}</em>${small}` : small
   }
   const sameKnob = () =>
-    repeats() ? knob('sn-side sn-same', 'same', '', `<span>${lastOnce() ? '지난번과 비슷하게' : `지난${pastSeason()}처럼`}</span>${lastTime()}`) : ''
+    repeats() ? knob('sn-side sn-same', 'same', '', `<span>${lastOnce() ? '지난번과 비슷하게' : `지난${pastSeason()}과 똑같이`}</span>${lastTime()}`) : ''
   function drawActs() {
     const ready = v.day >= 0 || (!!v.dir && !!v.role)
     let side = ''
@@ -2158,9 +2160,9 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
       tag = (d, unit = '') => `<b data-good="${d ? (d > 0 ? 'good' : 'bad') : ''}">${d ? (d > 0 ? '▲' : '▼') + sizeOf(d) + unit : '그대로'}</b>`
     const cells = [
       grew
-        ? `${pic(sub === 5 ? '표현' : skills[sub], 22)}<span>${subjectName(sub)} ${tag(Math.round(grown))}</span><small class="sn-roomy">가장 많이 올랐어요</small>`
+        ? `${pic(sub === 5 ? '표현' : skills[sub], 22)}<span>${subjectName(sub)} ${tag(Math.round(grown), '점')}</span><small class="sn-roomy">가장 많이 올랐어요</small>`
         : `${pic('study', 22)}<span>과목마다 ${tag(0)}</span>`,
-      !wasted(r) && `<span>다섯 과목 합쳐 ${tag(five)}</span>${r.paid >= 60 && !passed() ? `<small>학원비 ${sizeOf(r.paid)}만 원</small>` : ''}`,
+      !wasted(r) && `<span>다섯 과목 합쳐 ${tag(five, '점')}</span>${r.paid >= 60 && !passed() ? `<small>학원비 ${sizeOf(r.paid)}만 원</small>` : ''}`,
       `${pic('현금', 22)}<span>통장 ${tag(cash, '만')}</span><small>지금 ${s.현금 < 0 ? '−' : ''}${sizeOf(s.현금)}만 원</small>`,
     ]
     return `<ul class="sn-sums">${cells
@@ -2231,9 +2233,11 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
   function aidOf(note) {
     const slide = note.kind === 'slide' && slideNote(s, note.id)
     if (!slide) return withoutGone(note.aid)
-    if (slide.state === 'held') return `지금 ${slide.now}에서 멈췄어요. ${slide.left.replace(/ 남았어요$/, ' 더 올리면 그 뒤로는 저절로 안 내려가요.')}`
-    if (slide.state === 'floor' || troubles().length > 1) return `${note.tip}. 지금 ${slide.now}${slide.state === 'floor' ? '로 바닥이고' : '이고'}, ${slide.left}.`
-    return `지금 ${slide.now}${particle(String(slide.now), '이에요/예요')}. ${note.aid}`
+    // 숫자만 적으면 무엇이 그 숫자인지 모른다.
+    const what = { couple: '부부 사이가', bond: say('{아이}과/와 사이가'), will: say('{아이} 의욕이') }[note.id]
+    if (slide.state === 'held') return `${what} ${slide.now}에서 멈췄어요. ${slide.left.replace(/올려요$/, '올리면 그 뒤로는 저절로 안 내려가요.')}`
+    if (slide.state === 'floor' || troubles().length > 1) return `${note.tip}. ${what} 지금 ${slide.now}${slide.state === 'floor' ? '로 바닥이고' : '이고'}, ${slide.left.replace(/올려요$/, '올리면 돼요')}.`
+    return `${what} 지금 ${slide.now}${particle(String(slide.now), '이에요/예요')}. ${note.aid}`
   }
   function spellHtml(note) {
     if (!note || passed()) return ''
@@ -2247,7 +2251,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
   }
   // 결산은 저절로 넘어가지 않는다. 확인을 눌러야 방향을 정하는 화면으로 간다.
   function reportActs() {
-    const only = onceCard() ? `<em class="sn-tab">카드 ${onceWord()}은 이번 ${nowSeason()}에만</em>` : ''
+    const only = onceCard() ? `<em class="sn-tab">이번 ${nowSeason()}에만 나오는 카드 ${onceWord()}</em>` : ''
     const go = knob('sn-main sn-ok', 'next', '', `<span>확인</span><small>이번 ${nowSeason()} 방향 정하기</small>`)
     return `<div class="sn-acts" data-n="${repeats() ? 2 : 1}">${sameKnob()}${go}${only}</div>`
   }
@@ -2261,10 +2265,15 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     return `<p class="sn-vow"><b>지키는 약속</b> ${vows.slice(0, 2).map(one).join(', ')}${rest}</p>`
   }
 
-  // 이 카드로 살면 별 붙인 통장 부탁을 세 달 가운데 몇 달 놓치나. 한정 카드의 값은 고른 날 바로 나간다.
+  // 이 카드로 살면 세 달 가운데 몇 달이 적자인가. 별 붙인 통장 부탁이 있을 때만 센다. 한정 카드의 값은 고른 날 바로 나간다.
   function starLeak(role, dir, once, board) {
     if (passed() || !globalThis.asks?.leak || !board) return 0
     return globalThis.asks.leak(s, { role, dir, board, ...(once ? onceWith(s, once) : {}) }, once ? onceOf(once).price || 0 : 0)
+  }
+  // 어느 카드든 똑같이 적자면 카드에는 안 적는다. 줄(purseLine)이 한 번 말한다.
+  function starMark(kind, c) {
+    const [lost, price] = starCost(kind, c)
+    return [lost && cardsOf(kind).every((o) => starCost(kind, o)[0] === lost) ? 0 : lost, price]
   }
   function starCost(kind, c) {
     if (c.only) return [starLeak(v.role || s.role, c.base, c.only.key, boardOf(c.base, c.only.key)), onceCost(c.only)]
@@ -2294,7 +2303,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
 
   const starDot = () => {
     const now = !passed() && typeof asks !== 'undefined' ? globalThis.asks.now(s) : null
-    return now?.brief && !now.hot ? `<span class="sm-stardot">${now.brief}</span>` : ''
+    return now?.brief && !now.hot ? `<span class="sm-stardot">올해 부탁 ${now.brief}</span>` : ''
   }
 
   // ── 화면 ────────────────────────────────────────────
@@ -2659,14 +2668,14 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     const flags = [
       c.only && `<em class="sm-flag" data-kind="once">이번 ${nowSeason()}에만</em>`,
       was && `<em class="sm-flag">지난${pastSeason()}에 고름</em>`,
-      late && `<em class="sm-flag" data-kind="late">${longAgo(c.since)} 미룸</em>`,
+      late && `<em class="sm-flag" data-kind="late">${longAgo(c.since).replace('달째', '달')} 안 고름</em>`,
       vowCard.flag(kind, c),
-      globalThis.asks?.tag?.(s, kind, c.key, ...starCost(kind, c)),
+      globalThis.asks?.tag?.(s, kind, c.key, ...starMark(kind, c)),
     ].filter(Boolean)
     const cost = c.only && `<span class="sm-cost sm-moves">고르면 바로 ${movesOf(c.only)} <span>${costOf(c.only)}</span></span>`,
       // 돈은 어느 카드에서나 견줄 수 있어야 한다. 내 역할을 바꾸면 버는 돈이 달라져서 역할 카드에도 적는다. 위의 두 줄이 이미 돈 이야기면 또 적지 않는다.
       net = !c.only && !passed() && fact.f && ![fact.up, fact.down].includes('돈') ? Math.round(fact.f.net) : null,
-      purse = net === null ? '' : `<span class="sm-cost">통장, 월평균 ${net < 0 ? `<b>${-net}만 원 모자라요</b>` : net ? `${net}만 원 남아요` : '0원 안팎'}</span>`
+      purse = net === null ? '' : `<span class="sm-cost">통장, 한 달에 ${net < 0 ? `<b>${-net}만 원 모자라요</b>` : net ? `${net}만 원 남아요` : '남는 돈이 없어요'}</span>`
     const body = `<span class="sn-pic">${c.only ? onlyArt(c.only) : art(c.key)}</span>
       ${flags.length ? `<span class="sm-flags">${flags.join('')}</span>` : ''}
       ${c.wished ? `<span class="sm-wish">${face('child', 'giggle', 46)}<em>${said}</em></span>` : ''}
@@ -2759,7 +2768,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
         now = s[skills[i]]
       rows.push({ key: 'subject', name: say('{이름} ') + subjectName(i), text: `${Math.round(now)} → ${Math.round(now) + Math.round(grown * (v.keep ? 4 : 1))}쯤`, mark: '▲'.repeat(books(grown) > 2 ? 3 : Math.max(1, books(grown))), good: 'good', big: grown < 0.7 ? 0 : grown * 2.4 })
     }
-    rows.push({ key: '현금', name: '통장, 월평균', text: f.net ? `${sizeOf(f.net)}만 원` : '0원', mark: f.net < 0 ? '모자라요' : f.net ? '남아요' : '안팎', good: f.net < 0 ? 'bad' : 'good', big: f.net < 0 ? 80 : Math.min(9, f.net / 10) })
+    rows.push({ key: '현금', name: '통장, 한 달에', text: `${sizeOf(f.net)}만 원`, mark: f.net < 0 ? '모자라요' : '남아요', good: f.net < 0 ? 'bad' : 'good', big: f.net < 0 ? 80 : Math.min(9, f.net / 10) })
     // ‘자세히’가 열리기 전에는 늘 같은 셋을 보인다. 무엇이 얼마나 느는지, 얼마나 지치는지, 돈은 얼마나 드는지.
     if (locks('more')) return [rows.at(-2), rows[0], rows.at(-1)]
     const held = star && rows.find((r) => r.key === ({ tired: '피로', stress: '스트레스', drive: '열정', bond: '부부', us: '부부', subject: 'subject', black: '현금', even: '현금', save: '현금' })[star.key])
@@ -2870,11 +2879,17 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
   addEventListener('resize', () => {
     if (!v || v.sheet || view !== 'season' || v.step === 'react' || $('pop').open) return
     if (phone() && v.at) return fitPage()
-    if (phone()) return openWalk(v.step === 'report' ? 'past' : 'dir')
+    // 접었다 펴도 하던 걸음으로 돌아온다.
+    if (phone()) return openWalk(v.step === 'report' ? 'past' : v.left || 'dir')
     if (!v.at) return
-    const past = v.at === 'past'
+    const past = v.at === 'past',
+      { open } = v
+    v.left = ['role', 'sure'].includes(v.at) ? v.at : ''
     v.at = ''
     openWide(past)
+    // 펴 두고 읽던 ‘자세히’도 펴진 채로 둔다.
+    if (past || !open || v.open === open) return
+    fold(open)
   })
 
   // ── 정한 뒤 ─────────────────────────────────────────
@@ -2902,7 +2917,6 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     v.after = null
     fn()
   }
-  const readTime = (text) => limit(1100 + text.length * 50, 1700, 5000)
   function confirm(choice) {
     if (v.item.settled) return
     v.item.settled = true
@@ -2971,7 +2985,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     const mood = r.heard ? 'cheer' : 'sulky'
     if (r.offer) return askBet(r.offer, r)
     answers(r.child, r.partner, mood)
-    turnPage(readTime(r.child + r.partner), done)
+    turnPage(readSpan(r.child + r.partner), done)
   }
   // 휴대폰은 무대가 낮아 아이 말도 무대 밑에 적는다. 둘 가운데 하나만 보인다.
   function childSays(text) {
@@ -3034,7 +3048,7 @@ const { seasonView, seasonSheet, seasonMoney, weekLocked } = (() => {
     $('under').querySelector('.sn-moved').innerHTML = yes
       ? `<p>냉장고에 붙여 뒀어요. ${how}</p>`
       : chips(movedList(moved))
-    turnPage(readTime(line + partner) + 900, done)
+    turnPage(readSpan(line + partner + how), done)
   }
   // 그리는 데 오래 걸리는 기계도 있어서, 화면이 눈에 보인 때부터 한 번 더 센다.
   function holdOn(ms) {

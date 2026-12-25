@@ -129,14 +129,33 @@ const bigKey = 'kipsi-big',
   textName = () => (bigText() ? '글자 크게' : '글자 보통'),
   screenTag = document.querySelector('meta[name="viewport"]'),
   plainScreen = screenTag?.content
+// 펼친 폴더블과 작은 태블릿은 폭이 811px 를 겨우 넘거나 키가 낮다. 두 칸 화면은 960x630 부터 제대로 앉으므로, 모자란 만큼 화면 폭을 넓게 알려 전체를 조금 작게 그린다.
+const seat = { width: 960, height: 630, least: 0.8 }
+// 지금 창의 진짜 크기. 우리가 줄이거나 손가락으로 키운 만큼을 되돌려 센 값이라, 화면 폭을 어떻게 알려도 같은 값이 나온다. 그래서 고친 값이 다시 저를 바꾸며 맴돌지 않는다.
+// 기기 크기(screen)를 쓰면 창을 반으로 나눴을 때 틀리고, 키를 innerHeight 로 재면 주소창이 접힐 때마다 글자 크기가 바뀐다.
+function realSize() {
+  const eye = window.visualViewport,
+    page = document.documentElement,
+    wide = Math.round(eye ? eye.width * eye.scale : innerWidth)
+  return [wide, Math.round((page.clientHeight * wide) / page.clientWidth)]
+}
+let fitWide = 0
 function fitText() {
   if (!screenTag) return
-  const lying = matchMedia('(orientation: landscape)').matches,
-    real = lying ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height),
-    width = Math.max(326, Math.round(real / 1.15)),
-    want = bigText() && real <= 500 ? `width=${width},initial-scale=${(real / width).toFixed(3)},viewport-fit=cover` : plainScreen
+  const [wide, tall] = realSize(),
+    tell = (width) => `width=${width},initial-scale=${(wide / width).toFixed(3)},viewport-fit=cover`
+  // 이름을 적는 동안 올라온 자판 때문에 창이 낮아진 것은 세지 않는다.
+  if (wide === fitWide && document.activeElement?.matches('input, textarea')) return
+  fitWide = wide
+  // ‘글자 크게’를 켜면 폭을 좁게 알린다. 작은 태블릿은 두 칸을 접고 휴대폰 화면으로 바꿔야 글자가 정말 커진다. 휴대폰보다 큰 화면은 키가 530 은 남게 한다.
+  const large = Math.min(810, Math.max(326, Math.round(wide / 1.15), wide > 500 ? Math.round((wide * 530) / tall) : 0)),
+    k = wide > 810 && tall > 480 ? Math.max(seat.least, Math.min(1, wide / seat.width, tall / seat.height)) : 1
+  let want = plainScreen
+  if (bigText() && (wide <= 500 || (wide <= 810 ? tall > 540 : k < 0.99))) want = tell(large)
+  else if (k < 0.99) want = tell(Math.round(wide / k))
   if (screenTag.content !== want) screenTag.content = want
 }
+document.addEventListener('focusout', () => setTimeout(fitText, 500))
 function textToggle() {
   put(bigKey, !bigText())
   fitText()
@@ -153,7 +172,8 @@ function fitZoom() {
   zoom = innerWidth > 810 ? Math.max(1, Math.min(1.5, by)) + (bigText() ? 0.125 : 0) : 1
   root.style.setProperty('--zoom', zoom)
   root.classList.toggle('big-pc', innerWidth > 810 && bigText())
-  root.classList.toggle('low', innerWidth >= 1100 && innerHeight / zoom <= 900)
+  // 펼친 폴드(960x631 로 그린다)도 낮은 노트북처럼 줄 사이를 좁힌다.
+  root.classList.toggle('low', innerWidth > 810 && innerHeight / zoom <= (innerWidth < 1100 ? 720 : 900))
 }
 // 휴대폰에서 자리가 모자랄 때 하나씩 접는 차례: 가족 줄, 글 사이, 그림. 그래도 모자라면 이미 읽은 글을 밀어 보는 칸으로 만든다.
 const trims = ['bare', 'tight', 'gone']
@@ -332,9 +352,17 @@ function setClose() {
   if ($('pop').open) $('pop').close()
 }
 // 수첩을 닫으면 멈춰 있던 날짜가 다시 흐른다.
+// 창을 띄워 둔 채 폴드를 접었다 폈으면 뒤에 있는 화면은 아직 앞의 모양이다. 창을 닫을 때 새 폭에 맞춘다. foldedAt 은 창이 떠 있는 동안 바뀌기 전의 폭이다.
+let foldedAt = 0
 $('pop').addEventListener('close', () => {
   miniRun?.clock?.sync?.()
   flowSync()
+  const turned = foldedAt && foldedAt > 810 !== innerWidth > 810
+  foldedAt = 0
+  if (!turned || !s) return
+  // 원서와 발표는 두 모양을 다르게 짜서 다시 그려야 한다.
+  if (view === 'game' && $('paper').querySelector('.ad-head') && !$('ad-tabs')) render()
+  dispatchEvent(new Event('resize'))
 })
 function ask(title, text, fn, ok = '확인') {
   modal(
@@ -756,13 +784,28 @@ try {
 {
   const watch = new ResizeObserver(fitStage)
   for (const id of ['left', 'week', 'caption', 'under', 'paper']) watch.observe($(id))
-  let wide = innerWidth > 810
+  let wide = innerWidth > 810,
+    span = innerWidth
   addEventListener('scroll', showDown, { passive: true })
   addEventListener('resize', () => {
     // 휴대폰을 눕히거나 창 폭이 바뀌면 이야기를 두 걸음으로 나눌지 다시 잰다.
-    if (wide !== innerWidth > 810 && $('under').querySelector('.fl-read')) setStep(null)
+    // 좁은 화면에서 넘겨 둔 맨 윗줄을 도로 내린다. 새 폭에서도 자리가 모자라면 fitStage 가 다시 넘긴다.
+    if (span !== innerWidth && headUp) {
+      window.scrollTo(0, 0)
+      headUp = false
+    }
+    // 다 읽고 고르던 사람은 접었다 펴도 고르는 걸음에 있어야 한다.
+    if (span !== innerWidth && $('under').querySelector('.fl-read')) {
+      flow.again ||= flow.step === 'pick'
+      // 좁은 화면에서 줄여 둔 것을 풀고 새 폭에서 처음부터 다시 잰다.
+      $('book').classList.remove('thin', ...trims)
+      $('caption').style.maxHeight = ''
+      setStep(null)
+    }
+    if ($('pop').open) foldedAt ||= span
     if (s && wide !== innerWidth > 810) navBar()
     wide = innerWidth > 810
+    span = innerWidth
     fitText()
     fitZoom()
     fitStage()

@@ -266,7 +266,7 @@ const { thingList, petKinds, petLines, storiesPet } = (() => {
       later: { after: 11, alone: true, place: 'kitchen', who: 'couple', face: 'home', run: 'talk', if: pair, t: '{짝}이/가 배 아프다고 매실청을 두 숟갈 타 마셨다. 낫는 건지는 모르겠는데 이 집에서는 다들 배만 아프면 이 통부터 찾는다.' },
     },
     {
-      id: 'lostumbrella', name: '주인 모르는 우산', at: ['pot', 'lean'],
+      id: 'lostumbrella', name: '주인 모를 우산', at: ['pot', 'lean'],
       got: '비 오는 날 {아이}이/가 빌려 온 우산이다. 누가 빌려줬는지 잊어버려서 아직 못 돌려줬다.',
       come: { from: '중1-6', to: '중3-9', months: [6, 7, 8, 9], odds: 0.45, place: 'door', who: 'child', face: 'startled', run: 'walk', emote: '?', light: 'rain', t: '{아이}이/가 남의 우산을 쓰고 왔다. 학교에서 누가 빌려줬다는데 누군지 기억이 안 난단다. 같은 반인 건 맞냐고 물으니 그것도 모르겠단다.' },
       later: { after: 16, place: 'door', who: 'child', face: 'giggle', run: 'walk', emote: '!', light: 'rain', t: '드디어 우산 주인을 찾았다. 1년 넘게 옆 반에 있던 애다. 돌려주려고 했더니 새로 샀다고 가지라고 했단다. 이제 진짜 우리 우산이다.' },

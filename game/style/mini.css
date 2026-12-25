@@ -873,6 +873,12 @@ button.mini-food {
   min-height: 138px;
   margin-top: 12px;
 }
+/* 옆으로 넓고 낮은 화면(펼친 폴더블, 낮은 노트북)에서도 할 말 여섯 개가 다 보이게 그림을 낮춘다. */
+@media (min-width: 811px) and (max-height: 720px) {
+  #book[data-fit='low'] .mini-stage:has(+ div .option) {
+    height: 168px;
+  }
+}
 /* 수능 날: 기다리는 낮. 지나간 줄은 남아 있어서 천천히 읽어도 된다. */
 .mini-day {
   display: grid;
@@ -1061,6 +1067,15 @@ button.mini-food {
 .mini-skip .pale {
   min-width: 120px;
 }
+/* 펼친 폴드와 낮은 노트북에서는 글자를 키운 만큼 자리가 모자라 시각이 화면 위로 잘린다. 시계를 줄인다. */
+@media (min-width: 811px) and (max-height: 700px) {
+  .mini-quiet {
+    gap: 9px;
+  }
+  .mini-hands {
+    width: 118px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .mini-quiet,
   .mini-buzz {
@@ -1156,33 +1171,6 @@ button.mini-kid[hidden] {
   height: auto;
   image-rendering: pixelated;
 }
-.mini-speed {
-  position: absolute;
-  right: 8px;
-  top: 8px;
-  min-width: 62px;
-  padding: 3px 9px 4px;
-  border: 2px solid #382d44;
-  border-radius: 5px;
-  background: #fff8e2;
-  text-align: right;
-  font:
-    700 24px/1.25 Gal,
-    monospace;
-  font-variant-numeric: tabular-nums;
-}
-.mini-speed:after {
-  content: 'km';
-  margin-left: 3px;
-  font-size: max(11px, var(--least));
-}
-.mini-speed.over {
-  background: #d8462f;
-  color: #fff;
-}
-.mini-speed:empty {
-  display: none;
-}
 .mini-back {
   display: grid;
   align-items: center;
@@ -1197,9 +1185,6 @@ button.mini-kid[hidden] {
 }
 .mini-back.bad {
   background: #7a2b2a;
-}
-#paper [data-m='time'].mini-late {
-  color: #d8462f;
 }
 /* 옆자리 아이의 얼굴과 하는 말 */
 .mini-ride {
@@ -1227,27 +1212,12 @@ button.mini-kid[hidden] {
   justify-content: flex-end;
   min-height: 118px;
 }
-#paper .mini-pedal {
-  flex: 1;
-  min-height: 108px;
-  max-height: 170px;
-  margin-top: 0;
-  font-size: 19px;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
+/* 무슨 일인지 적은 글은 아이 말 바로 밑에, 고르는 단추는 손이 닿는 맨 아래에 둔다. */
+.mini-ride + .mini-foot {
+  justify-content: space-between;
 }
-button.mini-pedal.down {
-  background: #f0a94e;
-  transform: translateY(3px);
-  box-shadow: 0 0 #624656;
-}
-button.mini-pedal.warn {
-  background: #ffb9a0;
-}
-button.mini-pedal.warn.down {
-  background: #f08a6a;
+.mini-ride + .mini-foot .mini-rule {
+  font-size: 17px;
 }
 /* 아이 얼굴 */
 .mini-mug {
@@ -1437,7 +1407,7 @@ button.mini-bit.kept {
     height: auto;
     max-height: 420px;
   }
-  /* 천천히 하기에서는 할 말 여섯 개가 한꺼번에 보여야 한다. */
+  /* 할 말 여섯 개가 한꺼번에 보여야 한다. */
   #book[data-fit='low'] #paper > .mini-stage {
     flex: 1 0 90px;
     height: auto;
@@ -1664,10 +1634,6 @@ button.mini-bit.kept {
   #book[data-mood='mini'][data-fit='full'] .mini-ride .mini-back {
     min-height: 92px;
     font-size: 17px;
-  }
-  #book[data-mood='mini'][data-fit='full'] #paper .mini-pedal {
-    max-height: 250px;
-    font-size: 21px;
   }
 }
 /* 잘하면 무엇이 달라지는지 시작하기 전에 보여 주는 줄 */

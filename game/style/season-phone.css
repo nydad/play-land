@@ -1269,10 +1269,31 @@
 }
 /* 글자를 크게 켜면 폭이 330px 쯤이 된다. 지난번처럼 단추의 말이 테두리에 닿지 않게 한다. */
 @media (max-width: 345px) {
+  /* 천만 원대 빚은 글자가 많아 카드 밖으로 나간다. */
+  .sm-tile[data-cash='1'] {
+    padding-inline: 5px;
+  }
+  .sm-tile[data-cash='1'] .sm-who {
+    gap: 3px;
+  }
+  .sm-tile[data-cash='1'] .sm-who i {
+    font-size: 12px;
+    letter-spacing: -0.8px;
+  }
+  .sm-tile[data-cash='1'] .sm-num {
+    gap: 2px;
+    font-size: 21px;
+  }
   #book[data-view='season'] .sn-same {
     padding-inline: 3px;
   }
   #book[data-view='season'] .sn-same small {
     letter-spacing: -0.6px;
+  }
+}
+/* 폴더블을 펼치거나 작은 태블릿을 세웠을 때. 그림이 넓고 낮아 맨 위부터 보이면 식구들 머리 꼭대기만 나온다. 얼굴이 있는 데를 보인다. */
+@media (min-width: 481px) and (max-width: 810px) {
+  #book[data-view='season'][data-sm] #stage {
+    object-position: 50% 72%;
   }
 }

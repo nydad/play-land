@@ -12,11 +12,11 @@
     uni = (s) => s.recommendations?.[0] || '그 대학',
     by = (rows) => (s) => rows[why(s)]
 
-  // ── 원서 얘기만 하면 ──
+  // ── 원서 얘기를 피한다 ──
   //   fear  6월 점수가 가고 싶은 대학에 많이 모자라서 떨어질까 봐 말을 못 한다
   //   other 고1 때부터 준비한 것과 다른 과에 가고 싶은데 말을 못 한다
   affairs.susi = {
-    name: '원서 얘기만 하면',
+    name: '원서 얘기를 피한다',
     who: 'child',
     short: true,
     senior: true,
@@ -207,10 +207,10 @@
   const rest = (s) => (typeof bigForms === 'undefined' ? 0 : Math.max(0, bigForms.lacks(s)))
 
   affairStories.push(
-    // ── 원서 얘기만 하면 ──
+    // ── 원서 얘기를 피한다 ──
     page('w-susi-open', {
       topic: '입시', place: 'dinner', who: 'child', face: 'sulky', tone: 'awkward', alarm: 'talk',
-      title: '원서 말에 밥을 남긴 {아이}',
+      title: '원서 얘기에 밥을 남긴 {아이}',
       text: '6월 모의평가를 본 뒤로 처음 같이 먹는 저녁이다. 내가 “9월에 원서는 어디 쓸지 생각해 봤어?” 하자 {아이}이/가 밥을 반 넘게 남기고 일어났다. 대학 얘기만 나오면 이런다. 벌써 세 번째다.',
       pick: [
         { say: '“말하고 싶을 때 해” 하고 기다린다', mark: '맡기기', fx: '스스로+6 신뢰+4 짜증+5 정보-3', heat: -10, place: 'shutDoor', then: '{아이}은/는 문틈으로 “응” 했다. 남긴 밥은 랩을 씌워 냉장고에 넣었다. 밤 열한 시에 나가 보니 빈 그릇이 싱크대에 있었다. 대학 얘기는 아직 한마디도 못 들었다.' },
@@ -404,7 +404,7 @@
     }),
     page('w-fee-last', {
       topic: '부부', place: 'kitchenNight', who: 'couple', face: 'uneasy', tone: 'tired', alarm: 'calendar', light: 'night',
-      title: '희망퇴직 답을 내는 전날',
+      title: '희망퇴직 답을 내기 전날',
       text: (s) =>
         '내일이면 {짝}이/가 희망퇴직을 할지 말지 회사에 답을 내야 한다. ' +
         [

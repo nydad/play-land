@@ -11,6 +11,7 @@ const {
   fridgeStrip,
   keepsakesPanel,
   heightMark,
+  heightNow,
   doorFrame,
   passedLines,
   promiseLine,
@@ -531,20 +532,42 @@ const {
     [134, 140, 146.4, 152.6, 161.4, 167.4, 170.9, 172.8, 173.7, 174.1, 174.3],
     [133, 140.2, 147, 152.9, 157.4, 159.8, 160.8, 161.2, 161.4, 161.5, 161.5],
   ]
+  // 우리 아이는 평균보다 조금 큰 편이다. 가운데가 +2cm 이고 위아래로 6cm 까지 벌어진다.
   // 어른 키를 먼저 정하고, 빨리 크는 아이와 늦게 크는 아이를 나눈다. 해가 바뀌어도 줄어들지 않는다.
   function heightAt(s, grade) {
     const table = average[s.family.girl ? 1 : 0]
-    const spread = (roll(s, 'height/a', 0) + roll(s, 'height/b', 0) - 1) * 9
-    const early = (roll(s, 'height/early', 0) - 0.5) * (s.family.girl ? 1 : 1.5)
+    const spread = 2 + (roll(s, 'height/a', 0) + roll(s, 'height/b', 0) - 1) * 6
+    const early = (roll(s, 'height/early', 0) - 0.5) * (s.family.girl ? 0.8 : 1.1)
     const at = limit(grade + early, 0, table.length - 1),
       low = Math.floor(at)
     const base = table[low] + (table[Math.min(low + 1, table.length - 1)] - table[low]) * (at - low)
     return base + spread + (roll(s, 'height/' + grade, 0) - 0.5) * 0.5
   }
-  const myHeight = (s) =>
-    Math.round(
-      (s.family.mom ? 158.5 + roll(s, 'height/me', 0) * 6 : 170 + roll(s, 'height/me', 0) * 7) * 10,
-    ) / 10
+  // 푹 자고 덜 지친 해에는 더 크고, 지쳐 지낸 해에는 덜 큰다. 초5부터 고3까지 다 합쳐 많아야 3cm 이고, 크는 나이일수록 크게 친다.
+  const sleepGain = [0.6, 0.6, 0.6, 0.5, 0.3, 0.2, 0.1, 0.1]
+  // 그 학년에 오르기 전 한 해의 피곤함으로 셈한다. 2월은 뺀다. 2월에 미리 재는 키(yearDays.yearEnd)와 3월에 적는 키가 같아야 한다.
+  function sleptWell(s, grade) {
+    const from = (grade - 1) * 12,
+      months = (s.record || []).filter((r) => r.turn >= from && r.turn < from + 11 && r.tired != null)
+    if (months.length < 6) return 0
+    const tired = months.reduce((sum, r) => sum + r.tired, 0) / months.length
+    // 피곤함이 평균 RESTED 아래면 온전히 잘 잔 해, WORN 위면 내내 지친 해다.
+    const rest = limit((RESTED + WORN - 2 * tired) / (WORN - RESTED), -1, 1),
+      most = sleepGain[limit(grade - 3, 0, 7)]
+    return Math.round(rest * (rest > 0 ? most : most * 0.6) * 10) / 10
+  }
+  const RESTED = 30,
+    WORN = 60
+  const momTall = (s) => 158.5 + roll(s, 'height/me', 0) * 6,
+    dadTall = (s) => 170 + roll(s, 'height/me', 0) * 7
+  const tenth = (cm) => Math.round(cm * 10) / 10
+  const myHeight = (s) => tenth(s.family.mom ? momTall(s) : dadTall(s))
+  // 그림이 쓰는 키 셋: 아이, 엄마, 아빠. 아이는 그 학년에 잰 키가 있으면 그 키, 없으면 나이에 맞는 키다.
+  function heightNow(s, grade = year(s)) {
+    const mark = (s.heights || []).findLast((r) => r.grade <= grade),
+      grew = mark && mark.grade < grade ? heightAt(s, grade) - heightAt(s, mark.grade) : 0
+    return [tenth(mark ? mark.cm + Math.max(0, grew) : heightAt(s, grade)), tenth(momTall(s)), tenth(dadTall(s))]
+  }
   // [조건, 말]. 위에서부터 맞는 것 가운데 아직 안 쓴 말을 고른다.
   const measured = [
     [
@@ -600,17 +623,25 @@ const {
       ],
     ],
   ]
+  // 키 재는 날 적어 주는 까닭 한 줄
+  const wellSlept = (cm) => `지난 한 해 잠을 푹 자고 덜 지쳐서 ${cm}cm 더 컸어요.`,
+    poorSlept = (cm) => `지난 한 해 늘 지쳐 있어서 ${-cm}cm 덜 컸어요. 푹 자면 더 커요.`
   function heightMark(s) {
     s.heights ||= []
     const grade = year(s),
       old = s.heights.find((r) => r.grade === grade)
     if (old) return old
     const before = s.heights.at(-1)
-    const cm = Math.round(Math.max(heightAt(s, grade), (before?.cm || 0) + 0.1) * 10) / 10
+    // 지난번에 잰 키에서 그사이 큰 만큼만 더한다. 예전 방식으로 재 둔 집도 갑자기 크거나 줄지 않는다.
+    const care = before ? sleptWell(s, grade) : 0,
+      grew = before ? before.cm + heightAt(s, grade) - heightAt(s, before.grade) + care : heightAt(s, grade)
+    const cm = tenth(Math.max(grew, (before?.cm || 0) + 0.1))
     // 중간 학년부터 시작한 집도 한 해 치만큼만 자란 것으로 말한다.
     const last = before?.grade === grade - 1 ? before.cm : null
     const mark = { grade, turn: s.turn, cm, diff: last == null ? 0 : Math.round((cm - last) * 10) / 10 }
     mark.first = last == null
+    if (care) mark.care = care
+    if (care && last != null) mark.why = care > 0 ? wellSlept(care) : poorSlept(care)
     mark.over = cm > myHeight(s) && !s.heights.some((r) => r.over || r.cm > myHeight(s))
     const pool = measured.find(([fits]) => fits(mark))[1]
     const fresh = pool.filter((t) => !s.heights.some((r) => r.line === tell(s, t)))
@@ -674,6 +705,7 @@ const {
     fridgeStrip,
     keepsakesPanel,
     heightMark,
+    heightNow,
     doorFrame,
     passedLines,
     promiseLine,

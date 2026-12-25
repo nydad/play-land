@@ -58,11 +58,17 @@ export const others = {
   작은휴대폰: { width: 360, height: 560 },
   안드로이드휴대폰: { width: 412, height: 780 },
   홈화면휴대폰: { width: 390, height: 844 },
+  // 펼친 폴더블과 태블릿. 이름이 ‘태블릿’으로 끝나면 손으로 누르는 기기로 연다.
+  폴드가로태블릿: { width: 816, height: 536 },
+  폴드세로태블릿: { width: 536, height: 780 },
+  네모폴드태블릿: { width: 840, height: 720 },
+  네모폴드세로태블릿: { width: 720, height: 800 },
+  태블릿: { width: 1180, height: 760 },
 }
 // 한 창에서 벌어지는 일을 지켜본다. faults 는 고쳐야 할 것, hints 는 눈으로 확인해 볼 것이다.
 export async function watch(browser, name, { shots = '', kind = name } = {}) {
   const size = sizes[kind] || others[kind],
-    phone = kind.endsWith('휴대폰'),
+    phone = /(휴대폰|태블릿)$/.test(kind),
     context = await browser.newContext({ viewport: size, deviceScaleFactor: 1, hasTouch: phone, isMobile: phone }),
     page = await context.newPage()
   const faults = ledger(),
@@ -87,22 +93,28 @@ export async function watch(browser, name, { shots = '', kind = name } = {}) {
   }
   // 지금 화면의 글과 자리를 살핀다. 날아드는 중인 종이까지 잘못으로 세지 않게, 넘친 것은 움직임이 끝난 뒤에 한 번 더 본다.
   async function inspect() {
-    const first = await page.evaluate(survey, size.width)
+    // 도중에 돌리고 접기도 하고, 작은 태블릿에서는 게임이 화면 폭을 스스로 넓게 알린다(game.js 의 fitText). 그 폭에 맞는지 본다.
+    const { width } = page.viewportSize(),
+      told = await page.evaluate(() => Number(/width=(\d+)/.exec(document.querySelector('meta[name="viewport"]')?.content)?.[1]) || 0),
+      wide = (phone && told) || width
+    const first = await page.evaluate(survey, wide)
     for (const flaw of flaws(first.text || '-')) wrong('화면에 ' + flaw)
     if (phone) for (const b of first.small) hints.add('손가락으로 누르기에 작은 단추 ' + b, where)
     for (const b of first.cut) hints.add('글이 잘린 단추 ' + b, where)
     for (const b of first.under) wrong('옆 글자가 덮은 이름 ' + b)
-    if (!first.wide.length && first.over <= 1) return
+    if (!first.wide.length && first.over <= 1 && !first.fallen.length && !first.piled.length) return
     await page.waitForTimeout(450)
     // waitForFunction 은 페이지 안에서 eval 을 써서 웹 빌드의 보안 정책에 걸린다. 밖에서 거듭 물어본다.
     const moving = () => document.getAnimations().some((a) => a.playState === 'running' && a.effect.getComputedTiming().endTime < 5000)
     for (let i = 0; i < 40 && (await page.evaluate(moving).catch(() => false)); i++) await page.waitForTimeout(100)
-    const second = await page.evaluate(survey, size.width)
+    const second = await page.evaluate(survey, wide)
     const by = `밀고 나간 것: ${(first.push.length ? first : second).push.join(' ') || '알 수 없다'}`
     // 휴대폰은 무언가 잠깐만 밖으로 나가도 그것까지 보이게 페이지 전체를 줄이고, 다음 화면까지 그대로 둔다.
-    if (second.inner > size.width + 1) wrong(`화면이 통째로 작아졌다. ${size.width}px 화면에 ${second.inner}px 을 욱여넣었다. ${by}`)
-    else if (second.over > 1) wrong(`${size.width}px 에서 가로로 ${second.over}px 넘친다. ${by}`)
-    for (const n of second.wide.filter((v) => first.wide.includes(v))) wrong(`${size.width}px 밖으로 나간 글이나 단추: ${n}`)
+    if (second.inner > wide + 2) wrong(`화면이 통째로 작아졌다. ${wide}px 화면에 ${second.inner}px 을 욱여넣었다. ${by}`)
+    else if (second.over > 1) wrong(`${wide}px 에서 가로로 ${second.over}px 넘친다. ${by}`)
+    for (const n of second.wide.filter((v) => first.wide.includes(v))) wrong(`${wide}px 밖으로 나간 글이나 단추: ${n}`)
+    for (const n of second.fallen.filter((v) => first.fallen.includes(v))) wrong('한 글자씩 세로로 떨어진 글 ' + n)
+    for (const n of second.piled.filter((v) => first.piled.includes(v))) wrong('딱지가 겹쳤다 ' + n)
   }
   return {
     name,
@@ -133,7 +145,7 @@ export async function watch(browser, name, { shots = '', kind = name } = {}) {
     hint: (what, more = '') => hints.add(what, where + more),
   }
 }
-// 페이지 안에서 도는 함수라 바깥 이름을 쓰지 않는다. 눈에 보이는 글, 가로로 넘친 폭, 화면 밖으로 나간 것, 작거나 글이 잘린 단추를 모은다.
+// 페이지 안에서 도는 함수라 바깥 이름을 쓰지 않는다. 눈에 보이는 글, 가로로 넘친 폭, 화면 밖으로 나간 것, 작거나 글이 잘린 단추, 세로로 떨어진 글, 겹친 딱지를 모은다.
 export function survey(width) {
   const shown = (n) => {
     const box = n.getBoundingClientRect(),
@@ -165,6 +177,37 @@ export function survey(width) {
     cut = buttons.filter((n) => n.scrollWidth > n.clientWidth + 2 && getComputedStyle(n).overflowX === 'hidden')
   // 숫자 칸의 이름이 제 자리보다 길면 옆 숫자와 겹쳐 찍힌다.
   const under = seen.filter((n) => n.matches('[class*="-cap"]') && getComputedStyle(n).whiteSpace === 'nowrap' && n.clientWidth && n.scrollWidth > n.clientWidth + 1)
+  // 칸이 좁아 한 줄에 한두 글자씩 떨어진 글. 글자가 실제로 찍힌 줄을 센다.
+  const fallen = [...document.body.querySelectorAll('*')].filter((n) => {
+    if (n.closest('[aria-hidden="true"], canvas, script, style') || !own(n) || !shown(n) || !n.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false
+    const look = getComputedStyle(n)
+    if (look.writingMode !== 'horizontal-tb') return false
+    return [...n.childNodes].some((c) => {
+      const words = c.nodeType === 3 ? c.data.replace(/\s+/g, '') : ''
+      if (words.length < 4) return false
+      const range = document.createRange()
+      range.selectNodeContents(c)
+      const lines = new Set([...range.getClientRects()].filter((r) => r.width > 1).map((r) => Math.round(r.top))).size
+      return lines >= 3 && words.length / lines < 1.7
+    })
+  })
+  // 카드와 그림에 붙는 딱지. 저희끼리 겹치거나 제가 붙은 카드보다 넓으면 글이 안 읽힌다. 창이 떠 있으면 그 안만 본다.
+  const pop = document.querySelector('dialog[open]'),
+    tags = [...(pop || document.body).querySelectorAll('.ye-tag, .fl-tag, .fl-mood, .sn-ribbon, .sn-was, .sn-tab, .sm-flag, .sm-tag, .vw-flag, [class$="-tag"], [class$="-badge"]')].filter(
+      (n) => !n.closest('[aria-hidden="true"]') && shown(n) && n.innerText?.trim(),
+    ),
+    boxes = tags.map((n) => n.getBoundingClientRect()),
+    piled = []
+  for (const [i, a] of boxes.entries()) {
+    const card = tags[i].closest('button, .sn-card, .sm-card')?.getBoundingClientRect()
+    if (card && a.width > card.width + 6) piled.push(`${tag(tags[i])} 너비 ${Math.round(a.width)}px, 카드 ${Math.round(card.width)}px`)
+    for (let j = 0; j < i; j++) {
+      const b = boxes[j],
+        across = Math.min(a.right, b.right) - Math.max(a.left, b.left),
+        down = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
+      if (across > 3 && down > 3 && !tags[i].contains(tags[j]) && !tags[j].contains(tags[i])) piled.push(`${tag(tags[j])} 와 ${tag(tags[i])}`)
+    }
+  }
   // 부모는 안에 있는데 혼자 밖으로 나간 것이 화면을 옆으로 민다.
   const spill = () => document.documentElement.scrollWidth - width,
     over = spill(),
@@ -192,6 +235,8 @@ export function survey(width) {
     small: small.map((n) => `${tag(n)} 높이 ${Math.round(n.getBoundingClientRect().height)}px`),
     cut: cut.map(tag),
     under: under.slice(0, 4).map(tag),
+    fallen: fallen.slice(0, 4).map(tag),
+    piled: piled.slice(0, 4),
   }
 }
 
@@ -226,7 +271,8 @@ export function player(w, seed = 7) {
   const dice = () => (x = (x * 16807) % 2147483647) / 2147483647
   const tried = new Map(),
     blocked = new Map()
-  let steps = 0
+  let steps = 0,
+    inPop = 0
   // 지금 누를 수 있는 단추들. 창이 떠 있으면 그 안의 것만 보고, 이야기가 나올 때는 옆에 붙은 가족 판을 뺀다.
   const buttons = () =>
     page.evaluate(() => {
@@ -249,6 +295,19 @@ export function player(w, seed = 7) {
         }
       })
     })
+  // 수능 날 교문에서 남의 아이를 부르면 미안하다는 말을 읽는 동안 다들 서 있는다.
+  // 읽지 않고 또 누르면 언제까지나 서 있으므로, 사람처럼 아이들이 다시 걸을 때까지 기다린다.
+  const sorry = () =>
+    page
+      .evaluate(() => {
+        const walk = () => [...document.querySelectorAll('.mini-kid')].map((n) => n.hidden + n.style.top).join()
+        window['걷던 자리'] = walk
+        window['선 자리'] = ''
+      })
+      .then(() => page.waitForTimeout(150))
+      .then(() => page.evaluate(() => void (window['선 자리'] = window['걷던 자리']())))
+      .then(() => page.waitForFunction(() => window['걷던 자리']() !== window['선 자리'], null, { timeout: 9000 }))
+      .catch(() => {})
   const choices = async () => (await buttons()).filter((b) => !leave.test(b.text))
   return {
     buttons,
@@ -292,6 +351,13 @@ export function player(w, seed = 7) {
       const all = await buttons(),
         list = all.filter((b) => !leave.test(b.text)),
         liked = prefer ? list.filter((b) => prefer.test(b.text)) : []
+      // 수첩처럼 넘겨 볼 것이 끝없는 창은 스무 번쯤 보고 닫는다.
+      inPop = all.some((b) => b.inside) ? inPop + 1 : 0
+      if (inPop > 20 && (await this.tapOn('닫기', 'dialog[open] button'))) {
+        inPop = 0
+        await page.waitForTimeout(200)
+        return '닫기'
+      }
       // 더 고를 것이 없는 창은 닫고 나온다.
       const pool = (liked.length ? liked : list.length ? list : all.filter((b) => b.inside)).map((b) => ({
         ...b,
@@ -333,7 +399,7 @@ export function player(w, seed = 7) {
         // 떼 지어 걸어 나오는 아이들처럼 저희끼리 겹치는 것은 놀이의 일부다.
         if (spot.crowd) {
           await w.tap(...spot.at)
-          await page.waitForTimeout(120)
+          await (/가방을 든 아이$/.test(pick.text) ? sorry() : page.waitForTimeout(120))
           return pick.text
         }
         if (Date.now() - blocked.get(pick.text) < 3000) {
@@ -348,6 +414,7 @@ export function player(w, seed = 7) {
       }
       blocked.delete(pick.text)
       await (pick.hold ? w.hold(...spot.at, 700) : w.tap(...spot.at))
+      if (/가방을 든 아이$/.test(pick.text)) await sorry()
       return pick.text
     },
   }

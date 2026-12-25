@@ -1017,9 +1017,14 @@ button.sn-day[data-kind='free']:hover:enabled {
 }
 .sn-title {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: 4px 12px;
+}
+/* 자리가 좁으면 의욕을 다음 줄로 보낸다. 제목이 한 글자씩 떨어지면 안 된다. */
+.sn-title h2 {
+  white-space: nowrap;
 }
 .sn-mind {
   display: flex;
@@ -3880,7 +3885,7 @@ dialog:has(.sn-none) {
   }
 }
 /* 고를 때마다 저녁 칸이 들썩이지 않게 카드 높이를 맞춘다. */
-@media (min-width: 1061px) and (min-height: 768px) {
+@media (min-width: 1200px) and (min-height: 768px) {
   .sn-hand .sn-card {
     min-height: 150px;
   }
@@ -3965,7 +3970,7 @@ dialog:has(.sn-none) {
 
 /* 카드가 좁아 글이 안 들어가는 화면에서는 그림과 이름만 남기고 작게 접는다. 다섯 장이 한눈에 들어오고, 누르면 바로 붙는다.
    얻는 것과 잃는 것은 고른 카드 것만 줄 밑에 적고, ‘자세히’를 누르면 줄이 펼쳐져 다 보인다. */
-@media (max-width: 599px), (max-height: 500px), (min-width: 811px) and (max-width: 1060px) {
+@media (max-width: 599px), (max-height: 500px), (min-width: 811px) and (max-width: 1199px) {
   .sn-row + .sn-row {
     margin-top: 7px;
   }
@@ -4284,6 +4289,133 @@ dialog:has(.sn-none) {
       padding: 0 4px;
       font-size: max(11px, var(--least));
     }
+  }
+}
+/* 두 칸 화면에서는 펼친 줄도 옆으로 밀지 않고 한 줄에 다 놓는다. 밀어야 보이는 카드는 있는 줄도 모른다. */
+@media (min-width: 811px) and (max-width: 1199px) and (min-height: 501px) {
+  .sn-row[data-open='1'] {
+    .sn-hand {
+      display: grid;
+      gap: 6px;
+      padding: 14px 7px 12px;
+      overflow: visible;
+    }
+    .sn-card {
+      min-width: 0;
+      padding: 0 5px 6px;
+    }
+    .sn-card :is(b, .sn-get, .sn-lose) {
+      overflow-wrap: anywhere;
+    }
+    .sn-hand[data-n='5'] .sn-card b {
+      font-size: 13px;
+      letter-spacing: -0.7px;
+    }
+  }
+}
+/* 펼친 폴더블처럼 낮은 두 칸 화면. 두 줄과 일주일 저녁이 정하는 단추에 가리지 않게 그림과 말을 줄인다. */
+@media (min-width: 811px) and (max-width: 1199px) and (min-height: 501px) and (max-height: 700px) {
+  .sn-row:not([data-open='1']) .sn-card .sn-pic {
+    aspect-ratio: 16/6;
+    margin-bottom: 1px;
+  }
+  .sn-row[data-kind='role']:not([data-open='1']) .sn-talk {
+    display: none;
+  }
+  .sn-row[data-kind='role']:not([data-open='1']) {
+    .sn-asker {
+      margin: -4px 0;
+    }
+    .sn-asker > :first-child {
+      width: 30px !important;
+      height: 30px !important;
+    }
+    .sn-fold {
+      margin-bottom: -26px;
+    }
+  }
+  .sn-row:not([data-open='1']) .sn-slip {
+    margin-top: 1px;
+  }
+  .sn-row + .sn-row {
+    margin-top: 3px;
+  }
+}
+/* 좁은 두 칸 화면의 결산. 식구 셋이 나란히 서 있어 옆에 뜬 말풍선이 가운데 아이의 얼굴을 덮는다. 날짜 옆 윗줄에 납작하게 놓는다. */
+@media (min-width: 811px) and (max-width: 1199px) {
+  #book[data-sn='report'] .sn-bubble {
+    left: 94px;
+    right: 8px;
+    top: 8px;
+    max-width: none;
+    padding: 4px 11px 6px;
+  }
+  #book[data-sn='report'] .sn-bubble small {
+    display: none;
+  }
+  #book[data-sn='report'] .sn-bubble p {
+    font-size: 14.5px;
+    line-height: 1.4;
+  }
+  #book[data-sn='report'] .sn-bubble:before {
+    left: 28%;
+  }
+  #book[data-sn='report'] .sn-bubble:after {
+    left: calc(28% + 4px);
+  }
+}
+/* 고르는 동안에는 무대가 더 낮다. 긴 말이 아래에서 잘리지 않게 글자를 조금 줄인다. */
+@media (min-width: 811px) and (max-width: 1199px) and (max-height: 700px) {
+  #book[data-sn='pick'] .sn-bubble {
+    left: 40%;
+    top: 6px;
+    max-width: calc(60% - 7px);
+    padding: 4px 10px 6px;
+  }
+  #book[data-sn='pick'] .sn-bubble small {
+    display: none;
+  }
+  #book[data-sn='pick'] .sn-bubble p {
+    font-size: 14.5px;
+    line-height: 1.38;
+    word-break: keep-all;
+  }
+}
+/* 한정 카드의 ‘이번 봄에만’을 자석과 옆 카드의 얼굴이 가린다. 자석을 오른쪽으로, 얼굴을 제 카드 안으로 옮긴다. */
+@media (min-width: 811px) and (max-width: 1199px) {
+  .sn-row:not([data-open='1']) {
+    .sn-once .sn-magnet {
+      right: 4px;
+      left: auto;
+      margin: 0;
+    }
+    .sn-card:has(+ .sn-once) .sn-peek {
+      right: 0;
+    }
+  }
+}
+/* 결산의 오른쪽 줄은 글이 길면 종이 밖으로 밀려 나갔다. 제 칸에서 줄을 바꾸게 하고, ‘지난겨울과 똑같이’는 한 줄에 놓는다. */
+@media (min-width: 811px) and (max-width: 1199px) {
+  .sn-past :is(.sn-others, .sn-bars, .sn-sums) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sn-sums li {
+    flex-wrap: wrap;
+  }
+  .sn-sums small {
+    letter-spacing: -0.4px;
+  }
+  .sn-past ~ .sn-acts[data-n='2'] {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr);
+  }
+  .sn-past ~ .sn-acts .sn-side {
+    letter-spacing: -0.5px;
+  }
+}
+/* 왼쪽 칸이 좁아 눈금이 짧다. 얼굴이 ‘탈 나요’를 반만 가리면 글자가 깨져 보이므로 붉은 빗금만 남긴다. */
+@media (min-width: 811px) and (max-width: 1060px) {
+  .sn-later .sn-zone {
+    font-size: 0;
   }
 }
 /* 좁은 휴대폰에서는 학년과 계절까지 적으면 두 줄이 된다. 몇 학년인지는 맨 위 길 그림에 칠해져 있다. */
@@ -4651,5 +4783,19 @@ dialog:has(.sn-none) {
 @container snlater (max-width: 520px) {
   .sn-body b span {
     display: none;
+  }
+}
+/* 결산이 긴 집에서는 ‘확인’이 화면 밑으로 내려가 어디를 눌러야 할지 안 보인다. 좁은 두 칸에서는 단추를 화면 바닥에 붙여 둔다. */
+@media (min-width: 811px) and (max-width: 1199px) and (min-height: 501px) {
+  #paper .sn[data-step='report'] .sn-acts {
+    position: sticky;
+    z-index: 3;
+    bottom: 0;
+    margin-inline: -8px;
+    padding: 8px 8px 10px;
+    background: #fff4d7;
+  }
+  #paper .sn[data-step='report'] .sn-tab {
+    top: -14px;
   }
 }

@@ -29,7 +29,7 @@
 - 토요일 약속을 깜빡하고 안 나갔다
 - 친구가 아이가 한 흉을 그 애한테 옮겼다
 
-### 놀린 일로 받는 조사
+### 친구를 놀린 일
 
 큰일(서너 달) · 모든 집 · 중2 4월 ~ 고2 9월 사이 · 까닭을 찾는 일
 
@@ -61,7 +61,7 @@
 
 참고: [brunch.co.kr](https://brunch.co.kr/@brandplanning/14) · [lawtalk.co.kr](https://www.lawtalk.co.kr/posts/108160)
 
-### 셋 중에 한 명
+### 셋 중에 남은 한 명
 
 큰일(서너 달) · 여자아이 집 · 초5 9월 ~ 고1 9월 사이 · 편이 갈리는 일
 
@@ -73,7 +73,7 @@
 
 참고: [maily.so](https://maily.so/skyseadraw/posts/g1o4kqplrve) · [localnaeil.com](https://www.localnaeil.com/News/View/640786) · [brunch.co.kr](https://brunch.co.kr/@brandplanning/14) · [community.ohak.co](https://community.ohak.co/communities/posts/%EC%B9%9C%EA%B5%AC-DyOQgs2h/) · [teamblind.com](https://www.teamblind.com/kr/post/자녀-교우관계-문제-bEVp5TDO) · [seoul.co.kr](https://m.seoul.co.kr/news/2026/04/16/20260416500088) · [brunch.co.kr](https://brunch.co.kr/@gravity2/195) · [lawtalk.co.kr](https://www.lawtalk.co.kr/posts/192394) · [hangyo.com](https://hangyo.com/mobile/article.html?no=44775)
 
-### 퍼진 짝사랑
+### 소문난 짝사랑
 
 작은 일(몇 주) · 여자아이 집 · 초6 4월 ~ 중3 10월 사이 · 아이가 스스로 푸는 일
 
@@ -171,7 +171,7 @@
 
 참고: [easylaw.go.kr](https://www.easylaw.go.kr/CSA/template/hwp/csm/1408/1-1-2-9/parsed/content.view.html) · [lawtalk.co.kr](https://www.lawtalk.co.kr/posts/162417) · [lawtalk.co.kr](https://www.lawtalk.co.kr/qna/303999)
 
-### 혼자 있는 새 반
+### 새로운 반에 친구가 없다
 
 큰일(서너 달) · 모든 집 · 초6 3월 ~ 고1 5월 사이 · 아이가 스스로 푸는 일
 
@@ -181,7 +181,7 @@
 
 참고: [teamblind.com](https://www.teamblind.com/kr/post/자녀-교우관계-문제-bEVp5TDO) · [teamblind.com](https://www.teamblind.com/kr/post/중학생-딸이-자퇴-한다고-합니다-h4acav8a) · [brunch.co.kr](https://brunch.co.kr/@brandplanning/14) · [localnaeil.com](https://www.localnaeil.com/News/View/651267) · [localnaeil.com](https://www.localnaeil.com/News/View/640786) · [kyeonggi.com](https://www.kyeonggi.com/article/20240402580013)
 
-### 헤어진 뒤의 말
+### 헤어졌다는 소문
 
 작은 일(몇 주) · 모든 집 · 초6 4월 ~ 고1 10월 사이 · 아이가 스스로 푸는 일
 
@@ -203,11 +203,11 @@
 
 ## 아이 혼자 끙끙대는 일
 
-### 새벽까지 하는 폰
+### 새벽까지 보는 폰
 
 큰일(서너 달) · 모든 집 · 중1 4월 ~ 중3 9월 사이 · 까닭을 찾는 일
 
-### 학교 안 가는 아침
+### 학교에 못 가는 아침
 
 큰일(서너 달) · 모든 집 · 중1 3월 ~ 고1 5월 사이 · 까닭을 찾는 일
 
@@ -243,7 +243,7 @@
 
 참고: [banksalad.com](https://www.banksalad.com/articles/보험-어린이보험-학교안전공제회-청구)
 
-### 말 안 하고 한 알바
+### 몰래 한 알바
 
 작은 일(몇 주) · 모든 집 · 고1 5월 ~ 고2 9월 사이 · 까닭을 찾는 일
 
@@ -351,7 +351,7 @@
 
 참고: [v.daum.net](https://v.daum.net/v/20260118050125868) · [seoul.co.kr](https://m.seoul.co.kr/news/2024/04/14/20240414500064) · [lawtalk.co.kr](https://www.lawtalk.co.kr/posts/167376) · [biz.sbs.co.kr](https://biz.sbs.co.kr/amp/article/20000122923) · [etoday.co.kr](https://www.etoday.co.kr/news/view/2138902) · [v.daum.net](https://v.daum.net/v/20230205104500805)
 
-### 우는 목소리의 전화
+### 우는 목소리로 온 전화
 
 작은 일(몇 주) · 모든 집 · 초5 4월 ~ 고1 10월 사이 · 까닭을 찾는 일
 
@@ -361,7 +361,7 @@
 
 참고: [etoday.co.kr](https://www.etoday.co.kr/news/view/2551691) · [eiec.kdi.re.kr](https://eiec.kdi.re.kr/policy/materialView.do?num=276505&topic=C) · [heraldk.com](https://www.heraldk.com/article/2026013119000013845)
 
-### 같은 말 하시는 할머니
+### 자꾸 깜빡하시는 할머니
 
 큰일(서너 달) · 모든 집 · 중1 4월 ~ 고2 9월 사이 · 편이 갈리는 일
 
@@ -389,7 +389,7 @@
 
 위의 일들은 고2 11월까지만 시작한다. 아래 셋은 달력에 안 넣고 고3에 따로 뽑는다(`game/engine/senior.js`). 집마다 많아야 하나, 절반쯤의 집에 온다. 9월 원서를 쓰기 전에 끝나고, 끝에서 고른 것이 원서 책상에 남는다. 원서 책상에는 무엇 때문에 달라졌는지 한 줄이 적힌다.
 
-### 원서 얘기만 하면
+### 원서 얘기를 피한다
 
 작은 일(몇 주) · 모든 집 · 고3 6월 ~ 고3 7월 사이 · 아이가 스스로 푸는 일
 
@@ -418,7 +418,7 @@
 
 기준은 현실이다. 실제로 흔한 일은 흔하게, 드문 일은 드물게 온다.
 
-- 뒷말, 절교, 셋 중에 한 명, 나만 빼고 놀러 간 일 같은 친구 문제는 한 판에 세 번까지 온다. 600집을 굴리면 547집(91%)이 한 번은 겪고 평균 1.7번이다.
-- 단톡방 따돌림, 놀린 일로 받는 조사, 친구를 때린 일은 한 집에 많아야 하나다. 2026년 1차 학교폭력 실태조사의 한 해 피해 응답률은 초등학교 5.7%, 중학교 2.3%, 고등학교 0.8%, 가해 응답률은 0.8%다. 초5부터 고3까지 그대로 더해도 피해는 20%쯤이고, 여러 해 겪는 아이가 있으니 실제로는 그보다 적다. 그래서 따돌림은 25%, 조사받는 일은 11%, 때린 일은 9%의 집에만 올 수 있게 두었다(affairs.js 의 affairRare). 다른 일과 자리가 겹쳐 못 오는 집이 더 많아서, 600집을 굴리면 실제로 겪는 집은 따돌림 5.7%, 조사받는 일 2.7%, 때린 일 1.8%, 셋 가운데 하나라도 겪는 집은 10.2%다.
+- 뒷말, 절교, 셋 중에 남은 한 명, 나만 빼고 놀러 간 일 같은 친구 문제는 한 판에 세 번까지 온다. 600집을 굴리면 547집(91%)이 한 번은 겪고 평균 1.7번이다.
+- 단톡방 따돌림, 친구를 놀린 일, 친구를 때린 일은 한 집에 많아야 하나다. 2026년 1차 학교폭력 실태조사의 한 해 피해 응답률은 초등학교 5.7%, 중학교 2.3%, 고등학교 0.8%, 가해 응답률은 0.8%다. 초5부터 고3까지 그대로 더해도 피해는 20%쯤이고, 여러 해 겪는 아이가 있으니 실제로는 그보다 적다. 그래서 따돌림은 25%, 조사받는 일은 11%, 때린 일은 9%의 집에만 올 수 있게 두었다(affairs.js 의 affairRare). 다른 일과 자리가 겹쳐 못 오는 집이 더 많아서, 600집을 굴리면 실제로 겪는 집은 따돌림 5.7%, 조사받는 일 2.7%, 때린 일 1.8%, 셋 가운데 하나라도 겪는 집은 10.2%다.
 
 참고(2026-12-24, 기사로 확인): [세계일보](https://www.segye.com/newsView/20260909509757) · [파이낸셜뉴스](https://www.fnnews.com/news/202609091014225368)

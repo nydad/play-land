@@ -27,7 +27,7 @@ const presets = [
     line: '통장은 든든하다. 다들 이 집 아이는 잘할 거라고 믿는다.',
     good: '학원을 셋 다녀도 통장이 버텨요',
     hard: '다들 기대해서 아이 스트레스가 더 쌓여요',
-    load: { hope: [3, 6, 8, 8], parents: 0, alone: -3 },
+    load: { hope: [3, 6, 12, 8], parents: 0, alone: -3 },
     salary: [470, 310],
     bank: 4500,
     // 학원을 셋 다녀도 고3까지 통장이 마이너스로 안 내려가게 맞춘 값이다. 이보다 크면 다달이 남는 돈이 맞벌이 집보다도 적어진다.
@@ -259,7 +259,16 @@ function risen(s, key, n) {
   for (let left = n; left > 0 && x < 100; left--) x += Math.min(1, left) * climbRate(x, from)
   return Math.max(Math.min(n, 0.6), round(x - s[key]))
 }
-const soften = (s, key, n) => (n > 0 && key === '정보' ? Math.max(0.5, round(n * (1 - s.정보 / 125))) : risen(s, key, n))
+// 과목 실력도 그렇다. 70점까지는 좋은 일 하나로도 오르지만, 그 위로는 갈수록 덜 올라서 90점에서는 3분의 1만 남는다.
+const learnedRate = (x) => limit(1 - (x - 70) * 0.034, 0.25, 1)
+const soften = (s, key, n) =>
+  n <= 0
+    ? n
+    : key === '정보'
+      ? Math.max(0.5, round(n * (1 - s.정보 / 125)))
+      : skills.includes(key) && key !== '표현'
+        ? round(n * learnedRate(s[key]))
+        : risen(s, key, n)
 // '신뢰+3 현금-5' 를 반영하고 실제로 움직인 만큼을 돌려준다.
 const interestNames = ['인문', '자연', '의약', '예술']
 function applyEffects(s, text) {

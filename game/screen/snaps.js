@@ -162,25 +162,66 @@ const snapDay = (() => {
         blob(x - 2, y - 3, 4.5, 3.4, lit)
         blob(x, y + 1, 2.4, 2.2, n === 2 ? '#a8641a' : '#ffd35c')
       }
-      shape(line, [26, 82], [58, 82], [56, 91], [28, 91])
-      shape('#e0604f', [28, 84], [56, 84], [54, 89], [30, 89])
-      blob(36, 88, 6, 4, line), blob(48, 88, 6, 4, line), blob(36, 88, 4.6, 2.8, '#ff8a76'), blob(48, 88, 4.6, 2.8, '#ff8a76')
+      // 포장지를 묶은 리본. 고리 둘, 매듭, 늘어진 끈 둘이다.
+      const bow = '#d9496a'
+      for (const k of [-1, 1]) {
+        const at = (x, y) => [42 + x * k, y]
+        shape(line, at(0, 84), at(13, 77), at(16, 84), at(13, 92), at(0, 88)), shape(line, at(0, 86), at(8, 88), at(11, 104), at(3, 104))
+        shape(bow, at(1, 85), at(12, 79), at(14, 84), at(12, 90), at(1, 87)), shape('#b53354', at(3, 85), at(9, 83), at(9, 87)), shape(bow, at(2, 88), at(6, 88), at(9, 104), at(5, 104))
+      }
+      blob(42, 86, 5, 5, line), blob(42, 86, 3.4, 3.4, '#ff8fa6')
     } else {
-      ;[c.width, c.height] = [60, 92]
-      const skin = '#f8c9a4',
-        dim = '#e2a17f'
-      const finger = (x, y, a, b, r) => (blob(x, y, a + 2.4, b + 2.4, line, r), blob(x, y, a, b, skin, r), blob(x + a * 0.45, y + 3, a * 0.4, b * 0.8, dim, r))
-      shape(line, [14, 62], [46, 62], [52, 92], [8, 92])
-      finger(18, 24, 5.4, 21, -0.26)
-      finger(41, 24, 5.4, 21, 0.26)
-      blob(30, 53, 19, 17, line)
-      blob(30, 53, 16.6, 14.6, skin)
-      blob(40, 57, 6.5, 9, dim)
-      finger(22, 52, 5, 7.5, 0.2)
-      finger(32, 53, 5, 7.5, 0)
-      blob(18, 60, 10, 5.6, line, 0.5), blob(18, 60, 7.8, 3.6, skin, 0.5)
-      shape(cloth || '#7c5a9c', [13, 71], [47, 71], [50, 92], [10, 92])
-      shape('#ffffff40', [13, 71], [47, 71], [48, 75], [12, 75])
+      // 브이 한 손. 손바닥이 앞을 보고, 검지와 중지를 펴고, 접은 두 손가락을 엄지가 누른다.
+      ;[c.width, c.height] = [120, 184]
+      const skin = '#fcc39c',
+        dim = '#e79f7b',
+        lit = '#ffd9b8'
+      g.lineCap = g.lineJoin = 'round'
+      const limb = (col, wide, x, y, ...to) => {
+        g.strokeStyle = col
+        g.lineWidth = wide
+        g.beginPath()
+        g.moveTo(x, y)
+        to.length > 2 ? g.quadraticCurveTo(...to) : g.lineTo(...to)
+        g.stroke()
+      }
+      // 소매와 손목
+      shape(line, [36, 146], [82, 142], [97, 184], [26, 184])
+      shape(cloth || '#7c5a9c', [40, 149], [79, 146], [92, 184], [31, 184])
+      shape('#00000026', [68, 147], [79, 146], [92, 184], [74, 184])
+      limb(line, 34, 60, 120, 60, 141)
+      limb(skin, 28, 60, 118, 60, 142)
+      limb(dim, 7, 71, 122, 71, 143)
+      // 편 손가락은 끝으로 갈수록 가늘다
+      const palm = [[34, 86], [42, 80], [76, 79], [90, 88], [89, 108], [78, 128], [46, 128], [35, 110]],
+        index = [[46, 92, 38, 52], [38, 52, 33, 25]],
+        middle = [[62, 90, 67, 48], [67, 48, 72, 18]]
+      for (const [up, down] of [index, middle]) limb(line, 21, ...up), limb(line, 19, ...down)
+      g.beginPath()
+      palm.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)))
+      g.closePath()
+      g.strokeStyle = line
+      g.lineWidth = 10
+      g.stroke()
+      g.lineWidth = 4
+      g.strokeStyle = g.fillStyle = skin
+      g.fill()
+      g.stroke()
+      for (const [up, down] of [index, middle]) {
+        limb(skin, 15, ...up), limb(skin, 13, ...down)
+        limb(dim, 3, up[2] + 5.5, up[3] + 28, up[2] + 4.5, up[3] - 2), limb(dim, 2.5, up[2] + 4.5, up[3] - 2, down[2] + 4, down[3] + 4)
+        limb(lit, 3, up[2] - 4, up[3] + 16, down[2] - 3, down[3] + 4)
+        limb(dim, 2, up[2] - 4, up[3] + 4, up[2] + 4, up[3] + 5)
+      }
+      limb(dim, 9, 83, 112, 76, 125)
+      // 접은 약지와 새끼손가락
+      limb(line, 21, 90, 91, 86, 107), limb(skin, 15, 90, 91, 86, 107), limb(dim, 4, 94, 93, 90, 107)
+      limb(line, 22, 76, 86, 74, 106), limb(skin, 16, 76, 86, 74, 106), limb(dim, 4, 81, 88, 79, 106), limb(lit, 3, 72, 85, 71, 95)
+      // 그 위를 누른 엄지
+      limb(line, 21, 42, 114, 56, 121, 76, 108), limb(skin, 15, 42, 113, 56, 120, 76, 108)
+      blob(43, 112, 9, 11, skin)
+      limb(dim, 3, 47, 122, 60, 122, 74, 114), limb(lit, 3, 48, 110, 58, 113, 68, 107)
+      blob(76, 106, 4, 3, '#ffe9d8', -0.6)
     }
     // 가장자리의 흐린 점을 없애 도트처럼 또렷하게 한다.
     const dots = g.getImageData(0, 0, c.width, c.height)
@@ -247,8 +288,8 @@ const snapDay = (() => {
     g.strokeStyle = '#1a1230'
     g.fillStyle = seg.k === 'smile' ? '#ffd35c' : '#fffdf3'
     const at = v.x > 0 ? W * 0.05 : W * 0.95
-    g.strokeText(text, at, H * 0.2)
-    g.fillText(text, at, H * 0.2)
+    g.strokeText(text, at, H * 0.28)
+    g.fillText(text, at, H * 0.28)
   }
 
   // ── 아이가 움직이는 차례 ──────────────────────────────
@@ -369,7 +410,7 @@ const snapDay = (() => {
       const shot = { ...v }
       shot.name = playDays.nameShot(s, id, shot.k, shots.map((r) => r.name))
       shots.push(shot)
-      hold = still() ? 0.5 : 1.05
+      hold = 1.8
       print(root, lens, shot)
       const slot = slots.children[shots.length - 1],
         side = Math.min(lens.width, lens.height)
@@ -419,6 +460,8 @@ const snapDay = (() => {
     c.getContext('2d').drawImage(lens, 0, lens.height - cut, lens.width, cut, 0, 0, c.width, c.height)
     box.querySelector('b').textContent = shot.name
     box.dataset.tier = kinds[shot.k].tier
+    // 사진에 반쯤 가린 말풍선은 치운다.
+    root.querySelector('.yr-say')?.classList.remove('yr-now')
     for (const [node, name] of [[box, 'sp-now'], [root, 'yr-snapped']]) {
       node.classList.remove(name)
       void node.offsetWidth

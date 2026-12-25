@@ -14,11 +14,11 @@
   const steps = [36, 96, 168],
     // 표의 차례가 화면에 놓이는 차례다. hobby 는 base.js 의 hobbies 번호, did 는 ‘운동 저녁 41번’에 쓰는 말이다.
     kinds = {
-      mix: { hobby: 1, name: '사귀는 힘', did: '친구랑 논 저녁' },
+      mix: { hobby: 1, name: '친구 사귀는 힘', did: '친구랑 논 저녁' },
       dig: { hobby: 2, name: '파고드는 힘', did: '실험한 저녁' },
       run: { hobby: 3, name: '버티는 힘', did: '운동한 저녁' },
       read: { hobby: 4, name: '읽는 힘', did: '책 읽은 저녁' },
-      make: { hobby: 5, name: '만드는 힘', did: '그리고 만든 저녁' },
+      make: { hobby: 5, name: '만드는 힘', did: '뭔가 만든 저녁' },
     },
     keys = Object.keys(kinds),
     keyOf = (hobby) => keys.find((k) => kinds[k].hobby === +hobby) || '',

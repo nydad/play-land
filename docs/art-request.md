@@ -1,6 +1,8 @@
 # 학부모 1회차 그림 요청서 (출시판 마지막 23장)
 
-> **2026년 12월 24일에 23장을 모두 받아 게임과 스토어 그림에 넣었다. 더 그릴 그림은 없다.** 6장까지는 그때 넘긴 글을 그대로 두었다. 그림을 다시 그릴 때 규격과 칸의 차례를 여기서 본다. 어느 그림이 어디에 나오는지는 7장에 있다.
+> **다음에 그릴 그림은 8장에 있다.** 온몸 그림 여덟 장을 나이에 맞는 등신으로 다시 그리는 일이다. 새로 넘길 말도 8장에 있다.
+>
+> 23장은 2026년 12월 24일에 모두 받아 게임과 스토어 그림에 넣었다. 6장까지는 그때 넘긴 글을 그대로 두었다. 그림을 다시 그릴 때 규격과 칸의 차례를 여기서 본다. 어느 그림이 어디에 나오는지는 7장에 있다.
 
 그림을 그리는 에이전트에게 이 파일 하나만 넘긴다. 필요한 것은 모두 이 문서와 저장소에 있다. 예전 요청서는 읽지 않아도 된다.
 
@@ -291,11 +293,11 @@ ROW 2, the SAME four boys in the same order, same hair and clothes: 5 worried, l
 | ---: | --- | --- |
 | 1 | 밤 편의점 앞 플라스틱 탁자, 빈 지갑, 식은 컵라면 두 개 | 못 받은 돈, 돈만 보냈다, 친구한테 진 빚, 빌려준 게임 계정 |
 | 2 | 텅 빈 교실, 쏟아진 필통, 열린 사물함 하나 | 우리 애가 의심받는다, 나만 혼내는 선생님, AI로 썼다는 의심 |
-| 3 | 불 꺼진 방, 이불을 둥글게 뒤집어쓴 뒷모습과 이불 틈으로 새는 파란 휴대폰 불빛 | 단톡방 따돌림, 단톡방에 도는 사진, 뒷말, 퍼진 짝사랑, 욕 문자 한 통, 새벽까지 하는 폰, 원서 얘기만 하면 |
-| 4 | 하굣길 갈림길에서 서로 다른 쪽으로 걸어가는 책가방 둘의 뒷모습 | 절교, 셋 중에 한 명, 혼자 있는 새 반, 나만 빼고 놀러 갔다, 헤어진 뒤의 말, 하나 남은 추천 자리 |
-| 5 | 낮의 사무실 책상, 혼자 켜져서 울리는 휴대폰, 밀쳐 둔 커피잔 | 우는 목소리의 전화 |
-| 6 | 병원 복도 긴 의자에 혼자 앉은 어른의 뒷모습, 옆자리에 걸쳐 둔 외투 | 내 재검사, 깁스한 팔, 같은 말 하시는 할머니 |
-| 7 | 아침 햇빛이 드는 현관, 그대로 놓인 운동화와 책가방, 안쪽의 닫힌 방문 | 학교 안 가는 아침, 말 안 하고 한 알바, 팀에서 빠졌다 |
+| 3 | 불 꺼진 방, 이불을 둥글게 뒤집어쓴 뒷모습과 이불 틈으로 새는 파란 휴대폰 불빛 | 단톡방 따돌림, 단톡방에 도는 사진, 뒷말, 소문난 짝사랑, 욕 문자 한 통, 새벽까지 보는 폰, 원서 얘기를 피한다 |
+| 4 | 하굣길 갈림길에서 서로 다른 쪽으로 걸어가는 책가방 둘의 뒷모습 | 절교, 셋 중에 남은 한 명, 새로운 반에 친구가 없다, 나만 빼고 놀러 갔다, 헤어졌다는 소문, 하나 남은 추천 자리 |
+| 5 | 낮의 사무실 책상, 혼자 켜져서 울리는 휴대폰, 밀쳐 둔 커피잔 | 우는 목소리로 온 전화 |
+| 6 | 병원 복도 긴 의자에 혼자 앉은 어른의 뒷모습, 옆자리에 걸쳐 둔 외투 | 내 재검사, 깁스한 팔, 자꾸 깜빡하시는 할머니 |
+| 7 | 아침 햇빛이 드는 현관, 그대로 놓인 운동화와 책가방, 안쪽의 닫힌 방문 | 학교에 못 가는 아침, 몰래 한 알바, 팀에서 빠졌다 |
 | 8 | 밤 식탁, 뜯은 봉투들, 엎어 놓은 휴대폰, 식탁에 올린 작은 등불 하나 | 말 안 한 빚, 문 닫은 학원, 갈라진 학부모 모임, 배우자 회사 희망퇴직 |
 
 ```text
@@ -732,3 +734,166 @@ ONE single full-bleed 16:9 pixel-art scene, not a sheet, no cells and no border 
 - 가방 싸기 놀이의 물건: 한 판에 한두 번이고 알아볼 수 있다. 작게 그렸다가 점을 그대로 늘리면 도트로 맞출 수 있다.
 - 미용실, 문방구, 원룸, 수영장 같은 바깥 자리: 한 판에 한두 번이라 있는 그림을 쓴다.
 - 학년마다 한 칸씩 다 그린 온몸 그림: 있는 온몸 그림과 섞어 `grow` 한 장으로 줄였다.
+
+## 8. 다음 그림: 나이에 맞게 키가 큰 온몸 그림 여덟 장
+
+지금 온몸 그림은 초등학생도 고3도 부모도 머리가 큰 2.5등신이다. 그래서 고3이 되어도 아이가 작아 보인다. 지금은 게임이 턱 아래를 늘여 키를 맞추는데, 바짓단과 신발이 조금 길쭉하고 팔이 짧다. 같은 사람을 같은 자세로, 등신만 나이에 맞게 새로 그린다.
+
+### 그대로 복사해서 넘길 말
+
+```text
+nydad/play-land 저장소의 hakbumo-app 브랜치에서 docs/art-request.md 의 2장, 3장, 5장, 8장을 읽고, 8장에 적힌 온몸 그림 여덟 장을 다시 그려 줘.
+- hakbumo-app 의 최신 커밋에서 codex/hakbumo-tall 브랜치를 새로 만들어 거기에 커밋하고 푸시한다. hakbumo-app 과 main 에는 직접 올리지 않는다.
+- 지금 있는 같은 이름의 그림을 먼저 열어 본다. 얼굴, 머리, 옷, 가방, 자세, 칸의 차례는 그 그림과 똑같이 하고 몸의 비율만 바꾼다.
+- 지금 그림을 세로로 늘이지 않는다. 몸통, 팔, 다리, 옷 주름, 신발을 새 비율로 처음부터 그린다.
+- 이번에는 같은 이름의 파일을 덮어쓴다. 이 여덟 장 말고 다른 그림, 게임 코드, 글은 고치지 않는다.
+- 한 장이 끝날 때마다 8장의 ‘확인하는 법’대로 재고, 눈으로 보고, 맞으면 커밋한다. 중간에 멈춰도 그때까지 올린 그림은 쓸 수 있다.
+- 글자, 숫자, 상표, 학교 이름, 실존 인물은 그리지 않는다. 학생은 노출이 없는 평범한 차림으로 그린다.
+- 다 끝나면 그린 그림과 못 그린 그림을 나눠 알려 준다.
+```
+
+### 그릴 그림
+
+모두 `game/assets/이름.webp`, 1774×887, 4×2칸, 투명 바탕이다. 급한 차례로 적었다.
+
+| 차례 | 파일 | 누구 | 등신 | 머리 길이 | 옷과 머리 (지금 그림과 같다) |
+| ---: | --- | --- | ---: | ---: | --- |
+| 1 | `mini-girl3` | 고등학생 딸 | 4.8 | 73px | 긴 생머리, 별 머리핀. 남색 재킷(금색 테두리), 빨간 리본, 남색 치마, 검은 스타킹, 검은 구두, 남색 가방 |
+| 2 | `mini-boy3` | 고등학생 아들 | 4.8 | 73px | 가운데로 가른 앞머리, 동그란 안경. 남색 재킷(금색 테두리), 빨간 넥타이, 남색 바지, 검은 구두, 남색 가방 |
+| 3 | `mini-parents` | 젊은 부모 | 4.8 | 73px | 엄마는 굵은 웨이브 머리, 진주 귀걸이, 베이지 재킷, 흰 블라우스, 남색 바지, 갈색 구두, 갈색 어깨 가방. 아빠는 짧은 웨이브 머리, 회색 양복, 파란 넥타이, 검은 구두, 갈색 서류 가방 |
+| 4 | `mini-girl2` | 중학생 딸 | 4.0 | 88px | 높은 포니테일, 별 머리핀. 흰 셔츠, 베이지 니트 조끼, 남색 넥타이, 남색 치마, 검은 스타킹, 흰 운동화, 남색 가방 |
+| 5 | `mini-boy2` | 중학생 아들 | 4.0 | 88px | 헝클어진 짧은 머리, 동그란 안경. 흰 셔츠, 베이지 니트 조끼, 남색 넥타이, 남색 바지, 검은 구두, 남색 가방 |
+| 6 | `mini-parents2` | 나이 든 부모 | 4.8 | 73px | 엄마는 낮게 묶은 머리에 흰머리 한 가닥, 얇은 붉은 테 안경, 회색 카디건, 밤색 바지, 실내화. 아빠는 짧은 머리에 흰머리, 동그란 안경, 남색 반팔 티, 옆에 흰 줄이 있는 회색 추리닝, 실내화 |
+| 7 | `mini-girl4` | 재수생 딸 | 4.8 | 73px | 긴 생머리, 별 머리핀. 보라색 후드 집업, 회색 티, 청바지, 흰 운동화, 까만 가방 |
+| 8 | `mini-boy4` | 재수생 아들 | 4.8 | 73px | 고등학생 아들과 같은 머리와 안경. 짙은 초록 후드 집업, 회색 티, 까만 바지, 흰 운동화, 까만 가방 |
+
+등신은 **정수리(머리카락 맨 위)부터 턱까지를 1로 놓고, 똑바로 선 키가 그 몇 배인지**다. 초등학생(`mini-girl1`, `mini-boy1`)과 `grow`, `examcrowd` 는 이번에 그리지 않는다.
+
+### 키와 자리
+
+아래 네 가지는 게임이 그림에서 직접 재는 것이다. 어긋나면 사람이 커졌다 작아졌다 하거나 다리가 끊긴다.
+
+1. **선 키는 여덟 장 모두 350px 이다.** 정수리는 칸 위에서 73px, 발바닥은 칸 위에서 423px(칸 바닥에서 20px 위)이다. 엄마와 아빠, 딸과 아들도 같은 350px 로 그린다. 실제 키 차이는 게임이 만든다.
+2. **한 사람의 크기는 어느 칸에서나 같다.** 앉은 칸을 칸에 꽉 차게 키우지 않는다. 앉거나 엎드린 칸도 머리 길이가 1번 칸과 같다.
+3. **1번과 2번 칸은 두 발이 떨어져 있다.** 발목 높이에서 두 발 사이가 투명하게 40px 넘게 비고, 두 다리는 엉덩이 아래에서 한 번만 만난다. 가방이나 손이 두 다리 사이로 내려오지 않는다. 발은 둘 다 바닥에 닿아 있다. 게임이 두 다리를 따로 움직여 걷게 만든다.
+4. 좌우는 8px 이상, 위는 8px 이상 비운다. 만세 하는 칸은 손끝까지 칸 안에 들어온다.
+
+엉덩이는 선 키의 가운데쯤(발바닥에서 165~180px 위)에 오고, 팔을 내리면 손목이 엉덩이 높이에 온다. 고등학생과 어른은 어깨너비가 머리 너비의 1.5배쯤, 중학생은 1.3배쯤이다. 손과 신발은 지금 그림보다 작게, 새 몸에 맞춘다.
+
+### 칸의 차례
+
+모두 화면 오른쪽을 보는 비스듬한 옆모습이다. 지금 그림과 같은 차례다.
+
+아이 여섯 장:
+
+| 칸 | 자세 |
+| ---: | --- |
+| 1 | 걷는다. 두 팔을 앞뒤로 내렸고 웃는다. 등에 가방 |
+| 2 | 걷는다. 앞팔을 굽혀 주먹이 가슴 앞에 온다. 등에 가방 |
+| 3 | 의자에 앉아 책상의 책을 보며 연필로 쓴다. 살짝 웃는다 |
+| 4 | 같은 책상에서 연필을 쥔 채 존다. 눈을 감고 고개가 숙었다 |
+| 5 | 같은 책상에 엎드려 잔다 |
+| 6 | 두 팔을 번쩍 들고 한쪽 무릎을 굽혀 뛰어오른다. 눈을 감고 크게 웃는다. 가방 없음 |
+| 7 | 바닥에 앉아 무릎을 세우고 휴대폰을 보며 웃는다 |
+| 8 | 바닥에 앉아 무릎을 끌어안고 시무룩하다 |
+
+부모 두 장은 윗줄(1~4번)이 엄마, 아랫줄(5~8번)이 아빠다. 두 줄의 자세가 같다.
+
+| 칸 | `mini-parents` (젊을 때) | `mini-parents2` (나이 들었을 때) |
+| ---: | --- | --- |
+| 1, 5 | 걷는다. 두 팔을 앞뒤로 내렸다. 아빠의 서류 가방은 뒤쪽 손 | 걷는다. 두 팔을 앞뒤로 내렸다. 빈손 |
+| 2, 6 | 걷는다. 엄마는 앞팔을 굽혔고, 아빠는 앞쪽 손에 서류 가방 | 걷는다. 앞팔을 굽혔다. 빈손 |
+| 3, 7 | 서서 전화를 받는다. 다른 손은 손바닥을 위로 폈다. 곤란한 웃음 | 등받이가 낮은 의자에 앉아 휴대폰을 본다 |
+| 4, 8 | 베이지 소파에 앉아 팔걸이에 기대 존다 | 같은 소파에서 존다 |
+
+6번 칸은 뛰는 자세지만 아래쪽 발끝을 다른 칸과 같은 423px 에 둔다. 띄우는 일은 게임이 한다. 책상, 의자, 소파의 다리 끝도 423px 이다.
+
+### 프롬프트
+
+**[공통] + 아래 [종류: 큰 온몸] + 그림별 프롬프트** 차례로 이어 붙인다. 2장의 [인물]은 붙이지 않는다. 부모의 옷과 머리가 온몸 그림과 다르다. 지금 있는 같은 이름의 그림을 참조로 늘 함께 넣는다.
+
+[종류: 큰 온몸]
+
+```text
+SHEET: 4 columns x 2 rows, 8 separate full-body figures on a transparent background, 1774 x 887 px. Redraw the attached reference sheet of the same name: same person, same face, hair, glasses, clothes, bag, furniture, pose order and facing direction (three-quarter view toward the viewer's right). Only the body proportions change. Do NOT stretch the reference; redraw torso, arms, legs, folds and shoes from scratch at the new proportions, with the same pixel size and outline weight.
+PROPORTIONS: a standing figure is exactly 350 px tall, from the top of the hair (73 px below the top of the cell) to the soles (423 px below the top of the cell, 20 px above the bottom). Head height means top of hair to chin. The hips sit about halfway up the body. Arms are long enough that the wrists reach hip level. Hands and feet are small and natural, not chibi. Slim, ordinary, modest young people and parents.
+SCALE: the same person has the same head size in all of their cells. Seated and slumped figures are simply lower, never enlarged to fill the cell.
+WALKING CELLS: both feet touch the baseline, clearly apart, with at least 40 px of empty transparent space between the shoes and ankles. The legs meet only once, below the hips. No bag, hand or skirt hangs into the gap between the legs.
+Baseline for shoes, chair legs, desk legs and sofa legs is the same in all 8 cells. At least 8 px free on every side of every cell. No cast shadow, no floor.
+```
+
+아이의 자세 (`mini-girl2` `mini-girl3` `mini-girl4` `mini-boy2` `mini-boy3` `mini-boy4` 에 붙인다)
+
+```text
+POSES: 1 walking, arms swinging low, cheerful, backpack on. 2 walking, front arm bent with a fist at chest height, cheerful, backpack on. 3 sitting on a wooden chair at a school desk, writing in an open book with a yellow pencil. 4 the same desk, dozing upright with eyes closed, pencil still in hand. 5 the same desk, asleep with the head on folded arms. 6 jumping for joy, both arms straight up, one knee bent back, eyes closed in a big laugh, no backpack; the lowest toe is on the baseline and the fingertips stay inside the cell. 7 sitting on the floor, knees up, smiling at a phone held in both hands. 8 sitting on the floor hugging the knees, sulky, looking down.
+```
+
+그림마다 한 줄을 더 붙인다.
+
+```text
+mini-girl2: the DAUGHTER at age 14, 4.0 heads tall, head height 88 px. High ponytail, yellow star hairpin. White shirt, beige knit vest, navy tie, navy knee-length skirt, black tights, white sneakers, navy backpack.
+mini-boy2: the SON at age 14, 4.0 heads tall, head height 88 px. Messy short hair, thin round glasses. White shirt, beige knit vest, navy tie, navy trousers, black shoes, navy backpack.
+mini-girl3: the DAUGHTER at age 17, 4.8 heads tall, head height 73 px. Long straight hair, yellow star hairpin. Navy blazer with gold piping, red ribbon, navy knee-length skirt, black tights, black shoes, navy backpack.
+mini-boy3: the SON at age 17, 4.8 heads tall, head height 73 px. Parted fringe, thin round glasses. Navy blazer with gold piping, red tie, navy trousers, black shoes, navy backpack. Broader shoulders than at age 14.
+mini-girl4: the DAUGHTER at age 19, 4.8 heads tall, head height 73 px. Long straight hair, yellow star hairpin. Lilac zip-up hoodie, grey T-shirt, blue jeans, white sneakers, black backpack.
+mini-boy4: the SON at age 19, 4.8 heads tall, head height 73 px. Parted fringe, thin round glasses. Dark green zip-up hoodie, grey T-shirt, black trousers, white sneakers, black backpack.
+```
+
+부모 두 장은 아이의 자세 대신 아래를 붙인다.
+
+```text
+mini-parents: ROW 1 the MOTHER, late thirties, thick wavy hair to the shoulders, pearl earrings, beige jacket, white blouse, navy trousers, brown shoes, brown shoulder bag held close to the body. ROW 2 the FATHER, early forties, short wavy hair, grey suit, blue tie, black shoes, brown briefcase carried outside the legs. Both 4.8 heads tall, head height 73 px. COLUMNS: 1 walking, arms swinging low, father's briefcase in the rear hand. 2 walking, mother's front arm bent with a fist at chest height, father's briefcase in the front hand. 3 standing on a phone call, the other palm turned up, an awkward smile. 4 asleep on a small beige sofa, leaning on the armrest.
+```
+
+```text
+mini-parents2: ROW 1 the MOTHER, about fifty, hair in a low bun with one white streak, thin red-framed glasses, grey cardigan, cream top, dark plum trousers, indoor slippers. ROW 2 the FATHER, about fifty, short wavy hair with a white streak, thin round glasses, navy T-shirt, grey track trousers with white side stripes, indoor slippers. Both 4.8 heads tall, head height 73 px. No bags. COLUMNS: 1 walking, arms swinging low. 2 walking, front arm bent with a fist at chest height. 3 sitting on a low-backed chair looking at a phone. 4 asleep on a small beige sofa, leaning on the armrest.
+```
+
+### 하지 말 것
+
+- 지금 그림을 늘이거나, 다리만 길게 이어 붙이지 않는다.
+- 얼굴을 어른스럽게 바꾸거나 눈을 작게 하지 않는다. 머리 모양과 얼굴은 지금 그림의 인물 그대로다. 몸만 자란다.
+- 모델처럼 마르고 긴 몸으로 그리지 않는다. 5등신을 넘기지 않는다.
+- 치마를 짧게 하지 않는다. 무릎 언저리까지 오고 스타킹을 신는다. 몸매를 드러내지 않는다.
+- 그림자, 바닥, 발밑의 먼지, 움직임을 나타내는 선, 칸을 나누는 선을 넣지 않는다.
+- 별 머리핀(화면 왼쪽 관자놀이)과 동그란 안경을 빠뜨리지 않는다.
+
+### 확인하는 법
+
+1. 검사와 미리보기를 돌린다. `고칠 것` 이 나오면 고친다.
+
+   ```sh
+   python3 tools/art_check.py --only mini-girl3 --preview /tmp/preview.png
+   ```
+
+2. 게임이 재는 자리를 같은 방법으로 재 본다. 맨 앞의 이름만 바꿔 돌린다.
+
+```sh
+NAME=mini-girl3 python3 - <<'PY'
+import os
+from PIL import Image
+name = os.environ['NAME']
+sheet = Image.open(f'game/assets/{name}.webp').convert('RGBA')
+for cell in ([0, 1, 4, 5] if 'parents' in name else [0, 1]):
+    x, y = round(cell % 4 * 443.5), round(cell // 4 * 443.5)
+    alpha = sheet.crop((x, y, x + 443, y + 443)).getchannel('A').point(lambda v: 255 if v > 110 else 0)
+    box = alpha.getbbox()
+    ankle = [alpha.getpixel((i, 409)) > 0 for i in range(443)]
+    first, last = ankle.index(True), 442 - ankle[::-1].index(True)
+    gap = max(map(len, ''.join('x' if v else ' ' for v in ankle[first:last + 1]).split('x')))
+    good = abs(box[1] - 73) <= 6 and abs(box[3] - 423) <= 4 and gap >= 40
+    print(f'{cell + 1}번 칸: 정수리 {box[1]}(73), 발바닥 {box[3]}(423), 두 발 사이 {gap}px(40 이상)', '맞음' if good else '고칠 것')
+PY
+```
+
+3. 눈으로 본다. 지금 그림(`git show HEAD:game/assets/이름.webp > /tmp/old.webp`)과 새 그림을 나란히 놓는다.
+   - 같은 사람, 같은 옷, 같은 차례인가.
+   - 1번 칸의 머리 길이를 재서 350을 나누면 중학생은 3.9~4.1, 고등학생과 재수생과 부모는 4.6~5.0 인가.
+   - 여덟 칸의 머리 크기가 같은가. 앉은 사람이 선 사람보다 커 보이지 않는가.
+   - `mini-girl2` 와 `mini-girl3`, `mini-boy2` 와 `mini-boy3` 를 나란히 놓으면 자란 것이 한눈에 보이는가.
+   - 한 칸을 150px 로 줄여도 표정이 보이는가.
+4. 맞으면 `python3 tools/art_check.py --slim --register` 를 돌리고 그 그림만 커밋한다. 이미 등록된 이름이라 `artlist.js` 는 바뀌지 않는다.
+
+### 그림을 받은 뒤 할 일 (게임을 만드는 쪽)
+
+`game/screen/art.js` 의 `builds` 표에서 받은 시트의 앞 수를 `1` 로 바꾼다. 그러면 그 시트는 늘이지 않고 그대로 쓴다. 예: `'mini-boy3': [2.2, 175]` 를 `'mini-boy3': [1, 175]` 로. 한 장씩 바꿔도 된다. 정수리와 두 다리의 자리는 게임이 새 그림에서 다시 재고, 지금 그림에 맞춘 입과 치맛단과 팔 손질은 저절로 꺼진다. 바꾼 뒤에는 혼자 걷기, 부모와 함께 걷기, 책상, 만세, 학년 끝의 키 재는 화면을 휴대폰 크기로 한 번씩 본다.

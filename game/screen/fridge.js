@@ -22,9 +22,9 @@ const { fridgeDoor, ladderRow, ladderStrip, wayWord, fridgeRefresh, fridgeSheet,
     // 정시 발표까지 다 끝났는데 갈 곳이 없으면 있는 그대로 적는다.
     if (s.turn >= 119 && !s.queue?.some((q) => q.kind === 'decisions')) return '갈 곳은 아직 정하지 않았어요'
     if (finished(s)) return '이제 기다리는 일만 남았어요'
-    if (!look.clear) return `갈 대학은 입시 정보 20부터 보여요. 지금 ${Math.round(s.정보)}`
+    if (!look.clear) return `입시 정보 20이면 갈 만한 대학이 보여요. 지금 ${Math.round(s.정보)}`
     // 초등과 중학생 집의 자리는 고3까지 자랐을 때를 셈한 것이다. 지금 등수로 거기에 간다는 말로 읽히면 안 된다.
-    return `${year(s) < 7 ? '이대로 크면' : '지금 이대로면'} <b>${place(look)}</b>쯤`
+    return `${year(s) < 7 ? '이대로 크면' : '지금 이대로면'} 대학은 <b>${place(look)}</b>쯤`
   }
   // 자석과 스티커가 누구 것인지 적은 줄. 칸이 좁아 이름을 못 붙이는 휴대폰에서만 보인다.
   const key = (s, look) =>
@@ -209,18 +209,18 @@ const { fridgeDoor, ladderRow, ladderStrip, wayWord, fridgeRefresh, fridgeSheet,
   // 휴대폰의 접힌 가족 줄 맨 위에 늘 붙어 있는 한마디. 고등학교를 정한 중학생 집은 그 학교, 나머지 집은 배치표의 자리다.
   // 다섯 눈금. 다음 칸이 가까울수록 많이 찬다.
   const pips = (n) => `<i class="fr-pips" aria-hidden="true">${[1, 2, 3, 4, 5].map((k) => `<u${k <= n ? ' class="on"' : ''}></u>`).join('')}</i>`
-  const nearText = (near) => `<b>${near.name}</b> 칸까지 다섯 과목 합쳐 ${near.gap}점쯤 남았어요`
+  const nearText = (near) => `다섯 과목 합쳐 ${near.gap}점쯤 더 오르면 <b>${near.name}</b>`
   // 별 붙인 부탁, 코앞의 다음 칸, 이대로면 어디쯤인지가 한 달씩 번갈아 온다. 옆에 챙길 일이 붙어 있으면 짧게 적는다.
   function wayWord(s) {
     const ask = typeof asks === 'undefined' ? null : asks.now(s),
       near = nearOf(s),
       crowded = caresOf(s).length > 0,
       star = ask && (crowded ? ask.brief : ask.state === 'lost' ? '' : ask.text),
-      next = near && (crowded ? `<b>${near.name}</b>까지 합쳐 ${near.gap}점` : nearText(near)),
+      next = near && (crowded ? `성적 ${near.gap}점 더 오르면 <b>${near.name}</b>` : nearText(near)),
       // 몇 달 안 남은 부탁은 차례를 안 기다린다.
       hot = ask?.hot && star,
       turns = hot ? [hot] : [star, next || (star ? standing(s) : '')].filter(Boolean)
-    return turns.length ? turns[s.turn % turns.length] : standing(s)
+    return turns.length ? turns[s.turn % turns.length] : crowded && !ladder(s).clear ? '갈 대학은 아직 몰라요' : standing(s)
   }
   function standing(s) {
     if (!pinned(s)) return ''
@@ -257,7 +257,7 @@ const { fridgeDoor, ladderRow, ladderStrip, wayWord, fridgeRefresh, fridgeSheet,
   const chart = (s, pace) => {
     if (!pinned(s)) return lunch(s)
     const look = ladder(s, pace)
-    return `<span class="fr-head"><i>배치표</i><span>${headline(s, look)}</span><small>${tail(s, look)}</small></span>${ladderRow(s, pace)}${key(s, look)}${goals(s)}`
+    return `<span class="fr-head"><i>배치표</i><span>${look.clear || finished(s) || s.registered != null || look.cells.some((c) => c.mail) || s.offers?.length ? headline(s, look) : `지금 ${Math.round(s.정보)}, 20이 되면 보여요`}</span><small>${tail(s, look)}</small></span>${ladderRow(s, pace)}${key(s, look)}${goals(s)}`
   }
   // 달 수를 읽는 대로 적는다.
   const months = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한', '열두']
@@ -284,7 +284,7 @@ const { fridgeDoor, ladderRow, ladderStrip, wayWord, fridgeRefresh, fridgeSheet,
     return {
       ...{ id, key: e.key, now, edge: e.edge, safe: e.safe, state, fall },
       word: { held: `더는 안 ${fall}져요`, floor: '바닥이에요', down: `▼ 매주 ${fall}져요` }[state],
-      left: `${e.safe}까지 ${Math.max(1, e.safe - now)} 남았어요`,
+      left: `${e.safe}까지 ${Math.max(1, e.safe - now)} 더 올려요`,
     }
   }
   // troublesOf 에 지금 잘 챙기고 있는지(ok)와 한 줄로 줄인 말(brief)을 붙인다.
@@ -326,7 +326,7 @@ const { fridgeDoor, ladderRow, ladderStrip, wayWord, fridgeRefresh, fridgeSheet,
     ]
       .filter(([k, n]) => n >= 6 && k !== s.role && !on(s, 'separate'))
       .sort((a, b) => b[1] - a[1])[0]
-    return late ? `<b>${late[2]}</b><span>${late[1]}달째 못 했어요</span>` : ''
+    return late ? `<b>${late[2]}</b><span>${late[1] < 12 ? months[late[1]] + ' 달째' : Math.floor(late[1] / 12) + '년 넘게'} 못 했어요</span>` : ''
   }
   // 흐르는 화면의 왼쪽 아래. 휴대폰에서는 가족 판의 접힌 줄에 배치표만 들어간다.
   function fridgeDoor(s) {

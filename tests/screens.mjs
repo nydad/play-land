@@ -1,12 +1,14 @@
 // 이야기와 할 일 화면을 하나씩 다 펴서, 가로로 넘치거나 고를 단추가 화면 아래로 밀리는 곳을 찾는다.
 //   node tests/screens.mjs
-//     --only 휴대폰      한 크기만. PC, 휴대폰, 낮은PC, 큰PC, 작은휴대폰, 안드로이드휴대폰, 홈화면휴대폰
+//     --only 휴대폰      한 크기만. PC, 휴대폰, 낮은PC, 큰PC, 작은휴대폰, 안드로이드휴대폰, 홈화면휴대폰, 폴드가로태블릿, 폴드세로태블릿, 네모폴드태블릿, 네모폴드세로태블릿, 태블릿
 //     --id a-chongmu,h-teach   이 이야기만
 //     --tasks            이야기 대신 할 일과 놀이를 하나씩 끝까지 해 보며 걸음마다 잰다. --tasks apply,photo 처럼 골라도 된다
 //     --shots 폴더       걸린 화면을 찍어 둔다. --id 와 같이 쓰면 걸리지 않아도 찍는다
 //     --slack 120        휴대폰에서 이만큼까지는 밀어서 봐도 된다고 본다
 //     --seconds 55       이만큼 지나면 편 데까지만 보고 끝낸다
 //     --start 1200       앞의 이만큼은 건너뛴다. 시간이 다 돼 남긴 것을 이어서 볼 때 쓴다
+//     --seasons          계절 화면만 학년마다 펴서 카드를 고르고 줄을 펼쳐 본다
+//     --game 폴더        다른 데 둔 게임으로. 고치기 전 것을 잡아내는지 볼 때 쓴다
 // smoke 는 살다가 만난 화면만 본다. 여기서는 사는 일을 건너뛰고 화면만 전부 편다.
 import { resolve } from 'node:path'
 import { clockwork, hurry, launch, others, player, serve, sizes, survey, watch } from './browser.mjs'
@@ -17,6 +19,7 @@ const has = (flag) => process.argv.includes(flag),
   after = (flag) => (has(flag) ? process.argv[process.argv.indexOf(flag) + 1] || '' : '')
 const names = has('--only') ? Object.keys({ ...sizes, ...others }).filter((n) => n === after('--only')) : Object.keys(sizes),
   start = Number(after('--start')) || 0,
+  seasonsOnly = has('--seasons'),
   only = after('--id').split(',').filter(Boolean),
   tasks = has('--tasks') ? after('--tasks').split(',').filter((k) => k && !k.startsWith('-')) : null,
   slack = Number(after('--slack')) || 120,
@@ -31,6 +34,7 @@ if (!names.length) stop(`--only 뒤에는 ${Object.keys({ ...sizes, ...others })
 function prepare(only) {
   const months = {},
     kinds = {},
+    terms = {},
     z = startFamily({ name: '하람', girl: 1, mom: 1 }, 20260302)
   while (z.turn < 120 && !z.end) {
     const item = current(z)
@@ -40,13 +44,14 @@ function prepare(only) {
       continue
     }
     if (item.kind !== 'story') kinds[item.kind] ||= structuredClone(z)
+    if (item.kind === 'season') terms[year(z)] ||= structuredClone(z)
     if (item.kind === 'end') break
     autoItem(z, item, plainPolicy)
   }
   // 화면만 볼 것이므로 저장도 저절로 넘어가는 일도 없게 한다.
   save = () => {}
   flow.playing = false
-  window['시험 자리'] = { months, kinds }
+  window['시험 자리'] = { months, kinds, terms }
   const list = [],
     roots = {}
   for (const e of storyBook().all.values())
@@ -102,7 +107,7 @@ function open(list) {
       const read = low()
       if (flow.step === 'read') storyTap(true)
       const seen = { ...window['시험 눈'](innerWidth), below: Math.max(read, low()) }
-      if (curtain) for (const k of ['wide', 'push', 'small', 'cut']) seen[k] = [...curtain[k], ...seen[k]]
+      if (curtain) for (const k of ['wide', 'push', 'small', 'cut', 'fallen', 'piled']) seen[k] = [...curtain[k], ...seen[k]]
       return curtain ? { ...seen, over: Math.max(curtain.over, seen.over) } : seen
     } catch (error) {
       return { error: String(error.stack || error).split('\n').slice(0, 2).join(' ') }
@@ -110,7 +115,63 @@ function open(list) {
   })
 }
 
-const server = await serve(),
+// 계절 화면은 카드를 고르고 줄을 펼쳐야 다 보인다. 학년마다 처음 온 계절을 걸음마다 잰다.
+// 카드마다 꼬리표가 붙게, 별 붙인 부탁을 통장 부탁으로 바꾸고 다달이 모자라게 만든다. 꼬리표가 가장 많이 붙는 때다.
+async function terms(w) {
+  const { page } = w,
+    years = await page.evaluate(() => Object.keys(window['시험 자리'].terms)),
+    look = async (what) => {
+      w.at(what)
+      const r = await page.evaluate(() => window['시험 눈'](innerWidth))
+      for (const flaw of flaws(r.text || '-')) w.wrong('화면에 ' + flaw)
+      if (r.over > 1) w.wrong(`가로로 ${r.over}px 넘친다. 밀고 나간 것: ${r.push.join(' ') || '알 수 없다'}`)
+      if (r.wide.length) w.wrong(`화면 밖으로 나간 글이나 단추: ${r.wide.slice(0, 2).join(' ')}`)
+      for (const n of r.fallen) w.wrong('한 글자씩 세로로 떨어진 글 ' + n)
+      for (const n of r.piled) w.wrong('딱지가 겹쳤다 ' + n)
+      if (shots) await w.shoot(what)
+    },
+    press = (find) => page.evaluate(find).then((hit) => hit && page.waitForTimeout(350))
+  for (const y of years) {
+    const name = await page.evaluate((y) => {
+      put(passKey, false)
+      s = structuredClone(window['시험 자리'].terms[y])
+      s.현금 = 40
+      if (s.asks?.list?.length) {
+        const n = Math.max(0, s.asks.list.findIndex((r) => r.who === 'partner'))
+        s.asks.list[n] = { who: 'partner', key: 'even', lv: 3, need: 9 }
+        Object.assign(s.asks, { star: n, from: { ...s.asks.from, cash: 40 } })
+      }
+      s.role = 'us'
+      view = 'game'
+      render()
+      return stamp(s)
+    }, y)
+    await page.waitForTimeout(200)
+    await look(`${name} 계절 처음`)
+    for (let i = 0; i < 4; i++)
+      await press(() => {
+        const b = [...document.querySelectorAll('button')].find((n) => n.offsetParent && /^(확인|다음)/.test(n.innerText.trim()) && !n.closest('dialog, header'))
+        b?.click()
+        return !!b
+      })
+    await look(`${name} 카드 고르기`)
+    await press(() => {
+      const b = [...document.querySelectorAll('.sn-card')].filter((n) => n.offsetParent && !n.disabled)[2]
+      b?.click()
+      return !!b
+    })
+    await look(`${name} 카드 고른 뒤`)
+    await press(() => {
+      const b = [...document.querySelectorAll('.sn-fold')].filter((n) => n.offsetParent).at(-1)
+      b?.click()
+      return !!b
+    })
+    await look(`${name} 자세히`)
+  }
+  return years.length * 4
+}
+
+const server = await serve(...(after('--game') ? [resolve(after('--game'))] : [])),
   browser = await launch()
 async function sweep(name) {
   const w = await watch(browser, name, { shots }),
@@ -121,8 +182,11 @@ async function sweep(name) {
   // 펴자마자 재므로 움직이는 효과를 꺼 둔다.
   await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important }' })
   await page.evaluate(`window['시험 눈'] = ${survey}`)
-  const list = await page.evaluate(prepare, only)
-  let count = Math.min(start, list.length)
+  const all = await page.evaluate(prepare, only),
+    list = seasonsOnly ? [] : all
+  let count = Math.min(start, list.length),
+    more = 0
+  if (seasonsOnly || (!only.length && !start)) more = await terms(w)
   while (count < list.length && Date.now() - began < limit) {
     const part = list.slice(count, count + 10),
       seen = await page.evaluate(open, part)
@@ -139,12 +203,14 @@ async function sweep(name) {
       for (const flaw of flaws(r.text || '-')) w.wrong('화면에 ' + flaw)
       if (r.over > 1) w.wrong(`가로로 ${r.over}px 넘친다. 밀고 나간 것: ${r.push.join(' ') || '알 수 없다'}`)
       if (r.wide.length) w.wrong(`화면 밖으로 나간 글이나 단추: ${r.wide.slice(0, 2).join(' ')}`)
+      for (const n of r.fallen) w.wrong('한 글자씩 세로로 떨어진 글 ' + n)
+      for (const n of r.piled) w.wrong('딱지가 겹쳤다 ' + n)
       for (const b of r.cut) w.hint('글이 잘린 단추 ' + b)
       // 같은 모양의 단추는 한 번만 적는다.
       if (!name.endsWith('PC')) for (const b of r.small) w.hint('손가락으로 누르기에 작은 단추 ' + b.replace(/ '.*' /, ' '), ` ${b}`)
       const low = r.below > (name.endsWith('PC') ? 4 : slack)
       if (low) far.push([r.below, label])
-      if (shots && (only.length || low || r.over > 1 || r.wide.length)) {
+      if (shots && (only.length || low || r.over > 1 || r.wide.length || r.fallen.length || r.piled.length)) {
         await page.evaluate(open, [part[k]])
         await page.waitForTimeout(250)
         await w.shoot(label)
@@ -152,7 +218,7 @@ async function sweep(name) {
     }
   }
   await w.context.close()
-  return { ...w, count: count - start, left: list.length - count, far: far.sort((a, b) => b[0] - a[0]) }
+  return { ...w, count: count - Math.min(start, count) + more, left: list.length - count, far: far.sort((a, b) => b[0] - a[0]) }
 }
 // 여러 집을 끝까지 굴려, 할 일마다 처음 만난 자리를 하나씩 모은다. 원서와 시험은 engine.mjs 의 office 가 규칙대로 지나간다.
 function gather([wanted, homes]) {

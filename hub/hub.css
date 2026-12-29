@@ -1,4 +1,4 @@
-/* play land hub. Mobile first (360 px), light and dark, the warm autumn colours of the first site page. Six game cards. */
+/* play land hub. Mobile first (360 px), light and dark, the warm autumn colours of the first site page. Three game cards. */
 @font-face {
   font-family: Jua;
   src: url('./acorn-guard/jua.woff2') format('woff2');
@@ -84,10 +84,8 @@ main { padding-top: 16px; padding-bottom: 28px; }
     radial-gradient(70% 45% at 50% 108%, #f4f8fb, transparent 72%),
     linear-gradient(#9ad8f6, #2f8fcf);
 }
-/* 고스트 슬러거: its pixel key art fills the banner (logo and poster in one picture, ghost-slugger/card.webp). */
-.ghost-slugger .banner { background: #05040e; }
-.k-ipsi .banner { background: #272441; }
-.ghost-slugger .banner img, .k-ipsi .banner img { inset: 0; width: 100%; height: 100%; object-fit: cover; filter: none; }
+.snow-rush .banner { background: #06264c; }
+.snow-rush .banner img { inset: 0; width: 100%; height: 100%; object-fit: cover; filter: none; }
 
 .body { display: flex; flex: 1; flex-direction: column; gap: 4px; padding: 14px 16px 16px; }
 .body h2 { margin: 0; font-size: 27px; line-height: 1.15; }
@@ -150,20 +148,10 @@ footer a { text-underline-offset: 3px; }
      the text until the 플레이 button is cut off (720-723 px) */
   .game:last-child:nth-child(odd) .banner { flex: 0 0 52%; min-width: 0; aspect-ratio: 2 / 1; border-bottom: 0; border-right: 2px solid var(--line); }
 }
-/* The site has two rows of three. The Android app keeps its single row of two. */
+/* The site has one row of three. The Android app keeps its single row of two. */
 @media (min-width: 1180px) {
   .top, main, footer { max-width: 1280px; }
   .games { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
-  .games:has(.k-ipsi) .body h2 { font-size: 25px; }
-  .games:has(.k-ipsi) .ghost-slugger .body h2 .en { margin-left: 0; font-size: 11px; letter-spacing: 0.02em; }
-}
-.yuga .banner { background: #f7dfb9; }
-.snow-rush .banner { background: #06264c; }
-.yuga .banner img, .snow-rush .banner img { inset: 0; width: 100%; height: 100%; object-fit: cover; filter: none; }
-@media (min-width: 1180px) {
-  .games:has(.yuga) .body h2 .en { display: block; margin: 4px 0 0; font-size: 11px; letter-spacing: .025em; }
-  .games:has(.yuga) .body h2 { font-size: 23px; }
-  .games:has(.yuga) .body { padding-inline: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .play, .install-button { transition: none; }

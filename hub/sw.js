@@ -8,12 +8,13 @@ const CACHE = 'play-land-v1';
 // The site's files, filled in by build.mjs. A page is stored under its folder ('./acorn-guard/').
 const PRECACHE = ['./'];
 const SCOPE = new URL('./', self.location).href;
-const APK = new URL('./apk/', self.location).href;
+// Direct links to unlisted games stay independent of the hub's offline cache.
+const GAME_DIRS = new Set(PRECACHE.filter(p => p !== './' && p.endsWith('/')).map(p => p.slice(2, -1)));
 const FONTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 const TIMEOUT = 4000;
 const TOP_UP_EVERY = 60000;
 
-// Downloads the files into the cache one by one. One that fails (a 404, a dropped connection) is skipped and its
+// Downloads files into the cache in the background. One that fails (a 404, a dropped connection) is skipped and its
 // old copy, if any, stays: one bad file never costs the whole offline copy. A redirected answer is not stored
 // (served for a page it would fail). Keep this background batch below
 // interactive requests when someone starts a race during first installation.
@@ -118,8 +119,9 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || request.headers.has('range')) return;
   const url = new URL(request.url);
   if (url.origin === self.location.origin) {
-    // Only this site; never a worker script or an APK download.
-    if (!url.href.startsWith(SCOPE) || url.href.startsWith(APK) || url.pathname.endsWith('/sw.js')) return;
+    if (!url.href.startsWith(SCOPE) || url.pathname.endsWith('/sw.js')) return;
+    const path = url.pathname.slice(new URL(SCOPE).pathname.length);
+    if (path.includes('/') && !GAME_DIRS.has(path.split('/')[0])) return;
     event.respondWith(request.mode === 'navigate' ? page(event, url) : file(event));
   } else if (FONTS.includes(url.hostname)) event.respondWith(font(event, url));
 });

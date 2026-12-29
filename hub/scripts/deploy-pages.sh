@@ -35,8 +35,7 @@
 #   2. git fetch origin gh-pages (not in a dry run, which uses origin/gh-pages as it is), then
 #      git worktree add --detach <tmp>/ghp origin/gh-pages   (--web-only: fetched and extracted before step 1, and the
 #      worktree is that same commit)
-#   3. rsync -a --delete --exclude .git site-dist/ <tmp>/ghp/   (without rsync: empty the worktree but .git, then cp -a)
-#      .nojekyll is kept: site-dist has it, and the copy puts it back if it did not. --web-only also excludes apk/.
+#   3. Replace only the selected game folders and the hub's files. Other folders stay as published.
 #   4. commit the subject above and push HEAD:refs/heads/gh-pages, nothing else.
 #   5. poll https://nydad.github.io/play-land/ for up to 10 min, until sw.js carries the version and the build hash of
 #      this site-dist/, and the game page is this build's (acorn-guard/ loads this build's script; with --web-only,
@@ -57,7 +56,7 @@ ARGS=()
 for arg in "$@"; do
   case "$arg" in
     --dry-run) DRY=1 ;;
-    --web-only) select_web '' ;;
+    --web-only) select_web ghost-slugger ;;
     --k-ipsi) select_web k-ipsi ;;
     --yuga) select_web yuga ;;
     --snow-rush) select_web snow-rush ;;
@@ -209,31 +208,24 @@ fi
 git -C "$ROOT" worktree add --detach "$GHP" "$REV"
 echo "  gh-pages: $(git -C "$GHP" log -1 --format='%h %s')"
 
-# 3. The copy. --delete drops files the new site no longer has; .git stays (and apk/ with --web-only).
-EXCLUDE=(--exclude .git)
-[ $WEB = 1 ] && EXCLUDE+=(--exclude /apk/)
-if [ -n "$NARROW" ]; then
+# 3. Replace only the generated directories that this release owns.
+if [ $WEB = 1 ]; then
   # Narrow sync for one game. Only its generated directory and hub files go into the worktree.
   [ -f "$SITE/$GAME/index.html" ] && [ -d "$GHP/.git" -o -f "$GHP/.git" ] || fail 'missing build or Pages worktree'
   if [ -d "$GHP/$GAME" ]; then mv "$GHP/$GAME" "$TMP/previous-$GAME"; fi
   cp -a "$SITE/$GAME" "$GHP/"
   for name in index.html hub.css hub.js manifest.webmanifest sw.js; do cp "$SITE/$name" "$GHP/$name"; done
-elif command -v rsync >/dev/null; then
-  rsync -a --delete "${EXCLUDE[@]}" "$SITE/" "$GHP/"
 else
-  echo '  (no rsync: emptying the worktree but .git, then cp -a)'
-  if [ $WEB = 1 ]; then
-    find "$GHP" -mindepth 1 -maxdepth 1 ! -name .git ! -name apk -exec rm -rf {} +
-    (cd "$SITE" && find . -mindepth 1 -maxdepth 1 ! -name apk -exec cp -a {} "$GHP/" \;)
-  else
-    find "$GHP" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-    cp -a "$SITE/." "$GHP/"
-  fi
+  # Keep direct-link-only games and any other independent directories in Pages.
+  for name in tuna-land snow-rush acorn-guard apk; do
+    [ -d "$SITE/$name" ] || fail "missing site-dist/$name"
+    if [ -d "$GHP/$name" ]; then mv "$GHP/$name" "$TMP/previous-$name"; fi
+  done
+  cp -a "$SITE/." "$GHP/"
 fi
 [ -f "$GHP/.nojekyll" ] || : > "$GHP/.nojekyll"
-# A full deployment must also retain every game present in the current public hub.
-node "$ROOT/hub/scripts/verify-games.mjs" "$GHP" "$REV"
 git -C "$GHP" add -A
+node "$ROOT/hub/scripts/verify-games.mjs" "$GHP" "$REV" "$NARROW"
 if [ $WEB = 1 ]; then
   TOUCHED=$(git -C "$GHP" diff --cached --name-status -- apk "${KEPT[@]}")
   [ -z "$TOUCHED" ] || { echo "$TOUCHED" | head -n 20 | sed 's/^/    /' >&2; fail "the copy would change apk/ or a kept game (${KEPT[*]})"; }

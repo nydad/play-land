@@ -1,21 +1,29 @@
-// Compare the Pages candidate with the commit that the deploy script checked out.
-// A partial deployment separately verifies the full contents of all kept folders.
+// Guard the candidate after staging, before either dry-run approval or publication.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-const [target, rev] = process.argv.slice(2);
+
+const [target, rev, selected] = process.argv.slice(2);
+const expected = ['tuna-land', 'snow-rush', 'acorn-guard'];
 const read = name => readFileSync(path.join(target, name), 'utf8');
-const latest = execFileSync('git', ['-C', target, 'show', rev + ':sw.js'], {encoding:'utf8'});
-const games = sw => [...sw.split('\n')[0].matchAll(/ · ([a-z][a-z0-9-]*) [0-9]+\.[^ ]*(?= )/g)].map(m => m[1]);
 const worker = read('sw.js');
-const names = games(worker);
+const names = [...worker.split('\n')[0].matchAll(/ · ([a-z][a-z0-9-]*) [0-9]+\.[^ ]*(?= )/g)].map(m => m[1]);
 const hub = read('index.html');
+const cards = [...hub.matchAll(/<li class="game ([\w-]+)">/g)].map(m => m[1]);
 const cached = new Set(JSON.parse(worker.match(/^const PRECACHE = (.*);$/m)[1]));
-for (const name of new Set([...games(latest), 'yuga', 'snow-rush'])) {
+if (names.join() !== expected.join() || cards.join() !== expected.join()) {
+  throw Error('deploy-pages: expected only ' + expected.join(', ') + ' in the hub and service worker, in that order');
+}
+for (const url of cached) {
+  const file = url.slice(2);
+  if (!url.startsWith('./') || (file.includes('/') && !expected.includes(file.split('/')[0]))) {
+    throw Error('deploy-pages: unexpected offline file ' + url);
+  }
+}
+for (const name of expected) {
   const url = './' + name + '/';
-  if (!names.includes(name) || !hub.includes('href="' + url + '"') || !cached.has(url) ||
-      !existsSync(path.join(target, name, 'index.html'))) {
-    throw Error('deploy-pages: ' + name + ' would disappear. Check the hub card, folder and service worker.');
+  if (!hub.includes('href="' + url + '"') || !cached.has(url) || !existsSync(path.join(target, name, 'index.html'))) {
+    throw Error('deploy-pages: check the hub card, folder and offline files for ' + name);
   }
 }
 for (const file of ['card.webp', 'assets/riders.webp', 'assets/peak.webp', 'assets/rush.mp3']) {
@@ -23,7 +31,14 @@ for (const file of ['card.webp', 'assets/riders.webp', 'assets/peak.webp', 'asse
     throw Error('deploy-pages: missing 스노우 러시 file ' + file);
   }
 }
-if (!cached.has('./yuga/scenes.html') || !existsSync(path.join(target, 'yuga', 'scenes.html'))) {
-  throw Error('deploy-pages: missing 육아 1회차 chapter selector.');
+
+// No deletion, re-upload or accidental new game directory outside the release.
+const changed = execFileSync('git', ['-C', target, 'diff', '--cached', '--name-only', '--no-renames', '-z', rev],
+  {encoding: 'utf8'}).split('\0').filter(Boolean);
+const allowed = selected ? [selected] : [...expected, 'apk'];
+const common = ['index.html', 'hub.css', 'hub.js', 'manifest.webmanifest', 'sw.js', '.nojekyll'];
+for (const file of changed) {
+  const permitted = file.includes('/') ? allowed.includes(file.split('/')[0]) : !selected || common.includes(file);
+  if (!permitted) throw Error('deploy-pages: unexpected change outside this release: ' + file);
 }
-console.log('  ok  public game folders, links and offline entries are present');
+console.log('  ok  only three games in the hub and offline cache, changes within release scope');

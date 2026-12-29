@@ -3,7 +3,7 @@
   "private": true,
   "version": "4.0.0",
   "type": "module",
-  "description": "play land: the GitHub Pages hub that serves 참치랜드, 스노우 러시, 도토리 수비대, 고스트 슬러거, 학부모 1회차 and 육아 1회차 and installs as one app",
+  "description": "play land: the GitHub Pages hub that serves 참치랜드, 스노우 러시 and 도토리 수비대 2 and installs as one app",
   "scripts": {
     "site": "node build.mjs",
     "app": "node build.mjs --app",

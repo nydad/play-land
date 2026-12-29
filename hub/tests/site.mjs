@@ -2,7 +2,7 @@
 // headless Chromium: the hub and its cards, the manifest and its icons, the root service worker on
 // localhost, the hub and its games with the network cut after one online visit, a server error and a
 // missing file, the retirement of Acorn Guard v2.0's own worker (with no reload loop), the back-to-hub
-// buttons in every game (and Tuna Land's menu on a landscape phone, 고스트 슬러거's title menu item) and none in the
+// buttons in every game (and Tuna Land's menu on a landscape phone) and none in the
 // standalone Acorn Guard build, the install steps per phone, and that no page logs an error.
 // Usage (from hub/): npm run site && npm test
 //   PORT=5303           the server's port
@@ -26,12 +26,10 @@ const packageVersion = game => JSON.parse(readFileSync(path.join(root, game, 'pa
 // kept a live game as it is (deploy-pages.sh --web-only).
 const builtHeader = existsSync(path.join(dist, 'sw.js')) ? readFileSync(path.join(dist, 'sw.js'), 'utf8').split('\n')[0] : '';
 const versionOf = game => builtHeader.match(new RegExp(` · ${game} ([0-9][^ ]*) `))?.[1];
-// Every game of this site, in order. A web-only build also keeps live games this branch does not know (hub/build.mjs).
+// Independently check the public list and its order, including builds made from a larger live site.
 const SITE_GAMES = [...builtHeader.matchAll(/ · ([a-z][a-z0-9-]*) [0-9]+\.[^ ]*(?= )/g)].map(m => m[1]);
-const OWN_GAMES = ['acorn-guard', 'tuna-land', 'ghost-slugger', 'k-ipsi', 'yuga', 'snow-rush'];
-// 학부모 1회차 installs as an app of its own with a worker of its own (a kept live copy from before 4.0 does not yet).
-const FAMILY_APP = existsSync(path.join(dist, 'k-ipsi', 'sw.js'));
-const EXTRA_GAMES = SITE_GAMES.filter(game => !OWN_GAMES.includes(game));
+const OWN_GAMES = ['tuna-land', 'snow-rush', 'acorn-guard'];
+const UNLISTED = ['ghost-slugger', 'k-ipsi', 'yuga'];
 
 let fails = 0;
 function check(name, ok, detail = '') {
@@ -110,34 +108,11 @@ const acornWinter = page => page.getByRole('button', { name: /^지난 이야기 
 const acornTitle = page => acornWinter(page).waitFor({ timeout: 180000 });
 const tunaReady = page => page.waitForFunction(() => document.getElementById('btn-start')?.disabled === false, null, { timeout: 180000 });
 const hubButton = page => page.getByRole('button', { name: '← play land' });
-// 고스트 슬러거 (canvas): its PRESS START gate (Boot) is up once the title's images are in.
-const ghostScene = page => page.evaluate(() => window.__game?.scene?.constructor.name ?? null);
-const ghostBoot = page => page.waitForFunction(() => window.__game?.scene?.constructor.name === 'Boot', null, { timeout: 180000 });
-// Distinct colours in the 480×270 canvas (a blank or one-colour screen has one or two).
-const ghostColours = page => page.evaluate(() => {
-  const c = document.getElementById('c');
-  const data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
-  const seen = new Set();
-  for (let i = 0; i < data.length; i += 4 * 7) seen.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
-  return seen.size;
-});
-// Every picture the page lists (window.GS_ASSETS) answers, from the network or the worker's copy.
-const ghostAssets = page => page.evaluate(async () => {
-  const urls = Object.values(window.GS_ASSETS || {});
-  const ok = await Promise.all(urls.map(url => fetch(url).then(r => r.ok, () => false)));
-  return { count: urls.length, missing: urls.filter((url, i) => !ok[i]) };
-});
 
 try {
   await section('site files', async () => {
     for (const game of OWN_GAMES) {
       const html = readFileSync(path.join(dist, game, 'index.html'), 'utf8');
-      if (game === 'k-ipsi' && FAMILY_APP) {
-        check('k-ipsi page: its own manifest, iPhone icon and name', html.includes('rel="manifest" href="./manifest.webmanifest"')
-          && html.includes('rel="apple-touch-icon" href="./icons/apple-touch-icon.png"') && html.includes('name="apple-mobile-web-app-title" content="학부모 1회차"')
-          && ['manifest.webmanifest', 'icons/apple-touch-icon.png'].every(name => existsSync(path.join(dist, game, name))));
-        continue;
-      }
       check(`${game} page: the hub's manifest, iPhone icon and name`, html.includes('rel="manifest" href="../manifest.webmanifest"')
         && html.includes('rel="apple-touch-icon" href="../apple-touch-icon.png"') && html.includes('name="apple-mobile-web-app-title" content="play land"'));
     }
@@ -146,8 +121,9 @@ try {
     const sw = readFileSync(path.join(dist, 'sw.js'), 'utf8');
     check("sw.js: cache play-land-v1 and the site's file list", /const CACHE = 'play-land-v1';/.test(sw) && /const PRECACHE = \["\.\/",/.test(sw));
     check('sw.js: a build hash of the stored files on its first line', /^\/\/ play land .* · build [0-9a-f]{12} /.test(sw));
-    for (const game of ['ghost-slugger', 'k-ipsi', 'yuga', 'snow-rush']) {
-      const built = !process.env.PLAY_LAND_KEEP || game === (process.env.PLAY_LAND_GAME || 'ghost-slugger');
+    check('the worker lists exactly three public games in order', SITE_GAMES.join() === OWN_GAMES.join(), SITE_GAMES.join());
+    for (const game of OWN_GAMES) {
+      const built = !process.env.PLAY_LAND_KEEP || game === (process.env.PLAY_LAND_GAME || 'snow-rush');
       const planned = built ? packageVersion(game) : readFileSync(path.join(process.env.PLAY_LAND_KEEP, 'sw.js'), 'utf8')
         .split('\n')[0].match(new RegExp(` · ${game} ([0-9][^ ]*) `))?.[1];
       check(`sw.js: ${game} at its ${built ? 'package' : 'live'} version`, planned && versionOf(game) === planned, builtHeader);
@@ -157,9 +133,6 @@ try {
     check('the hub links hub.css and hub.js by content (?v=), and the worker stores those addresses',
       linked.every(url => url && sw.includes(`"./${url}"`)) && !/"\.\/hub\.(css|js)"/.test(sw), linked.join());
     check('.nojekyll', existsSync(path.join(dist, '.nojekyll')));
-    const ghost = readFileSync(path.join(dist, 'ghost-slugger', 'index.html'), 'utf8');
-    check("ghost-slugger page: no link to its own manifest, the site build's '← play land', the hub card's banner",
-      !ghost.includes('href="manifest.webmanifest"') && ghost.includes('← play land') && existsSync(path.join(dist, 'ghost-slugger', 'card.webp')));
     const listed = JSON.parse(sw.match(/^const PRECACHE = (.*);$/m)[1]);
     const rushFiles = listed.filter(url => url.startsWith('./snow-rush/'));
     const rushPage = readFileSync(path.join(dist, 'snow-rush', 'index.html'), 'utf8');
@@ -170,29 +143,19 @@ try {
         'rush.mp3', 'sunrun.mp3', 'polar.mp3'].map(asset => 'assets/' + asset)]
         .every(file => rushFiles.includes('./snow-rush/' + file)) &&
       !rushFiles.some(file => /og\.jpg|SnowRush\.html/.test(file)) && !existsSync(path.join(dist, 'snow-rush', 'SnowRush.html')));
-    const familyFiles = listed.filter(url => url.startsWith('./k-ipsi/'));
-    const familyPage = readFileSync(path.join(dist, 'k-ipsi', 'index.html'), 'utf8');
-    // 그림은 뒤에 더 들어오므로 장수를 못 박지 않고, 게임 묶음에 적힌 그림이 모두 있는지 본다.
-    const familyGame = readdirSync(path.join(dist, 'k-ipsi')).find(file => /^game-[a-f0-9]{12}\.js$/.test(file));
-    const familyArt = Object.values(JSON.parse(readFileSync(path.join(dist, 'k-ipsi', familyGame), 'utf8').match(/^const packedArt=(\{.*\})$/m)[1]));
-    check('학부모 1회차 page, card, every art sheet it names, two Korean fonts, hashed game files and return link',
-      familyPage.includes('class="hubLink" href="../"') && ['./k-ipsi/', './k-ipsi/card.webp'].every(url => familyFiles.includes(url))
-      && familyArt.length >= 11 && familyArt.every(file => familyFiles.includes('./k-ipsi/' + file))
-      && familyFiles.filter(url => url.startsWith('./k-ipsi/assets/') && url.endsWith('.webp')).length === familyArt.length
-      && familyFiles.filter(url => url.endsWith('.woff2')).length === 2
-      && familyFiles.filter(url => /game-[a-f0-9]{12}\.(css|js)$/.test(url)).length === 2
-      && !familyFiles.some(url => /\/(?:docs|tests)\//.test(url)), `${familyFiles.length} files`);
-    const babyFiles = listed.filter(url => url.startsWith('./yuga/'));
-    check('육아 1회차 has the main game, scenes, art, fonts and a shared code bundle',
-      ['./yuga/', './yuga/scenes.html', './yuga/card.webp'].every(v => babyFiles.includes(v)) &&
-      babyFiles.some(v => v.endsWith('.woff2')) && babyFiles.some(v => /\/game-[\da-f]+\.js$/.test(v)) &&
-      babyFiles.filter(v => v.startsWith('./yuga/assets/')).length > 100 &&
-      !babyFiles.some(v => /\/(?:src|tests|qa)\//.test(v)), babyFiles.length + ' files');
-    const ghostFiles = listed.filter(url => url.startsWith('./ghost-slugger/'));
-    check('sw.js lists ghost-slugger: its page, card.webp and every picture, no og.jpg',
-      ['./ghost-slugger/', './ghost-slugger/card.webp'].every(url => listed.includes(url))
-      && ghostFiles.filter(url => url.startsWith('./ghost-slugger/assets/')).length >= 40 && !ghostFiles.some(url => url.endsWith('og.jpg')),
-      `${ghostFiles.length} files`);
+    const manifest = readFileSync(path.join(dist, 'manifest.webmanifest'), 'utf8');
+    check('unlisted games stay out of hub cards and metadata', !/고스트 슬러거|학부모 1회차|육아 1회차|ghost-slugger|k-ipsi|yuga/.test(hubPage + manifest));
+    check('offline list contains only hub files and the three listed games', listed.every(entry => {
+      const file = entry.slice(2);
+      return entry.startsWith('./') && (!file.includes('/') || OWN_GAMES.includes(file.split('/')[0]));
+    }));
+    const dirs = readdirSync(dist, {withFileTypes: true}).filter(entry => entry.isDirectory()).map(entry => entry.name);
+    const direct = process.env.PLAY_LAND_KEEP && UNLISTED.includes(process.env.PLAY_LAND_GAME) ? [process.env.PLAY_LAND_GAME] : [];
+    check('no extra game directories packaged', dirs.filter(d => d !== 'apk').sort().join() === [...OWN_GAMES, ...direct].sort().join(), dirs.join());
+    for (const game of direct) {
+      check('explicit direct-link deployment includes its own files', ['index.html', 'card.webp', 'assets'].every(file =>
+        existsSync(path.join(dist, game, file))) && (game !== 'yuga' || existsSync(path.join(dist, game, 'scenes.html'))));
+    }
   });
 
   const ctx = await context('main');
@@ -212,10 +175,9 @@ try {
       playText: card.querySelector('a.play')?.textContent,
       image: card.querySelector('.banner img')?.naturalWidth,
     })));
-    check(`a card for each of the site's ${SITE_GAMES.length} games`, cards.length === SITE_GAMES.length && OWN_GAMES.every(g => SITE_GAMES.includes(g)), JSON.stringify(cards.map(c => c.name)));
+    check('three playable cards only', cards.length === OWN_GAMES.length, JSON.stringify(cards.map(c => c.name)));
     const want = [
       ['참치랜드', 'tuna-land'], ['스노우 러시', 'snow-rush'], ['도토리 수비대 2', 'acorn-guard'],
-      ['고스트 슬러거', 'ghost-slugger'], ['학부모 1회차', 'k-ipsi'], ['육아 1회차', 'yuga'],
     ];
     want.forEach(([name, game], i) => {
       const card = cards[i] || {};
@@ -223,19 +185,12 @@ try {
         card.name === name && !!card.line && card.version === 'v' + versionOf(game) && card.image > 0, JSON.stringify(card));
       check(`${name} card: 플레이 goes to ./${game}/`, card.play === base + game + '/' && card.playText === '플레이', card.play);
     });
-    for (const game of EXTRA_GAMES) {
-      const card = cards.find(c => c.play === base + game + '/') || {};
-      check(`${game} (kept live) card: name, version v${versionOf(game)}, thumbnail, and its page is on the site`,
-        !!card.name && card.version === 'v' + versionOf(game) && card.image > 0 && existsSync(path.join(dist, game, 'index.html')), JSON.stringify(card));
-    }
     check('스노우 러시 card: English name SNOW RUSH', cards[1]?.en === 'SNOW RUSH', String(cards[1]?.en));
-    check('고스트 슬러거 card: English name GHOST SLUGGER', cards[3]?.en === 'GHOST SLUGGER', String(cards[3]?.en));
-    check('학부모 1회차 card: English name Parent, Round One', cards[4]?.en === 'Parent, Round One', String(cards[4]?.en));
-    const banner = await page.$eval('.ghost-slugger .banner', el => {
+    const banner = await page.$eval('.snow-rush .banner', el => {
       const img = el.querySelector('img').getBoundingClientRect(); // inside the banner's bottom border
       return { w: el.clientWidth, h: el.clientHeight, iw: img.width, ih: img.height };
     });
-    check('고스트 슬러거 card: its key art fills the banner', Math.abs(banner.w / banner.h - 2) < 0.05
+    check('스노우 러시 card: its key art fills the banner', Math.abs(banner.w / banner.h - 2) < 0.05
       && Math.abs(banner.iw - banner.w) < 1 && Math.abs(banner.ih - banner.h) < 1, JSON.stringify(banner));
     const install = await page.evaluate(() => ({
       section: document.getElementById('install').checkVisibility(),
@@ -256,16 +211,19 @@ try {
     } else check('no APK in the build: the link has no size', (await page.textContent('.ways .apk .size')) === '');
     // every card keeps its 플레이 button whole at any width (720-723 px once cut the third card's off)
     const cut = [];
-    for (const width of [360, 600, 719, 720, 721, 722, 723, 724, 800, 1000, 1179, 1180, 1280]) {
+    for (const width of [320, 360, 390, 600, 719, 720, 721, 722, 723, 724, 800, 1000, 1024, 1179, 1180, 1280, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      const bad = await page.$$eval('.game', list => list.filter(card => {
+      const bad = await page.$$eval('.game', list => list.filter((card, index) => {
         const box = card.getBoundingClientRect(), play = card.querySelector('a.play').getBoundingClientRect();
-        return play.bottom > box.bottom - 2 || play.right > box.right - 2;
+        const columns = innerWidth >= 1180 ? 3 : innerWidth >= 720 ? 2 : 1;
+        const prev = list[index - 1]?.getBoundingClientRect();
+        const ordered = !prev || (index % columns === 0 ? box.top > prev.bottom : box.left > prev.right && box.top === prev.top);
+        return !ordered || box.left < 0 || box.right > innerWidth || play.bottom > box.bottom - 2 || play.right > box.right - 2;
       }).map(card => card.className));
       if (bad.length) cut.push(`${width}: ${bad.join(', ')}`);
     }
     await page.setViewportSize({ width: 360, height: 740 });
-    check('every card shows its whole 플레이 button from 360 to 1280 px', !cut.length, cut.join(' | '));
+    check('cards keep their order and whole 플레이 button from 320 to 1440 px', !cut.length, cut.join(' | '));
   });
 
   await section('manifest and icons', async () => {
@@ -307,23 +265,14 @@ try {
     const hubFiles = (await page.$$eval('link[rel="stylesheet"], script[src]', list => list.map(n => n.href || n.src)))
       .map(url => new URL(url).pathname + new URL(url).search);
     const need = ['', 'manifest.webmanifest', 'icon-192.png', 'acorn-guard/', 'acorn-guard/jua.woff2', 'acorn-guard/logo.webp',
-      'tuna-land/', 'tuna-land/logo.webp', 'ghost-slugger/', 'ghost-slugger/card.webp', 'k-ipsi/', 'k-ipsi/card.webp', 'yuga/', 'yuga/card.webp', 'snow-rush/', 'snow-rush/card.webp', ...EXTRA_GAMES.map(game => game + '/')]
+      'tuna-land/', 'tuna-land/logo.webp', 'snow-rush/', 'snow-rush/card.webp']
       .map(p => BASE + p).concat(hubFiles);
     check('installing stored the hub (its hub.css?v= and hub.js?v=) and every game', hubFiles.length === 2
       && need.every(p => have.includes(p)), need.filter(p => !have.includes(p)).join());
     const sw = readFileSync(path.join(dist, 'sw.js'), 'utf8');
-    const ghostListed = JSON.parse(sw.match(/^const PRECACHE = (.*);$/m)[1]).filter(url => url.startsWith('./ghost-slugger/'))
-      .map(url => BASE + url.slice(2));
-    check('installing stored every listed 고스트 슬러거 file', ghostListed.every(p => have.includes(p)),
-      `${ghostListed.filter(p => !have.includes(p)).length} of ${ghostListed.length} missing`);
-    const familyListed = JSON.parse(sw.match(/^const PRECACHE = (.*);$/m)[1]).filter(url => url.startsWith('./k-ipsi/'))
-      .map(url => BASE + url.slice(2));
-    check('installing stored every listed 학부모 1회차 file', familyListed.every(p => have.includes(p)),
-      `${familyListed.filter(p => !have.includes(p)).length} of ${familyListed.length} missing`);
+    check('no unlisted game files stored', !have.some(p => UNLISTED.some(name => p.startsWith(BASE + name + '/'))));
     const rushListed = JSON.parse(sw.match(/^const PRECACHE = (.*);$/m)[1]).filter(v => v.startsWith('./snow-rush/'));
     check('installing stored every listed 스노우 러시 file', rushListed.length > 0 && rushListed.every(v => have.includes(BASE + v.slice(2))));
-    const babyListed = JSON.parse(sw.match(/^const PRECACHE = (.*);$/m)[1]).filter(v => v.startsWith('./yuga/'));
-    check('installing stored every listed 육아 1회차 file', babyListed.every(v => have.includes(BASE + v.slice(2))));
     check('nothing stored from apk/, no worker script, no og.jpg', !have.some(p => p.startsWith(BASE + 'apk/') || p.endsWith('/sw.js') || p.endsWith('og.jpg')));
   });
 
@@ -345,26 +294,6 @@ try {
       await page.goto(base + 'tuna-land/');
       await tunaReady(page);
       check('참치랜드 opens offline (start button, logo)', await page.evaluate(() => document.body.classList.contains('has-logo')));
-      await page.goto(base + 'ghost-slugger/');
-      await ghostBoot(page);
-      const ghost = { colours: await ghostColours(page), assets: await ghostAssets(page) };
-      check('고스트 슬러거 opens offline (PRESS START drawn, every picture from the cache)', ghost.colours > 8
-        && ghost.assets.count >= 40 && ghost.assets.missing.length === 0, JSON.stringify(ghost));
-      await page.goto(base + 'k-ipsi/');
-      await page.waitForFunction(() => Object.values(gallery).every(img => img.naturalWidth > 0));
-      await page.evaluate(() => document.fonts.ready);
-      check('학부모 1회차 opens offline with the Galmuri font', await page.evaluate(() => document.fonts.check('16px Gal'))
-        && await page.getByRole('button', { name: /^처음부터 시작하기/ }).isVisible());
-      await page.goto(base + 'yuga/');
-      await page.locator('[data-act="new"]').click();
-      await page.locator('[data-act="quick"]').click();
-      await page.locator('[data-act="choice:0"]').click();
-      await page.goto(base + 'yuga/scenes.html');
-      await page.locator('[data-act="reelPick:0"]').click();
-      check('육아 1회차 starts a selected chapter offline', await page.evaluate(() => YugaUI.s.prompt.id === 'sickcall-1'));
-      await page.goto(base + 'yuga/');
-      check('chapter selection retains the main save and the hub link', await page.locator('[data-act="resume"]').isVisible()
-        && await page.locator('a.hubLink').getAttribute('href') === '../');
       await page.goto(base);
       await page.locator('.snow-rush .play').click();
       await page.waitForURL(base + 'snow-rush/');
@@ -471,61 +400,6 @@ try {
     check('the camp is kept: 이어서 장사하기', start.includes('이어서'), start);
   });
 
-  await section('고스트 슬러거: back to the hub', async () => {
-    await page.goto(base);
-    await page.getByRole('link', { name: '고스트 슬러거 플레이' }).click();
-    await page.waitForURL(base + 'ghost-slugger/');
-    await ghostBoot(page);
-    check('served by the root worker', await byRoot(page));
-    const colours = await ghostColours(page);
-    check('the canvas draws (PRESS START screen)', colours > 8, `${colours} colours`);
-    // PRESS START, then any key leaves the attract loop for the title menu.
-    await page.keyboard.press('Enter');
-    await page.waitForFunction(() => window.__game?.scene?.constructor.name === 'Title');
-    await delay(400);
-    await page.keyboard.press('Enter');
-    await page.waitForFunction(() => window.__game.scene.mode === 'menu');
-    await delay(300);
-    const items = await page.evaluate(() => window.__game.scene.menu.items.filter(it => !it.hidden).map(it => it.label));
-    check("title menu: '← play land' last, after OPTIONS", items.at(-1) === '← play land' && items.at(-2) === 'OPTIONS', items.join(' | '));
-    // Up from GAME START wraps to the last row.
-    await page.keyboard.press('ArrowUp');
-    await delay(300);
-    const picked = await page.evaluate(() => window.__game.scene.menu.items[window.__game.scene.menu.i].label);
-    check("ArrowUp from GAME START picks '← play land'", picked === '← play land', picked);
-    await page.keyboard.press('Enter');
-    await page.waitForURL(base);
-    check('← play land opens the hub', (await page.title()) === 'play land');
-    await page.getByRole('link', { name: '고스트 슬러거 플레이' }).click();
-    await ghostBoot(page);
-    check('the game opens again', (await ghostScene(page)) === 'Boot');
-  });
-  await ctx.close();
-
-  await section('고스트 슬러거: direct link on a fresh device', async () => {
-    const direct = await context('ghost-direct');
-    try {
-      const tab = await direct.newPage();
-      await tab.goto(base + 'ghost-slugger/');
-      await ghostBoot(tab);
-      const ready = await poll(() => byRoot(tab));
-      const w = await workers(tab);
-      check('the game installs the shared worker even when the hub was never visited',
-        ready && w.scopes.length === 1 && w.scopes[0] === base, JSON.stringify(w));
-      site.down = true;
-      await direct.setOffline(true);
-      const reply = await tab.reload();
-      await ghostBoot(tab);
-      const assets = await ghostAssets(tab);
-      check('direct link works offline on reload with the same art',
-        reply?.fromServiceWorker() && (await ghostColours(tab)) > 8 && assets.count >= 40 && !assets.missing.length,
-        JSON.stringify(assets));
-    } finally {
-      site.down = false;
-      await direct.close();
-    }
-  });
-
   await section('스노우 러시: direct link on a fresh device', async () => {
     const direct = await context('rush-direct');
     try {
@@ -543,77 +417,6 @@ try {
       await tab.waitForSelector('#game[data-state="race"]');
       check('오로라 리지 loads from a direct link offline', reply?.fromServiceWorker()
         && await tab.locator('#world').isVisible() && await tab.locator('#load-course').textContent() === '오로라 리지');
-    } finally {
-      site.down = false;
-      await direct.close();
-    }
-  });
-
-  await section('학부모 1회차: direct link, offline start and resume, hub and card', async () => {
-    const direct = await context('family-direct');
-    try {
-      const tab = await direct.newPage();
-      await tab.setViewportSize({ width: 360, height: 820 });
-      await tab.goto(base + 'k-ipsi/');
-      // Its own worker stores this game only, not the whole site.
-      const home = FAMILY_APP ? base + 'k-ipsi/' : base;
-      const ready = await poll(async () => (await workers(tab)).controller === home + 'sw.js');
-      const w = await workers(tab);
-      check(`학부모 1회차 alone installs ${FAMILY_APP ? 'its own' : 'the shared'} worker`, ready && w.scopes.length === 1 && w.scopes[0] === home, JSON.stringify(w));
-      if (FAMILY_APP) {
-        const art = readdirSync(path.join(dist, 'k-ipsi', 'assets')).filter(name => name.endsWith('.webp')).length;
-        const have = await poll(() => tab.evaluate(async art => {
-          const kept = await (await caches.open('kipsi-app-1')).keys();
-          return kept.filter(request => request.url.endsWith('.webp')).length >= art && kept.every(request => request.url.includes('/k-ipsi/'));
-        }, art));
-        check('its own worker stores every picture of this game and nothing else', !!have);
-        // Chromium may request the tab icon before the new worker controls the first page.
-        // Load and verify it once under that worker before disconnecting the network.
-        const favicon = await tab.locator('link[rel="icon"]').evaluate(link => link.href);
-        const icon = await tab.evaluate(async url => {
-          const img = new Image();
-          const response = await fetch(url, { cache: 'reload' });
-          if (!response.ok) throw Error('Tab icon status ' + response.status);
-          img.src = URL.createObjectURL(await response.blob());
-          try { await img.decode(); return img.naturalWidth; }
-          finally { URL.revokeObjectURL(img.src); }
-        }, favicon);
-        const storedIcon = await poll(() => tab.evaluate(async url => !!(await (await caches.open('kipsi-app-1')).match(url)), favicon));
-        check('학부모 1회차 tab icon loads and is stored by its own worker', icon === 48 && storedIcon);
-      }
-      site.down = true;
-      await direct.setOffline(true);
-      const reply = await tab.reload();
-      await tab.waitForFunction(() => Object.values(gallery).every(img => img.naturalWidth > 0));
-      check('학부모 1회차 direct link opens offline', reply?.fromServiceWorker());
-      // 이름을 짓고 집과 동네까지 고른 뒤 첫날 이야기를 넘기면 가족이 저장된다.
-      await tab.getByRole('button', { name: /^처음부터 시작하기/ }).click();
-      await tab.getByRole('textbox', { name: '아이 이름' }).fill('하람');
-      // 게임은 같은 자리를 0.3초 안에 또 누르면 잘못 누른 것으로 보고 버린다. 사람만큼 천천히 누른다.
-      // 휴대폰에서는 한 장이면 끝나고 넓은 화면에서는 세 장을 넘긴다.
-      for (let step = 0; step < 3 && await tab.locator('.st-next').count(); step++) {
-        await tab.locator('.st-next').click();
-        await tab.waitForTimeout(450);
-      }
-      await tab.getByRole('button', { name: /^건너뛰기/ }).click();
-      await tab.waitForFunction(() => view !== 'start' && !!localStorage.getItem(slot));
-      const chosen = await tab.evaluate('s.name+"/"+s.turn');
-      await tab.reload();
-      const resume = tab.getByRole('button', { name: /^이어하기/ });
-      const label = await resume.innerText();
-      await resume.click();
-      check('offline family slot survived a reload', label.includes('하람') && (await tab.evaluate('s.name+"/"+s.turn')) === chosen, label);
-      await tab.reload();
-      if (FAMILY_APP) {
-        // The hub itself was never opened here, so it needs the network.
-        site.down = false;
-        await direct.setOffline(false);
-      }
-      await tab.locator('.hubLink').click();
-      await tab.waitForURL(base);
-      await tab.locator('.k-ipsi .play').click();
-      await tab.waitForURL(base + 'k-ipsi/');
-      check(`back to the hub and into 학부모 1회차${FAMILY_APP ? '' : ' offline'}`, await tab.getByRole('button', { name: /^이어하기/ }).isVisible());
     } finally {
       site.down = false;
       await direct.close();
@@ -771,7 +574,7 @@ self.addEventListener('fetch', e => {
       check('the root worker installs and takes the hub anyway', !!await poll(() => byRoot(page)));
       const have = await stored(page);
       check('the hub and the games are stored, the missing file is not',
-        [BASE, BASE + 'acorn-guard/', BASE + 'tuna-land/', BASE + 'ghost-slugger/', BASE + 'k-ipsi/'].every(p => have.includes(p)) && !have.includes(missing), `${have.length} files`);
+        [BASE, ...OWN_GAMES.map(game => BASE + game + '/')].every(p => have.includes(p)) && !have.includes(missing), `${have.length} files`);
     } finally {
       site.clearOverrides();
     }

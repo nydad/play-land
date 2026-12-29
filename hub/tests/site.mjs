@@ -400,6 +400,10 @@ try {
     check('the camp is kept: 이어서 장사하기', start.includes('이어서'), start);
   });
 
+  // Release the running Tuna Land WebGL tab before testing a clean installation.
+  // Otherwise software rendering is shared between two unrelated game loops.
+  await ctx.close();
+
   await section('스노우 러시: direct link on a fresh device', async () => {
     const direct = await context('rush-direct');
     try {
@@ -414,7 +418,9 @@ try {
       await tab.locator('#choose').click();
       await tab.locator('.course[data-num="2"]').click();
       await tab.locator('#launch').click();
+      const launched = Date.now();
       await tab.waitForSelector('#game[data-state="race"]');
+      console.log('  offline course ready in', Date.now() - launched, 'ms');
       check('오로라 리지 loads from a direct link offline', reply?.fromServiceWorker()
         && await tab.locator('#world').isVisible() && await tab.locator('#load-course').textContent() === '오로라 리지');
     } finally {

@@ -17,6 +17,17 @@ const fast = (page, seconds = 0, axis = 0) =>
     },
     [seconds, axis],
   );
+// A manually triggered jump has a different airtime over an alley,
+// tiles and a moving pack. Check the trick both in flight and on contact.
+async function finishTrick(p) {
+  await p.evaluate(() => {
+    const r = engine.race;
+    if (!r.me.trick || !r.me.air) throw Error('Missing airborne trick');
+    for (let i = 0; i < 110 && r.me.air; i++) r.update(1 / 60, 0);
+    if (r.me.air) throw Error('Missing landing');
+    engine.frame(1 / 60);
+  });
+}
 const testAudio = (p, course) =>
   p
     .evaluate(async (course) => {
@@ -84,7 +95,7 @@ async function desktop(browser) {
   await key('Space');
   await fast(p, 0.14);
   await key('Space');
-  await fast(p, 0.72);
+  await finishTrick(p);
   assert.equal(await val('race.stats.tricks'), 1);
   await p.mouse.move(523, 289);
   await p.mouse.down();
@@ -199,7 +210,8 @@ async function touch(browser, forceSync = false) {
     const b = await p.locator('#' + id).boundingBox();
     return { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2), id: n };
   };
-  const send = (type, ...touchPoints) => client.send('Input.dispatchTouchEvent', { type: 'touch' + type, touchPoints });
+  const send = (type, ...touchPoints) =>
+    client.send('Input.dispatchTouchEvent', { type: 'touch' + type, touchPoints });
   await send('Start', { id: 0, x: 195, y: 342 });
   await send('Move', { id: 0, x: 195, y: 570 });
   assert.equal(await p.evaluate(() => engine.race.sling.power), 1);
@@ -224,7 +236,7 @@ async function touch(browser, forceSync = false) {
   await send('End');
   assert.equal(await p.evaluate(() => engine.axis()), 0);
   await press('#jump');
-  await fast(p, 0.74);
+  await finishTrick(p);
   assert.equal(await p.evaluate(() => engine.race.stats.tricks), 1);
   await send('Start', { x: 134, y: 371, id: 1 });
   await send('Move', { x: 206, y: 286, id: 1 });
@@ -246,7 +258,9 @@ async function touch(browser, forceSync = false) {
   assert.deepEqual(traffic, ['SnowRush.html']);
   check();
   console.log(
-    'OK multitouch steer + jump, flip, swipe, pause, ' + (forceSync ? 'single-thread' : 'offscreen') + ' offline play',
+    'OK multitouch steer + jump, flip, swipe, pause, ' +
+      (forceSync ? 'single-thread' : 'offscreen') +
+      ' offline play',
   );
   await p.close();
 }

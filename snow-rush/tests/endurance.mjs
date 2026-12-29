@@ -1,5 +1,5 @@
 import { Race } from '../src/race.js';
-import { sweep, RIM } from '../src/obstacles.js';
+import { RIM } from '../src/contact.js';
 import { STEP } from '../src/recording.js';
 import { elevation } from '../src/rooftops.js';
 import { COURSE, clamp, rng } from '../src/course.js';
@@ -13,7 +13,19 @@ if (![n, start, end].every(Number.isInteger) || n < 1 || end > COURSE.length || 
 const aggregation = {},
   worst = {},
   totals = {};
-const pb = () => ({ ticks: 0, done: 0, stalls: 0, hits: 0, falls: 0, transfers: 0, boost: 0, v: 0, jump: 0, peak: 0 });
+const pb = () => ({
+  ticks: 0,
+  done: 0,
+  stalls: 0,
+  roofs: 0,
+  drops: 0,
+  transfers: 0,
+  returns: 0,
+  boost: 0,
+  v: 0,
+  jump: 0,
+  peak: 0,
+});
 let currentCase, currentT, topAxis;
 const r3 = (x) => +x.toFixed(4);
 const pose = (p) => [
@@ -26,11 +38,8 @@ const pose = (p) => [
   p.onRamp,
   p.air,
   p.vy,
-  p.stun,
-  p.slideAt,
-  p.slideDir,
-  p.hazard,
-  p.hit,
+  p.roofFrom,
+  p.ridingRoof ? 1 : 0,
   p.dropped ? 1 : 0,
 ];
 function log(kind, r, p, old, measure, memo = '') {
@@ -62,7 +71,7 @@ function sim(id, N) {
     p = r.me;
   const rand = rng(0x13243 + N * 343 + id * 53),
     direction = N % 6 === 0 ? 0 : N % 6 === 1 ? -1 : N % 6 === 2 ? 1 : rand() * 2 - 1;
-  const og = r.riders.map(() => Array(15).fill(0)),
+  const og = r.riders.map(() => Array(12).fill(0)),
     stall = new Uint16Array(6),
     ag = aggregation[id],
     f = r.riders;
@@ -90,7 +99,11 @@ function sim(id, N) {
         1,
       );
     } else if (mode === 6) {
-      const o = c.obstacles.find((b) => b.s > p.s - 1);
+      // Alternate between street pads and roof ridges, including a
+      // deliberate jump towards the side of the current building.
+      const o = c.items.find((b) => b.type === 'pad' && b.s > p.s - 1);
+      const roof = c.roof(p.s);
+      if (roof && !p.air && !p.ridingRoof && p.s - roof.a < 15 && N % 2 === 0) r.inputJump();
       axis = o ? clamp((o.x - p.x) * 0.7, -1, 1) : 0;
     } else if (mode === 7) {
       const o = c.ramps.find((b) => b.s > p.s - 2);
@@ -112,12 +125,9 @@ function sim(id, N) {
       o[6] = b.onRamp;
       o[7] = b.air;
       o[8] = b.vy;
-      o[9] = b.stun;
-      o[10] = b.slideAt;
-      o[11] = b.slideDir;
-      o[12] = b.hazard;
-      o[13] = b.hit;
-      o[14] = b.dropped ? 1 : 0;
+      o[9] = b.roofFrom;
+      o[10] = b.ridingRoof ? 1 : 0;
+      o[11] = b.dropped ? 1 : 0;
     }
     r.step(STEP, axis);
     r.messages.length = 0;
@@ -146,9 +156,9 @@ function sim(id, N) {
       if (stall[j] > 120) log('stall', r, b, old, stall[j]);
       const roof = c.roof(b.s);
       if (roof) {
-        const H = elevation(roof, b.s),
+        const H = elevation(roof, b.s, b.x),
           X = Math.min(b.x - roof.lo, roof.hi - b.x);
-        if (H > h + 0.365 && X > 0) log('insideRoof', r, b, old, H - h, { roof: roof.idx, H, X });
+        if (H > h + 0.04 && X > 0) log('insideRoof', r, b, old, H - h, { roof: roof.idx, H, X });
 
         if (b.deck > 1 && X < -0.04 && !b.air) log('floatingDeck', r, b, old, -X, { roof: roof.idx, H, X });
       }
@@ -156,15 +166,6 @@ function sim(id, N) {
       if (ramp > 0) {
         const under = c.deck(b.s, b.x) + ramp - h;
         if (under > 0.025) log('underRamp', r, b, old, under, { ramp });
-      }
-      for (let k = b.hazard; k < c.obstacles.length; k++) {
-        const o = c.obstacles[k],
-          z = b.s - o.s;
-        if (z < -4) break;
-        if (z > 4 || Math.abs(b.x - o.x) > o.radius + 1.2) continue;
-        const y = h - c.deck(o.s, o.x);
-        if (y >= -0.67 && sweep(o, b.x - o.x, z, 0, 0, y) === 0)
-          log('obstacle', r, b, old, Math.max(0, RIM + o.depth - Math.abs(z)), { k, s: o.s, x: o.x, w: o.width });
       }
       for (let k = j + 1; k < 6; k++) {
         const a = f[k],
@@ -178,9 +179,10 @@ function sim(id, N) {
     }
   }
   ag.done += Number(r.done);
-  ag.hits += r.stats.hits;
-  ag.falls += r.stats.drops;
-  ag.transfers += r.stats.roofs;
+  ag.roofs += r.stats.roofs;
+  ag.drops += r.stats.drops;
+  ag.transfers += r.stats.transfers;
+  ag.returns += r.stats.returns;
   ag.boost += r.stats.boosts;
   ag.jump += r.stats.jumps;
   ag.v = Math.max(ag.v, r.stats.maxSpeed);

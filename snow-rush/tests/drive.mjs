@@ -10,21 +10,13 @@ export function drive(race, level = 3, saveForRush = false) {
   if (level >= 2) {
     const lead = level === 2 ? 0.26 : 0.18;
     const mark = r.course.items.find(
-      (o) => o.s > p.s + p.v * lead && o.s < p.s + 58 && ['spark', 'pad', 'ramp'].includes(o.type)
+      (o) => !o.street && o.s > p.s + p.v * lead && o.s < p.s + 58 && ['spark', 'pad', 'ramp'].includes(o.type)
     );
     if (mark) steer = clamp((mark.x - p.x) * 0.4, -1, 1);
   }
   if (level === 3 && r.time < 0 && r.time > -0.34) r.inputBoost();
   if (p.boost <= 0 && (saveForRush ? r.charge >= 1 : r.charge > (level > 1 ? 0.57 : 0.8)) && r.time > 1.2)
     r.inputBoost();
-  if (
-    level >= 2 &&
-    !p.air &&
-    r.course.items.some(
-      (o) => o.type === 'fence' && o.s > p.s && o.s - p.s < p.v * 0.33 && Math.abs(p.x - o.x) < o.width / 2 + 0.5
-    )
-  )
-    r.inputJump();
   if (level >= 2 && p.air > 0.09 && !p.trick) r.inputJump();
   return steer;
 }
@@ -60,7 +52,7 @@ if (import.meta.url === new URL(process.argv[1], 'file:').href) {
         rank: r.place,
         time: +r.me.finish.toFixed(1),
         top: Math.round(r.stats.maxSpeed),
-        hits: r.stats.hits,
+        roofs: r.stats.roofs,
         bolts: r.stats.sparks,
         tricks: r.stats.tricks,
         passes,

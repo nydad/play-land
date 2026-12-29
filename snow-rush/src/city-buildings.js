@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { rng, lerp } from './course.js';
 import { CHUNK, fogGLSL, fogUniforms } from './terrain.js';
+import { TENEMENT } from './rooftops.js';
 import { makeFacades } from './city-facades.js';
 import { districtRoof, palm, streetDetail, vehicleLot } from './city-props.js';
 
@@ -753,7 +754,14 @@ function ground(b, side, start) {
       'blank',
       tint(curb, 0.41),
     );
-    b.face(point(0, -0.07, 0.119), point(6, -0.07, 0.119), point(6, 0.22, 0.119), point(0, 0.22, 0.119), curb, 'snow');
+    b.face(
+      point(0, -0.07, 0.119),
+      point(6, -0.07, 0.119),
+      point(6, 0.22, 0.119),
+      point(0, 0.22, 0.119),
+      curb,
+      'snow',
+    );
     b.face(
       point(0, 0.22, 0.116),
       point(6, 0.22, 0.116),
@@ -874,6 +882,76 @@ function buildHome(b, a, d, side, style, far, high, market, index) {
 
 // Keep the silhouettes specific to each neighbourhood, including the
 // reverse side of the opening blocks seen by the pre-launch orbit camera.
+// Give the blocks we can actually ride the same storefronts as the
+// neighbourhood. Bake curved façades into its existing mesh and atlas.
+// All trim is tucked under the eave and inside the tub's clearance.
+function underEaves(b, start) {
+  const c = b.c;
+  for (const r of c.roofs) {
+    if (r.b < start || r.a > start + CHUNK) continue;
+    const side = Math.sign(r.lo + r.hi);
+    const edge = side > 0 ? r.lo : r.hi;
+    const top = r.h - r.pitch;
+    const first = r.a + r.up,
+      last = r.b - r.down;
+    b.orient(side, r.a, r.b);
+    b.base = b.slope = b.x = b.start = 0;
+    const pt = (s, offset, y) => [s, (c.center(s) + edge) * side - offset, c.y(s, edge) + y];
+    const face = (a, z, d, y, h, col, map, foot = col) =>
+      b.face(pt(a, d, h), pt(z, d, h), pt(z, d, y), pt(a, d, y), col, map, foot, 1, 1, side > 0);
+    const shade = tint(b.front, 0.89);
+    const hue = [0xffad5e, 0xff7171, 0x93f6ff, 0xffa857];
+    // Run the fascia along the bank of this particular alley. Individual
+    // units are kept short enough that the curve never cuts through a shop.
+    for (let i = 0; first + i * TENEMENT < last; i++) {
+      const a = first + i * TENEMENT,
+        end = Math.min(a + TENEMENT, last);
+      if (a >= start + CHUNK || a < start || end - a < 4.5) continue;
+      const id = (i * 3 + r.idx) % 4;
+      const e = end - 0.12,
+        span = e - a;
+      const cornice = top - 0.36;
+      const h = Math.min(3.15, cornice - 0.17);
+      const sign = Math.min(0.87, h * 0.3);
+      const shopColor = b.harbor ? WHITE : b.front;
+      const front = (l, r, kind) => {
+        face(l, r, 0.105, 0.03, h, shopColor, 'shop' + kind, shade);
+        face(l + 0.05, r - 0.05, 0.145, h - sign, h, WHITE, 'fascia' + kind);
+        if (!b.reduced) {
+          face(l, l + 0.14, 0.154, 0.02, h, WOOD, 'blank', NIGHT);
+          if (b.seoul || b.harbor) {
+            face(l + 0.16, l + 0.54, 0.205, h - sign - 0.48, h - sign + 0.02, WHITE, 'lantern');
+            if (!b.day) {
+              const t = l + 0.33;
+              b.glow(t, pt(t, 0.245, 0)[1], c.y(t, edge) + h - sign - 0.24, 1.27, hue[kind], 0.42);
+            }
+          }
+        }
+      };
+      if (span > 8.4) {
+        front(a, (e + a) * 0.5, id);
+        front((e + a) * 0.5, e, (id + 1) % 4);
+      } else front(a, e, id);
+      // Match the tiles on the ridden pitch with a projecting cornice
+      // and a thin, uneven ribbon of snow, visible from the lower lane.
+      for (let j = 0; j < 3; j++) {
+        const l = a + (j * span) / 3,
+          z = l + span / 3;
+        face(l, z, 0.115, cornice, top - 0.1, b.seoul ? WOOD : NIGHT, 'blank', NIGHT);
+        face(l, z, 0.185, top - 0.19, top - 0.055, b.snow, 'snow', shade);
+        b.face(
+          pt(l, -0.08, top + 0.028),
+          pt(z, -0.08, top + 0.028),
+          pt(z, 0.185, top - 0.055),
+          pt(l, 0.185, top - 0.055),
+          b.snow,
+          'snow',
+        );
+      }
+    }
+  }
+}
+
 export class CityBuildings {
   constructor(c, reduced = false, photo = null) {
     this.course = c;
@@ -975,6 +1053,7 @@ export class CityBuildings {
           buildHome(b, 0, b.length, side, style, row + 1, b.rand() > 0.4, false, j);
         }
     }
+    underEaves(b, start);
     b.render(root);
   }
 }

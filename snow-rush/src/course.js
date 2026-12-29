@@ -1,5 +1,4 @@
 import { worldTracks } from './world.js';
-import { obstacle } from './obstacles.js';
 import { cityTracks, elevation, rooftop } from './rooftops.js';
 const ALPINE = 3;
 // Every object, AI route and surface sample shares distance s (metres downhill)
@@ -44,30 +43,19 @@ export const COURSE = [
       [1450, '스노우 파크', 'park'],
       [1630, '파이널 런', 'finish'],
     ],
-    // Ordered obstacles are authored in groups. Rails are jumpable, boulders are solid.
     events: [
       [52, 'pad', 0, 5.8],
-      [118, 'fence', 5.6, 7.4],
       [177, 'ramp', -2, 7],
-      [275, 'rock', -4.7, 5.2],
       [340, 'pad', 3.4],
-      [394, 'fence', 0, 7],
       [471, 'pad', -5.5],
       [552, 'ramp', 0.8],
-      [647, 'rock', 5, 6],
       [703, 'pad', -4.5],
-      [776, 'fence', -2.3, 8],
       [842, 'ramp', 3.5],
       [945, 'pad', 0],
-      [1000, 'fence', 3.2, 9],
-      [1073, 'rock', -5.3, 4.8],
       [1134, 'pad', 3.6],
       [1205, 'ramp', -3.1],
-      [1304, 'fence', -1.1, 9.8],
       [1372, 'pad', 5.4],
-      [1432, 'rock', 3.7, 5.5],
       [1505, 'ramp', -3.5],
-      [1597, 'fence', -4.7, 9.5],
       [1660, 'pad', 3],
       [1736, 'ramp', 0, 8],
     ],
@@ -104,39 +92,21 @@ export const COURSE = [
     ],
     events: [
       [48, 'pad', 0],
-      [123, 'fence', -2.2, 7],
       [177, 'ramp', 4.7],
-      [266, 'rock', 4.7, 5],
       [332, 'pad', -2.8],
-      [381, 'rock', -4.4, 4.8],
-      [435, 'fence', 2.8, 8],
       [490, 'pad', -4.2],
       [553, 'ramp', 0],
-      [649, 'fence', -4.6, 7],
-      [649, 'rock', 6, 4],
       [725, 'pad', -0.6],
       [793, 'ramp', 3.6],
-      [888, 'rock', 1.8, 5.4],
-      [956, 'fence', -3.6, 8],
       [1010, 'pad', 3.8],
-      [1085, 'rock', -4, 5],
       [1143, 'pad', 0],
       [1210, 'ramp', -2.6],
-      [1305, 'fence', -3, 9],
-      [1360, 'rock', 5.5, 5.4],
       [1411, 'pad', -2.3],
       [1478, 'ramp', 2.3],
-      [1570, 'fence', 0.4, 10],
-      [1626, 'rock', -5.5, 5],
       [1680, 'pad', 2.8],
-      [1739, 'rock', -2.2, 5.3],
-      [1798, 'fence', 4.8, 6],
       [1852, 'ramp', -1.4],
-      [1954, 'fence', -2.1, 9],
       [2006, 'pad', 4.5],
-      [2060, 'rock', 3.8, 5],
       [2120, 'pad', -4.4],
-      [2173, 'fence', 2.5, 10],
       [2237, 'ramp', 0, 7],
     ],
   },
@@ -174,53 +144,26 @@ export const COURSE = [
     ],
     events: [
       [52, 'pad', 0],
-      [110, 'rock', -2.1, 5],
       [165, 'ramp', 3.3],
-      [252, 'fence', 1.8, 8],
       [298, 'pad', -4.3],
-      [352, 'rock', -2.8, 5],
       [402, 'pad', 2.5],
-      [452, 'rock', 4.9, 4.7],
-      [452, 'fence', -5.7, 5],
       [515, 'pad', -1.6],
-      [570, 'fence', -1, 9],
       [623, 'ramp', 4.2],
-      [713, 'rock', 3.4, 5.3],
       [764, 'pad', -3],
-      [811, 'fence', -4.6, 7],
       [865, 'pad', 5.1],
-      [918, 'rock', 0.4, 5.4],
       [965, 'ramp', -4.3],
-      [1064, 'rock', -4.4, 4.9],
-      [1064, 'fence', 4.8, 6],
       [1118, 'pad', -0.3],
-      [1172, 'rock', -1.5, 5.2],
-      [1225, 'fence', 3.1, 7.7],
       [1280, 'pad', -4.7],
-      [1330, 'rock', -4.7, 5.4],
       [1378, 'pad', 2.9],
-      [1433, 'fence', 0.5, 10],
-      [1485, 'rock', 4.9, 4.3],
       [1542, 'pad', -1.4],
       [1595, 'ramp', 2.7],
-      [1682, 'rock', 3.4, 5.2],
       [1732, 'pad', -3.6],
-      [1784, 'fence', -3.8, 8.7],
-      [1832, 'rock', 1.7, 5.2],
       [1886, 'pad', -4.2],
       [1946, 'ramp', 2.7],
-      [2033, 'rock', -1.5, 5],
       [2082, 'pad', 4.7],
-      [2131, 'fence', 4, 8],
       [2185, 'ramp', -3.1],
-      [2282, 'fence', -3.6, 8.5],
-      [2282, 'rock', 5.7, 4.3],
       [2337, 'pad', 2.1],
-      [2390, 'rock', 3, 5.5],
-      [2440, 'rock', -3.2, 5],
       [2489, 'pad', 4],
-      [2547, 'fence', 1, 7.7],
-      [2600, 'rock', -4.1, 4.8],
       [2660, 'pad', 2.4],
       [2722, 'ramp', 0, 7],
     ],
@@ -244,28 +187,16 @@ export class Course {
     this.length = base.length;
     this.phase = id * 2.7 - 0.6;
     if (day) {
-      // Keep landmark and launch distances. Move approach lines and obstacles
-      // as a unit for paired features, so a clear corridor always remains.
+      // Shift launch and pickup lines, preserving each roof's entire width.
       const rand = rng(Math.imul(day, 0x9e3779b1) >>> 0);
       this.phase += (rand() - 0.5) * 3.4;
-      let prev = -1,
-        scale = 1;
       const events = base.events.map(([s, type, x, width]) => {
-        if (s !== prev) {
-          prev = s;
-          scale = (rand() < 0.5 ? -1 : 1) * (0.88 + 0.165 * rand());
-        }
-        const paired = base.events.some(([z, k]) => s === z && k !== type);
-        const move = s < 55 || paired ? 0 : (rand() - 0.5) * 2.6;
-        const side = paired
-          ? Math.sign(x * scale) * Math.min(5.65, width * 0.5 + 2.07 + rand() * 0.39)
-          : clamp(x * scale + move, -5.65, 5.65);
-        if (this.city) {
-          // Move a daily feature within its own roof so there is always room for its full footprint.
-          const roof = this.roof(s),
-            margin = (width || (type === 'pad' ? 5 : 6.2)) * 0.5 + 0.18;
-          if (roof) return [s, type, clamp(side, roof.lo + margin, roof.hi - margin), width];
-        }
+        const roof = this.roof(s);
+        const margin = (width || (type === 'pad' ? 5 : 6.2)) * 0.5 + 0.18;
+        let side = x + (rand() - 0.5) * (s < 85 ? 1.4 : 3.3);
+        if (!this.city && rand() < 0.5) side *= -1;
+        const edge = this.width(s) - margin;
+        side = roof ? clamp(side, roof.lo + margin, roof.hi - margin) : clamp(side, -edge, edge);
         return [s, type, side, width];
       });
       this.data = { ...base, events, seed: base.seed + day };
@@ -278,23 +209,24 @@ export class Course {
       [3.3, 0.043 + turnKey * 0.003, 2.45 + this.phase],
     ];
     if (this.city) {
+      // Longer switchbacks plus tighter S bends. The opening tangent
+      // faces the landmark. A city's bend cadence is independent of lighting.
+      // prettier-ignore
+      const [wide, k1, turn, k2, split, sign] = [
+        [30, .0127, 13.5, .023,  1,  1],
+        [33, .0114, 14.5, .022, -1, -1],
+        [24, .0152, 13.8, .025,  1, -1],
+        [34, .0115, 11.6, .024, -1,  1],
+        [27, .0138, 14.1, .023,  1,  1],
+        [24, .0155, 13.2, .027, -1, -1],
+        [29, .012,  14.1, .021,  1, -1],
+      ][id-3];
+      const right = sign * Math.PI * 0.5;
       this.waves = [
-        [16, 0.0104 + this.zone * 0.001, 0.2 + this.phase],
-        [5.6, 0.024 + 0.002 * this.zone, 2 + this.phase],
-        [2.8, 0.037 - 0.002 * this.zone, 1.3 + this.phase],
+        [wide, k1, right],
+        [turn, k2, split * right],
+        [2.6, 0.042, -right],
       ];
-      // Start with the landmark ahead as the target and bend into the next street.
-      this.waves[0][2] = Math.PI * 0.5;
-      this.waves[1][2] = this.zone === 1 ? Math.PI * 0.5 : -Math.PI * 0.5;
-      this.waves[2][2] = Math.PI * 0.5;
-      if (id >= 6) {
-        const m = id - 6,
-          bend = [0.99, 1.16, 1.36, 0.92][m];
-        this.waves[1][0] = [5, 6, 7.6, 8.1][m];
-        this.waves[0][0] = [23, 16, 12, 19][m];
-        for (let i = 0; i < 3; i++) this.waves[i][1] *= bend;
-        if (m % 2 === 0) this.waves[0][2] *= -1;
-      }
     }
     this.items = this.data.events.map(([s, type, x, width]) => ({
       s,
@@ -303,16 +235,13 @@ export class Course {
       width: width || (type === 'pad' ? 5 : 6.2),
       used: false,
     }));
-    this.obstacles = this.items
-      .filter((o) => o.type === 'rock' || o.type === 'fence')
-      .map((o) => obstacle(o, this.city));
     this.ramps = this.items.filter((o) => o.type === 'ramp');
     this.bridges = this.data.sectors.flatMap(([s, , key], i) =>
       key === 'bridge' ? [[s, this.data.sectors[i + 1][0]]] : [],
     );
     this.gates = [
-      { s: 20, kind: 'start', height: 7.42 },
-      { s: this.length, kind: 'finish', height: 9.16 },
+      { s: 20, kind: 'start', height: this.city ? 11.45 : 8.5 },
+      { s: this.length, kind: 'finish', height: this.city ? 12.3 : 11.85 },
     ];
     for (let i = 1; i <= 3; i++) {
       let s = Math.round((this.length * i) / 4);
@@ -321,8 +250,13 @@ export class Course {
       const overJump = this.ramps.some((r) => r.s + 8 < s && r.s + 80 > s);
       this.gates.push({ s, kind: 'gate', height: overJump ? 11.85 : 8.15 });
     }
-    if (this.city)
-      for (const gate of this.gates) gate.height += this.deck(gate.s, 0) + (gate.kind === 'gate' ? 4.8 : 0);
+    if (this.city) {
+      for (const gate of this.gates) {
+        if (gate.kind !== 'gate') continue;
+        const elevated = this.roofs.some((r) => gate.s >= r.a && gate.s <= r.b + 105);
+        gate.height = elevated ? 19.7 : 12.8;
+      }
+    }
     this.sparkLines();
   }
   roof(s) {
@@ -330,7 +264,7 @@ export class Course {
   }
   deck(s, x = 0) {
     const r = this.roof(s);
-    return r && x >= r.lo && x <= r.hi ? elevation(r, s) : 0;
+    return r && x >= r.lo && x <= r.hi ? elevation(r, s, x) : 0;
   }
   floor(s, x = 0) {
     return this.y(s, x) + this.deck(s, x);
@@ -362,7 +296,7 @@ export class Course {
   base(s) {
     if (this.city)
       return (
-        -s * (0.126 + this.difficulty * 0.011) + 2.6 * Math.sin(s * 0.016 + this.phase) + 0.77 * Math.cos(s * 0.038)
+        -s * (0.191 + this.difficulty * 0.014) + 5.75 * Math.sin(s * 0.016 + this.phase) + 1.28 * Math.cos(s * 0.038)
       );
     const p = this.id * 2.3;
     return (
@@ -372,11 +306,14 @@ export class Course {
   dy(s) {
     if (this.city)
       return (
-        -(0.126 + this.difficulty * 0.011) + 0.0416 * Math.cos(s * 0.016 + this.phase) - 0.02926 * Math.sin(s * 0.038)
+        -(0.191 + this.difficulty * 0.014) + 0.092 * Math.cos(s * 0.016 + this.phase) - 0.04864 * Math.sin(s * 0.038)
       );
     const p = this.id * 2.3;
     return (
-      -0.166 + 0.095 * Math.cos(s * 0.019 + p) - 0.069 * Math.sin(s * 0.046 - p) + 0.0234 * Math.cos(s * 0.09 + 0.2 * p)
+      -0.166 +
+      0.095 * Math.cos(s * 0.019 + p) -
+      0.069 * Math.sin(s * 0.046 - p) +
+      0.0234 * Math.cos(s * 0.09 + 0.2 * p)
     );
   }
   width(s) {
@@ -389,7 +326,7 @@ export class Course {
     );
   }
   bank(s) {
-    return -this.curvature(s) * (this.city ? 1.2 : 5.8);
+    return -this.curvature(s) * (this.city ? 3.65 : 5.8);
   }
   y(s, x = 0) {
     if (this.city) return this.base(s) + x * this.bank(s);
@@ -423,34 +360,46 @@ export class Course {
     return 0;
   }
   sparkLines() {
-    // Each chain leads to an opening, launch pad or jump. Alternate routes
-    // remain passable without following the chain.
-    const add = (s, x, h = 1) => this.items.push({ s, x, h, type: 'spark', width: 1.1, used: false });
+    // Lead the eyes from take-off to the landing roof. Heights are relative
+    // to the *local* surface, so one arc spans two eaves and the alley below.
+    const add = (s, x, h = 1.05) => this.items.push({ s, x, h, type: 'spark', width: 1.1, used: false });
     let lastX = 0,
       lastS = 0;
     for (const o of this.items.slice()) {
-      if (o.s <= lastS) continue;
-      const same = this.items.find((q) => q.s === o.s && q !== o);
-      let x = o.x;
-      if (o.type === 'fence' || o.type === 'rock') {
-        let edge = o.x - (Math.sign(o.x) || 1) * (o.width * 0.5 + 2.6);
-        x = clamp(edge, -this.width(o.s) + 1.4, this.width(o.s) - 1.4);
-        if (same) x = (same.x + o.x) / 2;
+      const gap = o.s - lastS;
+      const count = gap > 78 ? 6 : gap > 57 ? 5 : 3;
+      for (let k = count; k > 0; k--) {
+        const s = o.s - k * 8.1 - 4;
+        if (s <= lastS + 5 || s < 14) continue;
+        const x = lerp(lastX, o.x, smooth((s - lastS) / (gap - 10)));
+        add(s, x, 1.06 + this.ramp(s, x));
       }
-      const gaps = o.s - lastS;
-      const count = gaps > 78 ? 5 : gaps > 57 ? 4 : 3;
-      for (let k = 0; k < count; k++) {
-        const s = o.s - (count - k) * 8.1 - 4;
-        if (s <= lastS + 6) continue;
-        const u = smooth((s - lastS) / (gaps - 9));
-        add(s, lerp(lastX, x, u), 1.06 + this.ramp(s, lerp(lastX, x, u)));
-      }
-      if (o.type === 'ramp') {
-        for (let i = 1; i <= 4; i++)
-          add(o.s + i * 9, o.x, 2.2 + 3.7 * Math.sin(i * 0.69) + this.deck(o.s, o.x) - this.deck(o.s + i * 9, o.x));
-      }
-      lastX = x;
+      lastX = o.x;
       lastS = o.s;
+      if (o.type !== 'ramp') continue;
+      const roof = this.roofs.find((r) => r.a > o.s);
+      const goal = roof ? (roof.lo + roof.hi) * 0.5 : o.x;
+      const rise = this.deck(o.s, o.x) + 1.76;
+      const fall = roof ? roof.h : 0;
+      const steps = this.city ? (rise > 2 ? 7 : 6) : 5;
+      const apex = this.city ? (rise > 2 ? 3.76 : 5.45) : 3.95;
+      for (let k = 1; k <= steps; k++) {
+        const u = k / (steps + 1);
+        const x = lerp(o.x, goal, smooth(u));
+        const s = o.s + k * 9;
+        const y = lerp(rise, fall, u) + 4 * u * (1 - u) * apex;
+        add(s, x, Math.max(1.05, 1.05 + y - this.deck(s, x)));
+        lastS = s;
+      }
+      lastX = goal;
+    }
+    for (const [s, type, x, width] of this.data.lanes || []) {
+      this.items.push({ s, type, x, width, used: false, street: true });
+      for (let k = -2; k <= 2; k++) {
+        if (!k) continue;
+        add(s + 9 * k, x);
+        this.items.at(-1).street = true;
+      }
     }
     this.items.sort((a, b) => a.s - b.s);
   }

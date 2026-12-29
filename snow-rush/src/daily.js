@@ -8,11 +8,12 @@ export function challenge(day = currentDay()) {
     id = day % COURSE.length;
   const level = id % 3;
   const city = COURSE[id].city;
-  // Rooftops have shorter bolt lines and their own airborne objective.
+  // Both halves of the city route earn a mission. Landing on a roof
+  // and returning to a street count separately.
   const [key, need, tag] = [
-    city ? ['roofs', 2 + level, '지붕 환승'] : ['tricks', 3 + level, '트릭'],
+    city ? ['roofs', 2 + level, '지붕 착지'] : ['tricks', 3 + level, '트릭'],
     ['sparks', city ? 40 + level * 6 : 50 + level * 12, '번개'],
-    ['pads', 4 + level, '가속 패드'],
+    city ? ['returns', 1 + level, '도로 복귀'] : ['pads', 4 + level, '가속 패드'],
     ['rushes', 2 + level, 'MAX RUSH'],
     ['place', 3, '순위'],
   ][day % 5];

@@ -1,4 +1,4 @@
-import { RIDERS, MIN_BOOST } from './race.js';
+import { RIDERS, MIN_BOOST, canTrick } from './race.js';
 import { clamp, smooth, timeText, TAU, rng, km } from './course.js';
 import { icon } from './art.js';
 import { slingArt } from './launch.js';
@@ -26,6 +26,7 @@ function edgeColor(gold) {
   return canvas;
 }
 const stamp = (txt) => '<div>' + txt + '</div>';
+const tricks = ['', '360°', 'BACKFLIP', 'CORK 360°'];
 
 // Title particles and a separate low-overdraw HUD layer work with either renderer.
 export class MenuSnow {
@@ -148,14 +149,18 @@ export class HUD {
   }
   guide(r) {
     const touch = this.game.touch,
-      p = r.me;
+      p = r.me,
+      city = r.course.city;
     let code = '';
     if (r.time < 0) code = r.time < -0.86 ? 'start' : 'power';
     else if (!r.done) {
-      if (p.air && p.hang > 1 && !p.failedTrick && !p.trick && r.stats.tricks === 0) code = 'trick';
-      else if (r.time < 4.7 && !touch) code = 'keys';
-      else if (p.s < 104 && touch) code = 'steer';
-      else if (p.s > 115 && p.s < 175 && r.stats.jumps === 0) code = 'ramp';
+      // The city starter is wide enough for a neutral launch. Steer for
+      // the kicker, then teach the extra input while the trick is possible.
+      if (canTrick(p) && p.hang > 0.88 && !r.stats.tricks) code = 'trick';
+      else if (city && !p.air && p.s < r.course.ramps[0].s && !r.stats.jumps) code = 'kicker';
+      else if (!city && r.time < 4.7 && !touch) code = 'keys';
+      else if (!city && p.s < 104 && touch) code = 'steer';
+      else if (!city && p.s > 115 && p.s < 175 && r.stats.jumps === 0) code = 'ramp';
       else if (!r.stats.rushes && r.charge >= 1 && !p.boost && r.time > 4.8 && r.time < 16) code = 'max';
       else if (!r.stats.boosts && r.charge >= 0.62 && r.time > 5.4 && r.time < 10) code = 'charge';
       else if (p.drafting && innerWidth > 630 && !touch) code = 'draft';
@@ -163,8 +168,7 @@ export class HUD {
     if (code === this.lastHint) return;
     this.lastHint = code;
     let html = '';
-    const jump = touch ? '점프' : keys('SPACE'),
-      speed = touch ? '부스트' : keys('SHIFT');
+    const speed = touch ? '부스트' : keys('SHIFT');
     if (code === 'keys' || (code === 'start' && !touch)) {
       html =
         stamp(keys(icon('left'), icon('right')) + ' 방향') +
@@ -172,24 +176,39 @@ export class HUD {
         stamp(keys('SHIFT') + ' 부스트');
     } else if (code === 'start' || code === 'steer') html = stamp('왼쪽 스틱으로 방향 전환');
     if (code === 'power') html = stamp(speed + '<strong>지금 눌러 출발 부스트!</strong>');
-    if (code === 'trick') html = stamp(jump + ' 한 번 더 눌러 공중 트릭');
-    if (code === 'ramp') html = stamp('<strong>점프대</strong> 공중에서 ' + jump + ' 누르기');
+    if (code === 'kicker')
+      html = stamp((touch ? '스틱으로' : keys(icon('left'), icon('right'))) + ' <strong>점프대</strong> 조준');
+    if (code === 'trick') html = stamp(touch ? '공중에서 <strong>트릭</strong> 누르기' : keys('SPACE') + ' 공중 트릭');
+    if (code === 'ramp') html = stamp('<strong>주황 점프대</strong> 자동 점프');
     if (code === 'max') html = stamp(speed + ' <strong>MAX RUSH</strong> 270 km/h');
     if (code === 'charge') html = stamp(speed + '<strong> 부스트 사용 가능</strong>');
     if (code === 'draft') html = stamp('<strong>슬립스트림</strong> 부스트 충전 중');
     $('guide').innerHTML = html;
   }
-  message(r, headline, sub = '', priority = 1, color = '') {
+  message(r, headline, sub = '', priority = 1, color = '', route = '') {
+    // Leave the approach to the next jump clear. The scenery, pickups
+    // and speed meter already give immediate feedback for small bonuses.
+    if (priority <= 2 && (r.me.air || this.until + 1.12 > r.time)) return;
     if (this.until > r.time && priority < this.priority) return;
-    if (this.until > r.time + 0.21 && priority === this.priority) return;
-    // One headline at a time, even when the first pass is a shoulder hit.
+    if (!route && this.until > r.time + 0.21 && priority === this.priority) return;
+    // Keep one headline on screen even during the launch.
     if (r.time < 0.79 && $('counter').firstChild) $('counter').replaceChildren();
     this.until = r.time + 0.78;
     this.priority = priority;
+    if (route) $('callout').dataset.route = route;
+    else $('callout').removeAttribute('data-route');
     $('callout-text').textContent = headline;
     $('callout-text').style.color = color;
     $('callout-sub').textContent = sub;
     restart($('callout'), 'animate');
+  }
+  landing(r, route, land) {
+    const street = route.type === 'return';
+    const label = street ? '도로 복귀' : route.transfer ? '지붕 환승' : '지붕 착지';
+    const count = route.transfer ? r.stats.transfers : route.count;
+    const bonus = Math.round(100 * (route.charge + (land?.charge || 0)));
+    const reward = (land?.trick ? tricks[land.trick] + ' · ' : '') + '부스트 +' + bonus + '%';
+    this.message(r, label + (count > 1 ? ' ×' + count : ''), reward, 6, '', street ? 'street' : 'roof');
   }
   count(name, start = false) {
     $('counter').className = start ? 'go' : '';
@@ -205,48 +224,20 @@ export class HUD {
         break;
       case 'spark':
         this.flash.push({ age: 0, x: 0.5 + (e.x - r.me.x) * 0.027 });
-        if (e.combo > 0 && e.combo % 6 === 0) this.message(r, '×' + e.combo, '연속 획득', 1);
+        if (e.combo > 0 && e.combo % 20 === 0) this.message(r, '×' + e.combo, '연속 획득', 1);
         break;
       case 'boost':
         if (e.rush) this.message(r, 'MAX RUSH!', '최고 속도 270 km/h', 5, '#ffeb24');
         else this.message(r, 'BOOST!', Math.round(r.me.v * 3.6) + ' km/h', 3, '#61f9ff');
         break;
       case 'pad':
-        this.message(r, 'RUSH!', '가속 패드', 2, '#73faff');
-        break;
-      case 'bump':
-        if (e.strength > 0.26)
-          this.message(
-            r,
-            e.rush ? 'POWER HIT!' : 'BUMP!',
-            e.side > 0 ? '왼쪽에서 추돌' : '오른쪽에서 추돌',
-            3,
-            '#ffb948',
-          );
-        break;
-      case 'roof':
-        this.message(r, 'ROOFTOP ×' + e.count, '지붕 착지  ·  가속!', 4, '#49fcff');
-        break;
-      case 'near':
-        this.message(r, e.jump ? 'CLEAR!' : 'CLOSE!', '부스트 +12%', 2);
-        break;
-      case 'trick':
-        this.message(r, ['', '360°', 'BACKFLIP', 'CORK 360°'][e.trick], '', 4, '#fff');
+        if (!r.course.city || r.stats.pads === 1) this.message(r, 'RUSH!', '가속 패드', 2, '#73faff');
         break;
       case 'land':
-        if (e.bonus) this.message(r, 'PERFECT!', e.big ? '부스트 +35%' : '부스트 +18%', 5);
+        if (e.bonus) this.message(r, tricks[e.trick], '부스트 +' + Math.round(e.charge * 100) + '%', 5);
         break;
       case 'low':
-        this.message(r, '충전 중', '번개를 더 모으세요', 2, '#ffffff');
-        break;
-      case 'hit':
-        this.message(
-          r,
-          'CRASH!',
-          (e.object === 'rock' ? '바위' : e.object === 'vent' ? '실외기' : '울타리') + ' 충돌  −' + e.loss + ' km/h',
-          5,
-          '#ff6946',
-        );
+        this.message(r, '충전 중', '번개를 더 모으세요', 3, '#ffffff');
         break;
       case 'split': {
         const best = this.game.recordToBeat()?.splits?.[e.next - 1];
@@ -312,12 +303,20 @@ export class HUD {
     $('charge').classList.toggle('dry', r.charge < MIN_BOOST);
     $('turbo').classList.toggle('dry', r.charge < MIN_BOOST && r.time >= 0);
     $('charge').classList.toggle('active', !!p.boost);
-    say($('jump').querySelector('b'), p.air ? '트릭' : '점프');
-    if (r.flash || this.flashed) {
-      $('impact').style.opacity = r.flash * 0.64;
-      this.flashed = r.flash > 0;
+    if (this.game.touch) {
+      const jump = $('jump');
+      jump.classList.toggle('ready', canTrick(p));
+      say(jump.querySelector('b'), p.air ? '트릭' : '점프');
     }
-    for (let e of events) this.event(r, e);
+    for (let i = 0; i < events.length; i++) {
+      const e = events[i];
+      if (e.type === 'roof' || e.type === 'return') {
+        // A single landing can also complete a trick. Smooth downhill
+        // returns don't generate a land event, but still earn their reward.
+        const land = events[i + 1]?.type === 'land' ? events[++i] : null;
+        this.landing(r, e, land);
+      } else this.event(r, e);
+    }
     if ((r.time > this.splitUntil || r.done) && !$('split').hidden) $('split').hidden = true;
     this.guide(r);
     this.effects(r, dt);

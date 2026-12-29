@@ -1,6 +1,6 @@
 {
   "name": "snow-rush",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "Snow Rush — Six-player rooftop sled racing with five AI rivals",
   "scripts": {
     "build": "node scripts/build.mjs",

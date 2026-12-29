@@ -204,7 +204,7 @@ export function library(c, fir, stone) {
     const streetscape = texture.image;
     const objects = citySigns(c, streetscape, map, surface);
     texture.dispose();
-    for (const k of ['flag0', 'flag1', 'net', 'fence0', 'fence1']) delete common[k];
+    for (const k of ['flag0', 'flag1', 'net', 'fence0', 'fence1', 'gate', 'start']) delete common[k];
     streetscape.width = streetscape.height = 1;
     return { ...common, ...objects };
   }

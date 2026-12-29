@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { grid, mesh } from './gfx.js';
 import { CHUNK, ShadowField, fogUniforms, fogGLSL } from './terrain.js';
-import { elevation } from './rooftops.js';
+import { elevation, TENEMENT } from './rooftops.js';
 import { lerp } from './course.js';
 
 // Parametric strips all share one material per race. UV is in metres, so
@@ -84,27 +84,49 @@ void main(){
     float base=clamp(.09+.79*shade-uneven*.25+(1.-N.y)*.26-(N.z+.133)*.23,.0,.95);
     vec3 powder=mix(sun,cold,base)+grit+(.15*(wake.a-.50));
     if(roof){
-      // Curved clay pans, standing-seam zinc and corrugated painted tin.
-      float w=gold?.84:night?.32:.42;
-      float phase=(x+4.37)/w;
-      float rib=cos(phase*6.283);
-      float course=p.y/(gold?1.87:night?2.85:.69);
-      float join=band(fract(course)-.935,.039);
-      float channel=band(fract(phase)-.91,gold?.032:.081);
-      float snowpack=clamp(.39+uneven*.52+.12*wake.r+.21*smoothstep(.1,3.5,side),.08,1.);
-      float wear=1.-smoothstep(.1,1.,side);
-      float exposed=smoothstep(.35,.94,1.-snowpack+.28*wear+.10*rib);
-      float shineTile=.13*pow(max(rib,0.),5.)+.08;
-      vec3 tile=night?mix(vec3(.025,.322,.422),vec3(.264,.222,.52),edge.w*.47):
-        gold?vec3(.31,.31,.437):vec3(.127,.192,.291);
-      tile*=1.-shade*.49;
-      vec3 relief=tile+(.095*rib+shineTile*(1.-shade)-.161*join-.042*channel+grit*.48);
-      col=mix(powder,relief,exposed*(.37+.63*near));
-      col+=near*(.023*rib-.059*join-.019*channel);
-      col+=.025*cos(phase*6.283+.51)*(1.-smoothstep(.25,3.5,fwidth(phase)*6.283));
-      if(side<.3)col=mix(dark,sun,smoothstep(.0,.112,side));
-      if(side<.19&&side>.085) col=mod(p.y,3.)<2.2?light:dark;
-      if(side<.063)col=dark;
+      // Snow gathers on the ridge and in the valleys between curved
+      // pans. Raised caps run along the actual geometric ridge.
+      float ridge = abs(edge.x-edge.y)*.5;
+      float seam = floor(edge.w+.0001);
+      // A row of separate pitched rooftops. The raised hip follows a
+      // diagonal towards the two corners of each shop, not the street.
+      float row = (edge.w-seam)*24.;
+      float house = floor(row);
+      float hip = abs(fract(row)-.5)*${TENEMENT};
+      float division = abs(ridge+hip-${TENEMENT * 0.5});
+      float capMask=1.-smoothstep(.068,.15+fwidth(division),division);
+      float variation = hash(house);
+      float snow = 1.-smoothstep(.19,1.77,abs(division-.27)+uneven*.8);
+      float end = smoothstep(.17,.95,edge.z-1.);
+
+      float w = seam<.5?.41:seam<1.5?.54:.34;
+      float phase = (x+4.37)/w;
+      float lod = 1.-smoothstep(.22,1.24,fwidth(phase));
+      float rib=cos(phase*6.283)*lod;
+      float course=p.y/(seam<.5?.74:seam<1.5?1.86:.89)+.028*rib;
+      float join=band(fract(course)-.902,.039)*lod;
+      float channel=band(fract(phase)-.91,seam<.5?.067:.052)*lod;
+      float snowpack=clamp(.17+uneven*.66+.05*wake.r+.10*smoothstep(.1,3.5,side)
+                          +.31*snow+.27*variation+.61*end,.05,1.);
+      float wear=1.-smoothstep(.12,1.88,side);
+      float exposed=smoothstep(.26,.77,1.-snowpack+.32*wear+.09*rib);
+      vec3 tile = seam<.5 ? vec3(.126,.208,.322) : seam<1.5 ? vec3(.11,.391,.455) : vec3(.685,.234,.101);
+      if(night) tile = seam<.5?vec3(.09,.394,.49):seam<1.5?vec3(.319,.194,.491):vec3(.584,.146,.33);
+      if(gold) tile = seam<.5?vec3(.386,.324,.459):seam<1.5?vec3(.205,.256,.374):vec3(.729,.341,.152);
+      float shineTile=.16*pow(max(rib,.0),5.)+.044;
+      tile*= (1.-shade*.5)*(.88+.52*dot(L,N))*(.72+.35*variation);
+      vec3 relief=tile+(.088*rib+shineTile*(1.-shade)-.151*join-.085*channel+grit*.48);
+      col=mix(powder,relief,exposed*(.52+.34*near));
+      col+=near*(.027*rib-.059*join-.019*channel);
+      float cap = 1.-smoothstep(.148,.188+fwidth(ridge),ridge);
+      vec3 capColor = mix(tile*.82,sun,.45+.27*pow(max(.0,cos(13.*ridge)),2.));
+      col=mix(col,capColor-.082*band(fract(p.y*.78)-.92,.045),cap);
+      float joint=1.-smoothstep(.08,.22+fwidth(hip),${TENEMENT * 0.5}-hip);
+      col=mix(col, mix(tile*.7,sun,.39+.36*band(division,.066)), capMask*.91);
+      col=mix(col,tile*.57,joint*.86);
+      float drift=1.-smoothstep(.16,.5,side+.9*uneven);
+      col=mix(col,powder,clamp(.91*drift+end*.88,0.,1.));
+      if(side<.092)col=mix(dark,cold,.27);
     }else{
       // Cobbled alley. Snow is compressed in two shiny wheel paths.
       float stone=floor(p.y/.62);
@@ -156,34 +178,46 @@ export class CityTrack {
       if (a >= b) continue;
       const steps = Math.ceil((b - a) / (this.low ? 1.5 : 1));
       const span = r.hi - r.lo;
-      surfaces.push(
-        strip(4, steps, (u, v) => {
-          const s = lerp(a, b, v);
-          return [lerp(r.lo, r.hi, u), s, elevation(r, s), u * span, (1 - u) * span, 1, r.style];
-        }),
-      );
+      // Each roof plane gets independent vertex normals at the ridge.
+      // The slight roll of the alley is sampled identically on both faces.
+      for (let half = 0; half < 2; half++) {
+        surfaces.push(
+          strip(2, steps, (u, v) => {
+            const across = (u + half) * 0.5;
+            const s = lerp(a, b, v),
+              x = lerp(r.lo, r.hi, across);
+            const offset = (s - r.a - r.up) / TENEMENT + 4;
+            const ends = Math.max(0, 1 - (s - r.a) / r.up, r.down ? 1 - (r.b - s) / r.down : 0);
+            return [x, s, elevation(r, s, x), across * span, (1 - across) * span, 1 + ends, r.style + offset / 24];
+          }),
+        );
+      }
       for (const x of [r.lo, r.hi]) {
         surfaces.push(
           strip(1, steps, (u, v) => {
             const s = lerp(a, b, v),
-              h = elevation(r, s);
+              h = elevation(r, s, x);
             return [x, s, h * u - 0.025 * (1 - u), h * u, h * (1 - u), 3];
           }),
         );
         this.field.line(x, a, x, b, 1.2, 0.57);
+        // The eave projects a long soft-edged shadow into the lower alley.
+        const side = x === r.lo ? -1 : 1;
+        if (side === -c.data.shadeSide) {
+          for (let z = a; z < b; z += 4) {
+            const end = Math.min(z + 4, b);
+            const depth = elevation(r, (z + end) * 0.5, x) * 0.73;
+            this.field.line(x + side * depth * 0.5, z - 1, x + side * depth * 0.5, end - 1, depth, 0.46);
+          }
+        }
       }
       if (r.b === b && !r.down)
         surfaces.push(
-          strip(6, 1, (u, v) => [
-            lerp(r.lo, r.hi, u),
-            b,
-            r.h * v - 0.03 * (1 - v),
-            r.h * v,
-            r.h * (1 - v),
-            3,
-            0,
-            u * span,
-          ]),
+          strip(6, 1, (u, v) => {
+            const x = lerp(r.lo, r.hi, u),
+              h = elevation(r, b, x);
+            return [x, b, h * v - 0.03 * (1 - v), h * v, h * (1 - v), 3, r.style, u * span];
+          }),
         );
     }
     // Batching avoids one submission for each wall and terrace.

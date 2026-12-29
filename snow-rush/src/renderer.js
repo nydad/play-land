@@ -9,6 +9,7 @@ import { RiderModel } from './rider.js';
 import { GhostView } from './ghost-view.js';
 import { Furniture } from './furniture.js';
 import { Wake } from './spray.js';
+import { Landing } from './landing.js';
 import { CityBuildings } from './city-buildings.js';
 import { CityTrack } from './city-track.js';
 import { Scenery } from './scenery.js';
@@ -85,6 +86,7 @@ export class RaceView {
       this.course =
       this.places =
       this.wake =
+      this.landing =
       this.furniture =
       this.land =
       this.back =
@@ -112,7 +114,9 @@ export class RaceView {
     this.scene = new T.Scene();
     this.scene.background = new T.Color(stage.fog);
     this.scene.fog = new T.Fog(stage.fog, 28, 238);
-    this.scene.add(new T.HemisphereLight(stage.light, c.zone === 2 ? 0xc0c9ff : 0xceebff, c.zone === 2 ? 1.93 : 2.04));
+    this.scene.add(
+      new T.HemisphereLight(stage.light, c.zone === 2 ? 0xc0c9ff : 0xceebff, c.zone === 2 ? 1.93 : 2.04),
+    );
     const sun = new T.DirectionalLight(stage.sun, c.zone === 1 ? 2.6 : 2.49);
     sun.position.set(15 * stage.shadeSide, 19, -11);
     this.scene.add(sun);
@@ -126,7 +130,7 @@ export class RaceView {
     const lean = this.reduced || (this.touch && this.settings.quality !== 'high');
     this.land = c.city ? new CityTrack(c, noise, photo, lean) : new Landscape(c, firs, noise, lean, photo);
     this.back = c.city ? new CityBuildings(c, lean, photo) : new Backcountry(c, this.land, firs);
-    this.furniture = new Furniture(c, this.land, this.back.rock, this.scene);
+    this.furniture = new Furniture(c, this.land, this.scene);
     this.places = c.city ? null : new Scenery(c, this.land, this.furniture, this.scene);
     this.chunks = [];
     // Share long builds with the browser. In particular, let mobile Safari
@@ -153,6 +157,7 @@ export class RaceView {
     }
     this.land.finish();
     this.wake = new Wake(this.scene, c, this.reduced);
+    if (c.city) this.landing = new Landing(this.scene);
     this.riders = [];
     for (const p of race.riders) {
       this.riders.push(new RiderModel(this.scene, p.id, photo, this.reduced));
@@ -244,12 +249,21 @@ export class RaceView {
     const aim = this.aim;
     const fresh = aim.yaw == null || dt === 0;
     const jumpHeight = (aim.clearance = fresh ? targetClearance : damp(aim.clearance, targetClearance, 15, dt));
-    const heightBias = jumpHeight * (0.225 - 0.065 * portrait) + p.onRamp * 0.29;
+    // Follow the launch arc with the camera above the rider's eyeline.
+    // The player stays low in frame to reveal the landing and the side
+    // street. Avoid a pitch snap when crossing a wall under the sled.
+    const flight = c.city && p.air ? Math.sin(Math.PI * clamp(p.air / p.hang)) * smooth(p.hang / 0.92) : 0;
+    const glide = (aim.glide = fresh ? flight : damp(aim.glide, flight, 13, dt));
+    const heightBias = c.city
+      ? -glide * (2.3 + 0.45 * portrait)
+      : jumpHeight * (0.225 - 0.065 * portrait) + p.onRamp * 0.29;
+    fx += glide * (1.27 - 0.17 * portrait);
     const rise = h + p.onRamp - heightBias;
     const behind = fx;
     const slope = clamp((c.base(s + 15) - c.base(s - 6)) / 21, -0.34, 0.06);
     let grade = (c.base(s + 14) - c.base(s - 8)) / 22;
-    const yaw = Math.atan((c.center(s + 20) - c.center(s - 6)) / 26);
+    const preview = c.city ? 23 + glide * 11 : 20;
+    const yaw = Math.atan((c.center(s + preview) - c.center(s - 6)) / (preview + 6));
     if (fresh) {
       aim.yaw = yaw;
       aim.grade = grade;
@@ -280,9 +294,42 @@ export class RaceView {
     let minEyeY = -Infinity;
     if (terrace) {
       const at = c.center(-eyeZ);
-      if (h < 0.88 && p.x < terrace.lo) eyeX = Math.min(eyeX, at + terrace.lo - 0.51);
-      if (h < 0.88 && p.x > terrace.hi) eyeX = Math.max(eyeX, at + terrace.hi + 0.51);
+      // When the rider is in the alley, keep the view on that side even
+      // while hopping. Blend out the constraint once the tub clears the lip.
+      const margin = clamp((c.deck(-eyeZ, terrace.lo) + 0.12 - h) * 1.55);
+      if (p.x < terrace.lo) eyeX = lerp(eyeX, Math.min(eyeX, at + terrace.lo - 0.55), margin);
+      if (p.x > terrace.hi) eyeX = lerp(eyeX, Math.max(eyeX, at + terrace.hi + 0.55), margin);
       minEyeY = c.floor(-eyeZ, eyeX - at) + c.ramp(-eyeZ, eyeX - at) + 1.27;
+    }
+    // Arc around the side of a kicker when the sled skims its very
+    // edge. The same line of sight applies one frame after the lip.
+    if (c.city && !p.onRamp && p.y < 1.92) {
+      for (const lip of c.ramps) {
+        if (lip.s < s - 9) continue;
+        if (lip.s > s + 11) break;
+        const side = Math.sign(p.x - lip.x);
+        const d = Math.abs(p.x - lip.x) - lip.width * 0.5;
+        // Just past the lip a steered tub can already be behind the
+        // face while its centre sits slightly inboard of the side rail.
+        if (d < -0.85 || d >= 1.1 || (d < 0 && lip.s > s)) continue;
+        const padEdge = c.center(-eyeZ) + lip.x + side * (lip.width * 0.5 + 0.59);
+        const amount =
+          smooth((1.1 - d) / 0.7) *
+          smooth((d + 0.85) / 0.56) *
+          smooth((1.92 - p.y) / 0.7) *
+          smooth((s + 11 - lip.s) / 5) *
+          smooth((lip.s + 9 - s) / 5);
+        eyeX += side * Math.max(0, (padEdge - eyeX) * side) * amount;
+      }
+    }
+    // When the tub is descending just beyond a wall, the line of
+    // sight can graze the lip even with the camera above the roof.
+    if (terrace && !terrace.down && terrace.b < s && s - terrace.b < 3.5) {
+      const f = (s - terrace.b) / (s + eyeZ);
+      const x = lerp(c.center(s) + p.x, eyeX, f) - c.center(terrace.b);
+      const lip = c.floor(terrace.b, x) + c.ramp(terrace.b, x);
+      const center = base + h + p.onRamp + 0.72;
+      if (lip > center) minEyeY = Math.max(minEyeY, center + Math.min(9, (lip - center + 0.12) / f));
     }
     // Rise over the parapet immediately but descend smoothly once clear.
     const liftEye = Math.max(0, minEyeY - (base + lift + rise));
@@ -295,12 +342,14 @@ export class RaceView {
     if (over > 0.00001 || end > 0.001) {
       cam.lookAt(c.center(s) + p.x, base + 1.022 + h, -s);
     }
-    const idealYaw = -aim.yaw - 0.016 * p.steer;
+    const look = c.city ? clamp(p.vx * 0.0054 - p.x * 0.006, -0.113, 0.113) : 0;
+    const pan = (aim.pan = fresh ? look : damp(aim.pan, look, 7, dt));
+    const idealYaw = -aim.yaw - 0.016 * p.steer - pan;
     const pitch =
       Math.atan(aim.grade * Math.cos(aim.yaw)) -
       (c.city ? 0.208 : 0.155) -
       up * 0.094 -
-      0.015 * jumpHeight +
+      (c.city ? 0.097 * glide : 0.015 * jumpHeight) +
       0.007 * speed +
       0.015 * p.boostEase -
       0.03 * portrait;
@@ -368,7 +417,11 @@ export class RaceView {
       );
       cam.fov = lerp(cam.fov, 57 + portrait * 11, w);
       cam.rotation.set(
-        lerp(cam.rotation.x, Math.atan(slope) - Math.atan((3.93 + portrait * 0.03 + 0.48 * power) / depth) + 0.313, w),
+        lerp(
+          cam.rotation.x,
+          Math.atan(slope) - Math.atan((3.93 + portrait * 0.03 + 0.48 * power) / depth) + 0.313,
+          w,
+        ),
         lerp(cam.rotation.y, -groundAngle, w),
         cam.rotation.z * (1 - w),
         'YXZ',
@@ -409,6 +462,7 @@ export class RaceView {
     }
     this.pose(dt);
     this.furniture.update(this.race, dt);
+    this.landing?.update(this.race);
     this.places?.update(this.race);
     for (let i = 0; i < this.riders.length; i++)
       this.riders[i].update(this.course, this.race.riders[i], this.race.time, p, this.replayAngle);

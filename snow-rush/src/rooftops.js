@@ -1,5 +1,61 @@
-// Metres along the slope, left edge, right edge, height, approach and runout.
-// The gaps between terraces are real streets, wide enough to carry on below.
+// Each row is one rooftop run. You enter from the street at the first
+// number (a kicker), cross one or more blocks, then rejoin the street.
+// [last metre, lateral centre, full width, ridge height, optional drop]
+// Geometry, AI, pickups and the two renderers all share these edited paths.
+export const TENEMENT = 11.6;
+
+// prettier-ignore
+const runs = {
+  seoul: [
+    // First left landing, cross the street, follow the snow down the eave.
+    [67, [195, -3.8, 13.4, 5.1], [339, 4.9, 11.6, 5.7]],
+    [443, [559, 5.6, 10.1, 4.8], [688, -5.1, 11.4, 6.3], [814, 5.9, 9.6, 4.6]],
+    [931, [1064, -5.4, 10.5, 6.5], [1194, -4.1, 12.1, 4.8, 'drop']],
+    [1318, [1441, 5.7, 9.7, 5.6], [1564, -5.5, 10.5, 6.8], [1737, 3.9, 13.4, 5.1]],
+  ],
+  paris: [
+    [71, [217, 4.3, 12, 5.1], [350, -5.7, 10, 6.3], [475, 5.2, 11, 4.6, 'drop']],
+    [610, [772, -6.1, 9, 5.7], [897, 4.8, 11.8, 4.3]],
+    [993, [1117, 4, 13, 6.2], [1236, -5.7, 9.9, 5.8], [1368, -4.7, 11.8, 5.3]],
+    [1461, [1581, -5.2, 11, 4.7], [1708, 5.7, 10.1, 6.9, 'drop']],
+    [1816, [1943, 5.7, 9.9, 5.8], [2101, -4.2, 12.7, 6.5]],
+  ],
+  busan: [
+    [76, [197, -4.3, 12.2, 5.5], [338, 5.9, 9.3, 6.4]],
+    [437, [579, 5.7, 9.8, 5.9], [708, -6.1, 9, 6.9], [826, 4.5, 11.9, 5.5, 'drop']],
+    [941, [1063, -5.5, 10, 4.7], [1197, -6, 9, 6.4], [1324, 5.9, 9.3, 5.8]],
+    [1436, [1562, -5, 10.7, 6.5], [1687, 5.8, 9.6, 4.7]],
+    [1789, [1915, 5.4, 10.1, 6.8], [2045, -5.7, 9.7, 5.4], [2170, 5.9, 9.1, 5.6], [2359, -4.3, 12.3, 6.7]],
+  ],
+  moscow: [
+    [72, [200, -3.5, 13.9, 5], [361, 4.2, 13, 5.6]],
+    [449, [572, 5.3, 10.8, 4.4], [712, -5.7, 10.5, 6.1]],
+    [828, [951, 4.8, 12, 4.7], [1080, -5.8, 10.4, 6.4], [1205, 5.7, 10.5, 4.6, 'drop']],
+    [1332, [1456, -5.8, 10, 5.3], [1588, 4.8, 11.9, 5.2]],
+    [1677, [1798, 5, 11.8, 5.5], [1949, -4, 13.5, 6.3]],
+  ],
+  london: [
+    [73, [210, 4.6, 12.3, 5.8], [345, -5.9, 9.7, 4.7]],
+    [473, [608, 5.3, 10.9, 5.2], [738, -5.9, 9.7, 6.2], [885, -4.3, 13, 4.2, 'drop']],
+    [995, [1127, -6, 9.8, 6.2], [1252, 5.2, 11.3, 4.7]],
+    [1369, [1492, 5.3, 10.9, 5.6], [1631, 5.9, 9.6, 5], [1761, -5.3, 10.6, 6.3, 'drop']],
+    [1873, [1998, -5.6, 10.1, 4.8], [2116, 5.7, 10.1, 5.5], [2250, -4, 13.4, 6.8]],
+  ],
+  newyork: [
+    [64, [191, 4.8, 12.7, 5.7], [314, -6.2, 9.5, 6.8], [437, 6, 9.8, 5.6, 'drop']],
+    [568, [690, -6.2, 9.8, 5.9], [812, 5.2, 11.2, 6.7]],
+    [911, [1035, 6.2, 9.5, 5.9], [1154, -6.3, 9, 6.8], [1286, -4.9, 11.9, 5.1], [1408, 6, 9.4, 6.3, 'drop']],
+    [1511, [1637, -5.3, 11.4, 5.8], [1765, 6.3, 9.3, 6.9]],
+    [1860, [1980, 5.8, 10.3, 4.9], [2101, -6, 10, 6.6, 'drop']],
+    [2209, [2332, -5.6, 10.9, 6.7], [2449, 6.2, 9.5, 5.1], [2574, -4, 13.8, 6.5]],
+  ],
+  sydney: [
+    [75, [208, 3.7, 14, 4.8], [353, -5.6, 11, 5.8]],
+    [459, [598, 5.8, 10.8, 5.1], [742, -5, 12.2, 6]],
+    [852, [976, -5.6, 10.9, 5.4], [1106, 5.8, 10.5, 4.6], [1237, -5.9, 10.7, 5.4, 'drop']],
+    [1350, [1477, 5.4, 11.2, 5.7], [1624, -5.7, 10.9, 6.3], [1792, 4.4, 13.9, 5.4]],
+  ],
+};
 const skylines = [
   {
     city: 'seoul',
@@ -17,58 +73,6 @@ const skylines = [
       [1317, '남산 오르막', 'avenue'],
       [1537, '남산 스카이런', 'roofs'],
       [1752, '광장 피니시', 'finish'],
-    ],
-    plan: [
-      [-80, 109, -11.5, 11.5, 5.4, 0, 0],
-      [128, 254, -10.6, 5.6, 4.3, 19, 0],
-      [278, 396, -5.4, 10.2, 5.6, 24, 24],
-      [436, 535, -10.5, 2.5, 4.7, 25, 0],
-      [554, 669, -4.1, 7.9, 3.9, 20, 0],
-      [699, 792, -9.7, 4.2, 4.8, 23, 13],
-      [826, 951, -4.8, 10.4, 5.6, 28, 0],
-      [973, 1092, -9.6, 4.9, 4.8, 17, 0],
-      [1111, 1206, -4.5, 10.5, 3.9, 23, 22],
-      [1242, 1349, -10.4, 1.6, 5.9, 27, 0],
-      [1373, 1460, -4.2, 9.4, 4.1, 19, 0],
-      [1488, 1586, -8.5, 5.6, 4.5, 23, 0],
-      [1612, 1746, -4.3, 10.3, 5.3, 27, 0],
-      [1770, 1850, -9.6, 4.4, 4.2, 19, 18],
-    ],
-    actions: [
-      [43, 'pad', 0, 6],
-      [109, 'ramp', -1, 7],
-      [178, 'pad', -3],
-      [222, 'fence', 1.8, 5],
-      [254, 'ramp', -4],
-      [325, 'pad', 3.5],
-      [359, 'rock', -2.1, 3.6],
-      [409, 'pad', -4.8],
-      [481, 'fence', -5, 5],
-      [535, 'ramp', -1.3],
-      [612, 'pad', 2],
-      [650, 'rock', 6, 3.1],
-      [735, 'pad', -3.6],
-      [767, 'fence', 0, 6.3],
-      [810, 'pad', 2],
-      [876, 'rock', 0.6, 4.1],
-      [909, 'pad', 5.3],
-      [951, 'ramp', 2],
-      [1022, 'fence', -5, 6],
-      [1055, 'pad', 1.7],
-      [1092, 'ramp', 0],
-      [1163, 'rock', 5, 4.6],
-      [1219, 'pad', -5],
-      [1292, 'pad', -4],
-      [1349, 'ramp', -1.8],
-      [1416, 'rock', 0.6, 4.5],
-      [1460, 'ramp', 4.5],
-      [1536, 'fence', 0.6, 7.2],
-      [1586, 'ramp', -4.3],
-      [1661, 'rock', 5.8, 3.7],
-      [1694, 'pad', 0],
-      [1746, 'ramp', 1.6],
-      [1809, 'pad', -3],
-      [1863, 'pad', 1],
     ],
   },
   {
@@ -89,67 +93,6 @@ const skylines = [
       [1650, '트로카데로', 'avenue'],
       [1860, '에펠 스카이런', 'roofs'],
       [2080, '광장 피니시', 'finish'],
-    ],
-    plan: [
-      [-80, 87, -11.4, 11.4, 5.6, 0, 0],
-      [115, 211, -4.6, 10.6, 4.1, 18, 0],
-      [241, 355, -8.6, 2.6, 5.1, 25, 0],
-      [391, 493, -2.5, 9.7, 5.4, 25, 18],
-      [534, 650, -10.6, 0.4, 5.7, 22, 0],
-      [667, 754, -5.1, 9.5, 4, 18, 0],
-      [785, 895, -8.7, 7.3, 3.4, 23, 26],
-      [954, 1039, -4.3, 10.2, 5.6, 24, 0],
-      [1063, 1179, -10.3, 0.3, 5, 22, 0],
-      [1202, 1288, -5.3, 6.6, 4.3, 22, 0],
-      [1315, 1413, -0.6, 9.6, 5.6, 23, 0],
-      [1439, 1554, -7.4, 3.5, 5.2, 25, 0],
-      [1572, 1656, -9.6, 1.7, 4.2, 18, 21],
-      [1683, 1813, -1.8, 10, 5.4, 26, 0],
-      [1842, 1929, -7.4, 5.6, 5.1, 23, 0],
-      [1952, 2074, -10.4, 0.2, 4.4, 20, 0],
-      [2096, 2165, -6.4, 6.4, 3.9, 20, 15],
-    ],
-    actions: [
-      [40, 'pad', 0],
-      [87, 'ramp', 3.2],
-      [160, 'rock', 5.9, 4],
-      [211, 'ramp', -0.6],
-      [284, 'pad', -4.7],
-      [322, 'fence', -0.8, 5.4],
-      [355, 'ramp', -1.3],
-      [432, 'rock', 0.1, 3.6],
-      [461, 'pad', 5.5],
-      [519, 'fence', 0, 8],
-      [586, 'pad', -5.3],
-      [622, 'rock', -7.1, 3.6],
-      [650, 'ramp', -3.6],
-      [716, 'pad', 3.7],
-      [754, 'ramp', 2.3],
-      [829, 'fence', -2, 6.4],
-      [863, 'pad', 4.1],
-      [924, 'rock', -1.6, 5.3],
-      [992, 'pad', 4],
-      [1039, 'ramp', 0.4],
-      [1114, 'rock', -6.3, 4.2],
-      [1179, 'ramp', -3],
-      [1240, 'pad', 2.4],
-      [1288, 'ramp', -2.1],
-      [1365, 'rock', 3.6, 3.4],
-      [1413, 'ramp', 4.7],
-      [1486, 'fence', -3.8, 5],
-      [1519, 'pad', 0.6],
-      [1554, 'ramp', -3],
-      [1618, 'rock', -1.5, 3.4],
-      [1669, 'pad', -4.7],
-      [1725, 'pad', 5.2],
-      [1761, 'fence', 2.6, 6.4],
-      [1813, 'ramp', 1.7],
-      [1883, 'rock', -3.3, 4.5],
-      [1929, 'ramp', 1.6],
-      [1992, 'pad', -3.3],
-      [2034, 'fence', -6.2, 6],
-      [2074, 'ramp', -3.1],
-      [2137, 'pad', 2.6],
     ],
   },
   {
@@ -172,97 +115,78 @@ const skylines = [
       [2160, '오색 옥상', 'roofs'],
       [2370, '바다 피니시', 'finish'],
     ],
-    plan: [
-      [-80, 85, -11.4, 11.4, 5.9, 0, 0],
-      [109, 206, -10.5, 2.9, 4.6, 18, 0],
-      [225, 326, -2.9, 9.7, 4.1, 19, 0],
-      [358, 454, -6.8, 3, 5.1, 23, 18],
-      [498, 596, 0.4, 10.4, 5.7, 21, 0],
-      [625, 739, -6.9, 2.4, 5.3, 25, 0],
-      [755, 839, -10.2, 0.5, 4, 18, 0],
-      [863, 966, -2.7, 9.3, 5.3, 26, 0],
-      [993, 1084, -9.2, 2.1, 4.8, 21, 0],
-      [1124, 1231, -4.4, 6.6, 5.5, 28, 27],
-      [1265, 1362, -10.4, 0.9, 5.8, 22, 0],
-      [1383, 1480, -2.5, 8.3, 4.1, 18, 0],
-      [1512, 1622, -9.5, 1.6, 5.4, 23, 0],
-      [1643, 1729, -5.7, 4.8, 4.5, 17, 0],
-      [1751, 1828, 0.1, 9.8, 4.2, 21, 0],
-      [1859, 1976, -7.1, 3.3, 5.3, 26, 19],
-      [2014, 2097, -9.6, -0.2, 5.9, 22, 0],
-      [2126, 2206, -2, 9, 5.1, 20, 0],
-      [2233, 2345, -7.6, 2.2, 5.4, 25, 0],
-      [2363, 2461, -2.6, 9.2, 3.9, 19, 22],
-    ],
-    actions: [
-      [38, 'pad', 0],
-      [85, 'ramp', -3.1],
-      [161, 'rock', -5.8, 4.3],
-      [206, 'ramp', -0.6],
-      [268, 'pad', 4.5],
-      [296, 'fence', 0.5, 5.3],
-      [326, 'ramp', 1.2],
-      [397, 'rock', -2.6, 4.3],
-      [430, 'pad', -4.1],
-      [480, 'fence', 1.8, 8.8],
-      [541, 'pad', 5.3],
-      [596, 'ramp', 3.6],
-      [668, 'rock', -0.4, 3.8],
-      [700, 'pad', -4],
-      [739, 'ramp', -3.5],
-      [799, 'fence', -3.4, 7.4],
-      [839, 'ramp', -2.7],
-      [908, 'rock', 2.1, 4.7],
-      [966, 'ramp', 1.1],
-      [1031, 'pad', -5.3],
-      [1084, 'ramp', -2],
-      [1162, 'rock', -1.9, 3.3],
-      [1195, 'pad', 3.9],
-      [1245, 'fence', 2.3, 8.3],
-      [1310, 'pad', -5.4],
-      [1362, 'ramp', -2.9],
-      [1426, 'rock', 4.6, 4.2],
-      [1480, 'ramp', 1.4],
-      [1558, 'fence', -4.6, 7.7],
-      [1596, 'pad', -2.6],
-      [1622, 'ramp', -2],
-      [1683, 'rock', 1.7, 3.4],
-      [1729, 'ramp', 1.6],
-      [1796, 'pad', 4.8],
-      [1828, 'ramp', 3.7],
-      [1909, 'rock', -3, 4.5],
-      [1947, 'pad', 0.3],
-      [1997, 'fence', 1.7, 10.6],
-      [2055, 'pad', -4.2],
-      [2097, 'ramp', -3.7],
-      [2169, 'rock', 4.7, 4.6],
-      [2206, 'ramp', 1.4],
-      [2274, 'fence', -1.9, 6.6],
-      [2312, 'pad', -4.4],
-      [2345, 'ramp', -1.9],
-      [2411, 'pad', 3.3],
-      [2469, 'pad', -1.9],
-    ],
   },
 ];
+
 export function cityTracks(base) {
-  return skylines.map(({ plan, actions, ...desc }, k) => ({
-    ...base[k],
-    ...desc,
-    id: 3 + k,
-    seed: 1373 + 713 * k,
-    sky: desc.city,
-    fog: ['#9bc8ef', '#ffac8d', '#163768'][k],
-    sun: ['#fff4ce', '#ffbb87', '#98bcff'][k],
-    level: ['초급', '중급', '상급'][k],
-    events: actions,
-    roofs: plan.map(([a, b, lo, hi, h, up, down], idx) => ({ a, b, lo, hi, h, up, down, idx, style: (idx + k) % 3 })),
-  }));
+  return skylines.map((desc, k) =>
+    streetTrack({
+      ...base[k],
+      ...desc,
+      id: 3 + k,
+      seed: 1373 + 713 * k,
+      sky: desc.city,
+      fog: ['#9bc8ef', '#ffac8d', '#163768'][k],
+      sun: ['#fff4ce', '#ffbb87', '#98bcff'][k],
+      level: ['초급', '중급', '상급'][k],
+    }),
+  );
 }
-// A narrow run-in rolls up the block like a chute. Roof edges stay sharp.
-export function elevation(r, s) {
-  const u = Math.min(1, r.up ? (s - r.a) / r.up : 1, r.down ? (r.b - s) / r.down : 1);
-  return r.h * u * u * (3 - 2 * u);
+
+export function streetTrack(desc) {
+  const roofs = [],
+    events = [],
+    lanes = [];
+  const level = desc.difficulty ?? desc.id % 3;
+  const pitch = { seoul: 1.95, paris: 1.78, busan: 1.44, moscow: 1.73, london: 1.93, newyork: 1.18, sydney: 1.49 }[
+    desc.city
+  ];
+  for (const [i, [jump, ...row]] of runs[desc.city].entries()) {
+    const direction = Math.sign(row[0][1]);
+    // The opening take-off is wide enough to reach on a neutral launch.
+    // The rest are staggered. The untouched lane is always wide enough
+    // for two tubs to coast past the jump and link ground boosts instead.
+    const from = i ? direction * (3.25 + level * 0.55) : direction * 0.83;
+    const previous = roofs.at(-1);
+    const padS = !previous ? jump - 34 : Math.round(previous.b + (jump - previous.b) * 0.55);
+    events.push([padS, 'pad', i ? from * 0.6 : 0, i ? 6.6 : 7.6]);
+    events.push([jump, 'ramp', from, i ? 7.65 - 0.44 * level : 9.45]);
+    let prev = jump;
+    for (const [k, [b, x, width, h, exit]] of row.entries()) {
+      const idx = roofs.length,
+        style = (idx + desc.id) % 3;
+      const a = prev + (k ? 24 + (((idx + desc.id) * 7) % 13) : 21 + (((i + desc.id) * 3) % 8));
+      const next = row[k + 1];
+      const up = Math.ceil(h * 4.6),
+        down = next || exit === 'drop' ? 0 : Math.ceil(h * 6.55);
+      // Close the unreachable slot between an outside eave and the
+      // pavement. Always leave the inside (street) edge where designed.
+      const lo = x < 0 ? -desc.width + 0.11 : x - width / 2;
+      const hi = x > 0 ? desc.width - 0.11 : x + width / 2;
+      roofs.push({ a, b, lo, hi, h, up, down, pitch: pitch * (style === 2 ? 0.82 : 1), idx, style });
+      // The downhill lip aims across the street. You still steer while
+      // airborne, and can always slide off the eave to take the lower line.
+      if (next) {
+        const launchX = x + Math.sign(next[1] - x) * Math.min(width / 2 - 3.55, Math.abs(next[1] - x) * 0.22);
+        events.push([b, 'ramp', launchX, 6.9 - 0.34 * level]);
+      } else {
+        events.push([b - (down || 13) - 4, 'pad', x, 6.3]);
+      }
+      const lower = -Math.sign(x) * Math.max(5.1, width / 2 - Math.abs(x) + 3.02);
+      lanes.push([a + Math.round((b - a) * 0.49), 'pad', lower, 5.5]);
+      prev = b;
+    }
+  }
+  events.push([desc.length - 36, 'pad', 0, 7.2]);
+  return { ...desc, events, roofs, lanes };
+}
+
+// The ridge and both eaves blend into the alley on snow banks. The
+// cross-section is two planes, sampled at the same x as the runner.
+export function elevation(r, s, x = (r.lo + r.hi) * 0.5) {
+  const u = Math.max(0, Math.min(1, r.up ? (s - r.a) / r.up : 1, r.down ? (r.b - s) / r.down : 1));
+  const fraction = Math.min(1, Math.abs(2 * x - r.lo - r.hi) / (r.hi - r.lo));
+  return (r.h - (r.pitch || 0) * fraction) * u * u * (3 - 2 * u);
 }
 export function rooftop(ranges, s) {
   let a = 0,

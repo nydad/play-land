@@ -1,9 +1,7 @@
 import * as T from 'three';
-import { rng, TAU, rampY } from './course.js';
+import { TAU, rampY } from './course.js';
 import { group, mesh, box, beam, grid, vec, matte, plain, sheet, glowMap } from './gfx.js';
-import { AC_HEIGHT, AC_DEPTH } from './obstacles.js';
 import { CHUNK } from './terrain.js';
-import { rockMesh, rockData, addRock } from './backcountry.js';
 import { createSigns, signAtlas } from './signs.js';
 
 function makeToken() {
@@ -93,10 +91,9 @@ function showSparks(parent) {
   };
 }
 export class Furniture {
-  constructor(c, land, rock, scene) {
+  constructor(c, land, scene) {
     this.c = c;
     this.field = land.field;
-    this.rock = rock;
     this.sign = createSigns(c);
     this.atlas = signAtlas(this.sign);
     this.sparkUpdate = showSparks(scene);
@@ -132,12 +129,19 @@ export class Furniture {
   // A coplanar marking follows the same transverse bank as the physics mesh.
   deck(parent, material, x, s, w, len, height = () => 0, h = 0.069) {
     const c = this.c;
+    // Give a raised gable its own column even for an off-centre ramp.
+    // Otherwise the painted deck cuts through the middle of the tiles.
+    const roof = c.roof(s + len * 0.5);
+    const ridge = roof ? (roof.lo + roof.hi) * 0.5 : Infinity;
+    const seam = (ridge - x) / w + 0.5;
+    const crease = seam > 0 && seam < 1;
     return mesh(
       parent,
-      grid(Math.ceil(w * 0.86), Math.ceil(len * 1.2), (u, v) => {
-        const off = x + w * (u - 0.5),
+      grid(crease ? 6 : Math.ceil(w * 0.86), Math.ceil(len * 1.2), (u, v) => {
+        const across = crease ? (u < 0.5 ? u * 2 * seam : seam + (u * 2 - 1) * (1 - seam)) : u;
+        const off = x + w * (across - 0.5),
           z = s + len * v;
-        return [c.center(z) + off, c.floor(z, off) + height(v) + h, -z];
+        return [c.center(z) + off, c.floor(z, off) + height(v) + h, -z, across, v];
       }),
       material,
     );
@@ -152,7 +156,6 @@ export class Furniture {
       return;
     }
     this.deck(root, this.sign.ramp, x, s - 11, w, 11, rampY);
-    const grad = c.bank(s);
     for (let side of [-1, 1]) {
       const dx = x + w * side * 0.5;
       mesh(
@@ -181,81 +184,37 @@ export class Furniture {
         );
       }
     }
-    box(root, m.navy, w, 1.8, 0.06, c.center(s) + x, c.floor(s, x) + 0.9, -s).rotation.z = grad;
+    // End panel shares the same ridge as the surface below the ramp.
+    mesh(
+      root,
+      grid(
+        10,
+        1,
+        (u, v) => {
+          const q = x + w * (u - 0.5);
+          return [c.center(s) + q, c.floor(s, q) - 0.03 + v * (rampY(1) + 0.1), -s];
+        },
+        true,
+      ),
+      m.navy,
+    );
     this.field.shade(x - 1, s + 1, w * 0.9, 1.8, 0.85);
-  }
-  warning(root, o, rocks) {
-    const { x, s, width: w } = o,
-      c = this.c,
-      m = this.colors;
-    if (o.type === 'rock' && c.city) {
-      const g = group(root, c.center(s) + x, c.floor(s, x), -s);
-      g.rotation.z = c.bank(s);
-      const h = AC_HEIGHT,
-        d = AC_DEPTH;
-      box(g, m.dark, w - 0.32, 0.45, d * 2 - 0.24, 0, 0.18, 0);
-      box(g, m.alloy, w, h - 0.44, d * 2, 0, h * 0.5 + 0.09, 0, 0.085);
-      box(g, m.white, w - 0.04, 0.21, 2 * d, 0, h - 0.105, 0, 0.08);
-      box(g, m.white, w - 0.12, 1.57, 0.09, 0, 1.45, d - 0.04);
-      for (let sign of [-1, 1]) {
-        box(g, m.red, 0.177, 2.09, 0.145, sign * (w / 2 - 0.144), 1.34, d - 0.067);
-        box(g, m.lightWhite, 0.12, 0.3, 0.15, sign * (w / 2 - 0.145), 1.94, d - 0.067);
-        const offset = sign * w * 0.204;
-        mesh(g, new T.CylinderGeometry(0.655, 0.655, 0.095, 20), m.navy, offset, 1.48, d).rotation.x = Math.PI / 2;
-        for (let j = 0; j < 5; j++) {
-          const a = (j * TAU) / 5;
-          box(
-            g,
-            m.glass,
-            0.23,
-            0.46,
-            0.06,
-            offset + Math.sin(a) * 0.345,
-            1.48 + Math.cos(a) * 0.345,
-            d + 0.024,
-          ).rotation.z = -a - 0.34;
-        }
-        for (let n = -3; n < 4; n++) {
-          const x = n * 0.16;
-          box(g, m.alloy, Math.sqrt(0.412 - x * x) * 2, 0.024, 0.041, offset, 1.48 + x, d + 0.071);
-        }
-        mesh(g, new T.CylinderGeometry(0.161, 0.161, 0.07, 10), m.alloy, offset, 1.48, d + 0.077).rotation.x =
-          Math.PI / 2;
-      }
-      mesh(g, new T.PlaneGeometry(w - 0.12, 0.459), this.sign.warning, 0, 0.48, d + 0.018);
-      this.field.shade(x - 0.37, s - 0.91, w * 0.95, 3.64, 0.92);
-    } else if (o.type === 'rock') {
-      const rand = rng(s * 33);
-      addRock(rocks, c.center(s) + x, c.floor(s, x), -s, w * 0.47, 3.17, w * 0.343, rand);
-      addRock(rocks, c.center(s) + x - w * 0.33, c.floor(s, x), -s + 0.61, w * 0.2, 1.83, w * 0.23, rand, 0);
-      addRock(rocks, c.center(s) + x + w * 0.28, c.floor(s, x), -s + 0.8, w * 0.226, 1.46, w * 0.23, rand, 0);
-      this.field.shade(x - 1, s - 0.46, w, 3.55, 0.78);
-      for (let side of [-1, 1]) {
-        let off = x + side * (w * 0.45);
-        let y = c.floor(s, off);
-        box(root, m.red, 0.103, 1.78, 0.105, c.center(s) + off, y + 0.84, -s + 1.1);
-        for (let q of [0.86, 1.55]) box(root, m.white, 0.109, 0.24, 0.109, c.center(s) + off, y + q, -s + 1.1);
-      }
-    } else {
-      const g = group(root, c.center(s) + x, c.floor(s, x), -s);
-      g.rotation.z = c.bank(s);
-      box(g, m.red, w, 0.86, 0.326, 0, 0.63, 0);
-      mesh(g, new T.PlaneGeometry(w, 0.8), this.sign.warning, 0, 0.63, 0.168);
-      box(g, m.white, w, 0.085, 0.37, 0, 1.091, 0);
-      for (let k of [-1, 1]) {
-        const x = k * w * 0.438;
-        box(g, m.navy, 0.225, 1.25, 0.38, x, 0.52, 0);
-        box(g, m.orange, 0.23, 0.17, 0.4, x, 1.105, 0);
-        box(g, m.navy, 0.43, 0.28, 0.87, x, 0.11, 0);
-      }
-      this.field.line(x - w * 0.5, s - 0.3, x + w * 0.5, s - 0.3, 1.15, 0.62);
-    }
   }
   gate(root, s, kind, h) {
     const c = this.c,
       m = this.colors,
       w = c.width(s) + 0.37;
     const small = kind === 'gate';
+    // Leave the skyline open when setting up a jump. On city streets
+    // the start and splits are a pair of flags, clear of either path.
+    if (c.city && kind !== 'finish') {
+      for (const side of [-1, 1]) {
+        this.flag(root, s, side, true);
+        this.flag(root, s + 6, side, false);
+      }
+      if (!small) this.deck(root, this.sign.check, 0, s - 0.79, w * 2, 1.68);
+      return;
+    }
     const y = c.y(s, 0);
     for (let side of [-1, 1]) {
       const k = c.center(s) + side * w;
@@ -348,16 +307,13 @@ export class Furniture {
   }
   build(root, start) {
     const c = this.c,
-      staticProps = group(root),
-      rocks = rockData();
+      staticProps = group(root);
     const here = (s) => s >= start && s < start + CHUNK;
     for (const o of c.items) {
       if (!here(o.s)) continue;
       if (o.type === 'pad' || o.type === 'ramp') this.power(staticProps, o);
-      if (o.type === 'fence' || o.type === 'rock') this.warning(staticProps, o, rocks);
       if (o.type === 'spark') this.field.shade(o.x, o.s, 0.67, 0.65, 0.37);
     }
-    if (!c.city) rockMesh(root, rocks, this.rock);
     for (const gate of this.gates) if (here(gate.s)) this.gate(staticProps, gate.s, gate.kind, gate.height);
     if (c.city) {
       this.atlas(staticProps);

@@ -103,17 +103,10 @@ async function run() {
         const advance = (doDraw = false) => {
           const p = r.me;
           let item = r.course.items.find(
-            (o) => o.s > p.s + p.v * 0.2 && o.s < p.s + 59 && ['pad', 'ramp', 'spark'].includes(o.type),
+            (o) => !o.street && o.s > p.s + p.v * 0.2 && o.s < p.s + 59 && ['pad', 'ramp', 'spark'].includes(o.type),
           );
           let axis = item ? Math.max(-1, Math.min(1, (item.x - p.x) * 0.38)) : 0;
           if (!r.done && p.boost === 0 && r.charge > 0.74 && p.s > 228) r.inputBoost();
-          if (
-            !p.air &&
-            r.course.items.some(
-              (q) => q.type === 'fence' && q.s > p.s && q.s - p.s < p.v * 0.32 && Math.abs(p.x - q.x) < q.width / 2,
-            )
-          )
-            r.inputJump();
           if (p.air > 0.09 && !p.trick) r.inputJump();
           if (doDraw) {
             a.frame(dt, axis);

@@ -230,15 +230,15 @@ export class AudioSystem {
           break;
         case 'roof':
           this.tone(819, 941, 0.15, 0.103, 'sine');
+          if (e.transfer) this.sample('boost', 0.36, 1.5);
           this.tone(1068, 1183, 0.24, 0.11, 'sine', 0.063);
           break;
-        case 'hit':
-          this.tone(139, 45, 0.31, 0.32, 'sine');
-          this.sample('hit', 1.17, 0.94);
-          this.sample('carve', 0.79, 0.71);
+        case 'return':
+          this.sample('carve', 0.39, 1.17);
+          this.tone(360, 880, 0.22, 0.091, 'sine');
           break;
         case 'edge':
-          this.sample('carve', 0.83, 0.77);
+          this.sample('carve', 0.47, 0.87);
           break;
         case 'land':
           this.sample('land', e.big ? 1.36 : 1.0, e.big ? 0.84 : 1.03);
@@ -252,9 +252,6 @@ export class AudioSystem {
           break;
         case 'trick':
           this.tone(492, 1007, 0.19, 0.11, 'triangle');
-          break;
-        case 'near':
-          this.tone(561, 1472, 0.16, 0.09);
           break;
         case 'spark': {
           const h = 1110 + Math.min(6, e.combo) * 74;

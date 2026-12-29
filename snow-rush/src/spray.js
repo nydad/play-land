@@ -164,14 +164,17 @@ class Tracks {
       if (!path.length || p.s - path[path.length - 1].s > 0.42) {
         // A track mark stays at its original world position for its lifetime.
         const w = 0.52 + Math.abs(p.carve) * 0.32;
+        // Never stretch a ski track down a wall when a runner hugs
+        // the edge of a roof or skims past an eave in the alley.
+        const surface = (x) => c.y(p.s, x) + clamp(c.deck(p.s, x), p.deck - 0.42, p.deck + 0.42) + 0.044;
         path.push({
           s: p.s,
           x: c.center(p.s) + p.x,
           q: p.air || p.onRamp ? 0 : 1 - 0.52 * !!p.id,
           b: p.boostEase + p.rushEase,
           w,
-          left: c.y(p.s, p.x - w) + p.deck + 0.038,
-          right: c.y(p.s, p.x + w) + p.deck + 0.038,
+          left: surface(p.x - w),
+          right: surface(p.x + w),
         });
         if (path.length > this.rows) path.shift();
       }
@@ -283,15 +286,15 @@ class Spray {
     }
     for (const e of events) {
       const spark = e.type === 'spark';
-      if (!spark && !['land', 'hit', 'pad', 'boost', 'launch', 'go', 'bump', 'roof'].includes(e.type)) continue;
-      let amount = spark ? 22 : e.type === 'hit' ? 102 : 65;
+      if (!spark && !['land', 'return', 'pad', 'boost', 'launch', 'go', 'bump', 'roof'].includes(e.type)) continue;
+      const amount = spark ? 22 : e.type === 'roof' || e.type === 'return' ? 34 : 65;
       for (let i = 0; i < amount; i++) {
         const a = R() * TAU,
           speed = R() * 8.35;
         const type =
-          spark || e.rush || (e.type === 'bump' && i % 2) || (e.type === 'hit' && i % 3)
+          spark || e.rush || (e.type === 'bump' && i % 2) || (e.type === 'roof' && i % 3)
             ? 2
-            : e.type === 'boost' || e.type === 'pad'
+            : e.type === 'boost' || e.type === 'pad' || e.type === 'return'
               ? 3
               : R() < 0.62
                 ? 1

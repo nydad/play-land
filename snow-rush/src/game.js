@@ -3,7 +3,7 @@ import { COURSE, clamp, km } from './course.js';
 import { Controller } from './launch.js';
 import { loadCups, scoreRound, cupCourse } from './tour.js';
 import { Race } from './race.js';
-import { readLine, saveLine } from './ghost.js';
+import { readLine, saveLine, readRecord, ROUTE_VERSION } from './ghost.js';
 import { dailySave, currentDay, settleDaily } from './daily.js';
 import { award, wardrobe, totalStars } from './progression.js';
 import { validTrail } from './trails.js';
@@ -20,14 +20,6 @@ const game = $('game'),
   storage = 'snowRush.save.v1';
 $('logo').innerHTML = wordmark();
 addIcons();
-function readRecord(b, i) {
-  if (!Number.isFinite(b?.time) || b.time <= 0 || b.time > 3600) return null;
-  const splits = Array.isArray(b.splits)
-    ? b.splits.slice(0, 9).map((v) => (Number.isFinite(v) && v >= 0 && v <= b.time ? v : null))
-    : [];
-  const route = readLine(b, COURSE[i].length) ? b.route : undefined;
-  return { time: b.time, place: b.place, speed: b.speed, splits, route };
-}
 function readSave() {
   const defaults = {
     ...wardrobe(),
@@ -259,7 +251,8 @@ class Game {
           e.preventDefault();
           if (this.mode === 'high' && canvas === $('world')) this.fallback();
         });
-      this.view = type === 'high' ? new RaceView(canvas, this.settings, context) : new LiteView(canvas, this.settings);
+      this.view =
+        type === 'high' ? new RaceView(canvas, this.settings, context) : new LiteView(canvas, this.settings);
       this.mode = type;
     }
     this.view.resize();
@@ -382,6 +375,7 @@ class Game {
           place: this.race.finishPlace,
           speed: Math.round(this.race.stats.maxSpeed),
           splits: this.race.splits.slice(),
+          layout: ROUTE_VERSION,
           route: saveLine(this.race.tape),
         }
       : saved;

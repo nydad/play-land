@@ -133,6 +133,8 @@ export class TrackPainter {
     this.race = race;
     this.course = race.course;
     this.height = null;
+    this.airView = this.airTurn = this.sway = 0;
+    this.landing = null;
     this.launchFade = this.pull = 0;
     this.spray = [];
     this.records = race.riders.map(() => []);
@@ -159,16 +161,32 @@ export class TrackPainter {
     const speed = clamp(p.v / 56),
       perspective = this.settings.motion ? 1 : 0.28;
     const kick = perspective * p.boostEase;
+    const bend = (c.center(s + 18) - c.center(s - 6)) / 24;
+    if (this.city) {
+      this.landing = this.city.aim(c, p, r.done);
+      // Only steer the lens gently. The projected touchdown can move from
+      // alley to tiles in one simulation step as the player steers across.
+      const t = this.landing,
+        flight = p.air ? smooth(p.air * 4.1) * smooth((p.vy + 19.5) / 12) : 0;
+      const d = t ? t.s - s : 0;
+      const cross = t ? (c.center(t.s) - c.center(s) - d * bend) / Math.sqrt(1 + bend * bend) + t.x - p.x : 0;
+      const lead = t && t.t > 0.13 ? clamp(Math.atan2(cross, d + 8), -0.245, 0.245) : 0;
+      const mix = dt ? 1 - Math.exp(-dt * 8.7) : 1;
+      this.airView += mix * (flight - this.airView);
+      this.airTurn += mix * (lead - this.airTurn);
+    }
+    const lifted = this.airView * (0.76 + 0.24 * perspective);
     const fov =
       lerp(48 + stance * 12, 58 + 10 * speed + 5 * kick + 5.9 * p.rushEase * perspective + stance * 11, start) -
-      end * 8;
+      end * 8 +
+      lifted * 3.4 * perspective;
     this.pull = r.aiming ? clamp(-s / 4.2) : (this.pull || 0) * Math.exp(-18 * dt);
     const aiming = r.aiming ? 1 : this.launchFade * Math.exp(-9 * dt) || 0;
     this.launchFade = aiming;
     this.lens = (this.h * 0.5) / Math.tan((fov * Math.PI) / 360);
     this.back = lerp(5.02 + stance * 0.72, 5.84 + stance * 1.13 + speed * 0.45, start);
-    this.back += 0.7 * aiming + this.pull * (0.77 + 0.2 * stance) + (this.city ? 0.37 : 0);
-    this.theta = Math.atan((c.center(s + 18) - c.center(s - 6)) / 24);
+    this.back += 0.7 * aiming + this.pull * (0.77 + 0.2 * stance) + (this.city ? 0.37 : 0) + lifted * 0.55;
+    this.theta = Math.atan(bend) + this.airTurn * lifted * 0.84;
     this.sin = Math.sin(this.theta);
     this.cos = Math.cos(this.theta);
     this.slope = (c.base(s + 16) - c.base(s - 6)) / 22;
@@ -176,6 +194,7 @@ export class TrackPainter {
       Math.atan(this.slope * this.cos) -
       0.156 -
       (this.city ? 0.014 : 0) -
+      lifted * 0.121 -
       aiming * 0.016 +
       0.016 * speed -
       0.025 * stance -
@@ -204,7 +223,9 @@ export class TrackPainter {
       // Ground can drop five metres in a single step. Use the absolute rider
       // altitude for the follow spring so crossing a lip never kicks the lens.
       const altitude = (p.deck || 0) + p.y;
-      const target = altitude - 0.29 * Math.max(0, altitude - 5.8) + 0.38;
+      // Look over the rider towards the next roof. Extra height keeps
+      // the touchdown ring clear of a twisting sled near the apex.
+      const target = altitude + 0.38 + lifted * (3.88 + Math.max(0, altitude - 6) * 0.13);
       const height = this.height;
       this.height =
         height == null || !dt ? target : height + (target - height) * (1 - Math.exp(-dt * (height > target ? 16 : 24)));
@@ -213,10 +234,38 @@ export class TrackPainter {
     this.x0 = c.center(s);
     this.offset = p.x * 0.977 - p.vx * 0.041 + 0.32 * (1 - stance * 0.57) * (1 - start);
     this.offset -= p.x * aiming * (0.43 - stance * 0.15);
+    if (this.city) {
+      this.offset += p.vx * lifted * 0.058;
+      // Ease lateral rig motion independently of steering. Recovery
+      // from a wall contact must not snap the eye across a narrow screen.
+      if (dt && !aiming) this.offset = p.x - lerp(this.sway, p.x - this.offset, 1 - Math.exp(-dt * 14));
+      const wall = c.roof(s);
+      if (wall && (p.x < wall.lo || p.x > wall.hi)) {
+        // The inside of a tight turn can curl around the chase camera.
+        // Keep the near plane in the alley so a strip of roof never
+        // sweeps across the sled, then release as the tub clears the eave.
+        const behind = this.back + 1.4;
+        const drift = (c.center(s - behind) - this.x0) * this.cos + behind * this.sin;
+        const margin = clamp((c.deck(s, wall.lo) - p.y) * 1.5);
+        const edge =
+          p.x < wall.lo
+            ? Math.min(this.offset, wall.lo - 0.44 + Math.min(0, drift))
+            : Math.max(this.offset, wall.hi + 0.44 + Math.max(0, drift));
+        this.offset = lerp(this.offset, edge, margin);
+      }
+      this.sway = r.aiming ? 0 : p.x - this.offset;
+    }
     this.roll =
       (1 - aiming) * perspective * (p.carve * 0.049 + 0.47 * c.bank(s) + r.shake * Math.cos(r.time * 80) * 0.045);
     this.bx = this.w * 0.5 + this.h * r.shake * 0.018 * Math.sin(r.time * 82) * perspective;
     this.by = this.h * 0.5 + this.h * r.shake * 0.013 * Math.cos(r.time * 64) * perspective;
+    if (this.city && !r.aiming) {
+      // Keep even a steep dive clear of the bottom controls. Compress
+      // only the last part of the follow spring rather than clipping it.
+      const foot = this.project(s, p.x, p.deck + p.y + p.onRamp).y / this.h;
+      const extra = Math.max(0, foot - 0.7);
+      this.by -= this.h * (extra - 0.058 * Math.tanh(extra / 0.058));
+    }
     this.rampState = !!p.onRamp;
     if (r.aiming) {
       const peg = (x) => this.project(0, x, this.city ? c.deck(0, x) : 0);
@@ -238,13 +287,14 @@ export class TrackPainter {
           blue: a.boostEase,
           gold: a.rush,
           deck: a.deck || 0,
+          bank: this.city && !a.air ? this.city.incline(c, a.s, a.x) : 0,
           alt: (a.deck || 0) + a.y + a.onRamp,
         });
         if (list.length > 42) list.shift();
       }
     }
     for (let e of events) {
-      if (['land', 'boost', 'hit', 'launch', 'pad'].includes(e.type))
+      if (['land', 'boost', 'launch', 'pad'].includes(e.type))
         this.puff(0.68, e.type === 'boost' || e.type === 'pad', true);
     }
     if (!p.air && p.v > 3) this.puff(dt, !!(p.boost || p.burst));
@@ -279,7 +329,7 @@ export class TrackPainter {
     }
   }
   // Points on a cross section share a tangent and scale. Banking is retained
-  // in the projected X axis so barriers and other markers sit on the slope.
+  // in the projected X axis so markers sit on the slope.
   sample(s) {
     const c = this.course,
       x = c.center(s) - this.x0,
@@ -316,6 +366,7 @@ export class TrackPainter {
     if (this.city) this.city.paint(this, rows);
     else this.drawFloor(rows);
     this.railsAndTracks(rows);
+    if (this.landing) this.city.mark(this, this.landing);
     // Sort all vertical silhouettes together, including other racers.
     const batch = [];
     for (let o of this.items) {
@@ -328,7 +379,7 @@ export class TrackPainter {
       if (o.s < s - 5.5 || o.used) continue;
       // Workers receive poses, not the complete per-item pickup bitset.
       // A passed bolt is behind the sled and must never pop over the rider.
-      if (o.type === 'ramp' || o.type === 'pad' || (o.type === 'spark' && o.s <= s)) continue;
+      if (o.type !== 'spark' || o.s <= s) continue;
       batch.push(o);
     }
     if (r.shadow?.alpha > 0.05) batch.push({ s: r.shadow.s, type: 'rider', x: r.shadow.x, p: r.shadow });
@@ -341,7 +392,6 @@ export class TrackPainter {
       const row = this.sample(o.type === 'ice' ? Math.max(s - 3.93, o.s) : o.s);
       if (row.depth < 1.05) continue;
       let alpha = clamp(1 - (o.s - s - 17) / 226, 0.17, 1);
-      if (['rock', 'fence'].includes(o.type) && o.s < s) alpha *= 1 - smooth((s - o.s) / 2.85);
       if (o.type === 'rider' && o.p !== p && o.s < s) {
         alpha *= smooth((o.s - s + 2.37) / 1.62);
         if (Math.abs(o.x - p.x) < 1.8) alpha *= 0.23 + 0.77 * smooth(Math.abs(p.x - o.x) / 1.8);
@@ -466,7 +516,16 @@ export class TrackPainter {
           b.x,
           b.y,
         );
-        for (let s of [-1, 1]) line(g, '#ecfeffca', b.k * 0.082, a.x + s * a.k * 0.29, a.y, b.x + s * b.k * 0.29, b.y);
+        for (let s of [-1, 1])
+          line(
+            g,
+            '#ecfeffca',
+            b.k * 0.082,
+            a.x + s * a.k * 0.29,
+            a.y - p.bank * s * a.k * 0.29,
+            b.x + s * b.k * 0.29,
+            b.y - q.bank * s * b.k * 0.29,
+          );
       }
     }
     g.globalAlpha = 1;
@@ -484,41 +543,6 @@ export class TrackPainter {
       case 'rider':
         this.rider(o.p, q);
         break;
-      case 'rock': {
-        const size = o.width * k;
-        g.drawImage(A.shadow, x - size * 0.75, y - size * 0.145, size * 1.45, size * 0.36);
-        g.drawImage(
-          A.rocks,
-          (Math.floor(o.s / 31) % 4) * 384,
-          0,
-          384,
-          384,
-          x - size * 0.602,
-          y - k * 4.33,
-          size * 1.21,
-          k * 4.65,
-        );
-        for (let side of [1, -1]) {
-          line(g, '#ff3034', k * 0.127, x + size * 0.44 * side, y, x + size * 0.44 * side, y - k * 1.74);
-          line(g, '#fff', k * 0.133, x + size * 0.44 * side, y - k * 1.07, x + size * 0.44 * side, y - k * 1.35);
-        }
-        break;
-      }
-      case 'fence': {
-        g.save();
-        g.translate(x, y);
-        g.transform(1, -q.b, 0, 1, 0, 0);
-        const width = o.width * k;
-        g.drawImage(A.shadow, -width * 0.64, -0.63 * k, width * 1.3, 1.3 * k);
-        g.drawImage(A.warning, -width / 2, -1.24 * k, width, 1.03 * k);
-        g.fillStyle = '#182037';
-        for (let j of [-1, 1]) {
-          g.fillRect(j * width * 0.44 - k * 0.12, -k * 1.2, 0.24 * k, k * 1.3);
-          g.fillRect(j * width * 0.44 - k * 0.25, -0.15 * k, k * 0.5, 0.25 * k);
-        }
-        g.restore();
-        break;
-      }
       case 'spark': {
         const oscillation = Math.cos(this.race.time * 3 + 0.066 * o.s);
         const s = k * 1.18,
@@ -784,9 +808,11 @@ export class TrackPainter {
     // roof below, also for ghosts recorded in world coordinates.
     const air = Math.max(0, p.y + (p.deck || 0) - (this.city ? this.course.deck(p.s, p.x) : 0));
     const foot = y + air * k;
+    const incline = this.city ? this.city.incline(this.course, p.s, p.x) : 0;
     if (p.ghost) g.globalAlpha *= p.alpha * 0.73;
     g.save();
-    g.globalAlpha *= clamp(0.9 - air * 0.08);
+    g.globalAlpha *= clamp(0.9 - air * 0.065);
+    if (incline) g.transform(1, -incline, 0, 1, 0, x * incline);
     g.drawImage(
       this.sprites.shadow,
       x - k * 1.26 - this.course.data.shadeSide * k * (1 + air * 0.53),
@@ -799,7 +825,7 @@ export class TrackPainter {
     g.restore();
     let row = Math.round(2 + 2 * p.carve),
       col = Math.floor(t * 23 + 1024) % 8;
-    let rotate = -q.b + 0.11 * p.carve + (p.bump || 0) * (p.bumpSide || 0) * 0.26 + p.hit * Math.cos(p.hit * 9) * 1.07;
+    let rotate = -q.b + 0.11 * p.carve + (p.bump || 0) * (p.bumpSide || 0) * 0.26;
     let pos = y - 0.91 * k,
       size = k * 3.29;
     if (p.id) {
@@ -833,6 +859,11 @@ export class TrackPainter {
     } else if (p.boostEase > 0.72 && Math.abs(p.carve) < 0.22) row = 8;
     g.save();
     g.translate(x, pos);
+    if (incline && !p.air) {
+      g.translate(0, y - pos);
+      g.rotate(-Math.atan(incline));
+      g.translate(0, pos - y);
+    }
     g.rotate(rotate);
     g.imageSmoothingEnabled = true;
     g.scale(1, 1 - p.land * 0.112);

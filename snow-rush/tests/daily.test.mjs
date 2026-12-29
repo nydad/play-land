@@ -11,8 +11,8 @@ test('the daily switches at Korean midnight and repeats award no extra days', ()
   assert.equal(currentDay(Date.UTC(2026, 0, 31, 15)), d + 1);
   assert.equal(challenge(d).date, '1월 31일');
   assert.equal(challenge(d + 1).date, '2월 1일');
-  const win = { done: true, place: 1, stats: { roofs: 8, tricks: 8, rushes: 12, sparks: 210, pads: 10 } };
-  const fail = { done: true, place: 6, stats: { roofs: 0, tricks: 0, rushes: 0, sparks: 1, pads: 0 } };
+  const win = { done: true, place: 1, stats: { roofs: 8, returns: 4, tricks: 8, rushes: 12, sparks: 210, pads: 10 } };
+  const fail = { done: true, place: 6, stats: { roofs: 0, returns: 0, tricks: 0, rushes: 0, sparks: 1, pads: 0 } };
   let save = dailySave();
   for (const [day, r, streak] of [
     [d, fail, 0],
@@ -40,25 +40,32 @@ test('the daily rotates through twelve courses and five missions per course', ()
     assert.equal(task.name, COURSE[task.id].name);
     assert.equal(task.goal, challenge(day + 60).goal);
     keys[task.id].add(task.key);
+    if (task.key === 'returns') {
+      const stats = { [task.key]: task.need - 1, roofs: 7, transfers: 4 };
+      assert.equal(progress(task, { stats }).pass, false);
+      stats.returns++;
+      assert.deepEqual(progress(task, { stats }), { pass: true, text: '도로 복귀 ' + task.need + ' / ' + task.need });
+    }
   }
   for (const { id, city } of COURSE) {
-    assert.deepEqual(keys[id], new Set(['place', 'sparks', 'pads', 'rushes', city ? 'roofs' : 'tricks']));
+    assert.deepEqual(
+      keys[id],
+      new Set(['place', 'sparks', city ? 'returns' : 'pads', 'rushes', city ? 'roofs' : 'tricks']),
+    );
   }
 });
-test('366 daily layouts are stable, stay inside the track and leave a passable lane', () => {
+test('366 daily layouts keep every line of pickups, speed pads and jumps inside the track', () => {
   for (let day = 20700; day < 21066; day++) {
     const task = challenge(day),
       c = new Course(task.id, day);
     assert.deepEqual(c.items, new Course(task.id, day).items);
     assert.notDeepEqual(c.items, new Course(task.id).items);
-    for (const o of c.items) assert.ok(Math.abs(o.x) < c.width(o.s) - 1);
-    for (const [s] of c.data.events) {
-      const hazards = c.items.filter((o) => o.s === s && ['rock', 'fence'].includes(o.type));
-      const max = Math.floor(c.width(s) - 0.91);
-      let space = 0;
-      for (let x = -max; x <= max; x++) if (hazards.every((o) => Math.abs(x - o.x) > o.width / 2 + 0.6)) space++;
-      assert.ok(space >= 2, 'No safe lane on ' + day + ' at ' + s);
+    const types = new Set();
+    for (const o of c.items) {
+      types.add(o.type);
+      assert.ok(Math.abs(o.x) < c.width(o.s) - 1);
     }
+    assert.deepEqual(types, new Set(['spark', 'pad', 'ramp']));
   }
 });
 test('all sixty course and mission combinations can be completed and replayed', () => {

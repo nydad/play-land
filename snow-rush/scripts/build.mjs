@@ -55,9 +55,9 @@ if (site) {
   page = page
     .replace(
       '</head>',
-      `  <meta name="description" content="고무줄을 당겨 펭귄을 발사하세요. 서울 북촌에서 히말라야까지, 12개 코스를 질주하는 대야 썰매 레이스.">
+      `  <meta name="description" content="서울 북촌 골목에서 지붕으로 뛰어오르고 파리의 처마를 타고 내려오세요. 히말라야까지 12개 코스를 달리는 대야 썰매 레이스.">
   <meta property="og:title" content="스노우 러시 · SNOW RUSH">
-  <meta property="og:description" content="12개 세계 코스에서 펼치는 대야 썰매 대결! 고무줄을 당기고 라이벌 다섯 명을 따돌리세요.">
+  <meta property="og:description" content="고무줄을 당겨 펭귄을 발사하세요. 골목과 지붕 사이를 뛰어넘어 다섯 라이벌을 추월하세요!">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://nydad.github.io/play-land/snow-rush/og.jpg">
   <meta property="og:image:width" content="1120">

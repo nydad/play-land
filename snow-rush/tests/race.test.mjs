@@ -29,7 +29,7 @@ test('simulation remains identical at 30, 60, and 144 Hz', () => {
     let r = new Race(2);
     for (let sec = 0; sec < 24; sec++)
       for (let frame = 0; frame < fps; frame++) r.update(1 / fps, Math.sin(sec * 2) * 0.38);
-    return [r.me.s, r.me.v, r.me.x, r.place, r.stats.hits, r.stats.sparks];
+    return [r.me.s, r.me.v, r.me.x, r.place, r.stats.bumps, r.stats.sparks];
   });
   assert.deepEqual(states[0], states[1]);
   assert.deepEqual(states[0], states[2]);
@@ -60,25 +60,18 @@ test('a full charge cannot be spent twice with overlapping boosts', () => {
   assert.equal(r.charge, 0.2);
   assert.equal(r.stats.boosts, 1);
 });
-test('swept contacts do not skip a barrier and jumping a fence avoids impact', () => {
-  const compare = [];
-  for (let airborne of [false, true]) {
-    let r = start(),
+test('a boost pad at speed is collected once on the ground and never from above', () => {
+  for (const airborne of [false, true]) {
+    const r = start(),
       p = r.me,
-      o = r.course.items.find((o) => o.type === 'fence');
-    p.s = o.s - 0.09;
-    p.x = o.x;
-    p.v = 52;
-    p.item = r.course.items.indexOf(o);
-    if (airborne) {
-      p.y = 2.2;
-      p.hang = 0.9;
-      p.air = 0.29;
-    }
-    r.update(0.093, 0);
-    compare.push(r.stats.hits);
+      o = r.course.items.find((o) => o.type === 'pad');
+    Object.assign(p, { s: o.s - 0.07, x: o.x, v: 60, item: r.course.items.indexOf(o) });
+    if (airborne) Object.assign(p, { air: 0.12, hang: 0.9, y: 2.1 });
+    r.update(0.15, 0);
+    assert.ok(p.s > o.s);
+    assert.equal(r.stats.pads, airborne ? 0 : 1);
+    assert.equal(r.popEvents().filter((e) => e.type === 'pad').length, r.stats.pads);
   }
-  assert.deepEqual(compare, [1, 0]);
 });
 test('all courses have ordered, bounded, passable features and a drivable bank', () => {
   for (let i = 0; i < COURSE.length; i++) {
@@ -90,13 +83,7 @@ test('all courses have ordered, bounded, passable features and a drivable bank',
       assert.ok(o.s >= prev && o.s < c.length);
       assert.ok(Math.abs(o.x) < c.width(o.s) - 0.6);
       prev = o.s;
-      if (o.type === 'rock' || o.type === 'fence') {
-        const hazards = c.items.filter((a) => a.s === o.s && (a.type === 'rock' || a.type === 'fence'));
-        let gaps = 0;
-        for (let x = -c.width(o.s) + 1; x < c.width(o.s) - 1; x += 0.25)
-          if (hazards.every((a) => Math.abs(a.x - x) > a.width * 0.5 + 0.74)) gaps++;
-        assert.ok(gaps >= 4);
-      }
+      assert.ok(['spark', 'pad', 'ramp'].includes(o.type));
     }
     for (let m = 0; m < c.length; m += 2) {
       assert.ok(c.width(m) > 7.5);
@@ -133,7 +120,7 @@ test('best times render at centisecond precision', () => {
   assert.equal(timeText(61.32222), '01:01.32');
   assert.equal(timeText(Infinity), '--:--.--');
 });
-test('full charge opens a short 270 km/h window and an impact ends it', () => {
+test('full charge opens a short 270 km/h window that decays smoothly', () => {
   const r = start();
   r.me.v = 60;
   r.charge = 1;
@@ -142,9 +129,10 @@ test('full charge opens a short 270 km/h window and an impact ends it', () => {
   assert.equal(r.charge, 0);
   r.update(0.74, 0);
   assert.ok(r.me.v > 65 && r.me.v <= 75 && r.me.rush);
-  r.impact(r.me, { x: r.me.x, type: 'rock' });
+  r.update(2.1, 0);
   assert.ok(!r.me.rush && !r.me.boost);
-  assert.equal(r.stats.hits, 1);
+  assert.ok(r.me.v > 40 && r.me.v <= 75);
+  assert.equal(r.stats.rushes, 1);
 });
 test('each checkpoint has enough vertical clearance above jumps', () => {
   for (let i = 0; i < COURSE.length; i++) {
@@ -186,30 +174,26 @@ test('quality changes require sustained load and use hysteresis to avoid flicker
   assert.equal(b.level, 4);
 });
 
-test('a midair crash disqualifies a trick until the next jump', () => {
-  for (let id = 0; id < 3; id++) {
-    const r = start(id),
+test('glancing off the snow bank keeps control, boost and trick progress', () => {
+  for (const side of [-1, 1]) {
+    const r = start(),
       p = r.me;
-    const rock = r.course.items.find((o) => o.type === 'rock');
-    Object.assign(p, { s: rock.s - 10, x: rock.x, v: 36, item: r.course.items.indexOf(rock) });
+    r.riders = [p];
+    r.charge = 1;
+    r.inputBoost();
+    Object.assign(p, { s: 15, x: side * (r.course.width(15) - 0.84), vx: 18 * side, v: 60 });
     r.inputJump();
-    r.update(0.11, 0);
+    r.update(0.05, side);
+    assert.ok(p.v > 57 && p.boost > 0 && p.rush);
+    assert.equal(r.stats.edges, 1);
     r.inputJump();
     assert.ok(p.trick);
-    r.update(0.23, 0);
-    assert.equal(r.stats.hits, 1);
-    assert.equal(p.trick, 0);
-    r.inputJump();
-    assert.equal(p.trick, 0);
-    r.update(0.6, 0);
-    assert.equal(p.air, 0);
-    assert.equal(r.stats.tricks, 0);
-    assert.equal(p.burst, 0);
-    assert.ok(!r.popEvents().some((e) => e.type === 'land' && e.bonus));
+    r.update(0.8, -side);
+    assert.equal(r.stats.tricks, 1);
+    assert.ok(r.popEvents().some((e) => e.type === 'land' && e.bonus));
   }
 });
-
-test('coasting into the sidewall after finishing never costs a clean race star', () => {
+test('coasting into the sidewall after finishing never counts an extra edge touch', () => {
   for (let id = 0; id < 3; id++) {
     const r = start(id),
       p = r.me,
@@ -241,9 +225,10 @@ test('flat ground trick chains still count, but ramps and spaced tricks are fast
   assert.equal(r.stats.tricks, 4);
 });
 
-test('mashing jump and boost alone cannot win the three standard courses', () => {
-  for (let id = 0; id < 3; id++) {
-    const race = new Race(id);
+test('mashing jump and boost without steering cannot win a full-power race', () => {
+  for (let id = 0; id < COURSE.length; id++) {
+    const race = new Race(id, 61, false);
+    race.release(1, 0);
     for (let tick = 0; tick < 9000 && !race.done; tick++) {
       if (tick % 12 === 0) race.inputJump();
       if (tick % 15 === 0) race.inputBoost();

@@ -845,6 +845,42 @@ p {
 #callout-sub:empty {
   display: none;
 }
+/* The two landing colours match the projected mark on the snow. A short
+   reward caption leaves the player and the following take-off visible. */
+#callout[data-route='roof'] #callout-text,
+#panel .tip .roof-mark {
+  color: #ffe035;
+}
+#callout[data-route='street'] #callout-text,
+#panel .tip .street-mark {
+  color: #54f4ff;
+}
+#callout[data-route].animate {
+  animation-duration: 0.86s;
+}
+#callout[data-route] #callout-text {
+  font:
+    900 clamp(22px, min(6.4vw, 5.5vh), 61px)/1.1 Barlow,
+    KR,
+    sans-serif;
+  letter-spacing: -0.05em;
+  -webkit-text-stroke-width: 0.15em;
+}
+#callout[data-route] #callout-sub {
+  font-size: clamp(12px, min(3.3vw, 2vh), 20px);
+  padding-inline: 0.85em;
+}
+@media (orientation: landscape) and (max-height: 535px) {
+  #run-task:not([hidden]) ~ #callout,
+  #run-task:not([hidden]) ~ #counter.go {
+    top: max(26%, calc(var(--safe-t) + 87px));
+  }
+}
+@media (orientation: portrait) and (min-aspect-ratio: 2/3) {
+  #counter.go {
+    font-size: min(14vw, 10vh);
+  }
+}
 @keyframes bonus {
   0% {
     transform: translate(-53%, -35%) scale(0.48);
@@ -1051,12 +1087,6 @@ kbd {
   width: 1em;
   height: 1em;
 }
-#impact {
-  background: radial-gradient(ellipse at center, #ff9a0000 31%, #ec241aab);
-  opacity: 0;
-  transition: opacity 0.055s;
-  pointer-events: none;
-}
 #mobile-buttons {
   display: none;
   pointer-events: none;
@@ -1165,6 +1195,13 @@ kbd {
   font-size: 0.61em;
   margin-top: 0.04em;
   letter-spacing: 0;
+}
+#mobile-buttons #jump.ready {
+  background: linear-gradient(#13aaf6, #0066cc);
+  border-color: #ddffff;
+  box-shadow:
+    0 3px 0 #064388,
+    0 0 0 4px #38efffc4;
 }
 #mobile-buttons #turbo {
   right: calc(var(--safe-r) + var(--touch-size) * 1.24);
@@ -1649,7 +1686,7 @@ kbd {
 }
 #panel .tip {
   font-size: clamp(13px, 1.82vh, 16px);
-  color: var(--yellow);
+  color: #c3d8f3;
   text-align: center;
 }
 .settings-block {
@@ -3258,10 +3295,20 @@ kbd {
     gap: 2vw;
   }
   #run-task {
-    top: max(8.3vh, calc(var(--safe-t) + 28px));
+    top: max(8.3vh, calc(var(--edge-y) + 34px));
   }
 }
 @media (max-width: 370px) {
+  #callout {
+    top: max(23%, calc(var(--edge-y) + 118px));
+  }
+  #progress {
+    width: 32vw;
+  }
+  #run-task {
+    font-size: 12px;
+    padding-inline: 0.62em;
+  }
   #daily {
     font-size: 13px;
     padding: 0.7em;
@@ -3321,7 +3368,7 @@ kbd {
     height: clamp(57px, 18vh, 104px);
   }
   #run-task {
-    top: max(10.5vh, calc(var(--safe-t) + 18px));
+    top: max(10.5vh, calc(var(--safe-t) + 28px));
     font-size: 11px;
   }
   .daily-result {

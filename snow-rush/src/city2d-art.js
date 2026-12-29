@@ -45,6 +45,31 @@ function noise(g, rng, n, w, h) {
     g.fillRect(rng() * w, rng() * h, 0.3 + rng() * 1.8, 0.25 + rng() * 1.65);
   }
 }
+function banner(g, w, h) {
+  // A thin feather flag keeps the skyline and jump trajectory open.
+  strip(g, 63, 18, 8, h - 18, ['#0b2448', '#84d2ea', '#0a1d3f'], false);
+  strip(g, 46, h - 17, w - 46, 17, ['#123255', '#42dffd', '#103854']);
+  g.save();
+  g.beginPath();
+  g.moveTo(68, 23);
+  g.quadraticCurveTo(46, -4, 12, 5);
+  g.lineTo(6, h * 0.82);
+  g.lineTo(66, h * 0.89);
+  g.closePath();
+  g.clip();
+  strip(g, 0, 0, w, h, ['#79fbff', '#0dbfff', '#1268ee', '#062357']);
+  for (let i = 0; i < 9; i++)
+    for (let j = 0; j < 4; j++) {
+      g.fillStyle = (i + j) % 2 ? '#f4fdff' : '#0a1633';
+      g.fillRect(6 + j * 15, i * 15, 15.4, 15.4);
+    }
+  for (let i = 0; i < 3; i++) {
+    const y = 153 + i * 29;
+    poly(g, '#ffffff', 12, y + 18, 36, y, 60, y + 18, 60, y + 31, 36, y + 13, 12, y + 31);
+  }
+  strip(g, 0, 0, w, h, ['#0a258544', '#ffffff16', '#0a278c32'], false);
+  g.restore();
+}
 function antenna(g) {
   line(g, '#263c55', 3, 67, 193, 69, 13);
   line(g, '#8baaca', 1, 68, 191, 70, 16);
@@ -105,55 +130,6 @@ function lanternPost(g, p, fr) {
   g.fillStyle = halo;
   g.fillRect(0, 5, 92, 92);
 }
-function barrier(g, p) {
-  for (const x of [11, 311]) {
-    strip(g, x + 1, 33, 20, 59, ['#1c3451', '#7181a6', '#0b1b2e'], false);
-    g.fillStyle = p.dark;
-    g.fillRect(x - 8, 84, 36, 10);
-    g.fillStyle = '#ffa41e';
-    g.fillRect(x + 4, 4, 13, 20);
-    g.fillStyle = '#ffdb4a';
-    g.fillRect(x + 6, 5, 9, 12);
-  }
-  strip(g, 5, 21, 330, 45, ['#ac230f', '#c02705', '#561120']);
-  g.save();
-  g.beginPath();
-  g.rect(7, 23, 326, 36);
-  g.clip();
-  for (let j = -32; j < 380; j += 57) {
-    poly(g, '#fff5bc', j, 23, j + 29, 23, j + 5, 59, j - 24, 59);
-  }
-  g.restore();
-  strip(g, 5, 16, 330, 8, [p.snow, p.reflect]);
-  poly(g, '#271e1e', 145, 56, 171, 14, 198, 56);
-  poly(g, '#ffd714', 151, 53, 171, 20, 191, 53);
-  line(g, p.dark, 4, 171, 30, 171, 42);
-  line(g, p.dark, 4, 171, 46, 171, 50);
-}
-function ventilator(g, p, icon) {
-  // Recessed heat exchanger with orange warning reflectors at either side.
-  g.fillStyle = '#31334a';
-  g.fillRect(5, 14, 230, 129);
-  icon(g, 'ac', 8, 18, 193, 109);
-  strip(g, 193, 15, 39, 119, ['#d2e7f0', '#65778b'], false);
-  for (let i = 0; i < 13; i++) line(g, '#3c495e', 2, 200, 37 + i * 6, 223, 37 + i * 6);
-  strip(g, 0, 3, 240, 16, [p.snow, p.snow, p.reflect, '#748ead']);
-  for (const x of [5, 227]) {
-    g.fillStyle = '#fc440c';
-    g.fillRect(x, 20, 9, 111);
-    g.fillStyle = '#fff8bb';
-    for (let j = 0; j < 4; j++) g.fillRect(x, 31 + j * 25, 9, 13);
-  }
-  strip(g, 5, 124, 230, 13, ['#465671', '#192540']);
-  for (let x = 12; x < 235; x += 38) {
-    poly(g, '#f2ac1c', x, 124, x + 20, 124, x + 9, 137, x - 11, 137);
-  }
-  g.fillStyle = p.dark;
-  g.fillRect(8, 137, 30, 8);
-  g.fillRect(200, 137, 30, 8);
-  g.fillStyle = p.tint;
-  g.fillRect(8, 19, 220, 105);
-}
 function snowRoad(g, w, h, p, r, level) {
   // A street visible below the rooftops. Tyre grooves, slush at the kerb,
   // lane paint and zebra crossings are part of the moving ground texture.
@@ -204,58 +180,137 @@ function snowRoad(g, w, h, p, r, level) {
       }
     }
   }
-  noise(g, r, 2200, w, h);
-}
-function roofDeck(g, w, h, p, r, theme, icon) {
-  // Pearl snow on the running strip, with exposed zinc/tile edges. Details
-  // repeat in world space, maintaining speed cues even on a long straight.
-  const tile = theme === 0 ? 0.12 : theme === 1 ? 0.095 : 0.075;
-  strip(g, 0, 0, w, h, [p.reflect, p.reflect, p.snow, p.snow, p.reflect, p.reflect], false);
-  for (let i = 0; i < 230; i++) {
-    const x = r() * w;
-    g.strokeStyle = i % 3 === 0 ? '#b3c8ed51' : '#fffdfb4b';
-    g.lineWidth = 0.3 + r() * 1.9;
-    g.beginPath();
-    g.moveTo(x, 0);
-    g.quadraticCurveTo(x + r() * 4, h * 0.62, x, h);
-    g.stroke();
-  }
-  powder(g, w, h, theme, p, r);
-  for (let s of [-1, 1]) {
-    const left = s < 0 ? 0 : 1 - tile;
-    const x = w * left;
-
-    for (let q = 0; q < 5; q++) icon(g, 'roof', x, q * h * 0.2, tile * w, h * 0.2);
-    strip(g, x, 0, tile * w, h, s < 0 ? ['#11244782', '#0c305422'] : ['#0c305422', '#11244782'], false);
-    g.fillStyle = p.snow;
-    g.fillRect(x, 0, tile * w * 0.067, h);
-    const rim = s < 0 ? tile * w : w * (1 - tile) - 7;
-    g.fillStyle = p.dark;
-    g.fillRect(rim - 3, 0, 12, h);
-    g.fillStyle = p.paint;
-    g.fillRect(rim - 2, 0, 9, h);
-    g.fillStyle = '#ffffffba';
-    g.fillRect(rim, 0, 3, h);
-    for (let i = 0; i < 6; i++) {
-      const y = (i * h) / 6;
-      const dx = rim - s * 10;
-      poly(g, '#ffffff9e', dx, y + 10, dx - 2 * s, y + 11, dx - 12 * s, y + 40, dx - 7 * s, y + 38);
-      g.fillStyle = i % 2 ? '#f04620' : '#ffcf21';
-      g.fillRect(rim - 1, y + 4, 7, 15);
+  // Snow pushed up beside the kerb, with a polished lane down the middle.
+  for (let i = 0; i < 2; i++) {
+    g.save();
+    if (i) {
+      g.translate(w, 0);
+      g.scale(-1, 1);
     }
-    for (let i = 0; i < 140; i++) {
-      const cx = rim + s * r() * w * tile * 0.42;
-      g.fillStyle = i % 2 ? p.snow : '#ffffff9f';
+    strip(g, 0, 0, w * 0.27, h, [p.snow + 'bd', p.reflect + '45', p.reflect + '00'], false);
+    for (let j = 0; j < 240; j++) {
+      const x = r() ** 2 * w * 0.17;
+      g.fillStyle = j % 4 ? p.snow + '70' : '#ffffff48';
       g.beginPath();
-      g.ellipse(cx, r() * h, r() * 5, 3 + r() * 20, 0, 0, TAU);
+      g.ellipse(x, r() * h, r() * 5, r() * 17 + 3, 0.09, 0, TAU);
       g.fill();
     }
+    g.restore();
   }
-  noise(g, r, 4900, w, h);
-  for (let i = 0; i < 1850; i++) {
-    g.fillStyle = r() > 0.5 ? '#0c33601a' : '#edf9ff70';
-    g.fillRect(r() * w, h * r(), 0.45 + r() * 1.05, r() * 5);
+  for (let j = 0; j < 240; j++) {
+    const x = w * r(),
+      y = h * r();
+    line(g, j % 3 === 0 ? '#c8ecff42' : '#0a2f6e16', 0.42 + r() * 1.5, x, y, x + r() - 0.5, y + 66 * r());
   }
+  noise(g, r, 4700, w, h);
+}
+// Hand-painted tile, zinc and terracotta courses. The same texels sit
+// under the rider's tracks and on each half of a pitched roof. Use a
+// periodic snowline so ridges and drifts meet at the ends of each repeat.
+function roofDeck(g, w, h, p, r, theme, style, sun) {
+  const clay = style === 0,
+    zinc = style === 1;
+  const shades = clay
+    ? ['#58263b', '#ba5735', '#ee935b', '#7d3440']
+    : zinc
+      ? ['#21344e', '#8295a6', '#b6d6e0', '#5e6d8b']
+      : ['#1d284a', '#49617d', '#8ca0b9', '#2f3959'];
+  const rw = h / (zinc ? 6 : clay ? 25 : 30),
+    cw = w / (zinc ? 16 : clay ? 30 : 34);
+  strip(g, 0, 0, w, h, [shades[0], shades[1]], false);
+  for (let i = 0; i < w / cw; i++) {
+    const x = i * cw;
+    strip(g, x, 0, cw + 0.5, h, shades, false);
+    if (zinc) {
+      strip(g, x, 0, 3, h, ['#233655', '#d1edfd', '#3f5468'], false);
+      g.fillStyle = '#cce0f222';
+      g.fillRect(x + 3, 0, cw - 4, h);
+    }
+    for (let j = 0; j < h / rw; j++) {
+      const y = j * rw;
+      g.fillStyle = r() > 0.4 ? '#57283922' : '#fae1b522';
+      g.fillRect(x, y, cw, rw);
+      line(g, '#20203b7a', 1.85, x, y, x + cw * 0.32, y + 1.3, x + cw, y + 0.2);
+      line(g, shades[2] + 'a7', 0.9, x, y + rw - 1, x + cw * 0.42, y + rw, x + cw, y + rw - 1);
+      if (r() < 0.31) line(g, p.snow + 'cc', 1 + r() * 2, x, y, x + cw * r(), y - 0.5);
+    }
+  }
+  g.fillStyle = p.tint;
+  g.fillRect(0, 0, w, h);
+  // Snow coverage varies with tile type and orientation. The central
+  // ridge stays bright, catching the light above the shaded roof face.
+  for (let sign of [-1, 1]) {
+    const left = sign < 0;
+    const lit = sign === sun;
+    const edge = left ? 0 : w;
+    const center = w * 0.5;
+    g.save();
+    g.beginPath();
+    g.moveTo(center, -1);
+    for (let y = -1; y <= h + 2; y += 3) {
+      const phase = (TAU * y) / h;
+      const wave =
+        0.17 +
+        0.036 * Math.sin(phase * 2 + sign) +
+        0.031 * Math.sin(phase * 6) +
+        0.025 * Math.sin(phase * 3 + style) +
+        r() * 0.029;
+      g.lineTo(edge - sign * w * (wave - (zinc ? 0.04 : 0)), y);
+    }
+    g.lineTo(center, h + 2);
+    g.closePath();
+    g.clip();
+    const snow = g.createLinearGradient(edge, 0, center, 0);
+    snow.addColorStop(0, p.reflect + '7c');
+    snow.addColorStop(0.41, p.snow + 'af');
+    snow.addColorStop(0.69, p.snow + 'eb');
+    snow.addColorStop(1, p.snow + 'f4');
+    g.fillStyle = snow;
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 220; i++) {
+      const x = center + sign * w * 0.5 * r(),
+        y = r() * h;
+      g.fillStyle = i % 6 ? p.snow + 'a2' : '#f4ffffcc';
+      g.beginPath();
+      g.ellipse(x, y, r() * 4 + 1, r() * 21 + 2, r() * 0.13, 0, TAU);
+      g.fill();
+    }
+    g.restore();
+    strip(
+      g,
+      Math.min(center, edge),
+      0,
+      w * 0.5,
+      h,
+      lit ? ['#fffdf506', '#fff8c428'] : ['#0425573b', '#456da146'],
+      false,
+    );
+    const lip = left ? 0 : w - 6;
+    strip(g, lip, 0, 6, h, [p.dark, p.reflect, p.snow], false);
+    for (let i = 0; i < 12; i++) {
+      const y = (i * h) / 12;
+      g.fillStyle = i % 3 ? p.snow : '#ffdd7b';
+      g.fillRect(lip + 1, y, 4, h / 16);
+      if (i % 3 === 1) {
+        // Reflected traces on the seam distinguish a ledge from the street.
+        const dx = left ? 8 : w - 8;
+        line(g, '#fff7a9b0', 2, dx, y, dx, y + 13);
+      }
+    }
+  }
+  for (let j = 0; j < 85; j++) {
+    const x = w * (0.15 + r() * 0.7),
+      y = r() * h;
+    line(g, r() < 0.8 ? '#ffffff63' : '#45699f26', 0.6 + r() * 1.5, x, y, x + r() - 0.5, y + r() * 71);
+  }
+  strip(g, w * 0.5 - 8, 0, 16, h, ['#5880ae28', '#b6d9edaa', '#fffefaeb', '#ddefff94', '#4768975c'], false);
+  for (let y = 0; y < h; y += rw) {
+    g.fillStyle = '#e6fafcce';
+    g.fillRect(w * 0.5 - 4, y, 8, rw * 0.8);
+    g.fillStyle = '#4e5a8435';
+    g.fillRect(w * 0.5 - 4, y, 8, 1.35);
+  }
+  noise(g, r, 3800, w, h);
 }
 
 // One storefront, three upper levels and the roof cornice. Each is shared
@@ -304,7 +359,7 @@ function block(g, w, h, p, r, theme, i, icon, city) {
     strip(g, 0, 0, w, 41, [p.reflect, p.eave, p.dark]);
     line(g, p.paint, 5, 0, 31, w, 31);
     icon(g, 'rail', 0, 7, w, 32);
-    if (i % 2) icon(g, 'ac', 289, 125, 73, 44);
+    if (i % 2) icon(g, 'rail', 2, 214, w - 4, 26);
   }
   strip(g, 0, upper - 4, w, 9, [p.dark, p.reflect]);
   strip(g, 0, upper + 5, w, 24, ['#1a103d9e', '#1a103d00']);
@@ -344,27 +399,8 @@ function outsideWall(g, w, h, p, icon, city) {
   for (let i = 0; i < 4; i++) {
     const x = i * w * 0.25;
     line(g, '#18375294', 7, x, 35, x, h);
-    if (i % 2 === 1) icon(g, city === 'seoul' ? 'lantern' : 'ac', x + 3, h * 0.58, city === 'seoul' ? 21 : 40, 29);
+    if (city === 'seoul' && i % 2 === 1) icon(g, 'lantern', x + 3, h * 0.58, 21, 29);
   }
-}
-function roofObjects(g, w, h, p, zone) {
-  const rim = zone === 0 ? '#533024' : zone === 1 ? '#383249' : '#232c69';
-  const base = zone === 0 ? '#2b2335' : zone === 1 ? '#2d314e' : '#163664';
-  strip(g, 0, 19, w, 15, [base, rim, p.dark]);
-  for (let i = 0; i < 36; i++) {
-    const x = ((i + 0.5) * w) / 36;
-    g.fillStyle = p.dark;
-    g.beginPath();
-    g.arc(x, 29, 4.4, 0, TAU);
-    g.fill();
-    g.fillStyle = '#89b1cd';
-    g.beginPath();
-    g.arc(x, 29, 2.1, 0, TAU);
-    g.fill();
-  }
-  line(g, p.reflect, 8, 0, 23, w, 23);
-  line(g, p.snow, 6, 0, 20, w, 20);
-  strip(g, 0, 33, w, 12, [base, '#172f4400']);
 }
 function rotor(g) {
   g.save();
@@ -431,18 +467,17 @@ export function citySigns(c, atlas, map, surface) {
     art['blade' + n] = surface(96, 320, (g) => icon(g, 'blade' + ((n * 2 + theme) % 8), 0, 0, 96, 320));
   }
   art.road = surface(512, 512, (g, w, h) => snowRoad(g, w, h, p, r, theme));
-  art.roofTile = surface(768, 512, (g, w, h) => roofDeck(g, w, h, p, r, theme, icon));
+  for (let style = 0; style < 3; style++)
+    art['roof' + style] = surface(448, 384, (g, w, h) => roofDeck(g, w, h, p, r, theme, style, c.data.shadeSide));
   art.sidewalk = surface(112, 384, (g, w, h) => roadside(g, w, h, p, icon));
   art.terrace = surface(384, 192, (g, w, h) => outsideWall(g, w, h, p, icon, c.data.city));
-  art.barrier = surface(340, 96, (g) => barrier(g, p));
-  art.ac = surface(240, 146, (g) => ventilator(g, p, icon));
+  art.banner = surface(76, 320, banner);
   art.antenna = surface(128, 192, antenna);
   art.stack = surface(128, 144, (g) => smokestack(g, p));
   art.lamp = surface(92, 288, (g) => lanternPost(g, p, theme === 1));
   art.lantern = surface(96, 128, (g) => icon(g, 'lantern', 0, 0, 96, 128));
   art.rotor = surface(128, 128, rotor);
   art.glint = surface(48, 48, glint);
-  art.crown = surface(320, 50, (g, w, h) => roofObjects(g, w, h, p, theme));
   art.wire = surface(850, 111, (g, w, h) => bulbs(g, w, h, p, theme, icon, c.data.city));
   art.dormer = surface(128, 160, (g) => icon(g, 'dormer0', 0, 0, 128, 160));
   return art;
@@ -519,68 +554,6 @@ export function cityLight(g, w, h, city) {
   g.restore();
 }
 
-function powder(g, w, h, theme, p, random) {
-  // Zinc ribs showing through a thin powder coat. Join heights vary across
-  // courses of curved tile, corrugated tin and the wider Paris zinc sheets.
-  const step = [18, 33, 13][theme],
-    row = h / [14, 6, 4][theme];
-  const start = w * 0.077;
-  for (let x = start; x < w - start; x += step) {
-    const alpha = 0.37 + 0.5 * random();
-    g.globalAlpha = alpha;
-    const seam = theme === 0 ? 4 : theme === 1 ? 2.5 : 2;
-    const roll = g.createLinearGradient(x, 0, x + step, 0);
-    roll.addColorStop(0, '#0e469031');
-    roll.addColorStop(0.13, '#deefff2f');
-    roll.addColorStop(0.27, '#ffffff34');
-    roll.addColorStop(1, '#1247910a');
-    g.fillStyle = roll;
-    g.fillRect(x, 0, step, h);
-    g.fillStyle = '#18467816';
-    g.fillRect(x - 0.93, 0, seam, h);
-    g.fillStyle = '#fff9ff35';
-    g.fillRect(x + seam * 0.83, 0, 1.32, h);
-    for (let y = 6; y < h; y += row) {
-      const top = y + Math.sin(x * 1.693) * 0.52;
-      g.fillStyle = '#ffffff57';
-      g.fillRect(x, top - 1, step, 1.55);
-      g.fillStyle = theme === 0 ? '#29518226' : '#29518219';
-      g.fillRect(x, top + 0.5, step, 1.58);
-      if (random() < 0.53) {
-        g.fillStyle = p.snow + '9d';
-        g.beginPath();
-        g.ellipse(x + step * 0.45, top + random() * 2, step * 0.45, random() * 3, 0, 0, TAU);
-        g.fill();
-      }
-    }
-  }
-  g.globalAlpha = 1;
-  // Broken, windblown deposits and softly shadowed pools in the ice.
-  for (let i = 0; i < 96; i++) {
-    const x = w * random(),
-      y = h * random(),
-      a = (random() + 0.1) * 41;
-    g.fillStyle = i % 8 === 0 ? '#19428a09' : i % 2 ? '#ffffff14' : p.snow + '20';
-    g.beginPath();
-    g.ellipse(x, y, a * 0.65, a * 1.3, random() * 0.54, 0, TAU);
-    g.fill();
-  }
-  for (let j = 0; j < 3; j++) {
-    const tilt = theme === 1 ? -1 : 1;
-    g.save();
-    g.translate(w * [0.36, 0.74, 0.61][j], h * [0.29, 0.74, 0.49][j]);
-    g.rotate(0.48 * tilt);
-    g.scale(1, j === 2 ? 2.1 : 0.24);
-    const color = theme === 2 ? ['#ff60da50', '#1ac0ff52', '#d9ffff4c'][j] : j === 2 ? '#ffffff74' : '#16386820';
-    const base = g.createRadialGradient(0, 0, 0, 0, 0, w * 0.4);
-    base.addColorStop(0, color);
-    base.addColorStop(0.7, color.slice(0, 7) + '11');
-    base.addColorStop(1, color.slice(0, 7) + '00');
-    g.fillStyle = base;
-    g.fillRect(-w * 0.4, -w * 0.4, w * 0.8, w * 0.8);
-    g.restore();
-  }
-}
 function glint(g) {
   const v = g.createRadialGradient(24, 24, 0, 24, 24, 24);
   v.addColorStop(0, '#ffffff');

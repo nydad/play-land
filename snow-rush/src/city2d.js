@@ -3,15 +3,13 @@
 // below. Visible spans alone enter the software triangle rasterizer.
 import { clamp, lerp, rng } from './course.js';
 import { elevation } from './rooftops.js';
-import { line, poly } from './primitives.js';
-import { AC_DEPTH, AC_HEIGHT } from './obstacles.js';
+import { line } from './primitives.js';
+import { predictLanding } from './flight.js';
 const period = 12;
 const TOP = 18;
 const STREET = 24;
 const DEPTH = 176;
-const tone = ['#ef4350', '#ff9824', '#12ebec'];
 const dark = ['#172842', '#331a39', '#191d4f'];
-const snow = ['#f4feff', '#ffe6d2', '#a3cdff'];
 
 function block(s, kind, rnd, city, side) {
   const Paris = city === 'paris',
@@ -38,6 +36,7 @@ export class CityRun {
     this.items = [];
     this.blocks = [];
     this.edges = [];
+    this.prediction = { type: 'touchdown', h: 0.38 };
     this.sparkle = [];
     // A small fixed field repeats in world space. No particles to simulate.
     const shimmer = rng(c.data.seed + 387);
@@ -127,37 +126,99 @@ export class CityRun {
       this.blocks.push(pair);
       const garland = kind === 'market' ? i % 2 === 0 : lights ? i % 6 === 2 : i % 8 === 5;
       if (!bridge && s > 42 && garland && !c.gates.some((g) => Math.abs(g.s - s) < 21)) {
-        add(s + 5, 0, 'wire', { offset: 11.5 + rnd() * 3.2 });
+        add(s + 5, 0, 'wire', { offset: 16.8 + rnd() * 3.2 });
       }
     }
-    for (const roof of c.roofs) {
-      const end = roof.b - roof.down;
-      if (!roof.down) add(roof.b, (roof.hi + roof.lo) * 0.5, 'edge', { offset: roof.h, width: roof.hi - roof.lo });
-      const start = roof.a + roof.up + 3;
-      for (let s = start; s < end - 2; s += 14) {
-        for (const side of [-1, 1]) {
-          const x = side < 0 ? roof.lo : roof.hi;
-          add(s, x, 'edgeLight', { offset: roof.h, side });
-          if (s > 35 && Math.abs(x) > 8.5 && rnd() < 0.38)
-            add(s, x + 0.27 * side, rnd() < 0.47 ? 'rotor' : 'antenna', { offset: roof.h, h: 1.7 + rnd() * 1.3 });
-        }
+    for (const o of c.gates) {
+      if (o.kind === 'finish') {
+        add(o.s, 0, 'gate', { label: o.kind, height: o.height });
+        this.finishLine = { s: o.s, type: 'check', x: 0, width: this.width * 2 };
+      } else {
+        for (const side of [-1, 1])
+          add(o.s, side * (this.width + 0.12), 'banner', {
+            h: o.kind === 'start' ? 6.6 : 5.1,
+            side,
+            offset: 0,
+            prop: true,
+          });
+        if (o.kind === 'start') this.startLine = { s: o.s, type: 'check', x: 0, width: this.width * 2 };
       }
     }
-    for (const o of c.gates) add(o.s, 0, 'gate', { label: o.kind, height: o.height });
     this.items.sort((a, b) => a.s - b.s);
     const breaks = [];
     for (let s = -2 * period; s < c.length + 240; s += period) breaks.push(s);
     for (let s = -2 * TOP; s < c.length + 240; s += TOP) if (s % period) breaks.push(s);
     for (const r of c.roofs) {
       for (const s of [r.a, r.a + r.up, r.b - r.down, r.b]) breaks.push(s);
+      // Add cross sections on rapid climbs or exits. Even in the
+      // distance the transition reads as a slope instead of a step.
+      for (let j = 1; j < 4; j++) {
+        if (r.up) breaks.push(r.a + r.up * j * 0.25);
+        if (r.down) breaks.push(r.b - r.down * j * 0.25);
+      }
     }
     this.breaks = [...new Set(breaks)].sort((a, b) => a - b);
+  }
+  // Blend the two face normals over one sled-width to keep the tub
+  // planted while it crosses the ridge. Outside the eaves is the street.
+  incline(c, s, x) {
+    const r = c.roof(s);
+    if (!r || x < r.lo || x > r.hi) return 0;
+    const half = (r.hi - r.lo) * 0.5;
+    const slope = (elevation(r, s) - elevation(r, s, r.lo)) / half;
+    return slope * clamp((r.lo + half - x) / 0.85, -1, 1);
+  }
+  aim(c, p, done) {
+    if (!p.air || done) return null;
+    return predictLanding(c, p, this.prediction);
+  }
+  mark(view, target) {
+    const { s, x, t, deck, onRamp } = target;
+    if (t < 0.045 || s > view.course.length) return;
+    const row = view.sample(s),
+      { g } = view;
+    const k = row.k,
+      cx = row.x + k * x,
+      cy = row.y - k * (deck + onRamp + x * row.b + 0.075);
+    if (cy < 0 || cy >= view.h || cx < 0 || cx >= view.w) return;
+    target.offset = deck + onRamp;
+    if (this.cover(view, row, target) < cy) return;
+    // Same world-space landing point as physics, with enough contrast
+    // on both moonlit slate and sunlit snow. It fades into the tub shadow.
+    const warm = deck > 0.08;
+    const ink = warm ? '#ffb523' : '#0be3fa';
+    const pulse = view.settings.motion ? Math.sin(t * 10) : 0;
+    const rx = Math.max(view.h * 0.016, Math.min(k * 1.67, view.h * 0.116));
+    const ry = Math.max(4.1, rx * (0.25 + 0.16 * clamp(1 - t)));
+    const lineWidth = Math.max(1.5, rx * 0.114);
+    g.save();
+    g.globalAlpha = clamp((t - 0.045) * 5.8);
+    g.translate(cx, cy);
+    g.transform(1, -row.b - this.incline(view.course, s, x), 0, 1, 0, 0);
+    g.drawImage(warm ? view.sprites.gold : view.sprites.glow, -rx * 1.82, -ry * 2.7, rx * 3.64, ry * 5.4);
+    g.beginPath();
+    g.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    g.fillStyle = ink + '46';
+    g.fill();
+    g.strokeStyle = warm ? '#492536c7' : '#071e66c7';
+    g.lineWidth = lineWidth * 2;
+    g.stroke();
+    g.strokeStyle = ink;
+    g.lineWidth = lineWidth;
+    g.stroke();
+    const aim = rx * (1.28 + 0.085 * pulse),
+      q = lineWidth * 1.4;
+    for (let d of [-1, 1]) {
+      const x = aim * d;
+      line(g, '#132849a6', lineWidth * 2.25, x + q * d, -q, x, 0, x + q * d, q);
+      line(g, '#ffffff', lineWidth, x + q * d, -q, x, 0, x + q * d, q);
+    }
+    g.restore();
   }
   // Clip sprites projected through a nearer rooftop. Unlike a depth buffer
   // these few cross sections only need testing once per visible billboard.
   cover(view, row, o) {
     if (o.p === view.race.me || o.type === 'gate' || o.type === 'wire' || o.type === 'riverRail') return view.h;
-    if (o.type === 'edge' && o.s < view.race.me.s) return 0;
     const x = row.x + row.k * o.x;
     const pad = row.k * (o.prop ? Math.max(4, o.h * 0.72) : 4);
     if (x < -pad || x > view.w + pad) return 0;
@@ -170,7 +231,7 @@ export class CityRun {
       const e = edges[i];
       if (e.s >= o.s - 0.32) break;
       if (x < e.left || x > e.right) continue;
-      const y = e.y - (x - e.x) * e.bank;
+      const y = e.y + Math.abs(x - e.center) * e.slope - (x - e.x) * e.bank;
       if (y < top) return 0;
       if (y < foot - row.k * 0.16 && y < limit) limit = y;
     }
@@ -180,7 +241,7 @@ export class CityRun {
     const { g, race, course } = view;
     const s = race.me.s,
       roof = course.roof(s);
-    if (!roof || !race.me.deck) return;
+    if (!roof || (!race.me.deck && !race.me.air)) return;
     const width = roof.hi - roof.lo;
     const center = (roof.hi + roof.lo) * 0.5;
     const phase = view.settings.motion ? race.time * 4.75 : 0;
@@ -191,7 +252,7 @@ export class CityRun {
       const flicker = 0.5 + 0.5 * Math.sin(phase + dot.phase + z * 0.47);
       if (flicker < 0.35) continue;
       const x = center + dot.x * width;
-      const a = view.project(z, x, elevation(roof, z) + 0.03);
+      const a = view.project(z, x, elevation(roof, z, x) + 0.03);
       if (a.x < 0 || a.x > view.w || a.y < 0 || a.y > view.h) continue;
       const r = a.k * (0.12 + 0.16 * flicker);
       g.globalAlpha = clamp((1 - d) * (0.85 * flicker));
@@ -240,20 +301,27 @@ export class CityRun {
         const mid = (near.s + back.s) * 0.5;
         const pair = this.blocks[Math.floor(mid / period) + 2];
         const roof = view.course.roof(mid);
-        street(p, near, back, pair, roof === passed ? null : roof);
-        if (roof && near.s >= start - 0.2)
+        street(p, near, back, pair, roof === passed ? null : roof, view.cameraY - view.course.base(near.s));
+        if (roof && near.s >= start - 0.2) {
+          const ridge = elevation(roof, near.s),
+            half = (roof.hi - roof.lo) * 0.5;
           this.edges.push({
             s: near.s,
             bank: near.b,
             x: near.x,
-            y: near.y - near.k * elevation(roof, near.s),
+            y: near.y - near.k * ridge,
+            center: near.x + near.k * (roof.lo + half),
+            slope: (ridge - elevation(roof, near.s, roof.lo)) / half,
             left: near.x + near.k * roof.lo,
             right: near.x + near.k * roof.hi,
           });
+        }
       }
       if (clipped) break;
       back = near;
     }
+    if (this.startLine && start < this.startLine.s + 8) p.decal(view, this.startLine);
+    if (this.finishLine && this.finishLine.s < far && start < this.finishLine.s + 8) p.decal(view, this.finishLine);
     for (const o of view.course.items) {
       if (o.s > start + 139) break;
       if (o.s < start - 6 || (passed && o.s <= passed.b)) continue;
@@ -268,6 +336,10 @@ export class CityRun {
         if (beside && view.course.roof(start) === roof && rider.deck + rider.y < deck - 1) continue;
         if (view.cameraY < view.course.y(sample, o.x) + deck) continue;
       }
+      const mark = view.sample(o.s);
+      const tip = o.type === 'ramp' ? 1.76 : 0.06;
+      // Don't draw a pad through the roof between it and the camera.
+      if (o.s > start + 12 && this.cover(view, mark, o) < mark.y - mark.k * (o.x * mark.b + deck + tip)) continue;
       p.decal(view, o);
     }
     view.g.putImageData(p.data, 0, 0);
@@ -325,7 +397,22 @@ function front(p, a, lo, hi, h, img) {
     v = img.h - 1;
   p.strip(point(a, lo, h, 0, 0), point(a, hi, h, u, 0), point(a, hi, 0, u, v), point(a, lo, 0, 0, v), img);
 }
-function street(p, a, b, pair, r) {
+// Shadow follows the eave up and down the sloped entrance. Tinting the
+// pixels already on the street preserves its lane markings and reflections.
+const occlusion = { shade: 0xff693016 };
+function eaveShadow(p, a, b, x, h0, h1, d) {
+  if (a.depth > 53 || (h0 < 0.03 && h1 < 0.03)) return;
+  const xa = x + d * Math.min(h0 * 0.55, a.w - x * d),
+    xb = x + d * Math.min(h1 * 0.55, b.w - x * d);
+  p.strip(
+    point(a, x, 0, Math.min(149, h0 * 95), 0),
+    point(a, xa, 0, 0, 0),
+    point(b, xb, 0, 0, 0),
+    point(b, x, 0, Math.min(149, h1 * 95), 0),
+    occlusion,
+  );
+}
+function street(p, a, b, pair, r, height) {
   const { images } = p,
     width = a.w;
   if (pair) {
@@ -335,6 +422,18 @@ function street(p, a, b, pair, r) {
       if (!lot.vacant) {
         const tex = images['block' + lot.paint];
         wall(p, a, b, x, lot.h, lot.h, tex, side);
+        if (height > lot.h)
+          level(
+            p,
+            a,
+            b,
+            Math.min(x, x + lot.width * side),
+            Math.max(x, x + lot.width * side),
+            lot.h,
+            lot.h,
+            images.roof2,
+            period,
+          );
         if (Math.abs(a.s - lot.s) < 0.001) {
           front(
             p,
@@ -364,11 +463,40 @@ function street(p, a, b, pair, r) {
     roadway(p, a, b, -width, width, images.road);
     return;
   }
-  const low = elevation(r, a.s),
-    high = elevation(r, b.s);
-  roadway(p, a, b, -width, r.lo, images.road);
-  roadway(p, a, b, r.hi, width, images.road);
-  level(p, a, b, r.lo, r.hi, low, high, images.roofTile, TOP);
+  const low = elevation(r, a.s, r.lo),
+    high = elevation(r, b.s, r.lo);
+  const entry = r.up && a.s < r.a + 6;
+  const exit = r.down && b.s > r.b - 6;
+  if (entry || exit) roadway(p, a, b, -width, width, images.road);
+  else {
+    roadway(p, a, b, -width, r.lo, images.road);
+    roadway(p, a, b, r.hi, width, images.road);
+  }
+  eaveShadow(p, a, b, r.lo, low, high, -1);
+  eaveShadow(p, a, b, r.hi, low, high, 1);
+  // Both sloping faces meet on the centre ridge. Texture coordinates
+  // remain continuous through the crest and over each change of gradient.
+  let img = mip(a, images['roof' + r.style]);
+  const center = (r.lo + r.hi) * 0.5;
+  const u = img.w - 1,
+    v = img.h - 1,
+    repeat = 1 + Math.floor(((a.s + b.s) * 0.5) / TOP);
+  const va = (repeat - a.s / TOP) * v,
+    vb = (repeat - b.s / TOP) * v;
+  // Taper the snow at the foot of each pitch into the existing street.
+  if (entry || exit)
+    img = {
+      w: img.w,
+      h: img.h,
+      data: img.data,
+      fade: ((entry ? -1 : 1) * TOP * 58) / v,
+      edge: (repeat - (entry ? r.a : r.b) / TOP) * v,
+    };
+  const ridge = elevation(r, a.s);
+  const am = point(a, center, ridge, u * 0.5, va),
+    bm = point(b, center, elevation(r, b.s), u * 0.5, vb);
+  p.strip(point(a, r.lo, low, 0, va), am, bm, point(b, r.lo, high, 0, vb), img);
+  p.strip(am, point(a, r.hi, low, u, va), point(b, r.hi, high, u, vb), bm, img);
   // From the alley only the outer, street-facing wall is visible. Drawing
   // both sides over the rooftop would incorrectly hide the running surface.
   const left = a.x + a.k * r.lo,
@@ -377,47 +505,20 @@ function street(p, a, b, pair, r) {
     rightBack = b.x + b.k * r.hi;
   if (leftBack < left) wall(p, a, b, r.lo, low, high, images.terrace, 1);
   if (rightBack > right) wall(p, a, b, r.hi, low, high, images.terrace, -1);
-  if (!r.up && Math.abs(r.a - a.s) < 0.001) front(p, a, r.lo, r.hi, r.h, images.terrace);
+  if (!r.up && Math.abs(r.a - a.s) < 0.001) {
+    front(p, a, r.lo, r.hi, low, images.terrace);
+    const fac = mip(a, images.terrace);
+    p.tri(point(a, r.lo, low, 0, 30), point(a, center, ridge, fac.w * 0.5, 0), point(a, r.hi, low, fac.w - 1, 30), fac);
+  }
 }
 
-function unit(view, row, o) {
-  const g = view.g;
-  const c = view.course;
-  const loft = c.deck(o.s, o.x);
-  const front = view.sample(o.s - AC_DEPTH),
-    back = view.sample(o.s + AC_DEPTH);
-  const l = o.x - o.width * 0.5,
-    r = o.x + o.width * 0.5;
-  const a = point(front, l, loft + AC_HEIGHT),
-    b = point(front, r, loft + AC_HEIGHT);
-  const e = point(back, l, loft + AC_HEIGHT),
-    f = point(back, r, loft + AC_HEIGHT);
-  const low = point(front, l, loft),
-    high = point(front, r, loft);
-  if (b.x < -3 * row.k || a.x > view.w + 3 * row.k) return;
-  const zone = c.zone;
-  const k = front.k,
-    span = k * o.width;
-  g.drawImage(view.sprites.shadow, low.x - span * 0.5, low.y - k * 0.88, span * 2, k * 1.5);
-  if (e.x < a.x) poly(g, dark[zone], a.x, a.y, e.x, e.y, e.x, e.y + AC_HEIGHT * back.k, low.x, low.y);
-  if (f.x > b.x) poly(g, dark[zone], b.x, b.y, f.x, f.y, f.x, f.y + AC_HEIGHT * back.k, high.x, high.y);
-  if (a.y > e.y) poly(g, snow[zone], a.x, a.y, b.x, b.y, f.x, f.y, e.x, e.y);
-  g.save();
-  g.translate(a.x, a.y);
-  g.transform(1, -front.b, 0, 1, 0, 0);
-  g.drawImage(view.sprites.ac, 0, 0, span, k * AC_HEIGHT);
-  g.restore();
-}
-
-function drawGate(view, row, o) {
+function drawFinish(view, row, o) {
   const g = view.g,
-    k = row.k,
-    c = view.course;
+    k = row.k;
   const width = k * row.w,
     x = row.x,
     y = row.y;
-  const ht = o.height * k,
-    foot = c.deck(o.s, 0);
+  const ht = o.height * k;
   if (row.depth < 1.7) return;
   for (const side of [-1, 1]) {
     const xp = x + side * width;
@@ -429,13 +530,6 @@ function drawGate(view, row, o) {
     line(g, '#55eeff', k * 0.091, xp, y - ht + k * 3.1, xp - side * k * 3.8, y - ht + k * 0.6);
   }
   g.drawImage(view.sprites[o.label], x - width - 0.68 * k, y - ht - 1.5 * k, width * 2 + 1.36 * k, 3 * k);
-  if (o.label !== 'gate') {
-    g.save();
-    g.translate(x, y - foot * k);
-    g.transform(1, -row.b, 0, 1, 0, 0);
-    g.drawImage(view.sprites.check, -width, -k * 0.437, width * 2, k * 0.874);
-    g.restore();
-  }
 }
 function wire(g, view, row, y, zone) {
   const width = view.city.width + 2.4,
@@ -488,27 +582,12 @@ export function paintCityObject(view, row, o) {
     y = row.y - ((o.offset || 0) + o.x * row.b) * k;
   if (o.type === 'rider') return false;
   if (o.type === 'gate') {
-    drawGate(view, row, o);
+    drawFinish(view, row, o);
     return true;
   }
   if (o.type === 'spark') {
     row.y -= c.deck(o.s, o.x) * k;
     return false;
-  }
-  if (o.type === 'rock') {
-    unit(view, row, o);
-    return true;
-  }
-  const deck = c.deck(o.s, o.x);
-  if (o.type === 'fence') {
-    const span = k * o.width;
-    g.save();
-    g.translate(x, y - k * deck);
-    g.transform(1, -row.b, 0, 1, 0, 0);
-    g.drawImage(view.sprites.shadow, -span * 0.66, -0.6 * k, span * 1.32, 1.21 * k);
-    g.drawImage(view.sprites.barrier, -span * 0.5, -1.27 * k, span, 1.27 * k);
-    g.restore();
-    return true;
   }
   if (o.type === 'wire') {
     wire(g, view, row, y, zone);
@@ -516,15 +595,6 @@ export function paintCityObject(view, row, o) {
   }
   if (o.type === 'riverRail') {
     bracing(view, row, o);
-    return true;
-  }
-  if (o.type === 'edge') {
-    const span = k * o.width;
-    g.save();
-    g.translate(x, y);
-    g.transform(1, -row.b, 0, 1, 0, 0);
-    g.drawImage(view.sprites.crown, -span * 0.5, -0.327 * k, span, 0.703 * k);
-    g.restore();
     return true;
   }
   if (o.prop) {
@@ -540,7 +610,7 @@ export function paintCityObject(view, row, o) {
       g.translate(k * 3.1 * Math.sin(o.s + view.race.time * 1.23), -0.82 * k * Math.sin(view.race.time * 1.7 + o.s));
       g.rotate(Math.sin(view.race.time * 2.7 + o.s) * 0.26);
     }
-    if (o.side < 0 && o.type === 'gull') g.scale(-1, 1);
+    if (o.side < 0 && (o.type === 'gull' || o.type === 'banner')) g.scale(-1, 1);
     if (!o.offset) g.drawImage(view.sprites.shadow, -w * 0.72, -0.58 * k, w * 1.45, k * 1.18);
     g.imageSmoothingEnabled = true;
     g.drawImage(sprite, -w * 0.5, -h, w, h);
@@ -549,17 +619,6 @@ export function paintCityObject(view, row, o) {
   }
   if (x < -4 * k || x > view.w + 4 * k) return true;
   if (o.type === 'turn') return false;
-  if (o.type === 'edgeLight') {
-    const w = 0.13 * k;
-    g.fillStyle = dark[zone];
-    g.fillRect(x - w, y - 0.55 * k, 2 * w, 0.6 * k);
-    g.fillStyle = tone[zone];
-    g.fillRect(x - w * 0.96, y - 0.52 * k, w * 1.92, 0.31 * k);
-    g.fillStyle = '#fff9bc';
-    g.fillRect(x - w, y - 0.58 * k, w * 2, 0.13 * k);
-    if (zone === 2) g.drawImage(view.sprites.glow, x - 0.8 * k, y - 1.35 * k, k * 1.6, k * 1.6);
-    return true;
-  }
   if (o.type === 'rotor') {
     const top = y - k * o.h;
     line(g, dark[zone], Math.max(0.86, k * 0.075), x, y, x, top);

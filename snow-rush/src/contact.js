@@ -1,8 +1,8 @@
 import { clamp } from './course.js';
-import { pushRoom, RIM } from './obstacles.js';
 
 // The tub has a round rolled rim, 89 cm from the centre. Work in the
 // course's downhill/cross-track frame so a bend cannot manufacture a hit.
+export const RIM = 0.89;
 const DIAMETER = 2 * RIM;
 const RELEASE = DIAMETER + 1.02;
 const RIM_HEIGHT = 0.72;
@@ -14,38 +14,45 @@ const startX = new Float64Array(6);
 const startV = new Float64Array(6);
 const startVx = new Float64Array(6);
 
-function room(c, p, dir, extent, dt, yieldSlide) {
-  // The movement step has already integrated vx. Share one travel budget
-  // with that step and all five possible contacts during this tick.
-  // A slide may also spend 10.5 cm following a rounded obstacle corner.
-  const corner = p.slideAt >= 0 && p.slideDir === dir ? 0.105 : 0;
-  const allowance = Math.min(dt * 30, dt * (53 - dir * startVx[p.id]) - corner) - dir * (p.x - startX[p.id]);
-  const limit = Math.max(0, Math.min(extent - dir * p.x, allowance));
-  return pushRoom(c, p, dir, limit, yieldSlide);
+function room(c, p, dir, extent, dt) {
+  // Count both integrated steering and all five possible contacts against
+  // the same travel budget. A second shove cannot reset the allowance.
+  const allowance = dt * Math.min(30, 53 - dir * startVx[p.id]) - dir * (p.x - startX[p.id]);
+  let amount = Math.max(0, Math.min(extent - dir * p.x, allowance));
+  if (!amount) return 0;
+
+  // A rider may be bumped OFF a roof, but must not be forced through its
+  // eaves from below. A crest is not a wall when both tubs are on top.
+  const roof = c.roof?.(p.s);
+  if (roof) {
+    const edge = dir > 0 ? roof.lo : roof.hi;
+    const distance = (edge - p.x) * dir;
+    if (distance >= 0 && distance < amount && c.deck(p.s, edge) > (p.y || 0) + (p.deck || 0) + 0.08)
+      amount = Math.max(0, distance - 0.01);
+  }
+  if (c.ramp && !p.onRamp && c.ramp(p.s, p.x + dir * amount) > (p.y || 0) + 0.08) {
+    for (const r of c.ramps) {
+      if (r.s < p.s || r.s > p.s + 11) continue;
+      const distance = (r.x - p.x) * dir - r.width * 0.5;
+      if (distance >= 0) amount = Math.min(amount, Math.max(0, distance - 0.01));
+    }
+  }
+  return amount;
 }
 
 function rise(c, p, dt) {
   if (p.air) return p.vy || 0;
-  if (!p.onRamp || !c.ramp) return 0;
-  // Sample backwards to avoid reading a disappearing lip as a drop.
-  return clamp((p.onRamp - c.ramp(p.s - p.v * dt, p.x)) / dt, 0, 21);
-}
-
-function narrowing(c, rear, lead, side) {
-  if (!(rear.slideAt >= 0) || rear.slideDir !== side || rear.air || lead.air) return false;
-  if (lead.slideAt >= 0 && lead.slideDir !== -side) return false;
-  // The free rider is about to meet the opposite half of a gate. Start
-  // yielding while the trailing rim can still follow its own contour.
-  const obs = c.obstacles,
-    o = obs?.[rear.slideAt];
-  if (!o) return false;
-  for (let i = Math.max(0, rear.slideAt - 1); i <= rear.slideAt + 1 && i < obs.length; i++) {
-    const other = obs[i];
-    if (other.s !== o.s || other === o || lead.s > other.s + other.depth + RIM) continue;
-    const opening = (other.x - o.x) * side - o.radius - other.radius;
-    if (opening > 0 && opening < DIAMETER * 2 && other.s - lead.s < other.depth + RIM + 1.8) return true;
+  // An ascending roof can close the gap to a falling tub as quickly as
+  // a kicker. Include travel across the pitched tiles, ignoring an eave
+  // that ends during this step (the tub will fall instead of snapping down).
+  let speed = 0;
+  if (p.deck > 0 && c.deck) {
+    const next = c.deck(p.s + p.v * dt, p.x + p.vx * dt);
+    if (next > 0) speed = (next - p.deck) / dt;
   }
-  return false;
+  // Sample backwards to avoid reading a disappearing lip as a drop.
+  if (p.onRamp && c.ramp) speed += Math.max(0, (p.onRamp - c.ramp(p.s - p.v * dt, p.x)) / dt);
+  return clamp(speed, -26, 26);
 }
 
 function kick(p, side, strength) {
@@ -84,31 +91,12 @@ function respond(race, a, b, dt) {
   // mistaken for a head-on hit just because both riders have the same s.
   const vx = a.vx - b.vx;
   const c = race.course;
-  // A tub sliding along a leading face retains speed while its actual
-  // downhill travel can be zero. Use that bound for clearance only.
-  const lead = ds > 0 ? b : a;
-  const rear = lead === a ? b : a;
-  // At exact centre contact, use the previous lateral order. When both
-  // riders follow the exact same groove, split towards a deterministic side.
-  const side = Math.sign(dx) || Math.sign(vx) || (a.id < b.id ? 1 : -1);
-  const pinch =
-    Math.abs(ds) < 1.4 &&
-    Math.abs((a.deck || 0) - (b.deck || 0)) < 0.4 &&
-    narrowing(c, rear, lead, rear === a ? side : -side);
-  if (pinch) {
-    // A gap too narrow for two sleds requires single file. Let the
-    // leader clear the gate while the other sled follows the contour.
-    rear.v = Math.min(rear.v, Math.max(7, startV[rear.id] - 7));
-  }
   const vs = a.v - b.v;
-  const face = lead.slideAt >= 0 && c.obstacles?.[lead.slideAt];
-  const pinned = face && !lead.air && lead.s < face.s && Math.abs(lead.x - face.x) < face.radius + RIM;
-  const projected = pinned ? (ds > 0 ? a.v : -b.v) : vs;
-  const closing = dx * vx + ds * projected;
-  const horizon = dt * (pinned ? 1.9 : 1 + clamp((Math.abs(vs) - 36) / 100));
-  const t = closing > 0 ? Math.min(horizon, closing / (vx * vx + projected * projected)) : 0;
+  const closing = dx * vx + ds * vs;
+  const horizon = dt * (1 + clamp((Math.abs(vs) - 36) / 100));
+  const t = closing > 0 ? Math.min(horizon, closing / (vx * vx + vs * vs)) : 0;
   const px = dx - t * vx;
-  const ps = ds - t * projected;
+  const ps = ds - t * vs;
   if (px * px + ps * ps >= DIAMETER * DIAMETER) return;
 
   // Compare the actual bases, including roofs, ramps and jumping. A rider
@@ -125,14 +113,21 @@ function respond(race, a, b, dt) {
     if (distance2 > 1.4 * 1.4 || Math.abs(dy) > 1.25) return;
     const descent = Math.sign(dy) * (rise(c, a, dt) - rise(c, b, dt));
     if (descent <= 0) return;
-    const until = (Math.abs(dy) - 0.6) / descent;
-    if (until < 0 || until > dt * 3) return;
+    // Start spreading at the projected first touch of the rims. Steering
+    // across a downhill roof slows the apparent descent until the first
+    // shove, which can abruptly halt that downhill slide. Still check the
+    // deeper overlap to avoid deflecting a tub already flying clear.
+    if (Math.abs(dy) - RIM_HEIGHT > descent * dt * 3) return;
+    const until = Math.max(0, (Math.abs(dy) - 0.6) / descent);
     const lx = dx - until * vx,
       ls = ds - until * vs;
     if (lx * lx + ls * ls > 1.36 * 1.36) return;
     landing = true;
   }
   const dist = Math.sqrt(distance2);
+  // At exact centre contact use the previous order, with a deterministic
+  // tie break when two riders follow exactly the same line.
+  const side = Math.sign(dx) || Math.sign(vx) || (a.id < b.id ? 1 : -1);
   const nx = dist > 0.001 ? dx / dist : side;
   const ns = dist > 0.001 ? ds / dist : 0;
   const approach = Math.max(0, nx * vx + ns * vs);
@@ -148,8 +143,8 @@ function respond(race, a, b, dt) {
   // share of an impulse and the free sled takes extra separation instead.
   const extentA = c.width(a.s) - 0.71;
   const extentB = c.width(b.s) - 0.71;
-  const roomA = room(c, a, -side, extentA, dt, pinch && lead === b);
-  const roomB = room(c, b, side, extentB, dt, pinch && lead === a);
+  const roomA = room(c, a, -side, extentA, dt);
+  const roomB = room(c, b, side, extentB, dt);
   const span = landing ? 1.36 : DIAMETER;
   const chord = Math.sqrt(Math.max(0, span * span - Math.min(ps * ps, ds * ds)));
   const gap = Math.max(0, chord - Math.abs(dx));
@@ -165,9 +160,7 @@ function respond(race, a, b, dt) {
   // along the track to keep a launch or a boost from stopping instantly.
   const impulse = approach * (1 + (fresh ? (rush ? 0.41 : 0.28) : 0));
   const friction = clamp(ns * vx - nx * vs, -impulse * 0.11, impulse * 0.11);
-  // While queuing, lateral sliding against the gate must not transfer
-  // downhill speed from the slower, yielding tub to the escaping one.
-  const transfer = pinch && rear.v <= lead.v ? 0 : fresh ? 14 : 4.4;
+  const transfer = fresh ? 14 : 4.4;
   const forward = clamp(ns * impulse - nx * friction, -transfer, transfer);
   const shear = nx * impulse + ns * friction;
   // A direct rear impact glances off the rounded rim instead of locking
@@ -225,4 +218,8 @@ export function resolveContacts(race, dt) {
       if (!b.ghost && !Number.isFinite(b.finish)) respond(race, a, b, dt);
     }
   }
+  if (race.afterShove)
+    for (const p of riders) {
+      if (!p.ghost && !Number.isFinite(p.finish) && p.x !== startX[p.id]) race.afterShove(p);
+    }
 }

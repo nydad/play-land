@@ -109,33 +109,6 @@ export function createSigns(c) {
   }
   make('pad', 384, 640, (...a) => pad(...a, false));
   make('ramp', 384, 768, (...a) => pad(...a, true));
-  make(
-    'warning',
-    768,
-    128,
-    (ctx, w, h) => {
-      ctx.fillStyle = red;
-      ctx.fillRect(0, 0, w, h);
-      for (let i = 0; i < w + 100; i += 117) stripe(ctx, '#faf4ef', i, 0, 58, h, -59);
-      ctx.fillStyle = '#8e1526';
-      ctx.fillRect(0, h - 12, w, 12);
-      ctx.fillStyle = white;
-      ctx.fillRect(0, 0, w, 7);
-      shape(ctx, night, [
-        [272, 0],
-        [515, 0],
-        [472, 120],
-        [232, 120],
-      ]);
-      shape(ctx, yellow, [
-        [384, 10],
-        [446, 106],
-        [322, 106],
-      ]);
-      label(ctx, '!', 383, 69, 68, night);
-    },
-    false
-  );
   make('turn', 512, 192, (ctx, w, h) => {
     ctx.fillStyle = night;
     ctx.fillRect(0, 0, w, h);
@@ -153,6 +126,7 @@ export function createSigns(c) {
       ctx.fillRect(0, 0, 4, h);
       ctx.fillStyle = i ? yellow : cyan;
       ctx.fillRect(8, 0, 8, h);
+      if (c.city) weave(ctx, white, 22, h - 98, 5, 19);
       ctx.save();
       ctx.translate(0, h);
       ctx.rotate(-Math.PI / 2);
@@ -176,7 +150,7 @@ export function createSigns(c) {
         ctx.fillStyle = white;
         ctx.fillRect(0, 0, w, 5);
       },
-      false
+      false,
     );
   }
   for (const kind of ['start', 'finish', 'gate']) {
@@ -215,7 +189,7 @@ export function createSigns(c) {
       ctx.fillRect(0, 0, w, h);
       for (let x = 0; x < w; x += 112) weave(ctx, night, x, 0, 3, 112 / 3);
     },
-    false
+    false,
   );
   make(
     'net',
@@ -237,7 +211,7 @@ export function createSigns(c) {
       ctx.fillRect(0, h - 6, w, 6);
     },
     false,
-    true
+    true,
   );
   return materials;
 }
@@ -254,7 +228,6 @@ export function signAtlas(materials) {
     check: [408, 728],
     flag0: [1576, 728],
     flag1: [1752, 728],
-    warning: [408, 856],
     turn: [408, 1000],
     fence0: [936, 1000],
     fence1: [936, 1128],

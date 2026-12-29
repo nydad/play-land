@@ -1,5 +1,6 @@
 import * as T from 'three';
-import section from './basin.json';
+import { elevation } from './rooftops.js';
+import section from './basin.json' with { type: 'json' };
 import { RIDERS } from './race.js';
 import { KITS } from './progression.js';
 import { clamp, lerp, rng, smooth, TAU } from './course.js';
@@ -554,15 +555,26 @@ export class RiderModel {
     }
     this.root.visible = true;
     const root = this.root;
+    // Sample only this plane. Across the eave the road may be six
+    // metres lower, so measuring a plain difference there would snap
+    // the rider nose-down just before launching from a roof.
     const dx = c.dx(s),
-      bank = c.bank(s),
-      slope = c.dy(s) + (p.deck > 0 && !p.air ? clamp(c.deck(s + 0.5, p.x) - c.deck(s - 0.5, p.x), -0.37, 0.37) : 0);
+      roof = (p.deck || p.ghost) && !p.air ? c.roof(s) : null;
+    let bank = c.bank(s),
+      slope = c.dy(s);
+    if (roof && p.x >= roof.lo && p.x <= roof.hi) {
+      const a = Math.max(s - 0.55, roof.a),
+        b = Math.min(s + 0.55, roof.b);
+      const l = Math.max(p.x - 0.73, roof.lo),
+        r = Math.min(p.x + 0.73, roof.hi);
+      slope += (elevation(roof, b, p.x) - elevation(roof, a, p.x)) / (b - a);
+      bank += (elevation(roof, s, r) - elevation(roof, s, l)) / (r - l);
+    }
     root.position.set(c.center(s) + p.x, c.y(s, p.x) + (p.deck || 0) + p.y + p.onRamp + 0.012, -s);
     const joy = p.winner ? smooth((t - p.finish - 0.13) / 0.67) : 0;
     const fly = p.air ? Math.sin(Math.PI * clamp(p.air / p.hang)) : 0;
     const knock = (p.bump || 0) * (p.bumpSide || 1);
     const lean = p.carve,
-      crash = p.hit,
       move = clamp(p.v / 33),
       bob = Math.sin(t * 5 + this.id * 0.3);
     const yaw = -Math.atan(dx);
@@ -571,21 +583,16 @@ export class RiderModel {
       knock * 0.27 +
       (this.id ? 0.25 * Math.sin(4.75 * this.id + t * 1.17) : 0) +
       0.043 * Math.sin(4 * t) * move;
-    let pitch = Math.atan(slope / Math.hypot(1, dx)) + Math.min(0.24, p.onRamp * 0.22) + p.vy * 0.022 + crash * 0.28;
+    let pitch = Math.atan(slope / Math.hypot(1, dx)) + Math.min(0.24, p.onRamp * 0.22) + p.vy * 0.022;
     root.rotation.set(pitch, yaw, Math.atan(bank) - lean * 0.094 + knock * 0.26, 'YXZ');
-    this.trick.rotation.set(
-      p.trick === 2 ? p.tilt : 0,
-      p.spin + crash * (p.hitSide || 1) * Math.sin(crash * 11) * 0.69,
-      p.trick === 3 ? p.tilt : fly * 0.2,
-      'YXZ',
-    );
-    this.board.rotation.set(0.018 * move, aim + 0.22 * fly, -lean * 0.061 + 0.064 * bob * crash, 'YXZ');
+    this.trick.rotation.set(p.trick === 2 ? p.tilt : 0, p.spin, p.trick === 3 ? p.tilt : fly * 0.2, 'YXZ');
+    this.board.rotation.set(0.018 * move, aim + 0.22 * fly, -lean * 0.061, 'YXZ');
     const crouch = move * 0.079 + p.boostEase * 0.041 + p.land * 0.137 + fly * 0.085 - joy * 0.065;
     this.body.position.y = 0.891 - crouch + 0.016 * bob;
     this.body.position.x = 0.079 * lean - knock * 0.085;
     this.body.position.z = 0.074 - 0.048 * move;
     this.body.rotation.set(
-      0.056 - 0.209 * move - 0.12 * p.boostEase + 0.25 * crash,
+      0.056 - 0.209 * move - 0.12 * p.boostEase,
       -aim * 0.25 + 0.05 * bob - 0.14 * lean + knock * 0.27,
       -lean * 0.35 + 0.088 * fly - knock * 0.16,
       'ZXY',

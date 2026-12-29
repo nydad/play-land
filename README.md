@@ -15,7 +15,7 @@
 
 [레이스 시작](https://nydad.github.io/play-land/snow-rush/) · [조작법과 개발 안내](snow-rush/README.md)
 
-펭귄을 아래로 당겼다가 놓거나 스페이스 바를 길게 눌렀다 떼면 대야가 발사된다. 왼쪽 원형 스틱으로 기울기를 조절하고 파란 패드로 가속한다. 주황 점프대에서 한 번 더 점프해 트릭을 펼치고 다음 지붕에 착지하면 가속을 얻는다. 최고 기록 고스트와 겨루거나 코스 선택에서 매일 한국 시각 자정에 바뀌는 오늘의 레이스에 도전할 수 있다. 세 경기씩 달리는 도심·세계·모험·설산 컵은 다음 라운드부터 이어 할 수 있다. 일반 코스에서 별 60개를 모아 대야와 부스트 불빛을 꾸민다. 일일 기록은 브라우저에 따로 저장한다.
+펭귄을 아래로 당겼다가 놓거나 스페이스 바를 길게 눌렀다 떼면 대야가 발사된다. 도시 코스에서는 골목에서 이륙해 지붕으로 뛰어오른다. 공중에서 원형 스틱을 기울여 옆 건물로 건너가거나 아래 골목의 가속 패드로 내려간다. 12개 코스의 주행로에서 고정 장애물을 없앴고, 라이벌과는 대야를 부딪히며 자리를 다툴 수 있다. 최고 기록 고스트와 겨루거나 코스 선택에서 매일 한국 시각 자정에 바뀌는 오늘의 레이스에 도전할 수 있다. 세 경기씩 달리는 도심·세계·모험·설산 컵은 다음 라운드부터 이어 할 수 있다. 일반 코스에서 별 60개를 모아 대야와 부스트 불빛을 꾸민다. 일일 기록은 브라우저에 따로 저장한다.
 
 ## 허브에서 제외한 게임
 
@@ -75,7 +75,7 @@ npm test                                    # site-dist/를 /play-land/ 아래�
 - 소스 브랜치에는 APK를 넣지 않는다. 공개용 두 파일은 `hub/apk/` 또는 `PLAY_LAND_APK_DIR`에서 사이트 빌드로 복사한다. gh-pages와 GitHub 릴리스에 같은 서명본을 올리는 순서는 [배포 절차](acorn-guard/docs/DEPLOY.md)의 "play land 사이트(GitHub Pages)"에 있다.
 - `hub/scripts/deploy-pages.sh`로 배포한다. 기본 배포는 허브와 목록에 있는 세 게임, APK를 갱신하고 그 외 폴더는 그대로 둔다. 개별 배포는 선택한 게임과 허브 공용 파일만 교체한다. 배포 직전 목록의 순서와 오프라인 파일, 변경 경로를 검사한다.
 - 기존 개별 주소의 게임은 전용 옵션(`--web-only`, `--k-ipsi`, `--yuga`)으로 지정할 때만 따로 빌드해 배포한다. 이 경우에도 허브의 세 카드와 오프라인 설치 대상은 그대로 유지한다.
-- 스노우 러시와 허브만 올릴 때는 저장소 루트에서 `hub/scripts/deploy-pages.sh --dry-run --snow-rush 2.0.1 "변경 요약"`으로 먼저 확인한다. 게임 버전은 `snow-rush/package.json`에 맞춘다. `--dry-run`을 빼면 공개 중인 다른 게임과 APK를 유지한 채 GitHub Pages에 올린다.
+- 스노우 러시와 허브만 올릴 때는 저장소 루트에서 `hub/scripts/deploy-pages.sh --dry-run --snow-rush 2.1.0 "변경 요약"`으로 먼저 확인한다. 게임 버전은 `snow-rush/package.json`에 맞춘다. `--dry-run`을 빼면 공개 중인 다른 게임과 APK를 유지한 채 GitHub Pages에 올린다.
 - Firebase 허브(`play-land.web.app`)는 전처럼 로그인한 PC에서 따로 올린다: 저장소 뿌리에서 `firebase deploy --only hosting:play-land --project nydad-labs`(`firebase.json`이 `site-dist/`를 올리고 `apk/`는 Pages로 돌린다). Pages와 같은 판을 올리려면 배포가 끝난 뒤 `site-dist/`를 비우고 `git archive origin/gh-pages | tar -x -C site-dist`로 gh-pages의 파일을 풀어 올린다.
 - 아이콘은 `hub/icon.svg`에서 `npm run icons`로 다시 그린다. 허브 스크린숏은 `npm run shots -- <폴더>`.
 

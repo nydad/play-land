@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveContacts } from '../src/contact.js';
-import { obstacle, resolveObstacles, sweep } from '../src/obstacles.js';
+import { Course } from '../src/course.js';
+import { GRAVITY } from '../src/flight.js';
 import { STEP } from '../src/recording.js';
 
 const tub = (id, x, s, v = 40, vx = 0) => ({
@@ -23,7 +24,7 @@ const start = (...riders) => ({
   course: track,
   me: riders[0],
   time: 0,
-  stats: { bumps: 0, edges: 0, hits: 0 },
+  stats: { bumps: 0, edges: 0 },
   charge: 0.37,
   combo: 6,
   events: [],
@@ -58,7 +59,7 @@ test('round tub rims exchange normal momentum, slide tangentially and do not cha
     assert.equal(a.bumpSide, -side);
     assert.equal(b.bumpSide, side);
     assert.ok(a.bump > 0 && a.bump <= 1 && a.bump === b.bump);
-    assert.deepEqual(r.stats, { bumps: 1, hits: 0, edges: 0 });
+    assert.deepEqual(r.stats, { bumps: 1, edges: 0 });
     assert.equal(r.charge, 0.37);
     assert.equal(r.combo, 6);
     assert.deepEqual(r.events, [{ type: 'bump', side: -side, strength: a.bump, rush: false }]);
@@ -129,17 +130,15 @@ test('a wall cannot add energy to a departing boosted tub', () => {
   }
 });
 
-test('a side shove shares a travel budget with full-speed steering and a corner slide', () => {
-  for (const side of [-1, 1])
-    for (const sliding of [false, true]) {
-      const a = tub(0, 8 * side, 12, 36);
-      const b = tub(1, 7 * side, 12, 36, -26 * side);
-      if (sliding) Object.assign(b, { slideAt: 0, slideDir: -side });
-      const oldX = b.x - STEP * b.vx + side * (sliding ? 0.105 : 0);
-      resolveContacts(start(a, b), STEP);
-      assert.ok(Math.abs(b.x - oldX) < 0.45);
-      assert.ok(gap(a, b) > 1.1);
-    }
+test('a side shove shares a travel budget with full-speed steering', () => {
+  for (const side of [-1, 1]) {
+    const a = tub(0, 8 * side, 12, 36);
+    const b = tub(1, 7 * side, 12, 36, -26 * side);
+    const oldX = b.x - STEP * b.vx;
+    resolveContacts(start(a, b), STEP);
+    assert.ok(Math.abs(b.x - oldX) < 0.45);
+    assert.ok(gap(a, b) > 1.1);
+  }
 });
 
 test('a 270 km/h launch cannot tunnel through another tub, even against either wall', () => {
@@ -227,6 +226,59 @@ test('an imminent landing makes room gradually without an early impulse, pop or 
   }
 });
 
+function checkRoofLanding(lower, upper) {
+  const c = new Course(7);
+  lower.deck = c.deck(lower.s, lower.x);
+  const speed = lower.v,
+    descent = upper.vy,
+    landingX = upper.x;
+  const r = start(lower, upper);
+  r.course = c;
+  for (let n = 0; n < 6; n++) {
+    const x = lower.x;
+    resolveContacts(r, STEP);
+    if (!n) {
+      assert.ok(lower.x > x && upper.x < landingX);
+      assert.equal(r.events.length, 0);
+      close(lower.v, speed);
+      close(upper.vy, descent);
+    }
+    assert.ok(Math.abs(x - lower.x) <= 0.25);
+    lower.deck = c.deck(lower.s, lower.x);
+    if (Math.abs(upper.y - lower.deck) < 0.43) assert.ok(gap(lower, upper) > 1.16);
+    for (const p of r.riders) {
+      p.x += p.vx * STEP;
+      p.s += p.v * STEP;
+    }
+    lower.deck = c.deck(lower.s, lower.x);
+    upper.y += upper.vy * STEP - 0.5 * GRAVITY * STEP * STEP;
+    upper.vy -= GRAVITY * STEP;
+    r.time += STEP;
+  }
+  assert.ok(gap(lower, upper) > 1.6);
+  assert.equal(r.events.length, 1);
+}
+
+test('a falling rider and a rival climbing a pitched roof share the landing zone safely', () => {
+  // London, eighth run-in: the lower tub rises nearly as quickly as
+  // the upper one descends, despite having no vertical jump velocity.
+  const lower = tub(2, 4.47, 1417.52, 47.58, -0.66);
+  const upper = tub(4, 4.42, 1416.82, 44.99, 0.11);
+  lower.boost = 0.23;
+  Object.assign(upper, { air: 1.02, y: 5.87, vy: -9.17 });
+  checkRoofLanding(lower, upper);
+});
+
+test('a full-speed traverse down the roof pitch leaves room for a descending rival', () => {
+  // London, ninth rooftop: the lower tub stops descending as soon as
+  // the rival nudges it sideways, bringing both rims together faster.
+  const lower = tub(0, 3.86, 1570.88, 75, -20.84);
+  const upper = tub(2, 3.53, 1570.79, 74.66, 0.02);
+  lower.boost = 0.8;
+  Object.assign(upper, { air: 1.18, y: 5.01, vy: -17.02, boost: 0.81 });
+  checkRoofLanding(lower, upper);
+});
+
 test('a descending rider already clearing a slower tub keeps the original flight path', () => {
   const a = tub(0, 0, 20.5, 75),
     b = tub(1, 0, 20, 10);
@@ -236,66 +288,6 @@ test('a descending rider already clearing a slower tub keeps the original flight
   resolveContacts(r, STEP);
   assert.deepEqual(r.riders, before);
   assert.equal(r.events.length, 0);
-});
-
-test('a rushing tub can pass a rival sliding along either end of a fence', () => {
-  for (const side of [-1, 1]) {
-    const fence = obstacle({ s: 519, x: 0.535 * side, width: 8, type: 'fence' }, false);
-    const a = tub(0, -2.27 * side, 515.27, 75, 5 * side);
-    const b = tub(1, -1.93 * side, 517.904, 20, -18.8 * side);
-    Object.assign(a, { deck: 0, slideAt: -1, hazard: 0, rush: true });
-    Object.assign(b, { deck: 0, slideAt: 0, slideDir: -side, hazard: 0 });
-    const r = start(a, b);
-    r.course = { ...track, items: [fence], obstacles: [fence], deck: () => 0 };
-    r.impact = () => assert.fail('unexpected additional impact');
-    for (let n = 0; n < 12; n++) {
-      resolveContacts(r, STEP);
-      assert.ok(gap(a, b) > 1.4);
-      for (const p of r.riders) {
-        const x = p.x,
-          s = p.s;
-        p.x += p.vx * STEP;
-        p.s += p.v * STEP;
-        p.vx *= 0.95;
-        resolveObstacles(r, p, s, x, 0, STEP);
-        assert.ok(p.s >= s);
-      }
-      r.time += STEP;
-    }
-    assert.ok(a.s > b.s && a.v > 55);
-    assert.equal(r.stats.bumps, 1);
-  }
-});
-
-test('rivals squeezing through a rock and a rail yield without passing through one another', () => {
-  const a = tub(0, 1.17, 981.6, 20, -16.7),
-    b = tub(1, -0.64, 981.55, 38, -11.7);
-  Object.assign(a, { deck: 0, slideAt: 0, slideDir: -1, hazard: 0, rimMask: 2 });
-  Object.assign(b, { deck: 0, slideAt: -1, slideDir: 0, hazard: 0 });
-  const r = start(a, b);
-  const obstacles = [
-    obstacle({ s: 984, x: 3.8, width: 5.1, type: 'rock' }, false),
-    obstacle({ s: 984, x: -4.1, width: 5.7, type: 'fence' }, false),
-  ];
-  r.course = { ...track, items: obstacles, obstacles, deck: () => 0 };
-  r.impact = (p) => (p.v *= 0.7);
-  for (let n = 0; n < 150 && a.s < 988; n++) {
-    for (const p of r.riders) {
-      const x = p.x,
-        s = p.s;
-      p.v += STEP * 24;
-      p.vx *= 0.92;
-      p.s += p.v * STEP;
-      p.x += p.vx * STEP;
-      resolveObstacles(r, p, s, x, 0, STEP);
-      assert.ok(p.s >= s);
-    }
-    resolveContacts(r, STEP);
-    assert.ok(gap(a, b) > 1.16);
-    for (const p of r.riders) for (const o of obstacles) assert.notEqual(sweep(o, p.x - o.x, p.s - o.s, 0, 0, 0), 0);
-    r.time += STEP;
-  }
-  assert.ok(a.s > 987 && b.s > 987);
 });
 
 test('a sustained push triggers a single event until the pair separates and cooldown expires', () => {

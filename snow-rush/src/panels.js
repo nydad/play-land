@@ -356,7 +356,7 @@ export class Panels {
         instruction(
           key(t ? icon('jump') : 'SPACE'),
           t ? '점프와 공중 트릭' : '점프와 공중 트릭 · 패드 A',
-          '울타리는 넘고 바위는 피하세요. 공중에서 한 번 더 누르면 트릭을 펼쳐요.',
+          '공중에서 한 번 더 누르면 회전해요. 트릭을 마치고 착지하면 부스트가 차요.',
         ) +
         instruction(
           key(t ? icon('bolt') : 'SHIFT'),
@@ -370,9 +370,9 @@ export class Panels {
             icon('pad') +
             '</i>',
           '가속 패드와 점프대',
-          '파란 패드로 가속하고 주황 점프대에서 뛰어 다음 지붕에 착지하세요.',
+          '파란 패드는 가속, 주황 점프대는 자동 점프! 공중에서도 좌우로 착지점을 옮길 수 있어요.',
         ) +
-        '</div><p class="tip">떨어져도 골목으로 계속 달리세요. 경사로를 타면 다시 지붕에 올라갈 수 있어요.</p>' +
+        '</div><p class="tip">지붕에서 다음 <b class="roof-mark">지붕</b>으로 뛰면 환승! <b class="street-mark">도로</b>로 내려와도 다음 점프대에서 다시 올라갈 수 있어요.</p>' +
         action('ok', 'primary', 'check', '확인'),
     );
     $('ok').onclick = () => this.dismiss();
@@ -498,7 +498,7 @@ export class Panels {
         metric(task ? '오늘 최고 기록' : '코스 최고 기록', timeText(g.recordToBeat().time)) +
         metric('번개 획득', s.sparks + '<small> 개</small>') +
         (COURSE[r.id].city
-          ? metric('지붕 환승', s.roofs + '<small> 회</small>')
+          ? metric('지붕 착지 · 환승', s.roofs + '<small>회 · </small>' + s.transfers + '<small>회</small>')
           : metric('공중 트릭', s.tricks + '<small> 회</small>')) +
         '</div>' +
         (dailyResult || challenges(r.id, g.stars[r.id], g.reward.gained)) +

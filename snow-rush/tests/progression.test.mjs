@@ -2,9 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { award, goals, KITS, MAX_STARS, totalStars, wardrobe } from '../src/progression.js';
 import { TRAILS, validTrail } from '../src/trails.js';
-import { MAP_ORDER } from '../src/course.js';
+import { COURSE, MAP_ORDER } from '../src/course.js';
+import { Race } from '../src/race.js';
+import { drive } from './drive.mjs';
 
-const race = { id: 0, done: true, finishPlace: 3, me: { finish: 41.7 }, stats: { tricks: 2, hits: 0, edges: 0 } };
+const race = { id: 0, done: true, finishPlace: 3, me: { finish: 41.7 }, stats: { tricks: 2, sparks: 50 } };
 test('stars accumulate independently without double awards or overwritten records', () => {
   const initial = [0, 0, 0];
   const first = award(race, initial);
@@ -17,15 +19,34 @@ test('stars accumulate independently without double awards or overwritten record
   assert.equal(again.gained, 0);
   assert.equal(again.outfits.length, 0);
   const speed = award(
-    { ...race, finishPlace: 1, me: { finish: 36.9402 }, stats: { tricks: 3, hits: 1, edges: 0 } },
+    { ...race, finishPlace: 1, me: { finish: 36.9402 }, stats: { tricks: 3, sparks: 15 } },
     again.badges,
   );
   assert.deepEqual(speed.badges, [31, 0, 0]);
   assert.equal(speed.gained, 14);
-  const harder = award({ ...race, id: 1, stats: { tricks: 4, hits: 0, edges: 1 } }, speed.badges);
+  const harder = award({ ...race, id: 1, stats: { tricks: 4, sparks: 64 } }, speed.badges);
   assert.deepEqual(harder.badges, [31, 9, 0]);
   assert.deepEqual(harder.outfits, [KITS[2]]);
   assert.equal(goals(2).length, 5);
+});
+test('a street launch earns a landing, only a roof-to-roof jump earns a transfer', () => {
+  for (const { id, city } of COURSE) {
+    const level = id % 3;
+    const fifth = goals(id)[4];
+    const field = city ? 'transfers' : 'sparks';
+    const need = city ? 1 + level : 50 + level * 15;
+    const stats = { roofs: 7, returns: 7, tricks: 7, [field]: need - 1 };
+    assert.equal(fifth.label, city ? '지붕 환승 ' + need + '회' : '번개 ' + need + '개');
+    assert.equal(fifth.pass({ stats }), false);
+    assert.equal(goals(id)[2].pass({ stats }), true);
+    const old = wardrobe({ stars: Array(12).fill(16) });
+    const replay = award({ ...race, id, stats }, old.stars);
+    assert.equal(replay.badges[id] & 16, 16);
+    assert.equal(replay.gained & 16, 0);
+    stats[field]++;
+    assert.equal(fifth.pass({ stats }), true);
+    assert.equal(award({ ...race, id, stats }, old.stars).gained & 16, 0);
+  }
 });
 test('untrusted storage cannot equip a locked suit or pass invalid masks', () => {
   assert.deepEqual(wardrobe({ kit: 3, stars: [31, -2, 34] }), { kit: 0, stars: [31, ...Array(11).fill(0)] });
@@ -33,6 +54,26 @@ test('untrusted storage cannot equip a locked suit or pass invalid masks', () =>
   assert.equal(wardrobe({ kit: 1, stars: [1] }).kit, 1);
   assert.equal(wardrobe({ kit: 3, stars: [31, 31, 3] }).kit, 3);
   assert.equal(totalStars([31, 31, 31]), 15);
+});
+test('all sixty stars and the final trail are reachable with ordinary racing inputs', () => {
+  let { stars } = wardrobe();
+  for (const id of MAP_ORDER) {
+    // A full-gauge run can win the race while a slower run lines up
+    // another trick. The two attempts share progress, just like a retry.
+    for (const fullCharge of [true, false]) {
+      const run = new Race(id, fullCharge ? 0 : 83, false);
+      run.release(1, 0);
+      for (let i = 0; !run.done && i < 4000; i++) {
+        run.update(1 / 30, drive(run, 3, fullCharge));
+        run.popEvents();
+      }
+      assert.ok(run.done);
+      stars = award(run, stars).badges;
+      if (stars[id] === 31) break;
+    }
+    assert.equal(stars[id], 31, COURSE[id].name);
+  }
+  assert.equal(validTrail(4, totalStars(stars)), 4);
 });
 
 test('the timer and the star award use the same displayed hundredths', () => {
@@ -49,9 +90,9 @@ test('legacy medals and outfits survive the new menu order, with space for sixty
   let badges = saved.stars;
   for (const [i, roofs] of [3, 5, 7, 3, 5, 7, 3, 5, 7].entries()) {
     const id = 3 + i;
-    const stats = { roofs, tricks: id > 9 ? roofs : 0, hits: 0, edges: 0 };
+    const stats = { roofs, tricks: id > 9 ? roofs : 0, transfers: 3, sparks: 80 };
     const task = goals(id)[2];
-    assert.equal(task.label, (id < 10 ? '지붕 환승 ' : '트릭 ') + roofs + '회');
+    assert.equal(task.label, (id < 10 ? '지붕 착지 ' : '트릭 ') + roofs + '회');
     assert.equal(task.pass({ stats: { roofs: roofs - 1, tricks: id < 10 ? 15 : roofs - 1 } }), false);
     const result = award({ ...race, id, finishPlace: 1, me: { finish: 39 }, stats }, badges);
     assert.equal(result.gained, 31);
@@ -78,7 +119,7 @@ test('unlock each new boost palette once and validate a saved selection against 
       id: Math.floor((t.need - 1) / 5),
       finishPlace: 1,
       me: { finish: 24 },
-      stats: { roofs: 8, tricks: 8, hits: 0, edges: 0 },
+      stats: { roofs: 8, tricks: 8, transfers: 4, sparks: 80 },
     };
     const result = award(next, stars);
     assert.equal(result.trail, t);

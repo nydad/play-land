@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Race, START_TIME } from '../src/race.js';
-import { saveLine, readLine } from '../src/ghost.js';
+import { saveLine, readLine, ROUTE_VERSION, readRecord } from '../src/ghost.js';
 import { run } from './drive.mjs';
 
 test('personal best poses interpolate at 20 Hz and fade when they overlap the live rider', () => {
@@ -80,4 +80,22 @@ test('bad or mismatched ghost data is ignored', () => {
   assert.equal(readLine({ time, route }, 2300), undefined);
   assert.equal(readLine({ time: 5, route }, len), undefined);
   assert.equal(readLine(null, len), undefined);
+});
+
+test('retire only obsolete city poses on old saves, keep times, splits and mountain ghosts', () => {
+  for (const id of [0, 3, 8, 11]) {
+    const r = new Race(id);
+    r.update(START_TIME + 130, 0);
+    assert.ok(r.done);
+    const pb = { time: r.me.finish, speed: 219, place: r.finishPlace, splits: r.splits, route: saveLine(r.tape) };
+    assert.ok(readLine(pb, r.course.length));
+    const load = (b) => readRecord(JSON.parse(JSON.stringify(b)), id);
+    const old = load(pb);
+    assert.equal(old.time, pb.time);
+    assert.deepEqual(old.splits, pb.splits);
+    assert.equal(!!old.route, !r.course.city);
+    assert.equal(!!load(old).route, !r.course.city);
+    const current = { ...pb, layout: ROUTE_VERSION };
+    assert.deepEqual(load(load(current)), current);
+  }
 });

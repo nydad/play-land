@@ -1,4 +1,18 @@
-import { clamp, lerp, smooth } from './course.js';
+import { COURSE, clamp, lerp, smooth } from './course.js';
+
+// Keep numeric personal records and unlocks across course edits. A
+// recording made on the old viaduct would now float above an alley or
+// go through a shop. Mountain layouts still accept those early poses.
+export const ROUTE_VERSION = 2;
+export function readRecord(b, i) {
+  if (!Number.isFinite(b?.time) || b.time <= 0 || b.time > 3600) return null;
+  const splits = Array.isArray(b.splits)
+    ? b.splits.slice(0, 9).map((v) => (Number.isFinite(v) && v >= 0 && v <= b.time ? v : null))
+    : [];
+  const compatible = !COURSE[i].city || b.layout === ROUTE_VERSION;
+  const route = compatible && readLine(b, COURSE[i].length) ? b.route : undefined;
+  return { time: b.time, place: b.place, speed: b.speed, splits, layout: route ? ROUTE_VERSION : undefined, route };
+}
 
 // Save poses, never a second set of AI riders or a second simulation. Twenty
 // samples per second cost 320 base64 characters per second of personal best.
@@ -55,7 +69,7 @@ export function readLine(record, length) {
   if (Math.abs(prev - length) > 4) return;
   // Fields match RiderModel.update and the lightweight painter. Racing and
   // collision logic only read the six competitors in race.riders.
-  const pose = { id: 0, ghost: true, hang: 1, vy: 0, land: 0, hit: 0, onRamp: 0, deck: 0, bump: 0, bumpSide: 1 };
+  const pose = { id: 0, ghost: true, hang: 1, vy: 0, land: 0, onRamp: 0, deck: 0, bump: 0, bumpSide: 1 };
   const mix = (x, y, t) => (Math.abs(x - y) > 132 ? (t < 0.5 ? x : y) : lerp(x, y, t));
   return {
     sample(time, me) {

@@ -82,15 +82,29 @@ export class Powder {
     this.images = {};
     this.city = !!course.data.city;
     const textures = this.city
-      ? ['pad', 'ramp', 'block0', 'block1', 'block2', 'block3', 'road', 'roofTile', 'sidewalk', 'terrace']
+      ? [
+          'check',
+          'pad',
+          'ramp',
+          'block0',
+          'block1',
+          'block2',
+          'block3',
+          'road',
+          'roof0',
+          'roof1',
+          'roof2',
+          'sidewalk',
+          'terrace',
+        ]
       : ['treesLow', 'treesSmall', 'rocks', 'cabin', 'ramp', 'pad'];
     for (const k of textures) {
       this.images[k] = bitmap(sprites[k]);
       if (this.city) {
         // Bake the two smaller levels once, including distance haze. This
-        // also suppresses shimmer on the fine grille and tile patterns.
+        // also suppresses shimmer on fine tile and slate patterns.
         const haze = course.data.fog;
-        if (k !== 'pad' && k !== 'ramp') {
+        if (k !== 'pad' && k !== 'ramp' && k !== 'check') {
           const image = sprites[k],
             sheet = this.images[k];
           sheet.mid = bitmap(image, 2, haze + '1b');
@@ -215,6 +229,18 @@ export class Powder {
         const x1 = Math.min(w, Math.ceil(Math.max(left, right)));
         if (x0 >= x1) continue;
         let off = y * w + x0;
+        if (lookup.shade) {
+          // Contact shadow. Only the two span ends need perspective
+          // division; inside this narrow strip interpolate the opacity.
+          const start = a.u + ty * (y - a.y) + du * (x0 - left);
+          const depth = a.q + dz * (y - a.y) + dq * (x0 - left);
+          const count = x1 - x0;
+          let weight = start / depth;
+          const inc = ((start + du * count) / (depth + dq * count) - weight) / count;
+          const stop = off + count;
+          for (; off < stop; off++, weight += inc) pixels[off] = over(lookup.shade, pixels[off], weight | 0);
+          continue;
+        }
         if (decal) {
           let u = a.u + ty * (y - a.y) + du * (x0 - left);
           let v = a.v + tv * (y - a.y) + dv * (x0 - left);
@@ -222,6 +248,23 @@ export class Powder {
           // Interpolate reciprocal depth. A single 2-D affine mapping over
           // a wide road strip makes straight lane markings appear zigzagged.
           let q = a.q + dz * (y - a.y) + dq * (x0 - left);
+          if (lookup.fade) {
+            // A ragged melt line between tiles and slush. Only the first
+            // and final few metres of a pitched building need this pass.
+            for (; off < stop; off++) {
+              const invQ = 1 / q;
+              const col = Math.max(0, Math.min(tw - 1, (u * invQ) | 0));
+              const row = Math.max(0, Math.min(th - 1, (v * invQ) | 0));
+              const shade = decal[row * tw + col];
+              const weight = (v * invQ - lookup.edge) * lookup.fade + (((col >> 2) * 31 + (row >> 4) * 17) % 55) - 48;
+              if (weight >= 256) pixels[off] = shade;
+              else if (weight > 0) pixels[off] = over(shade, pixels[off], weight | 0);
+              u += du;
+              v += dv;
+              q += dq;
+            }
+            continue;
+          }
           for (; off < stop; off++) {
             const invQ = 1 / q;
             const col = Math.max(0, Math.min(tw - 1, (u * invQ) | 0));
@@ -404,21 +447,29 @@ export class Powder {
   }
   decal(view, o) {
     const ramp = o.type === 'ramp',
-      img = ramp ? this.images.ramp : this.images.pad;
-    const n = ramp ? 26 : 19,
-      steps = 4,
-      len = ramp ? 11 : 7.8;
+      check = o.type === 'check',
+      img = this.images[o.type];
+    const n = ramp ? 26 : check ? 3 : 19,
+      len = ramp ? 11 : check ? 1.42 : 7.8;
+    const roof = this.city && !o.street && view.course.roof(o.s);
+    // Cut exactly along the ridge; perspective interpolation handles the
+    // flat halves so a city ramp needs at most two strips per row.
+    const ridge = roof ? 0.5 + ((roof.lo + roof.hi) * 0.5 - o.x) / o.width : 0;
+    const steps = this.city ? (ridge > 0 && ridge < 1 ? 2 : 1) : 4;
     let prev = null;
     for (let i = 0; i <= n; i++) {
       const v = i / n,
-        s = o.s + (ramp ? 0 : 5.5) - len * v;
+        s = o.s + (ramp ? 0 : check ? 0.71 : 5.5) - len * v;
       const row = view.sample(s);
       if (row.depth < 0.8) break;
-      const h = (this.city ? view.course.deck(s, o.x) : 0) + 0.055 + (ramp ? rampY(1 - v) : 0);
+      const base = 0.055 + (ramp ? rampY(1 - v) : 0);
       const b = [];
       for (let j = 0; j <= steps; j++) {
-        const u = j / steps,
+        const u = steps === 2 && j === 1 ? ridge : j / steps,
           x = o.x + o.width * (u - 0.5);
+        // One kicker can straddle the ridge. Both sides follow its actual
+        // pitch so the lip and the airborne rider leave the same surface.
+        const h = base + (roof ? view.course.deck(s, x) : 0);
         b.push({
           x: row.x + row.k * x,
           y: row.y - row.k * (h + x * row.b),

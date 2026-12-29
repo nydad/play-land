@@ -213,7 +213,10 @@ try {
       image: card.querySelector('.banner img')?.naturalWidth,
     })));
     check(`a card for each of the site's ${SITE_GAMES.length} games`, cards.length === SITE_GAMES.length && OWN_GAMES.every(g => SITE_GAMES.includes(g)), JSON.stringify(cards.map(c => c.name)));
-    const want = [['도토리 수비대 2', 'acorn-guard'], ['참치랜드', 'tuna-land'], ['고스트 슬러거', 'ghost-slugger'], ['학부모 1회차', 'k-ipsi'], ['육아 1회차', 'yuga'], ['스노우 러시', 'snow-rush']];
+    const want = [
+      ['참치랜드', 'tuna-land'], ['스노우 러시', 'snow-rush'], ['도토리 수비대 2', 'acorn-guard'],
+      ['고스트 슬러거', 'ghost-slugger'], ['학부모 1회차', 'k-ipsi'], ['육아 1회차', 'yuga'],
+    ];
     want.forEach(([name, game], i) => {
       const card = cards[i] || {};
       check(`${name} card: name, one line, version v${versionOf(game)}, thumbnail`,
@@ -225,8 +228,9 @@ try {
       check(`${game} (kept live) card: name, version v${versionOf(game)}, thumbnail, and its page is on the site`,
         !!card.name && card.version === 'v' + versionOf(game) && card.image > 0 && existsSync(path.join(dist, game, 'index.html')), JSON.stringify(card));
     }
-    check('고스트 슬러거 card: English name GHOST SLUGGER', cards[2]?.en === 'GHOST SLUGGER', String(cards[2]?.en));
-    check('학부모 1회차 card: English name Parent, Round One', cards[3]?.en === 'Parent, Round One', String(cards[3]?.en));
+    check('스노우 러시 card: English name SNOW RUSH', cards[1]?.en === 'SNOW RUSH', String(cards[1]?.en));
+    check('고스트 슬러거 card: English name GHOST SLUGGER', cards[3]?.en === 'GHOST SLUGGER', String(cards[3]?.en));
+    check('학부모 1회차 card: English name Parent, Round One', cards[4]?.en === 'Parent, Round One', String(cards[4]?.en));
     const banner = await page.$eval('.ghost-slugger .banner', el => {
       const img = el.querySelector('img').getBoundingClientRect(); // inside the banner's bottom border
       return { w: el.clientWidth, h: el.clientHeight, iw: img.width, ih: img.height };

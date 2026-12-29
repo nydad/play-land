@@ -136,7 +136,7 @@ try {
     check("the start page is the hub, titled 'play land'", await onHub(page));
     await page.waitForFunction(() => [...document.images].every(img => img.complete && img.naturalWidth > 0));
     const links = await page.$$eval('.game a.play', list => list.map(a => a.href));
-    check('플레이 links each game\'s index.html', links.join() === `${APP}acorn-guard/index.html,${APP}tuna-land/index.html`, links.join());
+    check('플레이 links each game\'s index.html', links.join() === `${APP}tuna-land/index.html,${APP}acorn-guard/index.html`, links.join());
     check('the install section is hidden', !await page.locator('#install').isVisible());
     check('no service worker', (await workers(page)).length === 0);
   });

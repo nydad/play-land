@@ -1,4 +1,4 @@
-/* play land hub. Mobile first (360 px), light and dark, the warm autumn colours of the first site page. Three game cards. */
+/* play land hub. Mobile first (360 px), light and dark, the warm autumn colours of the first site page. Six game cards. */
 @font-face {
   font-family: Jua;
   src: url('./acorn-guard/jua.woff2') format('woff2');
@@ -153,8 +153,7 @@ footer a { text-underline-offset: 3px; }
 /* The site has two rows of three. The Android app keeps its single row of two. */
 @media (min-width: 1180px) {
   .top, main, footer { max-width: 1280px; }
-  .games { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
-  .games:has(.snow-rush) { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: row; }
+  .games { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
   .games:has(.k-ipsi) .body h2 { font-size: 25px; }
   .games:has(.k-ipsi) .ghost-slugger .body h2 .en { margin-left: 0; font-size: 11px; letter-spacing: 0.02em; }
 }

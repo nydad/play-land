@@ -148,7 +148,7 @@ const pad = 0.008;
 
 // The rider-vs-rider solver runs after scenery. A sideways nudge cannot
 // force either tub back through an obstacle it has just slid off.
-export function pushRoom(c, p, dir, amount) {
+export function pushRoom(c, p, dir, amount, yielding = false) {
   // If two tubs meet right on a parapet, transfer the remaining impulse
   // to the other tub. Cross the ledge on the next clean integration step,
   // so the drop retains its actual take-off altitude.
@@ -167,7 +167,9 @@ export function pushRoom(c, p, dir, amount) {
       z = p.s - o.s;
     if (z < -4.5) break;
     if (z > o.depth + RIM + 0.05 || Math.abs(p.x - o.x) > o.radius + 1.5) continue;
-    if (p.slideAt === i && dir !== p.slideDir) return 0;
+    // A trailing sled at a narrow gate may wait on its own contour.
+    // The obstacle cross-section still blocks any actual penetration.
+    if (!yielding && p.slideAt === i && dir !== p.slideDir) return 0;
     const y = p.deck + p.y + p.onRamp - c.deck(o.s, o.x);
     const extent = edge(o, z, y, -dir);
     if (extent === -Infinity) continue;

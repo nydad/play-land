@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { award, goals, KITS, MAX_STARS, totalStars, wardrobe } from '../src/progression.js';
+import { TRAILS, validTrail } from '../src/trails.js';
 import { MAP_ORDER } from '../src/course.js';
 
 const race = { id: 0, done: true, finishPlace: 3, me: { finish: 41.7 }, stats: { tricks: 2, hits: 0, edges: 0 } };
@@ -59,4 +60,29 @@ test('legacy medals and outfits survive the new menu order, with space for sixty
   assert.equal(totalStars(badges), 60);
   assert.equal(MAX_STARS, 60);
   assert.deepEqual(wardrobe({ ...saved, stars: [...badges, 31] }).stars, badges);
+});
+
+test('unlock each new boost palette once and validate a saved selection against actual stars', () => {
+  assert.deepEqual(
+    TRAILS.map((t) => t.need),
+    [0, 20, 32, 45, 60],
+  );
+  for (const id of [-1, 1, '1', -0.5, null, undefined, 3, 4, 5]) assert.equal(validTrail(id, 0), 0);
+  assert.equal(validTrail(5, 60), 0);
+  for (const [i, t] of TRAILS.entries()) {
+    if (!i) continue;
+    assert.equal(validTrail(i, t.need - 1), 0);
+    const stars = Array.from({ length: 12 }, (_, idx) => (1 << Math.max(0, Math.min(5, t.need - 1 - idx * 5))) - 1);
+    const next = {
+      ...race,
+      id: Math.floor((t.need - 1) / 5),
+      finishPlace: 1,
+      me: { finish: 24 },
+      stats: { roofs: 8, tricks: 8, hits: 0, edges: 0 },
+    };
+    const result = award(next, stars);
+    assert.equal(result.trail, t);
+    assert.equal(award(next, result.badges).trail, undefined);
+    assert.equal(validTrail(i, t.need), i);
+  }
 });

@@ -1,4 +1,5 @@
 import { icon } from './art.js';
+import { TRAILS } from './trails.js';
 import { COURSE, MAP_ORDER, timeText, km } from './course.js';
 import { media } from './gfx.js';
 import { challenge, progress, streakText, currentDay } from './daily.js';
@@ -45,6 +46,16 @@ const areaButtons = (target) =>
   `<div class="area-pick" role="group" aria-label="지역 선택">
     ${areaNames.map((name, i) => `<button data-area="${i}" aria-controls="${target}">${areaIcons[i]}${name}</button>`).join('')}
   </div>`;
+function trailRow(selected, stars) {
+  const items = TRAILS.map(({ left, right, need, name }, index) => {
+    const locked = stars < need;
+    return `<button data-trail="${index}" class="trail" style="--left:${left};--right:${right}"
+      aria-label="${name} 불빛${locked ? ' · 별 ' + need + '개 필요' : ''}" aria-pressed="${index === selected}" ${locked ? 'disabled' : ''}>
+      <i aria-hidden="true"></i><span>${locked ? icon('star') + need : name}</span>
+    </button>`;
+  });
+  return '<div class="trails" role="group" aria-label="부스트 불빛"><b>부스트<br>불빛</b>' + items.join('') + '</div>';
+}
 function challenges(id, mask, gained = 0) {
   return (
     '<div class="challenges">' +
@@ -290,6 +301,7 @@ export class Panels {
         ')">' +
         suits +
         '</div>' +
+        trailRow(g.trail, n) +
         '<div class="record-heading"><b>코스별 도전 과제</b>' +
         areaButtons('records') +
         '<span>' +
@@ -299,11 +311,18 @@ export class Panels {
         MAX_STARS +
         '</span></div>' +
         '<div class="record-book" id="records"></div>' +
-        '<p class="gear-note">별을 모으면 새 장비가 열립니다. 모든 장비의 속도는 같습니다.</p>' +
         action('done-locker', 'primary', 'check', '확인'),
     );
     this.areaPage(district(g.course), 'records');
     $('done-locker').onclick = () => this.dismiss();
+    for (const b of this.panel.querySelectorAll('.trail:not(:disabled)'))
+      b.onclick = () => {
+        g.trail = Number(b.dataset.trail);
+        g.save();
+        g.audio.click();
+        for (const other of this.panel.querySelectorAll('.trail:not(:disabled)'))
+          other.setAttribute('aria-pressed', String(other === b));
+      };
     for (const b of this.panel.querySelectorAll('.suit:not(:disabled)'))
       b.onclick = () => {
         g.kit = Number(b.dataset.suit);
@@ -439,7 +458,7 @@ export class Panels {
     const place = r.finishPlace;
     g.isRecord = record;
     const delta = record && g.previousBest ? ' −' + (g.previousBest.time - r.me.finish).toFixed(2) + '초' : '';
-    const prize = g.reward.outfits.map((o) => o.name).join(' · ');
+    const prize = g.reward.trail ? g.reward.trail.name + ' 불빛' : g.reward.outfits.map((o) => o.name).join(' · ');
     const prizeName = prize ? prize + ' 해제!' : '장비';
     const task = g.dayTask,
       cup = g.cupResult,

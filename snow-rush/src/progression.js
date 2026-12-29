@@ -1,5 +1,6 @@
 // Stars are permanent. Each bit is an independent challenge so a clean run
 // and a speed run can earn their stars on different attempts.
+import { TRAILS } from './trails.js';
 import { centiseconds, COURSE } from './course.js';
 const timeGoals = [37, 48, 56, 40, 44, 50, 42, 46, 54, 40, 48, 61];
 const counts = [3, 5, 7];
@@ -33,7 +34,8 @@ export function award(race, previous) {
   const was = totalStars(previous),
     count = totalStars(badges);
   const outfits = KITS.filter((o) => o.need > was && o.need <= count);
-  return { badges, thisRun, gained, count, outfits };
+  const trail = TRAILS.find((o) => o.need > was && o.need <= count);
+  return { badges, thisRun, gained, count, outfits, trail };
 }
 export function wardrobe(saved) {
   // Save slots use stable course IDs. Three-slot saves gain empty city slots.

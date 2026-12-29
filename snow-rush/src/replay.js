@@ -8,6 +8,7 @@ export class Replay {
   constructor(run) {
     this.tape = run.tape;
     this.kit = run.kit || 0;
+    this.trail = run.trail || 0;
     this.start = this.tape.sling ? 0 : Math.min(this.tape.ticks, Math.round((START_TIME - 0.22) / STEP));
     this.duration = (this.tape.ticks - this.start) * STEP;
     this.init();
@@ -16,6 +17,7 @@ export class Replay {
   init() {
     this.race = new Race(this.tape.id, this.tape.seed, false, this.tape.day);
     this.race.kit = this.kit;
+    this.race.trail = this.trail;
     if (this.tape.sling) this.race.release(this.tape.sling.power, this.tape.sling.direction);
     this.tick = 0;
     this.next = 0;

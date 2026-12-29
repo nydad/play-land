@@ -1,5 +1,6 @@
 import { rng, clamp, smooth, lerp, TAU } from './course.js';
 import { poly, line } from './primitives.js';
+import { TRAILS } from './trails.js';
 import { CityRun, paintCityObject } from './city2d.js';
 
 // CPU renderer for devices with no accelerated WebGL. The same 3D racing
@@ -419,7 +420,8 @@ export class TrackPainter {
   }
   railsAndTracks(rows) {
     const g = this.g,
-      r = this.race;
+      r = this.race,
+      palette = TRAILS[r.trail] || TRAILS[0];
     for (let j = 0; j < this.records.length; j++) {
       const path = this.records[j];
       if (!path.length || path[path.length - 1].s < r.me.s - 4) continue;
@@ -434,7 +436,15 @@ export class TrackPainter {
           for (let s of [-1, 1]) {
             const x0 = a.x + s * 0.44 * a.k,
               x1 = b.x + s * 0.44 * b.k;
-            line(g, p.gold ? '#ffb106cd' : '#00ecffb3', b.k * 0.19, x0, a.y + 1, x1, b.y);
+            line(
+              g,
+              (p.gold ? palette.rush : s < 0 ? palette.left : palette.right) + 'd8',
+              b.k * 0.23,
+              x0,
+              a.y + 1,
+              x1,
+              b.y,
+            );
             line(g, p.gold ? '#fff69b' : '#e4ffff', b.k * 0.064, x0, a.y + 1, x1, b.y);
           }
         }
@@ -443,7 +453,19 @@ export class TrackPainter {
         const a = this.project(p.s, p.x, p.deck),
           b = this.project(q.s, q.x, q.deck);
         g.globalAlpha = clamp(i / path.length + 0.07) * 0.65;
-        line(g, p.gold ? '#ffb51499' : p.blue > 0.38 ? '#27d9ff99' : '#578bc555', b.k * 0.58, a.x, a.y, b.x, b.y);
+        line(
+          g,
+          p.gold
+            ? (j ? '#ffb514' : palette.rush) + '99'
+            : p.blue > 0.38
+              ? (j ? '#27d9ff' : palette.left) + '99'
+              : '#578bc555',
+          b.k * 0.58,
+          a.x,
+          a.y,
+          b.x,
+          b.y,
+        );
         for (let s of [-1, 1]) line(g, '#ecfeffca', b.k * 0.082, a.x + s * a.k * 0.29, a.y, b.x + s * b.k * 0.29, b.y);
       }
     }

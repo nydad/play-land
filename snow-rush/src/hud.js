@@ -182,6 +182,8 @@ export class HUD {
   message(r, headline, sub = '', priority = 1, color = '') {
     if (this.until > r.time && priority < this.priority) return;
     if (this.until > r.time + 0.21 && priority === this.priority) return;
+    // One headline at a time, even when the first pass is a shoulder hit.
+    if (r.time < 0.79 && $('counter').firstChild) $('counter').replaceChildren();
     this.until = r.time + 0.78;
     this.priority = priority;
     $('callout-text').textContent = headline;

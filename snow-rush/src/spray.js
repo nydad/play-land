@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { vec, mesh, grid, geometry, plain, sheet } from './gfx.js';
+import { TRAILS } from './trails.js';
 import { TAU, rng, clamp } from './course.js';
 
 const X_RES = 9;
@@ -378,16 +379,24 @@ class Ribbons {
     geo.setAttribute('position', this.pos);
     geo.setAttribute('trail', this.data);
     const mat = new T.ShaderMaterial({
+      uniforms: {
+        leftTint: { value: new T.Color() },
+        rightTint: { value: new T.Color() },
+        overdrive: { value: new T.Color() },
+      },
       side: T.DoubleSide,
       depthWrite: false,
       transparent: true,
-      vertexShader: `attribute vec3 trail;varying vec3 v;void main(){
-        v=trail;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      vertexShader: `attribute vec3 trail;varying vec3 v;varying vec3 tint;
+        uniform vec3 leftTint; uniform vec3 rightTint;
+        void main(){
+        v=trail; tint=gl_VertexID<${length * 2}?leftTint:rightTint;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
      }`,
-      fragmentShader: `varying vec3 v;void main(){
+      fragmentShader: `varying vec3 v;varying vec3 tint; uniform vec3 overdrive; void main(){
        float u=abs(v.x);
        float core=1.-smoothstep(.03,.27,u);
-       vec3 color=mix(vec3(.0,.73,1.),vec3(1.,.45,.012),v.z);
+       vec3 color=mix(tint,overdrive,v.z*.85);
        color=mix(color,vec3(.98,1.,.88),core*.95);
        gl_FragColor=vec4(color,v.y*(core*.57+pow(1.-u,1.82)*.62));
      }`,
@@ -413,6 +422,14 @@ class Ribbons {
       return;
     }
     this.mesh.visible = true;
+    const palette = TRAILS[race.trail] || TRAILS[0];
+    if (palette !== this.palette) {
+      this.palette = palette;
+      const { leftTint, rightTint, overdrive } = this.mesh.material.uniforms;
+      leftTint.value.set(palette.left).convertLinearToSRGB();
+      rightTint.value.set(palette.right).convertLinearToSRGB();
+      overdrive.value.set(palette.rush).convertLinearToSRGB();
+    }
     board.updateWorldMatrix(true, false);
     for (let side = 0; side < 2; side++) {
       const path = this.path[side];

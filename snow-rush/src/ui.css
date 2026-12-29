@@ -756,6 +756,31 @@ p {
 }
 #counter.go {
   color: var(--yellow);
+  font-size: min(16.6vw, 12vh);
+  top: 26%;
+  white-space: nowrap;
+}
+#counter.go span {
+  animation: launch-score 0.62s cubic-bezier(0.14, 0.78, 0.26, 1) forwards;
+}
+@keyframes launch-score {
+  0% {
+    transform: scale(0.61) translateY(17%);
+    opacity: 0;
+  }
+  21% {
+    transform: scale(1.09);
+    opacity: 1;
+  }
+  50%,
+  76% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.85) translateY(-25%);
+    opacity: 0;
+  }
 }
 @keyframes count {
   0% {
@@ -2396,11 +2421,6 @@ kbd {
   white-space: nowrap;
   letter-spacing: -0.03em;
 }
-#panel .gear-note {
-  color: #b3cde6;
-  font-size: clamp(12px, 1.7vh, 14px);
-  text-align: center;
-}
 #panel #done-locker {
   width: min(92%, 308px);
 }
@@ -2489,10 +2509,6 @@ kbd {
   .results .challenges span > svg {
     width: 2em;
     height: 2em;
-  }
-  #panel .gear-note {
-    font-size: 12px;
-    line-height: 1.45;
   }
   .result-links {
     gap: 6px;
@@ -2608,9 +2624,6 @@ kbd {
   .results .challenges {
     margin: 0;
   }
-  #panel .gear-note {
-    font-size: 11px;
-  }
   #panel #done-locker {
     display: none;
   }
@@ -2661,9 +2674,6 @@ kbd {
   }
   .course-goals {
     padding-block: 4px;
-  }
-  #panel .gear-note {
-    display: none;
   }
 }
 @media (max-width: 700px) and (orientation: landscape) {

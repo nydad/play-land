@@ -242,3 +242,26 @@
     bottom: calc(var(--safe-b) + min(18vh, 74px) + 8px);
   }
 }
+
+/* Short portrait screens leave too little air between the gauges and
+   the rider. Use the clear space between the two thumbs for the hint. */
+@media (orientation: portrait) and (min-aspect-ratio: 1/2) {
+  #game.touch #guide {
+    --button: clamp(52px, 15.65vw, 105px);
+    bottom: calc(var(--safe-b) + 0.35 * var(--button));
+    left: calc(var(--safe-l) + var(--stick-size) + 5px);
+    right: calc(var(--safe-r) + 2.24 * var(--button) + 5px);
+    padding: 0.52em 0.28em;
+    border-radius: 12px;
+    white-space: normal;
+    justify-content: center;
+    transform: none;
+  }
+  #game.touch #guide div {
+    display: block;
+    line-height: 1.32;
+    text-align: center;
+    text-wrap: balance;
+    word-break: keep-all;
+  }
+}

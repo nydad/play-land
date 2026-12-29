@@ -29,7 +29,7 @@
 | 설산 | 화이트 피크 1.8 km | 선셋 캐니언 2.3 km | 오로라 리지 2.8 km |
 
 - 지역은 실제 풍경에서 영감을 얻은 가상 코스다. 원하는 한 코스만 고르거나 세 경기의 점수를 합산하는 컵에 출전할 수 있다. 결승선을 통과하면 아직 도착하지 않은 라이벌은 그 순간의 주행 거리로 순위를 정한다. 순서대로 12·9·7·5·3·1점을 받는다. 동점이면 마지막 경기 순위가 앞선 주자가 이긴다. 재도전은 해당 라운드 점수를 갱신한다.
-- 코스별로 완주, 우승, 지붕 환승이나 트릭, 시간, 무충돌에 별이 하나씩 걸려 있다. 여러 번에 걸쳐 별 60개를 모을 수 있다. 트로피 메뉴에서 장비를 바꾼다. 별 1개, 6개, 12개로 새 장비가 열린다. 네 세트의 성능은 같다.
+- 코스별로 완주, 우승, 지붕 환승이나 트릭, 시간, 무충돌에 별이 하나씩 걸려 있다. 여러 번에 걸쳐 별 60개를 모을 수 있다. 트로피 메뉴에서 장비를 바꾼다. 별 1개, 6개, 12개로 새 장비가 열린다. 별 20개, 32개, 45개, 60개로 부스트 불빛 벚꽃·오로라·일몰·별빛이 차례대로 열린다. 장비와 불빛은 외형만 바꾼다.
 - **코스 선택 → 오늘의 레이스**에서 매일 자정(한국 시각)에 바뀌는 코스 배치와 미션을 고른다. 도전 중에 날짜가 바뀌어도 출발할 때의 조건을 유지한다. 일일 최고 기록과 미션 연속 성공 일수는 일반 코스 기록과 따로 저장한다.
 - 최고 기록 고스트와 구간별 시간 차이로 지난 주행과 비교한다. 완주 화면의 리플레이에서는 방금 달린 레이스를 0.25배부터 2배까지 재생하고 원하는 지점으로 이동할 수 있다. 3D에서는 추적, 정면, 공중 시점을 바꾸고 경량에서는 추적 시점을 쓴다.
 - 기록, 고스트, 장비, 설정은 브라우저의 `localStorage`에 `snowRush.save.v1`이라는 키로 보관한다. 로그인과 별도 서버가 필요 없다. 다른 기기나 브라우저로 옮겨지지 않으며 사이트 데이터를 지우면 사라진다. 방금 달린 레이스의 리플레이는 메모리에만 남는다.
@@ -37,6 +37,8 @@
 ## 모바일과 오프라인
 
 기본 그래픽은 **자동**이다. WebGL 2를 쓸 수 있으면 3D로 렌더링하고, 프레임 간격에 따라 해상도와 지형 표시 거리를 조절한다. 3D를 쓰기 어렵거나 GPU가 계속 지연되면 경량 경로를 쓴다. 경량 경로는 같은 물리와 코스에 원근 투영한 지형과 3D 모델에서 구운 애니메이션을 그린다. 지원 기기에서는 `OffscreenCanvas`로 화면 그리기를 워커에 맡긴다.
+
+출발 대기 중 고무줄을 당기지 않으면 초기 화질 조정 후 3D 배경과 경량 지형을 다시 그리지 않는다. 눈송이와 안내 효과만 초당 최대 약 30회 갱신한다. 화면을 돌리거나 조작을 시작하면 전체 화면 그리기를 재개한다.
 
 설정의 **고화질**은 3D를 우선한다. 배터리가 부족하거나 발열이 심할 때는 **경량**으로 바꿀 수 있다. 그래픽과 고스트 변경은 다음 레이스부터 적용된다. **화면 효과 줄이기**는 카메라 흔들림과 속도 효과를 줄인다.
 
@@ -64,7 +66,7 @@ npm start
 | `src/renderer.js`, `src/rider.js`, `src/terrain.js` | 3D 카메라, 관절과 의상, 코스 분할과 셰이더 |
 | `src/lite.js`, `src/lite-worker.js`, `src/track2d.js` | 경량 그리기와 워커 전환 |
 | `src/recording.js`, `src/replay.js`, `src/ghost.js` | 입력 기록, 구간 탐색과 고스트 |
-| `src/progression.js`, `src/daily.js` | 별과 장비, 일일 미션, 연속 성공 |
+| `src/progression.js`, `src/trails.js`, `src/daily.js` | 별과 장비, 일일 미션, 연속 성공 |
 | `src/game.js`, `src/hud.js`, `src/panels.js` | 입력, 상태 전환, 기록 저장과 메뉴 |
 | `src/audio.js` | 코스별 음악과 바람, 활강, 착지, 부스트 등의 효과음 믹싱 |
 
@@ -84,6 +86,8 @@ node tests/smoke.cjs web 390x844
 BROWSER=webkit node tests/smoke.cjs offline 844x390
 ```
 
+물리 내구성 검사는 `node tests/endurance.mjs`로 실행한다. 12개 코스를 각각 30번 달리며 장애물 쪽으로 일부러 핸들을 꺾는 경우, 점프대를 비껴가는 경우와 일일 변형도 검사한다. 매 이동 단계에서 대야끼리의 깊은 겹침, 정지, 장애물 관통, 지붕과 점프대 높이, 속도 한계를 점검한다. 예를 들어 `node tests/endurance.mjs 30 8 12`는 코스 ID 8~11만 실행한다.
+
 아래 검사는 고정된 입력과 시각을 쓰는 디버그 빌드에서 실행한다.
 
 ```sh
@@ -91,6 +95,8 @@ node scripts/build.mjs --debug
 node tests/launch.cjs 390x844-low-3-touch 1280x720-high-11-key
 node tests/cup.cjs 390x844 1
 node tests/interaction.cjs
+node tests/trails.cjs low
+node tests/trails.cjs high
 node tests/recovery.cjs
 node tests/bootstrap.cjs
 node tests/adaptive.cjs
@@ -106,4 +112,4 @@ node tests/bench.cjs worker,sync 390x844 2 160 240
 - 펭귄이 타는 대야는 Blender의 회전체로 만든다. `blender -b -t 1 -P scripts/basin.py -- artifacts/basin.blend`로 3D 원본과 런타임 단면을 재생성할 수 있다. 실제 게임에서는 Three.js로 단면을 회전시켜 입체 모델을 만든다. 3D와 경량용 원본은 같은 모델을 사용한다. `node tests/bake.cjs`가 `artifacts/bake/`에 경량용 이미지를 만든다. 검토 후 필요한 파일만 `assets/`에 반영한다. `node tests/card.cjs`는 메인 화면으로 `card.webp`와 `og.jpg`를 만든다.
 - 한글 문구가 늘면 Debian의 Noto Sans CJK와 fonttools가 있는 환경에서 `sh scripts/font.sh`로 한글 글꼴을 갱신한다. Three.js와 사용 글꼴의 라이선스는 [licenses/](licenses/)에 있고 빌드에도 포함된다.
 - [허브 빌드](../hub/build.mjs)가 `PLAY_LAND_SITE=1`로 사이트용 게임을 만든다. 이때 단독 HTML과 디버그 API는 빠지고, 허브 복귀 링크와 공용 오프라인 캐시 연결이 추가된다.
-- 웹 전용 게임이다. 배포 방법은 [저장소 안내](../README.md)를 따른다. 새 버전은 저장소 루트에서 `hub/scripts/deploy-pages.sh --dry-run --snow-rush 2.0.0 "변경 요약"`으로 공개 중인 다른 게임과 APK의 보존 여부를 먼저 확인할 수 있다.
+- 웹 전용 게임이다. 배포 방법은 [저장소 안내](../README.md)를 따른다. 새 버전은 저장소 루트에서 `hub/scripts/deploy-pages.sh --dry-run --snow-rush 2.0.1 "변경 요약"`으로 공개 중인 다른 게임과 APK의 보존 여부를 먼저 확인할 수 있다.

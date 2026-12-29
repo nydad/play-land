@@ -201,6 +201,7 @@ export class LiteView extends TrackPainter {
     const race = {
       riders,
       aiming: r.aiming,
+      trail: r.trail,
       shadow: r.shadow,
       time: r.time,
       finishTime: r.finishTime,

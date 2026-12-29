@@ -109,3 +109,27 @@ test('a sideways jump above the incline can cross it and stay airborne', () => {
   assert.ok(p.x < ramp.x + ramp.width / 2 && p.vx < 0);
   assert.ok(p.air > 0.45 && p.y < y && p.y > y - 0.03);
 });
+
+test('a glancing hit on a vent starts the fall over the ledge in the same tick', () => {
+  const r = new Race(7, 29 * 83, false, 20829);
+  r.time = 3.5;
+  r.started = true;
+  const p = r.me;
+  Object.assign(p, {
+    s: 192.926,
+    x: -2.3368,
+    v: 20,
+    vx: -15.726,
+    deck: 4.4,
+    slideAt: 0,
+    slideDir: -1,
+    stun: 0.3033,
+    hit: 0.6833,
+  });
+  r.tickRider(p, 0.2177, STEP);
+  assert.ok(p.x < r.course.roof(p.s).lo);
+  assert.equal(p.deck, 0);
+  assert.ok(p.air > 0);
+  assert.equal(p.y, 4.4);
+  assert.equal(r.stats.drops, 1);
+});

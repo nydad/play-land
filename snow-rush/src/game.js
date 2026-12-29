@@ -6,6 +6,7 @@ import { Race } from './race.js';
 import { readLine, saveLine } from './ghost.js';
 import { dailySave, currentDay, settleDaily } from './daily.js';
 import { award, wardrobe, totalStars } from './progression.js';
+import { validTrail } from './trails.js';
 import { MenuCadence } from './quality.js';
 import { RaceView, automaticContext } from './renderer.js';
 import { LiteView } from './lite.js';
@@ -33,6 +34,7 @@ function readSave() {
     cups: loadCups(),
     cup: null,
     cupResult: null,
+    trail: 0,
     daily: dailySave(),
     best: COURSE.map(() => null),
     course: 3,
@@ -50,6 +52,7 @@ function readSave() {
     if (o?.settings) {
       Object.assign(defaults, wardrobe(o));
       defaults.cups = loadCups(o.cups);
+      defaults.trail = validTrail(o.trail, totalStars(defaults.stars));
       const s = o.settings;
       for (const k of ['music', 'sfx']) if (Number.isFinite(s[k])) defaults.settings[k] = clamp(s[k], 0, 100);
       for (const k of ['motion', 'mute', 'ghost']) if (typeof s[k] === 'boolean') defaults.settings[k] = s[k];
@@ -107,6 +110,7 @@ class Game {
           course: this.dayTask ? this.normalCourse : this.course,
           settings: this.settings,
           kit: this.kit,
+          trail: this.trail,
           stars: this.stars,
         }),
       );
@@ -115,6 +119,7 @@ class Game {
     }
   }
   modeUI() {
+    this.idleFrames = this.idleHUD = 0;
     game.classList.toggle('touch', this.touch);
     game.dataset.state = this.state;
     game.dataset.render = this.mode || 'auto';
@@ -134,6 +139,7 @@ class Game {
     this.toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2050);
   }
   resize() {
+    this.idleFrames = this.idleHUD = 0;
     if (this.control.pull) this.control.reset();
     this.control.center();
     this.snow.resize();
@@ -177,6 +183,7 @@ class Game {
     const day = this.dayTask?.day || 0;
     this.race = new Race(this.course, day || (this.attempt++ * 83) % 26234, true, day);
     this.race.kit = this.kit;
+    this.race.trail = this.trail;
     this.race.aim();
     this.cupResult = null;
     if (this.settings.ghost) this.race.ghost = readLine(this.recordToBeat(), this.race.course.length);
@@ -724,6 +731,20 @@ class Game {
     if (this.state === 'race') this.runFrame(ms);
   }
   runFrame(ms) {
+    // During aim, world time is frozen. Collect enough frames for adaptive
+    // quality to settle, then leave the last scene on the compositor. Only
+    // the transparent overlay (moving snow and hint) needs another paint.
+    const r = this.race;
+    if (r.aiming && !this.control.pull && !r.sling.power && !r.sling.direction) {
+      if (++this.idleFrames > 54) {
+        this.idleHUD += ms;
+        if (this.settings.motion && this.idleHUD >= 32) {
+          this.hud.launch(r, Math.min(this.idleHUD / 1000, 0.12));
+          this.idleHUD = 0;
+        }
+        return;
+      }
+    } else this.idleFrames = this.idleHUD = 0;
     this.view.adaptive(ms);
     if (this.mode === 'high' && this.automatic && this.view.budget.unplayable) {
       // When even minimum 3D detail is slow, remember the lighter renderer

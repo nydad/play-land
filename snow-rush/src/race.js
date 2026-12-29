@@ -271,6 +271,18 @@ export class Race {
       if (ramp) this.burst(p, 0.55, 3);
     }
   }
+  drop(p, from, height, landing) {
+    p.roofFrom = this.course.roof(from)?.idx ?? -1;
+    p.dropped = p.deck - landing > 0.4;
+    if (!p.id && p.dropped) this.stats.drops++;
+    p.y = height;
+    p.onRamp = p.deck = 0;
+    p.air = 0.0001;
+    p.vy = 0.55;
+    p.hang = (p.vy + Math.sqrt(p.vy * p.vy + 2 * GRAVITY * Math.max(0, height - landing))) / GRAVITY;
+    p.jumpTime = this.time;
+    p.failedTrick = false;
+  }
   rampContact(p, oldH) {
     const c = this.course;
     const lift = c.ramp(p.s, p.x);
@@ -483,16 +495,7 @@ export class Race {
       ) {
         this.jump(p, true, rampY(1));
       } else if (p.deck - deck > 0.4 || p.onRamp - lift > 0.36) {
-        p.roofFrom = c.roof(prev)?.idx ?? -1;
-        p.dropped = p.deck - deck > 0.4;
-        if (hero && p.dropped) this.stats.drops++;
-        p.y = oldH;
-        p.onRamp = p.deck = 0;
-        p.air = 0.0001;
-        p.vy = 0.55;
-        p.hang = (p.vy + Math.sqrt(p.vy * p.vy + 2 * GRAVITY * Math.max(0, oldH - deck))) / GRAVITY;
-        p.jumpTime = this.time;
-        p.failedTrick = false;
+        this.drop(p, prev, oldH, deck);
       } else {
         if (deck > 0 || p.deck > 0) p.v = clamp(p.v - ((deck - p.deck) * 11) / Math.max(10, p.v), 0, speedLimit(p));
         p.deck = deck;
@@ -571,6 +574,12 @@ export class Race {
     p.onRamp = p.air ? 0 : lift;
     if (!coast) {
       resolveObstacles(this, p, prev, oldX, oldH, dt);
+      // A vent or barrier can push the tub over a roof edge after the
+      // normal ground step. Start the fall on this very same tick.
+      if (!p.air && p.deck > 0.4 && p.slideAt >= 0) {
+        const endDeck = c.deck(p.s, p.x);
+        if (endDeck < p.deck - 0.4) this.drop(p, prev, p.deck + p.onRamp, endDeck);
+      }
       this.contacts(p, prev);
       if (hero) checkMiss(this, p, prev);
     }

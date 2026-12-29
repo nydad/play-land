@@ -7,6 +7,13 @@ const pool = new Map();
 export function picture(f) {
   if (f.startsWith('riders'))
     for (const key of pool.keys()) if (key !== f && key.startsWith('riders')) pool.delete(key);
+  // The twelve full-width panoramas take far more memory decoded than
+  // on disk. Keep one for instant retries and leave active copies to
+  // their renderer. Trees and rocks are shared across courses.
+  if (!f.startsWith('riders') && !['firs.webp', 'rocks.webp'].includes(f)) {
+    for (const key of pool.keys())
+      if (key !== f && !key.startsWith('riders') && key !== 'firs.webp' && key !== 'rocks.webp') pool.delete(key);
+  }
   if (!pool.has(f))
     pool.set(
       f,
@@ -20,7 +27,7 @@ export function picture(f) {
           reject(Error('Cannot read ' + f));
         };
         img.src = media(f);
-      })
+      }),
     );
   return pool.get(f);
 }

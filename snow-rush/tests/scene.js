@@ -19,8 +19,12 @@ window.launch = async (id, quality) => {
       p.x = [0, -4, 4.5, -1.3, 7, -7][i];
       p.steer = 0;
       p.onRamp = race.course.ramp(p.s, p.x);
+      p.deck = race.course.deck(p.s, p.x);
+      p.y = p.air = p.boostEase = p.vy = p.spin = p.carve = p.boost = 0;
     }
     Object.assign(race.me, options);
+    race.aiming = false;
+    if (race.time === -0.001) race.aim();
     view.update(0, []);
     view.draw();
     console.log('Render', JSON.stringify(view.gl.info.render));

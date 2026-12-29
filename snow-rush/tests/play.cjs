@@ -3,7 +3,7 @@ const { chromium, options } = require('./browser.cjs');
 async function run() {
   const [
     mode = 'low',
-    id = '0',
+    id = '3',
     dims = '1280x720',
     samples = 'start,10,70,100,150,190,320,510,850,900,1080,1400,end',
     flags = '',
@@ -32,7 +32,7 @@ async function run() {
         engine.course = id;
         engine.settings.quality = m;
       },
-      [mode, +id]
+      [mode, +id],
     );
     async function shot(tag) {
       await p.evaluate(async () => {
@@ -49,7 +49,7 @@ async function run() {
           engine.race?.time?.toFixed(2),
           engine.race?.me?.s?.toFixed(1),
           engine.race?.place,
-        ])
+        ]),
       );
     }
     if (flags.includes('menu')) {
@@ -63,7 +63,7 @@ async function run() {
     }
     await p.locator('#play').click();
     await p.waitForFunction(() => engine.state === 'race', null, { timeout: 40000 });
-    if (flags.includes('metrics'))
+    if (flags.includes('metrics') && mode === 'high')
       console.log(
         'mesh totals',
         await p.evaluate(() => {
@@ -92,24 +92,25 @@ async function run() {
             chunk: countTree(v.chunks[4].root),
             memory: performance.memory?.usedJSHeapSize / 1048576,
           };
-        })
+        }),
       );
     await p.evaluate(() => {
       window.testFrame = (to) => {
         const a = window.engine,
           r = a.race;
         const dt = 1 / 60;
+        if (to !== 'start' && to !== 'begin' && r.aiming) throw Error('START did not launch the sled');
         const advance = (doDraw = false) => {
           const p = r.me;
           let item = r.course.items.find(
-            (o) => o.s > p.s + p.v * 0.2 && o.s < p.s + 59 && ['pad', 'ramp', 'spark'].includes(o.type)
+            (o) => o.s > p.s + p.v * 0.2 && o.s < p.s + 59 && ['pad', 'ramp', 'spark'].includes(o.type),
           );
           let axis = item ? Math.max(-1, Math.min(1, (item.x - p.x) * 0.38)) : 0;
           if (!r.done && p.boost === 0 && r.charge > 0.74 && p.s > 228) r.inputBoost();
           if (
             !p.air &&
             r.course.items.some(
-              (q) => q.type === 'fence' && q.s > p.s && q.s - p.s < p.v * 0.32 && Math.abs(p.x - q.x) < q.width / 2
+              (q) => q.type === 'fence' && q.s > p.s && q.s - p.s < p.v * 0.32 && Math.abs(p.x - q.x) < q.width / 2,
             )
           )
             r.inputJump();
@@ -123,7 +124,7 @@ async function run() {
           if (to - p.s < 19 || p.s > r.course.length - 10) a.view.update(dt, events);
         };
         if (to === 'end') {
-          while (!r.done || r.finishTime < 1.665) advance();
+          while ((!r.done || r.finishTime < 1.665) && r.time < 180) advance();
           advance(true);
           if (a.state === 'race') advance(true);
           return;
@@ -139,15 +140,14 @@ async function run() {
           return;
         }
         if (to === 'start') {
-          while (r.time < -1.69) advance();
-          a.hud.count(2);
+          if (!r.aiming) throw Error('Expected slingshot before START');
         } else if (to === 'begin') {
           a.view.update(0, []);
           a.view.draw();
           return;
         } else if (to === 'boost') r.inputBoost();
         else {
-          while (r.me.s < to && !r.done) advance();
+          while (r.me.s < to && !r.done && r.time < 180) advance();
         }
         advance(true);
       };
@@ -160,10 +160,12 @@ async function run() {
         await p.keyboard.press('Escape');
         continue;
       }
+      if (!['start', 'begin'].includes(k) && (await p.evaluate(() => engine.race.aiming)))
+        await p.locator('#release').click();
       await p.evaluate((k) => window.testFrame(k), isFinite(+k) ? +k : k);
       if (k === 'end') await p.waitForTimeout(385);
       await shot(k);
-      if (flags.includes('metrics'))
+      if (flags.includes('metrics') && mode === 'high')
         console.log(
           'visible',
           await p.evaluate(() => {
@@ -174,7 +176,7 @@ async function run() {
               info.memory.textures,
               Math.round(performance.memory?.usedJSHeapSize / 1048576),
             ];
-          })
+          }),
         );
     }
     if (flags.includes('perf')) {
@@ -189,7 +191,7 @@ async function run() {
             total += performance.now() - s;
           }
           return { fps: 120000 / (performance.now() - t), cpu: total / 120, device: [engine.view.w, engine.view.h] };
-        })
+        }),
       );
     }
     if (errors.length) throw Error('Unexpected page errors');

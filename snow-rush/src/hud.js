@@ -1,6 +1,7 @@
 import { RIDERS, MIN_BOOST } from './race.js';
-import { clamp, smooth, timeText, TAU, rng } from './course.js';
+import { clamp, smooth, timeText, TAU, rng, km } from './course.js';
 import { icon } from './art.js';
+import { slingArt } from './launch.js';
 import { progress } from './daily.js';
 const $ = (id) => document.getElementById(id);
 const say = (e, s) => {
@@ -88,6 +89,8 @@ export class HUD {
   }
   clear() {
     this.lastRank = -1;
+    this.launchT = 0;
+    this.setAiming(false);
     $('split').hidden = true;
     this.splitUntil = -100;
     this.lastHint = null;
@@ -116,6 +119,33 @@ export class HUD {
     this.lastHint = null;
     this.railWidth = $('marker').parentNode.clientWidth || 1;
   }
+  setAiming(visible) {
+    if (this.aiming === visible) return;
+    this.aiming = visible;
+    $('hud').classList.toggle('aiming', visible);
+    $('sling').hidden = !visible;
+    if (visible) {
+      const c = this.game.race.course;
+      say(
+        $('launch-city'),
+        (this.game.cup ? '컵 ' + (this.game.cup.entry.round + 1) + '/3 · ' : '') + c.data.name + '  /  ' + km(c.length),
+      );
+    }
+  }
+  launch(r, dt) {
+    this.launchT += dt;
+    const force = r.sling.power,
+      held = !!this.game.control.pull;
+    const touch = this.game.touch;
+    $('sling').classList.toggle('tension', held);
+    $('sling').classList.toggle('max', force >= 0.9);
+    say($('pull-key'), touch ? '누르고 있어도 충전돼요' : 'SPACE 길게 눌러 충전');
+    say($('pull-force'), Math.round(force * 100) + '%');
+    say($('pull-how'), held ? (force >= 0.9 ? '지금 놓으세요!' : '당길수록 더 멀리!') : '아래로 당겼다 놓기');
+    $('pull-fill').style.transform = 'scaleX(' + force + ')';
+    this.effects(r, dt);
+    slingArt(this.g, this.game.view, r, this.w, this.h, this.game.settings.motion ? this.launchT : 0);
+  }
   guide(r) {
     const touch = this.game.touch,
       p = r.me;
@@ -140,7 +170,7 @@ export class HUD {
         stamp(keys(icon('left'), icon('right')) + ' 방향') +
         stamp(keys('SPACE') + ' 점프') +
         stamp(keys('SHIFT') + ' 부스트');
-    } else if (code === 'start' || code === 'steer') html = stamp('화살표 또는 드래그로 방향 전환');
+    } else if (code === 'start' || code === 'steer') html = stamp('왼쪽 스틱으로 방향 전환');
     if (code === 'power') html = stamp(speed + '<strong>지금 눌러 출발 부스트!</strong>');
     if (code === 'trick') html = stamp(jump + ' 한 번 더 눌러 공중 트릭');
     if (code === 'ramp') html = stamp('<strong>점프대</strong> 공중에서 ' + jump + ' 누르기');
@@ -182,6 +212,19 @@ export class HUD {
       case 'pad':
         this.message(r, 'RUSH!', '가속 패드', 2, '#73faff');
         break;
+      case 'bump':
+        if (e.strength > 0.26)
+          this.message(
+            r,
+            e.rush ? 'POWER HIT!' : 'BUMP!',
+            e.side > 0 ? '왼쪽에서 추돌' : '오른쪽에서 추돌',
+            3,
+            '#ffb948',
+          );
+        break;
+      case 'roof':
+        this.message(r, 'ROOFTOP ×' + e.count, '지붕 착지  ·  가속!', 4, '#49fcff');
+        break;
       case 'near':
         this.message(r, e.jump ? 'CLEAR!' : 'CLOSE!', '부스트 +12%', 2);
         break;
@@ -198,9 +241,9 @@ export class HUD {
         this.message(
           r,
           'CRASH!',
-          e.object === 'rock' ? '바위는 옆으로 피하세요' : '점프로 울타리를 넘으세요',
+          (e.object === 'rock' ? '바위' : e.object === 'vent' ? '실외기' : '울타리') + ' 충돌  −' + e.loss + ' km/h',
           5,
-          '#ff6946'
+          '#ff6946',
         );
         break;
       case 'split': {
@@ -216,7 +259,8 @@ export class HUD {
       }
       case 'sector':
         if (e.style === 'finish') this.message(r, 'FINAL RUN', '마지막 구간', 3);
-        else if (['ridge', 'ice', 'bridge', 'village'].includes(e.style)) this.message(r, e.name, '', 1, '#fff');
+        else if (['ridge', 'ice', 'bridge', 'village', 'roofs', 'market', 'avenue', 'harbor'].includes(e.style))
+          this.message(r, e.name, '', 1, '#fff');
         break;
       case 'finish':
         this.message(r, 'FINISH!', timeText(e.time), 7);
@@ -224,6 +268,8 @@ export class HUD {
     }
   }
   update(r, dt, events) {
+    this.setAiming(r.aiming);
+    if (r.aiming) return this.launch(r, dt);
     const p = r.me,
       v = clamp(p.v / 75),
       active = !!(p.boost || p.burst);
@@ -302,6 +348,33 @@ export class HUD {
       g.beginPath();
       g.ellipse(x, y, sz * (0.91 + v * u * 1.6), sz * 0.72, Math.atan2(y - cy, x - cx), 0, TAU);
       g.fill();
+    }
+    if (r.me.bump > 0.05 && motion > 0.2) {
+      const side = -r.me.bumpSide;
+      g.save();
+      const k = Math.min(w, h) * 0.14;
+      g.translate(w * 0.5 + side * k * 0.53, h * 0.627);
+      for (let j = 0; j < 11; j++) {
+        const b = (j / 11) * TAU + now * 1.36,
+          dist = k * (1.28 - p.bump * 0.64);
+        g.save();
+        g.translate(Math.cos(b) * dist, Math.sin(b) * dist * 0.71);
+        g.rotate(b);
+        g.scale(k * 0.115 * p.bump, k * 0.115 * p.bump);
+        g.fillStyle = j % 2 ? '#ffbe18' : '#fff';
+        g.beginPath();
+        g.moveTo(-2, 0);
+        g.lineTo(-0.08, 0.35);
+        g.lineTo(0.5, 1.45);
+        g.lineTo(0.76, 0.21);
+        g.lineTo(2.6, 0);
+        g.lineTo(0.5, -0.31);
+        g.lineTo(0.18, -1);
+        g.lineTo(-0.08, -0.35);
+        g.fill();
+        g.restore();
+      }
+      g.restore();
     }
     if (v > 0.46 && intensity > 0.053) {
       const len = this.streaks.length;

@@ -1064,12 +1064,63 @@ kbd {
   transform: scale(0.91);
   box-shadow: 0 0 0 5px #ffffff40;
 }
-#directions {
+#joystick {
   position: absolute;
-  bottom: var(--safe-b);
   left: var(--safe-l);
-  display: flex;
-  gap: calc(var(--touch-size) * 0.184);
+  bottom: var(--safe-b);
+  width: var(--stick-size);
+  height: var(--stick-size);
+  border-radius: 50%;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  background: radial-gradient(circle at 50% 49%, #06244f70 0 40%, #04264c88 41% 55%, #093d7099 56% 62%, #0a3257bc 63%);
+  border: 2px solid #f5ffffbd;
+  box-shadow:
+    inset 0 2px 6px #061f538a,
+    0 4px 14px #07183d50;
+}
+#joystick::before,
+#joystick::after {
+  content: '';
+  position: absolute;
+  top: 44%;
+  width: 9.8%;
+  height: 9.8%;
+  border: solid #d6f7ffff;
+  border-width: 0 0 3px 3px;
+  left: 12%;
+  transform: rotate(45deg);
+}
+#joystick::after {
+  left: auto;
+  right: 12%;
+  transform: rotate(-135deg);
+}
+#thumb {
+  display: block;
+  z-index: 1;
+  width: 49%;
+  height: 49%;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 45% 16%, #fbffff, #b4eaff 52%, #5cc2f8 83%);
+  border: 2px solid #fff;
+  box-shadow:
+    0 4px 0 #006baf,
+    0 7px 11px #071e4999,
+    inset 0 -4px 0 #0da5ec33;
+  transition: transform 0.105s ease-out;
+}
+#joystick.held {
+  border-color: #46f8ff;
+}
+#joystick.held #thumb {
+  transition: none;
+  box-shadow:
+    0 4px 0 #006baf,
+    0 0 15px #30ffffaa;
 }
 #mobile-buttons #jump,
 #mobile-buttons #turbo {

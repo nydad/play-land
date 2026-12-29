@@ -28,7 +28,7 @@ function contactMask(dir) {
       oval(-0.87 * dir, 0.375, 0.24, 1.06, 0.65, -dir * 0.42);
       oval(-0.28 * dir, 0.12, 0.52, 0.44, 0.59);
     },
-    false
+    false,
   );
 }
 function underBoard() {
@@ -81,13 +81,13 @@ class Shadows {
       c = race.course;
     let active = 0;
     for (const p of race.riders) {
-      const height = p.y,
+      const height = Math.max(0, p.deck + p.y - c.deck(p.s, p.x)),
         gap = p.s - race.me.s;
       if (gap >= 100 || gap <= -10 || (!cast && height >= 1.18)) continue;
       const offset = active++ * verts,
         alpha = cast ? 0.47 - height * 0.025 : 0.78 * clamp(1 - height * 0.86);
       const shift = -height * c.data.shadeSide * 0.76;
-      const yaw = -Math.atan(c.dx(p.s)) + 0.46 - p.carve * 0.5;
+      const yaw = -Math.atan(c.dx(p.s)) - p.carve * 0.32;
       const cos = Math.cos(yaw),
         sin = Math.sin(yaw),
         cx = c.center(p.s) + p.x;
@@ -96,14 +96,14 @@ class Shadows {
       for (let k = 0; k < verts; k++) {
         const u = uv.getX(k) - 0.5,
           v = uv.getY(k) - 0.5;
-        const xw = cx + (cast ? u * 4 + shift : u * 1.42 * cos - v * 3.14 * sin);
-        const s = p.s + (cast ? v * 4 - height * 0.43 : u * 1.42 * sin + v * 3.14 * cos);
+        const xw = cx + (cast ? u * 4 + shift : u * 2.05 * cos - v * 2.05 * sin);
+        const s = p.s + (cast ? v * 4 - height * 0.43 : u * 2.05 * sin + v * 2.05 * cos);
         if (s !== last) {
           center = c.center(s);
           last = s;
         }
         const x = xw - center,
-          y = c.y(s, x) + c.ramp(s, x);
+          y = c.floor(s, x) + c.ramp(s, x);
         pos.setXYZ(offset + k, xw, y + (p.onRamp ? 0.091 : 0.048), -s);
         tint.setW(offset + k, alpha);
       }
@@ -169,8 +169,8 @@ class Tracks {
           q: p.air || p.onRamp ? 0 : 1 - 0.52 * !!p.id,
           b: p.boostEase + p.rushEase,
           w,
-          left: c.y(p.s, p.x - w) + 0.038,
-          right: c.y(p.s, p.x + w) + 0.038,
+          left: c.y(p.s, p.x - w) + p.deck + 0.038,
+          right: c.y(p.s, p.x + w) + p.deck + 0.038,
         });
         if (path.length > this.rows) path.shift();
       }
@@ -262,8 +262,8 @@ class Spray {
       const n = Math.floor(clamp(dt, 0, 0.055) * intensity + R());
       const side = a.carve < 0 ? 1 : -1;
       for (let i = 0; i < n; i++) {
-        const x = a.x + 0.28 - a.carve * 0.54 + (R() - 0.5) * 0.47,
-          y = c.y(a.s, x) + 0.089 + a.onRamp + R() * 0.106;
+        const x = a.x + (R() - 0.5) * 0.68 - a.carve * 0.54 + (R() - 0.5) * 0.47,
+          y = c.y(a.s, x) + a.deck + 0.089 + a.onRamp + R() * 0.106;
         const px = c.center(a.s) + x - c.dx(a.s) * 0.72;
         const dx = (R() - 0.5) * 4 + spin * side * (2 + 4 * R());
         const f = R() < 0.34;
@@ -276,30 +276,37 @@ class Spray {
           -a.v * (R() * 0.37 + 0.07),
           0.25 + R() * 0.43,
           f ? 0.27 + R() * 0.48 : 0.019 + R() * 0.059,
-          a.boostEase > 0.55 && R() < 0.36 ? (a.rush ? 2 : 3) : f ? 0 : 1
+          a.boostEase > 0.55 && R() < 0.36 ? (a.rush ? 2 : 3) : f ? 0 : 1,
         );
       }
     }
     for (const e of events) {
       const spark = e.type === 'spark';
-      if (!spark && !['land', 'hit', 'pad', 'boost', 'launch'].includes(e.type)) continue;
+      if (!spark && !['land', 'hit', 'pad', 'boost', 'launch', 'go', 'bump', 'roof'].includes(e.type)) continue;
       let amount = spark ? 22 : e.type === 'hit' ? 102 : 65;
       for (let i = 0; i < amount; i++) {
         const a = R() * TAU,
           speed = R() * 8.35;
-        const type = spark || e.rush ? 2 : e.type === 'boost' || e.type === 'pad' ? 3 : R() < 0.62 ? 1 : 0;
+        const type =
+          spark || e.rush || (e.type === 'bump' && i % 2) || (e.type === 'hit' && i % 3)
+            ? 2
+            : e.type === 'boost' || e.type === 'pad'
+              ? 3
+              : R() < 0.62
+                ? 1
+                : 0;
         const x = spark ? e.x : p.x,
           s = spark ? e.s : p.s;
         this.push(
           c.center(s) + x,
-          c.y(s, x) + (spark ? e.y : 0.16),
+          c.y(s, x) + (spark ? e.y + c.deck(s, x) : p.deck + p.y + p.onRamp + (e.side ? 0.68 : 0.16)),
           -s,
           Math.sin(a) * speed,
           R() * 5.7,
           Math.cos(a) * speed - p.v * (spark ? 0.81 : 0.28),
           R() * 0.28 + 0.23,
           type === 0 ? 0.84 : R() * 0.114 + 0.044,
-          type
+          type,
         );
       }
     }
@@ -319,7 +326,7 @@ class Spray {
         a.size * (a.type === 0 ? 1.8 - stage : stage + 0.25),
         a.type,
         Math.min(1, stage * 1.56),
-        a.grade
+        a.grade,
       );
       ++n;
     }

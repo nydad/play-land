@@ -34,7 +34,7 @@ async function tab(
     url = 'http://snow.local/',
     dpr = 1,
     locale = 'ko-KR',
-  } = {}
+  } = {},
 ) {
   const page = await browser.newPage({
     viewport: { width, height },
@@ -62,9 +62,10 @@ async function tab(
   if (url === 'http://snow.local/')
     await page.route('http://snow.local/**', (route) => {
       const rel = new URL(route.request().url()).pathname.slice(1) || (offline ? 'SnowRush.html' : 'index.html');
-      if (!/^(assets\/)?[\w.-]+$/.test(rel) || !fs.existsSync(path.join('dist', rel))) return route.abort();
+      if (!/^(assets\/)?[\w.-]+$/.test(rel) || !fs.existsSync(path.join(process.env.PLAY_BUILD_DIR || 'dist', rel)))
+        return route.abort();
       traffic.push(rel);
-      return route.fulfill({ path: path.join('dist', rel) });
+      return route.fulfill({ path: path.join(process.env.PLAY_BUILD_DIR || 'dist', rel) });
     });
   if (debug)
     await page.addInitScript((sync) => {

@@ -4,7 +4,7 @@
 const { tab, testBrowser, installDriver, assert } = require('./browser.cjs');
 
 async function run() {
-  const [trials = 'worker,sync', dims = '390x844', course = '2', distance = '160', frames = '240'] =
+  const [trials = 'worker,sync', dims = '390x844', course = '3', distance = '160', frames = '240'] =
     process.argv.slice(2);
   const [width, height] = dims.split('x').map(Number);
   const browser = await testBrowser();
@@ -27,12 +27,14 @@ async function run() {
           e.settings.mute = true;
           e.course = id;
         },
-        [+course, mode]
+        [+course, mode],
       );
       const load = Date.now();
       await press('#play');
       await waitRace();
       const loaded = Date.now() - load;
+      await press('#release');
+      assert.equal(await page.evaluate(() => engine.race.aiming), false);
       const timings = await page.evaluate(
         async ([start, n]) => {
           const e = engine,
@@ -45,7 +47,7 @@ async function run() {
             const p = (q) => +arr[Math.floor(arr.length * q)].toFixed(2);
             return { mean: +(arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(2), p50: p(0.5), p95: p(0.95) };
           };
-          while (r.me.s < start && !r.done) {
+          while (r.me.s < start && !r.done && r.time < 180) {
             r.update(1 / 60, drive(r));
             r.popEvents();
           }
@@ -103,7 +105,7 @@ async function run() {
             triangles: summary(triangles),
           };
         },
-        [+distance, +frames]
+        [+distance, +frames],
       );
       check();
       console.log(JSON.stringify({ mode, dims, loaded, ...timings }));

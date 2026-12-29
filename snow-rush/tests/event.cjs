@@ -18,12 +18,14 @@ const { tab, testBrowser, assert, installDriver } = require('./browser.cjs');
     await capture('pick');
     await press('#launch');
     await waitRace();
+    await press('#release');
     const key = await p.evaluate(() => engine.race.course.key);
     assert.notEqual(key.split('-')[1], '0');
     assert.equal(await p.evaluate(() => engine.race.course.day === engine.dayTask.day), true);
     await p.evaluate(() => {
       const e = engine,
         r = e.race;
+      if (r.aiming) throw Error('START did not release the sled');
       while (r.time < 4) {
         const x = drive(r);
         r.update(1 / 60, x);
@@ -36,7 +38,7 @@ const { tab, testBrowser, assert, installDriver } = require('./browser.cjs');
     await p.evaluate(() => {
       const e = engine,
         r = e.race;
-      while (!r.done) {
+      while (!r.done && r.time < 180) {
         r.update(1 / 60, drive(r));
         r.popEvents();
       }
@@ -45,7 +47,7 @@ const { tab, testBrowser, assert, installDriver } = require('./browser.cjs');
     });
     await p.waitForSelector('#panel.results .daily-result');
     assert.equal(await p.evaluate(() => engine.best.filter(Boolean).length), 0);
-    assert.equal(await p.evaluate(() => engine.stars.join(',')), '0,0,0');
+    assert.deepEqual(await p.evaluate(() => engine.stars), Array(12).fill(0));
     const pb = await p.evaluate(() => engine.daily.best.time);
     await p.waitForTimeout(380);
     await capture('results');
@@ -55,13 +57,15 @@ const { tab, testBrowser, assert, installDriver } = require('./browser.cjs');
     await press('#replay-close');
     await press('#retry');
     await waitRace();
-    assert.ok(await p.evaluate(() => !!engine.race.ghost));
+    assert.ok(await p.evaluate(() => engine.race.aiming && !!engine.race.ghost));
+    await press('#release');
+    await p.evaluate(() => engine.frame(1 / 60));
     assert.equal(await p.evaluate(() => engine.race.course.key), key);
     await press('#pause');
     await press('#home');
     await p.reload();
     assert.equal(await p.evaluate(() => engine.daily.best.time), pb);
-    assert.equal(await p.evaluate(() => engine.course), 0);
+    assert.equal(await p.evaluate(() => engine.course), 3);
     await press('#choose');
     await press('#daily');
     assert.ok(await p.locator('#daily b').isVisible());
@@ -70,8 +74,8 @@ const { tab, testBrowser, assert, installDriver } = require('./browser.cjs');
     await press('#back');
     await press('#play');
     await waitRace();
-    assert.equal(await p.evaluate(() => engine.race.course.key), '0-0');
-    assert.equal(await p.evaluate(() => engine.view.course.key), '0-0');
+    assert.equal(await p.evaluate(() => engine.race.course.key), '3-0');
+    assert.equal(await p.evaluate(() => engine.view.course.key), '3-0');
     check();
     console.log('OK daily layout, race, recap, replay, retry, reload, route isolation', mode, dims, pb);
   } finally {

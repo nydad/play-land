@@ -5,12 +5,15 @@ import { COURSE } from './course.js';
 export const currentDay = (now = Date.now()) => Math.floor((now + 9 * 3600000) / 86400000);
 export function challenge(day = currentDay()) {
   const date = new Date(day * 86400000),
-    id = day % 3;
+    id = day % COURSE.length;
+  const level = id % 3;
+  const city = COURSE[id].city;
+  // Rooftops have shorter bolt lines and their own airborne objective.
   const [key, need, tag] = [
-    ['tricks', 3 + id, '트릭'],
-    ['sparks', 50 + id * 12, '번개'],
-    ['pads', 4 + id, '가속 패드'],
-    ['rushes', 2 + id, 'MAX RUSH'],
+    city ? ['roofs', 2 + level, '지붕 환승'] : ['tricks', 3 + level, '트릭'],
+    ['sparks', city ? 40 + level * 6 : 50 + level * 12, '번개'],
+    ['pads', 4 + level, '가속 패드'],
+    ['rushes', 2 + level, 'MAX RUSH'],
     ['place', 3, '순위'],
   ][day % 5];
   const goal = key === 'place' ? need + '위 이내' : tag + ' ' + need + (key === 'sparks' ? '개' : '회');

@@ -70,7 +70,7 @@ window.bake = async () => {
       camera.position.set(
         Math.sin(a) * length * Math.cos(slant),
         0.93 + length * Math.sin(slant),
-        Math.cos(a) * length * Math.cos(slant)
+        Math.cos(a) * length * Math.cos(slant),
       );
       camera.lookAt(0, 0.93, 0);
       renderer.render(scene, camera);
@@ -93,7 +93,7 @@ window.bake = async () => {
       m.update(c, p, 1.45, p);
       m.root.position.set(0, 0, 0);
       m.root.rotation.set(-0.2, 0.28, 0.12);
-      camera.position.set(5.05, 1.4, -2.55);
+      camera.position.set(1.28, 1.86, -5.44);
       camera.lookAt(0, 0.91, 0);
       renderer.render(scene, camera);
       g.drawImage(renderer.domElement, 512 * kit, 0);

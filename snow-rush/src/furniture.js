@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { rng, TAU, rampY } from './course.js';
 import { group, mesh, box, beam, grid, vec, matte, plain, sheet, glowMap } from './gfx.js';
+import { AC_HEIGHT, AC_DEPTH } from './obstacles.js';
 import { CHUNK } from './terrain.js';
 import { rockMesh, rockData, addRock } from './backcountry.js';
 import { createSigns, signAtlas } from './signs.js';
@@ -64,7 +65,7 @@ function showSparks(parent) {
       opacity: 0.7,
       blending: T.AdditiveBlending,
     }),
-    38
+    38,
   );
   parent.add(halo);
   halo.frustumCulled = false;
@@ -75,7 +76,7 @@ function showSparks(parent) {
     for (const o of c.items) {
       if (o.type !== 'spark' || o.used || o.s < s - 0.7) continue;
       if (o.s > s + 148 || n === 38) break;
-      obj.position.set(c.center(o.s) + o.x, c.y(o.s, o.x) + o.h + Math.sin(t * 4 + 0.087 * o.s) * 0.109, -o.s);
+      obj.position.set(c.center(o.s) + o.x, c.floor(o.s, o.x) + o.h + Math.sin(t * 4 + 0.087 * o.s) * 0.109, -o.s);
       let yaw = -Math.atan(c.dx(o.s));
       obj.rotation.set(0.115, yaw + 0.43 * Math.cos(t * 3 + 0.065 * o.s), 0.06 * Math.sin(t * 3 + o.x), 'YXZ');
       obj.updateMatrix();
@@ -112,7 +113,7 @@ export class Furniture {
       ice: matte(0x7cceef),
       dark: matte(0x092142),
       lemon: matte(0xffdc00),
-      light: plain(c.id === 1 ? 0xffe867 : 0x5dffff),
+      light: plain(c.zone === 1 ? 0xffe867 : 0x5dffff),
       lightWhite: plain(0xffffe9),
       window: plain(0xffbf52),
       glass: matte(0x164b72),
@@ -123,7 +124,7 @@ export class Furniture {
     this.gates = c.gates;
   }
   point(x, s, up = 0) {
-    return vec(this.c.center(s) + x, this.c.y(s, x) + up, -s);
+    return vec(this.c.center(s) + x, this.c.floor(s, x) + up, -s);
   }
   edge(s, side, dx = 0, y = 0) {
     return this.point(side * (this.c.width(s) + dx), s, y);
@@ -136,9 +137,9 @@ export class Furniture {
       grid(Math.ceil(w * 0.86), Math.ceil(len * 1.2), (u, v) => {
         const off = x + w * (u - 0.5),
           z = s + len * v;
-        return [c.center(z) + off, c.y(z, off) + height(v) + h, -z];
+        return [c.center(z) + off, c.floor(z, off) + height(v) + h, -z];
       }),
-      material
+      material,
     );
   }
   power(root, o) {
@@ -161,13 +162,13 @@ export class Furniture {
           1,
           (u, v) => {
             const l = s - 11 + u * 11;
-            return [c.center(l) + dx, c.y(l, dx) + v * rampY(u) + v * 0.07 - 0.018, -l];
+            return [c.center(l) + dx, c.floor(l, dx) + v * rampY(u) + v * 0.07 - 0.018, -l];
           },
-          side === -1
+          side === -1,
         ),
-        m.navy
+        m.navy,
       );
-      box(root, m.orange, 0.11, 2, 0.11, c.center(s) + dx, c.y(s, dx) + 0.96, -s);
+      box(root, m.orange, 0.11, 2, 0.11, c.center(s) + dx, c.floor(s, dx) + 0.96, -s);
       for (let i = 0; i < 3; i++) {
         const a = i / 3,
           b = (i + 1) / 3;
@@ -176,31 +177,67 @@ export class Furniture {
           m.orange,
           this.point(dx, s - 11 + 11 * a, rampY(a) + 0.07),
           this.point(dx, s - 11 + 11 * b, rampY(b) + 0.07),
-          0.059
+          0.059,
         );
       }
     }
-    box(root, m.navy, w, 1.8, 0.06, c.center(s) + x, c.y(s, x) + 0.9, -s).rotation.z = grad;
+    box(root, m.navy, w, 1.8, 0.06, c.center(s) + x, c.floor(s, x) + 0.9, -s).rotation.z = grad;
     this.field.shade(x - 1, s + 1, w * 0.9, 1.8, 0.85);
   }
   warning(root, o, rocks) {
     const { x, s, width: w } = o,
       c = this.c,
       m = this.colors;
-    if (o.type === 'rock') {
+    if (o.type === 'rock' && c.city) {
+      const g = group(root, c.center(s) + x, c.floor(s, x), -s);
+      g.rotation.z = c.bank(s);
+      const h = AC_HEIGHT,
+        d = AC_DEPTH;
+      box(g, m.dark, w - 0.32, 0.45, d * 2 - 0.24, 0, 0.18, 0);
+      box(g, m.alloy, w, h - 0.44, d * 2, 0, h * 0.5 + 0.09, 0, 0.085);
+      box(g, m.white, w - 0.04, 0.21, 2 * d, 0, h - 0.105, 0, 0.08);
+      box(g, m.white, w - 0.12, 1.57, 0.09, 0, 1.45, d - 0.04);
+      for (let sign of [-1, 1]) {
+        box(g, m.red, 0.177, 2.09, 0.145, sign * (w / 2 - 0.144), 1.34, d - 0.067);
+        box(g, m.lightWhite, 0.12, 0.3, 0.15, sign * (w / 2 - 0.145), 1.94, d - 0.067);
+        const offset = sign * w * 0.204;
+        mesh(g, new T.CylinderGeometry(0.655, 0.655, 0.095, 20), m.navy, offset, 1.48, d).rotation.x = Math.PI / 2;
+        for (let j = 0; j < 5; j++) {
+          const a = (j * TAU) / 5;
+          box(
+            g,
+            m.glass,
+            0.23,
+            0.46,
+            0.06,
+            offset + Math.sin(a) * 0.345,
+            1.48 + Math.cos(a) * 0.345,
+            d + 0.024,
+          ).rotation.z = -a - 0.34;
+        }
+        for (let n = -3; n < 4; n++) {
+          const x = n * 0.16;
+          box(g, m.alloy, Math.sqrt(0.412 - x * x) * 2, 0.024, 0.041, offset, 1.48 + x, d + 0.071);
+        }
+        mesh(g, new T.CylinderGeometry(0.161, 0.161, 0.07, 10), m.alloy, offset, 1.48, d + 0.077).rotation.x =
+          Math.PI / 2;
+      }
+      mesh(g, new T.PlaneGeometry(w - 0.12, 0.459), this.sign.warning, 0, 0.48, d + 0.018);
+      this.field.shade(x - 0.37, s - 0.91, w * 0.95, 3.64, 0.92);
+    } else if (o.type === 'rock') {
       const rand = rng(s * 33);
-      addRock(rocks, c.center(s) + x, c.y(s, x), -s, w * 0.47, 3.17, w * 0.343, rand);
-      addRock(rocks, c.center(s) + x - w * 0.33, c.y(s, x), -s + 0.61, w * 0.2, 1.83, w * 0.23, rand, 0);
-      addRock(rocks, c.center(s) + x + w * 0.28, c.y(s, x), -s + 0.8, w * 0.226, 1.46, w * 0.23, rand, 0);
+      addRock(rocks, c.center(s) + x, c.floor(s, x), -s, w * 0.47, 3.17, w * 0.343, rand);
+      addRock(rocks, c.center(s) + x - w * 0.33, c.floor(s, x), -s + 0.61, w * 0.2, 1.83, w * 0.23, rand, 0);
+      addRock(rocks, c.center(s) + x + w * 0.28, c.floor(s, x), -s + 0.8, w * 0.226, 1.46, w * 0.23, rand, 0);
       this.field.shade(x - 1, s - 0.46, w, 3.55, 0.78);
       for (let side of [-1, 1]) {
         let off = x + side * (w * 0.45);
-        let y = c.y(s, off);
+        let y = c.floor(s, off);
         box(root, m.red, 0.103, 1.78, 0.105, c.center(s) + off, y + 0.84, -s + 1.1);
         for (let q of [0.86, 1.55]) box(root, m.white, 0.109, 0.24, 0.109, c.center(s) + off, y + q, -s + 1.1);
       }
     } else {
-      const g = group(root, c.center(s) + x, c.y(s, x), -s);
+      const g = group(root, c.center(s) + x, c.floor(s, x), -s);
       g.rotation.z = c.bank(s);
       box(g, m.red, w, 0.86, 0.326, 0, 0.63, 0);
       mesh(g, new T.PlaneGeometry(w, 0.8), this.sign.warning, 0, 0.63, 0.168);
@@ -270,7 +307,7 @@ export class Furniture {
         1.36 + v * (h - 1.27),
         -0.23 * Math.sin(v * 4 + u * 1.6 + s),
       ]),
-      this.sign['flag' + (side > 0 ? 1 : 0)]
+      this.sign['flag' + (side > 0 ? 1 : 0)],
     );
     this.field.line(side * c.width(s), s, side * c.width(s) - 4.5 * c.data.shadeSide, s - 3, 0.66, 0.63);
   }
@@ -293,7 +330,7 @@ export class Furniture {
         const p = vec().lerpVectors(a, b, u);
         return [p.x, p.y + 0.085 + v * (height - 0.12), p.z, side > 0 ? 1 - u : u, v];
       }),
-      banners ? this.sign['fence' + (side === -1 ? 0 : 1)] : this.sign.net
+      banners ? this.sign['fence' + (side === -1 ? 0 : 1)] : this.sign.net,
     );
     if (side === c.data.shadeSide)
       this.field.line(side * c.width(s) - side * 0.5, s, side * c.width(s + len) - side * 0.5, s + len, 0.76, 0.35);
@@ -320,8 +357,12 @@ export class Furniture {
       if (o.type === 'fence' || o.type === 'rock') this.warning(staticProps, o, rocks);
       if (o.type === 'spark') this.field.shade(o.x, o.s, 0.67, 0.65, 0.37);
     }
-    rockMesh(root, rocks, this.rock);
+    if (!c.city) rockMesh(root, rocks, this.rock);
     for (const gate of this.gates) if (here(gate.s)) this.gate(staticProps, gate.s, gate.kind, gate.height);
+    if (c.city) {
+      this.atlas(staticProps);
+      return staticProps;
+    }
     for (let s = start; s < start + CHUNK; s += 6) {
       if (s < -18 || s > c.length + 70) continue;
       const region = c.sector(s)[2];

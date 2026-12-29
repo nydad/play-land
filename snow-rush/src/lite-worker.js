@@ -33,5 +33,5 @@ self.onmessage = ({ data }) => {
   if (view.w !== data.w || view.h !== data.h) view.size(data.w, data.h);
   view.update(data.dt, data.events);
   view.draw();
-  self.postMessage({ type: 'present', generation, roll: view.roll, ms: performance.now() - t });
+  self.postMessage({ type: 'present', generation, roll: view.roll, sling: view.sling, ms: performance.now() - t });
 };

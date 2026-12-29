@@ -10,7 +10,7 @@
 </head>
 <body>
 <main id="game" data-state="menu" aria-label="스노우 러시">
-  <canvas id="world" aria-label="스노보드 레이스"></canvas>
+  <canvas id="world" aria-label="대야 썰매 레이스"></canvas>
   <div id="menu" class="layer">
     <div class="art"></div>
     <div class="shade"></div>
@@ -39,12 +39,21 @@
     </div>
     <div id="run-task" hidden></div>
     <div id="counter"></div>
+    <div id="sling" hidden>
+      <div class="launch-place"><i data-icon="flag"></i><span id="launch-city"></span></div>
+      <div class="launch-guide">
+        <div class="pull-mark"><i></i><i></i></div>
+        <b id="pull-how">아래로 당겼다 놓기</b>
+        <div id="pull-meter"><span id="pull-fill"></span><em id="pull-force">0%</em></div>
+        <div class="launch-note"><span id="pull-key">길게 눌러도 돼요</span><button id="release">바로 출발</button></div>
+      </div>
+    </div>
     <section id="callout" aria-live="polite"><div id="callout-text"></div><span id="callout-sub"></span></section>
     <div id="speed" class="metric"><span id="kmh">0</span><span class="unit">km/h</span><div class="meter" id="speed-band"><i></i></div></div>
     <div id="charge"><div class="boost-label"><i data-icon="bolt"></i><span id="boost-name">BOOST</span><kbd id="boost-key">SHIFT</kbd></div><div class="meter" id="boostbar"><i></i></div><div id="duration"></div></div>
     <div id="guide"></div>
     <div id="mobile-buttons">
-      <div id="directions"><button id="left" aria-label="왼쪽" data-icon="left"></button><button id="right" aria-label="오른쪽" data-icon="right"></button></div>
+      <div id="joystick" role="group" aria-label="원형 조이스틱으로 방향 조절"><span id="thumb"></span></div>
       <button id="jump" aria-label="점프 또는 공중 트릭"><i data-icon="jump"></i><b>점프</b></button>
       <button id="turbo" aria-label="부스트" data-icon="bolt"></button>
     </div>

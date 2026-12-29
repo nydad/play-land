@@ -1,5 +1,5 @@
 // Force a mobile WebGL path on the test GPU. Only the incoming frame
-// intervals are simulated: the renderers, countdown, UI and recovery are real.
+// intervals are simulated: the renderers, slingshot, UI and recovery are real.
 const { tab, testBrowser, assert } = require('./browser.cjs');
 
 async function run() {
@@ -28,22 +28,25 @@ async function run() {
     });
     await page.waitForSelector('#game[data-state="race"][data-render="low"]');
     assert.deepEqual(await page.evaluate(() => where()), at);
-    assert.ok(at[0] < -1);
+    assert.equal(at[2], 0);
+    assert.ok(await page.evaluate(() => engine.race.aiming));
+    await page.mouse.move(195, 340);
+    await page.mouse.down();
+    await page.mouse.move(195, 610);
+    await page.mouse.up();
     await page.evaluate(() => {
       const r = engine.race;
-      r.update(-r.time - 0.5, 0);
-      r.inputBoost();
-      r.update(0.53, 0);
+      if (r.aiming || r.sling.power < 0.99) throw Error('Full pull did not release the sled');
       engine.frame(1 / 60);
     });
-    assert.ok(await page.evaluate(() => engine.race.me.v > 27));
+    assert.ok(await page.evaluate(() => engine.race.me.v > 48));
     await press('#pause');
     await press('#restart');
     await waitRace();
     assert.equal(await page.evaluate(() => engine.mode), 'low');
-    assert.ok(await page.evaluate(() => engine.race.time < -3.2));
+    assert.ok(await page.evaluate(() => engine.race.aiming && !engine.race.tape.ticks));
     check();
-    console.log('OK overload detection, seamless countdown, perfect launch and warm retry');
+    console.log('OK overload detection, slingshot preservation, perfect launch and warm retry');
   } finally {
     await browser.close();
   }

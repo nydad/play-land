@@ -1,12 +1,12 @@
 import { media } from './gfx.js';
 import { clamp } from './course.js';
 
-const scores = ['rush', 'sunrun', 'polar'];
+const scores = ['sparkle', 'bonjour', 'seaside'];
 // Input level matched to the same perceived loudness on the music bus.
-const level = [1, 0.77, 0.81];
+const level = [1, 1, 1];
 
 // Each effect has its own one-shot or continuous source. Steering, air time
-// and speed drive the board and wind independently of the music bus.
+// and speed drive the tub and wind independently of the music bus.
 export class AudioSystem {
   constructor(settings) {
     this.settings = settings;
@@ -58,7 +58,7 @@ export class AudioSystem {
           } catch (e) {
             console.warn('Missing audio clip', file);
           }
-        })
+        }),
       ).then(() => {
         if (this.armed) this.startMusic();
       });
@@ -82,13 +82,14 @@ export class AudioSystem {
     adjust(this.sfx.gain, this.settings.sfx / 100);
     adjust(
       this.music.gain,
-      ((this.state === 'paused' ? 0.09 : this.state === 'results' ? 0.34 : this.state === 'menu' ? 0 : 0.57) *
+      ((this.state === 'paused' ? 0.09 : this.state === 'results' ? 0.34 : this.state === 'menu' ? 0 : 0.69) *
         this.settings.music) /
         100,
-      0.112
+      0.112,
     );
   }
   prepare(id) {
+    id = id % scores.length;
     this.course = id;
     const name = scores[id];
     if (!this.ctx || this.clips[name] || this.pending === name || this.settings.mute) return;
@@ -185,6 +186,11 @@ export class AudioSystem {
       g.disconnect();
     };
   }
+  stretch(n) {
+    if (!this.ctx || n === 0) return;
+    this.tone(162 + n * 38, 232 + n * 39, 0.113, 0.053, 'triangle');
+    if (n === 10) this.tone(620, 1580, 0.31, 0.102, 'sine', 0.017);
+  }
   click(open = true) {
     this.tone(open ? 650 : 780, open ? 1390 : 440, 0.135, 0.109, 'triangle');
   }
@@ -195,12 +201,12 @@ export class AudioSystem {
     if (this.amb) {
       const v = clamp(p.v / 55);
       this.amb.playbackRate.setTargetAtTime(0.79 + 0.53 * v, now, 0.13);
-      this.wind.gain.setTargetAtTime(0.03 + (p.air ? 0.3 : 0.57) * v ** 1.19, now, 0.08);
+      this.wind.gain.setTargetAtTime(0.025 + (p.air ? 0.18 : 0.37) * v ** 1.19, now, 0.08);
       const inside = race.course.sector(p.s)[2] === 'ice';
       this.filter.frequency.setTargetAtTime(inside ? 1860 : 2400 + 4900 * v, now, 0.14);
     }
     if (!p.air && Math.abs(p.carve) > 0.32 && p.v > 10 && now > this.lastTurn) {
-      this.sample('carve', 0.44 + Math.abs(p.carve) * 0.54, 0.84 + 0.31 * Math.random());
+      this.sample('carve', 0.28 + Math.abs(p.carve) * 0.43, 0.84 + 0.31 * Math.random());
       this.lastTurn = now + 0.56;
     }
     for (let e of events) {
@@ -209,10 +215,25 @@ export class AudioSystem {
           this.tone(730, 725, 0.28, 0.19, 'triangle');
           break;
         case 'go':
-          this.tone(1400, 1395, 0.65, 0.29, 'triangle');
-          this.sample('boost', e.perfect ? 0.58 : 0.22, 1.36);
+          if (race.sling) {
+            const force = race.sling.power;
+            this.tone(630 + 92 * force, 72, 0.27, 0.28, 'triangle');
+            this.tone(118, 368, 0.28, 0.14, 'sine', 0.042);
+            this.tone(167, 67, 0.31, 0.18, 'sine', 0.096);
+          } else this.tone(1400, 1395, 0.4, 0.12, 'triangle');
+          this.sample('boost', e.perfect ? 0.35 : 0.17, 1.36);
+          break;
+        case 'bump':
+          this.tone(392, 114, 0.142, 0.198 * e.strength + 0.095, 'triangle');
+          this.tone(162, 83, 0.25, 0.155, 'sine', 0.016);
+          this.sample('hit', 0.2 + 0.33 * e.strength, 1.43);
+          break;
+        case 'roof':
+          this.tone(819, 941, 0.15, 0.103, 'sine');
+          this.tone(1068, 1183, 0.24, 0.11, 'sine', 0.063);
           break;
         case 'hit':
+          this.tone(139, 45, 0.31, 0.32, 'sine');
           this.sample('hit', 1.17, 0.94);
           this.sample('carve', 0.79, 0.71);
           break;
@@ -247,11 +268,11 @@ export class AudioSystem {
         case 'boost':
         case 'pad':
           if (e.rush) {
-            this.sample('boost', 0.8, 0.77);
-            this.sample('boost', 0.36, 1.31);
+            this.sample('boost', 0.52, 0.8);
+            this.sample('boost', 0.19, 1.31);
             this.turboAt = now;
           } else if (now - this.turboAt > 0.43) {
-            this.sample('boost', e.type === 'pad' ? 0.36 : 0.62, e.type === 'pad' ? 1.26 : 1);
+            this.sample('boost', e.type === 'pad' ? 0.23 : 0.42, e.type === 'pad' ? 1.26 : 1);
             this.turboAt = now;
           }
           break;

@@ -26,7 +26,7 @@ for (const name of expected) {
     throw Error('deploy-pages: check the hub card, folder and offline files for ' + name);
   }
 }
-for (const file of ['card.webp', 'assets/riders.webp', 'assets/peak.webp', 'assets/rush.mp3']) {
+for (const file of ['card.webp', 'assets/riders.webp', 'assets/peak.webp', 'assets/seoul.webp', 'assets/paris.webp', 'assets/busan.webp', 'assets/moscow.webp', 'assets/london.webp', 'assets/newyork.webp', 'assets/sydney.webp', 'assets/fuji.webp', 'assets/himalaya.webp', 'assets/sparkle.mp3', 'assets/bonjour.mp3', 'assets/seaside.mp3']) {
   if (!cached.has('./snow-rush/' + file) || !existsSync(path.join(target, 'snow-rush', file))) {
     throw Error('deploy-pages: missing 스노우 러시 file ' + file);
   }

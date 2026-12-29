@@ -1,5 +1,11 @@
 const { tab, options, chromium, assert } = require('./browser.cjs');
 const waitPanel = (page, name) => page.waitForSelector('#panel.' + name);
+async function release(p, press) {
+  assert.ok(await p.evaluate(() => engine.race.aiming && !engine.race.tape.ticks));
+  await press('#release');
+  await p.evaluate(() => engine.frame(1 / 60));
+  assert.ok(await p.evaluate(() => !engine.race.aiming && engine.race.started && engine.race.me.v > 30));
+}
 const fast = (page, seconds = 0, axis = 0) =>
   page.evaluate(
     async ([seconds, axis]) => {
@@ -9,7 +15,7 @@ const fast = (page, seconds = 0, axis = 0) =>
       e.frame(1 / 60);
       await e.view.settled?.();
     },
-    [seconds, axis]
+    [seconds, axis],
   );
 const testAudio = (p, course) =>
   p
@@ -18,12 +24,12 @@ const testAudio = (p, course) =>
       await Promise.all([a.ready, a.scoreReady]);
       return [
         a.ctx?.state,
-        a.bgm?.buffer === a.clips[['rush', 'sunrun', 'polar'][course]],
+        a.bgm?.buffer === a.clips[['sparkle', 'bonjour', 'seaside'][course % 3]],
         Object.keys(a.clips).sort(),
       ];
     }, course)
     .then((a) => {
-      const music = ['rush', 'sunrun', 'polar'][course];
+      const music = ['sparkle', 'bonjour', 'seaside'][course % 3];
       assert.deepEqual(a, ['running', true, ['boost', 'hit', 'wind', 'carve', 'land', music].sort()]);
     });
 
@@ -47,23 +53,34 @@ async function desktop(browser) {
   assert.equal(await val('settings.quality'), 'low');
   assert.equal(await val('settings.motion'), false);
   await press('#choose');
+  assert.equal(await val('panels.choice'), 3);
   await key('ArrowRight');
-  assert.equal(await val('panels.choice'), 1);
+  assert.equal(await val('panels.choice'), 4);
+  await key('ArrowDown');
+  assert.equal(await val('panels.choice'), 7);
   await key('ArrowLeft');
+  await key('ArrowUp');
+  assert.equal(await val('panels.choice'), 3);
   await key('Enter');
   await waitRace();
-  await testAudio(p, 0);
+  await testAudio(p, 3);
   assert.ok(await val('view.worker!=null'));
-  await fast(p, 2.8);
-  await key('Shift');
-  await fast(p, 0.65);
-  assert.ok((await val('race.me.v')) > 28);
+  await p.keyboard.down('Space');
+  await p.waitForTimeout(860);
+  await fast(p);
+  assert.equal(await val('race.sling.power'), 1);
+  assert.equal(await val('race.me.s'), -4.2);
+  await p.keyboard.up('Space');
+  await fast(p);
+  assert.ok((await val('race.me.v')) > 48);
+  await fast(p, 0.66);
+  const initialX = await val('race.me.x');
   await p.keyboard.down('a');
   await p.evaluate(() => {
     for (let i = 0; i < 6; i++) engine.frame(1 / 60);
   });
   await p.keyboard.up('a');
-  assert.ok((await val('race.me.x')) < -0.4);
+  assert.ok((await val('race.me.x')) < initialX - 0.4);
   await key('Space');
   await fast(p, 0.14);
   await key('Space');
@@ -90,19 +107,20 @@ async function desktop(browser) {
   assert.equal(await val('settings.motion'), true);
   await key('r');
   await waitRace();
-  assert.equal(await val('race.me.s'), 0);
+  assert.ok(await val('race.aiming && engine.race.me.s === 0'));
   await p.evaluate(() => window.dispatchEvent(new Event('blur')));
   await waitPanel(p, 'paused');
   await press('#resume');
   assert.equal(await val('state'), 'race');
+  await release(p, press);
   await fast(p, 110);
   await waitPanel(p, 'results');
   await p.waitForTimeout(1160);
   await shot('ui-result');
-  assert.ok((await val('best[0].time')) > 40);
-  assert.ok((await val('stars[0]')) & 1);
+  assert.ok((await val('best[3].time')) > 30);
+  assert.ok((await val('stars[3]')) & 1);
   assert.equal(await val('reward.outfits[0].need'), 1);
-  const pb = await val('best[0].time');
+  const pb = await val('best[3].time');
   await press('#prize');
   await press('[data-suit="1"]');
   await shot('ui-gear');
@@ -112,26 +130,39 @@ async function desktop(browser) {
   await press('#home');
   assert.equal(await val('state'), 'menu');
   await p.reload();
-  assert.equal(await val('best[0].time'), pb);
+  assert.equal(await val('best[3].time'), pb);
   assert.equal(await val('kit'), 1);
   await press('#choose');
   await shot('ui-courses');
+  await press('[data-area="1"]');
+  assert.equal(await val('panels.choice'), 6);
+  await press('[data-area="2"]');
+  assert.equal(await val('panels.choice'), 9);
+  await press('[data-num="10"]');
+  assert.equal(await val('panels.choice'), 10);
+  await press('[data-num="9"]');
+  await press('[data-area="3"]');
+  assert.equal(await val('panels.choice'), 0);
+  await press('[data-area="0"]');
+  await press('[data-num="3"]');
   await press('#launch');
   await waitRace();
+  await release(p, press);
   assert.equal(await val('view.kit'), 1);
   assert.ok(traffic.includes('assets/riders-1.webp'));
   await fast(p, 10);
   await shot('ui-rider');
   await fast(p, 94);
   await waitPanel(p, 'results');
-  await press('#next');
-  await waitRace();
-  await testAudio(p, 1);
-  await fast(p, 117);
-  await press('#next');
-  await waitRace();
-  await testAudio(p, 2);
-  await fast(p, 148);
+  for (const course of [4, 5, 6, 7, 8, 9, 10, 11, 0, 1, 2]) {
+    await press('#next');
+    await waitRace();
+    assert.equal(await val('race.id'), course);
+    await testAudio(p, course);
+    await release(p, press);
+    await fast(p, 165);
+    await waitPanel(p, 'results');
+  }
   await press('#next');
   await waitPanel(p, 'courses');
   assert.equal(await val('panels.choice'), 2);
@@ -140,8 +171,8 @@ async function desktop(browser) {
   await shot('ui-awards');
   await key('Escape');
   check();
-  assert.equal(await val('best.filter(Boolean).length'), 3);
-  console.log('OK desktop controls, audio mixer x3, PB, outfit, pause, next and persistence');
+  assert.equal(await val('best.filter(Boolean).length'), 12);
+  console.log('OK desktop slingshot, audio on all twelve courses, PB, outfit, pause, next and persistence');
   await p.close();
 }
 async function touch(browser, forceSync = false) {
@@ -161,7 +192,7 @@ async function touch(browser, forceSync = false) {
   await press('#play');
   await waitRace();
   assert.equal(await p.evaluate(() => !!engine.view.worker), !forceSync);
-  await testAudio(p, 0);
+  await testAudio(p, 3);
   await shot(forceSync ? 'ui-sync' : 'ui-start');
   const client = await p.context().newCDPSession(p);
   const point = async (id, n) => {
@@ -169,19 +200,27 @@ async function touch(browser, forceSync = false) {
     return { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2), id: n };
   };
   const send = (type, ...touchPoints) => client.send('Input.dispatchTouchEvent', { type: 'touch' + type, touchPoints });
-  await fast(p, 2.8);
-  await press('#turbo');
-  await fast(p, 0.68);
+  await send('Start', { id: 0, x: 195, y: 342 });
+  await send('Move', { id: 0, x: 195, y: 570 });
+  assert.equal(await p.evaluate(() => engine.race.sling.power), 1);
+  await send('End');
+  await fast(p, 0.66);
   assert.ok(await p.evaluate(() => engine.race.me.v > 27));
-  const left = await point('left', 0),
+  const center = await point('joystick', 0),
     jump = await point('jump', 1);
-  await send('Start', left);
+  const initial = await p.evaluate(() => ({ x: engine.race.me.x, deck: engine.race.me.deck }));
+  const radius = (await p.locator('#joystick').boundingBox()).width * 0.335;
+  const left = { ...center, x: Math.round(center.x - radius) };
+  await send('Start', center);
+  await send('Move', { ...center, x: Math.round(center.x - radius * 0.5) });
+  assert.ok(await p.evaluate(() => engine.axis() < -0.25 && engine.axis() > -0.65));
+  await send('Move', left);
   await send('Start', left, jump);
   assert.equal(await p.evaluate(() => engine.axis()), -1);
   await p.evaluate(() => {
     for (let n = 0; n < 8; n++) engine.frame(1 / 60);
   });
-  assert.ok(await p.evaluate(() => engine.race.me.x < -0.4 && engine.race.me.y > 0.6));
+  assert.ok(await p.evaluate(({ x, deck }) => engine.race.me.x < x - 0.4 && engine.race.me.y > deck + 0.6, initial));
   await send('End');
   assert.equal(await p.evaluate(() => engine.axis()), 0);
   await press('#jump');
@@ -193,9 +232,12 @@ async function touch(browser, forceSync = false) {
   await send('End');
   await fast(p, 0.06);
   assert.equal(await p.evaluate(() => engine.race.stats.jumps), 2);
+  await press('#turbo');
+  assert.equal(await p.evaluate(() => engine.race.stats.boosts), 1);
   await press('#pause');
   await press('#restart');
   await waitRace();
+  await release(p, press);
   await fast(p, 4.02);
   await press('#pause');
   await press('#home');
@@ -204,14 +246,14 @@ async function touch(browser, forceSync = false) {
   assert.deepEqual(traffic, ['SnowRush.html']);
   check();
   console.log(
-    'OK multitouch steer + jump, flip, swipe, pause, ' + (forceSync ? 'single-thread' : 'offscreen') + ' offline play'
+    'OK multitouch steer + jump, flip, swipe, pause, ' + (forceSync ? 'single-thread' : 'offscreen') + ' offline play',
   );
   await p.close();
 }
 async function layout(browser) {
   const { page: p, press, shot, check } = await tab(browser, { width: 390, height: 844, touch: true });
   await p.evaluate(() => {
-    engine.stars = [31, 25, 17];
+    engine.stars = engine.stars.map((_, i) => [31, 25, 17][i % 3]);
     engine.kit = 1;
     engine.badgeCount();
   });

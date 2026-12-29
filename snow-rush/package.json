@@ -1,7 +1,7 @@
 {
   "name": "snow-rush",
-  "version": "1.0.0",
-  "description": "Snow Rush — Alpine penguin board racing",
+  "version": "2.0.0",
+  "description": "Snow Rush — Six-player rooftop sled racing with five AI rivals",
   "scripts": {
     "build": "node scripts/build.mjs",
     "dev": "node scripts/build.mjs --debug && node scripts/serve.mjs",

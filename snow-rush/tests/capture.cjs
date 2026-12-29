@@ -3,12 +3,18 @@
 // build, including its live controls. Nothing in this file ships on the web.
 const { tab, options, chromium, assert, installDriver } = require('./browser.cjs');
 const fs = require('node:fs');
-const fps = 30;
+const fps = 24;
 const cuts = [
-  [0, -99, 244], // camera orbit, countdown and the pack
-  [1, 294, 128], // first jump to Red Bridge
-  [2, 1068, 116], // MAX RUSH and Aurora Ridge
-  [0, 877, 116], // last jump, finish, board salute
+  [3, -31, 122], // Seoul, pull and release, contact, trick landing
+  [4, 25, 57], // Paris, golden hour
+  [5, 582, 50], // Busan night
+  [6, 12, 46], // Moscow
+  [7, 21, 55], // London clock tower
+  [8, 19, 55], // New York
+  [9, 58, 62], // Sydney harbour
+  [10, 206, 60], // Mount Fuji
+  [11, 219, 65], // High pass and suspension bridge
+  [3, 676, 81], // Seoul finish
 ];
 async function run() {
   const [index = 'all', dims = '1280x720', count = '0'] = process.argv.slice(2);
@@ -16,7 +22,7 @@ async function run() {
   const browser = await chromium.launch({ ...options, args: [...options.args, '--disable-breakpad'] });
   try {
     for (const [n, [id, first, frames]] of cuts.entries()) {
-      if (index !== 'all' && +index !== n) continue;
+      if (index !== 'all' && !index.split(',').map(Number).includes(n)) continue;
       const folder = 'artifacts/footage/' + n;
       fs.mkdirSync(folder, { recursive: true });
       const { page: p, check, press, waitRace } = await tab(browser, { width, height });
@@ -38,6 +44,7 @@ async function run() {
           let last = 0;
           const times = new WeakMap();
           window.videoNotes = [];
+          window.videoStates = [];
           // Align CSS keyframes to the same clock as the fixed-step simulation.
           function sync(time) {
             for (const a of document.getAnimations()) {
@@ -56,10 +63,32 @@ async function run() {
           };
           const tick = (frame, visible) => {
             last = frame;
-            const axis = drive(r);
+            if (frame < 0) {
+              const power = Math.min(1, Math.max(0, (frame + 28) / 20));
+              if (frame >= -28) {
+                e.control.pull = { id: 0, drag: true, power, direction: 0 };
+              }
+              r.aim(power, 0);
+            }
+            if (frame === 0) {
+              e.control.pull = null;
+              r.release(1, 0);
+            }
+            const axis = frame < 0 ? 0 : drive(r);
             if (r.charge === 1 && !r.me.boost) r.inputBoost();
-            if (visible) e.frame(dt, axis);
-            else {
+            if (visible) {
+              e.frame(dt, axis);
+              const { s, v, carve, air } = r.me;
+              window.videoStates.push({
+                s,
+                v,
+                carve,
+                air,
+                sling: r.sling,
+                aiming: r.aiming,
+                ice: r.course.sector(s)[2] === 'ice',
+              });
+            } else {
               r.update(dt, axis);
               const es = r.popEvents();
               if (frame > first - 2 * fps) {
@@ -69,13 +98,13 @@ async function run() {
             }
             if (visible || frame > first - 2 * fps) sync(frame / fps);
           };
-          for (let i = -99; i < first; i++) tick(i, false);
+          for (let i = -31; i < first; i++) tick(i, false);
           window.drawNext = (i) => {
             tick(first + i, true);
             return [i, r.time.toFixed(2), r.place, Math.round(r.me.v * 3.6), e.state];
           };
         },
-        [first, fps]
+        [first, fps],
       );
       const now = Date.now();
       for (let f = 0; f < (+count || frames); f++) {
@@ -88,8 +117,9 @@ async function run() {
       }
       fs.writeFileSync(
         folder + '/events.json',
-        JSON.stringify(await p.evaluate(() => window.videoNotes.filter((x) => x.at >= 0)))
+        JSON.stringify(await p.evaluate(() => window.videoNotes.filter((x) => x.at >= 0))),
       );
+      fs.writeFileSync(folder + '/states.json', JSON.stringify(await p.evaluate(() => window.videoStates)));
       check();
       await p.close();
     }

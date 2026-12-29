@@ -1,5 +1,6 @@
 import { rng, clamp, smooth, lerp, TAU } from './course.js';
 import { poly, line } from './primitives.js';
+import { CityRun, paintCityObject } from './city2d.js';
 
 // CPU renderer for devices with no accelerated WebGL. The same 3D racing
 // surface is projected into strips; rider poses are baked from RiderModel.
@@ -25,7 +26,7 @@ function decorations(c) {
     let region = c.sector(s)[2];
     if (region === 'bridge' || region === 'ice') continue;
     for (let side of [-1, 1]) {
-      let outside = region === 'ridge' && side === (c.id === 1 ? -1 : 1);
+      let outside = region === 'ridge' && side === (c.zone === 1 ? -1 : 1);
       if (outside) continue;
       const walls = region === 'canyon' || region === 'ridge';
       if ((walls && r() < 0.79) || r() < 0.16) {
@@ -80,14 +81,32 @@ function decorations(c) {
         if (event && s % 48 === 0 && s > 0) add(s, x + side * 0.77, 'light', { side });
       }
       if (bridge || ice) add(s, x, 'rail', { side, bridge, st });
-      if ((bridge || ice || c.id === 2) && s % 18 === 0) add(s, x, 'beacon', { side });
+      if ((bridge || ice || c.zone === 2) && s % 18 === 0) add(s, x, 'beacon', { side });
+    }
+  }
+  // Small, recognisable landmarks flank the route. No extra textures
+  // are allocated for the original three alpine tracks.
+  const fuji = c.data.sky === 'fuji',
+    himalaya = c.data.sky === 'himalaya';
+  if (fuji || himalaya) {
+    for (let i = 0, s = 12; s < c.length + 50; i++, s += 19) {
+      const zone = c.sector(s)[2];
+      if (zone === 'ice' || zone === 'bridge') continue;
+      const side = i % 2 ? 1 : -1;
+      if (fuji) {
+        for (let sign of [-1, 1]) add(s, sign * (w(s) + 0.84), 'stoneLamp', { offset: 0.17, h: 3.88 });
+        if (i % 3 === 1) add(s + 3, side * (w(s) + 6.8), 'torii', { offset: 0.3, h: 9 });
+      } else {
+        if (i % 3 === 0) add(s, side * (w(s) + 3.4), 'stupa', { offset: 0.27, h: 8.75 });
+        if (i % 5 === 2 && !c.gates.some((a) => Math.abs(a.s - s) < 22)) add(s, 0, 'bunting', { offset: 14.2 });
+      }
     }
   }
   for (let s of [
     [96, 390, 1120, 1572],
     [92, 848, 1743, 2130],
     [74, 286, 1120, 1908, 2635],
-  ][c.id])
+  ][c.zone])
     add(s, 0, 'cable');
   for (const { s, kind, height } of c.gates) add(s, 0, 'gate', { label: kind, height });
   return items.sort((a, b) => a.s - b.s);
@@ -95,7 +114,14 @@ function decorations(c) {
 export class TrackPainter {
   configure(c) {
     this.id = c.id;
+    this.zone = c.zone;
     this.course = c;
+    this.city = c.data.city ? new CityRun(c) : null;
+    if (this.city) {
+      this.items = this.city.items;
+      this.props = this.ridges = [];
+      return;
+    }
     const objects = decorations(c),
       land = (o) => ['fir', 'cabin', 'stone', 'crag'].includes(o.type);
     this.items = objects.filter((o) => !land(o));
@@ -105,6 +131,8 @@ export class TrackPainter {
   resetState(race) {
     this.race = race;
     this.course = race.course;
+    this.height = null;
+    this.launchFade = this.pull = 0;
     this.spray = [];
     this.records = race.riders.map(() => []);
     this.shakes = 0;
@@ -133,15 +161,32 @@ export class TrackPainter {
     const fov =
       lerp(48 + stance * 12, 58 + 10 * speed + 5 * kick + 5.9 * p.rushEase * perspective + stance * 11, start) -
       end * 8;
+    this.pull = r.aiming ? clamp(-s / 4.2) : (this.pull || 0) * Math.exp(-18 * dt);
+    const aiming = r.aiming ? 1 : this.launchFade * Math.exp(-9 * dt) || 0;
+    this.launchFade = aiming;
     this.lens = (this.h * 0.5) / Math.tan((fov * Math.PI) / 360);
     this.back = lerp(5.02 + stance * 0.72, 5.84 + stance * 1.13 + speed * 0.45, start);
+    this.back += 0.7 * aiming + this.pull * (0.77 + 0.2 * stance) + (this.city ? 0.37 : 0);
     this.theta = Math.atan((c.center(s + 18) - c.center(s - 6)) / 24);
     this.sin = Math.sin(this.theta);
     this.cos = Math.cos(this.theta);
     this.slope = (c.base(s + 16) - c.base(s - 6)) / 22;
-    this.pitch = Math.atan(this.slope * this.cos) - 0.156 + 0.016 * speed - 0.025 * stance - (1 - start) * 0.031;
+    this.pitch =
+      Math.atan(this.slope * this.cos) -
+      0.156 -
+      (this.city ? 0.014 : 0) -
+      aiming * 0.016 +
+      0.016 * speed -
+      0.025 * stance -
+      (1 - start) * 0.031;
     this.cosP = Math.cos(this.pitch);
     this.sinP = Math.sin(this.pitch);
+    // Keep both launch posts inside the safe part of narrow phones.
+    // Ease the camera back to its race position after release.
+    if (aiming) {
+      const clearance = (this.lens * 6.74) / this.w + (3.19 + (p.deck || 0)) * this.sinP;
+      this.back += aiming * Math.max(0, clearance / this.cosP - this.back);
+    }
     this.cameraY =
       c.base(s) +
       p.x * c.bank(s) +
@@ -153,12 +198,35 @@ export class TrackPainter {
       p.onRamp * 0.47 -
       (0.46 + 0.26 * stance) * (1 - start) -
       p.land * 0.12;
+    this.cameraY += (0.16 + stance * 0.19) * aiming + this.pull * 0.22;
+    if (this.city) {
+      // Ground can drop five metres in a single step. Use the absolute rider
+      // altitude for the follow spring so crossing a lip never kicks the lens.
+      const altitude = (p.deck || 0) + p.y;
+      const target = altitude - 0.29 * Math.max(0, altitude - 5.8) + 0.38;
+      const height = this.height;
+      this.height =
+        height == null || !dt ? target : height + (target - height) * (1 - Math.exp(-dt * (height > target ? 16 : 24)));
+      this.cameraY += this.height - p.y * 0.69;
+    }
     this.x0 = c.center(s);
     this.offset = p.x * 0.977 - p.vx * 0.041 + 0.32 * (1 - stance * 0.57) * (1 - start);
-    this.roll = perspective * (p.carve * 0.049 + 0.47 * c.bank(s) + r.shake * Math.cos(r.time * 80) * 0.045);
+    this.offset -= p.x * aiming * (0.43 - stance * 0.15);
+    this.roll =
+      (1 - aiming) * perspective * (p.carve * 0.049 + 0.47 * c.bank(s) + r.shake * Math.cos(r.time * 80) * 0.045);
     this.bx = this.w * 0.5 + this.h * r.shake * 0.018 * Math.sin(r.time * 82) * perspective;
     this.by = this.h * 0.5 + this.h * r.shake * 0.013 * Math.cos(r.time * 64) * perspective;
     this.rampState = !!p.onRamp;
+    if (r.aiming) {
+      const peg = (x) => this.project(0, x, this.city ? c.deck(0, x) : 0);
+      this.sling = {
+        left: peg(-2.8),
+        right: peg(2.8),
+        rider: this.project(s, p.x, (p.deck || 0) + p.y + p.onRamp),
+        w: this.w,
+        h: this.h,
+      };
+    } else this.sling = null;
     for (let a of r.riders) {
       const list = this.records[a.id];
       if (!list.length || a.s - list[list.length - 1].s > 0.54) {
@@ -168,7 +236,8 @@ export class TrackPainter {
           air: !!a.air || a.onRamp > 0.05,
           blue: a.boostEase,
           gold: a.rush,
-          alt: a.y + a.onRamp,
+          deck: a.deck || 0,
+          alt: (a.deck || 0) + a.y + a.onRamp,
         });
         if (list.length > 42) list.shift();
       }
@@ -195,9 +264,9 @@ export class TrackPainter {
       const side = -p.carve,
         sz = r();
       this.spray.push({
-        x: p.x + 0.29 - 0.49 * p.carve + (r() - 0.5) * 0.44,
+        x: p.x - 0.44 * p.carve + (r() - 0.5) * 1.09,
         s: p.s - r() * 0.83,
-        y: p.y + p.onRamp + 0.1,
+        y: (p.deck || 0) + p.y + p.onRamp + 0.1,
         dx: (r() - 0.5) * (big ? 16 : 6) + side * 6 * r(),
         dy: r() * (big ? 5.8 : 1.95 + Math.abs(side) * 2.1),
         ds: p.v * (0.08 + 0.47 * r()),
@@ -217,7 +286,7 @@ export class TrackPainter {
     const dz = this.back + z * this.cos + x * this.sin,
       dy = c.base(s) - this.cameraY;
     const depth = dz * this.cosP + dy * this.sinP;
-    const k = this.lens / Math.max(1, depth);
+    const k = this.lens / Math.max(this.city ? 0.18 : 1, depth);
     return {
       s,
       k,
@@ -243,7 +312,8 @@ export class TrackPainter {
       h = this.h;
     g.save();
     let rows = segments.map((d) => this.sample(s + d));
-    this.drawFloor(rows);
+    if (this.city) this.city.paint(this, rows);
+    else this.drawFloor(rows);
     this.railsAndTracks(rows);
     // Sort all vertical silhouettes together, including other racers.
     const batch = [];
@@ -253,9 +323,10 @@ export class TrackPainter {
       batch.push(o);
     }
     for (let o of c.items) {
-      if (o.s < s - 5.5 || o.s > s + CUT || o.used) continue;
+      if (o.s > s + CUT) break;
+      if (o.s < s - 5.5 || o.used) continue;
       // Workers receive poses, not the complete per-item pickup bitset.
-      // A passed bolt is behind the board and must never pop over the rider.
+      // A passed bolt is behind the sled and must never pop over the rider.
       if (o.type === 'ramp' || o.type === 'pad' || (o.type === 'spark' && o.s <= s)) continue;
       batch.push(o);
     }
@@ -276,7 +347,19 @@ export class TrackPainter {
       }
       if (alpha < 0.025) continue;
       g.globalAlpha = alpha;
-      this.object(row, o);
+      if (!this.city) this.object(row, o);
+      else {
+        const clip = this.city.cover(this, row, o);
+        if (clip <= 0) continue;
+        if (clip < h) {
+          g.save();
+          g.beginPath();
+          g.rect(0, 0, w, clip);
+          g.clip();
+        }
+        if (!paintCityObject(this, row, o)) this.object(row, o);
+        if (clip < h) g.restore();
+      }
     }
     g.globalAlpha = 1;
     for (let q of this.spray) {
@@ -290,7 +373,7 @@ export class TrackPainter {
           a.x - sz * 0.5,
           a.y - sz * 0.5,
           sz,
-          sz
+          sz,
         );
       else circ(g, a.x, a.y, sz * 0.66, sz * 0.52, q.blue ? (q.gold ? '#ffcf24' : '#46f7ff') : '#ffffff');
     }
@@ -301,7 +384,7 @@ export class TrackPainter {
       r = this.race;
     this.ground.paint(this, rows);
     for (const side of [-1, 1]) {
-      g.fillStyle = this.id === 2 ? '#39faffb8' : '#0089d573';
+      g.fillStyle = this.zone === 2 ? '#39faffb8' : '#0089d573';
       g.beginPath();
       for (let i = 0; i < rows.length; i++) {
         const { x, y, w, k, b, depth } = rows[i];
@@ -349,15 +432,16 @@ export class TrackPainter {
             b = this.project(q.s, q.x, q.alt + 0.13);
           g.globalAlpha = p.blue * 0.87 * clamp(1 - (r.me.s - q.s) / 8);
           for (let s of [-1, 1]) {
-            const x0 = a.x + (0.25 + s * 0.24) * a.k,
-              x1 = b.x + (0.25 + s * 0.24) * b.k;
+            const x0 = a.x + s * 0.44 * a.k,
+              x1 = b.x + s * 0.44 * b.k;
             line(g, p.gold ? '#ffb106cd' : '#00ecffb3', b.k * 0.19, x0, a.y + 1, x1, b.y);
             line(g, p.gold ? '#fff69b' : '#e4ffff', b.k * 0.064, x0, a.y + 1, x1, b.y);
           }
         }
         if (p.air || q.air || p.s < r.me.s - 5.27) continue;
-        const a = this.project(p.s, p.x),
-          b = this.project(q.s, q.x);
+        if (Math.abs(p.deck - q.deck) > 1.6) continue;
+        const a = this.project(p.s, p.x, p.deck),
+          b = this.project(q.s, q.x, q.deck);
         g.globalAlpha = clamp(i / path.length + 0.07) * 0.65;
         line(g, p.gold ? '#ffb51499' : p.blue > 0.38 ? '#27d9ff99' : '#578bc555', b.k * 0.58, a.x, a.y, b.x, b.y);
         for (let s of [-1, 1]) line(g, '#ecfeffca', b.k * 0.082, a.x + s * a.k * 0.29, a.y, b.x + s * b.k * 0.29, b.y);
@@ -390,7 +474,7 @@ export class TrackPainter {
           x - size * 0.602,
           y - k * 4.33,
           size * 1.21,
-          k * 4.65
+          k * 4.65,
         );
         for (let side of [1, -1]) {
           line(g, '#ff3034', k * 0.127, x + size * 0.44 * side, y, x + size * 0.44 * side, y - k * 1.74);
@@ -451,7 +535,7 @@ export class TrackPainter {
           x + (side < 0 ? -1.31 * k : 0),
           y - height,
           1.25 * k,
-          height - 1.04 * k
+          height - 1.04 * k,
         );
         break;
       }
@@ -463,6 +547,26 @@ export class TrackPainter {
         g.scale(-side, 1);
         g.drawImage(A.turn, -2.14 * k, -3.1 * k, 4.28 * k, 1.68 * k);
         g.restore();
+        break;
+      }
+      case 'stoneLamp':
+      case 'torii':
+      case 'stupa': {
+        const img = A[o.type];
+        const hh = k * o.h,
+          ww = (hh * img.width) / img.height;
+        if (x + ww * 0.5 < 0 || x - ww * 0.5 > w) break;
+        g.save();
+        g.imageSmoothingEnabled = true;
+        g.drawImage(img, x - ww * 0.5, y - hh, ww, hh);
+        if (o.type === 'stoneLamp') g.drawImage(A.gold, x - 1.8 * k, y - hh * 0.73 - 1.8 * k, 3.6 * k, 3.6 * k);
+        g.restore();
+        break;
+      }
+      case 'bunting': {
+        const radius = q.w * k + 1.24 * k;
+        for (const sign of [-1, 1]) line(g, '#4e3734', k * 0.14, x + sign * radius, y, x + sign * radius, q.y);
+        g.drawImage(A.bunting, x - radius, y - 0.37 * k, 2 * radius, 4.8 * k);
         break;
       }
       case 'cable': {
@@ -505,7 +609,7 @@ export class TrackPainter {
       }
       case 'arch': {
         const half = q.w * k + k * 0.84,
-          col = this.id === 1 ? '#b42622' : '#095899';
+          col = this.zone === 1 ? '#b42622' : '#095899';
         for (let sign of [-1, 1]) {
           const px = x + sign * half;
           line(g, col, 1.14 * k, px, y - sign * q.b * half, px, y - 18 * k);
@@ -652,26 +756,29 @@ export class TrackPainter {
       t = this.race.time,
       v = this.race.me.v;
     const x = q.x + p.x * k,
-      y = q.y - (p.x * q.b + p.onRamp) * k;
+      y = q.y - (p.x * q.b + p.onRamp + (p.deck || 0) + p.y) * k;
     if (x < -k * 2 || x > this.w + k * 2) return;
-    // Board contact shadows stay in place while the penguin is airborne.
+    // The jumper's altitude is absolute over the street. Cast onto the
+    // roof below, also for ghosts recorded in world coordinates.
+    const air = Math.max(0, p.y + (p.deck || 0) - (this.city ? this.course.deck(p.s, p.x) : 0));
+    const foot = y + air * k;
     if (p.ghost) g.globalAlpha *= p.alpha * 0.73;
     g.save();
-    g.globalAlpha *= clamp(0.9 - p.y * 0.08);
+    g.globalAlpha *= clamp(0.9 - air * 0.08);
     g.drawImage(
       this.sprites.shadow,
-      x - k * 1.26 - this.course.data.shadeSide * k * (1 + p.y * 0.53),
-      y - 0.28 * k,
+      x - k * 1.26 - this.course.data.shadeSide * k * (1 + air * 0.53),
+      foot - 0.28 * k,
       k * 2.76,
-      k * 0.94
+      k * 0.94,
     );
-    g.globalAlpha *= clamp(1 - p.y * 0.76);
-    g.drawImage(this.sprites.shadow, x - k * 1.23, y - k * 0.43, 2.48 * k, 0.97 * k);
+    g.globalAlpha *= clamp(1 - air * 0.76);
+    g.drawImage(this.sprites.shadow, x - k * 1.23, foot - k * 0.43, 2.48 * k, 0.97 * k);
     g.restore();
     let row = Math.round(2 + 2 * p.carve),
       col = Math.floor(t * 23 + 1024) % 8;
-    let rotate = -q.b + 0.11 * p.carve + p.hit * Math.cos(p.hit * 9) * 1.07;
-    let pos = y - (p.y + 0.91) * k,
+    let rotate = -q.b + 0.11 * p.carve + (p.bump || 0) * (p.bumpSide || 0) * 0.26 + p.hit * Math.cos(p.hit * 9) * 1.07;
+    let pos = y - 0.91 * k,
       size = k * 3.29;
     if (p.id) {
       row = 9;

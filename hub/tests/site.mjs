@@ -140,7 +140,7 @@ try {
     check('스노우 러시 page, styles, renderer, courses, rider and audio are stored without the standalone build',
       rushPage.includes('class="hub-back" href="../"') && rushLinks.length === 2 &&
       ['', 'card.webp', ...rushLinks, ...['riders.webp', 'peak.webp', 'sunset.webp', 'night.webp',
-        'rush.mp3', 'sunrun.mp3', 'polar.mp3'].map(asset => 'assets/' + asset)]
+        'seoul.webp', 'paris.webp', 'busan.webp', 'moscow.webp', 'london.webp', 'newyork.webp', 'sydney.webp', 'fuji.webp', 'himalaya.webp', 'sparkle.mp3', 'bonjour.mp3', 'seaside.mp3'].map(asset => 'assets/' + asset)]
         .every(file => rushFiles.includes('./snow-rush/' + file)) &&
       !rushFiles.some(file => /og\.jpg|SnowRush\.html/.test(file)) && !existsSync(path.join(dist, 'snow-rush', 'SnowRush.html')));
     const manifest = readFileSync(path.join(dist, 'manifest.webmanifest'), 'utf8');
@@ -302,6 +302,9 @@ try {
       await page.locator('#ok').click();
       await page.locator('#play').click();
       await page.waitForSelector('#game[data-state="race"]');
+      await page.waitForSelector('#sling');
+      await page.locator('#release').click();
+      await page.waitForFunction(() => Number(document.querySelector('#kmh').textContent) > 70);
       await page.locator('#pause').click();
       await page.locator('#home').click();
       await page.locator('.hub-back').click();
@@ -416,6 +419,7 @@ try {
       await direct.setOffline(true);
       const reply = await tab.reload();
       await tab.locator('#choose').click();
+      await tab.locator('[data-area="3"]').click();
       await tab.locator('.course[data-num="2"]').click();
       await tab.locator('#launch').click();
       const launched = Date.now();

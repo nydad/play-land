@@ -12,12 +12,28 @@ const { chromium, options } = require('./browser.cjs');
       if (!m.text().includes('ReadPixels')) console.log(m.type(), m.text().slice(0, 3000));
     });
     let img = {};
-    for (let f of ['firs', ['peak', 'sunset', 'night'][id]])
+    for (let f of [
+      'firs',
+      [
+        'peak',
+        'sunset',
+        'night',
+        'seoul',
+        'paris',
+        'busan',
+        'moscow',
+        'london',
+        'newyork',
+        'sydney',
+        'fuji',
+        'himalaya',
+      ][id],
+    ])
       img[f + '.webp'] = 'data:image/webp;base64,' + fs.readFileSync('assets/' + f + '.webp').toString('base64');
     await page.setContent(
       '<!doctype html><style>@font-face{font-family:Race;font-style:italic;font-weight:800;src:url(data:font/woff2;base64,' +
         fs.readFileSync('assets/racing.woff2').toString('base64') +
-        ')}body{margin:0}</style>'
+        ')}body{margin:0}</style>',
     );
     await page.evaluate((arg) => (window.packed = arg), img);
     await page.addScriptTag({
@@ -30,6 +46,7 @@ const { chromium, options } = require('./browser.cjs');
       const options =
         {
           intro: { time: -3.29 },
+          aim: { time: -0.001 },
           boost: { boost: 1, boostEase: 1, v: 57.9 },
           jump: { air: 0.5, hang: 1.3, y: 4, v: 45, vy: 1.5, spin: 3.5 },
           left: { x: -6, carve: -1, vx: -10 },

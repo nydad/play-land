@@ -1,7 +1,7 @@
 const { tab, testBrowser, assert } = require('./browser.cjs');
 const { installDriver } = require('./browser.cjs');
 async function run() {
-  const [quality = 'low', dims = '390x844', course = '0', wear = '1'] = process.argv.slice(2);
+  const [quality = 'low', dims = '390x844', course = '3', wear = '1'] = process.argv.slice(2);
   const [width, height] = dims.split('x').map(Number);
   const browser = await testBrowser();
   try {
@@ -10,22 +10,24 @@ async function run() {
       ([q, c, k]) => {
         engine.course = +c;
         engine.kit = +k;
-        engine.stars = [0, 1, 0];
+        engine.stars = engine.stars.map((_, i) => Number(i === 1));
         engine.settings.quality = q;
       },
-      [quality, course, wear]
+      [quality, course, wear],
     );
     const snap = async (tag) => shot('review-' + quality + '-' + course + '-' + dims + '-' + tag);
     const evaluate = (expr) => p.evaluate('engine.' + expr);
     await press('#play');
     await waitRace();
     await snap('start');
+    await press('#release');
+    assert.equal(await evaluate('race.aiming'), false);
     await installDriver(p);
     console.log(
       'run',
       await p.evaluate(() => {
         const r = engine.race;
-        while (!r.done) {
+        while (!r.done && r.time < 180) {
           const x = drive(r);
           if (r.charge === 1 && !r.me.boost) r.inputBoost();
           r.update(1 / 60, x);
@@ -34,7 +36,7 @@ async function run() {
         r.update(1.68, 0);
         engine.frame(0.016);
         return [r.me.finish, r.finishPlace, r.stats.tricks, r.tape.marks.length, r.tape.index.length];
-      })
+      }),
     );
     assert.equal(await evaluate('mode'), quality);
     const save = await p.evaluate(() => localStorage.getItem('snowRush.save.v1'));
@@ -87,7 +89,8 @@ async function run() {
     await press('#retry');
     await waitRace();
     await snap('retry');
-    assert.equal(await evaluate('race.time'), -3.3);
+    assert.ok(await evaluate('race.aiming && !engine.race.started && !engine.race.tape.ticks'));
+    assert.ok(await evaluate('race.me.s === 0'));
     check();
     console.log('OK replay, frame seeking, slow motion, record integrity and reset', quality, dims);
   } finally {

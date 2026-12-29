@@ -2,6 +2,7 @@ import * as T from 'three';
 import { group, mesh, box, beam, tube, grid, vec, matte, plain, batch, geometry, sheet, glowMap } from './gfx.js';
 import { clamp, lerp, rng, TAU } from './course.js';
 import { CHUNK, fieldHeight, fogGLSL, fogUniforms } from './terrain.js';
+import { AsianPeaks, isAsianPeak } from './asian-peaks.js';
 
 // The cableways, suspension spans and glacier caves all belong to authored
 // race sectors. Repeating metres and lights are aligned across chunk seams.
@@ -12,7 +13,7 @@ export class Scenery {
     this.m = furniture.colors;
     this.paint = furniture.coat;
     this.iceWall = new T.ShaderMaterial({
-      uniforms: { tex: { value: land.noise }, ...fogUniforms(c, land.sky), night: { value: c.id === 2 ? 1 : 0 } },
+      uniforms: { tex: { value: land.noise }, ...fogUniforms(c, land.sky), night: { value: c.zone === 2 ? 1 : 0 } },
       side: T.DoubleSide,
       vertexShader: `varying vec2 st;varying vec3 n;varying vec3 eye;varying float d;
     void main(){
@@ -41,6 +42,8 @@ export class Scenery {
     });
     this.skyCars = [];
     this.glow = plain(0x7eefff, { map: glowMap(), transparent: true, depthWrite: false, blending: T.AdditiveBlending });
+    this.peak = isAsianPeak(c) ? new AsianPeaks(this, land.sky) : null;
+    if (this.peak) return;
     this.woodFrag = matte(0xffffff, {
       map: sheet(256, 256, (g) => {
         g.fillStyle = '#794331';
@@ -53,7 +56,7 @@ export class Scenery {
         }
       }),
     });
-    this.cables = { 0: [96, 390, 1120, 1572], 1: [92, 848, 1743, 2130], 2: [74, 286, 1120, 1908, 2635] }[c.id];
+    this.cables = { 0: [96, 390, 1120, 1572], 1: [92, 848, 1743, 2130], 2: [74, 286, 1120, 1908, 2635] }[c.zone];
     this.cables.forEach((s, i) => this.lift(scene, s, i));
   }
   base(x, s, h = 0) {
@@ -92,7 +95,7 @@ export class Scenery {
       const tri = geometry(
         [-3.1, 4.21, i * l * 0.5, 3.1, 4.21, i * l * 0.5, 0, 6.55, i * l * 0.5],
         null,
-        i === 1 ? [0, 1, 2] : [1, 0, 2]
+        i === 1 ? [0, 1, 2] : [1, 0, 2],
       );
       mesh(h, tri, m.wood);
     }
@@ -124,7 +127,7 @@ export class Scenery {
       section = c.sector(s),
       m = this.m;
     const d = s - section[0];
-    const truss = c.id === 1 ? m.red : m.blue;
+    const truss = c.zone === 1 ? m.red : m.blue;
     const edge = (t, h, offset = 0.0) => this.edge(t, side, offset, h);
     // Side rails and trestle webs.
     let a = edge(s, 0),
@@ -273,6 +276,7 @@ export class Scenery {
       const r = regions[j];
       if (r[2] === 'ice') this.cave(g, start, r[0], regions[j + 1][0]);
     }
+    if (this.peak) return this.peak.build(g, start);
     for (let s = start; s < start + CHUNK; s += 6) {
       const kind = c.sector(s)[2];
       if (kind === 'bridge') for (let side of [-1, 1]) this.bridge(g, s, side);
@@ -298,11 +302,12 @@ export class Scenery {
           mesh(mast, new T.PlaneGeometry(7, 4), this.glow, 0, 9.32, 0.46);
           this.field.line(side * c.width(s), s, side * c.width(s) - 7.3 * c.data.shadeSide, s - 5, 0.33, 0.53);
         }
-      } else if (c.id === 2 && s % 18 === 0 && kind !== 'ice' && kind !== 'bridge')
+      } else if (c.zone === 2 && s % 18 === 0 && kind !== 'ice' && kind !== 'bridge')
         for (const side of [-1, 1]) this.beacon(g, this.edge(s, side, 0.33), 3.7);
     }
   }
   update(race) {
+    this.peak?.update(race.time);
     for (const { root, cars, path, s, g } of this.skyCars) {
       const dz = s - race.me.s;
       root.visible = dz > -46 && dz < 251;

@@ -2,6 +2,7 @@ import * as T from 'three';
 import { clamp, lerp, rng, TAU } from './course.js';
 import { mesh, geometry, rgb, texture } from './gfx.js';
 import { fieldHeight, fogGLSL, fogUniforms, CHUNK } from './terrain.js';
+import { isAsianPeak } from './asian-peaks.js';
 
 // Geometric outcrops, with FBM exposure masks below the snowline.
 export function rockShader(course, noise, sky = null) {
@@ -13,7 +14,7 @@ export function rockShader(course, noise, sky = null) {
       dir: { value: p.shadeSide },
       snow: { value: rgb(p.snow) },
       shade: { value: rgb(p.shade) },
-      stone: { value: rgb(['#434e62', '#715365', '#28436f'][course.id]) },
+      stone: { value: rgb(['#434e62', '#715365', '#28436f'][course.zone]) },
     },
     vertexShader: `varying vec3 local,n;varying vec2 attr;varying float dist;
  void main(){vec4 mv=modelViewMatrix*vec4(position,1.);dist=-mv.z;
@@ -77,7 +78,7 @@ export function addRock(out, x, y, z, w, h, d, rnd, detail = 1) {
       out.pos.push(
         x + w * (Math.cos(a) * b + tilt * up),
         y + h * (up - 0.127 + Math.cos(a) * slant * rad),
-        z + d * Math.sin(a) * b
+        z + d * Math.sin(a) * b,
       );
       out.uv.push(up, tone);
       let l = offset + k * n + i,
@@ -109,7 +110,7 @@ export class Backcountry {
       uniforms: {
         grove: { value: map },
         ...fogUniforms(c, land.sky),
-        light: { value: rgb(['#fffcf8', '#ffc9be', '#91c1ff'][c.id]) },
+        light: { value: rgb(['#fffcf8', '#ffc9be', '#91c1ff'][c.zone]) },
         shade: { value: rgb(c.data.shade) },
       },
       side: T.DoubleSide,
@@ -135,6 +136,8 @@ export class Backcountry {
     const c = this.course,
       r = rng(c.data.seed + start * 31),
       field = this.land.field;
+    const peak = isAsianPeak(c);
+    const himalaya = peak && c.zone === 0;
     const pos = [],
       branch = [],
       uv = [],
@@ -176,7 +179,13 @@ export class Backcountry {
         const region = c.sector(s)[2],
           w = c.width(s);
         if (region === 'bridge' || region === 'ice' || c.drop(s) > 0.43) continue;
-        if (region === 'ridge' && side === (c.id === 1 ? -1 : 1)) continue;
+        if (region === 'ridge' && side === (c.zone === 1 ? -1 : 1)) continue;
+        // Open sightlines past the temple eaves and the launch landmarks.
+        if (peak && (region === 'village' || region === 'finish' || region === 'start' || region === 'park')) {
+          if (r() < 0.52) tree(side * (w + 28 + r() * 12), s, 7 + r() * 12);
+          continue;
+        }
+        if (himalaya && region !== 'woods' && r() < 0.82) continue;
         let t = region === 'woods' ? 1.12 : region === 'canyon' ? 0.42 : region === 'village' ? 0.7 : 0.82;
         let dx = w + 1.4 + r() * 7;
         if (region === 'start' || region === 'finish' || region === 'park') dx += 2.2;
@@ -194,14 +203,15 @@ export class Backcountry {
           c.drop(s) > 0.19 ||
           region === 'bridge' ||
           region === 'ice' ||
-          (region === 'ridge' && side === (c.id === 1 ? -1 : 1))
+          (region === 'ridge' && side === (c.zone === 1 ? -1 : 1)) ||
+          (peak && (region === 'start' || region === 'finish' || region === 'village' || region === 'park'))
         )
           continue;
         const wall = region === 'canyon' || region === 'ridge';
         if (wall || r() < 0.23) {
           const f = wall ? 1 : 0.87;
           const x = side * (w + (wall ? 7.9 + r() * 12 : 19 + r() * 24)),
-            h = f * (14 + r() * 23);
+            h = f * (14 + r() * 23) * (himalaya && wall ? 1.38 : 1);
           const wid = wall ? 3.8 + r() * 3.7 : 7 + r() * 6;
           addRock(rocks, x + c.center(s), fieldHeight(c, s, x) - h * 0.33, -s, wid, h, 6 + r() * 7, r);
           field.shade(x - side * wid * 0.42, s, wid * 1.9, 11, 0.84);
@@ -219,7 +229,7 @@ export class Backcountry {
             1.55 + r() * (wall ? 6 : 3.35),
             size * 1.35,
             r,
-            0
+            0,
           );
           field.shade(x, s, size * 1.85, size * 1.55);
           if (r() < 0.76)
@@ -232,7 +242,7 @@ export class Backcountry {
               size,
               size * 0.96,
               r,
-              0
+              0,
             );
         }
       }

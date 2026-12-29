@@ -27,7 +27,7 @@ function createSnowTile(n) {
       return lerp(
         lerp(field[bottom + (ix & m)], field[bottom + ((ix + 1) & m)], fx),
         lerp(field[top + (ix & m)], field[top + ((ix + 1) & m)], fx),
-        fy
+        fy,
       );
     };
   });
@@ -63,7 +63,14 @@ const atmosphere = `
  uniform sampler2D photo;
  uniform int dusk;
  uniform vec3 zenith;
+ uniform int city;
  vec2 horizonUV(vec3 d){
+   if(city!=0){
+     float ax=atan(d.x,-d.z);
+     float u=.5+ax*.235;
+     float v=(city==2?.608:(dusk==1?.689:.652))+asin(clamp(d.y,-1.,1.))*.932;
+     return vec2(1.-abs(mod(u,2.)-1.),max(.005,v));
+   }
    float a=atan(d.x,-d.z);
    float u=.335+a*.307;
    if(dusk==2)u=.485+a*.258;
@@ -79,8 +86,9 @@ const atmosphere = `
 function skyUniforms(c, sky) {
   return {
     photo: { value: sky },
-    dusk: { value: c.id },
-    zenith: { value: rgb(['#0663af', '#31295b', '#040e28'][c.id]) },
+    dusk: { value: c.zone },
+    city: { value: c.city ? 1 : c.id >= 10 ? 2 : 0 },
+    zenith: { value: rgb(['#0663af', '#31295b', '#040e28'][c.zone]) },
   };
 }
 export function skyBox(scene, sky, c) {
@@ -97,7 +105,7 @@ export function skyBox(scene, sky, c) {
    void main(){
     vec2 uv=horizonUV(normalize(ray));
     vec3 col=texture2D(photo,clamp(uv,vec2(.004),vec2(.996))).rgb;
-    if(dusk==2){
+    if(dusk==2 && city==0){
       float t=seconds*.57;
       float light=sin(uv.x*38.-t)*.084+.077*sin(uv.x*32.+t+uv.y*7.);
       col+=vec3(.017,.87,.64)*light*smoothstep(.27,.75,col.g)*smoothstep(.66,.8,uv.y);
@@ -126,7 +134,7 @@ const rise = {
 };
 function terrainMix(c, s, side, d) {
   const a = c.data.sectors;
-  const sideView = side === (c.id === 1 ? -1 : 1);
+  const sideView = side === (c.zone === 1 ? -1 : 1);
   const influence = (key) => (key === 'ridge' && sideView ? -0.68 : rise[key]);
   const width = 15 + Math.min(36, d * 0.96);
   let gain = influence(a[0][2]);
@@ -173,7 +181,7 @@ export function fieldHeight(c, s, x) {
 }
 // Projected scenery shadows and contact occlusion baked into a course atlas.
 // Tiles overlap in distance so both sides of a seam see the same penumbra.
-class ShadowField {
+export class ShadowField {
   constructor(c, firs, small) {
     this.course = c;
     this.firs = firs;
@@ -308,7 +316,7 @@ export class Landscape {
         shade: { value: rgb(data.shade) },
         skyTint: { value: rgb(data.light) },
         dir: { value: data.shadeSide },
-        stage: { value: c.id },
+        stage: { value: c.zone },
       },
       vertexShader: `varying vec3 coords; varying vec3 nrm; varying vec3 viewDir;varying float dist; attribute float boundary;
       void main(){vec4 world=modelMatrix*vec4(position,1.);vec4 p=viewMatrix*world;coords=vec3(uv,boundary);

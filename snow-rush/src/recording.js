@@ -15,6 +15,7 @@ const state = [
   'warp',
   'finishTime',
   'finishPlace',
+  'finishOrder',
   'jumps',
   'turboPressed',
   'startPress',
@@ -41,7 +42,7 @@ export class Recording {
   }
   frame(r, axis) {
     const tick = this.axes.push(axis);
-    if (tick % 6 === 0 && r.time > -1e-7 && !r.done) capturePose(this.poses, r.me);
+    if (tick % 6 === (this.sling ? 1 : 0) && r.time > -1e-7 && !r.done) capturePose(this.poses, r.me);
     if (!r.started) return;
     if (r.me.hang > 1.04 && r.me.air && this.takeoff !== r.me.jumpTime) {
       this.takeoff = r.me.jumpTime;

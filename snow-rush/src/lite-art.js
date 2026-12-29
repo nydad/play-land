@@ -2,6 +2,9 @@ import { poly, line } from './primitives.js';
 import { TAU, rng } from './course.js';
 import { createSigns } from './signs.js';
 import { paintPB } from './ghost.js';
+import { makeFacades } from './city-facades.js';
+import { citySigns } from './city2d-art.js';
+import { neighborhood } from './city2d-props.js';
 
 export function surface(width, height, draw) {
   const canvas = document.createElement('canvas');
@@ -41,7 +44,7 @@ function snowSurface(stage) {
         x,
         y,
         x + random() * 1.8 - 1,
-        y + (random() - 0.5) * 156
+        y + (random() - 0.5) * 156,
       );
     }
     for (let i = 0; i < 22; i++) {
@@ -185,32 +188,45 @@ export function library(c, fir, stone) {
   const signs = createSigns(c),
     images = {};
   for (let [k, v] of Object.entries(signs)) images[k] = v.map.image;
-  const trees = tint(fir, c.id),
-    rocks = tint(stone, c.id);
+  const common = {
+    ...images,
+    ...neighborhood(c.data.sky, surface),
+    pb: surface(128, 56, paintPB),
+    snow: c.data.city ? null : snowSurface(c.zone),
+    coin: makeCoin(),
+    gold: glow('#fffcec', '#ffb700ab', '#ffab0200'),
+    glow: glow('#f2ffff', '#34edffa0', '#38f3ff00'),
+    dust: glow('#ffffffdf', '#ecf7ffb0', '#d5eeff00'),
+    shadow: glow('#113967dd', '#14377299', '#254e8800'),
+  };
+  if (c.data.city) {
+    const { texture, map } = makeFacades(c.data.city, true);
+    const streetscape = texture.image;
+    const objects = citySigns(c, streetscape, map, surface);
+    texture.dispose();
+    for (const k of ['flag0', 'flag1', 'net', 'fence0', 'fence1']) delete common[k];
+    streetscape.width = streetscape.height = 1;
+    return { ...common, ...objects };
+  }
+  const trees = tint(fir, c.zone),
+    rocks = tint(stone, c.zone);
   const treesLow = surface(768, 512, (g) => g.drawImage(trees, 0, 0, 768, 512));
   const treesSmall = surface(192, 128, (g) => g.drawImage(treesLow, 0, 0, 192, 128));
   const treeShadow = surface(128, 256, (g) => {
     g.drawImage(treesLow, 0, 0, 256, 512, 0, 0, 128, 256);
     g.globalCompositeOperation = 'source-in';
-    g.fillStyle = c.id === 2 ? '#163269a1' : '#4970b07e';
+    g.fillStyle = c.zone === 2 ? '#163269a1' : '#4970b07e';
     g.fillRect(0, 0, 128, 256);
   });
   return {
-    ...images,
-    pb: surface(128, 56, paintPB),
-    snow: snowSurface(c.id),
+    ...common,
     fir: trees,
     treesLow,
     treesSmall,
     treeShadow,
     rocks,
-    cave: makeCaveSheet(c.id),
+    cave: makeCaveSheet(c.zone),
     cabin: cabin(),
-    coin: makeCoin(),
     car: skiCar(),
-    gold: glow('#fffcec', '#ffb700ab', '#ffab0200'),
-    glow: glow('#f2ffff', '#34edffa0', '#38f3ff00'),
-    dust: glow('#ffffffdf', '#ecf7ffb0', '#d5eeff00'),
-    shadow: glow('#113967dd', '#14377299', '#254e8800'),
   };
 }

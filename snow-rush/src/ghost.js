@@ -8,9 +8,9 @@ const RATE = 20,
   STRIDE = 12;
 const angle = Math.PI * 2;
 export function capturePose(bytes, p) {
-  const s = Math.round(p.s * 20),
+  const s = Math.round(Math.max(0, p.s) * 20),
     x = Math.round(p.x * 1000) + 32768,
-    y = Math.round((p.y + p.onRamp) * 1000);
+    y = Math.round((p.y + p.onRamp + (p.deck || 0)) * 1000);
   bytes.push(
     s >> 8,
     s & 255,
@@ -23,7 +23,7 @@ export function capturePose(bytes, p) {
     Math.round(127 + (127 * p.tilt) / angle),
     p.trick + (p.air ? 4 : 0),
     p.air ? Math.round(255 * clamp(p.air / p.hang)) : 0,
-    Math.round(255 * p.boostEase)
+    Math.round(255 * p.boostEase),
   );
 }
 export function saveLine(tape) {
@@ -49,13 +49,13 @@ export function readLine(record, length) {
   for (let i = 0; i < buf.length; i += STRIDE) {
     const s = word(i) / 20,
       x = (word(i + 2) - 32768) / 1000;
-    if (s < prev || s > prev + 4 || Math.abs(x) > 16 || word(i + 4) > 8200 || buf[i + 9] > 7) return;
+    if (s < prev || s > prev + 4 || Math.abs(x) > 16 || word(i + 4) > 16500 || buf[i + 9] > 7) return;
     prev = s;
   }
   if (Math.abs(prev - length) > 4) return;
   // Fields match RiderModel.update and the lightweight painter. Racing and
   // collision logic only read the six competitors in race.riders.
-  const pose = { id: 0, ghost: true, hang: 1, vy: 0, land: 0, hit: 0, onRamp: 0 };
+  const pose = { id: 0, ghost: true, hang: 1, vy: 0, land: 0, hit: 0, onRamp: 0, deck: 0, bump: 0, bumpSide: 1 };
   const mix = (x, y, t) => (Math.abs(x - y) > 132 ? (t < 0.5 ? x : y) : lerp(x, y, t));
   return {
     sample(time, me) {

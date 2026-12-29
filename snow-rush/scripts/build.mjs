@@ -35,7 +35,7 @@ const { outputFiles } = await build({
   legalComments: 'inline',
 });
 const bundle = outputFiles[0].text;
-const css = read('src/ui.css', 'utf8'),
+const css = ['ui', 'launch', 'choose'].map((name) => read('src/' + name + '.css', 'utf8')).join('\n'),
   html = read('index.html', 'utf8');
 const files = readdirSync('assets').filter((f) => !f.startsWith('.'));
 const licenses = readdirSync('licenses')
@@ -55,9 +55,9 @@ if (site) {
   page = page
     .replace(
       '</head>',
-      `  <meta name="description" content="펭귄 보더와 세 개의 설산 코스에서 펼치는 6인 스노보드 레이스. 점프와 트릭으로 부스트를 모아 추월하세요.">
+      `  <meta name="description" content="고무줄을 당겨 펭귄을 발사하세요. 서울 북촌에서 히말라야까지, 12개 코스를 질주하는 대야 썰매 레이스.">
   <meta property="og:title" content="스노우 러시 · SNOW RUSH">
-  <meta property="og:description" content="세 개의 설산, 다섯 명의 라이벌. 부스트를 모아 설원을 질주하세요!">
+  <meta property="og:description" content="12개 세계 코스에서 펼치는 대야 썰매 대결! 고무줄을 당기고 라이벌 다섯 명을 따돌리세요.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://nydad.github.io/play-land/snow-rush/og.jpg">
   <meta property="og:image:width" content="1120">
@@ -67,7 +67,7 @@ if (site) {
   <meta name="apple-mobile-web-app-title" content="play land">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-</head>`
+</head>`,
     )
     .replace('<canvas id="flakes"></canvas>', '$&\n    <a class="hub-back" href="../">← play land</a>');
   for (const banner of ['card.webp', 'og.jpg']) cpSync(banner, path.join(out, banner));
@@ -75,15 +75,15 @@ if (site) {
 write(path.join(out, 'index.html'), page);
 if (!site && !process.argv.includes('--web-only')) {
   const blobs = Object.fromEntries(
-    files.map((f) => [f, 'data:' + types[path.extname(f).slice(1)] + ';base64,' + read('assets/' + f, 'base64')])
+    files.map((f) => [f, 'data:' + types[path.extname(f).slice(1)] + ';base64,' + read('assets/' + f, 'base64')]),
   );
   let offline = html
     .replace('<link rel="stylesheet" href="ui.css">', () => '<style>' + css + '</style>')
     .replaceAll(/assets\/([a-zA-Z0-9-]+\.[a-z0-9]+)/g, (m, f) => blobs[f] || m);
   const dynamic = Object.fromEntries(
     Object.entries(blobs).filter(
-      ([f]) => !offline.includes(blobs[f]) || (f.endsWith('.webp') && !['cover.webp', 'vertical.webp'].includes(f))
-    )
+      ([f]) => !offline.includes(blobs[f]) || (f.endsWith('.webp') && !['cover.webp', 'vertical.webp'].includes(f)),
+    ),
   );
   offline = offline.replace(
     '<script src="bundle.js"></script>',
@@ -94,7 +94,7 @@ if (!site && !process.argv.includes('--web-only')) {
       bundle.replace(/<\/script/gi, '<\\/script') +
       '\n</script>\n<!--\n' +
       licenses.replaceAll('-->', '—>') +
-      '-->'
+      '-->',
   );
   write(path.join(out, 'SnowRush.html'), offline);
   console.log('Offline build', Math.round(Buffer.byteLength(offline) / 1024) + ' KiB');

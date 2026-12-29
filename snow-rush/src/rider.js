@@ -1,4 +1,5 @@
 import * as T from 'three';
+import section from './basin.json';
 import { RIDERS } from './race.js';
 import { KITS } from './progression.js';
 import { clamp, lerp, rng, smooth, TAU } from './course.js';
@@ -179,19 +180,19 @@ function makeVisor(g, mat, hi, sky) {
   mesh(
     g,
     grid(hi ? 52 : 20, hi ? 18 : 5, (u, v) => lens(u, v, 1.12, -0.024), true),
-    mat.rubber
+    mat.rubber,
   );
   for (const v of [0, 1])
     mesh(
       g,
       grid(hi ? 42 : 14, 2, (u, l) => lens(u, v, 1.07, -l * 0.122), v === 1),
-      mat.rubber
+      mat.rubber,
     );
   for (const u of [0, 1])
     mesh(
       g,
       grid(hi ? 18 : 5, 2, (v, l) => lens(u, v, 1.07, -l * 0.09), u === 0),
-      mat.rubber
+      mat.rubber,
     );
   if (hi) {
     const outline = [];
@@ -239,7 +240,7 @@ function makeVisor(g, mat, hi, sky) {
   mesh(
     g,
     grid(hi ? 52 : 20, hi ? 16 : 5, (u, v) => lens(u, v), true),
-    mirror
+    mirror,
   );
   // Beak and a soft triangular smiling mouth.
   const beak = group(g, 0, -0.15, -0.48);
@@ -252,107 +253,98 @@ function makeVisor(g, mat, hi, sky) {
     for (let s of [-1, 1]) ball(beak, mat.rubber, 0.009, 0.005, 0.013, s * 0.05, 0.056, -0.106);
   }
 }
+// This is the evaluated section of the Blender moulding. Keep a continuous
+// rolled lip and the recessed seat even when the tessellation is reduced.
 function deckTexture(accent) {
-  return sheet(256, 1024, (ctx, w, h) => {
-    ctx.fillStyle = '#0ff7fd';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#091833';
-    ctx.fillRect(7, 0, w - 14, h);
-    ctx.fillStyle = '#' + accent.toString(16).padStart(6, '0');
-    ctx.fillRect(12, 0, w - 24, h);
-    for (let i of [60, 130, 205, 595, 665, 740]) {
-      ctx.beginPath();
-      ctx.moveTo(12, i);
-      ctx.lineTo(w - 12, i + 100);
-      ctx.lineTo(w - 12, i + 144);
-      ctx.lineTo(12, i + 35);
-      ctx.fillStyle = '#071429';
-      ctx.fill();
+  return sheet(1024, 256, (g, w, h) => {
+    const paint = '#' + accent.toString(16).padStart(6, '0');
+    g.fillStyle = paint;
+    g.fillRect(0, 0, w, h);
+    const color = g.createLinearGradient(0, 0, 0, h);
+    for (const [y, c] of [
+      [0, '#4e2100cc'],
+      [0.12, '#8e41047c'],
+      [0.185, '#fffbde28'],
+      [0.21, '#fffece78'],
+      [0.26, '#fff7bd10'],
+      [0.33, '#97440975'],
+      [0.351, '#411c0a88'],
+      [0.392, '#ae520326'],
+      [0.57, '#ffffff0a'],
+      [0.8, '#f4770126'],
+      [0.92, '#5d250882'],
+      [1, '#230f12ae'],
+    ])
+      color.addColorStop(y, c);
+    g.fillStyle = color;
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#0c2041';
+    g.fillRect(0, 236, w, 20);
+    g.fillStyle = '#0befff';
+    g.fillRect(0, 101, w, 13);
+    g.fillStyle = '#ccffff';
+    g.fillRect(0, 101, w, 2);
+    g.fillStyle = '#081c3a';
+    for (let i = 0; i <= 4; i++)
+      for (let j = 0; j < 2; j++) {
+        let center = i * 256 + (j ? 18 : -18);
+        g.beginPath();
+        g.moveTo(center + 26, 121);
+        g.lineTo(center + 54, 121);
+        g.lineTo(center - 54, 203);
+        g.lineTo(center - 22, 167);
+        g.closePath();
+        g.fill();
+      }
+    const rnd = rng(9332);
+    for (let i = 0; i < 10500; i++) {
+      g.fillStyle = i % 4 ? '#fff9cf4a' : '#84420126';
+      g.fillRect(rnd() * w, rnd() * h, 1.1, 0.86);
     }
-    ctx.beginPath();
-    ctx.moveTo(12, 914);
-    ctx.lineTo(242, 852);
-    ctx.lineTo(245, 905);
-    ctx.lineTo(12, 917);
-    ctx.fillStyle = '#fff';
-    ctx.fill();
-    ctx.fillStyle = '#0b2344';
-    ctx.fillRect(26, 353, w - 52, 280);
-    for (let i = 0; i < 5; i++) {
-      ctx.fillStyle = i === 2 ? '#ffdd00' : '#fbfdff';
-      ctx.fillRect(102, 396 + i * 39, i === 2 ? 80 : 51, 14);
-    }
-    ctx.fillStyle = '#0a2037';
-    ctx.beginPath();
-    ctx.moveTo(82, 943);
-    ctx.lineTo(110, 966);
-    ctx.lineTo(126, 946);
-    ctx.lineTo(144, 966);
-    ctx.lineTo(175, 943);
-    ctx.lineTo(128, 992);
-    ctx.fill();
   });
 }
-function snowboard(parent, mat, accent, hi) {
-  const base = group(parent);
-  const geom = (u, v, part) => {
-    const l = v * 2 - 1,
-      q = Math.abs(l),
-      side = u * 2 - 1;
-    const round = clamp((q - 0.823) / 0.177);
-    const w = (0.255 + 0.044 * q * q) * Math.sqrt(1 - round * round * 0.992);
-    return [w * side, 0.066 + 0.174 * clamp((q - 0.746) / 0.254) ** 2 + part * 0.06, l * 1.205];
-  };
-  const top = standard(0xffffff, { map: deckTexture(accent), roughness: 0.43 });
-  top.map.anisotropy = 4;
-  const steps = hi ? 58 : 21;
-  mesh(
-    base,
-    grid(2, steps, (u, v) => geom(u, v, 1), true),
-    top
-  );
-  mesh(
-    base,
-    grid(2, steps, (u, v) => geom(u, v, 0)),
-    top
-  );
-  for (const i of [0, 1])
-    mesh(
-      base,
-      grid(steps, 1, (u, v) => geom(i, u, v), i === 1),
-      mat.aqua
-    );
-  for (let s of [-1, 1]) {
-    const anchor = group(base, 0, 0.125, s * 0.398);
-    anchor.rotation.y = -1.45 + s * 0.13;
-    box(anchor, mat.rubber, 0.285, 0.092, 0.55, 0, 0.041, 0.006, hi ? 0.04 : 0);
-    box(anchor, mat.edge, 0.291, 0.061, 0.51, 0, 0.079, 0.006, hi ? 0.03 : 0);
-    ball(anchor, mat.boot, 0.146, 0.123, 0.251, 0, 0.143, -0.016, hi ? 18 : 10);
-    ball(anchor, mat.rubber, 0.127, 0.222, 0.17, 0, 0.228, 0.057, hi ? 16 : 10);
-    if (hi) {
-      for (let i of [-1, 1]) box(anchor, mat.rubber, 0.039, 0.22, 0.3, i * 0.14, 0.11, 0.044, 0.02);
-      box(anchor, mat.boot, 0.278, 0.313, 0.059, 0, 0.2, 0.195, 0.027).rotation.x = 0.14;
-      box(anchor, mat.yellow, 0.262, 0.07, 0.03, 0, 0.257, 0.226, 0.012).rotation.x = 0.14;
-      box(anchor, mat.rubber, 0.138, 0.11, 0.027, 0, 0.202, 0.245, 0.012);
-      box(anchor, mat.edge, 0.083, 0.036, 0.017, 0, 0.216, 0.263, 0.005);
-      for (let a of [0.156, 0.258]) {
-        const strap = [];
-        for (let i = 0; i < 13; i++)
-          strap.push(
-            vec(
-              0.166 * Math.cos((i / 12) * Math.PI),
-              a - 0.02 + 0.116 * Math.sin((i / 12) * Math.PI),
-              a === 0.156 ? -0.122 : -0.008
-            )
-          );
-        tube(anchor, mat.yellow, strap, 0.041, 16, 6);
-        box(anchor, mat.edge, 0.033, 0.072, 0.088, s * 0.151, a + 0.025, a === 0.156 ? -0.124 : 0, 0.012);
-      }
-    } else box(anchor, mat.yellow, 0.295, 0.06, 0.33, 0, 0.208, 0.008);
+
+function basin(parent, mat, accent, hi) {
+  const rings = hi
+    ? section
+    : section.filter((_, i) => [0, 4, 6, 10, 13, 15, 18, 19, 21, 23, 25, 27, 30, 33, 36].includes(i));
+  const paint = hi
+    ? standard(0xffffff, { map: deckTexture(accent), roughness: 0.285, metalness: 0.052 })
+    : matte(0xffffff, { map: deckTexture(accent) });
+  paint.map.anisotropy = 4;
+  const geo = grid(hi ? 64 : 26, rings.length - 1, (u, v) => {
+    const [rad, y, t] = rings[Math.round(v * (rings.length - 1))];
+    const a = u * TAU + Math.PI;
+    return [Math.sin(a) * rad * 0.001, y * 0.001, Math.cos(a) * rad * 0.001, u, 1 - t / 256];
+  });
+  // Average the two sides of the UV seam before applying the clearcoat.
+  const normals = geo.getAttribute('normal'),
+    n = hi ? 64 : 26,
+    temp = vec();
+  for (let i = 0; i < normals.count; i += n + 1) {
+    temp
+      .fromBufferAttribute(normals, i)
+      .add(vec().fromBufferAttribute(normals, i + n))
+      .normalize();
+    normals.setXYZ(i, temp.x, temp.y, temp.z);
+    normals.setXYZ(i + n, temp.x, temp.y, temp.z);
   }
-  batch(base, mat.paint);
-  return top;
+  mesh(parent, geo, paint);
+  const feet = group(parent);
+  const orange = hi ? standard(0xff7500, { roughness: 0.48, emissive: 0x371100 }) : mat.orange;
+  for (let s of [-1, 1]) {
+    const foot = group(feet, s * 0.29, 0.62, -0.52);
+    foot.rotation.set(0.42, -0.22 * s, -0.15 * s);
+    ball(foot, mat.rubber, 0.164, 0.185, 0.214, 0, -0.089, 0.12, hi ? 18 : 10);
+    ball(foot, orange, 0.157, 0.179, 0.065, 0, 0.026, -0.041, hi ? 20 : 12);
+    for (let toe = -1; toe <= 1; toe++) {
+      ball(foot, orange, 0.064, 0.095, 0.046, toe * 0.093, 0.162 - 0.032 * Math.abs(toe), -0.052, hi ? 13 : 8);
+    }
+  }
+  batch(feet);
+  return paint;
 }
+
 function flipper(side, mat, hi) {
   const g = grid(
     hi ? 24 : 10,
@@ -366,7 +358,7 @@ function flipper(side, mat, hi) {
         w * Math.cos(a) * 0.22 - 0.14 * v,
       ];
     },
-    side === 1
+    side === 1,
   );
   const rgb = [];
   for (let i = 0; i < g.attributes.position.count; i++) {
@@ -426,7 +418,7 @@ class Tail {
           i * 4 + j,
           x + d * Math.cos(rot),
           y + Math.sin(rot) * d + 0.014 * (j === 1 || j === 2 ? 1 : -0.4),
-          z + Math.cos(rot) * d * 0.29
+          z + Math.cos(rot) * d * 0.29,
         );
       }
     }
@@ -482,7 +474,7 @@ export class RiderModel {
     batch(this.neck);
     this.tails = [new Tail(this.neck, mat.scarf, false, hi)];
     if (hi) this.tails.push(new Tail(this.neck, mat.scarf, true, hi));
-    this.deck = snowboard(this.board, mat, outfit.accent, hi);
+    this.deck = basin(this.board, mat, outfit.accent, hi);
     this.materials = mat;
     this.kit = 0;
     this.root.scale.setScalar(hi ? 1 : 0.94);
@@ -496,7 +488,7 @@ export class RiderModel {
           '#include <opaque_fragment>',
           `float rim=pow(1.-max(.0,dot(normalize(vViewPosition),normal)),2.7);
         outgoingLight+=vec3(.092,.155,.238)*rim;
-        #include <opaque_fragment>`
+        #include <opaque_fragment>`,
         );
       };
     }
@@ -513,7 +505,7 @@ export class RiderModel {
             'uniform float coverage;\n' +
             part.material.fragmentShader.replace(
               'void main(){',
-              'void main(){ if(coverage<1. && coverage<fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837)))))discard;'
+              'void main(){ if(coverage<1. && coverage<fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837)))))discard;',
             );
           return;
         }
@@ -523,7 +515,7 @@ export class RiderModel {
             'uniform float coverage;\n' +
             shader.fragmentShader.replace(
               '#include <clipping_planes_fragment>',
-              '#include <clipping_planes_fragment>\nif (coverage<1. && coverage<fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837)))))discard;'
+              '#include <clipping_planes_fragment>\nif (coverage<1. && coverage<fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837)))))discard;',
             );
         };
       });
@@ -564,41 +556,45 @@ export class RiderModel {
     const root = this.root;
     const dx = c.dx(s),
       bank = c.bank(s),
-      slope = c.dy(s);
-    root.position.set(c.center(s) + p.x, c.y(s, p.x) + p.y + p.onRamp - 0.036, -s);
+      slope = c.dy(s) + (p.deck > 0 && !p.air ? clamp(c.deck(s + 0.5, p.x) - c.deck(s - 0.5, p.x), -0.37, 0.37) : 0);
+    root.position.set(c.center(s) + p.x, c.y(s, p.x) + (p.deck || 0) + p.y + p.onRamp + 0.012, -s);
     const joy = p.winner ? smooth((t - p.finish - 0.13) / 0.67) : 0;
-    const fly = p.air ? Math.sin((Math.PI * p.air) / p.hang) : 0;
+    const fly = p.air ? Math.sin(Math.PI * clamp(p.air / p.hang)) : 0;
+    const knock = (p.bump || 0) * (p.bumpSide || 1);
     const lean = p.carve,
       crash = p.hit,
       move = clamp(p.v / 33),
       bob = Math.sin(t * 5 + this.id * 0.3);
     const yaw = -Math.atan(dx);
     let aim =
-      0.46 - 0.54 * lean + (this.id ? 0.25 * Math.sin(4.75 * this.id + t * 1.17) : 0) + 0.043 * Math.sin(4 * t) * move;
+      -0.32 * lean +
+      knock * 0.27 +
+      (this.id ? 0.25 * Math.sin(4.75 * this.id + t * 1.17) : 0) +
+      0.043 * Math.sin(4 * t) * move;
     let pitch = Math.atan(slope / Math.hypot(1, dx)) + Math.min(0.24, p.onRamp * 0.22) + p.vy * 0.022 + crash * 0.28;
-    root.rotation.set(pitch, yaw, Math.atan(bank) - lean * 0.16, 'YXZ');
+    root.rotation.set(pitch, yaw, Math.atan(bank) - lean * 0.094 + knock * 0.26, 'YXZ');
     this.trick.rotation.set(
       p.trick === 2 ? p.tilt : 0,
-      p.spin + crash * Math.sin(crash * 11) * 1.11,
+      p.spin + crash * (p.hitSide || 1) * Math.sin(crash * 11) * 0.69,
       p.trick === 3 ? p.tilt : fly * 0.2,
-      'YXZ'
+      'YXZ',
     );
-    this.board.rotation.set(0.02 * move, aim + 0.35 * fly, -lean * 0.14 + 0.046 * bob * crash, 'YXZ');
+    this.board.rotation.set(0.018 * move, aim + 0.22 * fly, -lean * 0.061 + 0.064 * bob * crash, 'YXZ');
     const crouch = move * 0.079 + p.boostEase * 0.041 + p.land * 0.137 + fly * 0.085 - joy * 0.065;
-    this.body.position.y = 0.947 - crouch + 0.016 * bob;
-    this.body.position.x = 0.055 - 0.024 * lean;
-    this.body.position.z = -0.04 - 0.096 * move;
+    this.body.position.y = 0.891 - crouch + 0.016 * bob;
+    this.body.position.x = 0.079 * lean - knock * 0.085;
+    this.body.position.z = 0.074 - 0.048 * move;
     this.body.rotation.set(
-      -0.066 - 0.18 * move - 0.105 * p.boostEase + 0.15 * crash,
-      -1.02 - aim * 0.31 + 0.05 * bob - 0.26 * lean,
-      -lean * 0.39 - 0.045 + 0.088 * fly,
-      'ZXY'
+      0.056 - 0.209 * move - 0.12 * p.boostEase + 0.25 * crash,
+      -aim * 0.25 + 0.05 * bob - 0.14 * lean + knock * 0.27,
+      -lean * 0.35 + 0.088 * fly - knock * 0.16,
+      'ZXY',
     );
     this.head.rotation.set(
       0.092 + 0.036 * Math.cos(t * 5.3) + 0.06 * move,
-      0.29 + 0.067 * Math.sin(t * 2.5) - 0.19 * lean + 0.41 * fly,
+      0.126 * Math.sin(t * 2.5) - 0.28 * lean + 0.51 * fly + knock * 0.55,
       0.07 * lean + 0.04 * bob,
-      'YXZ'
+      'YXZ',
     );
     this.neck.rotation.y = -this.body.rotation.y - aim;
     for (let k = 0; k < 2; k++) {
@@ -607,13 +603,13 @@ export class RiderModel {
         -0.16 - 0.3 * lean * side,
         0.08 + side * move * 0.12,
         side *
-          (0.25 +
+          (0.48 +
             0.11 * Math.sin(t * 6 + side) +
             0.62 * fly -
             0.26 * p.boostEase -
             0.15 * move +
             joy * (1.25 + 0.14 * Math.cos(t * 15))) +
-          lean * 0.59
+          lean * 0.59,
       );
     }
     for (const tail of this.tails) tail.animate(t, p.v, p);

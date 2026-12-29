@@ -1,16 +1,50 @@
 import { icon } from './art.js';
-import { COURSE, timeText } from './course.js';
+import { COURSE, MAP_ORDER, timeText, km } from './course.js';
 import { media } from './gfx.js';
 import { challenge, progress, streakText, currentDay } from './daily.js';
-import { KITS, goals, hex, totalStars } from './progression.js';
+import { KITS, MAX_STARS, goals, hex, totalStars } from './progression.js';
 const $ = (id) => document.getElementById(id);
 const key = (text) => `<kbd>${text}</kbd>`;
 const action = (id, kind, symbol, name) =>
   `<button class="slanted ${kind}" id="${id}"><span>${icon(symbol)}${name}</span></button>`;
-const head = (title, symbol, close = true) =>
-  `<header><i>${icon(symbol)}</i><h2 id="panel-title">${title}</h2>${close ? '<button class="close circle" id="back" aria-label="닫기">' + icon('close') + '</button>' : ''}</header>`;
+const head = (title, symbol, close = true, controls = '') =>
+  `<header><i>${icon(symbol)}</i><h2 id="panel-title">${title}</h2>${controls}${close ? '<button class="close circle" id="back" aria-label="닫기">' + icon('close') + '</button>' : ''}</header>`;
 const instruction = (glyph, title, copy) =>
   `<div class="control-row"><div class="key">${glyph}</div><div><b>${title}</b><small>${copy}</small></div></div>`;
+
+// The legacy mountain IDs stay in their save slots. Only the display order
+// changes, including next course, badge pages and the numbers on the cards.
+const DAILY = COURSE.length;
+const district = (id) => Math.floor(MAP_ORDER.indexOf(id) / 3);
+const districts = Array.from({ length: MAP_ORDER.length / 3 }, (_, i) => MAP_ORDER.slice(i * 3, i * 3 + 3));
+const areaNames = ['도심', '세계', '모험', '설산'];
+const cupNames = areaNames.map((name) => name + ' 컵');
+function cupAction(area, cup) {
+  const name = cupNames[area];
+  const { round = 0, best = 0 } = cup || {};
+  const title = round ? `컵 계속 ${round + 1}/3` : name;
+  const detail = [round ? name : '3코스 합산', best ? `최고 ${best}위` : ''].filter(Boolean).join(' · ');
+  return `<span>${icon('trophy')}<span class="cup-label">${title}<small>${detail}</small></span></span>`;
+}
+function cupScore(area, result) {
+  const { round, points, place } = result;
+  return `<div class="cup-score${round === 3 && place === 1 ? ' winner' : ''}">
+    <span class="cup-round">${icon('trophy')}<span>${cupNames[area]}<small>${round}/3</small></span></span>
+    <span class="cup-place"><b>${round === 3 ? '최종' : '종합'} ${place}위</b><strong>${points}점</strong></span>
+    <span class="cup-rival"></span>
+  </div>`;
+}
+const skyline =
+  '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M2 21h20M3 21V10h5m0 11V5l8-2v18m0-9h5v9M12 8h.1M12 12h.1M12 16h.1"/></svg>';
+const globe =
+  '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9.6"/><ellipse cx="12" cy="12" rx="4.3" ry="9.6"/><path d="M3 9h18M3 15h18"/></svg>';
+const compass =
+  '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="12" cy="12" r="9.6"/><path d="M17 7l-3 7-7 3 3-7zM10 10l4 4"/></svg>';
+const areaIcons = [skyline, globe, compass, icon('mountain')];
+const areaButtons = (target) =>
+  `<div class="area-pick" role="group" aria-label="지역 선택">
+    ${areaNames.map((name, i) => `<button data-area="${i}" aria-controls="${target}">${areaIcons[i]}${name}</button>`).join('')}
+  </div>`;
 function challenges(id, mask, gained = 0) {
   return (
     '<div class="challenges">' +
@@ -58,6 +92,10 @@ export class Panels {
     this.panel.className = kind;
     this.panel.innerHTML = html;
     this.dialog.scrollTop = 0;
+    this.dialog.scrollLeft = 0;
+    // Older WebViews without overflow:clip can retain offsets between panels.
+    this.panel.scrollTop = 0;
+    this.panel.scrollLeft = 0;
     if ($('back')) $('back').onclick = () => this.dismiss();
     this.panel.setAttribute('tabindex', '-1');
     this.panel.focus({ preventScroll: true });
@@ -92,35 +130,64 @@ export class Panels {
   }
   trap(e) {
     const list = Array.from(this.panel.querySelectorAll('button:enabled,input:enabled')).filter(
-      (el) => el.getClientRects().length
+      (el) => el.getClientRects().length,
     );
     const now = list.indexOf(document.activeElement);
     const dir = e.shiftKey ? -1 : 1;
     list[now < 0 ? (dir === 1 ? 0 : list.length - 1) : (now + dir + list.length) % list.length]?.focus();
     e.preventDefault();
   }
+  areaPage(group, target) {
+    this.area = group;
+    for (const button of this.panel.querySelectorAll('[data-area]')) {
+      button.setAttribute('aria-pressed', String(Number(button.dataset.area) === group));
+      button.onclick = () => {
+        const step = Number(button.dataset.area) - this.area;
+        if (step) this.switchCourseTab(step);
+      };
+    }
+    const game = this.game;
+    const records = target === 'records';
+    $(target).innerHTML = districts[group]
+      .map((id) => {
+        const c = COURSE[id],
+          mask = game.stars[id],
+          best = timeText(game.best[id]?.time);
+        if (records) {
+          return `<div class="course-goals"><div><strong>${c.name}</strong><small>${best}</small></div>
+          ${challenges(id, mask)}</div>`;
+        }
+        const stars = totalStars([mask]);
+        const number = String(MAP_ORDER.indexOf(id) + 1).padStart(2, '0');
+        return `<button class="course${c.city ? ' urban' : ''}" data-num="${id}" style="--tint:${c.color}">
+        <div class="cover"><img src="${media(c.sky + '.webp')}" draggable="false" alt=""><span class="tag">${number}</span><i class="tick">${icon('check')}</i></div>
+        <div class="course-meta">
+          <strong>${c.name}${stars ? '<span class="course-stars">' + icon('star') + stars + '/5</span>' : ''}</strong>
+          <div class="trail-line"><small>${c.level}</small><span>${km(c.length)}</span></div>
+          <div class="best-line"><span>${icon('trophy')}최고 기록</span><b>${best}</b></div>
+        </div>
+      </button>`;
+      })
+      .join('');
+    if (!records) {
+      $('cup-start').innerHTML = cupAction(group, game.cups?.[group]);
+      for (const el of this.panel.querySelectorAll('[data-num]')) {
+        el.onclick = () => {
+          game.audio.click();
+          this.select(Number(el.dataset.num));
+        };
+      }
+    }
+  }
   showCourses() {
     const game = this.game;
-    this.choice = game.course;
-    const cards = COURSE.map((c) => {
-      const b = game.best[c.id],
-        stars = totalStars([game.stars[c.id]]);
-      return `<button class="course" data-num="${c.id}" style="--tint:${c.color}">
-     <div class="cover"><img src="${media(c.sky + '.webp')}" draggable="false" alt=""><span class="tag">0${c.id + 1}</span><i class="tick">${icon('check')}</i></div>
-     <div class="course-meta">
-       <strong>${c.name}${stars ? '<span class="course-stars">' + icon('star') + stars + '/5</span>' : ''}</strong>
-       <div class="trail-line"><small>${c.level}</small><span>${(c.length / 1000).toFixed(1)} km</span></div>
-       <div class="best-line"><span>${icon('trophy')}최고 기록</span><b>${b ? timeText(b.time) : '--:--.--'}</b></div>
-     </div>
-    </button>`;
-    }).join('');
     const task = (this.task = challenge());
     const history = game.daily,
       record = history.day === task.day && history.best;
     const streak = streakText(history, task.day),
       won = history.last === task.day;
     const daily =
-      '<button id="daily" data-num="3" aria-pressed="false"><i class="day-icon">' +
+      `<button id="daily" data-num="${DAILY}" aria-pressed="false"><i class="day-icon">` +
       icon('bolt') +
       '</i><div class="day-desc"><strong>오늘의 레이스 <small>' +
       task.date +
@@ -139,27 +206,37 @@ export class Panels {
       '</i></button>';
     this.render(
       'courses',
-      head('코스 선택', 'mountain') +
-        '<div class="course-grid">' +
-        cards +
-        '</div>' +
+      head('코스 선택', 'flag', true, areaButtons('routes')) +
+        '<div id="routes" class="course-grid"></div>' +
         daily +
         '<div class="choose-action">' +
         action('launch', 'primary', 'play', '레이스 시작') +
-        '</div>'
+        '<button id="cup-start" class="slanted secondary" aria-keyshortcuts="C"></button>' +
+        '</div>',
     );
-    this.select(this.choice);
-    for (let el of this.panel.querySelectorAll('[data-num]'))
-      el.onclick = () => {
-        game.audio.click();
-        this.select(Number(el.dataset.num));
-      };
+    this.areaPage(district(game.course), 'routes');
+    this.select(game.course);
     $('launch').onclick = () => this.applyCourse();
+    $('cup-start').onclick = () => game.cupStart(this.area);
+  }
+  switchCourseTab(step = 1) {
+    const next = (this.area + step + districts.length) % districts.length;
+    this.game.audio.click();
+    if (this.open === 'locker') {
+      this.areaPage(next, 'records');
+      return;
+    }
+    const slot = Math.max(0, districts[this.area].indexOf(this.choice));
+    this.select(districts[next][slot]);
+  }
+  moveCourse(step) {
+    const ids = [...districts[this.area], DAILY];
+    this.select(ids[(ids.indexOf(this.choice) + step + ids.length) % ids.length]);
   }
   select(choice) {
-    const count = COURSE.length + 1;
-    this.choice = (choice + count) % count;
-    for (let el of this.panel.querySelectorAll('[data-num]')) {
+    if (choice !== DAILY && district(choice) !== this.area) this.areaPage(district(choice), 'routes');
+    this.choice = choice;
+    for (const el of this.panel.querySelectorAll('[data-num]')) {
       const yes = Number(el.dataset.num) === this.choice;
       el.classList.toggle('selected', yes);
       el.setAttribute('aria-pressed', String(yes));
@@ -167,10 +244,10 @@ export class Panels {
   }
   applyCourse() {
     const g = this.game;
-    if (this.choice === COURSE.length) {
+    if (this.choice === DAILY) {
       if (this.task.day !== currentDay()) {
         this.showCourses();
-        this.select(COURSE.length);
+        this.select(DAILY);
         return;
       }
       g.normalCourse = g.course;
@@ -205,16 +282,6 @@ export class Panels {
         '</small></button>'
       );
     }).join('');
-    const progress = COURSE.map(
-      (c) =>
-        '<div class="course-goals"><div><strong>' +
-        c.name +
-        '</strong><small>' +
-        timeText(g.best[c.id]?.time) +
-        '</small></div>' +
-        challenges(c.id, g.stars[c.id]) +
-        '</div>'
-    ).join('');
     this.render(
       'locker',
       head('도전 과제와 장비', 'trophy') +
@@ -223,16 +290,19 @@ export class Panels {
         ')">' +
         suits +
         '</div>' +
-        '<div class="record-heading"><b>코스별 도전 과제</b><span>' +
+        '<div class="record-heading"><b>코스별 도전 과제</b>' +
+        areaButtons('records') +
+        '<span>' +
         icon('star') +
         n +
-        ' / 15</span></div>' +
-        '<div class="record-book">' +
-        progress +
-        '</div>' +
+        ' / ' +
+        MAX_STARS +
+        '</span></div>' +
+        '<div class="record-book" id="records"></div>' +
         '<p class="gear-note">별을 모으면 새 장비가 열립니다. 모든 장비의 속도는 같습니다.</p>' +
-        action('done-locker', 'primary', 'check', '확인')
+        action('done-locker', 'primary', 'check', '확인'),
     );
+    this.areaPage(district(g.course), 'records');
     $('done-locker').onclick = () => this.dismiss();
     for (const b of this.panel.querySelectorAll('.suit:not(:disabled)'))
       b.onclick = () => {
@@ -250,23 +320,29 @@ export class Panels {
     this.render(
       'help',
       head('조작법', 'gamepad') +
-        '<p>결승선까지 자동으로 가속합니다. 라이벌 다섯 명을 추월해 <b>1위</b>로 들어오세요.</p><div class="control-list">' +
+        '<p>동그란 대야 썰매를 타고 라이벌 다섯을 제쳐 <b>1위</b>에 도전하세요!</p><div class="control-list">' +
         instruction(
-          key(icon('left')) + key(icon('right')),
-          '방향 전환',
+          t ? '<i class="pull-key">' + icon('jump') + '</i>' : key('SPACE'),
+          '고무줄을 당겨 출발',
           t
-            ? '화살표를 누르거나 화면을 좌우로 드래그하세요.'
-            : '방향키나 A · D로 회전합니다. 마우스로 드래그해도 됩니다.'
+            ? '대야를 아래로 당겼다 놓으세요. 길게 당길수록 빨라져요.'
+            : '대야를 아래로 당겼다 놓으세요. 스페이스바나 패드 A를 길게 눌렀다 놓아도 돼요.',
+        ) +
+        instruction(
+          t ? '<i class="stick-key"></i>' : key(icon('left')) + key(icon('right')),
+          '방향 전환',
+          (t ? '왼쪽 원형 스틱을 엄지로 움직이세요.' : '좌우 방향키나 A · D, 패드의 왼쪽 스틱으로 조종하세요.') +
+            ' 대야끼리 부딪히면 옆으로 밀립니다.',
         ) +
         instruction(
           key(t ? icon('jump') : 'SPACE'),
-          '점프와 공중 트릭',
-          '울타리는 뛰어넘고 바위는 피하세요. 공중에서 한 번 더 누르면 트릭! 평지에서 연속으로 뛰면 추가 가속이 줄어듭니다.'
+          t ? '점프와 공중 트릭' : '점프와 공중 트릭 · 패드 A',
+          '울타리는 넘고 바위는 피하세요. 공중에서 한 번 더 누르면 트릭을 펼쳐요.',
         ) +
         instruction(
           key(t ? icon('bolt') : 'SHIFT'),
-          '부스트',
-          '번개를 모으거나 앞선 선수를 바짝 따라 충전하세요. 32%부터 쓸 수 있고, 100%에서는 최고 270 km/h까지 가속합니다.'
+          t ? '부스트' : '부스트 · 패드 X 또는 RT',
+          '번개를 모아 32%부터 가속하세요. 100%에서 최고 270 km/h로 질주해요.',
         ) +
         instruction(
           '<i style="color:#5cefff;font-size:1.36em">' +
@@ -275,10 +351,10 @@ export class Panels {
             icon('pad') +
             '</i>',
           '가속 패드와 점프대',
-          '파란 패드는 순간 가속, 주황 점프대는 높이 도약합니다.'
+          '파란 패드로 가속하고 주황 점프대에서 뛰어 다음 지붕에 착지하세요.',
         ) +
-        '</div><p class="tip">카운트다운에 숫자 1이 보일 때 부스트를 누르세요.</p>' +
-        action('ok', 'primary', 'check', '확인')
+        '</div><p class="tip">떨어져도 골목으로 계속 달리세요. 경사로를 타면 다시 지붕에 올라갈 수 있어요.</p>' +
+        action('ok', 'primary', 'check', '확인'),
     );
     $('ok').onclick = () => this.dismiss();
   }
@@ -309,7 +385,7 @@ export class Panels {
           ['low', '경량'],
         ]) +
         '<p class="setting-explain">고스트는 내 최고 기록을 따라 달립니다. 고스트와 그래픽 설정은 다음 레이스부터 적용됩니다.</p></div>' +
-        action('ok', 'primary', 'check', '확인')
+        action('ok', 'primary', 'check', '확인'),
     );
     for (const name of ['music', 'sfx']) {
       $('val-' + name).oninput = (e) => {
@@ -348,7 +424,7 @@ export class Panels {
         icon('settings') +
         '설정</button><button id="pause-help">' +
         icon('gamepad') +
-        '조작법</button></div>'
+        '조작법</button></div>',
     );
     $('resume').onclick = () => game.resume();
     $('restart').onclick = () => game.start();
@@ -366,7 +442,9 @@ export class Panels {
     const prize = g.reward.outfits.map((o) => o.name).join(' · ');
     const prizeName = prize ? prize + ' 해제!' : '장비';
     const task = g.dayTask,
-      backToCourses = task || g.course === 2;
+      cup = g.cupResult,
+      nextId = MAP_ORDER[MAP_ORDER.indexOf(g.course) + 1],
+      backToCourses = task || (cup ? cup.round === 3 : nextId === undefined);
     const meter = task ? progress(task, r) : null;
     const dailyResult = task
       ? '<div class="daily-result ' +
@@ -386,7 +464,7 @@ export class Panels {
       head(
         task ? '오늘의 레이스 · ' + task.name : COURSE[g.course].name + ' · 레이스 결과',
         place === 1 ? 'crown' : 'flag',
-        false
+        false,
       ) +
         '<div class="finish-pos">' +
         place +
@@ -400,12 +478,20 @@ export class Panels {
         metric('최고 속도', Math.round(s.maxSpeed) + ' <small>km/h</small>') +
         metric(task ? '오늘 최고 기록' : '코스 최고 기록', timeText(g.recordToBeat().time)) +
         metric('번개 획득', s.sparks + '<small> 개</small>') +
-        metric('공중 트릭', s.tricks + '<small> 회</small>') +
+        (COURSE[r.id].city
+          ? metric('지붕 환승', s.roofs + '<small> 회</small>')
+          : metric('공중 트릭', s.tricks + '<small> 회</small>')) +
         '</div>' +
         (dailyResult || challenges(r.id, g.stars[r.id], g.reward.gained)) +
+        (cup ? cupScore(district(g.course), cup) : '') +
         '<div class="row-btn">' +
         action('retry', 'primary', 'reload', '다시 도전') +
-        action('next', 'secondary', 'mountain', backToCourses ? '코스 선택' : '다음 코스') +
+        action(
+          'next',
+          'secondary',
+          cup && !backToCourses ? 'trophy' : 'flag',
+          backToCourses ? '코스 선택' : '다음 코스',
+        ) +
         '</div><div class="result-links"><button id="home" class="text-link">' +
         icon('home') +
         '메인 화면</button><button id="replay" class="text-link">' +
@@ -415,8 +501,17 @@ export class Panels {
         '">' +
         icon('trophy') +
         prizeName +
-        '</button></div>'
+        '</button></div>',
     );
+    if (cup) {
+      this.panel.classList.add('cup-results');
+      const rival = cup.standings.find((rider) => rider.id !== 0);
+      const target = this.panel.querySelector('.cup-rival');
+      target.textContent = `${rival.place === 1 ? '선두' : rival.place + '위'} ${rival.name}`;
+      const score = document.createElement('strong');
+      score.textContent = rival.points + '점';
+      target.append(score);
+    }
     $('prize').onclick = () => this.locker();
     $('replay').onclick = () => g.playback.begin();
     $('retry').onclick = () => g.start();
@@ -426,7 +521,8 @@ export class Panels {
         this.showCourses();
         return;
       }
-      g.course++;
+      if (cup) return g.cupNext();
+      g.course = nextId;
       g.save();
       g.start();
     };

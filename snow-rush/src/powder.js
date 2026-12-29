@@ -1,4 +1,5 @@
 import { clamp, smooth, lerp, rampY } from './course.js';
+import { cityLight } from './city2d-art.js';
 
 // Software renderer for a snow slope and a panorama. A single pixel buffer
 // replaces hundreds of canvas transformations and full-width alpha blends.
@@ -19,6 +20,18 @@ const haze = [
   [255, 167, 173],
   [46, 104, 161],
 ];
+// Landmark centre, angular size and pitch bias in screen-height units.
+const framing = {
+  seoul: [0.516, 0.706, 0.526],
+  paris: [0.501, 0.521, 0.457],
+  busan: [0.485, 0.672, 0.553],
+  moscow: [0.501, 0.515, 0.474],
+  london: [0.5, 0.556, 0.474],
+  newyork: [0.5, 0.579, 0.45],
+  sydney: [0.496, 0.583, 0.507],
+  fuji: [0.5, 0.751, 0.5],
+  himalaya: [0.509, 0.664, 0.496],
+};
 const base = [
   [231, 244, 255],
   [245, 206, 210],
@@ -33,23 +46,32 @@ function palette(color, stage, fade = 0, amplitude = 1) {
     out[i] = ink(
       lerp(color[0], haze[stage][0], fade) + light,
       lerp(color[1], haze[stage][1], fade) + light,
-      lerp(color[2], haze[stage][2], fade) + light
+      lerp(color[2], haze[stage][2], fade) + light,
     );
   }
   return out;
 }
-function keys(image) {
+function keys(image, shrink = 1, veil = '', light) {
   const t = document.createElement('canvas');
-  t.width = image.width;
-  t.height = image.height;
+  t.width = image.width / shrink;
+  t.height = image.height / shrink;
   const g = t.getContext('2d', { willReadFrequently: true });
-  g.drawImage(image, 0, 0);
+  g.drawImage(image, 0, 0, t.width, t.height);
+  if (light != null) cityLight(g, t.width, t.height, light);
+  if (veil) {
+    g.fillStyle = veil;
+    g.fillRect(0, 0, t.width, t.height);
+  }
   const pixels = g.getImageData(0, 0, t.width, t.height).data;
   // Release the scratch canvas without waiting for a WebKit GC pass.
   t.width = t.height = 1;
   return pixels;
 }
-const bitmap = (image) => ({ data: new Uint32Array(keys(image).buffer), w: image.width, h: image.height });
+const bitmap = (image, shrink = 1, veil = '') => ({
+  data: new Uint32Array(keys(image, shrink, veil).buffer),
+  w: image.width / shrink,
+  h: image.height / shrink,
+});
 const over = (src, dst, a) =>
   0xff000000 |
   ((((src & 0xff00ff) * a + (dst & 0xff00ff) * (256 - a)) >>> 8) & 0xff00ff) |
@@ -58,14 +80,37 @@ export class Powder {
   constructor(course, sky, sprites) {
     const tile = sprites.snow;
     this.images = {};
-    for (const k of ['treesLow', 'treesSmall', 'rocks', 'cabin', 'ramp', 'pad']) this.images[k] = bitmap(sprites[k]);
-    const id = (this.id = course.id);
-    const img = keys(tile),
-      noise = (this.noise = new Uint8Array(1024 * 768));
-    for (let j = 0; j < noise.length; j++) noise[j] = img[j * 4];
-    this.sky = new Uint32Array(keys(sky).buffer);
+    this.city = !!course.data.city;
+    const textures = this.city
+      ? ['pad', 'ramp', 'block0', 'block1', 'block2', 'block3', 'road', 'roofTile', 'sidewalk', 'terrace']
+      : ['treesLow', 'treesSmall', 'rocks', 'cabin', 'ramp', 'pad'];
+    for (const k of textures) {
+      this.images[k] = bitmap(sprites[k]);
+      if (this.city) {
+        // Bake the two smaller levels once, including distance haze. This
+        // also suppresses shimmer on the fine grille and tile patterns.
+        const haze = course.data.fog;
+        if (k !== 'pad' && k !== 'ramp') {
+          const image = sprites[k],
+            sheet = this.images[k];
+          sheet.mid = bitmap(image, 2, haze + '1b');
+          sheet.far = bitmap(image, 4, haze + '78');
+        }
+        sprites[k].width = sprites[k].height = 1;
+        sprites[k] = null;
+      }
+    }
+    const id = (this.zone = course.zone);
+    this.profileSky = framing[course.data.sky];
+    if (!this.city) {
+      const img = keys(tile),
+        noise = (this.noise = new Uint8Array(1024 * 768));
+      for (let j = 0; j < noise.length; j++) noise[j] = img[j * 4];
+    }
+    this.sky = new Uint32Array(keys(sky, 1, '', course.data.city).buffer);
     this.skyW = sky.width;
     this.skyH = sky.height;
+    if (this.city) return;
     this.climate = [tones[id], ice[id]].map((c) => Array.from({ length: 16 }, (_, i) => palette(c, id, i * 0.045)));
     this.edge = [
       [-0.1, 0.02, 0.07],
@@ -75,8 +120,8 @@ export class Powder {
         base[id].map((v, i) => v * (1 + t[i])),
         id,
         0.05,
-        0.61
-      )
+        0.61,
+      ),
     );
     this.side = palette(base[id], id, 0.05, 0.37);
     this.haze = palette(haze[id], id, 1, 0);
@@ -91,19 +136,25 @@ export class Powder {
   }
   // Map the projected horizon onto the same panoramic mountain image as 3D.
   background(view) {
-    const { w, h, sky, skyW, skyH, table, pixels, id } = this,
+    const { w, h, sky, skyW, skyH, table, pixels, zone: id } = this,
       L = view.lens;
-    const tx = Math.max(L * 3.04, w * 1.27),
+    // Keep the landmark in the upper third across portrait and landscape.
+    const frame = this.profileSky;
+    const skyline = frame ? frame[1] * h : L;
+    const tx = frame ? Math.max((skyline * skyW) / skyH, w * 1.14) : Math.max(L * 3.04, w * 1.27),
       half = (w * 0.516) / tx;
-    const anchor = [0.354, 0.61, 0.478][id] + view.theta * 0.279;
-    const x0 = view.bx - tx * (id === 0 ? anchor : clamp(anchor, half + 0.01, 0.989 - half));
-    const y0 = Math.min(-2, view.by + L * Math.tan(view.pitch) - L * [0.435, 0.45, 0.337][id]);
-    const split = 0.57 * L,
-      bottom = Math.max(L * 0.43, h - y0 - split);
+    const anchor = frame ? frame[0] + view.theta * 0.125 : [0.354, 0.61, 0.478][id] + view.theta * 0.279;
+    const x0 = view.bx - tx * (!frame && id === 0 ? anchor : clamp(anchor, half + 0.01, 0.989 - half));
+    const y0 = frame
+      ? Math.min(-1, view.by + L * Math.tan(view.pitch) * 0.17 - h * frame[2])
+      : Math.min(-2, view.by + L * Math.tan(view.pitch) - L * [0.435, 0.45, 0.337][id]);
+    const horizon = frame ? 0.698 : 0.57;
+    const split = horizon * skyline,
+      bottom = Math.max(skyline * (1 - horizon), h - y0 - split);
     for (let x = 0; x < w; x++) table[x] = Math.min(skyW - 1, Math.abs(((x - x0) * skyW) / tx)) | 0;
     for (let y = 0; y < h; y++) {
       const y1 = y - y0;
-      const v = y1 > split ? 0.57 + ((y1 - split) * 0.43) / bottom : y1 / L;
+      const v = y1 > split ? horizon + ((y1 - split) * (1 - horizon)) / bottom : y1 / skyline;
       const row = Math.min(skyH - 1, (v * skyH) | 0) * skyW;
       let i = y * w;
       for (let x = 0; x < w; x++) pixels[i++] = sky[row + table[x]];
@@ -142,6 +193,8 @@ export class Powder {
       tv = (c.v - a.v) / dy;
     const du = (b.u - a.u - sy * ty) / inv,
       dv = (b.v - a.v - sy * tv) / inv;
+    const dz = (c.q - a.q) / dy;
+    const dq = (b.q - a.q - sy * dz) / inv;
     const pixels = this.pixels,
       noise = this.noise,
       mid = clamp(Math.ceil(b.y), lo, hi);
@@ -166,27 +219,50 @@ export class Powder {
           let u = a.u + ty * (y - a.y) + du * (x0 - left);
           let v = a.v + tv * (y - a.y) + dv * (x0 - left);
           const stop = off + x1 - x0;
+          // Interpolate reciprocal depth. A single 2-D affine mapping over
+          // a wide road strip makes straight lane markings appear zigzagged.
+          let q = a.q + dz * (y - a.y) + dq * (x0 - left);
           for (; off < stop; off++) {
-            const col = Math.max(0, Math.min(tw - 1, u | 0));
-            const row = Math.max(0, Math.min(th - 1, v | 0));
+            const invQ = 1 / q;
+            const col = Math.max(0, Math.min(tw - 1, (u * invQ) | 0));
+            const row = Math.max(0, Math.min(th - 1, (v * invQ) | 0));
             pixels[off] = decal[row * tw + col];
             u += du;
             v += dv;
+            q += dq;
           }
           continue;
         }
-        let u = 32768 + a.u + ty * (y - a.y) + du * (x0 - left);
-        let v = 768 * 111 + a.v + tv * (y - a.y) + dv * (x0 - left);
+        // A short run of pixels on snow shares a near-constant gradient.
+        // Perspective-correct endpoints remove accordion distortion from
+        // close turns without paying for a division at every texel.
+        let uq = a.u + ty * (y - a.y) + du * (x0 - left);
+        let vq = a.v + tv * (y - a.y) + dv * (x0 - left);
+        let q = a.q + dz * (y - a.y) + dq * (x0 - left);
+        let u = uq / q,
+          v = vq / q;
         const stop = off + x1 - x0;
-        // The vertical texture span of a cross-section changes very little.
-        // Carry a wrapped index and avoid a remainder for every pixel.
-        v -= 768 * Math.floor(v / 768);
-        for (; off < stop; off++) {
-          pixels[off] = lookup[noise[((v | 0) << 10) + (u & 1023)]];
-          u += du;
-          v += dv;
-          if (v >= 768) v -= 768;
-          else if (v < 0) v += 768;
+        while (off < stop) {
+          const step = Math.min(24, stop - off);
+          uq += du * step;
+          vq += dv * step;
+          q += dq * step;
+          const eu = uq / q,
+            ev = vq / q;
+          const incU = (eu - u) / step,
+            incV = (ev - v) / step;
+          u += 32768;
+          v -= 768 * Math.floor(v / 768);
+          const to = off + step;
+          for (; off < to; off++) {
+            pixels[off] = lookup[noise[((v | 0) << 10) + (u & 1023)]];
+            u += incU;
+            v += incV;
+            if (v >= 768) v -= 768;
+            else if (v < 0) v += 768;
+          }
+          u = eu;
+          v = ev;
         }
       }
     }
@@ -202,15 +278,17 @@ export class Powder {
     for (const [start, end] of view.ridges) {
       if (s >= start - 19 && s < end + 19) cliff = smooth(Math.min(s - start + 19, end + 19 - s) / 19);
     }
+    const q = k;
     const point = (step, alt = 0) => ({
       x: x + step * k,
       y: y - (b * step + alt) * k,
-      u: 512 + step * 23.2727,
-      v: -s * 24,
+      u: (512 + step * 23.2727) * q,
+      v: -s * 24 * q,
+      q,
     });
     const points = [point(-w), point(w)];
     for (let sign of [-1, 1]) {
-      const slope = sign === (this.id === 1 ? -1 : 1) ? cliff : 0;
+      const slope = sign === (this.zone === 1 ? -1 : 1) ? cliff : 0;
       const extent = 1 - bridge;
       const rise = (1.45 + Math.sin(s * 0.28 + sign) * 0.67 + Math.cos(s * 0.41) * 0.29) * extent;
       const lip = lerp(3.1, 1.2, slope) * extent;
@@ -243,7 +321,8 @@ export class Powder {
       a = b;
     }
     for (const o of view.course.items) {
-      if (o.s < s - 6 || o.s > s + 142) continue;
+      if (o.s > s + 142) break;
+      if (o.s < s - 6) continue;
       if (o.type === 'ramp' || o.type === 'pad') this.decal(view, o);
     }
     const objects = view.props;
@@ -268,7 +347,7 @@ export class Powder {
           y - 0.936 * h,
           0.505 * h,
           h,
-          opacity
+          opacity,
         );
       } else if (o.type === 'cabin') {
         const img = this.images.cabin;
@@ -288,7 +367,7 @@ export class Powder {
           h * scale,
           h * 1.04,
           opacity,
-          small ? y + 0.014 * h : y - 0.5 * row.k
+          small ? y + 0.014 * h : y - 0.5 * row.k,
         );
       }
     }
@@ -319,7 +398,7 @@ export class Powder {
         const src = bytes[first + (u | 0)];
         const opacity = ((src >>> 24) * coverage) >> 8;
         if (opacity < 8) continue;
-        dst[off] = opacity >= 253 ? src : over(src, dst[off], opacity);
+        dst[off] = opacity >= 255 ? src : over(src, dst[off], opacity);
       }
     }
   }
@@ -335,12 +414,18 @@ export class Powder {
         s = o.s + (ramp ? 0 : 5.5) - len * v;
       const row = view.sample(s);
       if (row.depth < 0.8) break;
-      const h = 0.055 + (ramp ? rampY(1 - v) : 0);
+      const h = (this.city ? view.course.deck(s, o.x) : 0) + 0.055 + (ramp ? rampY(1 - v) : 0);
       const b = [];
       for (let j = 0; j <= steps; j++) {
         const u = j / steps,
           x = o.x + o.width * (u - 0.5);
-        b.push({ x: row.x + row.k * x, y: row.y - row.k * (h + x * row.b), u: u * (img.w - 1), v: v * (img.h - 1) });
+        b.push({
+          x: row.x + row.k * x,
+          y: row.y - row.k * (h + x * row.b),
+          u: u * (img.w - 1) * row.k,
+          v: v * (img.h - 1) * row.k,
+          q: row.k,
+        });
       }
       if (prev) for (let j = 0; j < steps; j++) this.strip(prev[j], prev[j + 1], b[j + 1], b[j], img);
       prev = b;

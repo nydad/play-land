@@ -1,20 +1,27 @@
 // Stars are permanent. Each bit is an independent challenge so a clean run
 // and a speed run can earn their stars on different attempts.
-import { centiseconds } from './course.js';
-const timeGoals = [37, 48, 56];
+import { centiseconds, COURSE } from './course.js';
+const timeGoals = [37, 48, 56, 40, 44, 50, 42, 46, 54, 40, 48, 61];
+const counts = [3, 5, 7];
+export const MAX_STARS = COURSE.length * 5;
 export const KITS = [
   { name: '레드 볼트', scarf: 0xf11122, board: 0xffdc08, trim: 0x00d7f5, need: 0 },
   { name: '민트 웨이브', scarf: 0x00fac6, board: 0x74ff86, trim: 0xfa46f4, need: 1 },
   { name: '네온 플레어', scarf: 0xff16af, board: 0xe45eff, trim: 0x27ffff, need: 6 },
   { name: '골드 윙', scarf: 0xffbe0a, board: 0xff8930, trim: 0xffeb71, need: 12 },
 ];
-export const goals = (id) => [
-  { label: '완주', pass: (r) => r.done },
-  { label: '1위', pass: (r) => r.finishPlace === 1 },
-  { label: '트릭 ' + [3, 5, 7][id] + '회', pass: (r) => r.stats.tricks >= [3, 5, 7][id] },
-  { label: timeGoals[id] + '초 이내', pass: (r) => centiseconds(r.me.finish) <= timeGoals[id] * 100 },
-  { label: '무충돌', pass: (r) => r.stats.hits + r.stats.edges === 0 },
-];
+export function goals(id) {
+  const target = counts[id % counts.length];
+  return [
+    { label: '완주', pass: (r) => r.done },
+    { label: '1위', pass: (r) => r.finishPlace === 1 },
+    COURSE[id].city
+      ? { label: '지붕 환승 ' + target + '회', pass: (r) => r.stats.roofs >= target }
+      : { label: '트릭 ' + target + '회', pass: (r) => r.stats.tricks >= target },
+    { label: timeGoals[id] + '초 이내', pass: (r) => centiseconds(r.me.finish) <= timeGoals[id] * 100 },
+    { label: '무충돌', pass: (r) => r.stats.hits + r.stats.edges === 0 },
+  ];
+}
 export const totalStars = (badges) =>
   badges.reduce((sum, mask) => sum + (mask & 31).toString(2).split('1').length - 1, 0);
 export function award(race, previous) {
@@ -29,8 +36,9 @@ export function award(race, previous) {
   return { badges, thisRun, gained, count, outfits };
 }
 export function wardrobe(saved) {
-  const stars = [0, 1, 2].map((k) =>
-    Number.isInteger(saved?.stars?.[k]) && saved.stars[k] >= 0 && saved.stars[k] < 32 ? saved.stars[k] : 0
+  // Save slots use stable course IDs. Three-slot saves gain empty city slots.
+  const stars = COURSE.map(({ id: k }) =>
+    Number.isInteger(saved?.stars?.[k]) && saved.stars[k] >= 0 && saved.stars[k] < 32 ? saved.stars[k] : 0,
   );
   const kit = Number.isInteger(saved?.kit) && KITS[saved.kit]?.need <= totalStars(stars) ? saved.kit : 0;
   return { kit, stars };

@@ -13,9 +13,11 @@ const { installDriver } = require('./browser.cjs');
     });
     await press('#play');
     await waitRace();
+    await press('#release');
     await p.evaluate(() => {
       const r = engine.race;
-      while (!r.done) {
+      if (r.aiming) throw Error('START did not launch');
+      while (!r.done && r.time < 180) {
         r.update(1 / 60, drive(r, 3));
         r.popEvents();
       }
@@ -23,16 +25,20 @@ const { installDriver } = require('./browser.cjs');
       engine.frame(1 / 60);
     });
     await shot('recovery-victory');
-    const saved = await p.evaluate(() => {
+    const [saved, seconds] = await p.evaluate(() => {
       engine.race.update(0.85, 0);
       engine.frame(1 / 60);
-      return engine.best[0].route.length;
+      const { route, time } = engine.best[3];
+      return [route.length, time];
     });
-    assert.ok(saved > 9000 && saved < 20000);
+    // The line is stored at 20 samples/second, 16 base64 characters each.
+    assert.ok(saved > 0 && Math.abs(saved - seconds * 320) < 32);
     await press('#retry');
     await waitRace();
+    await press('#release');
     await p.evaluate(() => {
       const r = engine.race;
+      if (r.aiming) throw Error('Retry launch blocked');
       if (!r.ghost) throw Error('Best line missing');
       window.tryAt = (time) => {
         while (r.time < time) {
@@ -59,13 +65,13 @@ const { installDriver } = require('./browser.cjs');
         const r = engine.race;
         return [r.time, r.me.s, r.charge, r.place, r.tape.ticks];
       }),
-      prior
+      prior,
     );
     await press('#resume');
     await p.evaluate(() => tryAt(2.85));
     await shot('recovery-low');
     await p.evaluate(() => {
-      engine.race.update(60, 0);
+      engine.race.update(150, 0);
       engine.frame(1 / 60);
     });
     await p.waitForSelector('#panel.results');
@@ -75,14 +81,15 @@ const { installDriver } = require('./browser.cjs');
     await press('#replay-close');
     await press('#home');
     await p.reload();
-    assert.equal(await p.evaluate(() => engine.best[0].route.length), saved);
+    assert.equal(await p.evaluate(() => engine.best[3].route.length), saved);
     await press('#settings');
     await press('[data-opt="low"]');
     await press('#ok');
     await press('#play');
     await waitRace();
+    await press('#release');
     await p.evaluate(() => {
-      engine.race.update(4.51, 0);
+      engine.race.update(2.4, 0);
       engine.race.popEvents();
       engine.frame(0.016, 0);
     });

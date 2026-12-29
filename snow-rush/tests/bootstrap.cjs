@@ -20,12 +20,19 @@ async function run() {
     });
     await press('#play');
     await waitRace();
-    assert.deepEqual(await page.evaluate(() => [window.evicted, engine.state, engine.mode, engine.race.time]), [
-      true,
-      'race',
-      'low',
-      -3.3,
-    ]);
+    assert.deepEqual(
+      await page.evaluate(() => [
+        window.evicted,
+        engine.state,
+        engine.mode,
+        engine.race.aiming,
+        engine.race.tape.ticks,
+      ]),
+      [true, 'race', 'low', true, 0],
+    );
+    await press('#release');
+    await page.evaluate(() => engine.frame(1 / 60));
+    assert.ok(await page.evaluate(() => engine.race.started && engine.race.me.v > 30));
     await press('#pause');
     await press('#home');
     await page.evaluate(() => {
@@ -35,7 +42,7 @@ async function run() {
     await waitRace();
     assert.equal(await page.evaluate(() => engine.mode), 'low');
     check();
-    console.log('OK GPU loss at 90% load falls back without consuming any countdown time');
+    console.log('OK GPU loss at 90% load falls back without consuming the slingshot launch');
   } finally {
     await browser.close();
   }

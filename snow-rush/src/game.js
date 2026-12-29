@@ -1,5 +1,7 @@
 import { addIcons, wordmark, icon } from './art.js';
-import { COURSE, clamp } from './course.js';
+import { COURSE, clamp, km } from './course.js';
+import { Controller } from './launch.js';
+import { loadCups, scoreRound, cupCourse } from './tour.js';
 import { Race } from './race.js';
 import { readLine, saveLine } from './ghost.js';
 import { dailySave, currentDay, settleDaily } from './daily.js';
@@ -28,9 +30,12 @@ function readRecord(b, i) {
 function readSave() {
   const defaults = {
     ...wardrobe(),
+    cups: loadCups(),
+    cup: null,
+    cupResult: null,
     daily: dailySave(),
-    best: [null, null, null],
-    course: 0,
+    best: COURSE.map(() => null),
+    course: 3,
     settings: {
       ghost: true,
       music: 68,
@@ -44,14 +49,16 @@ function readSave() {
     const o = JSON.parse(localStorage.getItem(storage));
     if (o?.settings) {
       Object.assign(defaults, wardrobe(o));
+      defaults.cups = loadCups(o.cups);
       const s = o.settings;
       for (const k of ['music', 'sfx']) if (Number.isFinite(s[k])) defaults.settings[k] = clamp(s[k], 0, 100);
       for (const k of ['motion', 'mute', 'ghost']) if (typeof s[k] === 'boolean') defaults.settings[k] = s[k];
       if (['high', 'low', 'auto'].includes(s.quality)) defaults.settings.quality = s.quality;
-      if ([0, 1, 2].includes(o.course)) defaults.course = o.course;
+      if (o.edition === 2 && Number.isInteger(o.course) && COURSE[o.course]) defaults.course = o.course;
       if (Array.isArray(o.best)) defaults.best = defaults.best.map((_, i) => readRecord(o.best[i], i));
       defaults.daily = dailySave(o.daily);
-      if (defaults.daily.day === currentDay()) defaults.daily.best = readRecord(o.daily.best, defaults.daily.day % 3);
+      if (defaults.daily.day === currentDay() && (o.edition === 2 || defaults.daily.day % COURSE.length < 3))
+        defaults.daily.best = readRecord(o.daily.best, defaults.daily.day % COURSE.length);
     }
   } catch {
     /* In-memory scores also work in browsers with private storage. */
@@ -73,6 +80,7 @@ class Game {
     this.cadence = new MenuCadence();
     this.snow = new MenuSnow();
     this.audio = new AudioSystem(this.settings);
+    this.control = new Controller(this);
     this.hud = new HUD(this);
     this.panels = new Panels(this);
     this.playback = new Playback(this);
@@ -92,13 +100,15 @@ class Game {
       localStorage.setItem(
         storage,
         JSON.stringify({
+          edition: 2,
+          cups: this.cups,
           daily: this.daily,
           best: this.best,
           course: this.dayTask ? this.normalCourse : this.course,
           settings: this.settings,
           kit: this.kit,
           stars: this.stars,
-        })
+        }),
       );
     } catch {
       /* Local storage is optional. */
@@ -124,6 +134,8 @@ class Game {
     this.toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2050);
   }
   resize() {
+    if (this.control.pull) this.control.reset();
+    this.control.center();
     this.snow.resize();
     if (this.state !== 'menu') {
       this.hud.resize();
@@ -136,6 +148,18 @@ class Game {
         }
       }
     }
+  }
+  cupStart(area) {
+    if (!Number.isInteger(area) || !this.cups[area]) return;
+    this.dayTask = null;
+    this.cup = { area, entry: this.cups[area] };
+    this.course = cupCourse(area, this.cup.entry.round);
+    this.save();
+    this.start();
+  }
+  cupNext() {
+    if (!this.cup || !this.cupResult || this.cupResult.round >= 3) return;
+    this.cupStart(this.cup.area);
   }
   async start() {
     if (this.state === 'loading') return;
@@ -153,8 +177,12 @@ class Game {
     const day = this.dayTask?.day || 0;
     this.race = new Race(this.course, day || (this.attempt++ * 83) % 26234, true, day);
     this.race.kit = this.kit;
+    this.race.aim();
+    this.cupResult = null;
     if (this.settings.ghost) this.race.ghost = readLine(this.recordToBeat(), this.race.course.length);
-    $('load-course').textContent = (day ? '오늘의 레이스 · ' : '') + COURSE[this.course].name;
+    $('load-course').textContent =
+      (day ? '오늘의 레이스 · ' : this.cup ? '컵 ' + (this.cup.entry.round + 1) + '/3 · ' : '') +
+      COURSE[this.course].name;
     this.hud.clear();
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     let mode = this.settings.quality;
@@ -287,6 +315,7 @@ class Game {
     if (document.hidden) this.pause();
   }
   home(first = false) {
+    this.cup = this.cupResult = null;
     if (this.dayTask) {
       this.course = this.normalCourse;
       this.dayTask = null;
@@ -296,10 +325,7 @@ class Game {
     this.panels.close();
     this.state = 'menu';
     this.modeUI();
-    $('selected').textContent =
-      this.course === 0
-        ? ''
-        : COURSE[this.course].name + '  ·  ' + (COURSE[this.course].length / 1000).toFixed(1) + ' km';
+    $('selected').textContent = COURSE[this.course].name + '  ·  ' + km(COURSE[this.course].length);
     this.badgeCount();
     this.resize();
     if (!first) this.audio.click(false);
@@ -359,6 +385,15 @@ class Game {
       this.reward = award(this.race, this.stars);
       this.stars = this.reward.badges;
       this.best[this.course] = result;
+      if (this.cup) {
+        // A retry replaces this leg. It must never award the points twice.
+        const { area, entry } = this.cup;
+        const turn = scoreRound(entry, this.race);
+        this.cupResult = turn.result;
+        const old = this.cups[area].best;
+        if (old) turn.next.best = Math.min(old, turn.next.best || 6);
+        this.cups[area] = turn.next;
+      }
     }
     this.save();
     this.badgeCount();
@@ -382,6 +417,7 @@ class Game {
     this.save();
   }
   clearKeys() {
+    this.control.reset();
     this.keys.clear();
     this.pointerKeys.clear();
     this.drag = null;
@@ -390,9 +426,10 @@ class Game {
   }
   axis() {
     let result = 0;
-    if (this.keys.has('ArrowLeft') || this.keys.has('KeyA') || this.keys.has('left')) result--;
-    if (this.keys.has('ArrowRight') || this.keys.has('KeyD') || this.keys.has('right')) result++;
+    if (this.keys.has('ArrowLeft') || this.keys.has('KeyA')) result--;
+    if (this.keys.has('ArrowRight') || this.keys.has('KeyD')) result++;
     if (this.drag) result = clamp((this.drag.x - this.drag.start) / Math.min(80, innerWidth * 0.115), -1, 1);
+    if (this.control.stick) return this.control.axis;
     return result || this.gamepadAxis || 0;
   }
   bind() {
@@ -408,6 +445,11 @@ class Game {
         return;
       }
       if (this.panels.open) {
+        if (this.panels.open === 'courses' && e.code === 'KeyC') {
+          e.preventDefault();
+          $('cup-start')?.click();
+          return;
+        }
         if (e.code === 'Tab') {
           this.panels.trap(e);
           return;
@@ -421,8 +463,13 @@ class Game {
           e.preventDefault();
           this.panels.enter();
         }
+        if (['courses', 'locker'].includes(this.panels.open) && (e.code === 'ArrowUp' || e.code === 'ArrowDown')) {
+          this.panels.switchCourseTab(e.code === 'ArrowUp' ? -1 : 1);
+          e.preventDefault();
+          return;
+        }
         if (this.panels.open === 'courses' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {
-          this.panels.select(this.panels.choice + (e.code === 'ArrowLeft' ? -1 : 1));
+          this.panels.moveCourse(e.code === 'ArrowLeft' ? -1 : 1);
           $('panel').focus();
           e.preventDefault();
         }
@@ -442,6 +489,11 @@ class Game {
         e.preventDefault();
       if (e.repeat) return;
       this.keys.add(e.code);
+      if (this.race.aiming && this.control.isKey(e.code)) {
+        e.preventDefault();
+        this.control.start(e.code);
+        return;
+      }
       if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) this.race.inputJump();
       else if (['ShiftLeft', 'ShiftRight', 'KeyX', 'ArrowDown'].includes(e.code)) this.race.inputBoost();
       else if (['Escape', 'KeyP'].includes(e.code)) this.pause();
@@ -451,7 +503,10 @@ class Game {
       this.audio.unlock();
       key(e);
     });
-    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    window.addEventListener('keyup', (e) => {
+      this.control.end(e.code);
+      this.keys.delete(e.code);
+    });
     window.addEventListener('blur', () => {
       this.clearKeys();
       this.pause();
@@ -475,7 +530,7 @@ class Game {
           this.hud.lastHint = null;
         }
       },
-      { capture: true }
+      { capture: true },
     );
     $('play').onclick = () => this.start();
     $('choose').onclick = () => this.panels.showCourses();
@@ -503,7 +558,7 @@ class Game {
       if (id === 'jump') this.race.inputJump();
       if (id === 'turbo') this.race.inputBoost();
     };
-    for (const id of ['left', 'right', 'jump', 'turbo']) {
+    for (const id of ['jump', 'turbo']) {
       const btn = $(id);
       btn.addEventListener('pointerdown', (e) => {
         if (this.state !== 'race') return;
@@ -521,7 +576,14 @@ class Game {
       });
     }
     game.addEventListener('pointerdown', (e) => {
-      if (this.state !== 'race' || e.target.closest('button') || this.drag) return;
+      if (this.state !== 'race' || e.target.closest('button,#joystick') || this.drag) return;
+      if (this.race.aiming) {
+        if (this.control.pull || e.button !== 0) return;
+        e.preventDefault();
+        game.setPointerCapture(e.pointerId);
+        this.control.start(e.pointerId, e.clientX, e.clientY);
+        return;
+      }
       if (e.button !== 0 && e.button !== 2) return;
       e.preventDefault();
       if (e.button === 2) {
@@ -540,6 +602,7 @@ class Game {
       };
     });
     game.addEventListener('pointermove', (e) => {
+      this.control.drag(e);
       const p = this.drag;
       if (!p || p.id !== e.pointerId) return;
       p.x = e.clientX;
@@ -550,6 +613,11 @@ class Game {
       }
     });
     const up = (e) => {
+      if (this.control.pull?.id === e.pointerId) {
+        if (e.type === 'pointerup') this.control.drag(e);
+        this.control.end(e.pointerId, e.type === 'pointerup');
+        return;
+      }
       const id = this.pointerKeys.get(e.pointerId);
       if (id) {
         this.pointerKeys.delete(e.pointerId);
@@ -592,6 +660,7 @@ class Game {
       return;
     }
     if (!pad) {
+      this.control.end('pad', false);
       this.gamepadAxis = 0;
       return;
     }
@@ -600,9 +669,12 @@ class Game {
     this.gamepadAxis = pressed[14] ? -1 : pressed[15] ? 1 : Math.abs(pad.axes[0]) > 0.16 ? pad.axes[0] : 0;
     if (this.panels.open) {
       if (trigger(1)) this.panels.dismiss();
+      else if (trigger(3) && this.panels.open === 'courses') $('cup-start')?.click();
       else if (trigger(0) || trigger(9)) this.panels.enter();
       else if (this.panels.open === 'courses' && (trigger(14) || trigger(15)))
-        this.panels.select(this.panels.choice + (trigger(14) ? -1 : 1));
+        this.panels.moveCourse(trigger(14) ? -1 : 1);
+      else if (['courses', 'locker'].includes(this.panels.open) && [12, 13, 4, 5].some(trigger))
+        this.panels.switchCourseTab(trigger(12) || trigger(4) ? -1 : 1);
     } else if (this.state === 'menu') {
       if (trigger(0) || trigger(9)) this.start();
       if (trigger(2)) this.panels.showCourses();
@@ -614,7 +686,10 @@ class Game {
       else if (trigger(3)) video.changeRate();
       else if (trigger(14) || trigger(15)) video.skip(trigger(14) ? -3 : 3);
     } else if (this.state === 'race') {
-      if (trigger(0)) this.race.inputJump();
+      if (this.race.aiming) {
+        if (trigger(0)) this.control.start('pad');
+        if (!pressed[0]) this.control.end('pad');
+      } else if (trigger(0)) this.race.inputJump();
       if (trigger(7) || trigger(2)) this.race.inputBoost();
       if (trigger(9)) this.pause();
     }
@@ -622,6 +697,7 @@ class Game {
   }
   frame(dt, axis = this.axis()) {
     const r = this.race;
+    this.control.update();
     r.update(dt, axis);
     const events = r.popEvents();
     this.audio.update(dt, r, events);
@@ -654,7 +730,7 @@ class Game {
       // for retries. Only interrupt a moving rider if the GPU is stalling
       // continuously. During the countdown, keep all the remaining time.
       this.has3d = false;
-      const early = this.race.time < -0.9;
+      const early = this.race.aiming || this.race.time < -0.9;
       if (!this.race.done && (early || this.view.budget.crawl >= 6)) {
         this.fallback(early);
         return;
@@ -675,6 +751,6 @@ if (__SITE__ && window.isSecureContext && 'serviceWorker' in navigator) {
       if ('requestIdleCallback' in window) window.requestIdleCallback(register, { timeout: 3000 });
       else setTimeout(register, 500);
     },
-    { once: true }
+    { once: true },
   );
 }

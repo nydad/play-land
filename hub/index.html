@@ -8,12 +8,12 @@
     <meta name="theme-color" content="#fff6df" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#1f1812" media="(prefers-color-scheme: dark)" />
     <title>play land</title>
-    <meta name="description" content="브라우저에서 바로 하는 게임 모음. 도토리 수비대, 참치랜드, 고스트 슬러거, 학부모 1회차, 육아 1회차를 한곳에서 즐겨요." />
+    <meta name="description" content="브라우저에서 바로 하는 게임 모음. 도토리 수비대, 참치랜드, 고스트 슬러거, 학부모 1회차, 육아 1회차, 스노우 러시를 한곳에서 즐겨요." />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="ko_KR" />
     <meta property="og:site_name" content="play land" />
     <meta property="og:title" content="play land" />
-    <meta property="og:description" content="도토리 수비대, 참치랜드, 고스트 슬러거, 학부모 1회차, 육아 1회차를 한곳에서 즐겨요" />
+    <meta property="og:description" content="도토리 수비대, 참치랜드, 고스트 슬러거, 학부모 1회차, 육아 1회차, 스노우 러시를 한곳에서 즐겨요" />
     <meta property="og:url" content="https://nydad.github.io/play-land/" />
     <meta property="og:image" content="https://nydad.github.io/play-land/icon-512.png" />
     <meta name="twitter:card" content="summary" />
@@ -92,11 +92,22 @@
             <a class="play" href="./yuga/" aria-label="육아 1회차 플레이">플레이</a>
           </div>
         </li>
+        <li class="game snow-rush">
+          <a class="banner" href="./snow-rush/" tabindex="-1" aria-hidden="true">
+            <img src="./snow-rush/card.webp" alt="" width="1120" height="560" decoding="async" />
+          </a>
+          <div class="body">
+            <h2>스노우 러시 <span class="en" lang="en">SNOW RUSH</span></h2>
+            <p class="line">펭귄 보더와 설산을 질주해 다섯 라이벌을 추월하세요</p>
+            <p class="meta"><span>3D 스노보드 레이싱</span><span class="version">v{{SNOW_RUSH_VERSION}}</span></p>
+            <a class="play" href="./snow-rush/" aria-label="스노우 러시 플레이">플레이</a>
+          </div>
+        </li>
       </ul>
 
       <section id="install" class="install" aria-labelledby="install-title">
         <h2 id="install-title">앱으로 깔기</h2>
-        <p id="install-lead">브라우저에서 play land를 설치하면 네 게임을 모두 할 수 있어요.</p>
+        <p id="install-lead">브라우저에서 play land를 설치하면 여섯 게임을 모두 할 수 있어요.</p>
         <button id="install-button" class="install-button" type="button" hidden>앱 설치</button>
         <p id="installed" class="installed" role="status" hidden></p>
         <ul class="ways">

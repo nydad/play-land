@@ -11,11 +11,16 @@ const worker = read('sw.js');
 const names = games(worker);
 const hub = read('index.html');
 const cached = new Set(JSON.parse(worker.match(/^const PRECACHE = (.*);$/m)[1]));
-for (const name of new Set([...games(latest), 'yuga'])) {
+for (const name of new Set([...games(latest), 'yuga', 'snow-rush'])) {
   const url = './' + name + '/';
   if (!names.includes(name) || !hub.includes('href="' + url + '"') || !cached.has(url) ||
       !existsSync(path.join(target, name, 'index.html'))) {
     throw Error('deploy-pages: ' + name + ' would disappear. Check the hub card, folder and service worker.');
+  }
+}
+for (const file of ['card.webp', 'assets/riders.webp', 'assets/peak.webp', 'assets/rush.mp3']) {
+  if (!cached.has('./snow-rush/' + file) || !existsSync(path.join(target, 'snow-rush', file))) {
+    throw Error('deploy-pages: missing 스노우 러시 file ' + file);
   }
 }
 if (!cached.has('./yuga/scenes.html') || !existsSync(path.join(target, 'yuga', 'scenes.html'))) {

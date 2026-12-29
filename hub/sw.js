@@ -15,9 +15,10 @@ const TOP_UP_EVERY = 60000;
 
 // Downloads the files into the cache one by one. One that fails (a 404, a dropped connection) is skipped and its
 // old copy, if any, stays: one bad file never costs the whole offline copy. A redirected answer is not stored
-// (served for a page it would fail).
+// (served for a page it would fail). Keep this background batch below
+// interactive requests when someone starts a race during first installation.
 function store(paths) {
-  return caches.open(CACHE).then(cache => Promise.all(paths.map(path => fetch(new Request(path, { cache: 'no-cache' }))
+  return caches.open(CACHE).then(cache => Promise.all(paths.map(path => fetch(new Request(path, { cache: 'no-cache', priority: 'low' }))
     .then(response => response.ok && !response.redirected ? cache.put(path, response) : null)
     .catch(() => null))));
 }

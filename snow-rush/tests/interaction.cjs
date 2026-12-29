@@ -1,0 +1,267 @@
+const { tab, options, chromium, assert } = require('./browser.cjs');
+const waitPanel = (page, name) => page.waitForSelector('#panel.' + name);
+const fast = (page, seconds = 0, axis = 0) =>
+  page.evaluate(
+    async ([seconds, axis]) => {
+      const e = engine,
+        r = e.race;
+      r.update(seconds, axis);
+      e.frame(1 / 60);
+      await e.view.settled?.();
+    },
+    [seconds, axis]
+  );
+const testAudio = (p, course) =>
+  p
+    .evaluate(async (course) => {
+      const a = engine.audio;
+      await Promise.all([a.ready, a.scoreReady]);
+      return [
+        a.ctx?.state,
+        a.bgm?.buffer === a.clips[['rush', 'sunrun', 'polar'][course]],
+        Object.keys(a.clips).sort(),
+      ];
+    }, course)
+    .then((a) => {
+      const music = ['rush', 'sunrun', 'polar'][course];
+      assert.deepEqual(a, ['running', true, ['boost', 'hit', 'wind', 'carve', 'land', music].sort()]);
+    });
+
+async function desktop(browser) {
+  const { page: p, press, waitRace, check, shot, traffic } = await tab(browser);
+  const key = (code) => p.keyboard.press(code);
+  const val = (expr) => p.evaluate('engine.' + expr);
+  await key('m');
+  assert.equal(await val('settings.mute'), true);
+  await press('#audio');
+  assert.equal(await val('settings.mute'), false);
+  await press('#settings');
+  await press('[data-opt="low"]');
+  await press('[data-opt="false"]');
+  await p.locator('#val-music').focus();
+  await key('End');
+  await key('ArrowLeft');
+  await key('Escape');
+  assert.equal(await val('settings.music'), 99);
+  await p.reload();
+  assert.equal(await val('settings.quality'), 'low');
+  assert.equal(await val('settings.motion'), false);
+  await press('#choose');
+  await key('ArrowRight');
+  assert.equal(await val('panels.choice'), 1);
+  await key('ArrowLeft');
+  await key('Enter');
+  await waitRace();
+  await testAudio(p, 0);
+  assert.ok(await val('view.worker!=null'));
+  await fast(p, 2.8);
+  await key('Shift');
+  await fast(p, 0.65);
+  assert.ok((await val('race.me.v')) > 28);
+  await p.keyboard.down('a');
+  await p.evaluate(() => {
+    for (let i = 0; i < 6; i++) engine.frame(1 / 60);
+  });
+  await p.keyboard.up('a');
+  assert.ok((await val('race.me.x')) < -0.4);
+  await key('Space');
+  await fast(p, 0.14);
+  await key('Space');
+  await fast(p, 0.72);
+  assert.equal(await val('race.stats.tricks'), 1);
+  await p.mouse.move(523, 289);
+  await p.mouse.down();
+  await p.mouse.move(665, 287);
+  assert.equal(await val('axis()'), 1);
+  await p.mouse.up();
+  assert.equal(await val('axis()'), 0);
+  await p.mouse.click(640, 360, { button: 'right' });
+  assert.equal(await val('race.stats.boosts'), 1);
+  await key('Escape');
+  await waitPanel(p, 'paused');
+  await press('#pause-help');
+  await waitPanel(p, 'help');
+  await key('Escape');
+  await press('#pause-settings');
+  await press('[data-opt="true"]');
+  await press('#ok');
+  await key('Escape');
+  assert.equal(await val('state'), 'race');
+  assert.equal(await val('settings.motion'), true);
+  await key('r');
+  await waitRace();
+  assert.equal(await val('race.me.s'), 0);
+  await p.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await waitPanel(p, 'paused');
+  await press('#resume');
+  assert.equal(await val('state'), 'race');
+  await fast(p, 110);
+  await waitPanel(p, 'results');
+  await p.waitForTimeout(1160);
+  await shot('ui-result');
+  assert.ok((await val('best[0].time')) > 40);
+  assert.ok((await val('stars[0]')) & 1);
+  assert.equal(await val('reward.outfits[0].need'), 1);
+  const pb = await val('best[0].time');
+  await press('#prize');
+  await press('[data-suit="1"]');
+  await shot('ui-gear');
+  assert.equal(await val('kit'), 1);
+  await press('#done-locker');
+  await waitPanel(p, 'results');
+  await press('#home');
+  assert.equal(await val('state'), 'menu');
+  await p.reload();
+  assert.equal(await val('best[0].time'), pb);
+  assert.equal(await val('kit'), 1);
+  await press('#choose');
+  await shot('ui-courses');
+  await press('#launch');
+  await waitRace();
+  assert.equal(await val('view.kit'), 1);
+  assert.ok(traffic.includes('assets/riders-1.webp'));
+  await fast(p, 10);
+  await shot('ui-rider');
+  await fast(p, 94);
+  await waitPanel(p, 'results');
+  await press('#next');
+  await waitRace();
+  await testAudio(p, 1);
+  await fast(p, 117);
+  await press('#next');
+  await waitRace();
+  await testAudio(p, 2);
+  await fast(p, 148);
+  await press('#next');
+  await waitPanel(p, 'courses');
+  assert.equal(await val('panels.choice'), 2);
+  await key('Escape');
+  await press('#locker');
+  await shot('ui-awards');
+  await key('Escape');
+  check();
+  assert.equal(await val('best.filter(Boolean).length'), 3);
+  console.log('OK desktop controls, audio mixer x3, PB, outfit, pause, next and persistence');
+  await p.close();
+}
+async function touch(browser, forceSync = false) {
+  const {
+    page: p,
+    press,
+    waitRace,
+    check,
+    shot,
+    traffic,
+  } = await tab(browser, { width: 390, height: 844, touch: true, offline: true, forceSync, dpr: 2 });
+  if (forceSync)
+    await p.evaluate(() => {
+      delete CanvasRenderingContext2D.prototype.roundRect;
+    });
+  await p.evaluate(() => (engine.settings.quality = 'low'));
+  await press('#play');
+  await waitRace();
+  assert.equal(await p.evaluate(() => !!engine.view.worker), !forceSync);
+  await testAudio(p, 0);
+  await shot(forceSync ? 'ui-sync' : 'ui-start');
+  const client = await p.context().newCDPSession(p);
+  const point = async (id, n) => {
+    const b = await p.locator('#' + id).boundingBox();
+    return { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2), id: n };
+  };
+  const send = (type, ...touchPoints) => client.send('Input.dispatchTouchEvent', { type: 'touch' + type, touchPoints });
+  await fast(p, 2.8);
+  await press('#turbo');
+  await fast(p, 0.68);
+  assert.ok(await p.evaluate(() => engine.race.me.v > 27));
+  const left = await point('left', 0),
+    jump = await point('jump', 1);
+  await send('Start', left);
+  await send('Start', left, jump);
+  assert.equal(await p.evaluate(() => engine.axis()), -1);
+  await p.evaluate(() => {
+    for (let n = 0; n < 8; n++) engine.frame(1 / 60);
+  });
+  assert.ok(await p.evaluate(() => engine.race.me.x < -0.4 && engine.race.me.y > 0.6));
+  await send('End');
+  assert.equal(await p.evaluate(() => engine.axis()), 0);
+  await press('#jump');
+  await fast(p, 0.74);
+  assert.equal(await p.evaluate(() => engine.race.stats.tricks), 1);
+  await send('Start', { x: 134, y: 371, id: 1 });
+  await send('Move', { x: 206, y: 286, id: 1 });
+  assert.equal(await p.evaluate(() => engine.axis()), 1);
+  await send('End');
+  await fast(p, 0.06);
+  assert.equal(await p.evaluate(() => engine.race.stats.jumps), 2);
+  await press('#pause');
+  await press('#restart');
+  await waitRace();
+  await fast(p, 4.02);
+  await press('#pause');
+  await press('#home');
+  await press('#how');
+  await press('#back');
+  assert.deepEqual(traffic, ['SnowRush.html']);
+  check();
+  console.log(
+    'OK multitouch steer + jump, flip, swipe, pause, ' + (forceSync ? 'single-thread' : 'offscreen') + ' offline play'
+  );
+  await p.close();
+}
+async function layout(browser) {
+  const { page: p, press, shot, check } = await tab(browser, { width: 390, height: 844, touch: true });
+  await p.evaluate(() => {
+    engine.stars = [31, 25, 17];
+    engine.kit = 1;
+    engine.badgeCount();
+  });
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [844, 390],
+    [768, 1024],
+    [1366, 768],
+    [568, 320],
+    [1024, 768],
+  ]) {
+    await p.setViewportSize({ width, height });
+    await p.waitForTimeout(100);
+    let prefix = 'ui-' + width + 'x' + height + '-';
+    await shot(prefix + 'home');
+    const a = await p.locator('#play').boundingBox();
+    assert.ok(a.x >= 0 && a.x + a.width <= width && a.y + a.height <= height, 'Play button outside viewport');
+    for (const menu of ['locker', 'choose', 'how', 'settings']) {
+      await press('#' + menu);
+      await p.waitForTimeout(330);
+      if (menu !== 'how' || height < 600) await shot(prefix + menu);
+      const o = await p.evaluate(() => {
+        const dialog = document.getElementById('dialog');
+        const overflow = [...document.querySelectorAll('#panel button')]
+          .filter((b) => b.clientWidth && b.scrollWidth > b.clientWidth + 4)
+          .map((b) => b.id || b.textContent.slice(0, 6));
+        return { x: dialog.scrollWidth - dialog.clientWidth, y: dialog.scrollHeight - dialog.clientHeight, overflow };
+      });
+      assert.equal(o.x, 0, width + ' x ' + height + ' ' + menu + ' overflow');
+      if (o.y > 0 || o.overflow.length) console.log(width, height, menu, o);
+      await press('#back');
+    }
+  }
+  check();
+  console.log('OK responsive layout');
+  await p.close();
+}
+(async () => {
+  const browser = await chromium.launch(options);
+  try {
+    const tests = process.argv.slice(2);
+    if (!tests.length || tests.includes('desktop')) await desktop(browser);
+    if (!tests.length || tests.includes('touch')) await touch(browser);
+    if (!tests.length || tests.includes('sync')) await touch(browser, true);
+    if (!tests.length || tests.includes('layout')) await layout(browser);
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

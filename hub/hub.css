@@ -150,15 +150,17 @@ footer a { text-underline-offset: 3px; }
      the text until the 플레이 button is cut off (720-723 px) */
   .game:last-child:nth-child(odd) .banner { flex: 0 0 52%; min-width: 0; aspect-ratio: 2 / 1; border-bottom: 0; border-right: 2px solid var(--line); }
 }
-/* One row on a wide screen, however many cards (the Android app's hub has two). */
+/* The site has two rows of three. The Android app keeps its single row of two. */
 @media (min-width: 1180px) {
   .top, main, footer { max-width: 1280px; }
   .games { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .games:has(.snow-rush) { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: row; }
   .games:has(.k-ipsi) .body h2 { font-size: 25px; }
   .games:has(.k-ipsi) .ghost-slugger .body h2 .en { margin-left: 0; font-size: 11px; letter-spacing: 0.02em; }
 }
 .yuga .banner { background: #f7dfb9; }
-.yuga .banner img { inset: 0; width: 100%; height: 100%; object-fit: cover; filter: none; }
+.snow-rush .banner { background: #06264c; }
+.yuga .banner img, .snow-rush .banner img { inset: 0; width: 100%; height: 100%; object-fit: cover; filter: none; }
 @media (min-width: 1180px) {
   .games:has(.yuga) .body h2 .en { display: block; margin: 4px 0 0; font-size: 11px; letter-spacing: .025em; }
   .games:has(.yuga) .body h2 { font-size: 23px; }

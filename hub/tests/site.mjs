@@ -28,7 +28,7 @@ const builtHeader = existsSync(path.join(dist, 'sw.js')) ? readFileSync(path.joi
 const versionOf = game => builtHeader.match(new RegExp(` · ${game} ([0-9][^ ]*) `))?.[1];
 // Every game of this site, in order. A web-only build also keeps live games this branch does not know (hub/build.mjs).
 const SITE_GAMES = [...builtHeader.matchAll(/ · ([a-z][a-z0-9-]*) [0-9]+\.[^ ]*(?= )/g)].map(m => m[1]);
-const OWN_GAMES = ['acorn-guard', 'tuna-land', 'ghost-slugger', 'k-ipsi', 'yuga'];
+const OWN_GAMES = ['acorn-guard', 'tuna-land', 'ghost-slugger', 'k-ipsi', 'yuga', 'snow-rush'];
 // 학부모 1회차 installs as an app of its own with a worker of its own (a kept live copy from before 4.0 does not yet).
 const FAMILY_APP = existsSync(path.join(dist, 'k-ipsi', 'sw.js'));
 const EXTRA_GAMES = SITE_GAMES.filter(game => !OWN_GAMES.includes(game));
@@ -146,7 +146,7 @@ try {
     const sw = readFileSync(path.join(dist, 'sw.js'), 'utf8');
     check("sw.js: cache play-land-v1 and the site's file list", /const CACHE = 'play-land-v1';/.test(sw) && /const PRECACHE = \["\.\/",/.test(sw));
     check('sw.js: a build hash of the stored files on its first line', /^\/\/ play land .* · build [0-9a-f]{12} /.test(sw));
-    for (const game of ['ghost-slugger', 'k-ipsi', 'yuga']) {
+    for (const game of ['ghost-slugger', 'k-ipsi', 'yuga', 'snow-rush']) {
       const built = !process.env.PLAY_LAND_KEEP || game === (process.env.PLAY_LAND_GAME || 'ghost-slugger');
       const planned = built ? packageVersion(game) : readFileSync(path.join(process.env.PLAY_LAND_KEEP, 'sw.js'), 'utf8')
         .split('\n')[0].match(new RegExp(` · ${game} ([0-9][^ ]*) `))?.[1];
@@ -161,6 +161,15 @@ try {
     check("ghost-slugger page: no link to its own manifest, the site build's '← play land', the hub card's banner",
       !ghost.includes('href="manifest.webmanifest"') && ghost.includes('← play land') && existsSync(path.join(dist, 'ghost-slugger', 'card.webp')));
     const listed = JSON.parse(sw.match(/^const PRECACHE = (.*);$/m)[1]);
+    const rushFiles = listed.filter(url => url.startsWith('./snow-rush/'));
+    const rushPage = readFileSync(path.join(dist, 'snow-rush', 'index.html'), 'utf8');
+    const rushLinks = [...rushPage.matchAll(/(?:src|href)="((?:game|ui)-[0-9a-f]{12}\.(?:js|css))"/g)].map(m => m[1]);
+    check('스노우 러시 page, styles, renderer, courses, rider and audio are stored without the standalone build',
+      rushPage.includes('class="hub-back" href="../"') && rushLinks.length === 2 &&
+      ['', 'card.webp', ...rushLinks, ...['riders.webp', 'peak.webp', 'sunset.webp', 'night.webp',
+        'rush.mp3', 'sunrun.mp3', 'polar.mp3'].map(asset => 'assets/' + asset)]
+        .every(file => rushFiles.includes('./snow-rush/' + file)) &&
+      !rushFiles.some(file => /og\.jpg|SnowRush\.html/.test(file)) && !existsSync(path.join(dist, 'snow-rush', 'SnowRush.html')));
     const familyFiles = listed.filter(url => url.startsWith('./k-ipsi/'));
     const familyPage = readFileSync(path.join(dist, 'k-ipsi', 'index.html'), 'utf8');
     // 그림은 뒤에 더 들어오므로 장수를 못 박지 않고, 게임 묶음에 적힌 그림이 모두 있는지 본다.
@@ -204,7 +213,7 @@ try {
       image: card.querySelector('.banner img')?.naturalWidth,
     })));
     check(`a card for each of the site's ${SITE_GAMES.length} games`, cards.length === SITE_GAMES.length && OWN_GAMES.every(g => SITE_GAMES.includes(g)), JSON.stringify(cards.map(c => c.name)));
-    const want = [['도토리 수비대 2', 'acorn-guard'], ['참치랜드', 'tuna-land'], ['고스트 슬러거', 'ghost-slugger'], ['학부모 1회차', 'k-ipsi'], ['육아 1회차', 'yuga']];
+    const want = [['도토리 수비대 2', 'acorn-guard'], ['참치랜드', 'tuna-land'], ['고스트 슬러거', 'ghost-slugger'], ['학부모 1회차', 'k-ipsi'], ['육아 1회차', 'yuga'], ['스노우 러시', 'snow-rush']];
     want.forEach(([name, game], i) => {
       const card = cards[i] || {};
       check(`${name} card: name, one line, version v${versionOf(game)}, thumbnail`,
@@ -294,7 +303,7 @@ try {
     const hubFiles = (await page.$$eval('link[rel="stylesheet"], script[src]', list => list.map(n => n.href || n.src)))
       .map(url => new URL(url).pathname + new URL(url).search);
     const need = ['', 'manifest.webmanifest', 'icon-192.png', 'acorn-guard/', 'acorn-guard/jua.woff2', 'acorn-guard/logo.webp',
-      'tuna-land/', 'tuna-land/logo.webp', 'ghost-slugger/', 'ghost-slugger/card.webp', 'k-ipsi/', 'k-ipsi/card.webp', 'yuga/', 'yuga/card.webp', ...EXTRA_GAMES.map(game => game + '/')]
+      'tuna-land/', 'tuna-land/logo.webp', 'ghost-slugger/', 'ghost-slugger/card.webp', 'k-ipsi/', 'k-ipsi/card.webp', 'yuga/', 'yuga/card.webp', 'snow-rush/', 'snow-rush/card.webp', ...EXTRA_GAMES.map(game => game + '/')]
       .map(p => BASE + p).concat(hubFiles);
     check('installing stored the hub (its hub.css?v= and hub.js?v=) and every game', hubFiles.length === 2
       && need.every(p => have.includes(p)), need.filter(p => !have.includes(p)).join());
@@ -307,6 +316,8 @@ try {
       .map(url => BASE + url.slice(2));
     check('installing stored every listed 학부모 1회차 file', familyListed.every(p => have.includes(p)),
       `${familyListed.filter(p => !have.includes(p)).length} of ${familyListed.length} missing`);
+    const rushListed = JSON.parse(sw.match(/^const PRECACHE = (.*);$/m)[1]).filter(v => v.startsWith('./snow-rush/'));
+    check('installing stored every listed 스노우 러시 file', rushListed.length > 0 && rushListed.every(v => have.includes(BASE + v.slice(2))));
     const babyListed = JSON.parse(sw.match(/^const PRECACHE = (.*);$/m)[1]).filter(v => v.startsWith('./yuga/'));
     check('installing stored every listed 육아 1회차 file', babyListed.every(v => have.includes(BASE + v.slice(2))));
     check('nothing stored from apk/, no worker script, no og.jpg', !have.some(p => p.startsWith(BASE + 'apk/') || p.endsWith('/sw.js') || p.endsWith('og.jpg')));
@@ -350,6 +361,19 @@ try {
       await page.goto(base + 'yuga/');
       check('chapter selection retains the main save and the hub link', await page.locator('[data-act="resume"]').isVisible()
         && await page.locator('a.hubLink').getAttribute('href') === '../');
+      await page.goto(base);
+      await page.locator('.snow-rush .play').click();
+      await page.waitForURL(base + 'snow-rush/');
+      await page.locator('#settings').click();
+      await page.locator('[data-opt="low"]').click();
+      await page.locator('#ok').click();
+      await page.locator('#play').click();
+      await page.waitForSelector('#game[data-state="race"]');
+      await page.locator('#pause').click();
+      await page.locator('#home').click();
+      await page.locator('.hub-back').click();
+      await page.waitForURL(base);
+      check('스노우 러시 opens a race offline and returns to the hub', await page.locator('.snow-rush .play').isVisible());
     } finally {
       site.down = false;
       await ctx.setOffline(false);
@@ -498,6 +522,29 @@ try {
     }
   });
 
+  await section('스노우 러시: direct link on a fresh device', async () => {
+    const direct = await context('rush-direct');
+    try {
+      const tab = await direct.newPage();
+      await tab.goto(base + 'snow-rush/');
+      const ready = await poll(() => byRoot(tab));
+      const w = await workers(tab);
+      check('스노우 러시 registers the hub worker from its own URL', ready && w.scopes.length === 1 && w.scopes[0] === base, JSON.stringify(w));
+      site.down = true;
+      await direct.setOffline(true);
+      const reply = await tab.reload();
+      await tab.locator('#choose').click();
+      await tab.locator('.course[data-num="2"]').click();
+      await tab.locator('#launch').click();
+      await tab.waitForSelector('#game[data-state="race"]');
+      check('오로라 리지 loads from a direct link offline', reply?.fromServiceWorker()
+        && await tab.locator('#world').isVisible() && await tab.locator('#load-course').textContent() === '오로라 리지');
+    } finally {
+      site.down = false;
+      await direct.close();
+    }
+  });
+
   await section('학부모 1회차: direct link, offline start and resume, hub and card', async () => {
     const direct = await context('family-direct');
     try {
@@ -516,6 +563,19 @@ try {
           return kept.filter(request => request.url.endsWith('.webp')).length >= art && kept.every(request => request.url.includes('/k-ipsi/'));
         }, art));
         check('its own worker stores every picture of this game and nothing else', !!have);
+        // Chromium may request the tab icon before the new worker controls the first page.
+        // Load and verify it once under that worker before disconnecting the network.
+        const favicon = await tab.locator('link[rel="icon"]').evaluate(link => link.href);
+        const icon = await tab.evaluate(async url => {
+          const img = new Image();
+          const response = await fetch(url, { cache: 'reload' });
+          if (!response.ok) throw Error('Tab icon status ' + response.status);
+          img.src = URL.createObjectURL(await response.blob());
+          try { await img.decode(); return img.naturalWidth; }
+          finally { URL.revokeObjectURL(img.src); }
+        }, favicon);
+        const storedIcon = await poll(() => tab.evaluate(async url => !!(await (await caches.open('kipsi-app-1')).match(url)), favicon));
+        check('학부모 1회차 tab icon loads and is stored by its own worker', icon === 48 && storedIcon);
       }
       site.down = true;
       await direct.setOffline(true);

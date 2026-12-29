@@ -23,6 +23,8 @@
 #     Only 학부모 1회차 (k-ipsi/) and the hub. Keeps all other games and APKs from origin/gh-pages.
 #   hub/scripts/deploy-pages.sh [--dry-run] --yuga <version> "<summary>"
 #     Only 육아 1회차 (yuga/) and the hub. Keeps all other games and APKs from origin/gh-pages.
+#   hub/scripts/deploy-pages.sh [--dry-run] --snow-rush <version> "<summary>"
+#     Only 스노우 러시 (snow-rush/) and the hub. Keeps all other games and APKs from origin/gh-pages.
 #
 # The normal mode refuses, before building anything, when hub/apk/acorn-guard.apk or hub/apk/play-land.apk is missing,
 # is older than 2 hours, or has another versionName than <version>. versionName comes from `aapt dump badging` (the
@@ -47,7 +49,7 @@ DRY=0
 WEB=0
 NARROW=
 select_web() {
-  if [ "$WEB" = 1 ]; then echo 'Choose one of --web-only, --k-ipsi or --yuga.' >&2; exit 2; fi
+  if [ "$WEB" = 1 ]; then echo 'Choose one of --web-only, --k-ipsi, --yuga or --snow-rush.' >&2; exit 2; fi
   WEB=1
   NARROW="$1"
 }
@@ -58,13 +60,14 @@ for arg in "$@"; do
     --web-only) select_web '' ;;
     --k-ipsi) select_web k-ipsi ;;
     --yuga) select_web yuga ;;
+    --snow-rush) select_web snow-rush ;;
     -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
     --*) echo "deploy-pages: unknown flag $arg" >&2; exit 2 ;;
     *) ARGS+=("$arg") ;;
   esac
 done
 if [ "${#ARGS[@]}" -ne 2 ]; then
-  echo 'usage: hub/scripts/deploy-pages.sh [--dry-run] [--web-only|--k-ipsi|--yuga] <version> "<summary>"' >&2
+  echo 'usage: hub/scripts/deploy-pages.sh [--dry-run] [--web-only|--k-ipsi|--yuga|--snow-rush] <version> "<summary>"' >&2
   exit 2
 fi
 VERSION=${ARGS[0]}
@@ -76,7 +79,10 @@ fail() { echo "deploy-pages: $*" >&2; exit 1; }
 ROOT=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 SITE="$ROOT/site-dist"
 PAGES=https://nydad.github.io/play-land
-if [ "$NARROW" = yuga ]; then
+if [ "$NARROW" = snow-rush ]; then
+  GAME=snow-rush
+  SUBJECT="Deploy play land with 스노우 러시 $VERSION: $SUMMARY"
+elif [ "$NARROW" = yuga ]; then
   GAME=yuga
   SUBJECT="Deploy play land with 육아 1회차 $VERSION: $SUMMARY"
 elif [ "$NARROW" = k-ipsi ]; then
@@ -207,7 +213,7 @@ echo "  gh-pages: $(git -C "$GHP" log -1 --format='%h %s')"
 EXCLUDE=(--exclude .git)
 [ $WEB = 1 ] && EXCLUDE+=(--exclude /apk/)
 if [ -n "$NARROW" ]; then
-  # Narrow sync for one family game. Only its generated directory and hub files go into the worktree.
+  # Narrow sync for one game. Only its generated directory and hub files go into the worktree.
   [ -f "$SITE/$GAME/index.html" ] && [ -d "$GHP/.git" -o -f "$GHP/.git" ] || fail 'missing build or Pages worktree'
   if [ -d "$GHP/$GAME" ]; then mv "$GHP/$GAME" "$TMP/previous-$GAME"; fi
   cp -a "$SITE/$GAME" "$GHP/"

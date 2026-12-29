@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#06264c">
   <title>SNOW RUSH · 스노우 러시</title>
   <link rel="icon" href="assets/icon.svg">
-  <link rel="stylesheet" href="ui-85b1882f3d8f.css">
-  <meta name="description" content="펭귄 보더와 세 개의 설산 코스에서 펼치는 6인 스노보드 레이스. 점프와 트릭으로 부스트를 모아 추월하세요.">
+  <link rel="stylesheet" href="ui-f4c453610243.css">
+  <meta name="description" content="고무줄을 당겨 펭귄을 발사하세요. 서울 북촌에서 히말라야까지, 12개 코스를 질주하는 대야 썰매 레이스.">
   <meta property="og:title" content="스노우 러시 · SNOW RUSH">
-  <meta property="og:description" content="세 개의 설산, 다섯 명의 라이벌. 부스트를 모아 설원을 질주하세요!">
+  <meta property="og:description" content="12개 세계 코스에서 펼치는 대야 썰매 대결! 고무줄을 당기고 라이벌 다섯 명을 따돌리세요.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://nydad.github.io/play-land/snow-rush/og.jpg">
   <meta property="og:image:width" content="1120">
@@ -22,7 +22,7 @@
 </head>
 <body>
 <main id="game" data-state="menu" aria-label="스노우 러시">
-  <canvas id="world" aria-label="스노보드 레이스"></canvas>
+  <canvas id="world" aria-label="대야 썰매 레이스"></canvas>
   <div id="menu" class="layer">
     <div class="art"></div>
     <div class="shade"></div>
@@ -52,12 +52,21 @@
     </div>
     <div id="run-task" hidden></div>
     <div id="counter"></div>
+    <div id="sling" hidden>
+      <div class="launch-place"><i data-icon="flag"></i><span id="launch-city"></span></div>
+      <div class="launch-guide">
+        <div class="pull-mark"><i></i><i></i></div>
+        <b id="pull-how">아래로 당겼다 놓기</b>
+        <div id="pull-meter"><span id="pull-fill"></span><em id="pull-force">0%</em></div>
+        <div class="launch-note"><span id="pull-key">길게 눌러도 돼요</span><button id="release">바로 출발</button></div>
+      </div>
+    </div>
     <section id="callout" aria-live="polite"><div id="callout-text"></div><span id="callout-sub"></span></section>
     <div id="speed" class="metric"><span id="kmh">0</span><span class="unit">km/h</span><div class="meter" id="speed-band"><i></i></div></div>
     <div id="charge"><div class="boost-label"><i data-icon="bolt"></i><span id="boost-name">BOOST</span><kbd id="boost-key">SHIFT</kbd></div><div class="meter" id="boostbar"><i></i></div><div id="duration"></div></div>
     <div id="guide"></div>
     <div id="mobile-buttons">
-      <div id="directions"><button id="left" aria-label="왼쪽" data-icon="left"></button><button id="right" aria-label="오른쪽" data-icon="right"></button></div>
+      <div id="joystick" role="group" aria-label="원형 조이스틱으로 방향 조절"><span id="thumb"></span></div>
       <button id="jump" aria-label="점프 또는 공중 트릭"><i data-icon="jump"></i><b>점프</b></button>
       <button id="turbo" aria-label="부스트" data-icon="bolt"></button>
     </div>
@@ -95,6 +104,6 @@
   </div>
   <div id="toast" role="status"></div>
 </main>
-<script src="game-4f4d5a8a0a74.js"></script>
+<script src="game-e26bc1d4f017.js"></script>
 </body>
 </html>

@@ -120,9 +120,13 @@ void main(){
 function architecture() {
   const pos = [],
     uv = [],
-    norm = [];
+    norm = [],
+    indices = [];
   function face(a, b, c, d, n, roof = false) {
-    for (const k of d ? [0, 1, 2, 0, 2, 3] : [0, 1, 2]) {
+    const start = pos.length / 3;
+    indices.push(start, start + 1, start + 2);
+    if (d) indices.push(start, start + 2, start + 3);
+    for (let k = 0; k < (d ? 4 : 3); k++) {
       pos.push(...[a, b, c, d][k]);
       norm.push(...n);
       uv.push(roof ? -1 : k === 1 || k === 2 ? 1 : 0, k > 1 ? 1 : 0);
@@ -147,9 +151,39 @@ function architecture() {
   face(e, i, j, h, [-0.497, 0.867, 0], true);
   face(i, f, g, j, [0.497, 0.867, 0], true);
   const geom = new T.BufferGeometry();
+  geom.setIndex(indices);
   geom.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
   geom.setAttribute('normal', new T.Float32BufferAttribute(norm, 3));
   geom.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  return geom;
+}
+// Share only bit-identical positions and flat normals. Three's twelve
+// pentagons have small Float32 differences among coplanar triangles.
+// Keep the original per-triangle shading, even at close range.
+function outcrop() {
+  const { position, normal } = new T.DodecahedronGeometry(1, 0).attributes;
+  const pos = [],
+    norm = [],
+    indices = [];
+  const ids = new Map();
+  // Integer views preserve signed zero in the key.
+  const pBits = new Uint32Array(position.array.buffer);
+  const nBits = new Uint32Array(normal.array.buffer);
+  for (let i = 0; i < position.count; i++) {
+    const p = position.array.subarray(i * 3, i * 3 + 3);
+    const n = normal.array.subarray(i * 3, i * 3 + 3);
+    const key = pBits.subarray(3 * i, 3 * i + 3).join(',') + ',' + nBits.subarray(3 * i, 3 * i + 3).join(',');
+    if (!ids.has(key)) {
+      ids.set(key, ids.size);
+      pos.push(...p);
+      norm.push(...n);
+    }
+    indices.push(ids.get(key));
+  }
+  const geom = new T.BufferGeometry();
+  geom.setIndex(indices);
+  geom.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  geom.setAttribute('normal', new T.Float32BufferAttribute(norm, 3));
   return geom;
 }
 function leaf() {
@@ -176,7 +210,7 @@ export function detail(data, fx) {
   for (const type of [TREE, HOUSE, CRAG]) {
     const all = data.features.filter((s) => s.type === type);
     if (!all.length) continue;
-    const base = type === TREE ? leaf() : type === HOUSE ? architecture() : new T.DodecahedronGeometry(1, 0);
+    const base = type === TREE ? leaf() : type === HOUSE ? architecture() : outcrop();
     const geo = new T.InstancedBufferGeometry();
     for (const key in base.attributes) geo.setAttribute(key, base.attributes[key]);
     geo.setIndex(base.index);

@@ -39,11 +39,19 @@ vec3 aerial(vec3 rgb,vec3 ray, float d){
 
 const landVertex = /*glsl*/ `
 attribute vec4 geom;
+#ifdef SURVEY
+  attribute vec4 survey;
+#endif
 varying vec3 loc;
 varying vec4 light;
 void main(){
-  loc=position;light=geom;
-  gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+  #ifdef SURVEY
+    loc=vec3(survey.x,survey.y+survey.w,survey.z);
+  #else
+    loc=position;
+  #endif
+  light=geom;
+  gl_Position=projectionMatrix*viewMatrix*vec4(loc,1.);
 }
 `;
 const landFragment =
@@ -259,7 +267,7 @@ export function optics(data) {
   const land = new T.ShaderMaterial({
     name: 'Baked escarpment',
     uniforms,
-    defines: { ...projection, ...defines },
+    defines: { ...projection, ...defines, SURVEY: 1 },
     vertexShader: landVertex,
     fragmentShader: landFragment,
     toneMapped: false,

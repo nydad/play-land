@@ -4,6 +4,7 @@ import { Aviator } from './aviator.js';
 import { FlightCamera } from './camera.js';
 import { detail } from './props.js';
 import { optics } from './optics.js';
+import { uploadSurvey } from './survey-vertices.js';
 
 // Native high-density output with a fixed ceiling for very large displays.
 // No feedback loop that changes pixel density, shadows, textures, pilot
@@ -51,6 +52,8 @@ export class Viewport {
     const driver = context.getExtension('WEBGL_debug_renderer_info');
     this.device = driver ? context.getParameter(driver.UNMASKED_RENDERER_WEBGL) : 'WebGL 2';
     const r = (this.renderer = new T.WebGLRenderer({ canvas, context, ...opts }));
+    this.gl = context;
+    this.transient = [context.DEPTH];
     r.autoClear = true;
     r.setClearColor(0x9bbadd, 1);
     this.lens = new T.PerspectiveCamera(75, 1, 0.062, 13200);
@@ -82,10 +85,9 @@ export class Viewport {
     const scene = (this.scene = new T.Scene()),
       fx = (this.fx = optics(data));
     const { xyz, attrs, patches } = data.mesh || buildTerrain(data.world.relief, data.shade);
-    const tiles = (this.tiles = new TileMesh(patches, xyz));
+    const tiles = (this.tiles = new TileMesh(patches, xyz, { occlusion: true }));
     const land = new T.BufferGeometry();
-    land.setAttribute('position', new T.BufferAttribute(xyz, 3));
-    land.setAttribute('geom', new T.BufferAttribute(attrs, 4, true));
+    uploadSurvey(land, xyz, attrs);
     const index = new T.BufferAttribute(tiles.indices, 1);
     index.setUsage(T.DynamicDrawUsage);
     land.setIndex(index);
@@ -145,6 +147,9 @@ export class Viewport {
     u.horizon.value = this.horizon + (0.055 * (f.y - world.lz.y)) / world.site.drop;
     this.fx.project(f, this.pilot.pose, this.pilot.canopy.frame);
     this.renderer.render(this.scene, cam);
+    // This is the last pass on the default framebuffer. On tile-based GPUs
+    // the driver may skip writing multisampled depth back to main memory.
+    this.gl.invalidateFramebuffer(this.gl.FRAMEBUFFER, this.transient);
     return c;
   }
   dispose() {

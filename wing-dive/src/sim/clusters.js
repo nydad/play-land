@@ -1,5 +1,5 @@
 import { distance, visible } from './mesh.js';
-import { TREE, HOUSE } from './settlement.js';
+import { TREE, HOUSE, CRAG } from './settlement.js';
 
 // Preserve instancing across the entire world. Only copy the opaque groups
 // that changed visibility. Sorted members give contiguous, aligned subranges.
@@ -12,10 +12,10 @@ function rank(s) {
 }
 function cuts(items) {
   items.sort((a, b) => rank(a) - rank(b));
-  const cuts = new Uint32Array(13);
+  const cuts = new Uint32Array(49);
   let tail = items.length;
-  for (let i = 0; i <= 12; i++) {
-    const q = i / 12,
+  for (let i = 0; i <= 48; i++) {
+    const q = i / 48,
       limit = 1 - q * q * (3 - 2 * q) + 0.003;
     while (tail && rank(items[tail - 1]) > limit) tail--;
     cuts[i] = tail;
@@ -63,12 +63,77 @@ export function clusters(items, type, fade = false) {
   return groups;
 }
 
+// Rock clumps at the take-off ledge are dense. Test individual rocks
+// against a padded frustum when we repack, not on every frame. Retain the
+// original group ranges and member order (depth ties are order dependent).
+// Precompute normalized cone planes once per rock repack. A rock fits
+// inside a sphere with radius max(width,height/2,depth) plus its maximum
+// horizontal shear. The extra padding covers motion between repacks.
+const DRIFT = 46;
+function cone(c, p) {
+  for (let i = 0; i < 16; i += 4) {
+    const side = i < 8,
+      k = i % 8 ? 1 : -1;
+    const scale = side ? c.hw : c.hh;
+    const x = c.fx * scale + k * (side ? c.rx : c.ux);
+    const y = c.fy * scale + k * (side ? c.ry : c.uy);
+    const z = c.fz * scale + k * (side ? c.rz : c.uz);
+    const w = 1 / Math.sqrt(x * x + y * y + z * z);
+    p[i] = x * w;
+    p[i + 1] = y * w;
+    p[i + 2] = z * w;
+    p[i + 3] = DRIFT + 0.1 - (c.x * x + c.y * y + c.z * z) * w;
+  }
+}
+function clipRocks(data, groups, planes, target, ids, geo) {
+  let first = Infinity,
+    last = 0,
+    n = 0;
+  for (const g of groups)
+    if (g.seen) {
+      const stop = (g.base + g.count) * 8;
+      for (let i = g.base * 8; i < stop; i += 8) {
+        const x = data[i],
+          y = data[i + 1] + data[i + 3] * 0.5,
+          z = data[i + 2];
+        const radius = Math.max(data[i + 3] * 0.5, data[i + 4], data[i + 5]) + 0.225 * data[i + 4];
+        if (
+          x * planes[0] + y * planes[1] + z * planes[2] + planes[3] < -radius ||
+          x * planes[4] + y * planes[5] + z * planes[6] + planes[7] < -radius ||
+          x * planes[8] + y * planes[9] + z * planes[10] + planes[11] < -radius ||
+          x * planes[12] + y * planes[13] + z * planes[14] + planes[15] < -radius
+        )
+          continue;
+        if (ids[n] !== i) {
+          ids[n] = i;
+          first = Math.min(first, n);
+          last = n + 1;
+          for (let j = 0; j < 8; j++) target.array[n * 8 + j] = data[i + j];
+        }
+        n++;
+      }
+    }
+  geo.instanceCount = n;
+  if (last) write(target, 8 * first, 8 * last);
+}
+function write(buffer, from, to) {
+  buffer.clearUpdateRanges();
+  buffer.addUpdateRange(from, to - from);
+  buffer.needsUpdate = true;
+}
+
 export function batches(groups, type, data, buffer, geo) {
   const range = type === TREE ? 3240 : type === HOUSE ? 5200 : 2620;
-  let vl = -1,
-    cx = 0,
-    cy = 0,
-    cz = 0;
+  const ids = type === CRAG ? new Int32Array(data.length / 8).fill(-1) : null;
+  let previous = null;
+  const expanded = {};
+  const planes = ids ? new Float64Array(16) : null;
+  if (!ids)
+    for (const g of groups) {
+      g.block = data.subarray(g.base * 8, (g.base + g.count) * 8);
+      g.drawn = 0;
+      g.offset = -1;
+    }
   return (c) => {
     let change = false;
     for (const g of groups) {
@@ -81,30 +146,68 @@ export function batches(groups, type, data, buffer, geo) {
         change = true;
       }
     }
-    // The spatial bound at packing time takes an extra 50 metres. Camera
-    // translation stays inside the bound until the next group change or repack.
-    if (!change && vl >= 0 && (type !== TREE || (c.x - cx) ** 2 + (c.y - cy) ** 2 + (c.z - cz) ** 2 < 2401)) return;
-    cx = c.x;
-    cy = c.y;
-    cz = c.z;
-    let n = 0;
+    // During reuse, camera translation stays inside the motion padding.
+    // The tree cutoff includes 50 m beyond the 1,690 m fade start.
+    if (!change && previous) {
+      if (type === HOUSE) return;
+      const d = (c.x - previous.x) ** 2 + (c.y - previous.y) ** 2 + (c.z - previous.z) ** 2;
+      if (type === TREE ? d < 2401 : d < DRIFT * DRIFT && contains(expanded, c)) return;
+    }
+    previous ??= {};
+    previous.x = c.x;
+    previous.y = c.y;
+    previous.z = c.z;
+    if (ids) {
+      Object.assign(expanded, c);
+      expanded.hw += 0.078 * (1 + c.hw * c.hw) + c.hh * 0.015;
+      expanded.hh += 0.078 * (1 + c.hh * c.hh) + c.hw * 0.015;
+      cone(expanded, planes);
+      clipRocks(data, groups, planes, buffer, ids, geo);
+      return;
+    }
+    // Visible prefixes that still occupy the same slots are already in
+    // GPU memory. Cover all other edits with a single bufferSubData range.
+    let n = 0,
+      first = Infinity,
+      last = 0;
     for (const g of groups)
       if (g.seen) {
-        const base = g.base * 8;
         let count = g.count;
         if (g.cuts) {
-          const d = distance(g, g.x - cx, g.y - cy, g.z - cz);
-          count = g.cuts[Math.max(0, Math.min(12, Math.floor((d - 1740) / 125)))];
+          const d = distance(g, g.x - c.x, g.y - c.y, g.z - c.z);
+          count = g.cuts[Math.max(0, Math.min(48, Math.floor((d - 1740) / 31.25)))];
         }
-        const stop = base + count * 8;
-        for (let i = base; i < stop; i++) buffer.array[n++] = data[i];
-      }
+        if (!count) {
+          g.drawn = 0;
+          continue;
+        }
+        if (g.offset !== n || count > g.drawn) {
+          const skip = g.offset === n ? g.drawn : 0;
+          first = Math.min(first, n + skip * 8);
+          last = n + count * 8;
+          if (!skip && count === g.count) buffer.array.set(g.block, n);
+          else if (count - skip > 40) buffer.array.set(g.block.subarray(skip * 8, count * 8), n + skip * 8);
+          else for (let i = 8 * skip; i < 8 * count; i++) buffer.array[n + i] = g.block[i];
+        }
+        g.offset = n;
+        g.drawn = count;
+        n += count * 8;
+      } else g.drawn = 0;
     geo.instanceCount = n >> 3;
-    if (n) {
-      buffer.clearUpdateRanges();
-      buffer.addUpdateRange(0, n);
-      buffer.needsUpdate = true;
-    }
-    vl = n;
+    if (last) write(buffer, first, last);
   };
+}
+
+// The old cone includes a motion margin along all four planes. Keep it
+// until one of the four current corner rays no longer fits in its cone.
+function contains(p, c) {
+  for (let i = 0; i < 4; i++) {
+    const x = c.fx + (i & 1 ? 1 : -1) * c.hw * c.rx + (i & 2 ? 1 : -1) * c.hh * c.ux;
+    const y = c.fy + (i & 1 ? 1 : -1) * c.hw * c.ry + (i & 2 ? 1 : -1) * c.hh * c.uy;
+    const z = c.fz + (i & 1 ? 1 : -1) * c.hw * c.rz + (i & 2 ? 1 : -1) * c.hh * c.uz;
+    const d = x * p.fx + y * p.fy + z * p.fz;
+    if (Math.abs(x * p.rx + y * p.ry + z * p.rz) > p.hw * d || Math.abs(x * p.ux + y * p.uy + z * p.uz) > p.hh * d)
+      return false;
+  }
+  return true;
 }

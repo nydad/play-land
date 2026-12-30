@@ -90,6 +90,7 @@ class Simulator {
     seek.addEventListener('input', () => {
       this.cursor = clamp(Number(seek.value), 0, this.trace.duration);
       this.stage.reset();
+      this.hud.stamp = 0;
       this.paintReplay(0);
     });
     seek.addEventListener('pointerdown', () => {
@@ -145,6 +146,7 @@ class Simulator {
     });
   }
   showOptions() {
+    this.dirty = true;
     const o = this.opt;
     this.sound.configure(o);
     this.view.first = o.first;
@@ -202,6 +204,11 @@ class Simulator {
     this.progress(3, '장비 준비 중');
     $('place').textContent = SITES[o.site].name;
     try {
+      // Let the loading panel paint before the first synchronous GPU probe.
+      if (!this.stage.engine) {
+        await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
+        if (id !== this.stateId) return;
+      }
       const world = await this.stage.load(o, this.progress);
       if (id !== this.stateId || !world) return;
       this.flight = new Flight(world, o);
@@ -375,6 +382,7 @@ class Simulator {
       this.cursor = 0;
       this.stage.reset();
     }
+    if (play) this.stage.resetMetrics();
     this.playing = play;
     this.sound.setActive(play);
     $('transport').innerHTML = icon(play ? 'pause' : 'play');
@@ -383,7 +391,9 @@ class Simulator {
   paintReplay(dt) {
     const p = this.trace.sample(this.cursor, this.replayFrame);
     $('seek').value = String(this.cursor);
-    $('seek-time').textContent = duration(this.cursor);
+    const label = $('seek-time'),
+      value = duration(this.cursor);
+    if (label.textContent !== value) label.textContent = value;
     this.time = this.cursor;
     this.render(p, dt);
     if (this.cursor >= this.trace.duration && this.playing) this.transport(false);
@@ -452,6 +462,12 @@ class Simulator {
       }
     }
   }
+  // A paused replay can still be inspected, scrubbed and rotated. Suspend
+  // GPU submissions only while its inputs and camera are actually still.
+  changed() {
+    const { x, y, zoom } = this.view.look;
+    return this.dirty || this.hud.time > 0 || this.lastX !== x || this.lastY !== y || this.lastZoom !== zoom;
+  }
   render(f, dt) {
     const now = performance.now();
     const t = this.opt.motion ? this.time : 0;
@@ -466,6 +482,9 @@ class Simulator {
     this.hud.stats(this.stage.clock, now);
     if (this.mode === 'flying' || this.mode === 'benchmark' || (this.mode === 'replay' && this.playing))
       this.sound.update(f, dt, this.view.first);
+    this.lastX = this.view.look.x;
+    this.lastY = this.view.look.y;
+    this.lastZoom = this.view.look.zoom;
     this.dirty = false;
   }
   frame(now) {
@@ -485,9 +504,11 @@ class Simulator {
     } else if (this.mode === 'benchmark') {
       this.checkFrame(now, dt);
     } else if (this.mode === 'replay') {
-      if (this.playing && !this.seeking) this.cursor = Math.min(this.trace.duration, this.cursor + dt * this.rate);
-      this.paintReplay(dt);
-    } else this.render(f, dt);
+      if (this.playing && !this.seeking) {
+        this.cursor = Math.min(this.trace.duration, this.cursor + dt * this.rate);
+        this.paintReplay(dt);
+      } else if (this.changed()) this.paintReplay(dt);
+    } else if (this.opt.motion || this.changed()) this.render(f, dt);
     if (active.includes(this.mode) && !this.frameId) this.frameId = requestAnimationFrame(this.frame);
   }
 }

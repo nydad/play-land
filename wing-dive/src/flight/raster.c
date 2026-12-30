@@ -17,7 +17,7 @@ typedef struct {
 } Vertex;
 // Each interpolation advances two vectors. The first holds reciprocal
 // depth and perspective-correct coordinates, the second the RGB lighting.
-// The last lane of each vector is unused. No change to the vertex ABI.
+// col.w carries the vertex material without changing the vertex ABI.
 typedef float Vec4 __attribute__((vector_size(16),aligned(4)));
 typedef struct {
     union { struct { float d, u, v; }; Vec4 uvz; };
@@ -47,6 +47,96 @@ static Tex tex[5][7];
 static float offX, offY;
 static U instance;
 
+// The uploaded relief contains 33 x 33 vertices per patch. Build world-space
+// bounds once, after the shoreline has been raised to the water surface.
+typedef struct {
+    float x,y,z,r,ry;
+    float range[32];
+} Bounds;
+// These match the survey format in dem.js. Larger surveys still render
+// normally and simply bypass the optional occlusion tests.
+enum { PATCHES=526, AREA=33*33 };
+static Bounds patches[PATCHES];
+static Vertex *terrain;
+static U patchCount;
+
+EXPORT(survey)
+void survey(Vertex *src,U count){
+    terrain=src;
+    patchCount=count<=PATCHES?count:0;
+    for(U i=0;i<patchCount;i++,src+=AREA){
+        Bounds *p=patches+i;
+        const float r=(src[32].x-src[0].x)*.5f;
+        p->x=src[0].x+r;
+        p->z=src[0].z-r;
+        p->r=r;
+        float bottom=src[0].y,top=bottom;
+        for(int j=0;j<16;j++){
+            const Vertex *origin=src+(j&3)*8+(j>>2)*8*33;
+            float lo=origin->y,hi=lo;
+            for(int v=0;v<=8;v++)for(int u=0;u<=8;u++){
+                const float y=origin[33*v+u].y;
+                lo=MIN(lo,y);
+                hi=MAX(hi,y);
+            }
+            p->range[j*2]=lo;
+            p->range[j*2+1]=hi;
+            bottom=MIN(bottom,lo);
+            top=MAX(top,hi);
+        }
+        p->y=(bottom+top)*.5f;
+        p->ry=(top-bottom)*.5f;
+    }
+}
+
+// Cached depth values are conservative minima. Only nearer pixels can
+// replace samples within one frame. The last partial blocks are clamped.
+#define BLOCK 8
+#define MAX_AREA (2048*1024)
+#define BUCKETS (MAX_AREA/(BLOCK*BLOCK))
+static float coarse[BUCKETS];
+static U calls, stride;
+// Test the entire projected box, padded by two pixels for scan conversion.
+// Nothing closer than 50 m is culled, including every near-plane crossing.
+static int occluded(float cx,float cy,float cz,float r,float ry){
+    const float x=cx-cam->x,y=cy-cam->y,z=cz-cam->z;
+    float lx=(float)width,ly=(float)height,hx=0,hy=0,nearest=0;
+    for(int i=0;i<8;i++){
+        const float a=x+(i&1?r:-r), b=y+(i&2?ry:-ry), c=z+(i&4?r:-r);
+        const float d=a*cam->fx+b*cam->fy+c*cam->fz;
+        if(d<50.f)return 0;
+        const float inv=1.f/d;
+        const float p=(a*cam->rx+b*cam->ry+c*cam->rz)*cam->hf*inv+offX;
+        const float q=-(a*cam->ux+b*cam->uy+c*cam->uz)*cam->hf*inv+offY;
+        lx=MIN(lx,p);ly=MIN(ly,q);hx=MAX(hx,p);hy=MAX(hy,q);
+        nearest=MAX(nearest,inv);
+    }
+    const int x0=MAX(0,(int)lx-2)/BLOCK,y0=MAX(0,(int)ly-2)/BLOCK;
+    const int x1=MIN(width-1,(int)hx+2)/BLOCK,y1=MIN(height-1,(int)hy+2)/BLOCK;
+    // Inverse depth increases towards the camera. Require a wide depth
+    // margin before discarding terrain, even for edge-on triangles.
+    nearest*=1.15f;
+    for(int by=y0;by<=y1;by++)for(int bx=x0;bx<=x1;bx++){
+        const int slot=by*stride+bx;
+        if(coarse[slot]<nearest){
+            const int x0px=MIN(bx*BLOCK,width-BLOCK),y0px=MIN(by*BLOCK,height-BLOCK);
+            const float *row=depth+width*y0px+x0px;
+            if(row[0]<nearest)return 0;
+            v128_t q=wasm_f32x4_pmin(wasm_v128_load(row),wasm_v128_load(row+4));
+            for(int j=1;j<BLOCK;j++){
+                row+=width;
+                const v128_t q2=wasm_f32x4_pmin(wasm_v128_load(row),wasm_v128_load(row+4));
+                q=wasm_f32x4_pmin(q,q2);
+            }
+            q=wasm_f32x4_pmin(q,wasm_i32x4_shuffle(q,q,2,3,0,1));
+            q=wasm_f32x4_pmin(q,wasm_i32x4_shuffle(q,q,1,0,3,2));
+            coarse[slot]=wasm_f32x4_extract_lane(q,0);
+        }
+        if(coarse[slot]<nearest)return 0;
+    }
+    return 1;
+}
+
 EXPORT(base)
 U base(void) {
     extern Byte __heap_base;
@@ -61,6 +151,11 @@ void texture(int slot, int level, U *data, int size){
 }
 EXPORT(begin)
 void begin(U *color, float *buffer, int w, int h, View *eye){
+    calls=0;
+    stride=(w+BLOCK-1)/BLOCK;
+    const U cells=stride*((h+BLOCK-1)/BLOCK);
+    if(w<BLOCK||h<BLOCK||cells>BUCKETS)stride=0;
+    else __builtin_memset(coarse,0,cells*sizeof(float));
     cam=eye;
     fb=color;
     depth=buffer;
@@ -140,13 +235,14 @@ static inline __attribute__((always_inline)) void spans(int lo,int hi,int half,
         const float r=edge->x+(start+.5f-edge->y)*side;
         const float slopeA=det>0.f?slope:side;
         const float slopeB=det>0.f?side:slope;
-        float startX=det>0.f?l:r;
-        float endX=det>0.f?r:l;
+        // Advance both edges together, preserving each scanline addition.
+        Vec4 edges=det>0.f?(Vec4){l,r,0,0}:(Vec4){r,l,0,0};
+        const Vec4 rates={slopeA,slopeB,0,0};
         for(int y=start;y<stop;y++){
-            const int left=MAX(0,ceil32(startX));
-            const int right=MIN(width,ceil32(endX));
-            startX+=slopeA;
-            endX+=slopeB;
+            const v128_t ix=wasm_i32x4_trunc_sat_f32x4(wasm_f32x4_ceil((v128_t)(edges-.5f)));
+            const int left=MAX(0,wasm_i32x4_extract_lane(ix,0));
+            const int right=MIN(width,wasm_i32x4_extract_lane(ix,1));
+            edges+=rates;
             if(left>=right)continue;
             Attr attr=a->a;
             advance(&attr,dh,left+.5f-a->x);
@@ -178,10 +274,10 @@ static inline __attribute__((always_inline)) void spans(int lo,int hi,int half,
                         grain=MIX(grain,(gravel-134.f)*.0056f,SAT(attr.col[3]));
                     }
                     if(d<22.f && tile!=2){
-                        const int size=detail.size, mask=size-1;
-                        const int x=((int)__builtin_floorf(u*(size*5)))&mask;
-                        const int y=((int)__builtin_floorf(-v*(size*5)))&mask;
-                        const float fine=(float)(int)((detail.image[y*size+x]>>8)&255);
+                        const int size=detail.size, fineMask=size-1;
+                        const int fineX=((int)__builtin_floorf(u*(size*5)))&fineMask;
+                        const int fineY=((int)__builtin_floorf(-v*(size*5)))&fineMask;
+                        const float fine=(float)(int)((detail.image[fineY*size+fineX]>>8)&255);
                         grain+=(fine-141.f)*.00375f*(1.f-d/22.f);
                     }
                     final=pixel(attr.col*MAX(.05f,1.f+contrast*grain));
@@ -254,16 +350,16 @@ static inline void triangles(Vertex *src, Point *points, const U *index, U count
         if(b->stamp!=instance)transform(b,&src[ib],mat);
         if(c->stamp!=instance)transform(c,&src[ic],mat);
         if(a->mask&b->mask&c->mask)continue;
-        int tile;
-        if(mat==0){
-            const float a0=src[ia].mat, b0=src[ib].mat, c0=src[ic].mat;
-            const float sum=a0+b0+c0;
-            const int sea=(a0>1.f)+(b0>1.f)+(c0>1.f);
-            tile=sea>=2?2:sea?1:sum<=.012f?0:sum>=2.988f?1:3;
-        }else tile=(int)src[ia].mat;
         if(mat==0 && !((a->mask|b->mask|c->mask)&1)){
             if((b->x-a->x)*(c->y-a->y) >= (c->x-a->x)*(b->y-a->y))continue;
         }
+        int tile;
+        if(mat==0){
+            const float a0=a->a.col[3], b0=b->a.col[3], c0=c->a.col[3];
+            const float sum=a0+b0+c0;
+            const int sea=(a0>1.f)+(b0>1.f)+(c0>1.f);
+            tile=sea>=2?2:sea?1:sum<=.012f?0:sum>=2.988f?1:3;
+        }else tile=(int)a->a.col[3];
         if(!((a->mask|b->mask|c->mask)&1)){
             triangle(a,b,c,mat,tile);
             continue;
@@ -297,6 +393,25 @@ void render(Vertex *src, Point *points, const U *index, U count, int mat){
 EXPORT(relief)
 void relief(Vertex *src,Point *points,const U *index,U count,const U *offsets,U blocks){
     instance++;
+    const U patch=((U)src-(U)terrain)/(sizeof(Vertex)*AREA);
+    // Give the nearest few patches time to fill depth before probing it.
+    if(++calls>=10 && stride && patch<patchCount){
+        const Bounds *p=patches+patch;
+        const float x=p->x,y=p->y,z=p->z,r=p->r,ry=p->ry;
+        const float *boxes=p->range;
+        if(occluded(x,y,z,r,ry+.05f))return;
+        // The coarsest level is a single 408-index run. Finer levels use
+        // 16 independently bounded sections in the same order as mesh.js.
+        if(count>408u){
+            const float d=.25f*r;
+            for(U bits=blocks;bits;bits&=bits-1){
+                const U i=__builtin_ctz(bits);
+                const float u=x+d*(2.f*(i&3)-3.f),v=z-d*(2.f*(i>>2)-3.f);
+                const float lo=boxes[i*2],hi=boxes[i*2+1];
+                if(occluded(u,(hi+lo)*.5f,v,d,(hi-lo)*.5f+.05f))blocks^=1u<<i;
+            }
+        }
+    }
     if(blocks==65535u){
         triangles(src,points,index,count,0);
         return;

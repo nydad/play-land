@@ -72,6 +72,7 @@ export function uploadTerrain(api, alloc, mesh, photo, info, level, store) {
     return { addr, n: layout.length, spans };
   });
   bakeLand(new Float32Array(memory.buffer, v, mesh.xyz.length * 3), mesh, photo, info, level);
+  api.survey(v, tiles.length);
   for (const p of tiles) p.v = v + 36 * p.offset;
   store.indices = indices;
   store.scratch = g;

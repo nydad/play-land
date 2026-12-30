@@ -1,4 +1,5 @@
 import { surveySite } from './prepare.js';
+import { packFeatures } from './features.js';
 import { RasterView, startCpu } from './raster-view.js';
 
 // Acknowledge startup before the main thread releases the blob URL.
@@ -17,8 +18,9 @@ onmessage = async (evt) => {
     if (kind === 'setup') {
       generation = gen;
       const data = surveySite(m.id, m.dem, m.shade);
-      const payload = { gen, kind: 'data', features: data.features };
-      const transfer = [];
+      const rows = packFeatures(data.features);
+      const payload = { gen, kind: 'data', rows };
+      const transfer = [rows.buffer];
       if (m.raster) {
         const api = cpu?.api || (await startCpu());
         if (gen !== generation) return;

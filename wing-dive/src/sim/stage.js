@@ -7,6 +7,7 @@ import { BIOMES, MATERIALS } from './biomes.js';
 import { picture, unpack, selectImages } from './assets.js';
 import { surveySite } from './prepare.js';
 import { installContacts } from './settlement.js';
+import { unpackFeatures } from './features.js';
 import { Cadence } from './session.js';
 import { $ } from './instruments.js';
 const step = () => new Promise(requestAnimationFrame);
@@ -157,38 +158,12 @@ export class Stage {
     this.lost = true;
     this.error(new Error('WebGL context lost'));
   }
-  async load(o, progress) {
-    if (this.lost) {
-      this.dispose();
-      this.lost = false;
-    }
-    this.init();
-    this.resize();
-    if (this.scenery === o.site && this.world && (this.kit === o.kit || this.viewport)) {
-      if (this.kit !== o.kit) {
-        this.viewport.pilotAt(o.kit);
-        this.kit = o.kit;
-      }
-      this.reset();
-      return this.world;
-    }
-    const gen = ++this.gen;
-    this.scenery = -1;
-    const info = BIOMES[o.site],
-      raster = !this.viewport;
-    const sprites = raster ? canvasFiles(o.kit) : [];
-    selectImages(info.sky, sprites);
-    progress(8, '산악 지형을 불러오는 중');
-    const [{ world, shade }, sky, maps, pilot] = await Promise.all([
-      unpack(o.site),
-      picture(info.sky),
-      Promise.all(MATERIALS.map(picture)),
-      Promise.all(sprites.map(async (name) => [name, await picture(name)])),
-    ]);
+  async survey(gen, o, raster, images, progress) {
+    const { world, shade } = await unpack(o.site);
     if (this.gen !== gen) return null;
-    const assets = Object.fromEntries(pilot);
-    this.world = world;
     progress(34, '빛과 지형을 맞추는 중');
+    const [sky, maps, assets] = raster ? await images : [];
+    if (this.gen !== gen) return null;
     let payload;
     const dem = world.relief.dem;
     if (this.worker) {
@@ -213,6 +188,41 @@ export class Stage {
     }
     if (this.gen !== gen) return null;
     if (!payload) payload = surveySite(o.site, dem, shade);
+    return { world, shade, payload };
+  }
+  async load(o, progress) {
+    if (this.lost) {
+      this.dispose();
+      this.lost = false;
+    }
+    this.init();
+    this.resize();
+    if (this.scenery === o.site && this.world && (this.kit === o.kit || this.viewport)) {
+      if (this.kit !== o.kit) {
+        this.viewport.pilotAt(o.kit);
+        this.kit = o.kit;
+      }
+      this.reset();
+      return this.world;
+    }
+    const gen = ++this.gen;
+    this.scenery = -1;
+    const info = BIOMES[o.site],
+      raster = !this.viewport;
+    const sprites = raster ? canvasFiles(o.kit) : [];
+    selectImages(info.sky, sprites);
+    progress(8, '산악 지형을 불러오는 중');
+    // For WebGL the worker needs only elevation data. It can build the
+    // mesh, contacts and ground map as the sky and materials decode.
+    const images = Promise.all([
+      picture(info.sky),
+      Promise.all(MATERIALS.map(picture)),
+      Promise.all(sprites.map(async (name) => [name, await picture(name)])).then(Object.fromEntries),
+    ]);
+    const [site, [sky, maps, assets]] = await Promise.all([this.survey(gen, o, raster, images, progress), images]);
+    if (this.gen !== gen || !site) return null;
+    const { world, shade, payload } = site;
+    this.world = world;
     progress(71, '비행 장비를 확인하는 중');
     await step();
     if (this.gen !== gen) return null;
@@ -359,6 +369,10 @@ export class Stage {
     if (data.kind === 'error') {
       this.fail(data.message);
       return;
+    }
+    if (data.rows) {
+      data.features = unpackFeatures(data.rows);
+      data.rows = null;
     }
     this.accept?.(data);
     this.accept = this.reject = null;

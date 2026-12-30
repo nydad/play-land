@@ -42,7 +42,7 @@ export class Instruments {
     node.textContent = msg;
     node.className = type;
     this.message = msg;
-    this.time = seconds;
+    this.time = msg ? seconds : 0;
   }
   reset(w, opt, mode, input) {
     this.notify('');

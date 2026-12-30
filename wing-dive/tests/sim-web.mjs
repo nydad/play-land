@@ -287,6 +287,13 @@ async function replay(page) {
   await state(page, 'replay');
   await click('#transport');
   await page.waitForFunction(() => !sim.playing && !sim.sound.active);
+  await page.waitForFunction(() => !sim.stage.busy && !sim.stage.pending && !sim.changed());
+  const idleFrames = await page.evaluate(async () => {
+    const start = sim.stage.received;
+    for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame);
+    return sim.stage.received - start;
+  });
+  assert.equal(idleFrames, 0, 'a paused, stationary replay must not keep redrawing the scene');
   await click('#rate');
   assert.equal(await page.locator('#rate').textContent(), '0.5×');
   const seek = page.locator('#seek');

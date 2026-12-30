@@ -1,3 +1,4 @@
+import { ridgeBounds, ridgeMask } from './horizon.js';
 import { N, SIDE, CELLS } from './dem.js';
 
 // Keep the complete boundary of each survey in every index level. Coarser
@@ -268,7 +269,7 @@ function contained(v, c) {
 const hold = [0, 89, 195, 392, 737];
 const nearest = (a, b) => a.d - b.d;
 export class TileMesh {
-  constructor(patches, xyz = null, { orderOnly = false } = {}) {
+  constructor(patches, xyz = null, { orderOnly = false, occlusion = false } = {}) {
     this.patches = patches;
     this.order = [];
     this.used = 0;
@@ -297,6 +298,9 @@ export class TileMesh {
         mask: 0,
         next: 0,
       }));
+    // A software rasterizer may skip subpixel triangles. Only the opaque
+    // hardware terrain can serve as a continuous occluder.
+    this.ridge = xyz && occlusion && !orderOnly ? ridgeBounds(this.patches, xyz) : null;
   }
   refresh(c) {
     let changed = false;
@@ -329,6 +333,7 @@ export class TileMesh {
     this.hw = c.hw;
     this.hh = c.hh;
     frustum(planes, c);
+    const ridge = c.z <= -240 && c.z >= -1700 ? this.ridge : null;
     let count = 0;
     for (let i = 0; i < patches.length; i++) {
       const p = patches[i],
@@ -347,7 +352,8 @@ export class TileMesh {
         p.d = d;
         order[count++] = p;
         if (this.crop) {
-          const mask = edge && k !== 4 ? crop(edge, planes, p, x, y, z) : 65535;
+          let mask = edge && k !== 4 ? crop(edge, planes, p, x, y, z) : 65535;
+          if (ridge) mask = ridgeMask(mask, ridge, c, p, x, y, z);
           // Keeping a previously visible block is safe until the next upload.
           // A newly visible block has to be submitted immediately.
           if (mask & ~p.mask) changed = true;

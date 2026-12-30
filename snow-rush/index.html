@@ -1,120 +1,146 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ko">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-  <meta name="theme-color" content="#06264c">
-  <title>SNOW RUSH · 스노우 러시</title>
-  <link rel="icon" href="assets/icon.svg">
-  <link rel="stylesheet" href="ui-262f07fa2ff8.css">
-  <meta name="description" content="고무줄을 당겨 출발하고, 지붕과 차양, 달빛 아래 열차 위를 건너 도시를 질주하는 대야 썰매 다운힐.">
-  <meta property="og:title" content="스노우 러시 · SNOW RUSH">
-  <meta property="og:description" content="눈 쌓인 처마에서 뛰어올라 천막을 딛고 옆집 지붕으로! 여덟 개의 내리막에서 가장 짜릿한 길을 찾아보세요.">
-  <meta property="og:type" content="website">
-  <meta property="og:image" content="https://nydad.github.io/play-land/snow-rush/og.jpg">
-  <meta property="og:image:width" content="1120">
-  <meta property="og:image:height" content="560">
-  <meta property="og:url" content="https://nydad.github.io/play-land/snow-rush/">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="play land">
-  <link rel="manifest" href="../manifest.webmanifest">
-  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
-</head>
-<body>
-<main id="game" data-state="menu" aria-label="스노우 러시">
-  <canvas id="world" aria-label="펭귄의 지붕 다운힐"></canvas>
-  <div id="menu" class="layer">
-    <div class="art"></div>
-    <div class="shade"></div>
-    <canvas id="flakes"></canvas>
-    <a class="hub-back" href="../">← play land</a>
-    <div class="home-content">
-      <h1 id="logo" aria-label="SNOW RUSH"></h1>
-      <div class="home-buttons">
-        <button type="button" id="play" class="primary slanted">
-          <span><i data-icon="play"></i><b>다운힐 시작</b></span>
-        </button>
-        <div class="secondary-group">
-          <button id="routebook" class="secondary slanted" aria-label="다운힐 코스 선택"><span><i data-icon="map"></i>코스</span></button>
-          <button id="villages" class="secondary slanted" aria-label="마을 탐험"><span><i data-icon="compass"></i><b id="journey-button">탐험</b></span></button>
-          <button id="choose" class="secondary slanted"><span><i data-icon="flag"></i>레이스</span></button>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+    <meta name="theme-color" content="#03162b">
+    <title>스노우 러시 · 윙슈트 | SNOW RUSH</title>
+    <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+    <link rel="stylesheet" href="ui-2a4f64b4ac4b.css">
+  <meta name="description" content="윙슈트를 펼치고 절벽에서 다이빙! 다리 밑을 스치고 빌딩 사이로 날아 여덟 코스의 비행 기록에 도전하세요.">
+    <meta property="og:title" content="스노우 러시 · 윙슈트">
+    <meta property="og:description" content="빙하 협곡에서 마천루까지, 손끝으로 조종하는 3D 윙슈트 비행">
+    <meta property="og:image" content="https://nydad.github.io/play-land/snow-rush/og.jpg">
+    <meta property="og:image:width" content="1120">
+    <meta property="og:image:height" content="560">
+    <meta property="og:url" content="https://nydad.github.io/play-land/snow-rush/">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="play land">
+    <link rel="manifest" href="../manifest.webmanifest">
+    <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  </head>
+  <body>
+    <main id="game" data-state="menu">
+      <div id="viewport" aria-hidden="true"></div>
+      <section class="layer" id="title">
+        <div class="cover"></div>
+        <div class="wash"></div>
+        <div class="sun"></div>
+        <div id="motes" aria-hidden="true"></div>
+        <header class="tools">
+          <a class="hub-back" href="../"><i data-icon="back"></i> play land</a>
+          <div class="tools-end">
+            <button id="sound" class="tool" aria-label="음소거" data-icon="sound"></button>
+            <button id="full" class="tool" aria-label="전체 화면" data-icon="expand"></button>
+            <button id="settings" class="tool" aria-label="설정" data-icon="settings"></button>
+          </div>
+        </header>
+        <div id="splash">
+          <h1 aria-label="스노우 러시 윙슈트">
+            <svg class="wordmark" viewBox="-20 -5 391 231" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" fill-rule="evenodd">
+              <defs>
+                <linearGradient id="orange" x1="0" x2="0" y1="0" y2="1">
+                  <stop stop-color="#ff9126"/><stop offset=".5" stop-color="#ff6718"/><stop offset="1" stop-color="#fa4204"/>
+                </linearGradient>
+                <linearGradient id="ice" x1="0" x2="0" y1="0" y2="1">
+                  <stop stop-color="white"/><stop offset=".66" stop-color="#fff"/><stop offset="1" stop-color="#caedff"/>
+                </linearGradient>
+                <path id="S" d="M11 0H71V21H25V32L57 37L71 49V74L60 85H0V64H46V53L13 48L0 36V11Z"/>
+                <path id="N" d="M0 85V0H25L50 44V0H74V85H49L24 42V85Z"/>
+                <path id="O" d="M12 0H62L74 12V73L62 85H12L0 73V12ZM25 20V65H49V20Z"/>
+                <path id="W" d="M0 0H23L27 49L38 0H59L69 49L74 0H97L84 85H56L48 47L40 85H13Z"/>
+                <path id="R" d="M0 85V0H65L77 12V43L66 54H60L80 85H51L33 56H25V85ZM25 20V37H52V20Z"/>
+                <path id="U" d="M0 0H25V64H51V0H76V73L64 85H12L0 73Z"/>
+                <path id="H" d="M0 0H25V31H52V0H77V85H52V53H25V85H0Z"/>
+              </defs>
+              <g transform="translate(42 0) skewX(-13)">
+                <g fill="url(#ice)"><use href="#S"/><use href="#N" x="77"/><use href="#O" x="157"/><use href="#W" x="236"/></g>
+                <g fill="url(#orange)" transform="translate(0 91) scale(1.023 1.04)">
+                  <use href="#R"/><use href="#U" x="85"/><use href="#S" x="167"/><use href="#H" x="244"/>
+                </g>
+                <path fill="#fff" d="M-26 21H3V27ZM-40 64H2V70ZM-15 75H2V82Z"/>
+                <path fill="#fc5c0e" d="M-31 130H3V137ZM-20 141H4V147ZM-39 169H3V176Z"/>
+              </g>
+              <g transform="translate(-1 194) skewX(-13)" fill="#fff">
+                <path d="M0 1H67L70 6H11ZM19 10H72L75 15H30ZM39 19H77L80 24H50ZM333 1H266L263 6H322ZM314 10H261L258 15H303ZM294 19H256L253 24H283Z"/>
+                <text x="169" y="25" text-anchor="middle" font-size="32" letter-spacing="5.4" font-family="Barlow,sans-serif" font-weight="900" textLength="154" lengthAdjust="spacingAndGlyphs">WINGSUIT</text>
+              </g>
+            </svg>
+          </h1>
+          <div class="play-set">
+            <div class="picker">
+              <button aria-label="이전 코스" id="prev" data-icon="left"></button>
+              <button id="choose" aria-label="코스 선택"><span data-icon="mountain"></span><b id="course-name"></b><small id="course-no"></small></button>
+              <button aria-label="다음 코스" id="next" data-icon="right"></button>
+            </div>
+            <button id="play" class="primary launch"><i data-icon="wing"></i>비행 시작<i data-icon="rush"></i></button>
+            <nav aria-label="게임 메뉴">
+              <button id="kits"><i data-icon="suit"></i>슈트</button>
+              <button id="records"><i data-icon="cup"></i>기록</button>
+              <button id="tips"><i data-icon="pad"></i>조작법</button>
+            </nav>
+          </div>
         </div>
-
+      </section>
+      <section id="hud" class="layer" hidden>
+        <div class="shade"></div>
+        <div id="helmet" hidden></div>
+        <div id="impact"></div>
+        <div id="steer"></div>
+        <div class="telemetry">
+          <div id="points"><span data-icon="star"></span><strong id="score">0</strong><em id="combo"></em></div>
+          <div id="gate"><span data-icon="ring"></span><b id="passed">0</b><small id="total"></small></div>
+        </div>
+        <div id="strip">
+          <div class="meter">
+            <div id="track-fill"></div>
+            <div id="marks"></div>
+            <span id="plane" data-icon="wing"></span>
+          </div>
+          <span data-icon="flag"></span>
+          <small id="distance"></small>
+        </div>
+        <div class="instruments">
+          <div id="speed"><b id="velocity">0</b><small>km/h</small></div>
+          <div class="height"><span data-icon="altitude"></span><b id="clearance">0</b><small>m</small></div>
+        </div>
+        <div id="chain"></div>
+        <div class="session">
+          <button id="camera" aria-label="시점 전환" data-icon="camera" class="tool"></button>
+          <button id="pause" aria-label="일시 정지" data-icon="pause" class="tool"></button>
+        </div>
+        <div id="target" hidden><span></span></div>
+        <div id="direction" data-icon="pointer" hidden></div>
+        <div id="award" aria-live="polite"></div>
+        <div id="feedback"></div>
+        <div id="ghost-delta" hidden></div>
+        <div id="ground-warning" hidden><span data-icon="up"></span>상승</div>
+        <div id="flight-controls">
+          <div id="stick" aria-label="상하좌우 조종 스틱">
+            <div class="guides" aria-hidden="true"><b id="stick-top">상승</b><b id="stick-bottom">급강하</b></div>
+            <i data-icon="stick"></i>
+            <div id="knob"><i data-icon="wing"></i></div>
+          </div>
+          <div id="maneuvers">
+            <button id="roll" aria-label="배럴 롤"><i data-icon="roll"></i><span>회전</span></button>
+            <button id="boost" aria-label="부스트"><i data-icon="boost"></i><span>부스트</span></button>
+          </div>
+          <div class="key-guide"><span><kbd>W</kbd>상승</span><span><kbd>S</kbd>급강하</span><span><kbd>A</kbd><kbd>D</kbd>선회</span></div>
+        </div>
+      </section>
+      <section id="preflight" class="layer" hidden>
+        <div class="preflight-box">
+          <span data-icon="wing"></span>
+          <p id="load-text" role="status">비행 준비 중</p>
+          <div class="loading"><i id="bar"></i></div>
+          <button id="cancel">취소</button>
+        </div>
+      </section>
+      <div id="veil" class="layer" hidden>
+        <section id="panel" role="dialog" aria-modal="true" aria-labelledby="panel-head" tabindex="-1"></section>
       </div>
-    </div>
-  </div>
-  <div id="hud" class="layer" hidden>
-    <canvas id="effects"></canvas>
-    <div id="flock" hidden></div>
-    <div id="downhill" hidden>
-      <div class="dash-trace"><i id="distance-fill"></i><div id="crane-track"></div><span data-icon="flag"></span></div>
-      <div id="pace"><b id="velocity">0</b><span>km/h</span><div id="reserve"><i></i></div></div>
-      <div class="dash-stats">
-        <div class="dash-points"><i data-icon="rush"></i><span id="run-score">0</span></div>
-        <div id="streak" hidden></div>
-        <div id="air-bonus" hidden><i data-icon="star"></i><span></span></div>
-      </div>
-    </div>
-    <div id="race-top">
-      <div id="rank" class="metric"><span id="position">6</span><span class="metric-small"> / 6</span><div id="clock">00:00.00</div><div id="split" hidden></div></div>
-      <div id="progress"><i data-icon="mountain"></i><div class="rail"><div id="progressbar"></div><b></b><b></b><b></b><span id="pb-marker" hidden></span><span id="marker"></span><div id="dots"></div></div><i data-icon="flag"></i></div>
-      <div class="race-options"><button class="circle" id="radar" data-icon="map" aria-label="마을 지도" hidden></button><button class="circle" id="pause" data-icon="pause" aria-label="일시 정지"></button></div>
-    </div>
-    <div id="run-task" hidden></div>
-    <div id="counter"></div>
-    <div id="sling" hidden>
-
-      <div class="launch-guide">
-        <div class="pull-mark"><i></i><i></i></div>
-        <b id="pull-how">아래로 당겼다 놓기</b>
-        <div id="pull-meter"><span id="pull-fill"></span><em id="pull-force">0%</em></div>
-        <div class="launch-note"><span id="pull-key">길게 눌러도 돼요</span><button id="release">바로 출발</button></div>
-      </div>
-    </div>
-    <section id="callout" aria-live="polite"><div id="callout-text"></div><span id="callout-sub"></span></section>
-    <div id="speed" class="metric"><span id="kmh">0</span><span class="unit">km/h</span><div class="meter" id="speed-band"><i></i></div></div>
-    <div id="charge"><div class="boost-label"><i data-icon="bolt"></i><span id="boost-name">BOOST</span><kbd id="boost-key">SHIFT</kbd></div><div class="meter" id="boostbar"><i></i></div><div id="duration"></div></div>
-    <div id="guide"></div>
-    <div id="mobile-buttons">
-      <div id="joystick" role="group" aria-label="원형 조이스틱으로 방향 조절"><span id="thumb"></span></div>
-      <button id="jump" aria-label="점프 또는 공중 트릭"><i data-icon="jump"></i><b>점프</b></button>
-      <button id="turbo" aria-label="부스트" data-icon="bolt"></button>
-    </div>
-  </div>
-  <section id="review" class="layer" hidden aria-label="리플레이">
-    <div class="replay-top">
-      <div class="replay-label"><i data-icon="film"></i>REPLAY <b id="replay-course"></b></div>
-      <button type="button" class="circle" id="replay-close" data-icon="close" aria-label="리플레이 닫기"></button>
-    </div>
-    <div class="replay-bar">
-      <div class="timeline">
-        <div id="replay-marks"></div>
-        <input id="seek" type="range" min="0" max="1" step="0.01" aria-label="리플레이 위치">
-      </div>
-      <div class="replay-tools">
-        <button type="button" id="replay-toggle" data-icon="pause" aria-label="일시 정지"></button>
-        <output id="replay-clock"></output>
-        <span id="replay-kmh"></span>
-        <button type="button" id="replay-rate" aria-label="재생 속도">1×</button>
-        <button type="button" id="replay-camera" aria-label="카메라 시점"><i data-icon="camera"></i><span id="angle"></span></button>
-      </div>
-    </div>
-  </section>
-  <nav id="options" aria-label="게임 설정">
-    <button id="how" class="circle" data-icon="gamepad" aria-label="조작법" title="조작법"></button>
-    <button class="circle" id="locker" aria-label="도전 과제와 장비" title="도전 과제와 장비"><i data-icon="trophy"></i><span id="trophy-count" hidden></span></button>
-    <button class="circle" id="audio" aria-label="소리 끄기" data-icon="audio"></button>
-    <button class="circle" id="settings" aria-label="설정" data-icon="settings"></button>
-    <button class="circle" id="fullscreen" aria-label="전체 화면" data-icon="expand"></button>
-  </nav>
-  <div id="dialog" class="layer" hidden>
-    <section id="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title"></section>
-  </div>
-  <div id="load" class="layer" role="status" hidden>
-    <div class="load-content"><i data-icon="mountain"></i><div id="load-course"></div><div class="load-track"><span id="load-bar"></span></div><div class="load-hint">준비 중</div></div>
-  </div>
-  <div id="toast" role="status"></div>
-</main>
-<script src="game-8574d5b7ef62.js"></script>
-</body>
+      <div id="toast" role="status"></div>
+    </main>
+    <script src="game-7c577458b4bb.js"></script>
+  </body>
 </html>

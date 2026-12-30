@@ -29,7 +29,7 @@ const builtHeader = existsSync(path.join(dist, 'sw.js')) ? readFileSync(path.joi
 const versionOf = game => builtHeader.match(new RegExp(` · ${game} ([0-9][^ ]*) `))?.[1];
 // Independently check the public list and its order, including builds made from a larger live site.
 const SITE_GAMES = [...builtHeader.matchAll(/ · ([a-z][a-z0-9-]*) [0-9]+\.[^ ]*(?= )/g)].map(m => m[1]);
-const OWN_GAMES = ['tuna-land', 'snow-rush', 'acorn-guard'];
+const OWN_GAMES = ['tuna-land', 'wing-dive', 'acorn-guard'];
 const UNLISTED = ['ghost-slugger', 'k-ipsi', 'yuga'];
 
 let fails = 0;
@@ -124,7 +124,7 @@ try {
     check('sw.js: a build hash of the stored files on its first line', /^\/\/ play land .* · build [0-9a-f]{12} /.test(sw));
     check('the worker lists exactly three public games in order', SITE_GAMES.join() === OWN_GAMES.join(), SITE_GAMES.join());
     for (const game of OWN_GAMES) {
-      const built = !process.env.PLAY_LAND_KEEP || game === (process.env.PLAY_LAND_GAME || 'snow-rush');
+      const built = !process.env.PLAY_LAND_KEEP || game === (process.env.PLAY_LAND_GAME || 'wing-dive');
       const planned = built ? packageVersion(game) : readFileSync(path.join(process.env.PLAY_LAND_KEEP, 'sw.js'), 'utf8')
         .split('\n')[0].match(new RegExp(` · ${game} ([0-9][^ ]*) `))?.[1];
       check(`sw.js: ${game} at its ${built ? 'package' : 'live'} version`, planned && versionOf(game) === planned, builtHeader);
@@ -135,16 +135,16 @@ try {
       linked.every(url => url && sw.includes(`"./${url}"`)) && !/"\.\/hub\.(css|js)"/.test(sw), linked.join());
     check('.nojekyll', existsSync(path.join(dist, '.nojekyll')));
     const listed = JSON.parse(sw.match(/^const PRECACHE = (.*);$/m)[1]);
-    const rushFiles = listed.filter(url => url.startsWith('./snow-rush/'));
-    const rushPage = readFileSync(path.join(dist, 'snow-rush', 'index.html'), 'utf8');
-    const rushLinks = [...rushPage.matchAll(/(?:src|href)="((?:game|ui)-[0-9a-f]{12}\.(?:js|css))"/g)].map(m => m[1]);
-    check('스노우 러시 page, styles, renderer, courses, rider and audio are stored without the standalone build',
-      rushPage.includes('class="hub-back" href="../"') && rushLinks.length === 2 &&
-      ['', 'card.webp', ...rushLinks, ...wingAssets]
-        .every(file => rushFiles.includes('./snow-rush/' + file)) &&
-      !rushFiles.some(file => /riders\.webp|wishes\.mp3|og\.jpg|SnowRush\.html/.test(file)) && !existsSync(path.join(dist, 'snow-rush', 'SnowRush.html')));
+    const diveFiles = listed.filter(url => url.startsWith('./wing-dive/'));
+    const divePage = readFileSync(path.join(dist, 'wing-dive', 'index.html'), 'utf8');
+    const diveLinks = [...divePage.matchAll(/(?:src|href)="((?:game|ui)-[0-9a-f]{12}\.(?:js|css))"/g)].map(m => m[1]);
+    check('윙다이브 page, styles, renderer, courses, rider and audio are stored without the standalone build',
+      divePage.includes('class="hub-back" href="../"') && diveLinks.length === 2 &&
+      ['', 'card.webp', ...diveLinks, ...wingAssets]
+        .every(file => diveFiles.includes('./wing-dive/' + file)) &&
+      !diveFiles.some(file => /riders\.webp|wishes\.mp3|og\.jpg|WingDive\.html/.test(file)) && !existsSync(path.join(dist, 'wing-dive', 'WingDive.html')));
     const manifest = readFileSync(path.join(dist, 'manifest.webmanifest'), 'utf8');
-    check('unlisted games stay out of hub cards and metadata', !/고스트 슬러거|학부모 1회차|육아 1회차|ghost-slugger|k-ipsi|yuga/.test(hubPage + manifest));
+    check('unlisted games stay out of hub cards and metadata', !/고스트 슬러거|학부모 1회차|육아 1회차|ghost-slugger|k-ipsi|yuga|snow-rush|스노우 러시/.test(hubPage + manifest));
     check('offline list contains only hub files and the three listed games', listed.every(entry => {
       const file = entry.slice(2);
       return entry.startsWith('./') && (!file.includes('/') || OWN_GAMES.includes(file.split('/')[0]));
@@ -177,7 +177,7 @@ try {
     })));
     check('three playable cards only', cards.length === OWN_GAMES.length, JSON.stringify(cards.map(c => c.name)));
     const want = [
-      ['참치랜드', 'tuna-land'], ['스노우 러시', 'snow-rush'], ['도토리 수비대 2', 'acorn-guard'],
+      ['참치랜드', 'tuna-land'], ['윙다이브', 'wing-dive'], ['도토리 수비대 2', 'acorn-guard'],
     ];
     want.forEach(([name, game], i) => {
       const card = cards[i] || {};
@@ -185,12 +185,12 @@ try {
         card.name === name && !!card.line && card.version === 'v' + versionOf(game) && card.image > 0, JSON.stringify(card));
       check(`${name} card: 플레이 goes to ./${game}/`, card.play === base + game + '/' && card.playText === '플레이', card.play);
     });
-    check('스노우 러시 card: English name SNOW RUSH', cards[1]?.en === 'SNOW RUSH', String(cards[1]?.en));
-    const banner = await page.$eval('.snow-rush .banner', el => {
+    check('윙다이브 card: English name WING DIVE', cards[1]?.en === 'WING DIVE', String(cards[1]?.en));
+    const banner = await page.$eval('.wing-dive .banner', el => {
       const img = el.querySelector('img').getBoundingClientRect(); // inside the banner's bottom border
       return { w: el.clientWidth, h: el.clientHeight, iw: img.width, ih: img.height };
     });
-    check('스노우 러시 card: its key art fills the banner', Math.abs(banner.w / banner.h - 2) < 0.05
+    check('윙다이브 card: its key art fills the banner', Math.abs(banner.w / banner.h - 2) < 0.05
       && Math.abs(banner.iw - banner.w) < 1 && Math.abs(banner.ih - banner.h) < 1, JSON.stringify(banner));
     const install = await page.evaluate(() => ({
       section: document.getElementById('install').checkVisibility(),
@@ -265,14 +265,14 @@ try {
     const hubFiles = (await page.$$eval('link[rel="stylesheet"], script[src]', list => list.map(n => n.href || n.src)))
       .map(url => new URL(url).pathname + new URL(url).search);
     const need = ['', 'manifest.webmanifest', 'icon-192.png', 'acorn-guard/', 'acorn-guard/jua.woff2', 'acorn-guard/logo.webp',
-      'tuna-land/', 'tuna-land/logo.webp', 'snow-rush/', 'snow-rush/card.webp']
+      'tuna-land/', 'tuna-land/logo.webp', 'wing-dive/', 'wing-dive/card.webp']
       .map(p => BASE + p).concat(hubFiles);
     check('installing stored the hub (its hub.css?v= and hub.js?v=) and every game', hubFiles.length === 2
       && need.every(p => have.includes(p)), need.filter(p => !have.includes(p)).join());
     const sw = readFileSync(path.join(dist, 'sw.js'), 'utf8');
     check('no unlisted game files stored', !have.some(p => UNLISTED.some(name => p.startsWith(BASE + name + '/'))));
-    const rushListed = JSON.parse(sw.match(/^const PRECACHE = (.*);$/m)[1]).filter(v => v.startsWith('./snow-rush/'));
-    check('installing stored every listed 스노우 러시 file', rushListed.length > 0 && rushListed.every(v => have.includes(BASE + v.slice(2))));
+    const diveListed = JSON.parse(sw.match(/^const PRECACHE = (.*);$/m)[1]).filter(v => v.startsWith('./wing-dive/'));
+    check('installing stored every listed 윙다이브 file', diveListed.length > 0 && diveListed.every(v => have.includes(BASE + v.slice(2))));
     check('nothing stored from apk/, no worker script, no og.jpg', !have.some(p => p.startsWith(BASE + 'apk/') || p.endsWith('/sw.js') || p.endsWith('og.jpg')));
   });
 
@@ -295,8 +295,8 @@ try {
       await tunaReady(page);
       check('참치랜드 opens offline (start button, logo)', await page.evaluate(() => document.body.classList.contains('has-logo')));
       await page.goto(base);
-      await page.locator('.snow-rush .play').click();
-      await page.waitForURL(base + 'snow-rush/');
+      await page.locator('.wing-dive .play').click();
+      await page.waitForURL(base + 'wing-dive/');
       await page.locator('#settings').click();
       await page.locator('[data-opt="low"]').click();
       await page.locator('#ok').click();
@@ -309,7 +309,7 @@ try {
       await page.waitForSelector('#game[data-state="flying"] #scene');
       await page.waitForFunction(() => Number(document.querySelector('#velocity').textContent) > 145 &&
         Number(document.querySelector('#score').textContent.replace(/,/g, '')) > 0);
-      check('스노우 러시 flies through the first ring offline', await page.locator('#passed').textContent() === '1');
+      check('윙다이브 flies through the first ring offline', await page.locator('#passed').textContent() === '1');
       await page.keyboard.press('Space');
       await page.waitForSelector('#roll.cooling');
       await page.keyboard.press('Shift');
@@ -317,14 +317,21 @@ try {
       await page.locator('#camera').click();
       await page.waitForSelector('#helmet:not([hidden])');
       check('wing roll, boost and helmet view work offline', await page.locator('#helmet').isVisible());
+      await page.locator('#camera').click();
+      await page.waitForSelector('#hud[data-view="quarter"]');
+      check('quarter view shows the pilot without the visor', await page.locator('#helmet').isHidden());
+      await page.locator('#camera').click();
+      await page.waitForSelector('#hud[data-view="chase"]');
       await page.locator('#pause').click();
+      await page.locator('#panel [data-view="first"]').click();
+      check('pause panel selects first-person mode', await page.locator('#panel [data-view="first"][aria-pressed=true]').isVisible());
       await page.locator('#resume').click();
-      await page.waitForSelector('#game[data-state="flying"]');
+      await page.waitForSelector('#game[data-state="flying"] #hud[data-view="first"]');
       await page.locator('#pause').click();
       await page.locator('#home').click();
       await page.reload();
       await page.locator('#kits').click();
-      check('스노우 러시 remembers the chosen wingsuit offline', await page.locator('[data-kit="2"][aria-pressed=true]').isVisible());
+      check('윙다이브 remembers the chosen wingsuit offline', await page.locator('[data-kit="2"][aria-pressed=true]').isVisible());
       await page.locator('#ok').click();
       await page.locator('#choose').click();
       check('eight courses are available without progression', await page.locator('[data-track]:enabled').count() === 8);
@@ -341,7 +348,7 @@ try {
       await page.locator('#home').click();
       await page.locator('.hub-back').click();
       await page.waitForURL(base);
-      check('스노우 러시 returns from flight to the hub', await page.locator('.snow-rush .play').isVisible());
+      check('윙다이브 returns from flight to the hub', await page.locator('.wing-dive .play').isVisible());
     } finally {
       site.down = false;
       await ctx.setOffline(false);
@@ -439,14 +446,14 @@ try {
   // Otherwise software rendering is shared between two unrelated game loops.
   await ctx.close();
 
-  await section('스노우 러시: direct link on a fresh device', async () => {
+  await section('윙다이브: direct link on a fresh device', async () => {
     const direct = await context('rush-direct');
     try {
       const tab = await direct.newPage();
-      await tab.goto(base + 'snow-rush/');
+      await tab.goto(base + 'wing-dive/');
       const ready = await poll(() => byRoot(tab));
       const w = await workers(tab);
-      check('스노우 러시 registers the hub worker from its own URL', ready && w.scopes.length === 1 && w.scopes[0] === base, JSON.stringify(w));
+      check('윙다이브 registers the hub worker from its own URL', ready && w.scopes.length === 1 && w.scopes[0] === base, JSON.stringify(w));
       site.down = true;
       await direct.setOffline(true);
       const reply = await tab.reload();

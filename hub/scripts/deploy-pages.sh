@@ -23,8 +23,8 @@
 #     Only 학부모 1회차 (k-ipsi/) and the hub. Keeps all other games and APKs from origin/gh-pages.
 #   hub/scripts/deploy-pages.sh [--dry-run] --yuga <version> "<summary>"
 #     Only 육아 1회차 (yuga/) and the hub. Keeps all other games and APKs from origin/gh-pages.
-#   hub/scripts/deploy-pages.sh [--dry-run] --snow-rush <version> "<summary>"
-#     Only 스노우 러시 (snow-rush/) and the hub. Keeps all other games and APKs from origin/gh-pages.
+#   hub/scripts/deploy-pages.sh [--dry-run] --wing-dive <version> "<summary>"
+#     Only 윙다이브 (wing-dive/) and the hub. Keeps all other games and APKs from origin/gh-pages.
 #
 # The normal mode refuses, before building anything, when hub/apk/acorn-guard.apk or hub/apk/play-land.apk is missing,
 # is older than 2 hours, or has another versionName than <version>. versionName comes from `aapt dump badging` (the
@@ -48,7 +48,7 @@ DRY=0
 WEB=0
 NARROW=
 select_web() {
-  if [ "$WEB" = 1 ]; then echo 'Choose one of --web-only, --k-ipsi, --yuga or --snow-rush.' >&2; exit 2; fi
+  if [ "$WEB" = 1 ]; then echo 'Choose one of --web-only, --k-ipsi, --yuga or --wing-dive.' >&2; exit 2; fi
   WEB=1
   NARROW="$1"
 }
@@ -59,14 +59,14 @@ for arg in "$@"; do
     --web-only) select_web ghost-slugger ;;
     --k-ipsi) select_web k-ipsi ;;
     --yuga) select_web yuga ;;
-    --snow-rush) select_web snow-rush ;;
+    --wing-dive) select_web wing-dive ;;
     -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
     --*) echo "deploy-pages: unknown flag $arg" >&2; exit 2 ;;
     *) ARGS+=("$arg") ;;
   esac
 done
 if [ "${#ARGS[@]}" -ne 2 ]; then
-  echo 'usage: hub/scripts/deploy-pages.sh [--dry-run] [--web-only|--k-ipsi|--yuga|--snow-rush] <version> "<summary>"' >&2
+  echo 'usage: hub/scripts/deploy-pages.sh [--dry-run] [--web-only|--k-ipsi|--yuga|--wing-dive] <version> "<summary>"' >&2
   exit 2
 fi
 VERSION=${ARGS[0]}
@@ -78,9 +78,9 @@ fail() { echo "deploy-pages: $*" >&2; exit 1; }
 ROOT=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 SITE="$ROOT/site-dist"
 PAGES=https://nydad.github.io/play-land
-if [ "$NARROW" = snow-rush ]; then
-  GAME=snow-rush
-  SUBJECT="Deploy play land with 스노우 러시 $VERSION: $SUMMARY"
+if [ "$NARROW" = wing-dive ]; then
+  GAME=wing-dive
+  SUBJECT="Deploy play land with 윙다이브 $VERSION: $SUMMARY"
 elif [ "$NARROW" = yuga ]; then
   GAME=yuga
   SUBJECT="Deploy play land with 육아 1회차 $VERSION: $SUMMARY"
@@ -130,6 +130,8 @@ if [ $WEB = 1 ]; then
   done
   for dir in "$LIVE"/*/; do
     name=$(basename "$dir")
+    # The previous title is retired together with the Wing Dive release.
+    if [ "$GAME" = wing-dive ] && [ "$name" = snow-rush ]; then continue; fi
     [ "$name" = "$GAME" ] || [ "$name" = apk ] || KEPT+=("$name")
   done
   echo "  kept as live: ${KEPT[*]}"
@@ -217,11 +219,14 @@ if [ $WEB = 1 ]; then
   for name in index.html hub.css hub.js manifest.webmanifest sw.js; do cp "$SITE/$name" "$GHP/$name"; done
 else
   # Keep direct-link-only games and any other independent directories in Pages.
-  for name in tuna-land snow-rush acorn-guard apk; do
+  for name in tuna-land wing-dive acorn-guard apk; do
     [ -d "$SITE/$name" ] || fail "missing site-dist/$name"
     if [ -d "$GHP/$name" ]; then mv "$GHP/$name" "$TMP/previous-$name"; fi
   done
   cp -a "$SITE/." "$GHP/"
+fi
+if [ "$GAME" = wing-dive ] && [ -d "$GHP/snow-rush" ]; then
+  mv "$GHP/snow-rush" "$TMP/previous-snow-rush"
 fi
 [ -f "$GHP/.nojekyll" ] || : > "$GHP/.nojekyll"
 git -C "$GHP" add -A

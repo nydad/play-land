@@ -5,7 +5,7 @@ import path from 'node:path';
 import { wingAssets } from './wing-assets.mjs';
 
 const [target, rev, selected] = process.argv.slice(2);
-const expected = ['tuna-land', 'snow-rush', 'acorn-guard'];
+const expected = ['tuna-land', 'wing-dive', 'acorn-guard'];
 const read = name => readFileSync(path.join(target, name), 'utf8');
 const worker = read('sw.js');
 const names = [...worker.split('\n')[0].matchAll(/ · ([a-z][a-z0-9-]*) [0-9]+\.[^ ]*(?= )/g)].map(m => m[1]);
@@ -28,8 +28,8 @@ for (const name of expected) {
   }
 }
 for (const file of ['card.webp', ...wingAssets]) {
-  if (!cached.has('./snow-rush/' + file) || !existsSync(path.join(target, 'snow-rush', file))) {
-    throw Error('deploy-pages: missing 스노우 러시 file ' + file);
+  if (!cached.has('./wing-dive/' + file) || !existsSync(path.join(target, 'wing-dive', file))) {
+    throw Error('deploy-pages: missing 윙다이브 file ' + file);
   }
 }
 
@@ -38,7 +38,10 @@ const changed = execFileSync('git', ['-C', target, 'diff', '--cached', '--name-o
   {encoding: 'utf8'}).split('\0').filter(Boolean);
 const allowed = selected ? [selected] : [...expected, 'apk'];
 const common = ['index.html', 'hub.css', 'hub.js', 'manifest.webmanifest', 'sw.js', '.nojekyll'];
+const retire = selected === 'wing-dive';
+if (retire && existsSync(path.join(target, 'snow-rush'))) throw Error('deploy-pages: retired game is still present');
 for (const file of changed) {
+  if (retire && file.startsWith('snow-rush/')) continue;
   const permitted = file.includes('/') ? allowed.includes(file.split('/')[0]) : !selected || common.includes(file);
   if (!permitted) throw Error('deploy-pages: unexpected change outside this release: ' + file);
 }

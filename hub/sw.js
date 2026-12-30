@@ -142,7 +142,7 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (request.headers.has('range')) {
-    if (url.href.startsWith(SCOPE + 'snow-rush/assets/wing-') && url.pathname.endsWith('.mp3')) {
+    if (url.href.startsWith(SCOPE + 'wing-dive/assets/wing-') && url.pathname.endsWith('.mp3')) {
       const range = /^bytes=(\d*)-(\d*)$/i.exec(request.headers.get('range'));
       if (range && (range[1] || range[2])) event.respondWith(flightMusic(request, range));
     }

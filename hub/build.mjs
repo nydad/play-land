@@ -1,18 +1,18 @@
 // Builds the play land site (GitHub Pages) into ../site-dist, or with --app the Android app's web files into
 // app-dist/ (capacitor.config.json's webDir; npm run apk runs it).
 // Usage (from hub/): npm run site   |   npm run app
-//   Needs npm ci in ../tuna-land, ../snow-rush and ../acorn-guard.
+//   Needs npm ci in ../tuna-land, ../wing-dive and ../acorn-guard.
 //   PLAY_LAND_APK_DIR=<folder>  takes the APK files from there instead of hub/apk/ (neither is committed).
 //   PLAY_LAND_KEEP=<folder>     a copy of the live site. Only the selected game is rebuilt.
 //                               Other listed games keep their live folder, version and card.
 //                               The local hub decides which games to show and store offline.
-//   PLAY_LAND_GAME=<folder>     one game to rebuild in that mode (defaults to snow-rush).
+//   PLAY_LAND_GAME=<folder>     one game to rebuild in that mode (defaults to wing-dive).
 //                               A direct-link-only game must be explicitly selected.
 //
 // site-dist/
 //   index.html, hub.css, hub.js, manifest.webmanifest, icons   the hub (play land), installs as one app
 //   sw.js                                                       the one service worker (scope ./)
-//   tuna-land/, snow-rush/, acorn-guard/                       games built with PLAY_LAND_SITE=1
+//   tuna-land/, wing-dive/, acorn-guard/                       games built with PLAY_LAND_SITE=1
 //   acorn-guard/sw.js                                           retires Acorn Guard v2.0's own worker
 //   apk/                                                        APK files, when present
 //   .nojekyll
@@ -31,16 +31,16 @@ const hub = path.dirname(fileURLToPath(import.meta.url));
 const root = path.dirname(hub);
 const APP = process.argv.includes('--app');
 const out = APP ? path.join(hub, 'app-dist') : path.join(root, 'site-dist');
-// 고스트 슬러거 and 스노우 러시 use their own esbuild scripts. All games take the same
+// 고스트 슬러거 and 윙다이브 use their own esbuild scripts. All games take the same
 // PLAY_LAND_SITE=1 and --outDir (and leaves its own dist/ and release/ alone).
-const OWN_BUILD = { 'ghost-slugger': 'scripts/build.mjs', 'k-ipsi': 'web.mjs', 'yuga': 'web.mjs', 'snow-rush': 'scripts/build.mjs' };
+const OWN_BUILD = { 'ghost-slugger': 'scripts/build.mjs', 'k-ipsi': 'web.mjs', 'yuga': 'web.mjs', 'wing-dive': 'scripts/build.mjs' };
 // Its page links its own manifest and iPhone icon by bare name ('manifest.webmanifest', 'icon-180.png').
 const OWN_LINKS = { 'ghost-slugger': { manifest: 'href="manifest.webmanifest"', touch: 'href="icon-180.png"' } };
 // Installs as an app of its own: its page keeps its own manifest, icon, name and service worker (k-ipsi/web.mjs).
 const OWN_APP = { 'k-ipsi': ['manifest.webmanifest', 'sw.js', 'icons/icon-192.png', 'icons/apple-touch-icon.png'] };
-const SITE_ONLY = ['snow-rush'];
+const SITE_ONLY = ['wing-dive'];
 const DIRECT_ONLY = ['ghost-slugger', 'k-ipsi', 'yuga'];
-const GAMES = ['tuna-land', 'snow-rush', 'acorn-guard'].filter(game => !APP || !SITE_ONLY.includes(game));
+const GAMES = ['tuna-land', 'wing-dive', 'acorn-guard'].filter(game => !APP || !SITE_ONLY.includes(game));
 const HUB_FILES = ['hub.css', 'hub.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png',
   'icon-maskable-192.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 const HUB_APK = 'play-land.apk';
@@ -75,7 +75,7 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
 const KEEP = !APP && process.env.PLAY_LAND_KEEP ? path.resolve(process.env.PLAY_LAND_KEEP) : null;
-const selected = KEEP ? process.env.PLAY_LAND_GAME || 'snow-rush' : null;
+const selected = KEEP ? process.env.PLAY_LAND_GAME || 'wing-dive' : null;
 if (KEEP && ![...SITE_ONLY, ...DIRECT_ONLY].includes(selected)) fail('PLAY_LAND_GAME must be a site-only game');
 const kept = KEEP ? GAMES.filter(game => game !== selected) : [];
 const direct = DIRECT_ONLY.includes(selected) ? selected : null;
@@ -98,7 +98,7 @@ for (const game of direct ? [...GAMES, direct] : GAMES) {
   }
   const own = OWN_BUILD[game];
   const tool = own ? path.join(dir, own) : path.join(dir, 'node_modules', 'vite', 'bin', 'vite.js');
-  const needs = ['ghost-slugger', 'snow-rush'].includes(game) ? path.join(dir, 'node_modules', 'esbuild') : tool;
+  const needs = ['ghost-slugger', 'wing-dive'].includes(game) ? path.join(dir, 'node_modules', 'esbuild') : tool;
   if (!existsSync(needs)) fail(`${game} has no packages: run npm ci in ${game}/ first`);
   console.log(`\n▶ ${game}: ${own ? 'node ' + own : 'vite build'} (PLAY_LAND_SITE=1)`);
   const run = spawnSync(process.execPath, own ? [tool, '--outDir', path.join(out, game)]
@@ -148,7 +148,7 @@ if (!APP && !apkSize) console.warn(`\n! No ${HUB_APK} in ${apkDir}: the hub link
 const tokens = {
   ACORN_GUARD_VERSION: versions['acorn-guard'],
   TUNA_LAND_VERSION: versions['tuna-land'],
-  SNOW_RUSH_VERSION: versions['snow-rush'] ?? '',
+  WING_DIVE_VERSION: versions['wing-dive'] ?? '',
   APK_SIZE: apkSize,
 };
 let index = read(path.join(hub, 'index.html')).replace(/\{\{(\w+)\}\}/g, (match, name) => {

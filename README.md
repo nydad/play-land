@@ -8,14 +8,14 @@
 | 게임 | 폴더 | 한 줄 | 플레이 |
 | --- | --- | --- | --- |
 | 참치랜드 (Tuna Land) | [tuna-land/](tuna-land/) | 참치를 잡아 손질하고 팔아서 작은 캠프를 참치랜드로 키우는 3D 아케이드 경영 게임 | <https://nydad.github.io/play-land/tuna-land/> · <https://tuna-land.web.app/> (Firebase) |
-| 스노우 러시 (SNOW RUSH) | [snow-rush/](snow-rush/) | 여덟 코스에서 링을 통과하고 협곡과 도시를 누비는 3D 윙슈트 비행 | [웹에서 플레이](https://nydad.github.io/play-land/snow-rush/) |
+| 윙다이브 (WING DIVE) | [wing-dive/](wing-dive/) | 여덟 코스에서 링을 통과하고 협곡과 도시를 누비는 3D 윙슈트 비행 | [웹에서 플레이](https://nydad.github.io/play-land/wing-dive/) |
 | 도토리 수비대 (Acorn Guard) | [acorn-guard/](acorn-guard/) | 가을 숲에서 도토리를 줍고 초소를 키우는 3D 타워 디펜스. 3.0.9부터 스무 스테이지·120웨이브다. 네 굴에서 합류하는 길을 지키고 마지막 대왕 곰을 막는다 | <https://nydad.github.io/play-land/acorn-guard/> · [안드로이드 APK(게임 하나)](https://nydad.github.io/play-land/apk/acorn-guard.apk) · <https://acorn-defense.web.app/> (Firebase) |
 
-## 스노우 러시
+## 윙다이브
 
-[비행 시작](https://nydad.github.io/play-land/snow-rush/) · [조작법과 개발 안내](snow-rush/README.md)
+[비행 시작](https://nydad.github.io/play-land/wing-dive/) · [조작법과 개발 안내](wing-dive/README.md)
 
-원형 스틱으로 선회하고, 아래로 밀어 급강하한 뒤 위로 당겨 고도를 되찾는다. 링 중앙과 다리 아래를 통과하거나 수면을 스치며 부스트를 충전한다. 코스 8개와 슈트 6종을 처음부터 선택할 수 있고 코스별 최단 시간과 최고 점수를 기기에 저장한다.
+비행 중 카메라 버튼으로 추적, 1인칭, 쿼터뷰를 오간다. 원형 스틱으로 선회하고, 아래로 밀어 급강하한 뒤 위로 당겨 고도를 되찾는다. 링 중앙과 다리 아래를 통과하거나 수면을 스치며 부스트를 충전한다. 코스 8개와 슈트 6종을 처음부터 선택할 수 있고 코스별 최단 시간과 최고 점수를 기기에 저장한다.
 
 ## 허브에서 제외한 게임
 
@@ -47,10 +47,10 @@ npm run dev
 
 ## 사이트(play land) 만들기
 
-[hub/](hub/)에서 참치랜드, 스노우 러시, 도토리 수비대 2와 공용 서비스 워커, 매니페스트를 `site-dist/`에 모은다.
+[hub/](hub/)에서 참치랜드, 윙다이브, 도토리 수비대 2와 공용 서비스 워커, 매니페스트를 `site-dist/`에 모은다.
 
 ```bash
-(cd tuna-land && npm ci) && (cd snow-rush && npm ci) && (cd acorn-guard && npm ci)   # 게임 패키지(한 번)
+(cd tuna-land && npm ci) && (cd wing-dive && npm ci) && (cd acorn-guard && npm ci)   # 게임 패키지(한 번)
 cd hub
 npm run site                                # 세 게임을 사이트용으로 빌드하고 ../site-dist/를 만든다
 npm ci && npx playwright install chromium   # 검사용 Playwright(한 번)
@@ -65,7 +65,7 @@ npm test                                    # site-dist/를 /play-land/ 아래�
 | `manifest.webmanifest`, `icon.svg`, `icon-*.png`, `apple-touch-icon.png` | 'play land' 앱(`display: standalone`, 범위 `./`) |
 | `sw.js` | 사이트의 서비스 워커 하나(캐시 `play-land-v1`). 첫 줄의 `build …`는 받아 두는 파일 전체의 해시다 |
 | `acorn-guard/`, `tuna-land/` | 사이트용 게임 빌드(`PLAY_LAND_SITE=1`, Vite). 페이지가 허브의 매니페스트를 가리키고, 메뉴에 `← play land` 단추가 있다 |
-| `snow-rush/` | 스노우 러시 사이트 빌드. `PLAY_LAND_SITE=1`로 해시가 붙은 스크립트와 스타일, 코스별 파일을 만들고 허브의 서비스 워커에 연결한다. |
+| `wing-dive/` | 윙다이브 사이트 빌드. `PLAY_LAND_SITE=1`로 해시가 붙은 스크립트와 스타일, 코스별 파일을 만들고 허브의 서비스 워커에 연결한다. |
 | `acorn-guard/sw.js` | v2.0이 깔아 둔 게임 전용 서비스 워커를 물리는 사본(`hub/acorn-guard-sw.js`) |
 | `apk/` | APK 파일(있을 때만) |
 | `.nojekyll` | Jekyll 끄기 |
@@ -75,13 +75,13 @@ npm test                                    # site-dist/를 /play-land/ 아래�
 - 소스 브랜치에는 APK를 넣지 않는다. 공개용 두 파일은 `hub/apk/` 또는 `PLAY_LAND_APK_DIR`에서 사이트 빌드로 복사한다. gh-pages와 GitHub 릴리스에 같은 서명본을 올리는 순서는 [배포 절차](acorn-guard/docs/DEPLOY.md)의 "play land 사이트(GitHub Pages)"에 있다.
 - `hub/scripts/deploy-pages.sh`로 배포한다. 기본 배포는 허브와 목록에 있는 세 게임, APK를 갱신하고 그 외 폴더는 그대로 둔다. 개별 배포는 선택한 게임과 허브 공용 파일만 교체한다. 배포 직전 목록의 순서와 오프라인 파일, 변경 경로를 검사한다.
 - 기존 개별 주소의 게임은 전용 옵션(`--web-only`, `--k-ipsi`, `--yuga`)으로 지정할 때만 따로 빌드해 배포한다. 이 경우에도 허브의 세 카드와 오프라인 설치 대상은 그대로 유지한다.
-- 스노우 러시와 허브만 올릴 때는 저장소 루트에서 `hub/scripts/deploy-pages.sh --dry-run --snow-rush 5.0.0 "변경 요약"`으로 먼저 확인한다. 게임 버전은 `snow-rush/package.json`에 맞춘다. `--dry-run`을 빼면 공개 중인 다른 게임과 APK를 유지한 채 GitHub Pages에 올린다.
+- 윙다이브와 허브만 올릴 때는 저장소 루트에서 `hub/scripts/deploy-pages.sh --dry-run --wing-dive 1.0.0 "변경 요약"`으로 먼저 확인한다. 게임 버전은 `wing-dive/package.json`에 맞춘다. `--dry-run`을 빼면 공개 중인 다른 게임과 APK를 유지한 채 GitHub Pages에 올린다.
 - Firebase 허브(`play-land.web.app`)는 전처럼 로그인한 PC에서 따로 올린다: 저장소 뿌리에서 `firebase deploy --only hosting:play-land --project nydad-labs`(`firebase.json`이 `site-dist/`를 올리고 `apk/`는 Pages로 돌린다). Pages와 같은 판을 올리려면 배포가 끝난 뒤 `site-dist/`를 비우고 `git archive origin/gh-pages | tar -x -C site-dist`로 gh-pages의 파일을 풀어 올린다.
 - 아이콘은 `hub/icon.svg`에서 `npm run icons`로 다시 그린다. 허브 스크린숏은 `npm run shots -- <폴더>`.
 
 ## 안드로이드 앱(play land APK)
 
-허브와 두 게임(도토리 수비대, 참치랜드)을 [Capacitor](https://capacitorjs.com/) 7로 감싼 앱 하나다. 고스트 슬러거, 학부모 1회차, 육아 1회차, 스노우 러시는 웹 전용으로 `npm run app`에서 카드와 폴더를 모두 제외한다. 앱 ID `io.github.nydad.playland`, 이름 'play land', 최소 Android 6.0(API 23), 대상 API 35. 파일이 모두 폰 안에 있어 처음부터 인터넷 없이 돈다. 프로젝트는 [hub/android/](hub/android/)이고, 도토리 수비대 단독 APK(`acorn-guard/android/`)와 같은 방식으로 git에 올린다(빌드 결과, `local.properties`, 서명 키는 올리지 않는다).
+허브와 두 게임(도토리 수비대, 참치랜드)을 [Capacitor](https://capacitorjs.com/) 7로 감싼 앱 하나다. 고스트 슬러거, 학부모 1회차, 육아 1회차, 윙다이브는 웹 전용으로 `npm run app`에서 카드와 폴더를 모두 제외한다. 앱 ID `io.github.nydad.playland`, 이름 'play land', 최소 Android 6.0(API 23), 대상 API 35. 파일이 모두 폰 안에 있어 처음부터 인터넷 없이 돈다. 프로젝트는 [hub/android/](hub/android/)이고, 도토리 수비대 단독 APK(`acorn-guard/android/`)와 같은 방식으로 git에 올린다(빌드 결과, `local.properties`, 서명 키는 올리지 않는다).
 
 ```bash
 (cd acorn-guard && npm ci) && (cd tuna-land && npm ci)   # 게임 패키지(한 번)
@@ -112,4 +112,4 @@ npm run app && npm run test:app   # 앱용 빌드를 앱의 웹뷰처럼(https:/
 
 - 허브 또는 목록에 있는 게임에 접속하면 공용 서비스 워커가 세 게임에 필요한 파일을 받아 둔다. 최초 설치 용량은 빌드할 때 출력되는 `precache` 줄에서 확인할 수 있다. 그 뒤로는 인터넷 없이 어느 게임이든 열린다. 페이지는 인터넷을 먼저 보고(4초 안에 답이 없거나 서버가 오류를 주면 받아 둔 판), 나머지 파일은 받아 둔 것을 주고 뒤에서 새로 받는다. 받다가 빠진 파일이 있어도 설치는 끝나고, 빠진 파일은 다음에 열 때 받는다. 사이트 파일이 하나라도 바뀌면 다음 방문 때 받아 둔 판을 모두 새로 받는다.
 - 참치랜드의 글꼴(Google Fonts)은 처음 받을 때 같이 받아 둔다. 받아 둔 것 없이 인터넷이 끊기면 기본 글꼴로 돈다.
-- 저장은 게임마다 이 주소(`nydad.github.io`)의 브라우저 저장소에 남는다. Firebase 주소에서 하던 판과는 따로다. 허브로 돌아가도 도토리 수비대와 참치랜드의 진행 상황, 스노우 러시의 비행 기록과 슈트 선택가 유지된다.
+- 저장은 게임마다 이 주소(`nydad.github.io`)의 브라우저 저장소에 남는다. Firebase 주소에서 하던 판과는 따로다. 허브로 돌아가도 도토리 수비대와 참치랜드의 진행 상황, 윙다이브의 비행 기록과 슈트 선택이 유지된다.

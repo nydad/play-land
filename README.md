@@ -8,14 +8,14 @@
 | 게임 | 폴더 | 한 줄 | 플레이 |
 | --- | --- | --- | --- |
 | 참치랜드 (Tuna Land) | [tuna-land/](tuna-land/) | 참치를 잡아 손질하고 팔아서 작은 캠프를 참치랜드로 키우는 3D 아케이드 경영 게임 | <https://nydad.github.io/play-land/tuna-land/> · <https://tuna-land.web.app/> (Firebase) |
-| 스노우 러시 (SNOW RUSH) | [snow-rush/](snow-rush/) | 눈 쌓인 집 지붕을 건너 길 잃은 아기 펭귄들을 데려오는 대야 썰매 모험 | [웹에서 플레이](https://nydad.github.io/play-land/snow-rush/) |
+| 스노우 러시 (SNOW RUSH) | [snow-rush/](snow-rush/) | 대야 썰매로 지붕, 차양과 열차 위를 갈아타며 달리는 도시 다운힐 | [웹에서 플레이](https://nydad.github.io/play-land/snow-rush/) |
 | 도토리 수비대 (Acorn Guard) | [acorn-guard/](acorn-guard/) | 가을 숲에서 도토리를 줍고 초소를 키우는 3D 타워 디펜스. 3.0.9부터 스무 스테이지·120웨이브다. 네 굴에서 합류하는 길을 지키고 마지막 대왕 곰을 막는다 | <https://nydad.github.io/play-land/acorn-guard/> · [안드로이드 APK(게임 하나)](https://nydad.github.io/play-land/apk/acorn-guard.apk) · <https://acorn-defense.web.app/> (Firebase) |
 
 ## 스노우 러시
 
-[모험 시작](https://nydad.github.io/play-land/snow-rush/) · [조작법과 개발 안내](snow-rush/README.md)
+[다운힐 시작](https://nydad.github.io/play-land/snow-rush/) · [조작법과 개발 안내](snow-rush/README.md)
 
-대야를 아래로 당겼다가 놓으면 눈 쌓인 지붕 위로 날아간다. 원형 스틱으로 골목과 처마를 오가며 아기 펭귄 세 마리를 찾아 불이 켜진 집으로 돌아가자. 여덟 마을에 집 492채가 있고 마을마다 종이학 세 마리가 숨어 있다. 지붕 위에서 모험을 이어 하거나, 레이스 메뉴에서 기존 12개 코스와 컵 대회를 즐길 수 있다.
+대야를 아래로 당겼다가 놓으면 지붕 끝에서 날아오른다. 원형 스틱으로 다음 지붕을 고르고 시장 차양과 항구의 돛을 발판 삼아 골목을 가로지르자. 여덟 코스마다 종이학 세 마리가 숨어 있다. **탐험**에서는 마을에 흩어진 아기 펭귄을 찾아 집으로 돌아가고, **레이스**에서는 라이벌 다섯 명과 겨룬다.
 
 ## 허브에서 제외한 게임
 

@@ -42,9 +42,11 @@ export function award(race, previous) {
   const trail = TRAILS.find((o) => o.need > was && o.need <= count);
   return { badges, thisRun, gained, count, outfits, trail };
 }
-export function canEquip(index, stars, album) {
+export function canEquip(index, stars, album, runs) {
   return (
-    Number.isInteger(index) && !!KITS[index] && (KITS[index].need <= stars || album?.keeps?.[index - 1]?.cranes === 7)
+    Number.isInteger(index) &&
+    !!KITS[index] &&
+    (KITS[index].need <= stars || album?.keeps?.[index - 1]?.cranes === 7 || runs?.routes?.[index - 1]?.cranes === 7)
   );
 }
 export function wardrobe(saved) {
@@ -52,7 +54,7 @@ export function wardrobe(saved) {
   const stars = COURSE.map(({ id: k }) =>
     Number.isInteger(saved?.stars?.[k]) && saved.stars[k] >= 0 && saved.stars[k] < 32 ? saved.stars[k] : 0,
   );
-  const kit = canEquip(saved?.kit, totalStars(stars), saved?.album) ? saved.kit : 0;
+  const kit = canEquip(saved?.kit, totalStars(stars), saved?.album, saved?.runs) ? saved.kit : 0;
   return { kit, stars };
 }
 export const hex = (value) => '#' + value.toString(16).padStart(6, '0');

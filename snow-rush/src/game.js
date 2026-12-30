@@ -10,6 +10,13 @@ import { validTrail } from './trails.js';
 import { MenuCadence } from './quality.js';
 import { RaceView, automaticContext } from './renderer.js';
 import { createJourney, follow, aimAt, loadAlbum } from './village-party.js';
+import { Descent } from './descent-physics.js';
+import { DescentWorld } from './descent-world.js';
+import { DescentLens } from './descent-lens.js';
+import { DescentView } from './descent-view.js';
+import { DescentLite } from './descent-lite.js';
+import { DescentUI } from './descent-ui.js';
+import { loadRuns } from './descent-records.js';
 import { VillageView } from './village-view.js';
 import { VillageLite } from './village-lite.js';
 import { VillageUI } from './village-ui.js';
@@ -29,6 +36,7 @@ function readSave() {
     ...wardrobe(),
     cups: loadCups(),
     album: loadAlbum(),
+    runs: loadRuns(),
     cup: null,
     cupResult: null,
     trail: 0,
@@ -47,10 +55,11 @@ function readSave() {
   try {
     const o = JSON.parse(localStorage.getItem(storage));
     if (o?.settings) {
-      Object.assign(defaults, wardrobe(o));
       defaults.album = loadAlbum(o.album);
+      defaults.runs = loadRuns(o.runs);
+      Object.assign(defaults, wardrobe({ ...o, album: defaults.album, runs: defaults.runs }));
       defaults.cups = loadCups(o.cups);
-      defaults.trail = validTrail(o.trail, totalStars(defaults.stars), defaults.album);
+      defaults.trail = validTrail(o.trail, totalStars(defaults.stars), defaults.album, defaults.runs);
       const s = o.settings;
       for (const k of ['music', 'sfx']) if (Number.isFinite(s[k])) defaults.settings[k] = clamp(s[k], 0, 100);
       for (const k of ['motion', 'mute', 'ghost']) if (typeof s[k] === 'boolean') defaults.settings[k] = s[k];
@@ -85,6 +94,7 @@ class Game {
     this.hud = new HUD(this);
     this.panels = new Panels(this);
     this.quest = new VillageUI(this);
+    this.runUI = new DescentUI(this);
     this.playback = new Playback(this);
     this.pointerKeys = new Map();
     this.drag = null;
@@ -104,6 +114,7 @@ class Game {
         JSON.stringify({
           edition: 2,
           album: this.album,
+          runs: this.runs,
           cups: this.cups,
           daily: this.daily,
           best: this.best,
@@ -122,10 +133,18 @@ class Game {
     this.idleFrames = this.idleHUD = 0;
     game.classList.toggle('touch', this.touch);
     game.dataset.state = this.state;
-    game.classList.toggle('adventure', !!this.adventure);
+    game.classList.toggle('adventure', !!(this.adventure || this.descent));
+    game.classList.toggle('descent', !!this.descent);
+    $('downhill').hidden = !this.descent;
     $('radar').hidden = $('flock').hidden = !this.adventure;
-    $('jump').setAttribute('aria-label', this.adventure ? '점프 또는 한 번 더 뛰기' : '점프 또는 공중 트릭');
-    $('world').setAttribute('aria-label', this.adventure ? '지붕 모험' : '대야 썰매 레이스');
+    $('jump').setAttribute(
+      'aria-label',
+      this.adventure || this.descent ? '점프 또는 한 번 더 뛰기' : '점프 또는 공중 트릭',
+    );
+    $('world').setAttribute(
+      'aria-label',
+      this.descent ? '지붕 다운힐' : this.adventure ? '지붕 모험' : '대야 썰매 레이스',
+    );
     game.dataset.render = this.mode || 'auto';
     $('options').hidden = this.state !== 'menu' || !!this.panels.open;
     $('menu').hidden = this.state !== 'menu';
@@ -177,6 +196,14 @@ class Game {
     if (!this.cup || !this.cupResult || this.cupResult.round >= 3) return;
     this.cupStart(this.cup.area);
   }
+  downhill(theme = this.runs.theme) {
+    if (this.state === 'loading') return;
+    this.runs.theme = theme;
+    this.descent = true;
+    this.adventure = false;
+    this.save();
+    return this.start();
+  }
   adventureStart(theme = this.album.theme, fresh = false) {
     if (this.state === 'loading') return;
     this.album.theme = theme;
@@ -186,6 +213,7 @@ class Game {
       keep.roof = null;
     }
     this.adventure = true;
+    this.descent = false;
     this.save();
     return this.start(fresh);
   }
@@ -196,14 +224,25 @@ class Game {
     this.audio.click();
     this.audio.stop();
     this.audio.armed = false;
-    this.audio.prepare(this.adventure ? this.album.theme : this.course, this.adventure);
+    this.audio.prepare(
+      this.descent ? this.runs.theme : this.adventure ? this.album.theme : this.course,
+      this.adventure || this.descent,
+    );
     this.panels.close();
     document.activeElement?.blur?.();
     this.state = 'loading';
     this.loadProgress(0.055);
     this.modeUI();
     const day = this.dayTask?.day || 0;
-    if (this.adventure) {
+    if (this.descent) {
+      const r = (this.race = new Descent(new DescentWorld(this.runs.theme)));
+      r.seconds = 0;
+      r.kit = this.kit;
+      r.trail = this.trail;
+      r.warp = 0;
+      r.lens = new DescentLens(r, innerWidth, innerHeight, this.settings.motion);
+      this.runUI.begin(r);
+    } else if (this.adventure) {
       this.race = createJourney(this.album, this, fresh);
       this.quest.begin(this.race);
     } else {
@@ -214,10 +253,11 @@ class Game {
       this.cupResult = null;
       if (this.settings.ghost) this.race.ghost = readLine(this.recordToBeat(), this.race.course.length);
     }
-    $('load-course').textContent = this.adventure
-      ? ''
-      : (day ? '오늘의 레이스 · ' : this.cup ? '컵 ' + (this.cup.entry.round + 1) + '/3 · ' : '') +
-        COURSE[this.course].name;
+    $('load-course').textContent =
+      this.adventure || this.descent
+        ? ''
+        : (day ? '오늘의 레이스 · ' : this.cup ? '컵 ' + (this.cup.entry.round + 1) + '/3 · ' : '') +
+          COURSE[this.course].name;
     this.hud.clear();
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     let mode = this.settings.quality;
@@ -234,7 +274,7 @@ class Game {
         this.has3d = false;
         try {
           await this.setView('low');
-          if (!this.adventure) this.toast('경량 모드로 전환했습니다');
+          if (!this.adventure && !this.descent) this.toast('경량 모드로 전환했습니다');
         } catch {
           this.home();
           this.toast('게임 파일을 다시 열어 주세요');
@@ -258,7 +298,17 @@ class Game {
     $('load-bar').style.transform = 'scaleX(' + value + ')';
   }
   async setView(type) {
-    const View = this.adventure ? (type === 'high' ? VillageView : VillageLite) : type === 'high' ? RaceView : LiteView;
+    const View = this.descent
+      ? type === 'high'
+        ? DescentView
+        : DescentLite
+      : this.adventure
+        ? type === 'high'
+          ? VillageView
+          : VillageLite
+        : type === 'high'
+          ? RaceView
+          : LiteView;
     const reuse = this.mode === type && this.view?.constructor === View;
     if (!reuse) {
       if (this.view) {
@@ -300,7 +350,9 @@ class Game {
     if (
       reuse &&
       this.view.ready &&
-      (this.adventure ? this.view.theme === this.album.theme : this.view.course?.key === this.race.course.key) &&
+      (this.race.village
+        ? this.view.theme === this.race.village.theme
+        : this.view.course?.key === this.race.course.key) &&
       (type === 'high'
         ? !this.view.touch || this.view.high === (this.settings.quality === 'high')
         : this.view.kit === this.race.kit) &&
@@ -351,10 +403,11 @@ class Game {
         this.audio.mode('race');
       } else this.panels.pause();
     }
-    if (!this.adventure) this.toast('경량 모드로 전환했습니다');
+    if (!this.adventure && !this.descent) this.toast('경량 모드로 전환했습니다');
     if (document.hidden) this.pause();
   }
   home(first = false) {
+    this.descent = false;
     this.adventure = false;
     this.cup = this.cupResult = null;
     if (this.dayTask) {
@@ -406,6 +459,7 @@ class Game {
     this.modeUI();
     this.clearKeys();
     this.audio.mode('results');
+    if (this.descent) return this.runUI.finish();
     if (this.adventure) return this.quest.finish();
     const p = this.race.me;
     const saved = this.recordToBeat();
@@ -452,7 +506,10 @@ class Game {
   mute() {
     this.settings.mute = !this.settings.mute;
     if (!this.settings.mute && this.state !== 'menu') {
-      this.audio.prepare(this.adventure ? this.album.theme : this.course, this.adventure);
+      this.audio.prepare(
+        this.descent ? this.runs.theme : this.adventure ? this.album.theme : this.course,
+        this.adventure || this.descent,
+      );
       this.audio.startMusic();
     }
     this.soundIcon();
@@ -476,6 +533,11 @@ class Game {
     if (this.control.stick) return this.control.axis;
     return result || this.gamepadAxis || 0;
   }
+  forward() {
+    if (this.control.stick) return this.control.depth;
+    const down = (a, b) => Number(this.keys.has(a) || this.keys.has(b));
+    return down('ArrowDown', 'KeyS') - down('ArrowUp', 'KeyW') || this.gamepadDepth || 0;
+  }
   walk(dt) {
     const j = this.race,
       l = j.lens,
@@ -483,9 +545,7 @@ class Game {
     const turn = down('KeyE') - down('KeyQ') + (this.gamepadCamera || 0);
     if (turn && !j.aiming) l.turn(turn * dt * 2.92);
     let x = this.axis(),
-      z = this.control.stick
-        ? this.control.depth
-        : down('ArrowDown', 'KeyS') - down('ArrowUp', 'KeyW') || this.gamepadDepth || 0;
+      z = this.forward();
     l.intent(Math.abs(x) + Math.abs(z) > 0.08 || !!this.drag || !!turn);
     const c = Math.cos(l.yaw),
       s = Math.sin(l.yaw);
@@ -539,7 +599,7 @@ class Game {
       if (this.state === 'menu') {
         if ((e.code === 'Enter' || e.code === 'Space') && !e.target.closest('button,a')) {
           e.preventDefault();
-          this.adventureStart();
+          this.downhill();
         }
         return;
       }
@@ -553,7 +613,8 @@ class Game {
         this.control.start(e.code);
         return;
       }
-      if (this.adventure && ['KeyQ', 'KeyE', 'KeyW', 'KeyS', 'ArrowUp', 'ArrowDown'].includes(e.code)) return;
+      if ((this.adventure || this.descent) && ['KeyQ', 'KeyE', 'KeyW', 'KeyS', 'ArrowUp', 'ArrowDown'].includes(e.code))
+        return;
       if (this.adventure && e.code === 'KeyC') {
         if (!this.race.aiming) aimAt(this.race);
         return;
@@ -604,8 +665,9 @@ class Game {
       },
       { capture: true },
     );
-    $('play').onclick = () => this.adventureStart();
+    $('play').onclick = () => this.downhill();
     $('villages').onclick = () => this.quest.choose();
+    $('routebook').onclick = () => this.runUI.choose();
     $('radar').onclick = () => this.quest.chart();
     $('choose').onclick = () => this.panels.showCourses();
     $('how').onclick = () => this.panels.help();
@@ -782,7 +844,7 @@ class Game {
       else if (['courses', 'locker'].includes(this.panels.open) && [12, 13, 4, 5].some(trigger))
         this.panels.switchCourseTab(trigger(12) || trigger(4) ? -1 : 1);
     } else if (this.state === 'menu') {
-      if (trigger(0) || trigger(9)) this.adventureStart();
+      if (trigger(0) || trigger(9)) this.downhill();
       if (trigger(2)) this.panels.showCourses();
     } else if (this.state === 'replay') {
       const video = this.playback;
@@ -805,10 +867,15 @@ class Game {
   frame(dt, axis = this.axis()) {
     const r = this.race;
     this.control.update();
-    if (r.village) this.walk(dt);
+    if (r.descent) r.update(dt, axis, this.forward());
+    else if (r.village) this.walk(dt);
     else r.update(dt, axis);
     const events = r.popEvents();
-    if (r.village) {
+    if (r.descent) {
+      r.seconds += dt;
+      r.lens.motion = this.settings.motion;
+      r.lens.tick(r, dt, events);
+    } else if (r.village) {
       follow(r, dt, events);
       r.lens.motion = this.settings.motion;
       r.lens.tick(r, dt);

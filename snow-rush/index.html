@@ -10,7 +10,7 @@
 </head>
 <body>
 <main id="game" data-state="menu" aria-label="스노우 러시">
-  <canvas id="world" aria-label="펭귄의 지붕 모험"></canvas>
+  <canvas id="world" aria-label="펭귄의 지붕 다운힐"></canvas>
   <div id="menu" class="layer">
     <div class="art"></div>
     <div class="shade"></div>
@@ -19,10 +19,11 @@
       <h1 id="logo" aria-label="SNOW RUSH"></h1>
       <div class="home-buttons">
         <button type="button" id="play" class="primary slanted">
-          <span><i data-icon="play"></i><b id="journey-button">모험 시작</b></span>
+          <span><i data-icon="play"></i><b>다운힐 시작</b></span>
         </button>
         <div class="secondary-group">
-          <button id="villages" class="secondary slanted"><span><i data-icon="map"></i>마을 선택</span></button>
+          <button id="routebook" class="secondary slanted" aria-label="다운힐 코스 선택"><span><i data-icon="map"></i>코스</span></button>
+          <button id="villages" class="secondary slanted" aria-label="마을 탐험"><span><i data-icon="compass"></i><b id="journey-button">탐험</b></span></button>
           <button id="choose" class="secondary slanted"><span><i data-icon="flag"></i>레이스</span></button>
         </div>
 
@@ -32,6 +33,15 @@
   <div id="hud" class="layer" hidden>
     <canvas id="effects"></canvas>
     <div id="flock" hidden></div>
+    <div id="downhill" hidden>
+      <div class="dash-trace"><i id="distance-fill"></i><div id="crane-track"></div><span data-icon="flag"></span></div>
+      <div id="pace"><b id="velocity">0</b><span>km/h</span><div id="reserve"><i></i></div></div>
+      <div class="dash-stats">
+        <div class="dash-points"><i data-icon="rush"></i><span id="run-score">0</span></div>
+        <div id="streak" hidden></div>
+        <div id="air-bonus" hidden><i data-icon="star"></i><span></span></div>
+      </div>
+    </div>
     <div id="race-top">
       <div id="rank" class="metric"><span id="position">6</span><span class="metric-small"> / 6</span><div id="clock">00:00.00</div><div id="split" hidden></div></div>
       <div id="progress"><i data-icon="mountain"></i><div class="rail"><div id="progressbar"></div><b></b><b></b><b></b><span id="pb-marker" hidden></span><span id="marker"></span><div id="dots"></div></div><i data-icon="flag"></i></div>

@@ -301,6 +301,15 @@ try {
       await page.locator('[data-opt="low"]').click();
       await page.locator('#ok').click();
       await page.locator('#play').click();
+      await page.waitForSelector('#game.descent[data-state="race"] #sling');
+      await page.locator('#release').click();
+      await page.waitForFunction(() => Number(document.querySelector('#velocity').textContent) > 70 &&
+        Number(document.querySelector('#run-score').textContent.replace(/,/g, '')) > 0);
+      check('스노우 러시 launches onto the downhill rooftops offline', await page.locator('#downhill').isVisible());
+      await page.locator('#pause').click();
+      await page.locator('#home').click();
+      await page.locator('#villages').click();
+      await page.locator('[data-village="0"]').click();
       await page.waitForSelector('#game.adventure[data-state="race"] #sling');
       await page.locator('#release').click();
       await page.waitForSelector('#flock button.safe');
@@ -309,7 +318,7 @@ try {
       await page.locator('#map-close').click();
       await page.locator('#pause').click();
       await page.locator('#home').click();
-      check('스노우 러시 rooftop adventure rescues a chick and saves offline', await page.locator('#journey-button').textContent() === '모험 계속하기');
+      check('스노우 러시 rooftop adventure rescues a chick and saves offline', await page.locator('#villages.bookmarked').isVisible());
       await page.locator('#choose').click();
       await page.locator('#launch').click();
       await page.waitForSelector('#game[data-state="race"]');

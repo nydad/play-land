@@ -34,7 +34,8 @@ async function scenario(browser, forceSync) {
       engine.settings.quality = 'low';
       engine.album.theme = theme;
     }, theme);
-    await press('#play');
+    await press('#villages');
+    await press(`[data-village="${theme}"]`);
     await waitRace();
     const start = await page.evaluate(() => {
       const { race: j, view: v } = engine;

@@ -531,3 +531,6 @@ export class VillageTown {
     }
   }
 }
+
+// The downhill neighbourhoods use the same wall geometry and local landmarks.
+export { houseShell, winterTree, finial, waterTower, sail, lighthouse };

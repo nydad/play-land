@@ -80,7 +80,8 @@ async function run() {
     assert.equal(await p.locator('[data-village]').count(), 8);
     await snap('album');
     await press('#back');
-    await press('#play');
+    await press('#villages');
+    await press('[data-village="0"]');
     await waitRace();
     assert.ok(await p.locator('#game.adventure').isVisible());
     for (const selector of ['#speed', '#clock', '#rank', '#progress', '#callout', '#guide', '#load-course'])
@@ -109,8 +110,9 @@ async function run() {
     assert.ok((await read()).album.keeps[0].saved === 1);
     await p.reload();
     await p.addScriptTag({ content: road });
-    assert.equal(await p.locator('#journey-button').textContent(), '모험 계속하기');
-    await press('#play');
+    assert.equal(await p.locator('#villages').getAttribute('aria-label'), '마을 탐험 이어하기');
+    await press('#villages');
+    await press('[data-village="0"]');
     await waitRace();
     assert.ok(!(await p.locator('#sling').isVisible()));
     assert.equal(await p.locator('#flock button.safe').count(), 1);

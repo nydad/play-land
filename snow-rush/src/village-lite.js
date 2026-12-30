@@ -37,6 +37,9 @@ export class VillageLite {
     this.dirty = true;
     this.draw();
   }
+  get workerSource() {
+    return typeof __VILLAGE_WORKER__ === 'undefined' ? null : __VILLAGE_WORKER__;
+  }
   async init(journey, progress = () => {}) {
     this.clear();
     this.theme = journey.village.theme;
@@ -56,7 +59,7 @@ export class VillageLite {
       this.canvas.transferControlToOffscreen &&
       (navigator.hardwareConcurrency || 4) > 1 &&
       (!__TEST__ || !window.forceSync) &&
-      typeof __VILLAGE_WORKER__ !== 'undefined'
+      this.workerSource
     ) {
       try {
         await this.boot();
@@ -92,7 +95,7 @@ export class VillageLite {
     }
   }
   async boot() {
-    const url = URL.createObjectURL(new Blob([__VILLAGE_WORKER__], { type: 'text/javascript' }));
+    const url = URL.createObjectURL(new Blob([this.workerSource], { type: 'text/javascript' }));
     try {
       const { sky, trees, riders } = this.source;
       const [s, f, p] = await Promise.all([

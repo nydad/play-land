@@ -93,7 +93,7 @@ export class HUD {
     $('hud').classList.remove('maxrush');
     $('callout-text').textContent = '';
     $('callout-sub').textContent = '';
-    $('jump').classList.remove('ready');
+    $('jump').classList.remove('ready', 'spent');
     $('turbo').classList.remove('dry');
     this.launchT = 0;
     this.setAiming(false);
@@ -255,7 +255,8 @@ export class HUD {
   }
   update(r, dt, events) {
     this.setAiming(r.aiming);
-    if (r.village) this.game.quest.update(r, dt, events);
+    if (r.descent) this.game.runUI.update(r, dt, events);
+    else if (r.village) this.game.quest.update(r, dt, events);
     if (r.aiming) return this.launch(r, dt);
     if (r.village) return this.effects(r, dt);
     const p = r.me,
@@ -324,7 +325,7 @@ export class HUD {
       now = r.time;
     if (!w || !h) return;
     g.clearRect(0, 0, w, h);
-    const v = clamp(p.v / (r.village ? 29 : 56)),
+    const v = clamp(p.v / (r.descent ? 49 : r.village ? 29 : 56)),
       speed = p.boostEase,
       gold = p.rushEase;
     const motion = this.game.settings.motion ? 1 : 0.15;

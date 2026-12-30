@@ -1001,3 +1001,6 @@ export function skyDetail(theme) {
     }),
   );
 }
+
+// Shared by the downhill renderer and the village.
+export { texture, band, glow, dot };

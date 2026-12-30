@@ -199,7 +199,7 @@ export class AudioSystem {
     const now = this.ctx.currentTime,
       p = race.me;
     if (this.amb) {
-      const v = clamp(p.v / (race.village ? 30 : 55));
+      const v = clamp(p.v / (race.descent ? 51 : race.village ? 30 : 55));
       this.amb.playbackRate.setTargetAtTime(0.79 + 0.53 * v, now, 0.13);
       this.wind.gain.setTargetAtTime(0.025 + (p.air ? 0.18 : 0.37) * v ** 1.19, now, 0.08);
       const inside = !race.village && race.course.sector(p.s)[2] === 'ice';
@@ -238,6 +238,18 @@ export class AudioSystem {
           this.tone(1670, 960 + e.index * 108, 0.18, 0.12, 'sine', 0.115);
           break;
         case 'roof':
+          if (race.descent) {
+            if (e.kind === 'awning' || e.kind === 'sail') {
+              this.tone(104, 492, 0.16, 0.13, 'triangle');
+              this.tone(620, 240, 0.09, 0.063, 'sine', 0.08);
+            } else if (e.kind === 'train' || e.kind === 'glass') {
+              this.tone(e.kind === 'glass' ? 1360 : 362, e.kind === 'glass' ? 880 : 204, 0.16, 0.088, 'sine');
+            }
+            if (e.perfect) {
+              this.tone(803, 1450, 0.19, 0.087, 'sine');
+              this.sample('boost', 0.16, 1.68);
+            }
+          }
           if (race.village) break;
           this.tone(819, 941, 0.15, 0.103, 'sine');
           if (e.transfer) this.sample('boost', 0.36, 1.5);
@@ -252,7 +264,7 @@ export class AudioSystem {
           this.sample('carve', 0.47, 0.87);
           break;
         case 'land':
-          this.sample('land', e.big ? 1.36 : 1.0, e.big ? 0.84 : 1.03);
+          this.sample('land', race.descent ? (e.big ? 0.94 : 0.64) : e.big ? 1.36 : 1.0, e.big ? 0.84 : 1.03);
           if (e.trick) this.tone(890, 1612, 0.24, 0.09);
           break;
         case 'jump':
@@ -265,7 +277,12 @@ export class AudioSystem {
           this.tone(492, 1007, 0.19, 0.11, 'triangle');
           break;
         case 'spark': {
-          const h = 1110 + Math.min(6, e.combo) * 74;
+          const h = 1110 + Math.min(6, e.combo || race.combo || 0) * 74;
+          if (race.descent) {
+            this.tone(h, h * 1.27, 0.102, 0.056, 'sine');
+            this.tone(h * 0.5, h * 0.77, 0.122, 0.029, 'sine', 0.038);
+            break;
+          }
           this.tone(h, h * 1.14, 0.144, 0.107);
           this.tone(h * 1.44, h * 1.65, 0.128, 0.046, 'sine', 0.041);
           break;

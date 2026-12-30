@@ -46,10 +46,10 @@ const areaButtons = (target) =>
   `<div class="area-pick" role="group" aria-label="지역 선택">
     ${areaNames.map((name, i) => `<button data-area="${i}" aria-controls="${target}">${areaIcons[i]}${name}</button>`).join('')}
   </div>`;
-function trailRow(selected, stars, album) {
+function trailRow(selected, stars, album, runs) {
   const items = PALETTES.map(({ left, right, need, name }, index) => {
-    if (index === 5 && album.keeps[7].cranes !== 7) return '';
-    const locked = index !== validTrail(index, stars, album);
+    if (index === 5 && album.keeps[7].cranes !== 7 && runs.routes[7].cranes !== 7) return '';
+    const locked = index !== validTrail(index, stars, album, runs);
     return `<button data-trail="${index}" class="trail" style="--left:${left};--right:${right}"
       aria-label="${name} 불빛${locked ? ' · 별 ' + need + '개 필요' : ''}" aria-pressed="${index === selected}" ${locked ? 'disabled' : ''}>
       <i aria-hidden="true"></i><span>${locked ? icon('star') + need : name}</span>
@@ -124,6 +124,7 @@ export class Panels {
     if (this.previous?.isConnected) this.previous.focus({ preventScroll: true });
   }
   dismiss() {
+    if (this.open === 'summit') return this.game.home();
     if (this.open === 'welcome') return this.game.home();
     if (this.open === 'map') return this.game.resume();
     if (this.open === 'locker' && this.game.state === 'results') {
@@ -137,6 +138,8 @@ export class Panels {
     this.close();
   }
   enter() {
+    if (this.open === 'routes') return this.game.downhill();
+    if (this.open === 'summit') return $('next-run')?.click();
     if (this.open === 'villages') return this.game.adventureStart();
     if (this.open === 'welcome') return document.querySelector('#next-village, #home')?.click();
     if (this.open === 'paused') this.game.resume();
@@ -278,7 +281,7 @@ export class Panels {
       n = totalStars(g.stars);
     const suits = KITS.map((kit, i) => {
       const active = i === g.kit,
-        locked = !canEquip(i, n, g.album);
+        locked = !canEquip(i, n, g.album, g.runs);
       return (
         '<button data-suit="' +
         i +
@@ -306,7 +309,7 @@ export class Panels {
         ')">' +
         suits +
         '</div>' +
-        trailRow(g.trail, n, g.album) +
+        trailRow(g.trail, n, g.album, g.runs) +
         '<div class="record-heading"><b>코스별 도전 과제</b>' +
         areaButtons('records') +
         '<span>' +
@@ -340,7 +343,8 @@ export class Panels {
       };
   }
   help() {
-    if (this.game.adventure || this.game.state === 'menu') return this.game.quest.help();
+    if (this.game.descent || this.game.state === 'menu') return this.game.runUI.help();
+    if (this.game.adventure) return this.game.quest.help();
     const t = this.game.touch;
     this.render(
       'help',
@@ -436,6 +440,7 @@ export class Panels {
   }
   pause() {
     const game = this.game;
+    if (game.descent) return game.runUI.pause();
     if (game.adventure) return game.quest.pause();
     this.render(
       'paused',
@@ -459,6 +464,7 @@ export class Panels {
     $('pause-help').onclick = () => this.help();
   }
   results(record) {
+    if (this.game.descent) return this.game.runUI.results();
     if (this.game.adventure) return this.game.quest.welcome();
     const g = this.game,
       r = g.race,

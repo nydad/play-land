@@ -6,26 +6,8 @@ import { SnowRaster, sat } from './village-canvas-raster.js';
 import { pixels, villageInk, colors, shine, beacon, hatchling, paperCrane } from './village-canvas-art.js';
 
 const tau = Math.PI * 2;
-export class VillageCanvas extends SnowRaster {
-  constructor(canvas, theme, pano, firs, riders) {
-    super(canvas);
-    const v = (this.village = new Village(theme));
-    const ink = villageInk(v);
-    this.haze = ink.haze;
-    this.panY = [0.59, 0.5, 0.675, 0.538, 0.556, 0.576, 0.63, 0.52][theme];
-    this.fit = [0, 0.25, 0, 0.316, 0.309, 0.361, 0.324, 0.282][theme];
-    this.town = new VillageTown(v, ink, firs);
-    this.backdrop = pixels(panorama(pano));
-    this.riders = riders;
-    this.hatchlings = colors.slice(0, 3).map(hatchling);
-    this.beacons = colors.map(beacon);
-    this.crane = paperCrane();
-    this.flashes = colors.map(shine);
-    this.shade = shine('#152049');
-    this.cloud = shine('#fffefd');
-    this.marks = [];
-    this.generation = -1;
-  }
+// Both CPU renderers project the same baked rider and wake into the depth-tested scene.
+export class SledCanvas extends SnowRaster {
   blocked(q, bias = 0.34) {
     if (q.d < 0.15 || q.x < 0 || q.x >= this.w || q.y < 0 || q.y >= this.h) return true;
     return this.depth[(q.y | 0) * this.w + (q.x | 0)] > 1 / Math.max(0.09, q.d - bias);
@@ -146,7 +128,7 @@ export class VillageCanvas extends SnowRaster {
     const bob = (0.89 + 0.025 * Math.sin(r.time * 5.4)) * k;
     g.save();
     g.translate(pt.x, pt.y);
-    g.rotate(lean);
+    g.rotate(lean - (r.lens.roll || 0) - (p.tilt || 0));
     g.scale(1, 1 - 0.103 * p.land);
     g.drawImage(
       this.riders,
@@ -160,6 +142,28 @@ export class VillageCanvas extends SnowRaster {
       size,
     );
     g.restore();
+  }
+}
+
+export class VillageCanvas extends SledCanvas {
+  constructor(canvas, theme, pano, firs, riders) {
+    super(canvas);
+    const v = (this.village = new Village(theme));
+    const ink = villageInk(v);
+    this.haze = ink.haze;
+    this.panY = [0.59, 0.5, 0.675, 0.538, 0.556, 0.576, 0.63, 0.52][theme];
+    this.fit = [0, 0.25, 0, 0.316, 0.309, 0.361, 0.324, 0.282][theme];
+    this.town = new VillageTown(v, ink, firs);
+    this.backdrop = pixels(panorama(pano));
+    this.riders = riders;
+    this.hatchlings = colors.slice(0, 3).map(hatchling);
+    this.beacons = colors.map(beacon);
+    this.crane = paperCrane();
+    this.flashes = colors.map(shine);
+    this.shade = shine('#152049');
+    this.cloud = shine('#fffefd');
+    this.marks = [];
+    this.generation = -1;
   }
   chick(r, b, i) {
     const g = this.g;

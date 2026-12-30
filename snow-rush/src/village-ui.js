@@ -6,9 +6,9 @@ import { aimAt, pictures, scarves } from './village-party.js';
 
 const $ = (id) => document.getElementById(id);
 const color = (i) => (i === 3 ? '#ffe083' : '#' + scarves[i].toString(16).padStart(6, '0'));
-const btn = (id, kind, symbol, text) =>
+export const btn = (id, kind, symbol, text) =>
   '<button id="' + id + '" class="slanted ' + kind + '"><span>' + icon(symbol) + text + '</span></button>';
-const head = (s, i, close = true) =>
+export const head = (s, i, close = true) =>
   '<header><i>' +
   icon(i) +
   '</i><h2 id="panel-title">' +
@@ -16,7 +16,7 @@ const head = (s, i, close = true) =>
   '</h2>' +
   (close ? '<button class="circle close" id="back" aria-label="닫기">' + icon('close') + '</button>' : '') +
   '</header>';
-const cranes = (k) =>
+export const cranes = (k) =>
   '<div class="cranes" aria-label="종이학 ' +
   [1, 2, 4].filter((n) => k.cranes & n).length +
   '개">' +
@@ -40,7 +40,7 @@ const row = (found) =>
   [0, 1, 2].map((i) => '<b class="' + (found[i] ? 'safe' : '') + '">' + chick(i) + '</b>').join('') +
   '</div>';
 const saved = (keep) => [1, 2, 4].map((mask) => keep.complete || !!(keep.saved & mask));
-const mapTitle = [
+export const mapTitle = [
   '달빛 아래',
   '노을 너머',
   '파도 위로',
@@ -50,7 +50,7 @@ const mapTitle = [
   '푸른 만',
   '구름 마루',
 ];
-const reward = (i) => (i < 3 ? KITS[i + 1].name : PALETTES[i - 2].name + ' 불빛');
+export const reward = (i) => (i < 3 ? KITS[i + 1].name : PALETTES[i - 2].name + ' 불빛');
 
 export class VillageUI {
   constructor(g) {
@@ -58,10 +58,13 @@ export class VillageUI {
   }
   menu() {
     const keep = this.g.album.keeps[this.g.album.theme];
-    $('journey-button').textContent = keep.saved ? '모험 계속하기' : '모험 시작';
+    $('journey-button').textContent = '탐험';
+    $('villages').classList.toggle('bookmarked', !!keep.saved);
+    $('villages').setAttribute('aria-label', keep.saved ? '마을 탐험 이어하기' : '마을 탐험');
   }
   begin(j) {
     this.lastSave = 0;
+    this.ring = -1;
     this.stuck = 0;
     this.hintDelay = 0;
     $('flock').innerHTML = labels

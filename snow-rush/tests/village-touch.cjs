@@ -20,7 +20,8 @@ async function scenario(browser, width, height) {
       engine.settings.mute = true;
       engine.settings.quality = 'low';
     });
-    await press('#play');
+    await press('#villages');
+    await press('[data-village="0"]');
     await waitRace();
     await press('#release');
     await frames(75);

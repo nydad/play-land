@@ -20,9 +20,10 @@ const workerScript = (entry) =>
     minify: !dev,
     write: false,
   });
-const [worker, villageWorker] = await Promise.all([
+const [worker, villageWorker, descentWorker] = await Promise.all([
   workerScript('src/lite-worker.js'),
   workerScript('src/village-canvas-worker.js'),
+  workerScript('src/descent-canvas-worker.js'),
 ]);
 const { outputFiles } = await build({
   bundle: true,
@@ -36,12 +37,15 @@ const { outputFiles } = await build({
     __SITE__: JSON.stringify(site),
     __LITE_WORKER__: JSON.stringify(worker.outputFiles[0].text),
     __VILLAGE_WORKER__: JSON.stringify(villageWorker.outputFiles[0].text),
+    __DESCENT_WORKER__: JSON.stringify(descentWorker.outputFiles[0].text),
   },
   write: false,
   legalComments: 'inline',
 });
 const bundle = outputFiles[0].text;
-const css = ['ui', 'launch', 'choose', 'adventure'].map((name) => read('src/' + name + '.css', 'utf8')).join('\n'),
+const css = ['ui', 'launch', 'choose', 'adventure', 'descent']
+    .map((name) => read('src/' + name + '.css', 'utf8'))
+    .join('\n'),
   html = read('index.html', 'utf8');
 const files = readdirSync('assets').filter((f) => !f.startsWith('.'));
 const licenses = readdirSync('licenses')
@@ -61,9 +65,9 @@ if (site) {
   page = page
     .replace(
       '</head>',
-      `  <meta name="description" content="눈 덮인 지붕을 건너 아기 펭귄 세 마리를 찾고 함께 집으로 돌아가세요. 골목을 누비고 마을을 자유롭게 탐험하는 모험 게임.">
+      `  <meta name="description" content="고무줄을 당겨 출발하고, 지붕과 차양, 달빛 아래 열차 위를 건너 도시를 질주하는 대야 썰매 다운힐.">
   <meta property="og:title" content="스노우 러시 · SNOW RUSH">
-  <meta property="og:description" content="대야를 타고 눈 덮인 집 사이를 날아보세요. 길 잃은 아기 펭귄들과 집으로 돌아가는 겨울 모험.">
+  <meta property="og:description" content="눈 쌓인 처마에서 뛰어올라 천막을 딛고 옆집 지붕으로! 여덟 개의 내리막에서 가장 짜릿한 길을 찾아보세요.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://nydad.github.io/play-land/snow-rush/og.jpg">
   <meta property="og:image:width" content="1120">

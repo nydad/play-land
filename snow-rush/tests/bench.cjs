@@ -30,7 +30,8 @@ async function run() {
         [+course, mode],
       );
       const load = Date.now();
-      await press('#play');
+      await press('#choose');
+      await press('#launch');
       await waitRace();
       const loaded = Date.now() - load;
       await press('#release');

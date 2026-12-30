@@ -32,7 +32,8 @@ async function run() {
       await press('#ok');
     }
     const t0 = Date.now();
-    await press('#play');
+    await press('#choose');
+    await press('#launch');
     await waitRace();
     const mode = await page.locator('#game').getAttribute('data-render');
     console.log('Loaded', target, dims, mode, Date.now() - t0 + 'ms');

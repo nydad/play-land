@@ -38,7 +38,8 @@ async function go() {
         },
         [mode, stage],
       );
-      await press('#play');
+      await press('#choose');
+      await press('#launch');
       await waitRace();
       await advance(p);
       let state = await read();

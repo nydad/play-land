@@ -28,7 +28,9 @@ export class Controller {
       });
     $('release').onclick = () => {
       if (game.state === 'race' && game.race.aiming) {
-        game.race.release(0.76, 0);
+        game.race.release(game.race.village ? 1 : 0.76, 0);
+        game.last = performance.now();
+        game.hud.setAiming(false);
         this.reset();
         document.activeElement?.blur();
       }
@@ -44,13 +46,19 @@ export class Controller {
     const dx = x / len,
       dy = y / len;
     this.knob.style.transform = 'translate3d(' + dx * d.r + 'px,' + dy * d.r + 'px,0)';
+    if (this.game.race?.village) {
+      const scale = clamp((Math.hypot(dx, dy) - 0.09) / 0.84) / Math.max(0.001, Math.hypot(dx, dy));
+      this.axis = dx * scale;
+      this.depth = dy * scale;
+      return;
+    }
     const sign = Math.sign(dx);
     const raw = clamp((Math.abs(dx) - 0.07) / 0.86);
     this.axis = sign * raw * (0.77 + 0.23 * raw);
   }
   center() {
     this.stick = null;
-    this.axis = 0;
+    this.axis = this.depth = 0;
     this.knob.style.transform = '';
     this.pad.classList.remove('held');
   }

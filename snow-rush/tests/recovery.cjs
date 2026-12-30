@@ -11,7 +11,8 @@ const { installDriver } = require('./browser.cjs');
       engine.settings.quality = 'high';
       engine.settings.mute = true;
     });
-    await press('#play');
+    await press('#choose');
+    await press('#launch');
     await waitRace();
     await press('#release');
     await p.evaluate(() => {
@@ -85,7 +86,8 @@ const { installDriver } = require('./browser.cjs');
     await press('#settings');
     await press('[data-opt="low"]');
     await press('#ok');
-    await press('#play');
+    await press('#choose');
+    await press('#launch');
     await waitRace();
     await press('#release');
     await p.evaluate(() => {

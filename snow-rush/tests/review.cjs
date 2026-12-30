@@ -17,7 +17,8 @@ async function run() {
     );
     const snap = async (tag) => shot('review-' + quality + '-' + course + '-' + dims + '-' + tag);
     const evaluate = (expr) => p.evaluate('engine.' + expr);
-    await press('#play');
+    await press('#choose');
+    await press('#launch');
     await waitRace();
     await snap('start');
     await press('#release');

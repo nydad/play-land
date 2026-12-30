@@ -15,7 +15,8 @@ async function run() {
         return [r.time, r.me.s, r.tape.ticks, r.place, r.charge, r.course.key];
       };
     });
-    await press('#play');
+    await press('#choose');
+    await press('#launch');
     await waitRace();
     const at = await page.evaluate(() => {
       if (!engine.view.gl || !engine.automatic) throw Error('Expected automatic WebGL');

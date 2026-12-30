@@ -1,5 +1,5 @@
 import { RIDERS, MIN_BOOST, canTrick } from './race.js';
-import { clamp, smooth, timeText, TAU, rng, km } from './course.js';
+import { clamp, smooth, timeText, TAU, rng } from './course.js';
 import { icon } from './art.js';
 import { slingArt } from './launch.js';
 import { progress } from './daily.js';
@@ -90,6 +90,11 @@ export class HUD {
   }
   clear() {
     this.lastRank = -1;
+    $('hud').classList.remove('maxrush');
+    $('callout-text').textContent = '';
+    $('callout-sub').textContent = '';
+    $('jump').classList.remove('ready');
+    $('turbo').classList.remove('dry');
     this.launchT = 0;
     this.setAiming(false);
     $('split').hidden = true;
@@ -125,13 +130,6 @@ export class HUD {
     this.aiming = visible;
     $('hud').classList.toggle('aiming', visible);
     $('sling').hidden = !visible;
-    if (visible) {
-      const c = this.game.race.course;
-      say(
-        $('launch-city'),
-        (this.game.cup ? '컵 ' + (this.game.cup.entry.round + 1) + '/3 · ' : '') + c.data.name + '  /  ' + km(c.length),
-      );
-    }
   }
   launch(r, dt) {
     this.launchT += dt;
@@ -250,11 +248,6 @@ export class HUD {
         this.splitUntil = r.time + 2.15;
         break;
       }
-      case 'sector':
-        if (e.style === 'finish') this.message(r, 'FINAL RUN', '마지막 구간', 3);
-        else if (['ridge', 'ice', 'bridge', 'village', 'roofs', 'market', 'avenue', 'harbor'].includes(e.style))
-          this.message(r, e.name, '', 1, '#fff');
-        break;
       case 'finish':
         this.message(r, 'FINISH!', timeText(e.time), 7);
         break;
@@ -262,7 +255,9 @@ export class HUD {
   }
   update(r, dt, events) {
     this.setAiming(r.aiming);
+    if (r.village) this.game.quest.update(r, dt, events);
     if (r.aiming) return this.launch(r, dt);
+    if (r.village) return this.effects(r, dt);
     const p = r.me,
       v = clamp(p.v / 75),
       active = !!(p.boost || p.burst);
@@ -329,7 +324,7 @@ export class HUD {
       now = r.time;
     if (!w || !h) return;
     g.clearRect(0, 0, w, h);
-    const v = clamp(p.v / 56),
+    const v = clamp(p.v / (r.village ? 29 : 56)),
       speed = p.boostEase,
       gold = p.rushEase;
     const motion = this.game.settings.motion ? 1 : 0.15;
@@ -428,7 +423,7 @@ export class HUD {
       g.globalAlpha = 1;
     }
     if (this.flash.length) this.flash = this.flash.filter((a) => a.age < 0.31);
-    if (r.finishPlace === 1 && this.game.settings.motion && r.finishTime < 1.75) {
+    if ((r.village ? r.done : r.finishPlace === 1) && this.game.settings.motion && r.finishTime < 1.75) {
       const size = Math.min(w * 1.2, h);
       for (const piece of this.confetti) {
         const t = r.finishTime - piece.delay;

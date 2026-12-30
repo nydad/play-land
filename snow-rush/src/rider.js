@@ -558,10 +558,10 @@ export class RiderModel {
     // Sample only this plane. Across the eave the road may be six
     // metres lower, so measuring a plain difference there would snap
     // the rider nose-down just before launching from a roof.
-    const dx = c.dx(s),
+    const dx = c ? c.dx(s) : 0,
       roof = (p.deck || p.ghost) && !p.air ? c.roof(s) : null;
-    let bank = c.bank(s),
-      slope = c.dy(s);
+    let bank = c ? c.bank(s) : 0,
+      slope = c ? c.dy(s) : 0;
     if (roof && p.x >= roof.lo && p.x <= roof.hi) {
       const a = Math.max(s - 0.55, roof.a),
         b = Math.min(s + 0.55, roof.b);
@@ -570,7 +570,8 @@ export class RiderModel {
       slope += (elevation(roof, b, p.x) - elevation(roof, a, p.x)) / (b - a);
       bank += (elevation(roof, s, r) - elevation(roof, s, l)) / (r - l);
     }
-    root.position.set(c.center(s) + p.x, c.y(s, p.x) + (p.deck || 0) + p.y + p.onRamp + 0.012, -s);
+    if (!c) root.position.set(p.x, p.y + 0.012, p.z);
+    else root.position.set(c.center(s) + p.x, c.y(s, p.x) + (p.deck || 0) + p.y + p.onRamp + 0.012, -s);
     const joy = p.winner ? smooth((t - p.finish - 0.13) / 0.67) : 0;
     const fly = p.air ? Math.sin(Math.PI * clamp(p.air / p.hang)) : 0;
     const knock = (p.bump || 0) * (p.bumpSide || 1);
@@ -584,7 +585,14 @@ export class RiderModel {
       (this.id ? 0.25 * Math.sin(4.75 * this.id + t * 1.17) : 0) +
       0.043 * Math.sin(4 * t) * move;
     let pitch = Math.atan(slope / Math.hypot(1, dx)) + Math.min(0.24, p.onRamp * 0.22) + p.vy * 0.022;
-    root.rotation.set(pitch, yaw, Math.atan(bank) - lean * 0.094 + knock * 0.26, 'YXZ');
+    if (!c)
+      root.rotation.set(
+        p.pitch + clamp(p.vy * 0.016, -0.27, 0.28),
+        -p.yaw,
+        p.roll - lean * 0.085 + knock * 0.15,
+        'YXZ',
+      );
+    else root.rotation.set(pitch, yaw, Math.atan(bank) - lean * 0.094 + knock * 0.26, 'YXZ');
     this.trick.rotation.set(p.trick === 2 ? p.tilt : 0, p.spin, p.trick === 3 ? p.tilt : fly * 0.2, 'YXZ');
     this.board.rotation.set(0.018 * move, aim + 0.22 * fly, -lean * 0.061, 'YXZ');
     const crouch = move * 0.079 + p.boostEase * 0.041 + p.land * 0.137 + fly * 0.085 - joy * 0.065;

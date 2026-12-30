@@ -1,9 +1,9 @@
 import { icon } from './art.js';
-import { TRAILS } from './trails.js';
+import { PALETTES, validTrail } from './trails.js';
 import { COURSE, MAP_ORDER, timeText, km } from './course.js';
 import { media } from './gfx.js';
 import { challenge, progress, streakText, currentDay } from './daily.js';
-import { KITS, MAX_STARS, goals, hex, totalStars } from './progression.js';
+import { KITS, MAX_STARS, goals, hex, totalStars, canEquip } from './progression.js';
 const $ = (id) => document.getElementById(id);
 const key = (text) => `<kbd>${text}</kbd>`;
 const action = (id, kind, symbol, name) =>
@@ -46,9 +46,10 @@ const areaButtons = (target) =>
   `<div class="area-pick" role="group" aria-label="지역 선택">
     ${areaNames.map((name, i) => `<button data-area="${i}" aria-controls="${target}">${areaIcons[i]}${name}</button>`).join('')}
   </div>`;
-function trailRow(selected, stars) {
-  const items = TRAILS.map(({ left, right, need, name }, index) => {
-    const locked = stars < need;
+function trailRow(selected, stars, album) {
+  const items = PALETTES.map(({ left, right, need, name }, index) => {
+    if (index === 5 && album.keeps[7].cranes !== 7) return '';
+    const locked = index !== validTrail(index, stars, album);
     return `<button data-trail="${index}" class="trail" style="--left:${left};--right:${right}"
       aria-label="${name} 불빛${locked ? ' · 별 ' + need + '개 필요' : ''}" aria-pressed="${index === selected}" ${locked ? 'disabled' : ''}>
       <i aria-hidden="true"></i><span>${locked ? icon('star') + need : name}</span>
@@ -123,6 +124,8 @@ export class Panels {
     if (this.previous?.isConnected) this.previous.focus({ preventScroll: true });
   }
   dismiss() {
+    if (this.open === 'welcome') return this.game.home();
+    if (this.open === 'map') return this.game.resume();
     if (this.open === 'locker' && this.game.state === 'results') {
       this.results(this.game.isRecord);
       return;
@@ -134,6 +137,8 @@ export class Panels {
     this.close();
   }
   enter() {
+    if (this.open === 'villages') return this.game.adventureStart();
+    if (this.open === 'welcome') return document.querySelector('#next-village, #home')?.click();
     if (this.open === 'paused') this.game.resume();
     else if (this.open === 'results') this.game.start();
     else if (this.open === 'courses') this.applyCourse();
@@ -273,7 +278,7 @@ export class Panels {
       n = totalStars(g.stars);
     const suits = KITS.map((kit, i) => {
       const active = i === g.kit,
-        locked = n < kit.need;
+        locked = !canEquip(i, n, g.album);
       return (
         '<button data-suit="' +
         i +
@@ -301,7 +306,7 @@ export class Panels {
         ')">' +
         suits +
         '</div>' +
-        trailRow(g.trail, n) +
+        trailRow(g.trail, n, g.album) +
         '<div class="record-heading"><b>코스별 도전 과제</b>' +
         areaButtons('records') +
         '<span>' +
@@ -335,6 +340,7 @@ export class Panels {
       };
   }
   help() {
+    if (this.game.adventure || this.game.state === 'menu') return this.game.quest.help();
     const t = this.game.touch;
     this.render(
       'help',
@@ -403,7 +409,7 @@ export class Panels {
           ['high', '고화질'],
           ['low', '경량'],
         ]) +
-        '<p class="setting-explain">고스트는 내 최고 기록을 따라 달립니다. 고스트와 그래픽 설정은 다음 레이스부터 적용됩니다.</p></div>' +
+        '<p class="setting-explain">고스트는 레이스에서만 나타나요. 그래픽 설정은 다음에 시작할 때 적용돼요.</p></div>' +
         action('ok', 'primary', 'check', '확인'),
     );
     for (const name of ['music', 'sfx']) {
@@ -430,6 +436,7 @@ export class Panels {
   }
   pause() {
     const game = this.game;
+    if (game.adventure) return game.quest.pause();
     this.render(
       'paused',
       head('일시 정지', 'pause', false) +
@@ -452,6 +459,7 @@ export class Panels {
     $('pause-help').onclick = () => this.help();
   }
   results(record) {
+    if (this.game.adventure) return this.game.quest.welcome();
     const g = this.game,
       r = g.race,
       s = r.stats;

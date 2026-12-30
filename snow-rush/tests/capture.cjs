@@ -33,7 +33,8 @@ async function run() {
         engine.course = id;
       }, id);
       if (!n) await p.screenshot({ path: folder + '/cover.jpg', type: 'jpeg', quality: 96 });
-      await press('#play');
+      await press('#choose');
+      await press('#launch');
       await waitRace();
       assert.equal(await p.evaluate(() => engine.mode), 'high');
       await p.evaluate(

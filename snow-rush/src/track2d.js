@@ -1,6 +1,6 @@
 import { rng, clamp, smooth, lerp, TAU } from './course.js';
 import { poly, line } from './primitives.js';
-import { TRAILS } from './trails.js';
+import { PALETTES } from './trails.js';
 import { CityRun, paintCityObject } from './city2d.js';
 
 // CPU renderer for devices with no accelerated WebGL. The same 3D racing
@@ -471,7 +471,7 @@ export class TrackPainter {
   railsAndTracks(rows) {
     const g = this.g,
       r = this.race,
-      palette = TRAILS[r.trail] || TRAILS[0];
+      palette = PALETTES[r.trail] || PALETTES[0];
     for (let j = 0; j < this.records.length; j++) {
       const path = this.records[j];
       if (!path.length || path[path.length - 1].s < r.me.s - 4) continue;

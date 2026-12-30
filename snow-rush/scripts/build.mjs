@@ -10,15 +10,20 @@ const flag = process.argv.indexOf('--outDir');
 if (flag >= 0 && !process.argv[flag + 1]) throw Error('Missing path after --outDir');
 const out = flag < 0 ? 'dist' : path.resolve(process.argv[flag + 1]);
 const hash = (data) => createHash('sha256').update(data).digest('hex').slice(0, 12);
-const worker = await build({
-  bundle: true,
-  entryPoints: ['src/lite-worker.js'],
-  format: 'iife',
-  platform: 'browser',
-  target: ['es2020'],
-  minify: !dev,
-  write: false,
-});
+const workerScript = (entry) =>
+  build({
+    bundle: true,
+    entryPoints: [entry],
+    format: 'iife',
+    platform: 'browser',
+    target: ['es2020'],
+    minify: !dev,
+    write: false,
+  });
+const [worker, villageWorker] = await Promise.all([
+  workerScript('src/lite-worker.js'),
+  workerScript('src/village-canvas-worker.js'),
+]);
 const { outputFiles } = await build({
   bundle: true,
   entryPoints: ['src/game.js'],
@@ -30,12 +35,13 @@ const { outputFiles } = await build({
     __TEST__: JSON.stringify(dev),
     __SITE__: JSON.stringify(site),
     __LITE_WORKER__: JSON.stringify(worker.outputFiles[0].text),
+    __VILLAGE_WORKER__: JSON.stringify(villageWorker.outputFiles[0].text),
   },
   write: false,
   legalComments: 'inline',
 });
 const bundle = outputFiles[0].text;
-const css = ['ui', 'launch', 'choose'].map((name) => read('src/' + name + '.css', 'utf8')).join('\n'),
+const css = ['ui', 'launch', 'choose', 'adventure'].map((name) => read('src/' + name + '.css', 'utf8')).join('\n'),
   html = read('index.html', 'utf8');
 const files = readdirSync('assets').filter((f) => !f.startsWith('.'));
 const licenses = readdirSync('licenses')
@@ -55,9 +61,9 @@ if (site) {
   page = page
     .replace(
       '</head>',
-      `  <meta name="description" content="서울 북촌 골목에서 지붕으로 뛰어오르고 파리의 처마를 타고 내려오세요. 히말라야까지 12개 코스를 달리는 대야 썰매 레이스.">
+      `  <meta name="description" content="눈 덮인 지붕을 건너 아기 펭귄 세 마리를 찾고 함께 집으로 돌아가세요. 골목을 누비고 마을을 자유롭게 탐험하는 모험 게임.">
   <meta property="og:title" content="스노우 러시 · SNOW RUSH">
-  <meta property="og:description" content="고무줄을 당겨 펭귄을 발사하세요. 골목과 지붕 사이를 뛰어넘어 다섯 라이벌을 추월하세요!">
+  <meta property="og:description" content="대야를 타고 눈 덮인 집 사이를 날아보세요. 길 잃은 아기 펭귄들과 집으로 돌아가는 겨울 모험.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://nydad.github.io/play-land/snow-rush/og.jpg">
   <meta property="og:image:width" content="1120">

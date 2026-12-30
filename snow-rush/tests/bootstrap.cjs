@@ -18,7 +18,8 @@ async function run() {
         }
       };
     });
-    await press('#play');
+    await press('#choose');
+    await press('#launch');
     await waitRace();
     assert.deepEqual(
       await page.evaluate(() => [
@@ -38,7 +39,8 @@ async function run() {
     await page.evaluate(() => {
       engine.settings.quality = 'auto';
     });
-    await press('#play');
+    await press('#choose');
+    await press('#launch');
     await waitRace();
     assert.equal(await page.evaluate(() => engine.mode), 'low');
     check();

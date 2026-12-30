@@ -200,7 +200,8 @@ async function touch(browser, forceSync = false) {
       delete CanvasRenderingContext2D.prototype.roundRect;
     });
   await p.evaluate(() => (engine.settings.quality = 'low'));
-  await press('#play');
+  await press('#choose');
+  await press('#launch');
   await waitRace();
   assert.equal(await p.evaluate(() => !!engine.view.worker), !forceSync);
   await testAudio(p, 3);

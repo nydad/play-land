@@ -1,9 +1,9 @@
 import { media } from './gfx.js';
 import { clamp } from './course.js';
 
-const scores = ['sparkle', 'bonjour', 'seaside'];
+const scores = ['sparkle', 'bonjour', 'seaside', 'wishes'];
 // Input level matched to the same perceived loudness on the music bus.
-const level = [1, 1, 1];
+const level = [1, 1, 1, 1];
 
 // Each effect has its own one-shot or continuous source. Steering, air time
 // and speed drive the tub and wind independently of the music bus.
@@ -88,8 +88,8 @@ export class AudioSystem {
       0.112,
     );
   }
-  prepare(id) {
-    id = id % scores.length;
+  prepare(id, adventure = false) {
+    id = adventure ? [3, 1, 2, 0, 3, 1, 2, 3][id] : id % 3;
     this.course = id;
     const name = scores[id];
     if (!this.ctx || this.clips[name] || this.pending === name || this.settings.mute) return;
@@ -199,10 +199,10 @@ export class AudioSystem {
     const now = this.ctx.currentTime,
       p = race.me;
     if (this.amb) {
-      const v = clamp(p.v / 55);
+      const v = clamp(p.v / (race.village ? 30 : 55));
       this.amb.playbackRate.setTargetAtTime(0.79 + 0.53 * v, now, 0.13);
       this.wind.gain.setTargetAtTime(0.025 + (p.air ? 0.18 : 0.37) * v ** 1.19, now, 0.08);
-      const inside = race.course.sector(p.s)[2] === 'ice';
+      const inside = !race.village && race.course.sector(p.s)[2] === 'ice';
       this.filter.frequency.setTargetAtTime(inside ? 1860 : 2400 + 4900 * v, now, 0.14);
     }
     if (!p.air && Math.abs(p.carve) > 0.32 && p.v > 10 && now > this.lastTurn) {
@@ -228,12 +228,23 @@ export class AudioSystem {
           this.tone(162, 83, 0.25, 0.155, 'sine', 0.016);
           this.sample('hit', 0.2 + 0.33 * e.strength, 1.43);
           break;
+        case 'crane':
+          this.tone(1180, 2310, 0.24, 0.088, 'sine');
+          this.sample('carve', 0.17, 1.72);
+          break;
+        case 'rescue':
+          // A tiny chick's answering chirp cuts through the snow and wind.
+          this.tone(930 + e.index * 75, 1860, 0.098, 0.153, 'sine');
+          this.tone(1670, 960 + e.index * 108, 0.18, 0.12, 'sine', 0.115);
+          break;
         case 'roof':
+          if (race.village) break;
           this.tone(819, 941, 0.15, 0.103, 'sine');
           if (e.transfer) this.sample('boost', 0.36, 1.5);
           this.tone(1068, 1183, 0.24, 0.11, 'sine', 0.063);
           break;
         case 'return':
+          if (race.village) break;
           this.sample('carve', 0.39, 1.17);
           this.tone(360, 880, 0.22, 0.091, 'sine');
           break;

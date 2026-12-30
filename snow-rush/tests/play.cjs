@@ -61,7 +61,8 @@ async function run() {
         await p.locator('#back').click();
       }
     }
-    await p.locator('#play').click();
+    await p.locator('#choose').click();
+    await p.locator('#launch').click();
     await p.waitForFunction(() => engine.state === 'race', null, { timeout: 40000 });
     if (flags.includes('metrics') && mode === 'high')
       console.log(

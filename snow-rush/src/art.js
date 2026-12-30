@@ -1,5 +1,12 @@
 // Inline symbols keep buttons, course signs and gamepad hints consistent.
 const shapes = {
+  crane:
+    '<path d="M1 7 6 4 10 12 7 1 17 12 23 6 18 17 10 21 5 8Z" fill="currentColor" stroke-width=".95"/><path d="M6 5 10 14 18 17 12 9 11 16 10 21" stroke="#8f491d" stroke-width="1.15"/>',
+  map: '<path d="m3 5 6-2.5 6 2.5 6-2.5v16l-6 2.5-6-2.5L3 21Z M9 2.5v16M15 5v16" stroke-width="1.9" stroke-linejoin="round"/>',
+  heart:
+    '<path d="M12 21C9 19 2.5 14 2.5 8.6 2.5 3.4 9 2 12 6c3-4 9.5-2.6 9.5 2.6C21.5 14 15 19 12 21Z" fill="currentColor" stroke-width="1"/>',
+  compass:
+    '<circle cx="12" cy="12" r="9.5" stroke-width="1.6"/><path d="m16.7 6.9-2.8 7-7 3 3-7z" fill="currentColor" stroke-width="1.4"/>',
   play: '<path fill="currentColor" stroke="none" d="M5.3 3.4a1.9 1.9 0 0 1 2.9-1.64l13.1 8.57a2 2 0 0 1 0 3.34L8.2 22.24a1.9 1.9 0 0 1-2.9-1.64z"/>',
   rush: '<path d="M0 0h6l7 12-7 12H0l7-12Zm10 0h6l7 12-7 12h-6l7-12Z" fill="currentColor" stroke="none"/>',
   mountain:
@@ -46,74 +53,59 @@ export function addIcons(root = document) {
   for (const el of root.querySelectorAll('[data-icon]')) el.innerHTML = icon(el.dataset.icon);
 }
 
-// Custom cut letters. The outlines and offset edge form one continuous extruded wordmark.
+// Draw the title at the final display size for both orientations and the
+// small launcher card. Rounded hand lettering, piled snow and a wishing star.
 export function wordmark() {
-  const s = 'M0 22 22 0H106V29H35V47H85L106 68V109L85 130H1V101H71V77H20L0 57Z';
-  const n = 'M0 130V0H33L74 68 70 0H104V130H71L30 63 34 130Z';
-  const o = 'M0 21 21 0H87L108 21V109L87 130H21L0 109ZM36 30V100H72V30Z';
-  const w = 'M0 0H34L41 76 59 11H84L102 76 109 0H143L123 130H85L71.5 77 58 130H20Z';
-  const r = 'M0 130V0H90L112 22V69L91 88 117 130H74L49 90H37V130ZM37 29V62H76V29Z';
-  const u = 'M0 0H37V99H77V0H114V109L93 130H21L0 109Z';
-  const h = 'M0 0H37V47H76V0H113V130H76V80H37V130H0Z';
-  const line = (glyphs, id) =>
-    `<g id="${id}" fill-rule="evenodd">${glyphs.map(([p, x]) => `<path transform="translate(${x},0)" d="${p}"/>`).join('')}</g>`;
-  const ref = (id, attr) => '<use href="#' + id + '" ' + attr + '/>';
-  const paint = (id, fill) => `
-  ${ref(id, 'fill="#061633" stroke="#061633" stroke-width="19" transform="translate(-1,9)"')}
-  ${ref(id, 'fill="#061a39" stroke="#061a39" stroke-width="17"')}
-  ${ref(id, 'fill="url(#' + (id === 'snow' ? 'side' : 'goldSide') + ')" stroke="#061a39" stroke-width="1" transform="translate(0,6)"')}
-  ${ref(id, 'fill="url(#' + fill + ')" stroke="none"')}
-  ${ref(id, 'fill="url(#scrapes)" opacity=".34"')}`;
-  let scratches = '',
-    dust = '',
-    v = 637856;
-  const rand = () => (v = (Math.imul(v, 1664525) + 1013904223) >>> 0) / 4294967296;
-  for (let i = 0; i < 350; i++) {
-    const x = rand() * 160,
-      y = rand() * 135,
-      k = rand() ** 4;
-    scratches += `M${x.toFixed(1)} ${y.toFixed(1)}l${(0.7 + 8 * k).toFixed(1)} ${(-k).toFixed(1)} -${(0.6 + 9 * k).toFixed(1)} ${(0.6 + k * 2).toFixed(1)}Z`;
-  }
-  for (let i = 0; i < 100; i++) {
-    const x = rand() * 160 - 97,
-      y = rand() * 285;
-    dust += `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(1)}" r="${(0.3 + rand() ** 4 * 3).toFixed(1)}" fill="${y > 150 ? '#ffda09' : '#fff'}" opacity="${(0.38 + rand() * 0.62).toFixed(2)}"/>`;
-  }
-  return `<svg viewBox="-25 -10 650 350" fill="none" stroke-linejoin="round" aria-hidden="true">
+  const letters = {
+    S: 'M105 19Q109 12 99 8C63 -6 7 0 5 41Q4 66 42 76C64 81 72 84 67 94Q61 105 19 91Q10 88 7 98L2 113Q0 120 10 124C48 140 108 135 109 92Q110 63 69 53C43 47 39 45 44 37Q49 29 88 39Q96 41 99 34Z',
+    N: 'M0 121V12Q0 3 10 3H30Q38 3 42 10L76 69 74 11Q74 1 84 1H103Q113 1 113 11V120Q113 130 103 130H80Q72 130 68 123L36 66 38 121Q38 131 28 131H9Q0 131 0 121Z',
+    O: 'M58 0Q117 0 117 64T58 132Q0 132 0 64T58 0ZM58 32Q40 32 40 65T58 100Q77 100 77 65T58 32Z',
+    W: 'M0 14Q-3 3 8 3H30Q39 3 40 12L49 78 60 24Q62 14 71 14H83Q93 14 95 24L106 78 114 11Q115 2 124 2H146Q156 2 154 13L132 121Q130 131 119 131H98Q89 131 87 121L77 79 67 121Q65 131 56 131H34Q23 131 21 121Z',
+    R: 'M0 120V12Q0 1 10 1H59Q110 1 110 43Q110 68 88 81L111 115Q120 129 106 129H80Q71 129 67 121L49 90H40V120Q40 130 30 130H10Q0 130 0 120ZM40 31V60H53Q70 60 70 45Q70 31 53 31Z',
+    U: 'M0 12Q0 2 10 2H30Q40 2 40 12V78Q40 98 57 98Q74 98 74 78V12Q74 2 84 2H105Q115 2 115 12V80Q115 133 57 133Q0 133 0 80Z',
+    H: 'M0 119V12Q0 2 10 2H30Q40 2 40 12V48H74V12Q74 2 84 2H105Q115 2 115 12V119Q115 129 105 129H84Q74 129 74 119V81H40V119Q40 129 30 129H10Q0 129 0 119Z',
+  };
+  const line = (s, x, y, r) =>
+    `<g id="${s}" fill-rule="evenodd">${[...s].map((ch, i) => `<path d="${letters[ch]}" transform="translate(${x[i]},${y[i]}) rotate(${r[i]} 55 65)"/>`).join('')}</g>`;
+  const stars = [
+    [-12, 71, 1.1],
+    [521, 173, 1.05],
+    [550, 138, 0.55],
+    [425, -27, 0.56],
+    [48, 211, 0.73],
+    [502, 201, 0.46],
+    [6, 45, 0.51],
+    [54, -9, 0.7],
+  ];
+  const layer = (
+    id,
+    side,
+    top,
+  ) => `<use href="#${id}" transform="translate(-2 11)" stroke="#172345" stroke-width="21" fill="#172345"/>
+ <use href="#${id}" stroke="#253054" stroke-width="20" fill="#253054"/>
+ <use href="#${id}" transform="translate(0 6)" stroke="${side}" stroke-width="4" fill="${side}"/>
+ <use href="#${id}" stroke="${side}" stroke-width="3" fill="url(#${top})"/>
+ <use href="#${id}" transform="translate(0 -1)" stroke="url(#edge)" stroke-width="2" />`;
+  return `<svg viewBox="-36 -47 612 363" fill="none" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">
  <defs>
- <linearGradient id="chalk" x2=".1" y2="1"><stop stop-color="white"/><stop offset=".62" stop-color="#fff"/><stop offset="1" stop-color="#d5efff"/></linearGradient>
- <linearGradient id="gold" x2=".17" y2="1"><stop stop-color="#fffa53"/><stop offset=".26" stop-color="#ffe920"/><stop offset="1" stop-color="#ffbd00"/></linearGradient>
- <linearGradient id="side" x2="0" y2="1"><stop stop-color="#a1dcff"/><stop offset="1" stop-color="#3985c9"/></linearGradient>
- <linearGradient id="goldSide" x2="0" y2="1"><stop stop-color="#ffce10"/><stop offset="1" stop-color="#ff6a00"/></linearGradient>
- <pattern id="scrapes" patternUnits="userSpaceOnUse" width="160" height="135"><path d="${scratches}" fill="#153460"/></pattern>
- ${line(
-   [
-     [s, 0],
-     [n, 114],
-     [o, 226],
-     [w, 340],
-   ],
-   'snow'
- )}
- ${line(
-   [
-     [r, 0],
-     [u, 122],
-     [s, 245],
-     [h, 360],
-   ],
-   'rush'
- )}
+ <linearGradient id="frost" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".56" stop-color="#f8fcff"/><stop offset="1" stop-color="#bbe2fe"/></linearGradient>
+ <linearGradient id="sunny" x2=".03" y2="1"><stop stop-color="#fff99a"/><stop offset=".26" stop-color="#ffe353"/><stop offset="1" stop-color="#ff9903"/></linearGradient>
+ <linearGradient id="edge" x2="0" y2="1"><stop stop-color="#fffdf0"/><stop offset=".65" stop-color="#fff5e3" stop-opacity="0"/></linearGradient>
+ ${line('SNOW', [0, 118, 241, 364], [15, 1, -3, 3], [-7, -3, 2, 5])}
+ ${line('RUSH', [0, 123, 247, 365], [0, 0, 1, 0], [-4, 0, 2, 5])}
+ <path id="sparkle" d="M0 -17Q1 -3 13 0Q2 2 0 17Q-2 3 -13 0Q-2 -3 0 -17Z"/>
  </defs>
- <g transform="translate(106 49) rotate(-5.5) skewX(-18)">
- ${dust}
- <path d="M-119 43 18 26 -16 49ZM-80 60 39 52 4 65ZM-95 111 23 91 9 113Z" fill="white"/>
- <path d="M-97 161 71 138 -21 172ZM-139 219 82 189 26 225ZM-67 270 60 248 10 265Z" fill="#ffe100"/>
- ${paint('snow', 'chalk')}
- <g transform="translate(11 141) scale(1 1.015)">${paint('rush', 'gold')}</g>
- <path d="M-115 42 54 36 24 43ZM-76 104 37 99 -6 104Z" fill="#fff"/>
- <path d="M-112 163 116 154 -10 164ZM-101 219 76 207 8 214Z" fill="#ffe215"/>
- <path d="M-7 75 31 70 17 76ZM-6 196 77 186 18 197ZM386 245 509 219 455 235ZM129 22 205 10 189 17Z" fill="#061833"/>
+ <g transform="translate(11 0) rotate(-4 260 132) skewX(-4)">
+ ${layer('SNOW', '#619bdb', 'frost')}
+ <g transform="translate(26 136)">${layer('RUSH', '#e45f17', 'sunny')}</g>
+ <g stroke="#c8e3fc" stroke-width="3" fill="#fff">
+ <path d="M2 56Q-3 24 25 20Q35 0 57 9Q85 -3 95 14L96 25Q90 34 82 27Q50 16 43 34Q39 43 29 39Q15 36 15 53Q7 65 2 56Z"/>
+ <path d="M239 36Q245 7 259 8Q269 -7 292 -6Q304 -18 322 -6Q345 -6 353 19Q357 35 342 30Q338 16 326 21Q305 13 286 25Q271 34 261 25Q251 29 249 38Q244 46 239 36Z"/>
+ <path d="M484 11Q486 -2 501 1Q517 -6 525 12Q532 35 522 35Q514 34 514 24Q506 15 498 21Q480 29 484 11Z"/>
  </g>
- </svg>`;
+ <path d="M44 170Q44 153 66 154L84 154M284 170Q288 156 316 155M403 158L403 179" stroke="#fffad0" stroke-width="6"/>
+ <g stroke="#372444" stroke-width="3.5"><path d="M15 154Q10 182 -9 199" stroke="#ffce65"/><path d="M-9 181L-1 198L19 200L4 214L7 233L-10 223L-29 231L-24 211L-37 196L-18 196Z" fill="#ffbd27" stroke-width="7"/>
+ <path d="M-10 188L-2 202L10 202L0 209L2 222L-11 215L-23 224L-19 211L-29 201L-16 201Z" fill="#fff075" stroke="none"/></g>
+ ${stars.map(([x, y, s], i) => `<use href="#sparkle" fill="${i % 3 ? '#fff' : '#ffdd66'}" transform="translate(${x} ${y}) scale(${s})"/>`).join('')}
+ </g></svg>`;
 }

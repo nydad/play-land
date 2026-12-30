@@ -6,4 +6,8 @@ export const TRAILS = [
   { name: '일몰', need: 45, left: '#ff391c', right: '#ffba06', rush: '#ff471a' },
   { name: '별빛', need: 60, left: '#ffe927', right: '#ed4dff', rush: '#fff071' },
 ];
-export const validTrail = (id, stars) => (Number.isInteger(id) && TRAILS[id]?.need <= stars ? id : 0);
+// Complete a town's crane set to earn an alternative route to a trail.
+// The final palette belongs exclusively to the village at the summit.
+export const PALETTES = [...TRAILS, { name: '설화', left: '#fff6b4', right: '#a893ff', rush: '#fffded' }];
+export const validTrail = (id, stars, album) =>
+  Number.isInteger(id) && PALETTES[id] && (PALETTES[id].need <= stars || album?.keeps?.[id + 2]?.cranes === 7) ? id : 0;

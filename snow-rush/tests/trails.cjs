@@ -30,7 +30,8 @@ async function run(mode) {
     await page.reload();
     await page.evaluate(() => document.fonts.ready);
     assert.equal(await page.evaluate(() => engine.trail), 4);
-    await press('#play');
+    await press('#choose');
+    await press('#launch');
     await waitRace();
     const inspect = await page.evaluate(async () => {
       const e = engine;

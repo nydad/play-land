@@ -10,7 +10,7 @@
 </head>
 <body>
 <main id="game" data-state="menu" aria-label="스노우 러시">
-  <canvas id="world" aria-label="대야 썰매 레이스"></canvas>
+  <canvas id="world" aria-label="펭귄의 지붕 모험"></canvas>
   <div id="menu" class="layer">
     <div class="art"></div>
     <div class="shade"></div>
@@ -19,27 +19,28 @@
       <h1 id="logo" aria-label="SNOW RUSH"></h1>
       <div class="home-buttons">
         <button type="button" id="play" class="primary slanted">
-          <span><i data-icon="play"></i>레이스 시작</span><i data-icon="rush"></i>
+          <span><i data-icon="play"></i><b id="journey-button">모험 시작</b></span>
         </button>
         <div class="secondary-group">
-          <button id="choose" class="secondary slanted"><span><i data-icon="mountain"></i>코스 선택</span></button>
-          <button id="how" class="secondary slanted"><span><i data-icon="gamepad"></i>조작법</span></button>
+          <button id="villages" class="secondary slanted"><span><i data-icon="map"></i>마을 선택</span></button>
+          <button id="choose" class="secondary slanted"><span><i data-icon="flag"></i>레이스</span></button>
         </div>
-        <div id="selected"></div>
+
       </div>
     </div>
   </div>
   <div id="hud" class="layer" hidden>
     <canvas id="effects"></canvas>
+    <div id="flock" hidden></div>
     <div id="race-top">
       <div id="rank" class="metric"><span id="position">6</span><span class="metric-small"> / 6</span><div id="clock">00:00.00</div><div id="split" hidden></div></div>
       <div id="progress"><i data-icon="mountain"></i><div class="rail"><div id="progressbar"></div><b></b><b></b><b></b><span id="pb-marker" hidden></span><span id="marker"></span><div id="dots"></div></div><i data-icon="flag"></i></div>
-      <div class="race-options"><button class="circle" id="pause" data-icon="pause" aria-label="일시 정지"></button></div>
+      <div class="race-options"><button class="circle" id="radar" data-icon="map" aria-label="마을 지도" hidden></button><button class="circle" id="pause" data-icon="pause" aria-label="일시 정지"></button></div>
     </div>
     <div id="run-task" hidden></div>
     <div id="counter"></div>
     <div id="sling" hidden>
-      <div class="launch-place"><i data-icon="flag"></i><span id="launch-city"></span></div>
+
       <div class="launch-guide">
         <div class="pull-mark"><i></i><i></i></div>
         <b id="pull-how">아래로 당겼다 놓기</b>
@@ -77,6 +78,7 @@
     </div>
   </section>
   <nav id="options" aria-label="게임 설정">
+    <button id="how" class="circle" data-icon="gamepad" aria-label="조작법" title="조작법"></button>
     <button class="circle" id="locker" aria-label="도전 과제와 장비" title="도전 과제와 장비"><i data-icon="trophy"></i><span id="trophy-count" hidden></span></button>
     <button class="circle" id="audio" aria-label="소리 끄기" data-icon="audio"></button>
     <button class="circle" id="settings" aria-label="설정" data-icon="settings"></button>
@@ -86,7 +88,7 @@
     <section id="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title"></section>
   </div>
   <div id="load" class="layer" role="status" hidden>
-    <div class="load-content"><i data-icon="mountain"></i><div id="load-course"></div><div class="load-track"><span id="load-bar"></span></div><div class="load-hint">코스 준비 중</div></div>
+    <div class="load-content"><i data-icon="mountain"></i><div id="load-course"></div><div class="load-track"><span id="load-bar"></span></div><div class="load-hint">준비 중</div></div>
   </div>
   <div id="toast" role="status"></div>
 </main>

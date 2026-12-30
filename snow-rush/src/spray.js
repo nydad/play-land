@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { vec, mesh, grid, geometry, plain, sheet } from './gfx.js';
-import { TRAILS } from './trails.js';
+import { PALETTES } from './trails.js';
 import { TAU, rng, clamp } from './course.js';
 
 const X_RES = 9;
@@ -425,7 +425,7 @@ class Ribbons {
       return;
     }
     this.mesh.visible = true;
-    const palette = TRAILS[race.trail] || TRAILS[0];
+    const palette = PALETTES[race.trail] || PALETTES[0];
     if (palette !== this.palette) {
       this.palette = palette;
       const { leftTint, rightTint, overdrive } = this.mesh.material.uniforms;

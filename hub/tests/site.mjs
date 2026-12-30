@@ -140,7 +140,7 @@ try {
     check('스노우 러시 page, styles, renderer, courses, rider and audio are stored without the standalone build',
       rushPage.includes('class="hub-back" href="../"') && rushLinks.length === 2 &&
       ['', 'card.webp', ...rushLinks, ...['riders.webp', 'peak.webp', 'sunset.webp', 'night.webp',
-        'seoul.webp', 'paris.webp', 'busan.webp', 'moscow.webp', 'london.webp', 'newyork.webp', 'sydney.webp', 'fuji.webp', 'himalaya.webp', 'sparkle.mp3', 'bonjour.mp3', 'seaside.mp3'].map(asset => 'assets/' + asset)]
+        'seoul.webp', 'paris.webp', 'busan.webp', 'moscow.webp', 'london.webp', 'newyork.webp', 'sydney.webp', 'fuji.webp', 'himalaya.webp', 'sparkle.mp3', 'bonjour.mp3', 'seaside.mp3', 'wishes.mp3', 'lanterns.webp', 'coast.webp'].map(asset => 'assets/' + asset)]
         .every(file => rushFiles.includes('./snow-rush/' + file)) &&
       !rushFiles.some(file => /og\.jpg|SnowRush\.html/.test(file)) && !existsSync(path.join(dist, 'snow-rush', 'SnowRush.html')));
     const manifest = readFileSync(path.join(dist, 'manifest.webmanifest'), 'utf8');
@@ -301,6 +301,17 @@ try {
       await page.locator('[data-opt="low"]').click();
       await page.locator('#ok').click();
       await page.locator('#play').click();
+      await page.waitForSelector('#game.adventure[data-state="race"] #sling');
+      await page.locator('#release').click();
+      await page.waitForSelector('#flock button.safe');
+      await page.locator('#radar').click();
+      await page.waitForSelector('#panel.map .town-plan');
+      await page.locator('#map-close').click();
+      await page.locator('#pause').click();
+      await page.locator('#home').click();
+      check('스노우 러시 rooftop adventure rescues a chick and saves offline', await page.locator('#journey-button').textContent() === '모험 계속하기');
+      await page.locator('#choose').click();
+      await page.locator('#launch').click();
       await page.waitForSelector('#game[data-state="race"]');
       await page.waitForSelector('#sling');
       await page.locator('#release').click();

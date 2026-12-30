@@ -151,6 +151,25 @@ try {
       await p.locator('#panel [data-view="first"]').click();
       await click('resume');
       await expectView('first');
+      // Exercise both render paths without relying on the host frame rate.
+      assert.equal(await p.locator('#helmet .v-arm:visible').count(), 2);
+      await p.evaluate(async () => {
+        const v = engine.view;
+        await v.settled();
+        v.budget.level = 3;
+        for (let i = 0; i < 6; i++) v.adaptive(48);
+      });
+      await p.waitForFunction(async () => {
+        const v = engine.view;
+        engine.render(0);
+        await v.settled();
+        return !!v.gloves;
+      });
+      await expectView('first');
+      assert.equal(await p.locator('#helmet .v-arm:visible').count(), 0);
+      assert.equal(await p.locator('#helmet .v-rim:visible').count(), 2);
+      assert.equal(await p.evaluate(() => engine.j.me.s), 0);
+      console.log('OK adaptive first-person rendering and no double-painted arms');
       for (const mode of ['quarter', 'chase']) {
         await click('camera');
         await expectView(mode);

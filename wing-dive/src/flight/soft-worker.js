@@ -9,10 +9,11 @@ self.onmessage = async ({ data }) => {
       );
       self.postMessage({ ready: true });
     } else if (data.resize) scene.resize(...data.resize);
+    else if (data.hands) Object.assign(scene.assets, data.hands);
     else if (data.f) {
       const t = performance.now();
       scene.draw(data.f);
-      self.postMessage({ frame: true, ms: performance.now() - t });
+      self.postMessage({ frame: true, gloves: !!scene.assets.leftHand, ms: performance.now() - t });
     }
   } catch (err) {
     self.postMessage({ error: err.message });

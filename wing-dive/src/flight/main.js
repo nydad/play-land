@@ -357,7 +357,7 @@ class Game {
     // Initialize the live HUD before the first animation callback. The
     // previous run's score and speed must never flash on a quick restart.
     const f = (this.f = this.lens.advance(this.j, 0, this.w, this.h, this.opt, []));
-    this.hud.draw(f, this.j, this.track, [], this.w, this.h);
+    this.hud.draw(f, this.j, this.track, [], this.w, this.h, this.view.gloves);
     this.sound.start();
     if (document.hidden) this.pause();
   }
@@ -505,7 +505,7 @@ class Game {
     f.ghost = this.opt.line ? this.track.ghost(j) : null;
     v.draw(f);
     if (!running) return;
-    this.hud.draw(f, j, this.track, events, this.w, this.h);
+    this.hud.draw(f, j, this.track, events, this.w, this.h, v.gloves);
     this.sound.frame(f, j, events);
     if (j.done && !this.summary) this.summary = this.track.finish(this.profile, j);
     if (j.finishTime >= 1.52) {

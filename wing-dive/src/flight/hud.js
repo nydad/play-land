@@ -183,7 +183,7 @@ export class HUD {
         break;
     }
   }
-  draw(f, j, track, events, w, h) {
+  draw(f, j, track, events, w, h, raster = false) {
     const t = f.time,
       p = j.me;
     for (const e of events) this.event(e, f, j, track);
@@ -195,7 +195,8 @@ export class HUD {
       this.helmet.hidden = !f.cam.first;
       this.camera.setAttribute('aria-label', '현재 ' + viewLabel(v) + ' · ' + viewLabel(nextView(v)) + ' 전환');
     }
-    if (f.cam.first) this.visor.draw(f, this.kit);
+    toggle(this.helmet, 'raster', raster);
+    if (f.cam.first && !raster) this.visor.draw(f, this.kit);
     toggle(this.hud, 'hit', !!j.recovering);
     if (this.scoreNum !== j.score) {
       put(this.score, points(j.score));

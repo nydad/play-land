@@ -1,3 +1,4 @@
+import { animateWrists } from './visor.js';
 import { paintShade } from './draft.js';
 import { paintGhost } from './ghost.js';
 import * as T from 'three';
@@ -161,6 +162,7 @@ export class SoftScene {
     this.ctx = this.layer.getContext('2d');
     this.world = w;
     this.kit = kit;
+    this.wrists = { left: {}, right: {} };
     this.assets = assets;
     this.sky = assets[regions[w.theme].file];
     this.plume = new Plume();
@@ -240,7 +242,8 @@ export class SoftScene {
     const m = this.api.memory;
     if (m.buffer.byteLength < bytes) m.grow(Math.ceil((bytes - m.buffer.byteLength) / 65536));
   }
-  resize(w, h, level) {
+  resize(w, h, level, touch) {
+    this.touch = touch;
     this.level = level;
     if (this.w === w && this.h === h) return;
     this.w = this.canvas.width = this.layer.width = w;
@@ -345,6 +348,42 @@ export class SoftScene {
       drawPilot(g, this.assets, f.me, this.kit, a.x, a.y, (2.05 * h * c.focal) / a.d, p.theta, f.time, f);
     }
     this.plume.air(g, w, h, f, this.level);
+    if (c.first && this.assets.leftHand) this.gloves(g, f, w, h);
+  }
+  gloves(g, f, w, h) {
+    const pair = this.wrists;
+    animateWrists(f, pair);
+    const tall = w <= h * 0.8;
+    const wide = this.touch && w >= h * 1.4;
+    const tablet = this.touch && !wide;
+    const size = tall
+      ? Math.min(w * 0.26, h * 0.18)
+      : wide
+        ? Math.min(h * 0.29, w * 0.17)
+        : tablet
+          ? Math.min(w * 0.19, h * 0.17)
+          : h * 0.22;
+    const x = tall
+      ? Math.max(-w * 0.05, -h * 0.038)
+      : wide
+        ? w * 0.23
+        : tablet
+          ? Math.max(-w * 0.04, -h * 0.035)
+          : -h * 0.038;
+    const y = h * (tall ? 0.56 : wide ? 0.74 : tablet ? 0.45 : 0.525);
+    for (let i = 0; i < 2; i++) {
+      const arm = i ? pair.right : pair.left;
+      g.save();
+      if (i) {
+        g.translate(w, 0);
+        g.scale(-1, 1);
+      }
+      g.translate(x + (0.42 + arm.x * 0.01) * size, y + (0.74 + arm.y * 0.01) * size);
+      g.rotate((arm.angle * Math.PI) / 180);
+      g.scale(size / 300, (size / 300) * arm.reach);
+      g.drawImage(i ? this.assets.rightHand : this.assets.leftHand, -129, -225, 339, 738);
+      g.restore();
+    }
   }
   marker(f, q, step) {
     const a = project(f.cam, q.x, q.y, -q.s, this.w, this.h);

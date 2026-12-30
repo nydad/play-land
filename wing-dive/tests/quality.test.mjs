@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FrameBudget, MenuCadence } from '../src/quality.js';
+import { FrameBudget, MenuCadence, VisorBudget } from '../src/quality.js';
 
 test('30 Hz power save holds detail while an irregular 30 Hz cadence reduces cost', () => {
   const idle = new MenuCadence(),
@@ -38,4 +38,19 @@ test('ignore individual stalls, detect continuous overload and allow a clean res
   for (let i = 0; i < 1300; i++) budget.sample(16.67);
   assert.equal(budget.level, 0);
   assert.equal(budget.unplayable, false);
+});
+
+test('combine the gloves once only under sustained first-person compositor load', () => {
+  const budget = new VisorBudget();
+  for (let i = 0; i < 180; i++) {
+    assert.equal(budget.sample(i % 18 ? 16.67 : 120, true, 4), false);
+  }
+  for (let i = 0; i < 120; i++) assert.equal(budget.sample(33.34, true, 4), false);
+  for (let i = 0; i < 120; i++) assert.equal(budget.sample(54, false, 4), false);
+  for (let i = 0; i < 120; i++) assert.equal(budget.sample(54, true, 1), false);
+  for (let i = 0; i < 5; i++) assert.equal(budget.sample(55, true, 3), false);
+  assert.equal(budget.sample(350, true, 3), false);
+  for (let i = 0; i < 5; i++) assert.equal(budget.sample(42, true, 3), false);
+  assert.equal(budget.sample(41, true, 3), true);
+  for (let i = 0; i < 150; i++) assert.equal(budget.sample(60, true, 3), false);
 });

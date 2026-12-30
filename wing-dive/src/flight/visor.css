@@ -71,3 +71,34 @@
   left: 0;
   z-index: 1;
 }
+/* The two masked glare layers and the full-size inset shadow are expensive
+   to blend without a GPU. The four corner pieces and animated gloves still
+   frame the first-person view, with no full-screen filter pass. */
+#game #helmet.raster {
+  box-shadow: none;
+  outline: none;
+}
+#game #helmet.raster::before,
+#game #helmet.raster::after {
+  content: none;
+}
+#helmet.raster .v-arm {
+  display: none;
+}
+#helmet.raster .v-side {
+  right: auto;
+  width: 26%;
+}
+#helmet.raster .v-side.v-right {
+  right: 0;
+  left: auto;
+}
+#helmet.raster .v-rim {
+  width: 90.77%;
+}
+#helmet.raster .v-fastener {
+  left: 4.23%;
+}
+#helmet.raster .v-lens {
+  width: 100%;
+}

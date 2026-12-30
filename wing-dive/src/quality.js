@@ -82,3 +82,22 @@ export class MenuCadence {
   }
 }
 export const handheld = () => matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0;
+
+// Frame time on the page measures the cost of compositing the HUD. A
+// worker that takes time to draw a frame isn't necessarily a slow HUD.
+// Avoid switching on a single loading hitch or on devices capped at 30 Hz.
+export class VisorBudget {
+  debt = 0;
+  requested = false;
+  sample(ms, first, level) {
+    if (this.requested) return false;
+    if (!first || level < 2 || !(ms > 0 && ms < 250)) {
+      this.debt = 0;
+      return false;
+    }
+    this.debt = Math.max(0, this.debt + (ms > 36 ? 2 : -1));
+    if (this.debt < 12) return false;
+    this.requested = true;
+    return true;
+  }
+}

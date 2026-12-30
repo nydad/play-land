@@ -128,11 +128,56 @@ function rim(right) {
   </svg>`;
 }
 
+// Both views use the same pose, in percentages of the wrist's 300-unit box.
+export function animateWrists(f, out) {
+  const p = f.me;
+  const q = foldWing(p, out);
+  const spin = f.motion ? Math.sin(p.spin) : 0;
+  for (let i = 0; i < 2; i++) {
+    const a = i ? out.right : out.left;
+    const side = i * 2 - 1;
+    const lift = q.cy + q.hy * side + (f.motion ? wristFlutter(0.017, side, f.time) : 0);
+    a.x = (q.hx - 0.946) * 67 + side * 2.25 + 1;
+    a.y = 2 * side - 64 * lift + 21 * p.tuck + spin * side * 8 + 5 * f.dash;
+    a.angle = 46 + 3 * side - p.tuck * 5 + p.flare * 5 - 35 * side * q.hy;
+    a.reach = 1 + q.hz * 1.2 * side - p.tuck * 0.16 + spin * side * 0.1;
+  }
+}
+
+// Rasterize the active suit once. A non-square crop includes the sleeve
+// extending beyond the SVG's normal viewport. Painting the image once here
+// also lets WebKit transfer a conventional RGBA bitmap to an OffscreenCanvas.
+export async function bakeGloves(kit) {
+  const suit = SUITS[kit] || SUITS[0];
+  const source = [false, true].map(async (right) => {
+    const svg = glove(right)
+      .replace(
+        'viewBox="0 0 300 300"',
+        'xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 339 738" width="226" height="492"',
+      )
+      .replaceAll('var(--v-ink)', hex(suit.color))
+      .replaceAll('var(--v-edge)', hex(suit.accent));
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    });
+    const buf = document.createElement('canvas');
+    buf.width = img.width;
+    buf.height = img.height;
+    buf.getContext('2d').drawImage(img, 0, 0);
+    return buf;
+  });
+  const [leftHand, rightHand] = await Promise.all(source);
+  return { leftHand, rightHand };
+}
+
 export class Visor {
   constructor(el) {
     this.el = el;
     this.kit = -1;
-    this.fold = {};
+    this.fold = { left: {}, right: {} };
     el.setAttribute('aria-hidden', 'true');
     el.innerHTML = [false, true]
       .map((r) => `<div class="v-side ${r ? 'v-right' : ''}">${rim(r)}<div class="v-arm">${glove(r)}</div></div>`)
@@ -146,16 +191,9 @@ export class Visor {
       this.el.style.setProperty('--v-ink', hex(suit.color));
       this.el.style.setProperty('--v-edge', hex(suit.accent));
     }
-    const p = f.me;
-    const q = foldWing(p, this.fold);
-    const spin = f.motion ? Math.sin(p.spin) : 0;
+    animateWrists(f, this.fold);
     for (let i = 0; i < 2; i++) {
-      const side = i * 2 - 1;
-      const lift = q.cy + q.hy * side + (f.motion ? wristFlutter(0.017, side, f.time) : 0);
-      const x = (q.hx - 0.946) * 67 + side * 2.25 + 1;
-      const y = 2 * side - 64 * lift + 21 * p.tuck + spin * side * 8 + 5 * f.dash;
-      const angle = 46 + 3 * side - p.tuck * 5 + p.flare * 5 - 35 * side * q.hy;
-      const reach = 1 + q.hz * 1.2 * side - p.tuck * 0.16 + spin * side * 0.1;
+      const { x, y, angle, reach } = i ? this.fold.right : this.fold.left;
       this.arms[i].style.transform =
         `translate3d(${x.toFixed(2)}%,${y.toFixed(2)}%,0) rotate(${angle.toFixed(2)}deg) scaleY(${reach.toFixed(3)})`;
     }

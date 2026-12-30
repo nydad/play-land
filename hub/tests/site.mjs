@@ -8,6 +8,7 @@
 //   PORT=5303           the server's port
 //   STANDALONE=<dir>    a standalone Acorn Guard build to check (default: one is built into a temp folder)
 //   AG_CHROMIUM=<path>  a Chromium to use instead of Playwright's own
+import { wingAssets } from '../scripts/wing-assets.mjs';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
@@ -139,10 +140,9 @@ try {
     const rushLinks = [...rushPage.matchAll(/(?:src|href)="((?:game|ui)-[0-9a-f]{12}\.(?:js|css))"/g)].map(m => m[1]);
     check('스노우 러시 page, styles, renderer, courses, rider and audio are stored without the standalone build',
       rushPage.includes('class="hub-back" href="../"') && rushLinks.length === 2 &&
-      ['', 'card.webp', ...rushLinks, ...['riders.webp', 'peak.webp', 'sunset.webp', 'night.webp',
-        'seoul.webp', 'paris.webp', 'busan.webp', 'moscow.webp', 'london.webp', 'newyork.webp', 'sydney.webp', 'fuji.webp', 'himalaya.webp', 'sparkle.mp3', 'bonjour.mp3', 'seaside.mp3', 'wishes.mp3', 'lanterns.webp', 'coast.webp'].map(asset => 'assets/' + asset)]
+      ['', 'card.webp', ...rushLinks, ...wingAssets]
         .every(file => rushFiles.includes('./snow-rush/' + file)) &&
-      !rushFiles.some(file => /og\.jpg|SnowRush\.html/.test(file)) && !existsSync(path.join(dist, 'snow-rush', 'SnowRush.html')));
+      !rushFiles.some(file => /riders\.webp|wishes\.mp3|og\.jpg|SnowRush\.html/.test(file)) && !existsSync(path.join(dist, 'snow-rush', 'SnowRush.html')));
     const manifest = readFileSync(path.join(dist, 'manifest.webmanifest'), 'utf8');
     check('unlisted games stay out of hub cards and metadata', !/고스트 슬러거|학부모 1회차|육아 1회차|ghost-slugger|k-ipsi|yuga/.test(hubPage + manifest));
     check('offline list contains only hub files and the three listed games', listed.every(entry => {
@@ -300,36 +300,48 @@ try {
       await page.locator('#settings').click();
       await page.locator('[data-opt="low"]').click();
       await page.locator('#ok').click();
+      await page.locator('#kits').click();
+      await imagesLoaded(page);
+      check('six wingsuits are immediately wearable offline', await page.locator('[data-kit]:enabled').count() === 6);
+      await page.locator('[data-kit="2"]').click();
+      await page.locator('#ok').click();
       await page.locator('#play').click();
-      await page.waitForSelector('#game.descent[data-state="race"] #sling');
-      await page.locator('#release').click();
-      await page.waitForFunction(() => Number(document.querySelector('#velocity').textContent) > 70 &&
-        Number(document.querySelector('#run-score').textContent.replace(/,/g, '')) > 0);
-      check('스노우 러시 launches onto the downhill rooftops offline', await page.locator('#downhill').isVisible());
+      await page.waitForSelector('#game[data-state="flying"] #scene');
+      await page.waitForFunction(() => Number(document.querySelector('#velocity').textContent) > 145 &&
+        Number(document.querySelector('#score').textContent.replace(/,/g, '')) > 0);
+      check('스노우 러시 flies through the first ring offline', await page.locator('#passed').textContent() === '1');
+      await page.keyboard.press('Space');
+      await page.waitForSelector('#roll.cooling');
+      await page.keyboard.press('Shift');
+      await page.waitForSelector('#boost.lit');
+      await page.locator('#camera').click();
+      await page.waitForSelector('#helmet:not([hidden])');
+      check('wing roll, boost and helmet view work offline', await page.locator('#helmet').isVisible());
+      await page.locator('#pause').click();
+      await page.locator('#resume').click();
+      await page.waitForSelector('#game[data-state="flying"]');
       await page.locator('#pause').click();
       await page.locator('#home').click();
-      await page.locator('#villages').click();
-      await page.locator('[data-village="0"]').click();
-      await page.waitForSelector('#game.adventure[data-state="race"] #sling');
-      await page.locator('#release').click();
-      await page.waitForSelector('#flock button.safe');
-      await page.locator('#radar').click();
-      await page.waitForSelector('#panel.map .town-plan');
-      await page.locator('#map-close').click();
-      await page.locator('#pause').click();
-      await page.locator('#home').click();
-      check('스노우 러시 rooftop adventure rescues a chick and saves offline', await page.locator('#villages.bookmarked').isVisible());
+      await page.reload();
+      await page.locator('#kits').click();
+      check('스노우 러시 remembers the chosen wingsuit offline', await page.locator('[data-kit="2"][aria-pressed=true]').isVisible());
+      await page.locator('#ok').click();
       await page.locator('#choose').click();
-      await page.locator('#launch').click();
-      await page.waitForSelector('#game[data-state="race"]');
-      await page.waitForSelector('#sling');
-      await page.locator('#release').click();
-      await page.waitForFunction(() => Number(document.querySelector('#kmh').textContent) > 70);
+      check('eight courses are available without progression', await page.locator('[data-track]:enabled').count() === 8);
+      await page.locator('[data-track="3"]').click();
+      await page.locator('#play').click();
+      await page.waitForSelector('#game[data-state="flying"] #helmet');
+      check('second environment and remembered view work offline', await page.locator('#course-name').textContent() === '마천루');
+      const range = await page.evaluate(async () => {
+        const r = await fetch('assets/wing-redshift.mp3', {headers: {Range: 'bytes=24-51'}});
+        return [r.status, r.headers.get('content-range'), (await r.arrayBuffer()).byteLength];
+      });
+      check('offline soundtrack supports seeking', range[0] === 206 && range[1].startsWith('bytes 24-51/') && range[2] === 28, JSON.stringify(range));
       await page.locator('#pause').click();
       await page.locator('#home').click();
       await page.locator('.hub-back').click();
       await page.waitForURL(base);
-      check('스노우 러시 opens a race offline and returns to the hub', await page.locator('.snow-rush .play').isVisible());
+      check('스노우 러시 returns from flight to the hub', await page.locator('.snow-rush .play').isVisible());
     } finally {
       site.down = false;
       await ctx.setOffline(false);
@@ -439,14 +451,13 @@ try {
       await direct.setOffline(true);
       const reply = await tab.reload();
       await tab.locator('#choose').click();
-      await tab.locator('[data-area="3"]').click();
-      await tab.locator('.course[data-num="2"]').click();
-      await tab.locator('#launch').click();
+      await tab.locator('[data-track="7"]').click();
+      await tab.locator('#play').click();
       const launched = Date.now();
-      await tab.waitForSelector('#game[data-state="race"]');
+      await tab.waitForSelector('#game[data-state="flying"]');
       console.log('  offline course ready in', Date.now() - launched, 'ms');
-      check('오로라 리지 loads from a direct link offline', reply?.fromServiceWorker()
-        && await tab.locator('#world').isVisible() && await tab.locator('#load-course').textContent() === '오로라 리지');
+      check('오로라 loads from a direct link offline', reply?.fromServiceWorker()
+        && await tab.locator('#scene').isVisible() && await tab.locator('#course-name').textContent() === '오로라');
     } finally {
       site.down = false;
       await direct.close();

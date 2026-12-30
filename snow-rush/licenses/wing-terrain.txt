@@ -1,0 +1,17 @@
+Wingsuit terrain materials
+
+The two following texture sets by Poly Haven contributors are public domain (CC0).
+https://polyhaven.com/license
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Marble Cliff 04 by Amal Kumar
+https://polyhaven.com/a/marble_cliff_04
+Derived map: wing-terrain-granite.webp
+
+Aerial Rocks 04 by Rob Tuytel
+https://polyhaven.com/a/aerial_rocks_04
+Derived map: wing-terrain-lichen.webp
+
+The original 1K diffuse, AO, displacement and normal maps have been converted
+and recombined into two packed maps for the game's terrain and water shaders.
+The building and vegetation atlases were drawn procedurally for this game.

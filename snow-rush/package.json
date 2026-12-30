@@ -1,12 +1,13 @@
 {
   "name": "snow-rush",
-  "version": "4.0.1",
-  "description": "A downhill rooftop adventure, free-roaming rescues and six-player sled races",
+  "version": "5.0.0",
+  "description": "A wingsuit flight through eight 3D valleys and skylines",
   "scripts": {
     "build": "node scripts/build.mjs",
     "dev": "node scripts/build.mjs --debug && node scripts/serve.mjs",
     "start": "node scripts/serve.mjs",
-    "test": "node --test --test-isolation=none --test-reporter=spec tests/*.test.mjs"
+    "test": "node --test --test-isolation=none --test-reporter=spec tests/*.test.mjs tests/wing-aim.mjs",
+    "test:web": "node scripts/build.mjs --debug --outDir artifacts/web --web-only && node tests/wing-web.mjs"
   },
   "license": "UNLICENSED",
   "type": "module",

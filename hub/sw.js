@@ -114,10 +114,40 @@ function font(event, url) {
   }));
 }
 
+// HTMLAudioElement streams MP3s as single byte ranges, even on first play.
+// An already stored full response can serve those requests while offline.
+// Keep partial responses out of the cache and leave all other games alone.
+async function flightMusic(request, range) {
+  const hit = await caches.match(request.url);
+  if (!hit || hit.status !== 200) return fetch(request);
+  const media = await hit.blob();
+  const n = media.size;
+  const start = range[1] ? Number(range[1]) : Math.max(0, n - Number(range[2]));
+  const end = range[1] && range[2] ? Math.min(n - 1, Number(range[2])) : n - 1;
+  if (start > end || start >= n) {
+    return new Response(null, {status: 416, headers: {'Content-Range': 'bytes */' + n}});
+  }
+  return new Response(media.slice(start, end + 1), {
+    status: 206,
+    headers: {
+      'Content-Type': 'audio/mpeg', 'Accept-Ranges': 'bytes',
+      'Content-Length': String(end - start + 1),
+      'Content-Range': 'bytes ' + start + '-' + end + '/' + n,
+    },
+  });
+}
+
 self.addEventListener('fetch', event => {
   const request = event.request;
-  if (request.method !== 'GET' || request.headers.has('range')) return;
+  if (request.method !== 'GET') return;
   const url = new URL(request.url);
+  if (request.headers.has('range')) {
+    if (url.href.startsWith(SCOPE + 'snow-rush/assets/wing-') && url.pathname.endsWith('.mp3')) {
+      const range = /^bytes=(\d*)-(\d*)$/i.exec(request.headers.get('range'));
+      if (range && (range[1] || range[2])) event.respondWith(flightMusic(request, range));
+    }
+    return;
+  }
   if (url.origin === self.location.origin) {
     if (!url.href.startsWith(SCOPE) || url.pathname.endsWith('/sw.js')) return;
     const path = url.pathname.slice(new URL(SCOPE).pathname.length);

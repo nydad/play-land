@@ -8,14 +8,14 @@
 | 게임 | 폴더 | 한 줄 | 플레이 |
 | --- | --- | --- | --- |
 | 참치랜드 (Tuna Land) | [tuna-land/](tuna-land/) | 참치를 잡아 손질하고 팔아서 작은 캠프를 참치랜드로 키우는 3D 아케이드 경영 게임 | <https://nydad.github.io/play-land/tuna-land/> · <https://tuna-land.web.app/> (Firebase) |
-| 스노우 러시 (SNOW RUSH) | [snow-rush/](snow-rush/) | 대야 썰매로 지붕, 차양과 열차 위를 갈아타며 달리는 도시 다운힐 | [웹에서 플레이](https://nydad.github.io/play-land/snow-rush/) |
+| 스노우 러시 (SNOW RUSH) | [snow-rush/](snow-rush/) | 여덟 코스에서 링을 통과하고 협곡과 도시를 누비는 3D 윙슈트 비행 | [웹에서 플레이](https://nydad.github.io/play-land/snow-rush/) |
 | 도토리 수비대 (Acorn Guard) | [acorn-guard/](acorn-guard/) | 가을 숲에서 도토리를 줍고 초소를 키우는 3D 타워 디펜스. 3.0.9부터 스무 스테이지·120웨이브다. 네 굴에서 합류하는 길을 지키고 마지막 대왕 곰을 막는다 | <https://nydad.github.io/play-land/acorn-guard/> · [안드로이드 APK(게임 하나)](https://nydad.github.io/play-land/apk/acorn-guard.apk) · <https://acorn-defense.web.app/> (Firebase) |
 
 ## 스노우 러시
 
-[다운힐 시작](https://nydad.github.io/play-land/snow-rush/) · [조작법과 개발 안내](snow-rush/README.md)
+[비행 시작](https://nydad.github.io/play-land/snow-rush/) · [조작법과 개발 안내](snow-rush/README.md)
 
-대야를 아래로 당겼다가 놓으면 지붕 끝에서 날아오른다. 원형 스틱으로 다음 지붕을 고르고 시장 차양과 항구의 돛을 발판 삼아 골목을 가로지르자. 여덟 코스마다 종이학 세 마리가 숨어 있다. **탐험**에서는 마을에 흩어진 아기 펭귄을 찾아 집으로 돌아가고, **레이스**에서는 라이벌 다섯 명과 겨룬다.
+원형 스틱으로 선회하고, 아래로 밀어 급강하한 뒤 위로 당겨 고도를 되찾는다. 링 중앙과 다리 아래를 통과하거나 수면을 스치며 부스트를 충전한다. 코스 8개와 슈트 6종을 처음부터 선택할 수 있고 코스별 최단 시간과 최고 점수를 기기에 저장한다.
 
 ## 허브에서 제외한 게임
 
@@ -75,7 +75,7 @@ npm test                                    # site-dist/를 /play-land/ 아래�
 - 소스 브랜치에는 APK를 넣지 않는다. 공개용 두 파일은 `hub/apk/` 또는 `PLAY_LAND_APK_DIR`에서 사이트 빌드로 복사한다. gh-pages와 GitHub 릴리스에 같은 서명본을 올리는 순서는 [배포 절차](acorn-guard/docs/DEPLOY.md)의 "play land 사이트(GitHub Pages)"에 있다.
 - `hub/scripts/deploy-pages.sh`로 배포한다. 기본 배포는 허브와 목록에 있는 세 게임, APK를 갱신하고 그 외 폴더는 그대로 둔다. 개별 배포는 선택한 게임과 허브 공용 파일만 교체한다. 배포 직전 목록의 순서와 오프라인 파일, 변경 경로를 검사한다.
 - 기존 개별 주소의 게임은 전용 옵션(`--web-only`, `--k-ipsi`, `--yuga`)으로 지정할 때만 따로 빌드해 배포한다. 이 경우에도 허브의 세 카드와 오프라인 설치 대상은 그대로 유지한다.
-- 스노우 러시와 허브만 올릴 때는 저장소 루트에서 `hub/scripts/deploy-pages.sh --dry-run --snow-rush 3.0.0 "변경 요약"`으로 먼저 확인한다. 게임 버전은 `snow-rush/package.json`에 맞춘다. `--dry-run`을 빼면 공개 중인 다른 게임과 APK를 유지한 채 GitHub Pages에 올린다.
+- 스노우 러시와 허브만 올릴 때는 저장소 루트에서 `hub/scripts/deploy-pages.sh --dry-run --snow-rush 5.0.0 "변경 요약"`으로 먼저 확인한다. 게임 버전은 `snow-rush/package.json`에 맞춘다. `--dry-run`을 빼면 공개 중인 다른 게임과 APK를 유지한 채 GitHub Pages에 올린다.
 - Firebase 허브(`play-land.web.app`)는 전처럼 로그인한 PC에서 따로 올린다: 저장소 뿌리에서 `firebase deploy --only hosting:play-land --project nydad-labs`(`firebase.json`이 `site-dist/`를 올리고 `apk/`는 Pages로 돌린다). Pages와 같은 판을 올리려면 배포가 끝난 뒤 `site-dist/`를 비우고 `git archive origin/gh-pages | tar -x -C site-dist`로 gh-pages의 파일을 풀어 올린다.
 - 아이콘은 `hub/icon.svg`에서 `npm run icons`로 다시 그린다. 허브 스크린숏은 `npm run shots -- <폴더>`.
 
@@ -112,4 +112,4 @@ npm run app && npm run test:app   # 앱용 빌드를 앱의 웹뷰처럼(https:/
 
 - 허브 또는 목록에 있는 게임에 접속하면 공용 서비스 워커가 세 게임에 필요한 파일을 받아 둔다. 최초 설치 용량은 빌드할 때 출력되는 `precache` 줄에서 확인할 수 있다. 그 뒤로는 인터넷 없이 어느 게임이든 열린다. 페이지는 인터넷을 먼저 보고(4초 안에 답이 없거나 서버가 오류를 주면 받아 둔 판), 나머지 파일은 받아 둔 것을 주고 뒤에서 새로 받는다. 받다가 빠진 파일이 있어도 설치는 끝나고, 빠진 파일은 다음에 열 때 받는다. 사이트 파일이 하나라도 바뀌면 다음 방문 때 받아 둔 판을 모두 새로 받는다.
 - 참치랜드의 글꼴(Google Fonts)은 처음 받을 때 같이 받아 둔다. 받아 둔 것 없이 인터넷이 끊기면 기본 글꼴로 돈다.
-- 저장은 게임마다 이 주소(`nydad.github.io`)의 브라우저 저장소에 남는다. Firebase 주소에서 하던 판과는 따로다. 허브로 돌아가도 도토리 수비대와 참치랜드의 진행 상황, 스노우 러시의 기록과 장비가 유지된다.
+- 저장은 게임마다 이 주소(`nydad.github.io`)의 브라우저 저장소에 남는다. Firebase 주소에서 하던 판과는 따로다. 허브로 돌아가도 도토리 수비대와 참치랜드의 진행 상황, 스노우 러시의 비행 기록과 슈트 선택가 유지된다.

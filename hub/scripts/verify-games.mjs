@@ -2,6 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { wingAssets } from './wing-assets.mjs';
 
 const [target, rev, selected] = process.argv.slice(2);
 const expected = ['tuna-land', 'snow-rush', 'acorn-guard'];
@@ -26,7 +27,7 @@ for (const name of expected) {
     throw Error('deploy-pages: check the hub card, folder and offline files for ' + name);
   }
 }
-for (const file of ['card.webp', 'assets/riders.webp', 'assets/peak.webp', 'assets/seoul.webp', 'assets/paris.webp', 'assets/busan.webp', 'assets/moscow.webp', 'assets/london.webp', 'assets/newyork.webp', 'assets/sydney.webp', 'assets/fuji.webp', 'assets/himalaya.webp', 'assets/sparkle.mp3', 'assets/bonjour.mp3', 'assets/seaside.mp3']) {
+for (const file of ['card.webp', ...wingAssets]) {
   if (!cached.has('./snow-rush/' + file) || !existsSync(path.join(target, 'snow-rush', file))) {
     throw Error('deploy-pages: missing 스노우 러시 file ' + file);
   }

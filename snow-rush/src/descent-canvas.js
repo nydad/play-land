@@ -1,3 +1,4 @@
+import { RideEffects } from './ride-effects.js';
 import { DescentWorld } from './descent-world.js';
 import { SledCanvas } from './village-canvas.js';
 import { panorama } from './village-panorama.js';
@@ -26,6 +27,7 @@ export class DescentCanvas extends SledCanvas {
     this.marks = [];
     this.pulses = [];
     this.generation = -1;
+    this.weather = new RideEffects();
   }
   pickups(r) {
     const v = this.village,
@@ -39,6 +41,7 @@ export class DescentCanvas extends SledCanvas {
       if (r.taken?.[a.id]) {
         if (!this.picked[a.id]) {
           this.picked[a.id] = 1;
+          if (crane && r.motion) this.weather.flash.push({ age: 0, x: 0.5 });
           if (r.motion) this.pulses.push({ x: a.x, y: a.y, z: a.z, crane, t });
         }
         continue;
@@ -135,6 +138,8 @@ export class DescentCanvas extends SledCanvas {
   render(r) {
     if (r.generation !== this.generation) {
       this.generation = r.generation;
+      this.weather.reset();
+      this.lastTime = r.time;
       this.marks.length = this.pulses.length = 0;
       this.picked = new Uint8Array(this.village.pickups.length);
     }
@@ -151,5 +156,12 @@ export class DescentCanvas extends SledCanvas {
     this.target(r);
     this.burst(r);
     this.player(r.me, r);
+    const dt = Math.min(0.14, Math.max(0, r.time - this.lastTime));
+    this.lastTime = r.time;
+    if (!r.aiming) {
+      this.g.save();
+      this.weather.draw(this.g, this.w, this.h, r, dt, r.motion);
+      this.g.restore();
+    }
   }
 }

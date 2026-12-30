@@ -43,7 +43,7 @@ export class DescentUI {
   }
   begin(j) {
     this.result = null;
-    this.ring = -1;
+    this.ring = this.percent = -1;
     this.points = -1;
     this.streak = -1;
     this.air = this.kick = null;
@@ -68,7 +68,7 @@ export class DescentUI {
         badge.classList.add('gold');
         if (motion) {
           pulse(badge.firstElementChild, 1.8);
-          this.g.hud.flash.push({ age: 0, x: 0.5 });
+          if (this.g.mode !== 'low') this.g.hud.weather.flash.push({ age: 0, x: 0.5 });
         }
       }
       if (e.type === 'low' && motion) pulse(this.turbo, 1.1);
@@ -89,7 +89,12 @@ export class DescentUI {
       this.points = Math.round(j.score);
       set(this.score, digits(this.points));
     }
-    this.fill.style.transform = 'scaleX(' + j.progress.toFixed(4) + ')';
+    // Only send a transform when the position has changed at screen scale.
+    const percent = Math.round(j.progress * 1000);
+    if (percent !== this.percent) {
+      this.fill.style.transform = 'scaleX(' + percent / 1000 + ')';
+      this.percent = percent;
+    }
     if (this.streak !== j.combo) {
       this.streak = j.combo;
       this.combo.hidden = j.combo <= 1;

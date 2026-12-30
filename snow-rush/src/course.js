@@ -1,19 +1,10 @@
 import { worldTracks } from './world.js';
 import { cityTracks, elevation, rooftop } from './rooftops.js';
+import { clamp, lerp, smooth, rng } from './math.js';
+export { clamp, lerp, smooth, damp, rng, TAU } from './math.js';
 const ALPINE = 3;
 // Every object, AI route and surface sample shares distance s (metres downhill)
 // and lateral offset x. The rendered world runs towards negative Z.
-export const clamp = (x, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
-export const lerp = (a, b, t) => a + (b - a) * t;
-export const smooth = (t) => {
-  t = clamp(t);
-  return t * t * (3 - 2 * t);
-};
-export const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
-export function rng(seed) {
-  return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-}
-export const TAU = Math.PI * 2;
 export const COURSE = [
   {
     name: '화이트 피크',

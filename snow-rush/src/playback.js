@@ -42,8 +42,7 @@ export class Playback {
     this.view.replayAngle = 0;
     g.modeUI();
     g.hud.resize();
-    g.hud.flash.length = 0;
-    g.hud.drift = 0;
+    g.hud.weather.reset();
     $('angle').textContent = angles[0];
     $('replay-camera').hidden = g.mode !== 'high';
     $('replay-rate').textContent = '1×';
@@ -106,8 +105,7 @@ export class Playback {
     const t = this.track;
     t.seek(seconds);
     this.view.reset(t.race, true);
-    this.game.hud.flash.length = 0;
-    this.game.hud.drift = t.position * 0.36;
+    this.game.hud.weather.reset(t.position * 0.36);
     this.sync(0);
     this.game.last = performance.now();
     if (!this.playing || t.ended) this.setRunning(false);

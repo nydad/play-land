@@ -149,14 +149,14 @@ export class VillageUI {
     }
     for (const e of events) {
       if (e.type === 'crane') {
-        this.g.hud.flash.push({ age: 0, x: 0.5 });
+        this.g.hud.weather.flash.push({ age: 0, x: 0.5 });
         $('radar').animate?.([{ transform: 'scale(1.24)', background: '#c18e25' }, { transform: 'scale(1)' }], {
           duration: this.g.settings.motion ? 650 : 0,
           easing: 'ease-out',
         });
       }
       if (e.type === 'rescue') {
-        this.g.hud.flash.push({ age: 0, x: 0.5 });
+        this.g.hud.weather.flash.push({ age: 0, x: 0.5 });
         if (this.g.settings.motion)
           this.chips[j.tracking]?.animate?.(
             [{ boxShadow: '0 0 0 0 #fff8d5a1' }, { boxShadow: '0 0 0 9px #fff8d500' }],

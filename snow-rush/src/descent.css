@@ -472,3 +472,25 @@
     italic 800 clamp(13px, min(3.65vw, 2.6vh), 20px)/1 Race,
     sans-serif;
 }
+
+/* The low-cost renderer already has the street, snow and light trails in
+   one surface. Keep the sling overlay in the layout for orientation changes
+   without compositing it across a high-density phone screen during play. */
+#game.descent[data-render='low'] #hud:not(.aiming) #effects {
+  visibility: hidden;
+}
+#game.descent[data-render='low'] #hud::after {
+  content: none;
+}
+#game.descent[data-render='low'] #world {
+  will-change: auto;
+}
+
+#game.descent[data-render='low'] #distance-fill,
+#game.descent[data-render='low'] #reserve > i {
+  will-change: auto;
+}
+/* Restrict frequent digit and gauge repaints to these three small areas. */
+#game.descent[data-render='low'] :is(#pace, .dash-stats, .dash-trace) {
+  will-change: transform;
+}

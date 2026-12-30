@@ -67,6 +67,7 @@ const tag = 'downhill-' + (process.env.BROWSER || 'chromium') + '-' + quality + 
     assert.ok(await p.locator('#game.descent #sling').isVisible());
     for (const id of ['rank', 'radar', 'flock', 'progress', 'clock', 'guide', 'callout', 'load-course', 'downhill'])
       assert.ok(!(await p.locator('#' + id).isVisible()), id + ' should be hidden');
+    assert.ok(await p.locator('#effects').isVisible(), 'sling layer at launch');
     await snap('sling');
     await p.mouse.move(195, 385);
     await p.mouse.down();
@@ -77,6 +78,7 @@ const tag = 'downhill-' + (process.env.BROWSER || 'chromium') + '-' + quality + 
     const a = await preview(82);
     assert.ok(a.s > 35 && a.v > 30 && a.score > 0 && !a.air, a.kind);
     assert.ok(await p.locator('#downhill').isVisible());
+    assert.equal(await p.locator('#effects').isVisible(), quality === 'high', 'one color buffer in lightweight mode');
     if (mobile) {
       const channel = await p.context().newCDPSession(p);
       const send = (type, ...touchPoints) => channel.send('Input.dispatchTouchEvent', { type, touchPoints });
@@ -220,6 +222,7 @@ const tag = 'downhill-' + (process.env.BROWSER || 'chromium') + '-' + quality + 
       await p.waitForFunction(() => !engine.view.worker && engine.view.ready);
     }
     const after = await preview(0);
+    assert.ok(!(await p.locator('#effects').isVisible()), 'low mode restored after renderer loss');
     assert.equal(before.s, after.s);
     assert.equal(before.score, after.score);
     assert.ok((await preview(26)).s > after.s);

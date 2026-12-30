@@ -18,6 +18,10 @@ export class DescentLite extends VillageLite {
     const { eye, forward, up, right, yaw, pitch, roll, focal, h } = lens;
     const frame = {
       type: 'draw',
+      descent: true,
+      village: true,
+      warp: this.race.warp,
+      finishTime: this.race.finishTime,
       generation: this.generation,
       lens: { eye, forward, up, right, yaw, pitch, roll, focal, h },
       me,

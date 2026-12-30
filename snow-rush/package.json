@@ -1,6 +1,6 @@
 {
   "name": "snow-rush",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "A downhill rooftop adventure, free-roaming rescues and six-player sled races",
   "scripts": {
     "build": "node scripts/build.mjs",

@@ -55,8 +55,8 @@ export class Pilot {
     const tuck = me.tuck || 0,
       flare = me.flare || 0;
     const speed = Math.min(1, (me.v || 0) / 88);
-    const wind = motion ? (1 + speed + (me.boost > 0 ? 0.89 : 0)) * 0.006 : 0;
-    this.uniforms.pose.value.set(bank, tuck, flare, me.boost > 0 ? 1 : 0);
+    const wind = motion ? (1 + speed) * 0.006 : 0;
+    this.uniforms.pose.value.set(bank, tuck, flare, 0);
     this.uniforms.flutter.value.set(
       wristFlutter(wind, -1, t),
       wristFlutter(wind, 1, t),

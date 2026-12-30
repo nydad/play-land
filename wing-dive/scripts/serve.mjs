@@ -13,6 +13,7 @@ const types = {
   '.svg': 'image/svg+xml',
   '.otf': 'font/otf',
   '.txt': 'text/plain',
+  '.bin': 'application/octet-stream',
 };
 const port = Number(process.argv[2] || 3000);
 http

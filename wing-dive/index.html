@@ -1,135 +1,125 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-    <meta name="theme-color" content="#03162b">
-    <title>윙다이브 | WING DIVE</title>
-    <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
-    <link rel="stylesheet" href="ui.css">
-  </head>
-  <body>
-    <main id="game" data-state="menu">
-      <div id="viewport" aria-hidden="true"></div>
-      <section class="layer" id="title">
-        <div class="cover"></div>
-        <div class="wash"></div>
-        <div class="sun"></div>
-        <div id="motes" aria-hidden="true"></div>
-        <header class="tools">
-          <!--RETURN-->
-          <div class="tools-end">
-            <button id="sound" class="tool" aria-label="음소거" data-icon="sound"></button>
-            <button id="full" class="tool" aria-label="전체 화면" data-icon="expand"></button>
-            <button id="settings" class="tool" aria-label="설정" data-icon="settings"></button>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#0a1219">
+  <meta name="color-scheme" content="dark">
+  <title>Wing Dive · 윙다이브</title>
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+  <link rel="stylesheet" href="ui.css">
+</head>
+<body>
+  <main id="game" data-state="title" aria-label="윙다이브">
+    <div id="world"><canvas id="scene" aria-label="3D 윙슈트 비행"></canvas></div>
+    <section id="title" class="layer">
+      <picture id="cover">
+        <source media="(max-aspect-ratio: 4/5)" srcset="assets/exit-tall.webp">
+        <img src="assets/exit-wide.webp" alt="" draggable="false" fetchpriority="high">
+      </picture>
+      <div class="scrim"></div>
+      <header class="topbar">
+        <!--RETURN-->
+        <div class="actions">
+          <button id="help" class="tool" data-icon="guide" aria-label="조작법"></button>
+          <button id="sound" class="tool" data-icon="sound" aria-label="효과음"></button>
+          <button id="settings" class="tool" data-icon="settings" aria-label="설정"></button>
+          <button id="expand" class="tool full" data-icon="expand" aria-label="전체 화면"></button>
+        </div>
+      </header>
+      <div class="stack">
+        <div class="identity">
+          <div class="edition"><i data-icon="wing"></i> WINGSUIT SIMULATOR</div>
+          <h1 lang="en">WING<span>DIVE</span></h1>
+        </div>
+        <div class="station">
+          <button id="choose" aria-label="이륙 지점 선택">
+            <span id="thumbnail"></span>
+            <span class="point"><small id="origin"></small><strong id="summit"></strong></span>
+            <span class="mount-detail"><i data-icon="mountain"></i><b id="altitude"></b> m</span>
+            <i data-icon="right"></i>
+          </button>
+          <div id="views" class="switch">
+            <button data-view="first"><i data-icon="pilot"></i>1인칭</button>
+            <button data-view="quarter"><i data-icon="perspective"></i>쿼터뷰</button>
           </div>
-        </header>
-        <div id="splash">
-          <h1 aria-label="윙다이브 WING DIVE">
-            <svg class="wordmark" viewBox="-20 -5 391 231" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" fill-rule="evenodd">
-              <defs>
-                <linearGradient id="orange" x1="0" x2="0" y1="0" y2="1">
-                  <stop stop-color="#ff9126"/><stop offset=".5" stop-color="#ff6718"/><stop offset="1" stop-color="#fa4204"/>
-                </linearGradient>
-                <linearGradient id="ice" x1="0" x2="0" y1="0" y2="1">
-                  <stop stop-color="white"/><stop offset=".66" stop-color="#fff"/><stop offset="1" stop-color="#caedff"/>
-                </linearGradient>
-                <path id="W" d="M0 0H25L30 49L41 0H65L76 49L81 0H106L92 85H62L53 47L44 85H14Z"/>
-                <path id="I" d="M0 0H29V85H0Z"/>
-                <path id="N" d="M0 85V0H27L54 44V0H80V85H53L26 42V85Z"/>
-                <path id="G" d="M14 0H85V21H28V64H58V52H43V34H85V73L72 85H13L0 73V13Z"/>
-                <path id="D" d="M0 0H69L86 16V69L69 85H0ZM28 22V63H58V22Z"/>
-                <path id="V" d="M0 0H30L48 58L66 0H96L65 85H31Z"/>
-                <path id="E" d="M0 0H85V21H28V32H77V52H28V64H85V85H0Z"/>
-              </defs>
-              <g transform="translate(42 0) skewX(-13)">
-                <g fill="url(#ice)"><use href="#W"/><use href="#I" x="111"/><use href="#N" x="149"/><use href="#G" x="237"/></g>
-                <g fill="url(#orange)" transform="translate(0 91) scale(1 1.04)">
-                  <use href="#D"/><use href="#I" x="94"/><use href="#V" x="130"/><use href="#E" x="232"/>
-                </g>
-                <path fill="#fff" d="M-26 21H8V27ZM-40 64H14V70ZM-15 75H16V82Z"/>
-                <path fill="#fc5c0e" d="M-31 130H3V137ZM-20 141H4V147ZM-39 169H3V176Z"/>
-              </g>
-              <g transform="translate(-1 194) skewX(-13)" fill="#fff">
-                <path d="M0 1H67L70 6H11ZM19 10H72L75 15H30ZM39 19H77L80 24H50ZM333 1H266L263 6H322ZM314 10H261L258 15H303ZM294 19H256L253 24H283Z"/>
-                <text x="169" y="25" text-anchor="middle" font-size="32" letter-spacing="5.4" font-family="Barlow,sans-serif" font-weight="900" textLength="154" lengthAdjust="spacingAndGlyphs">WINGSUIT</text>
-              </g>
-            </svg>
-          </h1>
-          <div class="play-set">
-            <div class="picker">
-              <button aria-label="이전 코스" id="prev" data-icon="left"></button>
-              <button id="choose" aria-label="코스 선택"><span data-icon="mountain"></span><b id="course-name"></b><small id="course-no"></small></button>
-              <button aria-label="다음 코스" id="next" data-icon="right"></button>
-            </div>
-            <button id="play" class="primary launch"><i data-icon="wing"></i>비행 시작<i data-icon="rush"></i></button>
-            <nav aria-label="게임 메뉴">
-              <button id="kits"><i data-icon="suit"></i>슈트</button>
-              <button id="records"><i data-icon="cup"></i>기록</button>
-              <button id="tips"><i data-icon="pad"></i>조작법</button>
-            </nav>
+          <button class="primary" id="play"><i data-icon="launch"></i><span>비행 시작</span><i data-icon="arrow"></i></button>
+          <div class="more">
+            <button id="kits"><i data-icon="suit"></i>슈트 색상</button>
+            <span></span>
+            <button id="journal"><i data-icon="book"></i>비행 기록</button>
           </div>
         </div>
-      </section>
-      <section id="hud" class="layer" hidden>
-        <div class="shade"></div>
-        <div id="helmet" hidden></div>
-        <div id="impact"></div>
-        <div id="steer"></div>
-        <div class="telemetry">
-          <div id="points"><span data-icon="star"></span><strong id="score">0</strong><em id="combo"></em></div>
-          <div id="gate"><span data-icon="ring"></span><b id="passed">0</b><small id="total"></small></div>
-        </div>
-        <div id="strip">
-          <div class="meter">
-            <div id="track-fill"></div>
-            <div id="marks"></div>
-            <span id="plane" data-icon="wing"></span>
-          </div>
-          <span data-icon="flag"></span>
-          <small id="distance"></small>
-        </div>
-        <div class="instruments">
-          <div id="speed"><b id="velocity">0</b><small>km/h</small></div>
-          <div class="height"><span data-icon="altitude"></span><b id="clearance">0</b><small>m</small></div>
-        </div>
-        <div id="chain"></div>
-        <div class="session">
-          <button id="camera" aria-label="시점 전환" data-icon="camera" class="tool"></button>
-          <button id="pause" aria-label="일시 정지" data-icon="pause" class="tool"></button>
-        </div>
-        <div id="target" hidden><span></span></div>
-        <div id="direction" data-icon="pointer" hidden></div>
-        <div id="award" aria-live="polite"></div>
-        <div id="feedback"></div>
-        <div id="ghost-delta" hidden></div>
-        <div id="ground-warning" hidden><span data-icon="up"></span>상승</div>
-        <div id="flight-controls">
-          <div id="stick" aria-label="상하좌우 조종 스틱">
-            <div class="guides" aria-hidden="true"><b id="stick-top">상승</b><b id="stick-bottom">급강하</b></div>
-            <i data-icon="stick"></i>
-            <div id="knob"><i data-icon="wing"></i></div>
-          </div>
-          <div id="maneuvers">
-            <button id="roll" aria-label="배럴 롤"><i data-icon="roll"></i><span>회전</span></button>
-            <button id="boost" aria-label="부스트"><i data-icon="boost"></i><span>부스트</span></button>
-          </div>
-          <div class="key-guide"><span><kbd>W</kbd>상승</span><span><kbd>S</kbd>급강하</span><span><kbd>A</kbd><kbd>D</kbd>선회</span></div>
-        </div>
-      </section>
-      <section id="preflight" class="layer" hidden>
-        <div class="preflight-box">
-          <span data-icon="wing"></span>
-          <p id="load-text" role="status">비행 준비 중</p>
-          <div class="loading"><i id="bar"></i></div>
-          <button id="cancel">취소</button>
-        </div>
-      </section>
-      <div id="veil" class="layer" hidden>
-        <section id="panel" role="dialog" aria-modal="true" aria-labelledby="panel-head" tabindex="-1"></section>
       </div>
-      <div id="toast" role="status"></div>
-    </main>
-    <script src="bundle.js"></script>
-  </body>
+    </section>
+    <section class="layer" id="loading" hidden>
+      <div class="load-box">
+        <span class="eyebrow"><i data-icon="wing"></i> WING DIVE</span>
+        <h2 id="place"></h2>
+        <progress id="progress" max="100" value="1"></progress>
+        <div class="spread"><span id="stage" role="status">지형 준비 중</span><b id="percent">1%</b></div>
+        <button class="link" id="cancel">돌아가기</button>
+      </div>
+    </section>
+    <section class="layer" id="hud" hidden>
+      <div id="shade"></div>
+      <div class="flight-info" id="speedInfo">
+        <span class="readout"><b id="velocity">0</b><small>km/h</small></span>
+        <span class="datum"><i data-icon="agl"></i><em id="clearance">1</em> m</span>
+        <span id="vsi" class="datum"><i data-icon="descend"></i><em id="sink">0</em> m/s</span>
+      </div>
+      <div id="heading" aria-hidden="true">
+        <div id="ticks"></div>
+        <div class="needle"></div>
+        <b id="bearing">000°</b>
+      </div>
+      <div class="actions controls">
+        <button id="toggle" class="tool" data-icon="hud" aria-label="계기 표시"></button>
+        <button id="camera" class="tool" data-icon="camera" aria-label="시점 전환"></button>
+        <button id="pause" class="tool" data-icon="pause" aria-label="일시정지"></button>
+      </div>
+      <div class="telemetry" id="telemetry">
+        <div id="glide-box"><span>활공비</span><b id="glide">–</b></div>
+        <div><span>해발</span><b id="msl">–</b><small>m</small></div>
+        <div><span>비행 시간</span><b id="timer">00:00</b></div>
+      </div>
+      <div id="aim" aria-hidden="true" hidden>
+        <i data-icon="landmark"></i>
+        <span id="range"></span>
+      </div>
+      <div id="way" hidden><i data-icon="direction"></i><span></span></div>
+      <div id="beacon" role="status" hidden></div>
+      <div id="stick" aria-label="원형 조종 스틱">
+        <div class="orbit"><span></span><span></span><span></span><span></span></div>
+        <span id="thumb"></span>
+      </div>
+      <button id="deploy" aria-label="낙하산 전개"><i data-icon="chute"></i><span>전개</span></button>
+      <div id="takeoff" hidden>
+        <div id="ledge">
+          <b id="edge-name"></b>
+          <span id="edge-alt"></span>
+          <span id="edge-wind"></span>
+        </div>
+        <button class="primary" id="jump"><i data-icon="launch"></i><span>뛰어내리기</span><i data-icon="arrow"></i></button>
+        <p id="launch-tip"></p>
+      </div>
+      <div id="tape" hidden data-no-drag>
+        <button id="transport" class="tool" data-icon="pause" aria-label="재생 일시정지"></button>
+        <output id="seek-time">00:00</output>
+        <input type="range" min="0" max="100" step="0.01" id="seek" value="0" aria-label="다시 볼 시점">
+        <output id="duration">00:00</output>
+        <button id="rate">1×</button>
+      </div>
+      <div id="meter" hidden></div>
+      <div id="sample">
+        <span id="sample-label"></span>
+        <progress max="1" value="0" id="sample-bar"></progress>
+        <button id="stop" aria-label="측정 중단" data-icon="close" class="tool"></button>
+      </div>
+    </section>
+    <div id="panel" class="layer" hidden role="dialog" aria-modal="true" aria-labelledby="panel-title"></div>
+  </main>
+  <noscript>윙다이브를 플레이하려면 자바스크립트를 켜 주세요.</noscript>
+  <script src="bundle.js"></script>
+</body>
 </html>

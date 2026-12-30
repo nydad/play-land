@@ -1,0 +1,660 @@
+#hud {
+  --inset: clamp(15px, 2.7vw, 40px);
+  --pad: max(env(safe-area-inset-top), clamp(16px, 3.4vh, 44px));
+  user-select: none;
+  touch-action: none;
+  pointer-events: auto;
+  isolation: isolate;
+  text-shadow: 0 1px 4px #001425ab;
+  --base: max(var(--inset), env(safe-area-inset-bottom));
+}
+#shade {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, #01111d75 0, #02142427 11%, transparent 24%, transparent 80%, #02121c45 100%);
+  pointer-events: none;
+}
+#game[data-state='ready'] #shade {
+  background: linear-gradient(180deg, #00122354, transparent 26%, transparent 59%, #040f1dc0);
+}
+#game[data-state='ready'] .flight-info,
+#game[data-state='ready'] #heading,
+#game[data-state='ready'] #toggle,
+#game[data-state='ready'] #deploy,
+#game[data-state='ready'] .telemetry,
+#game[data-state='ready'] #stick,
+#game[data-state='replay'] #deploy,
+#game[data-state='replay'] .telemetry,
+#game[data-state='replay'] #stick {
+  display: none;
+}
+.controls {
+  position: absolute;
+  top: var(--pad);
+  right: max(env(safe-area-inset-right), var(--inset));
+}
+#hud .tool {
+  background: #07182691;
+  border-color: #e1f3ff45;
+}
+#hud .tool > svg {
+  width: 20px;
+  height: 20px;
+}
+#hud [data-icon='pause'] > svg {
+  width: 17px;
+  height: 17px;
+}
+#hud.clean #shade,
+#hud.clean #heading,
+#hud.clean #telemetry,
+#hud.clean #aim,
+#hud.clean #speedInfo,
+#hud.clean #way {
+  display: none;
+}
+#hud.clean #stick:not(.press),
+#hud.clean #deploy,
+#hud.clean .tool {
+  opacity: 0.43;
+}
+#hud.clean .tool:hover,
+#hud.clean #deploy:hover {
+  opacity: 1;
+}
+.flight-info {
+  position: absolute;
+  left: max(env(safe-area-inset-left), var(--inset));
+  top: var(--pad);
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 18px;
+  row-gap: 9px;
+  pointer-events: none;
+}
+.readout {
+  grid-column: 1/-1;
+  line-height: 0.88;
+  display: flex;
+  align-items: end;
+  gap: 9px;
+}
+.readout b {
+  font-size: clamp(44px, 5vw, 74px);
+  letter-spacing: -0.041em;
+}
+.readout small {
+  font-size: clamp(14px, 1.4vw, 21px);
+  letter-spacing: -0.03em;
+  line-height: 1.18;
+}
+.datum {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.datum i[data-icon] {
+  width: 17px;
+  height: 17px;
+  filter: drop-shadow(0 1px 2px #12213299);
+}
+.datum em {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+#vsi.up i {
+  transform: rotate(180deg);
+}
+#hud.low .datum:has(#clearance) {
+  color: #ffc59d;
+}
+#heading {
+  position: absolute;
+  top: var(--pad);
+  left: 50%;
+  width: 226px;
+  height: 48px;
+  overflow: hidden;
+  margin-left: -113px;
+  pointer-events: none;
+  text-align: center;
+  mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
+}
+#ticks {
+  width: 250%;
+  height: 16px;
+  margin-left: -68%;
+  background:
+    repeating-linear-gradient(90deg, #eef8ffeb 0, #eef8ffeb 1px, transparent 1px, transparent 60px),
+    repeating-linear-gradient(90deg, #eef8ffac 0, #eef8ffac 1px, transparent 1px, transparent 12px) left top/100% 7px
+      no-repeat;
+  filter: drop-shadow(0 1px 3px #0115287a);
+}
+.needle {
+  width: 0;
+  height: 0;
+  border: 5px solid transparent;
+  border-top: 7px solid var(--orange);
+  margin: -16px auto 7px;
+}
+#bearing {
+  font-size: 16px;
+  letter-spacing: 0.07em;
+  position: relative;
+  background: #091d2f82;
+  padding: 2px 9px 3px;
+  border-radius: 5px;
+}
+.telemetry {
+  position: absolute;
+  bottom: var(--base);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0;
+  pointer-events: none;
+  background: #03132657;
+  border: 1px solid #e7f5fc38;
+  border-radius: 11px;
+  padding: 10px 2px;
+}
+.telemetry > div {
+  padding: 0 21px;
+  text-align: left;
+  white-space: nowrap;
+  line-height: 1;
+}
+.telemetry > div + div {
+  border-left: 1px solid #bedbe55e;
+}
+.telemetry span {
+  font-family: KR, sans-serif;
+  font-size: 11px;
+  display: block;
+  margin-bottom: 5px;
+  color: #ebf2f7;
+}
+.telemetry b {
+  display: inline-block;
+  font-size: 21px;
+  min-width: 38px;
+}
+.telemetry small {
+  font-size: 13px;
+  padding-left: 3px;
+}
+#aim,
+#way {
+  position: absolute;
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  pointer-events: none;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+#aim {
+  flex-direction: column;
+  width: 96px;
+  margin-left: -48px;
+  margin-top: -60px;
+}
+#aim i[data-icon] {
+  width: 28px;
+  height: 28px;
+  color: var(--mint);
+  fill: none;
+  filter: drop-shadow(0 1px 3px #01101d);
+}
+#aim i svg {
+  fill: #071b27a3;
+}
+#aim span,
+#way span {
+  background: #011627b5;
+  color: var(--mint);
+  border-radius: 6px;
+  font:
+    800 14px/1 Barlow,
+    KR;
+  padding: 4px 7px 5px;
+}
+#way {
+  top: calc(var(--pad) + 61px);
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--mint);
+  filter: drop-shadow(0 1px 2px #0005);
+}
+#beacon {
+  position: absolute;
+  left: 50%;
+  top: 27%;
+  transform: translateX(-50%);
+  color: white;
+  background: rgba(5, 22, 33, 0.68);
+  font-size: 14px;
+  border-radius: 8px;
+  line-height: 1;
+  padding: 10px 16px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#beacon.warn {
+  border: 1px solid #ff9969;
+  color: #ffe7d1;
+  background: #602a1aed;
+}
+#beacon.calm {
+  color: #c3ffeb;
+  background: #0e3536e6;
+}
+#stick {
+  position: absolute;
+  bottom: max(env(safe-area-inset-bottom), clamp(22px, 6vh, 76px));
+  left: max(env(safe-area-inset-left), 4.6vw);
+  width: clamp(117px, 16vmin, 172px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1.5px solid #fff9;
+  background: radial-gradient(circle, #0615251a 42%, #07171f42 65%, #0516265c 100%);
+  touch-action: none;
+  will-change: transform;
+  box-shadow:
+    inset 0 0 18px #0b36562d,
+    0 1px 10px #080e1e1a;
+}
+#stick .orbit {
+  position: absolute;
+  inset: 11%;
+  border: 1px dashed #eff8ff8f;
+  border-radius: 50%;
+}
+.orbit span {
+  position: absolute;
+  height: 5px;
+  width: 5px;
+  background: white;
+  opacity: 0.87;
+  border-radius: 50%;
+  left: 50%;
+  top: 0;
+  transform: translate(-50%, -50%);
+}
+.orbit span:nth-child(2) {
+  top: 100%;
+}
+.orbit span:nth-child(3) {
+  top: 50%;
+  left: 0;
+}
+.orbit span:nth-child(4) {
+  top: 50%;
+  left: 100%;
+}
+#thumb {
+  position: absolute;
+  inset: 31.5%;
+  border-radius: 50%;
+  background: #f9fdffd9;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 10px #08172555;
+  pointer-events: none;
+}
+#stick.press #thumb {
+  background: var(--orange);
+  border-color: #ffe5db;
+}
+#game:not(.touch) #stick:not(.press) {
+  opacity: 0.5;
+  scale: 0.77;
+}
+#deploy {
+  position: absolute;
+  bottom: max(env(safe-area-inset-bottom), clamp(28px, 7.7vh, 99px));
+  right: max(env(safe-area-inset-right), 5.1vw);
+  width: clamp(80px, 11vmin, 110px);
+  aspect-ratio: 1;
+  flex-direction: column;
+  border-radius: 50%;
+  color: white;
+  gap: 3px;
+  border: 1.5px solid #ffffffc9;
+  background: #0a223b8f;
+  box-shadow:
+    inset 0 0 0 5px #12354a33,
+    0 3px 10px #11182024;
+  touch-action: none;
+  font-size: 13px;
+}
+#deploy i[data-icon] {
+  width: 36%;
+  height: 36%;
+}
+#deploy.now {
+  background: #f05a26eb;
+}
+#takeoff {
+  position: absolute;
+  left: 50%;
+  width: min(340px, calc(100% - 36px));
+  bottom: var(--bottom);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 11px;
+}
+#jump {
+  width: 100%;
+  min-height: 59px;
+  font-size: 18px;
+}
+#launch-tip {
+  font-size: 13px;
+  color: #f5faff;
+  line-height: 1.58;
+  text-align: center;
+  word-break: keep-all;
+}
+#ledge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: fixed;
+  visibility: hidden;
+}
+#takeoff #ledge {
+  position: static;
+  visibility: visible;
+  font-size: 13px;
+  background: #091b2a83;
+  border-radius: 8px;
+  padding: 8px 14px;
+  white-space: nowrap;
+}
+#ledge span {
+  font-size: 14px;
+  line-height: 1;
+  border-left: 1px solid #ffffff54;
+  padding-left: 10px;
+}
+#edge-wind {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+#edge-wind svg {
+  display: inline;
+  width: 15px;
+  height: 15px;
+}
+#meter {
+  position: absolute;
+  top: calc(var(--pad) + 106px);
+  left: max(env(safe-area-inset-left), var(--inset));
+  font:
+    600 11px/1.5 ui-monospace,
+    monospace;
+  background: #0008;
+  padding: 5px 8px;
+  border-radius: 5px;
+  pointer-events: none;
+}
+#tape {
+  position: absolute;
+  bottom: var(--base);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #051420b0;
+  border: 1px solid #f0faff36;
+  border-radius: 12px;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(660px, calc(100% - 2 * var(--inset)));
+}
+#seek {
+  flex: 1;
+  min-width: 40px;
+  height: 35px;
+  accent-color: var(--orange);
+  touch-action: pan-x;
+}
+#rate {
+  height: 38px;
+  min-width: 40px;
+  background: #fff1;
+  border-radius: 7px;
+}
+#seek-time,
+#duration {
+  font-size: 14px;
+  min-width: 36px;
+}
+#transport.tool {
+  width: 37px;
+  height: 37px;
+  border: none;
+}
+@media (max-width: 720px), (max-height: 540px) {
+  #hud {
+    --pad: max(14px, env(safe-area-inset-top));
+    --inset: 18px;
+  }
+  #hud .tool {
+    width: 40px;
+    height: 40px;
+  }
+  #hud .tool svg {
+    width: 18px;
+    height: 18px;
+  }
+  .flight-info {
+    column-gap: 12px;
+    row-gap: 5px;
+  }
+  .datum {
+    font-size: 11px;
+    gap: 3px;
+  }
+  .datum em {
+    font-size: 16px;
+  }
+  .datum i[data-icon] {
+    width: 14px;
+    height: 14px;
+  }
+  .readout b {
+    font-size: 39px;
+  }
+  .readout small {
+    font-size: 14px;
+  }
+  #beacon {
+    top: 24%;
+    font-size: 13px;
+  }
+  .telemetry > div {
+    padding: 0 13px;
+  }
+  .telemetry {
+    padding: 8px 0;
+  }
+  .telemetry span {
+    font-size: 10px;
+    margin-bottom: 4px;
+  }
+  .telemetry b {
+    font-size: 18px;
+  }
+  #way {
+    top: calc(var(--pad) + 52px);
+  }
+}
+@media (max-width: 580px) {
+  #heading {
+    top: calc(var(--pad) + 82px);
+    width: 144px;
+    margin-left: -72px;
+  }
+  #way {
+    top: calc(var(--pad) + 122px);
+  }
+  .controls {
+    gap: 6px;
+  }
+  #beacon {
+    top: 28%;
+  }
+  #meter {
+    top: calc(var(--pad) + 76px);
+    font-size: 10px;
+    max-width: 100px;
+  }
+  #stick {
+    width: 123px;
+    bottom: max(calc(var(--base) + 65px), 13.2vh);
+    left: max(var(--left), 6.8vw);
+  }
+  #deploy {
+    width: 84px;
+    bottom: max(calc(var(--base) + 79px), 15.6vh);
+    right: max(var(--right), 7.6vw);
+  }
+  .telemetry {
+    width: auto;
+    min-width: 255px;
+    justify-content: space-around;
+    bottom: max(var(--base), 2.8vh);
+  }
+  .telemetry > div {
+    padding: 0 16px;
+  }
+  #tape {
+    gap: 7px;
+    padding: 6px;
+  }
+}
+@media (max-height: 530px) and (min-aspect-ratio: 4/5) {
+  #hud {
+    --inset: 16px;
+  }
+  #takeoff {
+    bottom: max(11px, env(safe-area-inset-bottom));
+    gap: 5px;
+    width: 279px;
+  }
+  #takeoff #ledge {
+    position: fixed;
+    visibility: hidden;
+  }
+  #launch-tip {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  #jump {
+    min-height: 45px;
+    font-size: 16px;
+  }
+  #stick {
+    width: clamp(96px, 28vh, 128px);
+    bottom: max(env(safe-area-inset-bottom), 23px);
+    left: max(env(safe-area-inset-left), 4.4vw);
+  }
+  #deploy {
+    width: 75px;
+    right: max(env(safe-area-inset-right), 5.7vw);
+    bottom: max(env(safe-area-inset-bottom), 31px);
+  }
+  .telemetry {
+    bottom: max(var(--base), 12px);
+    padding: 6px 0;
+  }
+  .telemetry > div {
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .telemetry span {
+    margin: 0;
+  }
+  .telemetry b {
+    font-size: 16px;
+    min-width: 27px;
+  }
+  .telemetry small {
+    padding: 0;
+  }
+  #meter {
+    top: calc(var(--pad) + 72px);
+  }
+  #beacon {
+    top: 23%;
+    font-size: 12px;
+  }
+}
+@media (max-width: 699px) and (max-height: 460px) {
+  .telemetry > div {
+    padding: 0 9px;
+  }
+  #glide-box {
+    display: none;
+  }
+  #heading {
+    width: 120px;
+    margin-left: -60px;
+  }
+}
+@media (max-width: 370px) {
+  #hud .tool {
+    width: 37px;
+    height: 37px;
+  }
+  #hud {
+    --inset: 13px;
+  }
+}
+
+#sample {
+  display: none;
+  position: absolute;
+  bottom: var(--base);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #041423d4;
+  border: 1px solid var(--rule);
+  border-radius: 13px;
+  gap: 3px 16px;
+  align-items: center;
+  padding: 7px 8px 7px 18px;
+  min-width: min(276px, 85vw);
+  font-size: 14px;
+  white-space: nowrap;
+}
+#sample-bar {
+  grid-row: 2;
+}
+#sample #stop {
+  grid-column: 2;
+  grid-row: 1/3;
+  width: 40px;
+  height: 40px;
+}
+#game[data-state='benchmark'] #sample {
+  display: grid;
+  grid-template-columns: 1fr auto;
+}
+#game[data-state='benchmark'] :is(#stick, #deploy, .controls, .telemetry) {
+  display: none;
+}

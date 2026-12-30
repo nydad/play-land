@@ -3,10 +3,9 @@ import { readFileSync as read, writeFileSync as write, mkdirSync, readdirSync, c
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { regions } from '../src/flight/regions.js';
-import { PILOT_FILES, QUARTER_FILES, KIT_FILES } from '../src/flight/pilot-canvas.js';
-import { TERRAIN_FILES } from '../src/flight/landscape.js';
-import { SOUND_FILES } from '../src/flight/sound.js';
+import { BIOMES, MATERIALS, MUSIC, reliefFile } from '../src/sim/biomes.js';
+import { KIT_FILES, SUITS } from '../src/flight/pilot-canvas.js';
+import { canvasFiles } from '../src/sim/aviator-canvas.js';
 process.chdir(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'));
 const site = process.env.PLAY_LAND_SITE === '1';
 const dev = !site && process.argv.includes('--debug');
@@ -16,7 +15,7 @@ const out = flag < 0 ? 'dist' : path.resolve(process.argv[flag + 1]);
 const hash = (data) => createHash('sha256').update(data).digest('hex').slice(0, 12);
 const bundle = async (file, more = {}) => {
   const { outputFiles } = await build({
-    entryPoints: ['src/flight/' + file],
+    entryPoints: ['src/sim/' + file],
     bundle: true,
     platform: 'browser',
     format: 'iife',
@@ -33,32 +32,36 @@ const bundle = async (file, more = {}) => {
   });
   return outputFiles[0].text;
 };
-const worker = await bundle('soft-worker.js');
+const worker = await bundle('worker.js');
 const js = await bundle('main.js', { __WING_WORKER__: JSON.stringify(worker) });
-const css = ['title', 'panels', 'cockpit', 'visor']
-  .map((name) => read('src/flight/' + name + '.css', 'utf8'))
-  .join('\n');
+const css = ['title', 'panels', 'instruments'].map((name) => read('src/sim/' + name + '.css', 'utf8')).join('\n');
 const html = read('index.html', 'utf8');
 const files = [
   'icon.svg',
   'anton.woff2',
   'numbers.woff2',
-  'racing.woff2',
   'kr.otf',
-  'wing-wide.webp',
-  'wing-tall.webp',
-  ...regions.map((r) => r.file),
-  ...PILOT_FILES,
-  ...QUARTER_FILES,
+  'exit-wide.webp',
+  'exit-tall.webp',
+  ...BIOMES.map((b) => b.sky),
+  ...BIOMES.map((b) => reliefFile(b.id)),
   ...KIT_FILES,
-  ...TERRAIN_FILES,
-  ...SOUND_FILES,
+  ...SUITS.flatMap((s, i) => canvasFiles(i)),
+  ...MATERIALS,
+  ...MUSIC,
 ];
 const licenses = readdirSync('licenses')
   .sort()
   .map((f) => read('licenses/' + f, 'utf8'))
   .join('\n\n');
-const types = { webp: 'image/webp', woff2: 'font/woff2', otf: 'font/otf', mp3: 'audio/mpeg', svg: 'image/svg+xml' };
+const types = {
+  bin: 'application/octet-stream',
+  webp: 'image/webp',
+  woff2: 'font/woff2',
+  otf: 'font/otf',
+  mp3: 'audio/mpeg',
+  svg: 'image/svg+xml',
+};
 const style = site ? 'ui-' + hash(css) + '.css' : 'ui.css';
 const script = site ? 'game-' + hash(js) + '.js' : 'bundle.js';
 if (flag < 0) rmSync(out, { recursive: true, force: true });
@@ -70,9 +73,9 @@ write(path.join(out, script), js);
 let page = html.replace('href="ui.css"', 'href="' + style + '"').replace('src="bundle.js"', 'src="' + script + '"');
 if (site) {
   const share = [
-    '<meta name="description" content="윙슈트를 펼치고 절벽에서 다이빙! 다리 밑을 스치고 빌딩 사이로 날아 여덟 코스의 비행 기록에 도전하세요.">',
+    '<meta name="description" content="절벽에서 뛰어내려 능선을 타고 활공하세요. 여덟 지형에서 1인칭과 쿼터뷰로 즐기는 3D 윙슈트 시뮬레이션.">',
     '<meta property="og:title" content="윙다이브 · WING DIVE">',
-    '<meta property="og:description" content="빙하 협곡에서 마천루까지, 손끝으로 조종하는 3D 윙슈트 비행">',
+    '<meta property="og:description" content="이륙부터 낙하산 착륙까지, 직접 조종하는 윙슈트 자유 비행">',
     '<meta property="og:image" content="https://nydad.github.io/play-land/wing-dive/og.jpg">',
     '<meta property="og:image:width" content="1120">',
     '<meta property="og:image:height" content="560">',

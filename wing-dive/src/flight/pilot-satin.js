@@ -358,7 +358,7 @@ void main(){
  #endif
  lit*=ao;
  lit-=.138*max(vec3(0.),lit-.954);
- lit=mix(lit,c*(1.2+pose.w*.46),light);
+ lit=mix(lit,c*1.2,light);
  gl_FragColor=vec4(lit,1.);
 }
 `;

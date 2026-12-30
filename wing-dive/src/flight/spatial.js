@@ -1,7 +1,7 @@
 import { clamp, smooth } from '../math.js';
 
 // Positive yaw and bank point right. A pilot flies towards -Z. The same frame
-// drives world projection, the line of sight, and both sets of wingtip trails.
+// drives world projection, the line of sight and the contact probes.
 export function axes(yaw, pitch, bank, m = {}) {
   const a = Math.cos(yaw),
     b = Math.sin(yaw),
@@ -37,8 +37,6 @@ export function project(cam, x, y, z, w, h, out = {}) {
 export function wristFlutter(wind, side, t) {
   return wind * (Math.sin(t * (side < 0 ? 9.2 : 8.4)) + 0.48 * Math.sin(t * (side < 0 ? 19.3 : 23.1)));
 }
-
-export const incidence = (p) => p.pitch + 0.11 + 0.11 * p.flare - 0.055 * p.tuck;
 
 // The shader in pilot-satin.js bends opposite wings asymmetrically when
 // banking. Express the two wrist positions as centre +/- half span. Both

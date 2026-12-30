@@ -8,14 +8,14 @@
 | 게임 | 폴더 | 한 줄 | 플레이 |
 | --- | --- | --- | --- |
 | 참치랜드 (Tuna Land) | [tuna-land/](tuna-land/) | 참치를 잡아 손질하고 팔아서 작은 캠프를 참치랜드로 키우는 3D 아케이드 경영 게임 | <https://nydad.github.io/play-land/tuna-land/> · <https://tuna-land.web.app/> (Firebase) |
-| 윙다이브 (WING DIVE) | [wing-dive/](wing-dive/) | 여덟 코스에서 링을 통과하고 협곡과 도시를 누비는 3D 윙슈트 비행 | [웹에서 플레이](https://nydad.github.io/play-land/wing-dive/) |
+| 윙다이브 (WING DIVE) | [wing-dive/](wing-dive/) | 절벽에서 뛰어내려 윙슈트로 능선을 타고 낙하산으로 착륙하는 3D 자유 비행 게임 | [웹에서 플레이](https://nydad.github.io/play-land/wing-dive/) |
 | 도토리 수비대 (Acorn Guard) | [acorn-guard/](acorn-guard/) | 가을 숲에서 도토리를 줍고 초소를 키우는 3D 타워 디펜스. 3.0.9부터 스무 스테이지·120웨이브다. 네 굴에서 합류하는 길을 지키고 마지막 대왕 곰을 막는다 | <https://nydad.github.io/play-land/acorn-guard/> · [안드로이드 APK(게임 하나)](https://nydad.github.io/play-land/apk/acorn-guard.apk) · <https://acorn-defense.web.app/> (Firebase) |
 
 ## 윙다이브
 
 [비행 시작](https://nydad.github.io/play-land/wing-dive/) · [조작법과 개발 안내](wing-dive/README.md)
 
-비행 중 카메라 버튼으로 추적, 1인칭, 쿼터뷰를 오간다. 원형 스틱으로 선회하고, 아래로 밀어 급강하한 뒤 위로 당겨 고도를 되찾는다. 링 중앙과 다리 아래를 통과하거나 수면을 스치며 부스트를 충전한다. 코스 8개와 슈트 6종을 처음부터 선택할 수 있고 코스별 최단 시간과 최고 점수를 기기에 저장한다.
+가상의 이륙 지점 여덟 곳 중 한 곳을 골라 **비행 시작**을 누른 뒤, 절벽 끝에서 **뛰어내리기**를 누른다. 왼쪽 원형 스틱을 위로 밀어 급강하하고 아래로 당겨 고도를 되찾는다. 좌우로 기울여 선회하고 카메라 버튼으로 1인칭과 쿼터뷰를 오간다. 낙하산이 펼쳐지면 착륙장 중심을 향해 방향을 조절한다. 결과 화면에서 방금 끝낸 비행을 다시 볼 수 있다. 지점별 최장 활공 시간과 최소 착륙 오차는 기기에 저장된다.
 
 ## 허브에서 제외한 게임
 
@@ -65,7 +65,7 @@ npm test                                    # site-dist/를 /play-land/ 아래�
 | `manifest.webmanifest`, `icon.svg`, `icon-*.png`, `apple-touch-icon.png` | 'play land' 앱(`display: standalone`, 범위 `./`) |
 | `sw.js` | 사이트의 서비스 워커 하나(캐시 `play-land-v1`). 첫 줄의 `build …`는 받아 두는 파일 전체의 해시다 |
 | `acorn-guard/`, `tuna-land/` | 사이트용 게임 빌드(`PLAY_LAND_SITE=1`, Vite). 페이지가 허브의 매니페스트를 가리키고, 메뉴에 `← play land` 단추가 있다 |
-| `wing-dive/` | 윙다이브 사이트 빌드. `PLAY_LAND_SITE=1`로 해시가 붙은 스크립트와 스타일, 코스별 파일을 만들고 허브의 서비스 워커에 연결한다. |
+| `wing-dive/` | 윙다이브 사이트 빌드. `PLAY_LAND_SITE=1`로 해시가 붙은 스크립트와 스타일을 만들고 지점별 지형 파일을 복사한 뒤 허브의 서비스 워커에 연결한다. |
 | `acorn-guard/sw.js` | v2.0이 깔아 둔 게임 전용 서비스 워커를 물리는 사본(`hub/acorn-guard-sw.js`) |
 | `apk/` | APK 파일(있을 때만) |
 | `.nojekyll` | Jekyll 끄기 |
@@ -75,7 +75,7 @@ npm test                                    # site-dist/를 /play-land/ 아래�
 - 소스 브랜치에는 APK를 넣지 않는다. 공개용 두 파일은 `hub/apk/` 또는 `PLAY_LAND_APK_DIR`에서 사이트 빌드로 복사한다. gh-pages와 GitHub 릴리스에 같은 서명본을 올리는 순서는 [배포 절차](acorn-guard/docs/DEPLOY.md)의 "play land 사이트(GitHub Pages)"에 있다.
 - `hub/scripts/deploy-pages.sh`로 배포한다. 기본 배포는 허브와 목록에 있는 세 게임, APK를 갱신하고 그 외 폴더는 그대로 둔다. 개별 배포는 선택한 게임과 허브 공용 파일만 교체한다. 배포 직전 목록의 순서와 오프라인 파일, 변경 경로를 검사한다.
 - 기존 개별 주소의 게임은 전용 옵션(`--web-only`, `--k-ipsi`, `--yuga`)으로 지정할 때만 따로 빌드해 배포한다. 이 경우에도 허브의 세 카드와 오프라인 설치 대상은 그대로 유지한다.
-- 윙다이브와 허브만 올릴 때는 저장소 루트에서 `hub/scripts/deploy-pages.sh --dry-run --wing-dive 1.0.2 "변경 요약"`으로 먼저 확인한다. 게임 버전은 `wing-dive/package.json`에 맞춘다. `--dry-run`을 빼면 공개 중인 다른 게임과 APK를 유지한 채 GitHub Pages에 올린다.
+- 윙다이브와 허브만 올릴 때는 저장소 루트에서 `hub/scripts/deploy-pages.sh --dry-run --wing-dive 2.0.0 "변경 요약"`으로 먼저 확인한다. 게임 버전은 `wing-dive/package.json`에 맞춘다. `--dry-run`을 빼면 공개 중인 다른 게임과 APK를 유지한 채 GitHub Pages에 올린다.
 - Firebase 허브(`play-land.web.app`)는 전처럼 로그인한 PC에서 따로 올린다: 저장소 뿌리에서 `firebase deploy --only hosting:play-land --project nydad-labs`(`firebase.json`이 `site-dist/`를 올리고 `apk/`는 Pages로 돌린다). Pages와 같은 판을 올리려면 배포가 끝난 뒤 `site-dist/`를 비우고 `git archive origin/gh-pages | tar -x -C site-dist`로 gh-pages의 파일을 풀어 올린다.
 - 아이콘은 `hub/icon.svg`에서 `npm run icons`로 다시 그린다. 허브 스크린숏은 `npm run shots -- <폴더>`.
 

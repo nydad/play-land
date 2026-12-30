@@ -1,6 +1,8 @@
 // A small z-buffer for devices with no usable GPU. The caller owns all memory.
 // Input batches are identical to the WebGL version. Texture coordinates use
 // perspective correction. Haze and the static light field are per vertex.
+#include <wasm_simd128.h>
+
 typedef unsigned int U;
 typedef unsigned char Byte;
 #define EXPORT(name) __attribute__((export_name(#name)))
@@ -13,8 +15,13 @@ typedef unsigned char Byte;
 typedef struct {
     float x, y, z, u, v, r, g, b, mat;
 } Vertex;
+// Each interpolation advances two vectors. The first holds reciprocal
+// depth and perspective-correct coordinates, the second the RGB lighting.
+// The last lane of each vector is unused. No change to the vertex ABI.
+typedef float Vec4 __attribute__((vector_size(16),aligned(4)));
 typedef struct {
-    float d, u, v, r, g, b;
+    union { struct { float d, u, v; }; Vec4 uvz; };
+    Vec4 col;
 } Attr;
 typedef struct {
     float x, y;
@@ -36,7 +43,7 @@ static View *cam;
 static U *fb;
 static float *depth;
 static int width, height;
-static Tex tex[4][5];
+static Tex tex[5][7];
 static float offX, offY;
 static U instance;
 
@@ -72,7 +79,6 @@ static inline void divide(Point *p){
     p->y=offY+p->y*id;
 }
 static inline void transform(Point *o,const Vertex *v, int material){
-    if(o->stamp==instance)return;
     o->stamp=instance;
     const float x=v->x-cam->x, y=v->y-cam->y, z=v->z-cam->z;
     const float p=(x*cam->rx+y*cam->ry+z*cam->rz)*cam->hf;
@@ -82,89 +88,124 @@ static inline void transform(Point *o,const Vertex *v, int material){
     o->y=q;
     o->mask=(d<NEAR)|((p<-offX*d)<<1)|((p>offX*d)<<2)
         |((q<-offY*d)<<3)|((q>offY*d)<<4)|((d>cam->fog*1.18f)<<5);
-    const float fd=SAT(d/cam->fog);
-    const float t=fd*(1.58f-.58f*fd);
+    const float fd=SAT(d/(cam->fog*1.38f));
+    const float t=fd*(1.76f-.76f*fd);
     const float flow=material==2?cam->time*.29f:(material==3&&v->mat>=16?cam->time*.64f:0.f);
-    o->a=(Attr){d,v->u,v->v+flow,MIX(v->r,cam->hr,t),MIX(v->g,cam->hg,t),MIX(v->b,cam->hb,t)};
+    o->a=(Attr){.uvz={d,v->u,v->v+flow,0.f},.col=(Vec4){MIX(v->r,cam->hr,t),MIX(v->g,cam->hg,t),MIX(v->b,cam->hb,t),v->mat}};
     if(!(o->mask&1))divide(o);
 }
 static inline int ceil32(float a){
     return (int)__builtin_ceilf(a-.5f);
 }
 static inline void advance(Attr *v,const Attr *step,float n){
-    v->d+=n*step->d;
-    v->u+=n*step->u;
-    v->v+=n*step->v;
-    v->r+=n*step->r;
-    v->g+=n*step->g;
-    v->b+=n*step->b;
+    // Preserve the horizontal-then-vertical add order. Reassociation
+    // can otherwise move a sample into a neighbouring texel.
+#pragma clang fp reassociate(off)
+    v->uvz+=n*step->uvz;
+    v->col+=n*step->col;
 }
 static inline Attr gradient(const Attr *a,const Attr *b,const Attr *c,float ab,float ac){
 #define GR(field) ((b->field-a->field)*ab+(c->field-a->field)*ac)
-    return (Attr){GR(d),GR(u),GR(v),GR(r),GR(g),GR(b)};
+    return (Attr){.uvz=GR(uvz),.col=GR(col)};
 #undef GR
 }
-static inline U pixel(float r,float g,float b){
-    return 0xff000000 | (U)MIN(255.f,r) | ((U)MIN(255.f,g)<<8) | ((U)MIN(255.f,b)<<16);
+// Saturating narrowing clamps the RGB channels to the byte range.
+static inline U pixel(Vec4 c){
+    const v128_t packed=wasm_i32x4_trunc_sat_f32x4((v128_t)c);
+    const v128_t half=wasm_i16x8_narrow_i32x4(packed,packed);
+    const v128_t bytes=wasm_u8x16_narrow_i16x8(half,half);
+    return 0xff000000 | wasm_i32x4_extract_lane(bytes,0);
 }
-static inline void scan(int lo,int hi,float startX,float endX,float slopeA,float slopeB,
-    const Point *p, const Attr *dh, const Attr *dv, int material, int tile, int level){
-    if(hi<=lo)return;
-    const int slot=material==0?(tile==1):material==1?2:material==2||tile>=16?1:3;
+// Dispatch once per triangle. Material specialization removes town UVs,
+// transparency and unrelated lighting branches from the terrain hot loop.
+static inline __attribute__((always_inline)) void spans(int lo,int hi,int half,
+    const Point *restrict a, const Point *restrict b, const Attr *restrict dh, const Attr *restrict dv,
+    float x1,float x2,float y1,float y2,float det,float slope,int material,int tile,int level){
+    const int slot=material==0?tile==2?4:tile==1?1:0:material==1?2:material==2?4:3;
     const Tex sample=tex[slot][level];
+    const U *debris=tex[1][level].image;
+    const Tex detail=tex[4][MIN(6,level+2)];
     const int mask=sample.size-1;
     const int town=material==3&&tile<16;
-    float mul=sample.size;
+    const float mul=sample.size;
     const int tx=(tile&3)*(sample.size>>2);
     const int ty=(3-(tile>>2))*(sample.size>>2);
-    const float fogScale=1.f/cam->fog;
-    for(int y=lo;y<hi;y++){
-        const int left=MAX(0,ceil32(startX));
-        const int right=MIN(width,ceil32(endX));
-        startX+=slopeA;
-        endX+=slopeB;
-        if(left>=right)continue;
-        Attr a=p->a;
-        advance(&a,dh,left+.5f-p->x);
-        advance(&a,dv,y+.5f-p->y);
-        int end=width*y+right;
-        for(int i=width*y+left;i<end;i++,advance(&a,dh,1.f)){
-            if(a.d<=depth[i])continue;
-            float d=1.f/a.d;
-            float u=a.u*d, v=a.v*d;
-            int s,t;
-            if(town) {
-                s=tx+(int)((.00325f+.2435f*(u-__builtin_floorf(u)))*mul);
-                t=ty+(int)((.24675f-.2435f*(v-__builtin_floorf(v)))*mul);
-            }else{
-                s=((int)__builtin_floorf(u*mul))&mask;
-                t=((int)__builtin_floorf(-v*mul))&mask;
+    const float fog=cam->fog,fogScale=1.f/fog;
+    for(int lower=0;lower<2;lower++){
+        const int start=lower?half:lo,stop=lower?hi:half;
+        if(stop<=start)continue;
+        const Point *edge=lower?b:a;
+        const float side=lower?(x2-x1)/(y2-y1):x1/y1;
+        const float l=a->x+(start+.5f-a->y)*slope;
+        const float r=edge->x+(start+.5f-edge->y)*side;
+        const float slopeA=det>0.f?slope:side;
+        const float slopeB=det>0.f?side:slope;
+        float startX=det>0.f?l:r;
+        float endX=det>0.f?r:l;
+        for(int y=start;y<stop;y++){
+            const int left=MAX(0,ceil32(startX));
+            const int right=MIN(width,ceil32(endX));
+            startX+=slopeA;
+            endX+=slopeB;
+            if(left>=right)continue;
+            Attr attr=a->a;
+            advance(&attr,dh,left+.5f-a->x);
+            advance(&attr,dv,y+.5f-a->y);
+            int end=width*y+right;
+            for(int i=width*y+left;i<end;i++,advance(&attr,dh,1.f)){
+                if(attr.d<=depth[i])continue;
+                float d=1.f/attr.d;
+                float u=attr.u*d, v=attr.v*d;
+                int s,t;
+                if(town) {
+                    s=tx+(int)((.00325f+.2435f*(u-__builtin_floorf(u)))*mul);
+                    t=ty+(int)((.24675f-.2435f*(v-__builtin_floorf(v)))*mul);
+                }else{
+                    s=((int)__builtin_floorf(u*mul))&mask;
+                    t=((int)__builtin_floorf(-v*mul))&mask;
+                }
+                const U col=sample.image[t*sample.size+s];
+                if(material==1&&!(col&0x80000000))continue;
+                const float red=(float)(int)(col&255),green=(float)(int)((col>>8)&255);
+                const float contrast=MAX(0.f,1.f-d*fogScale*1.25f);
+                U final;
+                if(material==0){
+                    float grain=(green-(tile==1?134.f:tile==2?126.f:151.f))*(tile==1?.0056f:tile==2?.0016f:.0069f);
+                    // Vertices on a cliff edge can have very different slopes.
+                    // Interpolate the two material weights in the free SIMD lane.
+                    if(tile==3){
+                        const float gravel=(float)(int)((debris[t*sample.size+s]>>8)&255);
+                        grain=MIX(grain,(gravel-134.f)*.0056f,SAT(attr.col[3]));
+                    }
+                    if(d<22.f && tile!=2){
+                        const int size=detail.size, mask=size-1;
+                        const int x=((int)__builtin_floorf(u*(size*5)))&mask;
+                        const int y=((int)__builtin_floorf(-v*(size*5)))&mask;
+                        const float fine=(float)(int)((detail.image[y*size+x]>>8)&255);
+                        grain+=(fine-141.f)*.00375f*(1.f-d/22.f);
+                    }
+                    final=pixel(attr.col*MAX(.05f,1.f+contrast*grain));
+                }else if(material==2||tile>=16){
+                    float white=SAT((green-139.f)*.022f);
+                    white=contrast*(white*.68f+(red-128.f)*.00165f);
+                    final=pixel(MIX(attr.col,((Vec4){244.f,255.f,255.f,0.f}),white));
+                }else{
+                    const float c=contrast*(material==1?.0042f:.00393f);
+                    const float q=1.f-contrast;
+                    const v128_t raw=wasm_i32x4_splat(col&0xffffff);
+                    const v128_t bytes=wasm_u16x8_extend_low_u8x16(raw);
+                    const Vec4 rgb=(Vec4)wasm_f32x4_convert_i32x4(wasm_u32x4_extend_low_u16x8(bytes));
+                    final=pixel(attr.col*(q+rgb*c));
+                }
+                // A thin, translucent far band hides range changes against the
+                // sky panorama. Z testing stays opaque.
+                if(d>fog*.65f){
+                    const float fade=SAT((1.f-d*fogScale)*2.86f);
+                    final=(final&0xffffff)|((U)(int)(fade*255.f)<<24);
+                }
+                fb[i]=final;
+                depth[i]=attr.d;
             }
-            const U col=sample.image[t*sample.size+s];
-            if(material==1&&!(col&0x80000000))continue;
-            const float red=(float)(col&255),green=(float)((col>>8)&255),blue=(float)((col>>16)&255);
-            const float contrast=MAX(0.f,1.f-d*fogScale*1.25f);
-            U final;
-            if(material==0){
-                const float k=1.f+contrast*((green-123.f)*(tile==1?.0049f:.0069f));
-                final=pixel(a.r*k,a.g*k,a.b*k);
-            }else if(material==2||tile>=16){
-                float white=SAT((green-139.f)*.022f);
-                white=contrast*(white*.68f+(red-128.f)*.00165f);
-                final=pixel(MAX(0.f,MIX(a.r,244.f,white)),MIX(a.g,255.f,white),MIX(a.b,255.f,white));
-            }else{
-                const float c=contrast*(material==1?.0042f:.00393f);
-                const float q=1.f-contrast;
-                final=pixel(a.r*(q+red*c),a.g*(q+green*c),a.b*(q+blue*c));
-            }
-            // A thin, translucent far band hides range changes against the
-            // course panorama. It affects silhouettes only, not z testing.
-            if(d>cam->fog*.65f){
-                const float fade=SAT((1.f-d*fogScale)*2.86f);
-                final=(final&0xffffff)|((U)(fade*255.f)<<24);
-            }
-            fb[i]=final;
-            depth[i]=a.d;
         }
     }
 }
@@ -186,18 +227,11 @@ static void triangle(Point *a, Point *b, Point *c, int mat, int tile){
     int half=MIN(hi,MAX(lo,ceil32(b->y)));
     const float slope=x2/y2;
     const float z=3.f/(a->a.d+b->a.d+c->a.d);
-    const float lod=z*(mat==1?13.f:mat==3?11.f:mat==2?24.f:12.f)/cam->hf;
-    const int level=(lod>1.75f)+(lod>3.65f)+(lod>7.6f)+(lod>14.5f);
-    for(int i=0;i<2;i++){
-        const int start=i?half:lo,end=i?hi:half;
-        if(end<=start)continue;
-        const Point *k=i?b:a;
-        const float side=i?(x2-x1)/(y2-y1):x1/y1;
-        const float l=a->x+(start+.5f-a->y)*slope;
-        const float r=k->x+(start+.5f-k->y)*side;
-        if(det>0.f)scan(start,end,l,r,slope,side,a,&dx,&dy,mat,tile,level);
-        else scan(start,end,r,l,side,slope,a,&dx,&dy,mat,tile,level);
-    }
+    const float lod=z*(mat==1?18.f:mat==3?15.f:27.f)/cam->hf;
+    const int level=(lod>1.75f)+(lod>3.65f)+(lod>7.6f)+(lod>14.5f)+(lod>30.f)+(lod>62.f);
+    if(mat==0)spans(lo,hi,half,a,b,&dx,&dy,x1,x2,y1,y2,det,slope,0,tile,level);
+    else if(mat==1)spans(lo,hi,half,a,b,&dx,&dy,x1,x2,y1,y2,det,slope,1,tile,level);
+    else spans(lo,hi,half,a,b,&dx,&dy,x1,x2,y1,y2,det,slope,mat,tile,level);
 }
 static Point intersect(Point *hidden,Point *visible){
     // Invert the perspective divide of the one visible endpoint.
@@ -206,23 +240,30 @@ static Point intersect(Point *hidden,Point *visible){
     Point p;
     p.x=MIX(hidden->x,(visible->x-offX)*d,t);
     p.y=MIX(hidden->y,(visible->y-offY)*d,t);
-    p.a=(Attr){NEAR,MIX(hidden->a.u,visible->a.u*d,t),MIX(hidden->a.v,visible->a.v*d,t),
-      MIX(hidden->a.r,visible->a.r,t),MIX(hidden->a.g,visible->a.g,t),MIX(hidden->a.b,visible->a.b,t)};
+    p.a=(Attr){.uvz={NEAR,MIX(hidden->a.u,visible->a.u*d,t),MIX(hidden->a.v,visible->a.v*d,t),0.f},
+      .col=MIX(hidden->a.col,visible->a.col,t)};
     p.mask=0; p.stamp=instance;
     divide(&p);
     return p;
 }
-EXPORT(render)
-void render(Vertex *src, Point *points, const U *index, U count, int mat){
-    instance++;
+static inline void triangles(Vertex *src, Point *points, const U *index, U count, int mat){
     for(U i=0;i<count;i+=3){
         U ia=index[i],ib=index[i+1],ic=index[i+2];
         Point *a=points+ia,*b=points+ib,*c=points+ic;
-        transform(a,&src[ia],mat);
-        transform(b,&src[ib],mat);
-        transform(c,&src[ic],mat);
+        if(a->stamp!=instance)transform(a,&src[ia],mat);
+        if(b->stamp!=instance)transform(b,&src[ib],mat);
+        if(c->stamp!=instance)transform(c,&src[ic],mat);
         if(a->mask&b->mask&c->mask)continue;
-        const int tile=mat==0?(src[ia].mat+src[ib].mat+src[ic].mat>1.5f):(int)src[ia].mat;
+        int tile;
+        if(mat==0){
+            const float a0=src[ia].mat, b0=src[ib].mat, c0=src[ic].mat;
+            const float sum=a0+b0+c0;
+            const int sea=(a0>1.f)+(b0>1.f)+(c0>1.f);
+            tile=sea>=2?2:sea?1:sum<=.012f?0:sum>=2.988f?1:3;
+        }else tile=(int)src[ia].mat;
+        if(mat==0 && !((a->mask|b->mask|c->mask)&1)){
+            if((b->x-a->x)*(c->y-a->y) >= (c->x-a->x)*(b->y-a->y))continue;
+        }
         if(!((a->mask|b->mask|c->mask)&1)){
             triangle(a,b,c,mat,tile);
             continue;
@@ -243,5 +284,27 @@ void render(Vertex *src, Point *points, const U *index, U count, int mat){
             Point q=intersect(hidden[1],visible[0]);
             triangle(&p,&q,visible[0],mat,tile);
         }
+    }
+}
+EXPORT(render)
+void render(Vertex *src, Point *points, const U *index, U count, int mat){
+    instance++;
+    triangles(src,points,index,count,mat);
+}
+
+// A survey uses the same conservative 4 x 4 block mask as WebGL. Reuse
+// transformed seam vertices for all visible runs within the same patch.
+EXPORT(relief)
+void relief(Vertex *src,Point *points,const U *index,U count,const U *offsets,U blocks){
+    instance++;
+    if(blocks==65535u){
+        triangles(src,points,index,count,0);
+        return;
+    }
+    while(blocks){
+        const U start=__builtin_ctz(blocks);
+        const U end=start+__builtin_ctz(~(blocks>>start));
+        triangles(src,points,index+offsets[start],offsets[end]-offsets[start],0);
+        blocks&=~((1u<<end)-1u);
     }
 }

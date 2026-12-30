@@ -109,6 +109,28 @@ const acornWinter = page => page.getByRole('button', { name: /^지난 이야기 
 const acornTitle = page => acornWinter(page).waitFor({ timeout: 180000 });
 const tunaReady = page => page.waitForFunction(() => document.getElementById('btn-start')?.disabled === false, null, { timeout: 180000 });
 const hubButton = page => page.getByRole('button', { name: '← play land' });
+async function wingSite(page, index) {
+  await page.locator('#choose').click();
+  await imagesLoaded(page);
+  const button = page.locator(`[data-site="${index}"]`);
+  const site = {
+    name: await button.locator('b').textContent(),
+    altitude: await button.locator('em').textContent(),
+    available: await page.locator('[data-site]:enabled').count(),
+  };
+  await button.click();
+  return site;
+}
+// Check the selected summit against the takeoff screen after the renderer's first frame.
+async function wingReady(page, { name, altitude }, view) {
+  await page.locator('#play').click();
+  await page.locator('#game[data-state="ready"] #jump, #panel[data-kind="fault"]').waitFor();
+  if (await page.locator('#game[data-state="fault"]').isVisible())
+    throw Error(`${name}: ${await page.locator('#panel-title').textContent()} (${await page.locator('#stage').textContent()})`);
+  check(`${name}: ready at the cliff in ${view} view`, await page.locator('#scene').isVisible()
+    && await page.locator('#edge-name').textContent() === name && await page.locator('#edge-alt').textContent() === altitude
+    && await page.locator(`#hud[data-view="${view}"] #jump`).isVisible());
+}
 
 try {
   await section('site files', async () => {
@@ -138,11 +160,12 @@ try {
     const diveFiles = listed.filter(url => url.startsWith('./wing-dive/'));
     const divePage = readFileSync(path.join(dist, 'wing-dive', 'index.html'), 'utf8');
     const diveLinks = [...divePage.matchAll(/(?:src|href)="((?:game|ui)-[0-9a-f]{12}\.(?:js|css))"/g)].map(m => m[1]);
-    check('윙다이브 page, styles, renderer, courses, rider and audio are stored without the standalone build',
-      divePage.includes('class="hub-back" href="../"') && diveLinks.length === 2 &&
-      ['', 'card.webp', ...diveLinks, ...wingAssets]
-        .every(file => diveFiles.includes('./wing-dive/' + file)) &&
-      !diveFiles.some(file => /riders\.webp|wishes\.mp3|og\.jpg|WingDive\.html/.test(file)) && !existsSync(path.join(dist, 'wing-dive', 'WingDive.html')));
+    const required = ['', 'card.webp', ...diveLinks, ...wingAssets].map(file => './wing-dive/' + file);
+    const missing = required.filter(file => !diveFiles.includes(file));
+    const extra = diveFiles.filter(file => !required.includes(file));
+    check('윙다이브 stores only the site build, terrain, suits, sound and licenses',
+      divePage.includes('class="hub-back" href="../"') && diveLinks.length === 2 && !missing.length && !extra.length
+      && !existsSync(path.join(dist, 'wing-dive', 'WingDive.html')), JSON.stringify({ missing, extra }));
     const manifest = readFileSync(path.join(dist, 'manifest.webmanifest'), 'utf8');
     check('unlisted games stay out of hub cards and metadata', !/고스트 슬러거|학부모 1회차|육아 1회차|ghost-slugger|k-ipsi|yuga|snow-rush|스노우 러시/.test(hubPage + manifest));
     check('offline list contains only hub files and the three listed games', listed.every(entry => {
@@ -185,7 +208,8 @@ try {
         card.name === name && !!card.line && card.version === 'v' + versionOf(game) && card.image > 0, JSON.stringify(card));
       check(`${name} card: 플레이 goes to ./${game}/`, card.play === base + game + '/' && card.playText === '플레이', card.play);
     });
-    check('윙다이브 card: English name WING DIVE', cards[1]?.en === 'WING DIVE', String(cards[1]?.en));
+    check('윙다이브 card: English name and simulation category', cards[1]?.en === 'WING DIVE'
+      && await page.locator('.wing-dive .meta span').first().textContent() === '3D 윙슈트 시뮬레이션');
     const banner = await page.$eval('.wing-dive .banner', el => {
       const img = el.querySelector('img').getBoundingClientRect(); // inside the banner's bottom border
       return { w: el.clientWidth, h: el.clientHeight, iw: img.width, ih: img.height };
@@ -297,53 +321,72 @@ try {
       await page.goto(base);
       await page.locator('.wing-dive .play').click();
       await page.waitForURL(base + 'wing-dive/');
-      await page.locator('#settings').click();
-      await page.locator('[data-opt="low"]').click();
-      await page.locator('#ok').click();
+      const first = await wingSite(page, 1);
+      check('eight jump sites and their previews open offline', first.available === 8);
       await page.locator('#kits').click();
       await imagesLoaded(page);
       check('six wingsuits are immediately wearable offline', await page.locator('[data-kit]:enabled').count() === 6);
       await page.locator('[data-kit="2"]').click();
       await page.locator('#ok').click();
-      await page.locator('#play').click();
-      await page.waitForSelector('#game[data-state="flying"] #scene');
-      await page.waitForFunction(() => Number(document.querySelector('#velocity').textContent) > 145 &&
-        Number(document.querySelector('#score').textContent.replace(/,/g, '')) > 0);
-      check('윙다이브 flies through the first ring offline', await page.locator('#passed').textContent() === '1');
-      await page.keyboard.press('Space');
-      await page.waitForSelector('#roll.cooling');
-      await page.keyboard.press('Shift');
-      await page.waitForSelector('#boost.lit');
+      await page.locator('#title #settings').click();
+      await page.locator('[data-key="music"]').click();
+      await page.locator('[data-gain="0.65"]').click();
+      await page.locator('#ok').click();
+      await page.locator('#views [data-view="first"]').click();
+      check('title offers helmet and quarter views', await page.locator('#views [data-view="first"][aria-pressed=true]').isVisible()
+        && await page.locator('#views [data-view="quarter"][aria-pressed=false]').isVisible());
+      await wingReady(page, first, 'first');
+      await page.locator('#jump').click();
+      await page.locator('#game[data-state="flying"] #hud[data-phase="flight"] #deploy').waitFor();
+      await page.waitForFunction(() => Number(document.querySelector('#velocity').textContent) > 60);
+      check('the pilot accelerates and clears the cliff offline', await page.locator('#velocity').isVisible()
+        && Number((await page.locator('#clearance').textContent()).replace(/,/g, '')) > 10);
       await page.locator('#camera').click();
-      await page.waitForSelector('#helmet:not([hidden])');
-      check('wing roll, boost and helmet view work offline', await page.locator('#helmet').isVisible());
-      await page.locator('#camera').click();
-      await page.waitForSelector('#hud[data-view="quarter"]');
-      check('quarter view shows the pilot without the visor', await page.locator('#helmet').isHidden());
-      await page.locator('#camera').click();
-      await page.waitForSelector('#hud[data-view="chase"]');
+      await page.locator('#hud[data-view="quarter"] #deploy').click();
+      await page.locator('#hud[data-phase="opening"]').waitFor();
+      await page.locator('#hud[data-phase="canopy"]').waitFor();
+      check('quarter view follows the deployed parachute', await page.locator('#hud[data-view="quarter"]').isVisible()
+        && await page.locator('#deploy').isHidden());
       await page.locator('#pause').click();
       await page.locator('#panel [data-view="first"]').click();
-      check('pause panel selects first-person mode', await page.locator('#panel [data-view="first"][aria-pressed=true]').isVisible());
+      check('pause shows the flight path and lets the pilot switch views',
+        await page.locator('#game[data-state="paused"] #map').isVisible()
+        && await page.locator('#panel [data-view="first"][aria-pressed=true]').isVisible());
       await page.locator('#resume').click();
-      await page.waitForSelector('#game[data-state="flying"] #hud[data-view="first"]');
+      await page.locator('#game[data-state="flying"] #hud[data-phase="canopy"][data-view="first"]').waitFor();
       await page.locator('#pause').click();
       await page.locator('#home').click();
-      await page.reload();
+      await page.locator('#game[data-state="title"] #play').waitFor();
+      const reload = await page.reload();
+      check('offline reload restores the summit and view', reload?.fromServiceWorker()
+        && await page.locator('#summit').textContent() === first.name
+        && await page.locator('#views [data-view="first"][aria-pressed=true]').isVisible());
       await page.locator('#kits').click();
       check('윙다이브 remembers the chosen wingsuit offline', await page.locator('[data-kit="2"][aria-pressed=true]').isVisible());
       await page.locator('#ok').click();
-      await page.locator('#choose').click();
-      check('eight courses are available without progression', await page.locator('[data-track]:enabled').count() === 8);
-      await page.locator('[data-track="3"]').click();
-      await page.locator('#play').click();
-      await page.waitForSelector('#game[data-state="flying"] #helmet');
-      check('second environment and remembered view work offline', await page.locator('#course-name').textContent() === '마천루');
+      await page.locator('#title #settings').click();
+      check('flight sensitivity and music survive a reload', await page.locator('[data-gain="0.65"][aria-pressed=true]').isVisible()
+        && await page.locator('[data-key="music"][aria-checked=true]').isVisible());
+      await page.locator('#ok').click();
+      const next = await wingSite(page, 3);
+      await wingReady(page, next, 'first');
+      await page.locator('#jump').click();
+      await page.locator('#hud[data-phase="flight"] #deploy').waitFor();
+      const stick = await page.locator('#stick').boundingBox();
+      const x = stick.x + stick.width / 2, y = stick.y + stick.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + stick.width / 3, y);
+      const moved = await page.locator('#thumb').boundingBox();
+      await page.mouse.up();
+      const released = await page.locator('#thumb').boundingBox();
+      check('the stick moves and recenters in free flight on a second site', first.name !== next.name
+        && moved.x + moved.width / 2 > x + 5 && Math.abs(released.x + released.width / 2 - x) < 1);
       const range = await page.evaluate(async () => {
         const r = await fetch('assets/wing-redshift.mp3', {headers: {Range: 'bytes=24-51'}});
         return [r.status, r.headers.get('content-range'), (await r.arrayBuffer()).byteLength];
       });
-      check('offline soundtrack supports seeking', range[0] === 206 && range[1].startsWith('bytes 24-51/') && range[2] === 28, JSON.stringify(range));
+      check('offline soundtrack supports seeking', range[0] === 206 && range[1]?.startsWith('bytes 24-51/') && range[2] === 28, JSON.stringify(range));
       await page.locator('#pause').click();
       await page.locator('#home').click();
       await page.locator('.hub-back').click();
@@ -447,7 +490,7 @@ try {
   await ctx.close();
 
   await section('윙다이브: direct link on a fresh device', async () => {
-    const direct = await context('rush-direct');
+    const direct = await context('wing-direct');
     try {
       const tab = await direct.newPage();
       await tab.goto(base + 'wing-dive/');
@@ -457,14 +500,12 @@ try {
       site.down = true;
       await direct.setOffline(true);
       const reply = await tab.reload();
-      await tab.locator('#choose').click();
-      await tab.locator('[data-track="7"]').click();
-      await tab.locator('#play').click();
-      const launched = Date.now();
-      await tab.waitForSelector('#game[data-state="flying"]');
-      console.log('  offline course ready in', Date.now() - launched, 'ms');
-      check('오로라 loads from a direct link offline', reply?.fromServiceWorker()
-        && await tab.locator('#scene').isVisible() && await tab.locator('#course-name').textContent() === '오로라');
+      const summit = await wingSite(tab, 7);
+      await tab.locator('#views [data-view="quarter"]').click();
+      await wingReady(tab, summit, 'quarter');
+      const wind = await tab.locator('#edge-wind').textContent();
+      check('direct link shows the last site and wind entirely offline', reply?.fromServiceWorker()
+        && /\d+(\.\d+)? m\/s/.test(wind), wind);
     } finally {
       site.down = false;
       await direct.close();

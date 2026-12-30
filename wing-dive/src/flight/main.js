@@ -139,7 +139,11 @@ class Game {
     $('preflight').hidden = !loading;
     $('hud').hidden = inTitle || state === 'finished';
     $('hud').inert = state !== 'flying';
-    if (state !== 'flying') this.controls.reset();
+    if (state !== 'flying') {
+      this.controls.reset();
+      clearTimeout(this.toastId);
+      $('toast').classList.remove('on');
+    }
   }
   blur(background) {
     this.controls.reset();

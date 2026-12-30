@@ -56,6 +56,14 @@ try {
       assert.equal(await el('helmet').isVisible(), v === 'first');
       if (v === 'first') assert.equal(await p.locator('#helmet .v-suit').count(), 2);
     };
+    const checkNotice = async () => {
+      const r = await el('toast').boundingBox();
+      assert.ok(r && r.y > 0 && r.x + r.width <= p.viewportSize().width);
+      for (const id of ['camera', 'pause', 'strip', 'distance', 'score']) {
+        const b = await el(id).boundingBox();
+        assert.ok(b.x + b.width <= r.x || b.y + b.height <= r.y || r.y + r.height <= b.y, 'toast overlaps ' + id);
+      }
+    };
     await click('settings');
     assert.equal(await p.locator('#panel [data-view]').count(), 3);
     await p.locator('[data-opt="low"]').click();
@@ -100,6 +108,11 @@ try {
       console.log('OK simultaneous steering, boost, directional roll and release');
       await p.setViewportSize({ width: 844, height: 390 });
       await p.waitForFunction(() => engine.w === 844);
+      await click('camera');
+      await expectView('first');
+      await checkNotice();
+      await key('3');
+      await expectView('chase');
       assert.equal(await p.evaluate(() => engine.j.me.s), 0);
       await p.setViewportSize({ width: 390, height: 844 });
       await p.waitForFunction(() => engine.w === 390);
@@ -128,6 +141,7 @@ try {
       ]) {
         await key(num);
         await expectView(mode);
+        await checkNotice();
       }
       console.log('OK drag origin, Space after camera click, keyboard boost and camera');
     }
@@ -140,6 +154,7 @@ try {
       for (const mode of ['quarter', 'chase']) {
         await click('camera');
         await expectView(mode);
+        await checkNotice();
       }
       await click('pause');
     }

@@ -808,11 +808,25 @@ kbd {
   }
 }
 
+/* The status node is a sibling of the HUD. Keep camera notices under
+   the right-hand controls, clear of the progress bar and aiming point. */
 #game[data-state='flying'] #toast {
   bottom: auto;
-  top: calc(var(--top) + 54px);
-  font-size: 14px;
-  padding: 6px 16px;
+  left: auto;
+  right: var(--r);
+  top: calc(max(var(--t), 3.5vh) + 47px);
+  transform: none;
+  min-width: 98px;
+  padding: 2px 10px;
+  font-size: 13px;
+  line-height: 15px;
+  text-align: center;
+}
+@media (max-height: 508px) and (min-aspect-ratio: 1/1) {
+  #game[data-state='flying'] #toast {
+    top: calc(max(9px, env(safe-area-inset-top)) + 45px);
+    min-width: 88px;
+  }
 }
 .pause .quality {
   margin: 16px 0;

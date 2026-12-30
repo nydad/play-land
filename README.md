@@ -75,7 +75,7 @@ npm test                                    # site-dist/를 /play-land/ 아래�
 - 소스 브랜치에는 APK를 넣지 않는다. 공개용 두 파일은 `hub/apk/` 또는 `PLAY_LAND_APK_DIR`에서 사이트 빌드로 복사한다. gh-pages와 GitHub 릴리스에 같은 서명본을 올리는 순서는 [배포 절차](acorn-guard/docs/DEPLOY.md)의 "play land 사이트(GitHub Pages)"에 있다.
 - `hub/scripts/deploy-pages.sh`로 배포한다. 기본 배포는 허브와 목록에 있는 세 게임, APK를 갱신하고 그 외 폴더는 그대로 둔다. 개별 배포는 선택한 게임과 허브 공용 파일만 교체한다. 배포 직전 목록의 순서와 오프라인 파일, 변경 경로를 검사한다.
 - 기존 개별 주소의 게임은 전용 옵션(`--web-only`, `--k-ipsi`, `--yuga`)으로 지정할 때만 따로 빌드해 배포한다. 이 경우에도 허브의 세 카드와 오프라인 설치 대상은 그대로 유지한다.
-- 윙다이브와 허브만 올릴 때는 저장소 루트에서 `hub/scripts/deploy-pages.sh --dry-run --wing-dive 1.0.0 "변경 요약"`으로 먼저 확인한다. 게임 버전은 `wing-dive/package.json`에 맞춘다. `--dry-run`을 빼면 공개 중인 다른 게임과 APK를 유지한 채 GitHub Pages에 올린다.
+- 윙다이브와 허브만 올릴 때는 저장소 루트에서 `hub/scripts/deploy-pages.sh --dry-run --wing-dive 1.0.1 "변경 요약"`으로 먼저 확인한다. 게임 버전은 `wing-dive/package.json`에 맞춘다. `--dry-run`을 빼면 공개 중인 다른 게임과 APK를 유지한 채 GitHub Pages에 올린다.
 - Firebase 허브(`play-land.web.app`)는 전처럼 로그인한 PC에서 따로 올린다: 저장소 뿌리에서 `firebase deploy --only hosting:play-land --project nydad-labs`(`firebase.json`이 `site-dist/`를 올리고 `apk/`는 Pages로 돌린다). Pages와 같은 판을 올리려면 배포가 끝난 뒤 `site-dist/`를 비우고 `git archive origin/gh-pages | tar -x -C site-dist`로 gh-pages의 파일을 풀어 올린다.
 - 아이콘은 `hub/icon.svg`에서 `npm run icons`로 다시 그린다. 허브 스크린숏은 `npm run shots -- <폴더>`.
 

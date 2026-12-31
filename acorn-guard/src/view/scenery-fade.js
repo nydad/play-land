@@ -22,7 +22,9 @@ const int bayer[16] = int[16](0,8,2,10, 12,4,14,6, 3,11,1,9, 15,7,13,5);
 `;
 
 // Props that belong to the fight, not to the forest: the barn and the burrows. They fade like scenery and keep an actor's light (shading.js).
-export const actorProp = key => key === 'barn' || /^prop\/(burrow|grownBurrow|landmark)/.test(key);
+// 5.0.0: the barn of the old boards, or the one of a v5 board (each with its own batch key).
+export const isBarn = key => key === 'barn' || key === 'barn5';
+export const actorProp = key => isBarn(key) || /^prop\/(burrow|grownBurrow|landmark)/.test(key);
 
 export class SceneryFade {
   constructor() {

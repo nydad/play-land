@@ -6,6 +6,7 @@ import { mix } from '../data/mix.js';
 
 const TAU = Math.PI * 2, wrap = (v, w) => v - w * Math.floor(v / w + 0.5);
 const LEAVES = [0xb5642f, 0x94492a, 0xc58c40, 0xa8562c], SHEETS = 6;
+const BRAZIER = Object.freeze({ x: 4.72, y: 1.75, z: 2.06 });
 
 export class Air {
   constructor(scene, fx, layers) {
@@ -39,7 +40,7 @@ export class Air {
     else if (stage === 2) this.dust(t, focus, Math.round(12 * thin));
     else if (stage === 3) this.sheets(t, focus, fx.economy ? 3 : SHEETS);
     else if (stage === 4) this.flies(t, map, Math.round(14 * thin));
-    else if (stage === 5) this.embers(t, focus, Math.round(24 * thin), s.barn, crowded);
+    else if (stage === 5) this.embers(t, focus, Math.round(24 * thin), s.barn);
     if (this.snow > 0) this.flakes(t, focus, Math.round(46 * thin));
   }
   leaves(t, focus, n) {
@@ -71,19 +72,15 @@ export class Air {
       if (k > 0.03) { this.fx.glow(x, 0.9 + 0.5 * Math.sin(t * 0.8 + i), z, 0.3 * k, 0xc8f07a, 0.9); this.fx.glow(x, 0.9 + 0.5 * Math.sin(t * 0.8 + i), z, 0.09, 0xf4ffc8, k); }
     }
   }
-  embers(t, focus, n, b, crowded) {
+  embers(t, focus, n, b) {
     for (let i = 0; i < n; i++) {
       const u = (t * (0.13 + 0.05 * mix(5501, i, 3)) + mix(5501, i, 4)) % 1, y = 0.2 + 6.4 * u;
       const x = focus.x + wrap(i * 11.3 + 1.1 * Math.sin(t * 0.8 + i) + 2.4 * u - focus.x, 24), z = focus.z + wrap(i * i * 4.3 - 0.8 * u - focus.z, 28);
       this.fx.glow(x, y, z, (0.075 + 0.06 * (i % 3)) * (0.75 + 0.25 * Math.sin(t * 13 + i * 4)) * Math.min(1, u * 9, (1 - u) * 3), i % 4 ? 0xff7a34 : 0xffb35a, 1);
     }
-    // 곳간 앞 화로 둘. 말뚝담과 함께 이 판의 표지다.
+    // 불꽃은 명물 모형의 것이다 (makeLandmark(5)의 화로 둘과 타는 건초). 여기서는 화로 둘레에 어린 빛만 얹는다.
     const tall = 1 + 0.9 * (this.blaze ?? 0);
-    for (const side of [-1, 1]) {
-      const x = b.x + side * 3.55, z = b.z + 1.7;
-      for (let i = 0; i < (crowded ? 1 : 2); i++) this.fx.flame(x + 0.1 * (i - 0.5), 0.92, z, 0.2 - 0.05 * i, (0.62 - 0.14 * i) * tall * (1 + 0.16 * Math.sin(t * 11 + i * 2 + side)), i ? 0xffffff : 0xff9a50, 0.05 * Math.sin(t * 7 + i), 0.07 * Math.sin(t * 9 + side), t * 2 + i * 2);
-      this.fx.glow(x, 1.25, z, 0.95 + 0.07 * Math.sin(t * 9 + side), 0xff7a2a, 0.55 * tall);
-    }
+    for (const side of [-1, 1]) this.fx.glow(b.x + side * BRAZIER.x, BRAZIER.y, b.z + BRAZIER.z, 0.8 + 0.07 * Math.sin(t * 9 + side), 0xff7a2a, 0.4 * tall);
   }
   flakes(t, focus, n) {
     for (let i = 0; i < n; i++) {

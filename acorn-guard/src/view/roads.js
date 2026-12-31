@@ -80,6 +80,7 @@ export class RoadCues {
     this.forecast = new Set();
     this.live = new Set();
     this.sample = {};
+    this.spots = []; // 5.0.0: where this frame's quiet chevrons lie (x, z)
   }
   add(layer, matrix, tint, alpha) {
     // add() may grow the layer into a new mesh: read the attribute after it.
@@ -118,15 +119,21 @@ export class RoadCues {
   // 5.0.0 v5 판 (docs/V5-DIRECTION.md E9): 길 표시는 드문드문한 작은 상아색 꺾쇠다. 어느 굴에서 나오는지는 굴 둘레의 불씨색 가는 고리가 말하고, 화살표는 전체 보기에만 뜬다.
   calmMarch(route, level, t, from, end) {
     // 곳간 문에서 잰 한 격자라 길이 만나는 곳에서도 겹치지 않는다.
-    const gap = 3.4, last = Math.min(end, route.length - 2.6), start = Math.max(from, end - CHEVRON_RUN), offset = gap - (t * 1.2) % gap;
+    // 만나는 곳 앞에서 흐려지고, 이미 놓인 것 곁에는 놓지 않는다 (spots).
+    const meets = end < route.length - 0.5, gap = 3.4, last = Math.min(meets ? end - 1.2 : end, route.length - 2.6), start = Math.max(from, end - CHEVRON_RUN), offset = gap - (t * 1.2) % gap;
     for (let k = Math.ceil((route.length - last - offset) / gap); ; k++) {
       const d = route.length - offset - k * gap;
       if (d < start) break;
-      const a = level * Math.min(1, (d - start) / 2, end < route.length - 0.5 ? 1 : (last - d) / 1.5);
+      const a = level * Math.min(1, (d - start) / 2, (last - d) / 1.5);
       if (a < 0.02) continue;
-      const v = this.sample;
+      const v = this.sample, spots = this.spots;
       sampleRoute(route, d, v);
-      this.add(this.chevron, place(v.x, this.terrain.height(v.x, v.z) + 0.075, v.z, 0.52, 1, 0.62, v.yaw), 0xf4e8cd, 0.36 * a);
+      let near = 9;
+      for (let i = 0; i < spots.length; i += 2) near = Math.min(near, Math.hypot(spots[i] - v.x, spots[i + 1] - v.z));
+      const clear = Math.min(1, (near - 1.5) / 0.9);
+      if (clear < 0.05) continue;
+      spots.push(v.x, v.z);
+      this.add(this.chevron, place(v.x, this.terrain.height(v.x, v.z) + 0.075, v.z, 0.52, 1, 0.62, v.yaw), 0xf4e8cd, 0.36 * a * clear);
     }
   }
   calmBurrow(route, level, t, size) {
@@ -201,6 +208,7 @@ export class RoadCues {
     if (this.guide < 0.02) this.guide = 0;
     this.terrain.guide = this.guide;
     this.calm = !!rulesOf(s).v5;
+    this.spots.length = 0;
     const rules = rulesOf(s), deal = rules.deal && s.chapter <= rules.built;
     for (const route of this.routes.values()) {
       if (route.air) continue;

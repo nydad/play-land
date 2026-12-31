@@ -68,14 +68,16 @@ export function makeWorldLayer(root, project) {
     for (const e of s.enemies) {
       if (!e.home || !(e.hp > 0) || thieves >= 5) continue;
       const at = project(e.x, (e.y ?? 0) + (e.size ?? .6) * 1.7, e.z); if (!at || !Number.isFinite(at.x)) continue;
+      const gap = homeGap(e), out = at.behind || at.x < 14 || at.x > w - 14 || at.y < box.top || at.y > box.bottom;
+      // On the field the sack on its back says it (view/enemies.js); the pin comes for the last six metres, and for one off the screen.
+      if (!out && gap >= 6) continue;
       thieves++;
       const n = pins.take(), flip = at.behind ? -1 : 1, cx = w / 2, cy = (box.top + box.bottom) / 2;
-      const out = at.behind || at.x < 14 || at.x > w - 14 || at.y < box.top || at.y > box.bottom;
       if (out) {
         const dx = (at.x - cx) * flip, dy = (at.y - cy) * flip, k = Math.min((cx - 26) / Math.max(1, Math.abs(dx)), ((box.bottom - box.top) / 2 - 24) / Math.max(1, Math.abs(dy)));
         put(n, cx + dx * k, cy + dy * k); n.firstChild.style.rotate = Math.round(Math.atan2(dy, dx) * 180 / Math.PI) + 'deg';
       } else put(n, at.x, at.y);
-      flag(n, 'edge', out); flag(n, 'last', homeGap(e) < 6);
+      flag(n, 'edge', out); flag(n, 'last', gap < 6);
     }
     tags.end(); links.end(); pins.end(); spots.end(); ghosts.end();
     return thieves;

@@ -685,6 +685,11 @@ export class Terrain {
     // The model's dark opening is 0.455 local metres forward of its origin.
     const dx=Math.sin(mouth.yaw), dz=Math.cos(mouth.yaw), scale=mouth.s ?? 1;
     const stage=grows ? BURROW_GROWTH.stage[mouth.pathId] : undefined;
+    // 5.0.0: a v5 board's mouths are the same torn earth the mound of its swamp opens into (art/v5-sets.js), its lip behind the road's first step.
+    if (!grows) {
+      this.prop({...mouth, kind:'burrow5', s:1.12, chapter:routes.get(mouth.pathId).chapter, x:mouth.x-dx*0.5, z:mouth.z-dz*0.5}, 0, list);
+      return;
+    }
     this.prop({...mouth, kind:'burrow', chapter:routes.get(mouth.pathId).chapter, until:stage,
       x:mouth.x-dx*0.455*scale, z:mouth.z-dz*0.455*scale}, 0, list);
     if (!stage) return;
@@ -777,6 +782,7 @@ export class Terrain {
     const key = d.kind + '/' + v;
     let rig;
     if (d.kind === 'windmill') rig = this.assets.rig('makeProp', d.kind, v);
+    else if (d.kind === 'burrow5') { rig = this.assets.rig('makeSetPiece', 'mound'); rig.update?.({ state: 'open', age: 9, t: 0 }); }
     else {
       let template = this.templates.get(key);
       if (!template) {

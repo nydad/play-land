@@ -32,7 +32,7 @@ export const FACES = freeze([
     ground: '#75635a', road: '#b08368', rim: '#3a1f28', kind: 5, count: 80,
     trees: ['v5burnt', 'v5burnt', 'v5snag'], brush: ['v5stake', 'v5stake', 'v5char', 'v5rock', 'v5char'], tint: 0xffffff,
     line: { crowns: ['#3d2329', '#4a2a2a'], pines: 0.12, bare: 0.62, pine: ['#33222a', '#3f2a2e'], trunk: '#2c2024', ridge: '#40262b', tall: 1.2 },
-    sun: { from: [-30, 15, -4], shadow: 1 }, grass: [1.1, 0.42, 0.62], landmark: [-10, -26], size: 2.2 },
+    sun: { from: [-30, 15, -4], shadow: 1 }, grass: [1.1, 0.42, 0.62], landmark: [-10, -26], size: 2.6 },
 ].map(freeze));
 
 // 판 번호. 바뀐 판(vary)과 밤은 제 맵 물건을 새로 만들 수 있으므로 길의 생김새로도 찾는다.
@@ -61,6 +61,8 @@ const siteGap = (map, x, z) => Math.min(Infinity, ...map.plots.map(p => Math.hyp
 // 명물이 설 자리: 적어 둔 자리에서 가장 가까운, 길과 터와 굴을 비킨 곳. 맵이 바뀌면 저절로 비켜 선다.
 export function landmarkSpot(map, stage) {
   const face = FACES[stage - 1], [x0, z0] = face.landmark, b = map.bounds, r = face.size;
+  // 5판의 건초는 곳간을 두른 말뚝담과 한 모형이라 자리가 정해져 있다 (art/v5-landmarks.js).
+  if (stage === 5) return { x: x0, z: z0 };
   for (let d = 0; d < 9; d += 0.5) for (let k = 0; k < (d ? 16 : 1); k++) {
     const a = k * Math.PI / 8 + d, x = x0 + d * Math.cos(a), z = z0 + d * Math.sin(a);
     if (x < b.minX + 1.5 || x > b.maxX - 1.5 || z < b.minZ + 1.5 || z > b.maxZ - 1.5 || Math.hypot(x, z) < 5 + r) continue;
@@ -98,15 +100,6 @@ export function dress(map, stage, avoid = []) {
     return true;
   };
   const pick = (list, v) => list[Math.floor(v * list.length) % list.length];
-  // 5판: 곳간을 두른 말뚝담 (길이 드나드는 데는 비운다)과 앞의 화로 둘 (불은 v5-air.js).
-  if (stage === 5) {
-    for (let i = 0; i < 22; i++) {
-      const a = i * Math.PI / 11 + 0.14, x = 4.75 * Math.sin(a), z = 4.35 * Math.cos(a) - 0.2;
-      if (roadGap(map, x, z) < 1.75 || siteGap(map, x, z) < 1.6 || Math.cos(a) > 0.8) continue;
-      out.push({ kind: 'v5pale', variant: i % 3, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, yaw: a, s: 1, chapter: 1 });
-    }
-    for (const side of [-1, 1]) out.push({ kind: 'v5brazier', variant: 0, x: side * 3.55, z: 1.7, yaw: side * 0.4, s: 1, chapter: 1 });
-  }
   // 1. 테두리의 숲: 판 가장자리 다섯 미터 안을 따라 뭉친다.
   const hearts = [];
   let n = 0;

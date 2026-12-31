@@ -116,19 +116,16 @@ function boot() {
     if (!view) {
       view = createView(canvas, {
         logRumble: audio.logRumble,
-        // 5.0.0: the director's one large text (view/director.js) and the stick it always gives way to.
-        onBanner: row => ui.v5Banner?.(row), thumb: () => ui.move,
+        // 5.0.0: the stick the director's camera always gives way to (view/director.js). The view words nothing: the screens do (ui/v5/moments.js).
+        thumb: () => ui.move,
         // 3.6.0 손맛 한 방: what a thrown log made while it was in the air, which the view took out of the batches (deliver), as it lands.
         // The HUD lets go of the leaders it kept in their places for the landing (ui land: boss-hud.js LEADER_HOLD).
         onLand: events => { if (!sim) return; ui.land(events); if (!paused) audio.handle(events, sim.state, true); },
         mobile: matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) <= 600,
         reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
-        // 5.0.0 the view's director writes on the field through the v5 screens' one text channel (docs/V5-DIRECTION.md I).
-        onBanner: entry => ui.v5Banner(entry),
         quality: quality(), noFx: params.has('nofx'), dpr: bounded(params.get('dpr'), undefined, 0.25, 4),
       });
       view.setSettings({ ...settings, quality: quality() });
-      view.setBanner?.(entry => ui.v5Banner(entry));
     }
     return view;
   }

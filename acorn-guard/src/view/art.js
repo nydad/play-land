@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import * as art from '../art/index.js';
-import { drawPart, removePart, syncPart } from './rig-parts.js';
+import { HIT_GLSL, drawPart, removePart, syncPart, warmFeel } from './rig-parts.js';
 import { sways, windMaterial, clothMaterial } from './wind.js';
-import { actorProp } from './scenery-fade.js';
+import { actorProp, isBarn } from './scenery-fade.js';
 
 const noop = () => {};
 const towerBounds = new THREE.Box3();
@@ -103,7 +103,7 @@ export class RigBatches {
     this.groups = new Map();
   }
   attach(rig, key, shadow = true) {
-    const decor = !!this.scenery && (key === 'barn' || key.startsWith('prop/'));
+    const decor = !!this.scenery && (isBarn(key) || key.startsWith('prop/'));
     const actor = decor && actorProp(key), wind = decor && sways(key);
     const nodes = [],
       skins = [];
@@ -128,6 +128,7 @@ export class RigBatches {
         const indices = Math.max(8192, geo.index?.count || 0);
         const material = m.clone();
         material.onBeforeCompile = (shader) => {
+          shader.uniforms.warmFeel = warmFeel;
           const colorChunk = THREE.ShaderChunk.color_vertex.replace(
             'vColor *= getBatchingColor( getIndirectIndex( gl_DrawID ) );',
             `vec4 partColor=getBatchingColor(getIndirectIndex(gl_DrawID));
@@ -138,10 +139,10 @@ export class RigBatches {
             'varying float vPartFeel;\n' +
             shader.vertexShader.replace('#include <color_vertex>', 'vPartFeel=0.;\n' + colorChunk);
           shader.fragmentShader =
-            'varying float vPartFeel;\n' +
+            'varying float vPartFeel;uniform float warmFeel;\n' + HIT_GLSL +
             shader.fragmentShader.replace(
               '#include <opaque_fragment>',
-              `outgoingLight=mix(outgoingLight,vec3(1.85,1.79,1.64),vPartFeel);
+              `outgoingLight=hitTone(outgoingLight,vPartFeel,warmFeel);
               #include <opaque_fragment>`,
             );
         };

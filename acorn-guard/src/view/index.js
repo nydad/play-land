@@ -30,7 +30,10 @@ import { makeLinks } from './links.js';
 import { V5_FORMS } from '../data/v5/towers.js';
 import { faceOf, stageOfMap } from './v5-faces.js';
 import { Siege } from './siege.js';
+import { Warm } from './v5-warm.js';
+import { warmFeel } from './rig-parts.js';
 import { EVOLVED_FORMS } from '../art/evolved-table.js';
+import { impactLook, shotLook, trapLook } from '../art/index.js';
 import { playEvolve, tickEvolves, clearEvolves, disposeEvolves, worldDim } from './evolve-fx.js';
 import { BarnSign } from './barn-sign.js';
 import { wardOf, sheltered } from './status-cues.js';
@@ -185,8 +188,11 @@ export function createView(canvas, options = {}) {
     dim: k => { evolveDim = k; }, kick: (x, z, power) => camera.kick(x, z, power) };
   village.moments = new Map();
   // 5.0.0 연출 (view/siege.js): the v5 board's shots, tells, falls and endings, all of them through one gate (view/director.js). Asleep on any other board.
-  // options.onBanner(row | null): the one large text of the screen (ui.v5Banner); options.thumb(): the stick as it is held now ({ x, z }).
-  const siege = new Siege({ camera, stage, scenery, terrain, enemies, village, ambient, fx, feel, batches, assets, links }, { calm, onText: row => options.onBanner?.(row) });
+  // It says nothing: every word belongs to the screens (ui/v5/moments.js). options.thumb(): the stick as it is held now ({ x, z }).
+  const warm = new Warm(batches);
+  const siege = new Siege({ camera, stage, scenery, terrain, enemies, village, ambient, fx, feel, batches, assets, links, warm }, { calm });
+  enemies.warm = warm;
+  enemies.pose = (e, p) => siege.pose(e, p);
   const thumbDown = s => { const m = options.thumb?.(); return m ? Math.hypot(m.x, m.z) > 0.05 : !!s.hero.moving; };
 
   // 3.4.0: show `map`'s board (terrain builds it the first time: main.js holds the loading cover for that) and point every part at its routes.
@@ -200,6 +206,8 @@ export function createView(canvas, options = {}) {
     ambient.useMap?.(map);
     const face = faceOf(map);
     fx.plainPin(!!face);
+    enemies.v5 = items.v5 = numbers.v5 = disableMarks.v5 = fx.thin = !!face;
+    warmFeel.value = face ? 1 : 0;
     stage.aimSun(face?.sun.from, face?.sun.shadow);
     return true;
   }
@@ -274,16 +282,33 @@ export function createView(canvas, options = {}) {
     renderDt = 0, blast = null;
   let warmTimer = 0;
   const warmKeys = new Set();
+  // 5.0.0: a v5 board makes what its wave will call for one at a time, during the play too: the base of every family it may build, its leaders and what
+  // they drop, what each family throws and leaves; and, from the moment a tower stands, the next forms of that tower (nextForms).
+  function warmBoard(s) {
+    for (const family of s.unlocked) prime(family, null, 1);
+    for (const boss of new Set(rulesOf(s).data.CHAPTERS[s.chapter - 1]?.bosses ?? [])) {
+      warm.want('boss5/' + boss, () => assets.rig('makeBossV5', boss));
+      warm.want('trophy5/' + boss, () => assets.rig('makeBossTrophy', boss));
+    }
+    for (const t of s.towers) nextForms(t.type, t.form);
+    for (const family of s.unlocked) for (const form of [family, ...Object.keys(EVOLVED_FORMS).filter(f => EVOLVED_FORMS[f].family === family)])
+      warm.run('looks/' + form, () => {
+        const shot = shotLook(form), hit = impactLook(form);
+        if (shot) assets.geometry('makeShotGeometry', shot);
+        if (hit) assets.geometry('makeImpactGeometry', hit);
+        if (family === 'trap') for (const great of [false, true]) assets.geometry('makeTrapGeometry', trapLook(form, great));
+      });
+  }
+  const prime = (family, form, level) => warm.prime('evolved/' + family + '/' + form + '/' + level, () => assets.rig('makeEvolved', family, form, level, !batches.portable));
+  function nextForms(family, form) {
+    for (const [id, row] of Object.entries(EVOLVED_FORMS)) if (row.family === family && (form ? row.level === 3 && row.branch === EVOLVED_FORMS[form]?.branch : row.level === 2)) prime(family, id, row.level);
+  }
   function warmChapter(s) {
     clearTimeout(warmTimer);
     if (s.phase !== 'chapterIntro') return;
     const jobs = [];
     for (const boss of rulesOf(s).data.CHAPTERS[s.chapter - 1]?.bosses ?? []) jobs.push(['makeBoss', boss]);
     for (const family of s.unlocked) {
-      if (rulesOf(s).v5) {
-        for (const id of [null, ...Object.keys(EVOLVED_FORMS).filter(f => EVOLVED_FORMS[f].family === family)]) jobs.push(['makeEvolved', family, id, id ? EVOLVED_FORMS[id].level : 1, !batches.portable]);
-        continue;
-      }
       jobs.push(['makeTower', family, 1, null, !batches.portable]);
       for (const t of s.towers) {
         if (t.type !== family || t.level >= 5) continue;
@@ -308,6 +333,7 @@ export function createView(canvas, options = {}) {
   }
   function clear(s) {
     clearTimeout(warmTimer);
+    warm.clear();
     clearEvolves(evolving);
     gen = s.gen;
     needsReset = false;
@@ -349,6 +375,8 @@ export function createView(canvas, options = {}) {
     locations.clear();
     bossIds.clear();
     if (s.phase === 'victory') startFinale();
+    // A run picked up again (a retry, a saved wave) opens with no `chapterStart`, and the v5 staging answers that event itself.
+    if (rulesOf(s)?.v5) warmBoard(s);
   }
   function startFinale() {
     camera.overview = false;
@@ -1034,6 +1062,7 @@ export function createView(canvas, options = {}) {
         // 3.4.0 a seed puff bursts in the air, at the height it reached (or over the body it met): seeds, not a blast.
         if (PUFFS.has(e.kind)) { puffBurst(e, s); break; }
         ambient.life.disturb(e.x, e.z, e.r + 7);
+        items.impact(e);
         if (!items.deferImpact(e)) fx.explode(e);
         break;
       case 'pulse':
@@ -1054,6 +1083,7 @@ export function createView(canvas, options = {}) {
         break;
       case 'trapPop': {
         const owner = findId(s.towers, e.towerId), g = terrain.height(e.x, e.z);
+        if (siege.on) items.popped(e);
         const pop = owner?.level >= 4 ? TOWERS.trap.branches[owner.branch]?.levels[owner.level - 4]?.pop ?? 0 : 0;
         fx.ring(e.x, e.z, Math.max(0.6, pop), 0xe0592f, 0.35, 0.87, g + 0.067);
         // 3.1.5 거대 덫: a gold ring as wide as the giant trap's reach and a heavier burst; 지뢰밭: a second small spark.
@@ -1143,6 +1173,7 @@ export function createView(canvas, options = {}) {
         break;
       case 'evolve': {
         const p = findId(s.plots, e.plotId);
+        if (e.level === 2) nextForms(e.family, e.form);
         if (p) village.moments.set(e.towerId, playEvolve(evolving, { x: p.x, y: terrain.height(p.x, p.z), z: p.z, family: e.family, level: e.level }));
         break;
       }
@@ -1151,6 +1182,7 @@ export function createView(canvas, options = {}) {
       case 'pay': {
         const p = findId(s.plots, e.plotId);
         if (!p) break;
+        if (e.type === 'build' && siege.on) nextForms(findId(s.towers, e.towerId)?.type ?? e.family, null);
         const count = e.type === 'pay' ? 1 : 4;
         for (let i = 0; i < count; i++)
           fx.zip(h.x + Math.sin(i * 2) * 0.27, 0.74, h.z + Math.cos(i) * 0.2, p.x, terrain.height(p.x, p.z) + 0.5, p.z, i * 0.036);
@@ -1240,7 +1272,7 @@ export function createView(canvas, options = {}) {
         if (t) {
           const g = terrain.height(t.x, t.z) + (village.towers.get(t.id)?.lift ?? 0);
           fx.burst('dust', t.x, g + 0.15, t.z, 10, look.dust, 1.7);
-          fx.ring(t.x, t.z, 2.6, look.color, 0.5, 0.82, g + 0.07);
+          if (siege.on) fx.ring(t.x, t.z, 1.7, 0xff6a3c, 0.35, 0.92, g + 0.07); else fx.ring(t.x, t.z, 2.6, look.color, 0.5, 0.82, g + 0.07);
         }
         break;
       }
@@ -1490,6 +1522,7 @@ export function createView(canvas, options = {}) {
       if (!alive) goldWaves.delete(id);
     }
     load = false;
+    warm.frame();
     siege.before(s, dt, realDt, siege.on && thumbDown(s));
     // 3.4.0: the endless forest's camera keeps to the ground open now (the story's regions and the open clearings).
     camera.regions = source?.openRegions ?? null;
@@ -1681,6 +1714,7 @@ export function createView(canvas, options = {}) {
       if (disposed) return;
       disposed = true;
       clearTimeout(warmTimer);
+      warm.dispose();
       delete canvas.dataset.levelBurst;
       canvas.removeEventListener('wheel', wheel);
       canvas.removeEventListener('webglcontextrestored', restoreMasks);

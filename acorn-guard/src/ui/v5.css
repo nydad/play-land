@@ -90,7 +90,7 @@
 #ui.v5 .v-say[data-grade="2"] b { font-size: 24px; line-height: 1.15; } #ui.v5 .v-say[data-grade="2"] small, #ui.v5 .v-say[data-grade="3"] small, #ui.v5 .v-say[data-grade="4"] small { font-size: 16px; font-weight: 700; color: var(--v-ivory); }
 .v-say[data-grade="3"] { top: max(calc(var(--safe-t) + 13dvh), var(--boss, 0px)); } .v-say.muted { visibility: hidden; } #ui.v5 .v-say:is([data-grade="3"], [data-grade="4"]) b { font-family: var(--v-title); font-size: 40px; line-height: 1.12; letter-spacing: -.03em; color: #fff1cf; }
 #ui.v5 .v-say[data-grade="3"].long b { font-size: 31px; white-space: nowrap; }
-.v-say[data-grade="4"] { top: 24dvh; } #ui.v5 .v-say[data-grade="4"] b { font-size: 44px; }
+.v-say[data-grade="4"] { top: calc(var(--safe-t) + 6.5dvh); } #ui.v5 .v-say[data-grade="4"] b { font-size: 44px; }
 #ui.v5 .v-say[data-tone="good"] b { color: var(--v-gold); } #ui.v5 .v-say[data-tone="bad"] b { color: #ff9d7f; } #ui.v5 .v-say[data-tone="link"] :is(b, small) { color: #a9dcf6; } #ui.v5 .v-say[data-kind="finale"] b { color: #fff1cf; }
 .v-say.pinned { left: 50%; right: auto; top: 0; width: 0; } .v-say.pinned .v-say-in { flex: none; max-width: none; white-space: nowrap; translate: 0 -100%; animation-name: v-say-pin; } @keyframes v-say-pin { 0% { opacity: 0; translate: 0 -80%; } 12% { opacity: 1; translate: 0 -100%; } 84% { opacity: 1; } 100% { opacity: 0; translate: 0 -100%; } }
 /* A finale's name takes the forecast's place for its two seconds, never the barn's or the skills'. */

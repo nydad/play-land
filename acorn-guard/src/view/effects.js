@@ -404,7 +404,8 @@ export class Effects {
   transient(type, x, y, z, r, tint, life, inner = 0) {
     const m = this.freeMarks.pop() ?? {};
     m.type = type; m.x = x; m.y = y; m.z = z;
-    m.r = r; m.tint = tint; m.life = life; m.inner = inner; m.age = 0;
+    // 5.0.0: on a v5 board (`thin`) a ring that runs out is a line, a fifth of a metre at most, never a band.
+    m.r = r; m.tint = tint; m.life = life; m.inner = this.thin && (type === 'ring' || type === 'wave') ? Math.max(inner, 1 - 0.2 / Math.max(0.6, r)) : inner; m.age = 0;
     this.marks.push(m);
   }
   // A flame tongue standing at (x, y, z): w wide, h tall, leaning rx / rz radians, its tip turned by yaw; tint multiplies its orange-to-yellow shading.

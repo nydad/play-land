@@ -249,6 +249,13 @@ export class DisableMarks {
           // The fill grows from the middle as the roar nears: when it reaches the ring the towers inside stop.
           const k = 1 - Math.max(0, Math.min(1, w.remaining / 1.5)), y = this.terrain.height(w.x, w.z) + 0.09;
           const pulse = 0.5 + 0.5 * Math.sin(time * (7 + 14 * k));
+          // 5.0.0: a v5 board says it with a line: a thin ember ring round the reach, a second one running it round as the roar nears, one round each tower in it.
+          if (this.v5) {
+            fx.mark(w.x, y, w.z, w.r, 0xff6a3c, 0.3 + 0.2 * pulse, 0.985);
+            fx.mark(w.x, y + 0.004, w.z, w.r - 0.12, 0xff6a3c, 0.9, 0.972, Math.max(0.02, k));
+            for (const t of s.towers) if (Math.hypot(t.x - w.x, t.z - w.z) <= w.r) fx.mark(t.x, (towers.get(t.id)?.lift ?? 0) + 0.09, t.z, 1.42, 0xff6a3c, 0.35 + 0.5 * pulse * k, 0.91);
+            continue;
+          }
           this.disc(w.x, y, w.z, w.r, look.color, 0.1 + 0.1 * pulse, 0.78 + 0.2 * pulse);
           fx.mark(w.x, y + 0.006, w.z, Math.max(0.2, w.r * k), look.color, 0.3 + 0.2 * pulse, 0.0005);
           this.icon(look.icon, w.x, 2.4 + 0.18 * Math.sin(time * 4), w.z, 1.5 + 0.25 * k, look.color);
@@ -270,6 +277,7 @@ export class DisableMarks {
           const t = this.towerAt(s, id);
           if (!t) continue;
           const lift = towers.get(id)?.lift ?? 0, y = lift + this.terrain.height(t.x, t.z) + 0.08;
+          if (this.v5) { fx.mark(t.x, y, t.z, 1.5, 0xff6a3c, 0.35 + 0.3 * pulse, 0.93); fx.mark(t.x, y + 0.004, t.z, 1.62, 0xff6a3c, 0.9, 0.95, Math.max(0.02, 1 - k)); continue; }
           this.disc(t.x, y, t.z, 1.75 + 0.14 * pulse, look.color, 0.14 + 0.1 * pulse, 0.8 + 0.18 * pulse);
           fx.mark(t.x, y + 0.008, t.z, 2.3, look.color, 0.95, 0.91, k);
           const rec = towers.get(id);
@@ -415,6 +423,14 @@ export class DisableMarks {
     this.bounds.center.set(t.x, y + 1, t.z);
     if (!this.frustum.intersectsSphere(this.bounds)) return;
     const beat = 0.5 + 0.5 * Math.sin(time * BEAT + t.id), left = this.book.left(t);
+    // 5.0.0: on a v5 board one thin ember line that runs out, and three small sparks over the tower. The mound or the ice stays.
+    if (this.v5) {
+      const waking = t.disabled > 0 && t.wakeDwell > 0 ? Math.min(1, t.wakeDwell / HERO.wakeTime) : 0;
+      fx.mark(t.x, y, t.z, 1.52, 0x2a1512, 0.6, 0.9);
+      fx.mark(t.x, y + 0.006, t.z, 1.5, waking > 0 ? 0xf4e8cd : 0xff6a3c, 0.9, 0.93, waking > 0 ? waking : Math.max(0.04, left));
+      const high = towerStarHeight(rec) - 0.3;
+      for (let i = 0; i < 3; i++) { const a = time * 2.6 + t.id + i * TAU / 3; fx.facingStar(t.x + 0.6 * Math.cos(a), high + 0.05 * Math.sin(a * 2), t.z + 0.6 * Math.sin(a), 0.1, 0xffcf6e); }
+    } else {
     this.disc(t.x, y, t.z, 1.7, look.color, 0, 0.7 + 0.25 * beat);
     // The ring's bright arc runs down as the state runs out; a buried tower shows the hero's digging on it instead.
     const dig = t.disabled > 0 && t.wakeDwell > 0 ? Math.min(1, t.wakeDwell / HERO.wakeTime) : 0;
@@ -425,6 +441,7 @@ export class DisableMarks {
     for (let i = 0; i < 3; i++) {
       const a = time * 1.7 + t.id * 0.9 + i * TAU / 3;
       this.icon(look.icon, t.x + 0.98 * Math.cos(a), top + 0.16 * Math.sin(time * 4 + i * 2.1), t.z + 0.98 * Math.sin(a), 0.78, look.color);
+    }
     }
     // The mound or the ice grows in over a quarter second and sinks away over the last third of one.
     const accent = t.disabled > 0 ? look.accent : null;

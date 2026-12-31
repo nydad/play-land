@@ -122,6 +122,8 @@ export class Numbers {
   // Returns whether the number shows (merged into one already up, or given a place): false when the budget had no room for it.
   add(id, value, x, y, z, style, blocked = false, maxHp = 0, blast = false, resist = false,
       boss = false, weight = maxHp > 0 ? Math.min(1, value / maxHp) : 0, syn = null) {
+    // 5.0.0: a tick of less than one (poison, embers) is not worth a figure on a v5 board: the bar says it.
+    if (this.v5 && value > 0 && value < 1) return false;
     const label = style === 'upgrade' || style === 'starUp';
     // 3.5.0 a worm's 둘로! is a word, not an amount: it never merges into the damage of the hits around it.
     // 3.6.0 '퐁!' is a word too, and 3.7.0 솔숲's '송진' and '송진!', and 3.8.0's '여울' and '첨벙!'.

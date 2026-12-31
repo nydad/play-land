@@ -71,6 +71,7 @@ export class Village {
     // The victory or the loss plays: his ring is off (`quiet`), and each tower's weapon has come down (`settled`: tower id -> when).
     this.quiet = false;
     this.settled = new Map();
+    this.lamps = null; // a v5 barn's lamps { lamps 0..5, flicker 0..1 } (view/siege.js barn)
     // v2.1: plots on high ground, and the towers standing on them (id -> x,z) for the shots they launch.
     this.high = new Set();
     this.raised = new Map();
@@ -120,7 +121,7 @@ export class Village {
     this.clear();
     this.stage5 = stageOfMap(this.terrain.map, s.stage5);
     this.hero = this.batches.attach(this.assets.rig('makeHero'), 'hero');
-    this.barn = this.batches.attach(this.assets.rig('makeBarn'), 'barn');
+    this.barn = this.batches.attach(this.assets.rig(this.stage5 ? 'makeBarnV5' : 'makeBarn'), this.stage5 ? 'barn5' : 'barn');
     this.hero.rig.root.rotation.y = s.hero.yaw;
     this.hero.rig.root.scale.set(1.29, 1.47, 1.29);
     this.barn.rig.root.position.set(s.barn.x, 0, s.barn.z);
@@ -161,7 +162,7 @@ export class Village {
     root.position.set(t.x, lift, t.z);
     // 5.0.0 the stage is won: the weapon comes down, once (view/siege.js).
     const settled = this.settled.get(t.id), rest = settled === undefined ? 0 : Math.min(1, (time - settled) / 0.45);
-    const motion = this.fx.feel.motion, grow = (v5 ? 1.23 : 1.2) * (moment ? 1 : pop(t.buildT)) * (1 + 0.07 * beat * motion) * (1 - 0.05 * Math.sin(Math.PI * rest) * motion);
+    const motion = this.fx.feel.motion, grow = (v5 ? 1.1 : 1.2) * (moment ? 1 : pop(t.buildT)) * (1 + 0.07 * beat * motion) * (1 - 0.05 * Math.sin(Math.PI * rest) * motion);
     // 3.3.0 the kick of a shot (squat and widen) and the hop of a new star.
     const shotKick = !t.disabled && !t.stunned && t.fireT < KICK_TIME ? (1 - t.fireT / KICK_TIME) ** 2 * motion : 0;
     let hop = 0;
@@ -204,7 +205,7 @@ export class Village {
         if (recoil) recoil.position.z = -(t.type === 'cannon' ? .34 : .13)
           * (1 - t.fireT / FEEL.recoilTime) ** 2 * this.fx.feel.motion;
       }
-      this.batches.sync(rec, look ? look.tint : rallied ? RALLY_WARM : 0xffffff,
+      this.batches.sync(rec, look ? (this.stage5 ? 0x9a8f8c : look.tint) : rallied ? RALLY_WARM : 0xffffff,
         (0.02 * fade + 0.16 * beat) * this.fx.feel.flash);
       rec.restYaw = quiet ? t.yaw : null;
       rec.restDisabled = t.disabled;
@@ -458,6 +459,7 @@ export class Village {
     // (the trial: its stock; the piles' size follows a cube root, so the square lets them thin out)
     p.hpFrac = rulesOf(s).hoard ? Math.min(1, s.money / rulesOf(s).hoard.full) ** 2 : s.barn.hp / s.barn.maxHp;
     p.hitT = s.phase === 'victory' || s.phase === 'perk' || (this.stage5 && s.phase === 'lost') ? 99 : (s.barn.hitT ?? 99);
+    if (this.stage5 && this.lamps) { p.lamps = this.lamps.lamps; p.flicker = this.lamps.flicker; }
     this.barn.rig.update(dt, p);
     this.batches.sync(this.barn, 0xffffff, Math.max(0, 1 - p.hitT / FEEL.flash) * this.fx.feel.flash);
   }

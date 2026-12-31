@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FEEL } from './feel.js';
 import { Layers, place } from './instances.js';
 import { mergeAt, sampleRoute, routes as routesOf } from '../sim/world.js';
@@ -13,6 +14,9 @@ import { THAW_STREAM, boardChapter, forestBoard } from '../data/spring/layout.js
 import { rulesOf } from '../data/campaigns.js';
 import { ForestView, SHUT } from './forest.js';
 import { groundTone } from './shading.js';
+import { FACES, dress, stageOfMap } from './v5-faces.js';
+import { SET_SPOTS } from './v5-sets.js';
+import { isV5Prop, makeV5Prop } from './v5-props.js';
 
 const N = 1024,
   PAD = 30;
@@ -302,6 +306,10 @@ function makeGround(map, frame, store) {
     moodB: { value: new THREE.Vector2() },
     // 3.8.0 봄숲: the stage each story region's ground brightens at, on the board shown (a 2부 `we` board swaps two: land()).
     landCh: { value: story.map(r => r.chapter) },
+    // 5.0.0 the face of a v5 board (view/v5-faces.js): x which of the five (0: any other board, whose ground is as it was), y how far its closed roads show
+    // through the grass, z how wet or hot its blotches are; the late roads' slots.
+    face: { value: new THREE.Vector3(0, 0, 1) }, lateSlot: { value: new THREE.Vector2(-1, -1) },
+    faceGround: { value: new THREE.Color() }, faceRoad: { value: new THREE.Color() }, faceRim: { value: new THREE.Color() },
   };
   const edge = ([x, z, X, Z]) => 'smoothstep(-1.3,0.5,min(min(p.x-(' + x.toFixed(2) + '),(' + X.toFixed(2) + ')-p.x),min(p.y-(' +
     z.toFixed(2) + '),(' + Z.toFixed(2) + ')-p.y)))';
@@ -315,7 +323,7 @@ function makeGround(map, frame, store) {
       'varying vec2 vLand;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand=position.xz;');
     shader.fragmentShader =
-      'varying vec2 vLand; uniform sampler2D laneMask,laneMask2,trailDetail,reveal; uniform float chapter,snow,breeze; uniform vec4 moodA,clearOpen; uniform vec2 moodB;\n' +
+      'varying vec2 vLand; uniform sampler2D laneMask,laneMask2,trailDetail,reveal; uniform float chapter,snow,breeze; uniform vec4 moodA,clearOpen; uniform vec2 moodB,lateSlot; uniform vec3 face,faceGround,faceRoad,faceRim;\n' +
       'uniform float landCh[' + story.length + '];\n' +
       'float shown(int slot,float g){vec4 f=texelFetch(reveal,ivec2(slot,0),0);' +
       'return max(max(smoothstep(-.016,.0,f.r-g),smoothstep(-.016,.0,g-f.a)),smoothstep(-.016,.0,g-f.g)*smoothstep(-.016,.0,f.b-g));}\n' +
@@ -328,7 +336,10 @@ function makeGround(map, frame, store) {
       vec4 lane=texture2D(laneMask,laneUV), lane2=texture2D(laneMask2,laneUV);
       ivec2 texel=ivec2(clamp(laneUV,0.,.999999)*${N}.);
       int slot=int(texelFetch(laneMask,texel,0).r*255.+.5), slot2=int(texelFetch(laneMask2,texel,0).r*255.+.5);
-      float road1=lane.b*shown(slot,lane.g), road2=lane2.b*shown(slot2,lane2.g);
+      // 5.0.0 a road that opens later lies under the grass until then: a faint, broken trace of it.
+      float trace=face.y*(.86+.14*sin(p.x*1.7)*sin(p.y*1.9));
+      float late1=(slot==int(lateSlot.x)||slot==int(lateSlot.y)) ? trace : 0., late2=(slot2==int(lateSlot.x)||slot2==int(lateSlot.y)) ? trace : 0.;
+      float road1=lane.b*max(late1,shown(slot,lane.g)), road2=lane2.b*max(late2,shown(slot2,lane2.g));
       float road=max(road1,road2), water=max(slot==${WATER} ? lane.b : 0., slot2==${WATER} ? lane2.b : 0.);
       vec4 brookLane=slot==${WATER} ? lane : lane2;
       if(road2>road1) lane=lane2;
@@ -373,6 +384,25 @@ function makeGround(map, frame, store) {
       float bank=smoothstep(.02,.5,road)*(1.-smoothstep(.5,.98,road));
       low*=1.-.42*bank;
       low*=1.-.22*smoothstep(.15,1.1,sin(p.x*.11+breeze*.12)+sin(p.y*.13-p.x*.05+breeze*.07));
+      if(face.x>.5) {
+        // 5.0.0 the five faces: the board's own ground and road, lit by the same grass and grit; what the blotches are is the stage's (dry leaves, bare rock,
+        // black pools, frost, ash with a little fire left in it).
+        float grit=clamp((dot(turf,vec3(.27,.62,.11))/.40-.55)/.9,0.,1.);
+        float wide=sin(p.x*.23+1.7*sin(p.y*.19))*sin(p.y*.27-1.3*sin(p.x*.13)), fine=sin(p.x*1.13+2.1*sin(p.y*.71))*sin(p.y*1.29+1.7*sin(p.x*.57));
+        float cell=sin(p.x*.47+1.1*sin(p.y*.31)+.6)*sin(p.y*.58+.9*sin(p.x*.27))+.16*sin(p.x*1.9+p.y*.8)*sin(p.y*2.3-p.x*.6);
+        float dry=1.-smoothstep(.02,.4,road), blot=smoothstep(.34,.62,.62*wide+.42*fine)*dry;
+        vec3 land=faceGround*mix(.62,1.34,grit)*(1.+.2*wide);
+        if(face.x<1.5) { float leaf=smoothstep(.62,1.05,grit+.55*cell); land=mix(land,faceRim*1.3*mix(.6,1.3,grit),.62*leaf*smoothstep(.12,.75,cell)*dry); }
+        else if(face.x<2.5) { float seam=smoothstep(.86,1.,sin(p.y*1.9+p.x*.7+1.4*sin(p.x*.31))); land=mix(land,faceRim*1.35*mix(.8,1.15,grit),.62*blot+.16*seam); }
+        else if(face.x<3.5) { float pool=smoothstep(.58,.70,cell)*dry; land*=1.-.45*smoothstep(.36,.62,cell)*dry; vec3 sky=vec3(.055,.082,.080)*(.55+.9*smoothstep(.2,1.,sin(p.x*.9+p.y*1.7+.6*sin(breeze*.5+p.x)))); land=mix(land,sky,.94*pool); }
+        else if(face.x<4.5) land=mix(land,vec3(.30,.42,.50)*mix(.45,1.25,grit),.42*smoothstep(.1,.8,cell+.5*(grit-.5))*dry*face.z);
+        else { land=mix(land,vec3(.030,.022,.022),.68*smoothstep(.2,.85,cell)*dry); float crack=smoothstep(.965,1.,sin(p.x*2.1+3.*sin(p.y*.9))*sin(p.y*2.3+2.*sin(p.x*.7))); land+=vec3(.62,.15,.03)*crack*smoothstep(.45,.9,cell)*dry*face.z; }
+        float worn2=smoothstep(.25,.95,lane.a), rut=smoothstep(.10,.0,abs(lane.a-.52));
+        vec3 way=faceRoad*mix(.70,1.16,worn2)*(.62+.72*dot(dirt,vec3(.3,.59,.11)))*(1.-.15*rut);
+        float lip=smoothstep(.02,.45,road)*(1.-smoothstep(.45,.96,road));
+        low=mix(land,way,road)*(1.-.46*lip);
+        low*=mix(.70,1.,openLand)*(1.-.18*smoothstep(.15,1.1,sin(p.x*.11+breeze*.12)+sin(p.y*.13-p.x*.05+breeze*.07)));
+      }
       diffuseColor.rgb=low;`,
     );
   };
@@ -404,23 +434,43 @@ function makeGround(map, frame, store) {
   }
   return { mesh, reveal, revealTexture, front, uniforms, paint, use, land, restoreMasks };
 }
-const big = /maple|pine|hut|barricade|windmill|bigMushroom|stage/i;
+const big = /maple|pine|hut|barricade|windmill|bigMushroom|stage|v5(fir|wind|dead|snag|tall|burnt|slab|stake)/i;
+const OUTER = /^(maple|pine|v5(maple|fir|wind|dead|snag|tall|burnt))/;
 // Low ridges support an irregular treeline beyond the fence. Batch by side so
 // the close camera can cull the other three edges before drawing their foliage.
-function forestHorizon(scene, b, store, scenery) {
+function tornCrown(detail, rough) {
+  // One vertex a corner, so the light rolls over the crown and no facet shows from close by.
+  const facets = new THREE.IcosahedronGeometry(1, detail);
+  facets.deleteAttribute('normal'); facets.deleteAttribute('uv');
+  const g = mergeVertices(facets, 1e-3), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + rough * (Math.sin(x * 9.1 + z * 4.7) * Math.sin(y * 7.3 + x * 3.1) + 0.6 * Math.sin(z * 11.3 - y * 5.9));
+    p.setXYZ(i, x * k, y * k, z * k);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+function forestHorizon(scene, b, store, scenery, line = null) {
   const random = seeded(45691),
     rounded = store.own(new THREE.IcosahedronGeometry(1, 0)),
     trunk = store.own(new THREE.CylinderGeometry(0.15, 0.24, 1, 6)),
     needle = store.own(new THREE.ConeGeometry(1, 1, 8));
+  // 5.0.0: a v5 edge has torn, layered crowns and soft banks, not single facets a hand wide.
+  const leafy = line ? store.own(tornCrown(1, 0.2)) : rounded, bank = line ? store.own(tornCrown(2, 0.05)) : rounded;
   const mat = store.own(scenery.patch(new THREE.MeshStandardMaterial({ roughness: 1 })));
   const meshes = [], color = new THREE.Color();
-  const foliage = [0xb0683a, 0x9c4a38, 0xa07f44, 0x84403a, 0xb8834a, 0x96543a];
+  // 5.0.0: `line` is a v5 board's own edge of the forest (view/v5-faces.js): its crowns, how many are pines or bare trunks, and how tall they stand.
+  const hexes = list => list.map(c => new THREE.Color(c).getHex());
+  const foliage = line ? hexes(line.crowns) : [0xb0683a, 0x9c4a38, 0xa07f44, 0x84403a, 0xb8834a, 0x96543a];
+  const pineOdds = line ? line.pines : 0.22, bareOdds = line?.bare ?? 0, tallness = line?.tall ?? 1, wood = line ? hexes([line.trunk])[0] : 0x805334,
+    ridgeTone = line ? hexes([line.ridge])[0] : 0x8fa956, needles = line ? hexes(line.pine) : [0x527942, 0x779644];
   for (let side = 0; side < 4; side++) {
+    const nearEdge = !!line && side === 1;
     const start = side < 2 ? b.minX : b.minZ, end = side < 2 ? b.maxX : b.maxZ;
     const rows = Math.ceil((end - start + 20) / 3.4);
-    const ridges = new THREE.InstancedMesh(rounded, mat, rows);
+    const ridges = new THREE.InstancedMesh(bank, mat, rows);
     const trunks = new THREE.InstancedMesh(trunk, mat, rows * 5);
-    const crowns = new THREE.InstancedMesh(rounded, mat, rows * 15);
+    const crowns = new THREE.InstancedMesh(leafy, mat, rows * 15);
     const pines = new THREE.InstancedMesh(needle, mat, rows * 10);
     let crownCount = 0, pineCount = 0;
     for (let i = 0; i < rows; i++) {
@@ -432,32 +482,36 @@ function forestHorizon(scene, b, store, scenery) {
         side >= 2 ? b.minZ - 10 + (b.maxZ - b.minZ + 20) * along : side === 0 ? b.minZ - margin : b.maxZ + margin;
       const h = 1.5 + random() * 1.2;
       ridges.setMatrixAt(i, place(x, -1.3, z, 5 + random() * 3, h, 5 + random() * 3, random() * 3));
-      ridges.setColorAt(i, color.setHex(0x8fa956).offsetHSL(random() * 0.025, 0, random() * 0.04));
+      ridges.setColorAt(i, color.setHex(ridgeTone).offsetHSL(random() * 0.025, 0, random() * 0.04));
       for (let j = 0; j < 5; j++) {
         let tx = x + (random() - 0.5) * 9, tz = z + (random() - 0.5) * 9;
+        if (nearEdge) tz = Math.max(tz, b.maxZ + 5);
         if (j < 2) {
           const line = start - 2 + (end - start + 4) * (i + (j + 0.5) / 2) / rows;
-          const inset = 2.3 + random() * 0.7;
+          // The near edge of a v5 board stands back: its crowns rise toward the camera over a road that runs along it.
+          const inset = 2.3 + random() * 0.7 + (nearEdge ? 2 : 0);
           tx = side < 2 ? line : side === 2 ? b.minX - inset : b.maxX + inset;
           tz = side >= 2 ? line : side === 0 ? b.minZ - inset : b.maxZ + inset;
         }
-        const size = 0.82 + random() * 0.82, idx = i * 5 + j;
+        const size = (0.82 + random() * 0.82) * (nearEdge ? 0.78 : 1), idx = i * 5 + j;
         const base = -0.16;
-        trunks.setMatrixAt(idx, place(tx, base + size, tz, size, 2.1 * size, size));
-        trunks.setColorAt(idx, color.setHex(0x805334));
-        if (random() < 0.22) {
+        const bare = bareOdds > 0 && random() < bareOdds, reach = bare ? 1.9 * tallness : tallness;
+        trunks.setMatrixAt(idx, place(tx, base + size * reach, tz, size * (bare ? 0.72 : 1), 2.1 * size * reach, size * (bare ? 0.72 : 1), 0, bare ? 0.16 * (random() - 0.5) : 0, bare ? 0.2 * (random() - 0.5) : 0));
+        trunks.setColorAt(idx, color.setHex(wood));
+        if (bare) continue;
+        if (random() < pineOdds) {
           for (let tier = 0; tier < 2; tier++) {
             const r = (1.15 - 0.35 * tier) * size;
-            pines.setMatrixAt(pineCount, place(tx, base + size * (2 + tier), tz, r, 2.2 * size, r));
-            pines.setColorAt(pineCount++, color.setHex(tier ? 0x779644 : 0x527942));
+            pines.setMatrixAt(pineCount, place(tx, base + size * (2 + tier) * tallness, tz, r, 2.2 * size * tallness, r));
+            pines.setColorAt(pineCount++, color.setHex(needles[tier]));
           }
         } else {
           const hue = foliage[Math.floor(random() * foliage.length)], yaw = random() * Math.PI * 2;
           for (let lobe = 0; lobe < 3; lobe++) {
             const offset = (lobe - 1) * 0.73 * size, tall = lobe === 1;
-            const r = size * (tall ? 1.31 : 1.03);
+            const r = size * (tall ? 1.31 : 1.03) * (line ? 0.9 : 1);
             crowns.setMatrixAt(crownCount, place(tx + offset * Math.cos(yaw),
-              base + size * (tall ? 3.05 : 2.47), tz + offset * Math.sin(yaw), r, r * 1.15, r, yaw + lobe));
+              base + size * (tall ? 3.05 : 2.47), tz + offset * Math.sin(yaw), r, r * (line ? 0.86 : 1.15), r, yaw + lobe));
             crowns.setColorAt(crownCount++, color.setHex(hue).offsetHSL(0, 0, tall ? 0.035 : -0.015));
           }
         }
@@ -472,8 +526,8 @@ function forestHorizon(scene, b, store, scenery) {
 }
 // The overview's whole treeline: the four strips use the same shapes and material, so their static instance streams are concatenated once
 // per shape. Returns the board's 24 meshes (16 strips, 4 whole) and the four strips' boxes (cullHorizon).
-function horizonSet(scene, bounds, store, scenery) {
-  const horizon = forestHorizon(scene, bounds, store, scenery), boxes = [];
+function horizonSet(scene, bounds, store, scenery, line = null) {
+  const horizon = forestHorizon(scene, bounds, store, scenery, line), boxes = [];
   for (let i = 0; i < horizon.length; i += 4) {
     const box = new THREE.Box3();
     for (let j = i; j < i + 4; j++) {
@@ -587,9 +641,10 @@ export class Terrain {
       // 3.8.0: a 2부 board is the forest board too (forestBoard), and paints the thaw stream into its lane masks.
       const bounds = forestBoard(map) ? { ...map.bounds, maxZ: map.bounds.maxZ + SOUTH_ROOM } : map.bounds;
       // 5.0.0: boards with the same edges (1부 and the five v5 maps) share one treeline.
-      const edge = [bounds.minX, bounds.minZ, bounds.maxX, bounds.maxZ].join();
+      // Each v5 board has its own (its colours and trees are half of what tells it from the others).
+      const stage = stageOfMap(map), edge = [bounds.minX, bounds.minZ, bounds.maxX, bounds.maxZ, stage].join();
       let line = this.treelines.get(edge);
-      if (!line) this.treelines.set(edge, line = horizonSet(this.scene, bounds, this.layers, this.scenery));
+      if (!line) this.treelines.set(edge, line = horizonSet(this.scene, bounds, this.layers, this.scenery, stage ? FACES[stage - 1].line : null));
       const { horizon, boxes } = line;
       board = { map, routes, lanes: this.ground.paint(routes, map.order ? THAW_STREAM : null), horizon, horizonBounds: boxes, props: null, forest: null };
       for (const mesh of horizon) mesh.visible = false;
@@ -598,7 +653,8 @@ export class Terrain {
     if (furnish && !board.props) {
       board.props = [];
       if (forestBoard(map)) board.forest = new ForestView(this, board);
-      else for (const mouth of map.burrows) this.storyBurrow(mouth, board.routes, board.props);
+      // 5.0.0: a road that opens later has no mouth of its own; its set piece is one (view/v5-sets.js).
+      else for (const mouth of map.burrows) if (!map.lateRoads?.includes(mouth.pathId)) this.storyBurrow(mouth, board.routes, board.props, !stageOfMap(map));
     }
     return board;
   }
@@ -606,7 +662,14 @@ export class Terrain {
   // reference). 5.0.0: a board with a decor of its own (the five v5 maps: other roads, other sites) gets its own set, built on first use, and the
   // story's trees never stand on its roads.
   sharedOf(map) {
-    let list = this.dressings.get(map.decor);
+    const stage = stageOfMap(map), key = stage ? map : map.decor;
+    let list = this.dressings.get(key);
+    if (!list && stage) {
+      // 5.0.0: the view lays a v5 board's props itself (view/v5-faces.js dress): clusters with room between them, no stray fences, no spotted mushrooms.
+      list = [];
+      for (const d of dress(map, stage, SET_SPOTS[stage])) this.prop(d, d.variant, list);
+      this.dressings.set(key, list);
+    }
     if (!list) {
       list = [];
       let i = 0;
@@ -614,14 +677,14 @@ export class Terrain {
       // 3.8.0: `gate` is the row's index, so a 2부 board's own gate rows (the same spots, the stages of its regions) say when it falls.
       (map.barricades ?? []).forEach((d, gate) =>
         this.prop({ kind: 'barricade', until: d.chapter, gate, x: d.x, z: d.z, yaw: d.yaw, sx: d.len / 6 }, 0, list));
-      this.dressings.set(map.decor, list);
+      this.dressings.set(key, list);
     }
     return list;
   }
-  storyBurrow(mouth, routes, list) {
+  storyBurrow(mouth, routes, list, grows = true) {
     // The model's dark opening is 0.455 local metres forward of its origin.
     const dx=Math.sin(mouth.yaw), dz=Math.cos(mouth.yaw), scale=mouth.s ?? 1;
-    const stage=BURROW_GROWTH.stage[mouth.pathId];
+    const stage=grows ? BURROW_GROWTH.stage[mouth.pathId] : undefined;
     this.prop({...mouth, kind:'burrow', chapter:routes.get(mouth.pathId).chapter, until:stage,
       x:mouth.x-dx*0.455*scale, z:mouth.z-dz*0.455*scale}, 0, list);
     if (!stage) return;
@@ -658,6 +721,7 @@ export class Terrain {
     this.forest = next.forest;
     this.ground.use(next.lanes);
     this.ground.land(map);
+    this.wear(map);
     // The board's raised sites (a 2부 `we` board opens one a stage apart from 1부's).
     this.hills = map.plots.filter(p => p.high);
     this.horizon = next.horizon;
@@ -669,6 +733,34 @@ export class Terrain {
     this.opening.clear();
     this.version++;
     return true;
+  }
+  // 5.0.0 the ground's face, and the slots of the roads that open later in the stage.
+  wear(map) {
+    const u = this.ground.uniforms, stage = this.stage5 = stageOfMap(map), face = FACES[stage - 1], late = map.lateRoads ?? [];
+    this.lateRoads = stage ? late : [];
+    this.roadsIn = new Map();
+    u.face.value.set(stage, 0.3, 1);
+
+    u.lateSlot.value.set(...[0, 1].map(i => (stage && this.routes.get(late[i])?.slot) || -1));
+    if (!face) return;
+    u.faceGround.value.set(face.ground); u.faceRoad.value.set(face.road); u.faceRim.value.set(face.rim);
+  }
+  // A late road opens: its front runs out from its head (`seconds` real), then it is a road like the others.
+  openRoad(id, seconds = 1.2) {
+    const route = this.routes.get(id);
+    if (route && !this.roadsIn.has(id)) this.roadsIn.set(id, { route, age: 0, seconds });
+  }
+  lateFronts(s, dt) {
+    for (const id of this.lateRoads) {
+      const route = this.routes.get(id);
+      if (!route) continue;
+      if (s.openPaths.includes(id)) this.openRoad(id, 1.2);
+      const run = this.roadsIn.get(id);
+      if (!run) { this.ground.front(route.slot, -1); continue; }
+      run.age += dt;
+      const k = Math.min(1, run.age / run.seconds);
+      this.ground.front(route.slot, k === 1 ? SHUT : k * 1.04 - 0.016);
+    }
   }
   // 3.8.0 봄숲: the stages a shared prop (decor, a gate) shows between on the board shown: a 2부 `we` board swaps the story regions they stand in
   // (data/spring/layout.js boardChapter), and its gates are its own rows. 1부 and endless read the prop's own.
@@ -688,7 +780,7 @@ export class Terrain {
     else {
       let template = this.templates.get(key);
       if (!template) {
-        template = this.assets.rig('makeProp', d.kind, v).root;
+        template = isV5Prop(d.kind) ? makeV5Prop(d.kind, v) : this.assets.rig('makeProp', d.kind, v).root;
         this.templates.set(key, template);
       }
       rig = { root: template.clone(), parts: {} };
@@ -699,7 +791,7 @@ export class Terrain {
     root.rotation.y = d.yaw || 0;
     root.scale.set((d.sx ?? 1) * scale, scale, scale);
     // Keep the near trees' contact shadows; group the outer forest separately on both draw backends.
-    const outer = /^(maple|pine)/.test(d.kind) && Math.hypot(d.x - this.barn.x, d.z - this.barn.z) > 20;
+    const outer = OUTER.test(d.kind) && Math.hypot(d.x - this.barn.x, d.z - this.barn.z) > 20;
     const record = this.batches.attach(rig, 'prop/' + key + (outer ? '/outer' : ''), big.test(d.kind));
     if (outer) {
       for (const slot of record.draws ?? record.nodes) if (slot.mesh.castShadow) this.outerCasters.add(record.fixed ? slot : slot.mesh);
@@ -727,6 +819,8 @@ export class Terrain {
     // 3.4.0: the endless forest sets its own fronts and props (the layout of its wave, at once); the story's roads are open or shut.
     if (!this.forest) for (const route of this.routes.values())
       this.ground.front(route.slot, s.openPaths.includes(route.id) ? SHUT : -1);
+    this.roadsIn?.clear();
+    for (const id of this.lateRoads ?? []) if (s.openPaths.includes(id)) this.openRoad(id, 0.001);
     for (const p of this.props) {
       if (p.d.forest) continue;
       const root = p.record.rig.root, d = this.stagesOf(p.d);
@@ -850,8 +944,9 @@ export class Terrain {
       if (k === 1) this.opening.clear();
     }
     this.forest?.update(s, dt, t);
+    if (this.lateRoads?.length) this.lateFronts(s, dt);
     this.stepProps(dt);
-    this.arrowMat.opacity = 0.74 * this.guide;
+    this.arrowMat.opacity = (this.stage5 ? 0.3 : 0.74) * this.guide;
     const preview =
       s.phase === 'countdown' || s.phase === 'build' || (s.wave.nextIn != null && s.wave.nextIn <= 2);
     for (const r of this.routes.values()) {

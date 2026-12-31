@@ -125,6 +125,15 @@ export class Stage {
     this.apply(this.gov.level, this.gov.hz);
     try { localStorage.setItem(this.qualityKey, JSON.stringify({ rung: this.gov.rung, at: Date.now() })); } catch {}
   }
+  // 5.0.0: where the key light stands on this board (view/v5-faces.js sun), or back where every other board has it.
+  aimSun(from = null, dark = 1) {
+    const { sun, sunOffset, sunHome } = this.lights;
+    if (from) sunOffset.set(...from); else sunOffset.copy(sunHome);
+    sun.position.copy(sunOffset).multiplyScalar(2.8);
+    sun.shadow.intensity = dark;
+    sun.updateMatrixWorld();
+    sun.shadow.updateMatrices(sun);
+  }
   lightAt() {
     const c = this.camera, shadow = this.lights.sun.shadow, sc = shadow.camera;
     // Fit the visible ground and roofs in light space. The projected extent also includes

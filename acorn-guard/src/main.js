@@ -116,6 +116,8 @@ function boot() {
     if (!view) {
       view = createView(canvas, {
         logRumble: audio.logRumble,
+        // 5.0.0: the director's one large text (view/director.js) and the stick it always gives way to.
+        onBanner: row => ui.v5Banner?.(row), thumb: () => ui.move,
         // 3.6.0 손맛 한 방: what a thrown log made while it was in the air, which the view took out of the batches (deliver), as it lands.
         // The HUD lets go of the leaders it kept in their places for the landing (ui land: boss-hud.js LEADER_HOLD).
         onLand: events => { if (!sim) return; ui.land(events); if (!paused) audio.handle(events, sim.state, true); },
@@ -385,7 +387,7 @@ function boot() {
         ui.measure?.();
         // The player's play speed (settings.pace, 2 only in admin mode) multiplies the test speed; only the latter marks practice.
         const pace = paceOf(settings);
-        let dt = paused ? 0 : realDt * view.timeScale() * speed * pace * (ui.timeScale?.(realDt) ?? 1);
+        let dt = paused ? 0 : realDt * speed * pace * Math.min(view.timeScale(), ui.timeScale?.(realDt) ?? 1); // 5.0.0: the slower of the two, never their product
         // A bot playing at real speed has the same recovery budget as a player.
         // Explicit accelerated practice still advances the requested test clock.
         if (speed===1) dt=Math.min(dt,(Math.ceil(2*pace)+1)*DT);

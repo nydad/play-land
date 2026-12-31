@@ -9,8 +9,13 @@ import { gearAt } from '../data/gear.js';
 import { stateForestK } from './forest.js';
 import { restingSites, rulesOf } from '../data/campaigns.js';
 import { heroPin } from '../ui/hero-looks.js';
+import { place } from './instances.js';
+import { FACES, stageOfMap } from './v5-faces.js';
+import { makeSocket, makeV5Hill } from './v5-props.js';
 // 3.7.0 솔숲: what gearAt reads ({ s, forestK }), one object for every frame.
 const GEAR_ASK = { s: null, forestK: null };
+// 5.0.0 the v5 boards: the barn's size, and the one colour of what is picked, reached or his (docs/V5-DIRECTION.md E9).
+export const BARN5 = 0.82, IVORY = 0xf4e8cd;
 
 const NEAR_RING = FOOTPRINT.nearRadius;
 
@@ -60,6 +65,12 @@ export class Village {
     this.lastTime = 0;
     this.baseModel = assets.rig('makePlotBase').root;
     this.plannedModel = assets.rig('makePlotBase',true).root;
+    // 5.0.0: a v5 board (`stage5`: which of the five, 0 anywhere else) has its own empty sites and mounds (view/v5-props.js).
+    this.stage5 = 0;
+    this.building = null;
+    // The victory or the loss plays: his ring is off (`quiet`), and each tower's weapon has come down (`settled`: tower id -> when).
+    this.quiet = false;
+    this.settled = new Map();
     // v2.1: plots on high ground, and the towers standing on them (id -> x,z) for the shots they launch.
     this.high = new Set();
     this.raised = new Map();
@@ -97,6 +108,8 @@ export class Village {
     this.bootsHeld = this.featherHeld = false;
     this.pops.clear();
     this.moments?.clear();
+    this.settled.clear();
+    this.quiet = false;
     this.recommend = null;
     this.wake = 0;
     this.step = 0;
@@ -105,11 +118,14 @@ export class Village {
   }
   reset(s) {
     this.clear();
+    this.stage5 = stageOfMap(this.terrain.map, s.stage5);
     this.hero = this.batches.attach(this.assets.rig('makeHero'), 'hero');
     this.barn = this.batches.attach(this.assets.rig('makeBarn'), 'barn');
     this.hero.rig.root.rotation.y = s.hero.yaw;
     this.hero.rig.root.scale.set(1.29, 1.47, 1.29);
     this.barn.rig.root.position.set(s.barn.x, 0, s.barn.z);
+    // 5.0.0: the v5 barn stands at .82 of its size, so its roof leaves the ends of the roads in sight.
+    if (this.stage5) this.barn.rig.root.scale.setScalar(BARN5);
     for (const p of s.plots) if (p.high) this.high.add(p.id);
   }
   tower(t, dt, time, periodic) {
@@ -143,7 +159,9 @@ export class Village {
     const fade = rallied ? Math.min(1, this.rally / 0.8) : 0,
       kick = rallied ? Math.max(0, 1 - (time * RALLY_BEAT % 1) / 0.4) ** 2 : 0, beat = kick * fade;
     root.position.set(t.x, lift, t.z);
-    const motion = this.fx.feel.motion, grow = (v5 ? 1.1 : 1.2) * (moment ? 1 : pop(t.buildT)) * (1 + 0.07 * beat * motion);
+    // 5.0.0 the stage is won: the weapon comes down, once (view/siege.js).
+    const settled = this.settled.get(t.id), rest = settled === undefined ? 0 : Math.min(1, (time - settled) / 0.45);
+    const motion = this.fx.feel.motion, grow = (v5 ? 1.23 : 1.2) * (moment ? 1 : pop(t.buildT)) * (1 + 0.07 * beat * motion) * (1 - 0.05 * Math.sin(Math.PI * rest) * motion);
     // 3.3.0 the kick of a shot (squat and widen) and the hop of a new star.
     const shotKick = !t.disabled && !t.stunned && t.fireT < KICK_TIME ? (1 - t.fireT / KICK_TIME) ** 2 * motion : 0;
     let hop = 0;
@@ -155,6 +173,7 @@ export class Village {
     }
     root.scale.set(grow * (1 + 0.035 * shotKick + hop * 0.6), grow * (1 - 0.05 * shotKick + hop), grow * (1 + 0.035 * shotKick + hop * 0.6));
     rec.yaw = turn(rec.yaw, t.yaw, 1 - Math.exp(-dt * 16));
+    if (settled !== undefined) { root.rotation.x = 0; const head = rig.parts.head; if (head) head.rotation.x = 0.34 * rest * rest * (3 - 2 * rest); }
     const p = this.params;
     p.yaw = rec.yaw;
     p.fireT = t.fireT;
@@ -175,7 +194,7 @@ export class Village {
     else if (t.type === 'dandelion') this.drift(t, rec, time);
     if (tier && t.branchId === 'seednet') this.stickySeed = true;
     const quiet = (t.type === 'sling' || t.type === 'cannon' || (!p.active && (t.type === 'fountain' || t.type === 'mirror')))
-      && !moment && !rallied && !t.stunned && !t.overdrive && t.buildT >= FEEL.buildTime && t.fireT >= Math.max(.22, FEEL.recoilTime)
+      && !moment && settled === undefined && !rallied && !t.stunned && !t.overdrive && t.buildT >= FEEL.buildTime && t.fireT >= Math.max(.22, FEEL.recoilTime)
       && Math.abs(rec.yaw - t.yaw) < 0.0001 && rec.restTier === tier;
     if (!quiet || rec.restYaw !== t.yaw || rec.restDisabled !== t.disabled) {
       if (quiet) p.yaw = rec.yaw = t.yaw;
@@ -234,13 +253,13 @@ export class Village {
     let rec = this.plots.get(p.id);
     if (!rec) {
       // v2.1.1: no pad beside the plot any more; the hero opens a plot by standing next to it (FOOTPRINT.nearRadius).
-      const base = {root:this.baseModel.clone()};
+      const v5 = this.stage5, base = {root:v5 ? makeSocket() : this.baseModel.clone()};
       base.root.position.set(p.x, p.high ? HILL.top : 0, p.z);
       const planned={root:this.plannedModel.clone()};
       planned.root.position.set(p.x,0,p.z);
       rec = {
         planned:this.batches.attach(planned,'planned-site',false),
-        base: this.batches.attach(base, 'empty', false),
+        base: this.batches.attach(base, v5 ? 'socket' : 'empty', false),
         wasOpen: null,
         empty: null,
       };
@@ -248,13 +267,14 @@ export class Village {
       if (p.high) {
         // Its step faces the pad (a quarter turn per side).
         const side = (Math.round(Math.atan2(p.padX - p.x, p.padZ - p.z) / (Math.PI / 2)) + 4) % 4;
-        const hill = { root: this.assets.rig('makeHillBase', side).root };
+        const hill = { root: v5 ? makeV5Hill(FACES[v5 - 1].ground) : this.assets.rig('makeHillBase', side).root };
         hill.root.position.set(p.x, 0, p.z);
-        rec.hill = this.batches.attach(hill, 'hill/' + side, false);
+        rec.hill = this.batches.attach(hill, v5 ? 'hill5/' + v5 : 'hill/' + side, !!v5);
       }
       this.plots.set(p.id, rec);
     }
-    const empty = p.open && !t;
+    // 5.0.0: a site under a fallen rock or a log pile (plot.shut) has no socket until it is cleared; one shut for the night keeps it.
+    const empty = p.open && !t && !(p.shut && p.shut !== 'night');
     // 3.8.0 봄숲: an empty site that rests on this 2부 stage's dealt board (쉬는 터) wears the grey planned look, not the open pad.
     const rests = empty && this.resting.includes(p.id);
     if (rec.wasOpen !== p.open || !!rec.rests !== rests) {
@@ -282,7 +302,7 @@ export class Village {
       const k=Math.min(1,Math.max(0,(time-rec.revealAt)/.75));
       rec.base.rig.root.scale.setScalar(1+.35*Math.sin(Math.PI*k)*this.fx.feel.motion);
       this.batches.sync(rec.base);
-      this.fx.glow(p.x,(p.high?HILL.top:0)+.45,p.z,2*(1-k),0xffdc83,this.fx.feel.flash);
+      if (!this.stage5) this.fx.glow(p.x,(p.high?HILL.top:0)+.45,p.z,2*(1-k),0xffdc83,this.fx.feel.flash);
       if(k===1) rec.revealAt=null;
     }
     // The ring around the plot is where the hero stands to open it (FOOTPRINT.nearRadius). On a hill it lies on
@@ -291,6 +311,7 @@ export class Village {
       ring = NEAR_RING;
     if (rec.ringY === undefined) rec.ringY = p.high ? this.apron(p) : 0;
     const y = rec.ringY;
+    if (this.stage5) { this.site(p, t, h, y, on, time); return; }
     if (on) {
       this.fx.mark(p.x, y + 0.05, p.z, ring, 0x92ecff, 0.61, 0.93);
       if (t) {
@@ -306,6 +327,25 @@ export class Village {
       this.fx.mark(p.x, y + 0.065, p.z, ring + 0.13 * pulse, 0xffcc36, 0.53 + 0.35 * pulse, 0.92);
     }
   }
+  // 5.0.0 a v5 site (E9, E11): a thin ivory line round the one the hero stands at; a small plus on an empty one within 6 m of him, or on all of them
+  // while a tower is being picked (`building`); a site shut for the night wears a grey bar in its place.
+  site(p, t, h, y, on, time) {
+    const fx = this.fx, up = p.high ? HILL.top : 0;
+    if (on) {
+      fx.mark(p.x, y + 0.05, p.z, NEAR_RING, IVORY, 0.42, 0.955);
+      if (t) {
+        if (h.armT > 0) fx.mark(p.x, y + 0.06, p.z, NEAR_RING - 0.1, IVORY, 0.8, 0.94, h.armT / 0.8);
+        if (t.range > 0) fx.mark(t.x, 0.055, t.z, t.range, IVORY, 0.2, 0.988);
+      }
+    }
+    if (this.recommend === p.id) fx.mark(p.x, y + 0.065, p.z, 1.24 + 0.05 * Math.sin(time * 3.2), 0xffcf6e, 0.62 + 0.22 * Math.sin(time * 3.2), 0.93);
+    if (t || (p.shut && p.shut !== 'night')) return;
+    const far = Math.hypot(h.x - p.x, h.z - p.z), show = p.shut === 'night' ? 1 : this.building ? 1 : Math.min(1, Math.max(0, (6 - far) / 1.2));
+    if (show <= 0.02) return;
+    const k = show * (on ? 1.18 : 1), tint = p.shut ? 0x6d6a66 : on || this.building === p.id ? 0xffe2a0 : 0xcbbf9f, box = fx.pieces.confetti;
+    box.add(place(p.x, up + 0.075, p.z, 0.62 * k, 0.03, 0.13 * k), tint);
+    if (!p.shut) box.add(place(p.x, up + 0.076, p.z, 0.13 * k, 0.03, 0.62 * k), tint);
+  }
   // The ground under the middle of a hill plot's ring band (the mound is round: the highest of eight samples).
   apron(p) {
     let top = 0;
@@ -316,6 +356,7 @@ export class Village {
     return top;
   }
   update(s, dt, time, overview) {
+    this.lastSeen = time;
     this.frame++;
     this.stickySeed = false;
     const step = Math.floor(time * 12),
@@ -379,6 +420,13 @@ export class Village {
       p.speed = 0;
       p.cheering = true;
       p.onPad = false;
+    } else if (this.stage5) {
+      // 5.0.0: the hero's ring is one thin ivory line; what he can reach shows only where it matters (the thief he runs down, the tower he holds).
+      if (!this.quiet) {
+        this.fx.mark(h.x, ground + 0.05, h.z, 0.88, 0x1d1512, 0.42, 0.84);
+        this.fx.mark(h.x, ground + 0.053, h.z, 0.84, IVORY, 0.72, 0.915);
+        if (this.wake > 0) this.fx.mark(h.x, ground + 0.04, h.z, h.auraR, IVORY, 0.4 * this.wake * this.fx.feel.flash, 0.985);
+      }
     } else {
       const r = 0.84 + 0.035 * Math.sin(time * 3);
       this.fx.mark(h.x, ground + 0.051, h.z, r + 0.05, 0x144e98, 0.89, 0.84);
@@ -409,7 +457,7 @@ export class Village {
     }
     // (the trial: its stock; the piles' size follows a cube root, so the square lets them thin out)
     p.hpFrac = rulesOf(s).hoard ? Math.min(1, s.money / rulesOf(s).hoard.full) ** 2 : s.barn.hp / s.barn.maxHp;
-    p.hitT = s.phase === 'victory' || s.phase === 'perk' ? 99 : (s.barn.hitT ?? 99);
+    p.hitT = s.phase === 'victory' || s.phase === 'perk' || (this.stage5 && s.phase === 'lost') ? 99 : (s.barn.hitT ?? 99);
     this.barn.rig.update(dt, p);
     this.batches.sync(this.barn, 0xffffff, Math.max(0, 1 - p.hitT / FEEL.flash) * this.fx.feel.flash);
   }
@@ -455,6 +503,9 @@ export class Village {
   hop() {
     this.hopT = HERO_HOP[0];
     this.cheer(HERO_HOP[0] + 0.5);
+  }
+  settle(id) {
+    this.settled.set(id, this.lastSeen ?? 0);
   }
   pop(id, time) {
     this.pops.set(id, time);

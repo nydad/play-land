@@ -5,17 +5,18 @@ import { Layers, place } from './instances.js';
 // 5.0.0 이음 (docs/V5.md §1): 이웃 터를 잇는 가는 놋쇠 줄. 땅 위에 눕는다.
 //   dim      한쪽이라도 비었거나 같은 계열이다. 끊어진 점선이라 색을 못 봐도 갈린다.
 //   ready    양 끝이 다른 계열이다. 이어진 밝은 줄.
-//   reso     공명이 켜졌다. 굵은 금빛 줄에 빛이 흐른다.
+//   reso     공명이 켜졌다. 굵은 푸른 줄에 빛이 흐른다 (E9: 푸른색은 짝과 이어짐 하나만 뜻한다).
 // 고른 터(selectedPlotId)의 줄은 어느 상태든 한 단 밝고, 나머지는 물러난다.
 // 언덕에 걸친 줄은 비탈에서 토막으로 나눠 땅 높이를 따른다. 전부 한 번에 그린다 (인스턴스 한 묶음).
+const PULSE = Object.freeze({ on: 0.5, off: 0.25 });
 export const LINK = Object.freeze({
   gap: 1.12, lift: 0.055,
   dim: Object.freeze({ width: 0.15, alpha: 0.55, color: 0xb08a4e }),
   ready: Object.freeze({ width: 0.19, alpha: 0.82, color: 0xd6a052 }),
-  reso: Object.freeze({ width: 0.34, alpha: 1, color: 0xffd76a }),
+  reso: Object.freeze({ width: 0.34, alpha: 1, color: 0x7fc4e8 }),
   picked: 1.35, others: 0.55,
 });
-// 두 끝에 선 초소로 줄의 상태를 정한다. partnerOf(form): 그 완성형의 짝 계열 (주면 짝 쪽 줄만 금빛이다).
+// 두 끝에 선 초소로 줄의 상태를 정한다. partnerOf(form): 그 완성형의 짝 계열 (주면 짝 쪽 줄만 푸르다).
 export function linkState(a, b, partnerOf = null) {
   if (!a || !b || a.type === b.type) return 'dim';
   const rings = (t, o) => !!t.reso && (!partnerOf || !t.form || partnerOf(t.form) === o.type);
@@ -41,13 +42,15 @@ export function makeLinks(scene, terrain, { partnerOf = null } = {}) {
       float ends=smoothstep(0.,.35,min(along,rest));
       float dash=mix(1.-smoothstep(.26,.33,abs(fract(along/.72)-.5)),1.,step(.5,vLink.w));
       float run=step(1.5,vLink.w)*pow(.5+.5*sin(along*2.6-linkClock*5.5),6.);
-      vec3 brass=mix(vec3(.055,.035,.03),outgoingLight,core)+vec3(1.,.78,.34)*run*core;
+      vec3 brass=mix(vec3(.055,.035,.03),outgoingLight,core)+vec3(.36,.74,1.)*run*core;
       outgoingLight=brass;
       diffuseColor.a*=vAlpha*ends*dash*max(core,casing*.62);
       #include <opaque_fragment>`);
   };
   const layer = layers.layer('links', geometry, material, 160, [['aLink', 4], ['aAlpha', 1]]);
   layer.mesh.renderOrder = -1;
+  // 공명이 켜지고 꺼지는 순간 (view/siege.js): 켜지면 짝에서 푸른 빛이 PULSE.on초에 건너오고, 꺼지면 PULSE.off초에 놋쇠로 식는다.
+  const pulses = new Map(), blue = new THREE.Color(LINK.reso.color), warm = new THREE.Color();
   const cuts = [], towers = new Map(), sites = new Map();
   let map = null, links = [];
   const read = s => {
@@ -63,11 +66,13 @@ export function makeLinks(scene, terrain, { partnerOf = null } = {}) {
   return {
     layer,
     states: [],
+    pulse(to, from, on) { if (to && from) pulses.set([to, from].sort().join('/'), { to, from, on, age: 0 }); },
     update(s, selectedPlotId = null, dt = 0) {
       this.states.length = 0;
       // 이음이 없는 맵(1부, 2부, 끝없는 숲)은 아무것도 안 그린다.
       if (!read(s)) { if (layer.mesh.visible) layers.clear(); return; }
       clock.value += dt * (terrain.fx?.feel?.motion ?? 1);
+      for (const [key, p] of pulses) if ((p.age += dt) >= (p.on ? PULSE.on : PULSE.off)) pulses.delete(key);
       towers.clear();
       for (const t of s.towers) towers.set(t.plotId, t);
       const { aLink, aAlpha } = layer.mesh.geometry.attributes;
@@ -75,7 +80,10 @@ export function makeLinks(scene, terrain, { partnerOf = null } = {}) {
       for (const [from, to] of links) {
         const a = sites.get(from), b = sites.get(to);
         if (!a || !b) continue;
-        const state = linkState(towers.get(from), towers.get(to), partnerOf), look = LINK[state];
+        const pulse = pulses.size ? pulses.get([from, to].sort().join('/')) : undefined, full = linkState(towers.get(from), towers.get(to), partnerOf);
+        // 빛이 건너오는 동안은 아직 놋쇠 줄이다.
+        const state = pulse?.on && full === 'reso' ? 'ready' : full, look = LINK[state];
+        const tint = pulse && !pulse.on ? warm.setHex(look.color).lerp(blue, 1 - pulse.age / PULSE.off) : look.color;
         const mine = selectedPlotId === from || selectedPlotId === to;
         this.states.push(state);
         const dx = b.x - a.x, dz = b.z - a.z, length = Math.hypot(dx, dz), span = length - 2 * LINK.gap;
@@ -92,15 +100,23 @@ export function makeLinks(scene, terrain, { partnerOf = null } = {}) {
           const d0 = cuts[i], d1 = cuts[i + 1], g0 = LINK.gap + d0, g1 = LINK.gap + d1;
           const x0 = a.x + ux * g0, z0 = a.z + uz * g0, x1 = a.x + ux * g1, z1 = a.z + uz * g1;
           const y0 = terrain.height(x0, z0), y1 = terrain.height(x1, z1), run = d1 - d0, rise = y1 - y0;
-          const n = layer.add(place((x0 + x1) / 2, (y0 + y1) / 2 + LINK.lift, (z0 + z1) / 2, width * 2, 1, Math.hypot(run, rise), yaw, -Math.atan2(rise, run)), look.color);
+          const n = layer.add(place((x0 + x1) / 2, (y0 + y1) / 2 + LINK.lift, (z0 + z1) / 2, width * 2, 1, Math.hypot(run, rise), yaw, -Math.atan2(rise, run)), tint);
           if (link !== layer.mesh.geometry.attributes.aLink) ({ aLink: link, aAlpha: alpha } = layer.mesh.geometry.attributes);
           link.setXYZW(n, d0, d1, span, state === 'reso' ? 2 : state === 'ready' ? 1 : 0);
           alpha.setX(n, shown);
         }
+        if (pulse?.on) {
+          const k = pulse.age / PULSE.on, head = span * k, start = pulse.from === from, tail = Math.max(0, head - 1.9), put = d => { const g = LINK.gap + (start ? d : span - d); return [a.x + ux * g, a.z + uz * g]; };
+          const [x0, z0] = put(tail), [x1, z1] = put(head), y0 = terrain.height(x0, z0), y1 = terrain.height(x1, z1), run = Math.max(0.05, head - tail);
+          const n = layer.add(place((x0 + x1) / 2, (y0 + y1) / 2 + LINK.lift + 0.02, (z0 + z1) / 2, LINK.reso.width * 3.1, 1, Math.hypot(run, y1 - y0), Math.atan2(x1 - x0, z1 - z0), -Math.atan2(y1 - y0, run)), LINK.reso.color);
+          if (link !== layer.mesh.geometry.attributes.aLink) ({ aLink: link, aAlpha: alpha } = layer.mesh.geometry.attributes);
+          link.setXYZW(n, 0, run, run + 0.35, 2);
+          alpha.setX(n, 1);
+        }
       }
       layers.flush();
     },
-    reset() { layers.clear(); map = null; links = []; },
+    reset() { pulses.clear(); layers.clear(); map = null; links = []; },
     dispose() { layers.dispose(); },
   };
 }

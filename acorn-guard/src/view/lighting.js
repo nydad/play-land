@@ -73,5 +73,5 @@ export function setupLighting(scene, renderer, { shadowSize = 2048, shadowRadius
   scene.add(sun, sun.target);
   // The key light stays on the camera's left, low enough to model the towers and just far enough toward the camera to keep the faces lit.
   const sunOffset = new THREE.Vector3(-26, 27, 5);
-  return { env, hemi, sun, sunOffset };
+  return { env, hemi, sun, sunOffset, sunHome: sunOffset.clone() };
 }

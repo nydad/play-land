@@ -28,6 +28,8 @@ import { LogRollPlayback } from './log-roll.js';
 import { Village, RALLY_TINT, RALLY_LIGHT, GUARD_TINT, wardCircles } from './village.js';
 import { makeLinks } from './links.js';
 import { V5_FORMS } from '../data/v5/towers.js';
+import { faceOf, stageOfMap } from './v5-faces.js';
+import { Siege } from './siege.js';
 import { EVOLVED_FORMS } from '../art/evolved-table.js';
 import { playEvolve, tickEvolves, clearEvolves, disposeEvolves, worldDim } from './evolve-fx.js';
 import { BarnSign } from './barn-sign.js';
@@ -178,9 +180,14 @@ export function createView(canvas, options = {}) {
   // 5.0.0 이음: 이웃 터를 잇는 땅 위의 줄 (맵에 links가 있을 때만 그린다).
   const links = makeLinks(stage.scene, terrain, { partnerOf: form => V5_FORMS[form]?.partner });
   // 5.0.0 진화의 순간 (view/evolve-fx.js).
+  let evolveDim = 0;
   const dimmer = worldDim(stage), evolving = { scene: stage.scene, get motion() { return feel.motion; }, get flash() { return feel.flash; },
-    dim: k => dimmer.fall(k), kick: (x, z, power) => camera.kick(x, z, power) };
+    dim: k => { evolveDim = k; }, kick: (x, z, power) => camera.kick(x, z, power) };
   village.moments = new Map();
+  // 5.0.0 연출 (view/siege.js): the v5 board's shots, tells, falls and endings, all of them through one gate (view/director.js). Asleep on any other board.
+  // options.onBanner(row | null): the one large text of the screen (ui.v5Banner); options.thumb(): the stick as it is held now ({ x, z }).
+  const siege = new Siege({ camera, stage, scenery, terrain, enemies, village, ambient, fx, feel, batches, assets, links }, { calm, onText: row => options.onBanner?.(row) });
+  const thumbDown = s => { const m = options.thumb?.(); return m ? Math.hypot(m.x, m.z) > 0.05 : !!s.hero.moving; };
 
   // 3.4.0: show `map`'s board (terrain builds it the first time: main.js holds the loading cover for that) and point every part at its routes.
   function useBoard(map) {
@@ -191,15 +198,20 @@ export function createView(canvas, options = {}) {
     roads.routes = routes;
     roads.reset();
     ambient.useMap?.(map);
+    const face = faceOf(map);
+    fx.plainPin(!!face);
+    stage.aimSun(face?.sun.from, face?.sun.shadow);
     return true;
   }
   // 5.0.0 setPlan: 판에서 고르는 동안 그 초소가 닿을 고리 (줄은 links가 밝힌다). 대장이 받치는 초소에는 놋쇠 고리 하나.
   let plan = null;
+  // 5.0.0 색의 뜻 (docs/V5-DIRECTION.md E9): 고름, 사거리, 대장은 상아색이다.
+  const IVORY = 0xf4e8cd;
   function planRing(s) {
     const plot = plan && plan.range > 0 && findId(s.plots, plan.plotId);
-    if (plot) fx.mark(plot.x, terrain.height(plot.padX, plot.padZ) + 0.07, plot.z, plan.range, 0x8ee9ff, 0.84, 0.977);
+    if (plot) fx.mark(plot.x, terrain.height(plot.padX, plot.padZ) + 0.07, plot.z, plan.range, IVORY, 0.55, 0.982);
     const held = s.hero.boost != null && findId(s.towers, s.hero.boost);
-    if (held) fx.mark(held.x, terrain.height(held.x, held.z) + 0.07, held.z, 1.5 + 0.05 * Math.sin(clock * 5) * feel.motion, 0xffc764, 0.9, 0.86);
+    if (held) fx.mark(held.x, terrain.height(held.x, held.z) + 0.07, held.z, 1.5 + 0.05 * Math.sin(clock * 5) * feel.motion, IVORY, 0.55, 0.92);
   }
   function wheel(e) {
     if (camera.overview || e.ctrlKey || !e.deltaY) return;
@@ -331,6 +343,8 @@ export function createView(canvas, options = {}) {
     roads.reset();
     terrain.reset(s);
     village.reset(s);
+    siege.reset(s);
+    links.reset();
     awaken.reset();
     locations.clear();
     bossIds.clear();
@@ -577,6 +591,7 @@ export function createView(canvas, options = {}) {
   }
   function event(e, s, index) {
     const h = s.hero;
+    if (siege.on && siege.event(e, s)) return;
     switch (e.type) {
       case 'waveStart':
         latestWave = e.globalIndex;
@@ -806,8 +821,9 @@ export function createView(canvas, options = {}) {
         // 3.6.0 손맛 한 방: '퐁!' over a fall the hero's own hand made (his throw, the log, its burst, its fire), gold over a leader's (hand-feel.js
         // pongFor; a tower's kill keeps its poof). A fall the thrown log made plays when the log lands, or reaches it, '퐁!' and all (hand-feel.js
         // throwRouting). (Its acorns were gilded before it played: gild.)
-        if (e.sack > 0) numbers.add('sack' + e.id, e.sack, e.x, (e.y ?? 0) + terrain.height(e.x, e.z) + 1.7, e.z, 'gold');
-        else if (!rulesOf(s).hoard) pongFor(numbers, e, (e.y ?? 0) + enemies.headHeight(enemies.find(e.id) ?? locations.get(e.id)) + terrain.height(e.x, e.z) + 0.2);
+        // 5.0.0: on a v5 board the sack itself flies home (view/siege.js); no figure, no '퐁!'.
+        if (!siege.on && e.sack > 0) numbers.add('sack' + e.id, e.sack, e.x, (e.y ?? 0) + terrain.height(e.x, e.z) + 1.7, e.z, 'gold');
+        else if (!siege.on && !rulesOf(s).hoard) pongFor(numbers, e, (e.y ?? 0) + enemies.headHeight(enemies.find(e.id) ?? locations.get(e.id)) + terrain.height(e.x, e.z) + 0.2);
         if (!TRANSFORMS[e.enemy]) enemies.kill(e, bearSits(s));
         break;
       }
@@ -1474,6 +1490,7 @@ export function createView(canvas, options = {}) {
       if (!alive) goldWaves.delete(id);
     }
     load = false;
+    siege.before(s, dt, realDt, siege.on && thumbDown(s));
     // 3.4.0: the endless forest's camera keeps to the ground open now (the story's regions and the open clearings).
     camera.regions = source?.openRegions ?? null;
     camera.update(s, realDt, feel);
@@ -1483,6 +1500,7 @@ export function createView(canvas, options = {}) {
     dimmer.lift();
     mood.update(s, realDt, camera.overview);
     tickEvolves(evolving, realDt);
+    dimmer.fall(siege.dim(evolveDim));
     // Scale the marker in world units to about 18 CSS pixels.
     const markerScale=18 * 2 * camera.distance * camera.halfFov / (camera.h * 1.35);
     roads.update(s, dt, clock, markerScale, enemies.frustum);
@@ -1493,15 +1511,16 @@ export function createView(canvas, options = {}) {
     terrain.cullHorizon(enemies.frustum, camera.overview);
     village.update(s, dt, clock, camera.overview);
     barnSign.update(s);
-    heroGlow(s, clock);
+    siege.update(s, dt, realDt);
+    if (!siege.on) heroGlow(s, clock);
     // 3.6.0 the cheer made visible: a faint circle at the edge of the hero's reach while he cheers a tower (view/hand-feel.js).
-    drawCheerAura(fx, s, groundAt);
+    if (!siege.on) drawCheerAura(fx, s, groundAt);
     if (previewPlot && previewRange>0 && previewPlot===s.hero.padPlotId) {
       const plot=findId(s.plots,previewPlot);
       // The reach lies on the field: measure the ground at the pad, not on a hill plot's mound (v2.1).
       if (plot && (plot.towerId==null || findId(s.towers,plot.towerId)?.level===3)) {
         const y=terrain.height(plot.padX,plot.padZ)+0.07;
-        fx.mark(plot.x,y,plot.z,previewRange,0x8ee9ff,0.84,0.977);
+        fx.mark(plot.x,y,plot.z,previewRange,s.stage5 ? IVORY : 0x8ee9ff,0.84,0.977);
         // 3.4.0 a scarecrow card also shows its guard (dashed straw) and the chime's wake ring (pale blue).
         if (previewWard) wardCircles(fx,plot.x,y,plot.z,previewWard);
       }
@@ -1509,7 +1528,9 @@ export function createView(canvas, options = {}) {
     disableMarks.warnings(s, village.towers, clock);
     digRings(s);
     // 3.6.0 where 불 통나무 would be set down while its gauge is full (view/log-aim.js; the sim drops the pick outside a wave or its countdown).
-    if (s.phase === 'wave' || s.phase === 'countdown') drawLogAim(fx, s.hero, groundAt, clock, feel.motion, feel.flash);
+    // 5.0.0: on a v5 board it is one thin ivory ring, as everything that is his.
+    if (siege.on) { const aim = s.phase === 'wave' && s.hero.ultReady && s.hero.logPreview; if (aim && Number.isFinite(aim.x)) fx.mark(aim.x, terrain.height(aim.x, aim.z) + 0.07, aim.z, 1.35 + 0.05 * Math.sin(clock * 4) * feel.motion, IVORY, 0.55, 0.92); }
+    else if (s.phase === 'wave' || s.phase === 'countdown') drawLogAim(fx, s.hero, groundAt, clock, feel.motion, feel.flash);
     // 3.7.0 솔숲: '송진!' over that ring as the aim moves onto resin (view/log-aim.js).
     logAimTag(numbers, s.phase === 'wave' || s.phase === 'countdown' ? s.hero : null, groundAt);
     for (let i = ambushes.length - 1; i >= 0; i--) {
@@ -1518,7 +1539,7 @@ export function createView(canvas, options = {}) {
       if (a.left <= -0.5 || !route) { ambushes.splice(i, 1); continue; }
       disableMarks.ambush(route, Math.max(0, Math.min(1, 1 - a.left / a.total)), clock);
     }
-    for (const boss of s.bosses) {
+    if (!siege.on) for (const boss of s.bosses) {
       if (boss.type === 'bear' && boss.phase > 0) enrageGlow(boss);
       else if (boss.type === 'owl' && enemies.find(boss.id)?.high) enrageGlow(boss, BOSS_RING.hunt);
       else if (boss.type === 'antking') pheromone(boss);
@@ -1576,6 +1597,8 @@ export function createView(canvas, options = {}) {
     init(s, sim = null) {
       source = sim;
       terrain.source = sim;
+      // 5.0.0: which of the five a v5 board is, before it is dressed (a varied map is a copy of its own).
+      if (sim?.map) stageOfMap(sim.map, s.stage5);
       useBoard(sim?.map);
       needsReset = true;
       // Entry delivers reset/chapterStart before init, so this first pose also consumes the opening events.
@@ -1594,7 +1617,10 @@ export function createView(canvas, options = {}) {
     handle,
     update,
     resize,
-    introAnimating() { return !!camera.tour || terrain.opening.size > 0; },
+    introAnimating() { return !!camera.tour || terrain.opening.size > 0 || siege.animating(); },
+    // 5.0.0: the gate every large moment asks (docs/V5-DIRECTION.md E1), and the seconds a result card should still wait for the ending to play out.
+    director: siege.director,
+    endingLeft() { return siege.endingLeft(); },
     replayFinale() {
       if (fx.finale && !needsReset && !disposed) startFinale();
     },
@@ -1638,13 +1664,14 @@ export function createView(canvas, options = {}) {
       previewWard=family ? wardOf(family,level,branch) : null;
     },
     // 5.0.0: { plotId, family, form, range } while the v5 sheet is open, or null.
-    setPlan(next) { plan = next; },
+    setPlan(next) { plan = next; village.building = next?.plotId ?? null; },
     setSettings(settings) {
       feel.settings(settings);
       if (settings.quality && settings.quality !== stage.quality) stage.setQuality(settings.quality);
     },
     timeScale() {
-      return feel.scale();
+      // 5.0.0: on a v5 board only the director slows the world.
+      return siege.on ? siege.timeScale() : feel.scale();
     },
     // Presentations per second the automatic graphics settled on: 60, or 30 for a phone that cannot hold 60 (tiers.js).
     paceHz() {

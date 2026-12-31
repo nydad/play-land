@@ -223,14 +223,16 @@ export class Effects {
     }));
     this.flares=l.layer('impactFlare',own(new THREE.PlaneGeometry(2,2)),flare,32);
     this.flares.mesh.renderOrder=5;
+    // 5.0.0: the pin of a v5 board is ivory on ink (`plainPin`), the old boards keep their blue one.
+    const drawPin = (glow, line, body, heart) => {
     const badge = document.createElement('canvas');
     badge.width = badge.height = 96;
     const pen = badge.getContext('2d');
-    pen.shadowColor = '#51dcff';
+    pen.shadowColor = glow;
     pen.shadowBlur = 9;
     pen.lineWidth = 4;
-    pen.strokeStyle = '#12509a';
-    pen.fillStyle = '#42cfff';
+    pen.strokeStyle = line;
+    pen.fillStyle = body;
     pen.beginPath();
     pen.moveTo(48, 88);
     pen.bezierCurveTo(41, 76, 18, 56, 18, 39);
@@ -239,12 +241,16 @@ export class Effects {
     pen.fill();
     pen.stroke();
     pen.shadowBlur = 0;
-    pen.fillStyle = '#fff9df';
+    pen.fillStyle = heart;
     pen.beginPath();
     pen.arc(48, 38, 12, 0, TAU);
     pen.fill();
     const badgeMap = own(new THREE.CanvasTexture(badge));
     badgeMap.colorSpace = THREE.SRGBColorSpace;
+    return badgeMap;
+    };
+    const badgeMap = drawPin('#51dcff', '#12509a', '#42cfff', '#fff9df');
+    this.plainPin = on => { this.pin.material.map = on ? this.pinIvory ??= drawPin('#00000000', '#2b211b', '#f4e8cd', '#5a4334') : badgeMap; };
     this.pin = new THREE.Sprite(own(new THREE.SpriteMaterial({
       map: badgeMap, sizeAttenuation: false, depthTest: false, depthWrite: false,
     })));

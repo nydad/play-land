@@ -1,14 +1,20 @@
 // The v5 HUD: one walnut strip on top (acorns, stage and wave, barn, pause), the next waves with the call button under it, the leaders' bars in their
-// place while one is on the field, and the hero's two skills at the lower right. What just happened is said by banner.js.
+// place while one is on the field, the hero's two skills at the lower right, and the hero himself at the lower left: his ring, his level and the 비법 he
+// holds. The run of kills counts up at the right edge. What just happened is said by banner.js.
 import { h, pic, press, label, visible, flag, won, rebuild } from './dom.js';
 import { glyph, animalArt } from './glyphs.js';
-import { T, STAGES, MOVE, PHASE_MARKS, alone, enemyWord, is, roadWord } from './text.js';
+import { GROW, T, STAGES, MOVE, PHASE_MARKS, alone, enemyWord, is, roadWord } from './text.js';
 import { formName, nameOfFamily } from './recipes.js';
 import { V5_STAGES } from '../../data/v5/stages.js';
+import { V5_GROW } from '../../data/v5/grow.js';
+import { SECRETS } from '../../data/v5/secrets.js';
+import { emblem, heroRing, pips as ranks } from './draft.js';
 import { roadColor } from '../../data/road-cues.js';
 import { barnPct, barnShown, nextWaves, riskLater, roadsOf, stageOf } from './model.js';
 
 const roadMark = id => { const n = h('i', 'v-road', roadWord(id)); n.style.setProperty('--road', roadColor(id) ?? '#b98d4b'); return n; };
+// A run of kills shorter than this says nothing.
+export const STREAK_FROM = 10;
 export function face(id, count = null, cls = '') {
   const n = h('span', 'v-face ' + cls, pic(animalArt(id))), name = (cls === 'crown' ? '왕관 쓴 ' : '') + enemyWord(id);
   if (cls === 'crown') n.append(pic(glyph('crown'), 'v-crown'));
@@ -39,7 +45,23 @@ export function makeHud(root, { onPause, onCall, onHoney, onLog, onLook }) {
   const honey = skill('honey', T.honey, 'F', onHoney), log = skill('log', T.log, 'Space', onLog);
   const look = press(h('button', 'v-look', pic(glyph('map'))), onLook); look.setAttribute('aria-label', T.overview); look.setAttribute('aria-keyshortcuts', 'V');
   const skills = h('div', 'v-skills', look, honey, log);
-  root.append(top, next, boss, skills);
+  const ring = heroRing(), slots = h('span', 'v-slots'), growth = h('div', 'v-growth', ring.node, slots); growth.hidden = true; growth.setAttribute('role', 'group');
+  const run = h('b'), runWord = h('small', '', GROW.streak), runPay = h('em'), runBar = h('i'), streak = h('div', 'v-streak', run, runWord, h('span', 'v-bar', runBar), runPay); streak.hidden = true; streak.setAttribute('aria-hidden', 'true');
+  root.append(top, next, boss, skills, growth, streak);
+  let payUntil = 0, runShown = 0;
+  // 5.1.0 he grows: the ring fills to the next level, a 비법 sits in its slot with one or two pips.
+  function growing(s) {
+    const g = s.grow; visible(growth, !!g); if (!g) { visible(streak, false); return; }
+    ring.set(s); flag(growth, 'full', g.xp >= 1);
+    rebuild(slots, JSON.stringify([g.slots, g.held]), () => Array.from({ length: g.slots }, (_, i) => { const x = g.held[i], n = h('span', 'v-slot' + (x ? ' on' : '')); if (x) { n.dataset.secret = x.id; n.append(emblem(x.id, 'small'), ranks(x.rank)); } return n; }));
+    const words = '대장 ' + GROW.level(s.hero.level) + (g.held.length ? '. ' + g.held.map(x => SECRETS[x.id]?.name).join(', ') : ''); if (growth._words !== words) { growth._words = words; growth.setAttribute('aria-label', words); }
+    const n = g.streak?.n ?? 0, on = n >= STREAK_FROM; visible(streak, on || performance.now() < payUntil); if (!on) return;
+    const step = V5_GROW.streak.at.filter(at => n >= at).length; if (streak.dataset.step !== String(step)) streak.dataset.step = step;
+    if (n !== runShown) { runShown = n; label(run, String(n)); }
+    const left = Math.round(100 * Math.min(1, (g.streak.left ?? 0) / V5_GROW.streak.time)); if (runBar._w !== left) { runBar._w = left; runBar.style.transform = 'scaleX(' + left / 100 + ')'; }
+  }
+  const again = (n, cls) => { if (!n) return; n.classList.remove(cls); void n.offsetWidth; n.classList.add(cls); };
+  const slotOf = id => slots.querySelector('[data-secret="' + id + '"]');
   let shown = NaN, honeyMax = 1;
   const tells = new Map(); // leader id -> { text, names, until, span, goal } (bossTell), on the sim's own clock: a slowed moment keeps its warning
 
@@ -86,6 +108,13 @@ export function makeHud(root, { onPause, onCall, onHoney, onLog, onLook }) {
   }
   const api = {
     call, next, boss,
+    // 5.1.0 a level (the ring rings), a 비법 that just worked (its slot blinks), one just taken, and a step of the run of kills with its pay.
+    levelUp(s) { growing(s); again(growth, 'v-up'); },
+    flash(id) { again(slotOf(id), 'v-fired'); },
+    took(id) { again(slotOf(id), 'v-got'); },
+    // Where a 비법 sits, or will once it is taken.
+    slotRect(id) { return (slotOf(id) ?? slots.querySelector('.v-slot:not(.on)'))?.getBoundingClientRect() ?? null; },
+    streakStep(e) { label(run, String(e.n)); runShown = e.n; label(runPay, e.acorns ? GROW.streakPay(e.acorns) : ''); payUntil = performance.now() + 1500; visible(streak, true); again(streak, 'v-step'); },
     refresh(s, dt = 0) {
       const w = s.wave, n = stageOf(s), total = w.total || 7, at = Math.max(0, (w.latestIndex ?? -1) + 1);
       label(stage, STAGES[n - 1]?.name ?? '');
@@ -104,6 +133,7 @@ export function makeHud(root, { onPause, onCall, onHoney, onLog, onLook }) {
         label(callSub, [secs != null && Number.isFinite(secs) && secs < 999 ? T.secs(Math.ceil(secs)) : '', w.callBonus ? '+' + w.callBonus : ''].filter(Boolean).join(' · '));
         flag(call, 'soon', secs != null && secs <= 5);
       }
+      growing(s); if (runPay._agText && performance.now() > payUntil) label(runPay, '');
       const hero = s.hero, cd = hero.honeyCd ?? 0; honeyMax = hero.honeyCdMax > 0 ? hero.honeyCdMax : Math.max(honeyMax, cd, 1);
       const fight = s.phase === 'wave' || s.phase === 'countdown';
       skillState(honey, cd > 0 ? 1 - cd / honeyMax : 1, Math.ceil(cd) + '초', { wait: fight ? '' : '적이 오면 쓴다' });
@@ -127,7 +157,7 @@ export function makeHud(root, { onPause, onCall, onHoney, onLog, onLook }) {
     untell(id) { tells.delete(id); },
     shake(which) { const n = which === 'barn' ? house : wallet; n.classList.remove('v-hit'); void n.offsetWidth; n.classList.add('v-hit'); },
     gain() { wallet.classList.remove('v-gain'); void wallet.offsetWidth; wallet.classList.add('v-gain'); },
-    reset() { shown = NaN; honeyMax = 1; tells.clear(); boss.hidden = true; for (const b of bars) b.id = null; rows._vKey = ''; },
+    reset() { shown = NaN; honeyMax = 1; tells.clear(); boss.hidden = true; for (const b of bars) b.id = null; rows._vKey = ''; ring.reset(); slots._vKey = ''; payUntil = runShown = 0; streak.hidden = true; label(runPay, ''); growth.classList.remove('v-up'); },
   };
   return api;
 }

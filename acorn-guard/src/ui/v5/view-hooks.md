@@ -75,3 +75,9 @@ view.setPlan({ plotId, family, form, range } | null)
 - **첫 화면.** 1판 소개는 아래 38%를 쓴다. `s.set.kind === 'fence'`이면 0.8초에 `울타리가 낡았다`가 뜬다.
 - **진동**은 `src/ui/haptics.js` 하나다. view는 떨지 않는다.
 - **그림.** `src/ui/v5/art/`의 이름에 판 번호가 든 webp/png(`stage-1.webp`)가 있으면 스테이지 카드가 그것을 깐다. 없으면 길 그림을 그린다.
+
+## 9. 비법과 떼 (5.1.0)
+
+- **비법 세 장이 떠 있는 동안** `ui.screen === 'draft'`이고 `timeScale`은 0이다. main.js의 `still`이 그동안 밭 그림을 붙든다. `draftOffer`가 와도 카드는 열린 판·보스 글·위험 카드를 기다려 최대 4초 뒤에 뜬다.
+- **화면이 내는 글**: `sweep`(그 자리 위), `rushComing`(길 어귀의 붉은 알약과 위 글), `streak`(오른쪽 숫자), `heroLevel`, `debut`, `bossCrack`. view는 같은 글을 더 얹지 않고 빛과 몸짓만 맡는다.
+- `secret { id }`가 오면 여섯 칸 가운데 그 칸이 번쩍인다.

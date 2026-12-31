@@ -232,7 +232,9 @@ function boot() {
     if (kept !== null) v5Seed = kept; else if (!same) v5Seed = seed();
     let next;
     try { next = createSim({ campaign: 'v5', stage: n, seed: v5Seed, runId: newRunId(), difficulty: 'normal', manualUpgrade: true, nearTowers: true, autoBuild: false, holdIntro: !botSkill,
-      ...(vary && { vary }), ...(night && { night }), ...(resume && { resume }), practice: botRun || dockTouched || speed !== 1 }); }
+      ...(vary && { vary }), ...(night && { night }), ...(resume && { resume }),
+      // 5.1.0: whoever has never taken a 비법 is dealt the same first three (sim/v5-grow.js FIRST_THREE).
+      ...(!ui.v5.progress.wasTold('secret') && { first: true }), practice: botRun || dockTouched || speed !== 1 }); }
     // A kept run this version cannot read: back to the stages.
     catch (error) { if (kept === null) throw error; title('stages'); return; }
     return enter(next, request, true);
@@ -416,7 +418,7 @@ function boot() {
           } while (remaining > 1e-9);
         }
         const events=deliver();
-        const still=paused || screen()==='perk' || screen()==='risk' || (briefing && !view.introAnimating());
+        const still=paused || screen()==='perk' || screen()==='risk' || screen()==='draft' || (briefing && !view.introAnimating());
         const draw=!still || !held || redraw || events;
         if (draw) view.update(sim.state,still?0:dt,still?0:realDt,still?0:frameTime,sim.fields);
         ui.update(sim.state, realDt, draw);

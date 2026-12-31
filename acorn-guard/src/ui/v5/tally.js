@@ -39,7 +39,10 @@ export function makeTally() {
       const byPlot = new Map(s.towers.map(w => [w.plotId, w]));
       for (const w of s.towers) if (linkedPlots(s, sim, w.plotId).some(id => byPlot.get(id) && byPlot.get(id).type !== w.type)) links++;
       const total = s.towers.reduce((n, w) => n + (w.dmgDealt ?? 0), 0), top = [...s.towers].sort((a, b) => (b.dmgDealt ?? 0) - (a.dmgDealt ?? 0))[0];
-      return { ...t, links, towers: s.towers.length, finales: s.towers.filter(w => w.level === 3).length, idleMoney: s.money, wave: (s.wave.latestIndex ?? 0) + 1,
+      const g = s.grow, first = g?.bestTower && s.towers.find(w => w.id === g.bestTower.id);
+      return { ...t, links,
+        // 5.1.0: how many fell, the most at once, the longest run of kills, the tower that felled the most.
+        grow: g ? { kills: g.kills ?? 0, sweep: g.sweep?.best ?? 0, streak: g.streak?.best ?? 0, held: g.held ?? [], top: first ? { name: formName(first.form) ?? nameOfFamily(first.type), family: first.type, form: first.form ?? null, kills: g.bestTower.kills } : null } : null, towers: s.towers.length, finales: s.towers.filter(w => w.level === 3).length, idleMoney: s.money, wave: (s.wave.latestIndex ?? 0) + 1,
         boss: (s.bosses ?? []).filter(e => e.hp > 0).sort((a, b) => b.hp / b.maxHp - a.hp / a.maxHp)[0]?.type ?? null,
         noFast: !s.towers.some(w => (V5_FORMS[w.form] ?? V5_TOWERS[w.type])?.beats.includes('fast')),
         air: s.towers.some(w => ['sling', 'dandelion', 'mirror', 'hive'].includes(w.type)),

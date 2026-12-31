@@ -2,9 +2,9 @@
 // links here); on a tower it is the evolution sheet (two forms side by side, or the one finale with its recipe). Nothing is bought by a first tap.
 import { h, pic, press, label, visible, flag, won, rebuild } from './dom.js';
 import { glyph, towerArt } from './glyphs.js';
-import { T, ROMAN, BLOCK, ROLL, shutOf, rejectWord, traitLine, THREAT } from './text.js';
+import { BRACES, GROW, T, ROMAN, BLOCK, ROLL, shutOf, rejectWord, traitLine, THREAT } from './text.js';
 import { FORMS, nameOfFamily, formName, resonances } from './recipes.js';
-import { buildRows, evolveRows, linkedPlots, plotOf, powerOf, siteKey, threatsNext, towerAt } from './model.js';
+import { braceRow, buildRows, evolveRows, linkedPlots, plotOf, powerOf, siteKey, threatsNext, towerAt } from './model.js';
 import { makeSpend } from './spend.js';
 
 const TARGETS = { first: '앞선 놈', strong: '튼튼한 놈', close: '가까운 놈', last: '뒤처진 놈' };
@@ -138,7 +138,9 @@ export function makeSheet(root, { command, getSim, getState, onPreview, onClose,
   function tower(s, sim, t) {
     const info = sim.towerInfo(t.id); if (!info) return;
     const rows = evolveRows(info, s.money), linked = linkedPlots(s, sim, plotId);
-    if (rows.length === 1 && spend.picked !== rows[0].id) spend.pick(rows[0].id);
+    const brace = braceRow(info, s.money);
+    if (brace && !brace.full) { if (spend.picked !== 'brace' + brace.step) spend.pick('brace' + brace.step); }
+    else if (rows.length === 1 && spend.picked !== rows[0].id) spend.pick(rows[0].id);
     else if (!rows.some(r => r.id === spend.picked)) spend.clear();
     const selling = performance.now() - sellAt < 2500, cut = t.level === 3 && info.sellValue <= .75 * (info.invested ?? 0), kept = !!s.night && s.stage5 === 4, power = powerOf(s, sim, t, info), reso = info.resonance ?? null, boosted = s.hero.boost === t.id;
     const title = formName(t.form) ?? nameOfFamily(t.type);
@@ -152,7 +154,7 @@ export function makeSheet(root, { command, getSim, getState, onPreview, onClose,
         ? press(h('button', 'v-small', h('span', '', h('small', '', T.aim), TARGETS[info.targetMode]), pic(glyph('swap'))), () => { command({ type: 'targetMode', plotId, mode: modes[(modes.indexOf(info.targetMode) + 1) % modes.length] }); refresh(getState(), getSim()); }) : null;
       return [h('span', 'v-head-name', h('h2', '', title), steps(t.level)), h('span', 'v-gap'), aim, kept && t.buildT >= 4 ? h('small', '', T.noSell) : sell, closeBtn()];
     });
-    const key = JSON.stringify([rows.map(r => ({ ...r, short: 0 })), spend.picked, linked.map(id => siteKey(s, id)), reso, info.desc, boosted, power]);
+    const key = JSON.stringify([rows.map(r => ({ ...r, short: 0 })), spend.picked, linked.map(id => siteKey(s, id)), reso, info.desc, boosted, power, brace?.step, brace?.full]);
     if (rebuild(body, 't' + t.id + t.level + key, () => {
       const out = [];
       if (rows.length > 1) out.push(h('div', 'v-forms', ...rows.map(r => formCard(r, t.type, s))));
@@ -161,12 +163,21 @@ export function makeSheet(root, { command, getSim, getState, onPreview, onClose,
         const f = FORMS[t.form];
         out.push(h('div', 'v-form v-finale full', h('span', 'v-form-top', pic(towerArt(t.type, t.form), 'v-form-art'), h('span', '', h('b', 'v-name', title), h('small', 'v-only', T.finale))),
           h('p', 'v-job', info.desc || info.role || ''), powerLine(power),
+          brace && h('ul', 'v-braces', ...BRACES.map(([name, gain, art], i) => h('li', brace.full || i < brace.step ? 'on' : i === brace.step ? 'next' : '', pic(glyph(art)), h('span', '', h('b', '', name), h('small', '', gain))))),
           (reso?.text || f?.reso) && h('p', 'v-reso ' + (reso?.active ? 'yes' : 'no'), pic(glyph('reso')), h('span', '', h('b', '', reso?.active ? T.reso : T.partner + '은 ' + nameOfFamily(reso?.partner ?? f.partner) + '. ' + T.far), h('small', '', reso?.text || f.reso)))));
       }
       if (rows.length !== 2 || !linked.length) out.push(h('div', 'v-links', ...(linked.length ? linked.map(id => linkChip(s, id)) : [h('span', 'v-link none', T.noLinks)])));
       return out;
     })) node.dataset.mode = rows.length > 1 ? 'forms' : 'finale';
     const cur = rows.find(r => r.id === spend.picked) ?? null;
+    if (brace) {
+      rebuild(foot, 'brace' + brace.step + brace.cost + brace.ok + brace.short + brace.full, () => {
+        if (brace.full) return [h('p', 'v-go idle', GROW.braceFull)];
+        const b = press(h('button', 'v-go', h('span', '', brace.ok ? GROW.brace : BLOCK[brace.reason]?.(won(brace.short)) ?? rejectWord(brace.reason)), brace.ok && h('em', '', BRACES[brace.step][1]), price(brace.cost, brace.reason === 'money')), () => { if (brace.ok) buy({ type: 'brace', plotId }); });
+        if (!brace.ok) b.setAttribute('aria-disabled', 'true'); return [b];
+      });
+      onPreview(plotId, t.type, null); return;
+    }
     rebuild(foot, 't' + (cur ? cur.id + cur.cost + cur.reason + cur.short : rows.length ? 'pick' : ''), () => {
       if (!rows.length) return [];
       if (!cur) return [h('p', 'v-go idle', '하나를 고른다. 되돌릴 수 없다')];

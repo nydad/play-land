@@ -1,12 +1,14 @@
 // The v5 screens over (or instead of) the field: title, stage select, 도감, the briefing, the risk and the pine cards, pause and settings, the win and the loss.
 import { h, pic, press, flag, won } from './dom.js';
 import { glyph, towerArt } from './glyphs.js';
-import { T, alone, STAGES, STAGE_COUNT, MEDALS, NIGHT, THREAT, TRAITS, enemyWord, lossLines, native, winLines, winStory, recordLine, roadWord } from './text.js';
+import { GROW, T, alone, STAGES, STAGE_COUNT, MEDALS, NIGHT, THREAT, TRAITS, enemyWord, lossLines, native, winLines, winStory, recordLine, roadWord } from './text.js';
 import { FAMILY_ORDER, FORMS, nameOfFamily } from './recipes.js';
 import { face } from './hud.js';
 import { barnShown } from './model.js';
 import { roadMap } from './roadmap.js';
 import { GUARD } from './spend.js';
+import { emblem, pips } from './draft.js';
+import { SECRETS } from '../../data/v5/secrets.js';
 import { stageArt } from './stage-art.js';
 import { V5_MAPS } from '../../data/v5/maps.js';
 import { V5_RULES } from '../../data/v5/tuning.js';
@@ -119,6 +121,26 @@ export function makeScreens(root, api) {
     b._calm = () => { at = 0; flag(b, 'sure', false); say.textContent = word; };
     return b;
   }
+  // 5.1.0 what the run came to, in four numbers, and the 비법 it was played with.
+  function numbers(t) {
+    const g = t.grow; if (!g) return null;
+    const cell = (name, value, art = null) => h('div', 'v-num' + (art ? ' top' : ''), h('dt', '', name), h('dd', '', art, h('b', '', value)));
+    // A best that never happened is left out: a big 0 on a won card says nothing.
+    const top = [cell(GROW.stats.kills, won(g.kills)), g.sweep > 0 && cell(GROW.stats.sweep, won(g.sweep)), g.streak > 0 && cell(GROW.stats.streak, won(g.streak))].filter(Boolean);
+    const n = h('dl', 'v-nums', ...top,
+      g.top && h('div', 'v-num top', h('dt', '', GROW.stats.top), h('dd', '', pic(towerArt(g.top.family, g.top.form)), h('b', '', g.top.name), h('small', '', GROW.tally(won(g.top.kills))))));
+    n.style.setProperty('--n', top.length); return n;
+  }
+  const hand = held => held?.length ? h('div', 'v-hand', ...held.map(x => { const n = h('span', 'v-slot on', emblem(x.id, 'small'), pips(x.rank)); n.title = SECRETS[x.id]?.name ?? ''; return n; })) : null;
+  // The pause card reads them out: a tap on a picture gives its name and its line.
+  function heldBook(held) {
+    if (!held) return null;
+    if (!held.length) return h('p', 'v-sub', GROW.none);
+    const line = h('p', 'v-hand-line'), row = h('div', 'v-hand big');
+    const tell = i => { const x = held[i], c = SECRETS[x.id]; line.replaceChildren(h('b', '', c.name), ' ', c.text[x.rank - 1]); [...row.children].forEach((n, k) => { flag(n, 'sel', k === i); n.setAttribute('aria-pressed', String(k === i)); }); };
+    held.forEach((x, i) => { const b = press(h('button', 'v-slot on', emblem(x.id, 'small'), pips(x.rank)), () => tell(i)); b.setAttribute('aria-label', SECRETS[x.id].name); row.append(b); });
+    tell(held.length - 1); return h('section', 'v-held-book', row, line);
+  }
   // One of two cards. options: [{name, desc, enemies: [{enemy, count, path}], dueWave, reward: {acorns}}]. The pines (kind 'pines') carry a side each.
   function risk(offer, onPick) {
     const options = offer?.options ?? offer ?? []; let done = false;
@@ -127,7 +149,8 @@ export function makeScreens(root, api) {
     const later = options.some(o => o.dueWave), plain = o => !o.enemies?.length && !rewardWord(o.reward);
     const cards = options.map((o, i) => plain(o) ? press(h('button', 'v-risk-card safe', h('b', '', T.safe), h('small', '', T.safeText)), pick(i))
       : h('div', 'v-risk-card hot',
-        h('span', 'v-deal now', h('small', '', T.nowWord), h('span', 'v-deal-pay', pic(glyph(o.reward?.acorns ? 'acorn' : 'up')), h('b', '', o.reward?.acorns ? '+' + won(o.reward.acorns) : rewardWord(o.reward)))),
+        h('span', 'v-deal now', h('small', '', T.nowWord), h('span', 'v-deal-pay', pic(glyph(o.reward?.acorns ? 'acorn' : 'up')), h('b', '', o.reward?.acorns ? '+' + won(o.reward.acorns) : rewardWord(o.reward))),
+          o.reward?.draft && h('span', 'v-deal-more', emblem('popsack', 'tiny'), emblem('sticky', 'tiny'), emblem('static', 'tiny'), h('b', '', GROW.riskPay))),
         h('span', 'v-deal later', h('small', '', o.dueWave ? o.dueWave + '웨이브에 더 온다' : '이번 웨이브에 더 온다'), ...herd(o.enemies ?? []), h('em', '', T.bite(stake(o.enemies ?? [])))),
         firm(T.take, T.takeSure, () => take(i))));
     cards.sort((a, b) => Number(b.classList.contains('hot')) - Number(a.classList.contains('hot')));
@@ -139,7 +162,7 @@ export function makeScreens(root, api) {
     open('risk', T.pines, h('h2', '', T.pines), h('p', 'v-sub', T.pinesSub), h('div', 'v-risk-cards', ...cards), h('p', 'v-foot-note', T.birds));
   }
   function rewardWord(r) {
-    return r?.acorns ? '도토리 ' + won(r.acorns) : r?.evolve ? '다음 진화 -' + Math.round(r.evolve * 100) + '%' : '';
+    return r?.acorns ? '도토리 ' + won(r.acorns) : r?.draft ? GROW.riskPay : r?.evolve ? '다음 진화 -' + Math.round(r.evolve * 100) + '%' : '';
   }
   function toggles() {
     const row = (key, name) => { const b = press(h('button', 'v-toggle', h('span', '', name), h('i')), () => { setting(key, !settings[key]); flag(b, 'on', settings[key]); b.setAttribute('aria-pressed', String(!!settings[key])); });
@@ -148,9 +171,10 @@ export function makeScreens(root, api) {
   }
   function options(back) { open('options', T.settings, h('h2', '', T.settings), toggles(), button(T.back, back, 'main')); }
   let rule = ''; // what this night takes away, for as long as the run lasts
-  function pause(note = rule) {
-    rule = note;
-    open('pause', T.paused, h('h2', '', T.paused), rule ? h('p', 'v-brief-new night', pic(glyph('moon')), rule) : null, button(T.goOn, () => go('resume'), 'main'), toggles(), h('div', 'v-row', button(T.again, () => sure(T.again, 'again'), 'quiet'), button(T.leave, () => sure(T.leave, 'stages'), 'quiet')));
+  let hands = null; // the 비법 of the run that waits
+  function pause(note = rule, held = hands) {
+    rule = note; hands = held;
+    open('pause', T.paused, h('h2', '', T.paused), rule ? h('p', 'v-brief-new night', pic(glyph('moon')), rule) : null, button(T.goOn, () => go('resume'), 'main'), heldBook(held), toggles(), h('div', 'v-row', button(T.again, () => sure(T.again, 'again'), 'quiet'), button(T.leave, () => sure(T.leave, 'stages'), 'quiet')));
   }
   function sure(name, action) { open('sure', name, h('h2', '', name), h('p', 'v-sub', action === 'stages' && progress.run ? T.keptRun : T.lostRun), button(name, () => go(action), 'danger'), button(T.back, () => pause(), 'quiet')); }
   // D1: why, what was left unused, how much of the leader was left; where the thieves got past; and the way back in, two taps from the loss.
@@ -159,16 +183,17 @@ export function makeScreens(root, api) {
     const chart = drawing ? h('figure', 'v-chart') : null; if (chart) { chart.innerHTML = drawing; if (at) chart.append(h('figcaption', '', '여기서 샜다')); }
     open('lost', T.lost, h('header', 'v-end-head', h('h2', 'v-name', T.lost), h('small', '', '웨이브 ' + tally.wave + '/' + (s.wave.total || 7))),
       h('div', 'v-end-body', h('div', 'v-why', ...(lines.length ? lines : ['막판에 밀렸다']).map((x, i) => h('p', i ? '' : 'first', x))), chart),
+      numbers(tally), hand(tally.grow?.held),
       retry ? button(T.from(retry.wave), () => go('retry'), 'main', h('small', '', T.resumed)) : button(T.again, () => go('again'), 'main'),
       h('div', 'v-row', retry && button(T.again, () => go('again'), 'quiet'), button(T.toStages, () => go('stages'), 'quiet')));
   }
   function wonCard(s, n, tally, medals, fresh, { night = false, moon = false, resumed = false, first = false } = {}) {
     const story = winStory(tally, s.set), lines = winLines(tally, barnShown(s));
     open('won', T.won, h('header', 'v-end-head', h('h2', 'v-name', night ? T.nightWon : T.won), h('small', '', n + ' ' + STAGES[n - 1].name)),
-      h('p', 'v-story', story ?? lines[0]),
+      h('p', 'v-story', story ?? lines[0]), numbers(tally),
       night ? h('span', 'v-medals big', h('i', 'on moon' + (moon ? ' new' : ''), pic(glyph('moon')))) : medalRow(medals, fresh, 'big'),
       !night && h('ul', 'v-goals', ...MEDALS(n).map((m, i) => h('li', medals[i] ? 'on' : '', pic(glyph('medal')), h('span', '', m), fresh[i] && h('em', '', T.newMedal)))),
-      h('p', 'v-record', recordLine(barnShown(s), tally)), resumed && h('p', 'v-foot-note', T.resumed), first && h('p', 'v-foot-note moonlit', pic(glyph('moon')), T.nightOpen + '. ' + NIGHT[n - 1]),
+      h('div', 'v-record', h('span', '', recordLine(barnShown(s), tally)), hand(tally.grow?.held)), resumed && h('p', 'v-foot-note', T.resumed), first && h('p', 'v-foot-note moonlit', pic(glyph('moon')), T.nightOpen + '. ' + NIGHT[n - 1]),
       n < STAGE_COUNT && !night ? button(T.nextStage, () => go('play', n + 1), 'main', h('small', '', STAGES[n].name)) : button(T.toStages, () => go('stages'), 'main'),
       h('div', 'v-row', button(T.retry, () => go('anew'), 'quiet', h('small', '', T.changes)), n < STAGE_COUNT && !night && button(T.toStages, () => go('stages'), 'quiet')));
   }

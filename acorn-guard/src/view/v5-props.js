@@ -23,6 +23,24 @@ function lump(p, color, x, y, z, rx, ry, rz, seed = 1, detail = 0, rough = 0.16)
   }
   return piece(p, g, color, x, y, z);
 }
+// 5.2.0 잎 덩이: 뭉치가 튀어나오고 사이가 어둡다. 위는 밝고 밑은 그늘이다. 매끈한 공이 아니다.
+const CLUMPS = Array.from({ length: 13 }, (_, i) => { const y = 1 - (i + 0.5) * 2 / 13, r = Math.sqrt(1 - y * y), a = i * 2.39996; return [r * Math.cos(a), y, r * Math.sin(a)]; });
+function leafy(p, color, x, y, z, rx, ry, rz, seed = 1, detail = 2) {
+  const g = new THREE.IcosahedronGeometry(1, detail), pos = g.attributes.position, tone = new Float32Array(pos.count * 3), base = new THREE.Color(color), c = Math.cos(seed * 1.7), s = Math.sin(seed * 1.7);
+  g.deleteAttribute('uv');
+  for (let i = 0; i < pos.count; i++) {
+    const u = pos.getX(i), v = pos.getY(i), w = pos.getZ(i), a = u * c - w * s, b = u * s + w * c;
+    let near = 9; for (const q of CLUMPS) near = Math.min(near, Math.hypot(a - q[0], v - q[1], b - q[2]));
+    const bump = Math.max(0, 1 - near / 0.56), k = 0.82 + 0.34 * bump + 0.06 * Math.sin(a * 17 + b * 11) * Math.sin(v * 13), light = (0.62 + 0.46 * bump) * (0.8 + 0.34 * Math.max(0, v + 0.3));
+    pos.setXYZ(i, u * k * rx, v * k * ry * (v < 0 ? 0.8 : 1), w * k * rz); tone.set([base.r * light, base.g * light, base.b * light], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(tone, 3));
+  g.computeVertexNormals();
+  const n = g.attributes.normal, sum = new Map(), id = i => [pos.getX(i), pos.getY(i), pos.getZ(i)].map(q => q.toFixed(3)).join();
+  for (let i = 0; i < pos.count; i++) { const k = id(i), t = sum.get(k) ?? [0, 0, 0]; t[0] += n.getX(i); t[1] += n.getY(i); t[2] += n.getZ(i); sum.set(k, t); }
+  for (let i = 0; i < pos.count; i++) { const t = sum.get(id(i)), l = Math.hypot(...t) || 1; n.setXYZ(i, t[0] / l, t[1] / l, t[2] / l); }
+  return piece(p, g, null, x, y, z);
+}
 function cone(p, color, y, r, h, seg, turn, lean = 0) {
   const g = new THREE.ConeGeometry(r, h, seg, 1, true).toNonIndexed(), pos = g.attributes.position;
   // 끝자락이 들쭉날쭉하고 처진다.
@@ -42,7 +60,7 @@ const BUILD = {
     sweep(p, bark, [[0, 0, 0, 0.3, 0.27], [0.06, 0.6, 0.02, 0.18, 0.17], [-0.05, 1.3, -0.05, 0.13, 0.12], [0.1, 2.1, 0, 0.06, 0.06]], 7);
     for (const [a, r, y] of [[0.4, 0.75, 1.75], [2.6, 0.8, 1.6], [4.6, 0.6, 1.95]]) rod(p, bark, [0, 1.05, 0], [r * Math.cos(a), y, r * Math.sin(a)], 0.08, 0.04, 5);
     for (const [i, [x, y, z, r]] of [[-0.62, 1.86, 0.28, 0.82], [0.66, 1.72, 0.3, 0.76], [0.1, 1.95, -0.6, 0.78], [0.05, 2.52, 0, 0.84], [-0.35, 2.3, 0.45, 0.55]].entries())
-      lump(p, tones[i % 3], x, y, z, r, r * 0.66, r * 0.92, v * 9 + i, 1, 0.13);
+      leafy(p, tones[i % 3], x, y, z, r * 1.06, r * 0.74, r * 0.98, v * 9 + i);
   },
   v5fir(p, v) {
     rod(p, '#4d3a2e', [0, 0, 0], [0, 1.1, 0], 0.13, 0.1, 6);
@@ -87,7 +105,7 @@ const BUILD = {
     for (const [i, [a, y, r]] of [[0.5, 1.15, 0.62], [2.7, 1.5, 0.55], [4.4, 0.95, 0.5]].entries()) rod(p, i ? coal : '#4b3634', [0, y, 0], [r * Math.cos(a), y + 0.4, r * Math.sin(a)], 0.07, 0.018, 5);
     box(p, '#c9502a', 0.09, 0.62, 0.17, 0.05, 0.42, 0.04).rotation.z = 0.12;
   },
-  v5bush(p, v) { for (let i = 0; i < 3; i++) lump(p, ['#7d7636', '#8c7a3a', '#6c6b36'][(i + v) % 3], 0.36 * Math.cos(i * 2.2 + v), 0.24 + 0.05 * i, 0.32 * Math.sin(i * 2.2 + v), 0.4, 0.3, 0.36, i + v * 5, 1, 0.22); },
+  v5bush(p, v) { for (let i = 0; i < 3; i++) leafy(p, ['#7d7636', '#8c7a3a', '#6c6b36'][(i + v) % 3], 0.36 * Math.cos(i * 2.2 + v), 0.24 + 0.05 * i, 0.32 * Math.sin(i * 2.2 + v), 0.44, 0.35, 0.4, i + v * 5, 1); },
   v5rock(p, v) {
     lump(p, '#8d8f8c', 0, 0.2, 0, 0.58, 0.4, 0.46, v + 3, 0, 0.24).rotation.y = v;
     lump(p, '#7a7c7c', 0.5, 0.1, 0.2, 0.28, 0.2, 0.24, v + 8, 0, 0.24);
@@ -165,16 +183,45 @@ export function makeV5Hill(tone) {
   cache.set(key, root = bake(p));
   return root.clone();
 }
-// 빈 터: 풀에 반쯤 묻힌 회색 돌 여덟과 다져진 흙. 다른 점토와 한 묶음이라 터 열다섯이 한 번에 그려진다.
-export function makeSocket() {
-  if (cache.has('socket')) return cache.get('socket').clone();
+// 빈 터: 판마다 다르다 (5.2.0). 다져진 자리의 크기와 둥근 테는 같아서 어디서나 터로 읽힌다. 다른 점토와 한 묶음이라 터 열다섯이 한 번에 그려진다.
+//   1 풀에 묻힌 둥근 돌과 낙엽, 2 벼랑의 판석, 3 진흙 위의 널마루, 4 통나무 토막과 서리, 5 그을린 말뚝과 재
+const RIM = 0.95;
+const SOCKETS = {
+  1(p) {
+    cyl(p, '#6a5a45', 0, 0.015, 0, 0.8, 0.88, 0.03, 20); cyl(p, '#7a6850', 0, 0.035, 0, 0.55, 0.62, 0.02, 14);
+    for (let i = 0; i < 9; i++) { const a = i * TAU / 9, m = box(p, ['#a09c92', '#837f78', '#b0aa9c'][i % 3], RIM * Math.cos(a), 0.06, RIM * Math.sin(a), 0.27, 0.14 + 0.03 * (i % 2), 0.55); m.rotation.set(0.05 * Math.sin(i * 3), -a + 0.06 * Math.sin(i * 5), 0.05); }
+    for (let i = 0; i < 6; i++) { const a = i * 1.9 + 0.4, m = box(p, ['#b5642f', '#8a4426', '#b98838'][i % 3], (0.7 + 0.45 * wave(i)) * Math.cos(a), 0.07 + 0.09 * (i % 2), (0.7 + 0.45 * wave(i)) * Math.sin(a), 0.17, 0.014, 0.12); m.rotation.y = a * 2; }
+  },
+  2(p) {
+    cyl(p, '#776a58', 0, 0.015, 0, 0.82, 0.9, 0.03, 18);
+    for (let i = 0; i < 6; i++) { const a = (i + 0.5) * TAU / 6, m = box(p, ['#9a8f86', '#b0a396', '#857b76'][i % 3], 1.0 * Math.cos(a), 0.05, 1.0 * Math.sin(a), 0.4, 0.09 + 0.05 * (i % 2), 0.92); m.rotation.set(0.04 * Math.sin(i * 4), -a, -0.07); }
+    for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + 0.5; box(p, '#8b7f76', 0.36 * Math.cos(a), 0.035, 0.36 * Math.sin(a), 0.4, 0.03, 0.4).rotation.y = -a + 0.3; }
+  },
+  3(p) {
+    cyl(p, '#3b352c', 0, 0.012, 0, 0.92, 1.04, 0.024, 18);
+    for (let i = 0; i < 6; i++) { const z = (i - 2.5) * 0.29, w = 1.72 * Math.sqrt(Math.max(0.2, 1 - (z / 1.05) ** 2)); box(p, ['#8c7f66', '#76694f', '#9a8d72'][i % 3], 0.03 * Math.sin(i * 5), 0.09, z, w, 0.07, 0.25).rotation.y = 0.03 * Math.sin(i * 7); }
+    for (let i = 0; i < 8; i++) { const a = (i + 0.5) * TAU / 8, h = 0.26 + 0.16 * wave(i, 3); rod(p, i % 2 ? '#6f6350' : '#83765c', [RIM * Math.cos(a), 0, RIM * Math.sin(a)], [1.0 * Math.cos(a), h, 1.0 * Math.sin(a)], 0.09, 0.075, 6); }
+    for (let i = 0; i < 8; i++) { const a = (i + 0.5) * TAU / 8, b = (i + 1.5) * TAU / 8; rod(p, '#b09a6c', [0.99 * Math.cos(a), 0.17, 0.99 * Math.sin(a)], [0.99 * Math.cos(b), 0.17, 0.99 * Math.sin(b)], 0.022, 0.022, 4); }
+  },
+  4(p) {
+    cyl(p, '#4d4a4c', 0, 0.015, 0, 0.82, 0.9, 0.03, 18);
+    for (let i = 0; i < 8; i++) {
+      const a = i * TAU / 8, x = RIM * Math.cos(a), z = RIM * Math.sin(a), tx = -Math.sin(a) * 0.36, tz = Math.cos(a) * 0.36;
+      rod(p, i % 2 ? '#6b5a50' : '#7c6a5c', [x - tx, 0.09, z - tz], [x + tx, 0.09, z + tz], 0.11, 0.1, 7); box(p, '#c3d2e2', x, 0.195, z, 0.13, 0.03, 0.46 + 0.16 * wave(i)).rotation.y = -a;
+      cyl(p, '#b99b76', x + tx * 1.02, 0.09, z + tz * 1.02, 0.075, 0.075, 0.02, 7).rotation.set(Math.PI / 2, 0, -a, 'YXZ');
+    }
+  },
+  5(p) {
+    cyl(p, '#5a4844', 0, 0.015, 0, 0.84, 0.94, 0.03, 18); cyl(p, '#6e5a53', 0, 0.034, 0, 0.5, 0.6, 0.02, 12);
+    for (let i = 0; i < 10; i++) { const a = i * TAU / 10, h = 0.2 + 0.2 * wave(i, 6), m = box(p, ['#b3a096', '#8c7a74', '#c9b6a6'][i % 3], RIM * Math.cos(a), h / 2, RIM * Math.sin(a), 0.22, h, 0.42); m.rotation.set(0, -a + 0.1 * Math.sin(i * 5), -0.1); if (i % 3 === 0) box(p, '#e0672c', 0.83 * Math.cos(a), 0.05, 0.83 * Math.sin(a), 0.05, 0.03, 0.24).rotation.y = -a; }
+  },
+};
+export function makeSocket(stage = 1) {
+  const key = 'socket' + stage;
+  if (cache.has(key)) return cache.get(key).clone();
   const p = group();
-  cyl(p, '#5d554b', 0, 0.015, 0, 0.8, 0.86, 0.03, 20);
-  for (let i = 0; i < 9; i++) {
-    const a = i * TAU / 9, m = box(p, ['#8b8a85', '#777673', '#979590'][i % 3], 0.95 * Math.cos(a), 0.05, 0.95 * Math.sin(a), 0.27, 0.12 + 0.03 * (i % 2), 0.55);
-    m.rotation.set(0.05 * Math.sin(i * 3), -a + 0.06 * Math.sin(i * 5), 0.05);
-  }
+  (SOCKETS[stage] ?? SOCKETS[1])(p);
   const root = bake(p);
-  cache.set('socket', root);
+  cache.set(key, root);
   return root.clone();
 }

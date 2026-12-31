@@ -270,13 +270,13 @@ export class Village {
     let rec = this.plots.get(p.id);
     if (!rec) {
       // v2.1.1: no pad beside the plot any more; the hero opens a plot by standing next to it (FOOTPRINT.nearRadius).
-      const v5 = this.stage5, base = {root:v5 ? makeSocket() : this.baseModel.clone()};
+      const v5 = this.stage5, base = {root:v5 ? makeSocket(v5) : this.baseModel.clone()};
       base.root.position.set(p.x, p.high ? HILL.top : 0, p.z);
       const planned={root:this.plannedModel.clone()};
       planned.root.position.set(p.x,0,p.z);
       rec = {
         planned:this.batches.attach(planned,'planned-site',false),
-        base: this.batches.attach(base, v5 ? 'socket' : 'empty', false),
+        base: this.batches.attach(base, v5 ? 'socket/' + v5 : 'empty', false),
         wasOpen: null,
         empty: null,
       };

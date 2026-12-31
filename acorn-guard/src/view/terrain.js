@@ -443,14 +443,58 @@ function tornCrown(detail, rough) {
   g.computeVertexNormals();
   return g;
 }
+// 5.2.0 a v5 crown: leaf clumps pushed out of one body with dark creases between them, lit from above, instead of a smooth ball. 180 triangles.
+function leafCrown() {
+  const facets = new THREE.IcosahedronGeometry(1, 2);
+  facets.deleteAttribute('normal'); facets.deleteAttribute('uv');
+  const g = mergeVertices(facets, 1e-3), p = g.attributes.position, tone = new Float32Array(p.count * 3), v = new THREE.Vector3(), c = new THREE.Vector3();
+  const clumps = Array.from({ length: 15 }, (_, i) => { const y = 1 - (i + 0.5) * 2 / 15, r = Math.sqrt(1 - y * y), a = i * 2.39996; return new THREE.Vector3(r * Math.cos(a), y, r * Math.sin(a)); });
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).normalize();
+    let near = 9; for (const q of clumps) near = Math.min(near, v.distanceTo(q));
+    const bump = Math.max(0, 1 - near / 0.52), torn = Math.sin(v.x * 17 + v.z * 11) * Math.sin(v.y * 13 - v.x * 7), k = 0.80 + 0.34 * bump + 0.07 * torn;
+    c.copy(v).multiplyScalar(k); if (c.y < 0) c.y *= 0.72;
+    p.setXYZ(i, c.x, c.y, c.z);
+    const light = (0.46 + 0.44 * bump) * (0.72 + 0.42 * Math.max(0, v.y + 0.35)); tone.set([light * 1.12, light, light * 0.86], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(tone, 3));
+  g.computeVertexNormals();
+  return g;
+}
+// A tier of needles: a skirt of ragged points that droops, not a smooth cone.
+function needleTier() {
+  const g = new THREE.ConeGeometry(1, 1, 14, 2).toNonIndexed(), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, z); if (r < 0.01) continue;
+    const a = Math.round(Math.atan2(z, x) * 14 / (Math.PI * 2)), odd = a & 1, low = y < -0.4;
+    const k = low ? (odd ? 1.08 : 0.74) : (odd ? 0.9 : 0.72); p.setXYZ(i, x * k, y - (low && odd ? 0.13 : 0), z * k);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+// Leaves over a crown: small dabs of light and shade fixed to the tree (its own local place), so a big crown close by is not one smooth sheet.
+function leafTone(material) {
+  const compile = material.onBeforeCompile, key = material.customProgramCacheKey() + '/v5leaf';
+  material.customProgramCacheKey = () => key;
+  material.onBeforeCompile = (shader, renderer) => {
+    compile.call(material, shader, renderer);
+    shader.vertexShader = 'varying vec3 vLeaf;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nvLeaf=mat3(instanceMatrix)*position+instanceMatrix[3].xyz;\n#else\nvLeaf=position;\n#endif');
+    shader.fragmentShader = 'varying vec3 vLeaf;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      { vec3 q=vLeaf*vec3(11.,13.,12.); q+=1.7*sin(q.yzx*.47)+.8*sin(q.zxy*1.31);
+        float dab=sin(q.x)*sin(q.y)*sin(q.z);
+        diffuseColor.rgb*=.90+.42*smoothstep(.10,.34,dab)-.26*smoothstep(.08,.36,-dab); }`);
+  };
+  return material;
+}
 function forestHorizon(scene, b, store, scenery, line = null) {
   const random = seeded(45691),
     rounded = store.own(new THREE.IcosahedronGeometry(1, 0)),
     trunk = store.own(new THREE.CylinderGeometry(0.15, 0.24, 1, 6)),
-    needle = store.own(new THREE.ConeGeometry(1, 1, 8));
+    needle = store.own(line ? needleTier() : new THREE.ConeGeometry(1, 1, 8));
   // 5.0.0: a v5 edge has torn, layered crowns and soft banks, not single facets a hand wide.
-  const leafy = line ? store.own(tornCrown(1, 0.2)) : rounded, bank = line ? store.own(tornCrown(2, 0.05)) : rounded;
+  const leafy = line ? store.own(leafCrown()) : rounded, bank = line ? store.own(tornCrown(2, 0.05)) : rounded;
   const mat = store.own(scenery.patch(new THREE.MeshStandardMaterial({ roughness: 1 })));
+  const leaves = line ? store.own(leafTone(scenery.patch(new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: true })))) : mat;
   const meshes = [], color = new THREE.Color();
   // 5.0.0: `line` is a v5 board's own edge of the forest (view/v5-faces.js): its crowns, how many are pines or bare trunks, and how tall they stand.
   const hexes = list => list.map(c => new THREE.Color(c).getHex());
@@ -463,7 +507,7 @@ function forestHorizon(scene, b, store, scenery, line = null) {
     const rows = Math.ceil((end - start + 20) / 3.4);
     const ridges = new THREE.InstancedMesh(bank, mat, rows);
     const trunks = new THREE.InstancedMesh(trunk, mat, rows * 5);
-    const crowns = new THREE.InstancedMesh(leafy, mat, rows * 15);
+    const crowns = new THREE.InstancedMesh(leafy, leaves, rows * 15);
     const pines = new THREE.InstancedMesh(needle, mat, rows * 10);
     let crownCount = 0, pineCount = 0;
     for (let i = 0; i < rows; i++) {

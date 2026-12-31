@@ -58,7 +58,7 @@ export const V5_GROUND = `
         float way=smoothstep(.34,.60,road+.20*(near5.a-.5)-.16*blade*(1.-road)), dry=1.-smoothstep(.02,.4,road);
         float isle=smoothstep(.455,.53,big+.10*blade*near5.a+.16*(near5.a-.5)), high=smoothstep(.60,.68,big+.12*(near5.a-.5));
         float leafy=step(.2,near5.g);
-        relief=.05*blade+.14*isle;
+        relief=.022*blade+.14*isle;
         vec3 land;
         if(face.x<1.5) {
           // 1 갈림목: 마른 금빛 풀에 짙은 풀섬, 낙엽이 한 장씩 보인다.
@@ -68,11 +68,11 @@ export const V5_GROUND = `
           land=mix(land,leaf*(.72+.5*near5.g),.88*pile); relief+=.08*pile;
         } else if(face.x<2.5) {
           // 2 능선: 드러난 바위판과 금, 사이의 마른 풀.
-          float slab=smoothstep(.50,.56,big+.10*(near5.a-.5)), seam=1.-smoothstep(.02,.16,mid5.b);
+          float slab=smoothstep(.50,.56,big+.10*(near5.a-.5)), seam=1.-smoothstep(.03,.13,mid5.b);
           land=mix(faceGround*vec3(1.10,1.0,.80),faceGround*vec3(.78,.78,.66),isle)*(1.+.26*blade*(1.-slab));
-          vec3 rock=mix(vec3(.30,.27,.27),vec3(.40,.35,.32),step(.5,fract(mid5.b*3.1+far5.a*7.)))*(.86+.28*near5.a);
-          land=mix(land,rock*(1.-.62*seam),slab*dry*.94); relief=mix(relief,.30-.34*seam+.05*near5.a,slab*dry);
-          land=mix(land,vec3(.42,.36,.28)*(.6+.6*near5.g),leafy*.7*dry*(1.-slab)); relief+=.08*leafy*dry;
+          vec3 rock=mix(vec3(.155,.150,.168),vec3(.215,.200,.205),smoothstep(.35,.65,mid5.a))*(.80+.36*near5.a);
+          land=mix(land,rock*(1.-.55*seam),slab*dry*.94); relief=mix(relief,.26-.24*seam+.05*near5.a,slab*dry);
+          land=mix(land,vec3(.26,.21,.15)*(.6+.6*near5.g),leafy*.7*dry*(1.-slab)*step(.45,mid5.a)); relief+=.08*leafy*dry;
         } else if(face.x<3.5) {
           // 3 늪길: 검은 물웅덩이에 진흙 테. 물에는 하늘이 비친다.
           float wet=big+.05*(near5.a-.5), pool=smoothstep(.615,.630,wet)*dry, shore=smoothstep(.545,.60,wet)*(1.-pool)*dry;
@@ -85,7 +85,7 @@ export const V5_GROUND = `
           // 4 솔밭: 짙은 솔잎 바닥에 서리섬.
           float frost=smoothstep(.50,.57,big+.13*blade)*dry*face.z;
           land=mix(faceGround*vec3(.86,.90,.86),faceGround*vec3(.52,.62,.72),isle)*(1.+.24*blade);
-          land=mix(land,vec3(.27,.36,.45)*(1.+.24*blade),.80*frost); land+=vec3(.20,.26,.30)*step(.86,near5.g)*frost; relief+=.10*frost;
+          land=mix(land,vec3(.135,.195,.27)*(1.+.24*blade),.80*frost); land+=vec3(.14,.18,.22)*step(.86,near5.g)*frost; relief+=.10*frost;
           land=mix(land,vec3(.15,.085,.05)*(.5+.7*near5.g),leafy*.8*dry*(1.-frost));
         } else {
           // 5 마지막 곳간: 재와 숯. 갈라진 금 속에 아직 불이 있다.

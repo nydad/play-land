@@ -168,6 +168,7 @@ export function createView(canvas, options = {}) {
   // 3.2.0 arc: the looks of the stage's omen rules (view/mood.js); the snow and the ambient leaves and lamps read what it publishes.
   const mood = new Mood(stage, terrain);
   fx.mood = ambient.mood = mood.out;
+  ambient.air.hours = mood.hours;
   const enemies = new Enemies(stage.scene, assets, batches, terrain, fx, camera.camera, feel);
   enemies.routes = routes;
   const items = new Items(stage.scene, assets, batches, terrain, fx);

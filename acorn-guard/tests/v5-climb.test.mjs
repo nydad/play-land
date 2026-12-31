@@ -56,7 +56,7 @@ test('더 버티기: 이긴 판에서만, 8웨이브부터 끝이 없다. 숨 �
   const sim = won(), s = sim.state, money = s.money; assert.deepEqual(sim.cmd({ type: 'stay' }), { ok: true });
   const seen = sim.drainEvents(); assert.deepEqual(seen.find(e => e.type === 'stay'), { type: 'stay', wave: 8 }); const twist = climbTwist(1, 3, 8);
   assert.deepEqual(seen.find(e => e.type === 'climbTwist'), { type: 'climbTwist', id: twist, wave: 8, until: 10, acorns: 60 }); assert.equal(s.money, money + 60);
-  assert.deepEqual(s.grow.climb, { wave: 8, twist, best: 7, over: false }); assert.deepEqual([s.phase, s.wave.total, s.wave.breather, s.grow.slots], ['countdown', null, true, 8]); assert.ok(s.wave.nextIn > 10 && s.wave.nextIn <= CLIMB.rest);
+  assert.deepEqual(s.grow.climb, { wave: 8, twist, best: 7, over: false }); assert.deepEqual([s.phase, s.wave.total, s.wave.breather, s.grow.slots], ['countdown', null, true, 8]); assert.ok(s.wave.nextIn > CLIMB.count && s.wave.nextIn <= CLIMB.rest);
   assert.equal(sim.cmd({ type: 'stay' }).reason, 'phase'); assert.ok(sim.retryPoint());
   sim.cmd({ type: 'callWave' }); run(sim, 12); assert.ok(s.enemies.length > 5); const small = s.enemies.find(e => !e.elite && e.type === 'ant'); assert.ok(small.maxHp <= 45);
   const old = createSim({ seed: 1 }); assert.equal(old.cmd({ type: 'stay' }).reason, 'badArg'); assert.equal(old.state.moon, undefined);

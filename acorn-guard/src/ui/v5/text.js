@@ -6,9 +6,9 @@ import { V5_STAGES } from '../../data/v5/stages.js';
 // The third medal is the sim's (data/v5/stages.js): its judge and its words change together.
 const STAGE_ROWS = [
   { name: '갈림목', brief: ['한 길이 두 번 꺾인다.', '떼가 먼저 오고 빠른 놈이 뒤를 민다.'], threats: ['swarm', 'fast'], bosses: ['boar'] },
-  { name: '두 갈래 능선', brief: ['두 길이 가운데서 스쳐 간다.', '둘을 다 보는 터가 귀하다.'], threats: ['armored', 'flying'], bosses: ['crowking'] },
+  { name: '두 갈래 능선', brief: ['두 길이 가운데서 스쳐 간다.', '둘을 다 보는 터가 귀하다.'], threats: ['armored', 'flying', 'swarm'], bosses: ['crowking'] },
   { name: '안개 늪길', brief: ['길이 길고 두더지는 땅속으로 온다.', '앞에서 막을지 뒤에서 막을지 정한다.'], threats: ['hidden', 'swarm'], bosses: ['moleking'] },
-  { name: '검은 솔밭', brief: ['길이 셋이다.', '다 막을 돈은 없다.'], threats: ['armored', 'fast', 'flying'], bosses: ['hedgeking'] },
+  { name: '검은 솔밭', brief: ['길이 셋이다.', '다 막을 돈은 없다.'], threats: ['armored', 'swarm', 'flying'], bosses: ['hedgeking'] },
   { name: '마지막 곳간', brief: ['지금까지 본 놈이 다 온다.', '두 우두머리가 다른 길로 온다.'], threats: ['swarm', 'fast', 'armored', 'flying', 'hidden'], bosses: ['antking', 'bear'] },
 ];
 export const STAGES = Object.freeze(STAGE_ROWS.map((row, i) => Object.freeze({ ...row, medal: V5_STAGES[i]?.special ?? { id: '', text: '' } })));

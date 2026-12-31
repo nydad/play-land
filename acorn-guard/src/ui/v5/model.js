@@ -1,6 +1,7 @@
 // 5.0.0 what the screens read from the sim, in one place (docs/V5.md §4). Pure: no DOM. A field that is missing reads as "nothing to show", so the
 // screens never throw on a sim that is a step behind them.
 import { V5_STAGES } from '../../data/v5/stages.js';
+import { V5_RULES } from '../../data/v5/tuning.js';
 import { FORMS, nameOfFamily, resonances } from './recipes.js';
 import { TRAITS } from './text.js';
 import { ENEMIES, flies } from '../../data/enemies.js';
@@ -89,7 +90,7 @@ export function evolveRows(info, money) {
   });
 }
 // The living links of a finale and what they give (A1). `power` is towerInfo().power; before the sim has it there is nothing to say.
-const POWER_STEP = 15, POWER_MAX = 3;
+const POWER_STEP = Math.round(100 * V5_RULES.linePower), POWER_MAX = V5_RULES.lineMax;
 export function powerOf(s, sim, t, info, form = null) {
   if (info?.power && t.level === 3) return { lines: info.power.lines ?? t.lines ?? 0, pct: info.power.pct ?? 0, asleep: !!t.asleep, text: info.power.text ?? '' };
   if (!form || t.lines === undefined && !info?.power) return null;

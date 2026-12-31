@@ -14,7 +14,7 @@ export function makeScreens(root, api) {
   const { progress, settings, setting, go } = api;
   const node = h('div', 'v-over'); node.hidden = true; node.dataset.widget = ''; root.append(node);
   let screen = '', openedAt = -1e9, before = null;
-  const guard = fn => e => { if (performance.now() - openedAt < TAP && e.detail > 0) return; fn(e); };
+  const guard = fn => e => { if (e.timeStamp - openedAt < TAP && e.detail > 0) return; fn(e); };
   const button = (text, fn, cls = '', ...more) => press(h('button', 'v-btn ' + cls, h('span', '', text), ...more), guard(fn));
   function open(name, title, ...kids) {
     if (!screen) before = document.activeElement;

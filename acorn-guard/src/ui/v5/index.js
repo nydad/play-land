@@ -8,6 +8,7 @@ import { makeHud } from './hud.js';
 import { makeSheet, steps } from './sheet.js';
 import { makeWorldLayer } from './world.js';
 import { makeScreens } from './screens.js';
+import { tapTime } from './spend.js';
 import { makeProgress } from './progress.js';
 import { makeTally } from './tally.js';
 import { T, LESSONS, enemyWord, is, rejectWord, ROMAN } from './text.js';
@@ -34,7 +35,7 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
 
   const hud = makeHud(game, { onPause: () => onMenu({ action: 'pause' }), onCall: call, onHoney: honey, onLog: () => command({ type: 'ult' }) });
   const world = makeWorldLayer(game, worldToScreen);
-  const peekBody = h('span', 'v-peek-in'), peek = press(h('button', 'v-peek', peekBody), () => { if (performance.now() - closedAt > 400) openSheet(); }); peek.hidden = true; game.append(peek);
+  const peekBody = h('span', 'v-peek-in'), peek = press(h('button', 'v-peek', peekBody), () => { if (tapTime() - closedAt > 400) openSheet(); }); peek.hidden = true; game.append(peek);
   const sheet = makeSheet(game, { getSim, getState: state, onReject: reject, onPreview: preview,
     command: cmd => command(cmd, true),
     onClose: () => { dismissed = sheet.plotId; closeSheet(); },

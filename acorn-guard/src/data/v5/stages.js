@@ -24,7 +24,7 @@ const SETS = [
   { kind: 'pile', x: -0.2, z: -14.6, plotId: 'R', from: 3, way: [[-0.2, -14.6], [0, -12], [0, -4.2]], speed: 6, wide: 1.6, share: 0.6, boss: 0.1, push: 0, stagger: 3 },
 ];
 const ROWS = [
-  { name: '갈림목', question: '한 길에 굽이가 둘이다. 어디에 모을까', hp: 6, boss: 3.1, curve: [1, 1, 1, 0.8, 1.1, 1.25, 1.35], ult: 6000, money: 380, bosses: ['boar'], threats: ['swarm', 'fast'],
+  { name: '갈림목', question: '한 길에 굽이가 둘이다. 어디에 모을까', hp: 6, boss: 3, curve: [1, 1, 1, 0.8, 1.1, 1.2, 1.3], ult: 6000, money: 380, bosses: ['boar'], threats: ['swarm', 'fast'],
     intro: '길은 하나, 굽이는 둘이다. 첫 굽이의 울타리가 낡았다. 이어진 터에 다른 초소를 세우면 끝까지 진화한다.', clear: '첫 고비를 넘겼다. 능선 쪽에서 연기가 오른다.',
     special: freeze({ id: 'noCannon', text: '대포 없이 막는다' }),
     risks: [risk(3, '5웨이브에 까마귀 열한 마리가 더 온다', extra('N', 'crow', 11, 1.1, 6)), risk(5, '7웨이브에 달팽이 일곱이 더 온다', extra('N', 'snail', 7, 2, 8))] },
@@ -32,11 +32,11 @@ const ROWS = [
     intro: '두 길이 가운데서 스쳐 간다. 갑옷은 땅으로, 새는 하늘로 온다. 가운데 바위는 한 번 굴릴 수 있다.', clear: '능선이 조용해졌다. 늪에서 땅 파는 소리가 난다.',
     special: freeze({ id: 'sixTowers', text: '초소를 여섯까지만 세운다' }),
     risks: [risk(3, '5웨이브에 서쪽에서 족제비 열여덟이 더 온다', extra('W', 'weasel', 18, 0.8, 8)), risk(5, '7웨이브에 동쪽에서 두더지 열넷이 더 온다', extra('E', 'mole', 14, 0.9, 14))] },
-  { name: '안개 늪길', question: '길이 길다. 앞에서 막을까 뒤에서 막을까', hp: 5.2, boss: 1.7, curve: [1, 1, 1, 0.8, 1.04, 1, 1.05], ult: 7000, money: 420, bosses: ['moleking'], threats: ['hidden', 'swarm'],
+  { name: '안개 늪길', question: '길이 길다. 앞에서 막을까 뒤에서 막을까', hp: 5.2, boss: 1.6, curve: [1, 1, 1, 0.8, 0.98, 0.95, 1], ult: 7000, money: 420, bosses: ['moleking'], threats: ['hidden', 'swarm'],
     intro: '두더지는 땅속에 있을 때 겨눌 수 없다. 덫과 종소리가 끌어 올린다. 길 가운데 흙더미가 수상하다.', clear: '늪이 도로 잠잠하다. 솔밭의 새들이 한꺼번에 날아올랐다.',
     special: freeze({ id: 'noSack', text: '자루를 하나도 뺏기지 않는다' }),
     risks: [risk(3, '5웨이브에 까마귀 열세 마리가 더 온다', extra('E', 'crow', 13, 1, 8)), risk(5, '7웨이브에 긴 길로 장수풍뎅이 넷이 더 온다', extra('E', 'beetle', 4, 3, 12))] },
-  { name: '검은 솔밭', question: '길이 셋이다. 다 막을 돈은 없다', hp: 2.4, boss: 0.8, curve: [1, 0.95, 0.92, 0.77, 1.04, 1, 1.06], ult: 7500, money: 630, bosses: ['hedgeking'], threats: ['armored', 'fast', 'flying'],
+  { name: '검은 솔밭', question: '길이 셋이다. 다 막을 돈은 없다', hp: 2.4, boss: 0.65, curve: [1, 0.95, 0.92, 0.77, 1.06, 1, 1.04], ult: 7500, money: 630, bosses: ['hedgeking'], threats: ['armored', 'fast', 'flying'],
     intro: '세 길로 저마다 다른 놈이 온다. 기운 소나무 하나를 쓰러뜨리면 길 하나가 두 웨이브 동안 막힌다.', clear: '솔밭이 비었다. 이제 곳간뿐이다.',
     special: freeze({ id: 'fourFinales', text: '완성형 넷을 세운다' }),
     risks: [risk(3, '5웨이브에 북쪽에서 두더지 열 마리가 더 온다', extra('N', 'mole', 10, 1, 10))] },

@@ -104,3 +104,15 @@ test('the workshop has its sounds', () => {
   assert.equal(new Set([...names, 'stay', 'climbOver', 'latched', 'secretSpores', 'secretAfterglow', 'secretBackroll', 'secretLone', 'secretMarks', 'secretTrapjam'].map(n => play(n))).size, 14);
   assert.ok(play('climbOver', { wave: 16 }).length > play('climbOver', { wave: 9 }).length, 'a longer climb ends wider');
 });
+test('the painted ground: a seamless tile with the four things the shader reads, and five kinds of empty site', async () => {
+  const { groundTile, V5_GROUND, V5_RELIEF } = await import('../src/view/v5-ground.js'), { makeSocket, makeV5Prop } = await import('../src/view/v5-props.js');
+  const n = 128, t = groundTile(n), stat = k => { let lo = 255, hi = 0, sum = 0; for (let i = k; i < t.length; i += 4) { lo = Math.min(lo, t[i]); hi = Math.max(hi, t[i]); sum += t[i]; } return { lo, hi, mean: sum / (n * n) }; };
+  assert.equal(t.length, n * n * 4); for (let k = 0; k < 4; k++) { const s = stat(k); assert.ok(s.hi - s.lo > 90, 'channel ' + k); }
+  assert.deepEqual(t, groundTile(n), 'the same every time');
+  // The soft blotches (a) meet across the seam: the step over it is like any other step.
+  const step = (x0, x1) => { let m = 0; for (let y = 0; y < n; y++) m = Math.max(m, Math.abs(t[(y * n + x0) * 4 + 3] - t[(y * n + x1) * 4 + 3])); return m; }; assert.ok(step(n - 1, 0) <= 2 * Math.max(step(20, 21), step(63, 64), step(90, 91), 8));
+  for (const code of [V5_GROUND, V5_RELIEF]) { assert.equal(code.split('{').length, code.split('}').length); assert.equal(code.split('(').length, code.split(')').length); }
+  const tris = root => { let k = 0; root.traverse(o => { if (o.isMesh) k += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; }); return k; }, seen = [1, 2, 3, 4, 5].map(s => tris(makeSocket(s)));
+  assert.equal(new Set(seen).size, 5); assert.ok(seen.every(k => k > 60 && k < 700), seen.join());
+  for (let v = 0; v < 3; v++) assert.ok(tris(makeV5Prop('v5maple', v)) < 1300);
+});

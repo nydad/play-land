@@ -726,7 +726,7 @@ export class Enemies {
       // crown or runs with a sack stands on a bright ring.
       const packed = small && s.enemies.length > NO_BARS;
       this.fx.mark(x, ground + 0.037, z, e.size * size * (packed && !e.flying ? 1.55 : 1.2), 0x33213c, e.flying ? 0.31 : packed ? 0.62 : 0.53, 0);
-      if (this.v5 && !boss && !e.hidden && (e.elite || e.home)) this.fx.mark(x, ground + 0.05, z, e.size * size * 1.7 + 0.12, e.home ? 0xff8a5c : 0xffd45a, 0.95, 0.72);
+      if (this.v5 && !boss && !e.hidden && (e.elite || e.home)) this.fx.mark(x, ground + 0.05, z, e.size * size * 1.62 + 0.1, e.home ? 0xff8a5c : 0xffd45a, 0.95, 0.85);
       // 3.7.0 제비: the shadow darkens and grows through the warning, so a player sees where the bird will skim the road.
       if (e.dipWarn === true || e.dipped === true) {
         const w = dipWarnOf(e);

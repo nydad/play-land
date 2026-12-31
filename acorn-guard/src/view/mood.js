@@ -80,7 +80,9 @@ export class Mood {
     this.ready = false;
     this.applied = false;
     // What weather.js (the snow) and ambient.js (the leaves and the lamps) read.
-    this.out = { drift: 0, fall: 1, gold: 0, lamp: 0, rich: true, day: 0, dusk: 0, hours: Object.fromEntries(HOURS.map(h => [h.id, 0])) };
+    this.out = { drift: 0, fall: 1, gold: 0, lamp: 0, rich: true, day: 0, dusk: 0 };
+    // 5.2.0 더 버티기: how much of each hour of the climb is up (view/v5-air.js).
+    this.hours = Object.fromEntries(HOURS.map(h => [h.id, 0]));
     this.day = 0;
     this.appliedDay = 0;
     this.anyBefore = false;
@@ -129,7 +131,7 @@ export class Mood {
       if (Math.abs(w - this.goal[id]) < EPS) this.weight[id] = this.goal[id];
       if (this.weight[id] > 0) any = true;
     }
-    for (const h of HOURS) this.out.hours[h.id] = this.weight['climb:' + h.id];
+    for (const h of HOURS) this.hours[h.id] = this.weight['climb:' + h.id];
     this.out.rich = !this.stage.economy;
     // The day glides toward the wave's hour (a saved stage takes it whole on the first frame).
     const goal = dayOf(s);

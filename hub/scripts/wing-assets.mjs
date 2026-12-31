@@ -4,6 +4,7 @@ const files = [
   'exit-wide.webp', 'exit-tall.webp', 'peak.webp', 'wing-canyon.webp', 'wing-fjord.webp', 'newyork.webp',
   'himalaya.webp', 'sydney.webp', 'wing-maple.webp', 'night.webp',
   ...Array.from({ length: 8 }, (_, i) => 'relief-' + i + '.bin'),
+  ...Array.from({ length: 8 }, (_, i) => 'wing-site-' + i + '.webp'),
   'strata.webp', 'debris.webp', 'pasture.webp',
   ...['forest', 'granite', 'town'].map(name => 'wing-terrain-' + name + '.webp'),
   ...['base', 'flight', 'kit'].flatMap(group => Array.from({ length: 6 }, (_, i) => 'wing-pilot-' + group + '-' + i + '.webp')),

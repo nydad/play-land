@@ -1,3 +1,6 @@
+import { DriftGL } from './drift-gl.js';
+import { LeadPilot } from './leader-gl.js';
+import { addBridges } from './bridge-gl.js';
 import * as T from 'three';
 import { TileMesh, buildTerrain } from './mesh.js';
 import { Aviator } from './aviator.js';
@@ -101,9 +104,12 @@ export class Viewport {
     scene.add(sky);
     const lake = waterSurface(patches, data.world.water);
     if (lake) scene.add(new T.Mesh(lake, fx.river));
+    this.bridges = addBridges(scene, data, fx);
     this.detail = detail(data, fx);
     scene.add(...this.detail.batches);
     this.pilotAt(kit);
+    this.leader = new LeadPilot(scene, data);
+    this.drift = new DriftGL(scene, data.info.id);
     this.follow.reset();
     this.horizon = [0.492, 0.418, 0.441, 0.585, 0.545, 0.57, 0.401, 0.503][data.info.id];
   }
@@ -112,7 +118,13 @@ export class Viewport {
     this.scene.remove(this.pilot.group);
     this.pilot.dispose();
     this.pilot = null;
+    this.leader.dispose();
+    this.leader = null;
+    this.drift.obj.material.dispose();
+    this.drift = null;
     for (const obj of this.scene.children) obj.geometry?.dispose();
+    this.bridges.dispose();
+    this.bridges = null;
     this.detail.dispose();
     this.detail = null;
     this.fx.dispose();
@@ -146,6 +158,8 @@ export class Viewport {
     u.clock.value = t;
     u.horizon.value = this.horizon + (0.055 * (f.y - world.lz.y)) / world.site.drop;
     this.fx.project(f, this.pilot.pose, this.pilot.canopy.frame);
+    this.leader.draw(f, opt, t);
+    this.drift.draw(f, c, t, this.canvas.width, this.canvas.height);
     this.renderer.render(this.scene, cam);
     // This is the last pass on the default framebuffer. On tile-based GPUs
     // the driver may skip writing multisampled depth back to main memory.

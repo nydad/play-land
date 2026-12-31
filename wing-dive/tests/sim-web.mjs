@@ -91,7 +91,7 @@ async function ready(page) {
   await page.locator('#game[data-state=ready] #jump, #game[data-state=fault] #panel').waitFor({ timeout: 90000 });
   if (await page.locator('#game[data-state=fault]').count())
     assert.fail('Flight loading failed at ' + (await page.locator('#stage').textContent()) + ': ' + errors.join(' '));
-  await fits(page, { '#jump': 44, '#camera': 36, '#pause': 36 });
+  await fits(page, { '#jump': 44, '#section': 40, '#guide': 39, '#camera': 36, '#pause': 36 });
   assert.equal(await page.locator('#edge-name').textContent(), await page.locator('#summit').textContent());
   assert.equal(await page.evaluate(() => sim.flight.time), 0);
   const active = await page.evaluate(() => sim.stage.engine);
@@ -299,10 +299,13 @@ async function replay(page) {
   const seek = page.locator('#seek');
   const duration = Number(await seek.getAttribute('max'));
   assert.ok(duration > 50);
-  await seek.fill((duration * 0.4).toFixed(2));
+  // The range input serializes 94.60 as "94.6". Playwright requires
+  // the supplied string to match the normalized DOM value exactly.
+  const scrub = (seconds) => seek.fill(String(Math.round(seconds * 100) / 100));
+  await scrub(duration * 0.4);
   await phase(page, 'flight');
   await page.waitForFunction(() => Number(document.querySelector('#velocity').textContent) > 80);
-  await seek.fill((duration - 3).toFixed(2));
+  await scrub(duration - 3);
   await phase(page, 'canopy');
   assert.ok(await page.locator('#deploy').isHidden());
   await click('#camera');
@@ -406,6 +409,149 @@ async function mobile(page) {
   log('phone layout, rotating in flight, touch launch, manual deployment, pause and return');
 }
 
+async function quickStart(page) {
+  await title(page);
+  const tap = (selector) => page.locator(selector).tap();
+  await tap('#play');
+  await ready(page);
+  await tap('#guide');
+  assert.equal(await pressed(page, '#guide'), 'false');
+  await tap('#guide');
+  assert.equal(await pressed(page, '#guide'), 'true');
+  assert.equal(await page.locator('#goals .ribbons>div').count(), 3);
+  await tap('#section');
+  await phase(page, 'flight');
+  const starting = await page.evaluate(() => [
+    sim.flight.time,
+    sim.flight.z - sim.flight.world.spans[0].z,
+    sim.section,
+  ]);
+  assert.ok(
+    starting[0] > 18 && starting[0] < 22 && starting[1] > 270 && starting[1] < 356 && starting[2],
+    JSON.stringify(starting),
+  );
+  await tap('#pause');
+  await panel(page, 'pause');
+  await tap('#rewind');
+  await phase(page, 'flight');
+  const restored = await page.evaluate(() => sim.flight.time);
+  assert.ok(restored < starting[0] - 3 && restored > starting[0] - 10);
+  await page.keyboard.press('r');
+  await page.waitForFunction(() => sim.flight.time > 18);
+  await page.keyboard.press('z');
+  await page.waitForFunction(() => sim.flight.time < 17);
+  await page.keyboard.press('r');
+  await page.waitForFunction(() => sim.flight.time > 18);
+  await page.evaluate(() => {
+    const a = sim,
+      f = a.flight;
+    while (f.z > f.world.spans[0].z + 1 && f.time < 31) {
+      f.update(1 / 60);
+      a.trace.push(f);
+      a.recovery.capture(f);
+    }
+    a.render(f, 1 / 60);
+  });
+  await tap('#another');
+  await page.waitForFunction(() => sim.flight.time < 23 && sim.recovery.count === 1);
+  assert.ok(await page.locator('#another').isHidden());
+  await page.keyboard.press('r');
+  // Skip quiet stretches by advancing the actual contacts and sensors.
+  await page.evaluate(() => {
+    const a = sim,
+      f = a.flight;
+    while (!f.impact && f.time < 45) {
+      f.update(1 / 60, 0, -1);
+      a.trace.push(f);
+      a.recovery.capture(f);
+    }
+    if (!f.impact) throw Error('Expected a dive into the valley');
+    f.update(1);
+  });
+  await panel(page, 'results');
+  await tap('#rewind');
+  await phase(page, 'flight');
+  await page.waitForFunction(() => !sim.flight.impact && !sim.trace.impact && sim.recovery.count === 1);
+  await page.keyboard.press('r');
+  await page.waitForFunction(() => sim.recovery.count === 0 && sim.flight.time > 18);
+  await phase(page, 'flight');
+  const pass = await page.evaluate(() => {
+    const a = sim,
+      f = a.flight;
+    while (!f.impact && f.time < 28.1) {
+      f.update(1 / 60, 0, f.time < 24 ? 0 : f.time < 26.2 ? -1 : f.time < 27.7 ? 1 : 0);
+      a.trace.push(f);
+      a.recovery.capture(f);
+      a.events();
+    }
+    return [f.passes, f.passTime, f.passSpeed];
+  });
+  assert.ok(pass[0] === 1 && pass[2] > 46, JSON.stringify(pass));
+  await page.locator('#proximity').waitFor();
+  await page.evaluate(() => {
+    const a = sim,
+      f = a.flight;
+    while (!f.impact && f.phase !== 'canopy' && f.time < 90) {
+      f.update(1 / 30);
+      a.trace.push(f);
+      a.recovery.capture(f);
+      a.events();
+    }
+  });
+  await phase(page, 'canopy');
+  await page.locator('#drift').waitFor();
+  await tap('#pace');
+  assert.equal(await pressed(page, '#pace'), 'true');
+  await page.keyboard.down('ArrowRight');
+  await page.waitForFunction(() => !sim.fast);
+  await page.keyboard.up('ArrowRight');
+  await page.keyboard.press('t');
+  assert.equal(await pressed(page, '#pace'), 'true');
+  await page.evaluate(() => {
+    const f = sim.flight;
+    while (!f.impact && f.clearance > 23 && f.time < 135) {
+      f.update(1 / 30);
+      sim.trace.push(f);
+    }
+  });
+  await page.waitForFunction(() => !sim.fast && document.querySelector('#pace').hidden);
+  await page.evaluate(() => {
+    const f = sim.flight;
+    while (!f.landing && !f.impact && f.time < 135) {
+      f.update(1 / 30);
+      sim.trace.push(f);
+    }
+    f.update(2);
+  });
+  await panel(page, 'results');
+  await tap('#crossing');
+  await state(page, 'replay');
+  assert.equal(await page.locator('#rate').textContent(), '0.5×');
+  assert.ok(Math.abs((await page.evaluate(() => sim.cursor)) - pass[1]) < 2.1);
+  await tap('#pause');
+  await panel(page, 'results');
+  await tap('#next-site');
+  await ready(page);
+  assert.equal(await page.evaluate(() => sim.flight.world.theme), 1);
+  log('guided section, overflight, crash recovery, canopy prediction, fast forward, pass replay and next site');
+  await page.goto(url + '&arch=bellua');
+  await ready(page);
+  assert.match(await page.locator('#arch-best').innerText(), /최고 .*km\/h/);
+  await page.goto(url + '&arch=akane');
+  await ready(page);
+  assert.equal(await page.evaluate(() => sim.flight.world.theme), 6);
+  await fits(page, { '#section': 40, '#jump': 40, '#guide': 36 });
+  await page.keyboard.press('Enter');
+  await phase(page, 'flight');
+  assert.ok(await page.evaluate(() => sim.section && sim.flight.time > 7 && sim.flight.time < 14));
+  await tap('#pause');
+  await tap('#home');
+  await title(page);
+  await page.goto(url + '&arch=unknown');
+  await title(page);
+  log('saved speed and direct links to approaches, no automatic jump');
+}
+
 async function webgl(page) {
   await title(page);
   await page.locator('#play').click();
@@ -450,8 +596,8 @@ try {
     name === 'webkit'
       ? await webkit.launch({ executablePath: process.env.WEBKIT })
       : await chromium.launch({ executablePath: process.env.AG_CHROMIUM, args: ['--enable-unsafe-swiftshader'] });
-  for (const run of gpu ? [webgl] : [desktop, mobile]) {
-    const touch = run === mobile;
+  for (const run of gpu ? [webgl] : [desktop, mobile, quickStart]) {
+    const touch = run === mobile || run === quickStart;
     const viewport = gpu ? { width: 480, height: 320 } : touch ? phone : { width: 960, height: 600 };
     const page = await browser.newPage({ viewport, isMobile: touch, hasTouch: touch });
     page.setDefaultTimeout(30000);

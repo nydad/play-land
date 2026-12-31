@@ -13,6 +13,7 @@ const data = [
 export const BIOMES = data.map(([sky, haze, zenith, key, stone, sunlight, trees, snow], id) => ({
   id,
   sky: sky + '.webp',
+  preview: 'wing-site-' + id + '.webp',
   haze,
   zenith,
   sun: key.map((v) => v / Math.hypot(...key)),

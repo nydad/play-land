@@ -19,6 +19,7 @@ onmessage = async (evt) => {
       generation = gen;
       const data = surveySite(m.id, m.dem, m.shade);
       const rows = packFeatures(data.features);
+      data.world.guide = m.guide;
       const payload = { gen, kind: 'data', rows };
       const transfer = [rows.buffer];
       if (m.raster) {
@@ -40,7 +41,7 @@ onmessage = async (evt) => {
       postMessage(payload, transfer);
     } else if (kind === 'frame' && gen === generation) {
       const t = performance.now();
-      cpu.draw(m.p, m.c, m.w, m.h, m.t, m.first);
+      cpu.draw(m.p, m.c, m.w, m.h, m.t, m.first, m.guide);
       const image = output.transferToImageBitmap();
       postMessage({ kind: 'frame', gen, image, number: m.number, ms: performance.now() - t }, [image]);
     }

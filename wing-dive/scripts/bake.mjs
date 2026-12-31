@@ -1,5 +1,6 @@
 // Deterministic terrain compiler. Relight a site offline, not on every phone.
 // node scripts/bake.mjs [site numbers]; all coordinates in metres.
+import { record, withGuide } from './guide.mjs';
 import { gzipSync } from 'node:zlib';
 import { writeFileSync } from 'node:fs';
 import { World, SITES } from '../src/sim/world.js';
@@ -98,7 +99,8 @@ function bake(id) {
   const check = decode(raw, id);
   for (let i = 0; i < CELLS; i++)
     if (dem[i] !== check.dem[i]) throw Error('Bad predictor at ' + i + ' ' + dem[i] + ' vs ' + check.dem[i]);
-  const gzip = gzipSync(raw, { level: 9 });
+  const { data } = record(id, check);
+  const gzip = gzipSync(withGuide(raw, data), { level: 9 });
   writeFileSync('assets/' + reliefFile(id), gzip);
   console.log(
     'Site',

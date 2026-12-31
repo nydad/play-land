@@ -1,3 +1,4 @@
+import { WIDTH } from './formation.js';
 // Terrain is a fixed set of north-up surveys. Visual triangles, flight contact,
 // LZ data and the altimeter all use this exact tile grid, including the seams.
 export const N = 32,
@@ -75,7 +76,14 @@ export class Relief {
 const PLANE = CELLS * 2;
 export function decode(bytes, theme) {
   const values = new Float32Array(CELLS);
-  if (bytes.length !== PLANE + CELLS + 8 + TILE_COUNT * 4 || bytes[0] !== 0x57 || bytes[1] !== 2 || bytes[2] !== theme)
+  const baseBytes = PLANE + CELLS + 8 + TILE_COUNT * 4;
+  const n = bytes[1] === 3 ? (bytes[6] + 256 * bytes[7]) * WIDTH : 0;
+  if (
+    bytes.length !== baseBytes + 2 * n ||
+    bytes[0] !== 0x57 ||
+    (bytes[1] !== 2 && bytes[1] !== 3) ||
+    bytes[2] !== theme
+  )
     throw Error('Invalid relief ' + theme);
   const anchors = new DataView(bytes.buffer, bytes.byteOffset + 8 + PLANE + CELLS);
   for (let i = 0; i < CELLS; i++) {
@@ -90,7 +98,16 @@ export function decode(bytes, theme) {
     if (!p) predictor = anchors.getFloat32((i / AREA) * 4, true);
     values[i] = predictor + v * 0.03125;
   }
-  return { dem: values, shade: bytes.subarray(8 + PLANE, 8 + PLANE + CELLS) };
+  let guide = null;
+  if (n) {
+    const offset = bytes.byteOffset + baseBytes;
+    // A decompressor may return a view that starts at an odd address.
+    if (offset % 2) {
+      guide = new Int16Array(n);
+      new Uint8Array(guide.buffer).set(bytes.subarray(baseBytes));
+    } else guide = new Int16Array(bytes.buffer, offset, n);
+  }
+  return { dem: values, guide, shade: bytes.subarray(8 + PLANE, 8 + PLANE + CELLS) };
 }
 
 export function bindRelief(world, relief) {

@@ -24,6 +24,8 @@ export const defaults = {
   first: false,
   assist: true,
   autoDeploy: true,
+  guide: true,
+  challenges: true,
   motion: true,
   sound: true,
   music: false,
@@ -58,10 +60,10 @@ export function siteLog(id, book = logBook()) {
   return records;
 }
 
-export function logFlight(id, f) {
+export function logFlight(id, f, continued = false) {
   const book = logBook();
   const data = siteLog(id, book);
-  data.jumps++;
+  if (!continued) data.jumps++;
   let improved = false;
   if (f.landing) {
     data.landings++;
@@ -102,6 +104,11 @@ const channels = [
   'clearance',
   'terrainDistance',
   'terrainSide',
+  'nearDistance',
+  'passes',
+  'passMask',
+  'passSpeed',
+  'passTime',
   'g',
   'tuck',
   'flare',
@@ -118,6 +125,8 @@ const channels = [
   'separation',
 ];
 const phases = ['ready', 'exit', 'flight', 'opening', 'canopy', 'landed', 'crashed'];
+const passIndex = channels.indexOf('passes'),
+  lastPass = channels.indexOf('passTime');
 const width = channels.length + 5;
 const capacity = 8192;
 export class Trace {
@@ -136,6 +145,7 @@ export class Trace {
     this.track = [];
     this.trackTime = 0;
     this.last = null;
+    this.lastPass = 0;
     this.impact = null;
   }
   // Keep both sides of phase changes when thinning a long canopy flight.
@@ -144,7 +154,13 @@ export class Trace {
     let to = 1;
     for (let i = 1; i < this.length; i++) {
       const from = i * width;
-      if (i % 2 && i < this.length - 1 && data[from] === data[from - width] && data[from] === data[from + width])
+      if (
+        i % 2 &&
+        i < this.length - 1 &&
+        data[from] === data[from - width] &&
+        data[from] === data[from + width] &&
+        data[from + 5 + passIndex] === data[from - width + 5 + passIndex]
+      )
         continue;
       data.copyWithin(to * width, from, from + width);
       times[to++] = times[i];
@@ -157,7 +173,7 @@ export class Trace {
     const stop = f.phase === 'landed' || f.phase === 'crashed';
     const when = f.time + (stop ? f.phaseTime : 0);
     if (when < this.duration || !Number.isFinite(when)) return;
-    const changed = this.last !== f.phase;
+    const changed = this.last !== f.phase || this.lastPass !== f.passes;
     if (!changed && !force && when + 1e-8 < this.next) return;
     // A manual deploy can arrive between frames, at the same simulation
     // time. Replace the last sample so the exact seek shows the pull.
@@ -167,6 +183,7 @@ export class Trace {
     }
     if (this.length === capacity) this.compact();
     this.last = f.phase;
+    this.lastPass = f.passes;
     if (f.impact) this.impact = f.impact;
     const data = this.data;
     this.times[this.length] = this.duration = when;
@@ -185,6 +202,18 @@ export class Trace {
       this.track.push({ x: f.x, y: f.y, z: f.z, time: f.time });
       this.trackTime = when + 0.45;
     }
+  }
+
+  // The next samples replace the missed attempt, even when a long
+  // parachute ride has already compacted the previous recording.
+  branch(f) {
+    while (this.length && this.times[this.length - 1] >= f.time - 1e-9) this.length--;
+    while (this.track.length && this.track[this.track.length - 1].time >= f.time - 1e-9) this.track.pop();
+    this.duration = this.length ? this.times[this.length - 1] : 0;
+    this.impact = null;
+    this.last = null;
+    this.next = this.trackTime = f.time;
+    this.push(f, true);
   }
 
   sample(time, out = {}) {
@@ -212,9 +241,11 @@ export class Trace {
     for (let j = 0; j < channels.length; j++) {
       const field = channels[j];
       out[field] =
-        field === 'phaseTime' && data[a] !== data[b]
-          ? data[a + j + 5] + time - times[l]
-          : lerp(data[a + j + 5], data[b + j + 5], t);
+        j >= passIndex && j <= lastPass
+          ? data[a + j + 5]
+          : field === 'phaseTime' && data[a] !== data[b]
+            ? data[a + j + 5] + time - times[l]
+            : lerp(data[a + j + 5], data[b + j + 5], t);
     }
     return out;
   }

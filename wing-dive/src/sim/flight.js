@@ -1,10 +1,11 @@
 // SI world coordinates. North = -z, altitude = +y, yaw positive to the right.
 // Input axes [-1,1]: x banks right; positive y pulls up, negative y dives.
-// Flight is single-use. Terminal poses persist until a new Flight is created.
+// Terminal poses persist until a new flight or an explicit checkpoint restore.
 import { clamp, lerp, smooth } from '../math.js';
 import { STEP, TRIM_AOA, air, accelerate } from './aero.js';
 import { axes, foldWing } from '../flight/spatial.js';
 import { initProximity, sampleProximity } from './proximity.js';
+import { crossSpan } from './vaults.js';
 import { canopyAt } from './aviator-canopy-frame.js';
 
 const AUTO_HEIGHT = 170;
@@ -115,6 +116,7 @@ export class Flight {
     this._canopyPoint = {};
     this._basis = {};
     this._wing = {};
+    this.passMask = this._entered = this.passes = this.bestPass = this.passSpeed = this.passTime = 0;
     initProximity(this);
   }
 
@@ -217,6 +219,24 @@ export class Flight {
     const ground = this.y - this.clearance;
     if (Math.abs(ground - lz.y) > 26 || onWater(w, this.x, this.z)) return false;
     const { x, z } = this;
+    // Exiting a low arch trades some of the remaining gliding range for
+    // speed. Delay the auto pull on a shallow, unobstructed final towards
+    // the LZ if the neutral canopy would fall short. No course correction.
+    const h = this.y - lz.y;
+    if (this.passes && h > 88 && this.clearance > 88 && this.vertical < 22 && Math.abs(this.bank) < 0.25) {
+      const dx = lz.x - x,
+        dz = lz.z - z,
+        forward = (dx * this.vx + dz * this.vz) / Math.max(this.horizontal, 1);
+      const side = Math.abs(dx * this.vz - dz * this.vx) / Math.max(this.horizontal, 1);
+      if (
+        side < 115 &&
+        forward < 570 &&
+        Math.hypot(dx, dz) > 1.88 * h + 52 &&
+        forward > 100 &&
+        Math.abs(w.height(x + this.vx, z + this.vz) - ground) < 12
+      )
+        return false;
+    }
     return (
       Math.abs(w.height(x + 9, z) - ground) < 2.1 &&
       Math.abs(w.height(x - 9, z) - ground) < 2.1 &&
@@ -265,6 +285,7 @@ export class Flight {
       this._event('flight');
     }
     if (this.phase === 'flight') {
+      crossSpan(this, this.z - dz);
       sampleProximity(this);
       if (this.time > 2.5) this.minClearance = Math.min(this.minClearance, this.clearance);
       if (!this.stalled && this.separation > 0.49) {

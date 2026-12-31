@@ -50,8 +50,10 @@ export async function unpack(id) {
     const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'));
     bytes = new Uint8Array(await new Response(stream).arrayBuffer());
   } else bytes = gunzipSync(data);
-  const { dem, shade } = decode(bytes, id);
-  return { world: bindRelief(new World(id), new Relief(dem)), shade };
+  const { dem, shade, guide } = decode(bytes, id);
+  const world = bindRelief(new World(id), new Relief(dem));
+  world.guide = guide;
+  return { world, shade };
 }
 export async function loadSite(id) {
   const info = BIOMES[id];

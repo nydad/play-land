@@ -735,3 +735,174 @@ tr {
     font-size: 11px;
   }
 }
+
+.site-grid .ribbons.tiny {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  left: 14px;
+}
+.site-grid .ribbons.tiny i {
+  position: static;
+  display: block;
+  width: 15px;
+  height: 15px;
+  background: transparent;
+  border: none;
+}
+.site-grid .ribbons.tiny svg {
+  width: 15px;
+  height: 15px;
+  filter: drop-shadow(0 1px 2px #041a2b);
+}
+.site-grid .ribbons.tiny > div:not(.won) {
+  opacity: 0.52;
+}
+.milestones {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+  font-size: 13px;
+}
+.milestones b {
+  font-size: 15px;
+  color: var(--mint);
+  margin-left: 5px;
+}
+.journal .ribbons {
+  margin-top: 4px;
+}
+.brief > .ribbons {
+  margin: 12px 0 0;
+  gap: 5px;
+  font-size: 12px;
+}
+.brief > .ribbons > div {
+  padding: 7px 1px;
+  border-radius: 6px;
+  border: 1px solid #cee4ed38;
+}
+.brief > .ribbons i {
+  color: inherit;
+  width: 16px;
+  height: 16px;
+}
+.brief > .ribbons > div.won {
+  border-color: #9fffe750;
+}
+.brief > .ribbons.ace > div.won {
+  border-color: #ffdb8380;
+}
+.brief > .ribbons > div:not(.won) {
+  color: #a8b7c2;
+  background: #04141d54;
+}
+.note.gold {
+  color: #ffdb83;
+}
+#next-site {
+  padding: 5px 12px 5px 6px;
+  justify-content: flex-start;
+  text-align: left;
+}
+#next-site img {
+  border-radius: 5px;
+  width: 52px;
+  height: 37px;
+  object-fit: cover;
+}
+#next-site span {
+  color: var(--mint);
+  font-size: 12px;
+}
+#next-site svg {
+  margin-left: auto;
+}
+#next-site b {
+  font-size: clamp(12px, 3.6vw, 14px);
+}
+#crossing,
+.alternate {
+  width: 100%;
+  min-height: 44px;
+  justify-content: center;
+  background: #c6e4fa10;
+  border: 1px solid #b1c8dd22;
+  border-radius: 9px;
+  gap: 8px;
+  font-size: 14px;
+  margin-top: 10px;
+}
+#crossing {
+  color: #eaf9fb;
+  justify-content: start;
+  padding: 5px 11px 6px;
+  margin: -5px 0 10px;
+}
+#crossing:hover,
+.alternate:hover {
+  background: #c6e4fa22;
+}
+#crossing svg,
+.alternate svg {
+  width: 18px;
+  height: 18px;
+}
+#crossing em {
+  margin-left: auto;
+}
+#crossing b {
+  color: #ffc399;
+}
+@media (max-width: 700px) {
+  .site-grid .ribbons.tiny {
+    left: 10px;
+    top: 9px;
+  }
+  .site-grid .ribbons.tiny i,
+  .site-grid .ribbons.tiny svg {
+    height: 13px;
+    width: 13px;
+  }
+  .brief > .ribbons {
+    gap: 4px;
+    font-size: 11px;
+  }
+  .brief > .ribbons i {
+    width: 14px;
+    height: 14px;
+  }
+  .modal.results .chart-box,
+  .modal.pause .chart-box {
+    width: min(70%, 22vh);
+  }
+}
+@media (max-width: 375px) {
+  .brief > .ribbons {
+    font-size: 10px;
+  }
+  .brief > .ribbons > div {
+    gap: 3px;
+  }
+  .site-grid .ribbons.tiny {
+    gap: 3px;
+  }
+  .ribbons.tiny i {
+    width: 12px;
+    height: 12px;
+  }
+  #crossing {
+    font-size: 12px;
+  }
+}
+@media (min-aspect-ratio: 4/5) and (max-height: 530px) {
+  .modal .brief > .ribbons {
+    font-size: 11px;
+  }
+  .modal .brief > .ribbons i {
+    width: 14px;
+    height: 14px;
+  }
+}

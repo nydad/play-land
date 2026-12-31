@@ -1,4 +1,7 @@
 import { clamp, rng, smooth } from '../math.js';
+import { spansFor } from './spans.js';
+import { compileSpans, sweepSpans } from './vaults.js';
+import { downtown } from './downtown.js';
 import { BIOMES } from './biomes.js';
 import { SIDE, N } from './dem.js';
 
@@ -39,6 +42,32 @@ export class Contacts {
           b.bottom = Math.min(b.bottom, s.y);
         }
     }
+  }
+  // Reuse the sweep bins. This also counts a skim along a façade
+  // while the ground altimeter still reads hundreds of metres.
+  nearTower(q) {
+    const r = Math.sqrt(q.best),
+      x1 = cell(q.x + r),
+      z1 = cell(-q.n + r);
+    for (let z = cell(-q.n - r); z <= z1; z++)
+      for (let x = cell(q.x - r); x <= x1; x++) {
+        const bin = this.grid.get(index(x, z));
+        if (!bin || q.y - r > bin.top || q.y + r < bin.bottom) continue;
+        for (const s of bin) {
+          if (s.type !== HOUSE || s.roof) continue;
+          const u = q.x - s.x,
+            v = q.n + s.z;
+          const dx = Math.max(Math.abs(u) - s.w, 0),
+            dy = Math.max(q.y - s.y - s.h, s.y - q.y, 0),
+            dz = Math.max(Math.abs(v) - s.d, 0);
+          const dd = dx * dx + dy * dy + dz * dz;
+          if (dd < q.best) {
+            q.best = dd;
+            q.east = u > 0 ? -dx : dx;
+            q.north = v > 0 ? -dz : dz;
+          }
+        }
+      }
   }
   sweep(ax, ay, az, bx, by, bz, r, out) {
     const x0 = cell(Math.min(ax, bx) - r),
@@ -168,7 +197,13 @@ function houseHit(s, x, y, z, dx, dy, dz, r, out) {
 }
 export function installContacts(world, sites) {
   const grid = new Contacts(sites);
-  world.sweep = grid.sweep.bind(grid);
+  const hulls = (world.spanHulls = compileSpans(world));
+  world.spans = spansFor(world);
+  world.sweep = (ax, ay, az, bx, by, bz, r, out) => {
+    grid.sweep(ax, ay, az, bx, by, bz, r, out);
+    sweepSpans(hulls, ax, ay, az, bx, by, bz, r, out);
+    return out.t <= 1;
+  };
   world.contacts = grid;
 }
 
@@ -359,5 +394,14 @@ export function settlement(world, shade) {
     const k = 0.63 + prng() * 0.49;
     add(TREE, x, y - s.h * k * 0.11, z, s.w * k, s.h * k, s.d * k, s.tile);
   }
-  return { features, paths };
+  if (urban) downtown(world, features, paths, add, HOUSE);
+  const spans = spansFor(world);
+  return {
+    features: features.filter((s) => {
+      for (const b of spans)
+        if (Math.abs(s.z - b.z) < b.depth * 0.5 + s.d + 4 && Math.abs(s.x - b.x) < b.half + s.w + 5) return false;
+      return true;
+    }),
+    paths,
+  };
 }

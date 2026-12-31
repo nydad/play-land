@@ -1,3 +1,4 @@
+import { nearSpans } from './vaults.js';
 import { N, SIDE } from './dem.js';
 import { clamp } from '../math.js';
 
@@ -144,6 +145,8 @@ export function sampleProximity(f) {
     q.best = Math.max(0, f.y - f.world.water) ** 2;
     q.east = q.north = 0;
   }
+  if (f.world.spanHulls) nearSpans(f.world.spanHulls, q);
+  if (f.world.theme === 3) f.world.contacts?.nearTower(q);
   const d = (f.terrainDistance = Math.sqrt(q.best));
   f.terrainSide = clamp((q.east * Math.cos(f.yaw) - q.north * Math.sin(f.yaw)) / Math.max(d, 0.1), -1, 1);
   if (d < LIMIT && d < f.closestDistance) {

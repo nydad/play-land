@@ -40,7 +40,12 @@ export function solve(f, t, p) {
   p.crash = drop;
   p.pressure = limit(((f.v || 0) - 45) / 22);
   p.extract = phase === 'opening' ? ease(age / 0.126) * (1 - ease((age - 0.126) / 0.264)) : 0;
-  p.sweep = Math.max(f.flare || 0, p.pressure * 0.59 + (f.tuck || 0) * 0.47, 0.73 * p.lift) * (1 - p.extract);
+  // A pilot streamlines the arms on a dive, then catches air on the
+  // pullout. Only those full strokes bring a wrist into the visor.
+  const flare = f.flare || 0;
+  const stroke = limit(Math.max((f.tuck || 0) + flare, 0.74 * Math.abs(turn)));
+  const reach = lerp(p.pressure * 0.48, 1, stroke * (2 - stroke)) * (1 - hold);
+  p.sweep = Math.max(flare, reach, 0.73 * p.lift) * (1 - p.extract);
   return p;
 }
 

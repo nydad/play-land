@@ -417,6 +417,17 @@ export class SiteChart {
     markings(ctx, box, width, height, unit);
     const x = (p) => (p.x - box.left) * unit;
     const z = (p) => (p.z - box.top) * unit;
+    for (const span of world.spans || []) {
+      const d = unit * span.half;
+      ctx.beginPath();
+      line(ctx, x(span) - d, z(span), x(span) + d, z(span));
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      ctx.strokeStyle = flight?.passMask & (1 << span.id) ? arrival : paper;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+    }
     const cursor = track(ctx, box, unit, history, flight);
     for (const marker of [world.exit, world.lz]) {
       const landing = marker === world.lz;

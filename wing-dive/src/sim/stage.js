@@ -167,7 +167,16 @@ export class Stage {
     let payload;
     const dem = world.relief.dem;
     if (this.worker) {
-      const input = { kind: 'setup', gen, id: o.site, dem, shade, kit: o.kit, raster };
+      const input = {
+        kind: 'setup',
+        gen,
+        id: o.site,
+        dem,
+        shade,
+        guide: raster ? world.guide : null,
+        kit: o.kit,
+        raster,
+      };
       let timeout;
       try {
         // WebKit can drop bitmap transfers to a worker without an error event.
@@ -209,7 +218,7 @@ export class Stage {
     this.scenery = -1;
     const info = BIOMES[o.site],
       raster = !this.viewport;
-    const sprites = raster ? canvasFiles(o.kit) : [];
+    const sprites = raster ? [...new Set([...canvasFiles(o.kit), canvasFiles(1)[0]])] : [];
     selectImages(info.sky, sprites);
     progress(8, '산악 지형을 불러오는 중');
     // For WebGL the worker needs only elevation data. It can build the
@@ -277,6 +286,10 @@ export class Stage {
       'y',
       'z',
       'v',
+      'vx',
+      'vy',
+      'vz',
+      'terrainDistance',
       'yaw',
       'pitch',
       'bank',
@@ -308,7 +321,7 @@ export class Stage {
     const eye = eyeAt(f, solve(f, t, this.pose), this.eye);
     const c = this.follow.follow(this.world, f, eye, dt, this.aspect, opt.first, opt.look, t, opt.motion);
     if (this.engine === 'local') {
-      this.local.draw(f, c, this.pw, this.ph, t, opt.first);
+      this.local.draw(f, c, this.pw, this.ph, t, opt.first, opt.guide);
       this.clock.sample(start, performance.now() - start);
       this.received++;
     } else {
@@ -324,6 +337,7 @@ export class Stage {
         h: this.ph,
         t,
         first: opt.first,
+        guide: opt.guide,
       };
       this.send();
     }

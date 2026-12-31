@@ -7,6 +7,8 @@ const controls = {
   Escape: 'escape',
   KeyP: 'pause',
   Space: 'space',
+  KeyZ: 'rewind',
+  KeyT: 'pace',
   KeyR: 'retry',
   KeyM: 'mute',
   KeyH: 'hud',
@@ -17,7 +19,28 @@ const controls = {
 const cancel = (e) => {
   if (e.cancelable) e.preventDefault();
 };
-const axis = (n, gain = 1) => Math.sign(n) * Math.pow(clamp((Math.abs(n) - 0.04) / 0.96), 1.34) * gain;
+// Sensitivity shapes fine corrections. Keep the last 18% of travel
+// equivalent on every setting, with a strictly increasing response.
+export function axis(n, gain = 1) {
+  const v = Math.pow(clamp((Math.abs(n) - 0.04) / 0.96), 1.34);
+  return Math.sign(n) * v * (1 + (gain - 1) * (1 - Math.min(1, v / 0.75) ** 2));
+}
+
+// Suppress slight horizontal drift on a deliberate up/down stroke.
+// No knowledge of the site, flight, or pilot heading enters this curve.
+export function thumbAxes(out, x, y, options) {
+  const len = Math.hypot(x, y) || 1;
+  const vertical = Math.abs(y);
+  const assist = options.assist !== false;
+  const upright = assist ? smooth((vertical / len - 0.8) / 0.18) : 0;
+  const extra = 0.12 * upright * smooth((vertical - 0.43) / 0.34);
+  const n = axis(clamp(len + extra), options.sensitivity) / len;
+  const lock = assist
+    ? smooth((vertical - 0.18) / 0.3) * (1 - smooth((Math.abs(x) / Math.max(0.01, vertical) - 0.12) / 0.14))
+    : 0;
+  out.a = clamp(x * n * (1 - lock), -1, 1);
+  out.b = clamp(y * n, -1, 1);
+}
 
 export class Input {
   constructor(element, options, mode, onAction) {
@@ -61,9 +84,12 @@ export class Input {
     this.look.zoom = 1;
     this.spring = false;
     this.tilt = false;
+    this.keyMotion = false;
     this.stick.classList.remove('press');
     this.stick.style.removeProperty('transform');
     this.thumb.style.transform = '';
+    this.atStop = false;
+    this.stick.classList.remove('stop');
   }
   key(e, down) {
     const code = e.code;
@@ -128,9 +154,7 @@ export class Input {
       y = (e.clientY - this.cy) / this.radius;
     const len = Math.hypot(x, y) || 1,
       f = clamp(len) / len;
-    const n = axis(clamp(len), this.options.sensitivity) / len;
-    this.a = clamp(x * n, -1, 1);
-    this.b = clamp(y * n, -1, 1);
+    thumbAxes(this, x, y, this.options);
     this.thumb.style.transform = 'translate3d(' + x * f * this.radius + 'px,' + y * f * this.radius + 'px,0)';
   }
   move(e) {
@@ -154,6 +178,8 @@ export class Input {
       this.left = null;
       this.a = this.b = 0;
       this.thumb.style.transform = '';
+      this.atStop = false;
+      this.stick.classList.remove('stop');
       this.stick.style.removeProperty('transform');
       this.stick.classList.remove('press');
     }
@@ -167,10 +193,21 @@ export class Input {
     this.dx = sx;
     this.dy = sy;
     const k = this.options.sensitivity;
-    const px = sx * (0.36 + 0.64 * smooth(this.holdX / 0.94)),
-      py = sy * (0.57 + 0.43 * smooth(this.holdY / 0.62));
-    this.x = clamp(this.a + k * px, -1, 1);
-    this.y = clamp(this.b + k * py, -1, 1) * (this.options.reverse ? -1 : 1);
+    const px = sx * (0.36 * k + (1 - 0.36 * k) * smooth(this.holdX / (0.94 + (1 - k) * 0.4))),
+      py = sy * (0.57 + 0.43 * smooth(this.holdY / (0.62 + (1 - k) * 0.28)));
+    this.x = clamp(this.a + px, -1, 1);
+    this.y = clamp(this.b + py, -1, 1) * (this.options.reverse ? -1 : 1);
+    const stop = Math.abs(this.y) >= 0.86;
+    if (stop !== this.atStop) {
+      this.atStop = stop;
+      if (stop) this.stick.classList.add('stop');
+      else this.stick.classList.remove('stop');
+    }
+    if (this.left === null && (this.keyMotion || sx || sy)) {
+      this.keyMotion = !!(sx || sy);
+      const cap = ((36.5 / 37) * 100) / Math.max(1, Math.hypot(px, py));
+      this.thumb.style.transform = this.keyMotion ? 'translate3d(' + px * cap + '%,' + py * cap + '%,0)' : '';
+    }
     if (this.spring) {
       this.yaw = this.pitch = 0;
     }

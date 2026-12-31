@@ -1,3 +1,5 @@
+import { Recovery } from './recovery.js';
+import { observeLine, storeMarks } from './challenges.js';
 import { Flight } from './flight.js';
 import { STEP } from './aero.js';
 import { ViewCheck, WARMUP_MS, SAMPLE_MS } from './check.js';
@@ -9,7 +11,7 @@ import { SITES } from './world.js';
 import { Soundscape } from './audio.js';
 import { BIOMES, source } from './biomes.js';
 import { $, comma, duration, Instruments } from './instruments.js';
-import { Trace, loadPreferences, storePreferences, logFlight } from './session.js';
+import { Trace, loadPreferences, storePreferences, logFlight, siteLog } from './session.js';
 import { clamp } from '../math.js';
 
 const root = $('game');
@@ -18,6 +20,8 @@ const buttons = ['choose', 'kits', 'help', 'settings', 'journal'];
 const phases = ['ready', 'exit', 'flight', 'opening', 'canopy', 'landed', 'crashed'];
 const rates = [1, 0.5, 0.25, 2];
 const noop = () => {};
+// Share a particular approach without starting a timed dive before a tap.
+const links = ['bellua', 'copper', 'solvik', 'city', 'luma', 'coral', 'akane', 'nordal'];
 
 class Simulator {
   constructor() {
@@ -25,6 +29,7 @@ class Simulator {
     this.sound = new Soundscape();
     this.sound.configure(this.opt);
     this.trace = new Trace();
+    this.recovery = new Recovery();
     this.panel = new Panel(this.opt);
     this.hud = new Instruments();
     this.stage = new Stage((e) => this.offline(e));
@@ -34,7 +39,7 @@ class Simulator {
       () => (this.panel.kind ? 'modal' : this.mode),
       (action) => this.action(action),
     );
-    this.view = { first: this.opt.first, motion: this.opt.motion, look: this.input.look };
+    this.view = { guide: this.opt.guide, first: this.opt.first, motion: this.opt.motion, look: this.input.look };
     this.stateId = 0;
     this.time = 0;
     this.previous = 0;
@@ -42,7 +47,13 @@ class Simulator {
     this.frame = this.frame.bind(this);
     this.progress = this.progress.bind(this);
     this.listen();
+    const linked = links.indexOf(new URLSearchParams(location.search).get('arch'));
+    if (linked >= 0) this.opt.site = linked;
     this.title();
+    if (linked >= 0) {
+      this.approachSite = linked;
+      this.prepare(false, true);
+    }
   }
   listen() {
     icons(root);
@@ -149,6 +160,7 @@ class Simulator {
     this.dirty = true;
     const o = this.opt;
     this.sound.configure(o);
+    this.view.guide = o.guide;
     this.view.first = o.first;
     this.view.motion = o.motion;
     storePreferences(o);
@@ -157,7 +169,7 @@ class Simulator {
     $('origin').textContent = s.origin;
     $('summit').textContent = s.name;
     $('altitude').textContent = comma(s.altitude);
-    $('thumbnail').style.backgroundImage = 'url("' + source(BIOMES[o.site].sky) + '")';
+    $('thumbnail').style.backgroundImage = 'url("' + source(BIOMES[o.site].preview) + '")';
     for (const el of root.querySelectorAll('[data-view]:not(#hud)')) {
       el.setAttribute('aria-pressed', String(el.dataset.view === (o.first ? 'first' : 'quarter')));
     }
@@ -169,6 +181,7 @@ class Simulator {
     }
   }
   setMode(mode) {
+    this.pace(false);
     this.mode = mode;
     root.dataset.state = mode;
     $('title').hidden = mode !== 'title' && mode !== 'loading' && mode !== 'fault';
@@ -182,11 +195,13 @@ class Simulator {
     if (active.includes(mode) && !this.frameId) this.frameId = requestAnimationFrame(this.frame);
   }
   title() {
+    this.approachSite = null;
     this.stateId++;
     if (this.mode === 'loading' || this.mode === 'fault') this.stage.dispose();
     this.panel.close();
     this.setMode('title');
     this.flight = null;
+    this.recovery.reset();
     this.replayFrame = null;
     this.check = null;
     this.paused = null;
@@ -194,13 +209,14 @@ class Simulator {
     this.trace.reset();
     this.showOptions();
   }
-  async prepare(benchmark = false) {
+  async prepare(benchmark = false, fromLink = false) {
     if (this.mode === 'loading') return;
-    this.sound.unlock();
+    if (!fromLink) this.sound.unlock();
     this.panel.close();
     this.setMode('loading');
     const id = ++this.stateId;
     const o = this.opt;
+    $('launch-actions').classList.toggle('approach', this.approachSite === o.site && !benchmark);
     this.progress(3, '장비 준비 중');
     $('place').textContent = SITES[o.site].name;
     try {
@@ -212,6 +228,7 @@ class Simulator {
       const world = await this.stage.load(o, this.progress);
       if (id !== this.stateId || !world) return;
       this.flight = new Flight(world, o);
+      this.section = false;
       this.trace.reset();
       this.time = 0;
       this.stage.reset();
@@ -283,7 +300,7 @@ class Simulator {
     this.stage.dispose();
     this.panel.open('fault', this);
   }
-  start() {
+  start(section = false) {
     if (this.mode !== 'ready') return;
     this.sound.unlock();
     this.trace.reset();
@@ -291,16 +308,65 @@ class Simulator {
     this.setMode('flying');
     const f = this.flight;
     f.start();
+    this.record = null;
+    this.awards = null;
+    this.counted = false;
+    this.recovery.reset();
+    f.previousNear = siteLog(this.opt.site).near;
+    f._line = f._lineStart = f._latest = f._edge = 0;
+    f._reached = f._record = false;
+    this.recovery.capture(f);
     this.trace.push(f, true);
+    this.section = section;
+    // Let a returning player take the controls eight seconds before the
+    // canyon. Simulate the full run-in, so the state, replay, banking, wind
+    // and branch history are identical to a real hands-off exit.
+    if (section) {
+      f.popEvents();
+      const gate = f.world.spans[0];
+      while (f.z > gate.z + 355 && f.time < 36 && !f.impact) {
+        f.update(1 / 12);
+        this.trace.push(f);
+        observeLine(f);
+        this.recovery.capture(f);
+      }
+      this.time = f.time;
+      this.sound.reset();
+      f.popEvents();
+    }
     this.hud.reset(f.world, this.opt, this.mode, this.input);
     this.events();
     this.stage.resetMetrics();
   }
   events() {
+    if (this.flight.phase === 'flight') observeLine(this.flight);
     for (const e of this.flight.popEvents()) {
+      if ((e.type === 'line' || e.type === 'record' || e.type === 'goal') && !this.opt.challenges) continue;
       this.sound.event(e);
-      this.hud.event(e);
+      this.hud.event(e, this.opt);
     }
+  }
+  pace(enable) {
+    this.fast = !!enable;
+    $('pace').setAttribute('aria-pressed', String(this.fast));
+    $('factor').textContent = this.fast ? '1×' : '3×';
+  }
+  rewind(when) {
+    const f = this.flight;
+    const elapsed = this.recovery.restore(f, this.trace, when);
+    if (!elapsed) return;
+    this.panel.close();
+    this.record = null;
+    this.awards = null;
+    this.paused = null;
+    this.stage.reset();
+    this.time = f.time;
+    this.setMode('flying');
+    this.sound.unlock();
+    this.sound.reset();
+    this.hud.reset(f.world, this.opt, this.mode, this.input);
+    this.hud.notify(Math.round(elapsed) + '초 전으로', 0.85, 'calm');
+    this.render(f, 0);
   }
   retry() {
     if (!this.flight || !this.stage.world) return;
@@ -309,7 +375,7 @@ class Simulator {
     this.flight = new Flight(this.stage.world, this.opt);
     this.stage.reset();
     this.setMode('ready');
-    this.start();
+    this.start(this.section ?? false);
   }
   camera(first) {
     const before = this.opt.first;
@@ -351,7 +417,9 @@ class Simulator {
   }
   finish() {
     this.trace.push(this.flight, true);
-    this.record = logFlight(this.opt.site, this.flight);
+    this.record = logFlight(this.opt.site, this.flight, this.counted);
+    this.counted = true;
+    this.awards = storeMarks(this.flight);
     this.results();
   }
   results() {
@@ -367,7 +435,9 @@ class Simulator {
     this.replayFrame = { world: this.flight.world, wind: {} };
     this.hud.reset(this.flight.world, this.opt, this.mode, this.input);
     this.rate = highlight ? 0.5 : 1;
-    this.cursor = highlight ? Math.max(0, this.flight.closestTime - 1.7) : 0;
+    this.cursor = highlight
+      ? Math.max(0, (highlight === 'pass' ? this.flight.passTime : this.flight.closestTime) - 1.7)
+      : 0;
     this.seeking = false;
     $('rate').textContent = this.rate + '×';
     $('duration').textContent = duration(this.trace.duration);
@@ -389,7 +459,9 @@ class Simulator {
     $('transport').setAttribute('aria-label', play ? '일시정지' : '계속 재생');
   }
   paintReplay(dt) {
+    const old = this.replayFrame.passes;
     const p = this.trace.sample(this.cursor, this.replayFrame);
+    if (this.playing && dt > 0 && p.passes > old) this.sound.event({ type: 'pass', side: p.terrainSide });
     $('seek').value = String(this.cursor);
     const label = $('seek-time'),
       value = duration(this.cursor);
@@ -414,8 +486,34 @@ class Simulator {
     if (command === 'expand') return this.expand();
     if (command === 'close' || command === 'ok' || (command === 'escape' && this.panel.kind)) return this.closePanel();
     if (command === 'home' || command === 'cancel') return this.title();
+    if (command === 'next-site' && mode === 'results' && this.flight.landing) {
+      this.opt.site = (this.flight.world.theme + 1) % SITES.length;
+      this.showOptions();
+      return this.prepare();
+    }
     if (command === 'again' || command === 'play') return this.prepare();
     if (command === 'resume') return this.resume();
+    if (command === 'section' && mode === 'ready') return this.start(true);
+    if ((command === 'space' || command === 'enter') && mode === 'ready' && this.approachSite === this.opt.site)
+      return this.start(true);
+    if (command === 'another' && mode === 'flying' && !this.panel.kind && !$('another').hidden)
+      return this.rewind(this.hud.redoTime);
+    if (
+      command === 'rewind' &&
+      ['paused', 'flying', 'results'].includes(mode) &&
+      !['settings', 'help'].includes(this.panel.kind) &&
+      this.flight
+    )
+      return this.rewind();
+    if (command === 'guide' && mode === 'ready') {
+      this.opt.guide = !this.opt.guide;
+      this.showOptions();
+      return;
+    }
+    if (command === 'pace' && mode === 'flying' && this.flight.phase === 'canopy' && this.flight.clearance > 24) {
+      this.pace(!this.fast);
+      return;
+    }
     if (
       command === 'retry' &&
       ['flying', 'results', 'paused', 'replay'].includes(mode) &&
@@ -425,6 +523,7 @@ class Simulator {
     if (buttons.includes(command) && (mode === 'title' || mode === 'paused')) return this.panel.open(command, this);
     if (command === 'replay' && mode === 'results') return this.replay();
     if (command === 'closest' && mode === 'results') return this.replay(true);
+    if (command === 'crossing' && mode === 'results') return this.replay('pass');
     if (this.panel.kind && command !== 'pause') return;
     if (command === 'sound' || command === 'mute') {
       this.opt.sound = !this.opt.sound;
@@ -496,9 +595,22 @@ class Simulator {
     this.input.poll(dt);
     this.time += dt;
     if (this.mode === 'flying') {
-      f.update(dt, this.input.x, this.input.y);
-      this.trace.push(f);
-      this.events();
+      if (this.fast && (f.phase !== 'canopy' || f.clearance <= 24 || this.input.x || this.input.y)) this.pace(false);
+      // Fast forward the clock, preserving every aerodynamic and contact
+      // substep as well as the original replay timestamps. Restore real time
+      // on the first stick input and on the final approach.
+      const repeats = this.fast ? 3 : 1;
+      for (let i = 0; i < repeats; i++) {
+        f.update(dt, this.input.x, this.input.y);
+        this.trace.push(f);
+        this.events();
+        this.recovery.capture(f);
+        if (i > 0) this.time += dt;
+        if (this.fast && f.clearance <= 24) {
+          this.pace(false);
+          break;
+        }
+      }
       this.render(f, dt);
       if ((f.landing && f.phaseTime >= 1.94) || (f.impact && f.phaseTime >= 0.65)) this.finish();
     } else if (this.mode === 'benchmark') {

@@ -1,3 +1,6 @@
+import { approaches, nextMove } from './formation.js';
+import { forecast, inWindow } from './approach.js';
+import { goal, TARGET, count, personal, nextSpan, passes } from './challenges.js';
 import { project } from '../flight/spatial.js';
 import { clamp } from '../math.js';
 import { icon } from './icons.js';
@@ -18,6 +21,31 @@ const set = (name, v) => {
 function rotary(el, degs) {
   el.style.transform = 'rotate(' + degs.toFixed(1) + 'deg)';
 }
+export function badges(id, mask, details = true, complete = false) {
+  const n = passes(id);
+  const labels = ['아치 ' + n + '회', '근접 ' + goal(id) + ' m', '착륙 ' + TARGET + ' m'];
+  return (
+    '<div class="ribbons' +
+    (details ? '' : ' tiny') +
+    (complete ? ' ace' : '') +
+    '" aria-label="도전 ' +
+    count(mask) +
+    ' / 3">' +
+    ['vault', 'skim', 'precision']
+      .map(
+        (name, i) =>
+          '<div class="' +
+          (mask & (1 << i) ? 'won' : '') +
+          '"><i>' +
+          icon(name) +
+          '</i>' +
+          (details ? labels[i] : '') +
+          '</div>',
+      )
+      .join('') +
+    '</div>'
+  );
+}
 const text = {
   exit: '',
   flight: '',
@@ -31,6 +59,11 @@ const text = {
 export class Instruments {
   constructor() {
     this.p = {};
+    this.gatePoint = {};
+    this.prediction = {};
+    this.projected = {};
+    this.fp = {};
+    this.movement = {};
     this.time = 0;
     this.message = '';
     this.stamp = 0;
@@ -47,19 +80,41 @@ export class Instruments {
   reset(w, opt, mode, input) {
     this.notify('');
     this.stamp = 0;
+    const record = personal(w.theme);
+    this.lastBest = record.speed;
     this.flareTip = false;
     this.lastChance = false;
-    this.mid = false;
     this.stalled = false;
     this.lastPhase = '';
     $('hud').dataset.phase = mode === 'ready' ? 'ready' : 'exit';
     $('hud').classList.remove('low');
     this.world = w;
     this.cadence = 0;
+    this.input = input;
     this.sync(opt);
     $('takeoff').hidden = mode !== 'ready';
     $('deploy').hidden = true;
     this.markerVisible = false;
+    this.readyToOpen = false;
+    this.stickHelp = '';
+    this.lastZ = null;
+    this.redoUntil = 0;
+    this.redoTime = null;
+    this.nextForecast = -1;
+    this.hasForecast = false;
+    this.pullPrompt = false;
+    const ready = mode === 'ready';
+    for (const n of ['another', 'nav-gate', 'fpm', 'guide-stick', 'pace', 'proximity', 'prediction', 'drift'])
+      $(n).hidden = true;
+    $('guide').hidden = !ready || !w.guide;
+    $('section').hidden = !w.spans?.length;
+    $('goals').hidden = !ready || !opt.challenges;
+    if (ready) {
+      $('arch-best').hidden = !record.speed;
+      if (record.speed) set('arch-best', '최고 ' + Math.round(this.lastBest * 3.6) + ' km/h');
+      $('goals').innerHTML = badges(w.theme, record.mask, true, record.perfect);
+    }
+    $('skim-limit').textContent = ' / ' + goal(w.theme) + ' m';
     $('aim').hidden = true;
     $('way').hidden = true;
     $('tape').hidden = mode !== 'replay';
@@ -67,8 +122,6 @@ export class Instruments {
     $('edge-alt').textContent = comma(w.site.altitude) + ' m';
     const wind = w.wind(0, w.exit.y, -174, 0);
     $('edge-wind').innerHTML = icon('wind') + Math.hypot(wind.x, wind.z).toFixed(1) + ' m/s';
-    const d = input.touched ? '왼쪽 스틱' : '방향키';
-    $('launch-tip').textContent = d + (opt.reverse ? ' 아래로 급강하 · 위로 상승' : ' 위로 급강하 · 아래로 상승');
     const back = mode === 'replay';
     $('pause').innerHTML = icon(back ? 'close' : 'pause');
     $('pause').setAttribute('aria-label', back ? '리플레이 닫기' : '일시정지');
@@ -87,9 +140,31 @@ export class Instruments {
     $('camera').innerHTML = icon(opt.first ? 'perspective' : 'pilot');
     $('toggle').setAttribute('aria-pressed', String(opt.hud));
     $('meter').hidden = !opt.fps;
+    $('guide').setAttribute('aria-pressed', String(opt.guide));
+    set('wingman', opt.guide ? '선도 비행' : '단독 비행');
+    if (this.input) {
+      $('goals').hidden = !opt.challenges;
+      const device = this.input.touched ? '왼쪽 스틱' : '방향키';
+      const tip =
+        $('launch-actions').classList.contains('approach') && this.world ? this.world.site.name + ' ·' : device;
+      set('launch-tip', tip + (opt.reverse ? ' 아래로 급강하 · 위로 상승' : ' 위로 급강하 · 아래로 상승'));
+    }
+    this.stickHelp = null;
+    if (!opt.hud || !opt.challenges)
+      for (const n of ['another', 'nav-gate', 'fpm', 'guide-stick', 'proximity', 'prediction', 'drift'])
+        $(n).hidden = true;
   }
-  event(e) {
-    if (e.type === 'deploy' && e.auto) this.notify('낙하산 자동 전개', 1.85);
+  event(e, opt) {
+    if (e.type === 'pass' && opt?.challenges && opt.hud) {
+      const part = e.total > 1 ? ' ' + e.passes + ' / ' + e.total : '';
+      const pb = this.lastBest > 0 && e.speed >= this.lastBest + 0.28 ? '  ·  최고 기록' : '';
+      this.notify('아치 통과' + part + '  ·  ' + Math.round(e.speed * 3.6) + ' km/h' + pb, 2, 'pass');
+    } else if (e.type === 'goal' && opt?.hud && !(this.time > 0 && this.message?.startsWith('아치 통과')))
+      this.notify('근접 비행 ' + e.length + ' m 달성', 1.65, 'pass');
+    else if (e.type === 'record' && opt?.hud && this.time <= 0) this.notify('근접 비행 개인 기록 돌파', 1.5, 'pass');
+    else if (e.type === 'line' && opt?.hud && this.time <= 0 && e.length >= 95)
+      this.notify('연속 근접 비행  ' + Math.round(e.length) + ' m', 1.25, 'calm');
+    else if (e.type === 'deploy' && e.auto) this.notify('낙하산 자동 전개', 1.85);
     else if (text[e.type])
       this.notify(text[e.type], e.type === 'canopy' ? 2.8 : 1.75, e.type === 'stall' ? 'warn' : '');
   }
@@ -99,13 +174,28 @@ export class Instruments {
     const lz = this.world.lz;
     if (this.time > 0 && (this.time -= dt) <= 0) $('beacon').hidden = true;
     if (ready) return;
+    visible($('pace'), mode === 'flying' && f.phase === 'canopy' && f.clearance > 24);
+    if (opt.hud && opt.challenges && mode !== 'benchmark' && c) this.challenge(f, c, opt, replay, now);
     if (!replay && f.phase === 'flight' && f.clearance > 10 && f.y - lz.y < 260 && !this.lastChance) {
       this.lastChance = true;
+      this.readyToOpen = !!f.passes && f.clearance > 160 && f.vertical < 23 && opt.guide;
       this.notify(
-        opt.autoDeploy ? '평지에서 낙하산 자동 전개' : '낙하산을 전개하세요',
+        opt.autoDeploy ? '평지에서 낙하산 자동 전개' : this.readyToOpen ? '낙하산 전개 준비' : '낙하산을 전개하세요',
         2.7,
         opt.autoDeploy ? '' : 'warn',
       );
+    }
+    if (
+      !replay &&
+      !this.pullPrompt &&
+      !opt.autoDeploy &&
+      f.phase === 'flight' &&
+      opt.guide &&
+      opt.hud &&
+      (inWindow(f) || (this.readyToOpen && (f.clearance < 108 || f.vertical > 25)))
+    ) {
+      this.pullPrompt = true;
+      this.notify('지금 낙하산 전개', 1.25, 'pass');
     }
     if (!replay && f.phase === 'canopy' && f.clearance < 12 && !this.flareTip) {
       this.flareTip = true;
@@ -117,7 +207,10 @@ export class Instruments {
       this.lastPhase = f.phase;
     }
     if (now - this.stamp > 63 || this.stamp === 0) {
-      $('deploy').classList.toggle('now', !opt.autoDeploy && f.y - lz.y < 225);
+      $('deploy').classList.toggle(
+        'now',
+        !opt.autoDeploy && (this.pullPrompt || f.y - lz.y < (this.readyToOpen ? 110 : 225)),
+      );
       this.stamp = now;
       if (!opt.hud) return;
       const height = Math.max(0, f.clearance);
@@ -163,6 +256,113 @@ export class Instruments {
       if (el.lastElementChild.textContent !== str) el.lastElementChild.textContent = str;
       rotary(el.firstElementChild, degree(Math.atan2(lz.x - f.x, f.z - lz.z) - c.yaw));
     }
+  }
+  approach(f, c) {
+    const out = this.prediction;
+    if (f.time >= this.nextForecast) {
+      this.nextForecast = f.time + 0.14;
+      this.hasForecast = forecast(f, out);
+      if (this.hasForecast) {
+        const near = out.error <= TARGET;
+        $('drift').classList.toggle('inside', near);
+        $('prediction').classList.toggle('inside', near);
+        set('miss', Math.round(out.error) + ' m');
+      }
+    }
+    visible($('drift'), this.hasForecast);
+    if (!this.hasForecast) {
+      visible($('prediction'), false);
+      return;
+    }
+    const p = project(c, out.x, out.y + 0.4, out.z, innerWidth, innerHeight, this.projected);
+    const on = p.d > 1 && p.x > 12 && p.x < innerWidth - 12 && p.y > 70 && p.y < innerHeight - 35;
+    visible($('prediction'), on);
+    if (on) $('prediction').style.transform = 'translate3d(' + p.x.toFixed(1) + 'px,' + p.y.toFixed(1) + 'px,0)';
+  }
+  challenge(f, c, opt, replay, now) {
+    if (!replay && f.phase === 'canopy' && f.phaseTime > 0.35) this.approach(f, c);
+    else {
+      visible($('prediction'), false);
+      visible($('drift'), false);
+    }
+    const flying = f.phase === 'flight' && f.time > 2;
+    // A high crossing is always a valid way to fly. Offer a brief, optional
+    // second attempt from the run-in, with the same energy and wind as before.
+    if (!replay && flying && this.lastZ !== null && f.z < this.lastZ && this.lastZ - f.z < 18) {
+      for (const arch of f.world.spans ?? []) {
+        const back = arch.z - arch.depth * 0.5 - 2;
+        if (
+          this.lastZ <= back ||
+          f.z > back ||
+          f.passMask & (1 << arch.id) ||
+          f.y < arch.y ||
+          Math.abs(f.x - arch.x) > arch.half + 20
+        )
+          continue;
+        this.redoTime = clamp(approaches[f.world.theme][arch.id][0] - 3, f.time - 9, f.time - 5);
+        this.redoUntil = f.time + 3.6;
+      }
+    }
+    this.lastZ = f.z;
+    const again = flying && !replay && f.time < this.redoUntil;
+    visible($('another'), again);
+    if (again)
+      $('another').lastElementChild.style.transform = 'scaleX(' + ((this.redoUntil - f.time) / 3.6).toFixed(3) + ')';
+    const b = flying ? nextSpan(f) : null;
+    const dist = b ? f.z - b.z : Infinity;
+    const show = flying && !replay && dist < 465 && dist > 75;
+    const marker = $('nav-gate');
+    if (show) {
+      const p = project(c, b.x, b.y - 15, b.z, innerWidth, innerHeight, this.gatePoint);
+      const visibleNow = p.d > 5 && p.x > 30 && p.x < innerWidth - 30 && p.y > 95 && p.y < innerHeight - 80;
+      visible(marker, visibleNow);
+      if (visibleNow) {
+        marker.style.transform = 'translate3d(' + p.x.toFixed(1) + 'px,' + p.y.toFixed(1) + 'px,0)';
+        marker.style.opacity = String(clamp((dist - 75) / 80));
+        if (this.stamp === 0 || now - this.stamp > 63) set('arch-dist', Math.round(dist / 5) * 5 + ' m');
+      }
+    } else visible(marker, false);
+    const steer = flying && dist < 395 && dist > 9 && !replay;
+    if (steer) {
+      const step = dist / Math.max(0.01, -f.vz);
+      const p = project(c, f.x + f.vx * step, f.y + f.vy * step, b.z, innerWidth, innerHeight, this.fp);
+      const on = p.d > 3 && p.x > 15 && p.x < innerWidth - 15 && p.y > 58 && p.y < innerHeight - 55;
+      visible($('fpm'), on);
+      if (on) $('fpm').style.transform = 'translate3d(' + p.x.toFixed(1) + 'px,' + p.y.toFixed(1) + 'px,0)';
+    } else visible($('fpm'), false);
+    const showNear = flying && !replay;
+    visible($('proximity'), showNear);
+    if (showNear && (!this.stamp || now - this.stamp > 63)) {
+      const near = f.terrainDistance <= 10;
+      $('proximity').classList.toggle('active', near);
+      const ratio = clamp(f.nearDistance / goal(f.world.theme));
+      $('proximity').classList.toggle('complete', ratio >= 1);
+      $('gap-bar').firstElementChild.style.transform = 'scaleX(' + ratio.toFixed(3) + ')';
+      set('slip-tag', near ? f.terrainDistance.toFixed(1) + ' m' : '근접');
+      set('skimmed', Math.floor(f.nearDistance));
+    }
+    // Only show these on the actual approach. Once the player banks away,
+    // a fixed timing would tell them to dive at the side of a cliff.
+    let advice = '',
+      remain = 0;
+    if (!replay && flying && opt.guide && f.world.guide && Math.abs(f.yaw) < 0.35) {
+      const cue = nextMove(f.world, f.time, this.movement);
+      if (cue && Math.abs(f.x - cue.x) < 28 && Math.abs(f.y - cue.y) < 32 && Math.abs(f.z - cue.z) < 25) {
+        advice = cue.action;
+        remain = cue.remaining;
+      }
+    }
+    if (advice !== this.stickHelp) {
+      this.stickHelp = advice;
+      $('guide-stick').hidden = !advice;
+      const hint = { ready: '급강하 준비', up: '끝까지 밀기', down: '끝까지 당기기', release: '놓기' };
+      if (advice) {
+        $('guide-stick').dataset.action =
+          opt.reverse && ['down', 'up'].includes(advice) ? (advice === 'up' ? 'down' : 'up') : advice;
+        set('move-advice', hint[$('guide-stick').dataset.action]);
+      }
+    }
+    if (advice) $('cue-time').style.transform = 'scaleX(' + remain.toFixed(3) + ')';
   }
   stats(metrics, now) {
     if ($('meter').hidden || now - this.cadence < 500) return;

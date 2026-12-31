@@ -1,3 +1,6 @@
+import { Spindrift, colors } from './spindrift.js';
+import { buildBridges, uploadBridges } from './bridge-art.js';
+import { guideAt, smokeBank, smokePoints } from './formation.js';
 import { CanvasAviator } from './aviator-canvas.js';
 import { TileMesh, buildTerrain, visible, distance } from './mesh.js';
 import { uploadFeatures, uploadTerrain } from './soft-atlas.js';
@@ -36,6 +39,19 @@ export class RasterView {
     this.info = info;
     this.world = world;
     this.pilot = new CanvasAviator(kit, assets);
+    this.leader = new CanvasAviator(1, assets);
+    this.lead = {};
+    this.smoke = smokeBank();
+    this.drift = new Spindrift(info.id);
+    this.fleck = color(colors[info.id]);
+    const tile = (this.puff = surface(32, 32)),
+      puffCtx = tile.getContext('2d');
+    const sp = puffCtx.createRadialGradient(16, 16, 0, 16, 16, 16);
+    sp.addColorStop(0, '#ffde6b');
+    sp.addColorStop(0.55, '#ff913183');
+    sp.addColorStop(1, '#ff481000');
+    puffCtx.fillStyle = sp;
+    puffCtx.fillRect(0, 0, 32, 32);
     this.sky = data.sky;
     this.skyColor = color(info.zenith);
     this.mist = color(info.haze);
@@ -51,9 +67,11 @@ export class RasterView {
       return start;
     };
     const mesh = data.mesh || buildTerrain(world.relief, shade);
+    const bridges = buildBridges(data);
     uploadTerrain(api, alloc, mesh, data.photo, info, world.water, this);
     this.tiles = new TileMesh(mesh.patches, mesh.xyz, { orderOnly: true });
     this.objects = uploadFeatures(api, alloc, data.features);
+    this.bridges = uploadBridges(api, alloc, bridges);
     const scratch = surface(1024, 1024);
     const ctx = scratch.getContext('2d', { willReadFrequently: true });
     ctx.globalCompositeOperation = 'copy';
@@ -127,7 +145,21 @@ export class RasterView {
     }
     g.restore();
   }
-  draw(f, c, w, h, t, first) {
+  drawObjects(objects, c, near = 0, far = Infinity) {
+    const { api } = this;
+    for (const o of objects) {
+      const x = o.x - c.x,
+        y = o.y - c.y,
+        z = o.z - c.z;
+      const d = distance(o, x, y, z);
+      if (d < near || d >= far || d > o.limit || !visible(o, c, x, y, z, 0)) continue;
+      // Use only depth already written this frame. Expand the horizontal bounds
+      // to a square and pad for conversion to the rasterizer float coordinates.
+      if (d > 90 && api.occluded(o.x, o.y, o.z, Math.max(o.rx, o.rz) + 0.06, o.ry + 0.06)) continue;
+      api.render(o.v, o.scratch, o.ii, o.elements, o.material);
+    }
+  }
+  draw(f, c, w, h, t, first, guide) {
     this.resize(w, h);
     const { g, api, view, tiles, info } = this;
     view[0] = c.x;
@@ -150,24 +182,69 @@ export class RasterView {
     view[17] = info.haze & 255;
     tiles.refresh(c);
     api.begin(this.color, this.depth, w, h, this.eye);
+    // Populate depth with a nearby span before shading the terrain it hides.
+    this.drawObjects(this.bridges, c, 0, 125);
     for (const tile of tiles.order) {
       if (!tile.mask) continue;
       const id = this.indices[tile.key];
       api.relief(tile.v, this.scratch, id.addr, id.n, id.spans, tile.mask);
     }
-    for (const o of this.objects) {
-      const x = o.x - c.x,
-        y = o.y - c.y,
-        z = o.z - c.z;
-      const d = distance(o, x, y, z);
-      if (d > o.limit || !visible(o, c, x, y, z, 0)) continue;
-      api.render(o.v, o.scratch, o.ii, o.elements, o.material);
-    }
+    this.drawObjects(this.bridges, c, 125);
+    this.drawObjects(this.objects, c);
     this.backdrop(c, f);
     this.ctx.putImageData(this.frame, 0, 0);
     g.drawImage(this.layer, 0, 0);
     this.paintLanding(f, c);
+    this.drawDrift(f, c, t);
+    const lead = guideAt(this.world.guide, f, guide, this.lead);
+    if (lead) this.drawLeader(lead, c, t);
     this.pilot.draw(g, f, c, w, h, t, first);
+  }
+  drawDrift(f, c, t) {
+    const { g, h, w, z, drift } = this;
+    const n = drift.sample(f, c, t, h, w),
+      p = drift.points;
+    if (!n) return;
+    g.save();
+    g.strokeStyle = this.fleck;
+    g.lineCap = 'round';
+    for (let i = 0; i < n; i += 7) {
+      const x = p[i],
+        y = p[i + 1];
+      if (z[(y | 0) * w + (x | 0)] * p[i + 2] > 1.001) continue;
+      const u = p[i + 3] * 0.37,
+        v = p[i + 4] * 0.37;
+      g.globalAlpha = p[i + 6] * 0.58;
+      g.lineWidth = p[i + 5];
+      g.beginPath();
+      g.moveTo(x - u, y - v);
+      g.lineTo(x + u, y + v);
+      g.stroke();
+    }
+    g.restore();
+  }
+  projectVisible(point, c) {
+    const p = project(c, point.x, point.y, point.z, this.w, this.h, this.projected);
+    if (p.d < 1 || p.x < 0 || p.x >= this.w || p.y < 0 || p.y >= this.h) return false;
+    const depth = this.z[(p.y | 0) * this.w + (p.x | 0)];
+    return depth <= 0 || depth * p.d <= 1.001;
+  }
+  drawLeader(lead, c, t) {
+    const { g, w, h } = this,
+      p = this.projected;
+    const count = smokePoints(this.world.guide, lead, this.smoke);
+    for (let i = count - 1; i >= 0; i--) {
+      const dot = this.smoke[i];
+      if (!this.projectVisible(dot, c)) continue;
+      const size = (dot.size * h * c.focal) / p.d;
+      g.globalAlpha = dot.alpha * smooth((p.d - 2) / 6);
+      g.drawImage(this.puff, p.x - size, p.y - size, 2 * size, 2 * size);
+    }
+    if (this.projectVisible(lead, c)) {
+      g.globalAlpha = lead.opacity;
+      this.leader.draw(g, lead, c, w, h, t, false);
+    }
+    g.globalAlpha = 1;
   }
   paintLanding(f, c) {
     const { lz } = this.world,
@@ -202,6 +279,7 @@ export class RasterView {
   }
   dispose() {
     this.pilot?.dispose();
+    this.leader?.dispose();
     this.layer.width = 1;
     this.world = null;
   }

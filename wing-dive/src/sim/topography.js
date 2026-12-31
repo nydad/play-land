@@ -1,3 +1,4 @@
+import { spansFor, crest } from './spans.js';
 import { clamp, lerp, smooth } from '../math.js';
 
 // Sculpted relief, metres. Each row gives a summit's easting, northing,
@@ -234,6 +235,202 @@ function buttresses(id, x, n, base, seed, chipped, detail) {
     if (rock > base) base = scree(base, rock, 1.6 * (1 - side) + 0.001);
   }
   return base;
+}
+
+// Outlying crags below the headwall. The broad first members form a
+// talus apron; the remaining harder beds stand proud along the joints.
+// Same coordinates, rock parameters and metre units as strata.
+const foothills = [
+  // An Alpine hanging valley. Ascending western arête split by a pair of
+  // gullies, facing the sloping blade of an eroded eastern cirque.
+  [
+    [-195, 1644, 325, 287, 0.44, 779, 0.31, 0.68],
+    [11, 1679, 112, 304, -0.16, 817, 0.37, 0.54],
+    [86, 1802, 413, 460, -0.32, 913, 0.4, 0.59],
+    [68, 2015, 342, 258, -0.43, 988, 0.46, 0.42],
+    [-304, 1726, 167, 328, 0.58, 364, 0.18, 0.39],
+    [-206, 1693, 124, 310, 0.02, 410, 0.62, 0.46],
+    [-170, 1578, 116, 211, 0.18, 584, 0.53, 0.57],
+    [-148, 1848, 103, 180, -0.37, 685, 0.55, 0.36],
+    [-27, 1655, 47, 219, 0.05, 662, 0.42, 0.42],
+    [-33, 1730, 44, 178, -0.1, 731, 0.06, 0.61],
+    [97, 1589, 94, 258, -0.22, 766, 0.53, 0.65],
+    [331, 1889, 246, 448, -0.37, 498, 0.23, 0.32],
+    [235, 1845, 136, 296, 0.21, 654, 0.71, 0.35],
+    [183, 2005, 74, 174, -0.14, 731, 0.32, 0.33],
+    [65, 1969, 65, 227, -0.09, 721, 0.53, 0.41],
+    [57, 2040, 53, 175, -0.01, 841, 0.15, 0.45],
+    [-18, 2082, 143, 185, 0.31, 933, 0.25, 0.71],
+    [-152, 2048, 162, 238, 0.39, 784, 0.14, 0.48],
+  ],
+  // Red sandstone. The tip of a high fin peels away from a flat eastern
+  // mesa. The channel opens over a lower stair of gently dipping strata.
+  [
+    [165, 1693, 377, 264, -0.68, 923, 0.13, 0.81],
+    [-42, 1872, 319, 214, -0.11, 975, 0.09, 0.73],
+    [294, 1660, 218, 248, -0.34, 523, 0.1, 0.85],
+    [148, 1613, 76, 203, -0.11, 566, 0.05, 0.79],
+    [164, 1813, 113, 155, 0.28, 714, 0.18, 0.77],
+    [25, 1624, 28, 201, -0.06, 638, 0.13, 0.81],
+    [26, 1725, 36, 118, 0.1, 722, 0.23, 0.78],
+    [-80, 1617, 110, 206, -0.18, 771, 0.26, 0.79],
+    [-184, 1791, 131, 249, 0.18, 678, 0.1, 0.73],
+    [-192, 1890, 97, 153, -0.41, 588, 0.15, 0.81],
+    [-39, 1882, 115, 137, 0.21, 869, 0.19, 0.86],
+    [-46, 1901, 22, 124, 0.1, 832, 0.27, 0.78],
+    [174, 1906, 181, 192, 0.45, 822, 0.22, 0.71],
+    [331, 1954, 125, 146, -0.43, 633, 0.11, 0.74],
+  ],
+  // Fjord. A glacial tongue tilts down towards open water. Isolated
+  // skerries and an offshore rib carry the high ground across two inlets.
+  [
+    [-182, 1764, 509, 333, -0.52, 877, 0.49, 0.65],
+    [-331, 1839, 262, 460, -0.12, 404, 0.54, 0.33],
+    [-282, 1678, 266, 367, -0.49, 624, 0.63, 0.47],
+    [-123, 1738, 119, 251, 0.24, 684, 0.56, 0.54],
+    [21, 1656, 156, 251, -0.31, 765, 0.37, 0.76],
+    [164, 1776, 137, 181, 0.37, 934, 0.32, 0.59],
+    [79, 1942, 162, 298, -0.12, 955, 0.28, 0.62],
+    [64, 1923, 39, 217, -0.04, 715, 0.26, 0.53],
+    [67, 1997, 52, 186, 0.03, 817, 0.62, 0.43],
+    [191, 1904, 83, 198, -0.38, 846, 0.41, 0.35],
+    [-241, 2268, 467, 426, 0.47, 1024, 0.33, 0.46],
+    [-208, 2237, 204, 275, 0.5, 719, 0.29, 0.47],
+    [-117, 2281, 121, 175, -0.12, 839, 0.63, 0.43],
+    [-2, 2234, 31, 171, 0.01, 884, 0.28, 0.48],
+    [7, 2237, 157, 161, -0.41, 978, 0.21, 0.65],
+    [143, 2298, 133, 193, -0.24, 1023, 0.34, 0.52],
+    [336, 2160, 114, 161, -0.14, 970, 0.25, 0.61],
+  ],
+  // Last burst of broken foothills above the metropolis. A low saddle
+  // invites a dive just before the city skyline comes back into view.
+  [
+    [-226, 1603, 512, 342, 0.39, 838, 0.38, 0.71],
+    [-296, 1520, 225, 272, -0.23, 542, 0.51, 0.56],
+    [-198, 1635, 112, 273, 0.29, 655, 0.64, 0.59],
+    [147, 1611, 295, 260, 0.42, 848, 0.48, 0.61],
+    [35, 1552, 55, 180, 0.08, 679, 0.84, 0.65],
+    [43, 1620, 61, 153, 0.19, 716, 0.38, 0.67],
+    [224, 1638, 175, 248, 0.31, 583, 0.74, 0.52],
+    [-152, 1771, 235, 191, -0.62, 854, 0.31, 0.58],
+    [-18, 1778, 145, 159, 0.4, 839, 0.34, 0.69],
+    [-75, 1723, 101, 163, 0.23, 820, 0.27, 0.68],
+    [-53, 1762, 52, 143, 0.07, 786, 0.33, 0.7],
+    [106, 1737, 89, 199, 0.31, 824, 0.39, 0.57],
+  ],
+  // High Himalaya. A long split glacier separates two sharp horns.
+  // Smaller icefalls tumble from the saddle to a second, lower col.
+  [
+    [78, 1874, 438, 433, -0.2, 913, 0.43, 0.65],
+    [-196, 2127, 601, 541, 0.52, 1055, 0.44, 0.61],
+    [183, 2352, 584, 423, -0.48, 1106, 0.43, 0.71],
+    [-457, 1980, 264, 476, 0.59, 284, 0.63, 0.28],
+    [-286, 1755, 158, 345, -0.17, 507, 0.46, 0.31],
+    [-159, 1913, 104, 371, 0.14, 486, 0.25, 0.26],
+    [-117, 2032, 86, 308, 0.06, 680, 0.58, 0.45],
+    [52, 1846, 58, 269, -0.08, 683, 0.94, 0.26],
+    [71, 1739, 47, 193, -0.09, 817, 0.57, 0.34],
+    [51, 1928, 48, 173, 0.15, 808, 0.27, 0.49],
+    [447, 1981, 328, 419, -0.72, 285, 0.47, 0.29],
+    [239, 1972, 156, 360, 0.13, 627, 0.61, 0.38],
+    [196, 2020, 131, 276, -0.25, 759, 0.49, 0.33],
+    [-26, 2149, 41, 205, 0.05, 855, 0.73, 0.37],
+    [-216, 2323, 194, 292, -0.59, 714, 0.16, 0.31],
+    [-124, 2443, 121, 313, 0.18, 841, 0.35, 0.41],
+    [57, 2282, 163, 165, 0.36, 1036, 0.48, 0.63],
+    [126, 2307, 106, 278, -0.12, 992, 0.53, 0.29],
+    [167, 2503, 264, 253, -0.43, 1063, 0.49, 0.61],
+    [48, 2438, 55, 199, -0.04, 1004, 0.53, 0.52],
+    [46, 2337, 66, 128, -0.09, 979, 0.48, 0.59],
+    [168, 2611, 185, 245, 0.63, 1078, 0.16, 0.39],
+  ],
+  // Sea cliffs facing west. A steep headland sweeps down to a grassy
+  // shoulder, then two stacks frame a gap above the breaking waves.
+  [
+    [77, 1620, 330, 301, -0.31, 853, 0.54, 0.75],
+    [287, 1777, 216, 297, -0.24, 593, 0.41, 0.57],
+    [171, 1589, 92, 200, -0.15, 712, 0.22, 0.62],
+    [20, 1666, 159, 202, -0.49, 771, 0.31, 0.71],
+    [-109, 1670, 81, 128, -0.42, 810, 0.26, 0.64],
+    [-74, 1602, 57, 95, -0.31, 645, 0.12, 0.79],
+    [-218, 1725, 93, 136, -0.13, 804, 0.14, 0.71],
+    [43, 1790, 92, 181, 0.25, 911, 0.47, 0.59],
+    [39, 1821, 62, 127, 0.18, 728, 0.21, 0.72],
+    [20, 1827, 41, 94, -0.05, 702, 0.16, 0.7],
+    [177, 2072, 357, 272, 0.71, 963, 0.33, 0.67],
+    [184, 2186, 111, 230, 0.05, 799, 0.41, 0.65],
+    [-137, 2159, 195, 231, -0.49, 1067, 0.22, 0.6],
+    [-70, 2135, 38, 157, 0.06, 826, 0.24, 0.64],
+    [-143, 2103, 59, 154, -0.38, 927, 0.07, 0.73],
+    [-245, 2013, 88, 131, -0.41, 835, 0.14, 0.64],
+    [-278, 2211, 103, 116, 0.72, 992, 0.28, 0.73],
+  ],
+  // Maple forest. A chain of rounded backslopes with steep lateral
+  // edges. Two hanging saddles interrupt the plunge to the river valley.
+  [
+    [57, 1573, 391, 249, -0.52, 806, 0.25, 0.69],
+    [108, 1830, 452, 263, 0.69, 912, 0.42, 0.71],
+    [-72, 1953, 359, 201, -0.61, 970, 0.34, 0.63],
+    [244, 1603, 171, 232, -0.32, 661, 0.64, 0.62],
+    [-214, 1618, 144, 186, 0.45, 631, 0.37, 0.67],
+    [-118, 1590, 42, 112, 0.08, 646, 0.42, 0.7],
+    [31, 1574, 142, 171, 0.69, 774, 0.42, 0.82],
+    [92, 1623, 117, 145, -0.52, 817, 0.63, 0.65],
+    [-72, 1776, 151, 196, -0.42, 860, 0.21, 0.71],
+    [-25, 1753, 50, 185, -0.02, 784, 0.52, 0.67],
+    [-28, 1809, 41, 121, 0.09, 766, 0.48, 0.65],
+    [-107, 1798, 149, 188, 0.24, 843, 0.54, 0.76],
+    [7, 1552, 122, 141, 0.11, 767, 0.46, 0.67],
+    [225, 1811, 156, 226, 0.33, 639, 0.42, 0.68],
+    [121, 1905, 121, 173, -0.47, 871, 0.44, 0.66],
+    [23, 1941, 132, 123, 0.35, 903, 0.37, 0.72],
+    [41, 1949, 21, 122, -0.03, 862, 0.42, 0.62],
+    [50, 1909, 87, 152, -0.18, 901, 0.33, 0.72],
+    [-184, 1917, 146, 211, 0.34, 729, 0.53, 0.6],
+  ],
+  // Polar icefield. Two lobes of an icefall separated by a deep shear
+  // fracture. Narrow seracs jut from the edges above the final moraine.
+  [
+    [-178, 1794, 509, 316, -0.93, 928, 0.44, 0.81],
+    [159, 1978, 629, 299, -0.72, 957, 0.38, 0.77],
+    [-116, 2210, 514, 282, -1.21, 1043, 0.45, 0.78],
+    [-82, 2406, 566, 262, 0.87, 1189, 0.43, 0.68],
+    [198, 1800, 214, 259, -0.38, 774, 0.49, 0.74],
+    [119, 1713, 71, 124, -0.42, 668, 0.56, 0.74],
+    [-16, 1703, 157, 201, -0.86, 801, 0.5, 0.75],
+    [-65, 1841, 43, 133, -0.02, 756, 0.56, 0.68],
+    [-64, 1806, 27, 114, -0.03, 713, 0.44, 0.71],
+    [-322, 1851, 156, 289, -0.67, 603, 0.36, 0.66],
+    [156, 1984, 94, 257, 0.14, 655, 0.39, 0.68],
+    [95, 1993, 51, 217, -0.12, 769, 0.61, 0.54],
+    [15, 2067, 46, 130, -0.07, 868, 0.45, 0.63],
+    [13, 2121, 30, 169, 0.03, 866, 0.4, 0.63],
+    [-170, 2082, 117, 252, -0.32, 815, 0.33, 0.69],
+    [-254, 2251, 171, 243, 0.15, 676, 0.41, 0.67],
+    [-32, 2266, 176, 113, -0.23, 1016, 0.26, 0.77],
+    [-52, 2303, 22, 128, 0.01, 962, 0.22, 0.68],
+    [-148, 2382, 99, 178, 0.26, 899, 0.46, 0.65],
+    [135, 2468, 116, 212, -0.19, 981, 0.16, 0.6],
+    [-73, 2493, 209, 167, 0.47, 1094, 0.14, 0.76],
+  ],
+];
+
+function outcrops(t, x, n, ground, seed, grain, roll, chipped, detail) {
+  const p = x * 0.016 + n * 0.006 + seed;
+  const q = n * 0.019 - x * 0.004 - seed;
+  const joints = Math.abs(fracture(p, q) + 0.14);
+  const cut = Math.abs(fracture(2.67 * p - q, 1.93 * q + 0.51 * p) - 0.12);
+  const dx = 6.8 * roll - 4.4 * joints + 1.5 * chipped;
+  const dn = 10 * grain + 5.5 * cut + 1.65 * detail;
+  const edge = t === 4 ? 0.85 : t === 0 ? 0.38 : t === 6 ? 0.3 : 0.1;
+  let h = ridges(foothills[t], x + dx, n + dn, ground, edge);
+  const rock = smooth((h - ground) / 27);
+  const frost = t === 4 || t === 7;
+  const cracks = 6.8 * shoulder(joints / 0.19) + 3.7 * shoulder(cut / 0.17);
+  const skin = 5 * chipped + 1.9 * detail + 7.5 * grain + 3.1 - cracks;
+  h += rock * (frost ? 0.66 : 1) * skin;
+  if (t === 1) h += rock * (4.8 * Math.sin(0.103 * h + 0.0011 * x) + 2.6 * Math.sin(0.244 * h - 0.0011 * n));
+  return h;
 }
 
 // Six parameters for a site: cliff recess length; the two inflections of
@@ -543,5 +740,60 @@ export function elevation(world, x, n) {
   const damp = (1 - apron) * runway;
   const level = smooth((Math.abs(x - world.lz.x) + Math.abs(n - d) * 0.51 - 178) / 425);
   const floor = (3.1 * grain + 1.2 * chipped) * level;
-  return start + lerp(h, floor - world.site.drop, damp);
+  let base = lerp(h, floor - world.site.drop, damp);
+  // Beyond these lower outcrops the valley opens towards the landing
+  // terrace. On the urban site the escarpment stops before the old town.
+  const end = t === 3 ? 1920 : d - 690;
+  if (n > 1430 && n < end && ax < 970) {
+    const skirt = smooth((n - 1430) / 107) * smooth((end - n) / 121) * smooth((970 - ax) / 130);
+    // A melt channel across the glacial saddle, between two sets of horns.
+    if (t === 4) base -= 11 * shoulder((x + 12 * roll) / 63) * shoulder((n - 1592 - 0.4 * x) / 132);
+    const ridge = outcrops(t, x, n, base, seed, grain, roll, chipped, detail);
+    base = lerp(base, ridge, skirt);
+  }
+  const ground = start + base;
+  if (n < 300 || n > 1500 || ax > 510) return ground;
+  return headland(world, x, n, ground, grain, chipped, detail);
+}
+
+// The outcrops carrying each end of a span are real terrain. Their steep
+// inside faces flare into the talus. Only a narrow shelf is cut level with
+// a man-made deck. It can be approached from the valley or either shoulder.
+function headland(world, x, n, ground, grain, chipped, detail) {
+  const bridges = spansFor(world);
+  for (let i = 0; i < bridges.length; i++) {
+    const b = bridges[i],
+      dn = n + b.z;
+    if (Math.abs(dn) > 238) continue;
+    const u = x - b.x,
+      inward = b.half - Math.abs(u);
+    // A longitudinal ravine keeps the crown open to the sky on both
+    // approaches. It follows strata and reaches up to meet the valley floor.
+    if (inward > 18) {
+      const offset = u - (0.065 * dn + grain * 13 + 3 * chipped);
+      const core = 1 - smooth((Math.abs(offset) - 9) / 47);
+      const width = world.theme === 0 && dn > 0 ? 65 : 110;
+      const notch = 1 - smooth((Math.abs(dn) - 16) / width);
+      const extra = b.style === 'rock' ? 15 : 6;
+      const cut = b.y - 32 - extra - 0.34 * dn + 4 * grain + 2.5 * chipped + 1.3 * detail;
+      ground = lerp(ground, Math.min(ground, cut), core * notch);
+    }
+    if (inward > 80 || inward < -270) continue;
+    const rock = b.style === 'rock';
+    const seam = 0.18 * dn * Math.sign(u) + 14 * grain + 5.6 * chipped + 1.2 * detail;
+    const lateral = inward + seam * smooth((Math.abs(dn) - b.depth * 0.48) / 40);
+    const cliff = 1 - smooth((lateral - (rock ? 12 : 6)) / 52);
+    const shoulder = smooth((inward + 260) / 195);
+    const weather = 1 - smooth((Math.abs(dn + 0.23 * inward) - 14) / 213);
+    const flat =
+      smooth((9 - inward) / 10) * (1 - smooth((Math.abs(dn) - b.depth * 0.65) / 13)) * smooth((inward + 65) / 54);
+    const tip = crest(b, Math.sign(u) * b.half);
+    const elevation = tip + (rock ? 32 : 15) + 27 * grain + 9 * chipped + 3 * detail - 0.28 * dn - 0.23 * inward;
+    const rise = cliff * weather * shoulder;
+    const peak = ground + Math.max(0, elevation - ground) * rise;
+    const bed = rock ? Math.max(peak, tip + 4 + 2 * chipped) : tip + Math.max(0, -inward * 0.024);
+    // Ease the vertical abutment into the last metres of the tabletop.
+    ground = lerp(peak, bed, flat);
+  }
+  return ground;
 }

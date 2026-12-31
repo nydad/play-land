@@ -11,6 +11,9 @@ varying vec2 coords;
 varying vec3 shade;
 varying vec4 fog;
 flat varying float facadeTile;
+#ifdef GLASS
+ varying vec3 glass;
+#endif
 void main(){
  float width=shape.x,depth=shape.y;
  float tile=shape.z;
@@ -47,6 +50,11 @@ void main(){
   float k=max(0.,dot(n,sun));
   shade=(vec3(.48,.52,.635)+lit*(k*.71))*gain;
   float l=fract(centre.x*.246+centre.z*.0017);
+  #ifdef GLASS
+    // Sky tint and soft neighbouring tower silhouettes in the glazing.
+    // Interpolate the incident vector and the facade edge distance.
+    glass=vec3((p.y-cameraPosition.y)/max(4.,length(p.xz-cameraPosition.xz)),local.x,local.z);
+  #endif
   if(roof>.1){
      vec3 tileRgb=mix(vec3(.802,.28,.109),vec3(.352,.383,.406),step(.48,l));
      shade*=(rise<.1?vec3(.61,.622,.63):tileRgb)*(.76+.36*fract(centre.x*.84));
@@ -92,6 +100,9 @@ varying vec2 coords;
 varying vec3 shade;
 varying vec4 fog;
 flat varying float facadeTile;
+#ifdef GLASS
+ varying vec3 glass;
+#endif
 void main(){
  vec3 c=shade;
  #ifdef TREES
@@ -107,6 +118,20 @@ void main(){
      c*=mix(facade,vec3(.998,.919,.79),.25);
      #if defined(POLAR) || defined(EVENING)
       c+=vec3(1.,.68,.27)*smoothstep(.76,.94,facade.r)*.41;
+     #endif
+     #ifdef GLASS
+       float edge=1.-min(abs(glass.y),abs(glass.z));
+       float city=smoothstep(-.35,.5,glass.x);
+       float gold=1.-smoothstep(0.,.23,abs(glass.x-.08));
+       vec3 tint=mix(vec3(.12,.17,.29),vec3(.43,.39,.61),city)+vec3(.42,.18,.08)*gold;
+       float gain=1.-smoothstep(.38,.87,facade.r);
+       float low=1.-smoothstep(.04,.27,fog.w);
+       c=mix(c,tint,gain*low*(.12+.29*city));
+       c+=vec3(.15,.125,.104)*low*(1.-smoothstep(.0,.022,edge));
+       // Continuous aluminium mullions, with subpixel fade in the distance.
+       vec2 xy=fract(coords);
+       float band=1.-smoothstep(.006,.02,min(xy.y,1.-xy.y));
+       c*=1.-.22*band*(1.-smoothstep(.014,.11,fwidth(coords.y)));
      #endif
    }
  #else
@@ -235,7 +260,7 @@ export function detail(data, fx) {
     geo.instanceCount = all.length;
     const material = new T.ShaderMaterial({
       name: shaders[type],
-      defines: { ...fx.land.defines, [shaders[type]]: 1 },
+      defines: { ...fx.land.defines, [shaders[type]]: 1, GLASS: type === HOUSE && data.info.id === 3 },
       uniforms: fx.uniforms,
       vertexShader: vert,
       fragmentShader: frag,

@@ -24,7 +24,7 @@ function site(theme) {
 const w = site(0);
 // Use objects actually supplied to the renderer and the collision grid.
 const targets = [
-  ['tree', w.contacts.sites.find((s) => s.type === TREE && s.h > 10 && Math.abs(s.x) < 500)],
+  ['tree', w.contacts.sites.find((s) => s.type === TREE && s.h > 10 && Math.abs(s.x) < 200)],
   ['building', w.contacts.sites.find((s) => s.type === HOUSE && s.roof > 1 && s.w > 4.6 && s.h > 7)],
   ['rock', w.contacts.sites.find((s) => s.type === CRAG && s.h > 6 && s.w > 3)],
 ];
@@ -99,8 +99,13 @@ test('open sea never arms automatic deployment and never counts as a safe landin
 
 test('a real forest catches a canopy edge while the harness and canopy centre miss', () => {
   const f = fly();
-  f.update(1.2);
+  // Bank around the viaduct on the new approach into the woods.
+  f.update(1.8);
   assert.ok(f.deploy());
+  f.update(3);
+  f.update(1, -0.05);
+  f.update(2);
+  f.update(1, 0.05);
   for (let i = 0; i < 120 * 30 && !f.landing && !f.impact; i++) f.update(1 / 30);
   assert.equal(f.impact?.part, 'canopy');
   assert.equal(f.impact.kind, 'tree');
@@ -147,11 +152,11 @@ test('switching from helmet to chase retracts the camera before it enters the sc
 // Run the actual input curves and held-key timing. No global DOM state.
 function controls() {
   const c = Object.create(Input.prototype);
-  const stick = { style: { removeProperty() {} }, classList: { remove() {} } };
+  const stick = { style: { removeProperty() {} }, classList: { remove() {}, add() {} } };
   Object.assign(c, {
     keys: new Set(),
     look: {},
-    options: { sensitivity: 1, reverse: false },
+    options: { sensitivity: 1, reverse: false, assist: true },
     mode: () => 'flying',
     stick,
     thumb: { style: {} },
@@ -279,7 +284,7 @@ test('touch counter-steering recovers course, enabling a low pass and a braked c
   assert.ok(f.bank < -0.66);
   hold(3.25);
   close(f.yaw, yaw, 0.01);
-  hold(2.5, 0, -0.9);
+  hold(2.5, 0, -0.78);
   hold(0.8, 0, 1);
   assert.ok(f.clearance < 10 && f.phase === 'flight');
   hold(49.7);
@@ -287,7 +292,10 @@ test('touch counter-steering recovers course, enabling a low pass and a braked c
   assert.ok(f.minClearance > 1 && f.minClearance < 10);
   const approach = f.yaw;
   hold(1.5, 0.25);
-  hold(16.5);
+  // Low arch runs now delay automatic deployment. Start the landing
+  // flare at the measured height instead of a fixed wall clock instant.
+  assert.equal(f.passes, 1);
+  while (f.clearance > 6 && f.time < 100 && f.phase === 'canopy') hold(0.25);
   assert.ok(f.yaw > approach + 0.05 && f.yaw < approach + 0.2);
   assert.ok(f.clearance > 3 && f.clearance < 9);
   hold(5, 0, 1);

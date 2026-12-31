@@ -116,10 +116,18 @@ export class Soundscape {
   }
 
   reset() {
+    // A rollback or a seek can leave the impact tail before the audio
+    // graph was suspended. Bring the wind bus back up without a new jump.
+    if (this.finished && this.active && this.sound && this.air) move(this.air.gain, 1, this.ctx.currentTime, 0.034);
     this.sinceMix = 1;
     this.sinceScan = 1;
     this.left = this.right = 0;
     this.close = false;
+    this.flank = 0;
+    this.gap = 32;
+    this.closing = 0;
+    this.lastCue = -Infinity;
+    this.recorded = false;
     this.filled = false;
     this.opening = 0;
     this.sinceFlap = 1;
@@ -181,8 +189,9 @@ export class Soundscape {
     const wind = this.air;
     const pressure = (this.pressure = volume(c, wind));
     const cabin = (this.cabin = filter(c, pressure, 'lowpass', 2300, 0.26));
-    const wash = (this.wash = volume(c, wind));
-    const shell = (this.shell = filter(c, wash, 'bandpass', 700, 0.57));
+    const slip = (this.slip = stereo(c, wind));
+    const wash = (this.wash = volume(c, slip));
+    const shell = (this.shell = filter(c, wash, 'bandpass', 700, 0.71));
     const flutter = (this.flutter = stereo(c, wind));
     const cloth = (this.cloth = volume(c, flutter));
     const skirt = filter(c, cloth, 'lowpass', 4200, 0.45);
@@ -284,9 +293,9 @@ export class Soundscape {
 
   // A single continuously filtered burst, with a fresh slice of noise
   // and slight rate variation at each step or movement of the harness.
-  burst(type, start, end, q, level, attack, length, pan = 0, delay = 0, tail = false) {
+  burst(type, start, end, q, level, attack, length, pan = 0, delay = 0, contour = 'snap') {
     const c = this.ctx;
-    if (!this.noise || this.shots.size >= 22) return;
+    if (!this.noise || this.shots.size >= (contour === 'impact' ? 22 : 18)) return;
     const t = c.currentTime + delay;
     const out = pan ? stereo(c, this.effects, pan) : this.effects;
     const f = filter(c, out, type, start, q);
@@ -295,12 +304,23 @@ export class Soundscape {
     src.buffer = this.noise;
     src.playbackRate.value = 0.95 + 0.1 * this.random();
     src.connect(g);
+    const sweep = contour === 'sweep';
     f.frequency.setValueAtTime(start, t);
-    f.frequency.exponentialRampToValueAtTime(end, t + length);
+    f.frequency.exponentialRampToValueAtTime(end, t + length * (sweep ? 0.64 : 1));
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(level, t + attack);
+    // A reflection first fills the near ear, then broadens as it passes.
+    // Keep the main body of a gust longer than a button or fabric snap.
+    if (sweep) {
+      const body = t + attack + (length - attack) * 0.36;
+      g.gain.linearRampToValueAtTime(level * 0.38, body);
+      if (pan && out.pan) {
+        out.pan.setValueAtTime(pan, t + attack);
+        out.pan.linearRampToValueAtTime(pan * 0.44, body);
+      }
+    }
     g.gain.exponentialRampToValueAtTime(0.0001, t + length);
-    const shot = { src, g, tail };
+    const shot = { src, g, tail: contour === 'impact' };
     this.shots.add(shot);
     src.onended = () => {
       this.shots.delete(shot);
@@ -348,6 +368,35 @@ export class Soundscape {
       this.burst('bandpass', 260, 1250, 0.57, 0.3, 0.16, 0.96, 0.08, 0.17);
     } else if (type === 'flight') {
       this.burst('bandpass', 2140, 580, 0.79, 0.17, 0.12, 0.64, -0.31);
+    } else if (type === 'pass') {
+      if (!this.active || this.finished) return;
+      // The deck briefly cups the wind. The direct noise reaches the ear
+      // first, then two darker returns from the opposite abutments.
+      const side = clamp(e.side || 0, -1, 1);
+      const flank = side < 0 ? -1 : 1;
+      this.sincePass = 0;
+      this.burst('lowpass', 540, 112, 0.85, 1.1, 0.02, 0.39, side * 0.26, 0, 'sweep');
+      this.burst('bandpass', 3160, 490, 0.82, 0.35, 0.026, 0.37, side * 0.77, 0.007, 'sweep');
+      this.burst('bandpass', 1810, 377, 0.79, 0.28, 0.038, 0.49, -flank * 0.69, 0.049, 'sweep');
+      this.burst('bandpass', 1170, 280, 0.87, 0.23, 0.052, 0.61, flank * 0.54, 0.13, 'sweep');
+    } else if (type === 'line' || type === 'record') {
+      if (!this.active || this.finished) return;
+      // Short, unpitched latch and zip. Simultaneous achievements share
+      // the first click, with a second bright catch for a personal best.
+      const best = type === 'record';
+      if (best && this.recorded) return;
+      const t = this.ctx.currentTime;
+      const pan = clamp(e.side || 0, -1, 1) * 0.35;
+      if (t - this.lastCue > 0.32) {
+        this.burst('bandpass', 1210, 650, 1.26, 0.63, 0.004, 0.13, pan);
+        this.burst('bandpass', 1970, 5600, 2.2, 0.51, 0.045, 0.19, pan, 0.01, 'sweep');
+        this.lastCue = t;
+      }
+      if (best) {
+        this.recorded = true;
+        this.burst('bandpass', 4340, 2600, 1.62, 0.51, 0.004, 0.18, -pan, 0.118);
+        this.burst('bandpass', 1970, 3900, 1.11, 0.33, 0.019, 0.31, -pan, 0.132, 'sweep');
+      }
     } else if (type === 'deploy') {
       // Ripcord, pilot chute and line extraction. The actual inflation
       // hits below are driven by the solver's opening fraction.
@@ -371,10 +420,22 @@ export class Soundscape {
       const a = crash ? 1.26 + 0.39 * smooth(((e.speed ?? 54) - 9) / 42) : e.hard ? 1.23 : 1;
       move(this.air.gain, 0, this.ctx.currentTime, 0.024);
       this.release();
-      this.burst('lowpass', crash ? 539 : 379, 86, 0.38, a * 1.1, 0.005, 0.48, 0, 0, true);
-      this.burst('bandpass', splash ? 480 : 1980, splash ? 3150 : 520, 0.68, 0.4 * a, 0.019, 0.62, -0.16, 0.012, true);
-      this.burst('bandpass', splash ? 3610 : 1180, 262, 0.46, 0.31 * a, 0.057, 0.73, 0.25, 0.112, true);
-      if (!crash) this.burst('lowpass', 435, 105, 0.52, 0.72, 0.013, 0.26, 0.17, 0.13, true);
+      this.burst('lowpass', crash ? 539 : 379, 86, 0.38, a * 1.1, 0.005, 0.48, 0, 0, 'impact');
+      if (crash) this.burst('bandpass', 192, 70, 0.72, 0.59 * a, 0.017, 0.39, 0, 0.032, 'impact');
+      this.burst(
+        'bandpass',
+        splash ? 480 : 1980,
+        splash ? 3150 : 520,
+        0.68,
+        0.4 * a,
+        0.019,
+        0.62,
+        -0.16,
+        0.012,
+        'impact',
+      );
+      this.burst('bandpass', splash ? 3610 : 1180, 262, 0.46, 0.31 * a, 0.057, 0.73, 0.25, 0.112, 'impact');
+      if (!crash) this.burst('lowpass', 435, 105, 0.52, 0.72, 0.013, 0.26, 0.17, 0.13, 'impact');
     }
   }
 
@@ -414,6 +475,7 @@ export class Soundscape {
     this.sincePass += dt;
     // Control-rate smoothing continues on the audio thread between updates.
     if (this.sinceMix < 1 / 32) return;
+    const step = this.sinceMix;
     this.sinceMix = 0;
     const t = this.ctx.currentTime;
     const v = Math.max(0, f.v || 0);
@@ -430,10 +492,18 @@ export class Soundscape {
     const speed = smooth((v - 8) / 34);
     // Retain the long reflection off the opposite face. A faster, panned
     // rush follows the measured gap to the closest rock as the pilot skims it.
-    const sideGap = 1 - smooth(((f.terrainDistance ?? 32) - 1.5) / 19);
-    const near = sideGap * speed * (1 - open);
+    const gap = clamp(Math.min(f.terrainDistance ?? 32, f.clearance ?? 32), 0, 32);
     const wallSide = clamp(f.terrainSide || 0, -1, 1);
-    const skim = Math.max(sideGap, 1 - smooth((Math.max(0, f.clearance ?? 1000) - 4) / 54)) * speed * (1 - open);
+    const flow = speed * (1 - open);
+    const near = smooth((21 - gap) / 19) * flow;
+    const edge = smooth((11 - gap) / 10) * flow;
+    const skim = Math.max(near, smooth((38 - (f.clearance ?? 38)) / 35) * flow);
+    // A quick pass darkens after closest approach, even if the pilot is
+    // still beside the wall. Smooth out the 24 Hz proximity sampling.
+    const change = step > 0.2 ? 0 : clamp((this.gap - gap) / (step * 27), -1, 1);
+    this.gap = gap;
+    this.closing += (change - this.closing) * (1 - Math.exp(-step * 14));
+    const approach = near * this.closing;
     if (this.sinceScan >= 0.125) {
       this.sinceScan = 0;
       this.scan(f);
@@ -441,38 +511,52 @@ export class Soundscape {
     const helmet = first ? 1 : 0;
     const wave = 1 + 0.045 * Math.sin(elapsed * 3.27) + 0.028 * Math.sin(elapsed * 7.11);
     const brake = open * clamp(f.brake || 0);
-    const intensity = (0.038 + 0.37 * flight + 0.061 * open + 0.023 * speed + 0.037 * turn + 0.06 * skim) * wave;
+    // Quiet freestream, weight in the harness under load, bright rush at
+    // the wall. Leave the bass broad and steer the sharper air at ear level.
+    const intensity =
+      (0.026 + 0.219 * flight + 0.06 * open + 0.04 * turn + 0.05 * load + 0.027 * dive + 0.076 * skim + 0.085 * edge) *
+      wave;
     move(this.pressure.gain, intensity * (1 + 0.12 * helmet), t);
-    move(this.cabin.frequency, (830 + 3200 * pace + 630 * turn + 1250 * skim) * (1 - 0.42 * helmet), t);
+    move(this.cabin.frequency, (710 + 2300 * pace + 710 * turn + 1570 * skim + 560 * dive) * (1 - 0.41 * helmet), t);
     move(this.bed.playbackRate, 0.74 + 0.49 * pace + 0.08 * turn + 0.17 * dive, t, 0.14);
+    move(this.slip.pan, near * wallSide * 0.78 + bank * 0.16, t, 0.042);
     move(
       this.wash.gain,
-      (0.014 + 0.134 * flight + 0.032 * skim + 0.044 * fill + 0.018 * dive) * (1 - 0.32 * helmet),
+      (0.012 + 0.082 * flight + 0.054 * skim + 0.065 * edge + 0.055 * fill + 0.044 * dive + 0.038 * approach) *
+        (1 - 0.29 * helmet),
       t,
+      0.036,
     );
-    move(this.shell.frequency, 415 + 855 * pace + 592 * skim + 167 * dive + 205 * turn, t, 0.081);
+    move(
+      this.shell.frequency,
+      348 + 830 * pace + 710 * skim + 950 * edge + 480 * dive + 310 * turn + 820 * approach,
+      t,
+      0.041,
+    );
     move(this.rush.playbackRate, 0.72 + pace * 0.36, t, 0.16);
     move(
       this.cloth.gain,
-      0.057 +
-        0.12 * pressure * (1 - open) +
+      0.035 +
+        0.085 * pressure * (1 - open) +
+        0.079 * dive +
+        0.09 * skim +
         0.36 * fill +
         0.145 * open +
         0.085 * brake +
         0.21 * turn +
-        0.14 * load +
+        0.235 * load +
         0.32 * loose,
       t,
       0.038,
     );
     move(this.ripples.playbackRate, 0.65 + 0.57 * pace + 0.39 * loose + 0.25 * turn - 0.15 * open, t, 0.07);
-    move(this.flutter.pan, bank * 0.52, t);
+    move(this.flutter.pan, bank * 0.67 + clamp(f.rollRate || 0, -1, 1) * 0.23, t, 0.032);
     for (let i = 0; i < 2; i++) {
       const node = this.echo[i];
       const facing = near * Math.max(0, (i ? 1 : -1) * wallSide);
       const wall = Math.max(facing, i ? this.right : this.left);
-      const reflection = 0.12 * wall + 0.082 * skim + 0.13 * facing;
-      move(node.amount.gain, reflection * speed * (1 - open * 0.6) * (1 - helmet * 0.19), t, 0.075);
+      const reflection = 0.062 * wall + 0.07 * skim + 0.137 * facing + 0.084 * edge * (0.42 + facing);
+      move(node.amount.gain, reflection * speed * (1 - open * 0.6) * (1 - helmet * 0.19), t, 0.049);
       move(node.wall.frequency, 790 + 1650 * wall + 800 * skim + 1080 * facing, t, 0.13);
       move(node.delay.delayTime, 0.276 - 0.21 * wall - 0.035 * skim, t, 0.22);
     }
@@ -496,13 +580,19 @@ export class Soundscape {
       this.sinceFlap = -0.12 * this.random();
       this.burst('bandpass', 1100 + 690 * this.random(), 380, 0.76, 0.13 + 0.12 * stress, 0.007, 0.27, bank * 0.57);
     }
-    if (!this.close && skim > 0.69 && this.sincePass > 0.87) {
+    // One broadband catch per approach. The wall can change ears in a
+    // narrow cleft without a prolonged buzz or repeated threshold alarms.
+    const cross = this.close && this.flank * wallSide < -0.45;
+    if ((!this.close || cross) && near > 0.77 && this.sincePass > 0.78) {
       this.close = true;
       this.sincePass = 0;
-      const side = clamp(this.right - this.left + bank * 0.45 + near * wallSide, -0.78, 0.78);
-      this.burst('bandpass', 1250 + pace * 810, 320, 0.95, 0.28, 0.13, 0.68, side);
+      this.flank = wallSide;
+      const side = clamp(wallSide + (this.right - this.left) * 0.29, -0.91, 0.91);
+      const hit = 0.69 + 0.28 * pace + 0.38 * Math.max(0, approach);
+      this.burst('lowpass', 490, 130, 0.76, 0.69 * hit, 0.069, 0.44, side * 0.53, 0, 'sweep');
+      this.burst('bandpass', 2700 + 940 * pace, 411, 1.05, 0.31 * hit, 0.079, 0.46, side, 0.036, 'sweep');
     }
-    if (skim < 0.33) this.close = false;
+    if (near < 0.3) this.close = false;
   }
 
   dispose() {
@@ -538,6 +628,7 @@ export class Soundscape {
       this.pressure =
       this.cabin =
       this.wash =
+      this.slip =
       this.shell =
       this.cloth =
       this.flutter =

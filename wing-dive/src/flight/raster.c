@@ -98,7 +98,9 @@ static float coarse[BUCKETS];
 static U calls, stride;
 // Test the entire projected box, padded by two pixels for scan conversion.
 // Nothing closer than 50 m is culled, including every near-plane crossing.
-static int occluded(float cx,float cy,float cz,float r,float ry){
+EXPORT(occluded)
+int occluded(float cx,float cy,float cz,float r,float ry){
+    if(!stride)return 0;
     const float x=cx-cam->x,y=cy-cam->y,z=cz-cam->z;
     float lx=(float)width,ly=(float)height,hx=0,hy=0,nearest=0;
     for(int i=0;i<8;i++){

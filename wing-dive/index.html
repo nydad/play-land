@@ -87,20 +87,36 @@
         <i data-icon="landmark"></i>
         <span id="range"></span>
       </div>
+      <div id="prediction" hidden aria-hidden="true"></div>
+      <div id="drift" hidden><i data-icon="precision"></i>예상 오차 <b id="miss"></b></div>
       <div id="way" hidden><i data-icon="direction"></i><span></span></div>
+      <div id="proximity" hidden>
+        <div><i data-icon="skim"></i><span id="slip-tag">근접</span><b id="skimmed">0</b><em id="skim-limit"></em></div>
+        <div id="gap-bar"><i></i></div>
+      </div>
+      <div id="nav-gate" hidden><div><i data-icon="vault"></i><b id="arch-dist"></b></div><i></i></div>
+      <div id="fpm" hidden><svg viewBox="0 0 42 26"><path d="M3 13H15A6 6 0 1 0 27 13H39M15 13A6 6 0 0 1 27 13M21 7V2" /></svg></div>
+      <div id="guide-stick" hidden><b id="move-advice"></b><i id="cue-time"></i></div>
       <div id="beacon" role="status" hidden></div>
+      <button id="another" hidden><i data-icon="rewind"></i>아치 재도전<span></span></button>
+      <button id="pace" aria-label="낙하산 비행 배속 전환" hidden><i data-icon="ahead"></i><span id="factor">3×</span></button>
       <div id="stick" aria-label="원형 조종 스틱">
         <div class="orbit"><span></span><span></span><span></span><span></span></div>
         <span id="thumb"></span>
       </div>
       <button id="deploy" aria-label="낙하산 전개"><i data-icon="chute"></i><span>전개</span></button>
+      <button id="guide" hidden aria-pressed="true"><i data-icon="formation"></i><span id="wingman">선도 비행</span></button>
       <div id="takeoff" hidden>
         <div id="ledge">
           <b id="edge-name"></b>
           <span id="edge-alt"></span>
           <span id="edge-wind"></span>
         </div>
-        <button class="primary" id="jump"><i data-icon="launch"></i><span>뛰어내리기</span><i data-icon="arrow"></i></button>
+        <div id="goals" class="goals"></div>
+        <div id="launch-actions">
+          <button class="primary" id="jump"><i data-icon="launch"></i><span>뛰어내리기</span></button>
+          <button id="section"><i data-icon="vault"></i><span>아치부터<small id="arch-best" hidden></small></span></button>
+        </div>
         <p id="launch-tip"></p>
       </div>
       <div id="tape" hidden data-no-drag>

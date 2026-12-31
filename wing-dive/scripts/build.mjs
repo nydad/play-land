@@ -44,6 +44,7 @@ const files = [
   'exit-wide.webp',
   'exit-tall.webp',
   ...BIOMES.map((b) => b.sky),
+  ...BIOMES.map((b) => b.preview),
   ...BIOMES.map((b) => reliefFile(b.id)),
   ...KIT_FILES,
   ...SUITS.flatMap((s, i) => canvasFiles(i)),
@@ -73,7 +74,7 @@ write(path.join(out, script), js);
 let page = html.replace('href="ui.css"', 'href="' + style + '"').replace('src="bundle.js"', 'src="' + script + '"');
 if (site) {
   const share = [
-    '<meta name="description" content="절벽에서 뛰어내려 능선을 타고 활공하세요. 여덟 지형에서 1인칭과 쿼터뷰로 즐기는 3D 윙슈트 시뮬레이션.">',
+    '<meta name="description" content="협곡을 빠져나와 아치 아래로 급강하하세요. 여덟 지형에서 1인칭과 쿼터뷰로 즐기는 3D 윙슈트 시뮬레이션.">',
     '<meta property="og:title" content="윙다이브 · WING DIVE">',
     '<meta property="og:description" content="이륙부터 낙하산 착륙까지, 직접 조종하는 윙슈트 자유 비행">',
     '<meta property="og:image" content="https://nydad.github.io/play-land/wing-dive/og.jpg">',

@@ -4,7 +4,8 @@ import { BIOMES, source } from './biomes.js';
 import { SUITS, KIT_FILES } from '../flight/pilot-canvas.js';
 import { siteLog } from './session.js';
 import { SiteChart } from './chart.js';
-import { $, comma, duration, km } from './instruments.js';
+import { marks, personal, count, accuracy } from './challenges.js';
+import { $, comma, duration, km, badges } from './instruments.js';
 
 const btn = (id, label, ico = '', style = 'secondary') =>
   '<button class="' + style + '" id="' + id + '">' + (ico ? icon(ico) : '') + label + '</button>';
@@ -108,7 +109,7 @@ export class Panel {
                 '" aria-pressed="' +
                 (o.site === i) +
                 '"><img draggable="false" alt="" src="' +
-                source(BIOMES[i].sky) +
+                source(BIOMES[i].preview) +
                 '"><span><small>' +
                 s.origin +
                 '</small><b>' +
@@ -116,6 +117,7 @@ export class Panel {
                 '</b><em>' +
                 comma(s.altitude) +
                 ' m</em></span>' +
+                (o.challenges ? badges(i, personal(i).mask, false, personal(i).perfect) : '') +
                 (o.site === i ? '<i>' + icon('check') + '</i>' : '') +
                 '</button>',
             ).join('') +
@@ -152,7 +154,19 @@ export class Panel {
           '비행 설정',
           'SETTINGS',
           '<div id="options">' +
-            option('assist', '자세 안정화', '선회 중 자세를 잡기 쉽게 도와줍니다.', o.assist) +
+            option(
+              'guide',
+              '선도 파일럿',
+              '앞서 나는 파일럿을 보여줍니다. 비행 도전을 켜면 아치 앞에서 조종 타이밍도 안내합니다.',
+              o.guide,
+            ) +
+            option('challenges', '비행 도전', '근접 거리와 아치 통과, 착륙 목표를 표시합니다.', o.challenges) +
+            option(
+              'assist',
+              '자세 안정화',
+              '선회를 안정시키고 스틱을 위아래로 밀 때 미세한 좌우 흔들림을 줄여 줍니다.',
+              o.assist,
+            ) +
             option('autoDeploy', '낙하산 자동 전개', '계곡 아래 평지에 접근하면 자동으로 펼칩니다.', o.autoDeploy) +
             option(
               'reverse',
@@ -244,7 +258,7 @@ export class Panel {
           [
             'chute',
             '전개와 착륙',
-            '평지가 가까워지면 낙하산 버튼으로 전개하세요. 자동 전개는 저지대의 평지에서만 작동합니다. 착륙장 중심을 향해 작게 선회하고, 착지 직전에 ' +
+            '평지가 가까워지면 낙하산 버튼으로 전개하세요. 자동 전개는 저지대의 평지에서만 작동합니다. 작은 원은 지금 손을 놓았을 때의 예상 착지점입니다. 원이 착륙장 중심에 가까워지도록 작게 선회하고, 착지 직전에 ' +
               (o.reverse ? '위로 밀어' : '아래로 당겨') +
               ' 감속하세요.',
           ],
@@ -253,10 +267,30 @@ export class Panel {
             '근접 비행',
             '활공 중 지형과 10 m 이내로 스친 거리가 기록됩니다. 지상고와 달리 옆 절벽과의 간격도 계산합니다. 결과에서 가장 가까웠던 순간을 느리게 다시 볼 수 있습니다.',
           ],
+          [
+            'vault',
+            '아치 통과',
+            '스틱 위의 화살표 방향으로 끝까지 움직이고, 놓기에서 손을 떼세요. 흰 조준점은 현재 비행 방향입니다. 아치 아래로 통과하면 속도가 표시됩니다. 위로 넘어가면 잠시 보이는 아치 재도전을 누르거나 그대로 날아가세요.',
+          ],
+          [
+            'formation',
+            '선도 비행',
+            '연두색 파일럿은 이 지점의 비행 예시입니다. 스틱 위에 뜨는 화살표는 아치를 통과하기 위한 조작 예시입니다. 이륙 전 단독 비행으로 바꿀 수 있습니다.',
+          ],
+          [
+            'precision',
+            '비행 도전',
+            '아치 통과, 지점별 근접 거리, 중심에서 25 m 이내에 하강률 4.5 m/s 이하로 착륙하는 세 가지 도전이 있습니다. 무사히 착지하면 성공한 도전을 저장합니다. 한 번의 비행에서 셋을 모두 해내면 금색으로 표시됩니다.',
+          ],
+          [
+            'rewind',
+            '다시 시도',
+            '충돌 결과나 일시정지 화면에서 몇 초 전부터 다시 날 수 있습니다. 착륙까지 기다리는 동안 3배속을 누르면 조종을 재개하거나 지상고가 24 m가 될 때까지 빠르게 재생됩니다.',
+          ],
           ['camera', '시선과 카메라', '오른쪽 화면을 드래그해 둘러보세요. 카메라 버튼으로 두 시점을 오갈 수 있습니다.'],
         ];
         const keys =
-          '<div class="hotkeys"><b>키보드와 마우스</b><p>WASD 또는 방향키로 조종 · 왼쪽 드래그로 스틱 조작 · 오른쪽 드래그로 시선 이동</p><p>Space 이륙·전개 &nbsp; C 시점 변경 &nbsp; H 계기 표시 &nbsp; R 다시 뛰기 &nbsp; Esc 일시정지</p></div>';
+          '<div class="hotkeys"><b>키보드와 마우스</b><p>WASD 또는 방향키로 조종 · 왼쪽 드래그로 스틱 조작 · 오른쪽 드래그로 시선 이동</p><p>Space 이륙·전개 &nbsp; C 시점 변경 &nbsp; H 계기 표시 &nbsp; Z 되감기 &nbsp; T 낙하산 배속 &nbsp; R 다시 뛰기 &nbsp; Esc 일시정지</p></div>';
         this.show(
           kind,
           '조작법',
@@ -282,6 +316,8 @@ export class Panel {
       case 'journal': {
         const logs = SITES.map((s, i) => siteLog(i));
         const totals = logs.reduce((a, b) => [a[0] + b.jumps, a[1] + b.landings, Math.max(a[2], b.peak)], [0, 0, 0]);
+        const achievements = SITES.map((s, i) => personal(i));
+        const total = achievements.reduce((n, r) => n + count(r.mask), 0);
         const header =
           '<div class="stats">' +
           pair('총 비행', totals[0], '회') +
@@ -295,6 +331,7 @@ export class Panel {
             return (
               '<tr><td>' +
               s.name +
+              badges(i, achievements[i].mask, false, achievements[i].perfect) +
               '</td><td>' +
               r.landings +
               '</td><td>' +
@@ -312,8 +349,13 @@ export class Panel {
           '비행 기록',
           'LOGBOOK',
           header +
+            '<div class="milestones"><span>비행 도전 <b>' +
+            total +
+            ' / 24</b></span><span>동시 달성 <b>' +
+            achievements.filter((a) => a.perfect).length +
+            ' / 8</b></span></div>' +
             table +
-            '<p class="fine">착륙한 비행의 최고 기록을 이 기기에 저장합니다. 근접 비행은 지면이나 암벽, 수면과 10 m 이내로 활공한 수평 거리의 합입니다.</p>',
+            '<p class="fine">왼쪽부터 아치 통과, 근접 거리, 정밀 착륙입니다. 한 번에 세 목표를 달성하면 금색으로 빛납니다.</p><p class="fine">착륙한 비행의 최고 기록을 이 기기에 저장합니다. 근접 비행은 지면, 암벽, 수면, 아치, 도심 건물에 10 m 이내로 접근해 활공한 수평 거리의 합입니다.</p>',
           finish(),
         );
         break;
@@ -345,7 +387,7 @@ export class Panel {
       kicker = site.name + ' · ' + site.origin;
     if (results) {
       if (pilot) {
-        title = pilot.onTarget ? (pilot.error < 10 ? '정밀 착륙' : '착륙 성공') : '착륙장 밖에 착지';
+        title = pilot.onTarget ? (accuracy(f) ? '정밀 착륙' : '착륙 성공') : '착륙장 밖에 착지';
         if (pilot.hard) title = '거친 착륙';
         kicker = 'TOUCHDOWN · ' + site.name;
         detail =
@@ -353,10 +395,23 @@ export class Panel {
           pair('중심 오차', pilot.error.toFixed(1), 'm') +
           pair('착지 하강률', pilot.vertical.toFixed(1), 'm/s') +
           '</div>';
-        if (app.record?.improved) detail += '<p class="note">이 지점의 최소 착륙 오차를 기록했습니다.</p>';
+        if (pilot.error <= 25 && pilot.vertical > 4.5)
+          detail +=
+            '<p class="note">착지 직전 스틱을 ' +
+            (this.opt.reverse ? '위로 밀어' : '아래로 당겨') +
+            ' 하강률을 4.5 m/s 이하로 낮춰 보세요.</p>';
+        else if (app.record?.improved) detail += '<p class="note">이 지점의 최소 착륙 오차를 기록했습니다.</p>';
       } else {
         const what =
-          { ground: '지면', water: '수면', rock: '바위', tree: '나무', building: '건물' }[crash?.kind] || '지형';
+          {
+            ground: '지면',
+            water: '수면',
+            rock: '바위',
+            bridge: '교량',
+            arch: '암석 아치',
+            tree: '나무',
+            building: '건물',
+          }[crash?.kind] || '지형';
         title = what + ' 충돌';
         kicker = 'FLIGHT REPORT · ' + site.name;
         const part =
@@ -366,9 +421,15 @@ export class Panel {
               ? '낙하산이 완전히 펴질 고도가 부족했습니다.'
               : crash?.stalled
                 ? '실속으로 양력이 줄었습니다. 다음엔 조금 일찍 스틱을 놓아 보세요.'
-                : f.y < f.world.lz.y + 45 && !f.opening
-                  ? '평지에 접근할 때 여유를 두고 낙하산을 펼쳐 보세요.'
-                  : '리플레이에서 충돌 직전의 비행 자세를 확인할 수 있습니다.';
+                : crash?.kind === 'bridge' || crash?.kind === 'arch'
+                  ? crash.ny < -0.25
+                    ? '아치 천장에 닿았습니다. 조금 늦게 당겨 보세요.'
+                    : crash.ny > 0.5
+                      ? '윗면에 닿았습니다. 더 일찍 당겨 위로 넘어가 보세요.'
+                      : '아치 입구에 부딪혔습니다. 일찍 급강하하거나 위로 넘어가세요.'
+                  : f.y < f.world.lz.y + 45 && !f.opening
+                    ? '평지에 접근할 때 여유를 두고 낙하산을 펼쳐 보세요.'
+                    : '리플레이에서 충돌 직전의 비행 자세를 확인할 수 있습니다.';
         detail = '<p class="incident">' + part + '</p>';
       }
     }
@@ -388,10 +449,22 @@ export class Panel {
         '조작법</button><button data-action="settings">' +
         icon('settings') +
         '설정</button></div>';
+    const canRewind = app.recovery.find(f) >= 0;
+    const next = (f.world.theme + 1) % SITES.length;
+    const after =
+      pilot && results
+        ? '<button id="next-site" class="alternate"><img alt="" src="' +
+          source(BIOMES[next].preview) +
+          '"><span>다음 비행</span><b>' +
+          SITES[next].name +
+          '</b>' +
+          icon('arrow') +
+          '</button>'
+        : '';
     const actions = results
       ? btn('home', '시작 화면', 'home') +
         btn('replay', '리플레이', 'watch') +
-        btn('retry', '다시 뛰기', 'retry', 'primary')
+        (canRewind ? btn('rewind', '되감기', 'rewind', 'primary') : btn('retry', '다시 뛰기', 'retry', 'primary'))
       : btn('home', '시작 화면', 'home') +
         (f.phase !== 'ready' ? btn('retry', '다시 뛰기', 'retry') : '') +
         btn('resume', '계속하기', 'play', 'primary');
@@ -415,11 +488,43 @@ export class Panel {
           ' · 0.5×</em></button>'
         : '') +
       '</div>';
+    const medal = this.opt.challenges ? badges(f.world.theme, marks(f), true, !!pilot && marks(f) === 7) : '';
+    const rewind = canRewind
+      ? results
+        ? btn('retry', app.section ? '아치부터 다시' : '처음부터 다시', 'retry', 'alternate')
+        : btn('rewind', '몇 초 전으로', 'rewind', 'alternate')
+      : '';
+    const score =
+      pilot && this.opt.challenges && marks(f) === 7
+        ? '<p class="note gold">한 번의 비행으로 모든 도전 달성</p>'
+        : this.opt.challenges && app.awards?.added && results
+          ? '<p class="note">새로 달성한 도전 ' + count(app.awards.added) + '개</p>'
+          : '';
+    const cross = f.passes
+      ? '<button id="crossing">' +
+        icon('vault') +
+        '아치 통과 <b>' +
+        Math.round(f.passSpeed * 3.6) +
+        ' km/h</b><em>' +
+        duration(f.passTime) +
+        ' · 0.5×</em></button>'
+      : '';
     this.show(
       kind,
       title,
       kicker,
-      '<div class="report">' + map + '<div class="brief">' + stats + near + controls + '</div></div>',
+      '<div class="report">' +
+        map +
+        '<div class="brief">' +
+        stats +
+        medal +
+        score +
+        near +
+        (results ? cross : '') +
+        controls +
+        rewind +
+        after +
+        '</div></div>',
       '<footer>' + actions + '</footer>',
       !results,
     );

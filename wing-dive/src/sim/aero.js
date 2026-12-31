@@ -92,6 +92,14 @@ function wingsuit(f, q, x) {
   forces(f, q * f.suitLift, q * cd, q);
 }
 
+export const canopyTrim = 0.51;
+const canopyArea = 10.55;
+const density = (altitude) => 1.225 * (1 - 2.25577e-5 * clamp(altitude, -300, 9000)) ** 4.25588;
+
+export function trimSink(altitude) {
+  return Math.sin(canopyTrim) * Math.sqrt((2 * MASS * G * Math.cos(canopyTrim)) / (density(altitude) * canopyArea));
+}
+
 function canopy(f, q, x) {
   const fill = f.opening;
   const steering = smooth((fill - 0.35) / 0.65);
@@ -99,12 +107,12 @@ function canopy(f, q, x) {
   f.brake += (f.flare - f.brake) * brakeResponse;
   const pull = f.flare * steering,
     dive = f.tuck * steering;
-  const trim = -0.51 - 0.21 * dive - 0.24 * (1 - Math.cos(f.bank)) + 0.29 * (pull - f.brake);
+  const trim = -canopyTrim - 0.21 * dive - 0.24 * (1 - Math.cos(f.bank)) + 0.29 * (pull - f.brake);
   // Raising the brake lines increases trim speed. Pulling them converts the
   // available forward speed into a short round-out before settling again.
   const area = 1 + 0.99 * pull + 0.55 * f.brake - 0.49 * dive;
-  const cl = 10.55 * area * clamp(1 + 1.75 * (trim - f.airPath), 0.42, 2.1);
-  const cd = 10.55 * area * Math.tan(-trim);
+  const cl = canopyArea * area * clamp(1 + 1.75 * (trim - f.airPath), 0.42, 2.1);
+  const cd = canopyArea * area * Math.tan(-trim);
   // A deploying slider reefs the opening. Line stretch, inflation and final
   // canopy loading are continuous even after a very fast low dive.
   const a = lerp(f.suitLift, cl, fill);
@@ -116,7 +124,7 @@ function canopy(f, q, x) {
 }
 
 export function accelerate(f, x, y) {
-  const rho = 1.225 * (1 - 2.25577e-5 * clamp(f.y, -300, 9000)) ** 4.25588;
+  const rho = density(f.y);
   const q = (0.5 * rho * f.v * f.v) / MASS;
   f.tuck += (Math.max(0, -y) - f.tuck) * stickResponse;
   f.flare += (Math.max(0, y) - f.flare) * stickResponse;

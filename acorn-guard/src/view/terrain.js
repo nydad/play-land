@@ -782,7 +782,7 @@ export class Terrain {
     const key = d.kind + '/' + v;
     let rig;
     if (d.kind === 'windmill') rig = this.assets.rig('makeProp', d.kind, v);
-    else if (d.kind === 'burrow5') { rig = this.assets.rig('makeSetPiece', 'mound'); rig.update({ state: 'open', age: 9, t: 0 }); }
+    else if (d.kind === 'burrow5') { rig = this.assets.rig('makeSetPiece', 'mound'); rig.update?.({ state: 'open', age: 9, t: 0 }); }
     else {
       let template = this.templates.get(key);
       if (!template) {

@@ -40,7 +40,7 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
   const PLAIN = { vary: 0, night: false, resumed: false, retry: false, ghosts: [] };
   let session = PLAIN, coming = null, ending = null, back = null, delayed = [], lost = { at: -9, sum: 0, count: 0 }, doorstepAt = -99, due = null;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let site = null, still = 0, dismissed = null, clock = 0, hudAt = 0, sheetAt = 0, box = { top: 60, bottom: 600 }, lastBarn = null, lastMoney = NaN, peekKey = '';
+  let site = null, still = 0, dismissed = null, clock = 0, hudAt = 0, sheetAt = 0, box = { top: 60, bottom: 600 }, lastBarn = null, lastMoney = NaN, peekKey = '', rolling = null;
   const state = () => getSim()?.state ?? null;
   const buzz = pattern => { if (pattern) shake(pattern, settings.vibrate, reduced.matches); };
   // Done before it was said: the lesson is learned.
@@ -52,7 +52,7 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     const up = banner.push(entry); if (up) buzz(entry.buzz); return up;
   }
   const say = (title, line = '', tone = '', seconds = 2.2) => v5Banner({ grade: 1, title, line, tone, ms: seconds * 1000 });
-  const lesson = id => { if (!progress.wasTold(id)) v5Banner({ grade: 1, lesson: true, key: 'lesson-' + id, title: LESSONS[id][0], line: LESSONS[id][1], ms: 3400, onShow: () => progress.told(id) }); };
+  const lesson = (id, once = false) => { if (!progress.wasTold(id)) v5Banner({ grade: 1, lesson: true, once, key: 'lesson-' + id, title: LESSONS[id][0], line: LESSONS[id][1], ms: 3400, onShow: () => progress.told(id) }); };
 
   const hud = makeHud(game, { onPause: () => onMenu({ action: 'pause' }), onCall: call, onHoney: honey, onLog: () => command({ type: 'ult' }) });
   const world = makeWorldLayer(game, worldToScreen);
@@ -176,7 +176,7 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
       switch (e.type) {
         case 'evolve': learned('evolve'); if (e.level === 3 && !s.run?.practice) progress.meet(e.form, s.towers.find(t => t.id === e.towerId)?.reso ? 2 : 1); break;
         case 'resonance': { const t = s.towers.find(t => t.id === e.towerId); if (e.on && t?.form && !s.run?.practice) progress.meet(t.form, 2); break; }
-        case 'build': if (s.towers.length >= 2) learned('first'); if (stage === 1 && s.towers.length === 2) lesson('joined'); break;
+        case 'build': if (s.towers.length >= 2) learned('first'); if (stage === 1 && s.towers.length === 2) lesson('joined', true); break;
         case 'thief': lesson('thief'); break;
         case 'sackBack':
           if (e.by === 'hero') { ctx.doorstepRest = clock - doorstepAt < DOORSTEP_REST; if ((e.left ?? 99) <= 3 && !ctx.doorstepRest) doorstepAt = clock; }
@@ -202,7 +202,8 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     }
     const info = t && sim.towerInfo(t.id), rows = info ? evolveRows(info, s.money) : [], can = rows.some(r => r.ok), cheap = rows.length ? Math.min(...rows.map(r => r.cost)) : 0;
     const boost = t && s.hero.boost === t.id, key = [site, t?.id, t?.level, t?.form, can, boost, cheap, t?.asleep].join('/');
-    if (can) lesson('evolve'); if (boost) lesson('boost');
+    // The first stage teaches in one order: two sites, the line between them, then what stands on it.
+    if (stage !== 1 || s.towers.length >= 2) { if (can) lesson('evolve'); if (boost) lesson('boost'); }
     if (key === peekKey) return; peekKey = key;
     flag(peek, 'can', can || !t); flag(peek, 'boost', !!boost);
     peekBody.replaceChildren(pic(t ? towerArt(t.type, t.form) : glyph('up')), h('span', 'v-peek-text', h('b', '', t ? formName(t.form) ?? nameOfFamily(t.type) : p.high ? '고지' : T.build), h('span', 'v-peek-sub', t ? steps(t.level) : p.high ? h('small', '', '×1.35') : null, boost && h('small', 'v-peek-boost', '×1.3'), t?.asleep && h('small', 'v-peek-off', '쉰다'))),
@@ -226,6 +227,9 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     // (What can be rolled waits until the sim itself says he is at it, or its button would be refused.)
     const at = s.hero.padPlotId ?? s.plots.find(p => p.shut && s.set?.state !== 'ready' && p.towerId == null && Math.hypot(p.x - s.hero.x, p.z - s.hero.z) < 2.6)?.id ?? null;
     if (at !== site) { site = at; still = 0; if (dismissed !== at) dismissed = null; if (sheet.open && sheet.plotId !== at) closeSheet(); }
+    // What was just rolled is watched, not built over: its sheet waits until he has stepped off and come back.
+    if (rolling && s.set?.state !== rolling) { if (s.set?.state === 'rolling' || s.set?.state === 'gone') { dismissed = site; closeSheet(); } }
+    rolling = s.set?.state;
     const moving = Math.hypot(input.move.x, input.move.z) > .05; still = moving ? 0 : still + dt;
     if (site != null && !sheet.open && !paused && !isBot() && !screens.screen && dismissed !== site && still > SETTLE && !towerAt(s, site) && (plotOf(s, site)?.open !== false || ROLL[plotOf(s, site)?.shut] && s.set?.state === 'ready')) openSheet();
     if (clock >= hudAt) { hudAt = clock + .1; hud.refresh(s); world.mark(s, sim, sheet, { sites: guided(s) ? FIRST_SITES : [], last: s.phase === 'build' || (s.wave.latestIndex ?? -1) < 0 || session.resumed && s.phase !== 'wave' ? session.ghosts : [] }); drawPeek(s, sim); }

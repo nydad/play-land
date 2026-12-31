@@ -26,7 +26,7 @@ export function makeQueue() {
       if (!now) { start(b); return true; }
       if (b.grade === 4) { moment = note = null; start(b); return true; }
       if (b.grade > now.grade) { if (now.lesson && left > now.ms / 2000) note = now; start(b); return true; }
-      if (b.grade >= 2) { if (!moment || b.grade >= moment.grade) moment = b; } else if (!note || !note.lesson || b.lesson) note = b;
+      if (b.grade >= 2) { if (!moment || b.grade >= moment.grade) moment = b; } else if (!note || !note.lesson || b.lesson && !note.once) note = b; // (`once`: a lesson that has a single chance to be told keeps its place)
       return true;
     },
     // A lesson whose thing was just done need not be said any more.

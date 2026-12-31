@@ -36,12 +36,36 @@ export class Air {
     const fx = this.fx, thin = crowded ? 0.35 : fx.economy ? 0.55 : 1;
     this.clock.value = t;
     this.mist.visible = stage === 3;
-    if (stage === 1) this.leaves(t, focus, Math.round(30 * thin));
-    else if (stage === 2) this.dust(t, focus, Math.round(12 * thin));
+    // 5.2.0 더 버티기: 때가 바뀌면 판의 제 날씨가 물러나고 그때의 것이 온다 (view/v5-hours.js).
+    const h = this.hours, off = h ? Math.min(1, h.moon + h.gale + h.snow + h.dawn) : 0, own = thin * (1 - 0.75 * off);
+    if (stage === 1) this.leaves(t, focus, Math.round(30 * own));
+    else if (stage === 2) this.dust(t, focus, Math.round(12 * own));
     else if (stage === 3) this.sheets(t, focus, fx.economy ? 3 : SHEETS);
     else if (stage === 4) this.flies(t, map, Math.round(14 * thin));
-    else if (stage === 5) this.embers(t, focus, Math.round(24 * thin), s.barn);
-    if (this.snow > 0) this.flakes(t, focus, Math.round(46 * thin));
+    else if (stage === 5) this.embers(t, focus, Math.round(24 * own), s.barn);
+    if (h) {
+      if (h.moon > 0.05 && stage !== 4) this.flies(t, map, Math.round(16 * thin * h.moon));
+      if (h.gale > 0.05) this.gale(t, focus, Math.round(72 * thin * h.gale));
+      if (h.dawn > 0.05) this.motes(t, focus, Math.round(22 * thin * h.dawn));
+    }
+    const snow = Math.max(this.snow, h?.snow ?? 0);
+    if (snow > 0.02) this.flakes(t, focus, Math.round((h?.snow > this.snow ? 62 : 46) * thin), snow, h?.snow ?? 0);
+  }
+  // 바람: 낮게 옆으로 내닫는 잎과, 땅을 핥는 먼지 줄.
+  gale(t, focus, n) {
+    for (let i = 0; i < n; i++) {
+      const p = i * 2.4, speed = 9 + 4 * (i % 4) / 3, x = focus.x + wrap(i * 13.79 + t * speed - focus.x, 27), z = focus.z + wrap(i * i * 3.71 + t * 1.6 + 0.7 * Math.sin(t * 2.2 + p) - focus.z, 30);
+      const size = 0.13 + 0.1 * (i % 3) / 2;
+      this.fx.pieces.leaf.add(place(x, 0.5 + 2.2 * (0.5 + 0.5 * Math.sin(p * 1.7 + t * 1.9)), z, size, size, size, p + t * 7, 1.4 * Math.sin(p + t * 6), p + t * 5), LEAVES[i % 4]);
+      if (i % 4 === 0) for (let k = 0; k < 3; k++) this.fx.cloud(x - k * 0.9, 0.3 + 0.1 * k, z + 1.4, 0.5 + 0.22 * k, 0xc2b48c, 0.15 - 0.035 * k);
+    }
+  }
+  // 새벽: 햇살에 뜬 금빛 티끌.
+  motes(t, focus, n) {
+    for (let i = 0; i < n; i++) {
+      const x = focus.x + wrap(i * 11.3 + 0.8 * Math.sin(t * 0.4 + i) + t * 0.3 - focus.x, 25), z = focus.z + wrap(i * i * 4.3 - focus.z, 28), y = 0.6 + wrap(i * 0.77 + t * 0.22, 4) + 2;
+      this.fx.glow(x, y, z, 0.07 + 0.05 * Math.max(0, Math.sin(t * 1.1 + i * 2.1)), 0xffd98a, 0.8);
+    }
   }
   leaves(t, focus, n) {
     for (let i = 0; i < n; i++) {
@@ -82,11 +106,11 @@ export class Air {
     const tall = 1 + 0.9 * (this.blaze ?? 0);
     for (const side of [-1, 1]) this.fx.glow(b.x + side * BRAZIER.x, BRAZIER.y, b.z + BRAZIER.z, 0.8 + 0.07 * Math.sin(t * 9 + side), 0xff7a2a, 0.4 * tall);
   }
-  flakes(t, focus, n) {
+  flakes(t, focus, n, snow = this.snow, blow = 0) {
     for (let i = 0; i < n; i++) {
-      const x = focus.x + wrap(i * 7.7 + 0.5 * Math.sin(t * 0.9 + i) - focus.x, 24), z = focus.z + wrap(i * i * 2.9 + 0.2 * t - focus.z, 28), y = 4 + wrap(i * 1.31 - t * (0.75 + 0.2 * (i % 3) / 2), 8);
+      const x = focus.x + wrap(i * 7.7 + 0.5 * Math.sin(t * 0.9 + i) + 1.3 * blow * t - focus.x, 24), z = focus.z + wrap(i * i * 2.9 + 0.2 * t - focus.z, 28), y = 4 + wrap(i * 1.31 - t * (0.75 + 0.2 * (i % 3) / 2), 8);
       const k = 0.045 + 0.025 * (i % 3);
-      this.fx.pieces.snow.add(place(x, y, z, k * this.snow, k * this.snow, k * this.snow), 0xe9eef5);
+      this.fx.pieces.snow.add(place(x, y, z, k * snow, k * snow, k * snow), 0xe9eef5);
     }
   }
   dispose() { this.mist.removeFromParent(); this.mist.dispose(); }

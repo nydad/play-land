@@ -23,13 +23,14 @@ const LIMITS = {
   evolveForm: [1, 0.12], resonanceOn: [1, 0.5], resonanceOff: [1, 0.5], lines: [1, 0.35], asleep: [1, 0.6], boost: [1, 4], place: [2, 0.2], sell: [1, 0.2], refuse: [1, 0.15], towerStop: [1, 0.35], towerWake: [1, 0.3],
   heroLevel: [1, 0.4], draftOffer: [1, 0.5], draftTaken: [1, 0.3], secretBurst: [1, 0.16], secretSteam: [1, 0.3], secretShards: [1, 0.2], secretHoney: [1, 0.4], secretFire: [1, 0.4], secretLight: [1, 0.25],
   sweepLow: [1, 1], sweepMid: [1, 1.2], sweepBig: [1, 2], streak: [1, 1], rushDrums: [1, 1.5], debut: [1, 0.6], braced: [1, 0.2], bossCrack: [1, 0.8], bossBurst: [1, 1.5], stay: [1, 1], climbOver: [1, 1],
+  secretSpores: [1, 0.3], secretAfterglow: [1, 0.4], secretBackroll: [1, 0.6], secretLone: [1, 2.5], secretMarks: [1, 0.3], secretTrapjam: [1, 0.3], latched: [1, 1], made: [1, 0.3], wear: [1, 0.15], takeOff: [1, 0.15], barnUp: [1, 1], record: [1, 1],
   waveHorn: [1, 0.5], waveCalled: [1, 0.5], waveDone: [1, 0.6], breather: [1, 2], heart: [1, 0.7], rockRoll: [1, 0.3], pileRoll: [1, 0.3], rollHit: [1, 0.35], tap: [2, 0.1],
 };
 const DEFAULT_LIMIT = [1, 0.2];
 // 조가 있는 소리는 음을 흔들지 않는다. 나머지는 높이를 4%까지 흔들어 같은 소리가 되풀이되지 않는다.
 const TUNED = new Set(['evolveForm', 'resonanceOn', 'resonanceOff', 'lines', 'asleep', 'grab', 'sackWhole', 'sackLost', 'bossEnter', 'bossPhase', 'bossOpen', 'bossDeath', 'lastBell', 'stillHere', 'win', 'loss', 'stage', 'waveHorn', 'waveCalled',
   'waveDone', 'breather', 'crowned', 'riskOffer', 'riskTaken', 'fenceHeld', 'logReady', 'chime', 'tollWake', 'boost', 'tick', 'heart', 'coin',
-  'heroLevel', 'draftOffer', 'draftTaken', 'secretLight', 'sweepBig', 'streak', 'rushDrums', 'debut', 'braced', 'bossCrack', 'stay', 'climbOver']);
+  'heroLevel', 'draftOffer', 'draftTaken', 'secretLight', 'sweepBig', 'streak', 'rushDrums', 'debut', 'braced', 'bossCrack', 'stay', 'climbOver', 'secretLone', 'made', 'wear', 'takeOff', 'barnUp', 'record']);
 const SHOTS = { pinecone: 'sling', sniper: 'sniper', rapid: 'rapid', chestnut: 'cannon', mortar: 'mortar', spike: 'shard', jet: 'jet', bee: 'bee', hornet: 'hornet', ultCone: 'falling', boomerang: 'throwAcorn', boomerang2: 'throwAcorn', boomerang3: 'throwAcorn',
   puff: 'puff', fluff: 'puff', seednet: 'puff' };
 const PULSES = { fountain: 'splash', jet: 'splash', freeze: 'frost', scarecrow: 'rattle', decoy: 'rattle', chime: 'chime' };
@@ -50,12 +51,14 @@ const HEAVY = new Set(['fence/broken', 'mound/open', 'pines/felled', 'rock/rolli
 // 일부러 조용한 이벤트. 곁에 소리 나는 이벤트가 있거나 화면만의 일이다. levelUp, multiKill, combo, jackpot은 옛 본편의 잔치라 뺐다.
 export const V5_SILENT = new Set(['checkpoint', 'phase', 'newEnemy', 'newElite', 'newPlated', 'waveSpawned', 'waveMod', 'coinSpawn', 'coinAuto', 'levelUp', 'perkOffer', 'perkPick', 'heroEvolve', 'multiKill', 'combo', 'jackpot', 'milestone', 'fever', 'logEnd',
   'barnEmpty', 'chapterStats', 'rushWarn', 'bossCue', 'flank', 'queenCall', 'clone', 'transform', 'split', 'knock', 'resist', 'shieldBreak', 'leaderMark', 'muskClear', 'slime', 'slimeWash', 'zoneEnter', 'guestRule', 'waiting', 'starRoll', 'starSeen', 'adminMoney',
-  'decoyGone', 'latched', 'rallyEnd', 'rallyReady', 'bossRetreat', 'crateDrop', 'crateRoll', 'crateOpen', 'crateExpire', 'pay', 'targetMode', 'upgrade', 'undoEvolve', 'victory',
+  'decoyGone', 'rallyEnd', 'rallyReady', 'bossRetreat', 'crateDrop', 'crateRoll', 'crateOpen', 'crateExpire', 'pay', 'targetMode', 'upgrade', 'undoEvolve', 'victory',
   // 5.1.0: 떼가 나오는 순간은 흙먼지가 말하고(북은 4초 앞에서 쳤다), 표식과 끊긴 연달아는 화면의 일이다.
   'rushStart', 'notch', 'streakEnd', 'climbTwist']);
 const REST_PHASES = new Set(['build', 'countdown', 'chapterIntro', 'chapterClear', 'victory', 'lost', 'perk']);
 const OVER = new Set(['chapterClear', 'victory', 'lost']);
 const HOME = '~';
+// 5.2.0: 갈래의 소리 대신 제 소리가 있는 비법.
+const OWN_SOUND = { spores: 'secretSpores', afterglow: 'secretAfterglow', backroll: 'secretBackroll', lone: 'secretLone', markshare: 'secretMarks', trapjam: 'secretTrapjam' };
 
 // 집에 가는 놈이 굴까지 남긴 미터. 길 길이는 판의 지도에서 잰다.
 const LENGTHS = new Map();
@@ -193,7 +196,7 @@ export const V5_CUES = {
   heroLevel(q, e) { q.duck(0.5, e.evolved ? 1.3 : 0.8); q.cue('heroLevel', null, 7, { level: e.level, evolved: e.evolved }, Math.min(0.9, q.turn())); q.claim(e.evolved ? 0.9 : 0.6); },
   draftOffer(q) { q.duck(0.55, 0.8); q.cue('draftOffer', null, 7, null, Math.min(0.7, q.turn())); },
   draftTaken(q, e) { q.cue('draftTaken', null, 7, { rank: e.rank ?? 1 }); },
-  secret(q, e) { if (e.id === 'sticky' && !e.hits) return; const group = secretGroup(e.id); q.cue('secret' + group[0].toUpperCase() + group.slice(1), e, 3, { n: e.hits ?? 1, big: e.id === 'momentum' }); },
+  secret(q, e) { if (e.id === 'sticky' && !e.hits) return; const group = secretGroup(e.id); q.cue(OWN_SOUND[e.id] ?? 'secret' + group[0].toUpperCase() + group.slice(1), e, e.id === 'backroll' ? 5 : 3, { n: e.hits ?? 1, big: e.id === 'momentum' }); },
   sweep(q, e) {
     if (e.tier >= 3) { q.duck(0.35, 1.5); q.cue('sweepBig', e, 8, { n: e.count }); q.claim(0.9); }
     else q.cue(e.tier === 2 ? 'sweepMid' : 'sweepLow', e, e.tier === 2 ? 6 : 4, { n: e.count });
@@ -205,8 +208,10 @@ export const V5_CUES = {
   bossCrack(q, e, s) { q.duck(0.4, 1.1); q.cue('bossCrack', q.enemy(s, e.id) ?? e, 8, { left: e.left }); q.claim(0.7); },
   // 보스의 죽음은 뒤를 비운다(death의 still). 무너지는 떼는 그 위에서 들려야 해서 9다.
   bossBurst(q, e) { q.cue('bossBurst', e, 9, { n: e.count }, 0.12); },
-  stay(q) { q.cue('stay', null, 6); },
-  climbOver(q) { q.cue('climbOver', null, 7); },
+  // 끝난 음악과 짐을 먼저 거둔다: update가 거두면 이 소리까지 끊긴다.
+  stay(q) { q.reset(); q.cue('stay', null, 7); q.claim(1.4); },
+  climbOver(q, e) { q.held(e.wave); },
+  latched(q, e) { q.cue('latched', e, 6); },
   // ---- 싸움의 결 ----
   kill(q, e, s) {
     q.fallen(e, s);
@@ -234,7 +239,8 @@ export const V5_CUES = {
   heal(q, e) { q.cue('mend', e, 0); },
 };
 
-const UI_CUES = { click: 'tap', open: 'panelOpen', close: 'panelClose', error: 'refuse' };
+// audio.ui(이름): 화면이 부르는 소리. 뒤의 다섯은 공방의 것 (5.2.0): 만들었다, 입었다, 벗었다, 곳간이 커졌다, 새 기록이다.
+export const UI_CUES = Object.freeze({ click: 'tap', open: 'panelOpen', close: 'panelClose', error: 'refuse', made: 'made', wear: 'wear', takeOff: 'takeOff', barnUp: 'barnUp', record: 'record' });
 const TICK_FROM = 20;
 
 // synth: synth.js. live(): 문맥이 돌고 화면이 보인다. sound(): 소리가 켜져 있다. beam: 거울의 빛.
@@ -310,6 +316,12 @@ export function createV5Audio({ synth, beam, live, sound }) {
       beam.stop(true);
       if (won) { score.bow(); q.cue('win', null, 9, null, wait > 0.5 ? wait : 0.35); }
       else { q.still(0.02, 9, 0.9); score.drown(); q.cue('loss', null, 9, null, 0.2); }
+    },
+    // 더 버티기가 끝났다: 진 것이 아니다. 음악은 이긴 때처럼 인사하고 물러난다.
+    held(wave) {
+      if (finished) return;
+      finished = true; timers.length = 0;
+      beam.stop(true); q.still(0.02, 7, 0.5); score.bow(); q.cue('climbOver', null, 9, { wave }, 0.12);
     },
     reset() {
       gates.clear(); recent.length = timers.length = drums.length = 0; onceAt.clear(); dead.clear(); q.lineCount.clear(); q.left.clear();

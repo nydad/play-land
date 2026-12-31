@@ -397,6 +397,8 @@ function makeGround(map, frame, store) {
         else if(face.x<3.5) { float pool=smoothstep(.58,.70,cell)*dry; land*=1.-.45*smoothstep(.36,.62,cell)*dry; vec3 sky=vec3(.055,.082,.080)*(.55+.9*smoothstep(.2,1.,sin(p.x*.9+p.y*1.7+.6*sin(breeze*.5+p.x)))); land=mix(land,sky,.94*pool); }
         else if(face.x<4.5) land=mix(land,vec3(.30,.42,.50)*mix(.45,1.25,grit),.42*smoothstep(.1,.8,cell+.5*(grit-.5))*dry*face.z);
         else { land=mix(land,vec3(.030,.022,.022),.68*smoothstep(.2,.85,cell)*dry); float crack=smoothstep(.965,1.,sin(p.x*2.1+3.*sin(p.y*.9))*sin(p.y*2.3+2.*sin(p.x*.7))); land+=vec3(.62,.15,.03)*crack*smoothstep(.45,.9,cell)*dry*face.z; }
+        // 5.2.0 더 버티기의 첫눈: 풀 위에 푸르스름하게 앉고 길에는 거의 안 남는다. 동물보다 밝아지지 않는다.
+        land=mix(land,vec3(.31,.37,.46)*mix(.72,1.2,grit),moodA.y*smoothstep(-.55,.35,cell+.7*(grit-.4))*mix(.45,.86,dry));
         float worn2=smoothstep(.25,.95,lane.a), rut=smoothstep(.10,.0,abs(lane.a-.52));
         vec3 way=faceRoad*mix(.70,1.16,worn2)*(.62+.72*dot(dirt,vec3(.3,.59,.11)))*(1.-.15*rut);
         float lip=smoothstep(.02,.45,road)*(1.-smoothstep(.45,.96,road));

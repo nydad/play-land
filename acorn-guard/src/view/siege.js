@@ -19,7 +19,7 @@ const BRASS = 0xffcf6e, BLUE = 0x7fc4e8, EMBER = 0xff6a3c, IVORY = 0xf4e8cd, DAR
 const TAU = Math.PI * 2, clamp = v => v < 0 ? 0 : v > 1 ? 1 : v, ease = v => { const k = clamp(v); return k * k * (3 - 2 * k); };
 export const LOW = 0.3, BARELY = 0.2; // 곳간의 몫: 이 아래로 떨어지면 위태롭고, 웨이브를 이만큼도 못 남기고 버티면 정적이 온다
 const BOSS_SCALE = 1.15; // enemies.js artScale(boss)
-export const DEATH = 1.9, WIN = 2.9, WIN_LAST = 5, LOSS = 2.3;
+export const DEATH = 1.9, WIN = 2.9, WIN_LAST = 5, LOSS = 2.3, HELD_OUT = 2.8;
 
 // 우두머리마다: 발밑 고리의 크기.
 const BOSS = Object.freeze({ boar: 1.7, crowking: 1.7, moleking: 1.6, hedgeking: 1.6, antking: 1.6, bear: 2.2 });
@@ -78,7 +78,7 @@ export class Siege {
     if (!s || !this.stage5) return;
     this.sets.reset(s, this.stage5);
     if (s.phase === 'chapterClear') this.end('win', s, true);
-    else if (s.phase === 'lost') this.end('loss', s, true);
+    else if (s.phase === 'lost') this.end(this.lossKind(s), s, true);
   }
   after(seconds, fn) { this.beats.push({ left: seconds, fn }); }
 
@@ -90,7 +90,7 @@ export class Siege {
       case 'chapterStart': this.open(s); return true;
       case 'phase':
         if (e.prev === 'chapterIntro') this.begin();
-        if (e.phase === 'lost') this.end('loss', s);
+        if (e.phase === 'lost') this.end(this.lossKind(s), s);
         return true;
       case 'evolve': this.evolve(e, s); return false;
       case 'resonance': this.resonance(e, s); return true;
@@ -115,6 +115,9 @@ export class Siege {
       case 'lastBell': this.bell(s); return true;
       case 'chapterClear': this.pending = { kind: 'win' }; return true;
       case 'lost': return true;
+      case 'stay': this.stay(s); return true;
+      case 'climbTwist': this.breath(s); return true;
+      case 'climbOver': return true;
       // G: 색종이도, 튀는 동전도, 만세도 없다.
       case 'thiefHome': this.fx.burst('dust', e.x, this.terrain.height(e.x, e.z) + 0.2, e.z, 5, DUST, 1.4); return true;
       case 'crateOpen': case 'multiKill': case 'levelUp': return true;
@@ -475,13 +478,13 @@ export class Siege {
     this.lamps.fill(0);
   }
   barn(s, dt, realDt) {
-    const fx = this.fx, b = s.barn, t = this.clock, share = b.hp / b.maxHp, dying = this.ending?.kind === 'loss';
+    const fx = this.fx, b = s.barn, t = this.clock, share = b.hp / b.maxHp, dying = this.ending?.kind === 'loss', held = this.ending?.kind === 'held';
     const low = share < LOW && b.hp > 0 && !this.ending ? 1 : 0;
     this.low += (low - this.low) * (1 - Math.exp(-realDt * 3));
     if (this.hush > 0) this.hush -= realDt;
     // 등불은 곳간 모형의 것이고 (makeBarnV5 lamps, flicker) 여기는 그 둘레의 빛만 얹는다.
     for (let i = 0; i < 4; i++) {
-      const goal = dying ? (this.ending.t > 0.3 + 0.3 * i ? 0 : 1) : this.hush > 0 ? (this.hush < (3 - i) * 0.22 + 0.22 ? 1 : 0) : 1;
+      const goal = dying || held ? (this.ending.t > 0.3 + 0.3 * i ? 0 : 1) : this.hush > 0 ? (this.hush < (3 - i) * 0.22 + 0.22 ? 1 : 0) : 1;
       this.lamps[i] += (goal - this.lamps[i]) * (1 - Math.exp(-realDt * 11));
       const shake = this.low > 0.05 ? 1 - this.low * (0.5 * Math.max(0, Math.sin(t * 17 + i * 5) * Math.sin(t * 7.3 + i)) + 0.12) : 1, a = i * Math.PI / 2 - 0.5, k = this.lamps[i] * shake * (1 - this.veil * 0.8);
       const warm = this.ending?.kind === 'win' && this.ending.t > 1.2 ? 1.7 : 1;
@@ -499,10 +502,34 @@ export class Siege {
     }
   }
 
+  // ---- 5.2.0 더 버티기 ----
+  // 버티다 곳간이 비면 진 것이 아니다: 거기까지가 기록이다.
+  lossKind(s) { return s.grow?.climb?.over ? 'held' : 'loss'; }
+  // 이긴 판을 그대로 잇는다: 끝난 그림을 거두고, 초소들이 고개를 들고, 곳간에서 북처럼 한 번 울린다.
+  stay(s) {
+    const b = s.barn, y = this.terrain.height(b.x, b.z) + 0.07;
+    this.ending = this.pending = null;
+    this.beats.length = 0;
+    this.village.quiet = false; this.village.settled.clear();
+    this.ambient.air.blaze = 0;
+    this.director.cancel('win');
+    this.fx.ring(b.x, b.z, 7, EMBER, 0.7, 0.95, y); this.fx.ring(b.x, b.z, 4.6, BRASS, 0.5, 0.9, y + 0.01);
+    this.grow.dust(b.x, b.z, 3.4, 16, 0.6);
+    this.feel.bump(0.4);
+    const list = [...s.towers].sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z));
+    list.forEach((t, i) => this.after(0.12 + 0.07 * i, () => { this.village.pops.set(t.id, this.village.lastTime); this.fx.ring(t.x, t.z, 1.8, BRASS, 0.4, 0.88, this.top(t)); }));
+  }
+  // 세 웨이브마다 숨 돌리는 틈: 곳간이 도토리를 던져 준다.
+  breath(s) {
+    const b = s.barn, z = b.z + 3.4;
+    this.fx.ring(b.x, z, 2.6, BRASS, 0.5, 0.92, this.terrain.height(b.x, z) + 0.07);
+    this.grow.fountain(b.x, z, 12, 0.85);
+  }
+
   // ---- E8 끝 ----
   end(kind, s, quiet = false) {
     if (this.ending) return;
-    const win = kind === 'win', last = win && this.stage5 === 5, total = win ? (last ? WIN_LAST : WIN) : LOSS, b = s.barn;
+    const win = kind === 'win', last = win && this.stage5 === 5, held = kind === 'held', total = win ? (last ? WIN_LAST : WIN) : held ? HELD_OUT : LOSS, b = s.barn;
     this.ending = { kind, t: quiet ? total : 0, total };
     this.village.quiet = true;
     if (quiet) { if (last) this.ambient.air.snow = 1; return; }
@@ -514,14 +541,21 @@ export class Siege {
       this.after(1.2, () => { this.fx.ring(b.x, b.z, 5, 0xffcf8a, 0.9, 0.95); if (this.stage5 === 5) this.ambient.air.blaze = 1; });
       return;
     }
+    if (held) {
+      // 곳간과 그 옆의 팻말을 본다. 꼭대기 등은 안 꺼진다.
+      this.thieves = s.enemies.filter(e => e.home || e.sack > 0);
+      this.director.ask({ grade: 4, key: 'held', ms: total * 1000, camera: { x: b.x - 0.7, z: b.z + 1.6, zoom: 0.8, raise: 0.14, in: 900, hold: total * 1000, stay: true, force: true }, slow: { to: 0.25, hold: 700, back: 500, long: true } });
+      this.after(0.9, () => { const y = this.terrain.height(b.x, b.z) + 0.07; this.fx.ring(b.x, b.z, 5.4, BRASS, 0.9, 0.95, y); this.fx.transient('pillar', b.x, y, b.z, 1.1, BRASS, 0.8); this.fx.burst('star', b.x, y + 6.2, b.z, 12, BRASS, 2.6, true); });
+      return;
+    }
     const at = s.loss?.at ?? this.last ?? b, mid = { x: b.x + Math.max(-1.6, Math.min(1.6, (at.x - b.x) * 0.15)), z: b.z + Math.max(-2.4, Math.min(1.2, (at.z - b.z) * 0.15)) };
     const near = { ...mid, zoom: 0.82, raise: 0.12 };
     this.thieves = s.enemies.filter(e => e.home || e.sack > 0);
     this.director.ask({ grade: 4, key: 'loss', ms: total * 1000, camera: { shots: [{ ...near, ms: 250 }, { ...near, ms: 1050 }, { ...mid, zoom: 0.94, raise: 0.16, ms: 6e5 }], force: true, glide: 1000 }, slow: { to: 0.2, hold: 900, back: 500, long: true }, dim: { to: 0.2, in: 500, stay: true } });
   }
   finale(s, realDt) {
-    const w = this.ending;
-    if (!w) return;
+    const w = this.ending, air = this.ambient.air;
+    if (!w) { if (air.snow > 0) air.snow = Math.max(0, air.snow - realDt / 2); return; }
     w.t += realDt;
     if (w.kind === 'win') { if (this.stage5 === 5) this.ambient.air.snow = clamp((w.t - 1.6) / 1.4); return; }
     // 도둑이 집으로 걸어간다. sim은 멈춰 있다.

@@ -12,3 +12,5 @@ export { makeSetPiece,makeLandmark } from './v5-sets.js';
 export { makeBossV5,makeBossTrophy } from './v5-bosses.js';
 export { makeBarnV5,makeRaiderGeometry,makeRaiderCrownGeometry,makeSackGeometry } from './v5-faces.js';
 export { makeShotGeometry,makeTrapGeometry,makeImpactGeometry,shotLook,trapLook,impactLook } from './v5-shots.js';
+// 5.2.0: the sign beside the store that says how far a climb went (docs/V5-GROWTH.md §3).
+export { makeClimbSign } from './v5-yard.js';

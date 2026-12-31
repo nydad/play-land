@@ -47,6 +47,7 @@ const HERO_HOP = [0.42, 0.32];
 const SEED_DRIFT = [3, 5];
 // 3.4.0 the scarecrow's circles where the hero stands by it: its guard (dashed straw) and the chime's wake ring (pale sky blue).
 export const GUARD_TINT = 0xffc23d, RING_TINT = 0xbfe8ff;
+const NOTHING = [];
 export class Village {
   constructor(assets, batches, terrain, fx, enemies, marks) {
     this.assets = assets;
@@ -127,13 +128,19 @@ export class Village {
     this.clear();
     this.stage5 = stageOfMap(this.terrain.map, s.stage5);
     this.hero = this.batches.attach(this.assets.rig('makeHero'), 'hero');
-    this.barn = this.batches.attach(this.assets.rig(this.stage5 ? 'makeBarnV5' : 'makeBarn'), this.stage5 ? 'barn5' : 'barn');
+    this.raise(s);
     this.hero.rig.root.rotation.y = s.hero.yaw;
     this.hero.rig.root.scale.set(1.29, 1.47, 1.29);
+    for (const p of s.plots) if (p.high) this.high.add(p.id);
+  }
+  // The barn. 5.2.0: a v5 barn is as built up as the workshop left it (step 0-5: view.setYard, art/v5-yard.js).
+  raise(s) {
+    this.batches.remove(this.barn);
+    const step = this.stage5 ? this.barnStep ?? 0 : 0;
+    this.barn = this.batches.attach(this.stage5 ? this.assets.rig('makeBarnV5', step) : this.assets.rig('makeBarn'), this.stage5 ? step ? 'barn5/' + step : 'barn5' : 'barn');
     this.barn.rig.root.position.set(s.barn.x, 0, s.barn.z);
     // 5.0.0: the v5 barn stands at .82 of its size, so its roof leaves the ends of the roads in sight.
     if (this.stage5) this.barn.rig.root.scale.setScalar(BARN5);
-    for (const p of s.plots) if (p.high) this.high.add(p.id);
   }
   tower(t, dt, time, periodic) {
     let rec = this.towers.get(t.id);
@@ -437,6 +444,8 @@ export class Village {
     p.basket = gear.basket === true;
     // 4.0.0 풍차 언덕: the 바람개비 (2부 from the stage-15 clear, endless from k97 with 풍차 언덕 built).
     p.pinwheel = gear.pinwheel === true;
+    // 5.2.0: on a v5 board he wears what the workshop made and he put on (s.grow.worn), and nothing else.
+    if (this.stage5) { const worn = s.grow?.worn ?? NOTHING; p.feather = worn.includes('feather'); p.boots = worn.includes('boots'); p.pin = worn.includes('pin'); p.basket = worn.includes('basket'); p.pinwheel = worn.includes('pinwheel'); }
     if (s.phase === 'victory') {
       p.t = this.fx.festivalAge;
       root.position.set(s.barn.x + 1.1, 0, s.barn.z + 7.6);

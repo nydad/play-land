@@ -31,6 +31,8 @@ export function makeQueue() {
     },
     // A lesson whose thing was just done need not be said any more.
     drop(key) { if (note?.key === key) note = null; if (moment?.key === key) moment = null; if (now?.key === key) left = 0; },
+    // A moment is on its way (an evolution before its flash): the lesson that is up steps aside and is told again after it.
+    hush() { if (!now?.lesson) return; if (left > now.ms / 2000) note ??= now; now = null; left = 0; },
     // Real seconds. Returns the banner that is up, or null.
     tick(dt) {
       clock += dt;

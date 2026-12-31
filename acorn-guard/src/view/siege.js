@@ -249,7 +249,8 @@ export class Siege {
     const fx = this.fx, y = this.terrain.height(e.x, e.z) + 0.07;
     // 두 갈래의 우두머리 규칙은 sim이 bossTell로 알린다. 그 전의 재주는 불씨 고리 하나와 먼지로 말한다 (흔들림은 작게).
     this.feel.bump(0.3);
-    fx.ring(e.x, e.z, Math.max(1.8, e.r || 0), EMBER, 0.45, 0.9, y);
+    const r = Math.max(1.8, e.r || 0);
+    fx.ring(e.x, e.z, r, EMBER, 0.45, 1 - 0.2 / r, y);
     fx.burst('dust', e.x, y, e.z, 8, DUST, 2);
     return true;
   }

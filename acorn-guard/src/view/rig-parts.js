@@ -4,7 +4,7 @@ import { clothMaterial } from './wind.js';
 // 5.0.0 how a blow shows on a body: 0 the old campaigns' white flash; 1 (a v5 board) a brief ember-warm tint, never more than 45%. One uniform for
 // every fur, rig and skinned material: view/index.js useBoard turns it, and at 0 the old pictures are the same to the pixel.
 export const warmFeel = { value: 0 };
-export const HIT_GLSL = 'vec3 hitTone(vec3 c,float k,float w){return mix(mix(c,vec3(1.85,1.79,1.64),k),mix(c,c*1.25+vec3(.42,.2,.07),min(k,1.)*.8),w);}\n';
+export const HIT_GLSL = 'vec3 hitTone(vec3 c,float k,float w){return mix(mix(c,vec3(1.85,1.79,1.64),k),mix(c,c*1.25+vec3(.42,.2,.07),min(k,1.)*.45),w);}\n';
 // Art can pack several moving pivots into one rigidly skinned mesh. Keep its bone
 // palette and PBR maps intact. The view owns the proxy material and bone texture.
 export function drawPart(scene, node, shadow, hero = false, scenery = null, wind = null, actor = false) {

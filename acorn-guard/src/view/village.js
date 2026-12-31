@@ -205,7 +205,7 @@ export class Village {
         if (recoil) recoil.position.z = -(t.type === 'cannon' ? .34 : .13)
           * (1 - t.fireT / FEEL.recoilTime) ** 2 * this.fx.feel.motion;
       }
-      this.batches.sync(rec, look ? look.tint : rallied ? RALLY_WARM : 0xffffff,
+      this.batches.sync(rec, look ? (this.stage5 ? 0x9a8f8c : look.tint) : rallied ? RALLY_WARM : 0xffffff,
         (0.02 * fade + 0.16 * beat) * this.fx.feel.flash);
       rec.restYaw = quiet ? t.yaw : null;
       rec.restDisabled = t.disabled;

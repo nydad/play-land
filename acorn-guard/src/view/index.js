@@ -206,7 +206,7 @@ export function createView(canvas, options = {}) {
     ambient.useMap?.(map);
     const face = faceOf(map);
     fx.plainPin(!!face);
-    enemies.v5 = items.v5 = numbers.v5 = !!face;
+    enemies.v5 = items.v5 = numbers.v5 = disableMarks.v5 = fx.thin = !!face;
     warmFeel.value = face ? 1 : 0;
     stage.aimSun(face?.sun.from, face?.sun.shadow);
     return true;
@@ -1271,7 +1271,7 @@ export function createView(canvas, options = {}) {
         if (t) {
           const g = terrain.height(t.x, t.z) + (village.towers.get(t.id)?.lift ?? 0);
           fx.burst('dust', t.x, g + 0.15, t.z, 10, look.dust, 1.7);
-          fx.ring(t.x, t.z, 2.6, look.color, 0.5, 0.82, g + 0.07);
+          if (siege.on) fx.ring(t.x, t.z, 1.7, 0xff6a3c, 0.35, 0.92, g + 0.07); else fx.ring(t.x, t.z, 2.6, look.color, 0.5, 0.82, g + 0.07);
         }
         break;
       }

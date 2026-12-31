@@ -48,7 +48,7 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
   // Everything the field says goes through one channel (banner.js), whoever says it: the screens here, or the view's director through ui.v5Banner.
   function v5Banner(entry) {
     if (!active || !entry?.title) return false;
-    if (entry.delay) { delayed.push({ entry: { ...entry, delay: 0 }, left: entry.delay / 1000 }); return true; }
+    if (entry.delay) { if (entry.grade >= 2) banner.queue.hush(); delayed.push({ entry: { ...entry, delay: 0 }, left: entry.delay / 1000 }); return true; }
     const up = banner.push(entry); if (up) buzz(entry.buzz); return up;
   }
   const say = (title, line = '', tone = '', seconds = 2.2) => v5Banner({ grade: 1, title, line, tone, ms: seconds * 1000 });
@@ -223,7 +223,8 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     if (s.risk?.options && !s.risk.taken && s.risk.pick == null && !risking && !paused) offerRisk(s.risk);
     // The site the hero stands at. An empty one opens its sheet once he has stopped there; a tower's strip waits for a tap, because standing beside a
     // tower is also how the hero pushes it.
-    const at = s.hero.padPlotId ?? s.plots.find(p => p.shut && p.towerId == null && Math.hypot(p.x - s.hero.x, p.z - s.hero.z) < 2.6)?.id ?? null;
+    // (What can be rolled waits until the sim itself says he is at it, or its button would be refused.)
+    const at = s.hero.padPlotId ?? s.plots.find(p => p.shut && s.set?.state !== 'ready' && p.towerId == null && Math.hypot(p.x - s.hero.x, p.z - s.hero.z) < 2.6)?.id ?? null;
     if (at !== site) { site = at; still = 0; if (dismissed !== at) dismissed = null; if (sheet.open && sheet.plotId !== at) closeSheet(); }
     const moving = Math.hypot(input.move.x, input.move.z) > .05; still = moving ? 0 : still + dt;
     if (site != null && !sheet.open && !paused && !isBot() && !screens.screen && dismissed !== site && still > SETTLE && !towerAt(s, site) && (plotOf(s, site)?.open !== false || ROLL[plotOf(s, site)?.shut] && s.set?.state === 'ready')) openSheet();

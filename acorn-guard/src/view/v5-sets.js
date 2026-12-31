@@ -74,8 +74,9 @@ export class SetPieces {
     const x = row.x ?? SET_SPOTS[this.stage][0].x, z = row.z ?? SET_SPOTS[this.stage][0].z;
     if (row.kind === 'rock') return { x, z, yaw: Math.PI };
     if (row.kind !== 'fence') return { x, z, yaw: 0 };
-    const road = this.terrain.routes.get(this.terrain.lateRoads?.[0])?.points, a = road?.[0], b = road?.[1];
-    if (!a || !b) return Math.hypot(x - 8, z + 17) < 0.6 ? { x: 8, z: -15.4 } : { x, z };
+    // 옛길이 (x, z)에서 꺾여 나가는 쪽으로 1.6m 들어간 자리.
+    const road = this.terrain.routes.get(this.terrain.lateRoads?.[0])?.points ?? [], i = road.findIndex(p => Math.hypot(p[0] - x, p[1] - z) < 0.6), a = road[i], b = road[i + 1];
+    if (!a || !b) return { x, z: z + 1.6, yaw: 0 };
     const n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / n, uz = (b[1] - a[1]) / n;
     return { x: a[0] + ux * 1.6, z: a[1] + uz * 1.6, yaw: Math.atan2(ux, uz) };
   }

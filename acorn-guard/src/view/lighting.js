@@ -1,5 +1,6 @@
-// A warm western sun models the clay forms, with lilac skylight in the shadows.
+// 5.0.0: a low autumn sun from the west models the forms and throws long shadows across the lanes; the sky fills them with a cool blue.
 import * as THREE from 'three';
+import './shading.js';
 
 function makeEnvironment(renderer) {
   // Reflection colors progress from lavender overhead to peach and golden grass.
@@ -53,9 +54,9 @@ export function setupLighting(scene, renderer, { shadowSize = 2048, shadowRadius
   const env = renderer.extensions.has('EXT_color_buffer_float') ? makeEnvironment(renderer) : null;
   scene.environment = env?.texture ?? null;
   scene.environmentIntensity = 0.2;
-  const hemi = new THREE.HemisphereLight('#ece5ff', '#c2a2c4', 1.34);
+  const hemi = new THREE.HemisphereLight('#a9c0ff', '#4a3f6b', 1.12);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight('#ffe3ae', 2.32);
+  const sun = new THREE.DirectionalLight('#ffd092', 3.15);
   sun.castShadow = true;
   sun.shadow.mapSize.set(shadowSize, shadowSize);
   const sc = sun.shadow.camera;
@@ -70,7 +71,7 @@ export function setupLighting(scene, renderer, { shadowSize = 2048, shadowRadius
   sun.shadow.radius = shadowRadius;
   sun.shadow.intensity = 1.0;
   scene.add(sun, sun.target);
-  // Golden key light from camera-left keeps the eyes and front of the muzzle readable.
-  const sunOffset = new THREE.Vector3(-19, 32, 14);
+  // The key light stays on the camera's left, low enough to model the towers and just far enough toward the camera to keep the faces lit.
+  const sunOffset = new THREE.Vector3(-26, 27, 5);
   return { env, hemi, sun, sunOffset };
 }

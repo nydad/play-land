@@ -52,7 +52,7 @@ function clumps(scene, store, clock, list) {
   for (let i = 0; i < 7; i++) {
     const a = i*2.4, x = .28*Math.cos(a), z = .24*Math.sin(a);
     vertices.push(x-.060,0,z-.022, x+.075,0,z+.025, x+.12*Math.cos(a),.23+.065*(i%3),z+.11*Math.sin(a));
-    colors.push(.17,.29,.055, .26,.37,.068, .62,.69,.18);
+    colors.push(.045,.085,.028, .075,.12,.035, .21,.25,.085);
   }
   const geo = store.own(new THREE.BufferGeometry());
   geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));

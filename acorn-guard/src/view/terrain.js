@@ -12,6 +12,7 @@ import { CLEARINGS } from '../data/endless-forest.js';
 import { THAW_STREAM, boardChapter, forestBoard } from '../data/spring/layout.js';
 import { rulesOf } from '../data/campaigns.js';
 import { ForestView, SHUT } from './forest.js';
+import { groundTone } from './shading.js';
 
 const N = 1024,
   PAD = 30;
@@ -29,7 +30,7 @@ function grass() {
   g.fillStyle = '#9fba5c';
   g.fillRect(0, 0, 1024, 1024);
   // Seamless meadow tile: blurred yellow-green hummocks, strokes of grass and maple litter.
-  const swatches = ['#d6c66a', '#b7ce67', '#689451', '#77a054', '#c6b45b'];
+  const swatches = ['#b9bd62', '#a9c064', '#689451', '#77a054', '#a3a857'];
   const cloverBeds = [];
   for (let i = 0; i < 130; i++) {
     const x = random() * 1024,
@@ -79,7 +80,7 @@ function grass() {
       g.lineTo(x + 3, y - 4.5);
       g.stroke();
     }
-    if (i % 55 === 0) {
+    if (i % 160 === 0) {
       g.save();
       g.translate(x, y);
       g.rotate(random() * 6.28);
@@ -285,7 +286,7 @@ function makeGround(map, frame, store) {
   // mask at its original texel density on the playable part of the ground.
   const horizon = Math.max(w, h);
   tile.repeat.set((w + 2 * horizon) / 25, (h + 2 * horizon) / 25);
-  const mat = store.own(new THREE.MeshStandardMaterial({ map: tile, roughness: 1 }));
+  const mat = groundTone(store.own(new THREE.MeshStandardMaterial({ map: tile, roughness: 1 })));
   const uniforms = {
     laneMask: { value: null },
     laneMask2: { value: null },
@@ -343,7 +344,8 @@ function makeGround(map, frame, store) {
       float sweep=sin(.81*p.x+.49*p.y-1.55*breeze+.8*sin(.74*p.y))+
                   .55*sin(1.31*p.y-.54*p.x+.83*breeze);
       turf*=1.-.14*smoothstep(.67,1.31,sweep);
-      diffuseColor.rgb=mix(mix(turf,sand,road),vec3(.92,.89,.85),snow*(.45+.45*grain)*(1.-road*mix(.65,.88,clamp((snow-.4)/.35,0.,1.))));
+      float drifted=snow*(.45+.45*grain)*(1.-road*mix(.65,.88,clamp((snow-.4)/.35,0.,1.)));
+      diffuseColor.rgb=mix(mix(turf,sand,road),vec3(.92,.89,.85),drifted);
       // 3.8.0: the thaw stream (slot ${WATER}, spring boards only), shallower where a road fords it; zero (the ground as it was) elsewhere. Deep
       // blue down its middle (the lane's centre), pale at its banks, with slow glints running across it (the meadow's breeze clock).
       float deep=smoothstep(.1,.75,brookLane.a), glint=smoothstep(.72,1.,sin(2.3*(p.x+p.y)-1.9*breeze+1.3*sin(.9*p.x)));
@@ -361,7 +363,16 @@ function makeGround(map, frame, store) {
       float spring=moodB.y*(1.-road)*(1.-water), litter=spring*smoothstep(.2,.32,col.r-col.g);
       col=mix(col,col*vec3(.97,1.12,.93),spring);
       col=mix(col,vec3(.96,.62,.72)*(.8+.3*grain),litter);
-      diffuseColor.rgb=col;`,
+      // 5.0.0 the ground sinks below everything that stands on it: a dark moss green, roads pressed in with a dark rim, snow a blue grey that never
+      // outshines a unit, and slow cloud shadows drifting over the lot.
+      float tone=dot(col,vec3(.3,.59,.11)), white=clamp(drifted*1.3+moodA.y*.5*(1.-road),0.,1.);
+      vec3 low=mix(mix(vec3(tone),col,.72)*vec3(.37,.54,.43),mix(vec3(tone),col,.56)*vec3(.66,.60,.52),road);
+      low=mix(low,col*vec3(.46,.55,.74),white);
+      low=mix(low,col*vec3(.46,.66,.84),max(water*(1.-road*.5),moodA.x*road*.9));
+      float bank=smoothstep(.02,.5,road)*(1.-smoothstep(.5,.98,road));
+      low*=1.-.42*bank;
+      low*=1.-.22*smoothstep(.15,1.1,sin(p.x*.11+breeze*.12)+sin(p.y*.13-p.x*.05+breeze*.07));
+      diffuseColor.rgb=low;`,
     );
   };
   const geo = store.own(new THREE.PlaneGeometry(w + 2 * horizon, h + 2 * horizon)
@@ -397,7 +408,7 @@ function forestHorizon(scene, b, store, scenery) {
     needle = store.own(new THREE.ConeGeometry(1, 1, 8));
   const mat = store.own(scenery.patch(new THREE.MeshStandardMaterial({ roughness: 1 })));
   const meshes = [], color = new THREE.Color();
-  const foliage = [0xe99636, 0xd45832, 0xd6a337, 0xbd4837, 0xffb749, 0xd57430];
+  const foliage = [0xb0683a, 0x9c4a38, 0xa07f44, 0x84403a, 0xb8834a, 0x96543a];
   for (let side = 0; side < 4; side++) {
     const start = side < 2 ? b.minX : b.minZ, end = side < 2 ? b.maxX : b.maxZ;
     const rows = Math.ceil((end - start + 20) / 3.4);

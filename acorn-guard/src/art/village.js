@@ -76,17 +76,17 @@ function mushroomRoof(house) {
     const a=i*Math.PI/34;
     return [radius*Math.cos(a),rise*Math.sin(a)];
   });
-  profile(cap,'#da3d30',0,0,0,[[3.10,-.115],[3.165,-.04],...dome],48,MAT.nut);
-  for(const [n,latitude,offset,size] of [[8,.39,.21,.37],[6,.84,.65,.41],[3,1.23,.34,.29]]){
+  profile(cap,'#8f3128',0,0,0,[[3.10,-.115],[3.165,-.04],...dome],48);
+  for(const [n,latitude,offset,size] of [[9,.30,.21,.23],[5,.78,.65,.27],[3,1.23,.34,.17]]){
     for(let i=0;i<n;i++){
       const a=i*TAU/n+offset+.09*Math.sin(i*1.85),lat=latitude+.095*Math.sin(i*4);
       const pos=group(cap,radius*Math.cos(lat)*Math.sin(a),rise*Math.sin(lat)-.014,radius*Math.cos(lat)*Math.cos(a));
       pos.rotation.set(Math.atan2(rise*Math.cos(lat),radius*Math.sin(lat)),a,0,'YXZ');
       const r=size*(1+.22*Math.sin(i*2.7));
-      oval(pos,'#fff0cd',0,0,0,r,.073,r*.81,14,6);
+      oval(pos,'#d8c096',0,0,0,r,.055,r*.81,14,6);
     }
   }
-  oval(cap,P.cream,-.14,2.106,.045,.26,.055,.22,14,5);
+  oval(cap,'#d8c096',-.14,2.106,.045,.18,.045,.15,14,5);
   // A fallen maple leaf rests on the upper slope.
   const leafBed=group(cap,.64,1.92,.96);
   leafBed.rotation.set(-1.27,.16,-.42);

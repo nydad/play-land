@@ -73,7 +73,7 @@ export class Mood {
     this.day = 0;
     this.appliedDay = 0;
     this.anyBefore = false;
-    this.tmp = { fog: new THREE.Color(), sky: new THREE.Color(), hemi: new THREE.Color(), hemiGround: new THREE.Color(), sun: new THREE.Color() };
+    this.tmp = { fog: new THREE.Color(), sky: new THREE.Color(), hemi: new THREE.Color(), hemiGround: new THREE.Color(), sun: new THREE.Color(), haze: new THREE.Color() };
   }
   // Which rules rule now: the stage's opening omen from its start, its twist once the wave it joins at has begun (data/omens.js twistPhase, from the wave record).
   target(s) {
@@ -154,12 +154,16 @@ export class Mood {
       density *= 1 + DAY.density * w; hemiI *= 1 - (1 - DAY.hemiI) * w; sunI *= 1 - (1 - DAY.sunI) * w;
       sat += 0.03 * w;
     }
+    // 5.0.0: the ground is dark on its own now, so a night keeps enough light to read the animals by.
+    hemiI = Math.max(hemiI, 0.74); sunI = Math.max(sunI, 0.46);
     // The overview looks from far away: a thicker fog would blank the map, so the fog rules weigh a third as much there.
-    if (this.overview) density = 1 + (density - 1) * 0.35;
+    if (this.overview) density = 0.45 + (density - 1) * 0.35;
     scene.fog.color.copy(t.fog); scene.fog.density = b.density * density; scene.background.copy(t.sky);
     lights.hemi.color.copy(t.hemi); lights.hemi.groundColor.copy(t.hemiGround); lights.hemi.intensity = b.hemiI * hemiI;
     lights.sun.color.copy(t.sun); lights.sun.intensity = b.sunI * sunI;
     if (post?.grade) post.grade.saturation = GRADE.saturation + sat;
+    // The haze over the far end of the field is the air's own colour, thicker in a fog.
+    if (post?.haze) { const h = t.haze.copy(t.fog).convertLinearToSRGB(); post.haze.set(h.r, h.g, h.b, this.overview ? 0.08 : Math.min(0.42, 0.14 + 0.05 * density)); }
     // The ground shader: an icy road, a frosty sheen, a cold grey, a violet dusk, a thawed road (the snow thins with it).
     u.moodA.value.set(Math.min(1, ice), Math.min(1, frost), Math.min(1, grey), Math.min(1, dusk));
     u.moodB.value.set(Math.min(1, thaw), Math.min(1, green));

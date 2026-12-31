@@ -28,8 +28,8 @@ export class Stage {
     // r186 maps the retired PCFSoftShadowMap to PCF, which supports a configurable radius.
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#ffd7ac');
-    this.scene.fog = new THREE.FogExp2('#f7ceb4', 0.0026);
+    this.scene.background = new THREE.Color('#d9a47c');
+    this.scene.fog = new THREE.FogExp2('#d8a888', 0.0030);
     this.lights = setupLighting(this.scene, this.renderer);
     this.camera = camera;
     this.sceneryUniforms = sceneryUniforms;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Layer } from './instances.js';
 import { sways } from './wind.js';
+import { actorProp } from './scenery-fade.js';
 import { drawPart, removePart, syncPart, visiblePart } from './rig-parts.js';
 
 // The core WebGL2 path for phones without WEBGL_multi_draw. Static templates are
@@ -32,7 +33,7 @@ export class PortableRigs {
       if (!layers) {
         layers = nodes.map((node) => {
           const wind = decor && sways(key);
-          const material = decor ? this.scenery.shared(node.material, wind) : node.material.userData.cloth ? this.scenery.cloth(node.material) : node.material;
+          const material = decor ? this.scenery.shared(node.material, wind, actorProp(key)) : node.material.userData.cloth ? this.scenery.cloth(node.material) : node.material;
           const l = new Layer(this.scene, node.geometry, material, 16);
           if (wind) l.mesh.customDepthMaterial = this.scenery.windDepth;
           l.mesh.castShadow = shadow && !node.material.transparent;
@@ -43,7 +44,7 @@ export class PortableRigs {
       }
       rec.draws = layers;
     } else {
-      for (const node of nodes) rec.draws.push(drawPart(this.scene, node, shadow, key === 'hero', decor && this.scenery, this.scenery?.wind));
+      for (const node of nodes) rec.draws.push(drawPart(this.scene, node, shadow, key === 'hero', decor && this.scenery, this.scenery?.wind, actorProp(key)));
     }
     this.sync(rec);
     return rec;

@@ -393,8 +393,8 @@ test('3.6.0 손맛 한 방 pins: the flight and its freeze, the arc, the aim rin
   }
   assert.deepEqual({ ...CHEER_AURA }, { color: 0xfff2d0, alpha: 0.18, inner: 0.93, lift: 0.046 });
   assert.deepEqual({ ...CHEER_NOTE }, { tint: 0xb8f0ec, speed: 0.85 });
-  assert.deepEqual(NUMBER_STYLE.pong, ['#ffffff', 30]);
-  assert.deepEqual(NUMBER_STYLE.pongBig, ['#ffd34b', 42]);
+  assert.deepEqual(NUMBER_STYLE.pong, ['#fff6e4', 22]);
+  assert.deepEqual(NUMBER_STYLE.pongBig, ['#ffd34b', 31]);
   assert.equal(NUMBER_STYLE.pongBig[1], Math.round(1.4 * NUMBER_STYLE.pong[1]), 'a leader\'s is 1.4 times the size');
   assert.deepEqual({ ...PONG }, { gap: 0.2, alive: 3, cheap: 2 });
   assert.ok(PRELOAD.includes('퐁'), '퐁 is painted with the rest, once');
@@ -667,7 +667,7 @@ test('3.6.0 \'퐁!\' over a fall the hero\'s hand made, none over a tower\'s; at
   assert.equal(pongStyle({ type: 'kill', by: 'hero', boss: false, decoy: true }), null, 'a frost fox\'s look-alike is no kill');
   const ns = numbers();
   assert.equal(ns.pong(1, 0, 1, 0), true);
-  assert.deepEqual(words(ns).map(l => [l.text, l.style, l.size]), [['퐁!', 'pong', 30]]);
+  assert.deepEqual(words(ns).map(l => [l.text, l.style, l.size]), [['퐁!', 'pong', 22]]);
   assert.equal(ns.pong(2, 3, 1, 0), false, 'not within 0.2 s of the last');
   ns.update(0.2); assert.equal(ns.pong(2, 3, 1, 0), true);
   ns.update(0.2); assert.equal(ns.pong(3, 6, 1, 0), true);
@@ -679,7 +679,7 @@ test('3.6.0 \'퐁!\' over a fall the hero\'s hand made, none over a tower\'s; at
   // A leader's gold one shows whatever the white ones are doing.
   assert.equal(ns.pong(9, 0, 4, 0, true), true);
   const gold = words(ns).find(l => l.style === 'pongBig');
-  assert.deepEqual([gold.text, gold.size], ['퐁!', 42]);
+  assert.deepEqual([gold.text, gold.size], ['퐁!', 31]);
   // Once the first has risen away (FEEL.numberLife), another may come.
   ns.update(0.3); words(ns);
   assert.equal(ns.pong(5, 12, 1, 0), true);

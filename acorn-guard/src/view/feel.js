@@ -122,42 +122,42 @@ export const PARTICLE_PROFILE = {
   // 3.4.0 straw from a toppling scarecrow (a 0.3 m bunch at size 1).
   straw: [0.9, 0.9, 6],
 };
-// v3.0.7 pairings (SYNERGY in constants.js): the number of a hit that a partner tower made stronger wears the pairing's word,
+// v3.0.7 pairings (SYNERGY in constants.js): the number of a hit that a partner tower made stronger wears the pairing's icon (5.0.0; it was a word),
 // colour and size, and the hit throws sparks of the same colour (view/index.js). Keys are data/synergies.js ids.
 export const SYNERGY_HIT = {
-  shock: { word: '감전! ', color: '#86e6ff', size: 25 },
-  sting: { word: '방어↓ ', color: '#ffb347', size: 25 },
-  flip: { word: '약점! ', color: '#c7ecff', size: 25 },
-  shatter: { word: '깨짐! ', color: '#e4f8ff', size: 26 },
+  shock: { word: '⚡', color: '#86e6ff', size: 20 },
+  sting: { word: '↓', color: '#ffb347', size: 20 },
+  flip: { word: '◎', color: '#c7ecff', size: 20 },
+  shatter: { word: '✦', color: '#e4f8ff', size: 20 },
 };
 export const NUMBER_STYLE = {
-  normal: ['#fff9ee', 22],
-  crit: ['#ffda4b', 32],
-  multi: ['#fff082', 38],
-  gold: ['#ffdb54', 34],
-  poison: ['#c3ee70', 17],
+  normal: ['#f7ecd8', 18],
+  crit: ['#ffcf4a', 25],
+  multi: ['#ffe28a', 30],
+  gold: ['#ffd257', 25],
+  poison: ['#b6dc6a', 15],
   // 3.2.0: the ember patch's burn, summed per patch about once a second (the player's own fire, in amber).
-  burn: ['#ffc15a', 23],
+  burn: ['#ffc15a', 19],
   ...Object.fromEntries(Object.entries(SYNERGY_HIT).map(([id, hit]) => [id, [hit.color, hit.size]])),
-  blocked: ['#d5d6d8', 17],
-  bite: ['#ff6b4f', 27],
+  blocked: ['#b4b8c2', 14],
+  bite: ['#ff6b4f', 28],
   // 3.5.0 the guests: a hit the 쇠똥구리's snowball took (❄ N, snow white) and a 지렁이 splitting (둘로!, soil brown).
-  ball: ['#eaf6ff', 21],
-  split: ['#e0a878', 27],
+  ball: ['#eaf6ff', 17],
+  split: ['#e0a878', 21],
   // 3.6.0 손맛 한 방: '퐁!' over an animal the hero's own hand felled (the throw, the log, its fire), and the gold one over a leader's fall.
-  pong: ['#ffffff', 30],
-  pongBig: ['#ffd34b', 42],
+  pong: ['#fff6e4', 22],
+  pongBig: ['#ffd34b', 31],
   // 3.7.0 솔숲: '송진' over a resin spot once a zone (view/zones.js) and '송진!' over the log's aim on one (view/log-aim.js), in pine amber.
-  resin: ['#ffbe4d', 36],
-  resinAim: ['#ffd06a', 30],
+  resin: ['#ffbe4d', 26],
+  resinAim: ['#ffd06a', 24],
   // 3.8.0 봄숲: '여울' over a shallows band once a stage or zone (view/zones.js) and '첨벙!' over the 수달 대장 when a dive fails (it is wet).
-  shallows: ['#a6e6ff', 36],
-  splash: ['#d2f1ff', 34],
+  shallows: ['#a6e6ff', 26],
+  splash: ['#d2f1ff', 27],
   // 4.0.0 the 큰뿔 사슴 put down.
-  thud: ['#ffe2b0', 34],
+  thud: ['#ffe2b0', 27],
   // 3.9.0 꽃밭: '꽃' over the bushes once a stage or zone and '냠냠' over a bush holding bodies (at most once per ZONE.flower.yum s), in petal pink.
-  flower: ['#ffb3d9', 36],
-  yum: ['#ffd1e8', 26],
+  flower: ['#ffb3d9', 26],
+  yum: ['#ffd1e8', 20],
 };
 const unit = (v) => Math.max(0, Math.min(1, Number(v)));
 export class Feel {

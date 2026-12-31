@@ -230,23 +230,23 @@ const stubCanvas = () => ({ width: 1, height: 1, getContext: () => ({ clearRect(
 const labels = ns => { ns.update(0.016); ns.draw(); return ns.snapshot().filter(l => l.style !== 'star'); };
 const numbers = () => { const ns = new Numbers(null, { project: (x, y, z, out) => Object.assign(out, { x: 100 + x, y: 300 + y * 10 - z, onScreen: true }) }, true, stubCanvas); ns.resize(390, 844); return ns; };
 
-test('치명! keeps the pairing word: "치명! 방어↓ 6702" in the crit\'s size and colour, for every pairing', () => {
+test('a crit keeps the pairing icon: "↓6702!" in the crit\'s size and colour, for every pairing', () => {
   for (const [syn, hit] of Object.entries(SYNERGY_HIT)) {
     const ns = numbers(), event = { crit: true, syn, blocked: false, resist: false, dtype: 'phys' };
     assert.equal(hitStyle(event), 'crit', 'a crit stays a crit');
     assert.equal(synOf(event), syn);
     ns.add(1, 6702, 0, 1, 0, hitStyle(event), false, 0, false, false, false, undefined, synOf(event));
     const [label] = labels(ns);
-    assert.equal(label.text, '치명! ' + hit.word + '6702', syn);
+    assert.equal(label.text, hit.word + '6702!', syn);
     assert.equal(label.style, 'crit');
     assert.equal(label.size, Math.round(NUMBER_STYLE.crit[1] * 0.83), 'the crit\'s own size');
   }
   const plain = numbers();
   plain.add(1, 6702, 0, 1, 0, 'crit', false, 0, false, false, false, undefined, null);
-  assert.equal(labels(plain)[0].text, '치명! 6702', 'a crit no pairing helped says only 치명!');
+  assert.equal(labels(plain)[0].text, '6702!', 'a crit no pairing helped is the number and its mark');
   const sting = numbers();
   sting.add(1, 22, 0, 1, 0, 'sting', false, 0, false, false, false, undefined, 'sting');
-  assert.equal(labels(sting)[0].text, '방어↓ 22', 'a hit that is not a crit says its pairing as before');
+  assert.equal(labels(sting)[0].text, '↓22', 'a hit that is not a crit says its pairing as before');
 });
 
 test('hits that merge into one number keep the crit and the pairing word whichever came first', () => {
@@ -256,12 +256,12 @@ test('hits that merge into one number keep the crit and the pairing word whichev
       if (kind === 'crit') ns.add(7, 100, 0, 1, 0, 'crit', false, 0, false, false, false, undefined, 'sting');
       else ns.add(7, 20, 0, 1, 0, 'sting', false, 0, false, false, false, undefined, 'sting');
     }
-    assert.equal(labels(ns)[0].text, '치명! 방어↓ 120', order.join('+'));
+    assert.equal(labels(ns)[0].text, '↓120!', order.join('+'));
   }
   const mixed = numbers();
   mixed.add(7, 100, 0, 1, 0, 'crit', false, 0, false, false, false, undefined, null);
   mixed.add(7, 20, 0, 1, 0, 'shock', false, 0, false, false, false, undefined, 'shock');
-  assert.equal(labels(mixed)[0].text, '치명! 감전! 120', 'a crit and a pairing hit merged: both words');
+  assert.equal(labels(mixed)[0].text, '⚡120!', 'a crit and a pairing hit merged: both marks');
 });
 
 test('the style of one explosion\'s total does not depend on the order its victims were hit in (two pairings pick by a fixed rank)', () => {
@@ -280,8 +280,8 @@ test('the style of one explosion\'s total does not depend on the order its victi
     assert.equal(one.text, two.text, a[0] + ' + ' + b[0]);
     assert.equal(one.style, two.style);
   }
-  assert.equal(total([victims[2], victims[1]]).text, '방어↓ 200', 'a shredded beetle and a plain mouse in one shell: the word is kept');
-  assert.equal(total([victims[1], victims[2]]).text, '방어↓ 200', 'and the other way round');
+  assert.equal(total([victims[2], victims[1]]).text, '↓200', 'a shredded beetle and a plain mouse in one shell: the word is kept');
+  assert.equal(total([victims[1], victims[2]]).text, '↓200', 'and the other way round');
   assert.equal(total([victims[0], victims[0]]).style, 'blocked', 'blocked when every victim was blocked');
   assert.equal(total([victims[0], victims[1]]).style, 'normal', 'an ordinary victim lifts it');
   assert.ok(total([victims[0], victims[0]]).text.startsWith('\u{1F6E1}'), 'and then the shield mark stays');
@@ -290,7 +290,7 @@ test('the style of one explosion\'s total does not depend on the order its victi
   const ns = numbers(), blast = { x: 0, z: 0, r: 3 };
   ns.addBlast(blast, 300, 1, 'crit', false, 1000, false, null);
   ns.addBlast(blast, 300, 1, 'crit', false, 1000, false, 'sting');
-  assert.equal(labels(ns)[0].text, '치명! 방어↓ 600');
+  assert.equal(labels(ns)[0].text, '↓600!');
   // The rank behind it: crit, then a pairing, then ordinary (a venom tick too), then blocked; no pairing loses to any.
   assert.ok(styleRank('crit') > styleRank('sting') && styleRank('sting') > styleRank('normal') && styleRank('normal') > styleRank('blocked'));
   assert.equal(styleRank('poison'), styleRank('normal'));
@@ -632,5 +632,5 @@ test('3.5.0 a worm\'s split prints 둘로! and a snowball\'s hit prints ❄ N, b
   assert.deepEqual(labels(beetle).map(l => l.text).sort(), ['❄ 15', '7'].sort());
   assert.ok(beetle.pool.find(n => n.active && n.style === 'ball').priority > beetle.pool.find(n => n.active && n.style === 'normal').priority);
   beetle.add(3, 9, 0, 1, 0, 'crit', false, 50);
-  assert.deepEqual(labels(beetle).map(l => l.text).sort(), ['❄ 15', '치명! 16'].sort(), 'a crit on the body joins the body\'s number');
+  assert.deepEqual(labels(beetle).map(l => l.text).sort(), ['❄ 15', '16!'].sort(), 'a crit on the body joins the body\'s number');
 });

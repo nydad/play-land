@@ -50,7 +50,7 @@ export const V5_GROW = deep({
   brace: { cost: [0.12, 0.25, 1], power: 0.1, range: 0.06, tall: 0.06, climb: { max: 10, power: 0.08, grow: 1.35 } },
   // §1.6 완성형의 첫 발과 2단의 신바람. 5.2.0: 진화하고 after초 뒤, 사거리 안에 놈이 있으면 soon초 안에 그 자리에서 쏜다. 없으면 처음 들어오는 떼를 기다린다: 작은 놈이 crowd마리면 곧, some마리면 settle초, 그보다 적으면 hold초까지 모은다.
   // 들판에 놈이 있는데 lost초 동안 아무도 안 들어오면 제일 가까운 떼(반지름 far)로 날아간다.
-  debut: { after: 0.9, soon: 1.8, crowd: 14, some: 5, settle: 1.2, hold: 6, lost: 20, far: 6, big: 0.25, boss: 0.03, second: { time: 5, haste: 1.5 }, tall: 1.25, height: 3.4 },
+  debut: { after: 0.9, soon: 1.8, crowd: 14, some: 5, settle: 1.2, hold: 6, lost: 45, far: 6, big: 0.25, boss: 0.03, second: { time: 5, haste: 1.5 }, tall: 1.25, height: 3.4 },
   // §1.7 통나무: 그 판 점수 합의 share면 한 번 찬다.
   log: { share: 0.15, elite: 0.35, boss: 0.05 },
   // §1.8 전적.

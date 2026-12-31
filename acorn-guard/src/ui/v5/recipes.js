@@ -17,7 +17,7 @@ const ROWS = {
   queen: row('hive', '여왕벌집', 2), legion: row('hive', '벌떼 군단', 3, 'queen', 'fountain', '젖은 적의 독이 두 배 오래 간다'),
   hornet: row('hive', '말벌집', 2), venom: row('hive', '치명독', 3, 'hornet', 'sling', '이어진 새총이 그놈을 노리고 치명 +15%'),
   storm: row('shroom', '뇌우', 2), skybolt: row('shroom', '낙뢰', 3, 'storm', 'dandelion', '첫 번개가 새도 노린다'),
-  coil: row('shroom', '전하', 2), overload: row('shroom', '과전류', 3, 'coil', 'scarecrow', '표식 걸린 놈부터 치고 보스도 0.8초 멈춘다'),
+  coil: row('shroom', '전하', 2), overload: row('shroom', '과전류', 3, 'coil', 'scarecrow', '표식 걸린 놈부터 치고 우두머리도 0.8초 멈춘다'),
   lens: row('mirror', '집광경', 2), sunlance: row('mirror', '태양창', 3, 'lens', 'scarecrow', '표식 걸린 놈에게는 열이 안 식는다'),
   prism: row('mirror', '분광경', 2), spectrum: row('mirror', '칠색광', 3, 'prism', 'hive', '독 든 적에게 +25%'),
   skyburst: row('dandelion', '천공포', 2), petalfall: row('dandelion', '낙화', 3, 'skyburst', 'cannon', '폭발 +35%, 땅 떼에도 온전히 든다'),

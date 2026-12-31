@@ -90,7 +90,7 @@ const ROWS = {
         row: shot(92, 0.7, 7, { chains: 1, stun: 0.4, splash: 0.3, prey: { elite: 2.4, healer: 1.9 } }) },
       skybolt: { name: '낙뢰', from: 'storm', partner: 'dandelion', desc: '6초마다 제일 튼튼한 놈에게 벼락이 친다', resoText: '첫 번개가 새도 노린다',
         row: shot(104, 0.95, 7.6, { chains: 7, jump: 3.4, prey: { fast: 1.4, rolling: 1.6, boss: 0.7 } }), ability: { id: 'bolt', timed: true, every: 6, mul: 5, reach: 1.5 }, reso: { air: true } },
-      overload: { name: '과전류', from: 'coil', partner: 'scarecrow', desc: '기절이 둘에게 더 튄다', resoText: '표식 걸린 놈부터 치고 보스도 0.8초 멈춘다',
+      overload: { name: '과전류', from: 'coil', partner: 'scarecrow', desc: '기절이 둘에게 더 튄다', resoText: '표식 걸린 놈부터 치고 우두머리도 0.8초 멈춘다',
         row: shot(440, 0.63, 7.5, { chains: 1, jump: 3, stun: 0.6, splash: 0.3, prey: { swarm: 0.35, fast: 0.75, elite: 2.5, healer: 1.9 } }), ability: { id: 'overcharge', chains: 2, boss: 0.4, falloff: 0.2 }, reso: { marked: true, boss: 0.8 } },
     } },
   mirror: {

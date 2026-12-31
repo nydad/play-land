@@ -37,7 +37,7 @@ export const T = Object.freeze({
   game: '도토리 수비대', chapter: '다섯 번째 가을', play: '지킨다', resume: n => '이어서 ' + n + '스테이지', past: '지난 이야기', pastSub: '1부 · 봄숲 · 끝없는 숲',
   stages: '어디를 지키나', locked: '앞을 깨야 열린다', best: n => '곳간 ' + n, start: '시작', back: '뒤로', settings: '설정',
   next: '다음', after: '그다음', call: '부르기', callNow: '지금 부른다', last: '마지막 웨이브', secs: n => n + '초',
-  build: '빈 터', buildHere: '짓기', evolve: '진화', look: '살펴보기', first: '첫 초소 -20%', pickOne: '초소를 고른다',
+  build: '빈 터', buildHere: '짓기', evolve: '진화', look: '살펴보기', first: '첫 초소 -20%', pickOne: '초소를 고른다', siteHint: '선으로 이어진 이웃',
   beats: '강하다', loses: '약하다', loseLine: '잃는 것', links: '이음', noLinks: '이어진 초소가 없다', partner: '짝', near: '곁에 있다', far: '곁에 없다', nearRaw: '아직 1단이다',
   confirm: name => by(name) + ' 진화', confirmBuild: name => name + ' 짓기', finale: '완성형', only: '맵에 하나뿐이다', reso: '공명', resoRest: '공명 쉼', sell: '팔기', sellSure: '정말 판다',
   full: '다 자랐다', boost: '대장이 받친다', recipe: '여는 법', taken: '이미 다른 터에 있다',

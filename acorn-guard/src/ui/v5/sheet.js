@@ -49,8 +49,9 @@ export function makeSheet(root, { command, getSim, getState, onPreview, onClose,
         b.setAttribute('aria-label', [r.name, '도토리 ' + won(r.cost), r.first && T.first, r.reso.length && T.reso].filter(Boolean).join(' · '));
         grid.append(b);
       });
+      if (rows.some(r => r.first)) grid.append(h('p', 'v-legend', h('i', 'v-first'), T.first));
       const more = h('div', 'v-kind-more');
-      if (!cur) more.append(h('p', 'v-hint', T.pickOne), h('div', 'v-links', ...(linked.length ? linked.map(id => linkChip(s, id)) : [h('span', 'v-link none', T.noLinks)])));
+      if (!cur) more.append(h('p', 'v-job', T.siteHint), h('div', 'v-links', ...(linked.length ? linked.map(id => linkChip(s, id)) : [h('span', 'v-link none', T.noLinks)])));
       else {
         more.append(h('p', 'v-job', cur.job), h('div', 'v-tag-row', tags(cur.beats, 'good', T.beats), tags(cur.loses, 'bad', T.loses)));
         const list = h('div', 'v-links');
@@ -66,7 +67,8 @@ export function makeSheet(root, { command, getSim, getState, onPreview, onClose,
     })) node.dataset.mode = 'build';
     const short = cur && !cur.affordable;
     rebuild(foot, 'b' + (cur ? cur.family + cur.cost + cur.first + (short ? cur.short : '') : ''), () => {
-      if (!cur) return [];
+      // The button keeps its place before anything is picked, so a card never jumps from under the finger.
+      if (!cur) return [h('p', 'v-go idle', T.pickOne)];
       const b = press(h('button', 'v-go', h('span', '', short ? BLOCK.money(cur.short) : T.confirmBuild(cur.name)), cur.first && !short && h('em', '', T.first), price(cur.cost, short)), () => tapKind(cur.family, true));
       if (short) b.setAttribute('aria-disabled', 'true');
       return [b];
@@ -142,7 +144,7 @@ export function makeSheet(root, { command, getSim, getState, onPreview, onClose,
     const cur = rows.find(r => r.id === spend.picked) ?? null;
     rebuild(foot, 't' + (cur ? cur.id + cur.cost + cur.reason + cur.short : rows.length ? 'pick' : ''), () => {
       if (!rows.length) return [];
-      if (!cur) return [h('p', 'v-hint', '하나를 고른다. 되돌릴 수 없다')];
+      if (!cur) return [h('p', 'v-go idle', '하나를 고른다. 되돌릴 수 없다')];
       const why = cur.ok ? null : (BLOCK[cur.reason]?.(won(cur.short)) ?? rejectWord(cur.reason));
       const b = press(h('button', 'v-go', h('span', '', why ?? T.confirm(cur.name)), price(cur.cost, cur.reason === 'money')), () => tapForm(cur));
       if (why) b.setAttribute('aria-disabled', 'true');

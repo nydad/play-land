@@ -44,7 +44,7 @@ export function makeWorldLayer(root, project) {
     }
     for (const q of near) {
       const at = project(q.x, 0, q.z + 1.15); if (!at || at.behind) continue;
-      const n = links.take(); put(n, Math.max(34, Math.min(w - 34, at.x)), Math.max(box.top, Math.min(box.bottom, at.y)));
+      const n = links.take(); put(n, Math.max(34, Math.min(w - 34, at.x)), Math.max(box.top, Math.min(box.bottom - 22, at.y)));
       label(n.lastChild, q.text); flag(n, 'reso', q.reso); flag(n, 'empty', q.empty);
     }
     // A thief runs home: its pin rides over it, or waits on the screen's edge with an arrow. At most five, the closest to its burrow first.

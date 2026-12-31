@@ -10,7 +10,7 @@ from fontTools import subset
 from fontTools.ttLib import TTFont
 
 game = Path(__file__).resolve().parents[1]
-sources = [game / "index.html", game / "src/data/enemies.js", game / "src/ui/v5.css",
+sources = [game / "index.html", game / "docs/V5.md", game / "src/data/enemies.js", game / "src/ui/v5.css",
            *sorted((game / "src/ui/v5").glob("*.js")), *sorted((game / "src/data/v5").glob("*.js"))]
 text = "".join(p.read_text(encoding="utf-8") for p in sources if p.exists())
 wanted = set(range(32, 127)) | {ord(c) for c in text if ord(c) > 126}

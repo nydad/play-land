@@ -123,7 +123,9 @@ function decalMaterial() {
     fragmentShader: `varying vec2 v;varying vec3 mark,tint;
       void main(){float r=length(v),aa=max(.008,fwidth(r));if(r>=1.)discard;
       float alpha=1.-smoothstep(1.-aa,1.,r);
-      if(mark.x>0.)alpha*=smoothstep(mark.x-aa,mark.x+aa,r);else alpha*=1.-smoothstep(.28,1.,r);
+      if(mark.x>.01)alpha*=smoothstep(mark.x-aa,mark.x+aa,r);
+      // 5.0.0 a filled area (inner about 0.001) is a rim with a thin inside, so what stands in it still shows.
+      else if(mark.x>0.)alpha*=.34+.5*r*r*r;else alpha*=1.-smoothstep(.28,1.,r);
       if(mark.y<1. && fract(atan(v.x,-v.y)/6.2831853+1.)>mark.y)discard;
       if(mark.y>1.5 && fract(atan(v.x,-v.y)/6.2831853*mark.y)>.55)discard;
       gl_FragColor=vec4(tint,alpha*mark.z);

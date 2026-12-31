@@ -7,7 +7,9 @@ import { ear, stamp, cutout } from './details.js';
 // 3.1.3 hero looks (3.2.0: stage 0 to 6 at levels 1, 5, 10, 15, 20, 25, 29). The hero level and the season add parts on extra
 // joints of the same skinned mesh and the same enamel material, so they cost no draw call. A part is shown by
 // scaling its joint 1 and hidden by scaling it 0 (a hidden joint collapses its vertices to a point).
-const RED='#d63a48', SNOW='#f6fbff', SNOW_SHADE='#d6e6f2', CAPE='#4a9a52', GLINT='#ffd86a', ICE='#8ec5ef', FUR='#f1f5f8';
+// 5.0.0: a deep slate-blue scarf and a brass helmet; leaner, with a smaller head (HEAD_SCALE; view/village.js draws the whole figure taller than wide).
+const SCARF='#2f6fa8', HEAD_SCALE=[.93,.83,.93];
+const RED='#a9323c', SNOW='#f6fbff', SNOW_SHADE='#d6e6f2', CAPE='#4a9a52', GLINT='#ffd86a', ICE='#8ec5ef', FUR='#f1f5f8';
 const POP=.55, POSE=1.3, HOP=.5, OVERSHOOT=1.70158;
 // easeOutBack: 0 to 1 with a small overshoot, so a new part pops onto the hero.
 const pop=u=>1+(OVERSHOOT+1)*(u-1)**3+OVERSHOOT*(u-1)**2;
@@ -25,13 +27,13 @@ function helmet(p) {
   const hat=group(p,0,.147,-.02);
   hat.rotation.x=-.17;
   hat.scale.z=.86;
-  profile(hat,'#936047',0,0,0,[[0,-.01],[.394,-.012],[.403,.034],[.38,.115],[.313,.19],[.203,.246],[.074,.269],[0,.268]],20);
+  profile(hat,'#9c7238',0,0,0,[[0,-.01],[.394,-.012],[.403,.034],[.38,.115],[.313,.19],[.203,.246],[.074,.269],[0,.268]],20);
   profile(hat,P.gold,0,0,0,[[.387,-.021],[.413,-.011],[.415,.017],[.4,.028]],20,MAT.metal);
   for(let j=0;j<2;j++) for(let i=0;i<10;i++){
     const angle=(i+j*.5)*TAU/10, rr=j ? .330 : .391;
     const scale=group(hat,rr*Math.sin(angle),j ? .166 : .08,rr*Math.cos(angle));
     scale.rotation.set(-(.35+j*.35),angle,0,'YXZ');
-    cutout(scale,j ? '#b68051' : '#80513b',[[-.108,.034],[-.088,-.014],[0,-.055],[.088,-.014],[.108,.034],[0,.052]],.026);
+    cutout(scale,j ? '#cf9f52' : '#86602f',[[-.108,.034],[-.088,-.014],[0,-.055],[.088,-.014],[.108,.034],[0,.052]],.026);
   }
   sweep(hat,P.barkDark,[[0,.245,0,.046,.044],[.021,.321,-.019,.040,.038],[.07,.354,-.035,.028,.027]],8);
 }
@@ -229,19 +231,20 @@ function buildHero(){
     ear(head,s*.266,.145,-.033,.209,P.furShade).rotation.z=-s*.22;
     const cheek=oval(head,P.cream,s*.116,-.074,.188,.185,.137,.139,12,7);
     cheek.rotation.z=s*.12;
-    stamp(head,P.cheek,s*.237,-.066,.299,.050,.029,s*.58);
   }
-  eyes(head,.160,.047,.256,.065);
+  eyes(head,.158,.050,.260,.056);
+  // A level brow: the leader of a siege, still the same squirrel.
+  for(const s of sides) oval(head,'#7d3a24',s*.160,.122,.272,.074,.020,.036,8,4).rotation.z=s*.16;
   oval(head,P.barkDark,0,-.013,.314,.060,.043,.037);
   for(const s of sides) {
     sweep(head,'#995f49',[[0,-.04,.320,.009,.008],[s*.009,-.064,.321,.011,.009],[s*.039,-.071,.32,.01,.008],[s*.061,-.061,.321,.005,.005]],5,[0,1,0]);
   }
   helmet(head);
   const scarfBlue=joint(body,'scarfBlue',...SCARF_AT), scarfRed=joint(body,'scarfRed',...SCARF_AT);
-  scarfCollar(scarfBlue,P.scarf);
+  scarfCollar(scarfBlue,SCARF);
   scarfCollar(scarfRed,RED,16,6);
   const scarf=joint(body,'scarf',...SCARF_TAIL_AT), scarfRedTail=joint(body,'scarfRedTail',...SCARF_TAIL_AT);
-  scarfTail(scarf,P.scarf);
+  scarfTail(scarf,SCARF);
   scarfTail(scarfRedTail,RED);
   const tail=joint(body,'tail',0,.275,-.163);
   // Overlapping tapered tufts keep the curl closed at both animated pivots.
@@ -324,6 +327,7 @@ function buildHero(){
   parts.acornPin=joint(body,'acornPin',...PIN_AT);
   parts.acornPin.rotation.set(-.2,.28,0);
   buildPin(parts.acornPin);
+  head.scale.set(...HEAD_SCALE);
   bake(root);
   pack(root);
   return {root,parts};

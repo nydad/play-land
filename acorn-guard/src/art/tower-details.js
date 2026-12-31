@@ -17,7 +17,7 @@ export function guard(p,x,y,z,s) {
   oval(g,P.fur,0,.48,.015,.223,.191,.179);
   for(const side of sides) ear(g,side*.14,.57,-.025,.094,P.fur).rotation.z=-side*.24;
   oval(g,P.cream,0,.43,.135,.16,.099,.081);
-  face(g,.088,.495,.166,.039);
+  for(const s of sides) stamp(g,P.eye,s*.088,.495,.166,.034,.040,s*.43,7);
   oval(g,P.eye,0,.458,.214,.033,.026,.022,6,3);
   oval(g,P.teal,0,.61,-.014,.194,.06,.161);
   oval(g,P.furShade,.135,.25,-.12,.114,.198,.113).rotation.z=-.44;

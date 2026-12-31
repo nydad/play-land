@@ -107,7 +107,7 @@ export class Village {
     this.hero = this.batches.attach(this.assets.rig('makeHero'), 'hero');
     this.barn = this.batches.attach(this.assets.rig('makeBarn'), 'barn');
     this.hero.rig.root.rotation.y = s.hero.yaw;
-    this.hero.rig.root.scale.setScalar(1.35);
+    this.hero.rig.root.scale.set(1.29, 1.47, 1.29);
     this.barn.rig.root.position.set(s.barn.x, 0, s.barn.z);
     for (const p of s.plots) if (p.high) this.high.add(p.id);
   }

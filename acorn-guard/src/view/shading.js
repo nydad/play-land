@@ -7,7 +7,7 @@
 //   AG_GROUND   the ground keeps its own values (terrain.js)
 import * as THREE from 'three';
 
-export const SCENERY_TONE = Object.freeze({ keep: 0.80, r: 0.58, g: 0.56, b: 0.46 });
+export const SCENERY_TONE = Object.freeze({ keep: 0.68, r: 0.54, g: 0.53, b: 0.47 });
 
 const MARK = '/* AG shading */';
 const chunk = /* glsl */ `${MARK}

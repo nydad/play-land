@@ -13,7 +13,8 @@ export const PONG = Object.freeze({ gap: 0.2, alive: 3, cheap: 2 });
 // 5.0.0 combat hierarchy: at most this many numbers are drawn at once, the most telling first (a bite, a purchase, a leader's or a critical hit, then the
 // ordinary ones by size); the rest keep summing unseen. A number that is up stays up while its rank holds, and one that missed its moment
 // (NUMBER_LATE s after its last hit) does not turn up late.
-export const NUMBER_ROOM = Object.freeze({ phone: 5, desk: 9 });
+// Of those, `plain` may be ordinary hits and one may be a hit that barely worked (⊘ or the shield).
+export const NUMBER_ROOM = Object.freeze({ phone: 5, desk: 9, plain: 3, weak: 1 });
 const NUMBER_LATE = 0.22;
 const rgbs = new Map();
 // A CSS hex colour as sRGB floats: the label shader writes them to the canvas as they are, as the 2D canvas did.
@@ -254,7 +255,7 @@ export class Numbers {
     this.turn = (this.turn | 0) + 1;
     this.projectStars();
     for (let i = 0; i < this.visibleStars; i++) this.drawStar(this.projectedStars[i]);
-    let placed = 0;
+    let placed = 0, plain = 0, weak = 0;
     const room = this.cheap ? NUMBER_ROOM.phone : NUMBER_ROOM.desk;
     // Place the bite, purchase and critical labels first so the swarm is displaced around them.
     for (let rank = 7; rank >= 0; rank--) {
@@ -271,8 +272,12 @@ export class Numbers {
         }
         const v = this.camera.project(n.x, n.y, n.z, this.screen);
         if (!v.onScreen) continue;
-        if (placed >= room || (n.damage && !n.seen && this.clock - n.popped > NUMBER_LATE)) { n.seen = false; continue; }
+        const dull = n.damage && !n.boss && (n.resist || n.blocked), minor = n.damage && priority === 0;
+        if (placed >= room || (this.cheap && ((dull && weak >= NUMBER_ROOM.weak) || (minor && plain >= NUMBER_ROOM.plain))) ||
+          (n.damage && !n.seen && this.clock - n.popped > NUMBER_LATE)) { n.seen = false; continue; }
         n.seen = true;
+        if (dull) weak++;
+        if (minor) plain++;
         if (n.dirty || n.version !== this.atlas.version) this.label(n);
         const popAge = n.popped === n.born ? k : (this.clock - n.popped) / FEEL.numberLife;
         const scale = this.calm ? 1 : popAge < 0.12

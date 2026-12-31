@@ -209,7 +209,7 @@ export function makeScreens(overlay, game, api) {
     const forest=titleData?.endless;
     if(forest?.unlocked) endlessButtons(forest.save,title,true);
     else if(titleData) panel.append(el('small','ag-title-lock','끝없는 숲 · '+SPRING_TEXT.endlessLocked));
-    const winter=(waiting && !titleData?.winterDone ? goButton : button)(SPRING_TEXT.winter,winterStory);
+    const winter=(waiting && !titleData?.winterDone ? goButton : button)(api.home ? SPRING_TEXT.winterName : SPRING_TEXT.winter,winterStory);
     if(waiting && !titleData?.winterDone) winter.dataset.initial='';
     if(titleData?.saveInfo) winter.append(el('small','','스테이지 '+titleData.saveInfo.chapter+' · 이어 하기'));
     panel.append(winter);

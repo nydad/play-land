@@ -42,7 +42,7 @@ async function exercise(page) {
 
   await page.goto(origin);
   // 3.8.0 봄숲: 2부 is the title's big button; 1부's 새로 시작 and 이어 하기 sit behind '지난 이야기 · 겨울 곳간'.
-  const winter = () => page.getByRole('button', { name: /^지난 이야기 · 겨울 곳간/ });
+  const winter = () => page.getByRole('button', { name: /겨울 곳간/ });
   await winter().waitFor();
   await page.locator('.ag-logo-img').waitFor({ state: 'visible' });
   await shot('title-portrait');

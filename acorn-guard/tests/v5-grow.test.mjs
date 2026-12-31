@@ -349,6 +349,14 @@ test('추락 주의: 하늘에서 죽은 새가 땅의 놈을 친다. 나는 놈
     assert.ok(seen.some(e => e.type === 'kill' && e.id === bird.id)); assert.equal(told(seen, 'birdfall').length, 1); const hits = by(seen, low.id); assert.equal(hits.length, 1); assert.ok(Math.abs(hits[0].dmg - K() * k) < 0.1); assert.equal(by(seen, high.id).length, 0);
   }
 });
+test('정예는 정전기까지 겹쳐도 비법 한 번에 K의 두 배까지만 깎인다', () => {
+  const low = elite => {
+    const sim = start({ waves: [[g('beetle', 1, 1, { ...far, elite }), g('crow', 1, 1, { hpScale: 1 })], wall] }), s = sim.state; build(sim, 'D', 'shroom'); hold(sim, 'birdfall', 2); hold(sim, 'static', 2); sim.cmd({ type: 'callWave' }); run(sim, 3, park);
+    const low = s.enemies.find(e => e.type === 'beetle'), bird = s.enemies.find(e => e.type === 'crow'), d = reach(sim, 'D'), hold2 = st => { low.d = d; if (bird.hp > 0) bird.d = d; };
+    let hits = []; run(sim, 6, st => { hold2(st); park(st); bird.hp = bird.maxHp; }); hits = by(run(sim, 3, st => { hold2(st); if (bird.hp > 0) { bird.hp = Math.min(bird.hp, 0.01); st.hero.x = bird.x + 1; st.hero.z = bird.z; } }), low.id); assert.equal(hits.length, 1); return hits[0].dmg / K(s.hero.level);
+  };
+  assert.ok(Math.abs(low(false) - 3.4) < 0.02); assert.ok(Math.abs(low(true) - 2) < 0.02);
+});
 test('끈끈한 덫: 덫이 터진 자리에 꿀이 2초(3초) 남는다', () => {
   for (const [rank, time] of [[1, 2], [2, 3], [0, 0]]) {
     const sim = start({ waves: [[g('raccoon', 4, 1, far)], wall] }), s = sim.state; build(sim, 'D', 'trap'); if (rank) hold(sim, 'trapjam', rank); sim.cmd({ type: 'callWave' }); let most = 0, slow = 0; const seen = run(sim, 40, st => { park(st); most = Math.max(most, st.pools.length); for (const p of st.pools) assert.deepEqual([p.r, p.dur, p.trail, p.jam], [1.4, time, true, true]); slow = Math.max(slow, ...st.enemies.map(e => e.slow)); });
@@ -359,8 +367,8 @@ test('끈끈한 덫: 덫이 터진 자리에 꿀이 2초(3초) 남는다', () =>
 // ---- 완성형의 첫 발, 2단의 신바람, 보스 ----
 test('완성형의 첫 발: 사거리 안의 작은 놈이 다 쓰러지고 큰 놈은 12%, 보스는 2%. 무르기가 닫히고 같은 완성형은 한 번뿐이다', () => {
   const sim = start({ waves: [[g('raccoon', 1, 1, far), g('boar', 1, 1, { ...far, delay: 0.3 }), g('mouse', 30, 0.05, { ...far, delay: 0.6 })], wall] }), s = sim.state; build(sim, 'E', 'fountain', 'frost'); const t = build(sim, 'D', 'cannon', 'mortar'), keep = st => { for (const e of st.enemies) if (e.d > 30) e.d = 30; };
-  sim.cmd({ type: 'callWave' }); run(sim, 22, keep); const hp = new Map(s.enemies.map(e => [e.id, e.hp])); assert.equal(s.enemies.filter(e => e.wave === 1).length, 32); put(sim, 'D'); assert.deepEqual(sim.cmd({ type: 'evolve', plotId: 'D', form: 'siege' }), { ok: true }); assert.ok(t.back);
-  assert.ok(!run(sim, 0.85, keep).some(e => e.type === 'debut')); const seen = run(sim, 0.6, keep), first = seen.find(e => e.type === 'debut'); assert.equal(first.towerId, t.id); assert.equal(first.form, 'siege'); assert.ok(first.count >= 12 && first.r > 0); assert.equal(t.back, null); assert.equal(sim.cmd({ type: 'undoEvolve', plotId: 'D' }).reason, 'used');
+  sim.cmd({ type: 'callWave' }); run(sim, 22, keep); const hp = new Map(s.enemies.map(e => [e.id, e.hp])); assert.equal(s.enemies.filter(e => e.wave === 1).length, 32); put(sim, 'D'); assert.deepEqual(sim.cmd({ type: 'evolve', plotId: 'D', form: 'siege' }), { ok: true }); assert.ok(t.back); assert.equal(t.loaded, true, '첫 발을 아껴 두고 있다');
+  assert.ok(!run(sim, 0.85, keep).some(e => e.type === 'debut')); const seen = run(sim, 0.6, keep), first = seen.find(e => e.type === 'debut'); assert.equal(first.towerId, t.id); assert.equal(first.form, 'siege'); assert.ok(first.count >= 12 && first.r > 0); assert.equal(t.back, null); assert.equal(t.loaded, false); assert.equal(sim.cmd({ type: 'undoEvolve', plotId: 'D' }).reason, 'used');
   assert.equal(seen.filter(e => e.type === 'kill' && e.towerId === t.id && e.enemy === 'mouse').length, first.count); assert.ok(t.kills >= first.count);
   for (const [type, share] of [['raccoon', 0.12], ['boar', 0.02]]) { const e = s.enemies.find(x => x.type === type), big = seen.filter(x => x.type === 'hit' && x.id === e.id).map(x => x.dmg).sort((a, b) => b - a)[0]; assert.ok(Math.abs(big / e.maxHp - share) < 0.002, type + big / e.maxHp); assert.ok(hp.get(e.id) > 0); }
   // 팔고 다시 세워도 첫 발은 없다. 다시 불러온 판에서도 없다.

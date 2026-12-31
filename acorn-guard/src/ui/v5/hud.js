@@ -90,7 +90,7 @@ export function makeHud(root, { onPause, onCall, onHoney, onLog, onLook }) {
     visible(boss, live.length > 0); flag(boss, 'pair', live.length > 1);
     bars.forEach((b, i) => {
       const e = live[i]; visible(b.n, !!e); if (!e) { b.id = null; return; }
-      if (b.id !== e.id) { b.id = e.id; b.art.innerHTML = animalArt(e.type); b.fill._w = null; b.marks.replaceChildren(...(PHASE_MARKS[e.type] ?? []).map(x => { const m = h('i'); m.style.left = x * 100 + '%'; m._at = x; return m; })); }
+      if (b.id !== e.id) { b.id = e.id; b.art.innerHTML = animalArt(e.type); b.fill._w = null; const phases = PHASE_MARKS[e.type] ?? [], cracks = V5_GROW.boss.cracks.filter(x => !phases.includes(x)); b.marks.replaceChildren(...[...cracks, ...phases].map(x => { const m = h('i', cracks.includes(x) ? 'crack' : ''); m.style.left = x * 100 + '%'; m._at = x; return m; })); /* 5.1.0: he falls open at the brass ones */ }
       label(b.name, enemyWord(e.type));
       const hp = Math.max(0, Math.min(1, e.hp / e.maxHp)), p = Math.ceil(hp * 100);
       label(b.hp, p + '%'); if (b.fill._w !== p) { b.fill._w = p; b.fill.style.transform = 'scaleX(' + p / 100 + ')'; }
@@ -107,7 +107,7 @@ export function makeHud(root, { onPause, onCall, onHoney, onLog, onLook }) {
     return live.length;
   }
   const api = {
-    call, next, boss,
+    call, next, boss, streak,
     // 5.1.0 a level (the ring rings), a 비법 that just worked (its slot blinks), one just taken, and a step of the run of kills with its pay.
     levelUp(s) { growing(s); again(growth, 'v-up'); },
     flash(id) { again(slotOf(id), 'v-fired'); },

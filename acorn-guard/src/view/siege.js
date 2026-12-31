@@ -158,8 +158,8 @@ export class Siege {
     this.director.ask(full
       ? { grade: 3, key: 'evolve' + e.towerId, ms: 1700, camera: { x: p.x, z: p.z, zoom: 0.93, raise: 0.03, in: 460, hold: 300, out: 450 }, slow: { to: 0.3, hold: 440, back: 200 }, dim: { to: 0.32, in: 110, hold: 420, out: 420 } }
       : { grade: 2, key: 'evolve' + e.towerId, ms: 900, dim: { to: 0.18, in: 100, hold: 380, out: 280 } });
-    // 첫 한 방은 sim이 정말로 쏜다 (debut). 닿을 것이 없어 안 오면 빈 길에 한 번 보여만 준다.
-    if (full) this.demos.push({ id: e.towerId, family: e.family, form: e.form, left: 1.5 });
+    // 첫 한 방은 떼가 들어올 때 sim이 정말로 쏜다 (debut). 그때까지는 v5-grow.js primed가 아껴 둔 것을 보인다. 같은 완성형이 벌써 쏘았으면 빈 길에 한 번 보여만 준다.
+    if (full && !s.towers.find(t => t.id === e.towerId)?.loaded) this.demos.push({ id: e.towerId, family: e.family, form: e.form, left: 1.5 });
   }
   resonance(e, s) {
     const t = s.towers.find(q => q.id === e.towerId), form = V5_FORMS[t?.form];

@@ -53,6 +53,7 @@ export class Numbers {
     this.shown = 0;
     this.cheap = false;
     this.lastPong = -Infinity;
+    this.quiet = null;
   }
   // The overlay scene and camera the view draws after the game scene (empty when nothing is showing).
   get overlay() { return this.quads.scene; }
@@ -129,6 +130,8 @@ export class Numbers {
       boss = false, weight = maxHp > 0 ? Math.min(1, value / maxHp) : 0, syn = null) {
     // 5.0.0: a tick of less than one (poison, embers) is not worth a figure on a v5 board: the bar says it.
     if (this.v5 && value > 0 && value < 1) return false;
+    // 5.1.0: a word stands over this place (hush below): only a leader's figures speak.
+    if (this.quiet && !boss) { if (this.clock >= this.quiet.until) this.quiet = null; else if (Math.hypot(x - this.quiet.x, z - this.quiet.z) < this.quiet.r) return false; }
     const label = style === 'upgrade' || style === 'starUp';
     // 3.5.0 a worm's 둘로! is a word, not an amount: it never merges into the damage of the hits around it.
     // 3.6.0 '퐁!' is a word too, and 3.7.0 솔숲's '송진' and '송진!', and 3.8.0's '여울' and '첨벙!'.
@@ -195,6 +198,12 @@ export class Numbers {
     n.dirty = true;
     return true;
   }
+  // 5.1.0: the figures around a sweep's word or a finale's first shot make room for it (v5-grow.js), for `time` seconds.
+  hush(x, z, r, time) {
+    this.flushBlasts();
+    for (const n of this.pool) if (n.active && !n.boss && Math.hypot(n.x - x, n.z - z) < r) { n.active = false; this.active--; }
+    this.quiet = { x, z, r, until: this.clock + time };
+  }
   label(n) {
     n.dirty = false;
     const amount = n.damage && n.value < 1 ? Math.round(n.value * 10) / 10 : Math.round(n.value);
@@ -220,6 +229,8 @@ export class Numbers {
     if (word) text = WORDS[n.style] ?? '퐁!';
     if (upgrade) text = 'Lv ' + shown + '!';
     if (starUp) text = '★' + shown + '!';
+    // 5.1.0: the v5 boards write no exclamation mark anywhere.
+    if (this.v5 && text.endsWith('!')) text = text.slice(0, -1);
     // Hordes repeat amounts across many pool slots: the glyph layout of a text is shared (and cached) by the atlas.
     n.text = text;
     n.layout = this.atlas.layout(text);
@@ -331,6 +342,7 @@ export class Numbers {
     return out;
   }
   reset() {
+    this.quiet = null;
     this.starMarks.length = 0;
     this.visibleStars = 0;
     this.labelsShown = 0;

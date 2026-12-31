@@ -58,7 +58,7 @@ export function makeWorldLayer(root, project) {
       }
     }
   }
-  // quiet: tower signs above this line step back while a moment's words stand there.
+  // quiet: tower signs above this line step back while a moment's words stand there, and a word over a place stands below it.
   function frame(s, w, hgt, box, quiet = 0) {
     words.start(); crowds.start(); tags.start(); warns.start(); opens.start(); grounds.start(); links.start(); pins.start(); heads.start(); spots.start(); ghosts.start();
     const inside = at => at && !at.behind && at.x > -40 && at.x < w + 40 && at.y > 40 && at.y < hgt + 30;
@@ -76,7 +76,7 @@ export function makeWorldLayer(root, project) {
       const at = project(q.x, 0, q.z + 1.15); if (!at || at.behind) continue;
       // Off the visible part of the field only a resonance is worth a word at the edge.
       if (!q.reso && (at.x < 0 || at.x > w || at.y < box.top || at.y > box.bottom)) continue;
-      const n = links.take(); put(n, Math.max(34, Math.min(w - 34, at.x)), Math.max(box.top, Math.min(box.bottom - 22, at.y)));
+      const n = links.take(); const half = Math.max(34, 12 + 6.5 * q.text.length); put(n, Math.max(half, Math.min(w - half, at.x)), Math.max(box.top, Math.min(box.bottom - 22, at.y)));
       label(n.lastChild, q.text); flag(n, 'reso', q.reso); flag(n, 'empty', q.empty);
     }
     // The edge of the visible field, on the line from its middle to (at): where a badge waits for something off the screen.
@@ -120,18 +120,19 @@ export function makeWorldLayer(root, project) {
     for (let i = bursts.length; i--;) if (now >= bursts[i].until) bursts.splice(i, 1);
     for (const b of bursts) {
       const at = project(b.x, 1.4, b.z); if (!at || at.behind || !Number.isFinite(at.x)) continue;
-      const n = words.take(), half = Math.min(w / 2, 24 + b.title.length * (b.rank === 3 ? 17 : 13)), y = Math.max(box.top + 48, Math.min(box.words ?? box.bottom - 12, at.y));
+      const n = words.take(), half = Math.min(w / 2, 24 + b.title.length * (b.rank === 3 ? 17 : 13)), y = Math.max(box.top + 48, quiet && quiet + 48, Math.min(box.words ?? box.bottom - 12, at.y));
       // Low on the screen the look button stands at the right edge: the word stops short of it.
-      const right = Math.max(half, w - half - (y > (box.words ?? box.bottom) - 80 ? 56 : 0)); put(n, Math.max(half, Math.min(right, at.x)), y);
+      // High on it the streak's number does.
+      const right = Math.max(half, w - half - (y > (box.words ?? box.bottom) - 80 ? 56 : y - 52 < (box.streak ?? 0) ? 86 : 0)); put(n, Math.max(half, Math.min(right, at.x)), y);
       if (n._b !== b) { n._b = b; n.dataset.rank = b.rank; label(n.firstChild.firstChild, b.over ?? ''); label(n.firstChild.lastChild, b.title); const a = n.firstChild; a.style.setProperty('--ms', b.until - b.at + 'ms'); a.style.animation = 'none'; void a.offsetWidth; a.style.animation = ''; }
     }
     if (crowd && now >= crowd.until) crowd = null;
     if (crowd) {
       const at = project(crowd.x, .4, crowd.z);
       if (at && Number.isFinite(at.x)) {
-        const n = crowds.take(), out = at.behind || at.x < 84 || at.x > w - 84 || at.y < box.top + 20 || at.y > box.bottom - 10; out ? edge(n, at, 94) : put(n, at.x, at.y - 26); flag(n, 'edge', out);
+        const n = crowds.take(), out = at.behind || at.x < 54 || at.x > w - 54 || at.y < box.top + 20 || at.y > box.bottom - 10; out ? edge(n, at, 62) : put(n, at.x, at.y - 26); flag(n, 'edge', out);
         // The arrow stands outside the pill, whichever way it points.
-        if (out) { const a = parseFloat(n.firstChild.style.rotate) * Math.PI / 180, r = Math.round(Math.min(74 / Math.max(.01, Math.abs(Math.cos(a))), 19 / Math.max(.01, Math.abs(Math.sin(a))))); if (n._r !== r) { n._r = r; n.style.setProperty('--r', r + 'px'); } }
+        if (out) { const a = parseFloat(n.firstChild.style.rotate) * Math.PI / 180, r = Math.round(Math.min(48 / Math.max(.01, Math.abs(Math.cos(a))), 18 / Math.max(.01, Math.abs(Math.sin(a))))); if (n._r !== r) { n._r = r; n.style.setProperty('--r', r + 'px'); } }
         rebuild(n.lastChild.firstChild, crowd.enemy, () => pic(animalArt(crowd.enemy))); label(n.lastChild.lastChild, crowd.text);
       }
     }
@@ -140,9 +141,11 @@ export function makeWorldLayer(root, project) {
   }
   // bossTell / bossOpen: which towers are aimed at, until when (the sim's own time).
   function tell(e, s) { if (e.towers?.length || e.move === 'tunnel') tells.set(e.id, { until: s.t + Math.max(.2, e.t ?? 1), towers: e.towers ?? [], stand: e.move === 'tunnel' ? { x: e.x, z: e.z } : null }); else tells.delete(e.id); }
-  // rank 2 or 3 (its size); over: the small line above the word.
-  function burst({ x, z, title, over = '', rank = 2 }) { const at = performance.now(); if (!Number.isFinite(x) || !Number.isFinite(z)) return; bursts.push({ x, z, title, over, rank, at, until: at + BURST_MS[rank] }); if (bursts.length > BURSTS) bursts.shift(); }
-  // rushComing: the mouth it comes from, for as long as the warning runs and a little of the crowd itself.
-  function rush(e, sim) { const p = (sim.map?.paths ?? []).find(p => p.id === e.path)?.points[0]; crowd = p ? { x: p[0], z: p[1], enemy: e.enemy, text: enemyWord(e.enemy) + ' ' + e.count, until: performance.now() + 1000 * ((e.in ?? 4) + 1.5) } : null; }
-  return { burst, rush, mark, frame, tell, untell(id) { tells.delete(id); }, reset() { tells.clear(); bursts.length = 0; crowd = null; words.clear(); crowds.clear(); traits = []; marks = []; near = []; lit = []; past = []; thing = null; readyAt = 0; for (const p of [tags, warns, opens, grounds, links, pins, heads, spots, ghosts]) p.clear(); } };
+  // rank 2 or 3 (its size); over: the small line above the word: a finale's first shot, which takes the place of the words before it.
+  function burst({ x, z, title, over = '', rank = 2 }) { const at = performance.now(); if (!Number.isFinite(x) || !Number.isFinite(z)) return; if (over) bursts.length = 0; bursts.push({ x, z, title, over, rank, at, until: at + BURST_MS[rank] }); if (bursts.length > BURSTS) bursts.shift(); }
+  // rushComing: whose crowd and how many (the banner has said the word), at the mouth it comes from, for as long as the warning runs and a little of the crowd itself.
+  function rush(e, sim) { const p = (sim.map?.paths ?? []).find(p => p.id === e.path)?.points[0]; crowd = p ? { x: p[0], z: p[1], enemy: e.enemy, text: String(e.count), until: performance.now() + 1000 * ((e.in ?? 4) + 1.5) } : null; }
+  // Is a word being said over a place? The three cards wait for it (index.js deal).
+  const speaking = () => { const now = performance.now(); return bursts.some(b => now < b.until - 150); };
+  return { burst, speaking, rush, mark, frame, tell, untell(id) { tells.delete(id); }, reset() { tells.clear(); bursts.length = 0; crowd = null; words.clear(); crowds.clear(); traits = []; marks = []; near = []; lit = []; past = []; thing = null; readyAt = 0; for (const p of [tags, warns, opens, grounds, links, pins, heads, spots, ghosts]) p.clear(); } };
 }

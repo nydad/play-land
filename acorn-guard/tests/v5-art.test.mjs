@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { statSync } from 'node:fs';
 import { Box3 } from 'three';
+import { Numbers } from '../src/view/numbers.js';
 import { makeSetPiece, SET_STATES } from '../src/art/v5-sets.js';
 import { SHUT_LOOK } from '../src/view/v5-sets.js';
 import * as art from '../src/art/index.js';
@@ -75,4 +76,14 @@ test('열여덟 완성형은 모두 제 2단보다 1.25배 넘게, 3.4m 넘게 �
     assert.ok(h > 3.4, id + ' ' + h.toFixed(2)); assert.ok(h >= was * 1.25, `${id} ${h.toFixed(2)} / ${below} ${was.toFixed(2)} = ${(h / was).toFixed(2)}`);
     assert.ok(h > first * 1.4, id + ' 처음보다 ' + (h / first).toFixed(2));
   }
+});
+
+test('떼의 글이 설 자리: 숫자가 비켜 주고, 보스의 숫자는 남고, v5 판의 숫자에는 느낌표가 없다', () => {
+  const canvas = () => ({ width: 1, height: 1, getContext: () => ({ clearRect() {}, measureText: text => ({ width: text.length * 12 }), beginPath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, closePath() {}, stroke() {}, fill() {}, strokeText() {}, fillText() {}, getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) }) });
+  const ns = new Numbers(null, { project: (x, y, z, out) => Object.assign(out, { x: 100 + x, y: 300 + y * 10 - z, onScreen: true }) }, true, canvas); ns.resize(390, 844); ns.v5 = true;
+  const texts = () => { ns.update(0.016); ns.draw(); return ns.snapshot().filter(l => l.style !== 'star').map(l => l.text); };
+  ns.add(1, 429, 0, 1, 0, 'crit'); assert.deepEqual(texts(), ['429']);
+  ns.add(2, 300, 1, 1, 0, 'crit', false, 0, false, false, true); ns.hush(0, 0, 4, 0.5); assert.deepEqual(texts(), ['300']);
+  assert.equal(ns.add(3, 90, 1, 1, 1, 'crit'), false); assert.equal(ns.add(4, 90, 9, 1, 0, 'crit'), true);
+  ns.update(0.6); assert.equal(ns.add(5, 90, 1, 1, 1, 'crit'), true);
 });

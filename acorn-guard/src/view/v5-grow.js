@@ -153,6 +153,8 @@ export class GrowView {
     if (tier < 2) fx.ring(x, z, r, DUST, 0.5, 0.72, y);
     this.dust(x, z, r * 0.7, [0, 7, 13, 18][tier], 0.45 + 0.1 * tier);
     if (tier < 2) return;
+    // 화면이 이 자리에 글을 쓴다: 떼의 숫자는 비켜 준다.
+    siege.numbers?.hush(x, z, 4.5, tier === 3 ? 1.1 : 0.8);
     if (tier === 2) fx.ring(x, z, r * 1.35, IVORY, 0.42, 0.9, y + 0.01);
     fx.burst('chip', x, y + 0.2, z, 8 + 4 * tier, 0x8a6b4c, 3.4, true);
     siege.feel.bump(tier === 2 ? 0.26 : 0.5);
@@ -216,7 +218,7 @@ export class GrowView {
     const r = Math.max(2.4, e.r || t.range || 5), y = this.siege.top(t), foot = this.ground(t.x, t.z) + 0.08, top = y + 2.6, family = V5_FORMS[e.form ?? t.form]?.family ?? t.type, tint = SHOT[family] ?? BRASS;
     fx.transient('flash', t.x, top, t.z, 3, tint, 0.22); fx.transient('impact', t.x, top, t.z, 2.6, tint, 0.2); fx.ring(t.x, t.z, 2.4, tint, 0.3, 0.86, y);
     this.blows.push({ x: t.x, z: t.z, r, y: foot, age: 0, step: 0 }); fx.ring(t.x, t.z, r, tint, 0.5, 0.95, foot);
-    siege.enemies.burst(t.x, t.z, r);
+    siege.enemies.burst(t.x, t.z, r); if (e.count > 0) siege.numbers?.hush(t.x, t.z, r, 1.2);
     for (const [i, m] of masses(siege.enemies.standing(t.x, t.z, r), 3).entries()) siege.after(0.05 + 0.09 * i, () => {
       const g = this.ground(m.x, m.z);
       siege.demo({ id: t.id, family, form: t.form, x: m.x, z: m.z }, s);
@@ -328,7 +330,18 @@ export class GrowView {
       const k = Math.min(1, this.haste / 0.5);
       for (const t of s.towers) { const y = this.siege.top(t), v = (this.clock * 1.4 + t.id * 0.37) % 1; fx.mark(t.x, y + 0.01, t.z, 1.35 + 0.35 * v, BRASS, 0.6 * k * (1 - v), 0.9); fx.glow(t.x + 0.8 * Math.sin(this.clock * 5 + t.id), y + 0.4 + 2.4 * v, t.z + 0.8 * Math.cos(this.clock * 5 + t.id), 0.16 * k, BRASS); }
     }
+    this.primed(s);
     this.pieces(s);
+  }
+  // 첫 한 방을 아껴 둔 완성형: 발치에 제 색 고리가 숨을 쉬고, 빛 셋이 꼭대기로 모인다.
+  primed(s) {
+    const fx = this.fx;
+    for (const t of s.towers) {
+      if (!t.loaded || t.buildT < 1.2) continue;
+      const y = this.siege.top(t), k = 0.5 + 0.5 * Math.sin(this.clock * 3.2 + t.id), tint = SHOT[t.type] ?? BRASS;
+      fx.mark(t.x, y + 0.02, t.z, 1.5 + 0.14 * k, tint, 0.45 + 0.4 * k, 0.88);
+      for (let i = 0; i < 3; i++) { const v = (this.clock * 0.7 + i / 3) % 1, a = this.clock * 2.2 + i * TAU / 3, r = 1.25 * (1 - v * v); fx.glow(t.x + r * Math.cos(a), y + 0.3 + 3 * v, t.z + r * Math.sin(a), 0.13 + 0.1 * v, tint); }
+    }
   }
   flames(x, z, r, k, n, seed = 0) {
     const y = this.ground(x, z), t = this.clock, fx = this.fx;

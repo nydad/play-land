@@ -152,14 +152,16 @@ function rushTick(c) {
 // 진화한 바로 뒤 (v5.js evolve). 2단의 신바람은 초소마다 한 번이다: 무르고 또 진화해도 새로 안 준다.
 export function growEvolve(c, t) {
   const m = towerMemory(c, t);
-  m.crowd = null; m.waited = 0;
+  m.crowd = null; m.waited = 0; load(c, t);
   if (t.level === 2 && !m.spurred) { m.spurred = true; m.fresh = c.tick + ticks(G.debut.second.time); }
 }
+// t.loaded: 첫 발을 아껴 두고 있다 (그림이 읽는다). 완성되고 .9초 뒤부터 떼를 기다리고, 같은 완성형이 먼저 쏘면 없어진다.
+const load = (c, t) => { t.loaded = t.level === 3 && !c.v5.debuted.includes(t.form); return t.loaded; };
 const fell = (c, e, by, tower) => { const m = c.mob.get(e); e.hp = 0; m.lastBy = by; m.lastTower = tower; c.deaths.push(e); };
 function debutTick(c) {
   const D = G.debut;
   for (const t of c.s.towers) {
-    if (t.level !== 3 || t.buildT < D.after - 1e-9 || c.v5.debuted.includes(t.form)) continue;
+    if (!load(c, t) || t.buildT < D.after - 1e-9) continue;
     const m = towerMemory(c, t), near = c.grid.near(t.x, t.z, t.range, []).filter(e => e.hp > 0 && !(e.hidden && !e.revealed));
     // 빈 길에 쏘면 아깝다: 떼가 들어올 때까지 아껴 두고, 들어오는 중이면 다 들어올 때까지 모은다.
     const small = near.reduce((n, e) => n + (isSmall(e) ? 1 : 0), 0), k = m.crowd;
@@ -168,7 +170,7 @@ function debutTick(c) {
     if (!k || small > k.n) { m.crowd = { n: small, at: c.tick, from: k?.from ?? c.tick }; continue; }
     if (small === k.n && c.tick - k.at < ticks(D.settle) && c.tick - k.from < ticks(D.hold)) continue;
     let count = 0;
-    c.v5.debuted.push(t.form); t.back = null;   // 첫 발이 나가면 무르기가 닫힌다
+    c.v5.debuted.push(t.form); t.loaded = false; t.back = null;   // 첫 발이 나가면 무르기가 닫힌다
     for (const e of near) {
       if (e.hp <= 0) continue;
       if (isSmall(e)) { fell(c, e, 'tower', t.id); count++; continue; }

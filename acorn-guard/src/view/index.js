@@ -193,7 +193,7 @@ export function createView(canvas, options = {}) {
   // 5.0.0 연출 (view/siege.js): the v5 board's shots, tells, falls and endings, all of them through one gate (view/director.js). Asleep on any other board.
   // It says nothing: every word belongs to the screens (ui/v5/moments.js). options.thumb(): the stick as it is held now ({ x, z }).
   const warm = new Warm(batches);
-  const siege = new Siege({ camera, stage, scenery, terrain, enemies, village, ambient, fx, feel, batches, assets, links, warm }, { calm });
+  const siege = new Siege({ camera, stage, scenery, terrain, enemies, village, ambient, fx, feel, batches, assets, links, warm, numbers }, { calm });
   enemies.warm = warm;
   enemies.pose = (e, p) => siege.pose(e, p);
   const thumbDown = s => { const m = options.thumb?.(); return m ? Math.hypot(m.x, m.z) > 0.05 : !!s.hero.moving; };

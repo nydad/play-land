@@ -1,10 +1,11 @@
 // 5.0.0 the recipe book of docs/V5.md §2 as the screens need it: which finale each second form leads to and which family is its partner. The numbers and
 // the rules live in data/v5 and in the sim (towerInfo().evolve); this table only answers "what would these two neighbours do together" before either
 // is built. form: [family, name, stage, the form it grows from, the partner family, what the resonance does].
+import { V5_FORMS } from '../../data/v5/towers.js';
 const row = (family, name, stage, from = null, partner = null, reso = '') => Object.freeze({ family, name, stage, from, partner, reso });
 export const FAMILIES = Object.freeze({ sling: '새총', cannon: '대포', trap: '덫', fountain: '분수', hive: '벌집', shroom: '버섯', mirror: '거울', dandelion: '민들레', scarecrow: '허수아비' });
 export const FAMILY_ORDER = Object.freeze(Object.keys(FAMILIES));
-export const FORMS = Object.freeze({
+const ROWS = {
   longbow: row('sling', '장궁', 2), lance: row('sling', '관통궁', 3, 'longbow', 'hive', '맞은 적이 받는 피해 +20%'),
   repeater: row('sling', '연노', 2), gale: row('sling', '폭풍노', 3, 'repeater', 'shroom', '여섯 발마다 번개가 셋에게 튄다'),
   mortar: row('cannon', '박격포', 2), siege: row('cannon', '공성포', 3, 'mortar', 'fountain', '젖거나 언 적에게 +50%'),
@@ -23,7 +24,9 @@ export const FORMS = Object.freeze({
   net: row('dandelion', '포획망', 2), dragnet: row('dandelion', '천라망', 3, 'net', 'trap', '새가 떨어진 자리에 덫이 하나 깔린다'),
   sentinel: row('scarecrow', '파수상', 2), twin: row('scarecrow', '분신상', 3, 'sentinel', 'sling', '이어진 새총 사거리 +20%'),
   chime: row('scarecrow', '풍경', 2), belfry: row('scarecrow', '종루', 3, 'chime', 'shroom', '네 번째 종소리마다 0.3초 멈춘다'),
-});
+};
+// The resonance is the sim's own sentence when it has one.
+export const FORMS = Object.freeze(Object.fromEntries(Object.entries(ROWS).map(([id, f]) => [id, Object.freeze({ ...f, reso: V5_FORMS[id]?.resoText ?? f.reso, desc: V5_FORMS[id]?.desc ?? '' })])));
 export const nameOfFamily = f => FAMILIES[f] ?? f;
 export const formName = id => FORMS[id]?.name ?? null;
 export const secondForms = family => Object.keys(FORMS).filter(id => FORMS[id].family === family && FORMS[id].stage === 2);

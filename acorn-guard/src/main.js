@@ -124,6 +124,8 @@ function boot() {
         quality: quality(), noFx: params.has('nofx'), dpr: bounded(params.get('dpr'), undefined, 0.25, 4),
       });
       view.setSettings({ ...settings, quality: quality() });
+      // 5.0.0 the view's director writes on the field through the v5 screens' one text channel (docs/V5-DIRECTION.md I).
+      view.setBanner?.(entry => ui.v5Banner(entry));
     }
     return view;
   }
@@ -221,10 +223,14 @@ function boot() {
     return enter(next, request);
   }
   // 5.0.0: one stage of the v5 campaign, one run. What is kept is the stage's medals (ui/v5/progress.js), never the run.
-  function startV5(stage) {
+  // message (ui/v5/index.js launch): vary a changed board (0 the first one), night, same the seed of the run before (a loss is tried again on the
+  // same board), resume sim.retryPoint().data. The sim reads what it knows of these.
+  let v5Seed = 0;
+  function startV5(stage, { vary = 0, night = false, same = false, resume = null } = {}) {
     const request = ++startRequest, n = Math.trunc(bounded(stage, 1, 1, 5));
-    return enter(createSim({ campaign: 'v5', stage: n, seed: seed(), runId: newRunId(), difficulty: 'normal', manualUpgrade: true, nearTowers: true, autoBuild: false, holdIntro: !botSkill,
-      practice: botRun || dockTouched || speed !== 1 }), request, true);
+    if (!same) v5Seed = seed();
+    return enter(createSim({ campaign: 'v5', stage: n, seed: v5Seed, runId: newRunId(), difficulty: 'normal', manualUpgrade: true, nearTowers: true, autoBuild: false, holdIntro: !botSkill,
+      ...(vary && { vary }), ...(night && { night }), ...(resume && { resume }), practice: botRun || dockTouched || speed !== 1 }), request, true);
   }
   // 3.2.2 관리자 모드 (owner: "admin 모드에 stage를 숫자를 넣어서 그만큼 넘어가는 것도 만들어줘"): a new story run that opens at `stage`
   // on that stage's practice board (the towers, cards and acorns a good run has by then, as ?chapter=N shows), but saved like any run and
@@ -299,7 +305,7 @@ function boot() {
       case 'continue': void startRun('story', true); break;
       case 'endless': void startRun('endless', message.resume); break;
       case 'spring': void startRun('spring', !!message.resume); break;
-      case 'v5': void startV5(message.stage); break;
+      case 'v5': void startV5(message.stage, message); break;
       case 'past': if (!TRIAL) title('past'); break;
       case 'restart': void startRun(sim ? slotOf(sim.state) : 'story', false); break;
       case 'jump': if (!TRIAL) void jumpTo(message.stage); break;
@@ -385,7 +391,9 @@ function boot() {
         ui.measure?.();
         // The player's play speed (settings.pace, 2 only in admin mode) multiplies the test speed; only the latter marks practice.
         const pace = paceOf(settings);
-        let dt = paused ? 0 : realDt * view.timeScale() * speed * pace * (ui.timeScale?.(realDt) ?? 1);
+        // 5.0.0: the sheet's quarter speed and a moment's slow motion do not multiply; the slower of the two runs.
+        const slow = ui.active ? Math.min(view.timeScale(), ui.timeScale(realDt)) : view.timeScale();
+        let dt = paused ? 0 : realDt * slow * speed * pace;
         // A bot playing at real speed has the same recovery budget as a player.
         // Explicit accelerated practice still advances the requested test clock.
         if (speed===1) dt=Math.min(dt,(Math.ceil(2*pace)+1)*DT);

@@ -1,9 +1,9 @@
 // What the v5 screens pin to the field: a tower's stage and whether it can grow, the thieves (a pin that never leaves the screen while one runs), the
-// linked neighbours of the open sheet, and the name card of an evolution. The ground links themselves are drawn by the view (view-hooks.md).
-import { h, pic, visible, flag, label } from './dom.js';
+// linked neighbours of the open sheet, the sites a first run should take, last try's towers after a loss, and the thing to roll. The ground links themselves are drawn by the view (view-hooks.md).
+import { h, pic, visible, flag, label, rebuild } from './dom.js';
 import { glyph, towerArt } from './glyphs.js';
-import { T, ROMAN, is } from './text.js';
-import { FORMS, formName, nameOfFamily, resonances } from './recipes.js';
+import { T, ROMAN, ROLL } from './text.js';
+import { FORMS, resonances } from './recipes.js';
 import { linkedPlots, plotOf, towerAt } from './model.js';
 
 function pool(layer, make) {
@@ -15,32 +15,46 @@ export function makeWorldLayer(root, project) {
   const layer = h('div', 'v-world'); layer.setAttribute('aria-hidden', 'true'); root.prepend(layer);
   const tags = pool(layer, () => h('span', 'v-tag', h('i'), h('b'))), links = pool(layer, () => h('span', 'v-near', h('i'), h('b')));
   const pins = pool(layer, () => h('span', 'v-pin', h('i', 'v-pin-arrow'), h('span', '', pic(glyph('sack')))));
-  let marks = [], near = [], growable = new Set(), readyAt = 0;
-  function mark(s, sim, sheet) {
-    marks = [];
+  const spots = pool(layer, () => h('span', 'v-spot', h('i'))), ghosts = pool(layer, () => h('span', 'v-ghost'));
+  let marks = [], near = [], growable = new Set(), readyAt = 0, lit = [], past = [], thing = null;
+  // Every place an animal can go home to, for a thief's last metres.
+  let holes = [];
+  const homeGap = e => { let d = Infinity; for (const [x, z] of holes) d = Math.min(d, Math.hypot(x - e.x, z - e.z)); return d; };
+  // sites: the plots to light (ids); last: [{plotId, type, form}] of the try that was lost.
+  function mark(s, sim, sheet, { sites = [], last = [] } = {}) {
+    marks = []; holes = (sim.map?.paths ?? []).filter(p => !s.openPaths || s.openPaths.includes(p.id)).map(p => p.points[0]);
+    lit = sites.map(id => plotOf(s, id)).filter(p => p && p.towerId == null && p.id !== sheet.plotId);
+    past = last.map(g => ({ ...g, plot: plotOf(s, g.plotId) })).filter(g => g.plot && g.plot.towerId == null && g.plotId !== sheet.plotId);
+    thing = !sheet.open && ROLL[s.set?.kind] && s.set.state === 'ready' ? { x: s.set.x, z: s.set.z, text: ROLL[s.set.kind].act } : null;
     const now = performance.now();
     if (now >= readyAt) {
       readyAt = now + 500; growable = new Set();
       for (const t of s.towers) if (t.level < 3 && sim.towerInfo(t.id)?.evolve?.some(e => e.ok)) growable.add(t.id);
     }
-    for (const t of s.towers) if (t.plotId !== sheet.plotId) marks.push({ x: t.x, z: t.z, level: t.level, grow: growable.has(t.id), reso: !!t.reso, boost: s.hero.boost === t.id });
+    for (const t of s.towers) if (t.plotId !== sheet.plotId) marks.push({ x: t.x, z: t.z, level: t.level, grow: growable.has(t.id), reso: !!t.reso, asleep: !!t.asleep, boost: s.hero.boost === t.id, d: Math.hypot(t.x - s.hero.x, t.z - s.hero.z) });
+    // The word on the two nearest the hero, a brass dot on the rest (E11).
+    marks.filter(m => m.grow).sort((a, b) => a.d - b.d).forEach((m, i) => { m.word = i < 2; });
     near = [];
     if (sheet.open) {
       const own = towerAt(s, sheet.plotId), family = own?.type ?? sheet.picked, form = own ? own.form ?? sheet.picked : null;
       for (const id of linkedPlots(s, sim, sheet.plotId)) {
         const p = plotOf(s, id), t = towerAt(s, id); if (!p) continue;
         const r = t && FORMS[family] === undefined && family ? resonances(family, t.type, form && FORMS[form] ? form : null, t.form ?? null)[0] : null;
-        near.push({ x: p.x, z: p.z, text: r ? r.name + ' ' + T.reso : t ? T.links : T.build, reso: !!r, empty: !t });
+        near.push({ x: p.x, z: p.z, text: r ? r.name + ' ' + T.reso : t ? '이어진 터' : T.build, reso: !!r, empty: !t });
       }
     }
   }
   function frame(s, w, hgt, box) {
-    tags.start(); links.start(); pins.start();
+    tags.start(); links.start(); pins.start(); spots.start(); ghosts.start();
+    const inside = at => at && !at.behind && at.x > -40 && at.x < w + 40 && at.y > 40 && at.y < hgt + 30;
+    for (const p of lit) { const at = project(p.x, 0, p.z); if (inside(at)) put(spots.take(), at.x, at.y); }
+    for (const g of past) { const at = project(g.plot.x, .9, g.plot.z); if (!inside(at)) continue; const n = ghosts.take(); put(n, at.x, at.y); rebuild(n, g.type + '/' + g.form, () => pic(towerArt(g.type, g.form))); }
+    if (thing) { const at = project(thing.x, 0, thing.z + 1.3); if (inside(at)) { const n = tags.take(); put(n, at.x, at.y); label(n.lastChild, thing.text); n.className = 'v-tag grow'; } }
     for (const m of marks) {
       if (near.some(q => q.x === m.x && q.z === m.z)) continue;
       const at = project(m.x, 0, m.z + 1.15); if (!at || at.behind || at.x < -40 || at.x > w + 40 || at.y < 40 || at.y > hgt + 30) continue;
       const n = tags.take(); put(n, at.x, at.y);
-      label(n.lastChild, m.grow ? T.evolve : ROMAN[m.level] ?? ''); flag(n, 'grow', m.grow); flag(n, 'reso', m.reso); flag(n, 'boost', m.boost); flag(n, 'finale', m.level === 3);
+      label(n.lastChild, m.word ? T.evolve : ROMAN[m.level] ?? ''); flag(n, 'grow', !!m.word); flag(n, 'dot', m.grow && !m.word); flag(n, 'asleep', m.asleep); flag(n, 'reso', m.reso); flag(n, 'boost', m.boost); flag(n, 'finale', m.level === 3);
     }
     for (const q of near) {
       const at = project(q.x, 0, q.z + 1.15); if (!at || at.behind) continue;
@@ -61,24 +75,10 @@ export function makeWorldLayer(root, project) {
         const dx = (at.x - cx) * flip, dy = (at.y - cy) * flip, k = Math.min((cx - 26) / Math.max(1, Math.abs(dx)), ((box.bottom - box.top) / 2 - 24) / Math.max(1, Math.abs(dy)));
         put(n, cx + dx * k, cy + dy * k); n.firstChild.style.rotate = Math.round(Math.atan2(dy, dx) * 180 / Math.PI) + 'deg';
       } else put(n, at.x, at.y);
-      flag(n, 'edge', out);
+      flag(n, 'edge', out); flag(n, 'last', homeGap(e) < 6);
     }
-    tags.end(); links.end(); pins.end();
+    tags.end(); links.end(); pins.end(); spots.end(); ghosts.end();
     return thieves;
   }
-  // ---- the name card of an evolution
-  const card = h('div', 'v-card'); card.hidden = true; root.append(card); let cardLeft = 0;
-  function nameCard(e, reso) {
-    const f = FORMS[e.form], finale = e.level === 3;
-    card.className = 'v-card' + (finale ? ' finale' : '');
-    card.replaceChildren(h('span', 'v-card-line'), pic(towerArt(e.family, e.form), 'v-card-art'), h('small', '', finale ? T.finale : nameOfFamily(e.family) + ' 2단'), h('b', 'v-name', f?.name ?? formName(e.form) ?? ''),
-      finale ? h('p', '', reso ? T.reso + '. ' + (f?.reso ?? '') : '짝 ' + is(nameOfFamily(f?.partner ?? '')) + ' 곁에 서면 공명한다') : null, h('span', 'v-card-line'));
-    card.hidden = false; card.style.animation = 'none'; void card.offsetWidth; card.style.animation = '';
-    cardLeft = finale ? 2.6 : 1.5;
-  }
-  return {
-    mark, frame, nameCard,
-    tick(dt) { if (cardLeft > 0 && (cardLeft -= dt) <= 0) card.hidden = true; },
-    reset() { marks = []; near = []; readyAt = 0; cardLeft = 0; card.hidden = true; tags.clear(); links.clear(); pins.clear(); },
-  };
+  return { mark, frame, reset() { marks = []; near = []; lit = []; past = []; thing = null; readyAt = 0; for (const p of [tags, links, pins, spots, ghosts]) p.clear(); } };
 }

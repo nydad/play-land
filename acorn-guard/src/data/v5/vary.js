@@ -47,11 +47,11 @@ export const swapWave = (stage, index) => swapped[stage - 1][index];
 
 // 밤: 그 판에서 든 버릇 하나를 뺏는다. shut 닫는 터, birds 새가 먼저 오고 갑옷이 late초 늦는다, home 도둑의 걸음, sells 팔 수 있나, guests 그 웨이브에 더 오는 무리 (5.2.0: 첫 판의 밤을 아무렇게나 두고는 못 넘게), boss 우두머리가 나오는 초.
 export const V5_NIGHTS = freeze([
-  { hp: 1.2, text: '터 둘이 무너지고 까마귀가 온다', shut: ['D', 'G'], guests: { 3: [g('N', 'crow', 3, 1.8, 8)], 4: [g('N', 'crow', 4, 1.5, 6)], 5: [g('N', 'crow', 6, 1.4, 9)], 6: [g('N', 'crow', 7, 1.3, 13)], 7: [g('N', 'crow', 10, 1.3, 16)] } },
-  { hp: 0.95, text: '새가 먼저 오고 갑옷이 뒤에 숨는다', birds: true, late: 6 },
-  { hp: 0.85, text: '도둑이 두 배로 빨리 달아난다', home: 3.2 },
-  { hp: 0.9, text: '한 번 지으면 못 판다', sells: false },
-  { hp: 0.85, text: '두 우두머리가 함께 온다', together: 3 },
+  { hp: 1.38, text: '터 둘이 무너지고 까마귀가 온다', shut: ['D', 'G'], guests: { 3: [g('N', 'crow', 3, 1.8, 8)], 4: [g('N', 'crow', 4, 1.5, 6)], 5: [g('N', 'crow', 6, 1.4, 9)], 6: [g('N', 'crow', 7, 1.3, 13)], 7: [g('N', 'crow', 10, 1.3, 16)] } },
+  { hp: 1.12, text: '새가 먼저 오고 갑옷이 뒤에 숨는다', birds: true, late: 6 },
+  { hp: 1.25, text: '도둑이 두 배로 빨리 달아난다', home: 3.2 },
+  { hp: 0.96, text: '한 번 지으면 못 판다', sells: false },
+  { hp: 0.91, text: '두 우두머리가 함께 온다', together: 3 },
 ].map(freeze));
 const NIGHTED = new WeakMap();
 export function nightWave(wave, dark, index = 0) {
@@ -70,8 +70,8 @@ export function nightWave(wave, dark, index = 0) {
 // 5.2.0 밤 사다리 (docs/V5-GROWTH.md §2.3): 달 다섯. 앞의 것이 쌓인다. 1단은 위의 V5_NIGHTS다.
 //   crowd 떼의 수, crowns 웨이브마다 왕관 더 (crownHp: 그 왕관의 체력의 몫), barn 곳간의 처음, rage 우두머리가 사나워지는 체력에 더하는 몫.
 export const V5_MOONS = freeze([
-  freeze({ step: 1, text: '' }), freeze({ step: 2, text: '떼가 더 크다', crowd: 1.1 }), freeze({ step: 3, text: '왕관이 웨이브마다 하나 더 온다', crowns: 1, crownHp: 0.6 }),
-  freeze({ step: 4, text: '곳간이 70에서 시작한다', barn: 70 }), freeze({ step: 5, text: '우두머리가 더 일찍 사나워진다', rage: 0.2 }),
+  freeze({ step: 1, text: '' }), freeze({ step: 2, text: '떼가 더 크다', crowd: 1.1 }), freeze({ step: 3, text: '왕관이 웨이브마다 하나 더 온다', crowns: 1, crownHp: 0.35 }),
+  freeze({ step: 4, text: '곳간이 70에서 시작한다', barn: 70 }), freeze({ step: 5, text: '우두머리가 더 일찍 사나워진다', rage: 0.3 }),
 ]);
 export const moonStep = night => night === true ? 1 : Math.max(0, Math.min(V5_MOONS.length, Math.floor(Number(night)) || 0));
 // 그 단까지 쌓인 것 하나 (없으면 undefined).

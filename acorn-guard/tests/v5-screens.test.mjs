@@ -16,7 +16,7 @@ import { FACE_ORDER, faceArt } from '../src/ui/v5/faces.js';
 import { makeGate, makeGuard, lackWord, WAIT as DEAL_WAIT, GUARD as DEAL_GUARD, REDEAL } from '../src/ui/v5/draft.js';
 import { hasSecretArt, secretArt } from '../src/ui/v5/secret-art.js';
 import { braceRow, siteKey } from '../src/ui/v5/model.js';
-import { GROW, GIFTS, BRACES, alone } from '../src/ui/v5/text.js';
+import { GROW, GIFTS, BRACES, alone, levelLine } from '../src/ui/v5/text.js';
 import { SECRETS, SECRET_ORDER } from '../src/data/v5/secrets.js';
 import { V5_GROW } from '../src/data/v5/grow.js';
 import { V5_STAGES } from '../src/data/v5/stages.js';
@@ -217,8 +217,11 @@ test('growth has its words: a level, the crowd, a leader laid open', () => {
   const s = { towers: [], barn: { hp: 50 } };
   assert.equal(momentOf({ type: 'heroLevel', level: 2, stage: 0, evolved: false }, s).grade, 1);
   const up = momentOf({ type: 'heroLevel', level: 5, stage: 2, evolved: true }, s); assert.deepEqual([up.grade, up.title, up.line], [2, '대장이 자랐다', '부메랑이 둘이 됐다']);
+  // every level says what got better, not only the four that change his looks
+  for (let level = 2; level <= 9; level++) { const line = levelLine({ level, stage: Math.floor((level - 1) / 2), evolved: level % 2 === 1 }); assert.ok(line.length > 4 && !/undefined|NaN/.test(line), level + ' ' + line); }
+  assert.match(levelLine({ level: 2, stage: 0, evolved: false }), /^부메랑이 세졌다 14 → 1\d$/); assert.equal(levelLine({ level: 7, stage: 3, evolved: true }), '부메랑에 맞은 놈이 움찔한다');
   const rush = momentOf({ type: 'rushComing', path: 'N', enemy: 'ant', count: 110, in: 4 }, s); assert.deepEqual([rush.title, rush.line], ['몰려온다', '개미 110']);
-  assert.equal(momentOf({ type: 'bossCrack', id: 3, left: .75 }, s).line, '지금 1.5배'); assert.equal(momentOf({ type: 'bossOpen', id: 3, enemy: 'boar', t: 2 }, s, { cracked: new Set([3]) }), null);
+  assert.equal(momentOf({ type: 'bossCrack', id: 3, left: .75 }, s).line, '', 'the boss bar says how much, once'); assert.equal(momentOf({ type: 'bossOpen', id: 3, enemy: 'boar', t: 2 }, s, { cracked: new Set([3]) }), null);
   assert.deepEqual([1, 4, 10, 20, 34, 99, 112].map(alone), ['하나', '넷', '열', '스물', '서른넷', '아흔아홉', '112']);
 });
 test('the run in numbers comes from the sim, and an older run without them still ends', () => {

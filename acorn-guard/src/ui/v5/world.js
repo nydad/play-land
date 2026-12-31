@@ -26,6 +26,9 @@ export function makeWorldLayer(root, project) {
   const warns = pool(layer, () => h('span', 'v-pin v-warn', h('i', 'v-pin-arrow'), h('span', '', pic(glyph('aim'))))), opens = pool(layer, () => h('span', 'v-pin v-open', h('i', 'v-pin-arrow'), h('span', '', h('b', '', T.open)))), grounds = pool(layer, () => h('span', 'v-ground'));
   // 5.1.0 a word over the place where it happened (싹쓸이, a finale's first shot), and the way the crowd comes from.
   const bursts = [], words = pool(layer, () => h('span', 'v-burst', h('span', '', h('small'), h('b')))), crowds = pool(layer, () => h('span', 'v-pin v-crowd', h('i', 'v-pin-arrow'), h('span', '', h('span'), h('b'))));
+  // The same word for a place off the screen: a small badge on the edge, on the way to it.
+  const swept = pool(layer, () => h('span', 'v-pin v-swept', h('i', 'v-pin-arrow'), h('span', '', h('b'))));
+  const AWAY = 40, gone = (at, w, hgt) => !at || at.behind || !Number.isFinite(at.x) || at.x < -AWAY || at.x > w + AWAY || at.y < -AWAY || at.y > hgt + AWAY;
   let crowd = null;
   const tells = new Map();
   let traits = [];
@@ -59,16 +62,19 @@ export function makeWorldLayer(root, project) {
     }
   }
   // quiet: tower signs above this line step back while a moment's words stand there, and a word over a place stands below it.
-  function frame(s, w, hgt, box, quiet = 0) {
-    words.start(); crowds.start(); tags.start(); warns.start(); opens.start(); grounds.start(); links.start(); pins.start(); heads.start(); spots.start(); ghosts.start();
+  // reeling: the banner is saying that a leader lies open, so the edge need not say it too.
+  function frame(s, w, hgt, box, quiet = 0, reeling = false) {
+    words.start(); swept.start(); crowds.start(); tags.start(); warns.start(); opens.start(); grounds.start(); links.start(); pins.start(); heads.start(); spots.start(); ghosts.start();
     const inside = at => at && !at.behind && at.x > -40 && at.x < w + 40 && at.y > 40 && at.y < hgt + 30;
+    // Under the HUD's own things a sign only makes both unreadable: it stays away (half: its half width).
+    const under = (x, y, half, tall = 20) => (box.kept ?? []).some(([l, t, r, b]) => x + half > l && x - half < r && y + tall > t && y < b);
     for (const p of lit) { const at = project(p.x, 0, p.z); if (inside(at)) put(spots.take(), at.x, at.y); }
-    for (const p of traits) { const at = project(p.x, p.high ? .9 : 0, p.z + 1.25); if (!inside(at)) continue; const n = grounds.take(); put(n, at.x, at.y); rebuild(n, p.trait, () => h('b', p.trait, pic(glyph(p.trait)), TRAITS[p.trait].name)); }
+    for (const p of traits) { const at = project(p.x, p.high ? .9 : 0, p.z + 1.25); if (!inside(at) || under(at.x, at.y, 28)) continue; const n = grounds.take(); put(n, at.x, at.y); rebuild(n, p.trait, () => h('b', p.trait, pic(glyph(p.trait)), TRAITS[p.trait].name)); }
     for (const g of past) { const at = project(g.plot.x, .9, g.plot.z); if (!inside(at)) continue; const n = ghosts.take(); put(n, at.x, at.y); rebuild(n, g.type + '/' + g.form, () => pic(towerArt(g.type, g.form))); }
     if (thing) { const at = project(thing.x, 0, thing.z + 1.3); if (inside(at)) { const n = tags.take(); put(n, at.x, at.y); label(n.lastChild, thing.text); n.className = 'v-tag grow'; } }
     for (const m of marks) {
       if (near.some(q => q.x === m.x && q.z === m.z)) continue;
-      const at = project(m.x, 0, m.z + 1.15); if (!at || at.behind || at.x < -40 || at.x > w + 40 || at.y < 40 || at.y > hgt + 30) continue;
+      const at = project(m.x, 0, m.z + 1.15); if (!at || at.behind || at.x < -40 || at.x > w + 40 || at.y < 40 || at.y > hgt + 30 || under(at.x, at.y, m.word ? 22 : 12)) continue;
       const n = tags.take(); put(n, at.x, at.y);
       flag(n, 'under', at.y < quiet); label(n.lastChild, m.word ? T.evolve : ROMAN[m.level] ?? ''); flag(n, 'grow', !!m.word); flag(n, 'dot', m.grow && !m.word); flag(n, 'asleep', m.asleep); flag(n, 'reso', m.reso); flag(n, 'boost', m.boost); flag(n, 'finale', m.level === 3);
     }
@@ -76,13 +82,17 @@ export function makeWorldLayer(root, project) {
       const at = project(q.x, 0, q.z + 1.15); if (!at || at.behind) continue;
       // Off the visible part of the field only a resonance is worth a word at the edge.
       if (!q.reso && (at.x < 0 || at.x > w || at.y < box.top || at.y > box.bottom)) continue;
-      const n = links.take(); const half = Math.max(34, 12 + 6.5 * q.text.length); put(n, Math.max(half, Math.min(w - half, at.x)), Math.max(box.top, Math.min(box.bottom - 22, at.y)));
+      const half = Math.max(34, 12 + 6.5 * q.text.length), x = Math.max(half, Math.min(w - half, at.x)), y = Math.max(box.top, Math.min(box.bottom - 22, at.y));
+      if (under(x, y, half - 8)) continue;
+      const n = links.take(); put(n, x, y);
       label(n.lastChild, q.text); flag(n, 'reso', q.reso); flag(n, 'empty', q.empty);
     }
     // The edge of the visible field, on the line from its middle to (at): where a badge waits for something off the screen.
+    // The run of kills counts at the right edge: a badge that would lie on it slides under it.
+    const clear = (x, y) => box.streak && x > w - 116 && y > (box.streakTop ?? 0) - 18 && y < box.streak + 20 ? box.streak + 20 : y;
     const edge = (n, at, inset = 26) => {
       const flip = at.behind ? -1 : 1, cx = w / 2, cy = (box.top + box.bottom) / 2, dx = (at.x - cx) * flip, dy = (at.y - cy) * flip, k = Math.min((cx - inset) / Math.max(1, Math.abs(dx)), ((box.bottom - box.top) / 2 - 24) / Math.max(1, Math.abs(dy)));
-      put(n, cx + dx * k, cy + dy * k); n.firstChild.style.rotate = Math.round(Math.atan2(dy, dx) * 180 / Math.PI) + 'deg';
+      put(n, cx + dx * k, clear(cx + dx * k, cy + dy * k)); n.firstChild.style.rotate = Math.round(Math.atan2(dy, dx) * 180 / Math.PI) + 'deg';
     };
     const off = at => at.behind || at.x < 14 || at.x > w - 14 || at.y < box.top || at.y > box.bottom;
     for (const [id, q] of tells) {
@@ -93,7 +103,7 @@ export function makeWorldLayer(root, project) {
       }
       if (q.stand) { const at = project(q.stand.x, 0, q.stand.z + 1.6); if (at && Number.isFinite(at.x)) { if (off(at)) { const n = opens.take(); edge(n, at, 46); flag(n, 'edge', true); label(n.lastChild.firstChild, T.stand); } else { const n = tags.take(); put(n, at.x, at.y); label(n.lastChild, T.stand); n.className = 'v-tag grow'; } } }
     }
-    for (const e of s.enemies) if (e.boss && e.openT > 0 && e.hp > 0) { const at = project(e.x, 1.2, e.z); if (at && Number.isFinite(at.x) && off(at)) { const n = opens.take(); edge(n, at, 46); flag(n, 'edge', true); label(n.lastChild.firstChild, T.open); } }
+    if (!reeling) for (const e of s.enemies) if (e.boss && e.openT > 0 && e.hp > 0) { const at = project(e.x, 1.2, e.z); if (at && Number.isFinite(at.x) && off(at)) { const n = opens.take(); edge(n, at, 46); flag(n, 'edge', true); label(n.lastChild.firstChild, T.open); } }
     for (const e of s.enemies) if (e.boss && !(e.openT > 0) && e.hp > 0 && !(e.hidden && !e.revealed)) { const at = project(e.x, 1.2, e.z); if (at && Number.isFinite(at.x) && off(at)) { const n = heads.take(); edge(n, at, 30); flag(n, 'edge', true); rebuild(n.lastChild, e.type, () => pic(animalArt(e.type))); } }
     // A thief runs home: its pin rides over it, or waits on the screen's edge with an arrow. At most twelve.
     // Those that wait at one spot of the edge are one pin with their number.
@@ -108,7 +118,7 @@ export function makeWorldLayer(root, project) {
       const flip = at.behind ? -1 : 1, cx = w / 2, cy = (box.top + box.bottom) / 2;
       if (out) {
         const dx = (at.x - cx) * flip, dy = (at.y - cy) * flip, k = Math.min((cx - 26) / Math.max(1, Math.abs(dx)), ((box.bottom - box.top) / 2 - 24) / Math.max(1, Math.abs(dy)));
-        const x = cx + dx * k, y = cy + dy * k, same = rims.find(r => Math.hypot(r.x - x, r.y - y) < 46);
+        const x = cx + dx * k, y = clear(x, cy + dy * k), same = rims.find(r => Math.hypot(r.x - x, r.y - y) < 46);
         if (same) { same.count++; same.last ||= gap < 6; label(same.n.lastChild.lastChild, String(same.count)); flag(same.n, 'last', same.last); continue; }
         const n = pins.take(); rims.push({ n, x, y, count: 1, last: gap < 6 }); label(n.lastChild.lastChild, '');
         put(n, x, y); n.firstChild.style.rotate = Math.round(Math.atan2(dy, dx) * 180 / Math.PI) + 'deg'; flag(n, 'edge', true); flag(n, 'last', gap < 6);
@@ -119,8 +129,9 @@ export function makeWorldLayer(root, project) {
     const now = performance.now();
     for (let i = bursts.length; i--;) if (now >= bursts[i].until) bursts.splice(i, 1);
     for (const b of bursts) {
-      const at = project(b.x, 1.4, b.z); if (!at || at.behind || !Number.isFinite(at.x)) continue;
-      const n = words.take(), half = Math.min(w / 2, 24 + b.title.length * (b.rank === 3 ? 17 : 13)), y = Math.max(box.top + 48, quiet && quiet + 48, Math.min(box.words ?? box.bottom - 12, at.y));
+      const at = project(b.x, 1.4, b.z); if (!at || !Number.isFinite(at.x)) continue;
+      if (gone(at, w, hgt)) { const n = swept.take(); edge(n, at, 52); flag(n, 'edge', true); label(n.lastChild.firstChild, b.title); continue; }
+      const n = words.take(), half = Math.min(w / 2, 24 + b.title.length * (b.rank === 3 ? 17 : 13)), y = Math.max(box.top + 48, quiet && quiet + (b.over ? 84 : 64), Math.min(box.words ?? box.bottom - 12, at.y));
       // Low on the screen the look button stands at the right edge: the word stops short of it.
       // High on it the streak's number does.
       const right = Math.max(half, w - half - (y > (box.words ?? box.bottom) - 80 ? 56 : y - 52 < (box.streak ?? 0) ? 86 : 0)); put(n, Math.max(half, Math.min(right, at.x)), y);
@@ -136,7 +147,7 @@ export function makeWorldLayer(root, project) {
         rebuild(n.lastChild.firstChild, crowd.enemy, () => pic(animalArt(crowd.enemy))); label(n.lastChild.lastChild, crowd.text);
       }
     }
-    words.end(); crowds.end(); tags.end(); warns.end(); opens.end(); grounds.end(); links.end(); pins.end(); heads.end(); spots.end(); ghosts.end();
+    words.end(); swept.end(); crowds.end(); tags.end(); warns.end(); opens.end(); grounds.end(); links.end(); pins.end(); heads.end(); spots.end(); ghosts.end();
     return thieves;
   }
   // bossTell / bossOpen: which towers are aimed at, until when (the sim's own time).
@@ -147,5 +158,6 @@ export function makeWorldLayer(root, project) {
   function rush(e, sim) { const p = (sim.map?.paths ?? []).find(p => p.id === e.path)?.points[0]; crowd = p ? { x: p[0], z: p[1], enemy: e.enemy, text: String(e.count), until: performance.now() + 1000 * ((e.in ?? 4) + 1.5) } : null; }
   // Is a word being said over a place? The three cards wait for it (index.js deal).
   const speaking = () => { const now = performance.now(); return bursts.some(b => now < b.until - 150); };
-  return { burst, speaking, rush, mark, frame, tell, untell(id) { tells.delete(id); }, reset() { tells.clear(); bursts.length = 0; crowd = null; words.clear(); crowds.clear(); traits = []; marks = []; near = []; lit = []; past = []; thing = null; readyAt = 0; for (const p of [tags, warns, opens, grounds, links, pins, heads, spots, ghosts]) p.clear(); } };
+  const onScreen = (x, z) => !gone(project(x, 1.4, z), layer.clientWidth, layer.clientHeight);
+  return { burst, onScreen, speaking, rush, mark, frame, tell, untell(id) { tells.delete(id); }, reset() { tells.clear(); bursts.length = 0; crowd = null; words.clear(); swept.clear(); crowds.clear(); traits = []; marks = []; near = []; lit = []; past = []; thing = null; readyAt = 0; for (const p of [tags, warns, opens, grounds, links, pins, heads, spots, ghosts]) p.clear(); } };
 }

@@ -53,7 +53,8 @@ export function makeHud(root, { onPause, onCall, onHoney, onLog, onLook }) {
   function growing(s) {
     const g = s.grow; visible(growth, !!g); if (!g) { visible(streak, false); return; }
     ring.set(s); flag(growth, 'full', g.xp >= 1);
-    rebuild(slots, JSON.stringify([g.slots, g.held]), () => Array.from({ length: g.slots }, (_, i) => { const x = g.held[i], n = h('span', 'v-slot' + (x ? ' on' : '')); if (x) { n.dataset.secret = x.id; n.append(emblem(x.id, 'small'), ranks(x.rank)); } return n; }));
+    // Before the first 비법 there is only the ring; then what he holds and one faint place for the next.
+    rebuild(slots, JSON.stringify([g.slots, g.held]), () => Array.from({ length: g.held.length ? Math.min(g.slots, g.held.length + 1) : 0 }, (_, i) => { const x = g.held[i], n = h('span', 'v-slot' + (x ? ' on' : '')); if (x) { n.dataset.secret = x.id; n.append(emblem(x.id, 'small'), ranks(x.rank)); } return n; }));
     const words = '대장 ' + GROW.level(s.hero.level) + (g.held.length ? '. ' + g.held.map(x => SECRETS[x.id]?.name).join(', ') : ''); if (growth._words !== words) { growth._words = words; growth.setAttribute('aria-label', words); }
     const n = g.streak?.n ?? 0, on = n >= STREAK_FROM; visible(streak, on || performance.now() < payUntil); if (!on) return;
     const step = V5_GROW.streak.at.filter(at => n >= at).length; if (streak.dataset.step !== String(step)) streak.dataset.step = step;
@@ -107,13 +108,13 @@ export function makeHud(root, { onPause, onCall, onHoney, onLog, onLook }) {
     return live.length;
   }
   const api = {
-    call, next, boss, streak,
+    call, next, boss, streak, solid: [rows, call, growth, skills],
     // 5.1.0 a level (the ring rings), a 비법 that just worked (its slot blinks), one just taken, and a step of the run of kills with its pay.
     levelUp(s) { growing(s); again(growth, 'v-up'); },
     flash(id) { again(slotOf(id), 'v-fired'); },
     took(id) { again(slotOf(id), 'v-got'); },
     // Where a 비법 sits, or will once it is taken.
-    slotRect(id) { return (slotOf(id) ?? slots.querySelector('.v-slot:not(.on)'))?.getBoundingClientRect() ?? null; },
+    slotRect(id) { return (slotOf(id) ?? slots.querySelector('.v-slot:not(.on)') ?? ring.node).getBoundingClientRect(); },
     streakStep(e) { label(run, String(e.n)); runShown = e.n; label(runPay, e.acorns ? GROW.streakPay(e.acorns) : ''); payUntil = performance.now() + 1500; visible(streak, true); again(streak, 'v-step'); },
     refresh(s, dt = 0) {
       const w = s.wave, n = stageOf(s), total = w.total || 7, at = Math.max(0, (w.latestIndex ?? -1) + 1);

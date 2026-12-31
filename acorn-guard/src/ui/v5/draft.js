@@ -74,6 +74,7 @@ export function makeDraft(root, { onPick, onReroll, onShown, onGone, slotRect = 
     const d = s.grow.draft, g = s.grow;
     ring.set(s);
     title.textContent = d.why === 'risk' ? GROW.more : GROW.pick; panel.setAttribute('aria-label', title.textContent);
+    held.hidden = !g.held.length;
     held.replaceChildren(...Array.from({ length: g.slots }, (_, i) => { const x = g.held[i]; return x ? h('span', 'v-slot on', emblem(x.id, 'small'), pips(x.rank)) : h('span', 'v-slot'); }));
     cards.replaceChildren(...d.options.map(card));
     again.lastChild.textContent = GROW.reroll(g.rerolls); again.hidden = !(g.rerolls > 0);

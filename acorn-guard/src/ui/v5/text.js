@@ -2,6 +2,7 @@
 import { ENEMIES } from '../../data/enemies.js';
 import { batchim } from '../../data/units.js';
 import { V5_STAGES } from '../../data/v5/stages.js';
+import { V5_GROW } from '../../data/v5/grow.js';
 
 // The third medal is the sim's (data/v5/stages.js): its judge and its words change together.
 const STAGE_ROWS = [
@@ -71,15 +72,19 @@ export const PHASE_MARKS = Object.freeze({ boar: [.3], crowking: [.3], moleking:
 export const GROW = Object.freeze({
   pick: '비법을 하나 고른다', more: '하나 더 고른다', sub: '이 판이 끝날 때까지 든다. 여섯 가지까지', mate: '어울린다', twice: '한 겹 더', reroll: n => '다시 뽑기 ' + n, held: '든 비법', none: '아직 든 비법이 없다', slots: (n, all) => n + '/' + all,
   lack: { line: '이은 초소 둘이 있어야 한다', alone: '외딴 초소가 있어야 한다' }, need: name => is(name) + ' 있어야 한다',
-  level: n => '레벨 ' + n, grew: '대장이 자랐다', looks: ['', '훈장을 달았다', '부메랑이 둘이 됐다', '맞으면 움찔한다', '꿀이 넓어졌다'],
+  level: n => '레벨 ' + n, grew: '대장이 자랐다', looks: ['', '훈장을 달았다', '부메랑이 둘이 됐다', '부메랑에 맞은 놈이 움찔한다', '꿀이 넓어졌다'],
+  harder: (from, to) => '부메랑이 세졌다 ' + from + ' → ' + to,
   streak: '몰아치기', streakPay: n => '도토리 +' + n, rush: '몰려온다', wipe: n => '와르르 ' + n, clean: n => '싹쓸이 ' + n, once: n => '한 번에 ' + alone(n),
-  crack: '틈이 났다', crackLine: '지금 1.5배', brace: '덧대기', braceFull: '더 댈 곳이 없다', riskPay: '비법 하나 더',
+  crack: '틈이 났다', brace: '덧대기', braceFull: '더 댈 곳이 없다', riskPay: '비법 하나 더', riskSoon: '비법은 웨이브가 오면 고른다',
   stats: { kills: '쓰러뜨린 수', sweep: '한 번에 최고', streak: '몰아치기 최고', top: '으뜸 초소' }, tally: n => n + '마리',
 });
+// What this level gave him, in one line: the boomerang's own number, or what his new look can do.
+const throwOf = level => Math.round(V5_GROW.hero.dmg * V5_GROW.hero.power ** (Math.min(level, V5_GROW.hero.cap) - 1));
+export const levelLine = ({ level = 2, stage = 0, evolved = false }) => { const harder = GROW.harder(throwOf(level - 1), throwOf(level)); return !evolved ? harder : stage > 1 ? GROW.looks[stage] ?? '' : GROW.looks[1] + '. ' + harder; };
 // What a card gives when there is no 비법 left to deal: [name, line].
 export const GIFTS = Object.freeze({ acorns: ['도토리 200', '바로 받는다'], barn: ['곳간 +10', '깎인 곳간이 찬다'], log: ['통나무 가득', '바로 굴릴 수 있다'] });
 // The three steps of a finished tower: what is put on, what it gives.
-export const BRACES = Object.freeze([['받침돌', '힘 +15%', 'footing'], ['깃발', '사거리 +10%', 'banner'], ['등불', '우두머리가 못 멈춘다', 'lantern']].map(Object.freeze));
+export const BRACES = Object.freeze([['받침돌', `힘 +${Math.round(V5_GROW.brace.power * 100)}%`, 'footing'], ['깃발', `사거리 +${Math.round(V5_GROW.brace.range * 100)}%`, 'banner'], ['등불', '우두머리도 이 초소는 못 멈춘다', 'lantern']].map(Object.freeze));
 
 export const T = Object.freeze({
   game: '도토리 수비대', past: '지난 이야기', book: '도감', stages: '어디를 지키나', locked: '앞을 깨야 열린다', best: n => '곳간 ' + n, start: '시작', overview: '한눈에 보기', overviewSub: '화면을 누르면 돌아간다', choose: '스테이지 고르기', resumeRun: n => n + '웨이브부터 이어서', keptRun: '쉰 데부터 이어서 할 수 있다', lostRun: '이 판은 여기서 끝난다', later: '이어서 깼다', back: '뒤로', settings: '설정',

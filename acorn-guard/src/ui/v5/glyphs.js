@@ -1,6 +1,7 @@
 // 5.0.0 the v5 screens' own signs: one 24-unit grid, cut like brass fittings (solid shapes, one lighter plane), no outlines and no faces. Everything takes
 // the text colour, so a sign goes dark, brass or red with its place. Animals keep their old drawings (ui/icons.js), in a dark medal (v5.css .v-face).
 import { icon } from '../icons.js';
+import { faceArt } from './faces.js';
 import { FORMS } from './recipes.js';
 
 const p = (d, o = 1) => `<path d="${d}"${o < 1 ? ` opacity="${o}"` : ''}/>`;
@@ -72,4 +73,5 @@ export function setFormArt(draw) { formArt = typeof draw === 'function' ? draw :
 export function towerArt(family, form = null) {
   return formArt?.(form ?? family) || formArt?.(family) || glyph(FORMS[form]?.family ?? family);
 }
-export const animalArt = id => icon(id);
+// (faces.js: the models' own portraits.)
+export const animalArt = id => faceArt(id) ?? icon(id);

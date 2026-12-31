@@ -1,0 +1,8 @@
+// 5.0.0 the raiders' portraits (faces.webp): drawn from the field's own models by tools/v5-face-sheet.js, six across, in this order. An animal that is not
+// on the sheet keeps its old drawing (ui/icons.js).
+export const FACE_ORDER = Object.freeze(['mouse', 'ant', 'weasel', 'raccoon', 'hedgehog', 'crow', 'snail', 'soldierAnt', 'bat', 'beetle', 'mole', 'ladybug', 'boar', 'crowking', 'moleking', 'hedgeking', 'antking', 'bear']);
+const ACROSS = 6, ROWS = Math.ceil(FACE_ORDER.length / ACROSS);
+export function faceArt(id) {
+  const i = FACE_ORDER.indexOf(id); if (i < 0) return null;
+  return `<i class="v-mug" style="background-position:${20 * (i % ACROSS)}% ${100 * Math.floor(i / ACROSS) / (ROWS - 1)}%"></i>`;
+}

@@ -20,7 +20,8 @@ export class LogRollPlayback {
 
   end(event) {
     const log=this.rolls.get(event.id);
-    if (log) log.end=event.d;
+    if (!log) return;
+    if (log.back==='due') log.home=event.d; else log.end=event.d;
   }
 
   queue(event) {
@@ -50,13 +51,19 @@ export class LogRollPlayback {
     for (const log of this.rolls.values()) {
       if (log.held) continue;
       const current=live.find(row=>row.id===log.id);
-      if (!current && log.landed) {
+      if (!current && log.landed && log.back!=='due') {
         finish(log); this.rolls.delete(log.id); continue;
+      }
+      // 5.2.0 되도는 통나무: the sim turns the log round at the end of its roll. Its picture finishes the way there first, then rolls back.
+      if (!log.back && current?.dir!==undefined && current.dir!==log.dir) log.back='due';
+      if (log.back==='due' && log.landed) {
+        log.back='turned'; log.dir=-log.dir; log.landed=false; [log.start,log.end]=[log.end,log.home??log.start];
       }
       const sign=-log.dir;
       if (!log.first) {
         const step=Math.abs(log.start-log.end)*Math.min(dt/0.32,0.25);
-        log.d=log.dir<0 ? Math.max(current?.d??log.end,log.d-step) : Math.min(current?.d??log.end,log.d+step);
+        const to=log.back==='due' ? log.end : current?.d??log.end;
+        log.d=log.dir<0 ? Math.max(to,log.d-step) : Math.min(to,log.d+step);
       }
       log.first=false;
       if ((log.d-log.end)*sign<=1e-9) log.d=log.end;

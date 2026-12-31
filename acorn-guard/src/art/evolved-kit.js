@@ -219,3 +219,15 @@ export function keep(p, hue, { r = 1, h = .75, sides = 8, neck = .8, buttress = 
   if (cloth) drape(p, hue, 0, h + .012, w * 1.13, 0, w * .62, h * .62);
   return h;
 }
+
+// 5.1.0 a finale's second storey (docs/V5-GROWTH.md §1.6): a stone shaft on top of the keep, drawn in to a waist and flaring again under the
+// weapon, bound with the family's trim, a lit slit in every other face. It is what makes the wide finales stand up. Returns the new height.
+export function storey(p, y, r, h, { sides = 8, turn = null, trim = C.brass, lit = null, glow = null, waist = .8, lip = 1.06 } = {}) {
+  const T = turn ?? TAU / sides / 2, w = r * waist;
+  drum(p, C.stoneDark, 0, y, 0, [[r, 0], [r * .98, h * .12, C.stoneLight], [w * 1.03, h * .24, C.stone], [w, h * .5, C.stoneDark], [w * 1.02, h * .72, C.stone], [r * lip * .96, h * .9, C.stoneLight], [r * lip, h - .03, C.stone], [r * lip * .95, h, C.stoneLight], [r * .7, h, C.stoneDark]], sides, { mat: S, turn: T });
+  band(p, trim, 0, y + h * .24, 0, w * 1.05, .032, sides, { mat: I, turn: T, tall: 1.2 });
+  band(p, trim, 0, y + h * .78, 0, w * 1.1, .03, sides, { mat: I, turn: T });
+  const n = sides % 2 ? sides : sides / 2;
+  if (glow) ringOf(n, w * Math.cos(TAU / sides / 2), (x, z, t) => { const g = spun(p, x, y + h * .5, z, t); block(g, C.stoneDeep, 0, 0, -.005, .15, h * .4, .05, { mat: S, bevel: .015 }); block(g, lit, 0, 0, .016, .075, h * .3, .04, { mat: glow, bevel: .012 }); }, T + TAU / sides / 2);
+  return y + h;
+}

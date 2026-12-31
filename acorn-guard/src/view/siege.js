@@ -7,6 +7,7 @@ import { Director } from './director.js';
 import { roadFrame } from './framing.js';
 import { SetPieces } from './v5-sets.js';
 import { stageOfMap } from './v5-faces.js';
+import { GrowView } from './v5-grow.js';
 import { place } from './instances.js';
 import { V5_FORMS } from '../data/v5/towers.js';
 import { V5_STAGES } from '../data/v5/stages.js';
@@ -37,6 +38,8 @@ export class Siege {
     this.calm = calm;
     this.director = new Director({ calm });
     this.sets = new SetPieces(parts);
+    // 5.1.0 자라는 일들의 그림 (view/v5-grow.js).
+    this.grow = new GrowView(this);
     this.tells = [];
     this.fallen = [];
     this.flights = [];
@@ -71,6 +74,7 @@ export class Siege {
     this.ambient.air.snow = this.ambient.air.blaze = 0;
     this.village.quiet = false;
     this.village.lamps = this.stage5 ? { lamps: 5, flicker: 0 } : null;
+    this.grow.reset(s, this.stage5);
     if (!s || !this.stage5) return;
     this.sets.reset(s, this.stage5);
     if (s.phase === 'chapterClear') this.end('win', s, true);
@@ -81,6 +85,7 @@ export class Siege {
   // ---- 사건 ----
   event(e, s) {
     if (!this.on) return false;
+    if (this.grow.event(e, s)) return true;
     switch (e.type) {
       case 'chapterStart': this.open(s); return true;
       case 'phase':
@@ -131,7 +136,7 @@ export class Siege {
       if (mark) shots.push({ x: mark.x, z: mark.z, zoom: 0.72, raise, ms: 800 });
     }
     seen.add(key);
-    const whole = roadFrame(map, s.openPaths, cam.camera.aspect), near = (cam.camera.aspect < 1 ? 15 : Math.max(22, cam.camera.aspect * 16)) / (2 * cam.halfFov * cam.camera.aspect);
+    const whole = roadFrame(map, s.openPaths, cam.camera.aspect), near = (cam.camera.aspect < 1 ? 15 : Math.max(22, cam.camera.aspect * 16)) * this.grow.eye.width(this.stage5) / 15 / (2 * cam.halfFov * cam.camera.aspect);
     this.settled = this.director.clock + shots.length * 0.8 + 0.9;
     shots.push({ x: whole.x, z: whole.z, zoom: whole.distance / near, raise: cam.camera.aspect < 1 ? raise : 0, ms: 6e5 });
     this.opening = true;
@@ -153,7 +158,8 @@ export class Siege {
     this.director.ask(full
       ? { grade: 3, key: 'evolve' + e.towerId, ms: 1700, camera: { x: p.x, z: p.z, zoom: 0.93, raise: 0.03, in: 460, hold: 300, out: 450 }, slow: { to: 0.3, hold: 440, back: 200 }, dim: { to: 0.32, in: 110, hold: 420, out: 420 } }
       : { grade: 2, key: 'evolve' + e.towerId, ms: 900, dim: { to: 0.18, in: 100, hold: 380, out: 280 } });
-    if (full) this.demos.push({ id: e.towerId, family: e.family, form: e.form, left: 0.9 });
+    // 첫 한 방은 sim이 정말로 쏜다 (debut). 닿을 것이 없어 안 오면 빈 길에 한 번 보여만 준다.
+    if (full) this.demos.push({ id: e.towerId, family: e.family, form: e.form, left: 1.5 });
   }
   resonance(e, s) {
     const t = s.towers.find(q => q.id === e.towerId), form = V5_FORMS[t?.form];
@@ -171,12 +177,12 @@ export class Siege {
     return null;
   }
   top(t) { return (this.village.towers.get(t.id)?.lift ?? 0) + this.terrain.height(t.x, t.z) + 0.08; }
-  // 완성형의 새 능력을 피해 없이 한 번 보인다: 닿는 길의 한 점에.
+  // 완성형의 능력을 제 모양으로 한 번 보인다: 첫 한 방의 자리(d.x, d.z), 없으면 닿는 길의 한 점에.
   demo(d, s) {
     const t = s.towers.find(q => q.id === d.id), fx = this.fx;
     if (!t) return;
-    let best = null, near = Infinity;
-    for (const id of s.openPaths) {
+    let best = d.x !== undefined ? { x: d.x, z: d.z } : null, near = Infinity;
+    if (!best) for (const id of s.openPaths) {
       const route = this.terrain.routes.get(id);
       if (!route) continue;
       for (let x = 0; x < route.length; x += 0.8) { const v = sampleRoute(route, x, {}), gap = Math.abs(Math.hypot(v.x - t.x, v.z - t.z) - Math.min(4.2, t.range * 0.7)); if (gap < near) { near = gap; best = v; } }
@@ -529,6 +535,7 @@ export class Siege {
     if (this.pending && !(this.director.lead()?.key === 'down') && !this.fallen.some(f => f.ask > 0)) { this.end(this.pending.kind, s); this.pending = null; }
     this.frame = this.director.update(realDt, { thumb });
     this.camera.cine = this.frame.camera;
+    this.grow.before(s, dt, realDt, thumb);
     this.gestures(s, dt);
     this.corpses(s, dt, realDt);
     this.finale(s, realDt);
@@ -577,6 +584,7 @@ export class Siege {
     this.bosses(s, dt);
     this.traits(s);
     this.thieving(s);
+    this.grow.update(s, dt, realDt);
     this.barn(s, dt, realDt);
     n = 0;
     for (const f of this.flights) {

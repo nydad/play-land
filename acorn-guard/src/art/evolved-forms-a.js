@@ -1,7 +1,7 @@
 // 5.0.0 evolved towers, first half: sling, cannon, trap, fountain. See evolved.js for the contract. Every weapon aims at +Z.
 // Each form breaks the footing's outline in ONE way, and the two branches of a family break it in opposite ways (tall against wide).
 import { sides, TAU, MAT, FORGE, group } from './geo.js';
-import { C, lift, block, beam, drum, spool, pole, plate, limb, band, hoopUp, shard, ringOf, spun, rivets, logFoot, collar, keep } from './evolved-kit.js';
+import { C, lift, block, beam, drum, spool, pole, plate, limb, band, hoopUp, shard, ringOf, spun, rivets, logFoot, collar, keep, storey } from './evolved-kit.js';
 const I = FORGE.iron, S = FORGE.stone, W = FORGE.gloss;
 
 // One bow, lying flat: two limbs from the riser at (0, 0, z) out to the tips, and its string back to the nock.
@@ -62,7 +62,7 @@ export const sling = {
   },
   // Stage 3, tall: a watch spire under one enormous lance.
   lance({ base, frame, swivel, tip, hue, glow, parts, joint }) {
-    keep(base, hue, { r: .94, h: 1.5, sides: 6, neck: .56, buttress: 3, trim: C.brass, turn: 0 }); const p = frame(1.5);
+    keep(base, hue, { r: 1.0, h: 2.12, sides: 6, neck: .54, buttress: 3, trim: C.brass, turn: 0 }); const p = frame(2.12);
     drum(p, C.stone, 0, -.02, 0, [[.46, 0], [.34, .1, C.stoneDark], [.3, .4, C.stone], [.4, .5, C.stoneLight], [.36, .56]], 6, { mat: S });
     const h = swivel(.56), g = group(h, 0, .38, 0);
     g.rotation.x = -.1;
@@ -103,7 +103,7 @@ export const sling = {
   },
   // Stage 3, wide: a storm of bolts held open like a fan behind two crossed bows.
   gale({ base, frame, swivel, tip, hue, glow, parts, joint }) {
-    keep(base, hue, { r: 1.06, h: .56, sides: 8, neck: .86, buttress: 4, trim: C.brass, cloth: true }); const p = frame(.56);
+    keep(base, hue, { r: 1.06, h: .56, sides: 8, neck: .86, buttress: 4, trim: C.brass, cloth: true }); const p = frame(storey(base, .56, .7, .72, { glow, lit: '#bfe6ff' }));
     drum(p, C.ironDark, 0, 0, 0, [[.62, 0], [.62, .06], [.5, .1], [.3, .14], [.3, .26]], 10, { mat: I });
     const h = swivel(.3);
     drum(h, C.iron, 0, -.05, 0, [[.4, 0], [.42, .1], [.24, .16]], 8, { mat: I });
@@ -201,7 +201,7 @@ export const cannon = {
   },
   // Stage 3, wide: five bell mouths in one bank, a mane of iron quills behind them.
   shrapnel({ base, frame, swivel, tip, hue, glow }) {
-    keep(base, hue, { r: 1.1, h: .46, sides: 8, neck: .92, buttress: 4, rib: 1.3, trim: C.bronze, cloth: true }); const p = frame(.46);
+    keep(base, hue, { r: 1.1, h: .46, sides: 8, neck: .92, buttress: 4, rib: 1.3, trim: C.bronze, cloth: true }); const p = frame(storey(base, .46, .78, .74, { trim: C.bronze, glow, lit: '#ff9a52' }));
     drum(p, C.ironDark, 0, 0, 0, [[.74, 0], [.72, .08], [.4, .1], [.4, .16]], 12, { mat: I });
     const h = swivel(.2);
     plate(spun(h, 0, .1, 0, 0, Math.PI / 2), C.oakDark, [[-.5, -.6], [.5, -.6], [1.0, .16], [.8, .34], [-.8, .34], [-1.0, .16]], .2, { bevel: .05 });
@@ -215,8 +215,8 @@ export const cannon = {
     block(h, C.bronze, 0, .52, .08, 1.35, .14, .16, { mat: I, bevel: .04 });
     // The mane.
     for (let i = 0; i < 13; i++) {
-      const t = -1.32 + i * .22, long = i % 2 ? .8 : 1.12;
-      const g = spun(h, .34 * Math.sin(t), .3, -.36, 0, -.5, -t);
+      const t = -1.32 + i * .22, long = (i % 2 ? 1.12 : 1.66) * (1 - .4 * Math.abs(t) / 1.32);
+      const g = spun(h, .34 * Math.sin(t), .3, -.36, 0, -.36, -t);
       shard(g, i % 2 ? C.iron : C.steel, .085, long, 4, { waist: .2, mat: I, turn: TAU / 8 });
     }
     drum(spun(h, 0, .26, -.42, 0, -.5), C.ironDark, 0, 0, 0, [[.52, 0], [.54, .14], [.3, .32], [0, .36]], 9, { mat: I });
@@ -307,7 +307,7 @@ export const trap = {
   },
   // Stage 3, wide: jaws a leader could stand in, sprung open.
   mineline({ base, frame, swivel, tip, hue, glow, parts, joint }) {
-    keep(base, hue, { r: 1.08, h: .42, sides: 10, neck: .92, buttress: 5, trim: C.brass }); const p = frame(.42);
+    keep(base, hue, { r: 1.08, h: .46, sides: 10, neck: .88, buttress: 5, trim: C.brass }); const p = frame(storey(base, .46, .7, .84, { sides: 10, glow, lit: '#a5ffbe' }));
     drum(p, C.ironDark, 0, 0, 0, [[.86, 0], [.84, .08], [.5, .1]], 12, { mat: I });
     const h = swivel(.12);
     drum(h, C.iron, 0, 0, 0, [[.42, 0], [.44, .1], [.36, .16], [.2, .18], [.2, .24, C.brass]], 10, { mat: I });
@@ -316,7 +316,7 @@ export const trap = {
     for (const s of sides) drum(spun(h, s * 1.02, .14, 0, 0, 0, -s * Math.PI / 2), C.brass, 0, 0, 0, [[.2, 0], [.2, .12], [.1, .2]], 7, { mat: I });
     const jaw = (name, dir) => {
       const j = parts[name] = joint(h, name, 0, .16, 0);
-      j.rotation.x = dir * .72;
+      j.rotation.x = dir * .5;
       const outer = [], inner = [], n = 14;
       for (let i = 0; i <= n; i++) { const t = -Math.PI / 2 + i * Math.PI / n; outer.push([1.04 * Math.sin(t), 1.1 * Math.cos(t)]); }
       for (let i = n; i >= 0; i--) { const t = -Math.PI / 2 + i * Math.PI / n; inner.push([.86 * Math.sin(t), .9 * Math.cos(t)]); }
@@ -368,7 +368,7 @@ export const fountain = {
     keep(base, hue, { r: 1.0, h: .62, sides: 6, neck: .74, buttress: 3, trim: C.steel, turn: 0 }); const p = frame(.62);
     drum(p, C.stoneDark, 0, 0, 0, [[.62, 0], [.66, .14, C.stone], [.54, .18, C.stoneLight], [.5, .1], [0, .1]], 6, { mat: S });
     const h = swivel(.1);
-    shard(spun(h, 0, 0, 0, .2, .02, -.03), ICE, .36, 2.1, 6, { mat: W, waist: .34 });
+    shard(spun(h, 0, 0, 0, .2, .02, -.03), ICE, .38, 2.36, 6, { mat: W, waist: .34 });
     shard(spun(h, .24, 0, .1, .9, .05, -.2), '#79bcdc', .22, 1.36, 5, { mat: W });
     shard(spun(h, -.26, 0, -.06, 2, -.02, .24), '#a7dcec', .22, 1.52, 5, { mat: W });
     shard(spun(h, .06, 0, -.28, 4, -.2, 0), '#79bcdc', .2, 1.12, 5, { mat: W });
@@ -398,7 +398,7 @@ export const fountain = {
   },
   // Stage 3, wide: a dam in the shape of the wave it lets go.
   surge({ base, frame, swivel, tip, hue, glow, parts, joint }) {
-    keep(base, hue, { r: 1.1, h: .46, sides: 8, neck: .92, buttress: 4, trim: C.steel }); const p = frame(.46);
+    keep(base, hue, { r: 1.1, h: .46, sides: 8, neck: .92, buttress: 4, trim: C.steel }); const p = frame(storey(base, .46, .76, .56, { trim: C.steel, glow, lit: '#c9fbff' }));
     drum(p, C.stoneDark, 0, 0, 0, [[.84, 0], [.86, .1, C.stone], [.76, .12, C.stoneLight], [.72, .06], [0, .06]], 10, { mat: S });
     drum(p, WATER, 0, .07, 0, [[.74, 0], [.4, .03], [0, .02]], 10, { mat: W });
     const h = swivel(.1);
@@ -412,9 +412,9 @@ export const fountain = {
     }
     for (const s of sides) for (const [x, y, z, r] of [[1.5, .5, -.1, .07], [1.18, .34, .3, .055], [1.62, .92, -.2, .05]]) drum(h, FOAM, s * x, y, z, [[0, -r], [r, 0], [0, r]], 5, { mat: W });
     // The gate that parted them, its slit lit from below.
-    block(h, C.stone, 0, .62, -.1, .4, 1.3, .7, { mat: S, top: [.62, .7], bevel: .05 });
-    block(h, C.stoneLight, 0, 1.32, -.1, .4, .14, .6, { mat: S, bevel: .04 });
-    shard(group(h, 0, 1.38, -.1), C.steel, .13, .62, 4, { mat: I, waist: .2 });
+    block(h, C.stone, 0, .74, -.1, .4, 1.54, .7, { mat: S, top: [.62, .7], bevel: .05 });
+    block(h, C.stoneLight, 0, 1.56, -.1, .4, .14, .6, { mat: S, bevel: .04 });
+    shard(group(h, 0, 1.62, -.1), C.steel, .14, .66, 4, { mat: I, waist: .2 });
     block(h, '#c9fbff', 0, .56, .25, .13, .84, .06, { mat: glow, bevel: .015 }).rotation.x = -.07;
     tip(0, .7, .7);
   },

@@ -67,7 +67,8 @@ export function makeLinks(scene, terrain, { partnerOf = null } = {}) {
   return {
     layer,
     states: [],
-    pulse(to, from, on) { if (to && from) pulses.set([to, from].sort().join('/'), { to, from, on, age: 0 }); },
+    // keep: 5.1.0 이미 이어진 줄을 빛 하나가 달린다 (이어쏘기, 신바람). 줄의 모습은 그대로다.
+    pulse(to, from, on, keep = false) { if (to && from) pulses.set([to, from].sort().join('/'), { to, from, on, keep, age: 0 }); },
     update(s, selectedPlotId = null, dt = 0) {
       this.states.length = 0;
       // 이음이 없는 맵(1부, 2부, 끝없는 숲)은 아무것도 안 그린다.
@@ -86,7 +87,7 @@ export function makeLinks(scene, terrain, { partnerOf = null } = {}) {
         if (!a || !b || dead.has(from) || dead.has(to)) continue;
         const pulse = pulses.size ? pulses.get([from, to].sort().join('/')) : undefined, full = linkState(towers.get(from), towers.get(to), partnerOf);
         // 빛이 건너오는 동안은 아직 놋쇠 줄이다.
-        const state = pulse?.on && full === 'reso' ? 'ready' : full, look = LINK[state];
+        const state = pulse?.on && !pulse.keep && full === 'reso' ? 'ready' : full, look = LINK[state];
         const tint = pulse && !pulse.on ? warm.setHex(look.color).lerp(blue, 1 - pulse.age / PULSE.off) : look.color;
         const mine = selectedPlotId === from || selectedPlotId === to;
         this.states.push(state);

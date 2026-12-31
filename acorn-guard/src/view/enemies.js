@@ -8,6 +8,8 @@ import { FEEL } from './feel.js';
 import { HIT_TIME, hitPose, fidget } from './animal-fx.js';
 import { armourCut, shredLevel, groundedLift } from './status-cues.js';
 import { LeakRunners } from './leak-runners.js';
+import { SMALL, hordeAlong, hordeLane, tossAt } from './crowd.js';
+import { V5_GROW } from '../data/v5/grow.js';
 import { mergeAt } from '../sim/world.js';
 import { SOIL, SNOW, sacColor } from './guest-looks.js';
 import { HIT_GLSL, duskEdge, warmFeel } from './rig-parts.js';
@@ -183,6 +185,10 @@ export const HELD_MAX = 1.5;
 export const EXIT = Object.freeze({ acorns: 0.6, count: 6, gap: 0.09, dive: 1.2, sink: 0.4, water: 0x8fd4f2, boots: 1.5, climb: 0.9, rise: 9,
   feathers: 0xf4f1ea, petal: 0xff9fcf, pickup: Object.freeze({ boots: 'bootsPickup', feather: 'featherPickup', basket: 'basketPickup', pinwheel: 'pinwheelPickup' }) });
 const flyer = type => ENEMIES[type]?.traits?.includes('flying') === true;
+// 5.1.0 떼: at most so many bodies fly at once (fewer on the phone's crowded rung), the rest go in dust; how fast a leader's fall runs out over
+// the small ones (m/s, bossBurst), and how many bodies on the field are too many for a bar each.
+const BODIES = V5_GROW.view.bodies, BODY_TIME = V5_GROW.view.bodyTime, SHOCK = 22, NO_BARS = 30;
+const toss = { far: 0, up: 0, spin: 0, size: 1 };
 export class Enemies {
   constructor(scene, assets, batches, terrain, fx, camera, feel) {
     this.assets = assets;
@@ -203,6 +209,8 @@ export class Enemies {
     this.gold = gold;
     // 5.0.0: a v5 board (view/index.js useBoard) has raiders, leaders, a captain's cap and sacks of its own, each in its own layer or batch key.
     this.v5 = false;
+    this.airborne = 0;
+    this.shock = null;
     this.pose = null; // (e, params): what a v5 leader's rig is doing (view/siege.js pose)
     this.runners = new LeakRunners(this, gold);
     // The trial's thieves (e.home, data/hoard.js) carry what they took over their heads: one shared layer, no draw while it is empty.
@@ -278,6 +286,8 @@ export class Enemies {
       this.free.push(d);
     }
     this.dead.length = 0;
+    this.airborne = 0;
+    this.shock = null;
     this.boots.live = false;
     this.bosses.clear();
     this.knownBosses.clear();
@@ -316,6 +326,12 @@ export class Enemies {
   }
   find(id) {
     return this.byId.get(id) ?? this.last.get(id);
+  }
+  // 5.1.0 the animals within r of a place as last drawn: those the same blow has just taken off the field are still in it.
+  standing(x, z, r) {
+    const out = [];
+    for (const m of [this.byId, this.last]) for (const e of m.values()) if (!e.hidden && Math.hypot(e.x - x, e.z - z) <= r) out.push(e);
+    return out;
   }
   // 5.0.0: the layers only a v5 board draws, made the first time one is shown.
   extra(name, builder, material) {
@@ -700,8 +716,9 @@ export class Enemies {
       const offset = size * k * THREE.MathUtils.clamp(e.size * FEEL.hitOffsetRadius, FEEL.hitOffsetMin, FEEL.hitOffsetMax);
       const norm = Math.hypot(e.hitX, e.hitZ) || 1;
       const ant = antLike(e.type), emergence = Math.min(1,e.d);
-      const lateral = e.home ? 0.55*emergence : ant ? emergence*antLane(e.id) : mergeLane(e, this.ownEnds);
-      const along = ant ? emergence * .13 * Math.sin(e.id * 17.17) : 0;
+      const small = this.v5 && !boss && !e.elite && SMALL.has(e.type);
+      const lateral = e.home ? 0.55*emergence : small ? emergence*hordeLane(e.id) : ant ? emergence*antLane(e.id) : mergeLane(e, this.ownEnds);
+      const along = small && !e.home ? emergence * hordeAlong(e.id) : ant ? emergence * .13 * Math.sin(e.id * 17.17) : 0;
       const push = this.pushed.size ? this.pushed.get(e.id) ?? 0 : 0;
       const x = e.x + offset * e.hitX / norm + lateral*Math.cos(e.yaw) + (along + push)*Math.sin(e.yaw);
       const z = e.z + offset * e.hitZ / norm - lateral*Math.sin(e.yaw) + (along + push)*Math.cos(e.yaw);
@@ -856,7 +873,8 @@ export class Enemies {
         this.marks.elite(e, x, z, ground, top, scale, t, e.wanted === true ? this.escapeLeft(e) : 0);
       // Champions always show their (thicker) bar so the threat reads before the first hit.
       const barY = top + (e.elite ? 0.42 * scale + 0.06 : 0.24);
-      if (hp < 1 || e.elite) this.bar(x, barY, z, Math.max(0.86, e.size * size * 1.35) * (e.elite ? 1.18 : 1), hp, e.elite);
+      // 5.1.0: an ant or a bat of a horde has no bar, and in a crowd no small one has: the bodies thin out, that is the bar.
+      if (e.elite || (hp < 1 && !(small && (ant || bat || s.enemies.length > NO_BARS)))) this.bar(x, barY, z, Math.max(0.86, e.size * size * 1.35) * (e.elite ? 1.18 : 1), hp, e.elite);
       const visibleBody = !e.hidden || e.revealed;
       // Bosses never rush (they returned above). A long leaking column shows a capped number of marks.
       // The sim flags the telegraph (`rushWarn`, D5); the route distance is the fallback.
@@ -930,6 +948,7 @@ export class Enemies {
   // 5.0.0: the thief the captain caught at the burrow's mouth is thrown back out of it, whatever its size (view/siege.js).
   fling(id, yaw) {
     const d = this.dead.find(q => q.id === id);
+    if (d?.small) { d.dx = Math.sin(yaw); d.dz = Math.cos(yaw); d.n = 1; return; }
     if (d && !d.popped) { d.big = true; d.dx = Math.sin(yaw) * 1.6; d.dz = Math.cos(yaw) * 1.6; }
   }
   takeBoss(id, type) {
@@ -974,6 +993,7 @@ export class Enemies {
     const old = this.find(e.id),
       d = this.free.pop() || {};
     d.id = e.id;
+    d.small = false;
     d.type = e.enemy;
     d.variant = old && !e.boss ? variant(old) : e.enemy;
     d.tier = old?.tier ?? 0;
@@ -981,6 +1001,8 @@ export class Enemies {
     d.y = e.y + this.terrain.height(e.x, e.z);
     d.z = e.z;
     d.yaw = old?.yaw ?? 0;
+    const small = this.v5 && !held && !e.boss && !e.elite && SMALL.has(e.enemy);
+    if (small && this.scatter(e, old)) return;
     const lane = e.sack !== undefined ? 0.55 : antLike(e.enemy) ? antLane(e.id) : mergeLane(old, this.ownEnds);
     d.x += lane*Math.cos(d.yaw);
     d.z -= lane*Math.sin(d.yaw);
@@ -1004,6 +1026,53 @@ export class Enemies {
     d.dz = e.z / length;
     this.dead.push(d);
     if (!held) this.fall(e, d);
+  }
+  // 5.1.0 떼: a small one is thrown the way the blow went, turning over, and is gone in dust before half a second is out. Beyond BODIES in the air
+  // (and with reduced motion, which throws nobody) it is dust at once. Returns whether the fall was this kind.
+  scatter(e, old) {
+    const d = this.free.pop() ?? {}, yaw = old?.yaw ?? 0, lane = e.sack !== undefined ? 0.55 : hordeLane(e.id), along = e.sack !== undefined ? 0 : hordeAlong(e.id);
+    const x = e.x + lane * Math.cos(yaw) + along * Math.sin(yaw), z = e.z - lane * Math.sin(yaw) + along * Math.cos(yaw), y = e.y + this.terrain.height(e.x, e.z);
+    if (this.airborne >= (this.fx.crowded ? BODIES / 2 : BODIES) || this.feel.motion < 1) {
+      this.free.push(d);
+      this.fx.burst('dust', x, y + 0.25, z, 3, 0xc6a884, 1.2);
+      return true;
+    }
+    let dx = old?.hitX ?? 0, dz = old?.hitZ ?? 0, n = Math.hypot(dx, dz), wait = 0;
+    const k = this.shock;
+    if (k && this.clock - k.at < 0.1 && Math.hypot(x - k.x, z - k.z) <= k.r + 1.5) { dx = x - k.x; dz = z - k.z; n = Math.hypot(dx, dz); wait = n / SHOCK; }
+    // A blow from straight above throws it back the way it came.
+    if (n < 0.05) { dx = -Math.sin(yaw); dz = -Math.cos(yaw); n = 1; }
+    const turn = ((e.id * 0.38196601125 % 1) - 0.5) * 0.9, c = Math.cos(turn), q = Math.sin(turn);
+    Object.assign(d, { id: e.id, type: e.enemy, variant: old ? variant(old) : e.enemy, tier: old?.tier ?? 0, x, y, z, yaw, scale: artScale(e.enemy, false) * (old ? old.size / (ENEMIES[e.enemy]?.size || old.size) : 1),
+      age: -wait, small: true, n: e.id * 0.61803398875 % 1, dx: (dx * c - dz * q) / n, dz: (dx * q + dz * c) / n,
+      rig: null, basket: null, sit: false, held: false, exit: false, big: false, boss: false, popped: false, ball: false, snow: false, event: null });
+    this.airborne++;
+    this.dead.push(d);
+    return true;
+  }
+  // 5.1.0 a leader fell and its fall runs out over the small ones (bossBurst): those that die of it go over one ring after another, away from it.
+  burst(x, z, r) {
+    this.shock = { x, z, r, at: this.clock };
+    for (const d of this.dead) {
+      if (!d.small || d.age > 0.05) continue;
+      const dx = d.x - x, dz = d.z - z, n = Math.hypot(dx, dz) || 1;
+      if (n <= r + 1.5) { d.dx = dx / n; d.dz = dz / n; d.age = -n / SHOCK; }
+    }
+  }
+  // One frame of a thrown body: false once it is gone.
+  thrown(d) {
+    const u = d.age / BODY_TIME;
+    if (u >= 1) {
+      tossAt(1, d.n, toss);
+      this.fx.burst('dust', d.x + d.dx * toss.far, d.y + 0.15, d.z + d.dz * toss.far, 2, 0xc6a884, 0.8);
+      return false;
+    }
+    tossAt(Math.max(0, u), d.n, toss);
+    const layer = this.model(d.variant), k = d.scale * toss.size, high = layer.height * d.scale, x = d.x + d.dx * toss.far, z = d.z + d.dz * toss.far;
+    // It turns over about its middle, heels first: the pitch runs with the throw, so it is drawn facing against it.
+    const pitch = -toss.spin, face = Math.atan2(-d.dx, -d.dz), y = d.y + toss.up + high * 0.5 * (1 - Math.cos(pitch));
+    this.body(layer, place(x, y, z, k, k, k, face + d.n * 0.8, pitch, toss.spin * 0.25 * (d.n - 0.5)), u > 0 && u < 0.14 ? 0.7 * this.feel.flash : 0, 0, d.tier);
+    return true;
   }
   // The moment of a fall: a snowball's puff, a leader's slow fall and its bursts, an elite's stop.
   fall(e, d) {
@@ -1114,6 +1183,11 @@ export class Enemies {
       // 3.6.0 a held fall stands still (its age stays 0: upright, as it was) until it plays.
       if (!d.held) d.age += dt;
       else if ((d.wait += dt) >= HELD_MAX) { d.held = false; this.fall(d.event, d); }
+      if (d.small) {
+        if (this.thrown(d)) this.dead[n++] = d;
+        else { d.small = false; this.airborne--; this.free.push(d); }
+        continue;
+      }
       if (d.sit) {
         const p = this.params;
         p.speed = 0;

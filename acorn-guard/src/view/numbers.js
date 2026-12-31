@@ -2,6 +2,7 @@ import { FEEL, NUMBER_STYLE, SYNERGY_HIT } from './feel.js';
 import { GLYPH, GlyphAtlas, GlyphQuads } from './glyphs.js';
 import { isSynergy, strongerStyle, strongerSyn } from './number-style.js';
 import { compact } from '../data/units.js';
+import { V5_GROW } from '../data/v5/grow.js';
 
 const STAR_SIZE = 16;
 // The word styles' words (3.6.0 '퐁!' is the rest): 3.7.0 솔숲's resin, 3.8.0 봄숲's shallows and the 수달 대장's failed dive.
@@ -16,6 +17,8 @@ export const PONG = Object.freeze({ gap: 0.2, alive: 3, cheap: 2 });
 // Of those, `plain` may be ordinary hits and one may be a hit that barely worked (⊘ or the shield).
 export const NUMBER_ROOM = Object.freeze({ phone: 5, desk: 9, plain: 3, weak: 1 });
 const NUMBER_LATE = 0.22;
+// 5.1.0: on a v5 board the blasts that fall on one horde add up to one figure: within so many metres and seconds.
+const HORDE_SUM = { r: 3.2, time: 0.4 };
 const rgbs = new Map();
 // A CSS hex colour as sRGB floats: the label shader writes them to the canvas as they are, as the 2D canvas did.
 function rgbOf(hex) {
@@ -99,6 +102,8 @@ export class Numbers {
     if (!this.blast) return;
     for (const sum of this.blastTotals) {
       if (!sum.value) continue;
+      // 5.1.0: a blast on a v5 board that did little says nothing.
+      if (this.v5 && sum.value < V5_GROW.view.numberMin) { sum.value = 0; continue; }
       this.add(this.blast, sum.value, this.blast.x, sum.y, this.blast.z, sum.style, sum.blocked,
         0, true, sum.resist, false, sum.weight, sum.syn);
       sum.value = 0;
@@ -144,7 +149,7 @@ export class Numbers {
       if (label && n.style === style && n.id === id) { chosen = n; break; }
       const age = this.clock - n.born;
       const merge = blast ? n.blast && (style === 'crit') === (n.style === 'crit') &&
-        age < FEEL.blastNumberWindow && (x - n.x) ** 2 + (z - n.z) ** 2 <= 1.8 ** 2
+        age < (this.v5 ? HORDE_SUM.time : FEEL.blastNumberWindow) && (x - n.x) ** 2 + (z - n.z) ** 2 <= (this.v5 ? HORDE_SUM.r : 1.8) ** 2
         : damage && n.damage && n.id === id && !n.blast && age < FEEL.numberWindow && ball === (n.style === 'ball');
       if (merge) {
         n.value += value;
@@ -258,7 +263,7 @@ export class Numbers {
     this.projectStars();
     for (let i = 0; i < this.visibleStars; i++) this.drawStar(this.projectedStars[i]);
     let placed = 0, plain = 0, weak = 0;
-    const room = this.cheap ? NUMBER_ROOM.phone : NUMBER_ROOM.desk;
+    const room = this.cheap ? NUMBER_ROOM.phone : this.v5 ? V5_GROW.view.numbers : NUMBER_ROOM.desk;
     // Place the bite, purchase and critical labels first so the swarm is displaced around them.
     for (let rank = 7; rank >= 0; rank--) {
       const priority = rank >> 1;

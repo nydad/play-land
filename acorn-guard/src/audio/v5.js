@@ -9,6 +9,7 @@ import { createV5Score, keyOf } from './v5-music.js';
 import { ENEMIES } from '../data/enemies.js';
 import { V5_FORMS } from '../data/v5/towers.js';
 import { stageOf } from '../data/v5/stages.js';
+import { secretGroup } from '../art/v5-secrets.js';
 
 // [창 안에 몇 번, 창(초)]
 const LIMITS = {
@@ -19,12 +20,15 @@ const LIMITS = {
   hold: [1, 0.25], peek: [2, 0.25], dive: [1, 0.3], shell: [1, 0.2], drip: [1, 0.35], crackle: [1, 0.5], mend: [1, 0.8], tumble: [1, 0.3], net: [1, 0.25], sniff: [1, 0.8],
   thief: [1, 0.45], tick: [1, 0.09], grab: [1, 0.5], sackWhole: [1, 0.3], sackSpilt: [1, 0.3], sackLost: [1, 0.7], bossTell: [2, 0.25], bossBlow: [1, 0.22], bossPhase: [1, 0.8], bossOpen: [1, 0.5], bossBite: [1, 0.6], bossDrum: [1, 0.3],
   evolveForm: [1, 0.12], resonanceOn: [1, 0.5], resonanceOff: [1, 0.5], lines: [1, 0.35], asleep: [1, 0.6], boost: [1, 4], place: [2, 0.2], sell: [1, 0.2], refuse: [1, 0.15], towerStop: [1, 0.35], towerWake: [1, 0.3],
+  heroLevel: [1, 0.4], draftOffer: [1, 0.5], draftTaken: [1, 0.3], secretBurst: [1, 0.16], secretSteam: [1, 0.3], secretShards: [1, 0.2], secretHoney: [1, 0.4], secretFire: [1, 0.4], secretLight: [1, 0.25],
+  sweepLow: [1, 1], sweepMid: [1, 1.2], sweepBig: [1, 2], streak: [1, 1], rushDrums: [1, 1.5], debut: [1, 0.6], braced: [1, 0.2], bossCrack: [1, 0.8], bossBurst: [1, 1.5], stay: [1, 1], climbOver: [1, 1],
   waveHorn: [1, 0.5], waveCalled: [1, 0.5], waveDone: [1, 0.6], breather: [1, 2], heart: [1, 0.7], rockRoll: [1, 0.3], pileRoll: [1, 0.3], rollHit: [1, 0.35], tap: [2, 0.1],
 };
 const DEFAULT_LIMIT = [1, 0.2];
 // 조가 있는 소리는 음을 흔들지 않는다. 나머지는 높이를 4%까지 흔들어 같은 소리가 되풀이되지 않는다.
 const TUNED = new Set(['evolveForm', 'resonanceOn', 'resonanceOff', 'lines', 'asleep', 'grab', 'sackWhole', 'sackLost', 'bossEnter', 'bossPhase', 'bossOpen', 'bossDeath', 'lastBell', 'stillHere', 'win', 'loss', 'stage', 'waveHorn', 'waveCalled',
-  'waveDone', 'breather', 'crowned', 'riskOffer', 'riskTaken', 'fenceHeld', 'logReady', 'chime', 'tollWake', 'boost', 'tick', 'heart', 'coin']);
+  'waveDone', 'breather', 'crowned', 'riskOffer', 'riskTaken', 'fenceHeld', 'logReady', 'chime', 'tollWake', 'boost', 'tick', 'heart', 'coin',
+  'heroLevel', 'draftOffer', 'draftTaken', 'secretLight', 'sweepBig', 'streak', 'rushDrums', 'debut', 'braced', 'bossCrack', 'stay', 'climbOver']);
 const SHOTS = { pinecone: 'sling', sniper: 'sniper', rapid: 'rapid', chestnut: 'cannon', mortar: 'mortar', spike: 'shard', jet: 'jet', bee: 'bee', hornet: 'hornet', ultCone: 'falling', boomerang: 'throwAcorn', boomerang2: 'throwAcorn', boomerang3: 'throwAcorn',
   puff: 'puff', fluff: 'puff', seednet: 'puff' };
 const PULSES = { fountain: 'splash', jet: 'splash', freeze: 'frost', scarecrow: 'rattle', decoy: 'rattle', chime: 'chime' };
@@ -46,8 +50,8 @@ const HEAVY = new Set(['fence/broken', 'mound/open', 'pines/felled', 'rock/rolli
 export const V5_SILENT = new Set(['checkpoint', 'phase', 'newEnemy', 'newElite', 'newPlated', 'waveSpawned', 'waveMod', 'coinSpawn', 'coinAuto', 'levelUp', 'perkOffer', 'perkPick', 'heroEvolve', 'multiKill', 'combo', 'jackpot', 'milestone', 'fever', 'logEnd',
   'barnEmpty', 'chapterStats', 'rushWarn', 'bossCue', 'flank', 'queenCall', 'clone', 'transform', 'split', 'knock', 'resist', 'shieldBreak', 'leaderMark', 'muskClear', 'slime', 'slimeWash', 'zoneEnter', 'guestRule', 'waiting', 'starRoll', 'starSeen', 'adminMoney',
   'decoyGone', 'rallyEnd', 'rallyReady', 'bossRetreat', 'crateDrop', 'crateRoll', 'crateOpen', 'crateExpire', 'pay', 'targetMode', 'upgrade', 'undoEvolve', 'victory',
-  // 5.1.0 자라는 일들 (data/v5/grow.js V5_GROW_EVENTS). 소리가 생기면 여기서 빼고 V5_CUES에 넣는다.
-  'heroLevel', 'draftOffer', 'draftTaken', 'secret', 'sweep', 'streak', 'streakEnd', 'rushComing', 'rushStart', 'debut', 'braced', 'notch', 'bossCrack', 'bossBurst', 'stay', 'climbTwist', 'climbOver']);
+  // 5.1.0: 떼가 나오는 순간은 흙먼지가 말하고(북은 4초 앞에서 쳤다), 표식과 끊긴 연달아는 화면의 일이다.
+  'rushStart', 'notch', 'streakEnd', 'climbTwist']);
 const REST_PHASES = new Set(['build', 'countdown', 'chapterIntro', 'chapterClear', 'victory', 'lost', 'perk']);
 const OVER = new Set(['chapterClear', 'victory', 'lost']);
 const HOME = '~';
@@ -184,6 +188,24 @@ export const V5_CUES = {
   ult(q, e) { q.batch.burst = true; q.cue('logBurst', e, 6); },
   rally(q) { q.cue('waveCalled', null, 5); },
   coinPick(q, e) { q.cue('coin', e, 1); },
+  // ---- 자라는 일 (5.1.0, docs/V5-GROWTH.md §7.7) ----
+  heroLevel(q, e) { q.duck(0.5, e.evolved ? 1.3 : 0.8); q.cue('heroLevel', null, 7, { level: e.level, evolved: e.evolved }, Math.min(0.9, q.turn())); q.claim(e.evolved ? 0.9 : 0.6); },
+  draftOffer(q) { q.duck(0.55, 0.8); q.cue('draftOffer', null, 7, null, Math.min(0.7, q.turn())); },
+  draftTaken(q, e) { q.cue('draftTaken', null, 7, { rank: e.rank ?? 1 }); },
+  secret(q, e) { if (e.id === 'sticky' && !e.hits) return; const group = secretGroup(e.id); q.cue('secret' + group[0].toUpperCase() + group.slice(1), e, 3, { n: e.hits ?? 1, big: e.id === 'momentum' }); },
+  sweep(q, e) {
+    if (e.tier >= 3) { q.duck(0.35, 1.5); q.cue('sweepBig', e, 8, { n: e.count }); q.claim(0.9); }
+    else q.cue(e.tier === 2 ? 'sweepMid' : 'sweepLow', e, e.tier === 2 ? 6 : 4, { n: e.count });
+  },
+  streak(q, e) { q.cue('streak', null, 6, { step: e.step }, Math.min(0.8, q.turn())); },
+  rushComing(q, e) { q.duck(0.4, 1.4); q.cue('rushDrums', e.x != null ? e : null, 8, { n: e.count }); },
+  debut(q, e, s) { q.duck(0.4, 1.2); q.cue('debut', e, 8, { family: V5_FORMS[e.form]?.family ?? q.tower(s, e)?.type, n: e.count }); q.claim(0.8); },
+  braced(q, e, s) { q.cue('braced', q.tower(s, e), 6, { step: e.step }); },
+  bossCrack(q, e, s) { q.duck(0.4, 1.1); q.cue('bossCrack', q.enemy(s, e.id) ?? e, 8, { left: e.left }); q.claim(0.7); },
+  // 보스의 죽음은 뒤를 비운다(death의 still). 무너지는 떼는 그 위에서 들려야 해서 9다.
+  bossBurst(q, e) { q.cue('bossBurst', e, 9, { n: e.count }, 0.12); },
+  stay(q) { q.cue('stay', null, 6); },
+  climbOver(q) { q.cue('climbOver', null, 7); },
   // ---- 싸움의 결 ----
   kill(q, e, s) {
     q.fallen(e, s);

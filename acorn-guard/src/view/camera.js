@@ -68,6 +68,9 @@ export class CameraFollow {
     this.wide = null;
     // 5.0.0: the shot view/director.js asks for this frame ({ x, z, zoom, raise, w } or null), laid over the camera's own place by its weight.
     this.cine = null;
+    // 5.1.0: how a v5 board stands back from a horde (view/crowd.js CrowdEye) and that board's stage; null elsewhere.
+    this.crowd = null;
+    this.stage5 = 0;
   }
   // The intro sweep (§20.19): CHAPTERS[].tour { paths, seconds } lists the lanes to follow from
   // their burrows to the barn, one after another within `seconds`. Without it, the first new
@@ -115,7 +118,7 @@ export class CameraFollow {
   update(s, dt, feel) {
     const h = s.hero,
       a = this.camera.aspect;
-    const width = a < 1 ? 15 : Math.max(22, a * 16);
+    const width = (a < 1 ? 15 : Math.max(22, a * 16)) * (this.crowd ? this.crowd.width(this.stage5) / 15 : 1);
     let distance = width / (2 * this.halfFov * a * this.zoom);
     const dx = h.x - (this.lastX ?? h.x), dz = h.z - (this.lastZ ?? h.z);
     const step = Math.hypot(dx, dz);
@@ -144,6 +147,7 @@ export class CameraFollow {
       const home = Math.max(0, 1 - Math.hypot(h.x - hx, h.z - hz) / 6);
       z += (this.map.barn.z - hz) * 0.5 * home;
     }
+    if (this.crowd) { x += this.crowd.x; z += this.crowd.z; }
     if (this.tour && s.phase !== 'chapterIntro') {
       this.tour=null;
       this.snap=true;

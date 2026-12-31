@@ -16,7 +16,7 @@ export const V5_RULES = freeze({
   // §1-9 일찍 부르면 남은 초만큼 꿀단지가, 남은 초 / ultSeconds만큼 통나무가 돌아온다. 쉬는 틈은 들판이 비어도 이만큼은 남는다.
   ultSeconds: 70,
   // B0 숨 돌리는 틈: 들판이 비거나 마지막 놈이 나온 지 이만큼 지나면 센다. 마지막 종은 곳간이 처음 이 아래로 갈 때.
-  holdMax: 26, bellAt: 30, resumeBarn: 0.5,
+  holdMax: 26, bellAt: 30, resumeBarn: 0.5, resumeRest: 20,
   // B 비틀거리는 우두머리가 받는 피해, A7 끌려 나온 두더지가 땅 위에 있는 초.
   open: 1.5, surface: 1.5,
   // 웨이브마다 동물이 튼튼해지는 몫 (대장은 아니다).

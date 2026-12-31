@@ -341,7 +341,7 @@ function lossLine(c, n, boss) {
   const s = c.s, row = stageOf(s.stage5).set, { kind, state, side } = s.set;
   if (kind === 'fence') {
     const near = s.towers.filter(t => dist2(t, row) <= row.near ** 2).length;
-    return near < 2 ? `첫 굽이에 초소가 ${near ? '하나뿐이었다' : '없었다'}. 울타리는 거기서 지킨다` : state === 'broken' ? '울타리가 뚫린 뒤 새 길이 비어 있었다' : null;
+    return near < 2 ? `첫 굽이에 초소가 ${near ? '하나뿐이었다' : '없었다'}. 울타리는 거기서 지킨다` : state === 'broken' && !s.towers.some(t => t.range > 0 && dist2(t, { x: 4, z: -9.6 }) <= 36) ? '울타리가 뚫린 뒤 새 길이 비어 있었다' : null;
   }
   if (kind === 'rock') return state === 'ready' ? '바위를 끝까지 안 썼다' : state === 'gone' && s.bosses.length ? '바위를 굴린 채 까마귀 왕을 맞았다. 아껴 두면 떨어뜨릴 수 있다' : null;
   if (kind === 'mound') return state !== 'open' || !c.v5.dug ? null : `굴이 난 뒤로 자루 ${c.v5.dug}개를 뺏겼다. ` + (s.towers.some(t => dist2(t, row) <= 81) ? '굴 앞이 얇았다' : '굴 앞 터가 비어 있었다');
@@ -446,7 +446,7 @@ export const retryPoint = c => c.v5?.point ? { ...c.v5.point } : null;
 export function resumeAt(c, data) {
   if (data?.v5?.stage !== c.s.stage5 || !(data.countdownLeft > 0)) throw Error('badSave');
   const cp = structuredClone(data), floor = c.rules.v5.resumeBarn * cp.barn.maxHp;
-  cp.barn.hp = Math.max(cp.barn.hp, floor); cp.v5.resumed = true;
+  cp.barn.hp = Math.max(cp.barn.hp, floor); cp.v5.resumed = true; cp.countdownLeft = Math.max(cp.countdownLeft, c.rules.v5.resumeRest);
   c.cp = { wave: cp, chapter: cp };
   return cp;
 }

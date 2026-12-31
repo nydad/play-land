@@ -162,7 +162,7 @@ test('v5 짐의 까닭과 다시: 마지막 숨 돌리는 틈에서 잇는다', 
   const point = sim.retryPoint(); assert.equal(point.wave, 3); const data = JSON.parse(JSON.stringify(point.data)); data.barn.hp = 12;
   const again = createSim({ campaign: 'v5', stage: 1, seed: 3, nearTowers: true, manualUpgrade: true, resume: data }), a = again.state;
   assert.equal(a.phase, 'countdown'); assert.equal(a.wave.next, 3); assert.equal(a.wave.breather, true); assert.equal(a.barn.hp, 50); assert.equal(a.money, money); assert.deepEqual(a.towers.map(t => [t.plotId, t.form, t.lines]).sort(), [['C', 'frost', 0], ['D', 'siege', 1]].map(r => r[0] === 'C' ? [...r.slice(0, 2), a.towers.find(t => t.plotId === 'C').lines] : r));
-  assert.equal(again.retryPoint().wave, 3); assert.ok(a.wave.nextIn >= 9.9);
+  assert.equal(again.retryPoint().wave, 3); assert.ok(a.wave.nextIn >= 19.9);
   assert.throws(() => createSim({ campaign: 'v5', stage: 2, seed: 3, resume: data }), /badSave/);
 });
 test('v5 다시: 뚫린 울타리와 빈 바위와 종은 그대로 남는다', () => {

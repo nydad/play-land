@@ -417,7 +417,7 @@ export function startPoint(c, chapter = c.s.chapter) {
   return best;
 }
 export function initWorld(c) {
-  c.paths = routes(c.data.MAP); if (c.rules?.hoard) homeRoutes(c.paths,c.data.MAP);
+  c.paths = routes(c.data.MAP); if (c.rules?.hoard || c.rules?.v5) homeRoutes(c.paths,c.data.MAP);
   c.mouthIds = new Set(c.data.MAP.burrows.map(b=>b.pathId));
   c.foot = { ...FOOTPRINT, ...c.data.MAP.footprint };
   c.grid = new Grid();

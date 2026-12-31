@@ -61,6 +61,7 @@ export const endlessPay = wave => {
   return Math.min(ENDLESS.maxMultiplier, WAVE.growth ** (Math.min(w, knee)+follow*Math.max(0, w-knee)));
 };
 export function waveHp(c,index,mod=c.waveById?.get(index)?.mod) {
+  if (c.rules?.v5) return c.data.TUNING.chapterHpMul[0]*(1+c.rules.v5.rise*(index-1))*DIFFICULTY[c.s.difficulty].hp;
   const endless = c.s.mode==='endless', exponent = endless ? index-ENDLESS.offset+ENDLESS.hpOffset : index-1;
   const swarm=mod==='swarm';
   return Math.min(ENDLESS.maxMultiplier,WAVE.growth ** Math.min(400,exponent) * c.data.TUNING.chapterHpMul[c.s.chapter-1] * (endless ? endlessRise(index) : 1)) * DIFFICULTY[c.s.difficulty].hp*(swarm?0.6:1);
@@ -91,6 +92,8 @@ export const waveAdapt=(c,wave)=>c.s.mode==='story' ? c.waveById?.get(wave)?.ada
 export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)?.mod,hpScale=1) {
   // The trial's stage names its animals' health outright (data/hoard.js).
   if (c.rules?.hoard) return (c.rules.hoard.hp[type] ?? ENEMIES[type].hp)*hpScale;
+  const v5=c.rules?.v5;
+  if (v5) return (v5.hp[type] ?? ENEMIES[type].hp)*(ENEMIES[type].boss ? c.data.TUNING.bossHpMul[0]*DIFFICULTY[c.s.difficulty].hp : waveHp(c,wave))*(elite ? v5.eliteHp : 1)*hpScale;
   const a=ENEMIES[type], boss=!!a.boss;
   let mul = waveHp(c,wave,mod);
   // 3.1.8 풍년: the stage's animals (not its leaders) are tougher; the coin side is economy.baseBounty. 3.2.0: the rule of the animal's own
@@ -225,7 +228,7 @@ function bossEvent(c,e,ability,r) {
 export function turnHome(c,e,m=c.mob.get(e)) {
   e.pathId+=HOME; e.d=0; e.rush=e.rushWarn=false; e.home=true;
   m.route=c.paths.get(e.pathId); m.segment=0; m.lateral=0; m.digAt=0; m.wanted=0;
-  const pace=e.boss ? 1 : c.rules.hoard.homePace;
+  const pace=e.boss ? 1 : (c.rules.hoard ?? c.rules.v5).homePace;
   m.pace*=pace; m.bossPace*=pace;
   position(e,m.route,m);
 }

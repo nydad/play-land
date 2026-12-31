@@ -8,7 +8,8 @@
 //    every restore clear it, so a reload plays a wave the way continuous play began it.
 import { DT, FIRE, FLIGHT, STATUS } from '../data/constants.js';
 import { addSlow, status } from './enemies.js';
-import { hit, payload, select, launch, towerPayload, lightning, queenTargets, stopFor, frostResist, poison } from './combat.js';
+import { hit, payload, select, launch, towerPayload, lightning, queenTargets, stopFor, frostResist, poison, markFor } from './combat.js';
+import { v5Surge, v5Payload } from './v5.js';
 import { towerMemory } from './towers.js';
 import { mix, dec, sampleRoute } from './world.js';
 
@@ -71,11 +72,12 @@ function fireTimed(c, t, b, ab) {
         hit(c, e, p, t.x, t.z, 1, true);
       }
       if (!n) return false;
+      if (c.rules?.v5) v5Surge(c, t, b);
       c.emit('ability', { id: ab.id, tier: ab.tier, towerId: t.id, x: t.x, z: t.z, r: t.range, n });
       return true;
     }
     case 'bolt': {
-      const e = select(c, t, t.range * ab.reach, 'strong', false);
+      const e = select(c, t, t.range * ab.reach, 'strong', c.rules?.v5 ? b.air : false);
       if (!e) return false;
       const p = towerPayload(c, t, b, false);
       p.crit = critFor(c, t, b, 0);
@@ -193,6 +195,7 @@ export function iceSheet(c, t, m, ab, e) {
   if (st.sheet !== null) st.sheet.t = 0;
   const f = { kind: 'ice', owner: t.id, x: spot.x, z: spot.z, r: ab.r, t: ab.time, clock: 0, period: 0.25, p: null, slow: ab.slow, freeze: ab.freeze };
   if (c.fields.length >= MAX_FIELDS) c.fields.shift();
+  if (c.rules?.v5 && towerMemory(c, t).base.reso) f.mark = towerMemory(c, t).base.reso.iceMark;
   c.fields.push(f); st.sheet = f;
   c.emit('ability', { id: ab.id, tier: ab.tier, towerId: t.id, x: f.x, z: f.z, r: f.r, t: f.t });
 }
@@ -218,6 +221,7 @@ function touch(c, f) {
     if (e.airborne && f.kind === 'ice') continue;   // a hare in the air of a leap feels no ice
     if (f.kind === 'ember') { hit(c, e, f.p, f.x, f.z, 1, true); continue; }
     if (f.kind === 'fire') { if (!e.hidden || e.revealed) burn(c, f, e); continue; }
+    if (f.mark) markFor(c.mob.get(e), f.mark, 0.5);
     const m = c.mob.get(e), slow = e.boss ? f.slow * STATUS.bossSlow : f.slow;
     addSlow(m, slow, 0.5); e.slow = Math.max(e.slow, slow);
     // Tier II: whatever steps on the sheet freezes at once (a boss only slows), under the usual rest after a freeze.
@@ -341,6 +345,7 @@ export function onKill(c, t, m, ab, e, em) {
   const count = Math.max(2, ab.spikes >> gen);
   const p = payload(c, t.id, 'cannon', 'burst', b.burst.dmg * ab.dmg, 'blast', false, SPIKE_BY[gen]);
   p.splash = b.burst.splash;
+  if (c.rules?.v5) { p.hunt = b.hunt; v5Payload(b, p); }
   const seed = c.s.run.seed, phase = mix(seed, e.id, 1) * Math.PI * 2, from = { x: e.x, z: e.z };
   for (let i = 0; i < count; i++) {
     const angle = phase + 2 * Math.PI * i / count, radius = (FLIGHT.shardMinR + mix(seed, e.id, 2 + i) * FLIGHT.shardSpread) * b.splash;

@@ -18,7 +18,7 @@ function listFiles(dir,keep) {
 }
 export function storyCodeFiles() {
   const sim=listFiles(SRC+'sim',()=>true);
-  const data=listFiles(SRC+'data',(name,dir)=>dir ? name!=='spring' : !NOT_STORY(name));
+  const data=listFiles(SRC+'data',(name,dir)=>dir ? name!=='spring' && name!=='v5' : !NOT_STORY(name));
   return [...sim,...data].map(path=>relative(SRC,path).split('\\').join('/')).sort();
 }
 // Each file's path relative to src, a NUL, its byte length, a NUL and its bytes, in path order.

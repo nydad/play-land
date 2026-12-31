@@ -9,7 +9,7 @@ const card = (name, text, v, { fits = [], needs = null, mates = [], locked = fal
 
 export const SECRETS = freeze({
   relay: card('이어쏘기', ['일곱 번 쏘면 이은 초소 하나가 덤으로 쏜다', '다섯 번만 쏴도 이은 초소 하나가 덤으로 쏜다'], [{ every: 7, gap: 7 }, { every: 5, gap: 6 }], { needs: ['line'], mates: ['static', 'momentum'] }),
-  lone: card('외딴 초소', ['이은 터가 다 빈 초소가 멀리, 빨리 쏜다', '외딴 초소가 더 멀리, 더 빨리 쏜다'], [{ range: 0.2, rate: 0.25 }, { range: 0.3, rate: 0.4 }], { needs: ['alone'], mates: ['markshare'], locked: true }),
+  lone: card('외딴 초소', ['이웃 터가 다 비면 더 멀리, 더 빨리 쏜다', '외딴 초소가 더 멀리, 더 빨리 쏜다'], [{ range: 0.2, rate: 0.25 }, { range: 0.3, rate: 0.4 }], { needs: ['alone'], mates: ['markshare'], locked: true }),
   throw: card('바쁜 손', ['초소를 받치면서도 부메랑을 던진다', '받친 힘이 이은 초소에도 간다'], [{ lend: false }, { lend: true }], { mates: ['relay', 'sticky'] }),
   sticky: card('꿀 발자국', ['뛴 자리에 꿀이 남는다. 밟은 작은 놈은 발이 붙는다', '꿀 발자국이 더 오래 남고 더 오래 붙든다'], [{ r: 1.9, time: 3, max: 8, big: 0.6, glue: 0.7 }, { r: 1.9, time: 5, max: 10, big: 0.6, glue: 1.1 }], { mates: ['boil', 'shatter'] }),
   twopots: card('꿀단지 두 개', ['꿀단지가 하나 더 떨어진다. 둘 다 오래 간다', '꿀단지 둘이 다 더 넓고 더 오래 간다'], [{ area: 1.25, apart: 4, last: 1.5 }, { area: 1.7, apart: 4, last: 2 }], { mates: ['boil', 'shatter'] }),

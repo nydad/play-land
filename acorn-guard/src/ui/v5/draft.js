@@ -52,7 +52,7 @@ export function heroRing(cls = '') {
   }, reset() { look = -1; was = NaN; at = -1; } };
 }
 
-export function makeDraft(root, { onPick, onReroll, onShown, onGone, slotRect = () => null, still = () => false }) {
+export function makeDraft(root, { onPick, onReroll, onShown, onGone, slotRect = () => null, still = () => false, first = () => false }) {
   const node = h('div', 'v-draft'); node.hidden = true; node.dataset.widget = ''; root.append(node);
   const ring = heroRing('big'), title = h('h2'), note = h('p', 'v-sub'), held = h('div', 'v-held'), cards = h('div', 'v-secrets'), again = press(h('button', 'v-reroll', pic(glyph('swap')), h('b')), reroll);
   const panel = h('div', 'v-draft-in', h('header', 'v-draft-head', ring.node, h('div', '', title, note)), held, cards, again);
@@ -77,7 +77,7 @@ export function makeDraft(root, { onPick, onReroll, onShown, onGone, slotRect = 
     held.hidden = !g.held.length;
     held.replaceChildren(...Array.from({ length: g.slots }, (_, i) => { const x = g.held[i]; return x ? h('span', 'v-slot on', emblem(x.id, 'small'), pips(x.rank)) : h('span', 'v-slot'); }));
     cards.replaceChildren(...d.options.map(card));
-    again.lastChild.textContent = GROW.reroll(g.rerolls); again.hidden = !(g.rerolls > 0);
+    again.lastChild.textContent = GROW.reroll(g.rerolls); again.hidden = !(g.rerolls > 0); flag(again, 'more', g.rerolls > 1 && first()); // a second one is the pin's doing: it shines the first time
     again.setAttribute('aria-keyshortcuts', 'R');
   }
   // The cards take light when they begin to answer.

@@ -94,7 +94,7 @@ export const braceStep = step => BRACES[step] ?? ['한 겹 더', `힘 +${Math.ro
 export const SHOP = Object.freeze({
   name: '공방', cone: '솔방울', make: '만들기', wear: '입기', off: '벗기', worn: '입었다', done: '만들었다', lack: n => '솔방울 ' + n + ' 모자라다', later: '앞의 것부터 만든다', made: '새로 만들었다', gain: n => '솔방울 +' + n, left: n => '모두 ' + n,
   can: '만들 수 있다', canMake: name => it(name) + ' 만들 수 있다', near: n => n + ' 모자라다', moon: n => MOON_WORDS[n - 1] + '을 딴다', hold: n => n + '웨이브까지 버틴다', first: '웨이브를 넘길 때마다 솔방울 하나다', take: n => '솔방울 ' + n + '개를 챙겨 간다',
-  welcome: '그동안의 몫', welcomeText: '지금까지 딴 메달과 달만큼 솔방울이 왔다', grow: n => alone(n) + ' 더 만들면 곳간이 자란다', full: '더 만들 것이 없다', two: '둘까지 입는다', carry: '공방 것을 다 들고 간다', kept: '새로 만든 것은 다음 판부터 든다',
+  welcome: '그동안의 몫', welcomeText: '지금까지 딴 메달과 달만큼 솔방울이 왔다', grow: n => alone(n) + ' 더 만들면 곳간이 자란다', full: '더 만들 것이 없다', two: '둘까지 입는다', instead: name => name + ' 대신', gaveWay: name => it(name) + ' 벗었다', fresh: (name, n = 1) => n > 1 ? '새로 만든 것 ' + alone(n) : '새로 만든 ' + name, carry: '공방 것을 다 들고 간다', kept: '새로 만든 것은 다음 판부터 든다',
 });
 export const MOON_WORDS = Object.freeze(['첫째 달', '둘째 달', '셋째 달', '넷째 달', '다섯째 달']);
 // What the barn got, a size each (data/v5/shop.js BARN_STEPS).
@@ -114,7 +114,7 @@ export const T = Object.freeze({
   pines: '나무를 쓰러뜨린다', pinesSub: '두 웨이브 동안 막힌다. 그 길의 짐승은 북쪽으로 온다', pinesMove: '북쪽으로 옮겨 온다', birds: '새는 그대로 온다',
   paused: '멈췄다', goOn: '계속', again: '처음부터', leave: '그만두기', sound: '소리', music: '음악', shake: '흔들림', flash: '번쩍임', vibrate: '진동',
   won: '지켰다', lost: '곳간이 비었다', retry: '다시', from: n => n + '웨이브부터 다시', changes: '터와 웨이브가 바뀐다', changed: '터와 웨이브가 바뀌었다', nextStage: '다음 스테이지', toStages: '스테이지 고르기', newMedal: '새 메달', resumed: '이어서 깨면 첫 메달만 받는다',
-  night: '밤', nightOpen: '밤이 열렸다', nightSub: '깬 판이 어두워진다. 달이 찰수록 하나씩 더 뺏긴다', nightLocked: '낮에 깨야 밤이 온다', nightWon: '밤을 지켰다', moon: '달',
+  night: '밤', nightOpen: '밤이 열렸다', nightSub: '깬 판이 어두워진다. 달이 찰수록 하나씩 더 어려워진다', nightLocked: '낮에 깨야 밤이 온다', nightWon: '밤을 지켰다', moon: '달',
   built: '세웠다', paired: '짝을 이었다', unpaired: '짝은 아직 못 이었다', unseen: '아직 못 세웠다', takeSure: '한 번 더 눌러 받는다', fell: '쓰러뜨린다', fellSure: '한 번 더 눌러 쓰러뜨린다',
   honey: '꿀단지', log: '불통나무', open: '×1.5',
 });

@@ -235,11 +235,11 @@ export function makeScreens(root, api) {
   function earned(n, gain, back, onward, now = true) {
     if (!gain) return null;
     const goal = { ...nextGoal(growth, n, progress.stage(n)?.medals ?? null), stage: n }, g = goalWords(goal), can = growth.canBuy, sum = h('b', '', String(gain.cones)), fill = h('i');
-    const b = press(h('button', 'v-earned' + (can ? ' can' : '') + (now ? ' fresh' : ''), h('span', 'v-earned-got', pic(coneArt, 'v-earned-cone'), gain.cones > 0 ? h('span', '', h('b', 'v-earned-sum', '+', sum), h('small', '', SHOP.left(growth.cones))) : h('span', '', h('b', 'v-earned-sum', String(growth.cones)), h('small', '', SHOP.cone))),
+    const b = press(h('button', 'v-earned' + (can ? ' can' : '') + (now ? ' fresh' : ''), h('span', 'v-earned-got', pic(coneArt, 'v-earned-cone'), now && gain.cones > 0 ? h('span', '', h('b', 'v-earned-sum', '+', sum), h('small', '', SHOP.left(growth.cones))) : h('span', '', h('b', 'v-earned-sum', String(growth.cones)), h('small', '', SHOP.cone))),
       h('span', 'v-earned-goal', h('span', 'v-earned-art' + (goal.id ? '' : ' sign'), pic(g.art)), h('span', 'v-earned-in', h('b', '', g.text), g.sub && h('small', '', gain.cones === 0 && gain.left === 0 ? SHOP.first : g.sub), g.at !== null && h('span', 'v-bar', fill))), !firstBuy(gain) && h('span', 'v-earned-door', h('b', '', SHOP.name), pic(glyph('play')), can && h('i', 'v-dot'))), guard(() => shop(back, onward), FIRM));
     fill.style.transform = 'scaleX(' + (now && !still() ? Math.max(0, (growth.cones - gain.cones) / (growth.cones + (goal.short ?? 0) || 1)) : g.at ?? 0) + ')';
     if (now) { roll(sum, 0, gain.cones, 260 + 60 * Math.min(14, gain.cones), still(), 420); requestAnimationFrame(() => setTimeout(() => { fill.style.transform = 'scaleX(' + (g.at ?? 0) + ')'; }, 460)); if (gain.cones > 0) setTimeout(() => { if (b.isConnected) sound('click'); }, 420); }
-    b.setAttribute('aria-label', [gain.cones > 0 && SHOP.gain(gain.cones), SHOP.left(growth.cones), g.text, g.sub, SHOP.name].filter(Boolean).join('. ')); return b;
+    b.setAttribute('aria-label', [now && gain.cones > 0 && SHOP.gain(gain.cones), SHOP.left(growth.cones), g.text, g.sub, SHOP.name].filter(Boolean).join('. ')); return b;
   }
   // The very first thing he can afford is worth the big button: he should go home once before he goes on.
   const firstBuy = gain => !!gain && growth.canBuy && !growth.made.length;

@@ -5,7 +5,7 @@ import { h, pic, press, flag, label } from './dom.js';
 import { glyph } from './glyphs.js';
 import { itemArt, coneArt, wornArt, barnArt } from './shop-art.js';
 import { SHOP, BARN_GOT } from './text.js';
-import { BARN_STEPS, WEAR_MAX } from '../../data/v5/shop.js';
+import { BARN_STEPS, SHOP_ITEMS } from '../../data/v5/shop.js';
 import { BUZZ } from '../haptics.js';
 
 // How long the thing stands big before it goes (ms), how long it flies.
@@ -39,7 +39,7 @@ export function makeWorkshop({ growth, buzz = () => {}, sound = () => {}, still 
   const bump = n => { n.classList.remove('v-bump'); void n.offsetWidth; n.classList.add('v-bump'); };
   function rack(shelf) {
     let r = rows.get(shelf.id);
-    if (!r) { const things = h('div', 'v-things'), tell = h('div', 'v-tell-thing'), count = h('small'), box = h('section', 'v-rack', things, h('div', 'v-plank', pic(glyph(ICON[shelf.id])), h('h3', '', shelf.name), count), tell); box.dataset.shelf = shelf.id; box.setAttribute('aria-label', shelf.name); r = { box, things, tell, count }; rows.set(shelf.id, r); racks.append(box); }
+    if (!r) { const things = h('div', 'v-things'), tell = h('div', 'v-tell-thing'), count = h('small'), box = h('section', 'v-rack', things, h('div', 'v-plank', pic(glyph(ICON[shelf.id])), h('h3', '', shelf.name), shelf.id === 'wear' && h('em', '', SHOP.two), count), tell); box.dataset.shelf = shelf.id; box.setAttribute('aria-label', shelf.name); r = { box, things, tell, count }; rows.set(shelf.id, r); racks.append(box); }
     const talk = talkOf(shelf, picked[shelf.id]), focus = r.things.contains(document.activeElement) ? document.activeElement.dataset.thing : null;
     label(r.count, shelf.items.filter(i => i.state === 'made').length + '/' + shelf.items.length);
     r.things.replaceChildren(...shelf.items.map(i => {
@@ -51,24 +51,24 @@ export function makeWorkshop({ growth, buzz = () => {}, sound = () => {}, still 
   }
   function act(i) {
     if (i.state === 'later') return h('span', 'v-shop-word', pic(glyph('lock')));
-    if (i.state === 'made') { if (!i.wearable) return h('span', 'v-shop-word on', pic(glyph('check')), SHOP.done); return press(h('button', 'v-btn v-wear' + (i.worn ? ' on' : ''), h('span', '', i.worn ? SHOP.off : SHOP.wear)), () => dress(i)); }
+    if (i.state === 'made') { if (!i.wearable) return h('span', 'v-shop-word on', pic(glyph('check')), SHOP.done); const out = i.worn ? null : growth.yields; return press(h('button', 'v-btn v-wear' + (i.worn ? ' on' : ''), h('span', '', i.worn ? SHOP.off : SHOP.wear), out && h('small', '', SHOP.instead(SHOP_ITEMS[out].name))), () => dress(i)); }
     if (!i.ok) { const b = h('span', 'v-shop-short', h('span', 'v-shop-lack', pic(coneArt), h('b', '', String(growth.cones)), h('small', '', '/' + i.cost)), h('span', 'v-bar', h('i'))); b.setAttribute('role', 'img'); b.setAttribute('aria-label', SHOP.lack(i.short)); b.querySelector('.v-bar i').style.transform = 'scaleX(' + Math.max(.02, growth.cones / i.cost) + ')'; return b; }
     const b = press(h('button', 'v-btn main v-make', h('span', '', SHOP.make), h('small', '', pic(coneArt), String(i.cost))), () => make(i, b)); b.dataset.make = i.id; return b;
   }
-  // Two at a time: a third takes the first one's place, so changing clothes is one tap too.
+  // Two at a time: a third takes one's place (growth.yields; its button says whose), so changing clothes is one tap too.
   function dress(i) {
     if (busy) return;
-    if (!i.worn && growth.worn.length >= WEAR_MAX) growth.wear(growth.worn[0], false);
+    const out = i.worn ? null : growth.yields; if (out) growth.wear(out, false);
     if (!growth.wear(i.id, !i.worn).ok) return;
     buzz(BUZZ.tap); sound(i.worn ? 'takeOff' : 'wear'); draw();
   }
   function make(i, from) {
     if (busy) return;
     const size = growth.barn, was = growth.worn.join(), spot = from.getBoundingClientRect();
-    if (!growth.buy(i.id).ok) { draw(); return; }
+    const got = growth.buy(i.id); if (!got.ok) { draw(); return; }
     delete picked[rowOf(i.id)]; buzz(BUZZ.finale); sound('made');
     const grew = growth.barn > size, dressed = growth.worn.join() !== was, shelf = rowOf(i.id);
-    const base = node.closest('.v-over') ?? node, stage = h('div', 'v-made', h('i', 'v-rays'), h('i', 'v-ring-out'), h('div', 'v-made-in', pic(itemArt(i.id), 'v-made-art'), h('small', '', SHOP.made), h('b', 'v-name', i.name), h('p', '', i.text), grew && h('p', 'v-made-grew', pic(glyph('barn')), BARN_GOT[growth.barn])), ...Array.from({ length: 14 }, (_, n) => { const s = h('i', 'v-chip'); s.style.setProperty('--a', n * 26 + 'deg'); s.style.setProperty('--d', (n % 4) * 40 + 'ms'); s.style.setProperty('--r', 120 + (n * 37) % 90 + 'px'); return s; }));
+    const base = node.closest('.v-over') ?? node, stage = h('div', 'v-made', h('i', 'v-rays'), h('i', 'v-ring-out'), h('div', 'v-made-in', pic(itemArt(i.id), 'v-made-art'), h('small', '', SHOP.made), h('b', 'v-name', i.name), h('p', '', i.text), got.off && h('p', 'v-made-off', SHOP.gaveWay(SHOP_ITEMS[got.off].name)), grew && h('p', 'v-made-grew', pic(glyph('barn')), BARN_GOT[growth.barn])), ...Array.from({ length: 14 }, (_, n) => { const s = h('i', 'v-chip'); s.style.setProperty('--a', n * 26 + 'deg'); s.style.setProperty('--d', (n % 4) * 40 + 'ms'); s.style.setProperty('--r', 120 + (n * 37) % 90 + 'px'); return s; }));
     stage.setAttribute('role', 'status'); const box = base.getBoundingClientRect(); stage.style.setProperty('--x', spot.left + spot.width / 2 - box.left + 'px'); stage.style.setProperty('--y', spot.top + spot.height / 2 - box.top + 'px'); base.append(stage);
     // It stands a beat, or until a tap, then goes home.
     let gone = false;

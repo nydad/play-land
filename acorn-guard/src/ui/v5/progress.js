@@ -22,7 +22,7 @@ const clean = raw => {
 const row = r => r ? { best: r.best, medals: [true, r.barn, r.special] } : null;
 export function makeProgress({ disabled = false, storage = () => globalThis.localStorage, onFail } = {}) {
   let book = clean(null), seen = [];
-  try { if (!disabled) { const raw = JSON.parse(storage().getItem(TOLD_KEY)); if (Array.isArray(raw)) seen = raw.filter(k => typeof k === 'string').slice(0, 40); } } catch { /* told again */ }
+  try { if (!disabled) { const raw = JSON.parse(storage().getItem(TOLD_KEY)); if (Array.isArray(raw)) seen = raw.filter(k => typeof k === 'string').slice(0, 80); } } catch { /* told again */ }
   const read = () => { if (disabled) return; try { const raw = storage().getItem(KEY); if (raw !== null) book = clean(JSON.parse(raw)); } catch { /* the book at hand */ } };
   const write = () => { if (disabled) return; try { storage().setItem(KEY, JSON.stringify(book)); } catch { onFail?.(); } };
   read();
@@ -57,4 +57,13 @@ export function makeProgress({ disabled = false, storage = () => globalThis.loca
     wasTold: key => seen.includes(key),
     told(key) { if (seen.includes(key)) return true; seen.push(key); if (!disabled) try { storage().setItem(TOLD_KEY, JSON.stringify(seen)); } catch { /* told again next time */ } return false; },
   };
+}
+// Writes the sim's own point to go back to (sim.retryPoint()) whenever it is another one. The sim takes it once the field is empty, which may be long after the breather was announced,
+// so no event says when: whoever plays asks again and again.
+export function makeKeeper(progress) {
+  let point = null;
+  return { reset() { point = null; }, see(sim, { night = 0, run = null } = {}) {
+    const p = sim.retryPoint?.(); if (!p || p.data === point) return false;
+    point = p.data; const s = sim.state; progress.keepRun({ stage: s.stage5, vary: s.vary ?? 0, night, wave: p.wave, run, data: p.data }); return true;
+  } };
 }

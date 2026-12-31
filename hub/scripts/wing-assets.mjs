@@ -21,9 +21,15 @@ const files = [
 export function wingAssets(site) {
   const dir = path.join(site, 'wing-dive', 'assets');
   const entries = readdirSync(dir);
+  // A narrow release of a different game may retain an older live build.
+  // Check every line preview once the three challenge routes are available.
+  const index = readFileSync(path.join(site, 'wing-dive', 'index.html'), 'utf8');
+  const previews = index.includes('id="line-start"')
+    ? ['line-knife.webp', 'line-towers.webp', 'line-mesa.webp']
+    : [];
   const versioned = entries.some(f => /^relief-0-[a-f0-9]{12}\.bin$/.test(f));
   const asset = name => {
-    if (!versioned || !/^(?:relief-\d\.bin|kr\.otf|wing-site-\d\.webp)$/.test(name)) return 'assets/' + name;
+    if (!versioned || !/^(?:relief-\d\.bin|kr\.otf|wing-site-\d\.webp|line-(?:knife|towers|mesa)\.webp)$/.test(name)) return 'assets/' + name;
     const ext = path.extname(name);
     const stem = name.slice(0, -ext.length);
     const matching = entries.filter(f => f.startsWith(stem + '-') && f.endsWith(ext));
@@ -32,5 +38,5 @@ export function wingAssets(site) {
     if (matching[0] !== stem + '-' + hash + ext) throw Error('Incorrect asset hash for ' + name);
     return 'assets/' + matching[0];
   };
-  return ['LICENSES.txt', ...files.map(asset)];
+  return ['LICENSES.txt', ...files.map(asset), ...previews.map(asset)];
 }

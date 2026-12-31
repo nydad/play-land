@@ -139,7 +139,7 @@ export function cover(map, p) {
 
 // 생각하는 봇. families: 쓸 종류. forms: { 종류: [2단, 3단] }를 정해 줄 수도 있다. linkedOnly false면 이음을 안 본다.
 //   다음 두 웨이브의 위협과 길을 보고, 1단을 넓히다가 진화하고, 완성형은 이은 짝을 찾아 세운다.
-export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = 'good', useLinks = true, evolveOk = true, finaleOk = true, maxFinales = 9, wide = null, g2 = 1.7, g3 = 5, lot = 0.55, slip = 0, local = 0, sky = 0, spare = 0.6 } = {}) {
+export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = 'good', useLinks = true, evolveOk = true, finaleOk = true, maxFinales = 9, wide = null, g2 = 1.7, g3 = 5, lot = 0.55, slip = 0, local = 0, sky = 0, alarm = 0, spare = 0.6 } = {}) {
   return (s, sim, bag) => {
     const map = sim.map, w = s.wave, threat = {}, road = {};
     const see = (rows, k) => { for (const r of rows ?? []) for (const [enemy, n] of Object.entries(r.counts ?? {})) { const v = VALUE[enemy] * n * k; for (const tag of TAGSOF[enemy]) threat[tag] = (threat[tag] ?? 0) + v; road[r.pathId] = (road[r.pathId] ?? 0) + v; } };
@@ -199,7 +199,9 @@ export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = '
       if (bag.want) best = all.find(a => a.plotId === bag.want.plotId && JSON.stringify(a.cmd) === bag.want.key) ?? best;
     }
     // 비싼 것을 기다리느라 노는 돈은 살 수 있는 것 가운데 그럴듯한 것에 쓴다.
-    if (slip < 0.3 && spare && best.cost > s.money * 1.6) { const sure = acts.find(a => a.cost <= s.money && a.score > spare * best.score); if (sure) best = sure; }
+    // alarm: 도둑이 셋 넘게 뛰고 있으면 모으지 않고 당장 살 수 있는 것을 산다.
+    const rush = alarm && s.enemies.filter(e => e.home).length >= 3, floor = rush ? alarm : spare;
+    if (slip < 0.3 && spare && best.cost > s.money * (rush ? 1 : 1.6)) { const sure = acts.find(a => a.cost <= s.money && a.score > floor * best.score); if (sure) best = sure; }
     return best.cost <= s.money ? best : null;
   };
 }

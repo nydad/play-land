@@ -38,7 +38,7 @@ const S4 = [
   w(430, g('E', 'soldierAnt', 11, 0.8), g('N', 'crow', 7, 1.2, 4), g('W', 'weasel', 10, 0.9, 9)),
   w(450, g('W', 'hedgehog', 3, 1.5), crown('W', 'hedgehog', 5), g('E', 'beetle', 3, 3, 2), g('N', 'crow', 6, 1.1, 8), g('N', 'ant', 40, 0.3, 5), g('W', 'raccoon', 3, 1.8, 12)),
   w(320, g('E', 'soldierAnt', 7, 0.8), crown('E', 'soldierAnt', 8), g('N', 'beetle', 2, 3, 4), g('W', 'ant', 50, 0.28, 5), g('W', 'weasel', 7, 0.9, 12), g('N', 'bat', 16, 0.4, 9)),
-  w(330, g('W', 'hedgehog', 4, 1.5), crown('W', 'hedgehog', 7), g('E', 'beetle', 2, 3, 2), g('E', 'crow', 6, 1.3, 9), g('W', 'ant', 50, 0.28, 10), g('N', 'raccoon', 3, 1.8, 10), crown('N', 'raccoon', 14)),
+  w(330, g('W', 'hedgehog', 3, 1.7), crown('W', 'hedgehog', 7), g('E', 'beetle', 2, 3, 2), g('E', 'crow', 6, 1.3, 9), g('W', 'ant', 50, 0.28, 13), g('N', 'raccoon', 2, 1.8, 14), crown('N', 'raccoon', 19)),
   w(0, g('N', 'hedgeking', 1, 1, 4), g('E', 'beetle', 3, 3, 2), g('W', 'ant', 60, 0.28, 10), g('W', 'weasel', 6, 1, 14), g('E', 'crow', 7, 1.2, 16), g('W', 'soldierAnt', 5, 0.8, 24), crown('W', 'soldierAnt', 29)),
 ];
 const S5 = [

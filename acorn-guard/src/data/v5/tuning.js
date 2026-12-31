@@ -8,7 +8,7 @@ export const V5_RULES = freeze({
   // §1-1 한 단계에 드는 값(1단 값의 배수): 누적 1 : 2.6 : 7.
   stages: freeze([1, 1.6, 3.6]),
   // 같은 종류의 2단 이상이 이미 이만큼 있으면 다음 2단 값에 곱한다: 셋째부터 비싸다.
-  growCopies: freeze([1, 1, 1.3, 1.6, 2, 2.4]),
+  growCopies: freeze([1, 1, 1.4, 1.8, 2.3, 2.8]),
   // §1-5 상성의 바닥과 꼭대기, 폭발을 온전히 맞는 마릿수(단계마다)와 그 뒤의 몫.
   floor: 0.35, ceil: 2.2, cap: freeze([6, 8, 10]), spill: 0.15,
   // §1-6 도둑: 돌아가는 걸음, 대장이 도둑에게 주는 피해, 왕관 쓴 놈의 자루.
@@ -29,7 +29,7 @@ export const V5_RULES = freeze({
     boar: 60, crowking: 60, moleking: 60, hedgeking: 60, antking: 60, bear: 0 }),
   // 문에 닿은 보통 동물이 무는 자루(곳간 100 가운데)와 보스가 온전한 몸으로 왔을 때 무는 몫(남은 체력에 비례).
   sacks: freeze({ mouse: 4, weasel: 4, ant: 1, soldierAnt: 4, snail: 6, raccoon: 8, mole: 5, crow: 5, bat: 1, beetle: 10, hedgehog: 6, ladybug: 4 }),
-  bossBite: freeze({ boar: 60, crowking: 88, moleking: 85, hedgeking: 90, antking: 70, bear: 90 }), bossBiteMin: 6,
+  bossBite: freeze({ boar: 60, crowking: 92, moleking: 90, hedgeking: 86, antking: 70, bear: 90 }), bossBiteMin: 6,
 });
 // §1-5 물렁한 상성. 한 칸은 (그 특징을 가진 동물에게 그 피해가 드는 몫). 여러 특징이면 곱하고 V5_RULES.floor-ceil로 자른다. 땅 초소가 하늘을 못 치는 것만 완전 무효다.
 export const V5_MATCH = freeze({

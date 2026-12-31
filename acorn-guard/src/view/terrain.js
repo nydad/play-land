@@ -337,7 +337,7 @@ function makeGround(map, frame, store) {
       ivec2 texel=ivec2(clamp(laneUV,0.,.999999)*${N}.);
       int slot=int(texelFetch(laneMask,texel,0).r*255.+.5), slot2=int(texelFetch(laneMask2,texel,0).r*255.+.5);
       // 5.0.0 a road that opens later lies under the grass until then: a faint, broken trace of it.
-      float trace=face.y*(.55+.45*sin(p.x*3.1+2.*sin(p.y*2.3)));
+      float trace=face.y*(.86+.14*sin(p.x*1.7)*sin(p.y*1.9));
       float late1=(slot==int(lateSlot.x)||slot==int(lateSlot.y)) ? trace : 0., late2=(slot2==int(lateSlot.x)||slot2==int(lateSlot.y)) ? trace : 0.;
       float road1=lane.b*max(late1,shown(slot,lane.g)), road2=lane2.b*max(late2,shown(slot2,lane2.g));
       float road=max(road1,road2), water=max(slot==${WATER} ? lane.b : 0., slot2==${WATER} ? lane2.b : 0.);

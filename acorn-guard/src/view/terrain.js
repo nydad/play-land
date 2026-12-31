@@ -446,8 +446,8 @@ function tornCrown(detail, rough) {
   return g;
 }
 // 5.2.0 a v5 crown: leaf clumps pushed out of one body with dark creases between them, lit from above, instead of a smooth ball. 180 triangles.
-function leafCrown() {
-  const facets = new THREE.IcosahedronGeometry(1, 2);
+function leafCrown(detail = 2) {
+  const facets = new THREE.IcosahedronGeometry(1, detail);
   facets.deleteAttribute('normal'); facets.deleteAttribute('uv');
   const g = mergeVertices(facets, 1e-3), p = g.attributes.position, tone = new Float32Array(p.count * 3), v = new THREE.Vector3(), c = new THREE.Vector3();
   const clumps = Array.from({ length: 15 }, (_, i) => { const y = 1 - (i + 0.5) * 2 / 15, r = Math.sqrt(1 - y * y), a = i * 2.39996; return new THREE.Vector3(r * Math.cos(a), y, r * Math.sin(a)); });
@@ -577,7 +577,8 @@ function horizonSet(scene, bounds, store, scenery, line = null) {
   }
   for (let shape=0; shape<4; shape++) {
     const strips=horizon.filter((_,i)=>i<16 && i%4===shape);
-    const whole=new THREE.InstancedMesh(strips[0].geometry,strips[0].material,
+    // 5.2.0: from that far a v5 crown stands on 80 triangles.
+    const whole=new THREE.InstancedMesh(line && shape===2 ? store.own(leafCrown(1)) : strips[0].geometry,strips[0].material,
       strips.reduce((n,m)=>n+m.count,0));
     whole.setColorAt(0,new THREE.Color());
     let at=0;

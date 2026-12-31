@@ -1,6 +1,6 @@
 // 5.2.0 다섯 판의 땅 (docs/V5-DIRECTION.md E10): 결 그림 한 장과 그것으로 땅을 칠하는 셈. 땅의 그리기는 그대로 한 번이고 새 패스도 없다. 옛 판의 땅은 안 읽는다.
 // groundTile()  512² RGBA, 이음매 없음. r 풀잎의 붓질 (0.5가 바탕), g 낙엽·돌조각 하나하나 (0은 없음, 밝기가 색을 고른다), b 갈라진 금 (0이 금), a 뭉게뭉게 큰 얼룩.
-// V5_GROUND     terrain.js makeGround의 셰이더 안에서 돈다. 받는 것: p 자리, road 길, lane, dirt, breeze, openLand, moodA. 내는 것: low 색, relief 높이 (해를 받아 도드라진다).
+// V5_GROUND     terrain.js makeGround의 셰이더 안에서 돈다. 받는 것: p 자리, road 길, late1·late2 아직 안 열린 길, lane, dirt, breeze, openLand, moodA. 내는 것: low 색, relief 높이 (해를 받아 도드라진다).
 // V5_RELIEF     법선을 relief의 기울기만큼 눕힌다.
 export const TILE = 512;
 function seeded(seed) { return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296; }
@@ -102,6 +102,9 @@ export const V5_GROUND = `
         float worn2=smoothstep(.25,.95,lane.a), rut=smoothstep(.13,.0,abs(lane.a-.56)), pebble=dot(dirt,vec3(.3,.59,.11));
         vec3 trod=faceRoad*mix(.80,1.20,worn2)*(.70+.62*pebble)*(.90+.22*mid5.a)*(1.-.17*rut);
         float lip=smoothstep(.10,.5,road)*(1.-smoothstep(.52,.86,road));
+        // 아직 안 열린 길: 풀 밑에 흐릿하고 끊긴 자국으로 보인다.
+        float ghost=step(.01,max(late1,late2))*smoothstep(.07,.21,road)*(1.-way)*smoothstep(.0,.30,near5.a+.10*blade);
+        land=mix(land,trod*.50,.80*ghost); relief-=.16*ghost;
         low=mix(land,trod*(1.-.34*lip),way);
         relief=mix(relief,-.42+.10*pebble-.05*rut,way);
         low*=mix(.70,1.,openLand)*(1.-.22*smoothstep(.15,1.1,sin(p.x*.11+breeze*.12)+sin(p.y*.13-p.x*.05+breeze*.07)));`;

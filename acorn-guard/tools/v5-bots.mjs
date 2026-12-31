@@ -33,8 +33,8 @@ export function play({ stage, seed = 1, think, skills = true, chase = true, earl
       if (roll && s.set?.state === 'ready' && rollNow(s, roll)) job = { plotId: s.set.plotId, cmd: { type: 'roll' } };
       job ??= think(s, sim, bag);
       if (job && job.idle) job = null;
-      // 새로 살 것이 없으면 제일 싼 덧대기를 하러 간다. 마지막 두 웨이브에서는 있는 대로, 그 앞에서는 넉넉할 때만.
-      if (!job && brace) { const t = s.towers.filter(x => x.braceCost).sort((x, y) => x.braceCost - y.braceCost)[0]; if (t && s.money >= t.braceCost * (s.wave.latest >= 6 ? 1 : 1.6)) job = { plotId: t.plotId, cmd: { type: 'brace' } }; }
+      // 새로 살 것이 없으면 제일 싼 덧대기를 하러 간다. 마지막 두 웨이브에서는 있는 대로, 그 앞에서는 넉넉할 때만. brace 'wise': 다음 초소나 진화를 모으는 중(bag.saving)이면 그 돈을 안 깬다. 마지막 웨이브에서만 턴다.
+      if (!job && brace && !(brace === 'wise' && bag.saving && s.wave.latest < 7)) { const t = s.towers.filter(x => x.braceCost).sort((x, y) => x.braceCost - y.braceCost)[0]; if (t && s.money >= t.braceCost * (s.wave.latest >= 6 ? 1 : 1.6)) job = { plotId: t.plotId, cmd: { type: 'brace' } }; }
       if (skills && s.phase === 'wave') {
         const near = s.enemies.filter(e => Math.hypot(e.x - s.hero.x, e.z - s.hero.z) < 6).length;
         if (!s.hero.honeyCd && !(guard && s.bosses.length) && (near >= 5 || s.bosses.length && near)) sim.cmd({ type: 'honey' });
@@ -186,7 +186,7 @@ export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = '
     const place = p => cover(map, p).reduce((n, len, i) => { const id = map.paths[i].id; return n + len / 20 * (0.15 + (road[id] ?? 0) / total) / (0.4 + 0.35 * (held[id] ?? 0)); }, 0);
     // 길 하나에 초소 둘 몫은 있어야 완성형을 바란다.
     const thin = map.paths.some(p => (road[p.id] ?? 0) > 0.12 * total && (held[p.id] ?? 0) < 2);
-    const acts = [];
+    const acts = []; bag.saving = false;
     for (const p of s.plots) {
       const t = byPlot(s, p.id);
       if (t) {
@@ -220,9 +220,10 @@ export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = '
       if (bag.want) best = all.find(a => a.plotId === bag.want.plotId && JSON.stringify(a.cmd) === bag.want.key) ?? best;
     }
     // 비싼 것을 기다리느라 노는 돈은 살 수 있는 것 가운데 그럴듯한 것에 쓴다.
-    // alarm: 도둑이 셋 넘게 뛰고 있으면 모으지 않고 당장 살 수 있는 것을 산다.
-    const rush = alarm && s.enemies.filter(e => e.home).length >= 3, floor = rush ? alarm : spare;
+    // alarm: 도둑이 열둘 넘게 뛰고 있으면 모으지 않고 당장 살 수 있는 것을 산다. (셋이던 때는 떼가 없었다. 떼에서는 셋이 늘 뛰어서 완성형 값을 못 모았다.)
+    const rush = alarm && s.enemies.filter(e => e.home).length >= 12, floor = rush ? alarm : spare;
     if (slip < 0.3 && spare && best.cost > s.money * (rush ? 1 : 1.6)) { const sure = acts.find(a => a.cost <= s.money && a.score > floor * best.score); if (sure) best = sure; }
+    bag.saving = best.cost > s.money;
     return best.cost <= s.money ? best : null;
   };
 }

@@ -13,7 +13,7 @@ export const mean = a => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
 export function measure({ stage, seed, who = 'casual', opt = {}, play: how = {} }) {
   const row = WHO[who], hits = Array(8).fill(0), falls = Array(8).fill(0), weight = Array(8).fill(0), ants = Array(8).fill(0), antHits = Array(8).fill(0), raw = Array(8).fill(0), waves = Array(8).fill(0), grow = [0], ups = [], small = new Map(), marks = [], picks = [], at = [];
   let kills = 0, best = 0, peak = 0, hero = 0, boom = 0, secret = 0, all = 0, logs = 0, last = null, sweeps = [0, 0, 0], streak = 0, cracks = 0, debut = 0, rush = 0, braces = 0, first = null;
-  const o = play({ stage, seed, think: row.wild ? wild() : planner({ ...row.opt, ...opt }), ...row.play, ...how, watch: (e, s) => {
+  const o = play({ stage, seed, think: row.wild ? wild() : planner({ ...row.opt, ...opt }), ...row.play, ...how, brace: how.brace && who === 'careful' ? 'wise' : how.brace, watch: (e, s) => {
     const i = Math.max(0, s.wave.latestIndex + 1); peak = Math.max(peak, s.enemies.length); last = s;
     if (e.type === 'spawn') { if (SMALL.has(e.enemy) && !e.elite) small.set(e.id, [i, e.enemy]); waves[i]++; }
     else if (e.type === 'hit' || e.type === 'dot') {

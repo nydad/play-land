@@ -265,17 +265,19 @@ const MOVES = {
 MOVES.quills = MOVES.thorns;
 // Turned over or reeling: who lies how. The belly has to face the camera's side, or nobody reads it.
 const OPEN = {
-  boar: (q, t) => { q.roll = 1.5; q.y = -.62; q.kick = 1; q.head = -.2; q.jaw = .3; }, crowking: (q, t) => { q.roll = .5; q.pitch = -.5; q.y = -.5; q.wing = -.34 + .3 * beatOf(t, 13); q.jaw = .5; q.head = .2 * beatOf(t, 5); q.kick = .6; },
-  moleking: (q, t) => { q.pitch = -.3; q.y = -.2; q.roll = .12 * beatOf(t, 4.4); q.headRoll = .34 * beatOf(t, 4.4 + .3); q.arm = -.3; q.armOut = .4; q.jaw = .3; }, hedgeking: (q, t) => { q.flip = 1; q.kick = 1; q.head = -.3; },
+  boar: (q, t) => { q.roll = 1.5; q.y = .8; q.x = 1; q.kick = 1; q.head = -.2; q.jaw = .3; }, crowking: (q, t) => { q.roll = .5; q.pitch = -.5; q.y = -.2; q.wing = -.34 + .3 * beatOf(t, 13); q.jaw = .5; q.head = .2 * beatOf(t, 5); q.kick = .6; },
+  moleking: (q, t) => { q.pitch = -.3; q.y = -.2; q.roll = .12 * beatOf(t, 4.4); q.headRoll = .34 * beatOf(t, 4.4 + .3); q.arm = -.3; q.armOut = .4; q.jaw = .3; }, hedgeking: (q, t) => { q.flip = 1; q.y = .35; q.kick = 1; q.head = -.3; },
   antking: (q, t) => { q.roll = .2 * beatOf(t, 4); q.y = -.42; q.head = .5; q.bite = .5; q.sprawl = 1; }, bear: (q, t) => { q.pitch = .34; q.y = -.52; q.roll = .1 * beatOf(t, 3.4); q.head = .4; q.arm = -.5; q.armOut = .2; q.jaw = .25; q.leg = -.8; },
 };
+// How far a fallen one is raised so that it lies on the ground and not in it.
+const LIE = { boar: .3, crowking: .55, moleking: .7, hedgeking: .6, antking: .6, bear: .75 };
 const SPIN_Y = { hedgeking: 1.0 };
 export function makeBossV5(type) {
   if (!Object.hasOwn(BUILD, type)) return makeBoss(type);
   const { root, parts } = instance('boss5:' + type, () => { const root = group(), body = joint(root, 'body'), parts = { body }; BUILD[type](body, parts); bake(root, true); pack(root); return { root, parts }; });
   const rest = Object.fromEntries(Object.entries(parts).map(([n, o]) => [n, { p: o.position.clone(), r: o.rotation.clone(), s: o.scale.clone() }]));
   const legs = Object.keys(parts).filter(n => /^(leg|hind|foot)/.test(n)), trophy = parts.crown ?? parts.tusk, wide = type === 'crowking', six = type === 'antking';
-  const now = { ...REST, flip: 0, sprawl: 0, headRoll: 0, abdomen: 0, bite: 0 }, q = {};
+  const now = { ...REST, x: 0, flip: 0, sprawl: 0, headRoll: 0, abdomen: 0, bite: 0 }, q = {};
   let clock = 0, stride = 0, spin = 0, fallen = 1;
   function update(dt, { speed = 0, ability = '', move, moveT, hpFrac = 1, hitT = Infinity, t, open = 0, openK, phase = 1, down } = {}) {
     clock = t ?? clock + dt;
@@ -288,7 +290,7 @@ export function makeBossV5(type) {
     stride += dt * (q.gallop ? 19 : 5.6 + run * 3); const step = Math.sin(stride) * Math.min(1, run);
     // Fallen: over sideways like a felled tree, one bounce, and still.
     fallen = dead ? clamp((down ?? 9) / .62) : 0; const over = fallen ? (fallen < 1 ? fallen ** 2.2 : 1 - .07 * Math.exp(-((down ?? 9) - .62) * 6) * Math.abs(Math.sin(((down ?? 9) - .62) * 12))) : 0, shiver = q.shiver * .022 * Math.sin(clock * 61);
-    b.position.set(shiver, now.y + (held ? 0 : .016 * breath + .055 * Math.abs(step) * (wide ? .4 : 1)) + over * (wide ? .32 : .42) - over * .2, now.z);
+    b.position.set(shiver + now.x, now.y + (held ? 0 : .016 * breath + .055 * Math.abs(step) * (wide ? .4 : 1)) + over * (wide ? .32 : .42) - over * .2 + over * LIE[type], now.z);
     b.rotation.set(now.pitch * (1 - over), now.yaw, now.roll + .03 * step + .05 * Math.max(0, 1 - hitT / .16) + over * 1.42);
     b.scale.set(1 + now.squash * .6, 1 - now.squash, 1 + now.squash * .6);
     if (type === 'hedgeking') {

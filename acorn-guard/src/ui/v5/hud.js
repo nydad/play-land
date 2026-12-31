@@ -3,11 +3,12 @@
 // holds. The run of kills counts up at the right edge. What just happened is said by banner.js.
 import { h, pic, press, label, visible, flag, won, rebuild } from './dom.js';
 import { glyph, animalArt } from './glyphs.js';
-import { GROW, T, STAGES, MOVE, PHASE_MARKS, alone, enemyWord, is, roadWord } from './text.js';
+import { GROW, HOLD, T, STAGES, MOVE, PHASE_MARKS, alone, enemyWord, is, roadWord } from './text.js';
 import { formName, nameOfFamily } from './recipes.js';
 import { V5_STAGES } from '../../data/v5/stages.js';
 import { V5_GROW } from '../../data/v5/grow.js';
 import { SECRETS } from '../../data/v5/secrets.js';
+import { CLIMB_TWISTS } from '../../data/v5/climb.js';
 import { emblem, heroRing, pips as ranks } from './draft.js';
 import { roadColor } from '../../data/road-cues.js';
 import { barnPct, barnShown, nextWaves, riskLater, roadsOf, stageOf } from './model.js';
@@ -22,15 +23,17 @@ export function face(id, count = null, cls = '') {
   if (count != null) n.append(h('b', '', String(count)));
   return n;
 }
-export function makeHud(root, { onPause, onCall, onHoney, onLog, onLook }) {
+export function makeHud(root, { onPause, onCall, onHoney, onLog, onLook, best = () => 0 }) {
   const acorns = h('b'), stage = h('b', 'v-stage'), pips = h('span', 'v-pips'), wave = h('small'), barn = h('b'), barnFill = h('i');
   const wallet = h('div', 'v-acorns', pic(glyph('acorn')), acorns), house = h('div', 'v-barn', pic(glyph('barn')), h('span', 'v-barn-in', barn, h('span', 'v-bar', barnFill)));
   wallet.setAttribute('role', 'group'); wallet.setAttribute('aria-label', '도토리'); house.setAttribute('role', 'group'); house.setAttribute('aria-label', '곳간');
   const pause = press(h('button', 'v-pause', pic(glyph('pause'))), onPause); pause.setAttribute('aria-label', '멈춤'); pause.setAttribute('aria-keyshortcuts', 'P');
-  const top = h('header', 'v-top', wallet, h('div', 'v-mid', stage, h('span', 'v-wave', wave, pips)), house, pause);
+  const recordFill = h('i'), record = h('span', 'v-bar v-hold-bar', recordFill), mid = h('div', 'v-mid', stage, h('span', 'v-wave', wave, pips, record)); record.hidden = true;
+  const top = h('header', 'v-top', wallet, mid, house, pause);
   const rows = h('div', 'v-ahead'), callSub = h('small'), callTitle = h('b', '', T.call), call = press(h('button', 'v-call', callTitle, callSub), onCall);
   call.setAttribute('aria-keyshortcuts', 'N');
-  const next = h('div', 'v-next', rows, call);
+  const twist = h('div', 'v-twist', pic(glyph('hold')), h('b')); twist.hidden = true;
+  const next = h('div', 'v-next', h('div', 'v-next-left', twist, rows), call);
   // Up to two leaders side by side (stage 5): face, name, what is left, the marks where it changes, and one line for what it is about to do.
   const boss = h('div', 'v-bosses'); boss.hidden = true;
   const bars = [0, 1].map(() => {
@@ -108,7 +111,7 @@ export function makeHud(root, { onPause, onCall, onHoney, onLog, onLook }) {
     return live.length;
   }
   const api = {
-    call, next, boss, streak, solid: [rows, call, boss, growth, skills],
+    call, next, boss, streak, solid: [rows, twist, call, boss, growth, skills],
     // 5.1.0 a level (the ring rings), a 비법 that just worked (its slot blinks), one just taken, and a step of the run of kills with its pay.
     levelUp(s) { growing(s); again(growth, 'v-up'); },
     flash(id) { again(slotOf(id), 'v-fired'); },
@@ -118,9 +121,13 @@ export function makeHud(root, { onPause, onCall, onHoney, onLog, onLook }) {
     streakStep(e) { label(run, String(e.n)); runShown = e.n; label(runPay, e.acorns ? GROW.streakPay(e.acorns) : ''); payUntil = performance.now() + 1500; visible(streak, true); again(streak, 'v-step'); },
     refresh(s, dt = 0) {
       const w = s.wave, n = stageOf(s), total = w.total || 7, at = Math.max(0, (w.latestIndex ?? -1) + 1);
-      label(stage, STAGES[n - 1]?.name ?? '');
-      label(wave, at + '/' + total);
-      if (pips._at !== at + '/' + total) { pips._at = at + '/' + total; pips.replaceChildren(...Array.from({ length: total }, (_, i) => h('i', i < at - 1 ? 'done' : i === at - 1 ? 'on' : ''))); }
+      // 더 버티기 counts on without an end: the wave is the headline, and the line under it runs to the record.
+      const k = s.grow?.climb ?? null, old = k ? best(n) : 0, past = k && old > 7 && k.wave > old; flag(mid, 'hold', !!k); flag(mid, 'past', !!past); visible(pips, !k); visible(record, !!k && old > 7 && !past);
+      label(stage, k ? HOLD.wave(k.wave) : STAGES[n - 1]?.name ?? '');
+      label(wave, k ? past ? HOLD.record : old > 7 ? HOLD.best(old) : HOLD.name : at + '/' + total);
+      if (k && old > 7) { const w8 = Math.round(100 * Math.min(1, k.wave / old)); if (recordFill._w !== w8) { recordFill._w = w8; recordFill.style.transform = 'scaleX(' + w8 / 100 + ')'; } }
+      visible(twist, !!k?.twist && !(s.bosses?.length)); if (k?.twist) label(twist.lastChild, CLIMB_TWISTS[k.twist]?.name ?? '');
+      if (!k && pips._at !== at + '/' + total) { pips._at = at + '/' + total; pips.replaceChildren(...Array.from({ length: total }, (_, i) => h('i', i < at - 1 ? 'done' : i === at - 1 ? 'on' : ''))); }
       label(barn, String(barnShown(s)));
       const pct = Math.round(barnPct(s) * 100);
       if (barnFill._w !== pct) { barnFill._w = pct; barnFill.style.transform = 'scaleX(' + pct / 100 + ')'; }
@@ -128,7 +135,7 @@ export function makeHud(root, { onPause, onCall, onHoney, onLog, onLook }) {
       const fighting = s.phase === 'wave', count = leaders(s);
       const hasRows = ahead(s, fighting, count > 0), can = !!w.canCall && w.next != null || s.phase === 'build';
       flag(next, 'with-boss', count > 0); flag(root, 'fighting', fighting);
-      visible(next, hasRows || can); visible(rows, hasRows); visible(call, can);
+      visible(next, hasRows || can || !twist.hidden); visible(rows, hasRows); visible(call, can);
       if (can) {
         const secs = w.nextIn ?? (s.phase === 'build' || s.phase === 'countdown' ? s.phaseT : null);
         label(callSub, [secs != null && Number.isFinite(secs) && secs < 999 ? T.secs(Math.ceil(secs)) : '', w.callBonus ? '+' + w.callBonus : ''].filter(Boolean).join(' · '));

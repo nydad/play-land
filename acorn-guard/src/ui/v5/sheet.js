@@ -2,7 +2,7 @@
 // links here); on a tower it is the evolution sheet (two forms side by side, or the one finale with its recipe). Nothing is bought by a first tap.
 import { h, pic, press, label, visible, flag, won, rebuild } from './dom.js';
 import { glyph, towerArt } from './glyphs.js';
-import { BRACES, GROW, T, ROMAN, BLOCK, ROLL, shutOf, rejectWord, traitLine, THREAT } from './text.js';
+import { BRACES, braceStep, GROW, T, ROMAN, BLOCK, ROLL, shutOf, rejectWord, traitLine, THREAT } from './text.js';
 import { FORMS, nameOfFamily, formName, resonances } from './recipes.js';
 import { braceRow, buildRows, evolveRows, linkedPlots, plotOf, powerOf, siteKey, threatsNext, towerAt } from './model.js';
 import { makeSpend } from './spend.js';
@@ -173,7 +173,7 @@ export function makeSheet(root, { command, getSim, getState, onPreview, onClose,
     if (brace) {
       rebuild(foot, 'brace' + brace.step + brace.cost + brace.ok + brace.short + brace.full, () => {
         if (brace.full) return [h('p', 'v-go idle', GROW.braceFull)];
-        const b = press(h('button', 'v-go', h('span', '', brace.ok ? GROW.brace : BLOCK[brace.reason]?.(won(brace.short)) ?? rejectWord(brace.reason)), brace.ok && h('em', '', BRACES[brace.step][1]), price(brace.cost, brace.reason === 'money')), () => { if (brace.ok) buy({ type: 'brace', plotId }); });
+        const b = press(h('button', 'v-go', h('span', '', brace.ok ? GROW.brace : BLOCK[brace.reason]?.(won(brace.short)) ?? rejectWord(brace.reason)), brace.ok && h('em', '', braceStep(brace.step)[1]), price(brace.cost, brace.reason === 'money')), () => { if (brace.ok) buy({ type: 'brace', plotId }); });
         if (!brace.ok) b.setAttribute('aria-disabled', 'true'); return [b];
       });
       onPreview(plotId, t.type, null); return;

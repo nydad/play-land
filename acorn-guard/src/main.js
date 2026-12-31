@@ -83,6 +83,7 @@ function boot() {
     worldToScreen: (x, y, z) => view?.worldToScreen(x, y, z),
     onPreview(card) { if (view?.setPlan) view.setPlan(card); else view?.setBuildPreview(card?.plotId ?? null, card?.range ?? 0, card?.family ?? null); redraw = true; },
     onSideShift(px) { view?.setSideShift(px); },
+    onSound(name) { if (settings.sound) Promise.resolve(audio.unlock()).then(() => audio.ui(name)); },
     onOverview(on) { view?.setOverview(on, sim?.state.openPaths ?? null); redraw = true; },
   });
   if (TRIAL !== 'v5') ui.setLogo('./logo.webp'); // the v5 trial has no old title
@@ -224,15 +225,17 @@ function boot() {
     return enter(next, request);
   }
   // 5.0.0: one stage of the v5 campaign, one run. What is kept is the stage's medals (ui/v5/progress.js), never the run.
-  // message (ui/v5/index.js launch): vary a changed board (0 the first one), night, same the seed of the run before (a loss is tried again on the
+  // message (ui/v5/index.js launch): vary a changed board (0 the first one), night the moon's step (0 by day), same the seed of the run before (a loss is tried again on the
   // same board), resume sim.retryPoint().data (from a page that was thrown away: with its seed). The sim reads what it knows of these.
   let v5Seed = 0;
-  function startV5(stage, { vary = 0, night = false, same = false, resume = null, seed: kept = null } = {}) {
+  function startV5(stage, { vary = 0, night = 0, same = false, resume = null, seed: kept = null } = {}) {
     const request = ++startRequest, n = Math.trunc(bounded(stage, 1, 1, 5));
     if (kept !== null) v5Seed = kept; else if (!same) v5Seed = seed();
     let next;
     try { next = createSim({ campaign: 'v5', stage: n, seed: v5Seed, runId: newRunId(), difficulty: 'normal', manualUpgrade: true, nearTowers: true, autoBuild: false, holdIntro: !botSkill,
       ...(vary && { vary }), ...(night && { night }), ...(resume && { resume }),
+      // 5.2.0: what the workshop has made and what he wears (ui/v5/growth.js). A run picked up again keeps its own.
+      kit: ui.v5.growth.kit(),
       // 5.1.0: whoever has never taken a 비법 is dealt the same first three (sim/v5-grow.js FIRST_THREE).
       ...(!ui.v5.progress.wasTold('secret') && { first: true }), practice: botRun || dockTouched || speed !== 1 }); }
     // A kept run this version cannot read: back to the stages.

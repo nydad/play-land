@@ -1,0 +1,59 @@
+// 5.0.0 the second layer of art: every piece poses in every state, stays one draw and inside its triangles (docs/V5-DIRECTION.md E10, E11).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { statSync } from 'node:fs';
+import { makeSetPiece, SET_STATES } from '../src/art/v5-sets.js';
+import * as art from '../src/art/index.js';
+import { SHOT_IDS, TRAP_IDS, IMPACT_IDS } from '../src/art/v5-shots.js';
+import { EVOLVED_FORMS } from '../src/art/evolved-table.js';
+
+function measure(root, name) {
+  let meshes = 0, tris = 0;
+  root.updateMatrixWorld(true);
+  root.traverse(o => {
+    assert.ok(o.matrixWorld.elements.every(Number.isFinite), name + ' has a broken joint');
+    if (o.isMesh) { meshes++; tris += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; }
+  });
+  return { meshes, tris };
+}
+test('set pieces pose in every state, one draw each', () => {
+  for (const [kind, states] of Object.entries(SET_STATES)) for (const state of states) {
+    const p = makeSetPiece(kind, state);
+    for (const age of [0, .2, 1, 9, undefined]) p.update({ state, age, t: 1, dist: 3, shake: .5 });
+    const m = measure(p.root, kind + ' ' + state);
+    assert.equal(m.meshes, 1); assert.ok(m.tris <= 3000, kind + ' ' + m.tris);
+  }
+});
+test('five landmarks stand and answer a win', () => {
+  for (let n = 1; n <= 5; n++) {
+    const p = art.makeLandmark(n);
+    for (const win of [undefined, 0, .7, 20]) p.update({ t: 2, win });
+    const m = measure(p.root, 'landmark ' + n);
+    assert.equal(m.meshes, 1); assert.ok(m.tris <= 3600, n + ' ' + m.tris);
+  }
+});
+test('bosses take every move, their crowns fall, the barn lights its lamps', () => {
+  for (const type of ['boar', 'crowking', 'moleking', 'hedgeking', 'antking', 'bear']) {
+    const b = art.makeBossV5(type);
+    for (const move of ['charge', 'ram', 'perch', 'swoop', 'burrow', 'tunnel', 'roll', 'thorns', 'quills', 'acid', 'column', 'slam', 'roar', 'sprint'])
+      for (const moveT of [-1, 0, .3, 3]) b.update(.016, { t: 1, speed: 1, move, moveT, open: 0, phase: 1 });
+    b.update(.016, { t: 1, speed: 0, open: 2, phase: 2 }); b.update(.016, { t: 1, speed: 0, down: .5 });
+    const m = measure(b.root, type); assert.equal(m.meshes, 1); assert.ok(m.tris <= 3500, type + ' ' + m.tris);
+    const c = art.makeBossTrophy(type); for (const age of [0, .4, 5]) c.update(age); measure(c.root, type + ' trophy');
+  }
+  const barn = art.makeBarnV5(); barn.update(.016, { t: 1, lamps: 3, flicker: 1 }); measure(barn.root, 'barn');
+});
+test('every form has its shot, trap and impact models', () => {
+  for (const [id, row] of Object.entries(EVOLVED_FORMS)) {
+    const shot = art.shotLook(id, 'chestnut'), hit = art.impactLook(id);
+    assert.ok(shot === null || SHOT_IDS.includes(shot), id); assert.ok(hit === null || IMPACT_IDS.includes(hit), id);
+    if (row.family === 'trap') assert.ok(TRAP_IDS.includes(art.trapLook(id, true)));
+  }
+  for (const [ids, make] of [[SHOT_IDS, art.makeShotGeometry], [TRAP_IDS, art.makeTrapGeometry], [IMPACT_IDS, art.makeImpactGeometry]])
+    for (const id of ids) { const p = make(id).attributes.position.array; assert.ok(p.length && p.every(Number.isFinite), id); }
+  assert.equal(art.shotLook('lance', 'boomerang'), null);
+});
+test('stage strips are there and light', () => {
+  for (let n = 1; n <= 5; n++) for (const tail of ['', '-locked'])
+    assert.ok(statSync(new URL(`../src/ui/v5/art/stage-${n}${tail}.webp`, import.meta.url)).size < 21000);
+});

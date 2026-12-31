@@ -11,7 +11,7 @@
 }
 @font-face {
   font-family: KR;
-  src: url(assets/kr-3451ae6e762a.otf) format('opentype');
+  src: url(assets/kr-8912931e1144.otf) format('opentype');
   font-display: swap;
   font-weight: 400 1000;
 }
@@ -395,7 +395,6 @@ h1 span {
   width: 23px;
   height: 23px;
 }
-#play i[data-icon='arrow'],
 #jump i[data-icon='arrow'] {
   position: absolute;
   right: 23px;
@@ -724,6 +723,40 @@ progress::-webkit-progress-value {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+  }
+}
+
+#departures {
+  display: flex;
+  gap: 9px;
+}
+#departures #play {
+  flex: 1;
+  gap: 8px;
+  padding: 0 10px;
+  margin: 0;
+}
+#dive-in {
+  width: 42%;
+  gap: 7px;
+  font-size: clamp(13px, 1.15vw, 16px);
+  background: #071a2cd9;
+  border: 1px solid #92d6d888;
+  border-radius: 13px;
+  color: #f2fffb;
+}
+#dive-in i[data-icon] {
+  width: 19px;
+  height: 19px;
+  color: var(--mint);
+}
+#dive-in:hover {
+  background: #174053ec;
+}
+@media (max-width: 359px), (max-height: 540px) {
+  #dive-in {
+    font-size: 12px;
+    gap: 6px;
   }
 }
 
@@ -1117,7 +1150,7 @@ tr {
   border-top: 1px solid var(--rule);
   border-bottom: 1px solid var(--rule);
 }
-#closest {
+:is(#closest, #brush) {
   width: 100%;
   justify-content: flex-start;
   gap: 7px;
@@ -1129,19 +1162,19 @@ tr {
   border-radius: 8px;
   font-size: 13px;
 }
-#closest svg {
+:is(#closest, #brush) svg {
   width: 20px;
   height: 20px;
 }
-#closest em {
+:is(#closest, #brush) em {
   margin-left: auto;
   font-style: normal;
   font-size: 13px;
 }
-#closest b {
+:is(#closest, #brush) b {
   font-size: 15px;
 }
-#closest:hover {
+:is(#closest, #brush):hover {
   background: #75ead622;
 }
 .field-note {
@@ -1318,12 +1351,12 @@ tr {
   .journal th:first-child {
     font-size: 10px;
   }
-  #closest {
+  :is(#closest, #brush) {
     padding-inline: 5px;
     gap: 5px;
     font-size: 12px;
   }
-  #closest em {
+  :is(#closest, #brush) em {
     font-size: 12px;
   }
   .site-grid em {
@@ -1634,6 +1667,22 @@ tr {
     width: 14px;
     height: 14px;
   }
+}
+
+#pursue {
+  padding: 6px 11px;
+  margin-top: 8px;
+  justify-content: start;
+  background: #8df9d912;
+  border-color: #8df9d94a;
+  color: var(--mint);
+}
+#pursue b {
+  margin-left: auto;
+  color: #f0fffb;
+}
+#pursue:hover {
+  background: #8df9d92b;
 }
 
 #hud {
@@ -2378,7 +2427,8 @@ tr {
 }
 
 /* Pilot's clipboard on the ledge */
-#guide {
+#guide,
+#ghost {
   position: absolute;
   top: var(--pad);
   left: max(env(safe-area-inset-left), var(--inset));
@@ -2391,14 +2441,17 @@ tr {
   font-size: 14px;
   color: #fff;
 }
-#guide i {
+#guide i,
+#ghost i {
   width: 20px;
   height: 20px;
 }
-#guide[aria-pressed='true'] i {
+#guide[aria-pressed='true'] i,
+#ghost[aria-pressed='true'] i {
   color: #d0ff5d;
 }
-#guide:after {
+#guide:after,
+#ghost:after {
   content: '';
   display: block;
   width: 7px;
@@ -2406,7 +2459,8 @@ tr {
   border-radius: 100%;
   background: #90a2a9;
 }
-#guide[aria-pressed='true']:after {
+#guide[aria-pressed='true']:after,
+#ghost[aria-pressed='true']:after {
   background: #c8fc4d;
   box-shadow: 0 0 10px #c8fc4d80;
 }
@@ -2443,7 +2497,8 @@ tr {
   color: #bcfdee;
 }
 #section:hover,
-#guide:hover {
+#guide:hover,
+#ghost:hover {
   background: #234359e6;
 }
 #arch-best {
@@ -2678,7 +2733,7 @@ tr {
   overflow: hidden;
   box-shadow: 0 1px 5px #0003;
 }
-#guide-stick[data-action='ready'] {
+#guide-stick:is([data-action='ready'], [data-action='bank']) {
   background: #0c1e2dc9;
   color: #fff;
 }
@@ -2704,11 +2759,11 @@ tr {
   background: currentColor;
   transform-origin: left;
 }
-#guide-stick:is([data-action='release'], [data-action='ready']) b {
+#guide-stick:is([data-action='release'], [data-action='ready'], [data-action='bank']) b {
   padding: 7px 0 9px;
   letter-spacing: -0.2px;
 }
-#guide-stick:is([data-action='release'], [data-action='ready']) b:before {
+#guide-stick:is([data-action='release'], [data-action='ready'], [data-action='bank']) b:before {
   display: none;
 }
 #guide-stick b:before {
@@ -2805,7 +2860,8 @@ tr {
   top: calc(var(--pad) + clamp(44px, 5vw, 74px) + 95px);
 }
 @media (max-width: 720px), (max-height: 540px) {
-  #guide {
+  #guide,
+  #ghost {
     min-height: 40px;
     padding: 0 13px;
     font-size: 13px;
@@ -2907,5 +2963,111 @@ tr {
   }
   #pace {
     bottom: max(env(safe-area-inset-bottom), 31px);
+  }
+}
+
+#ghost {
+  top: calc(var(--pad) + 51px);
+  gap: 7px;
+  min-height: 40px;
+  font-size: 13px;
+}
+#ghost[aria-pressed='true'] {
+  background: #0a3437ed;
+  border-color: var(--mint);
+}
+#game:not([data-state='ready']) #ghost {
+  display: none;
+}
+#split {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: space-between;
+  background: #081927d9;
+  font-size: 11px;
+  color: #deeff7;
+  padding: 5px 9px;
+}
+#split b {
+  color: #ffc299;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#split.ahead b {
+  color: var(--mint);
+}
+#hud:not(.clean):has(#proximity:not([hidden]) #split:not([hidden])) #meter {
+  top: calc(var(--pad) + clamp(44px, 5vw, 74px) + 119px);
+}
+#nudge {
+  position: absolute;
+  top: 50%;
+  left: 31.75%;
+  transform: translate(-50%, -50%);
+  width: 25%;
+  height: 25%;
+  border-radius: 50%;
+  pointer-events: none;
+  border: 3px solid #d7ff68;
+  box-shadow:
+    0 0 0 2px #0d2c32c7,
+    inset 0 0 0 1px #0d2c32a6,
+    0 0 11px #ccff45a8;
+  background: #15302a50;
+}
+#nudge[data-side='right'] {
+  left: 68.25%;
+}
+#game:not(.touch) #stick:has(#nudge:not([hidden])) {
+  scale: 1;
+  opacity: 0.97;
+}
+#guide-stick[data-action='left'] b:before {
+  top: calc(50% - 5px);
+  transform: rotate(-135deg);
+}
+#guide-stick[data-action='right'] b:before {
+  top: calc(50% - 5px);
+  left: 12px;
+  transform: rotate(45deg);
+}
+@media (max-width: 580px) {
+  #hud:not(.clean):has(#proximity:not([hidden]) #split:not([hidden])) #meter {
+    top: calc(var(--pad) + 130px);
+  }
+}
+@media (max-width: 580px) and (min-height: 531px), (max-aspect-ratio: 4/5) and (max-width: 580px) {
+  #hud:not(.clean):has(#proximity:not([hidden]) #split:not([hidden])) #heading {
+    top: calc(var(--pad) + 135px);
+  }
+}
+
+#take-controls {
+  background: #0b3436ed;
+  border: 1px solid #b6ffea9e;
+  color: #b6ffea;
+  gap: 7px;
+  height: 42px;
+  border-radius: 9px;
+  padding: 0 12px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+#take-controls i {
+  width: 19px;
+  height: 19px;
+}
+#take-controls:enabled:hover {
+  background: #185952;
+}
+@media (max-width: 580px) {
+  #take-controls {
+    position: absolute;
+    bottom: calc(100% + 9px);
+    right: 0;
+  }
+  #take-controls:disabled {
+    visibility: hidden;
   }
 }

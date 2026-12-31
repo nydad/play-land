@@ -7,7 +7,7 @@
   <meta name="color-scheme" content="dark">
   <title>Wing Dive · 윙다이브</title>
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
-  <link rel="stylesheet" href="ui-9f53ad067040.css">
+  <link rel="stylesheet" href="ui-39a483c84f29.css">
 <meta name="description" content="협곡을 빠져나와 아치 아래로 급강하하세요. 여덟 지형에서 1인칭과 쿼터뷰로 즐기는 3D 윙슈트 시뮬레이션.">
     <meta property="og:title" content="윙다이브 · WING DIVE">
     <meta property="og:description" content="이륙부터 낙하산 착륙까지, 직접 조종하는 윙슈트 자유 비행">
@@ -54,7 +54,10 @@
             <button data-view="first"><i data-icon="pilot"></i>1인칭</button>
             <button data-view="quarter"><i data-icon="perspective"></i>쿼터뷰</button>
           </div>
-          <button class="primary" id="play"><i data-icon="launch"></i><span>비행 시작</span><i data-icon="arrow"></i></button>
+          <div id="departures">
+            <button class="primary" id="play"><i data-icon="launch"></i><span>비행 시작</span></button>
+            <button id="dive-in"><i data-icon="vault"></i>아치 바로 비행</button>
+          </div>
           <div class="more">
             <button id="kits"><i data-icon="suit"></i>슈트 색상</button>
             <span></span>
@@ -104,6 +107,7 @@
       <div id="proximity" hidden>
         <div><i data-icon="skim"></i><span id="slip-tag">근접</span><b id="skimmed">0</b><em id="skim-limit"></em></div>
         <div id="gap-bar"><i></i></div>
+        <div id="split" hidden><span>내 기록 대비</span><b id="difference"></b></div>
       </div>
       <div id="nav-gate" hidden><div><i data-icon="vault"></i><b id="arch-dist"></b></div><i></i></div>
       <div id="fpm" hidden><svg viewBox="0 0 42 26"><path d="M3 13H15A6 6 0 1 0 27 13H39M15 13A6 6 0 0 1 27 13M21 7V2" /></svg></div>
@@ -114,9 +118,11 @@
       <div id="stick" aria-label="원형 조종 스틱">
         <div class="orbit"><span></span><span></span><span></span><span></span></div>
         <span id="thumb"></span>
+        <span id="nudge" hidden></span>
       </div>
       <button id="deploy" aria-label="낙하산 전개"><i data-icon="chute"></i><span>전개</span></button>
       <button id="guide" hidden aria-pressed="true"><i data-icon="formation"></i><span id="wingman">선도 비행</span></button>
+      <button id="ghost" hidden aria-pressed="false"><i data-icon="watch"></i><span id="ghost-name"></span></button>
       <div id="takeoff" hidden>
         <div id="ledge">
           <b id="edge-name"></b>
@@ -136,6 +142,7 @@
         <input type="range" min="0" max="100" step="0.01" id="seek" value="0" aria-label="다시 볼 시점">
         <output id="duration">00:00</output>
         <button id="rate">1×</button>
+        <button id="take-controls" disabled><i data-icon="launch"></i>여기서 다시 날기</button>
       </div>
       <div id="meter" hidden></div>
       <div id="sample">
@@ -147,6 +154,6 @@
     <div id="panel" class="layer" hidden role="dialog" aria-modal="true" aria-labelledby="panel-title"></div>
   </main>
   <noscript>윙다이브를 플레이하려면 자바스크립트를 켜 주세요.</noscript>
-  <script src="game-701b979212b1.js"></script>
+  <script src="game-7973ea418845.js"></script>
 </body>
 </html>

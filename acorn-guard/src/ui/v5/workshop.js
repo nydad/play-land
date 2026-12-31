@@ -59,13 +59,13 @@ export function makeWorkshop({ growth, buzz = () => {}, sound = () => {}, still 
     if (busy) return;
     if (!i.worn && growth.worn.length >= WEAR_MAX) growth.wear(growth.worn[0], false);
     if (!growth.wear(i.id, !i.worn).ok) return;
-    buzz(BUZZ.tap); sound('wear'); draw();
+    buzz(BUZZ.tap); sound(i.worn ? 'takeOff' : 'wear'); draw();
   }
   function make(i, from) {
     if (busy) return;
     const size = growth.barn, was = growth.worn.join(), spot = from.getBoundingClientRect();
     if (!growth.buy(i.id).ok) { draw(); return; }
-    delete picked[rowOf(i.id)]; buzz(BUZZ.finale); sound('make');
+    delete picked[rowOf(i.id)]; buzz(BUZZ.finale); sound('made');
     const grew = growth.barn > size, dressed = growth.worn.join() !== was, shelf = rowOf(i.id);
     const base = node.closest('.v-over') ?? node, stage = h('div', 'v-made', h('i', 'v-rays'), h('i', 'v-ring-out'), h('div', 'v-made-in', pic(itemArt(i.id), 'v-made-art'), h('small', '', SHOP.made), h('b', 'v-name', i.name), h('p', '', i.text), grew && h('p', 'v-made-grew', pic(glyph('barn')), BARN_GOT[growth.barn])), ...Array.from({ length: 14 }, (_, n) => { const s = h('i', 'v-chip'); s.style.setProperty('--a', n * 26 + 'deg'); s.style.setProperty('--d', (n % 4) * 40 + 'ms'); s.style.setProperty('--r', 120 + (n * 37) % 90 + 'px'); return s; }));
     stage.setAttribute('role', 'status'); const box = base.getBoundingClientRect(); stage.style.setProperty('--x', spot.left + spot.width / 2 - box.left + 'px'); stage.style.setProperty('--y', spot.top + spot.height / 2 - box.top + 'px'); base.append(stage);
@@ -77,7 +77,7 @@ export function makeWorkshop({ growth, buzz = () => {}, sound = () => {}, still 
       flag(stage, 'leaving', true);
       if (still() || !a.width || !b?.width) { stage.remove(); return; }
       const k = Math.min(1, (dressed || target === home ? b.width * .3 : b.width) / a.width);
-      art.animate([{ transform: 'none' }, { transform: `translate(${b.left + b.width / 2 - a.left - a.width / 2}px,${b.top + b.height / 2 - a.top - a.height / 2}px) scale(${k})` }], { duration: FLY, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards' }).onfinish = () => { stage.remove(); if (target) bump(target); };
+      art.animate([{ transform: 'none' }, { transform: `translate(${b.left + b.width / 2 - a.left - a.width / 2}px,${b.top + b.height / 2 - a.top - a.height / 2}px) scale(${k})` }], { duration: FLY, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards' }).onfinish = () => { stage.remove(); if (target) bump(target); if (grew) sound('barnUp'); };
       setTimeout(() => stage.remove(), FLY + 200);
     };
     busy = setTimeout(leave, still() ? 900 : SHOW + (grew ? 700 : 0)); const at = performance.now(); stage.addEventListener('pointerdown', () => { if (performance.now() - at > 380) leave(); });

@@ -98,7 +98,7 @@ export const MOON_WORDS = Object.freeze(['첫째 달', '둘째 달', '셋째 달
 // What the barn got, a size each (data/v5/shop.js BARN_STEPS).
 export const BARN_GOT = Object.freeze(['', '곳간에 울타리를 둘렀다', '화분과 등이 놓였다', '지붕에 다락이 생겼다', '지붕에 풍향계가 섰다', '지붕이 금빛으로 빛난다']);
 export const HOLD = Object.freeze({
-  name: '더 버티기', sub: '이 판 그대로 끝없이 간다', best: n => '최고 ' + n + '웨이브', ask: '어디까지 버티나', wave: n => n + '웨이브', to: n => n + '웨이브까지', held: '웨이브까지 버텼다', record: '새 기록', short: '첫 웨이브에서 밀렸다', newBest: '새 기록을 넘었다', was: n => '앞 기록 ' + n,
+  name: '더 버티기', sub: '이 판 그대로 끝없이 간다', best: n => '최고 ' + n + '웨이브', top: n => '최고 ' + n, ask: '어디까지 버티나', wave: n => n + '웨이브', to: n => n + '웨이브까지', held: '웨이브까지 버텼다', record: '새 기록', short: '첫 웨이브에서 밀렸다', newBest: '새 기록을 넘었다', was: n => '앞 기록 ' + n,
 });
 
 export const T = Object.freeze({

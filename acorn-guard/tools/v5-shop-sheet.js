@@ -5,7 +5,7 @@
 // barns(): the barn at its six sizes, from the field's own model (shop/barn.webp).
 import * as THREE from 'three';
 import { makeHero } from '../src/art/hero.js';
-import { makeBarn } from '../src/art/village.js';
+import { makeBarnV5 } from '../src/art/index.js';
 import { group, oval, box, cyl, rod, profile, hoop, sweep, piece, MAT, TAU } from '../src/art/geo.js';
 import { secretArt } from '../src/ui/v5/secret-art.js';
 import { SHELVES, WEARS } from '../src/data/v5/shop.js';
@@ -85,28 +85,18 @@ export async function heroes({ w = 236, h = 240, yaw = -.62, q = .86 } = {}) {
   }
   gl.dispose(); return sheet.toDataURL('image/webp', q);
 }
-export async function barns({ w = 520, h = 408, q = .82, far = 1.1, look = 3.15, dress = grown } = {}) {
+export async function barns({ w = 520, h = 408, q = .82, far = 1.38, look = 4.75 } = {}) {
   const across = 3, sheet = document.createElement('canvas'), out = sheet.getContext('2d'), { canvas, gl } = studio(w, h, 2.5); sheet.width = across * w; sheet.height = 2 * h; out.imageSmoothingQuality = 'high';
   const cam = new THREE.PerspectiveCamera(20, w / h, .1, 160);
   for (let n = 0; n < 6; n++) {
-    const scene = new THREE.Scene(), rig = makeBarn(), hold = new THREE.Group(); rig.update(1, { hpFrac: 1, t: 0 }); hold.add(rig.root); await dress(hold, n, rig); scene.add(hold); shade(hold); lit(scene, 6);
+    const scene = new THREE.Scene(), rig = makeBarnV5(n), hold = new THREE.Group(); rig.update(1, { hpFrac: 1, lamps: 4, t: 0 }); hold.add(rig.root); yard(hold); scene.add(hold); shade(hold); lit(scene, 6);
     cam.position.set(0, look + 5.4 * far, 26 * far); cam.lookAt(0, look, 0); gl.render(scene, cam); out.drawImage(canvas, (n % across) * w, Math.floor(n / across) * h, w, h);
   }
   gl.dispose(); return sheet.toDataURL('image/webp', q);
 }
-// What each size adds round the barn (data/v5/shop.js BARN_STEPS): a fence, pots and lamps, a loft, a weathervane, gold on the roof.
-function grown(p, n) {
+// The yard it stands in. What it wears at each size is its own (art/v5-yard.js).
+function yard(p) {
   // (Lambert: the light from behind would lie on flat ground as a glare.)
   const soil = new THREE.MeshLambertMaterial({ vertexColors: true });
-  cyl(p, '#4c5a2a', 0, -.16, .4, 5.1, 5.3, .3, 48, soil).scale.z = .82; cyl(p, '#8a6038', 0, -.02, 3.4, 1.5, 1.7, .06, 32, soil).scale.z = 1.05;
-  if (n >= 1) for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const a = s * (.44 + i * .2), at = r => [r * Math.sin(a), r * Math.cos(a)], [x, z] = at(4.75), post = group(p, x, 0, z * .86); post.rotation.y = a; box(post, '#c9935a', 0, .5, 0, .3, 1.05, .14, .04); const tip = piece(post, new THREE.ConeGeometry(.21, .26, 4), '#b27a45', 0, 1.14, 0); tip.rotation.y = Math.PI / 4;
-    if (i < 5) { const b = s * (.44 + (i + 1) * .2); for (const y of [.36, .76]) rod(p, '#a8713f', [x, y, z * .86], [4.75 * Math.sin(b), y, 4.75 * Math.cos(b) * .86], .07, .07, 8); } }
-  if (n >= 2) for (const s of [-1, 1]) {
-    const post = group(p, s * 1.95, 0, 4.05); rod(post, IRON, [0, 0, 0], [0, 2.1, 0], .08, .06, 10); cyl(post, IRON, 0, .06, 0, .2, .28, .14, 14); cyl(post, '#4a4f5c', 0, 2.12, 0, .2, .2, .08, 12); oval(post, '#ffcf6a', 0, 2.38, 0, .2, .25, .2, 14, 10, MAT.amber); profile(post, '#4f7f6c', 0, 2.58, 0, [[.32, 0], [.2, .16], [.05, .26], [0, .3]], 14);
-    const pot = group(p, s * 3.05, 0, 3.75); profile(pot, '#b65f38', 0, 0, 0, [[0, 0], [.34, 0], [.46, .5], [.54, .52], [.54, .66], [.42, .66]], 20); for (let i = 0; i < 7; i++) { const a = i * TAU / 7; petal(pot, ['#ff8fc0', '#ffd84f', '#ffffff', '#ff7a5c'][i % 4], .3 * Math.cos(a), .86 + .12 * (i % 2), .3 * Math.sin(a), .13); oval(pot, LEAF, .42 * Math.cos(a + .4), .7, .42 * Math.sin(a + .4), .2, .06, .12); } petal(pot, '#ffd84f', 0, 1.08, 0, .15);
-  }
-  if (n >= 3) { const g = group(p, 0, 4.72, 2.72); box(g, '#a8683c', 0, .34, 0, 1.36, 1, 1.3, .05); for (const s of [-1, 1]) { const r = box(g, '#c9553a', s * .44, 1.02, .08, 1.16, .16, 1.66, .05); r.rotation.z = -s * .72; } rod(g, '#7a3324', [0, 1.4, -.7], [0, 1.4, .95], .09, .09, 8); const w = cyl(g, CREAM, 0, .42, .64, .4, .4, .1, 24); w.rotation.x = Math.PI / 2; const l = cyl(g, '#ffd071', 0, .42, .69, .31, .31, .04, 24, MAT.amber); l.rotation.x = Math.PI / 2; box(g, CREAM, 0, .42, .73, .06, .62, .04); box(g, CREAM, 0, .42, .73, .62, .06, .04); box(g, '#7d4c2c', 0, -.2, .74, 1.1, .2, .3, .04); for (const x of [-.36, 0, .36]) petal(g, x ? '#ff8fc0' : '#ffd84f', x, -.06, .82, .11); }
-  if (n >= 4) { const g = group(p, 0, 6.2, 0), c = n >= 5 ? GOLD : IRON, m = MAT.metal; rod(g, c, [0, -.3, 0], [0, 1.2, 0], .07, .05, 10, m); for (const [dx, dz] of [[.42, 0], [-.42, 0]]) { rod(g, c, [0, .46, 0], [dx, .46, dz], .035, .035, 7, m); oval(g, c, dx, .46, dz, .08, .08, .08, 10, 8, m); } const v = group(g, 0, 1.05, 0); v.rotation.y = -.25; rod(v, c, [-.95, 0, 0], [.75, 0, 0], .05, .05, 8, m); const tip = piece(v, new THREE.ConeGeometry(.17, .34, 4), c, .9, 0, 0, m); tip.rotation.z = -Math.PI / 2; box(v, c, -.92, 0, 0, .3, .34, .05, .02, m); const a = acorn(v, 0, .46, 0, .92, 0, c); a.traverse(o => { if (o.isMesh) o.material = m; }); }
-  if (n >= 5) { for (const [y, r] of [[4.02, 3.24]]) { const h = hoop(p, GOLD, 0, y, 0, r, .1, MAT.metal); h.geometry.dispose(); h.geometry = paintedRing(r); } for (let i = -3; i <= 3; i++) if (i) { const a = i * .24; acorn(p, 3.4 * Math.sin(a), 3.94, 3.4 * Math.cos(a), .6, 0, GOLD).traverse(o => { if (o.isMesh) o.material = MAT.metal; }); } for (const s of [-1, 1]) oval(p, GOLD, s * 1.95, 2.95, 4.05, .1, .14, .1, 10, 8, MAT.metal); }
+  cyl(p, '#4c5a2a', 0, -.16, .4, 5.1, 5.3, .3, 48, soil).scale.z = .86; cyl(p, '#8a6038', 0, -.02, 3.4, 1.5, 1.7, .06, 32, soil).scale.z = 1.05;
 }
-const paintedRing = r => { const o = piece(group(), new THREE.TorusGeometry(r, .09, 10, 96).rotateX(Math.PI / 2), GOLD, 0, 0, 0); return o.geometry; };

@@ -66,7 +66,7 @@ export function makeScreens(root, api) {
   function greet() {
     greeted = true; const sum = h('b', '', '0');
     open('gift', SHOP.welcome, h('i', 'v-rays'), pic(coneArt, 'v-gift-cone'), h('h2', 'v-name', SHOP.welcome), h('p', 'v-gift-sum', '+', sum), h('p', 'v-gift-text', SHOP.welcomeText), button(SHOP.name, () => shop(title), 'main'), button(T.back, title, 'quiet'));
-    roll(sum, 0, growth.welcome, 1100, still(), 350); buzz(20); sound('cone');
+    roll(sum, 0, growth.welcome, 1100, still(), 350); buzz(20); sound('record');
   }
   // 5.2.0 공방. back: the screen under it; onward: what its big button goes on to (the next stage after a win, the same one after a loss).
   function shop(back, onward = null) {
@@ -233,7 +233,7 @@ export function makeScreens(root, api) {
     const b = press(h('button', 'v-earned' + (can ? ' can' : '') + (now ? ' fresh' : ''), h('span', 'v-earned-got', pic(coneArt, 'v-earned-cone'), h('span', '', h('b', 'v-earned-sum', '+', sum), h('small', '', SHOP.left(gain.left)))),
       h('span', 'v-earned-goal', h('span', 'v-earned-art' + (goal.id ? '' : ' sign'), pic(g.art)), h('span', 'v-earned-in', h('b', '', g.text), g.sub && h('small', '', gain.cones === 0 && gain.left === 0 ? SHOP.first : g.sub), g.at !== null && h('span', 'v-bar', fill))), !firstBuy(gain) && h('span', 'v-earned-door', h('b', '', SHOP.name), pic(glyph('play')), can && h('i', 'v-dot'))), guard(() => shop(back, onward), FIRM));
     fill.style.transform = 'scaleX(' + (now && !still() ? Math.max(0, (growth.cones - gain.cones) / (growth.cones + (goal.short ?? 0) || 1)) : g.at ?? 0) + ')';
-    if (now) { roll(sum, 0, gain.cones, 260 + 60 * Math.min(14, gain.cones), still(), 420); requestAnimationFrame(() => setTimeout(() => { fill.style.transform = 'scaleX(' + (g.at ?? 0) + ')'; }, 460)); if (gain.cones > 0) setTimeout(() => { if (b.isConnected) sound('cone'); }, 420); }
+    if (now) { roll(sum, 0, gain.cones, 260 + 60 * Math.min(14, gain.cones), still(), 420); requestAnimationFrame(() => setTimeout(() => { fill.style.transform = 'scaleX(' + (g.at ?? 0) + ')'; }, 460)); if (gain.cones > 0) setTimeout(() => { if (b.isConnected) sound('click'); }, 420); }
     b.setAttribute('aria-label', [SHOP.gain(gain.cones), SHOP.left(gain.left), g.text, g.sub, SHOP.name].filter(Boolean).join('. ')); return b;
   }
   // The very first thing he can afford is worth the big button: he should go home once before he goes on.
@@ -271,6 +271,7 @@ export function makeScreens(root, api) {
     open('climb', HOLD.name, half(h('header', 'v-hold-head' + (record ? ' record' : ''), pic(glyph('hold'), 'v-hold-flag'), h('h2', '', num, h('span', '', HOLD.held)), record ? h('em', 'v-stamp', HOLD.record) : h('small', '', was > 0 ? HOLD.best(was) : HOLD.short)), line,
       numbers(tally)), half(earned(n, gain, back, onward, now), hand(tally.grow?.held), firstBuy(gain) && firstButton(n, back, onward),
       button(onward.text, onward.fn, firstBuy(gain) ? 'quiet' : 'main', onward.sub && h('small', '', onward.sub)), h('div', 'v-row slim', button(T.retry, () => go('anew'), 'text'), on && button(T.toStages, () => go('stages'), 'text'))));
+    if (now && record) sound('record');
     if (now) roll(num, 7, best, 900, still(), 200);
   }
   function key(e) {

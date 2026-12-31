@@ -17,6 +17,13 @@ import { makeGate, makeGuard, lackWord, WAIT as DEAL_WAIT, GUARD as DEAL_GUARD, 
 import { hasSecretArt, secretArt } from '../src/ui/v5/secret-art.js';
 import { braceRow, siteKey } from '../src/ui/v5/model.js';
 import { GROW, GIFTS, BRACES, alone, levelLine } from '../src/ui/v5/text.js';
+import { SHOP, MOON_WORDS, BARN_GOT, HOLD as CLIMB_WORDS, braceStep } from '../src/ui/v5/text.js';
+import { heldWaves, moonRules, moonOf } from '../src/ui/v5/model.js';
+import { hasItemArt, itemArt, wornArt, barnArt } from '../src/ui/v5/shop-art.js';
+import { talkOf } from '../src/ui/v5/workshop.js';
+import { makeGrowth } from '../src/ui/v5/growth.js';
+import { SHOP_ITEMS, WEARS, BARN_STEPS } from '../src/data/v5/shop.js';
+import { UI_CUES } from '../src/audio/v5.js';
 import { SECRETS, SECRET_ORDER } from '../src/data/v5/secrets.js';
 import { V5_GROW } from '../src/data/v5/grow.js';
 import { V5_STAGES } from '../src/data/v5/stages.js';
@@ -229,4 +236,38 @@ test('the run in numbers comes from the sim, and an older run without them still
   const end = tally.end({ ...base, grow: { kills: 885, sweep: { best: 47 }, streak: { best: 231 }, held: [{ id: 'popsack', rank: 2 }], bestTower: { id: 4, kills: 312 } } }, null).grow;
   assert.deepEqual([end.kills, end.sweep, end.streak, end.top.name, end.top.kills], [885, 47, 231, FORMS.gale.name, 312]);
   assert.equal(tally.end(base, null).grow, null); assert.equal(tally.end({ ...base, grow: { kills: 3, bestTower: { id: 99, kills: 2 } } }, null).grow.top, null, 'the best tower was sold');
+});
+// ---- 5.2.0 공방, 더 버티기, 달 다섯 (docs/V5-GROWTH.md §2, §3)
+test('every thing of the workshop, every pair of clothes and every size of the barn has its own picture', () => {
+  const ids = Object.keys(SHOP_ITEMS); assert.equal(ids.length, 17); for (const id of [...ids, 'cone']) assert.ok(hasItemArt(id), id);
+  assert.equal(new Set([...ids, 'cone'].map(itemArt)).size, 18);
+  const pairs = [[], ...WEARS.map(a => [a]), ...WEARS.flatMap((a, i) => WEARS.slice(i + 1).map(b => [a, b]))];
+  assert.equal(new Set(pairs.map(wornArt)).size, 16); assert.equal(wornArt([WEARS[1], WEARS[0]]), wornArt([WEARS[0], WEARS[1]]), 'the order he put them on does not matter');
+  assert.equal(new Set([0, 1, 2, 3, 4, 5].map(barnArt)).size, BARN_STEPS.length + 1); assert.equal(BARN_GOT.length, BARN_STEPS.length + 1);
+  let all = 0; for (const f of ['items', 'hero', 'barn']) all += statSync(new URL('src/ui/v5/shop/' + f + '.webp', root)).size; assert.ok(all < 360_000, String(all));
+});
+test('the workshop says the next thing to make, and what it says has no 요, no exclamation, no emoji', () => {
+  const g = makeGrowth(), shelf = g.shelves()[0];
+  assert.equal(talkOf(shelf).state, 'next'); assert.equal(talkOf(shelf, shelf.items[2].id), shelf.items[2]);
+  const say = o => Object.values(o).flatMap(v => typeof v === 'function' ? [1, 5].map(n => v(n, n)) : v).map(String);
+  for (const w of [...say({ ...SHOP, canMake: SHOP.canMake('도토리 핀') }), ...say(CLIMB_WORDS), ...MOON_WORDS, ...BARN_GOT, ...Object.values(SHOP_ITEMS).flatMap(i => [i.name, i.text])]) assert.doesNotMatch(w, /요[.\s]*$|!|\p{Extended_Pictographic}|undefined/u, w);
+});
+test('waves held are the ones wholly over, in a run and in the climb', () => {
+  const at = (latest, running, more = {}) => ({ phase: 'wave', wave: { latest, total: 7, running: running.map(globalIndex => ({ globalIndex })) }, ...more });
+  assert.equal(heldWaves(at(0, [])), 0); assert.equal(heldWaves(at(1, [1])), 0); assert.equal(heldWaves(at(4, [3, 4])), 2, 'two at once: neither is over'); assert.equal(heldWaves(at(4, [])), 4);
+  assert.equal(heldWaves({ phase: 'chapterClear', wave: { total: 7 } }), 7); assert.equal(heldWaves(at(12, [12], { grow: { climb: { best: 11 } } })), 11);
+});
+test('a night lists everything it takes, one line a moon', () => {
+  for (let stage = 1; stage <= 5; stage++) for (let step = 0; step <= 5; step++) { const r = moonRules(stage, step); assert.equal(r.length, step); assert.equal(new Set(r).size, step); if (step) assert.equal(r[0], NIGHT[stage - 1]); }
+  assert.deepEqual([moonOf(null), moonOf({ night: true }), moonOf({ night: true, moon: 4 }), moonOf({ night: false })], [0, 1, 4, 0]);
+});
+test('the climb has its words, and a tower can be braced past its three steps', () => {
+  const s = { towers: [], barn: { hp: 50 } };
+  assert.equal(momentOf({ type: 'stay', wave: 8 }, s).grade, 3); const t = momentOf({ type: 'climbTwist', id: 'sacks', until: 10, acorns: 60 }, s); assert.ok(t.title); assert.match(t.line, /^10웨이브까지. 도토리 \+60$/);
+  assert.match(momentOf({ type: 'lastBell', heal: 10 }, s).line, /\+10/); assert.doesNotMatch(momentOf({ type: 'lastBell' }, s).line, /undefined|NaN/);
+  assert.equal(braceStep(1), BRACES[1]); for (let n = 3; n < 10; n++) assert.match(braceStep(n)[1], /^힘 \+\d+%$/);
+});
+test('every sound the screens ask for is one the speaker knows', () => {
+  const asked = ['workshop', 'screens'].flatMap(f => [...readFileSync(new URL('src/ui/v5/' + f + '.js', root), 'utf8').matchAll(/\bsound\(([^)]*)\)/g)].flatMap(m => [...m[1].matchAll(/'(\w+)'/g)].map(x => x[1])));
+  assert.ok(asked.length > 4); for (const n of asked) assert.ok(UI_CUES[n], n);
 });

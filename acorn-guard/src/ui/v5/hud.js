@@ -122,10 +122,10 @@ export function makeHud(root, { onPause, onCall, onHoney, onLog, onLook, best = 
     refresh(s, dt = 0) {
       const w = s.wave, n = stageOf(s), total = w.total || 7, at = Math.max(0, (w.latestIndex ?? -1) + 1);
       // 더 버티기 counts on without an end: the wave is the headline, and the line under it runs to the record.
-      const k = s.grow?.climb ?? null, old = k ? best(n) : 0, past = k && old > 7 && k.wave > old; flag(mid, 'hold', !!k); flag(mid, 'past', !!past); visible(pips, !k); visible(record, !!k && old > 7 && !past);
-      label(stage, k ? HOLD.wave(k.wave) : STAGES[n - 1]?.name ?? '');
-      label(wave, k ? past ? HOLD.record : old > 7 ? HOLD.best(old) : HOLD.name : at + '/' + total);
-      if (k && old > 7) { const w8 = Math.round(100 * Math.min(1, k.wave / old)); if (recordFill._w !== w8) { recordFill._w = w8; recordFill.style.transform = 'scaleX(' + w8 / 100 + ')'; } }
+      const k = s.grow?.climb ?? null, old = k ? best(n) : 0, no = k ? w.running?.length ? k.wave : Math.max(k.wave, k.best + 1) : 0, past = k && old > 7 && no > old; flag(mid, 'hold', !!k); flag(mid, 'past', !!past); visible(pips, !k); visible(record, !!k && old > 7 && !past);
+      label(stage, k ? HOLD.wave(no) : STAGES[n - 1]?.name ?? '');
+      label(wave, k ? past ? HOLD.record : old > 7 ? HOLD.top(old) : HOLD.name : at + '/' + total);
+      if (k && old > 7) { const w8 = Math.round(100 * Math.min(1, no / old)); if (recordFill._w !== w8) { recordFill._w = w8; recordFill.style.transform = 'scaleX(' + w8 / 100 + ')'; } }
       visible(twist, !!k?.twist && !(s.bosses?.length)); if (k?.twist) label(twist.lastChild, CLIMB_TWISTS[k.twist]?.name ?? '');
       if (!k && pips._at !== at + '/' + total) { pips._at = at + '/' + total; pips.replaceChildren(...Array.from({ length: total }, (_, i) => h('i', i < at - 1 ? 'done' : i === at - 1 ? 'on' : ''))); }
       label(barn, String(barnShown(s)));

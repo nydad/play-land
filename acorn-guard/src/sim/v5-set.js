@@ -10,6 +10,7 @@ import { status } from './enemies.js';
 import { preview } from './waves.js';
 import { openBoss, phaseBoss, dropCrow } from './v5-bosses.js';
 
+export const ROLL_REACH = 2.6;   // 바위와 더미는 한가운데서 이만큼(m) 안에 서면 굴린다
 export const FIRST = { fence: 'whole', rock: 'locked', mound: 'still', pines: 'standing', pile: 'locked' };
 const rowOf = c => stageOf(c.s.stage5).set;
 const elapsed = c => (c.tick - c.v5.waveTick) * DT;
@@ -85,7 +86,8 @@ export function rollSet(c) {
   const s = c.s, set = s.set, row = rowOf(c);
   if (!row.way) return 'badArg';
   if (set.state !== 'ready') return set.state === 'locked' ? 'locked' : 'used';
-  if (s.hero.padPlotId !== row.plotId) return 'notOnPad';
+  // 물건이 터보다 크다: 모형 속에 들어서지 않고 둘레에 서도 굴린다.
+  if (s.hero.padPlotId !== row.plotId && dist2(s.hero, row) > ROLL_REACH ** 2) return 'notOnPad';
   c.v5.roll = { leg: 0, at: 0, hit: new Set(), boss: null };
   dropCrow(c);
   turn(c, 'rolling', { roll: { x: row.x, z: row.z, t: 0 } });

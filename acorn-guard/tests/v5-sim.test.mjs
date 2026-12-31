@@ -150,3 +150,18 @@ test('v5 명령은 다른 캠페인에서 거절한다', () => {
   const sim = createSim({ seed: 1 }); for (const cmd of [{ type: 'evolve', plotId: 'A', form: 'lens' }, { type: 'risk', pick: 0 }, { type: 'roll' }, { type: 'fell', side: 'E' }]) assert.equal(sim.cmd(cmd).reason, 'badArg');
   assert.ok(V5_FORMS.lens);
 });
+
+test('5.0.1 무르기: 진화는 4초 안에 고르기 전으로 돌아가고, 도토리도 다 돌아온다', () => {
+  const sim = start({ money: 5000 }), s = sim.state;
+  build(sim, 'D', 'sling'); stand(sim, 'D'); const t = s.towers[0], before = s.money, invested = t.invested;
+  assert.equal(sim.cmd({ type: 'undoEvolve', plotId: 'D' }).reason, 'used', '진화한 적이 없으면 무를 것도 없다');
+  for (const form of ['longbow', 'repeater']) {
+    assert.deepEqual(sim.cmd({ type: 'evolve', plotId: 'D', form }), { ok: true }); assert.equal(t.form, form); assert.ok(s.money < before);
+    assert.deepEqual(sim.cmd({ type: 'undoEvolve', plotId: 'D' }), { ok: true });
+    assert.deepEqual([t.level, t.form, s.money, t.invested], [1, null, before, invested]);
+  }
+  assert.equal(sim.cmd({ type: 'undoEvolve', plotId: 'D' }).reason, 'used', '두 번 무르지 않는다');
+  sim.cmd({ type: 'evolve', plotId: 'D', form: 'longbow' }); const at = s.t; while (s.t - at < 4.1) sim.step(1 / 60); stand(sim, 'D');
+  assert.equal(sim.cmd({ type: 'undoEvolve', plotId: 'D' }).reason, 'used', '4초가 지나면 정해진 것이다');
+  assert.equal(createSim({ seed: 1 }).cmd({ type: 'undoEvolve', plotId: 'A' }).reason, 'badArg', '옛 본편에는 없다');
+});

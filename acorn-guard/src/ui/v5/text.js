@@ -70,7 +70,7 @@ export const PHASE_MARKS = Object.freeze({ boar: [.3], crowking: [.3], moleking:
 export const T = Object.freeze({
   game: '도토리 수비대', past: '지난 이야기', book: '도감', stages: '어디를 지키나', locked: '앞을 깨야 열린다', best: n => '곳간 ' + n, start: '시작', overview: '한눈에 보기', overviewSub: '화면을 누르면 돌아간다', choose: '스테이지 고르기', resumeRun: n => n + '웨이브부터 이어서', keptRun: '쉰 데부터 이어서 할 수 있다', lostRun: '이 판은 여기서 끝난다', later: '이어서 깼다', back: '뒤로', settings: '설정',
   next: '다음', after: '그다음', call: '부르기', secs: n => n + '초', crown: '왕관',
-  build: '빈 터', aim: '노리는 놈', answers: '올 놈에 강하다', partnerOf: name => name + '의 짝', buildHere: '짓기', evolve: '진화', look: '보기', first: '첫 초소 -20%', pickOne: '초소를 고른다', siteHint: '줄로 이어진 이웃',
+  build: '빈 터', detail: '자세히', undo: '무르기', needLink: '줄로 이어진 옆 터에 다른 초소 2단이 있어야 한다', aim: '노리는 놈', answers: '올 놈에 강하다', partnerOf: name => name + '의 짝', buildHere: '짓기', evolve: '진화', look: '보기', first: '첫 초소 -20%', pickOne: '초소를 고른다', siteHint: '줄로 이어진 이웃',
   beats: '강하다', loses: '약하다', links: '줄', noLinks: '이어진 터가 없다', partner: '짝', near: '곁에 있다', far: '곁에 없다', nearRaw: '아직 1단이다',
   confirm: name => by(name) + ' 진화', confirmBuild: name => name + ' 짓기', finale: '완성형', only: '같은 종류의 완성형은 하나뿐이다', reso: '공명', resoRest: '공명 쉼', sell: '팔기', sellSure: '정말 판다', sellCut: '완성형은 7할',
   taken: '이미 다른 터에 있다', need: '이어진 터에 다른 종류 2단이 있어야 연다', asleep: '이은 줄이 없다. 새 능력이 쉰다', noSell: '못 판다', stand: '올라선다',
@@ -86,10 +86,10 @@ export const T = Object.freeze({
 export const LESSONS = Object.freeze({
   thief: ['도둑이다', '굴에 닿기 전에 잡는다'],
   spill: ['반은 쏟았다', '대장이 잡으면 온전히 돌아온다'],
-  evolve: ['진화할 수 있다', '초소 곁에서 둘 중 하나를 고른다'],
+  evolve: ['진화할 수 있다', '누르면 바로 자란다. 4초 안에는 무른다'],
   link: ['터가 줄로 이어져 있다', '이웃이 짝이면 새 능력이 하나 더 붙는다'],
   boost: ['대장이 받친다', '받치는 동안 대장은 던지지 않는다'],
-  first: ['초소 둘을 세운다', '빛나는 터에 선다'],
+  first: ['초소 둘을 세운다', '빛나는 터에 서서 초소를 누른다'],
   joined: ['두 초소가 이어졌다', '둘 다 자라면 완성형이 열린다'],
   crown: ['왕관을 썼다', '세 배로 튼튼하고 자루가 두 배다'],
 });

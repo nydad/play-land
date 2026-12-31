@@ -120,6 +120,23 @@
 .v-steps { display: inline-flex; gap: 3px; } .v-steps i { width: 11px; height: 5px; background: #0c0705; box-shadow: 0 0 0 1px #6b4f2b; transform: skewX(-18deg); } .v-steps .on { background: var(--v-gold); box-shadow: 0 0 0 1px #8a6735; }
 @keyframes v-rise { from { opacity: 0; translate: 0 14px; } }
 
+/* ---- the strip at the hero's feet: one tap builds, one tap grows (ui/v5/tray.js) */
+.v-tray { position: absolute; left: 0; right: 0; bottom: 0; max-width: 560px; margin: 0 auto; display: grid; gap: 6px; padding: 8px calc(var(--safe-r) + 8px) calc(var(--safe-b) + 8px) calc(var(--safe-l) + 8px); touch-action: none;
+  background: var(--v-wood); border-top: 1px solid var(--v-bright); border-radius: 10px 10px 0 0; box-shadow: inset 0 0 0 1px #0c0705, 0 -6px 20px #0008; animation: v-rise .12s ease-out; }
+.v-tray[hidden] { display: none; } .v-tray > div:empty { display: none; }
+#ui.v5 .v-tray .v-kind { height: 64px; padding: 5px 1px 6px; touch-action: none; } #ui.v5 .v-tray .v-kind.answer { box-shadow: inset 0 0 0 1px #9dbb6c; background: linear-gradient(180deg, #2f3320, #17170d); }
+#ui.v5 .v-tray :is(.v-kind, .v-grow, .v-small):active { filter: brightness(1.35); scale: .97; }
+#ui.v5 .v-tray-more { display: grid; place-items: center; align-content: center; gap: 3px; height: 64px; font-size: 13px; color: var(--v-dim); box-shadow: inset 0 0 0 1px #4b3822; border-radius: 6px; } .v-tray-more .v-pic { width: 18px; height: 18px; }
+#ui.v5 .v-tray-note { font-size: 13px; line-height: 1.2; color: #d6cf9a; padding: 0 2px; }
+.v-tray-bar { display: flex; align-items: center; gap: 6px; min-height: 0; } .v-tray-name { display: flex; align-items: center; gap: 8px; min-width: 0; padding-left: 3px; } #ui.v5 .v-tray-name b { font-size: 16px; white-space: nowrap; } #ui.v5 .v-tray-name small { font-size: 13px; white-space: nowrap; }
+#ui.v5 .v-small.undo { color: #21130a; } .v-small.undo::before { background: var(--v-lamp); border-color: #7d5015; z-index: -1; } .v-small.undo b { color: #4d2408; }
+.v-grows { display: grid; gap: 6px; } .v-grows.two { grid-template-columns: 1fr 1fr; }
+#ui.v5 .v-grow { min-width: 0; min-height: 74px; display: grid; grid-template-columns: 40px minmax(0, 1fr); grid-template-rows: 1fr auto; align-items: center; gap: 2px 8px; padding: 7px 8px; text-align: left; border-radius: 7px; background: linear-gradient(180deg, #5b3d20, #2f1e12); box-shadow: inset 0 0 0 2px var(--v-bright); touch-action: none; }
+.v-grow-art { width: 40px; height: 40px; grid-row: 1 / 3; color: #ffe1a1; } .v-grow-text { display: grid; gap: 3px; min-width: 0; } #ui.v5 .v-grow b { font-size: 16px; line-height: 1.05; white-space: nowrap; } #ui.v5 .v-grow small { font-size: 13px; line-height: 1.2; color: var(--v-ivory); word-break: keep-all; }
+#ui.v5 .v-grow .v-price :is(b, .v-pic) { color: var(--v-gold); } #ui.v5 .v-grow.poor { background: var(--v-inlay); box-shadow: inset 0 0 0 1px #5b4326; } #ui.v5 .v-grow.poor .v-price b { color: #d08a78; } .v-grow.poor .v-grow-art { opacity: .55; } #ui.v5 .v-grow.blocked small { color: #ffb394; }
+.v-grow-reso { display: inline-block; width: 13px; height: 13px; margin-left: 4px; color: var(--v-frost); vertical-align: -1px; } #ui.v5 .v-grow.finale { grid-template-columns: 46px minmax(0, 1fr) auto; grid-template-rows: auto; } .v-grow.finale .v-grow-art { width: 46px; height: 46px; grid-row: 1; }
+.v-skills { transition: translate .14s ease-out; } .v-game.tray-open .v-skills { translate: 0 calc((var(--tray, 0px) - var(--safe-b)) * -1); } .v-game.sheet-open .v-tray { display: none; }
+
 /* ---- the sheet */
 .v-sheet { position: absolute; left: 0; right: 0; bottom: 0; max-width: 560px; max-height: min(56%, 460px); margin: 0 auto; display: flex; flex-direction: column; padding: 0 calc(var(--safe-r) + 10px) calc(var(--safe-b) + 10px) calc(var(--safe-l) + 10px);
   background: var(--v-wood); border-top: 1px solid var(--v-bright); border-radius: 12px 12px 0 0; box-shadow: inset 0 0 0 1px #0c0705, inset 0 2px 0 1px #ffdf9f24, 0 -10px 34px #000b; animation: v-sheet .19s cubic-bezier(.2, .9, .3, 1); }
@@ -273,6 +290,7 @@
 
 /* ---- a phone on its side: the sheet is a panel at the left, the title splits */
 @media (max-height: 500px) and (orientation: landscape) {
+  .v-tray { right: auto; margin: 0; width: min(400px, calc(100% - 210px)); border-radius: 0 10px 0 0; } .v-game.tray-open .v-skills { translate: none; }
   .v-top { right: auto; width: min(430px, 60vw); left: 50%; translate: -50% 0; height: 46px; } .v-next { top: calc(var(--safe-t) + 60px); left: calc(var(--safe-l) + 10px); right: calc(var(--safe-r) + 10px); } .v-bosses { top: calc(var(--safe-t) + 60px); width: min(430px, 60vw); left: 50%; right: auto; translate: -50% 0; margin: 0; } .v-next.with-boss { top: calc(var(--safe-t) + 60px); } .v-next.with-boss .v-wave-row { max-width: 24vw; }
   .v-say:is([data-grade="0"], [data-grade="1"], [data-grade="2"], [data-grade="3"]):not(.pinned) { top: max(calc(var(--safe-t) + 60px), var(--boss, 0px)); } .v-game.sheet-open ~ .v-say:not(.pinned) { left: calc(396px + var(--safe-l)); } #ui.v5 .v-risk-card.safe { align-content: center; } .v-say[data-grade="4"] { top: 26dvh; }
   .v-sheet { right: auto; width: calc(396px + var(--safe-l)); max-width: 50vw; margin: 0; top: 0; max-height: none; padding-top: 5px; padding-right: 10px; border-top: 0; border-right: 1px solid var(--v-bright); border-radius: 0; animation-name: v-side; } @keyframes v-side { from { translate: -40px 0; opacity: 0; } }

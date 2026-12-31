@@ -25,7 +25,7 @@ import { tickFever, noBuffs } from './luck.js';
 import { phases as barPhases } from './phase.js';
 import { events } from './events.js';
 import { stageOf } from '../data/v5/stages.js';
-import { openStage, evolve, pickRisk, v5Tick, v5Called, retryPoint, resumeAt, resumed } from './v5.js';
+import { openStage, evolve, undoEvolve, pickRisk, v5Tick, v5Called, retryPoint, resumeAt, resumed } from './v5.js';
 import { rollSet, fell } from './v5-set.js';
 export { RULES_VERSION };
 export { PERK_STATS, ownedEffects, stageFor } from './perks.js';
@@ -36,7 +36,7 @@ const phases={
   autoBuild:[...padPhases,'chapterIntro','perk','lost','victory'],
   build:padPhases,select:padPhases,branch:padPhases,sell:padPhases,holdSell:padPhases,targetMode:padPhases,upgrade:padPhases,
   callWave:['build','countdown','wave'],ready:['build'],ult:['countdown','wave'],honey:['countdown','wave'],rally:['countdown','wave'],logRoll:['countdown','wave'],openPerks:['wave'],pickPerk:['perk'],reroll:['perk'],
-  skipIntro:['chapterIntro'],nextChapter:['chapterClear'],retry:['lost'],difficulty:['chapterIntro','build','countdown','wave','chapterClear'],adminMoney:padPhases,evolve:padPhases,risk:['countdown','wave'],roll:['build','countdown','wave'],fell:['build','countdown','wave'],
+  skipIntro:['chapterIntro'],nextChapter:['chapterClear'],retry:['lost'],difficulty:['chapterIntro','build','countdown','wave','chapterClear'],adminMoney:padPhases,evolve:padPhases,undoEvolve:padPhases,risk:['countdown','wave'],roll:['build','countdown','wave'],fell:['build','countdown','wave'],
 };
 const frozen=phase=>phase==='perk'||phase==='lost'||phase==='victory';
 const retired={rally:'auto',logRoll:'retired'};
@@ -62,7 +62,7 @@ function command(c,cmd) {
   if (cmd.type==='holdSell' && cmd.on===false) { c.sellHold=null; return; }
   // 3.2.3: the horn sounds by itself and the log joined the bombardment: the old buttons are refused, politely.
   if (Object.hasOwn(retired,cmd.type)) return retired[cmd.type];
-  if (['evolve','risk','roll','fell'].includes(cmd.type) && !c.rules.v5) return 'badArg';
+  if (['evolve','undoEvolve','risk','roll','fell'].includes(cmd.type) && !c.rules.v5) return 'badArg';
   if (!phases[cmd.type].includes(c.s.phase)) return 'phase';
   if (Object.hasOwn(SKILL_CHAPTER,cmd.type) && c.s.chapter<skillFrom(c,cmd.type)) return 'skillLocked';
   switch (cmd.type) {
@@ -72,6 +72,7 @@ function command(c,cmd) {
       c.autoBuild=cmd.on; break;
     case 'build': case 'select': case 'branch': case 'targetMode': case 'sell': case 'holdSell': case 'upgrade': return padCommand(c,cmd);
     case 'evolve': return evolve(c,cmd);
+    case 'undoEvolve': return undoEvolve(c,cmd);
     case 'risk': return pickRisk(c,cmd);
     case 'roll': return rollSet(c);
     case 'fell': return fell(c,cmd.side);

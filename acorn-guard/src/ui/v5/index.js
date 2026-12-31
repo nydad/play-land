@@ -5,7 +5,8 @@ import '../v5.css';
 import { h } from './dom.js';
 import { makeInput } from '../input.js';
 import { makeHud } from './hud.js';
-import { makeSheet, steps } from './sheet.js';
+import { makeSheet } from './sheet.js';
+import { makeTray } from './tray.js';
 import { makeWorldLayer } from './world.js';
 import { makeScreens } from './screens.js';
 import { tapTime } from './spend.js';
@@ -22,7 +23,7 @@ import { glyph, towerArt } from './glyphs.js';
 export { setFormArt } from './glyphs.js';
 
 export const SHEET_PACE = .25;
-// How long the hero stands on an empty site, still, before its sheet opens by itself.
+// How long the hero stands, still, by something that can be rolled before its sheet opens by itself.
 const SETTLE = .22;
 // The end of a run (E8), in real seconds: when its word comes, when its card comes, and from when a tap skips to the card.
 const END = { won: { word: 1.6, card: 2.9, skip: .6 }, last: { word: 2.6, card: 5, skip: .6 }, lost: { word: .9, card: 2.3, skip: .5 }, still: { word: .1, card: 1.1, skip: .4 } };
@@ -67,6 +68,9 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     command: cmd => command(cmd, true),
     onClose: () => { dismissed = sheet.plotId; closeSheet(); },
     onDone: () => { dismissed = sheet.plotId; closeSheet(); } });
+  // The one-tap strip: up whenever the hero stands at a site he can build on or at a tower. The sheet covers it.
+  const tray = makeTray(game, { getSim, getState: state, onReject: reject, onPreview: (...a) => { if (!sheet.open) preview(...a); }, command: cmd => command(cmd, true),
+    onDetail: plot => openSheet(plot), onDone: () => {} });
   game.append(joy);
   const screens = makeScreens(layer, { progress, settings, setting: onSetting, go });
   const input = makeInput(joy, () => !active || !playing || paused || !!screens.screen, shortcut, e => { if (active) screens.key(e); }, () => {});
@@ -80,6 +84,14 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     const { x, y } = touch; touch = null; dismissed = sheet.plotId; closeSheet(); input.grab(e, x, y, layer);
   });
   for (const type of ['pointerup', 'pointercancel']) sheet.node.addEventListener(type, () => { touch = null; });
+  // The same for the strip, which stays: he walks off the site and it goes by itself.
+  let brush = null;
+  tray.node.addEventListener('pointerdown', e => { brush = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+  tray.node.addEventListener('pointermove', e => {
+    if (!brush || e.pointerId !== brush.id || Math.hypot(e.clientX - brush.x, e.clientY - brush.y) < 18) return;
+    const { x, y } = brush; brush = null; tray.drop(); input.grab(e, x, y, layer);
+  });
+  for (const type of ['pointerup', 'pointercancel']) tray.node.addEventListener(type, () => { brush = null; });
 
   function command(cmd, quiet = false) {
     if (paused || !playing) return { ok: false, reason: 'phase' };
@@ -105,15 +117,15 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     return (form && sim.towerInfo(t.id)?.evolve?.find(e => e.id === form)?.after?.range) || t.range || 0;
   }
   function side() { onSideShift?.(sheet.open && matchMedia('(max-height:500px) and (orientation:landscape)').matches ? Math.round((sheet.node.offsetWidth + sheet.node.offsetLeft) / 2) : 0); }
-  function openSheet(plot = site) { if (plot == null) return; const s = state(), first = towerAt(s, plot); dismissed = null; sheet.show(plot, s, getSim()); peek.hidden = true; flag(game, 'sheet-open', true); side(); if (!first && !plotOf(s, plot)?.shut) lesson('link'); }
+  function openSheet(plot = site) { if (plot == null) return; const s = state(), first = towerAt(s, plot); dismissed = null; tray.hide(); sheet.show(plot, s, getSim()); peek.hidden = true; flag(game, 'sheet-open', true); side(); if (!first && !plotOf(s, plot)?.shut) lesson('link'); }
   // The strip comes up where the sheet's button was: the rest of a fast double tap must not open the sheet again.
   let closedAt = -1e9;
   function closeSheet() { if (!sheet.open) return; closedAt = performance.now(); sheet.hide(); flag(game, 'sheet-open', false); preview(null, null, null); side(); peekKey = ''; }
 
   function shortcut(code) {
-    if (code.startsWith('Digit')) { if (!sheet.open) openSheet(); sheet.pickAt(Number(code.slice(5)) - 1); return; }
+    if (code.startsWith('Digit')) { (sheet.open || !tray.open ? sheet : tray).pickAt(Number(code.slice(5)) - 1); return; }
     switch (code) {
-      case 'KeyQ': case 'KeyE': if (!sheet.open) openSheet(); if (sheet.node.dataset.mode === 'forms') sheet.pickAt(code === 'KeyQ' ? 0 : 1); break;
+      case 'KeyQ': case 'KeyE': if (!sheet.open) { if (tray.open && tray.node.dataset.mode === 'tower') tray.pickAt(code === 'KeyQ' ? 0 : 1); break; } if (sheet.node.dataset.mode === 'forms') sheet.pickAt(code === 'KeyQ' ? 0 : 1); break;
       case 'Enter': if (sheet.open) sheet.confirm(); else if (site != null) openSheet(); else call(); break;
       case 'KeyN': call(); break;
       case 'KeyF': honey(); break;
@@ -217,25 +229,20 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
   }
   // The strip that says what stands beside the hero, and opens the sheet.
   function drawPeek(s, sim) {
-    const t = towerAt(s, site), p = plotOf(s, site), on = !!p && (p.open !== false || !!p.shut) && !sheet.open && !screens.screen;
+    const t = towerAt(s, site), p = plotOf(s, site), here = !!p && !sheet.open && !screens.screen && !paused && !wide && !isBot();
+    if (here && (t || p.open !== false && !p.shut)) { tray.show(site, s, sim); tray.refresh(s, sim); } else tray.hide();
+    flag(game, 'tray-open', tray.open); if (tray.open) game.style.setProperty('--tray', tray.node.offsetHeight + 'px');
+    const on = !!p && !!p.shut && !t && !sheet.open && !screens.screen;
+    // The first stage teaches in one order: two sites, the line between them, then what stands on it.
+    if (t && (stage !== 1 || s.towers.length >= 2)) { if (sim.towerInfo(t.id)?.evolve?.some(e => e.ok)) lesson('evolve'); if (s.hero.boost === t.id) lesson('boost'); }
     visible(peek, on); if (!on) { peekKey = ''; return; }
     if (p.shut && !t) {
       const row = ROLL[p.shut], ready = !!row && s.set?.state === 'ready', key = 'shut' + p.shut + ready; if (key === peekKey) return; peekKey = key;
       flag(peek, 'can', ready); flag(peek, 'boost', false); peekBody.replaceChildren(pic(glyph(row ? p.shut : 'lock')), h('span', 'v-peek-text', h('b', '', row?.name ?? shutOf(p.shut).name)), h('em', '', ready ? row.act : T.look)); return;
     }
-    const info = t && sim.towerInfo(t.id), rows = info ? evolveRows(info, s.money) : [], can = rows.some(r => r.ok), cheap = rows.length ? Math.min(...rows.map(r => r.cost)) : 0;
-    const boost = t && s.hero.boost === t.id, key = [site, t?.id, t?.level, t?.form, can, boost, cheap, t?.asleep].join('/');
-    // The first stage teaches in one order: two sites, the line between them, then what stands on it.
-    if (stage !== 1 || s.towers.length >= 2) { if (can) lesson('evolve'); if (boost) lesson('boost'); }
-    if (key === peekKey) return; peekKey = key;
-    flag(peek, 'can', can || !t); flag(peek, 'boost', !!boost);
-    peekBody.replaceChildren(pic(t ? towerArt(t.type, t.form) : glyph('up')), h('span', 'v-peek-text', h('b', '', t ? formName(t.form) ?? nameOfFamily(t.type) : p.high ? '고지' : T.build), h('span', 'v-peek-sub', t ? steps(t.level) : p.high ? h('small', '', '×1.35') : null, boost && h('small', 'v-peek-boost', '×1.3'), t?.asleep && h('small', 'v-peek-off', '쉰다'))),
-      h('em', '', !t ? T.buildHere : t.level === 3 || !rows.length ? T.look : h('span', '', T.evolve), t && rows.length && !can ? h('small', '', String(cheap)) : ''));
   }
   // A moment that waits for the view's own beat (the flash of an evolution).
   function later(dt) { if (!delayed.length) return; const ready = delayed.filter(d => (d.left -= dt) <= 0); if (ready.length) { delayed = delayed.filter(d => d.left > 0); for (const d of ready) v5Banner(d.entry); } }
-  // An empty site opens its sheet by itself only when nothing is on the field and something can be bought; otherwise its strip waits for a tap.
-  const calm = (s, sim) => !s.enemies.some(e => e.hp > 0) && (sim.buildOptions(site) ?? []).some(o => o.cost <= s.money);
   // The first minute of the first stage (E2): two towers on the three sites by the first bend.
   function guided(s) { if (stage !== 1 || s.phase !== 'build' || s.towers.length >= 2 || progress.stage(1) || session.retry) return false; lesson('first'); return true; }
   function update(s, dt) {
@@ -256,8 +263,8 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     if (rolling && s.set?.state !== rolling) { if (s.set?.state === 'rolling' || s.set?.state === 'gone') { dismissed = site; closeSheet(); } }
     rolling = s.set?.state;
     const moving = Math.hypot(input.move.x, input.move.z) > .05; if (moving && wide) overview(false); still = moving ? 0 : still + dt;
-    if (site != null && !sheet.open && !paused && !isBot() && !screens.screen && dismissed !== site && still > SETTLE && !towerAt(s, site) && (plotOf(s, site)?.open !== false && calm(s, sim) || ROLL[plotOf(s, site)?.shut] && s.set?.state === 'ready')) openSheet();
-    if (clock >= hudAt) { hudAt = clock + .1; hud.refresh(s); world.mark(s, sim, sheet, { sites: guided(s) ? FIRST_SITES : [], last: s.phase === 'build' || (s.wave.latestIndex ?? -1) < 0 || session.resumed && s.phase !== 'wave' ? session.ghosts : [] }); drawPeek(s, sim); }
+    if (site != null && !sheet.open && !paused && !isBot() && !screens.screen && dismissed !== site && still > SETTLE && !towerAt(s, site) && ROLL[plotOf(s, site)?.shut] && s.set?.state === 'ready') openSheet();
+    if (clock >= hudAt) { hudAt = clock + .1; hud.refresh(s); world.mark(s, sim, tray.open ? tray : sheet, { sites: guided(s) ? FIRST_SITES : [], last: s.phase === 'build' || (s.wave.latestIndex ?? -1) < 0 || session.resumed && s.phase !== 'wave' ? session.ghosts : [] }); drawPeek(s, sim); }
     if (sheet.open && clock >= sheetAt) { sheetAt = clock + .15; sheet.refresh(s, sim); }
     if (lastBarn != null && s.barn.hp > lastBarn + .01) hud.gain();
     lastBarn = s.barn.hp;
@@ -268,11 +275,11 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
   }
   function measure() {
     if (!active || !playing) return;
-    const height = layer.clientHeight, end = n => n.hidden ? 0 : n.offsetTop + n.offsetHeight, boss = end(hud.boss), low = sheet.open && !matchMedia('(max-height:500px) and (orientation:landscape)').matches ? sheet.node.offsetTop : height - 84;
+    const height = layer.clientHeight, end = n => n.hidden ? 0 : n.offsetTop + n.offsetHeight, boss = end(hud.boss), low = sheet.open && !matchMedia('(max-height:500px) and (orientation:landscape)').matches ? sheet.node.offsetTop : tray.open ? tray.node.offsetTop : height - 84;
     box.top = Math.max(66, boss, end(hud.next)) + 8; layer.style.setProperty('--under', box.top + 'px'); layer.style.setProperty('--boss', boss ? boss + 8 + 'px' : '0px'); box.bottom = Math.max(box.top + 80, low - 8);
   }
   let measured = -1;
-  function show(on) { active = on; layer.hidden = !on; flag(root, 'v5', on); flag(document.documentElement, 'v5', on); if (!on) { input.clear(); closeSheet(); } }
+  function show(on) { active = on; layer.hidden = !on; flag(root, 'v5', on); flag(document.documentElement, 'v5', on); if (!on) { input.clear(); closeSheet(); tray.hide(); } }
   return {
     move: input.move, progress,
     get active() { return active; }, get screen() { return screens.screen; }, get stage() { return stage; },

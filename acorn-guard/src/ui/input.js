@@ -63,7 +63,8 @@ export function makeInput(joy, blocked, action, modalKey, cancelSell) {
   const end = e => { if (e.pointerId === pointer) release(); };
   window.addEventListener('pointercancel',end);
   window.addEventListener('pointerup',end);
-  window.addEventListener('lostpointercapture',end);
+  // A finger handed over from a sheet (grab) leaves the sheet's capture first: only the stick's own surface losing it ends the drag.
+  window.addEventListener('lostpointercapture',e=>{ if (e.target === surface) end(e); });
   window.addEventListener('keydown',e=>{
     if (e.metaKey || e.altKey || e.ctrlKey || e.isComposing) return;
     if (blocked()) { modalKey(e); return; }

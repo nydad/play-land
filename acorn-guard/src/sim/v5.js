@@ -220,6 +220,8 @@ export function evolve(c, cmd) {
   if (!def) return 'badArg';
   const cost = growCost(c, t, def), reason = refusal(c, t, def, cost);
   if (reason) return reason;
+  // 무르기: 진화한 지 undo초 안이면 고르기 전으로 돌아간다 (undoEvolve).
+  t.back = { level: t.level, form: t.form, branchId: t.branchId, targetMode: t.targetMode, cost };
   addMoney(c.s, -cost); bump(t, 'invested', cost);
   c.everUpgrade = true;
   t.level = def.stage; t.form = def.id; t.branchId = def.look; t.buildT = 0;
@@ -230,6 +232,20 @@ export function evolve(c, cmd) {
   c.emit('evolve', { towerId: t.id, plotId: p.id, family: t.type, form: def.id, level: t.level });
   refreshLinks(c);
   if (t.level === 3) c.emit('lines', { towerId: t.id, lines: t.lines, asleep: t.asleep });
+}
+
+export const canUndo = (c, t) => !!t.back && t.buildT < c.rules.v5.undo;
+export function undoEvolve(c, cmd) {
+  const p = c.plotById.get(cmd.plotId), t = p && c.towerById.get(p.towerId);
+  if (!t) return 'badArg';
+  if (c.s.hero.padPlotId !== p.id) return 'notOnPad';
+  if (!canUndo(c, t)) return 'used';
+  const { cost, ...was } = t.back;
+  Object.assign(t, was); t.back = null; t.buildT = c.rules.v5.undo;
+  addMoney(c.s, cost); bump(t, 'invested', -cost);
+  if (t.type === 'trap') { const keep = c.s.traps.filter(q => q.owner !== t.id); c.s.traps.length = 0; c.s.traps.push(...keep); }
+  c.emit('undoEvolve', { towerId: t.id, plotId: p.id, cost });
+  refreshLinks(c);
 }
 
 // ---- 판과 카드가 읽는 것 (§4) ----

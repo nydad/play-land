@@ -1,4 +1,4 @@
-// 5.0.0 바뀐 판과 밤 (docs/V5-DIRECTION.md D2, D3). 바뀐 판은 터 셋에 성질이 하나씩 붙고 4·6웨이브 가운데 하나나 둘이 다른 대본이다.
+// 5.0.0 바뀐 판과 밤 (docs/V5-DIRECTION.md D2, D3). 바뀐 판은 좋은 터 둘이 닫히고 터 셋에 성질이 하나씩 붙고 4·6웨이브 가운데 하나나 둘이 다른 대본이다.
 // 모두 (씨앗, 판, k)의 셈이라 sim 난수를 안 뽑고, 같은 값이면 늘 같은 판이다.
 import { mix } from '../mix.js';
 import { ENEMIES, flies } from '../enemies.js';
@@ -10,8 +10,14 @@ const freeze = Object.freeze;
 export const V5_TRAITS = freeze({ water: freeze(['fountain', 'shroom', 'hive']), sun: freeze(['mirror', 'dandelion', 'scarecrow']), stone: freeze(['sling', 'cannon', 'trap']) });
 export const TRAIT_REACH = 1.25;
 const SITES = [['B', 'C', 'E', 'F', 'I'], ['B', 'D', 'F', 'G', 'K'], ['A', 'C', 'E', 'I', 'J'], ['B', 'E', 'G', 'K', 'M'], ['C', 'E', 'I', 'L', 'M']];
+// 바뀐 판마다 흔히 제일 좋은 터 둘이 닫힌다 (plot.shut 'vary'). 외운 차례가 안 통하게 하는 것이다. 판의 물건이 쓰는 터는 안 닫고, 남은 터가 못 보는 길이 길마다 5m를 안 넘는 짝만 적는다 (tests/v5-vary.test.mjs).
+export const V5_SHUTS = freeze([['CD', 'FG', 'DF', 'CG', 'DG'], ['MN', 'GM', 'NQ', 'MQ', 'GN'], ['IP', 'KP', 'IL', 'LP', 'IK'], ['FP', 'CF', 'JP', 'DP', 'FJ'], ['FP', 'EP', 'CF', 'KP', 'FJ']].map(rows => freeze(rows.map(pair => freeze([...pair])))));
+export const shutsOf = (seed, stage, k) => { const rows = V5_SHUTS[stage - 1]; return rows[(Math.floor(mix(seed, stage, 0x7c10) * rows.length) + k) % rows.length]; };
+// 바뀐 판의 체력: 터 둘이 닫혀 그만큼 더 어려워지는 판은 덜어 준다. 밤은 V5_NIGHTS hp가 대신한다.
+export const V5_VARY_HP = freeze([1, 0.93, 1, 1, 0.86]);
+// 성질은 닫힌 터에 안 붙는다.
 export function traitsOf(seed, stage, k) {
-  const left = [...SITES[stage - 1]], out = {};
+  const shut = shutsOf(seed, stage, k), left = SITES[stage - 1].filter(id => !shut.includes(id)), out = {};
   Object.keys(V5_TRAITS).forEach((trait, i) => { out[left.splice(Math.floor(mix(seed, stage * 64 + k, 0x7a10 + i) * left.length), 1)[0]] = trait; });
   return out;
 }
@@ -40,11 +46,11 @@ export const swapWave = (stage, index) => swapped[stage - 1][index];
 
 // 밤: 그 판에서 든 버릇 하나를 뺏는다. shut 닫는 터, birds 새가 먼저 오고 갑옷이 late초 늦는다, home 도둑의 걸음, sells 팔 수 있나, boss 우두머리가 나오는 초.
 export const V5_NIGHTS = freeze([
-  { hp: 1.2, text: 'D와 G 터가 무너졌다', shut: ['D', 'G'] },
-  { hp: 1.2, text: '새가 먼저 오고 갑옷이 뒤에 숨는다', birds: true, late: 6 },
-  { hp: 1.2, text: '도둑이 두 배로 빨리 달아난다', home: 3.2 },
-  { hp: 1, text: '한 번 지으면 못 판다', sells: false },
-  { hp: 1, text: '두 우두머리가 함께 온다', together: 3 },
+  { hp: 1.3, text: 'D와 G 터가 무너졌다', shut: ['D', 'G'] },
+  { hp: 0.88, text: '새가 먼저 오고 갑옷이 뒤에 숨는다', birds: true, late: 6 },
+  { hp: 1.02, text: '도둑이 두 배로 빨리 달아난다', home: 3.2 },
+  { hp: 1.1, text: '한 번 지으면 못 판다', sells: false },
+  { hp: 0.9, text: '두 우두머리가 함께 온다', together: 3 },
 ].map(freeze));
 const NIGHTED = new WeakMap();
 export function nightWave(wave, dark) {

@@ -28,8 +28,9 @@ export const savedSet = c => { const { state, side } = c.s.set; return { state, 
 // 물건이 깔고 있는 터는 닫혀 있다 (plot.shut). waves.js가 터를 모두 연 뒤에 부른다.
 export function shutPlots(c) {
   const set = c.s.set, p = c.plotById.get(set.plotId);
-  // 밤에 무너진 터 (data/v5/vary.js V5_NIGHTS).
+  // 밤에 무너진 터(V5_NIGHTS)와 바뀐 판에서 닫힌 터(V5_SHUTS), data/v5/vary.js.
   for (const id of c.v5.dark?.shut ?? []) { const q = c.plotById.get(id); q.shut = 'night'; q.open = false; }
+  for (const id of c.v5.shuts) { const q = c.plotById.get(id); q.shut = 'vary'; q.open = false; }
   if (!p) return;
   if (set.state === 'gone') { delete p.shut; p.open = true; } else { p.shut = set.kind; p.open = false; }
 }

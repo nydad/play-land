@@ -139,7 +139,7 @@ export function cover(map, p) {
 
 // 생각하는 봇. families: 쓸 종류. forms: { 종류: [2단, 3단] }를 정해 줄 수도 있다. linkedOnly false면 이음을 안 본다.
 //   다음 두 웨이브의 위협과 길을 보고, 1단을 넓히다가 진화하고, 완성형은 이은 짝을 찾아 세운다.
-export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = 'good', useLinks = true, evolveOk = true, finaleOk = true, maxFinales = 9, wide = null, g2 = 1.7, g3 = 5, lot = 0.55, slip = 0, local = 0, spare = 0.6 } = {}) {
+export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = 'good', useLinks = true, evolveOk = true, finaleOk = true, maxFinales = 9, wide = null, g2 = 1.7, g3 = 5, lot = 0.55, slip = 0, local = 0, sky = 0, alarm = 0, spare = 0.6 } = {}) {
   return (s, sim, bag) => {
     const map = sim.map, w = s.wave, threat = {}, road = {};
     const see = (rows, k) => { for (const r of rows ?? []) for (const [enemy, n] of Object.entries(r.counts ?? {})) { const v = VALUE[enemy] * n * k; for (const tag of TAGSOF[enemy]) threat[tag] = (threat[tag] ?? 0) + v; road[r.pathId] = (road[r.pathId] ?? 0) + v; } };
@@ -148,10 +148,10 @@ export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = '
     seeRoad(w.preview, 1); seeRoad(w.preview2, 0.8);
     const total = Object.values(road).reduce((a, b) => a + b, 0) || 1, all = Object.values(threat).reduce((a, b) => a + b, 0) || 1;
     // 이미 세운 초소가 길마다 답한 몫.
-    const held = {}, answered = {}, met = {};
+    const held = {}, answered = {}, met = {}, airy = {};
     for (const t of s.towers) {
       const def = t.form ? V5_FORMS[t.form] : V5_TOWERS[t.type], c = cover(map, bag.plots.get(t.plotId)), weight = t.level === 1 ? 1 : t.level === 2 ? 2.8 : 7.5;
-      map.paths.forEach((p, i) => { if (c[i] > 5) held[p.id] = (held[p.id] ?? 0) + weight * c[i] / 20; });
+      map.paths.forEach((p, i) => { if (c[i] > 5) held[p.id] = (held[p.id] ?? 0) + weight * c[i] / 20; if (def.air && t.type !== 'scarecrow') airy[p.id] = (airy[p.id] ?? 0) + weight * Math.min(1.5, c[i] / 15); });
       for (const tag of def.beats) { answered[tag] = (answered[tag] ?? 0) + weight; map.paths.forEach((p, i) => { (met[p.id] ??= {})[tag] = (met[p.id][tag] ?? 0) + weight * Math.min(1.5, c[i] / 15); }); }
     }
     // 길마다 그 위협에 아직 답이 없는 몫. local은 길을 가리는 몫.
@@ -160,6 +160,8 @@ export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = '
       const c = cover(map, p); return (1 - local) * wide + local * map.paths.reduce((n, path, i) => n + Math.min(1.5, c[i] / 15) * (near5[path.id]?.[tag] ?? 0) / all * 8 / (1 + (met[path.id]?.[tag] ?? 0)), 0);
     };
     const fit = (def, p) => def.beats.reduce((n, tag) => n + need(tag, p), 0.6) - def.loses.reduce((n, tag) => n + 0.25 * need(tag, p), 0) - (def.air === false && threat.flying ? 0.15 : 0);
+    // 새가 오는 길에 새를 맞히는 초소가 없으면 그것부터 본다 (sky). 예고에 길이 적혀 있으니 꼼꼼한 사람은 안다.
+    const birds = (def, p) => !sky || !def.air ? 0 : cover(map, p).reduce((n, len, i) => n + sky * Math.min(1.5, len / 15) * (near5[map.paths[i].id]?.flying ?? 0) / all * 8 / (1 + (airy[map.paths[i].id] ?? 0)), 0);
     const place = p => cover(map, p).reduce((n, len, i) => { const id = map.paths[i].id; return n + len / 20 * (0.15 + (road[id] ?? 0) / total) / (0.4 + 0.35 * (held[id] ?? 0)); }, 0);
     // 길 하나에 초소 둘 몫은 있어야 완성형을 바란다.
     const thin = map.paths.some(p => (road[p.id] ?? 0) > 0.12 * total && (held[p.id] ?? 0) < 2);
@@ -173,7 +175,7 @@ export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = '
           if (row.stage === 3 && (!finaleOk || s.towers.filter(x => x.level === 3).length >= maxFinales)) continue;
           const def = V5_FORMS[row.id], last = def.stage === 3 ? def : Object.values(V5_TOWERS[t.type].forms).find(f => f.from === def.id), pal = useLinks && linked(s, bag, p.id).some(o => o.type === last.partner);
           const gain = (def.stage === 3 ? g3 : g2) * (thin && def.stage === 3 ? 0.6 : 1);
-          acts.push({ plotId: p.id, cost: row.cost, score: gain * fit(def, p) * (0.35 + place(p)) * (pal ? 1.3 : 1) / row.cost * 100, cmd: { type: 'evolve', form: row.id } });
+          acts.push({ plotId: p.id, cost: row.cost, score: gain * (fit(def, p) + birds(def, p)) * (0.35 + place(p)) * (pal ? 1.3 : 1) / row.cost * 100, cmd: { type: 'evolve', form: row.id } });
         }
       } else if (s.towers.length < max && p.open) {
         const near = linked(s, bag, p.id);
@@ -183,7 +185,7 @@ export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = '
           const friend = useLinks && near.some(n => Object.values(V5_TOWERS[n.type].forms).some(x => x.partner === o.family && x.stage === 3) || Object.values(f.forms).some(x => x.partner === n.type));
           const lots = s.towers.length >= (wide ?? 3 + map.paths.length) ? lot : 1, spot = sites === 'bad' ? 1 / (0.2 + place(p)) * 0.4 : place(p);
           if (support && s.towers.filter(t => V5_TOWERS[t.type].kind === 'support').length * 3 >= s.towers.length) continue;
-          acts.push({ plotId: p.id, cost: o.cost, score: fit(f, p) * spot * lots * (mix ? 1.15 : 1) * (friend ? 1.2 : 1) / o.cost * 100 * (support ? 0.5 : 1), cmd: { type: 'build', family: o.family } });
+          acts.push({ plotId: p.id, cost: o.cost, score: (fit(f, p) + birds(f, p)) * spot * lots * (mix ? 1.15 : 1) * (friend ? 1.2 : 1) / o.cost * 100 * (support ? 0.5 : 1), cmd: { type: 'build', family: o.family } });
         }
       }
     }
@@ -197,7 +199,9 @@ export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = '
       if (bag.want) best = all.find(a => a.plotId === bag.want.plotId && JSON.stringify(a.cmd) === bag.want.key) ?? best;
     }
     // 비싼 것을 기다리느라 노는 돈은 살 수 있는 것 가운데 그럴듯한 것에 쓴다.
-    if (slip < 0.3 && spare && best.cost > s.money * 1.6) { const sure = acts.find(a => a.cost <= s.money && a.score > spare * best.score); if (sure) best = sure; }
+    // alarm: 도둑이 셋 넘게 뛰고 있으면 모으지 않고 당장 살 수 있는 것을 산다.
+    const rush = alarm && s.enemies.filter(e => e.home).length >= 3, floor = rush ? alarm : spare;
+    if (slip < 0.3 && spare && best.cost > s.money * (rush ? 1 : 1.6)) { const sure = acts.find(a => a.cost <= s.money && a.score > floor * best.score); if (sure) best = sure; }
     return best.cost <= s.money ? best : null;
   };
 }

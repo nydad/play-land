@@ -22,7 +22,7 @@ if (!isMainThread) {
 } else {
   const arg = name => process.argv.find(a => a.startsWith('--' + name + '='))?.split('=')[1], only = arg('only')?.split(',') ?? null, want = k => !only || only.includes(k);
   const seedsN = +(arg('seeds') ?? 14), alone = +(arg('stage') ?? 0), jobs = [], add = (gate, row) => { if (!alone || row.stage === alone) jobs.push({ gate, ...row }); };
-  const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i), CAREFUL = { roll: 'late', mound: true, guard: true }, casual = { slip: 0.4 }, steady = { slip: 0.1 };   // 꼼꼼한 봇도 열에 하나는 딴 선택이다. 아니면 씨앗마다 같은 판만 잰다.
+  const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i), CAREFUL = { roll: 'late', mound: true, guard: true }, casual = { slip: 0.4 }, steady = { slip: 0.1, sky: 1, alarm: 0.2 };   // 꼼꼼한 봇도 열에 하나는 딴 선택이다. 아니면 씨앗마다 같은 판만 잰다.
   if (want('plain')) for (const stage of range(1, 5)) { for (const seed of range(1, 8)) add('plain', { stage, seed, opt: steady, play: CAREFUL }); for (const seed of range(1, seedsN)) add('casual', { stage, seed, opt: casual }); }
   if (want('mono')) for (const f of FAMILIES) for (const stage of [3, 4, 5]) add('mono', { stage, seed: 1, opt: { families: [f] }, name: f });
   if (want('few')) for (const max of [2, 3]) for (const stage of [2, 3, 4, 5]) for (const seed of [1, 2]) add('few', { stage, seed, opt: { max }, name: max });
@@ -110,7 +110,7 @@ if (!isMainThread) {
   if (want('ban') && want('four') && want('plain')) {
     // 판마다 곳간을 가장 많이 남긴 판 여섯에 든 완성형들.
     const top = new Set(); for (const s of range(1, 5)) for (const r of won(out.filter(x => x.job.stage === s && x.job.gate !== 'forms' && !x.job.play?.vary)).sort((a, b) => b.out.barn - a.out.barn || a.out.finales - b.out.finales).slice(0, 6)) for (const f of r.out.forms) top.add(f);
-    const none = Object.values(V5_FORMS).filter(f => f.stage === 3 && !top.has(f.id)).map(f => f.name); say(!none.length, '완성형 열여덟 가운데 좋은 판 여섯에 든 것 ' + top.size + (none.length ? ', 빠진 것 ' + none.join(' ') : ''));
+    const none = Object.values(V5_FORMS).filter(f => f.stage === 3 && !top.has(f.id)).map(f => f.name + '(' + f.id + ')'); say(!none.length, '완성형 열여덟 가운데 좋은 판 여섯에 든 것 ' + top.size + (none.length ? ', 빠진 것 ' + none.join(', ') : ''));
   }
   if (want('forms') && !alone) for (const stage of [2, 3]) {
     const table = Object.assign({}, ...of('forms').filter(r => r.job.stage === stage).map(r => r.out)), { best, near } = judge(table), ids = Object.values(V5_FORMS).filter(f => f.stage === stage).map(f => f.id);

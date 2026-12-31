@@ -5,7 +5,7 @@ import { ENEMIES, flies } from '../data/enemies.js';
 import { V5_TOWERS, V5_FORMS } from '../data/v5/towers.js';
 import { V5_MATCH, V5_ROLL } from '../data/v5/tuning.js';
 import { stageOf, V5_BREATHERS } from '../data/v5/stages.js';
-import { V5_TRAITS, TRAIT_REACH, V5_NIGHTS, traitsOf, swapsOf, swapWave, nightWave } from '../data/v5/vary.js';
+import { V5_TRAITS, TRAIT_REACH, V5_NIGHTS, traitsOf, shutsOf, V5_VARY_HP, swapsOf, swapWave, nightWave } from '../data/v5/vary.js';
 import { TOWER_ORDER } from '../data/towers.js';
 import { addMoney, earnMoney, bump, dist2, dec, sampleRoute } from './world.js';
 import { towerMemory, plotCoverage, panelDps, auras } from './towers.js';
@@ -25,10 +25,12 @@ const five = n => Math.round(n / 5) * 5;
 export function openStage(c, stage, { vary = 0, night = false, seed = c.s.run.seed } = {}) {
   const s = c.s, links = new Map(s.plots.map(p => [p.id, []]));
   for (const [a, b] of c.data.MAP.links) { links.get(a).push(b); links.get(b).push(a); }
-  c.v5 = { links, still: 0, waveTick: 0, holdAt: null, point: null, seed, dark: night ? V5_NIGHTS[stage - 1] : null, swaps: NONE, ...freshBosses(), ...fresh() };
+  c.v5 = { links, still: 0, waveTick: 0, holdAt: null, point: null, seed, dark: night ? V5_NIGHTS[stage - 1] : null, swaps: NONE, shuts: NONE, hp: 1, ...freshBosses(), ...fresh() };
   s.stage5 = stage; s.map = c.data.MAP; s.links = c.data.MAP.links; s.risk = null; s.riskDue = []; s.medals = null; s.hero.boost = null; s.bellUsed = false; s.loss = null;
   s.night = !!night; s.vary = Number.isSafeInteger(vary) && vary > 0 ? vary : s.night ? 1 : 0;
-  if (s.vary) { c.v5.swaps = swapsOf(seed, stage, s.vary); for (const [id, trait] of Object.entries(traitsOf(seed, stage, s.vary))) { const p = c.plotById.get(id); if (p) p.trait = trait; } }
+  // 밤이 스스로 터를 닫는 판(1판)은 그것으로 족하다.
+  if (s.vary) { c.v5.swaps = swapsOf(seed, stage, s.vary); if (!c.v5.dark?.shut) c.v5.shuts = shutsOf(seed, stage, s.vary); for (const [id, trait] of Object.entries(traitsOf(seed, stage, s.vary))) { const p = c.plotById.get(id); if (p) p.trait = trait; } }
+  c.v5.hp = c.v5.dark?.hp ?? (s.vary ? V5_VARY_HP[stage - 1] : 1);
   openSet(c);
 }
 // waves.js chapter(): 판의 터와 길을 연 바로 뒤.
@@ -74,6 +76,11 @@ const copiesOf = (c, family, except) => c.s.towers.reduce((n, t) => n + (t.type 
 export function buildCost(c, family, except = null) {
   const mul = c.rules.v5.copies;
   return five(V5_TOWERS[family].baseCost * mul[Math.min(mul.length - 1, copiesOf(c, family, except))]);
+}
+// 2단 값: 같은 종류의 2단 이상이 둘 있으면 셋째부터 비싸진다. 완성형은 종류마다 하나뿐이라 제값이다.
+function growCost(c, t, def) {
+  const mul = c.rules.v5.growCopies, n = c.s.towers.reduce((k, o) => k + (o !== t && o.type === t.type && grown(o) ? 1 : 0), 0);
+  return def.stage === 2 ? five(def.cost * mul[Math.min(mul.length - 1, n)]) : def.cost;
 }
 export const v5Refund = (c, t) => t.level === 1 && t.buildT < c.rules.v5.undo ? t.invested : Math.floor(t.invested * (t.level === 3 ? c.rules.v5.refundFinale : c.rules.v5.refund) + 1e-9);
 
@@ -211,7 +218,7 @@ export function evolve(c, cmd) {
   if (c.s.hero.padPlotId !== p.id) return 'notOnPad';
   const def = t && nextForms(t).find(f => f.id === cmd.form);
   if (!def) return 'badArg';
-  const cost = def.cost, reason = refusal(c, t, def, cost);
+  const cost = growCost(c, t, def), reason = refusal(c, t, def, cost);
   if (reason) return reason;
   addMoney(c.s, -cost); bump(t, 'invested', cost);
   c.everUpgrade = true;
@@ -246,7 +253,7 @@ export function v5Info(c, t) {
     boosted: c.s.hero.boost === t.id, power: powerOf(c, def, t.lines), links: linkRow(c, p.id),
     resonance: def?.stage === 3 ? { active: t.reso, text: def.resoText, partner: def.partner } : null,
     evolve: nextForms(t).map(d => {
-      const cost = d.cost, lines = linesOf(c, p.id, t.type), reason = refusal(c, t, d, cost), ready = d.partner ? kin.some(o => o.type === d.partner && grown(o)) : false;
+      const cost = growCost(c, t, d), lines = linesOf(c, p.id, t.type), reason = refusal(c, t, d, cost), ready = d.partner ? kin.some(o => o.type === d.partner && grown(o)) : false;
       const after = v5Model(c, t.type, d.id, reachAt(c, p.id, t.type), { reso: ready, lines, ...lent(c, t) });
       // 2단 카드도 완성형과 짝을 미리 말한다.
       const last = d.stage === 3 ? d : Object.values(f.forms).find(x => x.from === d.id);
@@ -270,7 +277,7 @@ export function v5Options(c, plotId, swap) {
   });
 }
 export const v5Tag = (c, t) => ({ family: t.type, level: t.level, form: t.form, reso: t.reso, lines: t.lines, asleep: t.asleep, branchPending: false, nextCost: 0, paid: 0, starLevel: 0, starMax: null, starCost: null, starDue: null,
-  ready: nextForms(t).some(d => refusal(c, t, d, d.cost) === null), dps: panelDps(c, t.type, towerMemory(c, t).base), next: null });
+  ready: nextForms(t).some(d => refusal(c, t, d, growCost(c, t, d)) === null), dps: panelDps(c, t.type, towerMemory(c, t).base), next: null });
 
 // ---- 도둑 (§1-6) ----
 // 곳간이나 굴에 닿은 하나. 들판에서 나가면 true.

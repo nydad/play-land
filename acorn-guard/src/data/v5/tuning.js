@@ -29,7 +29,7 @@ export const V5_RULES = freeze({
     boar: 60, crowking: 60, moleking: 60, hedgeking: 60, antking: 60, bear: 0 }),
   // 문에 닿은 보통 동물이 무는 자루(곳간 100 가운데)와 보스가 온전한 몸으로 왔을 때 무는 몫(남은 체력에 비례, bossBiteMax까지). 까마귀 왕과 두더지 왕은 많이 깎여서 와도 거의 다 문다: 초소 몇 개로 보스를 흘려보내는 판을 막는다.
   sacks: freeze({ mouse: 4, weasel: 4, ant: 1, soldierAnt: 4, snail: 6, raccoon: 8, mole: 5, crow: 5, bat: 1, beetle: 10, hedgehog: 6, ladybug: 4 }),
-  bossBite: freeze({ boar: 60, crowking: 240, moleking: 150, hedgeking: 76, antking: 70, bear: 90 }), bossBiteMin: 6, bossBiteMax: 98,
+  bossBite: freeze({ boar: 60, crowking: 700, moleking: 300, hedgeking: 76, antking: 70, bear: 90 }), bossBiteMin: 6, bossBiteMax: 98,
 });
 // §1-5 물렁한 상성. 한 칸은 (그 특징을 가진 동물에게 그 피해가 드는 몫). 여러 특징이면 곱하고 V5_RULES.floor-ceil로 자른다. 땅 초소가 하늘을 못 치는 것만 완전 무효다.
 export const V5_MATCH = freeze({

@@ -8,7 +8,7 @@ const list = a => freeze([...a]);
 const card = (name, text, v, { fits = [], needs = null, mates = [], locked = false } = {}) => freeze({ name, text: list(text), v: freeze(v.map(freeze)), fits: list(fits), needs: needs && freeze(needs.map(n => Array.isArray(n) ? list(n) : n)), mates: list(mates), locked });
 
 export const SECRETS = freeze({
-  relay: card('이어쏘기', ['여섯 번 쏘면 이은 초소 하나가 덤으로 쏜다', '네 번만 쏴도 이은 초소 하나가 덤으로 쏜다'], [{ every: 6, gap: 4 }, { every: 4, gap: 3.4 }], { needs: ['line'], mates: ['static', 'momentum'] }),
+  relay: card('이어쏘기', ['일곱 번 쏘면 이은 초소 하나가 덤으로 쏜다', '다섯 번만 쏴도 이은 초소 하나가 덤으로 쏜다'], [{ every: 7, gap: 7 }, { every: 5, gap: 6 }], { needs: ['line'], mates: ['static', 'momentum'] }),
   lone: card('외딴 초소', ['이은 터가 다 빈 초소가 멀리, 빨리 쏜다', '외딴 초소가 더 멀리, 더 빨리 쏜다'], [{ range: 0.2, rate: 0.25 }, { range: 0.3, rate: 0.4 }], { needs: ['alone'], mates: ['markshare'], locked: true }),
   throw: card('바쁜 손', ['초소를 받치면서도 부메랑을 던진다', '받친 힘이 이은 초소에도 간다'], [{ lend: false }, { lend: true }], { mates: ['relay', 'sticky'] }),
   sticky: card('꿀 발자국', ['뛴 자리에 꿀이 남는다', '꿀 발자국이 더 오래 남는다'], [{ r: 1.4, time: 2, max: 6, big: 0.6 }, { r: 1.4, time: 3.5, max: 8, big: 0.6 }], { mates: ['boil', 'shatter'] }),
@@ -16,7 +16,7 @@ export const SECRETS = freeze({
   boil: card('끓는 꿀', ['꿀을 밟으면 덴다', '꿀이 훨씬 뜨거워진다'], [{ k: 0.45 }, { k: 0.7 }], { mates: ['sticky', 'twopots', 'trapjam'] }),
   backroll: card('되도는 통나무', ['끝까지 굴러갔다가 되굴러온다', '되굴러올 때도 큰 놈을 그대로 친다'], [{ big: 0.5 }, { big: 1 }], { mates: ['fuel'], locked: true }),
   fuel: card('땔감 줍기', ['한 번에 열 넘게 쓰러지면 통나무가 찬다', '한 번에 열 넘게 쓰러지면 통나무가 더 찬다'], [{ at: 10, charge: 0.12, gap: 1 }, { at: 10, charge: 0.18, gap: 1 }], { mates: ['backroll', 'popsack'] }),
-  popsack: card('터지는 자루', ['작은 놈 여섯에 하나가 죽으면서 터진다', '작은 놈 다섯에 하나가 죽으면서 더 넓게 터진다'], [{ one: 6, r: 1.2, k: 1 }, { one: 5, r: 1.35, k: 1 }], { mates: ['static', 'fuel'] }),
+  popsack: card('터지는 자루', ['작은 놈 일곱에 하나가 죽으면서 터진다', '작은 놈 여섯에 하나가 죽으면서 더 넓게 터진다'], [{ one: 7, r: 1.2, k: 1 }, { one: 6, r: 1.3, k: 1 }], { mates: ['static', 'fuel'] }),
   momentum: card('신바람', ['마흔을 잡을 때마다 모든 초소가 4초 빨라진다', '서른을 잡을 때마다 모든 초소가 4초 빨라진다'], [{ kills: 40, haste: 1.3, time: 4 }, { kills: 30, haste: 1.3, time: 4 }], { mates: ['relay', 'popsack'] }),
   steam: card('뜨거운 김', ['젖은 놈이 불에 닿으면 펑 터진다', '김이 더 넓게 터진다'], [{ r: 1.8, k: 1.8, gap: 2 }, { r: 2.4, k: 1.8, gap: 2 }], { fits: ['fountain', 'mirror'], needs: [['fountain'], ['mirror']], mates: ['afterglow', 'static'] }),
   shatter: card('와장창', ['느려진 놈 셋에 하나가 죽으면서 깨진다', '느려진 놈 둘에 하나가 죽으면서 깨진다'], [{ one: 3, r: 1.6, k: 1 }, { one: 2, r: 1.6, k: 1 }], { fits: ['fountain'], mates: ['sticky', 'twopots'] }),

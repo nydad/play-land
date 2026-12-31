@@ -66,7 +66,7 @@ test('v5: 셋째 웨이브부터 한 위협이 체력의 60%를 넘지 않는다
   }
 });
 test('v5 떼: 마릿수와 점수가 정한 표대로이고, 간격은 .05초 위, 몰려오는 떼는 8초 안에 70~110마리다', () => {
-  const COUNT = [[42, 49, 94, 85, 257, 167, 191], [43, 49, 67, 116, 162, 200, 295], [36, 43, 137, 95, 217, 225, 357], [40, 52, 73, 86, 152, 97, 291], [33, 53, 90, 100, 165, 95, 321]], RUSH = V5_GROW.rush;
+  const COUNT = [[42, 49, 94, 85, 257, 167, 191], [43, 49, 67, 116, 162, 200, 295], [36, 43, 137, 95, 217, 225, 357], [40, 52, 73, 86, 152, 97, 291], [33, 54, 90, 98, 165, 95, 220]], RUSH = V5_GROW.rush;
   V5_STAGES.forEach((stage, n) => {
     let score = 0;
     const waves = stage.data.WAVES[0].map((w, i) => hordeWave(stage, i + 1, w));
@@ -79,9 +79,9 @@ test('v5 떼: 마릿수와 점수가 정한 표대로이고, 간격은 .05초 �
       if (i === 6) for (const g of w.groups) if (g.enemy === 'ant' && !g.elite) { assert.equal(g.delay, 4); assert.ok(Math.abs(g.delay + g.count * g.interval - 45) < 0.5); }
     });
     assert.ok(score > 1500 && score < 2300);
-    // 바뀐 판과 밤은 작은 놈의 수로 치른다. 1.2배에서 멈춘다.
+    // 바뀐 판과 밤은 작은 놈의 수로 치른다. crowd배에서 멈춘다.
     const small = (w, k) => hordeWave(stage, 5, w, k).groups.filter(g => smallType(g.enemy) && !g.elite).reduce((a, g) => a + g.count, 0), w = stage.data.WAVES[0][4];
-    assert.ok(Math.abs(small(w, 1.4) / small(w, 1) - 1.2) < 0.04); assert.ok(Math.abs(small(w, 0.9) / small(w, 1) - 0.9) < 0.04);
+    assert.ok(Math.abs(small(w, 1.4) / small(w, 1) - 1.4) < 0.04); assert.ok(Math.abs(small(w, 2.7) / small(w, 1) - V5_GROW.horde.crowd) < 0.04); assert.ok(Math.abs(small(w, 0.9) / small(w, 1) - 0.9) < 0.04);
   });
 });
 test('v5: 위험은 3·5웨이브 앞 (4판은 소나무가 있어 한 번), 두 웨이브 뒤에 치르고, 나오는 동물마다 체력·도토리·자루가 있다', () => {

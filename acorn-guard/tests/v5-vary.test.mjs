@@ -99,7 +99,7 @@ test('v5 밤: 체력은 V5_NIGHTS, 바뀐 판은 V5_VARY_HP대로, 3판 도둑�
     const day = first(id), alt = first(id, more); assert.equal(alt.small[2], V5_GROW.small.hp[alt.small[1]]);
     if (day.big[0] === alt.big[0] && day.big[1] === alt.big[1]) assert.ok(Math.abs(alt.big[2] / day.big[2] - mul) < 1e-6, String(id));
   }
-  assert.ok([...V5_NIGHTS.map(n => n.hp), ...V5_VARY_HP].every(x => x >= 0.75 && x <= 1.5));
+  assert.ok([...V5_NIGHTS.map(n => n.hp), ...V5_VARY_HP].every(x => x >= 0.75 && x <= 3));
   const flight = more => { const sim = open(3, more), s = sim.state; let from = null, d = 0; sim.cmd({ type: 'callWave' }); for (let i = 0; i < 9000; i++) { s.hero.x = 24; s.hero.z = 11; sim.step(DT); const e = s.enemies.find(x => x.home); if (e && !from) { from = e; d = e.d; for (let k = 0; k < 30; k++) sim.step(DT); return e.d - d; } } };
   assert.ok(Math.abs(flight({ night: true }) / flight({}) - 2) < 0.05);
 });

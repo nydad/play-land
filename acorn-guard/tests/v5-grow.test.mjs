@@ -239,7 +239,7 @@ const pin = (s, type, d) => { for (const e of s.enemies) if (e.type === type && 
 const told = (seen, id) => seen.filter(e => e.type === 'secret' && e.id === id);
 const by = (seen, id) => seen.filter(e => (e.type === 'hit' || e.type === 'dot') && e.by === 'secret' && (id === undefined || e.id === id));
 
-test('이어쏘기: 이은 초소가 덤으로 쏜다. 한 초소는 3초(둘째 겹 2.75초)에 한 번만 받고 제 박자는 그대로다', () => {
+test('이어쏘기: 이은 초소가 덤으로 쏜다. 한 초소는 7초(둘째 겹 6초)에 한 번만 받고 제 박자는 그대로다', () => {
   const shots = rank => {
     const sim = start({ waves: [[g('beetle', 1, 1, far)], wall] }), s = sim.state, a = build(sim, 'D', 'sling'), b = build(sim, 'E', 'cannon'); if (rank) hold(sim, 'relay', rank); sim.cmd({ type: 'callWave' });
     const d = reach(sim, 'D', 'E'), keep = st => { park(st); pin(st, 'beetle', d); }; run(sim, 3, keep); const seen = run(sim, 60, keep);
@@ -303,8 +303,8 @@ function blastRun(id, rank, { count = 60, target = 'beetle', type = 'ant', scale
   return { sim, s, mark, prey };
 }
 const sweepUp = (sim, prey, seconds = 3) => { const s = sim.state; s.hero.ult = 0; return run(sim, seconds, st => { for (const e of prey) if (e.hp > 0) e.hp = Math.min(e.hp, 0.01); const e = st.enemies.find(x => prey.includes(x) && x.hp > 0); if (e) { st.hero.x = e.x + 1; st.hero.z = e.z; } else park(st); }); };
-test('터지는 자루: 작은 놈 여섯(다섯)에 하나가 K로 터진다. 비법은 비법을 한 번만 더 부르고, 1초에 스물넷에서 멈춘다', () => {
-  for (const [rank, one] of [[1, 6], [2, 5]]) {
+test('터지는 자루: 작은 놈 일곱(여섯)에 하나가 K로 터진다. 비법은 비법을 한 번만 더 부르고, 1초에 스물넷에서 멈춘다', () => {
+  for (const [rank, one] of [1, 2].map(r => [r, SECRETS.popsack.v[r - 1].one])) {
     const { sim, mark, prey } = blastRun('popsack', rank, { kill: () => true }), quiet = prey.filter(e => e.id % one), seen = sweepUp(sim, quiet, 2);
     const chained = seen.filter(e => e.type === 'kill' && e.by === 'secret').length; assert.equal(told(seen, 'popsack').length, 0, '몫이 아닌 놈은 안 터진다'); assert.equal(chained, 0);
     const loud = prey.filter(e => e.id % one === 0 && e.hp > 0); assert.ok(loud.length > 3); const out = sweepUp(sim, loud, 2), hits = by(out, mark.id); assert.ok(told(out, 'popsack').length >= 1); assert.ok(told(out, 'popsack').every(e => e.r === SECRETS.popsack.v[rank - 1].r)); assert.ok(hits.length >= 1 && hits.every(e => Math.abs(e.dmg - K(sim.state.hero.level)) < 7.1 && e.dtype === 'blast'));
@@ -316,7 +316,7 @@ test('터지는 자루: 작은 놈 여섯(다섯)에 하나가 K로 터진다. �
 test('비법은 보스를 한 번에 체력의 1%까지만, 정예는 K의 두 배까지만 깎고, 비법으로 잡은 도둑은 자루를 온전히 돌려준다', () => {
   const { sim, mark, prey } = blastRun('popsack', 2, { target: 'boar', scale: 0.05 }); const seen = by(sweepUp(sim, prey, 2), mark.id); assert.ok(seen.length); for (const e of seen) assert.ok(e.dmg <= 0.01 * mark.maxHp + 0.06, e.dmg + ' ' + mark.maxHp);
   const home = start({ waves: [[g('mouse', 12, 0.05, { hpScale: 1 })], wall] }), s = home.state; hold(home, 'popsack', 2); home.cmd({ type: 'callWave' }); const seen2 = [];
-  for (let i = 0; i < 80 * 30; i++) { park(s); const flee = s.enemies.filter(e => e.home && e.d > 2); if (flee.length > 6) for (const e of flee) if (e.id % 5 === 0) { e.hp = 0.01; s.hero.x = e.x + 1; s.hero.z = e.z; } else e.hp = Math.min(e.hp, 30); home.step(DT); seen2.push(...home.drainEvents()); }
+  for (let i = 0; i < 80 * 30; i++) { park(s); const flee = s.enemies.filter(e => e.home && e.d > 2); if (flee.length > 6) for (const e of flee) if (e.id % SECRETS.popsack.v[1].one === 0) { e.hp = 0.01; s.hero.x = e.x + 1; s.hero.z = e.z; } else e.hp = Math.min(e.hp, 30); home.step(DT); seen2.push(...home.drainEvents()); }
   const saved = seen2.filter(e => e.type === 'kill' && e.by === 'secret').map(e => e.id); assert.ok(saved.length); for (const id of saved) { const back = seen2.find(e => e.type === 'sackBack' && e.id === id); if (back) assert.deepEqual([back.by, back.spilled], ['hero', 0]); }
 });
 test('신바람: 마흔(서른)을 잡을 때마다 모든 초소가 4초 동안 1.3배로 쏜다', () => {

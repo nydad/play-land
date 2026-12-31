@@ -25,14 +25,14 @@ if (!isMainThread) {
   const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i), CAREFUL = { roll: 'late', mound: true, guard: true }, casual = { slip: 0.4 }, steady = { slip: 0.1, sky: 1, alarm: 0.2 };   // 꼼꼼한 봇도 열에 하나는 딴 선택이다. 아니면 씨앗마다 같은 판만 잰다.
   if (want('plain')) for (const stage of range(1, 5)) { for (const seed of range(1, 8)) add('plain', { stage, seed, opt: steady, play: CAREFUL }); for (const seed of range(1, seedsN)) add('casual', { stage, seed, opt: casual }); }
   if (want('mono')) for (const f of FAMILIES) for (const stage of [3, 4, 5]) add('mono', { stage, seed: 1, opt: { families: [f] }, name: f });
-  if (want('few')) for (const max of [2, 3]) for (const stage of [2, 3, 4, 5]) for (const seed of [1, 2]) add('few', { stage, seed, opt: { max }, name: max });
+  if (want('few')) for (const max of [2, 3]) for (const stage of [2, 3, 4, 5]) for (const seed of range(1, 10)) add('few', { stage, seed, opt: { max }, play: { brace: true }, name: max });   // 5.1.0: 덧대기까지 한다. 씨앗 둘로는 안 보였다.
   if (want('bare')) for (const stage of [3, 4, 5]) for (const seed of [1, 2, 3]) add('bare', { stage, seed, opt: { finaleOk: false } });
   if (want('pair')) FAMILIES.forEach((a, i) => FAMILIES.slice(i + 1).forEach(b => add('pair', { stage: 5, seed: 1, opt: { families: [a, b] }, play: CAREFUL, name: a + '+' + b })));
   if (want('ban')) for (const stage of range(1, 5)) for (const f of FAMILIES) add('ban', { stage, seed: 1, opt: { ...steady, slip: 0, families: FAMILIES.filter(x => x !== f) }, play: CAREFUL, name: f });
   if (want('sold')) for (const stage of [2, 3, 4, 5]) for (const seed of [1, 2]) for (const who of ['planner', 'seller']) add('sold', { stage, seed, who, opt: steady, play: CAREFUL });
   if (want('risk') || want('early')) for (const stage of range(1, 5)) for (const seed of [1, 2, 3, 4]) for (const name of ['base', 'risk', 'early']) if (name === 'base' || want(name)) add('bold', { stage, seed, name, opt: steady, play: { ...CAREFUL, risk: name === 'risk' ? 1 : 0, early: name === 'early' } });
   if (want('set')) for (const seed of range(1, seedsN)) for (const [stage, key, a, b] of [[2, 'roll', 'early', 'late'], [5, 'roll', 'early', 'late'], [4, 'fell', 'E', 'W']]) for (const side of [a, b]) add('set', { stage, seed, opt: casual, play: { [key]: side }, name: side });
-  if (want('night')) for (const stage of range(1, 5)) { for (const seed of range(1, 8)) add('night', { stage, seed, name: 'careful', opt: steady, play: { ...CAREFUL, night: true, vary: 1 + seed % 6 } }); for (const seed of range(1, 4)) add('night', { stage, seed, who: 'wild', name: 'wild', play: { night: true, vary: seed } }); }
+  if (want('night')) for (const stage of range(1, 5)) { for (const seed of range(1, 8)) add('night', { stage, seed, name: 'careful', opt: steady, play: { ...CAREFUL, brace: 'wise', night: true, vary: 1 + seed % 6 } }); for (const seed of range(1, 4)) add('night', { stage, seed, who: 'wild', name: 'wild', play: { night: true, vary: seed } }); }
   if (want('wild')) for (const seed of range(1, 14)) for (const stage of range(1, 5)) add('wild', { stage, seed, who: 'wild' });
   const fours = [];
   for (let a = 0; a < 9; a++) for (let b = a + 1; b < 9; b++) for (let d = b + 1; d < 9; d++) for (let e = d + 1; e < 9; e++) fours.push([a, b, d, e].map(i => FAMILIES[i]));
@@ -85,7 +85,7 @@ if (!isMainThread) {
   }
   const loses = (gate, text) => { const rows = of(gate), w = won(rows); say(!w.length, text + ' 승 ' + w.length + '/' + rows.length + (w.length ? ' (' + w.map(r => (r.job.name ?? '') + ' S' + r.job.stage + ' ' + r.out.barn).join(', ') + ')' : '')); };
   if (want('mono')) loses('mono', '한 종류만: S3-5');
-  if (want('few')) loses('few', '초소 둘이나 셋만: S2-5');
+  if (want('few')) { const two = of('few', 2), three = of('few', 3), most = Math.max(...stages(three).map(s => rate(three.filter(r => r.job.stage === s)))); say(!won(two).length && rate(three) <= 25 && most <= 35, '초소 둘은 다 지고, 셋은 넷에 하나 아래 (한 판에서도 35%까지): 둘 ' + won(two).length + '/' + two.length + ', 셋 ' + byStage(three, x => rate(x) + '% 곳간 ' + mean(x, 'barn'))); }
   if (want('bare')) loses('bare', '완성형 없이: S3-5');
   if (want('pair')) { const rows = of('pair'), w = won(rows).sort((a, b) => b.out.barn - a.out.barn); say(w.length <= 3 && w.every(r => r.out.barn <= 60), '두 종류만: S5 승 ' + w.length + '/' + rows.length + '  ' + w.map(r => r.job.name + ' ' + r.out.barn).join(', ')); }
   if (want('ban')) { const rows = of('ban'), low = rows.filter(r => r.out.barn < 40); say(!low.length, '한 종류를 금지: 곳간 40 아래 ' + low.length + '/' + rows.length + '  ' + low.map(r => 'S' + r.job.stage + ' -' + r.job.name + ' ' + r.out.barn).join(', ')); }

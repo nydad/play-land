@@ -46,11 +46,11 @@ export const swapWave = (stage, index) => swapped[stage - 1][index];
 
 // 밤: 그 판에서 든 버릇 하나를 뺏는다. shut 닫는 터, birds 새가 먼저 오고 갑옷이 late초 늦는다, home 도둑의 걸음, sells 팔 수 있나, boss 우두머리가 나오는 초.
 export const V5_NIGHTS = freeze([
-  { hp: 1.4, text: '터 둘이 무너졌다', shut: ['D', 'G'] },
-  { hp: 0.88, text: '새가 먼저 오고 갑옷이 뒤에 숨는다', birds: true, late: 6 },
-  { hp: 1.02, text: '도둑이 두 배로 빨리 달아난다', home: 3.2 },
-  { hp: 1.15, text: '한 번 지으면 못 판다', sells: false },
-  { hp: 0.9, text: '두 우두머리가 함께 온다', together: 3 },
+  { hp: 2.7, text: '터 둘이 무너졌다', shut: ['D', 'G'] },
+  { hp: 1.3, text: '새가 먼저 오고 갑옷이 뒤에 숨는다', birds: true, late: 6 },
+  { hp: 1.15, text: '도둑이 두 배로 빨리 달아난다', home: 3.2 },
+  { hp: 1.12, text: '한 번 지으면 못 판다', sells: false },
+  { hp: 1.05, text: '두 우두머리가 함께 온다', together: 3 },
 ].map(freeze));
 const NIGHTED = new WeakMap();
 export function nightWave(wave, dark) {

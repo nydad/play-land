@@ -3,12 +3,12 @@ import { CHAPTERS } from '../chapters.js';
 import { V5_MAPS } from './maps.js';
 import { V5_WAVES } from './waves.js';
 import { tuningFor } from './tuning.js';
+import { V5_GROW } from './grow.js';
 
 const freeze = Object.freeze;
 const extra = (path, enemy, count, interval, delay = 2) => freeze({ enemy, count, interval, delay, path, elite: false, hpScale: 1, risk: true });
-// 위험 고르기 (A5): 3·5웨이브 앞 숨 돌리는 틈에 도토리를 받고, more는 두 웨이브 뒤에 온다.
-const REWARD = { 3: 160, 5: 240 };
-const risk = (wave, desc, more) => freeze({ wave, due: wave + 2, desc, more: freeze([more]), reward: freeze({ acorns: REWARD[wave] }) });
+// 위험 고르기 (A5): 3·5웨이브 앞 숨 돌리는 틈에 도토리와 비법 하나(draft)를 받고, more는 두 웨이브 뒤에 온다.
+const risk = (wave, desc, more) => freeze({ wave, due: wave + 2, desc, more: freeze([more]), reward: freeze({ acorns: V5_GROW.risk[wave], draft: 1 }) });
 // 웨이브 앞의 초 (B0): 1-2, 3-4, 5-6은 12초로 붙어 오고 3·5·7 앞은 숨 돌리는 틈이다. 첫 짓기는 25초.
 export const V5_RESTS = freeze([0, 12, 10, 12, 12, 12, 14]), V5_BREATHERS = freeze([3, 5, 7]), V5_BUILD = 25;
 // 판의 물건 (B). x, z는 서 있는 자리. 규칙은 sim/v5-set.js.

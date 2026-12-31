@@ -353,7 +353,7 @@ draftOffer  {n, why}            draftTaken {id, rank}
 secret      {id, x, z, r, hits}  (한 비법에 .15초 한 번)
 sweep       {tier:1|2|3, count, x, z}
 streak      {n, step}           streakEnd {n}   (30 넘었을 때만)
-rushComing  {path, enemy, count, in}     rush {path, enemy, count}
+rushComing  {path, enemy, count, in}     rushStart {path, enemy, count}   (옛 rush {id}는 곳간 냄새를 맡고 달리는 놈이다)
 debut       {towerId, form, count, x, z, r}
 braced      {towerId, step}     notch {towerId, step, kills}
 bossCrack   {id, left:.75|.5|.25}   bossBurst {x, z, r, count}
@@ -402,7 +402,7 @@ stay        {wave:8}            climbTwist {id, wave}   climbOver {wave}
 
 ### 7.7 그림과 소리
 - 새로 그리는 것: 완성형 다섯의 키, 덧대기 세 조각(받침돌, 깃발, 등불), 곳간 다섯 단계, 팻말 하나. 모두 있는 재료 색과 한 그물.
-- 소리 열셋: heroLevel, draftOffer, draftTaken, secret(여섯 갈래 묶음), sweep 1·2·3, streak, rushComing, debut, braced, bossCrack, bossBurst, stay, climbOver. 침묵: `rush notch streakEnd climbTwist`.
+- 소리 열셋: heroLevel, draftOffer, draftTaken, secret(여섯 갈래 묶음), sweep 1·2·3, streak, rushComing, debut, braced, bossCrack, bossBurst, stay, climbOver. 침묵: `rushStart notch streakEnd climbTwist`.
 - 진동: 레벨 약하게, 싹쓸이 3과 첫 발 세게. 나머지 없음.
 
 ## 8. 봇으로 보는 문 (`tools/v5-balance.mjs`)

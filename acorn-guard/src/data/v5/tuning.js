@@ -13,8 +13,8 @@ export const V5_RULES = freeze({
   floor: 0.35, ceil: 2.2, cap: freeze([6, 8, 10]), spill: 0.15,
   // §1-6 도둑: 돌아가는 걸음, 대장이 도둑에게 주는 피해, 왕관 쓴 놈의 자루.
   homePace: 1.6, heroHome: 3, eliteSack: 2, eliteHp: 3,
-  // §1-10 대장: 서 있어야 하는 초, 닿는 거리, 빨라지는 몫, 던지기 피해, 꿀단지 대기 배수.
-  boostAfter: 1, boostReach: 2.4, boost: 0.3, heroDmg: 14, honeyCd: 1.8,
+  // §1-10 대장: 서 있어야 하는 초, 닿는 거리, 빨라지는 몫, 꿀단지 대기 배수. 던지기 피해는 레벨로 는다 (grow.js hero).
+  boostAfter: 1, boostReach: 2.4, boost: 0.3, honeyCd: 1.8,
   // §1-9 일찍 부르면 남은 초만큼 꿀단지가, 남은 초 / ultSeconds만큼 통나무가 돌아온다. 쉬는 틈은 들판이 비어도 이만큼은 남는다.
   ultSeconds: 70,
   // B0 숨 돌리는 틈: 들판이 비거나 마지막 놈이 나온 지 이만큼 지나면 센다. 마지막 종은 곳간이 처음 이 아래로 갈 때.

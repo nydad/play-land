@@ -12,6 +12,7 @@ import { CLEARINGS } from '../data/endless-forest.js';
 import { THAW_STREAM, boardChapter, forestBoard } from '../data/spring/layout.js';
 import { rulesOf } from '../data/campaigns.js';
 import { ForestView, SHUT } from './forest.js';
+import { groundTone } from './shading.js';
 
 const N = 1024,
   PAD = 30;
@@ -29,7 +30,7 @@ function grass() {
   g.fillStyle = '#9fba5c';
   g.fillRect(0, 0, 1024, 1024);
   // Seamless meadow tile: blurred yellow-green hummocks, strokes of grass and maple litter.
-  const swatches = ['#d6c66a', '#b7ce67', '#689451', '#77a054', '#c6b45b'];
+  const swatches = ['#b9bd62', '#a9c064', '#689451', '#77a054', '#a3a857'];
   const cloverBeds = [];
   for (let i = 0; i < 130; i++) {
     const x = random() * 1024,
@@ -79,7 +80,7 @@ function grass() {
       g.lineTo(x + 3, y - 4.5);
       g.stroke();
     }
-    if (i % 55 === 0) {
+    if (i % 160 === 0) {
       g.save();
       g.translate(x, y);
       g.rotate(random() * 6.28);
@@ -285,7 +286,7 @@ function makeGround(map, frame, store) {
   // mask at its original texel density on the playable part of the ground.
   const horizon = Math.max(w, h);
   tile.repeat.set((w + 2 * horizon) / 25, (h + 2 * horizon) / 25);
-  const mat = store.own(new THREE.MeshStandardMaterial({ map: tile, roughness: 1 }));
+  const mat = groundTone(store.own(new THREE.MeshStandardMaterial({ map: tile, roughness: 1 })));
   const uniforms = {
     laneMask: { value: null },
     laneMask2: { value: null },
@@ -343,7 +344,8 @@ function makeGround(map, frame, store) {
       float sweep=sin(.81*p.x+.49*p.y-1.55*breeze+.8*sin(.74*p.y))+
                   .55*sin(1.31*p.y-.54*p.x+.83*breeze);
       turf*=1.-.14*smoothstep(.67,1.31,sweep);
-      diffuseColor.rgb=mix(mix(turf,sand,road),vec3(.92,.89,.85),snow*(.45+.45*grain)*(1.-road*mix(.65,.88,clamp((snow-.4)/.35,0.,1.))));
+      float drifted=snow*(.45+.45*grain)*(1.-road*mix(.65,.88,clamp((snow-.4)/.35,0.,1.)));
+      diffuseColor.rgb=mix(mix(turf,sand,road),vec3(.92,.89,.85),drifted);
       // 3.8.0: the thaw stream (slot ${WATER}, spring boards only), shallower where a road fords it; zero (the ground as it was) elsewhere. Deep
       // blue down its middle (the lane's centre), pale at its banks, with slow glints running across it (the meadow's breeze clock).
       float deep=smoothstep(.1,.75,brookLane.a), glint=smoothstep(.72,1.,sin(2.3*(p.x+p.y)-1.9*breeze+1.3*sin(.9*p.x)));
@@ -361,7 +363,17 @@ function makeGround(map, frame, store) {
       float spring=moodB.y*(1.-road)*(1.-water), litter=spring*smoothstep(.2,.32,col.r-col.g);
       col=mix(col,col*vec3(.97,1.12,.93),spring);
       col=mix(col,vec3(.96,.62,.72)*(.8+.3*grain),litter);
-      diffuseColor.rgb=col;`,
+      // 5.0.0 the ground sinks below everything that stands on it: a dark moss green, roads pressed in with a dark rim, snow a blue grey that never
+      // outshines a unit, and slow cloud shadows drifting over the lot.
+      float tone=dot(col,vec3(.3,.59,.11)), white=clamp(drifted*1.3+moodA.y*.5*(1.-road),0.,1.);
+      vec3 low=mix(mix(vec3(tone),col,.72)*vec3(.37,.54,.43),mix(vec3(tone),col,.56)*vec3(.66,.60,.52),road);
+      low=mix(low,vec3(dot(low,vec3(.3,.59,.11)))*vec3(1.02,1.,.72),.1*(1.-road)+spring*.3);
+      low=mix(low,col*vec3(.46,.55,.74),white);
+      low=mix(low,col*vec3(.46,.66,.84),max(water*(1.-road*.5),moodA.x*road*.9));
+      float bank=smoothstep(.02,.5,road)*(1.-smoothstep(.5,.98,road));
+      low*=1.-.42*bank;
+      low*=1.-.22*smoothstep(.15,1.1,sin(p.x*.11+breeze*.12)+sin(p.y*.13-p.x*.05+breeze*.07));
+      diffuseColor.rgb=low;`,
     );
   };
   const geo = store.own(new THREE.PlaneGeometry(w + 2 * horizon, h + 2 * horizon)
@@ -380,10 +392,15 @@ function makeGround(map, frame, store) {
     uniforms.laneMask.value = lanes.mask;
     uniforms.laneMask2.value = lanes.mask2;
   }
-  // 3.8.0: the story regions' stages on `map` (the same rectangles in the same order on every board; a test's map with others keeps the first's).
+  // 3.8.0: the story regions' stages on `map` (the same rectangles in the same order on every board). 5.0.0: a board cut into other rectangles
+  // (the five v5 maps are one open field) lights each of ours at the stage of the region its middle lies in.
   function land(map) {
     const rows = map.regions.filter(r => r.from == null), landCh = uniforms.landCh.value;
     if (rows.length === landCh.length) rows.forEach((r, i) => { landCh[i] = r.chapter; });
+    else story.forEach(({ rect: [x0, z0, x1, z1] }, i) => {
+      const x = (x0 + x1) / 2, z = (z0 + z1) / 2;
+      landCh[i] = Math.min(99, ...rows.filter(({ rect: r }) => x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]).map(r => r.chapter));
+    });
   }
   return { mesh, reveal, revealTexture, front, uniforms, paint, use, land, restoreMasks };
 }
@@ -397,7 +414,7 @@ function forestHorizon(scene, b, store, scenery) {
     needle = store.own(new THREE.ConeGeometry(1, 1, 8));
   const mat = store.own(scenery.patch(new THREE.MeshStandardMaterial({ roughness: 1 })));
   const meshes = [], color = new THREE.Color();
-  const foliage = [0xe99636, 0xd45832, 0xd6a337, 0xbd4837, 0xffb749, 0xd57430];
+  const foliage = [0xb0683a, 0x9c4a38, 0xa07f44, 0x84403a, 0xb8834a, 0x96543a];
   for (let side = 0; side < 4; side++) {
     const start = side < 2 ? b.minX : b.minZ, end = side < 2 ? b.maxX : b.maxZ;
     const rows = Math.ceil((end - start + 20) / 3.4);
@@ -508,20 +525,16 @@ export class Terrain {
     // endless and back reuse them. The first board's ground and treeline are made before the shared props and its burrows after them, the
     // order 3.3.0 made them in.
     this.boards = new Map();
+    this.treelines = new Map();
     this.board = null;
     this.forest = null;
     const first = this.boardOf(map, routes, false);
     // 3.4.0: a version that moves whenever the props shown or where they stand change (a board swap, a forest change): world-life re-picks
     // its perches on it.
     this.version = 0;
-    // The props every board shares: the story's decor and gate barricades (the endless board's decor is the story's, ENDLESS_MAP spreads MAP).
-    let i = 0;
-    for (const d of map.decor) this.prop(d, d.variant ?? (batches.portable ? 0 : i++ % 3));
-    this.lanterns = this.props.filter(p => p.d.kind === 'lantern');
-    // 3.8.0: `gate` is the row's index, so a 2부 board's own gate rows (the same spots, the stages of its regions) say when it falls.
-    map.barricades.forEach((d, gate) =>
-      this.prop({ kind: 'barricade', until: d.chapter, gate, x: d.x, z: d.z, yaw: d.yaw, sx: d.len / 6 }));
-    this.shared = this.props;
+    // 5.0.0: the props of each decor list met so far (sharedOf).
+    this.dressings = new Map();
+    this.shared = this.sharedOf(map);
     this.useMap(first.map);
     const arrow = new THREE.Shape();
     arrow.moveTo(-0.3, -0.19);
@@ -573,7 +586,11 @@ export class Terrain {
       // edge, so its treeline stands SOUTH_ROOM further out: a burrow and the animals leaving it stay in sight.
       // 3.8.0: a 2부 board is the forest board too (forestBoard), and paints the thaw stream into its lane masks.
       const bounds = forestBoard(map) ? { ...map.bounds, maxZ: map.bounds.maxZ + SOUTH_ROOM } : map.bounds;
-      const { horizon, boxes } = horizonSet(this.scene, bounds, this.layers, this.scenery);
+      // 5.0.0: boards with the same edges (1부 and the five v5 maps) share one treeline.
+      const edge = [bounds.minX, bounds.minZ, bounds.maxX, bounds.maxZ].join();
+      let line = this.treelines.get(edge);
+      if (!line) this.treelines.set(edge, line = horizonSet(this.scene, bounds, this.layers, this.scenery));
+      const { horizon, boxes } = line;
       board = { map, routes, lanes: this.ground.paint(routes, map.order ? THAW_STREAM : null), horizon, horizonBounds: boxes, props: null, forest: null };
       for (const mesh of horizon) mesh.visible = false;
       this.boards.set(map, board);
@@ -584,6 +601,22 @@ export class Terrain {
       else for (const mouth of map.burrows) this.storyBurrow(mouth, board.routes, board.props);
     }
     return board;
+  }
+  // The props every board with the same decor shares: the story's decor and gate barricades (the endless and 2부 boards' decor is the story's, by
+  // reference). 5.0.0: a board with a decor of its own (the five v5 maps: other roads, other sites) gets its own set, built on first use, and the
+  // story's trees never stand on its roads.
+  sharedOf(map) {
+    let list = this.dressings.get(map.decor);
+    if (!list) {
+      list = [];
+      let i = 0;
+      for (const d of map.decor) this.prop(d, d.variant ?? (this.batches.portable ? 0 : i++ % 3), list);
+      // 3.8.0: `gate` is the row's index, so a 2부 board's own gate rows (the same spots, the stages of its regions) say when it falls.
+      (map.barricades ?? []).forEach((d, gate) =>
+        this.prop({ kind: 'barricade', until: d.chapter, gate, x: d.x, z: d.z, yaw: d.yaw, sx: d.len / 6 }, 0, list));
+      this.dressings.set(map.decor, list);
+    }
+    return list;
   }
   storyBurrow(mouth, routes, list) {
     // The model's dark opening is 0.455 local metres forward of its origin.
@@ -609,8 +642,12 @@ export class Terrain {
   // Show `map`'s board (built on first use: about a third of a second of lane painting on a phone, so the caller holds the loading cover).
   // Returns whether the board changed. The other parts read `routes`, `map` and `props` from here, so they follow.
   useMap(map, routes) {
+    // The forest boards read the shared props as they are built (view/forest.js fade).
+    const worn = this.shared;
+    this.shared = this.sharedOf(map);
     const next = this.boardOf(map, routes);
     if (this.board === next) return false;
+    if (worn !== this.shared) for (const p of worn) this.place(p, false);
     if (this.board) {
       for (const mesh of this.board.horizon) mesh.visible = false;
       for (const p of this.board.props) this.place(p, false);
@@ -627,6 +664,8 @@ export class Terrain {
     this.horizonBounds = next.horizonBounds;
     this.horizon.forEach((mesh, i) => { mesh.visible = i < 16; });
     this.props = [...this.shared, ...next.props];
+    this.lanterns = this.shared.filter(p => p.d.kind === 'lantern');
+    this.barn = map.barn;
     this.opening.clear();
     this.version++;
     return true;
@@ -905,7 +944,7 @@ export class Terrain {
     }
   }
   dispose() {
-    for (const p of this.props) this.batches.remove(p.record);
+    for (const list of [...this.dressings.values(), ...[...this.boards.values()].map(b => b.props ?? [])]) for (const p of list) this.batches.remove(p.record);
     this.ground.mesh.removeFromParent();
     for (const mesh of this.horizon) {
       mesh.removeFromParent();

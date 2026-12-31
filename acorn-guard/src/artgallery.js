@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer,RenderPass,EffectPass,Effect,EffectAttribute,BloomEffect,ToneMappingEffect,ToneMappingMode,SMAAEffect } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
+import './view/shading.js';
 import * as art from './art/index.js';
 
 const sections={hero:'수비대장',enemies:'숲 친구',bosses:'우두머리',towers:'초소',barn:'곳간과 보급',props:'마을 풍경',projectiles:'탄과 도토리'};
@@ -29,14 +30,14 @@ controls.enableDamping=true; controls.minZoom=.32;controls.maxZoom=7;controls.ma
 const pmrem=new THREE.PMREMGenerator(renderer), studio=new RoomEnvironment();
 scene.environment=pmrem.fromScene(studio,.035).texture;scene.environmentIntensity=.27;
 studio.dispose();pmrem.dispose();
-scene.add(new THREE.HemisphereLight('#fff9ed','#e2dced',1.68));
-const sun=new THREE.DirectionalLight('#fff3dc',2.25);
+scene.add(new THREE.HemisphereLight('#a9c0ff','#4a3f6b',1.12));
+const sun=new THREE.DirectionalLight('#ffd092',3.15);
 sun.position.set(-12,18,7);scene.add(sun,sun.target);
 sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
 sun.shadow.normalBias=.015;sun.shadow.bias=-.00022;sun.shadow.radius=3;
-const fill=new THREE.DirectionalLight('#e0edff',.64);fill.position.set(5,7,-9);scene.add(fill);
+const fill=new THREE.DirectionalLight('#e0edff',.35);fill.position.set(5,7,-9);scene.add(fill);
 const floor=new THREE.PlaneGeometry(150,150,70,70).rotateX(-Math.PI/2);
-const floorColors=[],base=new THREE.Color('#9fb364'), tint=new THREE.Color();
+const floorColors=[],base=new THREE.Color('#5b6a34'), tint=new THREE.Color();
 for(let i=0;i<floor.attributes.position.count;i++){
   const x=floor.attributes.position.getX(i),z=floor.attributes.position.getZ(i);
   tint.copy(base).multiplyScalar(.97+.035*Math.sin(x*1.22+z)*Math.cos(z*.7)+.016*Math.sin(z*3+x));

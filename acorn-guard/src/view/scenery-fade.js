@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FEEL } from './feel.js';
 import { windMaterial, clothMaterial } from './wind.js';
+import { sceneryTone } from './shading.js';
 
 // Positions are in normalized device coordinates. The Bayer cells are actual
 // framebuffer pixels, independent of the phone's CSS size and quality level.
@@ -17,6 +18,9 @@ float cover(vec4 focus, vec2 screen) {
 const int bayer[16] = int[16](0,8,2,10, 12,4,14,6, 3,11,1,9, 15,7,13,5);
 `;
 
+// Props that belong to the fight, not to the forest: the barn and the burrows. They fade like scenery and keep an actor's light (shading.js).
+export const actorProp = key => key === 'barn' || /^prop\/(burrow|grownBurrow)/.test(key);
+
 export class SceneryFade {
   constructor() {
     this.uniforms = {
@@ -26,6 +30,7 @@ export class SceneryFade {
     };
     this.projected = new THREE.Vector3();
     this.materials = new Map();
+    this.actorMaterials = new Map();
     this.wind = { value: 0 };
     this.windMaterials = new Map();
     this.windDepth = windMaterial(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), this.wind);
@@ -52,7 +57,8 @@ export class SceneryFade {
     const step = dt / FEEL.sceneryFadeTime;
     target.w = THREE.MathUtils.clamp(target.w + (visible ? step : -step), 0, 1);
   }
-  patch(material) {
+  patch(material, actor = false) {
+    if (!actor) sceneryTone(material);
     const compile = material.onBeforeCompile;
     const key = material.customProgramCacheKey() + '/scenery-fade';
     material.customProgramCacheKey = () => key;
@@ -77,10 +83,10 @@ export class SceneryFade {
     };
     return material;
   }
-  shared(source, wind = false) {
-    const cache = wind ? this.windMaterials : this.materials;
+  shared(source, wind = false, actor = false) {
+    const cache = actor ? this.actorMaterials : wind ? this.windMaterials : this.materials;
     if (!cache.has(source)) {
-      const material = this.patch(source.clone());
+      const material = this.patch(source.clone(), actor);
       if (source.userData.cloth) clothMaterial(material,this.wind);
       cache.set(source, wind ? windMaterial(material,this.wind) : material);
     }
@@ -94,6 +100,8 @@ export class SceneryFade {
   }
   dispose() {
     for (const material of this.materials.values()) material.dispose();
+    for (const material of this.actorMaterials.values()) material.dispose();
+    this.actorMaterials.clear();
     for (const material of this.windMaterials.values()) material.dispose();
     for (const material of this.clothMaterials?.values() ?? []) material.dispose();
     this.windMaterials.clear();

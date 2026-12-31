@@ -29,7 +29,15 @@ const SPRING_LOOKS = Object.freeze({
 // The one-stage trial's evening (data/campaigns.js look): colours only.
 const HOARD_LOOKS = Object.freeze({ 'hoard:dusk': Object.freeze({ fog: '#d98a5c', fogAmount: 0.5, density: 1.3, hemi: '#c9a8d8', hemiGround: '#7d5a78', hemiAmount: 0.55, hemiI: 0.8,
   sun: '#ff9a4e', sunAmount: 0.6, sunI: 0.86, sat: -0.06, dusk: 0.3, lamp: 0.6 }) });
-const ALL = Object.freeze({ ...LOOKS, ...HOARD_LOOKS, ...Object.fromEntries(Object.entries(ZONE_PALETTES).map(([id, p]) => ['zone:' + id, p.look])), ...SPRING_LOOKS });
+// 5.0.0 다섯 판의 하늘 (docs/V5.md §3): 갈림목 황금 노을, 능선 맑은 주황, 늪길 안개, 솔밭 푸른 저녁, 곳간 잉걸불 밤. 색과 빛뿐이라 폰도 값이 같다.
+const V5_LOOKS = Object.freeze({
+  'v5:1': Object.freeze({ fog: '#e0a06a', fogAmount: 0.35, sun: '#ffc27a', sunAmount: 0.35, sunI: 1.02 }),
+  'v5:2': Object.freeze({ fog: '#e58a5a', fogAmount: 0.45, density: 0.9, hemi: '#b8b4ff', hemiGround: '#6a4058', hemiAmount: 0.35, sun: '#ff9c56', sunAmount: 0.5, sunI: 1.04, sat: 0.04, dusk: 0.15 }),
+  'v5:3': Object.freeze({ green: 0.8, fog: '#8fa596', fogAmount: 0.85, density: 1.9, hemi: '#b4d0c4', hemiGround: '#3f5648', hemiAmount: 0.6, hemiI: 1.06, sun: '#e8e6c0', sunAmount: 0.6, sunI: 0.82, sat: -0.16, lamp: 0.35 }),
+  'v5:4': Object.freeze({ fog: '#56699a', fogAmount: 0.85, density: 1.4, hemi: '#8fb0ff', hemiGround: '#38406e', hemiAmount: 0.6, hemiI: 1.02, sun: '#b9ccff', sunAmount: 0.6, sunI: 0.74, sat: -0.06, dusk: 0.35, lamp: 0.7 }),
+  'v5:5': Object.freeze({ fog: '#5a2f45', fogAmount: 0.85, density: 1.3, hemi: '#8b86d8', hemiGround: '#5a2c30', hemiAmount: 0.6, hemiI: 0.98, sun: '#ff8748', sunAmount: 0.75, sunI: 0.78, sat: 0.03, dusk: 0.45, lamp: 1 }),
+});
+const ALL = Object.freeze({ ...V5_LOOKS, ...LOOKS, ...HOARD_LOOKS, ...Object.fromEntries(Object.entries(ZONE_PALETTES).map(([id, p]) => ['zone:' + id, p.look])), ...SPRING_LOOKS });
 const IDS = Object.keys(ALL);
 // The look's colours as THREE colours, made once.
 const PREPARED = IDS.map(id => {
@@ -73,7 +81,7 @@ export class Mood {
     this.day = 0;
     this.appliedDay = 0;
     this.anyBefore = false;
-    this.tmp = { fog: new THREE.Color(), sky: new THREE.Color(), hemi: new THREE.Color(), hemiGround: new THREE.Color(), sun: new THREE.Color() };
+    this.tmp = { fog: new THREE.Color(), sky: new THREE.Color(), hemi: new THREE.Color(), hemiGround: new THREE.Color(), sun: new THREE.Color(), haze: new THREE.Color() };
   }
   // Which rules rule now: the stage's opening omen from its start, its twist once the wave it joins at has begun (data/omens.js twistPhase, from the wave record).
   target(s) {
@@ -86,6 +94,7 @@ export class Mood {
       return;
     }
     if (s.mode !== 'story') return;
+    if (s.run?.campaign === 'v5') { const key = 'v5:' + (s.stage5 ?? 1); if (key in goal) goal[key] = 1; return; }
     // 3.8.0 봄숲: a 2부 stage blends its act's look ('spring:<act>', once a look by that key is in ALL) and never reads a 1부 omen row.
     if (campaignOf(s) === 'spring') {
       const key = 'spring:' + springAct(s.chapter).id;
@@ -154,12 +163,16 @@ export class Mood {
       density *= 1 + DAY.density * w; hemiI *= 1 - (1 - DAY.hemiI) * w; sunI *= 1 - (1 - DAY.sunI) * w;
       sat += 0.03 * w;
     }
+    // 5.0.0: the ground is dark on its own now, so a night keeps enough light to read the animals by.
+    hemiI = Math.max(hemiI, 0.74); sunI = Math.max(sunI, 0.46);
     // The overview looks from far away: a thicker fog would blank the map, so the fog rules weigh a third as much there.
-    if (this.overview) density = 1 + (density - 1) * 0.35;
+    if (this.overview) density = 0.45 + (density - 1) * 0.35;
     scene.fog.color.copy(t.fog); scene.fog.density = b.density * density; scene.background.copy(t.sky);
     lights.hemi.color.copy(t.hemi); lights.hemi.groundColor.copy(t.hemiGround); lights.hemi.intensity = b.hemiI * hemiI;
     lights.sun.color.copy(t.sun); lights.sun.intensity = b.sunI * sunI;
     if (post?.grade) post.grade.saturation = GRADE.saturation + sat;
+    // The haze over the far end of the field is the air's own colour, thicker in a fog.
+    if (post?.haze) { const h = t.haze.copy(t.fog).convertLinearToSRGB(); post.haze.set(h.r, h.g, h.b, this.overview ? 0.08 : Math.min(0.42, 0.14 + 0.05 * density)); }
     // The ground shader: an icy road, a frosty sheen, a cold grey, a violet dusk, a thawed road (the snow thins with it).
     u.moodA.value.set(Math.min(1, ice), Math.min(1, frost), Math.min(1, grey), Math.min(1, dusk));
     u.moodB.value.set(Math.min(1, thaw), Math.min(1, green));

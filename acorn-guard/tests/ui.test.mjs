@@ -1312,7 +1312,7 @@ test('damage numbers, the ember\'s sum and a blast total read in Korean units fr
   ns.add(6, 25000, 45, 1, 0, 'gold');
   ns.add(7, 5, 50, 1, 0, 'upgrade');
   const shown = texts();
-  for (const text of ['치명! 6만', '15만', '9999', '불씨 1.2만', '1.2억', '치명! 7만', '곳간 −25', '+25000', 'Lv 5!']) assert.ok(shown.includes(text), text + ' in ' + shown.join(' | '));
+  for (const text of ['6만!', '15만', '9999', '불씨 1.2만', '1.2억', '7만!', '곳간 −25', '+25000', 'Lv 5!']) assert.ok(shown.includes(text), text + ' in ' + shown.join(' | '));
   // the glyphs for the units are in the atlas from the start
   for (const ch of '만억조') assert.ok(PRELOAD.includes(ch), ch + ' is painted with the rest, once');
   const counts = {}, painted = new Numbers(null, { project: () => ({ x: 1, y: 1, onScreen: true }) }, true, stubCanvas(counts));
@@ -1404,7 +1404,9 @@ test('a full mobile number pool preserves blast sums, boss hits, bites, purchase
   ns.update(1 / 60);
   ns.draw();
   assert.ok(ns.active <= 28);
-  for (const text of ['498', '치명! 2', '37', '곳간 −1.5', '★3!', '×12!']) assert.ok(texts().includes(text), text);
+  // 5.0.0: a phone draws at most five numbers, the most telling first; the blast's total keeps its sum unseen.
+  assert.deepEqual(texts().sort(), ['2!', '37', '곳간 −1.5', '★3!', '×12!'].sort());
+  assert.ok(ns.pool.some(n => n.active && n.value === 498), 'the blast total');
   const first = ns.glyphs;
   assert.ok(first > 0 && first % 2 === 0, 'every glyph is an outline quad and a fill quad');
   ns.draw();

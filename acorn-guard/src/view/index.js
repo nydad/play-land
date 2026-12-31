@@ -26,6 +26,7 @@ import { Enemies, bearSits, EXIT } from './enemies.js';
 import { Items, PUFFS } from './items.js';
 import { LogRollPlayback } from './log-roll.js';
 import { Village, RALLY_TINT, RALLY_LIGHT, GUARD_TINT, wardCircles } from './village.js';
+import { makeLinks } from './links.js';
 import { BarnSign } from './barn-sign.js';
 import { wardOf, sheltered } from './status-cues.js';
 import { DisableBook, leaderLook, lookOf } from './disable-looks.js';
@@ -171,6 +172,8 @@ export function createView(canvas, options = {}) {
   const zones = new ZoneMarks(stage.scene, assets, fx, terrain, numbers, items.material);
   // 3.7.0 숲의 한 해: the '숲지기 N년' plank on the barn from the first festival (view/barn-sign.js); it follows the wave being played.
   const barnSign = new BarnSign(stage.scene);
+  // 5.0.0 이음: 이웃 터를 잇는 땅 위의 줄 (맵에 links가 있을 때만 그린다).
+  const links = makeLinks(stage.scene, terrain);
 
   // 3.4.0: show `map`'s board (terrain builds it the first time: main.js holds the loading cover for that) and point every part at its routes.
   function useBoard(map) {
@@ -182,6 +185,14 @@ export function createView(canvas, options = {}) {
     roads.reset();
     ambient.useMap?.(map);
     return true;
+  }
+  // 5.0.0 setPlan: 판에서 고르는 동안 그 초소가 닿을 고리 (줄은 links가 밝힌다). 대장이 받치는 초소에는 놋쇠 고리 하나.
+  let plan = null;
+  function planRing(s) {
+    const plot = plan && plan.range > 0 && findId(s.plots, plan.plotId);
+    if (plot) fx.mark(plot.x, terrain.height(plot.padX, plot.padZ) + 0.07, plot.z, plan.range, 0x8ee9ff, 0.84, 0.977);
+    const held = s.hero.boost != null && findId(s.towers, s.hero.boost);
+    if (held) fx.mark(held.x, terrain.height(held.x, held.z) + 0.07, held.z, 1.5 + 0.05 * Math.sin(clock * 5) * feel.motion, 0xffc764, 0.9, 0.86);
   }
   function wheel(e) {
     if (camera.overview || e.ctrlKey || !e.deltaY) return;
@@ -1495,6 +1506,8 @@ export function createView(canvas, options = {}) {
       leaderMarks(boss);
     }
     towerAccents(s);
+    links.update(s, plan?.plotId ?? previewPlot ?? s.hero.padPlotId, dt);
+    planRing(s);
     shelterBadges(s);
     enemies.stickySeed = village.stickySeed;
     awaken.update(dt, fields, s.enemies);
@@ -1605,6 +1618,8 @@ export function createView(canvas, options = {}) {
       previewRange=range;
       previewWard=family ? wardOf(family,level,branch) : null;
     },
+    // 5.0.0: { plotId, family, form, range } while the v5 sheet is open, or null.
+    setPlan(next) { plan = next; },
     setSettings(settings) {
       feel.settings(settings);
       if (settings.quality && settings.quality !== stage.quality) stage.setQuality(settings.quality);
@@ -1629,6 +1644,7 @@ export function createView(canvas, options = {}) {
       numbers.dispose();
       village.clear();
       barnSign.dispose();
+      links.dispose();
       items.dispose();
       zones.dispose();
       roads.dispose();

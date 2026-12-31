@@ -19,6 +19,8 @@ const SHRED_TINT = 0xffb347, SHRED_RIM = 0x3a2418, SHRED_BODIES = [14, 7, 3];
 // and the amber glow of an awakened seednet (끈끈 홀씨) on each of them. GROUND_SEEDS: where the dots sit on the body (x, y, z over its size).
 const GROUND_BODIES = [16, 8, 4], GROUND_SEEDS = [[0.35, 0.55, 0.3], [-0.4, 0.7, 0.1], [0.1, 0.85, -0.35], [-0.15, 0.45, 0.42]];
 const forward = new THREE.Vector3(0, 0, 1);
+// Turns the shield's arc (a decal's arc opens at its foot) to the upper left of the body.
+const ARC_TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI * 0.95);
 // The chevron's two arms lean TILT from the vertical: the roll of each side (-1, then 1) and the arm's height and sideways share of its length.
 const TILT = 0.72, TILT_COS = Math.cos(TILT), TILT_SIN = Math.sin(TILT);
 const SIDE_ROLL = [-1, 1].map(side => new THREE.Quaternion().setFromAxisAngle(forward, side * TILT));
@@ -499,26 +501,24 @@ export class Enemies {
   }
   // v2.1 shield (검은): a pale bubble facing the camera until the first hit breaks it (two decals).
   bubble(x, y, z, r, id, t) {
+    // 5.0.0: a thin arc on the lit side and a small steel pip over the head. The full pale ring hid the body, and a column read as a chain of circles.
     const rings = this.fx.ringLayer;
     const shimmer = 0.5 + 0.5 * Math.sin(t * 4.2 + id * 1.9);
     // Slightly toward the camera so the film lies over the body, not through it.
     pose.position.set(x, y, z).addScaledVector(this.toCamera, r * 0.55);
-    pose.quaternion.copy(this.facing);
+    pose.quaternion.copy(this.facing).multiply(ARC_TURN);
     pose.scale.set(r, 1, r);
     pose.updateMatrix();
     // add() may grow the layer into a new mesh: read the attribute after it.
-    let i = rings.add(pose.matrix, SHIELD_TINT);
-    rings.mesh.geometry.attributes.aMark.setXYZ(i, 0.001, 1, 0.08 + 0.06 * shimmer);
-    i = rings.add(pose.matrix, SHIELD_TINT);
-    rings.mesh.geometry.attributes.aMark.setXYZ(i, 0.86, 1, 0.66 + 0.3 * shimmer);
-    // A glint that slides round the rim (in the camera's plane, like the film).
-    const c = 0.93 * r * Math.cos(t * 2.4 + id), n = 0.93 * r * Math.sin(t * 2.4 + id), R = this.right, U = this.up;
-    this.fx.facingStar(pose.position.x + c * R.x + n * U.x, pose.position.y + c * R.y + n * U.y,
-      pose.position.z + c * R.z + n * U.z, 0.07 + 0.04 * shimmer, 0xffffff);
+    const i = rings.add(pose.matrix, SHIELD_TINT);
+    rings.mesh.geometry.attributes.aMark.setXYZ(i, 0.93, 0.3, 0.42 + 0.2 * shimmer);
+    const up = y + r * 1.12;
+    this.bars.add(billboard(this.camera, x, up, z, 0.17, 0.19, 1), 0x20242f);
+    this.bars.add(billboard(this.camera, x, up + 0.004, z + 0.006, 0.11, 0.13, 1), 0xb9cbe6);
   }
   // A thief's gold acorn over its head and the gold ring at its feet: the bigger the haul, the bigger both.
   sack(e, x, top, z, ground, walk, t) {
-    const k = 2.2 * Math.min(1.8, 0.7 + 0.13 * Math.log2(1 + e.pouch)), y = top + 0.12 * k + 0.05 * Math.abs(walk);
+    const k = 2.2 * Math.min(1.8, 0.7 + 0.13 * Math.log2(1 + (e.pouch > 0 ? e.pouch : 12 * e.sack))), y = top + 0.12 * k + 0.05 * Math.abs(walk);
     this.fx.mark(x, ground + 0.044, z, 0.45 + 0.6 * e.size, 0x3a1c10, 0.55, 0.7);
     this.fx.mark(x, ground + 0.048, z, 0.4 + 0.6 * e.size, 0xffc23d, 0.95, 0.76);
     this.sacks.add(place(x, y, z, k, k, k, e.yaw, -0.9 + 0.1 * walk, 0.12 * walk));
@@ -691,7 +691,7 @@ export class Enemies {
           this.sprinting = b.stand === 2;
         }
         this.boss(e, dt, t, ground, hp, hitAge, x, z);
-        if (e.home && e.pouch > 0) this.sack(e, x, ground + this.headHeight(e) + 0.35, z, ground, 0, t);
+        if (e.home && (e.pouch > 0 || e.sack > 0)) this.sack(e, x, ground + this.headHeight(e) + 0.35, z, ground, 0, t);
         continue;
       }
       const phase = ant ? e.d*(6.5+.6*Math.sin(e.id))+e.id*2.39996 : e.d*5.9+e.id*1.73,
@@ -820,7 +820,7 @@ export class Enemies {
         this.fx.mark(x, ground + 0.045, z, SLICK_RING * k, 0xffd34b, 0.35, 0.74);
         if (u < 0.3) this.fx.facingStar(x + 0.1 * scale, top - 0.04 * scale, z, 0.34 * k * Math.sin(Math.PI * u / 0.3), 0xfff1a6);
       }
-      if (e.home && e.pouch > 0) this.sack(e, x, top, z, ground, walk, t);
+      if (e.home && (e.pouch > 0 || e.sack > 0)) this.sack(e, x, top, z, ground, walk, t);
       if (e.plated === true) this.plate(e, type, x, base, z, scale, walk);
       // v3.1.8 an affix's aura and icon, a wanted elite's gold ring (view/disable-marks.js), told how far it is from escaping.
       if (this.marks && (e.affix !== undefined || e.wanted === true))

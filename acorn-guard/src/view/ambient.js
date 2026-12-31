@@ -52,7 +52,7 @@ function clumps(scene, store, clock, list) {
   for (let i = 0; i < 7; i++) {
     const a = i*2.4, x = .28*Math.cos(a), z = .24*Math.sin(a);
     vertices.push(x-.060,0,z-.022, x+.075,0,z+.025, x+.12*Math.cos(a),.23+.065*(i%3),z+.11*Math.sin(a));
-    colors.push(.17,.29,.055, .26,.37,.068, .62,.69,.18);
+    colors.push(.045,.085,.028, .075,.12,.035, .21,.25,.085);
   }
   const geo = store.own(new THREE.BufferGeometry());
   geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
@@ -212,6 +212,8 @@ export class Ambient {
         .64*Math.sin(phase+t*2.5),phase+.9*t),palette[i%palette.length]);
     }
     const b=s.barn, lamp=this.mood?.lamp ?? 0, rich=this.mood?.rich ?? true;
+    // 5.0.0: the blades are unlit; at night they sink with the ground they stand on.
+    if (this.shade!==lamp) for (const mesh of this.meadows.values()) mesh.material.color.setScalar(1-.5*Math.min(1,this.shade=lamp));
     this.villager(b.x-2.1,b.z-3.05,.62,t,0x689c8c);
     for (const hut of this.huts) {
       if (!hut.record.rig.root.visible) continue;
@@ -256,6 +258,8 @@ export class Ambient {
     if (!this.meadows.has(map)) this.meadows.set(map,meadowOf(map)(this.scene,map,this.layers,this.clock));
     for (const [key,mesh] of this.meadows) mesh.visible=key===map;
     this.meadow=this.meadows.get(map);
+    // 5.0.0: a board with its own decor has its own huts (or none).
+    this.huts=this.terrain.props.filter(p=>p.d.kind==='hut');
     this.paved=-1;
     this.life.reset();
   }

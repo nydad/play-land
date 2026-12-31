@@ -41,12 +41,18 @@ export function stamp(p,c,x,y,z,w,h,yaw=0,n=8) {
   m.rotation.y=yaw;
   return m;
 }
+// 5.0.0 a raider's face: narrow dark eyes slanting down to the nose, an amber glint, and a heavy brow over each (the old one was a round plush eye with a
+// white spark). `glare` alone sets one eye: the animals that wore a cream eyeball use it too.
+export const GLINT='#ffb547', BROW='#2a2027';
+export function glare(p,s,x,y,z,r,yaw=.43,spark=true) {
+  const eye=stamp(p,P.eye,s*x,y,z,r*.96,r*.62,s*yaw,7);
+  eye.rotation.z=s*.42;
+  if(spark) stamp(p,GLINT,s*x-s*r*.12,y-r*.06,z+r*.17,r*.36,r*.30,s*yaw,5);
+  const lid=stamp(p,BROW,s*x,y+r*.52,z+r*.08,r*1.24,r*.36,s*yaw,6);
+  lid.rotation.z=s*.46;
+}
 export function face(p,x,y,z,r,spark=true) {
-  for (const s of sides) {
-    const a=s*.43;
-    stamp(p,P.eye,s*x,y,z,r,r*1.16,a,7);
-    if(spark) stamp(p,P.white,s*x-r*.15,y+r*.37,z+r*.15,r*.32,r*.31,a,5);
-  }
+  for (const s of sides) glare(p,s,x,y,z,r,.43,spark);
 }
 export function acorn(p,x,y,z,r,gold=false,small=false) {
   const g=group(p,x,y,z);

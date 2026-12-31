@@ -3,7 +3,7 @@ import { clothMaterial } from './wind.js';
 
 // Art can pack several moving pivots into one rigidly skinned mesh. Keep its bone
 // palette and PBR maps intact. The view owns the proxy material and bone texture.
-export function drawPart(scene, node, shadow, hero = false, scenery = null, wind = null) {
+export function drawPart(scene, node, shadow, hero = false, scenery = null, wind = null, actor = false) {
   const m = node.material.clone(),
     flash = { value: 0 };
   m.onBeforeCompile = (shader) => {
@@ -20,7 +20,7 @@ export function drawPart(scene, node, shadow, hero = false, scenery = null, wind
         #include <opaque_fragment>`,
       );
   };
-  if (scenery) scenery.patch(m);
+  if (scenery) scenery.patch(m, actor);
   if (m.userData.cloth) clothMaterial(m, wind);
   const mesh = node.isSkinnedMesh ? new THREE.SkinnedMesh(node.geometry, m) : new THREE.Mesh(node.geometry, m);
   if (node.isSkinnedMesh) {

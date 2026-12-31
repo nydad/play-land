@@ -10,6 +10,12 @@ const WORDS = { resin: '송진', resinAim: '송진!', shallows: '여울', splash
 const WORDY = new Set(['pong', 'pongBig', ...Object.keys(WORDS)]);
 // 3.6.0 손맛 한 방: at most one white '퐁!' every PONG.gap seconds and PONG.alive of them at once (PONG.cheap on the phone's economy and crowded rungs).
 export const PONG = Object.freeze({ gap: 0.2, alive: 3, cheap: 2 });
+// 5.0.0 combat hierarchy: at most this many numbers are drawn at once, the most telling first (a bite, a purchase, a leader's or a critical hit, then the
+// ordinary ones by size); the rest keep summing unseen. A number that is up stays up while its rank holds, and one that missed its moment
+// (NUMBER_LATE s after its last hit) does not turn up late.
+// Of those, `plain` may be ordinary hits and one may be a hit that barely worked (⊘ or the shield).
+export const NUMBER_ROOM = Object.freeze({ phone: 5, desk: 9, plain: 3, weak: 1 });
+const NUMBER_LATE = 0.22;
 const rgbs = new Map();
 // A CSS hex colour as sRGB floats: the label shader writes them to the canvas as they are, as the 2D canvas did.
 function rgbOf(hex) {
@@ -145,6 +151,7 @@ export class Numbers {
         n.resist = blast ? n.resist && resist : n.resist || resist;
         if (style === 'crit' || (isSynergy(style) && n.style !== 'crit') || (n.style === 'blocked' && style !== 'blocked')) n.style = style;
         n.syn = strongerSyn(n.syn, syn);
+        n.boss ||= boss;
         if (priority > n.priority) { n.lift = 0; n.priority = priority; }
         n.x = x; n.y = y + 0.35; n.z = z;
         n.popped = this.clock;
@@ -168,6 +175,8 @@ export class Numbers {
     n.y = y + 0.35;
     n.z = z;
     n.style = style;
+    n.boss = boss;
+    n.seen = false;
     n.syn = syn;
     n.blocked = blocked;
     n.resist = resist;
@@ -184,19 +193,20 @@ export class Numbers {
     const amount = n.damage && n.value < 1 ? Math.round(n.value * 10) / 10 : Math.round(n.value);
     const upgrade = n.style === 'upgrade', starUp = n.style === 'starUp';
     const shown = n.style === 'bite' ? Math.max(0.1, Math.round(n.value * 10) / 10) : amount;
-    const [color, base] = upgrade ? (amount===5 ? ['#d6ccff',38] : ['#fff2a0',31]) :
-      starUp ? (amount===5 ? ['#d6ccff',40] : ['#c4bcff',34]) : NUMBER_STYLE[n.style];
+    const [color, base] = upgrade ? (amount===5 ? ['#d6ccff',30] : ['#ffe69a',25]) :
+      starUp ? (amount===5 ? ['#d6ccff',30] : ['#c4bcff',26]) : NUMBER_STYLE[n.style];
     const word = WORDY.has(n.style);
-    const size = upgrade || starUp || word || n.style === 'multi' ? base : Math.round(base * (0.83 + Math.min(0.70, 0.49 * Math.sqrt(n.weight))));
+    const size = upgrade || starUp || word || n.style === 'multi' ? base : Math.round(base * (n.boss && n.style === 'crit' ? 1.36 : 0.83 + Math.min(0.45, 0.40 * Math.sqrt(n.weight))));
     if (n.size === size && n.shown === shown && n.lastStyle === n.style && n.lastResist === n.resist && n.lastSyn === n.syn &&
         n.lastBlocked === n.blocked && n.version === this.atlas.version) return;
     n.size = size; n.shown = shown; n.lastStyle = n.style; n.lastSyn = n.syn;
     n.lastResist = n.resist; n.lastBlocked = n.blocked; n.version = this.atlas.version;
     // ⊘: this kind of attack barely works on that body (it was ▼, which read like 방어↓); the shield: armour took a real share.
-    // 3.2.0: a count of damage of 10,000 or more reads in Korean units ('치명! 6만', '불씨 1.2만': data/units.js); a bite, an acorn amount and a level keep theirs.
+    // 3.2.0: a count of damage of 10,000 or more reads in Korean units ('6만!', '불씨 1.2만': data/units.js); a bite, an acorn amount and a level
+    // keep theirs. 5.0.0: a crit is gold, bigger and ends in '!'; a pairing is its icon in front.
     let text = (n.resist ? '⊘ ' : n.blocked ? '\u{1F6E1}\uFE0E ' : '') +
-      (n.style === 'crit' ? '치명! ' + (n.syn === null ? '' : SYNERGY_HIT[n.syn].word) : n.style === 'gold' ? '+' : n.style === 'burn' ? '불씨 ' :
-        n.style === 'ball' ? '❄ ' : SYNERGY_HIT[n.style]?.word ?? '') + (n.damage && n.style !== 'bite' ? compact(shown) : shown);
+      (n.style === 'crit' ? (n.syn === null ? '' : SYNERGY_HIT[n.syn].word) : n.style === 'gold' ? '+' : n.style === 'burn' ? '불씨 ' :
+        n.style === 'ball' ? '❄ ' : SYNERGY_HIT[n.style]?.word ?? '') + (n.damage && n.style !== 'bite' ? compact(shown) : shown) + (n.style === 'crit' ? '!' : '');
     if (n.style === 'multi') text = '×' + shown + '!';
     if (n.style === 'bite') text = '곳간 −' + shown;
     if (n.style === 'split') text = '둘로!';
@@ -242,13 +252,17 @@ export class Numbers {
       return;
     }
     quads.begin();
+    this.turn = (this.turn | 0) + 1;
     this.projectStars();
     for (let i = 0; i < this.visibleStars; i++) this.drawStar(this.projectedStars[i]);
-    let placed = 0;
+    let placed = 0, plain = 0, weak = 0;
+    const room = this.cheap ? NUMBER_ROOM.phone : NUMBER_ROOM.desk;
     // Place the bite, purchase and critical labels first so the swarm is displaced around them.
-    for (let priority = 3; priority >= 0; priority--) {
+    for (let rank = 7; rank >= 0; rank--) {
+      const priority = rank >> 1;
       for (const n of this.pool) {
-        if (!n.active || n.priority !== priority) continue;
+        if (!n.active || n.priority !== priority || !!n.seen !== !!(rank & 1) || n.turn === this.turn) continue;
+        n.turn = this.turn;
         // 3.7.0 솔숲: the zone's '송진' over its spots stays 2.4 s, long enough to be read once the camera is there.
         const k = (this.clock - n.born) / (n.style==='upgrade' || n.style==='starUp' ? 1.15 : n.style==='resin' || n.style==='shallows' || n.style==='flower' ? 2.4 : FEEL.numberLife);
         if (k >= 1) {
@@ -258,6 +272,12 @@ export class Numbers {
         }
         const v = this.camera.project(n.x, n.y, n.z, this.screen);
         if (!v.onScreen) continue;
+        const dull = n.damage && !n.boss && (n.resist || n.blocked), minor = n.damage && priority === 0;
+        if (placed >= room || (this.cheap && ((dull && weak >= NUMBER_ROOM.weak) || (minor && plain >= NUMBER_ROOM.plain))) ||
+          (n.damage && !n.seen && this.clock - n.popped > NUMBER_LATE)) { n.seen = false; continue; }
+        n.seen = true;
+        if (dull) weak++;
+        if (minor) plain++;
         if (n.dirty || n.version !== this.atlas.version) this.label(n);
         const popAge = n.popped === n.born ? k : (this.clock - n.popped) / FEEL.numberLife;
         const scale = this.calm ? 1 : popAge < 0.12

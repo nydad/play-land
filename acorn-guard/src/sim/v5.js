@@ -472,7 +472,7 @@ export function v5Wave(c, index) {
   const day = c.v5?.swaps.includes(index) ? swapWave(c.s.stage5, index) : c.data.WAVES[0][index - 1];
   if (!day || !c.v5) return day;
   // 5.1.0: 이 판의 대본(바뀐 판의 다른 대본과 밤도)은 떼로 온다 (data/v5/horde.js). 밖에서 넣은 웨이브는 적힌 그대로다.
-  const night = nightWave(day, c.v5.dark), row = stageOf(c.s.stage5), own = c.data.WAVES === row.data.WAVES, base = moonWave(own ? herded(row, index, night, c.v5.hp) : night, c.s.moon);
+  const night = nightWave(day, c.v5.dark, index), row = stageOf(c.s.stage5), own = c.data.WAVES === row.data.WAVES, base = moonWave(own ? herded(row, index, night, c.v5.hp) : night, c.s.moon);
   const r = c.v5.bold.map(w => riskAt(c, w)).find(x => x?.due === index), side = c.s?.set?.side ?? null;
   if (!r && !side) return base;
   const key = c.s.stage5 + (r ? '!' : '.') + (side ?? '');

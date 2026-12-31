@@ -50,7 +50,7 @@ test('버티기의 셈: 같은 값이면 같은 웨이브, 다섯마다 우두�
     assert.ok(!data.MAP.paths.some(p => p.id === 'W') === ![10, 15, 20, 25, 30, 35].some(n => climbBoss(id, n) === 'antking'));
     assert.equal(waveOf(id, 1, 7), data.WAVES[0][6]); assert.equal(waveOf(id, 1, 0), null); assert.deepEqual(waveOf(id, 1, 9), climbWave(id, 1, 9));
   }
-  assert.deepEqual([7, 8, 11, 12, 16, 17].map(climbTough), [1, 1, 1, 1.35, 1.35, 1.35 ** 2]);
+  assert.deepEqual([7, 8, 11, 12, 16, 17].map(climbTough), [1, 1, 1, CLIMB.tough.mul, CLIMB.tough.mul, CLIMB.tough.mul ** 2]);
 });
 test('더 버티기: 이긴 판에서만, 8웨이브부터 끝이 없다. 숨 돌리는 틈에 규칙과 도토리', () => {
   const sim = won(), s = sim.state, money = s.money; assert.deepEqual(sim.cmd({ type: 'stay' }), { ok: true });

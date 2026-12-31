@@ -442,3 +442,21 @@ test('완성형의 첫 발은 사거리 안에 놈이 있으면 3초 안에, 없
   // 쏘기 전에 다 지나가 버리면 다음 무리를 기다린다: 그런 것이 셋에 하나를 안 넘는다.
   assert.ok(here >= 5, String(here)); assert.ok(late <= here / 3, `${late}/${here}`); assert.ok(near >= far * 4, `${near} ${far}`);
 });
+test('짓고 진화하고 덧대고 무르고 팔기를 되풀이해도 버는 것은 없다', () => {
+  const sim = start({ waves: [[g('beetle', 1, 1, { hpScale: 900, path: 'N' })], [g('ant', 1)]] }), s = sim.state; build(sim, 'E', 'fountain', 'frost'); sim.cmd({ type: 'callWave' }); run(sim, 1);
+  const had = [s.money, s.grow.xp]; let debuts = 0, low = Infinity;
+  for (let i = 0; i < 6; i++) {
+    build(sim, 'D', 'cannon', 'mortar'); assert.deepEqual(sim.cmd({ type: 'undoEvolve', plotId: 'D' }), { ok: true }); assert.deepEqual(sim.cmd({ type: 'evolve', plotId: 'D', form: 'mortar' }), { ok: true });
+    sim.cmd({ type: 'evolve', plotId: 'D', form: 'siege' }); sim.cmd({ type: 'brace', plotId: 'D' }); debuts += run(sim, 2).filter(e => e.type === 'debut').length; put(sim, 'D'); assert.equal(sim.cmd({ type: 'sell', plotId: 'D' }).ok, true);
+    assert.ok(s.money < low, `${i} ${s.money} ${low}`); low = s.money;
+  }
+  assert.ok(s.money < had[0]); assert.equal(s.grow.xp, had[1]); assert.ok(debuts <= 1);
+});
+test('숲이 익숙해진다: 한 종류가 큰 놈을 거의 다 때리면 다음 웨이브에 그 종류가 덜 듣고, 섞으면 풀린다', () => {
+  const waves = Array.from({ length: 7 }, () => [g('beetle', 3, 1, { hpScale: 0.3 })]), go = families => {
+    const sim = start({ waves }), seen = []; families.forEach((f, i) => build(sim, 'DECB'[i], f));
+    for (let n = 1; n <= 5; n++) { sim.cmd({ type: 'callWave' }); seen.push(...run(sim, 30, park).filter(e => e.type === 'wary')); } return [seen, sim.state.grow.wary];
+  };
+  const [one, now] = go(['cannon', 'cannon']); assert.ok(one.length >= 1 && one.every(e => e.wave >= 4 && e.list.every(o => o.family === 'cannon' && o.cut >= 0.1 && o.cut <= 0.8)), JSON.stringify(one)); assert.equal(now[0].family, 'cannon');
+  const mixed = go(['cannon', 'sling', 'mirror', 'cannon'])[0].flatMap(e => e.list.map(o => o.cut)); assert.ok(mixed.every(cut => cut < 0.8), mixed.join());
+});

@@ -345,12 +345,14 @@ function makeGround(map, frame, store) {
       float road=max(road1,road2), water=max(slot==${WATER} ? lane.b : 0., slot2==${WATER} ? lane2.b : 0.);
       vec4 brookLane=slot==${WATER} ? lane : lane2;
       if(road2>road1) lane=lane2;
+      vec3 dirt=texture2D(trailDetail,p/7.).rgb, low;
+      float openLand=0.; ${rectCode}
+      // (5.2.0: a v5 board paints its own ground below and skips all of this.)
+      if(face.x<.5) {
       vec3 turf=diffuseColor.rgb;
       float grain=dot(turf,vec3(.27,.62,.11));
-      vec3 dirt=texture2D(trailDetail,p/7.).rgb;
       vec3 rim=vec3(.38,.26,.21), worn=vec3(.98,.83,.68);
       vec3 sand=dirt*mix(rim,worn,.7*smoothstep(.02,.25,lane.a)+.3*smoothstep(.14,.85,lane.a))*(.88+.24*grain);
-      float openLand=0.; ${rectCode}
       turf=mix(turf*vec3(.63,.79,.74),turf,openLand);
       // The meadow darkens in small travelling patches as grass bends away
       // from the sun. The baked path, stones and dirt keep their own shading.
@@ -379,14 +381,14 @@ function makeGround(map, frame, store) {
       // 5.0.0 the ground sinks below everything that stands on it: a dark moss green, roads pressed in with a dark rim, snow a blue grey that never
       // outshines a unit, and slow cloud shadows drifting over the lot.
       float tone=dot(col,vec3(.3,.59,.11)), white=clamp(drifted*1.3+moodA.y*.5*(1.-road),0.,1.);
-      vec3 low=mix(mix(vec3(tone),col,.72)*vec3(.37,.54,.43),mix(vec3(tone),col,.56)*vec3(.66,.60,.52),road);
+      low=mix(mix(vec3(tone),col,.72)*vec3(.37,.54,.43),mix(vec3(tone),col,.56)*vec3(.66,.60,.52),road);
       low=mix(low,vec3(dot(low,vec3(.3,.59,.11)))*vec3(1.02,1.,.72),.1*(1.-road)+spring*.3);
       low=mix(low,col*vec3(.46,.55,.74),white);
       low=mix(low,col*vec3(.46,.66,.84),max(water*(1.-road*.5),moodA.x*road*.9));
       float bank=smoothstep(.02,.5,road)*(1.-smoothstep(.5,.98,road));
       low*=1.-.42*bank;
       low*=1.-.22*smoothstep(.15,1.1,sin(p.x*.11+breeze*.12)+sin(p.y*.13-p.x*.05+breeze*.07));
-      if(face.x>.5) {
+      } else {
         // 5.0.0 the five faces: the board's own ground and road (view/v5-ground.js).${V5_GROUND}
       }
       diffuseColor.rgb=low;`,

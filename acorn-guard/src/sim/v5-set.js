@@ -2,11 +2,13 @@
 // s.set = { kind, x, z, state, plotId?, side?, trees?, roll? }. 바뀔 때마다 'set' 이벤트. v5에서만 불리고 난수를 뽑지 않는다.
 import { DT } from '../data/constants.js';
 import { stageOf } from '../data/v5/stages.js';
+import { V5_BOSSES } from '../data/v5/bosses.js';
 import { flies } from '../data/enemies.js';
 import { dec, dist2, position } from './world.js';
 import { payload, hit } from './combat.js';
 import { status } from './enemies.js';
 import { preview } from './waves.js';
+import { openBoss, phaseBoss, dropCrow } from './v5-bosses.js';
 
 export const FIRST = { fence: 'whole', rock: 'locked', mound: 'still', pines: 'standing', pile: 'locked' };
 const rowOf = c => stageOf(c.s.stage5).set;
@@ -25,6 +27,8 @@ export const savedSet = c => { const { state, side } = c.s.set; return { state, 
 // 물건이 깔고 있는 터는 닫혀 있다 (plot.shut). waves.js가 터를 모두 연 뒤에 부른다.
 export function shutPlots(c) {
   const set = c.s.set, p = c.plotById.get(set.plotId);
+  // 밤에 무너진 터 (data/v5/vary.js V5_NIGHTS).
+  for (const id of c.v5.dark?.shut ?? []) { const q = c.plotById.get(id); q.shut = 'night'; q.open = false; }
   if (!p) return;
   if (set.state === 'gone') { delete p.shut; p.open = true; } else { p.shut = set.kind; p.open = false; }
 }
@@ -40,14 +44,6 @@ function openRoad(c, id) {
 }
 // 다시 시작한 판에서 이미 열린 길.
 export const lateRoad = c => { const row = rowOf(c); return c.s.set.state === 'broken' || c.s.set.state === 'open' ? row.opens : null; };
-
-// ---- 비틀거리는 우두머리: t초 서 있고 V5_RULES.open배를 맞는다 ----
-export function openBoss(c, e, t) {
-  e.openT = Math.max(e.openT ?? 0, t);
-  c.mob.get(e).hold = 2 * DT;
-  c.emit('bossOpen', { id: e.id, enemy: e.type, t });
-}
-export function phaseBoss(c, e, phase, move) { e.phase = phase; c.emit('bossPhase', { id: e.id, enemy: e.type, phase, move }); }
 
 // ---- 1 울타리 ----
 // 새로 나오는 놈이 걷는 길: 뚫린 뒤로는 질러가는 길. 무너진 길(dead)에는 덫을 안 깐다.
@@ -91,8 +87,10 @@ export function rollSet(c) {
   if (set.state !== 'ready') return set.state === 'locked' ? 'locked' : 'used';
   if (s.hero.padPlotId !== row.plotId) return 'notOnPad';
   c.v5.roll = { leg: 0, at: 0, hit: new Set(), boss: null };
+  dropCrow(c);
   turn(c, 'rolling', { roll: { x: row.x, z: row.z, t: 0 } });
 }
+export const rockStands = c => c.s.set.kind === 'rock' && (c.s.set.state === 'locked' || c.s.set.state === 'ready');
 const near2 = (e, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], len = dx * dx + dz * dz, t = len ? Math.max(0, Math.min(1, ((e.x - a[0]) * dx + (e.z - a[1]) * dz) / len)) : 0; return (e.x - a[0] - t * dx) ** 2 + (e.z - a[1] - t * dz) ** 2; };
 function rollTick(c, row) {
   const s = c.s, v = c.v5, r = v.roll, set = s.set, from = [set.roll.x, set.roll.z];
@@ -122,11 +120,12 @@ function rollTick(c, row) {
 // 열린 뒤로 도둑은 이 굴로 달아난다. 다른 판에서는 온 길 그대로다.
 export const homeRoad = (c, path) => c.s.set.kind === 'mound' && c.s.set.state === 'open' ? rowOf(c).opens : path;
 // 두더지 왕의 건너뛰기. 참이면 이번 틱은 늘 하던 파묻기를 쉰다.
-export function tunnel(c, e, m, hud, a) {
+// under: 지금 국면에서 한 번 파묻혀 있는 초.
+export function tunnel(c, e, m, under) {
   const row = rowOf(c);
   if (row.kind !== 'mound') return false;
   if (m.tunnel === undefined) {
-    if (c.s.set.state !== 'open' || !e.hidden || e.pathId === row.opens || e.d < row.deep || m.timer < a.burrow - 1.5 * DT) return false;
+    if (c.s.set.state !== 'open' || !e.hidden || e.pathId === row.opens || e.d < row.deep || m.timer < under - 1.5 * DT) return false;
     m.tunnel = row.shake;
     phaseBoss(c, e, 2, 'tunnel');
     c.emit('bossTell', { id: e.id, enemy: e.type, move: 'tunnel', x: row.x, z: row.z, r: row.trapR, t: row.shake });
@@ -135,7 +134,7 @@ export function tunnel(c, e, m, hud, a) {
   m.hold = 2 * DT;
   if ((m.tunnel = dec(m.tunnel, DT))) return true;
   const h = c.s.hero, caught = dist2(h, row) <= row.standR ** 2 || c.s.traps.some(q => !(q.armT > 0) && dist2(q, row) <= row.trapR ** 2);
-  m.hold = 0; e.hidden = false; m.timer = a.surface; hud.phase = 1; hud.burial = null;
+  m.hold = 0; e.hidden = false; m.timer = V5_BOSSES.moleking.over;
   if (caught) reroute(c, e, e.pathId, row.deep); else reroute(c, e, row.opens, 0);
   status(c, e, 'surface', true);
   if (caught) openBoss(c, e, row.stagger);

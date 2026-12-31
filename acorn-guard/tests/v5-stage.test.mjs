@@ -139,7 +139,7 @@ test('v5 3판 두더지 왕: 굴로 건너뛴다. 대장이 흙더미에 서 있
     const sim = start({ stage: 3, waves: blank({ 7: [g('moleking', 1, { path: 'E', hpScale: 900 })] }) }), s = sim.state; toWave(sim, 7, kill);
     const at = st => block ? put(sim, st.set.x, st.set.z + 1) : away(st), tell = until(sim, x => x.type === 'bossTell' && x.move === 'tunnel', 90, at); assert.equal(tell.t, 3);
     const seen = run(sim, 3.2, at), king = s.enemies.find(e => e.type === 'moleking'); assert.equal(king.phase, 2);
-    if (block) { assert.equal(king.pathId, 'E'); assert.ok(Math.abs(king.d - 30) < 1); assert.equal(king.hidden, false); assert.deepEqual(seen.filter(x => x.type === 'bossOpen').map(x => x.t), [4]); }
+    if (block) { assert.equal(king.pathId, 'E'); assert.ok(Math.abs(king.d - 28) < 1); assert.equal(king.hidden, false); assert.deepEqual(seen.filter(x => x.type === 'bossOpen').map(x => x.t), [4]); }
     else { assert.equal(king.pathId, 'E2'); assert.ok(king.d < 2); assert.equal(seen.some(x => x.type === 'bossOpen'), false); }
   }
 });

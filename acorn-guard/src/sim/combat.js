@@ -18,6 +18,7 @@ import { resinAt, resinOn, resinHere } from './zones.js';
 import { V5_WET_ELEC, V5_FROZEN_BLAST, V5_MATCH } from '../data/v5/tuning.js';
 import { v5Affinity, v5Vuln, v5Payload, v5Aim, v5Volley, v5Drop, v5Surface } from './v5.js';
 import { deadRoad } from './v5-set.js';
+import { bossHit } from './v5-bosses.js';
 
 export const skillFrom=(c,id)=>c.rules?.skills?.[id] ?? SKILL_CHAPTER[id];
 export function charge(c,amount) {
@@ -115,7 +116,7 @@ export function poison(c,e,stacks,dps,max,shred,owner,melt=0,time=STATUS.poisonT
 export const slowFor=(e,amount)=>e.boss?amount*STATUS.bossSlow:amount;
 // 3.4.0 홀씨 그물 (3.7.0: shared with the eagle's net and the feather pad): the bird drops to the road for `time` s, a ground body for every tower
 // meanwhile (enemies.moveEnemies counts it down and lifts it again), and cannot be dropped again for `immune` s once it is up.
-function groundFlyer(c,e,m,time,immune) {
+export function groundFlyer(c,e,m,time,immune) {
   m.grounded=Math.max(m.grounded,time); m.upImmune=immune; e.flying=false; e.grounded=true; status(c,e,'grounded',true);
 }
 // Seconds a new freeze/stun/flinch may still hold the animal: a stop starts with its first
@@ -331,6 +332,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     if (!e.boss && e.type!=='glider' && e.type!=='hare') { groundFlyer(c,e,m,p.ground,GROUNDED.immune); if (p.lay) v5Drop(c,e,p.owner); }
     else if (net) { groundFlyer(c,e,m,net.ground,net.immune); holdWind(c,e,m,net.delay); }
   }
+  if (v5 && e.boss) bossHit(c,e,m,p);
   // 끈끈 홀씨 (awakened seednet): a bird that is down takes `stick` more from every hit for as long as it stays down (the mark keeps the
   // higher of two marks, never their sum).
   if (p.stick && m.grounded>0) markFor(m,p.stick,m.grounded);

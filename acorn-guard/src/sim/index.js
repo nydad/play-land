@@ -201,7 +201,7 @@ function seedFor(seed) {
 // nearTowers (v2.1.1, a play setting, not saved): the hero is at a plot when standing beside it (towers.js plotAt).
 // difficulty (v2.1, the start screen's choice): a DIFFICULTY key, anything else plays 'normal'. An easy run
 // counts as a helped one (assisted), as a run lowered to easy by the difficulty command does.
-export function createSim({seed=1,runId,mode='story',campaign='winter',stage:at=1,difficulty:level='normal',practice=false,save=null,data=null,resume=null,manualUpgrade=false,holdIntro=false,nearTowers=false,autoBuild=false}={}, preparePractice) {
+export function createSim({seed=1,runId,mode='story',campaign='winter',stage:at=1,difficulty:level='normal',practice=false,save=null,data=null,resume=null,vary=0,night=false,manualUpgrade=false,holdIntro=false,nearTowers=false,autoBuild=false}={}, preparePractice) {
   if (runId!==undefined && !validRunId(runId)) throw Error('badSave');
   // 3.4.0: the endless forest plays on its own board (data/endless-forest.js), so the board is picked before a save is read: by the save's own mode
   // (game/save.js hands no mode in), else by `mode`. A test's injected map wins.
@@ -258,7 +258,7 @@ export function createSim({seed=1,runId,mode='story',campaign='winter',stage:at=
     stats:{kills:0,leaks:0,collected:0,autoCollected:0,stolen:0,dmgDealt:0,combo:0,bestCombo:0,chapterTimes:[],chapterStats:chapterStats(),picks:[]},endless:{wave:0,current:0},
   };
   for (const p of s.plots) c.plotById.set(p.id,p);
-  if (v5) openStage(c,v5.id);
+  if (v5) openStage(c,v5.id,resume?.v5 ?? {vary,night});
   refresh(c); s.hero.honeyCdMax=honeyCooldown(c); s.hero.rallyCdMax=rallyCooldown(c);
   if (save!==null) {
     readSave(c,save);

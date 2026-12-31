@@ -21,7 +21,7 @@ const suites = [
   'tests/spring-moves.test.mjs',
   'tests/spring-act4.test.mjs', 'tests/hoard.test.mjs', 'tests/links.test.mjs',
   'tests/evolved.test.mjs', 'tests/v5-screens.test.mjs',
-  'tests/v5-data.test.mjs', 'tests/v5-sim.test.mjs', 'tests/v5-reso.test.mjs', 'tests/v5-stage.test.mjs',
+  'tests/v5-data.test.mjs', 'tests/v5-sim.test.mjs', 'tests/v5-reso.test.mjs', 'tests/v5-stage.test.mjs', 'tests/v5-bosses.test.mjs', 'tests/v5-vary.test.mjs',
 ];
 const result = spawnSync(process.execPath, ['--test', ...suites], { stdio: 'inherit' });
 if (result.error) throw result.error;

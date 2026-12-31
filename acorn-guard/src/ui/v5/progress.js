@@ -1,11 +1,11 @@
 // 5.0.0 the v5 campaign's one save: which stages are cleared, their best barn and medals, and the lessons already told. Nothing of an old campaign's
 // saves is read or written here. The book has the shape of src/game/v5-progress.js (clear, barn, special, best) with `night` (the brass moons) and `seen` (the finales of 도감) beside it: an older line without them reads as none; the lessons have a key of their own. Blocked or broken storage plays on with an empty book. A page that was thrown away comes back to the last breather (RUN_KEY); a run saved by another version is not picked up.
-import { STAGE_COUNT } from './text.js';
+import { STAGE_COUNT, STAGES } from './text.js';
 import { FORMS } from './recipes.js';
 export const KEY = 'acorn-guard-v5-v1', TOLD_KEY = 'acorn-guard-v5-told', RUN_KEY = 'acorn-guard-v5-run';
 // The run that waits: the last breather of the stage that was being played, the very point '다시' goes back to after a loss (sim.retryPoint()).
 const VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '';
-const aRun = r => r && r.v === VERSION && r.stage >= 1 && r.stage <= STAGE_COUNT && r.wave > 1 && r.data?.v5?.stage === r.stage ? r : null;
+const aRun = r => r && r.v === VERSION && STAGES[r.stage - 1] && r.wave > 1 && r.data?.v5?.stage === r.stage ? r : null;
 const clean = raw => {
   const out = { v: 1, stages: {}, night: {}, seen: {} };
   for (let n = 1; n <= STAGE_COUNT; n++) {

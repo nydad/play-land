@@ -2,6 +2,7 @@ import { CHAPTERS } from './data/chapters.js';
 import { rulesOf } from './data/campaigns.js';
 import { createSim } from './sim/index.js';
 import { createUI } from './ui/index.js';
+import { createShell } from './ui/v5/shell.js';
 import { makeMvpBook, records, paceOf, springRecords, endlessOpen } from './ui/share.js';
 import { createAudio } from './audio/index.js';
 import { practiceSim } from './game/practice.js';
@@ -25,7 +26,7 @@ function boot() {
   const chapter = Math.trunc(bounded(params.get('chapter'), 1, 1, CHAPTERS.length));
   const testSpeed = bounded(params.get('speed'), 1, 0.05, 60);
   // The trial keeps one seed, so a second try meets the same stage.
-  const seed = () => TRIAL ? 1 : bounded(params.get('seed'), crypto.getRandomValues(new Uint32Array(1))[0], 0, 0xffffffff) >>> 0;
+  const seed = () => TRIAL === 'hoard' ? 1 : bounded(params.get('seed'), crypto.getRandomValues(new Uint32Array(1))[0], 0, 0xffffffff) >>> 0;
   const canvas = document.getElementById('game');
   const cover = document.getElementById('loading');
   const controls = document.getElementById('ui');
@@ -48,7 +49,7 @@ function boot() {
     const active = !paused && !onTitle;
     audio.setSettings({ sound: settings.sound, music: settings.music && active });
   }
-  const ui = createUI(document.getElementById('ui'), {
+  const front = createUI(document.getElementById('ui'), {
     // 3.2.1 the admin acorns come from the settings sheet over a paused game.
     onCommand(command) { if (sim && (!paused || command.type === 'adminMoney') && !onTitle && !entering) return sim.cmd(command); },
     onMenu: menu,
@@ -69,8 +70,18 @@ function boot() {
     getEndlessSave: endlessSaveInfo,
     mvp,
     worldToScreen: (x, y, z) => view.worldToScreen(x, y, z),
+    onHome: TRIAL === 'hoard' ? undefined : () => title(),
   });
-  ui.setLogo('./logo.webp');
+  // 5.0.0: the v5 screens in front of the old HUD (ui/v5/shell.js). `ui` answers for whichever of the two is up.
+  const ui = createShell(front, document.getElementById('ui'), {
+    settings: front.settings, onSetting: front.setting, disabled: disableSaving && TRIAL !== 'v5',
+    onCommand(command) { if (sim && !paused && !onTitle && !entering) return sim.cmd(command); },
+    onMenu: menu, getSim: () => sim, isBot: () => !!bot,
+    worldToScreen: (x, y, z) => view?.worldToScreen(x, y, z),
+    onPreview(card) { if (view?.setPlan) view.setPlan(card); else view?.setBuildPreview(card?.plotId ?? null, card?.range ?? 0, card?.family ?? null); redraw = true; },
+    onSideShift(px) { view?.setSideShift(px); },
+  });
+  if (TRIAL !== 'v5') ui.setLogo('./logo.webp'); // the v5 trial has no old title
   const saves = createSaveStore({
     disabled: disableSaving,
     titleVisible: () => onTitle && !entering && cover.hidden && screen()==='title',
@@ -85,7 +96,7 @@ function boot() {
   // A touch activates audio on release in browsers with strict gesture policies.
   window.addEventListener('click', unlock, { capture: true, once: true });
   const overlay = document.querySelector('.ag-overlay');
-  const screen = () => overlay.hidden ? '' : overlay.dataset.screen;
+  const screen = () => ui.active ? ui.screen : overlay.hidden ? '' : overlay.dataset.screen;
   const presses = new WeakMap();
   document.addEventListener('click', e => {
     if (e.target.closest?.('button')) presses.set(e, screen());
@@ -132,7 +143,8 @@ function boot() {
     } : null, endless: { unlocked: endlessUnlocked || !!forest, save: forest },
       spring: springSaveInfo(), winterDone: Object.values(bests).some(row => row.total !== null) };
   }
-  function title() {
+  // to: '' the 5.0.0 title, 'stages' its stage list, 'past' the old campaigns' title.
+  function title(to = '') {
     startRequest++;
     entering=false;cover.hidden=true;controls.inert=false;
     saves.setRunning(false);
@@ -141,7 +153,7 @@ function boot() {
     sim = bot = null;
     document.body.classList.remove('quick-resume');
     soundSettings();
-    ui.showTitle(titleData());
+    if (to === 'past') ui.showPast(titleData()); else ui.showTitle(titleData(), to || undefined);
   }
   function deliver() {
     const events = sim.drainEvents();
@@ -150,10 +162,10 @@ function boot() {
     view.handle(events);
     ui.handle(events);
     if (!paused) audio.handle(events, sim.state);
-    saves.persist(sim, events, mvp.archive);
+    if (!ui.active) saves.persist(sim, events, mvp.archive);
     return true;
   }
-  async function enter(next,request) {
+  async function enter(next,request,v5=false) {
     entering=true;
     sim = next;
     // 3.4.0: the endless forest has a board of its own (sim.map); the first time it is shown the view paints its lanes, so the cover stays up.
@@ -171,10 +183,10 @@ function boot() {
     bot = botSkill ? createBot(sim, { skill: botSkill }) : null;
     if (bot) sim.cmd({type:'autoBuild',on:false});
     paused = onTitle = false;
-    saves.setRunning(!sim.state.run.practice, slotOf(sim.state));
+    if (v5) saves.setRunning(false); else saves.setRunning(!sim.state.run.practice, slotOf(sim.state));
     document.body.classList.remove('quick-resume');
     // 4.0.0 봄 잔치: whether the endless forest is open as the run starts (the 2부 festival's last card says whether this run opened it).
-    ui.hideTitle({ endlessOpen: endlessOpen(records(), springRecords()) });
+    ui.hideTitle({ v5, endlessOpen: endlessOpen(records(), springRecords()) });
     ui.setPaused(false);
     initView();
     soundSettings();
@@ -188,7 +200,7 @@ function boot() {
     entering=false;cover.hidden=true;controls.inert=false;
     redraw=true;held=false;
     last = performance.now();
-    if (sim.state.run.practice) ui.toast('연습 판이에요');
+    if (sim.state.run.practice && !v5) ui.toast('연습 판이에요');
     if (document.hidden) pause(true, true);
   }
   // v2.1.1: one difficulty again (보통); the start screen no longer offers a choice. A save from v2.1.0 keeps the
@@ -197,13 +209,19 @@ function boot() {
   function fresh(slot, fromChapter) {
     const request=++startRequest, mode = slot === 'endless' ? 'endless' : 'story';
     // holdIntro: a chapter starts when the player confirms its briefing; a bot runs unattended.
-    const options = { seed: seed(), runId: newRunId(), difficulty: 'normal', mode, campaign: TRIAL ? 'hoard' : slot === 'spring' ? 'spring' : 'winter', manualUpgrade: true, nearTowers: true, autoBuild: false, holdIntro: !botSkill,
+    const options = { seed: seed(), runId: newRunId(), difficulty: 'normal', mode, campaign: TRIAL === 'hoard' ? 'hoard' : slot === 'spring' ? 'spring' : 'winter', manualUpgrade: true, nearTowers: true, autoBuild: false, holdIntro: !botSkill,
       practice: params.has('chapter') || botRun || dockTouched || speed !== 1 };
     const next = !TRIAL && slot === 'story' && fromChapter ? practiceSim(fromChapter, options) : createSim(options);
     // The trial's rules are read once: every later try starts at once.
     if (TRIAL && tried) next.cmd({ type: 'skipIntro' });
     tried = true;
     return enter(next, request);
+  }
+  // 5.0.0: one stage of the v5 campaign, one run. What is kept is the stage's medals (ui/v5/progress.js), never the run.
+  function startV5(stage) {
+    const request = ++startRequest, n = Math.trunc(bounded(stage, 1, 1, 5));
+    return enter(createSim({ campaign: 'v5', stage: n, seed: seed(), runId: newRunId(), difficulty: 'normal', manualUpgrade: true, nearTowers: true, autoBuild: false, holdIntro: !botSkill,
+      practice: botRun || dockTouched || speed !== 1 }), request, true);
   }
   // 3.2.2 관리자 모드 (owner: "admin 모드에 stage를 숫자를 넣어서 그만큼 넘어가는 것도 만들어줘"): a new story run that opens at `stage`
   // on that stage's practice board (the towers, cards and acorns a good run has by then, as ?chapter=N shows), but saved like any run and
@@ -262,7 +280,7 @@ function boot() {
     await fresh(mode, params.has('chapter') ? chapter : undefined);
   }
   function pause(on, quick = false) {
-    if (onTitle || paused === on || (on && sim?.state.phase === 'victory')) return;
+    if (onTitle || paused === on || (on && (ui.waiting || sim?.state.phase === 'victory'))) return;
     document.body.classList.toggle('quick-resume', on && quick);
     ui.setPaused(on);
     paused = on;
@@ -278,13 +296,15 @@ function boot() {
       case 'continue': void startRun('story', true); break;
       case 'endless': void startRun('endless', message.resume); break;
       case 'spring': void startRun('spring', !!message.resume); break;
+      case 'v5': void startV5(message.stage); break;
+      case 'past': if (!TRIAL) title('past'); break;
       case 'restart': void startRun(sim ? slotOf(sim.state) : 'story', false); break;
       case 'jump': if (!TRIAL) void jumpTo(message.stage); break;
       case 'adminBoard': if (!TRIAL) void adminBoard(); break;
       case 'replayFinale': if (sim?.state.phase === 'victory') view?.replayFinale?.(); break;
       case 'pause': pause(true); break;
       case 'resume': pause(false); break;
-      case 'title': if (TRIAL) void fresh('story'); else title(); break;
+      case 'title': if (TRIAL === 'hoard') void fresh('story'); else title(message.to); break;
       case 'hub': if (PLAY_LAND) void backToHub(); break;
       // The UI shares in the original click handler to retain transient activation.
     }
@@ -330,6 +350,7 @@ function boot() {
       practice();
       return fresh('story', Math.trunc(bounded(n, 1, 1, CHAPTERS.length)));
     },
+    v5(n) { practice(); return startV5(n); },
     speed(n) { practice(); speed = bounded(n, speed, 0.05, 60); return speed; },
     async bot(on, skill) {
       practice();
@@ -361,7 +382,7 @@ function boot() {
         ui.measure?.();
         // The player's play speed (settings.pace, 2 only in admin mode) multiplies the test speed; only the latter marks practice.
         const pace = paceOf(settings);
-        let dt = paused ? 0 : realDt * view.timeScale() * speed * pace;
+        let dt = paused ? 0 : realDt * view.timeScale() * speed * pace * (ui.timeScale?.(realDt) ?? 1);
         // A bot playing at real speed has the same recovery budget as a player.
         // Explicit accelerated practice still advances the requested test clock.
         if (speed===1) dt=Math.min(dt,(Math.ceil(2*pace)+1)*DT);
@@ -379,7 +400,7 @@ function boot() {
           } while (remaining > 1e-9);
         }
         const events=deliver();
-        const still=paused || screen()==='perk' || (briefing && !view.introAnimating());
+        const still=paused || screen()==='perk' || screen()==='risk' || (briefing && !view.introAnimating());
         const draw=!still || !held || redraw || events;
         if (draw) view.update(sim.state,still?0:dt,still?0:realDt,still?0:frameTime,sim.fields);
         ui.update(sim.state, realDt, draw);
@@ -390,11 +411,13 @@ function boot() {
       saves.retry();
     } catch (error) { crash(error); }
   }
-  if (!TRIAL) title();
+  if (TRIAL !== 'hoard') title();
   // Fetch the optional view after the title has had a paint; create the GPU context on entry.
   requestAnimationFrame(()=>setTimeout(()=>loadView().catch(()=>{}),0));
   // 3.8.0: ?campaign=spring starts a 2부 bot run (not saved, as every bot run).
-  if (TRIAL) void fresh('story');
+  // 5.0.0: ?campaign=v5&stage=n opens a v5 stage straight away, on the dev server or for a bot.
+  if (TRIAL === 'hoard') void fresh('story');
+  else if (params.get('campaign') === 'v5' && (botRun || import.meta.env?.DEV)) void startV5(params.get('stage'));
   else if (botRun || params.has('chapter')) void fresh(botRun && params.get('campaign') === 'spring' ? 'spring' : 'story', params.has('chapter') ? chapter : undefined);
   if (!document.hidden) raf=requestAnimationFrame(frame);
 }

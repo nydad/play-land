@@ -37,6 +37,7 @@ const modules={
   './ui/share.js':{makeMvpBook:()=>({}),records:()=>({}),springRecords:()=>({}),endlessOpen:()=>false,paceOf:s=>s.admin&&s.pace===2?2:1},
   './game/save.js':{createSaveStore:()=>({readEntry:()=>null,retry:noop,setRunning:noop,persist:noop}),slotOf:()=>'story',springSlot:()=>null},
   './audio/index.js':{createAudio:()=>({setSettings:noop,hush:noop,handle:noop,update:noop})},
+  './ui/v5/shell.js':{createShell:front=>front},
   './ui/index.js':{createUI:(root,hooks)=>{uiHooks=hooks;menu=hooks.onMenu;hooks.onSettings(settings);return ui;}},
 };
 function link(key) {

@@ -148,7 +148,7 @@ const SKELETON=`
   </div>
 </div>`;
 
-export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,worldToScreen,getEndlessSave,onCrateResult,onSlotLand,onBuildPreview,onTrayShift,onRecommend,
+export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,worldToScreen,getEndlessSave,onCrateResult,onSlotLand,onBuildPreview,onTrayShift,onRecommend,onHome,
   mvp=makeMvpBook()}) {
   root.innerHTML=SKELETON;
   pressFeedback(root);
@@ -400,9 +400,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   }
   const tray=makeTray(trayNode,state,command,onBuildPreview,text=>enqueue(text,'','target','toast',{duration:2200}),starReels);
   const tally=makeTally(),hoard=()=>hoardOf(state());
-  const screens=makeScreens(find('overlay'),game,{tally,state,settings,command,menu,setting,mvp,getEndlessSave,finishStars:panel=>starReels.finishOn(panel),clear:()=>{input.clear();tray.close();},toast,
+  const screens=makeScreens(find('overlay'),game,{home:onHome,tally,state,settings,command,menu,setting,mvp,getEndlessSave,finishStars:panel=>starReels.finishOn(panel),clear:()=>{input.clear();tray.close();},toast,
     checkpoints:()=>getSim()?.checkpoints,endlessRecord:()=>record});
-  const input=makeInput(find('joy'),()=>showingTitle || paused || !state() || screens.blocked(),key=>shortcut(key),e=>screens.key(e),source=>tray.cancelSell(source));
+  const input=makeInput(find('joy'),()=>showingTitle || paused || !state() || screens.blocked(),key=>shortcut(key),e=>{if(!root.classList.contains('v5')) screens.key(e);},source=>tray.cancelSell(source));
   function setOverview(on) {
     overview=on;onOverview(on);
     map.setAttribute('aria-pressed',String(overview));
@@ -1241,5 +1241,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     handle(events);
     bossHud.land();clock.force('hud');
   }
-  return {move:input.move,measure:world.measureKeep,update,handle,land,showTitle,updateTitle:screens.updateTitle,presentTitleNotice:screens.presentTitleNotice,hideTitle,setPaused,toast,storageFailed,setLogo:screens.setLogo};
+  return {move:input.move,measure:world.measureKeep,update,handle,land,showTitle,updateTitle:screens.updateTitle,presentTitleNotice:screens.presentTitleNotice,hideTitle,setPaused,toast,storageFailed,setLogo:screens.setLogo,
+    // 5.0.0: the v5 screens share these settings (ui/v5/shell.js).
+    settings,setting};
 }

@@ -9,6 +9,8 @@ This build bundles the following open-source software.
 | postprocessing | 6.39.5 | Zlib | 후처리(블룸·SMAA·톤매핑 등) |
 | n8ao | 2.0.1 | ISC (패키지 정보) / CC0 1.0 (LICENSE 파일) | 앰비언트 오클루전 |
 | Jua 글꼴 | — | SIL Open Font License 1.1 | 화면 글. `public/jua.woff2`로 함께 배포하고 전문은 `public/Jua-OFL.txt` |
+| Hahmlet | @fontsource/hahmlet 6.0.1 | SIL Open Font License 1.1 | 5.0.0 화면의 제목. 쓰는 글자만 남겨 `Acorn Title`로 이름을 바꾼 `src/ui/v5/fonts/title-700.woff2`, 온 글꼴은 `art-src/fonts/`, 전문은 `public/Hahmlet-OFL.txt` |
+| IBM Plex Sans KR | @fontsource/ibm-plex-sans-kr 6.0.1 | SIL Open Font License 1.1 | 5.0.0 화면의 글과 숫자. 쓰는 글자만 남겨 `Acorn Text`로 이름을 바꾼 `src/ui/v5/fonts/text-*.woff2`(예약된 이름 Plex를 쓰지 않는다), 온 글꼴은 `art-src/fonts/`, 전문은 `public/IBMPlexSansKR-OFL.txt` |
 
 Vite 6.4.5(MIT), Playwright 1.64.1(Apache-2.0)은 빌드와 검사에만 쓴다.
 

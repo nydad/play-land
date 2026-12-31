@@ -82,7 +82,7 @@ const rowOf = (family, form) => form ? V5_FORMS[form].row : V5_TOWERS[family].ba
 export function v5Model(c, family, form, reach, { reso = false, aim = 0, stretch = 0, lines = 0 } = {}) {
   // A1: 산 줄이 없는 완성형은 새 능력과 공명이 쉰다. 줄마다 공격 초소는 피해가, 분수와 허수아비는 박자가 는다.
   const f = V5_TOWERS[family], def = form ? V5_FORMS[form] : null, b = rowOf(family, form), last = def?.stage === 3, awake = last && lines > 0, ab = !last || awake ? def?.ability ?? null : null, on = reso && awake ? def.reso : null;
-  const power = last ? 1 + c.rules.v5.linePower * lines : 1, beat = f.kind === 'support' ? power : 1, hard = f.kind === 'support' ? 1 : power;
+  const power = last ? c.rules.v5.lineBase * (1 + c.rules.v5.linePower * lines) : 1, beat = f.kind === 'support' ? power : 1, hard = f.kind === 'support' ? 1 : power;
   const damage = hard * (b.dmg ?? b.sting ?? b.beam?.base ?? 0), level = def?.stage ?? 1, prey = on?.groundPrey ? { ...b.prey, swarm: on.groundPrey } : b.prey ?? null;
   return {
     id: def?.look ?? null, form, level, reso: on, cap: c.rules.v5.cap[level - 1], dtype: def?.dtype ?? f.dtype, air: f.air || !!on?.air, dmg: damage,

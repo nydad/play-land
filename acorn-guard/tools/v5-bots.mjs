@@ -7,18 +7,22 @@ import { V5_TOWERS, V5_FORMS } from '../src/data/v5/towers.js';
 export const DT = 1 / 30;
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
-// roll: 'early' 지나는 놈이 여섯이면 굴린다, 'late' 우두머리가 지날 때(아니면 곳간 45 아래에서), false 안 쓴다. fell: 'E' | 'W', 없으면 초소가 얇은 쪽을 막는다. mound: 두더지 왕을 흙더미에서 막는다.
+// roll: 'early' 지나는 놈이 여섯이면 굴린다, 'late' 우두머리가 지날 때(아니면 곳간 45 아래에서), false 안 쓴다. fell: 'E' | 'W', 없으면 초소가 얇은 쪽을 막는다. mound: 두더지 왕을 흙더미에서 막는다. guard: 예고를 보고 받아친다 (돌진과 가시밭 앞에 꿀, 앉은 까마귀 왕 밑의 바위).
+// vary, night: 바뀐 판과 밤. log.steps는 script()가 그대로 되풀이할 수 있는 차례다.
 // think(s, sim, bag): 다음 할 일 하나 { plotId, cmd } 또는 null. 기다리는 동안 대장은 도둑을 쫓거나 초소를 받친다.
-export function play({ stage, seed = 1, think, skills = true, chase = true, early = false, risk = 0, roll = 'early', fell = null, mound = false, limit = 900, data = null, watch = null }) {
-  const sim = createSim({ campaign: 'v5', stage, seed, nearTowers: true, manualUpgrade: true, autoBuild: false, holdIntro: false, data });
+export function play({ stage, seed = 1, think, skills = true, chase = true, early = false, risk = 0, roll = 'early', fell = null, mound = false, guard = false, vary = 0, night = false, limit = 900, data = null, watch = null }) {
+  const sim = createSim({ campaign: 'v5', stage, seed, nearTowers: true, manualUpgrade: true, autoBuild: false, holdIntro: false, data, vary, night });
   const s = sim.state, bag = { rand: rng(seed * 7919 + stage), plots: new Map(s.plots.map(p => [p.id, p])), links: new Map() };
   for (const p of s.plots) bag.links.set(p.id, []);
   for (const [a, b] of s.links) { bag.links.get(a).push(b); bag.links.get(b).push(a); }
-  const log = { stage, seed, branchCan: null, branchAt: null, finaleWave: null, finales: 0, resos: 0, lostOrdinary: 0, lostBoss: 0, spilled: 0, sets: [], thieves: 0, back: 0, spent: 0, forms: [], rejects: {}, waveBarn: [] };
+  const log = { stage, seed, branchCan: null, branchAt: null, finaleWave: null, finales: 0, resos: 0, lostOrdinary: 0, lostBoss: 0, spilled: 0, sets: [], steps: [], open: 0, thieves: 0, back: 0, spent: 0, forms: [], rejects: {}, waveBarn: [] };
   sim.cmd({ type: 'skipIntro' });
-  let job = null, next = 0, target = null, stuck = 0, side = 1, last = [0, 0];
+  let warned = null, job = null, next = 0, target = null, stuck = 0, side = 1, last = [0, 0];
   for (let tick = 0; s.phase !== 'lost' && s.phase !== 'chapterClear' && s.t < limit; tick++) {
     if (log.branchCan === null && s.towers.some(t => t.level === 1 && s.money >= Math.min(...Object.values(V5_TOWERS[t.type].forms).filter(f => f.stage === 2).map(f => f.cost)))) log.branchCan = s.t;
+    // 돌진이나 가시밭이 시작한 바로 뒤 손이 닿으면 꿀단지를 던진다.
+    const hit = guard && warned && s.t < warned.until ? s.enemies.find(x => x.id === warned.id) : null;
+    if (hit && !s.hero.honeyCd && s.t >= warned.at && Math.hypot(hit.x - s.hero.x, hit.z - s.hero.z) < 5.5) sim.cmd({ type: 'honey', targetId: hit.id });
     if (s.t >= next) {
       next = s.t + 1;
       if (s.risk?.kind === 'pines') sim.cmd({ type: 'fell', side: fell ?? weakSide(s, sim.map, bag) });
@@ -28,7 +32,7 @@ export function play({ stage, seed = 1, think, skills = true, chase = true, earl
       if (job && job.idle) job = null;
       if (skills && s.phase === 'wave') {
         const near = s.enemies.filter(e => Math.hypot(e.x - s.hero.x, e.z - s.hero.z) < 6).length;
-        if (!s.hero.honeyCd && (near >= 5 || s.bosses.length && near)) sim.cmd({ type: 'honey' });
+        if (!s.hero.honeyCd && !(guard && s.bosses.length) && (near >= 5 || s.bosses.length && near)) sim.cmd({ type: 'honey' });
         if (s.hero.ultReady && s.hero.logPreview && (s.hero.logPreview.boss || s.hero.logPreview.count >= 4)) sim.cmd({ type: 'ult' });
       }
       if (early && s.wave.canCall && s.wave.nextIn !== null && s.phase === 'countdown' && !job) sim.cmd({ type: 'callWave' });
@@ -45,6 +49,7 @@ export function play({ stage, seed = 1, think, skills = true, chase = true, earl
         }
       }
     }
+    if (hit && !s.hero.honeyCd) target = { x: hit.x, z: hit.z, r: 3 };
     if (job) { const p = bag.plots.get(job.plotId); target = { x: p.x, z: p.z, r: 1.6 }; }
     if (mound && s.set?.state === 'open' && s.enemies.some(e => e.type === 'moleking' && e.pathId === 'E' && e.d > 22 && e.d < 48)) target = { x: s.set.x, z: s.set.z, r: 1 };
     if (target) {
@@ -59,6 +64,7 @@ export function play({ stage, seed = 1, think, skills = true, chase = true, earl
     if (job && s.hero.padPlotId === job.plotId) {
       const out = sim.cmd({ ...job.cmd, plotId: job.plotId });
       if (!out.ok) log.rejects[out.reason] = (log.rejects[out.reason] ?? 0) + 1;
+      if (out.ok && (job.cmd.type === 'build' || job.cmd.type === 'evolve')) log.steps.push([job.plotId, job.cmd.family ?? job.cmd.form]);
       job.done?.(out); job = null; next = Math.min(next, s.t + 0.5);
     }
     sim.step(DT);
@@ -71,7 +77,9 @@ export function play({ stage, seed = 1, think, skills = true, chase = true, earl
       else if (e.type === 'set') log.sets.push(e.state + (e.side ?? ''));
       else if (e.type === 'bossDown') (log.bossLife ??= []).push(Math.round(s.t - log.bossAt[e.id]));
       else if (e.type === 'spawn' && e.boss) (log.bossAt ??= {})[e.id] = s.t;
-      else if (e.type === 'bossPhase' && e.phase === 2) log.phase2 = true;
+      else if (e.type === 'bossPhase' && (e.phase === 2 || e.move === 'ram' || e.move === 'tunnel')) log.phase2 = true;
+      else if (e.type === 'bossOpen') log.open++;
+      else if (e.type === 'bossTell' && e.line && (e.move === 'charge' || e.move === 'thorns')) warned = { id: e.id, at: s.t + e.t + 0.1, until: s.t + e.t + 2.2 };
       else if (e.type === 'waveClear') log.waveBarn.push(Math.round(s.barn.hp));
       watch?.(e, s, sim);
     }
@@ -85,7 +93,9 @@ export function play({ stage, seed = 1, think, skills = true, chase = true, earl
 const legGap = (e, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], len = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((e.x - a[0]) * dx + (e.z - a[1]) * dz) / len)); return Math.hypot(e.x - a[0] - t * dx, e.z - a[1] - t * dz); };
 function rollNow(s, how) {
   const way = V5_STAGES[s.stage5 - 1].set.way, near = s.enemies.filter(e => e.hp > 0 && !e.flying && !e.hidden && legGap(e, way.at(-2), way.at(-1)) < 3.5), boss = near.some(e => e.boss);
-  return boss || near.length >= 6 && (how === 'early' ? s.wave.latestIndex >= 3 : s.barn.hp < 45);
+  // 바위는 앉은 까마귀 왕 밑에서 굴린다.
+  const seat = s.enemies.some(e => e.type === 'crowking' && !e.flying && Math.hypot(e.x - s.set.x, e.z - s.set.z) < 1);
+  return seat || boss || near.length >= 6 && (how === 'early' ? s.wave.latestIndex >= 3 : s.barn.hp < 45);
 }
 // 소나무: 초소가 덜 보는 쪽을 막는다.
 function weakSide(s, map, bag) {
@@ -129,21 +139,27 @@ export function cover(map, p) {
 
 // 생각하는 봇. families: 쓸 종류. forms: { 종류: [2단, 3단] }를 정해 줄 수도 있다. linkedOnly false면 이음을 안 본다.
 //   다음 두 웨이브의 위협과 길을 보고, 1단을 넓히다가 진화하고, 완성형은 이은 짝을 찾아 세운다.
-export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = 'good', useLinks = true, evolveOk = true, finaleOk = true, maxFinales = 9, wide = null, g2 = 1.7, g3 = 5, lot = 0.55, slip = 0 } = {}) {
+export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = 'good', useLinks = true, evolveOk = true, finaleOk = true, maxFinales = 9, wide = null, g2 = 1.7, g3 = 5, lot = 0.55, slip = 0, local = 0, spare = 0.6 } = {}) {
   return (s, sim, bag) => {
     const map = sim.map, w = s.wave, threat = {}, road = {};
     const see = (rows, k) => { for (const r of rows ?? []) for (const [enemy, n] of Object.entries(r.counts ?? {})) { const v = VALUE[enemy] * n * k; for (const tag of TAGSOF[enemy]) threat[tag] = (threat[tag] ?? 0) + v; road[r.pathId] = (road[r.pathId] ?? 0) + v; } };
     see(w.preview, 1); see(w.preview2, 0.8);
+    const near5 = {}; const seeRoad = (rows, k) => { for (const r of rows ?? []) for (const [enemy, n] of Object.entries(r.counts ?? {})) for (const tag of TAGSOF[enemy]) (near5[r.pathId] ??= {})[tag] = (near5[r.pathId][tag] ?? 0) + VALUE[enemy] * n * k; };
+    seeRoad(w.preview, 1); seeRoad(w.preview2, 0.8);
     const total = Object.values(road).reduce((a, b) => a + b, 0) || 1, all = Object.values(threat).reduce((a, b) => a + b, 0) || 1;
     // 이미 세운 초소가 길마다 답한 몫.
-    const held = {}, answered = {};
+    const held = {}, answered = {}, met = {};
     for (const t of s.towers) {
       const def = t.form ? V5_FORMS[t.form] : V5_TOWERS[t.type], c = cover(map, bag.plots.get(t.plotId)), weight = t.level === 1 ? 1 : t.level === 2 ? 2.8 : 7.5;
       map.paths.forEach((p, i) => { if (c[i] > 5) held[p.id] = (held[p.id] ?? 0) + weight * c[i] / 20; });
-      for (const tag of def.beats) answered[tag] = (answered[tag] ?? 0) + weight;
+      for (const tag of def.beats) { answered[tag] = (answered[tag] ?? 0) + weight; map.paths.forEach((p, i) => { (met[p.id] ??= {})[tag] = (met[p.id][tag] ?? 0) + weight * Math.min(1.5, c[i] / 15); }); }
     }
-    const need = tag => (threat[tag] ?? 0) / all * 8 / (1 + (answered[tag] ?? 0));
-    const fit = def => def.beats.reduce((n, tag) => n + need(tag), 0.6) - def.loses.reduce((n, tag) => n + 0.25 * need(tag), 0) - (def.air === false && threat.flying ? 0.15 : 0);
+    // 길마다 그 위협에 아직 답이 없는 몫. local은 길을 가리는 몫.
+    const need = (tag, p) => {
+      const wide = (threat[tag] ?? 0) / all * 8 / (1 + (answered[tag] ?? 0)); if (!local) return wide;
+      const c = cover(map, p); return (1 - local) * wide + local * map.paths.reduce((n, path, i) => n + Math.min(1.5, c[i] / 15) * (near5[path.id]?.[tag] ?? 0) / all * 8 / (1 + (met[path.id]?.[tag] ?? 0)), 0);
+    };
+    const fit = (def, p) => def.beats.reduce((n, tag) => n + need(tag, p), 0.6) - def.loses.reduce((n, tag) => n + 0.25 * need(tag, p), 0) - (def.air === false && threat.flying ? 0.15 : 0);
     const place = p => cover(map, p).reduce((n, len, i) => { const id = map.paths[i].id; return n + len / 20 * (0.15 + (road[id] ?? 0) / total) / (0.4 + 0.35 * (held[id] ?? 0)); }, 0);
     // 길 하나에 초소 둘 몫은 있어야 완성형을 바란다.
     const thin = map.paths.some(p => (road[p.id] ?? 0) > 0.12 * total && (held[p.id] ?? 0) < 2);
@@ -157,7 +173,7 @@ export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = '
           if (row.stage === 3 && (!finaleOk || s.towers.filter(x => x.level === 3).length >= maxFinales)) continue;
           const def = V5_FORMS[row.id], last = def.stage === 3 ? def : Object.values(V5_TOWERS[t.type].forms).find(f => f.from === def.id), pal = useLinks && linked(s, bag, p.id).some(o => o.type === last.partner);
           const gain = (def.stage === 3 ? g3 : g2) * (thin && def.stage === 3 ? 0.6 : 1);
-          acts.push({ plotId: p.id, cost: row.cost, score: gain * fit(def) * (0.35 + place(p)) * (pal ? 1.3 : 1) / row.cost * 100, cmd: { type: 'evolve', form: row.id } });
+          acts.push({ plotId: p.id, cost: row.cost, score: gain * fit(def, p) * (0.35 + place(p)) * (pal ? 1.3 : 1) / row.cost * 100, cmd: { type: 'evolve', form: row.id } });
         }
       } else if (s.towers.length < max && p.open) {
         const near = linked(s, bag, p.id);
@@ -167,7 +183,7 @@ export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = '
           const friend = useLinks && near.some(n => Object.values(V5_TOWERS[n.type].forms).some(x => x.partner === o.family && x.stage === 3) || Object.values(f.forms).some(x => x.partner === n.type));
           const lots = s.towers.length >= (wide ?? 3 + map.paths.length) ? lot : 1, spot = sites === 'bad' ? 1 / (0.2 + place(p)) * 0.4 : place(p);
           if (support && s.towers.filter(t => V5_TOWERS[t.type].kind === 'support').length * 3 >= s.towers.length) continue;
-          acts.push({ plotId: p.id, cost: o.cost, score: fit(f) * spot * lots * (mix ? 1.15 : 1) * (friend ? 1.2 : 1) / o.cost * 100 * (support ? 0.5 : 1), cmd: { type: 'build', family: o.family } });
+          acts.push({ plotId: p.id, cost: o.cost, score: fit(f, p) * spot * lots * (mix ? 1.15 : 1) * (friend ? 1.2 : 1) / o.cost * 100 * (support ? 0.5 : 1), cmd: { type: 'build', family: o.family } });
         }
       }
     }
@@ -180,12 +196,22 @@ export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = '
       if (bag.board !== board) { bag.board = board; bag.want = bag.rand() < slip ? all[Math.floor(bag.rand() * Math.min(all.length, 24))] : null; if (bag.want) bag.want = { plotId: bag.want.plotId, key: JSON.stringify(bag.want.cmd) }; }
       if (bag.want) best = all.find(a => a.plotId === bag.want.plotId && JSON.stringify(a.cmd) === bag.want.key) ?? best;
     }
+    // 비싼 것을 기다리느라 노는 돈은 살 수 있는 것 가운데 그럴듯한 것에 쓴다.
+    if (slip < 0.3 && spare && best.cost > s.money * 1.6) { const sure = acts.find(a => a.cost <= s.money && a.score > spare * best.score); if (sure) best = sure; }
     return best.cost <= s.money ? best : null;
   };
 }
 const TAGSOF = { mouse: [], weasel: ['fast'], ant: ['swarm'], soldierAnt: ['armored'], snail: ['armored'], raccoon: [], mole: ['hidden'], crow: ['flying'], bat: ['flying'], beetle: ['armored'], hedgehog: ['fast'], ladybug: [], boar: ['tank'], crowking: ['tank', 'flying'], moleking: ['tank', 'hidden'], hedgeking: ['tank'], antking: ['tank', 'armored'], bear: ['tank', 'armored'] };
 const VALUE = { mouse: 48, weasel: 52, ant: 13, soldierAnt: 95, snail: 150, raccoon: 190, mole: 95, crow: 80, bat: 22, beetle: 400, hedgehog: 150, ladybug: 90, boar: 1500, crowking: 1800, moleking: 2000, hedgeking: 2500, antking: 2800, bear: 3500 };
 
+// 완성형을 열자마자 이은 이웃을 파는 봇.
+export function seller(opt) {
+  const think = planner(opt), done = new Set();
+  return (s, sim, bag) => {
+    for (const t of s.towers) if (t.level === 3) for (const o of linked(s, bag, t.plotId)) if (o.level < 3 && !done.has(o.id)) return { plotId: o.plotId, cmd: { type: 'sell' }, done: () => done.add(o.id) };
+    return think(s, sim, bag);
+  };
+}
 // 아무거나: 아무 터에 아무 종류, 아무 갈래. 돈이 되는 것 가운데 하나를 1초마다 고른다.
 export function wild({ families = Object.keys(V5_TOWERS) } = {}) {
   return (s, sim, bag) => {

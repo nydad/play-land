@@ -2,13 +2,13 @@
 const freeze = Object.freeze;
 export const V5_RULES = freeze({
   // §1-4 같은 종류 n번째 초소의 1단 값, 팔 때 돌려받는 몫, 다 돌려받는 무르기 시간(초).
-  copies: freeze([0.8, 1, 1.15, 1.3, 1.45, 1.6]), refund: 0.9, refundFinale: 0.7, undo: 4,
-  // A1 완성형은 산 줄(다른 종류 2단 이상과 이은 줄) 하나마다 힘이 이만큼 는다, 셋까지. 하나도 없으면 새 능력과 공명이 쉰다.
-  linePower: 0.15, lineMax: 3,
+  copies: freeze([0.8, 1, 1.15, 1.35, 1.7, 2.2, 2.8]), refund: 0.9, refundFinale: 0.7, undo: 4,
+  // A1 완성형은 산 줄(다른 종류 2단 이상과 이은 줄) 하나마다 힘이 이만큼 는다, 셋까지. 하나도 없으면 새 능력과 공명이 쉰다. lineBase: 완성형의 바탕 힘. 두 초소에 다 거는 놀이를 누른다.
+  lineBase: 0.85, linePower: 0.15, lineMax: 3,
   // §1-1 한 단계에 드는 값(1단 값의 배수): 누적 1 : 2.6 : 7.
   stages: freeze([1, 1.6, 4.4]),
   // §1-5 상성의 바닥과 꼭대기, 폭발을 온전히 맞는 마릿수(단계마다)와 그 뒤의 몫.
-  floor: 0.35, ceil: 2.2, cap: freeze([6, 8, 10]), spill: 0.4,
+  floor: 0.35, ceil: 2.2, cap: freeze([6, 8, 10]), spill: 0.15,
   // §1-6 도둑: 돌아가는 걸음, 대장이 도둑에게 주는 피해, 왕관 쓴 놈의 자루.
   homePace: 1.6, heroHome: 3, eliteSack: 2, eliteHp: 3,
   // §1-10 대장: 서 있어야 하는 초, 닿는 거리, 빨라지는 몫, 던지기 피해, 꿀단지 대기 배수.

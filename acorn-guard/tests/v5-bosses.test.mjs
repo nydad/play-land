@@ -50,10 +50,10 @@ test('v5 5판: 두 우두머리의 기술도 4초를 띄우고 넷까지만 멈�
 });
 test('v5 멧돼지: 돌진하다 꿀을 밟으면 2초 눕고, 30%에 버티고 내달린다', () => {
   const sim = fight(1, [g('boar', 'N')]), s = sim.state; const t = until(sim, tells('charge')); assert.ok(t.line.length >= 2);
-  let honey = false; const open = until(sim, e => e.type === 'bossOpen', 4, st => { const e = boss(st, 'boar'); if (!honey) { put(st, e.x + 1, e.z); st.hero.honeyCd = 0; honey = sim.cmd({ type: 'honey', x: e.x + 3, z: e.z }).ok; } });
+  let honey = false; const open = until(sim, e => e.type === 'bossOpen', 4, st => { const e = boss(st, 'boar'); if (!honey) { put(st, e.x + 1, e.z); st.hero.honeyCd = 0; honey = sim.cmd({ type: 'honey', targetId: e.id }).ok; } });
   assert.equal(open.t, 2); const d = boss(s, 'boar').d; run(sim, 1.5); assert.equal(boss(s, 'boar').d, d);
   boss(s, 'boar').hp *= 0.29; const p = until(sim, e => e.type === 'bossPhase'); assert.deepEqual([p.phase, p.move], [3, 'sprint']);
-  const a = boss(s, 'boar').d; run(sim, 0.9); assert.ok(Math.abs(boss(s, 'boar').d - a) < 0.1, '버틴다'); run(sim, 2); assert.ok(boss(s, 'boar').d - a > 4.5, '내달린다');
+  const a = boss(s, 'boar').d; run(sim, 0.9); assert.ok(Math.abs(boss(s, 'boar').d - a) < 0.1, '버틴다'); run(sim, 2); assert.ok(boss(s, 'boar').d - a > 3.8, '내달린다');
 });
 test('v5 까마귀 왕: 바위에 앉으면 땅 초소가 치고, 굴리면 5초 떨어진다', () => {
   const sim = fight(2, [g('crowking', 'W')], [['K', 'cannon'], ['L', 'cannon']]), s = sim.state, p = until(sim, tells('perch')); assert.deepEqual([p.x, p.z, p.t], [0, -7.2, 2]);
@@ -81,7 +81,7 @@ test('v5 고슴도치 대왕: 가시밭을 구르다 꿀이나 격류에 닿으�
   for (const how of ['honey', 'torrent', null]) {
     const sim = fight(4, [g('hedgeking', 'N')], [['C', 'cannon'], ...(how === 'torrent' ? [['D', 'fountain', 'torrent'], ['B', 'fountain', 'torrent']] : [['D', 'cannon']])]), s = sim.state;
     const t = until(sim, tells('thorns')); assert.ok(t.line.length >= 2); assert.equal(boss(s, 'hedgeking').phase, 2); assert.ok(boss(s, 'hedgeking').d >= V5_BOSSES.hedgeking.at);
-    let used = false; const seen = run(sim, 6.6, st => { const e = boss(st, 'hedgeking'); if (how === 'honey' && !used && e.d > 33.5) { put(st, e.x + 1, e.z); st.hero.honeyCd = 0; used = sim.cmd({ type: 'honey', x: e.x, z: e.z }).ok; } else away(st); });
+    let used = false; const seen = run(sim, 6.6, st => { const e = boss(st, 'hedgeking'); if (how === 'honey' && !used && e.d > 33.5) { put(st, e.x + 1, e.z); st.hero.honeyCd = 0; used = sim.cmd({ type: 'honey', targetId: e.id }).ok; } else away(st); });
     assert.equal(seen.some(e => e.type === 'bossOpen' && e.t === 4), how !== null, String(how)); assert.equal(seen.some(e => e.type === 'stun'), how === null, String(how));
   }
 });

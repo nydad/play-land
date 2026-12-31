@@ -53,9 +53,9 @@ test('v5 값: 첫 초소는 싸고 다음은 비싸며, 90%를 돌려받고 곧�
   const sim = start({ money: 5000 }), s = sim.state, seen = [];
   assert.equal(sim.buildOptions('D').find(o => o.family === 'sling').firstDiscount, 0.2);
   for (const plot of ['A', 'B', 'C', 'D', 'E', 'F']) { seen.push(cost(sim, plot, 'sling')); build(sim, plot, 'sling'); }
-  assert.deepEqual(seen, [80, 100, 115, 130, 145, 160]);
-  const money = s.money; sim.cmd({ type: 'sell', plotId: 'F' }); assert.equal(s.money - money, 160, '무르기');
-  stand(sim, 'E'); run(sim, 5); const later = s.money; sim.cmd({ type: 'sell', plotId: 'E' }); assert.equal(s.money - later, Math.floor(145 * 0.9));
+  assert.deepEqual(seen, [80, 100, 115, 135, 170, 220]);
+  const money = s.money; sim.cmd({ type: 'sell', plotId: 'F' }); assert.equal(s.money - money, 220, '무르기');
+  stand(sim, 'E'); run(sim, 5); const later = s.money; sim.cmd({ type: 'sell', plotId: 'E' }); assert.equal(s.money - later, Math.floor(170 * 0.9));
 });
 test('v5 도둑: 자루를 물고 돌아서고, 굴에 닿아야 곳간이 준다. 지갑은 따로다', () => {
   const sim = start({ waves: [[g('mouse', 1)], [g('mouse', 1)]] }), s = sim.state;

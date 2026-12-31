@@ -13,6 +13,7 @@ import { onKill, lethalVenom } from './awaken.js';
 import { BUFF_KEYS, addBuff, buffRoom, killFever, rollSlot, slotRule, startFever } from './luck.js';
 import { markBonus, marking } from './hunt.js';
 import { strengthOf } from '../data/campaigns.js';
+import { v5Arrive } from './v5.js';
 
 export function drop(c,x,z,amount,goldChance,loot=false,lucky=false,height=0.25) {
   if (amount<=0) return 0;
@@ -30,6 +31,7 @@ export function drop(c,x,z,amount,goldChance,loot=false,lucky=false,height=0.25)
 }
 export function clearBonus(c,index) {
   if (c.rules?.waveBonus===false) return 0;
+  if (c.rules?.v5) return c.data.WAVES[0][index-1]?.pay ?? 0;
   return Math.floor((COIN.waveBase+COIN.waveStep*Math.min(index,ENDLESS.maxRewardIndex))*stat(c,'eco','waveBonus',1)+1e-9);
 }
 const multiKillTicks=Math.round(WAVE.multiKillTime/DT);
@@ -50,6 +52,7 @@ function recordKills(c,count,x,z) {
 // Ordinary kill proceeds, before luck and fever. Also used to budget practice purchases.
 export function baseBounty(c,type,wave,elite,coinValue,tier=tierOf(type,strengthOf(c.s))) {
   if (c.rules?.hoard) return c.rules.hoard.coins[type] ?? 0;
+  if (c.rules?.v5) return (c.rules.v5.coins[type] ?? 0)*(elite?WAVE.eliteCoin:1);
   const a=ENEMIES[type], stage=c.s.chapter;
   // 3.1.8 굶주림 and 풍년: the stage's omen pays its animals' kills more (a leader's bounty stays what it was). 3.2.0: the rule of the animal's wave.
   // 3.2.5 the endless forest holds the linear rise where it starts and pays for the forest's growth instead (the last term).
@@ -110,6 +113,7 @@ export function deaths(c) {
       if (memory.base.ability!==null && memory.base.ability.kill && !m.twin) onKill(c,t,memory,memory.base.ability,e,m);
     }
     c.emit('kill',{id:e.id,enemy:e.type,x:e.x,y:e.y,z:e.z,elite:e.elite,boss:e.boss,value,by:m.lastBy,towerId:t?.id??null,...(e.home && {sack:e.pouch})});
+    if (e.home && c.rules.v5) c.emit('sackBack',{value:e.sack,id:e.id,x:e.x,z:e.z});
     if (tier) c.emit('jackpot',{x:e.x,z:e.z,amount,tier});
     if (e.type==='toad') c.emit('jackpot',{x:e.x,z:e.z,amount,tier:'toad'});
     killFever(c,piece);
@@ -231,6 +235,10 @@ export function leaks(c) {
   for (const e of s.enemies) {
     if (e.hp<=0) continue;
     if (c.rules?.hoard && s.barn.hp>0 && e.d>=c.mob.get(e).route.length) { if (!robbed(c,e)) s.enemies[keep++]=e; continue; }
+    if (c.rules?.v5) {
+      if (s.barn.hp<=0 || e.d<c.mob.get(e).route.length || !v5Arrive(c,e)) s.enemies[keep++]=e;
+      continue;
+    }
     // 3.6.0 a slick golden toad's walk ends where it turns home (sim/enemies.js spawn, m.home), before the trunk to the barn.
     if (!fatalBoss && (s.barn.hp>0 || e.type==='bear') && e.d>=(e.slick ? c.mob.get(e).home : c.paths.get(e.pathId).length)) {
       removeEnemy(c,e);
@@ -334,6 +342,8 @@ export function coins(c) {
   }
   const inReach=grid.near(h.x,h.z,h.magnetR,c.coinsNear);
   for (let i=0;i<inReach.length;i++) inReach[i].state='magnet';
+  // 5.0.0: 떨어진 도토리는 저절로 대장에게 온다 (줍는 심부름이 없다).
+  if (c.rules?.v5) for (const q of s.coins) if (q.age>0.45) q.state='magnet';
   for (let i=0;i<s.coins.length;i++) {
     const q=s.coins[i];
     if (q.state!=='magnet') continue;
@@ -345,7 +355,7 @@ export function coins(c) {
   }
   for (let i=0;i<s.enemies.length;i++) {
     const e=s.enemies[i];
-    if (e.type!=='raccoon' && e.type!=='crowking') continue;
+    if ((e.type!=='raccoon' && e.type!=='crowking') || c.rules?.v5) continue;
     const m=c.mob.get(e);
     if (s.coins.length) claimed+=steal(c,e,m); else m.swoop=false;
   }

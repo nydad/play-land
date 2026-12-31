@@ -16,6 +16,8 @@ import { SPRING_WAVES } from './spring/waves.js';
 import { SPRING_CHAPTERS, springActTitle } from './spring/chapters.js';
 import { SPRING_TUNING } from './spring/tuning.js';
 import { SPRING_STRENGTH } from './spring/standin.js';
+import { V5_RULES } from './v5/tuning.js';
+import { stageOf } from './v5/stages.js';
 import { HOARD_MAP, HOARD_WAVES, HOARD_CHAPTERS, HOARD_TUNING, HOARD } from './hoard.js';
 
 // stages: how many a campaign has; built: the last stage this version contains (3.8.0 builds 2부 act 1; 3.9.0 sets 12, 4.0.0 16); final: the stage
@@ -42,8 +44,13 @@ export const CAMPAIGNS = Object.freeze({
     // The one-stage trial (data/hoard.js): the acorns in the barn are the purse and the life, and a thief runs home with what it took.
     hoard: HOARD, look: 'hoard:dusk', levels: Object.freeze([1, 1.5]), sells: false, rush: false, fever: false, lucky: false, stars: false, waveBonus: false, advice: false,
     skills: Object.freeze({ ult: 99 }) }),
+  // 5.0.0 본편 (docs/V5.md): 다섯 판이 저마다 한 판이다. data는 첫 판의 것이고 createSim이 고른 판의 것을 쓴다 (v5/stages.js stageOf).
+  v5: Object.freeze({ id: 'v5', stages: 1, built: 1, final: 1, data: stageOf(1).data,
+    late: false, adapt: false, omens: false, visitors: false, gifts: null, toadFrom: 99, champ: Object.freeze({ stage: 99 }), keystoneFrom: 99,
+    surprises: Object.freeze({ wanted: 99, ambush: 99, affix: 99 }), deal: false, zones: false, bars: false, events: false, snow: false, strength: null,
+    v5: V5_RULES, rush: false, fever: false, lucky: false, stars: false, advice: false, skills: Object.freeze({ ult: 1, honey: 1 }) }),
 });
-export const campaignOf = s => s?.mode !== 'story' ? null : s.run?.campaign === 'spring' || s.run?.campaign === 'hoard' ? s.run.campaign : 'winter';
+export const campaignOf = s => s?.mode !== 'story' ? null : ['spring', 'hoard', 'v5'].includes(s.run?.campaign) ? s.run.campaign : 'winter';
 export const rulesOf = s => CAMPAIGNS[campaignOf(s) ?? 'winter'];
 // The barn's alarm (the red edge, the pin to the barn, the bell): below 30 of its health; in the trial, a low stock with an animal on its last stretch.
 export const barnDanger = s => { const h = rulesOf(s).hoard; return h ? s.money < h.low && s.enemies.some(e => !e.home && e.hp > 0 && e.d > h.near) : s.barn.hp < 30; };
@@ -52,7 +59,7 @@ export const strengthAt = (rules, chapter) => rules.strength ? rules.strength[ch
 export const strengthOf = s => strengthAt(rulesOf(s), s.chapter);
 // `runSeed` is the stored s.run.seed (seedFor(seed)), never createSim's argument.
 export const orderOf = runSeed => mix(runSeed, 0, SPRING_SALT.order) < 0.5 ? 'ew' : 'we';
-export const boardOf = s => s.mode === 'endless' ? ENDLESS_MAP : campaignOf(s) === 'spring' ? SPRING_MAPS[orderOf(s.run.seed)] : campaignOf(s) === 'hoard' ? HOARD_MAP : MAP;
+export const boardOf = s => s.mode === 'endless' ? ENDLESS_MAP : campaignOf(s) === 'spring' ? SPRING_MAPS[orderOf(s.run.seed)] : campaignOf(s) === 'hoard' ? HOARD_MAP : campaignOf(s) === 'v5' ? stageOf(s.stage5).data.MAP : MAP;
 // The act line of a stage: 1부's (data/late.js actTitle: '3막 · …', none for stages 1-8) or 2부's ('2부 · 1막 · 눈 녹는 개울').
 export const actTitleOf = (s, stage = s.chapter) => campaignOf(s) === 'spring' ? springActTitle(stage) : actTitle(stage);
 // 3.8.0 봄숲: the sites that rest on the board a 2부 stage plays (dealOf: no dealt head in reach), drawn grey; none elsewhere. 4.0.0: the live board,

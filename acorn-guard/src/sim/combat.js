@@ -15,6 +15,8 @@ import { markBonus } from './hunt.js';
 import { ZONE } from '../data/zones.js';
 import { GEAR, gearAt } from '../data/gear.js';
 import { resinAt, resinOn, resinHere } from './zones.js';
+import { V5_WET_ELEC, V5_FROZEN_BLAST, V5_MATCH } from '../data/v5/tuning.js';
+import { v5Affinity, v5Vuln, v5Payload, v5Aim, v5Volley, v5Drop } from './v5.js';
 
 export const skillFrom=(c,id)=>c.rules?.skills?.[id] ?? SKILL_CHAPTER[id];
 export function charge(c,amount) {
@@ -84,6 +86,7 @@ export function towerPayload(c,t,b,roll=true) {
     // 3.4.0 끈끈 홀씨: the bird stays down `more` s longer and takes `mark` more while it is down (hit).
     else if (ab.id==='stickySeed') { p.ground+=ab.more; p.stick=ab.mark; }
   }
+  if (c.rules?.v5) v5Payload(b,p);
   return p;
 }
 // v2 third round: a hornet's poison also melts the animal (`melt`): while poisoned it takes that
@@ -169,7 +172,8 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   // v2.1 black tier: the first hit on a shielded animal does nothing but break the shield.
   if (e.shield) { e.shield=false; e.hitT=0; c.emit('shieldBreak',{id:e.id,x:e.x,z:e.z,...p.contact}); return; }
   const m=c.mob.get(e), table=DAMAGE[p.dtype];
-  if (e.home && p.by==='hero') scale*=c.rules.hoard.heroHome;
+  if (e.home && p.by==='hero') scale*=(c.rules.hoard ?? c.rules.v5).heroHome;
+  const v5=c.rules?.v5;
   // 4.0.0 풍차 언덕 (sim/enemies.js): a leaf trap's pop flips a 거북 and a log flips one in its shell; a log or the ult fells a 큰뿔 사슴 in its charge's
   // warning or run. Before the hit, so the hit that does it lands at the new take (guardOf).
   if (e.type==='turtle' && (p.dtype==='spring' || (p.by==='log' && m.shell>0))) flipTurtle(c,e,m);
@@ -178,8 +182,8 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   const shock=e.wet && p.dtype==='elec', shatter=e.frozen && p.dtype==='blast';
   // 3.6.0 대장 사냥 표식: the endless forest's marks join the 보스 사냥꾼 card's term on every hit a leader takes, read at the hit (sim/hunt.js markBonus),
   // so a shot, a trap or a venom pool made before the last mark counts it too; 0 before the first mark and off the endless forest.
-  const vuln=(m.mark>0?m.markValue:0)+m.pool.melt+(e.frozen?p.shatter:0)+(shock?SYNERGY.shock.elec+p.wetShock:0)+
-    (shatter?SYNERGY.shatter.blast:0)+(e.boss?p.bossHunter+markBonus(c.s):0);
+  const vuln=(m.mark>0?m.markValue:0)+m.pool.melt+(e.frozen?p.shatter:0)+(shock?(v5 ? V5_WET_ELEC : SYNERGY.shock.elec)+p.wetShock:0)+
+    (shatter?(v5 ? (p.soak ? 0 : V5_FROZEN_BLAST) : SYNERGY.shatter.blast):0)+(v5 ? v5Vuln(e,p) : 0)+(e.boss?p.bossHunter+markBonus(c.s):0);
   const cover=area && e.hidden && !e.revealed ? STATUS.hiddenAreaDamage : 1;
   // 3.6.0: a wave-scaled hit on an endless leader follows the leader's rise (enemies.leaderShare; the log's crush takes it in logs).
   const base=p.dmg*scale*cover*(e.boss && p.by==='ult' ? ULT.bossDamage : 1)*(e.boss && RISING.has(p.by) ? leaderShare(c,e.wave) : 1);
@@ -187,10 +191,11 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   // Fourth round: branch specials hunt their prey (`hunt: { mul, tags }`).
   // v3.0.7 sting / flip: shredded armour (a flipped animal counts as all gone) also eases the armoured penalty.
   const cut=e.bare>0 ? 1 : e.armor>0 ? Math.min(1,m.pool.shred*m.pool.stacks/e.armor) : 0;
-  const penalty=MATCHUP.armored[p.dtype]??1, eased=cut>0 && penalty<1 && huntable(e,ARMORED) ? (penalty+(1-penalty)*cut)/penalty : 1;
+  const penalty=(v5 ? V5_MATCH : MATCHUP).armored[p.dtype]??1, eased=cut>0 && penalty<1 && huntable(e,ARMORED) ? (penalty+(1-penalty)*cut)/penalty : 1;
   // 3.5.0: a 고라니 running free and a 청개구리 hit by the family it wears take a share of the hit (sim/guests.js), so it prints as a resisted hit;
   // neither share is low enough for the resist notice (STATUS.resistNote): no single family is bad against them.
-  const prey=preyMul(e,p.hunt), affinity=(e.rolling?table.rolling:1)*matchupOf(e,p.dtype)*eased*(m.guest ? guardMul(e,m,p) : 1)*
+  // 5.0.0: 상성과 전공이 한 숫자다 (v5.js v5Affinity: 바닥 0.35, 꼭대기 2.2). 갑옷은 그 안에서 센다.
+  const prey=v5 ? 1 : preyMul(e,p.hunt), affinity=v5 ? (typeof p.owner==='number' ? v5Affinity(c,e,p.dtype,p.hunt,{cut,pierce:p.armorPierce}) : 1) : (e.rolling?table.rolling:1)*matchupOf(e,p.dtype)*eased*(m.guest ? guardMul(e,m,p) : 1)*
     (e.type==='salamander' && p.family==='fountain' ? WASHED : 1);
   // v3.1.7: the ant king's ants and a curled hedgehog king take a share of every hit (enemies.guardOf).
   // v3.1.8 방벽: a steel-ringed elite takes AFFIXES.barrier.take of its first AFFIXES.barrier.hits hits (a venom tick is not a hit).
@@ -202,7 +207,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     if (!seen.has(e.type)) { seen.add(e.type); c.emit('resist',{family:p.family,enemy:e.type}); }
   }
   // v2.1: a flipped (bare) animal's armour counts nothing for any hit.
-  const armor=(e.bare>0?0:Math.max(0,e.armor-m.pool.shred*m.pool.stacks))*(1-p.armorPierce);
+  const armor=v5 ? 0 : (e.bare>0?0:Math.max(0,e.armor-m.pool.shred*m.pool.stacks))*(1-p.armorPierce);
   const net=Math.max(raw*table.floor,raw-armor*table.armor);
   // 3.5.0 지렁이: a big direct hit only cuts it in two (enemies.splitWorm).
   if (e.gen!==undefined && splitWorm(c,e,m,p,net,x,z)) return;
@@ -232,7 +237,8 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     // only when they really changed this hit: it is compared with the same hit against a body whose armour is whole (the flip's own
     // pops pierce armour, a sling hit on an armourless body gains nothing: neither wears the word).
     let syn=shock ? 'shock' : shatter ? 'shatter' : null;
-    if (syn===null && cut>0 && p.family!=='hive') {
+    if (v5) { if (syn===null && cut>0 && penalty<1 && p.armorPierce<cut && p.family!=='hive' && huntable(e,ARMORED)) syn=e.bare>0?'flip':'sting'; }
+    else if (syn===null && cut>0 && p.family!=='hive') {
       const plain=raw/eased, whole=Math.max(plain*table.floor,plain-e.armor*(1-p.armorPierce)*table.armor);
       if (Math.round(Math.min(hp,net)*10)>Math.round(Math.min(hp,whole)*10)) syn=e.bare>0?'flip':'sting';
     }
@@ -267,7 +273,8 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   m.lastBy=p.by; m.lastTower=typeof p.owner==='number'?p.owner:null;
   if (p.poison) {
     const fresh=p.spread && !e.poison;
-    poison(c,e,1,p.poison,p.poisonMax,p.shred,p.owner,p.melt,STATUS.poisonTime,p.lethal ?? null);
+    poison(c,e,1,p.poison,p.poisonMax,p.shred,p.owner,p.melt,STATUS.poisonTime*(p.wetPoison && e.wet ? p.wetPoison : 1),p.lethal ?? null);
+    if (v5) m.pool.hunt=p.hunt;
     if (fresh) spreadPoison(c,e,p);
   }
   if (e.boss || e.type==='snail') thresholds(c,e);
@@ -320,7 +327,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   // s more (enemies.holdWind, at most a period).
   if (p.ground && e.flying && !(m.groundImmune>0)) {
     const net=m.species.ability.net;
-    if (!e.boss && e.type!=='glider' && e.type!=='hare') groundFlyer(c,e,m,p.ground,GROUNDED.immune);
+    if (!e.boss && e.type!=='glider' && e.type!=='hare') { groundFlyer(c,e,m,p.ground,GROUNDED.immune); if (p.lay) v5Drop(c,e,p.owner); }
     else if (net) { groundFlyer(c,e,m,net.ground,net.immune); holdWind(c,e,m,net.delay); }
   }
   // 끈끈 홀씨 (awakened seednet): a bird that is down takes `stick` more from every hit for as long as it stays down (the mark keeps the
@@ -361,6 +368,12 @@ export function areaHit(c,x,z,p,kind,all=false) {
   // 3.4.0: a puff that bursts in the air (p.airBurst, the dandelion) reaches flyers and the owl's high hunt too, as the towers that aim at
   // the sky do (combat.js targetScore); every other splash stays on the ground.
   const sky=!!p.airBurst;
+  // 5.0.0: 폭발은 가까운 p.cap마리만 온전히 맞고 나머지는 덜 맞는다.
+  if (c.rules?.v5 && p.cap) {
+    const near=c.grid.near(x,z,p.splash,c.area).filter(e=>e.hp>0 && (all||sky||!e.flying) && (sky||!e.high)).sort((a,b)=>dist2(a,{x,z})-dist2(b,{x,z}) || a.id-b.id);
+    for (let i=0;i<near.length;i++) hit(c,near[i],p,x,z,i<p.cap ? 1 : c.rules.v5.spill);
+    return;
+  }
   for (const e of c.grid.near(x,z,p.splash,c.area)) if ((all||sky||!e.flying) && (sky||!e.high)) hit(c,e,p,x,z);
 }
 function shards(c,q,m,p,count,dmg,r,impactKind) {
@@ -377,6 +390,7 @@ function impact(c,q,m) {
     const kind=q.kind==='ultCone'?'ult':m.impactKind??q.kind;
     areaHit(c,m.tx,m.tz,p,kind,q.kind==='ultCone');
     if (p.ember && q.kind==='mortar') addEmber(c,m.tx,m.tz,p);
+    if (p.scorch && q.kind==='spike') addEmber(c,m.tx,m.tz,{owner:p.owner,dmg:p.dmg,ember:{id:'ember',tier:1,r:p.scorch.burnR,time:p.scorch.burnTime,burn:p.scorch.burn}});
     if (p.burst) shards(c,q,m,p,p.burst.count,p.burst.dmg,p.burst.splash,'spike');
     if (p.shards) shards(c,q,m,p,p.shards,p.dmg*R.shardDmg,p.shardSplash,'shrapnel');
     if (p.shower) seedShower(c,q,m,p);   // 3.4.0 홀씨 소나기: this burst throws small puffs at the flyers around it
@@ -475,9 +489,16 @@ export function projectiles(c) {
   list.length=keep;
 }
 // Secondary arcs can reach the older flying species. A glider evades even a jump during its glide.
-const arcReaches=e=>(!e.flying || e.type!=='glider') && !e.high;
+const anyArc=e=>(!e.flying || e.type!=='glider') && !e.high;
+// 5.0.0: 땅 초소의 번개는 새에게 튀지 않는다 (낙뢰의 공명만 하늘에 닿는다).
+const landArc=e=>!e.flying && !e.high;
+// 폭풍노의 공명: 화살이 닿을 놈에서 셋에게 튀는 번개 한 줄기.
+export function launchArc(c,t,b,first,arcs,dmg) {
+  lightning(c,t,{id:'storm',chains:arcs,jump:3,air:true,ability:null},{...payload(c,t.id,t.type,'storm',dmg,'elec',true),hunt:b.hunt},first);
+}
 // power (3.1.5 낙뢰): how many times as hard the first body is struck; sky: the bolt comes down from the clouds, not from the tower.
 export function lightning(c,t,b,p,first,power=1,sky=false) {
+  const arcReaches=c.rules?.v5 && !b.air ? landArc : anyArc;
   const points=[sky ? [first.x,10,first.z] : [t.x,1.2,t.z]], used=c.chainIds;
   used.length=0;
   // v3.0.7 감전: a bolt that crosses a wet body jumps one more time (up to SYNERGY.shock.extraJumps) and reaches
@@ -508,7 +529,7 @@ function beams(c,t,b,p,first,elapsed,m) {
   for (let i=0;i<count && e;i++) {
     const old=previous.find(v=>v.targetId===e.id);
     let heat=old ? Math.min(1,old.heat+elapsed/b.beam.rampTime) : 0;
-    if (focus!==null && !old && i===0 && c.tick-focus.lastTick<=FOCUS_TICKS) heat=Math.min(1,focus.last*ab.keep+elapsed/b.beam.rampTime);
+    if (focus!==null && !old && i===0 && c.tick-focus.lastTick<=FOCUS_TICKS) heat=Math.min(1,focus.last*(b.reso?.keepMarked && c.mob.get(e).mark>0 ? 1 : ab.keep)+elapsed/b.beam.rampTime);
     next.push({targetId:e.id,heat}); used.push(e.id);
     const scale=(1+heat*(b.beam.mult-1))/4;
     hit(c,e,p,t.x,t.z,scale);
@@ -563,6 +584,7 @@ function fire(c,t,b,e,elapsed,swarm) {
       // 3.4.0 홀씨 소나기: every few puffs carry the seed shower to their burst (awaken.seedPuff, seedShower).
       const part=i===0 && ab!==null ? ab.id==='vital' ? vitalShot(m,ab,plain) : ab.id==='seedShower' ? seedPuff(m,ab,plain) : plain : plain;
       launch(c,kind,t,swarm?swarm[i%swarm.length]:e,part).reach=t.range;
+      if (i===0 && b.reso?.arcEvery) v5Volley(c,t,m,b,e);
       if (t.type==='sling' && c.doubleShot && random(c)<c.doubleShot) {
         launch(c,kind,t,e,{...plain,crit:b.crit>0 && random(c)<b.crit});
       }
@@ -573,7 +595,7 @@ export function act(c) {
   const h=c.s.hero;
   c.heroCooldown-=DT;
   if (c.heroCooldown<=1e-9) {
-    const e=(c.rules?.hoard ? select(c,h,HERO.range,'close',true,0,fleeing) : null) ?? select(c,h,HERO.range,'first',true);
+    const e=(c.rules?.hoard || c.rules?.v5 ? select(c,h,HERO.range,'close',true,0,fleeing) : null) ?? select(c,h,HERO.range,'first',true);
     if (e) {
       const stage=h.stage??0, p=heroPayload(c);
       p.dmg*=BOOMERANG.dmg[Math.min(stage,BOOMERANG.dmg.length-1)];
@@ -612,7 +634,7 @@ function actTower(c,t) {
   // 3.3.0 스컹크: a tower inside a skunk's cloud fires at a part of that speed (musk.js).
   // 3.4.0 종소리 응원: a tower an awakened chime woke fires faster for a few seconds (sim/awaken.js).
   const speed=(1+(t.cheered?c.cheer:0)+(c.s.hero.rallyT>0?RALLY.rate:0))*(t.overdrive?1+CRATE.rate:1)*(c.s.fever.t?FEVER.rate:1)*(c.fields.length ? muskRate(c,t) : 1)*
-    (m.haste>c.tick ? hasteOf(m) : 1);
+    (m.haste>c.tick ? hasteOf(m) : 1)*(c.rules?.v5 && c.s.hero.boost===t.id ? 1+c.rules.v5.boost : 1);
   // 3.1.5 each awakened ability on a timer (the sling's shower, the jet's wave, the storm's bolt) runs on the tower's own speed.
   if (b.ability!==null && b.ability.timed) tickTimed(c,t,m,b,b.ability,speed);
   // Cooldown is measured in attack cycles, so aura changes apply immediately.
@@ -627,8 +649,8 @@ function actTower(c,t) {
   const pulse=t.type==='fountain' && b.id!=='jet';
   const swarm=b.id==='queen' ? queenTargets(c,t,b) : null;
   // 3.4.0 the dandelion (an air-burst tower) looks for a flyer in reach first and only then at the ground (sky first).
-  const e=swarm ? swarm[0] : b.airBurst ? select(c,t,t.range,t.targetMode,true,0,skyward) ?? select(c,t,t.range,t.targetMode,true,b.minRange,low) :
-    select(c,t,t.range,t.targetMode,b.air,b.minRange,false,null,pulse);
+  const e=swarm ? swarm[0] : c.rules?.v5 && v5Aim(c,t,b,o=>targetScore(c,t,o,'first',b.air,b.minRange,false)!==null) || (b.airBurst ? select(c,t,t.range,t.targetMode,true,0,skyward) ?? select(c,t,t.range,t.targetMode,true,b.minRange,low) :
+    select(c,t,t.range,t.targetMode,b.air,b.minRange,false,null,pulse));
   t.targetId=e && (!pulse || !e.hidden || e.revealed)?e.id:null;
   if (!e) { t.beams.length=0; m.cooldown=0; return; }
   t.yaw=Math.atan2(e.x-t.x,e.z-t.z);
@@ -655,6 +677,7 @@ function rattle(c,t,b,m) {
   if (first!==null) {
     const p=towerPayload(c,t,b,false);
     p.by='rattle'; p.mark=b.scare; p.crit=b.crit>0 && mix(c.s.run.seed,c.tick,t.id*64+1)<b.crit;
+    if (b.reso?.stunEvery && m.pulses%b.reso.stunEvery===0) p.stun=b.reso.stun;
     t.yaw=Math.atan2(first.x-t.x,first.z-t.z);
     for (let i=0;i<near.length;i++) if (rattled(near[i])) hit(c,near[i],p,t.x,t.z,1,true);
   }
@@ -713,7 +736,7 @@ function heaviest(c,t) {
 export function lay(c,t,b,refill=false) {
   t.targetId=null;
   let owned=0;
-  for (let i=0;i<c.s.traps.length;i++) if (c.s.traps[i].owner===t.id) owned++;
+  for (let i=0;i<c.s.traps.length;i++) if (c.s.traps[i].owner===t.id && !c.s.traps[i].free) owned++;
   if (owned>=b.traps) return false;
   const spots=spotsFor(c,t);
   let e=null, spot=null;
@@ -745,6 +768,7 @@ export function refillTraps(c) {
 // hits in full (no hidden cover), tosses the animal (stun, D3) and throws a mole up for `surface` s; a burrowed boss is
 // only revealed. The carpet (pop > 0) tosses every ground animal within pop m. Traps keep working while their tower is
 // stunned or buried; only laying stops.
+const skyTrap=(c,q)=>c.rules?.v5 && !!towerMemory(c,c.towerById.get(q.owner) ?? c.s.towers[0]).base.reso?.sky;
 export function traps(c) {
   const list=c.s.traps;
   if (!list.length) return;
@@ -754,7 +778,7 @@ export function traps(c) {
     if (q.armT>0) { q.armT=dec(q.armT,DT); list[keep++]=q; continue; }
     let front=null, ahead=0;
     for (const e of c.grid.near(q.x,q.z,TRAP.trigger,c.area)) {
-      if (e.hp<=0 || e.flying || e.airborne) continue;
+      if (e.hp<=0 || (e.flying && !skyTrap(c,q)) || e.airborne) continue;
       const way=after(e)+left(c,e);
       if (!front || way<ahead || (way===ahead && e.id<front.id)) { front=e; ahead=way; }
     }
@@ -766,7 +790,7 @@ export function traps(c) {
     const giant=ab!==null && ab.id==='giantTrap' && giantTrap(om,ab,p);
     if (q.mines && ab!==null && ab.id==='minefield') p.dmg*=ab.mul;
     const radius=giant ? Math.max(TRAP.trigger,ab.r) : b.pop;
-    const victims=giant || b.pop>0 ? c.grid.near(q.x,q.z,Math.max(TRAP.trigger,radius),c.area).filter(e=>e.hp>0 && !e.flying && !e.airborne) : [front];
+    const victims=giant || b.pop>0 ? c.grid.near(q.x,q.z,Math.max(TRAP.trigger,radius,b.reso?.sky ?? 0),c.area).filter(e=>e.hp>0 && !e.airborne && (b.reso?.sky ? e.flying || dist2(e,q)<=(Math.max(TRAP.trigger,radius)+e.size)**2 : !e.flying)) : [front];
     for (const e of victims) {
       if (e.hidden) {
         const m=c.mob.get(e);
@@ -775,6 +799,8 @@ export function traps(c) {
       }
       hit(c,e,p,q.x,q.z,1,false);
     }
+    // 전복 함정의 공명: 덫이 터지며 둘레를 친다.
+    if (b.reso?.blast) areaHit(c,q.x,q.z,{...p,dtype:'blast',dmg:p.dmg*b.reso.blast,splash:b.reso.blastR,stun:0,bare:0,bossBare:0},'spike');
     const perk=c.doubleShot>0 && random(c)<c.doubleShot;
     // 3.1.5 지뢰밭: the awakened carpet arms a popped trap again (a trap that sprang by the perk keeps only the perk's second pop).
     const mine=!perk && ab!==null && ab.id==='minefield' && mineAgain(q,ab);
@@ -793,7 +819,9 @@ export function dots(c) {
     pool.clock+=DT; pool.t=Math.max(0,pool.t-DT);
     if (pool.clock>=STATUS.dotPeriod-1e-9) {
       pool.clock=0;
-      hit(c,e,payload(c,pool.owner,'hive',null,pool.dps*pool.stacks*STATUS.dotPeriod,'poison',true,'dot'),e.x,e.z);
+      const p=payload(c,pool.owner,'hive',null,pool.dps*pool.stacks*STATUS.dotPeriod,'poison',true,'dot');
+      if (c.rules?.v5) p.hunt=pool.hunt;
+      hit(c,e,p,e.x,e.z);
     }
     if (pool.t<=1e-9 && e.hp>0) { pool.t=pool.max=pool.dps=pool.shred=pool.melt=pool.stacks=pool.clock=pool.cut=e.poison=0; pool.owner=pool.lethal=null; if (e.shred!==undefined) e.shred=0; }
   }
@@ -861,6 +889,7 @@ export function finishCast(c) {
 // ---- Hero controller (v1.2) ----
 export function heroDamage(c) {
   const h=c.s.hero;
+  if (c.rules?.v5) return c.rules.v5.heroDmg*waveHp(c,Math.max(1,c.s.wave.latest||1));
   // 3.2.0: the throw stops growing at the Lv20 evolution; the Lv25 and Lv29 evolutions add no damage.
   const levels=Math.min(h.level,HERO.damageCap)-1;
   return stat(c,'heroStat','dmg',(HERO.dmg+levels*HERO.levelDmg)*heroScale(c));
@@ -880,7 +909,7 @@ function honeyRadius(c) {
   return ((c.s.hero.stage??0)>=4?HONEY.evolvedRadius:HONEY.radius)*(c.honeyR??1);
 }
 export function honeyTime(c) { return (c.s.hero.stage??0)>=4?HONEY.evolvedTime:HONEY.time; }
-export function honeyCooldown(c) { return Math.max(HONEY.minCooldown,HONEY.cooldown*(c.honeyCd??1)); }
+export function honeyCooldown(c) { return (c.rules?.v5?.honeyCd ?? 1)*Math.max(HONEY.minCooldown,HONEY.cooldown*(c.honeyCd??1)); }
 const honeySlow=e=>HONEY.slow*(e.boss?HONEY.bossSlow:1);
 // A boss in reach first, then a requested live target in reach, then the densest group (ties: lower id).
 function honeyCenter(c,targetId) {

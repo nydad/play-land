@@ -1,0 +1,176 @@
+// 5.0.0 봇: 공개 명령만 쓴다 (setMove, cmd, buildOptions, towerInfo). 1초마다 한 번 생각한다.
+//   plan  { build: [[터, 종류, 2단?, 3단?], ...], ... } 순서대로 짓고 진화한다.  random: true 아무거나.  links: false 완성형을 이음 없이 바란다(못 연다).
+import { createSim } from '../src/sim/index.js';
+import { V5_STAGES } from '../src/data/v5/stages.js';
+import { V5_TOWERS, V5_FORMS } from '../src/data/v5/towers.js';
+
+export const DT = 1 / 30;
+export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+// think(s, sim, bag): 다음 할 일 하나 { plotId, cmd } 또는 null. 기다리는 동안 대장은 도둑을 쫓거나 초소를 받친다.
+export function play({ stage, seed = 1, think, skills = true, chase = true, early = false, risk = 0, limit = 900, data = null, watch = null }) {
+  const sim = createSim({ campaign: 'v5', stage, seed, nearTowers: true, manualUpgrade: true, autoBuild: false, holdIntro: false, data });
+  const s = sim.state, bag = { rand: rng(seed * 7919 + stage), plots: new Map(s.plots.map(p => [p.id, p])), links: new Map() };
+  for (const p of s.plots) bag.links.set(p.id, []);
+  for (const [a, b] of s.links) { bag.links.get(a).push(b); bag.links.get(b).push(a); }
+  const log = { stage, seed, branchAt: null, finaleWave: null, finales: 0, resos: 0, lostOrdinary: 0, lostBoss: 0, thieves: 0, back: 0, spent: 0, forms: [], rejects: {}, waveBarn: [] };
+  sim.cmd({ type: 'skipIntro' });
+  let job = null, next = 0, target = null, stuck = 0, side = 1, last = [0, 0];
+  for (let tick = 0; s.phase !== 'lost' && s.phase !== 'chapterClear' && s.t < limit; tick++) {
+    if (s.t >= next) {
+      next = s.t + 1;
+      if (s.risk) sim.cmd({ type: 'risk', pick: typeof risk === 'function' ? risk(s, bag) : risk });
+      job ??= think(s, sim, bag);
+      if (job && job.idle) job = null;
+      if (skills && s.phase === 'wave') {
+        const near = s.enemies.filter(e => Math.hypot(e.x - s.hero.x, e.z - s.hero.z) < 6).length;
+        if (!s.hero.honeyCd && (near >= 5 || s.bosses.length && near)) sim.cmd({ type: 'honey' });
+        if (s.hero.ultReady && s.hero.logPreview && (s.hero.logPreview.boss || s.hero.logPreview.count >= 4)) sim.cmd({ type: 'ult' });
+      }
+      if (early && s.wave.canCall && s.wave.nextIn !== null && s.phase === 'countdown' && !job) sim.cmd({ type: 'callWave' });
+      // 할 일이 없으면: 도둑이 있으면 쫓고, 없으면 가장 앞선 적 가까운 초소를 받친다.
+      target = null;
+      if (!job) {
+        const thief = chase && s.enemies.filter(e => e.home).sort((a, b) => Math.hypot(a.x - s.hero.x, a.z - s.hero.z) - Math.hypot(b.x - s.hero.x, b.z - s.hero.z))[0];
+        if (thief) target = { x: thief.x, z: thief.z, r: 3 };
+        else if (s.towers.length) {
+          const lead = s.enemies.filter(e => e.hp > 0 && !e.home).sort((a, b) => b.d - a.d)[0];
+          const score = t => (lead ? Math.hypot(t.x - lead.x, t.z - lead.z) : 0) - t.level * 2;
+          const t = [...s.towers].sort((a, b) => score(a) - score(b))[0];
+          target = { x: t.x, z: t.z, r: 1.7 };
+        }
+      }
+    }
+    if (job) { const p = bag.plots.get(job.plotId); target = { x: p.x, z: p.z, r: 1.6 }; }
+    if (target) {
+      const dx = target.x - s.hero.x, dz = target.z - s.hero.z, d = Math.hypot(dx, dz);
+      if (d > target.r) {
+        // 막히면 옆으로 돈다.
+        if (tick % 15 === 0) { stuck = Math.hypot(s.hero.x - last[0], s.hero.z - last[1]) < 0.3 ? stuck + 1 : 0; last = [s.hero.x, s.hero.z]; if (stuck && stuck % 6 === 0) side = -side; }
+        const turn = stuck ? side * 1.2 : 0, cs = Math.cos(turn), sn = Math.sin(turn);
+        sim.setMove((dx * cs - dz * sn) / d, (dx * sn + dz * cs) / d);
+      } else { sim.setMove(0, 0); stuck = 0; }
+    } else sim.setMove(0, 0);
+    if (job && s.hero.padPlotId === job.plotId) {
+      const out = sim.cmd({ ...job.cmd, plotId: job.plotId });
+      if (!out.ok) log.rejects[out.reason] = (log.rejects[out.reason] ?? 0) + 1;
+      job.done?.(out); job = null; next = Math.min(next, s.t + 0.5);
+    }
+    sim.step(DT);
+    for (const e of sim.drainEvents()) {
+      if (e.type === 'evolve') { log.forms.push([e.form, Math.round(s.t), s.wave.latestIndex + 1]); if (e.level === 2) log.branchAt ??= s.t; else { log.finales++; log.finaleWave ??= s.wave.latestIndex + 1; } }
+      else if (e.type === 'sackLost') log.lostOrdinary += e.value;
+      else if (e.type === 'leak') log.lostBoss += e.bite;
+      else if (e.type === 'thief') log.thieves++;
+      else if (e.type === 'sackBack') log.back++;
+      else if (e.type === 'waveClear') log.waveBarn.push(Math.round(s.barn.hp));
+      watch?.(e, s, sim);
+    }
+  }
+  log.won = s.phase === 'chapterClear'; log.barn = Math.round(s.barn.hp); log.wave = s.wave.latestIndex + 1; log.t = Math.round(s.t); log.medals = s.medals;
+  log.resos = s.towers.filter(t => t.reso).length; log.spent = s.towers.reduce((n, t) => n + t.invested, 0); log.money = s.money;
+  log.towers = s.towers.map(t => ({ plot: t.plotId, type: t.type, form: t.form, level: t.level, reso: t.reso, kills: t.kills, dmg: Math.round(t.dmgDealt) }));
+  return log;
+}
+
+const byPlot = (s, id) => s.towers.find(t => t.plotId === id);
+const linked = (s, bag, id) => bag.links.get(id).map(q => byPlot(s, q)).filter(Boolean);
+const costOf = (sim, plotId, family) => sim.buildOptions(plotId).find(o => o.family === family).cost;
+
+// 정한 차례대로: steps = [[plotId, 종류 또는 form], ...]. 한 칸을 못 하면(돈) 기다린다. 거절되면 건너뛴다.
+export function script(steps, { every = null } = {}) {
+  let at = 0;
+  return (s, sim) => {
+    for (; at < steps.length; at++) {
+      const [plotId, what] = steps[at], t = byPlot(s, plotId), form = V5_FORMS[what];
+      if (!form) {
+        if (t) continue;
+        if (s.money < costOf(sim, plotId, what)) return null;
+        return { plotId, cmd: { type: 'build', family: what }, done: out => { if (out.ok || out.reason !== 'money') at++; } };
+      }
+      if (!t || t.type !== form.family || t.level >= form.stage) continue;
+      const row = sim.towerInfo(t.id).evolve.find(e => e.id === what);
+      if (!row || row.reason === 'unique' || row.reason === 'needsNeighbour') continue;
+      if (row.reason === 'money') return null;
+      return { plotId, cmd: { type: 'evolve', form: what }, done: out => { if (out.ok || out.reason !== 'money') at++; } };
+    }
+    return every?.(s, sim) ?? null;
+  };
+}
+
+// 터의 값: 1단 사거리 7에 드는 길의 길이 (높은 터 1.35배). sites 'good' | 'bad'.
+const chord = (path, p, r) => { let n = 0; for (let i = 1; i < path.points.length; i++) { const [ax, az] = path.points[i - 1], [bx, bz] = path.points[i], len = Math.hypot(bx - ax, bz - az); for (let k = 0.25; k < len; k += 0.5) if (Math.hypot(ax + (bx - ax) * k / len - p.x, az + (bz - az) * k / len - p.z) <= r) n += 0.5; } return n; };
+const COVER = new Map();
+export function cover(map, p) {
+  const key = map.plots.length + p.id + p.x + p.z;
+  if (!COVER.has(key)) COVER.set(key, map.paths.map(path => chord(path, p, p.high ? 9.4 : 7)));
+  return COVER.get(key);
+}
+
+// 생각하는 봇. families: 쓸 종류. forms: { 종류: [2단, 3단] }를 정해 줄 수도 있다. linkedOnly false면 이음을 안 본다.
+//   다음 두 웨이브의 위협과 길을 보고, 1단을 넓히다가 진화하고, 완성형은 이은 짝을 찾아 세운다.
+export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = 'good', useLinks = true, evolveOk = true, finaleOk = true, maxFinales = 9, wide = 5 } = {}) {
+  return (s, sim, bag) => {
+    const map = sim.map, w = s.wave, threat = {}, road = {};
+    const see = (rows, k) => { for (const r of rows ?? []) for (const [enemy, n] of Object.entries(r.counts ?? {})) { const v = VALUE[enemy] * n * k; for (const tag of TAGSOF[enemy]) threat[tag] = (threat[tag] ?? 0) + v; road[r.pathId] = (road[r.pathId] ?? 0) + v; } };
+    see(w.preview, 1); see(w.preview2, 0.8);
+    const total = Object.values(road).reduce((a, b) => a + b, 0) || 1, all = Object.values(threat).reduce((a, b) => a + b, 0) || 1;
+    // 이미 세운 초소가 길마다 답한 몫.
+    const held = {}, answered = {};
+    for (const t of s.towers) {
+      const def = t.form ? V5_FORMS[t.form] : V5_TOWERS[t.type], c = cover(map, bag.plots.get(t.plotId)), weight = t.level === 1 ? 1 : t.level === 2 ? 2.8 : 7.5;
+      map.paths.forEach((p, i) => { if (c[i] > 5) held[p.id] = (held[p.id] ?? 0) + weight * c[i] / 20; });
+      for (const tag of def.beats) answered[tag] = (answered[tag] ?? 0) + weight;
+    }
+    const need = tag => (threat[tag] ?? 0) / all * 8 / (1 + (answered[tag] ?? 0));
+    const fit = def => def.beats.reduce((n, tag) => n + need(tag), 0.6) - def.loses.reduce((n, tag) => n + 0.25 * need(tag), 0) - (def.air === false && threat.flying ? 0.15 : 0);
+    const place = p => cover(map, p).reduce((n, len, i) => { const id = map.paths[i].id; return n + len / 20 * (0.15 + (road[id] ?? 0) / total) / (0.4 + 0.35 * (held[id] ?? 0)); }, 0);
+    const acts = [];
+    for (const p of s.plots) {
+      const t = byPlot(s, p.id);
+      if (t) {
+        if (!evolveOk) continue;
+        for (const row of sim.towerInfo(t.id).evolve) {
+          if (row.reason === 'unique' || row.reason === 'needsNeighbour') continue;
+          if (row.stage === 3 && (!finaleOk || s.towers.filter(x => x.level === 3).length >= maxFinales)) continue;
+          const def = V5_FORMS[row.id], last = def.stage === 3 ? def : Object.values(V5_TOWERS[t.type].forms).find(f => f.from === def.id), pal = useLinks && linked(s, bag, p.id).some(o => o.type === last.partner);
+          const gain = def.stage === 3 ? 4.6 : 1.9;
+          acts.push({ plotId: p.id, cost: row.cost, score: gain * fit(def) * (0.35 + place(p)) * (pal ? 1.3 : 1) / row.cost * 100, cmd: { type: 'evolve', form: row.id } });
+        }
+      } else if (s.towers.length < max) {
+        const near = linked(s, bag, p.id);
+        for (const o of sim.buildOptions(p.id)) {
+          if (!families.includes(o.family)) continue;
+          const f = V5_TOWERS[o.family], support = f.kind === 'support', mix = useLinks && near.some(n => n.type !== o.family);
+          const friend = useLinks && near.some(n => Object.values(V5_TOWERS[n.type].forms).some(x => x.partner === o.family && x.stage === 3) || Object.values(f.forms).some(x => x.partner === n.type));
+          const lots = s.towers.length >= wide ? 0.55 : 1, spot = sites === 'bad' ? 1 / (0.2 + place(p)) * 0.4 : place(p);
+          if (support && s.towers.filter(t => V5_TOWERS[t.type].kind === 'support').length * 3 >= s.towers.length) continue;
+          acts.push({ plotId: p.id, cost: o.cost, score: fit(f) * spot * lots * (mix ? 1.15 : 1) * (friend ? 1.2 : 1) / o.cost * 100 * (support ? 0.8 : 1), cmd: { type: 'build', family: o.family } });
+        }
+      }
+    }
+    if (!acts.length) return null;
+    acts.sort((a, b) => b.score - a.score);
+    const best = acts[0];
+    return best.cost <= s.money ? best : null;
+  };
+}
+const TAGSOF = { mouse: [], weasel: ['fast'], ant: ['swarm'], soldierAnt: ['armored'], snail: ['armored'], raccoon: [], mole: ['hidden'], crow: ['flying'], bat: ['flying'], beetle: ['armored'], hedgehog: ['fast'], ladybug: [], boar: ['tank'], crowking: ['tank', 'flying'], moleking: ['tank', 'hidden'], hedgeking: ['tank'], antking: ['tank', 'armored'], bear: ['tank', 'armored'] };
+const VALUE = { mouse: 48, weasel: 52, ant: 13, soldierAnt: 95, snail: 150, raccoon: 190, mole: 95, crow: 80, bat: 22, beetle: 400, hedgehog: 150, ladybug: 90, boar: 1500, crowking: 1800, moleking: 2000, hedgeking: 2500, antking: 2800, bear: 3500 };
+
+// 아무거나: 아무 터에 아무 종류, 아무 갈래. 돈이 되는 것 가운데 하나를 1초마다 고른다.
+export function wild({ families = Object.keys(V5_TOWERS) } = {}) {
+  return (s, sim, bag) => {
+    const acts = [];
+    for (const p of s.plots) {
+      const t = byPlot(s, p.id);
+      if (t) { for (const row of sim.towerInfo(t.id).evolve) if (row.ok) acts.push({ plotId: p.id, cmd: { type: 'evolve', form: row.id } }); }
+      else for (const o of sim.buildOptions(p.id)) if (o.affordable && families.includes(o.family)) acts.push({ plotId: p.id, cmd: { type: 'build', family: o.family } });
+    }
+    if (!acts.length) return null;
+    // 한 번은 짓기, 한 번은 진화: 짓기 후보가 훨씬 많아 진화가 묻히지 않게.
+    const evolve = acts.filter(a => a.cmd.type === 'evolve'), build = acts.filter(a => a.cmd.type === 'build'), pool = evolve.length && (!build.length || bag.rand() < 0.5) ? evolve : build;
+    return pool[Math.floor(bag.rand() * pool.length)];
+  };
+}
+export { V5_STAGES, V5_TOWERS, V5_FORMS };

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { MAT } from './geo.js';
+import { MAT, FORGE, GLOW } from './geo.js';
 
 const templates = new Map();
 export function cached(key, build) {
@@ -11,7 +11,7 @@ export function cached(key, build) {
 
 // Each opaque surface occupies one texel. Ordinary Three materials can read
 // local gloss and emission even after the renderer batches the geometry.
-const surfaces = [MAT.clay, MAT.metal, MAT.amber, MAT.spark, MAT.nut, MAT.litNut];
+const surfaces = [MAT.clay, MAT.metal, MAT.amber, MAT.spark, MAT.nut, MAT.litNut, ...Object.values(FORGE), ...Object.values(GLOW)];
 function strip(colors) {
   const data = new Uint8Array(colors.flatMap(c => [...c, 255]));
   const texture = new THREE.DataTexture(data, colors.length, 1);

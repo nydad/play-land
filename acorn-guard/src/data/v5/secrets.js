@@ -22,13 +22,13 @@ export const SECRETS = freeze({
   shatter: card('와장창', ['느려진 놈 셋에 하나가 죽으면서 깨진다', '느려진 놈 둘에 하나가 죽으면서 깨진다'], [{ one: 3, r: 1.6, k: 1 }, { one: 2, r: 1.6, k: 1 }], { fits: ['fountain'], mates: ['sticky', 'twopots'] }),
   spores: card('번지는 독', ['독 든 놈이 죽으면 독 구름이 남는다', '독 구름이 더 넓고 오래 남는다'], [{ r: 1.4, time: 2, k: 0.4 }, { r: 2, time: 3, k: 0.4 }], { fits: ['hive'], needs: [['hive']], mates: ['shatter'], locked: true }),
   static: card('정전기', ['번개 맞은 놈은 폭발에 더 아프다', '번개 맞은 놈은 폭발에 훨씬 더 아프다'], [{ more: 0.4, time: 3 }, { more: 0.7, time: 3 }], { fits: ['shroom'], needs: [['shroom']], mates: ['popsack', 'birdfall', 'steam'] }),
-  markshare: card('덤으로 찍기', ['표식이 옆의 둘에게도 번진다', '표식이 옆의 넷에게도 번진다'], [{ more: 2 }, { more: 4 }], { fits: ['scarecrow'], needs: [['scarecrow']], mates: ['lone', 'afterglow'], locked: true }),
-  afterglow: card('탄 자국', ['거울이 쏜 자리가 탄다', '탄 자국이 더 오래 탄다'], [{ time: 1.5, k: 0.6 }, { time: 2.5, k: 0.6 }], { fits: ['mirror'], needs: [['mirror']], mates: ['steam', 'markshare'], locked: true }),
+  markshare: card('덤으로 찍기', ['표식이 옆의 둘에게도 번진다', '표식이 옆의 넷에게도 번진다'], [{ more: 2, r: 3 }, { more: 4, r: 3 }], { fits: ['scarecrow'], needs: [['scarecrow']], mates: ['lone', 'afterglow'], locked: true }),
+  afterglow: card('탄 자국', ['거울이 쏜 자리가 탄다', '탄 자국이 더 오래 탄다'], [{ r: 1, time: 1.5, k: 0.6 }, { r: 1, time: 2.5, k: 0.6 }], { fits: ['mirror'], needs: [['mirror']], mates: ['steam', 'markshare'], locked: true }),
   birdfall: card('추락 주의', ['하늘에서 죽은 새가 땅을 친다', '떨어지는 새가 더 세게 친다'], [{ r: 1.5, k: 1.2 }, { r: 1.5, k: 2 }], { fits: ['dandelion', 'sling'], needs: ['bird', ['dandelion', 'sling']], mates: ['static'] }),
   trapjam: card('끈끈한 덫', ['덫이 터진 자리에 꿀이 남는다', '덫 자리의 꿀이 더 오래 남는다'], [{ r: 1.4, time: 2 }, { r: 1.4, time: 3 }], { fits: ['trap'], needs: [['trap']], mates: ['boil', 'shatter'] }),
 });
-// 지금 나오는 장들, 만드는 차례대로. 여기 없는 장은 규칙이 아직 없어서 안 뽑힌다.
-export const SECRET_ORDER = freeze(['relay', 'throw', 'sticky', 'twopots', 'boil', 'fuel', 'popsack', 'momentum', 'steam', 'shatter', 'static', 'birdfall', 'trapjam']);
+// 뽑는 차례. 뒤의 다섯(locked)은 공방에서 열어야 나온다 (kit.secrets, sim/v5-grow.js hand).
+export const SECRET_ORDER = freeze(['relay', 'throw', 'sticky', 'twopots', 'boil', 'fuel', 'popsack', 'momentum', 'steam', 'shatter', 'static', 'birdfall', 'trapjam', 'lone', 'backroll', 'markshare', 'spores', 'afterglow']);
 // 처음 하는 사람의 첫 비법: 셋 다 바로 눈에 보인다.
 export const FIRST_THREE = freeze(['popsack', 'relay', 'sticky']);
 export const matesOf = id => Object.keys(SECRETS).filter(o => o !== id && (SECRETS[id].mates.includes(o) || SECRETS[o].mates.includes(id)));

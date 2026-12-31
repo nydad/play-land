@@ -1,0 +1,42 @@
+// 5.2.0 남는 것의 저장 (src/ui/v5/growth.js, docs/V5-GROWTH.md §2, §7.5): 벌고, 만들고, 입고, 옛 메달은 한 번만, 막힌 저장.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeGrowth, cleanGrowth, oldCones, nextGoal, newRunKey, GROW_KEY, OLD_KEY } from '../src/ui/v5/growth.js';
+import { SHELVES, kitOf } from '../src/data/v5/shop.js';
+
+const box = (init = {}) => { const m = new Map(Object.entries(init).map(([k, v]) => [k, JSON.stringify(v)])); return { m, getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
+const at = (store, more = {}) => makeGrowth({ storage: () => store, ...more });
+const OLD = { v: 1, stages: { 1: { clear: true, barn: true, special: false }, 2: { clear: true, barn: false, special: false }, 3: { clear: false } }, night: { 1: true } };
+
+test('옛 메달은 한 번만 쳐 준다. 옛 칸은 그대로 둔다', () => {
+  const store = box({ [OLD_KEY]: OLD }), was = store.m.get(OLD_KEY), sum = (11 + 6) + (12 + 3) + 5; assert.equal(oldCones(OLD), sum); assert.equal(oldCones(null), 0);
+  const a = at(store); assert.deepEqual([a.welcome, a.cones, a.moon(1), a.moon(2)], [sum, sum, 1, 0]); const b = at(store); assert.deepEqual([b.welcome, b.cones], [0, sum]); assert.equal(store.m.get(OLD_KEY), was);
+  const fresh = box(), c = at(fresh); assert.deepEqual([c.welcome, c.cones], [0, 0]); fresh.setItem(OLD_KEY, JSON.stringify(OLD)); assert.equal(at(fresh).welcome, 0, '나중에 딴 메달은 finish가 준다');
+});
+test('벌기: 같은 판은 더 나아간 만큼만', () => {
+  const store = box(), gr = at(store);
+  assert.deepEqual(gr.finish({ run: 'a', stage: 1, waves: 3 }), { cones: 3, moon: false, record: false, best: 0, left: 3 }); assert.equal(gr.finish({ run: 'a', stage: 1, waves: 3 }).cones, 0); assert.equal(at(store).finish({ run: 'a', stage: 1, waves: 5 }).cones, 2, '새로 고친 뒤에도');
+  assert.equal(gr.finish({ run: 'a', stage: 1, waves: 7, won: true, medals: 3, kills: 50, sweep: 20 }).cones, 2 + 4 + 9); assert.equal(gr.finish({ run: 'a', stage: 1, waves: 7, won: true }).cones, 0);
+  const far = gr.finish({ run: 'a', stage: 1, waves: 12, kills: 80, sweep: 9 }); assert.deepEqual([far.cones, far.record, far.best], [5, true, 12]); assert.deepEqual(gr.total, { runs: 1, kills: 80, sweep: 20 });
+  const next = gr.finish({ run: 'b', stage: 1, waves: 9, won: true }); assert.deepEqual([next.cones, next.record, next.best], [7 + 4 + 2, false, 12]); assert.equal(gr.finish({ run: 'c', stage: 1, waves: 7, practice: true }).cones, 0); assert.equal(gr.finish({ run: 'd', stage: 9, waves: 7 }).cones, 0); assert.equal(gr.finish({ stage: 1, waves: 7 }).cones, 0);
+  assert.notEqual(newRunKey(), newRunKey());
+});
+test('달: 앞 달부터 하나씩, 이어서 깬 판은 안 딴다', () => {
+  const gr = at(box()); assert.deepEqual([1, 2].map(k => gr.moonOpen(3, k)), [true, false]); assert.equal(gr.finish({ run: 'a', stage: 3, waves: 7, won: true, moon: 2 }).moon, false); assert.equal(gr.finish({ run: 'b', stage: 3, waves: 7, won: true, moon: 1, resumed: true }).moon, false);
+  const got = gr.finish({ run: 'c', stage: 3, waves: 7, won: true, moon: 1 }); assert.deepEqual([got.moon, got.cones, gr.moon(3), gr.moons], [true, 7 + 6 + 1 + 5, 1, 1]); assert.equal(gr.finish({ run: 'd', stage: 3, waves: 7, won: true, moon: 1 }).cones, 7 + 6 + 1); assert.ok(gr.moonOpen(3, 2) && !gr.moonOpen(3, 3));
+});
+test('만들고 입기: 앞의 것부터, 값만큼, 둘까지', () => {
+  const store = box({ [GROW_KEY]: { v: 1, paid: true, earned: 160 } }), gr = at(store); assert.ok(gr.canBuy);
+  assert.deepEqual(gr.buy('boots'), { ok: false, reason: 'order' }); assert.deepEqual(gr.buy('zzz'), { ok: false, reason: 'badArg' }); assert.deepEqual(gr.wear('pin'), { ok: false, reason: 'badArg' });
+  for (const id of ['pin', 'boots', 'feather']) assert.deepEqual(gr.buy(id), { ok: true }); assert.deepEqual([gr.cones, gr.worn, gr.barn], [160 - 56, ['pin', 'boots'], 1]); assert.equal(gr.buy('pin').reason, 'made'); assert.equal(gr.wear('feather').reason, 'full');
+  assert.deepEqual(gr.wear('boots', false), { ok: true }); assert.deepEqual(gr.wear('feather'), { ok: true }); assert.deepEqual(at(store).kit(), kitOf(['pin', 'boots', 'feather'], ['pin', 'feather'])); assert.deepEqual(gr.buy('basket'), { ok: true }); assert.equal(gr.buy('pinwheel').ok, true); assert.equal(gr.cones, 9); assert.equal(gr.buy('lone').reason, 'cones');
+  const wear = gr.shelves()[0], book = gr.shelves()[1]; assert.ok(wear.items.every(i => i.state === 'made')); assert.deepEqual(book.items.map(i => i.state), ['next', 'later', 'later', 'later', 'later']); assert.deepEqual([book.items[0].short, book.items[0].ok], [3, false]); assert.equal(gr.shelves().length, SHELVES.length);
+  assert.deepEqual(nextGoal(gr, 1, [true, false, false]), { kind: 'near', id: 'lone', name: '외딴 초소', short: 3 });
+  const poor = at(box()); assert.deepEqual(nextGoal(poor, 1, [true, false, true]).kind, 'near'); const none = at(box({ [GROW_KEY]: { v: 1, paid: true, earned: 65, made: ['pin', 'boots', 'feather'].concat('lone') } })); assert.equal(none.cones, 0); assert.deepEqual(nextGoal(none, 1, [true, true, false]), { kind: 'medal', which: 2 }); assert.deepEqual(nextGoal(none, 1, [true, true, true]), { kind: 'moon', step: 1 });
+});
+test('막힌 저장, 깨진 저장, 연습', () => {
+  let fails = 0; const wall = { getItem() { throw new Error('no'); }, setItem() { throw new Error('no'); } }, gr = at(wall, { onFail: () => fails++ }); assert.equal(gr.finish({ run: 'a', stage: 1, waves: 7, won: true }).cones, 11); assert.equal(gr.buy('pin').ok, true); assert.equal(gr.cones, 1); assert.ok(fails >= 2);
+  const none = makeGrowth({ storage: () => { throw new Error('blocked'); } }); assert.equal(none.cones, 0);
+  const bad = box(); bad.m.set(GROW_KEY, '{oops'); assert.equal(at(bad).cones, 0); assert.deepEqual(cleanGrowth({ earned: -5, made: ['x', 'pin'], worn: ['boots', 'pin'], moon: { 1: 99 }, climb: { 2: 3, 3: 30 } }), { v: 1, paid: false, earned: 0, made: ['pin'], worn: ['pin'], moon: { 1: 5 }, climb: { 3: 30 }, total: { runs: 0, kills: 0, sweep: 0 }, last: { run: '', waves: 0, won: false, kills: 0 }, firstDone: false });
+  const store = box({ [OLD_KEY]: OLD }), off = at(store, { disabled: true }); assert.equal(off.cones, 0); off.finish({ run: 'a', stage: 1, waves: 7 }); assert.equal(store.m.has(GROW_KEY), false);
+});

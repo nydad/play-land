@@ -9,18 +9,21 @@ export const DT = 1 / 30;
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 // roll: 'early' 지나는 놈이 여섯이면 굴린다, 'late' 우두머리가 지날 때(아니면 곳간 45 아래에서), false 안 쓴다. fell: 'E' | 'W', 없으면 초소가 얇은 쪽을 막는다. mound: 두더지 왕을 흙더미에서 막는다. guard: 예고를 보고 받아친다 (돌진과 가시밭 앞에 꿀, 앉은 까마귀 왕 밑의 바위).
-// vary, night: 바뀐 판과 밤. log.steps는 script()가 그대로 되풀이할 수 있는 차례다.
+// kit: 공방에서 들고 온 것 (data/v5/shop.js kitOf). stay: 이기면 더 버티기. limit을 넉넉히 준다.
+// vary, night(0~5): 바뀐 판과 밤. log.steps는 script()가 그대로 되풀이할 수 있는 차례다.
 // draft: 비법 셋 가운데 'random' 아무거나, 'good' 판에 맞는 것, 수 k면 늘 k번째, false면 안 고른다. 'force:id'는 처음 두 번을 그 장 두 겹으로 바꿔 들고 나머지는 안 고른다 (한 장의 힘을 재는 자). brace: 새로 살 것이 없고 도토리가 넉넉하면 제일 싼 완성형을 덧대러 간다.
 // think(s, sim, bag): 다음 할 일 하나 { plotId, cmd } 또는 null. 기다리는 동안 대장은 도둑을 쫓거나 초소를 받친다.
-export function play({ stage, seed = 1, think, skills = true, chase = true, early = false, risk = 0, roll = 'early', fell = null, mound = false, guard = false, vary = 0, night = false, limit = 900, data = null, watch = null, draft = 'random', brace = false, first = false, time = null }) {
-  const sim = createSim({ campaign: 'v5', stage, seed, nearTowers: true, manualUpgrade: true, autoBuild: false, holdIntro: false, data, vary, night, first }), cards = rng(seed * 104729 + stage);
+export function play({ stage, seed = 1, think, skills = true, chase = true, early = false, risk = 0, roll = 'early', fell = null, mound = false, guard = false, vary = 0, night = false, limit = 900, data = null, watch = null, draft = 'random', brace = false, first = false, time = null, kit = null, stay = false }) {
+  const sim = createSim({ campaign: 'v5', stage, seed, nearTowers: true, manualUpgrade: true, autoBuild: false, holdIntro: false, data, vary, night, first, kit }), cards = rng(seed * 104729 + stage);
   const s = sim.state, bag = { rand: rng(seed * 7919 + stage), plots: new Map(s.plots.map(p => [p.id, p])), links: new Map() };
   for (const p of s.plots) bag.links.set(p.id, []);
   for (const [a, b] of s.links) { bag.links.get(a).push(b); bag.links.get(b).push(a); }
   const log = { stage, seed, branchCan: null, branchAt: null, finaleWave: null, finales: 0, resos: 0, lostOrdinary: 0, lostBoss: 0, spilled: 0, sets: [], steps: [], open: 0, thieves: 0, back: 0, spent: 0, forms: [], rejects: {}, waveBarn: [] };
   sim.cmd({ type: 'skipIntro' });
   let warned = null, job = null, next = 0, target = null, stuck = 0, side = 1, last = [0, 0];
-  for (let tick = 0; s.phase !== 'lost' && s.phase !== 'chapterClear' && s.t < limit; tick++) {
+  for (let tick = 0; s.phase !== 'lost' && s.t < limit; tick++) {
+    // stay: 이기면 더 버티기로 간다. log.won은 이긴 때의 것이고 log.climb은 다 막은 웨이브다.
+    if (s.phase === 'chapterClear') { if (!stay) break; log.cleared = { t: Math.round(s.t), barn: Math.round(s.barn.hp) }; sim.cmd({ type: 'stay' }); }
     if (log.branchCan === null && s.towers.some(t => t.level === 1 && s.money >= Math.min(...Object.values(V5_TOWERS[t.type].forms).filter(f => f.stage === 2).map(f => f.cost)))) log.branchCan = s.t;
     // 돌진이나 가시밭이 시작한 바로 뒤 손이 닿으면 꿀단지를 던진다.
     const hit = guard && warned && s.t < warned.until ? s.enemies.find(x => x.id === warned.id) : null;
@@ -89,7 +92,7 @@ export function play({ stage, seed = 1, think, skills = true, chase = true, earl
       watch?.(e, s, sim);
     }
   }
-  log.won = s.phase === 'chapterClear'; log.barn = Math.round(s.barn.hp); log.wave = s.wave.latestIndex + 1; log.t = Math.round(s.t); log.medals = s.medals;
+  log.won = s.phase === 'chapterClear' || !!log.cleared; log.climb = s.grow.climb?.best ?? null; log.barn = Math.round(s.barn.hp); log.wave = s.wave.latestIndex + 1; log.t = Math.round(s.t); log.medals = s.medals;
   log.resos = s.towers.filter(t => t.reso).length; log.spent = s.towers.reduce((n, t) => n + t.invested, 0); log.money = s.money;
   log.towers = s.towers.map(t => ({ plot: t.plotId, type: t.type, form: t.form, level: t.level, reso: t.reso, kills: t.kills, dmg: Math.round(t.dmgDealt) }));
   return log;

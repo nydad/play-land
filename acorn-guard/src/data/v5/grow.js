@@ -46,8 +46,8 @@ export const V5_GROW = deep({
   secret: { base: 48, step: 7, elite: 2, boss: 0.01, chain: 1, perSecond: 24, tell: 0.15 },
   // §1.4 위험 카드가 주는 도토리 (받는 웨이브마다). 비법 하나가 딸려 온다.
   risk: { 3: 80, 5: 120 },
-  // §1.5 덧대기: 완성형이 될 때까지 든 도토리의 몫, 단마다 느는 것. 셋째 단은 우두머리가 못 멈춘다.
-  brace: { cost: [0.4, 0.7, 1], power: 0.1, range: 0.06, tall: 0.06 },
+  // §1.5 덧대기: 완성형이 될 때까지 든 도토리의 몫, 단마다 느는 것. 셋째 단은 우두머리가 못 멈춘다. climb: 더 버티기에서는 max번까지, 넷째부터 힘만 power씩, 값은 앞의 grow배.
+  brace: { cost: [0.4, 0.7, 1], power: 0.1, range: 0.06, tall: 0.06, climb: { max: 10, power: 0.08, grow: 1.35 } },
   // §1.6 완성형의 첫 발과 2단의 신바람. 들판에 놈이 있는 동안 wait초까지는 사거리 안에 작은 놈이 crowd마리 모이기를 기다린다. 그 뒤로는 바라는 수가 1초에 ease씩 줄고, 제일 뭉친 곳(반지름 far, 먼저 near m 안에서)이 사거리 안보다 많으면 거기로 날아간다.
   // 떼가 들어오는 중이면 settle초 동안 더 안 늘 때까지(길어야 hold초) 모아서 쏜다.
   debut: { after: 0.9, crowd: 8, wait: 4, ease: 2, far: 6, near: 15, settle: 0.2, hold: 1.5, big: 0.12, boss: 0.02, second: { time: 5, haste: 1.5 }, tall: 1.25, height: 3.4 },
@@ -67,4 +67,4 @@ export const V5_GROW = deep({
 
 // §7.4 새 이벤트의 이름 모두. 'rush'는 곳간 냄새를 맡고 달리는 놈의 옛 이벤트({id})라 떼가 나오는 순간은 rushStart다.
 export const V5_GROW_EVENTS = freeze(['heroLevel', 'draftOffer', 'draftTaken', 'secret', 'sweep', 'streak', 'streakEnd', 'rushComing', 'rushStart', 'debut', 'braced', 'notch',
-  'bossCrack', 'bossBurst', 'stay', 'climbTwist', 'climbOver']);
+  'bossCrack', 'bossBurst', 'stay', 'climbTwist', 'climbOver', 'latched']);

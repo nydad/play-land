@@ -8,11 +8,13 @@ import { V5_GROW as G } from '../data/v5/grow.js';
 import { SECRETS, SECRET_ORDER, FIRST_THREE, matesOf } from '../data/v5/secrets.js';
 import { addMoney, bump, dist2, earnMoney, newId, position } from './world.js';
 import { towerMemory } from './towers.js';
-import { charge, hit, payload, stopFor, stunFor } from './combat.js';
+import { charge, hit, markFor, payload, stopFor, stunFor } from './combat.js';
 import { isSmall } from '../data/v5/horde.js';
 import { linkedTowers, refreshLinks, roadSpot, v5Wave } from './v5.js';
 import { v5Road } from './v5-set.js';
 import { openBoss } from './v5-bosses.js';
+import { restoreClimb } from './v5-climb.js';
+import { CLIMB } from '../data/v5/climb.js';
 
 const ticks = seconds => Math.round(seconds / DT), five = n => Math.round(n / 5) * 5;
 const TOP = G.hero.at.length + 1;
@@ -20,21 +22,22 @@ const TOP = G.hero.at.length + 1;
 // ---- 판을 연다 ----
 // first: 처음 하는 사람이면 첫 비법이 늘 같은 셋이다.
 export function openGrow(c, { first = false } = {}) {
-  c.grow = { score: 0, total: 0, first: !!first, drafts: 0, rerolled: 0, waiting: [], nextAt: 0, told: true, recent: [], burst: null, rush: null, booms: [], boomed: [], said: {}, fuel: [], fuelAt: -1e9, haste: 0, step: null, bigAt: -1e9, lastKill: -1e9, paid: [] };
+  c.grow = { score: 0, total: 0, first: !!first, drafts: 0, rerolled: 0, waiting: [], nextAt: 0, told: true, recent: [], burst: null, rush: [], booms: [], boomed: [], said: {}, fuel: [], fuelAt: -1e9, haste: 0, step: null, bigAt: -1e9, lastKill: -1e9, paid: [] };
   for (let i = 1; i <= c.data.WAVES[0].length; i++) for (const g of v5Wave(c, i).groups) c.grow.total += scoreOf(g.enemy, g.elite) * g.count;
-  c.s.grow = { xp: 0, worn: [], held: [], slots: G.draft.slots, rerolls: G.draft.rerolls, queue: 0, draft: null, streak: { n: 0, left: 0, best: 0 }, sweep: { best: 0 }, kills: 0, bestTower: null, rush: null, climb: null };
+  c.s.grow = { xp: 0, worn: [...c.v5.kit.worn], held: [], slots: G.draft.slots, rerolls: G.draft.rerolls + (c.v5.kit.worn.includes('pin') ? 1 : 0), queue: 0, draft: null, streak: { n: 0, left: 0, best: 0 }, sweep: { best: 0 }, kills: 0, bestTower: null, rush: null, spots: [], climb: null };
 }
 export const savedGrow = c => {
   const { score, first, drafts, rerolled, paid, waiting } = c.grow, g = c.s.grow;
-  return structuredClone({ score, first, drafts, rerolled, paid, waiting: waiting.map(w => w.why), level: c.s.hero.level, held: g.held, rerolls: g.rerolls, draft: g.draft, streakBest: g.streak.best, sweepBest: g.sweep.best, kills: g.kills });
+  return structuredClone({ score, first, drafts, rerolled, paid, waiting: waiting.map(w => w.why), level: c.s.hero.level, held: g.held, rerolls: g.rerolls, draft: g.draft, streakBest: g.streak.best, sweepBest: g.sweep.best, kills: g.kills, kit: c.v5.kit, climb: g.climb });
 };
 // 초소를 다 되돌린 뒤에 부른다. 복원이 대장의 모습을 옛 레벨 표로 다시 세므로 여기서 다시 쓴다.
 export function restoreGrow(c, row) {
-  const { total } = c.grow, { score = 0, first = false, drafts = 0, rerolled = 0, paid = [], waiting = [], level = 1, held = [], rerolls = G.draft.rerolls, draft = null, streakBest = 0, sweepBest = 0, kills = 0 } = structuredClone(row ?? {});
+  const { total } = c.grow, { score = 0, first = false, drafts = 0, rerolled = 0, paid = [], waiting = [], level = 1, held = [], rerolls = G.draft.rerolls, draft = null, streakBest = 0, sweepBest = 0, kills = 0, climb = null } = structuredClone(row ?? {});
   openGrow(c, { first });
   Object.assign(c.grow, { total, score, drafts, rerolled, paid, waiting: waiting.map(why => ({ why, at: why === 'risk' ? null : c.tick })), nextAt: c.tick, told: !draft });
   const g = c.s.grow, h = c.s.hero;
   Object.assign(g, { held, rerolls, draft, kills }); g.streak.best = streakBest; g.sweep.best = sweepBest; g.queue = waiting.length;
+  restoreClimb(c, climb);
   h.level = level; h.stage = stageAt(level); g.xp = share(c);
   for (const t of c.s.towers) best(c, t);
 }
@@ -43,17 +46,23 @@ export function restoreGrow(c, row) {
 const stageAt = level => G.hero.stages.reduce((n, at) => n + (level >= at ? 1 : 0), 0);
 export const scoreOf = (type, crown = false) => (G.score[type] ?? 0) * (crown ? G.crown : 1);
 export const growDamage = c => G.hero.dmg * G.hero.power ** (Math.min(c.s.hero.level, G.hero.cap) - 1);
-const needAt = (c, level) => level <= 1 ? 0 : c.grow.total * G.hero.at[level - 2];
+// 5.2.0 더 버티기에서는 끝없이 오른다: 10레벨부터 판 점수 합의 (1.1 + .16k(1 + .05k)).
+const top = c => c.s.grow.climb ? Infinity : TOP;
+const needAt = (c, level) => {
+  if (level <= TOP) return level <= 1 ? 0 : c.grow.total * G.hero.at[level - 2];
+  const [base, step, bend] = CLIMB.need, k = level - TOP - 1;
+  return c.grow.total * (base + step * k * (1 + bend * k));
+};
 // 다음 레벨까지 0..1. 다 자라면 1에 머문다.
 function share(c) {
   const { level } = c.s.hero;
-  if (level >= TOP) return 1;
+  if (level >= top(c)) return 1;
   const from = needAt(c, level), to = needAt(c, level + 1);
   return to > from ? Math.max(0, Math.min(1, (c.grow.score - from) / (to - from))) : 0;
 }
 function levelUps(c) {
   const h = c.s.hero;
-  while (h.level < TOP && c.grow.total && c.grow.score >= needAt(c, h.level + 1) - 1e-9) {
+  while (h.level < top(c) && c.grow.total && c.grow.score >= needAt(c, h.level + 1) - 1e-9) {
     h.level++;
     const stage = stageAt(h.level), evolved = stage > h.stage;
     h.stage = stage;
@@ -91,7 +100,7 @@ export function growKill(c, e, by, t = null) {
   }
   if (t) { best(c, t); notch(c, t); }
   secretKill(c, e, m, by);
-  if (e.boss) burst(c, e);
+  if (e.boss) { burst(c, e); if (g.climb && !m.called) addDraft(c, 'boss'); }
   // 이어 잡기.
   const n = ++g.streak.n, step = G.streak.at.indexOf(n) + 1;
   g.streak.best = Math.max(g.streak.best, n);
@@ -137,14 +146,15 @@ function streakTick(c) {
 // 부른 웨이브의 떼 (v5.js v5WaveStart). warn초 앞에 알리고, 쏟아지는 동안 s.grow.rush에 남는다.
 export function growRush(c, index) {
   for (const w of c.grow.waiting) w.at ??= c.tick + ticks(G.draft.risk);
-  const g = v5Wave(c, index)?.groups.find(o => o.rush);
-  c.s.grow.rush = null; c.grow.rush = g ? { path: v5Road(c, g.path), enemy: g.enemy, count: g.count, at: g.delay, from: c.tick, told: 0 } : null;
+  // 5.2.0: 더 버티기에서는 한 웨이브에 둘일 수 있다. s.grow.rush는 앞의 것 하나다.
+  c.s.grow.rush = null;
+  c.grow.rush = v5Wave(c, index)?.groups.filter(o => o.rush).map(g => ({ path: v5Road(c, g.path), enemy: g.enemy, count: g.count, at: g.delay, from: c.tick, told: 0 })).sort((a, b) => a.at - b.at) ?? [];
 }
 function rushTick(c) {
-  const r = c.grow.rush, left = r && r.at - (c.tick - r.from) * DT;
+  const r = c.grow.rush[0], left = r && r.at - (c.tick - r.from) * DT;
   if (!r || left > G.rush.warn + 1e-9) return;
   const { path, enemy, count } = r, now = Math.max(0, left);
-  if (left < -G.rush.time) { c.s.grow.rush = c.grow.rush = null; return; }
+  if (left < -G.rush.time) { c.s.grow.rush = null; c.grow.rush.shift(); return; }
   if (!r.told) { r.told = 1; c.emit('rushComing', { path, enemy, count, in: now }); }
   if (r.told === 1 && left <= 1e-9) { r.told = 2; c.emit('rushStart', { path, enemy, count }); }
   c.s.grow.rush = { path, enemy, count, in: now };
@@ -227,9 +237,10 @@ function burst(c, e) {
 
 // ---- 한 틱 (v5.js v5Tick) ----
 export function growTick(c) {
-  sweepTick(c); streakTick(c); rushTick(c); secretTick(c); debutTick(c); crackTick(c);
+  sweepTick(c); streakTick(c); rushTick(c); secretTick(c); spotTick(c); debutTick(c); crackTick(c);
   const s = c.s, g = s.grow, v = c.grow;
   if (s.phase === 'chapterClear') { shelve(c); return; }
+  if (s.phase === 'chapterIntro') return;   // 먼저 배운다: 읽는 글이 끝난 뒤에 뜬다
   if (g.draft) { if (!v.told) { v.told = true; c.emit('draftOffer', { n: g.draft.n, why: g.draft.why }); } return; }
   // 위험 카드가 먼저다. 앞 화면과 틈을 둔다. 들판이 비었으면 안 기다린다.
   const at = v.waiting.findIndex(w => w.at !== null);
@@ -254,13 +265,14 @@ export function addDraft(c, why) {
   c.s.grow.queue = v.waiting.length;
 }
 // 'bird': 남은 웨이브에 나는 놈이 오나 (받은 위험까지). 1판과 3판에는 새가 없다: 거기서 새를 떨어뜨리는 장은 아예 안 나온다.
-const birdsLeft = c => { for (let i = Math.max(1, c.s.wave.latestIndex + 1); i <= c.data.WAVES[0].length; i++) if (v5Wave(c, i)?.groups.some(g => flies(g.enemy) && !ENEMIES[g.enemy].boss)) return true; return false; };
+const birdsLeft = c => { const from = Math.max(1, c.s.wave.latestIndex + 1), to = c.s.grow.climb ? from + CLIMB.loop.length : c.data.WAVES[0].length; for (let i = from; i <= to; i++) if (v5Wave(c, i)?.groups.some(g => flies(g.enemy) && !ENEMIES[g.enemy].boss)) return true; return false; };
 // 아직 없는 것들. [] 이면 바로 쓴다. 초소가 하나도 없으면 줄은 둘을 지어야 생긴다.
 function lacks(c, id) {
   const out = [], { towers } = c.s;
   for (const need of SECRETS[id].needs ?? []) {
     if (need === 'bird') { if (!birdsLeft(c)) return ['bird', 'bird']; }
-    else if (Array.isArray(need)) { if (!towers.some(t => need.includes(t.type))) out.push(need[0]); }
+    // 물장화를 신으면 꿀이 분수 노릇을, 끓는 꿀이 있으면 그것이 불 노릇을 한다 (뜨거운 김).
+    else if (Array.isArray(need)) { if (!towers.some(t => need.includes(t.type)) && !(need[0] === 'fountain' && c.v5.kit.worn.includes('boots')) && !(need[0] === 'mirror' && id === 'steam' && secret(c, 'boil'))) out.push(need[0]); }
     else if (need === 'line') { if (!towers.some(t => linkedTowers(c, t.plotId).length)) out.push(...(towers.length ? ['line'] : ['line', 'line'])); }
     else if (!towers.some(t => !linkedTowers(c, t.plotId).length)) out.push(need);
   }
@@ -275,7 +287,7 @@ function mateOf(c, id) {
 function hand(c, n, again, skip = []) {
   const g = c.s.grow, full = g.held.length >= g.slots, out = [];
   if (n === 1 && !again && c.grow.first) out.push(...FIRST_THREE.map(id => row(c, id)));
-  const pool = SECRET_ORDER.map(id => row(c, id)).filter(o => o.rank <= 2 && (!full || o.rank === 2) && lacks(c, o.id).length <= 1);
+  const pool = SECRET_ORDER.filter(id => !SECRETS[id].locked || c.v5.kit.secrets.includes(id)).map(id => row(c, id)).filter(o => o.rank <= 2 && (!full || o.rank === 2) && lacks(c, o.id).length <= 1);
   const usable = o => !o.lack, seats = [
     [o => usable(o) && o.rank === 1, usable],
     [o => usable(o) && o.rank === 1 && o.mate && secret(c, o.mate), o => usable(o) && o.rank === 1 && o.mate, o => usable(o) && o.rank === 1, usable],
@@ -356,6 +368,8 @@ function booms(c) {
 // 한 마리가 쓰러졌을 때 불리는 것들.
 function secretKill(c, e, m, by) {
   const v = c.grow, gen = by === 'secret' && m.gen !== undefined ? m.gen + 1 : 0, small = isSmall(e);
+  const cloud = valueOf(c, 'spores');
+  if (cloud && e.poison > 0 && gen <= G.secret.chain) { spot(c, 'spores', e.x, e.z, cloud, gen); say(c, 'spores', e.x, e.z, cloud.r, 0); }
   const sack = valueOf(c, 'popsack'), glass = valueOf(c, 'shatter'), bird = valueOf(c, 'birdfall'), zeal = valueOf(c, 'momentum');
   if (sack && small && e.id % sack.one === 0) boom(c, 'popsack', e.x, e.z, sack.r, sack.k, gen);
   if (glass && (e.slow > 0 || m.slows.length) && e.id % glass.one === 0) boom(c, 'shatter', e.x, e.z, glass.r, glass.k, gen);
@@ -395,10 +409,11 @@ function secretTick(c) {
 // 초소가 쏘는 빠르기의 배수 (combat.js actTower): 대장의 받침, 바쁜 손 둘째 겹, 신바람, 갓 자란 2단.
 export function growSpeed(c, t, m) {
   const boost = c.s.hero.boost, held = boost === t.id || boost !== null && SECRETS.throw.v[secret(c, 'throw') - 1]?.lend && linkedTowers(c, t.plotId).some(o => o.id === boost);
-  return (held ? 1 + c.rules.v5.boost : 1) * (c.grow.haste > c.tick ? SECRETS.momentum.v[0].haste : 1) * (m.fresh > c.tick ? G.debut.second.haste : 1);
+  return (held ? 1 + c.rules.v5.boost : 1) * (c.grow.haste > c.tick ? SECRETS.momentum.v[0].haste : 1) * (m.fresh > c.tick ? G.debut.second.haste : 1) * (1 + (loneAt(c, t.plotId)?.rate ?? 0));
 }
 // 이어쏘기: every번 쏠 때마다 이은 초소가 돌아가며 하나씩 덤으로 쏜다. 한 초소는 gap초에 한 번만 받고, 받은 발은 안 센다.
 export function growShot(c, t, m) {
+  if (loneAt(c, t.plotId) && c.tick - (m.loneAt ?? -1e9) >= ticks(LONE_TELL)) { m.loneAt = c.tick; say(c, 'lone', t.x, t.z, 0, 0); }
   const v = valueOf(c, 'relay');
   if (!v || (m.shots = (m.shots ?? 0) + 1) < v.every) return;
   const kin = linkedTowers(c, t.plotId).filter(o => !o.stunned && !o.disabled && !(c.tick - (towerMemory(c, o).giftAt ?? -1e9) < ticks(v.gap)));
@@ -452,12 +467,65 @@ export function trapJam(c, q) {
   say(c, 'trapjam', q.x, q.z, v.r, 0);
 }
 
+// 외딴 초소: 이은 터가 다 빈 터의 숫자 또는 null. 사거리는 v5.js reachAt에서, 빠르기는 growSpeed에서 붙는다.
+const LONE_TELL = 2;
+export const loneAt = (c, plotId) => secret(c, 'lone') && !linkedTowers(c, plotId).length ? valueOf(c, 'lone') : null;
+// 덤으로 찍기: 막 찍힌 e의 표식이 둘레의 안 찍힌 놈 more마리에게 번진다. 번진 표식은 또 안 번진다.
+export function shareMark(c, e, value, time) {
+  const v = valueOf(c, 'markshare');
+  if (!v) return;
+  const near = c.grid.near(e.x, e.z, v.r, []).filter(o => o !== e && o.hp > 0 && !o.high && !(o.hidden && !o.revealed) && !(c.mob.get(o).mark > 0)).sort((a, b) => dist2(a, e) - dist2(b, e) || a.id - b.id).slice(0, v.more);
+  for (const o of near) markFor(c.mob.get(o), value, time);
+  if (near.length) say(c, 'markshare', e.x, e.z, v.r, near.length);
+}
+// 되도는 통나무: 끝에 닿은 통나무가 처음 자리로 되굴러온다. 다시 다 친다. 큰 놈은 big만큼만. 불은 새로 안 깐다.
+export function rollBack(c, log, mem) {
+  const v = valueOf(c, 'backroll');
+  if (!v || log.d === mem.start) return false;
+  mem.back = { big: v.big }; mem.hit.clear(); log.dir = -log.dir;
+  say(c, 'backroll', log.x, log.z, mem.width, 0);
+  return true;
+}
+// ---- 땅에 남는 것: 번지는 독(kind 'spores')과 탄 자국('afterglow') ----
+// s.grow.spots = [{ id, kind, x, z, r, t 남은 초, dur }]. 화면이 읽는다. 저장하지 않는다. 겹쳐도 한 놈은 종류마다 반 초에 한 번만 데인다. gen: 비법이 비법을 부른 수 (boom).
+const SPOTS = 12;
+function spot(c, kind, x, z, v, gen) {
+  const list = c.s.grow.spots, same = list.filter(q => q.kind === kind);
+  if (same.length >= SPOTS) list.splice(list.indexOf(same[0]), 1);
+  list.push({ id: newId(c), kind, x, z, r: v.r, t: v.time, dur: v.time, gen });
+}
+// 거울이 쏜 자리 (combat.js beams). 가까운 자국은 새로 안 만들고 이어 탄다. 나는 놈 밑은 안 탄다.
+export function scorch(c, e) {
+  const v = valueOf(c, 'afterglow');
+  if (!v || e.flying) return;
+  const old = c.s.grow.spots.find(q => q.kind === 'afterglow' && dist2(q, e) <= (v.r * 0.6) ** 2);
+  if (old) { old.t = v.time; return; }
+  spot(c, 'afterglow', e.x, e.z, v, 0); say(c, 'afterglow', e.x, e.z, v.r, 0);
+}
+function spotTick(c) {
+  const g = c.s.grow;
+  if (!g.spots.length) return;
+  if (c.tick % ticks(0.5) === 0) for (const [kind, dtype] of [['spores', 'poison'], ['afterglow', 'fire']]) {
+    const v = valueOf(c, kind), done = new Set();
+    if (v) for (const q of g.spots) if (q.kind === kind) for (const e of c.grid.near(q.x, q.z, q.r, [])) {
+      if (!(e.hp > 0) || e.high || done.has(e.id) || (e.hidden && !e.revealed) || (kind === 'afterglow' && e.flying)) continue;
+      done.add(e.id); burn(c, e, v.k * 0.5, dtype, q.x, q.z);
+      if (!e.hp) c.mob.get(e).gen = q.gen;
+    }
+  }
+  for (const q of g.spots) q.t -= DT;
+  if (g.spots.some(q => q.t <= 1e-9)) g.spots = g.spots.filter(q => q.t > 1e-9);
+}
+
 // ---- 덧대기 (§1.5) ----
 // 다음 단의 값. 완성형이 아니거나 다 댔으면 null. braceBase: 완성형이 될 때까지 든 도토리.
-export function priceBrace(t) {
+export const braceMax = c => c.s.grow?.climb ? G.brace.climb.max : G.brace.cost.length;
+export function priceBrace(c, t) {
   if (t.level !== 3) { t.brace = 0; t.braceBase = t.braceCost = null; return; }
   t.braceBase ??= t.invested;
-  t.braceCost = t.brace < G.brace.cost.length ? five(t.braceBase * G.brace.cost[t.brace]) : null;
+  // 더 버티기에서는 열 번까지: 넷째부터 앞의 값의 grow배.
+  const { cost, climb } = G.brace, share = cost[t.brace] ?? cost.at(-1) * climb.grow ** (t.brace - cost.length + 1);
+  t.braceCost = t.brace < braceMax(c) ? five(t.braceBase * share) : null;
 }
 export const braceBlock = (c, t) => t.braceCost === null ? 'max' : c.s.money < t.braceCost ? 'money' : null;
 export function brace(c, cmd) {

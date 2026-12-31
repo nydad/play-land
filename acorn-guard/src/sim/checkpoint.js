@@ -564,7 +564,7 @@ export function restore(c,cp,reason,from) {
   auras(c);
   // The surge lanes are derived (seed + wave index); preview() fills nextSurge again.
   c.currentChampions=[];
-  s.wave={...clone(cp.wave),total:s.mode==='endless'?null:waveCount(c),nextIn:WAVE.retry,running:[],canCall:false,callBonus:0,preview:[],
+  s.wave={...clone(cp.wave),total:s.mode==='endless' || (c.rules?.v5 && s.grow.climb)?null:waveCount(c),nextIn:WAVE.retry,running:[],canCall:false,callBonus:0,preview:[],
     surge:null,nextSurge:null};
   if (reason==='retry') {
     run.retries=Math.min(MAX_COUNTER,run.retries+1); c.cp.wave=cp;

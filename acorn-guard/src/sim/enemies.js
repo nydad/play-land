@@ -18,6 +18,8 @@ import { v5Road } from './v5-set.js';
 import { V5_GROW as GROW } from '../data/v5/grow.js';
 import { smallType } from '../data/v5/horde.js';
 import { bossTick, bossPace, bossPlace, roarPace } from './v5-bosses.js';
+import { climbNo, twistOf } from './v5-climb.js';
+import { climbRise, climbTough } from '../data/v5/climb.js';
 
 // v3.1.7 the ant king's pheromone and the hedgehog king's curl read these numbers from the species' own ability rows (data/enemies.js).
 const PHER=ENEMIES.antking.ability, PHER_TIME=0.25, CURL=ENEMIES.hedgeking.ability;
@@ -65,6 +67,8 @@ export const endlessPay = wave => {
   return Math.min(ENDLESS.maxMultiplier, WAVE.growth ** (Math.min(w, knee)+follow*Math.max(0, w-knee)));
 };
 export function waveHp(c,index,mod=c.waveById?.get(index)?.mod) {
+  const far=c.rules?.v5 ? climbNo(c,index) : 0;   // 5.2.0 더 버티기 (data/v5/climb.js climbRise)
+  if (far) return c.data.TUNING.chapterHpMul[0]*climbRise(c.s.stage5,far,c.data.TUNING.curve)*(c.v5?.hp ?? 1)*DIFFICULTY[c.s.difficulty].hp;
   if (c.rules?.v5) return c.data.TUNING.chapterHpMul[0]*(1+c.rules.v5.rise*(index-1))*(c.data.TUNING.curve?.[index-1] ?? 1)*(c.v5?.hp ?? 1)*DIFFICULTY[c.s.difficulty].hp;
   const endless = c.s.mode==='endless', exponent = endless ? index-ENDLESS.offset+ENDLESS.hpOffset : index-1;
   const swarm=mod==='swarm';
@@ -98,7 +102,7 @@ export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)
   if (c.rules?.hoard) return (c.rules.hoard.hp[type] ?? ENEMIES[type].hp)*hpScale;
   const v5=c.rules?.v5;
   // 5.1.0 떼 (data/v5/horde.js): 작은 놈은 다섯 판 내내 같은 체력이다. 왕관 쓴 작은 놈은 5.0.0 그대로 세다. 큰 놈과 보스는 판마다의 배수가 하나 더 붙는다.
-  if (v5 && !elite && smallType(type)) return GROW.small.hp[type]*DIFFICULTY[c.s.difficulty].hp*hpScale;
+  if (v5 && !elite && smallType(type)) return GROW.small.hp[type]*DIFFICULTY[c.s.difficulty].hp*hpScale*climbTough(climbNo(c,wave));
   if (v5) return (smallType(type) ? 1 : (ENEMIES[type].boss ? GROW.horde.boss : GROW.horde.big)[c.s.stage5-1] ?? 1)*(v5.hp[type] ?? ENEMIES[type].hp)*(ENEMIES[type].boss ? c.data.TUNING.bossHpMul[0]*(c.v5?.hp ?? 1)*DIFFICULTY[c.s.difficulty].hp : waveHp(c,wave))*(elite ? v5.eliteHp : 1)*hpScale;
   const a=ENEMIES[type], boss=!!a.boss;
   let mul = waveHp(c,wave,mod);
@@ -239,7 +243,7 @@ export function bossEvent(c,e,ability,r) {
 export function turnHome(c,e,m=c.mob.get(e)) {
   e.pathId+=HOME; e.d=0; e.rush=e.rushWarn=false; e.home=true;
   m.route=c.paths.get(e.pathId); m.segment=0; m.lateral=0; m.digAt=0; m.wanted=0;
-  const pace=e.boss ? 1 : c.v5?.dark?.home ?? (c.rules.hoard ?? c.rules.v5).homePace;
+  const pace=e.boss ? 1 : c.v5?.dark?.home ?? (c.v5 && twistOf(c)?.pace) ?? (c.rules.hoard ?? c.rules.v5).homePace;
   m.pace*=pace; m.bossPace*=pace;
   position(e,m.route,m);
 }
@@ -680,7 +684,7 @@ export function moveEnemies(c) {
     // The wave's modifier, roar slot and rules are looked up once per run of animals of the same wave (above), not once per animal.
     if (modSlot>=0 && !e.boss) roared[modSlot]++;
     const rush=Math.max(modRush,e.rush?THREAT.rushSpeed:1);
-    let nominal=e.boss ? speed*speedMul*rush*m.bossPace : Math.min(THREAT.maxSpeed*(e.home && c.v5?.dark?.home ? 2 : 1),speed*speedMul*rush*m.pace*gale*modRoar);   // 5.0.0 셋째 판의 밤: 도둑이 두 배로 달아난다
+    let nominal=e.boss ? speed*speedMul*rush*m.bossPace : Math.min(THREAT.maxSpeed*(e.home && (c.v5?.dark?.home || c.v5 && twistOf(c)?.pace) ? 2 : 1),speed*speedMul*rush*m.pace*gale*modRoar);   // 5.0.0 셋째 판의 밤: 도둑이 두 배로 달아난다
     // The sprint stops at LAST_STAND.cap, or at the leader's own pace when that is above it (the multiplier is in `boost`, the rest of the pace is not).
     if (boost>own) nominal=Math.min(nominal,Math.max(nominal/boost*own,LAST_STAND.cap));
     if (e.slick) nominal+=toadLeap(c,e,m);

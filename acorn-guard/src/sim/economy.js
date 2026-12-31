@@ -14,7 +14,9 @@ import { BUFF_KEYS, addBuff, buffRoom, killFever, rollSlot, slotRule, startFever
 import { markBonus, marking } from './hunt.js';
 import { strengthOf } from '../data/campaigns.js';
 import { V5_GROW } from '../data/v5/grow.js';
-import { v5Arrive, v5Caught, v5Down, v5Loss } from './v5.js';
+import { v5Arrive, v5Caught, v5Down, v5Loss, v5Wave } from './v5.js';
+import { climbNo, climbOver } from './v5-climb.js';
+import { CLIMB } from '../data/v5/climb.js';
 import { growKill } from './v5-grow.js';
 
 export function drop(c,x,z,amount,goldChance,loot=false,lucky=false,height=0.25) {
@@ -33,7 +35,7 @@ export function drop(c,x,z,amount,goldChance,loot=false,lucky=false,height=0.25)
 }
 export function clearBonus(c,index) {
   if (c.rules?.waveBonus===false) return 0;
-  if (c.rules?.v5) { const wave=c.data.WAVES[0][index-1]; return (wave?.pay ?? 0)-(wave?.soon ?? 0); }
+  if (c.rules?.v5) { const wave=climbNo(c,index) ? v5Wave(c,index) : c.data.WAVES[0][index-1]; return (wave?.pay ?? 0)-(wave?.soon ?? 0); }
   return Math.floor((COIN.waveBase+COIN.waveStep*Math.min(index,ENDLESS.maxRewardIndex))*stat(c,'eco','waveBonus',1)+1e-9);
 }
 const multiKillTicks=Math.round(WAVE.multiKillTime/DT);
@@ -54,7 +56,7 @@ function recordKills(c,count,x,z) {
 // Ordinary kill proceeds, before luck and fever. Also used to budget practice purchases.
 export function baseBounty(c,type,wave,elite,coinValue,tier=tierOf(type,strengthOf(c.s))) {
   if (c.rules?.hoard) return c.rules.hoard.coins[type] ?? 0;
-  if (c.rules?.v5) return (!elite && V5_GROW.small.coins[type] || (c.rules.v5.coins[type] ?? 0))*(elite?WAVE.eliteCoin:1);
+  if (c.rules?.v5) return !elite && V5_GROW.small.coins[type] ? V5_GROW.small.coins[type]*(climbNo(c,wave) ? CLIMB.coins : 1) : (c.rules.v5.coins[type] ?? 0)*(elite?WAVE.eliteCoin:1);
   const a=ENEMIES[type], stage=c.s.chapter;
   // 3.1.8 굶주림 and 풍년: the stage's omen pays its animals' kills more (a leader's bounty stays what it was). 3.2.0: the rule of the animal's wave.
   // 3.2.5 the endless forest holds the linear rise where it starts and pays for the forest's growth instead (the last term).
@@ -278,6 +280,7 @@ export function leaks(c) {
   s.enemies.length=keep;
   if (fatalBoss || s.barn.hp<=0) {
     c.phase('lost');
+    if (c.rules?.v5 && climbOver(c)) return true;   // 5.2.0 더 버티기: 진 것이 아니라 거기까지다
     if (c.rules?.v5) v5Loss(c);
     if (fatalBoss) c.emit('bossLeak',{id:fatalBoss.id,enemy:fatalBoss.type,bite:fatalBoss.bite,lost:true});
     c.emit('lost',{chapter:s.chapter,globalIndex:s.wave.latest,reason:fatalBoss?.type==='bear'?'boss':'barn'});

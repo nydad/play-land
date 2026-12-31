@@ -13,6 +13,7 @@ import { dist2 } from './world.js';
 import { towerMemory } from './towers.js';
 import { markFor } from './combat.js';
 import { strawTwin } from './awaken.js';
+import { shareMark } from './v5-grow.js';
 
 export const isScarecrow = t => t.type === 'scarecrow';
 export const standing = t => t.type === 'scarecrow' && !(t.straw > 0);
@@ -50,7 +51,7 @@ export function shelter(c, towers, inReach = () => true) {
 // lands). Returns whether it fell; the 'decoy' event says so (the view's topple and the gold links to the towers it spared).
 export function fall(c, s, e, spared) {
   const m = towerMemory(c, s), b = m.base, ab = b.ability, twin = ab !== null && ab.id === 'strawTwin' ? ab : null;
-  if (b.taunt > 0 && e) markFor(c.mob.get(e), b.taunt, twin?.tauntTime ?? WARD.tauntTime);
+  if (b.taunt > 0 && e) { markFor(c.mob.get(e), b.taunt, twin?.tauntTime ?? WARD.tauntTime); if (c.rules?.v5) shareMark(c, e, b.taunt, twin?.tauntTime ?? WARD.tauntTime); }
   // 5.1.0: 등불까지 덧댄 허수아비는 대신 맞고도 안 쓰러진다. 그림은 짚 분신의 것이다.
   if (s.brace >= 3) { c.emit('ability', { id: 'strawTwin', tier: 1, towerId: s.id, x: s.x, z: s.z, left: 0, spared }); return false; }
   if (twin && strawTwin(c, s, m, twin, spared)) return false;

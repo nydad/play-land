@@ -28,6 +28,7 @@ import { stageOf } from '../data/v5/stages.js';
 import { openStage, evolve, undoEvolve, pickRisk, v5Tick, v5Called, retryPoint, resumeAt, resumed } from './v5.js';
 import { rollSet, fell } from './v5-set.js';
 import { draft, reroll, brace } from './v5-grow.js';
+import { stay } from './v5.js';
 export { RULES_VERSION };
 export { PERK_STATS, ownedEffects, stageFor } from './perks.js';
 export { ROLE_TAGS, threatsOf, matchup } from './roles.js';
@@ -38,7 +39,7 @@ const phases={
   build:padPhases,select:padPhases,branch:padPhases,sell:padPhases,holdSell:padPhases,targetMode:padPhases,upgrade:padPhases,
   callWave:['build','countdown','wave'],ready:['build'],ult:['countdown','wave'],honey:['countdown','wave'],rally:['countdown','wave'],logRoll:['countdown','wave'],openPerks:['wave'],pickPerk:['perk'],reroll:['perk'],
   skipIntro:['chapterIntro'],nextChapter:['chapterClear'],retry:['lost'],difficulty:['chapterIntro','build','countdown','wave','chapterClear'],adminMoney:padPhases,evolve:padPhases,undoEvolve:padPhases,risk:['countdown','wave'],roll:['build','countdown','wave'],fell:['build','countdown','wave'],
-  draft:['build','countdown','wave'],brace:padPhases,
+  draft:['build','countdown','wave'],brace:padPhases,stay:['chapterClear'],
 };
 // 5.1.0: 옛 캠페인의 카드 다시 뽑기와 이름이 같다. 본편에서는 비법 셋을 다시 뽑는다.
 const v5Phases={...phases,reroll:['build','countdown','wave']};
@@ -66,7 +67,7 @@ function command(c,cmd) {
   if (cmd.type==='holdSell' && cmd.on===false) { c.sellHold=null; return; }
   // 3.2.3: the horn sounds by itself and the log joined the bombardment: the old buttons are refused, politely.
   if (Object.hasOwn(retired,cmd.type)) return retired[cmd.type];
-  if (['evolve','undoEvolve','risk','roll','fell','draft','brace'].includes(cmd.type) && !c.rules.v5) return 'badArg';
+  if (['evolve','undoEvolve','risk','roll','fell','draft','brace','stay'].includes(cmd.type) && !c.rules.v5) return 'badArg';
   if (!(c.rules.v5 ? v5Phases : phases)[cmd.type].includes(c.s.phase)) return 'phase';
   if (Object.hasOwn(SKILL_CHAPTER,cmd.type) && c.s.chapter<skillFrom(c,cmd.type)) return 'skillLocked';
   switch (cmd.type) {
@@ -99,6 +100,7 @@ function command(c,cmd) {
     }
     case 'draft': return draft(c,cmd);
     case 'brace': return brace(c,cmd);
+    case 'stay': return stay(c);
     case 'pickPerk': case 'reroll': {
       if (c.rules.v5) return reroll(c);
       const cleared=c.s.suspended?.phase==='chapterClear';
@@ -210,7 +212,8 @@ function seedFor(seed) {
 // difficulty (v2.1, the start screen's choice): a DIFFICULTY key, anything else plays 'normal'. An easy run
 // counts as a helped one (assisted), as a run lowered to easy by the difficulty command does.
 // first (5.1.0, v5 only): the player has never picked a 비법, so the first hand is FIRST_THREE (data/v5/secrets.js).
-export function createSim({seed=1,runId,mode='story',campaign='winter',stage:at=1,difficulty:level='normal',practice=false,save=null,data=null,resume=null,vary=0,night=false,first=false,manualUpgrade=false,holdIntro=false,nearTowers=false,autoBuild=false}={}, preparePractice) {
+// night (5.2.0, v5 only): 0..5, the moon's step (true is 1). kit (v5 only): what the workshop gives (data/v5/shop.js kitOf); none plays bare-handed.
+export function createSim({seed=1,runId,mode='story',campaign='winter',stage:at=1,difficulty:level='normal',practice=false,save=null,data=null,resume=null,vary=0,night=0,first=false,kit=null,manualUpgrade=false,holdIntro=false,nearTowers=false,autoBuild=false}={}, preparePractice) {
   if (runId!==undefined && !validRunId(runId)) throw Error('badSave');
   // 3.4.0: the endless forest plays on its own board (data/endless-forest.js), so the board is picked before a save is read: by the save's own mode
   // (game/save.js hands no mode in), else by `mode`. A test's injected map wins.
@@ -267,7 +270,7 @@ export function createSim({seed=1,runId,mode='story',campaign='winter',stage:at=
     stats:{kills:0,leaks:0,collected:0,autoCollected:0,stolen:0,dmgDealt:0,combo:0,bestCombo:0,chapterTimes:[],chapterStats:chapterStats(),picks:[]},endless:{wave:0,current:0},
   };
   for (const p of s.plots) c.plotById.set(p.id,p);
-  if (v5) openStage(c,v5.id,resume?.v5 ?? {vary,night,first});
+  if (v5) openStage(c,v5.id,resume?.v5 ? {...resume.v5,first} : {vary,night,first,kit});
   refresh(c); s.hero.honeyCdMax=honeyCooldown(c); s.hero.rallyCdMax=rallyCooldown(c);
   if (save!==null) {
     readSave(c,save);

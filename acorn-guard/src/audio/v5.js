@@ -9,6 +9,7 @@ import { createV5Score, keyOf } from './v5-music.js';
 import { ENEMIES } from '../data/enemies.js';
 import { V5_FORMS } from '../data/v5/towers.js';
 import { stageOf } from '../data/v5/stages.js';
+import { waveOf } from '../data/v5/climb.js';
 import { secretGroup } from '../art/v5-secrets.js';
 
 // [창 안에 몇 번, 창(초)]
@@ -49,7 +50,7 @@ const HEAVY = new Set(['fence/broken', 'mound/open', 'pines/felled', 'rock/rolli
 // 일부러 조용한 이벤트. 곁에 소리 나는 이벤트가 있거나 화면만의 일이다. levelUp, multiKill, combo, jackpot은 옛 본편의 잔치라 뺐다.
 export const V5_SILENT = new Set(['checkpoint', 'phase', 'newEnemy', 'newElite', 'newPlated', 'waveSpawned', 'waveMod', 'coinSpawn', 'coinAuto', 'levelUp', 'perkOffer', 'perkPick', 'heroEvolve', 'multiKill', 'combo', 'jackpot', 'milestone', 'fever', 'logEnd',
   'barnEmpty', 'chapterStats', 'rushWarn', 'bossCue', 'flank', 'queenCall', 'clone', 'transform', 'split', 'knock', 'resist', 'shieldBreak', 'leaderMark', 'muskClear', 'slime', 'slimeWash', 'zoneEnter', 'guestRule', 'waiting', 'starRoll', 'starSeen', 'adminMoney',
-  'decoyGone', 'rallyEnd', 'rallyReady', 'bossRetreat', 'crateDrop', 'crateRoll', 'crateOpen', 'crateExpire', 'pay', 'targetMode', 'upgrade', 'undoEvolve', 'victory',
+  'decoyGone', 'latched', 'rallyEnd', 'rallyReady', 'bossRetreat', 'crateDrop', 'crateRoll', 'crateOpen', 'crateExpire', 'pay', 'targetMode', 'upgrade', 'undoEvolve', 'victory',
   // 5.1.0: 떼가 나오는 순간은 흙먼지가 말하고(북은 4초 앞에서 쳤다), 표식과 끊긴 연달아는 화면의 일이다.
   'rushStart', 'notch', 'streakEnd', 'climbTwist']);
 const REST_PHASES = new Set(['build', 'countdown', 'chapterIntro', 'chapterClear', 'victory', 'lost', 'perk']);
@@ -93,7 +94,7 @@ export function lookOf(state, rung = false) {
 }
 // 이 웨이브에 보스가 나오는 때 (초). 북 셋이 그 3초 앞에서 시작한다.
 export function bossTimes(state, index) {
-  const groups = stageOf(state.stage5).data.WAVES[0][index]?.groups ?? [];
+  const groups = waveOf(state.stage5, state.run?.seed ?? 1, index + 1)?.groups ?? [];
   return groups.filter(g => ENEMIES[g.enemy]?.boss).map(g => state.night && state.stage5 === 5 && g.enemy === 'bear' ? 3 : g.delay ?? 0).sort((a, b) => a - b);
 }
 

@@ -10,7 +10,7 @@ import { stageOfMap } from './v5-faces.js';
 import { GrowView } from './v5-grow.js';
 import { place } from './instances.js';
 import { V5_FORMS } from '../data/v5/towers.js';
-import { V5_STAGES } from '../data/v5/stages.js';
+import { waveOf } from '../data/v5/climb.js';
 import { ENEMIES } from '../data/enemies.js';
 import { sampleRoute } from '../sim/world.js';
 
@@ -226,7 +226,7 @@ export class Siege {
 
   // ---- E6 우두머리 ----
   foreshadow(e, s) {
-    const row = V5_STAGES[this.stage5 - 1]?.data.WAVES[0]?.[e.index], g = row?.groups?.find(q => ENEMIES[q.enemy]?.boss);
+    const row = waveOf(this.stage5, s?.run?.seed ?? 1, (e.index ?? -1) + 1), g = row?.groups?.find(q => ENEMIES[q.enemy]?.boss);
     const id = g?.pathId ?? g?.path ?? e.paths?.[0], p = this.terrain.routes.get(id)?.points[0];
     if (p) this.shade = { x: p[0], z: p[1], age: 0, size: BOSS[g?.enemy] ?? 1.7 };
   }

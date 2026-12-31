@@ -4,6 +4,7 @@ import { mix } from '../mix.js';
 import { ENEMIES, flies } from '../enemies.js';
 import { V5_RULES } from './tuning.js';
 import { V5_WAVES, g, crown } from './waves.js';
+import { thicken, crownMore } from './horde.js';
 
 const freeze = Object.freeze;
 // 성질마다 더 멀리 닿는 종류. 화면의 이름은 물가, 볕, 돌밭이다.
@@ -64,4 +65,23 @@ export function nightWave(wave, dark) {
     })) }));
   }
   return NIGHTED.get(wave);
+}
+
+// 5.2.0 밤 사다리 (docs/V5-GROWTH.md §2.3): 달 다섯. 앞의 것이 쌓인다. 1단은 위의 V5_NIGHTS다.
+//   crowd 떼의 수, crowns 웨이브마다 왕관 더, barn 곳간의 처음, rage 우두머리가 사나워지는 체력에 더하는 몫.
+export const V5_MOONS = freeze([
+  freeze({ step: 1, text: '' }), freeze({ step: 2, text: '떼가 더 크다', crowd: 1.2 }), freeze({ step: 3, text: '왕관이 웨이브마다 하나 더 온다', crowns: 1 }),
+  freeze({ step: 4, text: '곳간이 70에서 시작한다', barn: 70 }), freeze({ step: 5, text: '우두머리가 더 일찍 사나워진다', rage: 0.2 }),
+]);
+export const moonStep = night => night === true ? 1 : Math.max(0, Math.min(V5_MOONS.length, Math.floor(Number(night)) || 0));
+// 그 단까지 쌓인 것 하나 (없으면 undefined).
+export const moonOf = (step, key) => V5_MOONS.slice(0, step).find(m => m[key] !== undefined)?.[key];
+const CLIMBED = new WeakMap();
+// 떼로 바꾼 뒤의 웨이브에 2·3단을 얹는다. 같은 웨이브와 단이면 늘 같은 물건이다.
+export function moonWave(wave, step) {
+  if (step < 2) return wave;
+  if (!CLIMBED.has(wave)) CLIMBED.set(wave, new Map());
+  const kept = CLIMBED.get(wave);
+  if (!kept.has(step)) { const more = thicken(wave, moonOf(step, 'crowd')); kept.set(step, step >= 3 ? crownMore(more, moonOf(step, 'crowns')) : more); }
+  return kept.get(step);
 }

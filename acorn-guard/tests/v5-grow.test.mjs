@@ -25,21 +25,21 @@ const chase = s => { const e = s.enemies.find(x => !x.boss); if (e) { s.hero.x =
 const wallAt = path => [g('beetle', 9, 1, { hpScale: 900, path })], wall = wallAt('N');   // 끝까지 안 나오는 7웨이브: 점수 합만 크게 한다
 
 test('자라는 자료: 숫자, 비법 열여덟, 이벤트 이름, 쉬운 이름', () => {
-  assert.equal(Object.keys(SECRETS).length, 18); assert.equal(SECRET_ORDER.length, 13); assert.equal(new Set(SECRET_ORDER).size, 13);
+  assert.equal(Object.keys(SECRETS).length, 18); assert.deepEqual([...SECRET_ORDER].sort(), Object.keys(SECRETS).sort());
   for (const [id, r] of Object.entries(SECRETS)) {
     assert.equal(r.text.length, 2); assert.equal(r.v.length, 2); assert.ok(r.name);
     for (const t of r.text) assert.ok(/다$/.test(t) && !/[!?]/.test(t), id + ' ' + t);
     for (const m of [...r.mates, ...matesOf(id)]) assert.ok(m in SECRETS && m !== id, id + ' ' + m);
   }
-  assert.ok(SECRET_ORDER.every(id => !SECRETS[id].locked)); assert.deepEqual(Object.keys(SECRETS).filter(id => SECRETS[id].locked), ['lone', 'backroll', 'spores', 'markshare', 'afterglow']);
-  assert.ok(FIRST_THREE.every(id => SECRET_ORDER.includes(id)));
+  assert.deepEqual(SECRET_ORDER.slice(13), ['lone', 'backroll', 'markshare', 'spores', 'afterglow']); assert.deepEqual(Object.keys(SECRETS).filter(id => SECRETS[id].locked), ['lone', 'backroll', 'spores', 'markshare', 'afterglow']);
+  assert.ok(FIRST_THREE.every(id => SECRET_ORDER.includes(id) && !SECRETS[id].locked));
   assert.equal(G.hero.at.length, 8); assert.ok(G.horde.dens.every(r => r.length === 7)); assert.ok(Object.isFrozen(G.horde.dens[0]));
   for (const n of V5_GROW_EVENTS) assert.ok(V5_SILENT.has(n) || n in V5_CUES, n);
   assert.deepEqual([V5_FORMS.dragnet.name, V5_FORMS.prism.name, V5_FORMS.sunlance.name, V5_FORMS.longbow.name], ['하늘 그물', '무지개 거울', '햇살창', '큰활']);
 });
 test('판을 열면 s.grow의 꼴이 정해져 있다', () => {
   const s = start().state;
-  assert.deepEqual(s.grow, { xp: 0, worn: [], held: [], slots: 6, rerolls: 1, queue: 0, draft: null, streak: { n: 0, left: 0, best: 0 }, sweep: { best: 0 }, kills: 0, bestTower: null, rush: null, climb: null });
+  assert.deepEqual(s.grow, { xp: 0, worn: [], held: [], slots: 6, rerolls: 1, queue: 0, draft: null, streak: { n: 0, left: 0, best: 0 }, sweep: { best: 0 }, kills: 0, bestTower: null, rush: null, spots: [], climb: null });
   assert.deepEqual([s.hero.level, s.hero.stage], [1, 0]);
   assert.equal(createSim({ seed: 1 }).state.grow, undefined);
 });
@@ -79,7 +79,7 @@ test('다시 뽑기는 한 판에 한 번, 본 장은 피한다. 옛 캠페인�
   assert.deepEqual(sim.drainEvents(), [{ type: 'draftOffer', n: 1, why: 'level', again: true }]); assert.equal(s.grow.rerolls, 0); assert.ok(s.grow.draft.options.every(o => !was.includes(o.id)));
   assert.equal(sim.cmd({ type: 'reroll' }).reason, 'badArg');
   const old = createSim({ seed: 1 }); old.cmd({ type: 'skipIntro' }); assert.equal(old.cmd({ type: 'reroll' }).reason, 'phase'); for (const type of ['draft', 'brace', 'stay']) assert.equal(old.cmd({ type }).reason, 'badArg');
-  assert.equal(sim.cmd({ type: 'stay' }).reason, 'badArg');
+  assert.equal(sim.cmd({ type: 'stay' }).reason, 'phase');
 });
 test('셋을 뽑는 법: 서로 다르고, 못 쓰는 장은 셋째 자리에만, 여섯을 들면 둘째 겹, 다 차면 선물', () => {
   for (let seed = 1; seed <= 12; seed++) {
@@ -128,7 +128,7 @@ test('덧대기: 완성형에만 세 번, 힘과 사거리와 멈추지 않는 �
   assert.equal(t.braceCost, null); assert.equal(sim.cmd({ type: 'brace', plotId: 'D' }).reason, 'badArg'); assert.equal(sim.cmd({ type: 'brace', plotId: 'zz' }).reason, 'badArg');
   assert.deepEqual(sim.cmd({ type: 'evolve', plotId: 'D', form: 'siege' }), { ok: true });
   const whole = t.invested, five = n => Math.round(n / 5) * 5, prices = G.brace.cost.map(k => five(whole * k)), info = () => sim.towerInfo(t.id);
-  assert.equal(t.braceCost, prices[0]); assert.deepEqual(info().brace, { step: 0, cost: prices[0], ok: true, reason: null }); assert.ok(t.back);
+  assert.equal(t.braceCost, prices[0]); assert.deepEqual(info().brace, { step: 0, cost: prices[0], max: 3, ok: true, reason: null }); assert.ok(t.back);
   const range = info().range, dps = info().dps, money = s.money; sim.drainEvents();
   assert.deepEqual(sim.cmd({ type: 'brace', plotId: 'D' }), { ok: true }); assert.deepEqual(sim.drainEvents().find(e => e.type === 'braced'), { type: 'braced', towerId: t.id, step: 1 });
   assert.equal(s.money, money - prices[0]); assert.ok(Math.abs(info().dps / dps - 1 - G.brace.power) < 0.02, String(info().dps / dps)); assert.equal(info().range, range); assert.equal(sim.cmd({ type: 'undoEvolve', plotId: 'D' }).reason, 'used');

@@ -3,6 +3,7 @@
 import { DT, FLIGHT } from '../data/constants.js';
 import { V5_BOSSES, V5_BEAT, V5_STOPS } from '../data/v5/bosses.js';
 import { stageOf } from '../data/v5/stages.js';
+import { moonOf } from '../data/v5/vary.js';
 import { dec, dist2, earnMoney, sampleRoute } from './world.js';
 import { addSlow, bossEvent, queueReinforcements, status } from './enemies.js';
 import { groundFlyer } from './combat.js';
@@ -182,8 +183,16 @@ export function bossPlace(e, m) {
 }
 
 // ---- 한 틱 (enemies.js abilities) ----
+// 5.2.0 달 5단: 셋째 국면이 더 일찍 켜진다.
+const RAGED = new Map();
+function raged(c, a) {
+  const more = a && moonOf(c.s.moon, 'rage');
+  if (!more) return a;
+  if (!RAGED.has(a)) RAGED.set(a, { ...a, rage: a.rage + more });
+  return RAGED.get(a);
+}
 export function bossTick(c, e, m) {
-  const a = V5_BOSSES[e.type], b = own(m);
+  const a = raged(c, V5_BOSSES[e.type]), b = own(m);
   if (!a) return;
   b.walk = a.walk ?? 1;
   const open = e.openT > 0;

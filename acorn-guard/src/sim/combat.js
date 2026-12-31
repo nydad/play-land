@@ -18,7 +18,7 @@ import { resinAt, resinOn, resinHere } from './zones.js';
 import { V5_WET_ELEC, V5_FROZEN_BLAST, V5_MATCH } from '../data/v5/tuning.js';
 import { v5Affinity, v5Vuln, v5Payload, v5Aim, v5Volley, v5Drop, v5Surface, roadSpot } from './v5.js';
 import { deadRoad } from './v5-set.js';
-import { growDamage, growSpeed, growShot, growSteam, jarred, busyThrow, twoPots, stepSlow, trapJam, secret } from './v5-grow.js';
+import { growDamage, growSpeed, growShot, growSteam, jarred, busyThrow, twoPots, stepSlow, trapJam, secret, shareMark, scorch, rollBack } from './v5-grow.js';
 import { V5_GROW } from '../data/v5/grow.js';
 import { isSmall } from '../data/v5/horde.js';
 import { bossHit } from './v5-bosses.js';
@@ -230,7 +230,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     // 5.1.0: 통나무에 깔린 작은 놈은 다 쓰러진다.
     if (v5 && isSmall(e)) dmg=hp;
     else {
-      const cap=Math.floor(e.maxHp*(e.boss?LOGROLL.bossCap:LOGROLL.hitCap)*10+1e-6)/10;
+      const cap=Math.floor(e.maxHp*(e.boss?LOGROLL.bossCap:LOGROLL.hitCap)*(p.part ?? 1)*10+1e-6)/10;   // part: 되굴러오는 통나무 (v5-grow.js rollBack)
       dmg=Math.min(dmg,cap);
     }
   }
@@ -242,7 +242,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   dmg=Math.min(dmg,hp+soaked);
   e.hp=Math.max(0,e.hp-(dmg-soaked));
   if (p.by==='dot' || p.by==='fire') c.events.push({type:'dot',id:e.id,dmg,dtype:p.dtype,...(soaked>0 && {ball:true})});
-  else if (p.by==='secret' && p.dtype==='fire') c.events.push({type:'dot',id:e.id,dmg,dtype:p.dtype,by:p.by});   // 끓는 꿀
+  else if (p.by==='secret' && (p.dtype==='fire' || p.dtype==='poison')) c.events.push({type:'dot',id:e.id,dmg,dtype:p.dtype,by:p.by});   // 끓는 꿀, 탄 자국, 독 구름
   else {
     e.hitT=0; e.hitX=e.x-x; e.hitZ=e.z-z;
     // syn: which pairing made this hit hit harder (the view colours its number): shock, shatter, sting or flip. 3.2.0: the sting and the flip
@@ -333,7 +333,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     const time=stopFor(c,e,m,(e.boss && p.bossStun ? p.bossStun : p.stun*(e.boss?STATUS.bossControl:1))*frostResist(e,c));
     if (time>0) stunFor(c,e,m,time);
   }
-  if (p.mark) markFor(m,p.mark,R.markTime);
+  if (p.mark) { markFor(m,p.mark,R.markTime); if (v5 && p.by!=='rattle') shareMark(c,e,p.mark,R.markTime); }
   // 3.4.0 홀씨 그물 (owner: "초소 2종류 발굴해봐"): a seed puff glues a flyer's wings and it drops to the road for `ground` s, a ground body
   // for every tower meanwhile (enemies.moveEnemies counts it down and lifts it again). Never a leader; never the glider or the hare, which
   // take off and land by themselves (moveEnemies sets their `flying`); never again within GROUNDED.immune s of getting up.
@@ -550,6 +550,7 @@ function beams(c,t,b,p,first,elapsed,m) {
     next.push({targetId:e.id,heat}); used.push(e.id);
     const scale=(1+heat*(b.beam.mult-1))/4;
     hit(c,e,p,t.x,t.z,scale);
+    if (c.rules?.v5) scorch(c,e);
     if (focus!==null && i===0 && heat>=1) pierceLine(c,t,p,e,ab,focus,scale);
     if (i+1<count) e=select(c,t,t.range,t.targetMode,true,0,false,used,true);
   }
@@ -714,6 +715,8 @@ function rattle(c,t,b,m) {
     if (b.reso?.stunEvery && m.pulses%b.reso.stunEvery===0) p.stun=b.reso.stun;
     t.yaw=Math.atan2(first.x-t.x,first.z-t.z);
     for (let i=0;i<near.length;i++) if (rattled(near[i])) hit(c,near[i],p,t.x,t.z,1,true);
+    // 5.2.0 덤으로 찍기: 다 찍은 뒤에 번진다. 그래야 소리가 안 닿는 놈에게 간다.
+    if (c.rules?.v5 && secret(c,'markshare')) for (const e of [...near]) if (rattled(e)) shareMark(c,e,p.mark,R.markTime);
   }
   if (ring) {
     const woken=chime(c,t,b);
@@ -879,7 +882,7 @@ export function startUlt(c) {
   const route=c.paths.get(spot.pathId), wide=logWide(c), reach=logReach(c);
   const log={id:newId(c),pathId:spot.pathId,d:spot.at,end:0,dir:-1,x:0,z:0,yaw:0,wide,fire:true};
   const mem={segment:0,hit:new Set(),road:logRoad(c,spot.pathId),width:wide?LOGROLL.evolvedWidth:LOGROLL.width,hits:c.rules?.v5 ? Infinity : wide?LOGROLL.evolvedHits:LOGROLL.maxHits,
-    dmg:(LOGROLL.dmg+LOGROLL.waveDmg*Math.min(c.s.wave.latest,ENDLESS.maxRewardIndex))*c.s.wave.hpMul,laid:spot.at,fire:firePayload(c)};
+    dmg:(LOGROLL.dmg+LOGROLL.waveDmg*Math.min(c.s.wave.latest,ENDLESS.maxRewardIndex))*c.s.wave.hpMul,laid:spot.at,start:spot.at,fire:firePayload(c)};
   position(log,route,mem);
   // Back up the road toward the burrow, through the file behind the spot; a spot at the very mouth rolls toward the barn instead.
   if (spot.at<LOGROLL.turn) log.dir=1;
@@ -1103,15 +1106,17 @@ export function logs(c) {
       mem.hit.add(e.id);
       const share=e.maxHp*(e.boss?LOGROLL.bossPct:LOGROLL.pctHp);
       const p=payload(c,'hero','hero',null,Math.max(mem.dmg*(e.boss?LOGROLL.bossDamage*leaderShare(c,e.wave):1),share),'crush',false,'log');
+      if (mem.back) { p.part=mem.back.big; p.dmg*=p.part; }
       p.knock=LOGROLL.knock; p.contact={logId:log.id,contactD:log.d};
       hit(c,e,p,log.x,log.z);
     }
     if (mem.hit.size<mem.hits && log.d!==log.end) {
       // (not within half a spacing of its end: the patch where it stops comes next)
-      if (Math.abs(log.d-mem.laid)>=FIRE.spacing-1e-9 && Math.abs(log.d-log.end)>FIRE.spacing/2) layFire(c,log,mem);
+      if (!mem.back && Math.abs(log.d-mem.laid)>=FIRE.spacing-1e-9 && Math.abs(log.d-log.end)>FIRE.spacing/2) layFire(c,log,mem);
       list[keep++]=log;
-    } else {
-      layFire(c,log,mem);
+    } else if (c.rules?.v5 && !mem.back && rollBack(c,log,mem)) { layFire(c,log,mem); log.end=mem.start; list[keep++]=log; }   // 5.2.0 되도는 통나무
+    else {
+      if (!mem.back) layFire(c,log,mem);
       c.emit('logEnd',{id:log.id,d:log.d,x:log.x,z:log.z});
     }
   }

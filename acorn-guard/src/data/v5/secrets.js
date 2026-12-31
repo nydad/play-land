@@ -8,7 +8,7 @@ const list = a => freeze([...a]);
 const card = (name, text, v, { fits = [], needs = null, mates = [], locked = false } = {}) => freeze({ name, text: list(text), v: freeze(v.map(freeze)), fits: list(fits), needs: needs && freeze(needs.map(n => Array.isArray(n) ? list(n) : n)), mates: list(mates), locked });
 
 export const SECRETS = freeze({
-  relay: card('이어쏘기', ['다섯 번 쏘면 이은 초소 하나가 덤으로 쏜다', '세 번만 쏴도 이은 초소 하나가 덤으로 쏜다'], [{ every: 5, gap: 3 }, { every: 3, gap: 2 }], { needs: ['line'], mates: ['static', 'momentum'] }),
+  relay: card('이어쏘기', ['다섯 번 쏘면 이은 초소 하나가 덤으로 쏜다', '세 번만 쏴도 이은 초소 하나가 덤으로 쏜다'], [{ every: 5, gap: 3 }, { every: 3, gap: 2.75 }], { needs: ['line'], mates: ['static', 'momentum'] }),
   lone: card('외딴 초소', ['이은 터가 다 빈 초소가 멀리, 빨리 쏜다', '외딴 초소가 더 멀리, 더 빨리 쏜다'], [{ range: 0.2, rate: 0.25 }, { range: 0.3, rate: 0.4 }], { needs: ['alone'], mates: ['markshare'], locked: true }),
   throw: card('바쁜 손', ['초소를 받치면서도 부메랑을 던진다', '받친 힘이 이은 초소에도 간다'], [{ lend: false }, { lend: true }], { mates: ['relay', 'sticky'] }),
   sticky: card('꿀 발자국', ['뛴 자리에 꿀이 남는다', '꿀 발자국이 더 오래 남는다'], [{ r: 1.2, time: 1.5, max: 6, big: 0.5 }, { r: 1.2, time: 2.5, max: 6, big: 0.5 }], { mates: ['boil', 'shatter'] }),

@@ -237,7 +237,7 @@ const pin = (s, type, d) => { for (const e of s.enemies) if (e.type === type && 
 const told = (seen, id) => seen.filter(e => e.type === 'secret' && e.id === id);
 const by = (seen, id) => seen.filter(e => (e.type === 'hit' || e.type === 'dot') && e.by === 'secret' && (id === undefined || e.id === id));
 
-test('이어쏘기: 이은 초소가 덤으로 쏜다. 한 초소는 3초(둘째 겹 2초)에 한 번만 받고 제 박자는 그대로다', () => {
+test('이어쏘기: 이은 초소가 덤으로 쏜다. 한 초소는 3초(둘째 겹 2.75초)에 한 번만 받고 제 박자는 그대로다', () => {
   const shots = rank => {
     const sim = start({ waves: [[g('beetle', 1, 1, far)], wall] }), s = sim.state, a = build(sim, 'D', 'sling'), b = build(sim, 'E', 'cannon'); if (rank) hold(sim, 'relay', rank); sim.cmd({ type: 'callWave' });
     const d = reach(sim, 'D', 'E'), keep = st => { park(st); pin(st, 'beetle', d); }; run(sim, 3, keep); const seen = run(sim, 60, keep);
@@ -246,7 +246,7 @@ test('이어쏘기: 이은 초소가 덤으로 쏜다. 한 초소는 3초(둘째
   const none = shots(0), one = shots(1), two = shots(2); assert.ok(none.a > 20 && none.b > 10, JSON.stringify(none));
   assert.equal(none.gifts.length, 0); assert.ok(one.gifts.length > 5 && one.gifts.every(e => one.ids.includes(e.from) && one.ids.includes(e.to) && e.from !== e.to));
   for (const [key, id] of [['a', 0], ['b', 1]]) { const got = one.gifts.filter(e => e.to === one.ids[id]); assert.ok(one[key] >= none[key] && one[key] - none[key] <= 60 / 3 + 1, `${key} ${none[key]} ${one[key]}`); got.slice(1).forEach((e, i) => assert.ok(e.at - got[i].at >= 3 - 1e-6)); }
-  assert.ok(one.a + one.b > none.a + none.b + 5); assert.ok(two.a + two.b > one.a + one.b); two.gifts.filter(e => e.to === two.ids[1]).slice(1).forEach((e, i, all) => i && assert.ok(e.at - all[i - 1].at >= 2 - 1e-6));
+  assert.ok(one.a + one.b > none.a + none.b + 5); assert.ok(two.a + two.b > one.a + one.b); two.gifts.filter(e => e.to === two.ids[1]).slice(1).forEach((e, i, all) => i && assert.ok(e.at - all[i - 1].at >= SECRETS.relay.v[1].gap - 1e-6));
 });
 test('바쁜 손: 받치면서도 던진다. 둘째 겹은 이은 초소도 1.3배가 된다', () => {
   const go = rank => {
@@ -380,4 +380,10 @@ test('보스는 75%와 50%에서 2.5초씩 드러눕고 25%에서는 안 눕는�
   for (const share of [0.74, 0.49, 0.24]) { e.hp = share * e.maxHp; cracks.push(run(sim, 12, park).filter(x => x.type === 'bossCrack' || x.type === 'bossOpen').map(x => [x.type, x.left ?? x.t])); }
   assert.deepEqual(cracks, [[['bossOpen', 2.5], ['bossCrack', 0.75]], [['bossOpen', 2.5], ['bossCrack', 0.5]], []]);
   for (const x of s.enemies) if (x.type === 'mouse') x.d = Math.max(2, e.d - 4); e.hp = 0.01; const out = run(sim, 4, st => { st.hero.x = e.x + 1; st.hero.z = e.z; }), blast = out.find(x => x.type === 'bossBurst'); assert.equal(blast.r, 12); const mice = out.filter(x => x.type === 'kill' && x.by === 'set'); assert.ok(mice.every(x => x.enemy in G.small.hp)); assert.equal(mice.length, blast.count); assert.ok(blast.count >= 10, String(blast.count));
+});
+test('봇은 비법을 고르고(good), 한 장만 두 겹 들고(force), 완성형을 덧댄다', () => {
+  let s = null; const watch = (e, state) => { s = state; }, run1 = more => play({ stage: 1, seed: 2, think: planner({ slip: 0.4 }), watch, ...more });
+  run1({ draft: 'force:boil', limit: 200 }); assert.deepEqual(s.grow.held.map(h => [h.id, h.rank]), [['boil', 2]]);
+  run1({ draft: 'good', limit: 140 }); assert.ok(s.grow.held.length >= 2 && s.grow.held.every(h => SECRET_ORDER.includes(h.id)));
+  const seen = []; run1({ brace: true, watch: e => { if (e.type === 'braced') seen.push(e); } }); assert.ok(seen.length >= 1, '덧댄 적이 없다');
 });

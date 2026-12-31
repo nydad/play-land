@@ -10,7 +10,7 @@ export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79
 
 // roll: 'early' 지나는 놈이 여섯이면 굴린다, 'late' 우두머리가 지날 때(아니면 곳간 45 아래에서), false 안 쓴다. fell: 'E' | 'W', 없으면 초소가 얇은 쪽을 막는다. mound: 두더지 왕을 흙더미에서 막는다. guard: 예고를 보고 받아친다 (돌진과 가시밭 앞에 꿀, 앉은 까마귀 왕 밑의 바위).
 // vary, night: 바뀐 판과 밤. log.steps는 script()가 그대로 되풀이할 수 있는 차례다.
-// draft: 비법 셋 가운데 'random' 아무거나, 'good' 판에 맞는 것, 수 k면 늘 k번째, false면 안 고른다. 'force:id'는 처음 두 번을 그 장 두 겹으로 바꿔 들고 나머지는 안 고른다 (한 장의 힘을 재는 자). brace: 할 일이 없고 대장이 선 완성형에 도토리가 넉넉하면 덧댄다.
+// draft: 비법 셋 가운데 'random' 아무거나, 'good' 판에 맞는 것, 수 k면 늘 k번째, false면 안 고른다. 'force:id'는 처음 두 번을 그 장 두 겹으로 바꿔 들고 나머지는 안 고른다 (한 장의 힘을 재는 자). brace: 새로 살 것이 없고 도토리가 넉넉하면 제일 싼 완성형을 덧대러 간다.
 // think(s, sim, bag): 다음 할 일 하나 { plotId, cmd } 또는 null. 기다리는 동안 대장은 도둑을 쫓거나 초소를 받친다.
 export function play({ stage, seed = 1, think, skills = true, chase = true, early = false, risk = 0, roll = 'early', fell = null, mound = false, guard = false, vary = 0, night = false, limit = 900, data = null, watch = null, draft = 'random', brace = false, first = false, time = null }) {
   const sim = createSim({ campaign: 'v5', stage, seed, nearTowers: true, manualUpgrade: true, autoBuild: false, holdIntro: false, data, vary, night, first }), cards = rng(seed * 104729 + stage);
@@ -26,8 +26,6 @@ export function play({ stage, seed = 1, think, skills = true, chase = true, earl
     const hit = guard && warned && s.t < warned.until ? s.enemies.find(x => x.id === warned.id) : null;
     if (hit && !s.hero.honeyCd && s.t >= warned.at && Math.hypot(hit.x - s.hero.x, hit.z - s.hero.z) < 5.5) sim.cmd({ type: 'honey', targetId: hit.id });
     if (s.grow.draft && draft !== false) pickSecret(sim, draft, cards);
-    const pad = brace && !job && s.towers.find(t => t.plotId === s.hero.padPlotId);
-    if (pad?.braceCost && s.money >= pad.braceCost) sim.cmd({ type: 'brace', plotId: pad.plotId });
     if (s.t >= next) {
       next = s.t + 1;
       if (s.risk?.kind === 'pines') sim.cmd({ type: 'fell', side: fell ?? weakSide(s, sim.map, bag) });
@@ -35,6 +33,8 @@ export function play({ stage, seed = 1, think, skills = true, chase = true, earl
       if (roll && s.set?.state === 'ready' && rollNow(s, roll)) job = { plotId: s.set.plotId, cmd: { type: 'roll' } };
       job ??= think(s, sim, bag);
       if (job && job.idle) job = null;
+      // 새로 살 것이 없으면 제일 싼 덧대기를 하러 간다. 마지막 두 웨이브에서는 있는 대로, 그 앞에서는 넉넉할 때만.
+      if (!job && brace) { const t = s.towers.filter(x => x.braceCost).sort((x, y) => x.braceCost - y.braceCost)[0]; if (t && s.money >= t.braceCost * (s.wave.latest >= 6 ? 1 : 1.6)) job = { plotId: t.plotId, cmd: { type: 'brace' } }; }
       if (skills && s.phase === 'wave') {
         const near = s.enemies.filter(e => Math.hypot(e.x - s.hero.x, e.z - s.hero.z) < 6).length;
         if (!s.hero.honeyCd && !(guard && s.bosses.length) && (near >= 5 || s.bosses.length && near)) sim.cmd({ type: 'honey' });
@@ -109,7 +109,7 @@ function worth(s, o) {
   if (o.gift) return o.gift === 'barn' ? (s.barn.hp < 70 ? 6 : 1) : 2;
   return (GOOD[o.id] ?? 1) * (o.rank === 2 ? 0.8 : 1) + (o.mate ? 1 : 0) - (o.lack ? 9 : 0);
 }
-const GOOD = { relay: 5, popsack: 5, boil: 5, shatter: 3.5, momentum: 4, steam: 3, twopots: 3, static: 2.5, trapjam: 2.5, fuel: 4, sticky: 2, birdfall: 2, throw: 2 };
+const GOOD = { relay: 5, popsack: 5, shatter: 5, boil: 5, throw: 4.5, momentum: 4, sticky: 3.5, trapjam: 3, twopots: 3, fuel: 3, static: 1.5, birdfall: 1, steam: 1 };   // v5-gates --only=force로 잰 차례
 
 const legGap = (e, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], len = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((e.x - a[0]) * dx + (e.z - a[1]) * dz) / len)); return Math.hypot(e.x - a[0] - t * dx, e.z - a[1] - t * dz); };
 function rollNow(s, how) {

@@ -32,7 +32,7 @@ const ROWS = [
   { name: '두 갈래 능선', question: '두 길이 가운데서 스쳐 간다. 둘을 다 보는 터가 귀하다', hp: 4.4, boss: 2.15, curve: [0.87, 0.92, 0.74, 0.7, 1.05, 1.18, 2.52], ult: 6500, money: 420, bosses: ['crowking'], threats: ['armored', 'flying', 'swarm'],
     intro: '두 길이 가운데서 스쳐 간다. 갑옷은 땅으로, 새는 하늘로 온다. 가운데 바위는 한 번 굴릴 수 있다.', clear: '능선이 조용해졌다. 늪에서 땅 파는 소리가 난다.',
     special: freeze({ id: 'sixTowers', text: '초소를 여섯까지만 세운다' }),
-    risks: [risk(3, '5웨이브에 서쪽에서 족제비 열여덟이 더 온다', extra('W', 'weasel', 18, 0.8, 8)), risk(5, '7웨이브에 동쪽에서 두더지 열넷이 더 온다', extra('E', 'mole', 14, 0.9, 14))] },
+    risks: [risk(3, '5웨이브에 서쪽에서 족제비 마흔다섯이 더 온다', extra('W', 'weasel', 45, 0.32, 8)), risk(5, '7웨이브에 동쪽에서 두더지 열넷이 더 온다', extra('E', 'mole', 14, 0.9, 14))] },
   { name: '안개 늪길', question: '길이 길다. 앞에서 막을까 뒤에서 막을까', hp: 5.2, boss: 1.2, curve: [0.87, 0.77, 1.37, 0.6, 1.42, 0.9, 2], ult: 7000, money: 420, bosses: ['moleking'], threats: ['hidden', 'swarm'],
     intro: '두더지는 땅속에 있을 때 겨눌 수 없다. 덫과 종소리가 끌어 올린다. 길 가운데 흙더미가 수상하다.', clear: '늪이 도로 잠잠하다. 솔밭의 새들이 한꺼번에 날아올랐다.',
     special: freeze({ id: 'fiveCatches', text: '도둑 다섯을 대장이 잡는다' }),

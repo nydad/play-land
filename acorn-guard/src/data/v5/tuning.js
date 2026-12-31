@@ -2,7 +2,9 @@
 const freeze = Object.freeze;
 export const V5_RULES = freeze({
   // §1-4 같은 종류 n번째 초소의 1단 값, 팔 때 돌려받는 몫, 다 돌려받는 무르기 시간(초).
-  copies: freeze([0.8, 1, 1.15, 1.3, 1.45, 1.6]), refund: 0.9, undo: 4,
+  copies: freeze([0.8, 1, 1.15, 1.3, 1.45, 1.6]), refund: 0.9, refundFinale: 0.7, undo: 4,
+  // A1 완성형은 산 줄(다른 종류 2단 이상과 이은 줄) 하나마다 힘이 이만큼 는다, 셋까지. 하나도 없으면 새 능력과 공명이 쉰다.
+  linePower: 0.15, lineMax: 3,
   // §1-1 한 단계에 드는 값(1단 값의 배수): 누적 1 : 2.6 : 7.
   stages: freeze([1, 1.6, 4.4]),
   // §1-5 상성의 바닥과 꼭대기, 폭발을 온전히 맞는 마릿수(단계마다)와 그 뒤의 몫.
@@ -12,11 +14,13 @@ export const V5_RULES = freeze({
   // §1-10 대장: 서 있어야 하는 초, 닿는 거리, 빨라지는 몫, 던지기 피해, 꿀단지 대기 배수.
   boostAfter: 1, boostReach: 2.4, boost: 0.3, heroDmg: 14, honeyCd: 1.8,
   // §1-9 일찍 부르면 남은 초만큼 꿀단지가, 남은 초 / ultSeconds만큼 통나무가 돌아온다. 쉬는 틈은 들판이 비어도 이만큼은 남는다.
-  ultSeconds: 70, breath: 10,
+  ultSeconds: 70,
+  // B0 숨 돌리는 틈: 들판이 비거나 마지막 놈이 나온 지 이만큼 지나면 센다. 마지막 종은 곳간이 처음 이 아래로 갈 때.
+  holdMax: 26, bellAt: 30, resumeBarn: 0.5, resumeRest: 20,
+  // B 비틀거리는 우두머리가 받는 피해, A7 끌려 나온 두더지가 땅 위에 있는 초.
+  open: 1.5, surface: 1.5,
   // 웨이브마다 동물이 튼튼해지는 몫 (대장은 아니다).
   rise: 0.15,
-  // §1-8 위험을 고르고 받는 진화 할인.
-  evolveCut: 0.4,
   hp: freeze({ mouse: 48, weasel: 52, ant: 13, soldierAnt: 95, snail: 190, raccoon: 190, mole: 95, crow: 80, bat: 22, beetle: 460, hedgehog: 150, ladybug: 90,
     boar: 3000, crowking: 3600, moleking: 4600, hedgeking: 6200, antking: 6500, bear: 8500 }),
   coins: freeze({ mouse: 4, weasel: 4, ant: 1, soldierAnt: 6, snail: 10, raccoon: 10, mole: 6, crow: 6, bat: 1.5, beetle: 20, hedgehog: 9, ladybug: 7,
@@ -38,6 +42,7 @@ export const V5_ROLL = freeze({ phys: 0.6, pierce: 0.7, blast: 0.7, frost: 0.8, 
 // 젖은 적에게 번개, 언 적에게 폭발이 더 든다.
 export const V5_WET_ELEC = 0.25, V5_FROZEN_BLAST = 0.3;
 // 특징의 이름. 화면이 beats/loses의 id를 읽는다.
-export const V5_TAGS = freeze({ swarm: '떼', fast: '빠른 적', armored: '갑옷', flying: '새', hidden: '숨은 적', tank: '정예·보스' });
-export const tuningFor = ({ hp = 1, boss = hp, ult = 5200 } = {}) => freeze({ countMul: [1], intervalMul: [1], tempo: [1], coinMul: [1], chapterHpMul: [hp], bossHpMul: [boss], speedMul: [1.29],
+export const V5_TAGS = freeze({ swarm: '떼', fast: '빠른 적', armored: '갑옷', flying: '새', hidden: '숨은 적', tank: '정예·우두머리' });
+// curve: 웨이브마다 체력에 더 곱하는 몫 (판의 긴장 곡선, docs/V5-DIRECTION.md B0).
+export const tuningFor = ({ hp = 1, boss = hp, ult = 5200, curve = [] } = {}) => freeze({ curve: freeze(curve), countMul: [1], intervalMul: [1], tempo: [1], coinMul: [1], chapterHpMul: [hp], bossHpMul: [boss], speedMul: [1.29],
   roadFactor: {}, returnBossHp: [1], returnBossSpeed: [1], finaleBossSpeed: {}, finaleHpByBoss: {}, xpBase: 1e9, xpGrowth: 1, ultCost: [ult] });

@@ -204,7 +204,7 @@ function plotAt(c) {
     const h=c.s.hero, r2=c.foot.nearRadius**2;
     let near=null, best=Infinity;
     for (const p of c.s.plots) {
-      if (!p.open) continue;
+      if (!p.open && !p.shut) continue;   // 5.0.0: 바위와 더미가 깔고 있는 터에도 다가설 수 있다
       const d=(h.x-p.x)**2+(h.z-p.z)**2;
       if (d<=r2 && d<best) { near=p; best=d; }
     }
@@ -349,7 +349,7 @@ export function pads(c,autoBuild) {
   h.padDwell = Math.min(PAD.dwell,h.padDwell+DT*rate);
   if (h.padDwell >= PAD.dwell-1e-9) h.padPlotId = pad.id;
   const t = c.towerById.get(pad.towerId);
-  if ((!t && (!autoBuild || h.soldHere)) || h.speed >= PAD.still || c.sellHold === pad.id) { h.armT = 0; return; }
+  if (pad.shut || (!t && (!autoBuild || h.soldHere)) || h.speed >= PAD.still || c.sellHold === pad.id) { h.armT = 0; return; }
   if (h.armT < PAD.arm - 1e-9) {
     h.armT = Math.min(PAD.arm,h.armT+DT);
     if (t || h.armT < PAD.arm - 1e-9) return;
@@ -466,7 +466,7 @@ function buildTower(c,p,family,swappable,refund=0) {
   const cost=firstCost(c,family);
   const tower = { id:newId(c),plotId:p.id,type:family,level:1,stars:0,starUps:[],branch:null,branchId:null,x:p.x,z:p.z,yaw:0,
     targetId:null,fireT:99,beams:[],stunned:0,disabled:0,wakeDwell:0,straw:0,cheered:false,overdrive:0,
-    range:0,targetMode:TOWERS[family].target ?? 'first',dmgDealt:0,kills:0,invested:cost,buildT:0,...(c.rules?.v5 && {form:null,reso:false}) };
+    range:0,targetMode:TOWERS[family].target ?? 'first',dmgDealt:0,kills:0,invested:cost,buildT:0,...(c.rules?.v5 && {form:null,reso:false,lines:0,asleep:false}) };
   addMoney(c.s,refund-cost); p.towerId=tower.id; p.selectedFamily=undefined; c.s.hero.armT=0;
   c.s.hero.swapTowerId=swappable ? tower.id : undefined;
   c.s.towers.push(tower); c.towerById.set(tower.id,tower); if (c.rules?.v5) refreshLinks(c); auras(c);
@@ -487,6 +487,7 @@ function removeTower(c,p,t,refund) {
 export function padCommand(c,cmd) {
   const p = c.plotById.get(cmd.plotId);
   if (!p) return 'badArg';
+  if (p.shut) return 'shut';
   if (!p.open || c.s.hero.padPlotId !== p.id) return 'notOnPad';
   const t = c.towerById.get(p.towerId);
   if (cmd.type==='build' || cmd.type==='select') {

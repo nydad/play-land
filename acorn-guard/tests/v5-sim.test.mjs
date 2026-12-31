@@ -74,7 +74,7 @@ test('v5 도둑: 잡으면 자루가 돌아온다', () => {
   let events = [];
   while (!events.some(e => e.type === 'thief') && s.t < 120) events = run(sim, 0.1, st => { st.hero.x = 24; st.hero.z = 11; });
   const back = run(sim, 20, st => { const e = st.enemies[0]; if (e) { st.hero.x = e.x + 1; st.hero.z = e.z; } }).find(e => e.type === 'sackBack');
-  assert.equal(back.value, 4); assert.equal(s.barn.hp, 100);
+  assert.equal(back.by, 'hero'); assert.equal(back.spilled, 0); assert.ok(back.left > 0); assert.equal(back.value, 4); assert.equal(s.barn.hp, 100);
 });
 test('v5 보스: 남은 체력만큼만 문다', () => {
   const bite = share => {
@@ -90,17 +90,18 @@ test('v5 대장: 1초 서 있으면 가까운 초소 하나만 받친다', () =>
   stand(sim, 'D'); run(sim, 1.2); assert.equal(s.hero.boost, t.id); assert.equal(sim.towerInfo(t.id).boosted, true);
   sim.setMove(1, 0); run(sim, 0.3); assert.equal(s.hero.boost, null);
 });
-test('v5 위험: 셋째 웨이브 앞에 묻고, 더 부르면 바로 받고 그만큼 더 온다', () => {
+test('v5 위험: 셋째 웨이브 앞에 묻고, 받으면 도토리는 바로, 짐승은 다섯째 웨이브에 온다', () => {
   const offer = pick => {
     const sim = start(), s = sim.state; let asked = null;
     for (let i = 0; i < 4000 && !asked; i++) { s.barn.hp = 100; if (s.wave.canCall && s.wave.next < 3) sim.cmd({ type: 'callWave' }); for (const e of s.enemies) if (e.d > 4) e.hp = 0.001; sim.step(1 / 30); asked = sim.drainEvents().find(e => e.type === 'riskOffer') ?? null; for (const e of s.enemies) { s.hero.x = e.x; s.hero.z = e.z; break; } }
     assert.ok(asked, '물음이 온다'); const money = s.money, count = () => s.wave.preview.reduce((n, r) => n + Object.values(r.counts).reduce((a, b) => a + b, 0), 0), before = count();
     assert.equal(s.risk.options.length, 2); assert.deepEqual(sim.cmd({ type: 'risk', pick: 5 }).ok, false);
     assert.deepEqual(sim.cmd({ type: 'risk', pick }), { ok: true }); assert.equal(s.risk, null);
-    return { gain: s.money - money, more: count() - before, wave: asked.wave };
+    const due = s.riskDue.map(r => ({ ...r })), extra = rows => rows.filter(r => r.risk).reduce((n, r) => n + Object.values(r.counts).reduce((a, b) => a + b, 0), 0), later = extra(s.wave.preview2);
+    return { gain: s.money - money, more: count() - before, later, due: due.map(r => r.wave), wave: asked.wave };
   };
   const bold = offer(1), safe = offer(0), r = V5_STAGES[0].risks[0];
-  assert.deepEqual(bold, { gain: r.reward.acorns, more: r.more.reduce((n, x) => n + x.count, 0), wave: 3 }); assert.deepEqual(safe, { gain: 0, more: 0, wave: 3 });
+  assert.deepEqual(bold, { gain: r.reward.acorns, more: 0, later: 0, due: [5], wave: 3 }); assert.deepEqual(safe, { gain: 0, more: 0, later: 0, due: [], wave: 3 });
 });
 test('v5 일찍 부르기: 남은 초만큼 꿀단지와 통나무가 돌아온다', () => {
   const sim = start({ waves: [[g('mouse', 1, 1, 0.01)], [g('mouse', 1)], [g('mouse', 1)]] }), s = sim.state;
@@ -146,6 +147,6 @@ test('v5 진행: 앞 판을 깨야 열리고, 딴 메달은 잃지 않으며, �
   const shut = { getItem() { throw Error('x'); }, setItem() { throw Error('x'); } }; assert.equal(recordClear({ stage: 1, medals: { clear: true }, barn: 9 }, shut).saved, false);
 });
 test('v5 명령은 다른 캠페인에서 거절한다', () => {
-  const sim = createSim({ seed: 1 }); for (const cmd of [{ type: 'evolve', plotId: 'A', form: 'lens' }, { type: 'risk', pick: 0 }]) assert.equal(sim.cmd(cmd).reason, 'badArg');
+  const sim = createSim({ seed: 1 }); for (const cmd of [{ type: 'evolve', plotId: 'A', form: 'lens' }, { type: 'risk', pick: 0 }, { type: 'roll' }, { type: 'fell', side: 'E' }]) assert.equal(sim.cmd(cmd).reason, 'badArg');
   assert.ok(V5_FORMS.lens);
 });

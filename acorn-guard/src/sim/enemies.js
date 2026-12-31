@@ -14,6 +14,7 @@ import { resinAt, inResin, shallowsAt, inShallows, flowerAt, bushOf } from './zo
 import { slowFor } from './combat.js';
 import { beatOf } from './phase.js';
 import { BARS, BREAK } from '../data/bars.js';
+import { v5Road, tunnel } from './v5-set.js';
 
 // v3.1.7 the ant king's pheromone and the hedgehog king's curl read these numbers from the species' own ability rows (data/enemies.js).
 const PHER=ENEMIES.antking.ability, PHER_TIME=0.25, CURL=ENEMIES.hedgeking.ability;
@@ -61,7 +62,7 @@ export const endlessPay = wave => {
   return Math.min(ENDLESS.maxMultiplier, WAVE.growth ** (Math.min(w, knee)+follow*Math.max(0, w-knee)));
 };
 export function waveHp(c,index,mod=c.waveById?.get(index)?.mod) {
-  if (c.rules?.v5) return c.data.TUNING.chapterHpMul[0]*(1+c.rules.v5.rise*(index-1))*DIFFICULTY[c.s.difficulty].hp;
+  if (c.rules?.v5) return c.data.TUNING.chapterHpMul[0]*(1+c.rules.v5.rise*(index-1))*(c.data.TUNING.curve?.[index-1] ?? 1)*DIFFICULTY[c.s.difficulty].hp;
   const endless = c.s.mode==='endless', exponent = endless ? index-ENDLESS.offset+ENDLESS.hpOffset : index-1;
   const swarm=mod==='swarm';
   return Math.min(ENDLESS.maxMultiplier,WAVE.growth ** Math.min(400,exponent) * c.data.TUNING.chapterHpMul[c.s.chapter-1] * (endless ? endlessRise(index) : 1)) * DIFFICULTY[c.s.difficulty].hp*(swarm?0.6:1);
@@ -128,6 +129,7 @@ export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)
 // seat (3.6.0 겨울 대장 넷이 숲으로): the species whose endless seat a winter leader took (data/endless-leaders.js), on the private record only: its kill
 // pays that species' bounty (economy.deaths) and a frost fox's look-alikes take their share of the seat's health (clones).
 export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='scheduled',fromId=null,hpScale=1,plated=false,armor=0,pace=1,decoy=false,affix=null,wanted=false,seat=null) {
+  if (c.rules?.v5) pathId=v5Road(c,pathId);
   const a = ENEMIES[type], boss = !!a.boss;
   const tier=boss ? 0 : tierOf(type,strengthOf(c.s));
   const row=c.waveById.get(wave);
@@ -155,7 +157,9 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     // 지렁이's split generation, winded a 고라니 that takes full damage now, digging and dig an 오소리 at its dig spot and its progress 0..1 (the view's
     // dig line), tint the tower family a 청개구리 wears (null: none yet).
     ...(type==='dungBeetle' && { ball:a.ability.start }),...(type==='worm' && { gen:0 }),...(type==='waterDeer' && { winded:false }),
-    ...(type==='badger' && { digging:false, dig:0 }),...(type==='treeFrog' && { tint:null }) };
+    ...(type==='badger' && { digging:false, dig:0 }),...(type==='treeFrog' && { tint:null }),
+    // 5.0.0: 왕관, 우두머리의 국면과 비틀거리는 초 (v5-set.js).
+    ...(c.rules?.v5 && elite && { crown:true }),...(c.rules?.v5 && boss && { phase:1, openT:0 }) };
   const m = { segment:0, lateral, bossPace:boss ? leaderPace(c,type,wave) : 1, pace, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
     reveal:0, surfaceT:0, slows:[], knock:0, mark:0, markValue:0, under:0, underValue:0, heal:0, healSum:0, controlImmune:0, sheetStop:false, stopT:0, flinch:0, knockLog:[],
     pool:{stacks:0,dps:0,shred:0,melt:0,t:0,max:0,owner:null,lethal:null,clock:0,cut:0}, lastBy:'hero',lastTower:null, dead:false,
@@ -802,7 +806,8 @@ export function abilities(c) {
     const a=ENEMIES[e.type].ability, m=c.mob.get(e);
     if (e.type==='moleking') {
       // v2.1: at half health the mole king sends a flank down another open road (once).
-      if (!m.flanked && a.flankAt && e.hp<=e.maxHp*a.flankAt) { m.flanked=true; flank(c,e,a); }
+      if (c.rules?.v5) { if (tunnel(c,e,m,hud,a)) continue; }
+      else if (!m.flanked && a.flankAt && e.hp<=e.maxHp*a.flankAt) { m.flanked=true; flank(c,e,a); }
       m.timer=dec(m.timer,DT);
       if (e.hidden) warnBurial(c,e,hud,m.timer,a.radius,a.bury);
       if (!m.timer) {

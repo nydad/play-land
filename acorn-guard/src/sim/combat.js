@@ -16,7 +16,8 @@ import { ZONE } from '../data/zones.js';
 import { GEAR, gearAt } from '../data/gear.js';
 import { resinAt, resinOn, resinHere } from './zones.js';
 import { V5_WET_ELEC, V5_FROZEN_BLAST, V5_MATCH } from '../data/v5/tuning.js';
-import { v5Affinity, v5Vuln, v5Payload, v5Aim, v5Volley, v5Drop } from './v5.js';
+import { v5Affinity, v5Vuln, v5Payload, v5Aim, v5Volley, v5Drop, v5Surface } from './v5.js';
+import { deadRoad } from './v5-set.js';
 
 export const skillFrom=(c,id)=>c.rules?.skills?.[id] ?? SKILL_CHAPTER[id];
 export function charge(c,amount) {
@@ -200,7 +201,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   // v3.1.7: the ant king's ants and a curled hedgehog king take a share of every hit (enemies.guardOf).
   // v3.1.8 방벽: a steel-ringed elite takes AFFIXES.barrier.take of its first AFFIXES.barrier.hits hits (a venom tick is not a hit).
   const steel=m.barrier>0 && p.by!=='dot' ? (m.barrier--, AFFIXES.barrier.take) : 1;
-  const raw=base*(p.crit?STATUS.critMul:1)*(1+vuln)*affinity*prey*(m.pher>0 || m.curl || m.shell>0 || m.take>0 ? guardOf(m,p) : 1)*steel;
+  const raw=base*(p.crit?STATUS.critMul:1)*(1+vuln)*affinity*prey*(m.pher>0 || m.curl || m.shell>0 || m.take>0 ? guardOf(m,p) : 1)*steel*(v5 && e.openT>0 ? v5.open : 1);
   // Third round: say it once per tower family and animal when the matchup leaves little.
   if (affinity<=STATUS.resistNote && p.by==='tower') {
     const seen=(c.resistSeen??={})[p.family]??=new Set();
@@ -388,6 +389,8 @@ function impact(c,q,m) {
   const p=q.payload;
   if (p.splash) {
     const kind=q.kind==='ultCone'?'ult':m.impactKind??q.kind;
+    // 5.0.0: 박격포와 공성포의 착탄은 땅속 놈을 튀어나오게 한다.
+    if (c.rules?.v5 && q.kind==='mortar') for (const e of c.grid.near(m.tx,m.tz,p.splash,c.area)) if (e.hp>0 && e.hidden) v5Surface(c,e);
     areaHit(c,m.tx,m.tz,p,kind,q.kind==='ultCone');
     if (p.ember && q.kind==='mortar') addEmber(c,m.tx,m.tz,p);
     if (p.scorch && q.kind==='spike') addEmber(c,m.tx,m.tz,{owner:p.owner,dmg:p.dmg,ember:{id:'ember',tier:1,r:p.scorch.burnR,time:p.scorch.burnTime,burn:p.scorch.burn}});
@@ -594,7 +597,9 @@ function fire(c,t,b,e,elapsed,swarm) {
 export function act(c) {
   const h=c.s.hero;
   c.heroCooldown-=DT;
-  if (c.heroCooldown<=1e-9) {
+  // 5.0.0: 초소를 받치는 동안 대장은 던지지 않는다.
+  if (c.rules?.v5 && h.boost!=null) c.heroCooldown=Math.max(0,c.heroCooldown);
+  else if (c.heroCooldown<=1e-9) {
     const e=(c.rules?.hoard || c.rules?.v5 ? select(c,h,HERO.range,'close',true,0,fleeing) : null) ?? select(c,h,HERO.range,'first',true);
     if (e) {
       const stage=h.stage??0, p=heroPayload(c);
@@ -667,6 +672,8 @@ const rattled=e=>e.hp>0 && !e.high && !(e.hidden && !e.revealed);
 function rattle(c,t,b,m) {
   if (t.straw>0) { t.targetId=null; return false; }
   const near=c.grid.near(t.x,t.z,t.range,c.area);
+  // 5.0.0: 종소리에 두더지가 솟는다.
+  if (c.rules?.v5 && b.ring>0) for (const e of near) if (e.hp>0 && e.hidden) v5Surface(c,e);
   let first=null;
   for (let i=0;i<near.length && first===null;i++) if (rattled(near[i])) first=near[i];
   const ring=b.ring>0 && ringStopped(c,t,b.ring);
@@ -698,9 +705,10 @@ function spotsFor(c,t) {
   const m=towerMemory(c,t), key=t.range+'|'+c.s.openPaths.join(',');
   if (m.spotKey===key) return m.spots;
   const spots=[];
+  const dead=c.rules?.v5 ? deadRoad(c) : null;   // 5.0.0: 울타리가 뚫린 뒤 아무도 안 걷는 길
   c.s.openPaths.forEach((pathId,road)=>{
     const route=c.paths.get(pathId);
-    if (!route || route.air) return;
+    if (!route || route.air || pathId===dead) return;
     const list=[], seen=new Set(), length=route.length;
     // The chord of the circle on each segment, as in world.coverage.
     for (const g of route.segments) {
@@ -1149,6 +1157,7 @@ export function honeyPools(c) {
     for (const e of c.grid.near(pool.x,pool.z,pool.r,c.area)) if (e.hp>0) {
       const m=c.mob.get(e);
       addSlow(m,honeySlow(e),HONEY.linger);
+      if (c.rules?.v5) v5Surface(c,e,HONEY.linger);   // 꿀을 밟는 동안은 땅속에 못 든다
       if (gear.feather && e.flying && !e.boss && e.type!=='glider' && e.type!=='hare' && !(m.groundImmune>0)) groundFlyer(c,e,m,GEAR.feather.ground,GEAR.feather.immune);
       if (gear.boots && !e.flying) { if (!e.wet) status(c,e,'wet',true); e.wet=Math.max(e.wet,HONEY.linger); }
     }

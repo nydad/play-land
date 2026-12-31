@@ -81,7 +81,7 @@ function savedBoard(c) {
       return {id:t.id,plotId:t.plotId,type:t.type,level:t.level,stars:t.stars,ordinary:t.ordinary??0,starUps:clone(starUps(t)),
         ...(t.levelRoll && {levelRoll:{...t.levelRoll}}),branch:t.branch,branchId:t.branchId,invested:t.invested,
         overdrive:t.overdrive,buildT:t.buildT,dmgDealt:t.dmgDealt,kills:t.kills,targetMode:t.targetMode,
-        cooldown:m.cooldown,pulses:m.pulses,chapterDamage:m.chapterDamage,...(c.rules?.v5 && {form:t.form,reso:t.reso}),
+        cooldown:m.cooldown,pulses:m.pulses,chapterDamage:m.chapterDamage,...(c.rules?.v5 && {form:t.form,reso:t.reso,lines:t.lines,asleep:t.asleep}),
         ...(m.chapterDamage || m.chapterKills ? {chapterKills:m.chapterKills} : {})};
     }),
     plots:s.plots.map(p=>({id:p.id,towerId:p.towerId,paid:p.paid,payCarry:p.payCarry,...(p.selectedFamily && {selectedFamily:p.selectedFamily})})),
@@ -560,7 +560,7 @@ export function restore(c,cp,reason,from) {
     Object.assign(towerMemory(c,t),{cooldown,pulses,chapterDamage,
       chapterKills:chapterKills===undefined ? (chapterDamage===t.dmgDealt ? t.kills : chapterDamage===0 ? 0 : null) : chapterKills});
   }
-  if (c.rules?.v5) { Object.assign(s.hero,{ult:cp.hero.ult,ultReady:cp.hero.ult>=1}); v5Restore(c,cp.v5); }
+  if (c.rules?.v5) { Object.assign(s.hero,{ult:cp.hero.ult,ultReady:cp.hero.ult>=1}); v5Restore(c,cp.v5,cp.wave.latestIndex+1); }
   auras(c);
   // The surge lanes are derived (seed + wave index); preview() fills nextSurge again.
   c.currentChampions=[];

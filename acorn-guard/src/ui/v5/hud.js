@@ -73,9 +73,10 @@ export function makeHud(root, { onPause, onCall, onHoney, onLog }) {
       label(b.hp, p + '%'); if (b.fill._w !== p) { b.fill._w = p; b.fill.style.transform = 'scaleX(' + p / 100 + ')'; }
       for (const m of b.marks.children) flag(m, 'past', hp <= m._at);
       // (s.bosses is the bar's own short row: how long he lies open is on the animal.)
-      const openT = e.openT ?? s.enemies.find(o => o.id === e.id)?.openT ?? 0, open = openT > 0, tell = tells.get(e.id), on = tell && tell.until > s.t;
+      const him = s.enemies.find(o => o.id === e.id) ?? e, openT = him.openT ?? 0, open = openT > 0, tell = tells.get(e.id), on = tell && tell.until > s.t;
       flag(b.n, 'open', open); flag(b.n, 'warn', !open && !!on);
-      label(b.tell, open ? '지금 ×1.5 · ' + Math.ceil(openT) + '초' : on ? tell.text + (tell.names.length ? ' · ' + (live.length > 1 ? '초소 ' + alone(tell.names.length) : tell.names.join(', ')) : '') : '');
+      label(b.tell, open ? '지금 ×1.5 · ' + Math.ceil(openT) + '초' : on ? tell.text + (tell.names.length ? ' · ' + (live.length > 1 ? '초소 ' + alone(tell.names.length) : tell.names.join(', ')) : '') :
+        him.grounded && e.type === 'crowking' ? MOVE.perch.sat(s.set?.kind === 'rock' && s.set.state === 'ready') : '');
       // The fence holds if this much of him goes before the third blow: a brass notch to reach, for as long as he rams.
       visible(b.goal, !!(on && tell.goal != null)); if (on && tell.goal != null) b.goal.style.left = tell.goal * 100 + '%';
       b.n.style.setProperty('--tell', on && !open ? String(Math.max(0, (tell.until - s.t) / tell.span)) : '0');

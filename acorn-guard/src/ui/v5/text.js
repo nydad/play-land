@@ -18,7 +18,7 @@ export const MEDALS = stage => ['깬다', '곳간 80 이상으로 깬다', STAGE
 export const NIGHT = Object.freeze(['터 둘이 무너졌다', '새가 먼저 오고 갑옷이 뒤에 숨는다', '도둑이 두 배로 빨리 달아난다', '한 번 지으면 못 판다', '두 우두머리가 함께 온다']);
 // D2: what the ground of a site favours. The stage-2 thing is 바위, so the trait says 돌밭.
 export const TRAITS = Object.freeze({ water: { name: '물가', families: ['fountain', 'shroom', 'hive'] }, sun: { name: '볕', families: ['mirror', 'dandelion', 'scarecrow'] }, stone: { name: '돌밭', families: ['sling', 'cannon', 'trap'] } });
-export const traitLine = (t, nameOf) => TRAITS[t] ? TRAITS[t].name + (batchim(TRAITS[t].name) ? '이다. ' : '다. ') + TRAITS[t].families.map(nameOf).join('·') + (batchim(nameOf(TRAITS[t].families.at(-1))) ? '이' : '가') + ' 더 멀리 닿는다' : '';
+export const traitLine = (t, nameOf) => TRAITS[t] ? TRAITS[t].name + (batchim(TRAITS[t].name) ? '이다. ' : '다. ') + TRAITS[t].families.map(nameOf).join('·') + ' 사거리 +25%' : '';
 export const THREAT = Object.freeze({ swarm: '떼', fast: '빠른 적', armored: '갑옷', flying: '새', hidden: '숨은 적', rolling: '구르는 적', healer: '치료', elite: '정예', tank: '정예·우두머리', boss: '우두머리' });
 export const ROMAN = Object.freeze(['', 'I', 'II', 'III']);
 export const ROADS = Object.freeze({ N: '북', E: '동', W: '서', S: '남', NE: '북동', NW: '북서', SE: '남동', SW: '남서', N2: '샛', E2: '굴' });
@@ -57,7 +57,7 @@ export const ROLL = Object.freeze({
 export const BOSS_LINE = Object.freeze({ boar: '꿀을 밟으면 자빠진다', crowking: '내려앉으면 땅 초소도 친다', moleking: '솟을 때만 겨눌 수 있다', hedgeking: '구를 때는 번개가 듣는다', antking: '서쪽 길로 온다', bear: '북쪽 길로 온다' });
 // A leader's moves: `bar` is the line under its bar while the tell runs, `say` the moment's title for the two or three that change the field.
 export const MOVE = Object.freeze({
-  charge: { bar: '내달린다' }, ram: { bar: '울타리를 받는다', say: who => who + ' 울타리를 받는다', line: '세 번이면 뚫린다. 그 전에 몰아친다' }, perch: { bar: '내려앉는다', say: who => who + ' 내려앉는다', line: '땅 초소도 칠 수 있다', ready: '바위를 굴리면 떨어진다' },
+  charge: { bar: '내달린다' }, ram: { bar: '울타리를 받는다', say: who => who + ' 울타리를 받는다', line: '세 번이면 뚫린다. 그 전에 몰아친다' }, perch: { bar: '내려앉는다', say: who => who + ' 내려앉는다', line: '땅 초소도 칠 수 있다', ready: '앉은 바위를 굴리면 떨어진다', sat: rock => '앉아 있다 · ' + (rock ? '지금 바위를 굴린다' : '땅 초소도 친다') },
   swoop: { bar: '덮친다' }, burrow: { bar: '밑에서 솟는다' }, tunnel: { bar: '굴로 건너뛴다', say: () => '굴이 흔들린다', line: '흙더미에 올라서면 막는다' }, roll: { bar: '몸을 만다' }, thorns: { bar: '가시를 세우고 구른다', say: who => who + ' 구른다', line: '꿀을 밟으면 뒤집힌다' },
   quills: { bar: '가시를 쏜다' }, acid: { bar: '산을 뱉는다' }, column: { bar: '행렬을 부른다' }, slam: { bar: '내려찍는다' }, roar: { bar: '울부짖는다' }, sprint: { bar: '마지막으로 내달린다' },
 });

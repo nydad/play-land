@@ -34,7 +34,7 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
 
   const hud = makeHud(game, { onPause: () => onMenu({ action: 'pause' }), onCall: call, onHoney: honey, onLog: () => command({ type: 'ult' }) });
   const world = makeWorldLayer(game, worldToScreen);
-  const peekBody = h('span', 'v-peek-in'), peek = press(h('button', 'v-peek', peekBody), () => openSheet()); peek.hidden = true; game.append(peek);
+  const peekBody = h('span', 'v-peek-in'), peek = press(h('button', 'v-peek', peekBody), () => { if (performance.now() - closedAt > 400) openSheet(); }); peek.hidden = true; game.append(peek);
   const sheet = makeSheet(game, { getSim, getState: state, onReject: reject, onPreview: preview,
     command: cmd => command(cmd, true),
     onClose: () => { dismissed = sheet.plotId; closeSheet(); },
@@ -68,7 +68,9 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
   }
   function side() { onSideShift?.(sheet.open && matchMedia('(max-height:500px) and (orientation:landscape)').matches ? Math.round((sheet.node.offsetWidth + sheet.node.offsetLeft) / 2) : 0); }
   function openSheet(plot = site) { if (plot == null) return; const s = state(), first = towerAt(s, plot); dismissed = null; sheet.show(plot, s, getSim()); peek.hidden = true; flag(game, 'sheet-open', true); side(); if (!first) lesson('link'); }
-  function closeSheet() { if (!sheet.open) return; sheet.hide(); flag(game, 'sheet-open', false); preview(null, null, null); side(); peekKey = ''; }
+  // The strip comes up where the sheet's button was: the rest of a fast double tap must not open the sheet again.
+  let closedAt = -1e9;
+  function closeSheet() { if (!sheet.open) return; closedAt = performance.now(); sheet.hide(); flag(game, 'sheet-open', false); preview(null, null, null); side(); peekKey = ''; }
 
   function shortcut(code) {
     if (code.startsWith('Digit')) { if (!sheet.open) openSheet(); sheet.pickAt(Number(code.slice(5)) - 1); return; }

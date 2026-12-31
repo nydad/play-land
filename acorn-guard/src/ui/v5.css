@@ -225,3 +225,4 @@
 #ui.v5-past .ag-overlay button.ag-primary { color: #24140a; background: var(--v-lamp); border-color: #7d5015; } #ui.v5-past .ag-overlay button.ag-primary small { color: #5d3a10; }
 #ui.v5-past .ag-forest-label { background: #1a120d; border-color: #6b4f2b; color: var(--v-bright); } #ui.v5-past .ag-title .ag-brand { filter: saturate(.8) brightness(.9); margin-bottom: 8px; } #ui.v5-past .ag-logo-img { max-height: 20vh; }
 #loading { font-family: "Acorn Title", serif; }
+@media (max-height: 500px) and (orientation: landscape) { .vp-pause .v-toggles, .vp-options .v-toggles { grid-template-columns: 1fr 1fr; column-gap: 28px; } }

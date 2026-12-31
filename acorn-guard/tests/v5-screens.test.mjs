@@ -6,8 +6,13 @@ import { makeSpend, GUARD, HOLD } from '../src/ui/v5/spend.js';
 import { makeProgress, KEY, TOLD_KEY } from '../src/ui/v5/progress.js';
 import { FORMS, FAMILIES, resonances, secondForms, finaleOf } from '../src/ui/v5/recipes.js';
 import { forecastRows, statRows, linkedPlots, evolveRows } from '../src/ui/v5/model.js';
-import { STAGES, REJECT, LESSONS, T, lossLines, winLines } from '../src/ui/v5/text.js';
+import { STAGES, REJECT, LESSONS, T, NIGHT, SET, ROLL, MOVE, BOSS_LINE, lossLines, winLines, winStory, recordLine, native } from '../src/ui/v5/text.js';
 import { makeTally } from '../src/ui/v5/tally.js';
+import { makeQueue } from '../src/ui/v5/banner.js';
+import { momentOf } from '../src/ui/v5/moments.js';
+import { riskLater, nextWaves } from '../src/ui/v5/model.js';
+import { roadMap } from '../src/ui/v5/roadmap.js';
+import { V5_MAPS } from '../src/data/v5/maps.js';
 
 const root = new URL('../', import.meta.url);
 
@@ -73,8 +78,59 @@ test('the loss card names the thief and the hole', () => {
   assert.match(lines[0], /^까마귀가 곳간을 30 가져갔다$/); assert.equal(lines.length, 2); assert.match(winLines(end)[0], /자루 3개 중 1개/);
 });
 test('the words are dry: no 요, no exclamation, no emoji', () => {
-  const words = [...Object.values(T).filter(v => typeof v === 'string'), ...Object.values(REJECT), ...Object.values(LESSONS).flat(), ...STAGES.flatMap(s => [...s.brief, s.medal.text]), ...Object.values(FORMS).map(f => f.reso)];
+  const words = [...Object.values(T).filter(v => typeof v === 'string'), ...Object.values(REJECT), ...Object.values(LESSONS).flat(), ...STAGES.flatMap(s => [...s.brief, s.medal.text]), ...Object.values(FORMS).map(f => f.reso), ...NIGHT, ...Object.values(BOSS_LINE),
+    ...Object.values(MOVE).flatMap(m => [m.bar, m.line ?? '', m.say?.('곰이') ?? '']), ...Object.values(SET).flatMap(k => Object.values(k)).flatMap(v => (typeof v === 'function' ? v('동') : v).slice(0, 2)), ...Object.values(ROLL).flatMap(Object.values)];
   for (const w of words) { assert.doesNotMatch(w, /요[.\s]*$|!|\p{Extended_Pictographic}/u, w); }
+});
+test('대장 is the squirrel, never the boss', () => {
+  const said = [...Object.values(T).filter(v => typeof v === 'string'), ...Object.values(REJECT), ...STAGES.flatMap(s => s.brief), ...Object.values(BOSS_LINE), ...NIGHT];
+  assert.deepEqual(said.filter(w => /대장/.test(w)), []);
+});
+test('one text at a time: rank first, a queue of one, no echo', () => {
+  const q = makeQueue(), say = (title, grade, more = {}) => q.push({ title, grade, ...more });
+  say('한 줄', 1); assert.equal(q.now.title, '한 줄');
+  say('완성형', 3, { ms: 1000 }); assert.equal(q.now.title, '완성형', 'a higher grade cuts in');
+  assert.equal(say('완성형', 3), true); say('우두머리', 3); say('바위', 2);
+  assert.equal(q.now.title, '완성형'); q.tick(.5); q.tick(.6);
+  assert.equal(q.now.title, '우두머리', 'the higher of two waiting moments is kept'); assert.equal(q.now.grade, 3);
+  assert.equal(say('완성형', 3), false, 'the view and the screens may both say it: once');
+  say('늦은 것', 3); q.tick(1.3); assert.equal(q.now.grade, 3); q.tick(1); assert.deepEqual([q.now.title, q.now.grade], ['늦은 것', 2], 'after 1.2 s it comes as a grade 2');
+  q.clear(); assert.equal(q.push({ title: '굴이 났다', key: 'set/open', grade: 2, from: 'view' }), true);
+  assert.equal(say('길 한가운데 굴이 났다', 2, { key: 'setmoundopen' }), false, 'two wordings of one moment: the first is read'); assert.equal(say('바위째 떨어졌다', 2, { key: 'open7' }), true); q.clear();
+  say('진다', 4); assert.equal(q.now.title, '진다'); q.tick(2); assert.equal(q.now, null);
+});
+test('moments read section I and live without its fields', () => {
+  const s = { towers: [{ id: 1, type: 'sling', form: 'gale', level: 3 }], barn: { hp: 50 }, set: { kind: 'rock' } };
+  assert.equal(momentOf({ type: 'sackBack', value: 4 }, s), null);
+  assert.equal(momentOf({ type: 'sackBack', value: 4, by: 'hero', left: 2 }, s).title, '문턱에서 잡았다');
+  assert.equal(momentOf({ type: 'sackBack', value: 4, by: 'tower', left: 2 }, s), null);
+  assert.equal(momentOf({ type: 'lines', towerId: 1, lines: 0, asleep: true }, s).title, '이은 줄이 없다');
+  assert.equal(momentOf({ type: 'set', kind: 'pines', state: 'felled', side: 'E' }, s).title, '동쪽 길을 막았다');
+  assert.equal(momentOf({ type: 'set', kind: 'rock', state: 'rolling' }, s), null);
+  assert.equal(momentOf({ type: 'bossDown', id: 3, enemy: 'boar', byForm: 'lance' }, s).line, '관통궁이 끝냈다');
+  assert.equal(momentOf({ type: 'spawn', enemy: 'ant' }, s), null); assert.equal(momentOf({ type: 'anything' }, s), null);
+  for (const enemy in BOSS_LINE) for (const phase of [2, 3]) assert.doesNotThrow(() => momentOf({ type: 'bossPhase', id: 1, enemy, phase }, s));
+});
+test('crowns and a taken risk stay in the forecast', () => {
+  const [row] = forecastRows([{ pathId: 'N', enemies: ['raccoon', 'ant'], counts: { raccoon: 4, ant: 24 }, crowns: { raccoon: 1 }, risk: true }]);
+  assert.ok(row.risk); assert.deepEqual(row.items.map(i => [i.enemy, i.count, i.crown]), [['raccoon', 1, true], ['ant', 24, false], ['raccoon', 3, false]]);
+  const s = { wave: { next: 3 }, riskDue: [{ wave: 5, enemies: [{ enemy: 'crow', count: 11, path: 'N' }] }] };
+  assert.equal(riskLater(s)[0].items[0].count, 11); s.wave.next = 4; assert.deepEqual(riskLater(s), []); assert.deepEqual(nextWaves({}), [[], []]);
+});
+test('the ends: three lines at most, the unused thing, the record', () => {
+  const t = { by: { crow: 30 }, roads: { N: 30 }, wave: 7, boss: 'boar', towers: 3, links: 0, idleMoney: 0, finales: 1, air: true };
+  assert.deepEqual(lossLines(t, { top: { enemy: 'crow', sacks: 9 }, line: '바위를 끝까지 안 썼다', bossPct: 11.2 }), ['까마귀가 자루 아홉 개를 가져갔다', '바위를 끝까지 안 썼다', '멧돼지가 12% 남았다']);
+  assert.equal(lossLines(t, null, { kind: 'pile', state: 'ready' })[1], '통나무 더미를 끝까지 안 썼다');
+  assert.equal(winStory({ rolled: 12 }, { kind: 'rock', state: 'gone' }), '바위로 열두 마리를 쓸었다'); assert.equal(winStory({}, null), null);
+  assert.equal(recordLine(86, { risks: 2, early: 64.2 }), '곳간 86 · 위험 둘 · 일찍 부름 64초');
+  assert.deepEqual([1, 11, 20, 24, 100].map(native), ['한', '열한', '스무', '스물네', '100']);
+  for (const map of V5_MAPS) assert.match(roadMap(map, { at: { x: 0, z: -9 } }), /class="here"/); assert.equal(roadMap(null), '');
+});
+test('nights and 도감 sit beside the medals, and an older save still reads', () => {
+  const box = { [KEY]: JSON.stringify({ v: 1, stages: { 1: { clear: true, best: 70 } } }) }, storage = () => ({ getItem: k => box[k] ?? null, setItem: (k, v) => { box[k] = v; } });
+  const p = makeProgress({ storage }); assert.equal(p.moons, 0); assert.equal(p.winNight(1), true); assert.equal(p.winNight(1), false);
+  p.meet('gale', 2); p.meet('gale', 1); p.meet('repeater', 2); assert.equal(p.seen('gale'), 2); assert.equal(p.finales, 1);
+  const again = makeProgress({ storage }); assert.deepEqual([again.night(1), again.seen('gale'), again.stage(1).best], [true, 2, 70]);
 });
 test('the fonts ship small, renamed, with their licences', () => {
   for (const f of ['title-700', 'text-500', 'text-700']) assert.ok(statSync(new URL('src/ui/v5/fonts/' + f + '.woff2', root)).size < 90_000, f);

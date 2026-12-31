@@ -121,10 +121,11 @@ function boot() {
         onLand: events => { if (!sim) return; ui.land(events); if (!paused) audio.handle(events, sim.state, true); },
         mobile: matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) <= 600,
         reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+        // 5.0.0 the view's director writes on the field through the v5 screens' one text channel (docs/V5-DIRECTION.md I).
+        onBanner: entry => ui.v5Banner(entry),
         quality: quality(), noFx: params.has('nofx'), dpr: bounded(params.get('dpr'), undefined, 0.25, 4),
       });
       view.setSettings({ ...settings, quality: quality() });
-      // 5.0.0 the view's director writes on the field through the v5 screens' one text channel (docs/V5-DIRECTION.md I).
       view.setBanner?.(entry => ui.v5Banner(entry));
     }
     return view;

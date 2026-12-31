@@ -133,7 +133,7 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     tally.reset(); hud.reset(); world.reset(); closeSheet(); input.clear(); hudAt = sheetAt = 0; peekKey = ''; peek.hidden = true;
   }
   // A retry has read the briefing already.
-  function begin(s) { if (skipBrief) { skipBrief = false; onCommand({ type: 'skipIntro' }); } else if (s.phase === 'chapterIntro' && !screens.screen) {
+  function begin(s) { if (isBot()) return; if (skipBrief) { skipBrief = false; onCommand({ type: 'skipIntro' }); } else if (s.phase === 'chapterIntro' && !screens.screen) {
     screens.brief(stage, s);
     if (s.set?.kind === 'fence' && !reduced.matches) v5Banner({ grade: 2, title: '울타리가 낡았다', ms: 900, delay: 800 });
   } }
@@ -153,13 +153,15 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
   function endTick(dt) {
     if (!ending) return;
     ending.t += dt;
-    if (!ending.said && ending.t >= ending.word) { ending.said = true; v5Banner({ grade: 4, kind: 'end', again: true, title: ending.title, line: ending.line, tone: ending.tone, ms: (ending.card - ending.word) * 1000 + 100 }); }
+    if (!ending.said && ending.t >= ending.word) { ending.said = true; v5Banner({ grade: 4, kind: 'end', key: 'end', title: ending.title, line: ending.line, tone: ending.tone, ms: (ending.card - ending.word) * 1000 + 100 }); }
     if (ending.t >= ending.card) { const { show } = ending; ending = null; banner.clear(); show(); }
   }
   const skipEnd = () => { if (ending && ending.t >= ending.skip) ending.t = ending.card; };
   layer.addEventListener('pointerdown', skipEnd); addEventListener('keydown', e => { if (active && ending && ['Enter', 'Space', 'Escape'].includes(e.code)) skipEnd(); });
   function offerRisk(offer) {
-    if (risking || !offer?.options?.length) return; risking = true; closeSheet(); input.clear(); due = offer.options.find(o => o.dueWave)?.dueWave ?? null;
+    if (risking || !offer?.options?.length) return;
+    if (isBot()) { const side = offer.options[0].side; onCommand(side ? { type: 'fell', side } : { type: 'risk', pick: 0 }); return; }
+    risking = true; closeSheet(); input.clear(); due = offer.options.find(o => o.dueWave)?.dueWave ?? null;
     screens.risk(offer, (pick, side) => { const a = onCommand(side ? { type: 'fell', side } : { type: 'risk', pick }); if (a?.ok === false) { reject(a.reason); return false; } risking = false; screens.close(); return true; });
   }
 
@@ -216,7 +218,7 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     if (simRef !== sim || gen !== s.gen) reset(s);
     clock += dt;
     if (s.phase === 'chapterIntro') { begin(s); later(dt); flag(banner.node, 'muted', false); banner.tick(dt); game.classList.add('intro'); return; }
-    if (game.classList.contains('intro')) game.classList.remove('intro');
+    if (game.classList.contains('intro')) { game.classList.remove('intro'); if (screens.screen === 'brief') screens.close(); }
     if (s.phase === 'lost' || s.phase === 'victory' || s.phase === 'chapterClear') { if (!over) { hud.refresh(s); finish(s); } endTick(dt); banner.tick(dt); return; }
     if (s.risk?.options && !s.risk.taken && s.risk.pick == null && !risking && !paused) offerRisk(s.risk);
     // The site the hero stands at. An empty one opens its sheet once he has stopped there; a tower's strip waits for a tap, because standing beside a

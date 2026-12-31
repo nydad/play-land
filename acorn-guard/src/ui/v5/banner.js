@@ -4,10 +4,13 @@
 import { h, label, visible } from './dom.js';
 
 export const WAIT = 1.2, STALE = 3.2, ECHO = 3;
+// Both the screens (moments.js) and the view's director word the same events, not always letter for letter. Whichever comes first is the one that is read.
+const ALIAS = { win: 'end', loss: 'end' }, TWIN = 1.6;
+export const topicOf = b => { const t = /^(evolve|reso|boss|tell|phase|open|down|set|bell|chase|lost|asleep|rollBoss|still|win|loss|end)/.exec(b.key ?? '')?.[1] ?? null; return ALIAS[t] ?? t; };
 const LIFE = { 4: 1600, 3: 1700, 2: 1500, 1: 2200, 0: 1600 };
 export function makeQueue() {
   let now = null, left = 0, moment = null, note = null, clock = 0;
-  const recent = new Map(), name = b => b.key ?? b.title;
+  const recent = new Map(), topics = new Map(), name = b => b.key ?? b.title;
   const start = b => { now = b; left = b.ms / 1000; recent.set(name(b), clock); recent.set(b.title, clock); b.onShow?.(); return b; };
   return {
     get now() { return now; },
@@ -15,8 +18,11 @@ export function makeQueue() {
     push(raw) {
       if (!raw?.title) return false;
       const b = { line: '', tone: '', ...raw, grade: Math.max(0, Math.min(4, raw.grade ?? 1)), at: clock }; b.ms = raw.ms ?? LIFE[b.grade];
-      if (now && name(now) === name(b)) { now.title = b.title; now.line = b.line || now.line; now.tone = b.tone || now.tone; left = Math.max(left, b.ms / 1000); now.fresh = true; return true; }
+      if (now && name(now) === name(b)) { now.title = b.title; now.line = b.line || now.line; now.tone = b.tone || now.tone; if (raw.again) left = Math.max(left, b.ms / 1000); now.fresh = true; return true; }
       if (!raw.again && (clock - (recent.get(name(b)) ?? -99) < ECHO || clock - (recent.get(b.title) ?? -99) < ECHO)) return false;
+      const topic = topicOf(b), from = raw.from ?? 'screen', twin = topic && topics.get(topic);
+      if (twin && twin.from !== from && clock - twin.at < TWIN) return false;
+      if (topic) topics.set(topic, { from, at: clock });
       if (!now) { start(b); return true; }
       if (b.grade === 4) { moment = note = null; start(b); return true; }
       if (b.grade > now.grade) { if (now.lesson && left > now.ms / 2000) note = now; start(b); return true; }
@@ -38,7 +44,7 @@ export function makeQueue() {
       }
       return now;
     },
-    clear() { now = moment = note = null; left = 0; recent.clear(); },
+    clear() { now = moment = note = null; left = 0; recent.clear(); topics.clear(); },
   };
 }
 export function makeBanner(root, project) {

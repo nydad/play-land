@@ -9,7 +9,8 @@ export function createShell(old, root, hooks) {
     get active() { return v5.active; }, get screen() { return v5.screen; }, get stage() { return v5.stage; }, v5,
     get move() { return v5.active ? v5.move : old.move; },
     timeScale: dt => v5.active ? v5.timeScale(dt) : 1,
-    v5Banner: entry => v5.v5Banner(entry),
+    // The view's director speaks through here; null (its silence) leaves the text to run out.
+    v5Banner: entry => !!entry && v5.v5Banner({ ...entry, from: 'view', tone: { boss: 'bad', loss: 'bad', win: 'good' }[entry.tone] ?? entry.tone }),
     // A screen that waits for an answer keeps the run as it is: losing the window's focus does not lay the pause card over it.
     get waiting() { return v5.active && v5.waiting; },
     measure() { v5.active ? v5.measure() : old.measure?.(); },

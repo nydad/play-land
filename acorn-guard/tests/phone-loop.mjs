@@ -38,6 +38,8 @@ const modules={
   './game/save.js':{createSaveStore:()=>({readEntry:()=>null,retry:noop,setRunning:noop,persist:noop}),slotOf:()=>'story',springSlot:()=>null},
   './audio/index.js':{createAudio:()=>({setSettings:noop,hush:noop,handle:noop,update:noop})},
   './ui/v5/shell.js':{createShell:front=>front},
+  './ui/v5/glyphs.js':{setFormArt:noop},
+  './ui/form-icons.js':{formIcon:()=>''},
   './ui/index.js':{createUI:(root,hooks)=>{uiHooks=hooks;menu=hooks.onMenu;hooks.onSettings(settings);return ui;}},
 };
 function link(key) {

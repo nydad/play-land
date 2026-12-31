@@ -64,3 +64,14 @@ view.setPlan({ plotId, family, form, range } | null)
 - 화면은 도둑마다 붉은 자루 핀을 하나 단다(가까운 다섯까지). 같은 자리에 view가 글자를 더 얹지 않는다.
 - `s.hero.boost`: 대장이 받치는 초소의 id나 `null`. 그 초소에 고리 하나. 화면은 아래 띠에 `×1.3`을 쓴다.
 - v5에서는 곳간 수치 간판, 터 위의 값, '짓기' 고리의 글자를 view가 띄우지 않는다.
+
+## 8. 연출 기획(V5-DIRECTION) 뒤로 바뀐 것
+
+- **글은 하나.** `ui.v5Banner({ grade, title, line, tone, ms })`. tone은 `good` `bad` `link` 또는 비움. main.js가 view를 만들 때 `createView`의 `onBanner`와 `view.setBanner?.(fn)`으로 건넨다. 같은 사건의 글은 화면이 이미 낸다(`moments.js`): view가 같은 제목을 또 내면 3초 안에는 무시된다. 글이 조금 달라도 key의 앞머리(`evolve reso boss tell phase open down set bell chase lost asleep rollBoss still win loss`)가 같으면 1.6초 안에는 먼저 온 쪽만 뜨고 진동도 한 번이다. `ui.v5Banner(null)`은 아무 일도 안 한다.
+- **시간.** `view.timeScale()`과 판의 0.25는 곱하지 않고 작은 쪽을 쓴다(main.js).
+- **이름 카드.** 진화 이벤트 뒤 460ms에 뜬다(playEvolve의 `swap`과 같은 때). 판은 160ms에 내려간다. 2단 이름은 초소 위(y 3.4m)에 붙는다.
+- **끝.** 이김 1.6초에 `지켰다`, 2.9초에 카드(5판 2.6초·5초). 짐 0.9초에 `곳간이 비었다`, 2.3초에 카드. 카드는 아래에 앉으므로 view가 보여 줄 것은 화면 위 40%에 둔다. 그동안 HUD와 초소 표시는 숨는다.
+- **곳간 30 아래.** 화면 쪽 붉은 번쩍임(`.v-flash`)은 없앴다. 가장자리의 숨은 view의 postfx가 맡는다. 화면은 곳간 칸만 붉게 한다.
+- **첫 화면.** 1판 소개는 아래 38%를 쓴다. `s.set.kind === 'fence'`이면 0.8초에 `울타리가 낡았다`가 뜬다.
+- **진동**은 `src/ui/haptics.js` 하나다. view는 떨지 않는다.
+- **그림.** `src/ui/v5/art/`의 이름에 판 번호가 든 webp/png(`stage-1.webp`)가 있으면 스테이지 카드가 그것을 깐다. 없으면 길 그림을 그린다.

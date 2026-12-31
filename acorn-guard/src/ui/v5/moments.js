@@ -20,9 +20,9 @@ export function momentOf(e, s, ctx = {}) {
       if (!e.on) return { grade: 1, key: 'reso' + t.id, title: titleOf(t) + ' ' + T.resoRest, line: '이어진 짝이 없다', tone: 'bad' };
       return ctx.named?.has(t.id) ? null : { grade: 2, key: 'reso' + t.id, title: titleOf(t) + ' ' + T.reso, line: FORMS[t.form]?.reso ?? '', tone: 'link', ms: 2200, buzz: BUZZ.reso };
     }
-    case 'lines': { const t = towerOf(s, e.towerId); return e.asleep && t ? { grade: 1, key: 'lines' + t.id, title: '이은 줄이 없다', line: titleOf(t) + '의 새 능력이 쉰다', tone: 'bad', ms: 2600 } : null; }
-    case 'sackBack': return e.by === 'hero' && (e.left ?? 99) <= DOORSTEP && !ctx.doorstepRest ? { grade: 2, kind: 'doorstep', title: '문턱에서 잡았다', tone: 'good', ms: 800, buzz: BUZZ.doorstep } : null;
-    case 'sackLost': return { grade: 1, key: 'sackLost', again: true, title: ctx.lostCount > 1 ? '자루 ' + native(ctx.lostCount) + ' 개를 뺏겼다' : '자루를 뺏겼다', line: '곳간 -' + Math.round(ctx.lostSum ?? e.value ?? 0), tone: 'bad', ms: 1800, buzz: BUZZ.hit };
+    case 'lines': { const t = towerOf(s, e.towerId); return e.asleep && t ? { grade: 1, key: 'asleep' + t.id, title: '이은 줄이 없다', line: titleOf(t) + '의 새 능력이 쉰다', tone: 'bad', ms: 2600 } : null; }
+    case 'sackBack': return e.by === 'hero' && (e.left ?? 99) <= DOORSTEP && !ctx.doorstepRest ? { grade: 2, kind: 'doorstep', key: 'chase', title: '문턱에서 잡았다', tone: 'good', ms: 800, buzz: BUZZ.doorstep } : null;
+    case 'sackLost': return { grade: 1, key: 'lost', again: true, title: ctx.lostCount > 1 ? '자루 ' + native(ctx.lostCount) + ' 개를 뺏겼다' : '자루를 뺏겼다', line: '곳간 -' + Math.round(ctx.lostSum ?? e.value ?? 0), tone: 'bad', ms: 1800, buzz: BUZZ.hit };
     case 'bossLeak': return { grade: 2, title: is(enemyWord(e.enemy)) + ' 곳간을 물었다', line: '곳간 -' + Math.round(e.bite), tone: 'bad', ms: 2400, buzz: BUZZ.hit };
     case 'spawn': return e.boss ? { grade: 3, kind: 'boss', key: 'boss' + e.id, title: enemyWord(e.enemy), line: BOSS_LINE[e.enemy] ?? '우두머리가 온다', tone: 'bad', ms: ctx.retry ? 900 : 1500, buzz: BUZZ.boss } : null;
     case 'bossTell': return MOVE[e.move]?.say ? { grade: 2, key: 'tell' + e.id + e.move, title: MOVE[e.move].say(is(enemyWord(e.enemy))), line: MOVE[e.move].line ?? '', tone: 'bad', ms: 1700 } : null;
@@ -37,12 +37,12 @@ export function momentOf(e, s, ctx = {}) {
       const ant = e.enemy === 'antking';
       return { grade: 3, kind: 'boss', key: 'down' + e.id, title: ant ? '개미왕이 쓰러졌다' : it(enemyWord(e.enemy)) + ' 눕혔다', line: ant ? '행렬이 흩어진다' : who ? who + ' 끝냈다' : '', tone: 'good', ms: 1700, buzz: BUZZ.down };
     }
-    case 'lastBell': return { grade: 2, kind: 'bell', title: '마지막 종이 울린다', line: '초소가 모두 깨고 통나무가 찼다. 한 번뿐이다', tone: 'bad', ms: 1900, buzz: BUZZ.bell };
-    case 'breather': return s.barn && s.barn.hp < 20 ? { grade: 2, title: '아직 남아 있다', line: wave(e.before) + '까지 ' + Math.round(e.seconds) + '초', ms: 1800 }
+    case 'lastBell': return { grade: 2, kind: 'bell', key: 'bell', title: '마지막 종이 울린다', line: '초소가 모두 깨고 통나무가 찼다. 한 번뿐이다', tone: 'bad', ms: 1900, buzz: BUZZ.bell };
+    case 'breather': return s.barn && s.barn.hp < 20 ? { grade: 2, key: 'still', title: '아직 남아 있다', line: wave(e.before) + '까지 ' + Math.round(e.seconds) + '초', ms: 1800 }
       : s.set?.kind === 'mound' && s.set.state !== 'open' && e.before === 5 ? { grade: 1, title: '흙더미가 떨린다', line: '다음 웨이브에 여기서도 나온다', tone: 'bad', ms: 2600 }
       : { grade: 1, title: '숨을 돌린다', line: wave(e.before) + '까지 ' + Math.round(e.seconds) + '초' };
     case 'set': { const said = SET[e.kind]?.[e.state]; if (!said) return null; const [title, line, grade = 2, tone = ''] = typeof said === 'function' ? said(roadWord(e.side)) : said; return { grade, key: 'set' + e.kind + e.state, title, line, tone, ms: grade === 2 ? 1900 : 2600, buzz: grade === 2 ? BUZZ.hit : 0 }; }
-    case 'rollHit': return e.bossId != null ? { grade: 2, title: s.set?.kind === 'pile' ? '더미가 우두머리를 쳤다' : '바위가 우두머리를 쳤다', line: e.count > 1 ? '모두 ' + native(e.count) + ' 마리를 쓸었다' : '', tone: 'good', ms: 1600, buzz: BUZZ.roll }
+    case 'rollHit': return e.bossId != null ? { grade: 2, key: 'rollBoss', title: s.set?.kind === 'pile' ? '더미가 우두머리를 쳤다' : '바위가 우두머리를 쳤다', line: e.count > 1 ? '모두 ' + native(e.count) + ' 마리를 쓸었다' : '', tone: 'good', ms: 1600, buzz: BUZZ.roll }
       : e.count > 0 ? { grade: 1, title: native(e.count) + ' 마리를 쓸었다', tone: 'good', buzz: BUZZ.roll } : { grade: 1, title: '아무도 안 맞았다', tone: 'bad' };
     case 'callEarly': return e.bonus ? { grade: 1, title: '일찍 불렀다', line: '도토리 +' + e.bonus, tone: 'good', ms: 1500 } : null;
     case 'riskTaken': return e.pick && e.reward?.acorns ? { grade: 1, title: '도토리 ' + e.reward.acorns + '개를 받았다', line: ctx.due ? wave(ctx.due) + '에 치른다' : '', tone: 'good', ms: 2200 } : null;

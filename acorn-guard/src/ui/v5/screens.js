@@ -91,7 +91,7 @@ export function makeScreens(root, api) {
       h('header', 'v-brief-head', h('b', 'v-no', String(n)), h('h2', 'v-name', st.name), s.night && pic(glyph('moon'), 'v-moon on'), h('span', 'v-gap'), medalRow(row?.medals)),
       h('p', 'v-brief', st.brief[0], h('br'), st.brief[1]),
       s.night ? h('p', 'v-brief-new night', pic(glyph('moon')), NIGHT[n - 1]) : null,
-      s.vary ? h('p', 'v-brief-new', pic(glyph('stone')), h('span', '', T.changed, traits.length ? '. ' + traits.map(p => TRAITS[p.trait].name).join('·') + ' 터가 생겼다' : '')) : null,
+      s.vary ? h('p', 'v-brief-new', pic(glyph('stone')), h('span', '', T.changed, traits.length ? '. ' + [...new Set(traits.map(p => TRAITS[p.trait].name))].join('·') + ' 터가 생겼다' : '')) : null,
       !s.night && !s.vary ? h('p', 'v-brief-goal' + (row?.medals[2] ? ' on' : ''), pic(glyph('medal')), medal) : null,
       threatRow(st), button(T.start, () => go('begin'), 'main'));
   }

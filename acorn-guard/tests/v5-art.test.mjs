@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { statSync } from 'node:fs';
+import { Box3 } from 'three';
 import { makeSetPiece, SET_STATES } from '../src/art/v5-sets.js';
 import { SHUT_LOOK } from '../src/view/v5-sets.js';
 import * as art from '../src/art/index.js';
@@ -61,4 +62,17 @@ test('every form has its shot, trap and impact models', () => {
 test('stage strips are there and light', () => {
   for (let n = 1; n <= 5; n++) for (const tail of ['', '-locked'])
     assert.ok(statSync(new URL(`../src/ui/v5/art/stage-${n}${tail}.webp`, import.meta.url)).size < 21000);
+});
+
+test('열여덟 완성형은 모두 제 2단보다 1.25배 넘게, 3.4m 넘게 크다 (docs/V5-GROWTH.md §1.6)', () => {
+  // The idle pose a player sees, read vertex by vertex, without the last tenth the view adds on top.
+  const tall = (family, form, level) => { const { root, update } = art.makeEvolved(family, form, level); update(.016, { t: 60 }); root.updateMatrixWorld(true); return new Box3().setFromObject(root, true).max.y; };
+  const finales = Object.entries(EVOLVED_FORMS).filter(([, r]) => r.level === 3); assert.equal(finales.length, 18);
+  const parent = id => Object.keys(EVOLVED_FORMS).filter(k => EVOLVED_FORMS[k].family === EVOLVED_FORMS[id].family).at(Object.keys(EVOLVED_FORMS).filter(k => EVOLVED_FORMS[k].family === EVOLVED_FORMS[id].family).indexOf(id) - 1);
+  for (const [id, r] of finales) {
+    const below = parent(id); assert.equal(EVOLVED_FORMS[below].level, 2, id + ' ' + below);
+    const h = tall(r.family, id, 3), was = tall(r.family, below, 2), first = tall(r.family, null, 1);
+    assert.ok(h > 3.4, id + ' ' + h.toFixed(2)); assert.ok(h >= was * 1.25, `${id} ${h.toFixed(2)} / ${below} ${was.toFixed(2)} = ${(h / was).toFixed(2)}`);
+    assert.ok(h > first * 1.4, id + ' 처음보다 ' + (h / first).toFixed(2));
+  }
 });

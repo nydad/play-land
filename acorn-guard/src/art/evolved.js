@@ -38,7 +38,7 @@ export function weather(root) {
 }
 // The weapon outgrows its footing: the footing is a foot, the weapon is the outline.
 // A few are held back so none stands over the site behind it (4.1 high, 3.6 wide before the view's own scale).
-const SIZE = { upend: .92, skybolt: 1.02, sunlance: 1.14, flip: 1.08, spectrum: 1, surge: 1.06, gale: 1.12, shrapnel: 1.14 };
+const SIZE = { upend: .92, skybolt: 1.02, sunlance: 1.14, flip: .96, spectrum: 1.04, surge: 1.06, gale: 1.14, shrapnel: 1.14, mineline: 1.36, legion: 1.14, overload: 1.16 };
 function build(family, key, rigidParts) {
   const root = group(), parts = {}, model = joint(root, 'model');
   let frame, recoil;
@@ -115,7 +115,7 @@ export function makeEvolved(family, form = null, level = 1, rigidParts = false) 
     recoil.rotation.x = family === 'cannon' ? -.1 * kick : family === 'mirror' ? 0 : -.03 * kick;
     if (band) band.scale.z = 1 + kick * .5;
     if (arm) arm.rotation.x = key === 'carpet' ? -.5 * kick : -.5 + 1.35 * kick;
-    if (jawF) { jawF.rotation.x = .72 - .62 * kick; jawB.rotation.x = -.72 + .62 * kick; }
+    if (jawF) { jawF.rotation.x = .5 - .42 * kick; jawB.rotation.x = -.5 + .42 * kick; }
     if (spin) { spin.rotation.y = clock * .5 * idle + (key === 'repeater' ? 0 : warm * .4); if (key === 'repeater') { spin.rotation.y = 0; spin.rotation.x = shots * .7 - .7 * kick; } }
     if (wheel) wheel.rotation.x = clock * (active ? 3.2 : .7) * idle;
     if (sun) sun.rotation.z = clock * .12 * idle;

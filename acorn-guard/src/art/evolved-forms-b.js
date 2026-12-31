@@ -1,6 +1,6 @@
 // 5.0.0 evolved towers, second half: hive, shroom, mirror, dandelion, scarecrow. See evolved.js for the contract. Every weapon aims at +Z.
 import { sides, TAU, FORGE, group } from './geo.js';
-import { C, lift, block, beam, drum, spool, pole, plate, limb, band, hoopUp, shard, ringOf, spun, logFoot, collar, keep } from './evolved-kit.js';
+import { C, lift, block, beam, drum, spool, pole, plate, limb, band, hoopUp, shard, ringOf, spun, logFoot, collar, keep, storey } from './evolved-kit.js';
 const I = FORGE.iron, S = FORGE.stone, W = FORGE.gloss;
 
 const COMB = '#d99a33', COMB_DARK = '#9b6322', PAPER = '#a08468', PAPER_DARK = '#6e5444';
@@ -38,14 +38,14 @@ export const hive = {
   },
   // Stage 3, wide: a city of combs on spreading arms, every mouth lit.
   legion({ base, frame, swivel, tip, hue, glow, parts, joint }) {
-    keep(base, hue, { r: 1.06, h: .5, sides: 6, neck: .88, buttress: 6, trim: C.brass, cloth: true }); const p = frame(.5);
+    keep(base, hue, { r: 1.06, h: .5, sides: 6, neck: .88, buttress: 6, trim: C.brass, cloth: true }); const p = frame(storey(base, .5, .72, .62, { sides: 6, glow, lit: '#ffd27a' }));
     drum(p, C.oakDark, 0, 0, 0, [[.7, 0], [.66, .1], [.4, .13]], 6);
     const h = swivel(.12), lit = '#ffd27a';
     const comb = (x, y, z, r, k, c, light = true) => {
       cell(h, c, x, y, z, r, k, '#5a2f10');
       if (light) drum(h, lit, x, y + k - r * .38, z, [[r * .54, 0], [0, .02]], 6, { mat: glow });
     };
-    comb(0, 0, -.1, .36, 1.12, COMB); band(h, C.brass, 0, .72, -.1, .36, .035, 6, { mat: I, tall: 1.4 });
+    comb(0, 0, -.1, .38, 1.7, COMB); comb(-.26, 0, -.5, .26, 1.2, '#e0ab49'); comb(.27, 0, -.5, .24, .9, COMB_DARK); band(h, C.brass, 0, .72, -.1, .36, .035, 6, { mat: I, tall: 1.4 });
     comb(-.5, .02, .24, .27, .62, COMB_DARK, false); comb(.5, .02, .24, .27, .7, COMB_DARK, false); comb(0, .02, .5, .25, .4, '#e0ab49', false);
     for (const s of sides) {
       // Two boughs reach out, a hanging comb under each, an open one on top.
@@ -54,8 +54,8 @@ export const hive = {
       comb(s * 1.02, .94, -.18, .25, .38, COMB); comb(s * .66, 1.06, -.42, .2, .46, '#e0ab49');
       drum(h, COMB_DARK, s * 1.02, .36, -.18, [[.05, 0], [.18, .16], [.24, .36, COMB], [.22, .56, COMB_DARK]], 6, { mat: W });
     }
-    const spin = parts.spin = joint(h, 'spin', 0, 1.5, -.1);
-    ringOf(4, .5, (x, z, t, i) => { const g = spun(spin, x, .12 * (i % 2), z, t + Math.PI / 2); drum(g, '#3b2a1c', 0, 0, 0, [[.02, -.1], [.06, -.04, '#f0b33c'], [.06, .03], [.0, .1]], 5).rotation.x = Math.PI / 2; for (const s of sides) block(g, C.bone, s * .09, .05, 0, .13, .012, .07, { bevel: .004 }).rotation.z = s * .4; });
+    const spin = parts.spin = joint(h, 'spin', 0, 1.9, -.1);
+    ringOf(4, .62, (x, z, t, i) => { const g = spun(spin, x, .12 * (i % 2), z, t + Math.PI / 2); drum(g, '#3b2a1c', 0, 0, 0, [[.02, -.1], [.06, -.04, '#f0b33c'], [.06, .03], [.0, .1]], 5).rotation.x = Math.PI / 2; for (const s of sides) block(g, C.bone, s * .09, .05, 0, .13, .012, .07, { bevel: .004 }).rotation.z = s * .4; });
     tip(0, 1.0, .5);
   },
   // Chewed paper drawn down to a point.
@@ -161,13 +161,13 @@ export const shroom = {
   },
   // Stage 3, wide: a caged charge between four leaning pylons.
   overload({ base, frame, swivel, tip, hue, glow, parts, joint }) {
-    keep(base, hue, { r: 1.08, h: .5, sides: 8, neck: .9, buttress: 0, trim: C.copper }); const p = frame(.5);
+    keep(base, hue, { r: 1.08, h: .5, sides: 8, neck: .9, buttress: 0, trim: C.copper }); const p = frame(storey(base, .5, .56, .84, { trim: C.copper, glow, lit: '#d9b0ff' }));
     // Pylons stand on the footing, not the head: horns bent back outward, a coil on each.
     ringOf(4, .84, (x, z, t) => {
-      const g = spun(p, x, -.42, z, t);
-      block(g, C.stoneDark, 0, .2, .1, .34, .44, .36, { mat: S, top: [.8, .7], bevel: .05 });
-      limb(g, C.ironDark, [[0, .3, .1, .11, .11], [0, .8, .22, .1, .1], [0, 1.24, .12, .08, .08], [0, 1.62, -.2, .02, .02, C.copper]], 5, [1, 0, 0], I);
-      for (let i = 0; i < 3; i++) { const q = spun(g, 0, .6 + i * .15, .175 + .02 * i, 0, .16 - .2 * i); band(q, C.copper, 0, 0, 0, .16, .04, 8, { mat: I }); }
+      const g = spun(p, x, -1.08, z, t);
+      block(g, C.stoneDark, 0, .24, .1, .36, .52, .4, { mat: S, top: [.8, .7], bevel: .05 });
+      limb(g, C.ironDark, [[0, .36, .1, .13, .13], [0, 1.1, .24, .12, .12], [0, 1.86, .22, .1, .1], [0, 2.52, .04, .07, .07], [0, 3.02, -.36, .015, .015, C.copper]], 5, [1, 0, 0], I);
+      for (let i = 0; i < 4; i++) { const q = spun(g, 0, 1.24 + i * .16, .235, 0, .05 - .04 * i); band(q, C.copper, 0, 0, 0, .18 - .008 * i, .042, 8, { mat: I }); }
     }, TAU / 8);
     drum(p, C.ironDark, 0, 0, 0, [[.62, 0], [.6, .08], [.36, .12]], 10, { mat: I });
     const h = swivel(.1);
@@ -246,7 +246,7 @@ export const mirror = {
   },
   // Stage 3, wide: a crystal hung in a yoke, three wings of coloured glass each side.
   spectrum({ base, frame, swivel, tip, hue, glow, parts, joint }) {
-    keep(base, hue, { r: 1.04, h: .54, sides: 6, neck: .84, buttress: 6, trim: C.brass, cloth: true }); const p = frame(.54);
+    keep(base, hue, { r: 1.04, h: .54, sides: 6, neck: .84, buttress: 6, trim: C.brass, cloth: true }); const p = frame(storey(base, .54, .68, .84, { sides: 6, glow, lit: '#ffe9a8' }));
     drum(p, C.stoneDark, 0, 0, 0, [[.56, 0], [.44, .12, C.stone], [.24, .16], [.2, .3, C.brass]], 6, { mat: S });
     const h = swivel(.3);
     drum(h, C.brass, 0, -.04, 0, [[.26, 0], [.26, .08], [.12, .14]], 6, { mat: I });
@@ -254,14 +254,14 @@ export const mirror = {
     const panes = ['#8f5a58', '#a9805c', '#b5a878', '#7f9a86', '#6f93a6', '#7c738f'];
     let k = 0;
     for (const s of sides) for (let i = 0; i < 3; i++) {
-      const x = .4 + i * .3, y = .12 + i * i * .1, g = spun(h, s * x, y, -.17, -s * .16, -.2, -s * (.2 + i * .3)), len = 1.3 - i * .1;
+      const x = .4 + i * .3, y = .12 + i * i * .1, g = spun(h, s * x, y, -.17, -s * .16, -.2, -s * (.18 + i * .25)), len = 1.6 - i * .2;
       plate(g, panes[s < 0 ? 2 - i : 3 + i], [[-.1, .02], [.1, .02], [.2, len * .66], [0, len], [-.2, len * .66]], .11, { mat: W, bevel: .028, worn: 1.5 });
       block(g, C.brass, 0, .02, 0, .26, .1, .14, { mat: I, bevel: .02 });
       k++;
     }
-    const spin = parts.spin = joint(h, 'spin', 0, .84, .02);
-    drum(spin, SILVER, 0, 0, 0, [[0, -.52], [.27, -.06], [.27, .1, '#ffffff'], [0, .56, '#cfe6ee']], 6, { mat: W });
-    drum(spin, '#ffe9a8', 0, 0, 0, [[.285, -.05], [.285, .085]], 6, { mat: glow, cap: false });
+    const spin = parts.spin = joint(h, 'spin', 0, 1.0, .02);
+    drum(spin, SILVER, 0, 0, 0, [[0, -.7], [.32, -.08], [.32, .12, '#ffffff'], [0, .86, '#cfe6ee']], 6, { mat: W });
+    drum(spin, '#ffe9a8', 0, 0, 0, [[.335, -.06], [.335, .1]], 6, { mat: glow, cap: false });
     for (const s of sides) limb(h, C.brass, [[s * .16, .06, .02, .05, .05], [s * .38, .4, .02, .045, .045], [s * .33, .86, .02, .02, .02]], 4, [0, 0, 1], I);
     tip(0, .9, .3);
   },
@@ -310,9 +310,9 @@ export const dandelion = {
   },
   // Stage 3, tall: one bloom on a stone stalk, open to the sky, about to fall.
   petalfall({ base, frame, swivel, tip, hue, glow, parts, joint }) {
-    keep(base, hue, { r: .9, h: .8, sides: 7, neck: .62, buttress: 0, trim: C.brass });
+    keep(base, hue, { r: .92, h: 1.02, sides: 7, neck: .62, buttress: 0, trim: C.brass });
     ringOf(7, .78, (x, z, t) => petal(spun(base, x, .02, z, t, .18), '#5f7a3c', .72, .19, .25));
-    const p = frame(.8);
+    const p = frame(1.02);
     const h = swivel(0), stem = parts.stem = joint(h, 'stem');
     limb(stem, '#6b7f4a', [[0, -.04, 0, .28, .28], [.02, .3, 0, .16, .16], [-.03, .78, 0, .13, .13], [0, 1.16, 0, .2, .2]], 7);
     for (const [y, t, k] of [[.36, 1.1, .5], [.62, 4.1, .42]]) petal(spun(stem, 0, y, 0, t, .9), '#5f7a3c', k, .11, .2);
@@ -342,7 +342,7 @@ export const dandelion = {
   },
   // Stage 3, wide: a web spread on five masts, one bright knot in the middle.
   dragnet({ base, frame, swivel, tip, hue, glow, parts, joint }) {
-    keep(base, hue, { r: 1.0, h: .5, sides: 5, neck: .84, buttress: 5, trim: C.brass }); const p = frame(.5);
+    keep(base, hue, { r: 1.0, h: .5, sides: 5, neck: .84, buttress: 5, trim: C.brass }); const p = frame(storey(base, .5, .6, .9, { sides: 5, glow, lit: '#fff2cf' }));
     drum(p, C.oakDark, 0, 0, 0, [[.5, 0], [.42, .1], [.24, .13]], 5);
     const h = swivel(.1), stem = parts.stem = joint(h, 'stem');
     drum(stem, C.oak, 0, -.02, 0, [[.2, 0], [.14, .16], [.12, .62], [.2, .7, C.brass]], 6);
@@ -413,13 +413,13 @@ export const scarecrow = {
     warden(b, joint, parts, { hue, y: 1.08, span: .4 });
     // Round shield on one arm, a bill hook on the other.
     drum(spun(parts.armL, -.52, -.24, .16, 0, Math.PI / 2), C.oak, 0, 0, 0, [[.34, 0], [.36, .05, C.iron], [.3, .08, C.iron], [.12, .1], [.1, .16, C.iron], [0, .2, C.steel]], 9, { mat: I });
-    halberd(spun(parts.armR, .6, -.96, .1), 2.05, true);
+    halberd(spun(parts.armR, .6, -.96, .1), 1.84, true);
     hat(b, 0, 1.3, 0, .36, '#4d4238', hue, { peak: .3 });
     tip(0, 1.3, .3);
   },
   // Stage 3, wide: two wardens back to back, blades crossed over them.
   twin({ base, frame, swivel, tip, hue, glow, parts, joint }) {
-    keep(base, hue, { r: 1.02, h: .5, sides: 8, neck: .88, buttress: 4, trim: C.brass, cloth: true }); const p = frame(.5);
+    keep(base, hue, { r: 1.02, h: .5, sides: 8, neck: .88, buttress: 4, trim: C.brass, cloth: true }); const p = frame(storey(base, .5, .7, .43, { glow, lit: '#ffe0a0', waist: .86 }));
     drum(p, C.stoneDark, 0, 0, 0, [[.6, 0], [.52, .1, C.stone], [.3, .13]], 8, { mat: S });
     const h = swivel(.1), b = parts.body = joint(h, 'body'), q = parts.twin = joint(h, 'twin');
     const figure = (g, s) => {
@@ -431,7 +431,7 @@ export const scarecrow = {
       for (const t of sides) limb(f, C.steel, [[t * .2, 1.2, 0, .13, .1], [t * .42, 1.2, 0, .14, .12], [t * .58, 1.04, 0, .04, .05]], 5, [0, 0, 1], I);
       hat(f, 0, 1.3, 0, .36, '#4d4238', hue, { peak: .44 });
       // Each holds the other's side: the shafts cross behind them, the blades stand clear outside.
-      halberd(spun(g, -s * .34, .04, -.34, 0, -.04, -s * .52), 2.7, true, s);
+      halberd(spun(g, -s * .4, .04, -.34, 0, -.04, -s * .58), 2.86, true, s);
     };
     figure(b, -1); figure(q, 1);
     // One watch-light between them.
@@ -454,7 +454,7 @@ export const scarecrow = {
   },
   // Stage 3, tall: a bell under a horned roof.
   belfry({ base, frame, swivel, tip, hue, glow, parts, joint }) {
-    keep(base, hue, { r: 1.0, h: .7, sides: 4, neck: .78, buttress: 4, trim: C.brass, turn: TAU / 8, cloth: true }); const p = frame(.7);
+    keep(base, hue, { r: 1.0, h: 1.1, sides: 4, neck: .74, buttress: 4, trim: C.brass, turn: TAU / 8, cloth: true }); const p = frame(1.1);
     const h = swivel(0), b = parts.body = joint(h, 'body');
     // Two great ribs lean together, cross, and end in horns; the bell hangs where they cross.
     for (const x of sides) {

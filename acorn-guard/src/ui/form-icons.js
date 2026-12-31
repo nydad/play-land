@@ -1,5 +1,5 @@
 // 5.0.0 one heraldic glyph for each family, branch and finale (docs/V5.md §2): brass on a dark field, cut to read at 28 px.
-//   formIcon(id, { bare, size }) -> an SVG string. id: a family (sling...), or a form (longbow, lance...). An unknown id gives an empty field, never
+//   formIcon(id, { bare, size }) -> an SVG string. id: a family (sling...), or a form (longbow, lance...). An unknown id gives '', never
 //   another tower's mark. bare leaves the field out, for a dark button that is already the field.
 // The field tells the stage before the glyph is read: a roundel for the first, a plain tile for a branch, a cut-cornered tile with a double rim for
 // a finale. Only a finale carries its family's colour, once.
@@ -73,10 +73,11 @@ const WIDE = new Set(['gale', 'spectrum', 'sentinel']);
 const built = new Map();
 export const FORM_ICON_IDS = Object.freeze([...EVOLVED_FAMILIES, ...Object.keys(EVOLVED_FORMS)]);
 export function formIcon(id, { bare = false, size = 0 } = {}) {
+  if (!Object.hasOwn(GLYPH, id)) return '';
   const key = id + '/' + bare + '/' + size;
   let svg = built.get(key);
   if (svg) return svg;
-  const row = EVOLVED_FORMS[id], known = Object.hasOwn(GLYPH, id), level = row?.level ?? 1, glyph = known ? GLYPH[id](LIT[row?.family ?? id]) : '';
+  const row = EVOLVED_FORMS[id]; const level = row?.level ?? 1, glyph = GLYPH[id](LIT[row?.family ?? id]);
   const k = (WIDE.has(id) ? .84 : 1) * (bare ? 1.16 : level === 1 ? .82 : level === 2 ? .97 : .88), body = `<g transform="translate(${n(20 - 16 * k)} ${n(20 - 16 * k)}) scale(${k})">${glyph}</g>`;
   svg = `<svg class="ag-form-icon" viewBox="0 0 40 40"${size ? ` width="${size}" height="${size}"` : ''} aria-hidden="true" focusable="false" stroke-linejoin="round" stroke-linecap="butt">${bare ? '' : field(level)}${body}</svg>`.replace(/(\.\d*?[1-9])0+(?=\D)|\.0+(?=\D)/g, '$1');
   built.set(key, svg);

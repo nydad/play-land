@@ -6,7 +6,7 @@ import { Box3, Scene, Vector3 } from 'three';
 import { makeEvolved, makeTower } from '../src/art/index.js';
 import { EVOLVED_FAMILIES, EVOLVED_FORMS } from '../src/art/evolved-table.js';
 import { EVOLVE, evolvePose } from '../src/art/evolved-motion.js';
-import { clearEvolves, disposeEvolves, playEvolve, tickEvolves } from '../src/view/evolve-fx.js';
+import { clearEvolves, disposeEvolves, playEvolve, tickEvolves, worldDim } from '../src/view/evolve-fx.js';
 import { FORM_ICON_IDS, formIcon } from '../src/ui/form-icons.js';
 
 const all = [...EVOLVED_FAMILIES.map(f => [f, null, 1]), ...Object.entries(EVOLVED_FORMS).map(([id, r]) => [r.family, id, r.level])];
@@ -62,18 +62,29 @@ test('the moment runs, dims, kicks once and leaves nothing drawn', () => {
   assert.equal(m.age, Infinity); assert.equal(m.swap, true); assert.equal(kicks.length, 1);
   assert.ok(Math.max(...dims) > .25 && dims.at(-1) === 0);
   assert.ok(scene.children.every(o => !o.visible));
-  for (let i = 0; i < 5; i++) playEvolve(ctx, { x: i, z: 0, family: 'sling', level: 2 });
+  const five = [0, 1, 2, 3, 4].map(i => playEvolve(ctx, { x: i, z: 0, family: 'sling', level: 2 }));
+  tickEvolves(ctx, 1);
+  assert.deepEqual(five.map(q => q.age === Infinity), [true, true, false, false, false], 'a fourth takes the oldest place, and a long frame does not end the rest');
   assert.equal(scene.children.filter(o => o.visible).length, 3);
   clearEvolves(ctx);
   assert.ok(scene.children.every(o => !o.visible));
   disposeEvolves(ctx);
   assert.equal(scene.children.length, 0);
 });
+test('the world dims and comes back exactly, whoever else writes the light', () => {
+  const stage = { lights: { sun: { intensity: 3.15 }, hemi: { intensity: 1.05 } }, post: { grade: { saturation: .1 } } }, dim = worldDim(stage);
+  for (const k of [.1, .32, .2, 0]) { dim.lift(); dim.fall(k); }
+  assert.deepEqual([stage.lights.sun.intensity, stage.lights.hemi.intensity, stage.post.grade.saturation], [3.15, 1.05, .1]);
+  dim.fall(.3); assert.ok(stage.lights.sun.intensity < 2.2);
+  dim.lift(); stage.lights.sun.intensity = 2; dim.fall(.3); dim.lift();
+  assert.equal(stage.lights.sun.intensity, 2);
+});
 test('every family and form has its own glyph', () => {
   assert.equal(FORM_ICON_IDS.length, 45);
   const seen = new Set(FORM_ICON_IDS.map(id => formIcon(id)));
   assert.equal(seen.size, 45);
   for (const svg of seen) assert.ok(svg.startsWith('<svg') && !/NaN|undefined/.test(svg) && svg.length < 6000);
+  assert.equal(formIcon('nobody'), '');
   assert.ok(!formIcon('longbow', { bare: true }).includes('<rect'));
 });
 test('nothing of the old toy box comes along', () => {

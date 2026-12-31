@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import { EVOLVE } from '../art/evolved-motion.js';
 
-const SLOTS = 3, PARTS = 16, EMBERS = 34, TAU = Math.PI * 2;
+const LONGEST = 1 / 15, SLOTS = 3, PARTS = 16, EMBERS = 34, TAU = Math.PI * 2;
 const TINT = { sling: 0x7cc4ff, cannon: 0xff7a32, trap: 0x6be39a, fountain: 0x8fe6f5, hive: 0xffb340, shroom: 0xc08cff, mirror: 0xffd766, dandelion: 0xfff0c8, scarecrow: 0xffc97a };
 const STUFF = { 2: [0xbdb5a6, 0x918c85, 0x7a604c, 0x69717b], 3: [0x918c85, 0x6b6764, 0x69717b, 0xc79a4c] };
 const pools = new WeakMap();
@@ -77,7 +77,27 @@ function slot(scene, shared) {
   root.add(parts, ring, disc, embers);
   root.visible = false;
   scene.add(root);
-  return { root, parts, embers, ring, disc, age: Infinity, swap: true, level: 2, seed: 0, reach: 1, locked: true, order: 0 };
+  return { root, parts, embers, ring, disc, moment: null, age: Infinity, level: 2, seed: 0, reach: 1, locked: true, order: 0 };
+}
+// The world's half of the moment: sun, sky light and saturation fall back by k and come back whole. mood.js writes the same three values whenever it
+// likes, so call lift() before mood.update and hand fall as ctx.dim: what was taken is given back first, and nothing drifts.
+export function worldDim({ lights, post }) {
+  let held = 0, sat = 0, sun = 0, sky = 0;
+  return {
+    lift() {
+      if (!held) return;
+      lights.sun.intensity = sun; lights.hemi.intensity = sky;
+      if (post?.grade) post.grade.saturation = sat;
+      held = 0;
+    },
+    fall(k) {
+      this.lift();
+      if (!(k > 0)) return;
+      sun = lights.sun.intensity; sky = lights.hemi.intensity; sat = post?.grade?.saturation ?? 0; held = k;
+      lights.sun.intensity = sun * (1 - 1.25 * k); lights.hemi.intensity = sky * (1 - .8 * k);
+      if (post?.grade) post.grade.saturation = Math.max(-1, sat - .9 * k);
+    },
+  };
 }
 let order = 0;
 export function playEvolve(ctx, { x, y = 0, z, family = 'sling', level = 2 }) {
@@ -87,7 +107,10 @@ export function playEvolve(ctx, { x, y = 0, z, family = 'sling', level = 2 }) {
     if (s.age === Infinity) { m = s; break; }
     if (s.order < m.order) m = s;
   }
-  Object.assign(m, { age: 0, swap: false, level, seed: frac(x * .37 + z * .71) * 90 + level, reach: level >= 3 ? 1.32 : 1, locked: false, order: ++order, x, z });
+  // The moment it takes over ends at once: its tower stands finished.
+  end(m);
+  m.moment = { age: 0, swap: false };
+  Object.assign(m, { age: 0, level, seed: frac(x * .37 + z * .71) * 90 + level, reach: level >= 3 ? 1.32 : 1, locked: false, order: ++order, x, z });
   m.root.position.set(x, y, z);
   m.root.visible = true;
   const stuff = STUFF[level] ?? STUFF[2], hue = TINT[family] ?? TINT.sling;
@@ -96,19 +119,21 @@ export function playEvolve(ctx, { x, y = 0, z, family = 'sling', level = 2 }) {
   m.disc.material.uniforms.tint.value.setHex(hue).lerp(tone.setHex(0xffc27a), .55);
   m.hue = hue;
   draw(m, ctx.motion ?? 1, ctx.flash ?? 1);
-  return m;
+  return m.moment;
 }
 export function tickEvolves(ctx, dt) {
   const own = pools.get(ctx.scene);
   if (!own) return 0;
+  // A long frame (a shader compiling, a slow phone) must not swallow what the player paid for.
+  dt = Math.min(dt, LONGEST);
   const motion = ctx.motion ?? 1, flash = ctx.flash ?? 1;
   let dim = 0, live = 0;
   for (const m of own.slots) {
     if (m.age === Infinity) continue;
     m.age += dt;
-    m.swap = m.age >= EVOLVE.squash;
+    m.moment.age = m.age; m.moment.swap = m.age >= EVOLVE.squash;
     if (!m.locked && m.age >= EVOLVE.lock) { m.locked = true; if (motion > 0) ctx.kick?.(m.x, m.z, (m.level >= 3 ? .5 : .28) * motion); }
-    if (m.age >= EVOLVE.end) { m.age = Infinity; m.swap = true; m.root.visible = false; continue; }
+    if (m.age >= EVOLVE.end) { end(m); continue; }
     live++;
     // Down with the press, held through the lock, back over a quarter of a second.
     dim = Math.max(dim, (m.level >= 3 ? .32 : .18) * clamp(m.age / .1) * (1 - clamp((m.age - EVOLVE.lock - .06) / .3)));
@@ -118,10 +143,14 @@ export function tickEvolves(ctx, dt) {
   own.dimmed = dim > 0;
   return live;
 }
+function end(m) {
+  if (m.moment) { m.moment.age = Infinity; m.moment.swap = true; m.moment = null; }
+  m.age = Infinity; m.root.visible = false;
+}
 export function clearEvolves(ctx) {
   const own = pools.get(ctx.scene);
   if (!own) return;
-  for (const m of own.slots) { m.age = Infinity; m.swap = true; m.root.visible = false; }
+  for (const m of own.slots) end(m);
   if (own.dimmed) ctx.dim?.(0);
   own.dimmed = false;
 }

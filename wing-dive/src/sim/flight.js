@@ -157,7 +157,7 @@ export class Flight {
     return true;
   }
 
-  update(dt, x = 0, y = 0) {
+  update(dt, x = 0, y = 0, afterTick = null) {
     if (!(dt > 0) || !Number.isFinite(dt) || this.phase === 'ready') return;
     if (this.landing || this.impact) {
       this.phaseTime += dt;
@@ -177,6 +177,13 @@ export class Flight {
         for (const key of poseFields) prev[key] = this[key];
       }
       this._step(x, y);
+      // A short challenge can end between display frames. Score each
+      // committed physics tick and stop on the first terminal sample.
+      if (afterTick && afterTick(this)) {
+        this._fraction = 0;
+        this._previousPose.phase = null;
+        break;
+      }
       if (this.landing || this.impact) {
         this.phaseTime += (elapsed - tick - 1) * STEP;
         this._fraction = 0;

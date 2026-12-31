@@ -78,6 +78,7 @@ async function title(page) {
   await fits(page, {
     '#choose': 44,
     '#play': 42,
+    '#lines': 42,
     '#dive-in': 42,
     '#kits': 36,
     '#journal': 36,
@@ -610,6 +611,102 @@ async function quickStart(page) {
   log('saved speed, manual links to approaches and the title shortcut');
 }
 
+async function challenges(page) {
+  await title(page);
+  const tap = (id) => page.locator('#' + id).tap();
+  await tap('lines');
+  const cards = page.locator('.line-tile');
+  assert.equal(await cards.count(), 3);
+  await page.evaluate(() =>
+    Promise.all(Array.from(document.querySelectorAll('.line-tile img'), (el) => el.decode())),
+  );
+  await tap('close');
+  await page.evaluate(() => {
+    sim.opt.site = 1;
+    sim.opt.sound = false;
+    sim.showOptions();
+  });
+  await page.goto(url + '&line=mesa');
+  await state(page, 'ready');
+  await fits(page, { '#line-start': 44, '#line-back': 36, '#camera': 36, '#pause': 36 });
+  assert.equal(await page.locator('#jump').isVisible(), false);
+  await tap('camera');
+  await tap('line-start');
+  await state(page, 'flying');
+  const clear = await page.evaluate(() => {
+    const a = sim;
+    a.action('space');
+    a.action('rewind');
+    a.action('deploy');
+    return [!!a.flight.world.sandstone, a.flight.phase, a.flight.world.theme, a.opt.site, !!a.view.guide];
+  });
+  assert.deepEqual(clear, [true, 'flight', 1, 1, false]);
+  await tap('pause');
+  await panel(page, 'pause');
+  await tap('resume');
+  await page.keyboard.press('r');
+  const complete = await page.evaluate(() => {
+    const a = sim,
+      f = a.flight,
+      run = a.run,
+      dt = 1 / 120;
+    cancelAnimationFrame(a.frameId);
+    a.frameId = 0;
+    const render = a.render;
+    a.render = () => {};
+    // Exercise the full display loop with a known precision dive.
+    while (!run.done && f.time < 45) {
+      const t = f.time - run.line.start + 1e-7;
+      a.input.y = t >= 1.65 && t < 5.9 ? -1 : t >= 5.9 && t < 7.9 ? 1 : 0;
+      a.flyLine(f, dt);
+    }
+    a.render = render;
+    a.flyLine(f, 0.6);
+    return [run.won, run.tight, run.peak >= 220, run.boreGap <= 4, !!a.flight.landing, !!a.flight.impact];
+  });
+  assert.deepEqual(complete, [true, true, true, true, false, false]);
+  await panel(page, 'results');
+  await fits(page, { '#retry': 40, '#panel [data-line]': 40, '#pick-line': 36, '#replay': 36, '#home': 36 });
+  assert.equal(await page.locator('#line-result').getAttribute('data-win'), 'true');
+  await tap('replay');
+  await state(page, 'replay');
+  assert.equal(await page.locator('#take-controls').isVisible(), false);
+  assert.equal(await page.locator('#seek').evaluate((el) => Math.round(+el.min * 10)), 295);
+  await tap('pause');
+  await tap('retry');
+  await state(page, 'flying');
+  await tap('line-reset');
+  assert.equal(await page.evaluate(() => sim.flight.time < 31 && !!sim.flight.world.sandstone), true);
+  await tap('pause');
+  await tap('home');
+  await title(page);
+  await tap('play');
+  await ready(page);
+  assert.equal(
+    await page.evaluate(() => !sim.flight.world.sandstone && sim.flight.world.theme === 1 && !sim.run),
+    true,
+  );
+  await tap('pause');
+  await tap('home');
+  await page.goto(url);
+  await tap('lines');
+  assert.equal(await page.locator('[data-line=mesa] .gold').count(), 1);
+  await page.locator('button[data-line=knife]').tap();
+  await state(page, 'ready');
+  assert.equal(await page.evaluate(() => sim.opt.site === 1 && sim.flight.world.theme === 0), true);
+  await resize(page, landscape);
+  await fits(page, { '#line-start': 44, '#line-back': 36, '#camera': 36, '#pause': 36 });
+  await tap('line-start');
+  await panel(page, 'results');
+  assert.equal(await page.locator('#line-result').getAttribute('data-win'), 'false');
+  await fits(page, { '#retry': 40, '#pick-line': 40 });
+  await tap('pick-line');
+  await panel(page, 'lines');
+  log(
+    'precision dive, replay origin, instant retry, isolated terrain, persisted medal and untouched canyon collision',
+  );
+}
+
 async function webgl(page) {
   await title(page);
   await page.locator('#play').click();
@@ -654,8 +751,8 @@ try {
     name === 'webkit'
       ? await webkit.launch({ executablePath: process.env.WEBKIT })
       : await chromium.launch({ executablePath: process.env.AG_CHROMIUM, args: ['--enable-unsafe-swiftshader'] });
-  for (const run of gpu ? [webgl] : [desktop, mobile, quickStart]) {
-    const touch = run === mobile || run === quickStart;
+  for (const run of gpu ? [webgl] : [challenges, desktop, mobile, quickStart]) {
+    const touch = run === mobile || run === quickStart || run === challenges;
     const viewport = gpu ? { width: 480, height: 320 } : touch ? phone : { width: 960, height: 600 };
     const page = await browser.newPage({ viewport, isMobile: touch, hasTouch: touch });
     page.setDefaultTimeout(30000);

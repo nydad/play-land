@@ -95,7 +95,7 @@ export class Instruments {
     this.cadence = 0;
     this.input = input;
     this.sync(opt);
-    $('takeoff').hidden = mode !== 'ready';
+    $('takeoff').hidden = !!this.run || mode !== 'ready';
     $('deploy').hidden = true;
     this.markerVisible = false;
     this.readyToOpen = false;
@@ -111,7 +111,7 @@ export class Instruments {
     const ready = mode === 'ready';
     for (const n of ['another', 'nav-gate', 'fpm', 'guide-stick', 'pace', 'proximity', 'prediction', 'drift'])
       $(n).hidden = true;
-    $('guide').hidden = !ready || !w.guide;
+    $('guide').hidden = !!this.run || !ready || !w.guide;
     $('ghost').hidden = !ready || !this.best;
     $('section').hidden = !w.spans?.length;
     $('goals').hidden = !ready || !opt.challenges;
@@ -134,6 +134,8 @@ export class Instruments {
     set('velocity', 0);
     set('timer', '00:00');
     set('clearance', 1);
+    $('surface').hidden = true;
+    $('height-readout').firstElementChild.hidden = false;
     set('sink', '0');
     set('msl', comma(w.exit.y));
     set('glide', '–');
@@ -199,9 +201,11 @@ export class Instruments {
       ready = f.phase === 'ready';
     const lz = this.world.lz;
     if (this.time > 0 && (this.time -= dt) <= 0) $('beacon').hidden = true;
-    if (ready) return;
+    if (ready || (this.run && mode === 'ready')) return;
     visible($('pace'), mode === 'flying' && f.phase === 'canopy' && f.clearance > 24);
-    if (opt.hud && opt.challenges && mode !== 'benchmark' && c) this.challenge(f, c, opt, replay, now);
+    if (this.run) {
+      if (!replay && c && opt.hud) this.section(f, c, opt, now);
+    } else if (opt.hud && opt.challenges && mode !== 'benchmark' && c) this.challenge(f, c, opt, replay, now);
     if (!replay && f.phase === 'flight' && f.clearance > 10 && f.y - lz.y < 260 && !this.lastChance) {
       this.lastChance = true;
       this.readyToOpen = !!f.passes && f.clearance > 160 && f.vertical < 23 && (opt.guide || this.chasing);
@@ -229,7 +233,7 @@ export class Instruments {
     }
     if (f.phase !== this.lastPhase) {
       $('hud').dataset.phase = f.phase;
-      $('deploy').hidden = replay || f.phase !== 'flight';
+      $('deploy').hidden = !!this.run || replay || f.phase !== 'flight';
       this.lastPhase = f.phase;
     }
     if (now - this.stamp > 63 || this.stamp === 0) {
@@ -239,20 +243,26 @@ export class Instruments {
       );
       this.stamp = now;
       if (!opt.hud) return;
-      const height = Math.max(0, f.clearance);
+      // The cavern floor is solid geometry far above the valley floor.
+      // When a nearby surface is in range show the shortest measured gap,
+      // not the hundreds of metres of empty space below the rock.
+      const gap = this.run?.line.id === 'mesa' && f.terrainDistance < 32;
+      visible($('surface'), gap);
+      visible($('height-readout').firstElementChild, !gap);
+      const height = Math.max(0, gap ? f.terrainDistance : f.clearance);
       set('velocity', Math.round(f.v * 3.6));
-      set('clearance', height < 10 ? height.toFixed(1) : comma(height));
+      set('clearance', height < 10 || gap ? height.toFixed(1) : comma(height));
       set('sink', Math.abs(f.vertical).toFixed(1));
       $('vsi').classList.toggle('up', f.vertical < -0.2);
       set('glide', f.vertical > 0.8 ? Math.min(f.glide, 99).toFixed(1) : '–');
       set('msl', comma(f.y));
-      set('timer', duration(f.time));
+      set('timer', duration(Math.max(0, f.time - (this.run?.line.start || 0))));
       $('hud').classList.toggle('low', height < 20);
       const heading = degree(f.yaw);
       set('bearing', String(Math.round(heading) % 360).padStart(3, '0') + '°');
       $('ticks').style.transform = 'translate3d(' + ((-heading % 30) * 2 - 13) + 'px,0,0)';
     }
-    if (!opt.hud || !c) return;
+    if (!opt.hud || !c || this.run) return;
     // The optional ground reference is projected onto the actual LZ when
     // approaching the valley. Looking away leaves only a bearing indicator.
     const show = f.opening > 0.35 || f.y - lz.y < 315;
@@ -388,6 +398,55 @@ export class Instruments {
         remain = this.bankCue.remaining;
       }
     }
+    this.stickAdvice(advice, remain, opt);
+  }
+  section(f, c, opt, now) {
+    const r = this.run,
+      line = r.line,
+      n = -f.z;
+    this.stickAdvice(r.advice, r.remaining, opt);
+    const dive = line.id === 'mesa';
+    const refresh = !this.stamp || now - this.stamp > 63;
+    // Project a small distance tag onto the relevant face. It disappears
+    // before contact so the opening and both wingtips stay unobstructed.
+    let visibleGate = false;
+    if ((line.id === 'towers' || dive) && !r.done) {
+      const west = n > 2106;
+      const east = dive ? -14 : west ? -33 : -0.5;
+      const height = dive ? 1576 : west ? 1199 : 1299;
+      const d = dive ? 1320 : west ? 2304 : 2029;
+      const dist = d - n;
+      if (dist > 42) {
+        const p = project(c, east, height, -d, innerWidth, innerHeight, this.gatePoint);
+        visibleGate = p.d > 5 && p.x > 42 && p.x < innerWidth - 42 && p.y > 145 && p.y < innerHeight - 35;
+        if (visibleGate) {
+          const tag = $('nav-gate');
+          tag.style.transform = 'translate3d(' + p.x.toFixed(1) + 'px,' + p.y.toFixed(1) + 'px,0)';
+          tag.style.opacity = String(clamp((dist - 42) / 40));
+          if (refresh) set('arch-dist', Math.round(dist / 5) * 5 + ' m');
+        }
+      }
+    }
+    visible($('nav-gate'), visibleGate);
+    if (!refresh) return;
+    const track = $('line-course');
+    const m = (length) => Math.floor(length) + '/' + line.goal + ' m';
+    set('line-count-a', dive ? Math.floor(r.peak) + ' km/h' : m(r.right));
+    set('line-count-b', dive ? (r.left ? '통과' : r.right ? '진입' : '대기') : m(r.left));
+    $('line-count-a').parentElement.classList.toggle('hit', !!r.markA);
+    $('line-count-b').parentElement.classList.toggle('hit', !!r.markB);
+    const near = !dive && f.terrainDistance <= 10 && !r.done;
+    const range = $('line-range');
+    const dir = f.terrainSide > 0.58 ? '오른쪽 ' : f.terrainSide < -0.58 ? '왼쪽 ' : '';
+    range.classList.toggle('close', near);
+    set(
+      'line-range',
+      near ? dir + f.terrainDistance.toFixed(1) + ' m' : Math.max(0, Math.round(line.finish - n)) + ' m 남음',
+    );
+    track.firstElementChild.style.transform =
+      'scaleX(' + clamp((n - r.entry) / (line.finish - r.entry)).toFixed(3) + ')';
+  }
+  stickAdvice(advice, remain, opt) {
     if (advice !== this.stickHelp) {
       this.stickHelp = advice;
       $('guide-stick').hidden = !advice;
@@ -400,7 +459,7 @@ export class Instruments {
         up: '끝까지 밀기',
         down: '끝까지 당기기',
         release: '놓기',
-        bank: touch ? '스틱 절반만' : '짧게 선회',
+        bank: this.run ? '선회 준비' : touch ? '스틱 절반만' : '짧게 선회',
         left: touch ? '왼쪽 절반만' : '왼쪽 짧게',
         right: touch ? '오른쪽 절반만' : '오른쪽 짧게',
       };

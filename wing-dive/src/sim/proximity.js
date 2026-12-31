@@ -148,6 +148,7 @@ export function sampleProximity(f) {
     q.east = q.north = 0;
   }
   if (f.world.spanHulls) nearSpans(f.world.spanHulls, q);
+  if (f.world.sandstone) f.world.sandstone.nearest(q);
   if (f.world.theme === 3) f.world.contacts?.nearTower(q);
   const d = (f.terrainDistance = Math.sqrt(q.best));
   f.terrainSide = clamp((q.east * Math.cos(f.yaw) - q.north * Math.sin(f.yaw)) / Math.max(d, 0.1), -1, 1);

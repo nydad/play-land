@@ -167,6 +167,7 @@ export class Stage {
   async survey(gen, o, raster, images, progress) {
     const { world, shade } = await unpack(o.site);
     if (this.gen !== gen) return null;
+    world.slot = o.site === 1 && !!o.slot;
     progress(34, '빛과 지형을 맞추는 중');
     const [sky, maps, assets] = raster ? await images : [];
     if (this.gen !== gen) return null;
@@ -177,6 +178,7 @@ export class Stage {
         kind: 'setup',
         gen,
         id: o.site,
+        slot: world.slot,
         dem,
         shade,
         guide: raster ? world.guide : null,
@@ -212,7 +214,8 @@ export class Stage {
     }
     this.init();
     this.resize();
-    if (this.scenery === o.site && this.world && (this.kit === o.kit || this.viewport)) {
+    const slot = o.site === 1 && !!o.slot;
+    if (this.scenery === o.site && this.world && this.world.slot === slot && (this.kit === o.kit || this.viewport)) {
       if (this.kit !== o.kit) {
         this.viewport.pilotAt(o.kit);
         this.kit = o.kit;

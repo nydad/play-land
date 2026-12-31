@@ -1,3 +1,13 @@
+import { LINES, Section } from './section.js';
+import {
+  lineNames,
+  openLines,
+  openLineReport,
+  openLinePause,
+  prepareBrief,
+  recordLine,
+  checkMarks,
+} from './line-ui.js';
 import { loadGhost, recordGhost } from './ghost.js';
 import { Recovery } from './recovery.js';
 import { observeLine, storeMarks } from './challenges.js';
@@ -49,10 +59,13 @@ class Simulator {
     this.frame = this.frame.bind(this);
     this.progress = this.progress.bind(this);
     this.listen();
-    const linked = links.indexOf(new URLSearchParams(location.search).get('arch'));
+    const query = new URLSearchParams(location.search);
+    const line = LINES.find((l) => l.id === query.get('line'));
+    const linked = line ? -1 : links.indexOf(query.get('arch'));
     if (linked >= 0) this.opt.site = linked;
     this.title();
-    if (linked >= 0) {
+    if (line) this.prepare(false, true, false, line);
+    else if (linked >= 0) {
       this.approachSite = linked;
       this.prepare(false, true);
     }
@@ -68,6 +81,11 @@ class Simulator {
       }
       if (target.disabled || target.closest('[hidden]')) return;
       const d = target.dataset;
+      if (d.line) {
+        const line = LINES.find((l) => l.id === d.line);
+        if (line) this.prepare(false, false, false, line);
+        return;
+      }
       if (d.site !== undefined) {
         this.opt.site = Number(d.site);
         this.showOptions();
@@ -104,7 +122,7 @@ class Simulator {
     });
     const seek = $('seek');
     seek.addEventListener('input', () => {
-      this.cursor = clamp(Number(seek.value), 0, this.trace.duration);
+      this.cursor = clamp(Number(seek.value), this.trace.times[0], this.trace.duration);
       this.stage.reset();
       this.hud.stamp = 0;
       this.paintReplay(0);
@@ -171,8 +189,8 @@ class Simulator {
   showOptions() {
     this.dirty = true;
     const o = this.opt;
-    this.sound.configure(o);
-    this.view.guide = o.guide || this.chasing;
+    this.sound.configure(this.run ? { ...o, site: this.run.line.site } : o);
+    this.view.guide = !this.run && (o.guide || this.chasing);
     this.view.first = o.first;
     this.view.motion = o.motion;
     storePreferences(o);
@@ -189,7 +207,7 @@ class Simulator {
     $('sound').setAttribute('aria-pressed', String(o.sound));
     if (this.flight) {
       this.flight.assist = o.assist;
-      this.flight.autoDeploy = o.autoDeploy;
+      this.flight.autoDeploy = !this.run && o.autoDeploy;
     }
   }
   setMode(mode) {
@@ -207,6 +225,8 @@ class Simulator {
     if (active.includes(mode) && !this.frameId) this.frameId = requestAnimationFrame(this.frame);
   }
   title() {
+    this.run = this.hud.run = null;
+    delete root.dataset.line;
     this.approachSite = null;
     this.chasing = false;
     this.savedTrack = this.personalTrack = null;
@@ -224,16 +244,20 @@ class Simulator {
     this.trace.reset();
     this.showOptions();
   }
-  async prepare(benchmark = false, fromLink = false, diveIn = false) {
+  async prepare(benchmark = false, fromLink = false, diveIn = false, line = null) {
     if (this.mode === 'loading') return;
     if (!fromLink) this.sound.unlock();
     this.panel.close();
     this.setMode('loading');
     const id = ++this.stateId;
-    const o = this.opt;
+    this.run = this.hud.run = line ? new Section(line) : null;
+    if (line) root.dataset.line = line.id;
+    else delete root.dataset.line;
+    const o = line ? { ...this.opt, site: line.site, slot: line.id === 'mesa', autoDeploy: false } : this.opt;
     $('launch-actions').classList.toggle('approach', this.approachSite === o.site && !benchmark);
+    this.sound.configure(o);
     this.progress(3, '장비 준비 중');
-    $('place').textContent = SITES[o.site].name;
+    $('place').textContent = line ? lineNames[line.id].title : SITES[o.site].name;
     try {
       // Let the loading panel paint before the first synchronous GPU probe.
       if (!this.stage.engine) {
@@ -242,18 +266,23 @@ class Simulator {
       }
       const world = await this.stage.load(o, this.progress);
       if (id !== this.stateId || !world) return;
-      if (!this.ghosts.has(o.site)) this.ghosts.set(o.site, loadGhost(o.site));
-      this.personalTrack = this.ghosts.get(o.site);
+      if (!line && !this.ghosts.has(o.site)) this.ghosts.set(o.site, loadGhost(o.site));
+      this.personalTrack = line ? null : this.ghosts.get(o.site);
       this.chasing = false;
       this.savedTrack = null;
       this.stage.setTrack(null);
-      this.view.guide = o.guide;
+      this.view.guide = !line && o.guide;
       this.hud.showTrack(this.personalTrack, false);
       this.flight = new Flight(world, o);
       this.section = false;
       this.trace.reset();
       this.time = 0;
       this.stage.reset();
+      if (line) {
+        this.run.enter(this.flight);
+        this.time = this.flight.time;
+        prepareBrief(line, this.input);
+      }
       await this.stage.prime(this.flight, this.view);
       if (id !== this.stateId) return;
       this.progress(100, '이륙 준비 완료');
@@ -330,6 +359,18 @@ class Simulator {
     this.time = 0;
     this.setMode('flying');
     const f = this.flight;
+    if (this.run) {
+      this.time = f.time;
+      this.hold = 0;
+      this.lineReport = null;
+      this.replayFrame = null;
+      this.recovery.reset();
+      this.trace.push(f, true);
+      this.sound.reset();
+      this.hud.reset(f.world, this.opt, this.mode, this.input);
+      this.stage.resetMetrics();
+      return;
+    }
     f.start();
     this.savedTrack = null;
     this.record = null;
@@ -361,6 +402,22 @@ class Simulator {
     this.hud.reset(f.world, this.opt, this.mode, this.input);
     this.events();
     this.stage.resetMetrics();
+  }
+  flyLine(f, dt) {
+    const run = this.run;
+    if (!run.done) {
+      run.step(f, dt, this.input);
+      this.trace.push(f, run.done);
+      for (const event of f.popEvents()) this.sound.event(event);
+      checkMarks(run, this.sound);
+      if (run.done) {
+        this.lineReport = recordLine(run);
+        if (run.won) this.sound.event({ type: 'record' });
+      }
+    } else this.hold += dt;
+    // Hold the exact final pose for one beat before the instant retry.
+    if (this.hold < 0.52) this.render(f, dt);
+    else this.results();
   }
   events() {
     if (this.flight.phase === 'flight') observeLine(this.flight);
@@ -410,6 +467,13 @@ class Simulator {
     this.paused = null;
     this.flight = new Flight(this.stage.world, this.opt);
     this.stage.reset();
+    if (this.run) {
+      this.flight.autoDeploy = false;
+      this.run = this.hud.run = new Section(this.run.line);
+      this.run.enter(this.flight);
+      this.setMode('ready');
+      return this.start();
+    }
     this.personalTrack = this.ghosts.get(this.opt.site);
     this.chase(this.chasing);
     this.setMode('ready');
@@ -435,7 +499,8 @@ class Simulator {
     if (this.mode !== 'flying' && this.mode !== 'ready') return;
     this.paused = this.mode;
     this.setMode('paused');
-    this.panel.open('pause', this);
+    if (this.run) openLinePause(this);
+    else this.panel.open('pause', this);
   }
   resume() {
     if (this.mode !== 'paused') return;
@@ -467,7 +532,8 @@ class Simulator {
   }
   results() {
     this.setMode('results');
-    this.panel.open('results', this);
+    if (this.run) openLineReport(this);
+    else this.panel.open('results', this);
   }
   replay(highlight = false) {
     if (!this.trace.length || !this.flight) return;
@@ -484,19 +550,21 @@ class Simulator {
         : highlight === 'side'
           ? this.flight.wallTime
           : this.flight.closestTime;
-    this.cursor = highlight ? Math.max(0, moment - 1.7) : 0;
+    const begin = this.trace.times[0];
+    this.cursor = highlight ? Math.max(begin, moment - 1.7) : begin;
     this.seeking = false;
     $('rate').textContent = this.rate + '×';
-    $('duration').textContent = duration(this.trace.duration);
+    $('duration').textContent = duration(this.trace.duration - begin);
+    $('seek').min = begin;
     $('seek').max = this.trace.duration;
-    $('seek').value = '0';
+    $('seek').value = this.cursor;
     this.transport(true);
     this.paintReplay(0);
   }
   transport(play) {
     if (this.mode !== 'replay') return;
     if (play && this.cursor >= this.trace.duration - 0.001) {
-      this.cursor = 0;
+      this.cursor = this.trace.times[0];
       this.stage.reset();
     }
     if (play) this.stage.resetMetrics();
@@ -511,10 +579,11 @@ class Simulator {
     if (this.playing && dt > 0 && p.passes > old) this.sound.event({ type: 'pass', side: p.terrainSide });
     $('seek').value = String(this.cursor);
     const control = $('take-controls');
-    const enabled = (p.phase === 'flight' || p.phase === 'canopy') && this.recovery.at(this.flight, this.cursor) >= 0;
+    const enabled =
+      !this.run && (p.phase === 'flight' || p.phase === 'canopy') && this.recovery.at(this.flight, this.cursor) >= 0;
     if (control.disabled === enabled) control.disabled = !enabled;
     const label = $('seek-time'),
-      value = duration(this.cursor);
+      value = duration(this.cursor - this.trace.times[0]);
     if (label.textContent !== value) label.textContent = value;
     this.time = this.cursor;
     this.render(p, dt);
@@ -537,6 +606,33 @@ class Simulator {
     if (command === 'close' || command === 'ok' || (command === 'escape' && this.panel.kind))
       return this.closePanel();
     if (command === 'home' || command === 'cancel') return this.title();
+    if (command === 'lines') {
+      if (this.mode !== 'title') this.title();
+      return openLines(this.panel);
+    }
+    if (this.run) {
+      if (command === 'line-start' && mode === 'ready') return this.start();
+      if (command === 'again' && mode === 'fault') return this.prepare(false, false, false, this.run.line);
+      if (
+        [
+          'rewind',
+          'guide',
+          'ghost',
+          'take-controls',
+          'pace',
+          'deploy',
+          'section',
+          'another',
+          'next-site',
+          'settings',
+          'help',
+          'bench',
+          'pursue',
+        ].includes(command)
+      )
+        return;
+      if ((command === 'enter' || command === 'space') && mode === 'flying') return;
+    }
     if (command === 'next-site' && mode === 'results' && this.flight.landing) {
       this.opt.site = (this.flight.world.theme + 1) % SITES.length;
       this.showOptions();
@@ -658,7 +754,8 @@ class Simulator {
     const f = this.flight;
     this.input.poll(dt);
     this.time += dt;
-    if (this.mode === 'flying') {
+    if (this.mode === 'flying' && this.run) this.flyLine(f, dt);
+    else if (this.mode === 'flying') {
       if (this.fast && (f.phase !== 'canopy' || f.clearance <= 24 || this.input.x || this.input.y)) this.pace(false);
       // Fast forward the clock, preserving every aerodynamic and contact
       // substep as well as the original replay timestamps. Restore real time
@@ -684,7 +781,7 @@ class Simulator {
         this.cursor = Math.min(this.trace.duration, this.cursor + dt * this.rate);
         this.paintReplay(dt);
       } else if (this.changed()) this.paintReplay(dt);
-    } else if (this.opt.motion || this.changed()) this.render(f, dt);
+    } else if ((!this.run && this.opt.motion) || this.changed()) this.render(f, dt);
     if (active.includes(this.mode) && !this.frameId) this.frameId = requestAnimationFrame(this.frame);
   }
 }

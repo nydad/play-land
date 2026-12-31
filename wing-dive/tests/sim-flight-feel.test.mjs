@@ -170,3 +170,19 @@ test('pass reflections follow the opening, latch and record cues coalesce, and s
   assert.equal(shots.length, 2 * best);
   s.dispose();
 });
+
+test('wall returns on both sides build up in the sandstone bore and clear again beyond it', async () => {
+  const { sandstone } = await import('../src/sim/sandstone.js');
+  const s = new Soundscape();
+  const frame = { x: -14, y: 1520, z: -1400, yaw: 0, world: { height: () => 990 } };
+  s.scan(frame);
+  assert.equal(s.enclosed, 0);
+  frame.world.sandstone = sandstone();
+  s.scan(frame);
+  assert.equal(s.enclosed, 1);
+  assert.ok(s.left > 0.5 && s.right > 0.5);
+  frame.z = -1515;
+  s.scan(frame);
+  assert.equal(s.enclosed + s.left + s.right, 0);
+  s.dispose();
+});

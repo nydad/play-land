@@ -20,6 +20,7 @@ onmessage = async (evt) => {
       const data = surveySite(m.id, m.dem, m.shade);
       const rows = packFeatures(data.features);
       data.world.guide = m.guide;
+      data.world.slot = m.id === 1 && !!m.slot;
       const payload = { gen, kind: 'data', rows };
       const transfer = [rows.buffer];
       if (m.raster) {

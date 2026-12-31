@@ -44,10 +44,12 @@
             <button data-view="quarter"><i data-icon="perspective"></i>쿼터뷰</button>
           </div>
           <div id="departures">
-            <button class="primary" id="play"><i data-icon="launch"></i><span>비행 시작</span></button>
-            <button id="dive-in"><i data-icon="vault"></i>아치 바로 비행</button>
+            <button class="primary" id="lines"><i data-icon="skim"></i><span>구간 도전</span></button>
+            <button id="play"><i data-icon="launch"></i>자유 비행</button>
           </div>
           <div class="more">
+            <button id="dive-in"><i data-icon="vault"></i>아치 비행</button>
+            <span></span>
             <button id="kits"><i data-icon="suit"></i>슈트 색상</button>
             <span></span>
             <button id="journal"><i data-icon="book"></i>비행 기록</button>
@@ -68,7 +70,7 @@
       <div id="shade"></div>
       <div class="flight-info" id="speedInfo">
         <span class="readout"><b id="velocity">0</b><small>km/h</small></span>
-        <span class="datum"><i data-icon="agl"></i><em id="clearance">1</em> m</span>
+        <span class="datum" id="height-readout"><i data-icon="agl"></i><b id="surface" hidden>간격</b><em id="clearance">1</em> m</span>
         <span id="vsi" class="datum"><i data-icon="descend"></i><em id="sink">0</em> m/s</span>
       </div>
       <div id="heading" aria-hidden="true">
@@ -112,6 +114,26 @@
       <button id="deploy" aria-label="낙하산 전개"><i data-icon="chute"></i><span>전개</span></button>
       <button id="guide" hidden aria-pressed="true"><i data-icon="formation"></i><span id="wingman">선도 비행</span></button>
       <button id="ghost" hidden aria-pressed="false"><i data-icon="watch"></i><span id="ghost-name"></span></button>
+      <button class="tool" id="line-back" data-action="lines" aria-label="구간 선택" data-icon="back"></button>
+      <button id="line-reset" data-action="retry" aria-label="다시 도전"><i data-icon="retry"></i></button>
+      <div id="line-brief" data-no-drag>
+        <div>
+          <div class="line-id"><b id="line-number"></b><span id="line-time"></span></div>
+          <h2 id="line-name"></h2>
+          <p id="line-task"></p>
+          <div id="line-tip"></div>
+          <div class="line-bonus" id="line-bonus" hidden></div>
+        </div>
+        <button class="primary" id="line-start"><i data-icon="launch"></i>도전 시작</button>
+      </div>
+      <div id="line-live">
+        <div class="line-track">
+          <span><b id="line-label-a"></b><em id="line-count-a"></em></span>
+          <span><b id="line-label-b"></b><em id="line-count-b"></em></span>
+        </div>
+        <div id="line-course"><i></i></div>
+        <div id="line-range"></div>
+      </div>
       <div id="takeoff" hidden>
         <div id="ledge">
           <b id="edge-name"></b>

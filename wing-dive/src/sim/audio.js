@@ -103,6 +103,7 @@ export class Soundscape {
     this.active = false;
     this.closed = false;
     this.shots = new Set();
+    this.soundRay = {};
     this.random = rng(15084);
     this.reset();
     this.hidden = () => {
@@ -121,7 +122,7 @@ export class Soundscape {
     if (this.finished && this.active && this.sound && this.air) move(this.air.gain, 1, this.ctx.currentTime, 0.034);
     this.sinceMix = 1;
     this.sinceScan = 1;
-    this.left = this.right = 0;
+    this.left = this.right = this.enclosed = 0;
     this.close = false;
     this.flank = 0;
     this.gap = 32;
@@ -444,6 +445,7 @@ export class Soundscape {
   scan(f) {
     const w = f.world;
     if (!w?.height) return;
+    this.enclosed = 0;
     const cs = Math.cos(f.yaw || 0),
       sn = Math.sin(f.yaw || 0);
     for (const side of [-1, 1]) {
@@ -451,7 +453,19 @@ export class Soundscape {
         z = f.z - cs * 4;
       const near = w.height(x + cs * side * 19, z + sn * side * 19);
       const far = w.height(x + cs * side * 52, z + sn * side * 52);
-      const value = Math.max(smooth((near - f.y + 21) / 26), smooth((far - f.y + 36) / 46) * 0.51);
+      let value = Math.max(smooth((near - f.y + 21) / 26), smooth((far - f.y + 36) / 46) * 0.51);
+      // A valley heightfield cannot describe the sound of a rock ceiling.
+      // Sample both echoes against the same surface as the wingtips at 8 Hz.
+      if (w.sandstone && f.z < -1280 && f.z > -1500) {
+        const ray = this.soundRay;
+        ray.t = 2;
+        w.sandstone.sweep(f.x, f.y, f.z, f.x + cs * side * 36, f.y + 8, f.z + sn * side * 36, 0, ray);
+        if (ray.t <= 1) {
+          const strength = smooth(1 - ray.t);
+          value = Math.max(value, 0.52 + 0.48 * strength);
+          this.enclosed += 0.5;
+        }
+      }
       if (side === -1) this.left = value;
       else this.right = value;
     }
@@ -514,7 +528,14 @@ export class Soundscape {
     // Quiet freestream, weight in the harness under load, bright rush at
     // the wall. Leave the bass broad and steer the sharper air at ear level.
     const intensity =
-      (0.026 + 0.219 * flight + 0.06 * open + 0.04 * turn + 0.05 * load + 0.027 * dive + 0.076 * skim + 0.085 * edge) *
+      (0.026 +
+        0.219 * flight +
+        0.06 * open +
+        0.04 * turn +
+        0.05 * load +
+        0.027 * dive +
+        0.076 * skim +
+        0.085 * edge) *
       wave;
     move(this.pressure.gain, intensity * (1 + 0.12 * helmet), t);
     move(this.cabin.frequency, (710 + 2300 * pace + 710 * turn + 1570 * skim + 560 * dive) * (1 - 0.41 * helmet), t);
@@ -555,9 +576,15 @@ export class Soundscape {
       const node = this.echo[i];
       const facing = near * Math.max(0, (i ? 1 : -1) * wallSide);
       const wall = Math.max(facing, i ? this.right : this.left);
-      const reflection = 0.062 * wall + 0.07 * skim + 0.137 * facing + 0.084 * edge * (0.42 + facing);
+      const reflection =
+        0.062 * wall + 0.07 * skim + 0.137 * facing + 0.084 * edge * (0.42 + facing) + 0.096 * this.enclosed;
       move(node.amount.gain, reflection * speed * (1 - open * 0.6) * (1 - helmet * 0.19), t, 0.049);
-      move(node.wall.frequency, 790 + 1650 * wall + 800 * skim + 1080 * facing, t, 0.13);
+      move(
+        node.wall.frequency,
+        (790 + 1650 * wall + 800 * skim + 1080 * facing) * (1 - 0.34 * this.enclosed),
+        t,
+        0.13,
+      );
       move(node.delay.delayTime, 0.276 - 0.21 * wall - 0.035 * skim, t, 0.22);
     }
 

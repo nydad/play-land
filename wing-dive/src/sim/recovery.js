@@ -18,6 +18,28 @@ function copyFields(f, state) {
 function slot() {
   return { state: {}, wind: {}, pose: {}, proximity: {}, points: Array.from({ length: 12 }, () => ({})) };
 }
+
+// A retry and a rewind both need the complete last contact probes and
+// substep history. Keep the live pilot's control settings on restoration.
+export function saveCheckpoint(f, saved = slot()) {
+  copyFields(f, saved.state);
+  Object.assign(saved.wind, f.wind);
+  Object.assign(saved.pose, f._previousPose);
+  if (f._proximity) copyFields(f._proximity, saved.proximity);
+  for (let i = 0; i < f._points.length; i++) Object.assign(saved.points[i], f._points[i]);
+  return saved;
+}
+
+export function applyCheckpoint(f, snapshot) {
+  Object.assign(f, snapshot.state);
+  f.impact = f.landing = null;
+  f._events.length = 0;
+  Object.assign(f._previousPose, snapshot.pose);
+  Object.assign(f.wind, snapshot.wind);
+  if (f._proximity) Object.assign(f._proximity, snapshot.proximity);
+  for (let i = 0; i < f._points.length; i++) Object.assign(f._points[i], snapshot.points[i]);
+}
+
 export class Recovery {
   constructor() {
     this.buffer = [];
@@ -34,12 +56,7 @@ export class Recovery {
     const k = (this.a + this.size) % COUNT;
     if (this.size < COUNT) this.size++;
     else this.a = (this.a + 1) % COUNT;
-    const saved = (this.buffer[k] ??= slot());
-    copyFields(f, saved.state);
-    Object.assign(saved.wind, f.wind);
-    Object.assign(saved.pose, f._previousPose);
-    if (f._proximity) copyFields(f._proximity, saved.proximity);
-    for (let i = 0; i < f._points.length; i++) Object.assign(saved.points[i], f._points[i]);
+    this.buffer[k] = saveCheckpoint(f, this.buffer[k]);
     this.next = (Math.floor((f.time + 1e-8) / STEP) + 1) * STEP;
   }
   find(f, when) {
@@ -77,13 +94,7 @@ export class Recovery {
     if (i === -1) return 0;
     const was = f.time;
     const snapshot = this.buffer[(this.a + i) % COUNT];
-    Object.assign(f, snapshot.state);
-    f.impact = f.landing = null;
-    f._events.length = 0;
-    Object.assign(f._previousPose, snapshot.pose);
-    Object.assign(f.wind, snapshot.wind);
-    if (f._proximity) Object.assign(f._proximity, snapshot.proximity);
-    for (let j = 0; j < f._points.length; j++) Object.assign(f._points[j], snapshot.points[j]);
+    applyCheckpoint(f, snapshot);
     this.size = i + 1;
     this.next = (Math.floor((f.time + 1e-8) / STEP) + 1) * STEP;
     this.count++;

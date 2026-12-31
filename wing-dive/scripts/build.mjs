@@ -16,9 +16,10 @@ const hash = (data) => createHash('sha256').update(data).digest('hex').slice(0, 
 // Keep a previous worker's cached geography out of a new build. A guide
 // and its collision mesh are an inseparable set, even on the very first
 // navigation before the new service worker has finished installing.
+const lineCards = ['line-knife.webp', 'line-towers.webp', 'line-mesa.webp'];
 const named = {};
 if (site) {
-  for (const file of ['kr.otf', ...BIOMES.flatMap((b) => [reliefFile(b.id), b.preview])]) {
+  for (const file of ['kr.otf', ...lineCards, ...BIOMES.flatMap((b) => [reliefFile(b.id), b.preview])]) {
     named[file] = file.replace(/\.[^.]+$/, '-' + hash(read('assets/' + file)) + '$&');
   }
 }
@@ -44,7 +45,7 @@ const bundle = async (file, more = {}) => {
 };
 const worker = await bundle('worker.js');
 const js = await bundle('main.js', { __WING_WORKER__: JSON.stringify(worker) });
-const css = ['title', 'panels', 'instruments']
+const css = ['title', 'panels', 'instruments', 'lines']
   .map((name) => read('src/sim/' + name + '.css', 'utf8'))
   .join('\n')
   .replaceAll('assets/kr.otf', 'assets/' + (named['kr.otf'] ?? 'kr.otf'));
@@ -56,6 +57,7 @@ const files = [
   'kr.otf',
   'exit-wide.webp',
   'exit-tall.webp',
+  ...lineCards,
   ...BIOMES.map((b) => b.sky),
   ...BIOMES.map((b) => b.preview),
   ...BIOMES.map((b) => reliefFile(b.id)),
@@ -87,7 +89,7 @@ write(path.join(out, script), js);
 let page = html.replace('href="ui.css"', 'href="' + style + '"').replace('src="bundle.js"', 'src="' + script + '"');
 if (site) {
   const share = [
-    '<meta name="description" content="협곡을 빠져나와 아치 아래로 급강하하세요. 여덟 지형에서 1인칭과 쿼터뷰로 즐기는 3D 윙슈트 시뮬레이션.">',
+    '<meta name="description" content="협곡과 빌딩을 스치고 사암 동굴로 급강하하세요. 1인칭과 쿼터뷰로 즐기는 윙슈트 시뮬레이션. 구간 도전 3곳과 자유 비행 8곳.">',
     '<meta property="og:title" content="윙다이브 · WING DIVE">',
     '<meta property="og:description" content="이륙부터 낙하산 착륙까지, 직접 조종하는 윙슈트 자유 비행">',
     '<meta property="og:image" content="https://nydad.github.io/play-land/wing-dive/og.jpg">',

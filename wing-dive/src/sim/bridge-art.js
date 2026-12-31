@@ -1,4 +1,5 @@
 import { clamp, rng } from '../math.js';
+import { BORE_WRAP, hasTunnel, sandstone } from './sandstone.js';
 import { H, W, LEFT, SOUTH } from './fields.js';
 import { ARCH_STEPS, RAIL_HEIGHT, RAIL_WIDTH, barrel, crest, spansFor } from './spans.js';
 
@@ -428,10 +429,12 @@ function castShadow({ world, photo, info }, b) {
 }
 
 export function buildBridges(data) {
-  return spansFor(data.world).map((b) => {
+  const models = spansFor(data.world).map((b) => {
     castShadow(data, b);
     return model(data, b);
   });
+  if (hasTunnel(data.world)) models.push(bluff(data));
+  return models;
 }
 export function uploadBridges(api, alloc, models) {
   if (!models.length) return [];
@@ -459,4 +462,137 @@ export function uploadBridges(api, alloc, models) {
     new Uint32Array(api.memory.buffer, ii, indices.length).set(indices);
     return { ...bounds, v, ii, scratch, elements: indices.length, material: 0, limit: 5700 };
   });
+}
+
+// Project the formation once into the sun's YZ plane. The same depth
+// samples shade eroded ledges, the opening and the receiving canyon wall.
+// Copper Mesa's low sun is predominantly from the west (negative X).
+function mesaShade({ world, info, photo }, faces) {
+  const [sx, sy, sz] = info.sun;
+  const fy = sy / sx,
+    fz = sz / sx;
+  const w = 512,
+    h = 512;
+  const buffer = new Float32Array(w * h).fill(Infinity);
+  const u = (z, x) => z + 1640 - x * fz;
+  const v = (y, x) => y - 1230 - x * fy;
+  for (const { a, b, c } of faces) {
+    const x = u(a[2], a[0]),
+      y = v(a[1], a[0]);
+    const bx = u(b[2], b[0]),
+      by = v(b[1], b[0]);
+    const cx = u(c[2], c[0]),
+      cy = v(c[1], c[0]);
+    const det = (bx - x) * (cy - y) - (by - y) * (cx - x);
+    if (Math.abs(det) < 1e-6) continue;
+    const i0 = Math.max(0, Math.ceil(Math.min(x, bx, cx)));
+    const i1 = Math.min(w - 1, Math.floor(Math.max(x, bx, cx)));
+    const j0 = Math.max(0, Math.ceil(Math.min(y, by, cy)));
+    const j1 = Math.min(h - 1, Math.floor(Math.max(y, by, cy)));
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const s = ((i - x) * (cy - y) - (j - y) * (cx - x)) / det;
+        const t = ((bx - x) * (j - y) - (by - y) * (i - x)) / det;
+        if (s < 0 || t < 0 || s + t > 1) continue;
+        const k = i + j * w;
+        buffer[k] = Math.min(buffer[k], a[0] + s * (b[0] - a[0]) + t * (c[0] - a[0]));
+      }
+    }
+  }
+  function depth(x, y, z) {
+    const a = Math.round(u(z, x)),
+      b = Math.round(v(y, x));
+    return a < 0 || a >= w || b < 0 || b >= h ? -Infinity : x - buffer[a + b * w];
+  }
+  for (let z = -1510; z <= -1090; z += 2) {
+    for (let x = -172; x <= 440; x += 2) {
+      const d = depth(x, world.ground(x, z), z);
+      if (d < 1) continue;
+      const k = 2 * ((SOUTH - z) * W + (x - LEFT));
+      photo[k] = Math.max(photo[k], 211 * clamp((325 - d) / 130));
+    }
+  }
+  return depth;
+}
+
+// In the gallery UVs wrap around the bore, giving the rock maps a
+// continuous grain through the turn towards daylight. Cooler skylight in
+// the throat grades into reflected red light, then direct sun at the lip.
+function bluff(data) {
+  const { faces, bounds } = sandstone();
+  const depth = mesaShade(data, faces);
+  const [sx, sy, sz] = data.info.sun;
+  const vertices = [],
+    indices = [];
+  const normal = new Map();
+  for (const f of faces) {
+    for (const p of [f.a, f.b, f.c]) {
+      let m = normal.get(p);
+      if (!m) {
+        m = { x: 0, y: 0, z: 0, slots: [] };
+        normal.set(p, m);
+      }
+      m.x += f.nx;
+      m.y += f.ny;
+      m.z += f.nz;
+    }
+  }
+  for (const [p, m] of normal) {
+    const d = Math.hypot(m.x, m.y, m.z) || 1;
+    m.x /= d;
+    m.y /= d;
+    m.z /= d;
+    const [x, y, z] = p;
+    const level = y + 1.7 * Math.sin(0.07 * x + 0.032 * z) + 0.86 * Math.sin(0.11 * z + 0.045 * x);
+    m.silt = 0.9 + 0.105 * Math.sin(level * 0.46) + 0.053 * Math.sin(level * 1.34);
+    m.glaze = Math.max(0, Math.cos(level * 0.16 - 0.008 * x)) ** 7;
+    m.light = clamp(1.2 - depth(x, y, z) * 0.21);
+  }
+  function emit(p, f) {
+    const m = normal.get(p);
+    // Share points except at the two lips and the UV seam at the floor.
+    const bore = f.side === 0;
+    const seam = bore && p[3] < f.a[3];
+    const slot = seam ? 3 : f.side;
+    if (m.slots[slot] !== undefined) {
+      indices.push(m.slots[slot]);
+      return;
+    }
+    const [x, y, z] = p;
+    const { x: nx, y: ny, z: nz } = m;
+    const direct = Math.max(0, nx * sx + ny * sy + nz * sz) * m.light;
+    const garnish = Math.max(0, ny);
+    const glow = bore
+      ? 0.66 * Math.exp((z + 1310) / 18) + Math.exp((-z - 1470) / 21) * (1.2 + 0.47 * nx + 0.17 * ny)
+      : 0;
+    const light = bore ? 0.17 + glow * 0.74 : 0.64 + 0.135 * ny + 0.12 * garnish;
+    const dust = m.glaze + 0.28 * garnish;
+    const k = m.silt;
+    const u = bore ? -z + x * 0.24 : f.side === 1 ? x : x * 0.8 + y * 0.18;
+    const v = bore ? (seam ? BORE_WRAP : p[3]) : f.side === 1 ? y : -z;
+    const red = (202 + 39 * dust) * (light + 0.65 * direct) + glow * 58;
+    const green = (96 + 45 * dust) * (light + 0.59 * direct) + glow * 37 + (bore ? 6 : 3);
+    const blue = (63 + 23 * dust) * (light + 0.42 * direct) + (bore ? 20 : 17);
+    m.slots[slot] = vertices.length / 9;
+    indices.push(m.slots[slot]);
+    vertices.push(x, y, z, u, v, Math.min(255, red * k), Math.min(255, green * k), Math.min(255, blue * k), CLIFF);
+  }
+  for (const f of faces) {
+    emit(f.a, f);
+    emit(f.b, f);
+    emit(f.c, f);
+  }
+  const { x0, x1, y0, y1, z0, z1 } = bounds;
+  return {
+    vertices: Float32Array.from(vertices),
+    indices: Uint16Array.from(indices),
+    bounds: {
+      x: (x0 + x1) / 2,
+      y: (y0 + y1) / 2,
+      z: (z0 + z1) / 2,
+      rx: (x1 - x0) / 2,
+      ry: (y1 - y0) / 2,
+      rz: (z1 - z0) / 2,
+    },
+  };
 }

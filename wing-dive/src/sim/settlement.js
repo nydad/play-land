@@ -1,6 +1,7 @@
 import { clamp, rng, smooth } from '../math.js';
 import { spansFor } from './spans.js';
 import { compileSpans, sweepSpans } from './vaults.js';
+import { hasTunnel, sandstone } from './sandstone.js';
 import { downtown } from './downtown.js';
 import { BIOMES } from './biomes.js';
 import { SIDE, N } from './dem.js';
@@ -199,9 +200,11 @@ export function installContacts(world, sites) {
   const grid = new Contacts(sites);
   const hulls = (world.spanHulls = compileSpans(world));
   world.spans = spansFor(world);
+  const rock = (world.sandstone = hasTunnel(world) ? sandstone() : null);
   world.sweep = (ax, ay, az, bx, by, bz, r, out) => {
     grid.sweep(ax, ay, az, bx, by, bz, r, out);
     sweepSpans(hulls, ax, ay, az, bx, by, bz, r, out);
+    if (rock) rock.sweep(ax, ay, az, bx, by, bz, r, out);
     return out.t <= 1;
   };
   world.contacts = grid;

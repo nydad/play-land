@@ -383,14 +383,14 @@ h1 span {
     inset 0 1px 1px #ffded84f,
     0 8px 23px #f3471517;
 }
-#play,
+#lines,
 #jump {
   min-height: 65px;
   font-size: 20px;
   margin-top: 3px;
   letter-spacing: 0.025em;
 }
-#play i[data-icon='launch'],
+#lines i[data-icon='skim'],
 #jump i[data-icon='launch'] {
   width: 23px;
   height: 23px;
@@ -412,7 +412,7 @@ h1 span {
   background: var(--rule);
 }
 .more button {
-  padding: 0 20px;
+  padding: 0 clamp(5px,2vw,13px);
   height: 42px;
   font-size: 13px;
 }
@@ -534,7 +534,7 @@ progress::-webkit-progress-value {
   .point strong {
     font-size: 17px;
   }
-  #play {
+  #lines {
     min-height: 58px;
   }
   .more {
@@ -558,7 +558,7 @@ progress::-webkit-progress-value {
     min-height: 44px;
     padding: 3px;
   }
-  #play {
+  #lines {
     min-height: 52px;
     margin-top: 1px;
   }
@@ -595,12 +595,12 @@ progress::-webkit-progress-value {
   #thumbnail {
     width: 57px;
   }
-  #play {
+  #lines {
     min-height: 51px;
     font-size: 17px;
     margin-top: 1px;
   }
-  #play i[data-icon='launch'] {
+  #lines i[data-icon='skim'] {
     width: 19px;
     height: 19px;
   }
@@ -680,7 +680,7 @@ progress::-webkit-progress-value {
   #choose {
     height: 49px;
   }
-  #play {
+  #lines {
     min-height: 43px;
   }
   .switch button {
@@ -730,13 +730,13 @@ progress::-webkit-progress-value {
   display: flex;
   gap: 9px;
 }
-#departures #play {
+#departures #lines {
   flex: 1;
   gap: 8px;
   padding: 0 10px;
   margin: 0;
 }
-#dive-in {
+#play {
   width: 42%;
   gap: 7px;
   font-size: clamp(13px, 1.15vw, 16px);
@@ -745,16 +745,16 @@ progress::-webkit-progress-value {
   border-radius: 13px;
   color: #f2fffb;
 }
-#dive-in i[data-icon] {
+#play i[data-icon] {
   width: 19px;
   height: 19px;
   color: var(--mint);
 }
-#dive-in:hover {
+#play:hover {
   background: #174053ec;
 }
 @media (max-width: 359px), (max-height: 540px) {
-  #dive-in {
+  #play {
     font-size: 12px;
     gap: 6px;
   }

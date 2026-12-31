@@ -17,7 +17,7 @@ const ROWS = {
       longbow: { name: '장궁', look: 'sniper', target: 'strong', dtype: 'pierce', job: '아주 먼 곳의 튼튼한 놈', beats: ['armored', 'tank'], loses: ['swarm', 'fast'], desc: '느리지만 아주 멀리서 세게 쏜다',
         row: shot(70, 0.55, 12.5, { crit: 0.09, prey: { armored: 1.7, elite: 1.4, boss: 1.3 } }) },
       repeater: { name: '연노', look: 'rapid', job: '빠른 적과 새 한 마리', beats: ['fast', 'flying'], loses: ['armored', 'swarm'], desc: '화살 셋을 쉬지 않고 쏟는다',
-        row: shot(10.5, 1.5, 7.8, { shots: 3, prey: { fast: 2, flying: 1.6, boss: 1 } }) },
+        row: shot(10.5, 1.5, 7.8, { shots: 3, prey: { fast: 2, flying: 1.9, boss: 1 } }) },
       lance: { name: '관통궁', from: 'longbow', partner: 'hive', desc: '네 발마다 한 줄로 셋을 꿰뚫는다', resoText: '맞은 적이 받는 피해 +20%',
         row: shot(182, 0.6, 13.5, { crit: 0.14, prey: { armored: 1.7, elite: 1.4, boss: 1.3 } }), ability: { id: 'vital', every: 4, line: 3, big: 1.6 }, reso: { mark: 0.2 } },
       gale: { name: '폭풍노', from: 'repeater', partner: 'shroom', desc: '6초마다 여덟에게 한 발씩 쏜다', resoText: '여섯 발마다 번개가 셋에게 튄다',

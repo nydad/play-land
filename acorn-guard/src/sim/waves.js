@@ -25,7 +25,7 @@ import { digSpot } from './guests.js';
 import { forestAhead } from '../data/endless-forest.js';
 import { isSeat, lapLineup, seated, withMasters } from '../data/endless-leaders.js';
 import { STORY_ADAPT } from '../data/story-adapt.js';
-import { v5Wave, v5Later, v5WaveStart, v5Medals } from './v5.js';
+import { v5Wave, v5Later, v5WaveStart, v5Medals, v5Board, v5Hold, breather } from './v5.js';
 
 const POOL=['mouse','weasel','ant','snail','raccoon','mole','crow','caterpillar','beetle','hedgehog','ladybug','glider'];
 // v2 endless: wave k replays the corresponding wave in the story cycle with its own chapter's counts and spacing
@@ -243,15 +243,18 @@ export function preview(c) {
   const {groups}=playGroups(c,w.next,wave,w.nextMod,w.nextSurge);
   const paths=new Map();
   groups.forEach((g,i)=>{
-    let row=paths.get(g.path);
+    // 5.0.0: 위험이 부른 무리는 제 줄에 선다 (risk).
+    const key=g.risk ? g.path+'!' : g.path;
+    let row=paths.get(key);
     if (!row) {
       // crunch (v2.1): the chapter's mid-chapter set piece, 'pack' (a crowned pack) or 'pincer' (two roads at once).
       row={pathId:g.path,air:c.paths.get(g.path).air,enemies:[],traits:[],threats:[],champions:0,mod:w.nextMod,
-        surge:w.nextSurge===g.path,crunch:wave.crunch ?? null,...(wave.swapped?.includes(g.path) && {moved:true})};
-      paths.set(g.path,row); w.preview.push(row);
+        surge:w.nextSurge===g.path,crunch:wave.crunch ?? null,...(wave.swapped?.includes(g.path) && {moved:true}),...(c.rules?.v5 && {crowns:{}}),...(g.risk && {risk:true})};
+      paths.set(key,row); w.preview.push(row);
     }
     if (!row.enemies.includes(g.enemy)) row.enemies.push(g.enemy);
     if (c.rules?.hoard || c.rules?.v5) (row.counts??={})[g.enemy]=(row.counts[g.enemy]??0)+g.count;
+    if (c.rules?.v5 && g.elite) { row.crowns[g.enemy]=(row.crowns[g.enemy]??0)+g.count; row.champions+=g.count; }
     // 3.3.0 손님: the squad's species and how many of them come down this road, set only on the road that has them. 3.5.0 오소리: and where a
     // badger squad will dig (guests.digSpot {d,x,z}, on the board of the wave: the 삽 pin of the field, the minimap and the forecast).
     if (g.visitor) (row.squads??=[]).push({enemy:g.enemy,count:g.count,...(g.enemy==='badger' && {dig:digSpot(boardAt(c,forestWave(w.next)),g.path)})});
@@ -349,6 +352,7 @@ export function chapter(c,initial,nextMod,nextChampions) {
   if (s.run.waitFor && s.chapter>=s.run.waitFor) delete s.run.waitFor;
   s.wave={latest:initial?0:firstGlobal(c)-1,latestIndex:-1,total:endless?null:waveCount(c),next:firstGlobal(c),
     mod:null,surge:null,nextMod,nextChampions,nextSurge:null,nextIn:null,running:[],canCall:false,callBonus:0,preview:[],hpMul:1};
+  if (c.rules?.v5) v5Board(c);
   preview(c); c.phase('chapterIntro',WAVE.intro);
   // 3.2.0 겨울 보급: a late stage's opening hands out its free card pick before the opening checkpoint is taken (perks.grantSupply).
   if (!initial) grantSupply(c);
@@ -598,7 +602,7 @@ export function spawner(c) {
     if (!row.pendingSpawns) {
       row.spawning=false; c.emit('waveSpawned',{globalIndex:row.globalIndex});
       // 3.4.0: before a wave that changes the endless forest the countdown waits for the field to clear (forest.js holdForest).
-      if (row.globalIndex===w.latest && !m.collectAfter && w.next!==null && !holdForest(c)) w.nextIn=countdownBefore(c,s.chapter,w.next);
+      if (row.globalIndex===w.latest && !m.collectAfter && w.next!==null && !holdForest(c) && !(c.rules?.v5 && v5Hold(c))) w.nextIn=countdownBefore(c,s.chapter,w.next);
     }
   }
 }
@@ -618,13 +622,14 @@ export function complete(c) {
   w.running.length=keep;
   if (keep) return;
   if (w.next!==null) {
-    if (fieldJustCleared) {
+    if (fieldJustCleared && c.rules?.v5) breather(c);
+    else if (fieldJustCleared) {
       // 3.4.0: the last animal of the hold is gone, so the forest changes now; the countdown then keeps its breather (omen.js countdownBefore).
       const k=pendingShift(c);
       if (k) shiftForest(c,k);
       // 3.2.0: the breather before the twist's wave is not trimmed by a field that cleared early (its seconds are the player's to spend or call).
       const remaining=w.nextIn??countdownBefore(c,s.chapter,w.next);
-      w.nextIn=Math.min(remaining,(c.rules?.v5?.breath ?? WAVE.autoNext)+breatherBefore(c,s.chapter,w.next));
+      w.nextIn=Math.min(remaining,WAVE.autoNext+breatherBefore(c,s.chapter,w.next));
       c.skippedCountdown=remaining-w.nextIn;
     }
     if (s.phase!=='chapterIntro') c.phase('countdown');

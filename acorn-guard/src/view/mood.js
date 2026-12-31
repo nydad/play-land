@@ -36,6 +36,8 @@ const V5_LOOKS = Object.freeze({
   'v5:3': Object.freeze({ fog: '#93a69a', fogAmount: 0.9, density: 1.9, hemi: '#c2d4c8', hemiGround: '#4d5f54', hemiAmount: 0.7, hemiI: 1.42, sun: '#e8e6c0', sunAmount: 0.7, sunI: 0.72, sat: -0.2, lamp: 0.35 }),
   'v5:4': Object.freeze({ fog: '#51678a', fogAmount: 0.9, density: 1.3, hemi: '#a9bfe6', hemiGround: '#3f4a66', hemiAmount: 0.7, hemiI: 1.5, sun: '#b9ccff', sunAmount: 0.8, sunI: 0.86, sat: -0.42, lamp: 0.7 }),
   'v5:5': Object.freeze({ fog: '#4c2f3a', fogAmount: 0.9, density: 1.25, hemi: '#b9b2b4', hemiGround: '#6a4a40', hemiAmount: 0.85, hemiI: 1.55, sun: '#ff8748', sunAmount: 0.7, sunI: 1.25, sat: -0.4, lamp: 1 }),
+  // 밤 판(s.night): 그 판의 색 위에 한 겹 식고 가라앉는다. 길과 동물은 여전히 읽힌다.
+  'v5:night': Object.freeze({ fog: '#26304c', fogAmount: 0.55, hemi: '#9fb2e0', hemiGround: '#39405c', hemiAmount: 0.5, hemiI: 0.92, sun: '#a9bcf2', sunAmount: 0.6, sunI: 0.6, sat: -0.1, lamp: 0.8 }),
 });
 const ALL = Object.freeze({ ...V5_LOOKS, ...LOOKS, ...HOARD_LOOKS, ...Object.fromEntries(Object.entries(ZONE_PALETTES).map(([id, p]) => ['zone:' + id, p.look])), ...SPRING_LOOKS });
 const IDS = Object.keys(ALL);
@@ -94,7 +96,7 @@ export class Mood {
       return;
     }
     if (s.mode !== 'story') return;
-    if (s.run?.campaign === 'v5') { const key = 'v5:' + (s.stage5 ?? 1); if (key in goal) goal[key] = 1; return; }
+    if (s.run?.campaign === 'v5') { const key = 'v5:' + (s.stage5 ?? 1); if (key in goal) goal[key] = 1; if (s.night) goal['v5:night'] = 1; return; }
     // 3.8.0 봄숲: a 2부 stage blends its act's look ('spring:<act>', once a look by that key is in ALL) and never reads a 1부 omen row.
     if (campaignOf(s) === 'spring') {
       const key = 'spring:' + springAct(s.chapter).id;

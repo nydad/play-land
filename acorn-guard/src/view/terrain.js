@@ -465,6 +465,7 @@ function forestHorizon(scene, b, store, scenery, line = null) {
   const pineOdds = line ? line.pines : 0.22, bareOdds = line?.bare ?? 0, tallness = line?.tall ?? 1, wood = line ? hexes([line.trunk])[0] : 0x805334,
     ridgeTone = line ? hexes([line.ridge])[0] : 0x8fa956, needles = line ? hexes(line.pine) : [0x527942, 0x779644];
   for (let side = 0; side < 4; side++) {
+    const nearEdge = !!line && side === 1;
     const start = side < 2 ? b.minX : b.minZ, end = side < 2 ? b.maxX : b.maxZ;
     const rows = Math.ceil((end - start + 20) / 3.4);
     const ridges = new THREE.InstancedMesh(bank, mat, rows);
@@ -484,13 +485,15 @@ function forestHorizon(scene, b, store, scenery, line = null) {
       ridges.setColorAt(i, color.setHex(ridgeTone).offsetHSL(random() * 0.025, 0, random() * 0.04));
       for (let j = 0; j < 5; j++) {
         let tx = x + (random() - 0.5) * 9, tz = z + (random() - 0.5) * 9;
+        if (nearEdge) tz = Math.max(tz, b.maxZ + 5);
         if (j < 2) {
           const line = start - 2 + (end - start + 4) * (i + (j + 0.5) / 2) / rows;
-          const inset = 2.3 + random() * 0.7;
+          // The near edge of a v5 board stands back: its crowns rise toward the camera over a road that runs along it.
+          const inset = 2.3 + random() * 0.7 + (nearEdge ? 2 : 0);
           tx = side < 2 ? line : side === 2 ? b.minX - inset : b.maxX + inset;
           tz = side >= 2 ? line : side === 0 ? b.minZ - inset : b.maxZ + inset;
         }
-        const size = 0.82 + random() * 0.82, idx = i * 5 + j;
+        const size = (0.82 + random() * 0.82) * (nearEdge ? 0.78 : 1), idx = i * 5 + j;
         const base = -0.16;
         const bare = bareOdds > 0 && random() < bareOdds, reach = bare ? 1.9 * tallness : tallness;
         trunks.setMatrixAt(idx, place(tx, base + size * reach, tz, size * (bare ? 0.72 : 1), 2.1 * size * reach, size * (bare ? 0.72 : 1), 0, bare ? 0.16 * (random() - 0.5) : 0, bare ? 0.2 * (random() - 0.5) : 0));

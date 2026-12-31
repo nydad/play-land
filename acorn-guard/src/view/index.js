@@ -822,10 +822,8 @@ export function createView(canvas, options = {}) {
         // pongFor; a tower's kill keeps its poof). A fall the thrown log made plays when the log lands, or reaches it, '퐁!' and all (hand-feel.js
         // throwRouting). (Its acorns were gilded before it played: gild.)
         // 5.0.0: on a v5 board the sack itself flies home (view/siege.js); no figure, no '퐁!'.
-        if (!siege.on) {
-          if (e.sack > 0) numbers.add('sack' + e.id, e.sack, e.x, (e.y ?? 0) + terrain.height(e.x, e.z) + 1.7, e.z, 'gold');
-          else if (!rulesOf(s).hoard) pongFor(numbers, e, (e.y ?? 0) + enemies.headHeight(enemies.find(e.id) ?? locations.get(e.id)) + terrain.height(e.x, e.z) + 0.2);
-        }
+        if (!siege.on && e.sack > 0) numbers.add('sack' + e.id, e.sack, e.x, (e.y ?? 0) + terrain.height(e.x, e.z) + 1.7, e.z, 'gold');
+        else if (!siege.on && !rulesOf(s).hoard) pongFor(numbers, e, (e.y ?? 0) + enemies.headHeight(enemies.find(e.id) ?? locations.get(e.id)) + terrain.height(e.x, e.z) + 0.2);
         if (!TRANSFORMS[e.enemy]) enemies.kill(e, bearSits(s));
         break;
       }

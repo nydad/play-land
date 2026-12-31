@@ -503,7 +503,7 @@ export class Siege {
       this.after(1.2, () => { this.fx.ring(b.x, b.z, 5, 0xffcf8a, 0.9, 0.95); if (this.stage5 === 5) this.ambient.air.blaze = 1; });
       return;
     }
-    const at = s.loss?.at ?? this.last ?? b, mid = { x: b.x + Math.max(-4, Math.min(4, (at.x - b.x) * 0.25)), z: b.z + Math.max(-4, Math.min(3, (at.z - b.z) * 0.25)) };
+    const at = s.loss?.at ?? this.last ?? b, mid = { x: b.x + Math.max(-1.6, Math.min(1.6, (at.x - b.x) * 0.15)), z: b.z + Math.max(-2.4, Math.min(1.2, (at.z - b.z) * 0.15)) };
     const near = { ...mid, zoom: 0.82, raise: 0.12 };
     this.thieves = s.enemies.filter(e => e.home || e.sack > 0);
     this.director.ask({ grade: 4, key: 'loss', ms: total * 1000, camera: { shots: [{ ...near, ms: 250 }, { ...near, ms: 1050 }, { ...mid, zoom: 0.94, raise: 0.16, ms: 6e5 }], force: true, glide: 1000 }, slow: { to: 0.2, hold: 900, back: 500, long: true }, dim: { to: 0.2, in: 500, stay: true },

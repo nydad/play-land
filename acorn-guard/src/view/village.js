@@ -457,7 +457,7 @@ export class Village {
     }
     // (the trial: its stock; the piles' size follows a cube root, so the square lets them thin out)
     p.hpFrac = rulesOf(s).hoard ? Math.min(1, s.money / rulesOf(s).hoard.full) ** 2 : s.barn.hp / s.barn.maxHp;
-    p.hitT = s.phase === 'victory' || s.phase === 'perk' ? 99 : (s.barn.hitT ?? 99);
+    p.hitT = s.phase === 'victory' || s.phase === 'perk' || (this.stage5 && s.phase === 'lost') ? 99 : (s.barn.hitT ?? 99);
     this.barn.rig.update(dt, p);
     this.batches.sync(this.barn, 0xffffff, Math.max(0, 1 - p.hitT / FEEL.flash) * this.fx.feel.flash);
   }

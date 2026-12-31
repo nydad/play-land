@@ -87,7 +87,23 @@ export class GrowView {
     this.dust(x, z, r * 0.8, e.evolved ? 16 : 11, 0.5);
     fx.burst('chip', x, y + 0.1, z, e.evolved ? 12 : 7, 0x8a6b4c, 3.2, true);
     if (e.evolved) { fx.ring(x, z, r * 1.7, BRASS, 0.55, 0.95, y); fx.transient('pillar', x, y, z, 1.3, BRASS, 0.6); fx.transient('flash', x, y + 1.2, z, 2.6, BRASS, 0.24); }
+    // 13과 17레벨: 버티기에서만 닿는 마지막 두 모습. 불꽃 여섯이 발에서 별 모양으로 달려 나가고, 마지막은 도토리가 쏟아진다.
+    if (e.evolved && (e.stage ?? 0) >= 5) {
+      const top = e.stage >= 6;
+      for (let i = 0; i < 6; i++) for (let k = 1; k < 4; k++) { const a = i * TAU / 6, q = r * 0.42 * k; this.siege.after(0.05 * k, () => { fx.transient('flash', x + q * Math.sin(a), y + 0.35, z + q * Math.cos(a), 1, top ? BRASS : EMBER, 0.2); fx.burst('star', x + q * Math.sin(a), y + 0.2, z + q * Math.cos(a), 2, top ? BRASS : 0xff9a4a, 1.8, true); }); }
+      fx.ring(x, z, r * 2.3, top ? BRASS : EMBER, 0.75, 0.96, y);
+      if (top) this.fountain(x, z, 16);
+    }
     this.siege.feel.bump(e.evolved ? 0.5 : 0.34);
+  }
+  // 마지막 두 모습의 발치: 다섯째는 도는 불씨 셋, 여섯째는 금테와 도는 빛 여섯. 멀리서도 다른 대장이다.
+  halo(s) {
+    const h = s.hero, stage = h.stage ?? 0;
+    if (stage < 5 || this.siege.village.quiet) return;
+    const fx = this.fx, y = this.ground(h.x, h.z) + 0.062, t = this.clock, top = stage >= 6, n = top ? 6 : 3, r = 1.18 * this.size, tint = top ? BRASS : 0xff9a4a, pulse = 0.5 + 0.5 * Math.sin(t * 2.6);
+    fx.mark(h.x, y, h.z, r, tint, 0.62 + 0.2 * pulse, 0.93); if (top) fx.mark(h.x, y + 0.004, h.z, r * 0.88, 0xfff0a8, 0.5, 0.96);
+    fx.glow(h.x, y + 0.5, h.z, r * 1.05, tint, (top ? 0.3 : 0.2) * fx.feel.flash);
+    for (let i = 0; i < n; i++) { const a = t * 1.5 + i * TAU / n, v = 0.16 + 0.1 * Math.sin(t * 5 + i * 2); fx.glow(h.x + r * Math.cos(a), y + v, h.z + r * Math.sin(a), 0.26, tint, 0.9); fx.glow(h.x + r * Math.cos(a), y + v, h.z + r * Math.sin(a), 0.1, 0xfff4cf, 1); }
   }
   taken(e, s) {
     const h = s.hero, y = this.ground(h.x, h.z) + 0.07, fx = this.fx;
@@ -395,6 +411,7 @@ export class GrowView {
       this.flames(p.x, p.z, p.r, Math.min(1, p.age / 0.12) * Math.min(1, (p.life - p.age) / 0.4), 7);
     }
     this.patches.length = n;
+    this.halo(s);
     this.spots(s);
     this.leaps(s, dt);
     // 끓는 꿀: 꿀 위에 낮은 불이 오른다.

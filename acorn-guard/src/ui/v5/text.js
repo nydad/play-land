@@ -68,9 +68,9 @@ export const shutOf = why => SHUT[why] ?? SHUT.vary;
 export const PHASE_MARKS = Object.freeze({ boar: [.3], crowking: [.3], moleking: [.35], hedgeking: [.55, .3], antking: [.5], bear: [.66, .3] });
 
 export const T = Object.freeze({
-  game: '도토리 수비대', past: '지난 이야기', book: '도감', stages: '어디를 지키나', locked: '앞을 깨야 열린다', best: n => '곳간 ' + n, start: '시작', back: '뒤로', settings: '설정',
+  game: '도토리 수비대', past: '지난 이야기', book: '도감', stages: '어디를 지키나', locked: '앞을 깨야 열린다', best: n => '곳간 ' + n, start: '시작', overview: '한눈에 보기', overviewSub: '화면을 누르면 돌아간다', choose: '스테이지 고르기', resumeRun: n => n + '웨이브부터 이어서', keptRun: '쉰 데부터 이어서 할 수 있다', lostRun: '이 판은 여기서 끝난다', later: '이어서 깼다', back: '뒤로', settings: '설정',
   next: '다음', after: '그다음', call: '부르기', secs: n => n + '초', crown: '왕관',
-  build: '빈 터', buildHere: '짓기', evolve: '진화', look: '보기', first: '첫 초소 -20%', pickOne: '초소를 고른다', siteHint: '줄로 이어진 이웃',
+  build: '빈 터', aim: '노리는 놈', answers: '올 놈에 강하다', partnerOf: name => name + '의 짝', buildHere: '짓기', evolve: '진화', look: '보기', first: '첫 초소 -20%', pickOne: '초소를 고른다', siteHint: '줄로 이어진 이웃',
   beats: '강하다', loses: '약하다', links: '줄', noLinks: '이어진 터가 없다', partner: '짝', near: '곁에 있다', far: '곁에 없다', nearRaw: '아직 1단이다',
   confirm: name => by(name) + ' 진화', confirmBuild: name => name + ' 짓기', finale: '완성형', only: '같은 종류의 완성형은 하나뿐이다', reso: '공명', resoRest: '공명 쉼', sell: '팔기', sellSure: '정말 판다', sellCut: '완성형은 7할',
   taken: '이미 다른 터에 있다', need: '이어진 터에 다른 종류 2단이 있어야 연다', asleep: '이은 줄이 없다. 새 능력이 쉰다', noSell: '못 판다', stand: '올라선다',
@@ -79,7 +79,7 @@ export const T = Object.freeze({
   paused: '멈췄다', goOn: '계속', again: '처음부터', leave: '그만두기', sound: '소리', music: '음악', shake: '흔들림', flash: '번쩍임', vibrate: '진동',
   won: '지켰다', lost: '곳간이 비었다', retry: '다시', from: n => n + '웨이브부터 다시', changes: '터와 웨이브가 바뀐다', changed: '터와 웨이브가 바뀌었다', nextStage: '다음 스테이지', toStages: '스테이지 고르기', newMedal: '새 메달', resumed: '이어서 깨면 첫 메달만 받는다',
   night: '밤', nightOpen: '밤이 열렸다', nightSub: '깬 판이 어두워진다. 버릇 하나를 뺏긴다', nightLocked: '낮에 깨야 밤이 온다', nightWon: '밤을 지켰다', moon: '달',
-  built: '세웠다', paired: '짝을 이었다', unseen: '아직 못 봤다',
+  built: '세웠다', paired: '짝을 이었다', unpaired: '짝은 아직 못 이었다', unseen: '아직 못 세웠다', takeSure: '한 번 더 눌러 받는다', fell: '쓰러뜨린다', fellSure: '한 번 더 눌러 쓰러뜨린다',
   honey: '꿀단지', log: '불통나무', open: '×1.5',
 });
 // The one-line lessons, each said once a device (progress.js told).
@@ -101,11 +101,14 @@ export function lossLines(t, loss = null, set = null) {
   const worst = Object.entries(t.by ?? {}).sort((a, b) => b[1] - a[1])[0];
   if (loss?.top?.enemy) lines.push(is(enemyWord(loss.top.enemy)) + ' 자루 ' + native(loss.top.sacks) + ' 개를 가져갔다');
   else if (worst) lines.push(is(enemyWord(worst[0])) + ' 곳간을 ' + Math.round(worst[1]) + ' 가져갔다');
-  if (loss?.line) lines.push(loss.line);
+  // (The fence has something to say only once it was rammed: its towers are not why a run with a whole fence was lost.)
+  const idleFence = set?.kind === 'fence' && ['whole', 'crack'].includes(set.state);
+  if (loss?.line && !idleFence) lines.push(loss.line);
   else {
     const road = Object.entries(t.roads ?? {}).sort((a, b) => b[1] - a[1])[0];
     if (t.wave >= 5 && set?.state === 'ready' && ROLL[set.kind]) lines.push(it(ROLL[set.kind].name) + ' 끝까지 안 썼다');
     else if (t.flying > 0 && !t.air) lines.push('새를 칠 초소가 없었다');
+    else if (t.noFast && (ENEMIES[loss?.top?.enemy ?? worst?.[0]]?.traits ?? []).includes('fast')) lines.push('빠른 적을 칠 초소가 없었다');
     else if (t.finales === 0 && t.wave >= 5) lines.push('완성형을 하나도 못 열었다');
     else if (t.idleMoney >= 120) lines.push('도토리 ' + Math.round(t.idleMoney) + '개를 안 쓰고 있었다');
     else if (t.links === 0 && t.towers >= 3) lines.push('이어 지은 초소가 하나도 없었다');

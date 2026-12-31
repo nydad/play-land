@@ -4,10 +4,10 @@ import { h, pic, press, label, visible, flag, won, rebuild } from './dom.js';
 import { glyph, towerArt } from './glyphs.js';
 import { T, ROMAN, BLOCK, ROLL, shutOf, rejectWord, traitLine, THREAT } from './text.js';
 import { FORMS, nameOfFamily, formName, resonances } from './recipes.js';
-import { buildRows, evolveRows, linkedPlots, plotOf, powerOf, siteKey, towerAt } from './model.js';
+import { buildRows, evolveRows, linkedPlots, plotOf, powerOf, siteKey, threatsNext, towerAt } from './model.js';
 import { makeSpend } from './spend.js';
 
-const TARGETS = { first: '앞선 놈부터', strong: '튼튼한 놈부터', close: '가까운 놈부터', last: '뒤처진 놈부터' };
+const TARGETS = { first: '앞선 놈', strong: '튼튼한 놈', close: '가까운 놈', last: '뒤처진 놈' };
 const word = w => THREAT[w] ?? w;
 const tags = (list, cls, name) => list.length ? h('p', 'v-tags ' + cls, pic(glyph(cls === 'good' ? 'up' : 'down')), h('span', '', h('small', 'v-sr', name), list.map(word).join(' · '))) : null;
 const price = (n, short) => h('span', 'v-price' + (short ? ' short' : ''), pic(glyph('acorn')), h('b', '', won(n)));
@@ -17,7 +17,7 @@ export function makeSheet(root, { command, getSim, getState, onPreview, onClose,
   const node = h('section', 'v-sheet'); node.hidden = true; node.dataset.widget = ''; node.setAttribute('role', 'region');
   const head = h('header', 'v-sheet-head'), body = h('div', 'v-sheet-body'), foot = h('footer', 'v-sheet-foot');
   node.append(head, body, foot); root.append(node);
-  let plotId = null, mode = '', sellAt = -1e9, shown = false, leaving = 0;
+  let plotId = null, mode = '', sellAt = -1e9, scrolls = false, shown = false, leaving = 0;
   const spend = makeSpend({ send: command, key: () => siteKey(getState(), plotId) });
   const closeBtn = () => { const b = press(h('button', 'v-x', pic(glyph('close'))), () => onClose()); b.setAttribute('aria-label', '닫기'); return b; };
 
@@ -59,19 +59,22 @@ export function makeSheet(root, { command, getSim, getState, onPreview, onClose,
   function build(s, sim) {
     const rows = buildRows(s, sim, plotId), plot = plotOf(s, plotId), linked = linkedPlots(s, sim, plotId);
     if (!rows.some(r => r.family === spend.picked)) spend.clear();
-    const cur = rows.find(r => r.family === spend.picked) ?? null;
+    const cur = rows.find(r => r.family === spend.picked) ?? null, coming = threatsNext(s), all = rows.every(r => r.first);
     rebuild(head, 'b' + plotId + (plot?.high ? 'h' : '') + (plot?.trait ?? ''), () => [h('h2', '', plot?.high ? '고지' : T.build), h('small', plot?.trait ? 'v-trait ' + plot.trait : '', plot?.trait ? traitLine(plot.trait, nameOfFamily) : plot?.high ? '사거리 ×1.35. 줄이 적다' : ''), h('span', 'v-gap'), closeBtn()]);
-    const key = JSON.stringify([rows.map(r => [r.family, r.cost, r.affordable, r.first, r.reso.length > 0, r.locked, r.favoured]), cur, linked.map(id => siteKey(s, id))]);
+    const key = JSON.stringify([rows.map(r => [r.family, r.cost, r.affordable, r.first, r.reso.length > 0, r.locked, r.favoured]), cur, linked.map(id => siteKey(s, id)), [...coming]]);
     if (rebuild(body, 'b' + plotId + key, () => {
       const grid = h('div', 'v-kinds');
       rows.forEach((r, i) => {
         const b = press(h('button', 'v-kind' + (r === cur ? ' on' : '') + (r.affordable ? '' : ' poor') + (r.reso.length ? ' reso' : '') + (r.favoured ? ' far' : ''), pic(towerArt(r.family)), h('b', '', r.name), h('small', '', won(r.cost))), () => tapKind(r.family));
-        if (r.first) b.append(h('i', 'v-first')); if (r.reso.length) b.append(h('i', 'v-spark', pic(glyph('reso'))));
+        if (r.first && !all) b.append(h('i', 'v-first')); if (r.reso.length) b.append(h('i', 'v-spark', pic(glyph('reso'))));
+        // What it beats, lit when the next wave brings it.
+        const good = r.beats.map(w => [w, coming.has(w)]); if (good.length) b.append(h('i', 'v-beats', ...good.map(([w, on]) => pic(glyph(w === 'tank' ? 'boss' : w), on ? 'on' : ''))));
         b.setAttribute('aria-pressed', String(r === cur)); b.setAttribute('aria-keyshortcuts', String(i + 1)); b.dataset.family = r.family;
-        b.setAttribute('aria-label', [r.name, '도토리 ' + won(r.cost), r.first && T.first, r.reso.length && T.reso].filter(Boolean).join(' · '));
+        b.setAttribute('aria-label', [r.name, '도토리 ' + won(r.cost), r.first && T.first, r.reso.length && T.reso, r.beats.some(w => coming.has(w)) && T.answers].filter(Boolean).join(' · '));
         grid.append(b);
       });
-      if (rows.some(r => r.first)) grid.append(h('p', 'v-legend', h('i', 'v-first'), T.first));
+      const lit = rows.some(r => r.beats.some(w => coming.has(w)));
+      grid.append(h('p', 'v-legend', lit && h('span', 'v-answers', pic(glyph('swarm')), T.answers), rows.some(r => r.first) && h('span', '', !all && h('i', 'v-first'), T.first)));
       const more = h('div', 'v-kind-more');
       if (!cur) more.append(h('p', 'v-job', T.siteHint), h('div', 'v-links', ...(linked.length ? linked.map(id => linkChip(s, id)) : [h('span', 'v-link none', T.noLinks)])));
       else {
@@ -109,16 +112,17 @@ export function makeSheet(root, { command, getSim, getState, onPreview, onClose,
     if (!r.partner) return null;
     const near = linkedPlots(s, getSim(), plotId).map(id => towerAt(s, id)).some(t => t?.type === r.partner), state = r.partnerReady ? 'met' : near ? 'raw' : 'none';
     return h('p', 'v-partner ' + state, pic(glyph(state === 'none' ? 'linkOff' : 'link')), pic(towerArt(r.partner)),
-      h('span', '', h('b', '', T.partner + ' ' + nameOfFamily(r.partner)), h('small', '', state === 'met' ? T.near : state === 'raw' ? T.nearRaw : T.far)));
+      h('span', '', h('b', '', T.partner + ' ' + nameOfFamily(r.partner), h('small', '', state === 'met' ? T.near : state === 'raw' ? T.nearRaw : T.far)), h('span', 'v-bonus', r.resoText)));
   }
   function formCard(r, family, s) {
     const on = spend.picked === r.id, finale = FORMS[r.id]?.stage === 2 ? Object.values(FORMS).find(f => f.from === r.id) : null;
     const b = press(h('button', 'v-form' + (on ? ' on' : '') + (r.ok ? '' : ' poor'),
-      h('span', 'v-form-top', pic(towerArt(family, r.id), 'v-form-art'), h('span', '', h('b', 'v-name', r.name), finale && h('small', '', '끝은 ' + finale.name))),
-      h('p', 'v-job', r.job || r.desc),
+      h('span', 'v-form-top', pic(towerArt(family, r.id), 'v-form-art'), h('span', '', h('b', 'v-name', r.name), h('small', '', r.job || r.desc))),
       h('dl', 'v-stats', ...r.stats.map(statLine)),
       tags(r.beats, 'good', T.beats), tags(r.loses, 'bad', T.loses),
-      partnerLine(finale ? { ...r, partner: r.partner ?? finale.partner } : r, s)), () => tapForm(r));
+      // Where the branch ends, before it is chosen: what the finale does, and what its partner adds.
+      finale && h('p', 'v-end', h('b', '', h('small', '', '끝'), finale.name), h('span', '', finale.desc)),
+      partnerLine(finale ? { ...r, partner: r.partner ?? finale.partner, resoText: finale.reso } : r, s)), () => tapForm(r));
     b.setAttribute('aria-pressed', String(on)); b.dataset.form = r.id; return b;
   }
   function finaleCard(r, family, s) {
@@ -145,7 +149,7 @@ export function makeSheet(root, { command, getSim, getState, onPreview, onClose,
         else { sellAt = performance.now(); refresh(getState(), getSim()); }
       });
       const modes = Object.keys(TARGETS), aim = info.targetMode in TARGETS && t.type !== 'trap' && t.type !== 'scarecrow' && t.type !== 'fountain'
-        ? press(h('button', 'v-small', TARGETS[info.targetMode]), () => { command({ type: 'targetMode', plotId, mode: modes[(modes.indexOf(info.targetMode) + 1) % modes.length] }); refresh(getState(), getSim()); }) : null;
+        ? press(h('button', 'v-small', h('span', '', h('small', '', T.aim), TARGETS[info.targetMode]), pic(glyph('swap'))), () => { command({ type: 'targetMode', plotId, mode: modes[(modes.indexOf(info.targetMode) + 1) % modes.length] }); refresh(getState(), getSim()); }) : null;
       return [h('span', 'v-head-name', h('h2', '', title), steps(t.level)), h('span', 'v-gap'), aim, kept && t.buildT >= 4 ? h('small', '', T.noSell) : sell, closeBtn()];
     });
     const key = JSON.stringify([rows.map(r => ({ ...r, short: 0 })), spend.picked, linked.map(id => siteKey(s, id)), reso, info.desc, boosted, power]);
@@ -182,10 +186,12 @@ export function makeSheet(root, { command, getSim, getState, onPreview, onClose,
     const t = towerAt(s, plotId), plot = plotOf(s, plotId), now = t ? 'tower' : plot?.shut ? 'shut' : 'build';
     if (now !== mode) { mode = now; spend.clear(); }
     t ? tower(s, sim, t) : plot?.shut ? shut(s, sim, plot) : build(s, sim);
+    // Only a list longer than its room keeps the finger for scrolling (v5.css touch-action); the rest of the sheet gives a drag to the stick.
+    scrolls = body.scrollHeight > body.clientHeight + 2; flag(node, 'scrolls', scrolls);
   }
   return {
     node, refresh,
-    get open() { return shown; }, get plotId() { return plotId; }, get picked() { return spend.picked; },
+    get open() { return shown; }, get plotId() { return plotId; }, get scrolls() { return scrolls; }, get picked() { return spend.picked; },
     show(id, s, sim) { if (plotId !== id) spend.clear(); plotId = id; sellAt = -1e9; mode = ''; head._vKey = body._vKey = foot._vKey = ''; clearTimeout(leaving); node.classList.remove('leaving'); shown = true; node.hidden = false; body.scrollTop = 0; refresh(s, sim); },
     // It drops out of the way in 160 ms (E3): the tower must be seen when it changes.
     hide() { if (!shown) return; shown = false; node.classList.add('leaving'); clearTimeout(leaving); leaving = setTimeout(() => { node.hidden = true; node.classList.remove('leaving'); }, 160); spend.clear(); plotId = null; onPreview(null, null, null); },

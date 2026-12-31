@@ -1,7 +1,7 @@
 // What the v5 screens pin to the field: a tower's stage and whether it can grow, the thieves (a pin that never leaves the screen while one runs), the
 // linked neighbours of the open sheet, the sites a first run should take, last try's towers after a loss, and the thing to roll. The ground links themselves are drawn by the view (view-hooks.md).
 import { h, pic, visible, flag, label, rebuild } from './dom.js';
-import { glyph, towerArt } from './glyphs.js';
+import { animalArt, glyph, towerArt } from './glyphs.js';
 import { T, ROMAN, ROLL, TRAITS } from './text.js';
 import { FORMS, resonances } from './recipes.js';
 import { linkedPlots, plotOf, towerAt } from './model.js';
@@ -14,7 +14,9 @@ const put = (n, x, y) => { const t = 'translate3d(' + Math.round(x) + 'px,' + Ma
 export function makeWorldLayer(root, project) {
   const layer = h('div', 'v-world'); layer.setAttribute('aria-hidden', 'true'); root.prepend(layer);
   const tags = pool(layer, () => h('span', 'v-tag', h('i'), h('b'))), links = pool(layer, () => h('span', 'v-near', h('i'), h('b')));
-  const pins = pool(layer, () => h('span', 'v-pin', h('i', 'v-pin-arrow'), h('span', '', pic(glyph('sack')))));
+  const pins = pool(layer, () => h('span', 'v-pin', h('i', 'v-pin-arrow'), h('span', '', pic(glyph('sack')), h('b'))));
+  // A leader off the screen: his face on the edge, on the way to him.
+  const heads = pool(layer, () => h('span', 'v-pin v-head', h('i', 'v-pin-arrow'), h('span')));
   const spots = pool(layer, () => h('span', 'v-spot', h('i'))), ghosts = pool(layer, () => h('span', 'v-ghost'));
   // A leader's aim: a badge over each tower it has picked (it waits on the edge for one off the screen), the place to stand while the mound shakes, and
   // the way to a leader that lies open. Site traits wear their name until something stands there.
@@ -46,12 +48,13 @@ export function makeWorldLayer(root, project) {
       for (const id of linkedPlots(s, sim, sheet.plotId)) {
         const p = plotOf(s, id), t = towerAt(s, id); if (!p) continue;
         const r = t && FORMS[family] === undefined && family ? resonances(family, t.type, form && FORMS[form] ? form : null, t.form ?? null)[0] : null;
-        near.push({ x: p.x, z: p.z, text: r ? r.name + ' ' + T.reso : t ? '이어진 터' : T.build, reso: !!r, empty: !t });
+        near.push({ x: p.x, z: p.z, text: r ? own?.form === r.form || t.form === r.form ? r.name + ' ' + T.reso : T.partnerOf(r.name) : t ? '이어진 터' : T.build, reso: !!r, empty: !t });
       }
     }
   }
-  function frame(s, w, hgt, box) {
-    tags.start(); warns.start(); opens.start(); grounds.start(); links.start(); pins.start(); spots.start(); ghosts.start();
+  // quiet: tower signs above this line step back while a moment's words stand there.
+  function frame(s, w, hgt, box, quiet = 0) {
+    tags.start(); warns.start(); opens.start(); grounds.start(); links.start(); pins.start(); heads.start(); spots.start(); ghosts.start();
     const inside = at => at && !at.behind && at.x > -40 && at.x < w + 40 && at.y > 40 && at.y < hgt + 30;
     for (const p of lit) { const at = project(p.x, 0, p.z); if (inside(at)) put(spots.take(), at.x, at.y); }
     for (const p of traits) { const at = project(p.x, p.high ? .9 : 0, p.z + 1.25); if (!inside(at)) continue; const n = grounds.take(); put(n, at.x, at.y); rebuild(n, p.trait, () => h('b', p.trait, pic(glyph(p.trait)), TRAITS[p.trait].name)); }
@@ -61,7 +64,7 @@ export function makeWorldLayer(root, project) {
       if (near.some(q => q.x === m.x && q.z === m.z)) continue;
       const at = project(m.x, 0, m.z + 1.15); if (!at || at.behind || at.x < -40 || at.x > w + 40 || at.y < 40 || at.y > hgt + 30) continue;
       const n = tags.take(); put(n, at.x, at.y);
-      label(n.lastChild, m.word ? T.evolve : ROMAN[m.level] ?? ''); flag(n, 'grow', !!m.word); flag(n, 'dot', m.grow && !m.word); flag(n, 'asleep', m.asleep); flag(n, 'reso', m.reso); flag(n, 'boost', m.boost); flag(n, 'finale', m.level === 3);
+      flag(n, 'under', at.y < quiet); label(n.lastChild, m.word ? T.evolve : ROMAN[m.level] ?? ''); flag(n, 'grow', !!m.word); flag(n, 'dot', m.grow && !m.word); flag(n, 'asleep', m.asleep); flag(n, 'reso', m.reso); flag(n, 'boost', m.boost); flag(n, 'finale', m.level === 3);
     }
     for (const q of near) {
       const at = project(q.x, 0, q.z + 1.15); if (!at || at.behind) continue;
@@ -85,26 +88,32 @@ export function makeWorldLayer(root, project) {
       if (q.stand) { const at = project(q.stand.x, 0, q.stand.z + 1.6); if (at && Number.isFinite(at.x)) { if (off(at)) { const n = opens.take(); edge(n, at, 46); flag(n, 'edge', true); label(n.lastChild.firstChild, T.stand); } else { const n = tags.take(); put(n, at.x, at.y); label(n.lastChild, T.stand); n.className = 'v-tag grow'; } } }
     }
     for (const e of s.enemies) if (e.boss && e.openT > 0 && e.hp > 0) { const at = project(e.x, 1.2, e.z); if (at && Number.isFinite(at.x) && off(at)) { const n = opens.take(); edge(n, at, 46); flag(n, 'edge', true); label(n.lastChild.firstChild, T.open); } }
-    // A thief runs home: its pin rides over it, or waits on the screen's edge with an arrow. At most five, the closest to its burrow first.
-    let thieves = 0;
+    for (const e of s.enemies) if (e.boss && !(e.openT > 0) && e.hp > 0 && !(e.hidden && !e.revealed)) { const at = project(e.x, 1.2, e.z); if (at && Number.isFinite(at.x) && off(at)) { const n = heads.take(); edge(n, at, 30); flag(n, 'edge', true); rebuild(n.lastChild, e.type, () => pic(animalArt(e.type))); } }
+    // A thief runs home: its pin rides over it, or waits on the screen's edge with an arrow. At most twelve.
+    // Those that wait at one spot of the edge are one pin with their number.
+    let thieves = 0; const rims = [];
     for (const e of s.enemies) {
-      if (!e.home || !(e.hp > 0) || thieves >= 5) continue;
+      if (!e.home || !(e.hp > 0) || thieves >= 12) continue;
       const at = project(e.x, (e.y ?? 0) + (e.size ?? .6) * 1.7, e.z); if (!at || !Number.isFinite(at.x)) continue;
       const gap = homeGap(e), out = at.behind || at.x < 14 || at.x > w - 14 || at.y < box.top || at.y > box.bottom;
       // On the field the sack on its back says it (view/enemies.js); the pin comes for the last six metres, and for one off the screen.
       if (!out && gap >= 6) continue;
       thieves++;
-      const n = pins.take(), flip = at.behind ? -1 : 1, cx = w / 2, cy = (box.top + box.bottom) / 2;
+      const flip = at.behind ? -1 : 1, cx = w / 2, cy = (box.top + box.bottom) / 2;
       if (out) {
         const dx = (at.x - cx) * flip, dy = (at.y - cy) * flip, k = Math.min((cx - 26) / Math.max(1, Math.abs(dx)), ((box.bottom - box.top) / 2 - 24) / Math.max(1, Math.abs(dy)));
-        put(n, cx + dx * k, cy + dy * k); n.firstChild.style.rotate = Math.round(Math.atan2(dy, dx) * 180 / Math.PI) + 'deg';
-      } else put(n, at.x, at.y);
-      flag(n, 'edge', out); flag(n, 'last', gap < 6);
+        const x = cx + dx * k, y = cy + dy * k, same = rims.find(r => Math.hypot(r.x - x, r.y - y) < 46);
+        if (same) { same.count++; same.last ||= gap < 6; label(same.n.lastChild.lastChild, String(same.count)); flag(same.n, 'last', same.last); continue; }
+        const n = pins.take(); rims.push({ n, x, y, count: 1, last: gap < 6 }); label(n.lastChild.lastChild, '');
+        put(n, x, y); n.firstChild.style.rotate = Math.round(Math.atan2(dy, dx) * 180 / Math.PI) + 'deg'; flag(n, 'edge', true); flag(n, 'last', gap < 6);
+        continue;
+      }
+      const n = pins.take(); put(n, at.x, at.y); label(n.lastChild.lastChild, ''); flag(n, 'edge', false); flag(n, 'last', gap < 6);
     }
-    tags.end(); warns.end(); opens.end(); grounds.end(); links.end(); pins.end(); spots.end(); ghosts.end();
+    tags.end(); warns.end(); opens.end(); grounds.end(); links.end(); pins.end(); heads.end(); spots.end(); ghosts.end();
     return thieves;
   }
   // bossTell / bossOpen: which towers are aimed at, until when (the sim's own time).
   function tell(e, s) { if (e.towers?.length || e.move === 'tunnel') tells.set(e.id, { until: s.t + Math.max(.2, e.t ?? 1), towers: e.towers ?? [], stand: e.move === 'tunnel' ? { x: e.x, z: e.z } : null }); else tells.delete(e.id); }
-  return { mark, frame, tell, untell(id) { tells.delete(id); }, reset() { tells.clear(); traits = []; marks = []; near = []; lit = []; past = []; thing = null; readyAt = 0; for (const p of [tags, warns, opens, grounds, links, pins, spots, ghosts]) p.clear(); } };
+  return { mark, frame, tell, untell(id) { tells.delete(id); }, reset() { tells.clear(); traits = []; marks = []; near = []; lit = []; past = []; thing = null; readyAt = 0; for (const p of [tags, warns, opens, grounds, links, pins, heads, spots, ghosts]) p.clear(); } };
 }

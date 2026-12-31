@@ -33,15 +33,18 @@ export function makeInput(joy, blocked, action, modalKey, cancelSell) {
   window.addEventListener('pointerdown',e=>{
     if (e.button !== 0 || pointer != null || blocked() || e.target.closest?.('button,input,select,textarea,a,[data-widget],[role="dialog"]')) return;
     e.preventDefault();
+    grab(e, e.clientX, e.clientY, e.target);
+  });
+  function grab(e, x, y, on) {
     pointer = e.pointerId;
-    originX = e.clientX;
-    originY = e.clientY;
-    surface = e.target;
+    originX = x;
+    originY = y;
+    surface = on;
     try { surface.setPointerCapture(pointer); } catch {}
     joy.style.transform = `translate3d(${originX}px,${originY}px,0)`;
     knob.style.transform = 'translate3d(0,0,0)';
     joy.hidden = false;
-  });
+  }
   window.addEventListener('pointermove',e=>{
     if (e.pointerId !== pointer) return;
     const dx=e.clientX-originX, dz=e.clientY-originY, d=Math.hypot(dx,dz);
@@ -88,5 +91,5 @@ export function makeInput(joy, blocked, action, modalKey, cancelSell) {
   document.addEventListener('contextmenu',e=>{ if (!e.target.matches?.('input,textarea')) e.preventDefault(); });
   document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
   window.addEventListener('wheel',e=>{ if(e.ctrlKey) e.preventDefault(); },{passive:false});
-  return {move, clear};
+  return {move, clear, grab};
 }

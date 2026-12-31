@@ -2,6 +2,7 @@
 import { ENEMIES } from '../../data/enemies.js';
 import { linkedPlots } from './model.js';
 import { formName, nameOfFamily } from './recipes.js';
+import { V5_FORMS, V5_TOWERS } from '../../data/v5/towers.js';
 
 export function makeTally() {
   let t;
@@ -40,6 +41,7 @@ export function makeTally() {
       const total = s.towers.reduce((n, w) => n + (w.dmgDealt ?? 0), 0), top = [...s.towers].sort((a, b) => (b.dmgDealt ?? 0) - (a.dmgDealt ?? 0))[0];
       return { ...t, links, towers: s.towers.length, finales: s.towers.filter(w => w.level === 3).length, idleMoney: s.money, wave: (s.wave.latestIndex ?? 0) + 1,
         boss: (s.bosses ?? []).filter(e => e.hp > 0).sort((a, b) => b.hp / b.maxHp - a.hp / a.maxHp)[0]?.type ?? null,
+        noFast: !s.towers.some(w => (V5_FORMS[w.form] ?? V5_TOWERS[w.type])?.beats.includes('fast')),
         air: s.towers.some(w => ['sling', 'dandelion', 'mirror', 'hive'].includes(w.type)),
         best: total > 0 && top ? { name: formName(top.form) ?? nameOfFamily(top.type), pct: Math.round(100 * (top.dmgDealt ?? 0) / total) } : null };
     },

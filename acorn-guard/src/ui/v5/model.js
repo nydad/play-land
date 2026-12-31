@@ -3,7 +3,8 @@
 import { V5_STAGES } from '../../data/v5/stages.js';
 import { FORMS, nameOfFamily, resonances } from './recipes.js';
 import { TRAITS } from './text.js';
-import { ENEMIES } from '../../data/enemies.js';
+import { ENEMIES, flies } from '../../data/enemies.js';
+import { V5_TOWERS } from '../../data/v5/towers.js';
 
 export const stageOf = s => s?.stage5 ?? s?.run?.stage5 ?? 1;
 export const barnPct = s => { const b = s.barn; return b.maxHp > 0 ? Math.max(0, Math.min(1, b.hp / b.maxHp)) : 0; };
@@ -59,10 +60,22 @@ export function buildRows(s, sim, plotId) {
   });
 }
 const num = v => Number.isFinite(v) ? v : null;
-// [label, before, after, more-is-better, unit]: the three numbers of a card. A pair that does not change is dropped.
-export function statRows(e) {
+// What the next wave is made of, in the words the towers' beats use (data/v5/towers.js): the build sheet lights the families that answer it.
+export function threatsNext(s) {
+  const out = new Set();
+  // (A first wave of plain mice asks for nothing: then the one after it counts.)
+  for (const wave of nextWaves(s)) { if (out.size) break; for (const row of wave) for (const { enemy, boss, crown } of row.items) {
+    const t = ENEMIES[enemy]?.traits ?? [];
+    for (const w of ['swarm', 'armored', 'hidden']) if (t.includes(w)) out.add(w);
+    if (!boss && t.includes('fast')) out.add('fast'); if (flies(enemy)) out.add('flying'); if (boss || crown) out.add('tank');
+  } }
+  return out;
+}
+// The two numbers of a card. Damage is always a second's worth, so a slow heavy shot is never read as damage times pace; a tower that only slows or
+// marks shows its pace instead of the little it hurts.
+export function statRows(e, support = false) {
   const b = e.before ?? {}, a = e.after ?? {};
-  const rows = [['피해', num(b.dps), num(a.dps), '/초'], ['사거리', num(b.range), num(a.range), 'm'], ['빠르기', num(b.rate), num(a.rate), '/초']];
+  const rows = [support ? ['빠르기', num(b.rate), num(a.rate), '/초'] : ['초당 피해', num(b.dps), num(a.dps), ''], ['사거리', num(b.range), num(a.range), 'm']];
   return rows.filter(([, x, y]) => x != null || y != null).map(([name, from, to, unit]) => ({ name, unit, from: fine(from), to: fine(to), dir: from == null || to == null || Math.abs(to - from) < 1e-3 ? 0 : to > from ? 1 : -1 }));
 }
 export function fine(v) { return v == null ? '-' : v >= 100 ? String(Math.round(v)) : v >= 10 ? String(Math.round(v * 10) / 10) : String(Math.round(v * 100) / 100); }
@@ -72,7 +85,7 @@ export function evolveRows(info, money) {
     const f = FORMS[e.id], partner = e.partner ?? f?.partner ?? null;
     const reason = e.ok ? null : e.reason ?? (money < e.cost ? 'money' : 'badArg');
     return { id: e.id, name: e.name ?? f?.name ?? e.id, stage: f?.stage ?? (info.level ?? 1) + 1, desc: e.desc ?? '', job: e.job ?? '', beats: e.beats ?? [], loses: e.loses ?? [], cost: e.cost,
-      ok: !!e.ok, reason, short: Math.max(0, Math.ceil(e.cost - money)), partner, partnerReady: !!e.partnerReady, resoText: e.resoText || f?.reso || '', stats: statRows(e) };
+      ok: !!e.ok, reason, short: Math.max(0, Math.ceil(e.cost - money)), partner, partnerReady: !!e.partnerReady, resoText: e.resoText || f?.reso || '', stats: statRows(e, !!V5_TOWERS[f?.family]?.support) };
   });
 }
 // The living links of a finale and what they give (A1). `power` is towerInfo().power; before the sim has it there is nothing to say.

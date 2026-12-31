@@ -2,16 +2,18 @@
 import { h, pic, press, flag, won } from './dom.js';
 import { glyph, towerArt } from './glyphs.js';
 import { T, alone, STAGES, STAGE_COUNT, MEDALS, NIGHT, THREAT, TRAITS, enemyWord, lossLines, native, winLines, winStory, recordLine, roadWord } from './text.js';
-import { FORMS, nameOfFamily } from './recipes.js';
+import { FAMILY_ORDER, FORMS, nameOfFamily } from './recipes.js';
 import { face } from './hud.js';
 import { barnShown } from './model.js';
 import { roadMap } from './roadmap.js';
+import { GUARD } from './spend.js';
 import { stageArt } from './stage-art.js';
 import { V5_MAPS } from '../../data/v5/maps.js';
 import { V5_RULES } from '../../data/v5/tuning.js';
 import { PLAY_LAND, TRIAL } from '../../site.js';
 
 const TAP = 350; // a tap this soon after a screen opened belongs to the one before it
+const FIRM = 600; // the cards that come up by themselves over a fight wait longer: a thumb may be on its way down
 const medalRow = (got, fresh = null, cls = '') => { const n = h('span', 'v-medals ' + cls); [0, 1, 2].forEach(i => n.append(h('i', (got?.[i] ? 'on' : '') + (fresh?.[i] ? ' new' : ''), pic(glyph('medal'))))); n.setAttribute('role', 'img'); n.setAttribute('aria-label', '메달 ' + (got?.filter(Boolean).length ?? 0) + '개'); return n; };
 const threatRow = st => h('span', 'v-threats', ...st.threats.map(t => { const n = h('span', 'v-threat', pic(glyph(t)), THREAT[t]); return n; }), ...st.bosses.map(b => face(b, null, 'boss')));
 
@@ -19,7 +21,7 @@ export function makeScreens(root, api) {
   const { progress, settings, setting, go } = api;
   const node = h('div', 'v-over'); node.hidden = true; node.dataset.widget = ''; root.append(node);
   let screen = '', openedAt = -1e9, before = null, dark = false, page = null;
-  const guard = fn => e => { if (screen !== 'brief' && e.timeStamp - openedAt < TAP && e.detail > 0) return; fn(e); };
+  const guard = (fn, wait = TAP) => e => { if (screen !== 'brief' && e.timeStamp - openedAt < wait && e.detail > 0) return; fn(e); };
   const button = (text, fn, cls = '', ...more) => press(h('button', 'v-btn ' + cls, h('span', '', text), ...more), guard(fn));
   function open(name, title, ...kids) {
     if (!screen) before = document.activeElement;
@@ -34,11 +36,12 @@ export function makeScreens(root, api) {
   }
   // ---- outside a run
   function title() {
-    const next = progress.next, done = progress.started;
+    const next = progress.next, done = progress.started, run = progress.run, first = STAGES[next - 1];
     open('title', T.game,
       h('div', 'v-mast', h('span', 'v-crest', pic(glyph('acorn'))), h('h1', '', h('span', '', '도토리'), h('span', '', '수비대'))),
       h('nav', 'v-title-nav',
-        button(done ? '이어서 지킨다' : T.start, () => done ? stages() : go('play', 1), 'main', h('small', '', next + ' ' + STAGES[next - 1].name)),
+        run ? button(T.resumeRun(run.wave), () => go('continue'), 'main', h('small', '', run.stage + ' ' + STAGES[run.stage - 1].name + (run.night ? '. ' + T.night : ''))) : button(done ? T.choose : T.start, () => done ? stages() : go('play', 1), 'main', h('small', '', next + ' ' + first.name)),
+        run && button(T.choose, stages, 'quiet'),
         h('div', 'v-row', button(T.book, book, 'quiet'), button(T.settings, () => options(title), 'quiet')),
         (!TRIAL || PLAY_LAND) && h('div', 'v-row', !TRIAL && button(T.past, () => go('past'), 'quiet slim'), PLAY_LAND && button('play land', () => go('hub'), 'quiet slim'))),
       done && h('span', 'v-title-medals', pic(glyph('medal')), progress.medals + '/' + STAGE_COUNT * 3, progress.moons > 0 && pic(glyph('moon')), progress.moons > 0 && progress.moons + '/' + STAGE_COUNT), h('small', 'v-version', 'v' + (typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '')));
@@ -56,7 +59,7 @@ export function makeScreens(root, api) {
       const n = i + 1, row = progress.stage(n), can = dark ? !!row : progress.open(n);
       const b = press(h('button', 'v-stage-card' + (can ? '' : ' locked') + (!dark && n === progress.next && !row ? ' next' : ''), strip(n), h('b', 'v-no', String(n)),
         h('span', 'v-stage-in', h('b', 'v-name', st.name), h('small', '', !can ? dark ? T.nightLocked : T.locked : dark ? NIGHT[i] : st.brief[1]), can && !dark && threatRow(st)),
-        can ? h('span', 'v-stage-end', dark ? h('span', 'v-moon' + (progress.night(n) ? ' on' : ''), pic(glyph('moon'))) : medalRow(row?.medals), !dark && row && h('small', '', T.best(row.best)), !dark && progress.night(n) && h('span', 'v-moon on small', pic(glyph('moon')))) : pic(glyph('lock'), 'v-lock')),
+        can ? h('span', 'v-stage-end', dark ? h('span', 'v-moon' + (progress.night(n) ? ' on' : ''), pic(glyph('moon'))) : medalRow(row?.medals), !dark && row && h('small', '', row.best > 0 ? T.best(row.best) : T.later), !dark && progress.night(n) && h('span', 'v-moon on small', pic(glyph('moon')))) : pic(glyph('lock'), 'v-lock')),
       guard(() => { if (can) go(dark ? 'night' : 'play', n); }));
       if (!can) b.setAttribute('aria-disabled', 'true');
       b.dataset.stage = n; list.append(b);
@@ -67,20 +70,26 @@ export function makeScreens(root, api) {
     open('stages', T.stages, h('header', 'v-panel-head', button('', title, 'icon back', pic(glyph('back'))), h('h2', '', T.stages), h('span', 'v-gap'), moon), dark && h('p', 'v-sub', T.nightSub), list);
     node.classList.toggle('dark', dark); node.querySelector('.back').setAttribute('aria-label', T.back);
   }
-  // 도감 (D5): the eighteen finales. What was never seen is a black shape and its partner's name.
+  // 도감 (D5): the eighteen finales, two under each tower's name. Every page says what its finale does and what the partner adds, built or not: the book is
+  // where a combination is planned. One that was never built keeps a dim drawing.
   function book() {
-    const ids = Object.keys(FORMS).filter(id => FORMS[id].stage === 3), grid = h('div', 'v-book'), more = h('div', 'v-book-more'), marks = how => h('span', 'v-book-marks', h('i', how >= 1 ? 'on' : ''), h('i', how >= 2 ? 'on pair' : 'pair'));
+    const ids = Object.keys(FORMS).filter(id => FORMS[id].stage === 3), grid = h('div', 'v-book'), more = h('div', 'v-book-more'), pages = [], marks = how => h('span', 'v-book-marks', h('i', how >= 1 ? 'on' : ''), h('i', how >= 2 ? 'on pair' : 'pair'));
     const tell = id => {
       page = id; const f = FORMS[id], how = progress.seen(id);
-      for (const c of grid.children) { flag(c, 'on', c.dataset.form === id); c.setAttribute('aria-pressed', String(c.dataset.form === id)); }
-      more.replaceChildren(h('b', 'v-name', how ? f.name : nameOfFamily(f.family) + '의 끝'), how ? h('p', '', f.desc) : h('p', '', T.unseen), h('p', how >= 2 ? 'v-pair on' : 'v-pair', pic(glyph('link')), T.partner + ' ' + nameOfFamily(f.partner) + (how >= 2 ? '. ' + f.reso : '')),
-        h('p', 'v-book-legend', h('span', how >= 1 ? 'on' : '', h('i', 'on'), T.built), h('span', how >= 2 ? 'on' : '', h('i', 'on pair'), T.paired)));
+      for (const c of pages) { flag(c, 'on', c.dataset.form === id); c.setAttribute('aria-pressed', String(c.dataset.form === id)); }
+      more.replaceChildren(h('header', '', h('b', 'v-name', f.name), h('small', '', nameOfFamily(f.family) + ' → ' + FORMS[f.from].name + ' → ' + f.name)), h('p', '', f.desc),
+        h('p', 'v-pair' + (how >= 2 ? ' on' : ''), pic(glyph('link')), h('span', '', h('b', '', T.partner + ' ' + nameOfFamily(f.partner)), ' ', f.reso)),
+        how ? h('p', 'v-book-legend', h('span', 'on', h('i', 'on'), T.built), h('span', how >= 2 ? 'on' : '', h('i', how >= 2 ? 'on pair' : ''), how >= 2 ? T.paired : T.unpaired)) : h('p', 'v-book-legend', T.unseen));
     };
-    for (const id of ids) {
-      const f = FORMS[id], how = progress.seen(id), b = press(h('button', 'v-page' + (how ? '' : ' unseen'), pic(towerArt(f.family, id)), h('b', '', how ? f.name : T.partner + ' ' + nameOfFamily(f.partner)), marks(how)), () => tell(id));
-      b.dataset.form = id; b.setAttribute('aria-label', how ? f.name : T.unseen + '. ' + T.partner + ' ' + nameOfFamily(f.partner)); grid.append(b);
+    for (const family of FAMILY_ORDER) {
+      const row = h('span', 'v-pair-row');
+      for (const id of ids.filter(id => FORMS[id].family === family)) {
+        const how = progress.seen(id), b = press(h('button', 'v-page' + (how ? '' : ' unseen'), pic(towerArt(family, id)), marks(how)), () => tell(id));
+        b.dataset.form = id; b.setAttribute('aria-label', FORMS[id].name + (how ? '' : '. ' + T.unseen)); pages.push(b); row.append(b);
+      }
+      grid.append(h('section', 'v-shelf', h('h3', '', nameOfFamily(family)), row));
     }
-    open('book', T.book, h('header', 'v-panel-head', button('', title, 'icon back', pic(glyph('back'))), h('h2', '', T.book), h('span', 'v-gap'), h('small', '', progress.finales + '/' + ids.length)), grid, more);
+    open('book', T.book, h('header', 'v-panel-head', button('', title, 'icon back', pic(glyph('back'))), h('h2', '', T.book), h('span', 'v-gap'), h('small', '', progress.finales + '/' + ids.length)), h('div', 'v-shelves', grid), more);
     node.querySelector('.back').setAttribute('aria-label', T.back); tell(page && ids.includes(page) ? page : ids.find(id => progress.seen(id)) ?? ids[0]);
   }
   // ---- in a run
@@ -98,23 +107,34 @@ export function makeScreens(root, api) {
   // What the animals of a card would carry off if every one got home: the price of a bad answer, in the barn's own numbers.
   const stake = list => list.reduce((n, x) => n + (V5_RULES.sacks[x.enemy] ?? 0) * (x.count ?? 0) * (x.crown ? 2 : 1), 0);
   const herd = (list, road = true) => list.map(x => h('span', 'v-herd', face(x.enemy, null, x.crown ? 'crown' : ''), h('b', '', (x.crown && road ? '왕관 쓴 ' : '') + enemyWord(x.enemy) + ' ' + native(x.count ?? 0) + ' 마리'), road && x.path && h('small', '', roadWord(x.path) + '쪽 길')));
+  // A choice that cannot be taken back takes two taps on its own bar: the card around it is only read.
+  function firm(word, sure, fn) {
+    let at = 0; // when the first tap landed: its own double tap is not the second one
+    const say = h('span', '', word), b = press(h('button', 'v-deal-take', say), guard(e => {
+      if (at) { if (e.detail === 0 || e.timeStamp - at > GUARD) fn(); return; }
+      for (const o of node.querySelectorAll('.v-deal-take')) o._calm();
+      at = e.timeStamp; flag(b, 'sure', true); say.textContent = sure;
+    }, FIRM));
+    b._calm = () => { at = 0; flag(b, 'sure', false); say.textContent = word; };
+    return b;
+  }
   // One of two cards. options: [{name, desc, enemies: [{enemy, count, path}], dueWave, reward: {acorns}}]. The pines (kind 'pines') carry a side each.
   function risk(offer, onPick) {
     const options = offer?.options ?? offer ?? []; let done = false;
-    const pick = (i, side) => guard(() => { if (done) return; done = true; if (onPick(i, side) === false) done = false; });
-    if (offer?.kind === 'pines') { pines(offer, pick); return; }
+    const take = (i, side) => { if (done) return; done = true; if (onPick(i, side) === false) done = false; }, pick = i => guard(() => take(i), FIRM);
+    if (offer?.kind === 'pines') { pines(offer, take); return; }
     const later = options.some(o => o.dueWave), plain = o => !o.enemies?.length && !rewardWord(o.reward);
     const cards = options.map((o, i) => plain(o) ? press(h('button', 'v-risk-card safe', h('b', '', T.safe), h('small', '', T.safeText)), pick(i))
-      : press(h('button', 'v-risk-card hot',
+      : h('div', 'v-risk-card hot',
         h('span', 'v-deal now', h('small', '', T.nowWord), h('span', 'v-deal-pay', pic(glyph(o.reward?.acorns ? 'acorn' : 'up')), h('b', '', o.reward?.acorns ? '+' + won(o.reward.acorns) : rewardWord(o.reward)))),
         h('span', 'v-deal later', h('small', '', o.dueWave ? o.dueWave + '웨이브에 더 온다' : '이번 웨이브에 더 온다'), ...herd(o.enemies ?? []), h('em', '', T.bite(stake(o.enemies ?? [])))),
-        h('span', 'v-deal-take', T.take)), pick(i)));
+        firm(T.take, T.takeSure, () => take(i))));
     cards.sort((a, b) => Number(b.classList.contains('hot')) - Number(a.classList.contains('hot')));
     open('risk', T.risk, h('h2', '', later ? T.risk : T.riskOld), h('p', 'v-sub', T.riskSub), h('div', 'v-risk-cards', ...cards));
   }
-  function pines(offer, pick) {
-    const cards = offer.options.map((o, i) => press(h('button', 'v-risk-card pine', h('span', 'v-pine-head', pic(glyph('pines')), h('b', 'v-name', roadWord(o.side) + '쪽을 막는다')),
-      h('small', '', T.pinesMove), h('span', 'v-herds', ...herd(o.enemies ?? [], false))), pick(i, o.side)));
+  function pines(offer, take) {
+    const cards = offer.options.map((o, i) => h('div', 'v-risk-card pine', h('span', 'v-pine-head', pic(glyph('pines')), h('b', 'v-name', roadWord(o.side) + '쪽을 막는다')),
+      h('small', '', T.pinesMove), h('span', 'v-herds', ...herd(o.enemies ?? [], false)), firm(T.fell, T.fellSure, () => take(i, o.side))));
     open('risk', T.pines, h('h2', '', T.pines), h('p', 'v-sub', T.pinesSub), h('div', 'v-risk-cards', ...cards), h('p', 'v-foot-note', T.birds));
   }
   function rewardWord(r) {
@@ -131,7 +151,7 @@ export function makeScreens(root, api) {
     rule = note;
     open('pause', T.paused, h('h2', '', T.paused), rule ? h('p', 'v-brief-new night', pic(glyph('moon')), rule) : null, button(T.goOn, () => go('resume'), 'main'), toggles(), h('div', 'v-row', button(T.again, () => sure(T.again, 'again'), 'quiet'), button(T.leave, () => sure(T.leave, 'stages'), 'quiet')));
   }
-  function sure(name, action) { open('sure', name, h('h2', '', name), h('p', 'v-sub', '이 판은 여기서 끝난다'), button(name, () => go(action), 'danger'), button(T.back, () => pause(), 'quiet')); }
+  function sure(name, action) { open('sure', name, h('h2', '', name), h('p', 'v-sub', action === 'stages' && progress.run ? T.keptRun : T.lostRun), button(name, () => go(action), 'danger'), button(T.back, () => pause(), 'quiet')); }
   // D1: why, what was left unused, how much of the leader was left; where the thieves got past; and the way back in, two taps from the loss.
   function lost(s, tally, { map = null, retry = null } = {}) {
     const lines = lossLines(tally, s.loss, s.set), at = s.loss?.at ?? tally.at ?? null, drawing = roadMap(map, { at, open: s.openPaths });

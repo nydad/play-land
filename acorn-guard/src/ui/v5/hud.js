@@ -2,7 +2,7 @@
 // place while one is on the field, and the hero's two skills at the lower right. What just happened is said by banner.js.
 import { h, pic, press, label, visible, flag, won, rebuild } from './dom.js';
 import { glyph, animalArt } from './glyphs.js';
-import { T, STAGES, MOVE, PHASE_MARKS, alone, enemyWord, roadWord } from './text.js';
+import { T, STAGES, MOVE, PHASE_MARKS, alone, enemyWord, is, roadWord } from './text.js';
 import { formName, nameOfFamily } from './recipes.js';
 import { V5_STAGES } from '../../data/v5/stages.js';
 import { roadColor } from '../../data/road-cues.js';
@@ -16,7 +16,7 @@ export function face(id, count = null, cls = '') {
   if (count != null) n.append(h('b', '', String(count)));
   return n;
 }
-export function makeHud(root, { onPause, onCall, onHoney, onLog }) {
+export function makeHud(root, { onPause, onCall, onHoney, onLog, onLook }) {
   const acorns = h('b'), stage = h('b', 'v-stage'), pips = h('span', 'v-pips'), wave = h('small'), barn = h('b'), barnFill = h('i');
   const wallet = h('div', 'v-acorns', pic(glyph('acorn')), acorns), house = h('div', 'v-barn', pic(glyph('barn')), h('span', 'v-barn-in', barn, h('span', 'v-bar', barnFill)));
   wallet.setAttribute('role', 'group'); wallet.setAttribute('aria-label', '도토리'); house.setAttribute('role', 'group'); house.setAttribute('aria-label', '곳간');
@@ -37,7 +37,8 @@ export function makeHud(root, { onPause, onCall, onHoney, onLog }) {
     n.setAttribute('aria-keyshortcuts', key); n._name = name; n._secs = secs; return n;
   };
   const honey = skill('honey', T.honey, 'F', onHoney), log = skill('log', T.log, 'Space', onLog);
-  const skills = h('div', 'v-skills', honey, log);
+  const look = press(h('button', 'v-look', pic(glyph('map'))), onLook); look.setAttribute('aria-label', T.overview); look.setAttribute('aria-keyshortcuts', 'V');
+  const skills = h('div', 'v-skills', look, honey, log);
   root.append(top, next, boss, skills);
   let shown = NaN, honeyMax = 1;
   const tells = new Map(); // leader id -> { text, names, until, span, goal } (bossTell), on the sim's own clock: a slowed moment keeps its warning
@@ -75,7 +76,7 @@ export function makeHud(root, { onPause, onCall, onHoney, onLog }) {
       // (s.bosses is the bar's own short row: how long he lies open is on the animal.)
       const him = s.enemies.find(o => o.id === e.id) ?? e, openT = him.openT ?? 0, open = openT > 0, tell = tells.get(e.id), on = tell && tell.until > s.t;
       flag(b.n, 'open', open); flag(b.n, 'warn', !open && !!on);
-      label(b.tell, open ? '지금 ×1.5 · ' + Math.ceil(openT) + '초' : on ? tell.text + (tell.names.length ? ' · ' + (live.length > 1 ? '초소 ' + alone(tell.names.length) : tell.names.join(', ')) : '') :
+      label(b.tell, open ? '지금 ×1.5 · ' + Math.ceil(openT) + '초' : on ? tell.text + (tell.names.length ? '. ' + is(live.length > 1 || tell.names.length > 2 ? '초소 ' + alone(tell.names.length) : tell.names.join(', ')) + ' 멈춘다' : '') :
         him.grounded && e.type === 'crowking' ? MOVE.perch.sat(s.set?.kind === 'rock' && s.set.state === 'ready') : '');
       // The fence holds if this much of him goes before the third blow: a brass notch to reach, for as long as he rams.
       visible(b.goal, !!(on && tell.goal != null)); if (on && tell.goal != null) b.goal.style.left = tell.goal * 100 + '%';

@@ -30,7 +30,7 @@ const END = { won: { word: 1.6, card: 2.9, skip: .6 }, last: { word: 2.6, card: 
 const LOST_TOGETHER = 1.5, DOORSTEP_REST = 8;
 const FIRST_SITES = ['A', 'B', 'C'];
 
-export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim, worldToScreen, onPreview, onSideShift, isBot = () => false, disabled = false }) {
+export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim, worldToScreen, onPreview, onSideShift, onOverview, isBot = () => false, disabled = false }) {
   const layer = h('div', 'v-root'); layer.hidden = true;
   const game = h('div', 'v-game'), joy = h('div', 'v-joy', h('i')); joy.hidden = true; game.hidden = true;
   layer.append(game); root.append(layer);
@@ -54,8 +54,13 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
   const say = (title, line = '', tone = '', seconds = 2.2) => v5Banner({ grade: 1, title, line, tone, ms: seconds * 1000 });
   const lesson = (id, once = false) => { if (!progress.wasTold(id)) v5Banner({ grade: 1, lesson: true, once, key: 'lesson-' + id, title: LESSONS[id][0], line: LESSONS[id][1], ms: 3400, onShow: () => progress.told(id) }); };
 
-  const hud = makeHud(game, { onPause: () => onMenu({ action: 'pause' }), onCall: call, onHoney: honey, onLog: () => command({ type: 'ult' }) });
+  const hud = makeHud(game, { onPause: () => onMenu({ action: 'pause' }), onCall: call, onHoney: honey, onLog: () => command({ type: 'ult' }), onLook: () => overview(true) });
   const world = makeWorldLayer(game, worldToScreen);
+  // The whole board at a glance, the field slowed as under the sheet. A tap anywhere, or a push of the stick, goes back to the hero.
+  let wide = false;
+  const wideNote = h('p', 'v-wide-note', T.overviewSub); game.append(wideNote);
+  function overview(on) { if (wide === !!on) return; wide = !!on; if (wide) { closeSheet(); input.clear(); } flag(game, 'wide', wide); onOverview?.(wide); }
+  addEventListener('pointerdown', () => { if (wide) overview(false); }, true);
   const banner = makeBanner(layer, (x, y, z) => worldToScreen(x, y, z));
   const peekBody = h('span', 'v-peek-in'), peek = press(h('button', 'v-peek', peekBody), () => { if (tapTime() - closedAt > 600) openSheet(); }); peek.hidden = true; game.append(peek);
   const sheet = makeSheet(game, { getSim, getState: state, onReject: reject, onPreview: preview,
@@ -65,6 +70,16 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
   game.append(joy);
   const screens = makeScreens(layer, { progress, settings, setting: onSetting, go });
   const input = makeInput(joy, () => !active || !playing || paused || !!screens.screen, shortcut, e => { if (active) screens.key(e); }, () => {});
+
+  // A thumb that rests on the open sheet still moves the hero: a drag that is not a scroll closes the sheet and becomes the stick.
+  let touch = null;
+  sheet.node.addEventListener('pointerdown', e => { touch = { id: e.pointerId, x: e.clientX, y: e.clientY, list: sheet.scrolls && !!e.target.closest('.v-sheet-body') }; });
+  sheet.node.addEventListener('pointermove', e => {
+    if (!touch || e.pointerId !== touch.id || !sheet.open) return;
+    const dx = e.clientX - touch.x, dy = e.clientY - touch.y; if (Math.hypot(dx, dy) < 24 || touch.list && Math.abs(dy) > Math.abs(dx)) return;
+    const { x, y } = touch; touch = null; dismissed = sheet.plotId; closeSheet(); input.grab(e, x, y, layer);
+  });
+  for (const type of ['pointerup', 'pointercancel']) sheet.node.addEventListener(type, () => { touch = null; });
 
   function command(cmd, quiet = false) {
     if (paused || !playing) return { ok: false, reason: 'phase' };
@@ -102,8 +117,9 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
       case 'Enter': if (sheet.open) sheet.confirm(); else if (site != null) openSheet(); else call(); break;
       case 'KeyN': call(); break;
       case 'KeyF': honey(); break;
+      case 'KeyV': overview(!wide); break;
       case 'Space': command({ type: 'ult' }); break;
-      case 'Escape': if (sheet.open) { dismissed = sheet.plotId; closeSheet(); } else onMenu({ action: 'pause' }); break;
+      case 'Escape': if (wide) overview(false); else if (sheet.open) { dismissed = sheet.plotId; closeSheet(); } else onMenu({ action: 'pause' }); break;
       case 'KeyP': onMenu({ action: 'pause' }); break;
     }
   }
@@ -111,6 +127,8 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
   function go(what, n) {
     switch (what) {
       case 'play': launch({}, { stage: n }); break;
+      // The page was thrown away or left in the middle of a run: on from its last breather.
+      case 'continue': { const r = progress.run; if (r) launch({ vary: r.vary, night: r.night, resumed: true, retry: true }, { stage: r.stage, seed: r.data.v5.seed, resume: r.data }); break; }
       case 'night': launch({ vary: change(), night: true }, { stage: n }); break;
       // The same board again: it is what was just learned. Last try's towers stand on it as shadows until the first wave.
       case 'again': launch({ ...session, resumed: false, retry: true, ghosts: ghostsOf(state()) }, { same: true }); break;
@@ -126,12 +144,14 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
   // D2: a stage that was won comes back changed. The sim deals from (seed, stage, vary); 0 is the first board.
   const change = () => { const k = 1 + Math.floor(Math.random() * 6); return k === session.vary ? k % 6 + 1 : k; };
   const ghostsOf = s => over && s?.phase === 'lost' ? s.towers.map(t => ({ plotId: t.plotId, type: t.type, form: t.form ?? null })) : [];
-  function launch(next, message) { coming = { ...PLAIN, ...next }; skipBrief = coming.retry; onMenu({ action: 'v5', stage, vary: coming.vary, night: coming.night, ...message }); }
+  function launch(next, message) { progress.dropRun(); coming = { ...PLAIN, ...next }; skipBrief = coming.retry; onMenu({ action: 'v5', stage, vary: coming.vary, night: coming.night, ...message }); }
   function reset(s) {
     ending = null; back = null; delayed = []; lost = { at: -9, sum: 0, count: 0 }; doorstepAt = -99; due = null; flag(game, 'ending', false); banner.clear();
     gen = s.gen; simRef = getSim(); stage = stageOf(s); over = false; risking = false; site = null; still = 0; dismissed = null; lastBarn = s.barn.hp; lastMoney = NaN;
-    tally.reset(); hud.reset(); world.reset(); closeSheet(); input.clear(); hudAt = sheetAt = 0; peekKey = ''; peek.hidden = true;
+    tally.reset(); hud.reset(); world.reset(); overview(false); closeSheet(); input.clear(); if (session.resumed) keep(s); hudAt = sheetAt = 0; peekKey = ''; peek.hidden = true;
   }
+  // The last breather is written down, so a page the phone threw away can go on from it.
+  function keep(s) { const p = !isBot() && !s.run?.practice && getSim().retryPoint?.(); if (p) progress.keepRun({ stage: stageOf(s), vary: s.vary ?? 0, night: !!s.night, wave: p.wave, data: p.data }); }
   // A retry has read the briefing already.
   function begin(s) { if (isBot()) return; if (skipBrief) { skipBrief = false; onCommand({ type: 'skipIntro' }); } else if (s.phase === 'chapterIntro' && !screens.screen) {
     screens.brief(stage, s);
@@ -139,12 +159,12 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
   } }
   // The run is over: the field has its moment first (the view's camera), then the word, then the card from below.
   function finish(s) {
-    if (over) return; over = true; closeSheet(); input.clear(); peek.hidden = true; delayed = []; banner.clear(); flag(game, 'ending', true);
+    if (over) return; over = true; overview(false); closeSheet(); input.clear(); peek.hidden = true; delayed = []; banner.clear(); flag(game, 'ending', true);
     const won = s.phase !== 'lost', counts = tally.end(s, simRef), plan = reduced.matches || isBot() ? END.still : won ? stage === 5 && !session.night ? END.last : END.won : END.lost;
     let show;
     if (!won) { back = getSim().retryPoint?.() ?? null; show = () => screens.lost(s, counts, { map: getSim()?.map ?? s.map, retry: back }); }
     else {
-      const night = !!s.night, real = !s.run?.practice, first = real && !night && !progress.stage(stage), medals = tally.medals(s, session.resumed);
+      progress.dropRun(); const night = !!s.night, real = !s.run?.practice, first = real && !night && !progress.stage(stage), medals = tally.medals(s, session.resumed);
       const moon = night && real && !session.resumed && progress.winNight(stage), fresh = night || !real ? [false, false, false] : progress.win(stage, session.resumed ? 0 : 100 * s.barn.hp / s.barn.maxHp, medals);
       show = () => screens.won(s, stage, counts, medals, fresh, { night, moon, resumed: session.resumed, first });
     }
@@ -161,7 +181,7 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
   function offerRisk(offer) {
     if (risking || !offer?.options?.length) return;
     if (isBot()) { const side = offer.options[0].side; onCommand(side ? { type: 'fell', side } : { type: 'risk', pick: 0 }); return; }
-    risking = true; closeSheet(); input.clear(); due = offer.options.find(o => o.dueWave)?.dueWave ?? null;
+    risking = true; overview(false); closeSheet(); input.clear(); due = offer.options.find(o => o.dueWave)?.dueWave ?? null;
     screens.risk(offer, (pick, side) => { const a = onCommand(side ? { type: 'fell', side } : { type: 'risk', pick }); if (a?.ok === false) { reject(a.reason); return false; } risking = false; screens.close(); return true; });
   }
 
@@ -190,6 +210,7 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
         case 'riskOffer': offerRisk(s.risk ?? e); break;
         case 'riskTaken': risking = false; if (screens.screen === 'risk') screens.close(); break;
         case 'honeyReady': buzz(BUZZ.tap); break;
+        case 'breather': keep(s); break;
       }
       v5Banner(momentOf(e, s, ctx));
     }
@@ -213,6 +234,8 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
   }
   // A moment that waits for the view's own beat (the flash of an evolution).
   function later(dt) { if (!delayed.length) return; const ready = delayed.filter(d => (d.left -= dt) <= 0); if (ready.length) { delayed = delayed.filter(d => d.left > 0); for (const d of ready) v5Banner(d.entry); } }
+  // An empty site opens its sheet by itself only when nothing is on the field and something can be bought; otherwise its strip waits for a tap.
+  const calm = (s, sim) => !s.enemies.some(e => e.hp > 0) && (sim.buildOptions(site) ?? []).some(o => o.cost <= s.money);
   // The first minute of the first stage (E2): two towers on the three sites by the first bend.
   function guided(s) { if (stage !== 1 || s.phase !== 'build' || s.towers.length >= 2 || progress.stage(1) || session.retry) return false; lesson('first'); return true; }
   function update(s, dt) {
@@ -232,8 +255,8 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     // What was just rolled is watched, not built over: its sheet waits until he has stepped off and come back.
     if (rolling && s.set?.state !== rolling) { if (s.set?.state === 'rolling' || s.set?.state === 'gone') { dismissed = site; closeSheet(); } }
     rolling = s.set?.state;
-    const moving = Math.hypot(input.move.x, input.move.z) > .05; still = moving ? 0 : still + dt;
-    if (site != null && !sheet.open && !paused && !isBot() && !screens.screen && dismissed !== site && still > SETTLE && !towerAt(s, site) && (plotOf(s, site)?.open !== false || ROLL[plotOf(s, site)?.shut] && s.set?.state === 'ready')) openSheet();
+    const moving = Math.hypot(input.move.x, input.move.z) > .05; if (moving && wide) overview(false); still = moving ? 0 : still + dt;
+    if (site != null && !sheet.open && !paused && !isBot() && !screens.screen && dismissed !== site && still > SETTLE && !towerAt(s, site) && (plotOf(s, site)?.open !== false && calm(s, sim) || ROLL[plotOf(s, site)?.shut] && s.set?.state === 'ready')) openSheet();
     if (clock >= hudAt) { hudAt = clock + .1; hud.refresh(s); world.mark(s, sim, sheet, { sites: guided(s) ? FIRST_SITES : [], last: s.phase === 'build' || (s.wave.latestIndex ?? -1) < 0 || session.resumed && s.phase !== 'wave' ? session.ghosts : [] }); drawPeek(s, sim); }
     if (sheet.open && clock >= sheetAt) { sheetAt = clock + .15; sheet.refresh(s, sim); }
     if (lastBarn != null && s.barn.hp > lastBarn + .01) hud.gain();
@@ -241,7 +264,7 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     // A card over the field holds the news back.
     const covered = !!screens.screen; flag(banner.node, 'muted', covered);
     if (!covered) { later(dt); flag(game, 'naming', banner.tick(dt)?.grade === 3); } hud.tick(s, dt);
-    if (!paused) world.frame(s, layer.clientWidth, layer.clientHeight, box);
+    if (!paused) world.frame(s, layer.clientWidth, layer.clientHeight, box, !covered && banner.now?.grade >= 2 ? box.top + 100 : 0);
   }
   function measure() {
     if (!active || !playing) return;
@@ -253,11 +276,12 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
   return {
     move: input.move, progress,
     get active() { return active; }, get screen() { return screens.screen; }, get stage() { return stage; },
+    get wide() { return wide; },
     // The run's speed: the sheet slows it, a waiting choice stops it. It eases, so opening the sheet does not jerk.
     timeScale(dt = .016) {
       if (!active || !playing) return 1;
       if (risking) return pace = 0;
-      const want = sheet.open ? SHEET_PACE : 1; pace += (want - pace) * Math.min(1, dt * 14); if (Math.abs(want - pace) < .01) pace = want; flag(game, 'slow', want < 1); return pace;
+      const want = sheet.open || wide ? SHEET_PACE : 1; pace += (want - pace) * Math.min(1, dt * 14); if (Math.abs(want - pace) < .01) pace = want; flag(game, 'slow', want < 1); return pace;
     },
     // { grade, title, line, tone, ms }: the one text channel of the field (V5-DIRECTION I). True when it is up or waits its turn.
     v5Banner,
@@ -266,7 +290,7 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     showTitle(to = 'title') { playing = false; session = PLAIN; ending = null; banner.clear(); paused = false; simRef = null; show(true); game.hidden = true; closeSheet(); progress.reload(); to === 'stages' ? screens.stages() : screens.title(); },
     start() { session = coming ?? PLAIN; coming = null; show(true); playing = true; paused = false; pace = 1; screens.close(); game.hidden = false; },
     leave() { playing = false; screens.close(); show(false); },
-    setPaused(on) { if (!playing || paused === !!on) return; paused = !!on; if (paused) { input.clear(); if (!screens.screen) screens.pause(state()?.night ? NIGHT[stage - 1] : ''); } else if (screens.screen === 'pause' || screens.screen === 'sure') screens.close(); },
+    setPaused(on) { if (!playing || paused === !!on) return; paused = !!on; if (paused) { overview(false); input.clear(); if (!screens.screen) screens.pause(state()?.night ? NIGHT[stage - 1] : ''); } else if (screens.screen === 'pause' || screens.screen === 'sure') screens.close(); },
     handle, update,
     measure() { const now = performance.now(); if (now - measured < 200) return; measured = now; measure(); },
     say, reject, session: () => session,

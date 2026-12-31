@@ -83,6 +83,7 @@ function boot() {
     worldToScreen: (x, y, z) => view?.worldToScreen(x, y, z),
     onPreview(card) { if (view?.setPlan) view.setPlan(card); else view?.setBuildPreview(card?.plotId ?? null, card?.range ?? 0, card?.family ?? null); redraw = true; },
     onSideShift(px) { view?.setSideShift(px); },
+    onOverview(on) { view?.setOverview(on, sim?.state.openPaths ?? null); redraw = true; },
   });
   if (TRIAL !== 'v5') ui.setLogo('./logo.webp'); // the v5 trial has no old title
   const saves = createSaveStore({
@@ -224,13 +225,17 @@ function boot() {
   }
   // 5.0.0: one stage of the v5 campaign, one run. What is kept is the stage's medals (ui/v5/progress.js), never the run.
   // message (ui/v5/index.js launch): vary a changed board (0 the first one), night, same the seed of the run before (a loss is tried again on the
-  // same board), resume sim.retryPoint().data. The sim reads what it knows of these.
+  // same board), resume sim.retryPoint().data (from a page that was thrown away: with its seed). The sim reads what it knows of these.
   let v5Seed = 0;
-  function startV5(stage, { vary = 0, night = false, same = false, resume = null } = {}) {
+  function startV5(stage, { vary = 0, night = false, same = false, resume = null, seed: kept = null } = {}) {
     const request = ++startRequest, n = Math.trunc(bounded(stage, 1, 1, 5));
-    if (!same) v5Seed = seed();
-    return enter(createSim({ campaign: 'v5', stage: n, seed: v5Seed, runId: newRunId(), difficulty: 'normal', manualUpgrade: true, nearTowers: true, autoBuild: false, holdIntro: !botSkill,
-      ...(vary && { vary }), ...(night && { night }), ...(resume && { resume }), practice: botRun || dockTouched || speed !== 1 }), request, true);
+    if (kept !== null) v5Seed = kept; else if (!same) v5Seed = seed();
+    let next;
+    try { next = createSim({ campaign: 'v5', stage: n, seed: v5Seed, runId: newRunId(), difficulty: 'normal', manualUpgrade: true, nearTowers: true, autoBuild: false, holdIntro: !botSkill,
+      ...(vary && { vary }), ...(night && { night }), ...(resume && { resume }), practice: botRun || dockTouched || speed !== 1 }); }
+    // A kept run this version cannot read: back to the stages.
+    catch (error) { if (kept === null) throw error; title('stages'); return; }
+    return enter(next, request, true);
   }
   // 3.2.2 관리자 모드 (owner: "admin 모드에 stage를 숫자를 넣어서 그만큼 넘어가는 것도 만들어줘"): a new story run that opens at `stage`
   // on that stage's practice board (the towers, cards and acorns a good run has by then, as ?chapter=N shows), but saved like any run and

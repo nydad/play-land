@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { clothMaterial } from './wind.js';
 
+// 5.0.0 how a blow shows on a body: 0 the old campaigns' white flash; 1 (a v5 board) a brief ember-warm tint, never more than 45%. One uniform for
+// every fur, rig and skinned material: view/index.js useBoard turns it, and at 0 the old pictures are the same to the pixel.
+export const warmFeel = { value: 0 };
+export const HIT_GLSL = 'vec3 hitTone(vec3 c,float k,float w){return mix(mix(c,vec3(1.85,1.79,1.64),k),mix(c,c*1.25+vec3(.42,.2,.07),min(k,1.)*.8),w);}\n';
 // Art can pack several moving pivots into one rigidly skinned mesh. Keep its bone
 // palette and PBR maps intact. The view owns the proxy material and bone texture.
 export function drawPart(scene, node, shadow, hero = false, scenery = null, wind = null, actor = false) {
@@ -8,15 +12,16 @@ export function drawPart(scene, node, shadow, hero = false, scenery = null, wind
     flash = { value: 0 };
   m.onBeforeCompile = (shader) => {
     shader.uniforms.viewFlash = flash;
+    shader.uniforms.warmFeel = warmFeel;
     shader.uniforms.heroRim = { value: hero ? 1 : 0 };
     shader.fragmentShader =
-      'uniform float viewFlash,heroRim;\n' +
+      'uniform float viewFlash,heroRim,warmFeel;\n' + HIT_GLSL +
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `#ifdef STANDARD
         outgoingLight += heroRim * vec3(.11,.30,.46) * pow(1.-abs(dot(normal,normalize(vViewPosition))),2.8);
         #endif
-        outgoingLight=mix(outgoingLight,vec3(1.85,1.79,1.64),viewFlash);
+        outgoingLight=hitTone(outgoingLight,viewFlash,warmFeel);
         #include <opaque_fragment>`,
       );
   };

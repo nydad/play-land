@@ -8,7 +8,7 @@ import { v5effects, ENDINGS, FAMILY_NOTE, TELLS, BLOWS, blowOf } from '../src/au
 import { V5_CUES, V5_SILENT, SET_CUES, leftHome, dangerOf, lookOf, bossTimes } from '../src/audio/v5.js';
 import { levelsOf, V5_SONGS } from '../src/audio/v5-music.js';
 import { V5_FORMS, V5_TOWERS } from '../src/data/v5/towers.js';
-import { createHaptics, V5_HAPTICS } from '../src/audio/haptics.js';
+import { BUZZ, buzz } from '../src/ui/haptics.js';
 
 // 가짜 AudioContext: 시작한 음마다 한 줄.
 function rig(state = 'running') {
@@ -194,9 +194,17 @@ test('an older campaign never meets the v5 sounds and the two scores never play 
     r.audio.handle([{ type: 'coinSpawn' }], old); assert.ok(r.notes.length > 0, 'and keeps its own');
   } finally { r.done(); }
 });
-test('one haptic function: the switch, reduced motion and the strongest beat of a batch', () => {
-  const felt = [], opts = { on: true, reduced: false }, h = createHaptics({ vibrate: p => felt.push(p), now: () => h.t, enabled: () => opts.on, reduced: () => opts.reduced }); h.t = 1000;
-  h.events([{ type: 'resonance', on: true }, { type: 'evolve', level: 3 }, { type: 'set', kind: 'fence', state: 'crack' }]); assert.deepEqual(felt, [V5_HAPTICS.finale]);
-  h.t += 1000; opts.on = false; h.events([{ type: 'lastBell' }]); assert.equal(felt.length, 1);
-  opts.on = true; opts.reduced = true; h.events([{ type: 'lastBell' }]); assert.deepEqual(felt[1], V5_HAPTICS.bell.map((n, i) => i & 1 ? n : Math.ceil(n / 2)));
+test('one haptic function: the switch, reduced motion, and a rare beat over a small one', () => {
+  const felt = [], kept = ['document', 'navigator'].map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
+  Object.defineProperty(globalThis, 'document', { value: { hidden: false }, configurable: true });
+  Object.defineProperty(globalThis, 'navigator', { value: { vibrate: p => felt.push(p) }, configurable: true });
+  try {
+    assert.equal(buzz(BUZZ.bell, false, false, 1000), false, 'the switch is off');
+    assert.ok(buzz(BUZZ.hit, true, false, 2000)); assert.equal(buzz(BUZZ.tap, true, false, 2050), false, 'one in 100 ms');
+    assert.ok(buzz(BUZZ.finale, true, false, 2060), 'a rare beat cuts in');
+    assert.equal(buzz(BUZZ.tap, true, false, 2170), false, 'and is not cut by a small one');
+    assert.ok(buzz(BUZZ.bell, true, true, 4000)); assert.deepEqual(felt.at(-1), BUZZ.bell.map((n, i) => i & 1 ? n : Math.ceil(n / 2)));
+    assert.equal(felt.length, 3);
+  } finally { for (const [k, d] of kept) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; }
+  assert.deepEqual(readdirSync(new URL('../src/audio/', import.meta.url)).filter(f => /haptic/.test(f)), [], 'the screens have the only one');
 });

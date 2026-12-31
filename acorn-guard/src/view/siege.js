@@ -1,11 +1,11 @@
 // 5.0.0 연출 (docs/V5-DIRECTION.md E2-E8, C, G). v5 판에서만 산다: 첫 화면, 진화와 짝, 문턱의 추격, 우두머리의 등장과 예고와 국면과 죽음, 곳간이 위태로울 때,
-// 이김과 짐. 카메라, 느린 시간, 어둠, 큰 글은 모두 director.js에 부탁하고 여기서 바로 쥐지 않는다. 새 층은 없다: fx의 고리, 빛, 연기, 조각을 쓴다.
+// 이김과 짐. 카메라, 느린 시간, 어둠은 모두 director.js에 부탁하고 여기서 바로 쥐지 않는다. 글과 진동은 화면(ui/v5/moments.js)이 같은 사건에서 낸다: 여기는 한 마디도 안 한다.
+// 새 층은 없다: fx의 고리, 빛, 연기, 조각을 쓴다.
 //   event(e, s)  이 사건을 여기서 다 그렸으면 true (index.js가 옛 그림을 건너뛴다)
 //   before(...)  짐승을 그리기 전에, after(...) 그린 뒤에 한 번씩
 import { Director } from './director.js';
 import { SetPieces } from './v5-sets.js';
 import { stageOfMap } from './v5-faces.js';
-import { makeV5Prop } from './v5-props.js';
 import { place } from './instances.js';
 import { V5_FORMS } from '../data/v5/towers.js';
 import { V5_STAGES } from '../data/v5/stages.js';
@@ -16,36 +16,22 @@ import { sampleRoute } from '../sim/world.js';
 const BRASS = 0xffcf6e, BLUE = 0x7fc4e8, EMBER = 0xff6a3c, IVORY = 0xf4e8cd, DARK = 0x140c0b, DUST = 0xb39a78;
 const TAU = Math.PI * 2, clamp = v => v < 0 ? 0 : v > 1 ? 1 : v, ease = v => { const k = clamp(v); return k * k * (3 - 2 * k); };
 export const LOW = 0.3, BARELY = 0.2; // 곳간의 몫: 이 아래로 떨어지면 위태롭고, 웨이브를 이만큼도 못 남기고 버티면 정적이 온다
+const BOSS_SCALE = 1.15; // enemies.js artScale(boss)
 export const DEATH = 1.9, WIN = 2.9, WIN_LAST = 5, LOSS = 2.3;
 
-const batchim = w => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c < 11172 && c % 28 > 0; };
-const is = w => w + (batchim(w) ? '이' : '가'), it = w => w + (batchim(w) ? '을' : '를');
-const nameOf = type => (ENEMIES[type]?.name ?? type).replace(/ 대장$/, '');
-const formOf = id => V5_FORMS[id]?.name ?? '';
-
-// 우두머리마다: 등장의 한 줄, 예고와 국면의 글, 넘어지는 쪽.
-const BOSS = Object.freeze({
-  boar: { line: '멈춘 초소는 손으로 깨운다', tell: { charge: ['멧돼지가 울타리를 받는다', '세 번이면 뚫린다'], ram: ['멧돼지가 울타리를 받는다', '세 번이면 뚫린다'] }, last: '마지막으로 내달린다', size: 1.7 },
-  crowking: { line: '내려앉으면 땅 초소도 친다', tell: { perch: ['까마귀 왕이 내려앉는다'] }, last: '마지막으로 내달린다', size: 1.7 },
-  moleking: { line: '솟을 때만 겨눌 수 있다', tell: { tunnel: ['굴이 흔들린다', '두더지 왕이 거기로 나온다'], burrow: ['굴이 흔들린다', '두더지 왕이 거기로 나온다'] }, open: '머리를 박았다', last: '두더지 왕이 조급해졌다', size: 1.6 },
-  hedgeking: { line: '구를 때는 번개가 듣는다', tell: { quills: ['가시비가 온다'] }, open: '배를 드러냈다', last: '가시비가 온다', size: 1.6 },
-  antking: { line: '서쪽 길로 온다', tell: {}, size: 1.6 },
-  bear: { line: '북쪽 길로 온다', tell: {}, last: '곰이 성났다', size: 2.2 },
-});
-const SET_TEXT = Object.freeze({
-  'fence/crack': ['울타리에 금이 갔다', '큰 놈이 받으면 뚫린다'], 'fence/held': ['울타리가 버텼다'], 'fence/broken': ['울타리가 뚫렸다', '지름길이 열린다'],
-  'rock/ready': ['바위를 굴릴 수 있다'], 'pile/ready': ['더미를 굴릴 수 있다'], 'mound/stir': ['흙이 솟는다'], 'mound/crack': ['다음 웨이브에 여기서도 나온다'], 'mound/open': ['굴이 열렸다'],
-  'pines/creak': ['나무가 삐걱댄다'], 'pines/cleared': ['막힌 길이 열렸다'],
-});
+// 우두머리마다: 발밑 고리의 크기.
+const BOSS = Object.freeze({ boar: 1.7, crowking: 1.7, moleking: 1.6, hedgeking: 1.6, antking: 1.6, bear: 2.2 });
+// 예고가 끝난 뒤 그 몸짓을 얼마나 더 하고 있나 (초). 나머지는 1.1.
+const HELD = Object.freeze({ perch: 6, roll: 5, charge: 2.4, roar: 1.4, column: 1.6, sprint: 99, ram: 0.9 });
 // 이 세션에서 이미 본 것: 다시 할 때는 컷과 소개를 건너뛴다.
 const seen = new Set();
 
 export class Siege {
-  constructor(parts, { calm = false, onText = null } = {}) {
-    // { camera, stage, scenery, terrain, enemies, village, ambient, fx, feel, batches, assets, links, dimmer }
+  constructor(parts, { calm = false } = {}) {
+    // { camera, stage, scenery, terrain, enemies, village, ambient, fx, feel, batches, assets, links, warm }
     Object.assign(this, parts);
     this.calm = calm;
-    this.director = new Director({ calm, onText });
+    this.director = new Director({ calm });
     this.sets = new SetPieces(parts);
     this.tells = [];
     this.fallen = [];
@@ -53,29 +39,26 @@ export class Siege {
     this.demos = [];
     this.beats = [];
     this.lamps = new Float32Array(4).fill(1);
-    this.known = new Map();
+    this.moves = new Map();
     this.at = {};
     this.stage5 = 0;
     this.reset(null);
   }
   get on() { return this.stage5 > 0; }
-  // 결과 카드가 기다릴 초 (0이면 지금 띄워도 된다).
-  endingLeft() { return this.ending ? Math.max(0, this.ending.total - this.ending.t) : 0; }
+  // 결과 카드가 기다릴 초 (0이면 지금 띄워도 된다). 끝이 아직 시작하지 않았으면 (우두머리가 눕는 중이다) Infinity.
+  endingLeft() { return this.pending ? Infinity : this.ending ? Math.max(0, this.ending.total - this.ending.t) : 0; }
   reset(s) {
     this.stage5 = s ? stageOfMap(this.terrain.map, s.stage5) : 0;
     this.director.clear();
-    this.director.silence();
     this.sets?.clear();
-    for (const f of this.fallen) { this.batches.remove(f.rec); if (f.relic) this.batches.remove(f.relic); }
+    for (const f of this.fallen) { this.batches.remove(f.rec); this.batches.remove(f.relic); }
     this.tells.length = this.fallen.length = this.flights.length = this.demos.length = this.beats.length = 0;
-    this.known.clear();
+    this.moves.clear();
     this.lamps.fill(1);
     this.clock = this.low = this.veil = this.hush = this.clearT = this.edge = 0;
     this.clearing = null;
     this.ending = this.pending = this.shade = null;
-    this.lost = null;
     this.opening = false;
-    this.guide = false;
     this.firstKill = false;
     this.camera.cine = null;
     const u = this.scenery.uniforms;
@@ -83,13 +66,13 @@ export class Siege {
     if (this.stage.post?.edge) this.stage.post.edge.w = 0;
     this.ambient.air.snow = this.ambient.air.blaze = 0;
     this.village.quiet = false;
+    this.village.lamps = this.stage5 ? { lamps: 5, flicker: 0 } : null;
     if (!s || !this.stage5) return;
     this.sets.reset(s, this.stage5);
     if (s.phase === 'chapterClear') this.end('win', s, true);
     else if (s.phase === 'lost') this.end('loss', s, true);
   }
   after(seconds, fn) { this.beats.push({ left: seconds, fn }); }
-  say(grade, key, words, more = {}) { return this.director.ask({ grade, key, text: { title: words[0], line: words[1] ?? '', ...more }, ms: more.ms }); }
 
   // ---- 사건 ----
   event(e, s) {
@@ -97,31 +80,29 @@ export class Siege {
     switch (e.type) {
       case 'chapterStart': this.open(s); return true;
       case 'phase':
-        if (e.prev === 'chapterIntro') this.begin(s);
+        if (e.prev === 'chapterIntro') this.begin();
         if (e.phase === 'lost') this.end('loss', s);
         return true;
       case 'evolve': this.evolve(e, s); return false;
       case 'resonance': this.resonance(e, s); return true;
-      case 'thief':
-        if (!this.known.has('thief')) { this.known.set('thief', 1); this.say(1, 'thief', ['도둑이다', '굴에 닿기 전에 잡는다'], { tone: 'bad' }); }
-        return true;
+      case 'thief': this.fx.burst('dust', s.barn.x, 0.4, s.barn.z + 2.2, 4, DUST, 1.3); return true;
       case 'sackBack': this.sackBack(e, s); return true;
-      case 'sackLost': this.sackLost(e, s); return true;
+      case 'sackLost': this.sackLost(e); return true;
       case 'waveStart': if (e.boss) this.foreshadow(e, s); return false;
       case 'waveClear': this.waveClear(s); return false;
       case 'spawn': if (e.boss && !e.decoy) { this.entrance(e, s); return true; } return false;
       case 'bossAbility': return this.ability(e);
-      case 'bossTell': this.tell(e, s); return true;
+      case 'bossTell': this.tell(e); return true;
       case 'bossPhase': this.phase(e, s); return true;
       case 'bossOpen': this.opened(e); return true;
-      case 'bossDown': this.credit(e); return true;
+      case 'bossDown': return true;
       case 'kill':
         if (!this.firstKill) { this.firstKill = true; if (this.stage5 === 1) this.director.ask({ grade: 1, key: 'first', ms: 60, slow: { stop: 45 } }); }
         if (e.boss) { this.down(e, s); return true; }
         return false;
       case 'set': this.setEvent(e, s); return true;
-      case 'rollHit': this.feel.bump(e.bossId ? 0.34 : 0.16); if (e.bossId) this.say(2, 'rollBoss', [this.stage5 === 5 ? '더미가 곰을 덮쳤다' : '바위째 떨어졌다'], { tone: 'good' }); return true;
-      case 'lines': if (e.asleep) this.say(1, 'asleep', ['이은 줄이 없다', '새 능력이 쉰다'], { tone: 'bad' }); return true;
+      case 'rollHit': this.feel.bump(e.bossId != null ? 0.34 : 0.16); return true;
+      case 'lines': return true;
       case 'lastBell': this.bell(s); return true;
       case 'chapterClear': this.pending = { kind: 'win' }; return true;
       case 'lost': return true;
@@ -146,15 +127,11 @@ export class Siege {
     if (mark) shots.push({ x: mark.x, z: mark.z, zoom: 0.72, raise, ms: 800 });
     shots.push({ x: (s.hero.x + s.barn.x) / 2, z: (s.hero.z + s.barn.z) / 2 - 1, zoom: 0.9, raise, ms: 800 });
     this.opening = true;
-    this.director.ask({ grade: 3, key: 'open', camera: { shots, out: 350, force: true },
-      text: this.stage5 === 1 && s.set ? { title: '울타리가 낡았다', line: '', at: 800, ms: 900 } : undefined });
+    this.director.ask({ grade: 3, key: 'open', camera: { shots, out: 350, force: true } });
   }
-  begin(s) {
+  begin() {
     if (this.opening) this.director.cancel('open');
     this.opening = false;
-    if (this.stage5 !== 1 || s.towers.length >= 2) return;
-    this.guide = true;
-    this.say(2, 'guide', ['초소 둘을 세운다'], { ms: 2200 });
   }
   animating() { return this.opening && this.director.playing('open'); }
 
@@ -172,12 +149,9 @@ export class Siege {
   resonance(e, s) {
     const t = s.towers.find(q => q.id === e.towerId), form = V5_FORMS[t?.form];
     if (!t || !form) return;
-    const name = formOf(t.form), mate = this.partner(t, s);
+    const mate = this.partner(t, s);
     this.links.pulse?.(t.plotId, mate?.plotId, e.on);
-    if (!e.on) { this.say(1, 'reso' + t.id, [name + ' 공명 쉼'], { tone: 'bad' }); return; }
-    if (mate) this.after(this.calm ? 0 : 0.5, () => this.fx.ring(t.x, t.z, 1.6, BLUE, 0.28, 0.86, this.top(t)));
-    // 완성형과 함께 오면 그 카드의 셋째 줄이 된다 (ui가 같은 사건에서 읽는다).
-    if (!this.director.playing('evolve' + t.id)) this.say(2, 'reso' + t.id, [name + ' 공명', form.resoText ?? ''], { tone: 'link', ms: 2200, buzz: [18] });
+    if (e.on && mate) this.after(this.calm ? 0 : 0.5, () => this.fx.ring(t.x, t.z, 1.6, BLUE, 0.28, 0.86, this.top(t)));
   }
   partner(t, s) {
     const want = V5_FORMS[t.form]?.partner, links = s.map?.links ?? this.terrain.map.links ?? [];
@@ -223,33 +197,26 @@ export class Siege {
     this.flights.push({ x: e.x, y: y + 1, z: e.z, age: 0, time: chase ? 0.5 : 0.62, big: chase ? 1.5 : 1 });
     this.fx.burst('dust', e.x, y + 0.2, e.z, chase ? 9 : 3, DUST, chase ? 2 : 1.2);
     if (!chase) return;
-    const seenIt = this.camera.project(e.x, 1, e.z).onScreen;
-    const got = this.director.ask({ grade: 2, key: 'chase', every: 8000, ms: 800, slow: { stop: 70, to: 0.3, hold: 220, back: 160 }, text: { title: '문턱에서 잡았다', line: '', tone: 'good', ms: 800, buzz: [15, 40, 35], screen: seenIt } });
+    const got = this.director.ask({ grade: 2, key: 'chase', every: 8000, ms: 800, slow: { stop: 70, to: 0.3, hold: 220, back: 160 } });
     if (got !== 'play') return;
     this.enemies.fling(e.id, m ? Math.atan2(e.x - m.x, e.z - m.z) : 0);
     this.fx.ring(e.x, e.z, 1.9, IVORY, 0.32, 0.84, y + 0.07);
     this.feel.bump(0.3);
   }
-  sackLost(e, s) {
+  sackLost(e) {
     this.fx.burst('dust', e.x, this.terrain.height(e.x, e.z) + 0.3, e.z, 6, DUST, 1.5);
     this.last = { x: e.x, z: e.z, id: e.id, enemy: e.enemy };
     this.feel.bump(0.16);
-    const now = this.clock;
-    if (this.lost && now - this.lost.at < 1.5) {
-      this.lost.sum += e.value; this.lost.at = now;
-      if (this.director.amend('lost', { line: '곳간 -' + Math.round(this.lost.sum) })) return;
-    } else this.lost = { at: now, sum: e.value };
-    this.say(1, 'lost', ['자루를 뺏겼다', '곳간 -' + Math.round(this.lost.sum)], { tone: 'bad', ms: 1500 });
   }
 
   // ---- E6 우두머리 ----
   foreshadow(e, s) {
     const row = V5_STAGES[this.stage5 - 1]?.data.WAVES[0]?.[e.index], g = row?.groups?.find(q => ENEMIES[q.enemy]?.boss);
     const id = g?.pathId ?? g?.path ?? e.paths?.[0], p = this.terrain.routes.get(id)?.points[0];
-    if (p) this.shade = { x: p[0], z: p[1], age: 0, size: BOSS[g?.enemy]?.size ?? 1.7 };
+    if (p) this.shade = { x: p[0], z: p[1], age: 0, size: BOSS[g?.enemy] ?? 1.7 };
   }
   entrance(e, s) {
-    const boss = BOSS[e.enemy] ?? { line: '' }, again = seen.has('boss/' + this.stage5 + e.enemy), fx = this.fx;
+    const again = seen.has('boss/' + this.stage5 + e.enemy), fx = this.fx;
     seen.add('boss/' + this.stage5 + e.enemy);
     this.shade = null;
     const m = this.nearMouth(e), thief = s.enemies.some(q => q.home && q.sack > 0 && m && Math.hypot(q.x - m.x, q.z - m.z) < 10), bear = e.enemy === 'bear';
@@ -257,8 +224,7 @@ export class Siege {
     this.gesture = { id: e.id, type: e.enemy, age: 0, x: e.x, z: e.z, pathId: e.pathId, step: 0 };
     this.director.ask({ grade: 3, key: 'boss' + e.id, ms: again ? 500 : 1100,
       camera: cut ? { ...look, zoom: 0.74, raise: 0.02, in: 260, hold: 520, out: 320 } : undefined,
-      slow: again || bear ? undefined : { to: 0.3, hold: 460, back: 240 },
-      text: { title: nameOf(e.enemy), line: boss.line, tone: 'boss', kind: 'boss', enemy: e.enemy, ms: 1400, face: !cut, buzz: again ? [30] : [30, 90, 30, 90, 60] } });
+      slow: again || bear ? undefined : { to: 0.3, hold: 460, back: 240 } });
     fx.ring(e.x, e.z, 2.6, EMBER, 0.5, 0.88, this.terrain.height(e.x, e.z) + 0.07);
     this.feel.bump(0.3);
   }
@@ -267,17 +233,16 @@ export class Siege {
   gestures(s, dt) {
     const g = this.gesture;
     if (!g) return;
-    const e = this.enemies.find(g.id), fx = this.fx, was = g.age, passed = t => was < t && g.age >= t, rec = this.enemies.bosses.get(g.id);
+    const e = this.enemies.find(g.id), fx = this.fx, was = g.age, passed = t => was < t && g.age >= t;
     g.age += dt;
-    if (!e || g.age > 2.4) { if (rec) rec.rig.root.rotation.x = rec.rig.root.rotation.z = 0; this.gesture = null; return; }
-    const y = this.terrain.height(e.x, e.z), fwdX = Math.sin(e.yaw), fwdZ = Math.cos(e.yaw), root = rec?.rig.root;
-    if (g.type === 'boar') { for (const t of [0.12, 0.42]) if (passed(t)) { fx.burst('dust', e.x - fwdX, y + 0.1, e.z - fwdZ, 9, 0x8f7355, 2.2, true); this.feel.bump(0.2); } if (root) root.rotation.x = 0.09 * Math.max(0, Math.sin(g.age * 10.5)) * (g.age < 0.7 ? 1 : 0); }
+    if (!e || g.age > 2.4) { this.gesture = null; return; }
+    const y = this.terrain.height(e.x, e.z), fwdX = Math.sin(e.yaw), fwdZ = Math.cos(e.yaw);
+    if (g.type === 'boar') { for (const t of [0.12, 0.42]) if (passed(t)) { fx.burst('dust', e.x - fwdX, y + 0.1, e.z - fwdZ, 9, 0x8f7355, 2.2, true); this.feel.bump(0.2); } }
     else if (g.type === 'crowking') { const k = clamp(g.age / 1.1); fx.mark(e.x + fwdX * 5 * (1 - k), y + 0.05, e.z + fwdZ * 5 * (1 - k), 1.2 + 1.6 * k, DARK, 0.75 * (1 - 0.4 * k), 0); }
     else if (g.type === 'moleking' && Math.floor(was * 14) !== Math.floor(g.age * 14) && g.age < 1) { const route = this.terrain.routes.get(e.pathId ?? g.pathId); if (route) { const v = sampleRoute(route, Math.min(4, g.age * 4.4), this.at); fx.burst('dust', v.x, y + 0.2, v.z, 3, 0x7a5c42, 1.6, true); fx.burst('chip', v.x, y + 0.2, v.z, 2, 0x5d4635, 1.8, true); } }
-    else if (g.type === 'hedgeking' && root) { root.rotation.x = g.age < 0.75 ? (1 - g.age / 0.75) * -9.4 : 0; if (passed(0.75)) { fx.burst('dust', e.x, y + 0.2, e.z, 10, DUST, 2.2, true); this.feel.bump(0.25); } }
+    else if (g.type === 'hedgeking') { if (passed(0.75)) { fx.burst('dust', e.x, y + 0.2, e.z, 10, DUST, 2.2, true); this.feel.bump(0.25); } }
     else if (g.type === 'antking' && g.age < 1.6) { const k = ease(g.age / 1.2); for (let i = 0; i < 8; i++) { const side = i % 2 ? 1 : -1, ahead = 1.6 + (i >> 1) * 0.75, off = side * (0.3 + 1.5 * k); this.enemies.body(this.enemies.model('ant'), place(e.x + fwdX * ahead + fwdZ * off, y + 0.04 * Math.abs(Math.sin(g.age * 16 + i)), e.z + fwdZ * ahead - fwdX * off, 0.8, 0.8, 0.8, e.yaw + side * 1.1 * k)); } }
     else if (g.type === 'bear') for (const t of [0.05, 0.55, 1.05]) if (passed(t)) { this.feel.bump(0.35); fx.ring(e.x, e.z, 2.4, DUST, 0.4, 0.86, y + 0.06); fx.burst('dust', e.x, y + 0.1, e.z, 7, DUST, 2, true); }
-    if (rec) this.batches.sync(rec);
   }
   ability(e) {
     if (e.ability === 'intro') return true;
@@ -288,12 +253,20 @@ export class Siege {
     fx.burst('dust', e.x, y, e.z, 8, DUST, 2);
     return true;
   }
-  tell(e, s) {
-    const words = BOSS[e.enemy]?.tell[e.move];
-    if (words) this.say(2, 'tell' + e.move, words, { tone: 'bad', ms: Math.max(1000, (e.t ?? 1) * 1000) });
+  tell(e) {
+    this.moves.set(e.id, { move: e.move, lead: Math.max(0.2, e.t ?? 1), age: 0 });
     this.tells.push({ id: e.id, move: e.move, x: e.x, z: e.z, r: e.r || 1.8, line: lineOf(e), towers: e.towers ?? null, t: Math.max(0.2, e.t ?? 1), age: 0 });
   }
+  // 우두머리 모형이 읽는 몸짓 (enemies.js boss가 부른다): 예고와 그 뒤, 뒤집힘, 국면.
+  pose(e, p) {
+    const m = this.moves.get(e.id), g = this.gesture?.id === e.id ? this.gesture : null;
+    p.move = undefined; p.moveT = 0; p.open = e.openT > 0 ? e.openT : 0; p.phase = e.phase ?? 1; p.down = undefined;
+    if (m) { p.move = m.move; p.moveT = m.age - m.lead; }
+    else if (e.rolling) { p.move = 'roll'; p.moveT = 1; }
+    else if (g) { p.move = { boar: 'charge', crowking: 'perch', moleking: 'tunnel', hedgeking: g.age < 0.75 ? 'roll' : 'roar', antking: 'column', bear: 'roar' }[g.type]; p.moveT = g.type === 'hedgeking' ? 1 : g.age - (g.type === 'bear' ? 0.4 : 1.1); }
+  }
   drawTells(s, dt) {
+    for (const [id, m] of this.moves) if ((m.age += dt) > m.lead + (HELD[m.move] ?? 1.1)) this.moves.delete(id);
     const fx = this.fx;
     let n = 0;
     for (const q of this.tells) {
@@ -342,17 +315,15 @@ export class Siege {
     if (q.move === 'acid') fx.burst('drop', x, y + 0.5, z, 12, 0xb7b25a, 2.4, true);
   }
   phase(e, s) {
-    const row = BOSS[e.enemy], at = this.where(e.id) ?? this.nearMouth(s.hero), y = this.terrain.height(at.x, at.z);
-    if (e.enemy === 'antking') this.known.set('column', e.id);
-    const words = row?.tell[e.move] && !row.last ? row.tell[e.move] : row?.last ? [row.last] : null;
-    this.director.ask({ grade: 2, key: 'phase' + e.id + '/' + e.phase, ms: 700, slow: { stop: 40, to: 0.45, hold: 200, back: 260 }, text: words ? { title: words[0], line: words[1] ?? '', tone: 'bad', ms: 1500, buzz: [30, 60, 30] } : undefined });
+    const at = this.where(e.id) ?? this.nearMouth(s.hero), y = this.terrain.height(at.x, at.z);
+    if (e.move === 'sprint' || e.move === 'roar') this.moves.set(e.id, { move: e.move, lead: 0, age: 0 });
+    this.director.ask({ grade: 2, key: 'phase' + e.id + '/' + e.phase, ms: 700, slow: { stop: 40, to: 0.45, hold: 200, back: 260 } });
     this.fx.ring(at.x, at.z, 3.4, EMBER, 0.6, 0.9, y + 0.07);
     this.fx.burst('smoke', at.x, y + 1.4, at.z, 6, 0x4a3530, 2, true);
     this.feel.bump(0.42);
   }
   opened(e) {
-    const text = BOSS[e.enemy]?.open;
-    if (text) this.say(2, 'open' + e.id, [text], { tone: 'good', ms: Math.min(2200, (e.t ?? 1.5) * 1000) });
+    this.moves.delete(e.id);
     const at = this.where(e.id);
     if (at) { this.fx.burst('dust', at.x, this.terrain.height(at.x, at.z) + 0.2, at.z, 12, DUST, 2.2, true); this.feel.bump(0.3); }
   }
@@ -361,19 +332,11 @@ export class Siege {
     const fx = this.fx, t = this.clock;
     for (const e of s.enemies) {
       if (!e.boss || (e.hidden && !e.revealed)) continue;
-      const rec = this.enemies.bosses.get(e.id), root = rec?.rig.root, y = this.terrain.height(e.x, e.z), size = BOSS[e.type]?.size ?? 1.7;
-      const open = e.openT > 0, tilt = rec ? rec.tilt = (rec.tilt ?? 0) + ((open ? 1 : 0) - (rec.tilt ?? 0)) * (1 - Math.exp(-dt * 9)) : 0;
-      if (root && this.gesture?.id !== e.id && tilt > 0.01) {
-        const back = e.type === 'hedgeking' ? 2.5 : e.type === 'moleking' ? 0.7 : 0.16;
-        root.rotation.x = -back * tilt; root.rotation.z = (e.type === 'hedgeking' ? 0.12 : 0.2) * tilt * Math.sin(t * 7);
-        if (e.type === 'hedgeking') root.position.y += 1.5 * tilt;
-        this.batches.sync(rec);
-      } else if (root && rec.tilted) { root.rotation.x = root.rotation.z = 0; this.batches.sync(rec); }
-      if (rec) rec.tilted = tilt > 0.01;
+      const y = this.terrain.height(e.x, e.z), size = BOSS[e.type] ?? 1.7, open = e.openT > 0;
       if (open) {
         fx.mark(e.x, y + 0.07, e.z, size + 0.3 + 0.12 * Math.sin(t * 9), BRASS, 0.85, 0.9);
         for (let i = 0; i < 3; i++) { const a = t * 4 + i * TAU / 3; fx.pieces.chip.add(place(e.x + 0.8 * Math.cos(a), y + this.enemies.headHeight(e) + 0.4, e.z + 0.8 * Math.sin(a), 0.11, 0.11, 0.11, a), BRASS); }
-      } else if ((e.phase ?? 0) >= 1 || e.hp < e.maxHp * 0.3) {
+      } else if ((e.phase ?? 0) >= 2 || e.hp < e.maxHp * 0.3) {
         // 성난 숨: 콧김과 발밑의 불씨색 가는 고리.
         fx.mark(e.x, y + 0.06, e.z, size + 0.15, EMBER, 0.42 + 0.18 * Math.sin(t * 5), 0.94);
         for (let i = 0; i < 2; i++) { const u = (t * 1.5 + i * 0.5) % 1; fx.cloud(e.x + Math.sin(e.yaw) * (size * 0.7 + 0.8 * u), y + this.enemies.headHeight(e) * 0.75 + 0.5 * u, e.z + Math.cos(e.yaw) * (size * 0.7 + 0.8 * u), 0.14 + 0.3 * u, 0xd9c9b8, 0.5 * (1 - u)); }
@@ -382,50 +345,39 @@ export class Siege {
   }
   down(e, s) {
     const old = this.enemies.find(e.id), rec = this.enemies.takeBoss(e.id, e.enemy), y = this.terrain.height(e.x, e.z), yaw = old?.yaw ?? rec.rig.root.rotation.y;
-    const relic = e.enemy === 'boar' ? this.batches.attach({ root: makeV5Prop('v5tusk'), parts: {} }, 'relic/tusk') : null;
-    const f = { id: e.id, type: e.enemy, x: e.x, y, z: e.z, yaw, rec, relic, age: 0, real: 0, wave: s.wave.latest, lift: rec.rig.root.position.y - y, side: (e.id & 1) ? 1 : -1, scale: rec.rig.root.scale.x, crown: { x: 0, y: this.enemies.headHeight({ type: e.enemy, boss: true, enemy: e.enemy }) || 2, vy: 3.4, vx: 1.5, hops: 0 } };
-    this.fallen.push(f);
+    // 떨어진 왕관이나 부러진 엄니: 두 번 튀고 웨이브 끝까지 거기 있다 (art makeBossTrophy).
+    const key = 'trophy5/' + e.enemy, relic = this.warm.take(key) ?? this.batches.attach(this.assets.rig('makeBossTrophy', e.enemy), key);
+    this.fallen.push({ id: e.id, type: e.enemy, x: e.x, y, z: e.z, yaw, rec, relic, age: 0, wave: s.wave.latest, lift: rec.rig.root.position.y - y, bounce: 0, ask: 0.04 });
     this.tells = this.tells.filter(q => q.id !== e.id);
-    const last = this.known.get('down' + e.id);
-    f.text = { title: it(nameOf(e.enemy)) + ' 눕혔다', line: last ?? '', tone: 'good', ms: 1500, buzz: [90, 40, 30] };
-    if (e.enemy === 'antking') f.text.line = '행렬이 흩어진다';
-    f.ask = 0.04; // 같은 틱의 bossDown이 누가 끝냈는지 알려 줄 틈
+    this.moves.delete(e.id);
     this.feel.bump(0.5);
     this.fx.burst('dust', e.x, y + 0.4, e.z, 14, DUST, 2.6, true);
-  }
-  credit(e) {
-    const name = e.byForm ? formOf(e.byForm) : e.byHero ? '대장' : '', line = name ? is(name) + ' 끝냈다' : '';
-    this.known.set('down' + e.id, line);
-    const f = this.fallen.find(q => q.id === e.id);
-    if (f && line && e.enemy !== 'antking') f.text.line = line;
   }
   corpses(s, dt, realDt) {
     let n = 0;
     for (const f of this.fallen) {
       if (f.ask > 0 && (f.ask -= Math.max(realDt, 0.001)) <= 0) this.director.ask({ grade: 3, key: 'down', ms: DEATH * 1000, camera: { x: f.x, z: f.z, zoom: 0.8, raise: 0.02, in: 200, hold: 900, out: 500 },
-        slow: { stop: 90, to: 0.25, hold: 340, back: 410, long: true }, dim: { to: 0.12, in: 120, hold: 500, out: 500 }, text: f.text });
+        slow: { stop: 90, to: 0.25, hold: 340, back: 410, long: true }, dim: { to: 0.12, in: 120, hold: 500, out: 500 } });
       f.age += dt;
-      if (s.wave.latest !== f.wave || (f.age > 4 && !s.wave.running?.length && s.phase !== 'chapterClear')) { this.batches.remove(f.rec); if (f.relic) this.batches.remove(f.relic); continue; }
+      if (s.wave.latest !== f.wave || (f.age > 4 && !s.wave.running?.length && s.phase !== 'chapterClear')) { this.batches.remove(f.rec); this.batches.remove(f.relic); continue; }
       this.fallen[n++] = f;
       if (f.rec) {
-        const root = f.rec.rig.root, k = clamp(f.age / 0.5), tip = k * k * 1.5 - (f.age > 0.5 ? 0.14 * Math.exp(-(f.age - 0.5) * 6) * Math.abs(Math.sin((f.age - 0.5) * 12)) : 0);
-        const sink = f.age > 3.2 ? (f.age - 3.2) / 1.2 : 0;
-        root.position.set(f.x, f.y + Math.max(0, f.lift) * (1 - k) + 0.55 * Math.sin(Math.min(1, tip / 1.5) * Math.PI / 2) - 2.4 * sink, f.z);
-        root.rotation.set(0, f.yaw, f.side * tip, 'YXZ');
-        if (f.age >= 0.5 && f.age - dt < 0.5) { this.fx.burst('dust', f.x, f.y + 0.2, f.z, 16, DUST, 3, true); this.fx.ring(f.x, f.z, 3.2, DUST, 0.45, 0.85, f.y + 0.06); this.feel.bump(0.5); }
+        const root = f.rec.rig.root, k = clamp(f.age / 0.5), sink = f.age > 3.2 ? (f.age - 3.2) / 1.2 : 0, p = this.enemies.params;
+        root.visible = true;
+        root.position.set(f.x, f.y + Math.max(0, f.lift) * (1 - k) - 2.4 * sink, f.z);
+        root.rotation.y = f.yaw;
+        root.scale.setScalar(BOSS_SCALE);
+        p.speed = 0; p.ability = ''; p.move = undefined; p.open = 0; p.down = f.age; p.hpFrac = 0; p.hitT = 99; p.t = this.clock;
+        f.rec.rig.update(dt, p);
+        p.down = undefined;
+        if (f.age >= 0.62 && f.age - dt < 0.62) { this.fx.burst('dust', f.x, f.y + 0.2, f.z, 16, DUST, 3, true); this.fx.ring(f.x, f.z, 3.2, DUST, 0.45, 0.85, f.y + 0.06); this.feel.bump(0.5); }
         if (sink >= 1) { this.batches.remove(f.rec); f.rec = null; } else this.batches.sync(f.rec);
       }
-      const c = f.crown;
-      if (f.age > 0.12) {
-        if (c.hops < 3) {
-          c.vy -= 13 * dt; c.y += c.vy * dt; c.x += c.vx * dt;
-          if (c.y <= 0) { c.y = 0; c.hops++; c.vy = c.hops === 1 ? 3.1 : 1.7; c.vx *= 0.55; if (c.hops < 3) this.fx.burst('dust', f.x + f.side * -c.x, f.y + 0.05, f.z + 0.5, 3, DUST, 1); else c.y = 0; }
-        }
-        const x = f.x - f.side * (0.4 + c.x), z = f.z + 0.5, roll = c.hops < 3 ? f.age * 7 : 0.34;
-        if (f.relic) { f.relic.rig.root.position.set(x, f.y + c.y, z); f.relic.rig.root.rotation.set(roll, 0.7, 0); this.batches.sync(f.relic); }
-        else this.enemies.crowns.add(place(x, f.y + 0.1 + c.y, z, 1.7, 1.7, 1.7, 0.6, roll, 0.12), 0xffffff);
-        if (c.hops >= 3 && f.age % 2.6 < 0.5) this.fx.glow(x, f.y + 0.45, z, 0.5 * Math.sin((f.age % 2.6) / 0.5 * Math.PI), 0xffe3a0, 0.8);
-      }
+      const root = f.relic.rig.root;
+      root.position.set(f.x, f.y, f.z); root.rotation.y = f.yaw; root.scale.setScalar(BOSS_SCALE);
+      f.relic.rig.update(f.age);
+      this.batches.sync(f.relic);
+      for (const t of [0.62, 1.04]) if (f.age >= t && f.age - dt < t) this.fx.burst('dust', f.x + Math.cos(f.yaw) + 0.6 * Math.sin(f.yaw), f.y + 0.05, f.z - Math.sin(f.yaw) + 0.6 * Math.cos(f.yaw), 3, DUST, 1);
     }
     this.fallen.length = n;
   }
@@ -434,8 +386,8 @@ export class Siege {
   setEvent(e, s) {
     const row = s.set && s.set.kind === e.kind ? { ...s.set, ...e } : e, moved = this.sets.set(row);
     if (!moved) return;
-    const words = SET_TEXT[e.kind + '/' + e.state], big = ['broken', 'held', 'rolling', 'felled', 'open', 'gone'].includes(e.state);
-    if (words) this.director.ask({ grade: big ? 2 : 1, key: 'set/' + e.state, ms: 700, slow: big ? { stop: 50, to: 0.5, hold: 150, back: 200 } : undefined, text: { title: words[0], line: words[1] ?? '', tone: ['held', 'ready', 'cleared'].includes(e.state) ? 'good' : 'bad', ms: 1700 } });
+    const big = ['broken', 'held', 'rolling', 'felled', 'open', 'gone'].includes(e.state);
+    if (big) this.director.ask({ grade: 2, key: 'set/' + e.state, ms: 700, slow: { stop: 50, to: 0.5, hold: 150, back: 200 } });
     const at = this.sets.spot ?? e, y = this.terrain.height(at.x, at.z);
     if (['hit1', 'hit2', 'broken', 'held'].includes(e.state)) { this.feel.bump(e.state === 'broken' ? 0.55 : 0.36); this.fx.burst('plank', at.x, y + 0.8, at.z, e.state === 'broken' ? 14 : 5, 0x7d5c42, 3, true); this.fx.burst('dust', at.x, y + 0.3, at.z, 8, DUST, 2, true); }
     if (e.kind === 'mound' && (e.state === 'crack' || e.state === 'open')) { this.feel.bump(0.3); this.fx.burst('dust', at.x, y + 0.6, at.z, 12, 0x8a6b50, 2.4, true); this.fx.burst('chip', at.x, y + 0.6, at.z, 8, 0x5d4635, 2.6, true); }
@@ -454,7 +406,7 @@ export class Siege {
 
   // ---- E7 곳간 ----
   bell(s) {
-    this.director.ask({ grade: 2, key: 'bell', ms: 1600, slow: { stop: 80 }, text: { title: '마지막 종이 울린다', line: '초소가 모두 깨고 통나무가 찼다. 한 번뿐이다', tone: 'bad', ms: 1600, buzz: [50, 70, 50] } });
+    this.director.ask({ grade: 2, key: 'bell', ms: 1600, slow: { stop: 80 } });
     this.fx.ring(s.barn.x, s.barn.z, 7, BRASS, 0.7, 0.94);
     for (const t of s.towers) this.after(0.1 + 0.05 * Math.hypot(t.x, t.z) / 4, () => this.fx.ring(t.x, t.z, 1.6, BRASS, 0.35, 0.88, this.top(t)));
   }
@@ -463,20 +415,23 @@ export class Siege {
     // 정적 700ms, 등불이 하나씩.
     this.hush = 0.7 + 4 * 0.22;
     this.lamps.fill(0);
-    this.after(0.9, () => this.say(2, 'still', ['아직 남아 있다'], { ms: 1500 }));
   }
   barn(s, dt, realDt) {
     const fx = this.fx, b = s.barn, t = this.clock, share = b.hp / b.maxHp, dying = this.ending?.kind === 'loss';
     const low = share < LOW && b.hp > 0 && !this.ending ? 1 : 0;
     this.low += (low - this.low) * (1 - Math.exp(-realDt * 3));
     if (this.hush > 0) this.hush -= realDt;
+    // 등불은 곳간 모형의 것이고 (makeBarnV5 lamps, flicker) 여기는 그 둘레의 빛만 얹는다.
     for (let i = 0; i < 4; i++) {
       const goal = dying ? (this.ending.t > 0.3 + 0.3 * i ? 0 : 1) : this.hush > 0 ? (this.hush < (3 - i) * 0.22 + 0.22 ? 1 : 0) : 1;
       this.lamps[i] += (goal - this.lamps[i]) * (1 - Math.exp(-realDt * 11));
-      const shake = this.low > 0.05 ? 1 - this.low * (0.5 * Math.max(0, Math.sin(t * 17 + i * 5) * Math.sin(t * 7.3 + i)) + 0.12) : 1, a = i * Math.PI / 2 - 0.42, k = this.lamps[i] * shake * (1 - this.veil * 0.8);
-      const x = b.x + 2.4 * Math.sin(a), z = b.z + 2.4 * Math.cos(a), warm = this.ending?.kind === 'win' && this.ending.t > 1.2 ? 1.7 : 1;
-      if (k > 0.03) { fx.glow(x, 1.6, z, 0.62 * k * warm, 0xffa850, 0.75); fx.glow(x, 1.6, z, 0.15 * k, 0xfff0c8, 1); }
+      const shake = this.low > 0.05 ? 1 - this.low * (0.5 * Math.max(0, Math.sin(t * 17 + i * 5) * Math.sin(t * 7.3 + i)) + 0.12) : 1, a = i * Math.PI / 2 - 0.5, k = this.lamps[i] * shake * (1 - this.veil * 0.8);
+      const warm = this.ending?.kind === 'win' && this.ending.t > 1.2 ? 1.7 : 1;
+      if (k > 0.03) fx.glow(b.x + 2.59 * Math.sin(a), 1.84, b.z + 2.59 * Math.cos(a), 0.5 * k * warm, 0xffa850, 0.7);
     }
+    const look = this.village.lamps;
+    look.lamps = (dying && this.ending.t > 1.5 ? 0 : 1) + this.lamps.reduce((sum, k) => sum + (k > 0.5 ? 1 : 0), 0);
+    look.flicker = this.low;
     this.ambient.smoke = 1 + 0.5 * this.low;
     const edge = this.stage.post?.edge;
     if (edge) {
@@ -492,12 +447,10 @@ export class Siege {
     const win = kind === 'win', last = win && this.stage5 === 5, total = win ? (last ? WIN_LAST : WIN) : LOSS, b = s.barn;
     this.ending = { kind, t: quiet ? total : 0, total };
     this.village.quiet = true;
-    this.guide = false;
     if (quiet) { if (last) this.ambient.air.snow = 1; return; }
     this.tells.length = 0;
     if (win) {
-      this.director.ask({ grade: 4, key: 'win', ms: total * 1000, camera: { x: b.x, z: b.z + 0.6, zoom: 0.86, raise: 0.16, in: 900, hold: total * 1000, stay: true, force: false }, slow: { stop: 100, to: 0.35, hold: 500, back: 300, long: true },
-        text: { title: last ? '겨울이 와도 된다' : '지켰다', line: '', tone: 'win', kind: 'win', at: 1600, ms: (total - 1.6) * 1000 + 600, buzz: [40, 60, 90] } });
+      this.director.ask({ grade: 4, key: 'win', ms: total * 1000, camera: { x: b.x, z: b.z + 0.6, zoom: 0.86, raise: 0.16, in: 900, hold: total * 1000, stay: true, force: false }, slow: { stop: 100, to: 0.35, hold: 500, back: 300, long: true } });
       const list = [...s.towers].sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z));
       list.forEach((t, i) => this.after(0.6 + 0.08 * i, () => { this.village.settle(t.id); }));
       this.after(1.2, () => { this.fx.ring(b.x, b.z, 5, 0xffcf8a, 0.9, 0.95); if (this.stage5 === 5) this.ambient.air.blaze = 1; });
@@ -506,8 +459,7 @@ export class Siege {
     const at = s.loss?.at ?? this.last ?? b, mid = { x: b.x + Math.max(-1.6, Math.min(1.6, (at.x - b.x) * 0.15)), z: b.z + Math.max(-2.4, Math.min(1.2, (at.z - b.z) * 0.15)) };
     const near = { ...mid, zoom: 0.82, raise: 0.12 };
     this.thieves = s.enemies.filter(e => e.home || e.sack > 0);
-    this.director.ask({ grade: 4, key: 'loss', ms: total * 1000, camera: { shots: [{ ...near, ms: 250 }, { ...near, ms: 1050 }, { ...mid, zoom: 0.94, raise: 0.16, ms: 6e5 }], force: true, glide: 1000 }, slow: { to: 0.2, hold: 900, back: 500, long: true }, dim: { to: 0.2, in: 500, stay: true },
-      text: { title: '곳간이 비었다', line: s.loss?.line ?? '', tone: 'loss', kind: 'loss', at: 900, ms: 3000, buzz: [120] } });
+    this.director.ask({ grade: 4, key: 'loss', ms: total * 1000, camera: { shots: [{ ...near, ms: 250 }, { ...near, ms: 1050 }, { ...mid, zoom: 0.94, raise: 0.16, ms: 6e5 }], force: true, glide: 1000 }, slow: { to: 0.2, hold: 900, back: 500, long: true }, dim: { to: 0.2, in: 500, stay: true } });
   }
   finale(s, realDt) {
     const w = this.ending;
@@ -567,6 +519,7 @@ export class Siege {
       for (const side of [-1, 1]) fx.glow(q.x + side * 0.28, y + 0.95 + 0.04 * Math.sin(t * 2.2), q.z + 0.4, 0.17 * k * (Math.sin(t * 1.3) > -0.94 ? 1 : 0), EMBER, 1);
     }
     if (s.set && (this.sets.kind !== s.set.kind || this.sets.state !== s.set.state)) this.setEvent(s.set, s);
+    this.sets.shake = this.tells.some(q => q.move === 'tunnel' && q.age < q.t) ? 1 : 0;
     this.sets.update(s, dt, t, this.ending?.kind === 'win' ? Math.max(0, this.ending.t - 1.2) : -1);
     this.drawTells(s, dt);
     this.bosses(s, dt);
@@ -583,16 +536,6 @@ export class Siege {
       fx.pieces.coin.add(place(f.x + (b.x - f.x) * q, f.y + 0.4 * q + 3 * f.big * k * (1 - k), f.z + (b.z + 1.8 - f.z) * q, size, size, size, k * 5, k * 3), 0xd9b27a);
     }
     this.flights.length = n;
-    // 1판의 첫 손: 앞의 세 터가 번갈아 빛난다.
-    if (this.guide) {
-      if (s.towers.length >= 2) this.guide = false;
-      else {
-        // (첫 세 터가 화면 밖이면 대장에게 가까운 셋이다.)
-        const near = p => this.camera.project(p.x, 0.5, p.z).onScreen, three = s.plots.slice(0, 3).some(near) ? s.plots.slice(0, 3) : [...s.plots].filter(p => p.open).sort((p, q) => Math.hypot(p.x - s.hero.x, p.z - s.hero.z) - Math.hypot(q.x - s.hero.x, q.z - s.hero.z)).slice(0, 3);
-        const open = three.filter(p => p.towerId == null), p = open[Math.floor(t / 0.9) % Math.max(1, open.length)], k = Math.sin(Math.PI * ((t / 0.9) % 1));
-        if (p) { const y = (p.high ? 1.15 : 0) + 0.07; fx.mark(p.x, y, p.z, 1.3 + 0.12 * k, BRASS, 0.85 * k, 0.88); fx.glow(p.x, y + 0.2, p.z, 1.2 * k, BRASS, 0.4); }
-      }
-    }
   }
   now(b) { b.fn(); }
   // 자루를 진 놈: 머리 위의 자루는 enemies가 그린다. 굴이 6m 앞이면 발밑의 불씨 고리가 3Hz로 뛴다.

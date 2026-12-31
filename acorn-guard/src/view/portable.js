@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Layer } from './instances.js';
 import { sways } from './wind.js';
-import { actorProp } from './scenery-fade.js';
+import { actorProp, isBarn } from './scenery-fade.js';
 import { drawPart, removePart, syncPart, visiblePart } from './rig-parts.js';
 
 // The core WebGL2 path for phones without WEBGL_multi_draw. Static templates are
@@ -17,7 +17,7 @@ export class PortableRigs {
     this.projection = new THREE.Matrix4();
   }
   attach(rig, key, shadow = true) {
-    const decor = !!this.scenery && (key === 'barn' || key.startsWith('prop/'));
+    const decor = !!this.scenery && (isBarn(key) || key.startsWith('prop/'));
     const root = rig.root,
       nodes = [];
     root.updateMatrixWorld(true);

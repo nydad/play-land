@@ -10,6 +10,7 @@ import { armourCut, shredLevel, groundedLift } from './status-cues.js';
 import { LeakRunners } from './leak-runners.js';
 import { mergeAt } from '../sim/world.js';
 import { SOIL, SNOW, sacColor } from './guest-looks.js';
+import { HIT_GLSL, warmFeel } from './rig-parts.js';
 // 3.6.0 겨울 황금 두꺼비: a slick toad's gold ground ring (m) and the period of the glint on its back (s).
 const SLICK_RING = 0.9, SLICK_GLINT = 0.6;
 
@@ -38,22 +39,25 @@ const TIER_COATS = [
   [0.86, 0.9, 0.97, 0.8],
   [0.1, 0.05, 0.19, 0.95],
 ];
-function furMaterial(ghost = false) {
+function furMaterial(ghost = false, flat = false) {
   const m = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.83,
+    flatShading: flat, // 5.0.0: the v5 raiders' facets
+
     transparent: ghost,
     opacity: ghost ? 0.49 : 1,
     depthWrite: !ghost,
   });
   m.onBeforeCompile = (shader) => {
+    shader.uniforms.warmFeel = warmFeel;
     shader.vertexShader =
       'attribute vec3 aHit; varying vec3 vHit;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvHit=aHit;');
     const coats = TIER_COATS.map((c, i) => `if(vHit.z>${i + 0.5})coat=vec4(${c.map(v => v.toFixed(3))});`)
       .reverse().join('else ');
     shader.fragmentShader =
-      'varying vec3 vHit;\n' +
+      'varying vec3 vHit;uniform float warmFeel;\n' + HIT_GLSL +
       shader.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -76,7 +80,7 @@ function furMaterial(ghost = false) {
         .replace(
           '#include <opaque_fragment>',
           // 그림자 (coat 6): a violet rim light, so the near-black body keeps its outline on the dark road.
-          'outgoingLight=mix(outgoingLight,vec3(1.85,1.79,1.64),vHit.x);\n' +
+          'outgoingLight=hitTone(outgoingLight,vHit.x,warmFeel);\n' +
             'if(vHit.z>5.5){float rim=pow(1.-clamp(dot(normalize(normal),normalize(vViewPosition)),0.,1.),2.8);outgoingLight+=vec3(.4,.15,.7)*rim*.7;}\n#include <opaque_fragment>',
         );
   };
@@ -194,6 +198,10 @@ export class Enemies {
     this.crowns = this.layers.layer('crowns', assets.geometry('makeCrownGeometry'), gold, 32);
     // v3.1.6: one shared layer for every armoured body's helmet and plates (one draw call while any is on the field).
     this.plates = this.layers.layer('plates', assets.geometry('makePlateGeometry'), gold, 64);
+    this.gold = gold;
+    // 5.0.0: a v5 board (view/index.js useBoard) has raiders, leaders, a captain's cap and sacks of its own, each in its own layer or batch key.
+    this.v5 = false;
+    this.pose = null; // (e, params): what a v5 leader's rig is doing (view/siege.js pose)
     this.runners = new LeakRunners(this, gold);
     // The trial's thieves (e.home, data/hoard.js) carry what they took over their heads: one shared layer, no draw while it is empty.
     this.sacks = this.layers.layer('sacks', assets.geometry('makeProjectileGeometry', 'goldCoin'), gold, 48);
@@ -307,7 +315,13 @@ export class Enemies {
   find(id) {
     return this.byId.get(id) ?? this.last.get(id);
   }
+  // 5.0.0: the layers only a v5 board draws, made the first time one is shown.
+  extra(name, builder, material) {
+    return this.layers.map.get(name) ?? this.layers.layer(name, this.assets.geometry(builder), material, 48);
+  }
   hit(id) {
+    // On a v5 board a body under steady fire keeps its colour: the tint starts again only once the last one is over.
+    if (this.v5 && this.hitClock - (this.hits.get(id) ?? -9) < 0.24) return;
     this.hits.set(id, this.hitClock);
   }
   // v2.1: a leaf trap popped under these animals. View-only: the hop plays even when control recovery (D3)
@@ -518,6 +532,12 @@ export class Enemies {
   }
   // A thief's gold acorn over its head and the gold ring at its feet: the bigger the haul, the bigger both.
   sack(e, x, top, z, ground, walk, t) {
+    if (this.v5) {
+      // A tied grain sack; the ember ring at its feet is view/siege.js thieving. No gold, no glow.
+      const k = 1.35, y = top + 0.04 + 0.05 * Math.abs(walk);
+      this.extra('sack5', 'makeSackGeometry', this.cloth5 ??= this.layers.own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true }))).add(place(x, y, z, k, k, k, e.yaw, 0.1 * walk, 0.16 * walk));
+      return;
+    }
     const k = 2.2 * Math.min(1.8, 0.7 + 0.13 * Math.log2(1 + (e.pouch > 0 ? e.pouch : 12 * e.sack))), y = top + 0.12 * k + 0.05 * Math.abs(walk);
     this.fx.mark(x, ground + 0.044, z, 0.45 + 0.6 * e.size, 0x3a1c10, 0.55, 0.7);
     this.fx.mark(x, ground + 0.048, z, 0.4 + 0.6 * e.size, 0xffc23d, 0.95, 0.76);
@@ -532,11 +552,11 @@ export class Enemies {
     return shape.height * artScale(type, false) * (e.elite ? 1.35 : 1);
   }
   model(type, ghost = false) {
-    const key = ghost ? 'moleGhost' : type;
+    const key = (ghost ? 'moleGhost' : type) + (this.v5 ? '5' : '');
     let layer = this.layers.map.get(key);
     if (!layer) {
-      const art = this.assets.geometry('makeEnemyGeometry', type);
-      layer = this.layers.layer(key, art.geometry, ghost ? this.ghost : this.fur, ghost ? 32 : 128, hitAttributes);
+      const art = this.assets.geometry(this.v5 ? 'makeRaiderGeometry' : 'makeEnemyGeometry', type), fur = this.v5 ? this.fur5 ??= this.layers.own(furMaterial(false, true)) : this.fur;
+      layer = this.layers.layer(key, art.geometry, ghost ? this.ghost : fur, ghost ? 32 : 128, hitAttributes);
       layer.height = art.height;
       layer.radius = art.size;
     }
@@ -565,10 +585,15 @@ export class Enemies {
     this.plates.add(place(x + Math.sin(e.yaw) * fit.z * scale, base + fit.y * scale, z + Math.cos(e.yaw) * fit.z * scale, k, k, k,
       e.yaw, 0, walk * 0.06));
   }
+  // A leader's rig: the v5 boards have their own (`warm`: made while the board opened, view/index.js).
+  leader(type) {
+    if (!this.v5) return this.batches.attach(this.assets.rig('makeBoss', type), 'boss/' + type);
+    return this.warm?.take('boss5/' + type) ?? this.batches.attach(this.assets.rig('makeBossV5', type), 'boss5/' + type);
+  }
   boss(e, dt, t, ground, hp, hitAge, x, z) {
     let rec = this.bosses.get(e.id);
     if (!rec) {
-      rec = this.batches.attach(this.assets.rig('makeBoss', e.type), 'boss/' + e.type);
+      rec = this.leader(e.type);
       this.bosses.set(e.id, rec);
       rec.baseY = e.hidden ? -1.6 : 0;
     }
@@ -594,6 +619,7 @@ export class Enemies {
     p.flying = e.flying;
     p.hitT = hitAge;
     p.t = t;
+    if (this.v5) this.pose?.(e, p);
     rig.update(dt, p);
     if (e.type === 'kingbeetle') {
       // HUD phase retains the number of broken shells even if a ladybug heals the boss.
@@ -812,7 +838,8 @@ export class Enemies {
       const top = base + (e.hidden && e.revealed ? this.model('mole', true).height : layer.height) * scale;
       if (e.shred > 0 || e.bare > 0) this.shredMark(e, x, top + (e.elite ? 0.55 : 0.12) * scale + (e.plated === true ? 0.1 : 0), z, scale, t);
       if (e.grounded === true) this.groundedMark(e, x, y, z, ground, layer.height * scale, scale, t);
-      if (e.elite || e.king === true) this.crowns.add(place(x, top + 0.02, z, scale * 1.15, scale * 1.15, scale * 1.15, e.yaw));
+      if (this.v5 && (e.elite || e.crown || e.king === true)) this.extra('crown5', 'makeRaiderCrownGeometry', this.gold).add(place(x, top - 0.04 * scale, z, scale * 0.95, scale * 0.95, scale * 0.95, e.yaw));
+      else if (e.elite || e.king === true) this.crowns.add(place(x, top + 0.02, z, scale * 1.15, scale * 1.15, scale * 1.15, e.yaw));
       // 3.6.0 겨울 황금 두꺼비: a slick toad (no tower finds it: the leader catches it) has a soft gold ring under it (SLICK_RING m, a king's as much
       // bigger as it is) and a glint on its back every SLICK_GLINT s; a king wears the elite crown (above).
       if (e.slick === true) {
@@ -904,7 +931,7 @@ export class Enemies {
     if (d && !d.popped) { d.big = true; d.dx = Math.sin(yaw) * 1.6; d.dz = Math.cos(yaw) * 1.6; }
   }
   takeBoss(id, type) {
-    const rig = this.bosses.get(id) ?? this.batches.attach(this.assets.rig('makeBoss', type), 'boss/' + type);
+    const rig = this.bosses.get(id) ?? this.leader(type);
     this.bosses.delete(id);
     this.shells.delete(id);
     return rig;

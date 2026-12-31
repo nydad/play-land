@@ -71,8 +71,8 @@ export function makeWorldLayer(root, project) {
       label(n.lastChild, q.text); flag(n, 'reso', q.reso); flag(n, 'empty', q.empty);
     }
     // The edge of the visible field, on the line from its middle to (at): where a badge waits for something off the screen.
-    const edge = (n, at) => {
-      const flip = at.behind ? -1 : 1, cx = w / 2, cy = (box.top + box.bottom) / 2, dx = (at.x - cx) * flip, dy = (at.y - cy) * flip, k = Math.min((cx - 26) / Math.max(1, Math.abs(dx)), ((box.bottom - box.top) / 2 - 24) / Math.max(1, Math.abs(dy)));
+    const edge = (n, at, inset = 26) => {
+      const flip = at.behind ? -1 : 1, cx = w / 2, cy = (box.top + box.bottom) / 2, dx = (at.x - cx) * flip, dy = (at.y - cy) * flip, k = Math.min((cx - inset) / Math.max(1, Math.abs(dx)), ((box.bottom - box.top) / 2 - 24) / Math.max(1, Math.abs(dy)));
       put(n, cx + dx * k, cy + dy * k); n.firstChild.style.rotate = Math.round(Math.atan2(dy, dx) * 180 / Math.PI) + 'deg';
     };
     const off = at => at.behind || at.x < 14 || at.x > w - 14 || at.y < box.top || at.y > box.bottom;
@@ -82,9 +82,9 @@ export function makeWorldLayer(root, project) {
         const t = s.towers.find(o => o.id === tid), at = t && project(t.x, 2.7, t.z); if (!at || !Number.isFinite(at.x)) continue;
         const n = warns.take(), out = off(at); out ? edge(n, at) : put(n, at.x, at.y); flag(n, 'edge', out);
       }
-      if (q.stand) { const at = project(q.stand.x, 0, q.stand.z + 1.6); if (at && Number.isFinite(at.x)) { if (off(at)) { const n = opens.take(); edge(n, at); flag(n, 'edge', true); label(n.lastChild.firstChild, T.stand); } else { const n = tags.take(); put(n, at.x, at.y); label(n.lastChild, T.stand); n.className = 'v-tag grow'; } } }
+      if (q.stand) { const at = project(q.stand.x, 0, q.stand.z + 1.6); if (at && Number.isFinite(at.x)) { if (off(at)) { const n = opens.take(); edge(n, at, 46); flag(n, 'edge', true); label(n.lastChild.firstChild, T.stand); } else { const n = tags.take(); put(n, at.x, at.y); label(n.lastChild, T.stand); n.className = 'v-tag grow'; } } }
     }
-    for (const e of s.enemies) if (e.boss && e.openT > 0 && e.hp > 0) { const at = project(e.x, 1.2, e.z); if (at && Number.isFinite(at.x) && off(at)) { const n = opens.take(); edge(n, at); flag(n, 'edge', true); label(n.lastChild.firstChild, T.open); } }
+    for (const e of s.enemies) if (e.boss && e.openT > 0 && e.hp > 0) { const at = project(e.x, 1.2, e.z); if (at && Number.isFinite(at.x) && off(at)) { const n = opens.take(); edge(n, at, 46); flag(n, 'edge', true); label(n.lastChild.firstChild, T.open); } }
     // A thief runs home: its pin rides over it, or waits on the screen's edge with an arrow. At most five, the closest to its burrow first.
     let thieves = 0;
     for (const e of s.enemies) {

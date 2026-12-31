@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { statSync } from 'node:fs';
 import { makeSetPiece, SET_STATES } from '../src/art/v5-sets.js';
+import { SHUT_LOOK } from '../src/view/v5-sets.js';
 import * as art from '../src/art/index.js';
 import { SHOT_IDS, TRAP_IDS, IMPACT_IDS } from '../src/art/v5-shots.js';
 import { EVOLVED_FORMS } from '../src/art/evolved-table.js';
@@ -23,6 +24,10 @@ test('set pieces pose in every state, one draw each', () => {
     const m = measure(p.root, kind + ' ' + state);
     assert.equal(m.meshes, 1); assert.ok(m.tris <= 3000, kind + ' ' + m.tris);
   }
+});
+test('a plot shut for the run has a wreck of its own', () => {
+  const kinds = Object.values(SHUT_LOOK); assert.deepEqual(Object.keys(SHUT_LOOK).sort(), ['night', 'vary']); assert.equal(new Set(kinds).size, 2);
+  for (const kind of kinds) { const m = measure(makeSetPiece(kind).root, kind); assert.equal(m.meshes, 1); assert.ok(m.tris > 50 && m.tris <= 3000, kind + ' ' + m.tris); }
 });
 test('five landmarks stand and answer a win', () => {
   for (let n = 1; n <= 5; n++) {

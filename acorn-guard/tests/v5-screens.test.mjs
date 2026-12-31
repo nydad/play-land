@@ -98,6 +98,7 @@ test('one text at a time: rank first, a queue of one, no echo', () => {
   q.clear(); assert.equal(q.push({ title: '굴이 났다', key: 'set/open', grade: 2, from: 'view' }), true);
   assert.equal(say('길 한가운데 굴이 났다', 2, { key: 'setmoundopen' }), false, 'two wordings of one moment: the first is read'); assert.equal(say('바위째 떨어졌다', 2, { key: 'open7' }), true); q.clear();
   say('진다', 4); assert.equal(q.now.title, '진다'); q.tick(2); assert.equal(q.now, null);
+  say('굴이 흔들린다', 2); say('머리를 박았다', 2, { cut: true }); assert.equal(q.now.title, '머리를 박았다', 'the answer replaces the warning');
 });
 test('moments read section I and live without its fields', () => {
   const s = { towers: [{ id: 1, type: 'sling', form: 'gale', level: 3 }], barn: { hp: 50 }, set: { kind: 'rock' } };

@@ -123,7 +123,8 @@ for (const [stage, plot, kind] of [[2, 'O', 'rock'], [5, 'R', 'pile']]) test(`v5
   toWave(sim, 3, kill); away(s); run(sim, 0.2, away); assert.equal(s.set.state, 'ready'); assert.equal(sim.cmd({ type: 'roll' }).reason, 'notOnPad');
   const leg = [way.at(-2), way.at(-1)], mid = [(leg[0][0] + leg[1][0]) / 2, (leg[0][1] + leg[1][1]) / 2];
   for (let i = 0; i < 3600 && !s.enemies.some(e => e.type === 'raccoon' && Math.hypot(e.x - mid[0], e.z - mid[1]) < 1.5); i++) { away(s); sim.step(1 / 30); }
-  stand(sim, plot, 1.5); sim.drainEvents(); const crows = s.enemies.filter(e => e.flying).map(e => e.hp), hp = new Map(s.enemies.map(e => [e.id, e.hp / e.maxHp]));
+  stand(sim, plot, 2.9); assert.equal(sim.cmd({ type: 'roll' }).reason, 'notOnPad');
+  stand(sim, plot, 2.5); sim.drainEvents(); const crows = s.enemies.filter(e => e.flying).map(e => e.hp), hp = new Map(s.enemies.map(e => [e.id, e.hp / e.maxHp]));
   assert.deepEqual(sim.cmd({ type: 'roll' }), { ok: true }); assert.equal(s.set.state, 'rolling'); assert.ok(s.set.roll);
   const seen = run(sim, 4, st => { st.hero.x = 24; st.hero.z = 11; }), hit = seen.find(e => e.type === 'rollHit'); assert.ok(hit.count >= 1);
   assert.equal(s.enemies.filter(e => !e.flying && hp.get(e.id) - e.hp / e.maxHp > 0.5).length, hit.count); assert.deepEqual(s.enemies.filter(e => e.flying).map(e => e.hp), crows);

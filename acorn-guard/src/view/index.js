@@ -27,6 +27,9 @@ import { Items, PUFFS } from './items.js';
 import { LogRollPlayback } from './log-roll.js';
 import { Village, RALLY_TINT, RALLY_LIGHT, GUARD_TINT, wardCircles } from './village.js';
 import { makeLinks } from './links.js';
+import { V5_FORMS } from '../data/v5/towers.js';
+import { EVOLVED_FORMS } from '../art/evolved-table.js';
+import { playEvolve, tickEvolves, clearEvolves, disposeEvolves, worldDim } from './evolve-fx.js';
 import { BarnSign } from './barn-sign.js';
 import { wardOf, sheltered } from './status-cues.js';
 import { DisableBook, leaderLook, lookOf } from './disable-looks.js';
@@ -173,7 +176,11 @@ export function createView(canvas, options = {}) {
   // 3.7.0 숲의 한 해: the '숲지기 N년' plank on the barn from the first festival (view/barn-sign.js); it follows the wave being played.
   const barnSign = new BarnSign(stage.scene);
   // 5.0.0 이음: 이웃 터를 잇는 땅 위의 줄 (맵에 links가 있을 때만 그린다).
-  const links = makeLinks(stage.scene, terrain);
+  const links = makeLinks(stage.scene, terrain, { partnerOf: form => V5_FORMS[form]?.partner });
+  // 5.0.0 진화의 순간 (view/evolve-fx.js).
+  const dimmer = worldDim(stage), evolving = { scene: stage.scene, get motion() { return feel.motion; }, get flash() { return feel.flash; },
+    dim: k => dimmer.fall(k), kick: (x, z, power) => camera.kick(x, z, power) };
+  village.moments = new Map();
 
   // 3.4.0: show `map`'s board (terrain builds it the first time: main.js holds the loading cover for that) and point every part at its routes.
   function useBoard(map) {
@@ -261,6 +268,10 @@ export function createView(canvas, options = {}) {
     const jobs = [];
     for (const boss of rulesOf(s).data.CHAPTERS[s.chapter - 1]?.bosses ?? []) jobs.push(['makeBoss', boss]);
     for (const family of s.unlocked) {
+      if (rulesOf(s).v5) {
+        for (const id of [null, ...Object.keys(EVOLVED_FORMS).filter(f => EVOLVED_FORMS[f].family === family)]) jobs.push(['makeEvolved', family, id, id ? EVOLVED_FORMS[id].level : 1, !batches.portable]);
+        continue;
+      }
       jobs.push(['makeTower', family, 1, null, !batches.portable]);
       for (const t of s.towers) {
         if (t.type !== family || t.level >= 5) continue;
@@ -285,6 +296,7 @@ export function createView(canvas, options = {}) {
   }
   function clear(s) {
     clearTimeout(warmTimer);
+    clearEvolves(evolving);
     gen = s.gen;
     needsReset = false;
     clock = 0;
@@ -1113,6 +1125,11 @@ export function createView(canvas, options = {}) {
       case 'coinSteal':
         items.steal(e, enemies.find(e.thiefId), s);
         break;
+      case 'evolve': {
+        const p = findId(s.plots, e.plotId);
+        if (p) village.moments.set(e.towerId, playEvolve(evolving, { x: p.x, y: terrain.height(p.x, p.z), z: p.z, family: e.family, level: e.level }));
+        break;
+      }
       case 'build':
       case 'upgrade':
       case 'pay': {
@@ -1463,7 +1480,9 @@ export function createView(canvas, options = {}) {
     stage.lightAt();
     terrain.setOuterShadows(!stage.economy);
     terrain.update(s, dt, clock);
+    dimmer.lift();
     mood.update(s, realDt, camera.overview);
+    tickEvolves(evolving, realDt);
     // Scale the marker in world units to about 18 CSS pixels.
     const markerScale=18 * 2 * camera.distance * camera.halfFov / (camera.h * 1.35);
     roads.update(s, dt, clock, markerScale, enemies.frustum);
@@ -1645,6 +1664,7 @@ export function createView(canvas, options = {}) {
       village.clear();
       barnSign.dispose();
       links.dispose();
+      disposeEvolves(evolving);
       items.dispose();
       zones.dispose();
       roads.dispose();

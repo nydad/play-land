@@ -96,6 +96,7 @@ export class Village {
     this.hopT = 0;
     this.bootsHeld = this.featherHeld = false;
     this.pops.clear();
+    this.moments?.clear();
     this.recommend = null;
     this.wake = 0;
     this.step = 0;
@@ -113,14 +114,20 @@ export class Village {
   }
   tower(t, dt, time, periodic) {
     let rec = this.towers.get(t.id);
-    if (!rec || rec.level !== t.level || rec.branch !== t.branch || rec.family !== t.type) {
+    // 5.0.0 진화 초소: a v5 tower carries `form` (a string or null); the towers of the old campaigns have no such field and keep their own models.
+    // While its moment presses the old model flat, the old model stays (view/evolve-fx.js `swap`).
+    const moment = this.moments?.get(t.id), v5 = t.form !== undefined, form = v5 ? t.form : null;
+    if (moment?.age === Infinity) this.moments.delete(t.id);
+    const hold = v5 && rec && moment && !moment.swap && rec.family === t.type;
+    if (!hold && (!rec || rec.form !== form || rec.level !== t.level || rec.branch !== t.branch || rec.family !== t.type)) {
       this.batches.remove(rec);
       rec = this.batches.attach(
-        this.assets.rig('makeTower', t.type, t.level, t.branch, !this.batches.portable),
-        'tower/' + t.type + '/' + t.level + '/' + t.branch,
+        v5 ? this.assets.rig('makeEvolved', t.type, form, t.level, !this.batches.portable)
+          : this.assets.rig('makeTower', t.type, t.level, t.branch, !this.batches.portable),
+        v5 ? 'evolved/' + t.type + '/' + form + '/' + t.level : 'tower/' + t.type + '/' + t.level + '/' + t.branch,
       );
       // High ground lifts the whole tower onto the mound (HILL.top).
-      Object.assign(rec, { id: t.id, level: t.level, branch: t.branch, family: t.type, yaw: t.yaw,
+      Object.assign(rec, { id: t.id, form, level: t.level, branch: t.branch, family: t.type, yaw: t.yaw,
         lift: this.high.has(t.plotId) ? HILL.top : 0 });
       this.towers.set(t.id, rec);
       if (rec.lift) this.raised.set(t.id, t);
@@ -136,7 +143,7 @@ export class Village {
     const fade = rallied ? Math.min(1, this.rally / 0.8) : 0,
       kick = rallied ? Math.max(0, 1 - (time * RALLY_BEAT % 1) / 0.4) ** 2 : 0, beat = kick * fade;
     root.position.set(t.x, lift, t.z);
-    const motion = this.fx.feel.motion, grow = 1.2 * pop(t.buildT) * (1 + 0.07 * beat * motion);
+    const motion = this.fx.feel.motion, grow = (v5 ? 1.1 : 1.2) * (moment ? 1 : pop(t.buildT)) * (1 + 0.07 * beat * motion);
     // 3.3.0 the kick of a shot (squat and widen) and the hop of a new star.
     const shotKick = !t.disabled && !t.stunned && t.fireT < KICK_TIME ? (1 - t.fireT / KICK_TIME) ** 2 * motion : 0;
     let hop = 0;
@@ -159,6 +166,8 @@ export class Village {
     const tier = t.level === 5 ? awakenTier(t.starUps?.length ?? 0) : 0;
     p.awaken = tier;
     p.t = time;
+    p.evolveT = moment ? moment.age : Infinity;
+    p.resonant = !!t.reso;
     // 3.4.0 the scarecrow lies down while straw counts (and 짚 분신's second figure topples for a second when its charge takes a stop).
     p.straw = t.straw ?? 0;
     p.twinT = rec.twinAt === undefined ? Infinity : time - rec.twinAt;
@@ -166,7 +175,7 @@ export class Village {
     else if (t.type === 'dandelion') this.drift(t, rec, time);
     if (tier && t.branchId === 'seednet') this.stickySeed = true;
     const quiet = (t.type === 'sling' || t.type === 'cannon' || (!p.active && (t.type === 'fountain' || t.type === 'mirror')))
-      && !rallied && !t.stunned && !t.overdrive && t.buildT >= FEEL.buildTime && t.fireT >= Math.max(.22, FEEL.recoilTime)
+      && !moment && !rallied && !t.stunned && !t.overdrive && t.buildT >= FEEL.buildTime && t.fireT >= Math.max(.22, FEEL.recoilTime)
       && Math.abs(rec.yaw - t.yaw) < 0.0001 && rec.restTier === tier;
     if (!quiet || rec.restYaw !== t.yaw || rec.restDisabled !== t.disabled) {
       if (quiet) p.yaw = rec.yaw = t.yaw;

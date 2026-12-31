@@ -445,6 +445,7 @@ export class Village {
     // 4.0.0 풍차 언덕: the 바람개비 (2부 from the stage-15 clear, endless from k97 with 풍차 언덕 built).
     p.pinwheel = gear.pinwheel === true;
     // 5.2.0: on a v5 board he wears what the workshop made and he put on (s.grow.worn), and nothing else.
+    p.dress = !!this.stage5;
     if (this.stage5) { const worn = s.grow?.worn ?? NOTHING; p.feather = worn.includes('feather'); p.boots = worn.includes('boots'); p.pin = worn.includes('pin'); p.basket = worn.includes('basket'); p.pinwheel = worn.includes('pinwheel'); }
     if (s.phase === 'victory') {
       p.t = this.fx.festivalAge;

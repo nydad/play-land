@@ -4,7 +4,7 @@ import { h, pic, press, label, visible, flag, won, rebuild } from './dom.js';
 import { glyph, towerArt } from './glyphs.js';
 import { BRACES, braceStep, GROW, T, ROMAN, BLOCK, ROLL, shutOf, rejectWord, traitLine, THREAT } from './text.js';
 import { FORMS, nameOfFamily, formName, resonances } from './recipes.js';
-import { braceRow, buildRows, evolveRows, linkedPlots, plotOf, powerOf, siteKey, threatsNext, towerAt } from './model.js';
+import { braceRow, buildRows, evolveRows, linkedPlots, plotOf, powerOf, siteKey, threatsNext, towerAt, waryOf } from './model.js';
 import { makeSpend } from './spend.js';
 
 const TARGETS = { first: '앞선 놈', strong: '튼튼한 놈', close: '가까운 놈', last: '뒤처진 놈' };
@@ -142,7 +142,7 @@ export function makeSheet(root, { command, getSim, getState, onPreview, onClose,
     if (brace && !brace.full) { if (spend.picked !== 'brace' + brace.step) spend.pick('brace' + brace.step); }
     else if (rows.length === 1 && spend.picked !== rows[0].id) spend.pick(rows[0].id);
     else if (!rows.some(r => r.id === spend.picked)) spend.clear();
-    const selling = performance.now() - sellAt < 2500, cut = t.level === 3 && info.sellValue <= .75 * (info.invested ?? 0), kept = !!s.night && s.stage5 === 4, power = powerOf(s, sim, t, info), reso = info.resonance ?? null, boosted = s.hero.boost === t.id;
+    const selling = performance.now() - sellAt < 2500, cut = t.level === 3 && info.sellValue <= .75 * (info.invested ?? 0), kept = !!s.night && s.stage5 === 4, power = powerOf(s, sim, t, info), wary = waryOf(s, t.type), reso = info.resonance ?? null, boosted = s.hero.boost === t.id;
     const title = formName(t.form) ?? nameOfFamily(t.type);
     rebuild(head, 't' + t.id + t.level + title + info.sellValue + selling + info.targetMode + (kept && t.buildT >= 4), () => {
       const sell = press(h('button', 'v-small' + (selling ? ' sure' : ''), h('span', '', h('span', '', selling ? T.sellSure : T.sell, ' ', h('b', '', won(info.sellValue ?? 0))), cut && h('small', '', T.sellCut))), () => {
@@ -154,9 +154,10 @@ export function makeSheet(root, { command, getSim, getState, onPreview, onClose,
         ? press(h('button', 'v-small', h('span', '', h('small', '', T.aim), TARGETS[info.targetMode]), pic(glyph('swap'))), () => { command({ type: 'targetMode', plotId, mode: modes[(modes.indexOf(info.targetMode) + 1) % modes.length] }); refresh(getState(), getSim()); }) : null;
       return [h('span', 'v-head-name', h('h2', '', title), steps(t.level)), h('span', 'v-gap'), aim, kept && t.buildT >= 4 ? h('small', '', T.noSell) : sell, closeBtn()];
     });
-    const key = JSON.stringify([rows.map(r => ({ ...r, short: 0 })), spend.picked, linked.map(id => siteKey(s, id)), reso, info.desc, boosted, power, brace?.step, brace?.full]);
+    const key = JSON.stringify([rows.map(r => ({ ...r, short: 0 })), spend.picked, linked.map(id => siteKey(s, id)), reso, info.desc, boosted, power, brace?.step, brace?.full, wary]);
     if (rebuild(body, 't' + t.id + t.level + key, () => {
       const out = [];
+      if (wary > 0) out.push(h('p', 'v-wary', pic(glyph('down')), h('span', '', GROW.waryLong(wary))));
       if (rows.length > 1) out.push(h('div', 'v-forms', ...rows.map(r => formCard(r, t.type, s))));
       else if (rows.length) out.push(finaleCard(rows[0], t.type, s));
       else {

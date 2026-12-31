@@ -35,6 +35,8 @@ export function momentOf(e, s, ctx = {}) {
     // 5.1.0: he falls open at three quarters and at half; the plain word of a reel says the same thing later.
     case 'bossCrack': return { grade: 2, key: 'open' + e.id, title: GROW.crack, line: '', /* the bar under it counts the seconds of ×1.5 */ tone: 'good', ms: 1500, cut: true, buzz: BUZZ.hit };
     case 'heroLevel': return e.evolved ? { grade: 2, key: 'level', title: GROW.grew, line: levelLine(e), tone: 'good', ms: 1700, buzz: BUZZ.evolve } : { grade: 1, key: 'level', title: GROW.grew, line: levelLine(e), tone: 'good', ms: 1300, buzz: BUZZ.evolve };
+    // 5.2.0: what the big ones have learned to stand (sim/v5.js learn), said as the wave comes.
+    case 'wary': return e.list?.length ? { grade: 2, key: 'wary', title: GROW.wary(e.list.map(o => nameOfFamily(o.family)).join('·')), line: GROW.waryHow, tone: 'bad', ms: 2600, again: true, buzz: BUZZ.hit } : null;
     case 'rushComing': return { grade: 2, kind: 'rush', key: 'rush', title: GROW.rush, line: enemyWord(e.enemy) + ' ' + e.count, tone: 'bad', ms: 1700, again: true };
     case 'bossOpen': { if (ctx.cracked?.has(e.id)) return null; if (e.enemy === 'boar' && s.set?.state === 'held' && e.t > 2) return null; /* the fence said it */ const said = { moleking: '머리를 박았다', hedgeking: '배를 드러냈다', crowking: '바위째 떨어졌다', boar: '멧돼지가 자빠졌다' }[e.enemy] ?? is(enemyWord(e.enemy)) + ' 비틀거린다'; return { grade: 2, key: 'open' + e.id, title: said, line: '지금은 피해가 1.5배다', tone: 'good', ms: 1500, cut: true, buzz: BUZZ.hit }; }
     case 'bossDown': {

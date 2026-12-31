@@ -5,7 +5,7 @@ import { h, pic, press, visible, won, rebuild } from './dom.js';
 import { glyph, towerArt } from './glyphs.js';
 import { braceStep, GROW, T, BLOCK, THREAT, rejectWord, traitLine } from './text.js';
 import { FORMS, nameOfFamily, formName } from './recipes.js';
-import { braceRow, buildRows, evolveRows, plotOf, powerOf, siteKey, threatsNext, towerAt } from './model.js';
+import { braceRow, buildRows, evolveRows, plotOf, powerOf, siteKey, threatsNext, towerAt, waryOf } from './model.js';
 import { tapTime } from './spend.js';
 import { steps } from './sheet.js';
 import { V5_RULES } from '../../data/v5/tuning.js';
@@ -76,10 +76,10 @@ export function makeTray(root, { command, getSim, getState, onPreview, onDetail,
     const info = sim.towerInfo(t.id); if (!info) return;
     const rows = evolveRows(info, s.money), undo = V5_RULES.undo - (t.buildT ?? 99), back = undo > 0 && (t.level === 1 || !!t.back), now = performance.now();
     const selling = now - sellAt < 2500, kept = !!s.night && s.stage5 === 4 && !back, boosted = s.hero.boost === t.id, power = t.level === 3 ? powerOf(s, sim, t, info) : null;
-    const brace = braceRow(info, s.money);
+    const brace = braceRow(info, s.money), wary = waryOf(s, t.type);
     rebuild(cards, JSON.stringify(['t', t.id, t.level, t.form, rows.map(r => [r.id, r.cost, r.ok, r.reason, r.partnerReady]), brace && [brace.step, brace.cost, brace.ok, brace.full]]), () => brace && !brace.full ? [h('div', 'v-grows', braceCard(brace, t))] : rows.length ? [h('div', 'v-grows' + (rows.length > 1 ? ' two' : ''), ...rows.map(r => growCard(r, t)))] : []);
-    rebuild(bar, JSON.stringify(['t', t.id, t.level, t.form, back, back ? Math.ceil(undo) : 0, selling, info.sellValue, boosted, t.asleep, power?.pct, kept, brace?.full]), () => [
-      h('span', 'v-tray-name', h('b', '', formName(t.form) ?? nameOfFamily(t.type)), steps(t.level), brace?.full && bracePegs(brace.step), boosted && h('small', 'v-peek-boost', '×1.3'), t.asleep ? h('small', 'v-peek-off', '쉰다') : power?.pct > 0 && h('small', 'v-peek-boost', '+' + power.pct + '%')),
+    rebuild(bar, JSON.stringify(['t', t.id, t.level, t.form, back, back ? Math.ceil(undo) : 0, selling, info.sellValue, boosted, t.asleep, power?.pct, kept, brace?.full, wary]), () => [
+      h('span', 'v-tray-name', h('b', '', formName(t.form) ?? nameOfFamily(t.type)), steps(t.level), brace?.full && bracePegs(brace.step), boosted && h('small', 'v-peek-boost', '×1.3'), t.asleep ? h('small', 'v-peek-off', '쉰다') : wary > 0 ? h('small', 'v-peek-off', GROW.waryCut(wary)) : power?.pct > 0 && h('small', 'v-peek-boost', '+' + power.pct + '%')),
       h('span', 'v-gap'),
       back ? press(h('button', 'v-small undo', h('span', '', T.undo + ' ', h('b', '', Math.ceil(undo) + '초'))), () => { if (!fresh()) buy({ type: t.level === 1 ? 'sell' : 'undoEvolve' }); })
         : kept ? h('small', '', T.noSell)

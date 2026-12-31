@@ -69,8 +69,8 @@ export function makeScreens(root, api) {
     open('gift', SHOP.welcome, h('i', 'v-rays'), pic(coneArt, 'v-gift-cone'), h('h2', 'v-name', SHOP.welcome), h('p', 'v-gift-sum', '+', sum), h('p', 'v-gift-text', SHOP.welcomeText), button(SHOP.name, () => shop(title), 'main'), button(T.back, title, 'quiet'));
     roll(sum, 0, growth.welcome, 1100, still(), 350); buzz(20); sound('record');
   }
-  // Has he anything on or behind him that a run which began with `kit` does not know of?
-  const newKit = kit => !!kit && JSON.stringify(cleanKit(growth.kit())) !== JSON.stringify(cleanKit(kit));
+  // Has he anything on or behind him that a run which began with `kit` (none: a run of 5.1.0) does not know of?
+  const newKit = kit => JSON.stringify(cleanKit(growth.kit())) !== JSON.stringify(cleanKit(kit));
   // 5.2.0 공방. back: the screen under it; onward: what its big button goes on to (the next stage after a win, the same one after a loss).
   function shop(back, onward = null) {
     // A run taken up again keeps what it set out with (sim/v5.js), so after a loss the big button changes with what was just made: ways() says which.

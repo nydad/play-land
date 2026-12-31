@@ -198,6 +198,8 @@ function boot() {
     initView();
     soundSettings();
     deliver();
+    // 5.2.0: the barn stands as the workshop left it, and the sign beside it says how far this stage was held.
+    if (v5) view.setYard({ step: ui.v5.growth.barn, best: ui.v5.growth.climb(sim.state.stage5) });
     view.init(sim.state, sim);
     if (!warmed) {
       await view.warmup();

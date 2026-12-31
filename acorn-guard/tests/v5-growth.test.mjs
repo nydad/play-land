@@ -3,6 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeGrowth, cleanGrowth, oldCones, nextGoal, newRunKey, GROW_KEY, OLD_KEY } from '../src/ui/v5/growth.js';
 import { SHELVES, kitOf } from '../src/data/v5/shop.js';
+import { readFileSync } from 'node:fs';
+import { makeProgress, RUN_KEY } from '../src/ui/v5/progress.js';
+import { createSim } from '../src/sim/index.js';
 
 const box = (init = {}) => { const m = new Map(Object.entries(init).map(([k, v]) => [k, JSON.stringify(v)])); return { m, getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
 const at = (store, more = {}) => makeGrowth({ storage: () => store, ...more });
@@ -39,4 +42,15 @@ test('막힌 저장, 깨진 저장, 연습', () => {
   const none = makeGrowth({ storage: () => { throw new Error('blocked'); } }); assert.equal(none.cones, 0);
   const bad = box(); bad.m.set(GROW_KEY, '{oops'); assert.equal(at(bad).cones, 0); assert.deepEqual(cleanGrowth({ earned: -5, made: ['x', 'pin'], worn: ['boots', 'pin'], moon: { 1: 99 }, climb: { 2: 3, 3: 30 } }), { v: 1, paid: false, earned: 0, made: ['pin'], worn: ['pin'], moon: { 1: 5 }, climb: { 3: 30 }, total: { runs: 0, kills: 0, sweep: 0 }, last: { run: '', waves: 0, won: false, kills: 0 }, firstDone: false });
   const store = box({ [OLD_KEY]: OLD }), off = at(store, { disabled: true }); assert.equal(off.cones, 0); off.finish({ run: 'a', stage: 1, waves: 7 }); assert.equal(store.m.has(GROW_KEY), false);
+});
+test('5.1.0에서 쉬던 판을 그대로 이어서 한다', () => {
+  // tests/_fixtures/v5-runs-510.json: 5.1.0의 sim으로 돌린 판의 이어하기 칸 둘 (2판 낮, 5판 밤 바뀐 판).
+  const runs = JSON.parse(readFileSync(new URL('./_fixtures/v5-runs-510.json', import.meta.url)));
+  assert.equal(runs.length, 2);
+  for (const r of runs) {
+    const kept = makeProgress({ storage: () => box({ [RUN_KEY]: r }) }).run; assert.deepEqual(kept, r);
+    const s = createSim({ campaign: 'v5', stage: r.stage, seed: r.data.v5.seed, vary: r.vary, night: Number(r.night) || 0, resume: kept.data, manualUpgrade: true, nearTowers: true, autoBuild: false, kit: { worn: ['pin'] } }).state;
+    assert.deepEqual([s.stage5, s.moon, s.wave.next, s.towers.length, s.money, s.grow.worn], [r.stage, r.night ? 1 : 0, r.wave, r.data.towers.length, r.data.money, []]);
+  }
+  assert.equal(makeProgress({ storage: () => box({ [RUN_KEY]: { ...runs[0], v: '5.0.1' } }) }).run, null, '더 옛 판은 버린다');
 });

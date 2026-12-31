@@ -220,6 +220,8 @@ function buildPinwheel(p) {
 // It sits on the scarf's front flap below the knot, which the blue, red and ice scarves all draw at the same spot (scarfCollar's bib): the knot
 // itself is under the head from the game's camera (screenshots at play and wheel zoom), the flap shows, and the level-25 ruff does not reach it.
 const PIN_AT=[.14,.595,.262];
+// 5.2.0: in the v5 clothes (dress) it is the first thing the workshop makes, so it is large enough to be seen from the field's camera.
+const PIN_BIG=2.1;
 function buildPin(p) {
   oval(p,'#ffcf54',0,-.02,0,.056,.066,.034,7,4,MAT.metal);
   profile(p,'#b97a34',0,.017,0,[[.065,0],[.06,.024],[.026,.041],[0,.043]],6,MAT.metal);
@@ -414,7 +416,7 @@ export function makeHero(){
     const shoe=!shod ? 0 : bootsAge<POP ? pop(bootsAge/POP) : 1;
     bootL.scale.setScalar(shoe);
     bootR.scale.setScalar(shoe);
-    acornPin.scale.setScalar(wornAt(st,1));
+    acornPin.scale.setScalar(wornAt(st,1)*(dress ? PIN_BIG : 1));
     basketJ.scale.setScalar(BASKET_SIZE*wornAt(st,2));
     wheel.scale.setScalar(wornAt(st,3));
     wheel.rotation.y=st.spin=(st.spin+dt*(1.5+run*14))%TAU;

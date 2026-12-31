@@ -29,7 +29,7 @@ export const SHEET_PACE = .25;
 // How long the hero stands, still, by something that can be rolled before its sheet opens by itself.
 const SETTLE = .22;
 // The end of a run (E8), in real seconds: when its word comes, when its card comes, and from when a tap skips to the card.
-const END = { won: { word: 1.6, card: 2.9, skip: .6 }, last: { word: 2.6, card: 5, skip: .6 }, lost: { word: .9, card: 2.3, skip: .5 }, still: { word: .1, card: 1.1, skip: .4 } };
+const END = { won: { word: 1.6, card: 2.9, skip: .6 }, last: { word: 2.6, card: 5, skip: .6 }, lost: { word: .9, card: 2.3, skip: .5 }, held: { word: .9, card: 3, skip: .5 }, still: { word: .1, card: 1.1, skip: .4 } };
 // Thieves whose sacks are gone within this long are one line of news (E5), and the doorstep moment comes at most this often.
 const LOST_TOGETHER = 1.5, DOORSTEP_REST = 8;
 const FIRST_SITES = ['A', 'B', 'C'];
@@ -214,7 +214,7 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     if (over) return; over = true; draft.close(); overview(false); closeSheet(); input.clear(); peek.hidden = true; delayed = [];
     const climb = s.grow?.climb?.over ? s.grow.climb : null, won = s.phase !== 'lost', last = won && felled && clock - felled.at < 1.2 ? felled : null, night = moonOf(s);
     if (!last || banner.now?.key !== 'down' + last.id) banner.clear();
-    flag(game, 'ending', true); const counts = tally.end(s, simRef), plan = reduced.matches || isBot() ? END.still : won ? stage === 5 && !session.night ? END.last : END.won : END.lost;
+    flag(game, 'ending', true); const counts = tally.end(s, simRef), plan = reduced.matches || isBot() ? END.still : climb ? END.held : won ? stage === 5 && !session.night ? END.last : END.won : END.lost;
     let show, title = won ? T.won : T.lost, line = won && stage === 5 && !session.night ? '겨울이 와도 된다' : last?.title ?? '', good = won;
     if (climb) {
       // Not a loss: how far it went is the record.
@@ -264,7 +264,7 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
           if (e.spilled > 0) { hud.shake('barn'); lesson('spill'); } break;
         case 'sackLost': lost = clock - lost.at < LOST_TOGETHER ? { at: clock, sum: lost.sum + (e.value ?? 0), count: lost.count + 1 } : { at: clock, sum: e.value ?? 0, count: 1 }; ctx.lostSum = lost.sum; ctx.lostCount = lost.count; hud.shake('barn'); break;
         case 'bossLeak': hud.shake('barn'); break;
-        case 'spawn': if (e.elite && !e.boss) lesson('crown'); break;
+        case 'spawn': if (e.elite && !e.boss && !progress.wasTold('crown')) lesson('crown'); else if (e.elite || e.boss) lesson('hide'); break;
         case 'bossTell': hud.tell(e, s); world.tell(e, s); break;
         case 'bossOpen': hud.untell(e.id); world.untell(e.id); break;
         case 'bossDown': world.untell(e.id); felled = { id: e.id, title: momentOf(e, s, ctx)?.title ?? '', at: clock }; break;

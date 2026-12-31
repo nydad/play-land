@@ -3,20 +3,21 @@ import { ENEMIES } from '../../data/enemies.js';
 import { batchim } from '../../data/units.js';
 import { V5_STAGES } from '../../data/v5/stages.js';
 import { V5_GROW } from '../../data/v5/grow.js';
+import { V5_NIGHTS } from '../../data/v5/vary.js';
 
 // The third medal is the sim's (data/v5/stages.js): its judge and its words change together.
 const STAGE_ROWS = [
   { name: '갈림목', brief: ['한 길이 두 번 꺾인다.', '떼가 먼저 오고 빠른 놈이 뒤를 민다.'], threats: ['swarm', 'fast'], bosses: ['boar'] },
   { name: '두 갈래 능선', brief: ['두 길이 가운데서 스쳐 간다.', '둘을 다 보는 터가 귀하다.'], threats: ['armored', 'flying', 'swarm'], bosses: ['crowking'] },
-  { name: '안개 늪길', brief: ['길이 길고 두더지는 땅속으로 온다.', '앞에서 막을지 뒤에서 막을지 정한다.'], threats: ['hidden', 'swarm'], bosses: ['moleking'] },
+  { name: '안개 늪길', brief: ['길이 길고 두더지는 땅속으로 온다.', '앞에서 막을지 뒤에서 막을지 정한다.'], threats: ['hidden', 'swarm', 'flying'], bosses: ['moleking'] },
   { name: '검은 솔밭', brief: ['길이 셋이다.', '다 막을 돈은 없다.'], threats: ['armored', 'swarm', 'flying'], bosses: ['hedgeking'] },
   { name: '마지막 곳간', brief: ['지금까지 본 놈이 다 온다.', '두 우두머리가 다른 길로 온다.'], threats: ['swarm', 'fast', 'armored', 'flying', 'hidden'], bosses: ['antking', 'bear'] },
 ];
 export const STAGES = Object.freeze(STAGE_ROWS.map((row, i) => Object.freeze({ ...row, medal: V5_STAGES[i]?.special ?? { id: '', text: '' } })));
 export const STAGE_COUNT = STAGES.length;
 export const MEDALS = stage => ['깬다', '곳간 80 이상으로 깬다', STAGES[stage - 1]?.medal.text ?? ''];
-// D3: what the night takes away, a stage each.
-export const NIGHT = Object.freeze(['터 둘이 무너졌다', '새가 먼저 오고 갑옷이 뒤에 숨는다', '도둑이 두 배로 빨리 달아난다', '한 번 지으면 못 판다', '두 우두머리가 함께 온다']);
+// D3: what the night takes away, a stage each (the sim's own words).
+export const NIGHT = Object.freeze(V5_NIGHTS.map(n => n.text));
 // D2: what the ground of a site favours. The stage-2 thing is 바위, so the trait says 돌밭.
 export const TRAITS = Object.freeze({ water: { name: '물가', families: ['fountain', 'shroom', 'hive'] }, sun: { name: '볕', families: ['mirror', 'dandelion', 'scarecrow'] }, stone: { name: '돌밭', families: ['sling', 'cannon', 'trap'] } });
 export const traitLine = (t, nameOf) => TRAITS[t] ? TRAITS[t].name + (batchim(TRAITS[t].name) ? '이다. ' : '다. ') + TRAITS[t].families.map(nameOf).join('·') + ' 사거리 +25%' : '';
@@ -75,6 +76,7 @@ export const GROW = Object.freeze({
   level: n => '레벨 ' + n, grew: '대장이 자랐다', looks: ['', '훈장을 달았다', '부메랑이 둘이 됐다', '부메랑에 맞은 놈이 움찔한다', '꿀이 넓어졌다'],
   harder: (from, to) => '부메랑이 세졌다 ' + from + ' → ' + to,
   streak: '몰아치기', streakPay: n => '도토리 +' + n, rush: '몰려온다', wipe: n => '와르르 ' + n, clean: n => '싹쓸이 ' + n, once: n => '한 번에 ' + alone(n),
+  wary: names => '큰 놈들이 ' + names + '에 익숙해졌다', waryHow: '다른 종류를 섞으면 풀린다', waryCut: pct => '큰 놈 -' + pct + '%', waryLong: pct => '큰 놈들이 이 종류에 익숙해졌다. 이번 웨이브에는 ' + pct + '% 덜 듣는다',
   crack: '틈이 났다', brace: '덧대기', braceFull: '더 댈 곳이 없다', riskPay: '비법 하나 더', riskSoon: '비법은 웨이브가 오면 고른다',
   stats: { kills: '쓰러뜨린 수', sweep: '한 번에 최고', streak: '몰아치기 최고', top: '으뜸 초소' }, tally: n => n + '마리',
 });
@@ -126,6 +128,7 @@ export const LESSONS = Object.freeze({
   first: ['초소 둘을 세운다', '빛나는 터에 서서 초소를 누른다'],
   joined: ['두 초소가 이어졌다', '둘 다 자라면 완성형이 열린다'],
   crown: ['왕관을 썼다', '세 배로 튼튼하고 자루가 두 배다'],
+  hide: ['가죽이 두껍다', '왕관과 우두머리는 완성형이라야 제대로 듣는다'],
 });
 
 // What went wrong, at most three lines (D1): who took the most, what was left unused, how much of the leader was left. `s.loss` is the sim's own word;

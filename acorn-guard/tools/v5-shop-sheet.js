@@ -78,7 +78,7 @@ export async function heroes({ w = 236, h = 240, yaw = -.62, q = .86 } = {}) {
   const across = 4, sheet = document.createElement('canvas'), out = sheet.getContext('2d'), { canvas, gl } = studio(w, h, 3); sheet.width = across * w; sheet.height = Math.ceil(DRESS.length / across) * h; out.imageSmoothingQuality = 'high';
   const cam = new THREE.PerspectiveCamera(17, w / h, .1, 60);
   for (const [n, worn] of DRESS.entries()) {
-    const rig = makeHero(), scene = new THREE.Scene(), wear = Object.fromEntries(worn.map(id => [id, true])), at = { t: .4, heroStage: 0, ...wear }; rig.update(1 / 60, at); rig.update(3, at); lit(scene, 1.6);
+    const rig = makeHero(), scene = new THREE.Scene(), wear = Object.fromEntries(worn.map(id => [id, true])), at = { t: .4, heroStage: 0, dress: true, ...wear }; rig.update(1 / 60, at); rig.update(3, at); lit(scene, 1.6);
     // From above he shows it over his head; here it has to lean out from behind him.
     if (wear.pinwheel) { rig.parts.pinwheel.scale.setScalar(0); const j = group(rig.root, -.66, 1.02, -.1); j.rotation.set(0, -yaw, .34); j.scale.setScalar(.6); THINGS.pinwheel(j); }
     rig.root.rotation.y = yaw; scene.add(rig.root); shade(rig.root); cam.position.set(.05, 1.4, 6.25); cam.lookAt(.05, .8, 0); gl.render(scene, cam); out.drawImage(canvas, (n % across) * w, Math.floor(n / across) * h, w, h);

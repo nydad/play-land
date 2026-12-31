@@ -5,7 +5,9 @@ import { FORMS } from './recipes.js';
 export const KEY = 'acorn-guard-v5-v1', TOLD_KEY = 'acorn-guard-v5-told', RUN_KEY = 'acorn-guard-v5-run';
 // The run that waits: the last breather of the stage that was being played, the very point '다시' goes back to after a loss (sim.retryPoint()).
 const VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '';
-const aRun = r => r && r.v === VERSION && STAGES[r.stage - 1] && r.wave > 1 && r.data?.v5?.stage === r.stage ? r : null;
+// Runs of these versions are read as they are (tests/v5-growth.test.mjs reads one of each). Such a run has no kit and no key of its own.
+export const READS = Object.freeze(['5.1.0', '5.2.0']);
+const aRun = r => r && (r.v === VERSION || READS.includes(r.v)) && STAGES[r.stage - 1] && r.wave > 1 && r.data?.v5?.stage === r.stage ? r : null;
 const clean = raw => {
   const out = { v: 1, stages: {}, night: {}, seen: {} };
   for (let n = 1; n <= STAGE_COUNT; n++) {

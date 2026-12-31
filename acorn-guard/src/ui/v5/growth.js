@@ -5,7 +5,7 @@ import { SHELVES, SHOP_ITEMS, WEARS, WEAR_MAX, CONES, kitOf, conesOf, barnStep }
 import { V5_MOONS } from '../../data/v5/vary.js';
 
 export const GROW_KEY = 'acorn-guard-v5-grow-v1', OLD_KEY = 'acorn-guard-v5-v1';
-const STAGES = 5, MOONS = V5_MOONS.length, LAST = 7;
+const STAGES = 5, EVERY = Array.from({ length: STAGES }, (_, i) => i + 1), MOONS = V5_MOONS.length, LAST = 7;
 const whole = (v, max = 1e7) => Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : 0;
 const ids = Object.keys(SHOP_ITEMS), sum = made => made.reduce((n, id) => n + SHOP_ITEMS[id].cost, 0);
 const each = (from, max, least = 1) => { const out = {}; for (let n = 1; n <= STAGES; n++) { const v = whole(from?.[n], max); if (v >= least) out[n] = v; } return out; };
@@ -84,7 +84,7 @@ export function makeGrowth({ disabled = false, storage = () => globalThis.localS
     //   resumed 이어서 깬 판(달을 안 딴다), kills·sweep 그 판의 수, practice 연습판(아무것도 안 남긴다).
     // 돌려주는 것: { cones 이번에 준 것, moon 새 달인가, record 새 기록인가, best 그 판의 기록, left 남은 솔방울 }.
     finish({ run, stage, waves = 0, won = false, moon = 0, medals = 0, resumed = false, kills = 0, sweep = 0, practice = false } = {}) {
-      if (practice || !run || !(stage >= 1 && stage <= STAGES)) return { cones: 0, moon: false, record: false, best: book.climb[stage] ?? 0, left: left() };
+      if (practice || !run || !EVERY.includes(stage)) return { cones: 0, moon: false, record: false, best: book.climb[stage] ?? 0, left: left() };
       read();
       const same = book.last.run === run, had = same ? book.last : { waves: 0, won: false }, reached = Math.max(had.waves, whole(waves, 9999)), step = moon === true ? 1 : whole(moon, MOONS);
       const fresh = won && step > 0 && !resumed && step === (book.moon[stage] ?? 0) + 1, record = reached > Math.max(LAST, book.climb[stage] ?? 0);

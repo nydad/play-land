@@ -98,6 +98,8 @@ export function powerOf(s, sim, t, info, form = null) {
   const lines = Math.min(POWER_MAX, linkedPlots(s, sim, t.plotId).map(id => towerAt(s, id)).filter(o => o && o.type !== t.type && o.level >= 2).length);
   return { lines, pct: lines * POWER_STEP, asleep: lines === 0, text: '' };
 }
+// 5.2.0 how much less the big ones feel this family for the wave that runs (s.grow.wary), in percent; 0 when they do not mind it.
+export const waryOf = (s, family) => Math.round(100 * (s.grow?.wary?.find(o => o.family === family)?.cut ?? 0));
 export const finaleCount = s => s.towers.filter(t => t.level === 3).length;
 // Changes when a spend went through: the plot's tower, its stage and its form.
 export const siteKey = (s, plotId) => { const t = towerAt(s, plotId); return t ? t.id + ':' + t.level + ':' + (t.form ?? '') + (t.brace ? ':' + t.brace : '') : 'empty'; };

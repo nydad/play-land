@@ -251,7 +251,8 @@ const MOVES = {
   perch(q, T, t) { if (T < 0) { q.wing = .85 + .3 * beatOf(t, 9); q.pitch = -.42; q.leg = -.7; q.tail = -.6; } else { q.fold = out(clamp(T / .5)); q.wing = (1 - q.fold) * .8; q.pitch = -.1; q.y = -.16; q.head = -.12; q.headYaw = .75 * Math.sign(Math.sin(t * 1.15)) * Math.min(1, Math.abs(Math.sin(t * 1.15)) * 5); q.leg = -.18; } },
   swoop(q, T, t) { if (T < 0) { q.wing = 1.0 + .12 * beatOf(t, 7); q.pitch = -.5; q.jaw = .5; q.head = -.2; } else { q.sweep = 1; q.pitch = .85; q.leg = .9; q.head = -.45; } },
   // He goes in nose first; the arms never stop.
-  burrow(q, T, t) { q.dig = 1; q.head = .3; if (T < 0) { q.pitch = .34; q.y = -.12; } else { const u = clamp(T / .5); q.pitch = .34 + .9 * u; q.y = -.12 - 2.6 * u * u; q.z = .5 * u; } },
+  // The sim's word is said while he is under: the blow is his coming up. He bursts out, arms thrown wide, and drops back on his feet.
+  burrow(q, T, t) { if (T < 0) { q.dig = 1; q.head = .3; q.pitch = .34; q.y = -.12; } else { const up = Math.exp(-T * 3.2); q.y = .5 * up * Math.sin(Math.min(1, T * 3.4) * Math.PI); q.pitch = -.52 * up; q.head = -.5 * up; q.jaw = .7 * up; q.arm = -1.5 * up; q.armOut = .9 * up; q.snap = T < .12; } },
   tunnel(q, T, t) { q.dig = 1; q.pitch = .5; q.y = T < 0 ? -.4 : -1.35 + .12 * beatOf(t, 11); q.head = .4; },
   roll(q, T) { q.curl = 1; if (T < 0) { q.y = -.1; } else q.spin = 1; },
   thorns(q, T, t) { if (T < 0) { q.bristle = .5 + .5 * clamp(1 + T); q.y = -.16; q.head = .35; q.shiver = 1; } else { q.bristle = 1.5 * Math.exp(-T * 7) - .28 * clamp(T * 5) * clamp(1.6 - T); q.y = .18 * Math.exp(-T * 5); q.head = -.2; } },

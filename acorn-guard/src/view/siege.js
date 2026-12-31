@@ -23,6 +23,9 @@ export const DEATH = 1.9, WIN = 2.9, WIN_LAST = 5, LOSS = 2.3;
 const BOSS = Object.freeze({ boar: 1.7, crowking: 1.7, moleking: 1.6, hedgeking: 1.6, antking: 1.6, bear: 2.2 });
 // 예고가 끝난 뒤 그 몸짓을 얼마나 더 하고 있나 (초). 나머지는 1.1.
 const HELD = Object.freeze({ perch: 6, roll: 5, charge: 2.4, roar: 1.4, column: 1.6, sprint: 99, ram: 0.9 });
+// 예고의 갈래: 몸을 따라다니는 것, 둘레에 닿는 것, 노린 초소만 맞는 것 (둘레가 뜻이 없다). 날아가는 것의 모양.
+const MOVING = new Set(['charge', 'ram', 'roll', 'sprint', 'thorns']), AREA = new Set(['swoop', 'perch', 'burrow', 'slam', 'roar']), AIMED = new Set(['quills', 'acid']);
+const THROWN = Object.freeze({ quills: 'quill', acid: 'blob' });
 // 이 세션에서 이미 본 것: 다시 할 때는 컷과 소개를 건너뛴다.
 const seen = new Set();
 
@@ -273,47 +276,82 @@ export class Siege {
     for (const q of this.tells) {
       q.age += dt;
       const k = clamp(q.age / q.t), gone = q.age - q.t;
-      if (gone >= 0 && !q.hit) { q.hit = true; if (!q.ghost) this.land(q); }
+      if (gone >= 0 && !q.hit) { q.hit = true; if (!q.ghost) this.land(q, s); }
       if (gone > (q.ghost ? 0 : 0.25)) continue;
       this.tells[n++] = q;
       if (q.ghost) { const y = this.terrain.height(q.x, q.z); for (let i = 0; i < 6; i++) { const a = i * 1.1 + 0.4, r = q.r * (0.3 + 0.11 * i); fx.flame(q.x + r * Math.cos(a), y, q.z + r * Math.sin(a) * 0.8, 0.13, 0.5 * Math.sin(Math.PI * k) * (0.8 + 0.3 * Math.sin(q.age * 17 + i)), 0xffffff, 0, 0, i); } continue; }
       if (gone >= 0) continue;
-      const blink = 0.75 + 0.25 * Math.sin(q.age * (8 + 16 * k)), at = q.id !== undefined && ['charge', 'ram', 'roll', 'sprint'].includes(q.move) ? this.where(q.id) ?? q : q;
-      if (q.line) {
-        // 가는 길: 바닥의 토막이 앞으로 차오른다.
-        const pts = [[at.x, at.z], ...q.line], total = pts.slice(1).reduce((m, p, i) => m + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
-        let run = 0;
-        for (let i = 1; i < pts.length; i++) {
-          const [ax, az] = pts[i - 1], [bx, bz] = pts[i], len = Math.hypot(bx - ax, bz - az), yaw = Math.atan2(bx - ax, bz - az);
-          for (let d = 0.8; d < len; d += 1.05) {
-            const u = (run + d) / total, x = ax + (bx - ax) * d / len, z = az + (bz - az) * d / len, lit = u < k;
-            fx.pieces.confetti.add(place(x, this.terrain.height(x, z) + 0.07, z, lit ? 1.05 : 0.8, 0.02, lit ? 0.42 : 0.26, yaw), lit ? EMBER : 0x8a4630);
-          }
-          run += len;
-        }
-        const [ex, ez] = pts.at(-1);
-        fx.mark(ex, this.terrain.height(ex, ez) + 0.07, ez, 1.5, EMBER, 0.75 * blink, 0.88);
-      } else if (q.move === 'swoop' || q.move === 'perch') {
-        fx.mark(q.x, this.terrain.height(q.x, q.z) + 0.05, q.z, q.r * (0.5 + 0.5 * k), DARK, 0.45 + 0.3 * k, 0);
-        fx.mark(q.x, this.terrain.height(q.x, q.z) + 0.07, q.z, q.r, EMBER, 0.7 * blink, 0.94);
-      } else {
-        const y = this.terrain.height(q.x, q.z) + 0.07;
-        fx.mark(q.x, y, q.z, q.r, EMBER, 0.75 * blink, 0.95);
-        fx.mark(q.x, y - 0.01, q.z, q.r * k, EMBER, 0.3, 0.001);
-        if (q.move === 'burrow' || q.move === 'tunnel') { if (Math.random() < dt * 18) fx.burst('dust', q.x + (Math.random() - 0.5), y, q.z + (Math.random() - 0.5), 1, 0x7a5c42, 1.5); }
-        else if (q.move === 'thorns' || q.move === 'quills') for (let i = 0; i < 9; i++) { const a = i * TAU / 9, r = q.r * 0.96; fx.beam(q.x + r * Math.cos(a), y, q.z + r * Math.sin(a), q.x + r * 1.05 * Math.cos(a), y + 0.75 * k, q.z + r * 1.05 * Math.sin(a), 0.045, 0xd9b48a); }
+      const blink = 0.75 + 0.25 * Math.sin(q.age * (8 + 16 * k)), own = q.id !== undefined && MOVING.has(q.move) ? this.where(q.id) : null, at = own ?? q, y = this.terrain.height(at.x, at.z) + 0.07;
+      if (q.line) this.lane(at, q.line, k, blink);
+      else if (q.move === 'column') { const p = this.terrain.routes.get('W')?.points[0]; if (p) this.closing(p[0], p[1], 2.4, k, blink); }
+      else if (q.move === 'tunnel') {
+        // 막을 자리다: 올라설 곳은 놋쇠, 다가오는 놈은 불씨.
+        fx.dashed(q.x, y + 0.01, q.z, 2.2 + 0.08 * Math.sin(q.age * 7), BRASS, 0.95, 0.88, 14);
+        fx.mark(q.x, y, q.z, 2.2 * k, EMBER, 0.75, 0.8);
+        if (Math.random() < dt * 26) fx.burst('dust', q.x + (Math.random() - 0.5) * 2, y + 0.4, q.z + (Math.random() - 0.5) * 2, 2, 0x7a5c42, 1.8);
+      } else if (!q.towers || AREA.has(q.move)) {
+        if (q.move === 'swoop' || q.move === 'perch') fx.mark(q.x, y - 0.02, q.z, Math.min(q.r, 3.2) * (0.5 + 0.5 * k), DARK, 0.4 + 0.3 * k, 0);
+        if (!AIMED.has(q.move)) this.closing(q.x, q.z, q.r, k, blink);
+        if (q.move === 'burrow' && Math.random() < dt * 18) { const w = this.where(q.id) ?? q; fx.burst('dust', w.x + (Math.random() - 0.5), y + 0.1, w.z + (Math.random() - 0.5), 2, 0x7a5c42, 1.7); }
       }
-      if (q.towers) for (const id of q.towers) { const t = s.towers.find(p => p.id === id); if (t) fx.mark(t.x, this.top(t), t.z, 1.35 + 0.25 * (1 - k), EMBER, 0.8 * blink, 0.9); }
+      if (q.towers) this.aim(q, k, blink, s);
     }
     this.tells.length = n;
   }
-  land(q) {
-    const fx = this.fx, end = q.line?.at(-1), x = end ? end[0] : q.x, z = end ? end[1] : q.z, y = this.terrain.height(x, z);
+  // 닿는 데: 가는 테 하나와, 때가 될수록 그 테로 자라는 안쪽 테. 속을 칠하지 않아 땅과 짐승이 그대로 보인다.
+  closing(x, z, r, k, blink) {
+    const y = this.terrain.height(x, z) + 0.07, fx = this.fx;
+    fx.mark(x, y, z, r, EMBER, 0.85 * blink, 1 - 0.17 / r);
+    fx.mark(x, y - 0.01, z, Math.max(0.3, r * k), 0xffa05c, 0.35 + 0.3 * k, 1 - 0.09 / Math.max(0.3, r * k));
+  }
+  // 가는 길: 앞을 가리키는 꺾쇠가 우두머리 앞에서부터 차례로 달아오른다. 검은 밑깔개가 붉은 흙길에서도 떼어 보인다.
+  lane(at, line, k, blink) {
+    const pts = [[at.x, at.z], ...line], total = pts.slice(1).reduce((m, p, i) => m + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0), box = this.fx.pieces.confetti;
+    let from = 0, next = 1.6;
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, az] = pts[i - 1], [bx, bz] = pts[i], len = Math.hypot(bx - ax, bz - az), yaw = Math.atan2(bx - ax, bz - az), fx = Math.sin(yaw), fz = Math.cos(yaw);
+      for (; next < from + len; next += 1.3) {
+        const d = next - from, u = next / total, x = ax + fx * d, z = az + fz * d, y = this.terrain.height(x, z), head = clamp(1 - Math.abs(u - k) * 5), lit = u < k, last = next + 1.3 > total, size = (last ? 1.5 : 1) + 0.18 * head;
+        for (const side of [1, -1]) {
+          const px = x + fz * side * 0.3 * size - fx * 0.08, pz = z - fx * side * 0.3 * size - fz * 0.08, turn = yaw + side * 0.7;
+          box.add(place(px, y + 0.06, pz, 0.94 * size, 0.02, 0.38 * size, turn), 0x24100c);
+          box.add(place(px, y + 0.085, pz, 0.8 * size, 0.02, 0.22 * size, turn), lit ? (head > 0.3 || blink > 0.9 ? 0xffb45e : EMBER) : 0x7d3a28);
+        }
+      }
+      from += len;
+    }
+  }
+  // 노린 초소: 밖에서 죄어드는 점선 테와 발밑의 굵은 테. 때리기 직전에는 던진 것이 날아간다.
+  aim(q, k, blink, s) {
+    const fx = this.fx, who = this.where(q.id), late = q.t - q.age, fly = THROWN[q.move], head = who ? this.terrain.height(who.x, who.z) + 1.7 : 0;
+    for (const id of q.towers) {
+      const t = s.towers.find(p => p.id === id);
+      if (!t) continue;
+      const y = this.top(t);
+      fx.mark(t.x, y, t.z, 1.42, EMBER, 0.95 * blink, 0.86);
+      fx.dashed(t.x, y + 0.01, t.z, 1.5 + 1.5 * (1 - k), 0xffa05c, 0.35 + 0.6 * k, 0.9, 10);
+      if (!fly || !who || late > 0.34) continue;
+      const u = clamp(1 - late / 0.34), at = v => [who.x + (t.x - who.x) * v, head + (y + 1.3 - head) * v + 4.5 * v * (1 - v), who.z + (t.z - who.z) * v], [x, yy, z] = at(u);
+      if (fly === 'quill') for (let i = 0; i < 3; i++) { const v = Math.max(0.02, u - i * 0.05), a = at(v), b = at(Math.max(0, v - 0.07)), o = (i - 1) * 0.22; fx.beam(b[0] + o, b[1], b[2] + o, a[0] + o, a[1], a[2] + o, 0.06, 0xf1ddb8); }
+      else { fx.pieces.drop.add(place(x, yy, z, 0.26, 0.26, 0.26, 0), 0xd8d25a); for (let i = 1; i < 4; i++) { const a = at(Math.max(0, u - 0.05 * i)); fx.pieces.drop.add(place(a[0], a[1], a[2], 0.2 - 0.045 * i, 0.2 - 0.045 * i, 0.2 - 0.045 * i, 0), 0xaab044); } }
+    }
+  }
+  // 고리는 sim의 재주 사건(ability)이 그린다. 여기는 몸짓이 닿은 자리의 먼지와, 맞은 초소의 것뿐이다.
+  land(q, s) {
+    const fx = this.fx, at = (MOVING.has(q.move) && this.where(q.id)) || q, { x, z } = at, y = this.terrain.height(x, z);
     this.feel.bump(q.move === 'slam' || q.move === 'ram' || q.move === 'perch' ? 0.42 : 0.3);
-    fx.burst('dust', x, y + 0.2, z, 12, DUST, 2.4, true);
-    fx.ring(x, z, end ? 2.2 : q.r, EMBER, 0.35, 0.88, y + 0.07);
+    if (!AIMED.has(q.move)) fx.burst('dust', x, y + 0.2, z, q.move === 'slam' || q.move === 'burrow' ? 18 : 10, DUST, 2.6, true);
+    if (q.move === 'burrow') fx.burst('chip', x, y + 0.5, z, 14, 0x5d4635, 3.4, true);
     if (q.move === 'swoop' || q.move === 'perch') fx.burst('feather', x, y + 1, z, 8, 0x2b2a30, 1.8, true);
-    if (q.move === 'acid') fx.burst('drop', x, y + 0.5, z, 12, 0xb7b25a, 2.4, true);
+    if (q.move === 'column') { const p = this.terrain.routes.get('W')?.points[0]; if (p) fx.burst('dust', p[0], 0.4, p[1], 12, DUST, 2.4, true); }
+    for (const id of q.towers ?? []) {
+      const t = s.towers.find(p => p.id === id);
+      if (!t) continue;
+      const top = this.top(t);
+      if (q.move === 'acid') fx.burst('drop', t.x, top + 1, t.z, 9, 0xb7b25a, 2, true);
+      else if (q.move === 'quills') fx.burst('chip', t.x, top + 1, t.z, 6, 0xe3cfa4, 2.2, true);
+      else fx.burst('dust', t.x, top + 0.3, t.z, 8, q.move === 'burrow' || q.move === 'slam' ? 0x6b4f3a : DUST, 1.9, true);
+    }
   }
   phase(e, s) {
     const at = this.where(e.id) ?? this.nearMouth(s.hero), y = this.terrain.height(at.x, at.z);
@@ -325,6 +363,11 @@ export class Siege {
   }
   opened(e) {
     this.moves.delete(e.id);
+    // 두더지 왕은 흙더미에서 막혀 온 길로 튕긴다: 막은 자리에도 자국을 남긴다.
+    const dug = this.tells.find(q => q.id === e.id && q.move === 'tunnel');
+    if (dug) { const y = this.terrain.height(dug.x, dug.z); this.fx.burst('dust', dug.x, y + 0.6, dug.z, 16, 0x8a6b50, 2.6, true); this.fx.ring(dug.x, dug.z, 2.6, BRASS, 0.5, 0.88, y + 0.08); }
+    // 하려던 기술은 없던 일이다: 바닥과 초소의 표시도 함께 걷는다.
+    this.tells = this.tells.filter(q => q.id !== e.id);
     const at = this.where(e.id);
     if (at) { this.fx.burst('dust', at.x, this.terrain.height(at.x, at.z) + 0.2, at.z, 12, DUST, 2.2, true); this.feel.bump(0.3); }
   }
@@ -355,6 +398,8 @@ export class Siege {
     this.fx.burst('dust', e.x, y + 0.4, e.z, 14, DUST, 2.6, true);
   }
   corpses(s, dt, realDt) {
+    // 초소 판이 열려 시간이 느려도 눕는 것은 제 박자로 눕는다 (글과 카메라가 실제 시간이다). 멈춘 판에서는 멈춘다.
+    if (dt > 0) dt = Math.max(dt, realDt * this.timeScale());
     let n = 0;
     for (const f of this.fallen) {
       if (f.ask > 0 && (f.ask -= Math.max(realDt, 0.001)) <= 0) this.director.ask({ grade: 3, key: 'down', ms: DEATH * 1000, camera: { x: f.x, z: f.z, zoom: 0.8, raise: 0.02, in: 200, hold: 900, out: 500 },

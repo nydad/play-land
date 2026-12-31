@@ -1,6 +1,7 @@
 import { clamp, createBeam, createSynth } from './synth.js';
 import { effects } from './effects.js';
 import { createScore } from './music.js';
+import { createV5Audio } from './v5.js';
 import { barnDanger, campaignOf, rulesOf } from '../data/campaigns.js';
 import { feverCues, jackpotCue, multiShows } from '../view/reward-cues.js';
 import { ENDLESS_MAP } from '../data/endless-forest.js';
@@ -127,6 +128,8 @@ export function createAudio() {
   // 3.4.0: the new burrow's 'surface' a beat after the old one's 'burrow' ({ at: audio clock, mouth }), or null.
   let surfaceAt = null, forestCue = null;
   let hasState = false;
+  // 5.0.0: the main story's sound (v5.js) once a v5 stage plays; `onV5` also covers its own title, until an older campaign's state arrives.
+  let five = null, onV5 = true;
   let nextAlarm = -Infinity;
   let previousSimTime = -Infinity;
   let heroX = 0;
@@ -162,9 +165,12 @@ export function createAudio() {
     airborne.clear();
     pops.clear();
     fallen.clear();
+    five?.quiet();
   }
   function syncClock() {
-    score.run(Boolean(live() && music && hasState));
+    const on = Boolean(live() && music && hasState);
+    score.run(on && !onV5);
+    five?.run(on && onV5);
   }
   function power() {
     const { ctx } = synth;
@@ -173,6 +179,7 @@ export function createAudio() {
     if (sleep) {
       quiet();
       score.run(false);
+      five?.run(false);
     }
     // Issue the latest request even if the previous suspend/resume is pending.
     // Mobile autoplay policy can reject a resume until the next user gesture.
@@ -193,6 +200,7 @@ export function createAudio() {
       synth = createSynth(ctx);
       score = createScore(synth);
       beam = createBeam(synth);
+      five = createV5Audio({ synth, beam, live, sound: () => sound });
       synth.sfx.gain.value = sound ? 1 : 0;
       synth.music.gain.value = music ? 0.62 : 0;
       score.setMode(mode, fever, chapter, zone, spring);
@@ -212,7 +220,7 @@ export function createAudio() {
     synth.sfx.gain.setTargetAtTime(sound ? 1 : 0, t, 0.014);
     synth.music.gain.setTargetAtTime(music ? 0.62 : 0, t, 0.04);
     if (!sound && oldSound) quiet();
-    if (!music && oldMusic) score.run(false);
+    if (!music && oldMusic) { score.run(false); five?.run(false); }
     power();
   }
 
@@ -239,6 +247,7 @@ export function createAudio() {
     gate.boost = synth.effect(dx, volume, priority, MELODIC.has(name), s => effects[name](s, arg));
   }
   function ui(name) {
+    if (onV5 && five) { five.ui(name); return; }
     if (UI.has(name) && live() && sound) play(name, null, name==='reward-starJackpot' || name==='reward-slotJackpot' ? 9 : 5);
   }
   function swarmSound(name, event, priority, arg) {
@@ -263,6 +272,7 @@ export function createAudio() {
   // may have ended meanwhile, which only the state still says.
   function handle(events, state, late = false) {
     if (!events?.length) return;
+    if (campaignOf(state) === 'v5') { five?.handle(events, state, late); return; }
     const feverStarts = feverCues(events, state);
     if (!live()) { pops.clear(); return; }
     for (const name of SWARM_SOUNDS) batchSounds[name] = 0;
@@ -480,6 +490,12 @@ export function createAudio() {
   }
   function update(state, dt) {
     if (!state) return;
+    if (campaignOf(state) === 'v5') {
+      onV5 = hasState = true;
+      if (synth) { five.update(state); syncClock(); }
+      return;
+    }
+    onV5 = false;
     mode = musicMode(state);
     chapter = state.chapter;
     zone = state.mode === 'endless' ? builtZoneAt(state.endless?.current)?.id ?? null : null;
@@ -536,5 +552,5 @@ export function createAudio() {
       if (state.t >= nextAlarm) alarm(state);
     } else if (hp >= 30) nextAlarm = -Infinity;
   }
-  return { unlock, handle, update, ui, logRumble, setSettings, hush: quiet };
+  return { unlock, handle, update, ui, logRumble, setSettings, hush: quiet, v5cue: (name, arg) => five?.cue(name, null, 7, arg) };
 }

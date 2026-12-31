@@ -139,7 +139,7 @@ export function makeSheet(root, { command, getSim, getState, onPreview, onClose,
     const selling = performance.now() - sellAt < 2500, cut = t.level === 3 && info.sellValue <= .75 * (info.invested ?? 0), kept = !!s.night && s.stage5 === 4, power = powerOf(s, sim, t, info), reso = info.resonance ?? null, boosted = s.hero.boost === t.id;
     const title = formName(t.form) ?? nameOfFamily(t.type);
     rebuild(head, 't' + t.id + t.level + title + info.sellValue + selling + info.targetMode + (kept && t.buildT >= 4), () => {
-      const sell = press(h('button', 'v-small' + (selling ? ' sure' : ''), h('span', '', selling ? T.sellSure : T.sell, ' ', h('b', '', won(info.sellValue ?? 0)), cut && h('small', '', T.sellCut))), () => {
+      const sell = press(h('button', 'v-small' + (selling ? ' sure' : ''), h('span', '', h('span', '', selling ? T.sellSure : T.sell, ' ', h('b', '', won(info.sellValue ?? 0))), cut && h('small', '', T.sellCut))), () => {
         if (performance.now() - sellAt < 250) return;
         if (performance.now() - sellAt < 2500) { sellAt = -1e9; const a = spend.confirm({ type: 'sell', plotId }); if (a?.ok === false) onReject(a.reason); else if (a) onDone({ type: 'sell' }); }
         else { sellAt = performance.now(); refresh(getState(), getSim()); }

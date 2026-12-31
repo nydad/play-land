@@ -43,7 +43,7 @@ test('판마다 제 나무와 제 터: 다른 맵을 보이면 1부 나무는 �
   assert.equal(terrain.useMap(V5), true);
   terrain.reset({ mode: 'story', chapter: 1, openPaths: ['N'], phase: 'build' });
   assert.ok(first.every(p => !p.record.rig.root.visible), '1부 나무가 새 길 위에 남지 않는다');
-  assert.deepEqual(terrain.shared.map(p => p.d.kind), ['rock', 'pine']);
+  assert.ok(terrain.shared.length > 20 && terrain.shared.every(p => p.d.kind.startsWith('v5')), 'v5 판의 소품은 화면이 놓는다 (view/v5-faces.js): 울타리도 점박이 버섯도 없다');
   assert.ok(terrain.shared.every(p => p.record.rig.root.visible));
   assert.ok(terrain.ground.uniforms.landCh.value.every(ch => ch === 1), '들판 전체가 열린 땅이다');
   assert.ok(terrain.height(4, -14) > 0.6 && terrain.height(-8, -22) === 0);

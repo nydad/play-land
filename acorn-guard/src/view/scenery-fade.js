@@ -7,6 +7,8 @@ import { sceneryTone } from './shading.js';
 // framebuffer pixels, independent of the phone's CSS size and quality level.
 const fragment = /* glsl */ `
 varying vec4 vScenery; // clip xy, view depth, world height
+varying vec2 vSpot; // world x, z
+uniform vec4 clearing, barnVeil; // 5.0.0: x, z, radius, how much of what stands there is left out
 uniform vec4 heroFocus, bossFocus; // screen xy, view depth, radius fraction
 uniform vec2 inverseRadii;
 float cover(vec4 focus, vec2 screen) {
@@ -15,11 +17,12 @@ float cover(vec4 focus, vec2 screen) {
   float r = length(delta) / focus.w;
   return (1.0 - smoothstep(0.75, 1.0, r)) * smoothstep(0.0, 0.35, focus.z - vScenery.z);
 }
+float veil(vec4 at) { return at.w <= 0.0 ? 0.0 : at.w * (1.0 - smoothstep(at.z * 0.82, at.z, distance(vSpot, at.xy))); }
 const int bayer[16] = int[16](0,8,2,10, 12,4,14,6, 3,11,1,9, 15,7,13,5);
 `;
 
 // Props that belong to the fight, not to the forest: the barn and the burrows. They fade like scenery and keep an actor's light (shading.js).
-export const actorProp = key => key === 'barn' || /^prop\/(burrow|grownBurrow)/.test(key);
+export const actorProp = key => key === 'barn' || /^prop\/(burrow|grownBurrow|landmark)/.test(key);
 
 export class SceneryFade {
   constructor() {
@@ -27,6 +30,8 @@ export class SceneryFade {
       heroFocus: { value: new THREE.Vector4(0, 0, 0, 0) },
       bossFocus: { value: new THREE.Vector4(0, 0, 0, 0) },
       inverseRadii: { value: new THREE.Vector2() },
+      // 5.0.0 the evolving tower's surroundings, and the barn while a thief is behind it (view/siege.js). Nothing on any other board: their w stays 0.
+      clearing: { value: new THREE.Vector4(0, 0, 1, 0) }, barnVeil: { value: new THREE.Vector4(0, 0, 1, 0) },
     };
     this.projected = new THREE.Vector3();
     this.materials = new Map();
@@ -36,7 +41,7 @@ export class SceneryFade {
     this.windDepth = windMaterial(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), this.wind);
   }
   reset() {
-    this.uniforms.heroFocus.value.w = this.uniforms.bossFocus.value.w = 0;
+    this.uniforms.heroFocus.value.w = this.uniforms.bossFocus.value.w = this.uniforms.clearing.value.w = this.uniforms.barnVeil.value.w = 0;
   }
   resize(width, height) {
     const scale = Math.min(width, height) / 390;
@@ -65,10 +70,11 @@ export class SceneryFade {
     material.onBeforeCompile = (shader, renderer) => {
       compile.call(material, shader, renderer);
       Object.assign(shader.uniforms, this.uniforms);
-      shader.vertexShader = 'varying vec4 vScenery;\n' + shader.vertexShader.replace(
+      shader.vertexShader = 'varying vec4 vScenery; varying vec2 vSpot;\n' + shader.vertexShader.replace(
         '#include <project_vertex>',
         `#include <project_vertex>
-        vScenery = vec4(gl_Position.xy, -mvPosition.z, cameraPosition.y + dot(viewMatrix[1].xyz, mvPosition.xyz));`,
+        vScenery = vec4(gl_Position.xy, -mvPosition.z, cameraPosition.y + dot(viewMatrix[1].xyz, mvPosition.xyz));
+        vSpot = cameraPosition.xz + vec2(dot(viewMatrix[0].xyz, mvPosition.xyz), dot(viewMatrix[2].xyz, mvPosition.xyz));`,
       );
       shader.fragmentShader = fragment + shader.fragmentShader.replace(
         '#include <clipping_planes_fragment>',
@@ -77,7 +83,7 @@ export class SceneryFade {
           vec2 screen = vScenery.xy * gl_FragCoord.w;
           float faded = max(cover(heroFocus, screen), cover(bossFocus, screen));
           ivec2 cell = ivec2(gl_FragCoord.xy) & 3;
-          if (float(bayer[cell.y * 4 + cell.x]) + 0.5 < 16.0 * 0.65 * faded) discard;
+          if (float(bayer[cell.y * 4 + cell.x]) + 0.5 < 16.0 * max(0.65 * faded, max(veil(clearing), veil(barnVeil)))) discard;
         }`,
       );
     };

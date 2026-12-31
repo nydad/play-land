@@ -8,6 +8,8 @@ import { CLEARINGS, ENDLESS_MAP, clearingAt, plotFrom } from '../data/endless-fo
 import { THAW_STREAM, forestBoard } from '../data/spring/layout.js';
 import { campaignOf } from '../data/campaigns.js';
 import { builtZoneAt } from '../data/forest-year.js';
+import { FACES, stageOfMap } from './v5-faces.js';
+import { Air } from './v5-air.js';
 
 const TAU = 2*Math.PI;
 const leaves = [0xf6ac26,0xd64423,0xffcf56,0xd96a26];
@@ -146,6 +148,11 @@ export class Ambient {
     this.chimney.position.set(terrain.map.barn.x-1.48,5.85,terrain.map.barn.z+.28);
     scene.add(this.chimney);
     this.life=new WorldLife(this);
+    // 5.0.0: a v5 board's own weather (view/v5-air.js), and how far its barn is faded out of the way (0 not at all: view/siege.js).
+    this.air=new Air(scene,fx,this.layers);
+    this.stage5=0;
+    this.barnGone=0;
+    this.smoke=1;
   }
   part(x,y,z,w,h,d,color,lean=0) {
     this.partMatrix.multiplyMatrices(this.local,place(x,y,z,w,h,d,0,0,lean));
@@ -202,7 +209,9 @@ export class Ambient {
     const gold=this.mood?.gold ?? 0, winter=snowing(s), grow=(1+.45*gold)*(winter ? .85 : petals ? .8 : 1);
     const palette=petals ? petalPalette : winter ? barePalette : gold>.5 ? goldLeaves : leaves;
     const fall=petals ? (crowded ? 0 : 100*PETALS) : winter ? (crowded ? 6 : 16) : crowded ? 20 : 100;
-    for (let i=0;i<fall;i++) {
+    const v5=this.stage5=stageOfMap(this.terrain.map,s.stage5);
+    if (v5) this.air.update(s,v5,t,focus,crowded,this.terrain.map); else this.air.mist.visible=false;
+    for (let i=0;i<(v5 ? 0 : fall);i++) {
       const phase=i*2.39996, size=.14+.105*(.5+.5*Math.sin(i*47.7));
       const x=focus.x+wrap(i*13.79+t*.98+.58*Math.sin(t*1.7+phase)-focus.x,25);
       const z=focus.z+wrap(i*i*3.71+t*.31+.47*Math.sin(t*1.2+phase)-focus.z,30);
@@ -214,6 +223,10 @@ export class Ambient {
     const b=s.barn, lamp=this.mood?.lamp ?? 0, rich=this.mood?.rich ?? true;
     // 5.0.0: the blades are unlit; at night they sink with the ground they stand on.
     if (this.shade!==lamp) for (const mesh of this.meadows.values()) mesh.material.color.setScalar(1-.5*Math.min(1,this.shade=lamp));
+    // The blades take a v5 board's own colour with its ground.
+    if (v5) this.meadow.material.color.setRGB(...FACES[v5-1].grass).multiplyScalar(v5>3 ? .72 : 1);
+    // 5.0.0: nobody stands about on a v5 board, and its barn's lamps are lit by view/siege.js.
+    if (v5) { this.chimneySmoke(t,winter); this.flock(t,focus); this.layers.flush(); return; }
     this.villager(b.x-2.1,b.z-3.05,.62,t,0x689c8c);
     for (const hut of this.huts) {
       if (!hut.record.rig.root.visible) continue;
@@ -231,13 +244,23 @@ export class Ambient {
       if (lamp>.02 && rich) this.fx.glow(p.d.x,1.55*p.scale.y,p.d.z,.5*lamp,0xffa850);
     }
     // 3.3.0 the chimney's smoke leans with the stage's wind, rises thicker and whiter on a cold stage, and glows warm at its foot at night.
-    const c=this.chimney.position, wind=this.mood?.drift ?? 0, cold=winter ? 1.25 : 1;
+    this.chimneySmoke(t,winter,lamp,rich);
+    this.flock(t,focus);
+    // 3.3.0 the small lives (view/world-life.js): perched birds, butterflies, fireflies, snow blown along the ground.
+    this.life.update(s,t,focus,s.hero,s.enemies);
+    this.layers.flush();
+  }
+  chimneySmoke(t,winter,lamp=0,rich=false) {
+    if (this.barnGone>.5) return;
+    const c=this.chimney.position, wind=this.mood?.drift ?? 0, cold=winter ? 1.25 : 1, thick=this.smoke;
     for(let i=0;i<6;i++) {
       const u=(t*.49+i/6)%1;
       this.fx.cloud(c.x+1.14*u+.12*Math.sin(t*2+i)*u+.28*wind*u*u,c.y+.96+2.3*u,c.z+.23*u,
-        (.19+.47*u)*cold,winter ? 0xf6f0e8 : 0xffebcf,Math.min(1,u*12)*.66*(1-u)*(winter ? 1.1 : 1));
+        (.19+.47*u)*cold,winter ? 0xf6f0e8 : 0xffebcf,Math.min(1,u*12)*.66*(1-u)*(winter ? 1.1 : 1)*thick);
     }
     if (lamp>.3 && rich) this.fx.glow(c.x,c.y+1,c.z,.34+.04*Math.sin(t*6),0xff9a4a,.8*lamp);
+  }
+  flock(t,focus) {
     const cycle=Math.floor((t+3)/17), pass=(t+3)%17;
     if (cycle!==this.cycle) {this.cycle=cycle;this.flockX=focus.x;this.flockZ=focus.z;}
     if (pass<6.5) for(let i=0;i<5;i++) {
@@ -249,9 +272,6 @@ export class Ambient {
         this.wings.add(place(x,y,z,.64,.64,.64,wing*Math.PI/2,0,flap),0x61595a);
       this.fx.mark(x+.35,.039,z+.5,.44,0x443729,.42,0);
     }
-    // 3.3.0 the small lives (view/world-life.js): perched birds, butterflies, fireflies, snow blown along the ground.
-    this.life.update(s,t,focus,s.hero,s.enemies);
-    this.layers.flush();
   }
   // 3.4.0: the board changed (view/index.js useBoard).
   useMap(map){
@@ -261,6 +281,13 @@ export class Ambient {
     // 5.0.0: a board with its own decor has its own huts (or none).
     this.huts=this.terrain.props.filter(p=>p.d.kind==='hut');
     this.paved=-1;
+    // 5.0.0: the v5 barn stands at .82 of its size (view/village.js), and its chimney with it.
+    const k=stageOfMap(map) ? .82 : 1, b=map.barn;
+    this.chimney.scale.setScalar(k);
+    this.chimney.position.set(b.x-1.48*k,5.85*k,b.z+.28*k);
+    if (k===1) this.meadow.material.color.setScalar(1-.5*Math.min(1,this.shade ?? 0));
+    this.barnGone=0; this.smoke=1;
+    this.chimney.visible=true;
     this.life.reset();
   }
   reset(){this.cycle=-1;this.life.reset();}
@@ -269,6 +296,7 @@ export class Ambient {
       mesh.removeFromParent();
       mesh.dispose();
     }
+    this.air.dispose();
     this.chimney.removeFromParent();
     this.layers.dispose();
   }

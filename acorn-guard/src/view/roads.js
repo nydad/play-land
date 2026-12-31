@@ -95,6 +95,7 @@ export class RoadCues {
   }
   // A road's own branch: the last CHEVRON_RUN m before `end` (its junction, or the barn door).
   march(route, tint, level, t, end = route.length) {
+    if (this.calm) return this.calmMarch(route, level, t, 0, end);
     const last = end - 0.9, start = Math.max(0, end - CHEVRON_RUN), gap = 2.15;
     for (let d = start + (t * 1.5) % gap; d <= last; d += gap) {
       const a = level * Math.min(1, (d - start) / 1.8, (last - d) / 1.2);
@@ -104,6 +105,7 @@ export class RoadCues {
   // v2.2: a shared leg. Its chevrons sit on one lattice counted from the barn door, so legs that meet run on into
   // each other; they fade in where own branches end (head) and out before the door.
   trunk(leg, level, t) {
+    if (this.calm) return this.calmMarch(leg.route, level, t, leg.from, leg.to);
     const route = leg.route, gap = 2.15, offset = gap - (t * 1.5) % gap, door = route.length - 0.9;
     const last = Math.min(leg.to, door);
     for (let k = Math.ceil((route.length - last - offset) / gap); ; k++) {
@@ -113,7 +115,27 @@ export class RoadCues {
       if (a >= 0.02) this.chevronAt(route, d, SHARED_TINT, a);
     }
   }
+  // 5.0.0 v5 판 (docs/V5-DIRECTION.md E9): 길 표시는 드문드문한 작은 상아색 꺾쇠다. 어느 굴에서 나오는지는 굴 둘레의 불씨색 가는 고리가 말하고, 화살표는 전체 보기에만 뜬다.
+  calmMarch(route, level, t, from, end) {
+    // 곳간 문에서 잰 한 격자라 길이 만나는 곳에서도 겹치지 않는다.
+    const gap = 3.4, last = Math.min(end, route.length - 2.6), start = Math.max(from, end - 15), offset = gap - (t * 1.2) % gap;
+    for (let k = Math.ceil((route.length - last - offset) / gap); ; k++) {
+      const d = route.length - offset - k * gap;
+      if (d < start) break;
+      const a = level * Math.min(1, (d - start) / 2, end < route.length - 0.5 ? 1 : (last - d) / 1.5);
+      if (a < 0.02) continue;
+      const v = this.sample;
+      sampleRoute(route, d, v);
+      this.add(this.chevron, place(v.x, this.terrain.height(v.x, v.z) + 0.075, v.z, 0.52, 1, 0.62, v.yaw), 0xf4e8cd, 0.36 * a);
+    }
+  }
+  calmBurrow(route, level, t, size) {
+    const [x, z] = route.points[0], y = this.terrain.height(x, z), k = (t * 0.45) % 1;
+    this.fx.mark(x, y + 0.062, z, 1.25 + 1.1 * k, 0xff6a3c, 0.5 * level * (1 - k), 0.93);
+    if (size > 1.7) this.markerAt(x, y, z, 0xff6a3c, level, t, size * 0.8);
+  }
   burrow(route, tint, level, t, size) {
+    if (this.calm) return this.calmBurrow(route, level, t, size);
     const [x, z] = route.points[0], ground = this.terrain.height(x, z), fx = this.fx;
     for (let i = 0; i < 2; i++) {
       const k = (t * 0.75 + i * 0.5) % 1;
@@ -178,6 +200,7 @@ export class RoadCues {
     this.guide = guide + ((roadGuide(s) ? 1 : 0) - guide) * k;
     if (this.guide < 0.02) this.guide = 0;
     this.terrain.guide = this.guide;
+    this.calm = !!rulesOf(s).v5;
     const rules = rulesOf(s), deal = rules.deal && s.chapter <= rules.built;
     for (const route of this.routes.values()) {
       if (route.air) continue;
@@ -189,7 +212,7 @@ export class RoadCues {
       const tint=ROAD_TINTS[route.id] ?? SHARED_TINT;
       // 3.4.0: every burrow site of the endless forest wears 3.3.0 endless's level-2 twin mouths (terrain's burrow pool), new roads' included.
       // 3.9.0 솔숲: a 2부 board's burrows grow by opening slot, as its twin lanes do (sim/waves.js).
-      const lvl=!s.openPaths.includes(route.id) ? 1 : deal ? burrowLevel(slotOnStage(s.run.seed,s.chapter,route.id),s.chapter) : this.terrain.forest ? 2 : burrowLevel(route.id,s.chapter);
+      const lvl=!s.openPaths.includes(route.id) || this.calm ? 1 : deal ? burrowLevel(slotOnStage(s.run.seed,s.chapter,route.id),s.chapter) : this.terrain.forest ? 2 : burrowLevel(route.id,s.chapter);
       if (lvl>=2) {
         this.grownBurrow(route,tint,level,t,size,lvl);
         if (lvl>=3) this.levelFx(route,lvl,tint,t,dt,frustum);

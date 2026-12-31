@@ -5,17 +5,17 @@ import { Layers, place } from './instances.js';
 // 5.0.0 이음 (docs/V5.md §1): 이웃 터를 잇는 가는 놋쇠 줄. 땅 위에 눕는다.
 //   dim      한쪽이라도 비었거나 같은 계열이다. 끊어진 점선이라 색을 못 봐도 갈린다.
 //   ready    양 끝이 다른 계열이다. 이어진 밝은 줄.
-//   reso     공명이 켜졌다. 굵은 금빛 줄에 빛이 흐른다.
+//   reso     공명이 켜졌다. 굵은 푸른 줄에 빛이 흐른다 (E9: 푸른색은 짝과 이어짐 하나만 뜻한다).
 // 고른 터(selectedPlotId)의 줄은 어느 상태든 한 단 밝고, 나머지는 물러난다.
 // 언덕에 걸친 줄은 비탈에서 토막으로 나눠 땅 높이를 따른다. 전부 한 번에 그린다 (인스턴스 한 묶음).
 export const LINK = Object.freeze({
   gap: 1.12, lift: 0.055,
   dim: Object.freeze({ width: 0.15, alpha: 0.55, color: 0xb08a4e }),
   ready: Object.freeze({ width: 0.19, alpha: 0.82, color: 0xd6a052 }),
-  reso: Object.freeze({ width: 0.34, alpha: 1, color: 0xffd76a }),
+  reso: Object.freeze({ width: 0.34, alpha: 1, color: 0x7fc4e8 }),
   picked: 1.35, others: 0.55,
 });
-// 두 끝에 선 초소로 줄의 상태를 정한다. partnerOf(form): 그 완성형의 짝 계열 (주면 짝 쪽 줄만 금빛이다).
+// 두 끝에 선 초소로 줄의 상태를 정한다. partnerOf(form): 그 완성형의 짝 계열 (주면 짝 쪽 줄만 푸르다).
 export function linkState(a, b, partnerOf = null) {
   if (!a || !b || a.type === b.type) return 'dim';
   const rings = (t, o) => !!t.reso && (!partnerOf || !t.form || partnerOf(t.form) === o.type);
@@ -41,7 +41,7 @@ export function makeLinks(scene, terrain, { partnerOf = null } = {}) {
       float ends=smoothstep(0.,.35,min(along,rest));
       float dash=mix(1.-smoothstep(.26,.33,abs(fract(along/.72)-.5)),1.,step(.5,vLink.w));
       float run=step(1.5,vLink.w)*pow(.5+.5*sin(along*2.6-linkClock*5.5),6.);
-      vec3 brass=mix(vec3(.055,.035,.03),outgoingLight,core)+vec3(1.,.78,.34)*run*core;
+      vec3 brass=mix(vec3(.055,.035,.03),outgoingLight,core)+vec3(.36,.74,1.)*run*core;
       outgoingLight=brass;
       diffuseColor.a*=vAlpha*ends*dash*max(core,casing*.62);
       #include <opaque_fragment>`);

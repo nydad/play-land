@@ -52,6 +52,13 @@ export class Assets {
     const r = this.call(name, args);
     return r.root ? r : { root: r, parts: r.parts || {}, update: noop };
   }
+  // 5.0.0: a rig that may not be drawn yet (the v5 set pieces and landmarks, src/art/v5-sets.js): null without a word when no builder has it, so the
+  // caller stands its own plain one there.
+  optional(name, ...args) {
+    if (typeof art[name] !== 'function') return null;
+    const r = this.call(name, args);
+    return r?.root ? r : null;
+  }
   geometry(name, id) {
     const key = name + '/' + (id ?? '');
     if (!this.cache.has(key)) this.cache.set(key, this.call(name, id == null ? [] : [id], true));

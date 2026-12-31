@@ -28,6 +28,7 @@ import { LogRollPlayback } from './log-roll.js';
 import { Village, RALLY_TINT, RALLY_LIGHT, GUARD_TINT, wardCircles } from './village.js';
 import { makeLinks } from './links.js';
 import { V5_FORMS } from '../data/v5/towers.js';
+import { faceOf } from './v5-faces.js';
 import { EVOLVED_FORMS } from '../art/evolved-table.js';
 import { playEvolve, tickEvolves, clearEvolves, disposeEvolves, worldDim } from './evolve-fx.js';
 import { BarnSign } from './barn-sign.js';
@@ -191,15 +192,20 @@ export function createView(canvas, options = {}) {
     roads.routes = routes;
     roads.reset();
     ambient.useMap?.(map);
+    const face = faceOf(map);
+    fx.plainPin(!!face);
+    stage.aimSun(face?.sun.from, face?.sun.shadow);
     return true;
   }
   // 5.0.0 setPlan: 판에서 고르는 동안 그 초소가 닿을 고리 (줄은 links가 밝힌다). 대장이 받치는 초소에는 놋쇠 고리 하나.
   let plan = null;
+  // 5.0.0 색의 뜻 (docs/V5-DIRECTION.md E9): 고름, 사거리, 대장은 상아색이다.
+  const IVORY = 0xf4e8cd;
   function planRing(s) {
     const plot = plan && plan.range > 0 && findId(s.plots, plan.plotId);
-    if (plot) fx.mark(plot.x, terrain.height(plot.padX, plot.padZ) + 0.07, plot.z, plan.range, 0x8ee9ff, 0.84, 0.977);
+    if (plot) fx.mark(plot.x, terrain.height(plot.padX, plot.padZ) + 0.07, plot.z, plan.range, IVORY, 0.55, 0.982);
     const held = s.hero.boost != null && findId(s.towers, s.hero.boost);
-    if (held) fx.mark(held.x, terrain.height(held.x, held.z) + 0.07, held.z, 1.5 + 0.05 * Math.sin(clock * 5) * feel.motion, 0xffc764, 0.9, 0.86);
+    if (held) fx.mark(held.x, terrain.height(held.x, held.z) + 0.07, held.z, 1.5 + 0.05 * Math.sin(clock * 5) * feel.motion, IVORY, 0.55, 0.92);
   }
   function wheel(e) {
     if (camera.overview || e.ctrlKey || !e.deltaY) return;
@@ -1501,7 +1507,7 @@ export function createView(canvas, options = {}) {
       // The reach lies on the field: measure the ground at the pad, not on a hill plot's mound (v2.1).
       if (plot && (plot.towerId==null || findId(s.towers,plot.towerId)?.level===3)) {
         const y=terrain.height(plot.padX,plot.padZ)+0.07;
-        fx.mark(plot.x,y,plot.z,previewRange,0x8ee9ff,0.84,0.977);
+        fx.mark(plot.x,y,plot.z,previewRange,s.stage5 ? IVORY : 0x8ee9ff,0.84,0.977);
         // 3.4.0 a scarecrow card also shows its guard (dashed straw) and the chime's wake ring (pale blue).
         if (previewWard) wardCircles(fx,plot.x,y,plot.z,previewWard);
       }

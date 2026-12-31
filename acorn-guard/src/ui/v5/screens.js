@@ -20,12 +20,13 @@ const threatRow = st => h('span', 'v-threats', ...st.threats.map(t => { const n 
 export function makeScreens(root, api) {
   const { progress, settings, setting, go } = api;
   const node = h('div', 'v-over'); node.hidden = true; node.dataset.widget = ''; root.append(node);
-  let screen = '', openedAt = -1e9, before = null, dark = false, page = null;
+  let screen = '', cold = true, openedAt = -1e9, before = null, dark = false, page = null;
+  // The page's very first screen had nothing under the finger: its first tap always counts.
   const guard = (fn, wait = TAP) => e => { if (screen !== 'brief' && e.timeStamp - openedAt < wait && e.detail > 0) return; fn(e); };
   const button = (text, fn, cls = '', ...more) => press(h('button', 'v-btn ' + cls, h('span', '', text), ...more), guard(fn));
   function open(name, title, ...kids) {
     if (!screen) before = document.activeElement;
-    const same = screen === name; screen = name; openedAt = same ? openedAt : performance.now(); node.dataset.screen = name; if (name !== 'stages') node.classList.remove('dark');
+    const same = screen === name; screen = name; openedAt = same ? openedAt : cold ? -1e9 : performance.now(); cold = false; node.dataset.screen = name; if (name !== 'stages') node.classList.remove('dark');
     const panel = h('div', 'v-panel vp-' + name, ...kids); panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-label', title); panel.tabIndex = -1;
     node.replaceChildren(panel); node.hidden = false; panel.focus({ preventScroll: true });
   }

@@ -27,7 +27,7 @@ for (const name of expected) {
     throw Error('deploy-pages: check the hub card, folder and offline files for ' + name);
   }
 }
-for (const file of ['card.webp', ...wingAssets]) {
+for (const file of ['card.webp', ...wingAssets(target)]) {
   if (!cached.has('./wing-dive/' + file) || !existsSync(path.join(target, 'wing-dive', file))) {
     throw Error('deploy-pages: missing 윙다이브 file ' + file);
   }

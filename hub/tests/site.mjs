@@ -160,7 +160,11 @@ try {
     const diveFiles = listed.filter(url => url.startsWith('./wing-dive/'));
     const divePage = readFileSync(path.join(dist, 'wing-dive', 'index.html'), 'utf8');
     const diveLinks = [...divePage.matchAll(/(?:src|href)="((?:game|ui)-[0-9a-f]{12}\.(?:js|css))"/g)].map(m => m[1]);
-    const required = ['', 'card.webp', ...diveLinks, ...wingAssets].map(file => './wing-dive/' + file);
+    const required = ['', 'card.webp', ...diveLinks, ...wingAssets(dist)].map(file => './wing-dive/' + file);
+    if (!process.env.PLAY_LAND_KEEP || process.env.PLAY_LAND_GAME === 'wing-dive') {
+      check('all eight terrain and lead pilot files use content hashes',
+        diveFiles.filter(url => /\/relief-\d-[0-9a-f]{12}\.bin$/.test(url)).length === 8);
+    }
     const missing = required.filter(file => !diveFiles.includes(file));
     const extra = diveFiles.filter(file => !required.includes(file));
     check('윙다이브 stores only the site build, terrain, suits, sound and licenses',
@@ -504,6 +508,8 @@ try {
       await tab.locator('#views [data-view="quarter"]').click();
       await wingReady(tab, summit, 'quarter');
       const wind = await tab.locator('#edge-wind').textContent();
+      if (await tab.locator('#guide').count())
+        check('offline terrain includes the matching lead pilot', await tab.locator('#guide').isVisible());
       check('direct link shows the last site and wind entirely offline', reply?.fromServiceWorker()
         && /\d+(\.\d+)? m\/s/.test(wind), wind);
     } finally {

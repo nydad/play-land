@@ -13,6 +13,15 @@ const flag = process.argv.indexOf('--outDir');
 if (flag >= 0 && !process.argv[flag + 1]) throw Error('Missing path after --outDir');
 const out = flag < 0 ? 'dist' : path.resolve(process.argv[flag + 1]);
 const hash = (data) => createHash('sha256').update(data).digest('hex').slice(0, 12);
+// Keep a previous worker's cached geography out of a new build. A guide
+// and its collision mesh are an inseparable set, even on the very first
+// navigation before the new service worker has finished installing.
+const named = {};
+if (site) {
+  for (const file of ['kr.otf', ...BIOMES.flatMap((b) => [reliefFile(b.id), b.preview])]) {
+    named[file] = file.replace(/\.[^.]+$/, '-' + hash(read('assets/' + file)) + '$&');
+  }
+}
 const bundle = async (file, more = {}) => {
   const { outputFiles } = await build({
     entryPoints: ['src/sim/' + file],
@@ -25,6 +34,7 @@ const bundle = async (file, more = {}) => {
     legalComments: 'inline',
     define: {
       __TEST__: JSON.stringify(dev),
+      __WING_REVISIONS__: JSON.stringify(named),
       __SITE__: JSON.stringify(site),
       __WASM__: JSON.stringify(read('src/flight/raster.wasm', 'base64')),
       ...more,
@@ -34,7 +44,10 @@ const bundle = async (file, more = {}) => {
 };
 const worker = await bundle('worker.js');
 const js = await bundle('main.js', { __WING_WORKER__: JSON.stringify(worker) });
-const css = ['title', 'panels', 'instruments'].map((name) => read('src/sim/' + name + '.css', 'utf8')).join('\n');
+const css = ['title', 'panels', 'instruments']
+  .map((name) => read('src/sim/' + name + '.css', 'utf8'))
+  .join('\n')
+  .replaceAll('assets/kr.otf', 'assets/' + (named['kr.otf'] ?? 'kr.otf'));
 const html = read('index.html', 'utf8');
 const files = [
   'icon.svg',
@@ -67,7 +80,7 @@ const style = site ? 'ui-' + hash(css) + '.css' : 'ui.css';
 const script = site ? 'game-' + hash(js) + '.js' : 'bundle.js';
 if (flag < 0) rmSync(out, { recursive: true, force: true });
 mkdirSync(path.join(out, 'assets'), { recursive: true });
-for (const file of files) cpSync('assets/' + file, path.join(out, 'assets', file));
+for (const file of files) cpSync('assets/' + file, path.join(out, 'assets', named[file] ?? file));
 write(path.join(out, 'LICENSES.txt'), licenses);
 write(path.join(out, style), css);
 write(path.join(out, script), js);

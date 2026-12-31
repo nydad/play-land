@@ -32,4 +32,5 @@ export const MATERIALS = [
   'wing-terrain-town.webp',
 ];
 export const reliefFile = (index) => 'relief-' + index + '.bin';
-export const source = (file) => globalThis.packed?.[file] || 'assets/' + file;
+const revisions = typeof __WING_REVISIONS__ === 'undefined' ? {} : __WING_REVISIONS__;
+export const source = (file) => globalThis.packed?.[file] || 'assets/' + (revisions[file] || file);

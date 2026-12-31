@@ -82,7 +82,7 @@ test('the opening shots hand over when the player starts', () => {
 
 // ---- 5.1.0 떼를 보는 눈 (src/view/crowd.js) ----
 import { CrowdEye, hordeLane, hordeAlong, showsNumber, tossAt } from '../src/view/crowd.js';
-import { statureOf } from '../src/view/v5-grow.js';
+import { masses, statureOf } from '../src/view/v5-grow.js';
 const horde = n => ({ hero: { x: 0, z: 0 }, enemies: Array.from({ length: n }, (_, i) => ({ id: i, x: 6 + (i % 5) * 0.4, z: -6 })) });
 const watch = (eye, s, seconds, thumb = false) => { for (let i = 0; i < seconds * 60; i++) eye.update(s, 1 / 60, thumb); return eye; };
 test('떼가 열다섯을 넘으면 카메라가 물러나고, 떼 쪽으로 5m 안에서 기울고, 손가락이 닿은 동안은 멈춘다', () => {
@@ -103,4 +103,14 @@ test('떼는 ±1.1m 안에서 대여섯이 나란하고, 숫자는 큰 것만, �
 });
 test('대장은 레벨마다 4%씩, 1.35배까지 큰다', () => {
   assert.equal(statureOf(1), 1); assert.equal(statureOf(2).toFixed(2), '1.04'); assert.equal(statureOf(9).toFixed(2), '1.32'); assert.equal(statureOf(30), 1.35);
+});
+test('첫 한 방은 떼가 뭉친 곳부터 셋까지, 서로 떨어져 떨어진다', () => {
+  const heap = (x, n) => Array.from({ length: n }, (_, i) => ({ x: x + 0.1 * (i % 5), z: 0.1 * (i % 7) })), spots = masses([...heap(0, 6), ...heap(9, 30), ...heap(18, 12), ...heap(27, 3)], 3);
+  assert.deepEqual(spots.map(p => Math.round(p.x / 9)), [1, 2, 0]); assert.deepEqual(masses([], 3), []);
+  assert.equal(masses(heap(4, 1), 3).length, 1);
+});
+test('떼가 쏟아질 굴이 보이게 먼저 기울고, 멀면 두고, 손가락이 닿으면 멈춘다', () => {
+  const run = (mouth, thumb) => { const eye = new CrowdEye(); for (let i = 0; i < 360; i++) eye.update(horde(0), 1 / 60, thumb, false, mouth); return eye; };
+  const eye = run({ x: -14, z: 0 }, false); assert.ok(eye.x < -4.5 && eye.x >= -5, String(eye.x)); assert.ok(eye.k > 0.6);
+  assert.equal(run({ x: -40, z: 0 }, false).k, 0); assert.equal(run({ x: -14, z: 0 }, true).x, 0);
 });

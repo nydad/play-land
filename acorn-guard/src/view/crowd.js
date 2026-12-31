@@ -27,7 +27,8 @@ export function tossAt(u, n, out) {
 export class CrowdEye {
   constructor() { this.reset(); }
   reset() { this.k = this.x = this.z = 0; this.want = 0; this.tx = this.tz = 0; this.near = 0; }
-  update(s, dt, thumb, calm = false) {
+  // mouth: 떼가 나올 굴이나 막 쏟아지는 굴 ({x, z}). 굴 앞에서 다 죽어 나가면 가까이에 열다섯이 안 차니, 그쪽으로 먼저 기운다.
+  update(s, dt, thumb, calm = false, mouth = null) {
     let n = 0, sx = 0, sz = 0;
     const h = s.hero, reach = V.near ** 2;
     for (const e of s.enemies) {
@@ -42,6 +43,8 @@ export class CrowdEye {
     const on = n > (this.want > 0 ? V.crowd * 0.6 : V.crowd);
     this.want = on ? clamp01(0.45 + 0.55 * (n - V.crowd) / 25) : 0;
     if (on) { const m = Math.hypot(sx, sz) / n || 1, lean = Math.min(V.lean, m * 0.55) / m; this.tx = sx / n * lean; this.tz = sz / n * lean; } else this.tx = this.tz = 0;
+    const mx = mouth ? mouth.x - h.x : 0, mz = mouth ? mouth.z - h.z : 0, far = Math.hypot(mx, mz);
+    if (mouth && far < 26) { const lean = Math.min(V.lean, far * 0.55) / (far || 1); this.want = Math.max(this.want, 0.7); if (!on) { this.tx = mx * lean; this.tz = mz * lean; } }
     // 물러나기는 1초쯤, 다가오기는 2초쯤. 줄이기 설정이면 그 반의 빠르기로 (흔들림이 아니라 자리라서 남긴다).
     const f = 1 - Math.exp(-dt * (this.want > this.k ? 1.6 : 0.8) * (calm ? 0.5 : 1));
     this.k += (this.want - this.k) * f; this.x += (this.tx - this.x) * f; this.z += (this.tz - this.z) * f;

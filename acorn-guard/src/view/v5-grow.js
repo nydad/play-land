@@ -212,12 +212,17 @@ export class GrowView {
     const t = s.towers.find(q => q.id === e.towerId), fx = this.fx, { siege } = this;
     siege.demos = siege.demos.filter(d => d.id !== e.towerId);
     if (!t) return;
-    const x = e.x ?? t.x, z = e.z ?? t.z, r = Math.max(2.4, e.r || 3), y = this.ground(x, z), top = siege.top(t) + 2.6, family = V5_FORMS[e.form ?? t.form]?.family ?? t.type, tint = SHOT[family] ?? BRASS;
-    fx.transient('flash', t.x, top, t.z, 2.6, tint, 0.2); fx.ring(t.x, t.z, 2.4, tint, 0.3, 0.86, siege.top(t));
-    siege.demo({ id: t.id, family, form: t.form, x, z, r }, s);
-    fx.transient('impact', x, y + 1.2, z, r * 1.15, 0xffdf94, 0.24); fx.transient('scorch', x, y + 0.03, z, r * 0.9, 0x4a3022, 2.6);
-    fx.ring(x, z, r, tint, 0.5, 0.86, y + 0.08); fx.ring(x, z, r * 1.5, IVORY, 0.6, 0.94, y + 0.09);
-    this.dust(x, z, r * 0.8, 16, 0.65); fx.burst('chip', x, y + 0.4, z, 14, 0x8a6b4c, 4.4, true);
+    // sim의 한 방은 초소에서 사거리 끝까지 간다: 고리가 달려가며 놈들을 밖으로 날리고, 떼가 뭉친 두세 곳에 제 모양이 떨어진다.
+    const r = Math.max(2.4, e.r || t.range || 5), y = this.siege.top(t), foot = this.ground(t.x, t.z) + 0.08, top = y + 2.6, family = V5_FORMS[e.form ?? t.form]?.family ?? t.type, tint = SHOT[family] ?? BRASS;
+    fx.transient('flash', t.x, top, t.z, 3, tint, 0.22); fx.transient('impact', t.x, top, t.z, 2.6, tint, 0.2); fx.ring(t.x, t.z, 2.4, tint, 0.3, 0.86, y);
+    this.blows.push({ x: t.x, z: t.z, r, y: foot, age: 0, step: 0 }); fx.ring(t.x, t.z, r, tint, 0.5, 0.95, foot);
+    siege.enemies.burst(t.x, t.z, r);
+    for (const [i, m] of masses(siege.enemies.standing(t.x, t.z, r), 3).entries()) siege.after(0.05 + 0.09 * i, () => {
+      const g = this.ground(m.x, m.z);
+      siege.demo({ id: t.id, family, form: t.form, x: m.x, z: m.z }, s);
+      fx.transient('impact', m.x, g + 1.2, m.z, i ? 2.4 : 3.2, 0xffdf94, 0.24); fx.transient('scorch', m.x, g + 0.03, m.z, 1.9, 0x4a3022, 2.6);
+      this.dust(m.x, m.z, 2, i ? 7 : 12, 0.6); fx.burst('chip', m.x, g + 0.4, m.z, i ? 6 : 10, 0x8a6b4c, 4.4, true);
+    });
     siege.feel.bump(0.62);
   }
 
@@ -286,7 +291,7 @@ export class GrowView {
   }
 
   // ---- 프레임 ----
-  before(s, dt, realDt, thumb) { this.eye.update(s, realDt, thumb, this.siege.calm); }
+  before(s, dt, realDt, thumb) { this.eye.update(s, realDt, thumb, this.siege.calm, this.rushes.find(q => !q.open || q.age < 5)); }
   update(s, dt, realDt) {
     const fx = this.fx, { village } = this.siege;
     this.clock += dt;
@@ -333,6 +338,13 @@ export class GrowView {
 }
 // 첫 한 방의 빛: 종류마다 제 색.
 const SHOT = { sling: 0xffe2a8, cannon: 0xff9a4a, trap: 0xcfe0b0, fountain: 0x9fdcf0, hive: 0xffc46a, shroom: 0xcbb0ff, mirror: 0xffe08a, dandelion: 0xfff2cf, scarecrow: 0xe6c98a };
+// 떼가 뭉친 자리 셋까지: 2.4m 안에 가장 많이 선 곳부터, 서로 3m 넘게 떨어져서.
+export function masses(list, most, near = 2.4, apart = 3) {
+  const out = [], step = Math.max(1, Math.floor(list.length / 40));
+  const rows = list.filter((_, i) => i % step === 0).map(p => ({ x: p.x, z: p.z, n: list.reduce((n, q) => n + (Math.hypot(q.x - p.x, q.z - p.z) < near ? 1 : 0), 0) })).sort((a, b) => b.n - a.n);
+  for (const p of rows) if (out.length < most && out.every(q => Math.hypot(q.x - p.x, q.z - p.z) > apart)) out.push(p);
+  return out;
+}
 const shades = new Map();
 function shade(c) { let v = shades.get(c); if (v === undefined) shades.set(c, v = ((c >> 16) * 0.8 << 16) | (((c >> 8 & 255) * 0.8) << 8) | (c & 255) * 0.8); return v; }
 // 초소 발치의 반지름 (땅에서 0.6m까지, 보이는 크기로): 모형마다 한 번만 잰다.

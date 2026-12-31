@@ -327,6 +327,12 @@ export class Enemies {
   find(id) {
     return this.byId.get(id) ?? this.last.get(id);
   }
+  // 5.1.0 the animals within r of a place as last drawn: those the same blow has just taken off the field are still in it.
+  standing(x, z, r) {
+    const out = [];
+    for (const m of [this.byId, this.last]) for (const e of m.values()) if (!e.hidden && Math.hypot(e.x - x, e.z - z) <= r) out.push(e);
+    return out;
+  }
   // 5.0.0: the layers only a v5 board draws, made the first time one is shown.
   extra(name, builder, material) {
     return this.layers.map.get(name) ?? this.layers.layer(name, this.assets.geometry(builder), material, 48);
@@ -1033,7 +1039,7 @@ export class Enemies {
     }
     let dx = old?.hitX ?? 0, dz = old?.hitZ ?? 0, n = Math.hypot(dx, dz), wait = 0;
     const k = this.shock;
-    if (k && k.at === this.clock && Math.hypot(x - k.x, z - k.z) <= k.r + 1.5) { dx = x - k.x; dz = z - k.z; n = Math.hypot(dx, dz); wait = n / SHOCK; }
+    if (k && this.clock - k.at < 0.1 && Math.hypot(x - k.x, z - k.z) <= k.r + 1.5) { dx = x - k.x; dz = z - k.z; n = Math.hypot(dx, dz); wait = n / SHOCK; }
     // A blow from straight above throws it back the way it came.
     if (n < 0.05) { dx = -Math.sin(yaw); dz = -Math.cos(yaw); n = 1; }
     const turn = ((e.id * 0.38196601125 % 1) - 0.5) * 0.9, c = Math.cos(turn), q = Math.sin(turn);

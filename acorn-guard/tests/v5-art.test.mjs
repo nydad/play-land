@@ -1,7 +1,9 @@
 // 5.0.0 the second layer of art: every piece poses in every state, stays one draw and inside its triangles (docs/V5-DIRECTION.md E10, E11).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { statSync } from 'node:fs';
+import { V5_STAGES } from '../src/data/v5/stages.js';
+import { readFileSync, statSync } from 'node:fs';
+import { HOME, homeRoutes, routes, sampleRoute } from '../src/sim/world.js';
 import { Box3 } from 'three';
 import { Numbers } from '../src/view/numbers.js';
 import { makeSetPiece, SET_STATES } from '../src/art/v5-sets.js';
@@ -86,4 +88,11 @@ test('떼의 글이 설 자리: 숫자가 비켜 주고, 보스의 숫자는 남
   ns.add(2, 300, 1, 1, 0, 'crit', false, 0, false, false, true); ns.hush(0, 0, 4, 0.5); assert.deepEqual(texts(), ['300']);
   assert.equal(ns.add(3, 90, 1, 1, 1, 'crit'), false); assert.equal(ns.add(4, 90, 9, 1, 0, 'crit'), true);
   ns.update(0.6); assert.equal(ns.add(5, 90, 1, 1, 1, 'crit'), true);
+});
+test('통나무는 달아나는 도둑의 길에서도 구른다: 그림도 그 길을 안다', () => {
+  for (const { data } of V5_STAGES) {
+    const back = homeRoutes(new Map(), data.MAP), there = routes(data.MAP);
+    for (const [id, road] of there) if (!road.air) { const a = sampleRoute(road, 3, {}), b = sampleRoute(back.get(id + HOME), road.length - 3, {}); assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 1e-6, id); }
+  }
+  assert.match(readFileSync(new URL('../src/view/index.js', import.meta.url), 'utf8'), /sampleRoute\(roadOf\(log\.pathId\)/);
 });

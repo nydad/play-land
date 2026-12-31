@@ -20,6 +20,7 @@ import { FEEL, Feel, SHAKING_ABILITIES, SYNERGY_HIT } from './feel.js';
 import { transformCue } from './transform-cue.js';
 import { Stage } from './renderer.js';
 import { CameraFollow, routesOf, sampleRoute } from './camera.js';
+import { homeRoutes } from '../sim/world.js';
 import { roadFrame } from './framing.js';
 import { Terrain } from './terrain.js';
 import { Effects, PULSE_TINT } from './effects.js';
@@ -97,6 +98,8 @@ export function createView(canvas, options = {}) {
   // The parts read `routes` through this binding, so they follow a swap; story to story keeps everything.
   const firstMap = options.map ?? MAP;
   let routes = routesOf(firstMap), source = null;
+  // 5.1.0: a log aimed at a thief rolls on his way home ('N~', sim/world.js homeRoutes), which no board lists: its line is made the first time it is asked for.
+  const homeward = new WeakMap(), roadOf = id => { if (routes.has(id)) return routes.get(id); let back = homeward.get(routes); if (!back) homeward.set(routes, back = homeRoutes(new Map(), terrain.map)); return back.get(id); };
   const camera = new CameraFollow(firstMap, routes),
     feel = new Feel(options.reducedMotion);
   const scenery = new SceneryFade(),
@@ -1589,7 +1592,7 @@ export function createView(canvas, options = {}) {
     scenery.focus(scenery.uniforms.bossFocus, camera.camera, bossAt || lookAt?.at,
       bossAt ? enemies.headHeight(enemies.find(boss.id)) * 0.5 : lookAt ? 0.6 : 0, realDt);
     const logs=logPlayback.frame(s.logs,dt>0?realDt:0,
-      log=>sampleRoute(routes.get(log.pathId),log.d,log),
+      log=>sampleRoute(roadOf(log.pathId),log.d,log),
       log=>fx.logBreak(log,terrain.height(log.x,log.z)),e=>event(e,s,-1));
     // The spot's look, once no other look holds the camera (at most 6 s late, and only in the wave).
     if (spotLook && ((spotLook.left -= realDt) <= 0 || s.phase !== 'wave')) spotLook = null;

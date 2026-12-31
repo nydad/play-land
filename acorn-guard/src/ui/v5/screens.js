@@ -125,8 +125,11 @@ export function makeScreens(root, api) {
   function numbers(t) {
     const g = t.grow; if (!g) return null;
     const cell = (name, value, art = null) => h('div', 'v-num' + (art ? ' top' : ''), h('dt', '', name), h('dd', '', art, h('b', '', value)));
-    return h('dl', 'v-nums', cell(GROW.stats.kills, won(g.kills)), cell(GROW.stats.sweep, won(g.sweep)), cell(GROW.stats.streak, won(g.streak)),
+    // A best that never happened is left out: a big 0 on a won card says nothing.
+    const top = [cell(GROW.stats.kills, won(g.kills)), g.sweep > 0 && cell(GROW.stats.sweep, won(g.sweep)), g.streak > 0 && cell(GROW.stats.streak, won(g.streak))].filter(Boolean);
+    const n = h('dl', 'v-nums', ...top,
       g.top && h('div', 'v-num top', h('dt', '', GROW.stats.top), h('dd', '', pic(towerArt(g.top.family, g.top.form)), h('b', '', g.top.name), h('small', '', GROW.tally(won(g.top.kills))))));
+    n.style.setProperty('--n', top.length); return n;
   }
   const hand = held => held?.length ? h('div', 'v-hand', ...held.map(x => { const n = h('span', 'v-slot on', emblem(x.id, 'small'), pips(x.rank)); n.title = SECRETS[x.id]?.name ?? ''; return n; })) : null;
   // The pause card reads them out: a tap on a picture gives its name and its line.

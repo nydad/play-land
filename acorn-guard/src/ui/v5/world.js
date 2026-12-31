@@ -120,7 +120,9 @@ export function makeWorldLayer(root, project) {
     for (let i = bursts.length; i--;) if (now >= bursts[i].until) bursts.splice(i, 1);
     for (const b of bursts) {
       const at = project(b.x, 1.4, b.z); if (!at || at.behind || !Number.isFinite(at.x)) continue;
-      const n = words.take(), half = Math.min(w / 2, 24 + b.title.length * (b.rank === 3 ? 17 : 13)); put(n, Math.max(half, Math.min(w - half, at.x)), Math.max(box.top + 48, Math.min(box.words ?? box.bottom - 12, at.y)));
+      const n = words.take(), half = Math.min(w / 2, 24 + b.title.length * (b.rank === 3 ? 17 : 13)), y = Math.max(box.top + 48, Math.min(box.words ?? box.bottom - 12, at.y));
+      // Low on the screen the look button stands at the right edge: the word stops short of it.
+      const right = Math.max(half, w - half - (y > (box.words ?? box.bottom) - 80 ? 56 : 0)); put(n, Math.max(half, Math.min(right, at.x)), y);
       if (n._b !== b) { n._b = b; n.dataset.rank = b.rank; label(n.firstChild.firstChild, b.over ?? ''); label(n.firstChild.lastChild, b.title); const a = n.firstChild; a.style.setProperty('--ms', b.until - b.at + 'ms'); a.style.animation = 'none'; void a.offsetWidth; a.style.animation = ''; }
     }
     if (crowd && now >= crowd.until) crowd = null;

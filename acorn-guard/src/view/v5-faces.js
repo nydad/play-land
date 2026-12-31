@@ -9,17 +9,17 @@ const freeze = Object.freeze;
 // 색은 표의 값보다 밝다: 화면 끝의 톤이 눌러 E10의 색으로 떨어지고, 땅의 밝기는 30에서 45 사이에 든다.
 export const FACES = freeze([
   { // 1 갈림목: 해가 낮다. 둥근 단풍, 낙엽
-    ground: '#868850', road: '#a5835f', rim: '#9a5a30', kind: 1, count: 90,
+    ground: '#868850', road: '#b39c78', rim: '#9a5a30', kind: 1, count: 90,
     trees: ['v5maple', 'v5maple', 'v5maple', 'v5fir'], brush: ['v5bush', 'v5litter', 'v5tuft', 'v5rock', 'v5stump'], tint: 0xffffff,
     line: { crowns: ['#a9582c', '#8f4526', '#b8803a', '#7c3a2a'], pines: 0.14, bare: 0, pine: ['#5a6a34', '#6f7d3c'], trunk: '#6a4630', ridge: '#8a7a3c', tall: 1 },
     sun: { from: [-32, 17, 9], shadow: 1 }, grass: [1.05, 0.8, 0.6], landmark: [11, -5], size: 1.7 },
   { // 2 능선: 맑고 메마르다. 바람에 휜 솔, 바위, 한쪽으로 흐르는 먼지
-    ground: '#7d6f55', road: '#a58a6c', rim: '#5c5a66', kind: 2, count: 60,
+    ground: '#7d6f55', road: '#b7a184', rim: '#5c5a66', kind: 2, count: 60,
     trees: ['v5wind'], brush: ['v5rock', 'v5slab', 'v5tuft', 'v5tuft'], tint: 0xffffff,
     line: { crowns: ['#5d5a63', '#6d6564', '#57525f'], pines: 0.75, bare: 0, pine: ['#4c5140', '#5b5d47'], trunk: '#5b4a3e', ridge: '#6f6a6c', tall: 0.9 },
     sun: { from: [-22, 27, -7], shadow: 1 }, grass: [1.7, 1.02, 0.9], landmark: [-13, -5], size: 1.6 },
   { // 3 늪길: 해가 없다시피 하다. 죽은 흰 줄기, 갈대, 검은 웅덩이, 낮은 안개
-    ground: '#4b5f52', road: '#6d5f52', rim: '#5f7369', kind: 3, count: 80,
+    ground: '#4b5f52', road: '#87796a', rim: '#5f7369', kind: 3, count: 80,
     trees: ['v5dead', 'v5dead', 'v5snag'], brush: ['v5reed', 'v5reed', 'v5reed', 'v5rock', 'v5log'], tint: 0xffffff,
     line: { crowns: ['#5b6f64', '#66796e'], pines: 0.1, bare: 0.72, pine: ['#4c6157', '#586d62'], trunk: '#8d9a90', ridge: '#566a60', tall: 1.15 },
     sun: { from: [-9, 36, 9], shadow: 0.42 }, grass: [0.8, 0.72, 1.3], landmark: [8, -9], size: 2.4 },
@@ -29,7 +29,7 @@ export const FACES = freeze([
     line: { crowns: ['#24364a'], pines: 1, bare: 0, pine: ['#22364a', '#2c4358'], trunk: '#2c3240', ridge: '#25384a', tall: 1.7 },
     sun: { from: [24, 27, -6], shadow: 0.8 }, grass: [0.8, 0.8, 2.6], landmark: [6, -19], size: 1.8 },
   { // 5 마지막 곳간: 불씨 밤. 탄 줄기와 말뚝, 오르는 불티
-    ground: '#75635a', road: '#b08368', rim: '#3a1f28', kind: 5, count: 80,
+    ground: '#75635a', road: '#b3a08c', rim: '#3a1f28', kind: 5, count: 80,
     trees: ['v5burnt', 'v5burnt', 'v5snag'], brush: ['v5stake', 'v5stake', 'v5char', 'v5rock', 'v5char'], tint: 0xffffff,
     line: { crowns: ['#3d2329', '#4a2a2a'], pines: 0.12, bare: 0.62, pine: ['#33222a', '#3f2a2e'], trunk: '#2c2024', ridge: '#40262b', tall: 1.2 },
     sun: { from: [-30, 15, -4], shadow: 1 }, grass: [1.1, 0.42, 0.62], landmark: [-10, -26], size: 2.6 },

@@ -16,6 +16,7 @@ import { ForestView, SHUT } from './forest.js';
 import { groundTone } from './shading.js';
 import { FACES, dress, stageOfMap } from './v5-faces.js';
 import { SET_SPOTS } from './v5-sets.js';
+import { TILE, V5_GROUND, V5_RELIEF, groundTile } from './v5-ground.js';
 import { isV5Prop, makeV5Prop } from './v5-props.js';
 
 const N = 1024,
@@ -309,6 +310,7 @@ function makeGround(map, frame, store) {
     // 5.0.0 the face of a v5 board (view/v5-faces.js): x which of the five (0: any other board, whose ground is as it was), y how far its closed roads show
     // through the grass, z how wet or hot its blotches are; the late roads' slots.
     face: { value: new THREE.Vector3(0, 0, 1) }, lateSlot: { value: new THREE.Vector2(-1, -1) },
+    tile5: { value: null },
     faceGround: { value: new THREE.Color() }, faceRoad: { value: new THREE.Color() }, faceRim: { value: new THREE.Color() },
   };
   const edge = ([x, z, X, Z]) => 'smoothstep(-1.3,0.5,min(min(p.x-(' + x.toFixed(2) + '),(' + X.toFixed(2) + ')-p.x),min(p.y-(' +
@@ -323,7 +325,7 @@ function makeGround(map, frame, store) {
       'varying vec2 vLand;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand=position.xz;');
     shader.fragmentShader =
-      'varying vec2 vLand; uniform sampler2D laneMask,laneMask2,trailDetail,reveal; uniform float chapter,snow,breeze; uniform vec4 moodA,clearOpen; uniform vec2 moodB,lateSlot; uniform vec3 face,faceGround,faceRoad,faceRim;\n' +
+      'varying vec2 vLand; uniform sampler2D laneMask,laneMask2,trailDetail,reveal,tile5; uniform float chapter,snow,breeze; uniform vec4 moodA,clearOpen; uniform vec2 moodB,lateSlot; uniform vec3 face,faceGround,faceRoad,faceRim;\n' +
       'uniform float landCh[' + story.length + '];\n' +
       'float shown(int slot,float g){vec4 f=texelFetch(reveal,ivec2(slot,0),0);' +
       'return max(max(smoothstep(-.016,.0,f.r-g),smoothstep(-.016,.0,g-f.a)),smoothstep(-.016,.0,g-f.g)*smoothstep(-.016,.0,f.b-g));}\n' +
@@ -331,7 +333,7 @@ function makeGround(map, frame, store) {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <map_fragment>',
       `#include <map_fragment>
-      vec2 p=vLand;
+      vec2 p=vLand; float relief=0.;
       vec2 laneUV=(p-vec2(${x0.toFixed(2)},${z0.toFixed(2)}))/vec2(${w.toFixed(2)},${h.toFixed(2)});
       vec4 lane=texture2D(laneMask,laneUV), lane2=texture2D(laneMask2,laneUV);
       ivec2 texel=ivec2(clamp(laneUV,0.,.999999)*${N}.);
@@ -385,28 +387,10 @@ function makeGround(map, frame, store) {
       low*=1.-.42*bank;
       low*=1.-.22*smoothstep(.15,1.1,sin(p.x*.11+breeze*.12)+sin(p.y*.13-p.x*.05+breeze*.07));
       if(face.x>.5) {
-        // 5.0.0 the five faces: the board's own ground and road, lit by the same grass and grit; what the blotches are is the stage's (dry leaves, bare rock,
-        // black pools, frost, ash with a little fire left in it).
-        float grit=clamp((dot(turf,vec3(.27,.62,.11))/.40-.55)/.9,0.,1.);
-        float wide=sin(p.x*.23+1.7*sin(p.y*.19))*sin(p.y*.27-1.3*sin(p.x*.13)), fine=sin(p.x*1.13+2.1*sin(p.y*.71))*sin(p.y*1.29+1.7*sin(p.x*.57));
-        float cell=sin(p.x*.47+1.1*sin(p.y*.31)+.6)*sin(p.y*.58+.9*sin(p.x*.27))+.16*sin(p.x*1.9+p.y*.8)*sin(p.y*2.3-p.x*.6);
-        float dry=1.-smoothstep(.02,.4,road), blot=smoothstep(.34,.62,.62*wide+.42*fine)*dry;
-        vec3 land=faceGround*mix(.62,1.34,grit)*(1.+.2*wide);
-        if(face.x<1.5) { float leaf=smoothstep(.62,1.05,grit+.55*cell); land=mix(land,faceRim*1.3*mix(.6,1.3,grit),.62*leaf*smoothstep(.12,.75,cell)*dry); }
-        else if(face.x<2.5) { float seam=smoothstep(.86,1.,sin(p.y*1.9+p.x*.7+1.4*sin(p.x*.31))); land=mix(land,faceRim*1.35*mix(.8,1.15,grit),.62*blot+.16*seam); }
-        else if(face.x<3.5) { float pool=smoothstep(.58,.70,cell)*dry; land*=1.-.45*smoothstep(.36,.62,cell)*dry; vec3 sky=vec3(.055,.082,.080)*(.55+.9*smoothstep(.2,1.,sin(p.x*.9+p.y*1.7+.6*sin(breeze*.5+p.x)))); land=mix(land,sky,.94*pool); }
-        else if(face.x<4.5) land=mix(land,vec3(.30,.42,.50)*mix(.45,1.25,grit),.42*smoothstep(.1,.8,cell+.5*(grit-.5))*dry*face.z);
-        else { land=mix(land,vec3(.030,.022,.022),.68*smoothstep(.2,.85,cell)*dry); float crack=smoothstep(.965,1.,sin(p.x*2.1+3.*sin(p.y*.9))*sin(p.y*2.3+2.*sin(p.x*.7))); land+=vec3(.62,.15,.03)*crack*smoothstep(.45,.9,cell)*dry*face.z; }
-        // 5.2.0 더 버티기의 첫눈: 풀 위에 푸르스름하게 앉고 길에는 거의 안 남는다. 동물보다 밝아지지 않는다.
-        land=mix(land,vec3(.31,.37,.46)*mix(.72,1.2,grit),moodA.y*smoothstep(-.55,.35,cell+.7*(grit-.4))*mix(.45,.86,dry));
-        float worn2=smoothstep(.25,.95,lane.a), rut=smoothstep(.10,.0,abs(lane.a-.52));
-        vec3 way=faceRoad*mix(.70,1.16,worn2)*(.62+.72*dot(dirt,vec3(.3,.59,.11)))*(1.-.15*rut);
-        float lip=smoothstep(.02,.45,road)*(1.-smoothstep(.45,.96,road));
-        low=mix(land,way,road)*(1.-.46*lip);
-        low*=mix(.70,1.,openLand)*(1.-.18*smoothstep(.15,1.1,sin(p.x*.11+breeze*.12)+sin(p.y*.13-p.x*.05+breeze*.07)));
+        // 5.0.0 the five faces: the board's own ground and road (view/v5-ground.js).${V5_GROUND}
       }
       diffuseColor.rgb=low;`,
-    );
+    ).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + V5_RELIEF);
   };
   const geo = store.own(new THREE.PlaneGeometry(w + 2 * horizon, h + 2 * horizon)
     .rotateX(-Math.PI / 2).translate(x0 + w / 2, 0, z0 + h / 2));
@@ -434,7 +418,14 @@ function makeGround(map, frame, store) {
       landCh[i] = Math.min(99, ...rows.filter(({ rect: r }) => x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]).map(r => r.chapter));
     });
   }
-  return { mesh, reveal, revealTexture, front, uniforms, paint, use, land, restoreMasks };
+  // 5.2.0 the five faces' grain, made the first time one is shown.
+  function grain() {
+    if (uniforms.tile5.value) return;
+    const t = uniforms.tile5.value = store.own(new THREE.DataTexture(groundTile(), TILE, TILE));
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4;
+    t.needsUpdate = true;
+  }
+  return { mesh, reveal, revealTexture, front, uniforms, paint, use, land, grain, restoreMasks };
 }
 const big = /maple|pine|hut|barricade|windmill|bigMushroom|stage|v5(fir|wind|dead|snag|tall|burnt|slab|stake)/i;
 const OUTER = /^(maple|pine|v5(maple|fir|wind|dead|snag|tall|burnt))/;
@@ -750,6 +741,7 @@ export class Terrain {
 
     u.lateSlot.value.set(...[0, 1].map(i => (stage && this.routes.get(late[i])?.slot) || -1));
     if (!face) return;
+    this.ground.grain();
     u.faceGround.value.set(face.ground); u.faceRoad.value.set(face.road); u.faceRim.value.set(face.rim);
   }
   // A late road opens: its front runs out from its head (`seconds` real), then it is a road like the others.

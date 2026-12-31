@@ -7,8 +7,8 @@
   <meta name="color-scheme" content="dark">
   <title>Wing Dive · 윙다이브</title>
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
-  <link rel="stylesheet" href="ui-c448e0994d6a.css">
-<meta name="description" content="절벽에서 뛰어내려 능선을 타고 활공하세요. 여덟 지형에서 1인칭과 쿼터뷰로 즐기는 3D 윙슈트 시뮬레이션.">
+  <link rel="stylesheet" href="ui-9f53ad067040.css">
+<meta name="description" content="협곡을 빠져나와 아치 아래로 급강하하세요. 여덟 지형에서 1인칭과 쿼터뷰로 즐기는 3D 윙슈트 시뮬레이션.">
     <meta property="og:title" content="윙다이브 · WING DIVE">
     <meta property="og:description" content="이륙부터 낙하산 착륙까지, 직접 조종하는 윙슈트 자유 비행">
     <meta property="og:image" content="https://nydad.github.io/play-land/wing-dive/og.jpg">
@@ -98,20 +98,36 @@
         <i data-icon="landmark"></i>
         <span id="range"></span>
       </div>
+      <div id="prediction" hidden aria-hidden="true"></div>
+      <div id="drift" hidden><i data-icon="precision"></i>예상 오차 <b id="miss"></b></div>
       <div id="way" hidden><i data-icon="direction"></i><span></span></div>
+      <div id="proximity" hidden>
+        <div><i data-icon="skim"></i><span id="slip-tag">근접</span><b id="skimmed">0</b><em id="skim-limit"></em></div>
+        <div id="gap-bar"><i></i></div>
+      </div>
+      <div id="nav-gate" hidden><div><i data-icon="vault"></i><b id="arch-dist"></b></div><i></i></div>
+      <div id="fpm" hidden><svg viewBox="0 0 42 26"><path d="M3 13H15A6 6 0 1 0 27 13H39M15 13A6 6 0 0 1 27 13M21 7V2" /></svg></div>
+      <div id="guide-stick" hidden><b id="move-advice"></b><i id="cue-time"></i></div>
       <div id="beacon" role="status" hidden></div>
+      <button id="another" hidden><i data-icon="rewind"></i>아치 재도전<span></span></button>
+      <button id="pace" aria-label="낙하산 비행 배속 전환" hidden><i data-icon="ahead"></i><span id="factor">3×</span></button>
       <div id="stick" aria-label="원형 조종 스틱">
         <div class="orbit"><span></span><span></span><span></span><span></span></div>
         <span id="thumb"></span>
       </div>
       <button id="deploy" aria-label="낙하산 전개"><i data-icon="chute"></i><span>전개</span></button>
+      <button id="guide" hidden aria-pressed="true"><i data-icon="formation"></i><span id="wingman">선도 비행</span></button>
       <div id="takeoff" hidden>
         <div id="ledge">
           <b id="edge-name"></b>
           <span id="edge-alt"></span>
           <span id="edge-wind"></span>
         </div>
-        <button class="primary" id="jump"><i data-icon="launch"></i><span>뛰어내리기</span><i data-icon="arrow"></i></button>
+        <div id="goals" class="goals"></div>
+        <div id="launch-actions">
+          <button class="primary" id="jump"><i data-icon="launch"></i><span>뛰어내리기</span></button>
+          <button id="section"><i data-icon="vault"></i><span>아치부터<small id="arch-best" hidden></small></span></button>
+        </div>
         <p id="launch-tip"></p>
       </div>
       <div id="tape" hidden data-no-drag>
@@ -131,6 +147,6 @@
     <div id="panel" class="layer" hidden role="dialog" aria-modal="true" aria-labelledby="panel-title"></div>
   </main>
   <noscript>윙다이브를 플레이하려면 자바스크립트를 켜 주세요.</noscript>
-  <script src="game-182b53611430.js"></script>
+  <script src="game-701b979212b1.js"></script>
 </body>
 </html>

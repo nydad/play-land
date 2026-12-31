@@ -64,6 +64,8 @@ export class CameraFollow {
     this.tourSeconds = null;
     this.hold = null;
     this.overview = false;
+    // 5.0.0: the frame of a v5 stage's overview (roadFrame), null elsewhere.
+    this.wide = null;
     // 5.0.0: the shot view/director.js asks for this frame ({ x, z, zoom, raise, w } or null), laid over the camera's own place by its weight.
     this.cine = null;
   }
@@ -161,7 +163,7 @@ export class CameraFollow {
       // Keep both the seated pair and the fireworks in frame even after a close zoom.
       distance = Math.max(20, width * 0.86 / (2 * this.halfFov * a));
     } else if (mode==='overview') {
-      const frame=this.frame;
+      const frame=this.wide ?? this.frame;
       x=frame.x; z=frame.z;
       if (this.tour) {
         const total=this.tourSeconds ?? FEEL.tourTime, hold=this.hold?.seconds ?? 0;

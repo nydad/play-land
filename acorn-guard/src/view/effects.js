@@ -122,6 +122,23 @@ function decalMaterial() {
       void main(){v=uv*2.-1.;mark=aMark;tint=instanceColor;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
     fragmentShader: `varying vec2 v;varying vec3 mark,tint;
       void main(){float r=length(v),aa=max(.008,fwidth(r));if(r>=1.)discard;
+      if(mark.x<-1.5){
+        // A honey pool (honey()): an uneven puddle with a dark lip, a thick amber body and a gleam on its upper-left shoulder. mark.y is its seed plus its
+        // age, so the edge and the light creep.
+        vec2 q=vec2(v.x,-v.y);float a=atan(q.y,q.x),t=mark.y,s=floor(t)*2.4+fract(t)*.5,edge=.85+.07*sin(3.*a+s)+.045*sin(5.*a-1.7*s)+.03*sin(9.*a+2.3*s),d=r/edge,w=max(.012,fwidth(d));
+        if(d>=1.)discard;
+        vec3 c=mix(vec3(.17,.05,.005),vec3(.40,.145,.012),smoothstep(1.,.62,d));
+        c=mix(c,vec3(.56,.23,.022),smoothstep(.75,.1,length(q-vec2(.12,.16)))*.75);
+        c*=mix(.42,1.,smoothstep(1.,.90,d));
+        float turn=cos(a+2.25+.12*sin(s)),arc=smoothstep(.80,.97,turn)*smoothstep(.05,.0,abs(d-.76)-.035*turn);
+        float arc2=smoothstep(.93,.99,cos(a+1.35))*smoothstep(.035,.0,abs(d-.8)-.01),low=smoothstep(.75,1.,cos(a-.9))*smoothstep(.07,.0,abs(d-.86));
+        c+=vec3(1.,.80,.42)*(arc*.95+arc2*.7)+vec3(.75,.36,.06)*low*.45;
+        c+=vec3(1.,.86,.55)*smoothstep(.055,.02,length(q-vec2(.2+.03*sin(s*2.),.05)))*.55;
+        gl_FragColor=vec4(c,(1.-smoothstep(1.-w,1.,d))*mark.z);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        return;
+      }
       float alpha=1.-smoothstep(1.-aa,1.,r);
       if(mark.x>.01)alpha*=smoothstep(mark.x-aa,mark.x+aa,r);
       // 5.0.0 a filled area (inner about 0.001) is a rim with a thin inside, so what stands in it still shows.
@@ -370,6 +387,12 @@ export class Effects {
     if (r <= 0 || alpha <= 0 || fraction <= 0) return;
     const i = this.ringLayer.add(this.markMatrix.makeScale(r, 1, r).setPosition(x, y, z), tint);
     this.ringLayer.mesh.geometry.attributes.aMark.setXYZ(i, inner, Math.min(1, fraction), alpha);
+  }
+  // A honey pool; `turn`: a whole seed and, as its fraction, how far its life has run.
+  honey(x, y, z, r, turn, alpha) {
+    if (r <= 0 || alpha <= 0) return;
+    const i = this.ringLayer.add(this.markMatrix.makeScale(r, 1, r).setPosition(x, y, z), 0xffffff);
+    this.ringLayer.mesh.geometry.attributes.aMark.setXYZ(i, -2, turn, alpha);
   }
   // 3.4.0 a dashed ring (the scarecrow's guard circle in the placement preview): `dashes` dashes round it, each a little over half its
   // share (the decal shader reads a fraction above 1.5 as a dash count; no new layer or draw).

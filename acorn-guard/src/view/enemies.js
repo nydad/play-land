@@ -10,7 +10,7 @@ import { armourCut, shredLevel, groundedLift } from './status-cues.js';
 import { LeakRunners } from './leak-runners.js';
 import { mergeAt } from '../sim/world.js';
 import { SOIL, SNOW, sacColor } from './guest-looks.js';
-import { HIT_GLSL, warmFeel } from './rig-parts.js';
+import { HIT_GLSL, duskEdge, warmFeel } from './rig-parts.js';
 // 3.6.0 겨울 황금 두꺼비: a slick toad's gold ground ring (m) and the period of the glint on its back (s).
 const SLICK_RING = 0.9, SLICK_GLINT = 0.6;
 
@@ -51,13 +51,14 @@ function furMaterial(ghost = false, flat = false) {
   });
   m.onBeforeCompile = (shader) => {
     shader.uniforms.warmFeel = warmFeel;
+    shader.uniforms.duskEdge = duskEdge;
     shader.vertexShader =
       'attribute vec3 aHit; varying vec3 vHit;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvHit=aHit;');
     const coats = TIER_COATS.map((c, i) => `if(vHit.z>${i + 0.5})coat=vec4(${c.map(v => v.toFixed(3))});`)
       .reverse().join('else ');
     shader.fragmentShader =
-      'varying vec3 vHit;uniform float warmFeel;\n' + HIT_GLSL +
+      'varying vec3 vHit;uniform float warmFeel,duskEdge;\n' + HIT_GLSL +
       shader.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -81,6 +82,7 @@ function furMaterial(ghost = false, flat = false) {
           '#include <opaque_fragment>',
           // 그림자 (coat 6): a violet rim light, so the near-black body keeps its outline on the dark road.
           'outgoingLight=hitTone(outgoingLight,vHit.x,warmFeel);\n' +
+            'if(duskEdge>0.){float edge=1.-clamp(dot(normalize(normal),normalize(vViewPosition)),0.,1.);outgoingLight=outgoingLight*(1.+.35*duskEdge)+vec3(1.,.78,.5)*(.5*edge*edge+.045)*duskEdge;}\n' +
             'if(vHit.z>5.5){float rim=pow(1.-clamp(dot(normalize(normal),normalize(vViewPosition)),0.,1.),2.8);outgoingLight+=vec3(.4,.15,.7)*rim*.7;}\n#include <opaque_fragment>',
         );
   };

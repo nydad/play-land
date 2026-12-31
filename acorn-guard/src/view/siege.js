@@ -4,6 +4,7 @@
 //   event(e, s)  이 사건을 여기서 다 그렸으면 true (index.js가 옛 그림을 건너뛴다)
 //   before(...)  짐승을 그리기 전에, after(...) 그린 뒤에 한 번씩
 import { Director } from './director.js';
+import { roadFrame } from './framing.js';
 import { SetPieces } from './v5-sets.js';
 import { stageOfMap } from './v5-faces.js';
 import { place } from './instances.js';
@@ -121,22 +122,27 @@ export class Siege {
     this.sets.kind = null;
     if (s.set) this.sets.set(s.set, true);
     const key = 'open/' + this.stage5;
-    if (s.phase !== 'chapterIntro' || seen.has(key) || this.calm) return;
+    if (s.phase !== 'chapterIntro' || this.calm) return;
+    const map = this.terrain.map, mouth = map.burrows[0], raise = 0.17, cam = this.camera, shots = [];
+    // 소개는 아래 38%에 있다: 볼 것을 그 위로 올린다. 처음이면 굴과 명물을 차례로 보고, 늘 판 전체에서 멈춰 '시작'을 기다린다.
+    if (!seen.has(key)) {
+      shots.push({ x: mouth.x + 2, z: mouth.z + 1, zoom: 0.72, raise, ms: 800 });
+      const mark = this.stage5 === 1 ? this.sets.spot ?? { x: 8, z: -17 } : this.sets.mark?.spot;
+      if (mark) shots.push({ x: mark.x, z: mark.z, zoom: 0.72, raise, ms: 800 });
+    }
     seen.add(key);
-    const map = this.terrain.map, mouth = map.burrows[0], raise = 0.17;
-    // 소개는 아래 38%에 있다: 볼 것을 그 위로 올린다.
-    const shots = [{ x: mouth.x + 2, z: mouth.z + 1, zoom: 0.72, raise, ms: 800 }];
-    const mark = this.stage5 === 1 ? this.sets.spot ?? { x: 8, z: -17 } : this.sets.mark?.spot;
-    if (mark) shots.push({ x: mark.x, z: mark.z, zoom: 0.72, raise, ms: 800 });
-    shots.push({ x: (s.hero.x + s.barn.x) / 2, z: (s.hero.z + s.barn.z) / 2 - 1, zoom: 0.9, raise, ms: 800 });
+    const whole = roadFrame(map, s.openPaths, cam.camera.aspect), near = (cam.camera.aspect < 1 ? 15 : Math.max(22, cam.camera.aspect * 16)) / (2 * cam.halfFov * cam.camera.aspect);
+    this.settled = this.director.clock + shots.length * 0.8 + 0.9;
+    shots.push({ x: whole.x, z: whole.z, zoom: whole.distance / near, raise: cam.camera.aspect < 1 ? raise : 0, ms: 6e5 });
     this.opening = true;
-    this.director.ask({ grade: 3, key: 'open', camera: { shots, out: 350, force: true } });
+    this.director.ask({ grade: 3, key: 'open', camera: { shots, out: 350, glide: 600, force: true } });
   }
   begin() {
     if (this.opening) this.director.cancel('open');
     this.opening = false;
   }
-  animating() { return this.opening && this.director.playing('open'); }
+  // 다 보여 주고 나면 그림은 멈춰 있다: 소개를 읽는 동안 새로 그리지 않는다.
+  animating() { return this.opening && this.director.playing('open') && this.director.clock < this.settled; }
 
   // ---- E3 진화, E4 짝 ----
   evolve(e, s) {

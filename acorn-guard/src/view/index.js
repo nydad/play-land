@@ -20,6 +20,7 @@ import { FEEL, Feel, SHAKING_ABILITIES, SYNERGY_HIT } from './feel.js';
 import { transformCue } from './transform-cue.js';
 import { Stage } from './renderer.js';
 import { CameraFollow, routesOf, sampleRoute } from './camera.js';
+import { roadFrame } from './framing.js';
 import { Terrain } from './terrain.js';
 import { Effects, PULSE_TINT } from './effects.js';
 import { Enemies, bearSits, EXIT } from './enemies.js';
@@ -31,7 +32,7 @@ import { V5_FORMS } from '../data/v5/towers.js';
 import { faceOf, stageOfMap } from './v5-faces.js';
 import { Siege } from './siege.js';
 import { Warm } from './v5-warm.js';
-import { warmFeel } from './rig-parts.js';
+import { duskEdge, warmFeel } from './rig-parts.js';
 import { EVOLVED_FORMS } from '../art/evolved-table.js';
 import { impactLook, shotLook, trapLook } from '../art/index.js';
 import { playEvolve, tickEvolves, clearEvolves, disposeEvolves, worldDim } from './evolve-fx.js';
@@ -62,7 +63,8 @@ function findId(list, id) {
 const NO_FIELDS = [];
 // One tint per hero stage (levels 1, 5, 10, 15, 20, 25, 29): the pulsing ring, the evolve burst and the orbiting sparks.
 const STAGE_COLORS = [0xffffff, 0x8fe3ff, 0xa8f07a, 0xffa94d, 0xffd23f, 0xc9ecff, 0xfff0a8];
-const HONEY = 0xf2a62a, HONEY_DARK = 0xb8661c, HONEY_LIGHT = 0xffe29a;
+const DUSK_EDGE = [0, 0, 0, 0.25, 0.6, 0.6]; // by v5 stage
+const HONEY = 0xf2a62a, HONEY_LIGHT = 0xffe29a;
 // The frost fox's two colours: its stars and its pale drops.
 const FROST = 0xbfeaff, FROST_PALE = 0xdaf8ff;
 // The ring a boss's ability throws (view/feel.js SHAKING_ABILITIES): the roar's peach, the ant king's call, then the colour of each
@@ -208,6 +210,7 @@ export function createView(canvas, options = {}) {
     fx.plainPin(!!face);
     enemies.v5 = items.v5 = numbers.v5 = disableMarks.v5 = fx.thin = !!face;
     warmFeel.value = face ? 1 : 0;
+    duskEdge.value = DUSK_EDGE[stageOfMap(map)] ?? 0;
     stage.aimSun(face?.sun.from, face?.sun.shadow);
     return true;
   }
@@ -394,14 +397,8 @@ export function createView(canvas, options = {}) {
     numbers.resize(w, h);
   }
   function poolRecord(x, z, r, life, id) {
-    // Blobs around the rim make the pool read as poured honey, not a range ring.
-    const seed = Math.abs(x * 12.9898 + z * 78.233) % 1;
-    const blobs = [];
-    for (let i = 0; i < 6; i++) {
-      const a = (seed + i / 6 + 0.07 * Math.sin(i * 2.3)) * Math.PI * 2;
-      blobs.push([Math.cos(a), Math.sin(a), 0.2 + 0.12 * ((i * 0.618 + seed) % 1)]);
-    }
-    return { id, x, z, y: terrain.height(x, z), r, life, age: 0, drip: 0, blobs, seen: 0 };
+    const seed = Math.floor(Math.abs(x * 12.9898 + z * 78.233)) % 9;
+    return { id, x, z, y: terrain.height(x, z), r, life, age: 0, drip: 0, seed, seen: 0 };
   }
   function honeyPool(e, s) {
     if (!Number.isFinite(e.x) || !Number.isFinite(e.z)) return;
@@ -459,14 +456,9 @@ export function createView(canvas, options = {}) {
       pools[n++] = p;
       const grow = Math.min(1, p.age / FEEL.honeyGrow);
       const fade = Math.min(1, (p.life - p.age) / 0.5);
-      const r = p.r * (0.55 + 0.45 * (1 - (1 - grow) ** 2));
+      const r = p.r * (0.55 + 0.45 * (1 - (1 - grow) ** 2)) * (0.7 + 0.3 * fade);
       const y = p.y + 0.031;
-      fx.mark(p.x, y, p.z, r, HONEY, 0.5 * fade, 0.001);
-      fx.mark(p.x, y + 0.002, p.z, r, HONEY_DARK, 0.62 * fade, 0.9);
-      for (const [cx, cz, size] of p.blobs)
-        fx.mark(p.x + cx * r * 0.93, y + 0.001, p.z + cz * r * 0.93, r * size, HONEY, 0.5 * fade, 0.001);
-      fx.mark(p.x - r * 0.22, y + 0.004, p.z - r * 0.18, r * 0.24, HONEY_LIGHT, 0.42 * fade, 0.001);
-      fx.mark(p.x + r * 0.3, y + 0.004, p.z + r * 0.12, r * 0.12, HONEY_LIGHT, 0.36 * fade, 0.001);
+      fx.honey(p.x, y, p.z, r * 1.08, p.seed + Math.min(0.98, p.age / p.life), 0.95 * fade);
       // Slow bubbles and drips keep the pool alive without new draw calls.
       p.drip -= dt;
       if (p.drip <= 0 && fade > 0.3) {
@@ -1531,7 +1523,7 @@ export function createView(canvas, options = {}) {
     terrain.setOuterShadows(!stage.economy);
     terrain.update(s, dt, clock);
     dimmer.lift();
-    mood.update(s, realDt, camera.overview);
+    mood.update(s, realDt, camera.overview || siege.opening);
     tickEvolves(evolving, realDt);
     dimmer.fall(siege.dim(evolveDim));
     // Scale the marker in world units to about 18 CSS pixels.
@@ -1675,8 +1667,10 @@ export function createView(canvas, options = {}) {
     setSideShift(px) {
       camera.sideShift = Number.isFinite(px) ? Math.max(0, Math.min(px, camera.w * 0.3)) : 0;
     },
-    setOverview(on) {
+    // roads: a v5 stage's open paths, which its overview frames edge to edge.
+    setOverview(on, roads = null) {
       camera.overview = !!on;
+      camera.wide = on && roads ? roadFrame(camera.map, roads, camera.camera.aspect) : null;
       if (!on) camera.tour = null;
     },
     // 3.6.0 review: the slot's reels have landed on `tier` (ui/index.js onSlotLand): its burst plays at the next frame, where the hero stands then.

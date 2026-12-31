@@ -30,6 +30,14 @@ export function clearingFrame(regions, chapter, aspect) {
   return {x,z,distance:Math.ceil(distance)};
 }
 
+// 5.0.0: a v5 stage seen whole: its roads, sites and barn from edge to edge, not the meadow around them. The top strip and the note below keep their room.
+export function roadFrame(map, open, aspect) {
+  const at = map.paths.filter(p => !open || open.includes(p.id)).flatMap(p => p.points).concat(map.plots.map(p => [p.x, p.z]), [[-4, 3], [4, 3]]);
+  const xs = at.map(p => p[0]), zs = at.map(p => p[1]), rect = [Math.min(...xs) - 1.5, Math.min(...zs) - 1.5, Math.max(...xs) + 1.5, Math.max(...zs) + 1];
+  const frame = clearingFrame([{ chapter: 1, rect }], 1, aspect);
+  return { ...frame, distance: Math.ceil(frame.distance * 1.03) };
+}
+
 // 3.4.0: the box around a list of regions (the endless forest's open ground: the camera keeps to it, the overview frames it).
 export function regionBounds(regions) {
   let minX=Infinity, minZ=Infinity, maxX=-Infinity, maxZ=-Infinity;

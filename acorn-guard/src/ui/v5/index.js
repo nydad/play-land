@@ -35,7 +35,7 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
 
   const hud = makeHud(game, { onPause: () => onMenu({ action: 'pause' }), onCall: call, onHoney: honey, onLog: () => command({ type: 'ult' }) });
   const world = makeWorldLayer(game, worldToScreen);
-  const peekBody = h('span', 'v-peek-in'), peek = press(h('button', 'v-peek', peekBody), () => { if (tapTime() - closedAt > 400) openSheet(); }); peek.hidden = true; game.append(peek);
+  const peekBody = h('span', 'v-peek-in'), peek = press(h('button', 'v-peek', peekBody), () => { if (tapTime() - closedAt > 600) openSheet(); }); peek.hidden = true; game.append(peek);
   const sheet = makeSheet(game, { getSim, getState: state, onReject: reject, onPreview: preview,
     command: cmd => command(cmd, true),
     onClose: () => { dismissed = sheet.plotId; closeSheet(); },

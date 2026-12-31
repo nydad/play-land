@@ -60,7 +60,7 @@ export const sling = {
   },
   // Stage 3, tall: a watch spire under one enormous lance.
   lance({ base, frame, swivel, tip, hue, glow, parts, joint }) {
-    keep(base, hue, { r: .92, h: 1.15, sides: 6, neck: .56, buttress: 3, trim: C.brass, turn: 0 }); const p = frame(1.15);
+    keep(base, hue, { r: .94, h: 1.5, sides: 6, neck: .56, buttress: 3, trim: C.brass, turn: 0 }); const p = frame(1.5);
     drum(p, C.stone, 0, -.02, 0, [[.46, 0], [.34, .1, C.stoneDark], [.3, .4, C.stone], [.4, .5, C.stoneLight], [.36, .56]], 6, { mat: S });
     const h = swivel(.56), g = group(h, 0, .38, 0);
     g.rotation.x = -.1;

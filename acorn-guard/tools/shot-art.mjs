@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 import { machineState } from '../scripts/monitor.mjs';
 
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
-const standard=['hero','enemies','bosses','towers','barn','props','projectiles'];
+const standard=['hero','enemies','bosses','towers','evolved','barn','props','projectiles'];
 const allowed=new Set([...standard,'sling','cannon','fountain','hive','shroom','mirror','trap','dandelion','scarecrow']);
 const sections=process.argv.length>2?process.argv.slice(2):standard;
 for(const section of sections) if(!allowed.has(section)) throw new Error('Unknown gallery section '+section);

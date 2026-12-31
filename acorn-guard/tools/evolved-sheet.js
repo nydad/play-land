@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { makeEvolved, makeTower } from '../src/art/index.js';
 import { EVOLVED_FAMILIES, EVOLVED_FORMS } from '../src/art/evolved.js';
 import { setupLighting } from '../src/view/lighting.js';
+import { playEvolve, tickEvolves } from '../src/view/evolve-fx.js';
 import { PostFX } from '../src/view/postfx.js';
 
 const ORDER = [];
@@ -10,11 +11,14 @@ for (const family of EVOLVED_FAMILIES) {
   const [a, b, c, d] = Object.keys(EVOLVED_FORMS).filter(id => EVOLVED_FORMS[id].family === family);
   ORDER.push([family, null, 1], [family, a, 2], [family, b, 3], [family, c, 2], [family, d, 3]);
 }
-window.sheet = ({ only = null, stage = null, cols = 5, width = 1500, cell = 300, rowH = cell, pitch = 55, mode = 'lit', yaw = -.35, zoom = 1, states = null, old = false }) => {
+window.sheet = ({ only = null, stage = null, cols = 5, width = 1500, cell = 300, rowH = cell, pitch = 55, mode = 'lit', yaw = -.35, zoom = 1, states = null, old = false, times = null }) => {
   document.body.replaceChildren();
   let rows = ORDER.filter(r => (!only || only.includes(r[0]) || only.includes(r[1])) && (!stage || r[2] === stage));
   if (states) rows = states.map(s => [...rows[0], s]);
   if (old) rows = rows.flatMap(r => r[2] === 1 ? [[...r, null, 'old1'], r] : [r]);
+  // times: one evolution, frame by frame: the stage below until the swap, then the form itself with its effects.
+  const [last] = rows, before = last[2] === 3 ? EVOLVED_FORMS[last[1]].other : null;
+  if (times) rows = times.map(at => at < .12 ? [last[0], before, last[2] - 1, { evolveT: at }] : [last[0], last[1], last[2], { evolveT: at }]);
   const n = Math.ceil(rows.length / cols), w = cols * cell, h = n * rowH;
   const renderer = new THREE.WebGLRenderer({ antialias: mode === 'black', preserveDrawingBuffer: true });
   renderer.setPixelRatio(1); renderer.setSize(w, h); document.body.style.margin = 0; document.body.append(renderer.domElement);
@@ -39,6 +43,12 @@ window.sheet = ({ only = null, stage = null, cols = 5, width = 1500, cell = 300,
     const g = new THREE.Group(); g.add(rig.root); g.scale.setScalar(1);
     // Put the foot of each tower on its cell's lower third, along the ground.
     g.position.set(x, 0, -y / Math.sin(p)); scene.add(g);
+    if (times) {
+      const own = new THREE.Scene(); own.scale.setScalar(1); scene.add(own);
+      const ctx = { scene: own };
+      playEvolve(ctx, { x, y: 0, z: g.position.z, family, level: last[2] });
+      for (let q = 0; q < Math.round(times[i] * 120); q++) tickEvolves(ctx, 1 / 120);
+    }
     if (flat) g.traverse(o => { if (o.isMesh) o.material = o.isSkinnedMesh ? black.clone() : black; });
   });
   if (flat) { renderer.render(scene, camera); return ORDER.length; }

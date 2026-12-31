@@ -7,25 +7,13 @@
 import { instance, pack } from './rig.js';
 import { group, joint, bake, MAT, GLOW } from './geo.js';
 import { HUE } from './evolved-kit.js';
+import { EVOLVED_FAMILIES, EVOLVED_FORMS } from './evolved-table.js';
 import { evolvePose } from './evolved-motion.js';
 import { sling, cannon, trap, fountain } from './evolved-forms-a.js';
 import { hive, shroom, mirror, dandelion, scarecrow } from './evolved-forms-b.js';
 
 const BUILD = { sling, cannon, trap, fountain, hive, shroom, mirror, dandelion, scarecrow };
-export const EVOLVED_FAMILIES = Object.freeze(Object.keys(BUILD));
-// form id -> { family, level, branch: 0|1, other }. `other` is the same branch at the other stage (longbow <-> lance).
-export const EVOLVED_FORMS = {};
-for (const [family, branches] of Object.entries({
-  sling: [['longbow', 'lance'], ['repeater', 'gale']], cannon: [['mortar', 'siege'], ['scatter', 'shrapnel']],
-  trap: [['flip', 'upend'], ['carpet', 'mineline']], fountain: [['frost', 'glacier'], ['torrent', 'surge']],
-  hive: [['queen', 'legion'], ['hornet', 'venom']], shroom: [['storm', 'skybolt'], ['coil', 'overload']],
-  mirror: [['lens', 'sunlance'], ['prism', 'spectrum']], dandelion: [['skyburst', 'petalfall'], ['net', 'dragnet']],
-  scarecrow: [['sentinel', 'twin'], ['chime', 'belfry']],
-})) branches.forEach(([two, three], branch) => {
-  EVOLVED_FORMS[two] = Object.freeze({ family, level: 2, branch, other: three });
-  EVOLVED_FORMS[three] = Object.freeze({ family, level: 3, branch, other: two });
-});
-Object.freeze(EVOLVED_FORMS);
+export { EVOLVED_FAMILIES, EVOLVED_FORMS };
 // The build that stands for (family, form, level). Either id of a branch works at either stage, so a caller may keep the stage-2 id at stage 3.
 export function evolvedKey(family, form, level) {
   if (!Object.hasOwn(BUILD, family)) throw new RangeError('Unknown family ' + family);

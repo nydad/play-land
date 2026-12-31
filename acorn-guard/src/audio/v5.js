@@ -276,7 +276,7 @@ export function createV5Audio({ synth, beam, live, sound }) {
     bell() {
       if (rung) return;
       rung = true; nextHeart = clock() + 2.6;
-      q.still(0, 9, 0.08); score.silence(0.9, 0.5); q.cue('lastBell', null, 9, null, 0.08); q.claim(1.6);
+      q.still(0, 8, 0.08); score.silence(0.9, 0.5); q.cue('lastBell', null, 9, null, 0.08); q.claim(1.6);
     },
     finish(won) {
       if (finished) return;

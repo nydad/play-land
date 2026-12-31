@@ -40,7 +40,7 @@ const STAGES = [
     beats: [['K.k.K...K.k.K...', '......T.......T.', '....s.......s...', '.h.h.h.h.h.h.h.h'], ['K...K.k.K...K.k.', '..T.......T...T.', '....s.......s..s', '.h.h.h.h.h.h.h.h']],
     rush: { cell: '0.0.0.0.0.0.1.0.', wave: 'sawtooth', lp: 820, len: 0.09, gain: 0.055, shift: -24 } },
 ].map(p => ({ ...p,
-  leadOpts: { wave: p.lead.wave, lp: p.lead.lp, attack: p.lead.attack, ...(p.lead.wobble && { wobble: p.lead.wobble }) }, padOpts: { wave: p.pad.wave, lp: p.pad.lp, attack: p.pad.attack, hold: 0.6 },
+  leadOpts: { wave: p.lead.wave, lp: p.lead.lp, attack: p.lead.attack, ...(p.lead.wobble && { wobble: p.lead.wobble }) }, padOpts: { wave: p.pad.wave, lp: p.pad.lp, attack: p.pad.attack, hold: 0.78 },
   bassOpts: { wave: p.bass.wave, lp: p.bass.lp, attack: 0.014 }, restOpts: { wave: p.rest.wave, lp: p.rest.lp, attack: p.lead.attack }, rushOpts: { wave: p.rush.wave, lp: p.rush.lp, attack: 0.003 } }));
 export const V5_SONGS = Object.freeze(STAGES.map(({ key, bpm, lead }) => Object.freeze({ key, bpm, wave: lead.wave })));
 // 보스 북 (국면 1-3): 큰북과 톰. 앞 장단에 뒤 장단이 얹힌다.
@@ -97,11 +97,11 @@ export function createV5Score(synth) {
     const { chord } = plan, tones = chord[3], k = song.key, rest = want.mode === 'rest', on = i => levels[i] > 0.02;
     if (on(BODY)) {
       if (!beat || fresh) {
-        const len = beatLen * (16 - beat) * 0.235;
+        const len = beatLen * (16 - beat) * (rest ? 0.31 : 0.265); // 다음 마디에 걸쳐 끊기지 않는다
         for (let i = 1; i < 3; i++) tone(BODY, t, 2, hz(chord[i] + k), len, song.pad.gain, song.padOpts);
       }
       const semi = rest ? (beat ? NO_BASS : 0) : plan.bass.semi[beat];
-      if (semi !== NO_BASS) tone(BODY, t, 5, hz(chord[0] + semi + k), beatLen * (rest ? 3.2 : plan.bass.len[beat]), song.bass.gain * (rest ? 0.7 : 1), song.bassOpts);
+      if (semi !== NO_BASS) tone(BODY, t, 5, hz(chord[0] + semi + k), beatLen * (rest ? 4.4 : plan.bass.len[beat]), song.bass.gain * (rest ? 0.7 : 1), song.bassOpts);
     }
     fresh = false;
     if (on(LEAD) && !(beat & 1)) {
@@ -129,7 +129,7 @@ export function createV5Score(synth) {
       if (H[beat] !== '.' && room(t)) noise(DRUMS, t, 1, D.seed, 0.035, 0.05 * (beat & 3 ? 1 : 1.3), { to: D.seed * 0.7, q: 1.2, attack: 0.002 });
     }
     if (on(WAR)) {
-      const alone = want.stand === 2, [K, T] = WARS[Math.max(1, want.phase, alone ? 2 : 0) - 1];
+      const alone = want.stand === 2, [K, T] = WARS[Math.max(1, want.phase, alone ? 2 + plan.last : 0) - 1];
       if (K[beat] !== '.') kick(WAR, t, 88, alone ? 0.27 : 0.21, 0.3);
       if (T[beat] !== '.') { tone(WAR, t, 4, T[beat] === 'T' ? 142 : 205, 0.17, 0.14, { to: 84, attack: 0.002 }); if (room(t)) noise(WAR, t, 2, 1050, 0.045, alone ? 0.2 : 0.12, { to: 520, q: 0.8, attack: 0.001 }); }
     }

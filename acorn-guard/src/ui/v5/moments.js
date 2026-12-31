@@ -1,6 +1,6 @@
 // What the field says about an event of the v5 sim (docs/V5-DIRECTION.md A-E, names from I): momentOf(event, state, ctx) is a banner entry with its
 // vibration, or null. Pure. Every field may be missing: the sim side came in later than these words.
-import { T, enemyWord, is, it, native, roadWord, SET, BOSS_LINE, MOVE } from './text.js';
+import { GROW, T, enemyWord, is, it, native, roadWord, SET, BOSS_LINE, MOVE } from './text.js';
 import { FORMS, formName, nameOfFamily } from './recipes.js';
 import { BUZZ } from '../haptics.js';
 
@@ -31,7 +31,11 @@ export function momentOf(e, s, ctx = {}) {
       const said = text?.[e.move] ?? text?.[e.phase] ?? (text?.sprint && e.phase >= 3 ? text.sprint : null);
       return said ? { grade: 2, key: 'phase' + e.id + e.phase, title: said[0], line: said[1] ?? '', tone: 'bad', ms: 1700, buzz: BUZZ.hit } : null;
     }
-    case 'bossOpen': { if (e.enemy === 'boar' && s.set?.state === 'held' && e.t > 2) return null; /* the fence said it */ const said = { moleking: '머리를 박았다', hedgeking: '배를 드러냈다', crowking: '바위째 떨어졌다', boar: '멧돼지가 자빠졌다' }[e.enemy] ?? is(enemyWord(e.enemy)) + ' 비틀거린다'; return { grade: 2, key: 'open' + e.id, title: said, line: '지금은 피해가 1.5배다', tone: 'good', ms: 1500, cut: true, buzz: BUZZ.hit }; }
+    // 5.1.0: he falls open at three quarters and at half; the plain word of a reel says the same thing later.
+    case 'bossCrack': return { grade: 2, key: 'open' + e.id, title: GROW.crack, line: GROW.crackLine, tone: 'good', ms: 1500, cut: true, buzz: BUZZ.hit };
+    case 'heroLevel': return e.evolved ? { grade: 2, key: 'level', title: GROW.grew, line: GROW.looks[e.stage] ?? '', tone: 'good', ms: 1700, buzz: BUZZ.evolve } : { grade: 1, key: 'level', title: GROW.grew, line: '', tone: 'good', ms: 1300, buzz: BUZZ.evolve };
+    case 'rushComing': return { grade: 2, kind: 'rush', key: 'rush', title: GROW.rush, line: enemyWord(e.enemy) + ' ' + e.count, tone: 'bad', ms: 1700, again: true };
+    case 'bossOpen': { if (ctx.cracked?.has(e.id)) return null; if (e.enemy === 'boar' && s.set?.state === 'held' && e.t > 2) return null; /* the fence said it */ const said = { moleking: '머리를 박았다', hedgeking: '배를 드러냈다', crowking: '바위째 떨어졌다', boar: '멧돼지가 자빠졌다' }[e.enemy] ?? is(enemyWord(e.enemy)) + ' 비틀거린다'; return { grade: 2, key: 'open' + e.id, title: said, line: '지금은 피해가 1.5배다', tone: 'good', ms: 1500, cut: true, buzz: BUZZ.hit }; }
     case 'bossDown': {
       const who = e.byHero ? '대장이' : e.byForm ? is(formName(e.byForm) ?? '') : e.byTower != null && towerOf(s, e.byTower) ? is(titleOf(towerOf(s, e.byTower))) : '';
       const ant = e.enemy === 'antking' && e.reward > 0; // (after the bear he has no column left to lose)

@@ -50,6 +50,12 @@ const G = {
   water: p('M12 2c3.6 4.8 6 8 6 11.5a6 6 0 0 1-12 0C6 10 8.4 6.8 12 2z'),
   sun: dot(12, 12, 4.6) + line('M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1', 2.1),
   stone: p('M3 18 6.5 9l7-2.5L20.5 11l1 7z', .75) + p('M6.5 9l7-2.5-1.5 6-5 2z'),
+  // 덧대기: the footing, the flag, the lantern. The boomerang is the leader's own hand.
+  footing: p('M5 9h14l1.5 5h-17z') + p('M2 15.5h20l1 5.5H1z', .72) + p('M8 3.500h8V7.500H8z', .85),
+  banner: p('M4 1.500h2.600V22.500H4z', .72) + p('M8 3h13.500l-4 5 4 5H8z'),
+  lantern: line('M12 1v3', 2) + p('M8 4h8l1.500 3h-11z') + p('M7 8.500h10v9H7z', .55) + p('M12 9.500c2 2.300 2.800 3.600 2.800 5a2.800 2.800 0 0 1-5.600 0c0-1.400.800-2.700 2.800-5z') + p('M6 19h12v3H6z'),
+  boomerang: line('M3.800 7.500 15.500 5.200Q18.900 5 18.800 8.500L16.500 20.200', 5.400) + line('M7 9 14.600 7.500Q16.500 7.300 16.400 9.200L15 16.800', 1.200, .35),
+  flame: p('M12.500 1c.6 4.500 6.500 6.500 6.500 13a7 7 0 0 1-14 .3C5 10.500 7.600 9 8 5.500c1.700.8 2.700 2 3.100 3.800C12.300 7 12.700 4 12.500 1z') + `<path d="M12.300 12c.3 2 2.700 2.800 2.700 5.200a3 3 0 0 1-6 0c0-1.900 1.300-2.400 1.600-3.900.700.3 1.100.8 1.300 1.500.4-.8.5-1.800.4-2.800z" fill="#2a120a" opacity=".55"/>`,
   boss: p('M3 18.5 2 7l5.5 4L12 4l4.5 7L22 7l-1 11.5z') + p('M3.5 19.5h17V22h-17z', .7),
   sling: p('M10.4 21.5h3.2v-7l4.7-5.3 1.2-6.2-2.9-.6-1 5.2L12 11 8.4 7.6l-1-5.2-2.9.6 1.2 6.2 4.7 5.3z') + line('M6 4.2q6 6 12 0', 1.3, .7) + dot(12, 7, 1.9),
   cannon: p('M4.2 6.5 7 3.5l12.5 7.3-3.3 6.7L4.7 11.8z') + ring(9.5, 17.5, 3.7, 2.2) + p('M2 20.8h20V22H2z', .6) + dot(9.5, 17.5, 1.2),
@@ -66,6 +72,8 @@ const drawn = Object.create(null);
 for (const id in G) drawn[id] = svg(G[id]);
 export const glyph = id => drawn[id] ?? drawn.acorn;
 export const hasGlyph = id => id in drawn;
+// The bare shapes of a sign, for a drawing made of several (secret-art.js).
+export const glyphBody = id => G[id] ?? '';
 
 // The picture of a form. src/ui/form-icons.js (the art builder's) hands its drawer in through setFormArt; until then a form wears its family's sign.
 let formArt = null;

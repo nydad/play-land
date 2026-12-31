@@ -1,6 +1,7 @@
 // 5.0.0 the v5 player's screens (docs/V5.md §4-5). They live in their own layer inside #ui and share nothing with the old campaigns' HUD but the settings,
 // the animals' drawings and the joystick: while #ui wears `v5` the old layer is not shown and takes no keys. main.js drives them exactly as it drives
-// ui/index.js: handle(events), update(state, dt), measure(), setPaused(on), move, plus timeScale() (0.25 while the sheet is open, 0 while a choice waits).
+// ui/index.js: handle(events), update(state, dt), measure(), setPaused(on), move, plus timeScale() (0.25 while the sheet is open, 0 while a choice waits:
+// a risk card, or the three 비법 of draft.js).
 import '../v5.css';
 import { h } from './dom.js';
 import { makeInput } from '../input.js';
@@ -13,9 +14,10 @@ import { tapTime } from './spend.js';
 import { makeProgress } from './progress.js';
 import { makeTally } from './tally.js';
 import { makeBanner } from './banner.js';
+import { makeDraft, makeGate } from './draft.js';
 import { momentOf } from './moments.js';
 import { BUZZ, buzz as shake } from '../haptics.js';
-import { T, LESSONS, NIGHT, ROLL, rejectWord, shutOf } from './text.js';
+import { GROW, T, LESSONS, NIGHT, ROLL, rejectWord, shutOf } from './text.js';
 import { formName, nameOfFamily } from './recipes.js';
 import { evolveRows, plotOf, stageOf, towerAt } from './model.js';
 import { pic, press, label, visible, flag, rebuild } from './dom.js';
@@ -73,7 +75,26 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     onDetail: plot => openSheet(plot), onDone: () => {} });
   game.append(joy);
   const screens = makeScreens(layer, { progress, settings, setting: onSetting, go });
-  const input = makeInput(joy, () => !active || !playing || paused || !!screens.screen, shortcut, e => { if (active) screens.key(e); }, () => {});
+  // 5.1.0 비법: the sim deals, the gate waits for a quiet moment, the field stands still until one is taken.
+  const gate = makeGate(); let grown = '', handAt = -1e9;
+  // The second half of a double tap on a card must not land on what lies under it. (The stick is free at once: it takes no click.)
+  game.addEventListener('click', e => { if (e.detail > 0 && performance.now() - handAt < 260) { e.stopPropagation(); e.preventDefault(); } }, true);
+  const draft = makeDraft(layer, { still: () => reduced.matches, slotRect: id => hud.slotRect(id),
+    onPick(pick) { const a = command({ type: 'draft', pick }, true); if (a?.ok === false) return false; progress.told('secret'); buzz(BUZZ.tap); return true; },
+    onReroll() { const a = command({ type: 'reroll' }, true); if (a?.ok === false) return false; draft.refresh(state()); return true; },
+    onGone() { handAt = performance.now(); tray.rest(); },
+    onShown() { overview(false); closeSheet(); input.clear(); banner.queue.drop('level'); } });
+  // What lies over the field: a card of screens.js, or the hand.
+  const cover = () => screens.screen || (draft.up ? 'draft' : '');
+  const input = makeInput(joy, () => !active || !playing || paused || !!cover(), shortcut, e => { if (!active) return; if (draft.up && !screens.screen) draft.key(e); else screens.key(e); }, () => {});
+  function deal(s, dt) {
+    const d = s.grow?.draft ?? null;
+    if (draft.up) { draft.refresh(s); return; }
+    if (paused || screens.screen && !risking) return;
+    if (d && isBot()) { onCommand({ type: 'draft', pick: 0 }); return; }
+    if (!gate.step(d, { risk: risking || !!s.risk, busy: sheet.open || wide || banner.now?.grade >= 3 || delayed.some(e => e.entry.grade >= 3) }, dt)) return;
+    draft.open(s, grown || (progress.wasTold('secret') ? '' : GROW.sub)); grown = '';
+  }
 
   // A thumb that rests on the open sheet still moves the hero: a drag that is not a scroll closes the sheet and becomes the stick.
   let touch = null;
@@ -158,7 +179,7 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
   const ghostsOf = s => over && s?.phase === 'lost' ? s.towers.map(t => ({ plotId: t.plotId, type: t.type, form: t.form ?? null })) : [];
   function launch(next, message) { progress.dropRun(); coming = { ...PLAIN, ...next }; skipBrief = coming.retry; onMenu({ action: 'v5', stage, vary: coming.vary, night: coming.night, ...message }); }
   function reset(s) {
-    ending = null; back = null; delayed = []; lost = { at: -9, sum: 0, count: 0 }; doorstepAt = -99; due = null; flag(game, 'ending', false); banner.clear();
+    grown = ''; gate.step(null); draft.close(); ending = null; back = null; delayed = []; lost = { at: -9, sum: 0, count: 0 }; doorstepAt = -99; due = null; flag(game, 'ending', false); banner.clear();
     gen = s.gen; simRef = getSim(); stage = stageOf(s); over = false; risking = false; site = null; still = 0; dismissed = null; lastBarn = s.barn.hp; lastMoney = NaN;
     tally.reset(); hud.reset(); world.reset(); overview(false); closeSheet(); input.clear(); if (session.resumed) keep(s); hudAt = sheetAt = 0; peekKey = ''; peek.hidden = true;
   }
@@ -171,7 +192,7 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
   } }
   // The run is over: the field has its moment first (the view's camera), then the word, then the card from below.
   function finish(s) {
-    if (over) return; over = true; overview(false); closeSheet(); input.clear(); peek.hidden = true; delayed = []; banner.clear(); flag(game, 'ending', true);
+    if (over) return; over = true; draft.close(); overview(false); closeSheet(); input.clear(); peek.hidden = true; delayed = []; banner.clear(); flag(game, 'ending', true);
     const won = s.phase !== 'lost', counts = tally.end(s, simRef), plan = reduced.matches || isBot() ? END.still : won ? stage === 5 && !session.night ? END.last : END.won : END.lost;
     let show;
     if (!won) { back = getSim().retryPoint?.() ?? null; show = () => screens.lost(s, counts, { map: getSim()?.map ?? s.map, retry: back }); }
@@ -199,12 +220,13 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
 
   function handle(events) {
     const s = state(); if (!active || !s) return;
+    const cracked = new Set(events.filter(e => e.type === 'bossCrack').map(e => e.id));
     const named = new Set(events.filter(e => e.type === 'evolve' && e.level === 3).map(e => e.towerId)); // the name card says the resonance itself
     for (const e of events) {
       if (e.type === 'reset') { reset(s); continue; }
       if (simRef !== getSim()) reset(s);
       tally.see(e); const sim = getSim();
-      const ctx = { named, retry: session.retry, due, descOf: id => sim.towerInfo(id)?.desc ?? '' };
+      const ctx = { named, cracked, retry: session.retry, due, descOf: id => sim.towerInfo(id)?.desc ?? '' };
       switch (e.type) {
         case 'evolve': learned('evolve'); if (e.level === 3 && !s.run?.practice) progress.meet(e.form, s.towers.find(t => t.id === e.towerId)?.reso ? 2 : 1); break;
         case 'resonance': { const t = s.towers.find(t => t.id === e.towerId); if (e.on && t?.form && !s.run?.practice) progress.meet(t.form, 2); break; }
@@ -223,6 +245,13 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
         case 'riskTaken': risking = false; if (screens.screen === 'risk') screens.close(); break;
         case 'honeyReady': buzz(BUZZ.tap); break;
         case 'breather': keep(s); break;
+        case 'heroLevel': hud.levelUp(s); if (e.evolved) grown = GROW.looks[e.stage] ?? ''; break;
+        case 'draftTaken': hud.refresh(s); hud.took(e.id); break;
+        case 'secret': hud.flash(e.id); break;
+        case 'streak': hud.streakStep(e); break;
+        case 'sweep': if (e.tier >= 2) world.burst({ x: e.x, z: e.z, rank: e.tier, title: (e.tier === 3 ? GROW.clean : GROW.wipe)(e.count) }); if (e.tier === 3) buzz(BUZZ.roll); break;
+        case 'debut': if (e.count > 0) world.burst({ x: e.x, z: e.z, rank: e.count >= 15 ? 3 : 2, over: formName(e.form) ?? '', title: GROW.once(e.count) }); buzz(BUZZ.roll); break;
+        case 'rushComing': world.rush(e, sim); break;
       }
       v5Banner(momentOf(e, s, ctx));
     }
@@ -232,7 +261,7 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     const t = towerAt(s, site), p = plotOf(s, site), here = !!p && !sheet.open && !screens.screen && !paused && !wide && !isBot();
     if (here && (t || p.open !== false && !p.shut)) { tray.show(site, s, sim); tray.refresh(s, sim); } else tray.hide();
     flag(game, 'tray-open', tray.open); if (tray.open) game.style.setProperty('--tray', tray.node.offsetHeight + 'px');
-    const on = !!p && !!p.shut && !t && !sheet.open && !screens.screen;
+    const on = !!p && !!p.shut && !t && !sheet.open && !cover(); flag(game, 'peek-on', on);
     // The first stage teaches in one order: two sites, the line between them, then what stands on it.
     if (t && (stage !== 1 || s.towers.length >= 2)) { if (sim.towerInfo(t.id)?.evolve?.some(e => e.ok)) lesson('evolve'); if (s.hero.boost === t.id) lesson('boost'); }
     visible(peek, on); if (!on) { peekKey = ''; return; }
@@ -253,7 +282,8 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     if (s.phase === 'chapterIntro') { begin(s); later(dt); flag(banner.node, 'muted', false); banner.tick(dt); game.classList.add('intro'); return; }
     if (game.classList.contains('intro')) { game.classList.remove('intro'); if (screens.screen === 'brief') screens.close(); if (s.night) v5Banner({ grade: 1, key: 'night', title: NIGHT[stage - 1], line: '이 밤 내내', tone: 'bad', ms: 3000 }); }
     if (s.phase === 'lost' || s.phase === 'victory' || s.phase === 'chapterClear') { if (!over) { hud.refresh(s); finish(s); } endTick(dt); banner.tick(dt); return; }
-    if (s.risk?.options && !s.risk.taken && s.risk.pick == null && !risking && !paused) offerRisk(s.risk);
+    if (s.risk?.options && !s.risk.taken && s.risk.pick == null && !risking && !paused && !draft.up) offerRisk(s.risk);
+    deal(s, dt);
     // The site the hero stands at. An empty one opens its sheet once he has stopped there; a tower's strip waits for a tap, because standing beside a
     // tower is also how the hero pushes it.
     // (What can be rolled is larger than its site: the sim rolls it from the same 2.6 m, sim/v5-set.js ROLL_REACH.)
@@ -263,13 +293,13 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     if (rolling && s.set?.state !== rolling) { if (s.set?.state === 'rolling' || s.set?.state === 'gone') { dismissed = site; closeSheet(); } }
     rolling = s.set?.state;
     const moving = Math.hypot(input.move.x, input.move.z) > .05; if (moving && wide) overview(false); still = moving ? 0 : still + dt;
-    if (site != null && !sheet.open && !paused && !isBot() && !screens.screen && dismissed !== site && still > SETTLE && !towerAt(s, site) && ROLL[plotOf(s, site)?.shut] && s.set?.state === 'ready') openSheet();
+    if (site != null && !sheet.open && !paused && !isBot() && !cover() && dismissed !== site && still > SETTLE && !towerAt(s, site) && ROLL[plotOf(s, site)?.shut] && s.set?.state === 'ready') openSheet();
     if (clock >= hudAt) { hudAt = clock + .1; hud.refresh(s); world.mark(s, sim, tray.open ? tray : sheet, { sites: guided(s) ? FIRST_SITES : [], last: s.phase === 'build' || (s.wave.latestIndex ?? -1) < 0 || session.resumed && s.phase !== 'wave' ? session.ghosts : [] }); drawPeek(s, sim); }
     if (sheet.open && clock >= sheetAt) { sheetAt = clock + .15; sheet.refresh(s, sim); }
     if (lastBarn != null && s.barn.hp > lastBarn + .01) hud.gain();
     lastBarn = s.barn.hp;
     // A card over the field holds the news back.
-    const covered = !!screens.screen; flag(banner.node, 'muted', covered);
+    const covered = !!cover(); flag(banner.node, 'muted', covered);
     if (!covered) { later(dt); flag(game, 'naming', banner.tick(dt)?.grade === 3); } hud.tick(s, dt);
     if (!paused) world.frame(s, layer.clientWidth, layer.clientHeight, box, !covered && banner.now?.grade >= 2 ? box.top + 100 : 0);
   }
@@ -277,27 +307,29 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     if (!active || !playing) return;
     const height = layer.clientHeight, end = n => n.hidden ? 0 : n.offsetTop + n.offsetHeight, boss = end(hud.boss), low = sheet.open && !matchMedia('(max-height:500px) and (orientation:landscape)').matches ? sheet.node.offsetTop : tray.open ? tray.node.offsetTop : height - 84;
     box.top = Math.max(66, boss, end(hud.next)) + 8; layer.style.setProperty('--under', box.top + 'px'); layer.style.setProperty('--boss', boss ? boss + 8 + 'px' : '0px'); box.bottom = Math.max(box.top + 80, low - 8);
+    // A word over a place keeps off the skills: they stand on the strip on a phone held upright, beside it on one that lies down.
+    box.words = Math.max(box.top + 80, matchMedia('(max-height:500px) and (orientation:landscape)').matches ? box.bottom - 6 : Math.min(box.bottom, (tray.open ? tray.node.offsetTop : height) - 98));
   }
   let measured = -1;
   function show(on) { active = on; layer.hidden = !on; flag(root, 'v5', on); flag(document.documentElement, 'v5', on); if (!on) { input.clear(); closeSheet(); tray.hide(); } }
   return {
     move: input.move, progress,
-    get active() { return active; }, get screen() { return screens.screen; }, get stage() { return stage; },
+    get active() { return active; }, get screen() { return cover(); }, get stage() { return stage; },
     get wide() { return wide; },
     // The run's speed: the sheet slows it, a waiting choice stops it. It eases, so opening the sheet does not jerk.
     timeScale(dt = .016) {
       if (!active || !playing) return 1;
-      if (risking) return pace = 0;
+      if (risking || draft.up) return pace = 0;
       const want = sheet.open || wide ? SHEET_PACE : 1; pace += (want - pace) * Math.min(1, dt * 14); if (Math.abs(want - pace) < .01) pace = want; flag(game, 'slow', want < 1); return pace;
     },
     // { grade, title, line, tone, ms }: the one text channel of the field (V5-DIRECTION I). True when it is up or waits its turn.
     v5Banner,
     // A run that waits: a card that wants an answer, or its last moment before the card.
-    get waiting() { return !!screens.screen && !['pause', 'sure'].includes(screens.screen) || !!ending; },
-    showTitle(to = 'title') { playing = false; session = PLAIN; ending = null; banner.clear(); paused = false; simRef = null; show(true); game.hidden = true; closeSheet(); progress.reload(); to === 'stages' ? screens.stages() : screens.title(); },
+    get waiting() { return draft.up || !!screens.screen && !['pause', 'sure'].includes(screens.screen) || !!ending; },
+    showTitle(to = 'title') { playing = false; draft.close(); session = PLAIN; ending = null; banner.clear(); paused = false; simRef = null; show(true); game.hidden = true; closeSheet(); progress.reload(); to === 'stages' ? screens.stages() : screens.title(); },
     start() { session = coming ?? PLAIN; coming = null; show(true); playing = true; paused = false; pace = 1; screens.close(); game.hidden = false; },
-    leave() { playing = false; screens.close(); show(false); },
-    setPaused(on) { if (!playing || paused === !!on) return; paused = !!on; if (paused) { overview(false); input.clear(); if (!screens.screen) screens.pause(state()?.night ? NIGHT[stage - 1] : ''); } else if (screens.screen === 'pause' || screens.screen === 'sure') screens.close(); },
+    leave() { playing = false; draft.close(); screens.close(); show(false); },
+    setPaused(on) { if (!playing || paused === !!on) return; paused = !!on; if (paused) { overview(false); input.clear(); if (!screens.screen) screens.pause(state()?.night ? NIGHT[stage - 1] : '', state()?.grow?.held ?? null); } else if (screens.screen === 'pause' || screens.screen === 'sure') screens.close(); },
     handle, update,
     measure() { const now = performance.now(); if (now - measured < 200) return; measured = now; measure(); },
     say, reject, session: () => session,

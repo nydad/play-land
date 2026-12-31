@@ -2,9 +2,12 @@
 // linked neighbours of the open sheet, the sites a first run should take, last try's towers after a loss, and the thing to roll. The ground links themselves are drawn by the view (view-hooks.md).
 import { h, pic, visible, flag, label, rebuild } from './dom.js';
 import { animalArt, glyph, towerArt } from './glyphs.js';
-import { T, ROMAN, ROLL, TRAITS } from './text.js';
+import { T, ROMAN, ROLL, TRAITS, enemyWord } from './text.js';
 import { FORMS, resonances } from './recipes.js';
 import { linkedPlots, plotOf, towerAt } from './model.js';
+
+// How long a word over a place stands (ms), by its rank, and how many at once.
+const BURST_MS = { 2: 950, 3: 1350 }, BURSTS = 2;
 
 function pool(layer, make) {
   const nodes = []; let used = 0;
@@ -21,6 +24,9 @@ export function makeWorldLayer(root, project) {
   // A leader's aim: a badge over each tower it has picked (it waits on the edge for one off the screen), the place to stand while the mound shakes, and
   // the way to a leader that lies open. Site traits wear their name until something stands there.
   const warns = pool(layer, () => h('span', 'v-pin v-warn', h('i', 'v-pin-arrow'), h('span', '', pic(glyph('aim'))))), opens = pool(layer, () => h('span', 'v-pin v-open', h('i', 'v-pin-arrow'), h('span', '', h('b', '', T.open)))), grounds = pool(layer, () => h('span', 'v-ground'));
+  // 5.1.0 a word over the place where it happened (싹쓸이, a finale's first shot), and the way the crowd comes from.
+  const bursts = [], words = pool(layer, () => h('span', 'v-burst', h('span', '', h('small'), h('b')))), crowds = pool(layer, () => h('span', 'v-pin v-crowd', h('i', 'v-pin-arrow'), h('span', '', h('span'), h('b'))));
+  let crowd = null;
   const tells = new Map();
   let traits = [];
   let marks = [], near = [], growable = new Set(), readyAt = 0, lit = [], past = [], thing = null;
@@ -54,7 +60,7 @@ export function makeWorldLayer(root, project) {
   }
   // quiet: tower signs above this line step back while a moment's words stand there.
   function frame(s, w, hgt, box, quiet = 0) {
-    tags.start(); warns.start(); opens.start(); grounds.start(); links.start(); pins.start(); heads.start(); spots.start(); ghosts.start();
+    words.start(); crowds.start(); tags.start(); warns.start(); opens.start(); grounds.start(); links.start(); pins.start(); heads.start(); spots.start(); ghosts.start();
     const inside = at => at && !at.behind && at.x > -40 && at.x < w + 40 && at.y > 40 && at.y < hgt + 30;
     for (const p of lit) { const at = project(p.x, 0, p.z); if (inside(at)) put(spots.take(), at.x, at.y); }
     for (const p of traits) { const at = project(p.x, p.high ? .9 : 0, p.z + 1.25); if (!inside(at)) continue; const n = grounds.take(); put(n, at.x, at.y); rebuild(n, p.trait, () => h('b', p.trait, pic(glyph(p.trait)), TRAITS[p.trait].name)); }
@@ -110,10 +116,31 @@ export function makeWorldLayer(root, project) {
       }
       const n = pins.take(); put(n, at.x, at.y); label(n.lastChild.lastChild, ''); flag(n, 'edge', false); flag(n, 'last', gap < 6);
     }
-    tags.end(); warns.end(); opens.end(); grounds.end(); links.end(); pins.end(); heads.end(); spots.end(); ghosts.end();
+    const now = performance.now();
+    for (let i = bursts.length; i--;) if (now >= bursts[i].until) bursts.splice(i, 1);
+    for (const b of bursts) {
+      const at = project(b.x, 1.4, b.z); if (!at || at.behind || !Number.isFinite(at.x)) continue;
+      const n = words.take(), half = Math.min(w / 2, 24 + b.title.length * (b.rank === 3 ? 17 : 13)); put(n, Math.max(half, Math.min(w - half, at.x)), Math.max(box.top + 48, Math.min(box.words ?? box.bottom - 12, at.y)));
+      if (n._b !== b) { n._b = b; n.dataset.rank = b.rank; label(n.firstChild.firstChild, b.over ?? ''); label(n.firstChild.lastChild, b.title); const a = n.firstChild; a.style.setProperty('--ms', b.until - b.at + 'ms'); a.style.animation = 'none'; void a.offsetWidth; a.style.animation = ''; }
+    }
+    if (crowd && now >= crowd.until) crowd = null;
+    if (crowd) {
+      const at = project(crowd.x, .4, crowd.z);
+      if (at && Number.isFinite(at.x)) {
+        const n = crowds.take(), out = at.behind || at.x < 84 || at.x > w - 84 || at.y < box.top + 20 || at.y > box.bottom - 10; out ? edge(n, at, 94) : put(n, at.x, at.y - 26); flag(n, 'edge', out);
+        // The arrow stands outside the pill, whichever way it points.
+        if (out) { const a = parseFloat(n.firstChild.style.rotate) * Math.PI / 180, r = Math.round(Math.min(74 / Math.max(.01, Math.abs(Math.cos(a))), 19 / Math.max(.01, Math.abs(Math.sin(a))))); if (n._r !== r) { n._r = r; n.style.setProperty('--r', r + 'px'); } }
+        rebuild(n.lastChild.firstChild, crowd.enemy, () => pic(animalArt(crowd.enemy))); label(n.lastChild.lastChild, crowd.text);
+      }
+    }
+    words.end(); crowds.end(); tags.end(); warns.end(); opens.end(); grounds.end(); links.end(); pins.end(); heads.end(); spots.end(); ghosts.end();
     return thieves;
   }
   // bossTell / bossOpen: which towers are aimed at, until when (the sim's own time).
   function tell(e, s) { if (e.towers?.length || e.move === 'tunnel') tells.set(e.id, { until: s.t + Math.max(.2, e.t ?? 1), towers: e.towers ?? [], stand: e.move === 'tunnel' ? { x: e.x, z: e.z } : null }); else tells.delete(e.id); }
-  return { mark, frame, tell, untell(id) { tells.delete(id); }, reset() { tells.clear(); traits = []; marks = []; near = []; lit = []; past = []; thing = null; readyAt = 0; for (const p of [tags, warns, opens, grounds, links, pins, heads, spots, ghosts]) p.clear(); } };
+  // rank 2 or 3 (its size); over: the small line above the word.
+  function burst({ x, z, title, over = '', rank = 2 }) { const at = performance.now(); if (!Number.isFinite(x) || !Number.isFinite(z)) return; bursts.push({ x, z, title, over, rank, at, until: at + BURST_MS[rank] }); if (bursts.length > BURSTS) bursts.shift(); }
+  // rushComing: the mouth it comes from, for as long as the warning runs and a little of the crowd itself.
+  function rush(e, sim) { const p = (sim.map?.paths ?? []).find(p => p.id === e.path)?.points[0]; crowd = p ? { x: p[0], z: p[1], enemy: e.enemy, text: enemyWord(e.enemy) + ' ' + e.count, until: performance.now() + 1000 * ((e.in ?? 4) + 1.5) } : null; }
+  return { burst, rush, mark, frame, tell, untell(id) { tells.delete(id); }, reset() { tells.clear(); bursts.length = 0; crowd = null; words.clear(); crowds.clear(); traits = []; marks = []; near = []; lit = []; past = []; thing = null; readyAt = 0; for (const p of [tags, warns, opens, grounds, links, pins, heads, spots, ghosts]) p.clear(); } };
 }

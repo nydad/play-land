@@ -99,4 +99,6 @@ export function powerOf(s, sim, t, info, form = null) {
 }
 export const finaleCount = s => s.towers.filter(t => t.level === 3).length;
 // Changes when a spend went through: the plot's tower, its stage and its form.
-export const siteKey = (s, plotId) => { const t = towerAt(s, plotId); return t ? t.id + ':' + t.level + ':' + (t.form ?? '') : 'empty'; };
+export const siteKey = (s, plotId) => { const t = towerAt(s, plotId); return t ? t.id + ':' + t.level + ':' + (t.form ?? '') + (t.brace ? ':' + t.brace : '') : 'empty'; };
+// 5.1.0 the next step of a finished tower: { step (0-2, what it is about to get), cost, ok, short }, or null below a finale; full once all three stand.
+export function braceRow(info, money) { const b = info?.brace; return !b ? null : b.reason === 'max' || b.cost == null ? { step: b.step ?? 3, full: true } : { step: b.step, cost: b.cost, ok: !!b.ok, reason: b.reason, short: Math.max(0, Math.ceil(b.cost - money)), full: false }; }

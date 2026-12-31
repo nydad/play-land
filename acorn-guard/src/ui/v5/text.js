@@ -25,7 +25,7 @@ export const ROADS = Object.freeze({ N: '북', E: '동', W: '서', S: '남', NE:
 export const roadWord = id => ROADS[id] ?? ROADS[String(id).toUpperCase()] ?? String(id ?? '').slice(0, 2);
 
 export const REJECT = Object.freeze({ money: '도토리가 모자란다', needsNeighbour: '이어진 터에 다른 종류 2단이 있어야 연다', unique: '같은 종류의 완성형은 하나뿐이다',
-  notOnPad: '초소 곁에 서야 한다', phase: '지금은 안 된다', occupied: '이미 초소가 있다', empty: '초소가 없다', maxed: '더 자랄 데가 없다', noCall: '아직 부를 수 없다',
+  notOnPad: '초소 곁에 서야 한다', phase: '지금은 안 된다', occupied: '이미 초소가 있다', empty: '초소가 없다', maxed: '더 자랄 데가 없다', max: '더 댈 곳이 없다', noCall: '아직 부를 수 없다',
   cooldown: '아직 찬다', notReady: '아직 찬다', noTarget: '던질 만한 놈이 없다', busy: '통나무가 구르고 있다', badArg: '지금은 안 된다',
   night: '이 밤에는 못 판다', noSell: '이 밤에는 못 판다', shut: '막힌 터다', locked: '아직 때가 아니다', used: '이미 썼다' });
 export const rejectWord = reason => REJECT[reason] ?? '지금은 안 된다';
@@ -38,7 +38,7 @@ export const it = name => name + (batchim(name) ? '을' : '를');
 // Counted in words up to 99: 열한 마리. More than that stays a number.
 export const native = n => { const m = Math.round(n); if (!(m > 0 && m < 100)) return String(m); const tens = ['', '열', '스물', '서른', '마흔', '쉰', '예순', '일흔', '여든', '아흔'][Math.floor(m / 10)], ones = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉'][m % 10]; return m === 20 ? '스무' : tens + ones; };
 // 하나, 둘: a count that stands alone.
-export const alone = n => n >= 1 && n <= 4 ? ['하나', '둘', '셋', '넷'][n - 1] : native(n);
+export const alone = n => { const m = Math.round(n); return !(m > 0 && m < 100) ? String(m) : ['', '열', '스물', '서른', '마흔', '쉰', '예순', '일흔', '여든', '아흔'][Math.floor(m / 10)] + ['', '하나', '둘', '셋', '넷', '다섯', '여섯', '일곱', '여덟', '아홉'][m % 10]; };
 export const by = name => { const code = name.charCodeAt(name.length - 1) - 0xac00, end = code >= 0 && code < 11172 ? code % 28 : 0; return name + (end === 0 || end === 8 ? '로' : '으로'); };
 
 // ---- the stages' own things (docs/V5-DIRECTION.md B, I `s.set`): what each state says as it begins: [title, line, grade, tone].
@@ -66,6 +66,20 @@ export const SHUT = Object.freeze({ night: { name: '무너진 터', text: '밤�
 export const shutOf = why => SHUT[why] ?? SHUT.vary;
 // Where a leader's bar changes hands: shares of its health (the phases that wait for a place on the road have no mark).
 export const PHASE_MARKS = Object.freeze({ boar: [.3], crowking: [.3], moleking: [.35], hedgeking: [.55, .3], antking: [.5], bear: [.66, .3] });
+
+// ---- 5.1.0 자라는 말 (docs/V5-GROWTH.md §7.6)
+export const GROW = Object.freeze({
+  pick: '비법을 하나 고른다', more: '하나 더 고른다', sub: '이 판이 끝날 때까지 든다. 여섯 가지까지', mate: '어울린다', twice: '한 겹 더', reroll: n => '다시 뽑기 ' + n, held: '든 비법', none: '아직 든 비법이 없다', slots: (n, all) => n + '/' + all,
+  lack: { line: '이은 초소 둘이 있어야 한다', alone: '외딴 초소가 있어야 한다' }, need: name => is(name) + ' 있어야 한다',
+  level: n => '레벨 ' + n, grew: '대장이 자랐다', looks: ['', '훈장을 달았다', '부메랑이 둘이 됐다', '맞으면 움찔한다', '꿀이 넓어졌다'],
+  streak: '몰아치기', streakPay: n => '도토리 +' + n, rush: '몰려온다', wipe: n => '와르르 ' + n, clean: n => '싹쓸이 ' + n, once: n => '한 번에 ' + alone(n),
+  crack: '틈이 났다', crackLine: '지금 1.5배', brace: '덧대기', braceFull: '더 댈 곳이 없다', riskPay: '비법 하나 더',
+  stats: { kills: '쓰러뜨린 수', sweep: '한 번에 최고', streak: '몰아치기 최고', top: '으뜸 초소' }, tally: n => n + '마리',
+});
+// What a card gives when there is no 비법 left to deal: [name, line].
+export const GIFTS = Object.freeze({ acorns: ['도토리 200', '바로 받는다'], barn: ['곳간 +10', '깎인 곳간이 찬다'], log: ['통나무 가득', '바로 굴릴 수 있다'] });
+// The three steps of a finished tower: what is put on, what it gives.
+export const BRACES = Object.freeze([['받침돌', '힘 +15%', 'footing'], ['깃발', '사거리 +10%', 'banner'], ['등불', '우두머리가 못 멈춘다', 'lantern']].map(Object.freeze));
 
 export const T = Object.freeze({
   game: '도토리 수비대', past: '지난 이야기', book: '도감', stages: '어디를 지키나', locked: '앞을 깨야 열린다', best: n => '곳간 ' + n, start: '시작', overview: '한눈에 보기', overviewSub: '화면을 누르면 돌아간다', choose: '스테이지 고르기', resumeRun: n => n + '웨이브부터 이어서', keptRun: '쉰 데부터 이어서 할 수 있다', lostRun: '이 판은 여기서 끝난다', later: '이어서 깼다', back: '뒤로', settings: '설정',

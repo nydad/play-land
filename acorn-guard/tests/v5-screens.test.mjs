@@ -13,6 +13,12 @@ import { momentOf } from '../src/ui/v5/moments.js';
 import { riskLater, nextWaves } from '../src/ui/v5/model.js';
 import { roadMap } from '../src/ui/v5/roadmap.js';
 import { FACE_ORDER, faceArt } from '../src/ui/v5/faces.js';
+import { makeGate, makeGuard, lackWord, WAIT as DEAL_WAIT, GUARD as DEAL_GUARD, REDEAL } from '../src/ui/v5/draft.js';
+import { hasSecretArt, secretArt } from '../src/ui/v5/secret-art.js';
+import { braceRow, siteKey } from '../src/ui/v5/model.js';
+import { GROW, GIFTS, BRACES, alone } from '../src/ui/v5/text.js';
+import { SECRETS, SECRET_ORDER } from '../src/data/v5/secrets.js';
+import { V5_GROW } from '../src/data/v5/grow.js';
 import { V5_STAGES } from '../src/data/v5/stages.js';
 import { V5_MAPS } from '../src/data/v5/maps.js';
 
@@ -168,4 +174,56 @@ test('every animal of the five stages has its portrait on the sheet', () => {
   assert.ok(statSync(new URL('src/ui/v5/faces.webp', root)).size < 80_000);
   for (const s of V5_STAGES) for (const w of s.data.WAVES[0]) for (const g of w.groups) assert.ok(faceArt(g.enemy), g.enemy);
   assert.equal(new Set(FACE_ORDER.map(faceArt)).size, FACE_ORDER.length); assert.equal(faceArt('otter'), null);
+});
+// ---- 5.1.0 비법, 자라는 것 (docs/V5-GROWTH.md §1.3, §7.6)
+test('a hand waits for a sheet or a leader at most four seconds, and for a risk card as long as it takes', () => {
+  const gate = makeGate(), d = { n: 1, options: [] };
+  assert.equal(gate.step(null), false); assert.equal(gate.step(d), true, 'nothing in the way: at once');
+  const two = { n: 2 }; let t = 0; while (!gate.step(two, { busy: true }, .1)) t += .1;
+  assert.ok(Math.abs(t - DEAL_WAIT) < .11, String(t));
+  const three = { n: 3 }; for (let i = 0; i < 20; i++) assert.equal(gate.step(three, { busy: true }, .1), false);
+  assert.equal(gate.step(three, { busy: false }, .1), true, 'the sheet closed early');
+  const four = { n: 4 }; for (let i = 0; i < 200; i++) assert.equal(gate.step(four, { risk: true, busy: true }, .1), false);
+  assert.equal(gate.waited, 0, 'the risk card does not use up the wait'); assert.equal(gate.step(four, {}), true);
+  // The next of a queue starts its own wait.
+  gate.step({ n: 5 }, { busy: true }, 3.9); assert.equal(gate.step({ n: 6 }, { busy: true }, .2), false); assert.ok(gate.waited < 1);
+});
+test('the cards answer 600 ms after they came up, and never to a finger that was already down', () => {
+  let at = 1000; const g = makeGuard({ now: () => at });
+  assert.equal(g.takes(true, 1), false, 'nothing is up');
+  g.open(); at += 300; g.down(1); at += 500; assert.equal(g.takes(true, 1), false, 'came down too early, let go late');
+  assert.equal(g.takes(true, 7), false, 'lay on the glass before the cards: its down was never seen'); assert.equal(g.takes(true, null), false);
+  g.down(1); assert.equal(g.takes(true, 1), true); assert.equal(g.takes(true, null), true, 'a browser that does not name the finger of a click'); assert.equal(g.takes(true, 2), false);
+  g.close(); assert.equal(g.takes(true, 1), false, 'one pick a hand'); assert.equal(g.takes(), false);
+  g.open(REDEAL); assert.equal(g.takes(), false); at += REDEAL; assert.equal(g.takes(), true, 'the keyboard has only the wait'); assert.equal(DEAL_GUARD, 600);
+});
+test('every 비법 and gift has its picture, its words and nothing childish', () => {
+  for (const id of [...Object.keys(SECRETS), ...Object.keys(GIFTS)]) { assert.ok(hasSecretArt(id), id); assert.doesNotMatch(secretArt(id), /undefined|NaN/, id); }
+  assert.equal(new Set(Object.keys(SECRETS).map(secretArt)).size, Object.keys(SECRETS).length);
+  const words = [...Object.values(SECRETS).flatMap(c => [c.name, ...c.text]), ...Object.values(GIFTS).flat(), ...BRACES.flat(), ...Object.values(GROW).flatMap(v => typeof v === 'string' ? v : typeof v === 'function' ? v(34, 6) : Object.values(v))];
+  for (const w of words) assert.doesNotMatch(String(w), /요[.\s]*$|!|\p{Extended_Pictographic}/u, w);
+  assert.equal(GIFTS.acorns[0], '도토리 ' + V5_GROW.gifts.acorns); assert.equal(GIFTS.barn[0], '곳간 +' + V5_GROW.gifts.barn);
+  assert.deepEqual([lackWord(null), lackWord('hive'), lackWord('mirror'), lackWord('line')], ['', '벌집이 있어야 한다', '거울이 있어야 한다', '이은 초소 둘이 있어야 한다']);
+  for (const id of SECRET_ORDER) for (const need of SECRETS[id].needs ?? []) assert.ok(lackWord(Array.isArray(need) ? need[0] : need).endsWith('있어야 한다'));
+});
+test('a finished tower shows its next step, and the site counts as changed after each', () => {
+  assert.equal(braceRow({}, 500), null); assert.equal(braceRow({ brace: null }, 500), null);
+  assert.deepEqual(braceRow({ brace: { step: 0, cost: 150, ok: true, reason: null } }, 500), { step: 0, cost: 150, ok: true, reason: null, short: 0, full: false });
+  assert.equal(braceRow({ brace: { step: 1, cost: 270, ok: false, reason: 'money' } }, 200).short, 70); assert.equal(braceRow({ brace: { step: 3, cost: null, ok: false, reason: 'max' } }, 999).full, true);
+  assert.equal(BRACES.length, V5_GROW.brace.cost.length); assert.match(BRACES[0][1], new RegExp(100 * V5_GROW.brace.power + '%')); assert.match(BRACES[1][1], new RegExp(100 * V5_GROW.brace.range + '%'));
+  const s = brace => ({ plots: [{ id: 'A', towerId: 1 }], towers: [{ id: 1, level: 3, form: 'gale', brace }] }); assert.notEqual(siteKey(s(0), 'A'), siteKey(s(1), 'A'));
+});
+test('growth has its words: a level, the crowd, a leader laid open', () => {
+  const s = { towers: [], barn: { hp: 50 } };
+  assert.equal(momentOf({ type: 'heroLevel', level: 2, stage: 0, evolved: false }, s).grade, 1);
+  const up = momentOf({ type: 'heroLevel', level: 5, stage: 2, evolved: true }, s); assert.deepEqual([up.grade, up.title, up.line], [2, '대장이 자랐다', '부메랑이 둘이 됐다']);
+  const rush = momentOf({ type: 'rushComing', path: 'N', enemy: 'ant', count: 110, in: 4 }, s); assert.deepEqual([rush.title, rush.line], ['몰려온다', '개미 110']);
+  assert.equal(momentOf({ type: 'bossCrack', id: 3, left: .75 }, s).line, '지금 1.5배'); assert.equal(momentOf({ type: 'bossOpen', id: 3, enemy: 'boar', t: 2 }, s, { cracked: new Set([3]) }), null);
+  assert.deepEqual([1, 4, 10, 20, 34, 99, 112].map(alone), ['하나', '넷', '열', '스물', '서른넷', '아흔아홉', '112']);
+});
+test('the run in numbers comes from the sim, and an older run without them still ends', () => {
+  const tally = makeTally(), base = { towers: [{ id: 4, plotId: 'A', type: 'sling', form: 'gale', level: 3, kills: 312 }], money: 0, wave: { latestIndex: 6 }, links: [] };
+  const end = tally.end({ ...base, grow: { kills: 885, sweep: { best: 47 }, streak: { best: 231 }, held: [{ id: 'popsack', rank: 2 }], bestTower: { id: 4, kills: 312 } } }, null).grow;
+  assert.deepEqual([end.kills, end.sweep, end.streak, end.top.name, end.top.kills], [885, 47, 231, FORMS.gale.name, 312]);
+  assert.equal(tally.end(base, null).grow, null); assert.equal(tally.end({ ...base, grow: { kills: 3, bestTower: { id: 99, kills: 2 } } }, null).grow.top, null, 'the best tower was sold');
 });

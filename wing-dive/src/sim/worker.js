@@ -39,6 +39,8 @@ onmessage = async (evt) => {
         transfer.push(data.photo.buffer, data.mesh.xyz.buffer, data.mesh.attrs.buffer);
       }
       postMessage(payload, transfer);
+    } else if (kind === 'track' && gen === generation && cpu) {
+      cpu.track = m.track;
     } else if (kind === 'frame' && gen === generation) {
       const t = performance.now();
       cpu.draw(m.p, m.c, m.w, m.h, m.t, m.first, m.guide);

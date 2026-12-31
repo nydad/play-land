@@ -4,7 +4,9 @@
 // rendered replay is lossy and must never be used as a physics snapshot.
 const BACK = 6,
   STEP = 0.25,
-  COUNT = 104;
+  // Three minutes covers a normal jump including canopy, while placing a
+  // fixed cap on a pilot circling in lift. Only allocate occupied slots.
+  COUNT = 720;
 const skip = new Set(['assist', 'autoDeploy']);
 function copyFields(f, state) {
   for (const k in f) {
@@ -54,8 +56,24 @@ export class Recovery {
     }
     return last;
   }
-  restore(f, trace, when) {
-    const i = this.find(f, when);
+  // An explicit take-over is intentionally different from crash recovery.
+  // Find the pose immediately before the chosen frame, including a stall
+  // or close pass, and never substitute an older, safer position.
+  at(f, when) {
+    if (!Number.isFinite(when) || when < 1 || when >= f.time - 0.35) return -1;
+    let lo = 0,
+      hi = this.size;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (this.buffer[(this.a + mid) % COUNT].state.time <= when + 1e-6) lo = mid + 1;
+      else hi = mid;
+    }
+    if (!lo) return -1;
+    const s = this.buffer[(this.a + lo - 1) % COUNT].state;
+    return when - s.time <= 0.41 && (s.phase === 'flight' || s.phase === 'canopy') ? lo - 1 : -1;
+  }
+  restore(f, trace, when, replay = false) {
+    const i = replay ? this.at(f, when) : this.find(f, when);
     if (i === -1) return 0;
     const was = f.time;
     const snapshot = this.buffer[(this.a + i) % COUNT];

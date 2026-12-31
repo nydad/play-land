@@ -150,6 +150,15 @@ U point_size(void) {return sizeof(Point);}
 EXPORT(texture)
 void texture(int slot, int level, U *data, int size){
     tex[slot][level]=(Tex){data,size};
+    // Slots 0 and 1 only supply terrain grain. Convert once in place,
+    // keeping the exact float used by each material and mip.
+    if(slot<2){
+        const float base=slot?134.f:151.f, k=slot?.0056f:.0069f;
+        for(int i=0;i<size*size;i++){
+            const float g=(float)(int)((data[i]>>8)&255);
+            data[i]=__builtin_bit_cast(U,(g-base)*k);
+        }
+    }
 }
 EXPORT(begin)
 void begin(U *color, float *buffer, int w, int h, View *eye){
@@ -259,8 +268,12 @@ static inline __attribute__((always_inline)) void spans(int lo,int hi,int half,
                     s=tx+(int)((.00325f+.2435f*(u-__builtin_floorf(u)))*mul);
                     t=ty+(int)((.24675f-.2435f*(v-__builtin_floorf(v)))*mul);
                 }else{
-                    s=((int)__builtin_floorf(u*mul))&mask;
-                    t=((int)__builtin_floorf(-v*mul))&mask;
+                    // Pair the signed UV floor and conversion without rounding
+                    // or rearranging the preceding perspective multiplies.
+                    const Vec4 at=(Vec4){u*mul,-v*mul,0.f,0.f};
+                    const v128_t uv=wasm_i32x4_trunc_sat_f32x4(wasm_f32x4_floor((v128_t)at));
+                    s=wasm_i32x4_extract_lane(uv,0)&mask;
+                    t=wasm_i32x4_extract_lane(uv,1)&mask;
                 }
                 const U col=sample.image[t*sample.size+s];
                 if(material==1&&!(col&0x80000000))continue;
@@ -268,12 +281,12 @@ static inline __attribute__((always_inline)) void spans(int lo,int hi,int half,
                 const float contrast=MAX(0.f,1.f-d*fogScale*1.25f);
                 U final;
                 if(material==0){
-                    float grain=(green-(tile==1?134.f:tile==2?126.f:151.f))*(tile==1?.0056f:tile==2?.0016f:.0069f);
+                    float grain=tile==2?(green-126.f)*.0016f:__builtin_bit_cast(float,col);
                     // Vertices on a cliff edge can have very different slopes.
                     // Interpolate the two material weights in the free SIMD lane.
                     if(tile==3){
-                        const float gravel=(float)(int)((debris[t*sample.size+s]>>8)&255);
-                        grain=MIX(grain,(gravel-134.f)*.0056f,SAT(attr.col[3]));
+                        const float gravel=__builtin_bit_cast(float,debris[t*sample.size+s]);
+                        grain=MIX(grain,gravel,SAT(attr.col[3]));
                     }
                     if(d<22.f && tile!=2){
                         const int size=detail.size, fineMask=size-1;

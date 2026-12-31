@@ -1,3 +1,4 @@
+import { loadGhost, recordGhost } from './ghost.js';
 import { Recovery } from './recovery.js';
 import { observeLine, storeMarks } from './challenges.js';
 import { Flight } from './flight.js';
@@ -29,6 +30,7 @@ class Simulator {
     this.sound = new Soundscape();
     this.sound.configure(this.opt);
     this.trace = new Trace();
+    this.ghosts = new Map();
     this.recovery = new Recovery();
     this.panel = new Panel(this.opt);
     this.hud = new Instruments();
@@ -83,8 +85,11 @@ class Simulator {
         return;
       }
       if (d.key) {
-        this.opt[d.key] = !this.opt[d.key];
-        this.showOptions();
+        if (d.key === 'track') this.chase(!this.chasing);
+        else {
+          this.opt[d.key] = !this.opt[d.key];
+          this.showOptions();
+        }
         this.sound.unlock();
         this.panel.open('settings', this);
         return;
@@ -117,7 +122,8 @@ class Simulator {
     addEventListener('pointerup', endSeek);
     addEventListener('pointercancel', endSeek);
     addEventListener('resize', () => {
-      if (this.mode === 'benchmark' && (innerWidth !== this.stage.w || innerHeight !== this.stage.h)) this.cancelTest();
+      if (this.mode === 'benchmark' && (innerWidth !== this.stage.w || innerHeight !== this.stage.h))
+        this.cancelTest();
       this.stage.resize();
       this.previous = 0;
       this.dirty = true;
@@ -156,11 +162,17 @@ class Simulator {
       }
     });
   }
+  chase(on) {
+    this.chasing = !!on && !!this.personalTrack;
+    this.stage.setTrack(this.chasing ? this.personalTrack.course : null);
+    this.hud.showTrack(this.personalTrack, this.chasing);
+    this.showOptions();
+  }
   showOptions() {
     this.dirty = true;
     const o = this.opt;
     this.sound.configure(o);
-    this.view.guide = o.guide;
+    this.view.guide = o.guide || this.chasing;
     this.view.first = o.first;
     this.view.motion = o.motion;
     storePreferences(o);
@@ -196,6 +208,9 @@ class Simulator {
   }
   title() {
     this.approachSite = null;
+    this.chasing = false;
+    this.savedTrack = this.personalTrack = null;
+    this.hud.showTrack(null, false);
     this.stateId++;
     if (this.mode === 'loading' || this.mode === 'fault') this.stage.dispose();
     this.panel.close();
@@ -209,7 +224,7 @@ class Simulator {
     this.trace.reset();
     this.showOptions();
   }
-  async prepare(benchmark = false, fromLink = false) {
+  async prepare(benchmark = false, fromLink = false, diveIn = false) {
     if (this.mode === 'loading') return;
     if (!fromLink) this.sound.unlock();
     this.panel.close();
@@ -227,6 +242,13 @@ class Simulator {
       }
       const world = await this.stage.load(o, this.progress);
       if (id !== this.stateId || !world) return;
+      if (!this.ghosts.has(o.site)) this.ghosts.set(o.site, loadGhost(o.site));
+      this.personalTrack = this.ghosts.get(o.site);
+      this.chasing = false;
+      this.savedTrack = null;
+      this.stage.setTrack(null);
+      this.view.guide = o.guide;
+      this.hud.showTrack(this.personalTrack, false);
       this.flight = new Flight(world, o);
       this.section = false;
       this.trace.reset();
@@ -243,6 +265,7 @@ class Simulator {
       this.setMode('ready');
       this.hud.reset(world, o, this.mode, this.input);
       this.stage.resetMetrics();
+      if (diveIn && !document.hidden && world.spans?.length) this.start(true);
     } catch (e) {
       if (id === this.stateId) this.offline(e);
     }
@@ -308,6 +331,7 @@ class Simulator {
     this.setMode('flying');
     const f = this.flight;
     f.start();
+    this.savedTrack = null;
     this.record = null;
     this.awards = null;
     this.counted = false;
@@ -351,10 +375,22 @@ class Simulator {
     $('pace').setAttribute('aria-pressed', String(this.fast));
     $('factor').textContent = this.fast ? '1×' : '3×';
   }
-  rewind(when) {
+  rewind(when, replay = false) {
     const f = this.flight;
-    const elapsed = this.recovery.restore(f, this.trace, when);
+    const completed = !!f.landing;
+    const elapsed = this.recovery.restore(f, this.trace, when, replay);
     if (!elapsed) return;
+    if (replay) {
+      this.playing = this.seeking = false;
+      this.replayFrame = this.savedTrack = null;
+      // Trying another finish after an earlier touchdown is a new jump.
+      // Rewinding a collision is still a continuation, as in the report.
+      if (completed) {
+        this.counted = false;
+        f.previousNear = siteLog(this.opt.site).near;
+        f._record = false;
+      }
+    }
     this.panel.close();
     this.record = null;
     this.awards = null;
@@ -365,7 +401,7 @@ class Simulator {
     this.sound.unlock();
     this.sound.reset();
     this.hud.reset(f.world, this.opt, this.mode, this.input);
-    this.hud.notify(Math.round(elapsed) + '초 전으로', 0.85, 'calm');
+    this.hud.notify(replay ? '직접 조종' : Math.round(elapsed) + '초 전으로', 0.85, 'calm');
     this.render(f, 0);
   }
   retry() {
@@ -374,6 +410,8 @@ class Simulator {
     this.paused = null;
     this.flight = new Flight(this.stage.world, this.opt);
     this.stage.reset();
+    this.personalTrack = this.ghosts.get(this.opt.site);
+    this.chase(this.chasing);
     this.setMode('ready');
     this.start(this.section ?? false);
   }
@@ -417,6 +455,11 @@ class Simulator {
   }
   finish() {
     this.trace.push(this.flight, true);
+    // Keep replaying the opponent from this run. Promote a new best on
+    // the next jump, even when durable browser storage is unavailable.
+    const id = this.flight.world.theme;
+    this.savedTrack = recordGhost(this.flight, this.trace, this.ghosts.get(id));
+    if (this.savedTrack) this.ghosts.set(id, this.savedTrack);
     this.record = logFlight(this.opt.site, this.flight, this.counted);
     this.counted = true;
     this.awards = storeMarks(this.flight);
@@ -435,9 +478,13 @@ class Simulator {
     this.replayFrame = { world: this.flight.world, wind: {} };
     this.hud.reset(this.flight.world, this.opt, this.mode, this.input);
     this.rate = highlight ? 0.5 : 1;
-    this.cursor = highlight
-      ? Math.max(0, (highlight === 'pass' ? this.flight.passTime : this.flight.closestTime) - 1.7)
-      : 0;
+    const moment =
+      highlight === 'pass'
+        ? this.flight.passTime
+        : highlight === 'side'
+          ? this.flight.wallTime
+          : this.flight.closestTime;
+    this.cursor = highlight ? Math.max(0, moment - 1.7) : 0;
     this.seeking = false;
     $('rate').textContent = this.rate + '×';
     $('duration').textContent = duration(this.trace.duration);
@@ -463,6 +510,9 @@ class Simulator {
     const p = this.trace.sample(this.cursor, this.replayFrame);
     if (this.playing && dt > 0 && p.passes > old) this.sound.event({ type: 'pass', side: p.terrainSide });
     $('seek').value = String(this.cursor);
+    const control = $('take-controls');
+    const enabled = (p.phase === 'flight' || p.phase === 'canopy') && this.recovery.at(this.flight, this.cursor) >= 0;
+    if (control.disabled === enabled) control.disabled = !enabled;
     const label = $('seek-time'),
       value = duration(this.cursor);
     if (label.textContent !== value) label.textContent = value;
@@ -484,13 +534,15 @@ class Simulator {
     }
     if (command === 'bench' && (mode === 'title' || mode === 'scores')) return this.prepare(true);
     if (command === 'expand') return this.expand();
-    if (command === 'close' || command === 'ok' || (command === 'escape' && this.panel.kind)) return this.closePanel();
+    if (command === 'close' || command === 'ok' || (command === 'escape' && this.panel.kind))
+      return this.closePanel();
     if (command === 'home' || command === 'cancel') return this.title();
     if (command === 'next-site' && mode === 'results' && this.flight.landing) {
       this.opt.site = (this.flight.world.theme + 1) % SITES.length;
       this.showOptions();
       return this.prepare();
     }
+    if (command === 'dive-in' && mode === 'title') return this.prepare(false, false, true);
     if (command === 'again' || command === 'play') return this.prepare();
     if (command === 'resume') return this.resume();
     if (command === 'section' && mode === 'ready') return this.start(true);
@@ -505,7 +557,16 @@ class Simulator {
       this.flight
     )
       return this.rewind();
+    if (command === 'pursue' && mode === 'results' && this.flight?.landing && this.ghosts.get(this.opt.site)) {
+      this.chasing = true;
+      return this.retry();
+    }
+    if (command === 'ghost' && mode === 'ready' && this.personalTrack) return this.chase(!this.chasing);
     if (command === 'guide' && mode === 'ready') {
+      if (this.chasing) {
+        this.opt.guide = true;
+        return this.chase(false);
+      }
       this.opt.guide = !this.opt.guide;
       this.showOptions();
       return;
@@ -524,6 +585,7 @@ class Simulator {
     if (command === 'replay' && mode === 'results') return this.replay();
     if (command === 'closest' && mode === 'results') return this.replay(true);
     if (command === 'crossing' && mode === 'results') return this.replay('pass');
+    if (command === 'brush' && mode === 'results' && this.flight.wallTime) return this.replay('side');
     if (this.panel.kind && command !== 'pause') return;
     if (command === 'sound' || command === 'mute') {
       this.opt.sound = !this.opt.sound;
@@ -546,6 +608,8 @@ class Simulator {
       else this.pause();
       return;
     }
+    if (command === 'take-controls' && mode === 'replay' && !$('take-controls').disabled)
+      return this.rewind(this.cursor, true);
     if (command === 'transport' || (command === 'space' && mode === 'replay')) return this.transport(!this.playing);
     if (command === 'rate') {
       this.rate = rates[(rates.indexOf(this.rate) + 1) % rates.length];

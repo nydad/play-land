@@ -44,3 +44,22 @@ test('software culling forgets old depth and keeps overlapping, near-clipped and
   frame(3, 3).fill(1);
   assert.equal(api.occluded(0, 0, -200, 10, 10), 0);
 });
+
+test('only the two terrain textures are precomputed when uploaded to software', () => {
+  const pixels = 256,
+    offset = api.base();
+  if (api.memory.buffer.byteLength < offset + 4 * pixels) api.memory.grow(1);
+  const rgba = new Uint32Array(api.memory.buffer, offset, pixels);
+  const grain = new Float32Array(api.memory.buffer, offset, pixels);
+  for (let slot = 0; slot < 5; slot++) {
+    for (let i = 0; i < pixels; i++) rgba[i] = 0xff260080 + (i << 8);
+    api.texture(slot, 0, offset, 16);
+    for (let i = 0; i < pixels; i++) {
+      if (slot < 2) {
+        const center = slot ? 134 : 151;
+        const k = Math.fround(slot ? 0.0056 : 0.0069);
+        assert.equal(grain[i], Math.fround((i - center) * k));
+      } else assert.equal(rgba[i], 0xff260080 + (i << 8));
+    }
+  }
+});

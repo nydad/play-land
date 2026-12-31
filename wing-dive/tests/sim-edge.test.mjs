@@ -6,6 +6,8 @@ import { bindRelief, decode, Relief } from '../src/sim/dem.js';
 import { Flight } from '../src/sim/flight.js';
 import { World, SITES } from '../src/sim/world.js';
 import { Trace, siteLog, logFlight } from '../src/sim/session.js';
+import { BankCue, routes } from '../src/sim/carve.js';
+import { ghostDistance, recordGhost, loadGhost } from '../src/sim/ghost.js';
 import { Recovery } from '../src/sim/recovery.js';
 import { axis, thumbAxes, Input } from '../src/sim/input.js';
 import { installContacts, settlement, HOUSE } from '../src/sim/settlement.js';
@@ -170,7 +172,8 @@ test('approach hints work from a real quick start with mobile input drift and re
         f.update(d + delay - f.time);
         while (f.time < r + delay && !f.impact) {
           const t = f.time - delay;
-          const deflect = t < p ? -Math.min(1, Math.max(0, (t - d) / travel)) : -1 + 2 * Math.min(1, (t - p) / travel);
+          const deflect =
+            t < p ? -Math.min(1, Math.max(0, (t - d) / travel)) : -1 + 2 * Math.min(1, (t - p) / travel);
           thumbAxes(input, 0.09, y * deflect, opt);
           f.update(1 / 60, input.a, input.b);
         }
@@ -229,7 +232,7 @@ test('rewind restores contact rays, proximity sensors and the flight state, leav
   const a = [f.x, f.y, f.z, f.time, f.v, f.passTime, f.nearDistance, f.closestDistance, f.maxSpeed];
   assert.equal(trace.sample(f.passTime - 0.04).passes, 0);
   assert.equal(trace.sample(f.passTime + 0.04).passes, 1);
-  assert.ok(rec.buffer.length <= 104);
+  assert.ok(rec.buffer.length <= 1 + 31 * 4);
   const back = rec.restore(f, trace);
   assert.ok(back > 5.9 && back < 8.99);
   assert.equal(f.passMask, 0);
@@ -323,4 +326,225 @@ test('drifting flecks use reproducible world positions and disappear when motion
   field.sample(f, cam, f.time + 2, 390, 844);
   field.sample(f, cam, f.time, 390, 844);
   assert.deepEqual(field.points.slice(0, n), first);
+});
+
+test('an optional half-stick turn reaches the side of the terrain and lands at all eight sites', () => {
+  for (const { theme: id } of SITES) {
+    const f = from(id),
+      input = { left: null, x: 0, y: 0 };
+    const cue = new BankCue(),
+      r = routes[id],
+      labels = new Set();
+    for (const [d, p, end] of approaches[id]) {
+      f.update(d + 0.25 - f.time);
+      f.update(p - d, 0, -1);
+      f.update(end - p, 0, 1);
+    }
+    f.update(r.mark - 1.9 - f.time);
+    const skipped = new BankCue();
+    assert.equal(f.passes, approaches[id].length);
+    let press = Infinity,
+      release = Infinity,
+      wall = Infinity;
+    const dt = 1 / 60;
+    while (f.time < r.tgt + 2 && !f.impact && !f.landing) {
+      const label = cue.update(f, input);
+      if (label) labels.add(label);
+      if (label === (r.side < 0 ? 'left' : 'right')) press = Math.min(press, f.time + 0.25);
+      if (label === 'release') release = Math.min(release, f.time + 0.25);
+      const held = f.time + 1e-7 >= press && f.time + 1e-7 < release;
+      input.left = held ? 99 : null;
+      thumbAxes(input, held ? r.side * 0.5 * Math.min(1, (f.time + dt - press) / 0.12) : 0, 0, {
+        assist: true,
+        sensitivity: 1,
+      });
+      input.x = input.a;
+      assert.equal(skipped.update(f, { ...input, y: 1 }), '');
+      f.update(dt, input.x);
+      if (Math.abs(f.time - r.tgt) < 2 && Math.abs(f.terrainSide) > 0.58) wall = Math.min(wall, f.terrainDistance);
+    }
+    assert.deepEqual([...labels], ['bank', r.side < 0 ? 'left' : 'right', 'release'], String(id));
+    assert.ok(wall < 10 && wall > 1.5, id + ' wall ' + wall);
+    f.update(120);
+    assert.ok(f.wallGap <= wall + 0.1 && f.wallTime > f.passTime, 'site ' + id + ' gap ' + f.wallGap);
+    assert.ok(f.popEvents().some((e) => e.type === 'line' && e.gap === f.wallGap));
+    assert.equal(f.impact, null, 'site ' + id);
+    assert.ok(f.landing?.onTarget, 'site ' + id);
+  }
+});
+
+test('best proximity reference stores the player path and time-matched distance, even after branching', (t) => {
+  const prev = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const records = new Map();
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: { getItem: (k) => records.get(k) ?? null, setItem: (k, v) => records.set(k, v) },
+  });
+  t.after(() => {
+    if (prev) Object.defineProperty(globalThis, 'localStorage', prev);
+    else delete globalThis.localStorage;
+  });
+  const f = from(6),
+    trace = new Trace(),
+    rec = new Recovery();
+  trace.push(f, true);
+  for (const [d, p, end] of approaches[6]) {
+    while (f.time < end + 0.25 && !f.impact) {
+      const at = f.time - 0.25;
+      f.update(1 / 30, 0, at < d ? 0 : at < p ? -1 : 1);
+      trace.push(f);
+      rec.capture(f);
+    }
+  }
+  assert.equal(recordGhost(f, trace, null), null);
+  while (f.time < 41 && !f.impact) {
+    f.update(1 / 30);
+    trace.push(f);
+    rec.capture(f);
+  }
+  assert.ok(rec.restore(f, trace) > 4);
+  while (f.time < 150 && !f.impact && !f.landing) {
+    f.update(1 / 24);
+    trace.push(f);
+  }
+  trace.push(f, true);
+  assert.ok(f.landing && f.nearDistance > 0);
+  const first = recordGhost(f, trace, null);
+  assert.ok(first?.saved);
+  const best = loadGhost(6);
+  assert.deepEqual(best, first);
+  assert.equal(loadGhost(5), null);
+  assert.equal(recordGhost(f, trace, best), null);
+  assert.equal(recordGhost(f, trace, { near: best.near + 5 }), null);
+  close(ghostDistance(best, -6), 0);
+  close(ghostDistance(best, 200), f.nearDistance, 0.006);
+  for (const sec of [4, 17, 32, 45, 50]) {
+    const p = trace.sample(sec),
+      old = guideAt(best.course, p, true, {});
+    const expected = trace.sample(sec + 0.48);
+    assert.ok(old);
+    for (const field of ['x', 'y', 'z']) close(old[field], expected[field], 0.09);
+    close(ghostDistance(best, sec), p.nearDistance, 0.006);
+  }
+  const key = [...records.keys()][0];
+  records.set(key, JSON.stringify({ near: first.near, data: 'INVALID!' }));
+  assert.equal(loadGhost(6), null);
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    get() {
+      throw Error('unavailable');
+    },
+  });
+  assert.equal(recordGhost(f, trace, null)?.saved, false);
+  assert.equal(loadGhost(6), null);
+});
+
+test('taking control of a finished replay preserves the selected physical state and replaces the future', () => {
+  const f = from(6),
+    trace = new Trace(),
+    rec = new Recovery();
+  const step = () => {
+    f.update(1 / 30);
+    rec.capture(f);
+    trace.push(f);
+    f.popEvents();
+  };
+  rec.capture(f);
+  trace.push(f, true);
+  while (f.time < 150 && !f.impact && !f.landing) step();
+  assert.ok(f.landing);
+  const landedTime = f.time;
+  const touchdown = { ...f.landing };
+  const score = f.nearDistance;
+  assert.equal(rec.find(f), -1);
+  assert.equal(rec.at(f, -1), -1);
+  assert.equal(rec.at(f, NaN), -1);
+  assert.equal(rec.at(f, f.airTime + 1.3), -1);
+  assert.equal(rec.at(f, f.time + 1), -1);
+  assert.ok(rec.at(f, f.time - 2) > 0);
+  const when = 12.13;
+  const oldTime = trace.duration;
+  const at = rec.at(f, when);
+  assert.ok(at > 0);
+  const t = rec.buffer[at].state.time;
+  assert.ok(t <= when && t > when - 0.26);
+  assert.ok(rec.restore(f, trace, when, true) > 30);
+  assert.ok(!f.landing && !f.impact && f.phase === 'flight');
+  assert.equal(trace.duration, t);
+  assert.equal(rec.at(f, oldTime), -1);
+  assert.equal(trace.sample(oldTime).phase, 'flight');
+  while (f.time < 150 && !f.landing && !f.impact) step();
+  assert.deepEqual(touchdown, f.landing);
+  assert.equal(landedTime, f.time);
+  assert.equal(score, f.nearDistance);
+  // Cover wraparound independently of any particular map's descent time.
+  const duration = f.time;
+  f.landing = null;
+  f.phase = 'flight';
+  for (let i = 0; i < 920; i++) {
+    f.time = duration + 0.25 * i;
+    rec.capture(f);
+  }
+  assert.equal(rec.buffer.length, 720);
+  assert.equal(rec.at(f, duration + 1), -1);
+  assert.ok(rec.at(f, f.time - 47.6) > 0);
+});
+
+test('a bank on each side of Bellua earns the proximity goal, or skip the first and keep the right turn', () => {
+  for (const [skip, sensitivity, hz] of [
+    [false, 0.65, 60],
+    [false, 1, 60],
+    [true, 1, 60],
+    [false, 1.35, 30],
+    [false, 1.35, 120],
+  ]) {
+    const f = from(0);
+    const [[d, p, end]] = approaches[0];
+    f.update(d + 0.25);
+    f.update(p - d, 0, -1);
+    f.update(end - p, 0, 1);
+    f.update(33 - f.time);
+    const c = { touched: true, options: { assist: true, sensitivity }, left: null, x: 0, y: 0 },
+      cue = new BankCue(),
+      turns = [];
+    const dt = 1 / hz;
+    let previous = '',
+      target = 0,
+      change = Infinity,
+      axis = 0,
+      travel = 0,
+      left = 32,
+      right = 32;
+    while (f.time < 53 && !f.impact) {
+      const label = cue.update(f, c);
+      if (previous !== label) {
+        if (label === 'left' || label === 'right' || label === 'release') {
+          turns.push(label);
+          if (label !== 'left' || !skip) {
+            target = label === 'left' ? -0.5 : label === 'right' ? 0.5 : 0;
+            change = f.time + 0.25;
+          }
+        }
+        previous = label;
+      }
+      if (f.time + 1e-7 >= change) {
+        axis = target;
+        travel = 0;
+        change = Infinity;
+      }
+      travel += dt;
+      c.left = axis ? 77 : null;
+      thumbAxes(c, axis * Math.min(1, travel / 0.12), 0, c.options);
+      c.x = c.a;
+      f.update(dt, c.x);
+      if (f.time > 40 && f.time < 44 && f.terrainSide < -0.58) left = Math.min(left, f.terrainDistance);
+      if (f.time > 48 && f.terrainSide > 0.58) right = Math.min(right, f.terrainDistance);
+    }
+    assert.deepEqual(turns, skip ? ['left', 'right', 'release'] : ['left', 'release', 'right', 'release']);
+    if (!skip) assert.ok(left < 10 && left > 1.5, 'left gap ' + left);
+    assert.ok(right < 10 && right > 1.5, 'right gap ' + right);
+    f.update(120);
+    assert.ok(f.landing?.onTarget && f.passes === 1);
+    if (!skip) assert.ok(f.nearDistance >= goal(0), 'expected both sides to reach 420 m, reached ' + f.nearDistance);
+  }
 });

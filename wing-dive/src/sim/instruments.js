@@ -1,3 +1,5 @@
+import { BankCue } from './carve.js';
+import { ghostDistance } from './ghost.js';
 import { approaches, nextMove } from './formation.js';
 import { forecast, inWindow } from './approach.js';
 import { goal, TARGET, count, personal, nextSpan, passes } from './challenges.js';
@@ -64,6 +66,7 @@ export class Instruments {
     this.projected = {};
     this.fp = {};
     this.movement = {};
+    this.bankCue = new BankCue();
     this.time = 0;
     this.message = '';
     this.stamp = 0;
@@ -96,7 +99,9 @@ export class Instruments {
     $('deploy').hidden = true;
     this.markerVisible = false;
     this.readyToOpen = false;
+    this.bankCue.reset();
     this.stickHelp = '';
+    $('nudge').hidden = $('split').hidden = true;
     this.lastZ = null;
     this.redoUntil = 0;
     this.redoTime = null;
@@ -107,6 +112,7 @@ export class Instruments {
     for (const n of ['another', 'nav-gate', 'fpm', 'guide-stick', 'pace', 'proximity', 'prediction', 'drift'])
       $(n).hidden = true;
     $('guide').hidden = !ready || !w.guide;
+    $('ghost').hidden = !ready || !this.best;
     $('section').hidden = !w.spans?.length;
     $('goals').hidden = !ready || !opt.challenges;
     if (ready) {
@@ -133,6 +139,14 @@ export class Instruments {
     set('glide', '–');
     $('meter').textContent = '';
   }
+  showTrack(best, chasing) {
+    this.best = best;
+    this.chasing = !!best && chasing;
+    $('ghost').setAttribute('aria-pressed', String(this.chasing));
+    $('ghost').hidden = !best || $('guide').hidden;
+    $('split').hidden = true;
+    if (best) set('ghost-name', '내 기록 · ' + km(best.near));
+  }
   sync(opt) {
     $('hud').dataset.view = opt.first ? 'first' : 'quarter';
     $('hud').classList.toggle('clean', !opt.hud);
@@ -140,8 +154,8 @@ export class Instruments {
     $('camera').innerHTML = icon(opt.first ? 'perspective' : 'pilot');
     $('toggle').setAttribute('aria-pressed', String(opt.hud));
     $('meter').hidden = !opt.fps;
-    $('guide').setAttribute('aria-pressed', String(opt.guide));
-    set('wingman', opt.guide ? '선도 비행' : '단독 비행');
+    $('guide').setAttribute('aria-pressed', String(opt.guide && !this.chasing));
+    set('wingman', opt.guide || this.chasing ? '선도 비행' : '단독 비행');
     if (this.input) {
       $('goals').hidden = !opt.challenges;
       const device = this.input.touched ? '왼쪽 스틱' : '방향키';
@@ -151,7 +165,17 @@ export class Instruments {
     }
     this.stickHelp = null;
     if (!opt.hud || !opt.challenges)
-      for (const n of ['another', 'nav-gate', 'fpm', 'guide-stick', 'proximity', 'prediction', 'drift'])
+      for (const n of [
+        'another',
+        'nav-gate',
+        'fpm',
+        'guide-stick',
+        'proximity',
+        'prediction',
+        'drift',
+        'nudge',
+        'split',
+      ])
         $(n).hidden = true;
   }
   event(e, opt) {
@@ -162,6 +186,8 @@ export class Instruments {
     } else if (e.type === 'goal' && opt?.hud && !(this.time > 0 && this.message?.startsWith('아치 통과')))
       this.notify('근접 비행 ' + e.length + ' m 달성', 1.65, 'pass');
     else if (e.type === 'record' && opt?.hud && this.time <= 0) this.notify('근접 비행 개인 기록 돌파', 1.5, 'pass');
+    else if (e.type === 'line' && opt?.hud && this.time <= 0 && e.gap)
+      this.notify((e.side < 0 ? '왼쪽' : '오른쪽') + ' 근접 비행  ·  ' + e.gap.toFixed(1) + ' m', 1.35, 'calm');
     else if (e.type === 'line' && opt?.hud && this.time <= 0 && e.length >= 95)
       this.notify('연속 근접 비행  ' + Math.round(e.length) + ' m', 1.25, 'calm');
     else if (e.type === 'deploy' && e.auto) this.notify('낙하산 자동 전개', 1.85);
@@ -178,7 +204,7 @@ export class Instruments {
     if (opt.hud && opt.challenges && mode !== 'benchmark' && c) this.challenge(f, c, opt, replay, now);
     if (!replay && f.phase === 'flight' && f.clearance > 10 && f.y - lz.y < 260 && !this.lastChance) {
       this.lastChance = true;
-      this.readyToOpen = !!f.passes && f.clearance > 160 && f.vertical < 23 && opt.guide;
+      this.readyToOpen = !!f.passes && f.clearance > 160 && f.vertical < 23 && (opt.guide || this.chasing);
       this.notify(
         opt.autoDeploy ? '평지에서 낙하산 자동 전개' : this.readyToOpen ? '낙하산 전개 준비' : '낙하산을 전개하세요',
         2.7,
@@ -190,7 +216,7 @@ export class Instruments {
       !this.pullPrompt &&
       !opt.autoDeploy &&
       f.phase === 'flight' &&
-      opt.guide &&
+      (opt.guide || this.chasing) &&
       opt.hud &&
       (inWindow(f) || (this.readyToOpen && (f.clearance < 108 || f.vertical > 25)))
     ) {
@@ -338,24 +364,46 @@ export class Instruments {
       const ratio = clamp(f.nearDistance / goal(f.world.theme));
       $('proximity').classList.toggle('complete', ratio >= 1);
       $('gap-bar').firstElementChild.style.transform = 'scaleX(' + ratio.toFixed(3) + ')';
-      set('slip-tag', near ? f.terrainDistance.toFixed(1) + ' m' : '근접');
+      const side = f.terrainSide < -0.62 ? '← ' : f.terrainSide > 0.62 ? '→ ' : '';
+      set('slip-tag', near ? side + f.terrainDistance.toFixed(1) + ' m' : '근접');
       set('skimmed', Math.floor(f.nearDistance));
+      visible($('split'), this.chasing);
+      if (this.chasing) {
+        const diff = Math.round(f.nearDistance - ghostDistance(this.best, f.time));
+        set('difference', (diff > 0 ? '+' : '') + diff + ' m');
+        $('split').classList.toggle('ahead', diff >= 0);
+      }
     }
     // Only show these on the actual approach. Once the player banks away,
     // a fixed timing would tell them to dive at the side of a cliff.
     let advice = '',
       remain = 0;
-    if (!replay && flying && opt.guide && f.world.guide && Math.abs(f.yaw) < 0.35) {
+    if (!replay && flying && opt.guide && !this.chasing && f.world.guide && Math.abs(f.yaw) < 0.35) {
       const cue = nextMove(f.world, f.time, this.movement);
       if (cue && Math.abs(f.x - cue.x) < 28 && Math.abs(f.y - cue.y) < 32 && Math.abs(f.z - cue.z) < 25) {
         advice = cue.action;
         remain = cue.remaining;
+      } else if (!cue) {
+        advice = this.bankCue.update(f, this.input);
+        remain = this.bankCue.remaining;
       }
     }
     if (advice !== this.stickHelp) {
       this.stickHelp = advice;
       $('guide-stick').hidden = !advice;
-      const hint = { ready: '급강하 준비', up: '끝까지 밀기', down: '끝까지 당기기', release: '놓기' };
+      const side = advice === 'left' || advice === 'right';
+      $('nudge').hidden = !side;
+      if (side) $('nudge').dataset.side = advice;
+      const touch = this.input?.analog ?? this.input?.touched;
+      const hint = {
+        ready: '급강하 준비',
+        up: '끝까지 밀기',
+        down: '끝까지 당기기',
+        release: '놓기',
+        bank: touch ? '스틱 절반만' : '짧게 선회',
+        left: touch ? '왼쪽 절반만' : '왼쪽 짧게',
+        right: touch ? '오른쪽 절반만' : '오른쪽 짧게',
+      };
       if (advice) {
         $('guide-stick').dataset.action =
           opt.reverse && ['down', 'up'].includes(advice) ? (advice === 'up' ? 'down' : 'up') : advice;

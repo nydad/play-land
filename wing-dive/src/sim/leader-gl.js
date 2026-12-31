@@ -68,13 +68,14 @@ export class LeadPilot {
   }
   draw(f, opt, t) {
     const { model, smoke } = this;
-    const lead = guideAt(this.course, f, opt.guide, this.p);
+    const course = this.track || this.course;
+    const lead = guideAt(course, f, opt.guide, this.p);
     model.group.visible = !!lead;
     smoke.visible = false;
     if (!lead) return;
     this.opacity.value = lead.opacity;
     model.update(lead, false, t, opt.motion);
-    if (!smokePoints(this.course, lead, this.points)) return;
+    if (!smokePoints(course, lead, this.points)) return;
     const a = smoke.geometry.attributes.puff.data;
     for (let i = 0; i < SMOKE_COUNT; i++) {
       const s = this.points[i],

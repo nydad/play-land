@@ -28,7 +28,8 @@ export function encodePose(f, target, i) {
   target[k] = phases.indexOf(f.phase);
   for (let j = 0; j < fields.length; j++) {
     const v = Math.round(f[fields[j]] * scales[j]);
-    if (!Number.isFinite(v) || v > 32767 || v < -32768) throw Error('Out of range ' + fields[j] + ' at ' + f.time);
+    const bound = target.BYTES_PER_ELEMENT === 2 ? 32768 : 2147483648;
+    if (!Number.isFinite(v) || v >= bound || v < -bound) throw Error('Out of range ' + fields[j] + ' at ' + f.time);
     target[k + 1 + j] = v;
   }
 }

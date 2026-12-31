@@ -1,3 +1,4 @@
+import { behindRidge } from './horizon.js';
 import { distance, visible } from './mesh.js';
 import { TREE, HOUSE, CRAG } from './settlement.js';
 
@@ -33,6 +34,9 @@ export function clusters(items, type, fade = false) {
       grid.set(k, b);
     }
     b.members.push(s);
+    // Billboard sides can tip toward the camera by up to 24% of tree
+    // height. Include the width for the almost-vertical sightline.
+    if (fade && type === TREE) b.extra = Math.max(b.extra || 0, 0.24 * s.h, s.w);
     b.x0 = Math.min(b.x0, s.x - s.w);
     b.x1 = Math.max(b.x1, s.x + s.w);
     b.y0 = Math.min(b.y0, s.y);
@@ -59,6 +63,7 @@ export function clusters(items, type, fade = false) {
     b.count = b.members.length;
     b.members = null;
     b.seen = false;
+    b.hidden = false;
   }
   return groups;
 }
@@ -69,7 +74,9 @@ export function clusters(items, type, fade = false) {
 // Precompute normalized cone planes once per rock repack. A rock fits
 // inside a sphere with radius max(width,height/2,depth) plus its maximum
 // horizontal shear. The extra padding covers motion between repacks.
-const DRIFT = 46;
+// An 11 m margin covers about ten frames at 65 m/s. Recheck the cone
+// immediately on head turns and keep all previous instances in order.
+const DRIFT = 11;
 function cone(c, p) {
   for (let i = 0; i < 16; i += 4) {
     const side = i < 8,
@@ -122,7 +129,7 @@ function write(buffer, from, to) {
   buffer.needsUpdate = true;
 }
 
-export function batches(groups, type, data, buffer, geo) {
+export function batches(groups, type, data, buffer, geo, ridge) {
   const range = type === TREE ? 3240 : type === HOUSE ? 5200 : 2620;
   const ids = type === CRAG ? new Int32Array(data.length / 8).fill(-1) : null;
   let previous = null;
@@ -134,13 +141,27 @@ export function batches(groups, type, data, buffer, geo) {
       g.drawn = 0;
       g.offset = -1;
     }
+  const eye = { x: Infinity, y: 0, z: 0 };
+  const occlude = !!ridge && type !== CRAG;
   return (c) => {
     let change = false;
+    const test = occlude && c.z >= -1900 && c.z <= -240;
+    // Unlike angular culling, this test does not depend on view direction.
+    // A 6 m safety pad covers every translation below this threshold.
+    const moved = test && (c.x - eye.x) ** 2 + (c.y - eye.y) ** 2 + (c.z - eye.z) ** 2 >= 28;
+    if (moved) {
+      eye.x = c.x;
+      eye.y = c.y;
+      eye.z = c.z;
+    }
     for (const g of groups) {
       const x = g.x - c.x,
         y = g.y - c.y,
         z = g.z - c.z;
-      const use = distance(g, x, y, z) < range && visible(g, c, x, y, z, 28);
+      const d = distance(g, x, y, z);
+      let use = d < range && visible(g, c, x, y, z, 28);
+      if (moved) g.hidden = use && d >= 64 && behindRidge(ridge, c, g, x, y, z);
+      if (test && g.hidden) use = false;
       if (use !== g.seen) {
         g.seen = use;
         change = true;
@@ -159,8 +180,8 @@ export function batches(groups, type, data, buffer, geo) {
     previous.z = c.z;
     if (ids) {
       Object.assign(expanded, c);
-      expanded.hw += 0.078 * (1 + c.hw * c.hw) + c.hh * 0.015;
-      expanded.hh += 0.078 * (1 + c.hh * c.hh) + c.hw * 0.015;
+      expanded.hw += 0.036 * (1 + c.hw * c.hw) + c.hh * 0.015;
+      expanded.hh += 0.036 * (1 + c.hh * c.hh) + c.hw * 0.015;
       cone(expanded, planes);
       clipRocks(data, groups, planes, buffer, ids, geo);
       return;

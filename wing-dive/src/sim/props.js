@@ -217,7 +217,7 @@ function leaf() {
   return geom;
 }
 const shaders = ['TREES', 'HOMES', 'BOULDERS'];
-export function detail(data, fx) {
+export function detail(data, fx, ridge) {
   const batches = [],
     callbacks = [];
   const mat = new T.DataTexture(data.photo, W, H, T.RGBAFormat, T.UnsignedByteType);
@@ -270,7 +270,7 @@ export function detail(data, fx) {
     obj.frustumCulled = false;
     obj.renderOrder = 2;
     batches.push(obj);
-    callbacks.push(assemble(groups, type, floats, buffer, geo));
+    callbacks.push(assemble(groups, type, floats, buffer, geo, ridge));
   }
   return {
     batches,

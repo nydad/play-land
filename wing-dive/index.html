@@ -43,7 +43,10 @@
             <button data-view="first"><i data-icon="pilot"></i>1인칭</button>
             <button data-view="quarter"><i data-icon="perspective"></i>쿼터뷰</button>
           </div>
-          <button class="primary" id="play"><i data-icon="launch"></i><span>비행 시작</span><i data-icon="arrow"></i></button>
+          <div id="departures">
+            <button class="primary" id="play"><i data-icon="launch"></i><span>비행 시작</span></button>
+            <button id="dive-in"><i data-icon="vault"></i>아치 바로 비행</button>
+          </div>
           <div class="more">
             <button id="kits"><i data-icon="suit"></i>슈트 색상</button>
             <span></span>
@@ -93,6 +96,7 @@
       <div id="proximity" hidden>
         <div><i data-icon="skim"></i><span id="slip-tag">근접</span><b id="skimmed">0</b><em id="skim-limit"></em></div>
         <div id="gap-bar"><i></i></div>
+        <div id="split" hidden><span>내 기록 대비</span><b id="difference"></b></div>
       </div>
       <div id="nav-gate" hidden><div><i data-icon="vault"></i><b id="arch-dist"></b></div><i></i></div>
       <div id="fpm" hidden><svg viewBox="0 0 42 26"><path d="M3 13H15A6 6 0 1 0 27 13H39M15 13A6 6 0 0 1 27 13M21 7V2" /></svg></div>
@@ -103,9 +107,11 @@
       <div id="stick" aria-label="원형 조종 스틱">
         <div class="orbit"><span></span><span></span><span></span><span></span></div>
         <span id="thumb"></span>
+        <span id="nudge" hidden></span>
       </div>
       <button id="deploy" aria-label="낙하산 전개"><i data-icon="chute"></i><span>전개</span></button>
       <button id="guide" hidden aria-pressed="true"><i data-icon="formation"></i><span id="wingman">선도 비행</span></button>
+      <button id="ghost" hidden aria-pressed="false"><i data-icon="watch"></i><span id="ghost-name"></span></button>
       <div id="takeoff" hidden>
         <div id="ledge">
           <b id="edge-name"></b>
@@ -125,6 +131,7 @@
         <input type="range" min="0" max="100" step="0.01" id="seek" value="0" aria-label="다시 볼 시점">
         <output id="duration">00:00</output>
         <button id="rate">1×</button>
+        <button id="take-controls" disabled><i data-icon="launch"></i>여기서 다시 날기</button>
       </div>
       <div id="meter" hidden></div>
       <div id="sample">

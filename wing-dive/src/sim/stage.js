@@ -57,7 +57,13 @@ export class Stage {
     if (this.engine) return;
     if (selected !== 'cpu' && selected !== 'local') {
       const canvas = create();
-      const opts = { powerPreference: 'high-performance', alpha: false, antialias: true, depth: true, stencil: false };
+      const opts = {
+        powerPreference: 'high-performance',
+        alpha: false,
+        antialias: true,
+        depth: true,
+        stencil: false,
+      };
       const context = canvas.getContext('webgl2', opts);
       if (context) {
         const debug = context.getExtension('WEBGL_debug_renderer_info');
@@ -275,6 +281,13 @@ export class Stage {
     this.revision++;
     this.pending = null;
     this.dirty = true;
+  }
+  // Swap recordings between runs. Never copy a trajectory in the frame loop.
+  setTrack(track) {
+    if (this.viewport?.leader) this.viewport.leader.track = track;
+    else if (this.local) this.local.track = track;
+    else if (this.engine === 'worker' && this.worker)
+      this.worker.postMessage({ kind: 'track', gen: this.gen, track });
   }
   resetMetrics() {
     this.clock.reset();

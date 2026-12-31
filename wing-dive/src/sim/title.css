@@ -395,7 +395,6 @@ h1 span {
   width: 23px;
   height: 23px;
 }
-#play i[data-icon='arrow'],
 #jump i[data-icon='arrow'] {
   position: absolute;
   right: 23px;
@@ -724,5 +723,39 @@ progress::-webkit-progress-value {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+  }
+}
+
+#departures {
+  display: flex;
+  gap: 9px;
+}
+#departures #play {
+  flex: 1;
+  gap: 8px;
+  padding: 0 10px;
+  margin: 0;
+}
+#dive-in {
+  width: 42%;
+  gap: 7px;
+  font-size: clamp(13px, 1.15vw, 16px);
+  background: #071a2cd9;
+  border: 1px solid #92d6d888;
+  border-radius: 13px;
+  color: #f2fffb;
+}
+#dive-in i[data-icon] {
+  width: 19px;
+  height: 19px;
+  color: var(--mint);
+}
+#dive-in:hover {
+  background: #174053ec;
+}
+@media (max-width: 359px), (max-height: 540px) {
+  #dive-in {
+    font-size: 12px;
+    gap: 6px;
   }
 }

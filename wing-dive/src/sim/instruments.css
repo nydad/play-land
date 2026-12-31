@@ -740,7 +740,8 @@
 }
 
 /* Pilot's clipboard on the ledge */
-#guide {
+#guide,
+#ghost {
   position: absolute;
   top: var(--pad);
   left: max(env(safe-area-inset-left), var(--inset));
@@ -753,14 +754,17 @@
   font-size: 14px;
   color: #fff;
 }
-#guide i {
+#guide i,
+#ghost i {
   width: 20px;
   height: 20px;
 }
-#guide[aria-pressed='true'] i {
+#guide[aria-pressed='true'] i,
+#ghost[aria-pressed='true'] i {
   color: #d0ff5d;
 }
-#guide:after {
+#guide:after,
+#ghost:after {
   content: '';
   display: block;
   width: 7px;
@@ -768,7 +772,8 @@
   border-radius: 100%;
   background: #90a2a9;
 }
-#guide[aria-pressed='true']:after {
+#guide[aria-pressed='true']:after,
+#ghost[aria-pressed='true']:after {
   background: #c8fc4d;
   box-shadow: 0 0 10px #c8fc4d80;
 }
@@ -805,7 +810,8 @@
   color: #bcfdee;
 }
 #section:hover,
-#guide:hover {
+#guide:hover,
+#ghost:hover {
   background: #234359e6;
 }
 #arch-best {
@@ -1040,7 +1046,7 @@
   overflow: hidden;
   box-shadow: 0 1px 5px #0003;
 }
-#guide-stick[data-action='ready'] {
+#guide-stick:is([data-action='ready'], [data-action='bank']) {
   background: #0c1e2dc9;
   color: #fff;
 }
@@ -1066,11 +1072,11 @@
   background: currentColor;
   transform-origin: left;
 }
-#guide-stick:is([data-action='release'], [data-action='ready']) b {
+#guide-stick:is([data-action='release'], [data-action='ready'], [data-action='bank']) b {
   padding: 7px 0 9px;
   letter-spacing: -0.2px;
 }
-#guide-stick:is([data-action='release'], [data-action='ready']) b:before {
+#guide-stick:is([data-action='release'], [data-action='ready'], [data-action='bank']) b:before {
   display: none;
 }
 #guide-stick b:before {
@@ -1167,7 +1173,8 @@
   top: calc(var(--pad) + clamp(44px, 5vw, 74px) + 95px);
 }
 @media (max-width: 720px), (max-height: 540px) {
-  #guide {
+  #guide,
+  #ghost {
     min-height: 40px;
     padding: 0 13px;
     font-size: 13px;
@@ -1269,5 +1276,111 @@
   }
   #pace {
     bottom: max(env(safe-area-inset-bottom), 31px);
+  }
+}
+
+#ghost {
+  top: calc(var(--pad) + 51px);
+  gap: 7px;
+  min-height: 40px;
+  font-size: 13px;
+}
+#ghost[aria-pressed='true'] {
+  background: #0a3437ed;
+  border-color: var(--mint);
+}
+#game:not([data-state='ready']) #ghost {
+  display: none;
+}
+#split {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: space-between;
+  background: #081927d9;
+  font-size: 11px;
+  color: #deeff7;
+  padding: 5px 9px;
+}
+#split b {
+  color: #ffc299;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#split.ahead b {
+  color: var(--mint);
+}
+#hud:not(.clean):has(#proximity:not([hidden]) #split:not([hidden])) #meter {
+  top: calc(var(--pad) + clamp(44px, 5vw, 74px) + 119px);
+}
+#nudge {
+  position: absolute;
+  top: 50%;
+  left: 31.75%;
+  transform: translate(-50%, -50%);
+  width: 25%;
+  height: 25%;
+  border-radius: 50%;
+  pointer-events: none;
+  border: 3px solid #d7ff68;
+  box-shadow:
+    0 0 0 2px #0d2c32c7,
+    inset 0 0 0 1px #0d2c32a6,
+    0 0 11px #ccff45a8;
+  background: #15302a50;
+}
+#nudge[data-side='right'] {
+  left: 68.25%;
+}
+#game:not(.touch) #stick:has(#nudge:not([hidden])) {
+  scale: 1;
+  opacity: 0.97;
+}
+#guide-stick[data-action='left'] b:before {
+  top: calc(50% - 5px);
+  transform: rotate(-135deg);
+}
+#guide-stick[data-action='right'] b:before {
+  top: calc(50% - 5px);
+  left: 12px;
+  transform: rotate(45deg);
+}
+@media (max-width: 580px) {
+  #hud:not(.clean):has(#proximity:not([hidden]) #split:not([hidden])) #meter {
+    top: calc(var(--pad) + 130px);
+  }
+}
+@media (max-width: 580px) and (min-height: 531px), (max-aspect-ratio: 4/5) and (max-width: 580px) {
+  #hud:not(.clean):has(#proximity:not([hidden]) #split:not([hidden])) #heading {
+    top: calc(var(--pad) + 135px);
+  }
+}
+
+#take-controls {
+  background: #0b3436ed;
+  border: 1px solid #b6ffea9e;
+  color: #b6ffea;
+  gap: 7px;
+  height: 42px;
+  border-radius: 9px;
+  padding: 0 12px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+#take-controls i {
+  width: 19px;
+  height: 19px;
+}
+#take-controls:enabled:hover {
+  background: #185952;
+}
+@media (max-width: 580px) {
+  #take-controls {
+    position: absolute;
+    bottom: calc(100% + 9px);
+    right: 0;
+  }
+  #take-controls:disabled {
+    visibility: hidden;
   }
 }

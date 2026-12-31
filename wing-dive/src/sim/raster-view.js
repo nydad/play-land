@@ -196,7 +196,7 @@ export class RasterView {
     g.drawImage(this.layer, 0, 0);
     this.paintLanding(f, c);
     this.drawDrift(f, c, t);
-    const lead = guideAt(this.world.guide, f, guide, this.lead);
+    const lead = guideAt(this.track || this.world.guide, f, guide, this.lead);
     if (lead) this.drawLeader(lead, c, t);
     this.pilot.draw(g, f, c, w, h, t, first);
   }
@@ -232,7 +232,7 @@ export class RasterView {
   drawLeader(lead, c, t) {
     const { g, w, h } = this,
       p = this.projected;
-    const count = smokePoints(this.world.guide, lead, this.smoke);
+    const count = smokePoints(this.track || this.world.guide, lead, this.smoke);
     for (let i = count - 1; i >= 0; i--) {
       const dot = this.smoke[i];
       if (!this.projectVisible(dot, c)) continue;

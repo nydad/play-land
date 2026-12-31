@@ -53,6 +53,7 @@ export class Input {
     this.look = { x: 0, y: 0, zoom: 1 };
     this.keys = new Set();
     this.touched = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0;
+    this.analog = this.touched;
     this.element.classList.toggle('touch', this.touched);
     this.reset();
     element.addEventListener('pointerdown', (e) => this.press(e));
@@ -104,6 +105,7 @@ export class Input {
     if (moves.includes(code)) {
       if (this.mode() === 'flying') {
         cancel(e);
+        this.analog = false;
         this.keys.add(code);
       }
       return;
@@ -131,6 +133,7 @@ export class Input {
     } catch {}
     this[slot] = e.pointerId;
     if (steer) {
+      this.analog = true;
       this.stick.classList.add('press');
       const r = this.stick.getBoundingClientRect();
       const ox = r.left + r.width * 0.5,

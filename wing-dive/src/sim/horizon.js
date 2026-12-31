@@ -57,11 +57,11 @@ function inside(grid, x, z, y, r, under) {
 // above the relief then below it. The continuous surface must intercept it.
 // A 6 m border exceeds the sqrt(28) camera reuse limit, including translation
 // across an edge. Use 10 m for newly dropped sections to reduce churn.
-function hidden(grid, c, x, z, hi, r, lo, pad) {
+function hidden(grid, c, x, z, hi, r, lo, pad, first = 0.5) {
   const u = c.x - WEST,
     v = -c.z - SOUTH,
     h = c.y;
-  for (let t = 0.5; t >= 0.0625; t *= 0.5) {
+  for (let t = first; t >= 0.0625; t *= 0.5) {
     if (!inside(grid, u + x * t, v + z * t, h + hi * t + pad, r * t + pad, true)) continue;
     if (inside(grid, u + x / 32, v + z / 32, h + lo / 32 - pad, r / 32 + pad, false)) return true;
     const near = t * 0.5;
@@ -91,4 +91,19 @@ export function ridgeMask(mask, grid, c, p, x, y, z) {
     }
   }
   return mask;
+}
+
+// Trees and houses use the same continuous terrain as an occluder.
+// Bound the full instance group, retaining the 1,365 m witness limit by
+// halving the first sample distance for groups stretching into the valley.
+export function behindRidge(grid, c, p, x, y, z) {
+  const extra = p.extra || 0;
+  const r = Math.max(p.rx, p.rz) + extra,
+    h = p.ry + extra;
+  const a = Math.abs(x) + r,
+    b = Math.abs(y) + h,
+    d = Math.abs(z) + r;
+  const far = a * a + b * b + d * d;
+  if (far > 5460 * 5460) return false;
+  return hidden(grid, c, x, -z, y + h, r, y - h, 6, far > 2730 * 2730 ? 0.25 : 0.5);
 }

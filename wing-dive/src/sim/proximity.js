@@ -125,6 +125,8 @@ export function initProximity(f) {
   f.terrainSide = 0;
   f.closestDistance = Infinity;
   f.closestTime = 0;
+  f.wallTime = f._wallStart = f._wallTime = f._wallSide = f._wallUntil = 0;
+  f.wallGap = f._wallGap = Infinity;
   f.nearDistance = 0;
   f._proximity = relief?.leaves ? { dem: relief.dem, table: ranges(relief), wait: 0, valid: false } : null;
 }
@@ -149,6 +151,29 @@ export function sampleProximity(f) {
   if (f.world.theme === 3) f.world.contacts?.nearTower(q);
   const d = (f.terrainDistance = Math.sqrt(q.best));
   f.terrainSide = clamp((q.east * Math.cos(f.yaw) - q.north * Math.sin(f.yaw)) / Math.max(d, 0.1), -1, 1);
+  // A short grazing pass is easy to miss in the cockpit. Keep its
+  // closest frame separately, as an early dive often wins the overall
+  // minimum. Ignore the short gap inside the arch and one-frame contacts.
+  if (f.passes === f.world.spans?.length && f.passes && f.time > f.passTime + 1.8) {
+    if (d <= RADIUS && Math.abs(f.terrainSide) > 0.58) {
+      if (!f._wallStart) f._wallStart = f.time;
+      if (d < f._wallGap) {
+        f._wallSide = f.terrainSide;
+        f._wallGap = d;
+        f._wallTime = f.time;
+      }
+      f._wallUntil = f.time + 0.21;
+    }
+    if (f._wallStart && f.time > f._wallUntil) {
+      if (f._wallUntil - f._wallStart >= 0.39 && f._wallGap < f.wallGap) {
+        f.wallTime = f._wallTime;
+        f.wallGap = f._wallGap;
+        f._event('line', { gap: f.wallGap, side: f._wallSide });
+      }
+      f._wallStart = 0;
+      f._wallGap = Infinity;
+    }
+  }
   if (d < LIMIT && d < f.closestDistance) {
     f.closestDistance = d;
     f.closestTime = f.time;

@@ -154,10 +154,20 @@ export class Panel {
           '비행 설정',
           'SETTINGS',
           '<div id="options">' +
+            (app.personalTrack
+              ? option(
+                  'track',
+                  '내 기록 따라 날기',
+                  '이 지점에서 세운 최고 근접 비행 기록을 선도 파일럿 대신 표시합니다.',
+                  app.chasing,
+                )
+              : '') +
             option(
               'guide',
               '선도 파일럿',
-              '앞서 나는 파일럿을 보여줍니다. 비행 도전을 켜면 아치 앞에서 조종 타이밍도 안내합니다.',
+              app.chasing
+                ? '내 기록 따라 날기를 끄면 적용됩니다.'
+                : '비행 도전을 켜면 아치와 근접 선회 타이밍도 안내합니다.',
               o.guide,
             ) +
             option('challenges', '비행 도전', '근접 거리와 아치 통과, 착륙 목표를 표시합니다.', o.challenges) +
@@ -217,7 +227,8 @@ export class Panel {
           '<table><thead><tr><th>시점</th><th>평균 FPS</th><th>P95</th><th>25 ms 초과</th></tr></thead><tbody>' +
           rows.map(line).join('') +
           '</tbody></table>';
-        const detail = '<p>' + world.site.name + ' · ' + device + ' · ' + canvas.width + ' × ' + canvas.height + '</p>';
+        const detail =
+          '<p>' + world.site.name + ' · ' + device + ' · ' + canvas.width + ' × ' + canvas.height + '</p>';
         const foot =
           '<p class="fine">같은 구간을 각 8초간 비행하며 브라우저에 새 프레임이 전달된 간격을 쟀습니다. P95는 측정한 간격의 95%가 이 시간 이내였다는 뜻입니다. 60 FPS의 한 프레임은 약 16.7 ms입니다.</p>';
         this.show(
@@ -233,7 +244,11 @@ export class Panel {
         const left = o.reverse ? '상승' : '급강하',
           right = o.reverse ? '급강하' : '상승';
         const rows = [
-          ['launch', '이륙', '절벽에서 뛰어내리면 중력으로 가속합니다. 바람을 받은 슈트가 펴지면서 활공이 시작됩니다.'],
+          [
+            'launch',
+            '이륙',
+            '절벽에서 뛰어내리면 중력으로 가속합니다. 바람을 받은 슈트가 펴지면서 활공이 시작됩니다.',
+          ],
           [
             'compass',
             '선회',
@@ -275,7 +290,12 @@ export class Panel {
           [
             'formation',
             '선도 비행',
-            '연두색 파일럿은 이 지점의 비행 예시입니다. 스틱 위에 뜨는 화살표는 아치를 통과하기 위한 조작 예시입니다. 이륙 전 단독 비행으로 바꿀 수 있습니다.',
+            '연두색 파일럿이 아치와 절벽을 따라 날아갑니다. 아치를 모두 지난 뒤 진입 각도가 맞으면 선회 안내가 나타납니다. 스틱의 작은 원까지 밀었다가 놓기에서 손을 떼세요. 키보드는 방향키를 짧게 누르세요.',
+          ],
+          [
+            'watch',
+            '내 기록 따라 날기',
+            '근접 비행 후 착륙하면 지점별 최고 기록을 따라 날 수 있습니다. 녹색 파일럿은 낙하산을 펴기 전까지 내 비행을 조금 앞서 보여줍니다. 거리 차이는 같은 비행 시간에 쌓은 근접 거리를 비교합니다.',
           ],
           [
             'precision',
@@ -285,9 +305,13 @@ export class Panel {
           [
             'rewind',
             '다시 시도',
-            '충돌 결과나 일시정지 화면에서 몇 초 전부터 다시 날 수 있습니다. 착륙까지 기다리는 동안 3배속을 누르면 조종을 재개하거나 지상고가 24 m가 될 때까지 빠르게 재생됩니다.',
+            '충돌하거나 일시정지했을 때는 되감기를 누르세요. 리플레이에서는 원하는 장면에 맞춘 뒤 여기서 다시 날기를 누르면 그때의 속도와 자세로 조종을 재개합니다. 낙하산을 펼친 뒤에는 3배속으로 착륙까지 기다리는 시간을 줄일 수 있습니다.',
           ],
-          ['camera', '시선과 카메라', '오른쪽 화면을 드래그해 둘러보세요. 카메라 버튼으로 두 시점을 오갈 수 있습니다.'],
+          [
+            'camera',
+            '시선과 카메라',
+            '오른쪽 화면을 드래그해 둘러보세요. 카메라 버튼으로 두 시점을 오갈 수 있습니다.',
+          ],
         ];
         const keys =
           '<div class="hotkeys"><b>키보드와 마우스</b><p>WASD 또는 방향키로 조종 · 왼쪽 드래그로 스틱 조작 · 오른쪽 드래그로 시선 이동</p><p>Space 이륙·전개 &nbsp; C 시점 변경 &nbsp; H 계기 표시 &nbsp; Z 되감기 &nbsp; T 낙하산 배속 &nbsp; R 다시 뛰기 &nbsp; Esc 일시정지</p></div>';
@@ -471,6 +495,16 @@ export class Panel {
     const alt = Number.isFinite(f.minClearance) && f.minClearance < 10000 ? f.minClearance.toFixed(1) + ' m' : '—';
     const pass = Number.isFinite(f.closestDistance);
     const maxNear = f.nearDistance >= 0.5 ? km(f.nearDistance) : '0 m';
+    const brush =
+      results && f.wallTime && Math.abs(f.wallTime - f.closestTime) > 2
+        ? '<button id="brush">' +
+          icon('watch') +
+          '<span>측면 스치기</span><b>' +
+          f.wallGap.toFixed(1) +
+          ' m</b><em>' +
+          duration(f.wallTime) +
+          ' · 0.5×</em></button>'
+        : '';
     const near =
       '<div class="levels"><div class="field-note"><span>활공 중 최저 지상고</span><b>' +
       alt +
@@ -487,6 +521,7 @@ export class Panel {
           duration(f.closestTime) +
           ' · 0.5×</em></button>'
         : '') +
+      brush +
       '</div>';
     const medal = this.opt.challenges ? badges(f.world.theme, marks(f), true, !!pilot && marks(f) === 7) : '';
     const rewind = canRewind
@@ -494,6 +529,26 @@ export class Panel {
         ? btn('retry', app.section ? '아치부터 다시' : '처음부터 다시', 'retry', 'alternate')
         : btn('rewind', '몇 초 전으로', 'rewind', 'alternate')
       : '';
+    const ghost = app.ghosts.get(f.world.theme);
+    const pursue =
+      results && pilot && ghost
+        ? '<button class="alternate" id="pursue">' +
+          icon('formation') +
+          '내 기록 따라 날기 <b>' +
+          km(ghost.near) +
+          '</b>' +
+          icon('arrow') +
+          '</button>'
+        : '';
+    const difference = app.personalTrack && f.nearDistance - app.personalTrack.near;
+    const matched =
+      pilot && results && app.chasing && app.personalTrack
+        ? '<p class="note">' +
+          (Math.abs(difference) < 0.5
+            ? '내 기록과 같은 거리'
+            : '내 기록보다 ' + km(Math.abs(difference)) + (difference > 0 ? ' 더 길게' : ' 더 짧게')) +
+          '</p>'
+        : '';
     const score =
       pilot && this.opt.challenges && marks(f) === 7
         ? '<p class="note gold">한 번의 비행으로 모든 도전 달성</p>'
@@ -519,6 +574,8 @@ export class Panel {
         stats +
         medal +
         score +
+        matched +
+        pursue +
         near +
         (results ? cross : '') +
         controls +

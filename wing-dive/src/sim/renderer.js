@@ -105,7 +105,7 @@ export class Viewport {
     const lake = waterSurface(patches, data.world.water);
     if (lake) scene.add(new T.Mesh(lake, fx.river));
     this.bridges = addBridges(scene, data, fx);
-    this.detail = detail(data, fx);
+    this.detail = detail(data, fx, tiles.ridge);
     scene.add(...this.detail.batches);
     this.pilotAt(kit);
     this.leader = new LeadPilot(scene, data);
@@ -137,6 +137,10 @@ export class Viewport {
     const first = opt.first;
     const motion = opt.motion;
     const world = this.data.world;
+    // Let the opaque suit occlude terrain in the chase camera. Keep the
+    // original tie order near rocks and whenever the pilot is on the ground.
+    this.pilot.pilot.mesh.renderOrder =
+      !first && f.phase === 'flight' && f.time > 2.6 && f.terrainDistance > 8 ? -0.5 : 0;
     const eye = this.pilot.update(f, first, t, motion, this.aspect);
     const c = this.follow.follow(world, f, eye, dt, this.aspect, first, opt.look, t, motion);
     const cam = this.lens;

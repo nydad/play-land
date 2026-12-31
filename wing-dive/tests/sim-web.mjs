@@ -7,7 +7,8 @@ import { chromium, webkit } from 'playwright';
 import { startServer } from '../../hub/tests/serve.mjs';
 
 const name = process.env.WING_BROWSER || (process.argv.includes('--webkit') ? 'webkit' : 'chromium');
-const renderer = process.argv.find((arg) => arg.startsWith('--engine='))?.slice(9) || process.env.WING_ENGINE || 'cpu';
+const renderer =
+  process.argv.find((arg) => arg.startsWith('--engine='))?.slice(9) || process.env.WING_ENGINE || 'cpu';
 const gpu = renderer === 'webgl' || renderer === 'gpu';
 assert.ok(['chromium', 'webkit'].includes(name), 'Unknown browser ' + name);
 assert.ok(gpu || ['auto', 'worker', 'cpu', 'local'].includes(renderer), 'Unknown engine ' + renderer);
@@ -77,6 +78,7 @@ async function title(page) {
   await fits(page, {
     '#choose': 44,
     '#play': 42,
+    '#dive-in': 42,
     '#kits': 36,
     '#journal': 36,
     '#help': 36,
@@ -524,11 +526,44 @@ async function quickStart(page) {
     f.update(2);
   });
   await panel(page, 'results');
+  await page.locator('#pursue').waitFor();
+  assert.ok(await page.evaluate(() => sim.savedTrack?.saved && sim.savedTrack.near === sim.flight.nearDistance));
   await tap('#crossing');
   await state(page, 'replay');
   assert.equal(await page.locator('#rate').textContent(), '0.5×');
   assert.ok(Math.abs((await page.evaluate(() => sim.cursor)) - pass[1]) < 2.1);
   await tap('#pause');
+  await panel(page, 'results');
+  await tap('#replay');
+  await state(page, 'replay');
+  await tap('#transport');
+  await page.locator('#seek').fill('25.1');
+  await page.waitForFunction(() => sim.cursor > 25 && !sim.playing);
+  await fits(page, { '#take-controls': 40, '#rate': 35, '#seek': 31, '#transport': 35 });
+  await tap('#take-controls');
+  await phase(page, 'flight');
+  assert.ok(
+    await page.evaluate(
+      () =>
+        sim.mode === 'flying' &&
+        !sim.counted &&
+        sim.flight.time >= 24.7 &&
+        sim.flight.time < 27 &&
+        sim.flight.passes === 0 &&
+        !sim.flight.landing &&
+        sim.trace.duration < 27,
+    ),
+  );
+  await page.evaluate(() => {
+    const f = sim.flight;
+    while (!f.impact && !f.landing && f.time < 150) {
+      f.update(1 / 30, 0, f.time < 26.2 ? -1 : f.time < 27.7 ? 1 : 0);
+      sim.trace.push(f);
+      sim.recovery.capture(f);
+      sim.events();
+    }
+    f.update(2);
+  });
   await panel(page, 'results');
   await tap('#next-site');
   await ready(page);
@@ -537,6 +572,24 @@ async function quickStart(page) {
   await page.goto(url + '&arch=bellua');
   await ready(page);
   assert.match(await page.locator('#arch-best').innerText(), /최고 .*km\/h/);
+  await tap('#ghost');
+  assert.equal(await pressed(page, '#guide'), 'false');
+  assert.equal(await pressed(page, '#ghost'), 'true');
+  assert.ok(await page.evaluate(() => sim.chasing && sim.personalTrack?.saved));
+  await tap('#guide');
+  assert.equal(await pressed(page, '#guide'), 'true');
+  assert.equal(await pressed(page, '#ghost'), 'false');
+  await tap('#ghost');
+  await tap('#section');
+  await phase(page, 'flight');
+  await page.locator('#split').waitFor();
+  assert.match(await page.locator('#difference').innerText(), /[0-9] m/);
+  await tap('#pause');
+  await tap('[data-action=settings]');
+  await tap('[data-key=track]');
+  await tap('#ok');
+  await tap('#resume');
+  await page.waitForFunction(() => !sim.chasing && document.getElementById('split').hidden);
   await page.goto(url + '&arch=akane');
   await ready(page);
   assert.equal(await page.evaluate(() => sim.flight.world.theme), 6);
@@ -549,7 +602,12 @@ async function quickStart(page) {
   await title(page);
   await page.goto(url + '&arch=unknown');
   await title(page);
-  log('saved speed and direct links to approaches, no automatic jump');
+  await tap('#dive-in');
+  await phase(page, 'flight');
+  assert.ok(await page.evaluate(() => sim.section && sim.flight.time > 7 && sim.flight.time < 14));
+  await tap('#pause');
+  await tap('#home');
+  log('saved speed, manual links to approaches and the title shortcut');
 }
 
 async function webgl(page) {

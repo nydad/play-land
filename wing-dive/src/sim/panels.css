@@ -388,7 +388,7 @@ tr {
   border-top: 1px solid var(--rule);
   border-bottom: 1px solid var(--rule);
 }
-#closest {
+:is(#closest, #brush) {
   width: 100%;
   justify-content: flex-start;
   gap: 7px;
@@ -400,19 +400,19 @@ tr {
   border-radius: 8px;
   font-size: 13px;
 }
-#closest svg {
+:is(#closest, #brush) svg {
   width: 20px;
   height: 20px;
 }
-#closest em {
+:is(#closest, #brush) em {
   margin-left: auto;
   font-style: normal;
   font-size: 13px;
 }
-#closest b {
+:is(#closest, #brush) b {
   font-size: 15px;
 }
-#closest:hover {
+:is(#closest, #brush):hover {
   background: #75ead622;
 }
 .field-note {
@@ -589,12 +589,12 @@ tr {
   .journal th:first-child {
     font-size: 10px;
   }
-  #closest {
+  :is(#closest, #brush) {
     padding-inline: 5px;
     gap: 5px;
     font-size: 12px;
   }
-  #closest em {
+  :is(#closest, #brush) em {
     font-size: 12px;
   }
   .site-grid em {
@@ -905,4 +905,20 @@ tr {
     width: 14px;
     height: 14px;
   }
+}
+
+#pursue {
+  padding: 6px 11px;
+  margin-top: 8px;
+  justify-content: start;
+  background: #8df9d912;
+  border-color: #8df9d94a;
+  color: var(--mint);
+}
+#pursue b {
+  margin-left: auto;
+  color: #f0fffb;
+}
+#pursue:hover {
+  background: #8df9d92b;
 }

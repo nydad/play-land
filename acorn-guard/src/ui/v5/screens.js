@@ -4,7 +4,7 @@ import { glyph } from './glyphs.js';
 import { T, STAGES, STAGE_COUNT, MEDALS, THREAT, enemyWord, lossLines, winLines, roadWord } from './text.js';
 import { face } from './hud.js';
 import { barnShown } from './model.js';
-import { PLAY_LAND } from '../../site.js';
+import { PLAY_LAND, TRIAL } from '../../site.js';
 
 const TAP = 350; // a tap this soon after a screen opened belongs to the one before it
 const medalRow = (got, fresh = null, cls = '') => { const n = h('span', 'v-medals ' + cls); [0, 1, 2].forEach(i => n.append(h('i', (got?.[i] ? 'on' : '') + (fresh?.[i] ? ' new' : ''), pic(glyph('medal'))))); n.setAttribute('role', 'img'); n.setAttribute('aria-label', '메달 ' + (got?.filter(Boolean).length ?? 0) + '개'); return n; };
@@ -34,7 +34,7 @@ export function makeScreens(root, api) {
       h('div', 'v-mast', h('span', 'v-crest', pic(glyph('acorn'))), h('h1', '', h('span', '', '도토리'), h('span', '', '수비대')), h('small', '', '해질녘의 공성전')),
       h('nav', 'v-title-nav',
         button(done ? '이어서 지킨다' : T.start, () => done ? stages() : go('play', 1), 'main', h('small', '', next + ' ' + STAGES[next - 1].name)),
-        h('div', 'v-row', button(T.past, () => go('past'), 'quiet'), button(T.settings, () => options(title), 'quiet')),
+        h('div', 'v-row', !TRIAL && button(T.past, () => go('past'), 'quiet'), button(T.settings, () => options(title), 'quiet')),
         PLAY_LAND && button('play land', () => go('hub'), 'quiet slim')),
       done && h('span', 'v-title-medals', pic(glyph('medal')), progress.medals + '/' + STAGE_COUNT * 3), h('small', 'v-version', 'v' + (typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '')));
   }

@@ -44,6 +44,8 @@ export function makeWorldLayer(root, project) {
     }
     for (const q of near) {
       const at = project(q.x, 0, q.z + 1.15); if (!at || at.behind) continue;
+      // Off the visible part of the field only a resonance is worth a word at the edge.
+      if (!q.reso && (at.x < 0 || at.x > w || at.y < box.top || at.y > box.bottom)) continue;
       const n = links.take(); put(n, Math.max(34, Math.min(w - 34, at.x)), Math.max(box.top, Math.min(box.bottom - 22, at.y)));
       label(n.lastChild, q.text); flag(n, 'reso', q.reso); flag(n, 'empty', q.empty);
     }

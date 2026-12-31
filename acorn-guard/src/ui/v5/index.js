@@ -115,13 +115,14 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
   function handle(events) {
     const s = state(); if (!active || !s) return;
     let hit = false;
+    const named = new Set(events.filter(e => e.type === 'evolve' && e.level === 3).map(e => e.towerId)); // the name card says the resonance itself
     for (const e of events) {
       if (e.type === 'reset') { reset(s); continue; }
       if (simRef !== getSim()) reset(s);
       tally.see(e);
       switch (e.type) {
         case 'evolve': world.nameCard(e, s.towers.find(t => t.id === e.towerId)?.reso ?? false); break;
-        case 'resonance': { const t = s.towers.find(t => t.id === e.towerId); if (t && !e.on) say((formName(t.form) ?? nameOfFamily(t.type)) + ' ' + T.resoRest, '짝이 사라졌다', 'bad'); else if (t) say((formName(t.form) ?? nameOfFamily(t.type)) + ' ' + T.reso, FORMS[t.form]?.reso ?? '', 'good', 3); break; }
+        case 'resonance': { const t = s.towers.find(t => t.id === e.towerId); if (t && !e.on) say((formName(t.form) ?? nameOfFamily(t.type)) + ' ' + T.resoRest, '짝이 사라졌다', 'bad'); else if (t && !named.has(t.id)) say((formName(t.form) ?? nameOfFamily(t.type)) + ' ' + T.reso, FORMS[t.form]?.reso ?? '', 'good', 3); break; }
         case 'thief': lesson('thief'); break;
         case 'sackBack': hud.gain(); break;
         case 'sackLost': say('자루를 뺏겼다', '곳간 -' + Math.round(e.value), 'bad', 1.8); hit = true; break;

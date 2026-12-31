@@ -141,7 +141,7 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     if (!t) return family ? sim.buildOptions(plotId)?.find(o => o.family === family)?.range ?? 0 : 0;
     return (form && sim.towerInfo(t.id)?.evolve?.find(e => e.id === form)?.after?.range) || t.range || 0;
   }
-  function side() { onSideShift?.(sheet.open && matchMedia('(max-height:500px) and (orientation:landscape)').matches ? Math.round((sheet.node.offsetWidth + sheet.node.offsetLeft) / 2) : 0); }
+  function side() { onSideShift?.(sheet.open && flat.matches ? Math.round((sheet.node.offsetWidth + sheet.node.offsetLeft) / 2) : 0); }
   function openSheet(plot = site) { if (plot == null) return; const s = state(), first = towerAt(s, plot); dismissed = null; tray.hide(); sheet.show(plot, s, getSim()); peek.hidden = true; flag(game, 'sheet-open', true); side(); if (!first && !plotOf(s, plot)?.shut) lesson('link'); }
   // The strip comes up where the sheet's button was: the rest of a fast double tap must not open the sheet again.
   let closedAt = -1e9;
@@ -332,11 +332,13 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     // A card over the field holds the news back.
     const covered = !!cover(); flag(banner.node, 'muted', covered);
     if (!covered) { later(dt); flag(game, 'naming', banner.tick(dt)?.grade === 3); } hud.tick(s, dt);
-    if (!paused) world.frame(s, layer.clientWidth, layer.clientHeight, box, !covered && banner.now?.grade >= 2 ? box.top + 100 : 0, !covered && /^open/.test(banner.now?.key ?? ''));
+    if (!paused) world.frame(s, layer.clientWidth, layer.clientHeight, box, !covered && !flat.matches && banner.now?.grade >= 2 ? box.top + 100 : 0, !covered && /^open/.test(banner.now?.key ?? ''));
   }
+  // A phone that lies down: there the words stand beside the rows ahead, not under them.
+  const flat = matchMedia('(max-height:500px) and (orientation:landscape)');
   function measure() {
     if (!active || !playing) return;
-    const height = layer.clientHeight, end = n => n.hidden ? 0 : n.offsetTop + n.offsetHeight, boss = end(hud.boss), low = sheet.open && !matchMedia('(max-height:500px) and (orientation:landscape)').matches ? sheet.node.offsetTop : tray.open ? tray.node.offsetTop : height - 84;
+    const height = layer.clientHeight, end = n => n.hidden ? 0 : n.offsetTop + n.offsetHeight, boss = end(hud.boss), low = sheet.open && !flat.matches ? sheet.node.offsetTop : tray.open ? tray.node.offsetTop : height - 84;
     box.top = Math.max(66, boss, end(hud.next)) + 8; layer.style.setProperty('--under', box.top + 'px'); layer.style.setProperty('--boss', boss ? boss + 8 + 'px' : '0px');
     // The row of what comes next may run under the words in the middle: two rows between waves, long numbers lying down.
     layer.style.setProperty('--next', !hud.next.hidden && hud.next.offsetLeft + hud.next.offsetWidth > layer.clientWidth / 2 - 80 ? end(hud.next) + 4 + 'px' : '0px'); box.bottom = Math.max(box.top + 80, low - 8);
@@ -344,7 +346,7 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     // What a tower's sign must not lie under: the row of what comes, the leaders, the call button, the leader's ring and his 비법, the skills.
     const at = layer.getBoundingClientRect(); box.kept = hud.solid.filter(n => !n.hidden).map(n => { const r = n.getBoundingClientRect(); return [r.left - at.left, r.top - at.top, r.right - at.left, r.bottom - at.top]; }).filter(r => r[2] > r[0]);
     // A word over a place keeps off the skills: they stand on the strip on a phone held upright, beside it on one that lies down.
-    box.words = Math.max(box.top + 80, matchMedia('(max-height:500px) and (orientation:landscape)').matches ? box.bottom - 6 : Math.min(box.bottom, (tray.open ? tray.node.offsetTop : height) - 98));
+    box.words = Math.max(box.top + 80, flat.matches ? box.bottom - 6 : Math.min(box.bottom, (tray.open ? tray.node.offsetTop : height) - 98));
   }
   let measured = -1;
   function show(on) { active = on; layer.hidden = !on; flag(root, 'v5', on); flag(document.documentElement, 'v5', on); if (!on) { input.clear(); closeSheet(); tray.hide(); } }

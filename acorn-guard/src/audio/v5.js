@@ -106,7 +106,7 @@ export const V5_CUES = {
     const t = q.tower(s, e), arg = { family: t?.type ?? V5_FORMS[t?.form]?.family, pair: e.partner ?? V5_FORMS[t?.form]?.partner };
     if (!e.on) { q.cue('resonanceOff', t, 4, arg); return; }
     // 진화와 함께 켜지면 진화의 끝소리 뒤에 온다.
-    const wait = q.turn();
+    const wait = Math.max(q.turn(), q.batch.evolve === 3 ? 1.6 : q.batch.evolve ? 0.95 : 0); // 같은 틱이면 어느 이벤트가 먼저 와도
     if (wait > 1.8) return;
     q.duck(0.6, wait + 0.9); q.cue('resonanceOn', t, 7, arg, wait); q.claim(wait + 0.8);
   },
@@ -297,7 +297,7 @@ export function createV5Audio({ synth, beam, live, sound }) {
     if (!events?.length || !live()) return;
     at(state);
     const types = new Set(events.map(e => e.type));
-    q.batch = { evolve: types.has('evolve'), bell: types.has('lastBell'), told: types.has('bossTell'), called: types.has('callEarly'), ending: types.has('chapterClear') || types.has('lost') || (late && OVER.has(state.phase)),
+    q.batch = { evolve: types.has('evolve') ? events.find(e => e.type === 'evolve').level >= 3 ? 3 : 2 : 0, bell: types.has('lastBell'), told: types.has('bossTell'), called: types.has('callEarly'), ending: types.has('chapterClear') || types.has('lost') || (late && OVER.has(state.phase)),
       hero: new Set(events.filter(e => e.type === 'kill' && ['hero', 'ult', 'log', 'honey'].includes(e.by)).map(e => e.id)), hits: {}, falls: 0, enters: 0, burst: false };
     for (const e of events) if (Object.hasOwn(V5_CUES, e.type)) V5_CUES[e.type](q, e, state);
     const { hits } = q.batch;

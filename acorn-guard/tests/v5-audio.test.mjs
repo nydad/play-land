@@ -143,6 +143,19 @@ test('a boss falls once, and nothing below it starts in the silence after', () =
     r.go(0.4); r.audio.handle([{ type: 'shot', kind: 'chestnut', owner: 7, x: 0, z: 0 }], s); assert.ok(r.notes.length > first, 'the field is back');
   } finally { r.done(); }
 });
+test('a pair that locks with the evolution waits for its ending, whichever event came first, and a new run gets its music back', () => {
+  const up = { type: 'evolve', towerId: 7, family: 'sling', form: 'gale', level: 3 }, lock = { type: 'resonance', towerId: 7, on: true };
+  for (const list of [[up, lock], [lock, up]]) {
+    const r = rig();
+    try { const s = board(); r.audio.update(s, 0.016); r.go(3); r.notes.length = 0; r.audio.handle([lock], s); const alone = r.notes.length; r.go(5); r.notes.length = 0; const t = r.ctx.currentTime; r.audio.handle(list, s); assert.ok(r.notes.filter(n => n.at - t > 1.55).length >= alone - 1); } finally { r.done(); }
+  }
+  const r = rig();
+  try {
+    r.audio.setSettings({ music: true }); const s = board(); r.audio.update(s, 0.016); const run = sec => { for (let i = 0; i < sec * 40; i++) { r.go(0.025); s.t += 0.025; r.audio.update(s, 0.025); } };
+    run(2); s.phase = 'lost'; r.audio.handle([{ type: 'lost' }], s); run(4); r.notes.length = 0; run(4); assert.equal(r.notes.length, 0, 'the music has gone');
+    s.phase = 'build'; s.t = 0; r.audio.handle([{ type: 'reset' }], s); r.notes.length = 0; run(4); assert.ok(r.notes.length > 8, 'and is back');
+  } finally { r.done(); }
+});
 test('three drums come before a boss, and the last bell rings once', () => {
   assert.deepEqual(bossTimes({ stage5: 1 }, 6).length, 1); assert.equal(bossTimes({ stage5: 5 }, 6).length, 2); assert.deepEqual(bossTimes({ stage5: 1 }, 0), []);
   assert.ok(heard({ type: 'lastBell' }) > 0); assert.ok(heard({ type: 'barnLow', hp: 28 }) > 0, 'until the sim rings it, a low barn does');

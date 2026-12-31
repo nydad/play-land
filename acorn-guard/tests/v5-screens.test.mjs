@@ -271,3 +271,9 @@ test('every sound the screens ask for is one the speaker knows', () => {
   const asked = ['workshop', 'screens'].flatMap(f => [...readFileSync(new URL('src/ui/v5/' + f + '.js', root), 'utf8').matchAll(/\bsound\(([^)]*)\)/g)].flatMap(m => [...m[1].matchAll(/'(\w+)'/g)].map(x => x[1])));
   assert.ok(asked.length > 4); for (const n of asked) assert.ok(UI_CUES[n], n);
 });
+test('the retry point says what the run set out with: the loss card compares the workshop with it', async () => {
+  const { createSim } = await import('../src/sim/index.js'), { kitOf, cleanKit } = await import('../src/data/v5/shop.js'), kit = kitOf(['pin', 'lone'], ['pin']);
+  const ant = { enemy: 'ant', count: 1, interval: 1, delay: 0, path: 'N', elite: false, hpScale: .001 }, sim = createSim({ campaign: 'v5', stage: 1, seed: 3, kit, nearTowers: true, manualUpgrade: true, data: { WAVES: [Array.from({ length: 7 }, () => ({ pay: 0, groups: [ant] }))] } }), s = sim.state;
+  sim.cmd({ type: 'skipIntro' }); for (let i = 0; i < 200 * 30 && !sim.retryPoint(); i++) { const e = s.enemies[0]; if (e) { s.hero.x = e.x + 1; s.hero.z = e.z; } if (s.wave.canCall) sim.cmd({ type: 'callWave' }); if (s.grow.draft) sim.cmd({ type: 'draft', pick: 0 }); sim.step(1 / 30); }
+  assert.deepEqual(cleanKit(sim.retryPoint().data.v5.grow.kit), cleanKit(kit)); assert.notDeepEqual(cleanKit(kitOf(['pin', 'lone', 'boots'], ['pin', 'boots'])), cleanKit(kit));
+});

@@ -1,5 +1,5 @@
 // The v5 screens over (or instead of) the field: title, stage select, 도감, the briefing, the risk and the pine cards, pause and settings, the win and the loss.
-import { h, pic, press, flag, won } from './dom.js';
+import { h, pic, press, flag, rebuild, won } from './dom.js';
 import { glyph, towerArt } from './glyphs.js';
 import { GROW, HOLD, MOON_WORDS, SHOP, T, alone, STAGES, STAGE_COUNT, MEDALS, NIGHT, THREAT, TRAITS, enemyWord, lossLines, native, winLines, winStory, recordLine, roadWord } from './text.js';
 import { FAMILY_ORDER, FORMS, nameOfFamily } from './recipes.js';
@@ -8,6 +8,7 @@ import { barnShown, moonOf, moonRules } from './model.js';
 import { makeWorkshop, cones, roll } from './workshop.js';
 import { itemArt, coneArt, barnArt } from './shop-art.js';
 import { nextGoal } from './growth.js';
+import { cleanKit } from '../../data/v5/shop.js';
 import { V5_MOONS } from '../../data/v5/vary.js';
 import { roadMap } from './roadmap.js';
 import { GUARD } from './spend.js';
@@ -49,7 +50,7 @@ export function makeScreens(root, api) {
     open('title', T.game,
       h('div', 'v-mast', h('span', 'v-crest', pic(glyph('acorn'))), h('h1', '', h('span', '', '도토리'), h('span', '', '수비대'))),
       h('nav', 'v-title-nav',
-        run ? button(T.resumeRun(run.wave), () => go('continue'), 'main', h('small', '', run.stage + ' ' + STAGES[run.stage - 1].name + (run.wave > 7 ? '. ' + HOLD.name : run.night ? '. ' + T.night : ''))) : button(done ? T.choose : T.start, () => done ? stages() : go('play', 1), 'main', h('small', '', next + ' ' + first.name)),
+        run ? button(T.resumeRun(run.wave), () => go('continue'), 'main', h('small', '', run.stage + ' ' + STAGES[run.stage - 1].name + (run.wave > 7 ? '. ' + HOLD.name : run.night ? '. ' + T.night : '')), newKit(run.data?.v5?.grow?.kit) && h('small', 'v-kept-kit', SHOP.kept)) : button(done ? T.choose : T.start, () => done ? stages() : go('play', 1), 'main', h('small', '', next + ' ' + first.name)),
         run && button(T.choose, stages, 'quiet'),
         // The barn he has built so far is the workshop's door. Before the first cone there is nothing behind it.
         growth.earned > 0 && shopDoor(() => shop(title)),
@@ -68,10 +69,14 @@ export function makeScreens(root, api) {
     open('gift', SHOP.welcome, h('i', 'v-rays'), pic(coneArt, 'v-gift-cone'), h('h2', 'v-name', SHOP.welcome), h('p', 'v-gift-sum', '+', sum), h('p', 'v-gift-text', SHOP.welcomeText), button(SHOP.name, () => shop(title), 'main'), button(T.back, title, 'quiet'));
     roll(sum, 0, growth.welcome, 1100, still(), 350); buzz(20); sound('record');
   }
+  // Has he anything on or behind him that a run which began with `kit` does not know of?
+  const newKit = kit => !!kit && JSON.stringify(cleanKit(growth.kit())) !== JSON.stringify(cleanKit(kit));
   // 5.2.0 공방. back: the screen under it; onward: what its big button goes on to (the next stage after a win, the same one after a loss).
   function shop(back, onward = null) {
-    bench = makeWorkshop({ growth, buzz, sound, still }); leaveShop = back;
-    open('shop', SHOP.name, h('header', 'v-panel-head', button('', () => leaveShop(), 'icon back', pic(glyph('back'))), h('h2', '', SHOP.name), h('span', 'v-gap'), bench.purse), bench.node, onward && h('footer', 'v-shop-foot', button(onward.text, onward.fn, 'main', onward.sub && h('small', '', onward.sub))));
+    // A run taken up again keeps what it set out with (sim/v5.js), so after a loss the big button changes with what was just made: ways() says which.
+    const foot = onward && h('footer', 'v-shop-foot'), paint = () => foot && rebuild(foot, onward.ways ? onward.ways().map(w => w.text).join() : '1', () => (onward.ways?.() ?? [onward]).map((w, i) => button(w.text, w.fn, i ? 'quiet' : 'main', w.sub && h('small', '', w.sub))));
+    bench = makeWorkshop({ growth, buzz, sound, still, onChange: paint }); leaveShop = back; paint();
+    open('shop', SHOP.name, h('header', 'v-panel-head', button('', () => leaveShop(), 'icon back', pic(glyph('back'))), h('h2', '', SHOP.name), h('span', 'v-gap'), bench.purse), bench.node, foot);
     node.querySelector('.back').setAttribute('aria-label', T.back);
     node.querySelector('.v-rack.can')?.scrollIntoView?.({ block: 'nearest' });
   }
@@ -230,11 +235,11 @@ export function makeScreens(root, api) {
   function earned(n, gain, back, onward, now = true) {
     if (!gain) return null;
     const goal = { ...nextGoal(growth, n, progress.stage(n)?.medals ?? null), stage: n }, g = goalWords(goal), can = growth.canBuy, sum = h('b', '', String(gain.cones)), fill = h('i');
-    const b = press(h('button', 'v-earned' + (can ? ' can' : '') + (now ? ' fresh' : ''), h('span', 'v-earned-got', pic(coneArt, 'v-earned-cone'), h('span', '', h('b', 'v-earned-sum', '+', sum), h('small', '', SHOP.left(gain.left)))),
+    const b = press(h('button', 'v-earned' + (can ? ' can' : '') + (now ? ' fresh' : ''), h('span', 'v-earned-got', pic(coneArt, 'v-earned-cone'), gain.cones > 0 ? h('span', '', h('b', 'v-earned-sum', '+', sum), h('small', '', SHOP.left(growth.cones))) : h('span', '', h('b', 'v-earned-sum', String(growth.cones)), h('small', '', SHOP.cone))),
       h('span', 'v-earned-goal', h('span', 'v-earned-art' + (goal.id ? '' : ' sign'), pic(g.art)), h('span', 'v-earned-in', h('b', '', g.text), g.sub && h('small', '', gain.cones === 0 && gain.left === 0 ? SHOP.first : g.sub), g.at !== null && h('span', 'v-bar', fill))), !firstBuy(gain) && h('span', 'v-earned-door', h('b', '', SHOP.name), pic(glyph('play')), can && h('i', 'v-dot'))), guard(() => shop(back, onward), FIRM));
     fill.style.transform = 'scaleX(' + (now && !still() ? Math.max(0, (growth.cones - gain.cones) / (growth.cones + (goal.short ?? 0) || 1)) : g.at ?? 0) + ')';
     if (now) { roll(sum, 0, gain.cones, 260 + 60 * Math.min(14, gain.cones), still(), 420); requestAnimationFrame(() => setTimeout(() => { fill.style.transform = 'scaleX(' + (g.at ?? 0) + ')'; }, 460)); if (gain.cones > 0) setTimeout(() => { if (b.isConnected) sound('click'); }, 420); }
-    b.setAttribute('aria-label', [SHOP.gain(gain.cones), SHOP.left(gain.left), g.text, g.sub, SHOP.name].filter(Boolean).join('. ')); return b;
+    b.setAttribute('aria-label', [gain.cones > 0 && SHOP.gain(gain.cones), SHOP.left(growth.cones), g.text, g.sub, SHOP.name].filter(Boolean).join('. ')); return b;
   }
   // The very first thing he can afford is worth the big button: he should go home once before he goes on.
   const firstBuy = gain => !!gain && growth.canBuy && !growth.made.length;
@@ -243,12 +248,13 @@ export function makeScreens(root, api) {
   function lost(s, tally, { map = null, retry = null, gain = null, stage = 1 } = {}, now = true) {
     const lines = lossLines(tally, s.loss, s.set), at = s.loss?.at ?? tally.at ?? null, drawing = roadMap(map, { at, open: s.openPaths });
     const chart = drawing ? h('figure', 'v-chart') : null; if (chart) { chart.innerHTML = drawing; if (at) chart.append(h('figcaption', '', '여기서 샜다')); }
-    const back = () => lost(s, tally, { map, retry, gain, stage }, false), onward = retry ? { text: T.from(retry.wave), fn: () => go('retry') } : { text: T.again, fn: () => go('again') }, first = firstBuy(gain);
+    const back = () => lost(s, tally, { map, retry, gain, stage }, false), on = retry && { text: T.from(retry.wave), fn: () => go('retry') }, anew = { text: T.again, fn: () => go('again') }, first = firstBuy(gain);
+    const ways = () => !on ? [anew] : newKit(retry.data?.v5?.grow?.kit) ? [{ ...anew, sub: SHOP.carry }, on] : [on, anew], onward = { ways: () => ways().filter(w => w !== anew || !on) }, [lead, other] = ways();
     open('lost', T.lost, half(h('header', 'v-end-head', h('h2', 'v-name', T.lost), h('small', '', '웨이브 ' + tally.wave + '/' + (s.wave.total || 7))),
       h('div', 'v-end-body', h('div', 'v-why', ...(lines.length ? lines : ['막판에 밀렸다']).map((x, i) => h('p', i ? '' : 'first', x))), chart),
       numbers(tally)), half(earned(stage, gain, back, onward, now), hand(tally.grow?.held),
-      first && firstButton(stage, back, onward), button(onward.text, onward.fn, first ? 'quiet' : 'main'),
-      h('div', 'v-row slim', retry && button(T.again, () => go('again'), 'text'), button(T.toStages, () => go('stages'), 'text'))));
+      first && firstButton(stage, back, onward), button(lead.text, lead.fn, first ? 'quiet' : 'main', lead.sub && h('small', '', lead.sub)),
+      h('div', 'v-row slim', other && button(other.text, other.fn, 'text'), button(T.toStages, () => go('stages'), 'text'))));
   }
   function wonCard(s, n, tally, medals, fresh, more = {}, now = true) {
     const { night = 0, moon = false, resumed = false, first = false, gain = null, stay = false } = more, story = winStory(tally, s.set), lines = winLines(tally, barnShown(s)), on = n < STAGE_COUNT && !night;

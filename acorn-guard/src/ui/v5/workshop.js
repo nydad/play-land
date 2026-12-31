@@ -21,7 +21,7 @@ export function roll(node, from, to, ms = 700, still = false, wait = 0) {
   node._late = setTimeout(() => { const t0 = performance.now(); const step = now => { const k = Math.min(1, (now - t0) / ms); node.textContent = String(Math.round(from + (to - from) * (1 - (1 - k) ** 3))); if (k < 1 && node.isConnected) node._roll = requestAnimationFrame(step); }; step(t0); }, wait);
 }
 
-export function makeWorkshop({ growth, buzz = () => {}, sound = () => {}, still = () => false }) {
+export function makeWorkshop({ growth, buzz = () => {}, sound = () => {}, still = () => false, onChange = () => {} }) {
   const purse = cones(growth.cones, 'purse'), picked = {};
   const home = h('span', 'v-yard-barn'), hero = h('span', 'v-yard-hero'), note = h('p', 'v-yard-note'), bar = h('span', 'v-yard-bar'), yard = h('section', 'v-yard', h('i', 'v-yard-glow'), home, hero, h('div', 'v-yard-foot', note, bar)), racks = h('div', 'v-racks');
   const node = h('div', 'v-workshop', yard, racks), rows = new Map(); let had = growth.cones, step = -1, worn = null, busy = null;
@@ -34,6 +34,7 @@ export function makeWorkshop({ growth, buzz = () => {}, sound = () => {}, still 
     const next = BARN_STEPS.find(at => at > made); note.textContent = next ? SHOP.grow(next - made) : SHOP.full;
     bar.replaceChildren(...Array.from({ length: BARN_STEPS.at(-1) }, (_, i) => h('i', (i < made ? 'on' : '') + (BARN_STEPS.includes(i + 1) ? ' mark' : ''))));
     for (const shelf of list) rack(shelf);
+    onChange();
   }
   const bump = n => { n.classList.remove('v-bump'); void n.offsetWidth; n.classList.add('v-bump'); };
   function rack(shelf) {

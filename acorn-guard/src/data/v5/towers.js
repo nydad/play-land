@@ -29,7 +29,7 @@ const ROWS = {
     base: shot(24, 0.6, 6.8, { splash: 1.5, prey: { swarm: 1.1 } }),
     forms: {
       mortar: { name: '박격포', look: 'mortar', job: '줄지은 갑옷', beats: ['armored'], loses: ['fast', 'flying'], desc: '멀리 던져 갑옷을 깬다. 바로 앞은 못 쏜다',
-        row: shot(97, 0.42, 11, { minRange: 2.2, splash: 1.8, knock: 0.4, armorPierce: 0.6, prey: { armored: 2, swarm: 0.85 } }) },
+        row: shot(91, 0.42, 11, { minRange: 2.2, splash: 1.8, knock: 0.4, armorPierce: 0.6, prey: { armored: 2, swarm: 0.85 } }) },
       scatter: { name: '산탄포', look: 'burst', job: '가까이 몰린 떼', beats: ['swarm'], loses: ['tank', 'flying'], desc: '터지면서 조각을 뿌린다',
         row: shot(51, 0.75, 6.8, { splash: 1.7, burst: { count: 3, dmg: 18, splash: 0.9 }, prey: { swarm: 1.5, boss: 0.6, elite: 0.7 } }) },
       siege: { name: '공성포', from: 'mortar', partner: 'fountain', desc: '떨어진 자리가 3초 탄다', resoText: '젖거나 언 적에게 +50%',
@@ -70,8 +70,8 @@ const ROWS = {
     job: '갑옷을 깎는다', beats: ['armored'], loses: ['swarm'],
     base: bees(2, 3, 3.6, 7, { shred: 1 }),
     forms: {
-      queen: { name: '여왕벌집', look: 'queen', job: '줄지은 갑옷에 독을 퍼뜨린다', beats: ['armored', 'flying'], loses: ['swarm', 'tank'], desc: '벌이 흩어져 여럿에게 독을 쌓는다',
-        row: bees(6, 3.7, 4.85, 7.2, { shred: 1.3, prey: { armored: 1.36, boss: 0.6 } }) },
+      queen: { name: '여왕벌집', look: 'queen', job: '줄지은 갑옷에 독을 퍼뜨린다', beats: ['armored'], loses: ['swarm', 'tank'], desc: '벌이 흩어져 여럿에게 독을 쌓는다',
+        row: bees(6, 3, 3.9, 6.9, { shred: 1.3, prey: { armored: 1.65, boss: 0.6 } }) },
       hornet: { name: '말벌집', look: 'hornet', job: '한 놈에게 독을 몰아넣는다', beats: ['tank'], loses: ['swarm'], desc: '독 든 놈은 모든 피해를 15% 더 받는다',
         row: bees(3, 11, 8, 7.4, { shred: 2, melt: 0.18, prey: { boss: 1.2, elite: 1.1 } }) },
       legion: { name: '벌떼 군단', from: 'queen', partner: 'fountain', desc: '벌이 셋 늘고 독이 옆으로 옮는다', resoText: '젖은 적의 독이 두 배 오래 간다',

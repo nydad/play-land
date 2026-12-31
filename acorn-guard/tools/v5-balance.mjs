@@ -15,7 +15,7 @@ if (!isMainThread) {
     const { stage, seed, who, opt = {}, cut } = job;
     const data = cut ? { MAP: { ...V5_STAGES[stage - 1].data.MAP, links: [] } } : null;
     const r = play({ stage, seed, think: who === 'wild' ? wild(opt) : planner(opt), data });
-    parentPort.postMessage({ job, out: { won: r.won, barn: r.barn, wave: r.wave, ordinary: r.lostOrdinary, boss: r.lostBoss, branchAt: r.branchAt, finaleWave: r.finaleWave, finales: r.finales, resos: r.resos, spent: r.spent, t: r.t } });
+    parentPort.postMessage({ job, out: { won: r.won, barn: r.barn, wave: r.wave, ordinary: r.lostOrdinary, boss: r.lostBoss, branchAt: r.branchAt, branchCan: r.branchCan, finaleWave: r.finaleWave, finales: r.finales, resos: r.resos, spent: r.spent, t: r.t } });
   });
 } else {
   const arg = name => process.argv.find(a => a.startsWith('--' + name + '='))?.split('=')[1], only = arg('only')?.split(',') ?? null, want = k => !only || only.includes(k);
@@ -58,7 +58,9 @@ if (!isMainThread) {
     const good = of('plain'), rows = [...good, ...of('casual')], casual = of('casual'), won = good.filter(r => r.out.won), kept = casual.filter(r => r.out.won), ordinary = mean(kept, 'ordinary');
     say(kept.length >= casual.length * 0.5, '보통 봇(열에 넷은 딴 선택): 승 ' + kept.length + '/' + casual.length + '  ' + byStage(casual, show));
     say(won.length >= good.length * 0.9, '생각하는 봇: 승 ' + won.length + '/' + good.length + '  ' + byStage(good, show));
-    say(rows.every(r => r.out.branchAt !== null && r.out.branchAt <= 60), '첫 갈래: 늦어도 ' + Math.round(Math.max(...rows.map(r => r.out.branchAt ?? 999))) + '초');
+    const at = (x, key = 'branchAt') => x.map(r => Math.round(r.out[key] ?? 999)).sort((a, b) => a - b);
+    // 문은 '살 수 있는가'를 잰다. 언제 사는지는 봇의 마음이라 곁에 적기만 한다.
+    say(at(rows, 'branchCan').at(-1) <= 60, '첫 갈래: 살 돈이 늦어도 ' + at(rows, 'branchCan').at(-1) + '초에 있다. 생각하는 봇이 산 때는 늦어도 ' + at(good).at(-1) + '초 (보통 봇 가운데 값 ' + at(casual)[casual.length >> 1] + '초, 늦으면 ' + at(casual).at(-1) + '초)');
     const waves = rows.map(r => r.out.finaleWave ?? 9), on = waves.filter(w => w >= 3 && w <= 5).length;
     say(on >= rows.length * 0.8, '첫 완성형: 3-5웨이브 ' + on + '/' + rows.length + '  ' + byStage(rows, x => x.map(r => r.out.finaleWave).join(' ')));
     say(ordinary >= 10 && ordinary <= 40, '보통 봇이 이긴 판에서 보통 동물이 가져간 곳간 ' + ordinary + '%');

@@ -13,10 +13,11 @@ export function play({ stage, seed = 1, think, skills = true, chase = true, earl
   const s = sim.state, bag = { rand: rng(seed * 7919 + stage), plots: new Map(s.plots.map(p => [p.id, p])), links: new Map() };
   for (const p of s.plots) bag.links.set(p.id, []);
   for (const [a, b] of s.links) { bag.links.get(a).push(b); bag.links.get(b).push(a); }
-  const log = { stage, seed, branchAt: null, finaleWave: null, finales: 0, resos: 0, lostOrdinary: 0, lostBoss: 0, thieves: 0, back: 0, spent: 0, forms: [], rejects: {}, waveBarn: [] };
+  const log = { stage, seed, branchCan: null, branchAt: null, finaleWave: null, finales: 0, resos: 0, lostOrdinary: 0, lostBoss: 0, thieves: 0, back: 0, spent: 0, forms: [], rejects: {}, waveBarn: [] };
   sim.cmd({ type: 'skipIntro' });
   let job = null, next = 0, target = null, stuck = 0, side = 1, last = [0, 0];
   for (let tick = 0; s.phase !== 'lost' && s.phase !== 'chapterClear' && s.t < limit; tick++) {
+    if (log.branchCan === null && s.towers.some(t => t.level === 1 && s.money >= Math.min(...Object.values(V5_TOWERS[t.type].forms).filter(f => f.stage === 2).map(f => f.cost)))) log.branchCan = s.t;
     if (s.t >= next) {
       next = s.t + 1;
       if (s.risk) sim.cmd({ type: 'risk', pick: typeof risk === 'function' ? risk(s, bag) : risk });

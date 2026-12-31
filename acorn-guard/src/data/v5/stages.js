@@ -21,7 +21,7 @@ const ROWS = [
     intro: '두더지는 땅속에 있을 때 겨눌 수 없다. 덫과 물은 땅속까지 닿는다.', clear: '늪이 도로 잠잠하다. 솔밭의 새들이 한꺼번에 날아올랐다.',
     special: freeze({ id: 'noSack', text: '자루를 하나도 뺏기지 않는다' }),
     risks: [risk(3, '두더지 다섯이 더 온다', [extra('E', 'mole', 5, 1.2, 2)], { acorns: 150 }), risk(5, '개미 서른이 앞장선다', [extra('E', 'ant', 30, 0.25, 0)], { evolve: 0.4 })] },
-  { name: '검은 솔밭', question: '길이 셋이다. 다 막을 돈은 없다', hp: 2.7, boss: 0.45, ult: 7500, money: 630, build: 45, rests: [0, 18, 19, 20, 22, 22, 27], bosses: ['hedgeking'], threats: ['armored', 'fast', 'flying'],
+  { name: '검은 솔밭', question: '길이 셋이다. 다 막을 돈은 없다', hp: 2.75, boss: 0.7, ult: 7500, money: 630, build: 45, rests: [0, 18, 19, 20, 22, 22, 27], bosses: ['hedgeking'], threats: ['armored', 'fast', 'flying'],
     intro: '세 길로 저마다 다른 놈이 온다. 언덕 둘은 두 길을 함께 본다.', clear: '솔밭이 비었다. 이제 곳간뿐이다.',
     special: freeze({ id: 'fourFinales', text: '완성형 넷을 세운다' }),
     risks: [risk(3, '병정개미 여섯이 동쪽으로 더 온다', [extra('E', 'soldierAnt', 6, 0.9, 1)], { acorns: 170 }), risk(5, '족제비 여덟이 서쪽으로 더 온다', [extra('W', 'weasel', 8, 0.9, 2)], { evolve: 0.4 })] },

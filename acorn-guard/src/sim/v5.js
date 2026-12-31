@@ -69,7 +69,7 @@ export function v5Model(c, family, form, reach, { reso = false, aim = 0, stretch
     rate: b.rate && !b.beam ? b.rate : b.pulse ? 1 / b.pulse : 4, range: (b.range ?? 0) * reach * (1 + stretch), minRange: b.minRange ?? 0,
     splash: (b.splash ?? 0) * (1 + (on?.wide ?? 0)), knock: b.knock ?? 0, burst: b.burst ? { ...b.burst } : null, slow: b.slow ?? 0, wet: b.wet ?? 0, pierce: b.pierce ?? 1,
     freezeEvery: b.freezeEvery ?? 0, freezeDur: b.freezeDur ?? 0, shots: b.shots ?? 1, bees: b.bees ? b.bees + (ab?.bees ?? 0) : 0, poison: b.poison ?? 0, poisonMax: b.poisonMax ?? 0,
-    shred: b.shred ?? 0, melt: b.melt ?? 0, hunt: prey ? { mul: 1, tags: NONE, prey } : null, chains: b.chains ?? 1, jump: b.jump ?? 0, stun: b.stun ?? 0,
+    shred: b.shred ?? 0, melt: b.melt ?? 0, hunt: prey ? { mul: 1, tags: NONE, prey } : null, chains: (b.chains ?? 1) + (ab?.chains ?? 0), jump: b.jump ?? 0, stun: b.stun ?? 0,
     traps: b.traps ?? 0, pop: b.pop ?? 0, surface: b.surface ?? 0, bare: b.bare ?? 0, crit: damage ? Math.min(PERK_RULE.maxCrit, STATUS.baseCrit + (b.crit ?? 0) + aim) : 0,
     armorPierce: b.armorPierce ?? 0, beam: b.beam ? { ...b.beam } : null, airBurst: !!b.airBurst, ground: b.ground ?? 0,
     guard: b.guard ?? 0, cover: b.cover ?? 0, restraw: b.restraw ?? 0, scare: b.scare ?? 0, taunt: b.taunt ?? 0, ring: b.ring ?? 0, dig: b.dig ?? 0, ability: ab,

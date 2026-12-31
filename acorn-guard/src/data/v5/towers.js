@@ -63,7 +63,7 @@ const ROWS = {
       glacier: { name: '빙결지', from: 'frost', partner: 'mirror', desc: '세 번째 물결마다 길에 얼음판을 깐다', resoText: '얼음판 위 적이 받는 피해 +15%',
         row: wave(1, 4, 6.9, { slow: 0.42, wet: 2, freezeEvery: 3, freezeDur: 1 }), ability: { id: 'iceField', every: 3, r: 2.6, time: 4, slow: 0.55, freeze: 0 }, reso: { iceMark: 0.15 } },
       surge: { name: '해일', from: 'torrent', partner: 'trap', desc: '10초마다 땅 위 적을 3m 민다', resoText: '밀 때 이어진 덫이 다시 깔린다',
-        row: shot(24, 1.1, 7.2, { slow: 0.3, wet: 2, knock: 1.4, pierce: 3 }), ability: { id: 'tsunami', timed: true, every: 10, push: 3, boss: 1, dmg: 1.5 }, reso: { relay: true } },
+        row: shot(26, 1.1, 7.2, { slow: 0.3, wet: 2, knock: 1.4, pierce: 3 }), ability: { id: 'tsunami', timed: true, every: 10, push: 3, boss: 1, dmg: 1.5 }, reso: { relay: true } },
     } },
   hive: {
     name: '벌집', role: '독이 갑옷을 깎는다. 새도 쫓는다', kind: 'attack', support: null, air: true, dtype: 'poison', target: 'first', cost: 130,
@@ -91,7 +91,7 @@ const ROWS = {
       skybolt: { name: '낙뢰', from: 'storm', partner: 'dandelion', desc: '6초마다 제일 튼튼한 놈에게 벼락이 친다', resoText: '첫 번개가 새도 노린다',
         row: shot(104, 0.95, 7.6, { chains: 7, jump: 3.4, prey: { fast: 1.4, rolling: 1.6, boss: 0.7 } }), ability: { id: 'bolt', timed: true, every: 6, mul: 5, reach: 1.5 }, reso: { air: true } },
       overload: { name: '과전류', from: 'coil', partner: 'scarecrow', desc: '기절이 둘에게 더 튄다', resoText: '표식 걸린 놈부터 치고 보스도 0.8초 멈춘다',
-        row: shot(380, 0.75, 7.5, { chains: 1, jump: 3, stun: 0.6, splash: 0.4, prey: { elite: 2.4, healer: 1.9 } }), ability: { id: 'overcharge', chains: 2, boss: 0.4, falloff: 0.4 }, reso: { marked: true, boss: 0.8 } },
+        row: shot(425, 0.63, 7.5, { chains: 1, jump: 3, stun: 0.6, splash: 0.3, prey: { swarm: 0.35, fast: 0.75, elite: 2.5, healer: 1.9 } }), ability: { id: 'overcharge', chains: 2, boss: 0.4, falloff: 0.2 }, reso: { marked: true, boss: 0.8 } },
     } },
   mirror: {
     name: '거울', role: '한 놈을 오래 비출수록 뜨겁다', kind: 'attack', support: null, air: true, dtype: 'beam', target: 'strong', cost: 150,

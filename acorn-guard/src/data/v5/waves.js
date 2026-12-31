@@ -34,10 +34,10 @@ const S4 = [
   w(270, g('N', 'mouse', 7, 1.5), g('E', 'soldierAnt', 4, 1.2, 6), g('W', 'weasel', 4, 1.2, 12)),
   w(340, g('W', 'weasel', 9, 1), g('E', 'snail', 4, 2.2, 3), g('N', 'mouse', 6, 1.4, 8)),
   w(430, g('N', 'crow', 7, 1.2), g('E', 'soldierAnt', 11, 0.8, 4), g('W', 'weasel', 10, 0.9, 9)),
-  w(450, g('E', 'beetle', 3, 3.5), g('W', 'hedgehog', 6, 1.6, 4), g('N', 'crow', 8, 1.1, 8), g('W', 'raccoon', 4, 1.8, 13)),
+  w(450, g('E', 'beetle', 3, 3.5), g('W', 'hedgehog', 6, 1.6, 4), g('N', 'crow', 8, 1.1, 8), g('N', 'ant', 44, 0.3, 13)),
   w(320, g('N', 'bat', 22, 0.4), g('W', 'weasel', 14, 0.8, 4), g('E', 'snail', 7, 1.8, 3), g('N', 'ant', 44, 0.3, 9), g('E', 'crow', 8, 1.1, 13)),
   w(330, g('W', 'soldierAnt', 11, 0.9), g('N', 'hedgehog', 7, 1.6, 5), g('E', 'crow', 10, 1.1, 8), g('N', 'ant', 56, 0.25, 12), g('W', 'raccoon', 1, 1, 6, 1, true)),
-  w(0, g('N', 'hedgeking', 1, 1, 8), g('E', 'beetle', 4, 3), g('W', 'weasel', 16, 0.8, 9), g('E', 'crow', 12, 1, 14), g('W', 'soldierAnt', 12, 0.8, 18), g('N', 'hedgehog', 7, 1.5, 24)),
+  w(0, g('N', 'hedgeking', 1, 1, 8), g('E', 'beetle', 4, 3), g('W', 'weasel', 16, 0.8, 9), g('E', 'crow', 12, 1, 14), g('W', 'soldierAnt', 12, 0.8, 18), g('N', 'ant', 80, 0.25, 22)),
 ];
 const S5 = [
   w(270, g('N', 'mouse', 7, 1.4), g('W', 'ant', 20, 0.4, 5), g('S', 'mole', 3, 1.5, 9)),

@@ -7,6 +7,7 @@ import { snowing } from './weather.js';
 import { ZONE_PALETTES, builtZoneAt, winterOmen } from '../data/forest-year.js';
 import { campaignOf, rulesOf } from '../data/campaigns.js';
 import { springAct } from '../data/spring/chapters.js';
+import { HOURS, HOUR_LOOKS, hourOf } from './v5-hours.js';
 
 // 3.2.0 arc: the world shows the rules that rule. Every omen rule of the stage (its opening omen from the stage's start, its twist from the wave
 // it joins at) has a look in data/winter.js; this blends the looks in over TWIST.blend s when a rule starts and out when it ends, and writes
@@ -39,7 +40,7 @@ const V5_LOOKS = Object.freeze({
   // 밤 판(s.night): 그 판의 색 위에 한 겹 식고 가라앉는다. 길과 동물은 여전히 읽힌다.
   'v5:night': Object.freeze({ fog: '#26304c', fogAmount: 0.55, hemi: '#9fb2e0', hemiGround: '#39405c', hemiAmount: 0.5, hemiI: 0.92, sun: '#a9bcf2', sunAmount: 0.6, sunI: 0.6, sat: -0.1, lamp: 0.8 }),
 });
-const ALL = Object.freeze({ ...V5_LOOKS, ...LOOKS, ...HOARD_LOOKS, ...Object.fromEntries(Object.entries(ZONE_PALETTES).map(([id, p]) => ['zone:' + id, p.look])), ...SPRING_LOOKS });
+const ALL = Object.freeze({ ...V5_LOOKS, ...HOUR_LOOKS, ...LOOKS, ...HOARD_LOOKS, ...Object.fromEntries(Object.entries(ZONE_PALETTES).map(([id, p]) => ['zone:' + id, p.look])), ...SPRING_LOOKS });
 const IDS = Object.keys(ALL);
 // The look's colours as THREE colours, made once.
 const PREPARED = IDS.map(id => {
@@ -79,7 +80,7 @@ export class Mood {
     this.ready = false;
     this.applied = false;
     // What weather.js (the snow) and ambient.js (the leaves and the lamps) read.
-    this.out = { drift: 0, fall: 1, gold: 0, lamp: 0, rich: true, day: 0, dusk: 0 };
+    this.out = { drift: 0, fall: 1, gold: 0, lamp: 0, rich: true, day: 0, dusk: 0, hours: Object.fromEntries(HOURS.map(h => [h.id, 0])) };
     this.day = 0;
     this.appliedDay = 0;
     this.anyBefore = false;
@@ -96,7 +97,13 @@ export class Mood {
       return;
     }
     if (s.mode !== 'story') return;
-    if (s.run?.campaign === 'v5') { const key = 'v5:' + (s.stage5 ?? 1); if (key in goal) goal[key] = 1; if (s.night) goal['v5:night'] = 1; return; }
+    if (s.run?.campaign === 'v5') {
+      const key = 'v5:' + (s.stage5 ?? 1); if (key in goal) goal[key] = 1; if (s.night) goal['v5:night'] = 1;
+      // 5.2.0 더 버티기: the hour of the climb over the stage's own sky (view/v5-hours.js); the day breaks on a night board too.
+      const hour = hourOf(s);
+      if (hour) { goal['climb:' + hour] = 1; if (s.night && hour === 'dawn') goal['v5:night'] = 0.3; }
+      return;
+    }
     // 3.8.0 봄숲: a 2부 stage blends its act's look ('spring:<act>', once a look by that key is in ALL) and never reads a 1부 omen row.
     if (campaignOf(s) === 'spring') {
       const key = 'spring:' + springAct(s.chapter).id;
@@ -122,6 +129,7 @@ export class Mood {
       if (Math.abs(w - this.goal[id]) < EPS) this.weight[id] = this.goal[id];
       if (this.weight[id] > 0) any = true;
     }
+    for (const h of HOURS) this.out.hours[h.id] = this.weight['climb:' + h.id];
     this.out.rich = !this.stage.economy;
     // The day glides toward the wave's hour (a saved stage takes it whole on the first frame).
     const goal = dayOf(s);

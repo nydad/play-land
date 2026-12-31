@@ -3,7 +3,8 @@
 import { V5_STAGES } from '../../data/v5/stages.js';
 import { V5_RULES } from '../../data/v5/tuning.js';
 import { FORMS, nameOfFamily, resonances } from './recipes.js';
-import { TRAITS } from './text.js';
+import { NIGHT, TRAITS } from './text.js';
+import { V5_MOONS } from '../../data/v5/vary.js';
 import { ENEMIES, flies } from '../../data/enemies.js';
 import { V5_TOWERS } from '../../data/v5/towers.js';
 
@@ -102,3 +103,13 @@ export const finaleCount = s => s.towers.filter(t => t.level === 3).length;
 export const siteKey = (s, plotId) => { const t = towerAt(s, plotId); return t ? t.id + ':' + t.level + ':' + (t.form ?? '') + (t.brace ? ':' + t.brace : '') : 'empty'; };
 // 5.1.0 the next step of a finished tower: { step (0-2, what it is about to get), cost, ok, short }, or null below a finale; full once all three stand.
 export function braceRow(info, money) { const b = info?.brace; return !b ? null : b.reason === 'max' || b.cost == null ? { step: b.step ?? 3, full: true } : { step: b.step, cost: b.cost, ok: !!b.ok, reason: b.reason, short: Math.max(0, Math.ceil(b.cost - money)), full: false }; }
+// 5.2.0 the waves wholly held so far: what a run is paid for when it ends or is left (growth.js finish). Behind a won stage the climb counts its own.
+export function heldWaves(s) {
+  if (s.grow?.climb) return s.grow.climb.best;
+  if (s.phase === 'chapterClear') return s.wave.total ?? 7;
+  const on = s.wave.running ?? [], last = s.wave.latest ?? (s.wave.latestIndex ?? -1) + 1;
+  return Math.max(0, on.length ? Math.min(...on.map(r => r.globalIndex)) - 1 : last);
+}
+// What a night takes away, line by line: the stage's own habit first, then what each further moon adds.
+export const moonRules = (stage, step) => step > 0 ? [NIGHT[stage - 1], ...V5_MOONS.slice(1, step).map(m => m.text)] : [];
+export const moonOf = s => s?.moon ?? (s?.night ? 1 : 0);

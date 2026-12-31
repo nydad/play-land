@@ -3,7 +3,7 @@
 // The sheet (sheet.js) is the long read behind '자세히'.
 import { h, pic, press, visible, won, rebuild } from './dom.js';
 import { glyph, towerArt } from './glyphs.js';
-import { BRACES, GROW, T, BLOCK, THREAT, rejectWord, traitLine } from './text.js';
+import { braceStep, GROW, T, BLOCK, THREAT, rejectWord, traitLine } from './text.js';
 import { FORMS, nameOfFamily, formName } from './recipes.js';
 import { braceRow, buildRows, evolveRows, plotOf, powerOf, siteKey, threatsNext, towerAt } from './model.js';
 import { tapTime } from './spend.js';
@@ -13,7 +13,7 @@ import { V5_RULES } from '../../data/v5/tuning.js';
 // A tap this soon after the strip changed under the finger is the rest of a double tap.
 export const SETTLE = 450, FIRM = 900; // (a 덧대기 cannot be taken back: the finger that just grew the tower has to have left)
 // What stands on a finished tower already.
-export const bracePegs = n => { const box = h('span', 'v-pegs'); for (let i = 1; i <= 3; i++) box.append(h('i', i <= n ? 'on' : '')); return box; };
+export const bracePegs = n => { const box = h('span', 'v-pegs'); for (let i = 1; i <= 3; i++) box.append(h('i', i <= n ? 'on' : '')); if (n > 3) box.append(h('em', '', '+' + (n - 3))); return box; };
 export function makeTray(root, { command, getSim, getState, onPreview, onDetail, onReject, onDone }) {
   const node = h('section', 'v-tray'), cards = h('div', 'v-tray-cards'), bar = h('div', 'v-tray-bar');
   node.hidden = true; node.dataset.widget = ''; node.setAttribute('role', 'region'); node.setAttribute('aria-label', '초소'); node.append(cards, bar); root.append(node);
@@ -65,7 +65,7 @@ export function makeTray(root, { command, getSim, getState, onPreview, onDetail,
   }
   // A finished tower goes on: three things to put on it, one tap each (docs/V5-GROWTH.md §1.5).
   function braceCard(r, t) {
-    const [name, gain, art] = BRACES[r.step] ?? BRACES[2], poor = !r.ok;
+    const [name, gain, art] = braceStep(r.step), poor = !r.ok;
     const b = press(h('button', 'v-grow finale brace' + (poor ? ' poor' : ''), h('span', 'v-grow-art v-brace-art', pic(glyph(art))),
       h('span', 'v-grow-text', h('b', '', GROW.brace, bracePegs(r.step)), h('small', '', gain)),
       h('span', 'v-price' + (r.short > 0 ? ' short' : ''), pic(glyph('acorn')), h('b', '', won(r.cost)))),
@@ -79,7 +79,7 @@ export function makeTray(root, { command, getSim, getState, onPreview, onDetail,
     const brace = braceRow(info, s.money);
     rebuild(cards, JSON.stringify(['t', t.id, t.level, t.form, rows.map(r => [r.id, r.cost, r.ok, r.reason, r.partnerReady]), brace && [brace.step, brace.cost, brace.ok, brace.full]]), () => brace && !brace.full ? [h('div', 'v-grows', braceCard(brace, t))] : rows.length ? [h('div', 'v-grows' + (rows.length > 1 ? ' two' : ''), ...rows.map(r => growCard(r, t)))] : []);
     rebuild(bar, JSON.stringify(['t', t.id, t.level, t.form, back, back ? Math.ceil(undo) : 0, selling, info.sellValue, boosted, t.asleep, power?.pct, kept, brace?.full]), () => [
-      h('span', 'v-tray-name', h('b', '', formName(t.form) ?? nameOfFamily(t.type)), steps(t.level), brace?.full && bracePegs(3), boosted && h('small', 'v-peek-boost', '×1.3'), t.asleep ? h('small', 'v-peek-off', '쉰다') : power?.pct > 0 && h('small', 'v-peek-boost', '+' + power.pct + '%')),
+      h('span', 'v-tray-name', h('b', '', formName(t.form) ?? nameOfFamily(t.type)), steps(t.level), brace?.full && bracePegs(brace.step), boosted && h('small', 'v-peek-boost', '×1.3'), t.asleep ? h('small', 'v-peek-off', '쉰다') : power?.pct > 0 && h('small', 'v-peek-boost', '+' + power.pct + '%')),
       h('span', 'v-gap'),
       back ? press(h('button', 'v-small undo', h('span', '', T.undo + ' ', h('b', '', Math.ceil(undo) + '초'))), () => { if (!fresh()) buy({ type: t.level === 1 ? 'sell' : 'undoEvolve' }); })
         : kept ? h('small', '', T.noSell)

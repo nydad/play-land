@@ -11,7 +11,7 @@ import { HUE } from '../art/evolved-kit.js';
 import { V5_GROW } from '../data/v5/grow.js';
 import { V5_FORMS } from '../data/v5/towers.js';
 
-const BRASS = 0xffcf6e, BLUE = 0x7fc4e8, EMBER = 0xff6a3c, IVORY = 0xf4e8cd, DUST = 0xc2a27c, HONEY = 0xf0a52a;
+const BRASS = 0xffcf6e, BLUE = 0x7fc4e8, EMBER = 0xff6a3c, IVORY = 0xf4e8cd, DUST = 0xc2a27c, HONEY = 0xf0a52a, SPORE = 0x9fbf4e;
 const TAU = Math.PI * 2, clamp = v => v < 0 ? 0 : v > 1 ? 1 : v, hue = {};
 for (const [k, v] of Object.entries(HUE)) hue[k] = parseInt(v.slice(1), 16);
 // 떼가 나올 굴: 북 둘은 소리와 같은 때 (audio/v5-effects.js rushDrums), 나온 뒤로 먼지가 이는 초.
@@ -27,7 +27,7 @@ export class GrowView {
   constructor(siege) {
     this.siege = siege;
     this.eye = new CrowdEye();
-    this.rushes = []; this.patches = []; this.blows = [];
+    this.rushes = []; this.patches = []; this.blows = []; this.hops = []; this.alone = new Map();
     this.fitted = new Map();
     this.reset(null, 0);
   }
@@ -35,7 +35,8 @@ export class GrowView {
   ground(x, z) { return this.siege.terrain.height(x, z); }
   reset(s, stage5) {
     this.eye.reset();
-    this.rushes.length = this.patches.length = this.blows.length = 0;
+    this.rushes.length = this.patches.length = this.blows.length = this.hops.length = 0;
+    this.alone.clear();
     this.fitted.clear();
     this.haste = this.stepT = this.dustT = this.clock = 0;
     this.level = s?.hero?.level ?? 1;
@@ -62,7 +63,8 @@ export class GrowView {
       case 'braced': case 'notch': this.fit(e, s); return true;
       case 'bossCrack': this.crack(e, s); return true;
       case 'bossBurst': this.burst(e); return true;
-      case 'streakEnd': case 'stay': case 'climbTwist': case 'climbOver': return true;
+      case 'latched': this.latched(e); return true;
+      case 'streakEnd': return true;
       default: return false;
     }
   }
@@ -85,7 +87,23 @@ export class GrowView {
     this.dust(x, z, r * 0.8, e.evolved ? 16 : 11, 0.5);
     fx.burst('chip', x, y + 0.1, z, e.evolved ? 12 : 7, 0x8a6b4c, 3.2, true);
     if (e.evolved) { fx.ring(x, z, r * 1.7, BRASS, 0.55, 0.95, y); fx.transient('pillar', x, y, z, 1.3, BRASS, 0.6); fx.transient('flash', x, y + 1.2, z, 2.6, BRASS, 0.24); }
+    // 13과 17레벨: 버티기에서만 닿는 마지막 두 모습. 불꽃 여섯이 발에서 별 모양으로 달려 나가고, 마지막은 도토리가 쏟아진다.
+    if (e.evolved && (e.stage ?? 0) >= 5) {
+      const top = e.stage >= 6;
+      for (let i = 0; i < 6; i++) for (let k = 1; k < 4; k++) { const a = i * TAU / 6, q = r * 0.42 * k; this.siege.after(0.05 * k, () => { fx.transient('flash', x + q * Math.sin(a), y + 0.35, z + q * Math.cos(a), 1, top ? BRASS : EMBER, 0.2); fx.burst('star', x + q * Math.sin(a), y + 0.2, z + q * Math.cos(a), 2, top ? BRASS : 0xff9a4a, 1.8, true); }); }
+      fx.ring(x, z, r * 2.3, top ? BRASS : EMBER, 0.75, 0.96, y);
+      if (top) this.fountain(x, z, 16);
+    }
     this.siege.feel.bump(e.evolved ? 0.5 : 0.34);
+  }
+  // 마지막 두 모습의 발치: 다섯째는 도는 불씨 셋, 여섯째는 금테와 도는 빛 여섯. 멀리서도 다른 대장이다.
+  halo(s) {
+    const h = s.hero, stage = h.stage ?? 0;
+    if (stage < 5 || this.siege.village.quiet) return;
+    const fx = this.fx, y = this.ground(h.x, h.z) + 0.062, t = this.clock, top = stage >= 6, n = top ? 6 : 3, r = 1.18 * this.size, tint = top ? BRASS : 0xff9a4a, pulse = 0.5 + 0.5 * Math.sin(t * 2.6);
+    fx.mark(h.x, y, h.z, r, tint, 0.62 + 0.2 * pulse, 0.93); if (top) fx.mark(h.x, y + 0.004, h.z, r * 0.88, 0xfff0a8, 0.5, 0.96);
+    fx.glow(h.x, y + 0.5, h.z, r * 1.05, tint, (top ? 0.3 : 0.2) * fx.feel.flash);
+    for (let i = 0; i < n; i++) { const a = t * 1.5 + i * TAU / n, v = 0.16 + 0.1 * Math.sin(t * 5 + i * 2); fx.glow(h.x + r * Math.cos(a), y + v, h.z + r * Math.sin(a), 0.26, tint, 0.9); fx.glow(h.x + r * Math.cos(a), y + v, h.z + r * Math.sin(a), 0.1, 0xfff4cf, 1); }
   }
   taken(e, s) {
     const h = s.hero, y = this.ground(h.x, h.z) + 0.07, fx = this.fx;
@@ -103,6 +121,27 @@ export class GrowView {
   // ---- 비법 여섯 갈래 ----
   secret(e, s) {
     const fx = this.fx, { x, z } = e, y = this.ground(x, z), r = e.r > 0 ? e.r : 1.4, many = Math.min(6, e.hits ?? 1), group = secretGroup(e.id);
+    // 5.2.0 책의 다섯 권과 끈끈한 덫. 구름과 탄 자국은 땅에 남는다 (spots).
+    if (e.id === 'spores') {
+      fx.ring(x, z, r * 1.1, SPORE, 0.4, 0.8, y + 0.07);
+      for (let i = 0; i < 9; i++) { const a = i * 2.39996, v = r * (0.4 + 0.7 * Math.random()); fx.particle('smoke', x + 0.3 * Math.cos(a), y + 0.4, z + 0.3 * Math.sin(a), Math.cos(a) * v, 0.7 + 1.3 * Math.random(), Math.sin(a) * v, i % 3 ? SPORE : 0xe2ef9e, 0.4 + 0.24 * Math.random(), 0.7 + 0.3 * Math.random(), -0.5, true); }
+      return;
+    }
+    if (e.id === 'afterglow') { fx.transient('flash', x, y + 0.5, z, r * 1.1, 0xffe08a, 0.12); fx.burst('star', x, y + 0.2, z, 4, 0xffc26a, 1.8); return; }
+    if (e.id === 'backroll') {
+      // 끝에 부딪혀 돌아선다: 먼지가 앞으로 쏠리고 널이 튄다.
+      fx.ring(x, z, 2.5, EMBER, 0.42, 0.88, y + 0.07); fx.transient('impact', x, y + 0.8, z, 2, 0xffdf94, 0.18); this.dust(x, z, 1.7, 12, 0.55); fx.burst('plank', x, y + 0.5, z, 6, 0x8a5c3c, 3.2, true); this.siege.feel.bump(0.24);
+      return;
+    }
+    if (e.id === 'lone') { const t = s.towers.find(q => Math.hypot(q.x - x, q.z - z) < 0.5), top = t ? this.siege.top(t) : y; fx.ring(x, z, 2.7, IVORY, 0.7, 0.95, top + 0.01); this.alone.set(t?.id ?? 0, this.clock); return; }
+    if (e.id === 'markshare') {
+      // 표식이 옆으로 튄다: 찍힌 놈에서 옆의 놈들로 점이 뛰고 머리 위에 고리가 선다.
+      const list = this.siege.enemies.standing(x, z, (e.r || 3) + 0.4).map(o => ({ o, d: Math.hypot(o.x - x, o.z - z) })).filter(o => o.d > 0.3).sort((p, q) => p.d - q.d).slice(0, Math.min(4, e.hits ?? 2));
+      fx.ring(x, z, 0.9, EMBER, 0.28, 0.8, y + 0.08);
+      for (const { o, d } of list) { if (this.hops.length > 24) break; this.hops.push({ x, z, id: o.id, tx: o.x, tz: o.z, life: 0.16 + 0.04 * d, age: 0 }); }
+      return;
+    }
+    if (e.id === 'trapjam') fx.burst('chip', x, y + 0.2, z, 5, 0xcfe0b0, 2.6, true);
     if (group === 'burst') {
       const sky = e.id === 'birdfall', zap = e.id === 'static';
       fx.transient('impact', x, y + 1.1, z, r * 1.5, 0xffdf94, 0.2); fx.ring(x, z, r * 1.25, zap ? 0xd9c2ff : 0xffb45e, 0.34, 0.84, y + 0.07);
@@ -122,6 +161,52 @@ export class GrowView {
       if (e.id === 'fuel') { const h = s.hero, top = this.ground(h.x, h.z); this.lick(h.x, h.z, 0.7, 0.7); fx.transient('flash', h.x, top + 1.1, h.z, 1.6, EMBER, 0.25); fx.burst('star', h.x, top + 1, h.z, 7, 0xffa24a, 2.2, true); fx.burst('plank', x, y + 0.4, z, 4, 0x8a5c3c, 2.6, true); return; }
       this.lick(x, z, r); fx.ring(x, z, r, EMBER, 0.35, 0.86, y + 0.07); fx.burst('star', x, y + 0.3, z, 4, 0xffa24a, 1.8);
     } else this.light(e, s);
+  }
+  // 문 빗장: 첫 자루를 문이 붙들었다.
+  latched(e) {
+    const y = this.ground(e.x, e.z), fx = this.fx;
+    fx.ring(e.x, e.z, 1.7, BRASS, 0.4, 0.86, y + 0.07); fx.transient('impact', e.x, y + 0.9, e.z, 1.7, 0xffdf94, 0.18);
+    fx.burst('chip', e.x, y + 0.7, e.z, 7, 0xc79a4c, 2.6, true); this.dust(e.x, e.z, 1, 5, 0.35);
+  }
+  // 땅에 남는 것 (s.grow.spots): 느리게 도는 풀빛 구름과, 식어 가는 탄 자국. 새 층은 없다.
+  spots(s) {
+    const list = s.grow?.spots, fx = this.fx, t = this.clock;
+    if (!list?.length) return;
+    const thin = fx.economy || list.length > 8;
+    for (const q of list) {
+      const y = this.ground(q.x, q.z), k = Math.min(1, (q.dur - q.t) / 0.2, q.t / 0.45);
+      if (k <= 0) continue;
+      if (q.kind === 'spores') {
+        fx.mark(q.x, y + 0.045, q.z, q.r, 0x5e7426, 0.34 * k, 0); fx.mark(q.x, y + 0.05, q.z, q.r, SPORE, 0.5 * k, 0.93);
+        for (let i = 0, n = thin ? 3 : 5; i < n; i++) { const a = i * TAU / n + t * 0.5 + q.id, d = q.r * (0.34 + 0.24 * Math.sin(t * 0.9 + i * 2.1)); fx.cloud(q.x + d * Math.cos(a), y + 0.4 + 0.14 * Math.sin(t * 1.4 + i), q.z + d * Math.sin(a), q.r * 0.5, i % 2 ? SPORE : 0xc3d56a, 0.34 * k); }
+      } else {
+        const heat = Math.min(1, q.t / q.dur);
+        fx.mark(q.x, y + 0.04, q.z, q.r, 0x1c0f0a, 0.6 * k, 0); fx.mark(q.x, y + 0.046, q.z, q.r * (0.62 + 0.05 * Math.sin(t * 7 + q.id)), 0xff8a2e, (0.25 + 0.45 * heat) * k, 0.55);
+        fx.glow(q.x, y + 0.2, q.z, q.r * 0.7 * k, 0xff7a2a, 0.42 * heat * fx.feel.flash);
+        for (let i = 0, n = thin ? 1 : 3; i < n; i++) { const a = q.id + i * 2.39996, d = q.r * 0.5; fx.flame(q.x + d * Math.cos(a), y + 0.02, q.z + d * Math.sin(a), 0.15, (0.4 + 0.2 * Math.sin(t * 12 + i * 2 + q.id)) * k * heat); }
+      }
+    }
+  }
+  // 표식의 뜀과 외딴 초소의 깃.
+  leaps(s, dt) {
+    const fx = this.fx;
+    let n = 0;
+    for (const h of this.hops) {
+      h.age += dt;
+      const o = this.siege.enemies.find(h.id); if (o) { h.tx = o.x; h.tz = o.z; }
+      const u = Math.min(1, h.age / h.life), y = this.ground(h.tx, h.tz);
+      if (u >= 1) { fx.ring(h.tx, h.tz, 0.75, EMBER, 0.3, 0.78, y + 0.09); fx.burst('star', h.tx, y + 1, h.tz, 2, 0xff9a6a, 1.4); continue; }
+      this.hops[n++] = h;
+      fx.glow(h.x + (h.tx - h.x) * u, y + 0.7 + 1.1 * Math.sin(Math.PI * u), h.z + (h.tz - h.z) * u, 0.34, 0xff7a4a, 1);
+    }
+    this.hops.length = n;
+    for (const [id, at] of this.alone) {
+      const t = s.towers.find(q => q.id === id), left = 2.6 - (this.clock - at);
+      if (!t || left <= 0) { this.alone.delete(id); continue; }
+      const y = this.siege.top(t), k = Math.min(1, left / 0.5), v = (this.clock * 0.8 + id * 0.3) % 1;
+      fx.mark(t.x, y + 0.012, t.z, 1.55, IVORY, 0.55 * k, 0.94);
+      for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + this.clock * 0.5; fx.glow(t.x + 1.55 * Math.cos(a), y + 0.15 + 0.9 * v, t.z + 1.55 * Math.sin(a), 0.16 * (1 - v), 0xfff0c8, k); }
+    }
   }
   lick(x, z, r, life = PATCH) {
     const old = this.patches.find(p => Math.hypot(p.x - x, p.z - z) < 0.7);
@@ -326,6 +411,9 @@ export class GrowView {
       this.flames(p.x, p.z, p.r, Math.min(1, p.age / 0.12) * Math.min(1, (p.life - p.age) / 0.4), 7);
     }
     this.patches.length = n;
+    this.halo(s);
+    this.spots(s);
+    this.leaps(s, dt);
     // 끓는 꿀: 꿀 위에 낮은 불이 오른다.
     if (s.pools?.length && s.grow?.held?.some(h => h.id === 'boil')) for (const p of s.pools) this.flames(p.x, p.z, p.r * 0.8, 0.55 * Math.min(1, (p.t ?? 1) / 0.4), p.trail ? 3 : 6, p.id ?? 0);
     if (this.haste > 0) {

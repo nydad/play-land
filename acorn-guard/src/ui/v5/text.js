@@ -85,6 +85,21 @@ export const levelLine = ({ level = 2, stage = 0, evolved = false }) => { const 
 export const GIFTS = Object.freeze({ acorns: ['도토리 200', '바로 받는다'], barn: ['곳간 +10', '깎인 곳간이 찬다'], log: ['통나무 가득', '바로 굴릴 수 있다'] });
 // The three steps of a finished tower: what is put on, what it gives.
 export const BRACES = Object.freeze([['받침돌', `힘 +${Math.round(V5_GROW.brace.power * 100)}%`, 'footing'], ['깃발', `사거리 +${Math.round(V5_GROW.brace.range * 100)}%`, 'banner'], ['등불', '우두머리도 이 초소는 못 멈춘다', 'lantern']].map(Object.freeze));
+// 5.2.0 더 버티기: past the third there is more of the same strength.
+export const braceStep = step => BRACES[step] ?? ['한 겹 더', `힘 +${Math.round(V5_GROW.brace.climb.power * 100)}%`, 'footing'];
+
+// ---- 5.2.0 판이 끝나도 남는 것 (docs/V5-GROWTH.md §2, §3, §7.6)
+export const SHOP = Object.freeze({
+  name: '공방', cone: '솔방울', make: '만들기', wear: '입기', off: '벗기', worn: '입었다', done: '만들었다', lack: n => '솔방울 ' + n + ' 모자라다', later: '앞의 것부터 만든다', made: '새로 만들었다', gain: n => '솔방울 +' + n, left: n => '모두 ' + n,
+  can: '만들 수 있다', canMake: name => it(name) + ' 만들 수 있다', near: n => n + ' 더 모으면 된다', moon: n => MOON_WORDS[n - 1] + '을 딴다', hold: n => n + '웨이브까지 버틴다', first: '웨이브를 넘길 때마다 솔방울 하나다', take: n => '솔방울 ' + n + '개를 챙겨 간다',
+  welcome: '그동안의 몫', welcomeText: '지금까지 딴 메달과 달만큼 솔방울이 왔다', grow: n => alone(n) + ' 더 만들면 곳간이 자란다', full: '더 만들 것이 없다', two: '둘까지 입는다', carry: '공방 것을 다 들고 간다', kept: '새로 만든 것은 다음 판부터 든다',
+});
+export const MOON_WORDS = Object.freeze(['첫째 달', '둘째 달', '셋째 달', '넷째 달', '다섯째 달']);
+// What the barn got, a size each (data/v5/shop.js BARN_STEPS).
+export const BARN_GOT = Object.freeze(['', '곳간에 울타리를 둘렀다', '화분과 등이 놓였다', '지붕에 다락이 생겼다', '지붕에 풍향계가 섰다', '지붕이 금빛으로 빛난다']);
+export const HOLD = Object.freeze({
+  name: '더 버티기', sub: '이 판 그대로 끝없이 간다', best: n => '최고 ' + n + '웨이브', top: n => '최고 ' + n, ask: '어디까지 버티나', wave: n => n + '웨이브', to: n => n + '웨이브까지', held: '웨이브까지 버텼다', record: '새 기록', short: '첫 웨이브에서 밀렸다', newBest: '새 기록을 넘었다', was: n => '앞 기록 ' + n,
+});
 
 export const T = Object.freeze({
   game: '도토리 수비대', past: '지난 이야기', book: '도감', stages: '어디를 지키나', locked: '앞을 깨야 열린다', best: n => '곳간 ' + n, start: '시작', overview: '한눈에 보기', overviewSub: '화면을 누르면 돌아간다', choose: '스테이지 고르기', resumeRun: n => n + '웨이브부터 이어서', keptRun: '쉰 데부터 이어서 할 수 있다', lostRun: '이 판은 여기서 끝난다', later: '이어서 깼다', back: '뒤로', settings: '설정',
@@ -97,7 +112,7 @@ export const T = Object.freeze({
   pines: '나무를 쓰러뜨린다', pinesSub: '두 웨이브 동안 막힌다. 그 길의 짐승은 북쪽으로 온다', pinesMove: '북쪽으로 옮겨 온다', birds: '새는 그대로 온다',
   paused: '멈췄다', goOn: '계속', again: '처음부터', leave: '그만두기', sound: '소리', music: '음악', shake: '흔들림', flash: '번쩍임', vibrate: '진동',
   won: '지켰다', lost: '곳간이 비었다', retry: '다시', from: n => n + '웨이브부터 다시', changes: '터와 웨이브가 바뀐다', changed: '터와 웨이브가 바뀌었다', nextStage: '다음 스테이지', toStages: '스테이지 고르기', newMedal: '새 메달', resumed: '이어서 깨면 첫 메달만 받는다',
-  night: '밤', nightOpen: '밤이 열렸다', nightSub: '깬 판이 어두워진다. 버릇 하나를 뺏긴다', nightLocked: '낮에 깨야 밤이 온다', nightWon: '밤을 지켰다', moon: '달',
+  night: '밤', nightOpen: '밤이 열렸다', nightSub: '깬 판이 어두워진다. 달이 찰수록 하나씩 더 뺏긴다', nightLocked: '낮에 깨야 밤이 온다', nightWon: '밤을 지켰다', moon: '달',
   built: '세웠다', paired: '짝을 이었다', unpaired: '짝은 아직 못 이었다', unseen: '아직 못 세웠다', takeSure: '한 번 더 눌러 받는다', fell: '쓰러뜨린다', fellSure: '한 번 더 눌러 쓰러뜨린다',
   honey: '꿀단지', log: '불통나무', open: '×1.5',
 });

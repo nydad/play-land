@@ -4,9 +4,11 @@
 // its own worker (public/sw.js) and has no hub.
 export const PLAY_LAND = typeof __PLAY_LAND__ === 'boolean' && __PLAY_LAND__;
 export const HUB_URL = '../';
-// The private one-stage trial (data/hoard.js): a build of its own (TRIAL=hoard, vite.config.js), or ?trial=hoard on the dev server. It opens straight
-// on the stage, saves nothing and installs no worker; no other build can reach it.
-export const TRIAL = (typeof __TRIAL__ === 'boolean' && __TRIAL__) || (!!import.meta.env?.DEV && new URLSearchParams(location.search).get('trial') === 'hoard');
+// The private trials: a single-file build of its own (TRIAL=hoard or TRIAL=v5, vite.config.js), or ?trial=<name> on the dev server; '' everywhere else.
+// 'hoard' (data/hoard.js) opens straight on its one stage; 'v5' opens on the 5.0.0 title without the old campaigns. Neither saves a run or installs a
+// worker, and no other build can reach them.
+const TRIALS = ['hoard', 'v5'], asked = import.meta.env?.DEV ? new URLSearchParams(location.search).get('trial') : null;
+export const TRIAL = (typeof __TRIAL__ === 'string' && __TRIAL__) || (TRIALS.includes(asked) ? asked : '');
 
 // On https, and on localhost for the site tests; never inside the Android app (main.js checks that).
 export function registerSiteWorker() {

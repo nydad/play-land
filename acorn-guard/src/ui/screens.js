@@ -227,6 +227,8 @@ export function makeScreens(overlay, game, api) {
     row.append(button('친구 도감',()=>guide('enemy'),'ag-secondary'),r);
     if(PLAY_LAND) row.append(hubButton(()=>menu({action:'hub'})));
     panel.append(row);
+    // 5.0.0: this title is '지난 이야기', a page of the new one.
+    if(api.home) panel.append(button('돌아가기',api.home,'ag-secondary ag-home'));
     focus();
   }
   // 1부 (겨울 곳간) behind one title button: its 이어 하기 and 새로 시작, as the title had them before 3.8.0.

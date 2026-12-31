@@ -3,15 +3,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { makeSpend, GUARD, HOLD } from '../src/ui/v5/spend.js';
-import { makeProgress, KEY, TOLD_KEY } from '../src/ui/v5/progress.js';
+import { makeProgress, KEY, TOLD_KEY, RUN_KEY } from '../src/ui/v5/progress.js';
 import { FORMS, FAMILIES, resonances, secondForms, finaleOf } from '../src/ui/v5/recipes.js';
-import { forecastRows, statRows, linkedPlots, evolveRows } from '../src/ui/v5/model.js';
+import { forecastRows, statRows, linkedPlots, evolveRows, threatsNext } from '../src/ui/v5/model.js';
 import { STAGES, REJECT, LESSONS, T, NIGHT, SET, ROLL, MOVE, BOSS_LINE, lossLines, winLines, winStory, recordLine, native } from '../src/ui/v5/text.js';
 import { makeTally } from '../src/ui/v5/tally.js';
 import { makeQueue } from '../src/ui/v5/banner.js';
 import { momentOf } from '../src/ui/v5/moments.js';
 import { riskLater, nextWaves } from '../src/ui/v5/model.js';
 import { roadMap } from '../src/ui/v5/roadmap.js';
+import { FACE_ORDER, faceArt } from '../src/ui/v5/faces.js';
+import { V5_STAGES } from '../src/data/v5/stages.js';
 import { V5_MAPS } from '../src/data/v5/maps.js';
 
 const root = new URL('../', import.meta.url);
@@ -138,4 +140,32 @@ test('the fonts ship small, renamed, with their licences', () => {
   const css = readFileSync(new URL('src/ui/v5.css', root), 'utf8'), faces = css.match(/@font-face\s*{[^}]*}/g);
   assert.equal(faces.length, 3); for (const f of faces) { assert.match(f, /font-display:\s*swap/); assert.doesNotMatch(f, /font-family:[^;]*(Plex|Hahmlet)/); }
   for (const f of ['Hahmlet-OFL.txt', 'IBMPlexSansKR-OFL.txt']) assert.match(readFileSync(new URL('public/' + f, root), 'utf8'), /SIL OPEN FONT LICENSE/i);
+});
+test('a card says damage a second, never beside a pace that would be multiplied with it; what only slows shows its pace', () => {
+  const e = { before: { dps: 16.8, range: 7.2, rate: 1.7 }, after: { dps: 44.3, range: 12.5, rate: .55 } };
+  assert.deepEqual(statRows(e).map(r => r.name), ['초당 피해', '사거리']); assert.deepEqual(statRows(e, true).map(r => r.name), ['빠르기', '사거리']);
+  const row = (id, more = {}) => evolveRows({ level: 1, evolve: [{ id, ok: true, cost: 1, ...e, ...more }] }, 9)[0].stats[0].name;
+  assert.equal(row('longbow'), '초당 피해'); assert.equal(row('frost'), '빠르기');
+});
+test('the build sheet lights what answers the next wave, or the one after a wave of plain mice', () => {
+  const wave = (...ids) => [{ pathId: 'N', enemies: ids, counts: Object.fromEntries(ids.map(i => [i, 3])) }];
+  assert.ok(threatsNext({ stage5: 1, vary: 1, wave: { next: 2, preview: wave('ant'), preview2: wave('crow') } }).has('swarm')); assert.ok(!threatsNext({ stage5: 1, vary: 1, wave: { next: 2, preview: wave('ant'), preview2: wave('crow') } }).has('flying'));
+  assert.ok(threatsNext({ stage5: 1, vary: 1, wave: { next: 1, preview: wave('mouse'), preview2: wave('crow') } }).has('flying')); assert.equal(threatsNext({}).size, 0);
+});
+test('a run left in the middle waits at its last breather, and only for the version that wrote it', () => {
+  const box = {}, storage = () => ({ getItem: k => box[k] ?? null, setItem: (k, v) => { box[k] = v; }, removeItem: k => { delete box[k]; } }), p = makeProgress({ storage });
+  assert.equal(p.run, null); p.keepRun({ stage: 2, vary: 3, night: true, wave: 5, data: { v5: { stage: 2, seed: 7 } } });
+  const r = makeProgress({ storage }).run; assert.deepEqual([r.stage, r.wave, r.vary, r.night, r.data.v5.seed], [2, 5, 3, true, 7]); assert.equal(box[KEY], undefined);
+  box[RUN_KEY] = JSON.stringify({ ...r, v: 'older' }); assert.equal(p.run, null); box[RUN_KEY] = '{'; assert.equal(p.run, null);
+  p.keepRun({ stage: 2, wave: 5, data: { v5: { stage: 1 } } }); assert.equal(p.run, null); p.dropRun(); assert.equal(box[RUN_KEY], undefined);
+});
+test('a fence nobody touched is not why the barn is empty', () => {
+  const loss = { top: { enemy: 'weasel', sacks: 11 }, line: '첫 굽이에 초소가 하나뿐이었다. 울타리는 거기서 지킨다' }, t = { wave: 6, noFast: true, finales: 2, towers: 4 };
+  assert.deepEqual(lossLines(t, loss, { kind: 'fence', state: 'crack' }), ['족제비가 자루 열한 개를 가져갔다', '빠른 적을 칠 초소가 없었다']);
+  assert.equal(lossLines(t, loss, { kind: 'fence', state: 'broken' })[1], loss.line);
+});
+test('every animal of the five stages has its portrait on the sheet', () => {
+  assert.ok(statSync(new URL('src/ui/v5/faces.webp', root)).size < 80_000);
+  for (const s of V5_STAGES) for (const w of s.data.WAVES[0]) for (const g of w.groups) assert.ok(faceArt(g.enemy), g.enemy);
+  assert.equal(new Set(FACE_ORDER.map(faceArt)).size, FACE_ORDER.length); assert.equal(faceArt('otter'), null);
 });

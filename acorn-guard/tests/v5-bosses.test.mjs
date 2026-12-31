@@ -62,6 +62,10 @@ test('v5 까마귀 왕: 바위에 앉으면 땅 초소가 치고, 굴리면 5초
   assert.deepEqual(sim.cmd({ type: 'roll' }), { ok: true }); const seen = run(sim, 0.2, by); assert.equal(seen.find(x => x.type === 'bossOpen')?.t, 5); assert.ok(e.openT > 4);
   run(sim, 7); assert.equal(e.flying, true); assert.equal(e.openT, 0); const d = e.d; run(sim, 1); assert.ok(e.d > d);
 });
+test('v5 까마귀 왕: 거의 다 내려앉았을 때 굴려도 떨어진다. 이르면 바위만 없어진다', () => {
+  const roll = wait => { const sim = fight(2, [g('crowking', 'W')], [['K', 'cannon'], ['L', 'cannon']]), s = sim.state, by = st => put(st, 1.6, -7.2); until(sim, tells('perch')); run(sim, wait, by); assert.equal(boss(s, 'crowking').flying, true); assert.deepEqual(sim.cmd({ type: 'roll' }), { ok: true }); const seen = run(sim, 0.3, by), e = boss(s, 'crowking'); return { t: seen.find(x => x.type === 'bossOpen')?.t, flying: e.flying }; };
+  assert.deepEqual(roll(1.4), { t: 5, flying: false }); assert.deepEqual(roll(0.5), { t: undefined, flying: true });
+});
 test('v5 까마귀 왕: 바위가 없으면 M·N·O의 초소에 앉아 6초 멈춘다', () => {
   const sim = fight(2, [g('crowking', 'W')], [['M', 'cannon']]), s = sim.state; put(s, 1.6, -7.2); run(sim, 0.2, st => put(st, 1.6, -7.2)); assert.deepEqual(sim.cmd({ type: 'roll' }), { ok: true });
   const t = s.towers[0], p = until(sim, tells('perch')); assert.deepEqual(p.towers, [t.id]); run(sim, 2.1); assert.ok(t.stunned > 5.5); run(sim, 4); assert.ok(t.stunned > 0); assert.equal(boss(s, 'crowking').flying, false);

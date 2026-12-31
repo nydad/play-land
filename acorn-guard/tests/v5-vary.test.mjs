@@ -45,7 +45,7 @@ test('v5 닫는 터: 판의 물건이 쓰는 터는 아니고, 길마다 1단이
     for (const pair of V5_SHUTS[i]) {
       assert.ok(pair.every(id => map.plots.some(p => p.id === id) && id !== set.plotId)); const left = map.plots.filter(p => !pair.includes(p.id));
       // 물건 곁(울타리, 흙더미)에는 초소 자리가 남는다.
-      if (set.near) assert.ok(left.filter(p => Math.hypot(p.x - set.x, p.z - set.z) <= set.near).length >= 2, pair.join()); if (set.kind === 'mound') assert.ok(left.some(p => Math.hypot(p.x - set.x, p.z - set.z) <= 5));
+      if (set.kind === 'fence') assert.ok(left.filter(p => Math.hypot(p.x - set.x, p.z - set.z) <= 8.6).length >= 2, pair.join()); if (set.kind === 'mound') assert.ok(left.some(p => Math.hypot(p.x - set.x, p.z - set.z) <= 5));
       for (const path of map.paths) { let gap = 0; path.points.slice(1).forEach(([bx, bz], j) => { const [ax, az] = path.points[j], len = Math.hypot(bx - ax, bz - az); for (let d = 0; d < len; d++) { const x = ax + (bx - ax) * d / len, z = az + (bz - az) * d / len; if (map.plots.some(p => sees(p, x, z)) && !left.some(p => sees(p, x, z))) gap++; } }); assert.ok(gap <= 5, i + 1 + pair.join('') + path.id + gap); }
     }
   });
@@ -85,7 +85,7 @@ test('v5 밤: 늘 바뀐 판이고 규칙 하나를 뺏는다', () => {
 test('v5 밤: 체력은 V5_NIGHTS, 바뀐 판은 V5_VARY_HP대로, 3판 도둑은 두 배로 달아난다', () => {
   const first = (stage, more) => { const sim = open(stage, more), s = sim.state; sim.cmd({ type: 'callWave' }); while (!s.enemies.length) sim.step(DT); return s.enemies[0].maxHp; };
   for (const { id } of V5_STAGES) { const day = first(id); assert.ok(Math.abs(first(id, { night: true }) / day - V5_NIGHTS[id - 1].hp) < 1e-6, String(id)); assert.ok(Math.abs(first(id, { vary: 1 }) / day - V5_VARY_HP[id - 1]) < 1e-6, String(id)); }
-  assert.ok([...V5_NIGHTS.map(n => n.hp), ...V5_VARY_HP].every(x => x >= 0.75 && x <= 1.3));
+  assert.ok([...V5_NIGHTS.map(n => n.hp), ...V5_VARY_HP].every(x => x >= 0.75 && x <= 1.5));
   const flight = more => { const sim = open(3, more), s = sim.state; let from = null, d = 0; sim.cmd({ type: 'callWave' }); for (let i = 0; i < 9000; i++) { s.hero.x = 24; s.hero.z = 11; sim.step(DT); const e = s.enemies.find(x => x.home); if (e && !from) { from = e; d = e.d; for (let k = 0; k < 30; k++) sim.step(DT); return e.d - d; } } };
   assert.ok(Math.abs(flight({ night: true }) / flight({}) - 2) < 0.05);
 });

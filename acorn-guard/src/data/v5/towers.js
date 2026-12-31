@@ -15,7 +15,7 @@ const ROWS = {
     job: '빠른 적을 끊는다', beats: ['fast'], loses: ['swarm', 'armored'],
     base: shot(9, 1.7, 7.2, { crit: 0.04, prey: { fast: 1.7, flying: 1.2 } }),
     forms: {
-      longbow: { name: '장궁', look: 'sniper', target: 'strong', dtype: 'pierce', job: '아주 먼 곳의 튼튼한 놈', beats: ['armored', 'tank'], loses: ['swarm', 'fast'], desc: '느리지만 아주 멀리서 세게 쏜다',
+      longbow: { name: '장궁', look: 'sniper', target: 'strong', dtype: 'pierce', job: '먼 곳의 튼튼한 놈', beats: ['armored', 'tank'], loses: ['swarm', 'fast'], desc: '느리지만 아주 멀리서 세게 쏜다',
         row: shot(70, 0.55, 12.5, { crit: 0.09, prey: { armored: 1.7, elite: 1.4, boss: 1.3 } }) },
       repeater: { name: '연노', look: 'rapid', job: '빠른 적과 새 한 마리', beats: ['fast', 'flying'], loses: ['armored', 'swarm'], desc: '화살 셋을 쉬지 않고 쏟는다',
         row: shot(10.5, 1.5, 7.8, { shots: 3, prey: { fast: 2, flying: 1.9, boss: 1 } }) },
@@ -62,7 +62,7 @@ const ROWS = {
       torrent: { name: '격류', look: 'jet', job: '앞줄을 뒤로 민다', beats: ['armored', 'fast'], loses: ['flying'], desc: '물줄기로 앞줄을 밀어 뭉친다',
         row: shot(12, 1, 6.8, { slow: 0.3, wet: 2, knock: 1.3, pierce: 2 }) },
       glacier: { name: '빙결지', from: 'frost', partner: 'mirror', desc: '세 번째 물결마다 길에 얼음판을 깐다', resoText: '얼음판 위 적이 받는 피해 +15%',
-        row: wave(1, 4, 6.9, { slow: 0.42, wet: 2, freezeEvery: 3, freezeDur: 1 }), ability: { id: 'iceField', every: 3, r: 2.6, time: 4, slow: 0.55, freeze: 0 }, reso: { iceMark: 0.15 } },
+        row: wave(1, 5, 7.1, { slow: 0.45, wet: 2, freezeEvery: 3, freezeDur: 1.1 }), ability: { id: 'iceField', every: 3, r: 2.8, time: 4.5, slow: 0.55, freeze: 0 }, reso: { iceMark: 0.15 } },
       surge: { name: '해일', from: 'torrent', partner: 'trap', desc: '10초마다 땅 위 적을 3m 민다', resoText: '밀 때 이어진 덫이 다시 깔린다',
         row: shot(26, 1.1, 7.2, { slow: 0.3, wet: 2, knock: 1.4, pierce: 3 }), ability: { id: 'tsunami', timed: true, every: 10, push: 3, boss: 1, dmg: 1.5 }, reso: { relay: true } },
     } },
@@ -82,7 +82,7 @@ const ROWS = {
     } },
   shroom: {
     name: '버섯', role: '번개가 땅 위 적 사이를 튄다', kind: 'attack', support: null, air: false, dtype: 'elec', target: 'first', cost: 140,
-    job: '구르는 놈과 여럿을 잇는다', beats: ['fast', 'armored'], loses: ['tank', 'flying'],
+    job: '번개가 여러 놈에게 튄다', beats: ['fast', 'armored'], loses: ['tank', 'flying'],
     base: shot(24, 0.8, 6.3, { chains: 3, jump: 2.6 }),
     forms: {
       storm: { name: '뇌우', look: 'storm', job: '빠른 떼와 구르는 적', beats: ['fast', 'swarm'], loses: ['tank', 'flying'], desc: '번개가 일곱에게 튄다',
@@ -92,7 +92,7 @@ const ROWS = {
       skybolt: { name: '낙뢰', from: 'storm', partner: 'dandelion', desc: '6초마다 제일 튼튼한 놈에게 벼락이 친다', resoText: '첫 번개가 새도 노린다',
         row: shot(104, 0.95, 7.6, { chains: 7, jump: 3.4, prey: { fast: 1.4, rolling: 1.6, boss: 0.7 } }), ability: { id: 'bolt', timed: true, every: 6, mul: 5, reach: 1.5 }, reso: { air: true } },
       overload: { name: '과전류', from: 'coil', partner: 'scarecrow', desc: '기절이 둘에게 더 튄다', resoText: '표식 걸린 놈부터 치고 우두머리도 0.8초 멈춘다',
-        row: shot(440, 0.63, 7.5, { chains: 1, jump: 3, stun: 0.6, splash: 0.3, prey: { swarm: 0.35, fast: 0.75, elite: 2.5, healer: 1.9 } }), ability: { id: 'overcharge', chains: 2, boss: 0.4, falloff: 0.2 }, reso: { marked: true, boss: 0.8 } },
+        row: shot(500, 0.63, 7.8, { chains: 1, jump: 3, stun: 0.6, splash: 0.3, prey: { swarm: 0.35, fast: 0.75, elite: 2.5, healer: 1.9 } }), ability: { id: 'overcharge', chains: 2, boss: 0.4, falloff: 0.2 }, reso: { marked: true, boss: 0.8 } },
     } },
   mirror: {
     name: '거울', role: '한 놈을 오래 비출수록 뜨겁다', kind: 'attack', support: null, air: true, dtype: 'beam', target: 'strong', cost: 150,
@@ -128,13 +128,13 @@ const ROWS = {
     base: wave(2.2, 4, 5.4, { guard: 5.5, cover: 2, restraw: 14, scare: 0.15 }),
     forms: {
       sentinel: { name: '파수상', look: 'decoy', job: '우두머리의 기술을 넷 몫까지 대신 받는다', beats: ['tank'], loses: ['swarm'], desc: '속은 우두머리는 30% 더 아프다',
-        row: wave(1.8, 6, 7.2, { guard: 9, cover: 4, restraw: 10.7, scare: 0.28, taunt: 0.65, prey: { boss: 2 } }) },
+        row: wave(1.8, 6, 7.2, { guard: 9, cover: 4, restraw: 10.7, scare: 0.27, taunt: 0.65, prey: { boss: 2 } }) },
       chime: { name: '풍경', look: 'chime', job: '멈춘 초소를 깨우고 넓게 표식을 남긴다', beats: ['swarm'], loses: ['armored'], desc: '소리가 닿는 초소는 곧 깨어난다',
-        row: wave(1.6, 5, 7.6, { guard: 6.5, cover: 2, restraw: 12, scare: 0.24, ring: 7.5, dig: 3 }) },
+        row: wave(1.6, 5, 7.6, { guard: 6.5, cover: 2, restraw: 12, scare: 0.29, ring: 7.5, dig: 3 }) },
       twin: { name: '분신상', from: 'sentinel', partner: 'sling', desc: '웨이브의 첫 기술은 쓰러지지 않고 받는다', resoText: '이어진 새총 사거리 +20%',
         row: wave(1.8, 34, 6.6, { guard: 10, cover: 5, restraw: 10.7, scare: 0.3, taunt: 0.6, prey: { boss: 2 } }), ability: { id: 'strawTwin', twins: 1, tauntTime: 6 }, reso: { sling: 0.2 } },
       belfry: { name: '종루', from: 'chime', partner: 'shroom', desc: '깨어난 초소가 4초 동안 25% 빨라진다', resoText: '네 번째 종소리마다 0.3초 멈춘다',
-        row: wave(1.4, 22, 8.6, { guard: 7, cover: 3, restraw: 11, scare: 0.26, ring: 11, dig: 4 }), ability: { id: 'bellCheer', haste: 1.25, time: 4 }, reso: { stunEvery: 4, stun: 0.3 } },
+        row: wave(1.4, 30, 9, { guard: 7, cover: 3, restraw: 11, scare: 0.29, ring: 11, dig: 4 }), ability: { id: 'bellCheer', haste: 1.25, time: 4 }, reso: { stunEvery: 4, stun: 0.3 } },
     } },
 };
 const cost = (base, mul) => Math.round(base * mul / 5) * 5;

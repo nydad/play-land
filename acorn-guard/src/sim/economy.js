@@ -31,7 +31,7 @@ export function drop(c,x,z,amount,goldChance,loot=false,lucky=false,height=0.25)
 }
 export function clearBonus(c,index) {
   if (c.rules?.waveBonus===false) return 0;
-  if (c.rules?.v5) return c.data.WAVES[0][index-1]?.pay ?? 0;
+  if (c.rules?.v5) { const wave=c.data.WAVES[0][index-1]; return (wave?.pay ?? 0)-(wave?.soon ?? 0); }
   return Math.floor((COIN.waveBase+COIN.waveStep*Math.min(index,ENDLESS.maxRewardIndex))*stat(c,'eco','waveBonus',1)+1e-9);
 }
 const multiKillTicks=Math.round(WAVE.multiKillTime/DT);

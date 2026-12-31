@@ -3,11 +3,13 @@
 // g(길, 동물, 마릿수, 간격, 첫 놈이 나오는 초). crown은 왕관 쓴 한 마리: 체력 3배, 자루 2배.
 export const g = (path, enemy, count, interval, delay = 0, hpScale = 1, elite = false) => Object.freeze({ enemy, count, interval, delay, path, elite, hpScale });
 export const crown = (path, enemy, delay = 0) => g(path, enemy, 1, 1, delay, 1, true);
+// soon: 그 웨이브의 마지막 놈이 나올 때 pay에서 먼저 주는 몫. 첫 판 처음 두 웨이브에서 셋째 초소를 일찍 세우게 한다.
+const early = (soon, wave) => Object.freeze({ ...wave, soon });
 const w = (pay, ...groups) => Object.freeze({ pay, groups: Object.freeze(groups) });
 
 const S1 = [
-  w(220, g('N', 'mouse', 9, 1.7)),
-  w(240, g('N', 'ant', 22, 0.45), g('N', 'mouse', 5, 1.6, 9)),
+  early(110, w(220, g('N', 'mouse', 9, 1.7))),
+  early(100, w(240, g('N', 'ant', 22, 0.45), g('N', 'mouse', 5, 1.6, 9))),
   w(310, g('N', 'ant', 28, 0.4), g('N', 'weasel', 8, 1.1, 9)),
   w(340, g('N', 'raccoon', 3, 1.8), g('N', 'ant', 24, 0.4, 3), g('N', 'weasel', 9, 0.9, 12), crown('N', 'raccoon', 12)),
   w(260, g('N', 'ant', 44, 0.3), g('N', 'mouse', 10, 1.3, 3), g('N', 'weasel', 8, 0.9, 13)),
@@ -37,8 +39,8 @@ const S4 = [
   w(340, g('W', 'weasel', 9, 1), g('E', 'snail', 4, 2, 2), g('N', 'mouse', 6, 1.4, 8)),
   w(430, g('E', 'soldierAnt', 11, 0.8), g('N', 'crow', 7, 1.2, 4), g('W', 'weasel', 10, 0.9, 9)),
   w(450, g('W', 'hedgehog', 3, 1.5), crown('W', 'hedgehog', 5), g('E', 'beetle', 3, 3, 2), g('N', 'crow', 6, 1.1, 8), g('N', 'ant', 40, 0.3, 5), g('W', 'raccoon', 3, 1.8, 12)),
-  w(320, g('E', 'soldierAnt', 7, 0.8), crown('E', 'soldierAnt', 8), g('N', 'beetle', 2, 3, 4), g('W', 'ant', 50, 0.28, 5), g('W', 'weasel', 7, 0.9, 12), g('N', 'bat', 16, 0.4, 9)),
-  w(330, g('W', 'hedgehog', 3, 1.7), crown('W', 'hedgehog', 7), g('E', 'beetle', 2, 3, 2), g('E', 'crow', 6, 1.3, 9), g('W', 'ant', 50, 0.28, 13), g('N', 'raccoon', 2, 1.8, 14), crown('N', 'raccoon', 19)),
+  w(320, g('E', 'soldierAnt', 7, 0.8), crown('E', 'soldierAnt', 8), g('N', 'beetle', 1, 3, 4), g('N', 'mouse', 8, 1.2, 6), g('W', 'ant', 34, 0.36, 5), g('W', 'weasel', 5, 1.1, 12), g('N', 'bat', 12, 0.4, 9)),
+  w(330, g('W', 'hedgehog', 3, 1.7), crown('W', 'hedgehog', 7), g('E', 'beetle', 2, 3, 2), g('E', 'crow', 6, 1.3, 9), g('W', 'ant', 34, 0.36, 13), g('N', 'raccoon', 1, 1.8, 14), crown('N', 'raccoon', 19)),
   w(0, g('N', 'hedgeking', 1, 1, 4), g('E', 'beetle', 3, 3, 2), g('W', 'ant', 60, 0.28, 10), g('W', 'weasel', 6, 1, 14), g('E', 'crow', 7, 1.2, 16), g('W', 'soldierAnt', 5, 0.8, 24), crown('W', 'soldierAnt', 29)),
 ];
 const S5 = [
@@ -47,7 +49,7 @@ const S5 = [
   w(400, g('N', 'snail', 5, 2, 1), g('S', 'mole', 9, 1.1), g('W', 'ant', 46, 0.28, 6), g('N', 'crow', 6, 1.2, 10)),
   w(430, g('N', 'hedgehog', 7, 1.5), g('W', 'beetle', 3, 3.5, 2), g('S', 'raccoon', 3, 1.6, 6), crown('S', 'raccoon', 10), g('S', 'bat', 20, 0.4, 12)),
   w(330, g('W', 'ant', 70, 0.22), g('W', 'ladybug', 3, 3, 4), g('N', 'soldierAnt', 9, 0.8, 4), crown('N', 'soldierAnt', 10), g('S', 'mole', 10, 0.9, 8), g('N', 'crow', 11, 1, 10)),
-  w(370, g('S', 'beetle', 3, 3), g('N', 'hedgehog', 5, 1.4, 4), crown('N', 'hedgehog', 9), g('W', 'raccoon', 6, 1.5, 7), g('N', 'weasel', 14, 0.8, 12), g('S', 'crow', 9, 1, 13), crown('W', 'raccoon', 16)),
-  w(0, g('W', 'ant', 40, 0.25), g('W', 'antking', 1, 1, 3), g('S', 'mole', 6, 1, 8), crown('S', 'mole', 13), g('N', 'bear', 1, 1, 12), g('N', 'crow', 8, 1, 22), g('S', 'beetle', 2, 3, 24), g('N', 'weasel', 10, 0.9, 40)),
+  w(370, g('S', 'beetle', 3, 3), g('N', 'hedgehog', 5, 1.4, 4), crown('N', 'hedgehog', 9), g('W', 'raccoon', 6, 1.5, 7), g('N', 'weasel', 18, 0.7, 12), g('S', 'crow', 9, 1, 13), crown('W', 'raccoon', 16)),
+  w(0, g('W', 'ant', 40, 0.25), g('W', 'antking', 1, 1, 3), g('S', 'mole', 6, 1, 8), crown('S', 'mole', 13), g('N', 'bear', 1, 1, 12), g('N', 'crow', 8, 1, 22), g('S', 'beetle', 2, 3, 24), g('N', 'weasel', 16, 0.7, 38)),
 ];
 export const V5_WAVES = Object.freeze([S1, S2, S3, S4, S5].map(stage => Object.freeze(stage)));

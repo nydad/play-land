@@ -28,7 +28,7 @@ if (!isMainThread) {
   if (want('few')) for (const max of [2, 3]) for (const stage of [2, 3, 4, 5]) for (const seed of [1, 2]) add('few', { stage, seed, opt: { max }, name: max });
   if (want('bare')) for (const stage of [3, 4, 5]) for (const seed of [1, 2, 3]) add('bare', { stage, seed, opt: { finaleOk: false } });
   if (want('pair')) FAMILIES.forEach((a, i) => FAMILIES.slice(i + 1).forEach(b => add('pair', { stage: 5, seed: 1, opt: { families: [a, b] }, play: CAREFUL, name: a + '+' + b })));
-  if (want('ban')) for (const stage of range(1, 5)) for (const f of FAMILIES) add('ban', { stage, seed: 1, opt: { families: FAMILIES.filter(x => x !== f) }, play: CAREFUL, name: f });
+  if (want('ban')) for (const stage of range(1, 5)) for (const f of FAMILIES) add('ban', { stage, seed: 1, opt: { ...steady, slip: 0, families: FAMILIES.filter(x => x !== f) }, play: CAREFUL, name: f });
   if (want('sold')) for (const stage of [2, 3, 4, 5]) for (const seed of [1, 2]) for (const who of ['planner', 'seller']) add('sold', { stage, seed, who, opt: steady, play: CAREFUL });
   if (want('risk') || want('early')) for (const stage of range(1, 5)) for (const seed of [1, 2, 3, 4]) for (const name of ['base', 'risk', 'early']) if (name === 'base' || want(name)) add('bold', { stage, seed, name, opt: steady, play: { ...CAREFUL, risk: name === 'risk' ? 1 : 0, early: name === 'early' } });
   if (want('set')) for (const seed of range(1, seedsN)) for (const [stage, key, a, b] of [[2, 'roll', 'early', 'late'], [5, 'roll', 'early', 'late'], [4, 'fell', 'E', 'W']]) for (const side of [a, b]) add('set', { stage, seed, opt: casual, play: { [key]: side }, name: side });

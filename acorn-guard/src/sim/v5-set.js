@@ -24,7 +24,8 @@ export function openSet(c, kept = null) {
   if (s.set.side) Object.assign(s.set, row.trees[s.set.side]);
   shutPlots(c);
 }
-export const savedSet = c => { const { state, side } = c.s.set; return { state, ...(side && { side }) }; };
+// 아직 안 고른 소나무는 서 있는 것으로 적는다: 다시 하면 또 묻는다.
+export const savedSet = c => { const { state, side } = c.s.set; return { state: state === 'choose' ? 'standing' : state, ...(side && { side }) }; };
 // 물건이 깔고 있는 터는 닫혀 있다 (plot.shut). waves.js가 터를 모두 연 뒤에 부른다.
 export function shutPlots(c) {
   const set = c.s.set, p = c.plotById.get(set.plotId);

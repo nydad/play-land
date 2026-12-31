@@ -38,7 +38,7 @@ export function v5Board(c) { shutPlots(c); c.s.wave.breather = false; }
 // 재도전이 되돌리는 것: 어느 웨이브 앞에서 위험을 받았나, 냈던 위험, 메달 셈, 도둑이 가져간 것(took: 종류마다 자루와 곳간, holes: 빠져나간 자리), 굴이 난 뒤 뺏긴 자루, 이어서 하는 판인가.
 const fresh = () => ({ bold: [], offered: [], peak: 0, high: false, lines: 0, resos: 0, caught: 0, took: {}, holes: {}, dug: 0, resumed: false });
 const KEPT = Object.keys(fresh());
-export const v5Saved = c => ({ stage: c.s.stage5, vary: c.s.vary, night: c.s.night, seed: c.v5.seed, ...structuredClone(Object.fromEntries(KEPT.map(k => [k, c.v5[k]]))), set: savedSet(c), bell: c.s.bellUsed });
+export const v5Saved = c => ({ stage: c.s.stage5, vary: c.s.vary, night: c.s.night, seed: c.v5.seed, ...structuredClone(Object.fromEntries(KEPT.map(k => [k, c.v5[k]]))), ...(c.s.risk && { offered: c.v5.offered.filter(w => w !== c.s.risk.wave) }), set: savedSet(c), bell: c.s.bellUsed });
 export function v5Restore(c, row, latest) {
   const { set = null, bell = false, stage, vary, night, seed, ...rest } = row ?? {}, s = c.s;
   Object.assign(c.v5, fresh(), structuredClone(rest), freshBosses(), { still: 0, waveTick: c.tick, holdAt: null });
@@ -354,7 +354,8 @@ export function v5Loss(c) {
 function lossLine(c, n, boss) {
   const s = c.s, row = stageOf(s.stage5).set, { kind, state, side } = s.set;
   if (kind === 'fence') {
-    const near = s.towers.filter(t => dist2(t, row) <= row.near ** 2).length;
+    if (state !== 'broken' && !state.startsWith('hit') && !c.v5.ram) return null;
+    const near = s.towers.filter(t => t.range > 0 && dist2(t, row) <= t.range ** 2).length;
     return near < 2 ? `첫 굽이에 초소가 ${near ? '하나뿐이었다' : '없었다'}. 울타리는 거기서 지킨다` : state === 'broken' && !s.towers.some(t => t.range > 0 && dist2(t, { x: 4, z: -9.6 }) <= 36) ? '울타리가 뚫린 뒤 새 길이 비어 있었다' : null;
   }
   if (kind === 'rock') return state === 'ready' ? '바위를 끝까지 안 썼다' : state === 'gone' && s.bosses.length ? '바위를 굴린 채 까마귀 왕을 맞았다. 아껴 두면 떨어뜨릴 수 있다' : null;
@@ -415,6 +416,26 @@ export function v5Later(c) {
   return [...rows.values()];
 }
 
+// ---- 미리 주는 몫과 꿀의 자리 ----
+// 그 웨이브의 마지막 놈이 나오면 보수의 한 몫(wave.soon)을 먼저 준다. 나머지는 다 막은 뒤에 준다 (economy.js clearBonus). waveSpawned의 bonus가 그 값이다.
+export function v5Soon(c, index) {
+  const bonus = c.data.WAVES[0][index - 1]?.soon ?? 0;
+  if (bonus) earnMoney(c, bonus);
+  return bonus;
+}
+// 열린 길 위의 가장 가까운 점. 꿀단지는 늘 길에 떨어진다.
+export function roadSpot(c, x, z) {
+  let best = { x, z }, gap = Infinity;
+  for (const id of c.s.openPaths) {
+    const { points } = c.paths.get(id);
+    for (let i = 1; i < points.length; i++) {
+      const [ax, az] = points[i - 1], dx = points[i][0] - ax, dz = points[i][1] - az, len = dx * dx + dz * dz, t = len ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len)) : 0;
+      const at = { x: ax + t * dx, z: az + t * dz }, d = dist2(at, { x, z });
+      if (d < gap - 1e-9) { gap = d; best = at; }
+    }
+  }
+  return best;
+}
 // ---- 한 틱 ----
 export function v5Tick(c) {
   const s = c.s, h = s.hero, v = c.v5, rule = c.rules.v5;
@@ -448,19 +469,21 @@ export function v5Hold(c) {
 }
 export function breather(c) {
   const s = c.s, w = s.wave;
-  if (c.v5.holdAt === null) return;
-  c.v5.holdAt = null;
-  w.nextIn = countdownBefore(c, s.chapter, w.next); w.breather = true;
-  c.emit('breather', { seconds: w.nextIn, before: w.next });
-  // 여기가 '다시'의 자리다: 들판이 빈 것으로 치고 돈과 초소와 물건을 그대로 적어 둔다.
+  if (c.v5.holdAt !== null) {
+    c.v5.holdAt = null;
+    w.nextIn = countdownBefore(c, s.chapter, w.next); w.breather = true;
+    c.emit('breather', { seconds: w.nextIn, before: w.next });
+  }
+  // 여기가 '다시'의 자리다: 들판이 정말 비었을 때만 돈과 초소와 물건과 곳간을 그대로 적어 둔다. 놈들이 남은 채 틈이 시작했으면 빌 때 적고, 못 비우고 다음 웨이브가 오면 앞의 자리가 남는다.
+  if (!w.breather || w.running.length || s.enemies.length) return;
   const kept = { ...c.cp }, seen = c.events.length;
   c.checkpoint(w.next);
   const { retried, ...cp } = c.cp.wave;
-  c.v5.point = { wave: w.next, data: Object.freeze({ ...cp, waveStart: null, countdownLeft: w.nextIn }) };
+  c.v5.point = { wave: w.next, data: Object.freeze({ ...cp, waveStart: null, countdownLeft: Math.max(w.nextIn ?? 0, DT) }) };
   Object.assign(c.cp, kept); c.events.length = seen;
 }
 export const retryPoint = c => c.v5?.point ? { ...c.v5.point } : null;
-// createSim({ resume }): 그 틈의 처음부터 잇는다. 곳간은 적어도 반은 채워 준다. 이어서 깨면 '깬다' 메달만 받는다.
+// createSim({ resume }): 그 틈의 처음부터 잇는다. 곳간은 그때 그대로이고 적어도 3할은 채워 준다. 이어서 깨면 '깬다' 메달만 받는다.
 export function resumeAt(c, data) {
   if (data?.v5?.stage !== c.s.stage5 || !(data.countdownLeft > 0)) throw Error('badSave');
   const cp = structuredClone(data), floor = c.rules.v5.resumeBarn * cp.barn.maxHp;

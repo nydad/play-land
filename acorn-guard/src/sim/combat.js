@@ -16,7 +16,7 @@ import { ZONE } from '../data/zones.js';
 import { GEAR, gearAt } from '../data/gear.js';
 import { resinAt, resinOn, resinHere } from './zones.js';
 import { V5_WET_ELEC, V5_FROZEN_BLAST, V5_MATCH } from '../data/v5/tuning.js';
-import { v5Affinity, v5Vuln, v5Payload, v5Aim, v5Volley, v5Drop, v5Surface } from './v5.js';
+import { v5Affinity, v5Vuln, v5Payload, v5Aim, v5Volley, v5Drop, v5Surface, roadSpot } from './v5.js';
 import { deadRoad } from './v5-set.js';
 import { bossHit } from './v5-bosses.js';
 
@@ -1121,7 +1121,7 @@ export function startHoney(c,cmd) {
   const h=c.s.hero;
   if (cmd.targetId!==undefined && !(Number.isSafeInteger(cmd.targetId) && cmd.targetId>0)) return 'badArg';
   if (h.honeyCd>1e-9) return 'cooldown';
-  const center=honeyCenter(c,cmd.targetId), x=center?.x??h.x, z=center?.z??h.z;
+  const center=honeyCenter(c,cmd.targetId), {x,z}=c.rules?.v5 ? roadSpot(c,center?.x??h.x,center?.z??h.z) : {x:center?.x??h.x,z:center?.z??h.z};
   const r=honeyRadius(c), time=honeyTime(c);
   const p=heroPayload(c); p.dmg*=HONEY.dmg;
   const victims=c.grid.near(x,z,r,c.area).filter(e=>e.hp>0);

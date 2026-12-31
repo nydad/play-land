@@ -3,7 +3,7 @@
 const freeze = Object.freeze;
 export const V5_BOSSES = freeze({
   boar: freeze({ walk: 0.7, every: 9, warn: 1.5, run: 2.5, pace: 2.2, r: 9, stop: 3, stun: 4, slip: 2, rage: 0.3, brace: 1, sprint: 6 }),
-  crowking: freeze({ walk: 0.87, every: 8, warn: 1.5, r: 7, stop: 3, stun: 3, at: 44, shade: 2, sit: 6, fall: 5, spots: freeze(['M', 'N', 'O']), back: 1.2, rage: 0.3, brace: 1, sprint: 6, pace: 2.2, call: freeze(['crow', 4]), net: 1.5 }),
+  crowking: freeze({ walk: 0.87, every: 8, warn: 1.5, r: 7, stop: 3, stun: 3, at: 44, shade: 2, late: 0.8, sit: 6, fall: 5, spots: freeze(['M', 'N', 'O']), back: 1.2, rage: 0.3, brace: 1, sprint: 6, pace: 2.2, call: freeze(['crow', 4]), net: 1.5 }),
   moleking: freeze({ under: 5, over: 5, warn: 2, r: 7, stop: 3, bury: 7, rage: 0.35, under3: 3, over3: 3, stop3: 2 }),
   hedgeking: freeze({ walk: 0.8, every: 12, warn: 1, roll: 3, pace: 2, prick: 1.5, r: 16, stop: 3, stun: 4, at: 31, field: 0.55, line: 8, lineWarn: 1.5, long: 5, flip: 4, rage: 0.3, rainGap: 4, rain: freeze([3, 2]) }),
   antking: freeze({ every: 7, warn: 1.5, r: 16, stop: 2, stun: 4, call: freeze(['soldierAnt', 4]), rage: 0.5, column: freeze(['ant', 12]), road: 'W', before: 'bear', lull: 8, weary: 0.35, reward: 150 }),

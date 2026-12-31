@@ -18,7 +18,7 @@ export const V5_RULES = freeze({
   // §1-9 일찍 부르면 남은 초만큼 꿀단지가, 남은 초 / ultSeconds만큼 통나무가 돌아온다. 쉬는 틈은 들판이 비어도 이만큼은 남는다.
   ultSeconds: 70,
   // B0 숨 돌리는 틈: 들판이 비거나 마지막 놈이 나온 지 이만큼 지나면 센다. 마지막 종은 곳간이 처음 이 아래로 갈 때.
-  holdMax: 26, bellAt: 30, resumeBarn: 0.5, resumeRest: 20,
+  holdMax: 26, bellAt: 30, resumeBarn: 0.3, resumeRest: 20,
   // B 비틀거리는 우두머리가 받는 피해, A7 끌려 나온 두더지가 땅 위에 있는 초.
   open: 1.5, surface: 1.5,
   // 웨이브마다 동물이 튼튼해지는 몫 (대장은 아니다).
@@ -29,7 +29,7 @@ export const V5_RULES = freeze({
     boar: 60, crowking: 60, moleking: 60, hedgeking: 60, antking: 60, bear: 0 }),
   // 문에 닿은 보통 동물이 무는 자루(곳간 100 가운데)와 보스가 온전한 몸으로 왔을 때 무는 몫(남은 체력에 비례).
   sacks: freeze({ mouse: 4, weasel: 4, ant: 1, soldierAnt: 4, snail: 6, raccoon: 8, mole: 5, crow: 5, bat: 1, beetle: 10, hedgehog: 6, ladybug: 4 }),
-  bossBite: freeze({ boar: 60, crowking: 92, moleking: 90, hedgeking: 86, antking: 70, bear: 90 }), bossBiteMin: 6,
+  bossBite: freeze({ boar: 60, crowking: 98, moleking: 90, hedgeking: 76, antking: 70, bear: 90 }), bossBiteMin: 6,
 });
 // §1-5 물렁한 상성. 한 칸은 (그 특징을 가진 동물에게 그 피해가 드는 몫). 여러 특징이면 곱하고 V5_RULES.floor-ceil로 자른다. 땅 초소가 하늘을 못 치는 것만 완전 무효다.
 export const V5_MATCH = freeze({

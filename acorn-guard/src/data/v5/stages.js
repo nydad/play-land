@@ -14,7 +14,7 @@ export const V5_RESTS = freeze([0, 12, 10, 12, 12, 12, 14]), V5_BREATHERS = free
 // 판의 물건 (B). x, z는 서 있는 자리. 규칙은 sim/v5-set.js.
 const SETS = [
   // crack [웨이브, 초]: 금이 간다. at: 길 road에서 울타리가 선 거리(m). 6초 안에 체력의 hold만큼 깎으면 버틴다.
-  { kind: 'fence', x: 8, z: -17, road: 'N', at: 34, opens: 'N2', crack: [5, 12], rams: 3, ramTime: 2, hold: 0.25, stagger: 3, near: 8.6 },
+  { kind: 'fence', x: 8, z: -17, road: 'N', at: 34, opens: 'N2', crack: [5, 12], rams: 3, ramTime: 2, hold: 0.25, stagger: 3 },
   // way: 구르는 길. share, boss: 땅 위 보통 동물과 우두머리가 잃는 최대 체력의 몫.
   { kind: 'rock', x: 0, z: -7.2, plotId: 'O', from: 3, way: [[0, -7.2], [0, -16]], speed: 6, wide: 1.6, share: 0.6, boss: 0.08, push: 4, stagger: 0 },
   // steps: 웨이브가 시작할 때 바뀌는 모습. 열리면 opens 길이 나고 도둑도 그리로 달아난다. deep: 두더지 왕이 여기를 지난 첫 파묻기에 굴로 건너뛴다.
@@ -37,7 +37,7 @@ const ROWS = [
     intro: '두더지는 땅속에 있을 때 겨눌 수 없다. 덫과 종소리가 끌어 올린다. 길 가운데 흙더미가 수상하다.', clear: '늪이 도로 잠잠하다. 솔밭의 새들이 한꺼번에 날아올랐다.',
     special: freeze({ id: 'fiveCatches', text: '도둑 다섯을 대장이 잡는다' }),
     risks: [risk(3, '5웨이브에 까마귀 열세 마리가 더 온다', extra('E', 'crow', 13, 1, 8)), risk(5, '7웨이브에 긴 길로 장수풍뎅이 넷이 더 온다', extra('E', 'beetle', 4, 3, 12))] },
-  { name: '검은 솔밭', question: '길이 셋이다. 다 막을 돈은 없다', hp: 2.4, boss: 1.33, curve: [0.75, 0.91, 0.7, 0.83, 0.97, 0.92, 1.92], ult: 7500, money: 630, bosses: ['hedgeking'], threats: ['armored', 'fast', 'flying'],
+  { name: '검은 솔밭', question: '길이 셋이다. 다 막을 돈은 없다', hp: 2.4, boss: 1.33, curve: [0.75, 0.91, 0.7, 0.83, 0.97, 0.92, 1.82], ult: 7500, money: 630, bosses: ['hedgeking'], threats: ['armored', 'fast', 'flying'],
     intro: '세 길로 저마다 다른 놈이 온다. 기운 소나무 하나를 쓰러뜨리면 길 하나가 두 웨이브 동안 막힌다.', clear: '솔밭이 비었다. 이제 곳간뿐이다.',
     special: freeze({ id: 'noHigh', text: '높은 터를 쓰지 않는다' }),
     risks: [risk(3, '5웨이브에 북쪽에서 두더지 열 마리가 더 온다', extra('N', 'mole', 10, 1, 10))] },

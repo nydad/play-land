@@ -45,7 +45,7 @@ test('v5 닫는 터: 판의 물건이 쓰는 터는 아니고, 길마다 1단이
     for (const pair of V5_SHUTS[i]) {
       assert.ok(pair.every(id => map.plots.some(p => p.id === id) && id !== set.plotId)); const left = map.plots.filter(p => !pair.includes(p.id));
       // 물건 곁(울타리, 흙더미)에는 초소 자리가 남는다.
-      if (set.near) assert.ok(left.filter(p => Math.hypot(p.x - set.x, p.z - set.z) <= set.near).length >= 2, pair.join()); if (set.kind === 'mound') assert.ok(left.some(p => Math.hypot(p.x - set.x, p.z - set.z) <= 5));
+      if (set.kind === 'fence') assert.ok(left.filter(p => Math.hypot(p.x - set.x, p.z - set.z) <= 8.6).length >= 2, pair.join()); if (set.kind === 'mound') assert.ok(left.some(p => Math.hypot(p.x - set.x, p.z - set.z) <= 5));
       for (const path of map.paths) { let gap = 0; path.points.slice(1).forEach(([bx, bz], j) => { const [ax, az] = path.points[j], len = Math.hypot(bx - ax, bz - az); for (let d = 0; d < len; d++) { const x = ax + (bx - ax) * d / len, z = az + (bz - az) * d / len; if (map.plots.some(p => sees(p, x, z)) && !left.some(p => sees(p, x, z))) gap++; } }); assert.ok(gap <= 5, i + 1 + pair.join('') + path.id + gap); }
     }
   });

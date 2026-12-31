@@ -25,7 +25,7 @@ import { digSpot } from './guests.js';
 import { forestAhead } from '../data/endless-forest.js';
 import { isSeat, lapLineup, seated, withMasters } from '../data/endless-leaders.js';
 import { STORY_ADAPT } from '../data/story-adapt.js';
-import { v5Wave, v5Later, v5WaveStart, v5Medals, v5Board, v5Hold, breather } from './v5.js';
+import { v5Wave, v5Later, v5WaveStart, v5Medals, v5Board, v5Hold, v5Soon, breather } from './v5.js';
 
 const POOL=['mouse','weasel','ant','snail','raccoon','mole','crow','caterpillar','beetle','hedgehog','ladybug','glider'];
 // v2 endless: wave k replays the corresponding wave in the story cycle with its own chapter's counts and spacing
@@ -600,7 +600,8 @@ export function spawner(c) {
       }
     }
     if (!row.pendingSpawns) {
-      row.spawning=false; c.emit('waveSpawned',{globalIndex:row.globalIndex});
+      row.spawning=false; const soon=c.rules?.v5 ? v5Soon(c,row.globalIndex) : 0;
+      c.emit('waveSpawned',{globalIndex:row.globalIndex,...(soon && {bonus:soon})});
       // 3.4.0: before a wave that changes the endless forest the countdown waits for the field to clear (forest.js holdForest).
       if (row.globalIndex===w.latest && !m.collectAfter && w.next!==null && !holdForest(c) && !(c.rules?.v5 && v5Hold(c))) w.nextIn=countdownBefore(c,s.chapter,w.next);
     }

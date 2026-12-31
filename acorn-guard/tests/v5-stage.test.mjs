@@ -169,9 +169,37 @@ test('v5 짐의 까닭과 다시: 마지막 숨 돌리는 틈에서 잇는다', 
   assert.equal(s.phase, 'lost'); assert.equal(s.loss.top.enemy, 'raccoon'); assert.ok(s.loss.top.sacks > 0 && Number.isFinite(s.loss.at.x)); assert.equal(s.loss.line, null === s.loss.line ? null : s.loss.line);
   const point = sim.retryPoint(); assert.equal(point.wave, 3); const data = JSON.parse(JSON.stringify(point.data)); data.barn.hp = 12;
   const again = createSim({ campaign: 'v5', stage: 1, seed: 3, nearTowers: true, manualUpgrade: true, resume: data }), a = again.state;
-  assert.equal(a.phase, 'countdown'); assert.equal(a.wave.next, 3); assert.equal(a.wave.breather, true); assert.equal(a.barn.hp, 50); assert.equal(a.money, money); assert.deepEqual(a.towers.map(t => [t.plotId, t.form, t.lines]).sort(), [['C', 'frost', 0], ['D', 'siege', 1]].map(r => r[0] === 'C' ? [...r.slice(0, 2), a.towers.find(t => t.plotId === 'C').lines] : r));
+  assert.equal(a.phase, 'countdown'); assert.equal(a.wave.next, 3); assert.equal(a.wave.breather, true); assert.equal(a.barn.hp, 30); assert.equal(a.money, money); assert.deepEqual(a.towers.map(t => [t.plotId, t.form, t.lines]).sort(), [['C', 'frost', 0], ['D', 'siege', 1]].map(r => r[0] === 'C' ? [...r.slice(0, 2), a.towers.find(t => t.plotId === 'C').lines] : r));
   assert.equal(again.retryPoint().wave, 3); assert.ok(a.wave.nextIn >= 19.9);
   assert.throws(() => createSim({ campaign: 'v5', stage: 2, seed: 3, resume: data }), /badSave/);
+});
+test('v5 다시의 자리: 놈들이 남은 채 틈이 시작하면 들판이 빌 때 적고, 곳간은 그때 그대로다', () => {
+  const sim = start({ waves: blank({ 2: [g('raccoon', 2, { hpScale: 900 })] }) }), s = sim.state; toWave(sim, 2, kill);
+  until(sim, 'breather', 60, away); assert.ok(s.enemies.length > 0); assert.equal(sim.retryPoint(), null); s.barn.hp = 41;
+  for (const e of s.enemies) e.hp = 0.01; const spent = s.wave.nextIn; run(sim, 4, kill); assert.equal(s.enemies.length, 0); assert.ok(s.wave.nextIn < spent);
+  const point = sim.retryPoint(); assert.equal(point.wave, 3); assert.equal(point.data.barn.hp, s.barn.hp);
+  const a = createSim({ campaign: 'v5', stage: 1, seed: 3, resume: JSON.parse(JSON.stringify(point.data)) }).state; assert.equal(a.barn.hp, s.barn.hp);
+  // 끝내 못 비우고 다음 웨이브가 오면 앞의 자리가 남는다.
+  const late = start({ waves: blank({ 4: [g('raccoon', 2, { hpScale: 900 })] }) }); toWave(late, 4, kill); assert.equal(late.retryPoint().wave, 3); toWave(late, 5, away); assert.equal(late.retryPoint().wave, 3);
+});
+test('v5 다시의 자리: 아직 안 고른 카드는 다시 해도 또 묻는다', () => {
+  const sim = start({ stage: 4, waves: blank({ 4: [g('raccoon', 1, { hpScale: 900 })] }) }), s = sim.state; toWave(sim, 4, kill); until(sim, 'riskOffer', 60, away); assert.ok(s.enemies.length); for (const e of s.enemies) e.hp = 0.01; run(sim, 3, kill); assert.equal(s.set.state, 'choose');
+  const point = sim.retryPoint(); assert.equal(point.wave, 5); const again = createSim({ campaign: 'v5', stage: 4, seed: 3, resume: JSON.parse(JSON.stringify(point.data)) }); again.step(1 / 30); assert.equal(again.state.risk?.kind, 'pines');
+});
+test('v5 울타리의 진 까닭은 받히거나 뚫렸을 때만, 울타리에 닿는 초소로 센다', () => {
+  const lose = (state, plots) => { const sim = start({ waves: blank({ 1: [g('mouse', 40, { hpScale: 900, interval: 0.5 })] }) }), s = sim.state; for (const [p, f] of plots) build(sim, p, f); s.set.state = state; s.barn.hp = 4; sim.cmd({ type: 'callWave' }); for (let i = 0; i < 9000 && s.phase !== 'lost'; i++) { away(s); for (const t of s.towers) t.stunned = 9; s.set.state = state; sim.step(1 / 30); } assert.equal(s.phase, 'lost'); return s.loss.line; };
+  assert.equal(lose('whole', []), null); assert.equal(lose('crack', []), null); assert.match(lose('hit1', []), /없었다/); assert.match(lose('broken', [['P', 'sling'], ['C', 'scarecrow']]), /하나뿐/);
+});
+test('v5 첫 판: 처음 두 웨이브는 마지막 놈이 나올 때 보수의 한 몫을 먼저 준다. 합은 같다', () => {
+  const sim = createSim({ campaign: 'v5', stage: 1, seed: 3 }), s = sim.state, got = {}; sim.cmd({ type: 'skipIntro' });
+  for (let i = 0; i < 9000 && s.wave.latestIndex < 3; i++) { kill(s); for (const e of s.enemies) e.hp = Math.min(e.hp, 0.01); sim.cmd({ type: 'callWave' }); sim.step(1 / 30); for (const e of sim.drainEvents()) if (e.type === 'waveSpawned' || e.type === 'waveClear') (got[e.globalIndex] ??= []).push([e.type, e.bonus]); }
+  for (const n of [1, 2]) { const { pay, soon } = V5_STAGES[0].data.WAVES[0][n - 1]; assert.ok(soon >= 90 && soon <= pay / 2); assert.deepEqual(got[n], [['waveSpawned', soon], ['waveClear', pay - soon]]); }
+  assert.ok(V5_STAGES.flatMap(x => x.data.WAVES[0].map((w, i) => [x.id, i + 1, w.soon])).every(([stage, n, soon]) => !soon || (stage === 1 && n <= 2)));
+});
+test('v5 꿀단지는 길 위에 떨어진다', () => {
+  const sim = start({ waves: { 1: [g('mouse', 1, { delay: 60 })] } }), s = sim.state; sim.cmd({ type: 'callWave' }); put(sim, 3.4, -13); run(sim, 0.5); s.hero.honeyCd = 0; assert.deepEqual(sim.cmd({ type: 'honey' }), { ok: true });
+  const q = s.pools.at(-1), road = V5_STAGES[0].data.MAP.paths[0].points, gap = Math.min(...road.slice(1).map(([bx, bz], i) => { const [ax, az] = road[i], len = (bx - ax) ** 2 + (bz - az) ** 2, t = Math.max(0, Math.min(1, ((q.x - ax) * (bx - ax) + (q.z - az) * (bz - az)) / len)); return Math.hypot(ax + t * (bx - ax) - q.x, az + t * (bz - az) - q.z); }));
+  assert.ok(gap < 1e-6); assert.ok(Math.hypot(q.x - s.hero.x, q.z - s.hero.z) > 1);
 });
 test('v5 다시: 뚫린 울타리와 빈 바위와 종은 그대로 남는다', () => {
   const sim = start({ stage: 2, waves: blank() }), s = sim.state; toWave(sim, 3, kill); run(sim, 0.1, away); stand(sim, 'O', 1.5); assert.deepEqual(sim.cmd({ type: 'roll' }), { ok: true }); run(sim, 3, away); s.bellUsed = true; toWave(sim, 4, kill); until(sim, 'breather', 60, kill);

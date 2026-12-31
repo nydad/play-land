@@ -15,7 +15,7 @@ const ROWS = {
     job: '빠른 적을 끊는다', beats: ['fast'], loses: ['swarm', 'armored'],
     base: shot(9, 1.7, 7.2, { crit: 0.04, prey: { fast: 1.7, flying: 1.2 } }),
     forms: {
-      longbow: { name: '장궁', look: 'sniper', target: 'strong', dtype: 'pierce', job: '아주 먼 곳의 튼튼한 놈', beats: ['armored', 'tank'], loses: ['swarm', 'fast'], desc: '느리지만 아주 멀리서 세게 쏜다',
+      longbow: { name: '장궁', look: 'sniper', target: 'strong', dtype: 'pierce', job: '먼 곳의 튼튼한 놈', beats: ['armored', 'tank'], loses: ['swarm', 'fast'], desc: '느리지만 아주 멀리서 세게 쏜다',
         row: shot(70, 0.55, 12.5, { crit: 0.09, prey: { armored: 1.7, elite: 1.4, boss: 1.3 } }) },
       repeater: { name: '연노', look: 'rapid', job: '빠른 적과 새 한 마리', beats: ['fast', 'flying'], loses: ['armored', 'swarm'], desc: '화살 셋을 쉬지 않고 쏟는다',
         row: shot(10.5, 1.5, 7.8, { shots: 3, prey: { fast: 2, flying: 1.9, boss: 1 } }) },
@@ -82,7 +82,7 @@ const ROWS = {
     } },
   shroom: {
     name: '버섯', role: '번개가 땅 위 적 사이를 튄다', kind: 'attack', support: null, air: false, dtype: 'elec', target: 'first', cost: 140,
-    job: '구르는 놈과 여럿을 잇는다', beats: ['fast', 'armored'], loses: ['tank', 'flying'],
+    job: '번개가 여러 놈에게 튄다', beats: ['fast', 'armored'], loses: ['tank', 'flying'],
     base: shot(24, 0.8, 6.3, { chains: 3, jump: 2.6 }),
     forms: {
       storm: { name: '뇌우', look: 'storm', job: '빠른 떼와 구르는 적', beats: ['fast', 'swarm'], loses: ['tank', 'flying'], desc: '번개가 일곱에게 튄다',

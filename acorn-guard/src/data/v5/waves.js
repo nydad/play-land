@@ -3,11 +3,13 @@
 // g(길, 동물, 마릿수, 간격, 첫 놈이 나오는 초). crown은 왕관 쓴 한 마리: 체력 3배, 자루 2배.
 export const g = (path, enemy, count, interval, delay = 0, hpScale = 1, elite = false) => Object.freeze({ enemy, count, interval, delay, path, elite, hpScale });
 export const crown = (path, enemy, delay = 0) => g(path, enemy, 1, 1, delay, 1, true);
+// soon: 그 웨이브의 마지막 놈이 나올 때 pay에서 먼저 주는 몫. 첫 판 처음 두 웨이브에서 셋째 초소를 일찍 세우게 한다.
+const early = (soon, wave) => Object.freeze({ ...wave, soon });
 const w = (pay, ...groups) => Object.freeze({ pay, groups: Object.freeze(groups) });
 
 const S1 = [
-  w(220, g('N', 'mouse', 9, 1.7)),
-  w(240, g('N', 'ant', 22, 0.45), g('N', 'mouse', 5, 1.6, 9)),
+  early(110, w(220, g('N', 'mouse', 9, 1.7))),
+  early(100, w(240, g('N', 'ant', 22, 0.45), g('N', 'mouse', 5, 1.6, 9))),
   w(310, g('N', 'ant', 28, 0.4), g('N', 'weasel', 8, 1.1, 9)),
   w(340, g('N', 'raccoon', 3, 1.8), g('N', 'ant', 24, 0.4, 3), g('N', 'weasel', 9, 0.9, 12), crown('N', 'raccoon', 12)),
   w(260, g('N', 'ant', 44, 0.3), g('N', 'mouse', 10, 1.3, 3), g('N', 'weasel', 8, 0.9, 13)),

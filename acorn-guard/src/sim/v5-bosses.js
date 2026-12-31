@@ -166,8 +166,10 @@ function perchTick(c, e, m, b, a) {
 export function dropCrow(c) {
   for (const hud of c.s.bosses) {
     const e = c.enemyById.get(hud.id), m = e && c.mob.get(e), p = m?.v5?.perch;
-    if (!p?.rock || p.step !== 'sit') continue;
-    const a = V5_BOSSES[e.type];
+    const a = V5_BOSSES[e?.type];
+    // 거의 다 내려왔으면(late초 안) 앉은 것과 같다.
+    if (!p?.rock || !(p.step === 'sit' || (p.step === 'down' && p.t <= a.late + 1e-9))) continue;
+    if (p.step === 'down') { p.step = 'sit'; p.k = 1; groundFlyer(c, e, m, a.fall, 0); bossEvent(c, e, 'perch', 2); }
     p.rock = false; p.y = 0.35; p.t = a.fall; m.grounded = Math.max(m.grounded, a.fall);
     openBoss(c, e, a.fall);
   }

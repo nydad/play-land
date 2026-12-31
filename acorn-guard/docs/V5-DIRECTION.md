@@ -252,7 +252,7 @@ V5.md 위에 한 번 더 짓는 몫이다. V5.md는 버리지 않는다. 숫자�
 
 | 판 | 카드 글 | 규칙 |
 |---|---|---|
-| 1 | `D와 G 터가 무너졌다` | 두 터를 닫는다 |
+| 1 | `터 둘이 무너졌다` | D와 G 두 터를 닫는다 |
 | 2 | `새가 먼저 오고 갑옷이 뒤에 숨는다` | 새 @0, 갑옷 +6초, 같은 길 |
 | 3 | `도둑이 두 배로 빨리 달아난다` | homePace 1.6 → 3.2 |
 | 4 | `한 번 지으면 못 판다` | 팔기 거절. 4초 무르기는 남는다 |
@@ -462,5 +462,7 @@ V5.md §6의 문은 그대로 두고 위를 더한다.
 **도둑** `sackBack {value, spilled, by, left, x, z}`, `e.crown`.
 
 **다시** `sim.retryPoint()` → `{wave, data}` 또는 null. `createSim({campaign:'v5', stage, resume:data})`. 바뀐 판 `createSim({..., vary:k, night:true})`, `s.vary`, `s.night`, `plot.trait = 'water'|'sun'|'stone'`. 짐의 까닭 `s.loss = {top:{enemy,sacks}, line, bossPct?, at:{x,z}}`.
+
+틈이 시작해도 들판이 다 비어야 `retryPoint`가 새로 적힌다. 못 비우면 앞의 자리가 남는다. 곳간은 그때 그대로이고 적어도 30이다. 1판 1·2웨이브는 마지막 놈이 나올 때 보수의 한 몫을 먼저 준다: `waveSpawned {globalIndex, bonus}`, 나머지는 `waveClear {bonus}`.
 
 **연출 문지기** `view.director`: `ask({grade, key, ms, camera?, slow?, dim?, text?})`. 글은 `ui.v5Banner({grade, title, line, tone, ms})`로 넘기고, 문지기가 물린 글은 안 뜬다. 소리는 `audio.play(event, s)`가 같은 이벤트를 저마다 듣는다.

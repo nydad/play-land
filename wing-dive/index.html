@@ -7,8 +7,8 @@
   <meta name="color-scheme" content="dark">
   <title>Wing Dive · 윙다이브</title>
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
-  <link rel="stylesheet" href="ui-39a483c84f29.css">
-<meta name="description" content="협곡을 빠져나와 아치 아래로 급강하하세요. 여덟 지형에서 1인칭과 쿼터뷰로 즐기는 3D 윙슈트 시뮬레이션.">
+  <link rel="stylesheet" href="ui-5de670dc63cf.css">
+<meta name="description" content="협곡과 빌딩을 스치고 사암 동굴로 급강하하세요. 1인칭과 쿼터뷰로 즐기는 윙슈트 시뮬레이션. 구간 도전 3곳과 자유 비행 8곳.">
     <meta property="og:title" content="윙다이브 · WING DIVE">
     <meta property="og:description" content="이륙부터 낙하산 착륙까지, 직접 조종하는 윙슈트 자유 비행">
     <meta property="og:image" content="https://nydad.github.io/play-land/wing-dive/og.jpg">
@@ -55,10 +55,12 @@
             <button data-view="quarter"><i data-icon="perspective"></i>쿼터뷰</button>
           </div>
           <div id="departures">
-            <button class="primary" id="play"><i data-icon="launch"></i><span>비행 시작</span></button>
-            <button id="dive-in"><i data-icon="vault"></i>아치 바로 비행</button>
+            <button class="primary" id="lines"><i data-icon="skim"></i><span>구간 도전</span></button>
+            <button id="play"><i data-icon="launch"></i>자유 비행</button>
           </div>
           <div class="more">
+            <button id="dive-in"><i data-icon="vault"></i>아치 비행</button>
+            <span></span>
             <button id="kits"><i data-icon="suit"></i>슈트 색상</button>
             <span></span>
             <button id="journal"><i data-icon="book"></i>비행 기록</button>
@@ -79,7 +81,7 @@
       <div id="shade"></div>
       <div class="flight-info" id="speedInfo">
         <span class="readout"><b id="velocity">0</b><small>km/h</small></span>
-        <span class="datum"><i data-icon="agl"></i><em id="clearance">1</em> m</span>
+        <span class="datum" id="height-readout"><i data-icon="agl"></i><b id="surface" hidden>간격</b><em id="clearance">1</em> m</span>
         <span id="vsi" class="datum"><i data-icon="descend"></i><em id="sink">0</em> m/s</span>
       </div>
       <div id="heading" aria-hidden="true">
@@ -123,6 +125,26 @@
       <button id="deploy" aria-label="낙하산 전개"><i data-icon="chute"></i><span>전개</span></button>
       <button id="guide" hidden aria-pressed="true"><i data-icon="formation"></i><span id="wingman">선도 비행</span></button>
       <button id="ghost" hidden aria-pressed="false"><i data-icon="watch"></i><span id="ghost-name"></span></button>
+      <button class="tool" id="line-back" data-action="lines" aria-label="구간 선택" data-icon="back"></button>
+      <button id="line-reset" data-action="retry" aria-label="다시 도전"><i data-icon="retry"></i></button>
+      <div id="line-brief" data-no-drag>
+        <div>
+          <div class="line-id"><b id="line-number"></b><span id="line-time"></span></div>
+          <h2 id="line-name"></h2>
+          <p id="line-task"></p>
+          <div id="line-tip"></div>
+          <div class="line-bonus" id="line-bonus" hidden></div>
+        </div>
+        <button class="primary" id="line-start"><i data-icon="launch"></i>도전 시작</button>
+      </div>
+      <div id="line-live">
+        <div class="line-track">
+          <span><b id="line-label-a"></b><em id="line-count-a"></em></span>
+          <span><b id="line-label-b"></b><em id="line-count-b"></em></span>
+        </div>
+        <div id="line-course"><i></i></div>
+        <div id="line-range"></div>
+      </div>
       <div id="takeoff" hidden>
         <div id="ledge">
           <b id="edge-name"></b>
@@ -154,6 +176,6 @@
     <div id="panel" class="layer" hidden role="dialog" aria-modal="true" aria-labelledby="panel-title"></div>
   </main>
   <noscript>윙다이브를 플레이하려면 자바스크립트를 켜 주세요.</noscript>
-  <script src="game-7973ea418845.js"></script>
+  <script src="game-fc1323b32d95.js"></script>
 </body>
 </html>

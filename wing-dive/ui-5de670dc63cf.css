@@ -11,7 +11,7 @@
 }
 @font-face {
   font-family: KR;
-  src: url(assets/kr-8912931e1144.otf) format('opentype');
+  src: url(assets/kr-e720c6277e85.otf) format('opentype');
   font-display: swap;
   font-weight: 400 1000;
 }
@@ -383,14 +383,14 @@ h1 span {
     inset 0 1px 1px #ffded84f,
     0 8px 23px #f3471517;
 }
-#play,
+#lines,
 #jump {
   min-height: 65px;
   font-size: 20px;
   margin-top: 3px;
   letter-spacing: 0.025em;
 }
-#play i[data-icon='launch'],
+#lines i[data-icon='skim'],
 #jump i[data-icon='launch'] {
   width: 23px;
   height: 23px;
@@ -412,7 +412,7 @@ h1 span {
   background: var(--rule);
 }
 .more button {
-  padding: 0 20px;
+  padding: 0 clamp(5px,2vw,13px);
   height: 42px;
   font-size: 13px;
 }
@@ -534,7 +534,7 @@ progress::-webkit-progress-value {
   .point strong {
     font-size: 17px;
   }
-  #play {
+  #lines {
     min-height: 58px;
   }
   .more {
@@ -558,7 +558,7 @@ progress::-webkit-progress-value {
     min-height: 44px;
     padding: 3px;
   }
-  #play {
+  #lines {
     min-height: 52px;
     margin-top: 1px;
   }
@@ -595,12 +595,12 @@ progress::-webkit-progress-value {
   #thumbnail {
     width: 57px;
   }
-  #play {
+  #lines {
     min-height: 51px;
     font-size: 17px;
     margin-top: 1px;
   }
-  #play i[data-icon='launch'] {
+  #lines i[data-icon='skim'] {
     width: 19px;
     height: 19px;
   }
@@ -680,7 +680,7 @@ progress::-webkit-progress-value {
   #choose {
     height: 49px;
   }
-  #play {
+  #lines {
     min-height: 43px;
   }
   .switch button {
@@ -730,13 +730,13 @@ progress::-webkit-progress-value {
   display: flex;
   gap: 9px;
 }
-#departures #play {
+#departures #lines {
   flex: 1;
   gap: 8px;
   padding: 0 10px;
   margin: 0;
 }
-#dive-in {
+#play {
   width: 42%;
   gap: 7px;
   font-size: clamp(13px, 1.15vw, 16px);
@@ -745,16 +745,16 @@ progress::-webkit-progress-value {
   border-radius: 13px;
   color: #f2fffb;
 }
-#dive-in i[data-icon] {
+#play i[data-icon] {
   width: 19px;
   height: 19px;
   color: var(--mint);
 }
-#dive-in:hover {
+#play:hover {
   background: #174053ec;
 }
 @media (max-width: 359px), (max-height: 540px) {
-  #dive-in {
+  #play {
     font-size: 12px;
     gap: 6px;
   }
@@ -3069,5 +3069,526 @@ tr {
   }
   #take-controls:disabled {
     visibility: hidden;
+  }
+}
+
+/* Short proximity flights share the actual stage, cockpit and camera. */
+#title .more button {
+  padding: 0 clamp(6px, 2.65vw, 16px);
+  height: 42px;
+  gap: 6px;
+}
+#title .more i[data-icon] {
+  width: 16px;
+  height: 16px;
+}
+#lines i[data-icon] {
+  width: 23px;
+  height: 23px;
+}
+#play {
+  font-size: clamp(15px, 1.15vw, 17px);
+}
+@media (max-width: 359px), (max-height: 590px) {
+  #title .more button {
+    font-size: 12px;
+    gap: 4px;
+    padding: 0 8px;
+  }
+  #title .more i[data-icon] {
+    width: 15px;
+    height: 15px;
+  }
+  #lines {
+    font-size: 17px;
+  }
+}
+#game:not([data-line]) :is(#line-brief, #line-live, #line-back, #line-reset),
+#game:not([data-state='ready']) :is(#line-brief, #line-back),
+#game:not([data-state='flying']) :is(#line-live, #line-reset),
+#game[data-line] :is(#deploy, #guide, #ghost, #takeoff, #pace, #another, #heading, .telemetry, #take-controls),
+#hud.clean #line-live {
+  display: none;
+}
+#game[data-line='towers'] #nav-gate i[data-icon] {
+  display: none;
+}
+/* Selection */
+.modal.lines {
+  width: min(100%, 900px);
+}
+.line-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.line-tile {
+  position: relative;
+  isolation: isolate;
+  height: clamp(208px, 42vh, 376px);
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  display: flex;
+  align-items: flex-end;
+  text-align: left;
+  justify-content: space-between;
+  padding: clamp(16px, 2vw, 23px);
+  text-shadow: 0 1px 4px #0007;
+}
+.line-tile img,
+.line-tile::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.line-tile::after {
+  content: '';
+  background: linear-gradient(0deg, #020c18ed 1%, #04162694 40%, #04162600 78%);
+}
+.line-tile strong {
+  display: block;
+  letter-spacing: -0.04em;
+  margin: 7px 0;
+  font-size: clamp(20px, 2vw, 27px);
+  line-height: 1.2;
+}
+.line-tile small,
+.line-id {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--mint);
+  letter-spacing: 0.025em;
+}
+.line-tile span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  color: #eef7ff;
+}
+.line-tile span svg,
+.line-marks svg {
+  width: 16px;
+  height: 16px;
+  color: var(--mint);
+  vertical-align: middle;
+}
+.line-tile > svg {
+  width: 20px;
+  height: 20px;
+  margin-bottom: 28px;
+}
+.line-tile:is(:focus-visible, :hover) {
+  border-color: var(--mint);
+  outline-offset: -3px;
+}
+@media (max-width: 705px) and (orientation: portrait) {
+  .line-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .line-tile {
+    height: clamp(104px, 20vh, 167px);
+    align-items: center;
+  }
+  .line-tile::after {
+    background: linear-gradient(90deg, #02101be8, #06152885 53%, #05142018 86%);
+  }
+  .line-tile > svg {
+    margin-bottom: 0;
+    filter: drop-shadow(0 1px 2px #071622);
+  }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .line-tile {
+    height: clamp(131px, 59vh, 220px);
+    padding: 11px;
+  }
+  .line-tile > svg {
+    display: none;
+  }
+  .line-grid {
+    gap: 8px;
+  }
+}
+/* The briefing leaves the flight itself visible. */
+#line-back {
+  position: absolute;
+  left: max(env(safe-area-inset-left), var(--inset));
+  top: var(--pad);
+}
+#line-brief {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: var(--bottom);
+  width: min(calc(100% - var(--left) - var(--right)), 430px);
+  display: grid;
+  gap: 12px;
+  word-break: keep-all;
+}
+#line-brief > div {
+  background: linear-gradient(110deg, #061524ed, #0b1927ce);
+  border: 1px solid #dfebff3d;
+  border-radius: 16px;
+  padding: 20px 22px;
+  box-shadow: 0 8px 22px #020a182d;
+}
+.line-id,
+.line-score {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.line-id span,
+.line-score small {
+  margin-left: auto;
+  color: #d8e4ee;
+}
+#line-name {
+  font-size: clamp(23px, 3.4vh, 30px);
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+  margin: 5px 0 8px;
+}
+#line-task {
+  font-size: 15px;
+  line-height: 1.57;
+  margin: 0;
+  color: #f3f6fb;
+}
+#line-tip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--mint);
+  font-size: 14px;
+  margin-top: 12px;
+}
+#line-tip svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+#line-start {
+  height: 58px;
+  gap: 9px;
+  font-size: 18px;
+}
+#line-start i[data-icon] {
+  width: 22px;
+  height: 22px;
+}
+@media (max-height: 650px), (max-width: 368px) {
+  #line-brief {
+    gap: 8px;
+    bottom: var(--base);
+  }
+  #line-brief > div {
+    padding: 13px 15px;
+  }
+  #line-task {
+    font-size: 13px;
+  }
+  #line-tip {
+    font-size: 12px;
+    margin-top: 8px;
+  }
+  #line-start {
+    height: 47px;
+    font-size: 16px;
+  }
+}
+@media (max-height: 590px) and (orientation: landscape) {
+  #line-brief {
+    left: max(var(--inset), env(safe-area-inset-left));
+    transform: none;
+    width: min(340px, 46vw);
+  }
+  #line-name {
+    font-size: 21px;
+    margin: 3px 0 5px;
+  }
+}
+/* A split display. Show metres scored on each surface and a real-time
+   distance to the nearest surface while passing it. */
+#line-live {
+  position: absolute;
+  top: var(--pad);
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.line-track {
+  display: flex;
+  align-items: center;
+  background: #041827c9;
+  border-radius: 10px 10px 0 0;
+  overflow: hidden;
+}
+.line-track span {
+  min-width: 131px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 12px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.line-track span + span {
+  border-left: 1px solid var(--rule);
+}
+.line-track b {
+  font-size: 12px;
+  color: #cee4ee;
+}
+.line-track em {
+  font-size: 15px;
+  font-weight: 800;
+  font-style: normal;
+}
+.line-track .hit {
+  background: #0a564fe0;
+}
+.line-track .hit em,
+.line-track .hit b {
+  color: #9affe3;
+}
+#line-course {
+  height: 3px;
+  overflow: hidden;
+  background: #013442a6;
+}
+#line-course i {
+  height: 100%;
+  width: 100%;
+  display: block;
+  transform-origin: left;
+  background: var(--mint);
+}
+#line-range {
+  display: inline-block;
+  min-width: 74px;
+  color: white;
+  background: #031722a8;
+  border-radius: 0 0 8px 8px;
+  padding: 3px 10px 4px;
+  font-size: 13px;
+}
+#line-range.close {
+  background: #453318de;
+  color: #fff3a4;
+}
+#line-reset {
+  position: absolute;
+  width: 59px;
+  height: 59px;
+  right: max(env(safe-area-inset-right), 5.1vw);
+  bottom: max(var(--base), clamp(46px, 9vh, 88px));
+  background: #07233291;
+  border: 1px solid #effaff80;
+  border-radius: 50%;
+}
+#line-reset i[data-icon] {
+  width: 24px;
+  height: 24px;
+}
+@media (max-width: 730px), (max-height: 520px) {
+  .line-track span {
+    padding: 6px 8px;
+    font-size: 11px;
+    min-width: 111px;
+    gap: 5px;
+  }
+  .line-track b {
+    font-size: 11px;
+  }
+  .line-track em {
+    font-size: 13px;
+  }
+  #line-range {
+    font-size: 12px;
+  }
+  #line-reset {
+    width: 50px;
+    height: 50px;
+  }
+}
+@media (max-width: 590px) {
+  #line-live {
+    top: calc(var(--pad) + 67px);
+  }
+  #line-reset {
+    right: 9vw;
+    bottom: max(calc(var(--base) + 75px), 17vh);
+  }
+  #game[data-line] #meter {
+    top: calc(var(--pad) + 122px);
+  }
+}
+/* Reports */
+#game[data-line] .modal:is(.results, .pause) {
+  width: min(100%, 460px);
+}
+#game[data-line] .modal:is(.results, .pause) p {
+  color: #d6e4ed;
+  font-size: 14px;
+  margin: 14px 0;
+}
+#game[data-line] .modal:is(.results, .pause) header {
+  margin-bottom: 9px;
+}
+.line-score {
+  font-weight: 800;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.line-score strong {
+  font-size: 42px;
+  line-height: 1.17;
+  letter-spacing: -0.04em;
+}
+.line-score small {
+  font-weight: 600;
+  font-size: 14px;
+}
+#line-result[data-win='true'] .line-score strong {
+  color: var(--mint);
+}
+.line-marks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.line-marks div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 14px;
+  background: #edf4ff0d;
+}
+.line-marks span {
+  color: #bed0db;
+  font-size: 12px;
+}
+.line-marks b {
+  font-size: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.line-links {
+  display: flex;
+  justify-content: space-around;
+  gap: 5px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--rule);
+  padding-top: 8px;
+}
+#game[data-line] .line-links button {
+  padding: 0 5px;
+  border: 0;
+  height: 42px;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 13px;
+  background: none;
+  min-height: 42px;
+  color: #c7dfeb;
+}
+#game[data-line] .line-links button:hover {
+  color: white;
+}
+.line-links svg {
+  height: 16px;
+  width: 16px;
+}
+#game[data-line] .modal footer {
+  margin-top: 9px;
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  #game[data-line] .modal:is(.results, .pause) {
+    width: min(100%, 650px);
+  }
+  .line-marks {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .line-marks div {
+    padding: 6px 8px;
+  }
+  .line-marks b {
+    font-size: 15px;
+  }
+  .line-score strong {
+    font-size: 28px;
+  }
+  #game[data-line] .modal:is(.results, .pause) p {
+    margin: 6px 0;
+  }
+  .line-links {
+    padding-top: 0;
+  }
+  #game[data-line] .modal footer {
+    margin-top: 5px;
+  }
+}
+@media (max-width: 360px) {
+  .line-links svg {
+    display: none;
+  }
+  .line-score strong {
+    font-size: 32px;
+  }
+  .line-score small {
+    font-size: 12px;
+  }
+  .line-marks b {
+    font-size: 16px;
+  }
+}
+
+.line-bonus {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  margin: 8px 0 12px;
+  color: #ffe197;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.line-bonus svg {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+}
+.line-bonus.earned {
+  color: #ffdc81;
+}
+.line-tile .gold,
+.line-tile .gold svg {
+  color: #ffdf7d;
+}
+#line-bonus {
+  margin-bottom: 0;
+}
+#surface {
+  color: #ffe5a6;
+  font-size: 12px;
+}
+@media (max-height: 535px), (max-width: 352px) {
+  .line-bonus {
+    font-size: 12px;
+    margin: 5px 0 7px;
   }
 }

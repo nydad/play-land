@@ -5,6 +5,7 @@ import { ENEMIES, flies } from '../data/enemies.js';
 import { V5_TOWERS, V5_FORMS } from '../data/v5/towers.js';
 import { V5_MATCH, V5_ROLL } from '../data/v5/tuning.js';
 import { stageOf, V5_BREATHERS } from '../data/v5/stages.js';
+import { V5_TRAITS, TRAIT_REACH, V5_NIGHTS, traitsOf, swapsOf, swapWave, nightWave } from '../data/v5/vary.js';
 import { TOWER_ORDER } from '../data/towers.js';
 import { addMoney, earnMoney, bump, dist2, dec, sampleRoute } from './world.js';
 import { towerMemory, plotCoverage, panelDps, auras } from './towers.js';
@@ -13,28 +14,32 @@ import { expectedDps } from './damage-forecast.js';
 import { removeEnemy, turnHome, status } from './enemies.js';
 import { preview, callState } from './waves.js';
 import { charge, lay, launchArc } from './combat.js';
+import { bossFell, freshBosses } from './v5-bosses.js';
 import { openSet, savedSet, shutPlots, setTick, setWave, homeRoad, lateRoad, moved, offerPines, fell } from './v5-set.js';
 
 const NONE = Object.freeze([]);
 const five = n => Math.round(n / 5) * 5;
 
 // ---- 판을 연다 ----
-export function openStage(c, stage) {
+// vary: 0이면 정해진 판, k면 k번째 바뀐 판. 밤은 늘 바뀐 판이다. seed는 그 판을 만든 씨앗이다 (이어서 할 때만 준다).
+export function openStage(c, stage, { vary = 0, night = false, seed = c.s.run.seed } = {}) {
   const s = c.s, links = new Map(s.plots.map(p => [p.id, []]));
   for (const [a, b] of c.data.MAP.links) { links.get(a).push(b); links.get(b).push(a); }
-  c.v5 = { links, still: 0, waveTick: 0, holdAt: null, point: null, ...fresh() };
+  c.v5 = { links, still: 0, waveTick: 0, holdAt: null, point: null, seed, dark: night ? V5_NIGHTS[stage - 1] : null, swaps: NONE, ...freshBosses(), ...fresh() };
   s.stage5 = stage; s.map = c.data.MAP; s.links = c.data.MAP.links; s.risk = null; s.riskDue = []; s.medals = null; s.hero.boost = null; s.bellUsed = false; s.loss = null;
+  s.night = !!night; s.vary = Number.isSafeInteger(vary) && vary > 0 ? vary : s.night ? 1 : 0;
+  if (s.vary) { c.v5.swaps = swapsOf(seed, stage, s.vary); for (const [id, trait] of Object.entries(traitsOf(seed, stage, s.vary))) { const p = c.plotById.get(id); if (p) p.trait = trait; } }
   openSet(c);
 }
 // waves.js chapter(): 판의 터와 길을 연 바로 뒤.
 export function v5Board(c) { shutPlots(c); c.s.wave.breather = false; }
 // 재도전이 되돌리는 것: 어느 웨이브 앞에서 위험을 받았나, 냈던 위험, 메달 셈, 도둑이 가져간 것(took: 종류마다 자루와 곳간, holes: 빠져나간 자리), 굴이 난 뒤 뺏긴 자루, 이어서 하는 판인가.
-const fresh = () => ({ bold: [], offered: [], families: [], peak: 0, lost: 0, caught: 0, took: {}, holes: {}, dug: 0, resumed: false });
+const fresh = () => ({ bold: [], offered: [], peak: 0, high: false, lines: 0, resos: 0, caught: 0, took: {}, holes: {}, dug: 0, resumed: false });
 const KEPT = Object.keys(fresh());
-export const v5Saved = c => ({ stage: c.s.stage5, ...structuredClone(Object.fromEntries(KEPT.map(k => [k, c.v5[k]]))), set: savedSet(c), bell: c.s.bellUsed });
+export const v5Saved = c => ({ stage: c.s.stage5, vary: c.s.vary, night: c.s.night, seed: c.v5.seed, ...structuredClone(Object.fromEntries(KEPT.map(k => [k, c.v5[k]]))), set: savedSet(c), bell: c.s.bellUsed });
 export function v5Restore(c, row, latest) {
-  const { set = null, bell = false, stage, ...rest } = row ?? {}, s = c.s;
-  Object.assign(c.v5, fresh(), structuredClone(rest), { still: 0, waveTick: c.tick, holdAt: null });
+  const { set = null, bell = false, stage, vary, night, seed, ...rest } = row ?? {}, s = c.s;
+  Object.assign(c.v5, fresh(), structuredClone(rest), freshBosses(), { still: 0, waveTick: c.tick, holdAt: null });
   s.risk = null; s.medals = null; s.loss = null; s.hero.boost = null; s.bellUsed = bell;
   openSet(c, set); dues(c, latest);
   const late = lateRoad(c);
@@ -56,9 +61,10 @@ export function refreshLinks(c, quiet = false) {
     const lines = linesOf(c, t.plotId, t.type), asleep = def?.stage === 3 && !lines, was = t.lines;
     if (on !== t.reso) { t.reso = on; if (!quiet) c.emit('resonance', { towerId: t.id, on }); }
     if (lines !== was || asleep !== t.asleep) { t.lines = lines; t.asleep = asleep; if (!quiet && def?.stage === 3) c.emit('lines', { towerId: t.id, lines, asleep }); }
-    if (!v.families.includes(t.type)) v.families.push(t.type);
+    if (def?.stage === 3) v.lines = Math.max(v.lines, lines);
+    if (c.plotById.get(t.plotId).high) v.high = true;
   }
-  v.peak = Math.max(v.peak, s.towers.length);
+  v.peak = Math.max(v.peak, s.towers.length); v.resos = Math.max(v.resos, s.towers.filter(t => t.reso).length);
   c.revision++;
   auras(c);
 }
@@ -76,7 +82,7 @@ const rowOf = (family, form) => form ? V5_FORMS[form].row : V5_TOWERS[family].ba
 export function v5Model(c, family, form, reach, { reso = false, aim = 0, stretch = 0, lines = 0 } = {}) {
   // A1: 산 줄이 없는 완성형은 새 능력과 공명이 쉰다. 줄마다 공격 초소는 피해가, 분수와 허수아비는 박자가 는다.
   const f = V5_TOWERS[family], def = form ? V5_FORMS[form] : null, b = rowOf(family, form), last = def?.stage === 3, awake = last && lines > 0, ab = !last || awake ? def?.ability ?? null : null, on = reso && awake ? def.reso : null;
-  const power = last ? 1 + c.rules.v5.linePower * lines : 1, beat = f.kind === 'support' ? power : 1, hard = f.kind === 'support' ? 1 : power;
+  const power = last ? c.rules.v5.lineBase * (1 + c.rules.v5.linePower * lines) : 1, beat = f.kind === 'support' ? power : 1, hard = f.kind === 'support' ? 1 : power;
   const damage = hard * (b.dmg ?? b.sting ?? b.beam?.base ?? 0), level = def?.stage ?? 1, prey = on?.groundPrey ? { ...b.prey, swarm: on.groundPrey } : b.prey ?? null;
   return {
     id: def?.look ?? null, form, level, reso: on, cap: c.rules.v5.cap[level - 1], dtype: def?.dtype ?? f.dtype, air: f.air || !!on?.air, dmg: damage,
@@ -89,7 +95,8 @@ export function v5Model(c, family, form, reach, { reso = false, aim = 0, stretch
     guard: b.guard ?? 0, cover: b.cover ?? 0, restraw: b.restraw ?? 0, scare: b.scare ?? 0, taunt: b.taunt ?? 0, ring: b.ring ?? 0, dig: b.dig ?? 0, ability: ab,
   };
 }
-const reachAt = (c, plotId) => c.plotById.get(plotId)?.high ? HIGH_GROUND.range : 1;
+// 고지는 모두, 터의 성질(plot.trait)은 맞는 종류만 더 멀리 닿는다.
+const reachAt = (c, plotId, family) => { const p = c.plotById.get(plotId); return (p?.high ? HIGH_GROUND.range : 1) * (V5_TRAITS[p?.trait]?.includes(family) ? TRAIT_REACH : 1); };
 // 이은 공명이 이 새총에게 주는 것: 치명독은 치명, 분신상은 사거리.
 function lent(c, t) {
   let aim = 0, stretch = 0;
@@ -99,7 +106,7 @@ function lent(c, t) {
   }
   return { aim, stretch };
 }
-export const v5TowerModel = (c, t) => v5Model(c, t.type, t.form, reachAt(c, t.plotId), { reso: t.reso, lines: t.lines, ...lent(c, t) });
+export const v5TowerModel = (c, t) => v5Model(c, t.type, t.form, reachAt(c, t.plotId, t.type), { reso: t.reso, lines: t.lines, ...lent(c, t) });
 
 // ---- 물렁한 상성 (§1-5) ----
 const MATCH = new Map(), TAGS = new Map();
@@ -240,7 +247,7 @@ export function v5Info(c, t) {
     resonance: def?.stage === 3 ? { active: t.reso, text: def.resoText, partner: def.partner } : null,
     evolve: nextForms(t).map(d => {
       const cost = d.cost, lines = linesOf(c, p.id, t.type), reason = refusal(c, t, d, cost), ready = d.partner ? kin.some(o => o.type === d.partner && grown(o)) : false;
-      const after = v5Model(c, t.type, d.id, reachAt(c, p.id), { reso: ready, lines, ...lent(c, t) });
+      const after = v5Model(c, t.type, d.id, reachAt(c, p.id, t.type), { reso: ready, lines, ...lent(c, t) });
       // 2단 카드도 완성형과 짝을 미리 말한다.
       const last = d.stage === 3 ? d : Object.values(f.forms).find(x => x.from === d.id);
       return { id: d.id, name: d.name, stage: d.stage, desc: d.desc, job: d.job, beats: [...d.beats], loses: [...d.loses], cost, power: powerOf(c, d, lines), ok: reason === null, reason, partner: last.partner,
@@ -253,7 +260,7 @@ export function v5Info(c, t) {
 export function v5Options(c, plotId, swap) {
   const p = c.plotById.get(plotId), budget = c.s.money + (swap?.invested ?? 0), near = p ? linkRow(c, p.id).filter(l => l.towerId !== null) : NONE;
   return TOWER_ORDER.map(family => {
-    const f = V5_TOWERS[family], cost = buildCost(c, family, swap), copies = copiesOf(c, family, swap), b = v5Model(c, family, null, reachAt(c, plotId)), placement = plotCoverage(c, p, b), forms = Object.values(f.forms).filter(x => x.stage === 3);
+    const f = V5_TOWERS[family], cost = buildCost(c, family, swap), copies = copiesOf(c, family, swap), b = v5Model(c, family, null, reachAt(c, plotId, family)), placement = plotCoverage(c, p, b), forms = Object.values(f.forms).filter(x => x.stage === 3);
     return { family, name: f.name, role: f.role, cost, firstDiscount: copies ? 0 : Math.round((1 - c.rules.v5.copies[0]) * 100) / 100, copies, job: f.job, beats: [...f.beats], loses: [...f.loses],
       affordable: budget >= cost, shortfall: Math.max(0, cost - budget), locked: !p?.open, covers: placement.lanes.length > 0, lanes: [...placement.lanes], placement, range: b.range, high: !!p?.high, air: f.air, traps: b.traps,
       kind: f.kind, support: f.support, strong: [...f.beats], weak: [...f.loses], dps: panelDps(c, family, b), expectedDps: p ? expectedDps(c, p, family, b) : 0,
@@ -285,7 +292,7 @@ export function v5Arrive(c, e) {
   took.sacks++; took.value += Math.min(before, bite);
   bump(s.stats, 'leaks'); bump(s.stats.chapterStats, 'leaks');
   if (e.boss) c.emit('leak', { id: e.id, enemy: e.type, bite, hp: s.barn.hp });
-  else { c.v5.lost++; if (lateRoad(c)) c.v5.dug++; bump(s.stats, 'stolen', bite); c.emit('sackLost', { value: bite, id: e.id, enemy: e.type, x: e.x, z: e.z, hp: s.barn.hp }); }
+  else { if (lateRoad(c)) c.v5.dug++; bump(s.stats, 'stolen', bite); c.emit('sackLost', { value: bite, id: e.id, enemy: e.type, x: e.x, z: e.z, hp: s.barn.hp }); }
   if (e.boss) c.emit('bossLeak', { id: e.id, enemy: e.type, bite, lost: s.barn.hp === 0 });
   low(c, before);
   return true;
@@ -319,7 +326,7 @@ export function v5Caught(c, e, m) {
   c.emit('sackBack', { value, spilled, by: safe ? 'hero' : 'tower', left: Math.max(0, m.route.length - e.d), id: e.id, x: e.x, z: e.z });
   low(c, before);
 }
-export function v5Down(c, e, m, t) { c.emit('bossDown', { id: e.id, enemy: e.type, x: e.x, z: e.z, byTower: t?.id ?? null, byForm: t?.form ?? null, byHero: SAFE.has(m.lastBy) }); }
+export function v5Down(c, e, m, t) { const reward = bossFell(c, e); c.emit('bossDown', { id: e.id, enemy: e.type, x: e.x, z: e.z, byTower: t?.id ?? null, byForm: t?.form ?? null, byHero: SAFE.has(m.lastBy), ...(reward && { reward }) }); }
 // A7 땅속 놈을 끌어올린다: 종소리, 박격포와 공성포의 착탄, 꿀단지. 우두머리는 아니다.
 export function v5Surface(c, e, time = c.rules.v5.surface) {
   if (e.boss) return;
@@ -376,8 +383,9 @@ export function pickRisk(c, cmd) {
 const SPECS = new WeakMap();
 // 이 웨이브가 부르는 무리: 두 웨이브 앞에서 받은 위험이 있으면 그만큼 더, 소나무로 막은 길은 북쪽으로. 같은 판에서는 늘 같은 물건이다 (waves.js scheduledGroups).
 export function v5Wave(c, index) {
-  const base = c.data.WAVES[0][index - 1];
-  if (!base || !c.v5) return base;
+  const day = c.v5?.swaps.includes(index) ? swapWave(c.s.stage5, index) : c.data.WAVES[0][index - 1];
+  if (!day || !c.v5) return day;
+  const base = nightWave(day, c.v5.dark);
   const r = c.v5.bold.map(w => riskAt(c, w)).find(x => x?.due === index), side = c.s?.set?.side ?? null;
   if (!r && !side) return base;
   const key = c.s.stage5 + (r ? '!' : '.') + (side ?? '');
@@ -417,6 +425,9 @@ export function v5Tick(c) {
     e.openT = dec(e.openT, DT); c.mob.get(e).hold = e.openT ? 2 * DT : 0;
   }
   if (s.phase === 'chapterClear') return;
+  // E2: 첫 판은 둘째 초소가 서면 곧 시작한다.
+  const { hurry } = stageOf(s.stage5);
+  if (hurry && s.phase === 'build' && s.phaseT > hurry && s.towers.length >= 2) s.phaseT = s.wave.nextIn = hurry;
   setTick(c);
   if (v.holdAt !== null && c.tick - v.holdAt >= Math.round(rule.holdMax / DT)) breather(c);
   offerRisk(c);
@@ -462,15 +473,15 @@ export function v5Called(c) {
 // 부른 웨이브가 시작한다: 답하지 않은 위험은 그대로 간 것이다.
 export function v5WaveStart(c) {
   const v = c.v5, w = c.s.wave;
-  c.s.risk = null; w.breather = false; v.holdAt = null; v.waveTick = c.tick;
+  c.s.risk = null; w.breather = false; Object.assign(v, freshBosses()); v.holdAt = null; v.waveTick = c.tick;
   c.s.riskDue = c.s.riskDue.filter(r => r.wave > w.next);
   setWave(c);
 }
 
-// ---- 메달 (§3) ----
+// ---- 메달 (§3, D4): 한 판에서 한 번이라도 이룬 것이면 된다 ----
 export function v5Medals(c) {
-  const s = c.s, v = c.v5, done = s.towers.filter(t => t.level === 3);
-  const special = { noCannon: !v.families.includes('cannon'), sixTowers: v.peak <= 6, noSack: v.lost === 0, fourFinales: done.length >= 4, twoResonances: done.filter(t => t.reso).length >= 2 }[stageOf(s.stage5).special.id];
+  const s = c.s, v = c.v5;
+  const special = { threeLines: v.lines >= 3, sixTowers: v.peak <= 6, fiveCatches: v.caught >= 5, noHigh: !v.high, threeResonances: v.resos >= 3 }[stageOf(s.stage5).special.id];
   s.medals = { clear: true, barn: !v.resumed && s.barn.hp >= 0.8 * s.barn.maxHp, special: !v.resumed && special };
   return s.medals;
 }

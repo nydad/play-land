@@ -512,6 +512,7 @@ export function padCommand(c,cmd) {
     return;
   }
   if (cmd.type === 'sell') {
+    if (c.v5?.dark?.sells===false && !(t.level===1 && t.buildT<c.rules.v5.undo)) return 'night';   // 5.0.0 넷째 판의 밤
     const refund = refundFor(c,t,p), w=c.s.wave;
     // 3.7.0: a sale the zone's window paid in full counts against it (a resting tower's never does: it always sells whole).
     if (!towerIdle(c,t) && zoneWindow(c)) c.zoneSells={at:w.next,gen:c.s.gen,n:(c.zoneSells?.at===w.next && c.zoneSells.gen===c.s.gen ? c.zoneSells.n : 0)+1};

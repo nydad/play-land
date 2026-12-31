@@ -1,8 +1,8 @@
 // 5.0.0 다섯 판의 웨이브 일곱씩 (docs/V5-DIRECTION.md B의 대본). 체력은 V5_RULES.hp × 판의 hp × 웨이브마다 오르는 몫(V5_RULES.rise) × hpScale.
 // 셋째 웨이브부터는 한 위협이 체력의 60%를 넘지 않는다 (tests/v5-data.test.mjs). pay: 그 웨이브를 다 막으면 받는 도토리.
 // g(길, 동물, 마릿수, 간격, 첫 놈이 나오는 초). crown은 왕관 쓴 한 마리: 체력 3배, 자루 2배.
-const g = (path, enemy, count, interval, delay = 0, hpScale = 1, elite = false) => Object.freeze({ enemy, count, interval, delay, path, elite, hpScale });
-const crown = (path, enemy, delay = 0) => g(path, enemy, 1, 1, delay, 1, true);
+export const g = (path, enemy, count, interval, delay = 0, hpScale = 1, elite = false) => Object.freeze({ enemy, count, interval, delay, path, elite, hpScale });
+export const crown = (path, enemy, delay = 0) => g(path, enemy, 1, 1, delay, 1, true);
 const w = (pay, ...groups) => Object.freeze({ pay, groups: Object.freeze(groups) });
 
 const S1 = [

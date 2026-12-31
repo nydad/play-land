@@ -643,7 +643,7 @@ export function complete(c) {
   if (s.chapter<c.data.CHAPTERS.length || c.rules.hoard || c.rules.v5) {
     // 3.2.0: the hero's look at the stage's opening (its checkpoint's level) and now, so the result screen can say what the stage gave.
     const opened=c.cp.chapter?.chapter===s.chapter ? stageFor(c.cp.chapter.hero.level) : s.hero.stage??0;
-    c.emit('chapterClear',{chapter:s.chapter,time,stats:clone(s.stats.chapterStats),vacuumed,hero:{from:opened,to:s.hero.stage??0},...(c.rules.v5 && {stage:s.stage5,medals:v5Medals(c),barn:s.barn.hp})});
+    c.emit('chapterClear',{chapter:s.chapter,time,stats:clone(s.stats.chapterStats),vacuumed,hero:{from:opened,to:s.hero.stage??0},...(c.rules.v5 && {stage:s.stage5,medals:v5Medals(c),barn:s.barn.hp,vary:s.vary,night:s.night,resumed:c.v5.resumed})});
   }
   return true;
 }

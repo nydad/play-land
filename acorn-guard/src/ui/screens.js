@@ -172,13 +172,11 @@ export function makeScreens(overlay, game, api) {
   function displayLogo() {
     const brand=el('div','ag-brand');
     const fallback=el('h1','ag-logo');
-    // 4.0.0 도토리 수비대 2: the fallback title wears the logo's '2' badge after 수비대.
-    const name=el('b','','수비대');name.append(el('i','ag-logo-two','2'));
-    fallback.append(art('acorn'),el('span','','도토리'),name);
+    fallback.append(art('acorn'),el('span','','도토리'),el('b','','수비대'));
     brand.append(fallback);
     if(logo) {
       const img=el('img','ag-logo-img');
-      img.alt='도토리 수비대 2';img.hidden=true;
+      img.alt='도토리 수비대';img.hidden=true;
       img.onload=()=>{fallback.hidden=true;img.hidden=false;};
       img.onerror=()=>{fallback.hidden=false;img.hidden=true;};
       img.src=logo;brand.append(img);
@@ -191,7 +189,7 @@ export function makeScreens(overlay, game, api) {
   // with a small 처음부터 다시. The endless forest follows (or the line that says how it opens), then 1부 behind '지난 이야기 · 겨울 곳간' (the primary
   // button while 2부 waits and 1부 is not won), then the small ones.
   function title() {
-    open('title','도토리 수비대 2');
+    open('title','도토리 수비대');
     panel.append(displayLogo());
     if (titleNotice) panel.append(el('p','ag-story',titleNotice));
     const spring=titleData?.spring,waiting=!!spring?.waiting;

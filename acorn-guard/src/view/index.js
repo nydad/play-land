@@ -305,7 +305,6 @@ export function createView(canvas, options = {}) {
   }
   function warmChapter(s) {
     clearTimeout(warmTimer);
-    if (rulesOf(s).v5) { warmBoard(s); return; }
     if (s.phase !== 'chapterIntro') return;
     const jobs = [];
     for (const boss of rulesOf(s).data.CHAPTERS[s.chapter - 1]?.bosses ?? []) jobs.push(['makeBoss', boss]);
@@ -376,6 +375,8 @@ export function createView(canvas, options = {}) {
     locations.clear();
     bossIds.clear();
     if (s.phase === 'victory') startFinale();
+    // A run picked up again (a retry, a saved wave) opens with no `chapterStart`, and the v5 staging answers that event itself.
+    if (rulesOf(s)?.v5) warmBoard(s);
   }
   function startFinale() {
     camera.overview = false;

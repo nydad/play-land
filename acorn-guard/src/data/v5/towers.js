@@ -2,6 +2,7 @@
 //   look    1부 갈래 id. 발사체·효과·전달 방식이 그것을 따라간다 (sim/combat.js가 b.id로 가른다).
 //   prey    { 특징: 배수 }. swarm fast(=구르지 않는) rolling armored flying hidden healer elite boss. 맞는 것 가운데 큰 하나만 센다.
 //   ability 완성형의 새 능력 (sim/awaken.js가 아는 꼴). reso: 짝이 이어져 있을 때 하나 더 (sim/v5.js).
+import { V5_RULES } from './tuning.js';
 const freeze = Object.freeze;
 const shot = (dmg, rate, range, extra = {}) => ({ dmg, rate, range, ...extra });
 const wave = (pulse, dmg, range, extra = {}) => ({ pulse, dmg, range, ...extra });
@@ -105,7 +106,7 @@ const ROWS = {
       sunlance: { name: '태양창', from: 'lens', partner: 'scarecrow', desc: '대상을 바꿔도 열이 남는다', resoText: '표식 걸린 놈에게는 열이 안 식는다',
         row: light(44, 7.5, 2.4, 1, 8.8, { prey: { boss: 1.25, elite: 1.05 } }), ability: { id: 'focus', keep: 0.6, pierce: 0, share: 0, heat: 1 }, reso: { keepMarked: true } },
       spectrum: { name: '칠색광', from: 'prism', partner: 'hive', desc: '잡을 때마다 5초 동안 빛이 한 갈래 는다', resoText: '독 든 적에게 +25%',
-        row: light(44, 3, 1.3, 3, 8.4, { prey: { armored: 1.35, flying: 1.5, boss: 0.7 } }), ability: { id: 'rainbow', kill: true, max: 4, time: 5 }, reso: { venomed: 0.25 } },
+        row: light(41, 3, 1.3, 3, 8.4, { prey: { armored: 1.35, flying: 1.5, boss: 0.55 } }), ability: { id: 'rainbow', kill: true, max: 4, time: 5 }, reso: { venomed: 0.25 } },
     } },
   dandelion: {
     name: '민들레', role: '하늘에서 터진다. 새부터 노린다', kind: 'attack', support: null, air: true, dtype: 'phys', target: 'first', cost: 110,
@@ -127,13 +128,13 @@ const ROWS = {
     base: wave(2.2, 4, 5.4, { guard: 5.5, cover: 2, restraw: 14, scare: 0.15 }),
     forms: {
       sentinel: { name: '파수상', look: 'decoy', job: '우두머리의 기술을 넷 몫까지 대신 받는다', beats: ['tank'], loses: ['swarm'], desc: '속은 우두머리는 30% 더 아프다',
-        row: wave(1.8, 9, 7.2, { guard: 9, cover: 4, restraw: 10.7, scare: 0.28, taunt: 0.65, prey: { boss: 2 } }) },
+        row: wave(1.8, 6, 7.2, { guard: 9, cover: 4, restraw: 10.7, scare: 0.28, taunt: 0.65, prey: { boss: 2 } }) },
       chime: { name: '풍경', look: 'chime', job: '멈춘 초소를 깨우고 넓게 표식을 남긴다', beats: ['swarm'], loses: ['armored'], desc: '소리가 닿는 초소는 곧 깨어난다',
-        row: wave(1.6, 5, 7.6, { guard: 6.5, cover: 2, restraw: 12, scare: 0.15, ring: 7.5, dig: 3 }) },
+        row: wave(1.6, 5, 7.6, { guard: 6.5, cover: 2, restraw: 12, scare: 0.24, ring: 7.5, dig: 3 }) },
       twin: { name: '분신상', from: 'sentinel', partner: 'sling', desc: '웨이브의 첫 기술은 쓰러지지 않고 받는다', resoText: '이어진 새총 사거리 +20%',
         row: wave(1.8, 34, 6.6, { guard: 10, cover: 5, restraw: 10.7, scare: 0.3, taunt: 0.6, prey: { boss: 2 } }), ability: { id: 'strawTwin', twins: 1, tauntTime: 6 }, reso: { sling: 0.2 } },
       belfry: { name: '종루', from: 'chime', partner: 'shroom', desc: '깨어난 초소가 4초 동안 25% 빨라진다', resoText: '네 번째 종소리마다 0.3초 멈춘다',
-        row: wave(1.4, 22, 8.6, { guard: 7, cover: 3, restraw: 11, scare: 0.2, ring: 11, dig: 4 }), ability: { id: 'bellCheer', haste: 1.25, time: 4 }, reso: { stunEvery: 4, stun: 0.3 } },
+        row: wave(1.4, 22, 8.6, { guard: 7, cover: 3, restraw: 11, scare: 0.26, ring: 11, dig: 4 }), ability: { id: 'bellCheer', haste: 1.25, time: 4 }, reso: { stunEvery: 4, stun: 0.3 } },
     } },
 };
 const cost = (base, mul) => Math.round(base * mul / 5) * 5;
@@ -142,7 +143,7 @@ function family(id, f) {
   for (const [fid, row] of Object.entries(f.forms)) {
     const from = row.from ?? null, up = from ? f.forms[from] : null, stage = from ? 3 : 2;
     forms[fid] = freeze({ id: fid, family: id, stage, from, name: row.name, desc: row.desc, look: row.look ?? up.look, dtype: row.dtype ?? up?.dtype ?? f.dtype, air: row.air ?? f.air,
-      target: row.target ?? up?.target ?? null, job: row.job ?? up.job, beats: freeze(row.beats ?? up.beats), loses: freeze(row.loses ?? up.loses), cost: cost(f.cost, stage === 2 ? 1.6 : 4.4),
+      target: row.target ?? up?.target ?? null, job: row.job ?? up.job, beats: freeze(row.beats ?? up.beats), loses: freeze(row.loses ?? up.loses), cost: cost(f.cost, V5_RULES.stages[stage - 1]),
       partner: row.partner ?? null, resoText: row.resoText ?? '', reso: row.reso ? freeze(row.reso) : null, ability: row.ability ? freeze({ tier: 1, ...row.ability }) : null, row: freeze(row.row) });
   }
   return freeze({ family: id, name: f.name, role: f.role, kind: f.kind, support: f.support, air: f.air, dtype: f.dtype, target: f.target, baseCost: f.cost, job: f.job,

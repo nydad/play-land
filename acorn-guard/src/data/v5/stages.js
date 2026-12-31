@@ -29,7 +29,7 @@ const ROWS = [
     intro: '길은 하나, 굽이는 둘이다. 첫 굽이의 울타리가 낡았다. 이어진 터에 다른 초소를 세우면 끝까지 진화한다.', clear: '첫 고비를 넘겼다. 능선 쪽에서 연기가 오른다.',
     special: freeze({ id: 'threeLines', text: '완성형 하나에 줄 셋을 잇는다' }),
     risks: [risk(3, '5웨이브에 까마귀 열한 마리가 더 온다', extra('N', 'crow', 11, 1.1, 6)), risk(5, '7웨이브에 달팽이 일곱이 더 온다', extra('N', 'snail', 7, 2, 8))] },
-  { name: '두 갈래 능선', question: '두 길이 가운데서 스쳐 간다. 둘을 다 보는 터가 귀하다', hp: 4.4, boss: 2.15, curve: [0.87, 0.92, 0.74, 0.7, 1.05, 1.18, 2.42], ult: 6500, money: 420, bosses: ['crowking'], threats: ['armored', 'flying'],
+  { name: '두 갈래 능선', question: '두 길이 가운데서 스쳐 간다. 둘을 다 보는 터가 귀하다', hp: 4.4, boss: 2.15, curve: [0.87, 0.92, 0.74, 0.7, 1.05, 1.18, 2.52], ult: 6500, money: 420, bosses: ['crowking'], threats: ['armored', 'flying'],
     intro: '두 길이 가운데서 스쳐 간다. 갑옷은 땅으로, 새는 하늘로 온다. 가운데 바위는 한 번 굴릴 수 있다.', clear: '능선이 조용해졌다. 늪에서 땅 파는 소리가 난다.',
     special: freeze({ id: 'sixTowers', text: '초소를 여섯까지만 세운다' }),
     risks: [risk(3, '5웨이브에 서쪽에서 족제비 열여덟이 더 온다', extra('W', 'weasel', 18, 0.8, 8)), risk(5, '7웨이브에 동쪽에서 두더지 열넷이 더 온다', extra('E', 'mole', 14, 0.9, 14))] },

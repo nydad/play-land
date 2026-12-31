@@ -10,8 +10,8 @@ const freeze = Object.freeze, round = n => Math.round(n * 1000) / 1000;
 
 // from: 첫 웨이브. loop: 돌려 쓰는 틀. many·big: 웨이브마다 느는 작은 놈의 수와 큰 놈의 체력. tough: every 웨이브마다 작은 놈의 체력. stage: 판마다 큰 놈의 체력에, boss: 우두머리의 체력에 곱하는 몫. 다섯 판이 비슷한 데서 끝나게 맞춘다. bite: 우두머리가 무는 곳간의 꼭대기 (한 번 놓쳐도 끝나지 않는다).
 // rest: 숨 돌리는 틈(초), count: 그 밖의 웨이브 앞(초), gift: 그때 주는 도토리, gap: 틈 사이의 웨이브. pay·coins: 웨이브 값의 꼭대기, 작은 놈 도토리의 몫. need: 10레벨부터 드는 점수 (판 점수 합의 몫).
-export const CLIMB = freeze({ from: 8, loop: freeze([3, 4, 5, 6]), many: 1.08, cap: 240, big: 1.24, tough: freeze({ every: 5, mul: 1.5 }), stage: freeze([0.85, 1.7, 1.6, 0.88, 0.85]), boss: freeze([0.35, 1, 1, 0.42, 0.75]),
-  bossEvery: 5, bite: 60, count: 6, escort: 0.5, gap: 3, rest: 12, gift: 60, pay: 160, coins: 0.5, slots: 8, yard: 30, need: freeze([1.1, 0.16, 0.05]) });
+export const CLIMB = freeze({ from: 8, loop: freeze([3, 4, 5, 6]), many: 1.08, cap: 240, big: 1.24, tough: freeze({ every: 5, mul: 1.5 }), stage: freeze([0.97, 1.75, 1.75, 0.86, 0.85]), boss: freeze([0.2, 0.75, 0.8, 0.3, 0.6]),
+  bossEvery: 5, bite: 45, count: 6, escort: 0.3, gap: 3, rest: 12, gift: 60, pay: 160, coins: 0.5, slots: 8, yard: 30, need: freeze([1.1, 0.16, 0.05]) });
 // 세 웨이브마다 바뀌는 규칙. pace: 도둑이 돌아가는 걸음, sack: 자루마다 더.
 export const CLIMB_TWISTS = freeze({
   birds: freeze({ name: '새가 먼저 온다', late: 6 }), thieves: freeze({ name: '도둑이 빨라진다', pace: 2.4 }), crowns: freeze({ name: '왕관이 셋 더 온다', count: 3 }),

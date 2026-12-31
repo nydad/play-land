@@ -36,9 +36,9 @@ export function rushed(groups) {
 // ---- 5.2.0 밤 사다리와 더 버티기가 웨이브에 더하는 것 (docs/V5-GROWTH.md §2.3, §3) ----
 // 떼를 times배로. 나오는 시간은 같다. cap: 한 무리의 꼭대기.
 export const thicken = (wave, times, cap = Infinity) => freeze({ ...wave, groups: freeze(wave.groups.map(g => herd(g) ? freeze({ ...grown(g, Math.max(g.count, Math.min(cap, Math.round(g.count * times)))), hpScale: g.hpScale }) : g)) });
-// 왕관 쓴 놈 n마리 더: 그 웨이브에서 제일 무거운 무리의 동물이 쓴다. 우두머리와 위험이 부른 놈은 아니다.
-export function crownMore(wave, n) {
+// 왕관 쓴 놈 n마리 더: 그 웨이브에서 제일 무거운 무리의 동물이 쓴다. 우두머리와 위험이 부른 놈은 아니다. hp: 그 왕관의 체력의 몫.
+export function crownMore(wave, n, hp = 1) {
   const weight = g => V5_RULES.hp[g.enemy] * g.count, all = wave.groups.filter(g => !g.elite && !g.risk && !ENEMIES[g.enemy].boss).sort((a, b) => weight(b) - weight(a)), big = all.filter(g => !smallType(g.enemy)), pool = big.length ? big : all.slice(0, 1);
   if (!pool.length) return wave;
-  return freeze({ ...wave, groups: freeze([...wave.groups, ...Array.from({ length: n }, (_, i) => { const g = pool[i % Math.min(2, pool.length)]; return freeze({ enemy: g.enemy, count: 1, interval: 1, delay: 8 + 6 * i, path: g.path, elite: true, hpScale: 1 }); })]) });
+  return freeze({ ...wave, groups: freeze([...wave.groups, ...Array.from({ length: n }, (_, i) => { const g = pool[i % Math.min(2, pool.length)]; return freeze({ enemy: g.enemy, count: 1, interval: 1, delay: 8 + 6 * i, path: g.path, elite: true, hpScale: hp }); })]) });
 }

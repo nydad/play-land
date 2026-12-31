@@ -1,14 +1,15 @@
 // 5.1.0 자라는 일의 문과 5.2.0 남는 것의 문 (docs/V5-GROWTH.md §8). 옛 문(한 종류, 바뀐 판, 터, 이음)은 v5-balance.mjs에 있다.
 //   node tools/v5-gates.mjs --only=casual,careful,wild,good --n=14 --stage=1,2
+//   --seed0=7000 씨앗을 7001부터. 숫자를 맞출 때 쓴 씨앗으로만 재면 좋게 나온다: 낼 때는 안 써 본 씨앗으로 한 번 더 잰다 (docs/V5.md §6.1).
 //   --only=pair,few,bare 물음마다 다른 답   --only=kit,night 공방과 밤   --only=climb 더 버티기   --only=lift 비법 한 장의 몫 (--n=40쯤)   --only=leak --ids=relay,boil --force=6 한 장만 두 겹
 import { runAll, line, mean, mid } from './v5-measure.mjs';
 import { SECRETS, SECRET_ORDER } from '../src/data/v5/secrets.js';
 import { V5_TOWERS } from '../src/data/v5/towers.js';
 import { kitOf, SHOP_ITEMS } from '../src/data/v5/shop.js';
 
-const arg = (name, or) => process.argv.find(a => a.startsWith('--' + name + '='))?.split('=')[1] ?? or, only = arg('only', 'casual,careful,wild').split(','), n = +arg('n', 14), stages = arg('stage', '1,2,3,4,5').split(',').map(Number), url = new URL('./v5-measure.mjs', import.meta.url).href;
+const arg = (name, or) => process.argv.find(a => a.startsWith('--' + name + '='))?.split('=')[1] ?? or, only = arg('only', 'casual,careful,wild').split(','), n = +arg('n', 14), seed0 = +arg('seed0', 0), stages = arg('stage', '1,2,3,4,5').split(',').map(Number), url = new URL('./v5-measure.mjs', import.meta.url).href;
 const AIM = [90, 80, 75, 65, 60], NEAR = 12;
-const jobs = (count, more) => stages.flatMap(stage => Array.from({ length: count }, (_, i) => ({ stage, seed: i + 1, ...more, play: { brace: true, draft: 'random', ...more.play } })));
+const jobs = (count, more) => stages.flatMap(stage => Array.from({ length: count }, (_, i) => ({ stage, seed: seed0 + i + 1, ...more, play: { brace: true, draft: 'random', ...more.play } })));
 const split = rows => stages.map(s => rows.filter(r => r.stage === s)), rate = rows => Math.round(100 * rows.filter(r => r.won).length / Math.max(1, rows.length)), barn = rows => Math.round(mean(rows.map(r => r.barn)));
 let bad = 0;
 const say = (ok, text) => { if (!ok) bad++; console.log((ok ? '통과  ' : '실패  ') + text); }, each = (rows, f) => split(rows).map((r, i) => 'S' + stages[i] + ' ' + f(r)).join(' | ');
@@ -32,7 +33,7 @@ if (only.includes('careful')) { const r = await runAll(jobs(Math.min(n, 10), { w
 if (only.includes('wild')) { const r = await runAll(jobs(n, { who: 'wild' }), url); say(split(r).every((x, i) => stages[i] === 1 || rate(x) < 35), `아무렇게나 두는 봇 (${n}판씩) 2~5판 35% 아래: ` + each(r, x => rate(x) + '%')); }
 if (only.includes('good')) { const r = await runAll(jobs(n, { who: 'casual', play: { draft: 'good' } }), url); say(barn(r) - barn(casual) >= 12, `잘 고르면 곳간 +12: ${barn(casual)} → ${barn(r)} (이김 ${rate(casual)} → ${rate(r)}%)  ` + each(r, x => rate(x) + '% ' + barn(x))); }
 // ---- 5.2.0 ----
-const FAMILIES = Object.keys(V5_TOWERS), FULL = kitOf(Object.keys(SHOP_ITEMS), ['pin', 'boots']), some = stages.filter(s => s >= 3), of = (list, count, more) => list.flatMap(stage => Array.from({ length: count }, (_, i) => ({ stage, seed: i + 1, ...more, play: { brace: true, draft: 'random', ...more.play } })));
+const FAMILIES = Object.keys(V5_TOWERS), FULL = kitOf(Object.keys(SHOP_ITEMS), ['pin', 'boots']), some = stages.filter(s => s >= 3), of = (list, count, more) => list.flatMap(stage => Array.from({ length: count }, (_, i) => ({ stage, seed: seed0 + i + 1, ...more, play: { brace: true, draft: 'random', ...more.play } })));
 const err = a => { const m = mean(a); return Math.sqrt(mean(a.map(x => (x - m) ** 2)) / Math.max(1, a.length)); };
 // 처음 산 완성형의 첫 발
 if (only.includes('casual')) {
@@ -41,12 +42,12 @@ if (only.includes('casual')) {
 }
 // 두 종류, 초소 셋, 완성형 없이
 if (only.includes('pair')) {
-  const k = +arg('pairs', 1), rows = await runAll(some.flatMap(stage => FAMILIES.flatMap((a, i) => FAMILIES.slice(i + 1).flatMap(b => Array.from({ length: k }, (_, n) => ({ stage, seed: n + 1, who: 'careful', opt: { slip: 0, sky: 0, alarm: 0, families: [a, b] }, name: a + '+' + b, play: { draft: 'random' } }))))), url), wins = some.map(s => rows.filter(r => r.stage === s && r.won));
+  const k = +arg('pairs', 1), rows = await runAll(some.flatMap(stage => FAMILIES.flatMap((a, i) => FAMILIES.slice(i + 1).flatMap(b => Array.from({ length: k }, (_, n) => ({ stage, seed: seed0 + n + 1, who: 'careful', opt: { slip: 0, sky: 0, alarm: 0, families: [a, b] }, name: a + '+' + b, play: { draft: 'random' } }))))), url), wins = some.map(s => rows.filter(r => r.stage === s && r.won));
   say(wins.every(w => w.length <= 6 * k), `두 종류만 (서른여섯 가지 × ${k}판) 판마다 여섯까지: ` + wins.map((w, i) => `S${some[i]} ${(w.length / k).toFixed(1)}/36`).join(' | ')); console.log('      ' + wins.map((w, i) => `S${some[i]} ` + w.sort((a, b) => b.barn - a.barn).map(r => r.name + ' ' + r.barn).join(', ')).join('\n      '));
 }
 if (only.includes('few')) { const r = await runAll(of(stages.filter(s => s > 1), n, { who: 'casual', opt: { slip: 0, max: 3 } }), url), rows = stages.filter(s => s > 1).map(s => rate(r.filter(x => x.stage === s))); say(rows.every(v => v <= 25), `초소 셋만, 덧대기까지 (${n}판씩) 25%까지: ` + rows.join('/') + '%'); }
 if (only.includes('bare')) { const r = await runAll(of(some, n, { who: 'casual', opt: { slip: 0, finaleOk: false } }), url), rows = some.map(s => rate(r.filter(x => x.stage === s))); say(rows.every(v => v <= 20), `완성형 없이 (${n}판씩) 20%까지: ` + rows.join('/') + '%'); }
-// 공방과 밤. 다 채운 대충 봇이 맨손보다 +8~20점.
+// 밤은 다섯 판을 모아서도, 판마다(15점 봐준다)도 본다. 공방과 밤. 다 채운 대충 봇이 맨손보다 +8~20점.
 if (only.includes('kit')) {
   casual ??= await runAll(jobs(n, { who: 'casual' }), url); const r = await runAll(jobs(n, { who: 'casual', play: { kit: FULL } }), url), up = rate(r) - rate(casual);
   say(up >= 8 && up <= 20, `공방 다 채움 (${n}판씩) 맨손보다 +8~20점: ${rate(casual)} → ${rate(r)}% (+${up}), 곳간 ${barn(casual)} → ${barn(r)}  ` + each(r, x => rate(x) + '%'));
@@ -54,7 +55,7 @@ if (only.includes('kit')) {
 if (only.includes('night')) {
   const dark = (step, more) => jobs(n, more).map(j => ({ ...j, play: { ...j.play, night: step, vary: 1 + j.seed % 6 } }));
   for (const [step, who, kit, lo, hi, word] of [[1, 'careful', null, 40, 100, '밤 1단, 생각하는 봇, 맨손: 40% 넘게'], [3, 'casual', FULL, 40, 70, '밤 3단, 공방 다 채운 대충 봇: 40~70%'], [5, 'careful', FULL, 20, 80, '밤 5단, 공방 다 채운 생각하는 봇: 20~80%'], [1, 'wild', null, 0, 15, '밤 1단, 아무렇게나: 15%까지']]) {
-    const r = await runAll(dark(step, { who, play: { kit } }), url); say(rate(r) >= lo && rate(r) <= hi && (who !== 'wild' || split(r).every(x => rate(x) <= 20)), `${word} (${n}판씩) ${rate(r)}%: ` + each(r, x => rate(x) + '%'));
+    const r = await runAll(dark(step, { who, play: { kit } }), url); say(rate(r) >= lo && rate(r) <= hi && split(r).every(x => rate(x) >= lo - 15 && rate(x) <= hi + 15), `${word} (${n}판씩) ${rate(r)}%: ` + each(r, x => rate(x) + '%'));
   }
 }
 // 더 버티기: 가운뎃값 15~25웨이브, 처음부터 16분 아래.

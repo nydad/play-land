@@ -9,9 +9,10 @@ import { nightWave } from './vary.js';
 const freeze = Object.freeze, round = n => Math.round(n * 1000) / 1000;
 
 // from: 첫 웨이브. loop: 돌려 쓰는 틀. many·big: 웨이브마다 느는 작은 놈의 수와 큰 놈의 체력. tough: every 웨이브마다 작은 놈의 체력. stage: 판마다 큰 놈의 체력에, boss: 우두머리의 체력에 곱하는 몫. 다섯 판이 비슷한 데서 끝나게 맞춘다. bite: 우두머리가 무는 곳간의 꼭대기 (한 번 놓쳐도 끝나지 않는다).
+// barn: 이보다 빈 곳간은 이만큼 채워서 시작한다. push: 큰 놈 하나가 물러나는 길이의 합(m). 그 뒤로는 안 밀린다: 끝없이 밀어 세우면 기록이 멈춘다.
 // rest: 숨 돌리는 틈(초), count: 그 밖의 웨이브 앞(초), gift: 그때 주는 도토리, gap: 틈 사이의 웨이브. pay·coins: 웨이브 값의 꼭대기, 작은 놈 도토리의 몫. log: 이 웨이브 뒤로 통나무가 큰 놈에게 드는 몫이 fade씩 줄어든다. need: 10레벨부터 드는 점수 (판 점수 합의 몫).
-export const CLIMB = freeze({ from: 8, loop: freeze([3, 4, 5, 6]), many: 1.08, cap: 240, big: 1.27, tough: freeze({ every: 5, mul: 1.5 }), stage: freeze([0.79, 1.45, 1.4, 0.71, 0.8]), boss: freeze([0.16, 0.65, 0.7, 0.21, 0.5]),
-  bossEvery: 5, bite: 45, count: 5, escort: 0.3, gap: 3, rest: 10, gift: 60, pay: 160, coins: 0.5, slots: 8, yard: 30, log: freeze({ from: 18, fade: 0.85 }), need: freeze([1.1, 0.16, 0.05]) });
+export const CLIMB = freeze({ from: 8, loop: freeze([3, 4, 5, 6]), many: 1.08, cap: 240, big: 1.27, tough: freeze({ every: 5, mul: 1.5 }), stage: freeze([0.75, 1.45, 1.4, 0.71, 0.8]), boss: freeze([0.12, 0.65, 0.7, 0.21, 0.5]),
+  bossEvery: 5, bite: 45, barn: 40, push: 12, count: 5, escort: 0.3, gap: 3, rest: 10, gift: 60, pay: 160, coins: 0.5, slots: 8, yard: 30, log: freeze({ from: 18, fade: 0.85 }), need: freeze([1.1, 0.16, 0.05]) });
 // 세 웨이브마다 바뀌는 규칙. pace: 도둑이 돌아가는 걸음, sack: 자루마다 더.
 export const CLIMB_TWISTS = freeze({
   birds: freeze({ name: '새가 먼저 온다', late: 6 }), thieves: freeze({ name: '도둑이 빨라진다', pace: 2.4 }), crowns: freeze({ name: '왕관이 셋 더 온다', count: 3 }),

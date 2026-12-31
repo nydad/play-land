@@ -30,8 +30,8 @@ const S3 = [
   w(340, g('E', 'ant', 26, 0.4), g('E', 'mole', 5, 1.3, 8)),
   w(420, g('E', 'mole', 8, 1.1), g('E', 'ant', 40, 0.32, 5), g('E', 'mouse', 6, 1.4, 10)),
   w(440, g('E', 'ant', 44, 0.3), g('E', 'raccoon', 5, 1.8, 3), g('E', 'ladybug', 2, 4, 5), g('E', 'mole', 6, 1, 9), crown('E', 'mole', 13)),
-  w(280, g('E', 'snail', 1, 1), crown('E', 'snail', 3), g('E', 'ant', 44, 0.3, 4), g('E2', 'mole', 6, 1, 14), g('E', 'crow', 8, 1.1, 9), g('E', 'weasel', 7, 1, 16)),
-  w(310, g('E', 'ant', 60, 0.25), g('E', 'raccoon', 3, 1.6, 4), crown('E', 'raccoon', 8), g('E', 'ladybug', 3, 3, 6), crown('E', 'mole', 10), g('E2', 'mole', 6, 1, 12), g('E', 'crow', 10, 1, 12), g('E2', 'ant', 20, 0.35, 22)),
+  w(350, g('E', 'snail', 1, 1), crown('E', 'snail', 3), g('E', 'ant', 44, 0.3, 4), g('E2', 'mole', 6, 1, 14), g('E', 'crow', 8, 1.1, 9), g('E', 'weasel', 7, 1, 16)),
+  w(380, g('E', 'ant', 60, 0.25), g('E', 'raccoon', 3, 1.6, 4), crown('E', 'raccoon', 8), g('E', 'ladybug', 3, 3, 6), crown('E', 'mole', 10), g('E2', 'mole', 6, 1, 12), g('E', 'crow', 10, 1, 12), g('E2', 'ant', 20, 0.35, 22)),
   w(0, g('E', 'ant', 56, 0.28), g('E', 'moleking', 1, 1, 4), g('E', 'mole', 5, 0.9, 12), crown('E', 'mole', 17), g('E2', 'mole', 5, 1, 26), g('E', 'crow', 10, 1, 20), g('E', 'weasel', 7, 1, 30)),
 ];
 const S4 = [
@@ -50,6 +50,6 @@ const S5 = [
   w(430, g('N', 'hedgehog', 7, 1.5), g('W', 'beetle', 3, 3.5, 2), g('S', 'raccoon', 3, 1.6, 6), crown('S', 'raccoon', 10), g('S', 'bat', 20, 0.4, 12)),
   w(330, g('W', 'ant', 70, 0.22), g('W', 'ladybug', 3, 3, 4), g('N', 'soldierAnt', 9, 0.8, 4), crown('N', 'soldierAnt', 10), g('S', 'mole', 10, 0.9, 8), g('N', 'crow', 11, 1, 10)),
   w(370, g('S', 'beetle', 3, 3), g('N', 'hedgehog', 5, 1.4, 4), crown('N', 'hedgehog', 9), g('W', 'raccoon', 5, 1.6, 7), g('N', 'weasel', 18, 0.7, 12), g('S', 'crow', 13, 0.9, 13), crown('W', 'raccoon', 16)),
-  w(0, g('W', 'ant', 40, 0.25), g('W', 'antking', 1, 1, 3), g('S', 'mole', 6, 1, 8), crown('S', 'mole', 13), g('N', 'bear', 1, 1, 12), g('N', 'crow', 15, 0.9, 22), g('S', 'beetle', 1, 3, 24), g('N', 'weasel', 16, 0.7, 38)),
+  w(0, g('W', 'ant', 40, 0.25), g('W', 'antking', 1, 1, 3), g('S', 'mole', 6, 1, 8), crown('S', 'mole', 13), g('N', 'bear', 1, 1, 12), g('N', 'crow', 18, 0.75, 22), g('S', 'beetle', 1, 3, 24), g('N', 'weasel', 16, 0.7, 38)),
 ];
 export const V5_WAVES = Object.freeze([S1, S2, S3, S4, S5].map(stage => Object.freeze(stage)));

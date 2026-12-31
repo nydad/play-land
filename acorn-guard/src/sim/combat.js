@@ -18,7 +18,7 @@ import { resinAt, resinOn, resinHere } from './zones.js';
 import { V5_WET_ELEC, V5_FROZEN_BLAST, V5_MATCH } from '../data/v5/tuning.js';
 import { v5Affinity, v5Wary, v5Dealt, v5Vuln, v5Payload, v5Aim, v5Volley, v5Drop, v5Surface, roadSpot } from './v5.js';
 import { deadRoad } from './v5-set.js';
-import { climbLog } from './v5-climb.js';
+import { climbLog, climbPush } from './v5-climb.js';
 import { growDamage, growSpeed, growShot, growSteam, jarred, busyThrow, twoPots, stepSlow, glued, trapJam, secret, shareMark, scorch, rollBack } from './v5-grow.js';
 import { V5_GROW } from '../data/v5/grow.js';
 import { isSmall } from '../data/v5/horde.js';
@@ -363,6 +363,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     const ox=e.x, oz=e.z;
     let distance=Math.min(e.d,e.boss && p.bossPush ? p.bossPush : p.knock*(e.boss?STATUS.bossControl:1));
     if (e.boss) distance=Math.min(distance,bossKnockAllowance(c,m));
+    if (c.rules?.v5) distance=climbPush(c,e,m,distance);
     if (distance>0) {
       if (e.boss) m.knockLog.push({tick:c.tick,d:distance});
       e.d-=distance; position(e,c.paths.get(e.pathId),m); c.grid.moved(e,ox,oz);

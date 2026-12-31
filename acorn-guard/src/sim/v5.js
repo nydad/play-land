@@ -181,7 +181,7 @@ export function v5Affinity(c, e, dtype, hunt, { cut = 0, pierce = 0, boss = e.bo
 
 // ---- 숲이 익숙해진다 (5.2.0) ----
 // 큰 놈이 초소 t에게 맞는 몫. 왕관과 우두머리의 가죽은 완성형만 제대로 뚫고(hide), 요즘 너무 많이 쓴 종류에는 대비하고 온다(c.v5.wary).
-export const v5Wary = (c, e, t) => (1 - (c.v5.wary[t.type] ?? 0)) * ((e.boss || e.elite) && t.level < 3 ? c.rules.v5.hide : 1);
+export const v5Wary = (c, e, t) => (1 - (c.v5.wary[t.type] ?? 0)) * ((e.boss || e.elite) && t.level < 3 ? c.rules.v5.hide[c.s.stage5 - 1] : 1);
 export function v5Dealt(c, t, dmg) { c.v5.ledger[t.type] = (c.v5.ledger[t.type] ?? 0) + dmg; }
 // 웨이브가 시작할 때 (v5WaveStart). 놈들은 그 웨이브 내내 그 몸으로 온다.
 function learn(c, index) {

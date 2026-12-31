@@ -8,7 +8,7 @@ import { SECRETS } from '../src/data/v5/secrets.js';
 import { SHELVES, SHOP_ITEMS, WEARS, BOOKS, kitOf, cleanKit, conesOf, barnStep } from '../src/data/v5/shop.js';
 import { CLIMB, CLIMB_TWISTS, climbWave, climbTwist, climbBoss, climbTough, waveOf } from '../src/data/v5/climb.js';
 import { V5_MOONS, moonStep } from '../src/data/v5/vary.js';
-import { climbLog } from '../src/sim/v5-climb.js';
+import { climbLog, climbPush } from '../src/sim/v5-climb.js';
 import { smallType } from '../src/data/v5/horde.js';
 import { ENEMIES, flies } from '../src/data/enemies.js';
 import { play, planner } from '../tools/v5-bots.mjs';
@@ -73,6 +73,13 @@ test('버티다 이어서 하기: 규칙, 기록, 칸, kit이 그대로고 끝�
   const point = JSON.parse(JSON.stringify(sim.retryPoint().data)), again = createSim({ campaign: 'v5', stage: 1, seed: 3, data: dataOf(1, [[g('ant', 1, 1)]], 30000), nearTowers: true, manualUpgrade: true, resume: point }), a = again.state;
   assert.deepEqual(a.grow.climb, s.grow.climb); assert.deepEqual([a.wave.total, a.wave.next, a.grow.slots, a.grow.worn, a.barn.hp, a.money], [null, 2, 8, ['pin'], 80, s.money]);
   again.cmd({ type: 'callWave' }); run(again, 9); assert.equal(a.grow.climb.wave, 8); assert.ok(a.enemies.length);
+});
+test('다 털린 곳간으로도 버티기를 해 볼 수 있다: 40은 채워서 시작한다. 넓은 마당은 그 위에 얹는다', () => {
+  for (const [barn, kit, want] of [[3, null, 40], [55, null, 55], [3, kitOf(['yard'], []), 70]]) { const sim = won({ kit }); sim.state.barn.hp = barn; sim.cmd({ type: 'stay' }); assert.equal(sim.state.barn.hp, want); }
+});
+test('버티기에서 큰 놈 하나가 밀려나는 길이에는 끝이 있다. 작은 놈과 이야기 판은 그대로다', () => {
+  const c = climb => ({ s: { grow: { climb } } }), on = c({ wave: 9 }), big = { type: 'beetle', elite: true }, m = {}; let sum = 0; for (let i = 0; i < 40; i++) sum += climbPush(on, big, m, 1.5); assert.equal(sum, CLIMB.push);
+  const ant = {}, day = {}; for (let i = 0; i < 40; i++) { assert.equal(climbPush(on, { type: 'ant' }, ant, 1.5), 1.5); assert.equal(climbPush(c(null), big, day, 1.5), 1.5); }
 });
 test('통나무는 18웨이브까지 온전하고 그 뒤로 큰 놈에게 덜 듣는다: 밀어 세워 놓고 끝없이 버티지 못한다', () => {
   const at = wave => climbLog({ s: { grow: { climb: { wave } } } }); assert.equal(climbLog({ s: { grow: { climb: null } } }), 1); assert.deepEqual([at(8), at(18)], [1, 1]); assert.ok(at(19) < 1 && at(30) < .2 && at(30) > 0);

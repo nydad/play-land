@@ -12,8 +12,8 @@ export const V5_RULES = freeze({
   // §1-5 상성의 바닥과 꼭대기, 폭발을 온전히 맞는 마릿수(단계마다)와 그 뒤의 몫.
   floor: 0.35, ceil: 2.2, cap: freeze([6, 8, 10]), spill: 0.15,
   // 5.2.0 숲이 익숙해진다: from 웨이브부터, 웨이브가 시작할 때 요즘 초소 피해의 share를 넘게 낸 종류에게 큰 놈(작은 네 종 밖의 모두와 왕관, 우두머리)이 대비하고 온다. 넘은 몫 × slope만큼 덜 아프고 max에서 멈춘다. fade: 웨이브마다 옛 셈이 남는 몫.
-  // 한 종류로 도배한 판에게 다른 답을 묻는 것이다: 무엇에 익숙한지는 웨이브 앞에 말해 준다 (s.grow.wary, 이벤트 wary). hide: 왕관과 우두머리는 완성형이 아닌 초소에게 이만큼만 아프다. 셈은 sim/v5.js.
-  wary: freeze({ from: 4, share: 0.35, slope: 2, max: 0.8, fade: 0.4, tell: 0.1 }), hide: 0.3,
+  // 한 종류로 도배한 판에게 다른 답을 묻는 것이다: 무엇에 익숙한지는 웨이브 앞에 말해 준다 (s.grow.wary, 이벤트 wary). hide: 왕관과 우두머리는 완성형이 아닌 초소에게 이만큼만 아프다 (판 순서, 뒤로 갈수록 두껍다). 셈은 sim/v5.js.
+  wary: freeze({ from: 4, share: 0.35, slope: 2, max: 0.8, fade: 0.4, tell: 0.1 }), hide: freeze([0.6, 0.6, 0.1, 0.2, 0.2]),
   // §1-6 도둑: 돌아가는 걸음, 대장이 도둑에게 주는 피해, 왕관 쓴 놈의 자루.
   homePace: 1.6, heroHome: 3, eliteSack: 2, eliteHp: 3,
   // §1-10 대장: 서 있어야 하는 초, 닿는 거리, 빨라지는 몫, 꿀단지 대기 배수. 던지기 피해는 레벨로 는다 (grow.js hero).
@@ -30,9 +30,9 @@ export const V5_RULES = freeze({
     boar: 3000, crowking: 3600, moleking: 4600, hedgeking: 6200, antking: 6500, bear: 8500 }),
   coins: freeze({ mouse: 4, weasel: 4, ant: 1, soldierAnt: 6, snail: 10, raccoon: 10, mole: 6, crow: 6, bat: 1.5, beetle: 20, hedgehog: 9, ladybug: 7,
     boar: 60, crowking: 60, moleking: 60, hedgeking: 60, antking: 60, bear: 0 }),
-  // 문에 닿은 보통 동물이 무는 자루(곳간 100 가운데)와 보스가 온전한 몸으로 왔을 때 무는 몫(남은 체력에 비례, bossBiteMax까지). 까마귀 왕과 두더지 왕은 많이 깎여서 와도 거의 다 문다: 초소 몇 개로 보스를 흘려보내는 판을 막는다.
+  // 문에 닿은 보통 동물이 무는 자루(곳간 100 가운데)와 보스가 온전한 몸으로 왔을 때 무는 몫(남은 체력에 비례, bossBiteMax까지). 까마귀 왕과 두더지 왕은 거의 다 깎였어도 다 문다: 초소 몇 개로 보스를 흘려보내고 이기는 판을 막는다.
   sacks: freeze({ mouse: 4, weasel: 4, ant: 1, soldierAnt: 4, snail: 6, raccoon: 8, mole: 5, crow: 5, bat: 1, beetle: 10, hedgehog: 6, ladybug: 4 }),
-  bossBite: freeze({ boar: 60, crowking: 700, moleking: 300, hedgeking: 95, antking: 70, bear: 90 }), bossBiteMin: 6, bossBiteMax: 98,
+  bossBite: freeze({ boar: 60, crowking: 3000, moleking: 1000, hedgeking: 135, antking: 70, bear: 90 }), bossBiteMin: 6, bossBiteMax: 100,
 });
 // §1-5 물렁한 상성. 한 칸은 (그 특징을 가진 동물에게 그 피해가 드는 몫). 여러 특징이면 곱하고 V5_RULES.floor-ceil로 자른다. 땅 초소가 하늘을 못 치는 것만 완전 무효다.
 export const V5_MATCH = freeze({

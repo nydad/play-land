@@ -93,7 +93,7 @@ export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)
   // The trial's stage names its animals' health outright (data/hoard.js).
   if (c.rules?.hoard) return (c.rules.hoard.hp[type] ?? ENEMIES[type].hp)*hpScale;
   const v5=c.rules?.v5;
-  if (v5) return (v5.hp[type] ?? ENEMIES[type].hp)*(ENEMIES[type].boss ? waveHp(c,1) : waveHp(c,wave))*(elite ? v5.eliteHp : 1)*hpScale;
+  if (v5) return (v5.hp[type] ?? ENEMIES[type].hp)*(ENEMIES[type].boss ? c.data.TUNING.bossHpMul[0]*DIFFICULTY[c.s.difficulty].hp : waveHp(c,wave))*(elite ? v5.eliteHp : 1)*hpScale;
   const a=ENEMIES[type], boss=!!a.boss;
   let mul = waveHp(c,wave,mod);
   // 3.1.8 풍년: the stage's animals (not its leaders) are tougher; the coin side is economy.baseBounty. 3.2.0: the rule of the animal's own

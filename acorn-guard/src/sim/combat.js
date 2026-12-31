@@ -889,7 +889,7 @@ export function finishCast(c) {
 // ---- Hero controller (v1.2) ----
 export function heroDamage(c) {
   const h=c.s.hero;
-  if (c.rules?.v5) return c.rules.v5.heroDmg*waveHp(c,Math.max(1,c.s.wave.latest||1));
+  if (c.rules?.v5) return c.rules.v5.heroDmg*(1+c.rules.v5.rise*Math.max(0,(c.s.wave.latest||1)-1));
   // 3.2.0: the throw stops growing at the Lv20 evolution; the Lv25 and Lv29 evolutions add no damage.
   const levels=Math.min(h.level,HERO.damageCap)-1;
   return stat(c,'heroStat','dmg',(HERO.dmg+levels*HERO.levelDmg)*heroScale(c));

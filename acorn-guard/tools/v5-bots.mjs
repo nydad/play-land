@@ -109,7 +109,7 @@ export function cover(map, p) {
 
 // 생각하는 봇. families: 쓸 종류. forms: { 종류: [2단, 3단] }를 정해 줄 수도 있다. linkedOnly false면 이음을 안 본다.
 //   다음 두 웨이브의 위협과 길을 보고, 1단을 넓히다가 진화하고, 완성형은 이은 짝을 찾아 세운다.
-export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = 'good', useLinks = true, evolveOk = true, finaleOk = true, maxFinales = 9, wide = 5 } = {}) {
+export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = 'good', useLinks = true, evolveOk = true, finaleOk = true, maxFinales = 9, wide = null, g2 = 1.7, g3 = 5, lot = 0.55, slip = 0 } = {}) {
   return (s, sim, bag) => {
     const map = sim.map, w = s.wave, threat = {}, road = {};
     const see = (rows, k) => { for (const r of rows ?? []) for (const [enemy, n] of Object.entries(r.counts ?? {})) { const v = VALUE[enemy] * n * k; for (const tag of TAGSOF[enemy]) threat[tag] = (threat[tag] ?? 0) + v; road[r.pathId] = (road[r.pathId] ?? 0) + v; } };
@@ -125,6 +125,8 @@ export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = '
     const need = tag => (threat[tag] ?? 0) / all * 8 / (1 + (answered[tag] ?? 0));
     const fit = def => def.beats.reduce((n, tag) => n + need(tag), 0.6) - def.loses.reduce((n, tag) => n + 0.25 * need(tag), 0) - (def.air === false && threat.flying ? 0.15 : 0);
     const place = p => cover(map, p).reduce((n, len, i) => { const id = map.paths[i].id; return n + len / 20 * (0.15 + (road[id] ?? 0) / total) / (0.4 + 0.35 * (held[id] ?? 0)); }, 0);
+    // 길 하나에 초소 둘 몫은 있어야 완성형을 바란다.
+    const thin = map.paths.some(p => (road[p.id] ?? 0) > 0.12 * total && (held[p.id] ?? 0) < 2);
     const acts = [];
     for (const p of s.plots) {
       const t = byPlot(s, p.id);
@@ -134,7 +136,7 @@ export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = '
           if (row.reason === 'unique' || row.reason === 'needsNeighbour') continue;
           if (row.stage === 3 && (!finaleOk || s.towers.filter(x => x.level === 3).length >= maxFinales)) continue;
           const def = V5_FORMS[row.id], last = def.stage === 3 ? def : Object.values(V5_TOWERS[t.type].forms).find(f => f.from === def.id), pal = useLinks && linked(s, bag, p.id).some(o => o.type === last.partner);
-          const gain = def.stage === 3 ? 4.6 : 1.9;
+          const gain = (def.stage === 3 ? g3 : g2) * (thin && def.stage === 3 ? 0.6 : 1);
           acts.push({ plotId: p.id, cost: row.cost, score: gain * fit(def) * (0.35 + place(p)) * (pal ? 1.3 : 1) / row.cost * 100, cmd: { type: 'evolve', form: row.id } });
         }
       } else if (s.towers.length < max) {
@@ -143,15 +145,21 @@ export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = '
           if (!families.includes(o.family)) continue;
           const f = V5_TOWERS[o.family], support = f.kind === 'support', mix = useLinks && near.some(n => n.type !== o.family);
           const friend = useLinks && near.some(n => Object.values(V5_TOWERS[n.type].forms).some(x => x.partner === o.family && x.stage === 3) || Object.values(f.forms).some(x => x.partner === n.type));
-          const lots = s.towers.length >= wide ? 0.55 : 1, spot = sites === 'bad' ? 1 / (0.2 + place(p)) * 0.4 : place(p);
+          const lots = s.towers.length >= (wide ?? 3 + map.paths.length) ? lot : 1, spot = sites === 'bad' ? 1 / (0.2 + place(p)) * 0.4 : place(p);
           if (support && s.towers.filter(t => V5_TOWERS[t.type].kind === 'support').length * 3 >= s.towers.length) continue;
-          acts.push({ plotId: p.id, cost: o.cost, score: fit(f) * spot * lots * (mix ? 1.15 : 1) * (friend ? 1.2 : 1) / o.cost * 100 * (support ? 0.8 : 1), cmd: { type: 'build', family: o.family } });
+          acts.push({ plotId: p.id, cost: o.cost, score: fit(f) * spot * lots * (mix ? 1.15 : 1) * (friend ? 1.2 : 1) / o.cost * 100 * (support ? 0.5 : 1), cmd: { type: 'build', family: o.family } });
         }
       }
     }
     if (!acts.length) return null;
     acts.sort((a, b) => b.score - a.score);
-    const best = acts[0];
+    let best = acts[0];
+    // 보통 사람: 셋에 하나쯤은 제일 나은 것 말고 그럴듯한 열 가지 가운데 아무거나 고르고, 살 때까지 마음을 안 바꾼다.
+    if (slip) {
+      const board = s.towers.map(t => t.plotId + t.level).join(), all = [...acts];
+      if (bag.board !== board) { bag.board = board; bag.want = bag.rand() < slip ? all[Math.floor(bag.rand() * Math.min(all.length, 24))] : null; if (bag.want) bag.want = { plotId: bag.want.plotId, key: JSON.stringify(bag.want.cmd) }; }
+      if (bag.want) best = all.find(a => a.plotId === bag.want.plotId && JSON.stringify(a.cmd) === bag.want.key) ?? best;
+    }
     return best.cost <= s.money ? best : null;
   };
 }

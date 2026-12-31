@@ -8,9 +8,9 @@ export const V5_RULES = freeze({
   // §1-5 상성의 바닥과 꼭대기, 폭발을 온전히 맞는 마릿수(단계마다)와 그 뒤의 몫.
   floor: 0.35, ceil: 2.2, cap: freeze([6, 8, 10]), spill: 0.4,
   // §1-6 도둑: 돌아가는 걸음, 대장이 도둑에게 주는 피해, 왕관 쓴 놈의 자루.
-  homePace: 1.1, heroHome: 3, eliteSack: 2, eliteHp: 3,
+  homePace: 1.6, heroHome: 3, eliteSack: 2, eliteHp: 3,
   // §1-10 대장: 서 있어야 하는 초, 닿는 거리, 빨라지는 몫, 던지기 피해, 꿀단지 대기 배수.
-  boostAfter: 1, boostReach: 2.4, boost: 0.3, heroDmg: 20, honeyCd: 1.8,
+  boostAfter: 1, boostReach: 2.4, boost: 0.3, heroDmg: 14, honeyCd: 1.8,
   // §1-9 일찍 부르면 남은 초만큼 꿀단지가, 남은 초 / ultSeconds만큼 통나무가 돌아온다. 쉬는 틈은 들판이 비어도 이만큼은 남는다.
   ultSeconds: 70, breath: 10,
   // 웨이브마다 동물이 튼튼해지는 몫 (대장은 아니다).
@@ -28,16 +28,16 @@ export const V5_RULES = freeze({
 // §1-5 물렁한 상성. 한 칸은 (그 특징을 가진 동물에게 그 피해가 드는 몫). 여러 특징이면 곱하고 V5_RULES.floor-ceil로 자른다. 땅 초소가 하늘을 못 치는 것만 완전 무효다.
 export const V5_MATCH = freeze({
   armored: freeze({ phys: 0.6, poison: 1.25, spring: 0.9 }),
-  fast: freeze({ blast: 0.45, poison: 0.7, beam: 0.7 }),
-  flying: freeze({ poison: 0.85, pierce: 0.8 }),
+  fast: freeze({ blast: 0.45, poison: 0.55, beam: 0.65 }),
+  flying: freeze({ poison: 0.7, pierce: 0.8 }),
   hidden: freeze({ blast: 0.8, poison: 0.7, elec: 0.8 }),
-  swarm: freeze({ phys: 0.55, pierce: 0.4, poison: 0.5, beam: 0.45, spring: 0.6 }),
+  swarm: freeze({ phys: 0.55, pierce: 0.4, poison: 0.4, beam: 0.45, spring: 0.7 }),
   tank: freeze({ beam: 1.4, pierce: 1.25, blast: 0.8, elec: 0.85, spring: 1 }),
 });
-export const V5_ROLL = freeze({ phys: 0.6, pierce: 0.7, blast: 0.7, frost: 0.8, elec: 1.4 });
+export const V5_ROLL = freeze({ phys: 0.6, pierce: 0.7, blast: 0.7, frost: 0.8, poison: 0.7, elec: 1.4 });
 // 젖은 적에게 번개, 언 적에게 폭발이 더 든다.
 export const V5_WET_ELEC = 0.25, V5_FROZEN_BLAST = 0.3;
 // 특징의 이름. 화면이 beats/loses의 id를 읽는다.
 export const V5_TAGS = freeze({ swarm: '떼', fast: '빠른 적', armored: '갑옷', flying: '새', hidden: '숨은 적', tank: '정예·보스' });
-export const tuningFor = ({ hp = 1, ult = 5200 } = {}) => freeze({ countMul: [1], intervalMul: [1], tempo: [1], coinMul: [1], chapterHpMul: [hp], bossHpMul: [1], speedMul: [1.29],
+export const tuningFor = ({ hp = 1, boss = hp, ult = 5200 } = {}) => freeze({ countMul: [1], intervalMul: [1], tempo: [1], coinMul: [1], chapterHpMul: [hp], bossHpMul: [boss], speedMul: [1.29],
   roadFactor: {}, returnBossHp: [1], returnBossSpeed: [1], finaleBossSpeed: {}, finaleHpByBoss: {}, xpBase: 1e9, xpGrowth: 1, ultCost: [ult] });

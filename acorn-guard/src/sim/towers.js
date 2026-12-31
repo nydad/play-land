@@ -466,7 +466,7 @@ function buildTower(c,p,family,swappable,refund=0) {
   const cost=firstCost(c,family);
   const tower = { id:newId(c),plotId:p.id,type:family,level:1,stars:0,starUps:[],branch:null,branchId:null,x:p.x,z:p.z,yaw:0,
     targetId:null,fireT:99,beams:[],stunned:0,disabled:0,wakeDwell:0,straw:0,cheered:false,overdrive:0,
-    range:0,targetMode:TOWERS[family].target ?? 'first',dmgDealt:0,kills:0,invested:cost,buildT:0,...(c.rules?.v5 && {form:null,reso:false,lines:0,asleep:false}) };
+    range:0,targetMode:TOWERS[family].target ?? 'first',dmgDealt:0,kills:0,invested:cost,buildT:0,...(c.rules?.v5 && {form:null,reso:false,lines:0,asleep:false,brace:0,braceBase:null,braceCost:null,notch:0}) };
   addMoney(c.s,refund-cost); p.towerId=tower.id; p.selectedFamily=undefined; c.s.hero.armT=0;
   c.s.hero.swapTowerId=swappable ? tower.id : undefined;
   c.s.towers.push(tower); c.towerById.set(tower.id,tower); if (c.rules?.v5) refreshLinks(c); auras(c);

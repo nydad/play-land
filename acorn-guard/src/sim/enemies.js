@@ -173,6 +173,8 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     // v3.1.8: the elite affix (null: none), a barrier's hits left, a burrower's dig beat (or null) and the road distance a wanted body must
     // not pass (0: none).
     affix, barrier:0, dig:null, wanted:0,
+    // 5.1.0: 우두머리가 불러낸 놈은 점수가 없다 (v5-grow.js growKill).
+    ...(c.rules?.v5 && { called:origin==='summon' }),
     // 3.3.0 스컹크: the tick before which it does not spray again (visitors.js spray).
     sprayAt:0,
     // 3.5.0 the guests (sim/guests.js): guest (one of the five: the hooks ask it first), ball (the 쇠똥구리's snowball in health), winded (the seconds a

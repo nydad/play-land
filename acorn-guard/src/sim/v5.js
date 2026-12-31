@@ -4,6 +4,7 @@ import { DT, HERO, PAD, HIGH_GROUND, STATUS, PERK_RULE } from '../data/constants
 import { ENEMIES, flies } from '../data/enemies.js';
 import { V5_TOWERS, V5_FORMS } from '../data/v5/towers.js';
 import { V5_MATCH, V5_ROLL } from '../data/v5/tuning.js';
+import { V5_GROW } from '../data/v5/grow.js';
 import { stageOf, V5_BREATHERS } from '../data/v5/stages.js';
 import { V5_TRAITS, TRAIT_REACH, V5_NIGHTS, traitsOf, shutsOf, V5_VARY_HP, swapsOf, swapWave, nightWave } from '../data/v5/vary.js';
 import { TOWER_ORDER } from '../data/towers.js';
@@ -15,6 +16,7 @@ import { removeEnemy, turnHome, status } from './enemies.js';
 import { preview, callState } from './waves.js';
 import { charge, lay, launchArc } from './combat.js';
 import { bossFell, freshBosses } from './v5-bosses.js';
+import { openGrow, savedGrow, restoreGrow, growTick, shelve, addDraft, priceBrace, braceBlock } from './v5-grow.js';
 import { openSet, savedSet, shutPlots, setTick, setWave, homeRoad, lateRoad, moved, offerPines, fell } from './v5-set.js';
 
 const NONE = Object.freeze([]);
@@ -22,7 +24,8 @@ const five = n => Math.round(n / 5) * 5;
 
 // ---- 판을 연다 ----
 // vary: 0이면 정해진 판, k면 k번째 바뀐 판. 밤은 늘 바뀐 판이다. seed는 그 판을 만든 씨앗이다 (이어서 할 때만 준다).
-export function openStage(c, stage, { vary = 0, night = false, seed = c.s.run.seed } = {}) {
+// first: 처음 하는 사람 (첫 비법이 늘 같은 셋이다).
+export function openStage(c, stage, { vary = 0, night = false, seed = c.s.run.seed, first = false } = {}) {
   const s = c.s, links = new Map(s.plots.map(p => [p.id, []]));
   for (const [a, b] of c.data.MAP.links) { links.get(a).push(b); links.get(b).push(a); }
   c.v5 = { links, still: 0, waveTick: 0, holdAt: null, point: null, seed, dark: night ? V5_NIGHTS[stage - 1] : null, swaps: NONE, shuts: NONE, hp: 1, ...freshBosses(), ...fresh() };
@@ -31,19 +34,19 @@ export function openStage(c, stage, { vary = 0, night = false, seed = c.s.run.se
   // 밤이 스스로 터를 닫는 판(1판)은 그것으로 족하다.
   if (s.vary) { c.v5.swaps = swapsOf(seed, stage, s.vary); if (!c.v5.dark?.shut) c.v5.shuts = shutsOf(seed, stage, s.vary); for (const [id, trait] of Object.entries(traitsOf(seed, stage, s.vary))) { const p = c.plotById.get(id); if (p) p.trait = trait; } }
   c.v5.hp = c.v5.dark?.hp ?? (s.vary ? V5_VARY_HP[stage - 1] : 1);
-  openSet(c);
+  openSet(c); openGrow(c, { first });
 }
 // waves.js chapter(): 판의 터와 길을 연 바로 뒤.
 export function v5Board(c) { shutPlots(c); c.s.wave.breather = false; }
 // 재도전이 되돌리는 것: 어느 웨이브 앞에서 위험을 받았나, 냈던 위험, 메달 셈, 도둑이 가져간 것(took: 종류마다 자루와 곳간, holes: 빠져나간 자리), 굴이 난 뒤 뺏긴 자루, 이어서 하는 판인가.
 const fresh = () => ({ bold: [], offered: [], peak: 0, high: false, lines: 0, resos: 0, caught: 0, took: {}, holes: {}, dug: 0, resumed: false });
 const KEPT = Object.keys(fresh());
-export const v5Saved = c => ({ stage: c.s.stage5, vary: c.s.vary, night: c.s.night, seed: c.v5.seed, ...structuredClone(Object.fromEntries(KEPT.map(k => [k, c.v5[k]]))), ...(c.s.risk && { offered: c.v5.offered.filter(w => w !== c.s.risk.wave) }), set: savedSet(c), bell: c.s.bellUsed });
+export const v5Saved = c => ({ stage: c.s.stage5, vary: c.s.vary, night: c.s.night, seed: c.v5.seed, ...structuredClone(Object.fromEntries(KEPT.map(k => [k, c.v5[k]]))), ...(c.s.risk && { offered: c.v5.offered.filter(w => w !== c.s.risk.wave) }), set: savedSet(c), bell: c.s.bellUsed, grow: savedGrow(c) });
 export function v5Restore(c, row, latest) {
-  const { set = null, bell = false, stage, vary, night, seed, ...rest } = row ?? {}, s = c.s;
+  const { set = null, bell = false, grow = null, stage, vary, night, seed, ...rest } = row ?? {}, s = c.s;
   Object.assign(c.v5, fresh(), structuredClone(rest), freshBosses(), { still: 0, waveTick: c.tick, holdAt: null });
   s.risk = null; s.medals = null; s.loss = null; s.hero.boost = null; s.bellUsed = bell;
-  openSet(c, set); dues(c, latest);
+  openSet(c, set); restoreGrow(c, grow); dues(c, latest);
   const late = lateRoad(c);
   s.openPaths = [...c.data.CHAPTERS[0].newPaths, ...(late ? [late] : [])];
   refreshLinks(c, true);
@@ -65,6 +68,7 @@ export function refreshLinks(c, quiet = false) {
     if (lines !== was || asleep !== t.asleep) { t.lines = lines; t.asleep = asleep; if (!quiet && def?.stage === 3) c.emit('lines', { towerId: t.id, lines, asleep }); }
     if (def?.stage === 3) v.lines = Math.max(v.lines, lines);
     if (c.plotById.get(t.plotId).high) v.high = true;
+    priceBrace(t);
   }
   v.peak = Math.max(v.peak, s.towers.length); v.resos = Math.max(v.resos, s.towers.filter(t => t.reso).length);
   c.revision++;
@@ -86,14 +90,14 @@ export const v5Refund = (c, t) => t.level === 1 && t.buildT < c.rules.v5.undo ? 
 
 // ---- 한 초소의 숫자 (towers.js model과 같은 꼴) ----
 const rowOf = (family, form) => form ? V5_FORMS[form].row : V5_TOWERS[family].base;
-export function v5Model(c, family, form, reach, { reso = false, aim = 0, stretch = 0, lines = 0 } = {}) {
+export function v5Model(c, family, form, reach, { reso = false, aim = 0, stretch = 0, lines = 0, brace = 0 } = {}) {
   // A1: 산 줄이 없는 완성형은 새 능력과 공명이 쉰다. 줄마다 공격 초소는 피해가, 분수와 허수아비는 박자가 는다.
   const f = V5_TOWERS[family], def = form ? V5_FORMS[form] : null, b = rowOf(family, form), last = def?.stage === 3, awake = last && lines > 0, ab = !last || awake ? def?.ability ?? null : null, on = reso && awake ? def.reso : null;
-  const power = last ? c.rules.v5.lineBase * (1 + c.rules.v5.linePower * lines) : 1, beat = f.kind === 'support' ? power : 1, hard = f.kind === 'support' ? 1 : power;
+  const power = last ? c.rules.v5.lineBase * (1 + c.rules.v5.linePower * lines) * (brace >= 1 ? 1 + V5_GROW.brace.power : 1) : 1, beat = f.kind === 'support' ? power : 1, hard = f.kind === 'support' ? 1 : power;
   const damage = hard * (b.dmg ?? b.sting ?? b.beam?.base ?? 0), level = def?.stage ?? 1, prey = on?.groundPrey ? { ...b.prey, swarm: on.groundPrey } : b.prey ?? null;
   return {
     id: def?.look ?? null, form, level, reso: on, cap: c.rules.v5.cap[level - 1], dtype: def?.dtype ?? f.dtype, air: f.air || !!on?.air, dmg: damage,
-    rate: b.rate && !b.beam ? b.rate * beat : b.pulse ? beat / b.pulse : 4, range: (b.range ?? 0) * reach * (1 + stretch), minRange: b.minRange ?? 0,
+    rate: b.rate && !b.beam ? b.rate * beat : b.pulse ? beat / b.pulse : 4, range: (b.range ?? 0) * reach * (1 + stretch) * (brace >= 2 ? 1 + V5_GROW.brace.range : 1), minRange: b.minRange ?? 0,
     splash: (b.splash ?? 0) * (1 + (on?.wide ?? 0)), knock: b.knock ?? 0, burst: b.burst ? { ...b.burst, dmg: b.burst.dmg * hard } : null, slow: b.slow ?? 0, wet: b.wet ?? 0, pierce: b.pierce ?? 1,
     freezeEvery: b.freezeEvery ?? 0, freezeDur: b.freezeDur ?? 0, shots: b.shots ?? 1, bees: b.bees ? b.bees + (ab?.bees ?? 0) : 0, poison: (b.poison ?? 0) * hard, poisonMax: b.poisonMax ?? 0,
     shred: b.shred ?? 0, melt: b.melt ?? 0, hunt: prey ? { mul: 1, tags: NONE, prey } : null, chains: (b.chains ?? 1) + (ab?.chains ?? 0), jump: b.jump ?? 0, stun: b.stun ?? 0,
@@ -104,7 +108,7 @@ export function v5Model(c, family, form, reach, { reso = false, aim = 0, stretch
 }
 // 고지는 모두, 터의 성질(plot.trait)은 맞는 종류만 더 멀리 닿는다.
 const reachAt = (c, plotId, family) => { const p = c.plotById.get(plotId); return (p?.high ? HIGH_GROUND.range : 1) * (V5_TRAITS[p?.trait]?.includes(family) ? TRAIT_REACH : 1); };
-// 이은 공명이 이 새총에게 주는 것: 치명독은 치명, 분신상은 사거리.
+// 이은 공명이 이 새총에게 주는 것: 독침 벌집은 치명, 쌍둥이는 사거리.
 function lent(c, t) {
   let aim = 0, stretch = 0;
   if (t.type === 'sling') for (const o of linkedTowers(c, t.plotId)) if (o.reso) {
@@ -113,7 +117,7 @@ function lent(c, t) {
   }
   return { aim, stretch };
 }
-export const v5TowerModel = (c, t) => v5Model(c, t.type, t.form, reachAt(c, t.plotId, t.type), { reso: t.reso, lines: t.lines, ...lent(c, t) });
+export const v5TowerModel = (c, t) => v5Model(c, t.type, t.form, reachAt(c, t.plotId, t.type), { reso: t.reso, lines: t.lines, brace: t.brace, ...lent(c, t) });
 
 // ---- 물렁한 상성 (§1-5) ----
 const MATCH = new Map(), TAGS = new Map();
@@ -169,7 +173,7 @@ export function v5Payload(b, p) {
   return p;
 }
 export const v5Vuln = (e, p) => (p.soak && (e.wet || e.frozen) ? p.soak : 0) + (p.venomed && e.poison ? p.venomed : 0);
-// 표식 걸린 놈부터(과전류), 이은 말벌이 노리는 놈부터(새총). 없으면 null: 늘 하던 대로 고른다.
+// 표식 걸린 놈부터(번개 폭주), 이은 말벌이 노리는 놈부터(새총). 없으면 null: 늘 하던 대로 고른다.
 export function v5Aim(c, t, b, inReach) {
   if (b.reso?.marked) {
     let best = null;
@@ -183,7 +187,7 @@ export function v5Aim(c, t, b, inReach) {
   }
   return null;
 }
-// 폭풍노: 여섯 번 쏠 때마다 번개가 셋에게 튄다.
+// 폭풍새총: 여섯 번 쏠 때마다 번개가 셋에게 튄다.
 export function v5Volley(c, t, m, b, e) {
   const r = b.reso;
   if (!r?.arcEvery || (m.arc = (m.arc ?? 0) + 1) % r.arcEvery) return;
@@ -194,7 +198,7 @@ export function v5Surge(c, t, b) {
   if (!b.reso?.relay) return;
   for (const o of linkedTowers(c, t.plotId)) if (o.type === 'trap' && !o.stunned && !o.disabled) { const ob = towerMemory(c, o).base; while (lay(c, o, ob, true)); }
 }
-// 천라망: 새가 떨어진 자리에 이은 덫 초소의 덫 하나.
+// 하늘 그물: 새가 떨어진 자리에 이은 덫 초소의 덫 하나.
 export function v5Drop(c, e, owner) {
   const t = c.towerById.get(owner), trap = t && linkedTowers(c, t.plotId).find(o => o.type === 'trap');
   if (!trap || e.home || c.s.traps.length >= 80) return;
@@ -267,6 +271,8 @@ export function v5Info(c, t) {
     stars: 0, branchId: t.branchId, branchName: def?.name ?? null, targetMode: t.targetMode, kills: t.kills, dmgDealt: t.dmgDealt, chapterDamage: m.chapterDamage, chapterKills: m.chapterKills,
     recentDamage: m.recent.total, lanes: [...placement.lanes], placement, high: !!p.high, sellValue: v5Refund(c, t), invested: t.invested, nextCost: 0, paid: 0, due: 0, next: null, nextPreview: null, branchChoice: null,
     boosted: c.s.hero.boost === t.id, power: powerOf(c, def, t.lines), links: linkRow(c, p.id),
+    // 덧대기: 완성형만. step 댄 단, cost 다음 값(다 댔으면 null), reason null | 'max' | 'money'.
+    brace: def?.stage === 3 ? { step: t.brace, cost: t.braceCost, ok: braceBlock(c, t) === null, reason: braceBlock(c, t) } : null,
     resonance: def?.stage === 3 ? { active: t.reso, text: def.resoText, partner: def.partner } : null,
     evolve: nextForms(t).map(d => {
       const cost = growCost(c, t, d), lines = linesOf(c, p.id, t.type), reason = refusal(c, t, d, cost), ready = d.partner ? kin.some(o => o.type === d.partner && grown(o)) : false;
@@ -350,7 +356,7 @@ export function v5Caught(c, e, m) {
   low(c, before);
 }
 export function v5Down(c, e, m, t) { const reward = bossFell(c, e); c.emit('bossDown', { id: e.id, enemy: e.type, x: e.x, z: e.z, byTower: t?.id ?? null, byForm: t?.form ?? null, byHero: SAFE.has(m.lastBy), ...(reward && { reward }) }); }
-// A7 땅속 놈을 끌어올린다: 종소리, 박격포와 공성포의 착탄, 꿀단지. 우두머리는 아니다.
+// A7 땅속 놈을 끌어올린다: 종소리, 박격포와 왕대포의 착탄, 꿀단지. 우두머리는 아니다.
 export function v5Surface(c, e, time = c.rules.v5.surface) {
   if (e.boss) return;
   const m = c.mob.get(e);
@@ -361,6 +367,7 @@ export function v5Surface(c, e, time = c.rules.v5.surface) {
 
 // ---- 짐의 까닭 (D1) ----
 export function v5Loss(c) {
+  shelve(c);
   const s = c.s, v = c.v5, most = rows => Object.entries(rows).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0];
   const top = most(Object.fromEntries(Object.entries(v.took).map(([k, r]) => [k, r.value]))), at = most(v.holes)?.[0].split(',').map(Number), n = s.wave.latestIndex + 1;
   const boss = s.bosses.length ? Math.max(1, Math.round(100 * Math.max(...s.bosses.map(b => b.hp / b.maxHp)))) : 0;
@@ -401,7 +408,7 @@ export function pickRisk(c, cmd) {
   if (s.risk.kind === 'pines') return fell(c, s.risk.options[cmd.pick].side);
   const { wave } = s.risk, r = riskAt(c, wave);
   s.risk = null;
-  if (cmd.pick) { c.v5.bold.push(wave); earnMoney(c, r.reward.acorns); dues(c); preview(c); c.damageForecast = null; }
+  if (cmd.pick) { c.v5.bold.push(wave); earnMoney(c, r.reward.acorns); for (let i = 0; i < r.reward.draft; i++) addDraft(c, 'risk'); dues(c); preview(c); c.damageForecast = null; }
   c.emit('riskTaken', { pick: cmd.pick, wave, dueWave: cmd.pick ? r.due : null, reward: cmd.pick ? { ...r.reward } : {} });
 }
 const SPECS = new WeakMap();
@@ -468,13 +475,14 @@ export function v5Tick(c) {
     if (!(e?.openT > 0)) continue;
     e.openT = dec(e.openT, DT); c.mob.get(e).hold = e.openT ? 2 * DT : 0;
   }
-  if (s.phase === 'chapterClear') return;
+  if (s.phase === 'chapterClear') { growTick(c); return; }
   // E2: 첫 판은 둘째 초소가 서면 곧 시작한다.
   const { hurry } = stageOf(s.stage5);
   if (hurry && s.phase === 'build' && s.phaseT > hurry && s.towers.length >= 2) s.phaseT = s.wave.nextIn = hurry;
   setTick(c);
   if (v.holdAt !== null && c.tick - v.holdAt >= Math.round(rule.holdMax / DT)) breather(c);
   offerRisk(c);
+  growTick(c);
 }
 // ---- 숨 돌리는 틈 (B0) ----
 // 다음이 3·5·7웨이브면 마지막 놈이 나온 뒤 들판이 비기를 기다린다 (waves.js spawner, complete).

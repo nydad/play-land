@@ -69,7 +69,7 @@ test('v5 A4 받치기: 받치는 동안 대장은 던지지 않는다', () => {
 test('v5 A5 위험: 다섯째 웨이브에 그만큼 더 오고, 그 줄은 risk다', () => {
   const sim = start({ waves: blank() }), s = sim.state, r = V5_STAGES[0].risks[0];
   toWave(sim, 2, kill); until(sim, 'riskOffer', 90, kill); assert.equal(s.wave.breather, true);
-  assert.deepEqual(s.risk.options.map(o => [o.id, o.name, o.dueWave]), [['safe', '안 받는다', null], ['bold', '지금 도토리 160', 5]]);
+  assert.deepEqual(s.risk.options.map(o => [o.id, o.name, o.dueWave]), [['safe', '안 받는다', null], ['bold', '지금 도토리 80', 5]]);
   sim.cmd({ type: 'risk', pick: 1 }); assert.deepEqual(s.riskDue, [{ wave: 5, enemies: [{ enemy: 'crow', count: 11, path: 'N' }] }]);
   toWave(sim, 3, kill); assert.deepEqual(s.wave.preview2.filter(x => x.risk).map(x => [x.pathId, x.counts]), [['N', { crow: 11 }]]);
   toWave(sim, 4, kill); assert.deepEqual(s.wave.preview.filter(x => x.risk).map(x => x.counts), [{ crow: 11 }]);

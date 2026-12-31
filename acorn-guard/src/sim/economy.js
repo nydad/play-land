@@ -14,6 +14,7 @@ import { BUFF_KEYS, addBuff, buffRoom, killFever, rollSlot, slotRule, startFever
 import { markBonus, marking } from './hunt.js';
 import { strengthOf } from '../data/campaigns.js';
 import { v5Arrive, v5Caught, v5Down, v5Loss } from './v5.js';
+import { growKill } from './v5-grow.js';
 
 export function drop(c,x,z,amount,goldChance,loot=false,lucky=false,height=0.25) {
   if (amount<=0) return 0;
@@ -113,7 +114,7 @@ export function deaths(c) {
       if (memory.base.ability!==null && memory.base.ability.kill && !m.twin) onKill(c,t,memory,memory.base.ability,e,m);
     }
     c.emit('kill',{id:e.id,enemy:e.type,x:e.x,y:e.y,z:e.z,elite:e.elite,boss:e.boss,value,by:m.lastBy,towerId:t?.id??null,...(e.home && {sack:e.pouch})});
-    if (c.rules?.v5) { if (e.home) v5Caught(c,e,m); if (e.boss) v5Down(c,e,m,t); }
+    if (c.rules?.v5) { if (e.home) v5Caught(c,e,m); if (e.boss) v5Down(c,e,m,t); growKill(c,e,m.lastBy,t); }
     if (tier) c.emit('jackpot',{x:e.x,z:e.z,amount,tier});
     if (e.type==='toad') c.emit('jackpot',{x:e.x,z:e.z,amount,tier:'toad'});
     killFever(c,piece);

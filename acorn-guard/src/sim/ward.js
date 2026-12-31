@@ -62,9 +62,10 @@ export function fallAll(c, spent, e) {
 }
 // A burial's or a stun mark's targets: the `count` nearest non-scarecrow towers within `radius` of e, where a sheltered one is swapped
 // for its scarecrow, so the warning ring is drawn on the scarecrow before it lands. ward: {id: spared ids} of each swapped scarecrow.
-export function markTargets(c, e, radius, count) {
+// free (5.1.0): the towers no leader may stop at all; null for none.
+export function markTargets(c, e, radius, count, free = null) {
   const r2 = radius * radius, near = [];
-  for (const t of c.s.towers) if (!isScarecrow(t) && dist2(t, e) <= r2) near.push(t);
+  for (const t of c.s.towers) if (!isScarecrow(t) && dist2(t, e) <= r2 && !free?.(t)) near.push(t);
   near.sort((a, b) => dist2(a, e) - dist2(b, e) || a.id - b.id);
   const targets = near.slice(0, count), { hit, spent } = shelter(c, targets);
   if (!spent.length) return { towerIds: targets.map(t => t.id) };

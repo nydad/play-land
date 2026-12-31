@@ -81,7 +81,7 @@ function savedBoard(c) {
       return {id:t.id,plotId:t.plotId,type:t.type,level:t.level,stars:t.stars,ordinary:t.ordinary??0,starUps:clone(starUps(t)),
         ...(t.levelRoll && {levelRoll:{...t.levelRoll}}),branch:t.branch,branchId:t.branchId,invested:t.invested,
         overdrive:t.overdrive,buildT:t.buildT,dmgDealt:t.dmgDealt,kills:t.kills,targetMode:t.targetMode,
-        cooldown:m.cooldown,pulses:m.pulses,chapterDamage:m.chapterDamage,...(c.rules?.v5 && {form:t.form,reso:t.reso,lines:t.lines,asleep:t.asleep}),
+        cooldown:m.cooldown,pulses:m.pulses,chapterDamage:m.chapterDamage,...(c.rules?.v5 && {form:t.form,reso:t.reso,lines:t.lines,asleep:t.asleep,brace:t.brace,braceBase:t.braceBase,braceCost:t.braceCost,notch:t.notch}),
         ...(m.chapterDamage || m.chapterKills ? {chapterKills:m.chapterKills} : {})};
     }),
     plots:s.plots.map(p=>({id:p.id,towerId:p.towerId,paid:p.paid,payCarry:p.payCarry,...(p.selectedFamily && {selectedFamily:p.selectedFamily})})),

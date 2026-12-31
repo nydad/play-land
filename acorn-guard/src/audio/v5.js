@@ -45,7 +45,9 @@ const HEAVY = new Set(['fence/broken', 'mound/open', 'pines/felled', 'rock/rolli
 // 일부러 조용한 이벤트. 곁에 소리 나는 이벤트가 있거나 화면만의 일이다. levelUp, multiKill, combo, jackpot은 옛 본편의 잔치라 뺐다.
 export const V5_SILENT = new Set(['checkpoint', 'phase', 'newEnemy', 'newElite', 'newPlated', 'waveSpawned', 'waveMod', 'coinSpawn', 'coinAuto', 'levelUp', 'perkOffer', 'perkPick', 'heroEvolve', 'multiKill', 'combo', 'jackpot', 'milestone', 'fever', 'logEnd',
   'barnEmpty', 'chapterStats', 'rushWarn', 'bossCue', 'flank', 'queenCall', 'clone', 'transform', 'split', 'knock', 'resist', 'shieldBreak', 'leaderMark', 'muskClear', 'slime', 'slimeWash', 'zoneEnter', 'guestRule', 'waiting', 'starRoll', 'starSeen', 'adminMoney',
-  'decoyGone', 'rallyEnd', 'rallyReady', 'bossRetreat', 'crateDrop', 'crateRoll', 'crateOpen', 'crateExpire', 'pay', 'targetMode', 'upgrade', 'undoEvolve', 'victory']);
+  'decoyGone', 'rallyEnd', 'rallyReady', 'bossRetreat', 'crateDrop', 'crateRoll', 'crateOpen', 'crateExpire', 'pay', 'targetMode', 'upgrade', 'undoEvolve', 'victory',
+  // 5.1.0 자라는 일들 (data/v5/grow.js V5_GROW_EVENTS). 소리가 생기면 여기서 빼고 V5_CUES에 넣는다.
+  'heroLevel', 'draftOffer', 'draftTaken', 'secret', 'sweep', 'streak', 'streakEnd', 'rushComing', 'rushStart', 'debut', 'braced', 'notch', 'bossCrack', 'bossBurst', 'stay', 'climbTwist', 'climbOver']);
 const REST_PHASES = new Set(['build', 'countdown', 'chapterIntro', 'chapterClear', 'victory', 'lost', 'perk']);
 const OVER = new Set(['chapterClear', 'victory', 'lost']);
 const HOME = '~';

@@ -59,7 +59,7 @@ test('v5: 셋째 웨이브부터 한 위협이 체력의 60%를 넘지 않는다
 });
 test('v5: 위험은 3·5웨이브 앞 (4판은 소나무가 있어 한 번), 두 웨이브 뒤에 치르고, 나오는 동물마다 체력·도토리·자루가 있다', () => {
   for (const s of V5_STAGES) {
-    assert.deepEqual(s.risks.map(r => [r.wave, r.due, r.reward.acorns]), s.id === 4 ? [[3, 5, 160]] : [[3, 5, 160], [5, 7, 240]]);
+    assert.deepEqual(s.risks.map(r => [r.wave, r.due, r.reward.acorns, r.reward.draft]), s.id === 4 ? [[3, 5, 80, 1]] : [[3, 5, 80, 1], [5, 7, 120, 1]]);
     assert.equal(s.risks.some(r => r.more.some(g => !g.risk)), false);
     for (const x of [...s.data.WAVES[0].flatMap(w => w.groups), ...s.risks.flatMap(r => r.more)]) {
       assert.ok(V5_RULES.hp[x.enemy] > 0 && x.enemy in V5_RULES.coins, x.enemy); assert.ok(ENEMIES[x.enemy].boss ? V5_RULES.bossBite[x.enemy] : V5_RULES.sacks[x.enemy], x.enemy);

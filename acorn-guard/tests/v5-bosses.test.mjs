@@ -52,6 +52,7 @@ test('v5 멧돼지: 돌진하다 꿀을 밟으면 2초 눕고, 30%에 버티고 
   const sim = fight(1, [g('boar', 'N')]), s = sim.state; const t = until(sim, tells('charge')); assert.ok(t.line.length >= 2);
   let honey = false; const open = until(sim, e => e.type === 'bossOpen', 4, st => { const e = boss(st, 'boar'); if (!honey) { put(st, e.x + 1, e.z); st.hero.honeyCd = 0; honey = sim.cmd({ type: 'honey', targetId: e.id }).ok; } });
   assert.equal(open.t, 2); const d = boss(s, 'boar').d; run(sim, 1.5); assert.equal(boss(s, 'boar').d, d);
+  s.pools.length = 0;   // 자란 대장의 꿀은 길에 더 오래 남는다
   boss(s, 'boar').hp *= 0.29; const p = until(sim, e => e.type === 'bossPhase'); assert.deepEqual([p.phase, p.move], [3, 'sprint']);
   const a = boss(s, 'boar').d; run(sim, 0.9); assert.ok(Math.abs(boss(s, 'boar').d - a) < 0.1, '버틴다'); run(sim, 2); assert.ok(boss(s, 'boar').d - a > 3.8, '내달린다');
 });

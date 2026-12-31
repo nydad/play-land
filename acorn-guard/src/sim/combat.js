@@ -18,6 +18,7 @@ import { resinAt, resinOn, resinHere } from './zones.js';
 import { V5_WET_ELEC, V5_FROZEN_BLAST, V5_MATCH } from '../data/v5/tuning.js';
 import { v5Affinity, v5Vuln, v5Payload, v5Aim, v5Volley, v5Drop, v5Surface, roadSpot } from './v5.js';
 import { deadRoad } from './v5-set.js';
+import { growDamage } from './v5-grow.js';
 import { bossHit } from './v5-bosses.js';
 
 export const skillFrom=(c,id)=>c.rules?.skills?.[id] ?? SKILL_CHAPTER[id];
@@ -391,7 +392,7 @@ function impact(c,q,m) {
   const p=q.payload;
   if (p.splash) {
     const kind=q.kind==='ultCone'?'ult':m.impactKind??q.kind;
-    // 5.0.0: 박격포와 공성포의 착탄은 땅속 놈을 튀어나오게 한다.
+    // 5.0.0: 박격포와 왕대포의 착탄은 땅속 놈을 튀어나오게 한다.
     if (c.rules?.v5 && q.kind==='mortar') for (const e of c.grid.near(m.tx,m.tz,p.splash,c.area)) if (e.hp>0 && e.hidden) v5Surface(c,e);
     areaHit(c,m.tx,m.tz,p,kind,q.kind==='ultCone');
     if (p.ember && q.kind==='mortar') addEmber(c,m.tx,m.tz,p);
@@ -495,9 +496,9 @@ export function projectiles(c) {
 }
 // Secondary arcs can reach the older flying species. A glider evades even a jump during its glide.
 const anyArc=e=>(!e.flying || e.type!=='glider') && !e.high;
-// 5.0.0: 땅 초소의 번개는 새에게 튀지 않는다 (낙뢰의 공명만 하늘에 닿는다).
+// 5.0.0: 땅 초소의 번개는 새에게 튀지 않는다 (벼락 버섯의 공명만 하늘에 닿는다).
 const landArc=e=>!e.flying && !e.high;
-// 폭풍노의 공명: 화살이 닿을 놈에서 셋에게 튀는 번개 한 줄기.
+// 폭풍새총의 공명: 화살이 닿을 놈에서 셋에게 튀는 번개 한 줄기.
 export function launchArc(c,t,b,first,arcs,dmg) {
   lightning(c,t,{id:'storm',chains:arcs,jump:3,air:true,ability:null},{...payload(c,t.id,t.type,'storm',dmg,'elec',true),hunt:b.hunt},first);
 }
@@ -809,7 +810,7 @@ export function traps(c) {
       }
       hit(c,e,p,q.x,q.z,1,false);
     }
-    // 전복 함정의 공명: 덫이 터지며 둘레를 친다.
+    // 홀라당 덫의 공명: 덫이 터지며 둘레를 친다.
     if (b.reso?.blast) areaHit(c,q.x,q.z,{...p,dtype:'blast',dmg:p.dmg*b.reso.blast,splash:b.reso.blastR,stun:0,bare:0,bossBare:0},'spike');
     const perk=c.doubleShot>0 && random(c)<c.doubleShot;
     // 3.1.5 지뢰밭: the awakened carpet arms a popped trap again (a trap that sprang by the perk keeps only the perk's second pop).
@@ -899,7 +900,7 @@ export function finishCast(c) {
 // ---- Hero controller (v1.2) ----
 export function heroDamage(c) {
   const h=c.s.hero;
-  if (c.rules?.v5) return c.rules.v5.heroDmg*(1+c.rules.v5.rise*Math.max(0,(c.s.wave.latest||1)-1));
+  if (c.rules?.v5) return growDamage(c);
   // 3.2.0: the throw stops growing at the Lv20 evolution; the Lv25 and Lv29 evolutions add no damage.
   const levels=Math.min(h.level,HERO.damageCap)-1;
   return stat(c,'heroStat','dmg',(HERO.dmg+levels*HERO.levelDmg)*heroScale(c));

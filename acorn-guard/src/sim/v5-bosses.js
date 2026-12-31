@@ -23,10 +23,10 @@ export function phaseBoss(c, e, phase, move) { e.phase = Math.max(e.phase, phase
 // ---- 예고와 박자 ----
 export const beat = c => { c.v5.bossBeat = c.tick; };
 const free = c => c.tick - c.v5.bossBeat >= Math.round(V5_BEAT / DT);
-// 내리칠 때(t초 뒤)까지 멈춰 있을 초소를 세어 꼭대기를 안 넘게 고른다. 허수아비가 가리는 초소는 허수아비가 대신 맞는다 (ward.js).
+// 내리칠 때(t초 뒤)까지 멈춰 있을 초소를 세어 꼭대기를 안 넘게 고른다. 허수아비가 가리는 초소는 허수아비가 대신 맞는다 (ward.js). 등불까지 덧댄 초소는 안 고른다.
 function marks(c, e, r, want, t) {
-  const s = c.s, cap = stageOf(s.stage5).bosses.length > 1 ? V5_STOPS.two : V5_STOPS.one, now = s.towers.filter(o => Math.max(o.stunned, o.disabled) > t + 1e-6).length;
-  return markTargets(c, e, r, Math.max(0, Math.min(want, cap - now)));
+  const s = c.s, held = o => o.brace >= 3, cap = stageOf(s.stage5).bosses.length > 1 ? V5_STOPS.two : V5_STOPS.one, now = s.towers.filter(o => Math.max(o.stunned, o.disabled) > t + 1e-6).length;
+  return markTargets(c, e, r, Math.max(0, Math.min(want, cap - now)), held);
 }
 // move를 t초 예고하고 land를 부른다. aim은 marks()가 고른 초소들.
 function tell(c, e, b, move, t, land, { aim = null, r = 2, line = null, x = e.x, z = e.z } = {}) {
@@ -97,7 +97,7 @@ const MOVES = {
   },
   hedgeking(c, e, m, b, a) {
     if (m.curl) {
-      // 가시밭을 구르다 꿀, 얼음판, 격류에 닿으면 뒤집힌다 (격류는 bossHit).
+      // 가시밭을 구르다 꿀, 얼음판, 물줄기에 닿으면 뒤집힌다 (물줄기는 bossHit).
       if (b.long && (c.s.pools.some(q => dist2(q, e) <= (q.r + e.size * 0.5) ** 2) || c.fields.some(f => f.kind === 'ice' && dist2(f, e) <= (f.r + e.size * 0.5) ** 2))) { openBoss(c, e, a.flip); return; }
       if (!b.tell && b.run <= a.prick) prick(c, e, b, a, a.stop, a.prick);
       return;
@@ -144,7 +144,7 @@ function rain(c, e, b, a) { prick(c, e, b, a, a.rain[0], a.prick); b.next = { t:
 
 // ---- 까마귀 왕이 앉는다 ----
 function perch(c, e, b, a) {
-  const rock = rockStands(c), set = c.s.set, t = rock ? null : c.s.towers.filter(o => a.spots.includes(o.plotId)).sort((p, q) => dist2(p, e) - dist2(q, e) || p.id - q.id)[0] ?? null;
+  const rock = rockStands(c), set = c.s.set, t = rock ? null : c.s.towers.filter(o => a.spots.includes(o.plotId) && !(o.brace >= 3)).sort((p, q) => dist2(p, e) - dist2(q, e) || p.id - q.id)[0] ?? null;
   const at = rock ? set : t ?? e;
   b.perch = { x: at.x, z: at.z, y: rock ? 1.5 : t ? 2.6 : 0.35, k: 0, t: a.shade, step: 'down', rock, tower: t?.id ?? null };
   phaseBoss(c, e, 2, 'perch'); beat(c);
@@ -198,7 +198,7 @@ export function bossTick(c, e, m) {
 // 걸음의 배수 (moveEnemies, 옛 lastStand의 자리).
 export const bossPace = m => (m.v5?.walk ?? 1) * (m.v5?.run > 0 ? m.v5.pace : 1);
 export const roarPace = c => c.tick < c.v5.roarTill ? V5_BOSSES.bear.roarPace : 1;
-// 우두머리가 맞은 바로 뒤 (combat.js hit): 격류는 가시밭을 구르는 고슴도치 대왕을 뒤집고, 포획망은 마지막에 내달리는 까마귀 왕을 한 번 떨어뜨린다.
+// 우두머리가 맞은 바로 뒤 (combat.js hit): 물줄기는 가시밭을 구르는 고슴도치 대왕을 뒤집고, 홀씨 그물은 마지막에 내달리는 까마귀 왕을 한 번 떨어뜨린다.
 export function bossHit(c, e, m, p) {
   const b = m.v5, a = V5_BOSSES[e.type];
   if (!b || !(e.hp > 0)) return;

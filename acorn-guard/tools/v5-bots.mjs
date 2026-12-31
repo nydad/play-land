@@ -9,9 +9,10 @@ export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79
 
 // roll: 'early' 지나는 놈이 여섯이면 굴린다, 'late' 우두머리가 지날 때(아니면 곳간 45 아래에서), false 안 쓴다. fell: 'E' | 'W', 없으면 초소가 얇은 쪽을 막는다. mound: 두더지 왕을 흙더미에서 막는다. guard: 예고를 보고 받아친다 (돌진과 가시밭 앞에 꿀, 앉은 까마귀 왕 밑의 바위).
 // vary, night: 바뀐 판과 밤. log.steps는 script()가 그대로 되풀이할 수 있는 차례다.
+// draft: 비법 셋 가운데 'random' 아무거나, 수 k면 늘 k번째, false면 안 고른다. brace: 할 일이 없고 대장이 선 완성형에 도토리가 넉넉하면 덧댄다.
 // think(s, sim, bag): 다음 할 일 하나 { plotId, cmd } 또는 null. 기다리는 동안 대장은 도둑을 쫓거나 초소를 받친다.
-export function play({ stage, seed = 1, think, skills = true, chase = true, early = false, risk = 0, roll = 'early', fell = null, mound = false, guard = false, vary = 0, night = false, limit = 900, data = null, watch = null }) {
-  const sim = createSim({ campaign: 'v5', stage, seed, nearTowers: true, manualUpgrade: true, autoBuild: false, holdIntro: false, data, vary, night });
+export function play({ stage, seed = 1, think, skills = true, chase = true, early = false, risk = 0, roll = 'early', fell = null, mound = false, guard = false, vary = 0, night = false, limit = 900, data = null, watch = null, draft = 'random', brace = false, first = false }) {
+  const sim = createSim({ campaign: 'v5', stage, seed, nearTowers: true, manualUpgrade: true, autoBuild: false, holdIntro: false, data, vary, night, first }), cards = rng(seed * 104729 + stage);
   const s = sim.state, bag = { rand: rng(seed * 7919 + stage), plots: new Map(s.plots.map(p => [p.id, p])), links: new Map() };
   for (const p of s.plots) bag.links.set(p.id, []);
   for (const [a, b] of s.links) { bag.links.get(a).push(b); bag.links.get(b).push(a); }
@@ -23,6 +24,9 @@ export function play({ stage, seed = 1, think, skills = true, chase = true, earl
     // 돌진이나 가시밭이 시작한 바로 뒤 손이 닿으면 꿀단지를 던진다.
     const hit = guard && warned && s.t < warned.until ? s.enemies.find(x => x.id === warned.id) : null;
     if (hit && !s.hero.honeyCd && s.t >= warned.at && Math.hypot(hit.x - s.hero.x, hit.z - s.hero.z) < 5.5) sim.cmd({ type: 'honey', targetId: hit.id });
+    if (s.grow.draft && draft !== false) sim.cmd({ type: 'draft', pick: draft === 'random' ? Math.floor(cards() * 3) : draft });
+    const pad = brace && !job && s.towers.find(t => t.plotId === s.hero.padPlotId);
+    if (pad?.braceCost && s.money >= pad.braceCost) sim.cmd({ type: 'brace', plotId: pad.plotId });
     if (s.t >= next) {
       next = s.t + 1;
       if (s.risk?.kind === 'pines') sim.cmd({ type: 'fell', side: fell ?? weakSide(s, sim.map, bag) });

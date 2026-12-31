@@ -126,9 +126,10 @@ export function winStory(t, set = null) {
   if (set?.kind === 'pines') return set.side ? roadWord(set.side) + '쪽을 막고 지켰다' : null;
   return null;
 }
-export function winLines(t) {
+// 이어서 한 판은 앞의 도둑을 모른다: 곳간이 그대로일 때만 도둑이 없었다고 한다.
+export function winLines(t, barn = 100) {
   if (t.sacksBack || t.sacksLost) return ['자루 ' + (t.sacksBack + t.sacksLost) + '개 중 ' + t.sacksBack + '개를 되찾았다', ...(t.best ? [t.best.name + '의 피해가 전체의 ' + t.best.pct + '%다'] : [])];
-  return ['도둑이 한 놈도 없었다', ...(t.best ? [t.best.name + '의 피해가 전체의 ' + t.best.pct + '%다'] : [])];
+  return [...(barn >= 100 ? ['도둑이 한 놈도 없었다'] : []), ...(t.best ? [t.best.name + '의 피해가 전체의 ' + t.best.pct + '%다'] : [])];
 }
 // One line of the run's own numbers (G: no score, no gold frame).
 export const recordLine = (barn, t) => ['곳간 ' + barn, t.risks ? '위험 ' + alone(t.risks) : '', t.early >= 1 ? '일찍 부름 ' + Math.round(t.early) + '초' : ''].filter(Boolean).join(' · ');

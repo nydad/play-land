@@ -162,7 +162,7 @@ export function makeScreens(root, api) {
       h('div', 'v-row', retry && button(T.again, () => go('again'), 'quiet'), button(T.toStages, () => go('stages'), 'quiet')));
   }
   function wonCard(s, n, tally, medals, fresh, { night = false, moon = false, resumed = false, first = false } = {}) {
-    const story = winStory(tally, s.set), lines = winLines(tally);
+    const story = winStory(tally, s.set), lines = winLines(tally, barnShown(s));
     open('won', T.won, h('header', 'v-end-head', h('h2', 'v-name', night ? T.nightWon : T.won), h('small', '', n + ' ' + STAGES[n - 1].name)),
       h('p', 'v-story', story ?? lines[0]),
       night ? h('span', 'v-medals big', h('i', 'on moon' + (moon ? ' new' : ''), pic(glyph('moon')))) : medalRow(medals, fresh, 'big'),

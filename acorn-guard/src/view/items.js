@@ -64,7 +64,7 @@ export class Items {
     this.owners = new Map();
     this.shots = new Map();
     this.impacts = [];
-    this.pops = new Map(); // 전복 함정: pops since its last great one. After two, the next to go is the great one, so every pile it has laid shows it.
+    this.pops = new Map(); // 홀라당 덫: pops since its last great one. After two, the next to go is the great one, so every pile it has laid shows it.
     // 3.6.0 손맛 한 방: the thrown log in the air (view/hand-feel.js THROW_ARC), one at a time (the sim refuses a throw while the last log still
     // rolls), in a record reused for every throw; `landed` once the view says it is down, until rollLogs takes it over. arc: a scratch point.
     this.flight = { on: false, landed: false, id: null, sx: 0, sy: 0, sz: 0, tx: 0, ty: 0, tz: 0, peak: 0, yaw: 0, wide: false, age: 0, spin: 0 };

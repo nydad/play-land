@@ -110,7 +110,7 @@ test('moments read section I and live without its fields', () => {
   assert.equal(momentOf({ type: 'lines', towerId: 1, lines: 0, asleep: true }, s).title, '이은 줄이 없다');
   assert.equal(momentOf({ type: 'set', kind: 'pines', state: 'felled', side: 'E' }, s).title, '동쪽 길을 막았다');
   assert.equal(momentOf({ type: 'set', kind: 'rock', state: 'rolling' }, s), null);
-  assert.equal(momentOf({ type: 'bossDown', id: 3, enemy: 'boar', byForm: 'lance' }, s).line, '관통궁이 끝냈다');
+  assert.equal(momentOf({ type: 'bossDown', id: 3, enemy: 'boar', byForm: 'lance' }, s).line, '꿰뚫는 활이 끝냈다');
   assert.equal(momentOf({ type: 'spawn', enemy: 'ant' }, s), null); assert.equal(momentOf({ type: 'anything' }, s), null);
   for (const enemy in BOSS_LINE) for (const phase of [2, 3]) assert.doesNotThrow(() => momentOf({ type: 'bossPhase', id: 1, enemy, phase }, s));
 });

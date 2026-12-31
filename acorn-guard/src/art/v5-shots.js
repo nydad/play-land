@@ -1,7 +1,7 @@
 // 5.0.0 what the v5 towers throw and what it leaves (docs/V5-DIRECTION.md E11): cut by the towers' own hand, one kind for each form family.
 //   shotLook(form | family, kind) -> a shot id, or null where the old model stands (kind: the sim's q.kind, 'spike' for a burst's pieces)
 //   makeShotGeometry(id)          flies along +Z, metres; the view draws them at its usual 1.5
-//   trapLook(form, great)         -> a trap id for s.traps (great: the third trap of 전복 함정)
+//   trapLook(form, great)         -> a trap id for s.traps (great: the third trap of 홀라당 덫)
 //   impactLook(form | family)     -> an impact id or null
 //   makeImpactGeometry(id)        stands on the ground, one metre across the radius. The view scales it by the blast, lets it rise in ~80 ms and sink in ~350.
 // All are plain painted geometry (position, normal, color) for one instanced layer each: shots 34 to 352 triangles, traps up to 446, impacts up to 614 (few at once).

@@ -1,4 +1,4 @@
-// 5.0.0 갈래 겨루기: 같은 터, 같은 상대에게 저마다 도토리 100개로 얼마를 깎나. 받침 갈래(서리샘, 격류, 포획망, 파수상, 풍경)는 도움 판에 더했을 때 는 몫으로 잰다.
+// 5.0.0 갈래 겨루기: 같은 터, 같은 상대에게 저마다 도토리 100개로 얼마를 깎나. 받침 갈래(서리샘, 물줄기, 홀씨 그물, 파수꾼, 풍경)는 도움 판에 더했을 때 는 몫으로 잰다.
 import { createSim } from '../src/sim/index.js';
 import { V5_FORMS, V5_TOWERS } from '../src/data/v5/towers.js';
 import { V5_STAGES } from '../src/data/v5/stages.js';

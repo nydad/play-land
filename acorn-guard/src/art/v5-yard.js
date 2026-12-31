@@ -46,7 +46,7 @@ function lampPost(root, x, z, yaw) {
   drum(g, '#ffce7a', 0, 1.62, 0.5, [[0.12, 0], [0.16, 0.16], [0.13, 0.38]], 6, { mat: MAT.amber });
 }
 function garden(root) {
-  for (const s of sides) { pot(root, s * 1.72, 3.86, 0.92, s + 1); pot(root, s * 2.5, 3.5, 0.72, s + 3.3); lampPost(root, s * 1.34, 4.92, s * 0.5); }
+  for (const s of sides) { pot(root, s * 1.16, 3.72, 1.02, s + 1); pot(root, s * 1.86, 5.0, 0.8, s + 3.3); lampPost(root, s * 1.34, 4.92, s * 0.5); }
 }
 // ---- 3 다락 ----
 // 남쪽 지붕에서 나온 박공집: 불 켜진 창, 도르래와 매단 자루.

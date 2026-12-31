@@ -18,7 +18,7 @@ import { hasSecretArt, secretArt } from '../src/ui/v5/secret-art.js';
 import { braceRow, siteKey } from '../src/ui/v5/model.js';
 import { GROW, GIFTS, BRACES, alone, levelLine } from '../src/ui/v5/text.js';
 import { SHOP, MOON_WORDS, BARN_GOT, HOLD as CLIMB_WORDS, braceStep } from '../src/ui/v5/text.js';
-import { heldWaves, moonRules, moonOf } from '../src/ui/v5/model.js';
+import { heldWaves, moonRules, moonOf, waryOf } from '../src/ui/v5/model.js';
 import { hasItemArt, itemArt, wornArt, barnArt } from '../src/ui/v5/shop-art.js';
 import { talkOf } from '../src/ui/v5/workshop.js';
 import { makeGrowth } from '../src/ui/v5/growth.js';
@@ -114,6 +114,12 @@ test('one text at a time: rank first, a queue of one, no echo', () => {
   assert.equal(say('길 한가운데 굴이 났다', 2, { key: 'setmoundopen' }), false, 'two wordings of one moment: the first is read'); assert.equal(say('바위째 떨어졌다', 2, { key: 'open7' }), true); q.clear();
   say('진다', 4); assert.equal(q.now.title, '진다'); q.tick(2); assert.equal(q.now, null);
   say('굴이 흔들린다', 2); say('머리를 박았다', 2, { cut: true }); assert.equal(q.now.title, '머리를 박았다', 'the answer replaces the warning');
+});
+test('5.2.0: the animals that got used to a tower are named as the wave comes, and stand on its strip', () => {
+  const m = momentOf({ type: 'wary', wave: 5, list: [{ family: 'hive', cut: .42 }, { family: 'sling', cut: .12 }] }, {});
+  assert.equal(m.title, '큰 놈들이 벌집·새총에 익숙해졌다'); assert.ok(m.line); assert.equal(momentOf({ type: 'wary', wave: 5, list: [] }, {}), null);
+  const s = { grow: { wary: [{ family: 'hive', cut: .42 }] } }; assert.deepEqual([waryOf(s, 'hive'), waryOf(s, 'sling'), waryOf({}, 'hive')], [42, 0, 0]);
+  assert.equal(NIGHT.length, 5); assert.ok(NIGHT[0].includes('까마귀'), 'the night card says what the sim does');
 });
 test('moments read section I and live without its fields', () => {
   const s = { towers: [{ id: 1, type: 'sling', form: 'gale', level: 3 }], barn: { hp: 50 }, set: { kind: 'rock' } };

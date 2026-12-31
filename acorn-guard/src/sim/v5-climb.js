@@ -30,6 +30,8 @@ export function climbBreath(c) {
   earnMoney(c, CLIMB.gift);
   c.emit('climbTwist', { id: k.twist, wave: n, until: n + CLIMB.gap - 1, acorns: CLIMB.gift });
 }
+// 통나무와 그 불이 큰 놈에게 드는 몫. log.from 웨이브까지는 온전하고 그 뒤로 줄어든다: 밀어 세워 놓고 통나무만 기다리면 끝이 안 난다 (쉰 웨이브를 넘긴 봇이 있었다).
+export function climbLog(c) { const k = c.s.grow.climb; return k ? CLIMB.log.fade ** Math.max(0, k.wave - CLIMB.log.from) : 1; }
 export function climbStart(c, index) { const n = climbNo(c, index); if (n) c.s.grow.climb.wave = n; }
 // 다 막은 웨이브: 아직 도는 것 가운데 제일 앞의 바로 앞.
 export function climbHeld(c) {

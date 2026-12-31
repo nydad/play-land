@@ -8,6 +8,7 @@ import { SECRETS } from '../src/data/v5/secrets.js';
 import { SHELVES, SHOP_ITEMS, WEARS, BOOKS, kitOf, cleanKit, conesOf, barnStep } from '../src/data/v5/shop.js';
 import { CLIMB, CLIMB_TWISTS, climbWave, climbTwist, climbBoss, climbTough, waveOf } from '../src/data/v5/climb.js';
 import { V5_MOONS, moonStep } from '../src/data/v5/vary.js';
+import { climbLog } from '../src/sim/v5-climb.js';
 import { smallType } from '../src/data/v5/horde.js';
 import { ENEMIES, flies } from '../src/data/enemies.js';
 import { play, planner } from '../tools/v5-bots.mjs';
@@ -72,6 +73,9 @@ test('버티다 이어서 하기: 규칙, 기록, 칸, kit이 그대로고 끝�
   const point = JSON.parse(JSON.stringify(sim.retryPoint().data)), again = createSim({ campaign: 'v5', stage: 1, seed: 3, data: dataOf(1, [[g('ant', 1, 1)]], 30000), nearTowers: true, manualUpgrade: true, resume: point }), a = again.state;
   assert.deepEqual(a.grow.climb, s.grow.climb); assert.deepEqual([a.wave.total, a.wave.next, a.grow.slots, a.grow.worn, a.barn.hp, a.money], [null, 2, 8, ['pin'], 80, s.money]);
   again.cmd({ type: 'callWave' }); run(again, 9); assert.equal(a.grow.climb.wave, 8); assert.ok(a.enemies.length);
+});
+test('통나무는 18웨이브까지 온전하고 그 뒤로 큰 놈에게 덜 듣는다: 밀어 세워 놓고 끝없이 버티지 못한다', () => {
+  const at = wave => climbLog({ s: { grow: { climb: { wave } } } }); assert.equal(climbLog({ s: { grow: { climb: null } } }), 1); assert.deepEqual([at(8), at(18)], [1, 1]); assert.ok(at(19) < 1 && at(30) < .2 && at(30) > 0);
 });
 test('버티기 한 판을 봇이 끝까지: 8을 넘기고, 두 번 돌려도 같다', () => {
   const one = seed => play({ stage: 4, seed, think: planner(), brace: true, draft: 'good', stay: true, limit: 1500 }), a = one(1); assert.ok(a.won && a.climb >= 8, String(a.climb)); assert.deepEqual(a, one(1));

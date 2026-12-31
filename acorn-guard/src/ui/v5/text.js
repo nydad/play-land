@@ -93,7 +93,7 @@ export const braceStep = step => BRACES[step] ?? ['한 겹 더', `힘 +${Math.ro
 // ---- 5.2.0 판이 끝나도 남는 것 (docs/V5-GROWTH.md §2, §3, §7.6)
 export const SHOP = Object.freeze({
   name: '공방', cone: '솔방울', make: '만들기', wear: '입기', off: '벗기', worn: '입었다', done: '만들었다', lack: n => '솔방울 ' + n + ' 모자라다', later: '앞의 것부터 만든다', made: '새로 만들었다', gain: n => '솔방울 +' + n, left: n => '모두 ' + n,
-  can: '만들 수 있다', canMake: name => it(name) + ' 만들 수 있다', near: n => n + ' 더 모으면 된다', moon: n => MOON_WORDS[n - 1] + '을 딴다', hold: n => n + '웨이브까지 버틴다', first: '웨이브를 넘길 때마다 솔방울 하나다', take: n => '솔방울 ' + n + '개를 챙겨 간다',
+  can: '만들 수 있다', canMake: name => it(name) + ' 만들 수 있다', near: n => n + ' 모자라다', moon: n => MOON_WORDS[n - 1] + '을 딴다', hold: n => n + '웨이브까지 버틴다', first: '웨이브를 넘길 때마다 솔방울 하나다', take: n => '솔방울 ' + n + '개를 챙겨 간다',
   welcome: '그동안의 몫', welcomeText: '지금까지 딴 메달과 달만큼 솔방울이 왔다', grow: n => alone(n) + ' 더 만들면 곳간이 자란다', full: '더 만들 것이 없다', two: '둘까지 입는다', carry: '공방 것을 다 들고 간다', kept: '새로 만든 것은 다음 판부터 든다',
 });
 export const MOON_WORDS = Object.freeze(['첫째 달', '둘째 달', '셋째 달', '넷째 달', '다섯째 달']);

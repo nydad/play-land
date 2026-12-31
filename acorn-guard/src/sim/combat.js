@@ -18,6 +18,7 @@ import { resinAt, resinOn, resinHere } from './zones.js';
 import { V5_WET_ELEC, V5_FROZEN_BLAST, V5_MATCH } from '../data/v5/tuning.js';
 import { v5Affinity, v5Wary, v5Dealt, v5Vuln, v5Payload, v5Aim, v5Volley, v5Drop, v5Surface, roadSpot } from './v5.js';
 import { deadRoad } from './v5-set.js';
+import { climbLog } from './v5-climb.js';
 import { growDamage, growSpeed, growShot, growSteam, jarred, busyThrow, twoPots, stepSlow, glued, trapJam, secret, shareMark, scorch, rollBack } from './v5-grow.js';
 import { V5_GROW } from '../data/v5/grow.js';
 import { isSmall } from '../data/v5/horde.js';
@@ -238,6 +239,8 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   }
   // 5.1.0 비법은 정예와 보스를 정한 만큼까지만 깎는다 (v5-grow.js burn).
   else if (p.by==='secret') dmg=Math.min(dmg,p.most);
+  // 5.2.0 더 버티기: 통나무는 체력의 몫으로 깎으므로 오래 버틴 뒤에는 큰 놈이 거기에도 익숙해진다 (v5-climb.js climbLog).
+  if (v5 && (p.by==='log' || p.by==='ult' || p.by==='fire') && c.s.grow.climb && !isSmall(e)) dmg=Math.floor(dmg*climbLog(c)*10)/10;
   // 3.5.0 쇠똥구리: the snowball takes the hit first and the rest spills into the body (sim/guests.js soak); the log and fire melt it and land on the
   // body. `dmg` stays the whole hit (the tower's credit, the gauge), white snow numbers where the ball took a share (`ball`).
   const soaked=ball>0 ? soak(c,e,m,p,dmg) : 0;

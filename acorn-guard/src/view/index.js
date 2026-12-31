@@ -186,6 +186,14 @@ export function createView(canvas, options = {}) {
     ambient.useMap?.(map);
     return true;
   }
+  // 5.0.0 setPlan: 판에서 고르는 동안 그 초소가 닿을 고리 (줄은 links가 밝힌다). 대장이 받치는 초소에는 놋쇠 고리 하나.
+  let plan = null;
+  function planRing(s) {
+    const plot = plan && plan.range > 0 && findId(s.plots, plan.plotId);
+    if (plot) fx.mark(plot.x, terrain.height(plot.padX, plot.padZ) + 0.07, plot.z, plan.range, 0x8ee9ff, 0.84, 0.977);
+    const held = s.hero.boost != null && findId(s.towers, s.hero.boost);
+    if (held) fx.mark(held.x, terrain.height(held.x, held.z) + 0.07, held.z, 1.5 + 0.05 * Math.sin(clock * 5) * feel.motion, 0xffc764, 0.9, 0.86);
+  }
   function wheel(e) {
     if (camera.overview || e.ctrlKey || !e.deltaY) return;
     e.preventDefault();
@@ -1498,7 +1506,8 @@ export function createView(canvas, options = {}) {
       leaderMarks(boss);
     }
     towerAccents(s);
-    links.update(s, previewPlot ?? s.hero.padPlotId, dt);
+    links.update(s, plan?.plotId ?? previewPlot ?? s.hero.padPlotId, dt);
+    planRing(s);
     shelterBadges(s);
     enemies.stickySeed = village.stickySeed;
     awaken.update(dt, fields, s.enemies);
@@ -1609,6 +1618,8 @@ export function createView(canvas, options = {}) {
       previewRange=range;
       previewWard=family ? wardOf(family,level,branch) : null;
     },
+    // 5.0.0: { plotId, family, form, range } while the v5 sheet is open, or null.
+    setPlan(next) { plan = next; },
     setSettings(settings) {
       feel.settings(settings);
       if (settings.quality && settings.quality !== stage.quality) stage.setQuality(settings.quality);

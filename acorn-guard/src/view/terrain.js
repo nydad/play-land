@@ -367,6 +367,7 @@ function makeGround(map, frame, store) {
       // outshines a unit, and slow cloud shadows drifting over the lot.
       float tone=dot(col,vec3(.3,.59,.11)), white=clamp(drifted*1.3+moodA.y*.5*(1.-road),0.,1.);
       vec3 low=mix(mix(vec3(tone),col,.72)*vec3(.37,.54,.43),mix(vec3(tone),col,.56)*vec3(.66,.60,.52),road);
+      low=mix(low,vec3(dot(low,vec3(.3,.59,.11)))*vec3(1.02,1.,.72),.1*(1.-road)+spring*.3);
       low=mix(low,col*vec3(.46,.55,.74),white);
       low=mix(low,col*vec3(.46,.66,.84),max(water*(1.-road*.5),moodA.x*road*.9));
       float bank=smoothstep(.02,.5,road)*(1.-smoothstep(.5,.98,road));

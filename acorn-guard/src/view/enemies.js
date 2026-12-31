@@ -518,7 +518,7 @@ export class Enemies {
   }
   // A thief's gold acorn over its head and the gold ring at its feet: the bigger the haul, the bigger both.
   sack(e, x, top, z, ground, walk, t) {
-    const k = 2.2 * Math.min(1.8, 0.7 + 0.13 * Math.log2(1 + e.pouch)), y = top + 0.12 * k + 0.05 * Math.abs(walk);
+    const k = 2.2 * Math.min(1.8, 0.7 + 0.13 * Math.log2(1 + (e.pouch > 0 ? e.pouch : 12 * e.sack))), y = top + 0.12 * k + 0.05 * Math.abs(walk);
     this.fx.mark(x, ground + 0.044, z, 0.45 + 0.6 * e.size, 0x3a1c10, 0.55, 0.7);
     this.fx.mark(x, ground + 0.048, z, 0.4 + 0.6 * e.size, 0xffc23d, 0.95, 0.76);
     this.sacks.add(place(x, y, z, k, k, k, e.yaw, -0.9 + 0.1 * walk, 0.12 * walk));
@@ -691,7 +691,7 @@ export class Enemies {
           this.sprinting = b.stand === 2;
         }
         this.boss(e, dt, t, ground, hp, hitAge, x, z);
-        if (e.home && e.pouch > 0) this.sack(e, x, ground + this.headHeight(e) + 0.35, z, ground, 0, t);
+        if (e.home && (e.pouch > 0 || e.sack > 0)) this.sack(e, x, ground + this.headHeight(e) + 0.35, z, ground, 0, t);
         continue;
       }
       const phase = ant ? e.d*(6.5+.6*Math.sin(e.id))+e.id*2.39996 : e.d*5.9+e.id*1.73,
@@ -820,7 +820,7 @@ export class Enemies {
         this.fx.mark(x, ground + 0.045, z, SLICK_RING * k, 0xffd34b, 0.35, 0.74);
         if (u < 0.3) this.fx.facingStar(x + 0.1 * scale, top - 0.04 * scale, z, 0.34 * k * Math.sin(Math.PI * u / 0.3), 0xfff1a6);
       }
-      if (e.home && e.pouch > 0) this.sack(e, x, top, z, ground, walk, t);
+      if (e.home && (e.pouch > 0 || e.sack > 0)) this.sack(e, x, top, z, ground, walk, t);
       if (e.plated === true) this.plate(e, type, x, base, z, scale, walk);
       // v3.1.8 an affix's aura and icon, a wanted elite's gold ring (view/disable-marks.js), told how far it is from escaping.
       if (this.marks && (e.affix !== undefined || e.wanted === true))

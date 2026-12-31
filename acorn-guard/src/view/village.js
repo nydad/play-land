@@ -1,3 +1,4 @@
+import { V5_GROW } from '../data/v5/grow.js';
 import * as THREE from 'three';
 import { FEEL } from './feel.js';
 import { FOOTPRINT, HILL } from '../data/constants.js';
@@ -87,6 +88,9 @@ export class Village {
     this.stepSide = 1;
     // 3.4.0 an awakened seednet (끈끈 홀씨) stands on the field this frame (the grounded birds glow amber: view/enemies.js).
     this.stickySeed = false;
+    // 5.1.0: how tall the leader has grown, and the squash and stretch of his stomp (view/v5-grow.js); 1 and 0 on the old boards.
+    this.stature = 1;
+    this.swell = 0;
   }
   clear() {
     this.batches.remove(this.hero);
@@ -174,7 +178,9 @@ export class Village {
       if (u >= 1 || u < 0) this.pops.delete(t.id);
       else hop = 0.14 * Math.sin(Math.PI * u) * (1 - u) * motion;
     }
-    root.scale.set(grow * (1 + 0.035 * shotKick + hop * 0.6), grow * (1 - 0.05 * shotKick + hop), grow * (1 + 0.035 * shotKick + hop * 0.6));
+    // 5.1.0 덧대기: every step makes the whole tower taller.
+    const tall = v5 && t.brace > 0 ? 1 + V5_GROW.brace.tall * t.brace : 1;
+    root.scale.set(grow * (1 + 0.035 * shotKick + hop * 0.6), grow * tall * (1 - 0.05 * shotKick + hop), grow * (1 + 0.035 * shotKick + hop * 0.6));
     rec.yaw = turn(rec.yaw, t.yaw, 1 - Math.exp(-dt * 16));
     if (settled !== undefined) { root.rotation.x = 0; const head = rig.parts.head; if (head) head.rotation.x = 0.34 * rest * rest * (3 - 2 * rest); }
     const p = this.params;
@@ -199,7 +205,7 @@ export class Village {
     const quiet = (t.type === 'sling' || t.type === 'cannon' || (!p.active && (t.type === 'fountain' || t.type === 'mirror')))
       && !moment && settled === undefined && !rallied && !t.stunned && !t.overdrive && t.buildT >= FEEL.buildTime && t.fireT >= Math.max(.22, FEEL.recoilTime)
       && Math.abs(rec.yaw - t.yaw) < 0.0001 && rec.restTier === tier;
-    if (!quiet || rec.restYaw !== t.yaw || rec.restDisabled !== t.disabled) {
+    if (!quiet || hop || rec.restTall !== tall || rec.restYaw !== t.yaw || rec.restDisabled !== t.disabled) {
       if (quiet) p.yaw = rec.yaw = t.yaw;
       rig.update(dt, p);
       if (t.fireT < FEEL.recoilTime && !t.disabled && !t.stunned) {
@@ -211,6 +217,7 @@ export class Village {
         (0.02 * fade + 0.16 * beat) * this.fx.feel.flash);
       rec.restYaw = quiet ? t.yaw : null;
       rec.restDisabled = t.disabled;
+      rec.restTall = hop ? 0 : tall;
       rec.restTier = tier;
     }
     if (rallied) {
@@ -371,6 +378,7 @@ export class Village {
     return top;
   }
   update(s, dt, time, overview) {
+    this.lastTime = time;
     this.lastSeen = time;
     this.frame++;
     this.stickySeed = false;
@@ -404,6 +412,7 @@ export class Village {
     this.hopT = Math.max(0, this.hopT - dt);
     root.position.set(h.x, ground + (this.hopT > 0 ? HERO_HOP[1] * Math.sin(Math.PI * this.hopT / HERO_HOP[0]) * this.fx.feel.motion : 0), h.z);
     root.rotation.y = turn(root.rotation.y, h.yaw, 1 - Math.exp(-dt * 19));
+    if (this.stage5) { const k = this.stature, w = 1 - 0.55 * this.swell; root.scale.set(1.29 * k * w, 1.47 * k * (1 + this.swell), 1.29 * k * w); }
     p.speed = h.speed;
     p.throwT = h.throwT;
     this.cheerT = Math.max(0, this.cheerT - dt);

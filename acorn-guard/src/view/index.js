@@ -31,6 +31,7 @@ import { makeLinks } from './links.js';
 import { V5_FORMS } from '../data/v5/towers.js';
 import { faceOf, stageOfMap } from './v5-faces.js';
 import { Siege } from './siege.js';
+import { showsNumber } from './crowd.js';
 import { Warm } from './v5-warm.js';
 import { duskEdge, warmFeel } from './rig-parts.js';
 import { EVOLVED_FORMS } from '../art/evolved-table.js';
@@ -783,6 +784,8 @@ export function createView(canvas, options = {}) {
         const boss = enemy?.boss || bossIds.has(e.id);
         // 3.5.0 a worm's 둘로! and a snowball's ❄ number stand on their own, never folded into a blast's total.
         if (rulesOf(s).hoard) { /* the trial prints acorns only */ }
+        // 5.1.0: of a horde's hits only the telling ones are printed (view/crowd.js).
+        else if (siege.on && !group && !showsNumber(e.dmg, enemy?.elite, boss)) { /* the bodies say it */ }
         else if (group && !boss && style !== 'split' && style !== 'ball') numbers.addBlast(group, e.dmg, y, style, e.blocked, maxHp, !!e.resist, syn);
         else numbers.add(e.id, e.dmg, e.x, y, e.z, style, e.blocked, maxHp, false, !!e.resist, boss, undefined, syn);
         enemies.hit(e.id);

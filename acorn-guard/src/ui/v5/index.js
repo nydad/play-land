@@ -14,7 +14,7 @@ import { makeTally } from './tally.js';
 import { makeBanner } from './banner.js';
 import { momentOf } from './moments.js';
 import { BUZZ, buzz as shake } from '../haptics.js';
-import { T, LESSONS, ROLL, rejectWord } from './text.js';
+import { T, LESSONS, NIGHT, ROLL, rejectWord, shutOf } from './text.js';
 import { formName, nameOfFamily } from './recipes.js';
 import { evolveRows, plotOf, stageOf, towerAt } from './model.js';
 import { pic, press, label, visible, flag, rebuild } from './dom.js';
@@ -184,7 +184,9 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
         case 'sackLost': lost = clock - lost.at < LOST_TOGETHER ? { at: clock, sum: lost.sum + (e.value ?? 0), count: lost.count + 1 } : { at: clock, sum: e.value ?? 0, count: 1 }; ctx.lostSum = lost.sum; ctx.lostCount = lost.count; hud.shake('barn'); break;
         case 'bossLeak': hud.shake('barn'); break;
         case 'spawn': if (e.elite && !e.boss) lesson('crown'); break;
-        case 'bossTell': hud.tell(e); break;
+        case 'bossTell': hud.tell(e, s); world.tell(e, s); break;
+        case 'bossOpen': hud.untell(e.id); world.untell(e.id); break;
+        case 'bossDown': world.untell(e.id); break;
         case 'riskOffer': offerRisk(s.risk ?? e); break;
         case 'riskTaken': risking = false; if (screens.screen === 'risk') screens.close(); break;
         case 'honeyReady': buzz(BUZZ.tap); break;
@@ -198,7 +200,7 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     visible(peek, on); if (!on) { peekKey = ''; return; }
     if (p.shut && !t) {
       const row = ROLL[p.shut], ready = !!row && s.set?.state === 'ready', key = 'shut' + p.shut + ready; if (key === peekKey) return; peekKey = key;
-      flag(peek, 'can', ready); flag(peek, 'boost', false); peekBody.replaceChildren(pic(glyph(row ? p.shut : 'lock')), h('span', 'v-peek-text', h('b', '', row?.name ?? '무너진 터')), h('em', '', ready ? row.act : T.look)); return;
+      flag(peek, 'can', ready); flag(peek, 'boost', false); peekBody.replaceChildren(pic(glyph(row ? p.shut : 'lock')), h('span', 'v-peek-text', h('b', '', row?.name ?? shutOf(p.shut).name)), h('em', '', ready ? row.act : T.look)); return;
     }
     const info = t && sim.towerInfo(t.id), rows = info ? evolveRows(info, s.money) : [], can = rows.some(r => r.ok), cheap = rows.length ? Math.min(...rows.map(r => r.cost)) : 0;
     const boost = t && s.hero.boost === t.id, key = [site, t?.id, t?.level, t?.form, can, boost, cheap, t?.asleep].join('/');
@@ -219,13 +221,13 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     if (simRef !== sim || gen !== s.gen) reset(s);
     clock += dt;
     if (s.phase === 'chapterIntro') { begin(s); later(dt); flag(banner.node, 'muted', false); banner.tick(dt); game.classList.add('intro'); return; }
-    if (game.classList.contains('intro')) { game.classList.remove('intro'); if (screens.screen === 'brief') screens.close(); }
+    if (game.classList.contains('intro')) { game.classList.remove('intro'); if (screens.screen === 'brief') screens.close(); if (s.night) v5Banner({ grade: 1, key: 'night', title: NIGHT[stage - 1], line: '이 밤 내내', tone: 'bad', ms: 3000 }); }
     if (s.phase === 'lost' || s.phase === 'victory' || s.phase === 'chapterClear') { if (!over) { hud.refresh(s); finish(s); } endTick(dt); banner.tick(dt); return; }
     if (s.risk?.options && !s.risk.taken && s.risk.pick == null && !risking && !paused) offerRisk(s.risk);
     // The site the hero stands at. An empty one opens its sheet once he has stopped there; a tower's strip waits for a tap, because standing beside a
     // tower is also how the hero pushes it.
-    // (What can be rolled waits until the sim itself says he is at it, or its button would be refused.)
-    const at = s.hero.padPlotId ?? s.plots.find(p => p.shut && s.set?.state !== 'ready' && p.towerId == null && Math.hypot(p.x - s.hero.x, p.z - s.hero.z) < 2.6)?.id ?? null;
+    // (What can be rolled is larger than its site: the sim rolls it from the same 2.6 m, sim/v5-set.js ROLL_REACH.)
+    const at = s.hero.padPlotId ?? s.plots.find(p => p.shut && p.towerId == null && Math.hypot(p.x - s.hero.x, p.z - s.hero.z) < 2.6)?.id ?? null;
     if (at !== site) { site = at; still = 0; if (dismissed !== at) dismissed = null; if (sheet.open && sheet.plotId !== at) closeSheet(); }
     // What was just rolled is watched, not built over: its sheet waits until he has stepped off and come back.
     if (rolling && s.set?.state !== rolling) { if (s.set?.state === 'rolling' || s.set?.state === 'gone') { dismissed = site; closeSheet(); } }
@@ -264,7 +266,7 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     showTitle(to = 'title') { playing = false; session = PLAIN; ending = null; banner.clear(); paused = false; simRef = null; show(true); game.hidden = true; closeSheet(); progress.reload(); to === 'stages' ? screens.stages() : screens.title(); },
     start() { session = coming ?? PLAIN; coming = null; show(true); playing = true; paused = false; pace = 1; screens.close(); game.hidden = false; },
     leave() { playing = false; screens.close(); show(false); },
-    setPaused(on) { if (!playing || paused === !!on) return; paused = !!on; if (paused) { input.clear(); if (!screens.screen) screens.pause(); } else if (screens.screen === 'pause' || screens.screen === 'sure') screens.close(); },
+    setPaused(on) { if (!playing || paused === !!on) return; paused = !!on; if (paused) { input.clear(); if (!screens.screen) screens.pause(state()?.night ? NIGHT[stage - 1] : ''); } else if (screens.screen === 'pause' || screens.screen === 'sure') screens.close(); },
     handle, update,
     measure() { const now = performance.now(); if (now - measured < 200) return; measured = now; measure(); },
     say, reject, session: () => session,

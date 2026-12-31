@@ -55,10 +55,11 @@
 /* ---- what comes next */
 .v-next { position: absolute; top: calc(var(--safe-t) + 66px); left: calc(var(--safe-l) + 8px); right: calc(var(--safe-r) + 8px); display: flex; align-items: stretch; justify-content: space-between; gap: 8px; }
 .v-ahead { display: grid; gap: 3px; min-width: 0; align-content: start; }
-.v-wave-row { justify-self: start; max-width: 100%; min-width: 0; display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 9px 0 8px; overflow: hidden; background: #1a120de0; border-radius: 5px; box-shadow: inset 2px 0 0 var(--v-brass), 0 2px 6px #0005; }
-.v-wave-row.later { height: 28px; background: #1a120dc4; box-shadow: inset 2px 0 0 #6b4f2b; }
+.v-wave-row { justify-self: start; max-width: 100%; min-width: 0; display: flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 9px 0 8px; overflow: hidden; background: #1a120de0; border-radius: 5px; box-shadow: inset 2px 0 0 var(--v-brass), 0 2px 6px #0005; }
+.v-wave-row.later { min-height: 28px; background: #1a120dc4; box-shadow: inset 2px 0 0 #6b4f2b; }
 #ui.v5 .v-wave-row > small { font-size: 13px; white-space: nowrap; color: var(--v-bright); } #ui.v5 .v-wave-row.later > small { color: var(--v-dim); }
-.v-lane, .v-face { flex: none; } .v-wave-list { display: flex; gap: 9px; min-width: 0; } .v-lane { display: flex; align-items: center; gap: 5px; }
+.v-lane, .v-face { flex: none; } /* Three roads do not fit one line of a phone: a road goes to the next line whole, and the wave after next drops its numbers. */
+.v-wave-list { display: flex; flex-wrap: wrap; gap: 3px 9px; min-width: 0; padding: 4px 0; } .v-wave-row > small { flex: none; } .v-wave-row.tight .v-face:not(.boss) b { display: none; } .v-wave-row.tight .v-wave-list { gap: 3px 8px; } .v-wave-row.tight .v-lane { gap: 3px; } .v-lane { display: flex; align-items: center; gap: 5px; }
 .v-road { display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding: 0 3px; border-radius: 3px; font-size: 13px; line-height: 1; font-weight: 700; color: #1b110b; background: color-mix(in srgb, var(--road) 62%, #b9a27c); }
 .v-face { position: relative; display: inline-flex; align-items: center; gap: 2px; } .v-face .v-pic { width: 23px; height: 23px; border-radius: 50%; background: radial-gradient(circle, #7a5f42 20%, #4a3626 75%); box-shadow: 0 0 0 1px #0c0705; } .v-face .v-pic svg { filter: saturate(.78) brightness(.94); }
 .v-face b { white-space: nowrap; font-size: 13px; line-height: 1; } .later .v-face .v-pic { width: 19px; height: 19px; } .later .v-face b { font-size: 13px; color: #d9c7a4; }
@@ -169,6 +170,7 @@
 .v-game.intro > * { visibility: hidden; }
 
 /* ---- on the field */
+.v-goal { position: absolute; top: -4px; width: 0; height: 16px; border-left: 2.5px solid var(--v-gold); margin-left: -1px; box-shadow: 0 0 6px #ffc75b; } .v-goal::before { content: ''; position: absolute; left: -7px; top: -5px; border: 6px solid #0000; border-top: 7px solid var(--v-gold); border-bottom: 0; }
 .v-world > * { position: absolute; left: 0; top: 0; will-change: transform; } .v-world { overflow: hidden; pointer-events: none; }
 .v-tag > b, .v-near > b { position: absolute; translate: -50% 0; white-space: nowrap; } .v-tag > i, .v-near > i { display: none; }
 #ui.v5 .v-tag > b { font-family: var(--v-title); font-size: 13px; line-height: 15px; min-width: 21px; padding: 0 5px; text-align: center; color: #e3cfa2; background: #1a120dd0; border-radius: 3px; box-shadow: 0 0 0 1px #6b4f2b; }
@@ -181,6 +183,10 @@
 .v-pin > span { position: absolute; left: -15px; top: -34px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50% 50% 50% 3px; rotate: -45deg; background: linear-gradient(180deg, #d9573f, #9c2f1d); box-shadow: 0 0 0 1.5px #2a0d07, 0 3px 8px #0008; } .v-pin .v-pic { width: 18px; height: 18px; rotate: 45deg; color: #ffe9c9; } .v-pin-arrow { display: none; }
 .v-pin.last > span { animation: v-last .33s ease-in-out infinite alternate; } @keyframes v-last { to { scale: 1.28; background: #ff6a3c; } }
 .v-pin.edge > span { left: -16px; top: -16px; width: 32px; height: 32px; border-radius: 50%; rotate: none; } .v-pin.edge .v-pic { rotate: none; } .v-pin.edge .v-pin-arrow { display: block; position: absolute; width: 0; height: 0; } .v-pin.edge .v-pin-arrow::after { content: ''; position: absolute; left: 18px; top: -7px; border: 7px solid #0000; border-left: 9px solid #e0604b; border-right: 0; animation: v-nudge .5s ease-in-out infinite alternate; } @keyframes v-nudge { to { translate: 4px 0; } }
+/* A leader's aim over a tower, and the way to one that lies open. */
+.v-warn { z-index: 2; } #ui.v5 .v-warn.edge > span { border-radius: 7px; } .v-warn > span { background: linear-gradient(180deg, #ff7a45, #b3341b); animation: v-aim .28s ease-in-out infinite alternate; } .v-warn .v-pic { color: #fff0d8; } @keyframes v-aim { to { scale: 1.16; } }
+.v-open.edge > span { left: -24px; width: 48px; height: 28px; top: -14px; border-radius: 6px; background: var(--v-lamp); box-shadow: 0 0 0 1.5px #3a230b, 0 0 14px #ffc75baa; } #ui.v5 .v-open b { font-size: 13px; line-height: 1; color: #21130a; white-space: nowrap; } .v-open.edge .v-pin-arrow::after { left: 27px; border-left-color: var(--v-gold); }
+#ui.v5 .v-ground > b { position: absolute; translate: -50% 0; display: flex; align-items: center; gap: 3px; padding: 0 7px 0 4px; font-size: 13px; line-height: 20px; white-space: nowrap; color: #e6d6ae; background: #1a120dd6; border-radius: 4px; box-shadow: 0 0 0 1px #6b5a3b; } .v-ground .v-pic { width: 15px; height: 15px; } .v-ground .water .v-pic { color: #a9d3d8; } .v-ground .sun .v-pic { color: #ffd98a; } .v-ground .stone .v-pic { color: #c3c0b6; }
 .v-joy { position: absolute; left: -56px; top: -56px; width: 112px; height: 112px; border-radius: 50%; background: #17100c55; box-shadow: 0 0 0 1.5px #ecc67f88, inset 0 0 0 4px #17100c66; pointer-events: none; } .v-joy i { position: absolute; left: 34px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle at 50% 30%, #e6bd76, #8f6730); box-shadow: 0 0 0 2px #17100c, 0 3px 8px #0008; }
 
 /* ---- screens */
@@ -265,7 +271,7 @@
 @media (max-height: 700px) and (orientation: portrait) { .v-sheet { max-height: 64%; } .v-mast { padding-top: 2vh; } .v-panel { gap: 10px; } }
 @media (min-width: 700px) and (min-height: 501px) { .v-top { max-width: 560px; margin: 0 auto; } .v-next, .v-bosses { max-width: 560px; margin: 0 auto; } .v-sheet { bottom: 12px; border-radius: 10px; border: 1px solid var(--v-brass); } }
 @media (prefers-reduced-motion: reduce) { .v-root *, .v-root *::before, .v-root *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition: none !important; } .v-say-in { animation: none !important; } }
-.ag-lean .v-tag.grow > b, .ag-lean .v-skill.cue .v-ring, .ag-lean .v-pin-arrow::after { animation: none; }
+.ag-lean .v-tag.grow > b, .ag-lean .v-skill.cue .v-ring, .ag-lean .v-warn > span, .ag-lean .v-pin-arrow::after { animation: none; }
 
 /* ---- 지난 이야기: the old title and its pages in the new light. A started run drops the class, so the old campaigns look as they always did. */
 #ui.v5-past .ag-overlay { background: linear-gradient(180deg, #100a08d9, #2a162499 40%, #100a08eb), linear-gradient(#5a3a63, #5a3a63), var(--title-scene) center / cover no-repeat; background-blend-mode: normal, multiply, normal; place-items: center; padding-left: calc(var(--safe-l) + 13px); }

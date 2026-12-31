@@ -2,7 +2,7 @@
 // links here); on a tower it is the evolution sheet (two forms side by side, or the one finale with its recipe). Nothing is bought by a first tap.
 import { h, pic, press, label, visible, flag, won, rebuild } from './dom.js';
 import { glyph, towerArt } from './glyphs.js';
-import { T, ROMAN, BLOCK, ROLL, rejectWord, traitLine, THREAT } from './text.js';
+import { T, ROMAN, BLOCK, ROLL, shutOf, rejectWord, traitLine, THREAT } from './text.js';
 import { FORMS, nameOfFamily, formName, resonances } from './recipes.js';
 import { buildRows, evolveRows, linkedPlots, plotOf, powerOf, siteKey, towerAt } from './model.js';
 import { makeSpend } from './spend.js';
@@ -43,10 +43,10 @@ export function makeSheet(root, { command, getSim, getState, onPreview, onClose,
   // ---- a site something still lies on: the rock, the log pile, a site the night took
   function shut(s, sim, plot) {
     const kind = plot.shut, row = ROLL[kind], state = s.set?.state ?? 'locked', ready = !!row && state === 'ready', act = 'roll';
-    rebuild(head, 'x' + plotId + kind, () => [h('h2', '', row?.name ?? T.build), h('span', 'v-gap'), closeBtn()]);
+    rebuild(head, 'x' + plotId + kind, () => [h('h2', '', row?.name ?? shutOf(kind).name), h('span', 'v-gap'), closeBtn()]);
     if (rebuild(body, 'x' + kind + state, () => row
       ? h('div', 'v-thing', pic(glyph(kind), 'v-thing-art'), h('div', '', h('p', 'v-job', row.text), h('ul', '', h('li', '', '빈자리에 초소를 세울 수 있다'), h('li', 'once', '한 번뿐이다'))))
-      : h('p', 'v-job', kind === 'night' ? '무너진 터다. 이 밤에는 못 짓는다' : '막힌 터다'))) node.dataset.mode = 'thing';
+      : h('p', 'v-job', shutOf(kind).text))) node.dataset.mode = 'thing';
     const sure = spend.picked === act;
     rebuild(foot, 'x' + kind + state + sure, () => {
       if (!row) return [];

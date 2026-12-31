@@ -25,6 +25,8 @@ export function makeQueue() {
       if (topic) topics.set(topic, { from, at: clock });
       if (!now) { start(b); return true; }
       if (b.grade === 4) { moment = note = null; start(b); return true; }
+      // What is open only for a few seconds is not kept waiting behind another word of its rank.
+      if (b.cut && b.grade === now.grade) { moment = moment?.grade > b.grade ? moment : null; start(b); return true; }
       if (b.grade > now.grade) { if (now.lesson && left > now.ms / 2000) note = now; start(b); return true; }
       if (b.grade >= 2) { if (!moment || b.grade >= moment.grade) moment = b; } else if (!note || !note.lesson || b.lesson && !note.once) note = b; // (`once`: a lesson that has a single chance to be told keeps its place)
       return true;

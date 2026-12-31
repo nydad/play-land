@@ -2,7 +2,7 @@
 // linked neighbours of the open sheet, the sites a first run should take, last try's towers after a loss, and the thing to roll. The ground links themselves are drawn by the view (view-hooks.md).
 import { h, pic, visible, flag, label, rebuild } from './dom.js';
 import { glyph, towerArt } from './glyphs.js';
-import { T, ROMAN, ROLL } from './text.js';
+import { T, ROMAN, ROLL, TRAITS } from './text.js';
 import { FORMS, resonances } from './recipes.js';
 import { linkedPlots, plotOf, towerAt } from './model.js';
 
@@ -16,6 +16,11 @@ export function makeWorldLayer(root, project) {
   const tags = pool(layer, () => h('span', 'v-tag', h('i'), h('b'))), links = pool(layer, () => h('span', 'v-near', h('i'), h('b')));
   const pins = pool(layer, () => h('span', 'v-pin', h('i', 'v-pin-arrow'), h('span', '', pic(glyph('sack')))));
   const spots = pool(layer, () => h('span', 'v-spot', h('i'))), ghosts = pool(layer, () => h('span', 'v-ghost'));
+  // A leader's aim: a badge over each tower it has picked (it waits on the edge for one off the screen), the place to stand while the mound shakes, and
+  // the way to a leader that lies open. Site traits wear their name until something stands there.
+  const warns = pool(layer, () => h('span', 'v-pin v-warn', h('i', 'v-pin-arrow'), h('span', '', pic(glyph('aim'))))), opens = pool(layer, () => h('span', 'v-pin v-open', h('i', 'v-pin-arrow'), h('span', '', h('b', '', T.open)))), grounds = pool(layer, () => h('span', 'v-ground'));
+  const tells = new Map();
+  let traits = [];
   let marks = [], near = [], growable = new Set(), readyAt = 0, lit = [], past = [], thing = null;
   // Every place an animal can go home to, for a thief's last metres.
   let holes = [];
@@ -26,6 +31,7 @@ export function makeWorldLayer(root, project) {
     lit = sites.map(id => plotOf(s, id)).filter(p => p && p.towerId == null && p.id !== sheet.plotId);
     past = last.map(g => ({ ...g, plot: plotOf(s, g.plotId) })).filter(g => g.plot && g.plot.towerId == null && g.plotId !== sheet.plotId);
     thing = !sheet.open && ROLL[s.set?.kind] && s.set.state === 'ready' ? { x: s.set.x, z: s.set.z, text: ROLL[s.set.kind].act } : null;
+    traits = s.plots.filter(p => TRAITS[p.trait] && p.towerId == null && !p.shut && p.id !== sheet.plotId && (s.phase === 'build' || Math.hypot(p.x - s.hero.x, p.z - s.hero.z) < 9));
     const now = performance.now();
     if (now >= readyAt) {
       readyAt = now + 500; growable = new Set();
@@ -45,9 +51,10 @@ export function makeWorldLayer(root, project) {
     }
   }
   function frame(s, w, hgt, box) {
-    tags.start(); links.start(); pins.start(); spots.start(); ghosts.start();
+    tags.start(); warns.start(); opens.start(); grounds.start(); links.start(); pins.start(); spots.start(); ghosts.start();
     const inside = at => at && !at.behind && at.x > -40 && at.x < w + 40 && at.y > 40 && at.y < hgt + 30;
     for (const p of lit) { const at = project(p.x, 0, p.z); if (inside(at)) put(spots.take(), at.x, at.y); }
+    for (const p of traits) { const at = project(p.x, p.high ? .9 : 0, p.z + 1.25); if (!inside(at)) continue; const n = grounds.take(); put(n, at.x, at.y); rebuild(n, p.trait, () => h('b', p.trait, pic(glyph(p.trait)), TRAITS[p.trait].name)); }
     for (const g of past) { const at = project(g.plot.x, .9, g.plot.z); if (!inside(at)) continue; const n = ghosts.take(); put(n, at.x, at.y); rebuild(n, g.type + '/' + g.form, () => pic(towerArt(g.type, g.form))); }
     if (thing) { const at = project(thing.x, 0, thing.z + 1.3); if (inside(at)) { const n = tags.take(); put(n, at.x, at.y); label(n.lastChild, thing.text); n.className = 'v-tag grow'; } }
     for (const m of marks) {
@@ -63,6 +70,21 @@ export function makeWorldLayer(root, project) {
       const n = links.take(); put(n, Math.max(34, Math.min(w - 34, at.x)), Math.max(box.top, Math.min(box.bottom - 22, at.y)));
       label(n.lastChild, q.text); flag(n, 'reso', q.reso); flag(n, 'empty', q.empty);
     }
+    // The edge of the visible field, on the line from its middle to (at): where a badge waits for something off the screen.
+    const edge = (n, at) => {
+      const flip = at.behind ? -1 : 1, cx = w / 2, cy = (box.top + box.bottom) / 2, dx = (at.x - cx) * flip, dy = (at.y - cy) * flip, k = Math.min((cx - 26) / Math.max(1, Math.abs(dx)), ((box.bottom - box.top) / 2 - 24) / Math.max(1, Math.abs(dy)));
+      put(n, cx + dx * k, cy + dy * k); n.firstChild.style.rotate = Math.round(Math.atan2(dy, dx) * 180 / Math.PI) + 'deg';
+    };
+    const off = at => at.behind || at.x < 14 || at.x > w - 14 || at.y < box.top || at.y > box.bottom;
+    for (const [id, q] of tells) {
+      if (s.t >= q.until) { tells.delete(id); continue; }
+      for (const tid of q.towers) {
+        const t = s.towers.find(o => o.id === tid), at = t && project(t.x, 2.7, t.z); if (!at || !Number.isFinite(at.x)) continue;
+        const n = warns.take(), out = off(at); out ? edge(n, at) : put(n, at.x, at.y); flag(n, 'edge', out);
+      }
+      if (q.stand) { const at = project(q.stand.x, 0, q.stand.z + 1.6); if (at && Number.isFinite(at.x)) { if (off(at)) { const n = opens.take(); edge(n, at); flag(n, 'edge', true); label(n.lastChild.firstChild, T.stand); } else { const n = tags.take(); put(n, at.x, at.y); label(n.lastChild, T.stand); n.className = 'v-tag grow'; } } }
+    }
+    for (const e of s.enemies) if (e.boss && e.openT > 0 && e.hp > 0) { const at = project(e.x, 1.2, e.z); if (at && Number.isFinite(at.x) && off(at)) { const n = opens.take(); edge(n, at); flag(n, 'edge', true); label(n.lastChild.firstChild, T.open); } }
     // A thief runs home: its pin rides over it, or waits on the screen's edge with an arrow. At most five, the closest to its burrow first.
     let thieves = 0;
     for (const e of s.enemies) {
@@ -79,8 +101,10 @@ export function makeWorldLayer(root, project) {
       } else put(n, at.x, at.y);
       flag(n, 'edge', out); flag(n, 'last', gap < 6);
     }
-    tags.end(); links.end(); pins.end(); spots.end(); ghosts.end();
+    tags.end(); warns.end(); opens.end(); grounds.end(); links.end(); pins.end(); spots.end(); ghosts.end();
     return thieves;
   }
-  return { mark, frame, reset() { marks = []; near = []; lit = []; past = []; thing = null; readyAt = 0; for (const p of [tags, links, pins, spots, ghosts]) p.clear(); } };
+  // bossTell / bossOpen: which towers are aimed at, until when (the sim's own time).
+  function tell(e, s) { if (e.towers?.length || e.move === 'tunnel') tells.set(e.id, { until: s.t + Math.max(.2, e.t ?? 1), towers: e.towers ?? [], stand: e.move === 'tunnel' ? { x: e.x, z: e.z } : null }); else tells.delete(e.id); }
+  return { mark, frame, tell, untell(id) { tells.delete(id); }, reset() { tells.clear(); traits = []; marks = []; near = []; lit = []; past = []; thing = null; readyAt = 0; for (const p of [tags, warns, opens, grounds, links, pins, spots, ghosts]) p.clear(); } };
 }

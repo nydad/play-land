@@ -1,7 +1,7 @@
 // The v5 screens over (or instead of) the field: title, stage select, 도감, the briefing, the risk and the pine cards, pause and settings, the win and the loss.
 import { h, pic, press, flag, won } from './dom.js';
 import { glyph, towerArt } from './glyphs.js';
-import { T, STAGES, STAGE_COUNT, MEDALS, NIGHT, THREAT, TRAITS, enemyWord, lossLines, native, winLines, winStory, recordLine, roadWord } from './text.js';
+import { T, alone, STAGES, STAGE_COUNT, MEDALS, NIGHT, THREAT, TRAITS, enemyWord, lossLines, native, winLines, winStory, recordLine, roadWord } from './text.js';
 import { FORMS, nameOfFamily } from './recipes.js';
 import { face } from './hud.js';
 import { barnShown } from './model.js';
@@ -86,12 +86,12 @@ export function makeScreens(root, api) {
   // ---- in a run
   // The briefing keeps to the bottom 38% (E2): the field above it is what it talks about. 시작 works from the first frame.
   function brief(n, s) {
-    const st = STAGES[n - 1], row = progress.stage(n), medal = MEDALS(n)[2], traits = (s.plots ?? []).filter(p => TRAITS[p.trait]);
+    const st = STAGES[n - 1], row = progress.stage(n), medal = MEDALS(n)[2], traits = (s.plots ?? []).filter(p => TRAITS[p.trait]), blocked = (s.plots ?? []).filter(p => p.shut === 'vary').length;
     open('brief', st.name,
       h('header', 'v-brief-head', h('b', 'v-no', String(n)), h('h2', 'v-name', st.name), s.night && pic(glyph('moon'), 'v-moon on'), h('span', 'v-gap'), medalRow(row?.medals)),
       h('p', 'v-brief', st.brief[0], h('br'), st.brief[1]),
       s.night ? h('p', 'v-brief-new night', pic(glyph('moon')), NIGHT[n - 1]) : null,
-      s.vary ? h('p', 'v-brief-new', pic(glyph('stone')), h('span', '', T.changed, traits.length ? '. ' + [...new Set(traits.map(p => TRAITS[p.trait].name))].join('·') + ' 터가 생겼다' : '')) : null,
+      s.vary ? h('p', 'v-brief-new', pic(glyph('stone')), h('span', '', T.changed, blocked ? '. 터 ' + alone(blocked) + (blocked > 1 ? '이' : '가') + ' 막혔다' : '', traits.length ? '. ' + [...new Set(traits.map(p => TRAITS[p.trait].name))].join('·') + ' 터가 생겼다' : '')) : null,
       !s.night && !s.vary ? h('p', 'v-brief-goal' + (row?.medals[2] ? ' on' : ''), pic(glyph('medal')), medal) : null,
       threatRow(st), button(T.start, () => go('begin'), 'main'));
   }
@@ -126,10 +126,12 @@ export function makeScreens(root, api) {
     return h('div', 'v-toggles', row('sound', T.sound), row('music', T.music), row('shake', T.shake), row('flash', T.flash), row('vibrate', T.vibrate));
   }
   function options(back) { open('options', T.settings, h('h2', '', T.settings), toggles(), button(T.back, back, 'main')); }
-  function pause() {
-    open('pause', T.paused, h('h2', '', T.paused), button(T.goOn, () => go('resume'), 'main'), toggles(), h('div', 'v-row', button(T.again, () => sure(T.again, 'again'), 'quiet'), button(T.leave, () => sure(T.leave, 'stages'), 'quiet')));
+  let rule = ''; // what this night takes away, for as long as the run lasts
+  function pause(note = rule) {
+    rule = note;
+    open('pause', T.paused, h('h2', '', T.paused), rule ? h('p', 'v-brief-new night', pic(glyph('moon')), rule) : null, button(T.goOn, () => go('resume'), 'main'), toggles(), h('div', 'v-row', button(T.again, () => sure(T.again, 'again'), 'quiet'), button(T.leave, () => sure(T.leave, 'stages'), 'quiet')));
   }
-  function sure(name, action) { open('sure', name, h('h2', '', name), h('p', 'v-sub', '이 판은 여기서 끝난다'), button(name, () => go(action), 'danger'), button(T.back, pause, 'quiet')); }
+  function sure(name, action) { open('sure', name, h('h2', '', name), h('p', 'v-sub', '이 판은 여기서 끝난다'), button(name, () => go(action), 'danger'), button(T.back, () => pause(), 'quiet')); }
   // D1: why, what was left unused, how much of the leader was left; where the thieves got past; and the way back in, two taps from the loss.
   function lost(s, tally, { map = null, retry = null } = {}) {
     const lines = lossLines(tally, s.loss, s.set), at = s.loss?.at ?? tally.at ?? null, drawing = roadMap(map, { at, open: s.openPaths });

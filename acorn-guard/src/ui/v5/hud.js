@@ -3,6 +3,8 @@
 import { h, pic, press, label, visible, flag, won, rebuild } from './dom.js';
 import { glyph, animalArt } from './glyphs.js';
 import { T, STAGES, MOVE, PHASE_MARKS, alone, enemyWord, roadWord } from './text.js';
+import { formName, nameOfFamily } from './recipes.js';
+import { V5_STAGES } from '../../data/v5/stages.js';
 import { roadColor } from '../../data/road-cues.js';
 import { barnPct, barnShown, nextWaves, riskLater, roadsOf, stageOf } from './model.js';
 
@@ -26,8 +28,9 @@ export function makeHud(root, { onPause, onCall, onHoney, onLog }) {
   // Up to two leaders side by side (stage 5): face, name, what is left, the marks where it changes, and one line for what it is about to do.
   const boss = h('div', 'v-bosses'); boss.hidden = true;
   const bars = [0, 1].map(() => {
-    const art = h('span', 'v-boss-art'), name = h('b'), hp = h('small'), fill = h('i'), marks = h('span', 'v-marks'), tell = h('span', 'v-tell'), n = h('div', 'v-boss', art, h('div', 'v-boss-in', h('span', 'v-boss-line', name, hp), h('span', 'v-bar', fill, marks), tell));
-    boss.append(n); return { n, art, name, hp, fill, marks, tell, id: null };
+    const art = h('span', 'v-boss-art'), name = h('b'), hp = h('small'), fill = h('i'), marks = h('span', 'v-marks'), goal = h('span', 'v-goal'), tell = h('span', 'v-tell'), n = h('div', 'v-boss', art, h('div', 'v-boss-in', h('span', 'v-boss-line', name, hp), h('span', 'v-bar', fill, marks, goal), tell));
+    goal.hidden = true;
+    boss.append(n); return { n, art, name, hp, fill, marks, goal, tell, id: null };
   });
   const skill = (id, name, key, fn) => {
     const secs = h('b'), n = press(h('button', 'v-skill v-skill-' + id, h('span', 'v-ring'), pic(glyph(id)), secs), fn);
@@ -37,8 +40,7 @@ export function makeHud(root, { onPause, onCall, onHoney, onLog }) {
   const skills = h('div', 'v-skills', honey, log);
   root.append(top, next, boss, skills);
   let shown = NaN, honeyMax = 1;
-  const tells = new Map(); // leader id -> { text, until, span } (bossTell), on the HUD's own clock
-  let clock = 0;
+  const tells = new Map(); // leader id -> { text, names, until, span, goal } (bossTell), on the sim's own clock: a slowed moment keeps its warning
 
   function skillState(n, charge, seconds, { wait = '', cue = false } = {}) {
     const pct = Math.round(100 * Math.max(0, Math.min(1, charge))), ready = pct >= 100;
@@ -52,9 +54,9 @@ export function makeHud(root, { onPause, onCall, onHoney, onLog }) {
   function ahead(s, fighting, leader) {
     const [a, b] = nextWaves(s), later = riskLater(s), lanes = roadsOf(s).length > 1 || new Set([...a, ...b].map(r => r.road)).size > 1, short = fighting && s.wave.nextIn == null;
     const list = [[T.next, a, 0], ...(short ? [] : [[T.after, b, 1]]), ...(short ? [] : later.slice(0, 1).map(r => [r.wave + '웨이브', [{ road: r.items[0]?.road, risk: true, items: r.items }], 2]))];
-    const key = JSON.stringify([s.wave.next, list, lanes, leader]);
+    const key = JSON.stringify([s.wave.next, list, lanes, leader]), busy = Math.max(...list.map(([, w]) => w.reduce((n, r) => n + r.items.length, 0)), 0) > 5;
     rebuild(rows, key, () => leader ? [] : list.filter(([, w]) => w.length).map(([name, w, i]) => {
-      const line = h('div', 'v-wave-row' + (i ? ' later' : '') + (w.some(r => r.risk) ? ' risky' : ''), h('small', '', name)), out = h('span', 'v-wave-list');
+      const line = h('div', 'v-wave-row' + (i ? ' later' : '') + (busy && i === 1 ? ' tight' : '') + (w.some(r => r.risk) ? ' risky' : ''), h('small', '', name)), out = h('span', 'v-wave-list');
       for (const r of w) out.append(h('span', 'v-lane' + (r.risk ? ' risk' : ''), lanes && roadMark(r.road), ...r.items.slice(0, 4).map(x => face(x.enemy, x.count, x.boss ? 'boss' : x.crown ? 'crown' : ''))));
       line.append(out); return line;
     }));
@@ -67,13 +69,16 @@ export function makeHud(root, { onPause, onCall, onHoney, onLog }) {
       const e = live[i]; visible(b.n, !!e); if (!e) { b.id = null; return; }
       if (b.id !== e.id) { b.id = e.id; b.art.innerHTML = animalArt(e.type); b.fill._w = null; b.marks.replaceChildren(...(PHASE_MARKS[e.type] ?? []).map(x => { const m = h('i'); m.style.left = x * 100 + '%'; m._at = x; return m; })); }
       label(b.name, enemyWord(e.type));
-      const hp = Math.max(0, e.hp / e.maxHp), p = Math.ceil(hp * 100);
+      const hp = Math.max(0, Math.min(1, e.hp / e.maxHp)), p = Math.ceil(hp * 100);
       label(b.hp, p + '%'); if (b.fill._w !== p) { b.fill._w = p; b.fill.style.transform = 'scaleX(' + p / 100 + ')'; }
       for (const m of b.marks.children) flag(m, 'past', hp <= m._at);
-      const open = (e.openT ?? 0) > 0, tell = tells.get(e.id), on = tell && tell.until > clock;
+      // (s.bosses is the bar's own short row: how long he lies open is on the animal.)
+      const openT = e.openT ?? s.enemies.find(o => o.id === e.id)?.openT ?? 0, open = openT > 0, tell = tells.get(e.id), on = tell && tell.until > s.t;
       flag(b.n, 'open', open); flag(b.n, 'warn', !open && !!on);
-      label(b.tell, open ? '지금 ×1.5 · ' + Math.ceil(e.openT) + '초' : on ? tell.text : '');
-      b.n.style.setProperty('--tell', on && !open ? String(Math.max(0, (tell.until - clock) / tell.span)) : '0');
+      label(b.tell, open ? '지금 ×1.5 · ' + Math.ceil(openT) + '초' : on ? tell.text + (tell.names.length ? ' · ' + (live.length > 1 ? '초소 ' + alone(tell.names.length) : tell.names.join(', ')) : '') : '');
+      // The fence holds if this much of him goes before the third blow: a brass notch to reach, for as long as he rams.
+      visible(b.goal, !!(on && tell.goal != null)); if (on && tell.goal != null) b.goal.style.left = tell.goal * 100 + '%';
+      b.n.style.setProperty('--tell', on && !open ? String(Math.max(0, (tell.until - s.t) / tell.span)) : '0');
     });
     return live.length;
   }
@@ -108,14 +113,16 @@ export function makeHud(root, { onPause, onCall, onHoney, onLog }) {
       if (!Number.isFinite(shown)) shown = s.money;
       if (shown !== s.money) { shown += (s.money - shown) * Math.min(1, dt * 14); if (Math.abs(s.money - shown) < .6) shown = s.money; }
       const n = Math.max(0, Math.round(shown)); if (acorns._n !== n) { acorns._n = n; acorns.textContent = won(n); }
-      clock += dt;
     },
     // A leader's tell (bossTell): one line under its bar, with the seconds it leaves running out of the bar's edge.
-    tell(e) {
+    tell(e, s) {
       const move = MOVE[e.move]; if (!move) return;
-      const n = e.towers?.length ?? 0, span = Math.max(.6, e.t ?? 1.5);
-      tells.set(e.id, { text: move.bar + (n ? ' · 초소 ' + alone(n) : ''), until: clock + span, span });
+      const ram = e.move === 'ram' ? V5_STAGES[stageOf(s) - 1]?.set : null, span = Math.max(.6, (e.t ?? 1.5) * (ram?.rams ?? 1)), who = s.enemies.find(o => o.id === e.id);
+      const names = (e.towers ?? []).map(id => s.towers.find(t => t.id === id)).filter(Boolean).map(t => formName(t.form) ?? nameOfFamily(t.type));
+      tells.set(e.id, { text: move.bar, names, until: s.t + span, span, goal: ram?.hold && who ? Math.max(0, who.hp / who.maxHp - ram.hold) : null });
     },
+    // He reels: what he was about to do is off.
+    untell(id) { tells.delete(id); },
     shake(which) { const n = which === 'barn' ? house : wallet; n.classList.remove('v-hit'); void n.offsetWidth; n.classList.add('v-hit'); },
     gain() { wallet.classList.remove('v-gain'); void wallet.offsetWidth; wallet.classList.add('v-gain'); },
     reset() { shown = NaN; honeyMax = 1; tells.clear(); boss.hidden = true; for (const b of bars) b.id = null; rows._vKey = ''; },

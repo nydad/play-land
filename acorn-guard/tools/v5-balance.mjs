@@ -22,7 +22,7 @@ if (!isMainThread) {
 } else {
   const arg = name => process.argv.find(a => a.startsWith('--' + name + '='))?.split('=')[1], only = arg('only')?.split(',') ?? null, want = k => !only || only.includes(k);
   const seedsN = +(arg('seeds') ?? 14), alone = +(arg('stage') ?? 0), jobs = [], add = (gate, row) => { if (!alone || row.stage === alone) jobs.push({ gate, ...row }); };
-  const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i), CAREFUL = { roll: 'late', mound: true, guard: true }, casual = { slip: 0.4 }, steady = { slip: 0.1 };   // 꼼꼼한 봇도 열에 하나는 딴 선택이다. 아니면 씨앗마다 같은 판만 잰다.
+  const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i), CAREFUL = { roll: 'late', mound: true, guard: true }, casual = { slip: 0.4 }, steady = { slip: 0.1, sky: 1 };   // 꼼꼼한 봇도 열에 하나는 딴 선택이다. 아니면 씨앗마다 같은 판만 잰다.
   if (want('plain')) for (const stage of range(1, 5)) { for (const seed of range(1, 8)) add('plain', { stage, seed, opt: steady, play: CAREFUL }); for (const seed of range(1, seedsN)) add('casual', { stage, seed, opt: casual }); }
   if (want('mono')) for (const f of FAMILIES) for (const stage of [3, 4, 5]) add('mono', { stage, seed: 1, opt: { families: [f] }, name: f });
   if (want('few')) for (const max of [2, 3]) for (const stage of [2, 3, 4, 5]) for (const seed of [1, 2]) add('few', { stage, seed, opt: { max }, name: max });

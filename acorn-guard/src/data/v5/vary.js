@@ -1,4 +1,4 @@
-// 5.0.0 바뀐 판과 밤 (docs/V5-DIRECTION.md D2, D3). 바뀐 판은 터 셋에 성질이 하나씩 붙고 4·6웨이브 가운데 하나나 둘이 다른 대본이다.
+// 5.0.0 바뀐 판과 밤 (docs/V5-DIRECTION.md D2, D3). 바뀐 판은 좋은 터 둘이 닫히고 터 셋에 성질이 하나씩 붙고 4·6웨이브 가운데 하나나 둘이 다른 대본이다.
 // 모두 (씨앗, 판, k)의 셈이라 sim 난수를 안 뽑고, 같은 값이면 늘 같은 판이다.
 import { mix } from '../mix.js';
 import { ENEMIES, flies } from '../enemies.js';
@@ -10,8 +10,12 @@ const freeze = Object.freeze;
 export const V5_TRAITS = freeze({ water: freeze(['fountain', 'shroom', 'hive']), sun: freeze(['mirror', 'dandelion', 'scarecrow']), stone: freeze(['sling', 'cannon', 'trap']) });
 export const TRAIT_REACH = 1.25;
 const SITES = [['B', 'C', 'E', 'F', 'I'], ['B', 'D', 'F', 'G', 'K'], ['A', 'C', 'E', 'I', 'J'], ['B', 'E', 'G', 'K', 'M'], ['C', 'E', 'I', 'L', 'M']];
+// 바뀐 판마다 흔히 제일 좋은 터 둘이 닫힌다 (plot.shut 'vary'). 외운 차례가 안 통하게 하는 것이다. 판의 물건이 쓰는 터는 안 닫고, 남은 터가 못 보는 길이 길마다 5m를 안 넘는 짝만 적는다 (tests/v5-vary.test.mjs).
+export const V5_SHUTS = freeze([['CD', 'FG', 'DF', 'CG', 'DG'], ['MN', 'GM', 'NQ', 'MQ', 'GN'], ['IP', 'KP', 'IL', 'LP', 'IK'], ['FP', 'CF', 'JP', 'DP', 'FJ'], ['FP', 'OP', 'CF', 'FO', 'CP']].map(rows => freeze(rows.map(pair => freeze([...pair])))));
+export const shutsOf = (seed, stage, k) => { const rows = V5_SHUTS[stage - 1]; return rows[(Math.floor(mix(seed, stage, 0x7c10) * rows.length) + k) % rows.length]; };
+// 성질은 닫힌 터에 안 붙는다.
 export function traitsOf(seed, stage, k) {
-  const left = [...SITES[stage - 1]], out = {};
+  const shut = shutsOf(seed, stage, k), left = SITES[stage - 1].filter(id => !shut.includes(id)), out = {};
   Object.keys(V5_TRAITS).forEach((trait, i) => { out[left.splice(Math.floor(mix(seed, stage * 64 + k, 0x7a10 + i) * left.length), 1)[0]] = trait; });
   return out;
 }

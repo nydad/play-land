@@ -5,7 +5,7 @@ import { createSim } from '../src/sim/index.js';
 import { V5_STAGES } from '../src/data/v5/stages.js';
 import { V5_WAVES } from '../src/data/v5/waves.js';
 import { V5_TOWERS } from '../src/data/v5/towers.js';
-import { V5_TRAITS, V5_NIGHTS, swapWave, swapsOf, traitsOf, weightOf, nightWave } from '../src/data/v5/vary.js';
+import { V5_TRAITS, V5_NIGHTS, V5_SHUTS, shutsOf, swapWave, swapsOf, traitsOf, weightOf, nightWave } from '../src/data/v5/vary.js';
 import { ENEMIES, flies } from '../src/data/enemies.js';
 import { V5_KEY, readProgress, recordClear, recordSeen, medalCount, moonCount, nightOpen } from '../src/game/v5-progress.js';
 
@@ -24,6 +24,31 @@ test('v5 첫 방문은 정해진 판이고, 바뀐 판은 터 셋에 성질이 �
     }
     assert.ok(boards.size >= 5, id + ' ' + boards.size);
   }
+});
+test('v5 바뀐 판은 좋은 터 둘이 닫힌다. 첫 방문은 그대로이고, 성질은 열린 터에만 붙는다', () => {
+  for (const { id } of V5_STAGES) {
+    assert.deepEqual(open(id).state.plots.filter(p => p.shut === 'vary'), []);
+    const pairs = new Set();
+    for (let k = 1; k <= 6; k++) {
+      const s = open(id, { vary: k }).state, shut = s.plots.filter(p => p.shut === 'vary').map(p => p.id).sort(); assert.deepEqual(shut, [...shutsOf(5, id, k)].sort()); assert.equal(shut.length, 2);
+      assert.ok(s.plots.every(p => p.shut !== 'vary' || (p.open === false && !p.trait))); pairs.add(shut.join(''));
+    }
+    assert.ok(pairs.size >= 4, id + ' ' + pairs.size);
+  }
+  const sim = rich(2, { vary: 1 }), [plot] = shutsOf(5, 2, 1); at(sim, plot); assert.equal(sim.cmd({ type: 'build', plotId: plot, family: 'sling' }).reason, 'shut');
+  // 밤에 터가 무너지는 1판은 더 안 닫고, 다른 밤은 닫는다. 이어서 해도 그대로다.
+  assert.deepEqual(rich(1, { night: true }).state.plots.filter(p => p.shut).map(p => p.shut), ['night', 'night']); assert.equal(open(4, { night: true }).state.plots.filter(p => p.shut === 'vary').length, 2);
+});
+test('v5 닫는 터: 판의 물건이 쓰는 터는 아니고, 길마다 1단이 못 보게 되는 자리가 5m를 안 넘는다', () => {
+  V5_STAGES.forEach(({ set, data: { MAP: map } }, i) => {
+    const sees = (p, x, z) => Math.hypot(p.x - x, p.z - z) <= (p.high ? 9.4 : 7);
+    for (const pair of V5_SHUTS[i]) {
+      assert.ok(pair.every(id => map.plots.some(p => p.id === id) && id !== set.plotId)); const left = map.plots.filter(p => !pair.includes(p.id));
+      // 물건 곁(울타리, 흙더미)에는 초소 자리가 남는다.
+      if (set.near) assert.ok(left.filter(p => Math.hypot(p.x - set.x, p.z - set.z) <= set.near).length >= 2, pair.join()); if (set.kind === 'mound') assert.ok(left.some(p => Math.hypot(p.x - set.x, p.z - set.z) <= 5));
+      for (const path of map.paths) { let gap = 0; path.points.slice(1).forEach(([bx, bz], j) => { const [ax, az] = path.points[j], len = Math.hypot(bx - ax, bz - az); for (let d = 0; d < len; d++) { const x = ax + (bx - ax) * d / len, z = az + (bz - az) * d / len; if (map.plots.some(p => sees(p, x, z)) && !left.some(p => sees(p, x, z))) gap++; } }); assert.ok(gap <= 5, i + 1 + pair.join('') + path.id + gap); }
+    }
+  });
 });
 test('v5 바뀐 판은 sim 난수를 안 뽑는다', () => { const rng = more => { const sim = open(1, more), { run, ...rest } = sim.checkpoints.wave ?? sim.save().checkpoints.chapter ?? { rng: null }; return rest.rng; }; assert.equal(rng({}), rng({ vary: 3 })); });
 test('v5 터의 성질: 맞는 종류만 사거리가 25% 는다', () => {

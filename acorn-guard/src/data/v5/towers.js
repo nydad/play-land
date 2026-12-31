@@ -106,7 +106,7 @@ const ROWS = {
       sunlance: { name: '태양창', from: 'lens', partner: 'scarecrow', desc: '대상을 바꿔도 열이 남는다', resoText: '표식 걸린 놈에게는 열이 안 식는다',
         row: light(44, 7.5, 2.4, 1, 8.8, { prey: { boss: 1.25, elite: 1.05 } }), ability: { id: 'focus', keep: 0.6, pierce: 0, share: 0, heat: 1 }, reso: { keepMarked: true } },
       spectrum: { name: '칠색광', from: 'prism', partner: 'hive', desc: '잡을 때마다 5초 동안 빛이 한 갈래 는다', resoText: '독 든 적에게 +25%',
-        row: light(41, 3, 1.3, 3, 8.4, { prey: { armored: 1.35, flying: 1.5, boss: 0.55 } }), ability: { id: 'rainbow', kill: true, max: 4, time: 5 }, reso: { venomed: 0.25 } },
+        row: light(41, 3, 1.3, 3, 8.4, { prey: { armored: 1.35, flying: 1.5, boss: 0.55 } }), ability: { id: 'rainbow', kill: true, max: 3, time: 5 }, reso: { venomed: 0.25 } },
     } },
   dandelion: {
     name: '민들레', role: '하늘에서 터진다. 새부터 노린다', kind: 'attack', support: null, air: true, dtype: 'phys', target: 'first', cost: 110,

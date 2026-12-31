@@ -5,7 +5,7 @@ import { ENEMIES, flies } from '../data/enemies.js';
 import { V5_TOWERS, V5_FORMS } from '../data/v5/towers.js';
 import { V5_MATCH, V5_ROLL } from '../data/v5/tuning.js';
 import { stageOf, V5_BREATHERS } from '../data/v5/stages.js';
-import { V5_TRAITS, TRAIT_REACH, V5_NIGHTS, traitsOf, swapsOf, swapWave, nightWave } from '../data/v5/vary.js';
+import { V5_TRAITS, TRAIT_REACH, V5_NIGHTS, traitsOf, shutsOf, swapsOf, swapWave, nightWave } from '../data/v5/vary.js';
 import { TOWER_ORDER } from '../data/towers.js';
 import { addMoney, earnMoney, bump, dist2, dec, sampleRoute } from './world.js';
 import { towerMemory, plotCoverage, panelDps, auras } from './towers.js';
@@ -25,10 +25,11 @@ const five = n => Math.round(n / 5) * 5;
 export function openStage(c, stage, { vary = 0, night = false, seed = c.s.run.seed } = {}) {
   const s = c.s, links = new Map(s.plots.map(p => [p.id, []]));
   for (const [a, b] of c.data.MAP.links) { links.get(a).push(b); links.get(b).push(a); }
-  c.v5 = { links, still: 0, waveTick: 0, holdAt: null, point: null, seed, dark: night ? V5_NIGHTS[stage - 1] : null, swaps: NONE, ...freshBosses(), ...fresh() };
+  c.v5 = { links, still: 0, waveTick: 0, holdAt: null, point: null, seed, dark: night ? V5_NIGHTS[stage - 1] : null, swaps: NONE, shuts: NONE, ...freshBosses(), ...fresh() };
   s.stage5 = stage; s.map = c.data.MAP; s.links = c.data.MAP.links; s.risk = null; s.riskDue = []; s.medals = null; s.hero.boost = null; s.bellUsed = false; s.loss = null;
   s.night = !!night; s.vary = Number.isSafeInteger(vary) && vary > 0 ? vary : s.night ? 1 : 0;
-  if (s.vary) { c.v5.swaps = swapsOf(seed, stage, s.vary); for (const [id, trait] of Object.entries(traitsOf(seed, stage, s.vary))) { const p = c.plotById.get(id); if (p) p.trait = trait; } }
+  // 밤이 스스로 터를 닫는 판(1판)은 그것으로 족하다.
+  if (s.vary) { c.v5.swaps = swapsOf(seed, stage, s.vary); if (!c.v5.dark?.shut) c.v5.shuts = shutsOf(seed, stage, s.vary); for (const [id, trait] of Object.entries(traitsOf(seed, stage, s.vary))) { const p = c.plotById.get(id); if (p) p.trait = trait; } }
   openSet(c);
 }
 // waves.js chapter(): 판의 터와 길을 연 바로 뒤.

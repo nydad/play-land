@@ -25,7 +25,7 @@ export function evolvedKey(family, form, level) {
 
 const isLit = m => m === MAT.amber || m === MAT.spark || Object.values(GLOW).includes(m);
 // Ground dirt and shade painted into the lowest half metre: the footing sits in the field instead of on it.
-function weather(root) {
+export function weather(root) {
   root.updateMatrixWorld(true);
   root.traverse(o => {
     if (!o.isMesh || isLit(o.material)) return;

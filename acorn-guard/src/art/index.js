@@ -7,3 +7,5 @@ export { makeEvolved } from './evolved.js';
 export { makeBarn,makePad,makePlotBase,makeHillBase,makeCrate } from './village.js';
 export { makeProp } from './props.js';
 export { makeProjectileGeometry,makeLogGeometry,LOG } from './items.js';
+// 5.0.0 본편 v5 only (docs/V5-DIRECTION.md E10, E11): the older campaigns never call these.
+export { makeSetPiece,makeLandmark } from './v5-sets.js';

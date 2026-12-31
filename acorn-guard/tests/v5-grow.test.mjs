@@ -111,7 +111,7 @@ test('처음 하는 사람의 첫 비법은 늘 같다. 같은 씨앗은 같은 
   for (const seed of [1, 2, 3]) assert.deepEqual(first(seed, true), [...FIRST_THREE]);
   assert.deepEqual(first(5, false), first(5, false)); assert.ok(new Set([1, 2, 3, 4, 5, 6].map(n => first(n, false).join())).size > 3);
 });
-test('위험 카드: 도토리 80과 비법 하나가 바로 온다', () => {
+test('위험 카드: 도토리 80은 바로, 비법은 다음 웨이브가 시작하고 4초 뒤에 온다', () => {
   const sim = start({ money: 400 }), s = sim.state; let asked = null;
   for (let i = 0; i < 6000 && !asked; i++) { s.barn.hp = 100; if (s.wave.canCall && s.wave.next < 3) sim.cmd({ type: 'callWave' }); if (s.grow.draft) sim.cmd({ type: 'draft', pick: 0 }); for (const e of s.enemies) if (e.d > 4) e.hp = 0.001; chase(s); sim.step(DT); asked = sim.drainEvents().find(e => e.type === 'riskOffer') ?? null; }
   assert.ok(asked); assert.deepEqual(s.risk.options[1].reward, { acorns: 80, draft: 1 });
@@ -119,18 +119,20 @@ test('위험 카드: 도토리 80과 비법 하나가 바로 온다', () => {
   // 위험을 묻는 동안은 비법이 안 뜬다.
   assert.ok(!run(sim, 1).some(e => e.type === 'draftOffer'));
   const money = s.money; assert.deepEqual(sim.cmd({ type: 'risk', pick: 1 }), { ok: true }); assert.equal(s.money - money, 80);
-  sim.drainEvents(); sim.step(DT); assert.equal(s.grow.draft.why, 'risk'); assert.equal(sim.drainEvents().find(e => e.type === 'draftOffer').why, 'risk');
+  sim.drainEvents(); let from = null, offer = null;
+  for (let i = 0; i < 3000 && !offer; i++) { s.barn.hp = 100; if (s.wave.canCall && from === null) sim.cmd({ type: 'callWave' }); if (s.grow.draft && s.grow.draft.why !== 'risk') sim.cmd({ type: 'draft', pick: 0 }); sim.step(DT); for (const e of sim.drainEvents()) { if (e.type === 'waveStart') from ??= s.t; if (e.type === 'draftOffer' && e.why === 'risk') offer = s.t; } }
+  assert.ok(from !== null && offer - from >= G.draft.risk - DT && offer - from < G.draft.risk + G.draft.gap + 1, `${from} ${offer}`);
 });
 test('덧대기: 완성형에만 세 번, 힘과 사거리와 멈추지 않는 등불. 무르기는 닫힌다', () => {
   const sim = start(), s = sim.state; build(sim, 'E', 'fountain', 'frost'); let t = build(sim, 'D', 'cannon', 'mortar');
   assert.equal(t.braceCost, null); assert.equal(sim.cmd({ type: 'brace', plotId: 'D' }).reason, 'badArg'); assert.equal(sim.cmd({ type: 'brace', plotId: 'zz' }).reason, 'badArg');
   assert.deepEqual(sim.cmd({ type: 'evolve', plotId: 'D', form: 'siege' }), { ok: true });
-  const whole = t.invested, five = n => Math.round(n / 5) * 5, prices = [0.25, 0.45, 0.7].map(k => five(whole * k)), info = () => sim.towerInfo(t.id);
+  const whole = t.invested, five = n => Math.round(n / 5) * 5, prices = G.brace.cost.map(k => five(whole * k)), info = () => sim.towerInfo(t.id);
   assert.equal(t.braceCost, prices[0]); assert.deepEqual(info().brace, { step: 0, cost: prices[0], ok: true, reason: null }); assert.ok(t.back);
   const range = info().range, dps = info().dps, money = s.money; sim.drainEvents();
   assert.deepEqual(sim.cmd({ type: 'brace', plotId: 'D' }), { ok: true }); assert.deepEqual(sim.drainEvents().find(e => e.type === 'braced'), { type: 'braced', towerId: t.id, step: 1 });
-  assert.equal(s.money, money - prices[0]); assert.ok(Math.abs(info().dps / dps - 1.15) < 0.02, String(info().dps / dps)); assert.equal(info().range, range); assert.equal(sim.cmd({ type: 'undoEvolve', plotId: 'D' }).reason, 'used');
-  sim.cmd({ type: 'brace', plotId: 'D' }); assert.ok(Math.abs(info().range / range - 1.1) < 1e-9);
+  assert.equal(s.money, money - prices[0]); assert.ok(Math.abs(info().dps / dps - 1 - G.brace.power) < 0.02, String(info().dps / dps)); assert.equal(info().range, range); assert.equal(sim.cmd({ type: 'undoEvolve', plotId: 'D' }).reason, 'used');
+  sim.cmd({ type: 'brace', plotId: 'D' }); assert.ok(Math.abs(info().range / range - 1 - G.brace.range) < 1e-9);
   const purse = s.money; s.money = prices[2] - 1; assert.equal(sim.cmd({ type: 'brace', plotId: 'D' }).reason, 'money'); s.money = purse;
   put(sim, 'E'); assert.equal(sim.cmd({ type: 'brace', plotId: 'D' }).reason, 'notOnPad'); put(sim, 'D');
   assert.deepEqual(sim.cmd({ type: 'brace', plotId: 'D' }), { ok: true }); assert.deepEqual([t.brace, t.braceCost], [3, null]); assert.equal(sim.cmd({ type: 'brace', plotId: 'D' }).reason, 'max');
@@ -256,32 +258,32 @@ test('바쁜 손: 받치면서도 던진다. 둘째 겹은 이은 초소도 1.3�
   };
   const none = go(0), one = go(1), two = go(2); assert.equal(none[0], 0); assert.ok(one[0] > 20); assert.deepEqual(one.slice(1), none.slice(1)); assert.ok(Math.abs(two[2] / one[2] - 1.3) < 0.08, two[2] + ' ' + one[2]); assert.equal(two[1], one[1]);
 });
-test('꿀 발자국: 뛴 자리에 여섯까지. 작은 놈은 반, 큰 놈은 그 반만 느리다', () => {
+test('꿀 발자국: 뛴 자리에 여섯(여덟)까지. 작은 놈은 반, 큰 놈은 덜 느리다', () => {
   const sim = start({ waves: [[g('mouse', 1, 1, far), g('raccoon', 1, 1, { ...far, delay: 0.2 })], wall] }), s = sim.state; hold(sim, 'sticky', 2); sim.cmd({ type: 'callWave' }); run(sim, 4, park);
   let most = 0; const e = s.enemies[0]; s.hero.x = e.x; s.hero.z = e.z; sim.setMove(1, 0);
   for (let i = 0; i < 90; i++) { sim.setMove(Math.cos(i / 6), Math.sin(i / 6)); sim.step(DT); most = Math.max(most, s.pools.length); }
-  assert.ok(most >= 4 && most <= 6, String(most)); assert.ok(s.pools.every(p => p.trail === true && p.r === 1.2 && p.dur === 2.5));
+  assert.ok(most >= 4 && most <= SECRETS.sticky.v[1].max, String(most)); assert.ok(s.pools.every(p => p.trail === true && p.r === 1.4 && p.dur === 3.5));
   const slow = type => { let v = 0; for (let i = 0; i < 60; i++) { const x = s.enemies.find(q => q.type === type); s.hero.x += 0; const p = s.pools.at(-1); if (p) { x.x = p.x; x.z = p.z; } sim.setMove(Math.cos(i / 6), Math.sin(i / 6)); sim.step(DT); v = Math.max(v, x.slow); } return v; };
   for (const q of s.enemies) q.d = Math.min(q.d, 20);
   const near = s.enemies[0]; s.hero.x = near.x; s.hero.z = near.z; const mouse = slow('mouse'); const r = s.enemies.find(q => q.type === 'raccoon'); s.hero.x = r.x; s.hero.z = r.z; const big = slow('raccoon');
-  assert.ok(Math.abs(mouse - 0.5) < 1e-9, String(mouse)); assert.ok(Math.abs(big - 0.25) < 1e-9, String(big)); assert.ok(s.enemies.every(q => q.hp > 0));
+  assert.ok(Math.abs(mouse - 0.5) < 1e-9, String(mouse)); assert.ok(Math.abs(big - 0.3) < 1e-9, String(big)); assert.ok(s.enemies.every(q => q.hp > 0));
 });
-test('꿀단지 두 개: 4m 밖 몰린 곳에 하나 더, 첫 겹은 둘 다 좁다. 던질 곳이 없으면 하나가 제 넓이로 떨어진다', () => {
+test('꿀단지 두 개: 4m 밖 몰린 곳에 하나 더, 첫 겹은 둘 다 좁고 둘째 겹은 둘 다 넓다. 던질 곳이 없으면 하나가 제 넓이로 떨어진다', () => {
   const throwPot = (rank, count) => {
     const sim = start({ waves: [[g('mouse', count, 0.4, far)], wall] }), s = sim.state; if (rank) hold(sim, 'twopots', rank); sim.cmd({ type: 'callWave' }); run(sim, 12, park);
     const e = s.enemies[Math.floor(count / 2)]; s.hero.x = e.x + 1; s.hero.z = e.z; sim.step(DT); assert.deepEqual(sim.cmd({ type: 'honey' }), { ok: true }); return s.pools.map(p => ({ x: p.x, z: p.z, r: p.r }));
   };
   const [one] = throwPot(0, 20), pair = throwPot(1, 20), full = throwPot(2, 20), alone = throwPot(1, 1);
   assert.equal(pair.length, 2); assert.equal(full.length, 2); assert.deepEqual(alone.map(p => p.r), [one.r]);
-  for (const p of pair) assert.ok(Math.abs(p.r ** 2 / one.r ** 2 - 0.75) < 1e-9); for (const p of full) assert.equal(p.r, one.r); assert.ok(Math.hypot(pair[0].x - pair[1].x, pair[0].z - pair[1].z) > 4);
+  for (const p of pair) assert.ok(Math.abs(p.r ** 2 / one.r ** 2 - 0.9) < 1e-9); for (const p of full) assert.ok(Math.abs(p.r ** 2 / one.r ** 2 - 1.2) < 1e-9); assert.ok(Math.hypot(pair[0].x - pair[1].x, pair[0].z - pair[1].z) > 4);
 });
-test('끓는 꿀: 꿀을 밟은 놈이 1초에 K의 반(둘째 겹 .9)씩 덴다. 겹친 꿀도 한 번, 보스는 한 번에 1%까지', () => {
+test('끓는 꿀: 꿀을 밟은 놈이 1초에 K의 .45(둘째 겹 .7)씩 덴다. 겹친 꿀도 한 번, 보스는 한 번에 1%까지', () => {
   const heat = (rank, pools = 1, type = 'beetle') => {
     const sim = start({ waves: [[g(type, 1, 1, type === 'boar' ? { hpScale: 0.2 } : far)], wall] }), s = sim.state; hold(sim, 'boil', rank); sim.cmd({ type: 'callWave' }); run(sim, 2, park);
     const e = s.enemies[0]; run(sim, 1, st => { park(st); e.d = 25; }); for (let i = 0; i < pools; i++) s.pools.push({ id: 9e6 + i, x: e.x, z: e.z, r: 3, t: 4, dur: 4 });
     const seen = by(run(sim, 3.99, st => { park(st); e.d = 25; }), e.id); return { sum: seen.reduce((n, x) => n + x.dmg, 0), each: Math.max(...seen.map(x => x.dmg)), n: seen.length, max: e.maxHp };
   };
-  const one = heat(1), two = heat(2); assert.ok(one.n >= 7 && one.n <= 8); assert.ok(Math.abs(one.each - K() * 0.25) < 0.06); assert.ok(Math.abs(two.each - K() * 0.45) < 0.06); assert.equal(heat(1, 3).n, one.n);
+  const one = heat(1), two = heat(2); assert.ok(one.n >= 7 && one.n <= 8); assert.ok(Math.abs(one.each - K() * 0.225) < 0.06); assert.ok(Math.abs(two.each - K() * 0.35) < 0.06); assert.equal(heat(1, 3).n, one.n);
   const boss = heat(2, 1, 'boar'); assert.ok(boss.each <= 0.01 * boss.max * 1.5 + 0.06, `${boss.each} ${boss.max}`);
 });
 test('땔감 줍기: 한 번에 열 넘게 쓰러지면 통나무가 12%(18%) 찬다. 1초에 한 번', () => {
@@ -301,11 +303,11 @@ function blastRun(id, rank, { count = 60, target = 'beetle', type = 'ant', scale
   return { sim, s, mark, prey };
 }
 const sweepUp = (sim, prey, seconds = 3) => { const s = sim.state; s.hero.ult = 0; return run(sim, seconds, st => { for (const e of prey) if (e.hp > 0) e.hp = Math.min(e.hp, 0.01); const e = st.enemies.find(x => prey.includes(x) && x.hp > 0); if (e) { st.hero.x = e.x + 1; st.hero.z = e.z; } else park(st); }); };
-test('터지는 자루: 작은 놈 다섯(셋)에 하나가 K로 터진다. 비법은 비법을 한 번만 더 부르고, 1초에 스물넷에서 멈춘다', () => {
-  for (const [rank, one] of [[1, 5], [2, 3]]) {
+test('터지는 자루: 작은 놈 여섯(다섯)에 하나가 K로 터진다. 비법은 비법을 한 번만 더 부르고, 1초에 스물넷에서 멈춘다', () => {
+  for (const [rank, one] of [[1, 6], [2, 5]]) {
     const { sim, mark, prey } = blastRun('popsack', rank, { kill: () => true }), quiet = prey.filter(e => e.id % one), seen = sweepUp(sim, quiet, 2);
     const chained = seen.filter(e => e.type === 'kill' && e.by === 'secret').length; assert.equal(told(seen, 'popsack').length, 0, '몫이 아닌 놈은 안 터진다'); assert.equal(chained, 0);
-    const loud = prey.filter(e => e.id % one === 0 && e.hp > 0); assert.ok(loud.length > 3); const out = sweepUp(sim, loud, 2), hits = by(out, mark.id); assert.ok(told(out, 'popsack').length >= 1); assert.ok(told(out, 'popsack').every(e => e.r === 1.4)); assert.ok(hits.length >= 1 && hits.every(e => Math.abs(e.dmg - K(sim.state.hero.level)) < 7.1 && e.dtype === 'blast'));
+    const loud = prey.filter(e => e.id % one === 0 && e.hp > 0); assert.ok(loud.length > 3); const out = sweepUp(sim, loud, 2), hits = by(out, mark.id); assert.ok(told(out, 'popsack').length >= 1); assert.ok(told(out, 'popsack').every(e => e.r === SECRETS.popsack.v[rank - 1].r)); assert.ok(hits.length >= 1 && hits.every(e => Math.abs(e.dmg - K(sim.state.hero.level)) < 7.1 && e.dtype === 'blast'));
   }
   // 1초에 스물넷까지.
   const { sim, mark, prey } = blastRun('popsack', 2, { count: 200 }); for (const e of prey) e.hp = 0.01; const seen = sweepUp(sim, prey, 2), hits = by(seen, mark.id); for (const e of hits) assert.ok(hits.filter(o => o.at > e.at - 1 + 1e-6 && o.at <= e.at).length <= 24);
@@ -314,7 +316,7 @@ test('터지는 자루: 작은 놈 다섯(셋)에 하나가 K로 터진다. 비�
 test('비법은 보스를 한 번에 체력의 1%까지만, 정예는 K의 두 배까지만 깎고, 비법으로 잡은 도둑은 자루를 온전히 돌려준다', () => {
   const { sim, mark, prey } = blastRun('popsack', 2, { target: 'boar', scale: 0.05 }); const seen = by(sweepUp(sim, prey, 2), mark.id); assert.ok(seen.length); for (const e of seen) assert.ok(e.dmg <= 0.01 * mark.maxHp + 0.06, e.dmg + ' ' + mark.maxHp);
   const home = start({ waves: [[g('mouse', 12, 0.05, { hpScale: 1 })], wall] }), s = home.state; hold(home, 'popsack', 2); home.cmd({ type: 'callWave' }); const seen2 = [];
-  for (let i = 0; i < 80 * 30; i++) { park(s); const flee = s.enemies.filter(e => e.home && e.d > 2); if (flee.length > 6) for (const e of flee) if (e.id % 3 === 0) { e.hp = 0.01; s.hero.x = e.x + 1; s.hero.z = e.z; } else e.hp = Math.min(e.hp, 30); home.step(DT); seen2.push(...home.drainEvents()); }
+  for (let i = 0; i < 80 * 30; i++) { park(s); const flee = s.enemies.filter(e => e.home && e.d > 2); if (flee.length > 6) for (const e of flee) if (e.id % 5 === 0) { e.hp = 0.01; s.hero.x = e.x + 1; s.hero.z = e.z; } else e.hp = Math.min(e.hp, 30); home.step(DT); seen2.push(...home.drainEvents()); }
   const saved = seen2.filter(e => e.type === 'kill' && e.by === 'secret').map(e => e.id); assert.ok(saved.length); for (const id of saved) { const back = seen2.find(e => e.type === 'sackBack' && e.id === id); if (back) assert.deepEqual([back.by, back.spilled], ['hero', 0]); }
 });
 test('신바람: 마흔(서른)을 잡을 때마다 모든 초소가 4초 동안 1.3배로 쏜다', () => {
@@ -325,9 +327,9 @@ test('신바람: 마흔(서른)을 잡을 때마다 모든 초소가 4초 동안
     assert.ok(Math.abs(n(at, at + 4) / (n(at + 4, at + 12) / 2) - 1.3) < 0.2, `${n(at, at + 4)} ${n(at + 4, at + 12) / 2}`);
   }
 });
-test('뜨거운 김: 젖은 놈이 거울 빛에 닿으면 터진다. 한 놈은 3초에 한 번, 분수가 없으면 안 터진다', () => {
+test('뜨거운 김: 젖은 놈이 거울 빛에 닿으면 터진다. 한 놈은 2초에 한 번, 분수가 없으면 안 터진다', () => {
   const go = (rank, wet) => { const sim = start({ waves: [[g('beetle', 1, 1, far)], wall] }), s = sim.state; build(sim, 'D', 'mirror'); if (wet) build(sim, 'E', 'fountain'); if (rank) hold(sim, 'steam', rank); sim.cmd({ type: 'callWave' }); const d = reach(sim, 'D', 'E'); return run(sim, 40, st => { park(st); pin(st, 'beetle', d); }); };
-  const one = go(1, true), two = go(2, true), at = told(one, 'steam'); assert.ok(at.length >= 5, String(at.length)); at.slice(1).forEach((e, i) => assert.ok(e.at - at[i].at >= 3 - 1e-6)); assert.ok(at.every(e => e.r === 1.6) && told(two, 'steam').every(e => e.r === 2.2)); assert.ok(by(one).filter(e => e.dtype === 'blast').every(e => Math.abs(e.dmg - K() * 1.5) < 0.1));
+  const one = go(1, true), two = go(2, true), at = told(one, 'steam'); assert.ok(at.length >= 5, String(at.length)); at.slice(1).forEach((e, i) => assert.ok(e.at - at[i].at >= 2 - 1e-6)); assert.ok(at.every(e => e.r === 1.8) && told(two, 'steam').every(e => e.r === 2.4)); assert.ok(by(one).filter(e => e.dtype === 'blast').every(e => Math.abs(e.dmg - K() * 1.8) < 0.1));
   assert.equal(told(go(1, false), 'steam').length, 0); assert.equal(told(go(0, true), 'steam').length, 0);
 });
 test('와장창: 느려진 놈 셋(둘)에 하나만 깨진다. 안 느린 놈은 안 깨진다', () => {
@@ -360,7 +362,7 @@ test('정예는 정전기까지 겹쳐도 비법 한 번에 K의 두 배까지�
 test('끈끈한 덫: 덫이 터진 자리에 꿀이 2초(3초) 남는다', () => {
   for (const [rank, time] of [[1, 2], [2, 3], [0, 0]]) {
     const sim = start({ waves: [[g('raccoon', 4, 1, far)], wall] }), s = sim.state; build(sim, 'D', 'trap'); if (rank) hold(sim, 'trapjam', rank); sim.cmd({ type: 'callWave' }); let most = 0, slow = 0; const seen = run(sim, 40, st => { park(st); most = Math.max(most, st.pools.length); for (const p of st.pools) assert.deepEqual([p.r, p.dur, p.trail, p.jam], [1.4, time, true, true]); slow = Math.max(slow, ...st.enemies.map(e => e.slow)); });
-    assert.ok(seen.some(e => e.type === 'trapPop')); assert.ok(rank ? most >= 1 && most <= 6 && Math.abs(slow - 0.25) < 1e-9 : most === 0, `${rank} ${most} ${slow}`);
+    assert.ok(seen.some(e => e.type === 'trapPop')); assert.ok(rank ? most >= 1 && most <= 6 && Math.abs(slow - 0.3) < 1e-9 : most === 0, `${rank} ${most} ${slow}`);
   }
 });
 
@@ -394,4 +396,48 @@ test('봇은 비법을 고르고(good), 한 장만 두 겹 들고(force), 완성
   run1({ draft: 'force:boil', limit: 200 }); assert.deepEqual(s.grow.held.map(h => [h.id, h.rank]), [['boil', 2]]);
   run1({ draft: 'good', limit: 140 }); assert.ok(s.grow.held.length >= 2 && s.grow.held.every(h => SECRET_ORDER.includes(h.id)));
   const seen = []; run1({ brace: true, watch: e => { if (e.type === 'braced') seen.push(e); } }); assert.ok(seen.length >= 1, '덧댄 적이 없다');
+});
+
+// ---- 검토에서 나온 것 ----
+test('가만히 선 대장이 받치는 초소는 늘 그 터에 있는 것이다: 받침 고리가 돌면 띠도 뜬다', () => {
+  for (const stage of [1, 3, 5]) {
+    const sim = start({ stage }), s = sim.state, p = s.plots.find(q => q.open !== false && !q.shut), t = build(sim, p.id, 'sling');
+    for (const far of [1.2, 1.7, 1.9, 2.2, 2.35]) for (let k = 0; k < 8; k++) {
+      s.hero.x = p.x + far * Math.cos(k * Math.PI / 4); s.hero.z = p.z + far * Math.sin(k * Math.PI / 4); sim.setMove(0, 0); for (let i = 0; i < 6; i++) sim.step(DT);
+      if (s.hero.boost === t.id) assert.equal(s.hero.padPlotId, p.id, `${stage}판 ${far}m ${k}`);
+    }
+    s.hero.x = p.x + 2.2; s.hero.z = p.z; for (let i = 0; i < 6; i++) sim.step(DT); if (s.hero.boost === t.id) assert.notEqual(sim.cmd({ type: 'evolve', plotId: p.id, form: 'repeater' }).reason, 'notOnPad');
+  }
+});
+test('새가 안 오는 판에는 추락 주의가 안 나온다. 까마귀가 오는 위험을 받으면 나올 수 있다', () => {
+  const dealt = (stage, risk) => {
+    let n = 0;
+    for (let seed = 1; seed <= 3; seed++) play({ stage, seed, think: planner({ slip: 0.4 }), risk, watch: (e, s) => { if (e.type === 'draftOffer') n += s.grow.draft.options.filter(o => o.id === 'birdfall').length; } });
+    return n;
+  };
+  assert.equal(dealt(1, 0), 0); assert.equal(dealt(3, 0), 0); assert.ok(dealt(2, 0) > 0);
+});
+test('등불까지 덧댄 허수아비는 우두머리에게 대신 맞고도 안 쓰러지고 곁의 초소를 지킨다', () => {
+  const go = lamp => {
+    const sim = start({ waves: [[g('boar', 1, 1, { hpScale: 900 })], wall] }), s = sim.state; build(sim, 'D', 'cannon', 'mortar'); const t = build(sim, 'C', 'scarecrow', 'chime', 'belfry');
+    if (lamp) for (let i = 0; i < 3; i++) assert.equal(sim.cmd({ type: 'brace', plotId: 'C' }).ok, true);
+    sim.cmd({ type: 'callWave' }); const seen = run(sim, 90, st => { st.hero.x = 24; st.hero.z = 11; });
+    return { fell: seen.filter(e => e.type === 'decoy' && e.tower === t.id).length, stood: seen.filter(e => e.type === 'ability' && e.id === 'strawTwin' && e.towerId === t.id && e.tier === 1).length, straw: t.straw };
+  };
+  const plain = go(false), lit = go(true); assert.ok(plain.fell > 0); assert.equal(lit.fell, 0); assert.ok(lit.stood > 0);
+});
+test('바쁜 손과 정전기도 일하면 알린다: 칸이 반짝인다', () => {
+  const sim = start({ waves: [[g('beetle', 1, 1, far)], wall] }), s = sim.state; build(sim, 'E', 'cannon'); hold(sim, 'throw', 1); hold(sim, 'static', 1); sim.cmd({ type: 'callWave' });
+  const p = s.plots.find(q => q.id === 'E'), d = reach(sim, 'E', 'E'); build(sim, 'D', 'shroom'); const seen = run(sim, 40, st => { st.hero.x = p.x + 1.5; st.hero.z = p.z; pin(st, 'beetle', d); });
+  assert.ok(told(seen, 'throw').length > 0, 'throw'); assert.ok(told(seen, 'static').length > 0, 'static');
+});
+test('마지막 웨이브 앞에 산 완성형은 열에 아홉이 15초 안에 첫 발을 쏜다', () => {
+  let all = 0, soon = 0;
+  for (const stage of [1, 2, 3, 4, 5]) for (const seed of [31, 32]) {
+    const at = new Map(); play({ stage, seed, think: planner({ slip: 0.3 }), brace: true, watch: (e, s) => {
+      if (e.type === 'evolve' && e.level === 3 && s.enemies.length > 3 && s.wave.latestIndex < 6) { all++; at.set(e.towerId, s.t); }
+      if (e.type === 'debut' && at.has(e.towerId) && s.t - at.get(e.towerId) <= 15) soon++;
+    } });
+  }
+  assert.ok(all >= 8, String(all)); assert.ok(soon >= all * 0.9, `${soon}/${all}`);
 });

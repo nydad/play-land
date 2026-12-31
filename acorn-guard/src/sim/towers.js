@@ -208,6 +208,16 @@ function plotAt(c) {
       const d=(h.x-p.x)**2+(h.z-p.z)**2;
       if (d<=r2 && d<best) { near=p; best=d; }
     }
+    // 5.1.0: 가만히 선 대장은 받치는 거리(boostReach)만큼 멀어도 그 터에 있는 것이다. 받침 고리가 도는데 초소 띠가 안 뜨는 일이 없게. 받치는 초소가 있으면 그 초소의 터가 먼저다.
+    const wide=c.rules?.v5?.boostReach;
+    if (near || !wide || h.speed>=PAD.still) return near;
+    const held=c.towerById.get(h.boost);
+    if (held) return c.plotById.get(held.plotId);
+    for (const p of c.s.plots) {
+      if (!p.open && !p.shut) continue;
+      const d=(h.x-p.x)**2+(h.z-p.z)**2;
+      if (d<wide*wide && d<best) { near=p; best=d; }
+    }
     return near;
   }
   for (const p of c.s.plots) if (p.open && onPad(c,p)) return p;

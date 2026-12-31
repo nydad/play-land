@@ -51,6 +51,8 @@ export function shelter(c, towers, inReach = () => true) {
 export function fall(c, s, e, spared) {
   const m = towerMemory(c, s), b = m.base, ab = b.ability, twin = ab !== null && ab.id === 'strawTwin' ? ab : null;
   if (b.taunt > 0 && e) markFor(c.mob.get(e), b.taunt, twin?.tauntTime ?? WARD.tauntTime);
+  // 5.1.0: 등불까지 덧댄 허수아비는 대신 맞고도 안 쓰러진다. 그림은 짚 분신의 것이다.
+  if (s.brace >= 3) { c.emit('ability', { id: 'strawTwin', tier: 1, towerId: s.id, x: s.x, z: s.z, left: 0, spared }); return false; }
   if (twin && strawTwin(c, s, m, twin, spared)) return false;
   s.straw = b.restraw; // never below WARD.minStraw (towers.js model)
   c.emit('decoy', { tower: s.id, enemy: e?.id ?? null, spared, x: s.x, z: s.z, straw: s.straw });

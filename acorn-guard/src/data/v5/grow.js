@@ -29,7 +29,7 @@ export const V5_GROW = deep({
     // 간격의 바닥(초), 들판에 한꺼번에, 길 가로로 흩어져 보이는 몫(±m, 그림만: sim은 길 한가운데를 걷게 한다), 자루를 무는 개미·박쥐는 몇에 하나, 바뀐 판과 밤의 배수가 마릿수에 드는 꼭대기.
     gap: 0.05, field: 240, side: 1.1, sackEvery: 3, crowd: 1.2,
     // 큰 놈과 보스의 체력 배수 (판 순서). 어려움은 이 두 줄로만 맞춘다 (§6).
-    big: [1.7, 1.39, 1.92, 1.42, 1.04], boss: [1.7, 1.3, 1.6, 1.55, 1.2],
+    big: [1.7, 1.42, 1.9, 1.42, 1.1], boss: [1.7, 1.35, 1.9, 1.55, 1.25],
     // 보스 웨이브의 개미는 이 사이에 고르게 흐른다(초).
     bossFlow: [4, 45],
   },
@@ -39,18 +39,18 @@ export const V5_GROW = deep({
   // §1.2 대장. at: 그 판 점수 합의 몫 (레벨 2~9). dmg × power^(레벨-1), cap 레벨에서 멈춘다. stages: 모습이 바뀌는 레벨.
   hero: { at: [0.012, 0.06, 0.13, 0.22, 0.33, 0.46, 0.62, 0.8], dmg: 14, power: 1.15, cap: 13, stages: [3, 5, 7, 9, 13, 17], size: 0.04, sizeMax: 1.35,
     stomp: { r: 3.5, push: 1, stun: 0.4 } },
-  // §1.3 비법 화면. wait: 레벨이 오르고 뜰 때까지, gap: 두 화면 사이 (들판이 비면 안 기다린다).
-  draft: { cards: 3, slots: 6, rerolls: 1, wait: 0.5, gap: 12 },
+  // §1.3 비법 화면. wait: 레벨이 오르고 뜰 때까지, gap: 두 화면 사이 (들판이 비면 안 기다린다), risk: 위험 카드가 준 비법이 다음 웨이브가 시작하고 뜰 때까지.
+  draft: { cards: 3, slots: 6, rerolls: 1, wait: 0.5, gap: 12, risk: 4 },
   gifts: { acorns: 200, barn: 10, log: 1 },
   // 비법의 세기 K = base + step × (레벨-2). 정예는 elite배까지, 보스는 한 번에 체력의 boss까지. 비법이 낸 폭발은 비법을 chain번만 더 부른다.
   secret: { base: 48, step: 7, elite: 2, boss: 0.01, chain: 1, perSecond: 24, tell: 0.15 },
   // §1.4 위험 카드가 주는 도토리 (받는 웨이브마다). 비법 하나가 딸려 온다.
   risk: { 3: 80, 5: 120 },
   // §1.5 덧대기: 완성형이 될 때까지 든 도토리의 몫, 단마다 느는 것. 셋째 단은 우두머리가 못 멈춘다.
-  brace: { cost: [0.25, 0.45, 0.7], power: 0.15, range: 0.1, tall: 0.06 },
-  // §1.6 완성형의 첫 발과 2단의 신바람. 사거리 안에 작은 놈이 crowd마리 들어올 때까지 아껴 둔다: 앞의 수에서 1초 기다릴 때마다 하나씩 뒤의 수까지 준다.
+  brace: { cost: [0.25, 0.5, 1], power: 0.12, range: 0.08, tall: 0.06 },
+  // §1.6 완성형의 첫 발과 2단의 신바람. 들판에 놈이 있는 동안 wait초까지는 사거리 안에 작은 놈이 crowd마리 모이기를 기다린다. 그 뒤로는 바라는 수가 1초에 ease씩 줄고, 제일 뭉친 곳(반지름 far, 먼저 near m 안에서)이 사거리 안보다 많으면 거기로 날아간다.
   // 떼가 들어오는 중이면 settle초 동안 더 안 늘 때까지(길어야 hold초) 모아서 쏜다.
-  debut: { after: 0.9, crowd: [12, 2], settle: 0.2, hold: 2, big: 0.12, boss: 0.02, second: { time: 5, haste: 1.5 }, tall: 1.25, height: 3.4 },
+  debut: { after: 0.9, crowd: 8, wait: 4, ease: 2, far: 6, near: 15, settle: 0.2, hold: 1.5, big: 0.12, boss: 0.02, second: { time: 5, haste: 1.5 }, tall: 1.25, height: 3.4 },
   // §1.7 통나무: 그 판 점수 합의 share면 한 번 찬다.
   log: { share: 0.15, elite: 0.35, boss: 0.05 },
   // §1.8 전적.

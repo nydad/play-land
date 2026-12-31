@@ -316,7 +316,7 @@ export function v5Arrive(c, e) {
     turnHome(c, e);
     return false;
   }
-  const bite = e.boss ? Math.max(rule.bossBiteMin, Math.ceil(rule.bossBite[e.type] * e.hp / e.maxHp)) : e.sack, before = s.barn.hp;
+  const bite = e.boss ? Math.min(rule.bossBiteMax, Math.max(rule.bossBiteMin, Math.ceil(rule.bossBite[e.type] * e.hp / e.maxHp))) : e.sack, before = s.barn.hp;
   if (e.boss) hole(c, e, bite);
   removeEnemy(c, e);
   s.barn.hp = Math.max(0, before - bite); s.barn.hitT = 0;

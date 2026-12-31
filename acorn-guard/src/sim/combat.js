@@ -18,7 +18,7 @@ import { resinAt, resinOn, resinHere } from './zones.js';
 import { V5_WET_ELEC, V5_FROZEN_BLAST, V5_MATCH } from '../data/v5/tuning.js';
 import { v5Affinity, v5Vuln, v5Payload, v5Aim, v5Volley, v5Drop, v5Surface, roadSpot } from './v5.js';
 import { deadRoad } from './v5-set.js';
-import { growDamage, growSpeed, growShot, growSteam, jarred, twoPots, stepSlow, trapJam, secret } from './v5-grow.js';
+import { growDamage, growSpeed, growShot, growSteam, jarred, busyThrow, twoPots, stepSlow, trapJam, secret } from './v5-grow.js';
 import { V5_GROW } from '../data/v5/grow.js';
 import { isSmall } from '../data/v5/horde.js';
 import { bossHit } from './v5-bosses.js';
@@ -188,7 +188,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   // 3.6.0 대장 사냥 표식: the endless forest's marks join the 보스 사냥꾼 card's term on every hit a leader takes, read at the hit (sim/hunt.js markBonus),
   // so a shot, a trap or a venom pool made before the last mark counts it too; 0 before the first mark and off the endless forest.
   const vuln=(m.mark>0?m.markValue:0)+m.pool.melt+(e.frozen?p.shatter:0)+(shock?(v5 ? V5_WET_ELEC : SYNERGY.shock.elec)+p.wetShock:0)+
-    (shatter?(v5 ? (p.soak ? 0 : V5_FROZEN_BLAST) : SYNERGY.shatter.blast):0)+(v5 ? v5Vuln(e,p)+jarred(c,m,p) : 0)+(e.boss?p.bossHunter+markBonus(c.s):0);
+    (shatter?(v5 ? (p.soak ? 0 : V5_FROZEN_BLAST) : SYNERGY.shatter.blast):0)+(v5 ? v5Vuln(e,p)+jarred(c,m,p,e) : 0)+(e.boss?p.bossHunter+markBonus(c.s):0);
   const cover=area && e.hidden && !e.revealed ? STATUS.hiddenAreaDamage : 1;
   // 3.6.0: a wave-scaled hit on an endless leader follows the leader's rise (enemies.leaderShare; the log's crush takes it in logs).
   const base=p.dmg*scale*cover*(e.boss && p.by==='ult' ? ULT.bossDamage : 1)*(e.boss && RISING.has(p.by) ? leaderShare(c,e.wave) : 1);
@@ -629,6 +629,7 @@ export function act(c) {
       if (second) throwBoomerang(c,h,second,{...p,crit:random(c)<c.heroCrit},stage,-sd);
       if (!h.moving) h.yaw=Math.atan2(e.x-h.x,e.z-h.z);
       c.heroCooldown=Math.max(-DT,c.heroCooldown)+1/BOOMERANG.rate;
+      if (c.rules?.v5) busyThrow(c);
     } else c.heroCooldown=0;
   }
   const bossAlive=c.s.bosses.length>0, night=omenFx(c)?.range ?? 1;

@@ -31,7 +31,7 @@ const OTHER = [
   { 4: [g('W', 'beetle', 2, 3.5), g('W', 'snail', 2, 2, 3), g('E', 'crow', 8, 1.1, 6), g('W', 'weasel', 6, 1, 13)],
     6: [g('W', 'soldierAnt', 14, 0.8), g('E', 'crow', 11, 1, 5), g('W', 'raccoon', 4, 1.8, 9), crown('E', 'crow', 8), crown('E', 'crow', 15), g('E', 'bat', 20, 0.4, 16)] },
   { 4: [g('E', 'snail', 6, 2), g('E', 'ant', 60, 0.25, 4), g('E', 'mole', 4, 1.2, 9), g('E', 'weasel', 6, 1, 15)],
-    6: [g('E', 'snail', 6, 2), g('E', 'weasel', 20, 0.7, 8), g('E', 'ladybug', 3, 3, 5), crown('E', 'raccoon', 10), g('E2', 'mole', 6, 1, 14)] },
+    6: [g('E', 'snail', 6, 2), g('E', 'weasel', 20, 0.7, 8), g('E', 'ladybug', 3, 3, 5), crown('E', 'raccoon', 10), g('E2', 'mole', 4, 1, 14), g('E', 'crow', 8, 1, 12)] },
   { 4: [g('W', 'beetle', 3, 3), g('E', 'weasel', 16, 0.8, 3), g('N', 'crow', 9, 1.1, 8), g('N', 'raccoon', 4, 1.8, 11)],
     6: [g('N', 'soldierAnt', 12, 0.8), g('E', 'hedgehog', 7, 1.5, 3), crown('E', 'snail', 8), g('W', 'crow', 11, 1, 8), g('W', 'weasel', 10, 0.8, 12)] },
   { 4: [g('N', 'beetle', 3, 3.5), g('S', 'snail', 5, 2, 2), g('W', 'weasel', 18, 0.7, 5), g('W', 'crow', 9, 1, 10)],

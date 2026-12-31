@@ -44,13 +44,13 @@ const ROWS = {
     base: shot(48, 0.42, 5.8, { traps: 3, stun: 0.5, pop: 0, surface: 2.5, prey: { hidden: 1.35 } }),
     forms: {
       flip: { name: '뒤집기 덫', look: 'flip', job: '큰 놈을 뒤집어 갑옷을 벗긴다', beats: ['armored', 'tank'], loses: ['swarm', 'flying'], desc: '뒤집힌 놈은 3초 동안 갑옷이 없다',
-        row: shot(182, 0.42, 6.8, { traps: 3, stun: 0.9, pop: 0, surface: 3, bare: 3, armorPierce: 1, prey: { armored: 1.7, elite: 0.9, boss: 0.62 } }) },
+        row: shot(166, 0.42, 6.8, { traps: 3, stun: 0.9, pop: 0, surface: 3, bare: 3, armorPierce: 1, prey: { armored: 1.7, elite: 0.9, boss: 0.62 } }) },
       carpet: { name: '줄줄이 덫', look: 'carpet', job: '숨은 적과 줄지은 적', beats: ['hidden', 'swarm'], loses: ['tank', 'flying'], desc: '작은 덫을 줄줄이 깐다',
-        row: shot(36, 1.05, 6.4, { traps: 7, stun: 0.3, pop: 1.1, surface: 3.5, prey: { hidden: 1.7, boss: 0.6 } }) },
+        row: shot(33, 1.05, 6.4, { traps: 7, stun: 0.3, pop: 1.1, surface: 3.5, prey: { hidden: 1.7, boss: 0.6 } }) },
       upend: { name: '홀라당 덫', from: 'flip', partner: 'cannon', desc: '세 번째 덫은 크다. 우두머리도 뒤집는다', resoText: '덫이 1.5m 폭발한다',
-        row: shot(400, 0.46, 7.2, { traps: 4, stun: 1, pop: 0, surface: 3, bare: 3, armorPierce: 1, prey: { armored: 1.6, elite: 0.9, boss: 0.7 } }), ability: { id: 'giantTrap', every: 3, r: 1.1, mul: 1.7, bare: 2.5, stun: 1.2 }, reso: { blast: 0.45, blastR: 1.5 } },
+        row: shot(355, 0.46, 7.2, { traps: 4, stun: 1, pop: 0, surface: 3, bare: 3, armorPierce: 1, prey: { armored: 1.6, elite: 0.9, boss: 0.7 } }), ability: { id: 'giantTrap', every: 3, r: 1.1, mul: 1.7, bare: 2.5, stun: 1.2 }, reso: { blast: 0.45, blastR: 1.5 } },
       mineline: { name: '지뢰밭', from: 'carpet', partner: 'dandelion', desc: '터진 덫이 한 번 더 살아난다', resoText: '1.5m 안의 새도 맞힌다',
-        row: shot(90, 1.15, 6.8, { traps: 9, stun: 0.3, pop: 1.2, surface: 3.5, prey: { hidden: 1.7, boss: 0.6 } }), ability: { id: 'minefield', again: 1, pop: 0, mul: 0.6 }, reso: { sky: 1.5 } },
+        row: shot(79, 1.15, 6.8, { traps: 9, stun: 0.3, pop: 1.2, surface: 3.5, prey: { hidden: 1.7, boss: 0.6 } }), ability: { id: 'minefield', again: 1, pop: 0, mul: 0.6 }, reso: { sky: 1.5 } },
     } },
   fountain: {
     name: '분수', role: '적시고 느리게 한다. 혼자서는 못 막는다', kind: 'support', support: 'slow', air: false, dtype: 'frost', target: 'first', cost: 100,

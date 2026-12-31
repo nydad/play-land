@@ -11,8 +11,8 @@ export const WHO = { casual: { opt: { slip: 0.4 } }, careful: { opt: { slip: 0.1
 export const mid = a => { const b = a.filter(x => x != null).sort((x, y) => x - y); return b.length ? b[b.length >> 1] : null; };
 export const mean = a => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
 export function measure({ stage, seed, who = 'casual', opt = {}, play: how = {} }) {
-  const row = WHO[who], hits = Array(8).fill(0), falls = Array(8).fill(0), weight = Array(8).fill(0), ants = Array(8).fill(0), antHits = Array(8).fill(0), raw = Array(8).fill(0), waves = Array(8).fill(0), grow = [0], ups = [], small = new Map(), marks = [], picks = [], at = [];
-  let kills = 0, best = 0, peak = 0, hero = 0, boom = 0, secret = 0, all = 0, logs = 0, last = null, sweeps = [0, 0, 0], streak = 0, cracks = 0, debut = 0, rush = 0, braces = 0, first = null;
+  const row = WHO[who], hits = Array(8).fill(0), falls = Array(8).fill(0), weight = Array(8).fill(0), ants = Array(8).fill(0), antHits = Array(8).fill(0), raw = Array(8).fill(0), waves = Array(8).fill(0), grow = [0], ups = [], small = new Map(), offers = [], bought = new Map(), waits = [], marks = [], picks = [], at = [];
+  let kills = 0, best = 0, peak = 0, hero = 0, boom = 0, secret = 0, all = 0, logs = 0, last = null, cards = null, sweeps = [0, 0, 0], streak = 0, cracks = 0, debut = 0, rush = 0, braces = 0, first = null;
   const o = play({ stage, seed, think: row.wild ? wild() : planner({ ...row.opt, ...opt }), ...row.play, ...how, brace: how.brace && who === 'careful' ? 'wise' : how.brace, watch: (e, s) => {
     const i = Math.max(0, s.wave.latestIndex + 1); peak = Math.max(peak, s.enemies.length); last = s;
     if (e.type === 'spawn') { if (SMALL.has(e.enemy) && !e.elite) small.set(e.id, [i, e.enemy]); waves[i]++; }
@@ -24,12 +24,16 @@ export function measure({ stage, seed, who = 'casual', opt = {}, play: how = {} 
     else if (e.type === 'heroLevel') { grow.push(s.t); ups.push(Math.round(s.t)); }
     else if (e.type === 'logRoll') logs++; else if (e.type === 'sweep') sweeps[e.tier - 1]++; else if (e.type === 'streak') streak = Math.max(streak, e.n);
     else if (e.type === 'bossCrack') cracks++; else if (e.type === 'debut') { debut++; marks.push([e.form, e.count]); } else if (e.type === 'rushStart') rush++;
-    else if (e.type === 'draftTaken' && e.id) picks.push(e.id);
+    else if (e.type === 'draftOffer') cards = s.grow.draft?.options.map(o => o.id ?? o.gift) ?? null;
+    else if (e.type === 'draftTaken') { if (e.id) picks.push(e.id); if (cards) offers.push([cards, e.id ?? e.gift]); cards = null; }
+    // 첫 발까지의 초. here: 진화할 때 사거리 안에 놈이 있었나.
+    if (e.type === 'evolve' && e.level === 3) { const t = s.towers.find(x => x.id === e.towerId); bought.set(e.towerId, [s.t, s.enemies.some(o => (!o.hidden || o.revealed) && Math.hypot(o.x - t.x, o.z - t.z) <= t.range)]); }
+    else if (e.type === 'debut' && bought.has(e.towerId)) { const [t, here] = bought.get(e.towerId); waits.push({ wait: s.t - t, here, far: !!e.far, count: e.count }); }
   } });
   grow.sort((a, b) => a - b); let gap = o.t - grow.at(-1); grow.forEach((t, i) => { if (i) gap = Math.max(gap, t - grow[i - 1]); });
   let climb = ups[0] ?? 0; ups.forEach((t, i) => { if (i) climb = Math.max(climb, t - ups[i - 1]); });
   return { stage, seed, won: o.won, barn: o.won ? o.barn : 0, wave: o.wave, t: o.t, kills, best, peak, hero: hero / all, boom: boom / all, secret: secret / all, logs, ups, climb, gap: Math.round(gap), sweeps, streak: last?.grow.streak.best ?? streak, cracks, debut, marks, rush, braces, picks,
-    money: o.money, held: last?.grow.held ?? [], first: Math.round(first ?? 0), waves: waves.slice(1), shots: hits.slice(1).map((h, i) => falls[i + 1] ? h / falls[i + 1] : null), even: hits.slice(1).map((h, i) => weight[i + 1] ? h / weight[i + 1] : null), raw: raw.slice(1).map((h, i) => falls[i + 1] ? h / falls[i + 1] : null), ant: antHits.slice(1).map((h, i) => ants[i + 1] ? h / ants[i + 1] : null), finales: o.towers.filter(t => t.level === 3).map(t => t.form), life: o.bossLife ?? [], ordinary: o.lostOrdinary, boss: o.lostBoss, rejects: o.rejects };
+    money: o.money, held: last?.grow.held ?? [], first: Math.round(first ?? 0), waves: waves.slice(1), shots: hits.slice(1).map((h, i) => falls[i + 1] ? h / falls[i + 1] : null), even: hits.slice(1).map((h, i) => weight[i + 1] ? h / weight[i + 1] : null), raw: raw.slice(1).map((h, i) => falls[i + 1] ? h / falls[i + 1] : null), ant: antHits.slice(1).map((h, i) => ants[i + 1] ? h / ants[i + 1] : null), finales: o.towers.filter(t => t.level === 3).map(t => t.form), life: o.bossLife ?? [], ordinary: o.lostOrdinary, boss: o.lostBoss, rejects: o.rejects, offers, waits, leak: o.leak ?? null, stayed: o.climb, wins: o.won };
 }
 export async function runAll(jobs, url = import.meta.url, workers = +(process.env.AG_WORKERS ?? 2)) {
   const queue = jobs.map((job, i) => [i, job]), out = [];

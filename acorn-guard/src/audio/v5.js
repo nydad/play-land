@@ -52,7 +52,7 @@ export const V5_SILENT = new Set(['checkpoint', 'phase', 'newEnemy', 'newElite',
   'barnEmpty', 'chapterStats', 'rushWarn', 'bossCue', 'flank', 'queenCall', 'clone', 'transform', 'split', 'knock', 'resist', 'shieldBreak', 'leaderMark', 'muskClear', 'slime', 'slimeWash', 'zoneEnter', 'guestRule', 'waiting', 'starRoll', 'starSeen', 'adminMoney',
   'decoyGone', 'latched', 'rallyEnd', 'rallyReady', 'bossRetreat', 'crateDrop', 'crateRoll', 'crateOpen', 'crateExpire', 'pay', 'targetMode', 'upgrade', 'undoEvolve', 'victory',
   // 5.1.0: 떼가 나오는 순간은 흙먼지가 말하고(북은 4초 앞에서 쳤다), 표식과 끊긴 연달아는 화면의 일이다.
-  'rushStart', 'notch', 'streakEnd', 'climbTwist']);
+  'rushStart', 'notch', 'streakEnd', 'climbTwist', 'wary']);
 const REST_PHASES = new Set(['build', 'countdown', 'chapterIntro', 'chapterClear', 'victory', 'lost', 'perk']);
 const OVER = new Set(['chapterClear', 'victory', 'lost']);
 const HOME = '~';

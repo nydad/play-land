@@ -27,15 +27,15 @@ const none = [g('mouse', 1, { hpScale: 0.001 })];
 const blank = (over = {}) => ({ 1: none, 2: none, 3: none, 4: none, 5: none, 6: none, 7: none, ...over });
 const kill = s => { for (const e of s.enemies) { s.hero.x = e.x + 1; s.hero.z = e.z; break; } };
 
-test('v5 A1 이은 줄: 다른 종류 2단마다 30%, 없으면 새 능력이 쉰다', () => {
+test('v5 A1 이은 줄: 다른 종류 2단마다 40%, 없으면 새 능력이 쉰다', () => {
   const sim = start(), t = build(sim, 'D', 'cannon', 'mortar');
   build(sim, 'C', 'fountain', 'frost'); stand(sim, 'D'); sim.drainEvents();
   const after = sim.towerInfo(t.id).evolve[0].after.dps; sim.cmd({ type: 'evolve', plotId: 'D', form: 'siege' });
   assert.deepEqual(sim.drainEvents().filter(e => e.type === 'lines').map(({ lines, asleep }) => ({ lines, asleep })), [{ lines: 1, asleep: false }]);
-  assert.deepEqual(sim.towerInfo(t.id).power, { lines: 1, pct: 30, text: '이은 줄 하나. 힘 +30%' }); assert.ok(after > 0);
+  assert.deepEqual(sim.towerInfo(t.id).power, { lines: 1, pct: 40, text: '이은 줄 하나. 힘 +40%' }); assert.ok(after > 0);
   const one = sim.towerInfo(t.id).dmg ?? 0;
   build(sim, 'E', 'hive'); assert.equal(t.lines, 1, '1단은 줄이 아니다'); stand(sim, 'E'); sim.cmd({ type: 'evolve', plotId: 'E', form: 'queen' });
-  assert.equal(t.lines, 2); assert.equal(sim.towerInfo(t.id).power.pct, 60); if (one) assert.ok(sim.towerInfo(t.id).dmg > one);
+  assert.equal(t.lines, 2); assert.equal(sim.towerInfo(t.id).power.pct, 80); if (one) assert.ok(sim.towerInfo(t.id).dmg > one);
   for (const id of ['C', 'E']) { stand(sim, id); sim.cmd({ type: 'sell', plotId: id }); }
   assert.deepEqual([t.lines, t.asleep, t.reso], [0, true, false]); assert.equal(sim.towerInfo(t.id).power.text, '이은 줄이 없다. 새 능력이 쉰다');
 });

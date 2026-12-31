@@ -1,3 +1,4 @@
+import { CLIMB } from '../data/v5/climb.js';
 import { OMEN_FX, TWIST, TWIST_AT, joinedFx, twistRules } from '../data/omens.js';
 import { ENDLESS } from '../data/constants.js';
 import { ENDLESS_MAP, FOREST, changeKind } from '../data/endless-forest.js';
@@ -46,7 +47,7 @@ export function omenFx(c, wave) {
 // story stage that has a twist. A checkpoint's validator asks the same with the stage and the wave it names.
 export function countdownBefore(c, chapter, next, mode = c.s.mode) {
   // `rests` (the trial's stage, data/hoard.js): the seconds before each of its waves, in place of one countdown for all.
-  const ch = c.data.CHAPTERS[chapter - 1], base = ch.rests?.[next - 1] ?? ch.countdown;
+  const ch = c.data.CHAPTERS[chapter - 1], base = ch.rests?.[next - 1] ?? (c.s.grow?.climb ? CLIMB.count : ch.countdown);   // 5.2.0 더 버티기는 빨리 이어진다
   // 3.4.0: before a wave that changes the endless forest (its own board only), a breather to look at the new map: FOREST.breather.move, or .open
   // when a road opens. The field has cleared by then (sim/forest.js), so the clear-the-field trim leaves it alone like the twist's.
   const forest = mode === 'endless' && c.data.MAP === ENDLESS_MAP && next != null ? changeKind(next - ENDLESS.offset) : null;

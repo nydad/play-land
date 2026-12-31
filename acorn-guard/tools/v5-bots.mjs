@@ -12,14 +12,15 @@ export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79
 // kit: 공방에서 들고 온 것 (data/v5/shop.js kitOf). stay: 이기면 더 버티기. limit을 넉넉히 준다.
 // vary, night(0~5): 바뀐 판과 밤. log.steps는 script()가 그대로 되풀이할 수 있는 차례다.
 // draft: 비법 셋 가운데 'random' 아무거나, 'good' 판에 맞는 것, 수 k면 늘 k번째, false면 안 고른다. 'force:id'는 처음 두 번을 그 장 두 겹으로 바꿔 들고 나머지는 안 고른다 (한 장의 힘을 재는 자). brace: 새로 살 것이 없고 도토리가 넉넉하면 제일 싼 완성형을 덧대러 간다.
+// soak: 곳간을 이만큼 크게 두고 끝까지 간다. log.leak이 새어 나간 양이다: 이기고 지는 것보다 촘촘해서 장 하나, 물건 하나의 힘을 스무 판 남짓으로 견줄 수 있다. 마지막 종과 '진다'는 안 온다.
 // think(s, sim, bag): 다음 할 일 하나 { plotId, cmd } 또는 null. 기다리는 동안 대장은 도둑을 쫓거나 초소를 받친다.
-export function play({ stage, seed = 1, think, skills = true, chase = true, early = false, risk = 0, roll = 'early', fell = null, mound = false, guard = false, vary = 0, night = false, limit = 900, data = null, watch = null, draft = 'random', brace = false, first = false, time = null, kit = null, stay = false }) {
+export function play({ stage, seed = 1, think, skills = true, chase = true, early = false, risk = 0, roll = 'early', fell = null, mound = false, guard = false, vary = 0, night = false, limit = 900, data = null, watch = null, draft = 'random', brace = false, first = false, time = null, kit = null, stay = false, soak = 0 }) {
   const sim = createSim({ campaign: 'v5', stage, seed, nearTowers: true, manualUpgrade: true, autoBuild: false, holdIntro: false, data, vary, night, first, kit }), cards = rng(seed * 104729 + stage);
   const s = sim.state, bag = { rand: rng(seed * 7919 + stage), plots: new Map(s.plots.map(p => [p.id, p])), links: new Map() };
   for (const p of s.plots) bag.links.set(p.id, []);
   for (const [a, b] of s.links) { bag.links.get(a).push(b); bag.links.get(b).push(a); }
   const log = { stage, seed, branchCan: null, branchAt: null, finaleWave: null, finales: 0, resos: 0, lostOrdinary: 0, lostBoss: 0, spilled: 0, sets: [], steps: [], open: 0, thieves: 0, back: 0, spent: 0, forms: [], rejects: {}, waveBarn: [] };
-  sim.cmd({ type: 'skipIntro' });
+  sim.cmd({ type: 'skipIntro' }); if (soak) s.barn.hp = s.barn.maxHp = soak;
   let warned = null, job = null, next = 0, target = null, stuck = 0, side = 1, last = [0, 0];
   for (let tick = 0; s.phase !== 'lost' && s.t < limit; tick++) {
     // stay: 이기면 더 버티기로 간다. log.won은 이긴 때의 것이고 log.climb은 다 막은 웨이브다.
@@ -92,6 +93,7 @@ export function play({ stage, seed = 1, think, skills = true, chase = true, earl
       watch?.(e, s, sim);
     }
   }
+  if (soak) log.leak = Math.round(soak - s.barn.hp);
   log.won = s.phase === 'chapterClear' || !!log.cleared; log.climb = s.grow.climb?.best ?? null; log.barn = Math.round(s.barn.hp); log.wave = s.wave.latestIndex + 1; log.t = Math.round(s.t); log.medals = s.medals;
   log.resos = s.towers.filter(t => t.reso).length; log.spent = s.towers.reduce((n, t) => n + t.invested, 0); log.money = s.money;
   log.towers = s.towers.map(t => ({ plot: t.plotId, type: t.type, form: t.form, level: t.level, reso: t.reso, kills: t.kills, dmg: Math.round(t.dmgDealt) }));
@@ -162,8 +164,9 @@ export function cover(map, p) {
 }
 
 // 생각하는 봇. families: 쓸 종류. forms: { 종류: [2단, 3단] }를 정해 줄 수도 있다. linkedOnly false면 이음을 안 본다.
+//   must: 둘째 초소부터 이 종류를 먼저 하나씩 세운다 (그 종류가 있어야 쓰는 비법을 잴 때).
 //   다음 두 웨이브의 위협과 길을 보고, 1단을 넓히다가 진화하고, 완성형은 이은 짝을 찾아 세운다.
-export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = 'good', useLinks = true, evolveOk = true, finaleOk = true, maxFinales = 9, wide = null, g2 = 1.7, g3 = 5, lot = 0.55, slip = 0, local = 0, sky = 0, alarm = 0, spare = 0.6 } = {}) {
+export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = 'good', useLinks = true, evolveOk = true, finaleOk = true, maxFinales = 9, wide = null, g2 = 1.7, g3 = 5, lot = 0.55, slip = 0, local = 0, sky = 0, alarm = 0, spare = 0.6, must = null } = {}) {
   return (s, sim, bag) => {
     const map = sim.map, w = s.wave, threat = {}, road = {};
     const see = (rows, k) => { for (const r of rows ?? []) for (const [enemy, n] of Object.entries(r.counts ?? {})) { const v = worthOf(s, w, enemy) * n * k; for (const tag of TAGSOF[enemy]) threat[tag] = (threat[tag] ?? 0) + v; road[r.pathId] = (road[r.pathId] ?? 0) + v; } };
@@ -209,7 +212,7 @@ export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = '
           const friend = useLinks && near.some(n => Object.values(V5_TOWERS[n.type].forms).some(x => x.partner === o.family && x.stage === 3) || Object.values(f.forms).some(x => x.partner === n.type));
           const lots = s.towers.length >= (wide ?? 3 + map.paths.length) ? lot : 1, spot = sites === 'bad' ? 1 / (0.2 + place(p)) * 0.4 : place(p);
           if (support && s.towers.filter(t => V5_TOWERS[t.type].kind === 'support').length * 3 >= s.towers.length) continue;
-          acts.push({ plotId: p.id, cost: o.cost, score: (fit(f, p) + birds(f, p)) * spot * lots * (mix ? 1.15 : 1) * (friend ? 1.2 : 1) / o.cost * 100 * (support ? 0.5 : 1), cmd: { type: 'build', family: o.family } });
+          acts.push({ plotId: p.id, cost: o.cost, score: (fit(f, p) + birds(f, p)) * spot * lots * (mix ? 1.15 : 1) * (friend ? 1.2 : 1) / o.cost * 100 * (support ? 0.5 : 1) * (must?.includes(o.family) && s.towers.length && !s.towers.some(t => t.type === o.family) ? 6 : 1), cmd: { type: 'build', family: o.family } });
         }
       }
     }
@@ -224,6 +227,8 @@ export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = '
     }
     // 비싼 것을 기다리느라 노는 돈은 살 수 있는 것 가운데 그럴듯한 것에 쓴다.
     // alarm: 도둑이 열둘 넘게 뛰고 있으면 모으지 않고 당장 살 수 있는 것을 산다. (셋이던 때는 떼가 없었다. 떼에서는 셋이 늘 뛰어서 완성형 값을 못 모았다.)
+    // 마지막 웨이브면 아낄 까닭이 없다: 되는 것 가운데 제일 나은 것을 산다.
+    if (best.cost > s.money && s.wave.latest >= 7 && !s.grow.climb) { const now = acts.find(a => a.cost <= s.money); if (now) return now; }
     const rush = alarm && s.enemies.filter(e => e.home).length >= 12, floor = rush ? alarm : spare;
     if (slip < 0.3 && spare && best.cost > s.money * (rush ? 1 : 1.6)) { const sure = acts.find(a => a.cost <= s.money && a.score > floor * best.score); if (sure) best = sure; }
     bag.saving = best.cost > s.money;

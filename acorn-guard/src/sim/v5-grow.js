@@ -24,7 +24,7 @@ const TOP = G.hero.at.length + 1;
 export function openGrow(c, { first = false } = {}) {
   c.grow = { score: 0, total: 0, first: !!first, drafts: 0, rerolled: 0, waiting: [], nextAt: 0, told: true, recent: [], burst: null, rush: [], booms: [], boomed: [], said: {}, fuel: [], fuelAt: -1e9, haste: 0, step: null, bigAt: -1e9, lastKill: -1e9, paid: [] };
   for (let i = 1; i <= c.data.WAVES[0].length; i++) for (const g of v5Wave(c, i).groups) c.grow.total += scoreOf(g.enemy, g.elite) * g.count;
-  c.s.grow = { xp: 0, worn: [...c.v5.kit.worn], held: [], slots: G.draft.slots, rerolls: G.draft.rerolls + (c.v5.kit.worn.includes('pin') ? 1 : 0), queue: 0, draft: null, streak: { n: 0, left: 0, best: 0 }, sweep: { best: 0 }, kills: 0, bestTower: null, rush: null, spots: [], climb: null };
+  c.s.grow = { xp: 0, worn: [...c.v5.kit.worn], held: [], slots: G.draft.slots, rerolls: G.draft.rerolls + (c.v5.kit.worn.includes('pin') ? 1 : 0), queue: 0, draft: null, streak: { n: 0, left: 0, best: 0 }, sweep: { best: 0 }, kills: 0, bestTower: null, rush: null, spots: [], climb: null, wary: [] };
 }
 export const savedGrow = c => {
   const { score, first, drafts, rerolled, paid, waiting } = c.grow, g = c.s.grow;
@@ -164,40 +164,38 @@ function rushTick(c) {
 // 진화한 바로 뒤 (v5.js evolve). 2단의 신바람은 초소마다 한 번이다: 무르고 또 진화해도 새로 안 준다.
 export function growEvolve(c, t) {
   const m = towerMemory(c, t);
-  m.crowd = null; m.waited = 0; load(c, t);
+  m.crowd = null; m.atOnce = undefined; m.waited = 0; load(c, t);
   if (t.level === 2 && !m.spurred) { m.spurred = true; m.fresh = c.tick + ticks(G.debut.second.time); }
 }
 // t.loaded: 첫 발을 아껴 두고 있다 (그림이 읽는다). 완성되고 .9초 뒤부터 떼를 기다리고, 같은 완성형이 먼저 쏘면 없어진다.
 const load = (c, t) => { t.loaded = t.level === 3 && !c.v5.debuted.includes(t.form); return t.loaded; };
 const fell = (c, e, by, tower) => { const m = c.mob.get(e); e.hp = 0; m.lastBy = by; m.lastTower = tower; c.deaths.push(e); };
 const seen = e => e.hp > 0 && !(e.hidden && !e.revealed);
-// 첫 발이 갈 곳 { n: 작은 놈의 수, x, z, r, near } 또는 null(더 기다린다). 진화한 뒤 들판에 놈이 있는 동안만 기다린 것으로 친다 (m.waited).
-// wait초까지는 사거리 안에 작은 놈이 crowd마리 모이기를 기다린다. 그 뒤로는 바라는 수가 1초에 ease씩 줄고, 들판에서 제일 뭉친 곳(반지름 far)이 사거리 안보다 많으면 거기로 날아간다: 뒤쪽 터의 완성형도 첫 발은 꼭 쏜다.
+// 첫 발이 갈 곳 { n: 작은 놈의 수, x, z, r, near } 또는 null(더 기다린다). 5.2.0: 사거리 안에 놈이 있으면 곧 쏘고, 없으면 처음 들어오는 놈을 기다린다. 눈앞에서 터져야 산 값이 보인다.
+// 들판에 놈이 있는데도 far초 동안 아무도 안 들어오면 (길에서 먼 터) 제일 가까운 떼로 날아간다.
 function debutAim(c, t, m) {
-  const D = G.debut, over = Math.max(0, m.waited - D.wait) * D.ease, need = Math.max(1, D.crowd - over), near = c.grid.near(t.x, t.z, t.range, []).filter(seen), here = { n: near.reduce((n, e) => n + (isSmall(e) ? 1 : 0), 0), x: t.x, z: t.z, r: t.range, near };
-  if (here.n >= D.crowd || !over) return here.n >= need ? here : null;
-  // 가까운 떼(near m 안)부터 본다: 산 사람이 서 있는 초소 곁이라 눈에 보인다. 가까이에 없으면 2초 뒤에 들판 어디든.
-  const close = over < D.crowd / 2 ? D.near ** 2 : Infinity;
-  const best = ok => { let at = null, most = ok === seen ? 0 : here.n; for (const e of c.s.enemies) if (ok(e) && dist2(e, t) <= close) { const n = c.grid.count(e.x, e.z, D.far, ok); if (n > most) { most = n; at = e; } } return [at, most]; };
-  const land = (at, n) => ({ n, x: at.x, z: at.z, r: D.far, near: c.grid.near(at.x, at.z, D.far, []).filter(seen), far: true });
-  const [at, most] = best(e => isSmall(e) && seen(e));
-  if (most >= need) return at && !(here.n >= need && here.n * 2 >= most) ? land(at, most) : here;
-  if (over < 2 * D.crowd) return null;
-  if (near.length) return here;
-  const [big] = best(seen);   // 큰 놈뿐이면 그놈들이라도 친다
-  return big && land(big, 0);
+  const D = G.debut, near = c.grid.near(t.x, t.z, t.range, []).filter(seen);
+  if (near.length) return { n: near.reduce((n, e) => n + (isSmall(e) ? 1 : 0), 0), x: t.x, z: t.z, r: t.range, near };
+  if (m.waited < D.lost) return null;
+  let at = null, best = Infinity;
+  for (const e of c.s.enemies) if (seen(e)) { const d = dist2(e, t); if (d < best) { best = d; at = e; } }
+  if (!at) return null;
+  const around = c.grid.near(at.x, at.z, D.far, []).filter(seen);
+  return { n: around.reduce((n, e) => n + (isSmall(e) ? 1 : 0), 0), x: at.x, z: at.z, r: D.far, near: around, far: true };
 }
 function debutTick(c) {
   const D = G.debut;
   for (const t of c.s.towers) {
     if (!load(c, t) || t.buildT < D.after - 1e-9 || !c.s.enemies.length) continue;
-    const m = towerMemory(c, t), k = m.crowd;
+    const m = towerMemory(c, t);
     m.waited += DT;
     const at = debutAim(c, t, m);
+    m.atOnce ??= !!at;   // 진화할 때 이미 사거리 안에 놈이 있었나
     if (!at) { m.crowd = null; continue; }
-    // 들어오는 중이면 다 들어올 때까지 모은다.
-    if (!k || at.n > k.n) { m.crowd = { n: at.n, at: c.tick, from: k?.from ?? c.tick }; continue; }
-    if (at.n === k.n && c.tick - k.at < ticks(D.settle) && c.tick - k.from < ticks(D.hold)) continue;
+    // 들어오는 중이면 crowd마리가 될 때까지 모은다. some마리면 settle초, 그보다 적으면 hold초까지. 눈앞에 있던 놈들은 soon초 안에 친다.
+    m.crowd ??= c.tick;
+    const held = c.tick - m.crowd;
+    if (at.n < D.crowd && held < ticks(at.n >= D.some ? D.settle : D.hold) && !(m.atOnce && held >= ticks(D.soon))) continue;
     let count = 0;
     c.v5.debuted.push(t.form); t.loaded = false; t.back = null;   // 첫 발이 나가면 무르기가 닫힌다
     for (const e of at.near) {
@@ -264,7 +262,7 @@ export function addDraft(c, why) {
   if (why === 'risk') v.waiting.push({ why, at: null }); else v.waiting.push({ why, at: c.tick + ticks(G.draft.wait) });
   c.s.grow.queue = v.waiting.length;
 }
-// 'bird': 남은 웨이브에 나는 놈이 오나 (받은 위험까지). 1판과 3판에는 새가 없다: 거기서 새를 떨어뜨리는 장은 아예 안 나온다.
+// 'bird': 남은 웨이브에 나는 놈이 오나 (받은 위험까지). 1판에는 새가 없다: 거기서 새를 떨어뜨리는 장은 아예 안 나온다.
 const birdsLeft = c => { const from = Math.max(1, c.s.wave.latestIndex + 1), to = c.s.grow.climb ? from + CLIMB.loop.length : c.data.WAVES[0].length; for (let i = from; i <= to; i++) if (v5Wave(c, i)?.groups.some(g => flies(g.enemy) && !ENEMIES[g.enemy].boss)) return true; return false; };
 // 아직 없는 것들. [] 이면 바로 쓴다. 초소가 하나도 없으면 줄은 둘을 지어야 생긴다.
 function lacks(c, id) {
@@ -394,7 +392,7 @@ function secretTick(c) {
       v.step = { x: h.x, z: h.z };
       const old = s.pools.filter(q => q.trail && !q.jam);
       if (old.length >= foot.max) s.pools.splice(s.pools.indexOf(old[0]), 1);
-      s.pools.push({ id: newId(c), x: h.x, z: h.z, r: foot.r, t: foot.time, dur: foot.time, trail: true });
+      s.pools.push({ id: newId(c), x: h.x, z: h.z, r: foot.r, t: foot.time, dur: foot.time, trail: true, glue: foot.glue });
       say(c, 'sticky', h.x, h.z, foot.r, 0);
     }
   }
@@ -454,7 +452,15 @@ export function twoPots(c, x, z, r) {
   }
   if (!best) return null;
   say(c, 'twopots', best.x, best.z, wide, most);
-  return { x: best.x, z: best.z, r: wide };
+  return { x: best.x, z: best.z, r: wide, last: v.last };
+}
+// 꿀 발자국을 밟은 작은 놈은 발이 붙는다 (combat.js honeyPools). 도둑도 붙는다. 한 놈은 GLUE초에 한 번.
+const GLUE = 4;
+export function glued(c, e, m, pool) {
+  if (!pool.glue || !isSmall(e) || e.flying || c.tick < (m.glued ?? 0)) return;
+  const time = stopFor(c, e, m, pool.glue);
+  if (!(time > 0)) return;
+  m.glued = c.tick + ticks(GLUE); stunFor(c, e, m, time); say(c, 'sticky', e.x, e.z, 0.6, 1);
 }
 export const stepSlow = e => isSmall(e) ? 1 : SECRETS.sticky.v[0].big;
 // 끈끈한 덫: 덫이 터진 자리의 꿀.

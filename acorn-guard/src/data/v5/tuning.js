@@ -4,13 +4,16 @@ export const V5_RULES = freeze({
   // §1-4 같은 종류 n번째 초소의 1단 값, 팔 때 돌려받는 몫, 다 돌려받는 무르기 시간(초).
   copies: freeze([0.8, 1, 1.15, 1.35, 1.7, 2.2, 2.8]), refund: 0.9, refundFinale: 0.7, undo: 4,
   // A1 완성형은 산 줄(다른 종류 2단 이상과 이은 줄) 하나마다 힘이 이만큼 는다, 셋까지. 하나도 없으면 새 능력과 공명이 쉰다. lineBase: 완성형의 바탕 힘. 두 초소에 다 거는 놀이를 누른다.
-  lineBase: 0.92, linePower: 0.3, lineMax: 3,
+  lineBase: 0.94, linePower: 0.4, lineMax: 3,
   // §1-1 한 단계에 드는 값(1단 값의 배수): 누적 1 : 2.6 : 7.
   stages: freeze([1, 1.6, 3.6]),
   // 같은 종류의 2단 이상이 이미 이만큼 있으면 다음 2단 값에 곱한다: 셋째부터 비싸다.
   growCopies: freeze([1, 1, 1.4, 1.8, 2.3, 2.8]),
   // §1-5 상성의 바닥과 꼭대기, 폭발을 온전히 맞는 마릿수(단계마다)와 그 뒤의 몫.
   floor: 0.35, ceil: 2.2, cap: freeze([6, 8, 10]), spill: 0.15,
+  // 5.2.0 숲이 익숙해진다: from 웨이브부터, 웨이브가 시작할 때 요즘 초소 피해의 share를 넘게 낸 종류에게 큰 놈(작은 네 종 밖의 모두와 왕관, 우두머리)이 대비하고 온다. 넘은 몫 × slope만큼 덜 아프고 max에서 멈춘다. fade: 웨이브마다 옛 셈이 남는 몫.
+  // 한 종류로 도배한 판에게 다른 답을 묻는 것이다: 무엇에 익숙한지는 웨이브 앞에 말해 준다 (s.grow.wary, 이벤트 wary). hide: 왕관과 우두머리는 완성형이 아닌 초소에게 이만큼만 아프다. 셈은 sim/v5.js.
+  wary: freeze({ from: 4, share: 0.35, slope: 2, max: 0.8, fade: 0.4, tell: 0.1 }), hide: 0.3,
   // §1-6 도둑: 돌아가는 걸음, 대장이 도둑에게 주는 피해, 왕관 쓴 놈의 자루.
   homePace: 1.6, heroHome: 3, eliteSack: 2, eliteHp: 3,
   // §1-10 대장: 서 있어야 하는 초, 닿는 거리, 빨라지는 몫, 꿀단지 대기 배수. 던지기 피해는 레벨로 는다 (grow.js hero).
@@ -29,12 +32,12 @@ export const V5_RULES = freeze({
     boar: 60, crowking: 60, moleking: 60, hedgeking: 60, antking: 60, bear: 0 }),
   // 문에 닿은 보통 동물이 무는 자루(곳간 100 가운데)와 보스가 온전한 몸으로 왔을 때 무는 몫(남은 체력에 비례, bossBiteMax까지). 까마귀 왕과 두더지 왕은 많이 깎여서 와도 거의 다 문다: 초소 몇 개로 보스를 흘려보내는 판을 막는다.
   sacks: freeze({ mouse: 4, weasel: 4, ant: 1, soldierAnt: 4, snail: 6, raccoon: 8, mole: 5, crow: 5, bat: 1, beetle: 10, hedgehog: 6, ladybug: 4 }),
-  bossBite: freeze({ boar: 60, crowking: 700, moleking: 300, hedgeking: 76, antking: 70, bear: 90 }), bossBiteMin: 6, bossBiteMax: 98,
+  bossBite: freeze({ boar: 60, crowking: 700, moleking: 300, hedgeking: 95, antking: 70, bear: 90 }), bossBiteMin: 6, bossBiteMax: 98,
 });
 // §1-5 물렁한 상성. 한 칸은 (그 특징을 가진 동물에게 그 피해가 드는 몫). 여러 특징이면 곱하고 V5_RULES.floor-ceil로 자른다. 땅 초소가 하늘을 못 치는 것만 완전 무효다.
 export const V5_MATCH = freeze({
   armored: freeze({ phys: 0.6, poison: 1.25, spring: 0.9 }),
-  fast: freeze({ blast: 0.45, poison: 0.4, beam: 0.65 }),
+  fast: freeze({ blast: 0.45, poison: 0.4, beam: 0.65, spring: 0.65 }),   // 5.2.0 spring: 빠른 놈은 덫을 반쯤 뛰어넘는다
   flying: freeze({ poison: 0.5, pierce: 0.8 }),
   hidden: freeze({ blast: 0.8, poison: 0.7, elec: 0.8 }),
   swarm: freeze({ phys: 0.55, pierce: 0.4, poison: 0.4, beam: 0.45, spring: 0.7 }),

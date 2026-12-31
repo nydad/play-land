@@ -57,7 +57,7 @@ function wear(c) {
 // waves.js chapter(): 판의 터와 길을 연 바로 뒤.
 export function v5Board(c) { shutPlots(c); c.s.wave.breather = false; }
 // latched: 문 빗장을 썼다, hammered: 망치를 썼다. 재도전이 되돌리는 것: 어느 웨이브 앞에서 위험을 받았나, 냈던 위험, 메달 셈, 도둑이 가져간 것(took: 종류마다 자루와 곳간, holes: 빠져나간 자리), 굴이 난 뒤 뺏긴 자루, 이어서 하는 판인가, 첫 발을 쏜 완성형.
-const fresh = () => ({ bold: [], offered: [], peak: 0, high: false, lines: 0, resos: 0, caught: 0, took: {}, holes: {}, dug: 0, resumed: false, debuted: [], latched: false, hammered: false });
+const fresh = () => ({ bold: [], offered: [], peak: 0, high: false, lines: 0, resos: 0, caught: 0, took: {}, holes: {}, dug: 0, resumed: false, debuted: [], latched: false, hammered: false, ledger: {}, wary: {} });
 const KEPT = Object.keys(fresh());
 export const v5Saved = c => ({ stage: c.s.stage5, vary: c.s.vary, night: c.s.moon, seed: c.v5.seed, ...structuredClone(Object.fromEntries(KEPT.map(k => [k, c.v5[k]]))), ...(c.s.risk && { offered: c.v5.offered.filter(w => w !== c.s.risk.wave) }), set: savedSet(c), bell: c.s.bellUsed, grow: savedGrow(c) });
 export function v5Restore(c, row, latest) {
@@ -68,6 +68,7 @@ export function v5Restore(c, row, latest) {
   const late = lateRoad(c);
   s.openPaths = [...c.data.CHAPTERS[0].newPaths, ...(late ? [late] : [])];
   refreshLinks(c, true);
+  c.s.grow.wary = [];   // 다음 웨이브가 시작할 때 다시 센다
 }
 
 // ---- 이음과 공명 ----
@@ -176,6 +177,20 @@ export function v5Affinity(c, e, dtype, hunt, { cut = 0, pierce = 0, boss = e.bo
   if (e.elite || boss) mul *= V5_MATCH.tank[dtype] ?? 1;
   if (e.rolling) mul *= V5_ROLL[dtype] ?? 1;
   return Math.max(rule.floor, Math.min(rule.ceil, mul * v5Prey(e, hunt, boss)));
+}
+
+// ---- 숲이 익숙해진다 (5.2.0) ----
+// 큰 놈이 초소 t에게 맞는 몫. 왕관과 우두머리의 가죽은 완성형만 제대로 뚫고(hide), 요즘 너무 많이 쓴 종류에는 대비하고 온다(c.v5.wary).
+export const v5Wary = (c, e, t) => (1 - (c.v5.wary[t.type] ?? 0)) * ((e.boss || e.elite) && t.level < 3 ? c.rules.v5.hide : 1);
+export function v5Dealt(c, t, dmg) { c.v5.ledger[t.type] = (c.v5.ledger[t.type] ?? 0) + dmg; }
+// 웨이브가 시작할 때 (v5WaveStart). 놈들은 그 웨이브 내내 그 몸으로 온다.
+function learn(c, index) {
+  const v = c.v5, W = c.rules.v5.wary, sum = Object.values(v.ledger).reduce((a, b) => a + b, 0);
+  v.wary = {};
+  if (index >= W.from && sum > 0) for (const family of TOWER_ORDER) { const cut = Math.min(W.max, W.slope * ((v.ledger[family] ?? 0) / sum - W.share)); if (cut > 0) v.wary[family] = Math.round(cut * 100) / 100; }
+  for (const family of Object.keys(v.ledger)) v.ledger[family] *= W.fade;
+  c.s.grow.wary = Object.entries(v.wary).filter(([, cut]) => cut >= W.tell).map(([family, cut]) => ({ family, cut }));
+  if (c.s.grow.wary.length) c.emit('wary', { wave: index, list: c.s.grow.wary.map(o => ({ ...o })) });
 }
 
 // ---- 공명이 발사체에 싣는 것 ----
@@ -343,7 +358,7 @@ export function v5Arrive(c, e) {
     return false;
   }
   if (!e.boss && !e.sack) { removeEnemy(c, e); return true; }   // 문 빗장에 막힌 놈
-  const bite = e.boss ? Math.min(rule.bossBiteMax, Math.max(rule.bossBiteMin, Math.ceil(rule.bossBite[e.type] * e.hp / e.maxHp))) : e.sack, before = s.barn.hp;
+  const bite = e.boss ? Math.min(c.s.grow.climb ? CLIMB.bite : rule.bossBiteMax, Math.max(rule.bossBiteMin, Math.ceil(rule.bossBite[e.type] * e.hp / e.maxHp))) : e.sack, before = s.barn.hp;
   if (e.boss) hole(c, e, bite);
   removeEnemy(c, e);
   s.barn.hp = Math.max(0, before - bite); s.barn.hitT = 0;
@@ -585,7 +600,7 @@ export function v5WaveStart(c) {
   const v = c.v5, w = c.s.wave;
   c.s.risk = null; w.breather = false; Object.assign(v, freshBosses()); v.holdAt = null; v.waveTick = c.tick;
   c.s.riskDue = c.s.riskDue.filter(r => r.wave > w.next);
-  climbStart(c, w.next); setWave(c); growRush(c, w.next);
+  climbStart(c, w.next); setWave(c); learn(c, w.next); growRush(c, w.next);
 }
 
 // ---- 메달 (§3, D4): 한 판에서 한 번이라도 이룬 것이면 된다 ----

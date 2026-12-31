@@ -29,7 +29,7 @@ export const V5_GROW = deep({
     // 간격의 바닥(초), 들판에 한꺼번에, 길 가로로 흩어져 보이는 몫(±m, 그림만: sim은 길 한가운데를 걷게 한다), 자루를 무는 개미·박쥐는 몇에 하나, 바뀐 판과 밤의 배수가 마릿수에 드는 꼭대기.
     gap: 0.05, field: 240, side: 1.1, sackEvery: 3, crowd: 1.5,
     // 큰 놈과 보스의 체력 배수 (판 순서). 어려움은 이 두 줄로만 맞춘다 (§6).
-    big: [1.7, 1.23, 1.88, 1.46, 1.07], boss: [1.7, 0.93, 1.85, 1.55, 1.3],
+    big: [1.75, 1, 1.24, 1.07, 1.02], boss: [1.8, 0.85, 1.8, 1.85, 1.25],
     // 보스 웨이브의 개미는 이 사이에 고르게 흐른다(초).
     bossFlow: [4, 45],
   },
@@ -47,10 +47,10 @@ export const V5_GROW = deep({
   // §1.4 위험 카드가 주는 도토리 (받는 웨이브마다). 비법 하나가 딸려 온다.
   risk: { 3: 80, 5: 120 },
   // §1.5 덧대기: 완성형이 될 때까지 든 도토리의 몫, 단마다 느는 것. 셋째 단은 우두머리가 못 멈춘다. climb: 더 버티기에서는 max번까지, 넷째부터 힘만 power씩, 값은 앞의 grow배.
-  brace: { cost: [0.4, 0.7, 1], power: 0.1, range: 0.06, tall: 0.06, climb: { max: 10, power: 0.08, grow: 1.35 } },
-  // §1.6 완성형의 첫 발과 2단의 신바람. 들판에 놈이 있는 동안 wait초까지는 사거리 안에 작은 놈이 crowd마리 모이기를 기다린다. 그 뒤로는 바라는 수가 1초에 ease씩 줄고, 제일 뭉친 곳(반지름 far, 먼저 near m 안에서)이 사거리 안보다 많으면 거기로 날아간다.
-  // 떼가 들어오는 중이면 settle초 동안 더 안 늘 때까지(길어야 hold초) 모아서 쏜다.
-  debut: { after: 0.9, crowd: 8, wait: 4, ease: 2, far: 6, near: 15, settle: 0.2, hold: 1.5, big: 0.12, boss: 0.02, second: { time: 5, haste: 1.5 }, tall: 1.25, height: 3.4 },
+  brace: { cost: [0.12, 0.25, 1], power: 0.1, range: 0.06, tall: 0.06, climb: { max: 10, power: 0.08, grow: 1.35 } },
+  // §1.6 완성형의 첫 발과 2단의 신바람. 5.2.0: 진화하고 after초 뒤, 사거리 안에 놈이 있으면 soon초 안에 그 자리에서 쏜다. 없으면 처음 들어오는 떼를 기다린다: 작은 놈이 crowd마리면 곧, some마리면 settle초, 그보다 적으면 hold초까지 모은다.
+  // 들판에 놈이 있는데 lost초 동안 아무도 안 들어오면 제일 가까운 떼(반지름 far)로 날아간다.
+  debut: { after: 0.9, soon: 1.8, crowd: 14, some: 5, settle: 1.2, hold: 6, lost: 20, far: 6, big: 0.25, boss: 0.03, second: { time: 5, haste: 1.5 }, tall: 1.25, height: 3.4 },
   // §1.7 통나무: 그 판 점수 합의 share면 한 번 찬다.
   log: { share: 0.15, elite: 0.35, boss: 0.05 },
   // §1.8 전적.
@@ -67,4 +67,4 @@ export const V5_GROW = deep({
 
 // §7.4 새 이벤트의 이름 모두. 'rush'는 곳간 냄새를 맡고 달리는 놈의 옛 이벤트({id})라 떼가 나오는 순간은 rushStart다.
 export const V5_GROW_EVENTS = freeze(['heroLevel', 'draftOffer', 'draftTaken', 'secret', 'sweep', 'streak', 'streakEnd', 'rushComing', 'rushStart', 'debut', 'braced', 'notch',
-  'bossCrack', 'bossBurst', 'stay', 'climbTwist', 'climbOver', 'latched']);
+  'bossCrack', 'bossBurst', 'stay', 'climbTwist', 'climbOver', 'latched', 'wary']);

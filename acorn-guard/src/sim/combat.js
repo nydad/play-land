@@ -16,9 +16,9 @@ import { ZONE } from '../data/zones.js';
 import { GEAR, gearAt } from '../data/gear.js';
 import { resinAt, resinOn, resinHere } from './zones.js';
 import { V5_WET_ELEC, V5_FROZEN_BLAST, V5_MATCH } from '../data/v5/tuning.js';
-import { v5Affinity, v5Vuln, v5Payload, v5Aim, v5Volley, v5Drop, v5Surface, roadSpot } from './v5.js';
+import { v5Affinity, v5Wary, v5Dealt, v5Vuln, v5Payload, v5Aim, v5Volley, v5Drop, v5Surface, roadSpot } from './v5.js';
 import { deadRoad } from './v5-set.js';
-import { growDamage, growSpeed, growShot, growSteam, jarred, busyThrow, twoPots, stepSlow, trapJam, secret, shareMark, scorch, rollBack } from './v5-grow.js';
+import { growDamage, growSpeed, growShot, growSteam, jarred, busyThrow, twoPots, stepSlow, glued, trapJam, secret, shareMark, scorch, rollBack } from './v5-grow.js';
 import { V5_GROW } from '../data/v5/grow.js';
 import { isSmall } from '../data/v5/horde.js';
 import { bossHit } from './v5-bosses.js';
@@ -205,7 +205,9 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   // v3.1.7: the ant king's ants and a curled hedgehog king take a share of every hit (enemies.guardOf).
   // v3.1.8 방벽: a steel-ringed elite takes AFFIXES.barrier.take of its first AFFIXES.barrier.hits hits (a venom tick is not a hit).
   const steel=m.barrier>0 && p.by!=='dot' ? (m.barrier--, AFFIXES.barrier.take) : 1;
-  const raw=base*(p.crit?STATUS.critMul:1)*(1+vuln)*affinity*prey*(m.pher>0 || m.curl || m.shell>0 || m.take>0 ? guardOf(m,p) : 1)*steel*(v5 && e.openT>0 ? v5.open : 1);
+  // 5.2.0 큰 놈은 요즘 너무 많이 쓴 종류의 초소에 대비하고 온다 (v5.js v5Wary).
+  const wary=v5 && !isSmall(e) && c.towerById.has(p.owner) ? v5Wary(c,e,c.towerById.get(p.owner)) : 1;
+  const raw=base*(p.crit?STATUS.critMul:1)*(1+vuln)*affinity*prey*(m.pher>0 || m.curl || m.shell>0 || m.take>0 ? guardOf(m,p) : 1)*steel*(v5 && e.openT>0 ? v5.open : 1)*wary;
   // Third round: say it once per tower family and animal when the matchup leaves little.
   if (affinity<=STATUS.resistNote && p.by==='tower') {
     const seen=(c.resistSeen??={})[p.family]??=new Set();
@@ -254,7 +256,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
       const plain=raw/eased, whole=Math.max(plain*table.floor,plain-e.armor*(1-p.armorPierce)*table.armor);
       if (Math.round(Math.min(hp,net)*10)>Math.round(Math.min(hp,whole)*10)) syn=e.bare>0?'flip':'sting';
     }
-    c.events.push({type:'hit',id:e.id,dmg,dtype:p.dtype,crit:p.crit,blocked:net<raw*(1-STATUS.blockMark),resist:affinity<=STATUS.resistMark,x:e.x,y:e.y,z:e.z,big:dmg>=50||p.crit,by:p.by,...(syn&&{syn}),...(soaked>0 && {ball:true}),...p.contact});
+    c.events.push({type:'hit',id:e.id,dmg,dtype:p.dtype,crit:p.crit,blocked:net<raw*(1-STATUS.blockMark),resist:affinity*wary<=STATUS.resistMark,x:e.x,y:e.y,z:e.z,big:dmg>=50||p.crit,by:p.by,...(syn&&{syn}),...(soaked>0 && {ball:true}),...p.contact});
     // 3.5.0 the first guarded hit on a 고라니 and the first hit a 청개구리 takes in the colour it wears tell the rule once (sim/guests.js tell). The
     // frog's colour is still the one this hit was priced by (learn comes after).
     if (m.guest) {
@@ -264,7 +266,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   }
   const t=c.towerById.get(p.owner);
   if (t) {
-    t.dmgDealt+=dmg;
+    t.dmgDealt+=dmg; if (v5 && !isSmall(e)) v5Dealt(c,t,dmg);
     const tm=towerMemory(c,t), stats=c.s.stats.chapterStats;
     tm.chapterDamage+=dmg;
     tm.recent.add(dmg);
@@ -1153,10 +1155,10 @@ export function startHoney(c,cmd) {
   if (cmd.targetId!==undefined && !(Number.isSafeInteger(cmd.targetId) && cmd.targetId>0)) return 'badArg';
   if (h.honeyCd>1e-9) return 'cooldown';
   const center=honeyCenter(c,cmd.targetId), {x,z}=c.rules?.v5 ? roadSpot(c,center?.x??h.x,center?.z??h.z) : {x:center?.x??h.x,z:center?.z??h.z};
-  const time=honeyTime(c), pots=c.rules?.v5 ? twoPots(c,x,z,honeyRadius(c)) : null;
+  let time=honeyTime(c); const pots=c.rules?.v5 ? twoPots(c,x,z,honeyRadius(c)) : null;
   let r=honeyRadius(c);
   // 5.1.0 꿀단지 두 개: 둘째가 떨어질 곳이 있으면 둘 다 그 넓이로 (v5-grow.js twoPots).
-  if (pots) r=pots.r;
+  if (pots) { r=pots.r; time*=pots.last; }
   pot(c,x,z,r,time);
   if (pots) pot(c,pots.x,pots.z,r,time);
   h.honeyCd=h.honeyCdMax=honeyCooldown(c);
@@ -1197,7 +1199,7 @@ export function honeyPools(c) {
     for (const e of c.grid.near(pool.x,pool.z,pool.r,c.area)) if (e.hp>0) {
       const m=c.mob.get(e);
       // 5.1.0 발자국과 덫 자리의 꿀(trail)은 느리게만 한다: 큰 놈은 반만, 다른 힘은 안 붙는다.
-      if (pool.trail) { addSlow(m,honeySlow(e)*stepSlow(e),HONEY.linger); continue; }
+      if (pool.trail) { addSlow(m,honeySlow(e)*stepSlow(e),HONEY.linger); glued(c,e,m,pool); continue; }
       addSlow(m,honeySlow(e),HONEY.linger);
       if (c.rules?.v5) v5Surface(c,e,HONEY.linger);   // 꿀을 밟는 동안은 땅속에 못 든다
       if (gear.feather && e.flying && !e.boss && e.type!=='glider' && e.type!=='hare' && !(m.groundImmune>0)) groundFlyer(c,e,m,GEAR.feather.ground,GEAR.feather.immune);

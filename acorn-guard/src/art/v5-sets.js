@@ -315,10 +315,29 @@ function posePine({ parts, rest }, { state, age, t, shake }) {
   parts.rope.scale.setScalar(up ? 1 : Math.max(.001, 1 - (state === 'felled' ? age * 6 : 9)));
 }
 
+// --- a site that cannot be built on: what fell there ------------------------------------------------------------------------------------------------
+// ruin: the ring of stones has caved in and the posts of an old tower lie in it (plot.shut 'night'). windfall: a tree the wind put across it ('vary').
+function buildRuin(root) {
+  drum(root, SOIL.dark, 0, 0, 0, [[1.5, 0], [1.34, .05], [.9, .03, SOIL.pit], [0, .02, SOIL.pit]], 11);
+  ringOf(9, 1.32, (x, z, t, i) => { const g = spun(root, x * (.9 + .24 * wave(i)), .12, z * (.9 + .24 * wave(i + 3)), t + jitter(i, .7), jitter(i + 5, .4), jitter(i + 9, .5)); block(g, i % 3 ? C.stoneDark : C.stone, 0, 0, 0, .52 + .2 * wave(i), .3, .36, { mat: S, bevel: .06 }); });
+  for (const [x, z, r, q] of [[-.5, -.42, .52, 3], [.46, -.62, .4, 5], [.12, .12, .34, 8], [-.86, .32, .3, 11], [.86, .3, .26, 14]]) { const g = group(root, x, r * .55, z); g.rotation.y = q; boulder(g, r, { seed: q, moss: 2, flat: .8 }); }
+  beam(root, C.oakDark, [-1.25, .14, .72], [.7, .62, -.1], .22, .22); beam(root, C.oak, [1.2, .12, .8], [-.2, .74, -.36], .19, .19); beam(root, C.oakDark, [.3, .1, 1.1], [.62, 1.12, -.42], .18, .18);
+  for (const [x, y, z, a] of [[.7, .62, -.1, .6], [-.2, .74, -.36, -.5], [.62, 1.12, -.42, .2]]) for (let i = 0; i < 3; i++) shard(spun(root, x, y, z, a + i * 1.9, -.5, jitter(i, .5)), C.rawPale, .06, .24 + .06 * i, 4, { waist: .15 });
+}
+function buildWindfall(root) {
+  drum(root, SOIL.dirt, 0, 0, 0, [[1.42, 0], [1.3, .05], [0, .04, SOIL.dark]], 10);
+  // It came from the back left and lies over the whole ring; the crown is torn open, the split end is the brightest thing on it.
+  const g = spun(root, .06, .5, .02, .5, 0, .07); logOn(g, .36, 3.3, { seed: 2.1, sides: 9, bark: '#5b4633' });
+  for (const [x, a, k] of [[-.9, .7, .9], [-.25, -2.2, .7], [.5, .95, .8], [1.05, -1.9, .62]]) { const b = spun(root, x * .88 + .06, .56, -x * .47, a, -.9); limb(b, '#4a382c', [[0, 0, 0, .1, .1], [.04, k * .55, .06, .07, .07], [.12, k, .02, .03, .03, SOIL.split]], 5); }
+  for (let i = 0; i < 9; i++) { const u = i / 8, s = i % 2 ? 1 : -1, x = .1 + 1.35 * u, z = -.5 * x + s * (.42 + .24 * wave(i)); shard(spun(root, x, .26 + .16 * wave(i + 2), z, s * 1.2 + jitter(i, .5), -1.25), i % 3 ? '#4c5a34' : '#6a6b38', .26, .72 + .2 * wave(i + 4), 5, { waist: .3, flat: .4 }); }
+  for (const [x, z, r, q] of [[-1.05, .62, .3, 4], [.3, 1.0, .24, 6], [-.5, -.95, .27, 9]]) boulder(group(root, x, r * .5, z), r, { seed: q, moss: .7, flat: .8 });
+  for (let i = 0; i < 4; i++) shard(spun(root, -1.42, .52 + .08 * i, .8, i * 1.7, 0, 1.2 + jitter(i, .4)), C.rawPale, .06, .34, 4, { waist: .15 });
+}
 const KINDS = {
   fence: [buildFence, poseFence, ['whole', 'crack', 'hit1', 'hit2', 'broken', 'held']], rock: [buildRock, poseRock, ['locked', 'ready', 'rolling', 'gone']],
   mound: [buildMound, poseMound, ['still', 'stir', 'crack', 'open']], pine: [buildPine, posePine, ['standing', 'choose', 'felled', 'creak', 'cleared']],
   pile: [buildPile, posePile, ['locked', 'ready', 'rolling', 'gone']],
+  ruin: [buildRuin, () => {}, ['still']], windfall: [buildWindfall, () => {}, ['still']],
 };
 export const SET_STATES = Object.freeze(Object.fromEntries(Object.entries(KINDS).map(([kind, row]) => [kind, Object.freeze(row[2])])));
 const ALIAS = { tied: 'locked', loose: 'ready', hold: 'held' };

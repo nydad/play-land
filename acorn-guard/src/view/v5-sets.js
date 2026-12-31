@@ -11,6 +11,10 @@ const BACK = 3, FALL = 0.95, SETTLED = 2.4;
 // 상태가 바뀌고도 이만큼은 모형이 움직인다 (초). 늘 숨 쉬는 상태는 여기 없다.
 const ALIVE = new Set(['ready', 'rolling', 'stir', 'crack', 'open', 'choose', 'creak']);
 
+// 판 내내 닫힌 터 (plot.shut)의 모습: 밤에 무너진 터, 바뀐 판에서 나무가 쓰러진 터. 모르는 까닭은 쓰러진 나무로 보인다. 판의 물건이 깔고 앉은 터(SET_KINDS)는 그 물건이 보여 준다.
+export const SHUT_LOOK = Object.freeze({ night: 'ruin', vary: 'windfall' });
+export const SET_KINDS = new Set(['fence', 'rock', 'mound', 'pines', 'pile']);
+
 export class SetPieces {
   constructor({ assets, batches, terrain, fx, feel, warm }) {
     Object.assign(this, { assets, batches, terrain, fx, feel, warm });

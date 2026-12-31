@@ -1,3 +1,4 @@
+import { SET_KINDS } from './v5-sets.js';
 import * as THREE from 'three';
 import { HILL } from '../data/constants.js';
 import { Layers, place } from './instances.js';
@@ -51,7 +52,7 @@ export function makeLinks(scene, terrain, { partnerOf = null } = {}) {
   layer.mesh.renderOrder = -1;
   // 공명이 켜지고 꺼지는 순간 (view/siege.js): 켜지면 짝에서 푸른 빛이 PULSE.on초에 건너오고, 꺼지면 PULSE.off초에 놋쇠로 식는다.
   const pulses = new Map(), blue = new THREE.Color(LINK.reso.color), warm = new THREE.Color();
-  const cuts = [], towers = new Map(), sites = new Map();
+  const cuts = [], dead = new Set(), towers = new Map(), sites = new Map();
   let map = null, links = [];
   const read = s => {
     const rows = s.map?.links ?? s.links ?? terrain.map?.links ?? null;
@@ -75,11 +76,14 @@ export function makeLinks(scene, terrain, { partnerOf = null } = {}) {
       for (const [key, p] of pulses) if ((p.age += dt) >= (p.on ? PULSE.on : PULSE.off)) pulses.delete(key);
       towers.clear();
       for (const t of s.towers) towers.set(t.plotId, t);
+      dead.clear();
+      for (const p of s.plots ?? []) if (p.shut && !SET_KINDS.has(p.shut)) dead.add(p.id);
       const { aLink, aAlpha } = layer.mesh.geometry.attributes;
       let link = aLink, alpha = aAlpha;
       for (const [from, to] of links) {
         const a = sites.get(from), b = sites.get(to);
-        if (!a || !b) continue;
+        // 판 내내 닫힌 터로 가는 줄은 없는 줄이다.
+        if (!a || !b || dead.has(from) || dead.has(to)) continue;
         const pulse = pulses.size ? pulses.get([from, to].sort().join('/')) : undefined, full = linkState(towers.get(from), towers.get(to), partnerOf);
         // 빛이 건너오는 동안은 아직 놋쇠 줄이다.
         const state = pulse?.on && full === 'reso' ? 'ready' : full, look = LINK[state];

@@ -11,6 +11,7 @@ import { restingSites, rulesOf } from '../data/campaigns.js';
 import { heroPin } from '../ui/hero-looks.js';
 import { place } from './instances.js';
 import { FACES, stageOfMap } from './v5-faces.js';
+import { SHUT_LOOK, SET_KINDS as SET_SHUT } from './v5-sets.js';
 import { makeSocket, makeV5Hill } from './v5-props.js';
 // 3.7.0 솔숲: what gearAt reads ({ s, forestK }), one object for every frame.
 const GEAR_ASK = { s: null, forestK: null };
@@ -95,6 +96,7 @@ export class Village {
       this.batches.remove(r.base);
       this.batches.remove(r.planned);
       if (r.hill) this.batches.remove(r.hill);
+      if (r.ruin) this.batches.remove(r.ruin);
     }
     this.hero = this.barn = null;
     this.towers.clear();
@@ -274,19 +276,31 @@ export class Village {
       }
       this.plots.set(p.id, rec);
     }
+    // 5.0.0: a site that is shut for the whole run (plot.shut 'night', 'vary') lies under what fell on it.
+    const ruin = this.stage5 && !t ? SHUT_LOOK[p.shut] ?? (p.shut && !SET_SHUT.has(p.shut) ? 'windfall' : null) : null;
+    if ((rec.ruinKind ?? null) !== ruin) {
+      if (rec.ruin) this.batches.remove(rec.ruin);
+      rec.ruin = null; rec.ruinKind = ruin;
+      if (ruin) {
+        const rig = this.assets.rig('makeSetPiece', ruin);
+        rig.root.position.set(p.x, p.high ? HILL.top : 0, p.z);
+        rig.root.rotation.y = (p.x * 1.7 + p.z * 2.3) % 0.9 - 0.45;
+        rec.ruin = this.batches.attach(rig, 'set5/' + ruin);
+      }
+    }
     // 5.0.0: a site under a fallen rock or a log pile (plot.shut) has no socket until it is cleared; one shut for the night keeps it.
     const empty = p.open && !t && !(p.shut && p.shut !== 'night');
     // 3.8.0 봄숲: an empty site that rests on this 2부 stage's dealt board (쉬는 터) wears the grey planned look, not the open pad.
     const rests = empty && this.resting.includes(p.id);
-    if (rec.wasOpen !== p.open || !!rec.rests !== rests) {
-      rec.planned.rig.root.visible = !p.open || rests;
+    if (rec.wasOpen !== p.open || rec.shut !== p.shut || !!rec.rests !== rests) {
+      rec.planned.rig.root.visible = !p.open && !p.shut || rests;
       this.batches.sync(rec.planned);
       if (rec.wasOpen===false && p.open) rec.revealPending=true;
       if (rec.hill) {
-        rec.hill.rig.root.visible = p.open;
+        rec.hill.rig.root.visible = p.open || !!p.shut;
         this.batches.sync(rec.hill);
       }
-      rec.wasOpen = p.open;
+      rec.wasOpen = p.open; rec.shut = p.shut;
     }
     if (rec.empty !== empty || !!rec.rests !== rests) {
       rec.base.rig.root.visible = empty && !rests;

@@ -108,7 +108,7 @@ export function makeHud(root, { onPause, onCall, onHoney, onLog, onLook }) {
     return live.length;
   }
   const api = {
-    call, next, boss, streak, solid: [rows, call, growth, skills],
+    call, next, boss, streak, solid: [rows, call, boss, growth, skills],
     // 5.1.0 a level (the ring rings), a 비법 that just worked (its slot blinks), one just taken, and a step of the run of kills with its pay.
     levelUp(s) { growing(s); again(growth, 'v-up'); },
     flash(id) { again(slotOf(id), 'v-fired'); },

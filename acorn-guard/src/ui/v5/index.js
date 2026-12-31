@@ -317,7 +317,7 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     // The row of what comes next may run under the words in the middle: two rows between waves, long numbers lying down.
     layer.style.setProperty('--next', !hud.next.hidden && hud.next.offsetLeft + hud.next.offsetWidth > layer.clientWidth / 2 - 80 ? end(hud.next) + 4 + 'px' : '0px'); box.bottom = Math.max(box.top + 80, low - 8);
     box.streak = end(hud.streak); box.streakTop = hud.streak.hidden ? 0 : hud.streak.offsetTop;
-    // What a tower's sign must not lie under: the row of what comes, the call button, the leader's ring and his 비법, the skills.
+    // What a tower's sign must not lie under: the row of what comes, the leaders, the call button, the leader's ring and his 비법, the skills.
     const at = layer.getBoundingClientRect(); box.kept = hud.solid.filter(n => !n.hidden).map(n => { const r = n.getBoundingClientRect(); return [r.left - at.left, r.top - at.top, r.right - at.left, r.bottom - at.top]; }).filter(r => r[2] > r[0]);
     // A word over a place keeps off the skills: they stand on the strip on a phone held upright, beside it on one that lies down.
     box.words = Math.max(box.top + 80, matchMedia('(max-height:500px) and (orientation:landscape)').matches ? box.bottom - 6 : Math.min(box.bottom, (tray.open ? tray.node.offsetTop : height) - 98));

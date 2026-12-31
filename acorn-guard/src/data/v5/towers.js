@@ -29,7 +29,7 @@ const ROWS = {
     base: shot(24, 0.6, 6.8, { splash: 1.5, prey: { swarm: 1.1 } }),
     forms: {
       mortar: { name: '박격포', look: 'mortar', job: '줄지은 갑옷', beats: ['armored'], loses: ['fast', 'flying'], desc: '멀리 던져 갑옷을 깬다. 바로 앞은 못 쏜다',
-        row: shot(97, 0.42, 11, { minRange: 2.2, splash: 1.8, knock: 0.4, armorPierce: 0.6, prey: { armored: 2, swarm: 0.85 } }) },
+        row: shot(91, 0.42, 11, { minRange: 2.2, splash: 1.8, knock: 0.4, armorPierce: 0.6, prey: { armored: 2, swarm: 0.85 } }) },
       scatter: { name: '산탄포', look: 'burst', job: '가까이 몰린 떼', beats: ['swarm'], loses: ['tank', 'flying'], desc: '터지면서 조각을 뿌린다',
         row: shot(51, 0.75, 6.8, { splash: 1.7, burst: { count: 3, dmg: 18, splash: 0.9 }, prey: { swarm: 1.5, boss: 0.6, elite: 0.7 } }) },
       siege: { name: '공성포', from: 'mortar', partner: 'fountain', desc: '떨어진 자리가 3초 탄다', resoText: '젖거나 언 적에게 +50%',
@@ -63,15 +63,15 @@ const ROWS = {
       glacier: { name: '빙결지', from: 'frost', partner: 'mirror', desc: '세 번째 물결마다 길에 얼음판을 깐다', resoText: '얼음판 위 적이 받는 피해 +15%',
         row: wave(1, 4, 6.9, { slow: 0.42, wet: 2, freezeEvery: 3, freezeDur: 1 }), ability: { id: 'iceField', every: 3, r: 2.6, time: 4, slow: 0.55, freeze: 0 }, reso: { iceMark: 0.15 } },
       surge: { name: '해일', from: 'torrent', partner: 'trap', desc: '10초마다 땅 위 적을 3m 민다', resoText: '밀 때 이어진 덫이 다시 깔린다',
-        row: shot(24, 1.1, 7.2, { slow: 0.3, wet: 2, knock: 1.4, pierce: 3 }), ability: { id: 'tsunami', timed: true, every: 10, push: 3, boss: 1, dmg: 1.5 }, reso: { relay: true } },
+        row: shot(26, 1.1, 7.2, { slow: 0.3, wet: 2, knock: 1.4, pierce: 3 }), ability: { id: 'tsunami', timed: true, every: 10, push: 3, boss: 1, dmg: 1.5 }, reso: { relay: true } },
     } },
   hive: {
     name: '벌집', role: '독이 갑옷을 깎는다. 새도 쫓는다', kind: 'attack', support: null, air: true, dtype: 'poison', target: 'first', cost: 130,
     job: '갑옷을 깎는다', beats: ['armored'], loses: ['swarm'],
     base: bees(2, 3, 3.6, 7, { shred: 1 }),
     forms: {
-      queen: { name: '여왕벌집', look: 'queen', job: '줄지은 갑옷에 독을 퍼뜨린다', beats: ['armored', 'flying'], loses: ['swarm', 'tank'], desc: '벌이 흩어져 여럿에게 독을 쌓는다',
-        row: bees(6, 3.7, 4.85, 7.2, { shred: 1.3, prey: { armored: 1.36, boss: 0.6 } }) },
+      queen: { name: '여왕벌집', look: 'queen', job: '줄지은 갑옷에 독을 퍼뜨린다', beats: ['armored'], loses: ['swarm', 'tank'], desc: '벌이 흩어져 여럿에게 독을 쌓는다',
+        row: bees(6, 3, 3.9, 6.9, { shred: 1.3, prey: { armored: 1.65, boss: 0.6 } }) },
       hornet: { name: '말벌집', look: 'hornet', job: '한 놈에게 독을 몰아넣는다', beats: ['tank'], loses: ['swarm'], desc: '독 든 놈은 모든 피해를 15% 더 받는다',
         row: bees(3, 11, 8, 7.4, { shred: 2, melt: 0.18, prey: { boss: 1.2, elite: 1.1 } }) },
       legion: { name: '벌떼 군단', from: 'queen', partner: 'fountain', desc: '벌이 셋 늘고 독이 옆으로 옮는다', resoText: '젖은 적의 독이 두 배 오래 간다',
@@ -91,7 +91,7 @@ const ROWS = {
       skybolt: { name: '낙뢰', from: 'storm', partner: 'dandelion', desc: '6초마다 제일 튼튼한 놈에게 벼락이 친다', resoText: '첫 번개가 새도 노린다',
         row: shot(104, 0.95, 7.6, { chains: 7, jump: 3.4, prey: { fast: 1.4, rolling: 1.6, boss: 0.7 } }), ability: { id: 'bolt', timed: true, every: 6, mul: 5, reach: 1.5 }, reso: { air: true } },
       overload: { name: '과전류', from: 'coil', partner: 'scarecrow', desc: '기절이 둘에게 더 튄다', resoText: '표식 걸린 놈부터 치고 보스도 0.8초 멈춘다',
-        row: shot(380, 0.75, 7.5, { chains: 1, jump: 3, stun: 0.6, splash: 0.4, prey: { elite: 2.4, healer: 1.9 } }), ability: { id: 'overcharge', chains: 2, boss: 0.4, falloff: 0.4 }, reso: { marked: true, boss: 0.8 } },
+        row: shot(425, 0.63, 7.5, { chains: 1, jump: 3, stun: 0.6, splash: 0.3, prey: { swarm: 0.35, fast: 0.75, elite: 2.5, healer: 1.9 } }), ability: { id: 'overcharge', chains: 2, boss: 0.4, falloff: 0.2 }, reso: { marked: true, boss: 0.8 } },
     } },
   mirror: {
     name: '거울', role: '한 놈을 오래 비출수록 뜨겁다', kind: 'attack', support: null, air: true, dtype: 'beam', target: 'strong', cost: 150,

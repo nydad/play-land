@@ -41,7 +41,7 @@ tickEvolves(ctx, dt);   // 매 프레임, 실제 시간. clearEvolves(ctx)는 'r
 ## 4. 땅의 이음: makeLinks
 
 - `s.links`: `[plotIdA, plotIdB]`의 배열, 한 판 동안 안 바뀐다. 터 자리는 `s.plots`의 x, z.
-- 늘 흐린 줄 하나. 양쪽에 서로 다른 종류의 초소가 서면 밝게, 한쪽이라도 `t.reso`이면 하늘색(화면의 공명 색 `#8fd3f2`)으로.
+- 늘 흐린 줄 하나. 양쪽에 서로 다른 종류의 초소가 서면 밝게, 한쪽이라도 `t.reso`이면 하늘색(화면의 공명 색 `#7fc4e8`)으로.
 - `setPlan`(5번)이 켜져 있으면 그 터에 닿은 줄만 밝히고 나머지는 물린다.
 
 ## 5. 고르는 동안의 예고: view.setPlan

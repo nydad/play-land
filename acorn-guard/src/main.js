@@ -81,7 +81,7 @@ function boot() {
     onPreview(card) { if (view?.setPlan) view.setPlan(card); else view?.setBuildPreview(card?.plotId ?? null, card?.range ?? 0, card?.family ?? null); redraw = true; },
     onSideShift(px) { view?.setSideShift(px); },
   });
-  ui.setLogo('./logo.webp');
+  if (TRIAL !== 'v5') ui.setLogo('./logo.webp'); // the v5 trial has no old title
   const saves = createSaveStore({
     disabled: disableSaving,
     titleVisible: () => onTitle && !entering && cover.hidden && screen()==='title',

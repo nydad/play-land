@@ -8,6 +8,7 @@ import {TOWERS} from '../data/towers.js';
 import {icon} from './icons.js';
 import {art,el,label,flag,visible,number,bar,pressFeedback} from './dom.js';
 import {makeInput} from './input.js';
+import {buzz} from './haptics.js';
 import {makeBossHud,stunBoss,stunLine,LEADER_ROWS} from './boss-hud.js';
 import {DisableBook} from '../view/disable-looks.js';
 import {makeLuckHud, makeSlot, makeBuffChips, feverFill, feverNotice, modifiers} from './luck.js';
@@ -291,7 +292,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   // The HUD refreshes every .12 s; the sheet, the world layer and the minimap take other frames of that beat (clock.js).
   const clock=makeClock({tray:.03,world:.06,map:.09},['boss']);
   let recommended=null,bossPhase=null,todoLines=[];
-  let moneyShown=NaN,lastMoney=NaN,lastBump=-10000,lastHaptic=-10000,lastPct=-1,lastReady=null,lastAim=null,previewKey='';
+  let moneyShown=NaN,lastMoney=NaN,lastBump=-10000,lastPct=-1,lastReady=null,lastAim=null,previewKey='';
   // forestLead (3.4.0): the forest chip's detail while the chip shows, which leads the hint line (forecast()).
   let storedWarning=false,multiTimer,forecastCounters=[],forestLead='';
   let nextAbilityToast=0,cheerShown=false;
@@ -588,13 +589,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   function pulse(node) {
     if(!reduced.matches && settings.flash) node.animate?.([{scale:1},{scale:1.16},{scale:1}],{duration:320});
   }
-  function haptic(ms) {
-    const now=performance.now();
-    // Before the first touch the browser refuses to vibrate (a bot run, a skill the bot used).
-    if(!settings.vibrate || now-lastHaptic<100 || document.hidden || navigator.userActivation?.hasBeenActive===false) return;
-    lastHaptic=now;
-    try {navigator.vibrate?.(reduced.matches ? Math.ceil(ms/2) : ms);} catch {}
-  }
+  function haptic(ms) {buzz(ms,settings.vibrate,reduced.matches);}
   function handle(events) {
     if(!events?.length) return;
     const live=state();if(!live) return;

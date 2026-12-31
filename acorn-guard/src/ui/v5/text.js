@@ -1,77 +1,128 @@
 // 5.0.0 every word of the v5 screens that does not come from the sim. Short, dry, plain '-다'. New letters need scripts/subset-v5-fonts.py.
 import { ENEMIES } from '../../data/enemies.js';
 import { batchim } from '../../data/units.js';
+import { V5_STAGES } from '../../data/v5/stages.js';
 
-export const STAGES = Object.freeze([
-  { name: '갈림목', brief: ['한 길이 두 번 꺾인다.', '떼가 먼저 오고 빠른 놈이 뒤를 민다.'], threats: ['swarm', 'fast'], bosses: ['boar'],
-    medal: { id: 'noCannon', text: '대포 없이 깬다' } },
-  { name: '두 갈래 능선', brief: ['두 길이 가운데서 만난다.', '만나는 자리의 터는 둘뿐이다.'], threats: ['armored', 'flying'], bosses: ['crowking'],
-    medal: { id: 'sixTowers', text: '초소를 여섯까지만 세운다' } },
-  { name: '안개 늪길', brief: ['길이 길고 두더지는 땅속으로 온다.', '앞에서 막을지 뒤에서 막을지 정한다.'], threats: ['hidden', 'swarm'], bosses: ['moleking'],
-    medal: { id: 'noSack', text: '한 자루도 안 뺏긴다' } },
-  { name: '검은 솔밭', brief: ['길이 셋이다.', '다 막을 돈은 없다.'], threats: ['armored', 'fast', 'flying'], bosses: ['hedgeking'],
-    medal: { id: 'fourFinales', text: '완성형 넷을 세운다' } },
-  { name: '마지막 곳간', brief: ['지금까지 본 놈이 다 온다.', '두 대장은 다른 길로 온다.'], threats: ['swarm', 'fast', 'armored', 'flying', 'hidden'], bosses: ['antking', 'bear'],
-    medal: { id: 'twoResonances', text: '공명 둘을 한꺼번에 울린다' } },
-]);
+// The third medal is the sim's (data/v5/stages.js): its judge and its words change together.
+const STAGE_ROWS = [
+  { name: '갈림목', brief: ['한 길이 두 번 꺾인다.', '떼가 먼저 오고 빠른 놈이 뒤를 민다.'], threats: ['swarm', 'fast'], bosses: ['boar'] },
+  { name: '두 갈래 능선', brief: ['두 길이 가운데서 스쳐 간다.', '둘을 다 보는 터가 귀하다.'], threats: ['armored', 'flying'], bosses: ['crowking'] },
+  { name: '안개 늪길', brief: ['길이 길고 두더지는 땅속으로 온다.', '앞에서 막을지 뒤에서 막을지 정한다.'], threats: ['hidden', 'swarm'], bosses: ['moleking'] },
+  { name: '검은 솔밭', brief: ['길이 셋이다.', '다 막을 돈은 없다.'], threats: ['armored', 'fast', 'flying'], bosses: ['hedgeking'] },
+  { name: '마지막 곳간', brief: ['지금까지 본 놈이 다 온다.', '두 우두머리가 다른 길로 온다.'], threats: ['swarm', 'fast', 'armored', 'flying', 'hidden'], bosses: ['antking', 'bear'] },
+];
+export const STAGES = Object.freeze(STAGE_ROWS.map((row, i) => Object.freeze({ ...row, medal: V5_STAGES[i]?.special ?? { id: '', text: '' } })));
 export const STAGE_COUNT = STAGES.length;
 export const MEDALS = stage => ['깬다', '곳간 80 이상으로 깬다', STAGES[stage - 1]?.medal.text ?? ''];
-export const THREAT = Object.freeze({ swarm: '떼', fast: '빠른 적', armored: '갑옷', flying: '새', hidden: '숨은 적', rolling: '구르는 적', healer: '치료', elite: '정예', tank: '정예·대장', boss: '대장' });
+// D3: what the night takes away, a stage each.
+export const NIGHT = Object.freeze(['D와 G 터가 무너졌다', '새가 먼저 오고 갑옷이 뒤에 숨는다', '도둑이 두 배로 빨리 달아난다', '한 번 지으면 못 판다', '두 우두머리가 함께 온다']);
+// D2: what the ground of a site favours. The stage-2 thing is 바위, so the trait says 돌밭.
+export const TRAITS = Object.freeze({ water: { name: '물가', families: ['fountain', 'shroom', 'hive'] }, sun: { name: '볕', families: ['mirror', 'dandelion', 'scarecrow'] }, stone: { name: '돌밭', families: ['sling', 'cannon', 'trap'] } });
+export const traitLine = (t, nameOf) => TRAITS[t] ? TRAITS[t].name + (batchim(TRAITS[t].name) ? '이다. ' : '다. ') + TRAITS[t].families.map(nameOf).join('·') + (batchim(nameOf(TRAITS[t].families.at(-1))) ? '이' : '가') + ' 더 멀리 닿는다' : '';
+export const THREAT = Object.freeze({ swarm: '떼', fast: '빠른 적', armored: '갑옷', flying: '새', hidden: '숨은 적', rolling: '구르는 적', healer: '치료', elite: '정예', tank: '정예·우두머리', boss: '우두머리' });
 export const ROMAN = Object.freeze(['', 'I', 'II', 'III']);
-export const ROADS = Object.freeze({ N: '북', E: '동', W: '서', S: '남', NE: '북동', NW: '북서', SE: '남동', SW: '남서' });
+export const ROADS = Object.freeze({ N: '북', E: '동', W: '서', S: '남', NE: '북동', NW: '북서', SE: '남동', SW: '남서', N2: '샛', E2: '굴' });
 export const roadWord = id => ROADS[id] ?? ROADS[String(id).toUpperCase()] ?? String(id ?? '').slice(0, 2);
 
-export const REJECT = Object.freeze({ money: '도토리가 모자란다', needsNeighbour: '이어진 터에 다른 2단 초소가 있어야 한다', unique: '완성형은 맵에 하나뿐이다',
+export const REJECT = Object.freeze({ money: '도토리가 모자란다', needsNeighbour: '이어진 터에 다른 종류 2단이 있어야 연다', unique: '같은 종류의 완성형은 하나뿐이다',
   notOnPad: '초소 곁에 서야 한다', phase: '지금은 안 된다', occupied: '이미 초소가 있다', empty: '초소가 없다', maxed: '더 자랄 데가 없다', noCall: '아직 부를 수 없다',
-  cooldown: '아직 찬다', notReady: '아직 찬다', noTarget: '던질 만한 놈이 없다', busy: '통나무가 구르고 있다', badArg: '지금은 안 된다' });
+  cooldown: '아직 찬다', notReady: '아직 찬다', noTarget: '던질 만한 놈이 없다', busy: '통나무가 구르고 있다', badArg: '지금은 안 된다',
+  night: '이 밤에는 못 판다', noSell: '이 밤에는 못 판다', shut: '아직 막힌 터다', locked: '아직 때가 아니다', used: '이미 썼다' });
 export const rejectWord = reason => REJECT[reason] ?? '지금은 안 된다';
 // Why an evolution cannot be bought now, on its button.
-export const BLOCK = Object.freeze({ money: n => '도토리 ' + n + '개 모자란다', needsNeighbour: () => '이을 2단 초소가 없다', unique: () => '이미 하나 있다', notOnPad: () => '곁에 서야 한다' });
+export const BLOCK = Object.freeze({ money: n => '도토리 ' + n + '개 모자란다', needsNeighbour: () => '이어진 다른 2단이 없다', unique: () => '이미 하나 있다', notOnPad: () => '곁에 서야 한다' });
 
 export const enemyWord = id => (ENEMIES[id]?.name ?? id).replace(/ 대장$/, '');
 export const is = name => name + (batchim(name) ? '이' : '가');
 export const it = name => name + (batchim(name) ? '을' : '를');
+// Counted in words up to 99: 열한 마리. More than that stays a number.
+export const native = n => { const m = Math.round(n); if (!(m > 0 && m < 100)) return String(m); const tens = ['', '열', '스물', '서른', '마흔', '쉰', '예순', '일흔', '여든', '아흔'][Math.floor(m / 10)], ones = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉'][m % 10]; return m === 20 ? '스무' : tens + ones; };
+// 하나, 둘: a count that stands alone.
+export const alone = n => n >= 1 && n <= 4 ? ['하나', '둘', '셋', '넷'][n - 1] : native(n);
 export const by = name => { const code = name.charCodeAt(name.length - 1) - 0xac00, end = code >= 0 && code < 11172 ? code % 28 : 0; return name + (end === 0 || end === 8 ? '로' : '으로'); };
 
-export const T = Object.freeze({
-  game: '도토리 수비대', chapter: '다섯 번째 가을', play: '지킨다', resume: n => '이어서 ' + n + '스테이지', past: '지난 이야기', pastSub: '1부 · 봄숲 · 끝없는 숲',
-  stages: '어디를 지키나', locked: '앞을 깨야 열린다', best: n => '곳간 ' + n, start: '시작', back: '뒤로', settings: '설정',
-  next: '다음', after: '그다음', call: '부르기', callNow: '지금 부른다', last: '마지막 웨이브', secs: n => n + '초',
-  build: '빈 터', buildHere: '짓기', evolve: '진화', look: '살펴보기', first: '첫 초소 -20%', pickOne: '초소를 고른다', siteHint: '선으로 이어진 이웃',
-  beats: '강하다', loses: '약하다', loseLine: '잃는 것', links: '이음', noLinks: '이어진 초소가 없다', partner: '짝', near: '곁에 있다', far: '곁에 없다', nearRaw: '아직 1단이다',
-  confirm: name => by(name) + ' 진화', confirmBuild: name => name + ' 짓기', finale: '완성형', only: '맵에 하나뿐이다', reso: '공명', resoRest: '공명 쉼', sell: '팔기', sellSure: '정말 판다',
-  full: '다 자랐다', boost: '대장이 받친다', recipe: '여는 법', taken: '이미 다른 터에 있다',
-  risk: '위험 고르기', riskSub: '둘 중 하나. 되돌릴 수 없다', safe: '그대로 간다', safeText: '정해진 웨이브만 온다', reward: '보상', more: '더 온다',
-  paused: '멈췄다', goOn: '계속', again: '처음부터', leave: '그만두기', sound: '소리', music: '음악', shake: '흔들림', flash: '번쩍임', vibrate: '진동', on: '켬', off: '끔',
-  won: '지켰다', lost: '곳간이 비었다', retry: '다시', nextStage: '다음 스테이지', toStages: '스테이지 고르기', wrong: '어디서 샜나', newMedal: '새 메달',
-  honey: '꿀단지', log: '불통나무', thief: '도둑', slow: '시간이 느리다', practice: '연습 판이다',
+// ---- the stages' own things (docs/V5-DIRECTION.md B, I `s.set`): what each state says as it begins: [title, line, grade, tone].
+export const SET = Object.freeze({
+  fence: { crack: ['울타리에 금이 갔다', '큰 놈이 받으면 뚫린다', 1, 'bad'], hit1: ['멧돼지가 울타리를 받는다', '세 번이면 뚫린다', 2, 'bad'], hit2: ['울타리가 휘었다', '한 번 남았다', 1, 'bad'], broken: ['울타리가 뚫렸다', '지름길이 열린다', 2, 'bad'], held: ['울타리가 버텼다', '멧돼지가 비틀거린다', 2, 'good'] },
+  rock: { ready: ['바위를 굴릴 수 있다', '가운데 터에 서면 굴린다. 한 번뿐이다', 2, 'good'] },
+  mound: { stir: ['흙이 솟는다', '길 가운데가 들썩인다', 1, 'bad'], crack: ['흙더미에 금이 갔다', '저기서 굴이 난다', 1, 'bad'], open: ['길 한가운데 굴이 났다', '도둑도 이 굴로 달아난다', 2, 'bad'] },
+  pines: { felled: road => [road + '쪽 길을 막았다', '두 웨이브 동안 막힌다', 2, 'good'], creak: ['나무가 삐걱댄다', '막힌 길이 곧 열린다', 1, 'bad'], cleared: ['막힌 길이 열렸다', '', 2, 'bad'] },
+  pile: { ready: ['더미를 풀 수 있다', '문 앞 터에 서면 푼다. 한 번뿐이다', 2, 'good'] },
 });
-// The one-line lessons, each said once a device (progress.js seen).
+// The two sites that hold something to roll: the card a shut site opens instead of the build sheet.
+export const ROLL = Object.freeze({
+  rock: { name: '바위', text: '굴리면 가운데 길을 쓴다.', act: '굴린다', sure: '한 번 더 눌러 굴린다', wait: '3웨이브부터 굴린다', verb: '굴리면' },
+  pile: { name: '통나무 더미', text: '풀면 문 앞 길을 쓴다.', act: '푼다', sure: '한 번 더 눌러 푼다', wait: '3웨이브부터 푼다', verb: '풀면' },
+});
+export const BOSS_LINE = Object.freeze({ boar: '멈춘 초소는 손으로 깨운다', crowking: '내려앉으면 땅 초소도 친다', moleking: '솟을 때만 겨눌 수 있다', hedgeking: '구를 때는 번개가 듣는다', antking: '서쪽 길로 온다', bear: '북쪽 길로 온다' });
+// A leader's moves: `bar` is the line under its bar while the tell runs, `say` the moment's title for the two or three that change the field.
+export const MOVE = Object.freeze({
+  charge: { bar: '내달린다' }, ram: { bar: '울타리를 받는다', say: who => who + ' 울타리를 받는다', line: '세 번이면 뚫린다' }, perch: { bar: '내려앉는다', say: who => who + ' 내려앉는다', line: '땅 초소도 칠 수 있다' },
+  swoop: { bar: '덮친다' }, burrow: { bar: '땅속으로 든다' }, tunnel: { bar: '굴로 건너뛴다', say: () => '굴이 흔들린다', line: '두더지 왕이 거기로 나온다' }, roll: { bar: '몸을 만다' }, thorns: { bar: '가시밭을 깐다' },
+  quills: { bar: '가시를 쏜다' }, acid: { bar: '산을 뱉는다' }, column: { bar: '행렬을 부른다' }, slam: { bar: '내려찍는다' }, roar: { bar: '울부짖는다' }, sprint: { bar: '마지막으로 내달린다' },
+});
+// Where a leader's bar changes hands: shares of its health (the phases that wait for a place on the road have no mark).
+export const PHASE_MARKS = Object.freeze({ boar: [.3], crowking: [.3], moleking: [.35], hedgeking: [.55, .3], antking: [.5], bear: [.66, .3] });
+
+export const T = Object.freeze({
+  game: '도토리 수비대', past: '지난 이야기', book: '도감', stages: '어디를 지키나', locked: '앞을 깨야 열린다', best: n => '곳간 ' + n, start: '시작', back: '뒤로', settings: '설정',
+  next: '다음', after: '그다음', call: '부르기', secs: n => n + '초', crown: '왕관',
+  build: '빈 터', buildHere: '짓기', evolve: '진화', look: '보기', first: '첫 초소 -20%', pickOne: '초소를 고른다', siteHint: '줄로 이어진 이웃',
+  beats: '강하다', loses: '약하다', links: '줄', noLinks: '이어진 터가 없다', partner: '짝', near: '곁에 있다', far: '곁에 없다', nearRaw: '아직 1단이다',
+  confirm: name => by(name) + ' 진화', confirmBuild: name => name + ' 짓기', finale: '완성형', only: '같은 종류의 완성형은 하나뿐이다', reso: '공명', resoRest: '공명 쉼', sell: '팔기', sellSure: '정말 판다', sellCut: '완성형은 7할',
+  taken: '이미 다른 터에 있다', need: '이어진 터에 다른 종류 2단이 있어야 연다', asleep: '이은 줄이 없다. 새 능력이 쉰다', noSell: '못 판다',
+  risk: '지금 받고 나중에 치른다', riskOld: '위험 고르기', riskSub: '둘 중 하나다. 되돌릴 수 없다', safe: '안 받는다', safeText: '정해진 웨이브만 온다', take: '받는다', nowWord: '지금', bite: n => '다 놓치면 곳간 -' + n,
+  pines: '나무를 쓰러뜨린다', pinesSub: '두 웨이브 동안 막힌다. 그 길의 짐승은 북쪽으로 온다', pinesMove: '북쪽으로 옮겨 온다', birds: '새는 그대로 온다',
+  paused: '멈췄다', goOn: '계속', again: '처음부터', leave: '그만두기', sound: '소리', music: '음악', shake: '흔들림', flash: '번쩍임', vibrate: '진동',
+  won: '지켰다', lost: '곳간이 비었다', retry: '다시', from: n => n + '웨이브부터 다시', changes: '터와 웨이브가 바뀐다', changed: '터와 웨이브가 바뀌었다', nextStage: '다음 스테이지', toStages: '스테이지 고르기', newMedal: '새 메달', resumed: '이어서 깨면 첫 메달만 받는다',
+  night: '밤', nightOpen: '밤이 열렸다', nightSub: '깬 판이 어두워진다. 버릇 하나를 뺏긴다', nightLocked: '낮에 깨야 밤이 온다', nightWon: '밤을 지켰다', moon: '달',
+  built: '세웠다', paired: '짝을 이었다', unseen: '아직 못 봤다',
+  honey: '꿀단지', log: '불통나무', open: '×1.5',
+});
+// The one-line lessons, each said once a device (progress.js told).
 export const LESSONS = Object.freeze({
-  thief: ['도둑이다', '자루를 물고 굴로 뛴다. 닿기 전에 잡는다'],
+  thief: ['도둑이다', '굴에 닿기 전에 잡는다'],
+  spill: ['반은 쏟았다', '대장이 잡으면 온전히 돌아온다'],
   evolve: ['진화할 수 있다', '초소 곁에서 둘 중 하나를 고른다'],
-  link: ['터가 이어져 있다', '이웃이 짝이면 완성형이 공명한다'],
-  boost: ['대장이 받친다', '곁에 서 있으면 그 초소만 1.3배 빠르다'],
+  link: ['터가 줄로 이어져 있다', '이웃이 짝이면 새 능력이 하나 더 붙는다'],
+  boost: ['대장이 받친다', '받치는 동안 대장은 던지지 않는다'],
+  first: ['초소 둘을 세운다', '빛나는 터에 선다'],
+  joined: ['두 초소가 이어졌다', '둘 다 자라면 완성형이 열린다'],
+  crown: ['왕관을 썼다', '세 배로 튼튼하고 자루가 두 배다'],
 });
 
-// What went wrong, from the run's own tally (tally.js): at most two lines, the largest hole first.
-export function lossLines(t) {
-  const lines = [];
+// What went wrong, at most three lines (D1): who took the most, what was left unused, how much of the leader was left. `s.loss` is the sim's own word;
+// the run's tally (tally.js) stands in for what it does not say.
+export function lossLines(t, loss = null, set = null) {
+  const lines = [], total = Object.values(t.roads ?? {}).reduce((n, v) => n + v, 0);
   const worst = Object.entries(t.by ?? {}).sort((a, b) => b[1] - a[1])[0];
-  if (worst) lines.push(is(enemyWord(worst[0])) + ' 곳간을 ' + Math.round(worst[1]) + ' 가져갔다');
-  const road = Object.entries(t.roads ?? {}).sort((a, b) => b[1] - a[1])[0];
-  const total = Object.values(t.roads ?? {}).reduce((n, v) => n + v, 0);
-  if (road && Object.keys(t.roads).length > 1 && road[1] > total * .55) lines.push(roadWord(road[0]) + '쪽 길에서 거의 다 샜다');
-  if (t.flying > 0 && !t.air) lines.push('새를 칠 초소가 없었다');
-  else if (t.finales === 0 && t.wave >= 5) lines.push('완성형을 하나도 못 열었다');
-  else if (t.idleMoney >= 120) lines.push('도토리 ' + Math.round(t.idleMoney) + '개를 안 쓰고 있었다');
-  else if (t.links === 0 && t.towers >= 3) lines.push('이어 지은 초소가 하나도 없었다');
-  return lines.slice(0, 2);
+  if (loss?.top?.enemy) lines.push(is(enemyWord(loss.top.enemy)) + ' 자루 ' + native(loss.top.sacks) + ' 개를 가져갔다');
+  else if (worst) lines.push(is(enemyWord(worst[0])) + ' 곳간을 ' + Math.round(worst[1]) + ' 가져갔다');
+  if (loss?.line) lines.push(loss.line);
+  else {
+    const road = Object.entries(t.roads ?? {}).sort((a, b) => b[1] - a[1])[0];
+    if (t.wave >= 5 && set?.state === 'ready' && ROLL[set.kind]) lines.push(it(ROLL[set.kind].name) + ' 끝까지 안 썼다');
+    else if (t.flying > 0 && !t.air) lines.push('새를 칠 초소가 없었다');
+    else if (t.finales === 0 && t.wave >= 5) lines.push('완성형을 하나도 못 열었다');
+    else if (t.idleMoney >= 120) lines.push('도토리 ' + Math.round(t.idleMoney) + '개를 안 쓰고 있었다');
+    else if (t.links === 0 && t.towers >= 3) lines.push('이어 지은 초소가 하나도 없었다');
+    else if (road && Object.keys(t.roads).length > 1 && road[1] > total * .55) lines.push(roadWord(road[0]) + '쪽 길에서 거의 다 샜다');
+  }
+  if (loss?.bossPct > 0) lines.push(is(enemyWord(t.boss ?? '우두머리')) + ' ' + Math.ceil(loss.bossPct) + '% 남았다');
+  return lines.slice(0, 3);
+}
+// The win card opens with the story of this run: what became of the stage's own thing.
+export function winStory(t, set = null) {
+  const at = set?.state;
+  if (set?.kind === 'fence') return at === 'held' || at === 'whole' || at === 'crack' ? '울타리가 끝까지 버텼다' : at === 'broken' ? '울타리가 뚫렸어도 지켰다' : null;
+  if (set?.kind === 'rock' || set?.kind === 'pile') return t.rollBoss ? (set.kind === 'rock' ? '바위로 까마귀 왕을 떨어뜨렸다' : '더미가 우두머리를 덮쳤다') : t.rolled > 0 ? (set.kind === 'rock' ? '바위' : '더미') + '로 ' + native(t.rolled) + ' 마리를 쓸었다' : at === 'ready' ? it(ROLL[set.kind].name) + ' 안 쓰고 지켰다' : null;
+  if (set?.kind === 'mound') return at === 'open' ? '새 굴까지 막았다' : null;
+  if (set?.kind === 'pines') return set.side ? roadWord(set.side) + '쪽을 막고 지켰다' : null;
+  return null;
 }
 export function winLines(t) {
-  const lines = [];
-  if (t.sacksBack || t.sacksLost) lines.push('자루 ' + (t.sacksBack + t.sacksLost) + '개 중 ' + t.sacksBack + '개를 되찾았다');
-  else lines.push('도둑이 한 놈도 없었다');
-  if (t.best) lines.push(t.best.name + '의 피해가 전체의 ' + t.best.pct + '%다');
-  return lines;
+  if (t.sacksBack || t.sacksLost) return ['자루 ' + (t.sacksBack + t.sacksLost) + '개 중 ' + t.sacksBack + '개를 되찾았다', ...(t.best ? [t.best.name + '의 피해가 전체의 ' + t.best.pct + '%다'] : [])];
+  return ['도둑이 한 놈도 없었다', ...(t.best ? [t.best.name + '의 피해가 전체의 ' + t.best.pct + '%다'] : [])];
 }
+// One line of the run's own numbers (G: no score, no gold frame).
+export const recordLine = (barn, t) => ['곳간 ' + barn, t.risks ? '위험 ' + alone(t.risks) : '', t.early >= 1 ? '일찍 부름 ' + Math.round(t.early) + '초' : ''].filter(Boolean).join(' · ');

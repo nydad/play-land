@@ -6,7 +6,7 @@ import { formName, nameOfFamily } from './recipes.js';
 export function makeTally() {
   let t;
   const seen = new Map();
-  const reset = () => { seen.clear(); t = { by: {}, roads: {}, flying: 0, sacksBack: 0, sacksLost: 0 }; };
+  const reset = () => { seen.clear(); t = { by: {}, roads: {}, flying: 0, sacksBack: 0, sacksLost: 0, risks: 0, early: 0, rolled: 0, rollBoss: false }; };
   const add = (box, key, n) => { if (key != null) box[key] = (box[key] ?? 0) + n; };
   let lastThief = null;
   function lose(e, n) {
@@ -23,11 +23,15 @@ export function makeTally() {
         case 'spawn': seen.set(e.id, { enemy: e.enemy, pathId: e.pathId }); break;
         case 'thief': lastThief = seen.get(e.id) ?? null; break;
         case 'sackBack': t.sacksBack++; break;
+        case 'riskTaken': if (e.pick) t.risks++; break;
+        case 'rollHit': t.rolled += e.count ?? 0; t.rollBoss ||= e.bossId != null; break;
         case 'sackLost': t.sacksLost++; lose(e, e.value); break;
         // A leader bites the barn itself. (A thief's `leak`, if the sim sends one, is counted when its sack is gone.)
         case 'bossLeak': lose(e, e.bite); break;
       }
     },
+    // Seconds given up by calling early, told by the button (the event has only the pay).
+    early(seconds) { if (seconds > 0) t.early += seconds; },
     // The state at the end, with the counts.
     end(s, sim) {
       let links = 0;
@@ -35,10 +39,12 @@ export function makeTally() {
       for (const w of s.towers) if (linkedPlots(s, sim, w.plotId).some(id => byPlot.get(id) && byPlot.get(id).type !== w.type)) links++;
       const total = s.towers.reduce((n, w) => n + (w.dmgDealt ?? 0), 0), top = [...s.towers].sort((a, b) => (b.dmgDealt ?? 0) - (a.dmgDealt ?? 0))[0];
       return { ...t, links, towers: s.towers.length, finales: s.towers.filter(w => w.level === 3).length, idleMoney: s.money, wave: (s.wave.latestIndex ?? 0) + 1,
+        boss: (s.bosses ?? []).filter(e => e.hp > 0).sort((a, b) => b.hp / b.maxHp - a.hp / a.maxHp)[0]?.type ?? null,
         air: s.towers.some(w => ['sling', 'dandelion', 'mirror', 'hive'].includes(w.type)),
         best: total > 0 && top ? { name: formName(top.form) ?? nameOfFamily(top.type), pct: Math.round(100 * (top.dmgDealt ?? 0) / total) } : null };
     },
     // [cleared, 80% of the barn, the stage's own], as the sim judged them (s.medals).
-    medals(s) { const m = s.medals ?? {}; return [true, m.barn ?? s.barn.hp >= .8 * s.barn.maxHp - 1e-9, !!m.special]; },
+    // A run picked up at a breather wins the first medal only (D1).
+    medals(s, resumed = false) { if (resumed) return [true, false, false]; const m = s.medals ?? {}; return [true, m.barn ?? s.barn.hp >= .8 * s.barn.maxHp - 1e-9, !!m.special]; },
   };
 }

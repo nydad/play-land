@@ -72,21 +72,23 @@ function mushroomRoof(house) {
     const gill=group(cap);gill.rotation.y=a;
     sweep(gill,i%3?'#dfb284':'#ffe0a8',[[0,-.42,1.88,.034,.026],[0,-.37,2.53,.075,.048],[0,-.27,2.98,.074,.043],[0,-.11,3.12,.012,.008]],6);
   }
-  const dome=Array.from({length:18},(_,i)=>{
-    const a=i*Math.PI/34;
-    return [radius*Math.cos(a),rise*Math.sin(a)];
-  });
-  profile(cap,'#8f3128',0,0,0,[[3.10,-.115],[3.165,-.04],...dome],48);
-  for(const [n,latitude,offset,size] of [[9,.30,.21,.23],[5,.78,.65,.27],[3,1.23,.34,.17]]){
+  // 5.0.0: 다섯 층으로 겹쳐 인 갓이다. 층마다 아래가 조금 튀어나와 빛과 그늘의 띠가 생긴다.
+  const TIERS=5, dome=[];
+  for(let t=0;t<TIERS;t++) for(const [k,lip] of [[0,.10],[.16,.105],[.55,.04],[.97,0]]){
+    const a=(t+k)/TIERS*Math.PI/2, out=lip*(1-t*.12);
+    dome.push([Math.max(0,(radius+out)*Math.cos(a)),(rise+out)*Math.sin(a)]);
+  }
+  dome.push([0,rise]);
+  profile(cap,'#69342c',0,0,0,[[3.10,-.115],[3.165,-.04],...dome],48);
+  for(const [n,latitude,offset,size] of [[6,.36,.21,.17],[4,.80,.65,.19],[2,1.20,.34,.13]]){
     for(let i=0;i<n;i++){
       const a=i*TAU/n+offset+.09*Math.sin(i*1.85),lat=latitude+.095*Math.sin(i*4);
-      const pos=group(cap,radius*Math.cos(lat)*Math.sin(a),rise*Math.sin(lat)-.014,radius*Math.cos(lat)*Math.cos(a));
+      const pos=group(cap,radius*Math.cos(lat)*Math.sin(a),rise*Math.sin(lat)+.03,radius*Math.cos(lat)*Math.cos(a));
       pos.rotation.set(Math.atan2(rise*Math.cos(lat),radius*Math.sin(lat)),a,0,'YXZ');
       const r=size*(1+.22*Math.sin(i*2.7));
-      oval(pos,'#d8c096',0,0,0,r,.055,r*.81,14,6);
+      oval(pos,'#b39a78',0,0,0,r,.055,r*.81,14,6);
     }
   }
-  oval(cap,'#d8c096',-.14,2.106,.045,.18,.045,.15,14,5);
   // A fallen maple leaf rests on the upper slope.
   const leafBed=group(cap,.64,1.92,.96);
   leafBed.rotation.set(-1.27,.16,-.42);

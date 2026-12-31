@@ -512,7 +512,7 @@ export class Enemies {
     // add() may grow the layer into a new mesh: read the attribute after it.
     const i = rings.add(pose.matrix, SHIELD_TINT);
     rings.mesh.geometry.attributes.aMark.setXYZ(i, 0.93, 0.3, 0.42 + 0.2 * shimmer);
-    const up = y + r * 0.92;
+    const up = y + r * 1.12;
     this.bars.add(billboard(this.camera, x, up, z, 0.17, 0.19, 1), 0x20242f);
     this.bars.add(billboard(this.camera, x, up + 0.004, z + 0.006, 0.11, 0.13, 1), 0xb9cbe6);
   }

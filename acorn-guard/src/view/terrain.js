@@ -391,10 +391,15 @@ function makeGround(map, frame, store) {
     uniforms.laneMask.value = lanes.mask;
     uniforms.laneMask2.value = lanes.mask2;
   }
-  // 3.8.0: the story regions' stages on `map` (the same rectangles in the same order on every board; a test's map with others keeps the first's).
+  // 3.8.0: the story regions' stages on `map` (the same rectangles in the same order on every board). 5.0.0: a board cut into other rectangles
+  // (the five v5 maps are one open field) lights each of ours at the stage of the region its middle lies in.
   function land(map) {
     const rows = map.regions.filter(r => r.from == null), landCh = uniforms.landCh.value;
     if (rows.length === landCh.length) rows.forEach((r, i) => { landCh[i] = r.chapter; });
+    else story.forEach(({ rect: [x0, z0, x1, z1] }, i) => {
+      const x = (x0 + x1) / 2, z = (z0 + z1) / 2;
+      landCh[i] = Math.min(99, ...rows.filter(({ rect: r }) => x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]).map(r => r.chapter));
+    });
   }
   return { mesh, reveal, revealTexture, front, uniforms, paint, use, land, restoreMasks };
 }
@@ -519,20 +524,16 @@ export class Terrain {
     // endless and back reuse them. The first board's ground and treeline are made before the shared props and its burrows after them, the
     // order 3.3.0 made them in.
     this.boards = new Map();
+    this.treelines = new Map();
     this.board = null;
     this.forest = null;
     const first = this.boardOf(map, routes, false);
     // 3.4.0: a version that moves whenever the props shown or where they stand change (a board swap, a forest change): world-life re-picks
     // its perches on it.
     this.version = 0;
-    // The props every board shares: the story's decor and gate barricades (the endless board's decor is the story's, ENDLESS_MAP spreads MAP).
-    let i = 0;
-    for (const d of map.decor) this.prop(d, d.variant ?? (batches.portable ? 0 : i++ % 3));
-    this.lanterns = this.props.filter(p => p.d.kind === 'lantern');
-    // 3.8.0: `gate` is the row's index, so a 2부 board's own gate rows (the same spots, the stages of its regions) say when it falls.
-    map.barricades.forEach((d, gate) =>
-      this.prop({ kind: 'barricade', until: d.chapter, gate, x: d.x, z: d.z, yaw: d.yaw, sx: d.len / 6 }));
-    this.shared = this.props;
+    // 5.0.0: the props of each decor list met so far (sharedOf).
+    this.dressings = new Map();
+    this.shared = this.sharedOf(map);
     this.useMap(first.map);
     const arrow = new THREE.Shape();
     arrow.moveTo(-0.3, -0.19);
@@ -584,7 +585,11 @@ export class Terrain {
       // edge, so its treeline stands SOUTH_ROOM further out: a burrow and the animals leaving it stay in sight.
       // 3.8.0: a 2부 board is the forest board too (forestBoard), and paints the thaw stream into its lane masks.
       const bounds = forestBoard(map) ? { ...map.bounds, maxZ: map.bounds.maxZ + SOUTH_ROOM } : map.bounds;
-      const { horizon, boxes } = horizonSet(this.scene, bounds, this.layers, this.scenery);
+      // 5.0.0: boards with the same edges (1부 and the five v5 maps) share one treeline.
+      const edge = [bounds.minX, bounds.minZ, bounds.maxX, bounds.maxZ].join();
+      let line = this.treelines.get(edge);
+      if (!line) this.treelines.set(edge, line = horizonSet(this.scene, bounds, this.layers, this.scenery));
+      const { horizon, boxes } = line;
       board = { map, routes, lanes: this.ground.paint(routes, map.order ? THAW_STREAM : null), horizon, horizonBounds: boxes, props: null, forest: null };
       for (const mesh of horizon) mesh.visible = false;
       this.boards.set(map, board);
@@ -595,6 +600,22 @@ export class Terrain {
       else for (const mouth of map.burrows) this.storyBurrow(mouth, board.routes, board.props);
     }
     return board;
+  }
+  // The props every board with the same decor shares: the story's decor and gate barricades (the endless and 2부 boards' decor is the story's, by
+  // reference). 5.0.0: a board with a decor of its own (the five v5 maps: other roads, other sites) gets its own set, built on first use, and the
+  // story's trees never stand on its roads.
+  sharedOf(map) {
+    let list = this.dressings.get(map.decor);
+    if (!list) {
+      list = [];
+      let i = 0;
+      for (const d of map.decor) this.prop(d, d.variant ?? (this.batches.portable ? 0 : i++ % 3), list);
+      // 3.8.0: `gate` is the row's index, so a 2부 board's own gate rows (the same spots, the stages of its regions) say when it falls.
+      (map.barricades ?? []).forEach((d, gate) =>
+        this.prop({ kind: 'barricade', until: d.chapter, gate, x: d.x, z: d.z, yaw: d.yaw, sx: d.len / 6 }, 0, list));
+      this.dressings.set(map.decor, list);
+    }
+    return list;
   }
   storyBurrow(mouth, routes, list) {
     // The model's dark opening is 0.455 local metres forward of its origin.
@@ -620,8 +641,12 @@ export class Terrain {
   // Show `map`'s board (built on first use: about a third of a second of lane painting on a phone, so the caller holds the loading cover).
   // Returns whether the board changed. The other parts read `routes`, `map` and `props` from here, so they follow.
   useMap(map, routes) {
+    // The forest boards read the shared props as they are built (view/forest.js fade).
+    const worn = this.shared;
+    this.shared = this.sharedOf(map);
     const next = this.boardOf(map, routes);
     if (this.board === next) return false;
+    if (worn !== this.shared) for (const p of worn) this.place(p, false);
     if (this.board) {
       for (const mesh of this.board.horizon) mesh.visible = false;
       for (const p of this.board.props) this.place(p, false);
@@ -638,6 +663,8 @@ export class Terrain {
     this.horizonBounds = next.horizonBounds;
     this.horizon.forEach((mesh, i) => { mesh.visible = i < 16; });
     this.props = [...this.shared, ...next.props];
+    this.lanterns = this.shared.filter(p => p.d.kind === 'lantern');
+    this.barn = map.barn;
     this.opening.clear();
     this.version++;
     return true;
@@ -916,7 +943,7 @@ export class Terrain {
     }
   }
   dispose() {
-    for (const p of this.props) this.batches.remove(p.record);
+    for (const list of [...this.dressings.values(), ...[...this.boards.values()].map(b => b.props ?? [])]) for (const p of list) this.batches.remove(p.record);
     this.ground.mesh.removeFromParent();
     for (const mesh of this.horizon) {
       mesh.removeFromParent();

@@ -119,7 +119,53 @@ const ABILITY = { roar: 'roar', enrage: 'roar', howl: 'roar', brace: 'roar', cha
   burrow: 'burrow', dig: 'burrow', surface: 'surface', tunnel: 'surface', thorns: 'thorns', quills: 'thorns', rain: 'thorns', acid: 'acid', summon: 'summon', call: 'summon', column: 'summon' };
 export const blowOf = ability => ABILITY[ability] ?? null;
 
+// 5.1.0 오르는 음: 대장 레벨 2-9와 연달아 네 칸이 이 줄을 탄다 (단조 오음, 조는 a.key).
+const CLIMB = [50, 53, 55, 57, 60, 62, 65, 67, 69];
 export const v5effects = {
+  // ==== 자라는 일 (5.1.0) ====
+  // 발을 구른다: 쿵, 그리고 한 레벨마다 한 칸 높은 금관 둘. 몸이 바뀌면 북이 앞에 구르고 화음이 깔린다.
+  heroLevel(s, a) {
+    const i = Math.min(7, Math.max(0, (a.level ?? 2) - 2)), n = CLIMB[i] + a.key, at = a.evolved ? 0.2 : 0;
+    if (a.evolved) [0, 0.07, 0.13].forEach((k, j) => drum(s, 120 - j * 8, k, 0.11 + j * 0.03, 0.14));
+    boom(s, a.evolved ? 1.15 : 0.85, at); drum(s, 86, at, 0.2, 0.4); iron(s, hz(n + 12), at + 0.02, 0.06, 0.5);
+    horn(s, n - 5, at + 0.05, 0.13, 0.12); horn(s, n + 2, at + 0.18, a.evolved ? 0.75 : 0.42, 0.14);
+    if (a.evolved) { horn(s, n - 5, at + 0.18, 0.75, 0.085); horn(s, n + 7, at + 0.3, 0.62, 0.07); }
+  },
+  // 카드 셋을 나무 상에 탁, 탁, 탁. 끝에 열린 5도.
+  draftOffer(s, a) { [0, 0.09, 0.18].forEach((at, i) => { wood(s, 250 + i * 55, at, 0.13, 0.07); s.noise(1500 + i * 300, 0.05, 0.12, { at, to: 600, q: 0.8, attack: 0.002 }); }); pluck(s, 50 + a.key, 0.26, 0.6, 0.1); pluck(s, 57 + a.key, 0.29, 0.6, 0.085); pluck(s, 62 + a.key, 0.32, 0.7, 0.08); },
+  // 도장을 찍는다: 묵직한 탁, 쇠, 오르는 두 음. 둘째 겹이면 한 옥타브가 더 붙는다.
+  draftTaken(s, a) { boom(s, 0.6); wood(s, 196, 0, 0.16, 0.09); iron(s, hz(62 + a.key), 0.03, 0.09, 0.6); pluck(s, 57 + a.key, 0.09, 0.18, 0.1); pluck(s, 62 + a.key, 0.19, 0.6, 0.11); if (a.rank > 1) { pluck(s, 69 + a.key, 0.29, 0.6, 0.09); horn(s, 50 + a.key, 0.19, 0.5, 0.09); } },
+  // 비법 여섯 갈래. 0.15초에 하나씩 오니 짧다.
+  secretBurst(s, a) { boom(s, 0.35 + 0.05 * Math.min(5, a.n)); splinter(s, 4, 0.01, 0.1, 0.14, 2100); },
+  secretSteam(s) { s.noise(5200, 0.42, 0.2, { to: 1500, q: 0.6, attack: 0.008 }); s.tone(150, 0.14, 0.13, { to: 62, attack: 0.002 }); },
+  secretShards(s, a) { [2637, 3520, 2093, 4186].forEach((f, i) => s.tone(f, 0.11 - i * 0.015, 0.045, { at: i * 0.028, to: f * 0.96, attack: 0.001 })); s.noise(3600, 0.12, 0.2, { to: 1700, q: 0.9, attack: 0.001 }); wood(s, 300, 0, 0.07, 0.04); },
+  secretHoney(s) { s.tone(250, 0.2, 0.1, { to: 105, wave: 'triangle', attack: 0.012, wobble: [14, 60] }); s.tone(620, 0.12, 0.08, { to: 330, wave: 'triangle', at: 0.05, attack: 0.01 }); s.noise(900, 0.14, 0.16, { to: 380, filter: 'lowpass', attack: 0.01 }); },
+  secretFire(s) { s.noise(760, 0.34, 0.27, { to: 1700, q: 0.7, attack: 0.06 }); [0.05, 0.12, 0.21].forEach(at => click(s, 2400, at, 0.07)); },
+  secretLight(s, a) { const n = 62 + a.key; if (a.big) { drum(s, 110, 0, 0.13, 0.22); [0, 5, 7, 12].forEach((k, i) => pluck(s, n + k, i * 0.055, 0.3, 0.075)); } else { pluck(s, n + 7, 0, 0.09, 0.07); pluck(s, n + 12, 0.055, 0.2, 0.07); } },
+  // 싹쓸이 셋. 하나는 낮은 툭, 둘은 와르르, 셋은 땅이 꺼지고 도토리가 쏟아진다.
+  sweepLow(s) { boom(s, 0.75); s.noise(520, 0.26, 0.13, { at: 0.03, to: 190, filter: 'lowpass' }); },
+  sweepMid(s, a) { boom(s, 1); [0.07, 0.13, 0.2, 0.26, 0.34, 0.41].forEach((at, i) => wood(s, [210, 168, 236, 150, 190, 128][i], at, 0.13 - i * 0.012, 0.08)); earth(s, 0.05, 0.5, 0.2); horn(s, 50 + a.key, 0.12, 0.34, 0.09); },
+  sweepBig(s, a) {
+    boom(s, 1.5); drum(s, 70, 0.02, 0.26, 0.7); splinter(s, 8, 0.03, 0.4, 0.18, 2000); earth(s, 0.05, 0.85, 0.22, 90);
+    [50, 57, 62].forEach((m, i) => horn(s, m + a.key, 0.3 + i * 0.11, 0.85 - i * 0.11, 0.13 - i * 0.02));
+    for (let i = 0; i < 9; i++) wood(s, 520 + (i * 137 % 5) * 90, 0.55 + i * 0.062, 0.06 - i * 0.004, 0.04);
+  },
+  // 연달아: 칸마다 한 음 높고 굵다.
+  streak(s, a) { const n = CLIMB[2 + (a.step ?? 1)] + a.key; drum(s, 104, 0, 0.13 + 0.02 * a.step, 0.22); horn(s, n - 5, 0.02, 0.1, 0.1); horn(s, n, 0.12, 0.3 + 0.06 * a.step, 0.12); if (a.step > 2) horn(s, n + 7, 0.2, 0.4, 0.07); },
+  // 몰아치기 4초 앞: 큰 북 둘. 둘째가 더 크고 땅이 울린다.
+  rushDrums(s) { for (const [at, g] of [[0, 0.26], [0.42, 0.34]]) { drum(s, 74, at, g, 0.66); drum(s, 111, at + 0.012, g * 0.45, 0.24); s.noise(1200, 0.07, g * 1.1, { at, to: 420, q: 0.8, attack: 0.001 }); wood(s, 296, at, g * 0.45, 0.12); } earth(s, 0.5, 1.5, 0.13, 100); },
+  // 첫 한 방: 종류의 목소리를 크게 한 번 더, 그 밑에 가장 큰 쿵.
+  debut(s, a) { boom(s, 1.6); drum(s, 72, 0, 0.26, 0.7); splinter(s, 6, 0.02, 0.3, 0.17, 2200); horn(s, 45 + a.key, 0.06, 0.7, 0.13); horn(s, 57 + a.key, 0.06, 0.7, 0.1); ENDINGS[a.family]?.(s, 0.2, 0.17); },
+  // 망치 둘과 쇠. 겹마다 높다.
+  braced(s, a) { const k = (a.step ?? 1) - 1; wood(s, 230, 0, 0.16, 0.07); drum(s, 120, 0, 0.12, 0.14); wood(s, 260, 0.13, 0.18, 0.08); drum(s, 104, 0.13, 0.15, 0.18); iron(s, hz([57, 62, 69][k] + a.key), 0.15, 0.1, 0.7); if (k > 0) pluck(s, [57, 62, 69][k] + a.key, 0.2, 0.5, 0.08); },
+  // 껍질이 갈라진다: 마른 딱, 길게 갈라지는 소리, 무릎 꿇는 쿵, 쇠 두 음이 부른다.
+  bossCrack(s, a) { s.noise(3000, 0.05, 0.32, { to: 900, q: 0.8, attack: 0.001 }); splinter(s, 9, 0.02, 0.36, 0.2, 2700); creak(s, 210, 120, 0.05, 0.3, 0.09); boom(s, 1.2, 0.34); iron(s, 392, 0.36, 0.12, 0.6); horn(s, 57 + a.key, 0.46, 0.13, 0.11); horn(s, 64 + a.key, 0.6, 0.4, 0.12); },
+  // 보스가 쓰러지고 고리가 번진다: 작은 놈들이 줄줄이 넘어간다. 도토리가 쏟아진다.
+  bossBurst(s) { s.noise(420, 0.7, 0.4, { to: 1500, q: 0.6, attack: 0.05 }); drum(s, 84, 0.04, 0.2, 0.5); for (let i = 0; i < 8; i++) wood(s, 230 - i * 14, 0.08 + i * 0.05, 0.19 - i * 0.012, 0.07); for (let i = 0; i < 8; i++) wood(s, 520 + (i * 137 % 5) * 90, 0.5 + i * 0.058, 0.055, 0.04); },
+  // 다음 묶음의 두 소리 (더 버티기): 북 하나와 낮은 부름, 오래 버틴 끝의 넓은 화음.
+  stay(s, a) { drum(s, 90, 0, 0.22, 0.4); horn(s, 45 + a.key, 0.05, 0.22, 0.12); horn(s, 52 + a.key, 0.27, 0.6, 0.12); },
+  climbOver(s, a) { drum(s, 80, 0, 0.2, 0.6); [57, 53, 50].forEach((m, i) => horn(s, m + a.key, 0.05 + i * 0.24, i > 1 ? 0.9 : 0.24, 0.12)); horn(s, 57 + a.key, 0.53, 0.9, 0.07); },
+
   // ==== 진화 (F2) ====
   // 0 낮은 잡음, 200/270/330 두드림, 460 쿵과 쇠 종. 완성형은 금관이 깔린다. 끝에 종류의 목소리.
   evolveForm(s, a) {

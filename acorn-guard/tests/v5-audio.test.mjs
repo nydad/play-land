@@ -8,6 +8,8 @@ import { v5effects, ENDINGS, FAMILY_NOTE, TELLS, BLOWS, blowOf } from '../src/au
 import { V5_CUES, V5_SILENT, SET_CUES, leftHome, dangerOf, lookOf, bossTimes } from '../src/audio/v5.js';
 import { levelsOf, V5_SONGS } from '../src/audio/v5-music.js';
 import { V5_FORMS, V5_TOWERS } from '../src/data/v5/towers.js';
+import { SECRET_GROUP } from '../src/art/v5-secrets.js';
+import { SECRETS } from '../src/data/v5/secrets.js';
 import { BUZZ, buzz } from '../src/ui/haptics.js';
 
 // 가짜 AudioContext: 시작한 음마다 한 줄.
@@ -55,6 +57,31 @@ test('every v5 event of V5-DIRECTION I and V5.md 4 has a sound', () => {
   for (const [type, fields] of Object.entries(CONTRACT)) { assert.ok(type in V5_CUES, type); assert.ok(heard({ type, ...fields }) > 0, type + ' is silent'); }
   for (const e of [{ type: 'resonance', towerId: 7, on: false }, { type: 'riskTaken', pick: 0 }, { type: 'lines', towerId: 7, lines: 0, asleep: true }, { type: 'sackBack', value: 4, spilled: 0, by: 'hero', left: 1.2 }, { type: 'sackBack', value: 4 }]) assert.ok(heard(e) > 0, JSON.stringify(e));
   assert.equal(heard({ type: 'boost', towerId: null }), 0, 'letting go of a tower is quiet');
+});
+// 5.1.0 (docs/V5-GROWTH.md §7.4, §7.7).
+const GROWTH = { heroLevel: { level: 3, stage: 1, evolved: true, x: 0, z: 0 }, draftOffer: { n: 1, why: 'hero' }, draftTaken: { id: 'popsack', rank: 2 }, secret: { id: 'popsack', x: 0, z: -6, r: 1.4, hits: 4 }, sweep: { tier: 3, count: 34, x: 0, z: -8 }, streak: { n: 80, step: 2, acorns: 6 },
+  rushComing: { path: 'N', enemy: 'ant', count: 80, in: 4 }, debut: { towerId: 7, form: 'gale', count: 12, x: 3, z: -9, r: 4 }, braced: { towerId: 7, step: 2 }, bossCrack: { id: 1, left: 1 }, bossBurst: { x: 0, z: -8, r: 12, count: 20 }, stay: { wave: 8 }, climbOver: { wave: 12 } };
+test('5.1.0: what grows is heard, each of the six groups of secrets and each step has its own sound', () => {
+  for (const [type, fields] of Object.entries(GROWTH)) { assert.ok(type in V5_CUES, type); assert.ok(heard({ type, ...fields }) > 0, type + ' is silent'); }
+  for (const type of ['rushStart', 'notch', 'streakEnd', 'climbTwist']) { assert.ok(V5_SILENT.has(type)); assert.equal(heard({ type }), 0); }
+  const shape = (name, a) => { const out = []; v5effects[name]({ tone: (f, d, g, o) => out.push([Math.round(f), d, o?.at ?? 0]), noise: (f, d, g, o) => out.push([-Math.round(f), d, o?.at ?? 0]) }, { key: 0, lv: 1, n: 3, ...a }); return JSON.stringify(out); };
+  assert.deepEqual(Object.keys(SECRET_GROUP).sort(), Object.keys(SECRETS).sort());
+  const groups = [...new Set(Object.values(SECRET_GROUP))];
+  assert.equal(groups.length, 6);
+  assert.equal(new Set(groups.map(g => shape('secret' + g[0].toUpperCase() + g.slice(1)))).size, 6);
+  assert.equal(new Set(['sweepLow', 'sweepMid', 'sweepBig'].map(n => shape(n))).size, 3);
+  assert.equal(new Set([2, 3, 4, 5, 6, 7, 8, 9].map(level => shape('heroLevel', { level }))).size, 8, 'every level is a step higher');
+  assert.equal(new Set([1, 2, 3, 4].map(step => shape('streak', { step }))).size, 4);
+  const beats = JSON.parse(shape('rushDrums')).filter(([f]) => f === 74); assert.deepEqual(beats.map(b => b[2]), [0, 0.42], 'two beats');
+});
+test('5.1.0: a horde dying with everything on top of it stays bounded', () => {
+  const r = rig();
+  try {
+    const s = board({ enemies: [] }); r.audio.update(s, 0.016); r.go(1); r.notes.length = 0;
+    const kills = Array.from({ length: 30 }, (_, i) => ({ type: 'kill', id: i, enemy: 'ant', x: i % 9, z: -8, by: 'tower' }));
+    for (let k = 0; k < 60; k++) { r.audio.handle([...kills, ...(k % 9 ? [] : [{ type: 'secret', ...GROWTH.secret, id: ['popsack', 'steam', 'relay'][k / 9 % 3 | 0] }]), ...(k === 20 ? [{ type: 'sweep', ...GROWTH.sweep }, { type: 'streak', ...GROWTH.streak }] : [])], s); r.go(1 / 60); }
+    assert.ok(r.notes.length < 260, 'one second: ' + r.notes.length);
+  } finally { r.done(); }
 });
 test('every state of the five set pieces sounds, but the ones that begin a stage', () => {
   const states = { fence: 'whole crack hit1 hit2 broken held', rock: 'locked ready rolling gone', mound: 'still stir crack open', pines: 'standing choose felled creak cleared', pile: 'locked ready rolling gone' };

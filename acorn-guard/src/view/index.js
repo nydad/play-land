@@ -39,6 +39,7 @@ import { EVOLVED_FORMS } from '../art/evolved-table.js';
 import { impactLook, shotLook, trapLook } from '../art/index.js';
 import { playEvolve, tickEvolves, clearEvolves, disposeEvolves, worldDim } from './evolve-fx.js';
 import { BarnSign } from './barn-sign.js';
+import { YardSign } from './v5-yard.js';
 import { wardOf, sheltered } from './status-cues.js';
 import { DisableBook, leaderLook, lookOf } from './disable-looks.js';
 import { DisableMarks } from './disable-marks.js';
@@ -186,6 +187,9 @@ export function createView(canvas, options = {}) {
   const zones = new ZoneMarks(stage.scene, assets, fx, terrain, numbers, items.material);
   // 3.7.0 숲의 한 해: the '숲지기 N년' plank on the barn from the first festival (view/barn-sign.js); it follows the wave being played.
   const barnSign = new BarnSign(stage.scene);
+  // 5.2.0 더 버티기의 팻말 (view/v5-yard.js).
+  const yardSign = new YardSign({ assets, batches, terrain, fx });
+  let yardOf = null;
   // 5.0.0 이음: 이웃 터를 잇는 땅 위의 줄 (맵에 links가 있을 때만 그린다).
   const links = makeLinks(stage.scene, terrain, { partnerOf: form => V5_FORMS[form]?.partner });
   // 5.0.0 진화의 순간 (view/evolve-fx.js).
@@ -377,6 +381,9 @@ export function createView(canvas, options = {}) {
     terrain.reset(s);
     village.reset(s);
     siege.reset(s);
+    yardOf = s;
+    yardSign.clear();
+    yardSign.update(s, 0, siege.on, true);
     links.reset();
     awaken.reset();
     locations.clear();
@@ -1543,6 +1550,7 @@ export function createView(canvas, options = {}) {
     terrain.cullHorizon(enemies.frustum, camera.overview);
     village.update(s, dt, clock, camera.overview);
     barnSign.update(s);
+    if (yardSign.update(s, dt, siege.on)) feel.bump(0.3);
     siege.update(s, dt, realDt);
     if (!siege.on) heroGlow(s, clock);
     // 3.6.0 the cheer made visible: a faint circle at the edge of the hero's reach while he cheers a tower (view/hand-feel.js).
@@ -1699,6 +1707,16 @@ export function createView(canvas, options = {}) {
     },
     // 5.0.0: { plotId, family, form, range } while the v5 sheet is open, or null.
     setPlan(next) { plan = next; village.building = next?.plotId ?? null; },
+    // 5.2.0 what stays after a run (docs/V5-GROWTH.md §2.2, §3): step 0-5 how far the workshop has built the barn up (growth.barn), best the most waves
+    // held on this stage's climb (growth.climb(stage)), which the sign beside the barn says. Before or after init(): call it on every entry to a stage.
+    setYard({ step = 0, best = 0 } = {}) {
+      step = Math.max(0, Math.min(5, step | 0));
+      const built = village.barnStep !== step;
+      village.barnStep = step; yardSign.best = best | 0;
+      if (!yardOf || !village.stage5) return;
+      if (built) village.raise(yardOf);
+      yardSign.update(yardOf, 0, siege.on, true);
+    },
     setSettings(settings) {
       feel.settings(settings);
       if (settings.quality && settings.quality !== stage.quality) stage.setQuality(settings.quality);
@@ -1725,6 +1743,7 @@ export function createView(canvas, options = {}) {
       numbers.dispose();
       village.clear();
       barnSign.dispose();
+      yardSign.clear();
       links.dispose();
       disposeEvolves(evolving);
       items.dispose();

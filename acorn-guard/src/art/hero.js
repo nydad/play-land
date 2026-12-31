@@ -13,6 +13,8 @@ const RED='#a9323c', SNOW='#f6fbff', SNOW_SHADE='#d6e6f2', CAPE='#4a9a52', GLINT
 const POP=.55, POSE=1.3, HOP=.5, OVERSHOOT=1.70158;
 // easeOutBack: 0 to 1 with a small overshoot, so a new part pops onto the hero.
 const pop=u=>1+(OVERSHOOT+1)*(u-1)**3+OVERSHOOT*(u-1)**2;
+// How big a worn thing stands: gone, popping on, or whole (st.worn: a bit each for the feather, the pin, the basket, the pinwheel).
+const wornAt=(st,i)=>!(st.worn>>i & 1) ? 0 : st.wornAge[i]<POP ? pop(st.wornAge[i]/POP) : 1;
 
 function fork(p) {
   rod(p,P.bark,[0,-.055,0],[0,.15,0],.039,.036);
@@ -347,10 +349,11 @@ export function makeHero(){
   for(const name of HIDDEN) parts[name].scale.setScalar(0);
   // The clocks live on an object: a number held in a closure variable is boxed anew on every write.
   // boots: -1 before the first update, then whether the boots were on (3.8.0).
-  const st={phase:0,clock:0,shown:-1,from:0,age:Infinity,boots:-1,bootsAge:Infinity,spin:0};
+  const st={phase:0,clock:0,shown:-1,from:0,age:Infinity,boots:-1,bootsAge:Infinity,spin:0,worn:-1,wornAge:[Infinity,Infinity,Infinity,Infinity]};
   // feather: the 깃털 어깨받이 is on (data/gear.js gearAt; view/village.js). boots: the 물장화 (the same), pin: the 1부 acorn pin (3.8.0), basket:
-  // the 꽃 바구니 (3.9.0), pinwheel: the 바람개비 (4.0.0).
-  return {root,parts,update(dt,{speed=0,throwT=Infinity,cheering=false,onPad=false,t,heroStage=0,winter=false,snowCap:snowy=false,fever=false,feather=false,boots=false,pin=false,basket=false,pinwheel=false}={}){
+  // the 꽃 바구니 (3.9.0), pinwheel: the 바람개비 (4.0.0). dress: whatever is put on while he is on show pops on, not only the boots (5.2.0 v5: the
+  // workshop, view/yard.js).
+  return {root,parts,update(dt,{speed=0,throwT=Infinity,cheering=false,onPad=false,t,heroStage=0,winter=false,snowCap:snowy=false,fever=false,feather=false,boots=false,pin=false,basket=false,pinwheel=false,dress=false}={}){
     const clock=st.clock=t ?? st.clock+dt;
     const stage=heroStage>LAST_STAGE ? LAST_STAGE : heroStage>0 ? heroStage|0 : 0;
     // A level reached while the hero is on show: the new parts pop on, both arms go up and the hero hops once.
@@ -403,13 +406,17 @@ export function makeHero(){
     muffL.scale.setScalar(cold);
     muffR.scale.setScalar(cold);
     snowCap.scale.setScalar(cold && snowy ? 1 : 0);
-    featherPad.scale.setScalar(feather ? 1 : 0);
+    const on=(feather ? 1 : 0)|(pin ? 2 : 0)|(basket ? 4 : 0)|(pinwheel ? 8 : 0), fresh=dress && st.worn>=0 ? on & ~st.worn : 0;
+    st.worn=on;
+    if(fresh && st.age>POSE) {st.from=stage;st.age=0;}
+    for(let i=0;i<4;i++) st.wornAge[i]=fresh>>i & 1 ? 0 : st.wornAge[i]+dt;
+    featherPad.scale.setScalar(wornAt(st,0));
     const shoe=!shod ? 0 : bootsAge<POP ? pop(bootsAge/POP) : 1;
     bootL.scale.setScalar(shoe);
     bootR.scale.setScalar(shoe);
-    acornPin.scale.setScalar(pin ? 1 : 0);
-    basketJ.scale.setScalar(basket ? BASKET_SIZE : 0);
-    wheel.scale.setScalar(pinwheel ? 1 : 0);
+    acornPin.scale.setScalar(wornAt(st,1));
+    basketJ.scale.setScalar(BASKET_SIZE*wornAt(st,2));
+    wheel.scale.setScalar(wornAt(st,3));
     wheel.rotation.y=st.spin=(st.spin+dt*(1.5+run*14))%TAU;
     // Level 29: the halo bobs a little and the motes circle the hero.
     halo.position.y=HALO_Y+.014*idle;

@@ -1,5 +1,6 @@
 // 5.0.0 faces for the v5 boards (docs/V5-DIRECTION.md E6, E7, E11). The older campaigns keep their own models: nothing here is reached by them.
-//   makeBarnV5()                 the store under a shingled roof. Same parts and update as makeBarn, and update({ lamps }) lights 0..4 lanterns.
+//   makeBarnV5(step = 0)         the store under a shingled roof. Same parts and update as makeBarn, and update({ lamps }) lights 0..4 lanterns.
+//                                step 0..5: how far the workshop has built it up (v5-yard.js, data/v5/shop.js barnStep).
 //   makeRaiderGeometry(type)     makeEnemyGeometry's shape of answer: a lean field mouse and a stone-shelled snail, and every other coat a fifth duller
 //   makeRaiderCrownGeometry()    what a crowned raider (e.crown) wears: the band of a broken helmet, one coal in front
 //   makeSackGeometry()           the sack a thief carries on its back, acorns showing at the mouth
@@ -8,6 +9,7 @@ import { TAU, FORGE, GLOW, MAT, sides, group, joint, bake, seatOnGround, geometr
 import { cached, instance, pack } from './rig.js';
 import { makeEnemyGeometry } from './enemies.js';
 import { hollowOak, storedAcorn } from './village.js';
+import { BARN_STEP_MAX, dressBarn } from './v5-yard.js';
 import { C, lift, block, beam, drum, spool, pole, plate, limb, band, shard, ringOf, spun } from './evolved-kit.js';
 
 const S = FORGE.stone, I = FORGE.iron, W = FORGE.gloss;
@@ -60,7 +62,7 @@ function door(front) {
   for (let i = 0; i < 5; i++) { const x = (i - 2) * .46; plate(spun(front, x, 2.36, 2.62, 0, -1.02), i % 2 ? '#6d4a3a' : '#7d5a43', [[-.23, 0], [.23, 0], [.23, -.5 + (i === 4 ? .22 : 0)], [.02, -.58 + .1 * wave(i)], [-.23, -.52]], .05, { bevel: .012 }); }
   for (const s of sides) pole(front, C.oakDark, [s * 1.1, 2.36, 2.6], [s * 1.12, 2.1, 3.06], .05, .045, 5); pole(front, C.oakDark, [-1.22, 2.1, 3.06], [1.22, 2.1, 3.06], .045, .045, 5);
 }
-function buildBarnV5() {
+function buildBarnV5(step) {
   const root = group(), house = joint(root, 'house'), pile = joint(house, 'pile'), stores = joint(house, 'stores'), parts = { pile };
   hollowOak(house);
   parts.door = joint(house, 'door', 0, 0, 0);
@@ -85,16 +87,19 @@ function buildBarnV5() {
   roof(house);
   pile.position.set(1.5, 0, 2.62);
   for (let row = 0; row < 4; row++) { const count = [9, 7, 4, 1][row], r = [.56, .41, .24, 0][row]; for (let i = 0; i < count; i++) { const a = i * TAU / count + row * .74; storedAcorn(pile, r * Math.cos(a) + row * .026, .266 + row * .28 + .03 * Math.sin(i * 4), r * .74 * Math.sin(a), .27 + .025 * Math.sin(i * 3), .8 * Math.cos(a)); } }
+  if (dressBarn(root, house, step).vane) parts.vane = house.getObjectByName('vane');
   bake(root, true); seatOnGround(house); seatOnGround(pile);
   pack(root, [parts.door, pile, stores]);
   return { root, parts };
 }
 // lamps: how many of the five lights burn (the peak's last to go). flicker 0..1: an uneasy light for a store that is nearly empty.
-export function makeBarnV5() {
-  const { root, parts } = instance('barn5', buildBarnV5), house = root.getObjectByName('house'), pile = parts.pile, stores = Array.from({ length: 4 }, (_, i) => root.getObjectByName('store' + i)), lit = [1, 1, 1, 1, 1];
+export function makeBarnV5(step = 0) {
+  step = Math.max(0, Math.min(BARN_STEP_MAX, step | 0));
+  const { root, parts } = instance(step ? 'barn5/' + step : 'barn5', () => buildBarnV5(step)), house = root.getObjectByName('house'), pile = parts.pile, stores = Array.from({ length: 4 }, (_, i) => root.getObjectByName('store' + i)), lit = [1, 1, 1, 1, 1];
   return { root, parts, update(dt, { hpFrac = 1, hitT = Infinity, t = 0, lamps = 5, flicker = 0 } = {}) {
     const shake = Math.max(0, 1 - hitT / .38), fill = Math.cbrt(Math.max(0, Math.min(1, hpFrac)));
     house.rotation.z = shake * Math.sin((shake * 8 + t) * 3.4) * .044;
+    if (parts.vane) parts.vane.rotation.y = -.5 + .42 * Math.sin(t * .37) + .16 * Math.sin(t * 1.3 + 1) + shake * 2.2;
     pile.scale.setScalar(fill); for (const s of stores) s.scale.setScalar(fill);
     for (let i = 0; i < 5; i++) { lit[i] += ((i < 5 - lamps ? 0 : 1) - lit[i]) * (dt > 0 ? Math.min(1, dt * 9) : 1); const f = flicker * (.32 * Math.sin(t * 13 + i * 2) + .2 * Math.sin(t * 29 + i)); parts['lamp' + i].scale.setScalar(Math.max(.001, lit[i] * (1 - Math.max(0, f)))); }
   } };

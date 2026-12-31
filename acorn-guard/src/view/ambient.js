@@ -210,6 +210,7 @@ export class Ambient {
     const palette=petals ? petalPalette : winter ? barePalette : gold>.5 ? goldLeaves : leaves;
     const fall=petals ? (crowded ? 0 : 100*PETALS) : winter ? (crowded ? 6 : 16) : crowded ? 20 : 100;
     const v5=this.stage5=stageOfMap(this.terrain.map,s.stage5);
+    this.air.hours=this.mood?.hours ?? null;
     if (v5) this.air.update(s,v5,t,focus,crowded,this.terrain.map); else this.air.mist.visible=false;
     for (let i=0;i<(v5 ? 0 : fall);i++) {
       const phase=i*2.39996, size=.14+.105*(.5+.5*Math.sin(i*47.7));

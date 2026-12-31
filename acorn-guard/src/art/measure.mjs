@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { Box3, Vector3 } from 'three';
 import * as art from './index.js';
+import { EVOLVED_FAMILIES, EVOLVED_FORMS } from './evolved-table.js';
 
 const families = ['sling','cannon','trap','fountain','hive','shroom','mirror','dandelion','scarecrow'];
 const levels = [[1,null],[2,null],[3,null],[4,'A'],[5,'A'],[4,'B'],[5,'B']];
@@ -43,6 +44,8 @@ function inspect(key, build, limit) {
 for (const family of families) for (const [level,branch] of levels) {
   inspect(['tower',family,level,branch].filter(Boolean).join(':'),()=>art.makeTower(family,level,branch),3);
 }
+for (const family of EVOLVED_FAMILIES) for (const form of [null, ...Object.keys(EVOLVED_FORMS).filter(id => EVOLVED_FORMS[id].family === family)])
+  inspect('evolved:'+(form??family), ()=>art.makeEvolved(family,form,form?EVOLVED_FORMS[form].level:1),2);
 for (const boss of ['boar','moleking','crowking','kingbeetle','bear','antking','frostfox','owl','hedgeking']) inspect('boss:'+boss,()=>art.makeBoss(boss),5);
 for (const [key,build,limit] of [
   ['hero',art.makeHero,6],['barn',art.makeBarn,6],['pad',art.makePad,3],['crate',art.makeCrate,3],['plot',art.makePlotBase,3],

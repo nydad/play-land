@@ -307,7 +307,7 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     if (!active || !playing) return;
     const height = layer.clientHeight, end = n => n.hidden ? 0 : n.offsetTop + n.offsetHeight, boss = end(hud.boss), low = sheet.open && !matchMedia('(max-height:500px) and (orientation:landscape)').matches ? sheet.node.offsetTop : tray.open ? tray.node.offsetTop : height - 84;
     box.top = Math.max(66, boss, end(hud.next)) + 8; layer.style.setProperty('--under', box.top + 'px'); layer.style.setProperty('--boss', boss ? boss + 8 + 'px' : '0px');
-    // Lying down, the row of what comes next may run under the words in the middle: a crowd has long numbers.
+    // The row of what comes next may run under the words in the middle: two rows between waves, long numbers lying down.
     layer.style.setProperty('--next', !hud.next.hidden && hud.next.offsetLeft + hud.next.offsetWidth > layer.clientWidth / 2 - 80 ? end(hud.next) + 4 + 'px' : '0px'); box.bottom = Math.max(box.top + 80, low - 8);
     box.streak = end(hud.streak);
     // A word over a place keeps off the skills: they stand on the strip on a phone held upright, beside it on one that lies down.

@@ -5,6 +5,7 @@ import { ENEMIES, flies } from '../data/enemies.js';
 import { V5_TOWERS, V5_FORMS } from '../data/v5/towers.js';
 import { V5_MATCH, V5_ROLL } from '../data/v5/tuning.js';
 import { V5_GROW } from '../data/v5/grow.js';
+import { hordeWave, isSmall } from '../data/v5/horde.js';
 import { stageOf, V5_BREATHERS } from '../data/v5/stages.js';
 import { V5_TRAITS, TRAIT_REACH, V5_NIGHTS, traitsOf, shutsOf, V5_VARY_HP, swapsOf, swapWave, nightWave } from '../data/v5/vary.js';
 import { TOWER_ORDER } from '../data/towers.js';
@@ -16,7 +17,7 @@ import { removeEnemy, turnHome, status } from './enemies.js';
 import { preview, callState } from './waves.js';
 import { charge, lay, launchArc } from './combat.js';
 import { bossFell, freshBosses } from './v5-bosses.js';
-import { openGrow, savedGrow, restoreGrow, growTick, shelve, addDraft, priceBrace, braceBlock } from './v5-grow.js';
+import { openGrow, savedGrow, restoreGrow, growTick, growRush, growEvolve, shelve, addDraft, priceBrace, braceBlock } from './v5-grow.js';
 import { openSet, savedSet, shutPlots, setTick, setWave, homeRoad, lateRoad, moved, offerPines, fell } from './v5-set.js';
 
 const NONE = Object.freeze([]);
@@ -38,8 +39,8 @@ export function openStage(c, stage, { vary = 0, night = false, seed = c.s.run.se
 }
 // waves.js chapter(): 판의 터와 길을 연 바로 뒤.
 export function v5Board(c) { shutPlots(c); c.s.wave.breather = false; }
-// 재도전이 되돌리는 것: 어느 웨이브 앞에서 위험을 받았나, 냈던 위험, 메달 셈, 도둑이 가져간 것(took: 종류마다 자루와 곳간, holes: 빠져나간 자리), 굴이 난 뒤 뺏긴 자루, 이어서 하는 판인가.
-const fresh = () => ({ bold: [], offered: [], peak: 0, high: false, lines: 0, resos: 0, caught: 0, took: {}, holes: {}, dug: 0, resumed: false });
+// 재도전이 되돌리는 것: 어느 웨이브 앞에서 위험을 받았나, 냈던 위험, 메달 셈, 도둑이 가져간 것(took: 종류마다 자루와 곳간, holes: 빠져나간 자리), 굴이 난 뒤 뺏긴 자루, 이어서 하는 판인가, 첫 발을 쏜 완성형.
+const fresh = () => ({ bold: [], offered: [], peak: 0, high: false, lines: 0, resos: 0, caught: 0, took: {}, holes: {}, dug: 0, resumed: false, debuted: [] });
 const KEPT = Object.keys(fresh());
 export const v5Saved = c => ({ stage: c.s.stage5, vary: c.s.vary, night: c.s.night, seed: c.v5.seed, ...structuredClone(Object.fromEntries(KEPT.map(k => [k, c.v5[k]]))), ...(c.s.risk && { offered: c.v5.offered.filter(w => w !== c.s.risk.wave) }), set: savedSet(c), bell: c.s.bellUsed, grow: savedGrow(c) });
 export function v5Restore(c, row, latest) {
@@ -234,7 +235,7 @@ export function evolve(c, cmd) {
   // 덫의 꼴이 바뀌면 깔린 것은 걷고 새로 깐다.
   if (t.type === 'trap') { const keep = c.s.traps.filter(q => q.owner !== t.id); c.s.traps.length = 0; c.s.traps.push(...keep); }
   c.emit('evolve', { towerId: t.id, plotId: p.id, family: t.type, form: def.id, level: t.level });
-  refreshLinks(c);
+  refreshLinks(c); growEvolve(c, t);
   if (t.level === 3) c.emit('lines', { towerId: t.id, lines: t.lines, asleep: t.asleep });
 }
 
@@ -305,6 +306,8 @@ export const v5Tag = (c, t) => ({ family: t.type, level: t.level, form: t.form, 
 // 곳간이나 굴에 닿은 하나. 들판에서 나가면 true.
 export function v5Arrive(c, e) {
   const s = c.s, rule = c.rules.v5;
+  // 5.1.0: 개미와 박쥐는 셋에 하나만 자루를 문다. 나머지는 문 앞에서 그냥 사라진다.
+  if ((e.type === 'ant' || e.type === 'bat') && isSmall(e) && !e.home && e.id % V5_GROW.horde.sackEvery) { removeEnemy(c, e); c.emit('decoyGone', { id: e.id, x: e.x, z: e.z }); return true; }
   if (!e.boss && !e.home) {
     e.sack = (rule.sacks[e.type] ?? 4) * (e.elite ? rule.eliteSack : 1);
     c.emit('thief', { id: e.id, sack: e.sack, enemy: e.type, x: e.x, z: e.z });
@@ -346,8 +349,8 @@ function low(c, before) {
   if (s.hero.casting) c.cast.crateCharge = 1; else charge(c, 1);
   c.emit('lastBell', {});
 }
-// A3 도둑을 잡았다: 대장(던지기, 꿀단지, 통나무)과 판의 물건이 잡으면 자루가 온전하고, 초소가 잡으면 반(올림)만 돌아오고 나머지는 곳간에서 준다. 쏟은 자루로는 1 아래로 안 간다.
-const SAFE = new Set(['hero', 'ult', 'log', 'fire', 'set']);
+// A3 도둑을 잡았다: 대장(던지기, 꿀단지, 통나무, 비법)과 판의 물건이 잡으면 자루가 온전하고, 초소가 잡으면 반(올림)만 돌아오고 나머지는 곳간에서 준다. 쏟은 자루로는 1 아래로 안 간다.
+const SAFE = new Set(['hero', 'ult', 'log', 'fire', 'set', 'secret']);
 export function v5Caught(c, e, m) {
   const s = c.s, safe = SAFE.has(m.lastBy), value = safe ? e.sack : Math.ceil(e.sack / 2), spilled = e.sack - value, before = s.barn.hp;
   if (safe) c.v5.caught++;
@@ -411,12 +414,19 @@ export function pickRisk(c, cmd) {
   if (cmd.pick) { c.v5.bold.push(wave); earnMoney(c, r.reward.acorns); for (let i = 0; i < r.reward.draft; i++) addDraft(c, 'risk'); dues(c); preview(c); c.damageForecast = null; }
   c.emit('riskTaken', { pick: cmd.pick, wave, dueWave: cmd.pick ? r.due : null, reward: cmd.pick ? { ...r.reward } : {} });
 }
-const SPECS = new WeakMap();
+const SPECS = new WeakMap(), HERDS = new WeakMap();
+function herded(stage, index, wave, crowd) {
+  if (!HERDS.has(wave)) HERDS.set(wave, new Map());
+  const kept = HERDS.get(wave);
+  if (!kept.has(crowd)) kept.set(crowd, hordeWave(stage, index, wave, crowd));
+  return kept.get(crowd);
+}
 // 이 웨이브가 부르는 무리: 두 웨이브 앞에서 받은 위험이 있으면 그만큼 더, 소나무로 막은 길은 북쪽으로. 같은 판에서는 늘 같은 물건이다 (waves.js scheduledGroups).
 export function v5Wave(c, index) {
   const day = c.v5?.swaps.includes(index) ? swapWave(c.s.stage5, index) : c.data.WAVES[0][index - 1];
   if (!day || !c.v5) return day;
-  const base = nightWave(day, c.v5.dark);
+  // 5.1.0: 이 판의 대본(바뀐 판의 다른 대본과 밤도)은 떼로 온다 (data/v5/horde.js). 밖에서 넣은 웨이브는 적힌 그대로다.
+  const night = nightWave(day, c.v5.dark), stage = stageOf(c.s.stage5), base = c.data.WAVES === stage.data.WAVES ? herded(stage, index, night, c.v5.hp) : night;
   const r = c.v5.bold.map(w => riskAt(c, w)).find(x => x?.due === index), side = c.s?.set?.side ?? null;
   if (!r && !side) return base;
   const key = c.s.stage5 + (r ? '!' : '.') + (side ?? '');
@@ -529,7 +539,7 @@ export function v5WaveStart(c) {
   const v = c.v5, w = c.s.wave;
   c.s.risk = null; w.breather = false; Object.assign(v, freshBosses()); v.holdAt = null; v.waveTick = c.tick;
   c.s.riskDue = c.s.riskDue.filter(r => r.wave > w.next);
-  setWave(c);
+  setWave(c); growRush(c, w.next);
 }
 
 // ---- 메달 (§3, D4): 한 판에서 한 번이라도 이룬 것이면 된다 ----

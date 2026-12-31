@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import { V5_TOWERS, V5_FORMS, V5_FINALES } from '../src/data/v5/towers.js';
 import { V5_STAGES } from '../src/data/v5/stages.js';
 import { V5_RULES, V5_TAGS, V5_MATCH } from '../src/data/v5/tuning.js';
+import { V5_GROW } from '../src/data/v5/grow.js';
+import { hordeWave, smallType } from '../src/data/v5/horde.js';
+import { swapWave } from '../src/data/v5/vary.js';
 import { roadGap } from '../src/data/v5/maps.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { CAMPAIGNS } from '../src/data/campaigns.js';
@@ -44,18 +47,42 @@ test('v5: 지도: 터는 길에서 비키고, 이음은 9m쯤이고, 외딴 터�
     }
   }
 });
-test('v5: 셋째 웨이브부터 한 위협이 체력의 60%를 넘지 않는다', () => {
+test('v5: 셋째 웨이브부터 한 위협이 체력의 60%를 넘지 않는다 (떼로 바뀐 뒤에도, 다른 대본에서도)', () => {
   const kind = type => { const t = ENEMIES[type].traits; return ['flying', 'hidden', 'armored', 'swarm', 'rolling', 'fast'].find(x => t.includes(x)) ?? 'plain'; };
-  for (const { id, data } of V5_STAGES) {
-    assert.equal(data.WAVES[0].length, 7);
-    data.WAVES[0].forEach((w, i) => {
-      if (i < 2) return;
-      const sum = {};
-      for (const x of w.groups) if (!ENEMIES[x.enemy].boss) sum[kind(x.enemy)] = (sum[kind(x.enemy)] ?? 0) + V5_RULES.hp[x.enemy] * x.count * x.hpScale * (x.elite ? V5_RULES.eliteHp : 1);
-      const all = Object.values(sum).reduce((a, b) => a + b), [top, most] = Object.entries(sum).sort((a, b) => b[1] - a[1])[0];
-      assert.ok(most <= 0.6 * all, `S${id} ${i + 1}: ${top} ${Math.round(100 * most / all)}%`);
+  const top = (stage, i, wave, hp) => {
+    const sum = {};
+    for (const x of wave.groups) if (!ENEMIES[x.enemy].boss) sum[kind(x.enemy)] = (sum[kind(x.enemy)] ?? 0) + hp(x) * x.count;
+    const all = Object.values(sum).reduce((a, b) => a + b), [tag, most] = Object.entries(sum).sort((a, b) => b[1] - a[1])[0];
+    return [most / all, `S${stage.id} ${i}: ${tag}`];
+  };
+  for (const stage of V5_STAGES) {
+    const T = stage.data.TUNING, grown = i => x => !x.elite && smallType(x.enemy) ? V5_GROW.small.hp[x.enemy] : V5_RULES.hp[x.enemy] * T.chapterHpMul[0] * (1 + V5_RULES.rise * (i - 1)) * T.curve[i - 1] * x.hpScale * (x.elite ? V5_RULES.eliteHp : 1);   // 큰 놈의 판 배수(horde.big)는 어려움을 맞추는 손잡이라 섞임을 셀 때는 뺀다
+    assert.equal(stage.data.WAVES[0].length, 7);
+    stage.data.WAVES[0].forEach((w, at) => {
+      const i = at + 1;
+      if (i < 3) return;
+      for (const [share, word] of [top(stage, i, w, x => V5_RULES.hp[x.enemy] * x.hpScale * (x.elite ? V5_RULES.eliteHp : 1)), top(stage, i, hordeWave(stage, i, w), grown(i)), ...(i === 4 || i === 6 ? [top(stage, i, hordeWave(stage, i, swapWave(stage.id, i)), grown(i))] : [])]) assert.ok(share <= 0.6, word + ' ' + Math.round(100 * share) + '%');
     });
   }
+});
+test('v5 떼: 마릿수와 점수가 정한 표대로이고, 간격은 .05초 위, 몰려오는 떼는 8초 안에 70~110마리다', () => {
+  const COUNT = [[42, 49, 94, 85, 257, 167, 191], [43, 49, 67, 116, 162, 200, 295], [36, 43, 137, 95, 217, 225, 357], [40, 52, 73, 86, 152, 97, 291], [33, 53, 90, 100, 165, 95, 321]], RUSH = V5_GROW.rush;
+  V5_STAGES.forEach((stage, n) => {
+    let score = 0;
+    const waves = stage.data.WAVES[0].map((w, i) => hordeWave(stage, i + 1, w));
+    assert.deepEqual(waves.map(w => w.groups.reduce((a, g) => a + g.count, 0)), COUNT[n]);
+    waves.forEach((w, i) => {
+      assert.equal(w.pay, stage.data.WAVES[0][i].pay); assert.equal(w.soon, stage.data.WAVES[0][i].soon);
+      for (const g of w.groups) { assert.ok(g.interval >= V5_GROW.horde.gap && g.count >= 1); if (smallType(g.enemy) && !g.elite) assert.equal(g.hpScale, 1); score += (V5_GROW.score[g.enemy] ?? 0) * (g.elite ? 3 : 1) * g.count; }
+      const rush = w.groups.filter(g => g.rush); assert.equal(rush.length, RUSH.waves[n].includes(i + 1) ? 1 : 0, `S${n + 1} ${i + 1}`);
+      for (const g of rush) { assert.ok(g.count >= RUSH.count[0] && g.count <= RUSH.count[1] && g.count * g.interval <= RUSH.time + 0.1 && g.delay >= RUSH.warn); assert.ok(smallType(g.enemy)); }
+      if (i === 6) for (const g of w.groups) if (g.enemy === 'ant' && !g.elite) { assert.equal(g.delay, 4); assert.ok(Math.abs(g.delay + g.count * g.interval - 45) < 0.5); }
+    });
+    assert.ok(score > 1500 && score < 2300);
+    // 바뀐 판과 밤은 작은 놈의 수로 치른다. 1.2배에서 멈춘다.
+    const small = (w, k) => hordeWave(stage, 5, w, k).groups.filter(g => smallType(g.enemy) && !g.elite).reduce((a, g) => a + g.count, 0), w = stage.data.WAVES[0][4];
+    assert.ok(Math.abs(small(w, 1.4) / small(w, 1) - 1.2) < 0.04); assert.ok(Math.abs(small(w, 0.9) / small(w, 1) - 0.9) < 0.04);
+  });
 });
 test('v5: 위험은 3·5웨이브 앞 (4판은 소나무가 있어 한 번), 두 웨이브 뒤에 치르고, 나오는 동물마다 체력·도토리·자루가 있다', () => {
   for (const s of V5_STAGES) {

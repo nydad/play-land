@@ -9,8 +9,8 @@ const freeze = Object.freeze;
 const extra = (path, enemy, count, interval, delay = 2) => freeze({ enemy, count, interval, delay, path, elite: false, hpScale: 1, risk: true });
 // 위험 고르기 (A5): 3·5웨이브 앞 숨 돌리는 틈에 도토리와 비법 하나(draft)를 받고, more는 두 웨이브 뒤에 온다.
 const risk = (wave, desc, more) => freeze({ wave, due: wave + 2, desc, more: freeze([more]), reward: freeze({ acorns: V5_GROW.risk[wave], draft: 1 }) });
-// 웨이브 앞의 초 (B0): 1-2, 3-4, 5-6은 12초로 붙어 오고 3·5·7 앞은 숨 돌리는 틈이다. 첫 짓기는 25초.
-export const V5_RESTS = freeze([0, 12, 10, 12, 12, 12, 14]), V5_BREATHERS = freeze([3, 5, 7]), V5_BUILD = 25;
+// 웨이브 앞의 초 (B0): 1-2, 3-4, 5-6은 12초로 붙어 오고 3·5·7 앞은 숨 돌리는 틈이다. 첫 짓기는 15초.
+export const V5_RESTS = freeze([0, 12, 10, 12, 12, 12, 14]), V5_BREATHERS = freeze([3, 5, 7]), V5_BUILD = V5_GROW.build;
 // 판의 물건 (B). x, z는 서 있는 자리. 규칙은 sim/v5-set.js.
 const SETS = [
   // crack [웨이브, 초]: 금이 간다. at: 길 road에서 울타리가 선 거리(m). 6초 안에 체력의 hold만큼 깎으면 버틴다.
@@ -25,7 +25,7 @@ const SETS = [
 ];
 // hurry: 첫 판은 둘째 초소를 세우면 남은 첫 짓기가 이만큼으로 준다 (E2).
 const ROWS = [
-  { name: '갈림목', question: '한 길에 굽이가 둘이다. 어디에 모을까', hp: 6.1, boss: 6.1, curve: [0.84, 0.84, 1.08, 0.65, 1.35, 1.15, 1.26], ult: 6000, money: 380, bosses: ['boar'], hurry: 8, threats: ['swarm', 'fast'],
+  { name: '갈림목', question: '한 길에 굽이가 둘이다. 어디에 모을까', hp: 6.1, boss: 6.1, curve: [0.84, 0.84, 1.08, 0.65, 1.35, 1.15, 1.26], ult: 6000, money: 380, bosses: ['boar'], hurry: V5_GROW.hurry, threats: ['swarm', 'fast'],
     intro: '길은 하나, 굽이는 둘이다. 첫 굽이의 울타리가 낡았다. 이어진 터에 다른 초소를 세우면 끝까지 진화한다.', clear: '첫 고비를 넘겼다. 능선 쪽에서 연기가 오른다.',
     special: freeze({ id: 'threeLines', text: '완성형 하나에 줄 셋을 잇는다' }),
     risks: [risk(3, '5웨이브에 까마귀 열한 마리가 더 온다', extra('N', 'crow', 11, 1.1, 6)), risk(5, '7웨이브에 달팽이 일곱이 더 온다', extra('N', 'snail', 7, 2, 8))] },

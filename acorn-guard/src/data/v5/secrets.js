@@ -28,7 +28,7 @@ export const SECRETS = freeze({
   trapjam: card('끈끈한 덫', ['덫이 터진 자리에 꿀이 남는다', '덫 자리의 꿀이 더 오래 남는다'], [{ r: 1.4, time: 2 }, { r: 1.4, time: 3 }], { fits: ['trap'], needs: [['trap']], mates: ['boil', 'shatter'] }),
 });
 // 지금 나오는 장들, 만드는 차례대로. 여기 없는 장은 규칙이 아직 없어서 안 뽑힌다.
-export const SECRET_ORDER = freeze(['relay', 'throw', 'sticky', 'twopots', 'boil', 'fuel', 'popsack', 'momentum', 'steam', 'shatter', 'static', 'birdfall']);
+export const SECRET_ORDER = freeze(['relay', 'throw', 'sticky', 'twopots', 'boil', 'fuel', 'popsack', 'momentum', 'steam', 'shatter', 'static', 'birdfall', 'trapjam']);
 // 처음 하는 사람의 첫 비법: 셋 다 바로 눈에 보인다.
 export const FIRST_THREE = freeze(['popsack', 'relay', 'sticky']);
 export const matesOf = id => Object.keys(SECRETS).filter(o => o !== id && (SECRETS[id].mates.includes(o) || SECRETS[o].mates.includes(id)));

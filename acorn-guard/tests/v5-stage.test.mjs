@@ -98,7 +98,7 @@ test('v5 A7 땅속: 종소리와 착탄과 꿀단지가 두더지를 솟게 한�
   assert.ok(surfaced(null, null, true) < alone - 0.03, '꿀단지');
 });
 test('v5 B0 박자: 1-2는 12초로 붙고, 3 앞은 들판이 비어야 10초를 센다', () => {
-  const sim = start({ waves: blank({ 2: [g('mouse', 1, { hpScale: 9000 })] }) }), s = sim.state; assert.ok(Math.abs(s.wave.nextIn - 25) < 0.2);
+  const sim = start({ waves: blank({ 2: [g('mouse', 1, { hpScale: 9000 })] }) }), s = sim.state; assert.ok(Math.abs(s.wave.nextIn - 15) < 0.2);
   sim.cmd({ type: 'callWave' }); run(sim, 0.2, away); assert.ok(Math.abs(s.wave.nextIn - 12) < 0.4); toWave(sim, 2);
   run(sim, 5, away); assert.equal(s.wave.nextIn, null); assert.equal(sim.cmd({ type: 'callWave' }).ok, false);
   const e = until(sim, 'breather', 30, st => { away(st); for (const x of st.enemies) if (st.t % 100 > 1e9) x.hp = 0; }); assert.deepEqual([e.seconds, e.before], [10, 3]); assert.ok(s.enemies.length > 0, '26초가 지나면 짐승이 남아도 센다'); assert.equal(s.wave.breather, true);

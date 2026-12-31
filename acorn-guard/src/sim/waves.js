@@ -25,6 +25,7 @@ import { digSpot } from './guests.js';
 import { forestAhead } from '../data/endless-forest.js';
 import { isSeat, lapLineup, seated, withMasters } from '../data/endless-leaders.js';
 import { STORY_ADAPT } from '../data/story-adapt.js';
+import { V5_GROW } from '../data/v5/grow.js';
 import { v5Wave, v5Later, v5WaveStart, v5Medals, v5Board, v5Hold, v5Soon, breather } from './v5.js';
 
 const POOL=['mouse','weasel','ant','snail','raccoon','mole','crow','caterpillar','beetle','hedgehog','ladybug','glider'];
@@ -539,6 +540,8 @@ export function startWave(c,called,intro=false) {
   resetAbilities(c);
   preview(c); callState(c);
 }
+// 5.1.0: 떼가 와도 들판에는 한꺼번에 V5_GROW.horde.field까지다. 넘으면 굴 앞에서 기다렸다 나온다.
+const fieldLimit=c=>c.rules?.v5 ? V5_GROW.horde.field : WAVE.fieldLimit;
 export function spawner(c) {
   const s=c.s,w=s.wave;
   if (s.phase==='chapterClear') return;
@@ -561,14 +564,14 @@ export function spawner(c) {
     const schedule=c.schedules.get(row), leaders=schedule.leaders;
     if (!leaders?.length) continue;
     const next=leaders[0], elapsed=schedule.ticks*DT;
-    if (next.at<=elapsed+1e-9 && s.enemies.length<WAVE.fieldLimit) {
+    if (next.at<=elapsed+1e-9 && s.enemies.length<fieldLimit(c)) {
       spawn(c,next.enemy,next.path,row.globalIndex,next.elite);
       c.reservedBosses--;
       occupied.add(next.path); leaders.shift(); row.cursor++; row.pendingSpawns--;
       if (leaders.length && !c.v5?.dark?.together) leaders[0].at=Math.max(leaders[0].at,elapsed+12);   // 5.0.0 다섯째 판의 밤: 두 우두머리가 함께 온다
     }
   }
-  const escortLimit=WAVE.fieldLimit-(c.reservedBosses??0);
+  const escortLimit=fieldLimit(c)-(c.reservedBosses??0);
   for (const row of w.running) {
     if (row.reinforcements?.size && s.enemies.length<escortLimit) releaseReinforcements(c,row,occupied,escortLimit);
     if (!row.spawning) continue;

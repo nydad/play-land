@@ -18,7 +18,9 @@ import { resinAt, resinOn, resinHere } from './zones.js';
 import { V5_WET_ELEC, V5_FROZEN_BLAST, V5_MATCH } from '../data/v5/tuning.js';
 import { v5Affinity, v5Vuln, v5Payload, v5Aim, v5Volley, v5Drop, v5Surface, roadSpot } from './v5.js';
 import { deadRoad } from './v5-set.js';
-import { growDamage } from './v5-grow.js';
+import { growDamage, growSpeed, growShot, growSteam, jarred, twoPots, stepSlow, trapJam, secret } from './v5-grow.js';
+import { V5_GROW } from '../data/v5/grow.js';
+import { isSmall } from '../data/v5/horde.js';
 import { bossHit } from './v5-bosses.js';
 
 export const skillFrom=(c,id)=>c.rules?.skills?.[id] ?? SKILL_CHAPTER[id];
@@ -145,7 +147,7 @@ function bossKnockAllowance(c,m) {
 const resting=m=>m.controlImmune>0 && !m.sheetStop;
 // A freeze or a stun lands: the event first, then the longer of the time it holds and the new one; the ice sheet's own rest (sheetStop) is over.
 const freezeFor=(c,e,m,time)=>{ if (!e.frozen) status(c,e,'frozen',true); e.frozen=Math.max(e.frozen,time); m.sheetStop=false; };
-const stunFor=(c,e,m,time)=>{ if (!e.stunned) status(c,e,'stun',true); e.stunned=Math.max(e.stunned,time); m.sheetStop=false; };
+export const stunFor=(c,e,m,time)=>{ if (!e.stunned) status(c,e,'stun',true); e.stunned=Math.max(e.stunned,time); m.sheetStop=false; };
 const ARMORED=['armored'];
 // A mark: the body takes `value` more damage for `time` s. Marks never add (3.4.0: the scarecrow's rattle and the decoy's taunt meet
 // the sniper's and the trap's card marks here). 3.4.0 review: the stronger live mark counts for its own time only. A stronger mark
@@ -186,7 +188,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   // 3.6.0 대장 사냥 표식: the endless forest's marks join the 보스 사냥꾼 card's term on every hit a leader takes, read at the hit (sim/hunt.js markBonus),
   // so a shot, a trap or a venom pool made before the last mark counts it too; 0 before the first mark and off the endless forest.
   const vuln=(m.mark>0?m.markValue:0)+m.pool.melt+(e.frozen?p.shatter:0)+(shock?(v5 ? V5_WET_ELEC : SYNERGY.shock.elec)+p.wetShock:0)+
-    (shatter?(v5 ? (p.soak ? 0 : V5_FROZEN_BLAST) : SYNERGY.shatter.blast):0)+(v5 ? v5Vuln(e,p) : 0)+(e.boss?p.bossHunter+markBonus(c.s):0);
+    (shatter?(v5 ? (p.soak ? 0 : V5_FROZEN_BLAST) : SYNERGY.shatter.blast):0)+(v5 ? v5Vuln(e,p)+jarred(c,m,p) : 0)+(e.boss?p.bossHunter+markBonus(c.s):0);
   const cover=area && e.hidden && !e.revealed ? STATUS.hiddenAreaDamage : 1;
   // 3.6.0: a wave-scaled hit on an endless leader follows the leader's rise (enemies.leaderShare; the log's crush takes it in logs).
   const base=p.dmg*scale*cover*(e.boss && p.by==='ult' ? ULT.bossDamage : 1)*(e.boss && RISING.has(p.by) ? leaderShare(c,e.wave) : 1);
@@ -220,20 +222,27 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   // Spend actual damage after vulnerabilities and armour. Splash shares one cast budget across the field.
   if (p.by==='ult' && p.castId) {
     const ledger=c.ultLedger?.castId===p.castId ? c.ultLedger : c.prevUltLedger?.castId===p.castId ? c.prevUltLedger : null;
-    const used=ledger?.dealt.get(e.id)??0, cap=(e.boss?ULT.bossCap:ULT.targetCap)*e.maxHp;
+    const used=ledger?.dealt.get(e.id)??0, cap=(e.boss?ULT.bossCap:v5 && isSmall(e) ? 1 : ULT.targetCap)*e.maxHp;
     const left=Math.max(0,Math.floor(Math.min(cap-used,ledger?.remaining??0)*10+1e-6)/10);
     dmg=Math.min(dmg,left);
     if (ledger && dmg) {ledger.dealt.set(e.id,used+dmg);ledger.remaining-=dmg;}
   } else if (p.by==='log') {
-    const cap=Math.floor(e.maxHp*(e.boss?LOGROLL.bossCap:LOGROLL.hitCap)*10+1e-6)/10;
-    dmg=Math.min(dmg,cap);
+    // 5.1.0: 통나무에 깔린 작은 놈은 다 쓰러진다.
+    if (v5 && isSmall(e)) dmg=hp;
+    else {
+      const cap=Math.floor(e.maxHp*(e.boss?LOGROLL.bossCap:LOGROLL.hitCap)*10+1e-6)/10;
+      dmg=Math.min(dmg,cap);
+    }
   }
+  // 5.1.0 비법은 정예와 보스를 정한 만큼까지만 깎는다 (v5-grow.js burn).
+  else if (p.by==='secret') dmg=Math.min(dmg,p.most);
   // 3.5.0 쇠똥구리: the snowball takes the hit first and the rest spills into the body (sim/guests.js soak); the log and fire melt it and land on the
   // body. `dmg` stays the whole hit (the tower's credit, the gauge), white snow numbers where the ball took a share (`ball`).
   const soaked=ball>0 ? soak(c,e,m,p,dmg) : 0;
   dmg=Math.min(dmg,hp+soaked);
   e.hp=Math.max(0,e.hp-(dmg-soaked));
   if (p.by==='dot' || p.by==='fire') c.events.push({type:'dot',id:e.id,dmg,dtype:p.dtype,...(soaked>0 && {ball:true})});
+  else if (p.by==='secret' && p.dtype==='fire') c.events.push({type:'dot',id:e.id,dmg,dtype:p.dtype,by:p.by});   // 끓는 꿀
   else {
     e.hitT=0; e.hitX=e.x-x; e.hitZ=e.z-z;
     // syn: which pairing made this hit hit harder (the view colours its number): shock, shatter, sting or flip. 3.2.0: the sting and the flip
@@ -268,12 +277,14 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   c.s.stats.dmgDealt+=dmg; c.s.stats.chapterStats.dmgDealt+=dmg;
   // 3.2.3: the burning log's own crush, fire and bombardment do not refill the gauge that fired them. 3.6.0: nor does anything while the log is
   // still in the air or rolling (the throw is 0.45 s where the old acorns fell for 1.6 s: the gauge stays as still as long as it did).
-  if (p.by!=='ult' && p.by!=='log' && p.by!=='fire' && !c.s.hero.casting && !c.s.logs?.length && (p.owner==='hero'||typeof p.owner==='number')) {
+  // 5.1.0: 본편의 통나무는 피해가 아니라 잡은 점수로 찬다 (v5-grow.js growKill).
+  if (!v5 && p.by!=='ult' && p.by!=='log' && p.by!=='fire' && !c.s.hero.casting && !c.s.logs?.length && (p.owner==='hero'||typeof p.owner==='number')) {
     const cost=c.data.TUNING.ultCost;
     const chapterCost=Array.isArray(cost)?cost[c.s.chapter-1]:cost;
     charge(c,dmg*c.ultCharge/(chapterCost*c.s.wave.hpMul));
   }
   m.lastBy=p.by; m.lastTower=typeof p.owner==='number'?p.owner:null;
+  if (v5) growSteam(c,e,m,p);
   if (p.poison) {
     const fresh=p.spread && !e.poison;
     poison(c,e,1,p.poison,p.poisonMax,p.shred,p.owner,p.melt,STATUS.poisonTime*(p.wetPoison && e.wet ? p.wetPoison : 1),p.lethal ?? null);
@@ -600,8 +611,8 @@ function fire(c,t,b,e,elapsed,swarm) {
 export function act(c) {
   const h=c.s.hero;
   c.heroCooldown-=DT;
-  // 5.0.0: 초소를 받치는 동안 대장은 던지지 않는다.
-  if (c.rules?.v5 && h.boost!=null) c.heroCooldown=Math.max(0,c.heroCooldown);
+  // 5.0.0: 초소를 받치는 동안 대장은 던지지 않는다 (5.1.0: 바쁜 손을 들면 던진다).
+  if (c.rules?.v5 && h.boost!=null && !secret(c,'throw')) c.heroCooldown=Math.max(0,c.heroCooldown);
   else if (c.heroCooldown<=1e-9) {
     const e=(c.rules?.hoard || c.rules?.v5 ? select(c,h,HERO.range,'close',true,0,fleeing) : null) ?? select(c,h,HERO.range,'first',true);
     if (e) {
@@ -642,12 +653,24 @@ function actTower(c,t) {
   // 3.3.0 스컹크: a tower inside a skunk's cloud fires at a part of that speed (musk.js).
   // 3.4.0 종소리 응원: a tower an awakened chime woke fires faster for a few seconds (sim/awaken.js).
   const speed=(1+(t.cheered?c.cheer:0)+(c.s.hero.rallyT>0?RALLY.rate:0))*(t.overdrive?1+CRATE.rate:1)*(c.s.fever.t?FEVER.rate:1)*(c.fields.length ? muskRate(c,t) : 1)*
-    (m.haste>c.tick ? hasteOf(m) : 1)*(c.rules?.v5 && c.s.hero.boost===t.id ? 1+c.rules.v5.boost : 1);
+    (m.haste>c.tick ? hasteOf(m) : 1)*(c.rules?.v5 ? growSpeed(c,t,m) : 1);
   // 3.1.5 each awakened ability on a timer (the sling's shower, the jet's wave, the storm's bolt) runs on the tower's own speed.
   if (b.ability!==null && b.ability.timed) tickTimed(c,t,m,b,b.ability,speed);
   // Cooldown is measured in attack cycles, so aura changes apply immediately.
   m.cooldown-=DT*b.rate*speed;
-  if (m.cooldown>1e-9) return;
+  // 5.1.0 이어쏘기: 덤으로 받은 한 발은 제 박자를 안 건드린다 (v5-grow.js growShot).
+  const extra=m.gift===true && m.cooldown>1e-9, beat=m.cooldown;
+  if (m.cooldown>1e-9 && !extra) return;
+  if (extra) {
+    m.cooldown=0;
+    actShot(c,t,m,b,speed);
+    if (m.cooldown>0) m.gift=false;
+    m.cooldown=beat; return;
+  }
+  actShot(c,t,m,b,speed);
+  if (c.rules?.v5 && m.cooldown>0) growShot(c,t,m);
+}
+function actShot(c,t,m,b,speed) {
   // v2.1 leaf trap: a full stock keeps the cooldown at 0, so a popped trap is replaced on the next tick.
   if (t.type==='trap') { m.cooldown=lay(c,t,b) ? Math.max(-DT*b.rate*speed,m.cooldown)+1 : 0; return; }
   // 3.4.0 the scarecrow's rattle needs no target lock either; with nothing to rattle it waits at a ready cooldown, as the trap does.
@@ -812,6 +835,7 @@ export function traps(c) {
     }
     // 홀라당 덫의 공명: 덫이 터지며 둘레를 친다.
     if (b.reso?.blast) areaHit(c,q.x,q.z,{...p,dtype:'blast',dmg:p.dmg*b.reso.blast,splash:b.reso.blastR,stun:0,bare:0,bossBare:0},'spike');
+    if (c.rules?.v5) trapJam(c,q);
     const perk=c.doubleShot>0 && random(c)<c.doubleShot;
     // 3.1.5 지뢰밭: the awakened carpet arms a popped trap again (a trap that sprang by the perk keeps only the perk's second pop).
     const mine=!perk && ab!==null && ab.id==='minefield' && mineAgain(q,ab);
@@ -853,7 +877,7 @@ export function startUlt(c) {
   if (!spot) return 'noTarget';
   const route=c.paths.get(spot.pathId), wide=logWide(c), reach=logReach(c);
   const log={id:newId(c),pathId:spot.pathId,d:spot.at,end:0,dir:-1,x:0,z:0,yaw:0,wide,fire:true};
-  const mem={segment:0,hit:new Set(),road:logRoad(c,spot.pathId),width:wide?LOGROLL.evolvedWidth:LOGROLL.width,hits:wide?LOGROLL.evolvedHits:LOGROLL.maxHits,
+  const mem={segment:0,hit:new Set(),road:logRoad(c,spot.pathId),width:wide?LOGROLL.evolvedWidth:LOGROLL.width,hits:c.rules?.v5 ? Infinity : wide?LOGROLL.evolvedHits:LOGROLL.maxHits,
     dmg:(LOGROLL.dmg+LOGROLL.waveDmg*Math.min(c.s.wave.latest,ENDLESS.maxRewardIndex))*c.s.wave.hpMul,laid:spot.at,fire:firePayload(c)};
   position(log,route,mem);
   // Back up the road toward the burrow, through the file behind the spot; a spot at the very mouth rolls toward the barn instead.
@@ -1123,7 +1147,15 @@ export function startHoney(c,cmd) {
   if (cmd.targetId!==undefined && !(Number.isSafeInteger(cmd.targetId) && cmd.targetId>0)) return 'badArg';
   if (h.honeyCd>1e-9) return 'cooldown';
   const center=honeyCenter(c,cmd.targetId), {x,z}=c.rules?.v5 ? roadSpot(c,center?.x??h.x,center?.z??h.z) : {x:center?.x??h.x,z:center?.z??h.z};
-  const r=honeyRadius(c), time=honeyTime(c);
+  const time=honeyTime(c), pots=c.rules?.v5 ? twoPots(c,x,z,honeyRadius(c)) : null;
+  let r=honeyRadius(c);
+  // 5.1.0 꿀단지 두 개: 둘째가 떨어질 곳이 있으면 둘 다 그 넓이로 (v5-grow.js twoPots).
+  if (pots) r=pots.r;
+  pot(c,x,z,r,time);
+  if (pots) pot(c,pots.x,pots.z,r,time);
+  h.honeyCd=h.honeyCdMax=honeyCooldown(c);
+}
+function pot(c,x,z,r,time) {
   const p=heroPayload(c); p.dmg*=HONEY.dmg;
   const victims=c.grid.near(x,z,r,c.area).filter(e=>e.hp>0);
   let boss=false;
@@ -1134,7 +1166,6 @@ export function startHoney(c,cmd) {
     hit(c,e,p,x,z,1,true);
   }
   c.s.pools.push({id:newId(c),x,z,r,t:time,dur:time});
-  h.honeyCd=h.honeyCdMax=honeyCooldown(c);
   // effective: a boss affected or at least three animals slowed (D11 measurement).
   c.emit('honey',{x,z,r,hits:victims.length,boss,effective:boss || victims.length>=3});
 }
@@ -1159,6 +1190,8 @@ export function honeyPools(c) {
   for (const pool of pools) {
     for (const e of c.grid.near(pool.x,pool.z,pool.r,c.area)) if (e.hp>0) {
       const m=c.mob.get(e);
+      // 5.1.0 발자국과 덫 자리의 꿀(trail)은 느리게만 한다: 큰 놈은 반만, 다른 힘은 안 붙는다.
+      if (pool.trail) { addSlow(m,honeySlow(e)*stepSlow(e),HONEY.linger); continue; }
       addSlow(m,honeySlow(e),HONEY.linger);
       if (c.rules?.v5) v5Surface(c,e,HONEY.linger);   // 꿀을 밟는 동안은 땅속에 못 든다
       if (gear.feather && e.flying && !e.boss && e.type!=='glider' && e.type!=='hare' && !(m.groundImmune>0)) groundFlyer(c,e,m,GEAR.feather.ground,GEAR.feather.immune);
@@ -1166,7 +1199,7 @@ export function honeyPools(c) {
     }
     // 3.9.0 꽃 바구니: a bush blooms at the pool's centre while it lives (the flower rule, sim/enemies.js waitAtBush): a body it may hold that comes
     // within ZONE.flower.r m waits once a pool (m.poolSeen) for its next release, every ZONE.flower.beat s from the pool's birth.
-    if (gear.basket) for (const e of c.grid.near(pool.x,pool.z,ZONE.flower.r,c.area)) {
+    if (gear.basket && !pool.trail) for (const e of c.grid.near(pool.x,pool.z,ZONE.flower.r,c.area)) {
       const m=c.mob.get(e);
       if (e.hp<=0 || !holdable(e) || m.bushWait>0 || m.poolSeen?.includes(pool.id)) continue;
       (m.poolSeen??=[]).push(pool.id);

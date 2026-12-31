@@ -3,9 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSim } from '../src/sim/index.js';
 import { V5_STAGES } from '../src/data/v5/stages.js';
+import { V5_RULES } from '../src/data/v5/tuning.js';
 import { V5_FORMS } from '../src/data/v5/towers.js';
 import { V5_GROW as G, V5_GROW_EVENTS } from '../src/data/v5/grow.js';
 import { SECRETS, SECRET_ORDER, FIRST_THREE, matesOf } from '../src/data/v5/secrets.js';
+import { ENEMIES } from '../src/data/enemies.js';
 import { V5_SILENT, V5_CUES } from '../src/audio/v5.js';
 import { play, planner } from '../tools/v5-bots.mjs';
 
@@ -20,10 +22,10 @@ const build = (sim, plotId, family, ...forms) => { put(sim, plotId); assert.deep
 const run = (sim, seconds, each) => { const seen = []; for (let i = 0; i < Math.round(seconds * 30); i++) { each?.(sim.state); sim.step(DT); for (const e of sim.drainEvents()) seen.push({ ...e, at: sim.state.t }); } return seen; };
 const until = (sim, ok, seconds = 60, each) => { for (let i = 0; i < seconds * 30; i++) { each?.(sim.state); sim.step(DT); const e = sim.drainEvents().find(ok); if (e) return e; } assert.fail('안 왔다'); };
 const chase = s => { const e = s.enemies.find(x => !x.boss); if (e) { s.hero.x = e.x + 1; s.hero.z = e.z; } };
-const wall = [g('beetle', 9, 1, { hpScale: 900 })];   // 끝까지 안 나오는 7웨이브: 점수 합만 크게 한다
+const wallAt = path => [g('beetle', 9, 1, { hpScale: 900, path })], wall = wallAt('N');   // 끝까지 안 나오는 7웨이브: 점수 합만 크게 한다
 
 test('자라는 자료: 숫자, 비법 열여덟, 이벤트 이름, 쉬운 이름', () => {
-  assert.equal(Object.keys(SECRETS).length, 18); assert.equal(SECRET_ORDER.length, 12); assert.equal(new Set(SECRET_ORDER).size, 12);
+  assert.equal(Object.keys(SECRETS).length, 18); assert.equal(SECRET_ORDER.length, 13); assert.equal(new Set(SECRET_ORDER).size, 13);
   for (const [id, r] of Object.entries(SECRETS)) {
     assert.equal(r.text.length, 2); assert.equal(r.v.length, 2); assert.ok(r.name);
     for (const t of r.text) assert.ok(/다$/.test(t) && !/[!?]/.test(t), id + ' ' + t);
@@ -143,11 +145,11 @@ test('덧대기 등불: 우두머리는 그 초소를 안 고른다', () => {
   assert.ok(stops(false) > 0); assert.equal(stops(true), 0);
 });
 test('싹쓸이는 셋으로 나뉘고, 몰아치기는 단마다 한 번 주고 끊긴다', () => {
-  const sim = start({ waves: [[g('ant', 90, 0.05, { hpScale: 1 })], wall] }), s = sim.state; sim.cmd({ type: 'callWave' });
+  const sim = start({ waves: [[g('ant', 160, 0.05, { hpScale: 1 })], wall] }), s = sim.state; sim.cmd({ type: 'callWave' });
   s.hero.x = 24; s.hero.z = 11; run(sim, 6);
   // 대포 하나 앞에서는 한 대에 쓰러지게 해 두고 떼를 쓸어 낸다.
   const t = build(sim, 'D', 'cannon'); const seen = [];
-  for (let i = 0; i < 40 * 30; i++) { for (const e of s.enemies) if (Math.hypot(e.x - t.x, e.z - t.z) < 6) e.hp = Math.min(e.hp, 1e-6); if (s.grow.draft) sim.cmd({ type: 'draft', pick: 0 }); sim.step(DT); seen.push(...sim.drainEvents().map(e => ({ ...e, at: s.t }))); }
+  for (let i = 0; i < 70 * 30; i++) { for (const e of s.enemies) if (Math.hypot(e.x - t.x, e.z - t.z) < 6) e.hp = Math.min(e.hp, 1e-6); if (s.grow.draft) sim.cmd({ type: 'draft', pick: 0 }); sim.step(DT); seen.push(...sim.drainEvents().map(e => ({ ...e, at: s.t }))); }
   const sweeps = seen.filter(e => e.type === 'sweep'), streaks = seen.filter(e => e.type === 'streak');
   assert.ok(sweeps.length); for (const e of sweeps) { assert.equal(e.tier, Math.min(e.tier, G.sweep.at.filter(n => e.count >= n).length)); assert.ok(e.count >= 8 && Number.isFinite(e.x + e.z)); }
   assert.equal(s.grow.sweep.best, Math.max(...sweeps.map(e => e.count)));
@@ -171,4 +173,51 @@ test('봇 한 판: 레벨이 아홉까지 오르고, 고른 것이 여섯을 안
   const once = () => { const ups = []; let held = null; const log = play({ stage: 1, seed: 4, think: planner(), brace: true, first: true, watch: (e, s) => { if (e.type === 'heroLevel') ups.push([e.level, Math.round(s.t)]); held = s.grow; } }); return { ups, held: structuredClone(held), log }; };
   const a = once(); assert.equal(a.ups.at(-1)[0], 9, JSON.stringify(a.ups)); assert.ok(a.held.held.length >= 3 && a.held.held.length <= 6); assert.ok(a.log.won);
   assert.deepEqual(once(), a);
+});
+
+// ---- 떼 (§1.1) ----
+const park = s => { s.hero.x = 24; s.hero.z = 11; };
+const parked = (sim, seconds) => run(sim, seconds, park);
+test('작은 놈은 다섯 판 내내 같은 체력, 왕관은 지금처럼 세다. 큰 놈과 보스에는 판의 배수가 붙는다', () => {
+  for (const { id, data } of V5_STAGES) {
+    const path = data.MAP.paths[0].id, wave = i => [...Object.keys(G.small.hp).map(type => g(type, 1, 1, { path, hpScale: 1 })), g('ant', 1, 1, { path, hpScale: 1, elite: true }), g('raccoon', 1, 1, { path, hpScale: 1 }), ...(i === 1 ? [g(data.CHAPTERS[0].boss, 1, 1, { path, hpScale: 1 })] : [])];
+    const sim = start({ stage: id, waves: [wave(0), wave(1), wallAt(path)] }), s = sim.state, hp = [{}, {}];
+    for (const i of [0, 1]) { sim.cmd({ type: 'callWave' }); for (let k = 0; k < 90; k++) { park(s); sim.step(DT); for (const e of s.enemies) if (e.wave === i + 1) hp[i][e.type + (e.elite ? '!' : '')] = e.maxHp; } }
+    for (const [type, fixed] of Object.entries(G.small.hp)) assert.deepEqual([hp[0][type], hp[1][type]], [fixed, fixed]);
+    const T = data.TUNING, once = i => T.chapterHpMul[0] * (1 + 0.15 * i) * T.curve[i], near = (a, b) => assert.ok(Math.abs(a / b - 1) < 1e-9, `${id} ${a} ${b}`);
+    near(hp[1]['ant!'], 13 * 3 * once(1)); near(hp[1].raccoon, 190 * once(1) * G.horde.big[id - 1]); near(hp[1][data.CHAPTERS[0].boss], V5_RULES.hp[data.CHAPTERS[0].boss] * T.bossHpMul[0] * G.horde.boss[id - 1]);
+  }
+});
+test('떼: 1판 첫 웨이브는 들쥐 여섯과 개미 서른여섯이고, 넷 앞에 몰려온다고 알린다', () => {
+  const sim = start(), s = sim.state; assert.deepEqual(s.wave.preview[0].counts, { mouse: 6, ant: 36 });
+  const seen = []; for (let i = 0; i < 90 * 30 && s.wave.latestIndex < 3; i++) { s.barn.hp = 100; for (const e of s.enemies) if (e.d > 3) e.hp = 1e-6; if (s.enemies[0]) { s.hero.x = s.enemies[0].x + 1; s.hero.z = s.enemies[0].z; } sim.cmd({ type: 'callWave' }); if (s.grow.draft) sim.cmd({ type: 'draft', pick: 0 }); sim.step(DT); for (const e of sim.drainEvents()) seen.push({ ...e, at: s.t, state: structuredClone(s.grow.rush) }); if (seen.some(e => e.type === 'rushStart')) break; }
+  const warn = seen.find(e => e.type === 'rushComing'), go = seen.find(e => e.type === 'rushStart');
+  assert.deepEqual([warn.path, warn.enemy, warn.count], ['N', 'ant', 70]); assert.ok(Math.abs(go.at - warn.at - warn.in) < 0.05 && Math.abs(warn.in - 4) < 0.05); assert.ok(Math.abs(warn.state.in - 4) < 0.05 && go.state.in === 0);
+  const out = run(sim, 9, st => { park(st); st.barn.hp = 100; }).filter(e => e.type === 'spawn' && e.enemy === 'ant'); assert.ok(out.length >= 69); assert.ok(out[69 - 1].at - go.at <= 8.2); assert.equal(s.grow.rush, null);
+});
+test('들판에는 한꺼번에 240까지. 넘으면 굴 앞에서 기다렸다 다 나온다', () => {
+  const sim = start({ stage: 4, waves: [[g('mouse', 160, 0.05, { hpScale: 900 }), g('mouse', 160, 0.05, { hpScale: 900, path: 'W' })], wall] }), s = sim.state; sim.cmd({ type: 'callWave' });
+  let most = 0; run(sim, 14, st => { park(st); most = Math.max(most, st.enemies.length); }); assert.equal(most, 240); assert.equal(s.wave.running[0].pendingSpawns, 80);
+  for (let i = 0; i < 40 * 30 && s.wave.running[0]?.pendingSpawns; i++) { park(s); s.barn.hp = 100; for (const e of s.enemies) if (e.d > 6) e.hp = 1e-6; const e = s.enemies.find(x => x.hp < 1); if (e) { s.hero.x = e.x; s.hero.z = e.z + 1; } sim.step(DT); } assert.ok(!s.wave.running[0]?.pendingSpawns);
+});
+test('개미와 박쥐는 셋에 하나만 자루를 문다. 들쥐는 다 문다', () => {
+  const bites = type => { const sim = start({ stage: 2, waves: [[g(type, 60, 0.1, { hpScale: 900, path: 'W' })], wallAt('W')] }), s = sim.state; sim.cmd({ type: 'callWave' }); const seen = run(sim, 80, st => { park(st); st.barn.hp = 100; }); return [seen.filter(e => e.type === 'thief').length, seen.filter(e => e.type === 'decoyGone').length]; };
+  for (const type of ['ant', 'bat']) { const [thieves, gone] = bites(type); assert.equal(thieves + gone, 60); assert.ok(thieves >= 12 && thieves <= 28, type + thieves); }
+  assert.deepEqual(bites('mouse'), [60, 0]);
+});
+test('대장이 오르면 발을 구른다: 곁의 작은 놈이 밀려나고 멈춘다. 큰 놈은 아니다', () => {
+  const sim = start({ waves: [[g('ant', 3, 0.1), g('mouse', 6, 0.1, { hpScale: 900, delay: 1 }), g('raccoon', 1, 1, { hpScale: 900, delay: 1.2 })], [g('ant', 60, 0.1)]] }), s = sim.state; sim.cmd({ type: 'callWave' }); parked(sim, 8);
+  const mouse = s.enemies.find(e => e.type === 'mouse'); let up = null;
+  for (let i = 0; i < 300 && !up; i++) { s.hero.x = mouse.x; s.hero.z = mouse.z + 1; const was = new Map(s.enemies.map(e => [e.id, e.d])); for (const e of s.enemies) if (e.type === 'ant') e.hp = 1e-6; sim.step(DT); const seen = sim.drainEvents(); if (seen.some(e => e.type === 'heroLevel')) up = { was, seen }; }
+  const mice = s.enemies.filter(e => e.type === 'mouse' && Math.hypot(e.x - s.hero.x, e.z - s.hero.z) < 3); assert.ok(mice.length >= 3);
+  for (const e of mice) { assert.ok(e.stunned > 0.3 && e.stunned <= 0.4 + 1e-9); assert.ok(up.was.get(e.id) - e.d > 0.7); } assert.ok(!(s.enemies.find(e => e.type === 'raccoon').stunned > 0));
+});
+test('통나무: 길의 작은 놈은 다 쓰러지고 정예와 보스는 끝이 있다. 잡은 점수로 차고, 통나무로 잡은 것은 안 센다', () => {
+  const sim = start({ waves: [[g('ant', 60, 0.05, { hpScale: 900 }), g('raccoon', 1, 1, { hpScale: 900, delay: 0.5 }), g('raccoon', 1, 1, { hpScale: 900, delay: 1, elite: true })], wall] }), s = sim.state; sim.cmd({ type: 'callWave' }); parked(sim, 12);
+  const front = s.enemies.reduce((a, b) => b.d > a.d ? b : a); s.hero.x = front.x + 3; s.hero.z = front.z; s.hero.ult = 1; s.hero.ultReady = true; const { level } = s.hero, ants = s.enemies.filter(e => e.type === 'ant').length;
+  assert.deepEqual(sim.cmd({ type: 'ult' }), { ok: true }); const seen = run(sim, 3, st => { st.hero.x = 24; });
+  const dead = seen.filter(e => e.type === 'kill'); assert.ok(dead.length > 25, `${dead.length} / ${ants}`); assert.ok(dead.every(e => e.enemy === 'ant' && ['log', 'ult', 'fire'].includes(e.by))); assert.equal(s.hero.ult, 0); assert.ok(s.hero.level >= level);
+  for (const e of s.enemies) if (e.type === 'raccoon') assert.ok(e.hp >= 0.3 * e.maxHp - 1);
+  // 점수 합의 15%면 한 번 찬다.
+  const slow = start({ waves: [[g('ant', 100, 0.2)]] }), t = slow.state; slow.cmd({ type: 'callWave' }); let n = 0; for (let i = 0; i < 3000 && !t.hero.ultReady; i++) { chase(t); slow.step(DT); n += slow.drainEvents().filter(e => e.type === 'kill').length; } assert.ok(n >= 15 && n <= 17, String(n));
 });

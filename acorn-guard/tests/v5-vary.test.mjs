@@ -1,6 +1,8 @@
 // 5.0.0 다시 하는 층 (docs/V5-DIRECTION.md D, E2): 바뀐 판, 터의 성질, 4·6웨이브의 다른 대본, 밤 다섯, 메달, 진행 저장.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { V5_GROW } from '../src/data/v5/grow.js';
+import { hordeWave, isSmall } from '../src/data/v5/horde.js';
 import { createSim } from '../src/sim/index.js';
 import { V5_STAGES } from '../src/data/v5/stages.js';
 import { V5_WAVES } from '../src/data/v5/waves.js';
@@ -69,7 +71,8 @@ test('v5 다른 대본: 체력은 A대본과 3% 안, 한 위협이 60%를 안 �
 test('v5 다른 대본은 예고에 보인다', () => {
   const k = [1, 2, 3].find(x => swapsOf(5, 1, x).includes(4)), sim = open(1, { vary: k }), s = sim.state;
   for (let i = 0; i < 30000 && s.wave.latestIndex < 2; i++) { const e = s.enemies[0]; if (e) { e.hp = Math.min(e.hp, 0.01); s.hero.x = e.x + 1; s.hero.z = e.z; } sim.cmd({ type: 'callWave' }); sim.step(DT); }
-  assert.equal(s.wave.next, 4); assert.deepEqual(s.wave.preview[0].counts, { hedgehog: 5, ant: 50, mouse: 10 });
+  assert.equal(s.wave.next, 4); const { counts } = s.wave.preview[0]; assert.equal(counts.hedgehog, 5); assert.ok(counts.ant > 50 && counts.mouse > 10);
+  const horde = hordeWave(V5_STAGES[0], 4, swapWave(1, 4), V5_VARY_HP[0]); for (const type of ['ant', 'mouse']) assert.equal(counts[type], horde.groups.filter(g => g.enemy === type).reduce((n, g) => n + g.count, 0));
 });
 test('v5 밤: 늘 바뀐 판이고 규칙 하나를 뺏는다', () => {
   for (const { id } of V5_STAGES) { const s = open(id, { night: true }).state; assert.equal(s.night, true); assert.equal(s.vary, 1); assert.ok(V5_NIGHTS[id - 1].text); }
@@ -83,8 +86,19 @@ test('v5 밤: 늘 바뀐 판이고 규칙 하나를 뺏는다', () => {
   assert.deepEqual(nightWave(V5_WAVES[4][6], V5_NIGHTS[4]).groups.filter(x => ENEMIES[x.enemy].boss).map(x => x.delay), [3, 3]);
 });
 test('v5 밤: 체력은 V5_NIGHTS, 바뀐 판은 V5_VARY_HP대로, 3판 도둑은 두 배로 달아난다', () => {
-  const first = (stage, more) => { const sim = open(stage, more), s = sim.state; sim.cmd({ type: 'callWave' }); while (!s.enemies.length) sim.step(DT); return s.enemies[0].maxHp; };
-  for (const { id } of V5_STAGES) { const day = first(id); assert.ok(Math.abs(first(id, { night: true }) / day - V5_NIGHTS[id - 1].hp) < 1e-6, String(id)); assert.ok(Math.abs(first(id, { vary: 1 }) / day - V5_VARY_HP[id - 1]) < 1e-6, String(id)); }
+  // 큰 놈의 체력에 곱한다. 작은 놈은 체력이 그대로이고 수가 는다 (V5_GROW.horde.crowd까지, tests/v5-grow.test.mjs).
+  const first = (stage, more) => {
+    const sim = open(stage, more), s = sim.state, seen = {};
+    for (let i = 0; i < 40000 && !(seen.big && seen.small); i++) {
+      for (const e of s.enemies) if (!e.elite && !e.boss && e.spawnT < 0.2) seen[isSmall(e) ? 'small' : 'big'] ??= [e.wave, e.type, e.maxHp];
+      const e = s.enemies.find(x => !x.home); if (e) { e.hp = Math.min(e.hp, 0.01); s.hero.x = e.x + 1; s.hero.z = e.z; } s.barn.hp = 100; sim.cmd({ type: 'callWave' }); sim.step(DT);
+    }
+    return seen;
+  };
+  for (const { id } of V5_STAGES) for (const [more, mul] of [[{ night: true }, V5_NIGHTS[id - 1].hp], [{ vary: 1 }, V5_VARY_HP[id - 1]]]) {
+    const day = first(id), alt = first(id, more); assert.equal(alt.small[2], V5_GROW.small.hp[alt.small[1]]);
+    if (day.big[0] === alt.big[0] && day.big[1] === alt.big[1]) assert.ok(Math.abs(alt.big[2] / day.big[2] - mul) < 1e-6, String(id));
+  }
   assert.ok([...V5_NIGHTS.map(n => n.hp), ...V5_VARY_HP].every(x => x >= 0.75 && x <= 1.5));
   const flight = more => { const sim = open(3, more), s = sim.state; let from = null, d = 0; sim.cmd({ type: 'callWave' }); for (let i = 0; i < 9000; i++) { s.hero.x = 24; s.hero.z = 11; sim.step(DT); const e = s.enemies.find(x => x.home); if (e && !from) { from = e; d = e.d; for (let k = 0; k < 30; k++) sim.step(DT); return e.d - d; } } };
   assert.ok(Math.abs(flight({ night: true }) / flight({}) - 2) < 0.05);
@@ -98,9 +112,9 @@ test('v5 이어서 하기는 바뀐 판과 밤을 그대로 잇는다', () => {
   for (let i = 0; i < 30000 && !sim.retryPoint(); i++) { const e = s.enemies[0]; if (e) { e.hp = Math.min(e.hp, 0.01); s.hero.x = e.x + 1; s.hero.z = e.z; } sim.cmd({ type: 'callWave' }); sim.step(DT); }
   const a = createSim({ campaign: 'v5', stage: 1, seed: 99, resume: JSON.parse(JSON.stringify(sim.retryPoint().data)) }).state; assert.deepEqual([a.vary, a.night, traits(a)], [4, true, traits(s)]); assert.equal(a.plots.find(p => p.id === 'G').shut, 'night'); assert.equal(a.plots.find(p => p.id === 'G').open, false);
 });
-test('v5 첫 판: 둘째 초소가 서면 8초만 남는다. 다른 판은 아니다', () => {
-  const sim = rich(1), s = sim.state; at(sim, 'A'); sim.cmd({ type: 'build', plotId: 'A', family: 'sling' }); sim.step(DT); assert.ok(s.wave.nextIn > 20); at(sim, 'B'); sim.cmd({ type: 'build', plotId: 'B', family: 'cannon' }); sim.step(DT); assert.ok(s.wave.nextIn <= 8 && s.wave.nextIn > 7.8);
-  const two = rich(2); for (const p of ['A', 'B']) { at(two, p); two.cmd({ type: 'build', plotId: p, family: 'sling' }); } two.step(DT); assert.ok(two.state.wave.nextIn > 20);
+test('v5 첫 판: 둘째 초소가 서면 3초만 남는다. 다른 판은 아니다', () => {
+  const sim = rich(1), s = sim.state; at(sim, 'A'); sim.cmd({ type: 'build', plotId: 'A', family: 'sling' }); sim.step(DT); assert.ok(s.wave.nextIn > 10); at(sim, 'B'); sim.cmd({ type: 'build', plotId: 'B', family: 'cannon' }); sim.step(DT); assert.ok(s.wave.nextIn <= 3 && s.wave.nextIn > 2.8);
+  const two = rich(2); for (const p of ['A', 'B']) { at(two, p); two.cmd({ type: 'build', plotId: p, family: 'sling' }); } two.step(DT); assert.ok(two.state.wave.nextIn > 10);
 });
 test('v5 셋째 메달 다섯', () => {
   assert.deepEqual(V5_STAGES.map(s => s.special.id), ['threeLines', 'sixTowers', 'fiveCatches', 'noHigh', 'threeResonances']);

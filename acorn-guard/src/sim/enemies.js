@@ -15,6 +15,8 @@ import { slowFor } from './combat.js';
 import { beatOf } from './phase.js';
 import { BARS, BREAK } from '../data/bars.js';
 import { v5Road } from './v5-set.js';
+import { V5_GROW as GROW } from '../data/v5/grow.js';
+import { smallType } from '../data/v5/horde.js';
 import { bossTick, bossPace, bossPlace, roarPace } from './v5-bosses.js';
 
 // v3.1.7 the ant king's pheromone and the hedgehog king's curl read these numbers from the species' own ability rows (data/enemies.js).
@@ -95,7 +97,9 @@ export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)
   // The trial's stage names its animals' health outright (data/hoard.js).
   if (c.rules?.hoard) return (c.rules.hoard.hp[type] ?? ENEMIES[type].hp)*hpScale;
   const v5=c.rules?.v5;
-  if (v5) return (v5.hp[type] ?? ENEMIES[type].hp)*(ENEMIES[type].boss ? c.data.TUNING.bossHpMul[0]*(c.v5?.hp ?? 1)*DIFFICULTY[c.s.difficulty].hp : waveHp(c,wave))*(elite ? v5.eliteHp : 1)*hpScale;
+  // 5.1.0 떼 (data/v5/horde.js): 작은 놈은 다섯 판 내내 같은 체력이다. 왕관 쓴 작은 놈은 5.0.0 그대로 세다. 큰 놈과 보스는 판마다의 배수가 하나 더 붙는다.
+  if (v5 && !elite && smallType(type)) return GROW.small.hp[type]*DIFFICULTY[c.s.difficulty].hp*hpScale;
+  if (v5) return (smallType(type) ? 1 : (ENEMIES[type].boss ? GROW.horde.boss : GROW.horde.big)[c.s.stage5-1] ?? 1)*(v5.hp[type] ?? ENEMIES[type].hp)*(ENEMIES[type].boss ? c.data.TUNING.bossHpMul[0]*(c.v5?.hp ?? 1)*DIFFICULTY[c.s.difficulty].hp : waveHp(c,wave))*(elite ? v5.eliteHp : 1)*hpScale;
   const a=ENEMIES[type], boss=!!a.boss;
   let mul = waveHp(c,wave,mod);
   // 3.1.8 풍년: the stage's animals (not its leaders) are tougher; the coin side is economy.baseBounty. 3.2.0: the rule of the animal's own

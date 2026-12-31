@@ -59,7 +59,7 @@ const MOVES = {
     const row = stageOf(c.s.stage5).set, fence = row.kind === 'fence' ? row.at : -1;
     if (c.v5.ram?.id === e.id) { beat(c); b.run = 0; return; }
     // 달리다가 꿀을 밟으면 미끄러진다.
-    if (b.run > 0 && c.s.pools.some(q => dist2(q, e) <= (q.r + e.size * 0.5) ** 2)) { b.pace = 1; openBoss(c, e, a.slip); return; }
+    if (b.run > 0 && c.s.pools.some(q => !q.trail && dist2(q, e) <= (q.r + e.size * 0.5) ** 2)) { b.pace = 1; openBoss(c, e, a.slip); return; }
     if (b.tell || b.run > 0 || !free(c)) return;
     if (e.phase < 3 && e.hp <= a.rage * e.maxHp) { sprint(c, e, m, b, a); return; }
     // 울타리 앞에서는 숨을 고른다: 받는 것과 겹치지 않게.
@@ -98,7 +98,7 @@ const MOVES = {
   hedgeking(c, e, m, b, a) {
     if (m.curl) {
       // 가시밭을 구르다 꿀, 얼음판, 물줄기에 닿으면 뒤집힌다 (물줄기는 bossHit).
-      if (b.long && (c.s.pools.some(q => dist2(q, e) <= (q.r + e.size * 0.5) ** 2) || c.fields.some(f => f.kind === 'ice' && dist2(f, e) <= (f.r + e.size * 0.5) ** 2))) { openBoss(c, e, a.flip); return; }
+      if (b.long && (c.s.pools.some(q => !q.trail && dist2(q, e) <= (q.r + e.size * 0.5) ** 2) || c.fields.some(f => f.kind === 'ice' && dist2(f, e) <= (f.r + e.size * 0.5) ** 2))) { openBoss(c, e, a.flip); return; }
       if (!b.tell && b.run <= a.prick) prick(c, e, b, a, a.stop, a.prick);
       return;
     }

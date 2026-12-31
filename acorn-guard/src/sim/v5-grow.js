@@ -1,13 +1,17 @@
 // 5.1.0 한 판 안에서 자란다 (docs/V5-GROWTH.md §1, §4, §7): 점수, 대장 레벨, 비법 고르기, 싹쓸이, 몰아치기, 전적, 덧대기.
 // c.rules.v5인 판에서만 불린다. 난수를 뽑지 않는다: 비법 셋은 mix(씨앗, 판, 몇 번째 비법, 다시 뽑은 수)의 셈이다.
 // 화면이 읽는 것은 s.grow 하나다. 저장하지 않는 시계는 c.grow에 둔다.
-import { DT } from '../data/constants.js';
+import { DT, HONEY } from '../data/constants.js';
 import { mix } from '../data/mix.js';
 import { V5_GROW as G } from '../data/v5/grow.js';
 import { SECRETS, SECRET_ORDER, FIRST_THREE, matesOf } from '../data/v5/secrets.js';
-import { addMoney, bump, earnMoney } from './world.js';
-import { charge } from './combat.js';
-import { linkedTowers, refreshLinks, v5Wave } from './v5.js';
+import { addMoney, bump, dist2, earnMoney, newId, position } from './world.js';
+import { towerMemory } from './towers.js';
+import { charge, hit, payload, stopFor, stunFor } from './combat.js';
+import { isSmall } from '../data/v5/horde.js';
+import { linkedTowers, refreshLinks, roadSpot, v5Wave } from './v5.js';
+import { v5Road } from './v5-set.js';
+import { openBoss } from './v5-bosses.js';
 
 const ticks = seconds => Math.round(seconds / DT), five = n => Math.round(n / 5) * 5;
 const TOP = G.hero.at.length + 1;
@@ -15,7 +19,7 @@ const TOP = G.hero.at.length + 1;
 // ---- 판을 연다 ----
 // first: 처음 하는 사람이면 첫 비법이 늘 같은 셋이다.
 export function openGrow(c, { first = false } = {}) {
-  c.grow = { score: 0, total: 0, first: !!first, drafts: 0, rerolled: 0, waiting: [], nextAt: 0, told: true, recent: [], burst: null, bigAt: -1e9, lastKill: -1e9, paid: [] };
+  c.grow = { score: 0, total: 0, first: !!first, drafts: 0, rerolled: 0, waiting: [], nextAt: 0, told: true, recent: [], burst: null, rush: null, booms: [], boomed: [], said: {}, fuel: [], fuelAt: -1e9, haste: 0, step: null, bigAt: -1e9, lastKill: -1e9, paid: [] };
   for (let i = 1; i <= c.data.WAVES[0].length; i++) for (const g of v5Wave(c, i).groups) c.grow.total += scoreOf(g.enemy, g.elite) * g.count;
   c.s.grow = { xp: 0, worn: [], held: [], slots: G.draft.slots, rerolls: G.draft.rerolls, queue: 0, draft: null, streak: { n: 0, left: 0, best: 0 }, sweep: { best: 0 }, kills: 0, bestTower: null, rush: null, climb: null };
 }
@@ -53,18 +57,40 @@ function levelUps(c) {
     const stage = stageAt(h.level), evolved = stage > h.stage;
     h.stage = stage;
     c.emit('heroLevel', { level: h.level, stage, evolved, x: h.x, z: h.z });
-    addDraft(c, 'level');
+    stomp(c); addDraft(c, 'level');
   }
   c.s.grow.xp = share(c);
 }
+// 오르는 순간 발을 구른다: 곁의 작은 놈이 온 길로 밀려나고 잠깐 멈춘다.
+function stomp(c) {
+  const h = c.s.hero, { r, push, stun } = G.hero.stomp;
+  for (const e of c.grid.near(h.x, h.z, r, [])) {
+    if (e.hp <= 0 || !isSmall(e)) continue;
+    const m = c.mob.get(e), time = stopFor(c, e, m, stun);
+    if (time > 0) stunFor(c, e, m, time);
+    if (e.flying || !(e.d > 0)) continue;
+    const { x, z } = e, dist = Math.min(e.d, push);
+    e.d -= dist; position(e, m.route, m); c.grid.moved(e, x, z);
+    c.events.push({ type: 'knock', id: e.id, dist });
+  }
+}
 
+// 통나무로 잡은 것 (그 불길과 떨어질 때의 터짐까지). 통나무가 통나무를 부르지 않는다.
+const LOGGED = new Set(['log', 'ult', 'fire']);
 // ---- 한 마리가 쓰러졌다 (economy.js deaths) ----
 // by: m.lastBy. 초소가 잡았으면 t가 그 초소다.
 export function growKill(c, e, by, t = null) {
   const g = c.s.grow, v = c.grow, m = c.mob.get(e);
   g.kills++; v.lastKill = c.tick;
-  if (!e.boss && !m.called) { v.score += scoreOf(e.type, e.elite); levelUps(c); }
+  if (!e.boss && !m.called) {
+    const score = scoreOf(e.type, e.elite);
+    // 통나무는 그 판 점수 합의 share면 한 번 찬다. 던져서 구르는 동안은 안 찬다.
+    if (!LOGGED.has(by) && !c.s.logs.length && v.total) charge(c, score / (G.log.share * v.total));
+    v.score += score; levelUps(c);
+  }
   if (t) { best(c, t); notch(c, t); }
+  secretKill(c, e, m, by);
+  if (e.boss) burst(c, e);
   // 이어 잡기.
   const n = ++g.streak.n, step = G.streak.at.indexOf(n) + 1;
   g.streak.best = Math.max(g.streak.best, n);
@@ -106,9 +132,81 @@ function streakTick(c) {
   k.n = 0;
 }
 
+// ---- 몰려온다 (§1.1) ----
+// 부른 웨이브의 떼 (v5.js v5WaveStart). warn초 앞에 알리고, 쏟아지는 동안 s.grow.rush에 남는다.
+export function growRush(c, index) {
+  const g = v5Wave(c, index)?.groups.find(o => o.rush);
+  c.s.grow.rush = null; c.grow.rush = g ? { path: v5Road(c, g.path), enemy: g.enemy, count: g.count, at: g.delay, from: c.tick, told: 0 } : null;
+}
+function rushTick(c) {
+  const r = c.grow.rush, left = r && r.at - (c.tick - r.from) * DT;
+  if (!r || left > G.rush.warn + 1e-9) return;
+  const { path, enemy, count } = r, now = Math.max(0, left);
+  if (left < -G.rush.time) { c.s.grow.rush = c.grow.rush = null; return; }
+  if (!r.told) { r.told = 1; c.emit('rushComing', { path, enemy, count, in: now }); }
+  if (r.told === 1 && left <= 1e-9) { r.told = 2; c.emit('rushStart', { path, enemy, count }); }
+  c.s.grow.rush = { path, enemy, count, in: now };
+}
+
+// ---- 완성형의 첫 발, 갓 자란 2단 (§1.6) ----
+// 진화한 바로 뒤 (v5.js evolve). 2단의 신바람은 초소마다 한 번이다: 무르고 또 진화해도 새로 안 준다.
+export function growEvolve(c, t) {
+  const m = towerMemory(c, t);
+  m.crowd = null; m.waited = 0;
+  if (t.level === 2 && !m.spurred) { m.spurred = true; m.fresh = c.tick + ticks(G.debut.second.time); }
+}
+const fell = (c, e, by, tower) => { const m = c.mob.get(e); e.hp = 0; m.lastBy = by; m.lastTower = tower; c.deaths.push(e); };
+function debutTick(c) {
+  const D = G.debut;
+  for (const t of c.s.towers) {
+    if (t.level !== 3 || t.buildT < D.after - 1e-9 || c.v5.debuted.includes(t.form)) continue;
+    const m = towerMemory(c, t), near = c.grid.near(t.x, t.z, t.range, []).filter(e => e.hp > 0 && !(e.hidden && !e.revealed));
+    // 빈 길에 쏘면 아깝다: 떼가 들어올 때까지 아껴 두고, 들어오는 중이면 다 들어올 때까지 모은다.
+    const small = near.reduce((n, e) => n + (isSmall(e) ? 1 : 0), 0), k = m.crowd;
+    if (!k && small < Math.max(D.crowd[1], D.crowd[0] - (m.waited ?? 0))) { if (small) m.waited = (m.waited ?? 0) + DT; continue; }
+    if (k && !small) { m.crowd = null; continue; }
+    if (!k || small > k.n) { m.crowd = { n: small, at: c.tick, from: k?.from ?? c.tick }; continue; }
+    if (small === k.n && c.tick - k.at < ticks(D.settle) && c.tick - k.from < ticks(D.hold)) continue;
+    let count = 0;
+    c.v5.debuted.push(t.form); t.back = null;   // 첫 발이 나가면 무르기가 닫힌다
+    for (const e of near) {
+      if (e.hp <= 0) continue;
+      if (isSmall(e)) { fell(c, e, 'tower', t.id); count++; continue; }
+      hit(c, e, payload(c, 'debut', t.type, null, e.maxHp * (e.boss ? D.boss : D.big), towerMemory(c, t).base.dtype, true), t.x, t.z);
+      if (!e.hp) { c.mob.get(e).lastTower = t.id; count++; }
+    }
+    c.emit('debut', { towerId: t.id, form: t.form, count, x: t.x, z: t.z, r: t.range });
+  }
+}
+
+// ---- 보스의 틈과 터짐 (§4) ----
+// 체력 75%와 50%에서 한 번씩 드러눕는다. 하던 일이 있으면 끝난 뒤에, 마지막으로 내달리면 안 눕는다.
+function crackTick(c) {
+  const R = G.boss;
+  for (const hud of c.s.bosses) {
+    const e = c.enemyById.get(hud.id), m = e && c.mob.get(e);
+    if (!m || !(e.hp > 0)) continue;
+    m.cracks ??= 0;
+    while (m.cracks < R.cracks.length && e.hp <= R.cracks[m.cracks] * e.maxHp) m.crack = R.cracks[m.cracks++];
+    if (!m.crack) continue;
+    // 재주로 이미 눕혀 놓았으면 그것으로 친다 (더 길다).
+    if (m.v5?.last || (e.openT > 0 && c.tick > (m.crackTill ?? 0))) { m.crack = 0; continue; }
+    if (c.v5.ram?.id === e.id || m.v5?.perch || m.v5?.tell || m.tunnel > 0 || e.hidden || e.openT > 0) continue;
+    const left = m.crack;
+    m.crack = 0; m.crackTill = c.tick + ticks(R.open); openBoss(c, e, R.open); c.emit('bossCrack', { id: e.id, left });
+  }
+}
+// 보스가 쓰러지면 둘레의 작은 놈이 다 쓰러진다.
+function burst(c, e) {
+  const r = G.boss.burst;
+  let count = 0;
+  for (const o of c.grid.near(e.x, e.z, r, [])) if (o.hp > 0 && isSmall(o)) { fell(c, o, 'set', null); count++; }
+  c.emit('bossBurst', { x: e.x, z: e.z, r, count });
+}
+
 // ---- 한 틱 (v5.js v5Tick) ----
 export function growTick(c) {
-  sweepTick(c); streakTick(c);
+  sweepTick(c); streakTick(c); rushTick(c); secretTick(c); debutTick(c); crackTick(c);
   const s = c.s, g = s.grow, v = c.grow;
   if (s.phase === 'chapterClear') { shelve(c); return; }
   if (g.draft) { if (!v.told) { v.told = true; c.emit('draftOffer', { n: g.draft.n, why: g.draft.why }); } return; }
@@ -198,6 +296,129 @@ export function reroll(c) {
   g.rerolls--;
   g.draft = { n: d.n, why: d.why, options: hand(c, d.n, ++c.grow.rerolled, d.options.map(o => o.id)) };
   c.emit('draftOffer', { n: d.n, why: d.why, again: true });
+}
+
+// ---- 비법의 힘 (§1.3) ----
+// 세기 K: 비법을 처음 고르는 레벨 2에서 base. 겹의 숫자는 secrets.js v에 있다.
+const power = c => G.secret.base + G.secret.step * Math.max(0, c.s.hero.level - 2);
+const valueOf = (c, id) => { const rank = secret(c, id); return rank ? SECRETS[id].v[rank - 1] : null; };
+// 비법 하나가 tell초에 한 번만 알린다.
+function say(c, id, x, z, r, hits, more = null) {
+  const v = c.grow;
+  if (c.tick - (v.said[id] ?? -1e9) < ticks(G.secret.tell)) return;
+  v.said[id] = c.tick; c.emit('secret', { id, x, z, r, hits, ...more });
+}
+// 비법이 e에게 주는 피해. 정예는 K의 elite배까지, 보스는 한 번에 체력의 boss까지. 상성도 갑옷도 안 거친다 (초소도 대장도 아니다).
+function burn(c, e, k, dtype, x, z) {
+  const K = power(c), cap = e.boss ? G.secret.boss * e.maxHp : e.elite ? G.secret.elite * K : Infinity;
+  hit(c, e, { ...payload(c, 'secret', 'secret', null, Math.min(K * k, cap), dtype, true, 'secret'), most: cap }, x, z);
+}
+// 터질 자리를 적어 둔다: 다음 틱에 터진다. gen: 비법이 비법을 부른 수. chain을 넘으면 안 터진다.
+function boom(c, id, x, z, r, k, gen, sky = true) { if (gen <= G.secret.chain) c.grow.booms.push({ id, x, z, r, k, gen, sky }); }
+function booms(c) {
+  const v = c.grow, now = v.booms;
+  while (v.boomed.length && c.tick - v.boomed[0] >= ticks(1)) v.boomed.shift();
+  if (!now.length) return;
+  v.booms = [];
+  for (const q of now) {
+    if (v.boomed.length >= G.secret.perSecond) return;
+    v.boomed.push(c.tick);
+    const near = c.grid.near(q.x, q.z, q.r, []).filter(e => e.hp > 0 && !e.high && (q.sky || !e.flying));
+    for (const e of near) { burn(c, e, q.k, 'blast', q.x, q.z); if (!e.hp) c.mob.get(e).gen = q.gen; }
+    say(c, q.id, q.x, q.z, q.r, near.length);
+  }
+}
+// 한 마리가 쓰러졌을 때 불리는 것들.
+function secretKill(c, e, m, by) {
+  const v = c.grow, gen = by === 'secret' && m.gen !== undefined ? m.gen + 1 : 0, small = isSmall(e);
+  const sack = valueOf(c, 'popsack'), glass = valueOf(c, 'shatter'), bird = valueOf(c, 'birdfall'), zeal = valueOf(c, 'momentum');
+  if (sack && small && e.id % sack.one === 0) boom(c, 'popsack', e.x, e.z, sack.r, sack.k, gen);
+  if (glass && (e.slow > 0 || m.slows.length) && e.id % glass.one === 0) boom(c, 'shatter', e.x, e.z, glass.r, glass.k, gen);
+  if (bird && e.flying && !e.boss) boom(c, 'birdfall', e.x, e.z, bird.r, bird.k, gen, false);
+  if (zeal && c.s.grow.kills % zeal.kills === 0) { v.haste = c.tick + ticks(zeal.time); say(c, 'momentum', e.x, e.z, 0, 0); }
+  if (secret(c, 'fuel') && !LOGGED.has(by)) v.fuel.push(c.tick);
+}
+function secretTick(c) {
+  const v = c.grow, s = c.s, h = s.hero;
+  booms(c);
+  // 땔감 줍기: 한 번에(싹쓸이와 같은 틈) at 넘게.
+  const wood = valueOf(c, 'fuel');
+  if (wood) {
+    while (v.fuel.length && c.tick - v.fuel[0] >= ticks(G.sweep.window)) v.fuel.shift();
+    if (v.fuel.length >= wood.at && c.tick - v.fuelAt >= ticks(wood.gap) && !h.casting && !s.logs.length) { v.fuelAt = c.tick; const hits = v.fuel.length; v.fuel.length = 0; charge(c, wood.charge); say(c, 'fuel', h.x, h.z, 0, hits); }
+  }
+  // 꿀 발자국: 발자국 하나만큼 뛸 때마다 하나, 한꺼번에 max까지.
+  const foot = valueOf(c, 'sticky');
+  if (foot && s.phase !== 'chapterClear') {
+    v.step ??= { x: h.x, z: h.z };
+    if (h.moving && dist2(h, v.step) >= foot.r ** 2) {
+      v.step = { x: h.x, z: h.z };
+      const old = s.pools.filter(q => q.trail && !q.jam);
+      if (old.length >= foot.max) s.pools.splice(s.pools.indexOf(old[0]), 1);
+      s.pools.push({ id: newId(c), x: h.x, z: h.z, r: foot.r, t: foot.time, dur: foot.time, trail: true });
+      say(c, 'sticky', h.x, h.z, foot.r, 0);
+    }
+  }
+  // 끓는 꿀: 반 초마다 꿀에 든 놈마다 한 번 (꿀이 겹쳐도 한 번).
+  const hot = valueOf(c, 'boil');
+  if (hot && c.tick % ticks(0.5) === 0 && s.pools.length) {
+    const done = new Set();
+    for (const q of s.pools) for (const e of c.grid.near(q.x, q.z, q.r, [])) if (e.hp > 0 && !e.flying && !(e.hidden && !e.revealed) && !done.has(e.id)) { done.add(e.id); burn(c, e, hot.k * 0.5, 'fire', q.x, q.z); }
+    if (done.size) say(c, 'boil', s.pools[0].x, s.pools[0].z, s.pools[0].r, done.size);
+  }
+}
+// 초소가 쏘는 빠르기의 배수 (combat.js actTower): 대장의 받침, 바쁜 손 둘째 겹, 신바람, 갓 자란 2단.
+export function growSpeed(c, t, m) {
+  const boost = c.s.hero.boost, held = boost === t.id || boost !== null && SECRETS.throw.v[secret(c, 'throw') - 1]?.lend && linkedTowers(c, t.plotId).some(o => o.id === boost);
+  return (held ? 1 + c.rules.v5.boost : 1) * (c.grow.haste > c.tick ? SECRETS.momentum.v[0].haste : 1) * (m.fresh > c.tick ? G.debut.second.haste : 1);
+}
+// 이어쏘기: every번 쏠 때마다 이은 초소가 돌아가며 하나씩 덤으로 쏜다. 한 초소는 gap초에 한 번만 받고, 받은 발은 안 센다.
+export function growShot(c, t, m) {
+  const v = valueOf(c, 'relay');
+  if (!v || (m.shots = (m.shots ?? 0) + 1) < v.every) return;
+  const kin = linkedTowers(c, t.plotId).filter(o => !o.stunned && !o.disabled && !(c.tick - (towerMemory(c, o).giftAt ?? -1e9) < ticks(v.gap)));
+  if (!kin.length) return;   // 받을 초소가 생기면 바로 준다
+  m.shots = 0;
+  const o = kin[m.turn = (m.turn ?? -1) + 1 < kin.length ? (m.turn ?? -1) + 1 : 0], om = towerMemory(c, o);
+  om.gift = true; om.giftAt = c.tick;
+  say(c, 'relay', o.x, o.z, 0, 0, { from: t.id, to: o.id });
+}
+// 뜨거운 김: 젖은 놈이 불(통나무 불, 불통, 끓는 꿀)이나 거울 빛에 닿으면 터진다. 한 놈은 gap초에 한 번.
+export function growSteam(c, e, m, p) {
+  if (p.dtype === 'elec' && secret(c, 'static')) m.jar = c.tick + ticks(SECRETS.static.v[0].time);
+  if (!e.wet || (p.dtype !== 'fire' && p.dtype !== 'beam')) return;
+  const v = valueOf(c, 'steam');
+  if (!v || c.tick < (m.steam ?? 0)) return;
+  m.steam = c.tick + ticks(v.gap); boom(c, 'steam', e.x, e.z, v.r, v.k, 0);
+}
+// 정전기: 번개 맞은 놈이 폭발에 더 받는 몫.
+export const jarred = (c, m, p) => p.dtype === 'blast' && m.jar > c.tick ? valueOf(c, 'static')?.more ?? 0 : 0;
+// 꿀단지 두 개: 둘째가 떨어질 곳 { x, z, r } 또는 null. 첫 자리에서 apart 밖, 던질 수 있는 거리 안에서 제일 몰린 곳.
+export function twoPots(c, x, z, r) {
+  const v = valueOf(c, 'twopots'), h = c.s.hero;
+  if (!v) return null;
+  const wide = r * Math.sqrt(v.area);
+  let best = null, most = 0;
+  for (const e of c.grid.near(h.x, h.z, HONEY.reach, [])) {
+    if (e.hp <= 0) continue;
+    const at = roadSpot(c, e.x, e.z);
+    if (dist2(at, { x, z }) <= v.apart ** 2) continue;
+    const n = c.grid.count(at.x, at.z, wide, o => o.hp > 0);
+    if (n > most || (n === most && best && e.id < best.id)) { most = n; best = { id: e.id, x: at.x, z: at.z }; }
+  }
+  if (!best) return null;
+  say(c, 'twopots', best.x, best.z, wide, most);
+  return { x: best.x, z: best.z, r: wide };
+}
+export const stepSlow = e => isSmall(e) ? 1 : SECRETS.sticky.v[0].big;
+// 끈끈한 덫: 덫이 터진 자리의 꿀.
+export function trapJam(c, q) {
+  const v = valueOf(c, 'trapjam');
+  if (!v) return;
+  const old = c.s.pools.filter(o => o.jam);
+  if (old.length >= SECRETS.sticky.v[0].max) c.s.pools.splice(c.s.pools.indexOf(old[0]), 1);
+  c.s.pools.push({ id: newId(c), x: q.x, z: q.z, r: v.r, t: v.time, dur: v.time, trail: true, jam: true });
+  say(c, 'trapjam', q.x, q.z, v.r, 0);
 }
 
 // ---- 덧대기 (§1.5) ----

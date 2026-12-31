@@ -6,8 +6,8 @@ import { MAT, FORGE, group, sweep, TAU } from './geo.js';
 
 export const C = Object.freeze({
   stone: '#918c85', stoneDark: '#77726c', stoneLight: '#bdb5a6', stoneDeep: '#5a5655',
-  raw: '#a27d59', rawDark: '#72594a', rawPale: '#c19c72', oak: '#8b6d55', oakDark: '#69564a',
-  iron: '#7b858f', ironDark: '#5b626d', steel: '#b3bcc4', brass: '#c79a4c', bronze: '#a67f56', copper: '#a9775a',
+  raw: '#b08a62', rawDark: '#7d6250', rawPale: '#cda87b', oak: '#9a785c', oakDark: '#78614f',
+  iron: '#8a949e', ironDark: '#69727e', steel: '#c2cbd3', brass: '#c79a4c', bronze: '#a67f56', copper: '#a9775a',
   rope: '#c4ab7c', bone: '#e2d6bb', straw: '#c9a660', hollow: '#1e1a22',
 });
 // The one cloth of a family, and the tone of its trim.

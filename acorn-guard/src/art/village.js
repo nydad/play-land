@@ -6,7 +6,7 @@ import { group,joint,oval,rod,profile,hoop,sweep,box,leaf,piece,sides,TAU,bake,s
 import { acorn,cutout,cloth,stamp } from './details.js';
 import { acornBasket,stoneRing,stripedAwning,lantern } from './tower-details.js';
 
-function archedSlab(p,color,w,straight,depth,bevel) {
+export function archedSlab(p,color,w,straight,depth,bevel) {
   const s=new THREE.Shape();
   s.moveTo(-w,0); s.lineTo(w,0); s.lineTo(w,straight);
   s.absarc(0,straight,w,0,Math.PI,false);
@@ -36,7 +36,7 @@ export function windowRound(p,x,y,z,r) {
   return win;
 }
 // Lift the trunk's bottom perimeter around each doorway to form four real openings.
-function hollowOak(p) {
+export function hollowOak(p) {
   const positions=[],indices=[],colors=[], shade=new THREE.Color();
   const n=96;
   for(let i=0;i<=n;i++){
@@ -95,7 +95,7 @@ function mushroomRoof(house) {
   cutout(leafBed,'#efaa36',[[0,-.31],[-.12,-.17],[-.39,-.12],[-.30,-.04],[-.46,.17],[-.24,.14],[-.28,.34],[-.09,.23],[0,.52],[.09,.25],[.28,.36],[.24,.12],[.46,.20],[.31,-.05],[.38,-.12],[.12,-.16]],.028);
   rod(leafBed,P.woodLight,[0,-.43,.021],[0,.28,.026],.025,.010,6);
 }
-function storedAcorn(p,x,y,z,r,tilt,lit=false) {
+export function storedAcorn(p,x,y,z,r,tilt,lit=false) {
   const nut=acorn(p,x,y,z,r);
   nut.rotation.set(.32+.45*Math.cos(x*8+tilt),x*1.2,tilt);
   nut.children[0].material=lit?MAT.litNut:MAT.nut;

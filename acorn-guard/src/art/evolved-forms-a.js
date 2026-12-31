@@ -47,15 +47,17 @@ export const sling = {
     const h = swivel(.74);
     drum(h, C.iron, 0, -.06, 0, [[.24, 0], [.24, .1], [.14, .16]], 6, { mat: I });
     // Held canted, as a marksman holds it: from above the whole bow shows.
-    const lean = spun(h, 0, .42, 0, 0, 0, .72), g = group(lean);
+    const lean = spun(h, 0, .46, 0, 0, 0, .95), g = group(lean);
     g.rotation.z = Math.PI / 2;
-    bow(g, C.raw, { span: 1.2, z: .56, back: .78, w: .12, d: .12, nock: null, rise: 0, tip: C.bone });
+    bow(g, C.rawPale, { span: 1.32, z: .6, back: .74, w: .17, d: .13, nock: null, rise: 0, tip: C.bone });
+    for (const s of sides) for (const k of [.3, .62]) block(spun(g, s * 1.32 * k, .02, .68 - k * .42, s * k * .5), hue, 0, 0, 0, .13, .22, .3, { bevel: .03 });
     block(lean, C.oakDark, 0, 0, .14, .15, .17, 1.35, { bevel: .03 });
     block(lean, C.iron, 0, 0, .6, .2, .42, .16, { mat: I, bevel: .03 });
     band(lean, C.rope, 0, 0, .3, .11, .03, 6).rotation.x = Math.PI / 2;
     const b = parts.band = joint(lean, 'band', 0, 0, -.12);
-    for (const s of sides) pole(b, C.bone, [0, s * 1.18, -.1], [0, 0, -.42], .016, .016, 3);
-    arrow(b, .1, 0, -.42, 1.4, .03, C.steel);
+    for (const s of sides) pole(b, '#f2e8d0', [0, s * 1.3, -.02], [0, 0, -.5], .022, .022, 3);
+    arrow(b, .12, 0, -.5, 1.62, .042, C.steel);
+    for (const s of sides) plate(spun(b, .12 + s * .05, 0, -.42, s * Math.PI / 2, 0, 0), hue, [[-.02, 0], [.26, 0], [.34, .15], [.06, .15]], .03, { bevel: .008 });
     tip(0, .52, 1.05);
   },
   // Stage 3, tall: a watch spire under one enormous lance.
@@ -251,12 +253,13 @@ export const trap = {
     pole(h, C.steel, [-.36, .86, 0], [.36, .86, 0], .055, .055, 6, I);
     const arm = parts.arm = joint(h, 'arm', 0, .86, 0);
     const g = group(arm); g.rotation.x = .5;
-    block(g, C.raw, 0, .44, 0, .17, 1.72, .16, { top: [.7, .7], bevel: .03 });
+    block(g, C.rawPale, 0, .44, 0, .24, 1.72, .22, { top: [.74, .74], bevel: .04 });
     band(g, C.iron, 0, .1, 0, .13, .035, 4, { mat: I, turn: TAU / 8, tall: 1.6 });
     band(g, C.iron, 0, .8, 0, .12, .03, 4, { mat: I, turn: TAU / 8, tall: 1.6 });
-    drum(g, C.stoneDark, 0, -.86, 0, [[.16, 0], [.32, .12, C.stone], [.34, .36, C.stone], [.24, .52, C.stoneLight], [.1, .54]], 7, { mat: S });
-    // The fork that gets under a shell.
-    for (const s of sides) limb(g, C.iron, [[0, 1.2, 0, .07, .06], [s * .22, 1.36, .02, .06, .06], [s * .26, 1.62, .1, .045, .05], [s * .22, 1.82, .26, .01, .01]], 4, [1, 0, 0], I);
+    drum(g, C.stoneDark, 0, -.86, 0, [[.2, -.04], [.42, .12, C.stone], [.44, .38, C.stoneLight], [.3, .56, C.stoneLight], [.12, .58]], 7, { mat: S });
+    // The fork that gets under a shell: a steel yoke as broad as the footing, its cloth tied under it.
+    block(g, C.iron, 0, 1.24, 0, .5, .16, .24, { mat: I, bevel: .04 }); band(g, hue, 0, 1.04, 0, .17, .07, 6, { tall: 1.5 });
+    for (const s of sides) limb(g, C.steel, [[s * .12, 1.24, 0, .12, .1], [s * .46, 1.4, .02, .12, .1], [s * .56, 1.72, .12, .09, .09], [s * .42, 2.06, .34, .01, .01]], 5, [1, 0, 0], I);
     tip(0, 1.7, .9);
   },
   // Stage 3, tall: a gallows of a trebuchet, claw up, its counterweight a millstone.
@@ -277,13 +280,14 @@ export const trap = {
     block(g, C.oak, 0, .3, 0, .22, 2.3, .2, { top: [.6, .6], bevel: .04 });
     for (const y of [-.35, .22, .7, 1.1]) block(g, C.iron, 0, y, 0, .27 - y * .05, .1, .25 - y * .05, { mat: I, bevel: .02 });
     const w = spun(g, -.19, -.82, 0, 0, 0, -Math.PI / 2);
-    drum(w, C.stoneDark, 0, 0, 0, [[.36, 0], [.42, .04, C.stone], [.42, .34, C.stone], [.36, .38, C.stoneLight], [.14, .38], [.14, .42, C.iron]], 10, { mat: S });
-    for (const s of sides) { const q = spun(g, s * .2, -.82, 0, 0, 0, -s * Math.PI / 2); ringOf(5, .25, (x, z, t) => block(spun(q, x, .015, z, t), '#a5ffbe', 0, 0, 0, .06, .03, .15, { mat: glow, bevel: .008 })); }
+    drum(w, C.stoneDark, 0, 0, 0, [[.44, 0], [.5, .04, C.stone], [.5, .34, C.stoneLight], [.44, .38, C.stoneLight], [.16, .38], [.16, .42, C.iron]], 10, { mat: S });
+    for (const s of sides) { const q = spun(g, s * .2, -.82, 0, 0, 0, -s * Math.PI / 2); ringOf(5, .31, (x, z, t) => block(spun(q, x, .015, z, t), '#a5ffbe', 0, 0, 0, .06, .03, .15, { mat: glow, bevel: .008 })); }
     // The claw: three talons round a palm.
     drum(g, C.iron, 0, 1.4, 0, [[.1, 0], [.18, .1], [.14, .2]], 6, { mat: I });
     for (let i = 0; i < 3; i++) {
       const q = spun(g, 0, 1.52, 0, i * TAU / 3 + Math.PI / 3);
-      limb(q, C.steel, [[0, 0, .06, .075, .07], [0, .2, .32, .07, .07], [0, .5, .4, .055, .06], [0, .78, .24, .008, .008]], 4, [1, 0, 0], I);
+      limb(q, C.steel, [[0, -.04, .06, .13, .1], [0, .16, .46, .13, .11], [0, .5, .58, .1, .09], [0, .84, .3, .01, .01]], 5, [1, 0, 0], I);
+      block(q, '#a5ffbe', 0, .2, .57, .06, .2, .05, { mat: glow, bevel: .012 }).rotation.x = .4;
     }
     tip(0, 2.6, .9);
   },

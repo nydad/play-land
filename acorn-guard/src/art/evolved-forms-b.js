@@ -95,9 +95,12 @@ export const hive = {
 
 const CAP = '#7a6c98', CAP_DARK = '#5a506f', GILL = '#c9a9b8', STEM = '#cdbb9e';
 // A hard-edged cap: skirt, gills, and a crown drawn in.
+const FOLD = '#cdb9dd';
 function cap(p, x, y, z, r, h, c = CAP, { sides: n = 9, lean = [0, 0], tip = .12 } = {}) {
   const g = spun(p, x, y, z, .3, lean[0], lean[1]);
   drum(g, c, 0, 0, 0, [[r * .2, .05 * h, GILL], [r * .84, -.04 * h, GILL], [r, -.1 * h, lift(c, 1.35)], [r * .98, .06 * h, lift(c, 1.35)], [r * .74, .42 * h, c], [r * .4, .74 * h, c], [r * tip, h, lift(c, 1.2)]], n, { mat: W });
+  // Three pale folds down the cap where the old one had white spots (docs/V5-DIRECTION.md E11).
+  for (let i = 0; i < 3; i++) limb(spun(g, 0, 0, 0, .5 + i * TAU / 3 + r), FOLD, [[0, .8 * h, r * .36, r * .03, r * .03], [0, .47 * h, r * .74, r * .075, r * .05], [0, .1 * h, r * .99, r * .05, r * .04]], 4);
   return g;
 }
 export const shroom = {
@@ -138,9 +141,9 @@ export const shroom = {
     for (const [y, r] of [[.3, .5], [1.26, .3]]) ringOf(6, r, (x, z, t) => drum(h, '#d9b0ff', x, y - .1, z, [[.0, -.05], [.05, .02], [.0, .1]], 5, { mat: glow }), .3);
     pole(h, C.copper, [0, 1.75, 0], [0, 2.1, 0], .055, .045, 6, I);
     // The fork: a bolt that has already struck and stayed.
-    const fork = group(h, 0, 2.04, 0); fork.scale.setScalar(1.25); fork.rotation.x = -.25;
-    plate(fork, C.copper, [[-.06, -.06], [.06, -.06], [.09, .12], [.36, .2], [.3, .38], [.44, .42], [.34, .78], [.3, .5], [.17, .46], [.2, .32], [.07, .28], [.07, .62], [0, 1.02], [-.07, .62], [-.07, .28], [-.2, .32], [-.17, .46], [-.3, .5], [-.34, .78], [-.44, .42], [-.3, .38], [-.36, .2], [-.09, .12]], .1, { mat: I, bevel: .02 });
-    drum(fork, '#d9b0ff', 0, .06, 0, [[.0, -.16], [.15, 0], [.0, .16]], 6, { mat: glow });
+    const fork = group(h, 0, 2.04, 0); fork.scale.setScalar(1.4); fork.rotation.x = -.42;
+    plate(fork, C.brass, [[-.06, -.06], [.06, -.06], [.09, .12], [.36, .2], [.3, .38], [.44, .42], [.34, .78], [.3, .5], [.17, .46], [.2, .32], [.07, .28], [.07, .62], [0, 1.02], [-.07, .62], [-.07, .28], [-.2, .32], [-.17, .46], [-.3, .5], [-.34, .78], [-.44, .42], [-.3, .38], [-.36, .2], [-.09, .12]], .1, { mat: I, bevel: .02 });
+    drum(fork, '#d9b0ff', 0, .08, .04, [[.0, -.2], [.2, 0], [.0, .22]], 6, { mat: glow });
     tip(0, 2.9, -.1);
   },
   // A cap wound with copper, holding one charge.
@@ -332,9 +335,9 @@ export const dandelion = {
     limb(stem, C.raw, [[0, .06, -.5, .06, .06], [0, .3, .1, .065, .065], [0, .72, .42, .05, .05]], 5);
     const g = parts.globe = joint(stem, 'globe', 0, 1.06, .56);
     const q = spun(g, 0, 0, 0, 0, -.5);
-    hoopUp(q, C.iron, .52, .05, 13, I);
-    web(q, .5, 8, [.36, .7], .34, C.rope);
-    ringOf(8, .52, (x, y, t) => { const m = spun(q, x, y, 0, 0, 0, -t); drum(m, C.stoneLight, 0, .06, 0, [[.03, 0], [.06, .05], [.03, .1]], 5, { mat: S }); });
+    hoopUp(q, C.steel, .66, .085, 13, I); hoopUp(group(q, 0, 0, -.04), hue, .62, .05, 13);
+    web(q, .63, 8, [.36, .7], .36, '#e9dcb8', .024);
+    ringOf(8, .68, (x, y, t) => { const m = spun(q, x, y, 0, 0, 0, -t); drum(m, C.stoneLight, 0, .06, 0, [[.03, 0], [.06, .05], [.03, .1]], 5, { mat: S }); });
     tip(0, 1.1, .6);
   },
   // Stage 3, wide: a web spread on five masts, one bright knot in the middle.
@@ -361,11 +364,11 @@ export const dandelion = {
     tip(0, 1.1, .1);
   },
 };
-function web(p, r, n, rings, depth, c) {
+function web(p, r, n, rings, depth, c, w = .012) {
   const pt = (k, i) => { const t = i * TAU / n; return [r * k * Math.sin(t), r * k * Math.cos(t), -depth * (1 - k * k)]; };
   for (let i = 0; i < n; i++) {
-    pole(p, c, pt(1, i), pt(rings[0], i), .012, .012, 3); pole(p, c, pt(rings[0], i), [0, 0, -depth], .012, .012, 3);
-    for (const k of rings) pole(p, c, pt(k, i), pt(k, i + 1), .012, .012, 3);
+    pole(p, c, pt(1, i), pt(rings[0], i), w, w, 3); pole(p, c, pt(rings[0], i), [0, 0, -depth], w, w, 3);
+    for (const k of rings) pole(p, c, pt(k, i), pt(k, i + 1), w, w, 3);
   }
 }
 
@@ -446,7 +449,7 @@ export const scarecrow = {
     limb(b, C.oakDark, [[-.92, 1.36, 0, .07, .06], [-.5, 1.22, 0, .1, .09], [0, 1.18, 0, .1, .09], [.5, 1.22, 0, .1, .09], [.92, 1.36, 0, .07, .06]], 5, [0, 1, 0]);
     block(b, C.oak, 0, .96, 0, 1.12, .09, .1);
     const c = parts.chimes = joint(b, 'chimes', 0, .94, 0);
-    for (let i = 0; i < 5; i++) { const x = (i - 2) * .19, k = [.42, .56, .7, .52, .38][i]; pole(c, C.rope, [x, 0, 0], [x, -.1, 0], .01, .01, 3); spool(c, C.steel, [x, -.1, 0], [x, -.1 - k, 0], [[.055, 0], [.06, .05, C.brass], [.05, .07], [.05, k]], 6, { mat: I, foot: true }); }
+    for (let i = 0; i < 5; i++) { const x = (i - 2) * .19, k = [.42, .56, .7, .52, .38][i]; pole(c, C.rope, [x, 0, 0], [x, -.1, 0], .01, .01, 3); spool(c, i % 2 ? '#d8ad5c' : '#e6c27a', [x, -.1, 0], [x, -.1 - k, 0], [[.07, 0], [.085, .05, C.bronze], [.07, .08], [.075, k]], 6, { mat: I, foot: true }); }
     tip(0, .9, .2);
   },
   // Stage 3, tall: a bell under a horned roof.

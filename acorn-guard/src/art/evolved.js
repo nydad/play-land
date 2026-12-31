@@ -25,7 +25,7 @@ export function evolvedKey(family, form, level) {
 
 const isLit = m => m === MAT.amber || m === MAT.spark || Object.values(GLOW).includes(m);
 // Ground dirt and shade painted into the lowest half metre: the footing sits in the field instead of on it.
-function weather(root) {
+export function weather(root) {
   root.updateMatrixWorld(true);
   root.traverse(o => {
     if (!o.isMesh || isLit(o.material)) return;
@@ -67,6 +67,8 @@ function build(family, key, rigidParts) {
   return { root, parts };
 }
 
+// The v5 towers stand an eighth larger than they were cut (docs/V5-DIRECTION.md E11). Here and not in the view, so nothing else has to know.
+export const EVOLVED_GROW = 1.12;
 const FALL = 80 * Math.PI / 180;
 const TALL_FALL = new Set(['chime', 'belfry', 'twin']);
 export function makeEvolved(family, form = null, level = 1, rigidParts = false) {
@@ -104,7 +106,7 @@ export function makeEvolved(family, form = null, level = 1, rigidParts = false) 
     const kick = Math.max(0, 1 - fireT / .2) ** 2, idle = disabled || stunned ? 0 : 1, warm = Math.min(4, heat);
     const gust = Math.sin(clock * 2.1 - .51 * root.position.x - .32 * root.position.z);
     const e = evolvePose(evolveT);
-    model.scale.set(e.wide, e.squash, e.wide);
+    model.scale.set(e.wide * EVOLVED_GROW, e.squash * EVOLVED_GROW, e.wide * EVOLVED_GROW);
     parts.head.position.y = headY + e.rise;
     parts.head.rotation.y = yaw + e.turn;
     frame.rotation.z = disabled ? .22 : stunned ? .055 * Math.sin(clock * 12) : 0;

@@ -9,6 +9,10 @@ export const SMALL = new Set(Object.keys(V5_GROW.small.hp));
 const noise = (id, k) => { const v = Math.sin(id * k) * 43758.5453; return v - Math.floor(v) - 0.5; };
 export const hordeLane = id => Math.max(-1, Math.min(1, ((id * 0.61803398875 % 1) - 0.5) * 1.7 + noise(id, 12.9898) * 0.5)) * V5_GROW.horde.side;
 export const hordeAlong = id => noise(id, 78.233) * 1.2;
+// 떼 안에서 한 마리씩 갈리게: 털의 밝기를 id로 다섯 단. 다섯째 판의 길은 족제비와 같은 색이라 족제비를 더 짙은 밤색으로 민다.
+const COATS = [1, 0.95, 0.89, 0.83, 0.77], hex = (r, g, b) => (Math.round(r * 255) << 16) | (Math.round(g * 255) << 8) | Math.round(b * 255);
+const PLAIN = COATS.map(k => hex(k, k, k)), CHESTNUT = COATS.map(k => hex(k * 0.86, k * 0.66, k * 0.54));
+export const coatOf = (e, stage) => (stage === 5 && e.type === 'weasel' ? CHESTNUT : PLAIN)[(e.id * 7 >>> 0) % 5];
 // 이 숫자를 보일까: 60보다 큰 것과 왕관, 보스만.
 export const showsNumber = (value, elite, boss) => !!boss || !!elite || value >= V.numberMin;
 

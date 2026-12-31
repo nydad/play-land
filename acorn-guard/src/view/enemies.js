@@ -8,7 +8,7 @@ import { FEEL } from './feel.js';
 import { HIT_TIME, hitPose, fidget } from './animal-fx.js';
 import { armourCut, shredLevel, groundedLift } from './status-cues.js';
 import { LeakRunners } from './leak-runners.js';
-import { SMALL, hordeAlong, hordeLane, tossAt } from './crowd.js';
+import { SMALL, coatOf, hordeAlong, hordeLane, tossAt } from './crowd.js';
 import { V5_GROW } from '../data/v5/grow.js';
 import { mergeAt } from '../sim/world.js';
 import { SOIL, SNOW, sacColor } from './guest-looks.js';
@@ -581,8 +581,8 @@ export class Enemies {
     return layer;
   }
   // tier: the animal's colour tier (v2.1), recoloured in the fur shader (TIER_COATS).
-  body(layer, matrix, flash = 0, tint = 0, tier = 0) {
-    const i = layer.add(matrix),
+  body(layer, matrix, flash = 0, tint = 0, tier = 0, coat = 0xffffff) {
+    const i = layer.add(matrix, coat),
       attr = layer.mesh.geometry.attributes;
     attr.aHit.setXYZ(i, flash, tint, tier);
   }
@@ -722,7 +722,11 @@ export class Enemies {
       const push = this.pushed.size ? this.pushed.get(e.id) ?? 0 : 0;
       const x = e.x + offset * e.hitX / norm + lateral*Math.cos(e.yaw) + (along + push)*Math.sin(e.yaw);
       const z = e.z + offset * e.hitZ / norm - lateral*Math.sin(e.yaw) + (along + push)*Math.cos(e.yaw);
-      this.fx.mark(x, ground + 0.037, z, e.size * size * 1.2, 0x33213c, e.flying ? 0.31 : 0.53, 0);
+      // 5.1.0: in a horde the road under each body is darker and wider, so the bodies part from it and from each other (view/crowd.js coatOf); who wears a
+      // crown or runs with a sack stands on a bright ring.
+      const packed = small && s.enemies.length > NO_BARS;
+      this.fx.mark(x, ground + 0.037, z, e.size * size * (packed && !e.flying ? 1.55 : 1.2), 0x33213c, e.flying ? 0.31 : packed ? 0.62 : 0.53, 0);
+      if (this.v5 && !boss && !e.hidden && (e.elite || e.home)) this.fx.mark(x, ground + 0.05, z, e.size * size * 1.7 + 0.12, e.home ? 0xff8a5c : 0xffd45a, 0.95, 0.72);
       // 3.7.0 제비: the shadow darkens and grows through the warning, so a player sees where the bird will skim the road.
       if (e.dipWarn === true || e.dipped === true) {
         const w = dipWarnOf(e);
@@ -762,7 +766,7 @@ export class Enemies {
       // v3.1.6 그림자: a blurred body shimmers pale violet (tint 8) and cannot be aimed at.
       const blur = e.blur === true;
       const flash = Math.max(Math.max(0, 1 - hitAge / FEEL.flash), angry ? 0.08 + 0.06 * Math.sin(t * 15 + e.id) : 0,
-        blur ? 0.2 + 0.12 * Math.sin(t * 24 + e.id) : 0) * this.feel.flash;
+        blur ? 0.2 + 0.12 * Math.sin(t * 24 + e.id) : 0) * this.feel.flash + (this.v5 && (e.elite || e.home) ? 0.14 : 0);
       const type = variant(e, t),
         layer = this.model(type);
       // Respect the gameplay radius, including elite size; artist radii include tails and wings.
@@ -847,7 +851,7 @@ export class Enemies {
       const drawn = place(x, y, z, sx, sy, sz, (held ? e.yaw + held.yaw : e.yaw) + turn, rx, rz);
       // 청개구리: the sac rides the body's own pose (its hop, squash and lean), so keep that pose.
       if (e.tint !== undefined) this.frame.copy(drawn);
-      this.body(layer, drawn, flash, tint, e.hidden ? 0 : e.tier ?? 0);
+      this.body(layer, drawn, flash, tint, e.hidden ? 0 : e.tier ?? 0, small && !e.home ? coatOf(e, s.stage5) : 0xffffff);
       if (e.ball > 0) this.snowball(e, x, ground, z, scale, layer.radius, flash);
       else if (e.tint !== undefined) this.sac(e, x, y, z, scale, flash, ground);
       else if (e.winded !== undefined && emit) this.breath(e, x, y, z, ground, scale, tick);

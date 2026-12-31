@@ -216,10 +216,13 @@ export class GrowView {
     if (!t) return;
     // sim의 한 방은 초소에서 사거리 끝까지 간다: 고리가 달려가며 놈들을 밖으로 날리고, 떼가 뭉친 두세 곳에 제 모양이 떨어진다.
     const r = Math.max(2.4, e.r || t.range || 5), y = this.siege.top(t), foot = this.ground(t.x, t.z) + 0.08, top = y + 2.6, family = V5_FORMS[e.form ?? t.form]?.family ?? t.type, tint = SHOT[family] ?? BRASS;
+    // 사거리 안이 비었으면 들판에서 제일 뭉친 곳으로 날아간다 (e.far): 고리는 거기서 번지고, 초소는 쏘아 올린다.
+    const at = e.far ? { x: e.x, z: e.z } : t, low = e.far ? this.ground(at.x, at.z) + 0.08 : foot;
     fx.transient('flash', t.x, top, t.z, 3, tint, 0.22); fx.transient('impact', t.x, top, t.z, 2.6, tint, 0.2); fx.ring(t.x, t.z, 2.4, tint, 0.3, 0.86, y);
-    this.blows.push({ x: t.x, z: t.z, r, y: foot, age: 0, step: 0 }); fx.ring(t.x, t.z, r, tint, 0.5, 0.95, foot);
-    siege.enemies.burst(t.x, t.z, r); if (e.count > 0) siege.numbers?.hush(t.x, t.z, r, 1.2);
-    for (const [i, m] of masses(siege.enemies.standing(t.x, t.z, r), 3).entries()) siege.after(0.05 + 0.09 * i, () => {
+    if (e.far) { fx.transient('pillar', t.x, y, t.z, 1.2, tint, 0.45); fx.transient('impact', at.x, low + 1.4, at.z, 4, tint, 0.24); }
+    this.blows.push({ x: at.x, z: at.z, r, y: low, age: 0, step: 0 }); fx.ring(at.x, at.z, r, tint, 0.5, 0.95, low);
+    siege.enemies.burst(at.x, at.z, r); if (e.count > 0) siege.numbers?.hush(at.x, at.z, r, 1.2);
+    for (const [i, m] of masses(siege.enemies.standing(at.x, at.z, r), 3).entries()) siege.after(0.05 + 0.09 * i, () => {
       const g = this.ground(m.x, m.z);
       siege.demo({ id: t.id, family, form: t.form, x: m.x, z: m.z }, s);
       fx.transient('impact', m.x, g + 1.2, m.z, i ? 2.4 : 3.2, 0xffdf94, 0.24); fx.transient('scorch', m.x, g + 0.03, m.z, 1.9, 0x4a3022, 2.6);

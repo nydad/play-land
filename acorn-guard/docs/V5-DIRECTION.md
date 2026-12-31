@@ -428,3 +428,36 @@ V5.md §6의 문은 그대로 두고 위를 더한다.
 **성능** (look): `bench-player.mjs phone` 앞뒤, 5판 6웨이브. 놀 때 드로우 64 아래, 메인 스레드 p50 +1ms 안, p95는 재는 오차 안.
 
 **아직 모르는 것.** 실제 폰에서 프레임·소리 크기·진동을 잰 적이 없다. 한 대에서 재기 전에는 AAA라고 부르지 않는다. 체력은 A1·A3·A6·A8이 함께 바뀌므로 지금 숫자를 믿지 말고 차례 1이 끝나면 다시 맞춘다. 재미는 주인이 1판을 해 보고 정한다.
+
+---
+
+## I. 이음새 (네 갈래가 지키는 이름)
+
+없는 필드는 없는 대로 돌아야 한다(먼저 들어온 쪽이 나중 것을 기다리지 않는다). 모두 v5에서만 있다.
+
+**판의 물건** `s.set = { kind, x, z, state, plotId?, side? }`. 바뀔 때마다 이벤트 `set {kind, state, side?, plotId?, x, z}`.
+
+| kind | 판 | state 순서 |
+|---|---|---|
+| `fence` | 1 | `whole` `crack` `hit1` `hit2` `broken` (버티면 `held`) |
+| `rock` | 2 | `locked` `ready` `rolling` `gone` |
+| `mound` | 3 | `still` `stir` `crack` `open` |
+| `pines` | 4 | `standing` `choose` `felled`(+side `E`/`W`) `creak` `cleared` |
+| `pile` | 5 | `locked` `ready` `rolling` `gone` |
+
+- 명령 `{type:'roll'}`(대장이 그 닫힌 터에 서 있을 때), `{type:'fell', side:'E'|'W'}`. 구르는 동안 `s.set.roll = {x,z,t}`. 맞으면 `rollHit {count, bossId?}`.
+- 닫힌 터는 `plot.shut = 'rock'|'pile'|'night'`, 열리면 지워진다. 나중에 열리는 길은 처음부터 `s.map.paths`에 있고 `s.openPaths`(열린 길 id 배열)에 들어가야 쓰인다. `s.map.lateRoads = [id]`는 땅에 흐리게만 그린다.
+
+**우두머리** `bossTell {id, enemy, move, x, z, r, line?, towers?, t}`(예고), `bossPhase {id, enemy, phase, move}`, `bossOpen {id, enemy, t}`(비틀·뒤집힘, ×1.5), `bossDown {id, enemy, x, z, byTower, byForm, byHero}`. 상태 `e.phase`, `e.openT`. `move`는 `charge ram perch swoop burrow tunnel roll thorns quills acid column slam roar sprint`.
+
+**힘과 줄** `t.lines`(산 줄 0–3), `t.asleep`(완성형인데 줄 0). 이벤트 `lines {towerId, lines, asleep}`. `towerInfo().power = {lines, pct, text}`.
+
+**틈과 종** `s.wave.breather`(숨 돌리는 틈인가), 이벤트 `breather {seconds, before}`, `lastBell {}`(한 판에 한 번), `s.bellUsed`.
+
+**위험** `s.risk.options[i] = {name, desc, enemies, dueWave, reward:{acorns}}`. 받은 뒤 `s.riskDue = [{wave, enemies}]`, 예고 `preview*.risk = true`인 줄. 4판은 `s.risk.kind = 'pines'`, options에 `side`와 옮겨 갈 `enemies`.
+
+**도둑** `sackBack {value, spilled, by, left, x, z}`, `e.crown`.
+
+**다시** `sim.retryPoint()` → `{wave, data}` 또는 null. `createSim({campaign:'v5', stage, resume:data})`. 바뀐 판 `createSim({..., vary:k, night:true})`, `s.vary`, `s.night`, `plot.trait = 'water'|'sun'|'stone'`. 짐의 까닭 `s.loss = {top:{enemy,sacks}, line, bossPct?, at:{x,z}}`.
+
+**연출 문지기** `view.director`: `ask({grade, key, ms, camera?, slow?, dim?, text?})`. 글은 `ui.v5Banner({grade, title, line, tone, ms})`로 넘기고, 문지기가 물린 글은 안 뜬다. 소리는 `audio.play(event, s)`가 같은 이벤트를 저마다 듣는다.

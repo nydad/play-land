@@ -199,7 +199,7 @@ const SOCKETS = {
   },
   3(p) {
     cyl(p, '#3b352c', 0, 0.012, 0, 0.92, 1.04, 0.024, 18);
-    for (let i = 0; i < 6; i++) { const z = (i - 2.5) * 0.29, w = 1.72 * Math.sqrt(Math.max(0.2, 1 - (z / 1.05) ** 2)); box(p, ['#8c7f66', '#76694f', '#9a8d72'][i % 3], 0.03 * Math.sin(i * 5), 0.09, z, w, 0.07, 0.25).rotation.y = 0.03 * Math.sin(i * 7); }
+    for (let i = 0; i < 6; i++) { const z = (i - 2.5) * 0.29, w = 1.72 * Math.sqrt(Math.max(0.2, 1 - (z / 1.05) ** 2)); box(p, ['#8c7f66', '#76694f', '#9a8d72'][i % 3], 0.03 * Math.sin(i * 5), 0.035, z, w, 0.05, 0.25).rotation.y = 0.03 * Math.sin(i * 7); }
     for (let i = 0; i < 8; i++) { const a = (i + 0.5) * TAU / 8, h = 0.26 + 0.16 * wave(i, 3); rod(p, i % 2 ? '#6f6350' : '#83765c', [RIM * Math.cos(a), 0, RIM * Math.sin(a)], [1.0 * Math.cos(a), h, 1.0 * Math.sin(a)], 0.09, 0.075, 6); }
     for (let i = 0; i < 8; i++) { const a = (i + 0.5) * TAU / 8, b = (i + 1.5) * TAU / 8; rod(p, '#b09a6c', [0.99 * Math.cos(a), 0.17, 0.99 * Math.sin(a)], [0.99 * Math.cos(b), 0.17, 0.99 * Math.sin(b)], 0.022, 0.022, 4); }
   },

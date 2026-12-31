@@ -484,7 +484,7 @@ function leafTone(material) {
     shader.fragmentShader = 'varying vec3 vLeaf;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       { vec3 q=vLeaf*vec3(11.,13.,12.); q+=1.7*sin(q.yzx*.47)+.8*sin(q.zxy*1.31);
         float dab=sin(q.x)*sin(q.y)*sin(q.z);
-        diffuseColor.rgb*=.90+.42*smoothstep(.10,.34,dab)-.26*smoothstep(.08,.36,-dab); }`);
+        diffuseColor.rgb*=.93+.32*smoothstep(.10,.36,dab)-.20*smoothstep(.08,.38,-dab); }`);
   };
   return material;
 }

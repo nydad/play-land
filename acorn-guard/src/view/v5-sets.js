@@ -15,7 +15,8 @@ const clamp = v => v < 0 ? 0 : v > 1 ? 1 : v;
 // ---- 소박한 대역 ----
 const spare = new Map();
 function standin(kind, state) {
-  const key = kind + '/' + state;
+  // (바위와 소나무와 통나무는 상태가 달라도 한 모형이다. 구운 소품을 두 번 구우면 두 번 커진다.)
+  const key = ['rock', 'pines', 'pile', 'log'].includes(kind) ? kind : kind + '/' + state;
   let root = spare.get(key);
   if (!root) {
     root = group();
@@ -28,7 +29,6 @@ function standin(kind, state) {
       }
       if (!down) for (const y of [0.45, 0.95]) box(root, '#6a4b36', 0, y, y * Math.sin(lean), 3.7, 0.16, 0.12).rotation.z = state === 'whole' ? 0.02 : 0.07;
     } else if (kind === 'rock') {
-      const g = new THREE.Group(); root.add(g);
       const m = makeV5Prop('v5rock', 0); m.scale.set(2.25, 3.2, 2.7); root.add(m);
     } else if (kind === 'mound') {
       const open = state === 'open', k = { still: 0.5, stir: 0.75, crack: 1 }[state] ?? 1.1;

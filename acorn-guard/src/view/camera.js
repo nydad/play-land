@@ -64,6 +64,8 @@ export class CameraFollow {
     this.tourSeconds = null;
     this.hold = null;
     this.overview = false;
+    // 5.0.0: the shot view/director.js asks for this frame ({ x, z, zoom, raise, w } or null), laid over the camera's own place by its weight.
+    this.cine = null;
   }
   // The intro sweep (§20.19): CHAPTERS[].tour { paths, seconds } lists the lanes to follow from
   // their burrows to the barn, one after another within `seconds`. Without it, the first new
@@ -227,11 +229,20 @@ export class CameraFollow {
     this.point.z += (z - this.point.z) * k;
     this.distance = this.snap ? distance : this.distance + (distance - this.distance) * k;
     this.snap = false;
-    const c = this.camera, push = 1 - KICK_ZOOM * nudge;
+    const c = this.camera;
+    let push = 1 - KICK_ZOOM * nudge, shiftX = 0, shiftZ = 0;
+    if (this.cine && this.cine.w > 0) {
+      const { w } = this.cine;
+      push *= 1 + (this.cine.zoom - 1) * w;
+      // (raise: how far above the middle of the picture the place stands, as a share of its height.)
+      const south = this.cine.raise * 2 * this.halfFov * this.distance * push / Math.sin(this.pitch);
+      shiftX = (THREE.MathUtils.clamp(this.cine.x, bounds.minX, bounds.maxX) - this.point.x) * w;
+      shiftZ = (THREE.MathUtils.clamp(this.cine.z, bounds.minZ, bounds.maxZ) + south - this.point.z) * w;
+    }
     c.position.set(
-      this.point.x + feel.x + (nudge ? this.kickX * KICK_STEP * nudge : 0),
+      this.point.x + shiftX + feel.x + (nudge ? this.kickX * KICK_STEP * nudge : 0),
       this.distance * push * Math.sin(this.pitch),
-      this.point.z + this.distance * push * Math.cos(this.pitch) + feel.z + (nudge ? this.kickZ * KICK_STEP * nudge : 0),
+      this.point.z + shiftZ + this.distance * push * Math.cos(this.pitch) + feel.z + (nudge ? this.kickZ * KICK_STEP * nudge : 0),
     );
     c.rotation.order = 'YXZ';
     c.rotation.set(-this.pitch, 0, feel.roll);

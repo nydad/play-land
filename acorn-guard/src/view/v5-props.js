@@ -15,6 +15,12 @@ function lump(p, color, x, y, z, rx, ry, rz, seed = 1, detail = 0, rough = 0.16)
     pos.setXYZ(i, pos.getX(i) * k * rx, pos.getY(i) * k * ry, pos.getZ(i) * k * rz);
   }
   g.computeVertexNormals();
+  // 잎 덩이는 빛이 둥글게 돈다: 같은 자리의 면 셋을 하나로 고른다. 돌(detail 0)은 각이 선다.
+  if (detail) {
+    const n = g.attributes.normal, sum = new Map(), id = i => [pos.getX(i), pos.getY(i), pos.getZ(i)].map(v => v.toFixed(3)).join();
+    for (let i = 0; i < pos.count; i++) { const k = id(i), s = sum.get(k) ?? new THREE.Vector3(); sum.set(k, s.add(new THREE.Vector3(n.getX(i), n.getY(i), n.getZ(i)))); }
+    for (let i = 0; i < pos.count; i++) { const s = sum.get(id(i)), l = s.length() || 1; n.setXYZ(i, s.x / l, s.y / l, s.z / l); }
+  }
   return piece(p, g, color, x, y, z);
 }
 function cone(p, color, y, r, h, seg, turn, lean = 0) {
@@ -116,8 +122,13 @@ const BUILD = {
     for (let i = 0; i < 3; i++) { const x = (i - 1) * 0.3, h = 0.72 + 0.16 * ((i + v) % 3); rod(p, i === v ? '#4a3734' : '#5b4238', [x, 0, 0.05 * i], [x + 0.1 * (i - 1), h, 0.05 * i + 0.1], 0.075, 0.065, 5); rod(p, '#33272a', [x + 0.1 * (i - 1), h, 0.05 * i + 0.1], [x + 0.13 * (i - 1), h + 0.2, 0.05 * i + 0.13], 0.062, 0.005, 5); }
   },
   v5pale(p, v) {
-    for (let i = 0; i < 4; i++) { const x = (i - 1.5) * 0.3, h = 0.95 + 0.14 * ((i * 2 + v) % 3); rod(p, (i + v) % 3 ? '#6b5044' : '#7a5d4d', [x, 0, 0], [x, h, 0], 0.13, 0.12, 6); rod(p, '#3a2b2a', [x, h, 0], [x, h + 0.24, 0], 0.12, 0.01, 6); }
-    box(p, '#4a3830', 0, 0.62, 0.13, 1.24, 0.1, 0.07);
+    for (let i = 0; i < 4; i++) { const x = (i - 1.5) * 0.3, h = 0.95 + 0.14 * ((i * 2 + v) % 3); rod(p, (i + v) % 3 ? '#94725f' : '#a68370', [x, 0, 0], [x, h, 0], 0.13, 0.12, 6); rod(p, '#5a403a', [x, h, 0], [x, h + 0.24, 0], 0.12, 0.01, 6); }
+    box(p, '#6e5446', 0, 0.62, 0.13, 1.24, 0.1, 0.07);
+  },
+  // 멧돼지가 떨군 부러진 엄니.
+  v5tusk(p) {
+    sweep(p, '#e8dcc0', [[-0.55, 0.1, 0, 0.17, 0.17], [-0.2, 0.12, 0.05, 0.15, 0.15], [0.2, 0.3, 0.06, 0.11, 0.11], [0.45, 0.62, 0, 0.03, 0.03]], 8);
+    cyl(p, '#8a6a52', -0.6, 0.1, 0, 0.15, 0.19, 0.12, 7).rotation.z = 1.4;
   },
   v5brazier(p) {
     for (let i = 0; i < 3; i++) { const a = i * TAU / 3; rod(p, '#3c3636', [0.34 * Math.cos(a), 0, 0.34 * Math.sin(a)], [-0.1 * Math.cos(a), 0.8, -0.1 * Math.sin(a)], 0.045, 0.04, 5); }

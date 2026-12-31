@@ -68,6 +68,9 @@ export class Village {
     // 5.0.0: a v5 board (`stage5`: which of the five, 0 anywhere else) has its own empty sites and mounds (view/v5-props.js).
     this.stage5 = 0;
     this.building = null;
+    // The victory or the loss plays: his ring is off (`quiet`), and each tower's weapon has come down (`settled`: tower id -> when).
+    this.quiet = false;
+    this.settled = new Map();
     // v2.1: plots on high ground, and the towers standing on them (id -> x,z) for the shots they launch.
     this.high = new Set();
     this.raised = new Map();
@@ -105,6 +108,8 @@ export class Village {
     this.bootsHeld = this.featherHeld = false;
     this.pops.clear();
     this.moments?.clear();
+    this.settled.clear();
+    this.quiet = false;
     this.recommend = null;
     this.wake = 0;
     this.step = 0;
@@ -154,7 +159,9 @@ export class Village {
     const fade = rallied ? Math.min(1, this.rally / 0.8) : 0,
       kick = rallied ? Math.max(0, 1 - (time * RALLY_BEAT % 1) / 0.4) ** 2 : 0, beat = kick * fade;
     root.position.set(t.x, lift, t.z);
-    const motion = this.fx.feel.motion, grow = (v5 ? 1.23 : 1.2) * (moment ? 1 : pop(t.buildT)) * (1 + 0.07 * beat * motion);
+    // 5.0.0 the stage is won: the weapon comes down, once (view/siege.js).
+    const settled = this.settled.get(t.id), rest = settled === undefined ? 0 : Math.min(1, (time - settled) / 0.45);
+    const motion = this.fx.feel.motion, grow = (v5 ? 1.23 : 1.2) * (moment ? 1 : pop(t.buildT)) * (1 + 0.07 * beat * motion) * (1 - 0.05 * Math.sin(Math.PI * rest) * motion);
     // 3.3.0 the kick of a shot (squat and widen) and the hop of a new star.
     const shotKick = !t.disabled && !t.stunned && t.fireT < KICK_TIME ? (1 - t.fireT / KICK_TIME) ** 2 * motion : 0;
     let hop = 0;
@@ -166,6 +173,7 @@ export class Village {
     }
     root.scale.set(grow * (1 + 0.035 * shotKick + hop * 0.6), grow * (1 - 0.05 * shotKick + hop), grow * (1 + 0.035 * shotKick + hop * 0.6));
     rec.yaw = turn(rec.yaw, t.yaw, 1 - Math.exp(-dt * 16));
+    if (settled !== undefined) { root.rotation.x = 0; const head = rig.parts.head; if (head) head.rotation.x = 0.34 * rest * rest * (3 - 2 * rest); }
     const p = this.params;
     p.yaw = rec.yaw;
     p.fireT = t.fireT;
@@ -186,7 +194,7 @@ export class Village {
     else if (t.type === 'dandelion') this.drift(t, rec, time);
     if (tier && t.branchId === 'seednet') this.stickySeed = true;
     const quiet = (t.type === 'sling' || t.type === 'cannon' || (!p.active && (t.type === 'fountain' || t.type === 'mirror')))
-      && !moment && !rallied && !t.stunned && !t.overdrive && t.buildT >= FEEL.buildTime && t.fireT >= Math.max(.22, FEEL.recoilTime)
+      && !moment && settled === undefined && !rallied && !t.stunned && !t.overdrive && t.buildT >= FEEL.buildTime && t.fireT >= Math.max(.22, FEEL.recoilTime)
       && Math.abs(rec.yaw - t.yaw) < 0.0001 && rec.restTier === tier;
     if (!quiet || rec.restYaw !== t.yaw || rec.restDisabled !== t.disabled) {
       if (quiet) p.yaw = rec.yaw = t.yaw;
@@ -348,6 +356,7 @@ export class Village {
     return top;
   }
   update(s, dt, time, overview) {
+    this.lastSeen = time;
     this.frame++;
     this.stickySeed = false;
     const step = Math.floor(time * 12),
@@ -494,6 +503,9 @@ export class Village {
   hop() {
     this.hopT = HERO_HOP[0];
     this.cheer(HERO_HOP[0] + 0.5);
+  }
+  settle(id) {
+    this.settled.set(id, this.lastSeen ?? 0);
   }
   pop(id, time) {
     this.pops.set(id, time);

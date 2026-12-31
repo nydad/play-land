@@ -118,7 +118,7 @@ export class RoadCues {
   // 5.0.0 v5 판 (docs/V5-DIRECTION.md E9): 길 표시는 드문드문한 작은 상아색 꺾쇠다. 어느 굴에서 나오는지는 굴 둘레의 불씨색 가는 고리가 말하고, 화살표는 전체 보기에만 뜬다.
   calmMarch(route, level, t, from, end) {
     // 곳간 문에서 잰 한 격자라 길이 만나는 곳에서도 겹치지 않는다.
-    const gap = 3.4, last = Math.min(end, route.length - 2.6), start = Math.max(from, end - 15), offset = gap - (t * 1.2) % gap;
+    const gap = 3.4, last = Math.min(end, route.length - 2.6), start = Math.max(from, end - CHEVRON_RUN), offset = gap - (t * 1.2) % gap;
     for (let k = Math.ceil((route.length - last - offset) / gap); ; k++) {
       const d = route.length - offset - k * gap;
       if (d < start) break;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FEEL } from './feel.js';
 import { Layers, place } from './instances.js';
 import { mergeAt, sampleRoute, routes as routesOf } from '../sim/world.js';
@@ -438,7 +439,10 @@ const OUTER = /^(maple|pine|v5(maple|fir|wind|dead|snag|tall|burnt))/;
 // Low ridges support an irregular treeline beyond the fence. Batch by side so
 // the close camera can cull the other three edges before drawing their foliage.
 function tornCrown(detail, rough) {
-  const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position;
+  // One vertex a corner, so the light rolls over the crown and no facet shows from close by.
+  const facets = new THREE.IcosahedronGeometry(1, detail);
+  facets.deleteAttribute('normal'); facets.deleteAttribute('uv');
+  const g = mergeVertices(facets, 1e-3), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + rough * (Math.sin(x * 9.1 + z * 4.7) * Math.sin(y * 7.3 + x * 3.1) + 0.6 * Math.sin(z * 11.3 - y * 5.9));
     p.setXYZ(i, x * k, y * k, z * k);
@@ -502,7 +506,7 @@ function forestHorizon(scene, b, store, scenery, line = null) {
           const hue = foliage[Math.floor(random() * foliage.length)], yaw = random() * Math.PI * 2;
           for (let lobe = 0; lobe < 3; lobe++) {
             const offset = (lobe - 1) * 0.73 * size, tall = lobe === 1;
-            const r = size * (tall ? 1.31 : 1.03);
+            const r = size * (tall ? 1.31 : 1.03) * (line ? 0.9 : 1);
             crowns.setMatrixAt(crownCount, place(tx + offset * Math.cos(yaw),
               base + size * (tall ? 3.05 : 2.47), tz + offset * Math.sin(yaw), r, r * (line ? 0.86 : 1.15), r, yaw + lobe));
             crowns.setColorAt(crownCount++, color.setHex(hue).offsetHSL(0, 0, tall ? 0.035 : -0.015));
@@ -732,7 +736,7 @@ export class Terrain {
     const u = this.ground.uniforms, stage = this.stage5 = stageOfMap(map), face = FACES[stage - 1], late = map.lateRoads ?? [];
     this.lateRoads = stage ? late : [];
     this.roadsIn = new Map();
-    u.face.value.set(stage, 0, 1);
+    u.face.value.set(stage, 0.3, 1);
 
     u.lateSlot.value.set(...[0, 1].map(i => (stage && this.routes.get(late[i])?.slot) || -1));
     if (!face) return;

@@ -42,7 +42,7 @@ export function stageOfMap(map, stage5) {
   if (!map?.links) return 0;
   if (stage5 >= 1 && stage5 <= 5) named.set(map, stage5);
   let n = named.get(map) ?? V5_MAPS.indexOf(map) + 1;
-  if (!n) { const own = roadsOf(map); n = V5_MAPS.findIndex(m => roadsOf(m) === own) + 1 || 1; }
+  if (!n) { const own = roadsOf(map); n = V5_MAPS.findIndex(m => roadsOf(m) === own) + 1; if (!n) { const first = own.split('|')[0]; n = V5_MAPS.findIndex(m => roadsOf(m).split('|')[0] === first) + 1 || 1; } }
   named.set(map, n);
   return n;
 }

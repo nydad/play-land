@@ -8,7 +8,7 @@
 // 부탁 하나:
 //   ask({ grade, key, ms, camera, slow, dim, text, every, force })
 //     camera { x, z 또는 at() , zoom = 1, raise = 0, in = 300, hold = 400, out = 400, force }     zoom < 1이면 다가간다. raise는 화면 높이의 몇 할만큼 위에 두나
-//     camera { shots: [{ x, z, zoom, raise, ms }], ... }                                       여러 자리를 차례로 (첫 화면)
+//     camera { shots: [{ x, z, zoom, raise, ms }], ... }                                       여러 자리를 차례로 (첫 화면). glide: 자리 사이를 건너는 ms
 //     slow   { stop = 0, to, hold = 0, back = 0, long }   stop은 HIT_STOP까지의 짧은 멈춤, to는 FLOOR 아래로 안 간다. long이 아니면 SLOW_MAX까지
 //     dim    { to, in = 100, hold = 300, out = 300, stay }  text { title, line, tone, ms, at = 0, ... }
 //     every  같은 key 사이에 둘 ms. force는 엄지가 움직여도 카메라를 쥔다 (짐뿐이다)
@@ -28,7 +28,7 @@ function cameraAt(c, t, out) {
   if (c.shots) {
     let from = 0, i = 0;
     while (i < c.shots.length - 1 && t >= from + sec(c.shots[i].ms)) from += sec(c.shots[i++].ms);
-    const b = c.shots[i], a = i ? c.shots[i - 1] : b, k = i ? ease((t - from) / GLIDE) : 1, total = cameraLength(c), tail = sec(c.out ?? 0);
+    const b = c.shots[i], a = i ? c.shots[i - 1] : b, k = i ? ease((t - from) / (c.glide ? sec(c.glide) : GLIDE)) : 1, total = cameraLength(c), tail = sec(c.out ?? 0);
     out.x = a.x + (b.x - a.x) * k; out.z = a.z + (b.z - a.z) * k;
     out.zoom = (a.zoom ?? 1) + ((b.zoom ?? 1) - (a.zoom ?? 1)) * k; out.raise = (a.raise ?? 0) + ((b.raise ?? 0) - (a.raise ?? 0)) * k;
     out.w = tail ? 1 - ease((t - total + tail) / tail) : 1;
@@ -149,8 +149,14 @@ export class Director {
     this.show(row);
   }
   show(row) {
-    this.words = { key: row.key, grade: row.grade, left: sec(row.ms) };
+    this.words = { key: row.key, grade: row.grade, left: sec(row.ms), row };
     this.onText?.(row);
+  }
+  // 떠 있는 글의 몇 칸만 고친다 (도둑 여럿이 한꺼번에 넘어가면 숫자만 는다). 이미 내려갔으면 false.
+  amend(key, patch) {
+    if (!this.words || this.words.key !== key) return false;
+    this.show({ ...this.words.row, ...patch });
+    return true;
   }
   silence() {
     if (!this.words) return;

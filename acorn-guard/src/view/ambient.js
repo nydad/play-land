@@ -226,7 +226,7 @@ export class Ambient {
     // The blades take a v5 board's own colour with its ground.
     if (v5) this.meadow.material.color.setRGB(...FACES[v5-1].grass).multiplyScalar(v5>3 ? .72 : 1);
     // 5.0.0: nobody stands about on a v5 board, and its barn's lamps are lit by view/siege.js.
-    if (v5) { this.chimneySmoke(t,winter); this.flock(t,focus); this.layers.flush(); return; }
+    if (v5) { this.chimneySmoke(t,winter); this.layers.flush(); return; }
     this.villager(b.x-2.1,b.z-3.05,.62,t,0x689c8c);
     for (const hut of this.huts) {
       if (!hut.record.rig.root.visible) continue;

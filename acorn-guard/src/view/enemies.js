@@ -898,6 +898,11 @@ export class Enemies {
     const route = this.routes?.get(e.pathId);
     return route ? Math.max(0, Math.min(1, 1 - e.d / (WANTED.escape * route.length))) : 1;
   }
+  // 5.0.0: the thief the captain caught at the burrow's mouth is thrown back out of it, whatever its size (view/siege.js).
+  fling(id, yaw) {
+    const d = this.dead.find(q => q.id === id);
+    if (d && !d.popped) { d.big = true; d.dx = Math.sin(yaw) * 1.6; d.dz = Math.cos(yaw) * 1.6; }
+  }
   takeBoss(id, type) {
     const rig = this.bosses.get(id) ?? this.batches.attach(this.assets.rig('makeBoss', type), 'boss/' + type);
     this.bosses.delete(id);

@@ -565,7 +565,7 @@ export function spawner(c) {
       spawn(c,next.enemy,next.path,row.globalIndex,next.elite);
       c.reservedBosses--;
       occupied.add(next.path); leaders.shift(); row.cursor++; row.pendingSpawns--;
-      if (leaders.length) leaders[0].at=Math.max(leaders[0].at,elapsed+12);
+      if (leaders.length && !c.v5?.dark?.together) leaders[0].at=Math.max(leaders[0].at,elapsed+12);   // 5.0.0 다섯째 판의 밤: 두 우두머리가 함께 온다
     }
   }
   const escortLimit=WAVE.fieldLimit-(c.reservedBosses??0);

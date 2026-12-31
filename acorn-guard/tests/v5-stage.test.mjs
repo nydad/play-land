@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createSim } from '../src/sim/index.js';
 import { V5_STAGES } from '../src/data/v5/stages.js';
 import { V5_RULES } from '../src/data/v5/tuning.js';
+import { V5_FORMS } from '../src/data/v5/towers.js';
 
 const g = (enemy, count = 1, { interval = 1, hpScale = 1, path = 'N', delay = 0, elite = false } = {}) => ({ enemy, count, interval, delay, path, elite, hpScale });
 const quiet = [g('mouse', 1, { delay: 900 })];
@@ -26,17 +27,24 @@ const none = [g('mouse', 1, { hpScale: 0.001 })];
 const blank = (over = {}) => ({ 1: none, 2: none, 3: none, 4: none, 5: none, 6: none, 7: none, ...over });
 const kill = s => { for (const e of s.enemies) { s.hero.x = e.x + 1; s.hero.z = e.z; break; } };
 
-test('v5 A1 이은 줄: 다른 종류 2단마다 15%, 없으면 새 능력이 쉰다', () => {
+test('v5 A1 이은 줄: 다른 종류 2단마다 30%, 없으면 새 능력이 쉰다', () => {
   const sim = start(), t = build(sim, 'D', 'cannon', 'mortar');
   build(sim, 'C', 'fountain', 'frost'); stand(sim, 'D'); sim.drainEvents();
   const after = sim.towerInfo(t.id).evolve[0].after.dps; sim.cmd({ type: 'evolve', plotId: 'D', form: 'siege' });
   assert.deepEqual(sim.drainEvents().filter(e => e.type === 'lines').map(({ lines, asleep }) => ({ lines, asleep })), [{ lines: 1, asleep: false }]);
-  assert.deepEqual(sim.towerInfo(t.id).power, { lines: 1, pct: 15, text: '이은 줄 하나. 힘 +15%' }); assert.ok(after > 0);
+  assert.deepEqual(sim.towerInfo(t.id).power, { lines: 1, pct: 30, text: '이은 줄 하나. 힘 +30%' }); assert.ok(after > 0);
   const one = sim.towerInfo(t.id).dmg ?? 0;
   build(sim, 'E', 'hive'); assert.equal(t.lines, 1, '1단은 줄이 아니다'); stand(sim, 'E'); sim.cmd({ type: 'evolve', plotId: 'E', form: 'queen' });
-  assert.equal(t.lines, 2); assert.equal(sim.towerInfo(t.id).power.pct, 30); if (one) assert.ok(sim.towerInfo(t.id).dmg > one);
+  assert.equal(t.lines, 2); assert.equal(sim.towerInfo(t.id).power.pct, 60); if (one) assert.ok(sim.towerInfo(t.id).dmg > one);
   for (const id of ['C', 'E']) { stand(sim, id); sim.cmd({ type: 'sell', plotId: id }); }
   assert.deepEqual([t.lines, t.asleep, t.reso], [0, true, false]); assert.equal(sim.towerInfo(t.id).power.text, '이은 줄이 없다. 새 능력이 쉰다');
+});
+test('v5 같은 종류의 2단은 셋째부터 비싸다. 카드의 값이 낸 값이고, 다른 종류와 완성형은 제값이다', () => {
+  const sim = start(), s = sim.state, paid = [], base = V5_FORMS.longbow.cost;
+  for (const plot of ['A', 'C', 'E', 'G']) { build(sim, plot, 'sling'); stand(sim, plot); const row = sim.towerInfo(s.towers.at(-1).id).evolve.find(e => e.id === 'longbow'), money = s.money; sim.cmd({ type: 'evolve', plotId: plot, form: 'longbow' }); assert.equal(money - s.money, row.cost); paid.push(row.cost); }
+  assert.deepEqual(paid, [1, 1, 1.3, 1.6].map(k => Math.round(base * k / 5) * 5));
+  const hive = build(sim, 'D', 'hive'); assert.equal(sim.towerInfo(hive.id).evolve[0].cost, V5_FORMS.queen.cost); stand(sim, 'D'); sim.cmd({ type: 'evolve', plotId: 'D', form: 'queen' });
+  assert.equal(sim.towerInfo(s.towers.find(t => t.plotId === 'C').id).evolve[0].cost, V5_FORMS.lance.cost);
 });
 test('v5 A2 팔기: 완성형은 7할', () => {
   const sim = start(), t = build(sim, 'D', 'cannon', 'mortar'); build(sim, 'C', 'fountain', 'frost'); stand(sim, 'D'); sim.cmd({ type: 'evolve', plotId: 'D', form: 'siege' });

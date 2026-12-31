@@ -18,9 +18,9 @@ test('v5: 종류마다 갈래 둘, 갈래마다 완성형 하나, 완성형마�
     assert.deepEqual(three.map(x => x.from).sort(), two.map(x => x.id).sort());
     for (const x of three) { assert.notEqual(x.partner, f.family); assert.ok(V5_TOWERS[x.partner]); assert.ok(x.ability && x.reso && x.resoText, x.id); }
     for (const x of [f, ...two, ...three]) for (const tag of [...x.beats, ...x.loses]) assert.ok(V5_TAGS[tag], x.id + ' ' + tag);
-    // 누적 값 1 : 2.6 : 7.
+    // 누적 값 1 : 2.6 : 6.2.
     const sum = f.baseCost + two[0].cost + three[0].cost;
-    assert.ok(Math.abs((f.baseCost + two[0].cost) / f.baseCost - 2.6) < 0.06 && Math.abs(sum / f.baseCost - 7) < 0.1, f.family);
+    assert.ok(Math.abs((f.baseCost + two[0].cost) / f.baseCost - 2.6) < 0.06 && Math.abs(sum / f.baseCost - 6.2) < 0.1, f.family);
   }
 });
 test('v5: 글은 짧은 -다체다', () => {

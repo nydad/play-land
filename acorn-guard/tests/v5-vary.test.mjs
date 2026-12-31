@@ -5,7 +5,7 @@ import { createSim } from '../src/sim/index.js';
 import { V5_STAGES } from '../src/data/v5/stages.js';
 import { V5_WAVES } from '../src/data/v5/waves.js';
 import { V5_TOWERS } from '../src/data/v5/towers.js';
-import { V5_TRAITS, V5_NIGHTS, V5_SHUTS, shutsOf, swapWave, swapsOf, traitsOf, weightOf, nightWave } from '../src/data/v5/vary.js';
+import { V5_TRAITS, V5_NIGHTS, V5_SHUTS, V5_VARY_HP, shutsOf, swapWave, swapsOf, traitsOf, weightOf, nightWave } from '../src/data/v5/vary.js';
 import { ENEMIES, flies } from '../src/data/enemies.js';
 import { V5_KEY, readProgress, recordClear, recordSeen, medalCount, moonCount, nightOpen } from '../src/game/v5-progress.js';
 
@@ -82,11 +82,16 @@ test('v5 밤: 늘 바뀐 판이고 규칙 하나를 뺏는다', () => {
   for (let i = 0; i < 150; i++) four.step(DT); assert.equal(four.cmd({ type: 'sell', plotId: 'A' }).reason, 'night');
   assert.deepEqual(nightWave(V5_WAVES[4][6], V5_NIGHTS[4]).groups.filter(x => ENEMIES[x.enemy].boss).map(x => x.delay), [3, 3]);
 });
-test('v5 밤: 체력은 1-3판만 1.2배, 3판 도둑은 두 배로 달아난다', () => {
+test('v5 밤: 체력은 V5_NIGHTS, 바뀐 판은 V5_VARY_HP대로, 3판 도둑은 두 배로 달아난다', () => {
   const first = (stage, more) => { const sim = open(stage, more), s = sim.state; sim.cmd({ type: 'callWave' }); while (!s.enemies.length) sim.step(DT); return s.enemies[0].maxHp; };
-  for (const { id } of V5_STAGES) assert.ok(Math.abs(first(id, { night: true }) / first(id) - (id <= 3 ? 1.2 : 1)) < 1e-6, String(id));
+  for (const { id } of V5_STAGES) { const day = first(id); assert.ok(Math.abs(first(id, { night: true }) / day - V5_NIGHTS[id - 1].hp) < 1e-6, String(id)); assert.ok(Math.abs(first(id, { vary: 1 }) / day - V5_VARY_HP[id - 1]) < 1e-6, String(id)); }
+  assert.ok([...V5_NIGHTS.map(n => n.hp), ...V5_VARY_HP].every(x => x >= 0.75 && x <= 1.3));
   const flight = more => { const sim = open(3, more), s = sim.state; let from = null, d = 0; sim.cmd({ type: 'callWave' }); for (let i = 0; i < 9000; i++) { s.hero.x = 24; s.hero.z = 11; sim.step(DT); const e = s.enemies.find(x => x.home); if (e && !from) { from = e; d = e.d; for (let k = 0; k < 30; k++) sim.step(DT); return e.d - d; } } };
   assert.ok(Math.abs(flight({ night: true }) / flight({}) - 2) < 0.05);
+});
+test('v5 5판 밤: 곰이 개미왕과 정말 함께 나온다. 낮에는 뒤에 나온다', () => {
+  const gap = night => { const sim = open(5, { night }), s = sim.state, at = {}; for (let i = 0; i < 60000 && !at.bear; i++) { for (const e of s.enemies) if (e.hp > 0.01 && !e.boss) e.hp = 0.01; const e = s.enemies[0]; if (e) { s.hero.x = e.x + 1; s.hero.z = e.z; } s.barn.hp = 100; if (s.wave.latestIndex < 7) sim.cmd({ type: 'callWave' }); sim.step(DT); for (const v of sim.drainEvents()) if (v.type === 'spawn' && v.boss) at[v.enemy] = s.t; } return at.bear - at.antking; };
+  assert.ok(Math.abs(gap(true)) < 0.1); assert.ok(gap(false) > 8);
 });
 test('v5 이어서 하기는 바뀐 판과 밤을 그대로 잇는다', () => {
   const sim = open(1, { vary: 4, night: true }), s = sim.state;

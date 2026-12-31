@@ -46,7 +46,7 @@ const ROWS = {
         row: shot(182, 0.42, 6.8, { traps: 3, stun: 0.9, pop: 0, surface: 3, bare: 3, armorPierce: 1, prey: { armored: 1.7, elite: 0.9, boss: 0.62 } }) },
       carpet: { name: '연쇄 덫', look: 'carpet', job: '숨은 적과 줄지은 적', beats: ['hidden', 'swarm'], loses: ['tank', 'flying'], desc: '작은 덫을 줄줄이 깐다',
         row: shot(36, 1.05, 6.4, { traps: 7, stun: 0.3, pop: 1.1, surface: 3.5, prey: { hidden: 1.7, boss: 0.6 } }) },
-      upend: { name: '전복 함정', from: 'flip', partner: 'cannon', desc: '세 번째 덫은 거대하다. 보스도 뒤집는다', resoText: '덫이 1.5m 폭발한다',
+      upend: { name: '전복 함정', from: 'flip', partner: 'cannon', desc: '세 번째 덫은 크다. 우두머리도 뒤집는다', resoText: '덫이 1.5m 폭발한다',
         row: shot(400, 0.46, 7.2, { traps: 4, stun: 1, pop: 0, surface: 3, bare: 3, armorPierce: 1, prey: { armored: 1.6, elite: 0.9, boss: 0.7 } }), ability: { id: 'giantTrap', every: 3, r: 1.1, mul: 1.7, bare: 2.5, stun: 1.2 }, reso: { blast: 0.45, blastR: 1.5 } },
       mineline: { name: '지뢰선', from: 'carpet', partner: 'dandelion', desc: '터진 덫이 한 번 더 살아난다', resoText: '1.5m 안의 새도 맞힌다',
         row: shot(90, 1.15, 6.8, { traps: 9, stun: 0.3, pop: 1.2, surface: 3.5, prey: { hidden: 1.7, boss: 0.6 } }), ability: { id: 'minefield', again: 1, pop: 0, mul: 0.6 }, reso: { sky: 1.5 } },
@@ -98,7 +98,7 @@ const ROWS = {
     job: '튼튼한 한 놈을 달군다', beats: ['tank'], loses: ['swarm', 'fast'],
     base: light(10, 3, 1.6, 1, 7),
     forms: {
-      lens: { name: '집광경', look: 'lens', job: '보스와 정예를 녹인다', beats: ['tank'], loses: ['swarm', 'fast'], desc: '한 놈을 아주 뜨겁게 달군다',
+      lens: { name: '집광경', look: 'lens', job: '우두머리를 녹인다', beats: ['tank'], loses: ['swarm', 'fast'], desc: '한 놈을 아주 뜨겁게 달군다',
         row: light(14, 7.5, 2.6, 1, 8.2, { prey: { boss: 1.25, elite: 1.05 } }) },
       prism: { name: '분광경', look: 'prism', job: '갑옷 무리와 새', beats: ['armored', 'flying'], loses: ['swarm'], desc: '빛을 셋으로 나눈다',
         row: light(16.5, 3, 1.3, 3, 7.8, { prey: { armored: 1.35, flying: 1.5, boss: 0.7 } }) },
@@ -122,11 +122,11 @@ const ROWS = {
         row: shot(60, 0.95, 8.8, { splash: 2, airBurst: true, ground: 2.4, prey: { flying: 1.6 } }), ability: { id: 'stickySeed', more: 2, mark: 0.3 }, reso: { lay: true } },
     } },
   scarecrow: {
-    name: '허수아비', role: '적에게 표식을 남기고 보스의 기술을 대신 맞는다', kind: 'support', support: 'guard', air: true, dtype: 'phys', target: 'first', cost: 90,
+    name: '허수아비', role: '적에게 표식을 남기고 우두머리의 기술을 대신 맞는다', kind: 'support', support: 'guard', air: true, dtype: 'phys', target: 'first', cost: 90,
     job: '표식 걸린 적은 15% 더 아프다', beats: ['tank'], loses: ['swarm'],
     base: wave(2.2, 4, 5.4, { guard: 5.5, cover: 2, restraw: 14, scare: 0.15 }),
     forms: {
-      sentinel: { name: '파수상', look: 'decoy', job: '보스의 기술을 넷 몫까지 대신 받는다', beats: ['tank'], loses: ['swarm'], desc: '속은 보스는 30% 더 아프다',
+      sentinel: { name: '파수상', look: 'decoy', job: '우두머리의 기술을 넷 몫까지 대신 받는다', beats: ['tank'], loses: ['swarm'], desc: '속은 우두머리는 30% 더 아프다',
         row: wave(1.8, 9, 7.2, { guard: 9, cover: 4, restraw: 10.7, scare: 0.28, taunt: 0.65, prey: { boss: 2 } }) },
       chime: { name: '풍경', look: 'chime', job: '멈춘 초소를 깨우고 넓게 표식을 남긴다', beats: ['swarm'], loses: ['armored'], desc: '소리가 닿는 초소는 곧 깨어난다',
         row: wave(1.6, 5, 7.6, { guard: 6.5, cover: 2, restraw: 12, scare: 0.15, ring: 7.5, dig: 3 }) },

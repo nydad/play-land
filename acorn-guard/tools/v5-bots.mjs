@@ -7,20 +7,23 @@ import { V5_TOWERS, V5_FORMS } from '../src/data/v5/towers.js';
 export const DT = 1 / 30;
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
+// roll: 'early' 지나는 놈이 여섯이면 굴린다, 'late' 우두머리가 지날 때(아니면 곳간 45 아래에서), false 안 쓴다. fell: 'E' | 'W', 없으면 초소가 얇은 쪽을 막는다. mound: 두더지 왕을 흙더미에서 막는다.
 // think(s, sim, bag): 다음 할 일 하나 { plotId, cmd } 또는 null. 기다리는 동안 대장은 도둑을 쫓거나 초소를 받친다.
-export function play({ stage, seed = 1, think, skills = true, chase = true, early = false, risk = 0, limit = 900, data = null, watch = null }) {
+export function play({ stage, seed = 1, think, skills = true, chase = true, early = false, risk = 0, roll = 'early', fell = null, mound = false, limit = 900, data = null, watch = null }) {
   const sim = createSim({ campaign: 'v5', stage, seed, nearTowers: true, manualUpgrade: true, autoBuild: false, holdIntro: false, data });
   const s = sim.state, bag = { rand: rng(seed * 7919 + stage), plots: new Map(s.plots.map(p => [p.id, p])), links: new Map() };
   for (const p of s.plots) bag.links.set(p.id, []);
   for (const [a, b] of s.links) { bag.links.get(a).push(b); bag.links.get(b).push(a); }
-  const log = { stage, seed, branchCan: null, branchAt: null, finaleWave: null, finales: 0, resos: 0, lostOrdinary: 0, lostBoss: 0, thieves: 0, back: 0, spent: 0, forms: [], rejects: {}, waveBarn: [] };
+  const log = { stage, seed, branchCan: null, branchAt: null, finaleWave: null, finales: 0, resos: 0, lostOrdinary: 0, lostBoss: 0, spilled: 0, sets: [], thieves: 0, back: 0, spent: 0, forms: [], rejects: {}, waveBarn: [] };
   sim.cmd({ type: 'skipIntro' });
   let job = null, next = 0, target = null, stuck = 0, side = 1, last = [0, 0];
   for (let tick = 0; s.phase !== 'lost' && s.phase !== 'chapterClear' && s.t < limit; tick++) {
     if (log.branchCan === null && s.towers.some(t => t.level === 1 && s.money >= Math.min(...Object.values(V5_TOWERS[t.type].forms).filter(f => f.stage === 2).map(f => f.cost)))) log.branchCan = s.t;
     if (s.t >= next) {
       next = s.t + 1;
-      if (s.risk) sim.cmd({ type: 'risk', pick: typeof risk === 'function' ? risk(s, bag) : risk });
+      if (s.risk?.kind === 'pines') sim.cmd({ type: 'fell', side: fell ?? weakSide(s, sim.map, bag) });
+      else if (s.risk) sim.cmd({ type: 'risk', pick: typeof risk === 'function' ? risk(s, bag) : risk });
+      if (roll && s.set?.state === 'ready' && rollNow(s, roll)) job = { plotId: s.set.plotId, cmd: { type: 'roll' } };
       job ??= think(s, sim, bag);
       if (job && job.idle) job = null;
       if (skills && s.phase === 'wave') {
@@ -43,6 +46,7 @@ export function play({ stage, seed = 1, think, skills = true, chase = true, earl
       }
     }
     if (job) { const p = bag.plots.get(job.plotId); target = { x: p.x, z: p.z, r: 1.6 }; }
+    if (mound && s.set?.state === 'open' && s.enemies.some(e => e.type === 'moleking' && e.pathId === 'E' && e.d > 22 && e.d < 48)) target = { x: s.set.x, z: s.set.z, r: 1 };
     if (target) {
       const dx = target.x - s.hero.x, dz = target.z - s.hero.z, d = Math.hypot(dx, dz);
       if (d > target.r) {
@@ -63,7 +67,11 @@ export function play({ stage, seed = 1, think, skills = true, chase = true, earl
       else if (e.type === 'sackLost') log.lostOrdinary += e.value;
       else if (e.type === 'leak') log.lostBoss += e.bite;
       else if (e.type === 'thief') log.thieves++;
-      else if (e.type === 'sackBack') log.back++;
+      else if (e.type === 'sackBack') { log.back++; log.lostOrdinary += e.spilled; log.spilled += e.spilled; }
+      else if (e.type === 'set') log.sets.push(e.state + (e.side ?? ''));
+      else if (e.type === 'bossDown') (log.bossLife ??= []).push(Math.round(s.t - log.bossAt[e.id]));
+      else if (e.type === 'spawn' && e.boss) (log.bossAt ??= {})[e.id] = s.t;
+      else if (e.type === 'bossPhase' && e.phase === 2) log.phase2 = true;
       else if (e.type === 'waveClear') log.waveBarn.push(Math.round(s.barn.hp));
       watch?.(e, s, sim);
     }
@@ -74,6 +82,17 @@ export function play({ stage, seed = 1, think, skills = true, chase = true, earl
   return log;
 }
 
+const legGap = (e, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], len = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((e.x - a[0]) * dx + (e.z - a[1]) * dz) / len)); return Math.hypot(e.x - a[0] - t * dx, e.z - a[1] - t * dz); };
+function rollNow(s, how) {
+  const way = V5_STAGES[s.stage5 - 1].set.way, near = s.enemies.filter(e => e.hp > 0 && !e.flying && !e.hidden && legGap(e, way.at(-2), way.at(-1)) < 3.5), boss = near.some(e => e.boss);
+  return boss || near.length >= 6 && (how === 'early' ? s.wave.latestIndex >= 3 : s.barn.hp < 45);
+}
+// 소나무: 초소가 덜 보는 쪽을 막는다.
+function weakSide(s, map, bag) {
+  const seen = { E: 0, W: 0 };
+  for (const t of s.towers) { const c = cover(map, bag.plots.get(t.plotId)); map.paths.forEach((p, i) => { if (p.id in seen) seen[p.id] += c[i] * t.level; }); }
+  return seen.E <= seen.W ? 'E' : 'W';
+}
 const byPlot = (s, id) => s.towers.find(t => t.plotId === id);
 const linked = (s, bag, id) => bag.links.get(id).map(q => byPlot(s, q)).filter(Boolean);
 const costOf = (sim, plotId, family) => sim.buildOptions(plotId).find(o => o.family === family).cost;
@@ -140,7 +159,7 @@ export function planner({ families = Object.keys(V5_TOWERS), max = 99, sites = '
           const gain = (def.stage === 3 ? g3 : g2) * (thin && def.stage === 3 ? 0.6 : 1);
           acts.push({ plotId: p.id, cost: row.cost, score: gain * fit(def) * (0.35 + place(p)) * (pal ? 1.3 : 1) / row.cost * 100, cmd: { type: 'evolve', form: row.id } });
         }
-      } else if (s.towers.length < max) {
+      } else if (s.towers.length < max && p.open) {
         const near = linked(s, bag, p.id);
         for (const o of sim.buildOptions(p.id)) {
           if (!families.includes(o.family)) continue;
@@ -174,7 +193,7 @@ export function wild({ families = Object.keys(V5_TOWERS) } = {}) {
     for (const p of s.plots) {
       const t = byPlot(s, p.id);
       if (t) { for (const row of sim.towerInfo(t.id).evolve) if (row.ok) acts.push({ plotId: p.id, cmd: { type: 'evolve', form: row.id } }); }
-      else for (const o of sim.buildOptions(p.id)) if (o.affordable && families.includes(o.family)) acts.push({ plotId: p.id, cmd: { type: 'build', family: o.family } });
+      else if (p.open) for (const o of sim.buildOptions(p.id)) if (o.affordable && families.includes(o.family)) acts.push({ plotId: p.id, cmd: { type: 'build', family: o.family } });
     }
     if (!acts.length) return null;
     // 한 번은 짓기, 한 번은 진화: 짓기 후보가 훨씬 많아 진화가 묻히지 않게.

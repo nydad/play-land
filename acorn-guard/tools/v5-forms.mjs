@@ -48,6 +48,9 @@ function run(col, form, tough = 1, reso = false) {
   if (form) put(at, form);
   // 완성형은 이음이 있어야 열린다: 이음을 끊은 판이니 단계만 바로 올렸다. 하나 짓고 팔아 숫자를 다시 읽게 한다.
   put('H', 'sling'); sim.cmd({ type: 'sell', plotId: 'H' });
+  // 줄도 끊겼으니 완성형마다 산 줄 하나가 있는 것으로 친다 (힘 +15%, 새 능력이 깬다). 울타리는 버틴 것으로 해 우두머리가 곧장 걷는다.
+  for (const t of s.towers) if (t.level === 3) { t.lines = 1; t.asleep = false; t.levelRoll = {}; }   // levelRoll: towerMemory가 숫자를 다시 읽는 열쇠
+  if (s.set) s.set.state = 'held';
   s.hero.x = 24; s.hero.z = 11;
   sim.cmd({ type: 'callWave' });
   while (s.phase !== 'lost' && s.wave.latestIndex < 1 && s.t < 190 && (s.enemies.length || s.wave.running[0]?.spawning)) { s.hero.x = 24; s.hero.z = 11; s.barn.hp = 100; for (const e of s.enemies) if (e.home) e.d = 1e6; sim.step(1 / 30); sim.drainEvents(); if (s.enemies.every(e => e.home) && !s.wave.running[0]?.spawning) break; }

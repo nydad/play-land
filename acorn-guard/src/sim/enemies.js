@@ -62,7 +62,7 @@ export const endlessPay = wave => {
   return Math.min(ENDLESS.maxMultiplier, WAVE.growth ** (Math.min(w, knee)+follow*Math.max(0, w-knee)));
 };
 export function waveHp(c,index,mod=c.waveById?.get(index)?.mod) {
-  if (c.rules?.v5) return c.data.TUNING.chapterHpMul[0]*(1+c.rules.v5.rise*(index-1))*DIFFICULTY[c.s.difficulty].hp;
+  if (c.rules?.v5) return c.data.TUNING.chapterHpMul[0]*(1+c.rules.v5.rise*(index-1))*(c.data.TUNING.curve?.[index-1] ?? 1)*DIFFICULTY[c.s.difficulty].hp;
   const endless = c.s.mode==='endless', exponent = endless ? index-ENDLESS.offset+ENDLESS.hpOffset : index-1;
   const swarm=mod==='swarm';
   return Math.min(ENDLESS.maxMultiplier,WAVE.growth ** Math.min(400,exponent) * c.data.TUNING.chapterHpMul[c.s.chapter-1] * (endless ? endlessRise(index) : 1)) * DIFFICULTY[c.s.difficulty].hp*(swarm?0.6:1);

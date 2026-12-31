@@ -36,7 +36,7 @@ const phases={
   autoBuild:[...padPhases,'chapterIntro','perk','lost','victory'],
   build:padPhases,select:padPhases,branch:padPhases,sell:padPhases,holdSell:padPhases,targetMode:padPhases,upgrade:padPhases,
   callWave:['build','countdown','wave'],ready:['build'],ult:['countdown','wave'],honey:['countdown','wave'],rally:['countdown','wave'],logRoll:['countdown','wave'],openPerks:['wave'],pickPerk:['perk'],reroll:['perk'],
-  skipIntro:['chapterIntro'],nextChapter:['chapterClear'],retry:['lost'],difficulty:['chapterIntro','build','countdown','wave','chapterClear'],adminMoney:padPhases,evolve:padPhases,risk:['countdown','wave'],roll:['countdown','wave'],fell:['countdown','wave'],
+  skipIntro:['chapterIntro'],nextChapter:['chapterClear'],retry:['lost'],difficulty:['chapterIntro','build','countdown','wave','chapterClear'],adminMoney:padPhases,evolve:padPhases,risk:['countdown','wave'],roll:['build','countdown','wave'],fell:['build','countdown','wave'],
 };
 const frozen=phase=>phase==='perk'||phase==='lost'||phase==='victory';
 const retired={rally:'auto',logRoll:'retired'};

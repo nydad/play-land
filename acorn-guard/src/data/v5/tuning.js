@@ -43,5 +43,6 @@ export const V5_ROLL = freeze({ phys: 0.6, pierce: 0.7, blast: 0.7, frost: 0.8, 
 export const V5_WET_ELEC = 0.25, V5_FROZEN_BLAST = 0.3;
 // 특징의 이름. 화면이 beats/loses의 id를 읽는다.
 export const V5_TAGS = freeze({ swarm: '떼', fast: '빠른 적', armored: '갑옷', flying: '새', hidden: '숨은 적', tank: '정예·우두머리' });
-export const tuningFor = ({ hp = 1, boss = hp, ult = 5200 } = {}) => freeze({ countMul: [1], intervalMul: [1], tempo: [1], coinMul: [1], chapterHpMul: [hp], bossHpMul: [boss], speedMul: [1.29],
+// curve: 웨이브마다 체력에 더 곱하는 몫 (판의 긴장 곡선, docs/V5-DIRECTION.md B0).
+export const tuningFor = ({ hp = 1, boss = hp, ult = 5200, curve = [] } = {}) => freeze({ curve: freeze(curve), countMul: [1], intervalMul: [1], tempo: [1], coinMul: [1], chapterHpMul: [hp], bossHpMul: [boss], speedMul: [1.29],
   roadFactor: {}, returnBossHp: [1], returnBossSpeed: [1], finaleBossSpeed: {}, finaleHpByBoss: {}, xpBase: 1e9, xpGrowth: 1, ultCost: [ult] });

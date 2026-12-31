@@ -15,7 +15,7 @@ if (!isMainThread) {
     const { stage, seed, who, opt = {}, cut } = job;
     const data = cut ? { MAP: { ...V5_STAGES[stage - 1].data.MAP, links: [] } } : null;
     const r = play({ stage, seed, think: who === 'wild' ? wild(opt) : planner(opt), data });
-    parentPort.postMessage({ job, out: { won: r.won, barn: r.barn, wave: r.wave, ordinary: r.lostOrdinary, boss: r.lostBoss, branchAt: r.branchAt, branchCan: r.branchCan, finaleWave: r.finaleWave, finales: r.finales, resos: r.resos, spent: r.spent, t: r.t } });
+    parentPort.postMessage({ job, out: { won: r.won, barn: r.barn, wave: r.wave, ordinary: r.lostOrdinary, boss: r.lostBoss, branchAt: r.branchAt, branchCan: r.branchCan, finaleWave: r.finaleWave, finales: r.finales, resos: r.resos, spent: r.spent, t: r.t, waveBarn: r.waveBarn } });
   });
 } else {
   const arg = name => process.argv.find(a => a.startsWith('--' + name + '='))?.split('=')[1], only = arg('only')?.split(',') ?? null, want = k => !only || only.includes(k);
@@ -29,7 +29,7 @@ if (!isMainThread) {
   if (want('four')) fours.forEach((families, i) => { if (process.argv.includes('--all') || (i * 5) % 126 < 36 * 126 / 126) add('four', { stage: 5, seed: 1, opt: { families }, name: families.join('+') }); });
   if (want('links')) for (const stage of [2, 3, 4, 5]) for (const seed of [1, 2]) for (const cut of [false, true]) add('links', { stage, seed, cut });
   if (want('sites')) for (const stage of [2, 3, 4, 5]) for (const seed of [1, 2]) for (const sites of ['good', 'bad']) add('sites', { stage, seed, opt: { sites }, name: sites });
-  if (want('plain')) for (const stage of range(1, 5)) { for (const seed of [1, 2]) add('plain', { stage, seed }); for (const seed of range(1, 6)) add('casual', { stage, seed, opt: { slip: 0.4 } }); }
+  if (want('plain')) for (const stage of range(1, 5)) { for (const seed of [1, 2]) add('plain', { stage, seed }); for (const seed of range(1, 14)) add('casual', { stage, seed, opt: { slip: 0.4 } }); }
   if (want('forms')) for (const stage of [2, 3]) for (const col of Object.keys(COLUMNS)) add('forms', { duel: Object.values(V5_FORMS).filter(f => f.stage === stage).map(f => f.id), col, stage });
   const out = [], started = Date.now(), queue = jobs.slice(), n = Math.max(1, Math.min(4, +(process.env.AG_WORKERS ?? 2)));
   await Promise.all(Array.from({ length: n }, () => new Promise((done, fail) => {
@@ -58,6 +58,10 @@ if (!isMainThread) {
     const good = of('plain'), rows = [...good, ...of('casual')], casual = of('casual'), won = good.filter(r => r.out.won), kept = casual.filter(r => r.out.won), ordinary = mean(kept, 'ordinary');
     say(kept.length >= casual.length * 0.5, '보통 봇(열에 넷은 딴 선택): 승 ' + kept.length + '/' + casual.length + '  ' + byStage(casual, show));
     say(won.length >= good.length * 0.9, '생각하는 봇: 승 ' + won.length + '/' + good.length + '  ' + byStage(good, show));
+    // 판마다 목표 승률과 웨이브 끝 곳간 (docs/V5-DIRECTION.md B). 표본 열넷이라 한 판 승률은 열다섯쯤 흔들린다.
+    const aim = [85, 70, 60, 55, 45], got = range(1, 5).map(s => { const x = casual.filter(r => r.job.stage === s); return Math.round(100 * x.filter(r => r.out.won).length / x.length); });
+    say(got.every((v, i) => Math.abs(v - aim[i]) <= 20), '보통 봇 판별 승률: ' + got.map((v, i) => 'S' + (i + 1) + ' ' + v + '% (목표 ' + aim[i] + ')').join(' '));
+    for (const s of range(1, 5)) for (const [who, x] of [['보통', casual], ['생각', good]]) { const rows = x.filter(r => r.job.stage === s); console.log('      S' + s + ' ' + who + ' 웨이브 끝 곳간 ' + range(0, 6).map(i => Math.round(rows.reduce((n, r) => n + (r.out.waveBarn[i] ?? 0), 0) / rows.length)).join(' ')); }
     const at = (x, key = 'branchAt') => x.map(r => Math.round(r.out[key] ?? 999)).sort((a, b) => a - b);
     // 문은 '살 수 있는가'를 잰다. 언제 사는지는 봇의 마음이라 곁에 적기만 한다.
     say(at(rows, 'branchCan').at(-1) <= 60, '첫 갈래: 살 돈이 늦어도 ' + at(rows, 'branchCan').at(-1) + '초에 있다. 생각하는 봇이 산 때는 늦어도 ' + at(good).at(-1) + '초 (보통 봇 가운데 값 ' + at(casual)[casual.length >> 1] + '초, 늦으면 ' + at(casual).at(-1) + '초)');

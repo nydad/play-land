@@ -10,7 +10,7 @@ import { makeWorldLayer } from './world.js';
 import { makeScreens } from './screens.js';
 import { makeProgress } from './progress.js';
 import { makeTally } from './tally.js';
-import { STAGES, T, LESSONS, enemyWord, is, rejectWord, ROMAN } from './text.js';
+import { T, LESSONS, enemyWord, is, rejectWord, ROMAN } from './text.js';
 import { FORMS, formName, nameOfFamily } from './recipes.js';
 import { evolveRows, plotOf, stageOf, towerAt } from './model.js';
 import { pic, press, label, visible, flag, rebuild } from './dom.js';
@@ -26,7 +26,7 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
   const game = h('div', 'v-game'), joy = h('div', 'v-joy', h('i')); joy.hidden = true; game.hidden = true;
   layer.append(game); root.append(layer);
   const progress = makeProgress({ disabled }), tally = makeTally();
-  let active = false, playing = false, paused = false, stage = 1, simRef = null, gen = null, over = false, risking = false, pace = 1;
+  let active = false, playing = false, paused = false, stage = 1, simRef = null, gen = null, over = false, risking = false, skipBrief = false, pace = 1;
   let site = null, still = 0, dismissed = null, clock = 0, hudAt = 0, sheetAt = 0, box = { top: 60, bottom: 600 }, lastBarn = null, lastMoney = NaN, peekKey = '';
   const state = () => getSim()?.state ?? null;
   const say = (...a) => hud.say(...a);
@@ -85,8 +85,8 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
   // Everything the overlay screens can ask for. main.js owns runs; these are its v5 actions.
   function go(what, n) {
     switch (what) {
-      case 'play': onMenu({ action: 'v5', stage: n }); break;
-      case 'again': onMenu({ action: 'v5', stage }); break;
+      case 'play': skipBrief = false; onMenu({ action: 'v5', stage: n }); break;
+      case 'again': skipBrief = true; onMenu({ action: 'v5', stage }); break;
       case 'begin': screens.close(); onCommand({ type: 'skipIntro' }); break;
       case 'resume': onMenu({ action: 'resume' }); break;
       case 'stages': onMenu({ action: 'title', to: 'stages' }); break;
@@ -98,12 +98,13 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     gen = s.gen; simRef = getSim(); stage = stageOf(s); over = false; risking = false; site = null; still = 0; dismissed = null; lastBarn = s.barn.hp; lastMoney = NaN;
     tally.reset(); hud.reset(); world.reset(); closeSheet(); input.clear(); hudAt = sheetAt = 0; peekKey = ''; peek.hidden = true;
   }
-  function begin(s) { if (s.phase === 'chapterIntro' && !screens.screen) screens.brief(stage, s); }
+  // A retry has read the briefing already.
+  function begin(s) { if (skipBrief) { skipBrief = false; onCommand({ type: 'skipIntro' }); } else if (s.phase === 'chapterIntro' && !screens.screen) screens.brief(stage, s); }
   function finish(s) {
     if (over) return; over = true; closeSheet(); input.clear(); peek.hidden = true;
     const counts = tally.end(s, simRef);
     if (s.phase === 'lost') { screens.lost(s, counts); return; }
-    const medals = tally.medals(s, STAGES[stage - 1]?.medal.id), fresh = s.run?.practice ? [false, false, false] : progress.win(stage, 100 * s.barn.hp / s.barn.maxHp, medals);
+    const medals = tally.medals(s), fresh = s.run?.practice ? [false, false, false] : progress.win(stage, 100 * s.barn.hp / s.barn.maxHp, medals);
     screens.won(s, stage, counts, medals, fresh);
   }
   function offerRisk(offer) {
@@ -119,7 +120,6 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
       if (simRef !== getSim()) reset(s);
       tally.see(e);
       switch (e.type) {
-        case 'build': tally.track(s); break;
         case 'evolve': world.nameCard(e, s.towers.find(t => t.id === e.towerId)?.reso ?? false); break;
         case 'resonance': { const t = s.towers.find(t => t.id === e.towerId); if (t && !e.on) say((formName(t.form) ?? nameOfFamily(t.type)) + ' ' + T.resoRest, '짝이 사라졌다', 'bad'); else if (t) say((formName(t.form) ?? nameOfFamily(t.type)) + ' ' + T.reso, FORMS[t.form]?.reso ?? '', 'good', 3); break; }
         case 'thief': lesson('thief'); break;
@@ -162,7 +162,7 @@ export function createV5(root, { settings, onSetting, onCommand, onMenu, getSim,
     if (at !== site) { site = at; still = 0; if (dismissed !== at) dismissed = null; if (sheet.open && sheet.plotId !== at) closeSheet(); }
     const moving = Math.hypot(input.move.x, input.move.z) > .05; still = moving ? 0 : still + dt;
     if (site != null && !sheet.open && !paused && !isBot() && !screens.screen && dismissed !== site && still > SETTLE && !towerAt(s, site) && plotOf(s, site)?.open !== false) openSheet();
-    if (clock >= hudAt) { hudAt = clock + .1; hud.refresh(s); world.mark(s, sim, sheet); drawPeek(s, sim); tally.track(s); }
+    if (clock >= hudAt) { hudAt = clock + .1; hud.refresh(s); world.mark(s, sim, sheet); drawPeek(s, sim); }
     if (sheet.open && clock >= sheetAt) { sheetAt = clock + .15; sheet.refresh(s, sim); }
     if (lastBarn != null && s.barn.hp > lastBarn + .01) hud.gain();
     lastBarn = s.barn.hp;

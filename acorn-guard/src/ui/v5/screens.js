@@ -44,7 +44,7 @@ export function makeScreens(root, api) {
       const n = i + 1, row = progress.stage(n), can = progress.open(n);
       const b = press(h('button', 'v-stage-card' + (can ? '' : ' locked') + (n === progress.next && !row ? ' next' : ''), h('b', 'v-no', String(n)),
         h('span', 'v-stage-in', h('b', 'v-name', st.name), h('small', '', can ? st.brief[1] : T.locked), can && threatRow(st)),
-        can ? h('span', 'v-stage-end', medalRow(row?.medals), row && h('small', '', T.best(row.barn))) : pic(glyph('lock'), 'v-lock')), guard(() => { if (can) go('play', n); }));
+        can ? h('span', 'v-stage-end', medalRow(row?.medals), row && h('small', '', T.best(row.best))) : pic(glyph('lock'), 'v-lock')), guard(() => { if (can) go('play', n); }));
       if (!can) b.setAttribute('aria-disabled', 'true');
       b.dataset.stage = n; list.append(b);
     });
@@ -57,24 +57,21 @@ export function makeScreens(root, api) {
     const goals = h('ul', 'v-goals', ...MEDALS(n).map((m, i) => h('li', row?.medals[i] ? 'on' : '', pic(glyph('medal')), m)));
     open('brief', st.name, h('small', 'v-over-line', n + ' 스테이지'), h('h2', 'v-name', st.name), h('p', 'v-brief', st.brief[0], h('br'), st.brief[1]), threatRow(st), goals, button(T.start, () => go('begin'), 'main'));
   }
-  // One of two cards. options: [{title?, text?, enemies|groups: [{enemy, count, path}], reward: {kind, value} | text}]; the plain road has neither.
+  // One of two cards. options: [{name, desc, enemies: [{enemy, count, path}], reward: {acorns} | {evolve: share off the next evolution} | {}}].
   function risk(offer, onPick) {
     const options = offer?.options ?? offer ?? []; let done = false;
     const cards = options.map((o, i) => {
-      const extra = o.enemies ?? o.groups ?? o.extra ?? [], pays = o.rewardText ?? rewardWord(o.reward), plain = !extra.length && !pays;
-      const b = press(h('button', 'v-risk-card' + (plain ? ' safe' : ' hot'), h('b', 'v-name', o.title ?? o.name ?? (plain ? T.safe : T.more)),
-        plain ? h('p', '', o.text ?? T.safeText) : h('span', 'v-risk-list', ...extra.map(x => h('span', '', face(x.enemy ?? x.id, null), h('b', '', enemyWord(x.enemy ?? x.id) + ' ' + (x.count ?? 1) + '마리'), (x.path ?? x.pathId) && h('small', '', roadWord(x.path ?? x.pathId) + '쪽 길')))),
-        !plain && o.text ? h('p', '', o.text) : null,
+      const extra = o.enemies ?? [], pays = rewardWord(o.reward), plain = !extra.length && !pays;
+      const b = press(h('button', 'v-risk-card' + (plain ? ' safe' : ' hot'), h('b', 'v-name', o.name ?? (plain ? T.safe : T.more)),
+        plain ? h('p', '', o.desc ?? T.safeText) : h('span', 'v-risk-list', ...extra.map(x => h('span', '', face(x.enemy, null), h('b', '', enemyWord(x.enemy) + ' ' + x.count + '마리'), h('small', '', roadWord(x.path) + '쪽 길')))),
+        !plain && o.desc ? h('p', '', o.desc) : null,
         pays ? h('span', 'v-reward', h('small', '', T.reward), h('b', '', pays)) : null), guard(() => { if (done) return; done = true; if (onPick(i) === false) done = false; }));
       return b;
     });
     open('risk', T.risk, h('h2', '', T.risk), h('p', 'v-sub', T.riskSub), h('div', 'v-risk-cards', ...cards));
   }
   function rewardWord(r) {
-    if (!r) return '';
-    if (typeof r === 'string') return r;
-    const n = r.value ?? r.amount ?? r.money ?? r.discount;
-    return r.kind === 'discount' || r.discount != null ? '다음 진화 -' + Math.round(n <= 1 ? n * 100 : n) + '%' : '도토리 ' + won(n ?? 0);
+    return r?.acorns ? '도토리 ' + won(r.acorns) : r?.evolve ? '다음 진화 -' + Math.round(r.evolve * 100) + '%' : '';
   }
   function toggles() {
     const row = (key, name) => { const b = press(h('button', 'v-toggle', h('span', '', name), h('i')), () => { setting(key, !settings[key]); flag(b, 'on', settings[key]); b.setAttribute('aria-pressed', String(!!settings[key])); });

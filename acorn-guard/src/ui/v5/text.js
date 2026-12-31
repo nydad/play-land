@@ -6,17 +6,17 @@ export const STAGES = Object.freeze([
   { name: '갈림목', brief: ['한 길이 두 번 꺾인다.', '떼가 먼저 오고 빠른 놈이 뒤를 민다.'], threats: ['swarm', 'fast'], bosses: ['boar'],
     medal: { id: 'noCannon', text: '대포 없이 깬다' } },
   { name: '두 갈래 능선', brief: ['두 길이 가운데서 만난다.', '만나는 자리의 터는 둘뿐이다.'], threats: ['armored', 'flying'], bosses: ['crowking'],
-    medal: { id: 'six', text: '초소 여섯 개로 깬다' } },
+    medal: { id: 'sixTowers', text: '초소를 여섯까지만 세운다' } },
   { name: '안개 늪길', brief: ['길이 길고 두더지는 땅속으로 온다.', '앞에서 막을지 뒤에서 막을지 정한다.'], threats: ['hidden', 'swarm'], bosses: ['moleking'],
     medal: { id: 'noSack', text: '한 자루도 안 뺏긴다' } },
   { name: '검은 솔밭', brief: ['길이 셋이다.', '다 막을 돈은 없다.'], threats: ['armored', 'fast', 'flying'], bosses: ['hedgeking'],
-    medal: { id: 'noHoney', text: '꿀단지 없이 깬다' } },
-  { name: '마지막 곳간', brief: ['지금까지 본 놈이 다 온다.', '두 대장은 다른 길로 온다.'], threats: ['swarm', 'armored', 'flying'], bosses: ['antking', 'bear'],
-    medal: { id: 'four', text: '완성형 넷으로 깬다' } },
+    medal: { id: 'fourFinales', text: '완성형 넷을 세운다' } },
+  { name: '마지막 곳간', brief: ['지금까지 본 놈이 다 온다.', '두 대장은 다른 길로 온다.'], threats: ['swarm', 'fast', 'armored', 'flying', 'hidden'], bosses: ['antking', 'bear'],
+    medal: { id: 'twoResonances', text: '공명 둘을 한꺼번에 울린다' } },
 ]);
 export const STAGE_COUNT = STAGES.length;
 export const MEDALS = stage => ['깬다', '곳간 80 이상으로 깬다', STAGES[stage - 1]?.medal.text ?? ''];
-export const THREAT = Object.freeze({ swarm: '떼', fast: '빠른 적', armored: '갑옷', flying: '새', hidden: '숨은 적', rolling: '구르는 적', healer: '치료', elite: '정예', boss: '대장' });
+export const THREAT = Object.freeze({ swarm: '떼', fast: '빠른 적', armored: '갑옷', flying: '새', hidden: '숨은 적', rolling: '구르는 적', healer: '치료', elite: '정예', tank: '정예·대장', boss: '대장' });
 export const ROMAN = Object.freeze(['', 'I', 'II', 'III']);
 export const ROADS = Object.freeze({ N: '북', E: '동', W: '서', S: '남', NE: '북동', NW: '북서', SE: '남동', SW: '남서' });
 export const roadWord = id => ROADS[id] ?? ROADS[String(id).toUpperCase()] ?? String(id ?? '').slice(0, 2);

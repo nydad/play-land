@@ -192,7 +192,7 @@ export const V5_CUES = {
   heroLevel(q, e) { q.duck(0.5, e.evolved ? 1.3 : 0.8); q.cue('heroLevel', null, 7, { level: e.level, evolved: e.evolved }, Math.min(0.9, q.turn())); q.claim(e.evolved ? 0.9 : 0.6); },
   draftOffer(q) { q.duck(0.55, 0.8); q.cue('draftOffer', null, 7, null, Math.min(0.7, q.turn())); },
   draftTaken(q, e) { q.cue('draftTaken', null, 7, { rank: e.rank ?? 1 }); },
-  secret(q, e) { const group = secretGroup(e.id); q.cue('secret' + group[0].toUpperCase() + group.slice(1), e, 3, { n: e.hits ?? 1, big: e.id === 'momentum' }); },
+  secret(q, e) { if (e.id === 'sticky' && !e.hits) return; const group = secretGroup(e.id); q.cue('secret' + group[0].toUpperCase() + group.slice(1), e, 3, { n: e.hits ?? 1, big: e.id === 'momentum' }); },
   sweep(q, e) {
     if (e.tier >= 3) { q.duck(0.35, 1.5); q.cue('sweepBig', e, 8, { n: e.count }); q.claim(0.9); }
     else q.cue(e.tier === 2 ? 'sweepMid' : 'sweepLow', e, e.tier === 2 ? 6 : 4, { n: e.count });

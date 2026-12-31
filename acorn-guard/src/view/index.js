@@ -438,6 +438,7 @@ export function createView(canvas, options = {}) {
         pools.push(p);
       }
       p.r = sp.r > 0 ? sp.r : p.r;
+      p.trail = sp.trail && !sp.jam;
       p.life = sp.dur > 0 ? sp.dur : p.life;
       if (Number.isFinite(sp.t)) p.age = Math.max(0, p.life - sp.t);
       p.seen = mark;
@@ -463,7 +464,7 @@ export function createView(canvas, options = {}) {
       // Slow bubbles and drips keep the pool alive without new draw calls.
       p.drip -= dt;
       if (p.drip <= 0 && fade > 0.3) {
-        p.drip = 0.11 / feel.motion;
+        p.drip = (p.trail ? 0.6 : 0.11) / feel.motion;
         const a = Math.random() * Math.PI * 2, d = r * Math.sqrt(Math.random()) * 0.85;
         fx.particle('drop', p.x + d * Math.cos(a), y + 0.02, p.z + d * Math.sin(a), 0, 0.7, 0,
           Math.random() < 0.5 ? HONEY : HONEY_LIGHT, 0.075, 0.34, 3.5);

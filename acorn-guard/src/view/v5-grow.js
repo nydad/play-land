@@ -18,7 +18,7 @@ for (const [k, v] of Object.entries(HUE)) hue[k] = parseInt(v.slice(1), 16);
 const BEATS = [0, 0.42], POUR = 7;
 const PATCH = 1.4, HASTE = 4, SNAP = 0.32;
 // 덧댄 돌 여덟과 그 자리.
-const STONES = Array.from({ length: 8 }, (_, i) => { const a = i * TAU / 8 + 0.2; return { x: Math.sin(a), z: Math.cos(a), yaw: a, w: 0.5 + 0.1 * (i * 7 % 3), h: 0.26 + 0.07 * (i * 5 % 3) }; });
+const STONES = Array.from({ length: 8 }, (_, i) => { const a = i * TAU / 8 + 0.2; return { x: Math.sin(a), z: Math.cos(a), yaw: a, w: 0.6 + 0.12 * (i * 7 % 3), h: 0.34 + 0.09 * (i * 5 % 3) }; });
 
 // 대장의 몸 (§1.2): 레벨마다 4%, 1.35배까지.
 export const statureOf = level => Math.min(V5_GROW.hero.sizeMax, 1 + V5_GROW.hero.size * Math.max(0, (level ?? 1) - 1));
@@ -115,6 +115,8 @@ export class GrowView {
       fx.ring(x, z, r * 1.1, 0xcfefff, 0.3, 0.86, y + 0.07); fx.transient('flash', x, y + 0.7, z, r * 0.8, 0xbfe6ff, 0.12);
       for (let i = 0; i < 10 + many; i++) { const a = i * 2.39996, v = r * (1.6 + 1.6 * Math.random()); fx.particle('chip', x, y + 0.5, z, Math.cos(a) * v, 2.4 + 3.4 * Math.random(), Math.sin(a) * v, i % 3 ? 0xa7dcf2 : 0xf1fcff, 0.17 + 0.15 * Math.random(), 0.45 + 0.25 * Math.random(), 12, true); }
     } else if (group === 'honey') {
+      // 발자국 하나는 작은 방울 몇 개뿐이다: 뛰는 내내 난다.
+      if (e.id === 'sticky' && !e.hits) { fx.burst('drop', x, y + 0.12, z, 3, HONEY, 1.2); return; }
       fx.ring(x, z, r * 1.05, HONEY, 0.4, 0.88, y + 0.07); for (let i = 0; i < 9 + many; i++) { const a = i * 2.39996, v = r * (0.8 + 1.2 * Math.random()); fx.particle('drop', x, y + 0.3, z, Math.cos(a) * v, 2.4 + 2.4 * Math.random(), Math.sin(a) * v, i % 3 ? HONEY : 0xffd27a, 0.12 + 0.1 * Math.random(), 0.6, 10, true); }
     } else if (group === 'fire') {
       if (e.id === 'fuel') { const h = s.hero, top = this.ground(h.x, h.z); this.lick(h.x, h.z, 0.7, 0.7); fx.transient('flash', h.x, top + 1.1, h.z, 1.6, EMBER, 0.25); fx.burst('star', h.x, top + 1, h.z, 7, 0xffa24a, 2.2, true); fx.burst('plank', x, y + 0.4, z, 4, 0x8a5c3c, 2.6, true); return; }
@@ -137,9 +139,9 @@ export class GrowView {
       return;
     }
     let to = null, near = 2.2;
-    for (const t of s.towers) { const d = Math.hypot(t.x - e.x, t.z - e.z); if (d < near) { near = d; to = t; } }
+    for (const t of s.towers) { const d = t.id === e.to ? -1 : Math.hypot(t.x - e.x, t.z - e.z); if (d < near) { near = d; to = t; } }
     if (!to) { fx.burst('star', e.x, this.ground(e.x, e.z) + 1, e.z, 5, BRASS, 2, true); return; }
-    const y = this.siege.top(to), from = e.id === 'relay' && s.towers.filter(t => t !== to && rows.some(([a, b]) => (a === to.plotId && b === t.plotId) || (b === to.plotId && a === t.plotId))).sort((a, b) => (a.fireT ?? 9) - (b.fireT ?? 9))[0];
+    const y = this.siege.top(to), from = e.id === 'relay' && (s.towers.find(t => t.id === e.from) ?? s.towers.filter(t => t !== to && rows.some(([a, b]) => (a === to.plotId && b === t.plotId) || (b === to.plotId && a === t.plotId))).sort((a, b) => (a.fireT ?? 9) - (b.fireT ?? 9))[0]);
     if (from) links.pulse?.(to.plotId, from.plotId, true, true);
     this.siege.after(from && !this.siege.calm ? 0.28 : 0, () => { fx.ring(to.x, to.z, 1.7, BLUE, 0.26, 0.86, y); fx.transient('flash', to.x, y + 1.7, to.z, 1.1, 0xbfe6ff, 0.12); });
   }
@@ -189,10 +191,10 @@ export class GrowView {
         this.siege.closing(q.x, q.z, 2.7, k, 0.7 + 0.3 * Math.sin(q.age * (7 + 9 * k)));
       }
       // 나오기 앞에는 점점 짙어지고, 나온 뒤에는 옅어진다.
-      q.carry += dt * (q.open ? 26 * (1 - q.age / POUR) : 3 + 15 * k * k) * fx.feel.motion;
+      q.carry += dt * (q.open ? 26 * (1 - q.age / POUR) : 8 + 26 * k) * fx.feel.motion;
       for (; q.carry >= 1; q.carry--) {
-        const a = Math.random() * TAU, r = 0.9 * Math.random(), v = q.open ? 1.6 : 0.5, sx = Math.sin(q.yaw), sz = Math.cos(q.yaw), side = (Math.random() - 0.5) * 2.4, ahead = q.open ? 1.8 * Math.random() : 0;
-        fx.particle('dust', q.x + r * Math.cos(a) + sx * ahead + sz * side * 0.5, y + 0.2 + 0.4 * Math.random(), q.z + r * Math.sin(a) + sz * ahead - sx * side * 0.5, sx * v + sz * side * 0.4, 0.5 + 0.9 * Math.random(), sz * v - sx * side * 0.4, 0xb89a76, 0.32 + (q.open ? 0.34 : 0.2 * k), 0.7 + 0.4 * Math.random(), -0.2);
+        const a = Math.random() * TAU, r = 0.9 * Math.random(), v = q.open ? 1.6 : 0.5, sx = Math.sin(q.yaw), sz = Math.cos(q.yaw), side = (Math.random() - 0.5) * 2.4, ahead = (q.open ? 1.8 : 2.4 * k) * Math.random();
+        fx.particle('dust', q.x + r * Math.cos(a) + sx * ahead + sz * side * 0.5, y + 0.2 + 0.4 * Math.random(), q.z + r * Math.sin(a) + sz * ahead - sx * side * 0.5, sx * v + sz * side * 0.4, 0.5 + 0.9 * Math.random(), sz * v - sx * side * 0.4, 0xb89a76, 0.36 + (q.open ? 0.34 : 0.3 * k), 0.7 + 0.4 * Math.random(), -0.2);
         if (Math.random() < 0.2) fx.burst('chip', q.x, y + 0.4, q.z, 1, 0x6e5440, 2.4);
       }
     }
@@ -238,7 +240,7 @@ export class GrowView {
       const drop = (step, at, last) => { if (!f || step !== last) return 0; const u = clamp((t0 - at) / SNAP); return 1.6 * (1 - u) ** 2; };
       if (brace > 0) {
         const up = drop(1, f?.braceAt, brace);
-        for (let i = 0; i < 8; i++) { const q = STONES[i], r = foot + 0.16; plank.add(place(t.x + q.x * r, y + q.h * 0.5 + up * (1 + 0.1 * i), t.z + q.z * r, q.w, q.h, 0.36, q.yaw, 0, 0), i % 3 === 0 ? 0xb9b1a2 : i % 3 === 1 ? 0x97928b : 0x827d78); }
+        for (let i = 0; i < 8; i++) { const q = STONES[i], r = foot + 0.16; plank.add(place(t.x + q.x * r, y + q.h * 0.5 + up * (1 + 0.1 * i), t.z + q.z * r, q.w, q.h, 0.42, q.yaw, 0, 0), i % 3 === 0 ? 0xb9b1a2 : i % 3 === 1 ? 0x97928b : 0x827d78); }
       }
       if (brace > 1) this.flag(t.x + (foot + 0.12), y + drop(2, f?.braceAt, brace), t.z - 0.62, 2.5, 0.92, tint, t.id, wave);
       if (brace > 2) {
@@ -249,10 +251,10 @@ export class GrowView {
       }
       if (notch > 0) {
         // 띠: 발치를 두르는 가는 천. 금테가 되면 놋쇠로 바뀌고 땅에도 금줄이 선다.
-        const gold = notch > 2, r = foot + 0.03, n = 12, pop = 1 + 0.25 * drop(notch, f?.notchAt, notch);
-        for (let i = 0; i < n; i++) { const a = i * TAU / n; plank.add(place(t.x + Math.sin(a) * r * pop, y + 0.4, t.z + Math.cos(a) * r * pop, TAU * r / n * 1.04, gold ? 0.13 : 0.1, 0.05, a), gold ? 0xf0bd4e : i % 2 ? 0xe9dcc0 : 0xb5473c); }
+        const gold = notch > 2, r = foot + 0.05, n = 12, high = brace ? 0.66 : 0.44, pop = 1 + 0.25 * drop(notch, f?.notchAt, notch);
+        for (let i = 0; i < n; i++) { const a = i * TAU / n; plank.add(place(t.x + Math.sin(a) * r * pop, y + high, t.z + Math.cos(a) * r * pop, TAU * r / n * 1.04, gold ? 0.24 : 0.18, 0.07, a), gold ? 0xf0bd4e : i % 2 ? 0xe9dcc0 : 0xb5473c); }
         if (gold) { this.fx.mark(t.x, y + 0.055, t.z, foot + 0.42, 0x3a2612, 0.55, 0.86); this.fx.mark(t.x, y + 0.058, t.z, foot + 0.38, BRASS, 0.9, 0.93); }
-        if (notch > 1) this.flag(t.x - 0.5, y + drop(2, f?.notchAt, notch), t.z + foot + 0.06, 1.05, 0.42, gold ? 0xf0bd4e : 0xb5473c, t.id + 3, wave);
+        if (notch > 1) this.flag(t.x - 0.5, y + drop(2, f?.notchAt, notch), t.z + foot + 0.1, 1.5, 0.62, gold ? 0xf0bd4e : 0xb5473c, t.id + 3, wave);
       }
     }
   }

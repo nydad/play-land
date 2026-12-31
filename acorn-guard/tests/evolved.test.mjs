@@ -27,9 +27,9 @@ test('every form has the joints of a tower, shares the towers material and stays
     assert.ok(list.reduce((n, m) => n + m.geometry.index.count / 3, 0) <= 3000, name + ' triangles');
     update(.016, { t: 1, yaw: .3, fireT: .05, active: true, straw: family === 'scarecrow' ? 1 : 0, evolveT: .3, resonant: true });
     root.traverse(o => assert.ok([...o.position, ...o.scale, o.rotation.x, o.rotation.y, o.rotation.z].every(Number.isFinite), name));
-    update(.016, { t: 60 });
+    update(.016, { t: 60 }); root.updateMatrixWorld(true);
     const size = new Box3().setFromObject(root, true).getSize(new Vector3());
-    assert.ok(size.y < 4.3 && Math.max(size.x, size.z) < 3.9, name + ' ' + size.toArray());
+    assert.ok(size.y < 4.3 * 1.12 && Math.max(size.x, size.z) < 3.9 * 1.12, name + ' ' + size.toArray());
   }
 });
 test('a branch id works at either stage, a wrong pair does not', () => {

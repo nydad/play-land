@@ -11,3 +11,4 @@ export { makeProjectileGeometry,makeLogGeometry,LOG } from './items.js';
 export { makeSetPiece,makeLandmark } from './v5-sets.js';
 export { makeBossV5,makeBossTrophy } from './v5-bosses.js';
 export { makeBarnV5,makeRaiderGeometry,makeRaiderCrownGeometry,makeSackGeometry } from './v5-faces.js';
+export { makeShotGeometry,makeTrapGeometry,makeImpactGeometry,shotLook,trapLook,impactLook } from './v5-shots.js';

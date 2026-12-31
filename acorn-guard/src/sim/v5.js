@@ -183,11 +183,21 @@ export function v5Affinity(c, e, dtype, hunt, { cut = 0, pierce = 0, boss = e.bo
 // 큰 놈이 초소 t에게 맞는 몫. 왕관과 우두머리의 가죽은 완성형만 제대로 뚫고(hide), 요즘 너무 많이 쓴 종류에는 대비하고 온다(c.v5.wary).
 export const v5Wary = (c, e, t) => (1 - (c.v5.wary[t.type] ?? 0)) * ((e.boss || e.elite) && t.level < 3 ? c.rules.v5.hide[c.s.stage5 - 1] : 1);
 export function v5Dealt(c, t, dmg) { c.v5.ledger[t.type] = (c.v5.ledger[t.type] ?? 0) + dmg; }
+// 장부(종류마다 큰 놈에게 준 피해)에서 종류마다 깎이는 몫. 많이 쓴 둘이 거의 다 잡았으면 둘 다 익숙해진다 (duo).
+export function waryCuts(ledger, W) {
+  const sum = Object.values(ledger).reduce((a, b) => a + b, 0), out = {};
+  if (!(sum > 0)) return out;
+  const top = Object.entries(ledger).sort((a, b) => b[1] - a[1]).slice(0, 2), both = top.reduce((a, [, d]) => a + d, 0) >= W.duo.share * sum;
+  for (const family of TOWER_ORDER) {
+    const part = (ledger[family] ?? 0) / sum, cut = Math.max(both && part >= W.duo.least && top.some(([id]) => id === family) ? W.duo.cut : 0, Math.min(W.max, W.slope * (part - W.share)));
+    if (cut > 0) out[family] = Math.round(cut * 100) / 100;
+  }
+  return out;
+}
 // 웨이브가 시작할 때 (v5WaveStart). 놈들은 그 웨이브 내내 그 몸으로 온다.
 function learn(c, index) {
-  const v = c.v5, W = c.rules.v5.wary, sum = Object.values(v.ledger).reduce((a, b) => a + b, 0);
-  v.wary = {};
-  if (index >= W.from && sum > 0) for (const family of TOWER_ORDER) { const cut = Math.min(W.max, W.slope * ((v.ledger[family] ?? 0) / sum - W.share)); if (cut > 0) v.wary[family] = Math.round(cut * 100) / 100; }
+  const v = c.v5, W = c.rules.v5.wary;
+  v.wary = index >= W.from ? waryCuts(v.ledger, W) : {};
   for (const family of Object.keys(v.ledger)) v.ledger[family] *= W.fade;
   c.s.grow.wary = Object.entries(v.wary).filter(([, cut]) => cut >= W.tell).map(([family, cut]) => ({ family, cut }));
   if (c.s.grow.wary.length) c.emit('wary', { wave: index, list: c.s.grow.wary.map(o => ({ ...o })) });

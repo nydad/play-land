@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createSim } from '../src/sim/index.js';
 import { V5_STAGES } from '../src/data/v5/stages.js';
 import { V5_RULES } from '../src/data/v5/tuning.js';
+import { waryCuts } from '../src/sim/v5.js';
 import { V5_FORMS } from '../src/data/v5/towers.js';
 import { V5_GROW as G, V5_GROW_EVENTS } from '../src/data/v5/grow.js';
 import { SECRETS, SECRET_ORDER, FIRST_THREE, matesOf } from '../src/data/v5/secrets.js';
@@ -459,4 +460,9 @@ test('숲이 익숙해진다: 한 종류가 큰 놈을 거의 다 때리면 다�
   };
   const [one, now] = go(['cannon', 'cannon']); assert.ok(one.length >= 1 && one.every(e => e.wave >= 4 && e.list.every(o => o.family === 'cannon' && o.cut >= 0.1 && o.cut <= 0.8)), JSON.stringify(one)); assert.equal(now[0].family, 'cannon');
   const mixed = go(['cannon', 'sling', 'mirror', 'cannon'])[0].flatMap(e => e.list.map(o => o.cut)); assert.ok(mixed.every(cut => cut < 0.8), mixed.join());
+});
+test('숲이 익숙해진다: 두 종류만으로 큰 놈을 다 잡으면 둘 다 덜 듣고, 셋째가 거들면 풀린다', () => {
+  const W = V5_RULES.wary, { cut } = W.duo;
+  assert.deepEqual(waryCuts({}, W), {}); assert.deepEqual(waryCuts({ cannon: 50, sling: 45, hive: 5 }, W), { sling: cut, cannon: cut });
+  assert.deepEqual(waryCuts({ cannon: 97, sling: 3 }, W), { cannon: W.max }); assert.deepEqual(waryCuts({ cannon: 34, sling: 34, hive: 32 }, W), {});
 });

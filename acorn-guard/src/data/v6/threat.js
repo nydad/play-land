@@ -20,7 +20,7 @@ export const THREAT = {
 // with a careful hand (tools/v6-gates.mjs --only=late): hands off must fall, and it is the animals of the stage that fell it, not its leader.
 const LATE = {
   winter: { hp: [1.55, 1.85, 1.92, 1.26, 1.21, 1.39, 1.11, 0.93, 0.99, 0.57, 0.68, 0.96, 0.98, 0.78, 0.88], bossHp: [0.16, 0.19] },
-  spring: { hp: [8.6, 7.8, 8.6, 4.6, 4.3, 3.95, 3, 2.75, 2.65, 2.95, 3.05], bossHp: [0.6, 0.7] },
+  spring: { hp: [9.2, 7.4, 8.2, 4.6, 4.2, 3.7, 2.9, 3, 2.75, 3.3, 3.35], bossHp: [0.6, 0.7, 0.7, 0.5, 0.7] },
 };
 for (const [campaign, rows] of Object.entries(LATE)) for (const [key, list] of Object.entries(rows)) {
   const early = THREAT[campaign][key];

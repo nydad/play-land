@@ -1,5 +1,5 @@
 // 6.0.0 the late stages (data/v6/waves.js late, curve.js lateStars) and the cure for boards of one trick: lenses share an animal, 덫 도미노 and 동물 볼링 let
-// an animal rest (docs/V6.md section 10). The played side of it is tools/v6-gates.mjs --only=late,pairs.
+// an animal rest (docs/V6.md section 6-1). The played side of it is tools/v6-gates.mjs --only=late,pairs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSim } from '../src/sim/index.js';
@@ -9,6 +9,7 @@ import { CARD_PLAY } from '../src/data/v6/cards.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { WAVES } from '../src/data/waves.js';
 import { TUNING } from '../src/data/tuning.js';
+import { ENEMIES } from '../src/data/enemies.js';
 import { MAP } from '../src/data/map.js';
 import { TOWER_ORDER } from '../src/data/towers.js';
 import { createPlayer } from '../tools/v6-players.mjs';
@@ -56,6 +57,25 @@ test('v6 덫 도미노 and 동물 볼링 let an animal rest: nobody is worn down
   const balls = field({ enemy: 'beetle', cards: [['bowling', 2]], towers: [['P', 'cannon', 'A'], ['Q', 'cannon', 'A'], ['R', 'cannon', 'A']] });
   balls.run(30);
   const b = gaps(balls); assert.ok(b.n > 2 && b.least >= CARD_PLAY.bowling.rest - 0.05, JSON.stringify(b));
+  const straw = field({ enemy: 'beetle', cards: [['strawDance', 2]], towers: [['P', 'scarecrow', 'A'], ['Q', 'scarecrow', 'A'], ['R', 'scarecrow', 'A']] });
+  straw.run(30);
+  const c = gaps(straw); assert.ok(c.n > 2 && c.least >= CARD_PLAY.strawDance.rest - 0.05, JSON.stringify(c));
+});
+
+test('v6 2부 late waves: what walks is heavy, what flies keeps its own weight (waves.js air)', () => {
+  const { WAVES: waves } = tablesOf(V6, 'spring', { WAVES, CHAPTERS, TUNING }), plain = tablesOf({ ...V6, overlay: { winter: {}, spring: {} } }, 'spring', { WAVES, CHAPTERS, TUNING }).WAVES;
+  let flew = 0;
+  for (const st of [6, 9, 12, 16]) waves[st - 1].forEach((wave, w) => plain[st - 1][w].groups.forEach((g, i) => {
+    const e = ENEMIES[g.enemy]; if (e.boss || g.pack || g.guard) return;
+    const over = V6.overlay.spring[st][w + 1], k = (wave.groups[i].hpScale ?? 1) / (g.hpScale ?? 1), want = (over.hp ?? 1) * (e.traits.includes('flying') ? over.air : 1);
+    assert.ok(Math.abs(k - want) < 1e-9, `${st}-${w + 1} ${g.enemy} ${k}`); flew += e.traits.includes('flying');
+  }));
+  assert.ok(flew > 0);
+});
+
+test('v6 the ice spring holds a crowd without standing it still: the ice melts long before the next sheet', () => {
+  for (const tier of V6.awaken.table.freeze.tiers) assert.ok(tier.time <= tier.every * 0.5, JSON.stringify(tier));
+  for (const row of V6.branches.freeze) assert.ok(row.freezeDur / row.freezeEvery <= 0.17);
 });
 
 test('v6 late stars: past the second awakening a star costs less than it did and is worth more, and piling them up still pays less and less', () => {

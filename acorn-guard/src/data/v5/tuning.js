@@ -13,7 +13,7 @@ export const V5_RULES = freeze({
   floor: 0.35, ceil: 2.2, cap: freeze([6, 8, 10]), spill: 0.15,
   // 5.2.0 숲이 익숙해진다: from 웨이브부터, 웨이브가 시작할 때 요즘 초소 피해의 share를 넘게 낸 종류에게 큰 놈(작은 네 종 밖의 모두와 왕관, 우두머리)이 대비하고 온다. 넘은 몫 × slope만큼 덜 아프고 max에서 멈춘다. fade: 웨이브마다 옛 셈이 남는 몫.
   // 한 종류로 도배한 판에게 다른 답을 묻는 것이다: 무엇에 익숙한지는 웨이브 앞에 말해 준다 (s.grow.wary, 이벤트 wary). duo: 두 종류가 share 넘게 잡았으면 둘 다 (least는 넘은 것만) cut만큼. hide: 왕관과 우두머리는 완성형이 아닌 초소에게 이만큼만 아프다 (판 순서, 뒤로 갈수록 두껍다). 셈은 sim/v5.js.
-  wary: freeze({ from: 4, share: 0.35, slope: 2, max: 0.8, fade: 0.4, tell: 0.1, duo: freeze({ share: 0.92, least: 0.1, cut: 0.65 }) }), hide: freeze([0.6, 0.6, 0.1, 0.2, 0.2]),
+  wary: freeze({ from: 4, share: 0.35, slope: 2, max: 0.8, fade: 0.4, tell: 0.1, duo: freeze({ share: 0.92, least: 0.1, cut: 0.65 }) }), hide: freeze([0.6, 0.75, 0.1, 0.2, 0.2]),
   // §1-6 도둑: 돌아가는 걸음, 대장이 도둑에게 주는 피해, 왕관 쓴 놈의 자루.
   homePace: 1.6, heroHome: 3, eliteSack: 2, eliteHp: 3,
   // §1-10 대장: 서 있어야 하는 초, 닿는 거리, 빨라지는 몫, 꿀단지 대기 배수. 던지기 피해는 레벨로 는다 (grow.js hero).

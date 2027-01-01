@@ -1,14 +1,72 @@
 // 6.0.0 tower numbers (G4: fix the branches that win nothing, soften the hard tags). Owner: POWER. Read only under s.run.v6.
 import { MATCHUP } from '../constants.js';
+import { TOWERS } from '../towers.js';
 
-// Fields laid over data/towers.js rows (after its RANGE_SCALE and HIGH_LEVEL passes, so write final numbers): key = family id (levels 1-3, index level-1)
+// Fields laid over data/towers.js rows (after its RANGE_SCALE and HIGH_LEVEL passes: these are final numbers): key = family id (levels 1-3, index level-1)
 // or branch id (levels 4-5, index level-4). Any field of the row may be replaced (dmg, rate, range, splash, shots, hunt, pulse, slow, beam, ...), a beam
-// or burst as a whole object; air and dtype too. desc (branch) replaces the card's sentence. Example: fluff: [{ dmg: 20 }, { dmg: 31 }].
-export const BRANCHES = {};
+// or burst as a whole object; air and dtype too. desc (branch) replaces the card's sentence.
+// `grow` makes a row from 4.0.0's: its damage fields times `k`, with `extra` laid on top.
+const rows = { ...Object.fromEntries(Object.values(TOWERS).map(f => [f.family, f.levels])),
+  ...Object.fromEntries(Object.values(TOWERS).flatMap(f => Object.values(f.branches).map(b => [b.id, b.levels]))) };
+// One dial for the whole army (1 = the numbers below as written): the openings of this file (softer tags, a share against flyers, early awakenings) make
+// every board stronger, and this takes as much back, so the acorn and animal curves stay THREAT's to tune.
+export const ARMY = 0.75;
+const round = v => Math.round(v * 100) / 100;
+function grow(id, ks, extras = []) {
+  return rows[id].map((row, i) => {
+    const k = (ks[i] ?? 1) * ARMY, out = {};
+    for (const key of ['dmg', 'sting', 'poison']) if (row[key]) out[key] = round(row[key] * k);
+    if (row.beam) out.beam = { ...row.beam, base: round(row.beam.base * k) };
+    if (row.burst) out.burst = { ...row.burst, dmg: round(row.burst.dmg * k) };
+    return { ...out, ...(Array.isArray(extras) ? extras[i] : extras) };
+  });
+}
+const hunt = (mul, tags, boss) => ({ hunt: { mul, tags, ...(boss !== undefined && { boss }) } });
+// What each branch is the best at (tools/v6-duel.mjs; docs/V6.md section 7 has the table):
+//   sniper 혼자 오는 큰 적(사거리)   rapid 달리는 동물·까마귀      mortar 뭉친 달팽이 줄          burst 개미 떼
+//   flip 갑옷 한 줄                  carpet 두더지 줄             freeze 떼를 오래 붙잡기        jet 왕관·큰 동물 밀어내기
+//   queen 갑옷 깎아 주기             hornet 큰 적 녹여 주기       storm 고슴도치                 coil 무당벌레 줄
+//   lens 왕관 정예                   prism 무엇이 와도 고르게     fluff 박쥐 떼                  seednet 새를 땅 초소에게 넘기기
+//   decoy 대장의 공격 막아 주기      chime 곁의 초소 모두 빠르게
+export const BRANCHES = {
+  // The starter's edge on runners and flyers was so wide that it led the sky tower on crows (28 against 10 a hundred acorns).
+  sling: grow('sling', [1.1, 1.1, 1.1], hunt(1.6, ['runner', 'flying'], 1)),
+  cannon: grow('cannon', []), trap: grow('trap', []), hive: grow('hive', []), shroom: grow('shroom', []), mirror: grow('mirror', []),
+  sniper: grow('sniper', [1.3, 1.25]),
+  rapid: grow('rapid', [1.5, 1.6], hunt(2.2, ['runner', 'flying'], 1.5)),
+  mortar: grow('mortar', [1.15, 1.15]),
+  burst: grow('burst', [1, 1]),
+  flip: grow('flip', [1.3, 1.35]),
+  carpet: grow('carpet', [0.9, 0.85], hunt(2.2, ['hidden'], 1)),
+  fountain: grow('fountain', [1.5, 1.3, 1]),
+  // (4.0.0's ice spring out-hit the cannon on a swarm: it is the one that holds them, not the one that mows them.)
+  freeze: grow('freeze', [0.6, 0.55]),
+  jet: grow('jet', [2.4, 2.4], [{ knock: 2.2, rate: 1.4 }, { knock: 2.8, rate: 1.6 }]),
+  queen: grow('queen', [0.95, 0.82], [{ shred: 2.2 }, { shred: 2.5 }]),
+  hornet: grow('hornet', [1, 1], [{ shred: 1, melt: 0.3 }, { shred: 1, melt: 0.5 }]),
+  storm: grow('storm', [1.1, 1.12]),
+  coil: grow('coil', [1, 1]),
+  lens: grow('lens', [1.05, 1]),
+  prism: grow('prism', [1.15, 1.25]),
+  dandelion: grow('dandelion', [1.45, 1.35, 1.25], hunt(1.9, ['flying'], 1)),
+  fluff: grow('fluff', [1, 1]),
+  seednet: grow('seednet', [1.15, 1.15], [{ ground: 2.2 }, { ground: 3 }]),
+  scarecrow: grow('scarecrow', [2.4, 2, 1.7]),
+  decoy: grow('decoy', [1.6, 1.6]),
+  chime: grow('chime', [1.6, 1.6]),
+};
+// The card's sentence where 4.0.0's names a number these rules changed.
+for (const [id, desc] of Object.entries({
+  sniper: '보스·정예·갑옷 한 마리에 좋아요 · 그들에게 두 배 넘게, 아주 멀리서',
+  rapid: '빠른 적과 하늘 무리에 좋아요 · 그들에게 두 배 넘게',
+  carpet: '두더지 줄에 좋아요 · 숨은 적에 2.2배, 덫을 줄줄이 깔아 여럿을 한꺼번에 튕겨요',
+})) BRANCHES[id].desc = desc;
 // Role tags shown and advised (strong / weak), by family or branch id, e.g. cannon: { weak: ['flying'] }. Absent = data/towers.js.
 export const ROLES = {};
-// Damage type × animal class. rows: 4.0.0's MATCHUP by default. floor / cap: the product (class rows × the branch's hunt) is held between them
-// (0 and Infinity = 4.0.0). The directive asks for a floor of 0.35-0.5 and a peak of about 2.
-export const MATCH = { rows: MATCHUP, floor: 0, cap: Infinity };
+// How far the towers together may push one ordinary animal back in `window` s (a leader has its own, smaller allowance): no jet holds an animal for ever.
+export const PUSH = { cap: 5, window: 10 };
+// Damage type × animal class. rows: 4.0.0's MATCHUP with its one dead corner opened (a shell on a runner). floor / cap: the product (class rows × the
+// branch's hunt) is held between them.
+export const MATCH = { rows: { ...MATCHUP, fast: { ...MATCHUP.fast, blast: 0.45 } }, floor: 0.35, cap: 2.2 };
 // The share of its damage a ground-only family or branch does to flyers (by family or branch id). Absent = 4.0.0: it cannot touch them.
-export const AIR_SHARE = {};
+export const AIR_SHARE = { cannon: 0.25, shroom: 0.35, fountain: 0.4, trap: 0.3, flip: 0 };

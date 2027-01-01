@@ -17,6 +17,7 @@ import { mergeAt, rankOpening, lengthInRange, measurePlacement } from './world.j
 import { idleAt, mayRest, forestWave } from './forest.js';
 import { builtZoneAt, REFUND } from '../data/forest-year.js';
 import { GEAR, gearAt } from '../data/gear.js';
+import { wakeSurge } from './awaken.js';
 
 // A fixture's own ability table wins over the shipped one.
 const abilityTable=c=>c.data.ABILITIES ?? c.v6?.awaken.table ?? ABILITIES;
@@ -320,7 +321,8 @@ function applySpin(c,t,p,cost,levelUp) {
     const info=awakenInfo(t.branchId,receipt.star,abilityTable(c),awakenAt(c.v6));
     receipt.awaken={tier:info.tier,id:info.id,name:info.name,text:info.text};
     // 6.0.0 G4: an event of its own, so the view and the sound need not wait for the star's reel. first: the run's first awakening.
-    if (c.v6) c.emit('awakening',{towerId:t.id,plotId:p.id,family:t.type,branchId:t.branchId,tier:info.tier,id:info.id,name:info.name,text:info.text,x:t.x,z:t.z,
+    const wave=c.v6 ? wakeSurge(c,t) : null;
+    if (c.v6) c.emit('awakening',{...wave,towerId:t.id,plotId:p.id,family:t.type,branchId:t.branchId,tier:info.tier,id:info.id,name:info.name,text:info.text,x:t.x,z:t.z,
       first:!c.s.towers.some(o=>o!==t && towerMemory(c,o).base.ability)});
   }
   pending.push(receipt); c.settleBoard();

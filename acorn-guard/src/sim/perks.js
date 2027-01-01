@@ -17,6 +17,7 @@ export const PERK_STATS = {
 const SKILL_STAT = { honeyR:'honey', honeyCd:'honey', rallyT:'rally', rallyCd:'rally', ultCharge:'ult' };
 function effectUnlocked(effect,chapter) {
   if (effect.kind==='multi') return effect.effects.every(child=>effectUnlocked(child,chapter));
+  if (effect.from) return chapter>=effect.from;   // 6.0.0 통나무 되돌이 waits for the log
   const skill=effect.kind==='heroStat' ? SKILL_STAT[effect.stat] : null;
   return !skill || chapter>=SKILL_CHAPTER[skill];
 }
@@ -124,6 +125,8 @@ export function refresh(c) {
     const card = c.cards.get(item.id);
     if (card) apply(c, card.effect, item.stacks, false);
   }
+  // 6.0.0: whether the run owns a rule card (the one look the hot paths take, sim/rulecards.js).
+  c.ruled = !!c.v6 && c.s.perks.owned.some(item => c.cards.get(item.id)?.rule);
   // 3.0.9 supply slot buffs join the cards' "every tower" modifiers: percent adds to damage and attack speed (like 수비대 훈련
   // and 숲의 축복), metres add to the reach before a hill's multiplier, and each charge of the discount takes SLOT.cheapOff off.
   const buffs = c.s.buffs;
@@ -236,7 +239,7 @@ function offer(c) {
   c.savedOffer = null;
   // owned/max let the card say "가진 것 1/3 → 2/3".
   const owned = card => c.s.perks.owned.find(o => o.id === card.id)?.stacks ?? 0;
-  c.s.perks.offer = { id, cards: cards.map(card => ({ id:card.id,name:card.name,desc:card.desc,rarity:card.rarity,
+  c.s.perks.offer = { id, cards: cards.map(card => ({ id:card.id,name:card.name,desc:card.more && owned(card) ? card.more : card.desc,rarity:card.rarity,...(card.rule && { rule:true }),
     owned:owned(card),max:card.max,...(card.keystone && { keystone:true,up:card.up,down:card.down }) })), ...(gift && { gift }) };
   c.emit('perkOffer', { offerId: id, cards: c.s.perks.offer.cards, ...(gift && { gift }) });
 }
@@ -419,7 +422,9 @@ export function ownedEffects(owned, cards) {
     const card = catalog.get(id);
     if (!card || !(stacks > 0)) continue;
     const effects = [];
-    combined(card.effect, stacks, effects);
+    // A rule card's effect is its sentence (6.0.0); a percentage card's is made from its numbers.
+    if (card.rule) effects.push({ kind: 'special', key: card.effect.key, stacks, text: stacks > 1 && card.more ? card.more : card.desc });
+    else combined(card.effect, stacks, effects);
     rows.push({ id, name: card.name, desc: card.desc, rarity: card.rarity, stacks, max: card.max,
       effects, summary: effects.map(e => e.text).join(' · ') });
   }

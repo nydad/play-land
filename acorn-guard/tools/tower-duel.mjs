@@ -135,7 +135,8 @@ const neutral = n => Array.from({ length: n }, neutralRoll);
 const withStars = (tower, n) => { tower.levelRoll = neutralRoll(); tower.starUps = neutral(n); };
 export function duel(name, family, lv, branch, seconds=60, partner=null, opts={}) {
   const sc=scenarioOf(name);
-  const sim = createSim({ data: field(sc,seconds,partner,opts.off), seed: opts.seed ?? 3, manualUpgrade: true }), s = sim.state;
+  // opts.v6 (6.0.0, tools/v6-duel.mjs): the new rules; opts.tables: parts of the rule set to try.
+  const sim = createSim({ data: { ...field(sc,seconds,partner,opts.off), ...(opts.tables && { V6: opts.tables }) }, seed: opts.seed ?? 3, manualUpgrade: true, v6: !!opts.v6 }), s = sim.state;
   const run = n => { for (let i = 0; i < n; i++) { sim.step(DT); if (opts.log) for (const e of sim.drainEvents()) if (e.type === 'ability') opts.log.push(e); } };
   const runUntil = (seconds, done) => { for (let i = 0; i < seconds / DT && !done(); i++) sim.step(DT); };
   const ok = cmd => { const r = sim.cmd(cmd); if (r && r.ok === false) throw Error(JSON.stringify(cmd) + ' ' + r.reason); };
@@ -179,6 +180,17 @@ export function duel(name, family, lv, branch, seconds=60, partner=null, opts={}
   }
   runUntil(120, () => t.dmgDealt);
   run(Math.round((sc.stationary ? 12 : 5) / DT));
+  // 6.0.0 opts.hold: an array that takes the seconds each body needed from x = -12 to x = 12 (nobody dies: the bodies are kept whole). opts.weak: the tower
+  // only stands there.
+  if (opts.hold) {
+    const from = new Map();
+    for (let i = 0, n = Math.round(seconds * 3 / DT); i < n; i++) {
+      if (opts.weak) t.stunned = 1;
+      run(1);
+      for (const e of s.enemies) { e.hp = e.maxHp; if (e.x >= -12 && !from.has(e.id)) from.set(e.id, e.x < -11 ? i : -1); else if (e.x >= 12 && from.get(e.id) >= 0) { opts.hold.push((i - from.get(e.id)) * DT); from.set(e.id, -1); } }
+    }
+    return { dps: 0 };
+  }
   const before = t.dmgDealt;
   // 3.4.0: the share of the measured time the tower stood stopped (a leader's stun or burial), and the second each stop landed.
   let stoppedTicks = 0, was = false;

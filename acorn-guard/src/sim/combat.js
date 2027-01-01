@@ -9,8 +9,10 @@ import { TIERS, ENEMIES, frostResistOf } from '../data/enemies.js';
 import { newId, bump, random, dist2, position, dec, mix } from './world.js';
 import { stat } from './perks.js';
 import { matchupOf, huntable, preyMul, softening } from './roles.js';
-import { abState, tickTimed, vitalShot, vitalLine, addEmber, addFire, spreadPoison, pierceLine, giantTrap, mineAgain, iceSheet, extraBeams, seedPuff, seedShower, bellCheer, hasteOf } from './awaken.js';
+import { abState, tickTimed, vitalShot, vitalLine, addEmber, addFire, spreadPoison, pierceLine, giantTrap, mineAgain, iceSheet, extraBeams, seedPuff, seedShower, bellCheer, hasteOf, showBeat } from './awaken.js';
 import { ringStopped, chime } from './ward.js';
+import { shotLanded, towerHit, lonerShot, danceRattle, leavePuddle, domino, dominoVictims, bowl, logReturn } from './rulecards.js';
+import { CARD_PLAY } from '../data/v6/cards.js';
 import { markBonus } from './hunt.js';
 import { ZONE } from '../data/zones.js';
 import { GEAR, gearAt } from '../data/gear.js';
@@ -81,6 +83,7 @@ export function towerPayload(c,t,b,roll=true) {
     // 3.4.0 끈끈 홀씨: the bird stays down `more` s longer and takes `mark` more while it is down (hit).
     else if (ab.id==='stickySeed') { p.ground+=ab.more; p.stick=ab.mark; }
   }
+  if (c.ruled && roll && c.special.loner) lonerShot(c,t,p);   // 6.0.0 외딴 초소 (sim/rulecards.js)
   return p;
 }
 // v2 third round: a hornet's poison also melts the animal (`melt`): while poisoned it takes that
@@ -122,13 +125,13 @@ export function stopFor(c,e,m,duration) {
   return Math.max(0,duration-m.stopT);
 }
 // A boss can be knocked back at most bossKnockCap m within any bossKnockWindow s (D3).
-function bossKnockAllowance(c,m) {
+function bossKnockAllowance(c,m,cap=STATUS.bossKnockCap,span=STATUS.bossKnockWindow) {
   m.knockLog??=[];
-  const window=Math.round(STATUS.bossKnockWindow/DT);
+  const window=Math.round(span/DT);
   let keep=0, used=0;
   for (const row of m.knockLog) if (c.tick-row.tick<window) { m.knockLog[keep++]=row; used+=row.d; }
   m.knockLog.length=keep;
-  return Math.max(0,STATUS.bossKnockCap-used);
+  return Math.max(0,cap-used);
 }
 // Still resting from a freeze or a stun (D3). 3.2.0: the rest after the ice sheet's own short freeze (빙결 지대 II) is the sheet's alone
 // (`sheetStop`, awaken.js touch): it keeps the sheet from freezing again at once, but it never blocks the pulse's longer freeze or a stun,
@@ -266,6 +269,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     poison(c,e,1,p.poison,p.poisonMax,p.shred,p.owner,p.melt,STATUS.poisonTime,p.lethal ?? null);
     if (fresh) spreadPoison(c,e,p);
   }
+  if (c.ruled && (p.by==='tower' || p.by==='rattle')) towerHit(c,e,m,p);   // 6.0.0 셋이서 쿵, 찌릿 독, 꿀불
   if (e.boss || e.type==='snail') thresholds(c,e);
   if (!e.hp) { c.deaths.push(e); return; }
   // 3.3.0 스컹크: a tower's shot that leaves it alive makes it spray a cloud where it stands (a kill, the hero's boomerang, venom and fire do not).
@@ -332,12 +336,14 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     const ox=e.x, oz=e.z;
     let distance=Math.min(e.d,e.boss && p.bossPush ? p.bossPush : p.knock*(e.boss?STATUS.bossControl:1));
     if (e.boss) distance=Math.min(distance,bossKnockAllowance(c,m));
+    else if (c.v6?.push) distance=Math.min(distance,bossKnockAllowance(c,m,c.v6.push.cap,c.v6.push.window));   // 6.0.0 data/v6/branches.js PUSH
     if (distance>0) {
-      if (e.boss) m.knockLog.push({tick:c.tick,d:distance});
+      if (e.boss || c.v6?.push) m.knockLog.push({tick:c.tick,d:distance});
       e.d-=distance; position(e,c.paths.get(e.pathId),m); c.grid.moved(e,ox,oz);
       m.knock=STATUS.knockImmune; c.events.push({type:'knock',id:e.id,dist:distance,...p.contact});
       // 3.5.0 오소리: pushed off its spot it stops digging now (guests.guestMove sets it to work again when it is back), not at the next tick.
       if (e.digging) { e.digging=false; status(c,e,'dig',false); }
+      if (c.ruled && c.special.bowling) bowl(c,e,distance,p);   // 6.0.0 동물 볼링
     }
   }
 }
@@ -357,7 +363,7 @@ export function areaHit(c,x,z,p,kind,all=false) {
   // 3.4.0: a puff that bursts in the air (p.airBurst, the dandelion) reaches flyers and the owl's high hunt too, as the towers that aim at
   // the sky do (combat.js targetScore); every other splash stays on the ground.
   const sky=!!p.airBurst;
-  for (const e of c.grid.near(x,z,p.splash,c.area)) if ((all||sky||!e.flying) && (sky||!e.high)) hit(c,e,p,x,z);
+  for (const e of c.grid.near(x,z,p.splash,c.area)) if ((all||sky||!e.flying||p.airShare) && (sky||!e.high)) hit(c,e,p,x,z);
 }
 function shards(c,q,m,p,count,dmg,r,impactKind) {
   const phase=random(c)*Math.PI*2;
@@ -376,12 +382,14 @@ function impact(c,q,m) {
     if (p.burst) shards(c,q,m,p,p.burst.count,p.burst.dmg,p.burst.splash,'spike');
     if (p.shards) shards(c,q,m,p,p.shards,p.dmg*R.shardDmg,p.shardSplash,'shrapnel');
     if (p.shower) seedShower(c,q,m,p);   // 3.4.0 홀씨 소나기: this burst throws small puffs at the flyers around it
+    if (c.ruled && p.family==='cannon') shotLanded(c,q,m,p);
     return;
   }
   const e=c.enemyById.get(q.targetId);
   if (e && e.hp>0 && (p.air||!e.flying) && !(e.high && p.owner==='hero')) {
     if (p.line) vitalLine(c,m,p,e); else hit(c,e,p,m.sx,m.sz);
   }
+  if (c.ruled && p.family==='sling') shotLanded(c,q,m,p);
   if (q.kind==='jet' && p.pierce>1) {
     const dx=m.tx-m.sx,dz=m.tz-m.sz,len=Math.hypot(dx,dz)||1,ux=dx/len,uz=dz/len,candidates=[];
     const jetRadius=0.2;
@@ -539,10 +547,11 @@ function fire(c,t,b,e,elapsed,swarm) {
   if (t.type==='fountain' && b.id!=='jet') {
     bump(m,'pulses'); if (b.freezeEvery && m.pulses%b.freezeEvery===0) p.freeze=b.freezeDur;
     c.emit('pulse',{towerId:t.id,x:t.x,z:t.z,r:t.range,kind:b.id??'fountain'});
-    for (const other of c.grid.near(t.x,t.z,t.range,c.area)) if (!other.flying) hit(c,other,p,t.x,t.z,1,true);
+    for (const other of c.grid.near(t.x,t.z,t.range,c.area)) if (!other.flying || (p.airShare && !other.high)) hit(c,other,p,t.x,t.z,1,true);
     if (c.slime?.length) washSlime(c,t.x,t.z,t.range);
     // 3.1.5 빙결 지대: every few pulses an ice sheet lies on the road ahead of the front animal.
     if (b.ability!==null && b.ability.id==='iceField' && m.pulses%b.ability.every===0) iceSheet(c,t,m,b.ability,e);
+    if (c.ruled && c.special.puddle) leavePuddle(c,t,e);
   } else if (t.type==='shroom') lightning(c,t,b,p,e);
   else if (b.beam) beams(c,t,b,p,e,elapsed,m);
   else {
@@ -563,6 +572,7 @@ function fire(c,t,b,e,elapsed,swarm) {
         launch(c,kind,t,e,{...plain,crit:b.crit>0 && random(c)<b.crit});
       }
     }
+    if (c.ruled && c.special.puddle && t.type==='fountain' && !e.flying) leavePuddle(c,t,e);
   }
 }
 export function act(c) {
@@ -624,6 +634,8 @@ function actTower(c,t) {
   const swarm=b.id==='queen' ? queenTargets(c,t,b) : null;
   // 3.4.0 the dandelion (an air-burst tower) looks for a flyer in reach first and only then at the ground (sky first).
   const e=swarm ? swarm[0] : b.airBurst ? select(c,t,t.range,t.targetMode,true,0,skyward) ?? select(c,t,t.range,t.targetMode,true,b.minRange,low) :
+    // 6.0.0: a ground tower with a small share against flyers (AIR_SHARE) takes one only when nothing walks in its reach.
+    b.airShare ? select(c,t,t.range,t.targetMode,false,b.minRange,false,null,pulse) ?? select(c,t,t.range,t.targetMode,true,b.minRange,low) :
     select(c,t,t.range,t.targetMode,b.air,b.minRange,false,null,pulse);
   t.targetId=e && (!pulse || !e.hidden || e.revealed)?e.id:null;
   if (!e) { t.beams.length=0; m.cooldown=0; return; }
@@ -652,8 +664,11 @@ function rattle(c,t,b,m) {
     const p=towerPayload(c,t,b,false);
     p.by='rattle'; p.mark=b.scare; p.crit=b.crit>0 && mix(c.s.run.seed,c.tick,t.id*64+1)<b.crit;
     t.yaw=Math.atan2(first.x-t.x,first.z-t.z);
+    if (c.ruled && c.special.strawDance) danceRattle(c,t,p,near,rattled);
     for (let i=0;i<near.length;i++) if (rattled(near[i])) hit(c,near[i],p,t.x,t.z,1,true);
   }
+  const ab=b.ability;
+  if (ab!==null && ab.beat && first!==null) showBeat(c,t,m,b,ab);
   if (ring) {
     const woken=chime(c,t,b);
     if (woken.length && b.ability!==null && b.ability.id==='bellCheer') bellCheer(c,t,b.ability,woken);
@@ -749,20 +764,23 @@ export function traps(c) {
     const q=list[i];
     if (q.armT>0) { q.armT=dec(q.armT,DT); list[keep++]=q; continue; }
     let front=null, ahead=0;
+    // 6.0.0 AIR_SHARE: a family whose leaves may brush a flyer pops under one too.
+    const sky=c.v6 && c.towerById.has(q.owner) ? towerMemory(c,c.towerById.get(q.owner)).base.airShare : 0;
     for (const e of c.grid.near(q.x,q.z,TRAP.trigger,c.area)) {
-      if (e.hp<=0 || e.flying || e.airborne) continue;
+      if (e.hp<=0 || (e.flying && (!sky || e.high)) || e.airborne) continue;
       const way=left(c,e);
       if (!front || way<ahead || (way===ahead && e.id<front.id)) { front=e; ahead=way; }
     }
-    if (!front) { list[keep++]=q; continue; }
+    if (!front && !q.domino) { list[keep++]=q; continue; }   // (6.0.0 덫 도미노: a trap the one beside it set off needs nobody on it)
     const owner=c.towerById.get(q.owner);
     if (!owner) continue;
     const om=towerMemory(c,owner), b=om.base, p=towerPayload(c,owner,b), ab=b.ability;
     // 3.1.5: the awakened flip's every n-th pop is a giant trap (sim/awaken.js giantTrap sets the payload; the radius is widened here).
     const giant=ab!==null && ab.id==='giantTrap' && giantTrap(om,ab,p);
     if (q.mines && ab!==null && ab.id==='minefield') p.dmg*=ab.mul;
+    if (q.domino) p.dmg*=CARD_PLAY.trapDomino.mul;
     const radius=giant ? Math.max(TRAP.trigger,ab.r) : b.pop;
-    const victims=giant || b.pop>0 ? c.grid.near(q.x,q.z,Math.max(TRAP.trigger,radius),c.area).filter(e=>e.hp>0 && !e.flying && !e.airborne) : [front];
+    const victims=q.domino ? dominoVictims(c,q,radius) : giant || b.pop>0 ? c.grid.near(q.x,q.z,Math.max(TRAP.trigger,radius),c.area).filter(e=>e.hp>0 && (!e.flying || (sky && !e.high)) && !e.airborne) : [front];
     for (const e of victims) {
       if (e.hidden) {
         const m=c.mob.get(e);
@@ -776,6 +794,8 @@ export function traps(c) {
     const mine=!perk && ab!==null && ab.id==='minefield' && mineAgain(q,ab);
     const rearm=perk || mine;
     c.emit('trapPop',{id:q.id,towerId:q.owner,x:q.x,z:q.z,ids:victims.map(e=>e.id),rearm,...(giant && {giant:radius}),...(mine && {mine:true})});
+    if (c.ruled && c.special.trapDomino) domino(c,q);
+    if (q.domino) delete q.domino;
     if (rearm) { q.armT=TRAP.arm; list[keep++]=q; }
   }
   list.length=keep;
@@ -811,7 +831,7 @@ export function startUlt(c) {
   const route=c.paths.get(spot.pathId), wide=logWide(c), reach=logReach(c);
   const log={id:newId(c),pathId:spot.pathId,d:spot.at,end:0,dir:-1,x:0,z:0,yaw:0,wide,fire:true};
   const mem={segment:0,hit:new Set(),road:logRoad(c,spot.pathId),width:wide?LOGROLL.evolvedWidth:LOGROLL.width,hits:wide?LOGROLL.evolvedHits:LOGROLL.maxHits,
-    dmg:(LOGROLL.dmg+LOGROLL.waveDmg*Math.min(c.s.wave.latest,ENDLESS.maxRewardIndex))*c.s.wave.hpMul,laid:spot.at,fire:firePayload(c)};
+    dmg:(LOGROLL.dmg+LOGROLL.waveDmg*Math.min(c.s.wave.latest,ENDLESS.maxRewardIndex))*c.s.wave.hpMul,laid:spot.at,from:spot.at,fire:firePayload(c)};
   position(log,route,mem);
   // Back up the road toward the burrow, through the file behind the spot; a spot at the very mouth rolls toward the barn instead.
   if (spot.at<LOGROLL.turn) log.dir=1;
@@ -1018,6 +1038,7 @@ export function logs(c) {
   const s=c.s,list=s.logs;
   if (!list?.length) return;
   let keep=0;
+  const returned=[];
   for (const log of list) {
     const mem=c.logMem.get(log), from=log.d;
     log.d=log.dir<0 ? Math.max(log.end,log.d-LOGROLL.speed*DT) : Math.min(log.end,log.d+LOGROLL.speed*DT);
@@ -1043,9 +1064,11 @@ export function logs(c) {
     } else {
       layFire(c,log,mem);
       c.emit('logEnd',{id:log.id,d:log.d,x:log.x,z:log.z});
+      const back=c.ruled ? logReturn(c,log,mem) : null;   // 6.0.0 통나무 되돌이
+      if (back) returned.push(back);
     }
   }
-  list.length=keep;
+  list.length=keep; if (returned.length) list.push(...returned);
 }
 // v2.1 rally horn: all towers faster for a while, every stunned or disabled tower awake.
 function rallyTime(c) { return ((c.s.hero.stage??0)>=3?RALLY.evolvedTime:RALLY.time)*(c.rallyT??1); }

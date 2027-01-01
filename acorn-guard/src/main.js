@@ -378,7 +378,7 @@ function boot() {
         const events=deliver();
         const still=paused || screen()==='perk' || (briefing && !view.introAnimating());
         // (6.0.0: a rerolled hand marks other towers on the held field, view/form-fx.js promise.)
-        const hand=sim.state.perks.offer?.id ?? null;
+        const hand=sim.state.perks?.offer?.id ?? null;
         const draw=!still || !held || redraw || events || hand!==handDrawn;
         if (draw) view.update(sim.state,still?0:dt,still?0:realDt,still?0:frameTime,sim.fields);
         ui.update(sim.state, realDt, draw, view.danger);

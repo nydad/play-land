@@ -11,13 +11,13 @@ export const COMBINE = Object.freeze({
   gift: Object.freeze({ wait: 72, window: 600, door: 14 }),
   forms: Object.freeze({
     splitCone: form('sling', '솔방울 부채', '솔방울이 열 조각 부채로 쫙 퍼져요.', { pieces: 10, r: 5 }),
-    rollNut: form('cannon', '눈덩이 밤송이', '밤송이가 눈덩이처럼 커지며 길을 쓸어요.', { length: times(P.rollNut.length, 1.8), width: 1.8, hits: 40 }),
-    trapDomino: form('trap', '덫 줄줄이', '덫 여덟 개가 줄줄이 팡팡 터져요.', { depth: [8, 8], reach: 4.5 }),
+    rollNut: form('cannon', '눈덩이 밤송이', '밤송이가 눈덩이처럼 커지며 길을 쓸어요.', { every: [3, 2], of: 1.1, length: times(P.rollNut.length, 1.8), width: 1.8, hits: 40, push: 2.5 }),
+    trapDomino: form('trap', '덫 줄줄이', '덫 여덟 개가 줄줄이 팡팡 터져요.', { depth: [8, 8], reach: 4.5, share: [0.16, 0.2], rest: 3 }),
     puddle: form('fountain', '꽁꽁 웅덩이', '웅덩이가 얼어서 밟으면 꽁꽁 얼어요.', { freeze: 0.7 }),
     birdFall: form('dandelion', '쿵쿵 소나기', '떨어진 새가 쿵! 넓게 울려 다 넘어져요.', { r: times(P.birdFall.r, 1.8), most: 20, stun: 0.9 }),
     strawDance: form('scarecrow', '으라차차 춤', '춤추면 둘레 동물이 밀리고 넘어져요.', { stun: 0.8 }),
-    babyBee: form('hive', '아기벌 대가족', '아기벌이 잡으면 아기벌이 또 나와요.', { again: true }),
-    venomZap: form('shroom', '찌릿찌릿 번짐', '독이 크게 터지고 둘레로 옮아요.', { r: 3.2, most: 14, again: true }),
+    babyBee: form('hive', '아기벌 대가족', '아기벌이 잡으면 아기벌이 또 나와요.', { bees: [4, 6], again: true }),
+    venomZap: form('shroom', '찌릿찌릿 번짐', '독이 크게 터지고 둘레로 옮아요.', { r: 3.2, most: 14, own: 0.22, cap: 0.1, again: 1 }),
     mirrorLink: form('mirror', '무지개 빛줄', '빛줄이 두꺼운 무지개가 돼요.', { of: times(P.mirrorLink.of, 1.35), width: 1.5, most: 30 }),
   }),
   // One card's fall may set off one other card, once; said on the field at most every `every` s.

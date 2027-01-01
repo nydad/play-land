@@ -158,14 +158,17 @@ export function towerHit(c, e, m, p) {
     const big = formOf(c, c.towerById.get(p.owner) ?? null, 'venomZap'), R = big || P.venomZap;
     m.zapRest = c.tick + ticks(R.rest);
     const rc = memory(c), pool = m.pool, power = pool.dps * pool.stacks * pool.t * of(R.of, k.venomZap), stacks = pool.stacks;
-    const list = nearest(c, e.x, e.z, R.r, R.most, o => o !== e && o.hp > 0);
-    const pop = payload(c, pool.owner, 'hive', null, power, 'poison', true, 'card'), side = { ...pop, dmg: power * R.side };
+    const list = nearest(c, e.x, e.z, R.r, R.most, o => o !== e && o.hp > 0 && !(c.tick < c.mob.get(o).splashRest));
+    const pop = payload(c, pool.owner, 'hive', null, e.boss ? power : Math.min(power, e.maxHp * R.own), 'poison', true, 'card');
+    // (A woken hive's pool is many times an animal's health: on an ordinary one the pop is never more than a share of its own, as with every other card, and the splash
+    // wets one body once every `rest` s: in a packed crowd everybody is everybody's neighbour.)
+    const side = o => ({ ...pop, dmg: Math.min(power * R.side, o.maxHp * part(o) * R.cap) });
     act(rc, 'venomZap');
     if (e.hp > 0) { rc.hits++; mind(c, rc, e); hit(c, e, pop, e.x, e.z, 1, true); }
     for (const o of list) if (rc.hits < P.hitsPerTick) {
-      rc.hits++; mind(c, rc, o); hit(c, o, side, e.x, e.z, 1, true);
-      // (찌릿찌릿 번짐: what is left standing carries the venom on, for the next bolt.)
-      if (R.again && o.hp > 0) poison(c, o, stacks, pool.dps, pool.max, pool.shred, pool.owner, pool.melt);
+      rc.hits++; mind(c, rc, o); c.mob.get(o).splashRest = c.tick + ticks(R.rest); hit(c, o, side(o), e.x, e.z, 1, true);
+      // (찌릿찌릿 번짐: what is left standing carries `again` stings of it on, for the next bolt.)
+      if (R.again && o.hp > 0) poison(c, o, Math.min(stacks, R.again), pool.dps, pool.max, pool.shred, pool.owner, pool.melt);
     }
     cue(c, rc, 'venomZap', { x: e.x, z: e.z, r: R.r, towerId: p.owner, id: e.id, ids: ids(list), stacks, ...(big && { form: true }) });
   }
@@ -333,9 +336,13 @@ export function ruleKill(c, e, m) {
     cue(c, rc, 'neighbor', { x: o.x, z: o.z, r: 0, towerId: id, otherId: t.id });
   }
 }
-// 합체 (combine.js say): tower t's next attack is the one that carries its card, so what was made shows at once.
+// 합체 (combine.js say): tower t's next attack comes as the moment ends (view/form-fx.js: 0.6 s) and is the one that carries its card, so what was made shows at once.
 const CLOCK = { splitCone: 'split', rollNut: 'roll', strawDance: 'rattle', puddle: 'pulses' };
-export function prime(c, t, card) { if (CLOCK[card]) counters(memory(c), t.id)[CLOCK[card]] = of(P[card].every, c.special[card]) - 1; }
+export function prime(c, t, card) {
+  const m = towerMemory(c, t);
+  if (m.cooldown > 0.6) m.cooldown = 0.6;
+  if (CLOCK[card]) counters(memory(c), t.id)[CLOCK[card]] = of((formOf(c, t, card) || P[card]).every, c.special[card]) - 1;
+}
 const HEAVY = ['armored', 'tank'], NONE = [];
 // ---- 통나무 되돌이 (combat.logs): the row and the memory of the log's way back, or null ----
 export function logReturn(c, log, mem) {
@@ -434,6 +441,7 @@ function rollersTick(c, rc) {
     for (const e of c.grid.near(spot.x, spot.z, q.row.width, c.cardNear ??= []).slice()) {
       if (!q.left || !ground(e) || q.hit.has(e.id)) continue;
       q.hit.add(e.id); q.left--; echo(c, rc, e, q.p, q.row.of, spot.x, spot.z);
+      if (q.row.push && e.hp > 0 && !e.boss) shove(c, e, q.row.push * (e.elite ? 0.5 : 1));   // (눈덩이 밤송이 takes them along, once a body a ball)
     }
     if (q.left && q.d > q.end) rc.rollers[keep++] = q;
   }

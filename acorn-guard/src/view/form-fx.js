@@ -25,6 +25,7 @@ export class FormFx {
     this.cards = cards;
     Object.assign(this, { fx: cards.fx, terrain: cards.terrain, numbers: cards.numbers, feel: cards.feel, enemies: cards.enemies, village: cards.village, calm: cards.calm });
     this.dresses = new Map();   // tower id -> { rec, card, born, turn, kick }
+    this.sewn = new Set();
     this.making = [];           // the moments under way
     this.later = [];            // [clock, () => ...]: the beats after an attack's first
     this.ice = new Map();       // frozen puddle (its tower and place: the field's row is a fresh copy every frame) -> the clock it was first drawn
@@ -40,13 +41,16 @@ export class FormFx {
     }
   }
   reset() {
-    for (const d of this.dresses.values()) this.off(d);
+    for (const [id, d] of this.dresses) { this.off(d); this.plain(id); }
+    for (const m of this.making) this.plain(m.id);
     this.dresses.clear();
+    this.whirl = null;
     this.making.length = this.later.length = 0;
     this.ice.clear();
     this.gift = null;
   }
   off(d) { this.village.batches?.remove(d.rec); }
+  plain(id) { const body = this.village?.towers?.get(id); if (body) { body.form = 0; body.restYaw = null; } }
   height(x, z) { return this.terrain.height(x, z); }
   lift(t) { return this.village.towers?.get(t.id)?.lift || this.height(t.x, t.z); }
   after(seconds, run) { if (this.later.length < 60) this.later.push([this.clock + seconds, run]); }
@@ -56,6 +60,7 @@ export class FormFx {
     const t = s.towers.find(v => v.id === e.towerId);
     if (!t) return;
     const h = s.hero, dist = Math.hypot(h.x - t.x, h.z - t.z);
+    this.sew(e.card);
     this.making.push({ id: t.id, card: e.card, x: t.x, z: t.z, hx: h.x, hz: h.z, from: clock, fly: FLY + Math.min(0.35, dist * 0.012), stage: 0 });
     if (this.calm) return;
     this.fx.cameraFollow?.shot?.(t.x, t.z, 1.9);
@@ -110,6 +115,12 @@ export class FormFx {
   }
 
   // ---- the dress ----
+  // Its model is built (once a card) while the field stands still behind the card sheet, not in the middle of the moment.
+  sew(card) {
+    if (!LOOK[card] || this.sewn.has(card) || !this.village.assets?.rig) return;
+    this.sewn.add(card);
+    this.village.assets.rig('makeForm', card, !this.village.batches?.portable);
+  }
   wear(t, card, fresh = false) {
     const old = this.dresses.get(t.id);
     if (old?.card === card) return old;
@@ -147,9 +158,7 @@ export class FormFx {
       if (!still && motion === 1) this.fx.mark(t.x, y + 0.075, t.z, 2.35 + 0.9 * wave, a, 0.5 * (1 - wave), 0.95);
     }
     for (const [id, d] of this.dresses) if (d.stamp !== this.stamp && !this.making.some(m => m.id === id)) {
-      this.off(d); this.dresses.delete(id);
-      const body = this.village.towers?.get(id);
-      if (body) { body.form = 0; body.restYaw = null; }
+      this.off(d); this.dresses.delete(id); this.plain(id);
     }
   }
 
@@ -334,6 +343,7 @@ export class FormFx {
     for (const card of offer.cards) {
       // (The names this card may write on the field are painted now, behind the sheet: a new glyph sends the whole atlas up again.)
       const code = cardCode(card.id);
+      this.sew(card.id);
       if (code >= 0) this.numbers.prepare?.(cardWord(code) + cardWord(code + 100));
       if (card.form?.state !== 'ready') continue;
       const t = s.towers.find(v => v.id === card.form.towerId);

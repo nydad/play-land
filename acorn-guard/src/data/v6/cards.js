@@ -42,7 +42,7 @@ export const CARD_RULE = { ownFamily: true };
 // (an elite takes ELITE of it, a leader BOSS); `of` is a part of the tower's own shot. sim/rulecards.js plays them.
 export const CARD_PLAY = Object.freeze({
   elite: 0.35, boss: 0.04,
-  hitsPerTick: 90, cuesPerTick: 5, cuesPerSecond: 12,   // the work one tick may cost (all cards together), the events one card may send
+  hitsPerTick: 90, cuesPerTick: 5, cuesPerSecond: 5,   // the work one tick may cost (all cards together), the events one card may send
   splitCone: { every: [5, 3], pieces: 3, of: 0.75, r: 3.2 },
   rollNut: { every: [4, 3], of: 0.7, length: [7, 10], speed: 7, width: 0.9, hits: 8, most: 12 },
   trapDomino: { reach: 3, near: 1.7, most: 12, mul: 1.2, share: [0.1, 0.14], depth: [1, 3], rest: 6 },
@@ -55,7 +55,7 @@ export const CARD_PLAY = Object.freeze({
   angryBarn: { haste: [1.35, 1.6], time: 5, rest: 8 },
   popcorn: { count: [8, 6], window: 0.4, near: 3.5, r: 3, share: [0.12, 0.17], rest: 0.5, most: 24 },
   honeyFire: { pct: [0.12, 0.18], bossPct: 0.006 },
-  venomZap: { of: [1.5, 2.4], r: 1.9, side: 0.5, rest: 2, most: 6 },
+  venomZap: { of: [1.5, 2.4], r: 1.9, side: 0.5, own: 0.22, cap: 0.1, rest: 2, most: 6 },
   iceShards: { bodies: [4, 6], r: 2.8, time: 0.9, share: 0.09, thaw: 2 },
   bowling: { min: 0.5, r: 1.2, share: [0.03, 0.05], stun: 0.2, bodies: 2, rest: 3 },
   bigFall: { r: [3.5, 5], stun: [0.6, 1], share: 0.05, most: 24 },

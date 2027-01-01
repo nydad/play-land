@@ -30,7 +30,7 @@ test('6.0.0 합체: nine forms, one a family, each a card of that family with a 
   for (const [id, f] of FORMS) {
     assert.ok(CARDS.find(c => c.id === id)?.rule, id);
     assert.match(f.text, /요\.$/); assert.ok(f.name.length <= 9, f.name);
-    for (const key of Object.keys(f.row)) assert.ok(Object.hasOwn(CARD_PLAY[id], key) || ['stun', 'freeze', 'again', 'hits', 'most'].includes(key), id + ' ' + key);
+    for (const key of Object.keys(f.row)) assert.ok(Object.hasOwn(CARD_PLAY[id], key) || ['stun', 'freeze', 'again', 'hits', 'most', 'push'].includes(key), id + ' ' + key);
     assert.equal(cardWord(cardCode(id, true)), f.name);
     assert.equal(cardWord(cardCode(id)), CARDS.find(c => c.id === id).name);
   }
@@ -53,6 +53,8 @@ for (const [id, f] of FORMS) test('6.0.0 합체 ' + f.name + ': made by the card
   g.go(); const e = g.until(v => fx(id)(v) && v.form, 60);
   assert.ok(e, 'it works in its big form');
   if (f.row.r && !Array.isArray(f.row.r)) assert.equal(e.r, f.row.r);
+  // (Made with the animals about, the very next attack is the card's.)
+  if (['splitCone', 'rollNut', 'strawDance', 'puddle'].includes(id)) assert.ok(!g.seen.slice(g.seen.indexOf(made[0])).some(v => fx(id)(v) && !v.form));
   if (id === 'rollNut') assert.equal(e.r, 1.8);
   if (id === 'birdFall') assert.equal(e.r, COMBINE.forms.birdFall.row.r[0]);
   if (id === 'strawDance') assert.ok(g.s.enemies.some(o => e.ids.includes(o.id) && o.stunned > 0));

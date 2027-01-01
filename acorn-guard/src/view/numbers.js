@@ -323,7 +323,10 @@ export class Numbers {
       const t = this.tags[i], v = this.camera.project(t.x, t.y, t.z, this.screen);
       if (!v.onScreen) continue;
       if (t.last !== t.text || t.version !== this.atlas.version) { t.last = t.text; t.version = this.atlas.version; t.layout = this.atlas.layout(t.text); }
-      const unit = t.size / GLYPH.font, half = t.layout.advance * unit * 0.5, x = Math.max(half + 6, Math.min(this.w - half - 6, v.x + t.dx)), y = v.y;
+      const unit = t.size / GLYPH.font, half = t.layout.advance * unit * 0.5, x = Math.max(half + 6, Math.min(this.w - half - 6, v.x + t.dx)), w = this.sweep;
+      // (the pot's own count steps below the sweep's while that stands over the same crowd: two '×N' in one place read as neither)
+      const under = placed && this.screenHits[0] === w && x + half > w.left && x - half < w.right && v.y + t.size > w.top && v.y - t.size < w.bottom;
+      const y = under ? w.bottom + t.size * 0.6 : v.y;
       this.quads.put(t.layout, x, y, unit, t.rgb[0], t.rgb[1], t.rgb[2], t.alpha);
       t.cx = x; t.cy = y; t.left = x - half; t.right = x + half; t.top = y - t.size * 0.55; t.bottom = y + t.size * 0.55;
       let at = placed;

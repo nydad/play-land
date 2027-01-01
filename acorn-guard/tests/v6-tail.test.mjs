@@ -30,6 +30,12 @@ test('6.0.0 꼬리 뛰기: a crowd walks on as it did until it has been about fo
   assert.ok(sent !== null && said - sent > 7.5 && said - sent < 9, `${sent} ${said}`);
 });
 
+test('6.0.0 꼬리 뛰기: two waves with stragglers at once each say it once, not in turns every tick', () => {
+  const said = [], sim = createSim({ seed: 7, holdIntro: false, manualUpgrade: true, data: { V6: { overlay: { winter: { 1: { 1: { replace: [snails(3)] }, 2: { replace: [snails(3)] } } }, spring: {} } } } });
+  sim.cmd({ type: 'skipIntro' });
+  play(sim, 30, e => { if (e.type === 'tailRun') said.push(e.wave); }, t => { if (t > 3) sim.cmd({ type: 'callWave' }); return sim.state.wave.latestIndex > 2; });
+  assert.ok(said.length >= 2 && new Set(said).size === said.length, said.slice(0, 9).join());
+});
 test('6.0.0 꼬리 뛰기: not beside a leader, never in an old run or the endless forest', () => {
   const seen = [];
   play(field([snails(3), { enemy: 'boar', count: 1, path: 'N', delay: 0, interval: 1, elite: false }]), 15, e => seen.push(e.type));

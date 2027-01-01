@@ -13,7 +13,7 @@ export function hordesStart(c,wave,groups) {
     if (g.horde) (c.s.hordes??=[]).push({id:wave+':'+i,wave,pathId:g.path,enemy:g.enemy,count:g.count,in:g.delay,state:'waiting',spawned:0,alive:0,killed:0,leaked:0});
   });
 }
-export function hordesReset(c) { if (c.s.hordes) c.s.hordes.length=0; c.sweep=null; c.hordeMem=null; c.tailWave=null; c.sentAt=null; }
+export function hordesReset(c) { if (c.s.hordes) c.s.hordes.length=0; c.sweep=null; c.hordeMem=null; c.sentAt=null; }
 // What only `hordeSwept` tells, kept off the live list: how far along its road the horde came (`far`, 0-1) and its falls of the last sweepWindow s.
 const memoryOf=(c,h)=>{ const all=c.hordeMem??=new Map(); let row=all.get(h.id); if (!row) all.set(h.id,row={far:0,rows:[],n:0,burst:0}); return row; };
 // Every spawner tick of a wave that is sending animals: the clock to the first body and the warning.
@@ -61,12 +61,13 @@ export function tailPace(c,wave) {
   const T=c.v6.threat.tail, row=c.waveById.get(wave);
   if (!T || !row || row.spawning || !row.alive || row.reinforcements?.size) return 1;
   const sent=c.sentAt??=new Map();
-  if (!sent.has(wave)) sent.set(wave,c.tick);
-  if (row.alive>T.left && (c.tick-sent.get(wave))*DT<T.late) return 1;
+  let own=sent.get(wave);
+  if (!own) sent.set(wave,own={at:c.tick,said:false});
+  if (row.alive>T.left && (c.tick-own.at)*DT<T.late) return 1;
   let front=null;
   for (const e of c.s.enemies) if (e.wave===wave && e.hp>0) { if (e.boss) return 1; if (e.type!=='toad' && !e.decoy && (!front || e.d>front.d)) front=e; }
   if (!front) return 1;
-  if (c.tailWave!==wave) { c.tailWave=wave; c.emit('tailRun',{wave,id:front.id,n:row.alive,x:front.x,z:front.z}); }
+  if (!own.said) { own.said=true; c.emit('tailRun',{wave,id:front.id,n:row.alive,x:front.x,z:front.z}); }
   return T.pace;
 }
 // The kills of the last HORDE.sweepWindow s are one sweep; passing a tier says so once until the sweep runs dry.

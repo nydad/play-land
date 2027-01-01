@@ -79,7 +79,7 @@ test('update() shows each look from its stage on and hides it below by joint sca
   for (let stage=0;stage<=6;stage++) {
     const hero=makeHero();
     settle(hero,{heroStage:stage},3);
-    for (const [name,from] of Object.entries(FROM_STAGE)) assert.equal(Math.round(shownScale(hero.parts[name])),stage>=from && !(stage>=(REPLACED[name]??99)) ? 1 : 0,name+' at stage '+stage);
+    for (const [name,from] of Object.entries(FROM_STAGE)) assert.equal(shownScale(hero.parts[name]),stage>=from && !(stage>=(REPLACED[name]??99)) ? 1 : 0,name+' at stage '+stage);
     // The blue scarf is the stage 0 look; the red one replaces it from stage 1.
     assert.equal(scale(hero.parts.scarfBlue),stage<1 ? 1 : 0);
     assert.equal(scale(hero.parts.scarf),stage<1 ? 1 : 0);

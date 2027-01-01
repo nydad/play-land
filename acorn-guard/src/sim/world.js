@@ -241,13 +241,6 @@ export function routes(map) {
   }
   return result;
 }
-// The way home of a thief: a ground road's points reversed, under its id + '~' (back: the road it came by). Kept out of map.paths and of s.openPaths.
-export const HOME='~';
-export function homeRoutes(result,map) {
-  const back=routes({paths:map.paths.filter(p=>!p.air).map(p=>({...p,id:p.id+HOME,points:[...p.points].reverse(),back:p.id}))});
-  for (const [id,route] of back) { route.shared=new Map(); result.set(id,route); }
-  return result;
-}
 // Out contains x,z and the tangent yaw. Distances follow the sim's polyline exactly.
 export function sampleRoute(path, d, out) {
   let i = 1;
@@ -381,9 +374,6 @@ export function walkable(c, x, z) {
     || !openAt(regions,ch,x,z-r,0) || !openAt(regions,ch,x,z+r,0)) return false;
   if ((x-map.barn.x)**2 + (z-map.barn.z)**2 < (r + c.foot.barn)**2) return false;
   for (const t of c.s.towers) if ((x-t.x)**2 + (z-t.z)**2 < (r+c.foot.tower)**2) return false;
-  // 5.0.0 제자리에 있는 바위와 통나무 더미도 초소처럼 막는다.
-  const set=c.rules?.v5 ? c.s.set : null;
-  if (set?.plotId && (set.state==='locked' || set.state==='ready') && (x-set.x)**2 + (z-set.z)**2 < (r+c.foot.tower)**2) return false;
   return true;
 }
 // v2: at a chapter change the hero waits at the barn door facing the new road. v2.2: every road ends at one door now,
@@ -420,7 +410,7 @@ export function startPoint(c, chapter = c.s.chapter) {
   return best;
 }
 export function initWorld(c) {
-  c.paths = routes(c.data.MAP); if (c.rules?.hoard || c.rules?.v5) homeRoutes(c.paths,c.data.MAP);
+  c.paths = routes(c.data.MAP);
   c.mouthIds = new Set(c.data.MAP.burrows.map(b=>b.pathId));
   c.foot = { ...FOOTPRINT, ...c.data.MAP.footprint };
   c.grid = new Grid();

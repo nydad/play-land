@@ -8,8 +8,8 @@ import * as THREE from 'three';
 // The atlas is an RGBA texture whose red channel is a glyph's fill coverage and whose green channel is the fill with its
 // dark outline around it. A label draws every glyph's outline first, then every glyph's fill, so a neighbour's outline
 // never cuts into a glyph. The label colour is a per-instance value, so one atlas serves every style.
-export const GLYPH = { font: 64, cell: 92, stroke: 9, columns: 12, rows: 6 };
-const OUTLINE_COLOR = [0x17 / 255, 0x14 / 255, 0x20 / 255];
+export const GLYPH = { font: 64, cell: 92, stroke: 11, columns: 12, rows: 6 };
+const OUTLINE_COLOR = [0x33 / 255, 0x23 / 255, 0x33 / 255];
 const FACE = '"Jua", "Malgun Gothic", sans-serif';
 // Everything the game prints in a number label. Glyphs outside this list are added the first time they are seen.
 // 3.2.0: 불씨 (the ember's number) joins them, and ⊘ replaces ▼ (that one pointed down like 방어↓). 만, 억 and 조 are the units of a big count
@@ -17,12 +17,9 @@ const FACE = '"Jua", "Malgun Gothic", sans-serif';
 // The canvas's font stack ends in the system fonts, not in the lazy full face, so every one of them must be in the HUD's Jua subset (ui/jua-hud.woff2,
 // scripts/subset-font.py): a glyph missing there was drawn wider, in another font (3.2.0 round 2: 억).
 // 3.5.0: 둘로 (a worm's split) and ❄ (a hit the beetle's snowball took) join them. 3.6.0: 퐁 (the hero's falls and a leader's). 3.7.0: 송진 (솔숲).
-export const PRELOAD = '0123456789.+-×−!: Lv치명감전깨짐방어↓약점곳간불씨★⊘\u{1F6E1}만억조둘로❄퐁송진⚡◎✦';
+export const PRELOAD = '0123456789.+-×−!: Lv치명감전깨짐방어↓약점곳간불씨★⊘\u{1F6E1}만억조둘로❄퐁송진';
 // Shapes are drawn as paths, not text: they look the same on every device and never depend on an emoji font.
-export const SHAPES = { '★': 0.9, '⊘': 0.82, '\u{1F6E1}': 0.78, '❄': 0.86,
-  // 5.0.0 the pairings are icons, not words: a bolt (shock), a target ring (a flipped body's weak side), a shard (a frozen body shattered). A softened
-  // armour keeps its ↓.
-  '⚡': 0.62, '◎': 0.84, '✦': 0.72 };
+export const SHAPES = { '★': 0.9, '⊘': 0.82, '\u{1F6E1}': 0.78, '❄': 0.86 };
 const SKIP = '︎️';
 
 function shapePath(pen, ch, x, y, em) {
@@ -32,22 +29,6 @@ function shapePath(pen, ch, x, y, em) {
     for (let i = 0; i < 10; i++) {
       const r = i % 2 ? inner : outer, a = -Math.PI / 2 + i * Math.PI / 5;
       pen[i ? 'lineTo' : 'moveTo'](x + r * Math.cos(a), y + 0.04 * em + r * Math.sin(a));
-    }
-  } else if (ch === '⚡') {
-    for (const [i, [px, py]] of [[0.08, -0.46], [-0.27, 0.08], [-0.04, 0.08], [-0.12, 0.46], [0.27, -0.12], [0.03, -0.12], [0.2, -0.46]].entries())
-      pen[i ? 'lineTo' : 'moveTo'](x + px * em, y + py * em);
-  } else if (ch === '✦') {
-    for (let i = 0; i < 8; i++) {
-      const r = em * (i % 2 ? 0.13 : 0.42), a = i * Math.PI / 4;
-      pen[i ? 'lineTo' : 'moveTo'](x + r * Math.cos(a), y + r * Math.sin(a));
-    }
-  } else if (ch === '◎') {
-    for (const [r, turn] of [[0.37, 1], [0.25, -1], [0.12, 1]]) {
-      for (let i = 0; i < 16; i++) {
-        const a = turn * i * Math.PI / 8;
-        pen[i ? 'lineTo' : 'moveTo'](x + r * em * Math.cos(a), y + r * em * Math.sin(a));
-      }
-      pen.closePath();
     }
   } else if (ch === '⊘') {
     // A ring with a slash: this kind of attack barely works on that body. The outer ring and the slash wind one way, the inner ring the

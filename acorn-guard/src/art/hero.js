@@ -7,14 +7,10 @@ import { ear, stamp, cutout } from './details.js';
 // 3.1.3 hero looks (3.2.0: stage 0 to 6 at levels 1, 5, 10, 15, 20, 25, 29). The hero level and the season add parts on extra
 // joints of the same skinned mesh and the same enamel material, so they cost no draw call. A part is shown by
 // scaling its joint 1 and hidden by scaling it 0 (a hidden joint collapses its vertices to a point).
-// 5.0.0: a deep slate-blue scarf and a brass helmet; leaner, with a smaller head (HEAD_SCALE; view/village.js draws the whole figure taller than wide).
-const SCARF='#2f6fa8', HEAD_SCALE=[.93,.83,.93];
-const RED='#a9323c', SNOW='#f6fbff', SNOW_SHADE='#d6e6f2', CAPE='#4a9a52', GLINT='#ffd86a', ICE='#8ec5ef', FUR='#f1f5f8';
+const RED='#d63a48', SNOW='#f6fbff', SNOW_SHADE='#d6e6f2', CAPE='#4a9a52', GLINT='#ffd86a', ICE='#8ec5ef', FUR='#f1f5f8';
 const POP=.55, POSE=1.3, HOP=.5, OVERSHOOT=1.70158;
 // easeOutBack: 0 to 1 with a small overshoot, so a new part pops onto the hero.
 const pop=u=>1+(OVERSHOOT+1)*(u-1)**3+OVERSHOOT*(u-1)**2;
-// How big a worn thing stands: gone, popping on, or whole (st.worn: a bit each for the feather, the pin, the basket, the pinwheel).
-const wornAt=(st,i)=>!(st.worn>>i & 1) ? 0 : st.wornAge[i]<POP ? pop(st.wornAge[i]/POP) : 1;
 
 function fork(p) {
   rod(p,P.bark,[0,-.055,0],[0,.15,0],.039,.036);
@@ -29,13 +25,13 @@ function helmet(p) {
   const hat=group(p,0,.147,-.02);
   hat.rotation.x=-.17;
   hat.scale.z=.86;
-  profile(hat,'#9c7238',0,0,0,[[0,-.01],[.394,-.012],[.403,.034],[.38,.115],[.313,.19],[.203,.246],[.074,.269],[0,.268]],20);
+  profile(hat,'#936047',0,0,0,[[0,-.01],[.394,-.012],[.403,.034],[.38,.115],[.313,.19],[.203,.246],[.074,.269],[0,.268]],20);
   profile(hat,P.gold,0,0,0,[[.387,-.021],[.413,-.011],[.415,.017],[.4,.028]],20,MAT.metal);
   for(let j=0;j<2;j++) for(let i=0;i<10;i++){
     const angle=(i+j*.5)*TAU/10, rr=j ? .330 : .391;
     const scale=group(hat,rr*Math.sin(angle),j ? .166 : .08,rr*Math.cos(angle));
     scale.rotation.set(-(.35+j*.35),angle,0,'YXZ');
-    cutout(scale,j ? '#cf9f52' : '#86602f',[[-.108,.034],[-.088,-.014],[0,-.055],[.088,-.014],[.108,.034],[0,.052]],.026);
+    cutout(scale,j ? '#b68051' : '#80513b',[[-.108,.034],[-.088,-.014],[0,-.055],[.088,-.014],[.108,.034],[0,.052]],.026);
   }
   sweep(hat,P.barkDark,[[0,.245,0,.046,.044],[.021,.321,-.019,.040,.038],[.07,.354,-.035,.028,.027]],8);
 }
@@ -220,8 +216,6 @@ function buildPinwheel(p) {
 // It sits on the scarf's front flap below the knot, which the blue, red and ice scarves all draw at the same spot (scarfCollar's bib): the knot
 // itself is under the head from the game's camera (screenshots at play and wheel zoom), the flap shows, and the level-25 ruff does not reach it.
 const PIN_AT=[.14,.595,.262];
-// 5.2.0: in the v5 clothes (dress) it is the first thing the workshop makes, so it is large enough to be seen from the field's camera.
-const PIN_BIG=2.1;
 function buildPin(p) {
   oval(p,'#ffcf54',0,-.02,0,.056,.066,.034,7,4,MAT.metal);
   profile(p,'#b97a34',0,.017,0,[[.065,0],[.06,.024],[.026,.041],[0,.043]],6,MAT.metal);
@@ -235,20 +229,19 @@ function buildHero(){
     ear(head,s*.266,.145,-.033,.209,P.furShade).rotation.z=-s*.22;
     const cheek=oval(head,P.cream,s*.116,-.074,.188,.185,.137,.139,12,7);
     cheek.rotation.z=s*.12;
+    stamp(head,P.cheek,s*.237,-.066,.299,.050,.029,s*.58);
   }
-  eyes(head,.158,.050,.260,.056);
-  // A level brow: the leader of a siege, still the same squirrel.
-  for(const s of sides) oval(head,'#7d3a24',s*.160,.122,.272,.074,.020,.036,8,4).rotation.z=s*.16;
+  eyes(head,.160,.047,.256,.065);
   oval(head,P.barkDark,0,-.013,.314,.060,.043,.037);
   for(const s of sides) {
     sweep(head,'#995f49',[[0,-.04,.320,.009,.008],[s*.009,-.064,.321,.011,.009],[s*.039,-.071,.32,.01,.008],[s*.061,-.061,.321,.005,.005]],5,[0,1,0]);
   }
   helmet(head);
   const scarfBlue=joint(body,'scarfBlue',...SCARF_AT), scarfRed=joint(body,'scarfRed',...SCARF_AT);
-  scarfCollar(scarfBlue,SCARF);
+  scarfCollar(scarfBlue,P.scarf);
   scarfCollar(scarfRed,RED,16,6);
   const scarf=joint(body,'scarf',...SCARF_TAIL_AT), scarfRedTail=joint(body,'scarfRedTail',...SCARF_TAIL_AT);
-  scarfTail(scarf,SCARF);
+  scarfTail(scarf,P.scarf);
   scarfTail(scarfRedTail,RED);
   const tail=joint(body,'tail',0,.275,-.163);
   // Overlapping tapered tufts keep the curl closed at both animated pivots.
@@ -331,7 +324,6 @@ function buildHero(){
   parts.acornPin=joint(body,'acornPin',...PIN_AT);
   parts.acornPin.rotation.set(-.2,.28,0);
   buildPin(parts.acornPin);
-  head.scale.set(...HEAD_SCALE);
   bake(root);
   pack(root);
   return {root,parts};
@@ -351,11 +343,10 @@ export function makeHero(){
   for(const name of HIDDEN) parts[name].scale.setScalar(0);
   // The clocks live on an object: a number held in a closure variable is boxed anew on every write.
   // boots: -1 before the first update, then whether the boots were on (3.8.0).
-  const st={phase:0,clock:0,shown:-1,from:0,age:Infinity,boots:-1,bootsAge:Infinity,spin:0,worn:-1,wornAge:[Infinity,Infinity,Infinity,Infinity]};
+  const st={phase:0,clock:0,shown:-1,from:0,age:Infinity,boots:-1,bootsAge:Infinity,spin:0};
   // feather: the 깃털 어깨받이 is on (data/gear.js gearAt; view/village.js). boots: the 물장화 (the same), pin: the 1부 acorn pin (3.8.0), basket:
-  // the 꽃 바구니 (3.9.0), pinwheel: the 바람개비 (4.0.0). dress: whatever is put on while he is on show pops on, not only the boots (5.2.0 v5: the
-  // workshop, view/yard.js).
-  return {root,parts,update(dt,{speed=0,throwT=Infinity,cheering=false,onPad=false,t,heroStage=0,winter=false,snowCap:snowy=false,fever=false,feather=false,boots=false,pin=false,basket=false,pinwheel=false,dress=false}={}){
+  // the 꽃 바구니 (3.9.0), pinwheel: the 바람개비 (4.0.0).
+  return {root,parts,update(dt,{speed=0,throwT=Infinity,cheering=false,onPad=false,t,heroStage=0,winter=false,snowCap:snowy=false,fever=false,feather=false,boots=false,pin=false,basket=false,pinwheel=false}={}){
     const clock=st.clock=t ?? st.clock+dt;
     const stage=heroStage>LAST_STAGE ? LAST_STAGE : heroStage>0 ? heroStage|0 : 0;
     // A level reached while the hero is on show: the new parts pop on, both arms go up and the hero hops once.
@@ -408,17 +399,13 @@ export function makeHero(){
     muffL.scale.setScalar(cold);
     muffR.scale.setScalar(cold);
     snowCap.scale.setScalar(cold && snowy ? 1 : 0);
-    const on=(feather ? 1 : 0)|(pin ? 2 : 0)|(basket ? 4 : 0)|(pinwheel ? 8 : 0), fresh=dress && st.worn>=0 ? on & ~st.worn : 0;
-    st.worn=on;
-    if(fresh && st.age>POSE) {st.from=stage;st.age=0;}
-    for(let i=0;i<4;i++) st.wornAge[i]=fresh>>i & 1 ? 0 : st.wornAge[i]+dt;
-    featherPad.scale.setScalar(wornAt(st,0));
+    featherPad.scale.setScalar(feather ? 1 : 0);
     const shoe=!shod ? 0 : bootsAge<POP ? pop(bootsAge/POP) : 1;
     bootL.scale.setScalar(shoe);
     bootR.scale.setScalar(shoe);
-    acornPin.scale.setScalar(wornAt(st,1)*(dress ? PIN_BIG : 1));
-    basketJ.scale.setScalar(BASKET_SIZE*wornAt(st,2));
-    wheel.scale.setScalar(wornAt(st,3));
+    acornPin.scale.setScalar(pin ? 1 : 0);
+    basketJ.scale.setScalar(basket ? BASKET_SIZE : 0);
+    wheel.scale.setScalar(pinwheel ? 1 : 0);
     wheel.rotation.y=st.spin=(st.spin+dt*(1.5+run*14))%TAU;
     // Level 29: the halo bobs a little and the motes circle the hero.
     halo.position.y=HALO_Y+.014*idle;

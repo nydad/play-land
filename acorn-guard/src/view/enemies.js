@@ -8,11 +8,8 @@ import { FEEL } from './feel.js';
 import { HIT_TIME, hitPose, fidget } from './animal-fx.js';
 import { armourCut, shredLevel, groundedLift } from './status-cues.js';
 import { LeakRunners } from './leak-runners.js';
-import { SMALL, coatOf, hordeAlong, hordeLane, tossAt } from './crowd.js';
-import { V5_GROW } from '../data/v5/grow.js';
 import { mergeAt } from '../sim/world.js';
 import { SOIL, SNOW, sacColor } from './guest-looks.js';
-import { HIT_GLSL, duskEdge, warmFeel } from './rig-parts.js';
 // 3.6.0 겨울 황금 두꺼비: a slick toad's gold ground ring (m) and the period of the glint on its back (s).
 const SLICK_RING = 0.9, SLICK_GLINT = 0.6;
 
@@ -22,8 +19,6 @@ const SHRED_TINT = 0xffb347, SHRED_RIM = 0x3a2418, SHRED_BODIES = [14, 7, 3];
 // and the amber glow of an awakened seednet (끈끈 홀씨) on each of them. GROUND_SEEDS: where the dots sit on the body (x, y, z over its size).
 const GROUND_BODIES = [16, 8, 4], GROUND_SEEDS = [[0.35, 0.55, 0.3], [-0.4, 0.7, 0.1], [0.1, 0.85, -0.35], [-0.15, 0.45, 0.42]];
 const forward = new THREE.Vector3(0, 0, 1);
-// Turns the shield's arc (a decal's arc opens at its foot) to the upper left of the body.
-const ARC_TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI * 0.95);
 // The chevron's two arms lean TILT from the vertical: the roll of each side (-1, then 1) and the arm's height and sideways share of its length.
 const TILT = 0.72, TILT_COS = Math.cos(TILT), TILT_SIN = Math.sin(TILT);
 const SIDE_ROLL = [-1, 1].map(side => new THREE.Quaternion().setFromAxisAngle(forward, side * TILT));
@@ -41,26 +36,22 @@ const TIER_COATS = [
   [0.86, 0.9, 0.97, 0.8],
   [0.1, 0.05, 0.19, 0.95],
 ];
-function furMaterial(ghost = false, flat = false) {
+function furMaterial(ghost = false) {
   const m = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.83,
-    flatShading: flat, // 5.0.0: the v5 raiders' facets
-
     transparent: ghost,
     opacity: ghost ? 0.49 : 1,
     depthWrite: !ghost,
   });
   m.onBeforeCompile = (shader) => {
-    shader.uniforms.warmFeel = warmFeel;
-    shader.uniforms.duskEdge = duskEdge;
     shader.vertexShader =
       'attribute vec3 aHit; varying vec3 vHit;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvHit=aHit;');
     const coats = TIER_COATS.map((c, i) => `if(vHit.z>${i + 0.5})coat=vec4(${c.map(v => v.toFixed(3))});`)
       .reverse().join('else ');
     shader.fragmentShader =
-      'varying vec3 vHit;uniform float warmFeel,duskEdge;\n' + HIT_GLSL +
+      'varying vec3 vHit;\n' +
       shader.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -83,8 +74,7 @@ function furMaterial(ghost = false, flat = false) {
         .replace(
           '#include <opaque_fragment>',
           // 그림자 (coat 6): a violet rim light, so the near-black body keeps its outline on the dark road.
-          'outgoingLight=hitTone(outgoingLight,vHit.x,warmFeel);\n' +
-            'if(duskEdge>0.){float edge=1.-clamp(dot(normalize(normal),normalize(vViewPosition)),0.,1.);outgoingLight=outgoingLight*(1.+.35*duskEdge)+vec3(1.,.78,.5)*(.5*edge*edge+.045)*duskEdge;}\n' +
+          'outgoingLight=mix(outgoingLight,vec3(1.85,1.79,1.64),vHit.x);\n' +
             'if(vHit.z>5.5){float rim=pow(1.-clamp(dot(normalize(normal),normalize(vViewPosition)),0.,1.),2.8);outgoingLight+=vec3(.4,.15,.7)*rim*.7;}\n#include <opaque_fragment>',
         );
   };
@@ -185,10 +175,6 @@ export const HELD_MAX = 1.5;
 export const EXIT = Object.freeze({ acorns: 0.6, count: 6, gap: 0.09, dive: 1.2, sink: 0.4, water: 0x8fd4f2, boots: 1.5, climb: 0.9, rise: 9,
   feathers: 0xf4f1ea, petal: 0xff9fcf, pickup: Object.freeze({ boots: 'bootsPickup', feather: 'featherPickup', basket: 'basketPickup', pinwheel: 'pinwheelPickup' }) });
 const flyer = type => ENEMIES[type]?.traits?.includes('flying') === true;
-// 5.1.0 떼: at most so many bodies fly at once (fewer on the phone's crowded rung), the rest go in dust; how fast a leader's fall runs out over
-// the small ones (m/s, bossBurst), and how many bodies on the field are too many for a bar each.
-const BODIES = V5_GROW.view.bodies, BODY_TIME = V5_GROW.view.bodyTime, SHOCK = 22, NO_BARS = 30;
-const toss = { far: 0, up: 0, spin: 0, size: 1 };
 export class Enemies {
   constructor(scene, assets, batches, terrain, fx, camera, feel) {
     this.assets = assets;
@@ -206,15 +192,7 @@ export class Enemies {
     this.crowns = this.layers.layer('crowns', assets.geometry('makeCrownGeometry'), gold, 32);
     // v3.1.6: one shared layer for every armoured body's helmet and plates (one draw call while any is on the field).
     this.plates = this.layers.layer('plates', assets.geometry('makePlateGeometry'), gold, 64);
-    this.gold = gold;
-    // 5.0.0: a v5 board (view/index.js useBoard) has raiders, leaders, a captain's cap and sacks of its own, each in its own layer or batch key.
-    this.v5 = false;
-    this.airborne = 0;
-    this.shock = null;
-    this.pose = null; // (e, params): what a v5 leader's rig is doing (view/siege.js pose)
     this.runners = new LeakRunners(this, gold);
-    // The trial's thieves (e.home, data/hoard.js) carry what they took over their heads: one shared layer, no draw while it is empty.
-    this.sacks = this.layers.layer('sacks', assets.geometry('makeProjectileGeometry', 'goldCoin'), gold, 48);
     // v3.1.8: set by view/index.js (the DisableMarks that draws an affix's aura and a wanted elite's ring).
     this.marks = null;
     // 3.2.0: set by view/index.js (the AwakenFx that knows which bodies stand in an ember patch: `fire.burning(e)`).
@@ -286,8 +264,6 @@ export class Enemies {
       this.free.push(d);
     }
     this.dead.length = 0;
-    this.airborne = 0;
-    this.shock = null;
     this.boots.live = false;
     this.bosses.clear();
     this.knownBosses.clear();
@@ -327,19 +303,7 @@ export class Enemies {
   find(id) {
     return this.byId.get(id) ?? this.last.get(id);
   }
-  // 5.1.0 the animals within r of a place as last drawn: those the same blow has just taken off the field are still in it.
-  standing(x, z, r) {
-    const out = [];
-    for (const m of [this.byId, this.last]) for (const e of m.values()) if (!e.hidden && Math.hypot(e.x - x, e.z - z) <= r) out.push(e);
-    return out;
-  }
-  // 5.0.0: the layers only a v5 board draws, made the first time one is shown.
-  extra(name, builder, material) {
-    return this.layers.map.get(name) ?? this.layers.layer(name, this.assets.geometry(builder), material, 48);
-  }
   hit(id) {
-    // On a v5 board a body under steady fire keeps its colour: the tint starts again only once the last one is over.
-    if (this.v5 && this.hitClock - (this.hits.get(id) ?? -9) < 0.24) return;
     this.hits.set(id, this.hitClock);
   }
   // v2.1: a leaf trap popped under these animals. View-only: the hop plays even when control recovery (D3)
@@ -533,34 +497,22 @@ export class Enemies {
   }
   // v2.1 shield (검은): a pale bubble facing the camera until the first hit breaks it (two decals).
   bubble(x, y, z, r, id, t) {
-    // 5.0.0: a thin arc on the lit side and a small steel pip over the head. The full pale ring hid the body, and a column read as a chain of circles.
     const rings = this.fx.ringLayer;
     const shimmer = 0.5 + 0.5 * Math.sin(t * 4.2 + id * 1.9);
     // Slightly toward the camera so the film lies over the body, not through it.
     pose.position.set(x, y, z).addScaledVector(this.toCamera, r * 0.55);
-    pose.quaternion.copy(this.facing).multiply(ARC_TURN);
+    pose.quaternion.copy(this.facing);
     pose.scale.set(r, 1, r);
     pose.updateMatrix();
     // add() may grow the layer into a new mesh: read the attribute after it.
-    const i = rings.add(pose.matrix, SHIELD_TINT);
-    rings.mesh.geometry.attributes.aMark.setXYZ(i, 0.93, 0.3, 0.42 + 0.2 * shimmer);
-    const up = y + r * 1.12;
-    this.bars.add(billboard(this.camera, x, up, z, 0.17, 0.19, 1), 0x20242f);
-    this.bars.add(billboard(this.camera, x, up + 0.004, z + 0.006, 0.11, 0.13, 1), 0xb9cbe6);
-  }
-  // A thief's gold acorn over its head and the gold ring at its feet: the bigger the haul, the bigger both.
-  sack(e, x, top, z, ground, walk, t) {
-    if (this.v5) {
-      // A tied grain sack; the ember ring at its feet is view/siege.js thieving. No gold, no glow.
-      const k = 1.35, y = top + 0.04 + 0.05 * Math.abs(walk);
-      this.extra('sack5', 'makeSackGeometry', this.cloth5 ??= this.layers.own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true }))).add(place(x, y, z, k, k, k, e.yaw, 0.1 * walk, 0.16 * walk));
-      return;
-    }
-    const k = 2.2 * Math.min(1.8, 0.7 + 0.13 * Math.log2(1 + (e.pouch > 0 ? e.pouch : 12 * e.sack))), y = top + 0.12 * k + 0.05 * Math.abs(walk);
-    this.fx.mark(x, ground + 0.044, z, 0.45 + 0.6 * e.size, 0x3a1c10, 0.55, 0.7);
-    this.fx.mark(x, ground + 0.048, z, 0.4 + 0.6 * e.size, 0xffc23d, 0.95, 0.76);
-    this.sacks.add(place(x, y, z, k, k, k, e.yaw, -0.9 + 0.1 * walk, 0.12 * walk));
-    this.fx.glow(x, y, z, 0.3 * k, 0xffc43c, (0.28 + 0.1 * Math.sin(t * 6 + e.id)) * this.feel.flash);
+    let i = rings.add(pose.matrix, SHIELD_TINT);
+    rings.mesh.geometry.attributes.aMark.setXYZ(i, 0.001, 1, 0.08 + 0.06 * shimmer);
+    i = rings.add(pose.matrix, SHIELD_TINT);
+    rings.mesh.geometry.attributes.aMark.setXYZ(i, 0.86, 1, 0.66 + 0.3 * shimmer);
+    // A glint that slides round the rim (in the camera's plane, like the film).
+    const c = 0.93 * r * Math.cos(t * 2.4 + id), n = 0.93 * r * Math.sin(t * 2.4 + id), R = this.right, U = this.up;
+    this.fx.facingStar(pose.position.x + c * R.x + n * U.x, pose.position.y + c * R.y + n * U.y,
+      pose.position.z + c * R.z + n * U.z, 0.07 + 0.04 * shimmer, 0xffffff);
   }
   headHeight(e) {
     if (!e) return 1;
@@ -570,19 +522,19 @@ export class Enemies {
     return shape.height * artScale(type, false) * (e.elite ? 1.35 : 1);
   }
   model(type, ghost = false) {
-    const key = (ghost ? 'moleGhost' : type) + (this.v5 ? '5' : '');
+    const key = ghost ? 'moleGhost' : type;
     let layer = this.layers.map.get(key);
     if (!layer) {
-      const art = this.assets.geometry(this.v5 ? 'makeRaiderGeometry' : 'makeEnemyGeometry', type), fur = this.v5 ? this.fur5 ??= this.layers.own(furMaterial(false, true)) : this.fur;
-      layer = this.layers.layer(key, art.geometry, ghost ? this.ghost : fur, ghost ? 32 : 128, hitAttributes);
+      const art = this.assets.geometry('makeEnemyGeometry', type);
+      layer = this.layers.layer(key, art.geometry, ghost ? this.ghost : this.fur, ghost ? 32 : 128, hitAttributes);
       layer.height = art.height;
       layer.radius = art.size;
     }
     return layer;
   }
   // tier: the animal's colour tier (v2.1), recoloured in the fur shader (TIER_COATS).
-  body(layer, matrix, flash = 0, tint = 0, tier = 0, coat = 0xffffff) {
-    const i = layer.add(matrix, coat),
+  body(layer, matrix, flash = 0, tint = 0, tier = 0) {
+    const i = layer.add(matrix),
       attr = layer.mesh.geometry.attributes;
     attr.aHit.setXYZ(i, flash, tint, tier);
   }
@@ -603,15 +555,10 @@ export class Enemies {
     this.plates.add(place(x + Math.sin(e.yaw) * fit.z * scale, base + fit.y * scale, z + Math.cos(e.yaw) * fit.z * scale, k, k, k,
       e.yaw, 0, walk * 0.06));
   }
-  // A leader's rig: the v5 boards have their own (`warm`: made while the board opened, view/index.js).
-  leader(type) {
-    if (!this.v5) return this.batches.attach(this.assets.rig('makeBoss', type), 'boss/' + type);
-    return this.warm?.take('boss5/' + type) ?? this.batches.attach(this.assets.rig('makeBossV5', type), 'boss5/' + type);
-  }
   boss(e, dt, t, ground, hp, hitAge, x, z) {
     let rec = this.bosses.get(e.id);
     if (!rec) {
-      rec = this.leader(e.type);
+      rec = this.batches.attach(this.assets.rig('makeBoss', e.type), 'boss/' + e.type);
       this.bosses.set(e.id, rec);
       rec.baseY = e.hidden ? -1.6 : 0;
     }
@@ -637,7 +584,6 @@ export class Enemies {
     p.flying = e.flying;
     p.hitT = hitAge;
     p.t = t;
-    if (this.v5) this.pose?.(e, p);
     rig.update(dt, p);
     if (e.type === 'kingbeetle') {
       // HUD phase retains the number of broken shells even if a ladybug heals the boss.
@@ -716,17 +662,12 @@ export class Enemies {
       const offset = size * k * THREE.MathUtils.clamp(e.size * FEEL.hitOffsetRadius, FEEL.hitOffsetMin, FEEL.hitOffsetMax);
       const norm = Math.hypot(e.hitX, e.hitZ) || 1;
       const ant = antLike(e.type), emergence = Math.min(1,e.d);
-      const small = this.v5 && !boss && !e.elite && SMALL.has(e.type);
-      const lateral = e.home ? 0.55*emergence : small ? emergence*hordeLane(e.id) : ant ? emergence*antLane(e.id) : mergeLane(e, this.ownEnds);
-      const along = small && !e.home ? emergence * hordeAlong(e.id) : ant ? emergence * .13 * Math.sin(e.id * 17.17) : 0;
+      const lateral = ant ? emergence*antLane(e.id) : mergeLane(e, this.ownEnds);
+      const along = ant ? emergence * .13 * Math.sin(e.id * 17.17) : 0;
       const push = this.pushed.size ? this.pushed.get(e.id) ?? 0 : 0;
       const x = e.x + offset * e.hitX / norm + lateral*Math.cos(e.yaw) + (along + push)*Math.sin(e.yaw);
       const z = e.z + offset * e.hitZ / norm - lateral*Math.sin(e.yaw) + (along + push)*Math.cos(e.yaw);
-      // 5.1.0: in a horde the road under each body is darker and wider, so the bodies part from it and from each other (view/crowd.js coatOf); who wears a
-      // crown or runs with a sack stands on a bright ring.
-      const packed = small && s.enemies.length > NO_BARS;
-      this.fx.mark(x, ground + 0.037, z, e.size * size * (packed && !e.flying ? 1.55 : 1.2), 0x33213c, e.flying ? 0.31 : packed ? 0.62 : 0.53, 0);
-      if (this.v5 && !boss && !e.hidden && (e.elite || e.home)) this.fx.mark(x, ground + 0.05, z, e.size * size * 1.62 + 0.1, e.home ? 0xff8a5c : 0xffd45a, 0.95, 0.85);
+      this.fx.mark(x, ground + 0.037, z, e.size * size * 1.2, 0x33213c, e.flying ? 0.31 : 0.53, 0);
       // 3.7.0 제비: the shadow darkens and grows through the warning, so a player sees where the bird will skim the road.
       if (e.dipWarn === true || e.dipped === true) {
         const w = dipWarnOf(e);
@@ -740,7 +681,6 @@ export class Enemies {
           this.sprinting = b.stand === 2;
         }
         this.boss(e, dt, t, ground, hp, hitAge, x, z);
-        if (e.home && (e.pouch > 0 || e.sack > 0)) this.sack(e, x, ground + this.headHeight(e) + 0.35, z, ground, 0, t);
         continue;
       }
       const phase = ant ? e.d*(6.5+.6*Math.sin(e.id))+e.id*2.39996 : e.d*5.9+e.id*1.73,
@@ -766,7 +706,7 @@ export class Enemies {
       // v3.1.6 그림자: a blurred body shimmers pale violet (tint 8) and cannot be aimed at.
       const blur = e.blur === true;
       const flash = Math.max(Math.max(0, 1 - hitAge / FEEL.flash), angry ? 0.08 + 0.06 * Math.sin(t * 15 + e.id) : 0,
-        blur ? 0.2 + 0.12 * Math.sin(t * 24 + e.id) : 0) * this.feel.flash + (this.v5 && (e.elite || e.home) ? 0.14 : 0);
+        blur ? 0.2 + 0.12 * Math.sin(t * 24 + e.id) : 0) * this.feel.flash;
       const type = variant(e, t),
         layer = this.model(type);
       // Respect the gameplay radius, including elite size; artist radii include tails and wings.
@@ -851,7 +791,7 @@ export class Enemies {
       const drawn = place(x, y, z, sx, sy, sz, (held ? e.yaw + held.yaw : e.yaw) + turn, rx, rz);
       // 청개구리: the sac rides the body's own pose (its hop, squash and lean), so keep that pose.
       if (e.tint !== undefined) this.frame.copy(drawn);
-      this.body(layer, drawn, flash, tint, e.hidden ? 0 : e.tier ?? 0, small && !e.home ? coatOf(e, s.stage5) : 0xffffff);
+      this.body(layer, drawn, flash, tint, e.hidden ? 0 : e.tier ?? 0);
       if (e.ball > 0) this.snowball(e, x, ground, z, scale, layer.radius, flash);
       else if (e.tint !== undefined) this.sac(e, x, y, z, scale, flash, ground);
       else if (e.winded !== undefined && emit) this.breath(e, x, y, z, ground, scale, tick);
@@ -861,8 +801,7 @@ export class Enemies {
       const top = base + (e.hidden && e.revealed ? this.model('mole', true).height : layer.height) * scale;
       if (e.shred > 0 || e.bare > 0) this.shredMark(e, x, top + (e.elite ? 0.55 : 0.12) * scale + (e.plated === true ? 0.1 : 0), z, scale, t);
       if (e.grounded === true) this.groundedMark(e, x, y, z, ground, layer.height * scale, scale, t);
-      if (this.v5 && (e.elite || e.crown || e.king === true)) this.extra('crown5', 'makeRaiderCrownGeometry', this.gold).add(place(x, top - 0.04 * scale, z, scale * 0.95, scale * 0.95, scale * 0.95, e.yaw));
-      else if (e.elite || e.king === true) this.crowns.add(place(x, top + 0.02, z, scale * 1.15, scale * 1.15, scale * 1.15, e.yaw));
+      if (e.elite || e.king === true) this.crowns.add(place(x, top + 0.02, z, scale * 1.15, scale * 1.15, scale * 1.15, e.yaw));
       // 3.6.0 겨울 황금 두꺼비: a slick toad (no tower finds it: the leader catches it) has a soft gold ring under it (SLICK_RING m, a king's as much
       // bigger as it is) and a glint on its back every SLICK_GLINT s; a king wears the elite crown (above).
       if (e.slick === true) {
@@ -870,15 +809,13 @@ export class Enemies {
         this.fx.mark(x, ground + 0.045, z, SLICK_RING * k, 0xffd34b, 0.35, 0.74);
         if (u < 0.3) this.fx.facingStar(x + 0.1 * scale, top - 0.04 * scale, z, 0.34 * k * Math.sin(Math.PI * u / 0.3), 0xfff1a6);
       }
-      if (e.home && (e.pouch > 0 || e.sack > 0)) this.sack(e, x, top, z, ground, walk, t);
       if (e.plated === true) this.plate(e, type, x, base, z, scale, walk);
       // v3.1.8 an affix's aura and icon, a wanted elite's gold ring (view/disable-marks.js), told how far it is from escaping.
       if (this.marks && (e.affix !== undefined || e.wanted === true))
         this.marks.elite(e, x, z, ground, top, scale, t, e.wanted === true ? this.escapeLeft(e) : 0);
       // Champions always show their (thicker) bar so the threat reads before the first hit.
       const barY = top + (e.elite ? 0.42 * scale + 0.06 : 0.24);
-      // 5.1.0: an ant or a bat of a horde has no bar, and in a crowd no small one has: the bodies thin out, that is the bar.
-      if (e.elite || (hp < 1 && !(small && (ant || bat || s.enemies.length > NO_BARS)))) this.bar(x, barY, z, Math.max(0.86, e.size * size * 1.35) * (e.elite ? 1.18 : 1), hp, e.elite);
+      if (hp < 1 || e.elite) this.bar(x, barY, z, Math.max(0.86, e.size * size * 1.35) * (e.elite ? 1.18 : 1), hp, e.elite);
       const visibleBody = !e.hidden || e.revealed;
       // Bosses never rush (they returned above). A long leaking column shows a capped number of marks.
       // The sim flags the telegraph (`rushWarn`, D5); the route distance is the fallback.
@@ -949,14 +886,8 @@ export class Enemies {
     const route = this.routes?.get(e.pathId);
     return route ? Math.max(0, Math.min(1, 1 - e.d / (WANTED.escape * route.length))) : 1;
   }
-  // 5.0.0: the thief the captain caught at the burrow's mouth is thrown back out of it, whatever its size (view/siege.js).
-  fling(id, yaw) {
-    const d = this.dead.find(q => q.id === id);
-    if (d?.small) { d.dx = Math.sin(yaw); d.dz = Math.cos(yaw); d.n = 1; return; }
-    if (d && !d.popped) { d.big = true; d.dx = Math.sin(yaw) * 1.6; d.dz = Math.cos(yaw) * 1.6; }
-  }
   takeBoss(id, type) {
-    const rig = this.bosses.get(id) ?? this.leader(type);
+    const rig = this.bosses.get(id) ?? this.batches.attach(this.assets.rig('makeBoss', type), 'boss/' + type);
     this.bosses.delete(id);
     this.shells.delete(id);
     return rig;
@@ -997,7 +928,6 @@ export class Enemies {
     const old = this.find(e.id),
       d = this.free.pop() || {};
     d.id = e.id;
-    d.small = false;
     d.type = e.enemy;
     d.variant = old && !e.boss ? variant(old) : e.enemy;
     d.tier = old?.tier ?? 0;
@@ -1005,9 +935,7 @@ export class Enemies {
     d.y = e.y + this.terrain.height(e.x, e.z);
     d.z = e.z;
     d.yaw = old?.yaw ?? 0;
-    const small = this.v5 && !held && !e.boss && !e.elite && SMALL.has(e.enemy);
-    if (small && this.scatter(e, old)) return;
-    const lane = e.sack !== undefined ? 0.55 : antLike(e.enemy) ? antLane(e.id) : mergeLane(old, this.ownEnds);
+    const lane = antLike(e.enemy) ? antLane(e.id) : mergeLane(old, this.ownEnds);
     d.x += lane*Math.cos(d.yaw);
     d.z -= lane*Math.sin(d.yaw);
     d.scale = artScale(e.enemy, e.boss) * (e.elite ? 1.35 : 1);
@@ -1030,53 +958,6 @@ export class Enemies {
     d.dz = e.z / length;
     this.dead.push(d);
     if (!held) this.fall(e, d);
-  }
-  // 5.1.0 떼: a small one is thrown the way the blow went, turning over, and is gone in dust before half a second is out. Beyond BODIES in the air
-  // (and with reduced motion, which throws nobody) it is dust at once. Returns whether the fall was this kind.
-  scatter(e, old) {
-    const d = this.free.pop() ?? {}, yaw = old?.yaw ?? 0, lane = e.sack !== undefined ? 0.55 : hordeLane(e.id), along = e.sack !== undefined ? 0 : hordeAlong(e.id);
-    const x = e.x + lane * Math.cos(yaw) + along * Math.sin(yaw), z = e.z - lane * Math.sin(yaw) + along * Math.cos(yaw), y = e.y + this.terrain.height(e.x, e.z);
-    if (this.airborne >= (this.fx.crowded ? BODIES / 2 : BODIES) || this.feel.motion < 1) {
-      this.free.push(d);
-      this.fx.burst('dust', x, y + 0.25, z, 3, 0xc6a884, 1.2);
-      return true;
-    }
-    let dx = old?.hitX ?? 0, dz = old?.hitZ ?? 0, n = Math.hypot(dx, dz), wait = 0;
-    const k = this.shock;
-    if (k && this.clock - k.at < 0.1 && Math.hypot(x - k.x, z - k.z) <= k.r + 1.5) { dx = x - k.x; dz = z - k.z; n = Math.hypot(dx, dz); wait = n / SHOCK; }
-    // A blow from straight above throws it back the way it came.
-    if (n < 0.05) { dx = -Math.sin(yaw); dz = -Math.cos(yaw); n = 1; }
-    const turn = ((e.id * 0.38196601125 % 1) - 0.5) * 0.9, c = Math.cos(turn), q = Math.sin(turn);
-    Object.assign(d, { id: e.id, type: e.enemy, variant: old ? variant(old) : e.enemy, tier: old?.tier ?? 0, x, y, z, yaw, scale: artScale(e.enemy, false) * (old ? old.size / (ENEMIES[e.enemy]?.size || old.size) : 1),
-      age: -wait, small: true, n: e.id * 0.61803398875 % 1, dx: (dx * c - dz * q) / n, dz: (dx * q + dz * c) / n,
-      rig: null, basket: null, sit: false, held: false, exit: false, big: false, boss: false, popped: false, ball: false, snow: false, event: null });
-    this.airborne++;
-    this.dead.push(d);
-    return true;
-  }
-  // 5.1.0 a leader fell and its fall runs out over the small ones (bossBurst): those that die of it go over one ring after another, away from it.
-  burst(x, z, r) {
-    this.shock = { x, z, r, at: this.clock };
-    for (const d of this.dead) {
-      if (!d.small || d.age > 0.05) continue;
-      const dx = d.x - x, dz = d.z - z, n = Math.hypot(dx, dz) || 1;
-      if (n <= r + 1.5) { d.dx = dx / n; d.dz = dz / n; d.age = -n / SHOCK; }
-    }
-  }
-  // One frame of a thrown body: false once it is gone.
-  thrown(d) {
-    const u = d.age / BODY_TIME;
-    if (u >= 1) {
-      tossAt(1, d.n, toss);
-      this.fx.burst('dust', d.x + d.dx * toss.far, d.y + 0.15, d.z + d.dz * toss.far, 2, 0xc6a884, 0.8);
-      return false;
-    }
-    tossAt(Math.max(0, u), d.n, toss);
-    const layer = this.model(d.variant), k = d.scale * toss.size, high = layer.height * d.scale, x = d.x + d.dx * toss.far, z = d.z + d.dz * toss.far;
-    // It turns over about its middle, heels first: the pitch runs with the throw, so it is drawn facing against it.
-    const pitch = -toss.spin, face = Math.atan2(-d.dx, -d.dz), y = d.y + toss.up + high * 0.5 * (1 - Math.cos(pitch));
-    this.body(layer, place(x, y, z, k, k, k, face + d.n * 0.8, pitch, toss.spin * 0.25 * (d.n - 0.5)), u > 0 && u < 0.14 ? 0.7 * this.feel.flash : 0, 0, d.tier);
-    return true;
   }
   // The moment of a fall: a snowball's puff, a leader's slow fall and its bursts, an elite's stop.
   fall(e, d) {
@@ -1187,11 +1068,6 @@ export class Enemies {
       // 3.6.0 a held fall stands still (its age stays 0: upright, as it was) until it plays.
       if (!d.held) d.age += dt;
       else if ((d.wait += dt) >= HELD_MAX) { d.held = false; this.fall(d.event, d); }
-      if (d.small) {
-        if (this.thrown(d)) this.dead[n++] = d;
-        else { d.small = false; this.airborne--; this.free.push(d); }
-        continue;
-      }
       if (d.sit) {
         const p = this.params;
         p.speed = 0;

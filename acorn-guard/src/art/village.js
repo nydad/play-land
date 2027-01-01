@@ -6,7 +6,7 @@ import { group,joint,oval,rod,profile,hoop,sweep,box,leaf,piece,sides,TAU,bake,s
 import { acorn,cutout,cloth,stamp } from './details.js';
 import { acornBasket,stoneRing,stripedAwning,lantern } from './tower-details.js';
 
-export function archedSlab(p,color,w,straight,depth,bevel) {
+function archedSlab(p,color,w,straight,depth,bevel) {
   const s=new THREE.Shape();
   s.moveTo(-w,0); s.lineTo(w,0); s.lineTo(w,straight);
   s.absarc(0,straight,w,0,Math.PI,false);
@@ -36,7 +36,7 @@ export function windowRound(p,x,y,z,r) {
   return win;
 }
 // Lift the trunk's bottom perimeter around each doorway to form four real openings.
-export function hollowOak(p) {
+function hollowOak(p) {
   const positions=[],indices=[],colors=[], shade=new THREE.Color();
   const n=96;
   for(let i=0;i<=n;i++){
@@ -72,30 +72,28 @@ function mushroomRoof(house) {
     const gill=group(cap);gill.rotation.y=a;
     sweep(gill,i%3?'#dfb284':'#ffe0a8',[[0,-.42,1.88,.034,.026],[0,-.37,2.53,.075,.048],[0,-.27,2.98,.074,.043],[0,-.11,3.12,.012,.008]],6);
   }
-  // 5.0.0: 다섯 층으로 겹쳐 인 갓이다. 층마다 아래가 조금 튀어나와 빛과 그늘의 띠가 생긴다.
-  const TIERS=5, dome=[];
-  for(let t=0;t<TIERS;t++) for(const [k,lip] of [[0,.10],[.16,.105],[.55,.04],[.97,0]]){
-    const a=(t+k)/TIERS*Math.PI/2, out=lip*(1-t*.12);
-    dome.push([Math.max(0,(radius+out)*Math.cos(a)),(rise+out)*Math.sin(a)]);
-  }
-  dome.push([0,rise]);
-  profile(cap,'#69342c',0,0,0,[[3.10,-.115],[3.165,-.04],...dome],48);
-  for(const [n,latitude,offset,size] of [[6,.36,.21,.17],[4,.80,.65,.19],[2,1.20,.34,.13]]){
+  const dome=Array.from({length:18},(_,i)=>{
+    const a=i*Math.PI/34;
+    return [radius*Math.cos(a),rise*Math.sin(a)];
+  });
+  profile(cap,'#da3d30',0,0,0,[[3.10,-.115],[3.165,-.04],...dome],48,MAT.nut);
+  for(const [n,latitude,offset,size] of [[8,.39,.21,.37],[6,.84,.65,.41],[3,1.23,.34,.29]]){
     for(let i=0;i<n;i++){
       const a=i*TAU/n+offset+.09*Math.sin(i*1.85),lat=latitude+.095*Math.sin(i*4);
-      const pos=group(cap,radius*Math.cos(lat)*Math.sin(a),rise*Math.sin(lat)+.03,radius*Math.cos(lat)*Math.cos(a));
+      const pos=group(cap,radius*Math.cos(lat)*Math.sin(a),rise*Math.sin(lat)-.014,radius*Math.cos(lat)*Math.cos(a));
       pos.rotation.set(Math.atan2(rise*Math.cos(lat),radius*Math.sin(lat)),a,0,'YXZ');
       const r=size*(1+.22*Math.sin(i*2.7));
-      oval(pos,'#b39a78',0,0,0,r,.055,r*.81,14,6);
+      oval(pos,'#fff0cd',0,0,0,r,.073,r*.81,14,6);
     }
   }
+  oval(cap,P.cream,-.14,2.106,.045,.26,.055,.22,14,5);
   // A fallen maple leaf rests on the upper slope.
   const leafBed=group(cap,.64,1.92,.96);
   leafBed.rotation.set(-1.27,.16,-.42);
   cutout(leafBed,'#efaa36',[[0,-.31],[-.12,-.17],[-.39,-.12],[-.30,-.04],[-.46,.17],[-.24,.14],[-.28,.34],[-.09,.23],[0,.52],[.09,.25],[.28,.36],[.24,.12],[.46,.20],[.31,-.05],[.38,-.12],[.12,-.16]],.028);
   rod(leafBed,P.woodLight,[0,-.43,.021],[0,.28,.026],.025,.010,6);
 }
-export function storedAcorn(p,x,y,z,r,tilt,lit=false) {
+function storedAcorn(p,x,y,z,r,tilt,lit=false) {
   const nut=acorn(p,x,y,z,r);
   nut.rotation.set(.32+.45*Math.cos(x*8+tilt),x*1.2,tilt);
   nut.children[0].material=lit?MAT.litNut:MAT.nut;

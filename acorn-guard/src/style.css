@@ -711,6 +711,8 @@ html, body {
 }
 .ag-logo > .ag-art { width:.93em; height:.93em; margin-top:3px; margin-bottom:-.08em; rotate:14deg; }
 .ag-logo > b { color:#fffbeb; }
+.ag-logo-two { display:inline-grid; place-items:center; width:1.3em; height:1.3em; margin-left:.12em; vertical-align:.35em; font-size:.42em; font-style:normal;
+  letter-spacing:0; line-height:1; color:#fff3d6; background:#8a4b2a; border-radius:50%; box-shadow:0 0 0 3px #fff3d6; -webkit-text-stroke:3px #5a2e18; rotate:4deg; }
 #ui .ag-title > button { width:min(100%,266px); min-height:50px; padding:9px 20px; border-width:3px; border-radius:22px; font-size:22px; box-shadow:0 4px 0 #694326,0 8px 16px #39200e44; }
 #ui .ag-title > button.ag-secondary { width:min(100%,210px); min-height:44px; border-width:2px; font-size:16px; }
 .ag-title > button small { color:#354e51; }
@@ -1724,28 +1726,3 @@ html, body {
 .ag-notch.ag-break {width:2px; margin-left:-1px; background:#f4e8c8; opacity:1; box-shadow:0 0 0 1px rgba(58,36,20,.55);}
 .ag-notch.ag-break::before {content:''; position:absolute; top:-4px; left:-2px; width:6px; height:4px; background:#f4e8c8;
   clip-path:polygon(0 0,100% 0,62% 100%,50% 45%,38% 100%);}
-
-/* The one-stage trial (ui/hoard.js): one number, and nothing that cheers for nothing. */
-.ag-hoard :is(.ag-streak,.ag-level,.ag-guide-btn,.ag-card-wait,.ag-gold-edge,.ag-gold-flash,.ag-hp-line,.ag-tag-band,.ag-build-ribbon,.ag-need,.ag-lanes,.ag-forecast-threats) {display:none!important;}
-#ui.ag-hoard {--streak-width:52px;}
-#ui.ag-hoard .ag-wallet {height:46px;min-height:46px;font-size:clamp(28px,8.4vw,36px);padding:0 12px 2px 5px;border-radius:16px;}
-#ui.ag-hoard .ag-wallet .ag-icon {width:34px;height:34px;}
-#ui.ag-hoard .ag-wallet.long {font-size:23px;}
-/* The boar's health under the count: its bar alone, wide enough to read. */
-#ui.ag-hoard .ag-boss-hp {width:58px;min-width:58px;}
-#ui.ag-hoard .ag-boss-hp small {display:none;}
-/* The forecast has no hint to open in the trial: a plain strip that keeps its animals up beside an open sheet or a notice. */
-#ui.ag-hoard .ag-context {pointer-events:none;}
-#ui.ag-hoard .ag-preview > b::after {display:none;}
-#ui.ag-hoard .ag-band .ag-context[aria-expanded] .ag-forecast-art {display:flex;}
-#ui.ag-hoard .ag-wallet.low {background:#d8432e;color:#fff6df;}
-/* A tower's sheet: its name, what it is good against, what the next level brings, and the price. */
-.ag-hoard .ag-tower-summary :is(.ag-upgrade small,.ag-upgrade .ag-meter,.ag-tower-stats > :not(.ag-roles)) {display:none!important;}
-.ag-hoard .ag-kind .ag-count {margin-left:-1px;font-size:.82em;}
-.ag-hoard .ag-card-damage {white-space:nowrap;}
-.ag-hoard .ag-card-damage.ag-low {color:#c0311d;}
-.ag-panel.ag-hoard-card {max-width:320px;text-align:center;}
-.ag-hoard-rules {margin:4px 0 14px;padding:0;list-style:none;text-align:left;display:grid;gap:10px;font-size:17px;line-height:1.45;word-break:keep-all;}
-.ag-hoard-card p {margin:4px 0;word-break:keep-all;}
-.ag-hoard-big b {font-size:46px;line-height:1.05;}
-.ag-hoard-card .ag-primary {margin-top:14px;min-height:56px;font-size:22px;}

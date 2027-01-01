@@ -6,7 +6,7 @@ import { DT, ENDLESS, WAVE, COIN, PERK_RULE, DIFFICULTY } from '../data/constant
 import { endlessStage } from '../data/late.js';
 import { SWARM_KIN } from '../data/omens.js';
 import { omenFx, countdownBefore, breatherBefore } from './omen.js';
-import { spawn, releaseReinforcements, waveHp, enemyHp, turnHome } from './enemies.js';
+import { spawn, releaseReinforcements, waveHp, enemyHp } from './enemies.js';
 import { clearBonus, vacuum } from './economy.js';
 import { MAX_COUNTER, addMoney, earnMoney, dec, random, clone, startPoint } from './world.js';
 import { auras, towerMemory } from './towers.js';
@@ -25,8 +25,6 @@ import { digSpot } from './guests.js';
 import { forestAhead } from '../data/endless-forest.js';
 import { isSeat, lapLineup, seated, withMasters } from '../data/endless-leaders.js';
 import { STORY_ADAPT } from '../data/story-adapt.js';
-import { V5_GROW } from '../data/v5/grow.js';
-import { v5Wave, v5Later, v5WaveStart, v5Medals, v5Board, v5Hold, v5Soon, breather } from './v5.js';
 
 const POOL=['mouse','weasel','ant','snail','raccoon','mole','crow','caterpillar','beetle','hedgehog','ladybug','glider'];
 // v2 endless: wave k replays the corresponding wave in the story cycle with its own chapter's counts and spacing
@@ -117,7 +115,6 @@ export function firstGlobal(c) {
 // minimap all read the roads from here. The groups keep their order and indexes; only their `path` can differ.
 export function waveSpec(c,index) {
   if (c.s.mode==='endless') return endlessSpec(c,index-ENDLESS.offset);
-  if (c.rules?.v5) return v5Wave(c,index);
   const local=index-firstGlobal(c);
   const wave=shuffledWave(c,c.data.WAVES[c.s.chapter-1][local],{chapter:c.s.chapter,seed:c.s.run?.seed,index,local});
   // 3.8.0 봄숲: the slots of 2부's wave data walk the stage's dealt heads (the same object for the same wave: springGroups is memoised). 4.0.0: the
@@ -229,7 +226,6 @@ function planChampions(c,index,wave,mod) {
 }
 export function preview(c) {
   const w=c.s.wave; w.preview=[];
-  if (c.rules?.v5) w.preview2=v5Later(c);
   // 3.4.0: the forest's next change within FOREST.warnAhead waves (the forecast's chip, the dig cue, the minimap ring), for display only: never saved.
   if (growing(c)) w.forestNext=w.next===null ? null : forestAhead(c.s.run.seed,forestWave(w.next));
   // 4.0.0 풍차 언덕: a 2부 burrow move, the wave before it (forest.js springAhead).
@@ -244,18 +240,14 @@ export function preview(c) {
   const {groups}=playGroups(c,w.next,wave,w.nextMod,w.nextSurge);
   const paths=new Map();
   groups.forEach((g,i)=>{
-    // 5.0.0: 위험이 부른 무리는 제 줄에 선다 (risk).
-    const key=g.risk ? g.path+'!' : g.path;
-    let row=paths.get(key);
+    let row=paths.get(g.path);
     if (!row) {
       // crunch (v2.1): the chapter's mid-chapter set piece, 'pack' (a crowned pack) or 'pincer' (two roads at once).
       row={pathId:g.path,air:c.paths.get(g.path).air,enemies:[],traits:[],threats:[],champions:0,mod:w.nextMod,
-        surge:w.nextSurge===g.path,crunch:wave.crunch ?? null,...(wave.swapped?.includes(g.path) && {moved:true}),...(c.rules?.v5 && {crowns:{}}),...(g.risk && {risk:true})};
-      paths.set(key,row); w.preview.push(row);
+        surge:w.nextSurge===g.path,crunch:wave.crunch ?? null,...(wave.swapped?.includes(g.path) && {moved:true})};
+      paths.set(g.path,row); w.preview.push(row);
     }
     if (!row.enemies.includes(g.enemy)) row.enemies.push(g.enemy);
-    if (c.rules?.hoard || c.rules?.v5) (row.counts??={})[g.enemy]=(row.counts[g.enemy]??0)+g.count;
-    if (c.rules?.v5 && g.elite) { row.crowns[g.enemy]=(row.crowns[g.enemy]??0)+g.count; row.champions+=g.count; }
     // 3.3.0 손님: the squad's species and how many of them come down this road, set only on the road that has them. 3.5.0 오소리: and where a
     // badger squad will dig (guests.digSpot {d,x,z}, on the board of the wave: the 삽 pin of the field, the minimap and the forecast).
     if (g.visitor) (row.squads??=[]).push({enemy:g.enemy,count:g.count,...(g.enemy==='badger' && {dig:digSpot(boardAt(c,forestWave(w.next)),g.path)})});
@@ -353,7 +345,6 @@ export function chapter(c,initial,nextMod,nextChampions) {
   if (s.run.waitFor && s.chapter>=s.run.waitFor) delete s.run.waitFor;
   s.wave={latest:initial?0:firstGlobal(c)-1,latestIndex:-1,total:endless?null:waveCount(c),next:firstGlobal(c),
     mod:null,surge:null,nextMod,nextChampions,nextSurge:null,nextIn:null,running:[],canCall:false,callBonus:0,preview:[],hpMul:1};
-  if (c.rules?.v5) v5Board(c);
   preview(c); c.phase('chapterIntro',WAVE.intro);
   // 3.2.0 겨울 보급: a late stage's opening hands out its free card pick before the opening checkpoint is taken (perks.grantSupply).
   if (!initial) grantSupply(c);
@@ -362,14 +353,10 @@ export function chapter(c,initial,nextMod,nextChampions) {
   c.emit('chapterStart',{chapter:s.chapter,newPaths:endless?[...s.openPaths]:heads ? ch.newPaths.map(slot=>heads[slot] ?? slot) : [...ch.newPaths],
     unlocked:endless?[...s.unlocked]:[...ch.unlock],gift});
   if (!initial || !c.cp.wave) c.checkpoint(s.wave.next);
-  // 5.0.0: 첫 웨이브 앞에 터를 고를 틈이 있다 (finishIntro의 build).
-  if (initial && !endless && s.chapter===1 && !c.rules?.v5) startWave(c,false,true);
+  if (initial && !endless && s.chapter===1) startWave(c,false,true);
 }
 export function finishIntro(c) {
   const s=c.s;
-  // The trial opens on a theft: one animal is already running from the barn with a sack (data/hoard.js first).
-  const first=c.rules?.hoard?.first;
-  if (first && s.wave.latestIndex===0) { const e=spawn(c,first.enemy,first.path,s.wave.latest,false,0,0,'scheduled',null,first.hp); e.pouch=first.sack; turnHome(c,e); c.emit('leak',{id:e.id,enemy:e.type,bite:first.sack,hp:s.money,thief:true,opening:true}); }
   if (s.wave.latestIndex>=0) c.phase(s.wave.running.length?'wave':'countdown');
   else {
     const duration=s.mode==='endless'?ENDLESS.buildTime:(c.data.CHAPTERS[s.chapter-1].buildTime??WAVE.build);
@@ -466,7 +453,6 @@ export function startWave(c,called,intro=false) {
   else if (c.rules?.deal) { const k=pendingShift(c); if (k) shiftForest(c,k); }
   // 3.6.0 숲의 선물: a milestone wave's first start hands out its free card here, so the checkpoint below holds it (perks.grantGift).
   grantGift(c,index);
-  if (c.rules?.v5) v5WaveStart(c);
   if (!intro || c.cp.wave?.wave.next!==index) c.checkpoint(index);
   // 3.7.0 숲의 한 해: after the checkpoint, so a replay says its zone again; the festival's crate drops on the first start only, as grantGift (sim/year.js).
   yearStart(c,index);
@@ -540,8 +526,6 @@ export function startWave(c,called,intro=false) {
   resetAbilities(c);
   preview(c); callState(c);
 }
-// 5.1.0: 떼가 와도 들판에는 한꺼번에 V5_GROW.horde.field까지다. 넘으면 굴 앞에서 기다렸다 나온다.
-const fieldLimit=c=>c.rules?.v5 ? V5_GROW.horde.field : WAVE.fieldLimit;
 export function spawner(c) {
   const s=c.s,w=s.wave;
   if (s.phase==='chapterClear') return;
@@ -564,14 +548,14 @@ export function spawner(c) {
     const schedule=c.schedules.get(row), leaders=schedule.leaders;
     if (!leaders?.length) continue;
     const next=leaders[0], elapsed=schedule.ticks*DT;
-    if (next.at<=elapsed+1e-9 && s.enemies.length<fieldLimit(c)) {
+    if (next.at<=elapsed+1e-9 && s.enemies.length<WAVE.fieldLimit) {
       spawn(c,next.enemy,next.path,row.globalIndex,next.elite);
       c.reservedBosses--;
       occupied.add(next.path); leaders.shift(); row.cursor++; row.pendingSpawns--;
-      if (leaders.length && !c.v5?.dark?.together) leaders[0].at=Math.max(leaders[0].at,elapsed+12);   // 5.0.0 다섯째 판의 밤: 두 우두머리가 함께 온다
+      if (leaders.length) leaders[0].at=Math.max(leaders[0].at,elapsed+12);
     }
   }
-  const escortLimit=fieldLimit(c)-(c.reservedBosses??0);
+  const escortLimit=WAVE.fieldLimit-(c.reservedBosses??0);
   for (const row of w.running) {
     if (row.reinforcements?.size && s.enemies.length<escortLimit) releaseReinforcements(c,row,occupied,escortLimit);
     if (!row.spawning) continue;
@@ -603,10 +587,9 @@ export function spawner(c) {
       }
     }
     if (!row.pendingSpawns) {
-      row.spawning=false; const soon=c.rules?.v5 ? v5Soon(c,row.globalIndex) : 0;
-      c.emit('waveSpawned',{globalIndex:row.globalIndex,...(soon && {bonus:soon})});
+      row.spawning=false; c.emit('waveSpawned',{globalIndex:row.globalIndex});
       // 3.4.0: before a wave that changes the endless forest the countdown waits for the field to clear (forest.js holdForest).
-      if (row.globalIndex===w.latest && !m.collectAfter && w.next!==null && !holdForest(c) && !(c.rules?.v5 && v5Hold(c))) w.nextIn=countdownBefore(c,s.chapter,w.next);
+      if (row.globalIndex===w.latest && !m.collectAfter && w.next!==null && !holdForest(c)) w.nextIn=countdownBefore(c,s.chapter,w.next);
     }
   }
 }
@@ -626,8 +609,7 @@ export function complete(c) {
   w.running.length=keep;
   if (keep) return;
   if (w.next!==null) {
-    if (fieldJustCleared && c.rules?.v5) breather(c);
-    else if (fieldJustCleared) {
+    if (fieldJustCleared) {
       // 3.4.0: the last animal of the hold is gone, so the forest changes now; the countdown then keeps its breather (omen.js countdownBefore).
       const k=pendingShift(c);
       if (k) shiftForest(c,k);
@@ -644,16 +626,16 @@ export function complete(c) {
   // 3.8.0: the last stage this version contains, short of the campaign's last: the run waits for the next update (s.run.waitFor, runOver).
   if (c.rules.built<c.rules.final && s.chapter===c.rules.built) s.run.waitFor=s.chapter+1;
   c.phase('chapterClear'); callState(c);
-  if (s.chapter<c.data.CHAPTERS.length || c.rules.hoard || c.rules.v5) {
+  if (s.chapter<c.data.CHAPTERS.length) {
     // 3.2.0: the hero's look at the stage's opening (its checkpoint's level) and now, so the result screen can say what the stage gave.
     const opened=c.cp.chapter?.chapter===s.chapter ? stageFor(c.cp.chapter.hero.level) : s.hero.stage??0;
-    c.emit('chapterClear',{chapter:s.chapter,time,stats:clone(s.stats.chapterStats),vacuumed,hero:{from:opened,to:s.hero.stage??0},...(c.rules.v5 && {stage:s.stage5,medals:v5Medals(c),barn:s.barn.hp,vary:s.vary,night:s.night,resumed:c.v5.resumed})});
+    c.emit('chapterClear',{chapter:s.chapter,time,stats:clone(s.stats.chapterStats),vacuumed,hero:{from:opened,to:s.hero.stage??0}});
   }
   return true;
 }
 export function finishVictory(c) {
   const s=c.s;
-  if (s.phase==='chapterClear' && s.chapter===c.rules.final && !s.perks.pending && !c.rules.hoard && !c.rules.v5) {
+  if (s.phase==='chapterClear' && s.chapter===c.rules.final && !s.perks.pending) {
     c.phase('victory'); c.emit('victory',{stats:clone(s.stats)});
   }
 }

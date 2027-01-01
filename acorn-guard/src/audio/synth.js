@@ -55,29 +55,6 @@ export function createSynth(ctx) {
     release(v);
   }
 
-  // End a voice at `at`: at once if it has not begun, else fading over its last 5 ms so what is audible of it stays.
-  function endAt(v, at) {
-    if (at <= v.start || at <= ctx.currentTime) {
-      cut(v);
-    } else {
-      // Preserve the audible part of the victim until its slot is needed.
-      const fade = Math.max(ctx.currentTime, v.start, at - 0.005);
-      const g = v.env.gain;
-      if (g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(fade);
-      else {
-        g.cancelScheduledValues(fade);
-        g.setValueAtTime(v.levelAt(fade), fade);
-      }
-      g.linearRampToValueAtTime(0, at);
-      v.end = at;
-      v.src.stop(at);
-    }
-  }
-  // 5.0.0 a real silence: every effect voice below `priority` stops by `at` (the boss's death, the last-metre grab: v5.js).
-  function still(at, priority) {
-    for (const v of sources.sfx) if (v.priority < priority && v.end > at) endAt(v, at);
-  }
-
   // Count overlapping reservations, including notes scheduled ahead. An
   // upcoming arpeggio can share slots with shots that end before its next note.
   function reserve(pool, cap, start, end, priority) {
@@ -107,7 +84,23 @@ export function createSynth(ctx) {
       if (!victim) return false;
       victims.set(victim, at);
     }
-    for (const [v, at] of victims) endAt(v, at);
+    for (const [v, at] of victims) {
+      if (at <= v.start || at <= ctx.currentTime) {
+        cut(v);
+      } else {
+        // Preserve the audible part of the victim until its slot is needed.
+        const fade = Math.max(ctx.currentTime, v.start, at - 0.005);
+        const g = v.env.gain;
+        if (g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(fade);
+        else {
+          g.cancelScheduledValues(fade);
+          g.setValueAtTime(v.levelAt(fade), fade);
+        }
+        g.linearRampToValueAtTime(0, at);
+        v.end = at;
+        v.src.stop(at);
+      }
+    }
     return true;
   }
 
@@ -177,7 +170,7 @@ export function createSynth(ctx) {
     };
   }
 
-  function effect(dx, volume, priority, pitched, recipe, delay = 0) {
+  function effect(dx, volume, priority, pitched, recipe) {
     const dest = positions[3 + Math.round(clamp(dx / 16, -1, 1) * 3)];
     let gain;
     // Include the recipe itself as a reference while it schedules its layers.
@@ -187,7 +180,7 @@ export function createSynth(ctx) {
       started() { refs++; },
       ended() { if (--refs === 0) gain?.disconnect(); },
     };
-    const t = ctx.currentTime + delay + 0.002 + Math.random() * 0.006;
+    const t = ctx.currentTime + 0.002 + Math.random() * 0.006;
     const pitch = 1 + (Math.random() - 0.5) * (pitched ? 0.008 : 0.085);
     recipe(instrument('sfx', dest, t, priority, pitch, group));
     group.ended();
@@ -204,7 +197,7 @@ export function createSynth(ctx) {
   function clear(channel) {
     for (const v of sources[channel]) cut(v);
   }
-  return { ctx, sfx, music, duck, bus, instrument, effect, clear, still, sources };
+  return { ctx, sfx, music, duck, bus, instrument, effect, clear };
 }
 
 export function createBeam(synth) {

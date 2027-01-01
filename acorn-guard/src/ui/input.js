@@ -33,18 +33,15 @@ export function makeInput(joy, blocked, action, modalKey, cancelSell) {
   window.addEventListener('pointerdown',e=>{
     if (e.button !== 0 || pointer != null || blocked() || e.target.closest?.('button,input,select,textarea,a,[data-widget],[role="dialog"]')) return;
     e.preventDefault();
-    grab(e, e.clientX, e.clientY, e.target);
-  });
-  function grab(e, x, y, on) {
     pointer = e.pointerId;
-    originX = x;
-    originY = y;
-    surface = on;
+    originX = e.clientX;
+    originY = e.clientY;
+    surface = e.target;
     try { surface.setPointerCapture(pointer); } catch {}
     joy.style.transform = `translate3d(${originX}px,${originY}px,0)`;
     knob.style.transform = 'translate3d(0,0,0)';
     joy.hidden = false;
-  }
+  });
   window.addEventListener('pointermove',e=>{
     if (e.pointerId !== pointer) return;
     const dx=e.clientX-originX, dz=e.clientY-originY, d=Math.hypot(dx,dz);
@@ -63,8 +60,7 @@ export function makeInput(joy, blocked, action, modalKey, cancelSell) {
   const end = e => { if (e.pointerId === pointer) release(); };
   window.addEventListener('pointercancel',end);
   window.addEventListener('pointerup',end);
-  // A finger handed over from a sheet (grab) leaves the sheet's capture first: only the stick's own surface losing it ends the drag.
-  window.addEventListener('lostpointercapture',e=>{ if (e.target === surface) end(e); });
+  window.addEventListener('lostpointercapture',end);
   window.addEventListener('keydown',e=>{
     if (e.metaKey || e.altKey || e.ctrlKey || e.isComposing) return;
     if (blocked()) { modalKey(e); return; }
@@ -92,5 +88,5 @@ export function makeInput(joy, blocked, action, modalKey, cancelSell) {
   document.addEventListener('contextmenu',e=>{ if (!e.target.matches?.('input,textarea')) e.preventDefault(); });
   document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
   window.addEventListener('wheel',e=>{ if(e.ctrlKey) e.preventDefault(); },{passive:false});
-  return {move, clear, grab};
+  return {move, clear};
 }

@@ -32,7 +32,6 @@ export const RULES_VERSION=14;
 // 3.0.9 (no new rules version): checkpoints may carry `buffs` (the supply slot's run-wide buffs); a save without them has none.
 // 3.6.0: and a leader's mark's fever in the endless forest (ENDLESS_PAY.mark.fever).
 // 3.6.0 진짜 보급 슬롯: and `slotPity` {jackpotIn} (sim/luck.js rollSlot), once the run has opened a crate under the new slot table.
-import { v5Saved, v5Restore } from './v5.js';
 const MAX_FEVER=Math.max(FEVER.duration,SLOT.feverTime*Math.max(...SLOT.tiers.map(t=>t.mul)),ENDLESS_PAY.mark.fever);
 // The RNG state a retry resumes from (v2): fixed by the checkpoint's state and the run's retry count.
 export const retrySeed=(rng,retries)=>(Math.imul((rng^Math.imul(retries,0x9e3779b1))>>>0,2246822519)^0x5bd1e995)>>>0 || 1;
@@ -81,7 +80,7 @@ function savedBoard(c) {
       return {id:t.id,plotId:t.plotId,type:t.type,level:t.level,stars:t.stars,ordinary:t.ordinary??0,starUps:clone(starUps(t)),
         ...(t.levelRoll && {levelRoll:{...t.levelRoll}}),branch:t.branch,branchId:t.branchId,invested:t.invested,
         overdrive:t.overdrive,buildT:t.buildT,dmgDealt:t.dmgDealt,kills:t.kills,targetMode:t.targetMode,
-        cooldown:m.cooldown,pulses:m.pulses,chapterDamage:m.chapterDamage,...(c.rules?.v5 && {form:t.form,reso:t.reso,lines:t.lines,asleep:t.asleep,brace:t.brace,braceBase:t.braceBase,braceCost:t.braceCost,notch:t.notch}),
+        cooldown:m.cooldown,pulses:m.pulses,chapterDamage:m.chapterDamage,
         ...(m.chapterDamage || m.chapterKills ? {chapterKills:m.chapterKills} : {})};
     }),
     plots:s.plots.map(p=>({id:p.id,towerId:p.towerId,paid:p.paid,payCarry:p.payCarry,...(p.selectedFamily && {selectedFamily:p.selectedFamily})})),
@@ -111,7 +110,7 @@ export function capture(c,next,chapterStart=false) {
     wave:{latest:w.latest,latestIndex:w.latestIndex,next,hpMul:w.hpMul,mod:w.mod,nextMod:w.nextMod,nextChampions:(w.nextChampions??[]).map(slot=>[...slot])},
     waveStart:c.waveStart??null,
     ...(!c.waveStart && phase.phase==='countdown' && {countdownLeft:w.nextIn}),
-    ...(!c.waveStart && phase.phase==='build' && {buildLeft:phase.phaseT}),...(c.rules?.v5 && {v5:v5Saved(c)}),
+    ...(!c.waveStart && phase.phase==='build' && {buildLeft:phase.phaseT}),
     // 3.7.0: 3.6.0's readSave rejects a species it does not know, so the spring rows (data/enemies.js spring: the swallow, the eagle) stay out of
     // a checkpoint. The cost: after a retry or a load the swallow's intro shows once more, and under one acorn of its carry is dropped.
     // 3.8.0 봄숲: a 2부 save keeps them (no older build reads acorn-guard-spring-v1).
@@ -506,7 +505,7 @@ export function restore(c,cp,reason,from) {
     // The n-th retry of the same wave brings n times as much (retryGiftSteps at most). The step rides on
     // the wave's checkpoints (capture) until a later wave is saved.
     const retried=Math.min(WAVE.retryGiftSteps,(cp.retried??0)+1);
-    retryGift=(WAVE.retryGift && !c.rules?.v5 ? retryGiftOf(s.chapter) : 0)*retried;
+    retryGift=(WAVE.retryGift ? retryGiftOf(s.chapter) : 0)*retried;
     cp=Object.freeze({...cp,difficulty:s.difficulty,money:Math.min(MAX_MONEY,cp.money+retryGift),retried,
       barn:Object.freeze({hp:s.barn.hp,maxHp:s.barn.maxHp})});
   }
@@ -560,11 +559,10 @@ export function restore(c,cp,reason,from) {
     Object.assign(towerMemory(c,t),{cooldown,pulses,chapterDamage,
       chapterKills:chapterKills===undefined ? (chapterDamage===t.dmgDealt ? t.kills : chapterDamage===0 ? 0 : null) : chapterKills});
   }
-  if (c.rules?.v5) { Object.assign(s.hero,{ult:cp.hero.ult,ultReady:cp.hero.ult>=1}); v5Restore(c,cp.v5,cp.wave.latestIndex+1); }
   auras(c);
   // The surge lanes are derived (seed + wave index); preview() fills nextSurge again.
   c.currentChampions=[];
-  s.wave={...clone(cp.wave),total:s.mode==='endless' || (c.rules?.v5 && s.grow.climb)?null:waveCount(c),nextIn:WAVE.retry,running:[],canCall:false,callBonus:0,preview:[],
+  s.wave={...clone(cp.wave),total:s.mode==='endless'?null:waveCount(c),nextIn:WAVE.retry,running:[],canCall:false,callBonus:0,preview:[],
     surge:null,nextSurge:null};
   if (reason==='retry') {
     run.retries=Math.min(MAX_COUNTER,run.retries+1); c.cp.wave=cp;

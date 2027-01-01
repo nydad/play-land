@@ -13,7 +13,6 @@ import { dist2 } from './world.js';
 import { towerMemory } from './towers.js';
 import { markFor } from './combat.js';
 import { strawTwin } from './awaken.js';
-import { shareMark } from './v5-grow.js';
 
 export const isScarecrow = t => t.type === 'scarecrow';
 export const standing = t => t.type === 'scarecrow' && !(t.straw > 0);
@@ -51,9 +50,7 @@ export function shelter(c, towers, inReach = () => true) {
 // lands). Returns whether it fell; the 'decoy' event says so (the view's topple and the gold links to the towers it spared).
 export function fall(c, s, e, spared) {
   const m = towerMemory(c, s), b = m.base, ab = b.ability, twin = ab !== null && ab.id === 'strawTwin' ? ab : null;
-  if (b.taunt > 0 && e) { markFor(c.mob.get(e), b.taunt, twin?.tauntTime ?? WARD.tauntTime); if (c.rules?.v5) shareMark(c, e, b.taunt, twin?.tauntTime ?? WARD.tauntTime); }
-  // 5.1.0: 등불까지 덧댄 허수아비는 대신 맞고도 안 쓰러진다. 그림은 짚 분신의 것이다.
-  if (s.brace >= 3) { c.emit('ability', { id: 'strawTwin', tier: 1, towerId: s.id, x: s.x, z: s.z, left: 0, spared }); return false; }
+  if (b.taunt > 0 && e) markFor(c.mob.get(e), b.taunt, twin?.tauntTime ?? WARD.tauntTime);
   if (twin && strawTwin(c, s, m, twin, spared)) return false;
   s.straw = b.restraw; // never below WARD.minStraw (towers.js model)
   c.emit('decoy', { tower: s.id, enemy: e?.id ?? null, spared, x: s.x, z: s.z, straw: s.straw });
@@ -65,10 +62,9 @@ export function fallAll(c, spent, e) {
 }
 // A burial's or a stun mark's targets: the `count` nearest non-scarecrow towers within `radius` of e, where a sheltered one is swapped
 // for its scarecrow, so the warning ring is drawn on the scarecrow before it lands. ward: {id: spared ids} of each swapped scarecrow.
-// free (5.1.0): the towers no leader may stop at all; null for none.
-export function markTargets(c, e, radius, count, free = null) {
+export function markTargets(c, e, radius, count) {
   const r2 = radius * radius, near = [];
-  for (const t of c.s.towers) if (!isScarecrow(t) && dist2(t, e) <= r2 && !free?.(t)) near.push(t);
+  for (const t of c.s.towers) if (!isScarecrow(t) && dist2(t, e) <= r2) near.push(t);
   near.sort((a, b) => dist2(a, e) - dist2(b, e) || a.id - b.id);
   const targets = near.slice(0, count), { hit, spent } = shelter(c, targets);
   if (!spent.length) return { towerIds: targets.map(t => t.id) };

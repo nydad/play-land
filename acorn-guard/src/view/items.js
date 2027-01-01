@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { FEEL } from './feel.js';
 import { HILL, TRAP } from '../data/constants.js';
 import { Layers, place } from './instances.js';
-import { LOG, impactLook, shotLook, trapLook } from '../art/index.js';
+import { LOG } from '../art/index.js';
 import { THROW_ARC, arcPeak, arcPoint } from './hand-feel.js';
 import { EVENT } from '../data/events.js';
 
@@ -59,12 +59,6 @@ export class Items {
     this.puffs = new Map();
     this.freePuffs = [];
     this.bodies = null;
-    // 5.0.0 a v5 board's own shots, traps and what they leave: whose shot each was (id -> where it was last drawn), and the impacts standing now.
-    this.v5 = false;
-    this.owners = new Map();
-    this.shots = new Map();
-    this.impacts = [];
-    this.pops = new Map(); // 홀라당 덫: pops since its last great one. After two, the next to go is the great one, so every pile it has laid shows it.
     // 3.6.0 손맛 한 방: the thrown log in the air (view/hand-feel.js THROW_ARC), one at a time (the sim refuses a throw while the last log still
     // rolls), in a record reused for every throw; `landed` once the view says it is down, until rollLogs takes it over. arc: a scratch point.
     this.flight = { on: false, landed: false, id: null, sx: 0, sy: 0, sz: 0, tx: 0, ty: 0, tz: 0, peak: 0, yaw: 0, wide: false, age: 0, spin: 0 };
@@ -181,45 +175,6 @@ export class Items {
     this.logParts.layer = layer; this.logParts.outline = outline;
     return this.logParts;
   }
-  // 5.0.0 which model a v5 tower's shot, trap or blast wears: { id, builder } of art/v5-shots.js, or null for the old one.
-  own(look, builder, room = 64) {
-    if (!look) return null;
-    const key = builder + '/' + look;
-    return this.layers.map.get(key) ?? this.layers.layer(key, this.assets.geometry(builder, look), this.matt5 ??= this.layers.own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, flatShading: true })), room);
-  }
-  // A blast carries no owner: it is the nearest shot of its kind seen in the last frame (an 'explode' before the shot was ever drawn has none).
-  impact(e) {
-    if (!this.v5 || !(e.r > 0)) return;
-    let best = null, near = 9;
-    for (const q of this.shots.values()) {
-      const d = (q.x - e.x) ** 2 + (q.z - e.z) ** 2;
-      if (d < near && (e.kind === undefined || q.kind === e.kind)) { near = d; best = q; }
-    }
-    const look = best && impactLook(best.form);
-    if (!look) return;
-    if (this.impacts.length >= 10) this.impacts.shift();
-    this.impacts.push({ look, x: e.x, z: e.z, r: Math.min(2.6, e.r), age: 0, yaw: (e.x * 7.3 + e.z * 3.1) % 6.28 });
-  }
-  popped(e) { this.pops.set(e.towerId, e.giant ? 0 : Math.min(2, (this.pops.get(e.towerId) ?? 0) + 1)); }
-  // Up in 80 ms, and down into the ground over 350.
-  drawImpacts(dt) {
-    let n = 0;
-    for (const q of this.impacts) {
-      q.age += dt;
-      const up = Math.min(1, q.age / 0.08), down = Math.max(0, (q.age - 0.12) / 0.35);
-      if (down >= 1) continue;
-      this.impacts[n++] = q;
-      const w = q.r * (0.55 + 0.45 * up), h = q.r * up * (1 - down * down);
-      this.own(q.look, 'makeImpactGeometry', 16).add(place(q.x, this.terrain.height(q.x, q.z) - 0.25 * down, q.z, w, Math.max(0.02, h), w, q.yaw));
-    }
-    this.impacts.length = n;
-  }
-  ownShot(q, look, t) {
-    const puff = PUFFS.has(q.kind), bug = q.kind === 'bee' || q.kind === 'hornet', hill = this.raised?.get(q.owner);
-    const lift = hill ? HILL.top * Math.max(0, 1 - ((q.x - hill.x) ** 2 + (q.z - hill.z) ** 2) / 36) : 0, wobble = bug ? 0.074 * Math.sin(t * 28 + q.id) : 0;
-    const y = puff ? this.puffArc(q, this.frame) : q.y + lift + wobble, yaw = Math.atan2(q.vx, q.vz), pitch = puff ? 0 : -Math.atan2(q.vy, Math.hypot(q.vx, q.vz));
-    this.own(look, 'makeShotGeometry').add(place(q.x + wobble, y, q.z, 1.5, 1.5, 1.5, yaw, pitch, puff ? t * 2.4 + q.id : bug ? wobble * 4 : 0));
-  }
   // 3.4.0 the puff that burst at (e.x, e.z): the nearest one of e.kind last drawn within 2.5 m. Returns {y, owner} (the record, which
   // is then let go) or null when no puff of it was ever drawn (one launched and burst between two frames).
   puffAt(e) {
@@ -259,9 +214,9 @@ export class Items {
     for (const q of s.traps ?? []) {
       const g = this.terrain.height(q.x, q.z), owner = owners.get(q.owner);
       const scale = q.armT > 0 ? 0.4 + 0.6 * (1 - q.armT / TRAP.arm) : 1 + 0.04 * Math.sin(4 * t + q.id);
-      (this.v5 && owner ? this.own(trapLook(owner.form, this.pops.get(owner.id) === 2), 'makeTrapGeometry') : this.layer(PILES[owner?.branchId] ?? 'trap')).add(place(q.x, g + 0.02, q.z, scale, scale, scale, q.id * 2.4));
+      this.layer(PILES[owner?.branchId] ?? 'trap').add(place(q.x, g + 0.02, q.z, scale, scale, scale, q.id * 2.4));
       // A live-trap ring, so an armed pile never reads as scenery.
-      if (!(q.armT > 0)) this.fx.mark(q.x, g + 0.04, q.z, 0.55, this.v5 ? 0x2a1a14 : 0xe0592f, this.v5 ? 0.5 : 0.35, this.v5 ? 0 : 0.82);
+      if (!(q.armT > 0)) this.fx.mark(q.x, g + 0.04, q.z, 0.55, 0xe0592f, 0.35, 0.82);
     }
     let keep = 0;
     for (const a of this.arcs) {
@@ -481,19 +436,7 @@ export class Items {
     }
     for (const c of this.lastCoins.values()) if (this.coinStamp.get(c) !== this.frame) this.lastCoins.delete(c.id);
     for (const id of this.goldDrops) if (!this.lastCoins.has(id)) this.goldDrops.delete(id);
-    if (this.v5) {
-      this.owners.clear();
-      for (const t of s.towers) this.owners.set(t.id, t.form ?? t.type);
-      for (const [id, q] of this.shots) if (q.frame < this.frame - 1) this.shots.delete(id);
-    }
     for (const q of s.projectiles) {
-      if (this.v5 && q.owner !== 'hero') {
-        const form = this.owners.get(q.owner), rec = this.shots.get(q.id) ?? {};
-        rec.x = q.x; rec.z = q.z; rec.kind = q.kind; rec.form = form; rec.frame = this.frame;
-        this.shots.set(q.id, rec);
-        const look = shotLook(form, q.kind);
-        if (look) { this.ownShot(q, look, t); continue; }
-      }
       if (BOOMERANGS.has(q.kind)) {
         // 3.2.3 도토리 부메랑: it spins flat, with a warm glow and a short streak behind it.
         const y = q.y + this.terrain.height(q.x, q.z);
@@ -529,7 +472,6 @@ export class Items {
     if (this.flight.on) this.flyLog(dt);
     if (logs?.length || this.rolling.length || this.spent.length) this.rollLogs(logs, dt, t);
     this.traps(s, dt, t);
-    if (this.impacts.length) this.drawImpacts(dt);
     this.params.t = t;
     let keep = 0;
     for (const d of this.drops) {
@@ -622,10 +564,6 @@ export class Items {
     this.flight.on = this.flight.landed = false;
     this.drops.length = 0;
     this.arcs.length = 0;
-    this.shots.clear();
-    this.owners.clear();
-    this.pops.clear();
-    this.impacts.length = 0;
     this.squirrel.on = false;
     for (const r of this.puffs.values()) this.freePuffs.push(r);
     this.puffs.clear();

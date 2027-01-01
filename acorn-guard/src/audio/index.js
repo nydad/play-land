@@ -1,8 +1,7 @@
 import { clamp, createBeam, createSynth } from './synth.js';
 import { effects } from './effects.js';
 import { createScore } from './music.js';
-import { createV5Audio } from './v5.js';
-import { barnDanger, campaignOf, rulesOf } from '../data/campaigns.js';
+import { campaignOf, rulesOf } from '../data/campaigns.js';
 import { feverCues, jackpotCue, multiShows } from '../view/reward-cues.js';
 import { ENDLESS_MAP } from '../data/endless-forest.js';
 import { builtZoneAt } from '../data/forest-year.js';
@@ -111,7 +110,7 @@ const SWARM_SOUNDS = ['hit','armor','crit','rustle'];
 
 function musicMode(state) {
   // 3.8.0: the campaign's last stage (rulesOf: 1부 20, 2부 16; a 2부 clear that waits is not a finale).
-  if (state.phase === 'victory' || (state.chapter === rulesOf(state).final && state.phase === 'chapterClear' && !rulesOf(state).hoard)) return 'finale';
+  if (state.phase === 'victory' || (state.chapter === rulesOf(state).final && state.phase === 'chapterClear')) return 'finale';
   if (REST.has(state.phase)) return 'calm';
   if (state.bosses?.length) return 'boss';
   return state.phase === 'wave' || state.wave?.running?.length ? 'wave' : 'calm';
@@ -128,8 +127,6 @@ export function createAudio() {
   // 3.4.0: the new burrow's 'surface' a beat after the old one's 'burrow' ({ at: audio clock, mouth }), or null.
   let surfaceAt = null, forestCue = null;
   let hasState = false;
-  // 5.0.0: the main story's sound (v5.js) once a v5 stage plays; `onV5` also covers its own title, until an older campaign's state arrives.
-  let five = null, onV5 = true;
   let nextAlarm = -Infinity;
   let previousSimTime = -Infinity;
   let heroX = 0;
@@ -165,12 +162,9 @@ export function createAudio() {
     airborne.clear();
     pops.clear();
     fallen.clear();
-    five?.quiet();
   }
   function syncClock() {
-    const on = Boolean(live() && music && hasState);
-    score.run(on && !onV5);
-    five?.run(on && onV5);
+    score.run(Boolean(live() && music && hasState));
   }
   function power() {
     const { ctx } = synth;
@@ -179,7 +173,6 @@ export function createAudio() {
     if (sleep) {
       quiet();
       score.run(false);
-      five?.run(false);
     }
     // Issue the latest request even if the previous suspend/resume is pending.
     // Mobile autoplay policy can reject a resume until the next user gesture.
@@ -200,7 +193,6 @@ export function createAudio() {
       synth = createSynth(ctx);
       score = createScore(synth);
       beam = createBeam(synth);
-      five = createV5Audio({ synth, beam, live, sound: () => sound });
       synth.sfx.gain.value = sound ? 1 : 0;
       synth.music.gain.value = music ? 0.62 : 0;
       score.setMode(mode, fever, chapter, zone, spring);
@@ -220,7 +212,7 @@ export function createAudio() {
     synth.sfx.gain.setTargetAtTime(sound ? 1 : 0, t, 0.014);
     synth.music.gain.setTargetAtTime(music ? 0.62 : 0, t, 0.04);
     if (!sound && oldSound) quiet();
-    if (!music && oldMusic) { score.run(false); five?.run(false); }
+    if (!music && oldMusic) score.run(false);
     power();
   }
 
@@ -247,7 +239,6 @@ export function createAudio() {
     gate.boost = synth.effect(dx, volume, priority, MELODIC.has(name), s => effects[name](s, arg));
   }
   function ui(name) {
-    if (onV5 && five) { five.ui(name); return; }
     if (UI.has(name) && live() && sound) play(name, null, name==='reward-starJackpot' || name==='reward-slotJackpot' ? 9 : 5);
   }
   function swarmSound(name, event, priority, arg) {
@@ -272,7 +263,6 @@ export function createAudio() {
   // may have ended meanwhile, which only the state still says.
   function handle(events, state, late = false) {
     if (!events?.length) return;
-    if (campaignOf(state) === 'v5') { five?.handle(events, state, late); return; }
     const feverStarts = feverCues(events, state);
     if (!live()) { pops.clear(); return; }
     for (const name of SWARM_SOUNDS) batchSounds[name] = 0;
@@ -409,7 +399,7 @@ export function createAudio() {
           break;
         case 'knock': swarmSound('rustle', e, 0); break;
         // 3.6.0 a toad the leader caught sounds its catch (toadCatch), not a fall.
-        case 'kill': if (!e.caught) defeat(e, ending, state.stats?.combo ?? 0); if (e.sack > 0) play('goldDrop', e, 5); break;
+        case 'kill': if (!e.caught) defeat(e, ending, state.stats?.combo ?? 0); break;
         case 'toadCatch': play('toadCatch', e, 6, e.king ? 1 : 0); break;
         case 'eventStart': play('squirrel', e, 3); break;
         // 3.6.0 a mega jackpot always chimes (reward-cues.js jackpotCue).
@@ -429,8 +419,7 @@ export function createAudio() {
         // 3.6.0 the common pops are quieter: the chime goes with the ×N pill (reward-cues.js multiShows), not with every sweep of four.
         case 'multiKill': if (multiShows(state, e.count)) play('multiKill', e, 4); break;
         case 'transform': play('transform', e, 3); break;
-        case 'leak': play(e.thief && e.bite < 20 ? 'steal' : 'leak', null, 6); break;
-        case 'thiefHome': play('steal', e, 4); break;
+        case 'leak': play('leak', null, 6); break;
         case 'rush': play('rush', state.enemies?.find(enemy => enemy.id === e.id), 3); break;
         case 'honey': play('honey', e, 5); break;
         case 'rally': play('rally', null, 5); break;
@@ -490,12 +479,6 @@ export function createAudio() {
   }
   function update(state, dt) {
     if (!state) return;
-    if (campaignOf(state) === 'v5') {
-      onV5 = hasState = true;
-      if (synth) { five.update(state); syncClock(); }
-      return;
-    }
-    onV5 = false;
     mode = musicMode(state);
     chapter = state.chapter;
     zone = state.mode === 'endless' ? builtZoneAt(state.endless?.current)?.id ?? null : null;
@@ -547,10 +530,10 @@ export function createAudio() {
       if (!crate.landed) airborne.add(crate.id);
       else if (airborne.delete(crate.id)) play('land', crate, 3);
     }
-    const hp = !rulesOf(state).hoard ? state.barn?.hp : barnDanger(state) ? 1 : 100;
+    const hp = state.barn?.hp;
     if (hp > 0 && hp < 30 && !REST.has(state.phase)) {
       if (state.t >= nextAlarm) alarm(state);
     } else if (hp >= 30) nextAlarm = -Infinity;
   }
-  return { unlock, handle, update, ui, logRumble, setSettings, hush: quiet, v5cue: (name, arg) => five?.cue(name, null, 7, arg) };
+  return { unlock, handle, update, ui, logRumble, setSettings, hush: quiet };
 }

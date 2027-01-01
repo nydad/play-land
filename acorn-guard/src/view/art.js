@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import * as art from '../art/index.js';
-import { HIT_GLSL, drawPart, removePart, syncPart, warmFeel } from './rig-parts.js';
+import { drawPart, removePart, syncPart } from './rig-parts.js';
 import { sways, windMaterial, clothMaterial } from './wind.js';
-import { actorProp, isBarn } from './scenery-fade.js';
 
 const noop = () => {};
 const towerBounds = new THREE.Box3();
@@ -52,13 +51,6 @@ export class Assets {
     const r = this.call(name, args);
     return r.root ? r : { root: r, parts: r.parts || {}, update: noop };
   }
-  // 5.0.0: a rig that may not be drawn yet (the v5 set pieces and landmarks, src/art/v5-sets.js): null without a word when no builder has it, so the
-  // caller stands its own plain one there.
-  optional(name, ...args) {
-    if (typeof art[name] !== 'function') return null;
-    const r = this.call(name, args);
-    return r?.root ? r : null;
-  }
   geometry(name, id) {
     const key = name + '/' + (id ?? '');
     if (!this.cache.has(key)) this.cache.set(key, this.call(name, id == null ? [] : [id], true));
@@ -103,15 +95,15 @@ export class RigBatches {
     this.groups = new Map();
   }
   attach(rig, key, shadow = true) {
-    const decor = !!this.scenery && (isBarn(key) || key.startsWith('prop/'));
-    const actor = decor && actorProp(key), wind = decor && sways(key);
+    const decor = !!this.scenery && (key === 'barn' || key.startsWith('prop/'));
+    const wind = decor && sways(key);
     const nodes = [],
       skins = [];
     let index = 0;
     rig.root.traverse((node) => {
       if (!node.isMesh) return;
       if (node.isSkinnedMesh) {
-        skins.push(drawPart(this.scene, node, shadow, key === 'hero', decor && this.scenery, this.scenery?.wind, actor));
+        skins.push(drawPart(this.scene, node, shadow, key === 'hero', decor && this.scenery, this.scenery?.wind));
         return;
       }
       const m = node.material,
@@ -121,14 +113,13 @@ export class RigBatches {
         .sort()
         .map((k) => k + geo.attributes[k].itemSize + geo.attributes[k].normalized)
         .join('/');
-      const groupKey = m.uuid + '/' + key.endsWith('/outer') + '/' + decor + '/' + actor + '/' + wind + '/' + cast + '/' + !!geo.index + '/' + layout;
+      const groupKey = m.uuid + '/' + key.endsWith('/outer') + '/' + decor + '/' + wind + '/' + cast + '/' + !!geo.index + '/' + layout;
       let group = this.groups.get(groupKey);
       if (!group) {
         const vertices = Math.max(4096, geo.attributes.position.count);
         const indices = Math.max(8192, geo.index?.count || 0);
         const material = m.clone();
         material.onBeforeCompile = (shader) => {
-          shader.uniforms.warmFeel = warmFeel;
           const colorChunk = THREE.ShaderChunk.color_vertex.replace(
             'vColor *= getBatchingColor( getIndirectIndex( gl_DrawID ) );',
             `vec4 partColor=getBatchingColor(getIndirectIndex(gl_DrawID));
@@ -139,14 +130,14 @@ export class RigBatches {
             'varying float vPartFeel;\n' +
             shader.vertexShader.replace('#include <color_vertex>', 'vPartFeel=0.;\n' + colorChunk);
           shader.fragmentShader =
-            'varying float vPartFeel;uniform float warmFeel;\n' + HIT_GLSL +
+            'varying float vPartFeel;\n' +
             shader.fragmentShader.replace(
               '#include <opaque_fragment>',
-              `outgoingLight=hitTone(outgoingLight,vPartFeel,warmFeel);
+              `outgoingLight=mix(outgoingLight,vec3(1.85,1.79,1.64),vPartFeel);
               #include <opaque_fragment>`,
             );
         };
-        if (decor) this.scenery.patch(material, actor);
+        if (decor) this.scenery.patch(material);
         if (wind) windMaterial(material,this.scenery.wind);
         // 3.3.0 flags that wave: cloth (art/geo.js MAT.cloth) gets the flutter shader on whichever rig it hangs from.
         if (m.userData.cloth) clothMaterial(material,this.scenery?.wind);

@@ -8,8 +8,10 @@ import {
   BloomEffect,
   SMAAEffect,
   SMAAPreset,
+  VignetteEffect,
   ToneMappingEffect,
   ToneMappingMode,
+  BrightnessContrastEffect,
   HueSaturationEffect,
   Effect,
   EffectAttribute,
@@ -57,14 +59,14 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   float farEdge = max(hx, 0.0) + max(hy, 0.0);   // 뒤쪽 면·오목한 모서리
   float nearEdge = max(-hx, 0.0) + max(-hy, 0.0); // 앞쪽 면·볼록한 모서리
   float k = z / o.y;
-  float e = max(smoothstep(0.55, 1.5, farEdge * k), 0.22 * smoothstep(0.8, 2.2, nearEdge * k));
+  float e = max(smoothstep(0.55, 1.5, farEdge * k), 0.7 * smoothstep(0.8, 2.2, nearEdge * k));
   e *= 1.0 - smoothstep(42.0, 70.0, z);
   outputColor = vec4(mix(inputColor.rgb, lineColor, e * strength), inputColor.a);
 }
 `;
 
 class InkEffect extends Effect {
-  constructor({ thickness = 1, color = '#1b1730', strength = 0.8, sceneryUniforms }) {
+  constructor({ thickness = 1, color = '#2a1a14', strength = 0.8, sceneryUniforms }) {
     super('InkEffect', INK_FRAG, {
       attributes: EffectAttribute.DEPTH,
       uniforms: new Map([
@@ -74,29 +76,6 @@ class InkEffect extends Effect {
         ...Object.entries(sceneryUniforms),
       ]),
     });
-  }
-}
-
-// 5.0.0 the one grade of the whole picture, inside the merged pass (no extra full-screen pass, so it costs a phone a few instructions a pixel):
-// a gentle S curve, cool shadows against warm highlights, a vignette that darkens toward violet, and a haze over the far end of the field in
-// the fog's own colour (view/mood.js writes `haze`: rgb, and how much of it).
-const GRADE_FRAG = /* glsl */ `
-uniform vec4 haze;
-uniform vec4 edge; // 5.0.0: the colour the picture's rim takes while the barn is in danger, and how much (view/siege.js; 0 anywhere else)
-void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
-  vec3 c = pow(max(inputColor.rgb, 0.0), vec3(0.4545));
-  c = mix(c, c * c * (3.0 - 2.0 * c), 0.34);
-  c += mix(vec3(-0.010, 0.003, 0.036), vec3(0.026, 0.012, -0.026), smoothstep(0.12, 0.78, dot(c, vec3(0.3, 0.59, 0.11))));
-  vec2 q = (uv - vec2(0.5, 0.47)) * vec2(0.95, 1.0);
-  c *= mix(vec3(1.0), vec3(0.60, 0.57, 0.70), smoothstep(0.28, 0.80, length(q)));
-  c = mix(c, haze.rgb, haze.a * smoothstep(0.70, 1.0, uv.y));
-  c = mix(c, edge.rgb, edge.a * smoothstep(0.34, 0.62, max(abs(uv.x - 0.5) * 1.12, abs(uv.y - 0.5))) * 2.2);
-  outputColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(2.2)), inputColor.a);
-}
-`;
-class GradeEffect extends Effect {
-  constructor() {
-    super('GradeEffect', GRADE_FRAG, { uniforms: new Map([['haze', new THREE.Uniform(new THREE.Vector4(0.93, 0.70, 0.52, 0.18))], ['edge', new THREE.Uniform(new THREE.Vector4(0, 0, 0, 0))]]) });
   }
 }
 
@@ -133,14 +112,13 @@ export class PostFX {
       });
     }
     const tone = new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL });
+    const bc = new BrightnessContrastEffect({ brightness: 0.005, contrast: 0.055 });
     const color = new HueSaturationEffect({ saturation: GRADE.saturation });
     this.grade = color;
-    const finish = new GradeEffect();
-    this.haze = finish.uniforms.get('haze').value;
-    this.edge = finish.uniforms.get('edge').value;
+    this.vignette = new VignetteEffect({ offset: 0.42, darkness: 0.2 });
     // 선 굵기는 화면 해상도에 맞춘다(세로 640px당 1px쯤)
-    this.ink = new InkEffect({ thickness: Math.max(1, size.y / 640), strength: 0.5, sceneryUniforms });
-    const fxList = [this.ink, this.bloom, tone, color, finish].filter(Boolean);
+    this.ink = new InkEffect({ thickness: Math.max(1, size.y / 640), strength: 0.69, sceneryUniforms });
+    const fxList = [this.ink, this.bloom, tone, bc, color, this.vignette].filter(Boolean);
     this.fxPass = new EffectPass(camera, ...fxList);
     this.composer.addPass(this.fxPass);
     this.smaa = new EffectPass(camera, new SMAAEffect({ preset: cheapAA ? SMAAPreset.LOW : mobile ? SMAAPreset.HIGH : SMAAPreset.ULTRA }));

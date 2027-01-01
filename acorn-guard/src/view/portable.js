@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { Layer } from './instances.js';
 import { sways } from './wind.js';
-import { actorProp, isBarn } from './scenery-fade.js';
 import { drawPart, removePart, syncPart, visiblePart } from './rig-parts.js';
 
 // The core WebGL2 path for phones without WEBGL_multi_draw. Static templates are
@@ -17,7 +16,7 @@ export class PortableRigs {
     this.projection = new THREE.Matrix4();
   }
   attach(rig, key, shadow = true) {
-    const decor = !!this.scenery && (isBarn(key) || key.startsWith('prop/'));
+    const decor = !!this.scenery && (key === 'barn' || key.startsWith('prop/'));
     const root = rig.root,
       nodes = [];
     root.updateMatrixWorld(true);
@@ -33,7 +32,7 @@ export class PortableRigs {
       if (!layers) {
         layers = nodes.map((node) => {
           const wind = decor && sways(key);
-          const material = decor ? this.scenery.shared(node.material, wind, actorProp(key)) : node.material.userData.cloth ? this.scenery.cloth(node.material) : node.material;
+          const material = decor ? this.scenery.shared(node.material, wind) : node.material.userData.cloth ? this.scenery.cloth(node.material) : node.material;
           const l = new Layer(this.scene, node.geometry, material, 16);
           if (wind) l.mesh.customDepthMaterial = this.scenery.windDepth;
           l.mesh.castShadow = shadow && !node.material.transparent;
@@ -44,7 +43,7 @@ export class PortableRigs {
       }
       rec.draws = layers;
     } else {
-      for (const node of nodes) rec.draws.push(drawPart(this.scene, node, shadow, key === 'hero', decor && this.scenery, this.scenery?.wind, actorProp(key)));
+      for (const node of nodes) rec.draws.push(drawPart(this.scene, node, shadow, key === 'hero', decor && this.scenery, this.scenery?.wind));
     }
     this.sync(rec);
     return rec;

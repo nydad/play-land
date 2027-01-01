@@ -2,7 +2,7 @@ import { ENEMIES, TIERS, TIER_TRAIT, PLATED, tierOf, tierShields, frostResistOf,
 import { AFFIXES, SALT, TILT, WANTED, classHp, omenArmor } from '../data/omens.js';
 import { omenFx } from './omen.js';
 import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY, THREAT, LAST_STAND, ROAR, GROUNDED, WARD, TOAD } from '../data/constants.js';
-import { newId, dec, dist2, mix, position, sampleRoute, toadHome, HOME } from './world.js';
+import { newId, dec, dist2, mix, position, sampleRoute, toadHome } from './world.js';
 import { ENDLESS_PAY } from '../data/endless-pay.js';
 import { liveSite, headScale } from './forest.js';
 import { strengthOf } from '../data/campaigns.js';
@@ -14,12 +14,6 @@ import { resinAt, inResin, shallowsAt, inShallows, flowerAt, bushOf } from './zo
 import { slowFor } from './combat.js';
 import { beatOf } from './phase.js';
 import { BARS, BREAK } from '../data/bars.js';
-import { v5Road } from './v5-set.js';
-import { V5_GROW as GROW } from '../data/v5/grow.js';
-import { smallType } from '../data/v5/horde.js';
-import { bossTick, bossPace, bossPlace, roarPace } from './v5-bosses.js';
-import { climbNo, twistOf } from './v5-climb.js';
-import { climbRise, climbTough } from '../data/v5/climb.js';
 
 // v3.1.7 the ant king's pheromone and the hedgehog king's curl read these numbers from the species' own ability rows (data/enemies.js).
 const PHER=ENEMIES.antking.ability, PHER_TIME=0.25, CURL=ENEMIES.hedgeking.ability;
@@ -67,9 +61,6 @@ export const endlessPay = wave => {
   return Math.min(ENDLESS.maxMultiplier, WAVE.growth ** (Math.min(w, knee)+follow*Math.max(0, w-knee)));
 };
 export function waveHp(c,index,mod=c.waveById?.get(index)?.mod) {
-  const far=c.rules?.v5 ? climbNo(c,index) : 0;   // 5.2.0 더 버티기 (data/v5/climb.js climbRise)
-  if (far) return c.data.TUNING.chapterHpMul[0]*climbRise(c.s.stage5,far,c.data.TUNING.curve)*(c.v5?.hp ?? 1)*DIFFICULTY[c.s.difficulty].hp;
-  if (c.rules?.v5) return c.data.TUNING.chapterHpMul[0]*(1+c.rules.v5.rise*(index-1))*(c.data.TUNING.curve?.[index-1] ?? 1)*(c.v5?.hp ?? 1)*DIFFICULTY[c.s.difficulty].hp;
   const endless = c.s.mode==='endless', exponent = endless ? index-ENDLESS.offset+ENDLESS.hpOffset : index-1;
   const swarm=mod==='swarm';
   return Math.min(ENDLESS.maxMultiplier,WAVE.growth ** Math.min(400,exponent) * c.data.TUNING.chapterHpMul[c.s.chapter-1] * (endless ? endlessRise(index) : 1)) * DIFFICULTY[c.s.difficulty].hp*(swarm?0.6:1);
@@ -98,12 +89,6 @@ export function leaderPace(c,type,wave) {
 // damage forecast) never reads it: every wave of a stage is priced as tuned.
 export const waveAdapt=(c,wave)=>c.s.mode==='story' ? c.waveById?.get(wave)?.adapt ?? 1 : 1;
 export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)?.mod,hpScale=1) {
-  // The trial's stage names its animals' health outright (data/hoard.js).
-  if (c.rules?.hoard) return (c.rules.hoard.hp[type] ?? ENEMIES[type].hp)*hpScale;
-  const v5=c.rules?.v5;
-  // 5.1.0 떼 (data/v5/horde.js): 작은 놈은 다섯 판 내내 같은 체력이다. 왕관 쓴 작은 놈은 5.0.0 그대로 세다. 큰 놈과 보스는 판마다의 배수가 하나 더 붙는다.
-  if (v5 && !elite && smallType(type)) return GROW.small.hp[type]*DIFFICULTY[c.s.difficulty].hp*hpScale*climbTough(climbNo(c,wave));
-  if (v5) return (smallType(type) ? 1 : (ENEMIES[type].boss ? GROW.horde.boss : GROW.horde.big)[c.s.stage5-1] ?? 1)*(v5.hp[type] ?? ENEMIES[type].hp)*(ENEMIES[type].boss ? c.data.TUNING.bossHpMul[0]*(c.v5?.hp ?? 1)*DIFFICULTY[c.s.difficulty].hp : waveHp(c,wave))*(elite ? v5.eliteHp : 1)*hpScale;
   const a=ENEMIES[type], boss=!!a.boss;
   let mul = waveHp(c,wave,mod);
   // 3.1.8 풍년: the stage's animals (not its leaders) are tougher; the coin side is economy.baseBounty. 3.2.0: the rule of the animal's own
@@ -138,7 +123,6 @@ export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)
 // seat (3.6.0 겨울 대장 넷이 숲으로): the species whose endless seat a winter leader took (data/endless-leaders.js), on the private record only: its kill
 // pays that species' bounty (economy.deaths) and a frost fox's look-alikes take their share of the seat's health (clones).
 export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='scheduled',fromId=null,hpScale=1,plated=false,armor=0,pace=1,decoy=false,affix=null,wanted=false,seat=null) {
-  if (c.rules?.v5) pathId=v5Road(c,pathId);
   const a = ENEMIES[type], boss = !!a.boss;
   const tier=boss ? 0 : tierOf(type,strengthOf(c.s));
   const row=c.waveById.get(wave);
@@ -166,9 +150,7 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     // 지렁이's split generation, winded a 고라니 that takes full damage now, digging and dig an 오소리 at its dig spot and its progress 0..1 (the view's
     // dig line), tint the tower family a 청개구리 wears (null: none yet).
     ...(type==='dungBeetle' && { ball:a.ability.start }),...(type==='worm' && { gen:0 }),...(type==='waterDeer' && { winded:false }),
-    ...(type==='badger' && { digging:false, dig:0 }),...(type==='treeFrog' && { tint:null }),
-    // 5.0.0: 왕관, 우두머리의 국면과 비틀거리는 초 (v5-set.js).
-    ...(c.rules?.v5 && elite && { crown:true }),...(c.rules?.v5 && boss && { phase:1, openT:0 }) };
+    ...(type==='badger' && { digging:false, dig:0 }),...(type==='treeFrog' && { tint:null }) };
   const m = { segment:0, lateral, bossPace:boss ? leaderPace(c,type,wave) : 1, pace, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
     reveal:0, surfaceT:0, slows:[], knock:0, mark:0, markValue:0, under:0, underValue:0, heal:0, healSum:0, controlImmune:0, sheetStop:false, stopT:0, flinch:0, knockLog:[],
     pool:{stacks:0,dps:0,shred:0,melt:0,t:0,max:0,owner:null,lethal:null,clock:0,cut:0}, lastBy:'hero',lastTower:null, dead:false,
@@ -181,8 +163,6 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     // v3.1.8: the elite affix (null: none), a barrier's hits left, a burrower's dig beat (or null) and the road distance a wanted body must
     // not pass (0: none).
     affix, barrier:0, dig:null, wanted:0,
-    // 5.1.0: 우두머리가 불러낸 놈은 점수가 없다 (v5-grow.js growKill).
-    ...(c.rules?.v5 && { called:origin==='summon' }),
     // 3.3.0 스컹크: the tick before which it does not spray again (visitors.js spray).
     sprayAt:0,
     // 3.5.0 the guests (sim/guests.js): guest (one of the five: the hooks ask it first), ball (the 쇠똥구리's snowball in health), winded (the seconds a
@@ -235,23 +215,15 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
 // 3.6.0 겨울 황금 두꺼비: whether a toad of `wave` is slick (TOAD): story stage TOAD.storyFrom on, endless wave TOAD.endlessFrom on.
 export const toadRule=(c,wave)=>c.s.mode==='story' ? c.s.chapter>=(c.rules?.toadFrom ?? TOAD.storyFrom) : wave-ENDLESS.offset>=TOAD.endlessFrom;
 export function status(c,e,status,on) { c.events.push({type:'status',id:e.id,status,on}); }
-export function bossEvent(c,e,ability,r) {
+function bossEvent(c,e,ability,r) {
   e.ability=ability; e.abilityT=1.2; c.emit('bossAbility',{id:e.id,ability,x:e.x,z:e.z,r});
 }
 // Ownership stays with the calling wave even if the boss dies before release.
-// The trial (c.rules.hoard): an animal that got in turns round at the door and runs back up its road (world.js homeRoutes) with what it took (e.pouch).
-export function turnHome(c,e,m=c.mob.get(e)) {
-  e.pathId+=HOME; e.d=0; e.rush=e.rushWarn=false; e.home=true;
-  m.route=c.paths.get(e.pathId); m.segment=0; m.lateral=0; m.digAt=0; m.wanted=0;
-  const pace=e.boss ? 1 : c.v5?.dark?.home ?? (c.v5 && twistOf(c)?.pace) ?? (c.rules.hoard ?? c.rules.v5).homePace;
-  m.pace*=pace; m.bossPace*=pace;
-  position(e,m.route,m);
-}
 const reinforcementGap=Math.ceil(0.25/DT);
 export function queueReinforcements(c,wave,type,pathId,count,origin='summon') {
   if (count<=0) return;
   // 3.4.0 review: a site the endless forest closed under a walking leader (the hold's fallback) sends nothing more; its road's open site does.
-  pathId=c.paths?.get(pathId)?.back ?? liveSite(c,pathId);
+  pathId=liveSite(c,pathId);
   const row=c.waveById.get(wave), mouths=row.reinforcements??=new Map();
   const group={type,count,origin,next:null};
   const mouth=mouths.get(pathId);
@@ -296,7 +268,6 @@ export function thresholds(c,e) {
   if (e.type==='snail' && !m.threshold && ratio<a.threshold) {
     m.threshold++; e.armor=0; status(c,e,'shellBreak',true);
   }
-  if (c.rules?.v5) return;   // 5.0.0: 국면은 v5-bosses.js가 센다
   if (e.type==='kingbeetle') {
     while (m.threshold<a.thresholds.length && ratio<=a.thresholds[m.threshold]) {
       e.armor=a.armor[m.threshold]; m.hud.phase=++m.threshold;
@@ -533,7 +504,6 @@ export function moveEnemies(c) {
     if (alive && !roaring.includes(leader.wave)) roaring.push(leader.wave);
     if (alive && leader.type==='bear') { const n=c.mob.get(leader); if (n.howl>0) { n.howl=dec(n.howl,DT); howling=HOWL.pace; } }
   }
-  if (c.rules?.v5) howling=roarPace(c);   // 5.0.0 대왕 곰의 울부짖음
   roared.length=roaring.length; roared.fill(0);
   // 3.7.0 솔숲 송진 (sim/zones.js): the spots of the board on show, read once a tick (null outside a resin zone). 3.8.0: and the 여울 bands.
   const resin=resinAt(c), shallow=shallowsAt(c);
@@ -665,8 +635,7 @@ export function moveEnemies(c) {
     if (howling>1 && !e.boss) speed*=howling;
     let boost=m.enrage || m.charge>0 ? a.ability.speedMul : 1;
     const own=boost;
-    if (e.boss && c.rules?.v5) speed*=bossPace(m);
-    else if (e.boss && m.hud) boost=lastStand(c,e,m,boost,speed*speedMul*Math.max(1,modRush)*m.bossPace*own);
+    if (e.boss && m.hud) boost=lastStand(c,e,m,boost,speed*speedMul*Math.max(1,modRush)*m.bossPace*own);
     speed*=boost;
     // v3.1.7: ants near the ant king run faster; the fox stands still while it crouches on its frost mark.
     if (m.pher>0) { speed*=PHER.auraSpeed; m.pher=dec(m.pher,DT); }
@@ -676,7 +645,7 @@ export function moveEnemies(c) {
     // rushDistance meters, once per animal. Bosses keep their pace.
     // 3.5.0: an 오소리 that broke out under the barn (guestMove) is at the door already; it never smells the barn on the way. 3.6.0 a slick toad
     // bites nothing and turns home before the trunk (m.home): it never smells the barn either (no sprint, no 'rush' alarm).
-    if (!e.boss && !e.breach && !e.slick && c.rules?.rush!==false && e.wave>=THREAT.rushFrom) {
+    if (!e.boss && !e.breach && !e.slick && e.wave>=THREAT.rushFrom) {
       if (!e.rushWarn && left<=THREAT.warnDistance+1e-9) { e.rushWarn=true; c.emit('rushWarn',{id:e.id}); }
       if (!e.rush && left<=THREAT.rushDistance+1e-9) { e.rush=true; c.emit('rush',{id:e.id}); }
     }
@@ -684,7 +653,7 @@ export function moveEnemies(c) {
     // The wave's modifier, roar slot and rules are looked up once per run of animals of the same wave (above), not once per animal.
     if (modSlot>=0 && !e.boss) roared[modSlot]++;
     const rush=Math.max(modRush,e.rush?THREAT.rushSpeed:1);
-    let nominal=e.boss ? speed*speedMul*rush*m.bossPace : Math.min(THREAT.maxSpeed*(e.home && (c.v5?.dark?.home || c.v5 && twistOf(c)?.pace) ? 2 : 1),speed*speedMul*rush*m.pace*gale*modRoar);   // 5.0.0 셋째 판의 밤: 도둑이 두 배로 달아난다
+    let nominal=e.boss ? speed*speedMul*rush*m.bossPace : Math.min(THREAT.maxSpeed,speed*speedMul*rush*m.pace*gale*modRoar);
     // The sprint stops at LAST_STAND.cap, or at the leader's own pace when that is above it (the multiplier is in `boost`, the rest of the pace is not).
     if (boost>own) nominal=Math.min(nominal,Math.max(nominal/boost*own,LAST_STAND.cap));
     if (e.slick) nominal+=toadLeap(c,e,m);
@@ -694,7 +663,6 @@ export function moveEnemies(c) {
       // 3.6.0 a slick toad stops where it turns home (m.home): the end of its walk, an escape (economy.leaks).
       e.d=Math.min(e.slick ? m.home : route.length,e.d+DT*nominal*(1-held*frostResistOf(trait)*(e.boss ? 1 : thaw)));
       position(e,route,m);
-      if (e.boss && c.rules?.v5) bossPlace(e,m);
       // 3.5.0 쇠똥구리: its snowball grows by the metres it walks, while it has one (sim/guests.js grow). 오소리: it walks no further than its dig
       // spot (guestMove digs there from the next tick).
       if (m.ball>0 && e.d>before) grow(e,m,a.ability,e.d-before);
@@ -819,7 +787,6 @@ export function abilities(c) {
     const e=c.enemyById.get(hud.id);
     if (!e || e.hp<=0) continue;
     const a=ENEMIES[e.type].ability, m=c.mob.get(e);
-    if (c.rules?.v5) { bossTick(c,e,m); continue; }
     if (e.type==='moleking') {
       // v2.1: at half health the mole king sends a flank down another open road (once).
       if (!m.flanked && a.flankAt && e.hp<=e.maxHp*a.flankAt) { m.flanked=true; flank(c,e,a); }

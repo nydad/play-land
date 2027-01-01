@@ -2,7 +2,6 @@ import { FEEL, NUMBER_STYLE, SYNERGY_HIT } from './feel.js';
 import { GLYPH, GlyphAtlas, GlyphQuads } from './glyphs.js';
 import { isSynergy, strongerStyle, strongerSyn } from './number-style.js';
 import { compact } from '../data/units.js';
-import { V5_GROW } from '../data/v5/grow.js';
 
 const STAR_SIZE = 16;
 // The word styles' words (3.6.0 '퐁!' is the rest): 3.7.0 솔숲's resin, 3.8.0 봄숲's shallows and the 수달 대장's failed dive.
@@ -11,14 +10,6 @@ const WORDS = { resin: '송진', resinAim: '송진!', shallows: '여울', splash
 const WORDY = new Set(['pong', 'pongBig', ...Object.keys(WORDS)]);
 // 3.6.0 손맛 한 방: at most one white '퐁!' every PONG.gap seconds and PONG.alive of them at once (PONG.cheap on the phone's economy and crowded rungs).
 export const PONG = Object.freeze({ gap: 0.2, alive: 3, cheap: 2 });
-// 5.0.0 combat hierarchy: at most this many numbers are drawn at once, the most telling first (a bite, a purchase, a leader's or a critical hit, then the
-// ordinary ones by size); the rest keep summing unseen. A number that is up stays up while its rank holds, and one that missed its moment
-// (NUMBER_LATE s after its last hit) does not turn up late.
-// Of those, `plain` may be ordinary hits and one may be a hit that barely worked (⊘ or the shield).
-export const NUMBER_ROOM = Object.freeze({ phone: 5, desk: 9, plain: 3, weak: 1 });
-const NUMBER_LATE = 0.22;
-// 5.1.0: on a v5 board the blasts that fall on one horde add up to one figure: within so many metres and seconds.
-const HORDE_SUM = { r: 3.2, time: 0.4 };
 const rgbs = new Map();
 // A CSS hex colour as sRGB floats: the label shader writes them to the canvas as they are, as the 2D canvas did.
 function rgbOf(hex) {
@@ -53,7 +44,6 @@ export class Numbers {
     this.shown = 0;
     this.cheap = false;
     this.lastPong = -Infinity;
-    this.quiet = null;
   }
   // The overlay scene and camera the view draws after the game scene (empty when nothing is showing).
   get overlay() { return this.quads.scene; }
@@ -103,8 +93,6 @@ export class Numbers {
     if (!this.blast) return;
     for (const sum of this.blastTotals) {
       if (!sum.value) continue;
-      // 5.1.0: a blast on a v5 board that did little says nothing.
-      if (this.v5 && sum.value < V5_GROW.view.numberMin) { sum.value = 0; continue; }
       this.add(this.blast, sum.value, this.blast.x, sum.y, this.blast.z, sum.style, sum.blocked,
         0, true, sum.resist, false, sum.weight, sum.syn);
       sum.value = 0;
@@ -128,10 +116,6 @@ export class Numbers {
   // Returns whether the number shows (merged into one already up, or given a place): false when the budget had no room for it.
   add(id, value, x, y, z, style, blocked = false, maxHp = 0, blast = false, resist = false,
       boss = false, weight = maxHp > 0 ? Math.min(1, value / maxHp) : 0, syn = null) {
-    // 5.0.0: a tick of less than one (poison, embers) is not worth a figure on a v5 board: the bar says it.
-    if (this.v5 && value > 0 && value < 1) return false;
-    // 5.1.0: a word stands over this place (hush below): only a leader's figures speak.
-    if (this.quiet && !boss) { if (this.clock >= this.quiet.until) this.quiet = null; else if (Math.hypot(x - this.quiet.x, z - this.quiet.z) < this.quiet.r) return false; }
     const label = style === 'upgrade' || style === 'starUp';
     // 3.5.0 a worm's 둘로! is a word, not an amount: it never merges into the damage of the hits around it.
     // 3.6.0 '퐁!' is a word too, and 3.7.0 솔숲's '송진' and '송진!', and 3.8.0's '여울' and '첨벙!'.
@@ -152,7 +136,7 @@ export class Numbers {
       if (label && n.style === style && n.id === id) { chosen = n; break; }
       const age = this.clock - n.born;
       const merge = blast ? n.blast && (style === 'crit') === (n.style === 'crit') &&
-        age < (this.v5 ? HORDE_SUM.time : FEEL.blastNumberWindow) && (x - n.x) ** 2 + (z - n.z) ** 2 <= (this.v5 ? HORDE_SUM.r : 1.8) ** 2
+        age < FEEL.blastNumberWindow && (x - n.x) ** 2 + (z - n.z) ** 2 <= 1.8 ** 2
         : damage && n.damage && n.id === id && !n.blast && age < FEEL.numberWindow && ball === (n.style === 'ball');
       if (merge) {
         n.value += value;
@@ -161,7 +145,6 @@ export class Numbers {
         n.resist = blast ? n.resist && resist : n.resist || resist;
         if (style === 'crit' || (isSynergy(style) && n.style !== 'crit') || (n.style === 'blocked' && style !== 'blocked')) n.style = style;
         n.syn = strongerSyn(n.syn, syn);
-        n.boss ||= boss;
         if (priority > n.priority) { n.lift = 0; n.priority = priority; }
         n.x = x; n.y = y + 0.35; n.z = z;
         n.popped = this.clock;
@@ -185,8 +168,6 @@ export class Numbers {
     n.y = y + 0.35;
     n.z = z;
     n.style = style;
-    n.boss = boss;
-    n.seen = false;
     n.syn = syn;
     n.blocked = blocked;
     n.resist = resist;
@@ -198,39 +179,30 @@ export class Numbers {
     n.dirty = true;
     return true;
   }
-  // 5.1.0: the figures around a sweep's word or a finale's first shot make room for it (v5-grow.js), for `time` seconds.
-  hush(x, z, r, time) {
-    this.flushBlasts();
-    for (const n of this.pool) if (n.active && !n.boss && Math.hypot(n.x - x, n.z - z) < r) { n.active = false; this.active--; }
-    this.quiet = { x, z, r, until: this.clock + time };
-  }
   label(n) {
     n.dirty = false;
     const amount = n.damage && n.value < 1 ? Math.round(n.value * 10) / 10 : Math.round(n.value);
     const upgrade = n.style === 'upgrade', starUp = n.style === 'starUp';
     const shown = n.style === 'bite' ? Math.max(0.1, Math.round(n.value * 10) / 10) : amount;
-    const [color, base] = upgrade ? (amount===5 ? ['#d6ccff',30] : ['#ffe69a',25]) :
-      starUp ? (amount===5 ? ['#d6ccff',30] : ['#c4bcff',26]) : NUMBER_STYLE[n.style];
+    const [color, base] = upgrade ? (amount===5 ? ['#d6ccff',38] : ['#fff2a0',31]) :
+      starUp ? (amount===5 ? ['#d6ccff',40] : ['#c4bcff',34]) : NUMBER_STYLE[n.style];
     const word = WORDY.has(n.style);
-    const size = upgrade || starUp || word || n.style === 'multi' ? base : Math.round(base * (n.boss && n.style === 'crit' ? 1.36 : 0.83 + Math.min(0.45, 0.40 * Math.sqrt(n.weight))));
+    const size = upgrade || starUp || word || n.style === 'multi' ? base : Math.round(base * (0.83 + Math.min(0.70, 0.49 * Math.sqrt(n.weight))));
     if (n.size === size && n.shown === shown && n.lastStyle === n.style && n.lastResist === n.resist && n.lastSyn === n.syn &&
         n.lastBlocked === n.blocked && n.version === this.atlas.version) return;
     n.size = size; n.shown = shown; n.lastStyle = n.style; n.lastSyn = n.syn;
     n.lastResist = n.resist; n.lastBlocked = n.blocked; n.version = this.atlas.version;
     // ⊘: this kind of attack barely works on that body (it was ▼, which read like 방어↓); the shield: armour took a real share.
-    // 3.2.0: a count of damage of 10,000 or more reads in Korean units ('6만!', '불씨 1.2만': data/units.js); a bite, an acorn amount and a level
-    // keep theirs. 5.0.0: a crit is gold, bigger and ends in '!'; a pairing is its icon in front.
+    // 3.2.0: a count of damage of 10,000 or more reads in Korean units ('치명! 6만', '불씨 1.2만': data/units.js); a bite, an acorn amount and a level keep theirs.
     let text = (n.resist ? '⊘ ' : n.blocked ? '\u{1F6E1}\uFE0E ' : '') +
-      (n.style === 'crit' ? (n.syn === null ? '' : SYNERGY_HIT[n.syn].word) : n.style === 'gold' ? '+' : n.style === 'burn' ? '불씨 ' :
-        n.style === 'ball' ? '❄ ' : SYNERGY_HIT[n.style]?.word ?? '') + (n.damage && n.style !== 'bite' ? compact(shown) : shown) + (n.style === 'crit' ? '!' : '');
+      (n.style === 'crit' ? '치명! ' + (n.syn === null ? '' : SYNERGY_HIT[n.syn].word) : n.style === 'gold' ? '+' : n.style === 'burn' ? '불씨 ' :
+        n.style === 'ball' ? '❄ ' : SYNERGY_HIT[n.style]?.word ?? '') + (n.damage && n.style !== 'bite' ? compact(shown) : shown);
     if (n.style === 'multi') text = '×' + shown + '!';
     if (n.style === 'bite') text = '곳간 −' + shown;
     if (n.style === 'split') text = '둘로!';
     if (word) text = WORDS[n.style] ?? '퐁!';
     if (upgrade) text = 'Lv ' + shown + '!';
     if (starUp) text = '★' + shown + '!';
-    // 5.1.0: the v5 boards write no exclamation mark anywhere.
-    if (this.v5 && text.endsWith('!')) text = text.slice(0, -1);
     // Hordes repeat amounts across many pool slots: the glyph layout of a text is shared (and cached) by the atlas.
     n.text = text;
     n.layout = this.atlas.layout(text);
@@ -270,17 +242,13 @@ export class Numbers {
       return;
     }
     quads.begin();
-    this.turn = (this.turn | 0) + 1;
     this.projectStars();
     for (let i = 0; i < this.visibleStars; i++) this.drawStar(this.projectedStars[i]);
-    let placed = 0, plain = 0, weak = 0;
-    const room = this.cheap ? NUMBER_ROOM.phone : this.v5 ? V5_GROW.view.numbers : NUMBER_ROOM.desk;
+    let placed = 0;
     // Place the bite, purchase and critical labels first so the swarm is displaced around them.
-    for (let rank = 7; rank >= 0; rank--) {
-      const priority = rank >> 1;
+    for (let priority = 3; priority >= 0; priority--) {
       for (const n of this.pool) {
-        if (!n.active || n.priority !== priority || !!n.seen !== !!(rank & 1) || n.turn === this.turn) continue;
-        n.turn = this.turn;
+        if (!n.active || n.priority !== priority) continue;
         // 3.7.0 솔숲: the zone's '송진' over its spots stays 2.4 s, long enough to be read once the camera is there.
         const k = (this.clock - n.born) / (n.style==='upgrade' || n.style==='starUp' ? 1.15 : n.style==='resin' || n.style==='shallows' || n.style==='flower' ? 2.4 : FEEL.numberLife);
         if (k >= 1) {
@@ -290,12 +258,6 @@ export class Numbers {
         }
         const v = this.camera.project(n.x, n.y, n.z, this.screen);
         if (!v.onScreen) continue;
-        const dull = n.damage && !n.boss && (n.resist || n.blocked), minor = n.damage && priority === 0;
-        if (placed >= room || (this.cheap && ((dull && weak >= NUMBER_ROOM.weak) || (minor && plain >= NUMBER_ROOM.plain))) ||
-          (n.damage && !n.seen && this.clock - n.popped > NUMBER_LATE)) { n.seen = false; continue; }
-        n.seen = true;
-        if (dull) weak++;
-        if (minor) plain++;
         if (n.dirty || n.version !== this.atlas.version) this.label(n);
         const popAge = n.popped === n.born ? k : (this.clock - n.popped) / FEEL.numberLife;
         const scale = this.calm ? 1 : popAge < 0.12
@@ -342,7 +304,6 @@ export class Numbers {
     return out;
   }
   reset() {
-    this.quiet = null;
     this.starMarks.length = 0;
     this.visibleStars = 0;
     this.labelsShown = 0;

@@ -13,7 +13,6 @@ import { liveBoard, movingBoard } from './forest.js';
 import { strengthOf } from '../data/campaigns.js';
 import { digSpot } from './guests.js';
 import { markBonus } from './hunt.js';
-import { v5Affinity } from './v5.js';
 
 // Price a volley at representative moments in the authored traffic. Sampling the same clock on
 // every road lets simultaneous files meet on the trunk. No simulation steps, RNG or live enemies.
@@ -151,12 +150,6 @@ function bodiesAt(c,files,t,plot,b,mode,secondaryReach,family) {
 // Expected HP removed, including crits and each body's remaining HP within this volley.
 // Poison ticks use their own damage type and cannot crit or inherit a sting's prey multiplier.
 function damage(c,b,e,amount,dot=false) {
-  // 5.0.0: 실제 한 방과 같은 상성 (combat.js hit, v5.js v5Affinity).
-  if (c.rules?.v5) {
-    const boss=!!e.group.animal.boss, a=e.group.animal.ability, dtype=dot ? 'poison' : b.dtype;
-    const raw=amount*v5Affinity(c,{type:e.type,elite:e.elite,flying:e.flying,armor:e.armor,rolling:e.type==='hedgehog' && e.age>=a.interval && e.age%a.interval<a.duration},dtype,b.hunt,{pierce:b.armorPierce,boss})*(1+b.melt);
-    return dot ? Math.min(e.hp,raw) : (1-b.crit)*Math.min(e.hp,raw)+b.crit*Math.min(e.hp,raw*STATUS.critMul);
-  }
   const type=dot?'poison':b.dtype, table=DAMAGE[type];
   const prey=dot ? 1 : preyMul(e,b.hunt,e.group.animal.boss);
   const rolling=e.group.animal.ability;
@@ -200,13 +193,12 @@ function volley(c,plot,family,b,bodies) {
     sum+=removed; e.hp-=removed;
   };
   if (family==='cannon') {
-    let hits=0;
     const flight=first.distance/FLIGHT.speed[b.id==='mortar'?'mortar':'chestnut'];
     for (const e of bodies) if (!e.flying) {
       // Ballistic shells land where the front animal stood at launch.
       const at=sampleRoute(e.group.route,Math.min(e.group.route.length,e.group.digAt,e.group.route.length-e.left+flight*e.speed),{});
       const offset=Math.sqrt(dist2(at,first));
-      if (offset<=b.splash+e.size) deal(e,b.dmg*(c.rules?.v5 && ++hits>b.cap ? c.rules.v5.spill : 1));
+      if (offset<=b.splash+e.size) deal(e,b.dmg);
       if (b.burst && e.hp>0) {
         const chance=shardChance(offset,b.burst.splash+e.size,b.splash);
         for (let i=0;i<b.burst.count;i++) deal(e,b.burst.dmg,chance);
@@ -220,10 +212,9 @@ function volley(c,plot,family,b,bodies) {
     // 3.4.0 the dandelion: the puff flies to the first flyer in reach (sky first, combat.actTower), else the first animal, and bursts
     // there over every body around it, flyers and ground alike (combat.areaHit). A seednet's grounding is not priced.
     const at=targets.find(e=>e.flying) ?? first;
-    let hits=0;
-    for (const e of bodies) if (dist2(e,at)<=(b.splash+e.size)**2) deal(e,b.dmg*(c.rules?.v5 && ++hits>b.cap ? c.rules.v5.spill : 1));
+    for (const e of bodies) if (dist2(e,at)<=(b.splash+e.size)**2) deal(e,b.dmg);
   } else if (family==='shroom') {
-    const reachable=bodies.filter(e=>c.rules?.v5 && !b.air ? !e.flying : e.type!=='glider' || !e.flying);
+    const reachable=bodies.filter(e=>e.type!=='glider' || !e.flying);
     let e=first;
     const used=new Set();
     for (let i=0;e && i<b.chains;i++) {

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { cached } from './rig.js';
 import { PAL as P } from './palette.js';
 import { group, oval, rod, sweep, leaf, piece, profile, geometryOf, sides, TAU } from './geo.js';
-import { face, glare, stamp, cutout, sack, crown } from './details.js';
+import { face, stamp, cutout, sack, crown } from './details.js';
 
 const blob=(p,c,x,y,z,w,h,d)=>oval(p,c,x,y,z,w,h,d,8,4);
 const bead=(p,c,x,y,z,w,h,d)=>oval(p,c,x,y,z,w,h,d,6,3);
@@ -13,21 +13,21 @@ function roundEar(p,s,x,y,z,r,c) {
   const g=group(p,s*x,y,z);
   g.rotation.z=-s*.35;
   blob(g,c,0,0,0,r,r*1.05,r*.51);
-  stamp(g,'#7d5450',0,.009,r*.44,r*.62,r*.66);
+  stamp(g,P.cheek,0,.009,r*.44,r*.68,r*.72);
 }
 function mouse(p) {
-  const fur='#8e86a3';
-  sweep(p,'#a9717c',[[0,.19,-.15,.053,.052],[.10,.18,-.56,.045,.043],[.28,.25,-.72,.036,.033],[.39,.36,-.7,.016,.016]],6);
+  const fur='#a79bbd';
+  sweep(p,'#d49099',[[0,.19,-.15,.053,.052],[.10,.18,-.56,.045,.043],[.28,.25,-.72,.036,.033],[.39,.36,-.7,.016,.016]],6);
   blob(p,fur,0,.32,-.09,.34,.31,.4);
   blob(p,fur,0,.48,.17,.36,.32,.32);
   for(const s of sides) roundEar(p,s,.265,.7,.11,.17,fur);
-  blob(p,'#cdbcc4',0,.4,.4,.22,.145,.15);
+  blob(p,'#e9d6db',0,.4,.4,.22,.145,.15);
   face(p,.16,.52,.438,.066);
   bead(p,'#755768',0,.446,.54,.065,.047,.051);
   feet(p,'#c7929d',.21,[-.21,.18],.10);
 }
 function weasel(p) {
-  const fur='#bf8650';
+  const fur='#d4a16d';
   sweep(p,fur,[[0,.24,-.37,.12,.11],[.06,.27,-.62,.17,.12],[.13,.4,-.83,.12,.09],[.21,.46,-.97,.025,.025,P.barkDark]],7);
   oval(p,fur,0,.31,-.12,.28,.26,.54,9,5);
   blob(p,P.cream,0,.29,.29,.235,.23,.18);
@@ -39,7 +39,7 @@ function weasel(p) {
   feet(p,P.bark,.17,[-.38,.24],.094);
 }
 function glider(p,spread) {
-  const fur='#9c6446', membrane='#cf9a6c';
+  const fur='#b57856', membrane='#eab98a';
   sweep(p,fur,[[0,.23,-.22,.10,.10],[.04,.29,-.50,.16,.13],
     [.10,spread?.34:.49,-.73,.18,.14],[.14,spread?.38:.69,-.85,.10,.09,P.cream]],8);
   blob(p,fur,0,.29,-.06,.25,.24,.41);
@@ -74,7 +74,9 @@ function ant(p,soldier=false) {
     }
     sweep(body,soldier?'#4b2a2c':'#70392e',[[side*.09,.458,.303,.024,.024],[side*.155,.607,.283,.022,.021],[side*.207,.619,.424,.018,.018],[side*.222,.601,.476,.014,.015]],6,[1,0,0]);
     bead(body,soldier?'#6b3430':'#8c422d',side*.222,.601,.476,.029,.024,.030);
-    glare(body,side,.1,.362,soldier?.474:.466,.066,.40);
+    stamp(body,P.cream,side*.099,.355,soldier?.46:.452,.070,.080,side*.40,8);
+    stamp(body,P.eye,side*.101,.359,soldier?.478:.470,.046,.056,side*.40,7);
+    stamp(body,P.white,side*.099-.012,.381,soldier?.49:.482,.014,.018,side*.40,6);
     if(soldier){
       // Mandibles: curved pincers closing in front of the face.
       sweep(body,'#2a1a1f',[[side*.085,.285,.47,.034,.03],[side*.15,.262,.565,.03,.026],[side*.12,.25,.665,.02,.018],[side*.045,.248,.715,.008,.008]],5,[1,0,0]);
@@ -95,7 +97,7 @@ function ant(p,soldier=false) {
   }
 }
 function snail(p,cracked) {
-  const mint='#8aa877', shell='#8f5688';
+  const mint='#a5c987', shell='#b46fae';
   blob(p,mint,0,.148,0,.27,.15,.54);
   blob(p,mint,0,.29,.37,.24,.22,.21);
   for(const s of sides){
@@ -128,7 +130,7 @@ function snail(p,cracked) {
       const a=i*.53+.3, r=.027+i*.021;
       rings.push([s*(.335-r*r*.79),Math.sin(a)*r*(cracked?.75:1),Math.cos(a)*r,.034,.035]);
     }
-    sweep(center,'#c98fae',rings,4,[1,0,0]);
+    sweep(center,'#f1b3cf',rings,4,[1,0,0]);
   }
 }
 function raccoon(p) {
@@ -143,7 +145,8 @@ function raccoon(p) {
     cutout(e,P.cream,[[-.069,.028],[.069,.028],[0,.16]],.045).position.z=.059;
     const mask=stamp(p,ink,s*.178,.666,.432,.18,.106,s*.48);
     mask.rotation.z=s*.19;
-    glare(p,s,.166,.68,.47,.058,.4);
+    stamp(p,P.cream,s*.166,.68,.466,.064,.067,s*.4);
+    stamp(p,P.eye,s*.164,.684,.481,.042,.049,s*.4);
   }
   blob(p,P.cream,0,.566,.401,.188,.115,.133);
   bead(p,ink,0,.602,.521,.068,.044,.045);
@@ -155,10 +158,10 @@ function mole(p) {
   blob(p,fur,0,.32,-.10,.35,.31,.43);
   blob(p,fur,0,.43,.18,.345,.28,.29);
   blob(p,'#b9a3a4',0,.366,.403,.20,.143,.166);
-  bead(p,'#8d5b5c',0,.393,.549,.11,.075,.079);
+  bead(p,P.cheek,0,.393,.549,.11,.075,.079);
   face(p,.156,.491,.426,.053);
   for(const s of sides){
-    blob(p,'#b8787a',s*.32,.15,.21,.18,.12,.20);
+    blob(p,'#e6a0a5',s*.32,.15,.21,.165,.113,.19);
     for(let i=0;i<3;i++) rod(p,P.cream,[s*(.25+.06*i),.154,.313],[s*(.257+.061*i),.11,.46-.026*i],.034,.004,4);
   }
 }
@@ -188,7 +191,8 @@ function crow(p) {
   blob(p,'#3e425d',0,.416,.22,.253,.241,.24);
   for(const s of sides) {
     crowWing(p,s).position.set(s*.14,.34,-.095);
-    glare(p,s,.142,.458,.405,.06,.6);
+    stamp(p,P.cream,s*.14,.454,.399,.066,.068,s*.6);
+    stamp(p,P.eye,s*.143,.46,.417,.039,.046,s*.6);
     const tail=blob(p,'#39415f',s*.074,.192,-.39,.09,.06,.26);
     tail.rotation.y=s*.23;
   }
@@ -198,13 +202,13 @@ function crow(p) {
 function caterpillar(p) {
   for(let i=0;i<5;i++){
     const z=-.45+i*.196, y=.211+.055*Math.sin(i*1.7);
-    blob(p,i%2 ? '#7aa648' : '#5f944b',0,y,z,.227,.20,.21);
+    blob(p,i%2 ? '#8dca50' : '#75b756',0,y,z,.227,.20,.21);
     for(const s of sides) {
       bead(p,'#e9d359',s*.177,y+.075,z,.069,.067,.065);
       bead(p,P.bark,s*.145,.054,z,.061,.052,.07);
     }
   }
-  blob(p,'#86ad55',0,.336,.37,.255,.25,.22);
+  blob(p,'#9aca61',0,.336,.37,.255,.25,.22);
   face(p,.104,.372,.563,.057);
   for(const s of sides) rod(p,P.pine,[s*.095,.54,.34],[s*.146,.695,.37],.02,.033,5);
 }
@@ -249,7 +253,8 @@ function beetle(p) {
   blob(p,'#354158',0,.33,.251,.29,.205,.235);
   horn(p,0,.355,.38,.76);
   for(const s of sides){
-    glare(p,s,.17,.37,.437,.058,.6);
+    stamp(p,P.cream,s*.169,.366,.431,.061,.064,s*.6);
+    stamp(p,P.eye,s*.171,.372,.449,.036,.043,s*.6);
   }
 }
 function hedgehog(p,ball) {
@@ -283,7 +288,8 @@ function ladybug(p) {
   }
   blob(p,'#484453',0,.241,.205,.223,.17,.173);
   for(const s of sides){
-    glare(p,s,.099,.278,.358,.055,.4);
+    stamp(p,P.cream,s*.098,.274,.353,.062,.064,s*.4);
+    stamp(p,P.eye,s*.099,.279,.37,.037,.043,s*.4);
   }
   feet(p,P.eye,.201,[-.19,.115],.054);
   const badge=leaf(p,'#56a75a',-.16,.418,-.082,.203,.087,.7);
@@ -325,7 +331,7 @@ function hare(p) {
     const ear=group(p,s*.08,.69,.3);
     ear.rotation.set(-.4,0,-s*.17);
     blob(ear,fur,0,.2,0,.062,.21,.04);
-    blob(ear,'#8a5f58',0,.2,.026,.032,.15,.02);
+    blob(ear,P.cheek,0,.2,.026,.032,.15,.02);
   }
   face(p,.097,.625,.545,.045);
 }
@@ -420,7 +426,7 @@ function snowball(p) {
   leaf(p,'#86c44e',.16,.96,.1,.24,.075,-.6);
 }
 function worm(p) {
-  const pink='#c0727f', ring='#d9a0a8', saddle='#93475c';
+  const pink='#e8909f', ring='#f6c2cb', saddle='#c4607a';
   // One tapered tube with a gentle S. Each pale ring is three close sections (pink, pale, pink) so the band wraps all the way round; the
   // saddle (clitellum) is a swollen darker stretch of the same tube with crisp ends.
   const tube=[[.03,.12,-.55,.055,.05],[.02,.125,-.43,.08,.075],[.012,.127,-.4,.085,.08,ring],[.002,.129,-.37,.088,.084],[-.025,.132,-.23,.1,.096],
@@ -430,6 +436,7 @@ function worm(p) {
   sweep(p,pink,tube,7);
   bead(p,pink,0,.14,.57,.085,.08,.085);
   face(p,.055,.165,.632,.028);
+  for(const s of sides) stamp(p,P.cheek,s*.065,.12,.622,.022,.015,s*.6,6);
 }
 function waterDeer(p) {
   const coat='#9c8670', leg='#6e5c4a', hoof='#3a2f27';
@@ -541,7 +548,7 @@ function otter(p) {
   oval(p,cream,0,.32,.59,.14,.085,.1,5,3);
   low('#3a2418',0,.36,.69,.045,.035,.035);
   for(const s of sides) { low(fur,s*.15,.49,.38,.06,.055,.035); low(P.bark,s*.15,.08,.22,.07,.06,.1); low(P.bark,s*.15,.08,-.33,.075,.06,.11); }
-  face(p,.1,.43,.6,.042,false);
+  face(p,.1,.43,.6,.042);
 }
 // 3.8.0 봄숲: the water boots the otter king leaves on its spot at its exit (view/enemies.js), a pair of yellow rubber boots side by side.
 function bootsPickup(p) {
@@ -617,32 +624,11 @@ const models={mouse,weasel,ant,hare,skunk,bat:p=>bat(p,false),bat_down:p=>bat(p,
 // Body radii exclude long tails, outstretched wings and digging claws.
 const bodyRadius={hare:.46,skunk:.5,bat:.3,bat_down:.3,mouse:.50,weasel:.53,ant:.31,soldierAnt:.40,snail:.49,snail_cracked:.49,raccoon:.50,mole:.46,mound:.46,crow:.43,caterpillar:.47,butterfly:.32,glider:.44,glider_spread:.44,beetle:.48,hedgehog:.49,hedgehog_ball:.42,ladybug:.36,toad:.47,
   dungBeetle:.45,snowball:.5,worm:.45,waterDeer:.5,badger:.5,treeFrog:.4,frogSac:.5,swallow:.42,otter:.5,bootsPickup:.4,featherPickup:.4,salamander:.42,basketPickup:.4,turtle:.46,turtle_shell:.46,pinwheelPickup:.4};
-// 5.0.0 the raiders' stance: a head about an eighth smaller, carried a little lower, over shoulders and forelegs that spread wider. It bends the finished
-// mesh (no new part, no new vertex), so the parts that overlap move together. Per species: the head's centre [y, z] and its reach (model units).
-const STANCE={mouse:[.52,.20,.42],weasel:[.58,.34,.36],raccoon:[.68,.22,.42],mole:[.45,.22,.38],glider:[.48,.24,.36],glider_spread:[.48,.24,.36],hare:[.62,.36,.40],skunk:[.40,.46,.32],
-  crow:[.42,.24,.32],hedgehog:[.29,.40,.32],waterDeer:[1.02,.40,.30],badger:[.33,.44,.30],otter:[.38,.48,.32],beetle:[.35,.32,.30],caterpillar:[.35,.40,.28]};
-function brace(geometry,hy,hz,reach) {
-  const at=geometry.attributes.position, step=(a,b,v)=>{const k=Math.min(1,Math.max(0,(v-a)/(b-a)));return k*k*(3-2*k);};
-  for(let i=0;i<at.count;i++){
-    let x=at.getX(i), y=at.getY(i), z=at.getZ(i);
-    const head=1-step(reach*.75,reach*1.25,Math.hypot(x*.8,y-hy,z-hz));
-    const chest=Math.exp(-(((z-hz+reach*.85)/(reach*.62))**2))*(1-head);
-    x*=1-.13*head+.17*chest;
-    y=y-(y-hy)*.12*head-.035*head+.05*y*chest;
-    z-=(z-hz)*.10*head;
-    at.setXYZ(i,x,y,z);
-  }
-  at.needsUpdate=true;
-  geometry.computeBoundingBox();
-  geometry.computeBoundingSphere();
-}
 function buildEnemyGeometry(type) {
   const p=group();
   if(!Object.hasOwn(models,type)) throw new RangeError('Unknown forest animal '+type);
   models[type](p);
-  const geometry=geometryOf(p);
-  if(STANCE[type]) brace(geometry,...STANCE[type]);
-  const bounds=geometry.boundingBox;
+  const geometry=geometryOf(p), bounds=geometry.boundingBox;
   return {geometry,size:bodyRadius[type],height:bounds.max.y};
 }
 export function makeEnemyGeometry(type) {

@@ -16,24 +16,17 @@ import { mergeAt, rankOpening, lengthInRange, measurePlacement } from './world.j
 import { idleAt, mayRest, forestWave } from './forest.js';
 import { builtZoneAt, REFUND } from '../data/forest-year.js';
 import { GEAR, gearAt } from '../data/gear.js';
-import { buildCost, v5Refund, v5TowerModel, v5Info, v5Options, v5Tag, refreshLinks } from './v5.js';
 
 // A fixture's own ability table wins over the shipped one.
 const abilityTable=c=>c.data.ABILITIES ?? ABILITIES;
 
-// The trial (c.rules.levels): the prices of its levels as shares of the first one's; a level without one cannot be bought.
-export function price(c,t) {
-  if (c.rules?.v5) return 0;
-  const levels=c.rules?.levels;
-  if (levels) return t.level<levels.length ? Math.round(levelCost(t.type,1)*levels[t.level]) : 0;
-  return t.level < 5 ? Math.round(levelCost(t.type,t.level+1)*c.discount) : 0;
-}
+export function price(c,t) { return t.level < 5 ? Math.round(levelCost(t.type,t.level+1)*c.discount) : 0; }
 // What the next level still costs after the pad payment (0 at Lv5).
 export const due=(c,t)=>Math.max(0,price(c,t)-c.plotById.get(t.plotId).paid);
 // Prices after the fifth use the previous whole-acorn purchase price. 0: no star to buy (below Lv5, or at the cap).
 function starPrice(c,t) {
   const n=starUps(t).length;
-  if (c.rules?.stars===false || t.level!==5 || n>=STAR.saveMax) return 0;
+  if (t.level!==5 || n>=STAR.saveMax) return 0;
   let cost=Math.round(levelCost(t.type,5)*STAR.priceMul[Math.min(n,STAR.max-1)]*c.discount);
   // 3.2.5 the endless forest prices a star past ★5 by a star's own power, so acorns that follow its growth keep buying; 3.4.0 ×1.09 a star
   // (ENDLESS_PAY.starPrice) now that a kill pays only half the growth after endless wave 31; 3.4.2 ×1.12 again, a star's own damage step, so
@@ -75,7 +68,7 @@ const zoneWindow=c=>{
   if (s.mode!=='endless' || s.phase!=='countdown' || w.next==null || builtZoneAt(forestWave(w.next))?.local!==0) return false;
   return (c.zoneSells?.at===w.next && c.zoneSells.gen===s.gen ? c.zoneSells.n : 0)<REFUND.sells;
 };
-const refundFor=(c,t,p)=>c.rules?.v5 ? v5Refund(c,t) : towerIdle(c,t) || zoneWindow(c) ? t.invested+p.paid : Math.floor((t.invested+p.paid)*Math.round(100*PAD.refund)/100);
+const refundFor=(c,t,p)=>towerIdle(c,t) || zoneWindow(c) ? t.invested+p.paid : Math.floor((t.invested+p.paid)*Math.round(100*PAD.refund)/100);
 const canSwap=(c,t)=>t && c.s.hero.swapTowerId===t.id && c.s.hero.padPlotId===t.plotId && t.level===1 && !starUps(t).length;
 const inBuildGrace=(c,t)=>t.level===1 && (t.buildT<PAD.buildGrace-1e-9 || canSwap(c,t));
 // v2.1: `reach` is the plot's range factor (HIGH_GROUND.range on high ground): attack range, trap reach
@@ -163,15 +156,14 @@ export function towerMemory(c,t) {
   }
   const ups = starUps(t);
   if (m.rev !== c.revision || m.level !== t.level || m.stars !== t.stars || m.levelRoll !== t.levelRoll || m.ups !== ups || m.upCount !== ups.length) {
-    m.base = c.rules?.v5 ? v5TowerModel(c,t) : model(c,t.type,t.level,t.branch,t.stars,plotReach(c,t.plotId),towerRolls(t),0,ups.length); m.levelRoll=t.levelRoll; m.rev = c.revision; m.level = t.level; m.stars=t.stars;
+    m.base = model(c,t.type,t.level,t.branch,t.stars,plotReach(c,t.plotId),towerRolls(t),0,ups.length); m.levelRoll=t.levelRoll; m.rev = c.revision; m.level = t.level; m.stars=t.stars;
     m.ups = ups; m.upCount = ups.length;
   }
   return m;
 }
 export function auras(c) {
   for (const t of c.s.towers) {
-    // 5.0.0: 곁의 초소 모두가 아니라 받치는 초소 하나만 빨라진다 (v5.js v5Tick, combat.js actTower).
-    t.cheered = !c.rules?.v5 && dist2(t,c.s.hero) <= c.s.hero.auraR ** 2;
+    t.cheered = dist2(t,c.s.hero) <= c.s.hero.auraR ** 2;
     t.range = towerMemory(c,t).base.range;
   }
 }
@@ -204,19 +196,9 @@ function plotAt(c) {
     const h=c.s.hero, r2=c.foot.nearRadius**2;
     let near=null, best=Infinity;
     for (const p of c.s.plots) {
-      if (!p.open && !p.shut) continue;   // 5.0.0: 바위와 더미가 깔고 있는 터에도 다가설 수 있다
+      if (!p.open) continue;
       const d=(h.x-p.x)**2+(h.z-p.z)**2;
       if (d<=r2 && d<best) { near=p; best=d; }
-    }
-    // 5.1.0: 가만히 선 대장은 받치는 거리(boostReach)만큼 멀어도 그 터에 있는 것이다. 받침 고리가 도는데 초소 띠가 안 뜨는 일이 없게. 받치는 초소가 있으면 그 초소의 터가 먼저다.
-    const wide=c.rules?.v5?.boostReach;
-    if (near || !wide || h.speed>=PAD.still) return near;
-    const held=c.towerById.get(h.boost);
-    if (held) return c.plotById.get(held.plotId);
-    for (const p of c.s.plots) {
-      if (!p.open && !p.shut) continue;
-      const d=(h.x-p.x)**2+(h.z-p.z)**2;
-      if (d<wide*wide && d<best) { near=p; best=d; }
     }
     return near;
   }
@@ -270,7 +252,7 @@ function upgrade(c,t,p,cost) {
   c.emit('upgrade',{ plotId:p.id,towerId:t.id,level:t.level,branch:t.branch,branchId:t.branchId });
   // The roll always happens (replays stay aligned); only damaging towers can keep a star.
   if (random(c)<LUCK.starChance && canStar(c,t,towerMemory(c,t).base)) giveStar(c,t);
-  if (t.level===5 && c.rules?.stars!==false) applySpin(c,t,p,cost,true);
+  if (t.level===5) applySpin(c,t,p,cost,true);
   else bump(t,'invested',cost);
 }
 function star(c,t,p,cost) {
@@ -359,7 +341,7 @@ export function pads(c,autoBuild) {
   h.padDwell = Math.min(PAD.dwell,h.padDwell+DT*rate);
   if (h.padDwell >= PAD.dwell-1e-9) h.padPlotId = pad.id;
   const t = c.towerById.get(pad.towerId);
-  if (pad.shut || (!t && (!autoBuild || h.soldHere)) || h.speed >= PAD.still || c.sellHold === pad.id) { h.armT = 0; return; }
+  if ((!t && (!autoBuild || h.soldHere)) || h.speed >= PAD.still || c.sellHold === pad.id) { h.armT = 0; return; }
   if (h.armT < PAD.arm - 1e-9) {
     h.armT = Math.min(PAD.arm,h.armT+DT);
     if (t || h.armT < PAD.arm - 1e-9) return;
@@ -385,7 +367,7 @@ function lv1Reach(c,p,family) {
 }
 // Length is the best individual route; roads that share a stretch never add its length together.
 const noReach=Object.freeze({lanes:Object.freeze([]),branches:Object.freeze([]),shared:Object.freeze([]),best:null,length:0,unique:0});
-export function plotCoverage(c,p,b) {
+function plotCoverage(c,p,b) {
   if (!p || !b.range) return noReach;
   const open=c.s.openPaths;
   if (c.placementPaths!==open) {
@@ -411,7 +393,6 @@ function towerCovers(c,t,lane) {
 export function options(c,plotId) {
   const p = c.plotById.get(plotId);
   const current=c.towerById.get(p?.towerId), swap=canSwap(c,current);
-  if (c.rules?.v5) return v5Options(c,plotId,swap ? current : null);
   const budget=c.s.money+(swap ? current.invested : 0);
   // v2.1 answers: the threats of the next wave nobody answers yet on a road this card reaches from here.
   // The marker sends the player to a pad for such a threat; the ribbon and the todo line name the card.
@@ -468,18 +449,16 @@ function buildWhileStopped(c,p) {
     if (!s.unlocked.some(f=>s.money>=levelCost(f,1))) return;
     family=recommendedBuild(options(c,p.id),s);
   }
-  if (family && s.unlocked.includes(family) && s.money>=firstCost(c,family)) buildTower(c,p,family,true);
+  if (family && s.unlocked.includes(family) && s.money>=levelCost(family,1)) buildTower(c,p,family,true);
 }
-// 1단 초소의 값. 5.0.0은 같은 종류가 몇 번째인지에 따라 다르다 (v5.js buildCost).
-const firstCost=(c,family,except)=>c.rules?.v5 ? buildCost(c,family,except) : levelCost(family,1);
 function buildTower(c,p,family,swappable,refund=0) {
-  const cost=firstCost(c,family);
+  const cost=levelCost(family,1);
   const tower = { id:newId(c),plotId:p.id,type:family,level:1,stars:0,starUps:[],branch:null,branchId:null,x:p.x,z:p.z,yaw:0,
     targetId:null,fireT:99,beams:[],stunned:0,disabled:0,wakeDwell:0,straw:0,cheered:false,overdrive:0,
-    range:0,targetMode:TOWERS[family].target ?? 'first',dmgDealt:0,kills:0,invested:cost,buildT:0,...(c.rules?.v5 && {form:null,reso:false,lines:0,asleep:false,brace:0,braceBase:null,braceCost:null,notch:0}) };
+    range:0,targetMode:TOWERS[family].target ?? 'first',dmgDealt:0,kills:0,invested:cost,buildT:0 };
   addMoney(c.s,refund-cost); p.towerId=tower.id; p.selectedFamily=undefined; c.s.hero.armT=0;
   c.s.hero.swapTowerId=swappable ? tower.id : undefined;
-  c.s.towers.push(tower); c.towerById.set(tower.id,tower); if (c.rules?.v5) refreshLinks(c); auras(c);
+  c.s.towers.push(tower); c.towerById.set(tower.id,tower); auras(c);
   if (c.nearTowers) clearOfTower(c,p);
   c.emit('build',{plotId:p.id,towerId:tower.id,family});
 }
@@ -490,14 +469,12 @@ function removeTower(c,p,t,refund) {
   let keep=0;
   for (const q of c.s.traps) if (q.owner!==t.id) c.s.traps[keep++]=q;
   c.s.traps.length=keep;
-  if (c.rules?.v5) refreshLinks(c);
   if (t.levelRoll || t.starUps?.length) {c.settleBoard(); c.emit('checkpoint',{kind:'wave'});}
   c.emit('sell',{plotId:p.id,refund});
 }
 export function padCommand(c,cmd) {
   const p = c.plotById.get(cmd.plotId);
   if (!p) return 'badArg';
-  if (p.shut) return 'shut';
   if (!p.open || c.s.hero.padPlotId !== p.id) return 'notOnPad';
   const t = c.towerById.get(p.towerId);
   if (cmd.type==='build' || cmd.type==='select') {
@@ -510,19 +487,17 @@ export function padCommand(c,cmd) {
       p.selectedFamily=family; c.s.hero.soldHere=undefined; return;
     }
     const refund=t?.invested ?? 0;
-    if (c.s.money+refund<firstCost(c,family,t)) return 'money';
+    if (c.s.money+refund<levelCost(family,1)) return 'money';
     if (t) removeTower(c,p,t,refund);
     buildTower(c,p,family,select || cmd.swappable===true,refund); return;
   }
   if (!t) return 'empty';
-  if (c.rules?.sells===false && (cmd.type==='holdSell' || cmd.type==='sell')) return 'locked';
   if (cmd.type === 'holdSell') {
     if (cmd.on !== true) return 'badArg';
     c.sellHold = p.id; c.s.hero.armT = 0;
     return;
   }
   if (cmd.type === 'sell') {
-    if (c.v5?.dark?.sells===false && !(t.level===1 && t.buildT<c.rules.v5.undo)) return 'night';   // 5.0.0 넷째 판의 밤
     const refund = refundFor(c,t,p), w=c.s.wave;
     // 3.7.0: a sale the zone's window paid in full counts against it (a resting tower's never does: it always sells whole).
     if (!towerIdle(c,t) && zoneWindow(c)) c.zoneSells={at:w.next,gen:c.s.gen,n:(c.zoneSells?.at===w.next && c.zoneSells.gen===c.s.gen ? c.zoneSells.n : 0)+1};
@@ -530,7 +505,6 @@ export function padCommand(c,cmd) {
     c.s.hero.soldHere=true; return;
   }
   if (cmd.type === 'upgrade') {
-    if (c.rules?.v5) return 'maxed';
     if (t.level===3 && !t.branch) return 'branch';
     const cost=price(c,t) || starPrice(c,t), due=Math.max(0,cost-p.paid);
     if (!cost) return 'maxed';
@@ -542,7 +516,7 @@ export function padCommand(c,cmd) {
     if (!['first','strong','close','last'].includes(cmd.mode)) return 'badArg';
     t.targetMode = cmd.mode; c.emit('targetMode',{towerId:t.id,mode:cmd.mode}); return;
   }
-  if ((cmd.branch !== 'A' && cmd.branch !== 'B') || c.rules?.v5) return 'badArg';
+  if (cmd.branch !== 'A' && cmd.branch !== 'B') return 'badArg';
   if (t.level !== 3) return 'notLv3';
   if (t.branch) return 'hasBranch';
   const cost=price(c,t), remaining=Math.max(0,cost-p.paid);
@@ -568,7 +542,7 @@ function describe(c,t,b) {
   if (b.ground) parts.push(groundWords(b));
   return { dps,dpsNote:b.beam?'가열 최대':b.bees?'독 최대':t.type==='trap'?'밟을 때':'',utility:parts.join(' · ') };
 }
-export function panelDps(c,family,b) {
+function panelDps(c,family,b) {
   const shots=b.bees || b.shots, rate=Math.min(b.rate,1/DT);
   // Each beam tick delivers a quarter of the heated base. Its unmodified rate is four ticks/s.
   const dps=b.beam ? b.dmg*b.beam.mult*rate/4 : b.dmg*rate*shots;
@@ -593,7 +567,6 @@ export function panelDps(c,family,b) {
   return Math.round(damage*10)/10;
 }
 export function buildPerHundred(c,plotId,family) {
-  if (c.rules?.v5) { const o=v5Options(c,plotId,null).find(row=>row.family===family); return o ? per100(o.expectedDps,o.cost) : 0; }
   const b=model(c,family,1,null,0,plotReach(c,plotId));
   return per100(expectedDps(c,c.plotById.get(plotId),family,b),levelCost(family,1));
 }
@@ -708,13 +681,12 @@ function previewBranch(c,t,key,branch,cost) {
   return row;
 }
 function nextModel(c,t) {
-  return model(c,t.type,t.level+1,t.branch,t.stars,plotReach(c,t.plotId),undefined,t.level===4 && c.rules?.stars!==false ? 1 : 0);
+  return model(c,t.type,t.level+1,t.branch,t.stars,plotReach(c,t.plotId),undefined,t.level===4 ? 1 : 0);
 }
 const dpsGain=(before,after)=>before>0 ? Math.round((after-before)/before*1000)/1000 : null;
 export function towerTag(c,id) {
   const t=c.towerById.get(id);
   if (!t) return null;
-  if (c.rules?.v5) return v5Tag(c,t);
   const p=c.plotById.get(t.plotId), base=towerMemory(c,t).base;
   const branchPending=t.level===3 && !t.branch, nextCost=price(c,t), cost=starPrice(c,t);
   const row={family:t.type,level:t.level,branchPending,nextCost,paid:p.paid,
@@ -730,7 +702,6 @@ export function towerTag(c,id) {
 export function info(c,id) {
   const t = c.towerById.get(id);
   if (!t) return null;
-  if (c.rules?.v5) return v5Info(c,t);
   const f = TOWERS[t.type], p = c.plotById.get(t.plotId), memory=towerMemory(c,t), b = memory.base, nextCost = price(c,t);
   const branch = t.branch ? f.branches[t.branch] : null;
   const choice = t.level === 3 && !branch;

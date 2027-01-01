@@ -5,9 +5,8 @@ import { GRADE, LOOKS } from '../data/winter.js';
 import { setEnamelGlow } from '../art/rig.js';
 import { snowing } from './weather.js';
 import { ZONE_PALETTES, builtZoneAt, winterOmen } from '../data/forest-year.js';
-import { campaignOf, rulesOf } from '../data/campaigns.js';
+import { campaignOf } from '../data/campaigns.js';
 import { springAct } from '../data/spring/chapters.js';
-import { HOURS, HOUR_LOOKS, hourOf } from './v5-hours.js';
 
 // 3.2.0 arc: the world shows the rules that rule. Every omen rule of the stage (its opening omen from the stage's start, its twist from the wave
 // it joins at) has a look in data/winter.js; this blends the looks in over TWIST.blend s when a rule starts and out when it ends, and writes
@@ -27,20 +26,7 @@ const SPRING_LOOKS = Object.freeze({
   'spring:4': ZONE_PALETTES.windmill.look,
   'spring:5': ZONE_PALETTES.windmill.look,
 });
-// The one-stage trial's evening (data/campaigns.js look): colours only.
-const HOARD_LOOKS = Object.freeze({ 'hoard:dusk': Object.freeze({ fog: '#d98a5c', fogAmount: 0.5, density: 1.3, hemi: '#c9a8d8', hemiGround: '#7d5a78', hemiAmount: 0.55, hemiI: 0.8,
-  sun: '#ff9a4e', sunAmount: 0.6, sunI: 0.86, sat: -0.06, dusk: 0.3, lamp: 0.6 }) });
-// 5.0.0 다섯 판의 하늘 (docs/V5.md §3): 갈림목 황금 노을, 능선 맑은 주황, 늪길 안개, 솔밭 푸른 저녁, 곳간 잉걸불 밤. 색과 빛뿐이라 폰도 값이 같다.
-const V5_LOOKS = Object.freeze({
-  'v5:1': Object.freeze({ fog: '#e0a06a', fogAmount: 0.4, sun: '#ffc27a', sunAmount: 0.5, sunI: 1.16, hemi: '#c9b8d8', hemiGround: '#5d4a3c', hemiAmount: 0.4, hemiI: 1.12, sat: -0.16 }),
-  'v5:2': Object.freeze({ fog: '#d9a07c', fogAmount: 0.55, density: 0.8, hemi: '#cdd4ee', hemiGround: '#6b5a58', hemiAmount: 0.55, hemiI: 1.34, sun: '#ffb27a', sunAmount: 0.6, sunI: 1.3, sat: -0.2 }),
-  'v5:3': Object.freeze({ fog: '#93a69a', fogAmount: 0.9, density: 1.9, hemi: '#c2d4c8', hemiGround: '#4d5f54', hemiAmount: 0.7, hemiI: 1.42, sun: '#e8e6c0', sunAmount: 0.7, sunI: 0.72, sat: -0.2, lamp: 0.35 }),
-  'v5:4': Object.freeze({ fog: '#51678a', fogAmount: 0.9, density: 1.3, hemi: '#a9bfe6', hemiGround: '#3f4a66', hemiAmount: 0.7, hemiI: 1.5, sun: '#b9ccff', sunAmount: 0.8, sunI: 0.86, sat: -0.42, lamp: 0.7 }),
-  'v5:5': Object.freeze({ fog: '#4c2f3a', fogAmount: 0.9, density: 1.25, hemi: '#b9b2b4', hemiGround: '#6a4a40', hemiAmount: 0.85, hemiI: 1.55, sun: '#ff8748', sunAmount: 0.7, sunI: 1.25, sat: -0.4, lamp: 1 }),
-  // 밤 판(s.night): 그 판의 색 위에 한 겹 식고 가라앉는다. 길과 동물은 여전히 읽힌다.
-  'v5:night': Object.freeze({ fog: '#26304c', fogAmount: 0.55, hemi: '#9fb2e0', hemiGround: '#39405c', hemiAmount: 0.5, hemiI: 0.92, sun: '#a9bcf2', sunAmount: 0.6, sunI: 0.6, sat: -0.1, lamp: 0.8 }),
-});
-const ALL = Object.freeze({ ...V5_LOOKS, ...HOUR_LOOKS, ...LOOKS, ...HOARD_LOOKS, ...Object.fromEntries(Object.entries(ZONE_PALETTES).map(([id, p]) => ['zone:' + id, p.look])), ...SPRING_LOOKS });
+const ALL = Object.freeze({ ...LOOKS, ...Object.fromEntries(Object.entries(ZONE_PALETTES).map(([id, p]) => ['zone:' + id, p.look])), ...SPRING_LOOKS });
 const IDS = Object.keys(ALL);
 // The look's colours as THREE colours, made once.
 const PREPARED = IDS.map(id => {
@@ -81,12 +67,10 @@ export class Mood {
     this.applied = false;
     // What weather.js (the snow) and ambient.js (the leaves and the lamps) read.
     this.out = { drift: 0, fall: 1, gold: 0, lamp: 0, rich: true, day: 0, dusk: 0 };
-    // 5.2.0 더 버티기: how much of each hour of the climb is up (view/v5-air.js).
-    this.hours = Object.fromEntries(HOURS.map(h => [h.id, 0]));
     this.day = 0;
     this.appliedDay = 0;
     this.anyBefore = false;
-    this.tmp = { fog: new THREE.Color(), sky: new THREE.Color(), hemi: new THREE.Color(), hemiGround: new THREE.Color(), sun: new THREE.Color(), haze: new THREE.Color() };
+    this.tmp = { fog: new THREE.Color(), sky: new THREE.Color(), hemi: new THREE.Color(), hemiGround: new THREE.Color(), sun: new THREE.Color() };
   }
   // Which rules rule now: the stage's opening omen from its start, its twist once the wave it joins at has begun (data/omens.js twistPhase, from the wave record).
   target(s) {
@@ -99,21 +83,12 @@ export class Mood {
       return;
     }
     if (s.mode !== 'story') return;
-    if (s.run?.campaign === 'v5') {
-      const key = 'v5:' + (s.stage5 ?? 1); if (key in goal) goal[key] = 1; if (s.night) goal['v5:night'] = 1;
-      // 5.2.0 더 버티기: the hour of the climb over the stage's own sky (view/v5-hours.js); the day breaks on a night board too.
-      const hour = hourOf(s);
-      if (hour) { goal['climb:' + hour] = 1; if (s.night && hour === 'dawn') goal['v5:night'] = 0.3; }
-      return;
-    }
     // 3.8.0 봄숲: a 2부 stage blends its act's look ('spring:<act>', once a look by that key is in ALL) and never reads a 1부 omen row.
     if (campaignOf(s) === 'spring') {
       const key = 'spring:' + springAct(s.chapter).id;
       if (key in goal) goal[key] = 1;
       return;
     }
-    const look = rulesOf(s).look;
-    if (look in goal) { goal[look] = 1; return; }
     const ch = CHAPTERS[s.chapter - 1];
     if (!ch?.omen || !OMENS[ch.omen]) return;
     for (const rule of OMENS[ch.omen].rules) if (rule in goal) goal[rule] = 1;
@@ -131,7 +106,6 @@ export class Mood {
       if (Math.abs(w - this.goal[id]) < EPS) this.weight[id] = this.goal[id];
       if (this.weight[id] > 0) any = true;
     }
-    for (const h of HOURS) this.hours[h.id] = this.weight['climb:' + h.id];
     this.out.rich = !this.stage.economy;
     // The day glides toward the wave's hour (a saved stage takes it whole on the first frame).
     const goal = dayOf(s);
@@ -175,16 +149,12 @@ export class Mood {
       density *= 1 + DAY.density * w; hemiI *= 1 - (1 - DAY.hemiI) * w; sunI *= 1 - (1 - DAY.sunI) * w;
       sat += 0.03 * w;
     }
-    // 5.0.0: the ground is dark on its own now, so a night keeps enough light to read the animals by.
-    hemiI = Math.max(hemiI, 0.74); sunI = Math.max(sunI, 0.46);
     // The overview looks from far away: a thicker fog would blank the map, so the fog rules weigh a third as much there.
-    if (this.overview) density = 0.45 + (density - 1) * 0.35;
+    if (this.overview) density = 1 + (density - 1) * 0.35;
     scene.fog.color.copy(t.fog); scene.fog.density = b.density * density; scene.background.copy(t.sky);
     lights.hemi.color.copy(t.hemi); lights.hemi.groundColor.copy(t.hemiGround); lights.hemi.intensity = b.hemiI * hemiI;
     lights.sun.color.copy(t.sun); lights.sun.intensity = b.sunI * sunI;
     if (post?.grade) post.grade.saturation = GRADE.saturation + sat;
-    // The haze over the far end of the field is the air's own colour, thicker in a fog.
-    if (post?.haze) { const h = t.haze.copy(t.fog).convertLinearToSRGB(); post.haze.set(h.r, h.g, h.b, this.overview ? 0.08 : Math.min(0.42, 0.14 + 0.05 * density)); }
     // The ground shader: an icy road, a frosty sheen, a cold grey, a violet dusk, a thawed road (the snow thins with it).
     u.moodA.value.set(Math.min(1, ice), Math.min(1, frost), Math.min(1, grey), Math.min(1, dusk));
     u.moodB.value.set(Math.min(1, thaw), Math.min(1, green));

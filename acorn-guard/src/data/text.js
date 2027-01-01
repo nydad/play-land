@@ -347,7 +347,7 @@ export const SPRING_TEXT = Object.freeze({
   replaceTitle: '기다리는 판을 지울까요?',
   replaceBody: n => '봄숲 ' + n + ' 판이 사라져요 · 다음 업데이트에서 못 이어요',
   replaceResume: '봄숲 이야기를 새로 시작할까요?',
-  winter: '지난 이야기 · 겨울 곳간', winterName: '겨울 곳간',
+  winter: '지난 이야기 · 겨울 곳간',
   endlessLocked: '1부나 2부를 끝까지 깨면 열려요',
   // The story cards at the first 2부 start (shown once): the three, the veteran's (a 1부 total on this device), then act 1's.
   cards: Object.freeze(['긴 겨울잠이 끝났어요. 몸이 굳어서 기술을 다시 익혀요.', '눈이 녹으면서 숲 모양이 바뀌었어요.', '깨어난 숲 친구들이 배가 고파요! 곳간을 지켜요.']),

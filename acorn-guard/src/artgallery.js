@@ -3,11 +3,9 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer,RenderPass,EffectPass,Effect,EffectAttribute,BloomEffect,ToneMappingEffect,ToneMappingMode,SMAAEffect } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
-import './view/shading.js';
 import * as art from './art/index.js';
-import { EVOLVED_FAMILIES,EVOLVED_FORMS } from './art/evolved-table.js';
 
-const sections={hero:'수비대장',enemies:'숲 친구',bosses:'우두머리',towers:'초소',evolved:'진화 초소',barn:'곳간과 보급',props:'마을 풍경',projectiles:'탄과 도토리'};
+const sections={hero:'수비대장',enemies:'숲 친구',bosses:'우두머리',towers:'초소',barn:'곳간과 보급',props:'마을 풍경',projectiles:'탄과 도토리'};
 // 3.5.0 다섯 손님 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): the guests, the beetle's snowball and the frog's throat sac (art/enemies.js).
 const enemies={mouse:'들쥐',weasel:'족제비',ant:'개미',soldierAnt:'전투개미',snail:'달팽이',snail_cracked:'깨진 달팽이',raccoon:'너구리',mole:'두더지',mound:'흙더미',crow:'까마귀',caterpillar:'애벌레',butterfly:'나비',glider:'날다람쥐',glider_spread:'활공하는 날다람쥐',beetle:'장수풍뎅이',hedgehog:'고슴도치',hedgehog_ball:'구른 고슴도치',ladybug:'무당벌레',toad:'황금 두꺼비',hare:'산토끼',skunk:'스컹크',bat:'박쥐',bat_down:'박쥐 (날개 내림)',dungBeetle:'쇠똥구리',snowball:'쇠똥구리 눈덩이',worm:'지렁이',waterDeer:'고라니',badger:'오소리',treeFrog:'청개구리',frogSac:'청개구리 울음주머니',swallow:'제비',otter:'수달',bootsPickup:'물장화',featherPickup:'깃털 어깨받이'};
 const bosses={boar:'멧돼지 대장',moleking:'두더지 왕',crowking:'까마귀 왕',kingbeetle:'대왕 풍뎅이',bear:'대왕 곰',antking:'개미왕',frostfox:'서리 여우',owl:'수리부엉이',hedgeking:'고슴도치 대왕',eagle:'독수리 대장',otterking:'수달 대장'};
@@ -16,8 +14,6 @@ Object.assign(enemies,{salamander:'도롱뇽',basketPickup:'꽃 바구니'});Obj
 // 4.0.0 풍차 언덕: the turtle (and in its shell), the pinwheel the stag leaves, and 큰뿔 사슴.
 Object.assign(enemies,{turtle:'거북',turtle_shell:'거북 (껍데기)',pinwheelPickup:'바람개비'});Object.assign(bosses,{stag:'큰뿔 사슴'});
 const towers={sling:['솔방울 새총','저격 망루','연발 새총'],cannon:['밤송이 대포','박격포','가시 폭탄'],fountain:['옹달샘 분수','얼음 샘','물대포'],hive:['꿀벌집','여왕벌','말벌'],shroom:['번개 버섯','천둥 버섯','감전 버섯'],mirror:['햇살 거울','돋보기','프리즘'],trap:['낙엽 덫','뒤집기 덫','줄줄이 덫'],dandelion:['민들레 홀씨포','솜털 폭죽','홀씨 그물'],scarecrow:['짚 허수아비','큰 허수아비','풍경 허수아비']};
-// 5.0.0 진화 초소 (docs/V5.md §2): a row a family, 1단 then each branch and its finale.
-const forms={longbow:'장궁',lance:'관통궁',repeater:'연노',gale:'폭풍노',mortar:'박격포',siege:'공성포',scatter:'산탄포',shrapnel:'파편포',flip:'전도 덫',upend:'전복 함정',carpet:'연쇄 덫',mineline:'지뢰선',frost:'서리샘',glacier:'빙결지',torrent:'격류',surge:'해일',queen:'여왕벌집',legion:'벌떼 군단',hornet:'말벌집',venom:'치명독',storm:'뇌우',skybolt:'낙뢰',coil:'전하',overload:'과전류',lens:'집광경',sunlance:'태양창',prism:'분광경',spectrum:'칠색광',skyburst:'천공포',petalfall:'낙화',net:'포획망',dragnet:'천라망',sentinel:'파수상',twin:'분신상',chime:'풍경',belfry:'종루'};
 const props={mapleOrange:'주황 단풍',mapleRed:'빨강 단풍',mapleYellow:'노랑 단풍',pine:'소나무',bush:'덤불',rock:'바위',mushroom:'작은 버섯',bigMushroom:'키 큰 버섯',leafPile:'낙엽 더미',fence:'나무 울타리',hut:'다람쥐 오두막',windmill:'풍차',flowers:'들꽃',lantern:'축제 등불',bunting:'축제 깃발',stump:'그루터기',log:'통나무',burrow:'뿌리 굴 (1단계)',grownBurrow:'쌍굴 (2단계)',grownBurrow3:'뼈 굴 (3단계)',burrowSkull:'굴 해골 (3단계)',grownBurrow4:'가시 뿌리 굴 (4단계)',burrowFlagN:'굴 깃발 북 (4단계)',burrowFlagE:'굴 깃발 동',burrowFlagW:'굴 깃발 서',burrowFlagS:'굴 깃발 남',grownBurrow5:'뿔 토템 굴 (5단계)',burrowTotem:'뿔 토템 (5단계)',barricade:'숲 울타리',stage:'축제 무대',cloudPuff:'구름'};
 const items={pinecone:'솔방울',boomerang:'도토리 부메랑',boomerang2:'도토리 부메랑 (Lv15)',boomerang3:'도토리 부메랑 (Lv25)',rapid:'연발 솔방울',sniper:'도토리 화살',chestnut:'밤송이',mortar:'큰 밤송이',spike:'밤 가시',jet:'물방울',bee:'꿀벌',hornet:'말벌',trap:'낙엽 덫',trapFlip:'뒤집기 덫',trapCarpet:'줄줄이 덫',leafBundle:'낙엽 뭉치',ultCone:'폭격 솔방울',acornCoin:'도토리',goldCoin:'황금 도토리',puff:'홀씨',fluff:'솜털 홀씨',seednet:'끈끈 홀씨',straw:'지푸라기'};
 const heroLooks=['Lv.1 투구','Lv.5 훈장','Lv.10 갑옷','Lv.15 망토','Lv.20 왕관','Lv.25 털망토','Lv.29 황금 왕관'];
@@ -33,14 +29,14 @@ controls.enableDamping=true; controls.minZoom=.32;controls.maxZoom=7;controls.ma
 const pmrem=new THREE.PMREMGenerator(renderer), studio=new RoomEnvironment();
 scene.environment=pmrem.fromScene(studio,.035).texture;scene.environmentIntensity=.27;
 studio.dispose();pmrem.dispose();
-scene.add(new THREE.HemisphereLight('#a9c0ff','#4a3f6b',1.12));
-const sun=new THREE.DirectionalLight('#ffd092',3.15);
+scene.add(new THREE.HemisphereLight('#fff9ed','#e2dced',1.68));
+const sun=new THREE.DirectionalLight('#fff3dc',2.25);
 sun.position.set(-12,18,7);scene.add(sun,sun.target);
 sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
 sun.shadow.normalBias=.015;sun.shadow.bias=-.00022;sun.shadow.radius=3;
-const fill=new THREE.DirectionalLight('#e0edff',.35);fill.position.set(5,7,-9);scene.add(fill);
+const fill=new THREE.DirectionalLight('#e0edff',.64);fill.position.set(5,7,-9);scene.add(fill);
 const floor=new THREE.PlaneGeometry(150,150,70,70).rotateX(-Math.PI/2);
-const floorColors=[],base=new THREE.Color('#5b6a34'), tint=new THREE.Color();
+const floorColors=[],base=new THREE.Color('#9fb364'), tint=new THREE.Color();
 for(let i=0;i<floor.attributes.position.count;i++){
   const x=floor.attributes.position.getX(i),z=floor.attributes.position.getZ(i);
   tint.copy(base).multiplyScalar(.97+.035*Math.sin(x*1.22+z)*Math.cos(z*.7)+.016*Math.sin(z*3+x));
@@ -158,12 +154,6 @@ function pageFor(id) {
         });
       }
     }
-  } else if(section==='evolved'){
-    Object.assign(page,{cols:10,dx:3.3,pitch:.62});
-    for(const family of EVOLVED_FAMILIES) for(const [form,level] of [[null,1],...Object.keys(EVOLVED_FORMS).filter(id=>EVOLVED_FORMS[id].family===family).map(id=>[id,EVOLVED_FORMS[id].level])])
-      add(art.makeEvolved(family,form,level,!!batches),form?forms[form]:towers[family][0],1,{},-.32,(state,t)=>{
-        state.fireT=t%2.3;state.yaw=Math.sin(t*.48)*.23;state.evolveT=level>1?t%9:Infinity;
-      });
   } else if(section==='barn'){
     Object.assign(page,{cols:2,dx:4.3,dz:4.7,pitch:.40});
     add(art.makeBarn(),'도토리 곳간',.78,{},-.41);
@@ -256,14 +246,14 @@ function select(id,historyEntry=false) {
   if(active)scene.remove(active.root);
   if(batches) for(const record of records) batches.remove(record);
   active=pageFor(id);
-  if(batches && ['towers','evolved','bosses','hero','barn'].includes(section)){
+  if(batches && ['towers','bosses','hero','barn'].includes(section)){
     records=active.entries.map(({wrapper},i)=>batches.attach({root:wrapper},id+'/'+i));
   } else {
     records=[];
     scene.add(active.root);
   }
   labelLayer.replaceChildren(...active.entries.map(e=>e.el));
-  labelLayer.classList.toggle('dense',id==='towers'||id==='evolved'||id==='props');
+  labelLayer.classList.toggle('dense',id==='towers'||id==='props');
   labelLayer.classList.toggle('overview',id==='towers');
   const nav=$('nav'),filters=$('#filters');
   nav.replaceChildren();filters.replaceChildren();
@@ -281,7 +271,7 @@ function select(id,historyEntry=false) {
 addEventListener('keydown',e=>{
   const keys=Object.keys(sections),i=keys.indexOf(section);
   if(e.altKey||e.ctrlKey||e.metaKey)return;
-  if(/^[1-8]$/.test(e.key))select(keys[Number(e.key)-1],true);
+  if(/^[1-7]$/.test(e.key))select(keys[Number(e.key)-1],true);
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();select(keys[(i+(e.key==='ArrowRight'?1:-1)+keys.length)%keys.length],true);}
 });
 addEventListener('popstate',()=>select(new URLSearchParams(location.search).get('shot')));

@@ -1,27 +1,9 @@
 import { instance,pack } from './rig.js';
 import { PAL as P } from './palette.js';
-import { group,joint,oval,rod,cyl,profile,hoop,sweep,sides,TAU,bake,MAT } from './geo.js';
+import { group,joint,oval,rod,cyl,profile,hoop,eyes,sweep,sides,TAU,bake,MAT } from './geo.js';
 import { ear,stamp,cutout,crown,sack,acorn } from './details.js';
 import { crowWing,horn } from './enemies.js';
 
-// 5.0.0 a leader's one accent: two ember eyes burning in dark sockets under a heavy brow (they glow by the enamel's own emission, no light and no draw).
-function ember(head,x,y,z,r,gleam=true,angle=.3) {
-  for(const s of sides){
-    const eye=group(head,s*x,y,z);
-    eye.rotation.set(0,s*angle,s*.30);
-    oval(eye,'#1d1519',0,0,0,r*1.15,r*.86,r*.42,10,6);
-    oval(eye,'#ff6a26',-s*r*.06,-r*.08,r*.30,r*.66,r*.36,r*.24,8,5,MAT.litNut);
-    oval(eye,'#2b1e22',0,r*.66,r*.22,r*1.42,r*.40,r*.44,8,5);
-  }
-}
-// ... and a broken outline: a ridge of uneven, snapped spikes along the back, each [y, z, length, lean back, sideways].
-function ridge(body,color,spikes,width=.13) {
-  for(const [y,z,h,lean,side=0] of spikes){
-    const spike=group(body,side*.5,y,z);
-    spike.rotation.set(-lean,0,-side*.9);
-    cutout(spike,color,[[-width,0],[width,0],[width*.62,h*.55],[width*.16,h],[-width*.05,h*.72],[-width*.55,h*.62]],width*.62);
-  }
-}
 function legs(body,parts,x,y,zs,r,c,paw) {
   zs.forEach((z,index)=>{
     for(const s of sides){
@@ -40,15 +22,14 @@ function jaw(head,parts,y,z,w) {
   parts.jaw=mouth;
 }
 function boar(body,parts) {
-  const fur='#7c4e3c';
-  ridge(body,'#3a2a2c',[[1.72,.42,.50,.35],[1.86,.12,.62,.5,.12],[1.80,-.18,.36,.6,-.14],[1.78,-.44,.58,.75,.08],[1.58,-.76,.34,.9,-.1]],.19);
+  const fur='#9f654a';
   oval(body,fur,0,1.08,-.155,.81,.77,1.12,16,10);
   const head=joint(body,'head',0,1.38,.60);
   oval(head,fur,0,.041,.175,.678,.617,.557,16,10);
   const neck=group(body,0,1.37,.445);
   neck.rotation.x=.32;
-  oval(neck,'#7d2a2c',0,0,0,.738,.65,.24,14,8);
-  const bib=cutout(neck,'#8f3331',[[-.55,.18],[.51,.13],[.35,-.4],[.03,-.71],[-.37,-.41]],.145);
+  oval(neck,P.ruby,0,0,0,.738,.65,.24,14,8);
+  const bib=cutout(neck,'#d8524c',[[-.55,.18],[.51,.13],[.35,-.4],[.03,-.71],[-.37,-.41]],.145);
   bib.position.set(0,-.195,.35);
   for(const s of sides){
     ear(head,s*.435,.39,.04,.25,fur).rotation.z=-s*.74;
@@ -56,7 +37,7 @@ function boar(body,parts) {
     const brow=oval(head,'#754839',s*.286,.238,.608,.145,.045,.052);
     brow.rotation.z=s*.19;
   }
-  ember(head,.259,.137,.643,.099);
+  eyes(head,.259,.137,.643,.099);
   jaw(head,parts,-.233,.41,.28);
   oval(head,'#d39580',0,-.102,.644,.326,.217,.216);
   for(const s of sides) stamp(head,'#81524d',s*.126,-.074,.841,.061,.089,s*.21);
@@ -69,15 +50,14 @@ function boar(body,parts) {
   parts.head=head;
 }
 function moleking(body,parts) {
-  const fur='#544a5a';
-  ridge(body,'#2f2936',[[1.70,-.52,.44,.8],[1.36,-.70,.52,1.0,.14],[1.02,-.74,.36,1.2,-.12]],.17);
+  const fur='#655868';
   oval(body,fur,0,1.08,-.12,.82,.93,.66,16,10);
   oval(body,'#aa9291',0,.98,.403,.60,.62,.28);
   const head=joint(body,'head',0,1.78,.054);
   oval(head,fur,0,-.02,.026,.70,.574,.54,16,9);
   oval(head,'#baa1a3',0,-.208,.441,.402,.26,.242);
   oval(head,P.cheek,0,-.14,.643,.202,.14,.125);
-  ember(head,.273,.036,.504,.087);
+  eyes(head,.273,.036,.504,.087);
   const hat=group(head,0,.223,-.014);
   profile(hat,'#e3a850',0,0,0,[[0,-.055],[.66,-.055],[.717,-.017],[.714,.056],[.611,.087],[.593,.21],[.49,.353],[.266,.417],[0,.426]],16,MAT.metal);
   cyl(hat,P.barkDark,0,.11,0,.613,.65,.096,16);
@@ -95,8 +75,7 @@ function moleking(body,parts) {
   parts.head=head;
 }
 function crowking(body,parts) {
-  const navy='#2f3450';
-  ridge(body,'#1f2237',[[1.72,-.40,.50,1.0,.2],[1.70,-.42,.36,1.0,-.24],[1.40,-.62,.60,1.25]],.16);
+  const navy='#393c58';
   oval(body,navy,0,1.24,-.064,.67,.791,.72,14,9);
   const cape=profile(body,'#70519b',0,.58,-.18,[[.71,0],[.81,.16],[.658,.64],[.493,1.12],[.44,1.19]],16);
   cape.scale.z=1.01;
@@ -108,7 +87,7 @@ function crowking(body,parts) {
   for(const s of sides){
     stamp(head,P.cream,s*.255,.079,.453,.145,.151,s*.48);
   }
-  ember(head,.25,.087,.481,.086);
+  eyes(head,.25,.087,.481,.086);
   sweep(head,P.honey,[[0,-.044,.376,.239,.119],[0,-.049,.58,.235,.128],[0,-.111,.816,.108,.079],[0,-.18,.91,.012,.014]],9);
   crown(head,0,.458,-.022,.34).rotation.z=-.096;
   for(const s of sides){
@@ -167,7 +146,7 @@ function kingbeetle(body,parts) {
   crest.scale.x*=.63;
   crown(head,0,1.04,1.34,.205).rotation.x=-.12;
   for(const s of sides) stamp(head,P.cream,s*.355,.135,.344,.126,.134,s*.72);
-  ember(head,.363,.14,.373,.078);
+  eyes(head,.363,.14,.373,.078);
   for(let i=0;i<3;i++) for(const s of sides){
     const limb=joint(body,'foot'+i+(s<0?'R':'L'),s*.50,.79,.43-i*.48);
     sweep(limb,'#394158',[[0,0,0,.113,.105],[s*.28,-.14,-.073,.119,.109],[s*.49,-.67,.02,.07,.059],[s*.565,-.77,.16,.024,.024]],7,[0,0,1]);
@@ -176,10 +155,9 @@ function kingbeetle(body,parts) {
   parts.head=head;
 }
 function bear(body,parts) {
-  const fur='#7f5140';
-  ridge(body,'#3f2c2a',[[2.02,-.42,.46,.7,.16],[2.0,-.44,.34,.7,-.18],[1.66,-.62,.56,.95],[1.26,-.70,.38,1.15,.1]],.19);
+  const fur='#a66c4c';
   oval(body,fur,0,1.26,-.063,.909,1.031,.72,18,11);
-  oval(body,'#b98a63',0,1.19,.449,.681,.735,.357,16,9);
+  oval(body,'#e4b483',0,1.19,.449,.681,.735,.357,16,9);
   const head=joint(body,'head',0,2.25,.09);
   oval(head,fur,0,.005,0,.749,.609,.58,16,10);
   for(const s of sides){
@@ -191,12 +169,12 @@ function bear(body,parts) {
   jaw(head,parts,-.226,.312,.281);
   oval(head,'#edc399',0,-.151,.452,.359,.223,.235);
   oval(head,P.barkDark,0,-.066,.665,.134,.087,.072);
-  ember(head,.278,.073,.523,.08);
+  eyes(head,.278,.073,.523,.08);
   const cap=group(head,-.012,.43,-.048);
   cap.rotation.z=.10;
-  sweep(cap,'#3b3f52',[[0,0,0,.609,.478],[.016,.145,-.022,.54,.416],[.10,.263,-.051,.449,.356,'#9a8a72'],[.16,.337,-.057,.40,.310,'#9a8a72'],[.263,.413,-.063,.339,.259,'#474c62'],[.405,.444,-.068,.267,.196],[.526,.41,-.047,.192,.14,'#9a8a72'],[.60,.369,-.03,.15,.113,'#9a8a72'],[.699,.289,0,.11,.093,'#474c62'],[.761,.133,.042,.025,.025]],14,[0,0,1]);
-  oval(cap,'#9a8a72',0,.004,0,.629,.095,.497,16,6);
-  oval(cap,'#a99a80',.755,.112,.044,.11,.11,.11);
+  sweep(cap,'#487fb8',[[0,0,0,.609,.478],[.016,.145,-.022,.54,.416],[.10,.263,-.051,.449,.356,P.cream],[.16,.337,-.057,.40,.310,P.cream],[.263,.413,-.063,.339,.259,'#558ac2'],[.405,.444,-.068,.267,.196],[.526,.41,-.047,.192,.14,P.cream],[.60,.369,-.03,.15,.113,P.cream],[.699,.289,0,.11,.093,'#558ac2'],[.761,.133,.042,.025,.025]],14,[0,0,1]);
+  oval(cap,P.cream,0,.004,0,.629,.095,.497,16,6);
+  oval(cap,P.white,.755,.112,.044,.145,.145,.145);
   for(const s of sides){
     const arm=joint(body,'arm'+(s<0?'R':'L'),s*.694,1.80,.02);
     oval(arm,fur,s*.105,-.34,.022,.259,.47,.272);
@@ -221,9 +199,8 @@ function antking(body,parts) {
   const head=joint(body,'head',0,1.34,.74);
   oval(head,red,0,0,.1,.54,.5,.56,14,9);
   oval(head,'#7d2425',0,-.2,.5,.34,.18,.22,10,6);
-  ember(head,.33,.12,.45,.105,true,.55);
+  eyes(head,.33,.12,.45,.105,true,.55);
   for(const s of sides) sweep(head,'#d9a39a',[[s*.2,.34,.28,.045,.045],[s*.34,.78,.52,.04,.04],[s*.5,1.04,.92,.035,.035],[s*.6,1.0,1.28,.028,.028]],6);
-  ridge(body,'#4a1b1e',[[1.70,-1.10,.44,.45,.14],[1.80,-1.42,.66,.6],[1.74,-1.78,.38,.75,-.16],[1.60,-2.08,.54,.95,.1]],.17);
   const crown_=crown(head,0,.52,-.02,.32);
   crown_.rotation.z=.1;
   const mouth=joint(head,'jaw',0,-.14,.5);
@@ -252,7 +229,7 @@ function frostfox(body,parts) {
     oval(head,'#f4f8fb',s*.27,-.08,.2,.14,.1,.16,8,5);
     oval(head,'#6d7c8f',s*.17,.08,.3,.15,.07,.07,8,5).rotation.z=s*.4;
   }
-  ember(head,.17,.07,.32,.06,true,.45);
+  eyes(head,.17,.07,.32,.06,true,.45);
   for(let i=0;i<7;i++){
     const a=-1.5+i*.5, shard=cutout(body,'#9fe9ff',[[-.1,0],[.1,0],[.025,.46+.06*(i%3)]],.045,MAT.spark);
     shard.position.set(Math.sin(a)*.14,1.5-Math.abs(a)*.08,.55-i*.2);
@@ -281,7 +258,7 @@ function owl(body,parts) {
     oval(head,'#e9eaec',s*.31,-.01,.34,.31,.32,.12,12,8);
     oval(head,'#f6bd33',s*.31,.0,.43,.19,.2,.06,12,8);
     oval(head,P.eye,s*.31,.0,.475,.1,.115,.04,10,6);
-    oval(head,'#4c525e',s*.32,.17,.42,.30,.085,.13,10,5).rotation.z=s*.34;
+    oval(head,P.white,s*.27,.07,.5,.04,.045,.025,6,4);
     sweep(head,slate,[[s*.4,.46,.0,.07,.06],[s*.5,.68,-.03,.1,.07],[s*.54,.98,-.07,.05,.045],[s*.54,1.07,-.08,.01,.01]],6);
   }
   sweep(head,'#f0b845',[[0,-.1,.5,.09,.06],[0,-.16,.62,.075,.06],[0,-.27,.7,.045,.04],[0,-.39,.66,.012,.012]],7);
@@ -321,7 +298,7 @@ function hedgeking(body,parts) {
   sweep(head,belly,[[0,-.08,.25,.28,.22],[0,-.1,.55,.2,.16],[0,-.1,.82,.1,.08]],8);
   oval(head,'#ee8fae',0,-.08,.88,.085,.07,.075,8,5);
   for(const s of sides) ear(head,s*.3,.3,-.04,.16,'#6e523f').rotation.z=-s*.5;
-  ember(head,.22,.09,.32,.062,true,.4);
+  eyes(head,.22,.09,.32,.062,true,.4);
   const band=group(head,0,.36,-.02);
   hoop(band,P.gold,0,0,0,.34,.05);
   for(let i=0;i<7;i++){
@@ -383,7 +360,7 @@ function otterking(body,parts) {
     for(let i=0;i<3;i++) rod(head,white,[s*.18,-.1+.05*i,.52],[s*.74,.0+.12*i,.4-.06*i],.026,.008,4);
   }
   sweep(head,white,[[0,.3,.2,.2,.06],[0,.42,.06,.15,.05],[0,.48,-.12,.05,.02]],8,[1,0,0]);
-  ember(head,.22,.12,.4,.075);
+  eyes(head,.22,.12,.4,.075);
   jaw(head,parts,-.2,.36,.22);
   crown(head,0,.44,-.08,.26).rotation.z=-.06;
   // The pebble necklace: grey-blue river stones on a cord round the neck.
@@ -438,7 +415,7 @@ function stag(body,parts) {
   oval(head,fur,0,0,0,.24,.24,.28,10,6);
   sweep(head,fur,[[0,-.04,.14,.18,.16],[0,-.1,.4,.12,.1]],8);
   oval(head,'#2a1a14',0,-.1,.5,.07,.06,.05,6,3);
-  ember(head,.15,.06,.2,.05);
+  eyes(head,.15,.06,.2,.05);
   for(const s of sides){
     ear(head,s*.22,.14,-.06,.16,fur).rotation.z=-s*1.1;
     // The antler: a beam up and out, three tines forward and up off it.

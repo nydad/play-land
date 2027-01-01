@@ -20,15 +20,6 @@ export const MAT = {
   cloth: standard({ side: THREE.DoubleSide, roughness: .9 }),
 };
 MAT.cloth.userData.cloth = true;
-// 5.0.0 진화 초소 (art/evolved.js): hewn stone, forged iron, and one glow for each family. rig.js gives each a texel of the same shared strip,
-// so they cost no material and no draw of their own.
-export const FORGE = {
-  stone: standard({ roughness: .96 }), iron: standard({ metalness: .5, roughness: .4 }), gloss: standard({ roughness: .22 }),
-};
-export const GLOW = Object.fromEntries(Object.entries({
-  sling: '#3fa9ff', cannon: '#ff4d14', trap: '#24d96b', fountain: '#4fd8f2', hive: '#ff9812', shroom: '#a45cff',
-  mirror: '#ffcb45', dandelion: '#ffe9ae', scarecrow: '#ffb14d',
-}).map(([family, emissive]) => [family, standard({ emissive, emissiveIntensity: 1.35, roughness: .5 })]));
 const tint = new THREE.Color();
 const temp = new THREE.Vector3();
 const up = new THREE.Vector3(0, 1, 0);

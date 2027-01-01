@@ -130,7 +130,3 @@ npm run apk                   # vite build → cap sync android → gradlew asse
 ### play land 앱(허브 APK)
 
 허브와 두 게임을 함께 담은 앱(앱 ID `io.github.nydad.playland`, 이름 'play land', `hub/android/`)이다. 이 게임은 사이트용 빌드(`PLAY_LAND_SITE=1`)가 들어가서 제목 화면과 멈춤 메뉴에 `← play land`가 있다. 만드는 법(`cd hub && npm run apk` → `hub/apk/play-land.apk`), 서명 확인, 앱용 웹 파일(`app-dist/`), 뒤로 가기 버튼, 검사(`npm run test:app`)는 저장소 맨 위 [README](../../README.md)의 '안드로이드 앱(play land APK)'에 있다.
-
-## 5.0.0 웹 배포 (2026-12-31)
-
-GitHub Pages만 올렸다(gh-pages 435b830e). APK와 Firebase는 4.0.0 그대로다. `main`의 허브에 이 가지의 `acorn-guard/`를 얹고 [hub-5.0.0.patch](hub-5.0.0.patch)를 적용한 뒤 `hub/scripts/deploy-pages.sh --acorn-guard <판> "<요약>"`으로 올린다. 다른 게임과 APK는 공개된 그대로 둔다. 허브 검사는 미리 깔린 브라우저를 쓰려면 `AG_CHROMIUM=/opt/pw-browsers/chromium`을 준다.

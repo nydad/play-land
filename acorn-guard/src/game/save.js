@@ -16,7 +16,7 @@ const noticeKey = 'acorn-guard-rules-' + RULES_VERSION + '-notice';
 const transition = '새 버전이라 이전 진행은 이어갈 수 없어요. 기록은 그대로 남아 있어요';
 // A slot ('story', 'endless' or 'spring') names a run's storage: slotOf(state) is the one a running state writes.
 const slotKey = slot => slot === 'endless' ? ENDLESS : slot === 'spring' ? SPRING : STORY;
-export const slotOf = state => state.mode === 'endless' ? 'endless' : ['spring', 'v5'].includes(campaignOf(state)) ? campaignOf(state) : 'story';
+export const slotOf = state => state.mode === 'endless' ? 'endless' : campaignOf(state) === 'spring' ? 'spring' : 'story';
 
 // 3.8.0: a 2부 save a later update wrote (sim/checkpoint.js readSave: newerSave) is kept as it is and read as {newer, next}: the stage it waits for.
 function newerOf(save) {
@@ -53,8 +53,7 @@ function leaseOf(storage) {
 // One detached row per mode and record group, even across restarts.
 // 3.7.0: the admin's deep-forest board (main.js adminBoard, run.admin) keeps its slot like any run but writes no record: null, no row.
 function mergeRecord(records, state, archive) {
-  // 5.0.0 본편은 여기에 아무것도 남기지 않는다: 진행은 제 칸에 산다 (game/v5-progress.js).
-  if (state.run.admin || campaignOf(state) === 'v5') return null;
+  if (state.run.admin) return null;
   const { mode, phase, t, run, stats, endless } = state;
   // 3.8.0: and per campaign (2부's row goes to its own record, share.js remember).
   const key = [mode, run.campaign ?? 'winter', run.assisted ? 'assisted' : 'fair'].join('/');
@@ -125,7 +124,6 @@ export function createSaveStore({ disabled, toast, onChange, titleVisible, prese
 
   function setRunning(on, mode = 'story') {
     if (disabled) return;
-    if (on && mode === 'v5') on = false;   // 5.0.0 본편은 판 중간을 저장하지 않는다
     if (on) {
       active = prepared?.mode === mode ? prepared : latest.get(mode) ?? newSlot(mode, undefined);
       active.starting = !active.blocked;

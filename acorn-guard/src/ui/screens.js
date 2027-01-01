@@ -13,7 +13,7 @@ import {retryGiftFor,tablesFor,v6Of} from '../data/v6/index.js';
 import {feverNotice,feverFill} from './luck.js';
 import {lossRows,lossTip} from './loss.js';
 // feel
-import {lossLines,resultLine,resultTiles,resultTitle} from './result.js';
+import {closeLine,lossLines,resultLine,resultTiles,resultTitle} from './result.js';
 // combine
 import {COMBINE_TEXT} from '../data/text.js';
 import {briefCounter,chapterBrief,counterLine,endlessBrief,hillRange,roadNames,siteLine,tierColor} from './briefing.js';
@@ -1041,7 +1041,11 @@ export function makeScreens(overlay, game, api) {
       if(clearHold>0 && (clearHold-=dt)>0) return;
       celebrationLeft=Math.max(0,celebrationLeft-dt);
       if(celebrationLeft>0) {
-        if(screen!=='celebration') {open('celebration','스테이지 '+s.chapter+' 클리어!');focus();}
+        if(screen!=='celebration') {
+          // feel: a leader that walked in: '아슬아슬했어요' and how little was missing, no fanfare.
+          const ctx={final:false,detail:chapterDetail},close=v6Of(s) ? closeLine(s,ctx) : '';
+          open('celebration',(close && resultTitle(s,ctx)) || '스테이지 '+s.chapter+' 클리어!');if(close) panel.append(el('p','ag-close-line',close));focus();
+        }
         return;
       }
     }

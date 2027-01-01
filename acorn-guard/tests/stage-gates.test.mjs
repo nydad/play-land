@@ -73,6 +73,12 @@ export const ALLOWED = [
   ['src/view/index.js', 'if (campaignOf(s) === \'spring\' && e.chapter === GEAR.boots.storyAfter) village.bootsHeld = true;'],
   // 3.9.0 (a) the feather's share beat the same way: 2부 only, the stage-8 clear (GEAR.feather.storyAfter)
   ['src/view/index.js', 'if (campaignOf(s) === \'spring\' && e.chapter === GEAR.feather.storyAfter) village.featherHeld = true;'],
+  // SKILL_CHAPTER: stage (6.0.0 the early call fills the log's gauge)
+  ['src/sim/feel.js', 'return { field, pot: seconds * call.pot * brave, log: s.chapter >= SKILL_CHAPTER.ult ? seconds * call.log * brave : 0,'],
+  // SKILL_CHAPTER: stage (6.0.0 what the early call paid)
+  ['src/ui/beats.js', 'hud.enqueue(FEEL_TEXT.dared, FEEL_TEXT.paid(number(e.coins), live.chapter >= SKILL_CHAPTER.honey && e.pot >= 1 ? Math.round(e.pot) : 0, Math.round(100 * e.log)), \'coin\', \'toast\', { duration: 2000, ttl: 1500 });'],
+  // SKILL_CHAPTER: stage (6.0.0 what the early call would pay)
+  ['src/ui/beats.js', 'const pot = live.chapter >= SKILL_CHAPTER.honey ? Math.round(Math.min(h.honeyCd, p.pot)) : 0, log = h.ultReady ? 0 : Math.round(100 * p.log);'],
 ];
 const files = dir => readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.js') ? [join(dir, e.name)] : []);
 

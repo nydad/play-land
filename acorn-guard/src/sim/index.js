@@ -32,7 +32,7 @@ import { holdState, potAim, potTick } from './hands.js';
 // combine
 import { formHint, formInfo } from './combine.js';
 // feel
-import { callOffer, retryWaits } from './feel.js';
+import { callOffer, retryWaits, showShots } from './feel.js';
 export { RULES_VERSION };
 export { PERK_STATS, ownedEffects, stageFor } from './perks.js';
 export { ROLE_TAGS, threatsOf, matchup } from './roles.js';
@@ -162,6 +162,7 @@ function tick(c) {
   if (s.bosses.length) auras(c);
   reveal(c);
   if (c.v6) rulesTick(c);
+  if (c.v6) showShots(c);   // feel
   autoRally(c); act(c); projectiles(c); traps(c); dots(c); fieldsTick(c);
   barPhases(c);
   staggers(c);

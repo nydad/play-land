@@ -10,11 +10,16 @@ import {AWAKEN_NAME,awakenPromise} from '../data/abilities.js';
 import {ENDLESS_MAP,plotFrom} from '../data/endless-forest.js';
 
 const modes=['first','strong','close','last'];
+// 6.0.0 feel: the crowd aim of a new run (data/v6/feel.js aim; sim/feel.js) stands first for the families whose shot bursts or jumps.
+const CROWDS=new Set(['cannon','dandelion','shroom']);
+const modesOf=(sim,info)=>sim?.v6?.feel?.aim && (CROWDS.has(info.family) || info.targetMode==='crowd') ? ['crowd',...modes] : modes;
+// What the aim button of the slim row says.
+const TARGET_SHORT={first:'앞선 적',strong:'센 적',close:'가까운 적',last:'뒤쪽 적',crowd:'몰린 곳'};
 // Targeting ids stay; the words say what each one means (CONTRACT §20.13).
 // D19 renames "last": it ranks by route distance, so it is the enemy furthest from the barn.
-export const TARGETS={first:'곳간에 가까운 적',strong:'최대 체력이 높은 적',close:'초소에 가까운 적',last:'곳간에서 먼 적'};
+export const TARGETS={first:'곳간에 가까운 적',strong:'최대 체력이 높은 적',close:'초소에 가까운 적',last:'곳간에서 먼 적',crowd:'가장 많이 몰린 곳'};
 const TARGET_TIPS={first:'곳간에 가장 가까운 적부터 쏴요',strong:'최대 체력이 높은 적부터 쏴요',
-  close:'초소에 가장 가까운 적부터 쏴요',last:'곳간까지 길이 가장 많이 남은 적부터 쏴요'};
+  close:'초소에 가장 가까운 적부터 쏴요',last:'곳간까지 길이 가장 많이 남은 적부터 쏴요',crowd:'동물이 가장 많이 몰린 곳을 쏴요'};
 const damageNames={phys:'물리',pierce:'관통',blast:'폭발',frost:'냉기',poison:'독',elec:'전기',beam:'햇살',spring:'튕김'};
 // Fountains pulse around themselves (only the jet aims); leaf traps lie where animals come (v2.1).
 // 3.4.0: the scarecrow's rattle is a pulse like the fountain's, so it has no target to choose either.
@@ -159,7 +164,9 @@ export function traySite(s) {
   return active ?? s.plots.find(p=>!p.open && (s.hero.x-p.x)**2+(s.hero.z-p.z)**2<=FOOTPRINT.nearRadius**2);
 }
 
-export function makeTray(root, getState, command, onBuildPreview, notify, stars=null) {
+// 6.0.0 feel: a press that began before the sheet came or changed, or lands this many ms after, was meant for what stood there before.
+const SETTLE=250;
+export function makeTray(root, getState, command, onBuildPreview, notify, stars=null, getSim=()=>null) {
   let awakenRow,awakenNow,awakenNext,plotId=null,towerId=null,options=[],info=null,mode='',hold=null,holdSource=null,branchId='',faceKey='',roleKey='';
   let previewKey=null;
   const heading=el('h2','ag-tray-title'), body=el('div','ag-tray-body');
@@ -167,6 +174,8 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
   const headText=el('span'), starBadge=el('b','ag-starup-badge'), lucky=el('span','ag-lucky'), idleChip=el('b','ag-idle-chip',IDLE.chip);
   // 6.0.0 lastFamily: what the player built last; a new run's sheet, which recommends nothing, draws that card's reach at first.
   let selectedFamily=null,lastFamily=null;
+  const moreBtn=button('자세히',()=>setLook(!look),'ag-tray-more');   // 6.0.0 feel: the second look
+  visible(moreBtn,false);
   const swapHint=el('p','ag-swap-hint','다른 카드를 누르면 초소를 바꿀 수 있어요');
   const siteNote=el('p','ag-site-note',IDLE.site);
   idleChip.title=IDLE.line;
@@ -174,9 +183,17 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
   heading.append(headText,idleChip,starBadge,lucky);
   root.dataset.widget='';
   root.setAttribute('aria-label','초소 관리');
-  root.append(heading,body);
+  root.append(heading,body,moreBtn);
   let slots=[],portrait,details,stageTotals,runTotals,lanesLine,roleLine,starRow,preview,hint,compare,progress,branches,sellBtn,targetBtn,upgradeBtn;
   let buildRow=null,towerNodes=null;
+  // 6.0.0 feel: in a fight the sheet of a new run is one slim row; `look` is the player's second look (the whole sheet), until he walks off.
+  let slim=false,look=false,slimRow=null,slimArt,slimLevel,slimUp,slimAim,slimPicks,slimFace='',slimStamp='',downAt=0,movedAt=-1e9;
+  root.addEventListener('pointerdown',()=>{downAt=performance.now();},true);
+  root.addEventListener('click',e=>{
+    if(!getSim()?.v6 || !e.detail || (downAt-movedAt>SETTLE && downAt>=movedAt)) return;
+    e.preventDefault();e.stopPropagation();
+  },true);
+  function setLook(on) {look=on;movedAt=performance.now();cancelSell();const s=getState(),sim=getSim();if(s && sim) refresh(s,sim);}
   function clearHold() {
     clearTimeout(hold);
     hold=holdSource=null;
@@ -231,7 +248,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     if(!info || !aims(info) || currentPlot()?.towerId!==towerId) return;
     const live=getState().towers.find(t=>t.id===towerId);
     if(!live) return;
-    const next=modes[(modes.indexOf(live.targetMode)+1)%modes.length];
+    const list=modesOf(getSim(),info),next=list[(list.indexOf(live.targetMode)+1)%list.length];
     if(command({type:'targetMode',plotId,mode:next})?.ok===true) notify?.(TARGETS[next]+' · '+TARGET_TIPS[next]);
   }
   function close() {
@@ -241,7 +258,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
       root.inert=true;
       cancelSell();
     }
-    plotId=towerId=info=null; mode='';
+    plotId=towerId=info=null; mode=''; slim=look=false;
     shape();
   }
   function buildList() {
@@ -382,6 +399,15 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     // Playtest 3.0.5 ("짓고 나왔다가 다시 근처로가면 정상이거든 짓자마자 그렇게 되도록해줘"): a fresh tower shows the same sheet as on a return.
     const nextMode=p.towerId==null?'build':'tower';
     const changed=mode!==nextMode || plotId!==p.id || towerId!==p.towerId;
+    // 6.0.0 feel: whole where nothing runs (the opening, a retried wave that waits, a field at rest as he steps up); a fight folds it.
+    if(sim.v6) {
+      const fight=s.phase==='wave' || (s.phase==='countdown' && s.enemies.length>0), opened=plotId!==p.id, was=slim;
+      if(opened) look=false;
+      slim=!look && (fight || (slim && !opened && s.phase==='countdown'));
+      if(opened || slim!==was) movedAt=performance.now();
+      visible(moreBtn,(fight || look) && !(slim && nextMode==='tower'));
+      label(moreBtn,look ? '접기' : '자세히');
+    } else {slim=look=false;visible(moreBtn,false);}
     if(changed) {
       cancelSell();previewKey=null;onBuildPreview?.(null,0);body.scrollTop=0;
       faceKey=roleKey=branchId='';
@@ -456,6 +482,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     }
     if(mode==='tower') info=sim.towerInfo(towerId);
     if(!info) {close();return;}
+    if(slim) {refreshSlim(s,sim,changed);return;}
     towerNodes??=towerPanel();
     if(changed || body.firstChild!==towerNodes[0]) {
       body.replaceChildren(...towerNodes);
@@ -562,9 +589,66 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     flag(upgradeBtn,'star',starNext || capped);
     upgradeBtn.disabled=capped || s.money<cost;
   }
+  // 6.0.0 feel: the slim row: what stands here (a tap opens the whole sheet), the next purchase with its price and what it gives, the aim.
+  function slimPanel() {
+    const row=el('div','ag-slim-row'),who=button('',()=>setLook(true),'ag-slim-look');
+    slimArt=el('span','ag-tower-portrait');slimLevel=el('b');
+    who.append(slimArt,slimLevel,el('i','ag-slim-chevron'));who.setAttribute('aria-label','초소 자세히 보기');
+    slimUp=button('',buyUpgrade,'ag-upgrade ag-slim-up');slimUp.append(el('b'),el('small'));slimUp.setAttribute('aria-keyshortcuts','U');
+    slimAim=button('',cycle,'ag-slim-aim');slimAim.append(el('small','','겨냥'),el('b'));slimAim.setAttribute('aria-keyshortcuts','T');
+    slimPicks=el('span','ag-slim-picks');
+    row.append(who,slimUp,slimPicks,slimAim);
+    return row;
+  }
+  function slimGain(info) {
+    const next=info.next && typeof info.next==='object' ? info.next : null, nextDps=next?.expectedDps ?? info.nextPreview?.expectedDps;
+    if(info.level===5) {
+      const aw=info.awaken;
+      if(aw?.next!=null && info.starLevel+1>=aw.next) return '별을 주면 '+AWAKEN_NAME[(aw.tier || 0)+1]+'!';
+      return (info.kind!=='support' ? '공격력' : info.support==='guard' ? '더 빨리 일어나요' : '효과 시간')+(info.support==='guard' ? '' : ' +'+Math.round((STAR.growth-1)*100)+'%');
+    }
+    if(info.expectedDps>0 && finite(nextDps)) {
+      const pct=Math.round((finite(next?.dpsGain) ? next.dpsGain : nextDps/info.expectedDps-1)*100);
+      if(pct>0) return '피해 +'+pct+'%';
+    }
+    const reach=finite(next?.rangeGain) ? next.rangeGain : finite(next?.range) && finite(info.range) ? next.range-info.range : 0;
+    return reach>0.05 ? '사거리 +'+round1(reach)+'m' : info.level===4 ? '마지막 단계' : '';
+  }
+  function refreshSlim(s,sim,changed) {
+    slimRow??=slimPanel();
+    if(body.firstChild!==slimRow) {body.replaceChildren(slimRow);body.scrollTop=0;}
+    const face=info.branchId || info.family;
+    if(face!==slimFace) {slimArt.replaceChildren(art(face));slimFace=face;}
+    label(slimLevel,info.level===5 && Number.isFinite(info.starLevel) && info.starLevel ? '★'+info.starLevel : info.level+'단계');
+    const choice=info.branchChoice?.length ? info.branchChoice : null, starNext=info.level===5 && info.starCost!=null, top=info.level===5 && !starNext;
+    const cost=starNext ? info.starDue : Math.max(0,info.nextCost-info.paid), short=cost-s.money;
+    flag(slimRow,'picking',!!choice);visible(slimUp,!choice);visible(slimPicks,!!choice);visible(slimAim,!choice && aims(info));
+    if(choice) {
+      previewKey=choice.find(c=>c.key===previewKey)?.key ?? choice[0].key;
+      const stamp=info.family+choice.map(c=>c.id+c.cost).join();
+      if(stamp!==slimStamp) {
+        slimStamp=stamp;
+        slimPicks.replaceChildren(...choice.map(c=>{
+          const b=button('',()=>branch(c.key),'ag-slim-pick');b.dataset.branch=c.key;b.setAttribute('aria-keyshortcuts',c.key==='A'?'Q':'E');
+          b.append(art(c.id),el('b','',c.name),el('small','',keepTogether(c.dps>0 && !c.guard ? attackRole(info.family,c) : c.role || c.desc)),el('i','',number(c.cost)));
+          return b;
+        }));
+      }
+      for(const b of slimPicks.children) flag(b,'poor',short>0);
+      return;
+    }
+    label(slimUp.firstChild,top ? STAR_TOP : (starNext ? '별 강화 · ' : '강화 · ')+number(cost));
+    label(slimUp.lastChild,top ? '다 키웠어요' : slimGain(info)+(short>0 ? ' · '+number(short)+'개 더' : ''));
+    flag(slimUp,'star',starNext || top);flag(slimUp,'wake',starNext && info.awaken?.next!=null && info.starLevel+1>=info.awaken.next);
+    slimUp.disabled=top || short>0;
+    label(slimAim.lastChild,TARGET_SHORT[info.targetMode] || TARGET_SHORT.first);
+    const tip=TARGET_TIPS[info.targetMode] || TARGET_TIPS.first;
+    if(slimAim.title!==tip) {slimAim.title=tip;slimAim.setAttribute('aria-description',tip);}
+  }
   // What the sheet shows, as classes for style.css. They stand in for :has() rules (see ui/index.js relate()).
   function shape() {
     const tower=!!towerNodes && towerNodes[0].parentNode===body;
+    flag(root,'ag-slim',slim);flag(root,'ag-slim-tower',slim && mode==='tower');flag(root,'ag-walks',!!getSim()?.v6);
     flag(root,'ag-has-summary',tower);
     flag(body,'ag-has-summary',tower);
     flag(body,'ag-has-branches',tower && !!branches && !branches.hidden);

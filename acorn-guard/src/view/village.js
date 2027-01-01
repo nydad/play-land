@@ -130,8 +130,9 @@ export class Village {
     if (!rec || rec.level !== t.level || rec.branch !== t.branch || rec.family !== t.type) {
       this.batches.remove(rec);
       rec = this.batches.attach(
-        this.assets.rig('makeTower', t.type, t.level, t.branch, !this.batches.portable),
-        'tower/' + t.type + '/' + t.level + '/' + t.branch,
+        // feel: a new run's towers wear a model of their own per level (art/towers.js `six`).
+        this.assets.rig('makeTower', t.type, t.level, t.branch, !this.batches.portable, this.six),
+        'tower/' + t.type + '/' + t.level + '/' + t.branch + (this.six ? '/six' : ''),
       );
       // High ground lifts the whole tower onto the mound (HILL.top).
       Object.assign(rec, { id: t.id, level: t.level, branch: t.branch, family: t.type, yaw: t.yaw,
@@ -172,6 +173,7 @@ export class Village {
     p.disabled = t.disabled;
     p.heat = t.beams[0]?.heat ?? 0;
     p.awaken = tier;
+    p.stars = this.six ? t.starUps?.length ?? 0 : 0;   // feel
     p.t = time;
     // 3.4.0 the scarecrow lies down while straw counts (and 짚 분신's second figure topples for a second when its charge takes a stop).
     p.straw = t.straw ?? 0;
@@ -181,7 +183,7 @@ export class Village {
     if (tier && t.branchId === 'seednet') this.stickySeed = true;
     const quiet = (t.type === 'sling' || t.type === 'cannon' || (!p.active && (t.type === 'fountain' || t.type === 'mirror')))
       && !rallied && !t.stunned && !t.overdrive && t.buildT >= FEEL.buildTime && t.fireT >= Math.max(.22, FEEL.recoilTime)
-      && Math.abs(rec.yaw - t.yaw) < 0.0001 && rec.restTier === tier;
+      && Math.abs(rec.yaw - t.yaw) < 0.0001 && rec.restTier === tier && !(this.six && (tier > 1 || rec.restStars !== p.stars));   // feel: the crest turns
     if (!quiet || rec.restYaw !== t.yaw || rec.restDisabled !== t.disabled) {
       if (quiet) p.yaw = rec.yaw = t.yaw;
       rig.update(dt, p);
@@ -194,7 +196,7 @@ export class Village {
         (0.02 * fade + 0.16 * beat) * this.fx.feel.flash);
       rec.restYaw = quiet ? t.yaw : null;
       rec.restDisabled = t.disabled;
-      rec.restTier = tier;
+      rec.restTier = tier; rec.restStars = p.stars;
     }
     if (rallied) {
       // An amber band with a dark rim (light gold alone vanishes on the sunny grass), just outside the
@@ -228,7 +230,8 @@ export class Village {
       const e = this.enemies.byId.get(b.targetId);
       if (!e) continue;
       const q = Math.min(1, Math.max(0, b.heat)),
-        r = (0.065 + 0.11 * q) * (1 + FEEL.beamFlicker * this.fx.feel.flash * Math.sin(time * 60 + e.id));
+        r = (0.065 + 0.11 * q) * (this.six ? 0.62 + 0.14 * t.level + 0.12 * tier : 1) *   // feel: a beam as wide as its level
+          (1 + FEEL.beamFlicker * this.fx.feel.flash * Math.sin(time * 60 + e.id));
       // (6.0.0: on the body where it is drawn.)
       const at = this.enemies.shown(e), ex = at.x, ez = at.z;
       const y = e.y + this.enemies.headHeight(e) * 0.58 + this.terrain.height(e.x, e.z);

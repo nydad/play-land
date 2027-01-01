@@ -57,6 +57,7 @@ const LIMITS = {
   // combine
   giftOpen: [1, 1], combine: [1, 0.6], cardLink: [1, 0.5], cardBig: [2, 0.4],
   // feel
+  lastThud: [1, 0.5], acornRain: [1, 0.5], lastSigh: [1, 0.5], dare: [1, 0.3],
 };
 // 6.0.0 the sweep heard: a step of the scale every STEP falls once SWEEP.from fell within SWEEP.window s (view/crowd.js counts the same way).
 const SWEEP = { window: 1.5, from: 8, step: 3, endless: 16 };
@@ -477,7 +478,9 @@ export function createAudio() {
         case 'sweepGift': play('giftOpen', null, 6); break;
         case 'formMade': play('combine', null, 7); break;
         case 'cardLink': play('cardLink', e, 4); break;
-        // feel
+        // feel: the beat after a stage's last animal (view/beats.js draws it), a wave dared early, a tower bought.
+        case 'stageEnd': if (music && e.how !== 'plain') score.duck(); if (e.how === 'felled') { play('lastThud', e, 7); play('acornRain', null, 6); } else if (e.how === 'walked') play('lastSigh', null, 6); break;
+        case 'callPrize': play('dare', null, 5); break;
         // (combine: a card in its big form has its own two notes, a pair a card.)
         case 'cardEffect': if (e.form) { play('cardBig', e, 3, cardCode(e.card)); break; } play(CARD_VOICES[e.card] ?? 'card', e, 2, cardCues++); break;
         case 'transform': play('transform', e, 3); break;
@@ -528,7 +531,7 @@ export function createAudio() {
         case 'ambushWarn': play('rush', null, 6); break;
         case 'ambush': play('roar', null, 5); break;
         case 'wantedKill': play('jackpot', e, 6, 'gold'); break;
-        case 'chapterClear': if (!victory) play('chapterClear', null, 8); break;
+        case 'chapterClear': if (!victory) play(e.leader === 'walked' ? 'waveClear' : 'chapterClear', null, 8); break;   // feel: quiet when he got in
         case 'victory': play('victory', null, 9); break;
         case 'lost': play('lost', null, 8); break;
         case 'barnLow': if (!ending) alarm(state); break;

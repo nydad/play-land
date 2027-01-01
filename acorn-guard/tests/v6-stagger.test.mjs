@@ -91,6 +91,7 @@ test('6.0.0 stagger: an old run has neither the field nor the event; a flagged o
   assert.ok(a.log.some(x => x[0] === 'bossStagger')); assert.deepEqual(a.log, b.log);
   const replay = () => {
     const sim = createSim({ save: a.kept }), log = [];
+    if (sim.retryWaits) { sim.step(0.1); sim.cmd({ type: 'callWave' }); }   // (a resumed wave waits for the player: sim/feel.js)
     for (let i = 0; i < 900; i++) { sim.step(0.1); for (const e of sim.state.enemies) if (e.boss && e.hp > e.maxHp * 0.1) e.hp -= e.maxHp * 0.004; for (const e of sim.drainEvents()) if (e.type === 'bossStagger') log.push(e); }
     assert.equal(sim.state.run.v6, true); return log;
   };

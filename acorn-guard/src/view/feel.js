@@ -182,6 +182,7 @@ export const NUMBER_STYLE = {
   cardName: ['#fff0b0', 30],
   chained: ['#ffc06a', 30],
   // feel
+  awaken2: ['#fff0a0', 54],
 };
 const unit = (v) => Math.max(0, Math.min(1, Number(v)));
 export class Feel {

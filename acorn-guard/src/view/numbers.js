@@ -15,6 +15,7 @@ const WORDS = { resin: '송진', resinAim: '송진!', shallows: '여울', splash
   // combine
   linked: '이어졌다!', linkPair: linkWord, formed: '합체!', cardName: n => cardWord(n) + '!', chained: n => '팡! ×' + n,
   // feel
+  awaken2: '각성 II!',
 };
 // 6.0.0 a bite of the barn: an animal's, a leader's mouthful and a leader's disaster (view/danger.js biteSize).
 const BITES = new Set(['bite', 'biteBig', 'biteHuge']);
@@ -32,6 +33,7 @@ const LOUD = new Set(['pongBig', 'awaken', 'kick', 'stumble', 'fallen',
   // combine
   'linked', 'linkPair', 'formed', 'cardName',
   // feel
+  'awaken2',
 ]);
 // 3.9.0 꽃밭: every style that shows a word, not an amount ('퐁!' and the zone words: '꽃' over the bushes, '냠냠' over a bush that holds bodies).
 const WORDY = new Set(['pong', 'pongBig', ...Object.keys(WORDS)]);
@@ -379,7 +381,11 @@ export class Numbers {
     }
     const small = this.w < 420 || this.h < 420 ? 0.86 : 1, age = this.clock - w.popped, rise = this.clock - (w.raised ?? -9);
     const pop = this.calm ? 1 : 1 + 0.16 * Math.max(0, 1 - age / 0.12) + 0.3 * Math.max(0, 1 - rise / 0.22) + 0.25 * gone;
-    const size = SWEEP_LOOK.size[w.tier] * small, unit = size / GLYPH.font * pop, half = w.layout.advance * unit * 0.5 + 4;
+    // feel: a sweep that falls off the screen says where: an arrow on that side of its count.
+    const away = v.behind || v.x < 8 || v.x > this.w - 8 || v.y < 64 || v.y > this.h - 40, ax = (v.x - this.w / 2) * (v.behind ? -1 : 1), ay = (v.y - this.h / 2) * (v.behind ? -1 : 1);
+    const arrow = !away ? '' : Math.abs(ax) * this.h > Math.abs(ay) * this.w ? ax < 0 ? '◀' : '▶' : ay < 0 ? '▲' : '▼', beside = arrow === '◀' || arrow === '▶';
+    if (arrow && (w.arrow !== arrow || w.arrowVersion !== this.atlas.version)) { w.arrow = arrow; w.arrowVersion = this.atlas.version; w.arrowLayout = this.atlas.layout(arrow); }
+    const size = SWEEP_LOOK.size[w.tier] * small, unit = size / GLYPH.font * pop, half = w.layout.advance * unit * 0.5 + 4 + (beside ? 0.72 * size : 0);
     const top = Math.min(0.42 * this.h, 275), low = Math.max(top + 40, this.h * 0.62);
     let x = Math.max(half + 6, Math.min(this.w - half - 6, v.behind ? this.w * 0.5 : v.x)), y = Math.max(top, Math.min(low, v.behind ? top : v.y - 46));
     if (this.boxes) {
@@ -396,7 +402,12 @@ export class Numbers {
     y -= 26 * gone;
     const alpha = Math.min(1, (1 - gone) * 2.2), word = unit * 0.5, lift = size * pop * 0.74;
     this.quads.put(w.wordLayout, x, y - lift, word, 1, 1, 1, alpha);
-    this.quads.put(w.layout, x, y, unit, w.rgb[0], w.rgb[1], w.rgb[2], alpha);
+    const inner = beside ? (arrow === '◀' ? 0.36 : -0.36) * size : 0;
+    this.quads.put(w.layout, x + inner, y, unit, w.rgb[0], w.rgb[1], w.rgb[2], alpha);
+    if (arrow) {
+      const nudge = this.calm ? 0 : 4 * Math.sin(this.clock * 9), far = half - 0.3 * size;
+      this.quads.put(w.arrowLayout, x + (arrow === '◀' ? -far - nudge : arrow === '▶' ? far + nudge : 0), y + (arrow === '▲' ? -lift * 1.75 - nudge : arrow === '▼' ? size * 0.95 + nudge : 0), unit * 0.62, 1, 0.86, 0.3, alpha);
+    }
     w.cx = x; w.cy = y; w.alpha = alpha; w.size = size;
     w.left = x - half;
     w.right = x + half; w.top = y - lift - size * 0.3; w.bottom = y + size * 0.55 * pop;
@@ -422,7 +433,7 @@ export class Numbers {
       for (const n of this.pool) {
         if (!n.active || n.priority !== priority) continue;
         // 3.7.0 솔숲: the zone's '송진' over its spots stays 2.4 s, long enough to be read once the camera is there.
-        const k = (this.clock - n.born) / (n.style==='upgrade' || n.style==='starUp' ? 1.15 : n.style==='awaken' || n.style==='biteHuge' || n.style==='stumble' || n.style==='saved' || n.style==='toppleBig' ? 1.5 : n.style==='resin' || n.style==='shallows' || n.style==='flower' ? 2.4 : FEEL.numberLife);
+        const k = (this.clock - n.born) / (n.style==='upgrade' || n.style==='starUp' ? 1.15 : n.style==='awaken' || n.style==='awaken2' || n.style==='biteHuge' || n.style==='stumble' || n.style==='saved' || n.style==='toppleBig' ? 1.5 : n.style==='resin' || n.style==='shallows' || n.style==='flower' ? 2.4 : FEEL.numberLife);
         if (k >= 1) {
           n.active = false;
           this.active--;

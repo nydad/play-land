@@ -1800,3 +1800,66 @@ html, body {
   #ui .ag-perk-card > .ag-form-line > .ag-art {width:20px;height:20px;}
 }
 /* feel */
+/* A new run's sheet: a press that moves walks (ui/input.js), so the sheet itself never pans; only the row of cards swipes its own way. It stands whole
+   (nothing to scroll to), and in a fight it folds to one row. */
+.ag-tray.ag-walks, .ag-tray.ag-walks :is(.ag-tray-body,button,.ag-sell) {touch-action:none;}
+.ag-tray.ag-walks .ag-tray-body, .ag-tray.ag-walks .ag-tray-body:is(.ag-has-summary,.ag-has-branches,.ag-has-builds) {max-height:calc(100dvh - var(--safe-t) - var(--safe-b) - 190px);}
+.ag-tray.ag-walks .ag-build-list, #ui .ag-tray.ag-walks .ag-build-card {touch-action:pan-x;}
+#ui .ag-tray-more {position:absolute;right:11px;top:6px;padding:3px 10px;min-height:0;font-size:13px;border-radius:11px;box-shadow:0 2px 0 #b99b6d;}
+.ag-tray.ag-walks > .ag-tray-title {padding-right:62px;min-height:26px;}
+.ag-tray.ag-slim {padding-top:7px;padding-bottom:8px;}
+.ag-tray.ag-slim-tower {--tray-max:520px;}
+.ag-tray.ag-slim-tower .ag-tray-title {display:none;}
+.ag-tray.ag-slim .ag-build-card > :is(.ag-role,.ag-card-damage,.ag-card-record,.ag-lanes) {display:none;}
+#ui .ag-tray.ag-slim .ag-build-card {flex-basis:92px;gap:1px;padding:4px 3px;}
+.ag-tray.ag-slim .ag-build-card > .ag-art {width:34px;height:34px;}
+.ag-tray.ag-slim .ag-build-card > b {font-size:14px;}
+.ag-tray.ag-slim .ag-build-card .ag-roles > .weak {display:none;}
+.ag-slim-row {display:flex;gap:7px;align-items:stretch;padding:0 1px 3px;min-height:54px;}
+#ui .ag-slim-row > button, #ui .ag-slim-pick {min-width:0;padding:4px 8px;border-radius:14px;line-height:1.15;box-shadow:0 3px 0 #88684a;}
+#ui .ag-slim-row > .ag-slim-look {flex:none;display:flex;align-items:center;gap:4px;background:#fffaf0;box-shadow:0 3px 0 #b99b6d;position:relative;padding-right:21px;}
+.ag-slim-look .ag-art {width:36px;height:36px;}
+.ag-slim-look > b {font-size:14px;white-space:nowrap;}
+.ag-slim-chevron {position:absolute;right:8px;top:50%;width:7px;height:7px;border:solid #8a6a45;border-width:3px 0 0 3px;rotate:45deg;translate:0 -25%;}
+#ui .ag-slim-up {flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;}
+.ag-slim-up > b {font-size:17px;white-space:nowrap;}
+.ag-slim-up > small {font-size:13px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;}
+#ui .ag-slim-up.wake:not(:disabled) {background:var(--gold);color:var(--ink);}
+#ui .ag-slim-aim {flex:0 1 84px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;}
+.ag-slim-aim > small {font-size:11px;color:#7a5f48;}
+.ag-slim-aim > b {font-size:14px;white-space:nowrap;}
+.ag-slim-picks {flex:1;display:flex;gap:7px;min-width:0;}
+#ui .ag-slim-pick {flex:1 1 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 6px;align-items:center;justify-items:start;text-align:left;background:#fffaf0;}
+.ag-slim-pick > .ag-art {justify-self:center;width:28px;height:28px;}
+.ag-slim-pick > b {font-size:14px;}
+.ag-slim-pick > small {grid-area:2/2;font-size:11px;line-height:1.15;color:#604937;}
+.ag-slim-pick > i {grid-area:2/1;justify-self:center;font-style:normal;font-size:13px;font-weight:700;color:#7e4a24;}
+#ui .ag-slim-pick.poor {background:#ebe6da;color:#665647;}
+@media (max-height:500px) and (orientation:landscape) {
+  .ag-tray.ag-walks .ag-tray-body, .ag-tray.ag-walks .ag-tray-body:is(.ag-has-summary,.ag-has-branches,.ag-has-builds) {max-height:none;}
+  .ag-tray.ag-walks .ag-tray-body, .ag-tray.ag-walks .ag-build-list, #ui .ag-tray.ag-walks .ag-build-card {touch-action:pan-y;}
+  .ag-tray.ag-walks .ag-tower-stats > :is(span:not([class]),.ag-run-total,.ag-lanes), .ag-tray.ag-walks .ag-compare {display:none;}
+  #ui .ag-tray.ag-slim .ag-build-card {min-height:0;flex-basis:auto;grid-template-areas:"art name price" "chips chips chips" "why why why" "need need need" "reach reach reach";}
+  .ag-slim-row {flex-wrap:wrap;}
+  .ag-slim-picks {flex-direction:column;flex-basis:100%;}
+  #ui .ag-slim-pick {flex:none;}
+  #ui .ag-slim-up {flex-basis:52%;}
+  #ui .ag-slim-aim {flex:1 1 100%;flex-direction:row;padding:5px 8px;}
+}
+@media (max-width:400px) and (orientation:portrait) {
+  .ag-slim-row.picking > .ag-slim-look > b {display:none;}
+}
+/* Edge arrows of the beats (ui/beats.js): acorns that wait off the screen, and the road that was lost. */
+.ag-pointer.acorns > span {background:#fff3d9;grid-auto-flow:row;gap:0;left:-17px;top:-17px;width:34px;height:34px;}
+.ag-pointer.acorns > span .ag-art {width:22px;height:22px;}
+.ag-pointer.acorns > span > b {position:absolute;bottom:-11px;left:50%;translate:-50% 0;font-size:12px;padding:0 5px;border-radius:8px;background:var(--ink);color:#fff3d9;line-height:1.3;}
+.ag-pointer.acorns {opacity:.94;}
+.ag-pointer.ag-feel-pin > span > b {white-space:nowrap;word-break:keep-all;}
+.ag-pointer.lost > span {width:auto;min-width:48px;left:0;translate:-50% 0;padding:0 8px;border-radius:16px;font-size:14px;background:#c8563a;color:#fff;--road:#c8563a;}
+.ag-field-tag.ag-lost-road > b {background:#c8563a;text-shadow:0 1px 0 #5a2012;padding:2px 10px 3px;font-size:14px;}
+.ag-result-line {white-space:pre-line;}
+#ui .ag-call.dare {flex-direction:column;gap:0;line-height:1.15;}
+#ui .ag-call.dare > :last-child {max-width:100%;}
+/* A leader's end has the screen to itself for its two seconds (ui/beats.js stageEnd). */
+.ag-ending .ag-tray, .ag-ending .ag-tray-more {opacity:0;pointer-events:none;transition:opacity .25s ease-out;}
+#ui .ag-celebration .ag-close-line {margin:2px 0 0;text-align:center;font-size:17px;font-weight:700;color:#fff6dc;text-shadow:0 2px 0 #3a2415,0 0 6px #3a2415;}

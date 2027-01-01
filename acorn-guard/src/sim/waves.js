@@ -29,7 +29,7 @@ import { hordesStart, hordesReset, hordesTick, hordeSpawned } from './horde.js';
 import { dustSchedule, dustReset } from './dust.js';
 import { handsReset } from './hands.js';
 import { combineReset } from './combine.js';
-import { callPrize, clearWaits, feelReset, retryWaits } from './feel.js';
+import { callPrize, clearWaits, feelReset, leaderEnd, retryWaits } from './feel.js';
 
 const POOL=['mouse','weasel','ant','snail','raccoon','mole','crow','caterpillar','beetle','hedgehog','ladybug','glider'];
 // v2 endless: wave k replays the corresponding wave in the story cycle with its own chapter's counts and spacing
@@ -652,7 +652,7 @@ export function complete(c) {
   if (s.chapter<c.data.CHAPTERS.length) {
     // 3.2.0: the hero's look at the stage's opening (its checkpoint's level) and now, so the result screen can say what the stage gave.
     const opened=c.cp.chapter?.chapter===s.chapter ? stageFor(c.cp.chapter.hero.level) : s.hero.stage??0;
-    c.emit('chapterClear',{chapter:s.chapter,time,stats:clone(s.stats.chapterStats),vacuumed,hero:{from:opened,to:s.hero.stage??0}});
+    c.emit('chapterClear',{chapter:s.chapter,time,stats:clone(s.stats.chapterStats),vacuumed,hero:{from:opened,to:s.hero.stage??0},...(c.v6 && leaderEnd(c))});   // feel
   }
   return true;
 }

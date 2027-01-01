@@ -276,12 +276,12 @@ export function createView(canvas, options = {}) {
     const jobs = [];
     for (const boss of rulesOf(s).data.CHAPTERS[s.chapter - 1]?.bosses ?? []) jobs.push(['makeBoss', boss]);
     for (const family of s.unlocked) {
-      jobs.push(['makeTower', family, 1, null, !batches.portable]);
+      jobs.push(['makeTower', family, 1, null, !batches.portable, !!v6Of(s)]);
       for (const t of s.towers) {
         if (t.type !== family || t.level >= 5) continue;
         const level = t.level + 1;
         for (const branch of level === 4 ? ['A', 'B'] : [t.branch])
-          jobs.push(['makeTower', family, level, branch, !batches.portable]);
+          jobs.push(['makeTower', family, level, branch, !batches.portable, !!v6Of(s)]);
       }
     }
     const run = () => {
@@ -1321,13 +1321,17 @@ export function createView(canvas, options = {}) {
         fx.poof(e.x, terrain.height(e.x, e.z) + 0.3, e.z, false);
         break;
       case 'chapterClear':
-        fx.burst('coin', s.barn.x, 3, s.barn.z, 22, 0xffffff, 3.4);
-        fx.sparkles(h.x,1,h.z,20,3.8);
-        // 3.3.0 a stage clear: a burst of paper over the barn and a few seconds of confetti falling over the field; the hero cheers.
-        fx.burst('confetti', s.barn.x, 3.2, s.barn.z, 40, 0xffc368, 4, true);
-        fx.burst('confetti', h.x, 2.2, h.z, 20, 0x8ddbed, 3.2, true);
-        if (!calm) fx.rainConfetti(3.4);
-        village.cheer(3);
+        // feel: no fanfare for a leader that got in: a few leaves come down by the barn.
+        if (e.leader === 'walked') fx.burst('leaf', s.barn.x, 2.4, s.barn.z, 8, 0xf48c34, 1.4);
+        else {
+          fx.burst('coin', s.barn.x, 3, s.barn.z, 22, 0xffffff, 3.4);
+          fx.sparkles(h.x,1,h.z,20,3.8);
+          // 3.3.0 a stage clear: a burst of paper over the barn and a few seconds of confetti falling over the field; the hero cheers.
+          fx.burst('confetti', s.barn.x, 3.2, s.barn.z, 40, 0xffc368, 4, true);
+          fx.burst('confetti', h.x, 2.2, h.z, 20, 0x8ddbed, 3.2, true);
+          if (!calm) fx.rainConfetti(3.4);
+        }
+        village.cheer(e.leader === 'walked' ? 0.8 : 3);
         // 3.8.0 봄숲: the boots come with this clear (data/gear.js); they stay off the hero until the share beat brings them (gearGain).
         if (campaignOf(s) === 'spring' && e.chapter === GEAR.boots.storyAfter) village.bootsHeld = true;
         // 3.9.0 솔숲: the feather with the stage-8 clear, flown in by the same beat from the pickup the eagle dropped.
@@ -1427,7 +1431,7 @@ export function createView(canvas, options = {}) {
     fx.burst('confetti', t.x, y + 2, t.z, big ? 20 : 12, 0xffc368, 3, true);
     // combine: the two halves met in this very tick, and that moment is the card's (view/form-fx.js made): the light stays, the words and the shots step back.
     if (e.form) return;
-    numbers.add('awaken' + t.id, 0, t.x, y + 3.3, t.z, 'awaken');
+    numbers.add('awaken' + t.id, 0, t.x, y + 3.3, t.z, big ? 'awaken2' : 'awaken');   // feel: 각성 II has its own word
     cards.glow(t.id, e.time ?? 2.5, 0xffcf45, calm ? 0 : 0.9);
     if (calm) return;
     village.pop(t.id, clock);

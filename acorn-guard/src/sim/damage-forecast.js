@@ -117,6 +117,8 @@ function mixedAt(c,e,plot,family,b) {
 // 3.5.0 review: what the guest terms above read of the board (expectedDps keys its rows by it when the wave holds a 고라니 or a 청개구리 file: a
 // build, a sale, an upgrade or a branch moves no c.revision).
 const boardSign=c=>c.s.towers.map(t=>t.id+':'+t.type+':'+t.level+(t.branch??'')+':'+t.stars+':'+t.range).join(',');
+// 6.0.0: and the lenses, which share an animal (`crowd`, volley): one more or one less changes what the next one is worth.
+const lensSign=c=>{ let sign=''; for (const t of c.s.towers) if (t.type==='mirror' && t.branch && towerMemory(c,t).base.crowd) sign+=t.id+':'+t.range+','; return sign; };
 function bodiesAt(c,files,t,plot,b,mode,secondaryReach,family) {
   const bodies=[];
   for (const g of files) {
@@ -234,14 +236,16 @@ function volley(c,plot,family,b,bodies) {
       e=next;
     }
   } else if (b.beam) {
+    // 6.0.0 `crowd`: the lenses that already reach the first animal take the full shares, the one asked about gets the next.
+    const ahead=b.crowd ? c.s.towers.reduce((n,t)=>n+(t.branch && t.plotId!==plot.id && towerMemory(c,t).base.crowd && dist2(t,first)<=t.range**2 ? 1 : 0),0) : 0, crowd=b.crowd ? b.crowd[Math.min(ahead,b.crowd.length-1)] : 1;
     const beams=[first,...bodies.filter(e=>e!==first && e.primary)].slice(0,b.beam.beams);
     for (const e of beams) {
-      const cold=damage(c,b,e,b.dmg/4);
+      const cold=damage(c,b,e,b.dmg/4*crowd);
       const lock=Math.min(e.seconds,e.hp/Math.max(0.001,cold*b.rate));
       // The first tick is cold. A long lock spends half the ramp at partial heat.
       const ramp=b.beam.rampTime, time=Math.max(0,lock-1/b.rate);
       const heat=time<=ramp ? time/(2*ramp) : 1-ramp/(2*time);
-      deal(e,b.dmg/4*(1+heat*(b.beam.mult-1)));
+      deal(e,b.dmg/4*(1+heat*(b.beam.mult-1))*crowd);
     }
   } else if (b.bees) {
     const n=b.id==='queen'?Math.min(b.bees,targets.length):1;
@@ -325,9 +329,9 @@ export function expectedDps(c,plot,family,b,variant='build',base=null,mode=TOWER
   if (cache?.wave!==w || cache.index!==index || cache.rev!==c.revision || cache.next!==next || cache.difficulty!==c.s.difficulty) {
     const groups=traffic(c,index,next?w.nextMod:w.mod,next?w.nextSurge:w.surge,next?w.nextChampions??[]:c.currentChampions??[]);
     cache=c.damageForecast={wave:w,index,rev:c.revision,next,difficulty:c.s.difficulty,rows:new Map(),groups,
-      board:groups.some(g=>g.type==='waterDeer' || g.type==='treeFrog') ? boardSign(c) : null};
+      board:groups.some(g=>g.type==='waterDeer' || g.type==='treeFrog') ? boardSign(c) : c.v6 ? lensSign(c) : null,guests:groups.some(g=>g.type==='waterDeer' || g.type==='treeFrog')};
   }
-  if (cache.board!==null) { const sign=boardSign(c); if (sign!==cache.board) { cache.board=sign; cache.rows=new Map(); } }
+  if (cache.board!==null) { const sign=cache.guests ? boardSign(c) : lensSign(c); if (sign!==cache.board) { cache.board=sign; cache.rows=new Map(); } }
   const key=plot.id+'/'+family+'/'+variant, row=cache.rows.get(key);
   if (row && row.base===base && row.mode===mode) return row.value;
   // v3.1.8 밤: the stage's night cuts every sight line but a trap's laying reach, so the advice prices the shorter range.

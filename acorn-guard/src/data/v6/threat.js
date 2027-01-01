@@ -10,3 +10,14 @@ export const THREAT = {
   // bear (optional): the bear bites this much at full health and the run goes on unless the barn is empty; absent = 4.0.0's rule (the stage is lost).
   bossBite: { min: 0.15, max: 1.9, power: 1.5, bear: 65 },
 };
+// Stages 6 and later (1부 6-20, 2부 6-16), laid over the lists above from stage 6 on. They climb inside an act and drop a little where the next one opens, as
+// the waves do (data/v6/waves.js late); the numbers fall along the story because 4.0.0's own health already rises. Measured with nobody at the keys as well as
+// with a careful hand (tools/v6-gates.mjs --only=late): hands off must fall, and it is the animals of the stage that fell it, not its leader.
+const LATE = {
+  winter: { hp: [1.8, 2.15, 2.25, 1.47, 1.42, 1.63, 1.3, 1.1, 1.15, 0.67, 0.8, 1.13, 1.15, 0.92, 1.03], bossHp: [0.2, 0.24] },
+  spring: { hp: [3.5, 3, 3.2, 2, 2.05, 1.95, 1.55, 1.4, 1.27, 1.4, 1.38], bossHp: [0.6, 0.7] },
+};
+for (const [campaign, rows] of Object.entries(LATE)) for (const [key, list] of Object.entries(rows)) {
+  const early = THREAT[campaign][key];
+  THREAT[campaign][key] = [...Array.from({ length: 5 }, (_, i) => early[Math.min(i, early.length - 1)]), ...list];
+}

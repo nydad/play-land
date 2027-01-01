@@ -46,7 +46,9 @@ export const BRANCHES = {
   hornet: grow('hornet', [0.8, 0.8], [{ shred: 1, melt: 0.3 }, { shred: 1, melt: 0.5 }]),
   storm: grow('storm', [0.96, 0.99]),
   coil: grow('coil', [0.88, 0.88]),
-  lens: grow('lens', [1, 0.95]),
+  // crowd: what the first, second, third ... lens on ONE animal at the same moment is worth (the last entry repeats). Six lenses melted any leader before it had
+  // walked ten metres, so mirrors and one partner played as well as a whole board; spread over several animals or roads they lose nothing.
+  lens: grow('lens', [1, 0.95], { crowd: [1, 0.6, 0.35] }),
   prism: grow('prism', [0.74, 0.81]),
   dandelion: grow('dandelion', [1.45, 1.35, 1.25], hunt(1.9, ['flying'], 1)),
   fluff: grow('fluff', [1.08, 1.08]),
@@ -60,6 +62,7 @@ for (const [id, desc] of Object.entries({
   sniper: '보스·정예·갑옷 한 마리에 좋아요 · 그들에게 두 배 넘게, 아주 멀리서',
   rapid: '빠른 적과 하늘 무리에 좋아요 · 그들에게 두 배 넘게',
   carpet: '두더지 줄에 좋아요 · 숨은 적에 2.2배, 덫을 줄줄이 깔아 여럿을 한꺼번에 튕겨요',
+  lens: '보스·정예에 좋아요 · 한 적을 아주 뜨겁게 · 여럿이 같은 적을 비추면 덜 뜨거워요',
 })) BRANCHES[id].desc = desc;
 // Role tags shown and advised (strong / weak), by family or branch id, e.g. cannon: { weak: ['flying'] }. Absent = data/towers.js.
 export const ROLES = {};

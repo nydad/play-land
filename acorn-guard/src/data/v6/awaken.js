@@ -31,7 +31,7 @@ const TABLE = Object.freeze({
     a => `${second(a.every)}마다 사거리 ${a.reach}배 안 가장 튼튼한 적에게 벼락 (${num(a.mul)}배)`),
   coil: entry('overcharge', '찌릿 나눔', [{ chains: 2, boss: 0.5, falloff: 0.3 }, { chains: 4, boss: 0.5, falloff: 0.55 }],
     a => `큰 번개와 기절이 ${a.chains}마리 더 튀어요 · 보스도 ${num(a.boss)}초 기절`),
-  lens: entry('focus', '햇살 꿰뚫기', [{ keep: 0.35, pierce: 6, share: 0.5, heat: 1.4 }, { keep: 0.5, pierce: 8, share: 0.7, heat: 3.4 }],
+  lens: entry('focus', '햇살 꿰뚫기', [{ keep: 0.35, pierce: 6, share: 0.35, heat: 1.4 }, { keep: 0.5, pierce: 8, share: 0.5, heat: 3.4 }],
     a => `표적이 바뀌어도 열이 남아요 · 다 뜨거우면 ${num(a.pierce)}m 뒤까지 꿰뚫어요`),
   prism: entry('rainbow', '무지개 쫙', [{ kill: true, max: 4, time: 5 }, { kill: true, max: 7, time: 6 }],
     a => `처치할 때마다 ${second(a.time)} 동안 빛줄기 +1 (최대 +${a.max})`),

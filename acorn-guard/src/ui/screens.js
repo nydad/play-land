@@ -394,7 +394,7 @@ export function makeScreens(overlay, game, api) {
       row.append(el('small','ag-traits',duration+' · 보유 '+c.stacks+'장'));
       // combine
       const form=api.formInfo?.(c.id);
-      if(form?.state==='made') row.append(el('small','ag-traits',COMBINE_TEXT.made(form.name)));
+      if(form) row.append(el('small','ag-traits ag-form-'+form.state,form.state==='made' ? COMBINE_TEXT.made(form.name)+' · '+form.text : COMBINE_TEXT.wants(TOWERS[form.family].name,form.name)));
       if(numbers) row.append(numbers);
       if(c.stacks>1 && c.effect && duration!=='즉시') row.append(el('small','ag-traits',c.effect));
       list.append(row);
@@ -676,7 +676,12 @@ export function makeScreens(overlay, game, api) {
       if(p.keystone) card.classList.add('keystone');
       // combine: picking it would make a big form, or would once a tower of its family awakens (sim/combine.js formInfo).
       const form=api.formInfo?.(p.id);
-      if(form) card.append(el('em','ag-form-ribbon',form.state==='asleep' ? COMBINE_TEXT.maybe : COMBINE_TEXT.now));
+      if(form) {
+        const [ribbon,say]=form.state==='ready' ? [COMBINE_TEXT.now,COMBINE_TEXT.into] : form.state==='made' ? [COMBINE_TEXT.again,COMBINE_TEXT.more] : [COMBINE_TEXT.maybe,COMBINE_TEXT.later];
+        const line=el('small','ag-form-line'),words=el('span'),[how,name]=say(form.name);
+        words.append(el('i','',how),el('b','',name));line.append(art(form.family),words);
+        card.classList.add('ag-form','ag-form-'+form.state);card.append(el('em','ag-form-ribbon',ribbon),line);
+      }
       const stacks=stackLine(p,owned);
       if(stacks) card.append(el('small','ag-stacks',stacks));
       cards.append(card);

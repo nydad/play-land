@@ -138,9 +138,32 @@ export const effects = {
     bell(s, hz(93), 0.22, 0.06, 0.4);
   },
   // combine: the gift opens, two halves meet, one card follows another.
-  giftOpen(s) {},
-  combine(s) {},
-  cardLink(s) {},
+  // (Paper torn in two short pulls, the knot's pop, three bells on their way up.)
+  giftOpen(s) {
+    s.noise(3600, 0.09, 0.1, { to: 5200, q: 0.8 }); s.noise(2600, 0.16, 0.13, { to: 5600, q: 0.7, at: 0.1 });
+    pop(s, 620, 0.1);
+    [81, 86, 90].forEach((n, i) => bell(s, hz(n), 0.22 + 0.085 * i, 0.085, i === 2 ? 0.7 : 0.3));
+  },
+  // The card's high note falls and the tower's low one climbs while the card flies (0.46 s and the squat); they meet with a boom in a third note, a wide
+  // bright chord over it. As long as the moment: view/form-fx.js.
+  combine(s) {
+    s.tone(hz(93), 0.56, 0.085, { to: hz(81), wave: 'triangle', attack: 0.02, hold: 0.4 });
+    s.tone(hz(57), 0.56, 0.12, { to: hz(69), wave: 'triangle', attack: 0.05, hold: 0.45 });
+    s.noise(700, 0.56, 0.09, { to: 4200, attack: 0.5 });
+    const at = 0.62;
+    boom(s, 1.25, at); knock(s, at + 0.03, 0.16);
+    [62, 69, 74, 78].forEach((n, i) => brass(s, n, at + 0.02 * i, 0.5, 0.072));
+    [86, 90, 93, 98].forEach((n, i) => bell(s, hz(n), at + 0.07 + 0.06 * i, 0.075, 0.75));
+    s.tone(hz(38), 0.8, 0.14, { at, wave: 'triangle' });
+  },
+  // A step of the sweep's scale and its fifth, a beat after the card that set it off.
+  cardLink(s) { const n = climb(8); pop(s, hz(n) * 0.5, 0.06); bell(s, hz(n), 0.18, 0.07, 0.3); bell(s, hz(n + 7), 0.27, 0.065, 0.45); },
+  // A combined card at work: a soft thud and a rising pair of notes, another step of the scale for every card (n: its place in the list).
+  cardBig(s, n = 0) {
+    const low = climb(n % 6);
+    thump(s, 0, 0.11); s.noise(900, 0.16, 0.08, { to: 260, filter: 'lowpass' });
+    s.tone(hz(low - 12), 0.14, 0.07, { wave: 'triangle' }); bell(s, hz(low), 0.05, 0.055, 0.22); bell(s, hz(low + 7), 0.11, 0.05, 0.32);
+  },
   // feel
   // ---- 6.0.0 떼 ----
   // The burrow rumbles before a horde (a beat of low drums that quickens: n 0..), the horde breaks out.

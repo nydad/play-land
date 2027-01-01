@@ -551,6 +551,12 @@ export const COMBINE_TEXT = {
   gift: '싹쓸이 선물!',
   now: '합체!',
   maybe: '합체?',
+  again: '합체 중',
+  // The offer's line under the card, beside the tower's picture: [a word, what the two become]. And 내 카드's, while the tower still sleeps.
+  into: name => ['이 초소와', name],
+  later: name => ['별을 주면', name],
+  more: name => ['더 세져요', name],
+  wants: (tower, name) => tower + '에 별을 주면 ' + name,
   star: '별을 주면 합체!',
   made: name => '합체! ' + name,
   link: (from, to) => '이어졌다! ' + from + ' → ' + to,

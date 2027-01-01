@@ -176,7 +176,11 @@ export const NUMBER_STYLE = {
   potBig: ['#ffc93d', 48],
   saved: ['#a5f0b5', 42],
   // combine
-  linked: ['#ffe9a0', 38],
+  linked: ['#ffe9a0', 34],
+  linkPair: ['#fff3c4', 20],
+  formed: ['#ffd94f', 64],
+  cardName: ['#fff0b0', 30],
+  chained: ['#ffc06a', 30],
   // feel
 };
 const unit = (v) => Math.max(0, Math.min(1, Number(v)));

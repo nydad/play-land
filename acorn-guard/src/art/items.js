@@ -1,6 +1,6 @@
 import { cached } from './rig.js';
 import { PAL as P } from './palette.js';
-import { group,oval,rod,box,sweep,hoop,leaf,geometryOf,sides,TAU } from './geo.js';
+import { group,oval,rod,box,cyl,sweep,hoop,leaf,geometryOf,sides,TAU } from './geo.js';
 import { acorn,burr,pinecone,cutout,stamp } from './details.js';
 
 function insect(p,hornet) {
@@ -18,6 +18,8 @@ function insect(p,hornet) {
   }
   if(hornet)rod(insect,P.eye,[0,0,-1.17],[0,-.07,-1.99],.16,0,4);
 }
+// 6.0.0 one bee of half length about r, facing +z (art/forms.js).
+export function bee(p,r) {const g=group(p);g.scale.setScalar(r/.16);insect(g,false);return g;}
 // v2.1 leaf trap piles: a dark mound under maple leaves with the brass spring peeking out (flip: bigger, dark red,
 // an iron coil; carpet: smaller, yellow and orange). Geometry in metres: the view draws them at scale 1.
 function trapPile(p,scale,colors,coil) {
@@ -89,6 +91,26 @@ function buildProjectile(kind) {
       }
       break;
     case 'bee': insect(p,false);break;
+    // 6.0.0 합체 (view/card-fx.js): the snowball chestnut (radius 1), a cluster of ice (1 tall), the sweep's present tied in a cloth (.6 tall).
+    case 'snowburr':
+      burr(p,0,0,0,.94);
+      for(let i=0;i<14;i++){const h=1-2*(i+.5)/14,l=Math.sqrt(1-h*h),a=i*2.4+.5;oval(p,i%3?P.white:'#dcf0fb',l*Math.sin(a)*.66,h*.66,l*Math.cos(a)*.66,.42,.4,.42,8,6);}
+      break;
+    case 'birdball':   // (a round bird on its way down, wings up: half a metre)
+      oval(p,'#4a5390',0,0,0,.25,.23,.25,10,7);oval(p,'#e9dcc4',0,-.06,.07,.19,.17,.2,8,6);
+      rod(p,P.mapleOrange,[0,.02,.22],[0,0,.38],.06,.01,6);
+      for(const s of sides){const w=rod(p,'#3a4274',[s*.2,.05,0],[s*.46,.34,-.04],.11,.03,5);w.scale.z*=.5;oval(p,P.white,s*.1,.09,.2,.06,.065,.03,7,5);oval(p,P.barkDark,s*.1,.09,.225,.028,.03,.02,6,4);}
+      break;
+    case 'ice':
+      for(const [x,z,r,h,c,tilt] of [[0,0,.17,1,'#dff5ff',0],[.2,.06,.13,.66,'#a4dcf8',-.34],[-.17,.12,.12,.56,'#bfe9fc',.38],[.02,-.2,.11,.5,'#f3fcff',.1]]) rod(p,c,[x,0,z],[x-tilt*h*.6,h,z],r,.01,5);
+      break;
+    case 'gift':
+      oval(p,P.cream,0,.21,0,.27,.22,.25,9,6);
+      oval(p,P.mapleOrange,0,.21,0,.285,.06,.265,9,4);
+      cyl(p,P.mapleOrange,0,.44,0,.075,.1,.07,8);
+      for(const s of sides){const e=sweep(p,P.mapleOrange,[[0,.45,0,.05,.05],[s*.13,.58,0,.1,.06],[s*.27,.6,.02,.02,.02]],6);e.name='ear';}
+      acorn(p,0,.6,.02,.1,true,true);
+      break;
     case 'hornet': insect(p,true);break;
     case 'trap': trapPile(p,1,[P.mapleRed,P.mapleOrange,P.mapleYellow],P.brass);break;
     case 'trapFlip': trapPile(p,1.25,['#a3402c','#c75a2e'],P.iron);break;

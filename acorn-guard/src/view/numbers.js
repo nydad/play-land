@@ -2,6 +2,7 @@ import { FEEL, NUMBER_STYLE, SYNERGY_HIT } from './feel.js';
 import { GLYPH, GlyphAtlas, GlyphQuads } from './glyphs.js';
 import { isSynergy, strongerStyle, strongerSyn } from './number-style.js';
 import { compact } from '../data/units.js';
+import { cardWord, linkWord } from '../data/v6/combine.js';
 
 const STAR_SIZE = 16;
 // The word styles' words (3.6.0 '퐁!' is the rest): 3.7.0 솔숲's resin, 3.8.0 봄숲's shallows and the 수달 대장's failed dive.
@@ -12,7 +13,7 @@ const WORDS = { resin: '송진', resinAim: '송진!', shallows: '여울', splash
   // hands
   topple: '우당탕!', toppleBig: '우당탕탕!', bowled: '데굴!', potBig: n => '꿀범벅 ×' + n + '!', saved: n => '지켰어요! +' + n,
   // combine
-  linked: '이어졌다!',
+  linked: '이어졌다!', linkPair: linkWord, formed: '합체!', cardName: n => cardWord(n) + '!', chained: n => '팡! ×' + n,
   // feel
 };
 // 6.0.0 a bite of the barn: an animal's, a leader's mouthful and a leader's disaster (view/danger.js biteSize).
@@ -22,12 +23,14 @@ const BITES = new Set(['bite', 'biteBig', 'biteHuge']);
 const PINNED = new Set(['stumble', 'fallen',
   // hands
   'potBig', 'saved', 'topple', 'toppleBig',
+  // combine
+  'formed',
 ]);
 const LOUD = new Set(['pongBig', 'awaken', 'kick', 'stumble', 'fallen',
   // hands
   'topple', 'toppleBig', 'bowled', 'potBig', 'saved',
   // combine
-  'linked',
+  'linked', 'linkPair', 'formed', 'cardName',
   // feel
 ]);
 // 3.9.0 꽃밭: every style that shows a word, not an amount ('퐁!' and the zone words: '꽃' over the bushes, '냠냠' over a bush that holds bodies).
@@ -84,6 +87,8 @@ export class Numbers {
     out.x = x; out.y = y;
     return out;
   }
+  // combine: a word painted ahead of its use, while the field stands still.
+  prepare(text) { this.atlas.layout(text); }
   // calm (reduced motion): numbers neither pop nor drift sideways, and rise less. makeCanvas paints the glyph atlas.
   constructor(canvas, camera, calm = false, makeCanvas = undefined) {
     this.camera = camera;

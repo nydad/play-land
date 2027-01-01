@@ -33,7 +33,7 @@ function boot() {
   let sim = null, view = null, bot = null, settings, paused = false, onTitle = true;
   let startRequest = 0;
   let speed = testSpeed, dockTouched = false, last = performance.now();
-  let raf=0, nextDraw=0, lastVsync=last, worstVsync=0, redraw=true, held=false;
+  let raf=0, nextDraw=0, lastVsync=last, worstVsync=0, redraw=true, held=false, handDrawn=null;
   let viewModule, botModule, createView, createBot, warmed=false, entering=false;
   let botSkill = botRun ? skillOf(params.get('bot')) : null;
   const loadView=()=>viewModule??=import('./view/index.js').then(m=>{createView=m.createView;},
@@ -377,12 +377,14 @@ function boot() {
         }
         const events=deliver();
         const still=paused || screen()==='perk' || (briefing && !view.introAnimating());
-        const draw=!still || !held || redraw || events;
+        // (6.0.0: a rerolled hand marks other towers on the held field, view/form-fx.js promise.)
+        const hand=sim.state.perks?.offer?.id ?? null;
+        const draw=!still || !held || redraw || events || hand!==handDrawn;
         if (draw) view.update(sim.state,still?0:dt,still?0:realDt,still?0:frameTime,sim.fields);
         ui.update(sim.state, realDt, draw, view.danger);
         if (!paused) audio.update(sim.state, realDt, view.danger);
         if (draw) view.render();
-        held=still;redraw=false;
+        held=still;redraw=false;handDrawn=hand;
       }
       saves.retry();
     } catch (error) { crash(error); }

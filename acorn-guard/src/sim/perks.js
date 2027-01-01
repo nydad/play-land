@@ -6,7 +6,7 @@ import { newId, addMoney, bump, clamp, random, mix } from './world.js';
 import { groupCount, firstGlobal } from './waves.js';
 import { supplyStage } from '../data/late.js';
 import { forestKeystones, giftWaiting, milestoneAt } from './hunt.js';
-import { formCheck, giftTick } from './combine.js';
+import { formCheck, formInfo, giftHolds, giftOpens, giftTick } from './combine.js';
 
 export const PERK_STATS = {
   towerStat: ['rate','dmg','range','splash','slow','bees','chains','rampSpeed','traps','crit','restraw'],
@@ -241,7 +241,7 @@ function offer(c) {
   // owned/max let the card say "가진 것 1/3 → 2/3".
   const owned = card => c.s.perks.owned.find(o => o.id === card.id)?.stacks ?? 0;
   c.s.perks.offer = { id, cards: cards.map(card => ({ id:card.id,name:card.name,desc:card.more && owned(card) ? card.more : card.desc,rarity:card.rarity,...(card.rule && { rule:true }),
-    owned:owned(card),max:card.max,...(card.keystone && { keystone:true,up:card.up,down:card.down }) })), ...(gift && { gift }) };
+    owned:owned(card),max:card.max,...(c.v6 && formInfo(c,card.id) && { form:formInfo(c,card.id) }),...(card.keystone && { keystone:true,up:card.up,down:card.down }) })), ...(gift && { gift }) };
   c.emit('perkOffer', { offerId: id, cards: c.s.perks.offer.cards, ...(gift && { gift }) });
 }
 // 3.2.0 겨울 보급: the stage opening of a late story stage (chapter() calls this before the opening checkpoint) hands the player
@@ -315,7 +315,7 @@ export function levels(c) {
   const quiet=['countdown','build','chapterClear'].includes(s.phase) || opening;
   const boundary=opening ? 0 : s.wave.latest;
   const final=s.phase==='chapterClear' && s.chapter===c.data.CHAPTERS.length;
-  if (quiet && (final || boundary>=(p.nextBoundary??0))) {
+  if (quiet && (final || boundary>=(p.nextBoundary??0)) && !(c.v6 && giftHolds(c))) {
     p.nextBoundary=boundary;
     openOffer(c);
   }
@@ -324,6 +324,7 @@ export function levels(c) {
 function openOffer(c) {
   c.s.suspended = { phase: c.s.phase, phaseT: c.s.phaseT };
   c.phase('perk'); offer(c); c.cardsChanged=true;
+  if (c.v6) giftOpens(c);   // 6.0.0 싹쓸이 선물: this hand is the sweep's
 }
 // 3.2.0 openPerks: from stage 7 on the waves never pause, so levels() finds no quiet phase and a card earned mid-stage would wait for the
 // clear. The command asks for the offer at once, in the wave phase: the same state levels() builds at a quiet phase (openOffer: the 'perk' phase,

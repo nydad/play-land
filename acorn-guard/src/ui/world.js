@@ -1,3 +1,4 @@
+import {COMBINE_TEXT} from '../data/text.js';
 import { towerWarning, towerDark } from './boss-hud.js';
 import { MAP } from '../data/map.js';
 import { FOOTPRINT, HILL } from '../data/constants.js';
@@ -258,6 +259,8 @@ function planned(s,sim,p) {
 // (`at`: the star counts of the run's rules, data/v6 awakenAt.)
 const awakenNext=(n,at)=>{const k=at.indexOf(n);return k<0 ? '' : ' '+AWAKEN_NAME[k+1];};
 const awakenNow=(n,at)=>{const t=tierAt(n,at);return t ? ' '+AWAKEN_NAME[t] : '';};
+// combine: the star would wake a tower whose card is waiting for it ('별 강화 ★1 합체! · 75').
+const joins=(sim,id)=>!!sim.formHint?.(id)?.startsWith(COMBINE_TEXT.star);
 // The 언덕 터 mark: the mound, its stone wall and red pennant, as the 3D plot has them.
 const HILL_ICON='<svg class="ag-icon" viewBox="0 0 40 40" aria-hidden="true" focusable="false" stroke-linejoin="round" stroke-linecap="round">'+
   '<path d="M3 35q2-14 17-15 15 1 17 15z" fill="#93a659" stroke="#3a291f" stroke-width="2"/>'+
@@ -385,7 +388,7 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
       if(v6 && !t && s.openPaths.length>1) {const roads=coverWord(sim.siteCover?.(p.id));if(roads) tag+=' · '+roads;}
       // Up close show the next purchase. A distant mark shows the paid star count.
       // 3.1.5: the star that awakens the tower says so, and an awakened tower wears 각성 beside its stars.
-      if(info?.level===5 && info.starCost!=null) tag=close?'별 강화 ★'+(info.starLevel+1)+awakenNext(info.starLevel+1,at)+' · '+info.starDue:'★'+info.starLevel+awakenNow(info.starLevel,at);
+      if(info?.level===5 && info.starCost!=null) tag=close?'별 강화 ★'+(info.starLevel+1)+(joins(sim,t.id) ? ' '+COMBINE_TEXT.now : awakenNext(info.starLevel+1,at))+' · '+info.starDue:'★'+info.starLevel+awakenNow(info.starLevel,at);
       else if(info?.level===5) tag='최고 단계';
       else if(info?.branchPending) tag='갈래 선택';
       else if(info) {

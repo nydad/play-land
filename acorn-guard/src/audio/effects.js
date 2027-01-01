@@ -88,13 +88,13 @@ export const effects = {
   // A ball bursts (k: which of its horde, 0 the first): each one a step higher than the one before, so a horde goes pop, pop, pop up the scale.
   dustOpen(s, k = 0) {
     const f = hz(62 + PENTA[Math.min(4, k + (k > 1 ? 1 : 0))]);
-    s.tone(f * 1.6, 0.2, 0.2, { to: f * 0.5 }); pop(s, f * 2, 0.1);
+    boom(s, 0.35); s.tone(f * 1.6, 0.2, 0.2, { to: f * 0.5 }); pop(s, f * 2, 0.11);
     s.noise(1700 + 260 * k, 0.24, 0.2, { to: 420, attack: 0.004 });
     s.noise(4200, 0.16, 0.045, { to: 1500, at: 0.05, q: 0.8 });
     bell(s, f * 4, 0.02, 0.035, 0.18);
   },
   // A mass of heavy bodies walks: one thud a beat (k 0..1: how many).
-  massStep(s, k = 0) { s.tone(84, 0.16, 0.05 + 0.06 * k, { to: 44, wave: 'triangle' }); s.noise(190, 0.14, 0.05 + 0.05 * k, { to: 110, filter: 'lowpass' }); },
+  massStep(s, k = 0) { s.tone(84, 0.16, 0.08 + 0.1 * k, { to: 44, wave: 'triangle' }); s.noise(190, 0.14, 0.08 + 0.08 * k, { to: 110, filter: 'lowpass' }); },
   // hands: the first body held, the topple (k 0..1: of the ring), he is bowled over, a big pot, gnawing at the door (k 0..1: how near the bite), a save.
   holdOn(s, n = 0) {},
   topple(s, k = 0) {},

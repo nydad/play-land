@@ -68,3 +68,8 @@ test('the leader\'s rules are short, in 해요체, and each is told once a run',
 test('armour is put on and a crown is worn', () => {
   assert.match(V6.cards.find(c => c.id === 'bigFall').desc, /^갑옷을 입었거나 왕관을 쓴 동물이/);
 });
+
+test('the loss sheet names a horde by what it was', () => {
+  const rows = lossRows(new Map([['crow', { count: 31, bite: 40, left: null, horde: 28 }], ['ant', { count: 20, bite: 10, left: null, horde: 4 }]]), state());
+  assert.match(rows[0].title, /까마귀 떼 31마리/); assert.ok(!rows[1].title.includes('떼'));
+});

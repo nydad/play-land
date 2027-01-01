@@ -515,10 +515,12 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
       const bought=info.level===5 ? info.starLevel : null;
       label(awakenNow,awakened ? AWAKEN_NAME[aw.tier]+' · '+aw.name : '');
       visible(awakenNow,awakened);
-      label(awakenNext,awakened ? (aw.next==null ? aw.text : aw.text+' · '+awakenPromise(aw,bought))
+      // 6.0.0 a new run's woken tower says the next star's step without the name again, on a line of its own.
+      const later=aw.next==null ? '' : sim.v6 && awakened ? '★'+aw.next+'에서 '+AWAKEN_NAME[aw.tier+1]+(bought!=null && bought<aw.next ? ' · 별 '+(aw.next-bought)+'번 더' : '') : awakenPromise(aw,bought);
+      label(awakenNext,awakened ? (aw.next==null ? aw.text : aw.text+' · '+later)
         : (info.level===5 ? '' : '5단계 ') + awakenPromise(aw,bought));
       awakenRow.title=awakened ? aw.text : aw.nextText;
-      flag(awakenRow,'on',awakened);
+      flag(awakenRow,'on',awakened);flag(details,'ag-woken',awakened && !!sim.v6);
     }
     const paying=!choice?.length && info.nextCost>0;
     visible(progress,paying);

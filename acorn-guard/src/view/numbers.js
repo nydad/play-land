@@ -216,7 +216,8 @@ export class Numbers {
     n.dirty = false;
     const amount = n.damage && n.value < 1 ? Math.round(n.value * 10) / 10 : Math.round(n.value);
     const upgrade = n.style === 'upgrade', starUp = n.style === 'starUp';
-    const shown = BITES.has(n.style) ? Math.max(0.1, Math.round(n.value * 10) / 10) : amount;
+    // 6.0.0 wholeBites (a new run, view/index.js): a bite of the barn reads in whole points, at least 1.
+    const shown = BITES.has(n.style) ? (this.wholeBites ? Math.max(1, Math.round(n.value)) : Math.max(0.1, Math.round(n.value * 10) / 10)) : amount;
     const [color, base] = upgrade ? (amount===5 ? ['#d6ccff',38] : ['#fff2a0',31]) :
       starUp ? (amount===5 ? ['#d6ccff',40] : ['#c4bcff',34]) : NUMBER_STYLE[n.style];
     const word = WORDY.has(n.style);

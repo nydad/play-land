@@ -473,7 +473,7 @@ test('the leader rows\' state classes are styled nowhere but on the row, and the
   const css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
   const hudSource=readFileSync(new URL('../src/ui/boss-hud.js',import.meta.url),'utf8');
   const flags=[...hudSource.matchAll(/flag\(row\.node,'([\w-]+)'/g)].map(m=>m[1]);
-  assert.deepEqual([...new Set(flags)].sort(),['ag-fell','ag-lead','ag-leak','ag-sprint','ag-swift'],'the row toggles these five (3.6.0 빠른 사냥: ag-swift)');
+  assert.deepEqual([...new Set(flags)].sort(),['ag-dazed','ag-fell','ag-lead','ag-leak','ag-sprint','ag-swift'],'the row toggles these six (3.6.0 빠른 사냥: ag-swift; 6.0.0 ag-dazed)');
   assert.ok(!hudSource.includes("'ag-down'"),'ag-down is the keystone card\'s downside line, not a row state');
   const rules=[];
   for (const [,selector,body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
@@ -482,8 +482,8 @@ test('the leader rows\' state classes are styled nowhere but on the row, and the
   for (const name of flags) {
     const users=rules.filter(r=>new RegExp('\\.'+name+'(?![\\w-])').test(r.sel));
     assert.ok(users.length>0,name+' is styled');
-    // ag-sprint is shared with the compact pill and the card, which have their own compound selectors; the other three are the row's alone.
-    for (const r of users) assert.match(r.sel,name==='ag-sprint' ? /^\.ag-(leader|boss-hp|boss)\.ag-sprint\b/ : /^\.ag-leader[.:]/,name+' only inside the row: '+r.sel);
+    // ag-sprint and ag-dazed are shared with the compact pill and the card, which have their own compound selectors; the other three are the row's alone.
+    for (const r of users) assert.match(r.sel,name==='ag-sprint' || name==='ag-dazed' ? /^(#ui )?\.ag-(leader|boss-hp|boss)\.ag-(sprint|dazed)\b/ : /^\.ag-leader[.:]/,name+' only inside the row: '+r.sel);
   }
   // The row is a grid; every child of it is on the grid's first line (the bar is placed by column, so without it the word's column, which is
   // higher, sends the bar to a second line); no rule gives a row state another display.
@@ -1227,7 +1227,7 @@ test('3.6.0 an opened crate takes back its waiting 보급 notice: the strip neve
   const index=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8');
   assert.match(index,/const crateNotice=n=>n\.id==='crate';/);
   assert.match(index,/case 'crateRoll':slot\.push\(e\);notices\.drop\(crateNotice\);break;/);
-  assert.match(index,/case 'crateDrop':enqueue\('보급이 떨어졌어요!','반짝이는 빛기둥으로 달려가요 · '\+Math\.round\(e\.ttl \?\? K\.CRATE\.ttl\)\+'초 안에','crate','jackpot'/);
+  assert.match(index,/case 'crateDrop': \{\n\s*const known=again\('crate'\),within=Math\.round\(e\.ttl \?\? K\.CRATE\.ttl\)\+'초 안에';\n\s*enqueue\('보급이 떨어졌어요!',known \? within\+' 주워요' : '반짝이는 빛기둥으로 달려가요 · '\+within,'crate','jackpot'/);
   // Through the strip: a boss line shows, the crate's line waits behind it; the crate is opened and its line is gone, the other waiting line stays.
   const shown=[];
   const q=makeNoticeQueue({allowed:()=>true,show:n=>shown.push(n.title),hide() {},now:()=>0,schedule:()=>0,cancel() {}});
@@ -3297,7 +3297,7 @@ test('3.6.0 a leader\'s fall takes its own waiting and showing lines with it, on
   assert.match(ui,/enqueue\(LEADER_RULES\.standToast\(live\.chapter\),'',id,'boss',\{duration:2800,ttl:8000,leader:id,once:'lastStand'\}\);/);
   assert.match(ui,/enqueue\(e\.ability==='roar' && roarWords\[id\] \|\| abilities\[e\.ability\],'',id,'ability',\{leader:id\}\);/);
   // The ones still true after it falls carry no leader: the roar's rule (said once a run), a buried tower's dig-out line, the mole king's flank.
-  assert.match(ui,/enqueue\(LEADER_RULES\.roarToast,'',id,'boss',\{duration:2800,ttl:9000\}\);/);
+  assert.match(ui,/enqueue\(six \? LEADER6\.roar\[0\] : LEADER_RULES\.roarToast,six \? LEADER6\.roar\[1\] : '',id,'boss',\{duration:2800,ttl:9000\}\);/);
   assert.match(ui,/type,'boss',\{duration:2600,ttl:2600\}\);/);
   assert.match(ui,/'moleking','boss',\{duration:2800,ttl:8000\}\);/);
   const fresh=(standFirst=false)=>{
@@ -3389,14 +3389,14 @@ test('3.6.0 the golden toad\'s notices: the plain, slick, first-slick and king s
   // jackpot with the gold edge and a 40 ms buzz, the escape a toast. The old line ('도망가기 전에 찾아봐요') promised a chase the towers made.
   const index = ui('index.js');
   assert.doesNotMatch(index, /도망가기 전에 찾아봐요/);
-  assert.match(index, /case 'toad': \{\n\s*const first=e\.slick && told\(surprisesSaid,'slickToad'\), \[title,desc\]=toadNotice\(e,first\);\n\s*enqueue\(title,desc,'toad',first\?'intro':undefined,first\?TOAD_RULE_NOTICE:undefined\);break;/);
+  assert.match(index, /case 'toad': \{\n\s*const first=e\.slick && told\(surprisesSaid,'slickToad'\), \[title,desc\]=toadNotice\(e,first\);\n\s*enqueue\(title,again\('toad'\) && !first \? '' : desc,'toad',first\?'intro':undefined,first\?TOAD_RULE_NOTICE:undefined\);break;/);
   assert.match(index, /case 'status':if\(e\.toad && e\.status==='leap' && told\(surprisesSaid,'toadLeap'\)\) enqueue\(TOAD_TEXT\.leap,'','toad','toast',\{duration:2000,ttl:3000\}\);break;/);
   assert.match(index, /case 'toadCatch': \{\n\s*const \[title,desc\]=TOAD_TEXT\.caught\(number\(e\.amount\),e\.king\);\n\s*toadGone\(e\);luck\.jackpot\(\);enqueue\(title,desc,'toad','jackpot',\{duration:2600,ttl:5000\}\);haptic\(40\);break;/);
   assert.match(index, /case 'toadEscape':toadGone\(e\);enqueue\(TOAD_TEXT\.escape,'','toad','toast',\{duration:2200,ttl:6000\}\);break;/);
   // A toad caught or gone home takes back its stale lines unless another slick toad is still out; the first toad of a run that is already slick is
   // not introduced twice (the encyclopedia line and the rule in the same tick).
   assert.match(index, /function toadGone\(e\) \{\n\s*if\(!state\(\)\?\.enemies\.some\(o=>o\.slick===true && o\.hp>0 && o\.id!==e\.id\)\) notices\.drop\(n=>n\.id==='toad' && toadStale\(n\.title\)\);/);
-  assert.match(index, /case 'newEnemy':if\(!ENEMIES\[e\.enemy\]\?\.boss && !\(e\.enemy==='toad' && events\.some\(o=>o\.type==='toad' && o\.slick\)\)\) enemyNotice\(e\.enemy\);break;/);
+  assert.match(index, /case 'newEnemy':if\(!ENEMIES\[e\.enemy\]\?\.boss && !\(e\.enemy==='toad' && events\.some\(o=>o\.type==='toad' && \(six \|\| o\.slick\)\)\) && !\(six && e\.enemy==='mouse'\)\) enemyNotice\(e\.enemy\);break;/);
   // On the strip the catch outranks a toast and a banner that came with it, and shows its amount.
   const run = strip();
   run.q.enqueue(TOAD_TEXT.escape, '', 'toad', 'toast', { duration: 2200, ttl: 6000 });
@@ -4019,8 +4019,8 @@ test('3.7.0 review: the swallow\'s first sighting is a guest\'s ("새 친구! �
   const fn=hudSource().match(/\n  function enemyNotice\(id,who\) \{[\s\S]*?\n  \}\n/)?.[0];
   assert.ok(fn,'enemyNotice in the HUD');
   const said=[];
-  const notice=new Function('ENEMY_INTRO','ENEMIES','VISITORS','GUEST_INTRO_NOTICE','tierName','eliteIntro','nameOf','state','enqueue',fn+'return enemyNotice;')(
-    ENEMY_INTRO,SPECIES,VISIT_ROWS,GUEST_INTRO_NOTICE,speciesName,()=>'',id=>SPECIES[id] ? speciesName(id,8) : '',()=>({chapter:8}),(...a)=>said.push(a));
+  const notice=new Function('ENEMY_INTRO','ENEMIES','VISITORS','GUEST_INTRO_NOTICE','tierName','eliteIntro','nameOf','state','enqueue','v6Of',fn+'return enemyNotice;')(
+    ENEMY_INTRO,SPECIES,VISIT_ROWS,GUEST_INTRO_NOTICE,speciesName,()=>'',id=>SPECIES[id] ? speciesName(id,8) : '',()=>({chapter:8}),(...a)=>said.push(a),()=>null);
   notice('swallow');
   assert.deepEqual(said,[['새 친구! 제비','빠르게 날다가 5초마다 내려와요 · 내려올 땐 대포도 덫도 닿아요.','swallow','intro',GUEST_INTRO_NOTICE]]);
   const syllables=part=>(part.match(/[가-힣0-9]/g) ?? []).length;
@@ -4076,4 +4076,59 @@ test('3.7.0 review: 겨울숲\'s next omen chip says when it comes (2웨이브 �
   assert.deepEqual([node.children.length,node.flags['ag-omen-next']],[2,false],'the omen that rules now: its icon and name');
   // The row asks again as the count moves: the chip's key holds it.
   assert.match(hudSource(),/chipKey=o=>o \? o\.head\+':'\+o\.id\+\(o\.in!=null \? ':'\+o\.in : ''\) : ''/);
+});
+
+// 6.0.0 the HUD of a new run (docs/V6.md 8): the quarters on a leader's bar and its shine while it is dazed, and the loss screen.
+import { V6 } from '../src/data/v6/index.js';
+import { createSim as newSim } from '../src/sim/index.js';
+import { staggerLines } from '../src/ui/boss-hud.js';
+import { LEADER6, LOSS_TEXT } from '../src/data/text.js';
+
+test('6.0.0 a new run\'s leader bar is marked at the quarters and shines while it is dazed; an old run\'s and the endless forest\'s are not', t => {
+  setupDom(t);
+  const fight=run=>{
+    const dom=hudDom(),s={mode:run.mode ?? 'story',run,t:10,phase:'wave',towers:[],bosses:[{id:1,type:'boar',hp:90,maxHp:100,road:.5,stand:0,roar:0}]};
+    dom.hud.update(s,.12);
+    return {...dom,s,quarters:()=>dom.track.children.filter(n=>n.className.includes('ag-quarter')).map(n=>n.style.left)};
+  };
+  const now=fight({v6:true});
+  assert.deepEqual(now.quarters().sort(),['25%','50%','75%']);
+  assert.equal(now.pill.classList.contains('ag-dazed'),false);
+  now.hud.daze(1,12.5);now.hud.update(now.s,.12);
+  assert.ok(now.pill.classList.contains('ag-dazed'));assert.equal(now.name.textContent,LEADER6.dazed);
+  assert.equal(now.hud.left(1),.9);assert.equal(now.hud.left(99),null);
+  now.s.t=12.6;now.hud.update(now.s,.12);
+  assert.equal(now.pill.classList.contains('ag-dazed'),false);assert.equal(now.name.textContent,'멧돼지 대장');
+  assert.deepEqual(fight({}).quarters(),[]);assert.deepEqual(fight({v6:true,mode:'endless'}).quarters(),[]);
+  assert.deepEqual([...staggerLines({mode:'story',run:{v6:true}})].sort(),[...(V6.stagger===undefined ? [.25,.5,.75] : V6.stagger?.lines ?? [])].sort());
+});
+
+test('6.0.0 the loss screen of a new run puts what took the most of the barn first, with a leader\'s own reason; an old run keeps its list by heads', t => {
+  setupDom(t);
+  const lose=sim=>{
+    const {screens,overlay}=screensFor(sim),s=sim.state;
+    for(let i=0;i<30;i++) screens.recordLeak('weasel',.5);
+    screens.recordLeak('ant',.5);screens.recordLeak('boar',69.2,.83);
+    s.money=100;s.phase='lost';screens.recordLoss('barn');screens.sync(s);
+    const rows=[];(function walk(n){if(n.className==='ag-loss-row') rows.push(n.children.slice(1).map(c=>c.textContent).join(' | ').replaceAll('\u00a0',' '));n.children?.forEach(walk);})(overlay);
+    return {rows,tip:overlay.find(n=>n.className==='ag-loss-tip')?.textContent.replaceAll('\u00a0',' ')};
+  };
+  const now=lose(newSim({seed:5}));
+  assert.equal(now.rows[0],'멧돼지 대장 · 곳간 −69 | '+LOSS_TEXT.leader(83));
+  assert.match(now.rows[1],/^족제비 30마리 · 곳간 −15 \| /);assert.match(now.rows[2],/^개미 1마리 · 곳간 −1 \| /);
+  assert.equal(now.tip,LOSS_TEXT.few(0));
+  const old=lose(createSim({seed:5}));
+  assert.match(old.rows[0],/^족제비 · 30마리/);assert.equal(old.tip,undefined);
+});
+
+test('6.0.0 a leader\'s bite in the clear\'s own moment is seen first: the banner waits for the hold, and without one it comes at once', t => {
+  setupDom(t);
+  const sim=newSim({seed:5}),{screens}=screensFor(sim),s=sim.state;
+  sim.cmd({type:'skipIntro'});s.phase='chapterClear';
+  screens.sync(s);
+  screens.chapterClear({chapter:1,time:1,stats:s.stats.chapterStats},1.5);
+  for(let i=0;i<14;i++) {screens.sync(s,.1);assert.notEqual(screens.screen,'celebration');}
+  screens.sync(s,.2);assert.equal(screens.screen,'celebration');
+  screens.reset();screens.chapterClear({chapter:1,time:1,stats:s.stats.chapterStats});screens.sync(s,.05);
+  assert.equal(screens.screen,'celebration');
 });

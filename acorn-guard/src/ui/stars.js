@@ -1,3 +1,4 @@
+import {DT} from '../data/constants.js';
 import {isStarTrait} from '../data/text.js';
 import {AWAKEN_NAME} from '../data/abilities.js';
 import {cachedArt,decimal,el,flag,label,visible,number} from './dom.js';
@@ -37,6 +38,9 @@ export const awakenText=e=>e.awaken ? awakenWord(e)+' '+e.awaken.name+' · '+e.a
 // its strip longer, with the line that says what the tower learned. Only a jackpot (대박) is the big card at the field's top as before.
 // None of it takes input (pointer-events:none in style.css) and nothing waits for it: the simulation never reads the reel.
 export const STRIP={spin:.55,spinQueued:.22,hold:1.1,holdQueued:.4,holdAwaken:2.4,lift:3.4,gap:6,top:118,foot:60,edge:8};
+// The field's words run on the game's clock, which takes at most three steps a frame (main.js): the wait below counts the same way, so a slow
+// phone does not lay the strip over `각성!` either.
+const FRAME=3*DT;
 const BIG={spin:.95,spinQueued:.38,hold:1.25};
 export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
   const node=el('div','ag-star-reel'), title=el('b','ag-star-num');
@@ -129,7 +133,7 @@ export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
   }
   function sync(dt=0) {
     if (covered()) return;
-    if (!current) {if (queue[0]?.after>0) queue[0].after-=dt;next();return;}
+    if (!current) {if (queue[0]?.after>0) queue[0].after-=Math.min(dt,FRAME);next();return;}
     if (phase==='spin') {
       const span=big ? BIG : STRIP;
       elapsed+=dt/(queue.length ? span.spinQueued : span.spin);

@@ -1,5 +1,6 @@
 import {ENEMIES} from '../data/enemies.js';
-import {STORY,LEADER_RULES,HUNT,bearRule,enemyName} from '../data/text.js';
+import {STORY,LEADER_RULES,LEADER6,HUNT,bearRule,enemyName} from '../data/text.js';
+import {v6Of} from '../data/v6/index.js';
 import {el,flag,label,number,visible} from './dom.js';
 import {icon} from './icons.js';
 import {DISABLE_LOOK,leaderLook,lookOf} from '../view/disable-looks.js';
@@ -64,6 +65,13 @@ export function breakLines(bar) {
   const [id,part]=String(bar).split('/'), lines=(part==='visit' ? BARS[id]?.story?.visitLines : BARS[id]?.lines) ?? NONE;
   return lines.map(at=>({at,kind:'break'})).sort((x,y)=>x.at-y.at);
 }
+// 6.0.0 the stagger (data/v6/stagger.js, a new run only): a leader is dazed each time it has lost another of these shares of its health, and its bar shows
+// where. The bars draw them as thin cream lines under the other marks, and shine while it is dazed (bossHud.daze, the bossStagger event).
+const QUARTERS=Object.freeze([0.25,0.5,0.75]);
+export function staggerLines(s) {
+  const rules=v6Of(s);
+  return !rules ? NONE : rules.stagger===undefined ? QUARTERS : rules.stagger?.lines ?? NONE;
+}
 // The same line drawn once: the share as the bar places it, in whole percents.
 const notchAt=at=>Math.round(at*100);
 // One bar's extras: its lines (rebuilt when the leader it shows changes) and the marker of the road its leader still has to walk. The marker sits at the
@@ -85,7 +93,7 @@ function makeRace(track) {
   mark.title='남은 길';
   gold.title=QUICK_RULE;gold.style.left=QUICK_AT+'%';gold.hidden=true;
   track.append(gold,mark);
-  let type='',drawn=null,road=-1,open=false;
+  let type='',drawn=null,cuts=NONE,road=-1,open=false;
   const notch=(at,kind)=>{
     const n=el('u','ag-notch '+kind);
     n.style.left=notchAt(at)+'%';
@@ -96,14 +104,16 @@ function makeRace(track) {
     // quick: the leader leaves marks (its bar shows the quick line while the chance is open).
     // bar (3.7.0): the BARS row of a leader whose live record has a bar (sim/phase.js): its break lines (breakLines) take the place of a shell,
     // phase or stand line at the same place, so no line is drawn twice.
-    show(species,left,quick=false,bar=null) {
+    // quarters (6.0.0): the shares a new run's leader staggers at (staggerLines).
+    show(species,left,quick=false,bar=null,quarters=NONE) {
       const chance=quickOpen(quick,left);
       if(open!==chance) {open=chance;visible(gold,open);}
-      if(type!==species || drawn!==bar) {
-        type=species;drawn=bar;
+      if(type!==species || drawn!==bar || cuts!==quarters) {
+        type=species;drawn=bar;cuts=quarters;
         for(const n of notches.splice(0)) n.remove();
-        const breaks=bar ? breakLines(bar) : NONE;
-        for(const {at,kind} of phaseLines(type)) if(!breaks.some(b=>notchAt(b.at)===notchAt(at))) notch(at,kind);
+        const breaks=bar ? breakLines(bar) : NONE,own=phaseLines(type);
+        for(const at of quarters) if(!breaks.some(b=>notchAt(b.at)===notchAt(at)) && !own.some(l=>notchAt(l.at)===notchAt(at))) notch(at,'ag-quarter');
+        for(const {at,kind} of own) if(!breaks.some(b=>notchAt(b.at)===notchAt(at))) notch(at,kind);
         for(const {at} of breaks) notch(at,'ag-break');
       }
       const v=Math.round(Math.max(0,Math.min(1,left ?? 1))*100);
@@ -178,6 +188,10 @@ export function makeBossHud(banner,pill,list) {
   }
   // One record per leader seen: its last health and heat, the pieces the order reads, and, once it has left the field, its beat.
   const recs=new Map(),alive=[],gone=[];
+  // 6.0.0 dazed: leader id -> the game second its daze ends (bossStagger); quarters: the shares this run's leaders stagger at.
+  const dazes=new Map();
+  let quarters=NONE;
+  const dazed=(id,s)=>(dazes.get(id) ?? -1)>s.t;
   // held: the game seconds a thrown log may still be in the air (hold(), land(); LEADER_HOLD at most), counted from heldAt (s.t at the last look).
   let intro=0,arrival=null,last='',accent='',leader='',tick=0,held=0,heldAt=NaN;
   // hunt: the leader leaves marks when it falls (its bars show the quick line), read once, when the record is made, from its body's wave in the live
@@ -185,7 +199,7 @@ export function makeBossHud(banner,pill,list) {
   function record(b,s) {
     let r=recs.get(b.id);
     if(!r) recs.set(b.id,r={id:b.id,type:b.type,hp:b.hp,heat:0,top:false,seen:0,how:'',beat:0,warning:null,burying:false,straw:false,stand:0,road:1,roar:0,frac:1,maxHp:b.maxHp,
-      hunt:huntsFor(s,b.id),swift:false,bar:null});
+      hunt:huntsFor(s,b.id),swift:false,bar:null,dazed:false});
     return r;
   }
   function hideAll() {
@@ -193,7 +207,7 @@ export function makeBossHud(banner,pill,list) {
     for(const r of rows) visible(r.node,false);
   }
   function clear() {
-    intro=0;held=0;recs.clear();alive.length=gone.length=0;pillHp=NaN;hideAll();
+    intro=0;held=0;dazes.clear();recs.clear();alive.length=gone.length=0;pillHp=NaN;hideAll();
   }
   // Insertion into the order (a handful of leaders at most, nothing allocated).
   function place(r,coming) {
@@ -205,12 +219,12 @@ export function makeBossHud(banner,pill,list) {
   // One row: the leader's face and name (and how many more are alive but have no row), its bar with its lines and marker, its state (the beat's word, the last
   // stand's, or the roar) and its colour. Every write skips a value that did not change.
   function bindRow(row,r,lead,more) {
-    const state=r.how ? (r.swift ? QUICK_BEAT : LEADER_BEAT[r.how]) : r.stand>0 ? standWord(r.stand) : r.roar>0 ? '함성' : '';
+    const state=r.how ? (r.swift ? QUICK_BEAT : LEADER_BEAT[r.how]) : r.dazed ? LEADER6.dazed : r.stand>0 ? standWord(r.stand) : r.roar>0 ? '함성' : '';
     if(row.type!==r.type) {row.type=r.type;row.art.innerHTML=icon(r.type);}
     label(row.name,nameOf(r.type)+(more>0 ? ' 외 '+more : ''));
     label(row.state,state);
     fineBar(row.fill,r.how==='down' ? 0 : r.frac);
-    row.race.show(r.type,r.road,r.hunt,r.bar);
+    row.race.show(r.type,r.road,r.hunt,r.bar,quarters);flag(row.node,'ag-dazed',r.dazed && !r.how);
     const own=leaderLook(r.type).css;
     if(row.color!==own) {row.color=own;row.node.style.setProperty('--leader',own);}
     flag(row.node,'ag-lead',lead);flag(row.node,'ag-sprint',r.stand>0 && !r.how);
@@ -230,7 +244,7 @@ export function makeBossHud(banner,pill,list) {
   }
   function update(s,dt) {
     if(s.phase==='lost' || s.phase==='victory') {clear();return;}
-    viewed=s;
+    viewed=s;quarters=staggerLines(s);
     tick++;
     const cool=dt>0 ? Math.exp(-dt/LEADER_HEAT.tau) : 1;
     if(held>0) {if(Number.isFinite(heldAt)) held=Math.max(0,held-Math.max(0,s.t-heldAt));heldAt=s.t;}
@@ -241,7 +255,7 @@ export function makeBossHud(banner,pill,list) {
     for(const b of s.bosses) {
       const r=record(b,s);
       r.heat=r.heat*cool+(b.hp<r.hp && b.maxHp>0 ? (r.hp-b.hp)/b.maxHp : 0);
-      r.hp=b.hp;r.maxHp=b.maxHp;r.seen=tick;r.frac=b.maxHp>0 ? b.hp/b.maxHp : 0;r.type=b.type;r.stand=b.stand>0 ? b.stand : 0;r.road=b.road ?? 1;r.roar=b.roar>0 ? b.roar : 0;r.bar=b.bar ?? null;
+      r.hp=b.hp;r.maxHp=b.maxHp;r.seen=tick;r.frac=b.maxHp>0 ? b.hp/b.maxHp : 0;r.type=b.type;r.stand=b.stand>0 ? b.stand : 0;r.road=b.road ?? 1;r.roar=b.roar>0 ? b.roar : 0;r.bar=b.bar ?? null;r.dazed=dazes.size>0 && dazed(b.id,s);
       r.warning=null;r.burying=false;
       const burial=b.burial?.towerIds.some(id=>s.towers.some(t=>t.id===id)) ? b.burial : null;
       let stun=b.stunWarnings?.[0];
@@ -295,14 +309,16 @@ export function makeBossHud(banner,pill,list) {
     // 3.6.0 빠른 사냥: a leader that leaves marks comes in saying the quick rule (QUICK_RULE) over the bar that shows its gold notch, while the
     // chance is open; the bear keeps its own rule, and the leak rule stays in the to-do lines (ui/index.js shows the line the card does not).
     if(prominent) label(rule,warning ? (lead.straw?'허수아비가 대신 맞아요':sting?'표시된 '+look.name+' 초소가 '+look.verb+'!':burying?'표시된 '+look.name+' 초소 곁으로!':look.name+' 원 안의 초소가 '+look.verb+'!')+' · '+Math.max(1,Math.ceil(warning.remaining-1e-9))+'초 남았어요' :
-      lead.type==='bear'?bearRule(s.mode,s):quickOpen(lead.hunt,lead.road)?QUICK_RULE:STORY.bossRule);
+      lead.type==='bear'?bearRule(s.mode,s):quickOpen(lead.hunt,lead.road)?QUICK_RULE:v6Of(s)?LEADER6.rule:STORY.bossRule);
     // 3.2.0: the pill says what the leader is doing in its last stand ("준비!" while it braces, "질주!" while it runs) in place of the count.
     const stand=lead.stand>0,total=alive.length;
-    label(name,who+(stand?' '+standWord(lead.stand):''));
+    // (6.0.0 a dazed leader's word stands in the name's place: the pill is short, and the bar is what shines.)
+    label(name,lead.dazed?LEADER6.dazed:who+(stand?' '+standWord(lead.stand):''));
     flag(pill,'ag-sprint',stand);flag(banner,'ag-sprint',stand);
+    flag(pill,'ag-dazed',lead.dazed);flag(banner,'ag-dazed',lead.dazed);
     fineBar(hp,lead.frac);fineBar(meter,lead.frac);
     if(pillNum && pillHp!==lead.hp) {pillHp=lead.hp;label(pillNum,leaderHp(lead.hp));}
-    for(const race of races) race.show(lead.type,lead.road,lead.hunt,lead.bar);
+    for(const race of races) race.show(lead.type,lead.road,lead.hunt,lead.bar,quarters);
     // The leader's own colour (the one its disable marks wear) rings the road marker.
     const own=leaderLook(lead.type).css;
     if(own!==leader) {leader=own;pill.style.setProperty('--leader',own);banner.style.setProperty('--leader',own);}
@@ -322,6 +338,9 @@ export function makeBossHud(banner,pill,list) {
     quick(id){const r=recs.get(id);if(r && r.how!=='leak') r.swift=true;},
     // 3.6.0 손맛 한 방 review (LEADER_HOLD): a thrown log left the hero's hands ('logRoll' with `from`), and it landed (after its batch).
     hold(){held=LEADER_HOLD;heldAt=NaN;},
+    // 6.0.0 a leader is dazed until game second `until` (bossStagger); left: the share of health a leader was last seen with (null: never seen).
+    daze(id,until){dazes.set(id,until);},
+    left(id){return recs.get(id)?.frac ?? null;},
     land(){held=0;},
     // The leaders in the order the rows show them (the first is the one the bar follows): the world layer's edge pointers read it. Alive ones only.
     get order() {return alive;},

@@ -1234,6 +1234,7 @@ export function createView(canvas, options = {}) {
           fx.ring(s.barn.x, s.barn.z, terrain.map.barn.r + 1.1, 0xff4b36, 0.5, 0.84);
           barnPulsed = true;
         }
+        numbers.wholeBites = s.run?.v6 === true;
         // 6.0.0 a leader's bite shows its size (it had no number on the field: only the panel and a line in the notice band).
         if (e.type === 'bossLeak' && e.bite > 0) crowd.bite(e.bite, s.barn, terrain.map.barn.r);
         if (e.type === 'leak' && e.bite > 0)

@@ -488,7 +488,7 @@ test('the first ember of a run is named once, in plain words, and the ability ro
   assert.match(SURPRISE.ember.join(' '), /들어선 동물이 타요/);
   for (const text of ABILITIES.mortar.text) assert.match(text, /내 포탄이 떨어진 곳/), assert.match(text, /들어선 적만 아파요/);
   const ui = readFileSync(new URL('../src/ui/index.js', import.meta.url), 'utf8');
-  assert.match(ui, /e\.id==='ember' && told\(surprisesSaid,'ember'\)/);
+  assert.match(ui, /e\.id==='ember' && !six && told\(surprisesSaid,'ember'\)/);
 });
 
 test('the ember tick plays a soft crackle, rate limited, not the poison drip', () => {

@@ -29,19 +29,29 @@ export const TOAD_RULE_NOTICE=GUEST_INTRO_NOTICE;
 // dig-out line (the tower stays buried) and the roar's rule (said once a run, for every leader).
 export const leaderLines=type=>n=>n.leader===type;
 
+// 6.0.0 an animal's first line in a new run: its name and the first thing to know of it (the friend book keeps the whole entry). Sentences are kept whole.
+export function shortIntro(message,most=34) {
+  const at=message.indexOf(' · ');
+  if(at<0) return message;
+  const parts=message.slice(at+3).split(/(?<=\.) /);
+  let line=parts[0];
+  for(let i=1;i<parts.length && line.length+1+parts[i].length<=most;i++) line+=' '+parts[i];
+  return message.slice(0,at+3)+line.replace(/\.$/,'');
+}
+
 // The queue of notices: enqueue() adds one (a title already showing or waiting is not added twice), update() shows the most pressing one
 // the screen allows, a notice that is pushed aside by a more pressing one comes back for the rest of its time, and one that waited past its
-// ttl is dropped. `show` and `hide` draw the strip; `now`, `schedule` and `cancel` are the clock (a test passes its own).
-export function makeNoticeQueue({allowed,stale=()=>false,show,hide,now=()=>performance.now(),schedule=(fn,ms)=>setTimeout(fn,ms),cancel=id=>clearTimeout(id)}) {
+// ttl is dropped. least (6.0.0): one pushed aside with less than this left (ms) does not come back for it. tag: what it is about, for the style. `show` and `hide` draw the strip; `now`, `schedule` and `cancel` are the clock (a test passes its own).
+export function makeNoticeQueue({allowed,stale=()=>false,least=()=>0,show,hide,now=()=>performance.now(),schedule=(fn,ms)=>setTimeout(fn,ms),cancel=id=>clearTimeout(id)}) {
   const waiting=[];
   let current=null,timer;
   const order=()=>waiting.sort((a,b)=>b.priority-a.priority);
   // 3.6.0 leader: the leader type whose fall takes the notice with it (leaderLines); once: the key of a line said once (a waiting one that is
   // dropped unseen may be said again: drop's `gone`).
-  function enqueue(title,desc,id,kind='banner',{overModal=false,duration=1600,ttl=3000,priority=NOTICE_PRIORITY[kind],leader=null,once=null}={}) {
+  function enqueue(title,desc,id,kind='banner',{overModal=false,duration=1600,ttl=3000,priority=NOTICE_PRIORITY[kind],leader=null,once=null,tag=''}={}) {
     const t=now();
     if(current?.title===title || waiting.some(n=>n.title===title && t<n.expires)) return;
-    waiting.push({title,desc,id,kind,priority,overModal,duration,expires:t+ttl,leader,once});
+    waiting.push({title,desc,id,kind,priority,overModal,duration,expires:t+ttl,leader,once,tag});
     order();
     // Batch events from the same tick before choosing the next caption.
     if(waiting.length===1) queueMicrotask(update);
@@ -53,7 +63,7 @@ export function makeNoticeQueue({allowed,stale=()=>false,show,hide,now=()=>perfo
   }
   function suspend(t) {
     const n=current;
-    if(n && t<n.expires && t<n.ends) {
+    if(n && t<n.expires && t<n.ends-least()) {
       n.duration=n.ends-t;
       waiting.push(n);
       order();

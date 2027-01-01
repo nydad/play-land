@@ -305,7 +305,7 @@ test('3.6.0 an endless bear that reaches the barn bites 50 and the run goes on; 
   assert.equal(bearRule('endless'), '곰이 곳간에 닿으면 곳간이 50 털려요!');
   const hud = readFileSync(new URL('../src/ui/boss-hud.js', import.meta.url), 'utf8'), todo = readFileSync(new URL('../src/sim/todo.js', import.meta.url), 'utf8');
   // 4.0.0 봄 잔치: both pass the state too (2부's 봄곰 by its name, text.js enemyName).
-  assert.match(hud, /lead\.type==='bear'\?bearRule\(s\.mode,s\):quickOpen\(lead\.hunt,lead\.road\)\?QUICK_RULE:STORY\.bossRule/);
+  assert.match(hud, /lead\.type==='bear'\?bearRule\(s\.mode,s\):quickOpen\(lead\.hunt,lead\.road\)\?QUICK_RULE:v6Of\(s\)\?LEADER6\.rule:STORY\.bossRule/);
   assert.match(todo, /b\.type==='bear'\)\?bearRule\(s\.mode,s\):STORY\.bossRule/);
 });
 

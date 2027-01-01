@@ -300,6 +300,8 @@ html, body {
 .ag-sweeping .ag-pan { opacity: .22; }
 /* 6.0.0 one line at a time: the rotating hint steps back while a notice shows in the band above it. */
 .ag-band.ag-has-event:not(.ag-hint-open) .ag-lesson { display: none; }
+/* (A row that holds only that line goes with it: it was left as an empty dark chip.) */
+.ag-band.ag-has-event:not(.ag-hint-open) .ag-wave-row.ag-hint-only { display: none; }
 .ag-context[aria-expanded="true"] .ag-lesson::after { top: 6px; transform: rotate(225deg); }
 .ag-events {
   background: var(--glass); color: var(--paper); border-radius: 12px;
@@ -344,6 +346,12 @@ html, body {
 .ag-boss-hp .ag-notch.ag-quick, .ag-leader .ag-notch.ag-quick {z-index:1; top:-3px; height:11px; width:3px; margin-left:-1.5px; border-top:0; border-radius:2px;}
 .ag-leader.ag-lead .ag-notch.ag-quick {height:14px;}
 .ag-boss-hp.ag-sprint .ag-notch.ag-quick, .ag-boss.ag-sprint .ag-notch.ag-quick, .ag-leader.ag-sprint .ag-notch.ag-quick {background:#fff4b8; box-shadow:0 0 0 1px #3a2414, 0 0 0 2px #fff6df;}
+/* 6.0.0 a new run's leader staggers at each quarter of its health (ui/boss-hud.js staggerLines): thin lines, and a shining bar while it is dazed. */
+.ag-notch.ag-quarter {width:2px; background:#fff6df; opacity:.85;}
+.ag-boss-hp .ag-notch.ag-quarter {width:1px; margin-left:0;}
+.ag-boss-hp.ag-dazed .ag-meter, .ag-boss.ag-dazed .ag-meter, .ag-leader.ag-dazed .ag-meter {box-shadow:0 0 0 2px #fff3b0, 0 0 9px 3px #ffd54a;}
+#ui .ag-boss-hp.ag-dazed .ag-meter > i, #ui .ag-boss.ag-dazed .ag-meter > i, .ag-leader.ag-dazed.ag-dazed .ag-meter > i {background:linear-gradient(#fffbe0,#ffd94f);}
+.ag-boss-hp.ag-dazed small, .ag-leader.ag-dazed em {font-weight:700;}
 .ag-boss-hp.ag-sprint, .ag-boss.ag-sprint {color:#7a4a00;}
 .ag-boss-hp.ag-sprint small {font-weight:700;}
 .ag-boss-hp.ag-sprint .ag-meter > i, .ag-boss.ag-sprint .ag-meter > i {background:#f2b02e;}
@@ -695,6 +703,7 @@ html, body {
 .ag-loss-row {display:grid;grid-template-columns:33px 1fr;gap:1px 8px;align-items:center;padding:6px 0;}
 .ag-loss-row + .ag-loss-row {border-top:1px dashed #d8c19c;}
 .ag-loss-row .ag-art {grid-row:1/3;width:33px;height:33px;}
+.ag-loss-tip {margin:0;font-size:15px;line-height:1.3;word-break:keep-all;}
 .ag-loss-row b {font-size:15px;}
 .ag-loss-row > span:last-child {font-size:13px;color:#624c39;line-height:1.2;}
 #ui .ag-panel > button { min-height:46px; border-radius:17px; background:#ffe9ba; font-size:18px; }
@@ -1663,6 +1672,21 @@ html, body {
   .ag-tower-stats > :first-child {order:-2;}
   .ag-tower-stats > .ag-awaken {order:-1;}
 }
+/* 6.0.0 a low upright phone (360x640): a woken tower's sheet is the longest one, so its stage record steps back, and the buttons stay pinned whole at
+   the sheet's foot, as they do on a short landscape screen. */
+@media (max-width:600px) and (min-height:501px) and (max-height:740px) {
+  .ag-tower-stats.ag-woken > :is(span:nth-child(2),.ag-run-total) {display:none;}
+  .ag-tray-body:not(.ag-has-branches) > .ag-tower-actions {position:sticky;bottom:0;z-index:1;margin-top:0;padding-top:5px;background:var(--paper);}
+}
+/* 6.0.0 a short landscape screen: the open sheet beside the tower already says what woke, so its notice and the forecast leave the tower to be seen (with the
+   sheet shut it comes after the word `각성!`); any other
+   notice of a new run shares the band with the call button only (the forecast's title broke into one letter a line), and the hint line alone waits. */
+@media (max-height:500px) and (orientation:landscape) {
+  .ag-band.ag-awaking:not(.ag-hint-open) .ag-wave-row, .ag-band.ag-awaking.ag-tray-up .ag-events {display:none;}
+  .ag-band.ag-awaking .ag-events {animation:ag-after-word 1.5s step-end;}
+  .ag-band.ag-six.ag-has-event.ag-tray-up:not(.ag-hint-open) .ag-context, .ag-band.ag-six.ag-tray-up:not(.ag-hint-open) .ag-wave-row.ag-hint-only {display:none;}
+}
+@keyframes ag-after-word {from {visibility:hidden;}to {visibility:visible;}}
 .ag-star-reel.landed.awaken {background:rgba(83,60,12,.9);border-color:#ffd45a;box-shadow:0 0 14px #ffc94a88;}
 .ag-star-reel.awaken :is(.ag-star-num,.ag-star-detail) {color:#ffe9a6;}
 .ag-star-reel.awaken .ag-star-window {background:#8b6a14;}

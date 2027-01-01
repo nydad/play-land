@@ -509,3 +509,23 @@ export const HORDE_TEXT = {
   cover: roads => roads + '쪽 길을 지켜요',
   noRoad: '이 터는 길이 멀어요',
 };
+// 6.0.0 a new run's leader rules (data/v6/threat.js bossBite, the stagger), each told once a run as it first happens, and the card's own short line.
+export const LEADER6 = {
+  rule: '곳간에 닿기 전에 많이 깎아요',
+  bite: ['대장은 남은 체력만큼 물어요', '많이 깎아 두면 곳간을 조금만 잃어요'],
+  roar: ['대장이 있는 무리는 더 빨라요', '대장부터 잡아요!'],
+  stagger: ['대장이 비틀거려요! 지금 더 아파요', '체력이 4분의 1씩 줄 때마다 비틀거려요'],
+  dazed: '비틀비틀!',
+};
+// 6.0.0 the loss screen (ui/loss.js): a leader's reason and the one tip.
+export const LOSS_TEXT = {
+  head: '곳간을 이렇게 잃었어요',
+  leader: left => left == null ? '많이 깎아 둘수록 덜 물어요' : left <= 20 ? '체력이 ' + left + '%만 남았어요 · 조금만 더!' :
+    left >= 99 ? '거의 안 다친 채로 왔어요 · 많이 깎아 둘수록 덜 물어요' : '체력이 ' + left + '% 남은 채로 왔어요 · 더 깎아 두면 덜 물어요',
+  spare: n => '안 쓴 도토리가 ' + n + '개 남았어요. 초소를 더 세우고 키워요.',
+  few: n => n ? '초소가 ' + n + '곳뿐이었어요. 길마다 나눠서 더 세워 봐요.' : '초소를 하나도 안 세웠어요. 길이 굽은 곳부터 세워 봐요.',
+  boss: '대장이 제일 많이 가져갔어요. 꿀단지로 붙잡고 여러 초소로 함께 때려요.',
+  air: '하늘로 많이 빠져나갔어요. 하늘을 맞히는 초소를 늘려 봐요.',
+  horde: '작은 동물 떼에 뚫렸어요. 한꺼번에 여럿 맞히는 초소를 굽은 길에 세워 봐요.',
+  door: '문 앞까지 온 동물이 많았어요. 곳간 가까이에도 초소를 세워 봐요.',
+};

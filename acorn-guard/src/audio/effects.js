@@ -78,7 +78,7 @@ const pentaBell = (s, root, n, k, at, gain, dur) => bell(s, hz(root + PENTA[(n +
 // 6.0.0 the run of a sweep: the pentatonic scale climbed a step at a time, three octaves and a bit.
 const climb = n => 67 + PENTA[n % 5] + 12 * Math.floor(n / 5);
 export const effects = {
-  // ---- docs/V6.md section 12: a block a worker. Skeleton: the calls of audio/index.js stand, the voices are still silent ----
+  // ---- docs/V6.md section 12: a block a worker. The calls are audio/index.js's ----
   // dust: the balls roll (a beat each call, every .3 s; k 0..1: how many of them): a soft tumbling drum and the scurry over the dirt.
   dustRun(s, k = 0) {
     for (let i = 0; i < 3; i++) s.tone(118 - 14 * i, 0.09, 0.03 + 0.045 * k, { to: 62, wave: 'triangle', at: i * 0.1 });

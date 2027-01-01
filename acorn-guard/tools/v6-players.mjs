@@ -2,7 +2,7 @@
 // numbers, what walks on the field now), decide at a person's pace, walk where they go with the game's own speed and carry their acorns home by foot.
 //   careful   a good player (about 3 + 2 × stage towers, levels before more of the same): looks every 0.5-1.1 s and acts 0.25-0.6 s later; weighs about eight choices (a new tower on a site, the next level, a star)
 //             by the panel's forecast with a ±20% misjudgement, likes an unanswered threat answered and a mixed board, saves up for a good buy, wakes
-//             stopped towers, fetches crates and acorn heaps when the front is calm, drops honey on leaders and crowds, throws the log, picks cards that
+//             stopped towers, fetches crates and acorn heaps when the front is calm, keeps the pot for a leader that stumbles and walks with it, drops honey on crowds, throws the log, picks cards that
 //             fit the towers it owns.
 //   careless  a lazy one: looks every 1.5-4 s, builds whatever card on whatever site is near, presses upgrade on whatever tower it stands by, takes
 //             any branch and any card, leaves many acorns lying, uses a skill now and then, never thinks about the forecast. With a full purse it always presses
@@ -19,6 +19,9 @@ const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const BESIDE = 1.55;
 // How much more a good player wants the next level than its own number says: the branch and the last step are what the whole climb is for.
 const REACH = [1.15, 1.3, 1.7, 1.5];
+// The stage's card says from the start who leads the last wave, and a crowd's tower does nothing to a leader: from the third wave on a good player wants one good
+// tower (two from stage 3 on) of a family that hurts one big body, and wants it twice as much as its own number says until it stands.
+const DUEL = new Set(['sling', 'mirror', 'shroom', 'trap', 'hive']);
 const beside = p => { const dx = p.padX - p.x, dz = p.padZ - p.z, d = Math.hypot(dx, dz); return { x: p.x + dx / d * BESIDE, z: p.z + dz / d * BESIDE, r: 0.18, key: p.id, direct: true }; };
 
 export function createPlayer(sim, { kind = 'careful', seed = 1, plan = {}, randomCards = false, hoard = false, trace = null, block = false } = {}) {
@@ -71,6 +74,8 @@ export function createPlayer(sim, { kind = 'careful', seed = 1, plan = {}, rando
         list.push({ id: t.plotId, star: info.starLevel, price: info.starDue, raw: info.expectedDps * 0.2 / info.starCost * 100, plain, worth: plain * blur() });
       }
     }
+    const duel = s.towers.reduce((n, t) => n + (DUEL.has(t.type) ? t.level + t.starUps.length : 0), 0) < (s.chapter > 2 ? 12 : 6) && (s.wave.next - 1) % 6 >= 2;
+    if (duel) { const type = new Map(s.towers.map(t => [t.plotId, t.type])); for (const row of list) if (DUEL.has(row.family ?? type.get(row.id))) { row.worth *= 2; row.plain *= 2; } }
     let best = null, top = 0;
     for (const row of list) {
       // Saving up is fine for about as much again as the purse holds; a far dearer wish waits.
@@ -134,7 +139,8 @@ export function createPlayer(sim, { kind = 'careful', seed = 1, plan = {}, rando
     if (boss && !keep && far(h, boss) <= HONEY.reach + boss.size) { sim.cmd({ type: 'honey', targetId: boss.id }); return; }
     let crowd = 0, pressing = 0;
     for (const e of s.enemies) if (e.type !== 'toad' && far(h, e) <= HONEY.reach + e.size) { crowd++; if (left(e) < 16) pressing++; }
-    if (crowd >= (careful ? 8 : 12) || pressing >= 4) sim.cmd({ type: 'honey' });
+    // (While he keeps it only a crowd that gives the pot straight back is worth it: twenty and more, data/v6/hands.js pot.)
+    if (crowd >= (!careful ? 12 : keep ? 24 : 8) || pressing >= 4) sim.cmd({ type: 'honey' });
   }
   // ---- 길막 (block) ----
   let blocking = null, rest = 0, aside = 0, leaveAt = 0.1;
@@ -217,6 +223,8 @@ export function createPlayer(sim, { kind = 'careful', seed = 1, plan = {}, rando
     if (job && !jobHolds()) job = null;
     if ((!job || key !== boardKey) && think <= 0) { boardKey = key; job = careful ? weigh() : whim(); think = careful ? 2.5 + 2 * rnd() : 4 + 6 * rnd(); }
     if (job && job.price <= s.money) return beside(plots.get(job.id));
+    // A leader is out and the pot is ready, or nearly: he walks with it, so that he is there when it stumbles.
+    if (careful && boss && s.hero.honeyCd < 3) return { x: boss.x, z: boss.z, r: 3.5, key: 'boss' + boss.id };
     if (block && rest <= 0) { const spot = meet(); if (spot) return spot; }
     return heap() ?? (front ? standBy(front) : null);
   }

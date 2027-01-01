@@ -13,6 +13,7 @@ import { reconcilePrices, towerMemory } from './towers.js';
 import { onKill, lethalVenom } from './awaken.js';
 import { BUFF_KEYS, addBuff, buffRoom, killFever, rollSlot, slotRule, startFever } from './luck.js';
 import { markBonus, marking } from './hunt.js';
+import { atStage } from '../data/v6/index.js';
 import { strengthOf } from '../data/campaigns.js';
 import { hordeLost, sweepKills } from './horde.js';
 import { doorHolds, doorSaved, holdPay } from './hands.js';
@@ -229,7 +230,8 @@ export function biteOf(c,e) {
   const baseBite=e.breach ? ENEMIES.badger.ability.breach : endlessBear(s,e) ? ENDLESS_PAY.bearBite : bearBites(c,e) ??
     c.data.CHAPTERS?.[s.chapter-1]?.barnBites?.[e.type] ?? ENEMIES[e.type].bite;
   const winter=s.mode==='story' && (c.rules?.late ?? true) && isLate(s.chapter) ? (e.boss ? LATE.bite.leader[e.type] ?? 1 : LATE.bite.animal) : 1;
-  return baseBite*bossBiteShare(c,e)*(e.elite?WAVE.eliteBite:1)*(e.boss ? 1 : omenFx(c,e.wave)?.bite ?? 1)*winter*(c.barnDamage??1)*(e.gen ? 0.5**e.gen : 1);
+  const six=!e.boss && c.v6?.threat.bite, small=six ? atStage(six[s.run.campaign ?? 'winter'],s.chapter) : 1;   // 6.0.0: more of them get through, each costs less
+  return small*baseBite*bossBiteShare(c,e)*(e.elite?WAVE.eliteBite:1)*(e.boss ? 1 : omenFx(c,e.wave)?.bite ?? 1)*winter*(c.barnDamage??1)*(e.gen ? 0.5**e.gen : 1);
 }
 export function leaks(c) {
   const s=c.s;

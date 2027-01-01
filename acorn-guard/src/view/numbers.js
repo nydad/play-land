@@ -12,6 +12,8 @@ const WORDS = { resin: '송진', resinAim: '송진!', shallows: '여울', splash
   // docs/V6.md section 12. An entry may be a function of the number it was added with.
   // hands
   topple: '우당탕!', toppleBig: '우당탕탕!', bowled: '데굴!', potBig: n => '꿀범벅 ×' + n + '!', saved: n => '지켰어요! +' + n,
+  // dust
+  tail: '후다닥!',
   // combine
   linked: '이어졌다!', linkPair: linkWord, formed: '합체!', cardName: n => cardWord(n) + '!', chained: n => '팡! ×' + n,
   // feel

@@ -4,6 +4,7 @@
 //   --only=a,b      gates: careless stuck two six mono careful boards cards late load story
 //   --seed0=N       the first seed of the block (default 1). 1-8999 are for tuning; 9000 and up are the fresh seeds of a final report: never tune on them
 //   --runs=N        runs (careless, careful) or runs per row (two, mono, boards, cards, late) instead of the gate's own number
+//   --last=N        the careful gate stops after stage N (default 5)
 //   --workers=N     worker threads (default 2; AG_WORKERS too)
 //   --branches=sling:A,hive:B   only these boards in the mono gate
 //   --cards=a,b     only these cards in the cards gate (the whole list of 33 takes several minutes)
@@ -93,7 +94,7 @@ async function play(job) {
       else if (e.type === 'cardEffect') st.effects = (st.effects ?? 0) + 1;
       // hands: what the player's own hands did (docs/V6.md section 14).
       else if (e.type === 'holdEnd') { (st.holds ??= []).push(e.peak); if (e.over) st.overs = (st.overs ?? 0) + 1; }
-      else if (e.type === 'honey') (st.pots ??= []).push(e.hits);
+      else if (e.type === 'honey') { (st.pots ??= []).push(e.hits); if (e.dazed) st.dazed = (st.dazed ?? 0) + 1; }
       else if (e.type === 'doorSaved') st.saved = (st.saved ?? 0) + e.points;
       if (e.type === 'kill') { st.income = (st.income ?? 0) + e.value; if (e.paid) st.extra = (st.extra ?? 0) + e.value / 2; }
     }
@@ -207,8 +208,8 @@ if (!isMainThread) {
       return rows;
     },
     async careful() {
-      const rows = await batch(seeds(N || 20).map(seed => ({ kind: 'careful', seed, last: 5, retries: 2 }))), n = rows.length;
-      const won = rows.filter(r => r.cleared >= 5), clears = rows.flatMap(r => r.stages.filter(x => !x.fail)), barn = median(clears.map(x => x.barn));
+      const rows = await batch(seeds(N || 20).map(seed => ({ kind: 'careful', seed, last: Number(opts.last ?? 5), retries: 2 }))), n = rows.length;
+      const won = rows.filter(r => r.cleared >= Number(opts.last ?? 5)), clears = rows.flatMap(r => r.stages.filter(x => !x.fail)), barn = median(clears.map(x => x.barn));
       say(won.length / n >= 0.8, `careful clears stages 1-5: ${pct(won.length, n)} (want at least 80%)`);
       say(barn >= 35 && barn <= 85, `careful median barn at a clear: ${barn} (want 35-85)`);
       const late = rows.flatMap(r => r.stages.filter(x => x.stage >= 2)), loss = late.reduce((a, x) => a + x.ordinary, 0), all = loss + late.reduce((a, x) => a + x.boss, 0);

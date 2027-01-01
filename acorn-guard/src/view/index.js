@@ -999,6 +999,12 @@ export function createView(canvas, options = {}) {
       case 'dustOpen':
         dust.event(e, s, clock);
         break;
+      // the last few of a wave bolt: a word over the first of them and dust at everybody's heels.
+      case 'tailRun': {
+        for (const b of s.enemies) if (b.wave === e.wave && b.hp > 0 && !b.boss) fx.burst('dust', b.x, terrain.height(b.x, b.z) + 0.25, b.z, calm ? 2 : 5, 0xe2cba0, 1.6);
+        numbers.add('tail', 0, e.x, terrain.height(e.x, e.z) + 2.1, e.z, 'tail');
+        break;
+      }
       // hands
       case 'holdStart':
       case 'holdEnd':

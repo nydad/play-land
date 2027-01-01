@@ -485,6 +485,7 @@ export function createAudio() {
         case 'cardEffect': if (e.form) { play('cardBig', e, 3, cardCode(e.card)); break; } play(CARD_VOICES[e.card] ?? 'card', e, 2, cardCues++); break;
         case 'transform': play('transform', e, 3); break;
         case 'leak': play('leak', null, 6); break;
+        case 'tailRun': play('rush', e, 3); break;
         case 'rush': play('rush', state.enemies?.find(enemy => enemy.id === e.id), 3); break;
         case 'honey': play('honey', e, 5); if (e.refund) play('potBig', e, 6, e.hits); break;
         case 'rally': play('rally', null, 5); break;

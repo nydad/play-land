@@ -15,6 +15,7 @@ import { slowFor } from './combat.js';
 import { beatOf } from './phase.js';
 import { BARS, BREAK } from '../data/bars.js';
 import { dustPace } from './dust.js';
+import { tailPace } from './horde.js';
 import { holdCap, holdPace, holdTick } from './hands.js';
 import { bossTires } from './feel.js';
 
@@ -498,7 +499,7 @@ export function moveEnemies(c) {
   const speedMul=chapterSpeed*DIFFICULTY[c.s.difficulty].speed;
   // 3.1.8 겨울 징조: 질풍 (the animals' pace) and 얼음 길 (how much of a slow an animal feels), neutral without an omen. 3.2.0: read for the animal's
   // own wave (a twist joins at wave 4), once per run of animals of the same wave with the wave's modifier below; 녹는 길 (`melt`) also.
-  let gale=1, thaw=1, melt=0, dusk=1;
+  let gale=1, thaw=1, melt=0, dusk=1, tail=1;
   const enemies=c.s.enemies, healers=c.healers, healed=c.healed;
   let healerCount=0, healedCount=0, needsSweep=false, modWave=-1, modRush=1, modRoar=1, modSlot=-1;
   // 대장의 함성 (v3.2.0, ROAR): the waves of the leaders that are alive and have not reached the door (a look-alike has no HUD record).
@@ -561,6 +562,7 @@ export function moveEnemies(c) {
       modWave=e.wave; modRush=c.waveById.get(e.wave)?.mod==='rush'?THREAT.modRushSpeed:1;
       modSlot=roaring.indexOf(e.wave); modRoar=modSlot<0?1:ROAR.mult;
       const omen=omenFx(c,e.wave);
+      if (c.v6) tail=tailPace(c,e.wave);
       gale=omen?.speed ?? 1; thaw=omen?.frost ?? 1; melt=omen?.regen ?? 0; dusk=omen?.dusk ?? 1;
     }
     if (melt && !e.boss && trait!=='regen') {
@@ -671,7 +673,7 @@ export function moveEnemies(c) {
     if (c.v6) {
       nominal=dustPace(c,e,m,route,nominal);
       if (m.held) nominal=holdPace(c,e,m,nominal);
-      if (e.boss) nominal=bossTires(c,e,m,route,nominal);
+      if (e.boss) nominal=bossTires(c,e,m,route,nominal); else if (tail>1 && !e.slick) nominal*=tail;
     }
     if (!e.frozen && !e.stunned) {
       // An airborne hare feels no slow (honey, water, ice are ground things); a freeze or a stun still holds it.

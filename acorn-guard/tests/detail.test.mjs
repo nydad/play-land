@@ -741,13 +741,13 @@ test('3.6.0 the view runs the throw\'s routing as it is; the HUD and the audio g
   const village = readFileSync(new URL('../src/view/village.js', import.meta.url), 'utf8');
   assert.match(village, /rallied \? 0xffd66e : CHEER_NOTE\.tint, rallied \? 0\.65 : CHEER_NOTE\.speed/);
   // The audio: the whoosh as the log leaves the hands; the boom with the burst, which comes with the landing (on the view's clock, whatever slows
-  // it: no time of its own on the audio clock); the burst's hits are the boom; the ×N chime only with the pill.
+  // it: no time of its own on the audio clock); the burst's hits are the boom; the ×N chime only with the pill (6.0.0: and not while a sweep's own scale climbs).
   const audio = readFileSync(new URL('../src/audio/index.js', import.meta.url), 'utf8');
   assert.match(audio, /\blogBurst: \[1, 0\.3\]/);
   assert.match(audio, /case 'logRoll': if \(e\.from\) play\('ult', e, 6\); break;/);
   assert.match(audio, /case 'ult': burst = true; play\('logBurst', e, 6\); break;/);
   assert.match(audio, /if \(burst && e\.by === 'ult'\) break;/);
-  assert.match(audio, /case 'multiKill': if \(multiShows\(state, e\.count\)\) play\('multiKill', e, 4\); break;/);
+  assert.match(audio, /case 'multiKill': if \(!sweeping && multiShows\(state, e\.count\)\) play\('multiKill', e, 4\); break;/);
   assert.doesNotMatch(audio, /throwFlight/, 'no flight time of its own');
   const voices = [];
   const rec = { tone: (...a) => voices.push(['tone', ...a]), noise: (...a) => voices.push(['noise', ...a]) };

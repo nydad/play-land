@@ -1,8 +1,15 @@
 import { PERK_RULE, SLOT } from '../data/constants.js';
 import { PERKS } from '../data/perks.js';
-import { levelCost } from '../data/towers.js';
+import { priceOf, v6Of } from '../data/v6/index.js';
 
-const perkEffects = new Map(PERKS.map(p => [p.id, p.effect]));
+const effectsOf = new WeakMap();
+// The effects by card id of the list this run draws from (6.0.0: a new run has its own).
+function perkEffects(state) {
+  const list = v6Of(state)?.cards ?? PERKS;
+  let map = effectsOf.get(list);
+  if (!map) effectsOf.set(list, map = new Map(list.map(p => [p.id, p.effect])));
+  return map;
+}
 
 function priceModifier(effect, stacks) {
   if (effect?.kind === 'multi')
@@ -12,21 +19,23 @@ function priceModifier(effect, stacks) {
 }
 
 export function upgradeDiscount(state) {
+  const effects = perkEffects(state);
   let discount = 1;
-  for (const own of state.perks.owned) discount += priceModifier(perkEffects.get(own.id), own.stacks);
+  for (const own of state.perks.owned) discount += priceModifier(effects.get(own.id), own.stacks);
   // 3.0.9: the supply slot's discount charges take SLOT.cheapOff off on top of the cards (perks.js refresh()).
   return Math.max(PERK_RULE.minPrice, discount) * (state.buffs?.cheap > 0 ? 1 - SLOT.cheapOff : 1);
 }
 
 export function jackpotFundsPurchase(state, amount) {
+  const v6 = v6Of(state);
   if (state.plots.some(plot => plot.open && plot.towerId == null)) {
-    for (const family of state.unlocked) if (amount >= levelCost(family, 1)) return true;
+    for (const family of state.unlocked) if (amount >= priceOf(v6, family, 1)) return true;
   }
   const discount = upgradeDiscount(state);
   return state.towers.some(t => {
     if (t.level >= 5) return false;
     const plot = state.plots.find(p => p.id === t.plotId);
-    return !!plot?.open && amount >= Math.round(levelCost(t.type, t.level + 1) * discount) - plot.paid;
+    return !!plot?.open && amount >= Math.round(priceOf(v6, t.type, t.level + 1) * discount) - plot.paid;
   });
 }
 

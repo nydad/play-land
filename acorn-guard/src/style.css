@@ -160,6 +160,10 @@ html, body {
 .ag-boss-hp .ag-meter i { background:#ec745b; }
 .ag-barn-pill.low { background: #ffe2cd; }
 .ag-barn-pill.low .ag-meter > i { background: var(--danger); }
+/* 6.0.0 an ordinary crowd at the door: the panel counts it in the stage's place, red on the same cream, and the barn on it knocks. */
+.ag-barn-pill.threat { background: #ffe2cd; }
+.ag-barn-pill.threat > div > b { color: #b3260f; }
+.ag-barn-pill.threat .ag-icon { animation: ag-beat .4s ease-in-out infinite alternate; }
 .ag-barn-pill.low .ag-icon { animation: ag-beat .8s ease-in-out infinite alternate; }
 @keyframes ag-beat { to {scale: 1.1} }
 .ag-tools { position: absolute; right: 0; top: 0; display: flex; gap: 7px; }
@@ -268,6 +272,10 @@ html, body {
 .ag-way .ag-guest-mark { display: var(--armor-d, none); }
 .ag-way .ag-plated { margin: 0 1px 0 0; padding: 0 3px; border-radius: 6px; background: #7c8896; color: #fff; font-size: 11px; line-height: 15px; }
 /* The road's armoured total ends its list; it shows only where the animals do not (the short landscape panel's brief, below). */
+/* 6.0.0 떼: a mass on a road, on the collapsed brief too; how many animals a road brings in all, where they are listed. */
+.ag-way .ag-horde-tag { display: inline-flex; align-items: center; gap: 1px; margin: 0 1px 0 0; padding: 0 4px 0 1px; border-radius: 8px; background: #ff9a78; color: #3a1408; font-size: 11px; font-weight: bold; line-height: 16px; }
+.ag-way .ag-horde-tag > .ag-art { width: 15px; height: 15px; }
+.ag-way .ag-way-count { display: var(--kind-d, inline-flex); padding: 0 2px; font-size: 11px; line-height: 15px; opacity: .85; }
 .ag-way .ag-way-armor { display: var(--armor-d, none); }
 /* Next-wave threats, each with the unlocked towers that counter it. They stay on the label's line: a chip that does not fit
    moves to a second line, far enough down to be hidden, so a chip is whole or absent, never cut at the edge (every threat is in the title). */
@@ -287,6 +295,11 @@ html, body {
 }
 /* 3.2.2: a tap no longer swaps the roads for the hint on a tablet or desktop: the panel keeps its roads whole (they are listed there already) and the hint opens under them. */
 .ag-context[aria-expanded="true"] .ag-lesson { white-space: normal; }
+/* 6.0.0 the field's labels step back while a sweep's count is up (view/crowd.js), so the count is what is read. */
+.ag-pan { transition: opacity .18s; }
+.ag-sweeping .ag-pan { opacity: .22; }
+/* 6.0.0 one line at a time: the rotating hint steps back while a notice shows in the band above it. */
+.ag-band.ag-has-event:not(.ag-hint-open) .ag-lesson { display: none; }
 .ag-context[aria-expanded="true"] .ag-lesson::after { top: 6px; transform: rotate(225deg); }
 .ag-events {
   background: var(--glass); color: var(--paper); border-radius: 12px;
@@ -558,7 +571,7 @@ html, body {
 .ag-lean #ui :is(.ag-ult.ready,.ag-skill.urgent) {animation:none;scale:1.05;}
 .ag-lean .ag-fever.near::after {animation:none;opacity:.8;}
 .ag-lean .ag-edge.low {animation:none;opacity:.3;}
-.ag-lean .ag-barn-pill.low .ag-icon, .ag-lean #ui .ag-rally.active .ag-icon, .ag-lean .ag-tower-stats .ag-starups > .ag-star-wait {animation:none;}
+.ag-lean .ag-barn-pill:is(.low,.threat) .ag-icon, .ag-lean #ui .ag-rally.active .ag-icon, .ag-lean .ag-tower-stats .ag-starups > .ag-star-wait {animation:none;}
 .ag-lean .ag-alert.crate, .ag-lean .ag-pin.crate > span {animation:none;}
 /* 3.4.0 review: 1140px holds nine build cards (9 × 106px + gaps, the min-width 951px rule below) with room; at 1030px the ninth card,
    짚 허수아비, was a sliver at the right edge of a 1280px screen. The tower sheet keeps its 740px (.ag-has-summary). */
@@ -1413,7 +1426,7 @@ html, body {
   .ag-panel.ag-pause > .ag-art {display:none;}
 }
 .ag-no-flash .ag-edge.low {animation:none;opacity:.15;}
-.ag-no-shake .ag-barn-pill.low .ag-icon {animation:none;}
+.ag-no-shake .ag-barn-pill:is(.low,.threat) .ag-icon {animation:none;}
 @media (prefers-reduced-motion: reduce) {
   #ui *, #ui *::before, #ui *::after { animation-duration:.001ms !important;animation-delay:0ms !important;animation-iteration-count:1 !important;transition:none !important; }
   #ui .ag-edge.low {animation:none !important;opacity:.18;}

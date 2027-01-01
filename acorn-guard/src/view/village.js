@@ -3,7 +3,8 @@ import { FEEL } from './feel.js';
 import { FOOTPRINT, HILL } from '../data/constants.js';
 import { isFinal } from '../data/late.js';
 import { snowing } from './weather.js';
-import { awakenTier } from '../data/abilities.js';
+import { tierAt } from '../data/abilities.js';
+import { awakenAt, v6Of } from '../data/v6/index.js';
 import { wardOf } from './status-cues.js';
 import { gearAt } from '../data/gear.js';
 import { stateForestK } from './forest.js';
@@ -34,6 +35,8 @@ function pop(age) {
 }
 // 3.3.0 a shot kicks the whole tower (it squats a little as it fires: KICK_TIME s); a star or a lucky star makes it hop (POP_TIME s).
 const KICK_TIME = 0.12, POP_TIME = 0.4;
+// 6.0.0 how much taller an awakened tower stands a tier, and the warm blush of the barn while a crowd is at its door.
+const AWAKEN_GROW = 0.13, BARN_ALARM = 0xffc4ae;
 // 3.6.0 겨울 황금 두꺼비: the leader that catches a toad hops HERO_HOP[1] m in HERO_HOP[0] s with both arms up (hop()).
 const HERO_HOP = [0.42, 0.32];
 // 3.4.0 an idle dandelion lets a seed or two drift off its globe every SEED_DRIFT[0]..[1] s (view only: the view's own random).
@@ -104,6 +107,9 @@ export class Village {
   }
   reset(s) {
     this.clear();
+    this.awakenAt = awakenAt(v6Of(s));
+    this.alarm = 0;
+    this.barnHopAt = -9;
     this.hero = this.batches.attach(this.assets.rig('makeHero'), 'hero');
     this.barn = this.batches.attach(this.assets.rig('makeBarn'), 'barn');
     this.hero.rig.root.rotation.y = s.hero.yaw;
@@ -136,7 +142,9 @@ export class Village {
     const fade = rallied ? Math.min(1, this.rally / 0.8) : 0,
       kick = rallied ? Math.max(0, 1 - (time * RALLY_BEAT % 1) / 0.4) ** 2 : 0, beat = kick * fade;
     root.position.set(t.x, lift, t.z);
-    const motion = this.fx.feel.motion, grow = 1.2 * pop(t.buildT) * (1 + 0.07 * beat * motion);
+    // 3.1.5 gold trim of an awakened Lv5 tower (0 none, 1 각성, 2 각성 II). 6.0.0 and it stands a head taller at each (AWAKEN_GROW).
+    const tier = t.level === 5 ? tierAt(t.starUps?.length ?? 0, this.awakenAt) : 0;
+    const motion = this.fx.feel.motion, grow = 1.2 * pop(t.buildT) * (1 + 0.07 * beat * motion) * (1 + AWAKEN_GROW * tier);
     // 3.3.0 the kick of a shot (squat and widen) and the hop of a new star.
     const shotKick = !t.disabled && !t.stunned && t.fireT < KICK_TIME ? (1 - t.fireT / KICK_TIME) ** 2 * motion : 0;
     let hop = 0;
@@ -155,8 +163,6 @@ export class Village {
     p.stunned = t.stunned;
     p.disabled = t.disabled;
     p.heat = t.beams[0]?.heat ?? 0;
-    // 3.1.5 gold trim of an awakened Lv5 tower (0 none, 1 각성, 2 각성 II).
-    const tier = t.level === 5 ? awakenTier(t.starUps?.length ?? 0) : 0;
     p.awaken = tier;
     p.t = time;
     // 3.4.0 the scarecrow lies down while straw counts (and 짚 분신's second figure topples for a second when its charge takes a stop).
@@ -401,7 +407,12 @@ export class Village {
     p.hpFrac = s.barn.hp / s.barn.maxHp;
     p.hitT = s.phase === 'victory' || s.phase === 'perk' ? 99 : (s.barn.hitT ?? 99);
     this.barn.rig.update(dt, p);
-    this.batches.sync(this.barn, 0xffffff, Math.max(0, 1 - p.hitT / FEEL.flash) * this.fx.feel.flash);
+    // 6.0.0 the barn hops (a card's kick, view/card-fx.js) and its boards rattle while a crowd stands at its door (view/danger.js).
+    const u = (time - this.barnHopAt) / 0.4, up = u >= 0 && u < 1 ? Math.sin(Math.PI * u) : 0, barn = this.barn.rig.root, still = this.fx.feel.motion;
+    barn.position.y = 0.55 * up * still;
+    barn.scale.set(1 - 0.05 * up * still, 1 + 0.09 * up * still, 1 - 0.05 * up * still);
+    barn.rotation.z = still < 1 ? 0 : 0.016 * this.alarm * Math.sin(time * 34);
+    this.batches.sync(this.barn, this.alarm > 0 ? BARN_ALARM : 0xffffff, Math.max(0, 1 - p.hitT / FEEL.flash) * this.fx.feel.flash);
   }
   // 3.4.0 짚 허수아비: the seconds it fell for (the most straw seen since it last stood, for the countdown ring's arc), and its getting up:
   // when straw runs back to 0 (by itself, the hero beside it or the horn) a puff of straw and a small ring as it springs up.

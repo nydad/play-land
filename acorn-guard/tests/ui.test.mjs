@@ -1418,10 +1418,12 @@ test('a full mobile number pool preserves blast sums, boss hits, bites, purchase
   assert.equal(ns.glyphs, 4, 'two glyphs, outline and fill');
   ns.reset();
   assert.equal(ns.glyphs, 0);
-  for (const id of [701,702]) ns.add(id,123,1,1,2,'normal');
+  // 6.0.0 two animals of one knot sum into one number; two apart keep their own.
+  for (const [id,x] of [[700,20],[701,1],[702,30],[703,20]]) ns.add(id,123,x,1,2,'normal');
   ns.draw();
+  assert.equal(ns.pool.filter(n=>n.active && n.text==='246').length,1,'the two at one spot');
   const same=ns.pool.filter(n=>n.active && n.text==='123');
-  assert.equal(same.length,2,'two animals each show their own 123');
+  assert.equal(same.length,2,'the two apart each show their own 123');
   assert.equal(same[0].layout,same[1].layout,'and share one glyph layout');
 });
 
@@ -3254,7 +3256,7 @@ test('3.6.0 the ×N pill pops only for a real sweep: ×6 and up in stages 1-3, �
   assert.deepEqual(MULTI_POP,{early:6,earlyStages:3,late:12,big:30});
   assert.equal(multiBig(29),false); assert.equal(multiBig(30),true);
   const ui=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8'), css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
-  assert.match(ui,/case 'multiKill':if\(multiShows\(live,e\.count\)\) multiPop\(e\.count\);break;/);
+  assert.match(ui,/case 'multiKill':if\(multiShows\(live,e\.count\) && !v6Of\(live\) && e\.count<CROWD_COUNT\) multiPop\(e\.count\);break;/);
   assert.match(ui,/flag\(multi,'ag-multi-big',multiBig\(count\)\)/);
   assert.match(css,/\.ag-multi\.ag-multi-big \{[^}]*background:[^}]*\}/);
   // The world's ×N word, its ring and its freeze follow the same rule.

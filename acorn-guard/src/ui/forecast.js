@@ -2,7 +2,7 @@ import {ENEMIES,PLATED,tierName,tierOf} from '../data/enemies.js';
 import {AFFIXES,WANTED} from '../data/omens.js';
 import {burrowLevel} from '../data/burrows.js';
 import {HEAD_WORD} from '../data/spring/layout.js';
-import {SPRING_TEXT} from '../data/text.js';
+import {HORDE_TEXT,SPRING_TEXT} from '../data/text.js';
 import {GUARD_NAME} from '../data/burrow-looks.js';
 import {LOGICAL,SITE_BASE} from '../data/endless-forest.js';
 import {YEAR,YEAR_TEXT,ZONE_TEXT,builtStartAhead} from '../data/forest-year.js';
@@ -124,6 +124,9 @@ export function wayRow(row,chapter,tag=null,strength=chapter,slotOf=null) {
   for(const g of row.squads??[]) if(ENEMIES[g.enemy]) {
     const mark=art(g.enemy);mark.classList.add('ag-guest-mark');mark.title=ENEMIES[g.enemy].name+' '+g.count+'마리';items.append(mark);
   }
+  // 6.0.0 떼: a mass that comes down this road is its loudest news: '떼 24' in the animals' red, on the brief too.
+  const mass=(row.hordes ?? []).reduce((n,h)=>n+h.count,0);
+  if(mass) {const tag=el('small','ag-horde-tag',HORDE_TEXT.tag(mass));tag.prepend(art(row.hordes[0].enemy));items.append(tag);}
   const names=[];let armour=0;
   for(const id of row.enemies) {
     if(!ENEMIES[id]) continue;
@@ -137,6 +140,8 @@ export function wayRow(row,chapter,tag=null,strength=chapter,slotOf=null) {
     items.append(kind);
     names.push((extra ? a.name+' (커진 굴에서 '+extra.count+'마리 더 와요)' : a.name)+(guest ? ' (손님 '+guest.count+'마리)' : '')+(plated ? ' ('+PLATED.prefix+' '+plated+'마리)' : ''));
   }
+  // 6.0.0 how many animals the road brings in all, where the animals are listed.
+  if(row.count) items.append(el('small','ag-way-count',row.count+'마리'));
   if(armour) items.append(el('small','ag-plated ag-way-armor',PLATED.prefix+' '+armour));
   const forest=tag==='open' ? ' (새 길: 처음 열린 길이에요)' : tag==='move' ? ' (이사: 굴이 새 자리로 옮겼어요)' : '';
   const words=r.name+(row.surge?'(몰이)':'')+(row.moved?' ('+MOVED.text+': 평소와 다른 굴의 무리가 와요)':'')+forest+': '+[crowns && '왕관 쓴 정예 '+crowns+'마리'+(marks.length?' ('+marks.join('·')+')':''),...names].filter(Boolean).join(', ');
@@ -172,9 +177,9 @@ export function roadsFit(load,bandWidth,reach=FOLD_REACH) {
 // (measured on the real rows in a browser, within 2 px); briefLines is how many lines the briefs of a forecast take in a line this wide (the panel's
 // own text, the label, leads the first line when it shares it: `lead` px). The style sheet is the truth: this is the node-checkable copy of it.
 // 3.4.0: `more` is the "+N" chip that stands for the roads a crowded brief folds away (foldBriefs), and a forest tag adds its width (FOREST_TAGS).
-export const BRIEF={sign:30,mark:15,armor:40,gap:3,more:26};
+export const BRIEF={sign:30,mark:15,armor:40,gap:3,more:26,horde:58};
 const armourOf=row=>Object.values(row.plated ?? {}).reduce((n,k)=>n+k,0);
-export const briefWidth=(row,tag=null)=>BRIEF.sign+(crownCount(row)+(row.affixes?.length ?? 0)+(row.wanted?1:0)+(row.squads?.length ?? 0))*BRIEF.mark+(armourOf(row)?BRIEF.armor:0)+
+export const briefWidth=(row,tag=null)=>BRIEF.sign+(crownCount(row)+(row.affixes?.length ?? 0)+(row.wanted?1:0)+(row.squads?.length ?? 0))*BRIEF.mark+(armourOf(row)?BRIEF.armor:0)+(row.hordes?.length?BRIEF.horde:0)+
   (tag ? FOREST_TAGS[tag].width : 0);
 function lineCount(widths,lineWidth,lead) {
   let lines=widths.length?1:0,used=lead;

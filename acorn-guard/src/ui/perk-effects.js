@@ -1,11 +1,14 @@
 import {PERKS} from '../data/perks.js';
+import {V6} from '../data/v6/index.js';
 import {PERK_RULE} from '../data/constants.js';
 import {TOWERS} from '../data/towers.js';
 import {number} from './dom.js';
 // The sim's pure helper (CONTRACT §20.14, D18) wins; the local copy keeps the page working without it.
 import * as simPerks from '../sim/perks.js';
 
-const perkById=new Map(PERKS.map(p=>[p.id,p]));
+// Every card of both lists (6.0.0: a new run draws data/v6/cards.js; an id never means two things).
+export const ALL_CARDS=[...PERKS,...V6.cards.filter(c=>!PERKS.some(p=>p.id===c.id))];
+export const perkById=new Map(ALL_CARDS.map(p=>[p.id,p]));
 export function perkCopy(offer,chapter) {
   const card=perkById.get(offer.id) ?? offer;
   const effects=card.effect?.effects ?? [card.effect];
@@ -60,11 +63,13 @@ export function ownedCards(state) {
   const owned=state?.perks?.owned || [];
   let rows=null;
   if(typeof simPerks.ownedEffects==='function') {
-    try {rows=simPerks.ownedEffects(owned,PERKS);} catch {rows=null;}
+    try {rows=simPerks.ownedEffects(owned,ALL_CARDS);} catch {rows=null;}
   }
   const bySim=new Map((Array.isArray(rows)?rows:[]).map(r=>[r.id,r]));
   return owned.map(o=>{
     const card=perkById.get(o.id),row=bySim.get(o.id);
+    // 6.0.0 a rule card says its rule, and its second copy's sentence once the run holds it.
+    if(card?.rule) return {id:o.id,stacks:o.stacks,max:card.max,name:card.name,rarity:card.rarity,effect:o.stacks>1 ? card.more : card.desc,rows:[]};
     // Instant cards read better as what already happened than as a formula.
     const parts=Array.isArray(row?.effects) ? row.effects.map(e=>e.kind==='instant' ?
       '고를 때 도토리를 '+(e.perChapter?'스테이지 번호 × ':'')+e.money+'개 받았어요' : e.text).filter(Boolean) : null;

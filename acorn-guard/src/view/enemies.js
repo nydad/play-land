@@ -208,6 +208,7 @@ export class Enemies {
       640,
     );
     this.bars.mesh.renderOrder = 3;
+    this.barCells = new Uint32Array(1024).fill(0xffffffff);
     this.byId = new Map();
     this.last = new Map();
     this.bosses = new Map();
@@ -539,7 +540,14 @@ export class Enemies {
     attr.aHit.setXYZ(i, flash, tint, tier);
   }
   // Champions (crowned elites) get a thicker, gold-framed bar (§20.6).
+  // 6.0.0 a packed crowd's bars lay over each other until they hid the animals: an ordinary body's bar is drawn only when no other one was drawn in its
+  // half-metre this frame (a stamp per hashed cell, so nothing is cleared or allocated).
   bar(x, y, z, width, hp, champion = false) {
+    if (!champion) {
+      const cell = (Math.floor(x * 1.7) * 73 + Math.floor(z * 1.7) * 149) & 1023;
+      if (this.barCells[cell] === this.indexFrame) return;
+      this.barCells[cell] = this.indexFrame;
+    }
     const tall = champion ? 0.25 : 0.145, inner = champion ? 0.17 : 0.088;
     if (champion) this.bars.add(billboard(this.camera,x,y,z-.006,width+.07,tall+.07,1),0xffcf4a);
     this.bars.add(billboard(this.camera,x,y,z,width,tall,1),champion ? 0x3c1f26 : 0x503a40);
@@ -912,7 +920,10 @@ export class Enemies {
   // 3.6.0 손맛 한 방 held: a fall the view plays later (one the thrown log made while it was still in the air, view/hand-feel.js, or one the rolling
   // log made before its playback reaches the body): the body stands where it fell, as it was, until the same fall comes unheld and it tumbles from
   // there; the moment of the fall (fall below) waits with it. One left standing HELD_MAX s falls on its own.
+  // 6.0.0 this.chain: a fall of many at once plays this much later (view/crowd.js sets it just before): the body stands till then.
   kill(e, final = false, held = false) {
+    const wait = held ? 0 : this.chain ?? 0;
+    this.chain = 0;
     // A body falls once: the same fall again (held again, or after a held one fell on its own) adds nothing.
     for (let i = 0; i < this.dead.length; i++) {
       const d = this.dead[i];
@@ -939,7 +950,7 @@ export class Enemies {
     d.x += lane*Math.cos(d.yaw);
     d.z -= lane*Math.sin(d.yaw);
     d.scale = artScale(e.enemy, e.boss) * (e.elite ? 1.35 : 1);
-    d.age = 0;
+    d.age = wait ? -wait : 0;
     d.big = !!(e.elite || e.boss || (ENEMIES[e.enemy]?.size ?? 0) >= 0.75);
     d.boss = e.boss;
     d.exit = !held && !!e.boss && this.exit === e.enemy;
@@ -1108,7 +1119,7 @@ export class Enemies {
       }
       const tumble = d.big ? FEEL.tumbleTime : 0,
         popEnd = tumble + FEEL.popTime;
-      const arc = tumble ? Math.min(1, d.age / tumble) : 0;
+      const arc = tumble ? Math.max(0, Math.min(1, d.age / tumble)) : 0;
       const x = d.x + d.dx * arc * 0.97,
         z = d.z + d.dz * arc * 0.97,
         y = d.y + 4 * arc * (1 - arc) * 1.4;

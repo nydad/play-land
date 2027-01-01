@@ -495,3 +495,15 @@ export function starLine(bonus, refunds = 0) {
   if (refunds > 0) parts.push('돌려받기 ' + refunds + '번');
   return parts.join(' · ');
 }
+// 6.0.0 떼, 각성, 곳간 앞의 위험 (ui/index.js, ui/forecast.js). `road`: the road's name ('북쪽 길'), `who`: the animal's.
+export const HORDE_TEXT = {
+  warn: (road, who, count, left) => [who + ' 떼 ' + count + '마리!', road + ' · ' + left + '초 뒤에 우르르'],
+  line: (road, who, count) => road + '에 ' + who + ' 떼 ' + count + '마리',
+  twin: '서로 다른 두 무리가 함께 와요',
+  tag: count => '떼 ' + count,
+  near: count => '문 앞 ' + count + '마리!',
+  bite: ['곳간이 물렸어요 −', '곳간이 크게 털렸어요 −', '곳간이 왕창 털렸어요! −'],
+  awakening: name => '각성! ' + name,
+  cover: roads => roads + ' 길을 지켜요',
+  noRoad: '이 터는 길이 멀어요',
+};

@@ -75,7 +75,56 @@ function thump(s, at = 0, gain = 0.1) {
 }
 // 3.4.0 n: a count the caller keeps (the bursts so far, a tower's id), so the bells walk the pentatonic scale with no random draw.
 const pentaBell = (s, root, n, k, at, gain, dur) => bell(s, hz(root + PENTA[(n + k) % 5]), at, gain, dur);
+// 6.0.0 the run of a sweep: the pentatonic scale climbed a step at a time, three octaves and a bit.
+const climb = n => 67 + PENTA[n % 5] + 12 * Math.floor(n / 5);
 export const effects = {
+  // ---- 6.0.0 떼 ----
+  // The burrow rumbles before a horde (a beat of low drums that quickens: n 0..), the horde breaks out.
+  hordeRumble(s, n = 0) {
+    for (let i = 0; i < 3 + n; i++) s.tone(92 - 4 * (i % 2), 0.13, 0.075 + 0.02 * n, { to: 48, wave: 'triangle', at: i * (0.17 - 0.025 * n) });
+    s.noise(210, 0.5, 0.11 + 0.03 * n, { to: 120, filter: 'lowpass', attack: 0.06, hold: 0.3 });
+  },
+  hordeStart(s) {
+    boom(s, 0.7);
+    s.noise(420, 0.7, 0.2, { to: 150, filter: 'lowpass', attack: 0.04, hold: 0.35, at: 0.05 });
+    brass(s, 57, 0.06, 0.16, 0.08); brass(s, 62, 0.24, 0.3, 0.085);
+  },
+  // The falls of a sweep: one bright step of the scale for every few bodies, higher and fuller as the count climbs (n: the step).
+  sweepStep(s, n = 0) {
+    const k = Math.min(15, n), f = hz(climb(k));
+    pop(s, f * 0.5, 0.07); bell(s, f, 0.005, 0.07 + 0.002 * k, 0.24);
+    if (k > 6) bell(s, hz(climb(k) + 7), 0.03, 0.035, 0.2);
+  },
+  // The count passes 20, 40, 80: a chord, wider each time, over a soft boom.
+  sweepTier(s, tier = 1) {
+    boom(s, 0.35 + 0.25 * tier);
+    tune(s, [74, 78, 81, 86, 90].slice(0, 2 + tier), 0.035, { gain: 0.075, dur: 0.42 });
+    if (tier > 1) bell(s, hz(93), 0.16, 0.055, 0.5);
+  },
+  // Swept clean: a short rising call and a shower of acorn bells.
+  sweptClean(s) {
+    [69, 74, 78, 81].forEach((n, i) => brass(s, n, i * 0.07, i === 3 ? 0.42 : 0.07, 0.078));
+    SLOT_COINS.slice(0, 7).forEach((n, i) => bell(s, hz(n), 0.24 + i * 0.05, 0.045, 0.24));
+  },
+  // A tower wakes: a breath in, a low bloom and five bells going up.
+  awakening(s, tier = 1) {
+    s.noise(600, 0.34, 0.09, { to: 3600, attack: 0.28 });
+    s.tone(hz(50), 0.7, 0.11, { at: 0.2, wave: 'triangle' });
+    (tier > 1 ? [69, 74, 78, 81, 86, 90] : [69, 74, 78, 81, 86]).forEach((n, i) => bell(s, hz(n), 0.18 + i * 0.055, 0.07, 0.55));
+    brass(s, 74, 0.2, 0.4, 0.06); brass(s, 78, 0.26, 0.4, 0.05);
+  },
+  // An ordinary crowd stands at the barn's door: two dry knocks on its boards and a short worried note (k 0..1: how many of them).
+  barnNear(s, k = 0) {
+    knock(s, 0, 0.1 + 0.05 * k); knock(s, 0.13, 0.085 + 0.05 * k);
+    s.tone(hz(69), 0.11, 0.055 + 0.03 * k, { to: hz(68), wave: 'triangle', at: 0.05 });
+    s.tone(hz(66), 0.14, 0.055 + 0.03 * k, { to: hz(64), wave: 'triangle', at: 0.2 });
+  },
+  // A leader bit the barn, by the size of its bite (0 to 2, view/danger.js).
+  barnBite(s, k = 0) { boom(s, 0.6 + 0.5 * k); effects.leak(s); if (k > 1) { brass(s, 50, 0.3, 0.3, 0.1); brass(s, 46, 0.58, 0.5, 0.11); } },
+  // A rule card did its thing: a small cheerful plink. And the cards that knock somebody over, and the barn's kick.
+  card(s, n = 0) { pop(s, 760, 0.05); pentaBell(s, 79, n, 0, 0.02, 0.045, 0.2); },
+  cardThump(s) { thump(s, 0, 0.13); s.noise(500, 0.14, 0.1, { to: 170, filter: 'lowpass' }); },
+  cardKick(s) { boom(s, 0.8); s.tone(300, 0.3, 0.1, { to: 980, wave: 'triangle', at: 0.04 }); bell(s, hz(86), 0.2, 0.06, 0.4); },
   // ---- 3.5.0 다섯 손님 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘") ----
   // 쇠똥구리: the snowball bursts (a crunch of packed snow) or melts (a short hiss).
   crunch(s) {

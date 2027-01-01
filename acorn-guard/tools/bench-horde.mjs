@@ -21,7 +21,7 @@ function field(env, seed, count, verify) {
   const data = { WAVES:Array.from({length:5}, () => [{groups}]), TUNING:{
     ...env.TUNING, countMul:Array(5).fill(1), chapterHpMul:Array(5).fill(verify ? 5 : 1000), xpBase:1e10,
   } };
-  const sim = env.practiceSim(5, { data, seed, manualUpgrade:true, nearTowers:true });
+  const sim = env.practiceSim(5, { data, seed, manualUpgrade:true, nearTowers:true, v6:false });
   if (sim.state.phase === 'chapterIntro') assert.ok(sim.cmd({type:'skipIntro'}).ok);
   assert.ok(sim.cmd({type:'callWave'}).ok);
   sim.state.barn.hp = sim.state.barn.maxHp = 1e8;

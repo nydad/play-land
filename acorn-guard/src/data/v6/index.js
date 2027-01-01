@@ -64,11 +64,13 @@ const ordinary = g => !ENEMIES[g.enemy]?.boss && !g.pack && !g.guard && !g.horde
 function waveOf(wave, over, ramp, local) {
   const k = key => (ramp?.[key]?.[local] ?? 1) * (over?.[key] ?? 1), count = k('count'), hp = k('hp'), pace = k('pace');
   if (!over && count === 1 && hp === 1 && pace === 1) return wave;
-  const base = over?.replace ?? wave.groups, plain = count === 1 && hp === 1 && pace === 1;
+  // air: the flyers' own share of the wave's health, so what walks can get heavier without what flies (few towers reach it) deciding the stage alone.
+  const air = over?.air ?? 1, hpOf = g => air !== 1 && ENEMIES[g.enemy].traits.includes('flying') ? hp * air : hp;
+  const base = over?.replace ?? wave.groups, plain = count === 1 && hp === 1 && pace === 1 && air === 1;
   // split (G2): the named species leave the burrow given for them, marked twin: two different threats on two roads at the same time.
   const lane = g => over?.split?.[g.enemy] && ordinary(g) && !g.escort ? { ...g, path: over.split[g.enemy], twin: true } : g;
   const groups = (plain ? base : base.map(g => !ordinary(g) ? g : { ...g, ...(count !== 1 && { count: Math.max(1, Math.round(g.count * count)) }),
-    ...(hp !== 1 && { hpScale: (g.hpScale ?? 1) * hp }), ...(pace !== 1 && { pace: (g.pace ?? 1) * pace }) })).map(lane).concat(over?.add ?? []);
+    ...(hpOf(g) !== 1 && { hpScale: (g.hpScale ?? 1) * hpOf(g) }), ...(pace !== 1 && { pace: (g.pace ?? 1) * pace }) })).map(lane).concat(over?.add ?? []);
   return { ...wave, groups, ...(over?.tip !== undefined && { tip: over.tip }), ...(over?.crunch !== undefined && { crunch: over.crunch }) };
 }
 function wavesOf(base, v6, campaign) {

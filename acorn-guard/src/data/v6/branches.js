@@ -40,7 +40,9 @@ export const BRANCHES = {
   carpet: grow('carpet', [0.9, 0.85], hunt(2.2, ['hidden'], 1)),
   fountain: grow('fountain', [1.5, 1.3, 1]),
   // (4.0.0's ice spring out-hit the cannon on a swarm: it is the one that holds them, not the one that mows them.)
-  freeze: grow('freeze', [0.66, 0.6]),
+  // Its slow, its freeze and the awakened ice lay over one another: a single spring at a crossing kept the whole stream standing under the mortars, whatever its
+  // health (a 2부 stage 10 board lost 20 with it and 920 without it, with nobody at the keys). So it freezes them less often and the ice melts sooner; the slow is its own job and stays whole.
+  freeze: grow('freeze', [0.66, 0.6], [{ freezeEvery: 5, freezeDur: 0.7 }, { freezeEvery: 5, freezeDur: 0.8 }]),
   jet: grow('jet', [2.4, 2.4], [{ knock: 2.2, rate: 1.4 }, { knock: 2.8, rate: 1.6 }]),
   queen: grow('queen', [0.95, 0.82], [{ shred: 2.2 }, { shred: 2.5 }]),
   hornet: grow('hornet', [0.8, 0.8], [{ shred: 1, melt: 0.3 }, { shred: 1, melt: 0.5 }]),

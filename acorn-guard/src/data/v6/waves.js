@@ -4,6 +4,7 @@
 //   replace: [group, ...] instead of the wave's own groups (a whole new wave; `add` still goes after it)
 //   split:   { species: road, ... } the wave's ordinary files of that species all leave this burrow, marked twin (two threats, two roads, one moment)
 //   count, hp, pace: multipliers on this wave's ordinary groups (on top of THREAT.ramp)
+//   air: one more health multiplier, on this wave's ordinary flyers only
 //   tip, crunch:     replace the wave's notice line / its set-piece mark }
 // A group: { enemy, path, count, interval, delay, elite?, hpScale?, pace? }. path: 1부 a road (N E W S), 2부 an opening slot (N E W S too: the deal turns it).
 // A group made with horde() is a mass: its count, interval and delay are literal (seconds after the wave starts; the stage's count and tempo do
@@ -159,4 +160,7 @@ const spring = {
   },
 };
 for (let stage = 6; stage <= 16; stage++) spring[stage] = late(stage, [0, 1, 1, 2][(stage - 5) % 4], stage - 5);   // 2부's acts are four stages: 5-8, 9-12, 13-16
+// 2부's own waves are half flyers, and whether a board has slings enough decided its late stages alone: two boards in three stood a whole stage with nobody at
+// the keys, the third lost the barn to swallows with a careful hand. So what walks got much heavier there (threat.js LATE) and what flies keeps its old weight.
+for (let stage = 6; stage <= 16; stage++) for (let wave = 1; wave <= 6; wave++) (spring[stage][wave] ??= {}).air = stage < 11 ? 0.24 : 0.28;
 export const OVERLAY = { winter, spring };

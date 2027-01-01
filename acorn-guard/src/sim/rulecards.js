@@ -193,7 +193,13 @@ export function danceRattle(c, t, p, near, ok) {
   const list = near.filter(e => ok(e) && !e.flying).slice(0, 24);
   cue(c, rc, 'strawDance', { x: t.x, z: t.z, r: t.range, towerId: t.id, push: R.push, ids: ids(list), ...(big && { form: true }) });
   act(rc, 'strawDance');
-  for (const e of list) { strike(c, rc, e, of(R.share, c.special.strawDance), t.x, t.z, t.id); if (R.stun) halt(c, e, R.stun, 'stunned'); }
+  // (the share once every `rest` s to one body, as the domino's; the push every time. One scarecrow did a third of a late board's whole damage without it.)
+  const rest = ticks(R.rest), share = of(R.share, c.special.strawDance);
+  for (const e of list) {
+    const m = c.mob.get(e);
+    if (c.tick >= (m.danceRest ?? 0)) { m.danceRest = c.tick + rest; strike(c, rc, e, share, t.x, t.z, t.id); }
+    if (R.stun) halt(c, e, R.stun, 'stunned');
+  }
 }
 // ---- 물웅덩이: every n-th pulse or jet leaves one on the road ahead of the front animal ----
 export function leavePuddle(c, t, e) {

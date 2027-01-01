@@ -14,8 +14,8 @@ export const THREAT = {
 // the waves do (data/v6/waves.js late); the numbers fall along the story because 4.0.0's own health already rises. Measured with nobody at the keys as well as
 // with a careful hand (tools/v6-gates.mjs --only=late): hands off must fall, and it is the animals of the stage that fell it, not its leader.
 const LATE = {
-  winter: { hp: [1.8, 2.15, 2.25, 1.47, 1.42, 1.63, 1.3, 1.1, 1.15, 0.67, 0.8, 1.13, 1.15, 0.92, 1.03], bossHp: [0.2, 0.24] },
-  spring: { hp: [3.5, 3, 3.2, 2, 2.05, 1.95, 1.55, 1.4, 1.27, 1.4, 1.38], bossHp: [0.6, 0.7] },
+  winter: { hp: [1.55, 1.85, 1.92, 1.26, 1.21, 1.39, 1.11, 0.93, 0.99, 0.57, 0.68, 0.96, 0.98, 0.78, 0.88], bossHp: [0.16, 0.19] },
+  spring: { hp: [8.6, 7.8, 8.6, 4.6, 4.3, 3.95, 3, 2.75, 2.65, 2.95, 3.05], bossHp: [0.6, 0.7] },
 };
 for (const [campaign, rows] of Object.entries(LATE)) for (const [key, list] of Object.entries(rows)) {
   const early = THREAT[campaign][key];

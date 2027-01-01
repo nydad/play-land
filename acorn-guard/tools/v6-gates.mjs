@@ -30,7 +30,9 @@ const BOARDS = new URL('./v6-spring-boards.json.gz', import.meta.url);
 const boardSets = new Map();
 function springBoard(path, k, stage) {
   if (!boardSets.has(path)) boardSets.set(path, JSON.parse(gunzipSync(readFileSync(path ? pathToFileURL(path) : BOARDS))));
-  const sets = boardSets.get(path);
+  // (a run that never got to this stage has no board of it: the next one's is played)
+  const sets = boardSets.get(path).filter(set => set.boards[stage]);
+  if (!sets.length) throw Error(`no spring board of stage ${stage}: write them again with --only=springboards`);
   return structuredClone(sets[k % sets.length].boards[stage]);
 }
 const SETTINGS = { manualUpgrade: true, nearTowers: true, holdIntro: true, autoBuild: false };

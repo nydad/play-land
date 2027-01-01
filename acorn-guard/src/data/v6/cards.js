@@ -48,7 +48,7 @@ export const CARD_PLAY = Object.freeze({
   trapDomino: { reach: 3, near: 1.7, most: 12, mul: 1.2, share: [0.1, 0.14], depth: [1, 3], rest: 6 },
   puddle: { every: 2, ahead: 4, r: [2.2, 2.8], time: [8, 12], slow: 0.4, wet: 2, mark: 0.25 },
   birdFall: { r: [1.8, 2.4], share: [0.08, 0.13], most: 8 },
-  strawDance: { every: [4, 3], push: 3, share: [0.1, 0.15] },
+  strawDance: { every: [4, 3], push: 3, share: [0.1, 0.15], rest: 6 },
   babyBee: { bees: [3, 5], of: 1, share: 0.15, r: 4 },
   highFive: { r: 2.4, pace: 3, haste: [1.4, 1.65], time: 4, rest: 7 },
   slipAcorn: { r: 0.3, time: [0.6, 1], share: [0.02, 0.04], rest: 8 },

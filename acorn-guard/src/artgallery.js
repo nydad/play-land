@@ -143,9 +143,16 @@ function pageFor(id) {
     add(flying,'껍질 두 겹이 깨졌어요',1,{flying:true},-.76);
   } else if(section==='towers'){
     const all=id==='towers';
-    Object.assign(page,{cols:all?14:4,dx:all?2.55:2.35,pitch:all?.44:.42});
+    const six=new URLSearchParams(location.search).has('six');
+    Object.assign(page,{cols:six?13:all?14:4,dx:six?3.1:all?2.55:2.35,...(six&&{dz:4.6}),pitch:all?.44:.42});
     for(const [k,names] of Object.entries(towers)){
       if(!all&&id!==k)continue;
+      // feel: ?six shows a new run's models (6.0.0), with the stars of a Lv5 tower: one, the last before 각성 II, and 각성 II.
+      if(six){
+        for(const [level,branch,stars,awaken] of [[1],[2],[3],[4,'A'],[5,'A'],[5,'A',1,1],[5,'A',3,1],[5,'A',6,2],[4,'B'],[5,'B'],[5,'B',1,1],[5,'B',3,1],[5,'B',6,2]])
+          add(art.makeTower(k,level,branch??null,false,true),names[branch==='A'?1:branch==='B'?2:0]+'\n'+level+'단계'+(stars?' ★'+stars:''),1,{stars:stars??0,awaken:awaken??0},-.32);
+        continue;
+      }
       for(const [level,branch] of [[1,null],[2,null],[3,null],[4,'A'],[5,'A'],[4,'B'],[5,'B']]){
         const name=names[branch==='A'?1:branch==='B'?2:0];
         add(art.makeTower(k,level,branch),name+(all?'\n':' ')+level+'단계',1,{},-.32,all?undefined:(state,t)=>{

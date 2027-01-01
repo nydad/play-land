@@ -555,4 +555,28 @@ export const COMBINE_TEXT = {
 };
 // feel
 export const FEEL_TEXT = {
+  ready: '준비 끝!',
+  waits: full => full ? '천천히 준비해요 · 팔면 제값 그대로' : '천천히 준비해요',
+  dare: field => field + '마리 남기고 불러요',
+  prize: (secs, coins, pot, log) => [secs && secs + '초', '도토리 +' + coins, pot && '꿀단지 −' + pot + '초', log && '통나무 +' + log + '%'].filter(Boolean).join(' · '),
+  dared: '겹쳐 불렀어요!',
+  paid: (coins, pot, log) => ['도토리 +' + coins, pot && '꿀단지 −' + pot + '초', log && '통나무 +' + log + '%'].filter(Boolean).join(' · '),
+  road: n => '여기로 ' + n + '마리 왔어요',
+  lostRoad: (road, n) => '이번 웨이브는 ' + road + '길로 ' + n + '마리가 들어왔어요. 다시 하면 그 길을 짚어 드려요',
+  close: '아슬아슬했어요',
+  left: (name, pct) => pct <= 40 ? name + ', 체력이 ' + pct + '%밖에 안 남았었어요' : name + ' · 남은 체력 ' + pct + '%',
+  biggest: '한 번에 가장 많이',
+  times: n => '×' + n,
+  record: '신기록!',
+  moment: '최고의 순간',
+  saved: n => n > 1 ? '문 앞에서 ' + n + '번 막았어요' : '문 앞에서 막았어요',
+  formed: name => '합체 · ' + name,
+  linked: '카드가 이어졌어요',
+  next: '다음 목표',
+  goals: {
+    leader: name => '다음 목표 · 문 앞에서 ' + name + ' 쓰러뜨리기',
+    clean: n => '다음 목표 · 한 마리도 놓치지 않기 (이번엔 ' + n + '마리)',
+    fewer: n => '다음 목표 · 놓친 친구 ' + n + '마리 아래로',
+    sweep: n => '다음 목표 · 한 번에 ' + n + '마리 쓸기',
+  },
 };

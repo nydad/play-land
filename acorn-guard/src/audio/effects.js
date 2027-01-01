@@ -93,7 +93,11 @@ export const effects = {
   giftOpen(s) {},
   combine(s) {},
   cardLink(s) {},
-  // feel
+  // feel: a second of quiet, then the felled leader's weight and the acorns coming down; the long breath out when he got in; a wave dared early.
+  lastThud(s) { s.tone(74, 0.5, 0.34, { to: 30, wave: 'sine', at: 1.0 }); s.noise(160, 0.35, 0.22, { to: 60, filter: 'lowpass', at: 1.0 }); },
+  acornRain(s) { for (let i = 0; i < 16; i++) s.tone(1180 + 190 * ((i * 7) % 5), 0.07, 0.045, { to: 820, wave: 'triangle', at: 1.18 + 0.078 * i + 0.02 * ((i * 3) % 4) }); },
+  lastSigh(s) { s.noise(520, 0.9, 0.07, { to: 180, filter: 'lowpass', attack: 0.25, at: 0.15 }); s.tone(330, 0.5, 0.05, { to: 247, wave: 'triangle', at: 0.2 }); },
+  dare(s) { for (let i = 0; i < 4; i++) s.tone([392, 494, 587, 784][i], 0.11, 0.085, { wave: 'triangle', at: i * 0.055 }); },
   // ---- 6.0.0 떼 ----
   // The burrow rumbles before a horde (a beat of low drums that quickens: n 0..), the horde breaks out.
   hordeRumble(s, n = 0) {

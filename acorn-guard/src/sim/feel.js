@@ -32,7 +32,7 @@ const counted = (e, o, left, reach, lead) => {
 const weight = (weigh, e) => weigh && huntable(e, ARMORED) ? weigh : 1;
 const visible = e => !e.hidden || e.revealed;
 // The metres the crowd walks while a shell of this tower flies to e.
-const leadOf = (c, id, family, distance, pace) => family === 'cannon' ? (row(c, 'aim').lead ?? 1) * distance / FLIGHT.speed[id === 'mortar' ? 'mortar' : 'chestnut'] * pace : 0;
+const leadOf = (c, id, family, distance, pace) => family === 'cannon' ? distance / FLIGHT.speed[id === 'mortar' ? 'mortar' : 'chestnut'] * pace : 0;
 const around = [];
 // combat.js targetScore, mode 'crowd': the lowest score is shot at. `left`: metres body e has to go. Asked only when the tower is ready to shoot.
 export function crowdScore(c, source, e, left) {
@@ -43,24 +43,12 @@ export function crowdScore(c, source, e, left) {
   let n = 0;
   for (const o of c.grid.near(e.x, e.z, reach + lead, around))
     if (o.hp > 0 && (!o.flying || b.air || b.airShare) && visible(o) && counted(e, o, to, reach, lead)) n += weight(weigh, o);
-  return left - 1e4 * n;
+  return left - aim.metres * n;
 }
-// damage-forecast.js bodiesAt, mode 'crowd': set e.score of the bodies a shot could meet (lowest first) so the card's price follows the aim.
-export function crowdOrder(c, bodies, b) {
-  const aim = row(c, 'aim');
-  if (!aim) return;
-  const reach = b.splash || b.jump || aim.radius, weigh = aim.weigh[b.id], line = bodies.filter(visible).sort((a, z) => a.left - z.left), left = o => o.left;
-  let from = 0;
-  for (const e of line) {
-    if (!e.primary) continue;
-    const lead = leadOf(c, b.id, b.splash ? 'cannon' : '', e.distance, e.speed);
-    while (from < line.length && line[from].left < e.left - reach - 2) from++;
-    let n = 0;
-    for (let i = from; i < line.length && line[i].left <= e.left + reach + lead + 2; i++)
-      if ((!line[i].flying || b.air || b.airShare) && counted(e, line[i], left, reach, lead)) n += weight(weigh, line[i]);
-    e.score = e.left - 1e4 * n;
-  }
-}
+// damage-forecast.js bodiesAt, mode 'crowd': may set e.score of the bodies a shot could meet (lowest first). It leaves the front first, as 4.0.0 prices a
+// cannon: one shell into a fresh heap would promise nearly twice the cannon's damage on a stage 1 card (7,952 a minute for 100 acorns where 4,266 stood),
+// while over a wave the crowd aim is worth 0 to 15% more (docs/V6.md section 12), so the card would outbid every other family with a number it does not keep.
+export function crowdOrder(c, bodies, b) {}
 
 // ---- the early call ----
 // What calling now brings: { pot (seconds off the pot's clock), log (share of the gauge), coins, field }; null on an empty field.
@@ -102,7 +90,7 @@ export const fullRefund = (c, t) => !!row(c, 'retry')?.refund && !!c.cp.wave?.re
 // enemies.js moveEnemies, a leader's pace this tick, after dustPace and holdPace. (Its stop is the door's: sim/hands.js gives a leader three seconds to gnaw,
 // and that is where the last duel is fought. Here it only notes who the last leader was: clearWaits asks how it ended.)
 export function bossTires(c, e, m, route, nominal) {
-  if (!e.decoy) c.lastLeader = e;
+  if (!e.decoy) { c.lastLeader = e; c.leaderTick = c.tick; }
   return nominal;
 }
 // combat.js hit, a leader: what a tired one takes of this hit (p.by: 'log', 'ult', 'hero', 'tower' ...).
@@ -112,11 +100,19 @@ export function clearWaits(c) {
   const clear = row(c, 'clear');
   if (!clear) return false;
   if (c.clearT === undefined || c.clearT === null) {
-    const e = c.lastLeader, how = !e ? 'plain' : e.hp > 0 ? 'walked' : 'felled';
+    // (A leader that ended long before the last straggler had his moment: the stage then closes on the plain breath.)
+    const e = c.lastLeader, leader = !e ? null : e.hp > 0 ? 'walked' : 'felled', how = leader && (c.tick - (c.leaderTick ?? c.tick)) * DT < 5 ? leader : 'plain';
     c.clearT = Math.round(clear[how] / DT);
-    c.emit('stageEnd', { how, ...(e && { enemy: e.type, id: e.id, x: e.x, z: e.z, left: e.hp / e.maxHp }), time: clear[how] });
+    c.emit('stageEnd', { how, leader, ...(e && { enemy: e.type, id: e.id, x: e.x, z: e.z, left: e.hp / e.maxHp }), time: clear[how] });
   }
   return --c.clearT > 0;
+}
+
+// waves.js complete, the 'chapterClear' event's own word on the leader: { leader: 'walked', enemy, left (the share of its health it kept) } when the stage's
+// last one got to the barn, {} otherwise. (The view, the sound and the card are quiet for it.)
+export function leaderEnd(c) {
+  const e = row(c, 'clear') && c.lastLeader;
+  return e && e.hp > 0 ? { leader: 'walked', enemy: e.type, left: e.hp / e.maxHp } : {};
 }
 
 // ---- the shot after a purchase ----

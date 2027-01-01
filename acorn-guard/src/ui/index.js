@@ -425,12 +425,14 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(m.action==='resume') setPaused(false);
     onMenu(m);
   }
-  const tray=makeTray(trayNode,state,command,onBuildPreview,text=>enqueue(text,'','target','toast',{duration:2200}),starReels);
+  const tray=makeTray(trayNode,state,command,onBuildPreview,text=>enqueue(text,'','target','toast',{duration:2200}),starReels,()=>getSim());
   const screens=makeScreens(find('overlay'),game,{state,settings,command,menu,setting,mvp,getEndlessSave,finishStars:panel=>starReels.finishOn(panel),clear:()=>{input.clear();tray.close();},toast,
     checkpoints:()=>getSim()?.checkpoints,formInfo:card=>getSim()?.formInfo?.(card) ?? null,endlessRecord:()=>record});
   // feel: the HUD's side of docs/V6.md section 12 (ui/beats.js). Asked in a new run only.
-  const beats=makeBeats({enqueue:(...args)=>enqueue(...args),toast,haptic,pulse,told:key=>told(surprisesSaid,key),state,sim:getSim,call,cardWait,tray,screens,reduced,settings});
-  const input=makeInput(find('joy'),()=>showingTitle || paused || !state() || screens.blocked(),key=>shortcut(key),e=>screens.key(e),source=>tray.cancelSell(source));
+  const beats=makeBeats({enqueue:(...args)=>enqueue(...args),toast,haptic,pulse,told:key=>told(surprisesSaid,key),state,sim:getSim,call,cardWait,tray,screens,reduced,settings,
+    project:worldToScreen,world:find('world'),root,sheet:()=>trayNode.classList.contains('open') && !sideW ? sheetH : 0});
+  const input=makeInput(find('joy'),()=>showingTitle || paused || !state() || screens.blocked(),key=>shortcut(key),e=>screens.key(e),source=>tray.cancelSell(source),
+    {node:trayNode,on:()=>!!getSim()?.v6});   // feel: a press that moves on a new run's sheet walks
   function setOverview(on) {
     overview=on;onOverview(on);
     map.setAttribute('aria-pressed',String(overview));
@@ -934,6 +936,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'sweep':haptic(20+10*e.tier);break;
       case 'awakening':// (The band takes the ability's first clause: the tower's own sheet has the whole sentence.)
         if(e.form) break;
+        // feel: the first of a family in this run has the band; the others are the light over their tower (view/beats.js wake).
+        if(!beats.wakes(e,live)) {haptic(40);break;}
         // The first of a run explains itself; the next ones are their names (the open sheet beside the tower has the sentence).
         enqueue(HORDE_TEXT.awakening(e.name),again('awakening') ? '' : (e.text ?? '').split(' · ')[0].replace(/ \([^)]*\)$/,''),e.branchId ?? e.family,'evolve',
           {priority:6,duration:e.first ? 3000 : 1700,ttl:4000,tag:'awaken'});haptic(45);break;

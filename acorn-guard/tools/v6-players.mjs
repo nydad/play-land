@@ -27,7 +27,7 @@ export function createPlayer(sim, { kind = 'careful', seed = 1, plan = {}, rando
   for (let i = 0; i < 8; i++) rnd();
   const allowed = plan.families ? new Map(plan.families.map(f => f.split(':'))) : null;
   const left = e => (paths.get(e.pathId)?.length ?? 100) - e.d;
-  let wait = 0, act = null, goal = null, path = [], replan = 0, job = null, think = 0, anchor = null, stuck = 0, dodge = null, dodgeT = 0, gen = -1, boardKey = '';
+  let wait = 0, act = null, goal = null, path = [], replan = 0, job = null, think = 0, anchor = null, stuck = 0, dodge = null, dodgeT = 0, gen = -1, boardKey = '', retryAt = null;
 
   const canHit = (t, e) => (!e.flying || TOWERS[t.type].air) && !t.disabled && !t.stunned;
   const openSites = () => s.plots.filter(p => p.open && !p.towerId && (!plan.sites || plan.sites.includes(p.id)));
@@ -157,7 +157,13 @@ export function createPlayer(sim, { kind = 'careful', seed = 1, plan = {}, rando
     let boss = null, front = null;
     for (const e of s.enemies) if (e.type !== 'toad' && !(e.hidden && !e.revealed)) { if (!front || left(e) < left(front)) front = e; if (e.boss && !e.decoy && (!boss || left(e) < left(boss))) boss = e; }
     skills(boss);
-    if (sim.retryWaits && s.wave.canCall) sim.cmd({ type: 'callWave' });
+    // feel: a retried wave runs no clock. He spends what he can first (the careful up to a minute, the careless a few seconds), then calls it.
+    if (!sim.retryWaits) retryAt = null;
+    else if (s.wave.canCall) {
+      retryAt ??= s.t;
+      const waited = s.t - retryAt, buying = job && jobHolds() && job.price <= s.money;
+      if (waited > (careful ? 60 : 8) || (careful && !buying && think <= 0 && !(weigh()?.price <= s.money))) sim.cmd({ type: 'callWave' });
+    }
     if (careful && s.wave.canCall && !boss && !s.enemies.length && s.barn.hp >= s.barn.maxHp * 0.5 && s.phase !== 'build' && !s.wave.preview.some(row => row.traits.includes('boss'))) sim.cmd({ type: 'callWave' });
     if (careful) {
       // A stopped tower near the fight is woken first, if it would not wake by itself before the walk is over.

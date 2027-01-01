@@ -98,7 +98,7 @@ test('6.0.0 다시 하기: a retried wave waits for the player, sells at full pr
   assert.equal(sim.retryWaits, false); assert.ok(sim.towerInfo(next.id).sellValue < next.invested);
 });
 test('6.0.0 대장의 끝: the clear keeps a breath, the longest for a felled leader', () => {
-  const ctx = e => ({ v6: { feel: V6.feel }, lastLeader: e, clearT: null, ev: [], emit(type, o) { this.ev.push({ type, ...o }); } });
+  const ctx = e => ({ v6: { feel: V6.feel }, lastLeader: e, tick: 100, leaderTick: 100, clearT: null, ev: [], emit(type, o) { this.ev.push({ type, ...o }); } });
   const ticks = c => { let n = 0; while (clearWaits(c)) n++; return n; };
   const felled = ctx({ hp: 0, maxHp: 10, type: 'bear', id: 1, x: 1, z: 2 }), walked = ctx({ hp: 2, maxHp: 10, type: 'bear', id: 1, x: 1, z: 2 }), plain = ctx(null);
   const [a, b, d] = [felled, walked, plain].map(ticks); assert.ok(a > b && b > d && d > 0);

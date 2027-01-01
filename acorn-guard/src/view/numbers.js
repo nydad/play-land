@@ -348,7 +348,11 @@ export class Numbers {
     }
     const small = this.w < 420 || this.h < 420 ? 0.86 : 1, age = this.clock - w.popped, rise = this.clock - (w.raised ?? -9);
     const pop = this.calm ? 1 : 1 + 0.16 * Math.max(0, 1 - age / 0.12) + 0.3 * Math.max(0, 1 - rise / 0.22) + 0.25 * gone;
-    const size = SWEEP_LOOK.size[w.tier] * small, unit = size / GLYPH.font * pop, half = w.layout.advance * unit * 0.5 + 4;
+    // feel: a sweep that falls off the screen says where: an arrow on that side of its count.
+    const away = v.behind || v.x < 8 || v.x > this.w - 8 || v.y < 64 || v.y > this.h - 40, ax = (v.x - this.w / 2) * (v.behind ? -1 : 1), ay = (v.y - this.h / 2) * (v.behind ? -1 : 1);
+    const arrow = !away ? '' : Math.abs(ax) * this.h > Math.abs(ay) * this.w ? ax < 0 ? '◀' : '▶' : ay < 0 ? '▲' : '▼', beside = arrow === '◀' || arrow === '▶';
+    if (arrow && (w.arrow !== arrow || w.arrowVersion !== this.atlas.version)) { w.arrow = arrow; w.arrowVersion = this.atlas.version; w.arrowLayout = this.atlas.layout(arrow); }
+    const size = SWEEP_LOOK.size[w.tier] * small, unit = size / GLYPH.font * pop, half = w.layout.advance * unit * 0.5 + 4 + (beside ? 0.72 * size : 0);
     const top = Math.min(0.42 * this.h, 275), low = Math.max(top + 40, this.h * 0.62);
     let x = Math.max(half + 6, Math.min(this.w - half - 6, v.behind ? this.w * 0.5 : v.x)), y = Math.max(top, Math.min(low, v.behind ? top : v.y - 46));
     if (this.boxes) {
@@ -365,7 +369,12 @@ export class Numbers {
     y -= 26 * gone;
     const alpha = Math.min(1, (1 - gone) * 2.2), word = unit * 0.5, lift = size * pop * 0.74;
     this.quads.put(w.wordLayout, x, y - lift, word, 1, 1, 1, alpha);
-    this.quads.put(w.layout, x, y, unit, w.rgb[0], w.rgb[1], w.rgb[2], alpha);
+    const inner = beside ? (arrow === '◀' ? 0.36 : -0.36) * size : 0;
+    this.quads.put(w.layout, x + inner, y, unit, w.rgb[0], w.rgb[1], w.rgb[2], alpha);
+    if (arrow) {
+      const nudge = this.calm ? 0 : 4 * Math.sin(this.clock * 9), far = half - 0.3 * size;
+      this.quads.put(w.arrowLayout, x + (arrow === '◀' ? -far - nudge : arrow === '▶' ? far + nudge : 0), y + (arrow === '▲' ? -lift * 1.75 - nudge : arrow === '▼' ? size * 0.95 + nudge : 0), unit * 0.62, 1, 0.86, 0.3, alpha);
+    }
     w.cx = x; w.cy = y; w.alpha = alpha; w.size = size;
     w.left = x - half;
     w.right = x + half; w.top = y - lift - size * 0.3; w.bottom = y + size * 0.55 * pop;

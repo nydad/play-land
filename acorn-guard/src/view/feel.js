@@ -177,6 +177,7 @@ export const NUMBER_STYLE = {
   // combine
   linked: ['#ffe9a0', 38],
   // feel
+  awaken2: ['#fff0a0', 54],
 };
 const unit = (v) => Math.max(0, Math.min(1, Number(v)));
 export class Feel {

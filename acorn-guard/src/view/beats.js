@@ -2,14 +2,17 @@
 // The sweep seen where the player looks (camera.lean), the beat before a stage's clear, 각성 II's own light, the road the barn lost most on, each card's
 // first use. Everything goes through the layers of view/effects.js; nothing here touches the sim.
 import { sampleRoute } from './camera.js';
+import { place } from './instances.js';
 import { awakenAt, v6Of } from '../data/v6/index.js';
 import { tierAt } from '../data/abilities.js';
 
 const TAU = Math.PI * 2;
 // lean: metres the frame leans to a sweep that falls out of the middle, its seconds, how long the thumb must have rested. wait: nearer than this the eye is there already.
-const LEAN = { max: 2.8, time: 1.0, rest: 0.25, wait: 4 };
+const LEAN = { max: 2.2, time: 1.0, rest: 0.25, wait: 4 };
 // The beat of a felled leader: a second of quiet, the thud, then acorns until the clear word (data/v6/feel.js clear.felled).
-const END = { thud: 1.0, rain: 1.12 };
+const END = { thud: 1.0, rain: 1.08 };
+// That rain: acorns a second, s it pours, m round the middle of the frame, m it comes from, m/s² it falls by; each hops once and is gone in a glint; `gold` of them shine.
+const RAIN = { rate: 62, cheap: 34, crowded: 18, time: 2.3, r: 8, top: 11, g: 24, hop: 4.2, size: [1.9, 1.2], gold: 0.35 };
 const LOSS = 0xff8a66, GOLD = 0xffd45a;
 
 export class BeatsFx {
@@ -24,6 +27,7 @@ export class BeatsFx {
     this.camera.lean = null;
     this.leanT = this.rest = 0;
     this.end = null;
+    this.drops = [];
     this.wakes = [];
     this.seen = new Set();
     this.leaks = new Map();
@@ -39,7 +43,7 @@ export class BeatsFx {
       // The road that cost the barn most stays known through the retry's reset, until the wave runs again.
       case 'lost': this.road = [...this.leaks].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null; break;
       case 'waveStart': this.road = null; this.leaks.clear(); break;
-      case 'stageEnd': if (e.how === 'felled') this.end = { t: 0, x: e.x, z: e.z, thud: false, carry: 0 }; break;
+      case 'stageEnd': if (e.how === 'felled') { this.end = { t: 0, x: e.x, z: e.z, thud: false, carry: 0 }; this.leanTo(e.x, e.z, 1.9); } break;
       case 'callPrize': {
         const y = this.ground(e.x, e.z);
         fx.burst('coin', e.x, y + 1, e.z, Math.min(14, 4 + Math.round(e.coins / 6)), 0xffffff, 2.4, true);
@@ -68,13 +72,13 @@ export class BeatsFx {
     this.seen.add(key);
     return 1.7;
   }
-  leanTo(x, z) {
+  leanTo(x, z, time = LEAN.time) {
     if (this.calm || this.rest < LEAN.rest || this.camera.overview) return;
     const p = this.camera.point, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
     if (d < LEAN.wait) return;
     const k = Math.min(LEAN.max, d * 0.28) / d;
     this.camera.lean = { x: dx * k, z: dz * k };
-    this.leanT = LEAN.time;
+    this.leanT = time;
   }
   update(s, dt, routes, clock, source) {
     const { fx } = this;
@@ -83,6 +87,7 @@ export class BeatsFx {
     if (this.camera.lean && ((this.leanT -= dt) <= 0 || this.rest === 0)) this.camera.lean = null;
     for (let i = this.wakes.length - 1; i >= 0; i--) if (!this.wake(this.wakes[i], dt)) this.wakes.splice(i, 1);
     if (this.end) this.finish(s, dt);
+    if (this.drops.length) this.fall(dt);
     if (this.road && s.phase === 'countdown' && s.wave.nextIn === null) this.trail(routes.get(this.road), clock);
   }
   // A tower wakes: a pillar of light over it for a second, wider and twice ringed for 각성 II.
@@ -110,13 +115,30 @@ export class BeatsFx {
       this.village.cheer(1.6);
     }
     if (e.t < END.rain) return;
-    e.carry += dt * (fx.crowded ? 14 : fx.economy ? 26 : 46);
+    if (e.t > END.rain + RAIN.time) { this.end = null; return; }
+    e.carry += dt * (fx.crowded ? RAIN.crowded : fx.economy ? RAIN.cheap : RAIN.rate);
     while (e.carry >= 1) {
       e.carry--;
-      const near = Math.random() < 0.5 ? e : s.hero, a = Math.random() * TAU, r = 6.5 * Math.sqrt(Math.random());
-      fx.particle('coin', near.x + r * Math.cos(a), 6 + 2 * Math.random(), near.z + r * Math.sin(a), 0, -2, 0, 0xffffff, 0.2, 1.1, 9, true);
+      // Over the whole frame, thicker where he fell.
+      const at = Math.random() < 0.3 ? e : this.camera.point, a = Math.random() * TAU, r = RAIN.r * Math.sqrt(Math.random()), x = at.x + r * Math.cos(a), z = at.z + r * Math.sin(a);
+      this.drops.push({ x, z, y: this.ground(x, z) + RAIN.top + 3 * Math.random(), vy: -3, hops: 0, spin: Math.random() * TAU, size: RAIN.size[0] + RAIN.size[1] * Math.random(), tint: Math.random() < RAIN.gold ? 0xffe08a : 0xffffff });
     }
-    if (e.t > 6 || s.phase !== 'wave' && s.phase !== 'chapterClear') this.end = null;
+  }
+  fall(dt) {
+    const { fx } = this;
+    let keep = 0;
+    for (const d of this.drops) {
+      const g = this.ground(d.x, d.z) + 0.16;
+      d.vy -= RAIN.g * dt; d.y += d.vy * dt; d.spin += dt * (d.hops ? 5 : 9);
+      if (d.y <= g && d.vy < 0) {
+        if (d.hops++) { if (!fx.crowded) fx.particle('star', d.x, g + 0.2, d.z, 0, 1.4, 0, 0xffe27a, 0.2, 0.32, 3); continue; }
+        d.y = g; d.vy = RAIN.hop;
+        if (!fx.crowded) fx.ring(d.x, d.z, 0.7, 0xffe2a8, 0.25, 0.7, g - 0.08);
+      }
+      fx.flights.add(place(d.x, d.y, d.z, d.size, d.size, d.size, d.spin, d.spin * 1.3), d.tint);
+      this.drops[keep++] = d;
+    }
+    this.drops.length = keep;
   }
   // The road that cost the barn most: paw prints running down it to the barn, while a retried wave waits for the player.
   trail(route, clock) {

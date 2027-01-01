@@ -14,6 +14,7 @@ const WORDS = { resin: '송진', resinAim: '송진!', shallows: '여울', splash
   // combine
   linked: '이어졌다!',
   // feel
+  awaken2: '각성 II!',
 };
 // 6.0.0 a bite of the barn: an animal's, a leader's mouthful and a leader's disaster (view/danger.js biteSize).
 const BITES = new Set(['bite', 'biteBig', 'biteHuge']);
@@ -29,6 +30,7 @@ const LOUD = new Set(['pongBig', 'awaken', 'kick', 'stumble', 'fallen',
   // combine
   'linked',
   // feel
+  'awaken2',
 ]);
 // 3.9.0 꽃밭: every style that shows a word, not an amount ('퐁!' and the zone words: '꽃' over the bushes, '냠냠' over a bush that holds bodies).
 const WORDY = new Set(['pong', 'pongBig', ...Object.keys(WORDS)]);
@@ -400,7 +402,7 @@ export class Numbers {
       for (const n of this.pool) {
         if (!n.active || n.priority !== priority) continue;
         // 3.7.0 솔숲: the zone's '송진' over its spots stays 2.4 s, long enough to be read once the camera is there.
-        const k = (this.clock - n.born) / (n.style==='upgrade' || n.style==='starUp' ? 1.15 : n.style==='awaken' || n.style==='biteHuge' || n.style==='stumble' ? 1.5 : n.style==='resin' || n.style==='shallows' || n.style==='flower' ? 2.4 : FEEL.numberLife);
+        const k = (this.clock - n.born) / (n.style==='upgrade' || n.style==='starUp' ? 1.15 : n.style==='awaken' || n.style==='awaken2' || n.style==='biteHuge' || n.style==='stumble' ? 1.5 : n.style==='resin' || n.style==='shallows' || n.style==='flower' ? 2.4 : FEEL.numberLife);
         if (k >= 1) {
           n.active = false;
           this.active--;

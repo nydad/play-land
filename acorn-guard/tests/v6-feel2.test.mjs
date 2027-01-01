@@ -57,7 +57,7 @@ test('6.0.0 겨냥: a new cannon aims at the biggest crowd, an old run\'s does n
   const again = createSim({ save: structuredClone(sim.save()) });
   assert.equal(again.state.towers.find(x => x.type === 'cannon').targetMode, 'crowd');
 });
-test('6.0.0 겨냥: of a lone runner ahead and a crowd behind, the shell goes to the crowd; of two equal crowds to the nearer the barn', () => {
+test('6.0.0 겨냥: of a lone runner ahead and a big crowd behind, the shell goes to the crowd; of two equal crowds to the nearer the barn', () => {
   const c = { v6: { feel: V6.feel }, towerById: new Map(), paths: new Map([['R', { length: 100 }]]) };
   const at = (id, d, x = d) => ({ id, type: 'mouse', hp: 1, size: 0.3, d, x, z: 0, pathId: 'R' });
   const pick = bodies => {
@@ -65,7 +65,9 @@ test('6.0.0 겨냥: of a lone runner ahead and a crowd behind, the shell goes to
     return [...bodies].sort((a, b) => crowdScore(c, t, a, 100 - a.d) - crowdScore(c, t, b, 100 - b.d))[0];
   };
   const t = { id: 1, type: 'cannon', x: 50, z: 3 }; c.revision = 0; c.towerById.set(1, t); c.towerMem = new Map([[t, memoryOf(t, { base: { id: 'cannon', splash: 1.4 } })]]);
-  assert.ok(pick([at(1, 60), at(2, 50), at(3, 50.4), at(4, 50.8)]).id !== 1);
+  const heap = (n, d) => Array.from({ length: n }, (_, i) => at(10 + i, d + 0.04 * i));
+  assert.ok(pick([at(1, 60), ...heap(14, 50)]).id >= 10, 'fourteen ten metres behind are worth more than one in front');
+  assert.equal(pick([at(1, 60), ...heap(4, 50)]).id, 1, 'four are not: one body is worth V6.feel.aim.metres of road');
   assert.ok(pick([at(1, 60), at(2, 60.3), at(3, 50), at(4, 50.3)]).id <= 2);
   const hidden = at(5, 40); hidden.hidden = true;
   assert.equal(pick([at(1, 60), hidden, { ...at(6, 40.2), hidden: true }]).id, 1, 'the unseen count for nothing');
@@ -109,4 +111,99 @@ test('6.0.0 산 티: the first shot after a purchase comes at once', () => {
   const [a, b] = [{ id: 1, type: 'cannon', buildT: 0 }, { id: 2, type: 'cannon', buildT: 5 }], c = { v6: { feel: V6.feel }, revision: 0, s: { towers: [a, b] } };
   c.towerMem = new Map([a, b].map(t => [t, memoryOf(t, { cooldown: 2, base: { rate: 1 } })]));
   showShots(c); assert.equal(c.towerMem.get(a).cooldown, V6.feel.steps.show); assert.equal(c.towerMem.get(b).cooldown, 2);
+});
+
+// ---- what is seen ----
+import { Box3, Vector3 } from 'three';
+import { makeTower } from '../src/art/index.js';
+import { STAR_UNITS } from '../src/art/tower-stars.js';
+import { leaderEnd } from '../src/sim/feel.js';
+import { closeLine, lossLines, moments, newRun, newStage, resultLine, resultTiles, resultTitle } from '../src/ui/result.js';
+import { makeInput } from '../src/ui/input.js';
+import { register } from 'node:module';
+// ui/beats.js pulls in a stylesheet (pointers.css) through the bundler; Node reads it as an empty module.
+register('data:text/javascript,' + encodeURIComponent(`export async function load(url, context, next) {
+  if (url.endsWith('.css')) return { format: 'module', source: '', shortCircuit: true };
+  return next(url, context);
+}`), import.meta.url);
+const { makeBeats } = await import('../src/ui/beats.js');
+
+const meshes = root => { const out = []; root.traverse(o => { if (o.isMesh) out.push(o.geometry); }); return out; };
+const triangles = root => meshes(root).reduce((n, g) => n + (g.index?.count ?? g.attributes.position.count) / 3, 0);
+// A model's own mark: its corners and how many points it has. Two steps with the same one look the same.
+const look = root => { const b = new Box3().setFromObject(root), v = new Vector3(); b.getSize(v); return [triangles(root), v.x.toFixed(3), v.y.toFixed(3), v.z.toFixed(3)].join(); };
+test('6.0.0 단계가 보인다: every level and branch of the nine families has a look of its own, and 4.0.0\'s models stay as they were', () => {
+  for (const type of Object.keys(TOWERS)) {
+    const seen = new Map();
+    for (const [level, branch] of [[1, null], [2, null], [3, null], [4, 'A'], [4, 'B'], [5, 'A'], [5, 'B']]) {
+      const name = type + ' ' + level + (branch ?? ''), six = makeTower(type, level, branch, false, true).root, old = makeTower(type, level, branch).root;
+      const mark = look(six);
+      assert.ok(!seen.has(mark), name + ' looks like ' + seen.get(mark)); seen.set(mark, name);
+      assert.ok(triangles(six) < 12000, name + ' stays light: ' + triangles(six));
+      assert.ok(!old.getObjectByName('star1'), name + ': no star units on an old run\'s model');
+      if (level === 5) for (const unit of [...STAR_UNITS, 'awaken2']) assert.ok(six.getObjectByName(unit), name + ' has ' + unit);
+    }
+  }
+});
+test('6.0.0 별이 보인다: each star stands one more unit up on the rim, 각성 II lifts its crest', () => {
+  const shown = (t, name) => t.root.getObjectByName(name).visible;
+  const t = makeTower('cannon', 5, 'B', false, true);
+  for (const stars of [0, 1, 3]) {
+    for (let i = 0; i < 60; i++) t.update(1 / 30, { fireT: 9, awaken: 0, stars });
+    assert.deepEqual(STAR_UNITS.map(n => shown(t, n)), STAR_UNITS.map((_, i) => i < stars), stars + ' stars');
+  }
+  assert.equal(shown(t, 'awaken2'), false);
+});
+
+// ---- the walk from the sheet ----
+// Just enough of a page for ui/input.js: listeners by name, and nodes that know what holds them.
+function page(run) {
+  const had = { window: globalThis.window, document: globalThis.document }, on = {}, listen = (name, f) => (on[name] ??= []).push(f);
+  globalThis.window = { addEventListener: listen, matchMedia: () => ({ matches: false }) };
+  globalThis.document = { addEventListener() {} };
+  const fire = (type, o) => { const e = { type, button: 0, pointerId: 1, detail: 1, stopped: false, preventDefault() {}, stopPropagation() { this.stopped = true; }, ...o }; for (const f of on[type] ?? []) f(e); return e; };
+  try { run(fire); } finally { Object.assign(globalThis, had); }
+}
+test('6.0.0 누르고 끌면 걷는다: a press on the sheet that moves walks, a still one stays a tap, the card row keeps its sideways swipe', () => page(fire => {
+  const row = { scrollWidth: 800, clientWidth: 300 };
+  const button = { closest: q => q.includes('button') ? button : null, blur() {} }, card = { closest: q => q === '.ag-build-list' ? row : q.includes('button') ? card : null, blur() {} };
+  const sheet = { contains: n => n === button || n === card, querySelector: () => null, setPointerCapture() {}, hasPointerCapture: () => false };
+  const joy = { hidden: true, style: {}, firstElementChild: { style: {} } };
+  let on = true, cancelled = 0;
+  const { move } = makeInput(joy, () => false, () => {}, () => {}, () => cancelled++, { node: sheet, on: () => on });
+  const press = (target, dx, dy) => { fire('pointerdown', { target, clientX: 100, clientY: 700 }); fire('pointermove', { target, clientX: 100 + dx, clientY: 700 + dy }); const at = { ...move }; fire('pointerup', { target }); return [at, fire('click', { target }).stopped]; };
+  let [at, eaten] = press(button, 0, -60);
+  assert.ok(at.z < -0.9 && eaten, 'up from a button walks, and the button is not pressed'); assert.equal(cancelled, 1, 'a held sale lets go');
+  assert.deepEqual({ ...move }, { x: 0, z: 0 });
+  [at, eaten] = press(button, 4, 5); assert.ok(!at.x && !at.z && !eaten, 'a still press is a tap');
+  [at, eaten] = press(card, 60, 8); assert.ok(!at.x && !at.z, 'sideways on the cards scrolls them');
+  [at] = press(card, 8, -60); assert.ok(at.z < -0.9, 'up from the cards walks');
+  on = false; [at, eaten] = press(button, 0, -60); assert.ok(!at.z && !eaten, 'an old run\'s sheet is 4.0.0\'s');
+}));
+
+// ---- the end and the card ----
+test('6.0.0 대장의 끝: a leader that walked in is told of by the clear itself, a felled one is not', () => {
+  const c = hp => ({ v6: { feel: V6.feel }, lastLeader: { hp, maxHp: 50, type: 'bear' } });
+  assert.deepEqual(leaderEnd(c(6)), { leader: 'walked', enemy: 'bear', left: 0.12 }); assert.deepEqual(leaderEnd(c(0)), {});
+  assert.deepEqual(leaderEnd({ v6: { feel: null }, lastLeader: { hp: 6, maxHp: 50, type: 'bear' } }), {});
+});
+test('6.0.0 결과 카드: it remembers the best sweep and the best moment, names one thing to beat, and is quiet after a leader that walked in', () => {
+  newRun(); newStage(2); moments.now.sweep = 43; moments.now.saved = 1;
+  const s = { chapter: 2, mode: 'story', run: {} }, cells = [1, 2, 3].map(n => ({ key: 'k' + n, value: n }));
+  const clear = { final: false, detail: { stats: { leaks: 0 } } }, tiles = resultTiles(cells, s, clear);
+  assert.equal(tiles.length, 3); assert.equal(tiles[0].value, '×43'); assert.match(tiles[2].value, /막았어요/);
+  assert.match(resultLine(s, clear), /50마리/); assert.equal(resultTitle(s, clear), ''); assert.equal(closeLine(s, clear), '');
+  assert.match(resultLine(s, { final: false, detail: { stats: { leaks: 3 } } }), /3마리/);
+  const walked = { final: false, detail: { leader: 'walked', enemy: 'bear', left: 0.12, stats: { leaks: 1 } } };
+  assert.equal(resultTitle(s, walked), '아슬아슬했어요'); assert.match(closeLine(s, walked), /12%/); assert.match(resultLine(s, walked), /다음 목표/);
+  moments.now.roads.set('north', 12).set('east', 4); assert.match(lossLines(new Map(), s)[0], /12마리/);
+  newRun();
+});
+test('6.0.0 일찍 부르기: the button says how many are still out and what the call pays; a waiting retry says to take your time', () => {
+  const call = { classList: { contains: () => false, toggle() {} } }, beats = makeBeats({ call });
+  const live = { chapter: 3, wave: { nextIn: 5, callBonus: 20 }, hero: { honeyCd: 30, ultReady: false }, towers: [1] };
+  const [title, line] = beats.callWords(live, { callPrize: { field: 31, pot: 10, log: 0.25, coins: 80 } }, ['준비 끝!', '']);
+  assert.match(title, /31마리/); for (const part of ['5초', '+100', '−10초', '+25%']) assert.ok(line.includes(part), part + ' in ' + line);
+  const words = ['준비 끝!', '12초']; assert.equal(beats.callWords(live, { callPrize: null }, words), words, 'an empty field: 4.0.0\'s words');
+  assert.match(beats.callWords(live, { retryWaits: true, checkpoints: { wave: { retried: true } } }, words)[1], /제값/);
 });

@@ -430,7 +430,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     checkpoints:()=>getSim()?.checkpoints,formInfo:card=>getSim()?.formInfo?.(card) ?? null,endlessRecord:()=>record});
   // feel: the HUD's side of docs/V6.md section 12 (ui/beats.js). Asked in a new run only.
   const beats=makeBeats({enqueue:(...args)=>enqueue(...args),toast,haptic,pulse,told:key=>told(surprisesSaid,key),state,sim:getSim,call,cardWait,tray,screens,reduced,settings,
-    project:worldToScreen,world:find('world'),root,sheet:()=>trayNode.classList.contains('open') && !sideW ? sheetH : 0});
+    project:worldToScreen,world:find('world'),root,drop:fn=>notices.drop(fn),sheet:()=>trayNode.classList.contains('open') && !sideW ? sheetH : 0});
   const input=makeInput(find('joy'),()=>showingTitle || paused || !state() || screens.blocked(),key=>shortcut(key),e=>screens.key(e),source=>tray.cancelSell(source),
     {node:trayNode,on:()=>!!getSim()?.v6});   // feel: a press that moves on a new run's sheet walks
   function setOverview(on) {

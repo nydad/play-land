@@ -45,6 +45,8 @@ export function resultLine(s, ctx) {
 }
 // The title of a clear: '' for the card's own ('스테이지 N 클리어!').
 export const resultTitle = (s, ctx) => !ctx.final && ctx.detail?.leader === 'walked' ? FEEL_TEXT.close : '';
+// How little was missing of the leader that walked in, under the word on the field; '' for any other clear.
+export const closeLine = (s, ctx) => resultTitle(s, ctx) && FEEL_TEXT.left(nameOf(ctx.detail.enemy), Math.max(1, Math.round(100 * ctx.detail.left)));
 // The loss sheet, under its rows: lines of text. leaks: the sheet's Map (species -> { count, bite, left, horde }).
 export function lossLines(leaks, s) {
   const worst = worstRoad();

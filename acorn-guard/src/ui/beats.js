@@ -14,11 +14,13 @@ import { moments, newRun, newStage, worstRoad } from './result.js';
 const KEEP = '.ag-wallet,.ag-level,.ag-barn-pill,.ag-tools > button,.ag-skills > button,.ag-map-control,.ag-streak > *,.ag-wave-row > *,.ag-notice-slot > *,.ag-boss,.ag-pointer:not(.ag-feel-pin) > span';
 const PILE = { cell: 9, least: 14, most: 2 };       // m a pile is gathered over, the acorns it takes to be pointed at, arrows at once
 const CARD_WAIT = 1.1;                              // s the card's button steps back after a sweep's last word
+const OVER = new Set(['boss', 'ambush', 'banner', 'intro', 'resist', 'toast', 'ability']);   // notices that warn or teach: nobody is left on the field to warn of
+const QUIET = 1.7;                                  // s after the last fall of a count before the acorns are pointed at again
 const LOOK = 0.25;                                  // s between two looks at the piles and at the HUD
 
 export function makeBeats(hud) {
   const pins = [], keepOut = [], taken = [], spot = { x: 0, y: 0 }, at = {};
-  let clock = 0, lookAt = 0, sweepAt = -9, piles = [], lost = null, map = null, lanes = null, tag = null, run = null, thud = -1, falls = [], fallen = 0;
+  let clock = 0, lookAt = 0, sweepAt = -9, piles = [], hush = false, lost = null, map = null, lanes = null, tag = null, run = null, thud = -1, falls = [], fallen = 0, fellAt = -9;
   function pin(i) {
     if (pins[i]) return pins[i];
     const n = el('div', 'ag-pointer ag-feel-pin');
@@ -76,12 +78,14 @@ export function makeBeats(hud) {
     if (seen) tag.style.translate = Math.round(Math.max(92, Math.min(w - 92, p.x))) + 'px ' + Math.round(p.y - 12) + 'px';
     else point(0, 'road', at.x, at.z, number(lost.n) + '마리');
   }
+  const calm = () => { if (hush) { hush = false; flag(hud.root, 'ag-ending', false); } };
   return {
     reset() {
+      calm();
       const s = hud.state?.(), same = run !== null && run === s?.run?.seed && s?.chapter === moments.now.stage;
       // A retry of a wave keeps the stage's moments and the road that was lost; another stage or run starts clean.
       if (!same) { run = s?.run?.seed ?? null; lost = null; newRun(); newStage(s?.chapter ?? 0); }
-      sweepAt = -9; piles = []; thud = -1; falls = []; fallen = 0;
+      sweepAt = fellAt = -9; piles = []; thud = -1; falls = []; fallen = 0;
       hide(); if (tag) visible(tag, false);
     },
     // Every batch of events, after the HUD has taken it. ending: it holds the stage's clear or the victory.
@@ -102,10 +106,16 @@ export function makeBeats(hud) {
         case 'callPrize':
           hud.enqueue(FEEL_TEXT.dared, FEEL_TEXT.paid(number(e.coins), live.chapter >= SKILL_CHAPTER.honey && e.pot >= 1 ? Math.round(e.pot) : 0, Math.round(100 * e.log)), 'coin', 'toast', { duration: 2000, ttl: 1500 });
           hud.haptic(24); break;
-        case 'stageEnd': if (e.how === 'felled') thud = 1.0; break;
+        case 'stageEnd':
+          // The leader's end has the whole screen: the sheet, the card's button and the warnings about him step aside until the clear word.
+          if (e.how === 'felled') thud = 1.0;
+          if (e.how !== 'plain') { hush = true; flag(hud.root, 'ag-ending', true); }
+          break;
+        case 'chapterClear': case 'victory': case 'lost': calm(); break;
       }
       // The stage's fullest sweep, counted as the sim counts one (data/v6/waves.js HORDE.sweepWindow).
       if (!felled) return;
+      fellAt = clock;
       const span = v6Of(live)?.horde?.sweepWindow ?? 1.5;
       if (falls.length && falls[0].t > live.t) { falls = []; fallen = 0; }
       falls.push({ t: live.t, n: felled }); fallen += felled;
@@ -115,13 +125,16 @@ export function makeBeats(hud) {
     // Every frame the HUD steps.
     update(live, sim, dt) {
       clock += dt;
+      if (hush) hud.drop?.(n => OVER.has(n.kind) || n.id === 'crate');
       if (thud > 0 && (thud -= dt) <= 0) hud.haptic(70);
       const field = live.phase === 'wave' || live.phase === 'countdown';
       if (!field || sim.retryWaits) { hide(lost ? 1 : 0); lostTag(live, sim); return; }
       if (clock >= lookAt) { lookAt = clock + LOOK; gather(live); measureKeepOut((hud.root ?? document).querySelectorAll(KEEP), keepOut); }
       taken.length = 0;
+      // (While a sweep's count is up, the edge is its own: the acorns can wait to be pointed at.)
+      const counting = clock - sweepAt < QUIET || fallen >= 8 && clock - fellAt < QUIET;
       let n = 0;
-      for (let i = 0, shown = 0; i < piles.length && shown < PILE.most; i++) if (point(n, 'acorns', piles[i].x, piles[i].z, number(piles[i].value))) { n++; shown++; }
+      if (!counting) for (let i = 0, shown = 0; i < piles.length && shown < PILE.most; i++) if (point(n, 'acorns', piles[i].x, piles[i].z, number(piles[i].value))) { n++; shown++; }
       hide(n);
       lostTag(live, sim);
     },
@@ -143,7 +156,7 @@ export function makeBeats(hud) {
       return [FEEL_TEXT.dare(p.field), FEEL_TEXT.prize(secs, number(w.callBonus + p.coins), pot, log)];
     },
     // Hold the waiting card's button back for now? (a sweep under way)
-    holdsCard(live) { return clock - sweepAt < CARD_WAIT; },
+    holdsCard(live) { return hush || clock - sweepAt < CARD_WAIT; },
     // Seconds the stage's clear banner waits for the beat before it. (The sim itself keeps that beat: sim/feel.js clearWaits.)
     clearHold(e, live) { return 0; },
   };

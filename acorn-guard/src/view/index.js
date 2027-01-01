@@ -1427,7 +1427,7 @@ export function createView(canvas, options = {}) {
     fx.ring(t.x, t.z, 2.1, 0xffffff, 0.3, 0.6, y + 0.084);
     fx.burst('star', t.x, y + 1.5, t.z, big ? 22 : 16, 0xffe27a, 3.6, true);
     fx.burst('confetti', t.x, y + 2, t.z, big ? 20 : 12, 0xffc368, 3, true);
-    numbers.add('awaken' + t.id, 0, t.x, y + 3.3, t.z, 'awaken');
+    numbers.add('awaken' + t.id, 0, t.x, y + 3.3, t.z, big ? 'awaken2' : 'awaken');   // feel: 각성 II has its own word
     cards.glow(t.id, e.time ?? 2.5, 0xffcf45, calm ? 0 : 0.9);
     if (calm) return;
     village.pop(t.id, clock);

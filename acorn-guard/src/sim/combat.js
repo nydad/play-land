@@ -657,7 +657,7 @@ function actTower(c,t) {
     b.airShare ? select(c,t,t.range,t.targetMode,false,b.minRange,false,null,pulse) ?? select(c,t,t.range,t.targetMode,true,b.minRange,low) :
     select(c,t,t.range,t.targetMode,b.air,b.minRange,false,null,pulse);
   // 6.0.0: with nobody else in reach it shoots at the ball of dust. Nothing comes of it (dustGuard), but a tower never stands idle beside a horde.
-  const e=seen ?? (c.dust ? select(c,t,t.range,'first',false,b.minRange,inDust,null,true) : null);
+  const e=seen ?? (c.dust?.live ? select(c,t,t.range,'first',false,b.minRange,inDust,null,true) : null);
   t.targetId=e && (!pulse || !e.hidden || e.revealed)?e.id:null;
   if (!e) { t.beams.length=0; m.cooldown=0; return; }
   t.yaw=Math.atan2(e.x-t.x,e.z-t.z);

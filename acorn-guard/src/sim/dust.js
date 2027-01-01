@@ -1,8 +1,8 @@
 // 6.0.0 흙먼지 떼 (data/v6/dust.js DUST; owner: THREAT; docs/V6.md sections 12 and 13). The valley before a horde, the ball it runs in, and its weight.
 // Every call is made only in a flagged run (c.v6), reads c.v6.dust (null: the neutral answer) and never draws from c.rng. Nothing here is saved.
 // A dusty body: e.hidden is true and e.dusty says which ball of its horde it is in (1 the first; false once it is out, absent on everybody else). `hidden` keeps every aim, card and awakening off it; `dusty` names the exceptions.
-// What a horde keeps while it runs (gone with the wave): c.dust, its id -> { size (bodies a ball), balls: [{ at (metres its head has run), tick, n (bodies out
-// so far), bodies, open }] }. A body knows its ball (m.ballK) and its place behind the ball's head (m.inBall, metres).
+// What a horde keeps while it runs (gone with the wave): c.dust (live: how many balls have not burst), its id -> { size (bodies a ball), balls: [{ at (metres its head has run), tick, n (bodies out
+// so far), bodies, open }] }. A body knows its ball (m.dustBall, its number m.ballK) and its place behind the ball's head (m.inBall, metres).
 import { DT } from '../data/constants.js';
 import { ENEMIES, platedWeight } from '../data/enemies.js';
 import { enemyHp } from './enemies.js';
@@ -55,13 +55,13 @@ export function dustSpawn(c, e) {
   if (!rule) return false;
   e.mass = true;
   if (!rule.kinds.includes(e.type)) return false;
-  const m = c.mob.get(e), h = m.horde, all = c.dust ??= new Map();
+  const m = c.mob.get(e), h = m.horde, all = c.dust ??= Object.assign(new Map(), { live: 0 });
   let own = all.get(h.id);
   if (!own) all.set(h.id, own = { size: sizeOf(rule, h.count), balls: [] });
   let ball = own.balls.at(-1);
-  if (!ball || ball.n >= own.size) own.balls.push(ball = { at: 0, tick: c.tick, n: 0, bodies: [], open: false });
+  if (!ball || ball.n >= own.size) { all.live++; own.balls.push(ball = { at: 0, tick: c.tick, n: 0, bodies: [], open: false }); }
   // Its place behind the head, metres: the first one out of a ball runs at its front.
-  m.ballK = own.balls.length - 1; m.inBall = rule.each * ball.n++;
+  m.dustBall = ball; m.ballK = own.balls.length - 1; m.inBall = rule.each * ball.n++;
   // Its ball has burst already (somebody put a pot at the burrow's mouth): it comes out bare.
   if (ball.open) return true;
   ball.bodies.push(e);
@@ -71,8 +71,8 @@ export function dustSpawn(c, e) {
 // enemies.js moveEnemies: the pace of body e for this tick, after every rule but the slows. Also where the road, the water and a puddle of honey settle it.
 export function dustPace(c, e, m, route, nominal) {
   if (!e.dusty) return nominal;
-  const rule = c.v6.dust, h = m.horde, own = c.dust?.get(h?.id), ball = own?.balls[m.ballK];
-  if (!ball) { e.dusty = e.hidden = false; return nominal; }
+  const rule = c.v6.dust, h = m.horde, own = c.dust?.get(h?.id), ball = m.dustBall;
+  if (!own) { e.dusty = e.hidden = false; return nominal; }
   if (rule.water && (e.wet > 0 || e.frozen)) { settle(c, e, 'water'); return nominal; }
   const pools = c.s.pools;
   for (let i = 0; i < pools.length; i++) if (dist2(e, pools[i]) <= pools[i].r ** 2) { settle(c, e, 'pot'); return nominal; }
@@ -87,11 +87,11 @@ export function dustPace(c, e, m, route, nominal) {
 // touched, the whole ball bursts: one `dustOpen` says how many came out, where (their middle) and `k`, which ball of its horde it was (0 the first).
 export function settle(c, e, by) {
   if (!e.dusty) return;
-  const m = c.mob.get(e), ball = c.dust?.get(m?.horde?.id)?.balls[m.ballK];
+  const m = c.mob.get(e), ball = c.dust?.get(m?.horde?.id) && m.dustBall;
   if (!ball) { e.dusty = e.hidden = false; return; }
   let n = 0, x = 0, z = 0;
   for (const o of ball.bodies) if (o.dusty) { o.dusty = o.hidden = false; if (o.hp > 0) { n++; x += o.x; z += o.z; } }
-  ball.bodies.length = 0; ball.open = true;
+  ball.bodies.length = 0; ball.open = true; c.dust.live--;
   if (n) c.emit('dustOpen', { id: m.horde.id, by, n, k: m.ballK, x: x / n, z: z / n });
 }
 // combat.js hit: what a dusty body takes of any hit.

@@ -370,6 +370,14 @@ export class Effects {
     const i = this.ringLayer.add(this.markMatrix.makeScale(r, 1, r).setPosition(x, y, z), tint);
     this.ringLayer.mesh.geometry.attributes.aMark.setXYZ(i, inner, Math.max(2, dashes), alpha);
   }
+  // 6.0.0 a dial that faces the camera: `fraction` of a ring of radius r round (x, y, z), emptying clockwise from the top (view/hands.js).
+  dial(x, y, z, r, tint, alpha = 1, inner = 0.7, fraction = 1) {
+    if (r <= 0 || alpha <= 0 || fraction <= 0) return;
+    const c = this.camera.matrixWorld.elements, m = this.markMatrix;
+    m.set(c[0] * r, c[8], -c[4] * r, x, c[1] * r, c[9], -c[5] * r, y, c[2] * r, c[10], -c[6] * r, z, 0, 0, 0, 1);
+    const i = this.ringLayer.add(m, tint);
+    this.ringLayer.mesh.geometry.attributes.aMark.setXYZ(i, inner, Math.min(1, fraction), alpha);
+  }
   // 3.4.0 홀씨 (owner: "초소 2종류 발굴해봐"): the puff bursts where it is, in the sky over a flock or low over the road: a white ring as wide
   // as the splash at the hit height, the seeds flying out to it in a starburst and drifting down, a soft glow. kind: puff / fluff / seednet;
   // fancy: a Lv5 솜털 폭죽, whose bursts throw a ribbon of firework sparkles as well. Particles go through the frame's budget like any.

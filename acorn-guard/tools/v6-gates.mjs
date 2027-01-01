@@ -8,6 +8,7 @@
 //   --branches=sling:A,hive:B   only these boards in the mono gate
 //   --cards=a,b     only these cards in the cards gate (the whole list of 33 takes several minutes)
 //   --hoard         the careless player of the first 6.0.0 gates, who shrugs at a full purse one time in three
+//   --block         the same people, but they know the 길막 and use it on every horde they can reach (docs/V6.md section 14)
 //   --campaign=spring, --v4 (the same people on 4.0.0's rules), --tables=/abs/file.mjs (its default export is laid over the rule set: try a table without
 //   editing it), --json=/abs/out.json (every run's row)
 // "Clears" counts retries of the lost wave (as the game offers them): 1 a stage for the careless (6 in `stuck`), 2 for everyone else.
@@ -80,6 +81,11 @@ async function play(job) {
       else if (e.type === 'perkOffer') row.firstCard ??= { stage: s.chapter, wave, t: Math.round(clock) };
       else if (e.type === 'bossStagger') st.staggers = (st.staggers ?? 0) + 1;
       else if (e.type === 'build') st.builds = (st.builds ?? 0) + 1;
+      // hands: what the player's own hands did (docs/V6.md section 14).
+      else if (e.type === 'holdEnd') { (st.holds ??= []).push(e.peak); if (e.over) st.overs = (st.overs ?? 0) + 1; }
+      else if (e.type === 'honey') (st.pots ??= []).push(e.hits);
+      else if (e.type === 'doorSaved') st.saved = (st.saved ?? 0) + e.points;
+      if (e.type === 'kill') { st.income = (st.income ?? 0) + e.value; if (e.paid) st.extra = (st.extra ?? 0) + e.value / 2; }
     }
   }
   if (!st.minutes) st.minutes = +((clock - st.t0) / 60).toFixed(2);
@@ -108,7 +114,7 @@ if (!isMainThread) {
 } else {
   const opts = Object.fromEntries(process.argv.slice(2).map(a => { const [k, ...v] = a.replace(/^--/, '').split('='); return [k, v.length ? v.join('=') : true]; }));
   const workers = Math.max(1, Number(opts.workers ?? process.env.AG_WORKERS ?? 2)), seed0 = Number(opts.seed0 ?? 1), N = Number(opts.runs) || 0;
-  const common = { campaign: opts.campaign ?? 'winter', ...(opts.hoard && { hoard: true }), ...(opts.v4 && { v4: true }), ...(opts.tables && { tables: opts.tables }) };
+  const common = { campaign: opts.campaign ?? 'winter', ...(opts.hoard && { hoard: true }), ...(opts.block && { block: true }), ...(opts.v4 && { v4: true }), ...(opts.tables && { tables: opts.tables }) };
   async function batch(jobs, pool = workers) {
     const rows = new Array(jobs.length); let next = 0, left = jobs.length;
     await new Promise((resolve, reject) => {
@@ -135,6 +141,9 @@ if (!isMainThread) {
       say(null, `stage ${st}: ${won.length}/${all.length} clear, lost waves ${all.reduce((n, x) => n + x.lost, 0)}, barn median ${median(won.map(x => x.barn))}, ordinary share of loss ${pct(loss, loss + boss)}`+
         ` (${(loss / all.length).toFixed(1)} a run), furthest animal w3-6 ${Math.round(100 * median(reach))}%, sweep ${median(all.map(x => x.sweep))} (max ${Math.max(...all.map(x => x.sweep))}), `+
         `${median(all.map(x => x.minutes))} min, towers ${median(won.map(x => x.towers))}, families ${median(won.map(x => x.families))}, purse left ${median(won.map(x => x.money))}`);
+      const holds = all.flatMap(x => x.holds ?? []), pots = all.flatMap(x => x.pots ?? []), sum = k => all.reduce((n, x) => n + (x[k] ?? 0), 0);
+      say(null, `stage ${st} hands: ${(holds.length / all.length).toFixed(1)} holds a run (peak median ${median(holds)}, best of a run ${median(all.map(x => Math.max(0, ...(x.holds ?? []))))}, bowled over ${sum('overs')}), pots ${(pots.length / all.length).toFixed(1)}`+
+        ` (on nobody ${pots.filter(n => !n).length}, on 20 and more ${pct(pots.filter(n => n >= 20).length, pots.length)}), saved at the door ${(sum('saved') / all.length).toFixed(1)}, held bodies' extra acorns ${pct(sum('extra'), sum('income') - sum('extra'))}`);
     }
   }
   // The last fight of a stage: the leaders of its last wave, at the first try. Felled only if every one of them fell.

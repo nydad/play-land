@@ -10,7 +10,7 @@ const WORDS = { resin: '송진', resinAim: '송진!', shallows: '여울', splash
   awaken: '각성!', stumble: '휘청!', fallen: '쿵!', stomp: '쿵!', kick: '뻥!', slip: '쭉~',
   // docs/V6.md section 12. An entry may be a function of the number it was added with.
   // hands
-  topple: '우당탕!', bowled: '데굴!', potBig: n => '꿀범벅 ×' + n + '!', saved: n => '지켰어요! +' + n,
+  topple: '우당탕!', toppleBig: '우당탕탕!', bowled: '데굴!', potBig: n => '꿀범벅 ×' + n + '!', saved: n => '지켰어요! +' + n,
   // combine
   linked: '이어졌다!',
   // feel
@@ -21,11 +21,11 @@ const BITES = new Set(['bite', 'biteBig', 'biteHuge']);
 // 6.0.0 the words of a leader's stagger and fall stay over its head: a sweep's count gives way to them, not they to it.
 const PINNED = new Set(['stumble', 'fallen',
   // hands
-  'potBig', 'saved',
+  'potBig', 'saved', 'topple', 'toppleBig',
 ]);
 const LOUD = new Set(['pongBig', 'awaken', 'kick', 'stumble', 'fallen',
   // hands
-  'topple', 'bowled', 'potBig', 'saved',
+  'topple', 'toppleBig', 'bowled', 'potBig', 'saved',
   // combine
   'linked',
   // feel
@@ -106,6 +106,8 @@ export class Numbers {
     this.cheap = false;
     this.lastPong = -Infinity;
     this.sweep = { on: false, damage: false, style: 'sweep' };
+    // hands: labels that stay while somebody asks for them (tag), refilled every frame.
+    this.tags = []; this.tagCount = 0;
     // 6.0.0 set by view/index.js: the HUD's boxes the count keeps clear of (read a few times a second while it is up).
     this.boxes = null;
     this.rects = []; this.rectAt = -9; this.spot = { x: 0, y: 0 };
@@ -300,6 +302,30 @@ export class Numbers {
     this.flushBlasts();
     this.clock += dt;
   }
+  // hands: `text` over (x, y, z) for this frame, `size` CSS pixels high, `dx` pixels to the side; the other numbers keep clear of it. Asked again every frame it
+  // should stay (view/hands.js: how many he holds, how many a pot would catch).
+  tag(text, x, y, z, size, color, alpha = 1, dx = 0) {
+    const t = this.tags[this.tagCount] ??= { damage: false, style: 'tag' };
+    this.tagCount++;
+    t.text = text; t.x = x; t.y = y; t.z = z; t.size = size; t.rgb = rgbOf(color); t.alpha = alpha; t.dx = dx;
+  }
+  drawTags(placed) {
+    for (let i = 0; i < this.tagCount; i++) {
+      const t = this.tags[i], v = this.camera.project(t.x, t.y, t.z, this.screen);
+      if (!v.onScreen) continue;
+      if (t.last !== t.text || t.version !== this.atlas.version) { t.last = t.text; t.version = this.atlas.version; t.layout = this.atlas.layout(t.text); }
+      const unit = t.size / GLYPH.font, half = t.layout.advance * unit * 0.5, x = Math.max(half + 6, Math.min(this.w - half - 6, v.x + t.dx)), y = v.y;
+      this.quads.put(t.layout, x, y, unit, t.rgb[0], t.rgb[1], t.rgb[2], t.alpha);
+      t.cx = x; t.cy = y; t.left = x - half; t.right = x + half; t.top = y - t.size * 0.55; t.bottom = y + t.size * 0.55;
+      let at = placed;
+      while (at && this.screenHits[at - 1].top < t.top) at--;
+      for (let j = placed; j > at; j--) this.screenHits[j] = this.screenHits[j - 1];
+      this.screenHits[at] = t;
+      placed++;
+    }
+    this.tagCount = 0;
+    return placed;
+  }
   projectStars() {
     let seen = 0;
     for (const {x, y, z, count} of this.starMarks) {
@@ -378,20 +404,20 @@ export class Numbers {
   // Fills the glyph quads for this frame. The view draws them with the overlay scene afterwards.
   draw() {
     const quads = this.quads;
-    if (!this.active && !this.starMarks.length && !this.sweep.on) {
+    if (!this.active && !this.starMarks.length && !this.sweep.on && !this.tagCount) {
       if (this.shown) { quads.begin(); quads.end(); this.shown = 0; }
       return;
     }
     quads.begin();
     this.projectStars();
     for (let i = 0; i < this.visibleStars; i++) this.drawStar(this.projectedStars[i]);
-    let placed = this.drawSweep();
+    let placed = this.drawTags(this.drawSweep());
     // Place the bite, purchase and critical labels first so the swarm is displaced around them.
     for (let priority = 3; priority >= 0; priority--) {
       for (const n of this.pool) {
         if (!n.active || n.priority !== priority) continue;
         // 3.7.0 솔숲: the zone's '송진' over its spots stays 2.4 s, long enough to be read once the camera is there.
-        const k = (this.clock - n.born) / (n.style==='upgrade' || n.style==='starUp' ? 1.15 : n.style==='awaken' || n.style==='biteHuge' || n.style==='stumble' ? 1.5 : n.style==='resin' || n.style==='shallows' || n.style==='flower' ? 2.4 : FEEL.numberLife);
+        const k = (this.clock - n.born) / (n.style==='upgrade' || n.style==='starUp' ? 1.15 : n.style==='awaken' || n.style==='biteHuge' || n.style==='stumble' || n.style==='saved' || n.style==='toppleBig' ? 1.5 : n.style==='resin' || n.style==='shallows' || n.style==='flower' ? 2.4 : FEEL.numberLife);
         if (k >= 1) {
           n.active = false;
           this.active--;
@@ -464,6 +490,7 @@ export class Numbers {
     this.active = this.clock = 0;
     this.lastPong = -Infinity;
     this.sweep.on = false;
+    this.tagCount = 0;
     this.quads.begin();
     this.quads.end();
     this.shown = 0;

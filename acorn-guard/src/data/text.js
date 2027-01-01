@@ -541,6 +541,8 @@ export const DUST_TEXT = {
 // hands
 export const HANDS_TEXT = {
   hold: '길에 멈춰 서면 작은 동물이 못 지나가요',
+  // Over his head while his strength runs out, until he has stepped away in time twice.
+  step: '지금 비켜요!',
   far: '꿀단지를 던질 동물이 멀어요',
   door: ['문을 갉고 있어요!', '곁에 가면 더 오래 버텨요'],
 };

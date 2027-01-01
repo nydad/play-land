@@ -40,6 +40,8 @@ const KICK_TIME = 0.12, POP_TIME = 0.4;
 const AWAKEN_GROW = 0.13, BARN_ALARM = 0xffc4ae;
 // 3.6.0 겨울 황금 두꺼비: the leader that catches a toad hops HERO_HOP[1] m in HERO_HOP[0] s with both arms up (hop()).
 const HERO_HOP = [0.42, 0.32];
+// 6.0.0 길막: seconds he rolls when the crowd bowls him over.
+const ROLL = 0.72;
 // 3.4.0 an idle dandelion lets a seed or two drift off its globe every SEED_DRIFT[0]..[1] s (view only: the view's own random).
 const SEED_DRIFT = [3, 5];
 // 3.4.0 the scarecrow's circles where the hero stands by it: its guard (dashed straw) and the chime's wake ring (pale sky blue).
@@ -71,7 +73,9 @@ export class Village {
     this.hornT = 0;
     this.cheerT = 0;
     this.hopT = 0;
-    this.brace = 0;   // 6.0.0 길막 (view/hands.js): 0 to 1, the pose's p.brace
+    // 6.0.0 길막 (view/hands.js). brace: the pose's p.brace, 0 to 1 and up to 2 as his strength goes; face: the heading he holds against, or null; tumble: he was
+    // bowled over: { t (seconds since), dx, dz (the side of the road) }, or null.
+    this.brace = 0; this.face = null; this.tumble = null;
     // 3.8.0 봄숲: the boots stay off the hero from the stage-4 clear until the share beat brings them (view/index.js bootsFly). 3.9.0 솔숲:
     // the feather from the stage-8 clear, the same way.
     this.bootsHeld = this.featherHeld = false;
@@ -99,6 +103,7 @@ export class Village {
     this.hornT = 0;
     this.cheerT = 0;
     this.hopT = 0;
+    this.face = this.tumble = null;
     this.bootsHeld = this.featherHeld = false;
     this.pops.clear();
     this.recommend = null;
@@ -309,6 +314,24 @@ export class Village {
       this.fx.mark(p.x, y + 0.065, p.z, ring + 0.13 * pulse, 0xffcc36, 0.53 + 0.35 * pulse, 0.92);
     }
   }
+  // 6.0.0 the crowd bowled him over: head over heels to the side of the road and back up on his feet. The picture only: the player walks as he likes.
+  tumbled(root, dt) {
+    const u = this.tumble;
+    root.rotation.x = 0; root.rotation.order = 'XYZ';
+    if (!u) return;
+    u.t += dt;
+    const k = u.t / ROLL;
+    if (k >= 1) { this.tumble = null; return; }
+    const still = this.fx.feel.motion, out = Math.sin(Math.PI * Math.min(1, k * 1.15)) * still, spin = Math.min(1, k / 0.72);
+    root.position.x += u.dx * out; root.position.z += u.dz * out;
+    root.position.y += (0.45 * Math.abs(Math.sin(Math.PI * 2 * Math.min(1, k / 0.72))) + 0.5 * Math.sin(Math.PI * spin)) * still;
+    if (still < 1) return;
+    // (He turns about his middle, not about his feet.)
+    const rx = Math.PI * 4 * spin, yaw = Math.atan2(u.dx, u.dz), mid = 0.85, slide = -mid * Math.sin(rx);
+    root.rotation.order = 'YXZ'; root.rotation.x = rx; root.rotation.y = yaw;
+    root.position.x += slide * Math.sin(yaw); root.position.z += slide * Math.cos(yaw);
+    root.position.y += mid * (1 - Math.cos(rx));
+  }
   // The ground under the middle of a hill plot's ring band (the mound is round: the highest of eight samples).
   apron(p) {
     let top = 0;
@@ -350,7 +373,8 @@ export class Village {
       p = this.params;
     this.hopT = Math.max(0, this.hopT - dt);
     root.position.set(h.x, ground + (this.hopT > 0 ? HERO_HOP[1] * Math.sin(Math.PI * this.hopT / HERO_HOP[0]) * this.fx.feel.motion : 0), h.z);
-    root.rotation.y = turn(root.rotation.y, h.yaw, 1 - Math.exp(-dt * 19));
+    root.rotation.y = turn(root.rotation.y, this.face !== null && !h.moving ? this.face : h.yaw, 1 - Math.exp(-dt * 19));
+    this.tumbled(root, dt);
     p.speed = h.speed;
     p.throwT = h.throwT;
     p.brace = this.brace;

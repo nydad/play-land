@@ -242,6 +242,8 @@ export class Enemies {
     // 3.6.0 손맛 한 방: a body the thrown log's burst or its roll pushed back while the log is still in the air is drawn this many metres ahead along its
     // way, where it stood, until its push plays (view/hand-feel.js; the view deletes it).
     this.pushed = new Map();
+    // 6.0.0 길막, 문 앞 3초 (view/hands.js): how many metres ahead along its way a body that shoves or gnaws is drawn now.
+    this.shove = new Map();
     // 3.3.0 스컹크: when each skunk last sprayed (view clock); it stands on its front paws for a moment.
     this.sprays = new Map();
     // 3.5.0 청개구리: each frog's sac, { family, at }: the colour it wears and when it last changed (the pop), made when the frog is first drawn.
@@ -295,6 +297,7 @@ export class Enemies {
     this.shells.clear();
     this.hops.clear();
     this.pushed.clear();
+    this.shove.clear();
     this.sprays.clear();
     this.sacs.clear();
     this.clock = 0;
@@ -749,7 +752,7 @@ export class Enemies {
       const ant = antLike(e.type), emergence = Math.min(1,e.d);
       const lateral = ant ? emergence*antLane(e.id) : mergeLane(e, this.ownEnds);
       const along = ant ? emergence * .13 * Math.sin(e.id * 17.17) : 0;
-      const push = this.pushed.size ? this.pushed.get(e.id) ?? 0 : 0;
+      const push = (this.pushed.size ? this.pushed.get(e.id) ?? 0 : 0) + (this.shove.size ? this.shove.get(e.id) ?? 0 : 0);
       // 6.0.0 a small animal of a new run has its own place across the road (view/crowd-lanes.js) and wheels round the corners.
       const at = march ? marchAt(e, this.routes?.get(e.pathId), this.at) : null, heading = at ? at.yaw : e.yaw, yaw = at ? heading + glance(e.id, heading, t) * this.feel.motion : e.yaw;
       const x = at ? at.x + offset * e.hitX / norm + push*Math.sin(heading) : e.x + offset * e.hitX / norm + lateral*Math.cos(e.yaw) + (along + push)*Math.sin(e.yaw);

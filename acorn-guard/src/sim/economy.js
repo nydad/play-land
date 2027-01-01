@@ -96,7 +96,8 @@ export function deaths(c) {
     // is still drawn so every other outcome keeps its place in the stream.
     const roll=random(c);
     const tier=e.boss || c.data.jackpots===false ? null :roll<LUCK.megaChance?'mega':roll<LUCK.megaChance+c.goldChance?'gold':null;
-    const waveMul=(mod==='rush'?1.3:mod==='gold'?2:mod==='surge'?WAVE.surgeCoin:1)*(c.v6 && m.held ? holdPay(c,m) : 1);
+    const held=c.v6 && m.held ? holdPay(c,m) : 1;   // 6.0.0 길막 (sim/hands.js)
+    const waveMul=(mod==='rush'?1.3:mod==='gold'?2:mod==='surge'?WAVE.surgeCoin:1)*held;
     const carry=c.coinCarry??=Object.create(null);
     const total=exact*waveMul*(s.fever.t?FEVER.coins:1)*(tier==='mega'?LUCK.megaCoins:tier==='gold'?LUCK.goldCoins:1)+(carry[e.type]??0);
     const amount=Math.floor(total+1e-9);
@@ -111,7 +112,7 @@ export function deaths(c) {
       // 3.1.5: an awakened burst or prism tower's kill has its own follow-up (sim/awaken.js).
       if (memory.base.ability!==null && memory.base.ability.kill && !m.twin) onKill(c,t,memory,memory.base.ability,e,m);
     }
-    c.emit('kill',{id:e.id,enemy:e.type,x:e.x,y:e.y,z:e.z,elite:e.elite,boss:e.boss,value,by:m.lastBy,towerId:t?.id??null});
+    c.emit('kill',{id:e.id,enemy:e.type,x:e.x,y:e.y,z:e.z,elite:e.elite,boss:e.boss,value,by:m.lastBy,towerId:t?.id??null,...(held>1 && {paid:held})});
     if (c.v6 && e.gnaw!==undefined) doorSaved(c,e,m);
     if (tier) c.emit('jackpot',{x:e.x,z:e.z,amount,tier});
     if (e.type==='toad') c.emit('jackpot',{x:e.x,z:e.z,amount,tier:'toad'});
@@ -216,6 +217,20 @@ function bossBiteShare(c,e) {
   return row && e.boss ? row.min+((row.max ?? 1)-row.min)*Math.min(1,Math.max(0,e.hp/e.maxHp))**row.power : 1;
 }
 const bearBites=(c,e)=>e.type==='bear' ? c.v6?.threat.bossBite?.bear : undefined;
+// The points body e takes off the barn if it bites now.
+// Crowned elites bite harder. 3.5.0 오소리: one that dug through (guests.guestMove) breaks out under the barn and bites `breach`, with the
+// stage's bite rules below on top; its leak says so (`breach`: the view sends no runner across the yard, the UI tells the first one).
+// 3.6.0 끝없는 숲의 곰: in the endless forest the bear bites ENDLESS_PAY.bearBite (its species bites nothing: in the story it ends the run).
+// v3.1.8 굶주림: a leaking animal (not a leader) bites the stage's omen times as hard.
+// v3.1.9 the late stages' bites (late.js LATE.bite): what a leaked animal and a leaked leader cost there.
+// 3.5.0 지렁이: a piece bites its share of the worm (deaths: it pays its share too).
+export function biteOf(c,e) {
+  const s=c.s;
+  const baseBite=e.breach ? ENEMIES.badger.ability.breach : endlessBear(s,e) ? ENDLESS_PAY.bearBite : bearBites(c,e) ??
+    c.data.CHAPTERS?.[s.chapter-1]?.barnBites?.[e.type] ?? ENEMIES[e.type].bite;
+  const winter=s.mode==='story' && (c.rules?.late ?? true) && isLate(s.chapter) ? (e.boss ? LATE.bite.leader[e.type] ?? 1 : LATE.bite.animal) : 1;
+  return baseBite*bossBiteShare(c,e)*(e.elite?WAVE.eliteBite:1)*(e.boss ? 1 : omenFx(c,e.wave)?.bite ?? 1)*winter*(c.barnDamage??1)*(e.gen ? 0.5**e.gen : 1);
+}
 export function leaks(c) {
   const s=c.s;
   let fatalBoss=null,keep=0;
@@ -231,18 +246,9 @@ export function leaks(c) {
       if (e.decoy) { c.emit('decoyGone',{id:e.id,x:e.x,z:e.z}); continue; }
       // 3.6.0 a slick golden toad the hero did not catch hops home from where it turned: no bite, no leak counted (as the old toad's bite 0).
       if (e.slick) { c.emit('toadEscape',{id:e.id,x:e.x,z:e.z}); continue; }
-      // Crowned elites bite harder. 3.5.0 오소리: one that dug through (guests.guestMove) breaks out under the barn and bites `breach`, with the
-      // stage's bite rules below on top; its leak says so (`breach`: the view sends no runner across the yard, the UI tells the first one).
-      // 3.6.0 끝없는 숲의 곰: in the endless forest the bear bites ENDLESS_PAY.bearBite (its species bites nothing: in the story it ends the run).
-      const baseBite=e.breach ? ENEMIES.badger.ability.breach : endlessBear(s,e) ? ENDLESS_PAY.bearBite : bearBites(c,e) ??
-        c.data.CHAPTERS?.[s.chapter-1]?.barnBites?.[e.type] ?? ENEMIES[e.type].bite;
       // 3.5.0 review: the breakout is said here, where it bites (guests.guestMove): a badger felled in its breakout tick is a kill, not a breach.
       if (e.breach) c.emit('breach',{id:e.id,x:e.x,z:e.z,pathId:e.pathId});
-      // v3.1.8 굶주림: a leaking animal (not a leader) bites the stage's omen times as hard.
-      // v3.1.9 the late stages' bites (late.js LATE.bite): what a leaked animal and a leaked leader cost there.
-      const winter=s.mode==='story' && (c.rules?.late ?? true) && isLate(s.chapter) ? (e.boss ? LATE.bite.leader[e.type] ?? 1 : LATE.bite.animal) : 1;
-      // 3.5.0 지렁이: a piece bites its share of the worm (deaths: it pays its share too).
-      const bite=baseBite*bossBiteShare(c,e)*(e.elite?WAVE.eliteBite:1)*(e.boss ? 1 : omenFx(c,e.wave)?.bite ?? 1)*winter*(c.barnDamage??1)*(e.gen ? 0.5**e.gen : 1);
+      const bite=biteOf(c,e);
       if (bite || e.boss) { bump(s.stats,'leaks'); bump(s.stats.chapterStats,'leaks'); }
       if (bite) {
         const before=s.barn.hp;

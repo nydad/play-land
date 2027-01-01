@@ -8,9 +8,10 @@
 //             any branch and any card, leaves many acorns lying, uses a skill now and then, never thinks about the forecast. With a full purse it always presses
 //             something at its next glance (whatever is near), at the same slow pace.
 // `trace(list, best)` hears every choice the careful one weighs ({ id, family | level | star, price, raw: the panel's damage a hundred acorns, plain: worth before the misjudgement }).
+// `block`: a player who knows the 길막 (docs/V6.md section 14) and wants it every time: plants himself before every horde he can reach in time, steps off at the last moment.
 // Limits (`plan`): families [id or 'id:A'], sites [id], maxTowers, once (one tower of each family). A family without a branch letter lets the player choose.
 import { navigator } from '../src/sim/bot-nav.js';
-import { routes } from '../src/sim/world.js';
+import { routes, sampleRoute } from '../src/sim/world.js';
 import { HERO, HONEY, SKILL_CHAPTER } from '../src/data/constants.js';
 import { TOWERS } from '../src/data/towers.js';
 
@@ -20,7 +21,7 @@ const BESIDE = 1.55;
 const REACH = [1.15, 1.3, 1.7, 1.5];
 const beside = p => { const dx = p.padX - p.x, dz = p.padZ - p.z, d = Math.hypot(dx, dz); return { x: p.x + dx / d * BESIDE, z: p.z + dz / d * BESIDE, r: 0.18, key: p.id, direct: true }; };
 
-export function createPlayer(sim, { kind = 'careful', seed = 1, plan = {}, randomCards = false, hoard = false, trace = null } = {}) {
+export function createPlayer(sim, { kind = 'careful', seed = 1, plan = {}, randomCards = false, hoard = false, trace = null, block = false } = {}) {
   const s = sim.state, careful = kind === 'careful', nav = navigator(s, sim.map, sim), paths = routes(sim.map), plots = new Map(s.plots.map(p => [p.id, p]));
   let rng = (Math.imul(seed + 17, 2654435761) ^ (careful ? 0x51ab : 0x93c1)) >>> 0;
   const rnd = () => { rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0; return rng / 4294967296; };
@@ -135,6 +136,45 @@ export function createPlayer(sim, { kind = 'careful', seed = 1, plan = {}, rando
     for (const e of s.enemies) if (e.type !== 'toad' && far(h, e) <= HONEY.reach + e.size) { crowd++; if (left(e) < 16) pressing++; }
     if (crowd >= (careful ? 8 : 12) || pressing >= 4) sim.cmd({ type: 'honey' });
   }
+  // ---- 길막 (block) ----
+  let blocking = null, rest = 0, aside = 0, leaveAt = 0.1;
+  // The metre of its road where a horde is best met: under the towers, before its front is there, and he is there first.
+  function meet() {
+    const h = s.hero, roads = new Map();
+    for (const e of s.enemies) if ((e.type === 'ant' || e.type === 'mouse') && !e.decoy) { const r = roads.get(e.pathId) ?? { front: 0, n: 0, list: [] }; r.list.push(e); roads.set(e.pathId, r); }
+    let best = null, top = 0;
+    for (const [id, r] of roads) {
+      if (r.list.length < 20) continue;
+      const route = paths.get(id);
+      // The front of the crowd: its foremost body with twenty of them within nine metres behind it.
+      r.list.sort((a, b) => b.d - a.d);
+      const k = r.list.findIndex((e, i) => r.list[i + 19] && e.d - r.list[i + 19].d < 9);
+      if (k < 0) continue;
+      const front = r.list[k];
+      // He has chosen his place: he waits there until they come.
+      if (goal?.road === id && front.d < goal.d + 1) return goal;
+      for (let d = Math.max(5, front.d + 2); d < Math.min(route.length - 3, front.d + 22); d += 1.5) {
+        const p = sampleRoute(route, d, {}), time = far(h, p) / HERO.speed + 0.7;
+        if (time > (d - front.d) / 1.9) continue;
+        let cover = 0;
+        for (const t of s.towers) if (canHit(t, front) && far(t, p) < 6) cover += t.level;
+        const worth = (cover + 1) * (1 - 0.02 * time);
+        if (worth > top) { top = worth; best = { x: p.x, z: p.z, r: 0.3, key: 'block' + id + Math.round(d), direct: true, road: id, d }; }
+      }
+    }
+    return best;
+  }
+  // true: this moment is the block's. He stands while it holds, and steps off the road just before they bowl him over.
+  function blockTick(dt) {
+    rest -= dt;
+    const hold = sim.hold;
+    if (aside > 0) { aside -= dt; sim.setMove(blocking?.x ?? 1, blocking?.z ?? 0); return true; }
+    if (!hold?.on || !hold.n) return false;
+    if (hold.left > leaveAt) { sim.setMove(0, 0); return true; }
+    const e = hold.held[0], dx = s.hero.x - e.x, dz = s.hero.z - e.z, n = Math.hypot(dx, dz) || 1;
+    blocking = { x: -dz / n, z: dx / n }; aside = 0.5; rest = 5.3; leaveAt = 0.06 + 0.1 * rnd(); goal = null;
+    return true;
+  }
   // ---- where to stand ----
   function heap() {
     const piles = new Map();
@@ -171,6 +211,7 @@ export function createPlayer(sim, { kind = 'careful', seed = 1, plan = {}, rando
     if (job && !jobHolds()) job = null;
     if ((!job || key !== boardKey) && think <= 0) { boardKey = key; job = careful ? weigh() : whim(); think = careful ? 2.5 + 2 * rnd() : 4 + 6 * rnd(); }
     if (job && job.price <= s.money) return beside(plots.get(job.id));
+    if (block && rest <= 0) { const spot = meet(); if (spot) return spot; }
     return heap() ?? (front ? standBy(front) : null);
   }
   function tick(dt) {
@@ -191,6 +232,7 @@ export function createPlayer(sim, { kind = 'careful', seed = 1, plan = {}, rando
       if (act.press) { if (job && jobHolds()) buy(); } else { const next = act.goal; if (next?.key !== goal?.key || !goal || far(goal, next) > 1) replan = 0; goal = next; }
       act = null;
     }
+    if (block && blockTick(dt)) return;
     const h = s.hero;
     if (!goal || far(h, goal) <= goal.r) { sim.setMove(0, 0); stuck = 0; return; }
     if (!anchor || far(h, anchor) > 0.35) { anchor = { x: h.x, z: h.z }; stuck = 0; } else stuck += dt;

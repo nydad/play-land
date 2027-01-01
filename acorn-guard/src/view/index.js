@@ -254,7 +254,7 @@ export function createView(canvas, options = {}) {
   function gild(e, i) {
     if (e.decoy) return;
     const wave = (enemies.find(e.id) ?? locations.get(e.id))?.wave ?? latestWave;
-    if (e.enemy !== 'toad' && !goldWaves.has(wave)) return;
+    if (e.enemy !== 'toad' && !goldWaves.has(wave) && !e.paid) return;   // (paid: 6.0.0 길막, twice its acorns)
     for (let k = i - 1; k >= 0; k--) {
       const drop = pending[k];
       if (drop.type !== 'coinSpawn' || drop.x !== e.x || drop.z !== e.z) break;
@@ -823,7 +823,8 @@ export function createView(canvas, options = {}) {
           const body = enemies.find(e.id), at = body ? enemies.shown(body) : e;
           const near = enemies.marching && blast && !PUFFS.has(blast.kind) && (e.x - blast.x) ** 2 + (e.z - blast.z) ** 2 <= (blast.r + 1) ** 2 ? blast : null;
           enemies.chain = crowd.fell(e, clock, at.x, at.z, near);
-          enemies.blow = crowd.blow;
+          // (hands: one that fell gnawing at the door is thrown back from it.)
+          enemies.blow = body?.gnaw !== undefined ? hands.thrown(s.barn) : crowd.blow;
         }
         // 3.6.0 손맛 한 방: '퐁!' over a fall the hero's own hand made (his throw, the log, its burst, its fire), gold over a leader's (hand-feel.js
         // pongFor; a tower's kill keeps its poof). A fall the thrown log made plays when the log lands, or reaches it, '퐁!' and all (hand-feel.js
@@ -1537,6 +1538,7 @@ export function createView(canvas, options = {}) {
     digs = 0;
     barnPulsed = false;
     fx.beginFrame(stage.economy, stage.crowded);
+    numbers.tagCount = 0;   // hands: per-frame labels (numbers.tag), also when a frame was not drawn
     numbers.setBudget(stage.economy, stage.crowded);
     // Which bodies stand in an ember patch, before the events (their ticks) and the bodies are handled. 3.6.0: not in the fire of a log in the air.
     if (hold.waiting) awaken.holdFire(fields, hold.x, hold.z);
@@ -1616,7 +1618,7 @@ export function createView(canvas, options = {}) {
       // feel
       beats.update(s, dt, routes, clock, source);
     }
-    village.alarm = crowd.near.on ? Math.min(1, crowd.near.bite / 14) : 0;
+    village.alarm = Math.max(crowd.near.on ? Math.min(1, crowd.near.bite / 14) : 0, hands.alarm);
     fx.runner(s.hero, village.hero.rig.root.position.y, s.fever.t > 0, Math.max(0, s.t - lastSimTime));
     lastSimTime = s.t;
     scenery.focus(scenery.uniforms.heroFocus, camera.camera, village.hero.rig.root.position, 0.85, realDt);

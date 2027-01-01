@@ -171,6 +171,8 @@ export function createPlayer(sim, { kind = 'careful', seed = 1, plan = {}, rando
       if (s.phase === 'perk') pickCard(); else if (s.phase === 'chapterIntro') sim.cmd({ type: 'skipIntro' }); else if (!s.run.waitFor) sim.cmd({ type: 'nextChapter' });
       wait = 0; return;
     }
+    // kind 'off': hands off. Takes whatever card comes and starts the next stage; never walks, builds or uses a skill.
+    if (kind === 'off') return;
     wait -= dt; think -= dt; replan -= dt;
     // At the site: press the button (a person is already looking at it), so a walk is not wasted on the next glance.
     if (job && job.price <= s.money && jobHolds() && s.hero.padPlotId === job.id && !act) act = { in: careful ? 0.25 + 0.3 * rnd() : 0.5 + rnd(), press: true };

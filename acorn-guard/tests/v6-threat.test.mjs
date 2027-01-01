@@ -47,7 +47,7 @@ test('G3 every stage brings at least two hordes, from stage 1 wave 3 on, on open
     for (let stage = 1; stage <= stages; stage++) {
       const massed = waves[stage - 1].map((w, i) => ({ i: i + 1, w, n: w.groups.filter(g => g.horde).reduce((n, g) => n + g.count, 0) })).filter(r => r.n);
       assert.ok(massed.length >= 2, `${campaign} ${stage}`);
-      assert.equal(massed[0].i, 3, `${campaign} ${stage}: the first horde comes in wave 3`);
+      assert.equal(massed[0].i, stage < 6 ? 3 : 2, `${campaign} ${stage}: the first horde comes in wave 3, from stage 6 on one wave sooner, behind the shells`);
       for (const { w, n } of massed) {
         assert.ok(n >= 60 && n <= 190, `${campaign} ${stage}: ${n}`);
         for (const g of w.groups.filter(h => h.horde)) {

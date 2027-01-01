@@ -11,6 +11,7 @@ import { addSlow, status } from './enemies.js';
 import { hit, payload, select, launch, towerPayload, lightning, queenTargets, stopFor, frostResist, poison } from './combat.js';
 import { towerMemory } from './towers.js';
 import { mix, dec, sampleRoute } from './world.js';
+import { resetRules, soak, hurry, halt } from './rulecards.js';
 
 const RETRY = 0.4;         // seconds before a ready timed ability looks for a target again
 const MAX_BURSTS = 3;      // kill bursts of one tower per tick
@@ -29,6 +30,7 @@ export function abState(m, ab) {
 // (종소리 응원) ends with the wave too.
 export function resetAbilities(c) {
   c.fields.length = 0;
+  resetRules(c);
   for (const t of c.s.towers) { const m = towerMemory(c, t); m.ab = null; m.haste = 0; }
 }
 // A crit for a hit the ability makes by itself: the tower's chance against a hash of (seed, tick, tower, index).
@@ -181,7 +183,8 @@ function burn(c, f, e) {
   const m = c.mob.get(e);
   if (c.tick - (m.burnAt ?? -1e9) < BURN_GAP) return;
   m.burnAt = c.tick;
-  f.p.dmg = Math.max(f.flat, e.maxHp * (e.boss ? FIRE.bossPct : FIRE.pct) * f.period);
+  // (6.0.0 꿀불 burns by its own shares: f.pct, f.bossPct)
+  f.p.dmg = Math.max(f.flat, e.maxHp * (e.boss ? f.bossPct ?? FIRE.bossPct : f.pct ?? FIRE.pct) * f.period);
   hit(c, e, f.p, f.x, f.z, 1, true);
 }
 
@@ -217,6 +220,7 @@ function touch(c, f) {
     if (e.hp <= 0 || e.flying) continue;
     if (e.airborne && f.kind === 'ice') continue;   // a hare in the air of a leap feels no ice
     if (f.kind === 'ember') { hit(c, e, f.p, f.x, f.z, 1, true); continue; }
+    if (f.kind === 'puddle') { if (!e.airborne) soak(c, f, e); continue; }   // 6.0.0 물웅덩이
     if (f.kind === 'fire') { if (!e.hidden || e.revealed) burn(c, f, e); continue; }
     const m = c.mob.get(e), slow = e.boss ? f.slow * STATUS.bossSlow : f.slow;
     addSlow(m, slow, 0.5); e.slow = Math.max(e.slow, slow);
@@ -372,4 +376,37 @@ export function pierceLine(c, t, p, e, ab, st, scale) {
     st.cue = c.tick + ticks(0.4);
     c.emit('ability', { id: ab.id, tier: ab.tier, towerId: t.id, x: t.x, z: t.z, tx: e.x, tz: e.z, ex: lx, ez: lz, n });
   }
+}
+
+// ---- 6.0.0 G4: the moment a tower awakens (towers.js applySpin; data/v6/awaken.js `surge`) ----
+// It shoots `haste` times as fast for `time` s, a timed ability is ready at once, and the animals in its reach are startled (slowed for a moment).
+export function wakeSurge(c, t) {
+  const rule = c.v6.awaken.surge;
+  if (!rule) return {};
+  const m = towerMemory(c, t), ab = m.base.ability, ids = [];
+  hurry(c, t, rule.haste, rule.time);
+  if (ab?.timed) abState(m, ab).t = 0;
+  for (const e of c.grid.near(t.x, t.z, t.range, c.area)) if (e.hp > 0 && !e.boss && !e.slick) {
+    addSlow(c.mob.get(e), rule.slow, rule.startle); e.slow = Math.max(e.slow, rule.slow);
+    if (ids.length < 24) ids.push(e.id);
+  }
+  return { r: t.range, time: rule.time, ids };
+}
+
+// 6.0.0: the two scarecrows have work in an ordinary wave too (rows with `beat`, data/v6/awaken.js): every `beat`-th rattle the chime cheers the towers
+// around it (bellCheer), and the decoy's straw twin makes the animals in reach stop and stare for `gawk` s (ability 'strawTwin' with gawk: true).
+export function showBeat(c, t, m, b, ab) {
+  const st = abState(m, ab);
+  if (++st.stack % ab.beat !== 0) return;
+  if (ab.id === 'bellCheer') {
+    const list = c.s.towers.filter(o => o !== t && o.type !== 'scarecrow' && !o.stunned && !o.disabled && (o.x - t.x) ** 2 + (o.z - t.z) ** 2 <= b.ring ** 2);
+    if (list.length) bellCheer(c, t, ab, list);
+    return;
+  }
+  const ids = [];
+  for (const e of c.grid.near(t.x, t.z, t.range, c.area)) {
+    if (ids.length >= ab.most) break;
+    if (e.hp > 0 && !e.flying && !e.airborne && !(e.hidden && !e.revealed) && halt(c, e, ab.gawk, 'stunned')) ids.push(e.id);
+  }
+  if (ids.length) c.emit('ability', { id: ab.id, tier: ab.tier, towerId: t.id, x: t.x, z: t.z, left: ab.twins - st.n, gawk: true, ids, time: ab.gawk });
 }

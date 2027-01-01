@@ -1,3 +1,4 @@
+import { ruleKill } from './rulecards.js';
 import { COIN, CRATE, DT, ENDLESS, WAVE, PERK_RULE as R, DIFFICULTY, FEVER, LUCK, SLOT, STATUS, TOAD } from '../data/constants.js';
 import { ENEMIES, TIERS, TRANSFORMS, tierOf } from '../data/enemies.js';
 import { AFFIXES, WANTED } from '../data/omens.js';
@@ -113,6 +114,7 @@ export function deaths(c) {
     if (tier) c.emit('jackpot',{x:e.x,z:e.z,amount,tier});
     if (e.type==='toad') c.emit('jackpot',{x:e.x,z:e.z,amount,tier:'toad'});
     killFever(c,piece);
+    if (c.ruled) ruleKill(c,e,m);   // 6.0.0 the rule cards (sim/rulecards.js)
     count++; x+=e.x; z+=e.z;
     if (TRANSFORMS[e.type]) {
       spawn(c,TRANSFORMS[e.type],e.pathId,e.wave,false,e.d,m.lateral,'transform',e.id);

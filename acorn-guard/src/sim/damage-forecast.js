@@ -184,7 +184,9 @@ function shardChance(offset,radius,scatter) {
 }
 function volley(c,plot,family,b,bodies) {
   const groundPulse=family==='fountain' && b.id!=='jet', trap=family==='trap';
-  const targets=bodies.filter(e=>e.primary && (b.air || !e.flying) && ((!e.hidden && !e.blurred) || trap || groundPulse));
+  const inReach=bodies.filter(e=>e.primary && (b.air || !e.flying) && ((!e.hidden && !e.blurred) || trap || groundPulse));
+  // 6.0.0 AIR_SHARE: such a tower shoots at a flyer only when nothing walks in its reach (combat.actTower).
+  const walking=b.airShare ? inReach.filter(e=>!e.flying) : null, targets=walking?.length ? walking : inReach;
   const first=targets[0];
   if (!first) return 0;
   let sum=0;
@@ -195,7 +197,7 @@ function volley(c,plot,family,b,bodies) {
   };
   if (family==='cannon') {
     const flight=first.distance/FLIGHT.speed[b.id==='mortar'?'mortar':'chestnut'];
-    for (const e of bodies) if (!e.flying) {
+    for (const e of bodies) if (!e.flying || b.airShare) {
       // Ballistic shells land where the front animal stood at launch.
       const at=sampleRoute(e.group.route,Math.min(e.group.route.length,e.group.digAt,e.group.route.length-e.left+flight*e.speed),{});
       const offset=Math.sqrt(dist2(at,first));
@@ -256,7 +258,7 @@ function volley(c,plot,family,b,bodies) {
     for (const e of targets) deal(e,b.dmg);
   } else if (groundPulse || b.pop) {
     const victims=groundPulse?targets:bodies;
-    for (const e of victims) if (!e.flying && (groundPulse || dist2(e,first)<=(b.pop+e.size)**2)) deal(e,b.dmg);
+    for (const e of victims) if ((!e.flying || b.airShare) && (groundPulse || dist2(e,first)<=(b.pop+e.size)**2)) deal(e,b.dmg);
   } else if (b.pierce>1) {
     deal(first,b.dmg);
     const dx=(first.x-plot.x)/(first.distance||1),dz=(first.z-plot.z)/(first.distance||1);

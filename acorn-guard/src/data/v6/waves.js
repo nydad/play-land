@@ -58,8 +58,8 @@ const winter = {
       ...twin([...files('snail', 'E', 20, { every: 6 }), ...files('mole', 'E', 12, { first: 2, every: 9 })]), ...pack('ant', 'N', 95, { first: 2 })] },
     3: mass('동쪽에서 개미 떼가 한 덩어리로 몰려와요! 서쪽 하늘의 까마귀도 살펴요.', 0.65, horde('ant', 'E', 120, { span: 3.2, delay: 16, pace: 0.65, hpScale: 1.3 })),
     4: { replace: [lead('moleking', 'E', 21), ...files('caterpillar', 'N', 24, { every: 5 }), ...files('snail', 'W', 32, { every: 4 }), ...pack('ant', 'W', 114, { first: 3, every: 6 })] },
-    5: mass('서쪽에서 들쥐 떼가 한꺼번에 쏟아져요!', 0.65, horde('mouse', 'W', 130, { span: 3.6, delay: 15, pace: 0.65, hpScale: 1.3 })),
-    6: { replace: [lead('crowking', 'W', 23), ...files('snail', 'E', 32, { every: 4 }), ...files('crow', 'E', 24, { first: 2, every: 6 }), ...files('caterpillar', 'N', 20, { first: 4, every: 6 }), ...pack('mouse', 'E', 114, { first: 3, every: 6 })],
+    5: mass('서쪽에서 들쥐 떼가 한꺼번에 쏟아져요! 북쪽 하늘의 까마귀도 살펴요.', 0.65, horde('mouse', 'W', 130, { span: 3.6, delay: 15, pace: 0.65, hpScale: 1.3 }), ...files('crow', 'N', 16, { first: 6, every: 6 })),
+    6: { replace: [lead('crowking', 'W', 23), ...files('snail', 'E', 32, { every: 4 }), ...files('crow', 'E', 32, { first: 2, every: 5 }), ...files('caterpillar', 'N', 20, { first: 4, every: 6 }), ...pack('mouse', 'E', 114, { first: 3, every: 6 })],
       add: [horde('mouse', 'N', 120, { span: 3.2, delay: 20, pace: 0.65, hpScale: 1.3 })] },
   },
   4: {

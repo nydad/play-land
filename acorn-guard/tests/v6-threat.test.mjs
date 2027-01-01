@@ -104,7 +104,7 @@ test('G3 a horde is announced, leaves its burrow as one crowd and never fills th
 test('G2 a leader bites by the health it has left: a beaten one a scratch, a fresh one more than 4.0.0 had it', () => {
   const rule = V6.threat.bossBite, bites = {};
   for (const left of [1, 0.5, 0.02]) {
-    const sim = field([{ enemy: 'boar', path: 'N', count: 1, interval: 0, delay: 0, elite: false }]);
+    const sim = field([{ enemy: 'boar', path: 'N', count: 1, interval: 0, delay: 0, elite: false }], { stagger: null });
     sim.cmd({ type: 'skipIntro' });
     until(sim, 5, () => sim.state.enemies.length);
     const boar = sim.state.enemies[0];
@@ -118,7 +118,7 @@ test('G2 a leader bites by the health it has left: a beaten one a scratch, a fre
 
 test('G2 the bear bites like the others and the stage goes on, unless the barn is empty', () => {
   for (const [left, lost] of [[0.1, false], [1, true]]) {
-    const sim = field([{ enemy: 'bear', path: 'N', count: 1, interval: 0, delay: 0, elite: false }]);
+    const sim = field([{ enemy: 'bear', path: 'N', count: 1, interval: 0, delay: 0, elite: false }], { stagger: null });   // (a wounded leader would stop, dazed, first: v6-stagger.test.mjs)
     sim.cmd({ type: 'skipIntro' });
     until(sim, 5, () => sim.state.enemies.length);
     const bear = sim.state.enemies[0];
@@ -149,4 +149,15 @@ test('the overlay never touches the tables of an old run', () => {
   const old = CAMPAIGNS.winter.data;
   assert.notEqual(old.WAVES, wavesOf('winter'));
   assert.ok(old.WAVES.flat().every(w => w.groups.every(g => !g.horde && !g.twin)));
+});
+
+test('G1 the more towers stand, the dearer the next one, and only the next one; the card, the till and the swap agree', () => {
+  const { crowd } = V6.curve, base = priceOf(V6, 'cannon', 1);
+  assert.equal(priceOf(V6, 'cannon', 1, crowd.from), base);
+  for (let n = crowd.from; n < 28; n++) assert.ok(priceOf(V6, 'cannon', 1, n + 1) >= priceOf(V6, 'cannon', 1, n) && priceOf(V6, 'cannon', 1, n) <= base * crowd.max);
+  for (let level = 2; level <= 5; level++) assert.equal(priceOf(V6, 'cannon', level, 20), priceOf(V6, 'cannon', level));
+  assert.equal(priceOf(null, 'cannon', 1, 20), levelCost('cannon', 1));
+  const sim = practiceSim(5, { seed: 4, skill: 'good' }), s = sim.state, free = s.plots.find(p => p.open && !p.towerId);
+  const card = sim.buildOptions(free.id).find(o => o.family === 'cannon');
+  assert.ok(s.towers.length > crowd.from && card.cost === priceOf(V6, 'cannon', 1, s.towers.length) && card.cost === sim.priceOf('cannon', 1));
 });

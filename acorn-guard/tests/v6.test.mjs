@@ -15,9 +15,9 @@ import { PERKS } from '../src/data/perks.js';
 // 4.0.0's numbers in the v6 shape, whatever the shipped tables have become since: the hooks must play 4.0.0 with them.
 const flat = { count: [1], hp: [1], speed: [1], bossHp: [1] };
 const NEUTRAL = { curve: { ...CURVE, levelCost: [1, 1, 1, 1, 1], levelPower: [1, 1, 1, 1, 1], starCost: [1], starGrowth: 1.12, starRoll: 1, coin: { winter: [1], spring: [1] },
-  gift: { winter: [1], spring: [1] }, startMoney: { winter: 1, spring: 1 }, clearBonus: 1, adapt: null, rehearse: null, garrisons: null },
+  gift: { winter: [1], spring: [1] }, startMoney: { winter: 1, spring: 1 }, clearBonus: 1, adapt: null, rehearse: null, garrisons: null, crowd: null, retryGift: null },
 threat: { winter: flat, spring: flat, ramp: { winter: null, spring: null }, bossBite: null }, horde: HORDE, overlay: { winter: {}, spring: {} }, branches: {}, roles: {},
-match: { rows: MATCHUP, floor: 0, cap: Infinity }, airShare: {}, push: null, awaken: { at: [5, 8], table: null }, cards: PERKS, cardRule: { ownFamily: false } };
+match: { rows: MATCHUP, floor: 0, cap: Infinity }, airShare: {}, push: null, awaken: { at: [5, 8], table: null }, stagger: null, cards: PERKS, cardRule: { ownFamily: false } };
 const ONLY_V6 = new Set(['hordeWarn', 'hordeStart', 'hordeSwept', 'sweep', 'awakening', 'cardEffect']);
 
 // Plays `seconds` with the good bot and returns a digest of the state every ten seconds and every event but the new rules' own.

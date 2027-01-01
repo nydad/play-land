@@ -13,5 +13,5 @@ export const DUST = {
   water: true,        // a fountain's water settles the dust
   // A horde's health as a share of everything ordinary in its wave, from stage `from` on (stage 1 first, the last entry repeats). Small ones are only ever
   // made heavier by it, each crowd by itself; two heavy hordes of a wave share theirs.
-  weight: { from: 2, kinds: ['ant', 'mouse'], small: [0, 0.1, 0.1, 0.1, 0.1, 0.06], big: [0, 0.35, 0.35, 0.35, 0.35, 0.3] },
+  weight: { from: 2, kinds: ['ant', 'mouse'], small: [0, 0.1, 0.1, 0.1, 0.1, 0.06], big: [0, 0.35, 0.3, 0.3, 0.35, 0.3] },
 };

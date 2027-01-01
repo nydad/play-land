@@ -4,6 +4,7 @@
 //   replace: [group, ...] instead of the wave's own groups (a whole new wave; `add` still goes after it)
 //   split:   { species: road, ... } the wave's ordinary files of that species all leave this burrow, marked twin (two threats, two roads, one moment)
 //   count, hp, pace: multipliers on this wave's ordinary groups (on top of THREAT.ramp)
+//   air: one more health multiplier, on this wave's ordinary flyers only
 //   tip, crunch:     replace the wave's notice line / its set-piece mark }
 // A group: { enemy, path, count, interval, delay, elite?, hpScale?, pace? }. path: 1부 a road (N E W S), 2부 an opening slot (N E W S too: the deal turns it).
 // A group made with horde() is a mass: its count, interval and delay are literal (seconds after the wave starts; the stage's count and tempo do
@@ -76,21 +77,31 @@ const winter = {
     6: mass(undefined, 0.85, horde('ant', 'S', 110, { span: 3, delay: 18 })),
   },
 };
-// Stages 6-20 of 1부 (and 6-16 of 2부): one rule. Waves 3 and 5 bring a mass that grows with the stage, from two burrows at once from stage 9 on. The roads
-// rotate, and the tip names none of them: the run may deal the roads of a late wave anew (sim/roads.js), and the forecast says where it comes.
+// Stages 6-20 of 1부 (and 6-16 of 2부): one rule, and it breathes. Each act climbs (`step` 0, 1, 2) and the next one opens a little lower, so a hard stage is
+// followed by a lighter one (THREAT.hp follows the same steps). What makes a stage hard is what the animals do together:
+//   wave 2  shells down one road with an ant mass hidden behind them, runners and flyers down another
+//   wave 3  the ant mass (two burrows from stage 9 on), and from step 1 crows over its road: what mows ants does not reach them
+//   wave 4  shells and runners apart again, from step 1 crows over the shells and moles under the runners
+//   wave 5  the mouse mass, at step 2 a file of weasels through a third burrow
+//   wave 6  the leaders; at step 2 one more mass behind them
+// The roads rotate, and the tip names none of them: the run may deal the roads of a late wave anew (sim/roads.js), and the forecast says where it comes.
 const ROADS = ['N', 'E', 'W', 'S'];
-function late(stage) {
-  const n = Math.min(170, 125 + 5 * (stage - 6)), road = k => ROADS[(stage + k) % 4], two = stage >= 9;
-  const crowd = (enemy, from, delay) => two ? [0, 2].map(k => horde(enemy, road(from + k), Math.round(n * 0.55), { span: 2.8, delay: delay + k / 2 })) : [horde(enemy, road(from), n, { span: 3.4, delay })];
+function late(stage, step) {
+  const n = Math.min(170, 125 + 5 * (stage - 6)), road = k => ROADS[(stage + k) % 4], two = stage >= 9, hpScale = 1.2 + 0.04 * (stage - 6);
+  const crowd = (enemy, from, delay) => two ? [0, 2].map(k => horde(enemy, road(from + k), Math.round(n * 0.55), { span: 2.8, delay: delay + k / 2, hpScale })) : [horde(enemy, road(from), n, { span: 3.4, delay, hpScale })];
   // Shells down one road while runners and flyers take another.
   const shells = road(2), swift = road(3);
   const split = { beetle: shells, snail: shells, soldierAnt: shells, hedgehog: swift, weasel: swift, crow: swift };
-  return { 2: { split }, 4: { split },
-    3: mass(two ? '개미 떼가 두 굴에서 한꺼번에 몰려와요!' : '개미 떼가 한 덩어리로 몰려와요!', 0.65, ...crowd('ant', 0, 12)),
-    5: mass(two ? '들쥐 떼가 두 굴에서 한꺼번에 쏟아져요!' : '들쥐 떼가 한꺼번에 쏟아져요!', 0.65, ...crowd('mouse', 1, 11)),
-    6: { hp: 0.88 } };   // the finale is a wall already (every site stands by stage 7): a little lower, so the two hordes before it are the stage's heart
+  const crows = (path, total, first) => total ? files('crow', path, total, { first, every: 4 }) : [];
+  return {
+    2: { tip: '단단한 껍데기들 뒤에 개미 떼가 숨어서 와요!', split, add: [horde('ant', shells, 70 + 15 * step, { span: 2.6, delay: 16, hpScale })] },
+    3: mass((two ? '개미 떼가 두 굴에서 한꺼번에 몰려와요!' : '개미 떼가 한 덩어리로 몰려와요!') + (step ? ' 그 위로 까마귀도 날아와요.' : ''), 0.65, ...crowd('ant', 0, 12), ...crows(road(0), 8 * step, 9)),
+    4: { split, ...(step && { tip: '껍데기 줄 위로는 까마귀가, 달리는 동물 밑으로는 두더지가 같이 와요.', add: [...crows(shells, 8 * step, 6), ...files('mole', swift, 6 * step, { first: 4, every: 6 })] }) },
+    5: mass(two ? '들쥐 떼가 두 굴에서 한꺼번에 쏟아져요!' : '들쥐 떼가 한꺼번에 쏟아져요!', 0.65, ...crowd('mouse', 1, 11), ...(step > 1 ? run(road(2), 16, { first: 8 }) : [])),
+    // The finale is a wall already (every site stands by stage 7): a little lower, so the hordes before it are the stage's heart.
+    6: { hp: 0.88, ...(step > 1 && { add: [horde('ant', road(3), 90, { span: 3, delay: 22, hpScale })] }) } };
 }
-for (let stage = 6; stage <= 20; stage++) winter[stage] = late(stage);
+for (let stage = 6; stage <= 20; stage++) winter[stage] = late(stage, (stage - 6) % 3);   // 6-8, 9-11, 12-14, 15-17, 18-20
 // 2부 by hand (its stage 1 plays five waves, its stage 2 opens as strong as 1부's stage 3). The roads are opening slots: no tip names one.
 const spring = {
   1: {
@@ -128,5 +139,8 @@ const spring = {
     6: mass(undefined, 0.8, horde('ant', 'E', 110, { span: 3, delay: 18 })),
   },
 };
-for (let stage = 6; stage <= 16; stage++) spring[stage] = late(stage);
+for (let stage = 6; stage <= 16; stage++) spring[stage] = late(stage, [0, 1, 1, 2][(stage - 5) % 4]);   // 2부's acts are four stages: 5-8, 9-12, 13-16
+// 2부's own waves are half flyers, and whether a board has slings enough decided its late stages alone: two boards in three stood a whole stage with nobody at
+// the keys, the third lost the barn to swallows with a careful hand. So what walks got much heavier there (threat.js LATE) and what flies keeps its old weight.
+for (let stage = 6; stage <= 16; stage++) for (let wave = 1; wave <= 6; wave++) (spring[stage][wave] ??= {}).air = stage < 11 ? 0.24 : 0.28;
 export const OVERLAY = { winter, spring };

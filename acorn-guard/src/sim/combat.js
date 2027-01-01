@@ -514,13 +514,23 @@ function beams(c,t,b,p,first,elapsed,m) {
     let heat=old ? Math.min(1,old.heat+elapsed/b.beam.rampTime) : 0;
     if (focus!==null && !old && i===0 && c.tick-focus.lastTick<=FOCUS_TICKS) heat=Math.min(1,focus.last*ab.keep+elapsed/b.beam.rampTime);
     next.push({targetId:e.id,heat}); used.push(e.id);
-    const scale=(1+heat*(b.beam.mult-1))/4;
+    const scale=(1+heat*(b.beam.mult-1))/4*(b.crowd ? lensShare(c,e,t.id,b.crowd) : 1);
     hit(c,e,p,t.x,t.z,scale);
     if (focus!==null && i===0 && heat>=1) pierceLine(c,t,p,e,ab,focus,scale);
     if (i+1<count) e=select(c,t,t.range,t.targetMode,true,0,false,used,true);
   }
   if (focus!==null) { focus.last=next[0]?.heat ?? 0; focus.lastTick=c.tick; }
   t.beams=next;
+}
+// 6.0.0: the n-th lens on one animal at the same moment adds less (data/v6/branches.js `crowd`[n-1], the last entry repeats).
+const LENS_TICKS=Math.round(0.3/DT);
+function lensShare(c,e,owner,rule) {
+  const list=c.mob.get(e).lenses??=[];
+  let keep=0, at=-1;
+  for (const row of list) if (row.by===owner || c.tick-row.tick<LENS_TICKS) { if (row.by===owner) { row.tick=c.tick; at=keep; } list[keep++]=row; }
+  list.length=keep;
+  if (at<0) { at=keep; list.push({by:owner,tick:c.tick}); }
+  return rule[Math.min(at,rule.length-1)];
 }
 // How long the lens remembers the heat of the target it lost (ticks).
 const FOCUS_TICKS=Math.round(1.5/DT);

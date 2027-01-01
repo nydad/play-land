@@ -28,7 +28,7 @@ export const awakenAt = v6 => v6 ? v6.awaken.at : AWAKEN_AT;
 const scaled = (list, by) => by.every(k => k === 1) ? list : list.map((v, i) => v * atStage(by, i + 1));
 function tuningOf(base, v6, campaign) {
   const t = v6.threat[campaign], next = { countMul: scaled(base.countMul, t.count), chapterHpMul: scaled(base.chapterHpMul, t.hp), speedMul: scaled(base.speedMul, t.speed),
-    bossHpMul: scaled(base.bossHpMul, t.bossHp), returnBossHp: scaled(base.returnBossHp, t.bossHp), coinMul: scaled(base.coinMul, v6.curve.coin[campaign]) };
+    bossHpMul: scaled(base.bossHpMul, t.bossHp), returnBossHp: scaled(base.returnBossHp, t.visitHp ?? t.bossHp), coinMul: scaled(base.coinMul, v6.curve.coin[campaign]) };
   return Object.keys(next).every(key => next[key] === base[key]) ? base : { ...base, ...next };
 }
 function chaptersOf(base, v6, campaign) {
@@ -42,8 +42,10 @@ function waveOf(wave, over, ramp, local) {
   const k = key => (ramp?.[key]?.[local] ?? 1) * (over?.[key] ?? 1), count = k('count'), hp = k('hp'), pace = k('pace');
   if (!over && count === 1 && hp === 1 && pace === 1) return wave;
   const base = over?.replace ?? wave.groups, plain = count === 1 && hp === 1 && pace === 1;
+  // split (G2): the named species leave the burrow given for them, marked twin: two different threats on two roads at the same time.
+  const lane = g => over?.split?.[g.enemy] && ordinary(g) && !g.escort ? { ...g, path: over.split[g.enemy], twin: true } : g;
   const groups = (plain ? base : base.map(g => !ordinary(g) ? g : { ...g, ...(count !== 1 && { count: Math.max(1, Math.round(g.count * count)) }),
-    ...(hp !== 1 && { hpScale: (g.hpScale ?? 1) * hp }), ...(pace !== 1 && { pace: (g.pace ?? 1) * pace }) })).concat(over?.add ?? []);
+    ...(hp !== 1 && { hpScale: (g.hpScale ?? 1) * hp }), ...(pace !== 1 && { pace: (g.pace ?? 1) * pace }) })).map(lane).concat(over?.add ?? []);
   return { ...wave, groups, ...(over?.tip !== undefined && { tip: over.tip }), ...(over?.crunch !== undefined && { crunch: over.crunch }) };
 }
 function wavesOf(base, v6, campaign) {

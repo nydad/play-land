@@ -209,7 +209,7 @@ const endlessBear=(s,e)=>e.type==='bear' && s.mode==='endless';
 // 6.0.0 (data/v6/threat.js bossBite): a leader at the door bites by the health it has left; 1 on 4.0.0's rules.
 function bossBiteShare(c,e) {
   const row=c.v6?.threat.bossBite;
-  return row && e.boss ? row.min+(1-row.min)*Math.min(1,Math.max(0,e.hp/e.maxHp))**row.power : 1;
+  return row && e.boss ? row.min+((row.max ?? 1)-row.min)*Math.min(1,Math.max(0,e.hp/e.maxHp))**row.power : 1;
 }
 const bearBites=(c,e)=>e.type==='bear' ? c.v6?.threat.bossBite?.bear : undefined;
 export function leaks(c) {

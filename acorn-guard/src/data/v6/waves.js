@@ -2,6 +2,7 @@
 // (data/waves.js, data/spring/waves.js) when the run is made: OVERLAY[campaign][stage][wave 1..6] = {
 //   add:     [group, ...] appended after the wave's own groups (so a saved crown plan keeps its indexes)
 //   replace: [group, ...] instead of the wave's own groups (a whole new wave; `add` still goes after it)
+//   split:   { species: road, ... } the wave's ordinary files of that species all leave this burrow, marked twin (two threats, two roads, one moment)
 //   count, hp, pace: multipliers on this wave's ordinary groups (on top of THREAT.ramp)
 //   tip, crunch:     replace the wave's notice line / its set-piece mark }
 // A group: { enemy, path, count, interval, delay, elite?, hpScale?, pace? }. path: 1부 a road (N E W S), 2부 an opening slot (N E W S too: the deal turns it).
@@ -16,4 +17,114 @@ export const HORDE = {
 };
 export const horde = (enemy, path, count, { span = 6, delay = 12, hpScale = 1, pace = 1 } = {}) =>
   ({ enemy, path, count, interval: span / Math.max(1, count - 1), delay, elite: false, hpScale, pace, horde: true, bonusXp: true });
-export const OVERLAY = { winter: {}, spring: {} };
+// A file of a hand-made wave: `total` animals of one species on one road in packets of `size`, one packet every `every` s (the stage's tempo stretches it).
+const files = (enemy, path, total, { first = 0, size = 4, every = 6, gap = 0.36, ...more } = {}) => {
+  const list = [];
+  for (let left = total, k = 0; left > 0; left -= size, k++) list.push({ enemy, path, count: Math.min(size, left), interval: gap, delay: first + k * every, elite: false, ...more });
+  return list;
+};
+// The small ones come packed (a cannon's or a fountain's work), runners one behind another (a lane of their own: never closer than `gap`).
+const pack = (enemy, path, total, more) => files(enemy, path, total, { size: 19, every: 7, gap: 0.095, ...more });
+const run = (path, total, more) => files('weasel', path, total, { size: 8, every: 8, gap: 0.7, minInterval: 0.7, ...more });
+const lead = (enemy, path, at) => ({ enemy, path, count: 1, interval: 0, delay: at, elite: false });
+// G2: one road's threat marked for the forecast. Two of them in a wave ask for two different answers in two places at once.
+const twin = groups => groups.map(g => ({ ...g, twin: true }));
+// A wave whose crowd is the event: fewer ordinary animals around it (`count`), the mass on top.
+const mass = (tip, count, ...add) => ({ count, add, ...(tip && { tip }) });
+
+const winter = {
+  1: {
+    1: { count: 0.8 },
+    2: { count: 0.85 },
+    3: mass('개미 떼가 한 덩어리로 몰려와요!', 0.6, horde('ant', 'N', 90, { span: 3.2, delay: 16 })),
+    5: mass('들쥐 떼가 한꺼번에 쏟아져요!', 0.6, horde('mouse', 'N', 90, { span: 3.6, delay: 15 })),
+  },
+  2: {
+    2: { tip: '북쪽엔 단단한 달팽이, 동쪽엔 빠른 족제비가 같이 와요.', replace: [
+      ...twin([...files('snail', 'N', 16, { every: 7 }), ...pack('ant', 'N', 57, { first: 3 })]), ...twin([...run('E', 32), ...pack('mouse', 'E', 57, { first: 5 })])] },
+    3: mass('동쪽에서 개미 떼가 한 덩어리로 몰려와요!', 0.65, horde('ant', 'E', 110, { span: 3.2, delay: 15, pace: 0.7 })),
+    5: { tip: '북쪽에선 들쥐 떼가 쏟아지고 동쪽에선 두더지와 달팽이가 와요.', replace: [
+      ...twin([...files('mole', 'E', 16, { every: 6 }), ...files('snail', 'E', 12, { first: 3, every: 8 })]), ...pack('mouse', 'N', 57, { every: 9 })],
+      add: [horde('mouse', 'N', 110, { span: 3.6, delay: 15, pace: 0.7 })] },
+    6: { replace: [lead('moleking', 'E', 23), ...files('mole', 'E', 12, { every: 9 }), ...files('snail', 'N', 24, { every: 5 }), ...files('raccoon', 'N', 16, { first: 2, every: 7 }), ...pack('mouse', 'N', 95, { every: 7 })],
+      add: [horde('ant', 'N', 90, { span: 3, delay: 20, pace: 0.7 })] },
+  },
+  3: {
+    2: { tip: '서쪽 하늘엔 까마귀, 동쪽 땅엔 달팽이와 두더지가 같이 와요.', replace: [
+      ...twin([...files('crow', 'W', 24, { every: 5 }), ...files('caterpillar', 'W', 6, { first: 3, size: 3, every: 12 })]),
+      ...twin([...files('snail', 'E', 20, { every: 6 }), ...files('mole', 'E', 12, { first: 2, every: 9 })]), ...pack('ant', 'N', 95, { first: 2 })] },
+    3: mass('동쪽에서 개미 떼가 한 덩어리로 몰려와요! 서쪽 하늘의 까마귀도 살펴요.', 0.65, horde('ant', 'E', 120, { span: 3.2, delay: 16, pace: 0.65 })),
+    4: { replace: [lead('moleking', 'E', 21), ...files('caterpillar', 'N', 24, { every: 5 }), ...files('snail', 'W', 32, { every: 4 }), ...pack('ant', 'W', 114, { first: 3, every: 6 })] },
+    5: mass('서쪽에서 들쥐 떼가 한꺼번에 쏟아져요!', 0.65, horde('mouse', 'W', 120, { span: 3.6, delay: 15, pace: 0.65 })),
+    6: { replace: [lead('crowking', 'W', 23), ...files('snail', 'E', 32, { every: 4 }), ...files('crow', 'E', 24, { first: 2, every: 6 }), ...files('caterpillar', 'N', 20, { first: 4, every: 6 }), ...pack('mouse', 'E', 114, { first: 3, every: 6 })],
+      add: [horde('mouse', 'N', 100, { span: 3.2, delay: 20, pace: 0.65 })] },
+  },
+  4: {
+    2: { tip: '남쪽엔 장수풍뎅이, 서쪽엔 구르는 고슴도치가 같이 와요.', replace: [
+      ...twin([...files('beetle', 'S', 20, { every: 7 }), ...pack('ant', 'S', 57, { first: 4 })]), ...twin([...files('hedgehog', 'W', 20, { every: 6 }), ...files('crow', 'W', 16, { first: 3, every: 8 })]),
+      ...files('crow', 'E', 16, { every: 8 }), ...pack('ant', 'N', 76, { first: 2, every: 9 })] },
+    3: mass('북쪽에서 개미 떼가 한 덩어리로 몰려와요!', 0.65, horde('ant', 'N', 140, { span: 3.6, delay: 13 })),
+    5: mass('동쪽에서 들쥐 떼가 한꺼번에 쏟아져요!', 0.65, horde('mouse', 'E', 130, { span: 3.6, delay: 12 })),
+    6: mass(undefined, 0.85, horde('ant', 'N', 100, { span: 3, delay: 20 })),
+  },
+  5: {
+    2: { tip: '동쪽엔 구르는 고슴도치, 북쪽엔 장수풍뎅이가 같이 와요.', replace: [
+      ...twin([...files('hedgehog', 'E', 24, { every: 5 }), ...pack('mouse', 'E', 57, { first: 3 })]), ...twin([...files('beetle', 'N', 20, { every: 6 }), ...pack('ant', 'N', 38, { first: 4 })]),
+      ...files('crow', 'W', 20, { every: 6 }), ...files('crow', 'S', 16, { first: 3, every: 7 }), ...run('S', 10, { first: 4 })] },
+    3: mass('남쪽에서 개미 떼가 한 덩어리로 몰려와요!', 0.65, horde('ant', 'S', 150, { span: 3.6, delay: 12 })),
+    5: mass('동쪽과 서쪽에서 들쥐 떼가 한꺼번에 쏟아져요!', 0.6, horde('mouse', 'E', 80, { span: 2.8, delay: 12 }), horde('mouse', 'W', 80, { span: 2.8, delay: 13 })),
+    6: mass(undefined, 0.85, horde('ant', 'S', 110, { span: 3, delay: 18 })),
+  },
+};
+// Stages 6-20 of 1부 (and 6-16 of 2부): one rule. Waves 3 and 5 bring a mass that grows with the stage, from two burrows at once from stage 9 on. The roads
+// rotate, and the tip names none of them: the run may deal the roads of a late wave anew (sim/roads.js), and the forecast says where it comes.
+const ROADS = ['N', 'E', 'W', 'S'];
+function late(stage) {
+  const n = Math.min(170, 125 + 5 * (stage - 6)), road = k => ROADS[(stage + k) % 4], two = stage >= 9;
+  const crowd = (enemy, from, delay) => two ? [0, 2].map(k => horde(enemy, road(from + k), Math.round(n * 0.55), { span: 2.8, delay: delay + k / 2 })) : [horde(enemy, road(from), n, { span: 3.4, delay })];
+  // Shells down one road while runners and flyers take another.
+  const shells = road(2), swift = road(3);
+  const split = { beetle: shells, snail: shells, soldierAnt: shells, hedgehog: swift, weasel: swift, crow: swift };
+  return { 2: { split }, 4: { split },
+    3: mass(two ? '개미 떼가 두 굴에서 한꺼번에 몰려와요!' : '개미 떼가 한 덩어리로 몰려와요!', 0.65, ...crowd('ant', 0, 12)),
+    5: mass(two ? '들쥐 떼가 두 굴에서 한꺼번에 쏟아져요!' : '들쥐 떼가 한꺼번에 쏟아져요!', 0.65, ...crowd('mouse', 1, 11)),
+    6: { hp: 0.88 } };   // the finale is a wall already (every site stands by stage 7): a little lower, so the two hordes before it are the stage's heart
+}
+for (let stage = 6; stage <= 20; stage++) winter[stage] = late(stage);
+// 2부 by hand (its stage 1 plays five waves, its stage 2 opens as strong as 1부's stage 3). The roads are opening slots: no tip names one.
+const spring = {
+  1: {
+    1: { count: 0.8 },
+    2: { count: 0.85 },
+    3: mass(undefined, 0.75, horde('ant', 'N', 90, { span: 3.2, delay: 17 })),
+    4: mass('들쥐 떼가 한꺼번에 쏟아져요!', 0.65, horde('mouse', 'N', 90, { span: 3.6, delay: 15 })),
+  },
+  2: {
+    1: { count: 0.85, split: { crow: 'N', snail: 'E', mole: 'E' } },
+    2: { split: { crow: 'N', caterpillar: 'N', mole: 'E' } },
+    3: mass('개미 떼가 한 덩어리로 몰려와요! 다른 길 하늘의 까마귀도 살펴요.', 0.65, horde('ant', 'E', 110, { span: 3.2, delay: 16, pace: 0.65 })),
+    5: mass('들쥐 떼가 한꺼번에 쏟아져요!', 0.65, horde('mouse', 'N', 110, { span: 3.6, delay: 15, pace: 0.65 })),
+    6: mass(undefined, 0.8, horde('ant', 'N', 90, { span: 3, delay: 20, pace: 0.65 })),
+  },
+  3: {
+    1: { split: { beetle: 'N', snail: 'N', crow: 'W' } },
+    2: { split: { beetle: 'E', hedgehog: 'W', crow: 'W' } },
+    3: mass('개미 떼가 한 덩어리로 몰려와요!', 0.65, horde('ant', 'W', 130, { span: 3.4, delay: 13 })),
+    5: mass('들쥐 떼가 한꺼번에 쏟아져요!', 0.65, horde('mouse', 'E', 120, { span: 3.4, delay: 12 })),
+    6: mass(undefined, 0.85, horde('ant', 'N', 100, { span: 3, delay: 20 })),
+  },
+  4: {
+    2: { split: { beetle: 'N', hedgehog: 'E', weasel: 'E', crow: 'W' } },
+    3: mass('개미 떼가 한 덩어리로 몰려와요!', 0.6, horde('ant', 'S', 140, { span: 3.4, delay: 12 })),
+    5: mass('들쥐 떼가 두 굴에서 한꺼번에 쏟아져요!', 0.6, horde('mouse', 'E', 75, { span: 2.8, delay: 12 }), horde('mouse', 'W', 75, { span: 2.8, delay: 13 })),
+    6: mass(undefined, 0.8, horde('ant', 'N', 100, { span: 3, delay: 20 })),
+  },
+  5: {
+    2: { split: { beetle: 'N', crow: 'W', weasel: 'W' } },
+    3: mass(undefined, 0.6, horde('ant', 'S', 130, { span: 3.4, delay: 12 })),
+    5: mass('들쥐 떼가 두 굴에서 한꺼번에 쏟아져요!', 0.6, horde('mouse', 'N', 80, { span: 2.8, delay: 11 }), horde('mouse', 'S', 80, { span: 2.8, delay: 12 })),
+    6: mass(undefined, 0.8, horde('ant', 'E', 110, { span: 3, delay: 18 })),
+  },
+};
+for (let stage = 6; stage <= 16; stage++) spring[stage] = late(stage);
+export const OVERLAY = { winter, spring };

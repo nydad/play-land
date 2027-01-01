@@ -1,8 +1,8 @@
 // 6.0.0 how dangerous the animals are (G2 THREAT, G3). Owner: THREAT. Read only under s.run.v6. Multipliers on 4.0.0's TUNING by stage (the last entry
 // repeats), so the forecast, the minimap, the wave plan and the live wave all read the same numbers.
 export const THREAT = {
-  winter: { count: [1], hp: [1.22, 1.32, 2.35, 1.75, 1.22, 1.3, 1.3, 1.25, 1, 0.95, 0.95, 0.93, 0.86, 0.85, 0.8, 0.8, 0.8, 0.76, 0.8, 0.94], speed: [1], bossHp: [0.6, 0.26, 0.3, 0.75, 0.24], visitHp: [0.5, 0.3, 0.22, 0.16, 0.3] },
-  spring: { count: [1], hp: [1.4, 1.14, 1.25, 1.6, 1, 1.05, 1.05, 1.05, 1, 0.92, 0.76, 0.7, 0.75, 0.72], speed: [1], bossHp: [0.6, 0.3, 0.45, 0.5, 0.45] },
+  winter: { count: [1], hp: [1.2, 1.32, 2.35, 1.75, 1.22, 1.3, 1.3, 1.25, 1, 0.95, 0.95, 0.93, 0.86, 0.85, 0.8, 0.8, 0.8, 0.76, 0.8, 0.94], speed: [1], bossHp: [0.55, 0.26, 0.3, 0.75, 0.24], visitHp: [0.5, 0.3, 0.22, 0.16, 0.3] },
+  spring: { count: [1], hp: [1.37, 1.08, 1.24, 1.5, 0.94, 1.05, 1.05, 1.05, 1, 0.92, 0.76, 0.7, 0.75, 0.72], speed: [1], bossHp: [0.6, 0.3, 0.45, 0.5, 0.45] },
   // The same by the wave's place in its stage (1..6): { count:[6], hp:[6], pace:[6] }, or null. Ordinary animals only (never a leader, a crowned pack or a horde).
   ramp: { winter: { count: [1, 1, 1, 1, 1, 1], hp: [1, 1.1, 1.2, 1.25, 1.3, 1.25], pace: [1, 1, 1, 1, 1, 1] }, spring: { count: [1, 1, 1, 1, 1, 1], hp: [1, 1.1, 1.2, 1.25, 1.3, 1.25], pace: [1, 1, 1, 1, 1, 1] } },
   // visitHp: a leader that visits mid-stage (absent: bossHp). A leader at the door bites base × (min + (max − min) × (health left / full health) ^ power),

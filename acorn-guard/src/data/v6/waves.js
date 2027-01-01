@@ -104,7 +104,7 @@ const spring = {
     2: { split: { crow: 'N', caterpillar: 'N', mole: 'E' } },
     3: mass('개미 떼가 한 덩어리로 몰려와요! 다른 길 하늘의 까마귀도 살펴요.', 0.65, horde('ant', 'E', 110, { span: 3.2, delay: 16, pace: 0.65 })),
     5: mass('들쥐 떼가 한꺼번에 쏟아져요!', 0.65, horde('mouse', 'N', 110, { span: 3.6, delay: 15, pace: 0.65 })),
-    6: mass(undefined, 0.8, horde('ant', 'N', 90, { span: 3, delay: 20, pace: 0.65 })),
+    6: { ...mass(undefined, 0.8, horde('ant', 'N', 90, { span: 3, delay: 20, pace: 0.65 })), hp: 0.92 },
   },
   3: {
     1: { split: { beetle: 'N', snail: 'N', crow: 'W' } },

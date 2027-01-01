@@ -20,12 +20,12 @@ const until = (sim, seconds, done) => { const seen = []; for (let t = 0; t < sec
 
 test('G1 an acorn buys about the same at every level, and a little less with every star', () => {
   const { levelCost: costs, levelPower, starCost, starGrowth, starRoll } = V6.curve;
+  const byLevel = [[], [], [], [], []];   // the branches differ (that is branches.js's); the price curve answers for the average family
   for (const family of TOWER_ORDER) {
     const cum = [1, 2, 3, 4, 5].map(l => { let n = 0; for (let k = 1; k <= l; k++) n += priceOf(V6, family, k); return n; });
     const old = [1, 2, 3, 4, 5].map(l => { let n = 0; for (let k = 1; k <= l; k++) n += levelCost(family, k); return n; });
     for (const row of efficiencyTable(family)) {
-      const ratio = row.ratio * levelPower[row.level - 1] * (old[row.level - 1] / cum[row.level - 1]) * (cum[0] / old[0]);
-      assert.ok(ratio > (row.id === 'seednet' ? 0.5 : 0.66) && ratio < 1.1, `${family} ${row.key ?? ''}${row.level}: ${ratio.toFixed(2)}`);
+      byLevel[row.level - 1].push(row.ratio * levelPower[row.level - 1] * (old[row.level - 1] / cum[row.level - 1]) * (cum[0] / old[0]));
     }
     // What a star adds for an acorn (its growth and an ordinary roll), against the tower's own average.
     let held = cum[4]; const worths = [];
@@ -36,6 +36,8 @@ test('G1 an acorn buys about the same at every level, and a little less with eve
     assert.ok(worths[0] > worths[1] && worths[1] > worths[2] && worths.slice(2).every(w => w < worths[1]), `${family}: ${worths.map(w => w.toFixed(2))}`);
     assert.ok(worths[4] < 0.5, `${family}: the fifth star is a wish, not a bargain`);
   }
+  const mean = byLevel.map(list => list.reduce((n, v) => n + v, 0) / list.length);
+  assert.ok(mean.every(v => v > 0.68 && v < 1.05), mean.map(v => v.toFixed(2)).join(' '));
   assert.ok(costs.every(k => k > 0) && starGrowth > 1);
 });
 

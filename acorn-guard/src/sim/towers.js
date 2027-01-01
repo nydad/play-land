@@ -39,6 +39,9 @@ function starPrice(c,t) {
   // piling stars on one tower no longer buys more damage per acorn with every star (owner, endless wave 65: four ★30 towers).
   // 3.4.3 a story star past ★STAR.lateFrom steps by STAR.latePrice: piling stars on a few towers no longer outruns the stage.
   const endless=c.s.mode==='endless';
+  // 6.0.0 lateStars (data/v6/curve.js): from that star on a price of its own, so a full board still has something worth the walk.
+  const late=c.v6?.curve.lateStars;
+  if (late && n+1>=late.from) return Math.round(costOf(c,t.type,5)*c.discount*late.price*late.step**(n+1-late.from));
   if (c.v6) cost=Math.round(cost*atStage(c.v6.curve.starCost,n+1));
   for (let i=STAR.max;i<=n;i++) cost=Math.round(cost*(endless ? ENDLESS_PAY.starPrice : i>=STAR.lateFrom ? STAR.latePrice : STAR.laterPrice));
   return cost;
@@ -97,7 +100,8 @@ export function model(c, family, level, key, stars=0, reach=1, ups=undefined, ne
   const air = b.air ?? branch?.air ?? f.air, airShare = v6 && !air ? v6.airShare[branch?.id ?? family] ?? v6.airShare[family] : undefined;
   const get = (key,base) => stat(c,family,key,base);
   const up = starBonus(ups);
-  const growth=(v6 ? v6.curve.starGrowth : STAR.growth)**(up.steps+nextSteps);
+  const late=v6?.curve.lateStars;   // 6.0.0: what a star past the second awakening is worth
+  const growth=(v6 ? v6.curve.starGrowth : STAR.growth)**(up.steps+nextSteps)*(late && bought>=late.from ? (late.growth/v6.curve.starGrowth)**(bought-late.from+1) : 1);
   // 3.4.0 review: a guard's paid growth grows its rattle, as an attacker's grows its shot (growthKey).
   const scaledDamage = base => get('dmg',base*power)*(1+stars*LUCK.starDamage+up.dmg*rolled)*(f.kind==='attack' || f.support==='guard' ? growth : 1);
   const beam = b.beam;
@@ -115,7 +119,7 @@ export function model(c, family, level, key, stars=0, reach=1, ups=undefined, ne
     shred: b.shred ?? 0, melt: b.melt ?? 0, hunt: b.hunt && up.preyDamage ? {...b.hunt,mul:b.hunt.mul+up.preyDamage} : b.hunt ?? null,
     chains: b.chains ? get('chains',b.chains)+(up.chainTargets??0)+(ab?.chains??0) : 1, jump: b.jump ?? 0, stun: b.stun ?? 0,
     // v2.1 leaf trap: the stock on the road (cards add whole traps), pop radius, surfacing and bare times.
-    traps: b.traps ? Math.max(1,Math.round(get('traps',b.traps)))+(up.trapStock??0) : 0, pop: (b.pop ?? 0)*(1+(ab?.pop??0)), surface: b.surface ?? 0, bare: b.bare ?? 0,
+    traps: b.traps ? Math.max(1,Math.round(get('traps',b.traps)))+(up.trapStock??0) : 0, pop: (b.pop ?? 0)*(1+(ab?.pop??0)), surface: b.surface ?? 0, bare: b.bare ?? 0, ...(b.crowd && { crowd: b.crowd }),
     crit: damage ? Math.min(PERK_RULE.maxCrit,get('crit',STATUS.baseCrit+(b.crit ?? 0))+up.crit) : 0,
     armorPierce: b.armorPierce ?? 0,
     beam: beam ? { ...beam, rampTime: beam.rampTime/(get('rampSpeed',1)*(1+(up.beamHeat??0))*(ab?.heat??1)) } : null,

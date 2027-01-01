@@ -1,0 +1,86 @@
+// 6.0.0 the late stages (data/v6/waves.js late, curve.js lateStars) and the cure for boards of one trick: lenses share an animal, 덫 도미노 and 동물 볼링 let
+// an animal rest (docs/V6.md section 10). The played side of it is tools/v6-gates.mjs --only=late,pairs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createSim } from '../src/sim/index.js';
+import { practiceSim } from '../src/game/practice.js';
+import { V6, tablesOf } from '../src/data/v6/index.js';
+import { CARD_PLAY } from '../src/data/v6/cards.js';
+import { CHAPTERS } from '../src/data/chapters.js';
+import { WAVES } from '../src/data/waves.js';
+import { TUNING } from '../src/data/tuning.js';
+import { MAP } from '../src/data/map.js';
+import { TOWER_ORDER } from '../src/data/towers.js';
+import { createPlayer } from '../tools/v6-players.mjs';
+
+const DT = 1 / 60, PLOTS = { P: [-3, -22], Q: [0, -22], R: [3, -22] };
+// A straight road past three sites, one stream of one species, and a run that owns `cards`.
+function field({ enemy, count = 200, interval = 0.3, cards = [], towers }) {
+  const road = { id: 'N', chapter: 1, air: false, points: [[-16, -25], [20, -25]] }, wave = { groups: [{ enemy, count, path: 'N', delay: 0, interval, elite: false }] };
+  const data = { jackpots: false, MAP: { ...MAP, heroStart: [0, -19.5], plots: Object.entries(PLOTS).map(([id, [x, z]]) => ({ id, chapter: 1, x, z, pad: [x, z + 2.25] })), paths: [road] },
+    WAVES: [[wave, wave]], CHAPTERS: [{ ...CHAPTERS[0], unlock: [...TOWER_ORDER], startMoney: 1e7, newPaths: ['N'] }], V6: { overlay: { winter: {}, spring: {} } } };
+  const save = JSON.parse(JSON.stringify(createSim({ seed: 5, manualUpgrade: true, data }).save()));
+  for (const cp of Object.values(save.checkpoints)) if (cp) cp.perks.owned = cards.map(([id, stacks]) => ({ id, stacks }));
+  const sim = createSim({ save, manualUpgrade: true, data }), s = sim.state, seen = [];
+  let clock = 0;
+  const run = seconds => { for (let i = 0; i < seconds / DT && s.phase !== 'perk'; i++) { sim.step(DT); clock += DT; for (const e of sim.drainEvents()) seen.push({ ...e, at: clock }); s.barn.hp = s.barn.maxHp; } };
+  sim.cmd({ type: 'skipIntro' });
+  for (const [plotId, family, branch] of towers) {
+    const p = s.plots.find(q => q.id === plotId); s.money = 1e9; Object.assign(s.hero, { x: p.padX, z: p.padZ }); sim.setMove(0, 0); run(0.6);
+    assert.deepEqual(sim.cmd({ type: 'build', plotId, family }), { ok: true });
+    for (let l = 2; l <= 5; l++) { run(DT); assert.deepEqual(sim.cmd(l === 4 ? { type: 'branch', plotId, branch } : { type: 'upgrade', plotId }), { ok: true }); }
+  }
+  Object.assign(s.hero, { x: 0, z: 9 }); sim.setMove(0, 0); sim.cmd({ type: 'ready' });
+  return { sim, s, seen, run };
+}
+
+test('v6 lenses share an animal: the second and the third on the same one add less, one alone loses nothing', () => {
+  const dealt = (n, V) => {
+    const g = field({ enemy: 'kingbeetle', count: 1, towers: ['Q', 'P', 'R'].slice(0, n).map(id => [id, 'mirror', 'A']) });
+    g.run(9);
+    return g.seen.filter(e => e.type === 'hit' && e.dtype === 'beam').reduce((sum, e) => sum + e.dmg / (e.crit ? 2 : 1), 0);
+  };
+  const [one, two, three] = [1, 2, 3].map(n => dealt(n));
+  assert.ok(one > 0 && two > one * 1.2 && two < one * 1.85, `${one} ${two}`);
+  assert.ok(three > two && three < one * 2.4, `${one} ${two} ${three}`);
+  const crowd = V6.branches.lens[0].crowd;
+  assert.ok(crowd[0] === 1 && crowd.every((v, i) => !i || v < crowd[i - 1]));
+});
+
+// A card's share of an animal's health may strike the same one again only after its rest.
+const gaps = (g, skip) => { const last = new Map(); let least = Infinity; for (const e of g.seen) if (e.type === 'hit' && e.by === 'card' && !skip?.(e)) { if (last.has(e.id)) least = Math.min(least, e.at - last.get(e.id)); last.set(e.id, e.at); } return { least, n: last.size }; };
+test('v6 덫 도미노 and 동물 볼링 let an animal rest: nobody is worn down a share at a time by one trick', () => {
+  const traps = field({ enemy: 'beetle', cards: [['trapDomino', 2]], towers: [['P', 'trap', 'B'], ['Q', 'trap', 'B'], ['R', 'trap', 'B']] });
+  traps.run(30);
+  const a = gaps(traps); assert.ok(a.n > 2 && a.least >= CARD_PLAY.trapDomino.rest - 0.05, JSON.stringify(a));
+  const balls = field({ enemy: 'beetle', cards: [['bowling', 2]], towers: [['P', 'cannon', 'A'], ['Q', 'cannon', 'A'], ['R', 'cannon', 'A']] });
+  balls.run(30);
+  const b = gaps(balls); assert.ok(b.n > 2 && b.least >= CARD_PLAY.bowling.rest - 0.05, JSON.stringify(b));
+});
+
+test('v6 late stars: past the second awakening a star costs less than it did and is worth more, and piling them up still pays less and less', () => {
+  const late = V6.curve.lateStars;
+  assert.ok(late.from > V6.awaken.at[1] && late.growth > V6.curve.starGrowth && late.step > late.growth, 'the price climbs faster than the damage');
+  const sim = practiceSim(16, { seed: 5, skill: 'good', manualUpgrade: true }), s = sim.state, rows = s.towers.filter(t => t.starUps.length >= late.from - 1);
+  assert.ok(rows.length > 8);
+  for (const t of rows) { const info = sim.towerInfo(t.id), n = t.starUps.length + 1; assert.equal(info.starCost, Math.round(sim.priceOf(t.type, 5) * late.price * late.step ** (n - late.from))); }
+});
+
+test('v6 late stages breathe: a hard stage, then a lighter one; what makes them hard is animals that come together', () => {
+  for (const [campaign, hard, light] of [['winter', [8, 11, 14, 17, 20], [9, 12, 15, 18]], ['spring', [8, 12, 16], [9, 13]]]) {
+    const waves = tablesOf(V6, campaign, { WAVES, CHAPTERS, TUNING }).WAVES, sent = st => waves[st - 1].flatMap(w => w.groups).filter(g => g.horde).reduce((n, g) => n + g.count, 0);
+    for (const st of hard) assert.ok(waves[st - 1][5].groups.some(g => g.horde), `${campaign} ${st}: a mass behind the leaders`);
+    for (const st of light) assert.ok(sent(st) < sent(st - 1), `${campaign} ${st} sends fewer than ${st - 1}`);
+    for (let st = 6; st <= (campaign === 'winter' ? 20 : 16); st++) {
+      const two = waves[st - 1][1].groups, mass = two.find(g => g.horde);
+      assert.ok(mass && two.some(g => !g.horde && g.path === mass.path && ['beetle', 'snail', 'soldierAnt'].includes(g.enemy)), `${campaign} ${st}-2: the mass hides behind shells`);
+    }
+  }
+});
+
+test('v6 hands off (the gate player who never touches anything) does not build, walk or buy', () => {
+  const sim = practiceSim(6, { seed: 3, skill: 'good', manualUpgrade: true }), s = sim.state, who = createPlayer(sim, { kind: 'off', seed: 1 }), x = s.hero.x, towers = JSON.stringify(s.towers.map(t => [t.plotId, t.level, t.starUps.length]));
+  for (let i = 0; i < 400; i++) { who.tick(0.1); sim.step(0.1); sim.drainEvents(); }
+  assert.ok(s.phase !== 'chapterIntro' && Math.abs(s.hero.x - x) < 1e-6);
+  assert.equal(JSON.stringify(s.towers.map(t => [t.plotId, t.level, t.starUps.length])), towers);
+});

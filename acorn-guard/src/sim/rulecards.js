@@ -214,7 +214,10 @@ export function domino(c, q) {
 export function dominoVictims(c, q, r) {
   const list = c.grid.near(q.x, q.z, Math.max(TRAP.trigger, P.trapDomino.near, r), c.area).filter(ground), rc = memory(c);
   if (list.length > P.trapDomino.most) list.length = P.trapDomino.most;
-  for (const e of list) strike(c, rc, e, of(P.trapDomino.share, c.special.trapDomino), q.x, q.z, q.owner);
+  // The share of its health is struck from a body once every `rest` s (all trap towers together): a road of carpets set off one another for ever and took
+  // every animal, whatever its health, a fifth at a time. The trap's own hit and the toss land on everybody each time.
+  const rest = ticks(P.trapDomino.rest), share = of(P.trapDomino.share, c.special.trapDomino);
+  for (const e of list) { const m = c.mob.get(e); if (c.tick < (m.dominoRest ?? 0)) continue; m.dominoRest = c.tick + rest; strike(c, rc, e, share, q.x, q.z, q.owner); }
   return list;
 }
 // ---- 동물 볼링 (combat.hit): a body pushed at least `min` m meets its neighbours ----
@@ -225,8 +228,11 @@ export function bowl(c, e, distance, p) {
   const list = nearest(c, e.x, e.z, P.bowling.r, P.bowling.bodies, o => o !== e && ground(o));
   if (!list.length) return;
   const share = of(P.bowling.share, c.special.bowling), owner = typeof p.owner === 'number' ? p.owner : null;
-  strike(c, rc, e, share, e.x, e.z, owner);
-  for (const o of list) { strike(c, rc, o, share, e.x, e.z, owner); halt(c, o, P.bowling.stun, 'stunned'); }
+  // One animal is bowled over once every `rest` s. Every shell of a mortar pushes its whole pack, so without a rest each shell took a share of everybody's health
+  // ten times over: a board of mortars with this card was never touched again (a late stage's loss 65 with it, 1,600 without).
+  const rest = ticks(P.bowling.rest), fresh = o => { const m = c.mob.get(o); if (c.tick < (m.bowlRest ?? 0)) return false; m.bowlRest = c.tick + rest; return true; };
+  if (fresh(e)) strike(c, rc, e, share, e.x, e.z, owner);
+  for (const o of list) if (fresh(o)) { strike(c, rc, o, share, e.x, e.z, owner); halt(c, o, P.bowling.stun, 'stunned'); }
   cue(c, rc, 'bowling', { x: e.x, z: e.z, r: P.bowling.r, towerId: owner, id: e.id, ids: ids(list) });
 }
 // ---- a body fell (economy.deaths; it is off the grid already) ----

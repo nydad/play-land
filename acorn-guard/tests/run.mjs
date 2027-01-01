@@ -16,7 +16,7 @@ const suites = [
   'tests/zones.test.mjs', 'tests/natives.test.mjs', 'tests/phase.test.mjs', 'tests/econ-band.test.mjs',
   'tests/campaign-freeze.test.mjs', 'tests/stage-gates.test.mjs', 'tests/spring-deal.test.mjs', 'tests/spring-save.test.mjs',
   'tests/spring-continuity.test.mjs', 'tests/spring-acts.test.mjs', 'tests/spring-act2.test.mjs', 'tests/spring-ui.test.mjs',
-  'tests/spring-waves.test.mjs', 'tests/events.test.mjs', 'tests/spring-act3.test.mjs', 'tests/flowers.test.mjs',
+  'tests/spring-waves.test.mjs', 'tests/v6-late.test.mjs', 'tests/events.test.mjs', 'tests/spring-act3.test.mjs', 'tests/flowers.test.mjs',
   'tests/windmill.test.mjs', 'tests/spring-moves.test.mjs', 'tests/spring-act4.test.mjs', 'tests/v6.test.mjs',
   'tests/v6-threat.test.mjs', 'tests/v6-stagger.test.mjs', 'tests/v6-power.test.mjs', 'tests/v6-feel.test.mjs',
   'tests/v6-field.test.mjs', 'tests/v6-hud.test.mjs',

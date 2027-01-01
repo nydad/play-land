@@ -39,4 +39,7 @@ export const CURVE = {
     { orders: [['W1', 'hive', 'A'], ['N6', 'sling', 'A'], ['E2', 'shroom', 'A']] },
     { orders: [['N1', 'mirror', 'A']] },
   ],
+  // From stage 9 on every tower is awake twice and a star at the price above bought 6% of one tower in 23: nothing worth a walk, so a board that bought
+  // nothing did as well. From bought star `from` on a star costs `price` x the level 5 price (each further one x `step`) and multiplies the damage by `growth`.
+  lateStars: { from: 6, price: 8, step: 1.2, growth: 1.14 },
 };

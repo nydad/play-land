@@ -12,7 +12,8 @@
 //   editing it), --json=/abs/out.json (every run's row)
 // "Clears" counts retries of the lost wave (as the game offers them): 1 a stage for the careless (6 in `stuck`), 2 for everyone else.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import { createSim } from '../src/sim/index.js';
 import { practiceSim } from '../src/game/practice.js';
@@ -23,12 +24,21 @@ import { V6 } from '../src/data/v6/index.js';
 import { horde } from '../src/data/v6/waves.js';
 import { createPlayer } from './v6-players.mjs';
 
+// Fair boards of 2부 (practiceSim rehearses 1부 only): each stage's opening save of a careful run whose barn never falls. Written by the gate `springboards`.
+const BOARDS = new URL('./v6-spring-boards.json.gz', import.meta.url);
+const boardSets = new Map();
+function springBoard(path, k, stage) {
+  if (!boardSets.has(path)) boardSets.set(path, JSON.parse(gunzipSync(readFileSync(path ? pathToFileURL(path) : BOARDS))));
+  const sets = boardSets.get(path);
+  return structuredClone(sets[k % sets.length].boards[stage]);
+}
 const SETTINGS = { manualUpgrade: true, nearTowers: true, holdIntro: true, autoBuild: false };
 // One run: { kind, seed, last, retries, plan?, from? (a practice board), card? (owned from the start), randomCards?, campaign?, v4?, tables? }.
 async function play(job) {
   const over = job.tables ? (await import(pathToFileURL(job.tables).href)).default : null;
   const options = { ...SETTINGS, seed: job.seed, campaign: job.campaign ?? 'winter', v6: !job.v4, skill: 'good', data: over && !job.v4 ? { V6: over } : null };
-  let sim = job.from > 1 ? practiceSim(job.from, options) : createSim(options);
+  let sim = job.board !== undefined ? createSim({ ...options, save: springBoard(job.boards, job.board, job.from) })
+    : job.from > 1 ? practiceSim(job.from, options) : createSim(options);
   if (job.card) {
     const save = structuredClone(sim.save());
     for (const cp of Object.values(save.checkpoints)) if (cp) cp.perks.owned = [{ id: job.card, stacks: 1 }];
@@ -52,8 +62,10 @@ async function play(job) {
       row.cleared = s.chapter;
       if (s.chapter >= job.last || s.phase === 'victory' || s.run.waitFor) break;
       while (s.phase === 'perk' || s.phase === 'chapterClear') { who.tick(0.1); if (s.phase === 'chapterIntro') break; }
+      if (job.keep && s.chapter >= 6) (row.boards ??= {})[s.chapter] = sim.save();
       open(); continue;
     }
+    if (job.keep && s.barn.hp > 0) s.barn.hp = s.barn.maxHp;
     who.tick(0.1);
     const steps = sim.step(0.1); clock += steps / 60;
     st.sweep = Math.max(st.sweep, sim.sweepBest);
@@ -221,15 +233,46 @@ if (!isMainThread) {
       say(null, order.map(([id, v]) => id + ' ' + v.toFixed(0)).join('  ')); return rows;
     },
     async late() {
-      // A fair board: the practice board of the stage (what a run holds by then), one stage, two retries. 2부 has no practice boards in 4.0.0: there the run goes on from stage 1.
-      const spring = common.campaign === 'spring', stages = spring ? [16] : [6, 8, 10, 12, 14, 16, 18, 20], jobs = [];
-      for (const st of stages) for (const seed of seeds(N || (spring ? 4 : 3))) jobs.push({ kind: 'careful', seed, label: 'stage ' + st, from: spring ? 1 : st, last: st, retries: 2 });
-      const rows = await batch(jobs);
-      if (spring) { say(rows.some(r => r.cleared >= 16), `spring runs from stage 1: cleared up to ${rows.map(r => r.cleared).join(' ')}`); perStage(rows); return rows; }
+      // Every stage from 6 on, from a fair board (1부: its practice board; 2부: tools/v6-spring-boards.json.gz or --boards=/abs/file), one stage at a time: a careful
+      // player with two retries, and nobody at all (kind 'off', no retry). --stages=6,8 only these.
+      const spring = common.campaign === 'spring', stages = opts.stages ? String(opts.stages).split(',').map(Number) : Array.from({ length: spring ? 11 : 15 }, (_, i) => i + 6), jobs = [];
+      for (const st of stages) for (const [kind, n, retries] of [['off', N || 2, 0], ['careful', N || 3, 2]]) seeds(n).forEach((seed, k) =>
+        jobs.push({ kind, seed, label: kind + ' ' + st, from: st, last: st, retries, ...(spring && { board: k, boards: opts.boards ?? '' }) }));
+      const rows = await batch(jobs), off = rows.filter(r => r.kind === 'off'), played = rows.filter(r => r.kind === 'careful'), won = r => r.cleared >= r.stages[0].stage;
+      const fell = off.filter(r => !won(r)).length, clears = played.filter(won), barn = median(clears.map(r => r.stages[0].barn));
+      say(fell / off.length >= 0.9, `hands off fails stages ${stages[0]}-${stages.at(-1)}: ${pct(fell, off.length)} of ${off.length} (want at least 90%)`);
+      say(clears.length / played.length >= 0.75, `careful clears them: ${pct(clears.length, played.length)} of ${played.length} (want 75-90%; above is fine only with lost waves on the way)`);
+      say(barn >= 35 && barn <= 85, `careful median barn at a clear: ${barn} (want 35-85)`);
       for (const st of stages) {
-        const mine = rows.filter(r => r.label === 'stage ' + st), won = mine.filter(r => r.cleared >= st), free = won.filter(r => r.stages[0].barn === 100 && !r.stages[0].lost).length;
-        say(won.length > 0 && free < mine.length, `stage ${st}: ${won.length}/${mine.length} clear, barn ${won.map(r => r.stages[0].barn).join(' ') || '-'}, lost waves ${mine.map(r => r.stages[0].lost).join(' ')}${free === mine.length ? ' (a free ride)' : ''}`);
+        const mine = played.filter(r => r.label === 'careful ' + st), ok = mine.filter(won), idle = off.filter(r => r.label === 'off ' + st);
+        say(ok.length > 0 ? null : false, `stage ${st}: careful ${ok.length}/${mine.length}, barn ${ok.map(r => r.stages[0].barn).join(' ') || '-'}, lost waves ${mine.map(r => r.stages[0].lost).join(' ')}, ordinary bites ${mine.map(r => Math.round(r.stages[0].ordinary)).join(' ')}, `+
+          `boss ${mine.map(r => Math.round(r.stages[0].boss)).join(' ')}, purse left ${ok.map(r => r.stages[0].money).join(' ')} · hands off falls at wave ${idle.map(r => won(r) ? 'none' : r.stages[0].lostAt.at(-1)).join(' ')}`);
       }
+      return rows;
+    },
+    async springboards() {
+      // Not a gate: --only=springboards --campaign=spring --runs=3 [--out=/abs/file.json.gz] writes the boards `late` starts 2부's stages from. Do it again after a change of prices or income.
+      if (common.campaign !== 'spring' || !opts.only) return [];
+      const rows = await batch(seeds(N || 3).map(seed => ({ kind: 'careful', seed, last: 16, retries: 9, keep: true })));
+      writeFileSync(opts.out ? pathToFileURL(opts.out) : BOARDS, gzipSync(JSON.stringify(rows.map(r => ({ seed: r.seed, boards: r.boards }))), { level: 9 }));
+      say(null, `boards of seeds ${rows.map(r => r.seed).join(' ')} written, stages ${rows.map(r => Object.keys(r.boards).length).join(' ')}`);
+      return rows.map(({ boards, ...r }) => r);
+    },
+    async pairs() {
+      // The same careful player held to two families, all 36 pairs, against the same player with all nine: stages 1-5, two retries a stage. No pair may be the better
+      // answer. The barn is read over ALL stages (one not reached counts 0), or a pair that only survives an easy stage 1 would look rich.
+      const last = 5, n = N || 4, jobs = [], pairs = TOWER_ORDER.flatMap((a, i) => TOWER_ORDER.slice(i + 1).map(b => a + '+' + b)).filter(p => !opts.pairs || String(opts.pairs).split(',').includes(p));
+      for (const seed of seeds(n * 3)) jobs.push({ kind: 'careful', seed, label: 'all nine', last, retries: 2 });
+      for (const label of pairs) for (const seed of seeds(n)) jobs.push({ kind: 'careful', seed, label, last, retries: 2, plan: { families: label.split('+') } });
+      const rows = await batch(jobs), read = label => { const mine = rows.filter(r => r.label === label), at = mine.flatMap(r => Array.from({ length: last }, (_, i) => r.stages[i] && !r.stages[i].fail ? r.stages[i].barn ?? 0 : 0));
+        return { label, clears: mine.filter(r => r.cleared >= last).length / mine.length, stages: mine.reduce((a, r) => a + r.cleared, 0) / mine.length, barn: median(at), full: at.filter(x => x === 100).length / at.length }; };
+      const mix = read('all nine'), list = pairs.map(read).sort((a, b) => b.clears - a.clears || b.barn - a.barn), line = r => `${r.label}: all ${last} stages ${pct(r.clears, 1)}, stages ${r.stages.toFixed(1)}, median barn ${r.barn}, full barns ${pct(r.full, 1)}`;
+      // A pair has `n` runs: one of them more or less is chance, so the clear rate may pass the mix's by that much.
+      const over = list.filter(r => r.clears > mix.clears + 1 / n + 1e-9), rich = list.filter(r => r.barn > mix.barn);
+      say(null, line(mix));
+      say(!over.length, `pairs that clear more than the full mix: ${over.map(r => r.label).join(' ') || 'none'} (want none, one run of chance allowed)`);
+      say(!rich.length, `pairs with a higher median barn than the full mix: ${rich.map(r => r.label + ' ' + r.barn).join(' ') || 'none'} (want none)`);
+      for (const r of list) say(null, line(r));
       return rows;
     },
     async load() {

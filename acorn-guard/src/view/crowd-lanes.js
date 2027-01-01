@@ -10,7 +10,7 @@ export const MARCH = Object.freeze({
   ant: Object.freeze({ half: 1.05, ahead: 0.36, art: 1.27, size: 0.1, hop: 0.19 }),
   soldierAnt: Object.freeze({ half: 0.8, ahead: 0.2, art: 1.2, size: 0.06, hop: 0.19 }),
   // The heavy bodies of a wave-5 mass (data/v6/waves.js EXAM): only a body that came in a mass (e.mass, sim/dust.js) walks so; their files look as ever.
-  weasel: Object.freeze({ half: 1, ahead: 0.5, art: 1.3, size: 0.06, hop: 0.14, mass: true }),
+  weasel: Object.freeze({ half: 1.15, ahead: 0.5, art: 1.15, size: 0.06, hop: 0.14, mass: true }),
   crow: Object.freeze({ half: 1.9, ahead: 0.8, art: 1.3, size: 0.08, hop: 0, mass: true }),
   hedgehog: Object.freeze({ half: 0.85, ahead: 0.4, art: 1.3, size: 0.06, hop: 0.08, mass: true }),
   snail: Object.freeze({ half: 0.85, ahead: 0.35, art: 1.3, size: 0.06, hop: 0, mass: true }),
@@ -27,7 +27,9 @@ export const laneOf = id => part(id, 0.61803398875) * 2 - 1;
 export const aheadOf = id => part(id, 0.7548776662) * 2 - 1;
 // A faint shade of its own (multiplied into the fur): neighbours never have quite the same coat, so the eye tells them apart.
 const SHADES = [0xffffff, 0xf3ecff, 0xfff3e6, 0xe6e0ee, 0xffffff, 0xf6f6ff];
-export const shadeOf = id => SHADES[(id || 0) % SHADES.length];
+// A mass of big bodies lies closer still: its coats differ more.
+const MASS_SHADES = [0xffffff, 0xd9c7bd, 0xf3e0cf, 0xc2b0aa, 0xe8d6cf];
+export const shadeOf = (id, mass = false) => mass ? MASS_SHADES[(id || 0) % MASS_SHADES.length] : SHADES[(id || 0) % SHADES.length];
 export const sizeOf = (type, id) => { const m = MARCH[type]; return m ? 1 + m.size * (part(id, 0.56984029099) * 2 - 1) : 1; };
 // How far a marching body looks round from its heading: each sways on a beat of its own, and on a road that runs across the picture they look a little
 // toward the camera (south: yaw 0), so a crowd shows its faces and not one row of flanks.

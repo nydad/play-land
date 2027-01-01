@@ -49,9 +49,11 @@ test('G3 every stage brings at least two hordes, from stage 1 wave 3 on, on open
       assert.ok(massed.length >= 2, `${campaign} ${stage}`);
       assert.equal(massed[0].i, stage < 6 ? 3 : 2, `${campaign} ${stage}: the first horde comes in wave 3, from stage 6 on one wave sooner, behind the shells`);
       for (const { w, n } of massed) {
-        assert.ok(n >= 60 && n <= 190, `${campaign} ${stage}: ${n}`);
+        // (A mass of big bodies, wave 5 from stage 2 on, is fewer heads and a longer file: docs/V6.md section 13.)
+        const small = w.groups.every(g => !g.horde || ['ant', 'mouse'].includes(g.enemy));
+        assert.ok(n >= (small ? 60 : 14) && n <= 190, `${campaign} ${stage}: ${n}`);
         for (const g of w.groups.filter(h => h.horde)) {
-          assert.ok(['ant', 'mouse'].includes(g.enemy) && g.delay > V6.horde.warn && g.interval * (g.count - 1) <= 4);
+          assert.ok(g.delay > V6.horde.warn && g.interval * (g.count - 1) <= (['ant', 'mouse'].includes(g.enemy) ? 4 : 6.01));
           assert.ok('NEWS'.includes(g.path) && ['N', 'E', 'W', 'S'].indexOf(g.path) < Math.min(4, stage), `${campaign} ${stage} ${g.path}`);
         }
       }

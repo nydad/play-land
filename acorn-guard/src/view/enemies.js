@@ -900,7 +900,7 @@ export class Enemies {
       // 청개구리: the sac rides the body's own pose (its hop, squash and lean), so keep that pose.
       if (e.tint !== undefined) this.frame.copy(drawn);
       const under = e.hidden && !e.dusty;   // (6.0.0 a body in its dust runs over the ground)
-      this.body(layer, drawn, flash, tint, under ? 0 : e.tier ?? 0, march ? shadeOf(e.id) : 0xffffff);
+      this.body(layer, drawn, flash, tint, under ? 0 : e.tier ?? 0, march ? shadeOf(e.id, march.mass) : 0xffffff);
       if (e.ball > 0) this.snowball(e, x, ground, z, scale, layer.radius, flash);
       else if (e.tint !== undefined) this.sac(e, x, y, z, scale, flash, ground);
       else if (e.winded !== undefined && emit) this.breath(e, x, y, z, ground, scale, tick);
@@ -1061,7 +1061,7 @@ export class Enemies {
       d.z -= lane*Math.sin(d.yaw);
     }
     d.scale = this.art(e.enemy, e.boss, e.id, old?.mass) * (e.elite ? 1.35 : 1);
-    d.shade = this.marching && !e.boss && old && marchOf(old) ? shadeOf(e.id) : 0xffffff;
+    d.shade = this.marching && !e.boss && old && marchOf(old) ? shadeOf(e.id, marchOf(old).mass) : 0xffffff;
     d.age = wait ? -wait : 0;
     d.big = !!(e.elite || e.boss || (ENEMIES[e.enemy]?.size ?? 0) >= 0.75);
     d.boss = e.boss;

@@ -35,12 +35,12 @@ const mass = (tip, count, ...add) => ({ count, add, ...(tip && { tip }) });
 // Wave 5 from stage 2 on sends another body than the mass of wave 3 (owner: THREAT; docs/V6.md section 13): what swept the ants is the wrong answer now. It is
 // written here, not drawn, so the forecast and the tip are right about it, and every body has been met in an earlier wave of the same story. No tip names a road.
 const EXAM = {
-  weasel: [45, 4, '이번 떼는 아주 빨라요. 느리게 하는 초소나 연발 새총이 좋아요.'],
-  crow: [45, 4.5, '개미는 대포로 쓸었죠? 이번 떼는 하늘로 와요.'],
-  hedgehog: [30, 4.5, '공처럼 굴러오는 떼예요. 구를 땐 솔방울이 튕겨요. 번개 버섯을 써 봐요.'],
+  weasel: [45, 6, '이번 떼는 아주 빨라요. 느리게 하는 초소나 연발 새총이 좋아요.'],
+  crow: [45, 6, '개미는 대포로 쓸었죠? 이번 떼는 하늘로 와요.'],
+  hedgehog: [30, 5.5, '공처럼 굴러오는 떼예요. 구를 땐 솔방울이 튕겨요. 번개 버섯을 써 봐요.'],
   snail: [28, 5, '느리고 단단한 떼와 빠른 들쥐 떼가 같이 와요. 어느 쪽부터 막을까요?'],
-  mole: [36, 4.5, '땅속으로 오는 떼예요. 낙엽 덫을 밟으면 퐁 튀어나와요.'],
-  beetle: [14, 4.5, '갑옷 입은 떼예요. 번개와 햇살이 뚫고, 벌이 갑옷을 깎아요.'],
+  mole: [36, 5.5, '땅속으로 오는 떼예요. 낙엽 덫을 밟으면 퐁 튀어나와요.'],
+  beetle: [14, 5, '갑옷 입은 떼예요. 번개와 햇살이 뚫고, 벌이 갑옷을 깎아요.'],
 };
 const exam = (enemy, path, delay) => horde(enemy, path, EXAM[enemy][0], { span: EXAM[enemy][1], delay });
 // From stage 6 on the bodies take turns.
@@ -115,7 +115,7 @@ function late(stage, step, turn) {
     2: { tip: '단단한 껍데기들 뒤에 개미 떼가 숨어서 와요!', split, add: [horde('ant', shells, 70 + 15 * step, { span: 2.6, delay: 16, hpScale })] },
     3: mass((two ? '개미 떼가 두 굴에서 한꺼번에 몰려와요!' : '개미 떼가 한 덩어리로 몰려와요!') + (step ? ' 그 위로 까마귀도 날아와요.' : ''), 0.65, ...crowd('ant', 0, 12), ...crows(road(0), 8 * step, 9)),
     4: { split, ...(step && { tip: '껍데기 줄 위로는 까마귀가, 달리는 동물 밑으로는 두더지가 같이 와요.', add: [...crows(shells, 8 * step, 6), ...files('mole', swift, 6 * step, { first: 4, every: 6 })] }) },
-    5: mass(LATE_TIP[body], 0.65, horde(body, road(1), TURNS[body], { span: 4.5, delay: 11 }), ...(two ? crowd('mouse', 1, 11).slice(1) : []), ...(step > 1 ? run(road(2), 16, { first: 8 }) : [])),
+    5: mass(LATE_TIP[body], 0.65, horde(body, road(1), TURNS[body], { span: 5.5, delay: 11 }), ...(two ? crowd('mouse', 1, 11).slice(1) : []), ...(step > 1 ? run(road(2), 16, { first: 8 }) : [])),
     // The finale is a wall already (every site stands by stage 7): a little lower, so the hordes before it are the stage's heart.
     6: { hp: 0.88, ...(step > 1 && { add: [horde('ant', road(3), 90, { span: 3, delay: 22, hpScale })] }) } };
 }

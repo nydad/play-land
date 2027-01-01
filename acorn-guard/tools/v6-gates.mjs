@@ -1,7 +1,7 @@
 // 6.0.0 the gates of the new rules (docs/V6.md): the scripted people of tools/v6-players.mjs play NEW story runs and the directive's numbers are read off them.
 //   node tools/v6-gates.mjs --only=careful --seed0=1            one gate (about a minute on 2 workers)
 //   node tools/v6-gates.mjs                                     all of them, one after the other
-//   --only=a,b      gates: careless stuck two six mono careful boards cards late load
+//   --only=a,b      gates: careless stuck two six mono careful boards cards late load story
 //   --seed0=N       the first seed of the block (default 1). 1-8999 are for tuning; 9000 and up are the fresh seeds of a final report: never tune on them
 //   --runs=N        runs (careless, careful) or runs per row (two, mono, boards, cards, late) instead of the gate's own number
 //   --workers=N     worker threads (default 2; AG_WORKERS too)
@@ -58,7 +58,7 @@ async function play(job) {
     }
     if (s.phase === 'chapterClear' || s.phase === 'victory') {
       st.minutes = +((clock - st.t0) / 60).toFixed(2); st.barn = Math.round(s.barn.hp); st.towers = s.towers.length; st.families = new Set(s.towers.map(t => t.type)).size;
-      st.board = s.towers.map(t => t.type + t.level + (t.branch ?? '') + (t.starUps.length ? '*' + t.starUps.length : '')).join(' '); st.money = s.money;
+      st.board = s.towers.map(t => t.type + t.level + (t.branch ?? '') + (t.starUps.length ? '*' + t.starUps.length : '')).join(' '); st.money = s.money; st.owed = s.perks.pending ?? 0;
       row.cleared = s.chapter;
       if (s.chapter >= job.last || s.phase === 'victory' || s.run.waitFor) break;
       while (s.phase === 'perk' || s.phase === 'chapterClear') { who.tick(0.1); if (s.phase === 'chapterIntro') break; }
@@ -69,6 +69,7 @@ async function play(job) {
     who.tick(0.1);
     const steps = sim.step(0.1); clock += steps / 60;
     st.sweep = Math.max(st.sweep, sim.sweepBest);
+    if (s.stats.picks.length >= 3) row.third ??= Math.round(clock);
     for (const b of s.bosses) if (!s.enemies.find(e => e.id === b.id)?.visit) left.set(b.id, b.hp / b.maxHp);
     const wave = s.wave.latestIndex + 1;
     if (i % 3 === 0) for (const e of s.enemies) if (!e.boss && e.type !== 'toad') { const f = e.d / (length.get(e.pathId)?.length ?? 100); if (f > (st.reach[wave] ?? 0)) st.reach[wave] = +f.toFixed(2); }
@@ -80,6 +81,13 @@ async function play(job) {
       else if (e.type === 'perkOffer') row.firstCard ??= { stage: s.chapter, wave, t: Math.round(clock) };
       else if (e.type === 'bossStagger') st.staggers = (st.staggers ?? 0) + 1;
       else if (e.type === 'build') st.builds = (st.builds ?? 0) + 1;
+      // story (docs/V6.md section 13): every mass from its first fall to its last, the gifts, the forms, the cards' moments. dur: s from its first body to its end.
+      else if (e.type === 'hordeStart') (row.born ??= {})[e.id] = s.t;
+      else if (e.type === 'dustOpen') (row.pops ??= []).push(e.by);
+      else if (e.type === 'hordeSwept') (st.masses ??= []).push({ wave: (e.wave - 1) % 6 + 1, enemy: e.enemy, count: e.count, leaked: e.leaked, time: +e.time.toFixed(1), dur: +(s.t - (row.born?.[e.id] ?? s.t)).toFixed(1), far: +(e.far ?? 0).toFixed(2), burst: e.burst ?? 0, go: st.lost });
+      else if (e.type === 'sweepGift') { row.gifts = (row.gifts ?? 0) + 1; if (s.enemies.some(o => !o.decoy && o.type !== 'toad' && o.hp > 0 && (o.boss || (length.get(o.pathId)?.length ?? 100) - o.d < 14))) row.badGifts = (row.badGifts ?? 0) + 1; }
+      else if (e.type === 'formMade') (row.forms ??= []).push({ stage: s.chapter, t: Math.round(clock), card: e.card });
+      else if (e.type === 'cardEffect') st.effects = (st.effects ?? 0) + 1;
     }
   }
   if (!st.minutes) st.minutes = +((clock - st.t0) / 60).toFixed(2);
@@ -274,6 +282,45 @@ if (!isMainThread) {
       say(!rich.length, `pairs with a higher median barn than the full mix: ${rich.map(r => r.label + ' ' + r.barn).join(' ') || 'none'} (want none)`);
       for (const r of list) say(null, line(r));
       return rows;
+    },
+    async story() {
+      // The fourth bundle in one table (docs/V6.md section 13): the masses, the hands, the forms. The careful player plays as he is, then once more on the
+      // same seeds as one who knows the 길막 (`block`); rows of a feature whose table is null are left out. --base=/abs/file.json: the --json of this gate
+      // without features 3 and 4 (--tables=/abs/file.mjs with `export default { hands: null, combine: null }`), for rows 12 and 14.
+      const n = N || 12, rows = await batch(seeds(n).map(seed => ({ kind: 'careful', seed, last: 5, retries: 2 }))), on = key => V6[key] != null, skip = (i, what) => say(null, `${i} ${what}: not on this branch`);
+      const stagesOf = list => list.flatMap(r => r.stages), masses = stagesOf(rows).flatMap(x => x.masses ?? []), small = masses.filter(h => h.enemy === 'ant' || h.enemy === 'mouse'), heavy = masses.filter(h => h.enemy !== 'ant' && h.enemy !== 'mouse');
+      const far = median(small.map(h => h.far)), share = median(small.map(h => h.burst / h.count)), life = median(small.map(h => h.dur)), span = median(heavy.map(h => h.time)), reach = median(heavy.map(h => h.far));
+      say(far >= 0.38 && far <= 0.6, `1 small masses reached, median: ${far} of the road (want .38-.60), from the burrow to the last fall ${life} s (want 8-15)`);
+      say(share >= 0.5, `2 small masses: felled within one 1.5 s, median: ${pct(share, 1)} (want at least 50%)`);
+      say(span >= 6 && span <= 15 && reach >= 0.3 && reach <= 0.9, `3 heavy masses: first fall to last ${span} s (want 6-15), reached ${reach} (want .30-.90)`);
+      for (const body of new Set(masses.map(h => h.enemy))) { const m = masses.filter(h => h.enemy === body); say(null, `   ${body}: ${m.length} masses, life ${median(m.map(h => h.dur))} s, falls ${median(m.map(h => h.time))} s, reached ${median(m.map(h => h.far))}, one burst ${pct(median(m.map(h => h.burst / h.count)), 1)}, leaked ${pct(m.reduce((a, h) => a + h.leaked, 0), m.reduce((a, h) => a + h.count, 0))}`); }
+      const pops = rows.flatMap(r => r.pops ?? []); say(null, `   balls opened by: ${[...new Set(pops)].map(by => by + ' ' + pct(pops.filter(p => p === by).length, pops.length)).join(', ')}`);
+      say(null, '4 the wave-5 bodies against 24 boards: the gate `boards` with --tables of one body each');
+      const third = median(rows.map(r => r.third ?? 9999)), owed = median(stagesOf(rows).filter(x => !x.fail).map(x => x.owed ?? 0));
+      say(third <= 120 && owed <= 2, `5 third card at ${third} s (want by 120), picks owed at a clear ${owed} (want at most 2)`);
+      if (on('combine')) say(!rows.some(r => r.badGifts), `6 gifts at a bad time: ${rows.reduce((a, r) => a + (r.badGifts ?? 0), 0)} of ${rows.reduce((a, r) => a + (r.gifts ?? 0), 0)} (want 0)`); else skip(6, 'the gift');
+      if (on('hands')) {
+        const pots = stagesOf(rows).flatMap(x => x.pots ?? []), empty = pots.filter(k => !k).length, twenty = pots.filter(k => k >= 20).length;
+        say(!empty && twenty / Math.max(1, pots.length) >= 0.25, `7 pots on nobody: ${empty} of ${pots.length} (want 0), on twenty and more: ${pct(twenty, pots.length)} (want at least 25%)`);
+        const block = await batch(seeds(n).map(seed => ({ kind: 'careful', seed, last: 5, retries: 2, block: true }))), best = st => median(block.flatMap(r => r.stages.filter(x => x.stage === st).map(x => Math.max(0, ...(x.holds ?? [])))));
+        say(best(1) >= 30 && [3, 4, 5].every(st => !(best(st) < 60)), `8 best hold of a stage, median: ${[1, 2, 3, 4, 5].map(best).join(' ')} (want 30 in stage 1, 60 from stage 3)`);
+        const clears = list => 100 * list.filter(r => r.cleared >= 5).length / n, gap = clears(block) - clears(rows);
+        say(Math.abs(gap) <= 15, `9 clears stages 1-5 with the hold ${clears(block).toFixed(0)}%, without ${clears(rows).toFixed(0)}% (want within 15 points)`);
+        const late = stagesOf(rows).filter(x => x.stage >= 2), saved = late.reduce((a, x) => a + (x.saved ?? 0), 0) / Math.max(1, late.length);
+        say(saved >= 4 && saved <= 30, `10 points saved at the door: ${saved.toFixed(1)} a stage over stages 2-5 (want 4-30)`);
+        everything.storyBlock = block;
+      } else { skip(7, 'the pot'); skip(8, 'the hold'); skip(9, 'the hold against none'); skip(10, 'the door'); }
+      if (on('combine')) {
+        const first = median(rows.map(r => r.forms?.[0]?.t ?? 9999)), many = median(rows.map(r => r.forms?.length ?? 0));
+        say(first <= 240 && many >= 3 && many <= 6, `11 first form at ${first} s (want by 240), forms by stage 5: ${many} (want 3-6)`);
+      } else skip(11, 'the forms');
+      const perMinute = list => { const x = stagesOf(list); return x.reduce((a, y) => a + (y.effects ?? 0), 0) / x.reduce((a, y) => a + y.minutes, 0); }, perStage5 = list => { const x = stagesOf(list); return x.reduce((a, y) => a + (y.income ?? 0), 0) / x.length; };
+      const base = opts.base ? JSON.parse(readFileSync(opts.base)).story : null;
+      if (base && on('combine')) say(perMinute(rows) <= 1.15 * perMinute(base), `12 card moments a minute: ${perMinute(rows).toFixed(0)} against ${perMinute(base).toFixed(0)} (want at most x1.15)`); else say(null, `12 card moments a minute: ${perMinute(rows).toFixed(0)}`);
+      const off = await batch([2, 3, 4, 5].flatMap(from => seeds(2).map(seed => ({ kind: 'off', seed, from, last: from, retries: 0, label: 'off ' + from })))), idle = off.filter(r => r.cleared >= r.stages[0].stage);
+      say(common.campaign === 'spring' ? null : !idle.length, `13 hands off clears a stage of 2-5: ${idle.map(r => r.label).join(' ') || 'none'} (want none)`);
+      if (base && perStage5(base)) say(perStage5(rows) <= 1.12 * perStage5(base), `14 acorns a stage: ${perStage5(rows).toFixed(0)} against ${perStage5(base).toFixed(0)} (want at most +12%)`); else say(null, `14 acorns a stage from the fallen: ${perStage5(rows) ? perStage5(rows).toFixed(0) : 'not counted on this branch'}`);
+      say(null, 'fell at: ' + failed(rows)); perStage(rows); return rows;
     },
     async load() {
       const rows = await batch([1, 2].flatMap(seed => [{ load: true, seed }, { load: true, heavy: true, seed }]), 1), ms = heavy => median(rows.filter(r => r.heavy === heavy).map(r => r.ms)), animals = heavy => Math.max(...rows.filter(r => r.heavy === heavy).map(r => r.animals));

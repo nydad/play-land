@@ -661,7 +661,7 @@ function actTower(c,t) {
   t.targetId=e && (!pulse || !e.hidden || e.revealed)?e.id:null;
   if (!e) { t.beams.length=0; m.cooldown=0; return; }
   t.yaw=Math.atan2(e.x-t.x,e.z-t.z);
-  fire(c,t,b,e,t.fireT,swarm); t.fireT=0;
+  fire(c,t,b,e,t.fireT,swarm?.length ? swarm : null); t.fireT=0;
   m.cooldown=Math.max(-DT*b.rate*speed,m.cooldown)+1;
 }
 // ---- 3.4.0 짚 허수아비 (scarecrow): the rattle ----

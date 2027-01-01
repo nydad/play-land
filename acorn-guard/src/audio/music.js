@@ -307,12 +307,13 @@ export function createScore(synth) {
       synth.clear('music');
     }
   }
-  function duck() {
+  // level, hold: how far down and for how long (6.0.0 the valley before a horde: 55% until it bursts out).
+  function duck(level = 0.5, hold = 0.6) {
     const t = ctx.currentTime;
     const g = synth.duck.gain;
     g.cancelScheduledValues(t);
-    g.setTargetAtTime(0.5, t, 0.018);
-    g.setTargetAtTime(1, t + 0.6, 0.13);
+    g.setTargetAtTime(level, t, hold > 1 ? 0.25 : 0.018);
+    g.setTargetAtTime(1, t + hold, 0.13);
   }
   return { setMode, run, duck };
 }

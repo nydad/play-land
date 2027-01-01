@@ -112,7 +112,12 @@ export function makePointers(layer, project, place) {
       for (const p of s.plots) if (p.id === recommended) { targets.push({ x: p.x, y: 0.42, z: p.z, road: null }); break; }
     roadsInPlay(s, forecast, live);
     for (const b of map.burrows)
-      if (forecast.has(b.pathId) && s.openPaths.includes(b.pathId)) targets.push({ x: b.x, y: 0.6, z: b.z, road: b.pathId });
+      if (forecast.has(b.pathId) && s.openPaths.includes(b.pathId)) {
+        // dust (6.0.0): while a horde runs in its dust, its road's arrow points at the first ball and not at the empty burrow.
+        let lead = null;
+        if (s.run?.v6) for (const e of s.enemies) if (e.dusty && e.pathId === b.pathId && !(lead && lead.d >= e.d)) lead = e;
+        targets.push({ x: lead?.x ?? b.x, y: 0.6, z: lead?.z ?? b.z, road: b.pathId });
+      }
   }
   // box: the edge rectangle; inside(pos): whether a projected point counts as seen; taken: spots used by
   // the world pins (extended here).

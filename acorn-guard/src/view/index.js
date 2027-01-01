@@ -754,6 +754,7 @@ export function createView(canvas, options = {}) {
         const y = e.y + height + terrain.height(e.x, e.z);
         // 6.0.0 a small body of a new run is struck where it is drawn (view/crowd-lanes.js).
         const at = enemy && enemies.byId.has(e.id) ? enemies.shown(enemy) : e, hx = at === e ? e.x : e.x + at.x - enemy.x, hz = at === e ? e.z : e.z + at.z - enemy.z;
+        if (e.dust) { dust.stop(hx, terrain.height(e.x, e.z), hz); break; }   // (stopped by a ball of dust: no number, no flash)
         const group = e.dtype === 'blast' && blast &&
           (e.x-blast.x)**2+(e.z-blast.z)**2 <= (blast.r+(enemy?.size ?? 1.8))**2 ? blast : null;
         const def = ENEMIES[enemy?.enemy ?? enemy?.type];

@@ -415,7 +415,7 @@ export function scheduledGroups(c,authored,local,mod,lane,plan) {
     for (let i=0;i<count;i++) schedule.push({enemy:g.enemy,path:g.path,elite:!!g.elite,at:startAt+i*gap,
       origin:'scheduled',hpScale:g.hpScale,armor:g.armor,pace:g.pace,plated:isPlated(i,count,plated),g:gi,j:i,...(g.seat && {seat:g.seat}),...(g.horde && {horde:true})});
   });
-  if (c.v6) dustSchedule(c,groups,schedule,local);
+  if (c.v6) dustSchedule(c,groups,schedule,local,mod,lane);
   // Champions follow the saved plan (chosen after count expansion at preview), so retries match. v3.1.8: a late wave's crowns may wear an
   // affix or the 현상수배 ring (derived from the seed and the plan, surprise.js); the slot carries them only when set.
   const tags=crownTags(c,index,plan);

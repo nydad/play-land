@@ -79,9 +79,22 @@ const pentaBell = (s, root, n, k, at, gain, dur) => bell(s, hz(root + PENTA[(n +
 const climb = n => 67 + PENTA[n % 5] + 12 * Math.floor(n / 5);
 export const effects = {
   // ---- docs/V6.md section 12: a block a worker. Skeleton: the calls of audio/index.js stand, the voices are still silent ----
-  // dust: a ball of dust runs (k 0..1: how many of them), the dust falls off.
-  dustRun(s, k = 0) {},
-  dustOpen(s, k = 0) {},
+  // dust: the balls roll (a beat each call, every .3 s; k 0..1: how many of them): a soft tumbling drum and the scurry over the dirt.
+  dustRun(s, k = 0) {
+    for (let i = 0; i < 3; i++) s.tone(118 - 14 * i, 0.09, 0.03 + 0.045 * k, { to: 62, wave: 'triangle', at: i * 0.1 });
+    s.noise(520, 0.28, 0.04 + 0.06 * k, { to: 300, filter: 'lowpass', attack: 0.05, hold: 0.4 });
+    s.noise(3100, 0.05, 0.012 + 0.014 * k, { q: 1.4, at: 0.06 }); s.noise(2600, 0.05, 0.012 + 0.014 * k, { q: 1.4, at: 0.19 });
+  },
+  // A ball bursts (k: which of its horde, 0 the first): each one a step higher than the one before, so a horde goes pop, pop, pop up the scale.
+  dustOpen(s, k = 0) {
+    const f = hz(62 + PENTA[Math.min(4, k + (k > 1 ? 1 : 0))]);
+    s.tone(f * 1.6, 0.2, 0.2, { to: f * 0.5 }); pop(s, f * 2, 0.1);
+    s.noise(1700 + 260 * k, 0.24, 0.2, { to: 420, attack: 0.004 });
+    s.noise(4200, 0.16, 0.045, { to: 1500, at: 0.05, q: 0.8 });
+    bell(s, f * 4, 0.02, 0.035, 0.18);
+  },
+  // A mass of heavy bodies walks: one thud a beat (k 0..1: how many).
+  massStep(s, k = 0) { s.tone(84, 0.16, 0.05 + 0.06 * k, { to: 44, wave: 'triangle' }); s.noise(190, 0.14, 0.05 + 0.05 * k, { to: 110, filter: 'lowpass' }); },
   // hands: the first body held, the topple (k 0..1: of the ring), he is bowled over, a big pot, gnawing at the door (k 0..1: how near the bite), a save.
   holdOn(s, n = 0) {},
   topple(s, k = 0) {},

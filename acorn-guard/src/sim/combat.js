@@ -241,7 +241,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
       const plain=raw/eased, whole=Math.max(plain*table.floor,plain-e.armor*(1-p.armorPierce)*table.armor);
       if (Math.round(Math.min(hp,net)*10)>Math.round(Math.min(hp,whole)*10)) syn=e.bare>0?'flip':'sting';
     }
-    c.events.push({type:'hit',id:e.id,dmg,dtype:p.dtype,crit:p.crit,blocked:net<raw*(1-STATUS.blockMark),resist:affinity<=STATUS.resistMark,x:e.x,y:e.y,z:e.z,big:dmg>=50||p.crit,by:p.by,...(syn&&{syn}),...(soaked>0 && {ball:true}),...p.contact});
+    c.events.push({type:'hit',id:e.id,dmg,dtype:p.dtype,crit:p.crit,blocked:net<raw*(1-STATUS.blockMark),resist:affinity<=STATUS.resistMark,...(e.dusty && {dust:true}),x:e.x,y:e.y,z:e.z,big:dmg>=50||p.crit,by:p.by,...(syn&&{syn}),...(soaked>0 && {ball:true}),...p.contact});
     // 3.5.0 the first guarded hit on a 고라니 and the first hit a 청개구리 takes in the colour it wears tell the rule once (sim/guests.js tell). The
     // frog's colour is still the one this hit was priced by (learn comes after).
     if (m.guest) {
@@ -628,6 +628,7 @@ const DARK_REACH=ENEMIES.owl.ability.darkReach;
 // 3.4.0 홀씨 (owner: "초소 2종류 발굴해봐"): the puff is aimed at a flyer before anything on the ground, but never at the owl up in its high
 // hunt (a floating puff cannot chase it up there); a burst beside it still reaches it (areaHit), the one way a puff touches it.
 const skyward=e=>e.flying && !e.high, low=e=>!e.high;
+const inDust=e=>!!e.dusty;
 function actTower(c,t) {
   const m=towerMemory(c,t), b=m.base;
   if (t.stunned || t.disabled) { t.targetId=null; t.beams.length=0; return; }
@@ -651,10 +652,12 @@ function actTower(c,t) {
   const pulse=t.type==='fountain' && b.id!=='jet';
   const swarm=b.id==='queen' ? queenTargets(c,t,b) : null;
   // 3.4.0 the dandelion (an air-burst tower) looks for a flyer in reach first and only then at the ground (sky first).
-  const e=swarm ? swarm[0] : b.airBurst ? select(c,t,t.range,t.targetMode,true,0,skyward) ?? select(c,t,t.range,t.targetMode,true,b.minRange,low) :
+  const seen=swarm ? swarm[0] : b.airBurst ? select(c,t,t.range,t.targetMode,true,0,skyward) ?? select(c,t,t.range,t.targetMode,true,b.minRange,low) :
     // 6.0.0: a ground tower with a small share against flyers (AIR_SHARE) takes one only when nothing walks in its reach.
     b.airShare ? select(c,t,t.range,t.targetMode,false,b.minRange,false,null,pulse) ?? select(c,t,t.range,t.targetMode,true,b.minRange,low) :
     select(c,t,t.range,t.targetMode,b.air,b.minRange,false,null,pulse);
+  // 6.0.0: with nobody else in reach it shoots at the ball of dust. Nothing comes of it (dustGuard), but a tower never stands idle beside a horde.
+  const e=seen ?? (c.dust ? select(c,t,t.range,'first',false,b.minRange,inDust,null,true) : null);
   t.targetId=e && (!pulse || !e.hidden || e.revealed)?e.id:null;
   if (!e) { t.beams.length=0; m.cooldown=0; return; }
   t.yaw=Math.atan2(e.x-t.x,e.z-t.z);

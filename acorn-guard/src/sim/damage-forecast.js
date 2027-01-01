@@ -34,7 +34,9 @@ function traffic(c,index,mod,surge,champions) {
   // breaks out under the barn: digAt is the spot (Infinity for every other file) and breachAt the age at which it is gone from the road.
   // 3.8.0: on a 2부 board, the stage's dealt heads (liveBoard).
   const board=movingBoard(c) ? liveBoard(c,index) : c;
-  const files=groups.map(g=>{
+  const weight=new Map();   // 6.0.0 a horde's own health (sim/dust.js weighs its slots, not its group)
+  if (c.v6) for (const slot of schedule) if (slot.horde) weight.set(slot.g,slot.hpScale);
+  const files=groups.map((g,gi)=>{
     const a=ENEMIES[g.enemy], route=c.paths.get(g.path), tier=TIERS[tierOf(g.enemy,strengthOf(c.s))];
     // The armour of one body of this file, with its omen armour (a leader has none): `armor0` as it is, `armor1` in its plated variant.
     const wear=base=>base+(a.boss ? 0 : omenArmor(omen,g.enemy,base));
@@ -47,7 +49,7 @@ function traffic(c,index,mod,surge,champions) {
     return {type:g.enemy,route,animal:a,flying:a.traits.includes('flying'),shadow:tier.trait==='shadow',
       slots:[],speed:pace,...(c.v6 && g.horde && {from:dustFrom(c,g,route)}),digAt,breachAt:digAt<Infinity ? digAt/pace+a.ability.digTime : Infinity,cut:g.enemy==='worm' ? wormCut(c,index,0,mod) : Infinity,
       armor0:wear(a.armor),armor1:wear(a.armor+PLATED.armor),
-      hp:enemyHp(c,g.enemy,g.path,index,false,mod,g.hpScale),eliteHp:enemyHp(c,g.enemy,g.path,index,true,mod,g.hpScale)};
+      hp:enemyHp(c,g.enemy,g.path,index,false,mod,weight.get(gi) ?? g.hpScale),eliteHp:enemyHp(c,g.enemy,g.path,index,true,mod,weight.get(gi) ?? g.hpScale)};
   });
   // Shared runner spacing applies across files at the same mouth. Physical burrows also
   // release at most one body per tick. An ordinary queue can pass a waiting runner queue.

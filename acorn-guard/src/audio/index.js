@@ -50,7 +50,7 @@ const LIMITS = {
   barnNear: [1, 1], barnBite: [1, 0.4], card: [2, 0.3], cardThump: [1, 0.25], cardKick: [1, 0.4],
   // docs/V6.md section 12: a block a worker.
   // dust
-  dustRun: [1, 0.5], dustOpen: [2, 0.25],
+  dustRun: [1, 0.3], dustOpen: [3, 0.4], massStep: [1, 0.5],
   // hands
   holdOn: [2, 0.12], topple: [1, 0.4], bowledOver: [1, 0.5], potBig: [1, 0.4], gnaw: [1, 0.2], doorSaved: [1, 0.3],
   // combine
@@ -317,6 +317,8 @@ export function createAudio() {
       if (music && (e.type === 'ult' || e.type === 'chapterClear' ||
           (e.type === 'spawn' && e.boss) ||
           (e.type === 'bossAbility' && (e.ability === 'roar' || e.ability === 'enrage')))) score.duck();
+      // dust: the music holds its breath in the seconds before a horde.
+      if (music && e.type === 'hordeWarn' && e.in > 1 && state.run?.v6) score.duck(0.55, e.in);
       if (!sound) continue;
       switch (e.type) {
         case 'reset':
@@ -464,7 +466,7 @@ export function createAudio() {
         case 'bossThud': play('bossThud', null, 6); break;
         case 'awakening': if (!e.form) play('awakening', null, 7, e.tier); break;
         // dust
-        case 'dustOpen': play('dustOpen', e, 5, Math.min(1, e.n / 60)); break;
+        case 'dustOpen': play('dustOpen', e, 5, Math.min(3, e.k ?? 0)); break;
         // hands
         case 'holdStart': play('holdOn', e, 5, 0); break;
         case 'holdEnd': play(e.over ? 'bowledOver' : 'topple', e, 6, e.late ?? 0); break;
@@ -592,13 +594,16 @@ export function createAudio() {
     }
     // docs/V6.md section 12: what goes on and on (none of it in an old run).
     if (state.run?.v6 && !REST.has(state.phase)) {
-      let dusty = 0, at = null, gnaw = null;
+      let dusty = 0, at = null, gnaw = null, mass = 0, near = null;
       for (const e of state.enemies || EMPTY) {
         if (e.dusty) { dusty++; at ??= e; }
+        // (A mass of heavy bodies: a thud a beat, where its first one walks.)
+        else if (e.mass && !e.flying && e.type !== 'ant' && e.type !== 'mouse') { mass++; if (!near || e.d > near.d) near = e; }
         if (e.gnaw !== undefined && !(gnaw && gnaw.gnaw <= e.gnaw)) gnaw = e;
       }
       // dust
-      if (dusty) play('dustRun', at, 1, Math.min(1, dusty / 60));
+      if (dusty) play('dustRun', at, 2, Math.min(1, dusty / 60));
+      if (mass > 2) play('massStep', near, 1, Math.min(1, mass / 20));
       // hands
       if (gnaw) play('gnaw', gnaw, 4, 1 - gnaw.gnaw);
     }

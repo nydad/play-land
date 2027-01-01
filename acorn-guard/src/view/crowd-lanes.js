@@ -9,7 +9,16 @@ export const MARCH = Object.freeze({
   mouse: Object.freeze({ half: 1.1, ahead: 0.5, art: 1.12, size: 0.1, hop: 0.16 }),
   ant: Object.freeze({ half: 1.05, ahead: 0.36, art: 1.27, size: 0.1, hop: 0.19 }),
   soldierAnt: Object.freeze({ half: 0.8, ahead: 0.2, art: 1.2, size: 0.06, hop: 0.19 }),
+  // The heavy bodies of a wave-5 mass (data/v6/waves.js EXAM): only a body that came in a mass (e.mass, sim/dust.js) walks so; their files look as ever.
+  weasel: Object.freeze({ half: 1, ahead: 0.5, art: 1.3, size: 0.06, hop: 0.14, mass: true }),
+  crow: Object.freeze({ half: 1.9, ahead: 0.8, art: 1.3, size: 0.08, hop: 0, mass: true }),
+  hedgehog: Object.freeze({ half: 0.85, ahead: 0.4, art: 1.3, size: 0.06, hop: 0.08, mass: true }),
+  snail: Object.freeze({ half: 0.85, ahead: 0.35, art: 1.3, size: 0.06, hop: 0, mass: true }),
+  mole: Object.freeze({ half: 0.85, ahead: 0.35, art: 1.3, size: 0.06, hop: 0, mass: true }),
+  beetle: Object.freeze({ half: 0.7, ahead: 0.35, art: 1.35, size: 0.04, hop: 0, mass: true }),
 });
+// How body e marches, or undefined: one of the small kinds, or a heavy one that came in a mass.
+export const marchOf = e => { const m = MARCH[e.type]; return m && (!m.mass || e.mass) ? m : undefined; };
 // Out of the burrow's mouth over EASE m; round a corner over TURN m to each side of it; through the barn's door over DOOR m.
 export const EASE = 2.2, TURN = 1, DOOR = 2;
 // The golden sequence (and two more like it): successive ids sit far from each other across the road, so a horde spreads evenly and not by chance.
@@ -25,7 +34,7 @@ export const sizeOf = (type, id) => { const m = MARCH[type]; return m ? 1 + m.si
 export const glance = (id, yaw, t) => 0.22 * Math.sin(t * 3.1 + part(id, 0.7548776662) * 6.28) - (0.5 + 0.3 * laneOf(id)) * Math.sin(yaw);
 // Where body e is drawn: out.x, out.z (metres) and out.yaw. route: its road (sim/world.js segments), or nothing (then only its own heading counts).
 export function marchAt(e, route, out) {
-  const m = MARCH[e.type], list = route?.segments;
+  const m = marchOf(e), list = route?.segments;
   out.x = e.x; out.z = e.z; out.yaw = e.yaw;
   if (!m) return out;
   let nx = Math.cos(e.yaw), nz = -Math.sin(e.yaw), door = 1;

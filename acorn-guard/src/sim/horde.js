@@ -13,7 +13,9 @@ export function hordesStart(c,wave,groups) {
     if (g.horde) (c.s.hordes??=[]).push({id:wave+':'+i,wave,pathId:g.path,enemy:g.enemy,count:g.count,in:g.delay,state:'waiting',spawned:0,alive:0,killed:0,leaked:0});
   });
 }
-export function hordesReset(c) { if (c.s.hordes) c.s.hordes.length=0; c.sweep=null; }
+export function hordesReset(c) { if (c.s.hordes) c.s.hordes.length=0; c.sweep=null; c.hordeMem=null; }
+// What only `hordeSwept` tells, kept off the live list: how far along its road the horde came (`far`, 0-1) and its falls of the last sweepWindow s.
+const memoryOf=(c,h)=>{ const all=c.hordeMem??=new Map(); let row=all.get(h.id); if (!row) all.set(h.id,row={far:0,rows:[],n:0,burst:0}); return row; };
 // Every spawner tick of a wave that is sending animals: the clock to the first body and the warning.
 export function hordesTick(c,wave,elapsed,groups) {
   for (const h of c.s.hordes) {
@@ -35,12 +37,21 @@ export function hordeLost(c,e,m,fell) {
   const h=m.horde;
   if (!h) return;
   h.alive--;
-  if (fell) { h.killed++; h.firstT??=c.s.t; } else h.leaked++;
+  const mem=memoryOf(c,h);
+  mem.far=Math.max(mem.far,fell ? Math.min(1,e.d/m.route.length) : 1);
+  if (fell) {
+    h.killed++; h.firstT??=c.s.t;
+    const span=Math.round(c.v6.horde.sweepWindow/DT), last=mem.rows.at(-1);
+    if (last?.tick===c.tick) last.n++; else mem.rows.push({tick:c.tick,n:1});
+    mem.n++;
+    while (c.tick-mem.rows[0].tick>span) mem.n-=mem.rows.shift().n;
+    mem.burst=Math.max(mem.burst,mem.n);
+  } else h.leaked++;
   if (h.alive || h.spawned<h.count) return;
   h.state='over';
   const clean=h.killed>=h.count*c.v6.horde.sweepShare;
   c.emit('hordeSwept',{id:h.id,wave:h.wave,pathId:h.pathId,enemy:h.enemy,count:h.count,killed:h.killed,leaked:h.leaked,
-    time:h.firstT===undefined ? 0 : c.s.t-h.firstT,clean,x:e.x,z:e.z});
+    time:h.firstT===undefined ? 0 : c.s.t-h.firstT,far:mem.far,burst:mem.burst,clean,x:e.x,z:e.z});
   if (clean) sweptClean(c,h);
 }
 // The kills of the last HORDE.sweepWindow s are one sweep; passing a tier says so once until the sweep runs dry.

@@ -1,20 +1,100 @@
-// 6.0.0 흙먼지 떼 (data/v6/dust.js DUST; owner: THREAT; docs/V6.md section 12). Skeleton: every call site stands, every answer is the neutral one.
-// Every call is made only in a flagged run (c.v6), may read c.v6.dust (null: answer as here) and never draws from c.rng. Nothing here is saved.
-// A dusty body: e.hidden and e.dusty are both true. `hidden` keeps every aim, card and awakening off it; `dusty` names the exceptions.
+// 6.0.0 흙먼지 떼 (data/v6/dust.js DUST; owner: THREAT; docs/V6.md sections 12 and 13). The valley before a horde, the ball it runs in, and its weight.
+// Every call is made only in a flagged run (c.v6), reads c.v6.dust (null: the neutral answer) and never draws from c.rng. Nothing here is saved.
+// A dusty body: e.hidden is true and e.dusty says which ball of its horde it is in (1 the first; false once it is out, absent on everybody else). `hidden` keeps every aim, card and awakening off it; `dusty` names the exceptions.
+// What a horde keeps while it runs (gone with the wave): c.dust, its id -> { size (bodies a ball), balls: [{ at (metres its head has run), tick, n (bodies out
+// so far), bodies, open }] }. A body knows its ball (m.ballK) and its place behind the ball's head (m.inBall, metres).
+import { DT } from '../data/constants.js';
+import { ENEMIES, platedWeight } from '../data/enemies.js';
+import { enemyHp } from './enemies.js';
+import { groupCount, firstGlobal } from './waves.js';
+import { dist2 } from './world.js';
 
-// waves.js scheduledGroups: the slots of the wave's own groups, before the crowns are laid on them. The hush moves `at`, the weight sets `hpScale` of the
-// horde's slots. `local` is the wave's place in its stage (0..5). The forecast, the damage price and the live spawner all read this one list.
-export function dustSchedule(c, groups, schedule, local) {}
+const at = (list, stage) => list[Math.min(list.length, Math.max(1, stage)) - 1];
+const small = (w, type) => w.kinds.includes(type);
+
+// waves.js scheduledGroups: the slots of the wave's own groups, before the crowns are laid on them. The forecast, the damage price and the live spawner all read
+// this one list. The weight sets `hpScale` of the horde's slots; the hush moves whoever would leave a burrow in the seconds before a horde behind the
+// last horde of the wave, in the same order and as far apart as before (nobody is lost). `local` is the wave's place in its stage (0..5).
+export function dustSchedule(c, groups, schedule, local, mod = null, lane = null) {
+  const rule = c.v6.dust, rows = groups.filter(g => g.horde);
+  if (!rule || !rows.length) return;
+  weigh(c, rule.weight, groups, schedule, rows, firstGlobal(c) + local, mod, lane);
+  const end = Math.max(...rows.map(g => g.delay + g.count * g.interval));
+  for (const g of [...rows].sort((a, b) => a.delay - b.delay)) for (const slot of schedule) {
+    if (slot.horde || ENEMIES[slot.enemy].boss || slot.at < g.delay - rule.hush || slot.at >= g.delay) continue;
+    slot.at = end + (slot.at - (g.delay - rule.hush));
+  }
+}
+function weigh(c, w, groups, schedule, rows, index, mod, lane) {
+  const stage = c.s.chapter;
+  if (!w || stage < w.from) return;
+  let wave = 0;
+  for (const g of groups) if (!g.horde && !g.visitor && ENEMIES[g.enemy] && !ENEMIES[g.enemy].boss)
+    wave += platedWeight(g, groupCount(c, g, mod, stage, lane)) * enemyHp(c, g.enemy, g.path, index, g.elite, mod, g.hpScale);
+  if (!(wave > 0)) return;
+  const heavy = rows.filter(g => !small(w, g.enemy)).length;
+  for (const g of rows) {
+    const little = small(w, g.enemy), share = at(little ? w.small : w.big, stage) / (little ? 1 : heavy);
+    const want = share * wave / (g.count * enemyHp(c, g.enemy, g.path, index, false, mod, 1)), scale = little ? Math.max(g.hpScale ?? 1, want) : want || (g.hpScale ?? 1);
+    const gi = groups.indexOf(g);
+    for (const slot of schedule) if (slot.g === gi) slot.hpScale = scale;
+  }
+}
+const ballsOf = (rule, n) => Math.max(1, Math.round(n / rule.ball)), sizeOf = (rule, n) => Math.ceil(n / ballsOf(rule, n));
+// Where ball k of a horde opens, metres of its road: the share of the road (data until), each ball a step before the one ahead of it.
+const opensAt = (rule, route, k) => Math.max(0, rule.until * route.length - k * rule.step);
 // damage-forecast.js: the metres of this road a file of group g walks before anything can hurt it.
-export const dustFrom = (c, g, route) => 0;
+export const dustFrom = (c, g, route) => {
+  const rule = c.v6.dust;
+  return rule && rule.kinds.includes(g.enemy) ? opensAt(rule, route, (ballsOf(rule, g.count) - 1) / 2) : 0;
+};
 // horde.js hordeSpawned, each body of a horde as it leaves the burrow (c.mob.get(e).horde is set). Sets e.mass, and e.hidden and e.dusty on a dusty one.
 // true: it runs in dust, and the horde's `hordeStart` says dust: true.
-export function dustSpawn(c, e) { return false; }
-// enemies.js moveEnemies: the pace of body e for this tick, after every rule but the slows. Also where the road and the water settle it.
-export const dustPace = (c, e, m, route, nominal) => nominal;
-// The dust falls off e: by 'road' | 'hold' | 'pot' | 'log' | 'water'. Called for a dusty body only. HANDS and combat.js call it too.
-export function settle(c, e, by) {}
+export function dustSpawn(c, e) {
+  const rule = c.v6.dust;
+  if (!rule) return false;
+  e.mass = true;
+  if (!rule.kinds.includes(e.type)) return false;
+  const m = c.mob.get(e), h = m.horde, all = c.dust ??= new Map();
+  let own = all.get(h.id);
+  if (!own) all.set(h.id, own = { size: sizeOf(rule, h.count), balls: [] });
+  let ball = own.balls.at(-1);
+  if (!ball || ball.n >= own.size) own.balls.push(ball = { at: 0, tick: c.tick, n: 0, bodies: [], open: false });
+  // Its place behind the head, metres: the first one out of a ball runs at its front.
+  m.ballK = own.balls.length - 1; m.inBall = rule.each * ball.n++;
+  // Its ball has burst already (somebody put a pot at the burrow's mouth): it comes out bare.
+  if (ball.open) return true;
+  ball.bodies.push(e);
+  e.hidden = true; e.dusty = m.ballK + 1;   // (which ball, from 1: the view draws one cloud a ball)
+  return true;
+}
+// enemies.js moveEnemies: the pace of body e for this tick, after every rule but the slows. Also where the road, the water and a puddle of honey settle it.
+export function dustPace(c, e, m, route, nominal) {
+  if (!e.dusty) return nominal;
+  const rule = c.v6.dust, h = m.horde, own = c.dust?.get(h?.id), ball = own?.balls[m.ballK];
+  if (!ball) { e.dusty = e.hidden = false; return nominal; }
+  if (rule.water && (e.wet > 0 || e.frozen)) { settle(c, e, 'water'); return nominal; }
+  const pools = c.s.pools;
+  for (let i = 0; i < pools.length; i++) if (dist2(e, pools[i]) <= pools[i].r ** 2) { settle(c, e, 'pot'); return nominal; }
+  const open = opensAt(rule, route, m.ballK);
+  if (e.d >= open - m.inBall - 1e-6) { settle(c, e, 'road'); return nominal; }
+  // The head of the ball moves once a tick, by the pace of the first of its bodies that is asked.
+  const run = Math.min(rule.cap, nominal * rule.mul);
+  if (ball.tick !== c.tick) { ball.tick = c.tick; ball.at = Math.min(open, ball.at + DT * run * (ball === own.balls.at(-1) && ball.n < own.size && h.spawned < h.count ? rule.gather : 1)); }
+  return Math.max(0, Math.min(run * rule.chase, (ball.at - m.inBall - e.d) / DT));
+}
+// The dust falls off e: by 'road' | 'hold' | 'pot' | 'log' | 'water'. Called for a dusty body only. HANDS and combat.js call it too. Whoever of a ball is
+// touched, the whole ball bursts: one `dustOpen` says how many came out, where (their middle) and `k`, which ball of its horde it was (0 the first).
+export function settle(c, e, by) {
+  if (!e.dusty) return;
+  const m = c.mob.get(e), ball = c.dust?.get(m?.horde?.id)?.balls[m.ballK];
+  if (!ball) { e.dusty = e.hidden = false; return; }
+  let n = 0, x = 0, z = 0;
+  for (const o of ball.bodies) if (o.dusty) { o.dusty = o.hidden = false; if (o.hp > 0) { n++; x += o.x; z += o.z; } }
+  ball.bodies.length = 0; ball.open = true;
+  if (n) c.emit('dustOpen', { id: m.horde.id, by, n, k: m.ballK, x: x / n, z: z / n });
+}
 // combat.js hit: what a dusty body takes of any hit.
-export const dustGuard = (c, e) => 1;
+export const dustGuard = (c, e) => c.v6.dust?.guard ?? 1;
 // A restore, a stage's start and a wave that starts on an empty field (docs/V6.md section 12, 비우기).
-export function dustReset(c) {}
+export function dustReset(c) { c.dust = null; }

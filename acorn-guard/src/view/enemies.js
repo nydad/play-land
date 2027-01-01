@@ -10,7 +10,7 @@ import { armourCut, shredLevel, groundedLift } from './status-cues.js';
 import { LeakRunners } from './leak-runners.js';
 import { mergeAt } from '../sim/world.js';
 import { SOIL, SNOW, sacColor } from './guest-looks.js';
-import { MARCH, glance, marchAt, shadeOf, sizeOf, throwOf } from './crowd-lanes.js';
+import { glance, marchAt, marchOf, shadeOf, sizeOf, throwOf } from './crowd-lanes.js';
 // 3.6.0 겨울 황금 두꺼비: a slick toad's gold ground ring (m) and the period of the glint on its back (s).
 const SLICK_RING = 0.9, SLICK_GLINT = 0.6;
 
@@ -164,7 +164,7 @@ export function bearSits(s) {
 }
 const quarterTurn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
 // v2.1 leaf trap pop: a popped animal hops this long (seconds, view only).
-const HOP_TIME = 0.45;
+const HOP_TIME = 0.45, TUMBLE = 0.6;
 // 3.6.0 손맛 한 방: a held fall (kill's `held`) stands at most this many seconds before it falls on its own (its fall was lost with the log's playback).
 export const HELD_MAX = 1.5;
 // 3.8.0 봄숲: a gear stage's finale (data/bars.js leavesGear: act 1's 수달 대장) does not fall. It sits up at once (`sit` s), six acorns arc to it
@@ -239,6 +239,7 @@ export class Enemies {
     this.tick = 0;
     this.shells = new Map();
     this.hops = new Map();
+    this.tumbles = new Map();
     // 3.6.0 손맛 한 방: a body the thrown log's burst or its roll pushed back while the log is still in the air is drawn this many metres ahead along its
     // way, where it stood, until its push plays (view/hand-feel.js; the view deletes it).
     this.pushed = new Map();
@@ -294,6 +295,7 @@ export class Enemies {
     this.layers.clear();
     this.shells.clear();
     this.hops.clear();
+    this.tumbles.clear();
     this.pushed.clear();
     this.sprays.clear();
     this.sacs.clear();
@@ -324,7 +326,7 @@ export class Enemies {
   // 6.0.0 where body e is drawn (its lane, without the shove of a hit): { x, z, yaw }, one shared answer. Every other animal stands where the sim has it.
   shown(e) {
     const at = this.seen;
-    if (this.marching && MARCH[e.type]) return marchAt(e, this.routes?.get(e.pathId), at);
+    if (this.marching && marchOf(e)) return marchAt(e, this.routes?.get(e.pathId), at);
     at.x = e.x; at.z = e.z; at.yaw = e.yaw;
     return at;
   }
@@ -333,15 +335,16 @@ export class Enemies {
     if (!this.marching) return null;
     let best = null, d = 0.36;
     for (const map of [this.byId, this.last]) for (const e of map.values()) {
-      if (!MARCH[e.type]) continue;
+      if (!marchOf(e)) continue;
       const dd = (e.x - x) ** 2 + (e.z - z) ** 2;
       if (dd < d) { d = dd; best = e; }
     }
     return best && this.shown(best);
   }
   // How big a small animal is drawn: in a new run its own size, smaller than the old one so a horde shows its faces.
-  art(type, boss, id) {
-    return this.marching && !boss && MARCH[type] ? MARCH[type].art * sizeOf(type, id) : artScale(type, boss);
+  art(type, boss, id, mass = false) {
+    const march = this.marching && !boss ? marchOf({ type, mass }) : undefined;
+    return march ? march.art * sizeOf(type, id) : artScale(type, boss);
   }
   hit(id) {
     this.hits.set(id, this.hitClock);
@@ -352,6 +355,19 @@ export class Enemies {
     for (const id of ids ?? []) this.hops.set(id, this.clock);
   }
   // How far into its hop an animal is, 0..1 (null when it is not hopping).
+  // 6.0.0 they come tumbling out of a burst ball of dust (view/dust.js): a hop each, thrown wide across the road and back into their lanes over TUMBLE s.
+  tumble(ids) {
+    if (!(this.feel.motion > 0.6)) return;
+    this.hop(ids);
+    for (const id of ids) this.tumbles.set(id, this.clock);
+  }
+  tumbled(id) {
+    const start = this.tumbles.get(id);
+    if (start === undefined) return 1;
+    const u = (this.clock - start) / (TUMBLE * (0.75 + 0.5 * (id * 0.618034 % 1)));
+    if (!(u < 1)) { this.tumbles.delete(id); return 1; }
+    return 0.62 + 0.38 * u + 1.1 * Math.sin(Math.PI * u ** 0.6);
+  }
   hopPhase(id) {
     const start = this.hops.get(id);
     if (start === undefined) return null;
@@ -561,7 +577,7 @@ export class Enemies {
     const type = e.enemy ?? e.type;
     if (e.boss) return (ENEMIES[type]?.size ?? 1.4) * 2 * artScale(type, true);
     const shape = this.model(e.type === type ? variant(e) : type);
-    return shape.height * this.art(type, false, e.id) * (e.elite ? 1.35 : 1);
+    return shape.height * this.art(type, false, e.id, e.mass) * (e.elite ? 1.35 : 1);
   }
   model(type, ghost = false) {
     const key = ghost ? 'moleGhost' : type;
@@ -738,9 +754,11 @@ export class Enemies {
       this.sphere.center.set(e.x, e.y + 0.7, e.z);
       this.sphere.radius = boss ? 5 : Math.max(2.2, e.size * 3.5);
       if (!boss && !this.frustum.intersectsSphere(this.sphere)) continue;
+      // 6.0.0 a ball of dust (view/dust.js): one in four shows, close to the road's middle, smaller and bobbing half out of the cloud: ears and tails say who is coming.
+      if (e.dusty && e.id % 4) continue;
       const ground = this.terrain.height(e.x, e.z),
         hp = e.hp / e.maxHp;
-      const size = this.art(e.type, boss, e.id), march = this.marching && !boss ? MARCH[e.type] : undefined;
+      const size = this.art(e.type, boss, e.id, e.mass) * (e.dusty ? 0.8 : 1), march = this.marching && !boss ? marchOf(e) : undefined;
       const hitStart = this.hits.get(e.id);
       const hitAge = hitStart === undefined ? 99 : this.hitClock - hitStart;
       const k = Math.max(0, 1 - hitAge / FEEL.squashTime);
@@ -754,8 +772,10 @@ export class Enemies {
       const at = march ? marchAt(e, this.routes?.get(e.pathId), this.at) : null, heading = at ? at.yaw : e.yaw, yaw = at ? heading + glance(e.id, heading, t) * this.feel.motion : e.yaw;
       const x = at ? at.x + offset * e.hitX / norm + push*Math.sin(heading) : e.x + offset * e.hitX / norm + lateral*Math.cos(e.yaw) + (along + push)*Math.sin(e.yaw);
       const z = at ? at.z + offset * e.hitZ / norm + push*Math.cos(heading) : e.z + offset * e.hitZ / norm - lateral*Math.sin(e.yaw) + (along + push)*Math.cos(e.yaw);
+      if (at && !e.dusty && this.tumbles.size) { const k = this.tumbled(e.id); at.x = e.x + k * (at.x - e.x); at.z = e.z + k * (at.z - e.z); }
+      if (e.dusty && at) { at.x = e.x + 0.62 * (at.x - e.x); at.z = e.z + 0.62 * (at.z - e.z); }
       // (The shadows of a crowd lay over each other into one dark pool: a marcher's is small and light.)
-      this.fx.mark(x, ground + 0.037, z, e.size * size * (march ? 0.86 : 1.2), 0x33213c, e.flying ? 0.31 : march ? 0.36 : 0.53, 0);
+      if (!e.dusty) this.fx.mark(x, ground + 0.037, z, e.size * size * (march ? 0.86 : 1.2), 0x33213c, e.flying ? 0.31 : march ? 0.36 : 0.53, 0);
       // 3.7.0 제비: the shadow darkens and grows through the warning, so a player sees where the bird will skim the road.
       if (e.dipWarn === true || e.dipped === true) {
         const w = dipWarnOf(e);
@@ -771,13 +791,13 @@ export class Enemies {
         this.boss(e, dt, t, ground, hp, hitAge, x, z);
         continue;
       }
-      const phase = ant || march ? e.d*(6.5+.6*Math.sin(e.id))+e.id*2.39996 : e.d*5.9+e.id*1.73,
+      const phase = e.dusty ? e.d * 2.1 + e.id * 2.39996 : ant || march ? e.d*(6.5+.6*Math.sin(e.id))+e.id*2.39996 : e.d*5.9+e.id*1.73,
         walk = Math.sin(phase),
         // 3.7.0 제비: a dipping swallow is a ground body to the sim but still beats its wings.
         fly = e.flying || e.dipped === true;
       const hare = e.type === 'hare', skunk = e.type === 'skunk', bat = e.type === 'bat';
       // 3.5.0: the worm crawls and the deer and the frog bound in their own gaits (below): no walking hop.
-      const hop = march ? march.hop : e.type === 'toad' ? 0.38 : ant ? 0.19 : e.type === 'worm' || e.type === 'waterDeer' || e.type === 'treeFrog' ? 0 : 0.067;
+      const hop = e.dusty ? 1.6 : march ? march.hop : e.type === 'toad' ? 0.38 : ant ? 0.19 : e.type === 'worm' || e.type === 'waterDeer' || e.type === 'treeFrog' ? 0 : 0.067;
       const sticky = this.honeyed(e);
       const rushing = e.rush === true && e.type !== 'toad';
       // Honey drags the feet: a lower hop and a slight squat (§20.16).
@@ -788,7 +808,7 @@ export class Enemies {
       const base = lift >= 0 ? ground + GROUNDED.y + (flyingHeight(FLIGHT.height, e.id, t) - GROUNDED.y) * lift :
         gliding || hare ? ground + e.y : fly ? ground + Math.min(1,e.spawnT / .45) * flyingHeight(e.y, e.id, t) - (sticky ? 0.25 : 0) :
         // 3.6.0 a slick toad's leap is the sim's arc (e.y), without the walking hop.
-        e.slick === true && e.y > 0 ? ground + e.y : ground + Math.abs(walk) * hop * (sticky ? 0.35 : 1);
+        e.slick === true && e.y > 0 ? ground + e.y : ground + (e.dusty ? 0.25 : 0) + Math.abs(walk) * hop * (sticky ? 0.35 : 1);
       // v2.1 enrage (붉은): a hurt red animal runs faster, wears the rush red and throbs.
       const angry = e.angry === true;
       // v3.1.6 그림자: a blurred body shimmers pale violet (tint 8) and cannot be aimed at.
@@ -904,7 +924,7 @@ export class Enemies {
         this.marks.elite(e, x, z, ground, top, scale, t, e.wanted === true ? this.escapeLeft(e) : 0);
       // Champions always show their (thicker) bar so the threat reads before the first hit.
       const barY = top + (e.elite ? 0.42 * scale + 0.06 : 0.24);
-      if (hp < 1 || e.elite) this.bar(x, barY, z, Math.max(0.86, e.size * size * 1.35) * (e.elite ? 1.18 : 1), hp, e.elite, march ? 0.7 : 1.7);
+      if ((hp < 1 || e.elite) && !e.dusty) this.bar(x, barY, z, Math.max(0.86, e.size * size * 1.35) * (e.elite ? 1.18 : 1), hp, e.elite, march ? 0.7 : 1.7);
       const visibleBody = !under || e.revealed;
       // Bosses never rush (they returned above). A long leaking column shows a capped number of marks.
       // The sim flags the telegraph (`rushWarn`, D5); the route distance is the fallback.
@@ -962,6 +982,7 @@ export class Enemies {
     for (const id of this.staggered.keys()) if (this.staggered.get(id) <= this.clock) this.staggered.delete(id);
     for (const id of this.sticky.keys()) if (this.sticky.get(id) <= this.clock) this.sticky.delete(id);
     for (const id of this.hops.keys()) if (this.clock - this.hops.get(id) >= HOP_TIME) this.hops.delete(id);
+    for (const id of this.tumbles.keys()) if (this.clock - this.tumbles.get(id) >= 2 * TUMBLE) this.tumbles.delete(id);
     for (const id of this.sprays.keys()) if (this.clock - this.sprays.get(id) >= 1) this.sprays.delete(id);
     for (const id of this.sacs.keys()) if (!this.byId.has(id)) this.sacs.delete(id);
     this.updateDead(dt, s.phase === 'victory' ? this.fx.festivalAge : t, s);
@@ -991,7 +1012,7 @@ export class Enemies {
   leak(e, s, spawn) {
     const old = this.find(e.id) ?? spawn;
     const boss = e.type === 'bossLeak';
-    const scale = this.art(e.enemy, boss, e.id) * (old?.elite ? 1.35 : 1);
+    const scale = this.art(e.enemy, boss, e.id, old?.mass) * (old?.elite ? 1.35 : 1);
     const flying = old?.flying ?? ENEMIES[e.enemy]?.traits.includes('flying');
     const y = old?.y ?? FLIGHT.height;
     const altitude = flying ? (boss ? y : flyingHeight(y, e.id, s.t)) : 0;
@@ -1030,7 +1051,7 @@ export class Enemies {
     d.y = e.y + this.terrain.height(e.x, e.z);
     d.z = e.z;
     d.yaw = old?.yaw ?? 0;
-    if (this.marching && !e.boss && old && MARCH[e.enemy]) {
+    if (this.marching && !e.boss && old && marchOf(old)) {
       // 6.0.0 it falls where it was drawn.
       const at = this.shown(old);
       d.x += at.x - old.x; d.z += at.z - old.z; d.yaw = at.yaw;
@@ -1039,8 +1060,8 @@ export class Enemies {
       d.x += lane*Math.cos(d.yaw);
       d.z -= lane*Math.sin(d.yaw);
     }
-    d.scale = this.art(e.enemy, e.boss, e.id) * (e.elite ? 1.35 : 1);
-    d.shade = this.marching && !e.boss && MARCH[e.enemy] ? shadeOf(e.id) : 0xffffff;
+    d.scale = this.art(e.enemy, e.boss, e.id, old?.mass) * (e.elite ? 1.35 : 1);
+    d.shade = this.marching && !e.boss && old && marchOf(old) ? shadeOf(e.id) : 0xffffff;
     d.age = wait ? -wait : 0;
     d.big = !!(e.elite || e.boss || (ENEMIES[e.enemy]?.size ?? 0) >= 0.75);
     d.boss = e.boss;

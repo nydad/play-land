@@ -1141,7 +1141,7 @@ export function startHoney(c,cmd) {
   const refund=c.v6 ? potRefund(c,victims.length) : 0;
   if (refund>0) h.honeyCd=Math.min(h.honeyCd,refund);
   // effective: a boss affected or at least three animals slowed (D11 measurement).
-  c.emit('honey',{x,z,r,hits:victims.length,...(c.v6 && {n:victims.length}),boss,effective:boss || victims.length>=3,...(dazed && {dazed}),...(refund>0 && {refund})});
+  c.emit('honey',{x,z,r,hits:victims.length,...(c.v6?.hands && {n:victims.length}),boss,effective:boss || victims.length>=3,...(dazed && {dazed}),...(refund>0 && {refund})});
 }
 // The puddle keeps slowing animals that walk in: while inside and HONEY.linger s after.
 // 3.7.0 깃털 어깨받이 (data/gear.js): while the hero wears it, a flyer (not a leader, nor the glider or the hare, which land by themselves) over

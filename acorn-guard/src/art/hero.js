@@ -334,6 +334,7 @@ const STAGE_PARTS=[[],['scarfRed','scarfRedTail','medal'],['plate','crest'],['ca
   ['acornJewel','halo','aura']];
 const LAST_STAGE=STAGE_PARTS.length-1;
 const HIDDEN=[...STAGE_PARTS.flat(),'muffL','muffR','snowCap','tipGlow','featherPad','bootL','bootR','acornPin','basket','pinwheel'];
+const mix=(a,b,k)=>a+(b-a)*k;
 export function makeHero(){
   const {root,parts}=instance('hero',buildHero);
   const {body,head,tail,tailPlume:plume,tailTip:tip,scarf}=parts;
@@ -383,14 +384,14 @@ export function makeHero(){
     body.rotation.x=.30*dig; body.position.x=.018*shiver; body.position.z=-.05*dig-.04*strain;
     parts.legL.rotation.z=.34*dig; parts.legR.rotation.z=-.34*dig;
     if(dig>0) {
-      const lerp=(a,b)=>a+(b-a)*dig, heave=.05*Math.sin(clock*7);
-      body.position.y=lerp(body.position.y,-.035+.012*heave);
+      const heave=.05*Math.sin(clock*7);
+      body.position.y=mix(body.position.y,-.035+.012*heave,dig);
       body.rotation.z+=.03*shiver;
-      head.rotation.x=lerp(head.rotation.x,-.20+.10*strain); head.rotation.z=.05*shiver;
-      parts.legL.rotation.x=lerp(parts.legL.rotation.x,-.42); parts.legR.rotation.x=lerp(parts.legR.rotation.x,.40);
-      parts.armL.rotation.x=lerp(parts.armL.rotation.x,-1.62+heave+.08*shiver); parts.armR.rotation.x=lerp(parts.armR.rotation.x,-1.62-heave-.08*shiver);
-      parts.armL.rotation.z=lerp(parts.armL.rotation.z,.30); parts.armR.rotation.z=lerp(parts.armR.rotation.z,-.30);
-      tail.rotation.x=lerp(tail.rotation.x,-.22+.05*shiver); plume.rotation.z+=.06*shiver;
+      head.rotation.x=mix(head.rotation.x,-.20+.10*strain,dig); head.rotation.z=.05*shiver;
+      parts.legL.rotation.x=mix(parts.legL.rotation.x,-.42,dig); parts.legR.rotation.x=mix(parts.legR.rotation.x,.40,dig);
+      parts.armL.rotation.x=mix(parts.armL.rotation.x,-1.62+heave+.08*shiver,dig); parts.armR.rotation.x=mix(parts.armR.rotation.x,-1.62-heave-.08*shiver,dig);
+      parts.armL.rotation.z=mix(parts.armL.rotation.z,.30,dig); parts.armR.rotation.z=mix(parts.armR.rotation.z,-.30,dig);
+      tail.rotation.x=mix(tail.rotation.x,-.22+.05*shiver,dig); plume.rotation.z+=.06*shiver;
     } else head.rotation.z=0;
     const wave=.11*Math.sin(clock*5+stride)+run*.36;
     scarf.rotation.x=redTail.rotation.x=iceTail.rotation.x=wave;

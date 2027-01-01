@@ -19,5 +19,5 @@ export const HANDS = Object.freeze({
   hold: Object.freeze({ still: 0.2, slow: 0.8, slip: 0.35, road: 1.3, mouth: 4, door: 2, gap: 0.9, perMetre: 20, base: 0.12, each: 0.0032, refill: 0.2,
     least: 0.2, min: 8, topple: 1.6, pay: 2, payFor: 2, rest: 5, overRest: 8, burst: 1.35, burstT: 3, silent: 2 }),
   pot: Object.freeze({ refund: Object.freeze([[80, 2], [40, 4], [20, 7]]), crowdOverBoss: 25, ringEvery: 6 }),
-  door: Object.freeze({ time: 2, boss: 3, seats: 7, near: 3.2, ease: 0.5, most: 6, bossMost: 8 }),
+  door: Object.freeze({ time: 2, boss: 3, seats: 7, near: 3.2, ease: 0.7, most: 6, bossMost: 8 }),
 });

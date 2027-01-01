@@ -399,7 +399,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     }
     command(boss?{type:'honey',targetId:boss.id}:{type:'honey'});
   }
-  // hands: the pot's button nods once as its ring fills (20 and more in reach); the first small horde that comes past him is told what standing in its way does.
+  // hands: the pot's button nods once as its ring fills (20 and more in reach); the first crowd of small ones that comes past him is told what standing in its way does.
   let potFull=false,heldOnce=false,handsAt=0;
   function handsUpdate(live,sim) {
     const aim=sim.potAim(),full=!!aim && aim.n>=20;
@@ -407,14 +407,15 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     potFull=full;
     if(heldOnce || live.phase!=='wave' || live.t<handsAt) return;
     handsAt=live.t+0.3;
-    if(!live.hordes?.some(h=>h.state==='out') || sim.hold?.on) return;
+    // (After his first tower: building is the first thing to learn.)
+    if(!live.towers.length || sim.hold?.n) return;
     let near=0;
     for(const e of live.enemies) if((e.type==='ant' || e.type==='mouse') && (e.x-live.hero.x)**2+(e.z-live.hero.z)**2<144 && ++near>=12) break;
     if(near<12) return;
     heldOnce=true;
     if(storedFlag(HOLD_KEY)) return;
     storeFlag(HOLD_KEY);
-    enqueue(HANDS_TEXT.hold,'','ant','toast',{duration:3200,ttl:3000});
+    enqueue(HANDS_TEXT.hold,'','ant','toast',{duration:3200,ttl:6000,priority:3});
   }
   function cyclePace() {
     if(!settings.admin) return;

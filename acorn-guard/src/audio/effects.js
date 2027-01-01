@@ -110,6 +110,12 @@ export const effects = {
   },
   // A step of the sweep's scale and its fifth, a beat after the card that set it off.
   cardLink(s) { const n = climb(8); pop(s, hz(n) * 0.5, 0.06); bell(s, hz(n), 0.18, 0.07, 0.3); bell(s, hz(n + 7), 0.27, 0.065, 0.45); },
+  // A combined card at work: a soft thud and a rising pair of notes, another step of the scale for every card (n: its place in the list).
+  cardBig(s, n = 0) {
+    const low = climb(n % 6);
+    thump(s, 0, 0.11); s.noise(900, 0.16, 0.08, { to: 260, filter: 'lowpass' });
+    s.tone(hz(low - 12), 0.14, 0.07, { wave: 'triangle' }); bell(s, hz(low), 0.05, 0.055, 0.22); bell(s, hz(low + 7), 0.11, 0.05, 0.32);
+  },
   // feel
   // ---- 6.0.0 떼 ----
   // The burrow rumbles before a horde (a beat of low drums that quickens: n 0..), the horde breaks out.

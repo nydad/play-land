@@ -191,6 +191,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const disableBook=new DisableBook();
   const drawMap=makeMap(map.querySelector('canvas'),disableBook),world=makeWorld(find('world'),trayNode,find('safe'),worldToScreen,disableBook);
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+  let mergeT=0;   // combine: when the sites' tags come back
   // v2.1 review: on an upright phone the hero skills sit in a row above the open build sheet (style.css). The sheet
   // opening, closing or changing height used to move them at once while it slid: they snapped between the corner
   // and the row and dropped behind the rising sheet for most of its slide (a blink). Now the pad takes its new
@@ -926,6 +927,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       // combine: one banner for the two halves that met, in the place of the awakening's (its event says form: true).
       case 'sweepGift':break;
       case 'formMade':{
+        // (The sites' tags lie over the field: they step aside for the word 합체! on it.)
+        flag(game,'ag-merging',true);clearTimeout(mergeT);mergeT=setTimeout(()=>flag(game,'ag-merging',false),1700);
         const form=getSim()?.formInfo?.(e.card);
         if(form) enqueue(COMBINE_TEXT.made(form.name),form.text ?? '',e.family,'evolve',{priority:6,duration:e.first ? 3000 : 2000,ttl:4000,tag:'awaken'});
         haptic(45);break;

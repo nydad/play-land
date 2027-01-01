@@ -1769,6 +1769,7 @@ html, body {
 /* dust */
 /* hands */
 /* combine */
+.ag-merging .ag-world-tag {opacity:0;}
 /* A card that would join a tower of the field wears a band along its top (in the rarity chip's place: its colour still says that), and under its
    sentence the tower's picture with what the two become. Gold and lit: the tower is awake, the pick does it now. */
 #ui .ag-form > .ag-rarity {display:none;}

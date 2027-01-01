@@ -87,6 +87,8 @@ export class Numbers {
     out.x = x; out.y = y;
     return out;
   }
+  // combine: a word painted ahead of its use, while the field stands still.
+  prepare(text) { this.atlas.layout(text); }
   // calm (reduced motion): numbers neither pop nor drift sideways, and rise less. makeCanvas paints the glyph atlas.
   constructor(canvas, camera, calm = false, makeCanvas = undefined) {
     this.camera = camera;

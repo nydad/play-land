@@ -7,6 +7,7 @@ import { ENDLESS_MAP } from '../data/endless-forest.js';
 import { builtZoneAt } from '../data/forest-year.js';
 import { TOWER_ORDER } from '../data/towers.js';
 import { DANGER, biteSize } from '../view/danger.js';
+import { cardCode } from '../data/v6/combine.js';
 
 // 3.4.0: where each burrow site of the endless forest is (a forest change sounds from its new mouth).
 const FOREST_MOUTHS = new Map(ENDLESS_MAP.burrows.map(b => [b.pathId, b]));
@@ -54,7 +55,7 @@ const LIMITS = {
   // hands
   holdOn: [2, 0.12], topple: [1, 0.4], bowledOver: [1, 0.5], potBig: [1, 0.4], gnaw: [1, 0.2], doorSaved: [1, 0.3],
   // combine
-  giftOpen: [1, 1], combine: [1, 0.6], cardLink: [1, 0.5],
+  giftOpen: [1, 1], combine: [1, 0.6], cardLink: [1, 0.5], cardBig: [2, 0.4],
   // feel
 };
 // 6.0.0 the sweep heard: a step of the scale every STEP falls once SWEEP.from fell within SWEEP.window s (view/crowd.js counts the same way).
@@ -474,7 +475,8 @@ export function createAudio() {
         case 'formMade': play('combine', null, 7); break;
         case 'cardLink': play('cardLink', e, 4); break;
         // feel
-        case 'cardEffect': play(CARD_VOICES[e.card] ?? 'card', e, 2, cardCues++); break;
+        // (combine: a card in its big form has its own two notes, a pair a card.)
+        case 'cardEffect': if (e.form) { play('cardBig', e, 3, cardCode(e.card)); break; } play(CARD_VOICES[e.card] ?? 'card', e, 2, cardCues++); break;
         case 'transform': play('transform', e, 3); break;
         case 'leak': play('leak', null, 6); break;
         case 'rush': play('rush', state.enemies?.find(enemy => enemy.id === e.id), 3); break;

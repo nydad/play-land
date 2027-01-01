@@ -1,7 +1,7 @@
 import { MeshStandardMaterial } from 'three';
 import { sampleRoute } from './camera.js';
 import { place } from './instances.js';
-import { cardCode } from '../data/v6/combine.js';
+import { cardCode, cardWord } from '../data/v6/combine.js';
 
 // 6.0.0 합체 and 싹쓸이 선물 on the field (sim/combine.js, docs/V6.md section 13; CardFx owns the one instance). Three things:
 //  - the moment (`formMade`): the card flies from the hero to the tower, the tower swallows it, squats and bursts out bigger in its dress;
@@ -332,6 +332,9 @@ export class FormFx {
     const offer = s.perks?.offer;
     if (!offer) return;
     for (const card of offer.cards) {
+      // (The names this card may write on the field are painted now, behind the sheet: a new glyph sends the whole atlas up again.)
+      const code = cardCode(card.id);
+      if (code >= 0) this.numbers.prepare?.(cardWord(code) + cardWord(code + 100));
       if (card.form?.state !== 'ready') continue;
       const t = s.towers.find(v => v.id === card.form.towerId);
       if (!t) continue;

@@ -15,6 +15,7 @@ import {isLate,hpRatio,speedRatio} from '../data/late.js';
 import {ROAD_SHUFFLE} from '../data/roads.js';
 import {routes,mergeAt,nearestOnRoute} from '../sim/world.js';
 import {boardOf,campaignOf,rulesOf,strengthOf} from '../data/campaigns.js';
+import {tablesFor,v6Of} from '../data/v6/index.js';
 import {HEAD_WORD,MOVES,boardOfPaths,dealtWave,lastBoard,slotOnStage} from '../data/spring/layout.js';
 
 // Chapter briefing rows, read from the wave table: which animals use which road, what works on them
@@ -46,19 +47,21 @@ export const roadNames=ids=>[...new Set([...ids].sort(byRoad).map(id=>{const sid
 // TIERS[].tint as a CSS colour, for the ring that marks a tiered animal.
 export const tierColor=tier=>'#'+TIERS[tier].tint.toString(16).padStart(6,'0');
 // ENEMIES[].counter reads "what fails · what works" for an animal that shrugs a tower off.
-export function matchup(id,unlocked=Object.keys(TOWERS)) {
-  const e=ENEMIES[id],parts=e.counter.split(' · ');
+// 6.0.0 (docs/V6.md): on a new run the ground towers scratch a flyer, so its line says they hit it poorly.
+export const counterLine=(id,s=null)=>{const line=ENEMIES[id].counter;return line && v6Of(s) ? line.replace('는 못 맞혀요','는 잘 못 맞혀요').replace('번개가 닿지 않아요','번개가 잘 닿지 않아요') : line;};
+export function matchup(id,unlocked=Object.keys(TOWERS),s=null) {
+  const e=ENEMIES[id],parts=counterLine(id,s).split(' · ');
   const family=ENEMY_COUNTERS[id]?.find(f=>unlocked.includes(f));
   return {family,good:TOWERS[family]?.name,bad:parts.length>1?parts[0]:'',tip:parts.length>1?'':e.desc};
 }
 // `advise`: whether the line ends in the tower to build (6.0.0: a new run leaves that to the player).
-export function briefCounter(brief,unlocked,advise=true) {
+export function briefCounter(brief,unlocked,advise=true,s=null) {
   // A new burrow's new animal comes first. Later stages without newcomers can feature the boss.
   const animal=brief.animals.find(a=>a.isNew && a.family) ?? brief.boss ?? brief.animals.find(a=>a.family);
   if(!animal) return null;
   const lane=animal.road ?? (brief.roads.find(r=>r.isNew && r.animals.some(a=>a.id===animal.id))
     ?? brief.roads.find(r=>r.animals.some(a=>a.id===animal.id)))?.name;
-  const {family,good,bad}=matchup(animal.id,unlocked);
+  const {family,good,bad}=matchup(animal.id,unlocked,s);
   return family && {family,text:[lane,animal.name,bad,advise && good+' 추천'].filter(Boolean).join(' · ')};
 }
 // What a boss does to the defence, in one sentence (text.js, numbers from ENEMIES[].ability).
@@ -143,7 +146,7 @@ const skillsOf=chapter=>[
 export function chapterBrief(arg) {
   const s=typeof arg==='number' ? {mode:'story',chapter:arg,run:{}} : arg,chapter=s.chapter,rules=rulesOf(s);
   const spring=campaignOf(s)==='spring',strength=strengthOf(s),deal=spring ? boardOfPaths(s.run.seed,chapter,s.openPaths) : null;
-  const stages=rules.data.CHAPTERS,ch=stages[chapter-1],waves=(rules.data.WAVES[chapter-1] || []).map(wave=>deal ? dealtWave(wave,deal.heads) : wave);
+  const data=tablesFor(s,rules.data),stages=data.CHAPTERS,ch=stages[chapter-1],waves=(data.WAVES[chapter-1] || []).map(wave=>deal ? dealtWave(wave,deal.heads) : wave);
   const newPaths=deal ? ch.newPaths.map(slot=>deal.heads[slot]) : ch.newPaths;
   const unlocked=stages.slice(0,chapter).flatMap(stage=>stage.unlock);
   const roads=new Map(),firstRoad=new Map(),seen=[],bosses=[];
@@ -192,7 +195,7 @@ export function chapterBrief(arg) {
     surprises:spring ? springSurprises(chapter,rules) : surpriseLines(chapter),
     guest:spring ? null : guestLine(chapter),
     roads:list.map(({ids,count,...r})=>({...r,level:levelOf(r.id),animals:ids.map(face)})),
-    animals:seen.map(id=>({...face(id),road:firstRoad.get(id),...matchup(id,unlocked)})),
+    animals:seen.map(id=>({...face(id),road:firstRoad.get(id),...matchup(id,unlocked,s)})),
     tiers:[...tiersOf(seen,strength),...platedOf(seen,strength)],
     boss,finales:bosses.filter(b=>b.last),returning:bosses.filter(b=>!b.last),
     hills:spring ? hillsOf(chapter,boardOf(s),deal.openPaths) : hillsOf(chapter),skills:skillsOf(chapter),

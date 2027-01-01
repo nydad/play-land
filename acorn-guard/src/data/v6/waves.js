@@ -110,8 +110,10 @@ const spring = {
     1: { split: { beetle: 'N', snail: 'N', crow: 'W' } },
     2: { split: { beetle: 'E', hedgehog: 'W', crow: 'W' } },
     3: mass('개미 떼가 한 덩어리로 몰려와요!', 0.65, horde('ant', 'W', 130, { span: 3.4, delay: 13 })),
+    // (Crows over the files of the last waves: a board of ground towers alone has no answer to them.)
+    4: { add: files('crow', 'W', 20, { first: 4, every: 6 }) },
     5: mass('들쥐 떼가 한꺼번에 쏟아져요!', 0.65, horde('mouse', 'E', 120, { span: 3.4, delay: 12 })),
-    6: mass(undefined, 0.85, horde('ant', 'N', 100, { span: 3, delay: 20 })),
+    6: mass(undefined, 0.85, horde('ant', 'N', 100, { span: 3, delay: 20 }), ...files('crow', 'E', 20, { first: 4, every: 6 })),
   },
   4: {
     2: { split: { beetle: 'N', hedgehog: 'E', weasel: 'E', crow: 'W' } },

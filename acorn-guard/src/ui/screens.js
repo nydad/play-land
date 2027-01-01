@@ -9,9 +9,9 @@ import {ADMIN,CRATE,ENDLESS,LOGROLL,RALLY,SKILL_CHAPTER,WAVE,retryGiftOf} from '
 import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,roleSpans,threatExamples} from './counters.js';
 import {ALL_CARDS,ownedCards,perkById,perkCopy} from './perk-effects.js';
 import {hasIcon} from './icons.js';
-import {v6Of} from '../data/v6/index.js';
+import {tablesFor,v6Of} from '../data/v6/index.js';
 import {feverNotice,feverFill} from './luck.js';
-import {briefCounter,chapterBrief,endlessBrief,hillRange,roadNames,siteLine,tierColor} from './briefing.js';
+import {briefCounter,chapterBrief,counterLine,endlessBrief,hillRange,roadNames,siteLine,tierColor} from './briefing.js';
 import {PLAY_LAND} from '../site.js';
 import {giftWaiting} from '../sim/hunt.js';
 import {AUTHORED_STAGES,actOf,isLate,supplyStage} from '../data/late.js';
@@ -518,7 +518,7 @@ export function makeScreens(overlay, game, api) {
         const row=entry(id,e.name,e.desc);
         const tags=e.traits.map(t=>traits[t]).filter(Boolean);
         if(tags.length) row.append(el('small','ag-traits',tags.join(' · ')));
-        if(e.counter) row.append(el('span','ag-counter',e.counter));
+        if(e.counter) row.append(el('span','ag-counter',counterLine(id,state())));
         list.append(row);
       }
       const [name,...details]=eliteIntro().split(' · ');
@@ -693,7 +693,7 @@ export function makeScreens(overlay, game, api) {
   // `review` is the read-only copy from the pause menu.
   function briefing(s,review=false) {
     // 3.8.0 봄숲: a 2부 stage reads its own row (its name, intro and advice) and its dealt board (briefing.js chapterBrief).
-    const endless=s.mode==='endless',spring=campaignOf(s)==='spring',ch=rulesOf(s).data.CHAPTERS[s.chapter-1];
+    const endless=s.mode==='endless',spring=campaignOf(s)==='spring',ch=tablesFor(s,rulesOf(s).data).CHAPTERS[s.chapter-1];
     const brief=endless?endlessBrief(s):chapterBrief(s);
     // 3.2.0 acts: a late stage says which act of the winter it is in, above its name (2부: every stage).
     open(review?'brief':'intro',endless?'끝없는 숲':spring?SPRING_TEXT.head(s.chapter,ch.name):'스테이지 '+s.chapter+' · '+ch.name,endless ? '' : actTitleOf(s));
@@ -782,7 +782,7 @@ export function makeScreens(overlay, game, api) {
     // 6.0.0 a new run's briefing names the sites and the tower to build in its first stage only.
     const advise=!v6Of(s) || s.chapter===1;
     if(!endless && advise && spoken && named.every(m=>s.plots?.find(p=>p.id===m[1])?.open ?? true)) tip('arrow',spoken);
-    const counter=briefCounter(brief,s.unlocked,advise);
+    const counter=briefCounter(brief,s.unlocked,advise,s);
     if(counter) tip(counter.family,counter.text);
     const details=el('details','ag-brief-details');
     parts=el('div','ag-brief-parts');
@@ -884,7 +884,7 @@ export function makeScreens(overlay, game, api) {
       advice.append(el('h3','','이번에 놓친 친구'));
       for(const [id,count] of top) {
         const enemy=ENEMIES[id],row=el('div','ag-loss-row');
-        row.append(art(id),el('b','',tierName(id,strengthOf(s))+' · '+count+'마리'),el('span','',enemy.counter));
+        row.append(art(id),el('b','',tierName(id,strengthOf(s))+' · '+count+'마리'),el('span','',counterLine(id,s)));
         advice.append(row);
       }
       panel.append(advice);

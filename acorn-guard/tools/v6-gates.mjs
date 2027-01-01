@@ -5,6 +5,7 @@
 //   --seed0=N       the first seed of the block (default 1). 1-8999 are for tuning; 9000 and up are the fresh seeds of a final report: never tune on them
 //   --runs=N        runs (careless, careful) or runs per row (two, mono, boards, cards, late) instead of the gate's own number
 //   --workers=N     worker threads (default 2; AG_WORKERS too)
+//   --branches=sling:A,hive:B   only these boards in the mono gate
 //   --cards=a,b     only these cards in the cards gate (the whole list of 33 takes several minutes)
 //   --campaign=spring, --v4 (the same people on 4.0.0's rules), --tables=/abs/file.mjs (its default export is laid over the rule set: try a table without
 //   editing it), --json=/abs/out.json (every run's row)
@@ -68,17 +69,20 @@ async function play(job) {
   return row;
 }
 // Sim work per tick: a 250-animal horde on a stage 4 board against 4.0.0's own busiest second (stage 8's finale on its practice board).
+// Each worker plays both fields once before it measures (the first field of a fresh engine pays for its compiling) and counts CPU time, not the clock.
+let warm = false;
 async function load(job) {
+  if (!warm) { warm = true; await load({ ...job, heavy: false }); await load({ ...job, heavy: true }); }
   const field = job.heavy ? { V6: { ...V6, overlay: { winter: { 4: { 1: { replace: ['N', 'E', 'W', 'S'].map((p, i) => horde(i % 2 ? 'ant' : 'mouse', p, 63, { span: 1.2, delay: 3, hpScale: 400 })) } } }, spring: {} } } } : null;
   const sim = practiceSim(job.heavy ? 4 : 8, { ...SETTINGS, seed: job.seed, skill: 'good', v6: !!job.heavy, data: field }), s = sim.state, who = createPlayer(sim, { seed: job.seed });
   sim.cmd({ type: 'skipIntro' });
   const rows = [];
   for (let i = 0; i < (job.heavy ? 600 : 3000) && s.phase !== 'lost'; i++) {
     who.tick(0.1);
-    const t = performance.now(); sim.step(0.1); rows.push([s.enemies.length, (performance.now() - t) / 6]); sim.drainEvents();
+    const t = process.cpuUsage().user; sim.step(0.1); rows.push([s.enemies.length, (process.cpuUsage().user - t) / 6000]); sim.drainEvents();
   }
   const most = Math.max(...rows.slice(50).map(r => r[0])), busy = rows.slice(50).filter(r => r[0] >= most * 0.85).map(r => r[1]).sort((a, b) => a - b);
-  return { kind: 'load', heavy: !!job.heavy, seed: job.seed, animals: most, ms: busy[Math.floor(busy.length / 2)] };
+  return { kind: 'load', heavy: !!job.heavy, seed: job.seed, animals: most, ms: busy.reduce((n, v) => n + v, 0) / busy.length };
 }
 
 if (!isMainThread) {
@@ -87,10 +91,10 @@ if (!isMainThread) {
   const opts = Object.fromEntries(process.argv.slice(2).map(a => { const [k, ...v] = a.replace(/^--/, '').split('='); return [k, v.length ? v.join('=') : true]; }));
   const workers = Math.max(1, Number(opts.workers ?? process.env.AG_WORKERS ?? 2)), seed0 = Number(opts.seed0 ?? 1), N = Number(opts.runs) || 0;
   const common = { campaign: opts.campaign ?? 'winter', ...(opts.v4 && { v4: true }), ...(opts.tables && { tables: opts.tables }) };
-  async function batch(jobs) {
+  async function batch(jobs, pool = workers) {
     const rows = new Array(jobs.length); let next = 0, left = jobs.length;
     await new Promise((resolve, reject) => {
-      for (let w = 0; w < Math.min(workers, jobs.length); w++) {
+      for (let w = 0; w < Math.min(pool, jobs.length); w++) {
         const worker = new Worker(new URL(import.meta.url), { workerData });
         const feed = () => next < jobs.length ? worker.postMessage({ ...common, ...jobs[next], i: next++ }) : worker.terminate();
         worker.on('message', m => { if (m.error) { reject(Error(m.error)); return; } rows[m.i] = m.row; feed(); if (!--left) resolve(); });
@@ -133,7 +137,7 @@ if (!isMainThread) {
     },
     async mono() {
       const jobs = [];
-      for (const f of TOWER_ORDER) for (const b of ['A', 'B']) for (const seed of seeds(N || 2)) jobs.push({ kind: 'careful', seed, label: f + ':' + b, last: 3, retries: 2, plan: { families: [f + ':' + b] } });
+      for (const f of TOWER_ORDER) for (const b of ['A', 'B']) if (!opts.branches || opts.branches.split(',').includes(f + ':' + b)) for (const seed of seeds(N || 2)) jobs.push({ kind: 'careful', seed, label: f + ':' + b, last: 3, retries: 2, plan: { families: [f + ':' + b] } });
       const rows = await batch(jobs), held = rows.filter(r => r.cleared >= 3);
       say(held.length === 0, `single families that clear stage 3: ${held.length}/${rows.length} (want none) ${[...new Set(held.map(r => r.label))].join(' ')}`);
       for (const label of new Set(rows.map(r => r.label))) say(null, `${label}: cleared ${rows.filter(r => r.label === label).map(r => r.cleared).join(' ')}`);
@@ -196,7 +200,7 @@ if (!isMainThread) {
       return rows;
     },
     async load() {
-      const rows = await batch([1, 2].flatMap(seed => [{ load: true, seed }, { load: true, heavy: true, seed }])), ms = heavy => median(rows.filter(r => r.heavy === heavy).map(r => r.ms)), animals = heavy => Math.max(...rows.filter(r => r.heavy === heavy).map(r => r.animals));
+      const rows = await batch([1, 2].flatMap(seed => [{ load: true, seed }, { load: true, heavy: true, seed }]), 1), ms = heavy => median(rows.filter(r => r.heavy === heavy).map(r => r.ms)), animals = heavy => Math.max(...rows.filter(r => r.heavy === heavy).map(r => r.animals));
       say(ms(true) <= ms(false) * 1.3, `sim work per tick: ${ms(true).toFixed(3)} ms with ${animals(true)} animals against ${ms(false).toFixed(3)} ms in 4.0.0's stage 8 (${animals(false)} animals): x${(ms(true) / ms(false)).toFixed(2)} (want at most 1.3)`);
       return rows;
     },

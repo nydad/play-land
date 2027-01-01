@@ -87,7 +87,8 @@ export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
   }
 
   function next() {
-    if (current || !queue.length || covered()) return;
+    // 6.0.0: a roll whose star woke the tower waits `after` seconds, so its strip does not lie over the awakening's own word.
+    if (current || !queue.length || queue[0].after>0 || covered()) return;
     current=queue.shift();phase='spin';elapsed=0;
     big=!!current.jackpot;
     const {reel,result,jackpot}=current;
@@ -128,7 +129,7 @@ export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
   }
   function sync(dt=0) {
     if (covered()) return;
-    if (!current) {next();return;}
+    if (!current) {if (queue[0]?.after>0) queue[0].after-=dt;next();return;}
     if (phase==='spin') {
       const span=big ? BIG : STRIP;
       elapsed+=dt/(queue.length ? span.spinQueued : span.spin);

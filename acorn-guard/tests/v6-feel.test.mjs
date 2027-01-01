@@ -21,6 +21,9 @@ import { feverSoon } from '../src/ui/luck.js';
 import { perkArt } from '../src/ui/screens.js';
 import { ownedCards } from '../src/ui/perk-effects.js';
 import { createSim } from '../src/sim/index.js';
+import { WAVES } from '../src/data/waves.js';
+import { CHAPTERS } from '../src/data/chapters.js';
+import { TUNING } from '../src/data/tuning.js';
 
 const canvas = () => ({ width: 1, height: 1, getContext: () => new Proxy({}, { get: (_, k) => k === 'measureText' ? t => ({ width: t.length * 12 }) :
   k === 'getImageData' ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : () => {} }) });
@@ -181,4 +184,19 @@ test('6.0.0 the sounds: a scale that climbs with the count, every new voice play
     assert.ok(v.length, name);
     for (const s of v) assert.ok(s.g <= 0.5 && s.g > 0 && Number.isFinite(s.f), name + ' gain ' + s.g);
   }
+});
+
+test('6.0.0 the screens read the rows a new run really plays: the briefing, the wave line, the bear, the flyers', async () => {
+  const { chapterBrief, counterLine } = await import('../src/ui/briefing.js');
+  const { bearRule } = await import('../src/data/text.js');
+  const { tablesFor, waveTipOf, V6 } = await import('../src/data/v6/index.js');
+  const fresh = createSim({ seed: 3, holdIntro: true }).state, old = createSim({ seed: 3, holdIntro: true, v6: false }).state;
+  assert.equal(tablesFor(old, WAVES), WAVES, 'an old run reads its own tables');
+  const at = (s, chapter) => ({ ...s, chapter });
+  const kinds = s => new Set(chapterBrief(at(s, 2)).animals.map(a => a.id));
+  const played = new Set(tablesFor(fresh, { WAVES, CHAPTERS, TUNING }).WAVES[1].flatMap(w => w.groups.map(g => g.enemy)));
+  for (const id of kinds(fresh)) assert.ok(played.has(id), id);
+  assert.equal(waveTipOf(fresh, 2, 3), V6.overlay.winter[2][3].tip); assert.equal(waveTipOf(old, 2, 3), '');
+  assert.match(bearRule('story', fresh), /왕창 털려요/); assert.match(bearRule('story', old), /져요/);
+  assert.match(counterLine('crow', fresh), /는 잘 못 맞혀요/); assert.doesNotMatch(counterLine('crow', old), /잘 못/);
 });

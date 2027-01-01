@@ -55,6 +55,10 @@ function wavesOf(base, v6, campaign) {
 }
 // The data a flagged run plays (createSim lays a test's injected `data` over it). Made once per rule set and campaign: waves are known by identity.
 const made = new WeakMap();
+// The campaign tables a run really plays, for the screens that read a stage's rows outside the sim (the briefing, the lessons): `base` itself on an old run.
+export const tablesFor = (s, base) => { const v6 = v6Of(s); return v6 ? { ...base, ...tablesOf(v6, s.run.campaign === 'spring' ? 'spring' : 'winter', base) } : base; };
+// The line the new rules give the wave (1..) of a stage, '' when they leave 4.0.0's own.
+export const waveTipOf = (s, stage, wave) => v6Of(s)?.overlay[s.run.campaign === 'spring' ? 'spring' : 'winter'][stage]?.[wave]?.tip ?? '';
 export function tablesOf(v6, campaign, base) {
   let rows = made.get(v6);
   if (!rows) made.set(v6, rows = {});

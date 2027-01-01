@@ -33,7 +33,7 @@ import {campaignOf,rulesOf,strengthOf} from '../data/campaigns.js';
 import {BARS} from '../data/bars.js';
 import {slotOnStage} from '../data/spring/layout.js';
 import {leavesGear} from '../data/bars.js';
-import {v6Of} from '../data/v6/index.js';
+import {v6Of,waveTipOf} from '../data/v6/index.js';
 import {HORDE_TEXT} from '../data/text.js';
 import {biteSize} from '../view/danger.js';
 import {CROWD_FX} from '../view/crowd-look.js';
@@ -854,7 +854,11 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       // 6.0.0 the horde, the sweep and a tower waking (docs/V6.md section 4): one line in the notice band for what is coming and for what woke; the
       // sweep itself is the field's.
       case 'hordeWarn': {
-        const [title,desc]=HORDE_TEXT.warn(road(e.pathId).name,nameOf(e.enemy),e.count,Math.max(1,Math.round(e.in)));
+        // Two masses of one wave that leave their burrows together are one warning: both roads, the whole count.
+        const pair=(live.hordes ?? []).filter(h=>h.wave===e.wave && h.enemy===e.enemy && (h.state==='waiting' || h.state==='warned') && Math.abs(h.in-e.in)<=2);
+        if(pair.some(h=>h.id!==e.id && h.in<e.in)) break;
+        const both=pair.length>1,where=both ? roadNames(pair.map(h=>h.pathId))+' 길' : road(e.pathId).name,count=both ? pair.reduce((n,h)=>n+h.count,0) : e.count;
+        const [title,desc]=HORDE_TEXT.warn(where,nameOf(e.enemy),count,Math.max(1,Math.round(e.in)));
         enqueue(title,desc,e.enemy,'ambush',{duration:3200,ttl:3000});haptic(60);break;
       }
       case 'sweep':haptic(20+10*e.tier);break;
@@ -919,7 +923,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     // slot already holds that roll, so a fever a crate pays waits for its reels (one told at its own event lit the gauge before the 777 landed).
     if(feverSeen) luck.sync(live.fever,slot.holds('fever'));
     if (events.some(e=>e.type==='starRoll' || e.type==='reset')) {
-      for (const receipt of [...(live.run.starReceipts??[])]) starReels.push(v6Of(live) && receipt.awaken ? {...receipt,awaken:null} : receipt);
+      for (const receipt of [...(live.run.starReceipts??[])]) starReels.push(v6Of(live) && receipt.awaken ? {...receipt,awaken:null,after:1.6} : receipt);
     }
     // Enter frozen phases even when the same batch also includes a wave or a reset.
     if(!showingTitle) screens.sync(live);
@@ -1151,7 +1155,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       (w.callField ? ' · 남은 적 '+w.callField+' 겹치기 ×'+COIN.overlapMul : ''));
     forecast(live,sim);
     // (6.0.0: the stage's lessons name towers too, so they go with the guidance.)
-    const tip=advised(sim) && live.mode==='story' && (live.phase==='build' || w.nextIn!=null) ? (rulesOf(live).deal ? springLessons : lessons)[w.next-1] : '';
+    // A new run's own line (what comes, never a tower) stays with it from the first wave to the last.
+    const soon=live.mode==='story' && (live.phase==='build' || w.nextIn!=null);
+    const tip=!soon ? '' : waveTipOf(live,live.chapter,w.latestIndex+2) || (advised(sim) ? (rulesOf(live).deal ? springLessons : lessons)[w.next-1] : '');
     if(clock.due('todo')) {todoLines=advised(sim) ? sim.todo() : [];clock.ahead('todo',.48);}
     const lines=todoLines.filter(line=>boss.hidden || line!==bossRule.textContent);
     // 3.2.0: in the breather before the twist's wave the hint line says what is coming (the toast said it once).

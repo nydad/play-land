@@ -37,7 +37,7 @@ test('G1 an acorn buys about the same at every level, and a little less with eve
     assert.ok(worths[4] < 0.5, `${family}: the fifth star is a wish, not a bargain`);
   }
   const mean = byLevel.map(list => list.reduce((n, v) => n + v, 0) / list.length);
-  assert.ok(mean.every(v => v > 0.68 && v < 1.05), mean.map(v => v.toFixed(2)).join(' '));
+  assert.ok(mean.every(v => v > 0.9 && v < 1.1), mean.map(v => v.toFixed(2)).join(' '));
   assert.ok(costs.every(k => k > 0) && starGrowth > 1);
 });
 

@@ -22,8 +22,10 @@ export const STORY = {
 };
 // The bear's rule for the run's mode (the boss bar and the to-do line).
 // 4.0.0 봄 잔치: in 2부 (s, the state) the bear is the 봄곰 (SPRING_NAMES).
+// 6.0.0: on a new run (s.run.v6) the bear bites by the health it has left instead of ending the stage (data/v6/threat.js bossBite).
 export const bearRule = (mode, s) => {
   const name = mode === 'endless' ? null : enemyName('bear', s);
+  if (mode !== 'endless' && s?.run?.v6) { const who = name || '곰'; return who + (batchim(who) ? '이' : '가') + ' 곳간에 닿으면 왕창 털려요!'; }
   return mode === 'endless' ? STORY.endlessBearRule : name ? name + (batchim(name) ? '이' : '가') + ' 곳간에 닿으면 져요!' : STORY.bearRule;
 };
 
@@ -504,6 +506,6 @@ export const HORDE_TEXT = {
   near: count => '문 앞 ' + count + '마리!',
   bite: ['곳간이 물렸어요 −', '곳간이 크게 털렸어요 −', '곳간이 왕창 털렸어요! −'],
   awakening: name => '각성! ' + name,
-  cover: roads => roads + ' 길을 지켜요',
+  cover: roads => roads + '쪽 길을 지켜요',
   noRoad: '이 터는 길이 멀어요',
 };

@@ -269,3 +269,13 @@ test('defeat and victory panels settle every still-spinning receipt exactly once
     assert.deepEqual(seen,[1,2]);
   }
 });
+
+test('6.0.0 the strip of a star that woke its tower waits for the word on the field, also on a phone whose frames are slow',t=>{
+  const {reels}=strips(t),{node,push,sync}=reels;
+  push({...event,after:1.6});
+  // the word lives 1.5 s on the game's clock, which takes at most three steps a frame
+  let word=0;
+  for(let i=0;word<1.5;i++) {word+=Math.min(.25,3/60);sync(.25);assert.equal(node.hidden,true,'still the word: '+word);}
+  for(let i=0;i<4;i++) sync(.25);
+  assert.equal(node.hidden,false);
+});

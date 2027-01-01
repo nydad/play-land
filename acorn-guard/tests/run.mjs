@@ -19,9 +19,12 @@ const suites = [
   'tests/spring-waves.test.mjs', 'tests/events.test.mjs', 'tests/spring-act3.test.mjs', 'tests/flowers.test.mjs',
   'tests/windmill.test.mjs', 'tests/spring-moves.test.mjs', 'tests/spring-act4.test.mjs', 'tests/v6.test.mjs',
   'tests/v6-threat.test.mjs', 'tests/v6-stagger.test.mjs', 'tests/v6-power.test.mjs', 'tests/v6-feel.test.mjs',
-  'tests/v6-threat.test.mjs', 'tests/v6-power.test.mjs', 'tests/v6-feel.test.mjs', 'tests/v6-field.test.mjs',
+  'tests/v6-field.test.mjs', 'tests/v6-hud.test.mjs',
 ];
-const result = spawnSync(process.execPath, ['--test', ...suites], { stdio: 'inherit' });
+// --part=i/n: every n-th suite from the i-th, one process at a time. n of them started together share the work and say sooner which part failed.
+const part = process.argv.find(a => a.startsWith('--part='))?.slice(7).split('/').map(Number);
+const run = part ? ['--test-concurrency=1', ...suites.filter((_, i) => i % part[1] === part[0] - 1)] : suites;
+const result = spawnSync(process.execPath, ['--test', ...run], { stdio: 'inherit' });
 if (result.error) throw result.error;
 const status = result.status ?? 1;
 console.log(status === 0 ? 'Simulation, data and save checks passed.' : 'Simulation, data or save checks failed.');

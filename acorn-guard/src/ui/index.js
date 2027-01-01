@@ -15,7 +15,7 @@ import {makeStarReels} from './stars.js';
 import {makeClock} from './clock.js';
 import {feverCues,jackpotCue,multiShows,multiBig} from '../view/reward-cues.js';
 import {makeWaveHints} from './wave-hints.js';
-import {makeNoticeQueue,leaderLines,TWIST_NOTICE,REPLAY_NOTICE,REPLAY_LINE,GUEST_INTRO_NOTICE,GUEST_RULE_NOTICE,TOAD_RULE_NOTICE} from './notices.js';
+import {makeNoticeQueue,leaderLines,shortIntro,TWIST_NOTICE,REPLAY_NOTICE,REPLAY_LINE,GUEST_INTRO_NOTICE,GUEST_RULE_NOTICE,TOAD_RULE_NOTICE} from './notices.js';
 import {makeMap,makeWorld} from './world.js';
 import {makeTray,traySite,trayShift} from './tray.js';
 import {makeScreens,stageProgress,currentEndless,eliteIntro,cardWaitLine} from './screens.js';
@@ -34,7 +34,8 @@ import {BARS} from '../data/bars.js';
 import {slotOnStage} from '../data/spring/layout.js';
 import {leavesGear} from '../data/bars.js';
 import {v6Of,waveTipOf} from '../data/v6/index.js';
-import {HORDE_TEXT} from '../data/text.js';
+import {HORDE_TEXT,LEADER6} from '../data/text.js';
+import {wholeBite} from './loss.js';
 import {biteSize} from '../view/danger.js';
 import {CROWD_FX} from '../view/crowd-look.js';
 
@@ -42,6 +43,10 @@ import {CROWD_FX} from '../view/crowd-look.js';
 const CROWD_COUNT=CROWD_FX.show;
 // 6.0.0 whether the game still says where and what to build: 4.0.0's runs always, a new run until its second tower stands (sim.guided).
 const advised=sim=>sim.guided!==false;
+
+// 6.0.0 how long the field keeps a leader's bite in sight before a stage's clear banner, in seconds; a notice pushed aside with less than NOTICE_LEFT ms
+// to go does not come back (a new run only: 4.0.0's came back for a blink).
+const BITE_SEEN=1.5,NOTICE_LEFT=900;
 
 const {WAVE,COIN}=K;
 const rejects={money:'도토리가 모자라요',notOnPad:'터나 초소 바로 옆에 서 주세요',
@@ -275,6 +280,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     flag(root,'ag-boss-visible',!boss.hidden);
     flag(game,'ag-reel-visible',starReels.bigShown());
     flag(band,'ag-has-event',!eventBox.hidden);
+    // 6.0.0 a new run: a tower's waking is the field's to show, and a notice never squeezes the forecast (style.css, the landscape block).
+    flag(band,'ag-six',!!v6Of(s));flag(band,'ag-awaking',!eventBox.hidden && eventBox.dataset.tag==='awaken');
     flag(band,'ag-has-leaders',!leaderList.hidden && !game.inert && !game.hidden);
     flag(band,'ag-tray-up',trayNode.classList.contains('open'));
     flag(game,'ag-tray-open',trayNode.classList.contains('open'));
@@ -283,6 +290,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     flag(band,'ag-fighting',s?.phase==='wave');
     flag(waveRow,'ag-has-call',!call.hidden);
     flag(waveRow,'ag-idle',allHidden(waveRow));
+    // 6.0.0 the row holds only the hint line, which steps back for a notice: the row goes with it.
+    flag(waveRow,'ag-hint-only',call.hidden && preview.hidden);
     flag(noticeSlot,'ag-idle',allHidden(noticeSlot));
     const shape=shapeOfBand();
     if(shape!==bandShape) {bandShape=shape;placeSlot();}
@@ -502,11 +511,11 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   // has changed, or a retry left it) it is stale, so it never plays after the change it asks for.
   const holdToast=n=>n.id==='forest' && n.kind==='toast';
   const crateNotice=n=>n.id==='crate';
-  const notices=makeNoticeQueue({allowed:noticeAllowed,
+  const notices=makeNoticeQueue({allowed:noticeAllowed,least:()=>v6Of(state()) ? NOTICE_LEFT : 0,
     stale:n=>(n.kind==='fever' && !state()?.fever.t) || (holdToast(n) && !forestHolding(state(),getSim())),
     hide() {visible(eventBox,false);relate();},
     show(n) {
-      eventBox.dataset.kind=n.kind;
+      eventBox.dataset.kind=n.kind;eventBox.dataset.tag=n.tag;
       eventArt.innerHTML=n.id?icon(n.id):'';
       visible(eventArt,!!n.id);
       label(eventTitle,n.title);label(eventDesc,n.desc);visible(eventDesc,!!n.desc);
@@ -516,7 +525,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   // 3.8.0: by the stage's strength (2부 stage 2 wears 1부 stage 3's colours).
   const nameOf=id=>ENEMIES[id] ? tierName(id,state() ? strengthOf(state()) : 1) : '';
   function resistLine(e) {
-    const tower=TOWERS[e.family]?.name ?? '', answer=matchup(e.enemy,state().unlocked).good;
+    const tower=TOWERS[e.family]?.name ?? '', answer=v6Of(state()) ? '' : matchup(e.enemy,state().unlocked).good;
     return [nameOf(e.enemy)+'에게는 '+tower+' 공격이 약해요',
       answer ? answer+(batchim(answer)?'이':'가')+' 좋아요' : ''];
   }
@@ -527,6 +536,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(message && plain && named && named!==plain && message.startsWith(plain)) message=named+message.slice(plain.length);
     // v3.1.6: the first armoured body names itself with the armour word in front ("갑옷 검은 들쥐 · 도토리 투구와 …").
     if(id==='plated' && message && ENEMIES[who]) message=tierName(who,state() ? strengthOf(state()) : 1,true)+message.slice(message.indexOf(' · '));
+    // 6.0.0 a new run hears one short thing; the friend book keeps the rest.
+    if(message && v6Of(state())) message=shortIntro(message,id in VISITORS.species ? 44 : 26);
     // 3.5.0 review: a guest's first sighting is its one introduction (it comes as a squad in a crowded wave): ui/notices.js GUEST_INTRO_NOTICE.
     // 3.7.0: so is 솔숲's swallow, gone a few seconds after it comes: its name under '새 친구!' over the rest of its line, with a guest's rank.
     // 3.8.0: and the 수달 (봄숲 act 1's friend, 버섯 개울's guest), whose squads swim in fast.
@@ -583,6 +594,11 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(!reduced.matches) multi.animate?.([{scale:1.25},{scale:1}],{duration:180});
     multiTimer=setTimeout(()=>{visible(multi,false);visible(combo,(state()?.stats.combo ?? 0)>1);},650);
   }
+  // A leader's bite of the barn: one caption. 6.0.0: whole points in a new run. (held: kept over the stage's clear, until the banner.)
+  function biteNotice(e,held=false) {
+    const bite=e.bite ?? 1,points=v6Of(state()) ? wholeBite(bite) : bite;
+    enqueue(HORDE_TEXT.bite[biteSize(bite)]+points,'',e.enemy,'bite',{overModal:true,...(held && {duration:1000*BITE_SEEN})});
+  }
   function pulse(node) {
     if(!reduced.matches && settings.flash) node.animate?.([{scale:1},{scale:1.16},{scale:1}],{duration:320});
   }
@@ -597,6 +613,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(!events?.length) return;
     const live=state();if(!live) return;
     s=live;
+    // 6.0.0 a new run's band: what a player has read once is not told again at every turn (docs/V6.md 8).
+    const six=!!v6Of(live),again=key=>six && !told(surprisesSaid,key);
     const feverStarts=feverCues(events,live);
     const ending=events.some(e=>e.type==='chapterClear' || e.type==='victory');
     let strongestBite=null,feverSeen=false;
@@ -614,7 +632,13 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'chapterStart':
         learnedStage=e.chapter; learnedUntil=0; setOverview(false);
         clearNotices(true);nextAbilityToast=0;screens.chapterStart(live);break;
-      case 'chapterClear':mvp.finishChapter(e.chapter,e.stats.mvp);clearNotices(true);screens.chapterClear(e);break;
+      case 'chapterClear': {
+        // 6.0.0 a leader that bit the barn in the same moment: the bite keeps its line and the field for a breath, and the banner comes after it.
+        const bitten=six && events.find(o=>o.type==='bossLeak' && o.bite>0);
+        mvp.finishChapter(e.chapter,e.stats.mvp);clearNotices(true);
+        if(bitten) biteNotice(bitten,true);
+        screens.chapterClear(e,bitten ? BITE_SEEN : 0);break;
+      }
       case 'victory':mvp.finishChapter(live.chapter,live.stats.chapterStats.mvp);clearNotices(true);break;
       case 'waveStart': {
         // 3.6.0: the first endless wave past the previous best says so, once per run, ahead of the wave's own line (RECORD_NOTICE outranks it).
@@ -642,7 +666,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'waveClear':if(!ending) enqueue('웨이브 클리어! · 도토리 +'+e.bonus,'',null,'toast');break;
       // 3.6.0 review: a run whose first toad is already slick (a practice board or a resumed save from stage 9) is told its rule once, by the toad's
       // own notice below (TOAD_RULE_NOTICE), not by the encyclopedia line as well in the same tick.
-      case 'newEnemy':if(!ENEMIES[e.enemy]?.boss && !(e.enemy==='toad' && events.some(o=>o.type==='toad' && o.slick))) enemyNotice(e.enemy);break;
+      case 'newEnemy':if(!ENEMIES[e.enemy]?.boss && !(e.enemy==='toad' && events.some(o=>o.type==='toad' && (six || o.slick))) && !(six && e.enemy==='mouse')) enemyNotice(e.enemy);break;
       // 3.5.0 다섯 손님 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): the first time a run meets a guest's rule (sim/guests.js tell: once per
       // species per sim), its line; the 청개구리's names the family it took the colour of.
       case 'guestRule': {
@@ -654,7 +678,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       }
       // Third round: once per tower family and animal, say when a tower barely hurts it and what does.
       // Keep the first explanation until the player can actually see it.
-      case 'resist':{const [title,desc]=resistLine(e);enqueue(title,desc,e.enemy,'resist',{duration:2200,ttl:Infinity});break;}
+      // (6.0.0 a new run: once an animal, whichever tower it was, and never which tower to build.)
+      case 'resist':{if(again('resist:'+e.enemy)) break;const [title,desc]=resistLine(e);enqueue(title,desc,e.enemy,'resist',{duration:2200,ttl:Infinity});break;}
       case 'newElite':enemyNotice('elite');break;
       case 'newPlated':enemyNotice('plated',e.enemy);break;
       case 'bossAbility': {
@@ -663,7 +688,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         if(e.ability==='intro') {
           bossHud.start(e.id);clock.lap('boss');clock.force('hud');
           // v3.2.0 대장의 함성: said the first time a leader comes in a run (surprisesSaid is cleared with the run, and not saved).
-          if(told(surprisesSaid,'roar')) enqueue(LEADER_RULES.roarToast,'',id,'boss',{duration:2800,ttl:9000});
+          // 6.0.0 a new run's first leader says how it bites (by the health it has left); the roar waits for the second.
+          if(six && told(surprisesSaid,'bossBite')) enqueue(LEADER6.bite[0],LEADER6.bite[1],id,'boss',{duration:3400,ttl:12000});
+          else if(told(surprisesSaid,'roar')) enqueue(six ? LEADER6.roar[0] : LEADER_RULES.roarToast,six ? LEADER6.roar[1] : '',id,'boss',{duration:2800,ttl:9000});
           // 4.0.0 풍차 언덕: the 큰뿔 사슴's visit (stage 14: its row's `visit`) says it goes home at its first break, once a run.
           if(id==='stag' && live.mode==='story' && rulesOf(live).data.CHAPTERS[live.chapter-1]?.visit && told(surprisesSaid,'stagVisit')) bossToast(...STAG_TEXT.visit,id);
         } else if(e.ability==='brace') {
@@ -697,7 +724,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         } else if(id==='mantis' && typeof MANTIS_TEXT[e.ability]==='function' && firstTime(e.id,e.ability)) {
           // 3.9.0 꽃밭: the 꽃사마귀 여왕's first stop, landing mark and honey hold in a fight, each said once with its answer.
           bossToast(...MANTIS_TEXT[e.ability](ENEMIES.mantis.ability),id);
-        } else if(abilities[e.ability] && (phaseAbilities.has(e.ability) || performance.now()>=nextAbilityToast)) {
+        } else if(abilities[e.ability] && (phaseAbilities.has(e.ability) || (!six && performance.now()>=nextAbilityToast))) {
           nextAbilityToast=performance.now()+ABILITY_GAP;
           enqueue(e.ability==='roar' && roarWords[id] || abilities[e.ability],'',id,'ability',{leader:id});
         }
@@ -705,6 +732,11 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         if(e.ability!=='wind') haptic(38);
         break;
       }
+      // 6.0.0 the stagger (sim/stagger.js): its bar shines while it lasts, and the first one of a run says the rule.
+      case 'bossStagger':
+        bossHud.daze(e.id,live.t+e.time);clock.force('hud');haptic(30);
+        if(told(surprisesSaid,'stagger')) enqueue(LEADER6.stagger[0],LEADER6.stagger[1],live.bosses.find(b=>b.id===e.id)?.type ?? 'warn','boss',{duration:2600,ttl:5000});
+        break;
       // 3.7.0 the bars (sim/phase.js): a break that paid (its acorn rain and the towers' wake) buzzes, and the first of a run says what it gave; one
       // that paid nothing stays quiet (the view's white 퐁 says it broke).
       case 'phaseBreak':if(live.mode==='endless' && e.pay) {haptic(25);if(told(surprisesSaid,'barBreak')) enqueue('대장 막대가 깨졌어요!','도토리 비가 와요 · 멈춘 초소도 깨어나요',e.enemy,'boss',{duration:2800,ttl:6000});}
@@ -733,7 +765,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'wantedLost':enqueue(SURPRISE.wantedLost[0],SURPRISE.wantedLost[1],'wanted','toast',{duration:2000,ttl:3000});break;
       // 3.2.0: the first ember patch of a run is named once, like an affix's first sighting (the patch is the player's own fire).
       case 'ability':
-        if(e.id==='ember' && told(surprisesSaid,'ember')) {
+        // (6.0.0: in a new run the waking itself said it.)
+        if(e.id==='ember' && !six && told(surprisesSaid,'ember')) {
           enqueue(SURPRISE.ember[0],SURPRISE.ember[1],'mortar','intro',{duration:2800,ttl:6000});
         }
         break;
@@ -743,7 +776,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'disable': {
         const look=disableBook.note(e,live.bosses), type=disableBook.typeOf(e.by,live.bosses);
         if(type && firstTime(e.by,'burial')) enqueue(look.title || '초소가 묻혔어요!',
-          look.name+' 초소 곁에 '+K.HERO.wakeTime+'초 서서 '+(look.accent==='ice'?'깨요':'파내요')+(live.chapter>=K.SKILL_CHAPTER.rally?' · 응원 나팔은 모두 깨워요':''),
+          look.name+' 초소 곁에 '+(six ? '가서 ' : K.HERO.wakeTime+'초 서서 ')+(look.accent==='ice'?'깨요':'파내요')+(live.chapter>=K.SKILL_CHAPTER.rally?' · 응원 나팔은 모두 깨워요':''),
           type,'boss',{duration:2600,ttl:2600});
         break;
       }
@@ -757,7 +790,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       // escape are toasts.
       case 'toad': {
         const first=e.slick && told(surprisesSaid,'slickToad'), [title,desc]=toadNotice(e,first);
-        enqueue(title,desc,'toad',first?'intro':undefined,first?TOAD_RULE_NOTICE:undefined);break;
+        enqueue(title,again('toad') && !first ? '' : desc,'toad',first?'intro':undefined,first?TOAD_RULE_NOTICE:undefined);break;
       }
       case 'status':if(e.toad && e.status==='leap' && told(surprisesSaid,'toadLeap')) enqueue(TOAD_TEXT.leap,'','toad','toast',{duration:2000,ttl:3000});break;
       case 'toadCatch': {
@@ -771,7 +804,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'eventSaved':notices.drop(n=>n.title===EVENT_TEXT.start[0]);enqueue(...EVENT_TEXT[e.reward==='card' ? 'card' : 'pouch'],'squirrel','jackpot',{duration:2400,ttl:5000});haptic(40);break;
       case 'eventLost':notices.drop(n=>n.title===EVENT_TEXT.start[0]);if(!e.quiet) enqueue(EVENT_TEXT.lost,'','squirrel','toast',{duration:2000,ttl:5000});break;
       // 3.0.9: a crate is an event: the light pillar, the minimap ping and the edge arrow (world.js) say where; the notice says it is there.
-      case 'crateDrop':enqueue('보급이 떨어졌어요!','반짝이는 빛기둥으로 달려가요 · '+Math.round(e.ttl ?? K.CRATE.ttl)+'초 안에','crate','jackpot',{duration:2600,ttl:7000});haptic(30);break;
+      case 'crateDrop': {
+        const known=again('crate'),within=Math.round(e.ttl ?? K.CRATE.ttl)+'초 안에';
+        enqueue('보급이 떨어졌어요!',known ? within+' 주워요' : '반짝이는 빛기둥으로 달려가요 · '+within,'crate','jackpot',{duration:known ? 1600 : 2600,ttl:7000});haptic(30);break;
+      }
       case 'crateExpire':enqueue('보급이 사라졌어요','다음 보급을 기다려요','crate','toast',{duration:1800});break;
       // 3.6.0 a mega jackpot always says 대박 (reward-cues.js jackpotCue), even with every site at Lv5; a gold one only when it buys something.
       case 'jackpot':
@@ -785,7 +821,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'fever':
         if(e.on) luck.startFever(e.dur);
         if(feverStarts.has(e)) {
-          enqueue('피버!',feverSoon(e.dur),'fever','fever',{duration:2000,ttl:Infinity});
+          // (6.0.0: after the first, a new run's word is short: the gauge counts and the field glows.)
+          const known=again('fever');
+          enqueue('피버!',known ? '' : feverSoon(e.dur),'fever','fever',{duration:known ? 900 : 2000,ttl:known ? 1500 : Infinity});
         }
         feverSeen=true;
         break;
@@ -808,16 +846,17 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         const enemy=ENEMIES[e.enemy];
         // A leader that bites is counted by its leak; one that bites nothing (the story's bear) by its bossLeak. 3.6.0: the endless bear bites, so it is
         // counted once too.
-        if(e.type==='leak' || !(e.bite>0)) screens.recordLeak(e.enemy);
+        // (6.0.0: with the points it took and, for a leader, the health it still had.)
+        if(e.type==='leak' || !(e.bite>0)) screens.recordLeak(e.enemy,e.bite ?? 0,enemy?.boss ? bossHud.left(e.id) : null);
         // A boss bite also emits an ordinary leak. Give the impact one caption and one pulse.
         if(e.type==='leak' && enemy?.boss) break;
         const bite=e.bite ?? enemy?.bite ?? 1;
         if(e.type==='bossLeak' && bite>0) {
-          enqueue(HORDE_TEXT.bite[biteSize(bite)]+bite,'',e.enemy,'bite',{overModal:true});
+          biteNotice(e);
         }
         // 3.5.0 오소리: the first breakout under the barn in a run says what it bit and how to stop the next.
         if(e.breach && told(surprisesSaid,'breach')) {
-          const [title,desc]=GUEST_BREACH(Math.round(bite*10)/10);
+          const [title,desc]=GUEST_BREACH(six ? wholeBite(bite) : Math.round(bite*10)/10);
           enqueue(title,desc,'badger','bite',{duration:2800,ttl:8000});
         }
         strongestBite=Math.max(strongestBite ?? 0,e.type==='bossLeak' ? Math.max(4,bite) : bite);
@@ -830,7 +869,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'rallyReady':pulse(rally);break;
       // v2.1 rally horn (3.2.3: it sounds by itself, like fever): say what it did (the stunned towers it woke matter most against a boss).
       case 'rally':
-        enqueue('응원 나팔이 울려요!',e.woke?'멈춘 초소 '+e.woke+'곳이 깨어났어요':'모든 초소가 '+Math.round(e.time)+'초 동안 빨리 쏴요','rally','toast',{duration:2200});
+        if(!again('rally') || e.woke) enqueue('응원 나팔이 울려요!',e.woke?'멈춘 초소 '+e.woke+'곳이 깨어났어요':'모든 초소가 '+Math.round(e.time)+'초 동안 빨리 쏴요','rally','toast',{duration:2200});
         pulse(rally);haptic(24);clock.force('hud');break;
       // 3.6.0 손맛 한 방 review: the log is in the air until its landing (land): a leader it fells keeps its row until then (boss-hud.js hold).
       case 'logRoll':if(e.from) bossHud.hold();pulse(ult);haptic(18);clock.force('hud');break;
@@ -844,11 +883,13 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         const evolved=events.find(o=>o.type==='heroEvolve' && K.HERO.evolveAt[o.stage-1]===e.level);
         const look=evolved && evolveNotice(evolved.stage,e.level,gain,campaignOf(live));
         if(look) enqueue(look[0],look[1],'evolve','evolve',{overModal:true,duration:2800,ttl:Infinity});
+        // 6.0.0 a plain level of a new run only bumps the level pill (the field shows the leader's own glow).
+        else if(six) pulse(level);
         else enqueue('대장 Lv.'+e.level,gain,'evolve','evolve',{overModal:true,duration:2200,ttl:Infinity});
         haptic(30);clock.force('hud');break;
       }
       case 'lost':clearNotices();screens.recordLoss(e.reason);break;
-      case 'combo':if(shouts[e.count]) enqueue(e.count+' 연속!',shouts[e.count],'star');break;
+      case 'combo':if(shouts[e.count] && !(six && (e.count<100 || again('combo:'+e.count)))) enqueue(e.count+' 연속!',shouts[e.count],'star');break;
       // 6.0.0 from ×10 on the field's own running count says it (view/crowd.js), once.
       case 'multiKill':if(multiShows(live,e.count) && !v6Of(live) && e.count<CROWD_COUNT) multiPop(e.count);break;
       // 6.0.0 the horde, the sweep and a tower waking (docs/V6.md section 4): one line in the notice band for what is coming and for what woke; the
@@ -863,7 +904,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       }
       case 'sweep':haptic(20+10*e.tier);break;
       case 'awakening':// (The band takes the ability's first clause: the tower's own sheet has the whole sentence.)
-        enqueue(HORDE_TEXT.awakening(e.name),(e.text ?? '').split(' · ')[0],e.branchId ?? e.family,'evolve',{priority:6,duration:e.first ? 3400 : 2400,ttl:8000});haptic(45);break;
+        // The first of a run explains itself; the next ones are their names (the open sheet beside the tower has the sentence).
+        enqueue(HORDE_TEXT.awakening(e.name),again('awakening') ? '' : (e.text ?? '').split(' · ')[0].replace(/ \([^)]*\)$/,''),e.branchId ?? e.family,'evolve',
+          {priority:6,duration:e.first ? 3000 : 1700,ttl:4000,tag:'awaken'});haptic(45);break;
       case 'ultReady':if(live.chapter>=K.SKILL_CHAPTER.ult) toast('불 통나무를 쓸 수 있어요');break;
       case 'explode':if(e.power>=.6) haptic(18);break;
       case 'reject':

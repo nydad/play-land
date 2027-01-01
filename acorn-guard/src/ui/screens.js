@@ -1,7 +1,7 @@
 import {CHAPTERS} from '../data/chapters.js';
 import {TOWERS,TOWER_ORDER} from '../data/towers.js';
 import {ENEMIES,tierName} from '../data/enemies.js';
-import {HOWTO,HUNT,STORY,ENEMY_INTRO,LEADER_RULES,SPRING_TEXT,TOWER_BOOK,WINTER_BOOK,enemyName} from '../data/text.js';
+import {HOWTO,HUNT,STORY,ENEMY_INTRO,LEADER_RULES,LOSS_TEXT,SPRING_TEXT,TOWER_BOOK,WINTER_BOOK,enemyName} from '../data/text.js';
 import {art,button,el,keepTogether,number} from './dom.js';
 import {PACES,checkAdminPassword,clock,firstSplitStage,records,receivedRecord,runRecord,shareRecord,springRecords} from './share.js';
 import {SYNERGIES} from '../data/synergies.js';
@@ -11,6 +11,7 @@ import {ALL_CARDS,ownedCards,perkById,perkCopy} from './perk-effects.js';
 import {hasIcon} from './icons.js';
 import {retryGiftFor,tablesFor,v6Of} from '../data/v6/index.js';
 import {feverNotice,feverFill} from './luck.js';
+import {lossRows,lossTip} from './loss.js';
 import {briefCounter,chapterBrief,counterLine,endlessBrief,hillRange,roadNames,siteLine,tierColor} from './briefing.js';
 import {PLAY_LAND} from '../site.js';
 import {giftWaiting} from '../sim/hunt.js';
@@ -135,7 +136,7 @@ export function makeScreens(overlay, game, api) {
   // 4.0.0 봄 잔치: whether the endless forest was open when the run started (main.js, through hideTitle), the festival's card on show, and a title
   // notice owed once a 2부 finale opened the forest.
   let endlessWasOpen=true,festivalText=null,festivalShown=-1,openedNotice=false;
-  let celebrationLeft=0,lossReason=null;
+  let celebrationLeft=0,clearHold=0,lossReason=null;
   const leaks=new Map();
   const panel=el('section','ag-panel');
   panel.tabIndex=-1;
@@ -870,7 +871,9 @@ export function makeScreens(overlay, game, api) {
     open('lost',bear?who+(batchim(who)?'이':'가')+' 곳간에 닿았어요':'곳간이 비었어요');
     panel.prepend(art(bear?'bear':'barn'));
     api.finishStars?.(panel);
-    panel.append(el('p','','괜찮아요, 다시 지켜 봐요!'));
+    // 6.0.0 a new run says what emptied the barn, by the points it took, and one tip for how it was lost (ui/loss.js).
+    const six=!!v6Of(s);
+    panel.append(el('p',six ? 'ag-loss-tip' : '',six && leaks.size ? keepTogether(lossTip(leaks,s)) : '괜찮아요, 다시 지켜 봐요!'));
     const endless=s.mode==='endless';
     if(endless) {
       // 3.6.0: the run in numbers (endlessRows), a grid of the stage result's cells a size smaller, under the cheer and above the losses.
@@ -878,8 +881,17 @@ export function makeScreens(overlay, game, api) {
       for(const row of endlessRows(s,{prev:api.endlessRecord?.()?.prev ?? 0,stored:storedBest(s,records())})) statPair(grid,row.key,row.value,row.tag,row.note);
       panel.append(grid,button('기록 자랑하기',share));
     }
-    if(leaks.size) {
-      const top=[...leaks].sort((a,b)=>b[1]-a[1]).slice(0,3);
+    if(leaks.size && six) {
+      const advice=el('section','ag-loss-advice');
+      advice.append(el('h3','',LOSS_TEXT.head));
+      for(const r of lossRows(leaks,s)) {
+        const row=el('div','ag-loss-row');
+        row.append(art(r.id),el('b','',r.title),el('span','',keepTogether(r.line)));
+        advice.append(row);
+      }
+      panel.append(advice);
+    } else if(leaks.size) {
+      const top=[...leaks].map(([id,r])=>[id,r.count]).sort((a,b)=>b[1]-a[1]).slice(0,3);
       const advice=el('section','ag-loss-advice');
       advice.append(el('h3','','이번에 놓친 친구'));
       for(const [id,count] of top) {
@@ -1005,6 +1017,8 @@ export function makeScreens(overlay, game, api) {
     if(titleData || paused || !s) return;
     if (s.run?.starReceipts?.length && (screen==='lost' || screen==='victory')) api.finishStars?.(panel);
     if(celebrationLeft>0 && (s.phase==='chapterClear' || s.suspended?.phase==='chapterClear')) {
+      // 6.0.0 a leader bit the barn in the clear's own moment: the bite is seen first, then the banner (chapterClear hold).
+      if(clearHold>0 && (clearHold-=dt)>0) return;
       celebrationLeft=Math.max(0,celebrationLeft-dt);
       if(celebrationLeft>0) {
         if(screen!=='celebration') {open('celebration','스테이지 '+s.chapter+' 클리어!');focus();}
@@ -1088,11 +1102,17 @@ export function makeScreens(overlay, game, api) {
     hideTitle(run) {if(run) endlessWasOpen=!!run.endlessOpen;titleNotice=null;titleData=null;overlay.classList.remove('ag-cover');close();},
     setLogo(url) {logo=typeof url==='string'?url:'';if(screen==='title') panel.querySelector('.ag-brand').replaceWith(displayLogo());},
     setPaused(on) {if(!!on===paused || titleData) return;paused=!!on;if(paused) pause();else {close();sync(state());}},
-    recordLeak(id) {if(ENEMIES[id]) leaks.set(id,(leaks.get(id) || 0)+1);},
+    // bite: the points it took; left: a leader's share of health at the door (ui/loss.js reads both).
+    recordLeak(id,bite=0,left=null) {
+      if(!ENEMIES[id]) return;
+      const r=leaks.get(id) ?? {count:0,bite:0,left:null};
+      r.count++;r.bite+=bite;if(left!=null) r.left=Math.max(r.left ?? 0,left);
+      leaks.set(id,r);
+    },
     recordLoss(reason) {lossReason=reason;},
     chapterStart() {chapterDetail=null;leaks.clear();lossReason=null;},
     // 3.8.0: a clear that gives gear (2부 stage 4) celebrates for 3 s, so the share beat plays out.
-    chapterClear(e) {chapterDetail=e;const s=state();celebrationLeft=campaignOf(s)==='spring' && rulesOf(s).data.CHAPTERS[s.chapter-1]?.gear ? 3 : 1.2;},
-    reset() {chapterDetail=null;festivalLeft=null;celebrationLeft=0;lossReason=null;leaks.clear();if(!titleData){paused=false;close();}}
+    chapterClear(e,hold=0) {clearHold=hold;chapterDetail=e;const s=state();celebrationLeft=campaignOf(s)==='spring' && rulesOf(s).data.CHAPTERS[s.chapter-1]?.gear ? 3 : 1.2;},
+    reset() {chapterDetail=null;festivalLeft=null;celebrationLeft=clearHold=0;lossReason=null;leaks.clear();if(!titleData){paused=false;close();}}
   };
 }

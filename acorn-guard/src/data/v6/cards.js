@@ -43,7 +43,7 @@ export const CARD_RULE = { ownFamily: true };
 export const CARD_PLAY = Object.freeze({
   elite: 0.35, boss: 0.04,
   hitsPerTick: 90, cuesPerTick: 5, cuesPerSecond: 12,   // the work one tick may cost (all cards together), the events one card may send
-  splitCone: { every: [5, 3], pieces: 3, of: 1, share: 0.03, r: 3.2 },
+  splitCone: { every: [5, 3], pieces: 3, of: 1, r: 3.2 },
   rollNut: { every: [4, 3], of: 0.7, length: [7, 10], speed: 7, width: 0.9, hits: 8, most: 12 },
   trapDomino: { reach: 3, near: 1.7, most: 12, mul: 1.5, share: [0.15, 0.2], depth: [1, 3] },
   puddle: { every: 2, ahead: 4, r: [2.2, 2.8], time: [8, 12], slow: 0.4, wet: 2, mark: 0.25 },

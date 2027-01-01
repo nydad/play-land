@@ -30,11 +30,11 @@ const hunt = (mul, tags, boss) => ({ hunt: { mul, tags, ...(boss !== undefined &
 //   decoy 대장의 공격 막아 주기      chime 곁의 초소 모두 빠르게
 export const BRANCHES = {
   // The starter's edge on runners and flyers was so wide that it led the sky tower on crows (28 against 10 a hundred acorns).
-  sling: grow('sling', [1.1, 1.1, 1.1], hunt(1.6, ['runner', 'flying'], 1)),
+  sling: grow('sling', [1.05, 1.05, 1.05], hunt(1.6, ['runner', 'flying'], 1)),
   cannon: grow('cannon', []), trap: grow('trap', []), hive: grow('hive', []), shroom: grow('shroom', []), mirror: grow('mirror', []),
-  sniper: grow('sniper', [1.3, 1.25]),
-  rapid: grow('rapid', [1.5, 1.6], hunt(2.2, ['runner', 'flying'], 1.5)),
-  mortar: grow('mortar', [1.15, 1.15]),
+  sniper: grow('sniper', [0.97, 0.92]),
+  rapid: grow('rapid', [1.1, 1.17], hunt(2.2, ['runner', 'flying'], 1.5)),
+  mortar: grow('mortar', [1.07, 1.07]),
   burst: grow('burst', [1, 1]),
   flip: grow('flip', [1.3, 1.35]),
   carpet: grow('carpet', [0.9, 0.85], hunt(2.2, ['hidden'], 1)),
@@ -43,17 +43,17 @@ export const BRANCHES = {
   freeze: grow('freeze', [0.6, 0.55]),
   jet: grow('jet', [2.4, 2.4], [{ knock: 2.2, rate: 1.4 }, { knock: 2.8, rate: 1.6 }]),
   queen: grow('queen', [0.95, 0.82], [{ shred: 2.2 }, { shred: 2.5 }]),
-  hornet: grow('hornet', [1, 1], [{ shred: 1, melt: 0.3 }, { shred: 1, melt: 0.5 }]),
+  hornet: grow('hornet', [0.85, 0.85], [{ shred: 1, melt: 0.3 }, { shred: 1, melt: 0.5 }]),
   storm: grow('storm', [1.1, 1.12]),
-  coil: grow('coil', [1, 1]),
-  lens: grow('lens', [1.05, 1]),
-  prism: grow('prism', [1.15, 1.25]),
+  coil: grow('coil', [0.88, 0.88]),
+  lens: grow('lens', [1, 0.95]),
+  prism: grow('prism', [0.74, 0.81]),
   dandelion: grow('dandelion', [1.45, 1.35, 1.25], hunt(1.9, ['flying'], 1)),
   fluff: grow('fluff', [1, 1]),
   seednet: grow('seednet', [1.15, 1.15], [{ ground: 2.2 }, { ground: 3 }]),
   scarecrow: grow('scarecrow', [2.4, 2, 1.7]),
   decoy: grow('decoy', [1.6, 1.6]),
-  chime: grow('chime', [1.6, 1.6]),
+  chime: grow('chime', [1.2, 1.2]),
 };
 // The card's sentence where 4.0.0's names a number these rules changed.
 for (const [id, desc] of Object.entries({
@@ -67,6 +67,6 @@ export const ROLES = {};
 export const PUSH = { cap: 5, window: 10 };
 // Damage type × animal class. rows: 4.0.0's MATCHUP with its one dead corner opened (a shell on a runner). floor / cap: the product (class rows × the
 // branch's hunt) is held between them.
-export const MATCH = { rows: { ...MATCHUP, fast: { ...MATCHUP.fast, blast: 0.45 } }, floor: 0.35, cap: 2.2 };
+export const MATCH = { rows: { ...MATCHUP, fast: { ...MATCHUP.fast, blast: 0.45 }, armored: { ...MATCHUP.armored, pierce: 0.45, elec: 0.65 }, swarm: { ...MATCHUP.swarm, pierce: 0.5, beam: 0.65 } }, floor: 0.35, cap: 2.2 };
 // The share of its damage a ground-only family or branch does to flyers (by family or branch id). Absent = 4.0.0: it cannot touch them.
-export const AIR_SHARE = { cannon: 0.25, shroom: 0.35, fountain: 0.4, trap: 0.3, flip: 0 };
+export const AIR_SHARE = { cannon: 0.25, shroom: 0.35, fountain: 0.4, trap: 0.25, flip: 0 };

@@ -88,7 +88,7 @@ export function shotLanded(c, q, m, p) {
     const rc = memory(c), row = counters(rc, t.id);
     if (++row.split % of(P.splitCone.every, k.splitCone) === 0) {
       const list = nearest(c, m.tx, m.tz, P.splitCone.r, P.splitCone.pieces, e => e.id !== q.targetId && seen(e));
-      for (const e of list) { echo(c, rc, e, p, P.splitCone.of, m.tx, m.tz); strike(c, rc, e, P.splitCone.share, m.tx, m.tz, t.id); }
+      for (const e of list) echo(c, rc, e, p, P.splitCone.of, m.tx, m.tz);
       if (list.length) cue(c, rc, 'splitCone', { x: m.tx, z: m.tz, r: P.splitCone.r, towerId: t.id, ids: ids(list) });
     }
   } else if (p.family === 'cannon' && q.kind !== 'spike') {

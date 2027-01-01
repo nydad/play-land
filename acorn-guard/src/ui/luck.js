@@ -6,6 +6,8 @@ import { markChip } from './endless.js';
 const feverEffect='초소 공격 속도 +'+Math.round((FEVER.rate-1)*100)+'%, 대장 이동 속도 +'+Math.round((FEVER.speed-1)*100)+'%';
 const feverShort='초소 +'+Math.round((FEVER.rate-1)*100)+'% · 대장 +'+Math.round((FEVER.speed-1)*100)+'%';
 export const feverNotice=(seconds=FEVER.duration)=>seconds+'초 동안 '+feverEffect;
+// 6.0.0 the notice band's line: one short row (the gauge beside it holds the numbers).
+export const feverSoon=(seconds=FEVER.duration)=>seconds+'초 동안 모두 빨라져요';
 export const feverFill='연속 처치로 채워요';
 export const modifiers = {
   gold: ['황금 웨이브', 'gold', '도토리가 두 배예요'],

@@ -247,9 +247,12 @@ export function preview(c) {
       // crunch (v2.1): the chapter's mid-chapter set piece, 'pack' (a crowned pack) or 'pincer' (two roads at once).
       row={pathId:g.path,air:c.paths.get(g.path).air,enemies:[],traits:[],threats:[],champions:0,mod:w.nextMod,
         surge:w.nextSurge===g.path,crunch:wave.crunch ?? null,...(wave.swapped?.includes(g.path) && {moved:true})};
+      // 6.0.0 how many animals come down this road, for a new run's forecast to say: display only, so it is not enumerable (never saved or compared).
+      if (c.v6) Object.defineProperty(row,'count',{value:0,writable:true});
       paths.set(g.path,row); w.preview.push(row);
     }
     if (!row.enemies.includes(g.enemy)) row.enemies.push(g.enemy);
+    if (c.v6) row.count+=groupCount(c,g,w.nextMod,c.s.chapter,w.nextSurge);
     // 6.0.0: a mass that comes down this road (`horde` {enemy, count, at}), and a road of a two-threat wave (`twin`).
     if (g.horde) (row.hordes??=[]).push({enemy:g.enemy,count:g.count,at:g.delay});
     if (g.twin) row.twin=true;

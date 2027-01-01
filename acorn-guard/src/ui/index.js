@@ -10,7 +10,7 @@ import {art,el,label,flag,visible,number,bar,pressFeedback} from './dom.js';
 import {makeInput} from './input.js';
 import {makeBossHud,stunBoss,stunLine,LEADER_ROWS} from './boss-hud.js';
 import {DisableBook} from '../view/disable-looks.js';
-import {makeLuckHud, makeSlot, makeBuffChips, feverFill, feverNotice, modifiers} from './luck.js';
+import {makeLuckHud, makeSlot, makeBuffChips, feverFill, feverNotice, feverSoon, modifiers} from './luck.js';
 import {makeStarReels} from './stars.js';
 import {makeClock} from './clock.js';
 import {feverCues,jackpotCue,multiShows,multiBig} from '../view/reward-cues.js';
@@ -33,6 +33,15 @@ import {campaignOf,rulesOf,strengthOf} from '../data/campaigns.js';
 import {BARS} from '../data/bars.js';
 import {slotOnStage} from '../data/spring/layout.js';
 import {leavesGear} from '../data/bars.js';
+import {v6Of} from '../data/v6/index.js';
+import {HORDE_TEXT} from '../data/text.js';
+import {biteSize} from '../view/danger.js';
+import {CROWD_FX} from '../view/crowd-look.js';
+
+// 6.0.0 a count this big is the field's running count's to say (view/crowd.js), not the combo pill's.
+const CROWD_COUNT=CROWD_FX.show;
+// 6.0.0 whether the game still says where and what to build: 4.0.0's runs always, a new run until its second tower stands (sim.guided).
+const advised=sim=>sim.guided!==false;
 
 const {WAVE,COIN}=K;
 const rejects={money:'도토리가 모자라요',notOnPad:'터나 초소 바로 옆에 서 주세요',
@@ -483,6 +492,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if((n.title===BOOTS_TOAST || n.title===FEATHER_TOAST) && screens.celebrating>BOOTS_TOAST_LEFT) return false;
     // 3.6.0 review: a fever a slot roll wins waits for its reels (the '피버!' line told a 777 before it landed).
     if(n.kind==='fever' && slot.holds('fever')) return false;
+    // 6.0.0 one thing at a time: while the slot machine or a jackpot star's card plays on the field, the band keeps its everyday lines back (a
+    // warning, a bite and a leader's line still come).
+    if(n.priority<6 && (!slot.node.hidden || starReels.bigShown())) return false;
     if(screens.blocked()) return (n.overModal || n.kind==='boss') && screens.screen!=='intro';
     return true;
   }
@@ -773,7 +785,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'fever':
         if(e.on) luck.startFever(e.dur);
         if(feverStarts.has(e)) {
-          enqueue('피버!',feverNotice(e.dur),'fever','fever',{duration:2000,ttl:Infinity});
+          enqueue('피버!',feverSoon(e.dur),'fever','fever',{duration:2000,ttl:Infinity});
         }
         feverSeen=true;
         break;
@@ -801,7 +813,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         if(e.type==='leak' && enemy?.boss) break;
         const bite=e.bite ?? enemy?.bite ?? 1;
         if(e.type==='bossLeak' && bite>0) {
-          enqueue('곳간이 크게 털렸어요 −'+bite,'',e.enemy,'bite',{overModal:true});
+          enqueue(HORDE_TEXT.bite[biteSize(bite)]+bite,'',e.enemy,'bite',{overModal:true});
         }
         // 3.5.0 오소리: the first breakout under the barn in a run says what it bit and how to stop the next.
         if(e.breach && told(surprisesSaid,'breach')) {
@@ -837,7 +849,17 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       }
       case 'lost':clearNotices();screens.recordLoss(e.reason);break;
       case 'combo':if(shouts[e.count]) enqueue(e.count+' 연속!',shouts[e.count],'star');break;
-      case 'multiKill':if(multiShows(live,e.count)) multiPop(e.count);break;
+      // 6.0.0 from ×10 on the field's own running count says it (view/crowd.js), once.
+      case 'multiKill':if(multiShows(live,e.count) && !v6Of(live) && e.count<CROWD_COUNT) multiPop(e.count);break;
+      // 6.0.0 the horde, the sweep and a tower waking (docs/V6.md section 4): one line in the notice band for what is coming and for what woke; the
+      // sweep itself is the field's.
+      case 'hordeWarn': {
+        const [title,desc]=HORDE_TEXT.warn(road(e.pathId).name,nameOf(e.enemy),e.count,Math.max(1,Math.round(e.in)));
+        enqueue(title,desc,e.enemy,'ambush',{duration:3200,ttl:3000});haptic(60);break;
+      }
+      case 'sweep':haptic(20+10*e.tier);break;
+      case 'awakening':// (The band takes the ability's first clause: the tower's own sheet has the whole sentence.)
+        enqueue(HORDE_TEXT.awakening(e.name),(e.text ?? '').split(' · ')[0],e.branchId ?? e.family,'evolve',{priority:6,duration:e.first ? 3400 : 2400,ttl:8000});haptic(45);break;
       case 'ultReady':if(live.chapter>=K.SKILL_CHAPTER.ult) toast('불 통나무를 쓸 수 있어요');break;
       case 'explode':if(e.power>=.6) haptic(18);break;
       case 'reject':
@@ -897,7 +919,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     // slot already holds that roll, so a fever a crate pays waits for its reels (one told at its own event lit the gauge before the 777 landed).
     if(feverSeen) luck.sync(live.fever,slot.holds('fever'));
     if (events.some(e=>e.type==='starRoll' || e.type==='reset')) {
-      for (const receipt of [...(live.run.starReceipts??[])]) starReels.push(receipt);
+      for (const receipt of [...(live.run.starReceipts??[])]) starReels.push(v6Of(live) && receipt.awaken ? {...receipt,awaken:null} : receipt);
     }
     // Enter frozen phases even when the same batch also includes a wave or a reset.
     if(!showingTitle) screens.sync(live);
@@ -921,7 +943,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const ahead=w.forestNext ?? null,tagOf=row=>forestTag(row,ahead),chip=forestChip(ahead,pending,live.mode==='endless' ? w.next-K.ENDLESS.offset : null);
     forestLead=chip && !chip.quiet ? chip.detail : '';
     lastBriefLine=briefLine();
-    const routes=w.preview.map(r=>[r.pathId,r.enemies,r.traits,r.threats,r.tags,r.champions ?? r.elites ?? r.elite,r.surge,r.crunch,r.affixes,r.wanted,r.moved,
+    const routes=w.preview.map(r=>[r.pathId,r.enemies,r.traits,r.threats,r.tags,r.champions ?? r.elites ?? r.elite,r.surge,r.crunch,r.count,r.twin,r.hordes?.map(h=>h.enemy+h.count),r.affixes,r.wanted,r.moved,
       r.squads?.map(g=>g.enemy+g.count),tagOf(r)]
       .map(v=>Array.isArray(v)?v.join('+'):String(v ?? '')).join(':')).join('|')+'/'+(chip?.text ?? '')+'/'+lastBriefLine;
     // Champions are planned at preview (D6): wave.nextChampions holds the [group, spawn] slots and
@@ -929,7 +951,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const planned=Array.isArray(w.nextChampions) ? w.nextChampions.length :
       w.preview.reduce((n,r)=>n+(Number.isFinite(r.champions)?r.champions:0),0);
     const champs=Math.max(0,Math.min(9,planned|0));
-    const key=live.chapter+'/'+w.next+'/'+w.nextMod+'/'+(w.nextSurge??'')+'/'+champs+'/'+live.unlocked.join(',')+'/'+routes;
+    const guided=advised(sim),v6=v6Of(live);
+    const key=guided+'/'+live.chapter+'/'+w.next+'/'+w.nextMod+'/'+(w.nextSurge??'')+'/'+champs+'/'+live.unlocked.join(',')+'/'+routes;
     if(key===previewKey) return;previewKey=key;
     // Each threat of the next wave with the unlocked towers that counter it (§20, forecast).
     const threats=previewThreats(w);
@@ -937,15 +960,16 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const threatRow=preview.querySelector('.ag-forecast-threats');
     threatRow.replaceChildren();
     for(const threat of threats) {
-      const answers=countersFor(threat,live.unlocked);
+      // 6.0.0 past the first two towers a new run's forecast says what comes, and leaves what to build to the player.
+      const answers=guided && !v6 ? countersFor(threat,live.unlocked) : [];
       const badge=document.createElement('span');
-      badge.className='ag-threat'+(answers.length?'':' open');
+      badge.className='ag-threat'+(answers.length || v6?'':' open');
       badge.append(art(THREAT_ICONS[threat]));
       for(const family of answers.slice(0,2)) badge.append(art(family));
       const words=THREAT_LONG[threat]+(answers.length?' · '+answers.map(towerName).join('·'):'');
       badge.title=words;badge.setAttribute('role','img');badge.setAttribute('aria-label',words);
       threatRow.append(badge);
-      lines.push(answers.length ? THREAT_LONG[threat]+' → '+answers.slice(0,3).map(towerName).join('·') : '조심 · '+THREAT_LONG[threat]);
+      lines.push(answers.length ? THREAT_LONG[threat]+' → '+answers.slice(0,3).map(towerName).join('·') : (v6 ? '' : '조심 · ')+THREAT_LONG[threat]);
       spoken.push(words);
     }
     visible(threatRow,threats.length>0);
@@ -976,10 +1000,12 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     for(const row of rows) {
       const tag=tagOf(row),{way,words,burrow}=wayRow(row,live.chapter,tag,strengthOf(live),slotOf);
       if(burrow) lines.unshift(burrow);
+      for(const h of row.hordes ?? []) lines.unshift(HORDE_TEXT.line(road(row.pathId).name,nameOf(h.enemy),h.count));
       for(const g of row.squads??[]) if(VISITOR_HINTS[g.enemy]) lines.unshift(VISITOR_HINTS[g.enemy]);
       if(folded.has(row)) way.classList.add('ag-folded');
       ways.append(way);told.push(words);
     }
+    if(rows.some(r=>r.twin)) lines.unshift(HORDE_TEXT.twin);
     if(folded.size) {
       const more=el('b','ag-way-more','+'+folded.size);
       more.title='길 '+folded.size+'개 더 · 눌러서 모두 봐요';
@@ -1093,7 +1119,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   }
   function hud(live,sim) {
     const h=live.hero,w=live.wave,ch=live.mode==='story' ? rulesOf(live).data.CHAPTERS[live.chapter-1] : null,phase=twistPhase(ch,w);
-    label(barnText,stageProgress(live));
+    // 6.0.0 while an ordinary crowd stands at the door the panel counts it in red in the stage's place.
+    flag(barn,'threat',!!near?.on);
+    label(barnText,near?.on ? HORDE_TEXT.near(near.count) : stageProgress(live));
     omenHud(live,ch,phase);
     // Bites may be fractional (ants 0.5, champions ×1.5): round down so every leak reads as a loss,
     // but a barn that still stands never shows 0.
@@ -1122,8 +1150,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     label(call.lastElementChild,holding?'남은 적 '+fieldCount(live):(w.nextIn!=null || live.phase==='build'?secs+'초 · ':'')+'+'+w.callBonus+
       (w.callField ? ' · 남은 적 '+w.callField+' 겹치기 ×'+COIN.overlapMul : ''));
     forecast(live,sim);
-    const tip=live.mode==='story' && (live.phase==='build' || w.nextIn!=null) ? (rulesOf(live).deal ? springLessons : lessons)[w.next-1] : '';
-    if(clock.due('todo')) {todoLines=sim.todo();clock.ahead('todo',.48);}
+    // (6.0.0: the stage's lessons name towers too, so they go with the guidance.)
+    const tip=advised(sim) && live.mode==='story' && (live.phase==='build' || w.nextIn!=null) ? (rulesOf(live).deal ? springLessons : lessons)[w.next-1] : '';
+    if(clock.due('todo')) {todoLines=advised(sim) ? sim.todo() : [];clock.ahead('todo',.48);}
     const lines=todoLines.filter(line=>boss.hidden || line!==bossRule.textContent);
     // 3.2.0: in the breather before the twist's wave the hint line says what is coming (the toast said it once).
     const twistLine=phase===TWIST_NEXT && OMENS[ch.twist] ? twistWords(OMENS[ch.twist]) : '';
@@ -1148,7 +1177,11 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       flag(ult,'ready',h.ultReady);flag(ult,'far',h.ultReady && when!=='aim');ult.setAttribute('aria-disabled',String(!h.ultReady));
     }
   }
-  function update(live,dt,sceneChanged=true) {
+  // 6.0.0 danger: the crowd at the barn's door (view/danger.js, read once a frame by the view), for the barn panel.
+  let near=null;
+  function update(live,dt,sceneChanged=true,danger=null) {
+    near=danger;
+    flag(game,'ag-sweeping',!!danger?.sweep);
     step(live,dt,sceneChanged);
     relate();
   }
@@ -1169,7 +1202,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     notices.update();
     if(blocked) {
       if (!paused && live.phase==='chapterIntro' && sceneChanged) {
-        if (refresh) {recommended=sim.recommendPlotId();onRecommend?.(recommended);world.refresh(live,sim,recommended,overview,bossHud.order);drawMap(live,sim);}
+        if (refresh) {recommended=advised(sim) ? sim.recommendPlotId() : null;onRecommend?.(recommended);world.refresh(live,sim,recommended,overview,bossHud.order);drawMap(live,sim);}
         world.position();
       }
       starReels.sync(dt);slot.sync(dt);return;
@@ -1199,7 +1232,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       if(owed) label(owedNote,'다시 모으는 중 '+(owed>=100000 ? compact(owed,number) : number(owed)));
     }
     if(refresh) {
-      recommended=sim.recommendPlotId();onRecommend?.(recommended);
+      recommended=advised(sim) ? sim.recommendPlotId() : null;onRecommend?.(recommended);
       hud(live,sim);mvp.track(live);
     }
     if(clock.due('tray') || lastPad!==live.hero.padPlotId) {

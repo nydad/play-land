@@ -158,6 +158,13 @@ export const NUMBER_STYLE = {
   // 3.9.0 꽃밭: '꽃' over the bushes once a stage or zone and '냠냠' over a bush holding bodies (at most once per ZONE.flower.yum s), in petal pink.
   flower: ['#ffb3d9', 36],
   yum: ['#ffd1e8', 26],
+  // 6.0.0 a leader's bite by its size, a tower that wakes, and the rule cards' words.
+  biteBig: ['#ff5a3c', 40],
+  biteHuge: ['#ff4630', 56],
+  awaken: ['#ffd94f', 44],
+  stomp: ['#ffe2b0', 27],
+  kick: ['#ffd34b', 44],
+  slip: ['#ffffff', 22],
 };
 const unit = (v) => Math.max(0, Math.min(1, Number(v)));
 export class Feel {

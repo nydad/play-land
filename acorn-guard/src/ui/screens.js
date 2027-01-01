@@ -2,13 +2,14 @@ import {CHAPTERS} from '../data/chapters.js';
 import {TOWERS,TOWER_ORDER} from '../data/towers.js';
 import {ENEMIES,tierName} from '../data/enemies.js';
 import {HOWTO,HUNT,STORY,ENEMY_INTRO,LEADER_RULES,SPRING_TEXT,TOWER_BOOK,WINTER_BOOK,enemyName} from '../data/text.js';
-import {PERKS} from '../data/perks.js';
 import {art,button,el,keepTogether,number} from './dom.js';
 import {PACES,checkAdminPassword,clock,firstSplitStage,records,receivedRecord,runRecord,shareRecord,springRecords} from './share.js';
 import {SYNERGIES} from '../data/synergies.js';
 import {ADMIN,CRATE,ENDLESS,LOGROLL,RALLY,SKILL_CHAPTER,WAVE,retryGiftOf} from '../data/constants.js';
 import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,roleSpans,threatExamples} from './counters.js';
-import {ownedCards,perkCopy} from './perk-effects.js';
+import {ALL_CARDS,ownedCards,perkById,perkCopy} from './perk-effects.js';
+import {hasIcon} from './icons.js';
+import {v6Of} from '../data/v6/index.js';
 import {feverNotice,feverFill} from './luck.js';
 import {briefCounter,chapterBrief,endlessBrief,hillRange,roadNames,siteLine,tierColor} from './briefing.js';
 import {PLAY_LAND} from '../site.js';
@@ -46,7 +47,6 @@ export function stageProgress(s) {
     s.chapter+'스테이지 · '+(s.wave.latestIndex+1)+'/'+s.wave.total;
 }
 
-const perkById=new Map(PERKS.map(p=>[p.id,p]));
 // 3.5.0 the five guests' words (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘").
 const traits={fast:'빠름',hopper:'폴짝',sprayer:'냄새 구름',flock:'무리 지어 날아요',nocturnal:'밤에 빨라요',swarm:'떼',flying:'하늘',hidden:'숨어 옴',armored:'갑옷',rolling:'구르기',healer:'회복',transform:'변신',thief:'도둑',event:'황금 친구',boss:'보스',
   roller:'눈덩이',splitter:'갈라짐',galloper:'달리며 막기',digger:'땅굴',mimic:'물들기'};
@@ -54,8 +54,10 @@ const rarityName={common:'보통',rare:'귀함',epic:'전설',keystone:'결단'}
 const settingNames={sound:'소리',music:'음악',shake:'흔들림',flash:'번쩍임',vibrate:'진동'};
 const perkImages={allDmg:'sling',allRange:'sniper',heroDmg:'hero',magnet:'acorn',speed:'hero',auraRange:'hero',waveBonus:'coin',discount:'acorn',wetShock:'shroom',shatter:'freeze',plague:'hornet',shrapnel:'burst',mark:'trap',cheer:'hero',ultCharge:'fireLog',acornValue:'acorn',goldChance:'acorn',crit:'sniper',chainPop:'burst',bossHunter:'bear',doubleShot:'rapid',blessing:'leaf',goldenAcorn:'acorn',barnKeeper:'barn'};
 // Honey cards (§20.18) arrive with the sim's ids; recognise them by id or stat.
-function perkArt(id) {
+export function perkArt(id) {
   const card=perkById.get(id);
+  // 6.0.0 a rule card has a picture of its own (icons.js).
+  if(hasIcon('card-'+id)) return 'card-'+id;
   const family=card?.tags?.find(t=>TOWERS[t]);
   if(family) return family;
   if(perkImages[id]) return perkImages[id];
@@ -650,6 +652,8 @@ export function makeScreens(overlay, game, api) {
     if(note) panel.querySelector('.ag-heading').append(el('small','ag-supply',note));
     // The supply's offer always has a keystone card, which says more (an upside and a downside): its sheet may stand taller than a level-up's.
     if(offer.cards.some(card=>card.keystone)) panel.classList.add('ag-has-keystone');
+    // 6.0.0 a new run's rule cards say a sentence each: the sheet may stand as tall, and the line every one of them would repeat (이번 판 내내) goes.
+    if(offer.cards.some(card=>perkById.get(card.id)?.rule)) panel.classList.add('ag-has-rule');
     // Most common/rare cards stack to 3 and epics to 1, but honey cards stop at 2 (D11): each card says its own limit.
     const cards=el('div','ag-perk-deck');
     const owned=s.perks.owned || [];
@@ -775,8 +779,10 @@ export function makeScreens(overlay, game, api) {
     // Stages 9-20 have no site to name (all 23 have been open since stage 4): they say what to do with what is left.
     // 3.8.0: 2부 has its own advice (springAdvice), naming sites of the dealt board.
     const spoken=rulesOf(s).deal ? springAdvice(s,ch) : advice[s.chapter-1] ?? (s.chapter>AUTHORED_STAGES ? '빈 터가 있으면 초소를 먼저 채우고, 남는 도토리로 별을 올려요.' : ''),named=[...spoken.matchAll(/\b([A-Z]\d)\b/g)];
-    if(!endless && spoken && named.every(m=>s.plots?.find(p=>p.id===m[1])?.open ?? true)) tip('arrow',spoken);
-    const counter=briefCounter(brief,s.unlocked);
+    // 6.0.0 a new run's briefing names the sites and the tower to build in its first stage only.
+    const advise=!v6Of(s) || s.chapter===1;
+    if(!endless && advise && spoken && named.every(m=>s.plots?.find(p=>p.id===m[1])?.open ?? true)) tip('arrow',spoken);
+    const counter=briefCounter(brief,s.unlocked,advise);
     if(counter) tip(counter.family,counter.text);
     const details=el('details','ag-brief-details');
     parts=el('div','ag-brief-parts');
@@ -947,7 +953,7 @@ export function makeScreens(overlay, game, api) {
     const picks=final?s.stats.picks:chapterStats.picks;
     // 3.2.0: what a late stage gave, in one line: the winter supply's card and the hero's newest look (hero-looks.js).
     // 3.9.0 솔숲: 1부's late stages only (rules.late); a 2부 stage past 8 is no late stage, and its gear has its own line.
-    const gain=final ? '' : stageGain({late:rulesOf(s).late && isLate(s.chapter),picks:chapterStats.picks,names:new Map(PERKS.map(p=>[p.id,p.name])),hero:detail?.hero});
+    const gain=final ? '' : stageGain({late:rulesOf(s).late && isLate(s.chapter),picks:chapterStats.picks,names:new Map(ALL_CARDS.map(p=>[p.id,p.name])),hero:detail?.hero});
     if(gain) {subhead('이번에 얻은 것');panel.append(el('p','ag-gain',gain));}
     if(picks.length) {
       const tally=new Map();

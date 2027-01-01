@@ -5,11 +5,24 @@ import { compact } from '../data/units.js';
 
 const STAR_SIZE = 16;
 // The word styles' words (3.6.0 '퐁!' is the rest): 3.7.0 솔숲's resin, 3.8.0 봄숲's shallows and the 수달 대장's failed dive.
-const WORDS = { resin: '송진', resinAim: '송진!', shallows: '여울', splash: '첨벙!', flower: '꽃', yum: '냠냠', thud: '콰당!' };
+const WORDS = { resin: '송진', resinAim: '송진!', shallows: '여울', splash: '첨벙!', flower: '꽃', yum: '냠냠', thud: '콰당!',
+  // 6.0.0 a tower that wakes, and the words of the rule cards (view/card-fx.js).
+  awaken: '각성!', stomp: '쿵!', kick: '뻥!', slip: '쭉~' };
+// 6.0.0 a bite of the barn: an animal's, a leader's mouthful and a leader's disaster (view/danger.js biteSize).
+const BITES = new Set(['bite', 'biteBig', 'biteHuge']);
+// Words as important as a purchase.
+const LOUD = new Set(['pongBig', 'awaken', 'kick']);
 // 3.9.0 꽃밭: every style that shows a word, not an amount ('퐁!' and the zone words: '꽃' over the bushes, '냠냠' over a bush that holds bodies).
 const WORDY = new Set(['pong', 'pongBig', ...Object.keys(WORDS)]);
 // 3.6.0 손맛 한 방: at most one white '퐁!' every PONG.gap seconds and PONG.alive of them at once (PONG.cheap on the phone's economy and crowded rungs).
 export const PONG = Object.freeze({ gap: 0.2, alive: 3, cheap: 2 });
+// 6.0.0 a packed crowd used to print a number a body ('치명! 6' over '치명! 6' over ...: twenty rows nobody could read). Ordinary hits that land within
+// CROWD.r metres of a number still fresh (FEEL.numberWindow) join it, whoever they hit: one amount a spot, one for crits and one for the rest. A leader's
+// numbers stay its own. And one of these the others push more than CROWD.rise pixels up from its body is not shown at all.
+export const CROWD = Object.freeze({ r: 2.6, rise: 130 });
+// 6.0.0 the running count of a sweep (view/crowd.js): one big '×N!' that stays up and grows while the crowd falls, its word above it by tier.
+export const SWEEP_LOOK = Object.freeze({ words: ['퐁퐁!', '퐁퐁!', '와르르!', '싹쓸이!'], rgb: ['#fff082', '#ffe35c', '#ffc93d', '#ffb43a'], size: [38, 48, 58, 68], end: 0.55 });
+const kindOf = style => style === 'crit' ? 2 : style === 'poison' ? 1 : style === 'burn' || BITES.has(style) ? 3 : 0;
 const rgbs = new Map();
 // A CSS hex colour as sRGB floats: the label shader writes them to the canvas as they are, as the 2D canvas did.
 function rgbOf(hex) {
@@ -44,6 +57,7 @@ export class Numbers {
     this.shown = 0;
     this.cheap = false;
     this.lastPong = -Infinity;
+    this.sweep = { on: false, damage: false, style: 'sweep' };
   }
   // The overlay scene and camera the view draws after the game scene (empty when nothing is showing).
   get overlay() { return this.quads.scene; }
@@ -104,6 +118,8 @@ export class Numbers {
   // not count as the last. Returns whether it showed.
   pong(id, x, y, z, big = false) {
     if (!big) {
+      // (6.0.0: nor while a sweep's count is up: that says it for all of them.)
+      if (this.sweep.on) return false;
       if (this.clock - this.lastPong < PONG.gap) return false;
       let alive = 0;
       for (const n of this.pool) if (n.active && n.style === 'pong') alive++;
@@ -126,9 +142,10 @@ export class Numbers {
     // same window either way, so the cue was seldom seen: it ranks over an ordinary number and sums only with ❄ numbers (one per beetle a window).
     const ball = style === 'ball';
     // 3.6.0 a leader's gold '퐁!' ranks with the bites and purchases; the white one with the crits.
-    const priority = label || style === 'multi' || style === 'gold' || style === 'bite' || style === 'pongBig' ? 3
+    const priority = label || style === 'multi' || style === 'gold' || BITES.has(style) || LOUD.has(style) ? 3
       : resist && !boss ? 0 : boss || style === 'crit' || style === 'burn' || style === 'split' || pong || isSynergy(style) ? 2 : blast || ball ? 1 : 0;
     const end = priority ? this.limit : this.limit - 6;
+    const crowd = damage && !boss && !blast && !ball && !BITES.has(style) && style !== 'burn', kind = kindOf(style);
     let chosen = null, oldest = null;
     for (let i = 0; i < end; i++) {
       const n = this.pool[i];
@@ -138,6 +155,19 @@ export class Numbers {
       const merge = blast ? n.blast && (style === 'crit') === (n.style === 'crit') &&
         age < FEEL.blastNumberWindow && (x - n.x) ** 2 + (z - n.z) ** 2 <= 1.8 ** 2
         : damage && n.damage && n.id === id && !n.blast && age < FEEL.numberWindow && ball === (n.style === 'ball');
+      if (!merge && crowd && n.crowd && n.kind === kind && age < FEEL.numberWindow && (x - n.x) ** 2 + (z - n.z) ** 2 <= CROWD.r ** 2) {
+        // Another body of the same knot: its damage joins the number where it stands.
+        n.value += value;
+        n.weight = Math.max(n.weight, weight) + 0.15 * Math.min(n.weight, weight);
+        n.blocked &&= blocked;
+        n.resist &&= resist;
+        if (style !== 'crit' && style !== 'blocked' && (n.style === 'blocked' || isSynergy(style))) n.style = style;
+        n.syn = strongerSyn(n.syn, syn);
+        if (priority > n.priority) n.priority = priority;
+        n.popped = this.clock;
+        n.dirty = true;
+        return true;
+      }
       if (merge) {
         n.value += value;
         n.weight += weight;
@@ -164,6 +194,9 @@ export class Numbers {
     n.value = value;
     n.weight = weight;
     n.blast = blast;
+    n.crowd = crowd;
+    n.kind = kind;
+    n.boss = boss;
     n.x = x;
     n.y = y + 0.35;
     n.z = z;
@@ -183,7 +216,7 @@ export class Numbers {
     n.dirty = false;
     const amount = n.damage && n.value < 1 ? Math.round(n.value * 10) / 10 : Math.round(n.value);
     const upgrade = n.style === 'upgrade', starUp = n.style === 'starUp';
-    const shown = n.style === 'bite' ? Math.max(0.1, Math.round(n.value * 10) / 10) : amount;
+    const shown = BITES.has(n.style) ? Math.max(0.1, Math.round(n.value * 10) / 10) : amount;
     const [color, base] = upgrade ? (amount===5 ? ['#d6ccff',38] : ['#fff2a0',31]) :
       starUp ? (amount===5 ? ['#d6ccff',40] : ['#c4bcff',34]) : NUMBER_STYLE[n.style];
     const word = WORDY.has(n.style);
@@ -196,9 +229,9 @@ export class Numbers {
     // 3.2.0: a count of damage of 10,000 or more reads in Korean units ('치명! 6만', '불씨 1.2만': data/units.js); a bite, an acorn amount and a level keep theirs.
     let text = (n.resist ? '⊘ ' : n.blocked ? '\u{1F6E1}\uFE0E ' : '') +
       (n.style === 'crit' ? '치명! ' + (n.syn === null ? '' : SYNERGY_HIT[n.syn].word) : n.style === 'gold' ? '+' : n.style === 'burn' ? '불씨 ' :
-        n.style === 'ball' ? '❄ ' : SYNERGY_HIT[n.style]?.word ?? '') + (n.damage && n.style !== 'bite' ? compact(shown) : shown);
+        n.style === 'ball' ? '❄ ' : SYNERGY_HIT[n.style]?.word ?? '') + (n.damage && !BITES.has(n.style) ? compact(shown) : shown);
     if (n.style === 'multi') text = '×' + shown + '!';
-    if (n.style === 'bite') text = '곳간 −' + shown;
+    if (BITES.has(n.style)) text = '곳간 −' + shown;
     if (n.style === 'split') text = '둘로!';
     if (word) text = WORDS[n.style] ?? '퐁!';
     if (upgrade) text = 'Lv ' + shown + '!';
@@ -234,23 +267,64 @@ export class Numbers {
     }
     this.quads.put(mark.layout, mark.x, mark.y, STAR_SIZE / GLYPH.font, STAR_RGB[0], STAR_RGB[1], STAR_RGB[2], 1);
   }
+  // 6.0.0 the sweep's count: shown while the crowd falls (view/crowd.js calls this at every change), then it lets go over SWEEP_LOOK.end s.
+  sweepAt(count, tier, x, y, z) {
+    const w = this.sweep;
+    if (!w.on || w.leaving !== undefined) { w.on = true; w.leaving = undefined; w.x = x; w.y = y; w.z = z; w.count = 0; w.tier = 0; w.born = this.clock; }
+    w.x += (x - w.x) * 0.25; w.y += (y - w.y) * 0.25; w.z += (z - w.z) * 0.25;
+    if (count === w.count && tier === w.tier) return;
+    if (tier > w.tier) w.raised = this.clock;
+    w.count = count; w.tier = tier; w.popped = this.clock; w.dirty = true;
+  }
+  sweepEnd() {
+    const w = this.sweep;
+    if (w.on && w.leaving === undefined) w.leaving = this.clock;
+  }
+  // The count sits over the fall, kept inside the middle of the screen (its head clear of the notice band): the place is where the eye already is.
+  // Returns 1 when it took a place in screenHits (the other numbers keep clear of it), else 0.
+  drawSweep() {
+    const w = this.sweep;
+    if (!w.on) return 0;
+    const gone = w.leaving === undefined ? 0 : (this.clock - w.leaving) / SWEEP_LOOK.end;
+    if (gone >= 1) { w.on = false; return 0; }
+    const v = this.camera.project(w.x, w.y, w.z, this.screen);
+    if (w.dirty || w.version !== this.atlas.version) {
+      w.dirty = false; w.version = this.atlas.version;
+      w.text = '×' + w.count + '!'; w.word = SWEEP_LOOK.words[w.tier];
+      w.layout = this.atlas.layout(w.text); w.wordLayout = this.atlas.layout(w.word); w.rgb = rgbOf(SWEEP_LOOK.rgb[w.tier]);
+      w.version = this.atlas.version;
+    }
+    const small = this.w < 420 || this.h < 420 ? 0.86 : 1, age = this.clock - w.popped, rise = this.clock - (w.raised ?? -9);
+    const pop = this.calm ? 1 : 1 + 0.16 * Math.max(0, 1 - age / 0.12) + 0.3 * Math.max(0, 1 - rise / 0.22) + 0.25 * gone;
+    const size = SWEEP_LOOK.size[w.tier] * small, unit = size / GLYPH.font * pop, half = w.layout.advance * unit * 0.5 + 4;
+    const top = Math.min(0.42 * this.h, 275), low = Math.max(top + 40, this.h * 0.62);
+    const x = Math.max(half + 6, Math.min(this.w - half - 6, v.behind ? this.w * 0.5 : v.x)), y = Math.max(top, Math.min(low, v.behind ? top : v.y - 34)) - 26 * gone;
+    const alpha = Math.min(1, (1 - gone) * 2.2), word = unit * 0.5, lift = size * pop * 0.74;
+    this.quads.put(w.wordLayout, x, y - lift, word, 1, 1, 1, alpha);
+    this.quads.put(w.layout, x, y, unit, w.rgb[0], w.rgb[1], w.rgb[2], alpha);
+    w.cx = x; w.cy = y; w.alpha = alpha; w.size = size;
+    w.left = x - half;
+    w.right = x + half; w.top = y - lift - size * 0.3; w.bottom = y + size * 0.55 * pop;
+    this.screenHits[0] = w;
+    return 1;
+  }
   // Fills the glyph quads for this frame. The view draws them with the overlay scene afterwards.
   draw() {
     const quads = this.quads;
-    if (!this.active && !this.starMarks.length) {
+    if (!this.active && !this.starMarks.length && !this.sweep.on) {
       if (this.shown) { quads.begin(); quads.end(); this.shown = 0; }
       return;
     }
     quads.begin();
     this.projectStars();
     for (let i = 0; i < this.visibleStars; i++) this.drawStar(this.projectedStars[i]);
-    let placed = 0;
+    let placed = this.drawSweep();
     // Place the bite, purchase and critical labels first so the swarm is displaced around them.
     for (let priority = 3; priority >= 0; priority--) {
       for (const n of this.pool) {
         if (!n.active || n.priority !== priority) continue;
         // 3.7.0 솔숲: the zone's '송진' over its spots stays 2.4 s, long enough to be read once the camera is there.
-        const k = (this.clock - n.born) / (n.style==='upgrade' || n.style==='starUp' ? 1.15 : n.style==='resin' || n.style==='shallows' || n.style==='flower' ? 2.4 : FEEL.numberLife);
+        const k = (this.clock - n.born) / (n.style==='upgrade' || n.style==='starUp' ? 1.15 : n.style==='awaken' || n.style==='biteHuge' ? 1.5 : n.style==='resin' || n.style==='shallows' || n.style==='flower' ? 2.4 : FEEL.numberLife);
         if (k >= 1) {
           n.active = false;
           this.active--;
@@ -276,6 +350,8 @@ export class Numbers {
           if (center + half > other.top && center - half < other.bottom) center = other.top - half - 1;
         }
         n.lift = y - center;
+        // 6.0.0: pushed too far up from its body to belong to it: let it go (its amount is in the swarm's next one).
+        if (n.crowd && n.lift > CROWD.rise) { n.active = false; this.active--; continue; }
         n.top = center - half;
         n.bottom = center + half;
         let at = placed;
@@ -312,6 +388,7 @@ export class Numbers {
     for (const n of this.pool) n.active = false;
     this.active = this.clock = 0;
     this.lastPong = -Infinity;
+    this.sweep.on = false;
     this.quads.begin();
     this.quads.end();
     this.shown = 0;

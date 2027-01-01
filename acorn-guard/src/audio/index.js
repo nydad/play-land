@@ -6,6 +6,7 @@ import { feverCues, jackpotCue, multiShows } from '../view/reward-cues.js';
 import { ENDLESS_MAP } from '../data/endless-forest.js';
 import { builtZoneAt } from '../data/forest-year.js';
 import { TOWER_ORDER } from '../data/towers.js';
+import { DANGER, biteSize } from '../view/danger.js';
 
 // 3.4.0: where each burrow site of the endless forest is (a forest change sounds from its new mouth).
 const FOREST_MOUTHS = new Map(ENDLESS_MAP.burrows.map(b => [b.pathId, b]));
@@ -42,7 +43,13 @@ const LIMITS = {
   ribbit: [2, 0.3], toadCatch: [1, 0.5],
   // 3.8.0 봄숲 아기 다람쥐: its one call.
   squirrel: [1, 1],
+  // 6.0.0 the hordes: a rumble a beat, the steps of a sweep's scale; the alarm of a crowd at the door keeps its own beat (update()).
+  hordeRumble: [1, 0.6], hordeStart: [1, 0.5], sweepStep: [2, 0.09], sweepTier: [1, 0.25], sweptClean: [1, 1], awakening: [1, 0.5],
+  barnNear: [1, 1], barnBite: [1, 0.4], card: [2, 0.3], cardThump: [1, 0.25], cardKick: [1, 0.4],
 };
+// 6.0.0 the sweep heard: a step of the scale every STEP falls once SWEEP.from fell within SWEEP.window s (view/crowd.js counts the same way).
+const SWEEP = { window: 1.5, from: 8, step: 3, endless: 16 };
+const CARD_VOICES = { birdFall: 'cardThump', bigFall: 'cardThump', threeHits: 'cardThump', bowling: 'cardThump', barnKick: 'cardKick', angryBarn: 'cardThump' };
 // 3.5.0 오소리: one scratch every DIG_BEAT s of sim time from each digging badger, at most DIG_VOICES of them.
 const DIG_BEAT = 0.6, DIG_VOICES = 2;
 const DEFAULT_LIMIT = [2, 0.12];
@@ -61,7 +68,7 @@ const REWARDS = ['shower', 'ult', 'fever', 'xp', 'rain', 'starSpin', 'starUp', '
 const MELODIC = new Set([
   'gold', 'coin', 'pay', 'upgrade', 'sell', 'level', 'pick', 'ready', 'toad', 'toadCatch',
   'horn', 'rally', 'waveClear', 'call', 'alarm', 'bossDefeat', 'sting', 'chapterClear', 'victory', 'lost', 'chapter', 'combo',
-  'goldDrop', 'jackpot', 'luckyStar', 'feverStart', 'feverChime', ...REWARDS, 'evolve', 'leak', 'honeyReady',
+  'sweepStep', 'sweepTier', 'sweptClean', 'awakening', 'goldDrop', 'jackpot', 'luckyStar', 'feverStart', 'feverChime', ...REWARDS, 'evolve', 'leak', 'honeyReady',
 ]);
 const UI = new Set(['click', 'open', 'close', 'error', ...REWARDS]);
 const SHOTS = {
@@ -139,6 +146,23 @@ export function createAudio() {
   // (their bells walk the scale).
   const fallen = new Set();
   let bursts = 0, digBeat = -1;
+  // 6.0.0 the falls of the running sweep ([time, count] rows in a ring), the steps it has sounded, the horde warnings still counting, the next
+  // beat of the alarm at the barn's door.
+  const falls = [], warns = [];
+  let swept = 0, sweepSteps = 0, nextNear = -Infinity, cardCues = 0;
+  function sweepHeard(n, state) {
+    const t = state.t ?? 0;
+    while (falls.length && (t - falls[0][0] > SWEEP.window || falls[0][0] > t)) swept -= falls.shift()[1];
+    if (!falls.length) { swept = 0; sweepSteps = 0; }
+    if (!n) return false;
+    falls.push([t, n]);
+    swept += n;
+    const from = state.mode === 'endless' ? SWEEP.endless : SWEEP.from;
+    if (swept < from) { sweepSteps = 0; return false; }
+    const step = 1 + Math.floor((swept - from) / SWEEP.step);
+    if (step > sweepSteps) { sweepSteps = step; play('sweepStep', null, 4, step - 1); }
+    return true;
+  }
   const batchSounds = { hit: 0, armor: 0, crit: 0, rustle: 0 };
   const sizes = new Map();
   const live = () => synth?.ctx.state === 'running' && !doc?.hidden;
@@ -276,7 +300,9 @@ export function createAudio() {
     // 3.6.0 손맛 한 방: the throw ('logRoll' with `from`) whooshes at once; the view holds its burst ('ult') and everything the log made until it lands
     // (view/hand-feel.js) and hands them here then (main.js), so the boom comes as the log is seen to land, on the view's clock whatever slows it.
     // The burst's hits (by 'ult', after their 'ult') are the boom, not thuds of their own.
-    let burst = false;
+    let burst = false, felled = 0;
+    for (const e of events) if (e.type === 'kill' && !e.boss && !e.decoy && !e.caught) felled++;
+    const sweeping = sound && !ending && sweepHeard(felled, state);
     for (const e of events) {
       if (music && (e.type === 'ult' || e.type === 'chapterClear' ||
           (e.type === 'spawn' && e.boss) ||
@@ -293,7 +319,8 @@ export function createAudio() {
           break;
         case 'reject': if (e.cmd !== 'holdSell') play('error', null, 4); break;
         case 'bossLeak':
-          if (e.enemy === 'bear') play('leak', null, 7);
+          // 6.0.0 the barn's own cry, by how much it lost.
+          play('barnBite', null, 7, biteSize(e.bite ?? 0));
           play('roar', e, 6);
           break;
         case 'chapterStart':
@@ -417,7 +444,14 @@ export function createAudio() {
         }
         case 'luckyUpgrade': play('luckyStar', null, 6); break;
         // 3.6.0 the common pops are quieter: the chime goes with the ×N pill (reward-cues.js multiShows), not with every sweep of four.
-        case 'multiKill': if (multiShows(state, e.count)) play('multiKill', e, 4); break;
+        case 'multiKill': if (!sweeping && multiShows(state, e.count)) play('multiKill', e, 4); break;
+        // 6.0.0 the horde (docs/V6.md section 4), a tower waking, the rule cards.
+        case 'hordeWarn': warns.push({ at: (state.t ?? 0) + e.in, n: 0, next: state.t ?? 0, x: state.barn?.x, z: state.barn?.z }); break;
+        case 'hordeStart': play('hordeStart', e, 6); break;
+        case 'sweep': play('sweepTier', null, 6, e.tier); break;
+        case 'hordeSwept': if (e.clean && e.count >= 20 && !ending) play('sweptClean', null, 6); break;
+        case 'awakening': play('awakening', null, 7, e.tier); break;
+        case 'cardEffect': play(CARD_VOICES[e.card] ?? 'card', e, 2, cardCues++); break;
         case 'transform': play('transform', e, 3); break;
         case 'leak': play('leak', null, 6); break;
         case 'rush': play('rush', state.enemies?.find(enemy => enemy.id === e.id), 3); break;
@@ -477,7 +511,8 @@ export function createAudio() {
       if (batchSounds[name] > 1) gates.get(name)?.boost?.(batchSounds[name] - 1);
     }
   }
-  function update(state, dt) {
+  // danger: how near the barn the crowd is (view/danger.js, the view's own reading), or nothing.
+  function update(state, dt, danger = null) {
     if (!state) return;
     mode = musicMode(state);
     chapter = state.chapter;
@@ -493,6 +528,8 @@ export function createAudio() {
       nextAlarm = -Infinity;
       airborne.clear();
       fallen.clear();
+      falls.length = warns.length = 0;
+      nextNear = -Infinity;
     }
     previousSimTime = state.t;
     // 3.4.0 the forest's change (view/forest.js plays it when no card pick, briefing or stage end covers the field): a move sounds the old
@@ -529,6 +566,20 @@ export function createAudio() {
     for (const crate of state.crates || EMPTY) {
       if (!crate.landed) airborne.add(crate.id);
       else if (airborne.delete(crate.id)) play('land', crate, 3);
+    }
+    // 6.0.0 the burrow rumbles quicker and quicker until its horde is out.
+    for (let i = warns.length - 1; i >= 0; i--) {
+      const w = warns[i];
+      if (state.t >= w.at || REST.has(state.phase)) { warns.splice(i, 1); continue; }
+      if (state.t < w.next) continue;
+      play('hordeRumble', null, 5, Math.min(3, w.n));
+      w.next = state.t + [1.3, 1.05, 0.8, 0.65][Math.min(3, w.n++)];
+    }
+    // 6.0.0 an ordinary crowd at the door knocks on the barn: louder the more of them there are.
+    if (!danger?.on) nextNear = -Infinity;
+    else if (state.t >= nextNear && !REST.has(state.phase)) {
+      play('barnNear', null, 5, Math.min(1, danger.bite / 14));
+      nextNear = state.t + DANGER.every;
     }
     const hp = state.barn?.hp;
     if (hp > 0 && hp < 30 && !REST.has(state.phase)) {

@@ -275,6 +275,42 @@ symbols.basket = path('M9 16q11-15 22 0', 'none', wood, 2.6) + oval(13, 15, 4, 4
 // 4.0.0 바람개비 (the stage-15 result's art('pinwheel')): four bright blades round a gold pin on a wooden stick.
 symbols.pinwheel = path('M20 20v17', 'none', wood, 2.6) + path('M20 20 20 4q8 3 0 16z', '#ef6b5b') + path('M20 20 36 20q-3 8-16 0z', '#5fb6e6') +
   path('M20 20 20 36q-8-3 0-16z', '#ffd15c') + path('M20 20 4 20q3-8 16 0z', '#8fcf5a') + dot(20, 20, 2.2, '#c98a2e');
+// 6.0.0 the rule cards' pictures ('card-<id>', data/v6/cards.js): what the card does, in two or three big shapes of the same sticker set: who starts it and
+// what comes of it. at(x, y, k, drawing): a drawing of the set moved and scaled; stars and arcs in gold say 'hit', pale blue lines say 'moves'.
+const at = (x, y, k, body) => `<g transform="translate(${x} ${y}) scale(${k})">${body}</g>`;
+const hit = (x, y, k = 1) => at(x, y, k, path('m10 0 2.6 6.4L19 4l-2.6 6.4L23 13l-6.6 2.6L19 22l-6.4-2.4L10 26l-2.6-6.4L1 22l2.6-6.4L-3 13l6.6-2.6L1 4l6.4 2.4z', '#ffd15c', ink, 1.8));
+const swish = (d, w = 2.6) => path(d, 'none', ink, w + 2) + path(d, 'none', '#bfeaff', w);
+const hop = (d, w = 2.8) => path(d, 'none', ink, w + 2) + path(d, 'none', '#ffd15c', w);
+const cone = (x, y, k) => at(x, y, k, path('M10 1q9 7 7 17-2 7-7 8-5-1-7-8Q1 8 10 1z', '#a8683e') + path('m5 9 5 4 5-4M3.6 15l6.4 5 6.4-5', 'none', '#f5c483', 2));
+const burr = (x, y, k) => at(x, y, k, path('m16 0 3 6 6-4v7l7-1-3 6 6 3-6 3 4 6-7-1 1 7-6-4-3 6-4-6-5 4v-7l-7 1 4-6-6-3 6-3-4-6 7 1-1-7 6 4z', '#a5703a') + oval(16, 17, 7, 6.4, '#7a4526') + path('M12 15q2-3 5-3', 'none', '#e7a86a', 2));
+const house = (x, y, k) => at(x, y, k, path('M5 15h22v17H5z', '#e7a86a') + path('M1 16 16 3l15 13-3 3H4z', '#e2553f') + path('M12 32v-9h8v9z', '#7a4526'));
+const mirrorOf = (x, flip) => at(x, 9, 0.5, flip ? `<g transform="translate(40 0) scale(-1 1)">${mirror}</g>` : mirror);
+const drops = path('M10 27q-4 6 0 7 4-1 0-7z', '#9be34f', ink, 1.6) + path('M29 30q-3 5 0 6 3-1 0-6z', '#9be34f', ink, 1.4);
+Object.assign(symbols, {
+  'card-splitCone': cone(12, 0, 0.82) + cone(1, 20, 0.64) + cone(14, 23, 0.58) + cone(27, 20, 0.64) + hop('m12 21-3 2m11-1v1m8-3 3 2', 2),
+  'card-rollNut': path('M1 35h38', 'none', '#b98654', 4) + burr(9, 4, 0.86) + swish('M2 14h6M1 21h6M3 28h6'),
+  'card-trapDomino': at(-2, 12, 0.62, trap) + at(17, 12, 0.62, trap) + hop('M9 12q11-13 20-2m-1-6 1 6-6 0'),
+  'card-puddle': oval(20, 28, 17, 8.5, '#61b9e8') + oval(20, 27, 9.5, 4, 'none', '#d4f4ff', 2) + path('M20 2q-7 9-7 13a7 7 0 0 0 14 0q0-4-7-13z', '#8fd7f2') + shine('M17 14q-1 3 1 5'),
+  'card-birdFall': at(6, -1, 0.66, crow) + swish('M12 2V9M29 1v8') + path('M2 36q5-6 10-2 4-6 9-1 5-5 9 0 5-3 8 3z', '#e8d2a8') + hit(13, 22, 0.5),
+  'card-strawDance': at(7, 0, 0.66, scarecrow) + hop('M7 30q13 9 26 0m-5-1 5 1-1 5', 2.4) + swish('M4 8q-3 5 0 9M36 8q3 5 0 9', 2),
+  'card-babyBee': at(12, 1, 0.68, bee) + path('M3 35q10 1 9-8', 'none', ink, 1.8) + at(0, 23, 0.34, hive) + hit(30, 27, 0.36),
+  'card-highFive': path('M4 36V20l2-9 3 1v7l1-13 4 0 1 12 2-11 4 1-1 13 3-8 3 2-4 14-4 6z', '#ed9765') + hit(24, 1, 0.56) + hop('M30 21l5 3m-7 2 3 5', 2),
+  'card-slipAcorn': at(18, 20, 0.5, acorn) + at(0, 2, 0.62, `<g transform="rotate(-38 20 20)">${face('#c8b39c', roundEars('#c8b39c'))}</g>`) + swish('M3 35h13M1 30h8'),
+  'card-angryBarn': house(4, 5, 1) + path('m9 19 6 3m10-3-6 3', 'none', ink, 2.4) + path('M5 6q-5-2-2-6m30 6q5-2 2-6', 'none', '#eb6551', 2.8),
+  'card-popcorn': [[1, 15, 0.42], [12, 1, 0.48], [25, 12, 0.42]].map(([x, y, k]) => at(x, y, k, acorn)).join('') + hit(11, 19, 0.72) + hop('m9 21-3 3m25-3 3 3', 2),
+  'card-honeyFire': at(0, 12, 0.72, symbols.honey) + at(13, -1, 0.68, path('M12 30Q0 20 12 7q-1 5 3 7 0-9 8-14 0 8 7 12 5 13-7 18z', '#ef6a2a') + path('M15 29q-5-6 3-12 1 4 4 4 4 4 0 8z', '#ffd15c')),
+  'card-venomZap': at(6, 0, 0.72, bolt) + drops + oval(20, 31, 9, 5, '#9be34f') + dot(17, 30, 1.6, '#e6ffc4') + dot(23, 32, 1.2, '#e6ffc4'),
+  'card-iceShards': at(9, 8, 0.56, path('m20 2 12 16-12 19L7 18z', '#b9efff') + shine('m18 15 3-5')) + [[3, 6, -50], [33, 6, 50], [3, 30, -130], [33, 30, 130]].map(([x, y, a]) => `<g transform="translate(${x} ${y}) rotate(${a})">${path('M0-6 3.4 3h-6.8z', '#dff8ff', ink, 1.6)}</g>`).join(''),
+  'card-bowling': oval(13, 24, 11.5, 11.5, '#a8683e') + shine('M7 20q2-4 5-4') + dot(15, 20, 1.5, ink) + dot(19, 23, 1.5, ink) + at(25, 2, 0.5, symbols.ant) + at(27, 20, 0.42, symbols.ant) + hit(22, 13, 0.42),
+  'card-bigFall': at(7, 0, 0.64, beetle) + path('M2 31q8-5 18-5t18 5', 'none', ink, 5) + path('M2 31q8-5 18-5t18 5', 'none', '#e8c27a', 2.6) + path('M5 37q7-4 15-4t15 4', 'none', ink, 4.6) + path('M5 37q7-4 15-4t15 4', 'none', '#e8c27a', 2.2),
+  'card-threeHits': hit(8, 5, 1.1) + at(-1, -1, 0.42, sling) + at(23, -1, 0.42, cannon) + at(11, 24, 0.42, shroom),
+  'card-loner': path('M4 37q16-9 32 0z', '#9ec965') + at(8, 9, 0.6, sling) + at(23, 0, 0.42, symbols.star) + hop('M3 21h4m26 0h4', 2),
+  'card-neighbor': at(-1, 16, 0.55, sling) + at(19, 16, 0.55, cannon) + hop('M10 14q10-11 20 0m0-5v5h-5', 2.4) + at(14, -2, 0.3, symbols.star),
+  'card-mirrorLink': hop('M10 19h20', 4) + mirrorOf(-4, false) + mirrorOf(24, true) + hit(14, 10, 0.5) + at(13, 27, 0.34, symbols.ant),
+  'card-barnKick': house(-1, 7, 0.84) + path('M21 28l10 3 1 5-5 1-9-4z', '#7a4526') + at(25, 1, 0.38, face('#c8b39c', roundEars('#c8b39c'))) + swish('M25 21l4-4m2 6 5-2', 2) + hit(29, 21, 0.34),
+  'card-logBack': at(3, 11, 0.8, symbols.fireLog) + hop('M34 15Q30 2 15 5m4-4-4 4 5 3'),
+  'card-acornRain': [[2, 2, 0.42], [21, 0, 0.5], [9, 16, 0.54], [26, 20, 0.36]].map(([x, y, k]) => at(x, y, k, acorn)).join('') + swish('M14 2v8M35 2v6M5 24v7', 2),
+});
 export const towerColors = {sling:'#a47345',cannon:'#78667c',trap:'#dd5f32',fountain:'#61b9d8',hive:'#efa234',shroom:'#9c72b6',mirror:'#e5dd8a',
   // 3.4.0: the dandelion's seed white and the scarecrow's straw.
   dandelion:'#f4efe0',scarecrow:'#d9a95b'};
@@ -282,4 +318,6 @@ const markup = Object.create(null);
 for (const [name, body] of Object.entries(symbols)) {
   markup[name] = `<svg class="ag-icon" viewBox="0 0 40 40" aria-hidden="true" focusable="false" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`;
 }
+// 6.0.0 whether a picture of this name is in the set (a rule card's: 'card-<id>').
+export const hasIcon=name=>Object.hasOwn(markup,name);
 export function icon(name) { return markup[name] ?? markup.acorn; }

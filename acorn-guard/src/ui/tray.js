@@ -4,6 +4,8 @@ import {starBonus,symbolOf} from '../sim/luck.js';
 import {isStarTrait,starLine,STAR_RESULT} from '../data/text.js';
 import {roles,roleSpans,strongLine,THREAT_LONG,recommendedBuild} from './counters.js';
 import {byRoad,hillRange,road} from './briefing.js';
+import {coverWord} from './cover.js';
+import {HORDE_TEXT} from '../data/text.js';
 import {AWAKEN_NAME,awakenPromise} from '../data/abilities.js';
 import {ENDLESS_MAP,plotFrom} from '../data/endless-forest.js';
 
@@ -99,7 +101,7 @@ function showRecord(info,stageTotals,runTotals) {
   label(runTotals,'이번 판 전체 · 깎은 체력 '+big(info.dmgDealt)+' · 처치 '+number(info.kills));
   visible(runTotals,(Math.round(info.chapterDamage)!==Math.round(info.dmgDealt) || info.chapterKills!==info.kills));
 }
-function branchCard(c,choose,family,wave) {
+function branchCard(c,choose,family,wave,advise=true) {
   const b=button('',choose,'ag-branch');
   b.setAttribute('aria-keyshortcuts',c.key==='A'?'Q':'E');
   b.dataset.branch=c.key;
@@ -125,7 +127,7 @@ function branchCard(c,choose,family,wave) {
   // 3.1.5: the ability a ★5 star awakens in this branch, told before it is picked.
   if(c.awaken) b.append(el('span','ag-branch-awaken','★'+c.awaken.at+'에서 각성: '+c.awaken.name));
   // Both branches cost the same. The ribbon compares their forecasts.
-  if(c.recommended) b.append(el('span','ag-build-ribbon ag-branch-ribbon','추천'));
+  if(advise && c.recommended) b.append(el('span','ag-build-ribbon ag-branch-ribbon','추천'));
   return b;
 }
 
@@ -163,7 +165,8 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
   const heading=el('h2','ag-tray-title'), body=el('div','ag-tray-body');
   // Paid stars and lucky damage stars have separate badges.
   const headText=el('span'), starBadge=el('b','ag-starup-badge'), lucky=el('span','ag-lucky'), idleChip=el('b','ag-idle-chip',IDLE.chip);
-  let selectedFamily=null;
+  // 6.0.0 lastFamily: what the player built last; a new run's sheet, which recommends nothing, draws that card's reach at first.
+  let selectedFamily=null,lastFamily=null;
   const swapHint=el('p','ag-swap-hint','다른 카드를 누르면 초소를 바꿀 수 있어요');
   const siteNote=el('p','ag-site-note',IDLE.site);
   idleChip.title=IDLE.line;
@@ -208,7 +211,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     // Playtest 3.0.0 ("위치위에 올라가니까 자동으로 생성되네"): nothing builds by standing; tapping a card builds it.
     const empty=!currentPlot().towerId;
     const result=command(empty ? {type:'build',plotId,family:o.family,swappable:true} : {type:'select',plotId,family:o.family});
-    if(result?.ok) {onBuildPreview?.(plotId,o.range,o.family);return;}
+    if(result?.ok) {lastFamily=o.family;onBuildPreview?.(plotId,o.range,o.family);return;}
     if(empty && result?.reason==='money') {
       command({type:'select',plotId,family:o.family});
       notify?.('도토리 '+number(o.cost-getState().money)+'개 더 필요해요');
@@ -395,8 +398,9 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
       // sheet scrolls it out of sight).
       if(mode==='build' && body.firstChild!==siteNote) body.replaceChildren(siteNote,buildRow);
       if(changed) buildRow.scrollLeft=0;
-      const recommended=info ? null : recommendedBuild(options,s);
-      const family=info?.family ?? p.selectedFamily ?? recommended;
+      const advise=sim.guided!==false;
+      const recommended=info || !advise ? null : recommendedBuild(options,s);
+      const family=info?.family ?? p.selectedFamily ?? recommended ?? (options.some(o=>o.family===lastFamily) ? lastFamily : null);
       const selected=options.find(o=>o.family===family);
       visible(siteNote,mode==='build' && !!selected?.rests);
       if(selected?.rests) label(siteNote,s.mode==='story' && s.run?.campaign==='spring' ? IDLE.far : IDLE.site);
@@ -406,7 +410,9 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
         visible(starBadge,false); visible(lucky,false); visible(idleChip,false);
         const guide=s.hero.soldHere ? '새로 세울 초소를 골라요' :
           selected?.shortfall ? '도토리가 모이면 카드를 눌러 지어요' : '초소 카드를 눌러 지어요';
-        label(headText,guide+(p.high ? ' · '+HILL : ''));
+        // 6.0.0 a new run: the roads this site covers stand in the heading, before any card.
+        const roads=sim.v6 ? coverWord(sim.siteCover?.(plotId)) : null;
+        label(headText,(roads==null ? guide : roads ? HORDE_TEXT.cover(roads) : HORDE_TEXT.noRoad)+(p.high ? ' · '+HILL : ''));
       }
       options.forEach((o,i)=>{
         const slot=slots[i];
@@ -417,7 +423,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
         // 3.4.0 모든 초소를 처음부터 (owner: "처음부터 초소 제한없이 다 설치할수있게 해주고"): until the stage's first two towers stand, every
         // starter card (stage 1: sling and cannon, options() `starter`) wears 추천, not only the one the sheet picks, so a newcomer facing
         // nine cards sees both easy first towers marked.
-        visible(slot.ribbon,info ? o.family===info.family : o.family===recommended || !!o.starter);
+        visible(slot.ribbon,info ? o.family===info.family : advise && (o.family===recommended || !!o.starter));
         if(changed && o.family===family) globalThis.requestAnimationFrame?.(()=>{
           if(mode==='tower' || plotId!==p.id || slot.b.hidden) return;
           const offset=slot.b.getBoundingClientRect().left-buildRow.getBoundingClientRect().left;
@@ -434,7 +440,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
         flag(slot.b,'short-reach',o.covers===false);
         const lanes=o.covers===false ? '' : reachLine(o.placement);
         label(slot.lanes,lanes);visible(slot.lanes,!!lanes);
-        const needs=o.locked ? [] : o.answers ?? [];
+        const needs=o.locked || !advise ? [] : o.answers ?? [];
         visible(slot.need,needs.length>0);
         const needWords=needs.length ? '다음 웨이브 대비 · '+strongLine(needs) : '';
         if(slot.need.title!==needWords) {slot.need.title=needWords;slot.need.setAttribute('aria-label',needWords);}
@@ -490,7 +496,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     const next=info.next && typeof info.next==='object' ? info.next : null;
     const starNext=info.level===5 && info.starCost!=null;
     let description='';
-    const selected=choice?.find(c=>c.key===previewKey) ?? choice?.find(c=>c.recommended) ?? choice?.[0];
+    const selected=choice?.find(c=>c.key===previewKey) ?? (sim.guided!==false ? choice?.find(c=>c.recommended) : null) ?? choice?.[0];
     if (selected) previewKey=selected.key;
     if(choice?.length) description=selected ? selected.name+' · '+selected.desc : '4단계 갈래를 골라요';
     else if(info.nextCost>0) description=upgradeText(info,next);
@@ -532,7 +538,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
       if(branchId && !stamp) {body.scrollTop=0;previewKey=null;onBuildPreview?.(null,0);}
       branchId=stamp;
       branches.replaceChildren();
-      for(const c of choice || []) branches.append(branchCard(c,()=>branch(c.key),info.family,wave));
+      for(const c of choice || []) branches.append(branchCard(c,()=>branch(c.key),info.family,wave,sim.guided!==false));
     }
     for(const card of branches.children) {
       const pressed=String(card.dataset.branch===previewKey);

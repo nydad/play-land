@@ -32,10 +32,13 @@ import { DisableBook, leaderLook, lookOf } from './disable-looks.js';
 import { DisableMarks } from './disable-marks.js';
 import { AwakenFx } from './awaken-fx.js';
 import { hitStyle, isBurn, synOf } from './number-style.js';
-import { awakenTier } from '../data/abilities.js';
+import { tierAt } from '../data/abilities.js';
+import { awakenAt, v6Of } from '../data/v6/index.js';
 import { AFFIXES, WANTED } from '../data/omens.js';
 import { Numbers } from './numbers.js';
 import { jackpotCue, multiShows } from './reward-cues.js';
+import { CrowdFx } from './crowd.js';
+import { CardFx } from './card-fx.js';
 import { SceneryFade } from './scenery-fade.js';
 import { Ambient } from './ambient.js';
 import { Mood } from './mood.js';
@@ -165,6 +168,9 @@ export function createView(canvas, options = {}) {
   // 3.1.5 awakened towers: the cue of each ability and its ground patches (embers, ice sheets).
   const awaken = new AwakenFx(fx, terrain, enemies, numbers);
   enemies.fire = awaken;
+  // 6.0.0 the crowd's show (its dust, the chain of pops, the big count, the acorns of a sweep, the barn in danger) and what the rule cards do.
+  const crowd = new CrowdFx({ fx, terrain, numbers, feel, camera, enemies, village, calm }),
+    cards = new CardFx({ fx, terrain, numbers, feel, enemies, village, calm });
   items.raised = village.raised;
   items.bodies = enemies;
   // 3.7.0 솔숲: the zones layer (view/zones.js): the resin spots of the board on show and the 독수리 대장's wind telegraph.
@@ -309,6 +315,8 @@ export function createView(canvas, options = {}) {
     terrain.reset(s);
     village.reset(s);
     awaken.reset();
+    crowd.reset();
+    cards.reset();
     locations.clear();
     bossIds.clear();
     if (s.phase === 'victory') startFinale();
@@ -779,6 +787,8 @@ export function createView(canvas, options = {}) {
           village.cheer(2.6);
           fx.burst('star', h.x, terrain.height(h.x, h.z) + 1.9, h.z, 8, 0xffe27a, 2.4, true);
         }
+        // 6.0.0 a fall joins the sweep: many at once go off as a chain from the first, and the one big count climbs (view/crowd.js).
+        enemies.chain = e.boss || TRANSFORMS[e.enemy] ? 0 : crowd.fell(e, clock);
         // 3.6.0 손맛 한 방: '퐁!' over a fall the hero's own hand made (his throw, the log, its burst, its fire), gold over a leader's (hand-feel.js
         // pongFor; a tower's kill keeps its poof). A fall the thrown log made plays when the log lands, or reaches it, '퐁!' and all (hand-feel.js
         // throwRouting). (Its acorns were gilded before it played: gild.)
@@ -901,6 +911,8 @@ export function createView(canvas, options = {}) {
         // 3.6.0 the common pops are quieter: the ×N word, its ring and its freeze only for a real sweep (reward-cues.js multiShows: ×6 and up in
         // stages 1-3, ×12 and up later and in the endless forest), as the HUD's pill.
         if (!multiShows(s, e.count)) break;
+        // 6.0.0 and while the sweep's running count is up, that one says it.
+        if (crowd.says(e.count)) break;
         // Cannons clear ant swarms several times a second late in a fight: freeze at most every 1.2 s.
         if (camera.project(e.x, 0.3, e.z).onScreen && feel.clock - lastMultiStop >= FEEL.multiStopGap) {
           feel.hitStop(FEEL.multiStop);
@@ -916,6 +928,25 @@ export function createView(canvas, options = {}) {
         fx.chain(e.points, e.kind, tower && village.muzzle(tower.id), e.shock, e.awake);
         break;
       }
+      // 6.0.0 the horde (docs/V6.md section 4): the mouth rumbles and smokes, the crowd bursts out, the sweep's tiers and the clean finish.
+      case 'hordeWarn':
+        crowd.warn(e, routes.get(e.pathId)?.points[0]);
+        break;
+      case 'hordeStart':
+        crowd.start(e);
+        break;
+      case 'sweep':
+        crowd.sweep(e, h);
+        break;
+      case 'hordeSwept':
+        crowd.swept(e, h);
+        break;
+      case 'awakening':
+        awakens(e, s);
+        break;
+      case 'cardEffect':
+        cards.event(e, s, clock);
+        break;
       // v3.1.8 매복: the named burrow pulses red until the burst (disableMarks.ambush); the burst itself is dust and a ring. A wanted elite's fall is
       // a gold ring with sparkles, its escape a puff; a split elite's litter is a burst of orange.
       case 'ambushWarn':
@@ -1203,6 +1234,8 @@ export function createView(canvas, options = {}) {
           fx.ring(s.barn.x, s.barn.z, terrain.map.barn.r + 1.1, 0xff4b36, 0.5, 0.84);
           barnPulsed = true;
         }
+        // 6.0.0 a leader's bite shows its size (it had no number on the field: only the panel and a line in the notice band).
+        if (e.type === 'bossLeak' && e.bite > 0) crowd.bite(e.bite, s.barn, terrain.map.barn.r);
         if (e.type === 'leak' && e.bite > 0)
           numbers.add('barn', e.bite, s.barn.x, terrain.height(s.barn.x, s.barn.z) + 3.4, s.barn.z, 'bite', false, s.barn.maxHp);
         break;
@@ -1285,7 +1318,7 @@ export function createView(canvas, options = {}) {
       const base = towerStarHeight(rec);
       starBounds.center.set(tower.x,base+.4,tower.z);
       if (!enemies.frustum.intersectsSphere(starBounds)) continue;
-      const tier = tower.level === 5 ? awakenTier(bought) : 0;
+      const tier = tower.level === 5 ? tierAt(bought, awakenAt(v6Of(s))) : 0;
       if (tier) awakenedGlow(tower, rec, tier);
       // The violet row (별 강화) sits lowest; the gold row (행운 ★) rides above it.
       const y = bought ? boughtStars(tower, bought, base) : base;
@@ -1307,6 +1340,33 @@ export function createView(canvas, options = {}) {
     fx.mark(tower.x, y, tower.z, 1.55, 0xffd45a, 0.5 * beat, 0.9);
     if (tier > 1) fx.mark(tower.x, y + 0.004, tower.z, 1.95, 0xfff0a8, 0.42 * beat, 0.93);
     fx.glow(tower.x, lift + 1.2, tower.z, tier > 1 ? 2.5 : 1.9, 0xffcf52, 0.42 * beat * feel.flash);
+    // 6.0.0 gold stars circle it, two and then four: the step reads from across the field.
+    const top = lift + 1.15, n = tier > 1 ? 4 : 2;
+    for (let i = 0; i < n; i++) {
+      const a = (calm ? 0 : clock * 1.5) + tower.id + i * 6.2832 / n, r = tier > 1 ? 1.65 : 1.45;
+      fx.facingStar(tower.x + r * Math.cos(a), top + 0.16 * Math.sin(a * 2 + i), tower.z + r * Math.sin(a), tier > 1 ? 0.3 : 0.26, 0xffd23f);
+    }
+  }
+  // 6.0.0 a tower wakes (event `awakening`): light falls on it, gold rings run out to its reach, stars and paper fly, it hops to its bigger self, and it
+  // glows for as long as its first surge lasts. Its name is the notice band's (ui/index.js).
+  function awakens(e, s) {
+    const t = findId(s.towers, e.towerId);
+    if (!t) return;
+    const lift = village.towers.get(t.id)?.lift ?? 0, y = lift || terrain.height(t.x, t.z), big = e.tier > 1, reach = Math.min(9, e.r || 4.5);
+    fx.transient('pillar', t.x, y, t.z, big ? 2 : 1.6, 0xffd05c, 0.8);
+    fx.ring(t.x, t.z, reach, 0xffd34a, 0.75, 0.9, y + 0.08);
+    fx.ring(t.x, t.z, reach * 0.62, 0xfff0a8, 0.55, 0.8, y + 0.082);
+    fx.ring(t.x, t.z, 2.1, 0xffffff, 0.3, 0.6, y + 0.084);
+    fx.burst('star', t.x, y + 1.5, t.z, big ? 22 : 16, 0xffe27a, 3.6, true);
+    fx.burst('confetti', t.x, y + 2, t.z, big ? 20 : 12, 0xffc368, 3, true);
+    numbers.add('awaken' + t.id, 0, t.x, y + 3.3, t.z, 'awaken');
+    cards.glow(t.id, e.time ?? 2.5, 0xffcf45, calm ? 0 : 0.9);
+    if (calm) return;
+    village.pop(t.id, clock);
+    village.hop();
+    feel.bump(0.4);
+    feel.hitStop(0.09);
+    if (e.first) camera.shot(t.x, t.z, 1.1);
   }
   // The camera's axes (column-major): [0],[2] its right along the ground, [8..10] back toward the viewer.
   const view = camera.camera.matrixWorld.elements;
@@ -1482,6 +1542,9 @@ export function createView(canvas, options = {}) {
     shelterBadges(s);
     enemies.stickySeed = village.stickySeed;
     awaken.update(dt, fields, s.enemies);
+    crowd.update(s, dt, routes, clock);
+    cards.update(s, dt, routes, clock, fields);
+    village.alarm = crowd.near.on ? Math.min(1, crowd.near.bite / 14) : 0;
     fx.runner(s.hero, village.hero.rig.root.position.y, s.fever.t > 0, Math.max(0, s.t - lastSimTime));
     lastSimTime = s.t;
     scenery.focus(scenery.uniforms.heroFocus, camera.camera, village.hero.rig.root.position, 0.85, realDt);
@@ -1524,6 +1587,8 @@ export function createView(canvas, options = {}) {
   }
   resize(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight);
   return {
+    // 6.0.0 how near the barn an ordinary crowd is (view/danger.js), read once a frame here: the HUD and the alarm take the same one.
+    get danger() { return crowd.near; },
     // sim: the sim handle (main.js). 3.4.0: its map picks the board, and its forestK and openRegions drive the endless forest and the camera.
     init(s, sim = null) {
       source = sim;

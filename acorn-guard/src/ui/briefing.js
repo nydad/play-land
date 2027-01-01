@@ -51,14 +51,15 @@ export function matchup(id,unlocked=Object.keys(TOWERS)) {
   const family=ENEMY_COUNTERS[id]?.find(f=>unlocked.includes(f));
   return {family,good:TOWERS[family]?.name,bad:parts.length>1?parts[0]:'',tip:parts.length>1?'':e.desc};
 }
-export function briefCounter(brief,unlocked) {
+// `advise`: whether the line ends in the tower to build (6.0.0: a new run leaves that to the player).
+export function briefCounter(brief,unlocked,advise=true) {
   // A new burrow's new animal comes first. Later stages without newcomers can feature the boss.
   const animal=brief.animals.find(a=>a.isNew && a.family) ?? brief.boss ?? brief.animals.find(a=>a.family);
   if(!animal) return null;
   const lane=animal.road ?? (brief.roads.find(r=>r.isNew && r.animals.some(a=>a.id===animal.id))
     ?? brief.roads.find(r=>r.animals.some(a=>a.id===animal.id)))?.name;
   const {family,good,bad}=matchup(animal.id,unlocked);
-  return family && {family,text:[lane,animal.name,bad,good+' 추천'].filter(Boolean).join(' · ')};
+  return family && {family,text:[lane,animal.name,bad,advise && good+' 추천'].filter(Boolean).join(' · ')};
 }
 // What a boss does to the defence, in one sentence (text.js, numbers from ENEMIES[].ability).
 const bossGimmick=id=>BOSS_GIMMICK[id]?.(ENEMIES[id]?.ability ?? {}) ?? '';

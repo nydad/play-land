@@ -10,6 +10,7 @@ import { armourCut, shredLevel, groundedLift } from './status-cues.js';
 import { LeakRunners } from './leak-runners.js';
 import { mergeAt } from '../sim/world.js';
 import { SOIL, SNOW, sacColor } from './guest-looks.js';
+import { MARCH, glance, marchAt, shadeOf, sizeOf, throwOf } from './crowd-lanes.js';
 // 3.6.0 겨울 황금 두꺼비: a slick toad's gold ground ring (m) and the period of the glint on its back (s).
 const SLICK_RING = 0.9, SLICK_GLINT = 0.6;
 
@@ -174,6 +175,8 @@ export const HELD_MAX = 1.5;
 // 여왕 takes its acorns the same way and ducks into the flowers in a burst of petals (`petal`), leaving the 꽃 바구니.
 export const EXIT = Object.freeze({ acorns: 0.6, count: 6, gap: 0.09, dive: 1.2, sink: 0.4, water: 0x8fd4f2, boots: 1.5, climb: 0.9, rise: 9,
   feathers: 0xf4f1ea, petal: 0xff9fcf, pickup: Object.freeze({ boots: 'bootsPickup', feather: 'featherPickup', basket: 'basketPickup', pinwheel: 'pinwheelPickup' }) });
+// 6.0.0 a leader's fall in a new run, seconds of game time (the slow beat of a leader's death plays over its first part): it totters, topples, lies.
+export const GRAND = Object.freeze({ totter: 0.26, topple: 0.3, lie: 0.26 });
 const flyer = type => ENEMIES[type]?.traits?.includes('flying') === true;
 export class Enemies {
   constructor(scene, assets, batches, terrain, fx, camera, feel) {
@@ -230,6 +233,9 @@ export class Enemies {
     this.pools = [];
     this.staggered = new Map();
     this.sticky = new Map();
+    // 6.0.0 leaders sitting dazed: until when, and since when (view clock).
+    this.stumbles = new Map();
+    this.stumbled = new Map();
     this.tick = 0;
     this.shells = new Map();
     this.hops = new Map();
@@ -240,6 +246,14 @@ export class Enemies {
     this.sprays = new Map();
     // 3.5.0 청개구리: each frog's sac, { family, at }: the colour it wears and when it last changed (the pop), made when the frog is first drawn.
     this.sacs = new Map();
+    // 6.0.0 the small animals of a new run spread over the road (view/crowd-lanes.js): `marching` while such a run is on, the scratch answers of
+    // where one is drawn and how one is thrown, and what the view tells just before a fall (the blast that made it) and hears at its pop.
+    this.marching = false;
+    this.at = { x: 0, z: 0, yaw: 0 };
+    this.seen = { x: 0, z: 0, yaw: 0 };
+    this.thrown = { dx: 0, dz: 0, high: 0, time: 0, wait: 0 };
+    this.blow = null;
+    this.onPop = this.onThud = this.onBurst = null;
     this.frame = new THREE.Matrix4();
     this.sacLocal = new THREE.Matrix4();
     this.diggers = 0;
@@ -272,6 +286,9 @@ export class Enemies {
     this.hits.clear();
     this.staggered.clear();
     this.sticky.clear();
+    this.stumbles.clear();
+    this.stumbled.clear();
+    this.blow = null;
     this.hitClock = 0;
     this.byId.clear();
     this.layers.clear();
@@ -303,6 +320,28 @@ export class Enemies {
   }
   find(id) {
     return this.byId.get(id) ?? this.last.get(id);
+  }
+  // 6.0.0 where body e is drawn (its lane, without the shove of a hit): { x, z, yaw }, one shared answer. Every other animal stands where the sim has it.
+  shown(e) {
+    const at = this.seen;
+    if (this.marching && MARCH[e.type]) return marchAt(e, this.routes?.get(e.pathId), at);
+    at.x = e.x; at.z = e.z; at.yaw = e.yaw;
+    return at;
+  }
+  // The same for a place the sim names without saying whose it is (a spark's arc): the nearest small body's own offset, or null.
+  nearest(x, z) {
+    if (!this.marching) return null;
+    let best = null, d = 0.36;
+    for (const map of [this.byId, this.last]) for (const e of map.values()) {
+      if (!MARCH[e.type]) continue;
+      const dd = (e.x - x) ** 2 + (e.z - z) ** 2;
+      if (dd < d) { d = dd; best = e; }
+    }
+    return best && this.shown(best);
+  }
+  // How big a small animal is drawn: in a new run its own size, smaller than the old one so a horde shows its faces.
+  art(type, boss, id) {
+    return this.marching && !boss && MARCH[type] ? MARCH[type].art * sizeOf(type, id) : artScale(type, boss);
   }
   hit(id) {
     this.hits.set(id, this.hitClock);
@@ -443,7 +482,9 @@ export class Enemies {
     this.staggered.set(id, this.clock + time);
   }
   dazed(e) {
-    const own = e.stagger ?? e.staggerT ?? e.dazed;
+    // (6.0.0 a leader's broken quarter, `staggerT`, is a daze of its own; the leader's throw still dizzies one that is not in it.)
+    if (e.staggerT > 0) return true;
+    const own = e.stagger ?? e.dazed;
     if (typeof own === 'number') return own > 0;
     if (typeof own === 'boolean') return own;
     const until = this.staggered.get(e.id);
@@ -520,7 +561,7 @@ export class Enemies {
     const type = e.enemy ?? e.type;
     if (e.boss) return (ENEMIES[type]?.size ?? 1.4) * 2 * artScale(type, true);
     const shape = this.model(e.type === type ? variant(e) : type);
-    return shape.height * artScale(type, false) * (e.elite ? 1.35 : 1);
+    return shape.height * this.art(type, false, e.id) * (e.elite ? 1.35 : 1);
   }
   model(type, ghost = false) {
     const key = ghost ? 'moleGhost' : type;
@@ -534,17 +575,18 @@ export class Enemies {
     return layer;
   }
   // tier: the animal's colour tier (v2.1), recoloured in the fur shader (TIER_COATS).
-  body(layer, matrix, flash = 0, tint = 0, tier = 0) {
-    const i = layer.add(matrix),
+  body(layer, matrix, flash = 0, tint = 0, tier = 0, shade = 0xffffff) {
+    const i = layer.add(matrix, shade),
       attr = layer.mesh.geometry.attributes;
     attr.aHit.setXYZ(i, flash, tint, tier);
   }
   // Champions (crowned elites) get a thicker, gold-framed bar (§20.6).
   // 6.0.0 a packed crowd's bars lay over each other until they hid the animals: an ordinary body's bar is drawn only when no other one was drawn in its
   // half-metre this frame (a stamp per hashed cell, so nothing is cleared or allocated).
-  bar(x, y, z, width, hp, champion = false) {
+  // (`cells` a metre: a crowd of small ones shows fewer still, about one a metre and a half: their faces are what is looked at.)
+  bar(x, y, z, width, hp, champion = false, cells = 1.7) {
     if (!champion) {
-      const cell = (Math.floor(x * 1.7) * 73 + Math.floor(z * 1.7) * 149) & 1023;
+      const cell = (Math.floor(x * cells) * 73 + Math.floor(z * cells) * 149) & 1023;
       if (this.barCells[cell] === this.indexFrame) return;
       this.barCells[cell] = this.indexFrame;
     }
@@ -556,12 +598,12 @@ export class Enemies {
       hp < 0.28 ? 0xff755b : champion ? 0xff9c3a : 0xffc65d);
   }
   // v3.1.6 갑옷 변종: the shared helmet-and-plates instance on the head of an armoured body.
-  plate(e, type, x, base, z, scale, walk) {
+  plate(e, type, x, base, z, scale, walk, yaw = e.yaw) {
     const fit = PLATE_FIT[type] ?? PLATE_FIT[e.type];
     if (!fit) return;
     const k = scale * fit.s;
-    this.plates.add(place(x + Math.sin(e.yaw) * fit.z * scale, base + fit.y * scale, z + Math.cos(e.yaw) * fit.z * scale, k, k, k,
-      e.yaw, 0, walk * 0.06));
+    this.plates.add(place(x + Math.sin(yaw) * fit.z * scale, base + fit.y * scale, z + Math.cos(yaw) * fit.z * scale, k, k, k,
+      yaw, 0, walk * 0.06));
   }
   boss(e, dt, t, ground, hp, hitAge, x, z) {
     let rec = this.bosses.get(e.id);
@@ -589,6 +631,24 @@ export class Enemies {
     p.ability = e.high ? 'hunt' : this.sprinting ? 'charge' : e.down ? 'down' : e.horns || e.charging ? 'charge' : e.ability;
     p.abilityT = e.abilityT;
     p.hpFrac = hp;
+    // 6.0.0 휘청!: a quarter of its health broke (event bossStagger, `staggerT` while it lasts): it stumbles back, sits down and sways.
+    const until = this.stumbles.get(e.id), down = e.staggerT > 0 || (until !== undefined && until > this.clock);
+    rec.daze = (rec.daze ?? 0) + ((down ? 1 : 0) - (rec.daze ?? 0)) * (1 - Math.exp(-dt * (down ? 16 : 7)));
+    if (rec.daze < 0.004) rec.daze = 0;
+    p.daze = rec.daze;
+    if (rec.daze) {
+      if (!e.hidden) p.ability = '';
+      p.speed = 0;
+      // It reels round toward the camera (south), so its dizzy face is what is seen.
+      const south = Math.atan2(-Math.sin(e.yaw), Math.cos(e.yaw));
+      root.rotation.y = e.yaw + 0.8 * rec.daze * south;
+      const since = this.clock - (this.stumbled.get(e.id) ?? -9), back = 0.5 * rec.daze;
+      // It is knocked back a step with a hop, and a flyer drops to the road.
+      root.position.x -= back * Math.sin(e.yaw);
+      root.position.z -= back * Math.cos(e.yaw);
+      root.position.y += 0.7 * Math.max(0, Math.sin(Math.PI * Math.min(1, since / 0.28))) - 0.8 * rec.daze * e.y;
+      root.rotation.z = 0.1 * rec.daze * Math.sin(this.clock * 4.6);
+    } else root.rotation.z = 0;
     p.flying = e.flying;
     p.hitT = hitAge;
     p.t = t;
@@ -619,13 +679,29 @@ export class Enemies {
     if (root.visible && (!e.hidden || e.revealed)) {
       const head = root.position.y + this.headHeight(e) + 0.25;
       if (e.shred > 0 || e.bare > 0) this.shredMark(e, x, head + 0.1, z, 1.6, t);
-      if (this.dazed(e))
+      if (rec.daze > 0.15) this.birds(root.position.x, head - 0.55 * rec.daze, root.position.z, e.size, rec.daze, t);
+      else if (this.dazed(e))
         for (let i = 0; i < 4; i++) {
           const a = t * 5 + i * Math.PI / 2;
           this.fx.facingStar(x + 0.75 * Math.cos(a), head + 0.06 * Math.sin(a * 2), z + 0.75 * Math.sin(a), 0.12, 0xffe27a);
         }
       if (sticky && dt > 0 && Math.random() < 0.12) this.fx.burst('drop', x, ground + 0.15, z, 1, 0xf0a52a, 0.5);
     }
+  }
+  // 6.0.0 the stars that circle a dazed leader's head: five big ones on a tilted ring and the small sparks between them.
+  birds(x, y, z, size, k, t) {
+    const r = (0.62 + 0.3 * size) * k, s = 0.2 + 0.05 * size;
+    for (let i = 0; i < 10; i++) {
+      const a = t * 4.2 + i * Math.PI / 5, big = i % 2 === 0;
+      this.fx.facingStar(x + r * Math.cos(a), y + 0.13 * Math.sin(a + 0.6) + 0.04 * Math.sin(t * 9 + i), z + r * 0.8 * Math.sin(a),
+        (big ? s : s * 0.42) * k, big ? 0xffd94f : 0xfff3c0);
+    }
+    this.fx.glow(x, y, z, 1.1 * r, 0xffc23d, 0.35 * k * this.feel.flash);
+  }
+  // A leader's quarter broke: it stumbles for `time` s from now (the sim's own `staggerT` holds it longer if it says so).
+  stumble(id, time) {
+    this.stumbles.set(id, this.clock + Math.max(0.3, time || 0));
+    this.stumbled.set(id, this.clock);
   }
   cacheJunctions(open) {
     if (this.mergeRoutes === this.routes && this.open.length === open.length &&
@@ -639,6 +715,7 @@ export class Enemies {
   }
   update(s, dt, t, realDt) {
     this.cacheJunctions(s.openPaths);
+    this.marching = s.run?.v6 === true;
     this.clock += dt;
     const tick = Math.floor(this.clock * 14);
     const emit = tick !== this.tick;
@@ -663,7 +740,7 @@ export class Enemies {
       if (!boss && !this.frustum.intersectsSphere(this.sphere)) continue;
       const ground = this.terrain.height(e.x, e.z),
         hp = e.hp / e.maxHp;
-      const size = artScale(e.type, boss);
+      const size = this.art(e.type, boss, e.id), march = this.marching && !boss ? MARCH[e.type] : undefined;
       const hitStart = this.hits.get(e.id);
       const hitAge = hitStart === undefined ? 99 : this.hitClock - hitStart;
       const k = Math.max(0, 1 - hitAge / FEEL.squashTime);
@@ -673,9 +750,12 @@ export class Enemies {
       const lateral = ant ? emergence*antLane(e.id) : mergeLane(e, this.ownEnds);
       const along = ant ? emergence * .13 * Math.sin(e.id * 17.17) : 0;
       const push = this.pushed.size ? this.pushed.get(e.id) ?? 0 : 0;
-      const x = e.x + offset * e.hitX / norm + lateral*Math.cos(e.yaw) + (along + push)*Math.sin(e.yaw);
-      const z = e.z + offset * e.hitZ / norm - lateral*Math.sin(e.yaw) + (along + push)*Math.cos(e.yaw);
-      this.fx.mark(x, ground + 0.037, z, e.size * size * 1.2, 0x33213c, e.flying ? 0.31 : 0.53, 0);
+      // 6.0.0 a small animal of a new run has its own place across the road (view/crowd-lanes.js) and wheels round the corners.
+      const at = march ? marchAt(e, this.routes?.get(e.pathId), this.at) : null, heading = at ? at.yaw : e.yaw, yaw = at ? heading + glance(e.id, heading, t) * this.feel.motion : e.yaw;
+      const x = at ? at.x + offset * e.hitX / norm + push*Math.sin(heading) : e.x + offset * e.hitX / norm + lateral*Math.cos(e.yaw) + (along + push)*Math.sin(e.yaw);
+      const z = at ? at.z + offset * e.hitZ / norm + push*Math.cos(heading) : e.z + offset * e.hitZ / norm - lateral*Math.sin(e.yaw) + (along + push)*Math.cos(e.yaw);
+      // (The shadows of a crowd lay over each other into one dark pool: a marcher's is small and light.)
+      this.fx.mark(x, ground + 0.037, z, e.size * size * (march ? 0.86 : 1.2), 0x33213c, e.flying ? 0.31 : march ? 0.36 : 0.53, 0);
       // 3.7.0 제비: the shadow darkens and grows through the warning, so a player sees where the bird will skim the road.
       if (e.dipWarn === true || e.dipped === true) {
         const w = dipWarnOf(e);
@@ -691,13 +771,13 @@ export class Enemies {
         this.boss(e, dt, t, ground, hp, hitAge, x, z);
         continue;
       }
-      const phase = ant ? e.d*(6.5+.6*Math.sin(e.id))+e.id*2.39996 : e.d*5.9+e.id*1.73,
+      const phase = ant || march ? e.d*(6.5+.6*Math.sin(e.id))+e.id*2.39996 : e.d*5.9+e.id*1.73,
         walk = Math.sin(phase),
         // 3.7.0 제비: a dipping swallow is a ground body to the sim but still beats its wings.
         fly = e.flying || e.dipped === true;
       const hare = e.type === 'hare', skunk = e.type === 'skunk', bat = e.type === 'bat';
       // 3.5.0: the worm crawls and the deer and the frog bound in their own gaits (below): no walking hop.
-      const hop = e.type === 'toad' ? 0.38 : ant ? 0.19 : e.type === 'worm' || e.type === 'waterDeer' || e.type === 'treeFrog' ? 0 : 0.067;
+      const hop = march ? march.hop : e.type === 'toad' ? 0.38 : ant ? 0.19 : e.type === 'worm' || e.type === 'waterDeer' || e.type === 'treeFrog' ? 0 : 0.067;
       const sticky = this.honeyed(e);
       const rushing = e.rush === true && e.type !== 'toad';
       // Honey drags the feet: a lower hop and a slight squat (§20.16).
@@ -796,10 +876,10 @@ export class Enemies {
       // The model stands on its feet: lift it while it turns so it never dips into the ground.
       if (e.rolling || toss !== null || belly) y += layer.height * scale * 0.5 * (1 - Math.cos(rx));
       if (!fly) this.bareMark(e, x, z, ground);
-      const drawn = place(x, y, z, sx, sy, sz, (held ? e.yaw + held.yaw : e.yaw) + turn, rx, rz);
+      const drawn = place(x, y, z, sx, sy, sz, (held ? yaw + held.yaw : yaw) + turn, rx, rz);
       // 청개구리: the sac rides the body's own pose (its hop, squash and lean), so keep that pose.
       if (e.tint !== undefined) this.frame.copy(drawn);
-      this.body(layer, drawn, flash, tint, e.hidden ? 0 : e.tier ?? 0);
+      this.body(layer, drawn, flash, tint, e.hidden ? 0 : e.tier ?? 0, march ? shadeOf(e.id) : 0xffffff);
       if (e.ball > 0) this.snowball(e, x, ground, z, scale, layer.radius, flash);
       else if (e.tint !== undefined) this.sac(e, x, y, z, scale, flash, ground);
       else if (e.winded !== undefined && emit) this.breath(e, x, y, z, ground, scale, tick);
@@ -809,7 +889,7 @@ export class Enemies {
       const top = base + (e.hidden && e.revealed ? this.model('mole', true).height : layer.height) * scale;
       if (e.shred > 0 || e.bare > 0) this.shredMark(e, x, top + (e.elite ? 0.55 : 0.12) * scale + (e.plated === true ? 0.1 : 0), z, scale, t);
       if (e.grounded === true) this.groundedMark(e, x, y, z, ground, layer.height * scale, scale, t);
-      if (e.elite || e.king === true) this.crowns.add(place(x, top + 0.02, z, scale * 1.15, scale * 1.15, scale * 1.15, e.yaw));
+      if (e.elite || e.king === true) this.crowns.add(place(x, top + 0.02, z, scale * 1.15, scale * 1.15, scale * 1.15, yaw));
       // 3.6.0 겨울 황금 두꺼비: a slick toad (no tower finds it: the leader catches it) has a soft gold ring under it (SLICK_RING m, a king's as much
       // bigger as it is) and a glint on its back every SLICK_GLINT s; a king wears the elite crown (above).
       if (e.slick === true) {
@@ -817,13 +897,13 @@ export class Enemies {
         this.fx.mark(x, ground + 0.045, z, SLICK_RING * k, 0xffd34b, 0.35, 0.74);
         if (u < 0.3) this.fx.facingStar(x + 0.1 * scale, top - 0.04 * scale, z, 0.34 * k * Math.sin(Math.PI * u / 0.3), 0xfff1a6);
       }
-      if (e.plated === true) this.plate(e, type, x, base, z, scale, walk);
+      if (e.plated === true) this.plate(e, type, x, base, z, scale, walk, yaw);
       // v3.1.8 an affix's aura and icon, a wanted elite's gold ring (view/disable-marks.js), told how far it is from escaping.
       if (this.marks && (e.affix !== undefined || e.wanted === true))
         this.marks.elite(e, x, z, ground, top, scale, t, e.wanted === true ? this.escapeLeft(e) : 0);
       // Champions always show their (thicker) bar so the threat reads before the first hit.
       const barY = top + (e.elite ? 0.42 * scale + 0.06 : 0.24);
-      if (hp < 1 || e.elite) this.bar(x, barY, z, Math.max(0.86, e.size * size * 1.35) * (e.elite ? 1.18 : 1), hp, e.elite);
+      if (hp < 1 || e.elite) this.bar(x, barY, z, Math.max(0.86, e.size * size * 1.35) * (e.elite ? 1.18 : 1), hp, e.elite, march ? 0.7 : 1.7);
       const visibleBody = !e.hidden || e.revealed;
       // Bosses never rush (they returned above). A long leaking column shows a capped number of marks.
       // The sim flags the telegraph (`rushWarn`, D5); the route distance is the fallback.
@@ -875,6 +955,8 @@ export class Enemies {
       if (!this.byId.has(id)) {
         this.batches.remove(this.bosses.get(id));
         this.bosses.delete(id);
+        this.stumbles.delete(id);
+        this.stumbled.delete(id);
       }
     for (const id of this.staggered.keys()) if (this.staggered.get(id) <= this.clock) this.staggered.delete(id);
     for (const id of this.sticky.keys()) if (this.sticky.get(id) <= this.clock) this.sticky.delete(id);
@@ -908,7 +990,7 @@ export class Enemies {
   leak(e, s, spawn) {
     const old = this.find(e.id) ?? spawn;
     const boss = e.type === 'bossLeak';
-    const scale = artScale(e.enemy, boss) * (old?.elite ? 1.35 : 1);
+    const scale = this.art(e.enemy, boss, e.id) * (old?.elite ? 1.35 : 1);
     const flying = old?.flying ?? ENEMIES[e.enemy]?.traits.includes('flying');
     const y = old?.y ?? FLIGHT.height;
     const altitude = flying ? (boss ? y : flyingHeight(y, e.id, s.t)) : 0;
@@ -922,8 +1004,9 @@ export class Enemies {
   // there; the moment of the fall (fall below) waits with it. One left standing HELD_MAX s falls on its own.
   // 6.0.0 this.chain: a fall of many at once plays this much later (view/crowd.js sets it just before): the body stands till then.
   kill(e, final = false, held = false) {
-    const wait = held ? 0 : this.chain ?? 0;
+    const wait = held ? 0 : this.chain ?? 0, blow = this.blow;
     this.chain = 0;
+    this.blow = null;
     // A body falls once: the same fall again (held again, or after a held one fell on its own) adds nothing.
     for (let i = 0; i < this.dead.length; i++) {
       const d = this.dead[i];
@@ -946,10 +1029,17 @@ export class Enemies {
     d.y = e.y + this.terrain.height(e.x, e.z);
     d.z = e.z;
     d.yaw = old?.yaw ?? 0;
-    const lane = antLike(e.enemy) ? antLane(e.id) : mergeLane(old, this.ownEnds);
-    d.x += lane*Math.cos(d.yaw);
-    d.z -= lane*Math.sin(d.yaw);
-    d.scale = artScale(e.enemy, e.boss) * (e.elite ? 1.35 : 1);
+    if (this.marching && !e.boss && old && MARCH[e.enemy]) {
+      // 6.0.0 it falls where it was drawn.
+      const at = this.shown(old);
+      d.x += at.x - old.x; d.z += at.z - old.z; d.yaw = at.yaw;
+    } else {
+      const lane = antLike(e.enemy) ? antLane(e.id) : mergeLane(old, this.ownEnds);
+      d.x += lane*Math.cos(d.yaw);
+      d.z -= lane*Math.sin(d.yaw);
+    }
+    d.scale = this.art(e.enemy, e.boss, e.id) * (e.elite ? 1.35 : 1);
+    d.shade = this.marching && !e.boss && MARCH[e.enemy] ? shadeOf(e.id) : 0xffffff;
     d.age = wait ? -wait : 0;
     d.big = !!(e.elite || e.boss || (ENEMIES[e.enemy]?.size ?? 0) >= 0.75);
     d.boss = e.boss;
@@ -967,6 +1057,20 @@ export class Enemies {
     const length = Math.hypot(e.x, e.z) || 1;
     d.dx = length === 1 && e.x === 0 ? 0.6 : e.x / length;
     d.dz = e.z / length;
+    // 6.0.0 a new run throws what falls: an animal out of the blast (or off the shot), a leader up and over onto its side.
+    d.fly = this.marching && !e.boss;
+    d.grand = this.marching && !!e.boss && !d.exit && !d.sit;
+    d.landed = false;
+    if (d.grand) d.yaw *= 0.35;   // (its face toward the camera, as it sat)
+    d.runs = true;
+    if (d.fly) {
+      const t = throwOf(e.id, d.x, d.z, blow?.from ?? null, old?.hitX ?? 0, old?.hitZ ?? 0, this.thrown), heavy = d.big ? 1.25 : 1, calm = this.feel.motion < 1 ? 0.4 : 1;
+      d.dx = calm * t.dx / heavy; d.dz = calm * t.dz / heavy; d.high = calm * t.high; d.time = t.time * heavy;
+      d.age = held ? 0 : -t.wait;
+      // In a sweep one in three of the little shadows that scurry off is enough: a hundred of them were a dark carpet over the pops.
+      d.runs = !blow?.many || e.id % 3 === 0;
+      d.floor = this.terrain.height(d.x + d.dx, d.z + d.dz);
+    }
     this.dead.push(d);
     if (!held) this.fall(e, d);
   }
@@ -982,6 +1086,12 @@ export class Enemies {
     if (e.boss) {
       this.feel.bossDeath();
       if (d.exit) return;
+      if (d.grand) {
+        // 6.0.0 the blow that ends it: a flash and its stars; the rest comes as it hits the ground and as it bursts (grandFall).
+        this.fx.transient('flash', e.x, e.y + 1.2 + this.terrain.height(e.x, e.z), e.z, 2.6, 0xfff6d8, 0.16);
+        this.fx.burst('star', e.x, e.y + 1.4, e.z, 14, 0xffe27a, 3.6, true);
+        return;
+      }
       this.fx.burst('coin', e.x, e.y + 0.7, e.z, 28, 0xffffff, 4.4);
       this.fx.ring(e.x, e.z, 3.8, 0xffcf70, 0.6);
       this.fx.burst('confetti', e.x, e.y + 1, e.z, 22, 0xffc368, 3.4);
@@ -1068,7 +1178,58 @@ export class Enemies {
     }
     this.dead.length = n;
   }
+  // 6.0.0 a thrown body: it stands until the blast's front reaches it, flies out turning over, swells and pops where it lands (its acorn leaves from
+  // there: onPop), and its little shadow runs for it. False once it is done.
+  flyFrame(d) {
+    const time = d.time, layer = this.model(d.variant);
+    if (d.age < time) {
+      const u = Math.max(0, d.age / time), out = 1 - (1 - u) ** 1.7, swell = Math.max(0, (u - 0.8) / 0.2);
+      const k = d.scale * (1 + 0.42 * swell), half = layer.height * d.scale * 0.5, turn = (d.big ? 1 : 1.5) * Math.PI * 2 * u;
+      // It turns about its middle, so it never dips into the road.
+      const lift = half * (1 - Math.cos(turn));
+      this.body(layer, place(d.x + d.dx * out, d.y + (d.floor - d.y) * u * u + 4 * d.high * u * (1 - u) + lift, d.z + d.dz * out, k, k * (1 - 0.15 * swell), k,
+        d.yaw, turn, 0.5 * Math.sin(turn)), 0.35 * swell * this.feel.flash, 0, d.tier, d.shade);
+      return true;
+    }
+    const x = d.x + d.dx, z = d.z + d.dz;
+    if (!d.popped) {
+      d.popped = true;
+      this.fx.poof(x, d.floor, z, d.big, d.type);
+      this.onPop?.(x, d.floor, z, d.big);
+      if (!d.runs) return false;
+    }
+    const k = (d.age - time) / FEEL.escapeTime;
+    if (k >= 1) return false;
+    const n = Math.hypot(d.dx, d.dz) || 1, far = k * 2.6, scale = (1 - k) * 0.44 * d.scale;
+    this.body(this.model(d.type), place(x + d.dx / n * far, d.floor + 0.04 + 0.14 * Math.abs(Math.sin(k * 14)), z + d.dz / n * far, scale, scale, scale, Math.atan2(d.dx, d.dz)), 0, 5);
+    return true;
+  }
+  // 6.0.0 a leader goes down: it totters, heaves itself up, crashes onto its side (the ground jumps) and bursts into acorns. False once it is done.
+  grandFall(d, dt, t) {
+    const G = GRAND, u = d.age, root = d.rig.rig.root, ground = this.terrain.height(d.x, d.z), size = (ENEMIES[d.type]?.size ?? 1.4);
+    const over = Math.max(0, Math.min(1, (u - G.totter) / G.topple)), lean = over * over, air = Math.max(0, d.y - ground);
+    if (!d.landed && over >= 1) { d.landed = true; this.onThud?.(d.x, ground, d.z, size); }
+    const since = d.landed ? u - G.totter - G.topple : 0, end = G.totter + G.topple + G.lie;
+    if (u >= end) {
+      this.fx.poof(d.x, ground + 0.3, d.z, true, d.type);
+      if (d.snow) this.retreat(d.x, d.z, ground);
+      this.onBurst?.(d.x, ground, d.z, size);
+      this.batches.remove(d.rig);
+      d.rig = null;
+      return false;
+    }
+    const swell = Math.max(0, (u - end + 0.12) / 0.12), bounce = d.landed ? 0.28 * Math.max(0, Math.sin(Math.PI * Math.min(1, since / 0.16))) : 0;
+    const p = this.params, side = d.id % 2 ? 1 : -1;
+    p.speed = 0; p.ability = ''; p.abilityT = 0; p.hpFrac = 0.01; p.flying = false; p.hitT = 99; p.t = t; p.daze = over < 1 ? 1 - over : 0;
+    d.rig.rig.update(dt, p);
+    root.rotation.set(0, d.yaw, side * (1.42 * lean + 0.16 * (1 - over) * Math.sin(u * 26)));
+    root.position.set(d.x, ground + air * (1 - lean) + 1.5 * 4 * over * (1 - over) + 0.42 * size * lean + bounce, d.z);
+    root.scale.setScalar(d.scale * (1 + 0.28 * swell));
+    this.batches.sync(d.rig, 0xffffff, 0.8 * swell * this.feel.flash);
+    return true;
+  }
   updateDead(dt, t, s) {
+    this.params.daze = 0;
     // A view attached after the victory tick has no bear kill event to replay.
     if (s.phase === 'victory' && !this.dead.some(d => d.sit)) {
       const rig = this.batches.attach(this.assets.rig('makeBoss', 'bear'), 'boss/bear');
@@ -1117,6 +1278,8 @@ export class Enemies {
         this.free.push(d);
         continue;
       }
+      if (d.fly) { if (this.flyFrame(d)) this.dead[n++] = d; else this.free.push(d); continue; }
+      if (d.grand) { if (this.grandFall(d, dt, t)) this.dead[n++] = d; else this.free.push(d); continue; }
       const tumble = d.big ? FEEL.tumbleTime : 0,
         popEnd = tumble + FEEL.popTime;
       const arc = tumble ? Math.max(0, Math.min(1, d.age / tumble)) : 0;

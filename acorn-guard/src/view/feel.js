@@ -162,6 +162,9 @@ export const NUMBER_STYLE = {
   biteBig: ['#ff5a3c', 40],
   biteHuge: ['#ff4630', 56],
   awaken: ['#ffd94f', 44],
+  // 6.0.0 a leader's quarter broke, and a leader down.
+  stumble: ['#ffe066', 50],
+  fallen: ['#ffe2b0', 54],
   stomp: ['#ffe2b0', 27],
   kick: ['#ffd34b', 44],
   slip: ['#ffffff', 22],

@@ -466,10 +466,10 @@ export function makeBoss(type) {
   const {body}=parts;
   if(type==='kingbeetle')bindWings(root,parts);
   let clock=0,phase=0,slamTime=0,curlK=0,roll=0,crouchK=0;
-  const legs=Object.values(parts).filter(o=>/^(leg|hind|foot)/.test(o.name));
+  const legs=Object.values(parts).filter(o=>/^(leg|hind|foot)/.test(o.name)), headRoll=parts.head.rotation.z;
   // The hedgehog king tucks its head and legs toward the middle of its body while it rolls.
   const tuck=type==='hedgeking' ? [[parts.head,parts.head.position.clone()],...legs.map(leg=>[leg,leg.position.clone()])] : [];
-  return {root,parts, update(dt,{speed=0,ability='',abilityT=0,hpFrac=1,flying=false,hitT=Infinity,t}={}){
+  return {root,parts, update(dt,{speed=0,ability='',abilityT=0,hpFrac=1,flying=false,hitT=Infinity,t,daze=0}={}){
     clock=t??clock+dt;
     slamTime=ability==='slam'?slamTime+dt:0;
     // 4.0.0 the 큰뿔 사슴 runs its charge in the charge pose, head and antlers low from the warning ('horns'), and lies on its side when put down.
@@ -524,5 +524,16 @@ export function makeBoss(type) {
       wing.rotation.y=s*(tucked?1.04:hunt?.4:.09);
       wing.rotation.z=s*(wide?.62+.1*Math.sin(clock*3):tucked?.38:.16+(hunt?.55:.43)*Math.sin(clock*beat));
     }
+    // 6.0.0 휘청! (view/enemies.js): dazed, it sits back on its haunches, legs out in front, head rolling, mouth half open, wings hanging.
+    if(daze>0){
+      const k=daze, sway=Math.sin(clock*4.6);
+      body.position.y+=(-.32-body.position.y)*k; body.rotation.x+=(-.3-body.rotation.x)*k; body.rotation.z=.07*sway*k;
+      parts.head.rotation.x+=(.24+.1*Math.sin(clock*9.2)-parts.head.rotation.x)*k;
+      if(parts.jaw) parts.jaw.rotation.x=.3*k;
+      for(const leg of legs) leg.rotation.x+=(-1.16-leg.rotation.x)*k;
+      for(const arm of [parts.armR,parts.armL]) if(arm) arm.rotation.x+=(-.3-arm.rotation.x)*k;
+      for(const [wing,s] of [[parts.wingL,1],[parts.wingR,-1]]) if(wing) wing.rotation.z+=(-s*.42-wing.rotation.z)*k;
+    }
+    parts.head.rotation.z=headRoll+(daze>0?.3*Math.sin(clock*4.6-.7)*daze:0);
   }};
 }

@@ -21,6 +21,8 @@ const PILES = { flip: 'trapFlip', carpet: 'trapCarpet' };
 // 3.4.0 the dandelion's seed puffs: they rise a little (PUFF_ARC m at the middle of the flight) and turn slowly as they float.
 export const PUFFS = new Set(['puff', 'fluff', 'seednet']);
 const PUFF_ARC = 0.5;
+// 6.0.0 a shot bends to the drawn body over its last metres (aimed()).
+const AIM_NEAR = 5;
 // 3.8.0 봄숲 아기 다람쥐: its drawn size, where its timer ring lies (the hero's reach: sim/events.js), how long it takes to walk home or hop to
 // the hero, and its ring's tints (cream, then coral for its last SQUIRREL_LATE s).
 const SQUIRREL_SCALE = 1.9, SQUIRREL_RING = EVENT.squirrel.catchR + EVENT.squirrel.size, SQUIRREL_HOME = 1.6, SQUIRREL_HOP = 0.4, SQUIRREL_LATE = 5;
@@ -33,6 +35,7 @@ export class Items {
     this.fx = fx;
     this.layers = new Layers(scene);
     this.material = this.layers.own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.68 }));
+    this.shot = { id: 0, kind: '', owner: null, targetId: null, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
     this.lastCoins = new Map();
     this.currentCoins = new Set();
     this.goldDrops = new Set();
@@ -186,6 +189,18 @@ export class Items {
     }
     if (best) best.spent = true;
     return best;
+  }
+  // 6.0.0 a shot at a small body of a new run bends, over its last AIM_NEAR m, to where that body is drawn across the road (view/crowd-lanes.js).
+  // One scratch copy of what the drawing reads; every other shot is the sim's own.
+  aimed(q) {
+    const bodies = this.bodies, target = bodies?.marching && q.targetId != null ? bodies.byId.get(q.targetId) : null;
+    if (!target) return q;
+    const at = bodies.shown(target), ox = at.x - target.x, oz = at.z - target.z;
+    if (!ox && !oz) return q;
+    const k = Math.max(0, 1 - Math.hypot(target.x - q.x, target.z - q.z) / AIM_NEAR), c = this.shot;
+    c.id = q.id; c.kind = q.kind; c.owner = q.owner; c.targetId = q.targetId; c.y = q.y; c.vx = q.vx; c.vy = q.vy; c.vz = q.vz;
+    c.x = q.x + ox * k; c.z = q.z + oz * k;
+    return c;
   }
   puffArc(q, frame) {
     let r = this.puffs.get(q.id);
@@ -436,7 +451,8 @@ export class Items {
     }
     for (const c of this.lastCoins.values()) if (this.coinStamp.get(c) !== this.frame) this.lastCoins.delete(c.id);
     for (const id of this.goldDrops) if (!this.lastCoins.has(id)) this.goldDrops.delete(id);
-    for (const q of s.projectiles) {
+    for (const shot of s.projectiles) {
+      const q = this.aimed(shot);
       if (BOOMERANGS.has(q.kind)) {
         // 3.2.3 도토리 부메랑: it spins flat, with a warm glow and a short streak behind it.
         const y = q.y + this.terrain.height(q.x, q.z);

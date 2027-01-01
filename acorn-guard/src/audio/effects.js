@@ -106,6 +106,19 @@ export const effects = {
     [69, 74, 78, 81].forEach((n, i) => brass(s, n, i * 0.07, i === 3 ? 0.42 : 0.07, 0.078));
     SLOT_COINS.slice(0, 7).forEach((n, i) => bell(s, hz(n), 0.24 + i * 0.05, 0.045, 0.24));
   },
+  // 휘청!: a dry crack, a heavy thud under it, three acorn bells flying out, then the head going round (two slow wobbles, lower the more quarters are gone).
+  bossStagger(s, n = 1) {
+    const low = 1 - 0.06 * Math.min(3, n - 1);
+    s.noise(3400, 0.07, 0.26, { to: 900, q: 1.2 }); s.noise(1500, 0.12, 0.2, { to: 300, at: 0.03, filter: 'lowpass' });
+    boom(s, 1.1, 0.05);
+    [88, 91, 95].forEach((m, i) => bell(s, hz(m), 0.14 + 0.055 * i, 0.055, 0.3));
+    for (let i = 0; i < 2; i++) s.tone(620 * low, 0.34, 0.05, { to: 430 * low, wave: 'triangle', at: 0.34 + 0.32 * i, wobble: [7, 40], lp: 2400 });
+  },
+  // A fallen leader hits the ground: the deepest thump of the field, and what it shook loose.
+  bossThud(s) {
+    boom(s, 1.35); s.tone(70, 0.5, 0.2, { to: 34 });
+    thump(s, 0.13, 0.11); s.noise(520, 0.5, 0.13, { to: 160, filter: 'lowpass', attack: 0.03, at: 0.06 });
+  },
   // A tower wakes: a breath in, a low bloom and five bells going up.
   awakening(s, tier = 1) {
     s.noise(600, 0.34, 0.09, { to: 3600, attack: 0.28 });

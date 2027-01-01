@@ -35,7 +35,7 @@ import { hitStyle, isBurn, synOf } from './number-style.js';
 import { tierAt } from '../data/abilities.js';
 import { awakenAt, v6Of } from '../data/v6/index.js';
 import { AFFIXES, WANTED } from '../data/omens.js';
-import { Numbers } from './numbers.js';
+import { Numbers, hudBoxes } from './numbers.js';
 import { jackpotCue, multiShows } from './reward-cues.js';
 import { CrowdFx } from './crowd.js';
 import { CardFx } from './card-fx.js';
@@ -171,6 +171,12 @@ export function createView(canvas, options = {}) {
   // 6.0.0 the crowd's show (its dust, the chain of pops, the big count, the acorns of a sweep, the barn in danger) and what the rule cards do.
   const crowd = new CrowdFx({ fx, terrain, numbers, feel, camera, enemies, village, calm }),
     cards = new CardFx({ fx, terrain, numbers, feel, enemies, village, calm });
+  // 6.0.0 the thrown bodies' pops feed the acorn stream, a falling leader shakes the field; a spark and the count ask where things are drawn.
+  enemies.onPop = (x, y, z) => crowd.pop(x, y, z);
+  enemies.onThud = (x, y, z, size) => { crowd.thud(x, y, z, size); options.onThud?.(); };
+  enemies.onBurst = (x, y, z, size) => crowd.burstLeader(x, y, z, size);
+  fx.place = (x, z) => enemies.nearest(x, z);
+  numbers.boxes = list => hudBoxes(canvas, list);
   items.raised = village.raised;
   items.bodies = enemies;
   // 3.7.0 솔숲: the zones layer (view/zones.js): the resin spots of the board on show and the 독수리 대장's wind telegraph.
@@ -724,6 +730,8 @@ export function createView(canvas, options = {}) {
         const enemy = enemies.find(e.id) ?? locations.get(e.id);
         const height = enemies.headHeight(enemy);
         const y = e.y + height + terrain.height(e.x, e.z);
+        // 6.0.0 a small body of a new run is struck where it is drawn (view/crowd-lanes.js).
+        const at = enemy && enemies.byId.has(e.id) ? enemies.shown(enemy) : e, hx = at === e ? e.x : e.x + at.x - enemy.x, hz = at === e ? e.z : e.z + at.z - enemy.z;
         const group = e.dtype === 'blast' && blast &&
           (e.x-blast.x)**2+(e.z-blast.z)**2 <= (blast.r+(enemy?.size ?? 1.8))**2 ? blast : null;
         const def = ENEMIES[enemy?.enemy ?? enemy?.type];
@@ -733,11 +741,11 @@ export function createView(canvas, options = {}) {
         const boss = enemy?.boss || bossIds.has(e.id);
         // 3.5.0 a worm's 둘로! and a snowball's ❄ number stand on their own, never folded into a blast's total.
         if (group && !boss && style !== 'split' && style !== 'ball') numbers.addBlast(group, e.dmg, y, style, e.blocked, maxHp, !!e.resist, syn);
-        else numbers.add(e.id, e.dmg, e.x, y, e.z, style, e.blocked, maxHp, false, !!e.resist, boss, undefined, syn);
+        else numbers.add(e.id, e.dmg, hx, y, hz, style, e.blocked, maxHp, false, !!e.resist, boss, undefined, syn);
         enemies.hit(e.id);
         if (e.by==='log') {
           enemies.hop([e.id]);
-          fx.burst('chip',e.x,y-height*0.6,e.z,3,0xdeaa63,1.8);
+          fx.burst('chip',hx,y-height*0.6,hz,3,0xdeaa63,1.8);
         }
         // Hero throws stagger their target (§20.15). Hits name their source in `by`; an event
         // without it falls back to matching the hero's recent shot at this target.
@@ -748,8 +756,8 @@ export function createView(canvas, options = {}) {
           heroShots.delete(e.id);
           enemies.stagger(e.id);
         }
-        fx.hit(e, y - height * 0.25, group);
-        if (e.syn) fx.burst('star', e.x, y - height * 0.3, e.z, 3, SYNERGY_COLOR[e.syn], 1.3);
+        fx.hit(e, y - height * 0.25, group, hx, hz);
+        if (e.syn) fx.burst('star', hx, y - height * 0.3, hz, 3, SYNERGY_COLOR[e.syn], 1.3);
         feel.impact(e,boss);
         if (e.crit && boss) {
           feel.hitStop();
@@ -761,12 +769,12 @@ export function createView(canvas, options = {}) {
       case 'heal': {
         const m = enemies.find(e.id) ?? locations.get(e.id);
         if (!m) break;
-        const y = (m.y ?? 0) + enemies.headHeight(m) + terrain.height(m.x, m.z);
-        if (e.type === 'heal') fx.particle('star', m.x, y, m.z, 0, 0.8, 0, 0x82ed92, 0.18, 0.32, 0);
+        const y = (m.y ?? 0) + enemies.headHeight(m) + terrain.height(m.x, m.z), at = enemies.shown(m);
+        if (e.type === 'heal') fx.particle('star', at.x, y, at.z, 0, 0.8, 0, 0x82ed92, 0.18, 0.32, 0);
         // 3.2.0: the ember's tick is the player's own fire (damage type blast), not a venom: it is summed per patch into one amber 불씨 number.
         else if (isBurn(e)) awaken.burnDot(m, e.dmg);
         // 3.5.0 a tick the 쇠똥구리's snowball took prints snow white (❄).
-        else numbers.add(e.id, e.dmg, m.x, y, m.z, e.ball ? 'ball' : 'poison', false, m.maxHp);
+        else numbers.add(e.id, e.dmg, at.x, y, at.z, e.ball ? 'ball' : 'poison', false, m.maxHp);
         break;
       }
       case 'kill': {
@@ -788,7 +796,13 @@ export function createView(canvas, options = {}) {
           fx.burst('star', h.x, terrain.height(h.x, h.z) + 1.9, h.z, 8, 0xffe27a, 2.4, true);
         }
         // 6.0.0 a fall joins the sweep: many at once go off as a chain from the first, and the one big count climbs (view/crowd.js).
-        enemies.chain = e.boss || TRANSFORMS[e.enemy] ? 0 : crowd.fell(e, clock);
+        if (e.boss || TRANSFORMS[e.enemy]) enemies.chain = 0;
+        else {
+          const body = enemies.find(e.id), at = body ? enemies.shown(body) : e;
+          const near = enemies.marching && blast && !PUFFS.has(blast.kind) && (e.x - blast.x) ** 2 + (e.z - blast.z) ** 2 <= (blast.r + 1) ** 2 ? blast : null;
+          enemies.chain = crowd.fell(e, clock, at.x, at.z, near);
+          enemies.blow = crowd.blow;
+        }
         // 3.6.0 손맛 한 방: '퐁!' over a fall the hero's own hand made (his throw, the log, its burst, its fire), gold over a leader's (hand-feel.js
         // pongFor; a tower's kill keeps its poof). A fall the thrown log made plays when the log lands, or reaches it, '퐁!' and all (hand-feel.js
         // throwRouting). (Its acorns were gilded before it played: gild.)
@@ -941,6 +955,14 @@ export function createView(canvas, options = {}) {
       case 'hordeSwept':
         crowd.swept(e, h);
         break;
+      // 6.0.0 휘청!: a stage leader lost a quarter of its health (docs/V6.md): { id, n, time }, `staggerT` on the body while it lasts.
+      case 'bossStagger': {
+        const b = enemies.find(e.id);
+        if (!b) break;
+        enemies.stumble(e.id, e.time);
+        crowd.stagger(e, b, b.x, b.y + terrain.height(b.x, b.z), b.z, enemies.headHeight(b), h);
+        break;
+      }
       case 'awakening':
         awakens(e, s);
         break;

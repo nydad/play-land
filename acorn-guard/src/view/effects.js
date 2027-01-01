@@ -474,8 +474,14 @@ export class Effects {
     // 감전: a bolt that ran through wet bodies is whiter and thicker. 각성 (3.1.5): an awakened tower's bolt runs gold-white.
     const color = awake ? (awake > 1 ? 0xfff6c8 : 0xffe27a) : shock ? 0xd6f8ff : kind === 'storm' ? 0xc69aff : 0x94dbff;
     for (let i = 1; i < points.length; i++) {
-      const [bx, by, bz] = points[i];
-      let [ax, ay, az] = points[i - 1];
+      let [bx, by, bz] = points[i], [ax, ay, az] = points[i - 1];
+      // 6.0.0 a spark jumps between the bodies as they are drawn (view/crowd-lanes.js).
+      if (this.place) {
+        const a = i > 1 && this.place(ax, az);
+        if (a) { ax = a.x; az = a.z; }
+        const b = this.place(bx, bz);
+        if (b) { bx = b.x; bz = b.z; }
+      }
       if (i === 1 && muzzle) { ax = muzzle.x; ay = muzzle.y; az = muzzle.z; }
       const steps = Math.max(3, Math.ceil(Math.hypot(bx - ax, by - ay, bz - az) * 2));
       let x = ax,
@@ -526,14 +532,14 @@ export class Effects {
     if (winter) this.particle('snow', px, ground + 0.08, pz, -0.7 * sx + side * 0.3 * sz, 1.0, -0.7 * sz - side * 0.3 * sx, 0xffffff, 0.06, 0.45, 5);
     else this.particle('chip', px, ground + 0.08, pz, -0.9 * sx + side * 0.4 * sz, 1.3, -0.9 * sz - side * 0.4 * sx, 0x8cb04a, 0.07, 0.36, 9);
   }
-  hit(e, y, blast) {
+  hit(e, y, blast, x = e.x, z = e.z) {
     if (this.economy && blast && !e.crit) {
       if (this.lastHitBlast === blast) return;
       this.lastHitBlast = blast;
     }
     const [kind, color] = HIT_PARTICLES[e.dtype] ?? HIT_PARTICLES.phys;
-    this.burst(kind, e.x, y, e.z, e.crit || e.big ? 5 : 2, color, e.big ? 2.4 : 1.3, e.crit);
-    if (e.dtype === 'phys' && e.crit) this.burst('star', e.x, y, e.z, 2, 0xffe277, 2, true);
+    this.burst(kind, x, y, z, e.crit || e.big ? 5 : 2, color, e.big ? 2.4 : 1.3, e.crit);
+    if (e.dtype === 'phys' && e.crit) this.burst('star', x, y, z, 2, 0xffe277, 2, true);
   }
   explode(e) {
     const { x, z, r, power } = e;

@@ -20,7 +20,10 @@ export class CrowdFx {
     this.acorns = [];
     this.freeAcorns = [];
     this.near = { on: false };
-    this.first = { x: 0, z: 0, t: -1 };   // the first fall of a frame: the chain runs out from it
+    this.first = { x: 0, z: 0, t: -1, n: 0 };   // the first fall of a frame: the chain runs out from it
+    this.blow = { from: null, many: false };    // what threw the last body (view/enemies.js kill)
+    this.source = { x: 0, z: 0, r: 0 };
+    this.hero = null; this.popped = 0;
     this.reset();
   }
   reset() {
@@ -32,8 +35,9 @@ export class CrowdFx {
     this.n = this.peak = this.tier = 0;
     this.spotAt = 0; this.spotCount = 0;
     this.carry = 0; this.shakeT = 0; this.beat = 0; this.t = 0; this.lastRise = -9; this.lastStop = -9;
-    this.spent = false;
-    this.first.t = -1;
+    this.spent = false; this.low = 0;
+    this.first.t = -1; this.first.n = 0;
+    this.hero = null; this.popped = 0;
     this.near.on = false;
   }
   // Whether the running count says this many falls itself (the small ×N word of view/index.js keeps quiet then).
@@ -55,18 +59,88 @@ export class CrowdFx {
   }
   // ---- the falls ----
   // A body of a run fell at e: it joins the sweep. Returns how long its pop should wait (a knot felled at once goes off as a chain from the blast).
-  fell(e, clock) {
-    this.spots[this.spotAt].x = e.x; this.spots[this.spotAt].z = e.z;
+  // 6.0.0 (x, z): where the body is drawn; blast: the explosion that felled it ({ x, z, r }), if one did: it is thrown away from its middle (this.blow).
+  fell(e, clock, x = e.x, z = e.z, blast = null) {
+    this.spots[this.spotAt].x = x; this.spots[this.spotAt].z = z;
     this.spotAt = (this.spotAt + 1) % this.spots.length;
     this.spotCount = Math.min(this.spots.length, this.spotCount + 1);
     const row = this.falls.at(-1);
     if (row && row.t === this.t) row.n++;
     else { const r = this.free.pop() ?? {}; r.t = this.t; r.n = 1; this.falls.push(r); }
     this.n++;
-    if (this.calm) return 0;
-    const from = this.first;
-    if (from.t !== clock) { from.x = e.x; from.z = e.z; from.t = clock; return 0; }
-    return Math.min(CROWD_FX.most, CROWD_FX.ripple * Math.hypot(e.x - from.x, e.z - from.z) * (0.7 + 0.6 * rand()));
+    const from = this.first, blow = this.blow, src = this.source;
+    blow.many = this.n >= CROWD_FX.show;
+    blow.from = null;
+    if (from.t !== clock) { from.x = blast ? blast.x : x; from.z = blast ? blast.z : z; from.t = clock; from.n = 1; }
+    else {
+      from.n++;
+      // A knot that went at once with no blast (a log, a card, a spark's run) still bursts from one place: the first of it.
+      if (!blast && from.n > 3) { src.x = from.x; src.z = from.z; src.r = 2.6; blow.from = src; }
+    }
+    if (blast) { src.x = blast.x; src.z = blast.z; src.r = blast.r; blow.from = src; }
+    if (this.calm || from.n === 1) return 0;
+    return Math.min(CROWD_FX.most, CROWD_FX.ripple * Math.hypot(x - from.x, z - from.z) * (0.7 + 0.6 * rand()));
+  }
+  // A thrown body popped at (x, y, z) (view/enemies.js flyFrame): while the count is up its acorn flies to the leader, so the sweep streams to him.
+  pop(x, y, z) {
+    if (this.calm || !this.peak || !this.hero) return;
+    const rung = this.fx.crowded ? 2 : this.fx.economy ? 1 : 0;
+    if (this.popped++ % CROWD_FX.each[rung] || this.acorns.length >= CROWD_FX.air[rung]) return;
+    this.toss(x, y + 0.3, z, this.hero, 0, 0.8, 3.6 + 1.6 * rand(), 0.3 + 0.16 * rand());
+  }
+  // One acorn up from (x, y, z), `up` s in its own arc, then to the leader.
+  toss(x, y, z, hero, age, r, vy, up) {
+    const b = this.freeAcorns.pop() ?? {}, a = rand() * TAU;
+    b.x = x; b.z = z; b.y = y; b.vx = Math.cos(a) * r; b.vz = Math.sin(a) * r; b.vy = vy;
+    b.age = age; b.up = up; b.home = 0; b.spin = rand() * TAU; b.hero = hero;
+    b.sx = x; b.sy = y; b.sz = z;
+    this.acorns.push(b);
+  }
+  // ---- 6.0.0 a leader ----
+  // 휘청!: a quarter of its health broke: a crack and a thud, acorns burst out of it and fly to the leader of the village.
+  stagger(e, body, x, y, z, head, hero) {
+    const fx = this.fx, g = this.ground(x, z), n = Math.max(1, e.n ?? 1);
+    fx.transient('flash', x, y + head * 0.6, z, 2.4, 0xfffbe6, 0.15);
+    fx.transient('wave', x, g + 0.084, z, 4.6, 0xffe2a6, FEEL.blastRingTime, 0.72);
+    fx.ring(x, z, 3.3, GOLD, 0.5, 0.82, g + 0.08);
+    fx.burst('dust', x, g + 0.2, z, 14, DUST, 3.2, true);
+    fx.burst('chip', x, y + head * 0.6, z, 16, 0xc98a4e, 3.8, true);
+    fx.burst('star', x, y + head * 0.8, z, 12, 0xffe27a, 3.4, true);
+    fx.burst('coin', x, y + head * 0.5, z, 8 + 3 * n, 0xffffff, 3.6, true);
+    this.numbers.add('stumble' + e.id, 0, x, y + head + 0.5, z, 'stumble');
+    this.feel.bump(0.5);
+    if (!this.calm) {
+      this.feel.hitStop(0.09);
+      this.camera.kick(x, z, 0.9 * this.feel.shake);
+      const rung = fx.crowded ? 2 : fx.economy ? 1 : 0, count = [16, 9, 5][rung] + 2 * n;
+      for (let i = 0; i < count; i++) this.toss(x, y + head * 0.5, z, hero, -0.02 * i, 1.6 + 1.6 * rand(), 5 + 3 * rand(), 0.5 + 0.2 * rand());
+    }
+  }
+  // A leader hits the ground on its side: the field jumps.
+  thud(x, y, z, size) {
+    const fx = this.fx;
+    fx.transient('wave', x, y + 0.084, z, 4.4 + size, 0xffdd99, FEEL.blastRingTime, 0.7);
+    fx.transient('scorch', x, y + 0.022, z, 1.5 + 0.5 * size, 0x70412d, FEEL.scorchTime);
+    fx.ring(x, z, 3.4 + size, DUST_LIGHT, 0.55, 0.8, y + 0.08);
+    fx.burst('dust', x, y + 0.2, z, 22, DUST, 4.2, true);
+    fx.burst('chip', x, y + 0.3, z, 12, 0x9c7048, 3.6, true);
+    this.numbers.add('fallen', 0, x, y + 2.4 + 0.9 * size, z, 'fallen');
+    this.feel.bump(0.62);
+    if (!this.calm) this.camera.kick(x, z, this.feel.shake);
+    this.village.hop();
+  }
+  // ...and bursts: coins, paper and a stream of acorns to the leader of the village.
+  burstLeader(x, y, z, size) {
+    const fx = this.fx;
+    for (let i = 0; i < 3; i++) fx.ring(x, z, 2.6 + 1.7 * i, i % 2 ? CREAM : GOLD, 0.45 + 0.16 * i, 0.8, y + 0.08 + 0.002 * i);
+    fx.burst('coin', x, y + 0.9, z, 30, 0xffffff, 4.8, true);
+    fx.burst('confetti', x, y + 1.2, z, 30, 0xffc368, 4, true);
+    fx.burst('star', x, y + 1, z, 16, 0xffe27a, 3.8, true);
+    fx.burst('smoke', x, y + 0.5, z, 8, 0xfff0d6, 2.6, true);
+    if (this.calm || !this.hero) return;
+    const rung = fx.crowded ? 2 : fx.economy ? 1 : 0, count = [40, 20, 11][rung];
+    for (let i = 0; i < count && this.acorns.length < CROWD_FX.air[0]; i++)
+      this.toss(x, y + 0.8 + 0.4 * size * rand(), z, this.hero, -0.012 * i, 1.4 + 2.6 * rand(), 5 + 4.4 * rand(), 0.55 + 0.22 * rand());
   }
   // The sim's own count passed a tier (event `sweep`): the field rings, the camera leans in, acorns fly.
   sweep(e, hero) {
@@ -101,12 +175,9 @@ export class CrowdFx {
   shower(k, hero, at) {
     if (this.calm) return;
     const share = this.fx.crowded ? CROWD_FX.crowded : this.fx.economy ? CROWD_FX.cheap : 1, n = Math.round(CROWD_FX.acorns[k] * share);
-    for (let i = 0; i < n && this.acorns.length < 72; i++) {
-      const p = this.spotCount ? this.spots[(rand() * this.spotCount) | 0] : at, a = rand() * TAU, r = 0.6 + 1.5 * rand(), b = this.freeAcorns.pop() ?? {};
-      b.x = p.x; b.z = p.z; b.y = this.ground(p.x, p.z) + 0.4;
-      b.vx = Math.cos(a) * r; b.vz = Math.sin(a) * r; b.vy = 5 + 3.4 * rand();
-      b.age = -0.012 * i; b.up = 0.5 + 0.18 * rand(); b.home = 0; b.spin = rand() * TAU; b.hero = hero;
-      this.acorns.push(b);
+    for (let i = 0; i < n && this.acorns.length < CROWD_FX.air[0]; i++) {
+      const p = this.spotCount ? this.spots[(rand() * this.spotCount) | 0] : at;
+      this.toss(p.x, this.ground(p.x, p.z) + 0.4, p.z, hero, -0.012 * i, 0.6 + 1.5 * rand(), 5 + 3.4 * rand(), 0.5 + 0.18 * rand());
     }
   }
   flyAcorns(dt) {
@@ -143,6 +214,17 @@ export class CrowdFx {
   update(s, dt, routes, clock) {
     const fx = this.fx, motion = this.feel.motion;
     this.t = s.t;
+    this.hero = s.hero ?? null;
+    // Many went in one frame: the blast's front runs out over the grass ahead of the thrown bodies.
+    const first = this.first;
+    if (first.n >= CROWD_FX.burst && s.run?.v6) {
+      const k = Math.min(1, first.n / 40), y = this.ground(first.x, first.z);
+      fx.transient('wave', first.x, y + 0.086, first.z, 4.2 + 3.4 * k, 0xffedc0, FEEL.blastRingTime, 0.74);
+      fx.ring(first.x, first.z, 3 + 2.6 * k, CREAM, 0.42, 0.84, y + 0.085);
+      fx.burst('dust', first.x, y + 0.2, first.z, 6 + Math.round(8 * k), DUST_LIGHT, 2.6 + 2 * k);
+      this.feel.bump(0.2 + 0.25 * k);
+    }
+    first.n = 0;
     for (let i = this.warns.length - 1; i >= 0; i--) {
       const w = this.warns[i];
       w.left -= dt;
@@ -208,8 +290,9 @@ export class CrowdFx {
       for (const at of CROWD_FX.tiers) if (this.peak >= at) this.tier++;
       this.numbers.sweepAt(this.peak, this.tier, p.x, this.ground(p.x, p.z) + 1.6, p.z);
     }
-    if (this.peak && this.t - this.lastRise > CROWD_FX.hold) { this.numbers.sweepEnd(); this.peak = 0; this.tier = 0; this.spent = true; }
+    if (this.peak && this.t - this.lastRise > CROWD_FX.hold) { this.numbers.sweepEnd(); this.peak = 0; this.tier = 0; this.spent = true; this.low = this.n; }
     // A new count waits until the field has been quiet for a moment, so a long stream is not one count after another.
-    if (this.spent && !this.peak && this.n < CROWD_FX.show) this.spent = false;
+    // (Or until a fresh burst stands out of the stream by as many again: under a board that never rests the second horde had no count at all.)
+    if (this.spent && !this.peak) { this.low = Math.min(this.low, this.n); if (this.n < CROWD_FX.show || this.n >= this.low + CROWD_FX.show) this.spent = false; }
   }
 }

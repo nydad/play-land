@@ -220,11 +220,13 @@ export class Village {
       if (!e) continue;
       const q = Math.min(1, Math.max(0, b.heat)),
         r = (0.065 + 0.11 * q) * (1 + FEEL.beamFlicker * this.fx.feel.flash * Math.sin(time * 60 + e.id));
+      // (6.0.0: on the body where it is drawn.)
+      const at = this.enemies.shown(e), ex = at.x, ez = at.z;
       const y = e.y + this.enemies.headHeight(e) * 0.58 + this.terrain.height(e.x, e.z);
       beamColor.copy(warm).lerp(hot, q).multiplyScalar(1.3);
-      this.fx.lightBeam(tip.x, tip.y, tip.z, e.x, y, e.z, r, beamColor);
-      this.fx.glow(e.x, y, e.z, 0.29 + q * 0.37, 0xffb335);
-      if (periodic && (this.step + e.id) % 2 === 0) this.fx.burst('star', e.x, y, e.z, 1, 0xffc553, 1.35);
+      this.fx.lightBeam(tip.x, tip.y, tip.z, ex, y, ez, r, beamColor);
+      this.fx.glow(ex, y, ez, 0.29 + q * 0.37, 0xffb335);
+      if (periodic && (this.step + e.id) % 2 === 0) this.fx.burst('star', ex, y, ez, 1, 0xffc553, 1.35);
     }
   }
   plot(p, t, h, time, briefing) {

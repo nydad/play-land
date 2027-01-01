@@ -7,11 +7,13 @@ const STAR_SIZE = 16;
 // The word styles' words (3.6.0 '퐁!' is the rest): 3.7.0 솔숲's resin, 3.8.0 봄숲's shallows and the 수달 대장's failed dive.
 const WORDS = { resin: '송진', resinAim: '송진!', shallows: '여울', splash: '첨벙!', flower: '꽃', yum: '냠냠', thud: '콰당!',
   // 6.0.0 a tower that wakes, and the words of the rule cards (view/card-fx.js).
-  awaken: '각성!', stomp: '쿵!', kick: '뻥!', slip: '쭉~' };
+  awaken: '각성!', stumble: '휘청!', fallen: '쿵!', stomp: '쿵!', kick: '뻥!', slip: '쭉~' };
 // 6.0.0 a bite of the barn: an animal's, a leader's mouthful and a leader's disaster (view/danger.js biteSize).
 const BITES = new Set(['bite', 'biteBig', 'biteHuge']);
 // Words as important as a purchase.
-const LOUD = new Set(['pongBig', 'awaken', 'kick']);
+// 6.0.0 the words of a leader's stagger and fall stay over its head: a sweep's count gives way to them, not they to it.
+const PINNED = new Set(['stumble', 'fallen']);
+const LOUD = new Set(['pongBig', 'awaken', 'kick', 'stumble', 'fallen']);
 // 3.9.0 꽃밭: every style that shows a word, not an amount ('퐁!' and the zone words: '꽃' over the bushes, '냠냠' over a bush that holds bodies).
 const WORDY = new Set(['pong', 'pongBig', ...Object.keys(WORDS)]);
 // 3.6.0 손맛 한 방: at most one white '퐁!' every PONG.gap seconds and PONG.alive of them at once (PONG.cheap on the phone's economy and crowded rungs).
@@ -32,10 +34,40 @@ function rgbOf(hex) {
 }
 
 const STAR_RGB = rgbOf('#eae6ff');
+// 6.0.0 the HUD's boxes over the field that a sweep's count must not go under, in the canvas's own CSS pixels (only those that show).
+const BOXES = '.ag-map-control, .ag-streak > *, .ag-slot, .ag-events, .ag-context';
+export function hudBoxes(canvas, list) {
+  list.length = 0;
+  const doc = canvas?.ownerDocument;
+  if (!doc?.querySelectorAll) return list;
+  const home = canvas.getBoundingClientRect();
+  for (const node of doc.querySelectorAll(BOXES)) {
+    const r = node.getBoundingClientRect();
+    if (r.width > 4 && r.height > 4) list.push({ left: r.left - home.left, right: r.right - home.left, top: r.top - home.top, bottom: r.bottom - home.top });
+  }
+  return list;
+}
 // Damage numbers and the "★N" labels over towers. Their text is laid out here in CSS pixels, as it always was; the
 // glyphs are quads of one instanced draw (glyphs.js) that the view renders after the scene, so no 2D canvas is
 // laid over the game.
 export class Numbers {
+  // 6.0.0 (x, y): the middle of a count `half` wide, from `up` over it to `down` under it; rects: what the HUD shows now ({ left, right, top, bottom } in CSS
+  // pixels). The count steps clear of them: to the left of the one it would touch if there is room, else under it. Written into `out`.
+  static clear(x, y, half, up, down, rects, w, low, out) {
+    for (let pass = 0; pass < 3; pass++) {
+      let moved = false;
+      for (const r of rects) {
+        if (x + half <= r.left - 4 || x - half >= r.right + 4 || y + down <= r.top - 4 || y - up >= r.bottom + 4) continue;
+        if (r.left - 6 - 2 * half >= 6) x = r.left - 6 - half;
+        else if (r.bottom + 6 + up <= low) y = r.bottom + 6 + up;
+        else continue;
+        moved = true;
+      }
+      if (!moved) break;
+    }
+    out.x = x; out.y = y;
+    return out;
+  }
   // calm (reduced motion): numbers neither pop nor drift sideways, and rise less. makeCanvas paints the glyph atlas.
   constructor(canvas, camera, calm = false, makeCanvas = undefined) {
     this.camera = camera;
@@ -58,6 +90,9 @@ export class Numbers {
     this.cheap = false;
     this.lastPong = -Infinity;
     this.sweep = { on: false, damage: false, style: 'sweep' };
+    // 6.0.0 set by view/index.js: the HUD's boxes the count keeps clear of (read a few times a second while it is up).
+    this.boxes = null;
+    this.rects = []; this.rectAt = -9; this.spot = { x: 0, y: 0 };
   }
   // The overlay scene and camera the view draws after the game scene (empty when nothing is showing).
   get overlay() { return this.quads.scene; }
@@ -270,7 +305,7 @@ export class Numbers {
   // 6.0.0 the sweep's count: shown while the crowd falls (view/crowd.js calls this at every change), then it lets go over SWEEP_LOOK.end s.
   sweepAt(count, tier, x, y, z) {
     const w = this.sweep;
-    if (!w.on || w.leaving !== undefined) { w.on = true; w.leaving = undefined; w.x = x; w.y = y; w.z = z; w.count = 0; w.tier = 0; w.born = this.clock; }
+    if (!w.on || w.leaving !== undefined) { w.on = true; w.leaving = undefined; w.x = x; w.y = y; w.z = z; w.count = 0; w.tier = 0; w.born = this.clock; w.ax = undefined; }
     w.x += (x - w.x) * 0.25; w.y += (y - w.y) * 0.25; w.z += (z - w.z) * 0.25;
     if (count === w.count && tier === w.tier) return;
     if (tier > w.tier) w.raised = this.clock;
@@ -298,7 +333,19 @@ export class Numbers {
     const pop = this.calm ? 1 : 1 + 0.16 * Math.max(0, 1 - age / 0.12) + 0.3 * Math.max(0, 1 - rise / 0.22) + 0.25 * gone;
     const size = SWEEP_LOOK.size[w.tier] * small, unit = size / GLYPH.font * pop, half = w.layout.advance * unit * 0.5 + 4;
     const top = Math.min(0.42 * this.h, 275), low = Math.max(top + 40, this.h * 0.62);
-    const x = Math.max(half + 6, Math.min(this.w - half - 6, v.behind ? this.w * 0.5 : v.x)), y = Math.max(top, Math.min(low, v.behind ? top : v.y - 34)) - 26 * gone;
+    let x = Math.max(half + 6, Math.min(this.w - half - 6, v.behind ? this.w * 0.5 : v.x)), y = Math.max(top, Math.min(low, v.behind ? top : v.y - 46));
+    if (this.boxes) {
+      this.readBoxes();
+      const held = this.rects.length;
+      for (const n of this.pool) if (n.active && PINNED.has(n.style) && n.width) this.rects.push(n);
+      const full = w.layout.advance * size / GLYPH.font * 0.5 * 1.16 + 4, at = Numbers.clear(x, y, full, size * 1.05, size * 0.55, this.rects, this.w, this.h * 0.72, this.spot);
+      this.rects.length = held;
+      // It slides clear instead of jumping when a box opens beside it.
+      if (w.ax === undefined) { w.ax = at.x - x; w.ay = at.y - y; }
+      w.ax += (at.x - x - w.ax) * 0.3; w.ay += (at.y - y - w.ay) * 0.3;
+      x += w.ax; y += w.ay;
+    }
+    y -= 26 * gone;
     const alpha = Math.min(1, (1 - gone) * 2.2), word = unit * 0.5, lift = size * pop * 0.74;
     this.quads.put(w.wordLayout, x, y - lift, word, 1, 1, 1, alpha);
     this.quads.put(w.layout, x, y, unit, w.rgb[0], w.rgb[1], w.rgb[2], alpha);
@@ -307,6 +354,9 @@ export class Numbers {
     w.right = x + half; w.top = y - lift - size * 0.3; w.bottom = y + size * 0.55 * pop;
     this.screenHits[0] = w;
     return 1;
+  }
+  readBoxes() {
+    if (this.clock - this.rectAt > 0.25 || this.clock < this.rectAt) { this.rectAt = this.clock; this.boxes(this.rects); }
   }
   // Fills the glyph quads for this frame. The view draws them with the overlay scene afterwards.
   draw() {
@@ -324,7 +374,7 @@ export class Numbers {
       for (const n of this.pool) {
         if (!n.active || n.priority !== priority) continue;
         // 3.7.0 솔숲: the zone's '송진' over its spots stays 2.4 s, long enough to be read once the camera is there.
-        const k = (this.clock - n.born) / (n.style==='upgrade' || n.style==='starUp' ? 1.15 : n.style==='awaken' || n.style==='biteHuge' ? 1.5 : n.style==='resin' || n.style==='shallows' || n.style==='flower' ? 2.4 : FEEL.numberLife);
+        const k = (this.clock - n.born) / (n.style==='upgrade' || n.style==='starUp' ? 1.15 : n.style==='awaken' || n.style==='biteHuge' || n.style==='stumble' ? 1.5 : n.style==='resin' || n.style==='shallows' || n.style==='flower' ? 2.4 : FEEL.numberLife);
         if (k >= 1) {
           n.active = false;
           this.active--;
@@ -337,7 +387,14 @@ export class Numbers {
         const scale = this.calm ? 1 : popAge < 0.12
           ? 0.78 + 0.45 * Math.sin((popAge / 0.12) * Math.PI * 0.68)
           : 1 + 0.16 * Math.max(0, 1 - (popAge - 0.12) * 5);
-        const x = v.x + n.drift * k, y = v.y - 10 - (this.calm ? 14 : 39) * k;
+        let x = v.x + n.drift * k, y = v.y - 10 - (this.calm ? 14 : 39) * k;
+        if (n.style === 'multi' && this.boxes) {
+          // 6.0.0 the small count: the big one says it while it is up, and it too keeps on the screen and clear of the HUD.
+          if (this.sweep.on && this.sweep.leaving === undefined) { n.active = false; this.active--; continue; }
+          this.readBoxes();
+          const half = n.width * 0.62, at = Numbers.clear(Math.max(half + 4, Math.min(this.w - half - 4, x)), y, half, n.height * 0.6, n.height * 0.6, this.rects, this.w, this.h * 0.72, this.spot);
+          x = at.x; y = at.y;
+        }
         n.left = x - n.width * scale * 0.5;
         n.right = x + n.width * scale * 0.5;
         const half = n.height * scale * 0.5;
@@ -346,6 +403,7 @@ export class Numbers {
         // Place in descending screen order so one scan finds the next clear row.
         for (let i = 0; i < placed; i++) {
           const other = this.screenHits[i];
+          if (other === this.sweep && PINNED.has(n.style)) continue;
           if (n.right < other.left || n.left > other.right) continue;
           if (center + half > other.top && center - half < other.bottom) center = other.top - half - 1;
         }

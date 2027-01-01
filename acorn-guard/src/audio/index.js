@@ -45,6 +45,8 @@ const LIMITS = {
   squirrel: [1, 1],
   // 6.0.0 the hordes: a rumble a beat, the steps of a sweep's scale; the alarm of a crowd at the door keeps its own beat (update()).
   hordeRumble: [1, 0.6], hordeStart: [1, 0.5], sweepStep: [2, 0.09], sweepTier: [1, 0.25], sweptClean: [1, 1], awakening: [1, 0.5],
+  // 6.0.0 휘청!: a leader's broken quarter, and a leader hitting the ground.
+  bossStagger: [1, 0.4], bossThud: [1, 0.4],
   barnNear: [1, 1], barnBite: [1, 0.4], card: [2, 0.3], cardThump: [1, 0.25], cardKick: [1, 0.4],
 };
 // 6.0.0 the sweep heard: a step of the scale every STEP falls once SWEEP.from fell within SWEEP.window s (view/crowd.js counts the same way).
@@ -450,6 +452,8 @@ export function createAudio() {
         case 'hordeStart': play('hordeStart', e, 6); break;
         case 'sweep': play('sweepTier', null, 6, e.tier); break;
         case 'hordeSwept': if (e.clean && e.count >= 20 && !ending) play('sweptClean', null, 6); break;
+        case 'bossStagger': play('bossStagger', null, 7, e.n ?? 1); break;
+        case 'bossThud': play('bossThud', null, 6); break;
         case 'awakening': play('awakening', null, 7, e.tier); break;
         case 'cardEffect': play(CARD_VOICES[e.card] ?? 'card', e, 2, cardCues++); break;
         case 'transform': play('transform', e, 3); break;

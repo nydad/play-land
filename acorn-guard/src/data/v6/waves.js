@@ -76,7 +76,7 @@ const winter = {
     3: mass('동쪽에서 개미 떼가 한 덩어리로 몰려와요! 서쪽 하늘의 까마귀도 살펴요.', 0.65, horde('ant', 'E', 120, { span: 3.2, delay: 16, pace: 0.65, hpScale: 1.3 }), ...files('snail', 'E', 14, { first: 6, every: 6 })),
     4: { replace: [lead('moleking', 'E', 21), ...files('caterpillar', 'N', 24, { every: 5 }), ...files('snail', 'W', 32, { every: 4 }), ...pack('ant', 'W', 114, { first: 3, every: 6 })] },
     5: mass(EXAM.crow[2], 0.65, exam('crow', 'W', 15), ...files('crow', 'N', 16, { first: 6, every: 6 })),
-    6: { air: 0.72, replace: [lead('crowking', 'W', 23), ...files('snail', 'E', 44, { every: 3 }), ...files('crow', 'E', 32, { first: 2, every: 5 }), ...files('caterpillar', 'N', 20, { first: 4, every: 6 }), ...pack('mouse', 'E', 114, { first: 3, every: 6 })],
+    6: { air: 0.8, replace: [lead('crowking', 'W', 23), ...files('snail', 'E', 44, { every: 3 }), ...files('crow', 'E', 32, { first: 2, every: 5 }), ...files('caterpillar', 'N', 20, { first: 4, every: 6 }), ...pack('mouse', 'E', 114, { first: 3, every: 6 })],
       add: [horde('mouse', 'N', 120, { span: 3.2, delay: 20, pace: 0.65, hpScale: 1.3 })] },
   },
   4: {
@@ -147,7 +147,7 @@ const spring = {
     // (Crows over the files of the last waves: a board of ground towers alone has no answer to them.)
     4: { add: files('crow', 'W', 28, { first: 4, every: 5 }) },
     5: mass(EXAM.hedgehog[2], 0.65, exam('hedgehog', 'E', 12), ...files('crow', 'W', 16, { first: 5, every: 5 })),
-    6: mass(undefined, 0.85, horde('ant', 'N', 100, { span: 3, delay: 20 }), ...files('crow', 'E', 36, { first: 3, every: 4 })),
+    6: mass(undefined, 0.85, horde('ant', 'N', 100, { span: 3, delay: 20 }), ...files('crow', 'E', 36, { first: 3, every: 4 }), ...files('hedgehog', 'E', 10, { first: 8, every: 5 })),
   },
   4: {
     2: { split: { beetle: 'N', hedgehog: 'E', weasel: 'E', crow: 'W' } },

@@ -35,6 +35,15 @@ import {slotOnStage} from '../data/spring/layout.js';
 import {leavesGear} from '../data/bars.js';
 import {v6Of,waveTipOf} from '../data/v6/index.js';
 import {HORDE_TEXT,LEADER6} from '../data/text.js';
+// dust
+import {DUST_TEXT} from '../data/text.js';
+// hands
+import {HANDS_TEXT} from '../data/text.js';
+// combine
+import {COMBINE_TEXT} from '../data/text.js';
+// feel
+import {FEEL_TEXT} from '../data/text.js';
+import {makeBeats} from './beats.js';
 import {wholeBite} from './loss.js';
 import {biteSize} from '../view/danger.js';
 import {CROWD_FX} from '../view/crowd-look.js';
@@ -58,7 +67,7 @@ const rejects={money:'도토리가 모자라요',notOnPad:'터나 초소 바로 
 // Hero skills answer in their own words (v2.1: the rally horn and the log roll join the honey pot).
 // 3.2.3: the log joined the bombardment (불 통나무, the Space button) and the horn sounds by itself; the old commands answer in words.
 const skillRejects={
-  honey:{phase:'꿀단지는 적이 올 때 써요',cooldown:'꿀단지를 다시 채우고 있어요'},
+  honey:{phase:'꿀단지는 적이 올 때 써요',cooldown:'꿀단지를 다시 채우고 있어요',noTarget:HANDS_TEXT.far},
   ult:{phase:'불 통나무는 적이 올 때 써요',notReady:'불 통나무의 힘을 모으고 있어요',noTarget:'불 통나무를 던질 적이 가까이 없어요 · '+K.LOGROLL.throwReach+'m 안으로 다가가요',busy:'불 통나무가 구르고 있어요'},
   rally:{auto:'응원 나팔은 저절로 울려요'},
   logRoll:{retired:'통나무는 불 통나무로 합쳐졌어요'}};
@@ -376,6 +385,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   function useHoney() {
     const live=state();
     if(!Number.isFinite(live?.hero?.honeyCd)) return;
+    // hands: with its rules on the sim chooses (sim/hands.js potTarget): a staggering leader, a dense crowd, the leader.
+    if(v6Of(live)?.hands?.pot) {command({type:'honey'});return;}
     // D11: a boss within reach is the pool's first choice; otherwise the sim picks the densest group.
     const h=live.hero,reach=K.HONEY?.reach ?? 6;
     let boss=null,best=Infinity;
@@ -416,7 +427,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   }
   const tray=makeTray(trayNode,state,command,onBuildPreview,text=>enqueue(text,'','target','toast',{duration:2200}),starReels);
   const screens=makeScreens(find('overlay'),game,{state,settings,command,menu,setting,mvp,getEndlessSave,finishStars:panel=>starReels.finishOn(panel),clear:()=>{input.clear();tray.close();},toast,
-    checkpoints:()=>getSim()?.checkpoints,endlessRecord:()=>record});
+    checkpoints:()=>getSim()?.checkpoints,formInfo:card=>getSim()?.formInfo?.(card) ?? null,endlessRecord:()=>record});
+  // feel: the HUD's side of docs/V6.md section 12 (ui/beats.js). Asked in a new run only.
+  const beats=makeBeats({enqueue:(...args)=>enqueue(...args),toast,haptic,pulse,told:key=>told(surprisesSaid,key),state,sim:getSim,call,cardWait,tray,screens,reduced,settings});
   const input=makeInput(find('joy'),()=>showingTitle || paused || !state() || screens.blocked(),key=>shortcut(key),e=>screens.key(e),source=>tray.cancelSell(source));
   function setOverview(on) {
     overview=on;onOverview(on);
@@ -471,7 +484,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     // A retry or a load starts the fight again: its gimmicks are told again.
     gimmicksSaid.clear();disableBook.clear();
     generation=live?.gen;simRef=getSim();lastPad=null;nextAbilityToast=0;
-    clock.reset();bossPhase=null;recommended=null;
+    clock.reset();bossPhase=null;recommended=null;beats.reset();
     if(live) mvp.reset(live,reason,getSim().checkpoints);
     lastMoney=moneyShown=NaN;previewKey='';lastReady=null;lastAim=null;lastPct=-1;rallyMax=supply=0;
     honey._agSkill=rally._agKey='';
@@ -637,7 +650,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         const bitten=six && events.find(o=>o.type==='bossLeak' && o.bite>0);
         mvp.finishChapter(e.chapter,e.stats.mvp);clearNotices(true);
         if(bitten) biteNotice(bitten,true);
-        screens.chapterClear(e,bitten ? BITE_SEEN : 0);break;
+        screens.chapterClear(e,Math.max(bitten ? BITE_SEEN : 0,six ? beats.clearHold(e,live) : 0));break;
       }
       case 'victory':mvp.finishChapter(live.chapter,live.stats.chapterStats.mvp);clearNotices(true);break;
       case 'waveStart': {
@@ -847,7 +860,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         // A leader that bites is counted by its leak; one that bites nothing (the story's bear) by its bossLeak. 3.6.0: the endless bear bites, so it is
         // counted once too.
         // (6.0.0: with the points it took and, for a leader, the health it still had.)
-        if(e.type==='leak' || !(e.bite>0)) screens.recordLeak(e.enemy,e.bite ?? 0,enemy?.boss ? bossHud.left(e.id) : null);
+        if(e.type==='leak' || !(e.bite>0)) screens.recordLeak(e.enemy,e.bite ?? 0,enemy?.boss ? bossHud.left(e.id) : null,!!e.horde);
         // A boss bite also emits an ordinary leak. Give the impact one caption and one pulse.
         if(e.type==='leak' && enemy?.boss) break;
         const bite=e.bite ?? enemy?.bite ?? 1;
@@ -900,10 +913,27 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         if(pair.some(h=>h.id!==e.id && h.in<e.in)) break;
         const both=pair.length>1,where=both ? roadNames(pair.map(h=>h.pathId))+' 길' : road(e.pathId).name,count=both ? pair.reduce((n,h)=>n+h.count,0) : e.count;
         const [title,desc]=HORDE_TEXT.warn(where,nameOf(e.enemy),count,Math.max(1,Math.round(e.in)));
-        enqueue(title,desc,e.enemy,'ambush',{duration:3200,ttl:3000});haptic(60);break;
+        // dust: the first ball of a run says its rule in the second line's place.
+        const ball=v6Of(live)?.dust && DUST_TEXT.runs(e.enemy) && told(surprisesSaid,'dust');
+        enqueue(title,ball ? DUST_TEXT.first : desc,e.enemy,'ambush',{duration:ball ? 4000 : 3200,ttl:3000});haptic(60);break;
       }
+      // dust
+      case 'dustOpen':break;
+      // hands
+      case 'holdStart':case 'holdEnd':break;
+      case 'doorStart':if(told(surprisesSaid,'door')) enqueue(HANDS_TEXT.door[0],HANDS_TEXT.door[1],e.enemy,'bite',{duration:2600,ttl:2500});break;
+      case 'doorSaved':break;
+      // combine: one banner for the two halves that met, in the place of the awakening's (its event says form: true).
+      case 'sweepGift':break;
+      case 'formMade':{
+        const form=getSim()?.formInfo?.(e.card);
+        if(form) enqueue(COMBINE_TEXT.made(form.name),form.text ?? '',e.family,'evolve',{priority:6,duration:e.first ? 3000 : 2000,ttl:4000,tag:'awaken'});
+        haptic(45);break;
+      }
+      case 'cardLink':break;
       case 'sweep':haptic(20+10*e.tier);break;
       case 'awakening':// (The band takes the ability's first clause: the tower's own sheet has the whole sentence.)
+        if(e.form) break;
         // The first of a run explains itself; the next ones are their names (the open sheet beside the tower has the sentence).
         enqueue(HORDE_TEXT.awakening(e.name),again('awakening') ? '' : (e.text ?? '').split(' · ')[0].replace(/ \([^)]*\)$/,''),e.branchId ?? e.family,'evolve',
           {priority:6,duration:e.first ? 3000 : 1700,ttl:4000,tag:'awaken'});haptic(45);break;
@@ -968,6 +998,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if (events.some(e=>e.type==='starRoll' || e.type==='reset')) {
       for (const receipt of [...(live.run.starReceipts??[])]) starReels.push(v6Of(live) && receipt.awaken ? {...receipt,awaken:null,after:1.6} : receipt);
     }
+    if(six) beats.handle(events,live,ending);
     // Enter frozen phases even when the same batch also includes a wave or a reset.
     if(!showingTitle) screens.sync(live);
   }
@@ -1179,7 +1210,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     // 3.2.0: from stage 7 on the waves never pause, so the waiting card is a button while a wave runs: a tap opens the pick at once
     // (the openPerks command; the field waits behind the sheet). At a quiet phase the offer comes by itself and the chip only waits.
     const wait=cardWaitLine(live);
-    visible(cardWait,!!wait);
+    visible(cardWait,!!wait && !(v6Of(live) && beats.holdsCard(live)));
     if(wait) {
       label(cardWait,wait.text);
       if(cardWait.disabled===wait.pickable) cardWait.disabled=!wait.pickable;
@@ -1192,10 +1223,13 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     flag(call,'ag-holding',holding);
     if(call.getAttribute('aria-disabled')!==String(holding)) call.setAttribute('aria-disabled',String(holding));
     const secs=w.nextIn!=null && w.nextIn<=WAVE.autoNext ? (Math.ceil(10*w.nextIn)/10).toFixed(1) : Math.ceil(w.nextIn ?? live.phaseT);
-    label(call.firstElementChild,holding?FOREST_HOLD.call:live.phase==='build'?'준비 끝!':'지금 불러요');
+    // feel: a retried wave that waits for the player (sim.retryWaits) runs no clock; what the call brings is ui/beats.js callWords'.
+    let words=[live.phase==='build' || sim.retryWaits?'준비 끝!':'지금 불러요',
     // An overlap (animals still on the road) pays more: say so, with how many are left.
-    label(call.lastElementChild,holding?'남은 적 '+fieldCount(live):(w.nextIn!=null || live.phase==='build'?secs+'초 · ':'')+'+'+w.callBonus+
-      (w.callField ? ' · 남은 적 '+w.callField+' 겹치기 ×'+COIN.overlapMul : ''));
+      holding?'남은 적 '+fieldCount(live):(w.nextIn!=null || live.phase==='build'?secs+'초 · ':'')+'+'+w.callBonus+
+      (w.callField ? ' · 남은 적 '+w.callField+' 겹치기 ×'+COIN.overlapMul : '')];
+    if(v6Of(live) && !holding) words=beats.callWords(live,sim,words);
+    label(call.firstElementChild,holding?FOREST_HOLD.call:words[0]);label(call.lastElementChild,words[1]);
     forecast(live,sim);
     // (6.0.0: the stage's lessons name towers too, so they go with the guidance.)
     // A new run's own line (what comes, never a tower) stays with it from the first wave to the last.
@@ -1280,6 +1314,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       owedNote._agValue=owed;owedNote.hidden=!owed;root.classList.toggle('ag-owing',!!owed);
       if(owed) label(owedNote,'다시 모으는 중 '+(owed>=100000 ? compact(owed,number) : number(owed)));
     }
+    if(v6Of(live)) beats.update(live,sim,dt);
     if(refresh) {
       recommended=advised(sim) ? sim.recommendPlotId() : null;onRecommend?.(recommended);
       hud(live,sim);mvp.track(live);

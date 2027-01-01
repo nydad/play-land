@@ -84,7 +84,7 @@ function furMaterial(ghost = false) {
 // 3.3.0 박쥐: the wing beat swaps two models, up and down, five times a second, each body on a beat of its own (by id); the other animals have one pose.
 const BEAT = 5;
 function variant(e, t = 0) {
-  if (e.hidden) return 'mound';
+  if (e.hidden && !e.dusty) return 'mound';
   if (e.type === 'bat') return Math.floor(t * BEAT * 2 + e.id * 0.37) & 1 ? 'bat_down' : 'bat';
   if (e.flying && e.type === 'glider') return 'glider_spread';
   if (e.rolling && e.type === 'hedgehog') return 'hedgehog_ball';
@@ -879,14 +879,15 @@ export class Enemies {
       const drawn = place(x, y, z, sx, sy, sz, (held ? yaw + held.yaw : yaw) + turn, rx, rz);
       // 청개구리: the sac rides the body's own pose (its hop, squash and lean), so keep that pose.
       if (e.tint !== undefined) this.frame.copy(drawn);
-      this.body(layer, drawn, flash, tint, e.hidden ? 0 : e.tier ?? 0, march ? shadeOf(e.id) : 0xffffff);
+      const under = e.hidden && !e.dusty;   // (6.0.0 a body in its dust runs over the ground)
+      this.body(layer, drawn, flash, tint, under ? 0 : e.tier ?? 0, march ? shadeOf(e.id) : 0xffffff);
       if (e.ball > 0) this.snowball(e, x, ground, z, scale, layer.radius, flash);
       else if (e.tint !== undefined) this.sac(e, x, y, z, scale, flash, ground);
       else if (e.winded !== undefined && emit) this.breath(e, x, y, z, ground, scale, tick);
       else if (e.digging === true) this.digging(e, x, z, ground, scale, emit, tick);
-      if (e.hidden && e.revealed)
+      if (under && e.revealed)
         this.body(this.model('mole', true), place(x, y + 0.08, z, scale, scale, scale, e.yaw), flash, tint, e.tier ?? 0);
-      const top = base + (e.hidden && e.revealed ? this.model('mole', true).height : layer.height) * scale;
+      const top = base + (under && e.revealed ? this.model('mole', true).height : layer.height) * scale;
       if (e.shred > 0 || e.bare > 0) this.shredMark(e, x, top + (e.elite ? 0.55 : 0.12) * scale + (e.plated === true ? 0.1 : 0), z, scale, t);
       if (e.grounded === true) this.groundedMark(e, x, y, z, ground, layer.height * scale, scale, t);
       if (e.elite || e.king === true) this.crowns.add(place(x, top + 0.02, z, scale * 1.15, scale * 1.15, scale * 1.15, yaw));
@@ -904,7 +905,7 @@ export class Enemies {
       // Champions always show their (thicker) bar so the threat reads before the first hit.
       const barY = top + (e.elite ? 0.42 * scale + 0.06 : 0.24);
       if (hp < 1 || e.elite) this.bar(x, barY, z, Math.max(0.86, e.size * size * 1.35) * (e.elite ? 1.18 : 1), hp, e.elite, march ? 0.7 : 1.7);
-      const visibleBody = !e.hidden || e.revealed;
+      const visibleBody = !under || e.revealed;
       // Bosses never rush (they returned above). A long leaking column shows a capped number of marks.
       // The sim flags the telegraph (`rushWarn`, D5); the route distance is the fallback.
       const warning = typeof e.rushWarn === 'boolean' ? e.rushWarn || e.rush === true : this.remaining(e) <= FEEL.rushWarn;

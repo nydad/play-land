@@ -13,6 +13,10 @@ import { abState, tickTimed, vitalShot, vitalLine, addEmber, addFire, spreadPois
 import { ringStopped, chime } from './ward.js';
 import { shotLanded, towerHit, lonerShot, danceRattle, leavePuddle, domino, dominoVictims, bowl, logReturn } from './rulecards.js';
 import { CARD_PLAY } from '../data/v6/cards.js';
+import { dustGuard, settle } from './dust.js';
+import { heroSilent, potRefund, potRefuses, potTarget } from './hands.js';
+import { crowdScore, tiredTake } from './feel.js';
+import { formOf } from './combine.js';
 import { markBonus } from './hunt.js';
 import { ZONE } from '../data/zones.js';
 import { GEAR, gearAt } from '../data/gear.js';
@@ -40,6 +44,7 @@ function targetScore(c,source,e,mode,air,min,secondary) {
     if (mode==='close') return d2;
   }
   if (mode==='strong') return -e.maxHp;
+  if (mode==='crowd') return crowdScore(c,source,e,left(c,e));   // 6.0.0 (sim/feel.js; only a flagged run takes the mode)
   return mode==='last' ? -left(c,e) : left(c,e);
 }
 export function select(c,source,r,mode,air,min=0,eligible=null,exclude=null,secondary=false) {
@@ -179,7 +184,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   // so a shot, a trap or a venom pool made before the last mark counts it too; 0 before the first mark and off the endless forest.
   const vuln=(m.mark>0?m.markValue:0)+m.pool.melt+(e.frozen?p.shatter:0)+(shock?SYNERGY.shock.elec+p.wetShock:0)+
     (shatter?SYNERGY.shatter.blast:0)+(e.boss?p.bossHunter+markBonus(c.s):0);
-  const cover=area && e.hidden && !e.revealed ? STATUS.hiddenAreaDamage : 1;
+  const cover=e.dusty ? dustGuard(c,e) : area && e.hidden && !e.revealed ? STATUS.hiddenAreaDamage : 1;
   // 3.6.0: a wave-scaled hit on an endless leader follows the leader's rise (enemies.leaderShare; the log's crush takes it in logs).
   const base=p.dmg*scale*cover*(e.boss && p.by==='ult' ? ULT.bossDamage : 1)*(e.boss && RISING.has(p.by) ? leaderShare(c,e.wave) : 1);
   // Archetype matchups (§20.D D1) come before armor: e.g. armored takes phys ×0.5, runners blast ×0.6.
@@ -195,7 +200,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   // v3.1.8 방벽: a steel-ringed elite takes AFFIXES.barrier.take of its first AFFIXES.barrier.hits hits (a venom tick is not a hit).
   const steel=m.barrier>0 && p.by!=='dot' ? (m.barrier--, AFFIXES.barrier.take) : 1;
   const raw=base*(p.crit?STATUS.critMul:1)*(1+vuln)*affinity*prey*(m.pher>0 || m.curl || m.shell>0 || m.take>0 ? guardOf(m,p) : 1)*steel*
-    (e.staggerT>0 ? c.v6.stagger.take : 1);   // 6.0.0 a dazed leader (sim/stagger.js)
+    (e.staggerT>0 ? c.v6.stagger.take : 1)*(c.v6 && e.boss ? tiredTake(c,e,m,p) : 1);   // 6.0.0 a dazed leader (sim/stagger.js), a tired one (sim/feel.js)
   // Third round: say it once per tower family and animal when the matchup leaves little.
   if (affinity<=STATUS.resistNote && p.by==='tower') {
     const seen=(c.resistSeen??={})[p.family]??=new Set();
@@ -265,14 +270,16 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     charge(c,dmg*c.ultCharge/(chapterCost*c.s.wave.hpMul));
   }
   m.lastBy=p.by; m.lastTower=typeof p.owner==='number'?p.owner:null;
-  if (p.poison) {
+  if (p.poison && !e.dusty) {
     const fresh=p.spread && !e.poison;
     poison(c,e,1,p.poison,p.poisonMax,p.shred,p.owner,p.melt,STATUS.poisonTime,p.lethal ?? null);
     if (fresh) spreadPoison(c,e,p);
   }
-  if (c.ruled && (p.by==='tower' || p.by==='rattle')) towerHit(c,e,m,p);   // 6.0.0 셋이서 쿵, 찌릿 독, 꿀불
+  if (c.ruled && !e.dusty && (p.by==='tower' || p.by==='rattle')) towerHit(c,e,m,p);   // 6.0.0 셋이서 쿵, 찌릿 독, 꿀불
   if (e.boss || e.type==='snail') thresholds(c,e);
   if (!e.hp) { c.deaths.push(e); return; }
+  // 6.0.0 nothing sticks to a body in its dust but water, and water settles it (sim/dust.js).
+  if (e.dusty) { if (!p.wet && !p.freeze) return; settle(c,e,'water'); }
   // 3.3.0 스컹크: a tower's shot that leaves it alive makes it spray a cloud where it stands (a kill, the hero's boomerang, venom and fire do not).
   if (e.type==='skunk' && p.by==='tower') spray(c,e,m);
   // 3.5.0 청개구리: a tower's hit that leaves it alive paints it in the tower's family (sim/guests.js learn).
@@ -589,7 +596,7 @@ function fire(c,t,b,e,elapsed,swarm) {
 export function act(c) {
   const h=c.s.hero;
   c.heroCooldown-=DT;
-  if (c.heroCooldown<=1e-9) {
+  if (c.heroCooldown<=1e-9 && !(c.v6 && heroSilent(c))) {
     const e=select(c,h,HERO.range,'first',true);
     if (e) {
       const stage=h.stage??0, p=heroPayload(c);
@@ -778,7 +785,7 @@ export function traps(c) {
     // 6.0.0 AIR_SHARE: a family whose leaves may brush a flyer pops under one too.
     const sky=c.v6 && c.towerById.has(q.owner) ? towerMemory(c,c.towerById.get(q.owner)).base.airShare : 0;
     for (const e of c.grid.near(q.x,q.z,TRAP.trigger,c.area)) {
-      if (e.hp<=0 || (e.flying && (!sky || e.high)) || e.airborne) continue;
+      if (e.hp<=0 || (e.flying && (!sky || e.high)) || e.airborne || e.dusty) continue;
       const way=left(c,e);
       if (!front || way<ahead || (way===ahead && e.id<front.id)) { front=e; ahead=way; }
     }
@@ -789,7 +796,7 @@ export function traps(c) {
     // 3.1.5: the awakened flip's every n-th pop is a giant trap (sim/awaken.js giantTrap sets the payload; the radius is widened here).
     const giant=ab!==null && ab.id==='giantTrap' && giantTrap(om,ab,p);
     if (q.mines && ab!==null && ab.id==='minefield') p.dmg*=ab.mul;
-    if (q.domino) p.dmg*=CARD_PLAY.trapDomino.mul;
+    if (q.domino) p.dmg*=(formOf(c,owner,'trapDomino') || CARD_PLAY.trapDomino).mul;
     const radius=giant ? Math.max(TRAP.trigger,ab.r) : b.pop;
     const victims=q.domino ? dominoVictims(c,q,radius) : giant || b.pop>0 ? c.grid.near(q.x,q.z,Math.max(TRAP.trigger,radius),c.area).filter(e=>e.hp>0 && (!e.flying || (sky && !e.high)) && !e.airborne) : [front];
     for (const e of victims) {
@@ -903,7 +910,7 @@ export function heroScale(c) {
   return Number.isFinite(scale) ? Math.max(1,scale) : 1;
 }
 function heroPayload(c) { return payload(c,'hero','hero',null,heroDamage(c),'phys',true,'hero'); }
-function honeyRadius(c) {
+export function honeyRadius(c) {
   return ((c.s.hero.stage??0)>=4?HONEY.evolvedRadius:HONEY.radius)*(c.honeyR??1);
 }
 export function honeyTime(c) { return (c.s.hero.stage??0)>=4?HONEY.evolvedTime:HONEY.time; }
@@ -935,7 +942,7 @@ const logReach=c=>LOGROLL.length+Math.min(c.s.hero.stage??0,LOGROLL.lengthStages
 const logWide=c=>(c.s.hero.stage??0)>=LOGROLL.evolvedStage;
 // May the log be thrown at this body: alive, walking on a ground road (no flyer, no hare in the air of a leap), seen (a hidden body only once
 // revealed, a blurred 그림자 body not while blurred: aimTarget's rule), and no frost-fox look-alike.
-const throwable=(c,e)=>e.hp>0 && !e.flying && !e.airborne && !(e.hidden && !e.revealed) && !e.blur && !e.decoy && !c.paths.get(e.pathId)?.air;
+const throwable=(c,e)=>e.hp>0 && !e.flying && !e.airborne && !(e.hidden && !e.revealed && !e.dusty) && !e.blur && !e.decoy && !c.paths.get(e.pathId)?.air;
 // 3.6.0 where the log lands (startUlt, previewLog): a spot on the road of a body within LOGROLL.throwReach m of the hero. A leader in reach comes
 // first (the one nearest the hero, then the lower id: the honey pot's rule, honeyCenter); otherwise the body whose spot lets the log meet the most
 // walking bodies on its way back toward the burrow (the stretch [d - reach, d + width] of its road, merged stretches included), ties: the one with
@@ -1058,11 +1065,12 @@ export function logs(c) {
     for (const e of c.s.enemies) {
       if (mem.hit.size>=mem.hits) break;
       // 3.6.0 the log rolls past a slick golden toad (hit would turn it away; skipping it keeps the log's hits for the others).
-      if (e.hp<=0 || e.slick || e.flying || (e.hidden && !e.revealed) || mem.hit.has(e.id)) continue;
+      if (e.hp<=0 || e.slick || e.flying || (e.hidden && !e.revealed && !e.dusty) || mem.hit.has(e.id)) continue;
       // v2.2: on a merged stretch it crushes the animals of every road that walks it.
       const d=onRoad(e,c.mob.get(e).route.length-e.d,mem.road);
       if (d===null || d<lo || d>hi) continue;
       mem.hit.add(e.id);
+      if (e.dusty) settle(c,e,'log');
       const share=e.maxHp*(e.boss?LOGROLL.bossPct:LOGROLL.pctHp);
       const p=payload(c,'hero','hero',null,Math.max(mem.dmg*(e.boss?LOGROLL.bossDamage*leaderShare(c,e.wave):1),share),'crush',false,'log');
       p.knock=LOGROLL.knock; p.contact={logId:log.id,contactD:log.d};
@@ -1111,12 +1119,15 @@ export function startHoney(c,cmd) {
   const h=c.s.hero;
   if (cmd.targetId!==undefined && !(Number.isSafeInteger(cmd.targetId) && cmd.targetId>0)) return 'badArg';
   if (h.honeyCd>1e-9) return 'cooldown';
-  const center=honeyCenter(c,cmd.targetId), x=center?.x??h.x, z=center?.z??h.z;
+  const center=(c.v6 ? potTarget(c,cmd.targetId) : null) ?? honeyCenter(c,cmd.targetId);
+  if (c.v6 && potRefuses(c,center)) return 'noTarget';
+  const x=center?.x??h.x, z=center?.z??h.z;
   const r=honeyRadius(c), time=honeyTime(c);
   const p=heroPayload(c); p.dmg*=HONEY.dmg;
   const victims=c.grid.near(x,z,r,c.area).filter(e=>e.hp>0);
   let boss=false, dazed=false;
   for (const e of victims) {
+    if (e.dusty) settle(c,e,'pot');
     const amount=honeySlow(e);
     addSlow(c.mob.get(e),amount,HONEY.linger); e.slow=Math.max(e.slow,amount);
     boss||=e.boss;
@@ -1127,8 +1138,10 @@ export function startHoney(c,cmd) {
   }
   c.s.pools.push({id:newId(c),x,z,r,t:time,dur:time});
   h.honeyCd=h.honeyCdMax=honeyCooldown(c);
+  const refund=c.v6 ? potRefund(c,victims.length) : 0;
+  if (refund>0) h.honeyCd=Math.min(h.honeyCd,refund);
   // effective: a boss affected or at least three animals slowed (D11 measurement).
-  c.emit('honey',{x,z,r,hits:victims.length,boss,effective:boss || victims.length>=3,...(dazed && {dazed})});
+  c.emit('honey',{x,z,r,hits:victims.length,boss,effective:boss || victims.length>=3,...(dazed && {dazed}),...(refund>0 && {refund})});
 }
 // The puddle keeps slowing animals that walk in: while inside and HONEY.linger s after.
 // 3.7.0 깃털 어깨받이 (data/gear.js): while the hero wears it, a flyer (not a leader, nor the glider or the hare, which land by themselves) over

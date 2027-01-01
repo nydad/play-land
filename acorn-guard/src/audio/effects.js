@@ -78,6 +78,22 @@ const pentaBell = (s, root, n, k, at, gain, dur) => bell(s, hz(root + PENTA[(n +
 // 6.0.0 the run of a sweep: the pentatonic scale climbed a step at a time, three octaves and a bit.
 const climb = n => 67 + PENTA[n % 5] + 12 * Math.floor(n / 5);
 export const effects = {
+  // ---- docs/V6.md section 12: a block a worker. Skeleton: the calls of audio/index.js stand, the voices are still silent ----
+  // dust: a ball of dust runs (k 0..1: how many of them), the dust falls off.
+  dustRun(s, k = 0) {},
+  dustOpen(s, k = 0) {},
+  // hands: the first body held, the topple (k 0..1: of the ring), he is bowled over, a big pot, gnawing at the door (k 0..1: how near the bite), a save.
+  holdOn(s, n = 0) {},
+  topple(s, k = 0) {},
+  bowledOver(s) {},
+  potBig(s, n = 20) {},
+  gnaw(s, k = 0) {},
+  doorSaved(s) {},
+  // combine: the gift opens, two halves meet, one card follows another.
+  giftOpen(s) {},
+  combine(s) {},
+  cardLink(s) {},
+  // feel
   // ---- 6.0.0 떼 ----
   // The burrow rumbles before a horde (a beat of low drums that quickens: n 0..), the horde breaks out.
   hordeRumble(s, n = 0) {

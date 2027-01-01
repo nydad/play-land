@@ -10,6 +10,7 @@ import { gearAt } from '../data/gear.js';
 import { stateForestK } from './forest.js';
 import { restingSites } from '../data/campaigns.js';
 import { heroPin } from '../ui/hero-looks.js';
+import { towerStep } from './tower-steps.js';
 // 3.7.0 솔숲: what gearAt reads ({ s, forestK }), one object for every frame.
 const GEAR_ASK = { s: null, forestK: null };
 
@@ -70,6 +71,7 @@ export class Village {
     this.hornT = 0;
     this.cheerT = 0;
     this.hopT = 0;
+    this.brace = 0;   // 6.0.0 길막 (view/hands.js): 0 to 1, the pose's p.brace
     // 3.8.0 봄숲: the boots stay off the hero from the stage-4 clear until the share beat brings them (view/index.js bootsFly). 3.9.0 솔숲:
     // the feather from the stage-8 clear, the same way.
     this.bootsHeld = this.featherHeld = false;
@@ -108,6 +110,7 @@ export class Village {
   reset(s) {
     this.clear();
     this.awakenAt = awakenAt(v6Of(s));
+    this.six = !!v6Of(s);
     this.alarm = 0;
     this.barnHopAt = -9;
     this.hero = this.batches.attach(this.assets.rig('makeHero'), 'hero');
@@ -204,6 +207,7 @@ export class Village {
     }
     if (look) this.marks.tower(t, rec, look, time, periodic ? this.step + t.id : 1);
     else if (t.straw > 0) this.marks?.straw(t, rec, t.straw / (rec.strawTotal || t.straw), time);
+    if (this.six) towerStep(this, t, rec, dt, time, periodic);
     if (!periodic && !t.beams.length && !t.overdrive) return;
     if (rallied ? periodic && (this.step + t.id) % 7 === 0 : t.cheered && periodic && (this.step + t.id) % 12 === 0)
       this.fx.burst('note', t.x + 0.4, lift + 1.65, t.z, 1, rallied ? 0xffd66e : CHEER_NOTE.tint, rallied ? 0.65 : CHEER_NOTE.speed);
@@ -349,6 +353,7 @@ export class Village {
     root.rotation.y = turn(root.rotation.y, h.yaw, 1 - Math.exp(-dt * 19));
     p.speed = h.speed;
     p.throwT = h.throwT;
+    p.brace = this.brace;
     this.cheerT = Math.max(0, this.cheerT - dt);
     p.cheering = (cheering && !h.moving && h.throwT > 0.24) || this.hornT > 0 || this.cheerT > 0;
     p.onPad = h.padPlotId != null;

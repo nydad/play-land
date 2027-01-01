@@ -3,6 +3,8 @@
 //   { id, wave, pathId, enemy, count, in, state, spawned, alive, killed, leaked }   state: 'waiting' | 'warned' | 'out' | 'over'; in: seconds to its first body.
 // Events: hordeWarn, hordeStart, hordeSwept, sweep (docs/V6.md has the fields).
 import { DT } from '../data/constants.js';
+import { dustSpawn } from './dust.js';
+import { sweptClean } from './combine.js';
 
 // startWave: one record a horde group. `groups` are the groups the schedule was made from (a slot's g is an index into them).
 export function hordesStart(c,wave,groups) {
@@ -23,8 +25,10 @@ export function hordesTick(c,wave,elapsed,groups) {
 export function hordeSpawned(c,wave,group,e) {
   const h=c.s.hordes?.find(row=>row.id===wave+':'+group);
   if (!h) return;
-  if (!h.spawned) { h.state='out'; h.in=0; c.emit('hordeStart',{id:h.id,wave,pathId:h.pathId,enemy:h.enemy,count:h.count,x:e.x,z:e.z}); }
-  h.spawned++; h.alive++; c.mob.get(e).horde=h;
+  c.mob.get(e).horde=h;
+  const dust=dustSpawn(c,e);
+  if (!h.spawned) { h.state='out'; h.in=0; c.emit('hordeStart',{id:h.id,wave,pathId:h.pathId,enemy:h.enemy,count:h.count,x:e.x,z:e.z,...(dust && {dust:true})}); }
+  h.spawned++; h.alive++;
 }
 // A body of a horde left the field: felled (fell) or through the barn's door.
 export function hordeLost(c,e,m,fell) {
@@ -34,8 +38,10 @@ export function hordeLost(c,e,m,fell) {
   if (fell) { h.killed++; h.firstT??=c.s.t; } else h.leaked++;
   if (h.alive || h.spawned<h.count) return;
   h.state='over';
+  const clean=h.killed>=h.count*c.v6.horde.sweepShare;
   c.emit('hordeSwept',{id:h.id,wave:h.wave,pathId:h.pathId,enemy:h.enemy,count:h.count,killed:h.killed,leaked:h.leaked,
-    time:h.firstT===undefined ? 0 : c.s.t-h.firstT,clean:h.killed>=h.count*c.v6.horde.sweepShare,x:e.x,z:e.z});
+    time:h.firstT===undefined ? 0 : c.s.t-h.firstT,clean,x:e.x,z:e.z});
+  if (clean) sweptClean(c,h);
 }
 // The kills of the last HORDE.sweepWindow s are one sweep; passing a tier says so once until the sweep runs dry.
 export function sweepKills(c,count,x,z) {

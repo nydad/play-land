@@ -26,6 +26,10 @@ import { forestAhead } from '../data/endless-forest.js';
 import { isSeat, lapLineup, seated, withMasters } from '../data/endless-leaders.js';
 import { STORY_ADAPT } from '../data/story-adapt.js';
 import { hordesStart, hordesReset, hordesTick, hordeSpawned } from './horde.js';
+import { dustSchedule, dustReset } from './dust.js';
+import { handsReset } from './hands.js';
+import { combineReset } from './combine.js';
+import { callPrize, clearWaits, feelReset, retryWaits } from './feel.js';
 
 const POOL=['mouse','weasel','ant','snail','raccoon','mole','crow','caterpillar','beetle','hedgehog','ladybug','glider'];
 // v2 endless: wave k replays the corresponding wave in the story cycle with its own chapter's counts and spacing
@@ -296,7 +300,7 @@ export function earlyBonus(w,seconds) {
 }
 export function callState(c) {
   const s=c.s,w=s.wave;
-  w.canCall=w.next!==null && (s.phase==='build'||((s.phase==='wave'||s.phase==='countdown') && w.nextIn!==null));
+  w.canCall=w.next!==null && (s.phase==='build'||((s.phase==='wave'||s.phase==='countdown') && (w.nextIn!==null || (!!c.v6 && retryWaits(c)))));
   if (!w.canCall) { w.callField=w.callBonus=0; return; }
   // v2 risk and reward: animals still on the road make an early call an overlap, which pays more.
   let field=0;
@@ -310,6 +314,9 @@ export function nextChapter(c) {
   c.s.chapter++;
   chapter(c,false);
 }
+// 6.0.0 what the four features of docs/V6.md section 12 keep for a wave: gone at a restore, a stage's start and a wave that starts on an empty field (a wave
+// called early joins the one that runs, and its crowds, its hold and its gift go on).
+export function featuresReset(c) { dustReset(c); handsReset(c); combineReset(c); feelReset(c); }
 export function resetBurrows(c) {
   const s=c.s, bosses=s.mode==='story' ? c.data.WAVES[s.chapter-1].at(-1).groups.filter(g=>ENEMIES[g.enemy].boss) : [];
   c.reservedBosses=bosses.length>1 ? bosses.reduce((sum,g)=>sum+g.count,0) : 0;
@@ -335,7 +342,7 @@ export function chapter(c,initial,nextMod,nextChampions) {
     const [hx,hz]=startPoint(c);
     Object.assign(s.hero,{x:hx,z:hz,speed:0,moving:false,padPlotId:null,padDwell:0,armT:0,swapTowerId:undefined,soldHere:undefined});
   }
-  resetBurrows(c); hordesReset(c);
+  resetBurrows(c); hordesReset(c); if (c.v6) featuresReset(c);
   c.chapterTick=c.tick;
   c.skippedCountdown=0;
   s.unlocked=endless?[...TOWER_ORDER]:[...new Set([...s.unlocked,...ch.unlock])];
@@ -408,6 +415,7 @@ export function scheduledGroups(c,authored,local,mod,lane,plan) {
     for (let i=0;i<count;i++) schedule.push({enemy:g.enemy,path:g.path,elite:!!g.elite,at:startAt+i*gap,
       origin:'scheduled',hpScale:g.hpScale,armor:g.armor,pace:g.pace,plated:isPlated(i,count,plated),g:gi,j:i,...(g.seat && {seat:g.seat}),...(g.horde && {horde:true})});
   });
+  if (c.v6) dustSchedule(c,groups,schedule,local);
   // Champions follow the saved plan (chosen after count expansion at preview), so retries match. v3.1.8: a late wave's crowns may wear an
   // affix or the 현상수배 ring (derived from the seed and the plan, surprise.js); the slot carries them only when set.
   const tags=crownTags(c,index,plan);
@@ -449,6 +457,7 @@ export function adaptOf(c,local) {
 }
 export function startWave(c,called,intro=false) {
   const s=c.s,w=s.wave,index=w.next,local=index-firstGlobal(c),mod=w.nextMod,plan=w.nextChampions??[];
+  const skipped=called ? Math.max(0,(s.phase==='build' ? s.phaseT : w.nextIn ?? 0)+c.skippedCountdown) : 0;   // (6.0.0 callPrize)
   // The checkpoint precedes the payment but includes the decision that earned it.
   const start=c.waveStart ?? {called,bonus:called?w.callBonus:earlyBonus(w,c.skippedCountdown)};
   // 3.4.3: the acorn factor is fixed here, before the checkpoint, and rides in it (waveStart.adapt), so a retry or a loaded save replays the
@@ -468,6 +477,7 @@ export function startWave(c,called,intro=false) {
   // 3.8.0 봄숲 아기 다람쥐: after the checkpoint too, so a retry or a load replays the squirrel from its start (sim/events.js; s.event is never saved).
   startEvent(c,index);
   c.waveStart=null;
+  if (c.v6 && !w.running.length) featuresReset(c);
   const wave=waveSpec(c,index), lane=mod==='surge'?surgeLane(c,index,wave.groups):null;
   const {schedule,boss,staggered,groups}=scheduledGroups(c,wave.groups,local,mod,lane,plan);
   const runIndex=s.mode==='endless'?local:index-1;
@@ -520,6 +530,7 @@ export function startWave(c,called,intro=false) {
     s.run.endlessBest=s.endless.wave;
   }
   if (start.called || start.bonus) { earnMoney(c,start.bonus); c.emit('callEarly',{globalIndex:index,bonus:start.bonus}); }
+  if (c.v6 && start.called) callPrize(c,{index,seconds:skipped,field:w.callField ?? 0,replay:!called});
   if (!intro) c.phase('wave');
   // paths (v2.1): the roads this wave comes down, for the HUD's "북쪽·동쪽 길에서 와요". crunch and packs: the
   // chapter's mid-chapter crunch says what it is ("왕관 무리", "한꺼번에") and where the crowns come from.
@@ -632,6 +643,7 @@ export function complete(c) {
     if (s.phase!=='chapterIntro') c.phase('countdown');
     callState(c); return;
   }
+  if (c.v6 && clearWaits(c)) return;
   const vacuumed=vacuum(c), time=(c.tick-c.chapterTick)*DT;
   s.stats.chapterTimes.push(time);
   // 3.8.0: the last stage this version contains, short of the campaign's last: the run waits for the next update (s.run.waitFor, runOver).

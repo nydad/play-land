@@ -325,6 +325,8 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     const bossWave=s.mode==='endless' && s.wave.running.some(w=>w.boss);
     const prepared=s.phase==='build' ? (!s.plots.some(p=>p.chapter===s.chapter) || s.towers.some(t=>plots.get(t.plotId)?.chapter===s.chapter))
       : good || s.wave.nextIn<=5;
+    // 6.0.0 a retried wave that waits for the call (sim.retryWaits) never comes by itself.
+    if (sim.retryWaits && s.wave.canCall) sim.cmd({type:'callWave'});
     if (s.wave.canCall && !lazy && !boss && !bossWave && prepared &&
         !(s.phase==='build' && s.wave.preview.some(p=>p.traits.includes('hidden')) &&
           !s.towers.some(t=>t.type==='trap')) &&

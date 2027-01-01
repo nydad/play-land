@@ -14,6 +14,9 @@ import { resinAt, inResin, shallowsAt, inShallows, flowerAt, bushOf } from './zo
 import { slowFor } from './combat.js';
 import { beatOf } from './phase.js';
 import { BARS, BREAK } from '../data/bars.js';
+import { dustPace } from './dust.js';
+import { holdCap, holdPace, holdTick } from './hands.js';
+import { bossTires } from './feel.js';
 
 // v3.1.7 the ant king's pheromone and the hedgehog king's curl read these numbers from the species' own ability rows (data/enemies.js).
 const PHER=ENEMIES.antking.ability, PHER_TIME=0.25, CURL=ENEMIES.hedgeking.ability;
@@ -371,7 +374,8 @@ export function reveal(c) {
   for (let i=0;i<enemies.length;i++) {
     const e=enemies[i], m=c.mob.get(e);
     // 3.8.0 a diving 수달 대장 is under water, not underground: the hero's circle and a trap show it nothing (area damage still reaches it).
-    const revealed=e.hidden && m.reveal>0 && !e.diving;
+    // 6.0.0 nor a body in its dust (sim/dust.js).
+    const revealed=e.hidden && m.reveal>0 && !e.diving && !e.dusty;
     if (revealed!==e.revealed) { e.revealed=revealed; status(c,e,'revealed',revealed); }
     m.reveal=dec(m.reveal,DT);
   }
@@ -489,6 +493,7 @@ export function washSlime(c,x,z,r) {
   if (n) c.emit('slimeWash',{x,z,r,n});
 }
 export function moveEnemies(c) {
+  if (c.v6) holdTick(c);
   const chapterSpeed=c.data.TUNING.speedMul?.[c.s.chapter-1]??WAVE.speedMul;
   const speedMul=chapterSpeed*DIFFICULTY[c.s.difficulty].speed;
   // 3.1.8 겨울 징조: 질풍 (the animals' pace) and 얼음 길 (how much of a slow an animal feels), neutral without an omen. 3.2.0: read for the animal's
@@ -662,11 +667,18 @@ export function moveEnemies(c) {
     // The sprint stops at LAST_STAND.cap, or at the leader's own pace when that is above it (the multiplier is in `boost`, the rest of the pace is not).
     if (boost>own) nominal=Math.min(nominal,Math.max(nominal/boost*own,LAST_STAND.cap));
     if (e.slick) nominal+=toadLeap(c,e,m);
+    // 6.0.0 the dust's run, the run after an over-hold, a leader's last breath (sim/dust.js, hands.js, feel.js).
+    if (c.v6) {
+      nominal=dustPace(c,e,m,route,nominal);
+      if (m.held) nominal=holdPace(c,e,m,nominal);
+      if (e.boss) nominal=bossTires(c,e,m,route,nominal);
+    }
     if (!e.frozen && !e.stunned) {
       // An airborne hare feels no slow (honey, water, ice are ground things); a freeze or a stun still holds it.
       const held=e.airborne ? 0 : Math.min(STATUS.maxSlow,e.slow), before=e.d;
       // 3.6.0 a slick toad stops where it turns home (m.home): the end of its walk, an escape (economy.leaks).
-      e.d=Math.min(e.slick ? m.home : route.length,e.d+DT*nominal*(1-held*frostResistOf(trait)*(e.boss ? 1 : thaw)));
+      const to=Math.min(e.slick ? m.home : route.length,e.d+DT*nominal*(1-held*frostResistOf(trait)*(e.boss ? 1 : thaw)));
+      e.d=c.hold?.on ? holdCap(c,e,m,to) : to;
       position(e,route,m);
       // 3.5.0 쇠똥구리: its snowball grows by the metres it walks, while it has one (sim/guests.js grow). 오소리: it walks no further than its dig
       // spot (guestMove digs there from the next tick).

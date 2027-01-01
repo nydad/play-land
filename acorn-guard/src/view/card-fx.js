@@ -65,11 +65,14 @@ export class CardFx {
   }
   // shaft: seconds of a pillar of light over the tower as the glow starts (a tower waking).
   glow(id, seconds, tint, shaft = 0) { this.glows.set(id, { until: this.clock + seconds, from: this.clock, tint, shaft }); }
-  event(e, s, clock) {
+  // 6.0.0 the cards' three moments (docs/V6.md section 12): `sweepGift` (the offer opens over a swept road), `formMade` (합체), `cardLink` (이어졌다).
+  moment(e, s, clock) {}
+  // size: how big this use is drawn (view/beats.js cardSize). e.form: the card is in its big form.
+  event(e, s, clock, size = 1) {
     this.clock = clock;
     const look = LOOKS[e.card] ?? FALLBACK, fx = this.fx, g = this.terrain.height(e.x, e.z), r = e.r > 0 ? e.r : 1.6;
-    if (look.ring) fx.ring(e.x, e.z, Math.min(6, Math.max(1.8, r * look.ring[1])), look.ring[0], 0.5, 0.78, g + 0.072);
-    if (look.burst) { const [kind, n, tint, speed] = look.burst; fx.burst(kind, e.x, g + 0.7, e.z, Math.ceil(n * 1.5), tint, speed * 1.2, kind === 'star'); }
+    if (look.ring) fx.ring(e.x, e.z, size * Math.min(6, Math.max(1.8, r * look.ring[1])), look.ring[0], 0.5, 0.78, g + 0.072);
+    if (look.burst) { const [kind, n, tint, speed] = look.burst; fx.burst(kind, e.x, g + 0.7, e.z, Math.ceil(n * 1.5 * size), tint, speed * 1.2, kind === 'star'); }
     if (look.sparks) fx.burst('star', e.x, g + 0.7, e.z, 6, look.sparks, 3.2);
     if (look.bump) this.feel.bump(look.bump);
     // One word at a time on the field: a card that fires all over the road says it at most three times a second.

@@ -6,6 +6,7 @@ import { newId, addMoney, bump, clamp, random, mix } from './world.js';
 import { groupCount, firstGlobal } from './waves.js';
 import { supplyStage } from '../data/late.js';
 import { forestKeystones, giftWaiting, milestoneAt } from './hunt.js';
+import { formCheck, giftTick } from './combine.js';
 
 export const PERK_STATS = {
   towerStat: ['rate','dmg','range','splash','slow','bees','chains','rampSpeed','traps','crit','restraw'],
@@ -294,6 +295,7 @@ function improvement(c,level) {
   }
 }
 export function levels(c) {
+  if (c.v6 && giftTick(c)) return;   // 6.0.0 싹쓸이 선물 (sim/combine.js)
   const h = c.s.hero, p = c.s.perks;
   while (h.xp >= h.xpNext) {
     h.xp -= h.xpNext; bump(h,'level'); h.xpNext = xpNext(c,h.level); if (h.level>(p.earnedLevel??0)) {
@@ -351,6 +353,7 @@ export function pick(c, cmd) {
   apply(c,card.effect,1,true); refresh(c);
   c.s.stats.picks.push(id); c.s.stats.chapterStats.picks.push(id);
   c.emit('perkPick',{id});
+  if (c.v6) formCheck(c);   // 6.0.0 합체: the card may be the second half
   // 3.6.0: the forest's gift was this hand (offer): it no longer waits.
   if (p.offer.gift) delete p.gift;
   p.pending--; p.offer = null;

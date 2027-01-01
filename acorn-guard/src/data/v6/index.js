@@ -7,13 +7,30 @@ import { BRANCHES, ROLES, MATCH, AIR_SHARE, PUSH } from './branches.js';
 import { AWAKEN } from './awaken.js';
 import { CARDS, CARD_RULE } from './cards.js';
 import { STAGGER } from './stagger.js';
+// dust
+import { DUST } from './dust.js';
+// hands
+import { HANDS } from './hands.js';
+// combine
+import { COMBINE } from './combine.js';
+// feel
+import { FEEL6 } from './feel.js';
 import { ENEMIES } from '../enemies.js';
 import { levelCost, towerRoles } from '../towers.js';
 import { AWAKEN_AT } from '../abilities.js';
 import { retryGiftOf } from '../constants.js';
 
 export const V6 = Object.freeze({ curve: CURVE, threat: THREAT, horde: HORDE, overlay: OVERLAY, branches: BRANCHES, roles: ROLES, match: MATCH,
-  airShare: AIR_SHARE, push: PUSH, awaken: AWAKEN, stagger: STAGGER, cards: CARDS, cardRule: CARD_RULE });
+  airShare: AIR_SHARE, push: PUSH, awaken: AWAKEN, stagger: STAGGER, cards: CARDS, cardRule: CARD_RULE,
+  // dust
+  dust: DUST,
+  // hands
+  hands: HANDS,
+  // combine
+  combine: COMBINE,
+  // feel
+  feel: FEEL6,
+});
 export const v6Of = s => s?.run?.v6 === true && s.mode === 'story' ? V6 : null;
 // A stage's entry of a per-stage list (stage 1 first, the last entry repeats).
 export const atStage = (list, stage) => list[Math.min(list.length, Math.max(1, stage)) - 1];

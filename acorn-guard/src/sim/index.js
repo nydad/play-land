@@ -27,6 +27,12 @@ import { tickFever, noBuffs } from './luck.js';
 import { phases as barPhases } from './phase.js';
 import { staggers } from './stagger.js';
 import { events } from './events.js';
+// hands
+import { holdState, potAim, potTick } from './hands.js';
+// combine
+import { formHint, formInfo } from './combine.js';
+// feel
+import { callOffer, retryWaits } from './feel.js';
 export { RULES_VERSION };
 export { PERK_STATS, ownedEffects, stageFor } from './perks.js';
 export { ROLE_TAGS, threatsOf, matchup } from './roles.js';
@@ -180,6 +186,7 @@ function tick(c) {
   if (c.deferOpeningOffer && (s.phase==='countdown' || s.phase==='chapterClear' || s.phase==='build')) c.deferOpeningOffer=false;
   levels(c);
   previewLog(c);
+  if (c.v6) potTick(c);
   saveEarnedCards(c,cleared);
   if (cleared) { finishVictory(c); if (s.phase!=='victory' || s.run.starReceipts?.length) c.checkpoint(null); }
   callState(c);
@@ -296,6 +303,16 @@ export function createSim({seed=1,runId,mode='story',campaign='winter',difficult
     get guided() { return !c.v6 || s.towers.length<2; },
     siteCover:id=>siteCover(c,id),
     get sweepBest() { return c.sweep?.best ?? 0; },
+    // docs/V6.md section 12: what the screens read of the four features. All of them null, false or absent on an old run.
+    // hands
+    get hold() { return c.v6 ? holdState(c) : null; },
+    potAim:()=>c.v6 ? potAim(c) : null,
+    // combine
+    formInfo:card=>c.v6 ? formInfo(c,card) : null,
+    formHint:towerId=>{ const t=c.v6 ? c.towerById.get(towerId) : null; return t ? formHint(c,t) : null; },
+    // feel
+    get callPrize() { return c.v6 ? callOffer(c) : null; },
+    get retryWaits() { return !!c.v6 && retryWaits(c); },
     save() { return clone({v:1,rules:RULES_VERSION,run:s.run,checkpoints:c.cp}); },
     setMove(x,z) {
       if (!Number.isFinite(x)||!Number.isFinite(z)) { c.mx=c.mz=0; return; }

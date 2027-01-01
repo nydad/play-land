@@ -529,3 +529,30 @@ export const LOSS_TEXT = {
   horde: '작은 동물 떼에 뚫렸어요. 한꺼번에 여럿 맞히는 초소를 굽은 길에 세워 봐요.',
   door: '문 앞까지 온 동물이 많았어요. 곳간 가까이에도 초소를 세워 봐요.',
 };
+// 6.0.0 the four features of docs/V6.md section 12: a block a worker.
+// dust
+export const DUST_TEXT = {
+  // The animals that run in dust (the small ones): their first warning of a run says the rule.
+  runs: who => who === 'ant' || who === 'mouse',
+  first: '먼지 속에선 안 맞아요! 길을 막거나 꿀단지나 샘물로 먼지를 걷어요',
+  horde: who => who + ' 떼',
+  ball: '먼지 떼',
+};
+// hands
+export const HANDS_TEXT = {
+  hold: '길에 멈춰 서면 작은 동물이 못 지나가요',
+  far: '꿀단지를 던질 동물이 멀어요',
+  door: ['문을 갉고 있어요!', '곁에 가면 더 오래 버텨요'],
+};
+// combine
+export const COMBINE_TEXT = {
+  gift: '싹쓸이 선물!',
+  now: '합체!',
+  maybe: '합체?',
+  star: '별을 주면 합체!',
+  made: name => '합체! ' + name,
+  link: (from, to) => '이어졌다! ' + from + ' → ' + to,
+};
+// feel
+export const FEEL_TEXT = {
+};

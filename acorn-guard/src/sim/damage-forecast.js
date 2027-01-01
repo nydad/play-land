@@ -13,6 +13,8 @@ import { liveBoard, movingBoard } from './forest.js';
 import { strengthOf } from '../data/campaigns.js';
 import { digSpot } from './guests.js';
 import { markBonus } from './hunt.js';
+import { dustFrom } from './dust.js';
+import { crowdOrder, defaultAim } from './feel.js';
 
 // Price a volley at representative moments in the authored traffic. Sampling the same clock on
 // every road lets simultaneous files meet on the trunk. No simulation steps, RNG or live enemies.
@@ -43,7 +45,7 @@ function traffic(c,index,mod,surge,champions) {
     const digAt=g.enemy==='badger' ? digSpot(board,g.path).d : Infinity;
     // 3.5.0 지렁이: the hit that cuts a whole one (sim/enemies.js wormCut, the plain worm of the wave priced).
     return {type:g.enemy,route,animal:a,flying:a.traits.includes('flying'),shadow:tier.trait==='shadow',
-      slots:[],speed:pace,digAt,breachAt:digAt<Infinity ? digAt/pace+a.ability.digTime : Infinity,cut:g.enemy==='worm' ? wormCut(c,index,0,mod) : Infinity,
+      slots:[],speed:pace,...(c.v6 && g.horde && {from:dustFrom(c,g,route)}),digAt,breachAt:digAt<Infinity ? digAt/pace+a.ability.digTime : Infinity,cut:g.enemy==='worm' ? wormCut(c,index,0,mod) : Infinity,
       armor0:wear(a.armor),armor1:wear(a.armor+PLATED.armor),
       hp:enemyHp(c,g.enemy,g.path,index,false,mod,g.hpScale),eliteHp:enemyHp(c,g.enemy,g.path,index,true,mod,g.hpScale)};
   });
@@ -93,6 +95,7 @@ function passing(plot,reach,group) {
     const lo=Math.max(0,along-half), hi=Math.min(s.end-s.start,along+half);
     if (hi>=lo) { enter=Math.min(enter,s.start+lo); exit=Math.max(exit,s.start+hi); }
   }
+  if (group.from>0) enter=Math.max(enter,group.from);   // 6.0.0 a horde in its dust is not there to be hit (sim/dust.js)
   if (!(exit>enter) || enter>group.digAt) return null;
   // 3.5.0 오소리: a plot that reaches its dig spot meets it there until it breaks out (`digTime` s more); one that reaches the road only past the
   // spot never meets it (above).
@@ -146,6 +149,7 @@ function bodiesAt(c,files,t,plot,b,mode,secondaryReach,family) {
       bodies.push(e);
     }
   }
+  if (mode==='crowd') crowdOrder(c,bodies,b);
   return bodies.sort((a,b)=>a.score-b.score);
 }
 
@@ -321,7 +325,7 @@ function forecast(c,plot,family,b,groups,mode) {
   return active ? Math.round(sum/active*10)/10 : 0;
 }
 
-export function expectedDps(c,plot,family,b,variant='build',base=null,mode=TOWERS[family].target) {
+export function expectedDps(c,plot,family,b,variant='build',base=null,mode=c.v6 ? defaultAim(c,family) : TOWERS[family].target) {
   if (!plot || !b.rate) return 0;
   const w=c.s.wave, index=w.next??w.latest, next=w.next!=null;
   if (!index || !c.data.WAVES) return 0;

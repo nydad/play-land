@@ -157,6 +157,7 @@ export function createPlayer(sim, { kind = 'careful', seed = 1, plan = {}, rando
     let boss = null, front = null;
     for (const e of s.enemies) if (e.type !== 'toad' && !(e.hidden && !e.revealed)) { if (!front || left(e) < left(front)) front = e; if (e.boss && !e.decoy && (!boss || left(e) < left(boss))) boss = e; }
     skills(boss);
+    if (sim.retryWaits && s.wave.canCall) sim.cmd({ type: 'callWave' });
     if (careful && s.wave.canCall && !boss && !s.enemies.length && s.barn.hp >= s.barn.maxHp * 0.5 && s.phase !== 'build' && !s.wave.preview.some(row => row.traits.includes('boss'))) sim.cmd({ type: 'callWave' });
     if (careful) {
       // A stopped tower near the fight is woken first, if it would not wake by itself before the walk is over.

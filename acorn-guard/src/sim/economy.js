@@ -15,6 +15,7 @@ import { BUFF_KEYS, addBuff, buffRoom, killFever, rollSlot, slotRule, startFever
 import { markBonus, marking } from './hunt.js';
 import { strengthOf } from '../data/campaigns.js';
 import { hordeLost, sweepKills } from './horde.js';
+import { doorHolds, doorSaved, holdPay } from './hands.js';
 
 export function drop(c,x,z,amount,goldChance,loot=false,lucky=false,height=0.25) {
   if (amount<=0) return 0;
@@ -95,7 +96,7 @@ export function deaths(c) {
     // is still drawn so every other outcome keeps its place in the stream.
     const roll=random(c);
     const tier=e.boss || c.data.jackpots===false ? null :roll<LUCK.megaChance?'mega':roll<LUCK.megaChance+c.goldChance?'gold':null;
-    const waveMul=mod==='rush'?1.3:mod==='gold'?2:mod==='surge'?WAVE.surgeCoin:1;
+    const waveMul=(mod==='rush'?1.3:mod==='gold'?2:mod==='surge'?WAVE.surgeCoin:1)*(c.v6 && m.held ? holdPay(c,m) : 1);
     const carry=c.coinCarry??=Object.create(null);
     const total=exact*waveMul*(s.fever.t?FEVER.coins:1)*(tier==='mega'?LUCK.megaCoins:tier==='gold'?LUCK.goldCoins:1)+(carry[e.type]??0);
     const amount=Math.floor(total+1e-9);
@@ -111,6 +112,7 @@ export function deaths(c) {
       if (memory.base.ability!==null && memory.base.ability.kill && !m.twin) onKill(c,t,memory,memory.base.ability,e,m);
     }
     c.emit('kill',{id:e.id,enemy:e.type,x:e.x,y:e.y,z:e.z,elite:e.elite,boss:e.boss,value,by:m.lastBy,towerId:t?.id??null});
+    if (c.v6 && e.gnaw!==undefined) doorSaved(c,e,m);
     if (tier) c.emit('jackpot',{x:e.x,z:e.z,amount,tier});
     if (e.type==='toad') c.emit('jackpot',{x:e.x,z:e.z,amount,tier:'toad'});
     killFever(c,piece);
@@ -222,6 +224,7 @@ export function leaks(c) {
     // 3.6.0 a slick golden toad's walk ends where it turns home (sim/enemies.js spawn, m.home), before the trunk to the barn.
     if (!fatalBoss && (s.barn.hp>0 || e.type==='bear') && e.d>=(e.slick ? c.mob.get(e).home : c.paths.get(e.pathId).length)) {
       const mob=c.mob.get(e);
+      if (c.v6 && doorHolds(c,e,mob)) { s.enemies[keep++]=e; continue; }   // 6.0.0 문 앞 3초: it gnaws first (sim/hands.js)
       removeEnemy(c,e);
       if (mob.horde) hordeLost(c,e,mob,false);
       // v3.1.7 a look-alike has no bite: it reaches the door and is gone.
@@ -246,7 +249,7 @@ export function leaks(c) {
         s.barn.hp=Math.max(0,before-bite); s.barn.hitT=0;
         // A flying leak points the next hints at the sky lane it came down (v2, not persisted).
         if (e.flying && !e.boss) c.airLeak={t:s.t,path:e.pathId};
-        c.emit('leak',{id:e.id,enemy:e.type,bite,hp:s.barn.hp,...(e.breach && { breach:true })});
+        c.emit('leak',{id:e.id,enemy:e.type,bite,hp:s.barn.hp,...(e.breach && { breach:true }),...(mob.horde && { horde:true })});
         if (before>=WAVE.barnLow && s.barn.hp<WAVE.barnLow) c.emit('barnLow',{hp:s.barn.hp});
       }
       if (e.boss) {

@@ -519,6 +519,9 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
       const later=aw.next==null ? '' : sim.v6 && awakened ? '★'+aw.next+'에서 '+AWAKEN_NAME[aw.tier+1]+(bought!=null && bought<aw.next ? ' · 별 '+(aw.next-bought)+'번 더' : '') : awakenPromise(aw,bought);
       label(awakenNext,awakened ? (aw.next==null ? aw.text : aw.text+' · '+later)
         : (info.level===5 ? '' : '5단계 ') + awakenPromise(aw,bought));
+      // combine: '별을 주면 합체!' while the card of this family waits for an awakened tower (sim/combine.js formHint).
+      const hint=sim.formHint?.(info.id ?? towerId);
+      if(hint) label(awakenNext,hint+' · '+awakenNext.textContent);
       awakenRow.title=awakened ? aw.text : aw.nextText;
       flag(awakenRow,'on',awakened);flag(details,'ag-woken',awakened && !!sim.v6);
     }

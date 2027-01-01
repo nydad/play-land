@@ -5,7 +5,7 @@ import { ENEMIES } from '../data/enemies.js';
 import { COIN, DIFFICULTY, DT, WAVE, ENDLESS, PERK_RULE, FEVER, LUCK, PAD, HONEY, RALLY, LOGROLL, STAR, SKILL_CHAPTER, SLOT, retryGiftOf } from '../data/constants.js';
 import { STORY_ADAPT } from '../data/story-adapt.js';
 import { endlessStage } from '../data/late.js';
-import { chapter, nextChapter, resetBurrows, waveCount, lastIndex, firstGlobal, finishIntro, finishVictory, preview, callState, earlyBonus, championWave, championEligible, groupCount, surgeLane } from './waves.js';
+import { chapter, nextChapter, resetBurrows, featuresReset, waveCount, lastIndex, firstGlobal, finishIntro, finishVictory, preview, callState, earlyBonus, championWave, championEligible, groupCount, surgeLane } from './waves.js';
 import { shuffledWave } from './roads.js';
 import { MAX_ID, MAX_MONEY, MAX_COUNTER, clone, startPoint } from './world.js';
 import { levels, refresh, xpNext, stageFor } from './perks.js';
@@ -20,6 +20,7 @@ import { ENDLESS_PAY } from '../data/endless-pay.js';
 import { retryGiftFor } from '../data/v6/index.js';
 import { milestoneAt } from './hunt.js';
 import { hordesReset } from './horde.js';
+import { aimAllowed, retryIn } from './feel.js';
 
 // 9 (v1.2): hero stage and honey cooldown, previewed champions, per-chapter fever, new bites and level data.
 // 10 (v2.0): surge modifier, retries re-roll luck, overlap call premium, lane-identity waves and retuned data.
@@ -297,7 +298,7 @@ function validateCheckpoint(c,cp,sites) {
     need(t.branch===null || ((t.branch==='A'||t.branch==='B') && t.level>=3));
     need(t.level>=4 ? t.branch && t.branchId===TOWERS[t.type].branches[t.branch].id : t.branchId===null);
     need(t.chapterKills==null || (whole(t.chapterKills) && t.chapterKills<=t.kills));
-    need(num(t.dmgDealt) && num(t.chapterDamage) && whole(t.kills) && num(t.cooldown) && whole(t.pulses) && ['first','strong','close','last'].includes(t.targetMode));
+    need(num(t.dmgDealt) && num(t.chapterDamage) && whole(t.kills) && num(t.cooldown) && whole(t.pulses) && (['first','strong','close','last'].includes(t.targetMode) || aimAllowed(c.v6,t.targetMode)));
   }
   for (const p of cp.plots) need(p.towerId===null ? p.paid===0 && p.payCarry===0 : cp.towers.some(t=>t.plotId===p.id && t.id===p.towerId));
   need(Array.isArray(cp.perks.owned));
@@ -530,7 +531,7 @@ export function restore(c,cp,reason,from) {
   // 4.0.0 풍차 언덕: the 2부 board's wave, found from the saved open heads (the saved stage is the state's by now).
   if (c.rules?.deal) c.springWave=boardWaveOf(c,cp) || 1;
   s.enemies.length=s.bosses.length=s.projectiles.length=s.coins.length=s.crates.length=s.towers.length=s.pools.length=s.logs.length=s.traps.length=0;
-  c.fields.length=0; hordesReset(c);
+  c.fields.length=0; hordesReset(c); if (c.v6) featuresReset(c);
   // No cone survives a restore, so cast ids restart and a replay matches a fresh load.
   c.ultLedger=c.prevUltLedger=null; c.castSeq=0;
   const opening=cp.wave.latestIndex===-1 && (s.mode==='endless' || s.chapter===1);
@@ -568,7 +569,7 @@ export function restore(c,cp,reason,from) {
   auras(c);
   // The surge lanes are derived (seed + wave index); preview() fills nextSurge again.
   c.currentChampions=[];
-  s.wave={...clone(cp.wave),total:s.mode==='endless'?null:waveCount(c),nextIn:WAVE.retry,running:[],canCall:false,callBonus:0,preview:[],
+  s.wave={...clone(cp.wave),total:s.mode==='endless'?null:waveCount(c),nextIn:c.v6 ? retryIn(c,reason) : WAVE.retry,running:[],canCall:false,callBonus:0,preview:[],
     surge:null,nextSurge:null};
   if (reason==='retry') {
     run.retries=Math.min(MAX_COUNTER,run.retries+1); c.cp.wave=cp;

@@ -12,6 +12,10 @@ import {hasIcon} from './icons.js';
 import {retryGiftFor,tablesFor,v6Of} from '../data/v6/index.js';
 import {feverNotice,feverFill} from './luck.js';
 import {lossRows,lossTip} from './loss.js';
+// feel
+import {lossLines,resultLine,resultTiles,resultTitle} from './result.js';
+// combine
+import {COMBINE_TEXT} from '../data/text.js';
 import {briefCounter,chapterBrief,counterLine,endlessBrief,hillRange,roadNames,siteLine,tierColor} from './briefing.js';
 import {PLAY_LAND} from '../site.js';
 import {giftWaiting} from '../sim/hunt.js';
@@ -388,6 +392,9 @@ export function makeScreens(overlay, game, api) {
       const numbers=card?.keystone && c.rows.length ? el('small','ag-traits') : null;
       if(numbers) c.rows.forEach((r,i)=>{if(i) numbers.append(' · ');numbers.append(el('span',r.down?'ag-minus':'',r.text));});
       row.append(el('small','ag-traits',duration+' · 보유 '+c.stacks+'장'));
+      // combine
+      const form=api.formInfo?.(c.id);
+      if(form?.state==='made') row.append(el('small','ag-traits',COMBINE_TEXT.made(form.name)));
       if(numbers) row.append(numbers);
       if(c.stacks>1 && c.effect && duration!=='즉시') row.append(el('small','ag-traits',c.effect));
       list.append(row);
@@ -647,7 +654,7 @@ export function makeScreens(overlay, game, api) {
     // 3.6.0 숲의 선물: the endless forest's milestone hand (sim/perks.js offer: gift is its wave) has a keystone too.
     const gift=offer.gift;
     // 3.9.0 솔숲: 2부's forest gift titles its sheet as its briefing line does (data/text.js SPRING_TEXT.forestGift).
-    open('perk',gift?HUNT.sheet:supply?(rulesOf(s).gifts?.stages ? SPRING_TEXT.forestGift.split(' · ')[0] : '겨울 보급이 왔어요'):'수비 카드 한 장을 골라요');offerId=offer.id;
+    open('perk',gift?HUNT.sheet:offer.sweep?COMBINE_TEXT.gift:supply?(rulesOf(s).gifts?.stages ? SPRING_TEXT.forestGift.split(' · ')[0] : '겨울 보급이 왔어요'):'수비 카드 한 장을 골라요');offerId=offer.id;
     // 3.2.0: a card picked while a wave runs (the HUD's card button): the fight waits behind the sheet.
     const note=gift ? HUNT.sheetNote(gift) : supply ? '카드 한 장을 골라요' : midWave ? '싸움은 잠깐 멈춰 있어요' : '';
     if(note) panel.querySelector('.ag-heading').append(el('small','ag-supply',note));
@@ -667,6 +674,9 @@ export function makeScreens(overlay, game, api) {
       if(p.keystone) words.append(el('em','ag-down',p.down));
       card.append(el('small','ag-rarity',rarityName[p.keystone?'keystone':p.rarity]),art(perkArt(p.id)),el('b','',p.name),el('strong','ag-duration',duration),words);
       if(p.keystone) card.classList.add('keystone');
+      // combine: picking it would make a big form, or would once a tower of its family awakens (sim/combine.js formInfo).
+      const form=api.formInfo?.(p.id);
+      if(form) card.append(el('em','ag-form-ribbon',form.state==='asleep' ? COMBINE_TEXT.maybe : COMBINE_TEXT.now));
       const stacks=stackLine(p,owned);
       if(stacks) card.append(el('small','ag-stacks',stacks));
       cards.append(card);
@@ -890,6 +900,8 @@ export function makeScreens(overlay, game, api) {
         advice.append(row);
       }
       panel.append(advice);
+      // feel
+      for(const line of lossLines(leaks,s)) panel.append(el('p','ag-loss-tip',keepTogether(line)));
     } else if(leaks.size) {
       const top=[...leaks].map(([id,r])=>[id,r.count]).sort((a,b)=>b[1]-a[1]).slice(0,3);
       const advice=el('section','ag-loss-advice');
@@ -926,7 +938,8 @@ export function makeScreens(overlay, game, api) {
   function result(s,final) {
     const spring=campaignOf(s)==='spring',row=spring ? rulesOf(s).data.CHAPTERS[s.chapter-1] : null,gear=!final && row?.gear;
     // 4.0.0 봄 잔치: 2부's finale has its own words (SPRING_TEXT.finale), and a run that opened the endless forest says so on the title once.
-    open(final?'victory':'chapterClear',final && spring ? SPRING_TEXT.finale[0] : '스테이지 '+s.chapter+' 클리어!',actTitleOf(s));
+    const six=!!v6Of(s),ctx={final,detail:chapterDetail,mvp};
+    open(final?'victory':'chapterClear',final && spring ? SPRING_TEXT.finale[0] : (six && resultTitle(s,ctx)) || '스테이지 '+s.chapter+' 클리어!',actTitleOf(s));
     if(final && spring && !endlessWasOpen) openedNotice=true;
     panel.prepend(art(final?'hero':gear || 'barn'));
     if (final) api.finishStars?.(panel);
@@ -939,8 +952,7 @@ export function makeScreens(overlay, game, api) {
     const chapterStats=detail?.stats || s.stats.chapterStats;
     statPair(grid,final?'전체 시간':'걸린 시간',clock(final?s.t:detail?.time ?? split ?? s.t));
     if(gear) {panel.append(grid);springNext(s);return;}
-    statPair(grid,'처치',number(final?s.stats.kills:chapterStats.kills));
-    statPair(grid,'놓친 친구',number(final?s.stats.leaks:chapterStats.leaks));
+    let tiles=[{key:'처치',value:number(final?s.stats.kills:chapterStats.kills)},{key:'놓친 친구',value:number(final?s.stats.leaks:chapterStats.leaks)}];
     let best=chapterStats.mvp?.family,damage=chapterStats.mvp?.dmgDealt || 0;
     if(final && mvp.best?.damage>damage && Object.hasOwn(TOWERS,mvp.best.family)) {
       best=mvp.best.family;damage=mvp.best.damage;
@@ -948,11 +960,14 @@ export function makeScreens(overlay, game, api) {
     if(final) for(const tower of s.towers) {
       if(tower.dmgDealt>damage) {damage=tower.dmgDealt;best=tower.type;}
     }
-    statPair(grid,'가장 많이 도운 초소',best?TOWERS[best].name:'수비대장이 지켰어요');
-    if(final) {
-      statPair(grid,'가장 긴 연속 처치',number(s.stats.bestCombo)+' 연속');
-    }
+    tiles.push({key:'가장 많이 도운 초소',value:best?TOWERS[best].name:'수비대장이 지켰어요'});
+    if(final) tiles.push({key:'가장 긴 연속 처치',value:number(s.stats.bestCombo)+' 연속'});
+    // feel: a new run's card remembers (ui/result.js).
+    if(six) tiles=resultTiles(tiles,s,ctx);
+    for(const t of tiles) statPair(grid,t.key,t.value,t.tag,t.note);
     panel.append(grid);
+    const line=six ? resultLine(s,ctx) : '';
+    if(line) panel.append(el('p','ag-result-line',line));
     if(final) {
       const splits=el('div','ag-splits');
       s.stats.chapterTimes.forEach((t,i)=>{
@@ -1103,10 +1118,11 @@ export function makeScreens(overlay, game, api) {
     setLogo(url) {logo=typeof url==='string'?url:'';if(screen==='title') panel.querySelector('.ag-brand').replaceWith(displayLogo());},
     setPaused(on) {if(!!on===paused || titleData) return;paused=!!on;if(paused) pause();else {close();sync(state());}},
     // bite: the points it took; left: a leader's share of health at the door (ui/loss.js reads both).
-    recordLeak(id,bite=0,left=null) {
+    // horde: it came in a horde (docs/V6.md section 12).
+    recordLeak(id,bite=0,left=null,horde=false) {
       if(!ENEMIES[id]) return;
-      const r=leaks.get(id) ?? {count:0,bite:0,left:null};
-      r.count++;r.bite+=bite;if(left!=null) r.left=Math.max(r.left ?? 0,left);
+      const r=leaks.get(id) ?? {count:0,bite:0,left:null,horde:0};
+      r.count++;if(horde) r.horde++;r.bite+=bite;if(left!=null) r.left=Math.max(r.left ?? 0,left);
       leaks.set(id,r);
     },
     recordLoss(reason) {lossReason=reason;},

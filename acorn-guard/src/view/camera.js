@@ -121,7 +121,7 @@ export class CameraFollow {
     let aheadX = dx * stride, aheadZ = dz * stride;
     let nearest, radiusSq = 49;
     for (const e of s.enemies) {
-      if (e.hidden && !e.revealed) continue;
+      if (e.hidden && !e.revealed && !e.dusty) continue;   // (6.0.0 a crowd in its dust is a sight)
       const d = (e.x - h.x) ** 2 + (e.z - h.z) ** 2;
       if (d < radiusSq) { nearest = e; radiusSq = d; }
     }
@@ -135,6 +135,7 @@ export class CameraFollow {
     this.leadZ += (aheadZ - this.leadZ) * damping;
     // Leave the brief event banners above the combat area on tall phones.
     let x = h.x + this.leadX, z = h.z + this.leadZ - (a < 1 ? 1 / this.zoom : 0);
+    if (this.lean) { x += this.lean.x; z += this.lean.z; }   // 6.0.0 view/beats.js
     if (a >= 1 && s.chapter === 1) {
       const [hx, hz] = this.map.heroStart;
       const home = Math.max(0, 1 - Math.hypot(h.x - hx, h.z - hz) / 6);

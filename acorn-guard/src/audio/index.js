@@ -48,6 +48,14 @@ const LIMITS = {
   // 6.0.0 휘청!: a leader's broken quarter, and a leader hitting the ground.
   bossStagger: [1, 0.4], bossThud: [1, 0.4],
   barnNear: [1, 1], barnBite: [1, 0.4], card: [2, 0.3], cardThump: [1, 0.25], cardKick: [1, 0.4],
+  // docs/V6.md section 12: a block a worker.
+  // dust
+  dustRun: [1, 0.5], dustOpen: [2, 0.25],
+  // hands
+  holdOn: [2, 0.12], topple: [1, 0.4], bowledOver: [1, 0.5], potBig: [1, 0.4], gnaw: [1, 0.2], doorSaved: [1, 0.3],
+  // combine
+  giftOpen: [1, 1], combine: [1, 0.6], cardLink: [1, 0.5],
+  // feel
 };
 // 6.0.0 the sweep heard: a step of the scale every STEP falls once SWEEP.from fell within SWEEP.window s (view/crowd.js counts the same way).
 const SWEEP = { window: 1.5, from: 8, step: 3, endless: 16 };
@@ -454,12 +462,23 @@ export function createAudio() {
         case 'hordeSwept': if (e.clean && e.count >= 20 && !ending) play('sweptClean', null, 6); break;
         case 'bossStagger': play('bossStagger', null, 7, e.n ?? 1); break;
         case 'bossThud': play('bossThud', null, 6); break;
-        case 'awakening': play('awakening', null, 7, e.tier); break;
+        case 'awakening': if (!e.form) play('awakening', null, 7, e.tier); break;
+        // dust
+        case 'dustOpen': play('dustOpen', e, 5, Math.min(1, e.n / 60)); break;
+        // hands
+        case 'holdStart': play('holdOn', e, 5, 0); break;
+        case 'holdEnd': play(e.over ? 'bowledOver' : 'topple', e, 6, e.late ?? 0); break;
+        case 'doorSaved': play('doorSaved', e, 5); break;
+        // combine
+        case 'sweepGift': play('giftOpen', null, 6); break;
+        case 'formMade': play('combine', null, 7); break;
+        case 'cardLink': play('cardLink', e, 4); break;
+        // feel
         case 'cardEffect': play(CARD_VOICES[e.card] ?? 'card', e, 2, cardCues++); break;
         case 'transform': play('transform', e, 3); break;
         case 'leak': play('leak', null, 6); break;
         case 'rush': play('rush', state.enemies?.find(enemy => enemy.id === e.id), 3); break;
-        case 'honey': play('honey', e, 5); break;
+        case 'honey': play('honey', e, 5); if (e.refund) play('potBig', e, 6, e.hits); break;
         case 'rally': play('rally', null, 5); break;
         case 'honeyReady': play('honeyReady', null, 2); break;
         case 'heroEvolve': play('evolve', null, 6); break;
@@ -570,6 +589,18 @@ export function createAudio() {
     for (const crate of state.crates || EMPTY) {
       if (!crate.landed) airborne.add(crate.id);
       else if (airborne.delete(crate.id)) play('land', crate, 3);
+    }
+    // docs/V6.md section 12: what goes on and on (none of it in an old run).
+    if (state.run?.v6 && !REST.has(state.phase)) {
+      let dusty = 0, at = null, gnaw = null;
+      for (const e of state.enemies || EMPTY) {
+        if (e.dusty) { dusty++; at ??= e; }
+        if (e.gnaw !== undefined && !(gnaw && gnaw.gnaw <= e.gnaw)) gnaw = e;
+      }
+      // dust
+      if (dusty) play('dustRun', at, 1, Math.min(1, dusty / 60));
+      // hands
+      if (gnaw) play('gnaw', gnaw, 4, 1 - gnaw.gnaw);
     }
     // 6.0.0 the burrow rumbles quicker and quicker until its horde is out.
     for (let i = warns.length - 1; i >= 0; i--) {

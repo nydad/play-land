@@ -39,6 +39,12 @@ import { Numbers, hudBoxes } from './numbers.js';
 import { jackpotCue, multiShows } from './reward-cues.js';
 import { CrowdFx } from './crowd.js';
 import { CardFx } from './card-fx.js';
+// dust
+import { DustFx } from './dust.js';
+// hands
+import { HandsFx } from './hands.js';
+// feel
+import { BeatsFx } from './beats.js';
 import { SceneryFade } from './scenery-fade.js';
 import { Ambient } from './ambient.js';
 import { Mood } from './mood.js';
@@ -171,6 +177,14 @@ export function createView(canvas, options = {}) {
   // 6.0.0 the crowd's show (its dust, the chain of pops, the big count, the acorns of a sweep, the barn in danger) and what the rule cards do.
   const crowd = new CrowdFx({ fx, terrain, numbers, feel, camera, enemies, village, calm }),
     cards = new CardFx({ fx, terrain, numbers, feel, enemies, village, calm });
+  // 6.0.0 docs/V6.md section 12: the layers of the four features (the cards' is card-fx.js). Called in a new run only, but for their reset.
+  const layer = { fx, terrain, numbers, feel, camera, enemies, village, calm };
+  // dust
+  const dust = new DustFx(layer);
+  // hands
+  const hands = new HandsFx(layer);
+  // feel
+  const beats = new BeatsFx(layer);
   // 6.0.0 the thrown bodies' pops feed the acorn stream, a falling leader shakes the field; a spark and the count ask where things are drawn.
   enemies.onPop = (x, y, z) => crowd.pop(x, y, z);
   enemies.onThud = (x, y, z, size) => { crowd.thud(x, y, z, size); options.onThud?.(); };
@@ -323,6 +337,12 @@ export function createView(canvas, options = {}) {
     awaken.reset();
     crowd.reset();
     cards.reset();
+    // dust
+    dust.reset();
+    // hands
+    hands.reset();
+    // feel
+    beats.reset();
     locations.clear();
     bossIds.clear();
     if (s.phase === 'victory') startFinale();
@@ -567,7 +587,8 @@ export function createView(canvas, options = {}) {
     }
   }
   function event(e, s, index) {
-    const h = s.hero;
+    const h = s.hero, six = !!s.run?.v6;
+    if (six) beats.event(e, s, clock);
     switch (e.type) {
       case 'waveStart':
         latestWave = e.globalIndex;
@@ -670,6 +691,7 @@ export function createView(canvas, options = {}) {
         break;
       case 'honey':
         honeyPool(e, s);
+        if (six) hands.event(e, s, clock);
         break;
       case 'rally':
         hornCall(s);
@@ -945,9 +967,11 @@ export function createView(canvas, options = {}) {
       // 6.0.0 the horde (docs/V6.md section 4): the mouth rumbles and smokes, the crowd bursts out, the sweep's tiers and the clean finish.
       case 'hordeWarn':
         crowd.warn(e, routes.get(e.pathId)?.points[0]);
+        dust.event(e, s, clock);
         break;
       case 'hordeStart':
         crowd.start(e);
+        dust.event(e, s, clock);
         break;
       case 'sweep':
         crowd.sweep(e, h);
@@ -967,7 +991,24 @@ export function createView(canvas, options = {}) {
         awakens(e, s);
         break;
       case 'cardEffect':
-        cards.event(e, s, clock);
+        cards.event(e, s, clock, beats.cardSize(e, s, clock));
+        break;
+      // dust
+      case 'dustOpen':
+        dust.event(e, s, clock);
+        break;
+      // hands
+      case 'holdStart':
+      case 'holdEnd':
+      case 'doorStart':
+      case 'doorSaved':
+        hands.event(e, s, clock);
+        break;
+      // combine
+      case 'sweepGift':
+      case 'formMade':
+      case 'cardLink':
+        cards.moment(e, s, clock);
         break;
       // v3.1.8 매복: the named burrow pulses red until the burst (disableMarks.ambush); the burst itself is dust and a ring. A wanted elite's fall is
       // a gold ring with sparkles, its escape a puff; a split elite's litter is a burst of orange.
@@ -1567,6 +1608,14 @@ export function createView(canvas, options = {}) {
     awaken.update(dt, fields, s.enemies);
     crowd.update(s, dt, routes, clock);
     cards.update(s, dt, routes, clock, fields);
+    if (s.run?.v6) {
+      // dust
+      dust.update(s, dt, routes, clock, source);
+      // hands
+      hands.update(s, dt, routes, clock, source);
+      // feel
+      beats.update(s, dt, routes, clock, source);
+    }
     village.alarm = crowd.near.on ? Math.min(1, crowd.near.bite / 14) : 0;
     fx.runner(s.hero, village.hero.rig.root.position.y, s.fever.t > 0, Math.max(0, s.t - lastSimTime));
     lastSimTime = s.t;

@@ -1764,3 +1764,9 @@ html, body {
 .ag-notch.ag-break {width:2px; margin-left:-1px; background:#f4e8c8; opacity:1; box-shadow:0 0 0 1px rgba(58,36,20,.55);}
 .ag-notch.ag-break::before {content:''; position:absolute; top:-4px; left:-2px; width:6px; height:4px; background:#f4e8c8;
   clip-path:polygon(0 0,100% 0,62% 100%,50% 45%,38% 100%);}
+
+/* 6.0.0 docs/V6.md section 12: a block a worker, in the colours the sheet already has. */
+/* dust */
+/* hands */
+/* combine */
+/* feel */

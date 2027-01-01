@@ -18,6 +18,8 @@ import { idleAt, mayRest, forestWave } from './forest.js';
 import { builtZoneAt, REFUND } from '../data/forest-year.js';
 import { GEAR, gearAt } from '../data/gear.js';
 import { wakeSurge } from './awaken.js';
+import { aimAllowed, branchAim, defaultAim, fullRefund } from './feel.js';
+import { formCheck } from './combine.js';
 
 // A fixture's own ability table wins over the shipped one.
 const abilityTable=c=>c.data.ABILITIES ?? c.v6?.awaken.table ?? ABILITIES;
@@ -78,7 +80,7 @@ const zoneWindow=c=>{
   if (s.mode!=='endless' || s.phase!=='countdown' || w.next==null || builtZoneAt(forestWave(w.next))?.local!==0) return false;
   return (c.zoneSells?.at===w.next && c.zoneSells.gen===s.gen ? c.zoneSells.n : 0)<REFUND.sells;
 };
-const refundFor=(c,t,p)=>towerIdle(c,t) || zoneWindow(c) ? t.invested+p.paid : Math.floor((t.invested+p.paid)*Math.round(100*PAD.refund)/100);
+const refundFor=(c,t,p)=>towerIdle(c,t) || zoneWindow(c) || (c.v6 && fullRefund(c,t)) ? t.invested+p.paid : Math.floor((t.invested+p.paid)*Math.round(100*PAD.refund)/100);
 const canSwap=(c,t)=>t && c.s.hero.swapTowerId===t.id && c.s.hero.padPlotId===t.plotId && t.level===1 && !starUps(t).length;
 const inBuildGrace=(c,t)=>t.level===1 && (t.buildT<PAD.buildGrace-1e-9 || canSwap(c,t));
 // v2.1: `reach` is the plot's range factor (HIGH_GROUND.range on high ground): attack range, trap reach
@@ -264,6 +266,7 @@ function upgrade(c,t,p,cost) {
   addMoney(c.s, p.paid-cost); p.paid = p.payCarry = 0;
   spendCheap(c);
   t.level++; t.branchId = t.level >= 4 ? TOWERS[t.type].branches[t.branch].id : null;
+  if (c.v6 && t.level===4) branchAim(c,t);
   t.buildT = 0; if (c.padId===p.id) c.s.hero.armT = 0; c.everUpgrade = true;
   c.emit('upgrade',{ plotId:p.id,towerId:t.id,level:t.level,branch:t.branch,branchId:t.branchId });
   // The roll always happens (replays stay aligned); only damaging towers can keep a star.
@@ -326,9 +329,9 @@ function applySpin(c,t,p,cost,levelUp) {
     const info=awakenInfo(t.branchId,receipt.star,abilityTable(c),awakenAt(c.v6));
     receipt.awaken={tier:info.tier,id:info.id,name:info.name,text:info.text};
     // 6.0.0 G4: an event of its own, so the view and the sound need not wait for the star's reel. first: the run's first awakening.
-    const wave=c.v6 ? wakeSurge(c,t) : null;
+    const wave=c.v6 ? wakeSurge(c,t) : null, form=!!c.v6 && formCheck(c,t);
     if (c.v6) c.emit('awakening',{...wave,towerId:t.id,plotId:p.id,family:t.type,branchId:t.branchId,tier:info.tier,id:info.id,name:info.name,text:info.text,x:t.x,z:t.z,
-      first:!c.s.towers.some(o=>o!==t && towerMemory(c,o).base.ability)});
+      first:!c.s.towers.some(o=>o!==t && towerMemory(c,o).base.ability),...(form && {form:true})});
   }
   pending.push(receipt); c.settleBoard();
   c.emit('starRoll',receipt);
@@ -475,7 +478,7 @@ function buildTower(c,p,family,swappable,refund=0) {
   const cost=costOf(c,family,1);
   const tower = { id:newId(c),plotId:p.id,type:family,level:1,stars:0,starUps:[],branch:null,branchId:null,x:p.x,z:p.z,yaw:0,
     targetId:null,fireT:99,beams:[],stunned:0,disabled:0,wakeDwell:0,straw:0,cheered:false,overdrive:0,
-    range:0,targetMode:TOWERS[family].target ?? 'first',dmgDealt:0,kills:0,invested:cost,buildT:0 };
+    range:0,targetMode:c.v6 ? defaultAim(c,family) : TOWERS[family].target ?? 'first',dmgDealt:0,kills:0,invested:cost,buildT:0 };
   addMoney(c.s,refund-cost); p.towerId=tower.id; p.selectedFamily=undefined; c.s.hero.armT=0;
   c.s.hero.swapTowerId=swappable ? tower.id : undefined;
   c.s.towers.push(tower); c.towerById.set(tower.id,tower); auras(c);
@@ -533,7 +536,7 @@ export function padCommand(c,cmd) {
     (t.level===5 ? star : upgrade)(c,t,p,cost); return;
   }
   if (cmd.type === 'targetMode') {
-    if (!['first','strong','close','last'].includes(cmd.mode)) return 'badArg';
+    if (!['first','strong','close','last'].includes(cmd.mode) && !aimAllowed(c.v6,cmd.mode)) return 'badArg';
     t.targetMode = cmd.mode; c.emit('targetMode',{towerId:t.id,mode:cmd.mode}); return;
   }
   if (cmd.branch !== 'A' && cmd.branch !== 'B') return 'badArg';

@@ -7,13 +7,29 @@ const STAR_SIZE = 16;
 // The word styles' words (3.6.0 '퐁!' is the rest): 3.7.0 솔숲's resin, 3.8.0 봄숲's shallows and the 수달 대장's failed dive.
 const WORDS = { resin: '송진', resinAim: '송진!', shallows: '여울', splash: '첨벙!', flower: '꽃', yum: '냠냠', thud: '콰당!',
   // 6.0.0 a tower that wakes, and the words of the rule cards (view/card-fx.js).
-  awaken: '각성!', stumble: '휘청!', fallen: '쿵!', stomp: '쿵!', kick: '뻥!', slip: '쭉~' };
+  awaken: '각성!', stumble: '휘청!', fallen: '쿵!', stomp: '쿵!', kick: '뻥!', slip: '쭉~',
+  // docs/V6.md section 12. An entry may be a function of the number it was added with.
+  // hands
+  topple: '우당탕!', bowled: '데굴!', potBig: n => '꿀범벅 ×' + n + '!', saved: n => '지켰어요! +' + n,
+  // combine
+  linked: '이어졌다!',
+  // feel
+};
 // 6.0.0 a bite of the barn: an animal's, a leader's mouthful and a leader's disaster (view/danger.js biteSize).
 const BITES = new Set(['bite', 'biteBig', 'biteHuge']);
 // Words as important as a purchase.
 // 6.0.0 the words of a leader's stagger and fall stay over its head: a sweep's count gives way to them, not they to it.
-const PINNED = new Set(['stumble', 'fallen']);
-const LOUD = new Set(['pongBig', 'awaken', 'kick', 'stumble', 'fallen']);
+const PINNED = new Set(['stumble', 'fallen',
+  // hands
+  'potBig', 'saved',
+]);
+const LOUD = new Set(['pongBig', 'awaken', 'kick', 'stumble', 'fallen',
+  // hands
+  'topple', 'bowled', 'potBig', 'saved',
+  // combine
+  'linked',
+  // feel
+]);
 // 3.9.0 꽃밭: every style that shows a word, not an amount ('퐁!' and the zone words: '꽃' over the bushes, '냠냠' over a bush that holds bodies).
 const WORDY = new Set(['pong', 'pongBig', ...Object.keys(WORDS)]);
 // 3.6.0 손맛 한 방: at most one white '퐁!' every PONG.gap seconds and PONG.alive of them at once (PONG.cheap on the phone's economy and crowded rungs).
@@ -269,7 +285,7 @@ export class Numbers {
     if (n.style === 'multi') text = '×' + shown + '!';
     if (BITES.has(n.style)) text = '곳간 −' + shown;
     if (n.style === 'split') text = '둘로!';
-    if (word) text = WORDS[n.style] ?? '퐁!';
+    if (word) { const words = WORDS[n.style] ?? '퐁!'; text = typeof words === 'function' ? words(amount) : words; }
     if (upgrade) text = 'Lv ' + shown + '!';
     if (starUp) text = '★' + shown + '!';
     // Hordes repeat amounts across many pool slots: the glyph layout of a text is shared (and cached) by the atlas.

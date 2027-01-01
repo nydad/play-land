@@ -168,6 +168,15 @@ export const NUMBER_STYLE = {
   stomp: ['#ffe2b0', 27],
   kick: ['#ffd34b', 44],
   slip: ['#ffffff', 22],
+  // docs/V6.md section 12.
+  // hands
+  topple: ['#ffe066', 46],
+  bowled: ['#ffe2b0', 40],
+  potBig: ['#ffc93d', 48],
+  saved: ['#a5f0b5', 42],
+  // combine
+  linked: ['#ffe9a0', 38],
+  // feel
 };
 const unit = (v) => Math.max(0, Math.min(1, Number(v)));
 export class Feel {

@@ -150,6 +150,8 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     // 지렁이's split generation, winded a 고라니 that takes full damage now, digging and dig an 오소리 at its dig spot and its progress 0..1 (the view's
     // dig line), tint the tower family a 청개구리 wears (null: none yet).
     ...(type==='dungBeetle' && { ball:a.ability.start }),...(type==='worm' && { gen:0 }),...(type==='waterDeer' && { winded:false }),
+    // 6.0.0 the seconds a leader of a flagged run stays dazed (sim/stagger.js).
+    ...(boss && !decoy && c.v6?.stagger && { staggerT:0 }),
     ...(type==='badger' && { digging:false, dig:0 }),...(type==='treeFrog' && { tint:null }) };
   const m = { segment:0, lateral, bossPace:boss ? leaderPace(c,type,wave) : 1, pace, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
     reveal:0, surfaceT:0, slows:[], knock:0, mark:0, markValue:0, under:0, underValue:0, heal:0, healSum:0, controlImmune:0, sheetStop:false, stopT:0, flinch:0, knockLog:[],
@@ -157,7 +159,7 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     species:a, route:c.paths.get(pathId), tierRow:TIERS[tier], hud:null, summonT:0, flanked:false,
     // v3.1.7 boss state: pher (ant king aura seconds left), hold (fox crouch seconds), curl (hedgehog king curled).
     // v3.2.0 stand: the last stand (0 waiting, 1 bracing, 2 running, 3 spent); the seconds left of the brace or the run are the HUD record's standT.
-    pher:0, hold:0, curl:false, stand:0, seat,
+    pher:0, hold:0, curl:false, stand:0, seat, staggers:0,
     // 3.8.0 봄숲: the bounty's head factor (economy.deaths), on 2부 boards only.
     ...(c.rules?.deal && { coinScale:headScale(c,pathId) }),
     // v3.1.8: the elite affix (null: none), a barrier's hits left, a burrower's dig beat (or null) and the road distance a wanted body must
@@ -635,7 +637,10 @@ export function moveEnemies(c) {
     if (howling>1 && !e.boss) speed*=howling;
     let boost=m.enrage || m.charge>0 ? a.ability.speedMul : 1;
     const own=boost;
-    if (e.boss && m.hud) boost=lastStand(c,e,m,boost,speed*speedMul*Math.max(1,modRush)*m.bossPace*own);
+    // 6.0.0 a dazed leader stands (sim/stagger.js), and its last stand's clock with it.
+    const dazed=e.staggerT>0;
+    if (dazed) speed=0;
+    if (e.boss && m.hud && !dazed) boost=lastStand(c,e,m,boost,speed*speedMul*Math.max(1,modRush)*m.bossPace*own);
     speed*=boost;
     // v3.1.7: ants near the ant king run faster; the fox stands still while it crouches on its frost mark.
     if (m.pher>0) { speed*=PHER.auraSpeed; m.pher=dec(m.pher,DT); }
@@ -785,7 +790,7 @@ function bury(c,e,hud,dur) {
 export function abilities(c) {
   for (const hud of c.s.bosses) {
     const e=c.enemyById.get(hud.id);
-    if (!e || e.hp<=0) continue;
+    if (!e || e.hp<=0 || e.staggerT>0) continue;
     const a=ENEMIES[e.type].ability, m=c.mob.get(e);
     if (e.type==='moleking') {
       // v2.1: at half health the mole king sends a flank down another open road (once).

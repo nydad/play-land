@@ -6,12 +6,14 @@ import { HORDE, OVERLAY } from './waves.js';
 import { BRANCHES, ROLES, MATCH, AIR_SHARE, PUSH } from './branches.js';
 import { AWAKEN } from './awaken.js';
 import { CARDS, CARD_RULE } from './cards.js';
+import { STAGGER } from './stagger.js';
 import { ENEMIES } from '../enemies.js';
 import { levelCost, towerRoles } from '../towers.js';
 import { AWAKEN_AT } from '../abilities.js';
+import { retryGiftOf } from '../constants.js';
 
 export const V6 = Object.freeze({ curve: CURVE, threat: THREAT, horde: HORDE, overlay: OVERLAY, branches: BRANCHES, roles: ROLES, match: MATCH,
-  airShare: AIR_SHARE, push: PUSH, awaken: AWAKEN, cards: CARDS, cardRule: CARD_RULE });
+  airShare: AIR_SHARE, push: PUSH, awaken: AWAKEN, stagger: STAGGER, cards: CARDS, cardRule: CARD_RULE });
 export const v6Of = s => s?.run?.v6 === true && s.mode === 'story' ? V6 : null;
 // A stage's entry of a per-stage list (stage 1 first, the last entry repeats).
 export const atStage = (list, stage) => list[Math.min(list.length, Math.max(1, stage)) - 1];
@@ -22,6 +24,8 @@ export function rolesFor(v6, family, level = 1, key = null, id = null) {
   const row = towerRoles(family, level, key), over = v6 && ((id && v6.roles[id]) || v6.roles[family]);
   return over ? { ...row, ...over } : row;
 }
+// What the first retry of a lost wave brings (the n-th one n times as much, WAVE.retryGiftSteps at most): 4.0.0's supply times the rule set's own multiplier.
+export const retryGiftFor = (v6, s) => Math.round(retryGiftOf(s.chapter) * (v6?.curve.retryGift ? atStage(v6.curve.retryGift[s.run.campaign === 'spring' ? 'spring' : 'winter'], s.chapter) : 1));
 export const awakenAt = v6 => v6 ? v6.awaken.at : AWAKEN_AT;
 
 // The campaign's tables with the v6 curves laid over them: a list or object comes back itself when nothing changes it, so a neutral table IS 4.0.0's.

@@ -1,15 +1,16 @@
 // 6.0.0 the gates of the new rules (docs/V6.md): the scripted people of tools/v6-players.mjs play NEW story runs and the directive's numbers are read off them.
 //   node tools/v6-gates.mjs --only=careful --seed0=1            one gate (about a minute on 2 workers)
 //   node tools/v6-gates.mjs                                     all of them, one after the other
-//   --only=a,b      gates: careless two mono careful boards cards late load
+//   --only=a,b      gates: careless stuck two mono careful boards cards late load
 //   --seed0=N       the first seed of the block (default 1). 1-8999 are for tuning; 9000 and up are the fresh seeds of a final report: never tune on them
 //   --runs=N        runs (careless, careful) or runs per row (two, mono, boards, cards, late) instead of the gate's own number
 //   --workers=N     worker threads (default 2; AG_WORKERS too)
 //   --branches=sling:A,hive:B   only these boards in the mono gate
 //   --cards=a,b     only these cards in the cards gate (the whole list of 33 takes several minutes)
+//   --hoard         the careless player of the first 6.0.0 gates, who shrugs at a full purse one time in three
 //   --campaign=spring, --v4 (the same people on 4.0.0's rules), --tables=/abs/file.mjs (its default export is laid over the rule set: try a table without
 //   editing it), --json=/abs/out.json (every run's row)
-// "Clears" counts retries of the lost wave (as the game offers them): 1 a stage for the careless, 2 for everyone else.
+// "Clears" counts retries of the lost wave (as the game offers them): 1 a stage for the careless (6 in `stuck`), 2 for everyone else.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -36,7 +37,8 @@ async function play(job) {
   const s = sim.state, who = createPlayer(sim, job), length = routes(sim.map), stages = [];
   const row = { kind: job.kind, seed: job.seed, label: job.label, stages, firstAwaken: null, firstCard: null, cleared: (job.from ?? 1) - 1 };
   let st = null, clock = 0;
-  const open = () => { st = { stage: s.chapter, lost: 0, lostAt: [], ordinary: 0, boss: 0, reach: {}, sweep: 0, t0: clock, minutes: 0 }; stages.push(st); };
+  const left = new Map();   // leader id -> the health it was last seen with (0..1)
+  const open = () => { st = { stage: s.chapter, lost: 0, lostAt: [], ordinary: 0, boss: 0, reach: {}, sweep: 0, fights: [], t0: clock, minutes: 0 }; stages.push(st); };
   open();
   for (let i = 0; i < 60000; i++) {
     if (s.phase === 'lost') {
@@ -55,12 +57,16 @@ async function play(job) {
     who.tick(0.1);
     const steps = sim.step(0.1); clock += steps / 60;
     st.sweep = Math.max(st.sweep, sim.sweepBest);
+    for (const b of s.bosses) if (!s.enemies.find(e => e.id === b.id)?.visit) left.set(b.id, b.hp / b.maxHp);
     const wave = s.wave.latestIndex + 1;
     if (i % 3 === 0) for (const e of s.enemies) if (!e.boss && e.type !== 'toad') { const f = e.d / (length.get(e.pathId)?.length ?? 100); if (f > (st.reach[wave] ?? 0)) st.reach[wave] = +f.toFixed(2); }
     for (const e of sim.drainEvents()) {
+      // Every leader's end: felled, or at the door with this share of its health. `wave` counts in the run; `go` is the try at that wave (0 the first).
+      if ((e.type === 'kill' && e.boss && !e.decoy) || e.type === 'bossLeak') st.fights.push({ enemy: e.enemy, wave: s.wave.latest, last: s.wave.latestIndex + 1, go: st.lost, left: e.type === 'kill' ? 0 : +(left.get(e.id) ?? 1).toFixed(2), bite: e.bite ?? 0, t: Math.round(clock) });
       if (e.type === 'leak') st[ENEMIES[e.enemy].boss ? 'boss' : 'ordinary'] += e.bite;
       else if (e.type === 'starRoll' && e.awaken) row.firstAwaken ??= { stage: s.chapter, wave, t: Math.round(clock) };
       else if (e.type === 'perkOffer') row.firstCard ??= { stage: s.chapter, wave, t: Math.round(clock) };
+      else if (e.type === 'bossStagger') st.staggers = (st.staggers ?? 0) + 1;
       else if (e.type === 'build') st.builds = (st.builds ?? 0) + 1;
     }
   }
@@ -90,7 +96,7 @@ if (!isMainThread) {
 } else {
   const opts = Object.fromEntries(process.argv.slice(2).map(a => { const [k, ...v] = a.replace(/^--/, '').split('='); return [k, v.length ? v.join('=') : true]; }));
   const workers = Math.max(1, Number(opts.workers ?? process.env.AG_WORKERS ?? 2)), seed0 = Number(opts.seed0 ?? 1), N = Number(opts.runs) || 0;
-  const common = { campaign: opts.campaign ?? 'winter', ...(opts.v4 && { v4: true }), ...(opts.tables && { tables: opts.tables }) };
+  const common = { campaign: opts.campaign ?? 'winter', ...(opts.hoard && { hoard: true }), ...(opts.v4 && { v4: true }), ...(opts.tables && { tables: opts.tables }) };
   async function batch(jobs, pool = workers) {
     const rows = new Array(jobs.length); let next = 0, left = jobs.length;
     await new Promise((resolve, reject) => {
@@ -119,13 +125,33 @@ if (!isMainThread) {
         `${median(all.map(x => x.minutes))} min, towers ${median(won.map(x => x.towers))}, families ${median(won.map(x => x.families))}, purse left ${median(won.map(x => x.money))}`);
     }
   }
+  // The last fight of a stage: the leaders of its last wave, at the first try. Felled only if every one of them fell.
+  const finalOf = st => common.campaign === 'spring' && st === 1 ? 5 : 6;
+  const lastFights = (rows, st) => rows.flatMap(r => r.stages.filter(x => x.stage === st).map(x => { const f = x.fights.filter(y => y.last === finalOf(st)), go = Math.min(...f.map(y => y.go)); return f.filter(y => y.go === go); })).filter(f => f.length);
+  function bosses(rows, stages, low, high) {
+    const fights = stages.flatMap(st => lastFights(rows, st)), felled = fights.filter(f => f.every(y => !y.left)).length, k = felled / Math.max(1, fights.length);
+    say(k >= low && k <= high, `bosses felled at the first try, stages ${stages[0]}-${stages.at(-1)}: ${pct(felled, fights.length)} of ${fights.length} last fights (want ${low ? Math.round(100 * low) + '-' : 'at most '}${Math.round(100 * high)}%)`);
+    for (let st = 1; st <= 20; st++) {
+      const mine = lastFights(rows, st), reached = mine.filter(f => f.some(y => y.left)).map(f => Math.max(...f.map(y => y.left)));
+      if (mine.length) say(null, `stage ${st} boss: felled ${mine.length - reached.length}/${mine.length}, health left at the door ${reached.length ? Math.round(100 * median(reached)) + '% (median)' : '-'}, bite ${reached.length ? median(mine.filter(f => f.some(y => y.left)).map(f => f.reduce((n, y) => n + y.bite, 0))).toFixed(0) : '-'}`);
+    }
+  }
   const GATES = {
     async careless() {
       const rows = await batch(seeds(N || 30).map(seed => ({ kind: 'careless', seed, last: 3, retries: 1 })));
       const one = rows.filter(r => r.cleared >= 1).length, clean = rows.filter(r => r.stages[0].lost === 0).length, three = rows.filter(r => r.cleared >= 3).length, n = rows.length;
       say(one / n >= 0.6 && one / n <= 0.85, `careless clears stage 1: ${pct(one, n)} (want 60-85%; ${pct(clean, n)} without a retry)`);
       say(three / n <= 0.25, `careless clears stages 1-3: ${pct(three, n)} (want at most 25%)`);
+      const two = rows.filter(r => r.cleared >= 2).length;
+      say(two / Math.max(1, one) >= 0.15 && two / Math.max(1, one) <= 0.45, `careless clears stage 2 after stage 1: ${pct(two, one)} (want 15-45%: a step, not a wall)`);
+      bosses(rows, [1, 2, 3], 0, 0.25);
       say(null, 'fell at: ' + failed(rows)); perStage(rows); return rows;
+    },
+    async stuck() {
+      // The same lazy player who does not give up: six retries a stage, with the supply each of them brings.
+      const rows = await batch(seeds(N || 12).map(seed => ({ kind: 'careless', seed, last: 2, retries: 6 }))), n = rows.length, held = rows.filter(r => r.cleared >= 2);
+      say(held.length / n >= 0.6, `careless clears stage 2 within six retries a stage: ${pct(held.length, n)} (want at least 60%), lost waves of stage 2 ${rows.filter(r => r.stages[1]).map(r => r.stages[1].lost).join(' ')}`);
+      perStage(rows); return rows;
     },
     async two() {
       const pairs = ['sling:B+cannon:A', 'sling:B+cannon:B', 'mirror:B+cannon:A', 'hive:A+cannon:A', 'dandelion:A+trap:B', 'hive:B+mirror:B'], jobs = [];
@@ -160,6 +186,7 @@ if (!isMainThread) {
       const card = median(rows.map(r => r.firstCard ? (r.firstCard.stage - 1) * 6 + r.firstCard.wave : 999));
       say(card < 3, `first card offer, median: after wave ${card} (want before wave 3)`);
       const minutes = median(clears.map(x => x.minutes)); say(minutes >= 3 && minutes <= 5, `minutes a stage, median: ${minutes} (want 3-5)`);
+      bosses(rows, [1, 2, 3], 0.55, 0.75);
       say(null, 'fell at: ' + failed(rows)); perStage(rows); return rows;
     },
     async boards() {

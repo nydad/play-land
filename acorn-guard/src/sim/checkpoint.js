@@ -17,6 +17,7 @@ import { starPool, starUps, BUFF_KEYS, noBuffs } from './luck.js';
 import { growing, resetForest, springBoard, springGroups } from './forest.js';
 import { strengthAt } from '../data/campaigns.js';
 import { ENDLESS_PAY } from '../data/endless-pay.js';
+import { retryGiftFor } from '../data/v6/index.js';
 import { milestoneAt } from './hunt.js';
 import { hordesReset } from './horde.js';
 
@@ -510,7 +511,7 @@ export function restore(c,cp,reason,from) {
     // The n-th retry of the same wave brings n times as much (retryGiftSteps at most). The step rides on
     // the wave's checkpoints (capture) until a later wave is saved.
     const retried=Math.min(WAVE.retryGiftSteps,(cp.retried??0)+1);
-    retryGift=(WAVE.retryGift ? retryGiftOf(s.chapter) : 0)*retried;
+    retryGift=(WAVE.retryGift ? c.v6 ? retryGiftFor(c.v6,s) : retryGiftOf(s.chapter) : 0)*retried;
     cp=Object.freeze({...cp,difficulty:s.difficulty,money:Math.min(MAX_MONEY,cp.money+retryGift),retried,
       barn:Object.freeze({hp:s.barn.hp,maxHp:s.barn.maxHp})});
   }

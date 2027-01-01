@@ -38,11 +38,13 @@ const winter = {
     2: { count: 0.85 },
     3: mass('개미 떼가 한 덩어리로 몰려와요!', 0.6, horde('ant', 'N', 90, { span: 3.2, delay: 16 })),
     5: mass('들쥐 떼가 한꺼번에 쏟아져요!', 0.6, horde('mouse', 'N', 90, { span: 3.6, delay: 15 })),
+    6: { tip: '멧돼지 대장이 휘청이면 꿀단지를 던져요! 포효에 멈춘 초소는 곁에 가서 깨워요.' },
   },
   2: {
-    2: { tip: '북쪽엔 단단한 달팽이, 동쪽엔 빠른 족제비가 같이 와요.', replace: [
+    // (The second road has just opened: its first two attacks are a little softer than the curve, so a thin board is pressed, not run over.)
+    2: { hp: 0.85, tip: '북쪽엔 단단한 달팽이, 동쪽엔 빠른 족제비가 같이 와요.', replace: [
       ...twin([...files('snail', 'N', 16, { every: 7 }), ...pack('ant', 'N', 57, { first: 3 })]), ...twin([...run('E', 32), ...pack('mouse', 'E', 57, { first: 5 })])] },
-    3: mass('동쪽에서 개미 떼가 한 덩어리로 몰려와요!', 0.65, horde('ant', 'E', 110, { span: 3.2, delay: 15, pace: 0.7 })),
+    3: { ...mass('동쪽에서 개미 떼가 한 덩어리로 몰려와요!', 0.65, horde('ant', 'E', 110, { span: 3.2, delay: 15, pace: 0.7 })), hp: 0.85 },
     5: { tip: '북쪽에선 들쥐 떼가 쏟아지고 동쪽에선 두더지와 달팽이가 와요.', replace: [
       ...twin([...files('mole', 'E', 16, { every: 6 }), ...files('snail', 'E', 12, { first: 3, every: 8 })]), ...pack('mouse', 'N', 57, { every: 9 })],
       add: [horde('mouse', 'N', 110, { span: 3.6, delay: 15, pace: 0.7 })] },
@@ -98,11 +100,12 @@ const spring = {
     2: { count: 0.85 },
     3: mass(undefined, 0.75, horde('ant', 'N', 90, { span: 3.2, delay: 17 })),
     4: mass('들쥐 떼가 한꺼번에 쏟아져요!', 0.65, horde('mouse', 'N', 90, { span: 3.6, delay: 15 })),
+    5: { tip: '멧돼지 대장이 휘청이면 꿀단지를 던져요! 포효에 멈춘 초소는 곁에 가서 깨워요.' },
   },
   2: {
     1: { count: 0.85, split: { crow: 'N', snail: 'E', mole: 'E' } },
-    2: { split: { crow: 'N', caterpillar: 'N', mole: 'E' } },
-    3: mass('개미 떼가 한 덩어리로 몰려와요! 다른 길 하늘의 까마귀도 살펴요.', 0.65, horde('ant', 'E', 110, { span: 3.2, delay: 16, pace: 0.65 })),
+    2: { split: { crow: 'N', caterpillar: 'N', mole: 'E' }, hp: 0.85 },
+    3: { ...mass('개미 떼가 한 덩어리로 몰려와요! 다른 길 하늘의 까마귀도 살펴요.', 0.65, horde('ant', 'E', 110, { span: 3.2, delay: 16, pace: 0.65 })), hp: 0.85 },
     5: mass('들쥐 떼가 한꺼번에 쏟아져요!', 0.65, horde('mouse', 'N', 110, { span: 3.6, delay: 15, pace: 0.65 })),
     6: { ...mass(undefined, 0.8, horde('ant', 'N', 90, { span: 3, delay: 20, pace: 0.65 })), hp: 0.92 },
   },

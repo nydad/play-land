@@ -5,11 +5,11 @@ import {HOWTO,HUNT,STORY,ENEMY_INTRO,LEADER_RULES,SPRING_TEXT,TOWER_BOOK,WINTER_
 import {art,button,el,keepTogether,number} from './dom.js';
 import {PACES,checkAdminPassword,clock,firstSplitStage,records,receivedRecord,runRecord,shareRecord,springRecords} from './share.js';
 import {SYNERGIES} from '../data/synergies.js';
-import {ADMIN,CRATE,ENDLESS,LOGROLL,RALLY,SKILL_CHAPTER,WAVE,retryGiftOf} from '../data/constants.js';
+import {ADMIN,CRATE,ENDLESS,LOGROLL,RALLY,SKILL_CHAPTER,WAVE} from '../data/constants.js';
 import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,roleSpans,threatExamples} from './counters.js';
 import {ALL_CARDS,ownedCards,perkById,perkCopy} from './perk-effects.js';
 import {hasIcon} from './icons.js';
-import {tablesFor,v6Of} from '../data/v6/index.js';
+import {retryGiftFor,tablesFor,v6Of} from '../data/v6/index.js';
 import {feverNotice,feverFill} from './luck.js';
 import {briefCounter,chapterBrief,counterLine,endlessBrief,hillRange,roadNames,siteLine,tierColor} from './briefing.js';
 import {PLAY_LAND} from '../site.js';
@@ -894,7 +894,7 @@ export function makeScreens(overlay, game, api) {
     // v2.1: the n-th retry of the same wave brings n times the supply (retryGiftSteps at most), as restore() pays
     // it; the wave checkpoint counts the retries so far.
     const retried=Math.min(WAVE.retryGiftSteps ?? 1,(api.checkpoints?.()?.wave?.retried ?? 0)+1);
-    const gift=(WAVE.retryGift ? retryGiftOf(s.chapter) : 0)*retried;
+    const gift=(WAVE.retryGift ? retryGiftFor(v6Of(s),s) : 0)*retried;
     if(!endless) retryWave.append(el('small','',gift?'곳간을 절반까지 채우고 도토리 '+gift+'개도 드려요':'곳간을 절반까지 채워 드려요'));
     panel.append(retryWave,
       button(endless?'처음부터 다시':'이 스테이지 처음부터',endless?()=>{

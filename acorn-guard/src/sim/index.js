@@ -25,6 +25,7 @@ import { todo } from './todo.js';
 import { tickFever, noBuffs } from './luck.js';
 // 3.7.0 the leaders' bars (named apart from the command table `phases` below).
 import { phases as barPhases } from './phase.js';
+import { staggers } from './stagger.js';
 import { events } from './events.js';
 export { RULES_VERSION };
 export { PERK_STATS, ownedEffects, stageFor } from './perks.js';
@@ -157,6 +158,7 @@ function tick(c) {
   if (c.v6) rulesTick(c);
   autoRally(c); act(c); projectiles(c); traps(c); dots(c); fieldsTick(c);
   barPhases(c);
+  staggers(c);
   const killed=deaths(c);
   if ((needsSweep || killed || s.barn.hp<=0) && leaks(c)) { levels(c); saveEarnedCards(c); callState(c); return; }
   coins(c); crates(c);

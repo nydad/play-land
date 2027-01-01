@@ -2,18 +2,22 @@
 // (1 = 4.0.0), unless its line says otherwise, so the neutral table plays 4.0.0. Per-stage lists are stage 1 first; a stage past the end reads the last entry.
 export const CURVE = {
   // price of building / reaching level 1..5 (levelCost), and what the damage of each level is worth (shots, stings, poison, beams, shards, rattles).
-  levelCost: [1, 0.95, 0.9, 0.85, 0.72],
-  levelPower: [1, 0.95, 0.9, 0.78, 0.62],
+  // (Lv5 is the cheap step, and the one before the first awakening: the careful player's comes about two minutes into the run.)
+  levelCost: [1, 0.95, 0.9, 0.85, 0.63],
+  levelPower: [1, 0.95, 0.9, 0.78, 0.6],
   // price of the 1st, 2nd, ... bought star (the last entry repeats).
-  starCost: [0.3, 0.9, 2.4, 3.4, 4],
+  starCost: [0.18, 1.03, 2.75, 3.9, 4.6],
   // ABSOLUTE: what one paid star multiplies the damage by (4.0.0: STAR.growth 1.12), and how much of a star's rolled damage and speed counts (1 = all).
   starGrowth: 1.06,
   starRoll: 0.5,
   // acorns in: kills and crates (TUNING.coinMul), the stage gift, the opening purse, and the bonus for a cleared wave.
-  coin: { winter: [1.3, 1.55, 1.5, 1.45, 1.4], spring: [1.3, 1.4, 1.4, 1.4, 1.4] },
+  coin: { winter: [1.62, 1.55, 1.5, 1.45, 1.4], spring: [1.55, 1.4, 1.4, 1.4, 1.4] },
   gift: { winter: [1, 1.6, 5, 6, 5, 1], spring: [1, 1, 1.2, 1.3, 1.5, 1] },
-  startMoney: { winter: 1, spring: 1 },
+  startMoney: { winter: 1.2, spring: 1.2 },
   clearBonus: 1,
+  // the supply of a lost wave's first retry (WAVE.retryGift 40 70 110 170 240 ... a stage; the 2nd brings twice, every later one three times as much): about a
+  // wave's wages, so somebody who is stuck can build what was missing.
+  retryGift: { winter: [3, 6, 5, 4, 3, 2], spring: [5, 7, 6, 5, 4, 2] },
   // The story's acorn factor (data/story-adapt.js) for these rules: null = 4.0.0's table, or { from, alpha, cap, expected:[...] } measured again.
   // Measured on these practice boards (median of seeds 1-3 at each stage's opening; [21] closes stage 20). A careful run holds about a tenth more.
   adapt: { from: 6, alpha: 0.8, cap: 2.5, expected: [0, 0, 7600, 16200, 26500, 38600, 53200, 75300, 98200, 126100, 159100, 191300, 226000, 261100, 306600, 356500,

@@ -5,7 +5,9 @@
 //             stopped towers, fetches crates and acorn heaps when the front is calm, drops honey on leaders and crowds, throws the log, picks cards that
 //             fit the towers it owns.
 //   careless  a lazy one: looks every 1.5-4 s, builds whatever card on whatever site is near, presses upgrade on whatever tower it stands by, takes
-//             any branch and any card, leaves many acorns lying, uses a skill now and then, never thinks about the forecast.
+//             any branch and any card, leaves many acorns lying, uses a skill now and then, never thinks about the forecast. With a full purse it always presses
+//             something at its next glance (whatever is near), at the same slow pace.
+// `trace(list, best)` hears every choice the careful one weighs ({ id, family | level | star, price, plain: worth before the misjudgement }).
 // Limits (`plan`): families [id or 'id:A'], sites [id], maxTowers, once (one tower of each family). A family without a branch letter lets the player choose.
 import { navigator } from '../src/sim/bot-nav.js';
 import { routes } from '../src/sim/world.js';
@@ -18,7 +20,7 @@ const BESIDE = 1.55;
 const REACH = [1.15, 1.3, 1.7, 1.5];
 const beside = p => { const dx = p.padX - p.x, dz = p.padZ - p.z, d = Math.hypot(dx, dz); return { x: p.x + dx / d * BESIDE, z: p.z + dz / d * BESIDE, r: 0.18, key: p.id, direct: true }; };
 
-export function createPlayer(sim, { kind = 'careful', seed = 1, plan = {}, randomCards = false } = {}) {
+export function createPlayer(sim, { kind = 'careful', seed = 1, plan = {}, randomCards = false, hoard = false, trace = null } = {}) {
   const s = sim.state, careful = kind === 'careful', nav = navigator(s, sim.map, sim), paths = routes(sim.map), plots = new Map(s.plots.map(p => [p.id, p]));
   let rng = (Math.imul(seed + 17, 2654435761) ^ (careful ? 0x51ab : 0x93c1)) >>> 0;
   const rnd = () => { rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0; return rng / 4294967296; };
@@ -52,18 +54,20 @@ export function createPlayer(sim, { kind = 'careful', seed = 1, plan = {}, rando
         // Partners (slow, guard) are worth a place once two attackers stand; their forecast damage says nothing about it.
         let worth = o.kind === 'support' ? (guards >= 2 && !have ? 7 : 1.5) : o.perHundred;
         worth *= (have ? have > 1 ? 0.55 : 0.8 : 1.35) * (1 + 0.6 * o.answers.length) * (guards < 2 ? 2 : 1) * (guards >= 3 + 2 * s.chapter ? 0.15 : guards >= 2 + 2 * s.chapter ? 0.6 : 1);
-        list.push({ id: p.id, family: o.family, price: o.cost, worth: worth * blur() });
+        list.push({ id: p.id, family: o.family, price: o.cost, plain: worth, worth: worth * blur() });
       }
     }
     for (const t of s.towers) {
       const info = sim.towerInfo(t.id);
       if (t.level < 5) {
         const gain = info.branchChoice ? Math.max(...info.branchChoice.map(b => b.gainPerHundred)) : info.next?.gainPerHundred ?? 0;
-        list.push({ id: t.plotId, level: t.level, price: info.due, worth: Math.max(TOWERS[t.type].kind === 'support' ? 3 : 0.5, gain) * REACH[t.level - 1] * blur() });
+        const plain = Math.max(TOWERS[t.type].kind === 'support' ? 3 : 0.5, gain) * REACH[t.level - 1];
+        list.push({ id: t.plotId, level: t.level, price: info.due, plain, worth: plain * blur() });
       } else if (info.starCost) {
         // The tray says how many stars the awakening is away: the nearer, the more he wants the next one.
         const need = info.awaken?.next ? info.awaken.next - info.starLevel : Infinity, wish = need <= 3 ? 1 + 3 / need : 1;
-        list.push({ id: t.plotId, star: info.starLevel, price: info.starDue, worth: Math.max(1, info.expectedDps * 0.2 / info.starCost * 100) * wish * blur() });
+        const plain = Math.max(1, info.expectedDps * 0.2 / info.starCost * 100) * wish;
+        list.push({ id: t.plotId, star: info.starLevel, price: info.starDue, plain, worth: plain * blur() });
       }
     }
     let best = null, top = 0;
@@ -73,10 +77,13 @@ export function createPlayer(sim, { kind = 'careful', seed = 1, plan = {}, rando
       const k = row.worth * (row.price > s.money ? 0.75 : 1);
       if (k > top) { top = k; best = row; }
     }
+    trace?.(list, best);
     return best;
   }
+  // With a purse this full even the lazy one always finds something to press (`hoard`: the player of the first 6.0.0 gates, who ended stage 1 with 3,000 acorns in the pocket).
+  const flush = () => !careful && !hoard && s.money >= 500 + 500 * s.chapter;
   function whim() {
-    if (rnd() < 0.35) return null;
+    if (!flush() && rnd() < 0.35) return null;
     const near = list => list.sort((a, b) => far(s.hero, plots.get(a.id)) * (0.5 + rnd()) - far(s.hero, plots.get(b.id)) * (0.5 + rnd()))[0] ?? null;
     const free = openSites();
     if (mayBuild() && free.length && (s.towers.length < 2 || rnd() < 0.45)) {
@@ -121,7 +128,9 @@ export function createPlayer(sim, { kind = 'careful', seed = 1, plan = {}, rando
     if (s.phase !== 'wave' && s.phase !== 'countdown') return;
     if (s.chapter >= SKILL_CHAPTER.ult && h.ultReady && h.logPreview && (h.logPreview.boss || h.logPreview.count >= (careful ? 4 : 1))) sim.cmd({ type: 'ult' });
     if (h.honeyCd > 0) return;
-    if (boss && far(h, boss) <= HONEY.reach + boss.size) { sim.cmd({ type: 'honey', targetId: boss.id }); return; }
+    // The boss wave's line says it: the pot is worth most on a dazed leader, so a careful hand keeps it for that until the leader nears the door.
+    const keep = careful && boss?.staggerT === 0 && boss.hp > boss.maxHp * 0.25 && left(boss) > 14;
+    if (boss && !keep && far(h, boss) <= HONEY.reach + boss.size) { sim.cmd({ type: 'honey', targetId: boss.id }); return; }
     let crowd = 0, pressing = 0;
     for (const e of s.enemies) if (e.type !== 'toad' && far(h, e) <= HONEY.reach + e.size) { crowd++; if (left(e) < 16) pressing++; }
     if (crowd >= (careful ? 8 : 12) || pressing >= 4) sim.cmd({ type: 'honey' });

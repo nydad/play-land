@@ -68,5 +68,6 @@ export const PUSH = { cap: 5, window: 10 };
 // Damage type × animal class. rows: 4.0.0's MATCHUP with its one dead corner opened (a shell on a runner). floor / cap: the product (class rows × the
 // branch's hunt) is held between them.
 export const MATCH = { rows: { ...MATCHUP, fast: { ...MATCHUP.fast, blast: 0.45 }, armored: { ...MATCHUP.armored, pierce: 0.45, elec: 0.65 }, swarm: { ...MATCHUP.swarm, pierce: 0.4, beam: 0.65 } }, floor: 0.35, cap: 2.2 };
-// The share of its damage a ground-only family or branch does to flyers (by family or branch id). Absent = 4.0.0: it cannot touch them.
-export const AIR_SHARE = { cannon: 0.25, shroom: 0.35, fountain: 0.4, trap: 0.25, flip: 0 };
+// The share of its damage a ground-only family or branch does to flyers (by family or branch id). Absent = 4.0.0: it cannot touch them. Never under MATCH.floor,
+// but for the one trap that throws a single animal off the road it stands on (flip).
+export const AIR_SHARE = { cannon: 0.35, shroom: 0.35, fountain: 0.4, trap: 0.35, flip: 0.2 };

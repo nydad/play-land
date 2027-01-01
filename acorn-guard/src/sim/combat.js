@@ -111,7 +111,7 @@ export function poison(c,e,stacks,dps,max,shred,owner,melt=0,time=STATUS.poisonT
 export const slowFor=(e,amount)=>e.boss?amount*STATUS.bossSlow:amount;
 // 3.4.0 홀씨 그물 (3.7.0: shared with the eagle's net and the feather pad): the bird drops to the road for `time` s, a ground body for every tower
 // meanwhile (enemies.moveEnemies counts it down and lifts it again), and cannot be dropped again for `immune` s once it is up.
-function groundFlyer(c,e,m,time,immune) {
+export function groundFlyer(c,e,m,time,immune) {
   m.grounded=Math.max(m.grounded,time); m.upImmune=immune; e.flying=false; e.grounded=true; status(c,e,'grounded',true);
 }
 // Seconds a new freeze/stun/flinch may still hold the animal: a stop starts with its first
@@ -194,7 +194,8 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   // v3.1.7: the ant king's ants and a curled hedgehog king take a share of every hit (enemies.guardOf).
   // v3.1.8 방벽: a steel-ringed elite takes AFFIXES.barrier.take of its first AFFIXES.barrier.hits hits (a venom tick is not a hit).
   const steel=m.barrier>0 && p.by!=='dot' ? (m.barrier--, AFFIXES.barrier.take) : 1;
-  const raw=base*(p.crit?STATUS.critMul:1)*(1+vuln)*affinity*prey*(m.pher>0 || m.curl || m.shell>0 || m.take>0 ? guardOf(m,p) : 1)*steel;
+  const raw=base*(p.crit?STATUS.critMul:1)*(1+vuln)*affinity*prey*(m.pher>0 || m.curl || m.shell>0 || m.take>0 ? guardOf(m,p) : 1)*steel*
+    (e.staggerT>0 ? c.v6.stagger.take : 1);   // 6.0.0 a dazed leader (sim/stagger.js)
   // Third round: say it once per tower family and animal when the matchup leaves little.
   if (affinity<=STATUS.resistNote && p.by==='tower') {
     const seen=(c.resistSeen??={})[p.family]??=new Set();
@@ -332,7 +333,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     if (!(e.bare>0)) status(c,e,'bare',true);
     e.bare=Math.max(e.bare,time);
   }
-  if (p.knock && !e.flying && !m.knock) {
+  if (p.knock && !e.flying && !m.knock && !(e.staggerT>0)) {
     const ox=e.x, oz=e.z;
     let distance=Math.min(e.d,e.boss && p.bossPush ? p.bossPush : p.knock*(e.boss?STATUS.bossControl:1));
     if (e.boss) distance=Math.min(distance,bossKnockAllowance(c,m));
@@ -1104,17 +1105,20 @@ export function startHoney(c,cmd) {
   const r=honeyRadius(c), time=honeyTime(c);
   const p=heroPayload(c); p.dmg*=HONEY.dmg;
   const victims=c.grid.near(x,z,r,c.area).filter(e=>e.hp>0);
-  let boss=false;
+  let boss=false, dazed=false;
   for (const e of victims) {
     const amount=honeySlow(e);
     addSlow(c.mob.get(e),amount,HONEY.linger); e.slow=Math.max(e.slow,amount);
     boss||=e.boss;
-    hit(c,e,p,x,z,1,true);
+    // 6.0.0 a pot on a dazed leader (sim/stagger.js) cracks its helmet: a share of its health, on top of the daze's own factor.
+    const open=e.staggerT>0;
+    dazed||=open;
+    hit(c,e,open ? payload(c,'hero','hero',null,e.maxHp*c.v6.stagger.honey,'crush',false,'hero') : p,x,z,1,true);
   }
   c.s.pools.push({id:newId(c),x,z,r,t:time,dur:time});
   h.honeyCd=h.honeyCdMax=honeyCooldown(c);
   // effective: a boss affected or at least three animals slowed (D11 measurement).
-  c.emit('honey',{x,z,r,hits:victims.length,boss,effective:boss || victims.length>=3});
+  c.emit('honey',{x,z,r,hits:victims.length,boss,effective:boss || victims.length>=3,...(dazed && {dazed})});
 }
 // The puddle keeps slowing animals that walk in: while inside and HONEY.linger s after.
 // 3.7.0 깃털 어깨받이 (data/gear.js): while the hero wears it, a flyer (not a leader, nor the glider or the hare, which land by themselves) over

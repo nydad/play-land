@@ -13,7 +13,7 @@ import { SPRING_GARRISONS } from '../data/spring/garrisons.js';
 import { dealOf, boardOfPaths } from '../data/spring/layout.js';
 import { GEAR, gearAt } from '../data/gear.js';
 
-const cards = new Map(PERKS.map(p=>[p.id,p]));
+const shippedCards = new Map(PERKS.map(p=>[p.id,p]));
 // A fitting keystone outranks every other card's score (the best of those is bossHunter's 12 plus a point or two).
 const KEYSTONE_SCORE = 20;
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
@@ -31,6 +31,8 @@ const barnReach = 16;
 
 export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=false,ban=null,sites=null}={}) {
   const map=sim.map ?? MAP;
+  // 6.0.0: the cards, the seats and the prices of the run's own rules (data/v6).
+  const cards=sim.cards ?? shippedCards, planned6=sim.v6?.curve.garrisons ?? garrisons, costOf=sim.priceOf ?? levelCost;
   const paths=routes(map);
   const remaining=e=>(paths.get(e.pathId)?.length ?? 100)-e.d;
   const s=sim.state, nav=navigator(s,map,sim), plots=new Map(s.plots.map(p=>[p.id,p]));
@@ -51,7 +53,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
   const spring=!!rulesOf(s).deal, built=rulesOf(s).built;
   const dealt=st=>dealOf(s.run.seed,st), resting=id=>spring ? s.chapter<=built && boardOfPaths(s.run.seed,s.chapter,s.openPaths).resting.includes(id) : RESTING.includes(id);
   const stageOrders=spring ? Array.from({length:built},(_,i)=>(SPRING_GARRISONS[dealt(1).order][i+1] ?? []).filter(([id])=>!dealt(i+1).resting.includes(id))) :
-    garrisons.map(({orders})=>orders);
+    planned6.map(({orders})=>orders);
   const buildOrders=stageOrders.map(orders=>orders.filter(([id])=>plots.has(id)));
   // The stage heuristics read the stage's strength (1부: the stage), the build orders and the skills the stage number.
   const strength=()=>strengthOf(s);
@@ -216,7 +218,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       if (merit>plan) { plan=merit; reserve=Math.max(0,info.nextCost-p.paid); }
       // 3.8.0 봄숲: a 2부 stage opens on a gift of thousands, which 1부's purses never held, so the stars wait until every tower is Lv5 (the good
       // bot put stage 2's gift into four sling stars in wave 1 and lost the stage with its cannon and hive at Lv2).
-      if (spring) { every+=Math.max(0,info.nextCost-p.paid); for (let l=t.level+2;l<=5;l++) every+=levelCost(t.type,l); }
+      if (spring) { every+=Math.max(0,info.nextCost-p.paid); for (let l=t.level+2;l<=5;l++) every+=costOf(t.type,l); }
     }
     if (spring) reserve=every;
     let best=null, score=-Infinity;

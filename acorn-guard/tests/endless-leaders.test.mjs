@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { createBot } from '../src/sim/bot.js';
 import { waveSpec, seatsOf } from '../src/sim/waves.js';
 import { spawn, moveEnemies, enemyHp, waveHp, endlessRise, leaderShare } from '../src/sim/enemies.js';

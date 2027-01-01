@@ -2,7 +2,7 @@
 // walk only open heads, and a stage's board is the same after a save and a load, whatever seed the loader passes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { nextChapter, waveSpec, firstGlobal } from '../src/sim/waves.js';
 import { CAMPAIGNS, orderOf } from '../src/data/campaigns.js';
 import { MAP } from '../src/data/map.js';

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { COIN, CRATE, DT, ENDLESS, PAD, SKILL_CHAPTER, ULT, WAVE } from '../src/data/constants.js';
 import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
 import { ENEMIES } from '../src/data/enemies.js';

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { collectionMeter } from '../tools/stage-check.mjs';
 import { bossTracker } from '../tools/fun-metrics.mjs';
 import { stageDigest, rulesAt } from '../tools/stage-digest.mjs';
-import { practiceSim } from '../src/game/practice.js';
+import { practiceSim } from '../tools/rules4.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateData, checkRoles, checkMap, checkCoverage, checkTuning, checkWaves, checkChapters, healthByRoad, pressureIndex, layoutLeaders, layoutWave, openingPlot } from '../tools/validate-data.mjs';

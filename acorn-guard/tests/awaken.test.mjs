@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { towerMemory as memoryOf, mix } from '../src/sim/world.js';
 import { DT, PAD } from '../src/data/constants.js';
 import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';

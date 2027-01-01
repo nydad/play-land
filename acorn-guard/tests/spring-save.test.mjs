@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { createBot } from '../src/sim/bot.js';
 import { nextChapter, complete, firstGlobal, finishVictory } from '../src/sim/waves.js';
 import { DT } from '../src/data/constants.js';

@@ -2,7 +2,7 @@
 // upstream of P (animals walk +x), so a leaf trap at Q throws moles up before they walk into P's circle.
 // Prints the damage both towers dealt, per 100 acorns invested, and the share of the stream's HP that got through.
 //   node tools/pair.mjs [--cases=moles,elites,beetles]
-import { createSim } from '../src/sim/index.js';
+import { createSim } from './rules4.mjs';
 import { MAP } from '../src/data/map.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { TUNING } from '../src/data/tuning.js';

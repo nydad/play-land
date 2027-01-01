@@ -10,7 +10,7 @@ import { FOREST, epochOf } from '../src/data/endless-forest.js';
 import { CRATE, DT, ENDLESS, PAD } from '../src/data/constants.js';
 import { OMEN_FX, OMENS } from '../src/data/omens.js';
 import { LOOKS } from '../src/data/winter.js';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { omenFx } from '../src/sim/omen.js';
 import { startWave, waveSpec, seatsOf, firstGlobal, waveCount } from '../src/sim/waves.js';
 import { WAVES } from '../src/data/waves.js';

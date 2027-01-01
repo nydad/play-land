@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { MAP } from '../src/data/map.js';
 import { WAVES } from '../src/data/waves.js';
 import { CHAPTERS } from '../src/data/chapters.js';
@@ -21,7 +21,7 @@ import { baseBounty, leaks } from '../src/sim/economy.js';
 import { omenFx, countdownBefore, breatherBefore } from '../src/sim/omen.js';
 import { firstGlobal, earlyBonus } from '../src/sim/waves.js';
 import { refresh } from '../src/sim/perks.js';
-import { practiceSim } from '../src/game/practice.js';
+import { practiceSim } from '../tools/rules4.mjs';
 import { chapterBrief, twistLine } from '../src/ui/briefing.js';
 import { icon } from '../src/ui/icons.js';
 import * as THREE from 'three';

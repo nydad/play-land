@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSim, stageFor } from '../src/sim/index.js';
+import { createSim, stageFor } from '../tools/rules4.mjs';
 import { mix } from '../src/sim/world.js';
-import { practiceSim } from '../src/game/practice.js';
+import { practiceSim } from '../tools/rules4.mjs';
 import { createBot } from '../src/sim/bot.js';
 import { refresh, stat, topFamilies, keystoneFits, perkCatalog } from '../src/sim/perks.js';
 import { heroDamage, logBurst } from '../src/sim/combat.js';

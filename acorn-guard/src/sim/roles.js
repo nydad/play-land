@@ -47,9 +47,30 @@ export const huntable = (e, tags) => tags.some(tag =>
 // The multiplier a branch's `hunt` gives against this body. A boss takes `hunt.boss` when it has one (the new
 // type bonuses of 3.0.7 leave the stage bosses where the stage tuning put them; only the rapid sling's old 2.4x stays).
 export const preyMul = (e, hunt, boss = e.boss) => hunt && huntable(e, hunt.tags) ? (boss && hunt.boss !== undefined ? hunt.boss : hunt.mul) : 1;
+// 6.0.0 (data/v6/branches.js MATCH, `soft`): the class rows of the new rules per species (made once per table), and what brings the product of the class
+// rows and the branch's hunt back between soft.floor and soft.cap (exactly 1 when it is inside, and without a v6 table).
+const SOFT = new WeakMap();
+function softMatch(rows, type, dtype) {
+  let table = SOFT.get(rows);
+  if (!table) {
+    SOFT.set(rows, table = new Map());
+    for (const id of Object.keys(ENEMIES)) {
+      const row = Object.create(null);
+      for (const tag of SPECIES.get(id)) for (const [d, mul] of Object.entries(rows[tag] ?? {})) row[d] = (row[d] ?? 1) * mul;
+      for (const [d, mul] of Object.entries(ENEMIES[id].resist ?? {})) row[d] = (row[d] ?? 1) * mul;
+      table.set(id, row);
+    }
+  }
+  return table.get(type)?.[dtype] ?? 1;
+}
+export function softening(soft, match, prey) {
+  if (!soft) return 1;
+  const k = match * prey, held = Math.min(soft.cap, Math.max(soft.floor, k));
+  return held === k || !k ? 1 : held / k;
+}
 // A live animal: species matchups, plus the tank row for a crowned elite (bosses carry it already).
-export const matchupOf = (e, dtype) => matchup(e.type, dtype) *
-  (e.elite && !ENEMIES[e.type]?.boss ? MATCHUP.tank?.[dtype] ?? 1 : 1);
+export const matchupOf = (e, dtype, soft = null) => (soft ? softMatch(soft.rows, e.type, dtype) : matchup(e.type, dtype)) *
+  (e.elite && !ENEMIES[e.type]?.boss ? (soft ? soft.rows : MATCHUP).tank?.[dtype] ?? 1 : 1);
 
 // enemy: a live enemy, `{ type, elite }`, or a species id. state is accepted for the shared
 // signature (threatsOf(enemy, state)); archetypes never depend on chapter speed.

@@ -2,7 +2,7 @@ import { isMainThread, workerData } from 'node:worker_threads';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { createSim, RULES_VERSION } from '../src/sim/index.js';
+import { createSim, RULES_VERSION } from './rules4.mjs';
 import { createBot } from '../src/sim/bot.js';
 import { navigator } from '../src/sim/bot-nav.js';
 import { coverage, routes, reachOf, NOMINAL_REACH } from '../src/sim/world.js';

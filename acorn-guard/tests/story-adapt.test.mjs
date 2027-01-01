@@ -1,9 +1,9 @@
 // 3.4.3 도토리 수급 대비 체력 (data/story-adapt.js, sim/waves.js adaptOf). The story's star step past ★10 is in stars.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { adaptOf } from '../src/sim/waves.js';
-import { practiceSim } from '../src/game/practice.js';
+import { practiceSim } from '../tools/rules4.mjs';
 import { heroScale } from '../src/sim/combat.js';
 import { TUNING } from '../src/data/tuning.js';
 import { STORY_ADAPT } from '../src/data/story-adapt.js';

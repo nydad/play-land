@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { createSim, RULES_VERSION } from '../src/sim/index.js';
+import { createSim, RULES_VERSION } from '../tools/rules4.mjs';
 import { MAX_COUNTER } from '../src/sim/checkpoint.js';
 import { createBot } from '../src/sim/bot.js';
 import { navigator } from '../src/sim/bot-nav.js';
@@ -26,7 +26,7 @@ import { lanePressure, auras, info, model, recommendedBuild } from '../src/sim/t
 import { todo } from '../src/sim/todo.js';
 import { perkCatalog, refresh } from '../src/sim/perks.js';
 import { forest, terminalForest } from '../src/sim/_fixtures/forest.js';
-import { practiceSim } from '../src/game/practice.js';
+import { practiceSim } from '../tools/rules4.mjs';
 import { healthByRoad } from '../tools/validate-data.mjs';
 import { chapterBrief } from '../src/ui/briefing.js';
 

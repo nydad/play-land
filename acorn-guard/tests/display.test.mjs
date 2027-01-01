@@ -211,7 +211,7 @@ test('the shield mark (blocked) needs armour to take at least 15% of the hit (ST
 
 // ======== the view: what the numbers, the ember patch and the bodies say ========
 import { readFileSync } from 'node:fs';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { TOWER_ORDER, levelCost } from '../src/data/towers.js';
 import { ABILITIES } from '../src/data/abilities.js';
 import { SURPRISE } from '../src/data/text.js';

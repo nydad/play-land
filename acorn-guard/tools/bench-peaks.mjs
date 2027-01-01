@@ -2,7 +2,7 @@
 // node tools/bench-peaks.mjs [stages=3,5,8,14,20] [seed=11]
 // The shipped good bot plays the practice stage at 30 steps per second, exactly as the benchmark's seek does,
 // and the output is the step index (1/30 s each) at which the benchmark hands the run to the scripted player.
-import { practiceSim } from '../src/game/practice.js';
+import { practiceSim } from './rules4.mjs';
 import { createBot } from '../src/sim/bot.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 

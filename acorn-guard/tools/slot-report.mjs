@@ -13,7 +13,7 @@
 import { isMainThread, workerData } from 'node:worker_threads';
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { practiceSim } from '../src/game/practice.js';
+import { practiceSim } from './rules4.mjs';
 import { createBot } from '../src/sim/bot.js';
 import { BUFF_KEYS, slotRule } from '../src/sim/luck.js';
 import { SLOT, SYNERGY } from '../src/data/constants.js';

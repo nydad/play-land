@@ -1,7 +1,7 @@
 // 3.2.1 관리자 모드: "admin 기능으로 돈 100만 추가 되는 기능넣어줘". The gift in the middle of a wave and its reload: tests/resume.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { ADMIN } from '../src/data/constants.js';
 
 test('adminMoney adds a million acorns, marks the run as helped, and a reload keeps them', () => {

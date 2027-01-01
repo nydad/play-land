@@ -25,6 +25,7 @@ import { digSpot } from './guests.js';
 import { forestAhead } from '../data/endless-forest.js';
 import { isSeat, lapLineup, seated, withMasters } from '../data/endless-leaders.js';
 import { STORY_ADAPT } from '../data/story-adapt.js';
+import { hordesStart, hordesReset, hordesTick, hordeSpawned } from './horde.js';
 
 const POOL=['mouse','weasel','ant','snail','raccoon','mole','crow','caterpillar','beetle','hedgehog','ladybug','glider'];
 // v2 endless: wave k replays the corresponding wave in the story cycle with its own chapter's counts and spacing
@@ -158,12 +159,13 @@ export function surgeLane(c,index,groups,seed=c.s.run.seed) {
 const surgeFodder=g=>!g.elite && FODDER.includes(g.enemy);
 // Expanded spawn count of a group (bosses and crowned packs keep their authored count). `lane` is the surge lane.
 export function groupCount(c,g,mod,chapter=c.s.chapter,lane=null) {
-  if (ENEMIES[g.enemy].boss || g.pack || g.guard) return g.count;
+  if (ENEMIES[g.enemy].boss || g.pack || g.guard || g.horde) return g.count;
   let mul=mod==='swarm'?1.5:1;
   if (mod==='surge' && lane && (c.s?.mode==='endless' || surgeFodder(g)) && !c.paths.get(g.path)?.air) mul=g.path===lane?WAVE.surgeMul:WAVE.surgeRest;
   return Math.max(1,Math.round(g.count*c.data.TUNING.countMul[chapter-1]*mul));
 }
 function groupInterval(c,g) {
+  if (g.horde) return g.interval;   // 6.0.0: a horde's numbers are literal (data/v6/waves.js)
   const stage=c.s.chapter-1, tuning=c.data.TUNING;
   return Math.max(g.interval*(tuning.intervalMul?.[stage]??1)*(tuning.tempo?.[stage]??1),g.minInterval??0);
 }
@@ -174,7 +176,7 @@ export function championWave(c,index,wave,mode=c.s.mode,chapter=c?.s.chapter) {
   return mode==='story' && !!wave && (c?.rules?.champ.stage ? chapter>=c.rules.champ.stage : index>=WAVE.champFrom) &&
     (wave.tip===undefined || wave.champions!==undefined) && !wave.groups.some(g=>ENEMIES[g.enemy].boss);
 }
-export const championEligible=g=>!g.elite && crownable(g.enemy);
+export const championEligible=g=>!g.elite && !g.horde && crownable(g.enemy);
 // Price the expanded schedule with the same enemy health as a live spawn.
 export function roadHealth(c,index,groups,mod=null,lane=null) {
   const totals={};
@@ -248,6 +250,9 @@ export function preview(c) {
       paths.set(g.path,row); w.preview.push(row);
     }
     if (!row.enemies.includes(g.enemy)) row.enemies.push(g.enemy);
+    // 6.0.0: a mass that comes down this road (`horde` {enemy, count, at}), and a road of a two-threat wave (`twin`).
+    if (g.horde) (row.hordes??=[]).push({enemy:g.enemy,count:g.count,at:g.delay});
+    if (g.twin) row.twin=true;
     // 3.3.0 손님: the squad's species and how many of them come down this road, set only on the road that has them. 3.5.0 오소리: and where a
     // badger squad will dig (guests.digSpot {d,x,z}, on the board of the wave: the 삽 pin of the field, the minimap and the forecast).
     if (g.visitor) (row.squads??=[]).push({enemy:g.enemy,count:g.count,...(g.enemy==='badger' && {dig:digSpot(boardAt(c,forestWave(w.next)),g.path)})});
@@ -327,7 +332,7 @@ export function chapter(c,initial,nextMod,nextChampions) {
     const [hx,hz]=startPoint(c);
     Object.assign(s.hero,{x:hx,z:hz,speed:0,moving:false,padPlotId:null,padDwell:0,armT:0,swapTowerId:undefined,soldHere:undefined});
   }
-  resetBurrows(c);
+  resetBurrows(c); hordesReset(c);
   c.chapterTick=c.tick;
   c.skippedCountdown=0;
   s.unlocked=endless?[...TOWER_ORDER]:[...new Set([...s.unlocked,...ch.unlock])];
@@ -394,11 +399,11 @@ export function scheduledGroups(c,authored,local,mod,lane,plan) {
     const count=groupCount(c,g,mod,s.chapter,lane);
     // minInterval keeps fast runners apart however densely the chapter packs its columns.
     const gap=groupInterval(c,g);
-    const startAt=staggered && ENEMIES[g.enemy].boss ? g.delay : g.delay*tempo;
+    const startAt=(staggered && ENEMIES[g.enemy].boss) || g.horde ? g.delay : g.delay*tempo;
     const plated=platedCount(g,count);
     // 3.6.0: a winter leader in an endless seat carries the seat's species (data/endless-leaders.js), for its bounty.
     for (let i=0;i<count;i++) schedule.push({enemy:g.enemy,path:g.path,elite:!!g.elite,at:startAt+i*gap,
-      origin:'scheduled',hpScale:g.hpScale,armor:g.armor,pace:g.pace,plated:isPlated(i,count,plated),g:gi,j:i,...(g.seat && {seat:g.seat})});
+      origin:'scheduled',hpScale:g.hpScale,armor:g.armor,pace:g.pace,plated:isPlated(i,count,plated),g:gi,j:i,...(g.seat && {seat:g.seat}),...(g.horde && {horde:true})});
   });
   // Champions follow the saved plan (chosen after count expansion at preview), so retries match. v3.1.8: a late wave's crowns may wear an
   // affix or the 현상수배 ring (derived from the seed and the plan, surprise.js); the slot carries them only when set.
@@ -426,12 +431,13 @@ export function scheduledGroups(c,authored,local,mod,lane,plan) {
 // mode's acorns (s.run.granted). The table is a normal-difficulty board; a legacy easy or hard run's coin rate scales it.
 export function adapting(c) {
   const s=c.s;
-  return s.mode==='story' && c.data.adapt!==false && s.chapter>=STORY_ADAPT.from && !!STORY_ADAPT.expected[s.chapter] &&
+  const table=c.v6?.curve.adapt ?? STORY_ADAPT;
+  return s.mode==='story' && c.data.adapt!==false && s.chapter>=table.from && !!table.expected[s.chapter] &&
     !(s.run?.practiceStart && s.chapter<=s.run.practiceStart);
 }
 export function adaptOf(c,local) {
   if (!adapting(c)) return 1;
-  const s=c.s, {alpha,cap,expected}=STORY_ADAPT, open=expected[s.chapter];
+  const s=c.s, {alpha,cap,expected}=c.v6?.curve.adapt ?? STORY_ADAPT, open=expected[s.chapter];
   let held=s.towers.reduce((v,t)=>v+t.invested,0)+s.plots.reduce((v,p)=>v+(p.paid??0),0)+s.money;
   for (const q of s.coins) held+=q.value;
   held-=Math.max(0,(c.prepaidIncome??0)-(c.income??0))+(s.run?.granted??0);
@@ -496,7 +502,7 @@ export function startWave(c,called,intro=false) {
   // 3.9.0 봄숲: 2부 grows its burrows by opening slot (the wave data's), so the twin lanes are the dealt heads of the grown slots.
   else if (c.rules?.deal) { const heads=springBoard(c,s.chapter).heads; for (const slot in heads) if (grownAt(slot,s.chapter)) lanes.set(heads[slot],-BURROW_GROWTH.laneOffset); }
   else for (const path of c.mouthIds) if (grownAt(path,s.chapter)) lanes.set(path,-BURROW_GROWTH.laneOffset);
-  c.schedules.set(row,{mouths,ticks:0,leaders,lanes,collectAfter:wave.collectAfter,...(ambush && {ambush})}); w.running.push(row); c.waveById.set(index,row);
+  c.schedules.set(row,{mouths,ticks:0,leaders,lanes,collectAfter:wave.collectAfter,...(ambush && {ambush}),...(c.v6 && {groups})}); hordesStart(c,index,groups); w.running.push(row); c.waveById.set(index,row);
   c.currentChampions=plan;
   w.latest=index; w.latestIndex=local; w.mod=mod; w.surge=lane; w.hpMul=waveHp(c,index)*adapt;
   w.next=w.total===null ? Math.min(MAX_COUNTER,index+1) : local+1<w.total ? index+1 : null; w.nextIn=null; w.nextMod=undefined; w.nextChampions=undefined;
@@ -561,6 +567,7 @@ export function spawner(c) {
     if (!row.spawning) continue;
     if (row.hold) { if (s.phase==='chapterIntro') continue; row.hold=false; }
     const m=c.schedules.get(row), elapsed=m.ticks++*DT, ambush=m.ambush;
+    if (c.v6 && s.hordes?.length) hordesTick(c,row.globalIndex,elapsed,m.groups);
     // v3.1.8 매복: the road's burrow is named AMBUSH.warn s before the burst (the HUD's banner, the view's pulse), and again as it comes out.
     if (ambush && !ambush.fired) {
       if (!ambush.warned && elapsed>=ambush.warnAt-1e-9) {
@@ -580,7 +587,8 @@ export function spawner(c) {
       while (mouth.next<mouth.slots.length && !occupied.has(path) && s.enemies.length<escortLimit) {
         const g=mouth.slots[mouth.next];
         if (g.at>elapsed+1e-9) break;
-        spawn(c,g.enemy,path,row.globalIndex,g.elite,0,0,g.origin,null,g.hpScale,g.plated,g.armor,g.pace,false,g.affix,g.wanted,g.seat);
+        const body=spawn(c,g.enemy,path,row.globalIndex,g.elite,0,0,g.origin,null,g.hpScale,g.plated,g.armor,g.pace,false,g.affix,g.wanted,g.seat);
+        if (g.horde) hordeSpawned(c,row.globalIndex,g.g,body);
         mouth.next++; row.cursor++; row.pendingSpawns--;
         if (c.mouthIds.has(path)) occupied.add(path);
         if (mouth.runner) { c.runnerRelease.set(path,c.burrowTick+g.spacing); break; }

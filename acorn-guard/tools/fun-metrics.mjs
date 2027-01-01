@@ -5,7 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createSim, RULES_VERSION } from '../src/sim/index.js';
+import { createSim, RULES_VERSION } from './rules4.mjs';
 import { createBot } from '../src/sim/bot.js';
 import { BUFF_KEYS, starUps } from '../src/sim/luck.js';
 import { TUNING } from '../src/data/tuning.js';

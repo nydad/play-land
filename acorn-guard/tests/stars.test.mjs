@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { createBot } from '../src/sim/bot.js';
 import { model } from '../src/sim/towers.js';
 import { starPool, starBonus, spinStar } from '../src/sim/luck.js';

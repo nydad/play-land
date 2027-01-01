@@ -16,7 +16,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isMainThread, workerData } from 'node:worker_threads';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from './rules4.mjs';
 import { createBot } from '../src/sim/bot.js';
 import { CAMPAIGNS, orderOf, runOver } from '../src/data/campaigns.js';
 import { dealOf } from '../src/data/spring/layout.js';

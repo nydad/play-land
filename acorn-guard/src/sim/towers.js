@@ -1,5 +1,6 @@
 import { garrisons } from '../data/garrisons.js';
-import { TOWERS, TOWER_ORDER, levelCost, towerRoles } from '../data/towers.js';
+import { TOWERS, TOWER_ORDER } from '../data/towers.js';
+import { priceOf, rolesFor, awakenAt, atStage } from '../data/v6/index.js';
 import { HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, LUCK, HIGH_GROUND, STAR, WARD } from '../data/constants.js';
 import { ENDLESS_PAY } from '../data/endless-pay.js';
 import { expectedDps } from './damage-forecast.js';
@@ -7,7 +8,7 @@ import { stat } from './perks.js';
 import { newId, addMoney, bump, coverage, dist2, walkable, dec, random, reachOf, NOMINAL_REACH, COVERED } from './world.js';
 import { canStar, giveStar, spendCheap, starUps, towerRolls, symbolOf, strengthOf, starPool, starBonus, spinStar } from './luck.js';
 import { starLine, wardWords, wardCard, groundWords } from '../data/text.js';
-import { ABILITIES, AWAKEN_AT, abilityFor, awakenInfo } from '../data/abilities.js';
+import { ABILITIES, abilityFor, awakenInfo } from '../data/abilities.js';
 import { ENEMIES, platedWeight } from '../data/enemies.js';
 import { enemyHp } from './enemies.js';
 import { groupCount, firstGlobal, plannedGroups } from './waves.js';
@@ -18,21 +19,25 @@ import { builtZoneAt, REFUND } from '../data/forest-year.js';
 import { GEAR, gearAt } from '../data/gear.js';
 
 // A fixture's own ability table wins over the shipped one.
-const abilityTable=c=>c.data.ABILITIES ?? ABILITIES;
+const abilityTable=c=>c.data.ABILITIES ?? c.v6?.awaken.table ?? ABILITIES;
+// 6.0.0 (docs/V6.md): prices, role tags and awakening stars by the run's rules (4.0.0's without c.v6).
+export const costOf=(c,family,level)=>priceOf(c.v6,family,level);
+const rolesOf=(c,family,level,key)=>rolesFor(c.v6,family,level,key,level>=4 && key ? TOWERS[family].branches[key].id : null);
 
-export function price(c,t) { return t.level < 5 ? Math.round(levelCost(t.type,t.level+1)*c.discount) : 0; }
+export function price(c,t) { return t.level < 5 ? Math.round(costOf(c,t.type,t.level+1)*c.discount) : 0; }
 // What the next level still costs after the pad payment (0 at Lv5).
 export const due=(c,t)=>Math.max(0,price(c,t)-c.plotById.get(t.plotId).paid);
 // Prices after the fifth use the previous whole-acorn purchase price. 0: no star to buy (below Lv5, or at the cap).
 function starPrice(c,t) {
   const n=starUps(t).length;
   if (t.level!==5 || n>=STAR.saveMax) return 0;
-  let cost=Math.round(levelCost(t.type,5)*STAR.priceMul[Math.min(n,STAR.max-1)]*c.discount);
+  let cost=Math.round(costOf(c,t.type,5)*STAR.priceMul[Math.min(n,STAR.max-1)]*c.discount);
   // 3.2.5 the endless forest prices a star past ★5 by a star's own power, so acorns that follow its growth keep buying; 3.4.0 ×1.09 a star
   // (ENDLESS_PAY.starPrice) now that a kill pays only half the growth after endless wave 31; 3.4.2 ×1.12 again, a star's own damage step, so
   // piling stars on one tower no longer buys more damage per acorn with every star (owner, endless wave 65: four ★30 towers).
   // 3.4.3 a story star past ★STAR.lateFrom steps by STAR.latePrice: piling stars on a few towers no longer outruns the stage.
   const endless=c.s.mode==='endless';
+  if (c.v6) cost=Math.round(cost*atStage(c.v6.curve.starCost,n+1));
   for (let i=STAR.max;i<=n;i++) cost=Math.round(cost*(endless ? ENDLESS_PAY.starPrice : i>=STAR.lateFrom ? STAR.latePrice : STAR.laterPrice));
   return cost;
 }
@@ -81,19 +86,24 @@ const rangeOf=(c,family,range,reach)=>stat(c,family,'range',range??0)*reach;
 // its numbers as `ability` (null before), and the rows that change a plain number (bees, chains, pop radius, heat speed) do it here.
 export function model(c, family, level, key, stars=0, reach=1, ups=undefined, nextSteps=0, bought=0) {
   const f = TOWERS[family], branch = level >= 4 ? f.branches[key] : null;
-  const ab = bought>=AWAKEN_AT[0] ? abilityFor(abilityTable(c), branch?.id, bought) : null;
-  const b = branch ? branch.levels[level-4] : f.levels[level-1];
+  const v6 = c.v6, at = awakenAt(v6);
+  const ab = bought>=at[0] ? abilityFor(abilityTable(c), branch?.id, bought, at) : null;
+  const row = branch ? branch.levels[level-4] : f.levels[level-1], over = v6 && v6.branches[branch?.id ?? family]?.[branch ? level-4 : level-1];
+  const b = over ? { ...row, ...over } : row;
+  // 6.0.0: what this level's damage is worth, what a star adds, and the share of its damage a ground tower may do to flyers (data/v6).
+  const power = v6 ? v6.curve.levelPower[level-1] : 1, rolled = v6 ? v6.curve.starRoll : 1;
+  const air = b.air ?? branch?.air ?? f.air, airShare = v6 && !air ? v6.airShare[branch?.id ?? family] ?? v6.airShare[family] : undefined;
   const get = (key,base) => stat(c,family,key,base);
   const up = starBonus(ups);
-  const growth=STAR.growth**(up.steps+nextSteps);
+  const growth=(v6 ? v6.curve.starGrowth : STAR.growth)**(up.steps+nextSteps);
   // 3.4.0 review: a guard's paid growth grows its rattle, as an attacker's grows its shot (growthKey).
-  const scaledDamage = base => get('dmg',base)*(1+stars*LUCK.starDamage+up.dmg)*(f.kind==='attack' || f.support==='guard' ? growth : 1);
+  const scaledDamage = base => get('dmg',base*power)*(1+stars*LUCK.starDamage+up.dmg*rolled)*(f.kind==='attack' || f.support==='guard' ? growth : 1);
   const beam = b.beam;
   const damage = b.dmg ?? b.sting ?? beam?.base ?? 0;
   return {
-    id: branch?.id ?? null, dtype: branch?.dtype ?? f.dtype, air: branch?.air ?? f.air,
+    id: branch?.id ?? null, dtype: b.dtype ?? branch?.dtype ?? f.dtype, air: air || airShare>0, ...(airShare>0 && { airShare }),
     dmg: scaledDamage(damage),
-    rate: get('rate',b.rate ?? (b.pulse ? 1/b.pulse : beam ? 4 : 0))*(1+up.rate),
+    rate: get('rate',b.rate ?? (b.pulse ? 1/b.pulse : beam ? 4 : 0))*(1+up.rate*rolled),
     range: rangeOf(c,family,b.range,reach)*(1+up.range), minRange: b.minRange ?? 0,
     splash: get('splash',b.splash ?? 0)+(up.blastRadius??0)+(up.fluffRadius??0), knock: b.knock ?? 0, burst: b.burst ? { count: b.burst.count,
       dmg: scaledDamage(b.burst.dmg), splash: get('splash',b.burst.splash) } : null,
@@ -307,8 +317,11 @@ function applySpin(c,t,p,cost,levelUp) {
     effect:result==='refund' ? null : change(result),amount:result==='refund' ? refund : strengthOf(roll)*STAR.bonus[result]};
   // 3.1.5: the star that awakens the tower (★5, ★8) says so on its card.
   if (after.ability && after.ability.tier!==before.ability?.tier) {
-    const info=awakenInfo(t.branchId,receipt.star,abilityTable(c));
+    const info=awakenInfo(t.branchId,receipt.star,abilityTable(c),awakenAt(c.v6));
     receipt.awaken={tier:info.tier,id:info.id,name:info.name,text:info.text};
+    // 6.0.0 G4: an event of its own, so the view and the sound need not wait for the star's reel. first: the run's first awakening.
+    if (c.v6) c.emit('awakening',{towerId:t.id,plotId:p.id,family:t.type,branchId:t.branchId,tier:info.tier,id:info.id,name:info.name,text:info.text,x:t.x,z:t.z,
+      first:!c.s.towers.some(o=>o!==t && towerMemory(c,o).base.ability)});
   }
   pending.push(receipt); c.settleBoard();
   c.emit('starRoll',receipt);
@@ -407,11 +420,11 @@ export function options(c,plotId) {
   // nine cards with the two simplest ones advised.
   const starter=s.mode==='endless' || s.towers.length>=2 ? null : c.data.CHAPTERS[s.chapter-1]?.starter ?? null;
   return TOWER_ORDER.map(family => {
-    const f = TOWERS[family], cost = levelCost(family,1);
+    const f = TOWERS[family], cost = costOf(c,family,1);
     const locked = !s.unlocked.includes(family) || !p?.open;
     // perHundred: Lv1 damage per second per 100 acorns, comparable with towerInfo().next.gainPerHundred.
     const b = model(c,family,1,null,0,plotReach(c,plotId)), dps = panelDps(c,family,b), expected=expectedDps(c,p,family,b);
-    const roles = towerRoles(family);
+    const roles = rolesOf(c,family);
     // lanes (v2.1): the open roads this family reaches from this plot, for the "닿는 길" chips.
     const placement=plotCoverage(c,p,b), lanes=placement.lanes;
     const answers = [...new Set(open.filter(n=>lanes.includes(n.row.pathId) && countersTrait(family,n.trait)).map(n=>n.trait))];
@@ -446,13 +459,13 @@ function buildWhileStopped(c,p) {
   let family=p.selectedFamily;
   if (!family) {
     // Waiting at an empty site with an empty wallet needs no forecast or placement calculations.
-    if (!s.unlocked.some(f=>s.money>=levelCost(f,1))) return;
+    if (!s.unlocked.some(f=>s.money>=costOf(c,f,1))) return;
     family=recommendedBuild(options(c,p.id),s);
   }
-  if (family && s.unlocked.includes(family) && s.money>=levelCost(family,1)) buildTower(c,p,family,true);
+  if (family && s.unlocked.includes(family) && s.money>=costOf(c,family,1)) buildTower(c,p,family,true);
 }
 function buildTower(c,p,family,swappable,refund=0) {
-  const cost=levelCost(family,1);
+  const cost=costOf(c,family,1);
   const tower = { id:newId(c),plotId:p.id,type:family,level:1,stars:0,starUps:[],branch:null,branchId:null,x:p.x,z:p.z,yaw:0,
     targetId:null,fireT:99,beams:[],stunned:0,disabled:0,wakeDwell:0,straw:0,cheered:false,overdrive:0,
     range:0,targetMode:TOWERS[family].target ?? 'first',dmgDealt:0,kills:0,invested:cost,buildT:0 };
@@ -487,7 +500,7 @@ export function padCommand(c,cmd) {
       p.selectedFamily=family; c.s.hero.soldHere=undefined; return;
     }
     const refund=t?.invested ?? 0;
-    if (c.s.money+refund<levelCost(family,1)) return 'money';
+    if (c.s.money+refund<costOf(c,family,1)) return 'money';
     if (t) removeTower(c,p,t,refund);
     buildTower(c,p,family,select || cmd.swappable===true,refund); return;
   }
@@ -568,7 +581,7 @@ function panelDps(c,family,b) {
 }
 export function buildPerHundred(c,plotId,family) {
   const b=model(c,family,1,null,0,plotReach(c,plotId));
-  return per100(expectedDps(c,c.plotById.get(plotId),family,b),levelCost(family,1));
+  return per100(expectedDps(c,c.plotById.get(plotId),family,b),costOf(c,family,1));
 }
 // Chapter-wide threat weights still guide plot coverage and growth priorities.
 const SWARM_WEIGHT=4;
@@ -623,7 +636,7 @@ function fitFor(c,p,family,roads) {
     if (roads.length) {
       const lanes=Object.create(null);
       const w=laneWeights(c,id=>roads.includes(id),lanes);
-      const total=Object.values(w).reduce((a,v)=>a+v,0), r=towerRoles(family);
+      const total=Object.values(w).reduce((a,v)=>a+v,0), r=rolesOf(c,family);
       let score=0;
       for (const [path,tags] of Object.entries(lanes)) for (const [tag,hp] of Object.entries(tags)) {
         const sign=roleSign(r,tag);
@@ -668,11 +681,11 @@ function previewBranch(c,t,key,branch,cost) {
     // Single-target DPS already includes every sting. Only the poison pool repeats per victim.
     dpsTotal=dps+(targets-1)*b.poison*b.poisonMax;
   }
-  const roles=towerRoles(t.type,4,key), base=towerMemory(c,t).base;
+  const roles=rolesOf(c,t.type,4,key), base=towerMemory(c,t).base;
   const before=towerForecast(c,t,base,'now'), total=towerForecast(c,t,b,key);
   // 3.1.5: what the branch awakens at ★5 (the branch card says so before it is picked).
-  const wake=awakenInfo(branch.id,0,abilityTable(c));
-  const row={ key,id:branch.id,name:branch.name,desc:branch.desc,cost,awaken:wake && { name:wake.name,at:wake.next },
+  const wake=awakenInfo(branch.id,0,abilityTable(c),awakenAt(c.v6));
+  const row={ key,id:branch.id,name:branch.name,desc:c.v6?.branches[branch.id]?.desc ?? branch.desc,cost,awaken:wake && { name:wake.name,at:wake.next },
     range,targets,shots,chains:b.chains,beams:b.beam?.beams??0,splash,air:b.air,traps:b.traps,dtype:b.dtype,hunt:b.hunt?.mul ?? null,
     guard:TOWERS[t.type].support==='guard',
     dps,dpsNote,utility,dpsTotal:dpsTotal===null?null:Math.round(dpsTotal*10)/10,
@@ -714,7 +727,7 @@ export function info(c,id) {
     nextPreview = { dps:n.dps,expectedDps:n.expectedDps,desc:n.utility || ('1분 예상 피해 '+Math.round(60*n.expectedDps)) };
     next = upgradeRow(c,t,b,nb,now,n,nextCost);
   }
-  const roles = towerRoles(t.type,t.level,t.branch);
+  const roles = rolesOf(c,t.type,t.level,t.branch);
   const placement=plotCoverage(c,p,b);
   const row = { family:t.type,name:f.name,level:t.level,stars:t.stars,branchId:t.branchId,branchName:t.level>=4?branch.name:null,pendingBranch:t.level===3 && branch ? branch.name : null,...now,
     kind:roles.kind,support:roles.support,strong:roles.strong,weak:roles.weak,perHundred:per100(now.expectedDps,invested),
@@ -744,7 +757,7 @@ function starInfo(c,t,p) {
     starLine:starLine(bonus,rolls.filter(roll=>symbolOf(roll)==='refund').length),
     // 3.1.5 awakening: { id, name, tier (0: not yet), text, next (the star count that unlocks the next tier), nextName, nextText } for a
     // tower with a branch (Lv4+); null before it.
-    awaken:t.branchId ? awakenInfo(t.branchId,ups.length,abilityTable(c)) : null };
+    awaken:t.branchId ? awakenInfo(t.branchId,ups.length,abilityTable(c),awakenAt(c.v6)) : null };
 }
 // What the next level buys: absolute values, gains, and the marginal damage per 100 acorns spent
 // (compare with buildOptions().perHundred of a new Lv1 tower).
@@ -761,7 +774,7 @@ function upgradeRow(c,t,b,nb,now,n,cost) {
 // middle of the lane, then plot order.
 export function firstPlot(c) {
   const s=c.s, open=s.openPaths.map(id=>c.paths.get(id));
-  const families=s.unlocked.filter(f=>TOWERS[f].kind==='attack' && levelCost(f,1)<=s.money);
+  const families=s.unlocked.filter(f=>TOWERS[f].kind==='attack' && costOf(c,f,1)<=s.money);
   return rankOpening(s.plots.filter(p=>p.open && !p.towerId),open,families,
     (p,f)=>plotCoverage(c,p,lv1Reach(c,p,f)));
 }
@@ -770,7 +783,7 @@ export function firstPlot(c) {
 export function skyPlot(c,pathId) {
   const s=c.s, route=c.paths.get(pathId);
   if (!route) return null;
-  const fams=s.unlocked.filter(f=>TOWERS[f].air && TOWERS[f].kind==='attack' && levelCost(f,1)<=s.money);
+  const fams=s.unlocked.filter(f=>TOWERS[f].air && TOWERS[f].kind==='attack' && costOf(c,f,1)<=s.money);
   let best=null, bestLength=0;
   for (const p of s.plots) if (p.open && !p.towerId) for (const f of fams) {
     const anti=c.data.MAP.plots.find(m=>m.id===p.id)?.antiAir ? 1.5 : 1;
@@ -809,7 +822,7 @@ function advise(c, all) {
   if (s.mode==='story' && (s.wave.latestIndex<0 || (s.chapter===1 && s.wave.latestIndex===0))) {
     for (const [id,family] of garrisons[s.chapter-1]?.orders??[]) {
       const p=c.plotById.get(id);
-      if (p?.open && !p.towerId && s.unlocked.includes(family) && levelCost(family,1)<=s.money &&
+      if (p?.open && !p.towerId && s.unlocked.includes(family) && costOf(c,family,1)<=s.money &&
           s.openPaths.some(path=>buildLength(c,p,family,path)>=COVERED)) return id;
     }
   }
@@ -824,7 +837,7 @@ function advise(c, all) {
     const guard=s.towers.filter(t=>t.type!=='trap' && towerCovers(c,t,'E'));
     if (hidden || guard.length<2) {
       const family=hidden?'trap':guard.some(t=>t.type==='cannon')?'sling':'cannon';
-      if (s.money<levelCost(family,1)) return null;
+      if (s.money<costOf(c,family,1)) return null;
       let best=null, score=0;
       for (const p of s.plots) if (p.open && !p.towerId && p.chapter===2 && s.unlocked.includes(family)) {
         const length=buildLength(c,p,family,'E');
@@ -878,7 +891,7 @@ function advise(c, all) {
       if (grow) return grow.plotId;
     }
   }
-  const available = s.unlocked.filter(f=>levelCost(f,1)<=s.money);
+  const available = s.unlocked.filter(f=>costOf(c,f,1)<=s.money);
   if (available.length) {
     let best = null, bestNeed = -1, bestNext = -1, bestTotal = -1, saving=false;
     for (const p of s.plots) if (p.open && !p.towerId) {
@@ -983,7 +996,7 @@ function growthFit(c,t,defenders) {
   if (c.growthCache?.key!==key) c.growthCache={key,rows:new Map()};
   const cached=c.growthCache.rows.get(row);
   if (cached!==undefined) return cached;
-  const r=towerRoles(t.type,Math.max(4,t.level),t.branch);
+  const r=rolesOf(c,t.type,Math.max(4,t.level),t.branch);
   const w=threatWeights(c,t), total=Object.values(w).reduce((a,v)=>a+v,0);
   let rest=0, next=0, tags=0;
   for (const [tag,hp] of Object.entries(w)) rest+=roleSign(r,tag)*hp;
@@ -1015,6 +1028,22 @@ export function forecastNeeds(c, traits=['hidden','flying','swarm','fast']) {
   }
   return needs;
 }
+// 6.0.0 G6: what an open site is worth, for the player to judge: the open roads within the nominal reach of its middle and how many metres of each
+// (`share`: of the longest any open site has of that road), whoever stands there or not. Never which tower to buy.
+//   { id, high, roads:[{ pathId, length, share }] } longest first; null for a closed or unknown site.
+export function siteCover(c,plotId) {
+  const s=c.s, p=c.plotById.get(plotId);
+  if (!p?.open) return null;
+  const roads=[];
+  for (const pathId of s.openPaths) {
+    const length=c.coverage.get(plotId).get(pathId);
+    if (length<COVERED) continue;
+    let most=0;
+    for (const q of s.plots) if (q.open) most=Math.max(most,c.coverage.get(q.id).get(pathId));
+    roads.push({pathId,length,share:length/most});
+  }
+  return {id:plotId,high:!!p.high,roads:roads.sort((a,b)=>b.length-a.length || (a.pathId<b.pathId ? -1 : 1))};
+}
 export function prepareCoverage(c) {
   c.coverage = new Map();
   for (const p of c.data.MAP.plots) {
@@ -1027,7 +1056,7 @@ export function prepareCoverage(c) {
 // ask whether a road already has an answer of its own: a tower by the stem where the roads have merged faces every
 // road's animals at once and does not stand in for any one road's.
 export function coversThreat(c,t,pathId,trait,own=false) {
-  const b=towerMemory(c,t).base, roles=towerRoles(t.type,t.level,t.branch);
+  const b=towerMemory(c,t).base, roles=rolesOf(c,t.type,t.level,t.branch);
   const strong=b.rate>0 && roles.strong.includes(trait);
   const air=b.air && b.rate>0 && !roles.weak.includes('flying');
   if (!(trait==='flying' ? air : strong)) return false;

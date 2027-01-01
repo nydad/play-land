@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { Worker } from 'node:worker_threads';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { createBot } from '../src/sim/bot.js';
 import { navigator } from '../src/sim/bot-nav.js';
 import { waveSpec, groupCount } from '../src/sim/waves.js';

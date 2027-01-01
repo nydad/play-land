@@ -4,7 +4,7 @@
 // It reports the crates dropped and the bars' breaks.
 import { parentPort, workerData } from 'node:worker_threads';
 import { readFileSync } from 'node:fs';
-import { createSim } from '../../src/sim/index.js';
+import { createSim } from '../../tools/rules4.mjs';
 import { DT, ENDLESS } from '../../src/data/constants.js';
 import { driver } from './endless-driver.mjs';
 

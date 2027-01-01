@@ -30,13 +30,16 @@ export const CARRIED_BUFFS = BUFF_KEYS.filter(key => key !== 'cheap');
 // wave bonuses and stage gifts follow the purchases in this particular replay.
 function collectWave(c,wave,receipts,ceiling) {
   const s=c.s, w=s.wave, rate=stat(c,'eco','coinValue',1);
+  // 6.0.0: a flagged board may be paid a share of everything its waves schedule instead of 4.0.0's recorded kills (data/v6/curve.js rehearse).
+  const share=c.v6?.curve.rehearse ?? null;
   const available={...receipts};
   let purse=0;
   for (const g of wave.groups) {
     const type=g.enemy, key=type+(g.elite?'*':'');
-    const count=Math.min(available[key]??0,groupCount(c,g,w.mod,s.chapter,w.surge));
+    const sent=groupCount(c,g,w.mod,s.chapter,w.surge);
+    const count=share===null ? Math.min(available[key]??0,sent) : Math.round(sent*share);
     if (!count) continue;
-    available[key]-=count;
+    if (share===null) available[key]-=count;
     const exact=count*baseBounty(c,type,w.latest,g.elite,rate)*PRACTICE.lift+(c.coinCarry[type]??0);
     const whole=Math.floor(exact+1e-9);
     purse+=whole; c.coinCarry[type]=Math.max(0,exact-whole);
@@ -49,8 +52,8 @@ function collectWave(c,wave,receipts,ceiling) {
   earnMoney(c,collected+bonus);
 }
 
-function planSites(s) {
-  const orders=garrisons.slice(0,s.chapter).flatMap(stage=>stage.orders)
+function planSites(s,v6) {
+  const orders=(v6?.curve.garrisons ?? garrisons).slice(0,s.chapter).flatMap(stage=>stage.orders)
     .filter(([,type])=>s.unlocked.includes(type));
   const open=new Map(s.plots.filter(p=>p.open).map(p=>[p.id,p]));
   // Reserve authored seats first so an alternate map can fill missing IDs without
@@ -95,9 +98,9 @@ function rehearse(c,stage,skill) {
   const s=c.s;
   s.run.practiceStart=stage;
   while (s.chapter<stage) {
-    const seats=planSites(s), waves=c.data.WAVES[s.chapter-1];
+    const seats=planSites(s,c.v6), waves=c.data.WAVES[s.chapter-1];
     const openingIncome=c.income??0;
-    const ceiling=c.data.jackpots===false ? openingIncome+(noJackpotIncome[s.chapter-1]??Infinity) : Infinity;
+    const ceiling=c.data.jackpots===false && (c.v6?.curve.rehearse ?? null)===null ? openingIncome+(noJackpotIncome[s.chapter-1]??Infinity) : Infinity;
     for (let i=0;i<waves.length;i++) {
       if (i || s.chapter>1) startWave(c,false);
       // 3.3.0: the wave as it was played (its surge lane is the shuffled layout's, sim/roads.js).

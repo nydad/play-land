@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {practiceSim} from '../src/game/practice.js';
-import {createSim} from '../src/sim/index.js';
+import {practiceSim} from '../tools/rules4.mjs';
+import {createSim} from '../tools/rules4.mjs';
 // Playtest 3.0.6: "초소 지어지는거 제한같은거 없도록". A site opens with the clearing that holds it and then takes any
 // tower; nothing counts per stage or per family.
 const OPEN_BY_STAGE=[12,19,21,23,23,23,23,23];

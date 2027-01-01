@@ -1,5 +1,5 @@
 import { stageDigest } from './stage-digest.mjs';
-import { practiceSim } from '../src/game/practice.js';
+import { practiceSim } from './rules4.mjs';
 import { roadHealth } from '../src/sim/waves.js';
 import { validFrontShare } from '../src/data/waves.js';
 import { SNAPSHOTS, measurements, TARGETS, campaignMinutes, fullCampaignMinutes, lazyPass, carryPass, pressureLow, densityPass, barnPass, durationPass, mustClear, goodClearsOk, goodBarnOk, lateSummary, SPIKE_STAGE } from './targets.mjs';

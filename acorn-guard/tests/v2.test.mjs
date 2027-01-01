@@ -2,7 +2,7 @@
 // ground-only lightning, tank and swarm matchups, lane-aware advice, endless replay and practice boards.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { createBot } from '../src/sim/bot.js';
 import { MAP } from '../src/data/map.js';
 import { WAVES } from '../src/data/waves.js';
@@ -20,7 +20,7 @@ import { deaths } from '../src/sim/economy.js';
 import { refresh, perkCatalog } from '../src/sim/perks.js';
 import { retrySeed } from '../src/sim/checkpoint.js';
 import { skyPlot } from '../src/sim/towers.js';
-import { practiceSim } from '../src/game/practice.js';
+import { practiceSim } from '../tools/rules4.mjs';
 import { recommendedBuild } from '../src/ui/counters.js';
 import { airCoverage, scheduledCount } from '../tools/balance.mjs';
 

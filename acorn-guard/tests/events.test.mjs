@@ -2,7 +2,7 @@
 // toad and the pouch leaving the run's stream as it was, the stage-2 card paid once a run, and s.event living only while a squirrel waits.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { nextChapter, startWave, firstGlobal, waveSpec, groupCount } from '../src/sim/waves.js';
 import { applyForest, headScale } from '../src/sim/forest.js';
 import { walkable } from '../src/sim/world.js';

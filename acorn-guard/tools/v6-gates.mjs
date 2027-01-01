@@ -1,0 +1,213 @@
+// 6.0.0 the gates of the new rules (docs/V6.md): the scripted people of tools/v6-players.mjs play NEW story runs and the directive's numbers are read off them.
+//   node tools/v6-gates.mjs --only=careful --seed0=1            one gate (about a minute on 2 workers)
+//   node tools/v6-gates.mjs                                     all of them, one after the other
+//   --only=a,b      gates: careless two mono careful boards cards late load
+//   --seed0=N       the first seed of the block (default 1). 1-8999 are for tuning; 9000 and up are the fresh seeds of a final report: never tune on them
+//   --runs=N        runs (careless, careful) or runs per row (two, mono, boards, cards, late) instead of the gate's own number
+//   --workers=N     worker threads (default 2; AG_WORKERS too)
+//   --cards=a,b     only these cards in the cards gate (the whole list of 33 takes several minutes)
+//   --campaign=spring, --v4 (the same people on 4.0.0's rules), --tables=/abs/file.mjs (its default export is laid over the rule set: try a table without
+//   editing it), --json=/abs/out.json (every run's row)
+// "Clears" counts retries of the lost wave (as the game offers them): 1 a stage for the careless, 2 for everyone else.
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { createSim } from '../src/sim/index.js';
+import { practiceSim } from '../src/game/practice.js';
+import { routes } from '../src/sim/world.js';
+import { ENEMIES } from '../src/data/enemies.js';
+import { TOWER_ORDER } from '../src/data/towers.js';
+import { V6 } from '../src/data/v6/index.js';
+import { horde } from '../src/data/v6/waves.js';
+import { createPlayer } from './v6-players.mjs';
+
+const SETTINGS = { manualUpgrade: true, nearTowers: true, holdIntro: true, autoBuild: false };
+// One run: { kind, seed, last, retries, plan?, from? (a practice board), card? (owned from the start), randomCards?, campaign?, v4?, tables? }.
+async function play(job) {
+  const over = job.tables ? (await import(pathToFileURL(job.tables).href)).default : null;
+  const options = { ...SETTINGS, seed: job.seed, campaign: job.campaign ?? 'winter', v6: !job.v4, skill: 'good', data: over && !job.v4 ? { V6: over } : null };
+  let sim = job.from > 1 ? practiceSim(job.from, options) : createSim(options);
+  if (job.card) {
+    const save = structuredClone(sim.save());
+    for (const cp of Object.values(save.checkpoints)) if (cp) cp.perks.owned = [{ id: job.card, stacks: 1 }];
+    sim = createSim({ ...options, save });
+  }
+  const s = sim.state, who = createPlayer(sim, job), length = routes(sim.map), stages = [];
+  const row = { kind: job.kind, seed: job.seed, label: job.label, stages, firstAwaken: null, firstCard: null, cleared: (job.from ?? 1) - 1 };
+  let st = null, clock = 0;
+  const open = () => { st = { stage: s.chapter, lost: 0, lostAt: [], ordinary: 0, boss: 0, reach: {}, sweep: 0, t0: clock, minutes: 0 }; stages.push(st); };
+  open();
+  for (let i = 0; i < 60000; i++) {
+    if (s.phase === 'lost') {
+      st.lost++; st.lostAt.push(s.wave.latestIndex + 1);
+      if (st.lost > job.retries) { st.fail = true; break; }
+      sim.cmd({ type: 'retry', from: 'wave' });
+    }
+    if (s.phase === 'chapterClear' || s.phase === 'victory') {
+      st.minutes = +((clock - st.t0) / 60).toFixed(2); st.barn = Math.round(s.barn.hp); st.towers = s.towers.length; st.families = new Set(s.towers.map(t => t.type)).size;
+      st.board = s.towers.map(t => t.type + t.level + (t.branch ?? '') + (t.starUps.length ? '*' + t.starUps.length : '')).join(' '); st.money = s.money;
+      row.cleared = s.chapter;
+      if (s.chapter >= job.last || s.phase === 'victory' || s.run.waitFor) break;
+      while (s.phase === 'perk' || s.phase === 'chapterClear') { who.tick(0.1); if (s.phase === 'chapterIntro') break; }
+      open(); continue;
+    }
+    who.tick(0.1);
+    const steps = sim.step(0.1); clock += steps / 60;
+    st.sweep = Math.max(st.sweep, sim.sweepBest);
+    const wave = s.wave.latestIndex + 1;
+    if (i % 3 === 0) for (const e of s.enemies) if (!e.boss && e.type !== 'toad') { const f = e.d / (length.get(e.pathId)?.length ?? 100); if (f > (st.reach[wave] ?? 0)) st.reach[wave] = +f.toFixed(2); }
+    for (const e of sim.drainEvents()) {
+      if (e.type === 'leak') st[ENEMIES[e.enemy].boss ? 'boss' : 'ordinary'] += e.bite;
+      else if (e.type === 'starRoll' && e.awaken) row.firstAwaken ??= { stage: s.chapter, wave, t: Math.round(clock) };
+      else if (e.type === 'perkOffer') row.firstCard ??= { stage: s.chapter, wave, t: Math.round(clock) };
+      else if (e.type === 'build') st.builds = (st.builds ?? 0) + 1;
+    }
+  }
+  if (!st.minutes) st.minutes = +((clock - st.t0) / 60).toFixed(2);
+  row.families = [...new Set(s.towers.map(t => t.type))]; row.picks = [...s.stats.picks];
+  return row;
+}
+// Sim work per tick: a 250-animal horde on a stage 4 board against 4.0.0's own busiest second (stage 8's finale on its practice board).
+async function load(job) {
+  const field = job.heavy ? { V6: { ...V6, overlay: { winter: { 4: { 1: { replace: ['N', 'E', 'W', 'S'].map((p, i) => horde(i % 2 ? 'ant' : 'mouse', p, 63, { span: 1.2, delay: 3, hpScale: 400 })) } } }, spring: {} } } } : null;
+  const sim = practiceSim(job.heavy ? 4 : 8, { ...SETTINGS, seed: job.seed, skill: 'good', v6: !!job.heavy, data: field }), s = sim.state, who = createPlayer(sim, { seed: job.seed });
+  sim.cmd({ type: 'skipIntro' });
+  const rows = [];
+  for (let i = 0; i < (job.heavy ? 600 : 3000) && s.phase !== 'lost'; i++) {
+    who.tick(0.1);
+    const t = performance.now(); sim.step(0.1); rows.push([s.enemies.length, (performance.now() - t) / 6]); sim.drainEvents();
+  }
+  const most = Math.max(...rows.slice(50).map(r => r[0])), busy = rows.slice(50).filter(r => r[0] >= most * 0.85).map(r => r[1]).sort((a, b) => a - b);
+  return { kind: 'load', heavy: !!job.heavy, seed: job.seed, animals: most, ms: busy[Math.floor(busy.length / 2)] };
+}
+
+if (!isMainThread) {
+  parentPort.on('message', async job => { try { parentPort.postMessage({ i: job.i, row: await (job.load ? load(job) : play(job)) }); } catch (error) { parentPort.postMessage({ i: job.i, error: error.stack }); } });
+} else {
+  const opts = Object.fromEntries(process.argv.slice(2).map(a => { const [k, ...v] = a.replace(/^--/, '').split('='); return [k, v.length ? v.join('=') : true]; }));
+  const workers = Math.max(1, Number(opts.workers ?? process.env.AG_WORKERS ?? 2)), seed0 = Number(opts.seed0 ?? 1), N = Number(opts.runs) || 0;
+  const common = { campaign: opts.campaign ?? 'winter', ...(opts.v4 && { v4: true }), ...(opts.tables && { tables: opts.tables }) };
+  async function batch(jobs) {
+    const rows = new Array(jobs.length); let next = 0, left = jobs.length;
+    await new Promise((resolve, reject) => {
+      for (let w = 0; w < Math.min(workers, jobs.length); w++) {
+        const worker = new Worker(new URL(import.meta.url), { workerData });
+        const feed = () => next < jobs.length ? worker.postMessage({ ...common, ...jobs[next], i: next++ }) : worker.terminate();
+        worker.on('message', m => { if (m.error) { reject(Error(m.error)); return; } rows[m.i] = m.row; feed(); if (!--left) resolve(); });
+        worker.on('error', reject); feed();
+      }
+    });
+    return rows;
+  }
+  const seeds = n => Array.from({ length: n }, (_, i) => seed0 + i), median = list => { const v = [...list].sort((a, b) => a - b); return v.length ? v[Math.floor((v.length - 1) / 2)] : NaN; };
+  const pct = (n, of) => of ? Math.round(100 * n / of) + '%' : '-', say = (ok, text) => { console.log((ok === null ? '  info  ' : ok ? '  PASS  ' : '  FAIL  ') + text); if (ok === false) process.exitCode = 1; };
+  const failed = rows => rows.filter(r => r.stages.at(-1).fail).map(r => r.stages.at(-1).stage + '-' + r.stages.at(-1).lostAt.at(-1)).join(' ');
+  const everything = {};
+  // A fixed sample of boards for a block of seeds (an lcg of its own, so a block always means the same boards).
+  const picker = seed => { let r = (Math.imul(seed, 2654435761) ^ 0x6a09) >>> 0; const f = () => (r = (Math.imul(r, 1664525) + 1013904223) >>> 0) / 4294967296; for (let i = 0; i < 6; i++) f(); return f; };
+  function perStage(rows) {
+    for (let st = 1; st <= 20; st++) {
+      const all = rows.flatMap(r => r.stages.filter(x => x.stage === st)), won = all.filter(x => !x.fail);
+      if (!all.length) continue;
+      const loss = all.reduce((n, x) => n + x.ordinary, 0), boss = all.reduce((n, x) => n + x.boss, 0), reach = all.map(x => median([3, 4, 5, 6].filter(w => x.reach[w]).map(w => x.reach[w]))).filter(Number.isFinite);
+      say(null, `stage ${st}: ${won.length}/${all.length} clear, lost waves ${all.reduce((n, x) => n + x.lost, 0)}, barn median ${median(won.map(x => x.barn))}, ordinary share of loss ${pct(loss, loss + boss)}`+
+        ` (${(loss / all.length).toFixed(1)} a run), furthest animal w3-6 ${Math.round(100 * median(reach))}%, sweep ${median(all.map(x => x.sweep))} (max ${Math.max(...all.map(x => x.sweep))}), `+
+        `${median(all.map(x => x.minutes))} min, towers ${median(won.map(x => x.towers))}, families ${median(won.map(x => x.families))}, purse left ${median(won.map(x => x.money))}`);
+    }
+  }
+  const GATES = {
+    async careless() {
+      const rows = await batch(seeds(N || 30).map(seed => ({ kind: 'careless', seed, last: 3, retries: 1 })));
+      const one = rows.filter(r => r.cleared >= 1).length, clean = rows.filter(r => r.stages[0].lost === 0).length, three = rows.filter(r => r.cleared >= 3).length, n = rows.length;
+      say(one / n >= 0.6 && one / n <= 0.85, `careless clears stage 1: ${pct(one, n)} (want 60-85%; ${pct(clean, n)} without a retry)`);
+      say(three / n <= 0.25, `careless clears stages 1-3: ${pct(three, n)} (want at most 25%)`);
+      say(null, 'fell at: ' + failed(rows)); perStage(rows); return rows;
+    },
+    async two() {
+      const pairs = ['sling:B+cannon:A', 'sling:B+cannon:B', 'mirror:B+cannon:A', 'hive:A+cannon:A', 'dandelion:A+trap:B', 'hive:B+mirror:B'], jobs = [];
+      for (const label of pairs) for (const seed of seeds(N || 4)) jobs.push({ kind: 'careful', seed, label, last: 3, retries: 2, plan: { families: label.split('+'), maxTowers: 2, once: true } });
+      const rows = await batch(jobs), n = rows.length, by2 = rows.filter(r => r.cleared < 2).length, by3 = rows.filter(r => r.cleared < 3).length;
+      say(by3 / n >= 0.9, `two towers for ever fall by stage 3: ${pct(by3, n)} (want at least 90%), by stage 2: ${pct(by2, n)}`);
+      for (const label of pairs) say(null, `${label}: cleared ${rows.filter(r => r.label === label).map(r => r.cleared).join(' ')}`);
+      return rows;
+    },
+    async mono() {
+      const jobs = [];
+      for (const f of TOWER_ORDER) for (const b of ['A', 'B']) for (const seed of seeds(N || 2)) jobs.push({ kind: 'careful', seed, label: f + ':' + b, last: 3, retries: 2, plan: { families: [f + ':' + b] } });
+      const rows = await batch(jobs), held = rows.filter(r => r.cleared >= 3);
+      say(held.length === 0, `single families that clear stage 3: ${held.length}/${rows.length} (want none) ${[...new Set(held.map(r => r.label))].join(' ')}`);
+      for (const label of new Set(rows.map(r => r.label))) say(null, `${label}: cleared ${rows.filter(r => r.label === label).map(r => r.cleared).join(' ')}`);
+      return rows;
+    },
+    async careful() {
+      const rows = await batch(seeds(N || 20).map(seed => ({ kind: 'careful', seed, last: 5, retries: 2 }))), n = rows.length;
+      const won = rows.filter(r => r.cleared >= 5), clears = rows.flatMap(r => r.stages.filter(x => !x.fail)), barn = median(clears.map(x => x.barn));
+      say(won.length / n >= 0.8, `careful clears stages 1-5: ${pct(won.length, n)} (want at least 80%)`);
+      say(barn >= 35 && barn <= 85, `careful median barn at a clear: ${barn} (want 35-85)`);
+      const late = rows.flatMap(r => r.stages.filter(x => x.stage >= 2)), loss = late.reduce((a, x) => a + x.ordinary, 0), all = loss + late.reduce((a, x) => a + x.boss, 0);
+      const cost = loss / Math.max(1, late.length);
+      say(cost >= 10 && cost <= 30, `ordinary animals cost ${cost.toFixed(1)} barn a stage over stages 2-5 (want 10-30), ${pct(loss, all)} of all loss`);
+      const reach = median(rows.flatMap(r => r.stages.flatMap(x => [3, 4, 5, 6].filter(w => x.reach[w]).map(w => x.reach[w]))));
+      say(reach >= 0.65 && reach <= 0.85, `front animal of waves 3-6, median: ${Math.round(100 * reach)}% of the road (want 65-85%)`);
+      const sweep = st => median(rows.flatMap(r => r.stages.filter(x => x.stage === st).map(x => x.sweep)));
+      say(sweep(1) >= 20, `largest sweep in stage 1, median: ${sweep(1)} (want 20)`); say(sweep(4) >= 40, `largest sweep in stage 4, median: ${sweep(4)} (want 40)`);
+      const woke = median(rows.map(r => r.firstAwaken ? (r.firstAwaken.stage - 1) * 6 + r.firstAwaken.wave : 999)), at = median(rows.map(r => r.firstAwaken?.t ?? 99999));
+      say(woke <= 6, `first awakening, median: wave ${woke} of the run at ${at === 99999 ? '-' : (at / 60).toFixed(1) + ' min'} (want by stage 1 wave 6)`);
+      const card = median(rows.map(r => r.firstCard ? (r.firstCard.stage - 1) * 6 + r.firstCard.wave : 999));
+      say(card < 3, `first card offer, median: after wave ${card} (want before wave 3)`);
+      const minutes = median(clears.map(x => x.minutes)); say(minutes >= 3 && minutes <= 5, `minutes a stage, median: ${minutes} (want 3-5)`);
+      say(null, 'fell at: ' + failed(rows)); perStage(rows); return rows;
+    },
+    async boards() {
+      const jobs = [], f = picker(seed0), boards = new Map();
+      while (boards.size < 24) {
+        const pool = [...TOWER_ORDER], fams = [];
+        while (fams.length < 4) fams.push(pool.splice(Math.floor(f() * pool.length), 1)[0]);
+        const key = fams.sort((a, b) => TOWER_ORDER.indexOf(a) - TOWER_ORDER.indexOf(b)).join('+');
+        if (!boards.has(key)) boards.set(key, fams);
+      }
+      // No branch letters: the player grows each family the way the board asks for.
+      for (const [label, families] of boards) for (const seed of seeds(N || 1)) jobs.push({ kind: 'careful', seed, label, last: 4, retries: 2, plan: { families } });
+      const rows = await batch(jobs), wins = [...boards.keys()].filter(b => { const r = rows.filter(x => x.label === b); return r.filter(x => x.cleared >= 4).length * 2 >= r.length; });
+      const inAll = wins.length ? TOWER_ORDER.filter(t => wins.every(b => b.split('+').includes(t))) : [];
+      say(wins.length >= 8, `4-family boards that clear stage 4: ${wins.length} of ${boards.size} (want at least 8)`); say(inAll.length === 0, `families in every winner: ${inAll.join(' ') || 'none'} (want none)`);
+      for (const t of TOWER_ORDER) { const mine = [...boards.keys()].filter(b => b.split('+').includes(t)); say(null, `${t}: ${mine.filter(b => wins.includes(b)).length}/${mine.length} of its boards win`); }
+      say(null, 'winners: ' + wins.join('  ')); return rows;
+    },
+    async cards() {
+      // Every card alone, owned from the first second, on the same seeds; the run then picks at random, so the card is the only steady difference.
+      const list = (opts.v4 ? createSim({ v6: false }) : createSim()).cards, jobs = [], ids = [...list.values()].filter(c => !c.keystone && !c.fallback && c.id !== 'acornBag' && (!opts.cards || opts.cards.split(',').includes(c.id))).map(c => c.id);
+      for (const card of ids) for (const seed of seeds(N || 3)) jobs.push({ kind: 'careful', randomCards: true, seed, card, label: card, last: 4, retries: 1 });
+      const rows = await batch(jobs), score = r => r.stages.filter(x => !x.fail).length * 25, total = new Map(ids.map(id => [id, rows.filter(r => r.label === id).reduce((n, r, _, l) => n + score(r) / l.length, 0)]));
+      const order = [...total].sort((a, b) => b[1] - a[1]), lift = order[0][1] - order.at(-1)[1];
+      say(lift < 15, `best card over the worst: ${lift.toFixed(0)} points of stages 1-4 cleared (want under 15; ${N || 3} seeds a card, one seed-stage is ${(25 / (N || 3)).toFixed(0)} points: confirm a fail with --runs=10)`);
+      say(null, order.map(([id, v]) => id + ' ' + v.toFixed(0)).join('  ')); return rows;
+    },
+    async late() {
+      // A fair board: the practice board of the stage (what a run holds by then), one stage, two retries. 2부 has no practice boards in 4.0.0: there the run goes on from stage 1.
+      const spring = common.campaign === 'spring', stages = spring ? [16] : [6, 8, 10, 12, 14, 16, 18, 20], jobs = [];
+      for (const st of stages) for (const seed of seeds(N || (spring ? 4 : 3))) jobs.push({ kind: 'careful', seed, label: 'stage ' + st, from: spring ? 1 : st, last: st, retries: 2 });
+      const rows = await batch(jobs);
+      if (spring) { say(rows.some(r => r.cleared >= 16), `spring runs from stage 1: cleared up to ${rows.map(r => r.cleared).join(' ')}`); perStage(rows); return rows; }
+      for (const st of stages) {
+        const mine = rows.filter(r => r.label === 'stage ' + st), won = mine.filter(r => r.cleared >= st), free = won.filter(r => r.stages[0].barn === 100 && !r.stages[0].lost).length;
+        say(won.length > 0 && free < mine.length, `stage ${st}: ${won.length}/${mine.length} clear, barn ${won.map(r => r.stages[0].barn).join(' ') || '-'}, lost waves ${mine.map(r => r.stages[0].lost).join(' ')}${free === mine.length ? ' (a free ride)' : ''}`);
+      }
+      return rows;
+    },
+    async load() {
+      const rows = await batch([1, 2].flatMap(seed => [{ load: true, seed }, { load: true, heavy: true, seed }])), ms = heavy => median(rows.filter(r => r.heavy === heavy).map(r => r.ms)), animals = heavy => Math.max(...rows.filter(r => r.heavy === heavy).map(r => r.animals));
+      say(ms(true) <= ms(false) * 1.3, `sim work per tick: ${ms(true).toFixed(3)} ms with ${animals(true)} animals against ${ms(false).toFixed(3)} ms in 4.0.0's stage 8 (${animals(false)} animals): x${(ms(true) / ms(false)).toFixed(2)} (want at most 1.3)`);
+      return rows;
+    },
+  };
+  const names = opts.only ? String(opts.only).split(',') : Object.keys(GATES);
+  for (const name of names) if (!GATES[name]) throw Error('gates: ' + Object.keys(GATES).join(' '));
+  for (const name of names) {
+    const t = Date.now();
+    console.log(`${name} (${common.campaign}, ${opts.v4 ? "4.0.0's rules" : '6.0.0 rules'}${opts.tables ? ' + ' + opts.tables : ''}, seeds from ${seed0})`);
+    everything[name] = await GATES[name]();
+    console.log(`  ${((Date.now() - t) / 1000).toFixed(0)} s`);
+  }
+  if (opts.json) writeFileSync(opts.json, JSON.stringify(everything));
+}

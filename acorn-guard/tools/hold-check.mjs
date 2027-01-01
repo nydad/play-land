@@ -15,7 +15,7 @@
 import { isMainThread, workerData } from 'node:worker_threads';
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { practiceSim } from '../src/game/practice.js';
+import { practiceSim } from './rules4.mjs';
 import { createBot } from '../src/sim/bot.js';
 import { STORY_STAGES } from '../src/data/late.js';
 import { boardOptions } from './stage-check.mjs';

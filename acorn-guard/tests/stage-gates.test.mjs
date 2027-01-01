@@ -39,8 +39,6 @@ export const ALLOWED = [
   ['src/data/winter.js', 'if (stage <= SNOW.holdTo) return SNOW.hold;'],
   // SKILL_CHAPTER: stage (log aim, §3.6)
   ['src/sim/bot.js', 'const aim=s.chapter>=SKILL_CHAPTER.ult && s.hero.ultReady ? s.hero.logPreview : null;'],
-  // STORY_ADAPT.from: off in spring (a spring save carries no adapt)
-  ['src/sim/checkpoint.js', 'need(adapt===undefined || (cp.mode===\'story\' && cp.chapter>=STORY_ADAPT.from && num(adapt) && adapt>=1 && adapt<=STORY_ADAPT.cap));'],
   // SKILL_CHAPTER: stage (restore ult)
   ['src/sim/checkpoint.js', 'const ult=s.chapter>=SKILL_CHAPTER.ult ? cp.hero.ult : 0;'],
   // SKILL_CHAPTER: stage
@@ -61,8 +59,6 @@ export const ALLOWED = [
   ['src/sim/events.js', 'if (stage < E.from || !row) return null;'],
   // ROAD_SHUFFLE.from: stage
   ['src/sim/roads.js', 'if (!wave || mode !== \'story\' || chapter < ROAD_SHUFFLE.from || namesRoad(wave.tip)) return wave;'],
-  // STORY_ADAPT.from: off (c.data.adapt === false)
-  ['src/sim/waves.js', 'return s.mode===\'story\' && c.data.adapt!==false && s.chapter>=STORY_ADAPT.from && !!STORY_ADAPT.expected[s.chapter] &&'],
   // SKILL_CHAPTER: stage
   ['src/ui/boss-hud.js', 'return [look.title,body+(chapter>=SKILL_CHAPTER.rally ? \' · 응원 나팔은 모두 깨워요\' : \'\')];'],
   // roadLine, ROAD_SHUFFLE.from: stage (as roads.js:47)

@@ -6,12 +6,13 @@ import { WAVES } from '../data/waves.js';
 import { CHAPTERS } from '../data/chapters.js';
 import { PERKS } from '../data/perks.js';
 import { TUNING } from '../data/tuning.js';
+import { V6, tablesOf, priceOf } from '../data/v6/index.js';
 import { endlessStage } from '../data/late.js';
 import { DT, HERO, HONEY, DIFFICULTY, ENDLESS, WAVE, PERK_RULE, SKILL_CHAPTER, RALLY, ADMIN } from '../data/constants.js';
 import { initWorld, dec, clone, enemyMemory, towerMemory, shotMemory, coinMemory, addMoney } from './world.js';
 import { refresh, levels, pick, openPerks, xpNext, perkCatalog, ownedEffects } from './perks.js';
 import { capture, rememberCards, settleBoard, restore, readSave, validRunId, MAX_COUNTER, RULES_VERSION } from './checkpoint.js';
-import { prepareCoverage, padCommand, pads, wake, moveHero, auras, reconcilePrices, recommend, info, towerTag, buildPerHundred, options, towerNeeds } from './towers.js';
+import { prepareCoverage, padCommand, pads, wake, moveHero, auras, reconcilePrices, recommend, info, towerTag, buildPerHundred, options, towerNeeds, siteCover } from './towers.js';
 import { act, projectiles, traps, dots, startUlt, finishCast, startHoney, honeyPools, honeyCooldown, autoRally, rallyCooldown, previewLog, logs } from './combat.js';
 import { fieldsTick } from './awaken.js';
 import { deaths, leaks, coins, crates, crateInterval, catchToads } from './economy.js';
@@ -188,9 +189,11 @@ function seedFor(seed) {
 // manualUpgrade (v2, a play setting, not saved): standing on a pad no longer pours acorns into the
 // tower; the `upgrade` command buys the next level or paid star in one go.
 // nearTowers (v2.1.1, a play setting, not saved): the hero is at a plot when standing beside it (towers.js plotAt).
+// v6 (6.0.0): a NEW story run of either campaign plays the new rules (data/v6, docs/V6.md) and says so in the saved record (s.run.v6 === true); false
+// starts one of 4.0.0's. A save plays by its own record whatever the caller passes, and the endless forest never has the flag.
 // difficulty (v2.1, the start screen's choice): a DIFFICULTY key, anything else plays 'normal'. An easy run
 // counts as a helped one (assisted), as a run lowered to easy by the difficulty command does.
-export function createSim({seed=1,runId,mode='story',campaign='winter',difficulty:level='normal',practice=false,save=null,data=null,manualUpgrade=false,holdIntro=false,nearTowers=false,autoBuild=false}={}, preparePractice) {
+export function createSim({seed=1,runId,mode='story',campaign='winter',difficulty:level='normal',practice=false,save=null,data=null,manualUpgrade=false,holdIntro=false,nearTowers=false,autoBuild=false,v6=true}={}, preparePractice) {
   if (runId!==undefined && !validRunId(runId)) throw Error('badSave');
   // 3.4.0: the endless forest plays on its own board (data/endless-forest.js), so the board is picked before a save is read: by the save's own mode
   // (game/save.js hands no mode in), else by `mode`. A test's injected map wins.
@@ -202,10 +205,14 @@ export function createSim({seed=1,runId,mode='story',campaign='winter',difficult
   const stages=data?.CHAPTERS?.length, winter=stages && stages!==CAMPAIGNS.winter.final ? Object.freeze({...CAMPAIGNS.winter,stages,built:stages,final:stages}) : CAMPAIGNS.winter;
   const rules=spring ? CAMPAIGNS.spring : winter;
   const board=runMode==='endless' && !data?.MAP ? ENDLESS_MAP : MAP;
-  const tables=spring ? {...CAMPAIGNS.spring.data,MAP:SPRING_MAPS[orderOf(save ? save.run?.seed : seedFor(seed))],PERKS,...data} :
-    {MAP:board,WAVES,CHAPTERS,PERKS,TUNING,...data};
+  // 6.0.0: the flagged run reads the campaign's tables with the v6 curves laid over them (the same objects while those are neutral). A test or a tool
+  // may hand in parts of the rule set as data.V6.
+  const ruled=runMode!=='endless' && (save ? save.run?.v6===true : v6===true), rules6=ruled ? (data?.V6 ? {...V6,...data.V6} : V6) : null;
+  const laid=rules6 ? tablesOf(rules6,spring ? 'spring' : 'winter',spring ? CAMPAIGNS.spring.data : CAMPAIGNS.winter.data) : null;
+  const tables=spring ? {...CAMPAIGNS.spring.data,MAP:SPRING_MAPS[orderOf(save ? save.run?.seed : seedFor(seed))],PERKS,...laid,...data} :
+    {MAP:board,WAVES,CHAPTERS,PERKS,TUNING,...laid,...data};
   const c={
-    data:tables,rules,events:[],cp:{wave:null,chapter:null},acc:0,tick:0,chapterTick:0,
+    data:tables,rules,v6:rules6,events:[],cp:{wave:null,chapter:null},acc:0,tick:0,chapterTick:0,
     mx:0,mz:0,heroCooldown:0,rng:seedFor(seed),nextId:1,revision:0,commands:0,resistSeen:{},seen:new Set(),cast:null,savedOffer:null,padId:null,deaths:[],
     feverGrace:0,rain:null,skippedCountdown:0,replayCountdown:false,manualUpgrade:!!manualUpgrade,holdIntro:!!holdIntro,nearTowers:!!nearTowers,autoBuild,
     towerMem:towerMemory,shotMem:shotMemory,coinMem:coinMemory,mob:enemyMemory,schedules:new WeakMap(),
@@ -228,7 +235,7 @@ export function createSim({seed=1,runId,mode='story',campaign='winter',difficult
   const map=c.data.MAP,[x,z]=map.heroStart;
   const s=c.s={
     gen:0,t:0,run:{...(runId !== undefined && {id:runId}),seed:c.rng,startDifficulty:difficulty,difficulty,
-      assisted:DIFFICULTY[difficulty].rank<DIFFICULTY.normal.rank,practice:!!practice,retries:0,seenElite:false,...(spring && {campaign:'spring'})},
+      assisted:DIFFICULTY[difficulty].rank<DIFFICULTY.normal.rank,practice:!!practice,retries:0,seenElite:false,...(spring && {campaign:'spring'}),...(ruled && {v6:true})},
     mode:endless?'endless':'story',difficulty,chapter:endless?endlessStage(c.data.CHAPTERS.length):1,phase:'chapterIntro',phaseT:WAVE.intro,suspended:null,wave:null,
     money:endless?ENDLESS.money:(c.data.CHAPTERS[0].startMoney??WAVE.openingMoney),barn:{x:map.barn.x,z:map.barn.z,hp,maxHp:hp,hitT:null},
     hero:{x,z,yaw:0,speed:0,moving:false,level:1,xp:0,xpNext:xpNext(c,1),ult:0,ultReady:false,casting:0,throwT:99,
@@ -276,6 +283,15 @@ export function createSim({seed=1,runId,mode='story',campaign='winter',difficult
     get openRegions() { return c.openRegions ?? (c.rules.deal ? springRegions(map,s.chapter) : null); },
     // 3.8.0: the campaign's rules this run plays by (data/campaigns.js; read-only: CAMPAIGNS.winter in 1부 and endless).
     get rules() { return c.rules; },
+    // 6.0.0 (docs/V6.md): the rule set of a flagged run (null on 4.0.0's), the live card catalog (id -> card), what a level of a family costs here,
+    // whether the game still points at sites and towers for the player (G6: until the second tower stands), what an open site reaches, whoever stands
+    // there, and the largest sweep of the run so far on this page.
+    get v6() { return c.v6; },
+    get cards() { return c.cards; },
+    priceOf:(family,level)=>priceOf(c.v6,family,level),
+    get guided() { return !c.v6 || s.towers.length<2; },
+    siteCover:id=>siteCover(c,id),
+    get sweepBest() { return c.sweep?.best ?? 0; },
     save() { return clone({v:1,rules:RULES_VERSION,run:s.run,checkpoints:c.cp}); },
     setMove(x,z) {
       if (!Number.isFinite(x)||!Number.isFinite(z)) { c.mx=c.mz=0; return; }

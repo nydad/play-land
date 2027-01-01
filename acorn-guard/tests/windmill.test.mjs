@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { startWave, waveSpec, seatsOf } from '../src/sim/waves.js';
 import { visitOf } from '../src/sim/visitors.js';
 import { resinSpots, brookSpots, flowerSpots } from '../src/sim/zones.js';

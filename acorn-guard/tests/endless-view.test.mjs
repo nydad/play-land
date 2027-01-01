@@ -11,7 +11,7 @@ import { MAP } from '../src/data/map.js';
 import { ENDLESS, DT } from '../src/data/constants.js';
 import { ENDLESS_MAP, ENDLESS_BOUNDS, CLEARINGS, GROVES, forestLayout, groveOn } from '../src/data/endless-forest.js';
 import { routes as routesOf } from '../src/sim/world.js';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { Terrain, lanePixels, LANE_FRAME } from '../src/view/terrain.js';
 import { ForestView, SHUT, TIMES, dugBy } from '../src/view/forest.js';
 import { CameraFollow } from '../src/view/camera.js';

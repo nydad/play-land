@@ -19,7 +19,7 @@
 //     with and without the ability (ABILITIES {} through createSim's data), per role scenario; support branches through a mortar
 //     beside them. The report prints the ability's own gain (on / off at the same stars) and the second tier over the first.
 import { pathToFileURL } from 'node:url';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from './rules4.mjs';
 import { MAP } from '../src/data/map.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { TUNING } from '../src/data/tuning.js';

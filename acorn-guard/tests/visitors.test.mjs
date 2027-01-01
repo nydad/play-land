@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { MAP } from '../src/data/map.js';
 import { WAVES } from '../src/data/waves.js';
 import { CHAPTERS } from '../src/data/chapters.js';
@@ -29,7 +29,7 @@ import { auras, towerMemory } from '../src/sim/towers.js';
 import { visitOf } from '../src/sim/visitors.js';
 import { boardAt, resetForest } from '../src/sim/forest.js';
 import { firstGlobal, preview, scheduledGroups, waveCount, waveSpec } from '../src/sim/waves.js';
-import { practiceSim } from '../src/game/practice.js';
+import { practiceSim } from '../tools/rules4.mjs';
 import { checkVisitors, checkGuestText, checkDigSpots } from '../tools/validate-data.mjs';
 import { forest } from '../src/sim/_fixtures/forest.js';
 import { TOWER_ORDER } from '../src/data/towers.js';

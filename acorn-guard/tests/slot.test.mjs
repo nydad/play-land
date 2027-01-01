@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { createBot } from '../src/sim/bot.js';
-import { CARRIED_BUFFS, practiceSim } from '../src/game/practice.js';
+import { CARRIED_BUFFS, practiceSim } from '../tools/rules4.mjs';
 import { practiceBuffs } from '../src/data/practice-kills.js';
 import { CRATE, DT, ENDLESS, LUCK, PAD, SKILL_CHAPTER, SLOT, STAR } from '../src/data/constants.js';
 import { TOWER_ORDER, TOWERS, levelCost } from '../src/data/towers.js';

@@ -5,8 +5,8 @@ import { TOWERS } from '../src/data/towers.js';
 import { MAP } from '../src/data/map.js';
 import { mapBackground } from '../src/ui/minimap-background.js';
 import { routes, roadLegs, coverage, measurePlacement, reachOf } from '../src/sim/world.js';
-import { practiceSim } from '../src/game/practice.js';
-import { createSim } from '../src/sim/index.js';
+import { practiceSim } from '../tools/rules4.mjs';
+import { createSim } from '../tools/rules4.mjs';
 import { forest } from '../src/sim/_fixtures/forest.js';
 import { reachLine } from '../src/ui/tray.js';
 

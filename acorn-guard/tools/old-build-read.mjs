@@ -24,9 +24,9 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from './rules4.mjs';
 import { createBot } from '../src/sim/bot.js';
-import { practiceSim } from '../src/game/practice.js';
+import { practiceSim } from './rules4.mjs';
 import { ENDLESS } from '../src/data/constants.js';
 import { runOver } from '../src/data/campaigns.js';
 

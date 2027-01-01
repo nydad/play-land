@@ -18,6 +18,7 @@ import { growing, resetForest, springBoard, springGroups } from './forest.js';
 import { strengthAt } from '../data/campaigns.js';
 import { ENDLESS_PAY } from '../data/endless-pay.js';
 import { milestoneAt } from './hunt.js';
+import { hordesReset } from './horde.js';
 
 // 9 (v1.2): hero stage and honey cooldown, previewed champions, per-chapter fever, new bites and level data.
 // 10 (v2.0): surge modifier, retries re-roll luck, overlap call premium, lane-identity waves and retuned data.
@@ -246,7 +247,8 @@ function validateCheckpoint(c,cp,sites) {
     const {called,bonus,adapt}=cp.waveStart;
     need(w.next!==null && typeof called==='boolean' && whole(bonus));
     // 3.4.3: the acorn factor the wave first met (sim/waves.js startWave), only on a story stage that adapts.
-    need(adapt===undefined || (cp.mode==='story' && cp.chapter>=STORY_ADAPT.from && num(adapt) && adapt>=1 && adapt<=STORY_ADAPT.cap));
+    const table=c.v6?.curve.adapt ?? STORY_ADAPT;
+    need(adapt===undefined || (cp.mode==='story' && num(adapt) && adapt>=1 && (c.v6 || (cp.chapter>=table.from && adapt<=table.cap))));
     const skippedBonus=earlyBonus(w,cp.skippedCountdown);
     // An overlap call (v2) may pay COIN.overlapMul× the countdown bonus.
     const maxBonus=Math.floor(earlyBonus(w,w.next===first?buildTime:countdown)*COIN.overlapMul);
@@ -380,6 +382,7 @@ function growBoard(cp) {
   const rows=new Map(cp.plots.map(p=>[p.id,p]));
   cp.plots=ENDLESS_MAP.plots.map(({id})=>rows.get(id) ?? {id,towerId:null,paid:0,payCarry:0});
 }
+const points6=cp=>[cp.wave,cp.chapter].every(p=>!p || p.mode==='story');
 export function readSave(c,save) {
   try {
     json({v:save.v,rules:save.rules,run:save.run,checkpoints:save.checkpoints},new Set());
@@ -430,6 +433,8 @@ export function readSave(c,save) {
     // 3.8.0 봄숲 (data/campaigns.js): a run of 2부 says so (run.campaign), and plays on the board of its seed (createSim chose it). A 2부 save past
     // the stages this version contains is a later update's (newerSave: game/save.js keeps it and the title waits with it). run.waitFor: the
     // stage the cleared run waits for, one past its clear.
+    // 6.0.0: the new rules' flag is true or absent, and only a story run has it.
+    need(r.v6===undefined || (r.v6===true && points6(cp)));
     need(r.campaign===undefined || r.campaign==='spring');
     need((r.campaign==='spring')===!!c.rules?.deal);
     if (r.campaign==='spring') {
@@ -524,7 +529,7 @@ export function restore(c,cp,reason,from) {
   // 4.0.0 풍차 언덕: the 2부 board's wave, found from the saved open heads (the saved stage is the state's by now).
   if (c.rules?.deal) c.springWave=boardWaveOf(c,cp) || 1;
   s.enemies.length=s.bosses.length=s.projectiles.length=s.coins.length=s.crates.length=s.towers.length=s.pools.length=s.logs.length=s.traps.length=0;
-  c.fields.length=0;
+  c.fields.length=0; hordesReset(c);
   // No cone survives a restore, so cast ids restart and a replay matches a fresh load.
   c.ultLedger=c.prevUltLedger=null; c.castSeq=0;
   const opening=cp.wave.latestIndex===-1 && (s.mode==='endless' || s.chapter===1);

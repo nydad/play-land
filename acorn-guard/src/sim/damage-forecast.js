@@ -6,7 +6,7 @@ import { enemyHp, leaderPace, wormCut } from './enemies.js';
 import { omenFx } from './omen.js';
 import { stat } from './perks.js';
 import { towerMemory } from './towers.js';
-import { matchupOf, preyMul } from './roles.js';
+import { matchupOf, preyMul, softening } from './roles.js';
 import { dist2, sampleRoute } from './world.js';
 import { firstGlobal, scheduledGroups, waveSpec } from './waves.js';
 import { liveBoard, movingBoard } from './forest.js';
@@ -160,7 +160,8 @@ function damage(c,b,e,amount,dot=false) {
   // family (bodiesAt's flag and share).
   const guest=e.type==='waterDeer' ? (e.held ? 1 : rolling.guard) : e.type==='treeFrog' ? rolling.take+(1-rolling.take)*e.mixed : 1;
   // 3.6.0: and the endless forest's leader marks (sim/hunt.js markBonus), as the hit itself counts them.
-  const raw=amount*matchupOf(e,type)*prey*guest*(roll?table.rolling:1)*(curled?rolling.curlGuard:1)*(1+b.melt+
+  const soft=c.v6?.match, match=matchupOf(e,type,soft), share=softening(soft,match,prey)*(b.airShare!==undefined && e.flying ? b.airShare : 1);
+  const raw=amount*match*share*prey*guest*(roll?table.rolling:1)*(curled?rolling.curlGuard:1)*(1+b.melt+
     (e.group.animal.boss?(c.special.bossHunter??0)*PERK_RULE.bossHunter+markBonus(c.s):0));
   const armor=e.armor*(1-b.armorPierce)*table.armor;
   // 3.5.0 지렁이: a direct hit of wormCut or more only cuts it in two (sim/enemies.js splitWorm): a tower that one-shots it needs 1+2+4

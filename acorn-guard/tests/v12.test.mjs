@@ -1,7 +1,7 @@
 // v1.2 regression tests: CONTRACT §20 items 1–20 and the §20.D design-review decisions.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSim, ownedEffects, threatsOf, matchup, stageFor } from '../src/sim/index.js';
+import { createSim, ownedEffects, threatsOf, matchup, stageFor } from '../tools/rules4.mjs';
 import { createBot } from '../src/sim/bot.js';
 import { MAP } from '../src/data/map.js';
 import { BURROW_GROWTH, growthEscorts } from '../src/data/burrows.js';
@@ -20,7 +20,7 @@ import { deaths, leaks } from '../src/sim/economy.js';
 import { killFever } from '../src/sim/luck.js';
 import { refresh, perkCatalog } from '../src/sim/perks.js';
 import { forest } from '../src/sim/_fixtures/forest.js';
-import { practiceSim } from '../src/game/practice.js';
+import { practiceSim } from '../tools/rules4.mjs';
 
 const near=(a,b,eps=1e-7)=>assert.ok(Math.abs(a-b)<eps,a+' ≠ '+b);
 const ticksFor=seconds=>Math.ceil(seconds/DT-1e-9);

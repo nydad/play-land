@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { createBot } from '../src/sim/bot.js';
 
 const VIEWPORTS = [[390, 844], [360, 780], [320, 568], [375, 667], [568, 320], [740, 360], [768, 1024], [1280, 720]];

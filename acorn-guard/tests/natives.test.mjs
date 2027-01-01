@@ -20,7 +20,7 @@ import { spawn, moveEnemies, abilities, reveal } from '../src/sim/enemies.js';
 import { hit, payload, act, honeyPools } from '../src/sim/combat.js';
 import { refresh } from '../src/sim/perks.js';
 import { towerMemory } from '../src/sim/towers.js';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { phases } from '../src/sim/phase.js';
 
 const ones = Array(CHAPTERS.length).fill(1);

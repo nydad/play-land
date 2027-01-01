@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { spawn } from '../src/sim/enemies.js';
 import { hit, payload, finishCast } from '../src/sim/combat.js';
 import { deaths } from '../src/sim/economy.js';

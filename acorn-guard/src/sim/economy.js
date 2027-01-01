@@ -13,6 +13,7 @@ import { onKill, lethalVenom } from './awaken.js';
 import { BUFF_KEYS, addBuff, buffRoom, killFever, rollSlot, slotRule, startFever } from './luck.js';
 import { markBonus, marking } from './hunt.js';
 import { strengthOf } from '../data/campaigns.js';
+import { hordeLost, sweepKills } from './horde.js';
 
 export function drop(c,x,z,amount,goldChance,loot=false,lucky=false,height=0.25) {
   if (amount<=0) return 0;
@@ -29,7 +30,7 @@ export function drop(c,x,z,amount,goldChance,loot=false,lucky=false,height=0.25)
   c.emit('coinSpawn',{ids,x,z,value}); return value;
 }
 export function clearBonus(c,index) {
-  return Math.floor((COIN.waveBase+COIN.waveStep*Math.min(index,ENDLESS.maxRewardIndex))*stat(c,'eco','waveBonus',1)+1e-9);
+  return Math.floor((COIN.waveBase+COIN.waveStep*Math.min(index,ENDLESS.maxRewardIndex))*(c.v6?.curve.clearBonus ?? 1)*stat(c,'eco','waveBonus',1)+1e-9);
 }
 const multiKillTicks=Math.round(WAVE.multiKillTime/DT);
 function recordKills(c,count,x,z) {
@@ -65,6 +66,7 @@ export function deaths(c) {
     const e=c.deaths[i], m=c.mob.get(e), a=ENEMIES[e.type];
     if (m.dead) continue;
     removeEnemy(c,e);
+    if (m.horde) hordeLost(c,e,m,true);
     // v3.1.7 a frost fox's look-alike pays nothing and is no kill: it only vanishes (no random draw, no stats, no fever).
     if (e.decoy) { c.emit('kill',{id:e.id,enemy:e.type,x:e.x,y:e.y,z:e.z,elite:false,boss:false,decoy:true,value:0,by:m.lastBy,towerId:null}); continue; }
     const mod=c.waveById.get(e.wave).mod;
@@ -137,7 +139,7 @@ export function deaths(c) {
     combo(c);
   }
   c.deaths.length=0;
-  if (count) recordKills(c,count,x,z);
+  if (count) { recordKills(c,count,x,z); if (c.v6) sweepKills(c,count,x,z); }
   return count;
 }
 function combo(c) {
@@ -204,6 +206,12 @@ function wantedPayout(c,e) {
 // 3.6.0 (the measurement: a leaking bear ended an endless run outright, however full the barn): in the endless forest the bear that reaches the
 // barn bites ENDLESS_PAY.bearBite and the run goes on unless that empties the barn. The story keeps its rule: the bear reaches the barn, the stage is lost.
 const endlessBear=(s,e)=>e.type==='bear' && s.mode==='endless';
+// 6.0.0 (data/v6/threat.js bossBite): a leader at the door bites by the health it has left; 1 on 4.0.0's rules.
+function bossBiteShare(c,e) {
+  const row=c.v6?.threat.bossBite;
+  return row && e.boss ? row.min+(1-row.min)*Math.min(1,Math.max(0,e.hp/e.maxHp))**row.power : 1;
+}
+const bearBites=(c,e)=>e.type==='bear' ? c.v6?.threat.bossBite?.bear : undefined;
 export function leaks(c) {
   const s=c.s;
   let fatalBoss=null,keep=0;
@@ -211,7 +219,9 @@ export function leaks(c) {
     if (e.hp<=0) continue;
     // 3.6.0 a slick golden toad's walk ends where it turns home (sim/enemies.js spawn, m.home), before the trunk to the barn.
     if (!fatalBoss && (s.barn.hp>0 || e.type==='bear') && e.d>=(e.slick ? c.mob.get(e).home : c.paths.get(e.pathId).length)) {
+      const mob=c.mob.get(e);
       removeEnemy(c,e);
+      if (mob.horde) hordeLost(c,e,mob,false);
       // v3.1.7 a look-alike has no bite: it reaches the door and is gone.
       if (e.decoy) { c.emit('decoyGone',{id:e.id,x:e.x,z:e.z}); continue; }
       // 3.6.0 a slick golden toad the hero did not catch hops home from where it turned: no bite, no leak counted (as the old toad's bite 0).
@@ -219,7 +229,7 @@ export function leaks(c) {
       // Crowned elites bite harder. 3.5.0 오소리: one that dug through (guests.guestMove) breaks out under the barn and bites `breach`, with the
       // stage's bite rules below on top; its leak says so (`breach`: the view sends no runner across the yard, the UI tells the first one).
       // 3.6.0 끝없는 숲의 곰: in the endless forest the bear bites ENDLESS_PAY.bearBite (its species bites nothing: in the story it ends the run).
-      const baseBite=e.breach ? ENEMIES.badger.ability.breach : endlessBear(s,e) ? ENDLESS_PAY.bearBite :
+      const baseBite=e.breach ? ENEMIES.badger.ability.breach : endlessBear(s,e) ? ENDLESS_PAY.bearBite : bearBites(c,e) ??
         c.data.CHAPTERS?.[s.chapter-1]?.barnBites?.[e.type] ?? ENEMIES[e.type].bite;
       // 3.5.0 review: the breakout is said here, where it bites (guests.guestMove): a badger felled in its breakout tick is a kill, not a breach.
       if (e.breach) c.emit('breach',{id:e.id,x:e.x,z:e.z,pathId:e.pathId});
@@ -227,7 +237,7 @@ export function leaks(c) {
       // v3.1.9 the late stages' bites (late.js LATE.bite): what a leaked animal and a leaked leader cost there.
       const winter=s.mode==='story' && (c.rules?.late ?? true) && isLate(s.chapter) ? (e.boss ? LATE.bite.leader[e.type] ?? 1 : LATE.bite.animal) : 1;
       // 3.5.0 지렁이: a piece bites its share of the worm (deaths: it pays its share too).
-      const bite=baseBite*(e.elite?WAVE.eliteBite:1)*(e.boss ? 1 : omenFx(c,e.wave)?.bite ?? 1)*winter*(c.barnDamage??1)*(e.gen ? 0.5**e.gen : 1);
+      const bite=baseBite*bossBiteShare(c,e)*(e.elite?WAVE.eliteBite:1)*(e.boss ? 1 : omenFx(c,e.wave)?.bite ?? 1)*winter*(c.barnDamage??1)*(e.gen ? 0.5**e.gen : 1);
       if (bite || e.boss) { bump(s.stats,'leaks'); bump(s.stats.chapterStats,'leaks'); }
       if (bite) {
         const before=s.barn.hp;
@@ -238,7 +248,7 @@ export function leaks(c) {
         if (before>=WAVE.barnLow && s.barn.hp<WAVE.barnLow) c.emit('barnLow',{hp:s.barn.hp});
       }
       if (e.boss) {
-        if ((e.type==='bear' && !endlessBear(s,e)) || s.barn.hp===0) fatalBoss={id:e.id,type:e.type,bite};
+        if ((e.type==='bear' && !endlessBear(s,e) && bearBites(c,e)===undefined) || s.barn.hp===0) fatalBoss={id:e.id,type:e.type,bite};
         else c.emit('bossLeak',{id:e.id,enemy:e.type,bite,lost:false});
       }
     } else s.enemies[keep++]=e;

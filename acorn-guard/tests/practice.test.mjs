@@ -2,7 +2,7 @@ import { practiceBuffs } from '../src/data/practice-kills.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CARRIED_BUFFS, PRACTICE, noJackpotIncome, practiceSim } from '../src/game/practice.js';
+import { CARRIED_BUFFS, PRACTICE, noJackpotIncome, practiceSim } from '../tools/rules4.mjs';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { PERKS } from '../src/data/perks.js';
 import { MAP } from '../src/data/map.js';
@@ -10,7 +10,7 @@ import { TOWERS, levelCost } from '../src/data/towers.js';
 import { TUNING } from '../src/data/tuning.js';
 import { AUTHORED_STAGES, STORY_STAGES } from '../src/data/late.js';
 import { WAVES } from '../src/data/waves.js';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { createBot } from '../src/sim/bot.js';
 import { COIN, DT, ENDLESS, SLOT, WAVE, retryGiftOf } from '../src/data/constants.js';
 

@@ -8,7 +8,7 @@ import { AFFIXES } from '../data/omens.js';
 import { TIERS, ENEMIES, frostResistOf } from '../data/enemies.js';
 import { newId, bump, random, dist2, position, dec, mix } from './world.js';
 import { stat } from './perks.js';
-import { matchupOf, huntable, preyMul } from './roles.js';
+import { matchupOf, huntable, preyMul, softening } from './roles.js';
 import { abState, tickTimed, vitalShot, vitalLine, addEmber, addFire, spreadPoison, pierceLine, giantTrap, mineAgain, iceSheet, extraBeams, seedPuff, seedShower, bellCheer, hasteOf } from './awaken.js';
 import { ringStopped, chime } from './ward.js';
 import { markBonus } from './hunt.js';
@@ -71,6 +71,7 @@ export function towerPayload(c,t,b,roll=true) {
   if (b.id==='sniper' || t.type==='trap') p.mark=(c.special.mark??0)*R.mark;
   // 3.4.0 the dandelion's puff bursts in the air (areaHit) and seednet's grounds a bird `ground` s (hit); other payloads keep their shape.
   if (b.airBurst) { p.airBurst=true; p.ground=b.ground; }
+  if (b.airShare!==undefined) p.airShare=b.airShare;   // 6.0.0 data/v6/branches.js AIR_SHARE
   // 3.1.5 awakening: only the rows that ride on the payload set a field (a plain payload keeps its shape).
   const ab=b.ability;
   if (ab!==null) {
@@ -182,10 +183,10 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   // Fourth round: branch specials hunt their prey (`hunt: { mul, tags }`).
   // v3.0.7 sting / flip: shredded armour (a flipped animal counts as all gone) also eases the armoured penalty.
   const cut=e.bare>0 ? 1 : e.armor>0 ? Math.min(1,m.pool.shred*m.pool.stacks/e.armor) : 0;
-  const penalty=MATCHUP.armored[p.dtype]??1, eased=cut>0 && penalty<1 && huntable(e,ARMORED) ? (penalty+(1-penalty)*cut)/penalty : 1;
+  const soft=c.v6?.match, penalty=(soft ? soft.rows : MATCHUP).armored?.[p.dtype]??1, eased=cut>0 && penalty<1 && huntable(e,ARMORED) ? (penalty+(1-penalty)*cut)/penalty : 1;
   // 3.5.0: a 고라니 running free and a 청개구리 hit by the family it wears take a share of the hit (sim/guests.js), so it prints as a resisted hit;
   // neither share is low enough for the resist notice (STATUS.resistNote): no single family is bad against them.
-  const prey=preyMul(e,p.hunt), affinity=(e.rolling?table.rolling:1)*matchupOf(e,p.dtype)*eased*(m.guest ? guardMul(e,m,p) : 1)*
+  const prey=preyMul(e,p.hunt), match=matchupOf(e,p.dtype,soft), affinity=(e.rolling?table.rolling:1)*match*eased*softening(soft,match,prey)*(p.airShare!==undefined && e.flying ? p.airShare : 1)*(m.guest ? guardMul(e,m,p) : 1)*
     (e.type==='salamander' && p.family==='fountain' ? WASHED : 1);
   // v3.1.7: the ant king's ants and a curled hedgehog king take a share of every hit (enemies.guardOf).
   // v3.1.8 방벽: a steel-ringed elite takes AFFIXES.barrier.take of its first AFFIXES.barrier.hits hits (a venom tick is not a hit).

@@ -5,7 +5,7 @@
 // 3.6.0: a leader takes that rise to the power ENDLESS_PAY.leaderRise (½), the animals the whole of it (tests/endless-leaders.test.mjs has the rest).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { baseBounty } from '../src/sim/economy.js';
 import { endlessGrowth, endlessPay, endlessRise, enemyHp, waveHp } from '../src/sim/enemies.js';
 import { omenFx } from '../src/sim/omen.js';

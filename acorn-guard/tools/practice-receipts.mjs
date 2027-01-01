@@ -14,7 +14,7 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { STORY_STAGES, STAGE_WAVES } from '../src/data/late.js';
 import { WAVES } from '../src/data/waves.js';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from './rules4.mjs';
 import { createBot } from '../src/sim/bot.js';
 import { CARRIED_BUFFS, allowanceOf } from '../src/game/practice.js';
 import { bump, decide, runJobs, serveJobs } from './fun-metrics.mjs';

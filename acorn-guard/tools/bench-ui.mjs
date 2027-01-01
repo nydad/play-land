@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 const root = process.argv[2] ? pathToFileURL(resolve(process.argv[2]) + '/').href : new URL('../', import.meta.url).href;
 const { practiceSim } = await import(root + 'src/game/practice.js');
 const { createSim } = await import(root + 'src/sim/index.js');
-const save = practiceSim(5, {seed: 17}).save();
+const save = practiceSim(5, {seed: 17, v6: false}).save();
 const cp = save.checkpoints.wave;
 for (const tower of cp.towers.slice(0, 4)) Object.assign(tower, {level: 3, branch: null, branchId: null});
 const sim = createSim({save}), state = sim.state, towers = state.towers.slice(0, 9);

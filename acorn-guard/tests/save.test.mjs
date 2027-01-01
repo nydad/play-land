@@ -6,10 +6,10 @@ import { COIN, CRATE, DT, ENDLESS, PAD, SLOT, WAVE } from '../src/data/constants
 import { TOWERS } from '../src/data/towers.js';
 import { growthKey, GROWTH_KEYS } from '../src/sim/towers.js';
 import { TUNING } from '../src/data/tuning.js';
-import { practiceSim } from '../src/game/practice.js';
+import { practiceSim } from '../tools/rules4.mjs';
 import { createSaveStore } from '../src/game/save.js';
 import { earlyBonus } from '../src/sim/waves.js';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { capture } from '../src/sim/checkpoint.js';
 import { makeMvpBook, receivedRecord, recordLink, records, remember, runRecord } from '../src/ui/share.js';
 import { ENDLESS_PAY } from '../src/data/endless-pay.js';

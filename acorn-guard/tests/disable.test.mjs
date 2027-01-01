@@ -265,7 +265,7 @@ test('warnings: a stun circle is a filled disc and ring in the boss colour, a bu
 // ---- 3.1.2 review fixes: the minimap marks, the roar toast ----
 import { register } from 'node:module';
 import { stunBoss, stunLine } from '../src/ui/boss-hud.js';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 
 // ui/world.js pulls in a stylesheet (pointers.css) through the bundler; Node reads it as an empty module.
 register('data:text/javascript,' + encodeURIComponent(`export async function load(url, context, next) {

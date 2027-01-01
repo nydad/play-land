@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { forest, group } from '../src/sim/_fixtures/forest.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { DT, HERO, PAD } from '../src/data/constants.js';

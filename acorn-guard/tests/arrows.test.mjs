@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { roadGuide } from '../src/view/framing.js';
 
 // Playtest 3.0.0: the ground arrows guide a stage's briefing, build time and first wave, then stay hidden.

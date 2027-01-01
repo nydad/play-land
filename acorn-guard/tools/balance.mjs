@@ -3,7 +3,7 @@ import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { pathToFileURL } from 'node:url';
-import { createSim, RULES_VERSION } from '../src/sim/index.js';
+import { createSim, RULES_VERSION } from './rules4.mjs';
 import { createBot } from '../src/sim/bot.js';
 import { heroAtStage, xpNext } from '../src/sim/perks.js';
 import { TUNING } from '../src/data/tuning.js';

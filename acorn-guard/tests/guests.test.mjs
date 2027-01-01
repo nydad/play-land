@@ -4,7 +4,7 @@
 // 청개구리 are tested in tests/visitors.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { MAP } from '../src/data/map.js';
 import { WAVES } from '../src/data/waves.js';
 import { CHAPTERS } from '../src/data/chapters.js';
@@ -26,7 +26,7 @@ import { refresh } from '../src/sim/perks.js';
 import { auras, model } from '../src/sim/towers.js';
 import { forest } from '../src/sim/_fixtures/forest.js';
 import { createBot } from '../src/sim/bot.js';
-import { practiceSim } from '../src/game/practice.js';
+import { practiceSim } from '../tools/rules4.mjs';
 
 const ones = Array(CHAPTERS.length).fill(1);
 // A one-forest arena on the production map (tests/visitors.test.mjs's): flat tuning, so a measured number is the rule's own.

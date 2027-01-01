@@ -114,6 +114,8 @@ export function stat(c, target, key, base) {
   const m = c.mods[target]?.[key], all = TOWER_ORDER.includes(target) ? c.mods.all[key] : null;
   return base * (1 + (m?.pct ?? 0) + (all?.pct ?? 0)) + (m?.add ?? 0) + (all?.add ?? 0);
 }
+// 6.0.0 G5: a rule card did something on the field: who (its id), where and how wide, and to or from which tower (docs/V6.md).
+export const cardEffect = (c, card, { x, z, r = 0, towerId = null, ...more } = {}) => c.emit('cardEffect', { card, x, z, r, towerId, ...more });
 export function refresh(c) {
   c.mods = Object.create(null);
   for (const key of [...TOWER_ORDER, 'all', 'eco', 'heroStat']) c.mods[key] = Object.create(null);
@@ -202,6 +204,15 @@ function drawCards(c) {
     let roll = mix(seed,index,SUPPLY.saltKeystone+guaranteed) * rows.reduce((sum, a) => sum + a.weight, 0), j = 0;
     while (j+1 < rows.length && (roll -= rows[j].weight) >= 0) j++;
     take(pool.indexOf(rows[j]));
+  }
+  // 6.0.0 G5: a new run's hand may promise a card about a family on the board (data/v6/cards.js CARD_RULE.ownFamily), drawn by weight like the rest.
+  if (c.v6?.cardRule.ownFamily) {
+    const own = pool.filter(row => row.p.tags.some(tag => c.s.towers.some(t => t.type === tag)));
+    if (own.length) {
+      let roll = random(c) * own.reduce((sum, a) => sum + a.weight, 0), j = 0;
+      while (j+1 < own.length && (roll -= own[j].weight) >= 0) j++;
+      take(pool.indexOf(own[j]));
+    }
   }
   while (pool.length && cards.length < R.cards) {
     let roll = random(c) * pool.reduce((sum, a) => sum + a.weight, 0);

@@ -11,7 +11,7 @@ import { TUNING } from '../src/data/tuning.js';
 import { TOAD, WAVE, PERK_RULE } from '../src/data/constants.js';
 import { SURPRISE_FROM } from '../src/data/omens.js';
 import { STORY_STAGES } from '../src/data/late.js';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 
 test('3.8.0 the winter campaign holds the live 1부 tables, not copies', () => {
   const { data } = CAMPAIGNS.winter;

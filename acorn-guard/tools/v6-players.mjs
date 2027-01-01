@@ -1,0 +1,195 @@
+// 6.0.0 the scripted people of the gates (tools/v6-gates.mjs, docs/V6.md). Both see only what the screen shows (the wave forecast, the cards' and panels' own
+// numbers, what walks on the field now), decide at a person's pace, walk where they go with the game's own speed and carry their acorns home by foot.
+//   careful   a good player (about 3 + 2 × stage towers, levels before more of the same): looks every 0.5-1.1 s and acts 0.25-0.6 s later; weighs about eight choices (a new tower on a site, the next level, a star)
+//             by the panel's forecast with a ±20% misjudgement, likes an unanswered threat answered and a mixed board, saves up for a good buy, wakes
+//             stopped towers, fetches crates and acorn heaps when the front is calm, drops honey on leaders and crowds, throws the log, picks cards that
+//             fit the towers it owns.
+//   careless  a lazy one: looks every 1.5-4 s, builds whatever card on whatever site is near, presses upgrade on whatever tower it stands by, takes
+//             any branch and any card, leaves many acorns lying, uses a skill now and then, never thinks about the forecast.
+// Limits (`plan`): families [id or 'id:A'], sites [id], maxTowers, once (one tower of each family). A family without a branch letter lets the player choose.
+import { navigator } from '../src/sim/bot-nav.js';
+import { routes } from '../src/sim/world.js';
+import { HERO, HONEY, SKILL_CHAPTER } from '../src/data/constants.js';
+import { TOWERS } from '../src/data/towers.js';
+
+const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const BESIDE = 1.55;
+// How much more a good player wants the next level than its own number says: the branch and the last step are what the whole climb is for.
+const REACH = [1.15, 1.3, 1.7, 1.5];
+const beside = p => { const dx = p.padX - p.x, dz = p.padZ - p.z, d = Math.hypot(dx, dz); return { x: p.x + dx / d * BESIDE, z: p.z + dz / d * BESIDE, r: 0.18, key: p.id, direct: true }; };
+
+export function createPlayer(sim, { kind = 'careful', seed = 1, plan = {}, randomCards = false } = {}) {
+  const s = sim.state, careful = kind === 'careful', nav = navigator(s, sim.map, sim), paths = routes(sim.map), plots = new Map(s.plots.map(p => [p.id, p]));
+  let rng = (Math.imul(seed + 17, 2654435761) ^ (careful ? 0x51ab : 0x93c1)) >>> 0;
+  const rnd = () => { rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0; return rng / 4294967296; };
+  for (let i = 0; i < 8; i++) rnd();
+  const allowed = plan.families ? new Map(plan.families.map(f => f.split(':'))) : null;
+  const left = e => (paths.get(e.pathId)?.length ?? 100) - e.d;
+  let wait = 0, act = null, goal = null, path = [], replan = 0, job = null, think = 0, anchor = null, stuck = 0, dodge = null, dodgeT = 0, gen = -1, boardKey = '';
+
+  const canHit = (t, e) => (!e.flying || TOWERS[t.type].air) && !t.disabled && !t.stunned;
+  const openSites = () => s.plots.filter(p => p.open && !p.towerId && (!plan.sites || plan.sites.includes(p.id)));
+  const mayBuild = () => s.towers.length < (plan.maxTowers ?? Infinity);
+  const branchFor = (t, choices) => {
+    const fixed = allowed?.get(t.type);
+    if (fixed) return fixed;
+    if (!careful) return rnd() < 0.5 ? 'A' : 'B';
+    // The card's own promise, misjudged a little; a guard has no damage to compare.
+    const [a, b] = choices, worth = c => Math.max(0.1, c.expectedDps) * (0.8 + 0.4 * rnd());
+    return worth(a) >= worth(b) ? a.key : b.key;
+  };
+  // ---- what to buy next ----
+  function weigh() {
+    const list = [], owned = new Map();
+    for (const t of s.towers) owned.set(t.type, (owned.get(t.type) ?? 0) + 1);
+    const blur = () => 0.8 + 0.4 * rnd();
+    if (mayBuild()) {
+      // A person compares a few sites, the ones that see the most road first (siteCover), not every site on the map.
+      const sites = openSites().map(p => ({ p, road: (sim.siteCover(p.id)?.roads ?? []).reduce((n, r, i) => n + r.length / (i + 1), 0) * blur() })).sort((a, b) => b.road - a.road).slice(0, 4);
+      for (const { p } of sites) for (const o of sim.buildOptions(p.id)) {
+        if (o.locked || !o.covers || (allowed && !allowed.has(o.family)) || (plan.once && owned.has(o.family))) continue;
+        const have = owned.get(o.family) ?? 0, guards = s.towers.length;
+        // Partners (slow, guard) are worth a place once two attackers stand; their forecast damage says nothing about it.
+        let worth = o.kind === 'support' ? (guards >= 2 && !have ? 7 : 1.5) : o.perHundred;
+        worth *= (have ? have > 1 ? 0.55 : 0.8 : 1.35) * (1 + 0.6 * o.answers.length) * (guards < 2 ? 2 : 1) * (guards >= 3 + 2 * s.chapter ? 0.15 : guards >= 2 + 2 * s.chapter ? 0.6 : 1);
+        list.push({ id: p.id, family: o.family, price: o.cost, worth: worth * blur() });
+      }
+    }
+    for (const t of s.towers) {
+      const info = sim.towerInfo(t.id);
+      if (t.level < 5) {
+        const gain = info.branchChoice ? Math.max(...info.branchChoice.map(b => b.gainPerHundred)) : info.next?.gainPerHundred ?? 0;
+        list.push({ id: t.plotId, level: t.level, price: info.due, worth: Math.max(TOWERS[t.type].kind === 'support' ? 3 : 0.5, gain) * REACH[t.level - 1] * blur() });
+      } else if (info.starCost) {
+        // The tray says how many stars the awakening is away: the nearer, the more he wants the next one.
+        const need = info.awaken?.next ? info.awaken.next - info.starLevel : Infinity, wish = need <= 3 ? 1 + 3 / need : 1;
+        list.push({ id: t.plotId, star: info.starLevel, price: info.starDue, worth: Math.max(1, info.expectedDps * 0.2 / info.starCost * 100) * wish * blur() });
+      }
+    }
+    let best = null, top = 0;
+    for (const row of list) {
+      // Saving up is fine for about as much again as the purse holds; a far dearer wish waits.
+      if (row.price > s.money * 2 + 150) continue;
+      const k = row.worth * (row.price > s.money ? 0.75 : 1);
+      if (k > top) { top = k; best = row; }
+    }
+    return best;
+  }
+  function whim() {
+    if (rnd() < 0.35) return null;
+    const near = list => list.sort((a, b) => far(s.hero, plots.get(a.id)) * (0.5 + rnd()) - far(s.hero, plots.get(b.id)) * (0.5 + rnd()))[0] ?? null;
+    const free = openSites();
+    if (mayBuild() && free.length && (s.towers.length < 2 || rnd() < 0.45)) {
+      const p = near(free.map(q => ({ id: q.id })));
+      const cards = sim.buildOptions(p.id).filter(o => !o.locked && o.affordable && (!allowed || allowed.has(o.family)));
+      if (cards.length) return { id: p.id, family: cards[Math.floor(rnd() * cards.length)].family, price: 0 };
+    }
+    const rows = s.towers.map(t => ({ t, info: sim.towerInfo(t.id) })).filter(({ t, info }) => (t.level < 5 ? info.due : info.starDue ?? Infinity) <= s.money)
+      .map(({ t, info }) => t.level < 5 ? { id: t.plotId, level: t.level, price: info.due } : { id: t.plotId, star: info.starLevel, price: info.starDue });
+    return near(rows);
+  }
+  const jobHolds = () => {
+    const p = plots.get(job?.id), t = s.towers.find(o => o.plotId === job?.id);
+    return !!p?.open && (job.family ? !t : job.star !== undefined ? t?.level === 5 && t.starUps.length === job.star : t?.level === job.level);
+  };
+  function buy() {
+    const p = plots.get(job.id);
+    if (s.hero.padPlotId !== p.id) return false;
+    let done;
+    if (job.family) done = sim.cmd({ type: 'build', plotId: p.id, family: job.family });
+    else {
+      const t = s.towers.find(o => o.plotId === p.id);
+      done = t.level === 3 && !t.branch ? sim.cmd({ type: 'branch', plotId: p.id, branch: branchFor(t, sim.towerInfo(t.id).branchChoice) }) : sim.cmd({ type: 'upgrade', plotId: p.id });
+    }
+    if (done.ok) { job = null; think = careful ? 0.4 + 0.8 * rnd() : 2 + 5 * rnd(); }
+    return done.ok;
+  }
+  // ---- cards ----
+  function pickCard() {
+    const { id, cards } = s.perks.offer;
+    if (!careful || randomCards) { sim.cmd({ type: 'pickPerk', offerId: id, index: Math.floor(rnd() * cards.length) }); return; }
+    const mine = new Set(s.towers.map(t => t.type));
+    const fit = card => { const tags = (sim.cards.get(card.id)?.tags ?? []).filter(t => TOWERS[t]); return (tags.length ? tags.every(t => mine.has(t)) ? 3 : tags.some(t => mine.has(t)) ? 2 : 0 : 1.5) + { common: 0, rare: 0.5, epic: 1 }[card.rarity] + rnd(); };
+    const scores = cards.map(fit);
+    if (Math.max(...scores) < 1.5 && s.perks.rerolls > 0) { sim.cmd({ type: 'reroll', offerId: id }); return; }
+    sim.cmd({ type: 'pickPerk', offerId: id, index: scores.indexOf(Math.max(...scores)) });
+  }
+  // ---- skills ----
+  function skills(boss) {
+    const h = s.hero;
+    if (!careful && rnd() > 0.2) return;
+    if (s.phase !== 'wave' && s.phase !== 'countdown') return;
+    if (s.chapter >= SKILL_CHAPTER.ult && h.ultReady && h.logPreview && (h.logPreview.boss || h.logPreview.count >= (careful ? 4 : 1))) sim.cmd({ type: 'ult' });
+    if (h.honeyCd > 0) return;
+    if (boss && far(h, boss) <= HONEY.reach + boss.size) { sim.cmd({ type: 'honey', targetId: boss.id }); return; }
+    let crowd = 0, pressing = 0;
+    for (const e of s.enemies) if (e.type !== 'toad' && far(h, e) <= HONEY.reach + e.size) { crowd++; if (left(e) < 16) pressing++; }
+    if (crowd >= (careful ? 8 : 12) || pressing >= 4) sim.cmd({ type: 'honey' });
+  }
+  // ---- where to stand ----
+  function heap() {
+    const piles = new Map();
+    for (const q of s.coins) if (q.state !== 'magnet') {
+      const key = Math.floor(q.x / 3) + ',' + Math.floor(q.z / 3), p = piles.get(key) ?? { x: 0, z: 0, v: 0, key: 'pile' + key };
+      p.x += q.x * q.value; p.z += q.z * q.value; p.v += q.value; piles.set(key, p);
+    }
+    let best = null, top = careful ? 1.5 : 6;
+    for (const p of piles.values()) { p.x /= p.v; p.z /= p.v; const rate = p.v / (1 + far(s.hero, p) / HERO.speed); if (rate > top) { top = rate; best = p; } }
+    return best && { x: best.x, z: best.z, r: 1, key: best.key };
+  }
+  function standBy(e) {
+    let best = null, near = Infinity;
+    for (const t of s.towers) if (canHit(t, e)) { const d = far(t, e); if (d < near) { near = d; best = t; } }
+    if (!best) return { x: e.x, z: e.z, r: 3, key: 'front' };
+    const k = 2 / Math.max(0.01, near);
+    return { x: best.x + (e.x - best.x) * k, z: best.z + (e.z - best.z) * k, r: 0.6, key: 'by' + best.id };
+  }
+  function look() {
+    let boss = null, front = null;
+    for (const e of s.enemies) if (e.type !== 'toad' && !(e.hidden && !e.revealed)) { if (!front || left(e) < left(front)) front = e; if (e.boss && !e.decoy && (!boss || left(e) < left(boss))) boss = e; }
+    skills(boss);
+    if (careful && s.wave.canCall && !boss && !s.enemies.length && s.barn.hp >= s.barn.maxHp * 0.5 && s.phase !== 'build' && !s.wave.preview.some(row => row.traits.includes('boss'))) sim.cmd({ type: 'callWave' });
+    if (careful) {
+      // A stopped tower near the fight is woken first, if it would not wake by itself before the walk is over.
+      for (const t of s.towers) { const stop = Math.max(t.disabled, t.stunned); if (stop > 0.8 && far(s.hero, t) / HERO.speed + 0.3 < stop && far(s.hero, t) < 14) return { x: t.x, z: t.z, r: 2, key: 'wake' + t.id }; }
+      // The last metres before the door: throw everything there.
+      if (front && left(front) < 12 && !job?.family) return standBy(front);
+    }
+    const crate = s.crates.find(q => far(s.hero, q) / HERO.speed + 1 < q.ttl);
+    if (crate && (careful || rnd() < 0.5)) return { x: crate.x, z: crate.z, r: 0.75, key: 'crate' + crate.id };
+    const key = s.towers.length + '/' + s.chapter + '/' + s.wave.next;
+    if (job && !jobHolds()) job = null;
+    if ((!job || key !== boardKey) && think <= 0) { boardKey = key; job = careful ? weigh() : whim(); think = careful ? 2.5 + 2 * rnd() : 4 + 6 * rnd(); }
+    if (job && job.price <= s.money) return beside(plots.get(job.id));
+    return heap() ?? (front ? standBy(front) : null);
+  }
+  function tick(dt) {
+    if (gen !== s.gen) { gen = s.gen; job = goal = act = anchor = dodge = null; path = []; wait = replan = think = 0; }
+    if (['lost', 'victory'].includes(s.phase)) { sim.setMove(0, 0); return; }
+    if (['perk', 'chapterIntro', 'chapterClear'].includes(s.phase)) {
+      sim.setMove(0, 0);
+      if (s.phase === 'perk') pickCard(); else if (s.phase === 'chapterIntro') sim.cmd({ type: 'skipIntro' }); else if (!s.run.waitFor) sim.cmd({ type: 'nextChapter' });
+      wait = 0; return;
+    }
+    wait -= dt; think -= dt; replan -= dt;
+    // At the site: press the button (a person is already looking at it), so a walk is not wasted on the next glance.
+    if (job && job.price <= s.money && jobHolds() && s.hero.padPlotId === job.id && !act) act = { in: careful ? 0.25 + 0.3 * rnd() : 0.5 + rnd(), press: true };
+    if (wait <= 0 && !act) { act = { in: careful ? 0.25 + 0.35 * rnd() : 0.6 + 0.8 * rnd(), goal: look() }; wait = careful ? 0.5 + 0.6 * rnd() : 1.5 + 2.5 * rnd(); }
+    if (act && (act.in -= dt) <= 0) {
+      if (act.press) { if (job && jobHolds()) buy(); } else { const next = act.goal; if (next?.key !== goal?.key || !goal || far(goal, next) > 1) replan = 0; goal = next; }
+      act = null;
+    }
+    const h = s.hero;
+    if (!goal || far(h, goal) <= goal.r) { sim.setMove(0, 0); stuck = 0; return; }
+    if (!anchor || far(h, anchor) > 0.35) { anchor = { x: h.x, z: h.z }; stuck = 0; } else stuck += dt;
+    if (stuck > 0.8) { const a = rnd() * Math.PI * 2; dodge = { x: Math.cos(a), z: Math.sin(a) }; dodgeT = 0.35; stuck = replan = 0; }
+    if (dodge) { sim.setMove(dodge.x, dodge.z); if ((dodgeT -= dt) <= 0) dodge = null; return; }
+    if (replan <= 0) { path = nav.route(h, goal); replan = 0.6; }
+    while (path.length && far(h, path[0]) < 0.22) path.shift();
+    const p = path[0] ?? (goal.direct && far(h, goal) < 1.2 ? goal : null);
+    if (!p) { sim.setMove(0, 0); return; }
+    const d = Math.max(HERO.speed * dt, far(h, p));
+    sim.setMove((p.x - h.x) / d, (p.z - h.z) / d);
+  }
+  return { tick };
+}

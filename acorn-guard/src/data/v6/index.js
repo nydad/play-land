@@ -1,0 +1,60 @@
+// 6.0.0 the one door to the new rules (docs/V6.md). A run plays by them when s.run.v6 is true: createSim sets it on a NEW story run (1부 and 2부), saves
+// carry it, a save without it plays 4.0.0, the endless forest never has it. Inside the sim read c.v6 (null on an old run); in the UI and the view v6Of(s).
+import { CURVE } from './curve.js';
+import { THREAT } from './threat.js';
+import { HORDE, OVERLAY } from './waves.js';
+import { BRANCHES, ROLES, MATCH, AIR_SHARE } from './branches.js';
+import { AWAKEN } from './awaken.js';
+import { CARDS, CARD_RULE } from './cards.js';
+import { ENEMIES } from '../enemies.js';
+import { levelCost, towerRoles } from '../towers.js';
+import { AWAKEN_AT } from '../abilities.js';
+
+export const V6 = Object.freeze({ curve: CURVE, threat: THREAT, horde: HORDE, overlay: OVERLAY, branches: BRANCHES, roles: ROLES, match: MATCH,
+  airShare: AIR_SHARE, awaken: AWAKEN, cards: CARDS, cardRule: CARD_RULE });
+export const v6Of = s => s?.run?.v6 === true && s.mode === 'story' ? V6 : null;
+// A stage's entry of a per-stage list (stage 1 first, the last entry repeats).
+export const atStage = (list, stage) => list[Math.min(list.length, Math.max(1, stage)) - 1];
+
+// What a tower costs, its tags and its awakening stars under a rule set (v6 null: 4.0.0's).
+export const priceOf = (v6, family, level) => { const k = v6 ? v6.curve.levelCost[level - 1] : 1; return k === 1 ? levelCost(family, level) : Math.round(levelCost(family, level) * k); };
+export function rolesFor(v6, family, level = 1, key = null, id = null) {
+  const row = towerRoles(family, level, key), over = v6 && ((id && v6.roles[id]) || v6.roles[family]);
+  return over ? { ...row, ...over } : row;
+}
+export const awakenAt = v6 => v6 ? v6.awaken.at : AWAKEN_AT;
+
+// The campaign's tables with the v6 curves laid over them: a list or object comes back itself when nothing changes it, so a neutral table IS 4.0.0's.
+const scaled = (list, by) => by.every(k => k === 1) ? list : list.map((v, i) => v * atStage(by, i + 1));
+function tuningOf(base, v6, campaign) {
+  const t = v6.threat[campaign], next = { countMul: scaled(base.countMul, t.count), chapterHpMul: scaled(base.chapterHpMul, t.hp), speedMul: scaled(base.speedMul, t.speed),
+    bossHpMul: scaled(base.bossHpMul, t.bossHp), returnBossHp: scaled(base.returnBossHp, t.bossHp), coinMul: scaled(base.coinMul, v6.curve.coin[campaign]) };
+  return Object.keys(next).every(key => next[key] === base[key]) ? base : { ...base, ...next };
+}
+function chaptersOf(base, v6, campaign) {
+  const gift = v6.curve.gift[campaign], start = v6.curve.startMoney[campaign];
+  if (start === 1 && gift.every(k => k === 1)) return base;
+  return base.map((ch, i) => ({ ...ch, ...(ch.gift && { gift: Math.round(ch.gift * atStage(gift, i + 1)) }), ...(ch.startMoney && { startMoney: Math.round(ch.startMoney * start) }) }));
+}
+// An ordinary group takes the wave's multipliers; a leader, a crowned pack, a guard and a horde keep their own numbers.
+const ordinary = g => !ENEMIES[g.enemy]?.boss && !g.pack && !g.guard && !g.horde;
+function waveOf(wave, over, ramp, local) {
+  const k = key => (ramp?.[key]?.[local] ?? 1) * (over?.[key] ?? 1), count = k('count'), hp = k('hp'), pace = k('pace');
+  if (!over && count === 1 && hp === 1 && pace === 1) return wave;
+  const base = over?.replace ?? wave.groups, plain = count === 1 && hp === 1 && pace === 1;
+  const groups = (plain ? base : base.map(g => !ordinary(g) ? g : { ...g, ...(count !== 1 && { count: Math.max(1, Math.round(g.count * count)) }),
+    ...(hp !== 1 && { hpScale: (g.hpScale ?? 1) * hp }), ...(pace !== 1 && { pace: (g.pace ?? 1) * pace }) })).concat(over?.add ?? []);
+  return { ...wave, groups, ...(over?.tip !== undefined && { tip: over.tip }), ...(over?.crunch !== undefined && { crunch: over.crunch }) };
+}
+function wavesOf(base, v6, campaign) {
+  const over = v6.overlay[campaign], ramp = v6.threat.ramp[campaign];
+  if (!ramp && !Object.keys(over).length) return base;
+  return base.map((stage, i) => stage.map((wave, local) => waveOf(wave, over[i + 1]?.[local + 1], ramp, local)));
+}
+// The data a flagged run plays (createSim lays a test's injected `data` over it). Made once per rule set and campaign: waves are known by identity.
+const made = new WeakMap();
+export function tablesOf(v6, campaign, base) {
+  let rows = made.get(v6);
+  if (!rows) made.set(v6, rows = {});
+  return rows[campaign] ??= { WAVES: wavesOf(base.WAVES, v6, campaign), CHAPTERS: chaptersOf(base.CHAPTERS, v6, campaign), TUNING: tuningOf(base.TUNING, v6, campaign), PERKS: v6.cards };
+}

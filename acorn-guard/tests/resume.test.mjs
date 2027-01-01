@@ -5,11 +5,11 @@
 // load, and reaches what the run without a reload would hold. Every test here starts from a real purchase made by the bot, never from edited money.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { createBot } from '../src/sim/bot.js';
 import { retryGiftOf, PAD, ADMIN } from '../src/data/constants.js';
 import { TOWER_ORDER } from '../src/data/towers.js';
-import { practiceSim } from '../src/game/practice.js';
+import { practiceSim } from '../tools/rules4.mjs';
 
 const opts={seed:7,manualUpgrade:true,holdIntro:true,nearTowers:true,autoBuild:false};
 const json=value=>JSON.parse(JSON.stringify(value));

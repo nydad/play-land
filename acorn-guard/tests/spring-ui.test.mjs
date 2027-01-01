@@ -2,7 +2,7 @@
 // 3.8.0 2부 record shows in the record book as the furthest stage cleared, with no time.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { nextChapter } from '../src/sim/waves.js';
 import { makeScreens, cardWaitLine } from '../src/ui/screens.js';
 import { PERKS } from '../src/data/perks.js';

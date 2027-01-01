@@ -147,18 +147,20 @@ export const ABILITIES = Object.freeze({
 
 // The row a branch has at `bought` star upgrades, or null before the first awakening. `table` is ABILITIES unless the sim
 // was given another one (c.data.ABILITIES; the duel tool passes {} to switch the abilities off).
-export function abilityFor(table, branchId, bought) {
-  const row = branchId ? table[branchId] : null, tier = awakenTier(bought);
+// 6.0.0: `at` is the run's own thresholds (data/v6/awaken.js); AWAKEN_AT by default.
+export function abilityFor(table, branchId, bought, at = AWAKEN_AT) {
+  const row = branchId ? table[branchId] : null, tier = tierAt(bought, at);
   return row && tier ? row.tiers[tier - 1] : null;
 }
-export const awakenTier = bought => bought >= AWAKEN_AT[1] ? 2 : bought >= AWAKEN_AT[0] ? 1 : 0;
+export const tierAt = (bought, at) => bought >= at[1] ? 2 : bought >= at[0] ? 1 : 0;
+export const awakenTier = bought => tierAt(bought, AWAKEN_AT);
 
 // What the tray says: the ability a tower has now (tier 0: none yet) and the next unlock.
 //   { id, name, tier, text, next, nextName, nextText }  next = the star count that unlocks the next tier (null at tier II).
-export function awakenInfo(branchId, bought, table = ABILITIES) {
+export function awakenInfo(branchId, bought, table = ABILITIES, at = AWAKEN_AT) {
   const row = branchId ? table[branchId] : null;
   if (!row) return null;
-  const tier = awakenTier(bought), next = tier < 2 ? AWAKEN_AT[tier] : null;
+  const tier = tierAt(bought, at), next = tier < 2 ? at[tier] : null;
   return { id: row.id, name: row.name, tier, text: tier ? row.text[tier - 1] : '',
     next, nextName: next === null ? null : tier ? row.name + ' II' : row.name, nextText: next === null ? '' : row.text[tier] };
 }

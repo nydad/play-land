@@ -670,7 +670,7 @@ async function springShots(only, out, sizes = [[390, 844]]) {
   const { createServer } = await import('vite');
   const { readFile } = await import('node:fs/promises');
   const { goodRun } = await import('./spring-boards.mjs');
-  const { createSim } = await import('../src/sim/index.js');
+  const { createSim } = await import('./rules4.mjs');
   const { createBot } = await import('../src/sim/bot.js');
   const want = name => !only || only.includes(name);
   const ew = goodRun(2, true), we = want('brief-we') ? goodRun(13, true) : null;

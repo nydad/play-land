@@ -3,7 +3,7 @@
 //   node tools/chapter-check.mjs --chapter=3 [--seeds=3] [--from=1] [--skill=normal|good|lazy]
 //   AG_TUNE='{"chapterHpMul":[2.8,5.7,2.5,1.9,1.75]}' overrides TUNING keys for the run.
 import { createBot } from '../src/sim/bot.js';
-import { practiceSim } from '../src/game/practice.js';
+import { practiceSim } from './rules4.mjs';
 import { TUNING } from '../src/data/tuning.js';
 import { MAP } from '../src/data/map.js';
 import { CHAPTERS } from '../src/data/chapters.js';

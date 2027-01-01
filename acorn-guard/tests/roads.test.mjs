@@ -1,8 +1,8 @@
 // 3.3.0 길 섞기: from stage 4 a wave may leave its burrows in another order than the authored table (src/sim/roads.js, data/roads.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSim } from '../src/sim/index.js';
-import { practiceSim } from '../src/game/practice.js';
+import { createSim } from '../tools/rules4.mjs';
+import { practiceSim } from '../tools/rules4.mjs';
 import { WAVES, frontShare, validFrontShare } from '../src/data/waves.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { namesRoad } from '../src/data/roads.js';

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { makeStarReels, starCaption, starDetail, STRIP } from '../src/ui/stars.js';
 import { readFileSync } from 'node:fs';
 import { makeTray } from '../src/ui/tray.js';
-import { createSim } from '../src/sim/index.js';
+import { createSim } from '../tools/rules4.mjs';
 import { DT } from '../src/data/constants.js';
 
 // Only the DOM operations the reel and the tower tray use. Time advances through the real HUD entry point.

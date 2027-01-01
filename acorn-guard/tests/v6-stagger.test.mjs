@@ -109,3 +109,19 @@ test('6.0.0 a lost wave\'s supply is worth a building in a flagged run, and 4.0.
     assert.equal(sim.state.money - before, v6 ? retryGiftFor(V6, sim.state) : retryGiftOf(1));
   }
 });
+
+test('6.0.0 stagger: a honey pot is worth most on a dazed leader, and says so', () => {
+  const pot = dazed => {
+    const { sim, s, boss } = arena([lead('boar')]);
+    step(sim, 3);
+    if (dazed) { boss.hp = boss.maxHp * 0.74; step(sim, 0.1); }
+    s.hero.x = boss.x; s.hero.z = boss.z; s.hero.honeyCd = 0;
+    const before = boss.hp;
+    assert.equal(sim.cmd({ type: 'honey', targetId: boss.id }).ok, true);
+    const e = step(sim, 1 / 60).find(x => x.type === 'honey');
+    return { share: (before - boss.hp) / boss.maxHp, e };
+  };
+  const plain = pot(false), open = pot(true);
+  assert.equal(plain.e.dazed, undefined); assert.equal(open.e.dazed, true);
+  assert.ok(open.share >= V6.stagger.honey && open.share > plain.share * 3, `${plain.share} ${open.share}`);
+});

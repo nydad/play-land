@@ -66,10 +66,11 @@ async function play(job) {
       row.cleared = s.chapter;
       if (s.chapter >= job.last || s.phase === 'victory' || s.run.waitFor) break;
       while (s.phase === 'perk' || s.phase === 'chapterClear') { who.tick(0.1); if (s.phase === 'chapterIntro') break; }
+      if (job.keep) s.barn.hp = s.barn.maxHp;
       if (job.keep && s.chapter >= 6) (row.boards ??= {})[s.chapter] = sim.save();
       open(); continue;
     }
-    if (job.keep && s.barn.hp > 0) s.barn.hp = s.barn.maxHp;
+    if (job.keep && s.barn.hp > 0) s.barn.hp = 1e6;   // (many at the door bite at once: full health alone is not enough)
     who.tick(0.1);
     const steps = sim.step(0.1); clock += steps / 60;
     st.sweep = Math.max(st.sweep, sim.sweepBest);

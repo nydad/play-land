@@ -673,7 +673,8 @@ export function moveEnemies(c) {
     if (c.v6) {
       nominal=dustPace(c,e,m,route,nominal);
       if (m.held) nominal=holdPace(c,e,m,nominal);
-      if (e.boss) nominal=bossTires(c,e,m,route,nominal); else if (tail>1 && !e.slick) nominal*=tail;
+      m.firm=tail>1 && !e.boss && !e.slick;   // 꼬리 뛰기: twice the pace, and no shove takes it back
+      if (e.boss) nominal=bossTires(c,e,m,route,nominal); else if (m.firm) nominal*=tail;
     }
     if (!e.frozen && !e.stunned) {
       // An airborne hare feels no slow (honey, water, ice are ground things); a freeze or a stun still holds it.

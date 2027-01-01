@@ -340,7 +340,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     if (!(e.bare>0)) status(c,e,'bare',true);
     e.bare=Math.max(e.bare,time);
   }
-  if (p.knock && !e.flying && !m.knock && !(e.staggerT>0)) {
+  if (p.knock && !e.flying && !m.knock && !m.firm && !(e.staggerT>0)) {
     const ox=e.x, oz=e.z;
     let distance=Math.min(e.d,e.boss && p.bossPush ? p.bossPush : p.knock*(e.boss?STATUS.bossControl:1));
     if (e.boss) distance=Math.min(distance,bossKnockAllowance(c,m));

@@ -447,7 +447,7 @@ function rollersTick(c, rc) {
     for (const e of c.grid.near(spot.x, spot.z, q.row.width, c.cardNear ??= []).slice()) {
       if (!q.left || !ground(e) || q.hit.has(e.id)) continue;
       q.hit.add(e.id); q.left--; echo(c, rc, e, q.p, q.row.of, spot.x, spot.z);
-      if (q.row.push && e.hp > 0 && !e.boss) shove(c, e, q.row.push * (e.elite ? 0.5 : 1));   // (눈덩이 밤송이 takes them along, once a body a ball)
+      if (q.row.push && e.hp > 0 && !e.boss && !c.mob.get(e).firm) shove(c, e, q.row.push * (e.elite ? 0.5 : 1));   // (눈덩이 밤송이 takes them along, once a body a ball)
     }
     if (q.left && q.d > q.end) rc.rollers[keep++] = q;
   }

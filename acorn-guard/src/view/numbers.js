@@ -455,6 +455,9 @@ export class Numbers {
           this.readBoxes();
           const half = n.width * 0.62, at = Numbers.clear(Math.max(half + 4, Math.min(this.w - half - 4, x)), y, half, n.height * 0.6, n.height * 0.6, this.rects, this.w, this.h * 0.72, this.spot);
           x = at.x; y = at.y;
+        } else if (this.boxes && LOUD.has(n.style)) {   // 6.0.0 a word at the side of the picture is read whole
+          const half = n.width * scale * 0.5 + 4;
+          x = Math.max(half, Math.min(this.w - half, x));
         }
         n.left = x - n.width * scale * 0.5;
         n.right = x + n.width * scale * 0.5;

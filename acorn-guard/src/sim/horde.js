@@ -13,7 +13,7 @@ export function hordesStart(c,wave,groups) {
     if (g.horde) (c.s.hordes??=[]).push({id:wave+':'+i,wave,pathId:g.path,enemy:g.enemy,count:g.count,in:g.delay,state:'waiting',spawned:0,alive:0,killed:0,leaked:0});
   });
 }
-export function hordesReset(c) { if (c.s.hordes) c.s.hordes.length=0; c.sweep=null; c.hordeMem=null; c.tailWave=null; }
+export function hordesReset(c) { if (c.s.hordes) c.s.hordes.length=0; c.sweep=null; c.hordeMem=null; c.tailWave=null; c.sentAt=null; }
 // What only `hordeSwept` tells, kept off the live list: how far along its road the horde came (`far`, 0-1) and its falls of the last sweepWindow s.
 const memoryOf=(c,h)=>{ const all=c.hordeMem??=new Map(); let row=all.get(h.id); if (!row) all.set(h.id,row={far:0,rows:[],n:0,burst:0}); return row; };
 // Every spawner tick of a wave that is sending animals: the clock to the first body and the warning.
@@ -54,11 +54,15 @@ export function hordeLost(c,e,m,fell) {
     time:h.firstT===undefined ? 0 : c.s.t-h.firstT,far:mem.far,burst:mem.burst,clean,x:e.x,z:e.z});
   if (clean) sweptClean(c,h);
 }
-// 꼬리 뛰기 (data/v6/threat.js THREAT.tail): a wave that has sent everybody and has only a few ordinary animals left. They bolt for the door, so a fight that is
-// won ends in a chase and not in a minute of waiting for two beetles. Not while a leader of the wave stands: the duel is then the fight. Said once a wave.
+// 꼬리 뛰기 (data/v6/threat.js THREAT.tail): a wave that has sent everybody and has only a few ordinary animals left, or whose stragglers have been about for
+// `late` s. They bolt for the door and nothing shoves them back (enemies.moveEnemies: m.firm), so a fight that is won ends in a chase and not in a minute of
+// waiting for two beetles that the jets keep at the burrow. Not while a leader of the wave stands: the duel is then the fight. Said once a wave.
 export function tailPace(c,wave) {
   const T=c.v6.threat.tail, row=c.waveById.get(wave);
-  if (!T || !row || row.spawning || !row.alive || row.alive>T.left || row.reinforcements?.size) return 1;
+  if (!T || !row || row.spawning || !row.alive || row.reinforcements?.size) return 1;
+  const sent=c.sentAt??=new Map();
+  if (!sent.has(wave)) sent.set(wave,c.tick);
+  if (row.alive>T.left && (c.tick-sent.get(wave))*DT<T.late) return 1;
   let front=null;
   for (const e of c.s.enemies) if (e.wave===wave && e.hp>0) { if (e.boss) return 1; if (e.type!=='toad' && !e.decoy && (!front || e.d>front.d)) front=e; }
   if (!front) return 1;

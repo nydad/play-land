@@ -13,7 +13,7 @@ const LEAN = { max: 2.2, time: 1.0, rest: 0.25, wait: 4 };
 const END = { thud: 1.0, rain: 1.08 };
 // That rain: acorns a second, s it pours, m round the middle of the frame, m it comes from, m/s² it falls by; each hops once and is gone in a glint; `gold` of them shine.
 const RAIN = { rate: 62, cheap: 34, crowded: 18, time: 2.3, r: 8, top: 11, g: 24, hop: 4.2, size: [1.9, 1.2], gold: 0.35 };
-const LOSS = 0xff8a66, GOLD = 0xffd45a;
+const LOSS = 0xd23a24, GOLD = 0xffd45a;
 
 export class BeatsFx {
   constructor({ fx, terrain, numbers, feel, camera, enemies, village, calm }) {
@@ -143,14 +143,14 @@ export class BeatsFx {
   // The road that cost the barn most: paw prints running down it to the barn, while a retried wave waits for the player.
   trail(route, clock) {
     if (!route) return;
-    const { fx, pos } = this, step = fx.economy ? 2.1 : 1.5, run = this.calm ? 0 : clock * 5;
+    const { fx, pos } = this, step = fx.economy ? 1.9 : 1.35, run = this.calm ? 0 : clock * 5;
     let prev = null, i = 0;
     for (let d = 1; d < route.length - 1; d += step, i++) {
       sampleRoute(route, d, pos);
       const x = pos.x, z = pos.z;
       if (prev) {
         const dx = x - prev.x, dz = z - prev.z, n = Math.hypot(dx, dz) || 1, side = i % 2 ? 0.26 : -0.26, glow = 0.5 + 0.5 * Math.cos((d - run) * 0.42);
-        fx.mark(x - dz / n * side, this.ground(x, z) + 0.06, z + dx / n * side, 0.27 + 0.07 * glow, LOSS, 0.42 + 0.53 * glow * glow, 0.01);
+        fx.mark(x - dz / n * side, this.ground(x, z) + 0.06, z + dx / n * side, 0.3 + 0.12 * glow, LOSS, 0.62 + 0.36 * glow, 0.01);
       }
       prev = { x, z };
     }

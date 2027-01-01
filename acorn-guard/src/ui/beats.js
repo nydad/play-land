@@ -76,7 +76,8 @@ export function makeBeats(hud) {
     visible(tag, seen);
     label(tag.firstChild, FEEL_TEXT.road(lost.n));
     if (seen) tag.style.translate = Math.round(Math.max(92, Math.min(w - 92, p.x))) + 'px ' + Math.round(p.y - 12) + 'px';
-    else point(0, 'road', at.x, at.z, number(lost.n) + '마리');
+    taken.length = 0;
+    if (seen || !point(0, 'road', at.x, at.z, number(lost.n) + '마리')) hide();
   }
   const calm = () => { if (hush) { hush = false; flag(hud.root, 'ag-ending', false); } };
   return {
@@ -128,7 +129,7 @@ export function makeBeats(hud) {
       if (hush) hud.drop?.(n => OVER.has(n.kind) || n.id === 'crate');
       if (thud > 0 && (thud -= dt) <= 0) hud.haptic(70);
       const field = live.phase === 'wave' || live.phase === 'countdown';
-      if (!field || sim.retryWaits) { hide(lost ? 1 : 0); lostTag(live, sim); return; }
+      if (!field || sim.retryWaits) { hide(sim.retryWaits && lost ? 1 : 0); lostTag(live, sim); return; }
       if (clock >= lookAt) { lookAt = clock + LOOK; gather(live); measureKeepOut((hud.root ?? document).querySelectorAll(KEEP), keepOut); }
       taken.length = 0;
       // (While a sweep's count is up, the edge is its own: the acorns can wait to be pointed at.)

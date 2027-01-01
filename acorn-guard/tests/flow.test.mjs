@@ -267,7 +267,10 @@ test('the tray panel lays its views out in one scrolling column with the buttons
   // Build cards are rows, not a horizontal strip that a vertical drag cannot scroll; every touch surface in the panel pans vertically.
   assert.match(panelBlock,/\.ag-build-list \{[^}]*flex-direction:column;[^}]*touch-action:pan-y/);
   assert.match(panelBlock,/#ui \.ag-build-card \{[^}]*touch-action:pan-y/);
-  assert.doesNotMatch(panelBlock,/pan-x/);
+  // (6.0.0: a new run's sheet walks, so on a portrait screen its card row alone swipes sideways; the short landscape block after it pans vertically again.)
+  const swipe='.ag-tray.ag-walks .ag-build-list, #ui .ag-tray.ag-walks .ag-build-card {touch-action:pan-x;}';
+  assert.doesNotMatch(panelBlock.replace(swipe,''),/pan-x/);
+  assert.match(panelBlock.slice(panelBlock.indexOf(swipe)+swipe.length),/@media \(max-height:500px\) and \(orientation:landscape\) \{[^@]*#ui \.ag-tray\.ag-walks \.ag-build-card \{touch-action:pan-y;\}/);
   assert.match(panelBlock,/\.ag-tray-body[^{]*\{flex:1 1 auto;min-height:0;max-height:none;\}/);
   assert.match(panelBlock,/\.ag-branches \{flex-direction:column;\}/);
   assert.match(panelBlock,/\.ag-tower-actions \{display:grid;grid-template-columns:1fr 1fr;/);

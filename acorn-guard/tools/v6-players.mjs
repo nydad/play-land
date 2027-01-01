@@ -7,7 +7,7 @@
 //   careless  a lazy one: looks every 1.5-4 s, builds whatever card on whatever site is near, presses upgrade on whatever tower it stands by, takes
 //             any branch and any card, leaves many acorns lying, uses a skill now and then, never thinks about the forecast. With a full purse it always presses
 //             something at its next glance (whatever is near), at the same slow pace.
-// `trace(list, best)` hears every choice the careful one weighs ({ id, family | level | star, price, plain: worth before the misjudgement }).
+// `trace(list, best)` hears every choice the careful one weighs ({ id, family | level | star, price, raw: the panel's damage a hundred acorns, plain: worth before the misjudgement }).
 // Limits (`plan`): families [id or 'id:A'], sites [id], maxTowers, once (one tower of each family). A family without a branch letter lets the player choose.
 import { navigator } from '../src/sim/bot-nav.js';
 import { routes } from '../src/sim/world.js';
@@ -54,7 +54,7 @@ export function createPlayer(sim, { kind = 'careful', seed = 1, plan = {}, rando
         // Partners (slow, guard) are worth a place once two attackers stand; their forecast damage says nothing about it.
         let worth = o.kind === 'support' ? (guards >= 2 && !have ? 7 : 1.5) : o.perHundred;
         worth *= (have ? have > 1 ? 0.55 : 0.8 : 1.35) * (1 + 0.6 * o.answers.length) * (guards < 2 ? 2 : 1) * (guards >= 3 + 2 * s.chapter ? 0.15 : guards >= 2 + 2 * s.chapter ? 0.6 : 1);
-        list.push({ id: p.id, family: o.family, price: o.cost, plain: worth, worth: worth * blur() });
+        list.push({ id: p.id, family: o.family, price: o.cost, raw: o.kind === 'support' ? 0 : o.perHundred, plain: worth, worth: worth * blur() });
       }
     }
     for (const t of s.towers) {
@@ -62,12 +62,12 @@ export function createPlayer(sim, { kind = 'careful', seed = 1, plan = {}, rando
       if (t.level < 5) {
         const gain = info.branchChoice ? Math.max(...info.branchChoice.map(b => b.gainPerHundred)) : info.next?.gainPerHundred ?? 0;
         const plain = Math.max(TOWERS[t.type].kind === 'support' ? 3 : 0.5, gain) * REACH[t.level - 1];
-        list.push({ id: t.plotId, level: t.level, price: info.due, plain, worth: plain * blur() });
+        list.push({ id: t.plotId, level: t.level, price: info.due, raw: gain, plain, worth: plain * blur() });
       } else if (info.starCost) {
         // The tray says how many stars the awakening is away: the nearer, the more he wants the next one.
         const need = info.awaken?.next ? info.awaken.next - info.starLevel : Infinity, wish = need <= 3 ? 1 + 3 / need : 1;
         const plain = Math.max(1, info.expectedDps * 0.2 / info.starCost * 100) * wish;
-        list.push({ id: t.plotId, star: info.starLevel, price: info.starDue, plain, worth: plain * blur() });
+        list.push({ id: t.plotId, star: info.starLevel, price: info.starDue, raw: info.expectedDps * 0.2 / info.starCost * 100, plain, worth: plain * blur() });
       }
     }
     let best = null, top = 0;

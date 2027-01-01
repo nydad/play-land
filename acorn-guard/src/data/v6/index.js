@@ -18,8 +18,10 @@ export const v6Of = s => s?.run?.v6 === true && s.mode === 'story' ? V6 : null;
 // A stage's entry of a per-stage list (stage 1 first, the last entry repeats).
 export const atStage = (list, stage) => list[Math.min(list.length, Math.max(1, stage)) - 1];
 
+// What a new tower costs times, with `standing` towers on the board already (curve.js crowd): the more stand, the dearer the next.
+export const crowdOf = (v6, standing) => { const row = v6?.curve.crowd; return row ? Math.min(row.max, 1 + row.step * Math.max(0, standing - row.from)) : 1; };
 // What a tower costs, its tags and its awakening stars under a rule set (v6 null: 4.0.0's).
-export const priceOf = (v6, family, level) => { const k = v6 ? v6.curve.levelCost[level - 1] : 1; return k === 1 ? levelCost(family, level) : Math.round(levelCost(family, level) * k); };
+export const priceOf = (v6, family, level, standing = 0) => { const k = v6 ? v6.curve.levelCost[level - 1] * (level === 1 ? crowdOf(v6, standing) : 1) : 1; return k === 1 ? levelCost(family, level) : Math.round(levelCost(family, level) * k); };
 export function rolesFor(v6, family, level = 1, key = null, id = null) {
   const row = towerRoles(family, level, key), over = v6 && ((id && v6.roles[id]) || v6.roles[family]);
   return over ? { ...row, ...over } : row;

@@ -22,7 +22,8 @@ import { wakeSurge } from './awaken.js';
 // A fixture's own ability table wins over the shipped one.
 const abilityTable=c=>c.data.ABILITIES ?? c.v6?.awaken.table ?? ABILITIES;
 // 6.0.0 (docs/V6.md): prices, role tags and awakening stars by the run's rules (4.0.0's without c.v6).
-export const costOf=(c,family,level)=>priceOf(c.v6,family,level);
+// A new tower's price counts the towers that stand (6.0.0 curve.js crowd); one raised in another's place does not count that one.
+export const costOf=(c,family,level,replaced=false)=>priceOf(c.v6,family,level,level===1 ? c.s.towers.length-Number(replaced) : 0);
 const rolesOf=(c,family,level,key)=>rolesFor(c.v6,family,level,key,level>=4 && key ? TOWERS[family].branches[key].id : null);
 
 export function price(c,t) { return t.level < 5 ? Math.round(costOf(c,t.type,t.level+1)*c.discount) : 0; }
@@ -422,7 +423,7 @@ export function options(c,plotId) {
   // nine cards with the two simplest ones advised.
   const starter=s.mode==='endless' || s.towers.length>=2 ? null : c.data.CHAPTERS[s.chapter-1]?.starter ?? null;
   return TOWER_ORDER.map(family => {
-    const f = TOWERS[family], cost = costOf(c,family,1);
+    const f = TOWERS[family], cost = costOf(c,family,1,swap);
     const locked = !s.unlocked.includes(family) || !p?.open;
     // perHundred: Lv1 damage per second per 100 acorns, comparable with towerInfo().next.gainPerHundred.
     const b = model(c,family,1,null,0,plotReach(c,plotId)), dps = panelDps(c,family,b), expected=expectedDps(c,p,family,b);
@@ -502,7 +503,7 @@ export function padCommand(c,cmd) {
       p.selectedFamily=family; c.s.hero.soldHere=undefined; return;
     }
     const refund=t?.invested ?? 0;
-    if (c.s.money+refund<costOf(c,family,1)) return 'money';
+    if (c.s.money+refund<costOf(c,family,1,!!t)) return 'money';
     if (t) removeTower(c,p,t,refund);
     buildTower(c,p,family,select || cmd.swappable===true,refund); return;
   }

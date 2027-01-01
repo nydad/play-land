@@ -5,6 +5,10 @@ export const CURVE = {
   // (Lv5 is the cheap step, and the one before the first awakening: the careful player's comes about two minutes into the run.)
   levelCost: [1, 0.95, 0.9, 0.85, 0.63],
   levelPower: [1, 0.95, 0.9, 0.78, 0.6],
+  // A new tower costs `step` more of its price for every tower that stands past the first `from`, `max` times at most. By the panel's own numbers a fresh
+  // Lv1 tower gave two to three times the damage an acorn buys in a level or a star, all the way to stage 5: covering every site was the answer to every
+  // question, and the careless player who did it beat the careful one. With this the next tower and the next level are about even from the sixth on.
+  crowd: { from: 3, step: 0.1, max: 2 },
   // price of the 1st, 2nd, ... bought star (the last entry repeats).
   starCost: [0.18, 1.03, 2.75, 3.9, 4.6],
   // ABSOLUTE: what one paid star multiplies the damage by (4.0.0: STAR.growth 1.12), and how much of a star's rolled damage and speed counts (1 = all).
@@ -13,7 +17,7 @@ export const CURVE = {
   // acorns in: kills and crates (TUNING.coinMul), the stage gift, the opening purse, and the bonus for a cleared wave.
   coin: { winter: [1.62, 1.55, 1.5, 1.45, 1.4], spring: [1.55, 1.4, 1.4, 1.4, 1.4] },
   gift: { winter: [1, 1.6, 5, 6, 5, 1], spring: [1, 1, 1.2, 1.3, 1.5, 1] },
-  startMoney: { winter: 1.2, spring: 1.2 },
+  startMoney: { winter: 1.3, spring: 1.3 },
   clearBonus: 1,
   // the supply of a lost wave's first retry (WAVE.retryGift 40 70 110 170 240 ... a stage; the 2nd brings twice, every later one three times as much): about a
   // wave's wages, so somebody who is stuck can build what was missing.

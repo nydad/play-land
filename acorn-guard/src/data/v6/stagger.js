@@ -5,7 +5,7 @@ export const STAGGER = {
   lines: [0.75, 0.5, 0.25],  // shares of its full health; each counts once, whatever heals it afterwards
   time: 2.5,                 // s it stands; a line passed while it stands starts the clock anew
   take: 1.6,                 // what every hit is worth meanwhile
-  honey: 0.1,               // a honey pot that lands on it meanwhile takes this share of its full health (times `take`): the hero's own moment
+  honey: 0.14,               // a honey pot that lands on it meanwhile takes this share of its full health (times `take`): the hero's own moment
   bag: 0.1, drops: 6,        // each line drops this share of the leader's bounty, in this many handfuls around it
   // The leader's own clock when it comes to (s on m.timer, data/enemies.js ability): its next move follows about a second later. A species without a line goes
   // on where it was.

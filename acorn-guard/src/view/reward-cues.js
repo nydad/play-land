@@ -29,7 +29,7 @@ export function upgradeDiscount(state) {
 export function jackpotFundsPurchase(state, amount) {
   const v6 = v6Of(state);
   if (state.plots.some(plot => plot.open && plot.towerId == null)) {
-    for (const family of state.unlocked) if (amount >= priceOf(v6, family, 1)) return true;
+    for (const family of state.unlocked) if (amount >= priceOf(v6, family, 1, state.towers.length)) return true;
   }
   const discount = upgradeDiscount(state);
   return state.towers.some(t => {

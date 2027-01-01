@@ -292,7 +292,7 @@ export function createSim({seed=1,runId,mode='story',campaign='winter',difficult
     // there, and the largest sweep of the run so far on this page.
     get v6() { return c.v6; },
     get cards() { return c.cards; },
-    priceOf:(family,level)=>priceOf(c.v6,family,level),
+    priceOf:(family,level)=>priceOf(c.v6,family,level,s.towers.length),
     get guided() { return !c.v6 || s.towers.length<2; },
     siteCover:id=>siteCover(c,id),
     get sweepBest() { return c.sweep?.best ?? 0; },

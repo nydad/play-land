@@ -1,7 +1,7 @@
 // 6.0.0 the gates of the new rules (docs/V6.md): the scripted people of tools/v6-players.mjs play NEW story runs and the directive's numbers are read off them.
 //   node tools/v6-gates.mjs --only=careful --seed0=1            one gate (about a minute on 2 workers)
 //   node tools/v6-gates.mjs                                     all of them, one after the other
-//   --only=a,b      gates: careless stuck two mono careful boards cards late load
+//   --only=a,b      gates: careless stuck two six mono careful boards cards late load
 //   --seed0=N       the first seed of the block (default 1). 1-8999 are for tuning; 9000 and up are the fresh seeds of a final report: never tune on them
 //   --runs=N        runs (careless, careful) or runs per row (two, mono, boards, cards, late) instead of the gate's own number
 //   --workers=N     worker threads (default 2; AG_WORKERS too)
@@ -159,6 +159,12 @@ if (!isMainThread) {
       const rows = await batch(jobs), n = rows.length, by2 = rows.filter(r => r.cleared < 2).length, by3 = rows.filter(r => r.cleared < 3).length;
       say(by3 / n >= 0.9, `two towers for ever fall by stage 3: ${pct(by3, n)} (want at least 90%), by stage 2: ${pct(by2, n)}`);
       for (const label of pairs) say(null, `${label}: cleared ${rows.filter(r => r.label === label).map(r => r.cleared).join(' ')}`);
+      return rows;
+    },
+    async six() {
+      // Six good towers and never a seventh (any families): fine through stage 3, short of stage 5 more often than not (G1: 8-10 towers by stage 4).
+      const rows = await batch(seeds(N || 10).map(seed => ({ kind: 'careful', seed, last: 5, retries: 2, plan: { maxTowers: 6 } }))), n = rows.length, held = rows.filter(r => r.cleared >= 5).length;
+      say(held / n <= 0.5, `six towers for ever clear stages 1-5: ${pct(held, n)} (want at most 50%), cleared ${rows.map(r => r.cleared).join(' ')}`);
       return rows;
     },
     async mono() {

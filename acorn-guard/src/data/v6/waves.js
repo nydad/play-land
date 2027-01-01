@@ -37,6 +37,7 @@ const winter = {
     1: { count: 0.8 },
     2: { count: 0.85 },
     3: mass('개미 떼가 한 덩어리로 몰려와요!', 0.6, horde('ant', 'N', 90, { span: 3.2, delay: 16 })),
+    4: { tip: '초소가 늘수록 새 초소는 비싸져요. 하나 더 지을까요, 있는 걸 키울까요?' },
     5: mass('들쥐 떼가 한꺼번에 쏟아져요!', 0.6, horde('mouse', 'N', 90, { span: 3.6, delay: 15 })),
     6: { tip: '멧돼지 대장이 휘청이면 꿀단지를 던져요! 포효에 멈춘 초소는 곁에 가서 깨워요.' },
   },
@@ -55,11 +56,11 @@ const winter = {
     2: { tip: '서쪽 하늘엔 까마귀, 동쪽 땅엔 달팽이와 두더지가 같이 와요.', replace: [
       ...twin([...files('crow', 'W', 24, { every: 5 }), ...files('caterpillar', 'W', 6, { first: 3, size: 3, every: 12 })]),
       ...twin([...files('snail', 'E', 20, { every: 6 }), ...files('mole', 'E', 12, { first: 2, every: 9 })]), ...pack('ant', 'N', 95, { first: 2 })] },
-    3: mass('동쪽에서 개미 떼가 한 덩어리로 몰려와요! 서쪽 하늘의 까마귀도 살펴요.', 0.65, horde('ant', 'E', 120, { span: 3.2, delay: 16, pace: 0.65 })),
+    3: mass('동쪽에서 개미 떼가 한 덩어리로 몰려와요! 서쪽 하늘의 까마귀도 살펴요.', 0.65, horde('ant', 'E', 120, { span: 3.2, delay: 16, pace: 0.65, hpScale: 1.3 })),
     4: { replace: [lead('moleking', 'E', 21), ...files('caterpillar', 'N', 24, { every: 5 }), ...files('snail', 'W', 32, { every: 4 }), ...pack('ant', 'W', 114, { first: 3, every: 6 })] },
-    5: mass('서쪽에서 들쥐 떼가 한꺼번에 쏟아져요!', 0.65, horde('mouse', 'W', 120, { span: 3.6, delay: 15, pace: 0.65 })),
+    5: mass('서쪽에서 들쥐 떼가 한꺼번에 쏟아져요!', 0.65, horde('mouse', 'W', 130, { span: 3.6, delay: 15, pace: 0.65, hpScale: 1.3 })),
     6: { replace: [lead('crowking', 'W', 23), ...files('snail', 'E', 32, { every: 4 }), ...files('crow', 'E', 24, { first: 2, every: 6 }), ...files('caterpillar', 'N', 20, { first: 4, every: 6 }), ...pack('mouse', 'E', 114, { first: 3, every: 6 })],
-      add: [horde('mouse', 'N', 100, { span: 3.2, delay: 20, pace: 0.65 })] },
+      add: [horde('mouse', 'N', 120, { span: 3.2, delay: 20, pace: 0.65, hpScale: 1.3 })] },
   },
   4: {
     2: { tip: '남쪽엔 장수풍뎅이, 서쪽엔 구르는 고슴도치가 같이 와요.', replace: [
@@ -103,7 +104,7 @@ const spring = {
     5: { tip: '멧돼지 대장이 휘청이면 꿀단지를 던져요! 포효에 멈춘 초소는 곁에 가서 깨워요.' },
   },
   2: {
-    1: { count: 0.85, split: { crow: 'N', snail: 'E', mole: 'E' } },
+    1: { count: 0.85, split: { crow: 'N', snail: 'E', mole: 'E' }, tip: '초소가 늘수록 새 초소는 비싸져요. 하나 더 지을까요, 있는 걸 키울까요?' },
     2: { split: { crow: 'N', caterpillar: 'N', mole: 'E' }, hp: 0.85 },
     3: { ...mass('개미 떼가 한 덩어리로 몰려와요! 다른 길 하늘의 까마귀도 살펴요.', 0.65, horde('ant', 'E', 110, { span: 3.2, delay: 16, pace: 0.65 })), hp: 0.85 },
     5: mass('들쥐 떼가 한꺼번에 쏟아져요!', 0.65, horde('mouse', 'N', 110, { span: 3.6, delay: 15, pace: 0.65 })),

@@ -21,7 +21,7 @@ function field({ enemy = 'mouse', count = 200, interval = 0.25, elite = false, h
   const road = { id: 'N', chapter: 1, air: false, points: [[-16, -25], [last, -25]] };
   const wave = { groups: [{ enemy, count, path: 'N', delay: 0, interval, elite }, ...more] };
   const data = { jackpots: false, MAP: { ...MAP, heroStart: [0, -19.5], plots: Object.entries(PLOTS).map(([id, [x, z]]) => ({ id, chapter: 1, x, z, pad: [x, z + (z < -25 ? -2.25 : 2.25)] })), paths: [road] },
-    WAVES: [[wave, wave]], V6: { overlay: { winter: {}, spring: {} }, threat: V6.threat } };
+    WAVES: [[wave, wave]], V6: { overlay: { winter: {}, spring: {} }, threat: { ...V6.threat, tail: null } } };   // (no bolting: these measure what a tower does to one walking animal)
   const first = createSim({ seed: 5, manualUpgrade: true, data, holdIntro: false });
   data.CHAPTERS = [{ ...first.state && { ...chapterOf() }, startMoney: 1e7, newPaths: ['N'] }];
   const save = JSON.parse(JSON.stringify(createSim({ seed: 5, manualUpgrade: true, data }).save()));

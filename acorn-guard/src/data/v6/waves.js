@@ -53,11 +53,12 @@ const winter = {
     1: { count: 0.8 },
     2: { count: 0.85 },
     3: mass('개미 떼가 한 덩어리로 몰려와요!', 0.6, horde('ant', 'N', 90, { span: 3.2, delay: 16 })),
-    4: { tip: '초소가 늘수록 새 초소는 비싸져요. 하나 더 지을까요, 있는 걸 키울까요?' },
+    4: { tip: '곧 멧돼지 대장이 와요. 큰 덩치엔 거울, 새총, 번개 버섯이 잘 들어요.' },
     5: mass('들쥐 떼가 한꺼번에 쏟아져요!', 0.6, horde('mouse', 'N', 90, { span: 3.6, delay: 15 })),
     6: { tip: '멧돼지 대장이 휘청이면 꿀단지를 던져요! 포효에 멈춘 초소는 곁에 가서 깨워요.' },
   },
   2: {
+    1: { tip: '초소가 늘수록 새 초소는 비싸져요. 하나 더 지을까요, 있는 걸 키울까요?' },
     // (The second road has just opened: its first two attacks are a little softer than the curve, so a thin board is pressed, not run over.)
     2: { hp: 0.85, tip: '북쪽엔 단단한 달팽이, 동쪽엔 빠른 족제비가 같이 와요.', replace: [
       ...twin([...files('snail', 'N', 16, { every: 7 }), ...pack('ant', 'N', 57, { first: 3 })]), ...twin([...run('E', 32), ...pack('mouse', 'E', 57, { first: 5 })])] },
@@ -72,18 +73,18 @@ const winter = {
     2: { tip: '서쪽 하늘엔 까마귀, 동쪽 땅엔 달팽이와 두더지가 같이 와요.', replace: [
       ...twin([...files('crow', 'W', 24, { every: 5 }), ...files('caterpillar', 'W', 6, { first: 3, size: 3, every: 12 })]),
       ...twin([...files('snail', 'E', 20, { every: 6 }), ...files('mole', 'E', 12, { first: 2, every: 9 })]), ...pack('ant', 'N', 95, { first: 2 })] },
-    3: mass('동쪽에서 개미 떼가 한 덩어리로 몰려와요! 서쪽 하늘의 까마귀도 살펴요.', 0.65, horde('ant', 'E', 120, { span: 3.2, delay: 16, pace: 0.65, hpScale: 1.3 })),
+    3: mass('동쪽에서 개미 떼가 한 덩어리로 몰려와요! 서쪽 하늘의 까마귀도 살펴요.', 0.65, horde('ant', 'E', 120, { span: 3.2, delay: 16, pace: 0.65, hpScale: 1.3 }), ...files('snail', 'E', 14, { first: 6, every: 6 })),
     4: { replace: [lead('moleking', 'E', 21), ...files('caterpillar', 'N', 24, { every: 5 }), ...files('snail', 'W', 32, { every: 4 }), ...pack('ant', 'W', 114, { first: 3, every: 6 })] },
     5: mass(EXAM.crow[2], 0.65, exam('crow', 'W', 15), ...files('crow', 'N', 16, { first: 6, every: 6 })),
-    6: { replace: [lead('crowking', 'W', 23), ...files('snail', 'E', 32, { every: 4 }), ...files('crow', 'E', 32, { first: 2, every: 5 }), ...files('caterpillar', 'N', 20, { first: 4, every: 6 }), ...pack('mouse', 'E', 114, { first: 3, every: 6 })],
+    6: { air: 0.72, replace: [lead('crowking', 'W', 23), ...files('snail', 'E', 44, { every: 3 }), ...files('crow', 'E', 32, { first: 2, every: 5 }), ...files('caterpillar', 'N', 20, { first: 4, every: 6 }), ...pack('mouse', 'E', 114, { first: 3, every: 6 })],
       add: [horde('mouse', 'N', 120, { span: 3.2, delay: 20, pace: 0.65, hpScale: 1.3 })] },
   },
   4: {
     2: { tip: '남쪽엔 장수풍뎅이, 서쪽엔 구르는 고슴도치가 같이 와요.', replace: [
       ...twin([...files('beetle', 'S', 20, { every: 7 }), ...pack('ant', 'S', 57, { first: 4 })]), ...twin([...files('hedgehog', 'W', 20, { every: 6 }), ...files('crow', 'W', 16, { first: 3, every: 8 })]),
       ...files('crow', 'E', 16, { every: 8 }), ...pack('ant', 'N', 76, { first: 2, every: 9 })] },
-    3: mass('북쪽에서 개미 떼가 한 덩어리로 몰려와요!', 0.65, horde('ant', 'N', 140, { span: 3.6, delay: 13 })),
-    5: mass(EXAM.hedgehog[2], 0.65, exam('hedgehog', 'E', 12)),
+    3: mass('북쪽에서 개미 떼가 한 덩어리로 몰려와요!', 0.65, horde('ant', 'N', 140, { span: 3.6, delay: 13 }), ...files('mole', 'S', 14, { first: 4, every: 5 })),
+    5: mass(EXAM.hedgehog[2], 0.65, exam('hedgehog', 'E', 12), ...files('mole', 'W', 18, { first: 3, every: 5 })),
     6: mass(undefined, 0.85, horde('ant', 'N', 100, { span: 3, delay: 20 })),
   },
   5: {
@@ -121,13 +122,15 @@ function late(stage, step, turn) {
     6: { hp: 0.88, ...(step > 1 && { add: [horde('ant', road(3), 90, { span: 3, delay: 22, hpScale })] }) } };
 }
 for (let stage = 6; stage <= 20; stage++) winter[stage] = late(stage, (stage - 6) % 3, stage - 6);   // 6-8, 9-11, 12-14, 15-17, 18-20
+// The crows of stages 4 and 5 come from every side at once: as heavy as the rest they took the barn of a good board by themselves (data/v6/index.js air).
+for (const [stage, list] of [[4, [1, 0.85, 0.8, 1, 1, 0.85]], [5, [1, 0.85, 0.68, 1, 0.85, 0.8]]]) list.forEach((air, i) => { if (air !== 1) (winter[stage][i + 1] ??= {}).air = air; });
 // 2부 by hand (its stage 1 plays five waves, its stage 2 opens as strong as 1부's stage 3). The roads are opening slots: no tip names one.
 const spring = {
   1: {
     1: { count: 0.8 },
     2: { count: 0.85 },
     3: mass(undefined, 0.75, horde('ant', 'N', 90, { span: 3.2, delay: 17 })),
-    4: mass('들쥐 떼가 한꺼번에 쏟아져요!', 0.65, horde('mouse', 'N', 90, { span: 3.6, delay: 15 })),
+    4: mass('들쥐 떼가 쏟아져요! 그다음엔 멧돼지 대장이 와요.', 0.65, horde('mouse', 'N', 90, { span: 3.6, delay: 15 })),
     5: { tip: '멧돼지 대장이 휘청이면 꿀단지를 던져요! 포효에 멈춘 초소는 곁에 가서 깨워요.' },
   },
   2: {

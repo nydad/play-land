@@ -175,7 +175,12 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     // 고라니 stays winded after it is let go), digAt and digT (an 오소리's dig spot on its road, guests.digSpot, and its seconds of digging so far).
     guest:isGuest(type), ball:type==='dungBeetle' ? a.ability.start*maxHp : 0, winded:0, digAt:type==='badger' ? digSpot(c,pathId).d : 0, digT:0,
     // 3.4.0 홀씨 그물: seconds a seed-glued bird stays down on the road, then seconds it cannot be glued again (combat.hit, moveEnemies).
-    grounded:0, groundImmune:0 };
+    grounded:0, groundImmune:0,
+    // 6.0.0 what dust, hands, the tail and the rule cards write here later. Named from the start (undefined, as if absent), so every private record keeps one
+    // shape: a horde of three hundred bodies in twenty shapes made every read of them slow.
+    firm:undefined, horde:undefined, inBall:undefined, dustBall:undefined, ballK:undefined, held:undefined, holdSlot:undefined, holdPaid:undefined, holdRun:undefined,
+    door:undefined, doorOn:undefined, doorAge:undefined, doorBite:undefined, src:undefined, depth:undefined, pct:undefined, poolSeen:undefined,
+    zapRest:undefined, dominoRest:undefined, bowlRest:undefined, danceRest:undefined, slipRest:undefined, burnAt:undefined };
   if (affix) {
     if (affix==='dash') m.pace*=AFFIXES.dash.speed;
     else if (affix==='barrier') m.barrier=AFFIXES.barrier.hits;

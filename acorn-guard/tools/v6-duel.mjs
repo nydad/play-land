@@ -26,7 +26,7 @@ function holdTime(job, tables) {
   return walk(job.family) / walk(null);
 }
 if (!isMainThread) parentPort.on('message', async job => {
-  const tables = job.tables ? (await import(pathToFileURL(job.tables).href)).default : undefined, v6 = job.v4 ? null : { ...V6, ...tables };
+  const tables = job.tables ? (await import(pathToFileURL(job.tables).href)).default : undefined, v6 = job.v4 ? null : { ...V6, threat: { ...V6.threat, tail: null }, ...tables };
   if (job.team) { parentPort.postMessage({ i: job.i, value: teamGain(job, tables) }); return; }
   if (job.hold) { parentPort.postMessage({ i: job.i, value: holdTime(job, tables) }); return; }
   let cost = 0;

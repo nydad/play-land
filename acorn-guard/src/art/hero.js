@@ -334,6 +334,7 @@ const STAGE_PARTS=[[],['scarfRed','scarfRedTail','medal'],['plate','crest'],['ca
   ['acornJewel','halo','aura']];
 const LAST_STAGE=STAGE_PARTS.length-1;
 const HIDDEN=[...STAGE_PARTS.flat(),'muffL','muffR','snowCap','tipGlow','featherPad','bootL','bootR','acornPin','basket','pinwheel'];
+const mix=(a,b,k)=>a+(b-a)*k;
 export function makeHero(){
   const {root,parts}=instance('hero',buildHero);
   const {body,head,tail,tailPlume:plume,tailTip:tip,scarf}=parts;
@@ -346,7 +347,7 @@ export function makeHero(){
   const st={phase:0,clock:0,shown:-1,from:0,age:Infinity,boots:-1,bootsAge:Infinity,spin:0};
   // feather: the 깃털 어깨받이 is on (data/gear.js gearAt; view/village.js). boots: the 물장화 (the same), pin: the 1부 acorn pin (3.8.0), basket:
   // the 꽃 바구니 (3.9.0), pinwheel: the 바람개비 (4.0.0).
-  return {root,parts,update(dt,{speed=0,throwT=Infinity,cheering=false,onPad=false,t,heroStage=0,winter=false,snowCap:snowy=false,fever=false,feather=false,boots=false,pin=false,basket=false,pinwheel=false}={}){
+  return {root,parts,update(dt,{speed=0,throwT=Infinity,cheering=false,onPad=false,t,heroStage=0,winter=false,snowCap:snowy=false,fever=false,feather=false,boots=false,pin=false,basket=false,pinwheel=false,brace=0}={}){
     const clock=st.clock=t ?? st.clock+dt;
     const stage=heroStage>LAST_STAGE ? LAST_STAGE : heroStage>0 ? heroStage|0 : 0;
     // A level reached while the hero is on show: the new parts pop on, both arms go up and the hero hops once.
@@ -378,6 +379,20 @@ export function makeHero(){
     tail.rotation.x=.06*idle+.12*stride;
     plume.rotation.z=-.14+.095*Math.sin(clock*2.2-.5);
     tip.rotation.x=.08*Math.sin(phase-.65)*run+.045*idle;
+    // 6.0.0 길막 (view/hands.js): feet apart, both palms against the crowd, leaning into it; over 1 his strength goes and he shakes.
+    const dig=Math.min(1,brace)*(1-run), strain=Math.max(0,brace-1)*dig, shiver=strain*Math.sin(clock*58);
+    body.rotation.x=.30*dig; body.position.x=.018*shiver; body.position.z=-.05*dig-.04*strain;
+    parts.legL.rotation.z=.34*dig; parts.legR.rotation.z=-.34*dig;
+    if(dig>0) {
+      const heave=.05*Math.sin(clock*7);
+      body.position.y=mix(body.position.y,-.035+.012*heave,dig);
+      body.rotation.z+=.03*shiver;
+      head.rotation.x=mix(head.rotation.x,-.20+.10*strain,dig); head.rotation.z=.05*shiver;
+      parts.legL.rotation.x=mix(parts.legL.rotation.x,-.42,dig); parts.legR.rotation.x=mix(parts.legR.rotation.x,.40,dig);
+      parts.armL.rotation.x=mix(parts.armL.rotation.x,-1.62+heave+.08*shiver,dig); parts.armR.rotation.x=mix(parts.armR.rotation.x,-1.62-heave-.08*shiver,dig);
+      parts.armL.rotation.z=mix(parts.armL.rotation.z,.30,dig); parts.armR.rotation.z=mix(parts.armR.rotation.z,-.30,dig);
+      tail.rotation.x=mix(tail.rotation.x,-.22+.05*shiver,dig); plume.rotation.z+=.06*shiver;
+    } else head.rotation.z=0;
     const wave=.11*Math.sin(clock*5+stride)+run*.36;
     scarf.rotation.x=redTail.rotation.x=iceTail.rotation.x=wave;
     // Looks: a stage's parts show from that stage on; the stage just reached overshoots in.

@@ -111,7 +111,7 @@ test('G2 a leader bites by the health it has left: a beaten one a scratch, a fre
     until(sim, 5, () => sim.state.enemies.length);
     const boar = sim.state.enemies[0];
     boar.hp = boar.maxHp * left; boar.d = routes(sim.map).get('N').length - 0.02;
-    bites[left] = until(sim, 2, list => list.some(e => e.type === 'bossLeak')).find(e => e.type === 'bossLeak')?.bite;
+    bites[left] = until(sim, 5, list => list.some(e => e.type === 'bossLeak')).find(e => e.type === 'bossLeak')?.bite;
   }
   const base = ENEMIES.boar.bite, want = left => base * (rule.min + (rule.max - rule.min) * left ** rule.power);
   for (const left of [1, 0.5, 0.02]) assert.ok(Math.abs(bites[left] - want(left)) < 0.5, `${left}: ${bites[left]}`);
@@ -125,7 +125,7 @@ test('G2 the bear bites like the others and the stage goes on, unless the barn i
     until(sim, 5, () => sim.state.enemies.length);
     const bear = sim.state.enemies[0];
     bear.hp = bear.maxHp * left; bear.d = routes(sim.map).get('N').length - 0.02;
-    const leak = until(sim, 2, list => list.some(e => e.type === 'bossLeak')).find(e => e.type === 'bossLeak');
+    const leak = until(sim, 5, list => list.some(e => e.type === 'bossLeak')).find(e => e.type === 'bossLeak');
     assert.equal(leak.lost, lost);
     assert.equal(sim.state.phase === 'lost', lost);
   }

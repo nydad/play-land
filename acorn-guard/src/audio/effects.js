@@ -95,13 +95,48 @@ export const effects = {
   },
   // A mass of heavy bodies walks: one thud a beat (k 0..1: how many).
   massStep(s, k = 0) { s.tone(84, 0.16, 0.08 + 0.1 * k, { to: 44, wave: 'triangle' }); s.noise(190, 0.14, 0.08 + 0.08 * k, { to: 110, filter: 'lowpass' }); },
-  // hands: the first body held, the topple (k 0..1: of the ring), he is bowled over, a big pot, gnawing at the door (k 0..1: how near the bite), a save.
-  holdOn(s, n = 0) {},
-  topple(s, k = 0) {},
-  bowledOver(s) {},
-  potBig(s, n = 20) {},
-  gnaw(s, k = 0) {},
-  doorSaved(s) {},
+  // hands: the crowd knocks against him (n: how many he holds, the knock climbs with them; -1: his strength is going, two quick ticks), the whole row goes over
+  // (k 0..1: the strength he had used: the longer he dared, the more bells), they bowl him over, a pot on n animals, teeth in the door (k 0..1: how near the
+  // bite), the bite that did not come.
+  holdOn(s, n = 0) {
+    if (n < 0) { [0, 0.075].forEach(at => { s.tone(1180, 0.045, 0.085, { to: 940, wave: 'triangle', at }); s.noise(2400, 0.02, 0.06, { at, q: 2 }); }); return; }
+    const k = Math.min(1, n / 80), f = 250 + 260 * k;
+    s.tone(f, 0.075, 0.2 + 0.05 * k, { wave: 'triangle', to: f * 0.52 });
+    s.noise(820 + 500 * k, 0.035, 0.17, { q: 1.7 });
+    if (k > 0.25) s.tone(f * 1.34, 0.06, 0.1, { wave: 'triangle', to: f * 0.7, at: 0.045 });
+  },
+  topple(s, k = 0) {
+    const n = 5 + Math.round(4 * k);
+    for (let i = 0; i < n; i++) {
+      const at = 0.055 * i * (1 - 0.035 * i), f = 420 - 34 * i + 60 * (i % 2);
+      s.tone(f, 0.085, 0.13 - 0.005 * i, { wave: 'triangle', to: f * 0.42, at });
+      s.noise(1250 - 90 * i, 0.04, 0.12, { to: 420, at, q: 1.3, priority: i % 2 ? -1 : 0 });
+    }
+    boom(s, 0.5 + 0.5 * k, 0.05);
+    [81, 86, 90, 93].slice(0, 2 + Math.round(2 * k)).forEach((m, i) => bell(s, hz(m), 0.3 + 0.07 * i, 0.07, 0.42));
+  },
+  bowledOver(s) {
+    s.tone(1250, 0.46, 0.1, { to: 250, wave: 'sine', wobble: [13, 90], attack: 0.015, hold: 0.5 });
+    s.noise(700, 0.3, 0.08, { to: 240, filter: 'lowpass', at: 0.08 });
+    thump(s, 0.44, 0.13); pop(s, 620, 0.06);
+  },
+  potBig(s, n = 20) {
+    const k = Math.min(1, n / 80);
+    pop(s, 390 + 90 * k, 0.15);
+    s.tone(390, 0.34, 0.13, { to: 138, wobble: [11, 140], at: 0.03 });
+    s.noise(780, 0.3, 0.16, { to: 240, filter: 'lowpass', at: 0.05 });
+    [74, 81, 86].slice(0, 2 + Math.round(k)).forEach((m, i) => bell(s, hz(m), 0.16 + 0.075 * i, 0.06 + 0.02 * k, 0.4));
+  },
+  gnaw(s, k = 0) {
+    const n = k > 0.55 ? 3 : 2, gap = k > 0.55 ? 0.066 : 0.1;
+    for (let i = 0; i < n; i++) s.noise(2500 - 420 * (i % 2) + 500 * k, 0.05, 0.16 + 0.09 * k, { to: 1250, at: i * gap, q: 1.9 });
+    s.tone(190, 0.05, 0.05 + 0.05 * k, { wave: 'triangle', to: 120 });
+  },
+  doorSaved(s) {
+    knock(s, 0, 0.1);
+    [74, 78, 81].forEach((m, i) => brass(s, m, 0.05 + i * 0.07, i === 2 ? 0.26 : 0.065, 0.06));
+    bell(s, hz(93), 0.22, 0.06, 0.4);
+  },
   // combine: the gift opens, two halves meet, one card follows another.
   giftOpen(s) {},
   combine(s) {},

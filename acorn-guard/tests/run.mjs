@@ -16,11 +16,11 @@ const suites = [
   'tests/zones.test.mjs', 'tests/natives.test.mjs', 'tests/phase.test.mjs', 'tests/econ-band.test.mjs',
   'tests/campaign-freeze.test.mjs', 'tests/stage-gates.test.mjs', 'tests/spring-deal.test.mjs', 'tests/spring-save.test.mjs',
   'tests/spring-continuity.test.mjs', 'tests/spring-acts.test.mjs', 'tests/spring-act2.test.mjs', 'tests/spring-ui.test.mjs',
-  'tests/spring-waves.test.mjs', 'tests/v6-late.test.mjs', 'tests/events.test.mjs', 'tests/spring-act3.test.mjs', 'tests/flowers.test.mjs',
-  'tests/windmill.test.mjs', 'tests/spring-moves.test.mjs', 'tests/spring-act4.test.mjs', 'tests/v6.test.mjs',
-  'tests/v6-threat.test.mjs', 'tests/v6-stagger.test.mjs', 'tests/v6-power.test.mjs', 'tests/v6-feel.test.mjs',
-  'tests/v6-field.test.mjs', 'tests/v6-hud.test.mjs', 'tests/v6-dust.test.mjs', 'tests/v6-hands.test.mjs',
-  'tests/v6-combine.test.mjs', 'tests/v6-feel2.test.mjs',
+  'tests/spring-waves.test.mjs', 'tests/v6-late.test.mjs', 'tests/events.test.mjs', 'tests/spring-act3.test.mjs',
+  'tests/flowers.test.mjs', 'tests/windmill.test.mjs', 'tests/spring-moves.test.mjs', 'tests/spring-act4.test.mjs',
+  'tests/v6.test.mjs', 'tests/v6-threat.test.mjs', 'tests/v6-stagger.test.mjs', 'tests/v6-power.test.mjs',
+  'tests/v6-feel.test.mjs', 'tests/v6-field.test.mjs', 'tests/v6-hud.test.mjs', 'tests/v6-dust.test.mjs',
+  'tests/v6-hands.test.mjs', 'tests/v6-combine.test.mjs', 'tests/v6-feel2.test.mjs',
 ];
 // --part=i/n: every n-th suite from the i-th, one process at a time. n of them started together share the work and say sooner which part failed.
 const part = process.argv.find(a => a.startsWith('--part='))?.slice(7).split('/').map(Number);

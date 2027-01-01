@@ -77,6 +77,8 @@ const FOREST_NOTICE=Object.freeze({overModal:true,priority:5,duration:3600,ttl:1
 // 3.7.0: a notice told once a device keeps its localStorage key; where storage is blocked it is told again on a later load rather than never.
 const storedFlag=key=>{try {return localStorage.getItem(key)==='1';} catch {return false;}};
 const storeFlag=key=>{try {localStorage.setItem(key,'1');} catch { /* blocked: told again next time */ }};
+// 6.0.0 길막: how the hold works, told once a device.
+const HOLD_KEY='ag.v6.hold';
 // Their list version: the ids told, one JSON list under a key ([] when storage is blocked or the value unreadable).
 const storedList=key=>{try {const list=JSON.parse(localStorage.getItem(key) ?? '[]');return Array.isArray(list) ? list : [];} catch {return [];}};
 const storeList=(key,list)=>{try {localStorage.setItem(key,JSON.stringify(list));} catch { /* blocked: told once a page load */ }};
@@ -397,6 +399,24 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     }
     command(boss?{type:'honey',targetId:boss.id}:{type:'honey'});
   }
+  // hands: the pot's button nods once as its ring fills (20 and more in reach); the first crowd of small ones that comes past him is told what standing in its way does.
+  let potFull=false,heldOnce=false,handsAt=0;
+  function handsUpdate(live,sim) {
+    const aim=sim.potAim(),full=!!aim && aim.n>=20;
+    if(full && !potFull) pulse(honey);
+    potFull=full;
+    if(heldOnce || live.phase!=='wave' || live.t<handsAt) return;
+    handsAt=live.t+0.3;
+    // (After his first tower: building is the first thing to learn.)
+    if(!live.towers.length || sim.hold?.n) return;
+    let near=0;
+    for(const e of live.enemies) if((e.type==='ant' || e.type==='mouse') && (e.x-live.hero.x)**2+(e.z-live.hero.z)**2<144 && ++near>=12) break;
+    if(near<12) return;
+    heldOnce=true;
+    if(storedFlag(HOLD_KEY)) return;
+    storeFlag(HOLD_KEY);
+    enqueue(HANDS_TEXT.hold,'','ant','toast',{duration:3200,ttl:6000,priority:3});
+  }
   function cyclePace() {
     if(!settings.admin) return;
     setting('pace',PACES[(PACES.indexOf(settings.pace)+1)%PACES.length]);
@@ -484,7 +504,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     // A retry or a load starts the fight again: its gimmicks are told again.
     gimmicksSaid.clear();disableBook.clear();
     generation=live?.gen;simRef=getSim();lastPad=null;nextAbilityToast=0;
-    clock.reset();bossPhase=null;recommended=null;beats.reset();
+    clock.reset();bossPhase=null;recommended=null;beats.reset();potFull=heldOnce=false;handsAt=0;
     if(live) mvp.reset(live,reason,getSim().checkpoints);
     lastMoney=moneyShown=NaN;previewKey='';lastReady=null;lastAim=null;lastPct=-1;rallyMax=supply=0;
     honey._agSkill=rally._agKey='';
@@ -920,7 +940,11 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       // dust
       case 'dustOpen':break;
       // hands
-      case 'holdStart':case 'holdEnd':break;
+      // (A card's worth of words would only hide him: the field says it, the hand feels it.)
+      case 'holdStart':heldOnce=true;break;
+      case 'holdBeat':if(e.left<0.25) haptic(12);break;
+      case 'holdEnd':if(e.n) haptic(e.over ? 45 : 30);break;
+      case 'honey':if(e.refund) {pulse(honey);haptic(e.n>=40 ? 40 : 25);clock.force('hud');}break;
       case 'doorStart':if(told(surprisesSaid,'door')) enqueue(HANDS_TEXT.door[0],HANDS_TEXT.door[1],e.enemy,'bite',{duration:2600,ttl:2500});break;
       case 'doorSaved':break;
       // combine: one banner for the two halves that met, in the place of the awakening's (its event says form: true).
@@ -1314,7 +1338,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       owedNote._agValue=owed;owedNote.hidden=!owed;root.classList.toggle('ag-owing',!!owed);
       if(owed) label(owedNote,'다시 모으는 중 '+(owed>=100000 ? compact(owed,number) : number(owed)));
     }
-    if(v6Of(live)) beats.update(live,sim,dt);
+    if(v6Of(live)) {handsUpdate(live,sim);beats.update(live,sim,dt);}
     if(refresh) {
       recommended=advised(sim) ? sim.recommendPlotId() : null;onRecommend?.(recommended);
       hud(live,sim);mvp.track(live);

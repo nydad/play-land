@@ -171,6 +171,7 @@ export const NUMBER_STYLE = {
   // docs/V6.md section 12.
   // hands
   topple: ['#ffe066', 46],
+  toppleBig: ['#ffc93d', 58],
   bowled: ['#ffe2b0', 40],
   potBig: ['#ffc93d', 48],
   saved: ['#a5f0b5', 42],

@@ -20,7 +20,7 @@ threat: { winter: flat, spring: flat, ramp: { winter: null, spring: null }, boss
 match: { rows: MATCHUP, floor: 0, cap: Infinity }, airShare: {}, push: null, awaken: { at: [5, 8], table: null }, stagger: null, cards: PERKS, cardRule: { ownFamily: false },
   dust: null, hands: null, combine: null, feel: null };
 const ONLY_V6 = new Set(['hordeWarn', 'hordeStart', 'hordeSwept', 'sweep', 'awakening', 'cardEffect',
-  'dustOpen', 'holdStart', 'holdEnd', 'doorStart', 'doorSaved', 'sweepGift', 'formMade', 'cardLink']);
+  'dustOpen', 'holdStart', 'holdBeat', 'holdEnd', 'doorStart', 'doorSaved', 'sweepGift', 'formMade', 'cardLink']);
 
 // Plays `seconds` with the good bot and returns a digest of the state every ten seconds and every event but the new rules' own.
 function play(sim, seconds, skill = 'good') {

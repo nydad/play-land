@@ -52,7 +52,7 @@ const LIMITS = {
   // dust
   dustRun: [1, 0.3], dustOpen: [3, 0.4], massStep: [1, 0.5],
   // hands
-  holdOn: [2, 0.12], topple: [1, 0.4], bowledOver: [1, 0.5], potBig: [1, 0.4], gnaw: [1, 0.2], doorSaved: [1, 0.3],
+  holdOn: [1, 0.1], topple: [1, 0.4], bowledOver: [1, 0.5], potBig: [1, 0.4], gnaw: [1, 0.21], doorSaved: [1, 0.5],
   // combine
   giftOpen: [1, 1], combine: [1, 0.6], cardLink: [1, 0.5],
   // feel
@@ -78,7 +78,7 @@ const REWARDS = ['shower', 'ult', 'fever', 'xp', 'rain', 'starSpin', 'starUp', '
 const MELODIC = new Set([
   'gold', 'coin', 'pay', 'upgrade', 'sell', 'level', 'pick', 'ready', 'toad', 'toadCatch',
   'horn', 'rally', 'waveClear', 'call', 'alarm', 'bossDefeat', 'sting', 'chapterClear', 'victory', 'lost', 'chapter', 'combo',
-  'dustOpen', 'sweepStep', 'sweepTier', 'sweptClean', 'awakening', 'goldDrop', 'jackpot', 'luckyStar', 'feverStart', 'feverChime', ...REWARDS, 'evolve', 'leak', 'honeyReady',
+  'dustOpen', 'sweepStep', 'sweepTier', 'sweptClean', 'topple', 'potBig', 'doorSaved', 'awakening', 'goldDrop', 'jackpot', 'luckyStar', 'feverStart', 'feverChime', ...REWARDS, 'evolve', 'leak', 'honeyReady',
 ]);
 const UI = new Set(['click', 'open', 'close', 'error', ...REWARDS]);
 const SHOTS = {
@@ -469,8 +469,9 @@ export function createAudio() {
         case 'dustOpen': play('dustOpen', e, 5, Math.min(3, e.k ?? 0)); break;
         // hands
         case 'holdStart': play('holdOn', e, 5, 0); break;
-        case 'holdEnd': play(e.over ? 'bowledOver' : 'topple', e, 6, e.late ?? 0); break;
-        case 'doorSaved': play('doorSaved', e, 5); break;
+        case 'holdBeat': play('holdOn', e, 5, e.left < 0.25 ? -1 : e.n); break;
+        case 'holdEnd': if (e.n) play(e.over ? 'bowledOver' : 'topple', e, 6, e.late ?? 0); break;
+        case 'doorSaved': if (e.boss || e.points >= 3) play('doorSaved', e, 5); break;
         // combine
         case 'sweepGift': play('giftOpen', null, 6); break;
         case 'formMade': play('combine', null, 7); break;

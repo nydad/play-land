@@ -1769,4 +1769,33 @@ html, body {
 /* dust */
 /* hands */
 /* combine */
+/* A card that would join a tower of the field wears a band along its top (in the rarity chip's place: its colour still says that), and under its
+   sentence the tower's picture with what the two become. Gold and lit: the tower is awake, the pick does it now. */
+#ui .ag-form > .ag-rarity {display:none;}
+#ui .ag-perk .ag-perk-card.ag-form {justify-content:flex-start;}
+#ui .ag-form > .ag-form-ribbon {order:-1;align-self:stretch;margin:-5px -5px 1px;padding:3px 4px 4px;border-bottom:2px solid var(--ink);background:#fff8e8;color:#5b4231;
+  font-size:15px;font-style:normal;font-weight:700;line-height:1.15;text-align:center;}
+#ui .ag-form-ready > .ag-form-ribbon {background:#be482f;color:#fff8e8;font-size:20px;text-shadow:0 2px 0 #5b2a1a;}
+#ui .ag-form-made > .ag-form-ribbon {background:#ffd977;color:var(--ink);}
+#ui .ag-perk .ag-perk-card.ag-form-ready {border-color:#be482f;box-shadow:inset 0 0 0 3px #ffe27a,0 0 9px 3px #ffcf45,0 3px 0 #75563c;}
+#ui .ag-perk-card.ag-form::after {display:none;}
+#ui .ag-perk-card > .ag-form-line {display:flex;align-items:center;justify-content:center;gap:4px;max-width:100%;padding:2px 6px 3px 3px;border-radius:10px;background:#fff8e8;color:#4a3323;text-align:left;}
+#ui .ag-form-line > span {display:flex;flex-direction:column;min-width:0;word-break:keep-all;}
+#ui .ag-form-line i {font-size:11px;font-style:normal;line-height:1.2;color:#6b4c34;}
+#ui .ag-form-line b {font-size:14px;line-height:1.1;}
+#ui .ag-form-ready > .ag-form-line {background:#ffe27a;box-shadow:0 0 0 2px #be482f;}
+#ui .ag-perk-card > .ag-form-line > .ag-art {width:30px;height:30px;flex:none;}
+#ui .ag-traits.ag-form-made {color:#a8262b;font-weight:700;}
+@media (max-width:600px) and (orientation:portrait) {
+  #ui .ag-form > .ag-form-ribbon {margin:-4px -3px 1px;}
+  #ui .ag-perk-card > .ag-form-line {gap:2px;padding:2px 4px 3px 2px;}
+  #ui .ag-perk-card > .ag-form-line > .ag-art {width:26px;height:26px;}
+}
+@media (max-height:500px) and (orientation:landscape) {
+  #ui .ag-form > .ag-form-ribbon {position:absolute;right:0;top:0;margin:0;padding:1px 9px 3px 10px;border:solid var(--ink);border-width:0 0 2px 2px;border-radius:0 0 0 11px;font-size:13px;}
+  #ui .ag-form-ready > .ag-form-ribbon {font-size:16px;}
+  #ui .ag-perk-card > .ag-form-line {grid-column:2;grid-row:3;justify-self:start;padding:0 8px 1px 3px;}
+  #ui .ag-form-line > span {flex-direction:row;align-items:baseline;gap:4px;}
+  #ui .ag-perk-card > .ag-form-line > .ag-art {width:20px;height:20px;}
+}
 /* feel */

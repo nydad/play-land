@@ -13,13 +13,13 @@ import { addSlow, status } from './enemies.js';
 import { huntable } from './roles.js';
 import { towerMemory } from './towers.js';
 import { cratePurse, drop } from './economy.js';
-import { formOf, linkOpen } from './combine.js';
+import { formMarks, formOf, linkOpen } from './combine.js';
 import { dist2, nearestOnRoute, position, sampleRoute, newId } from './world.js';
 
 const ticks = seconds => Math.round(seconds / DT);
 const of = (row, n) => Array.isArray(row) ? row[Math.min(row.length, n) - 1] : row;
 const fresh = c => ({ gen: c.s.gen, tower: new Map(), tick: -1, hits: 0, cues: Object.create(null), said: Object.create(null), falls: [], popAt: -1e9, kicks: 0, rained: false, barn: c.s.barn.hp,
-  angryAt: -1e9, rollers: [], key: null });
+  angryAt: -1e9, rollers: [], key: null, src: null, depth: 0, linkAt: -1e9 });
 // 6.0.0 합체 (sim/combine.js formOf): `big` is false or the card's row in its big form, and R the row the effect plays by; the cue then says form: true.
 // Wave start (awaken.resetAbilities) and, by the generation, a restore.
 export function resetRules(c) { c.rc = null; }
@@ -29,6 +29,10 @@ function memory(c) {
   if (rc.tick !== c.tick) { rc.tick = c.tick; rc.hits = 0; rc.cues = Object.create(null); }
   return rc;
 }
+// The card whose blows follow now, and how deep in a chain (0: a tower set it off, 1: another card's fall did). Each body it strikes remembers both, so its
+// fall knows what felled it (ruleKill, combine.js linkOpen).
+function act(rc, card, depth = 0) { rc.src = card; rc.depth = depth; }
+const mind = (c, rc, e) => { const m = c.mob.get(e); m.src = rc.src; m.depth = rc.depth; };
 function counters(rc, id) {
   let row = rc.tower.get(id);
   if (!row) rc.tower.set(id, row = { split: 0, roll: 0, shot: 0, loud: -1e9, rattle: 0, five: -1e9, help: -1e9, pulses: 0 });
@@ -43,14 +47,14 @@ function cue(c, rc, id, fields) {
 const part = e => e.boss ? P.boss : e.elite ? P.elite : 1;
 function strike(c, rc, e, share, x, z, owner = null, dtype = 'crush') {
   if (e.hp <= 0 || e.slick || rc.hits >= P.hitsPerTick) return false;
-  rc.hits++;
+  rc.hits++; mind(c, rc, e);
   hit(c, e, payload(c, owner, null, null, e.maxHp * share * part(e), dtype, true, 'card'), x, z, 1, true);
   return true;
 }
 // A card's blow that is a piece of a tower's own shot: its damage type, its prey, its credit.
 function echo(c, rc, e, p, scale, x, z) {
   if (e.hp <= 0 || e.slick || rc.hits >= P.hitsPerTick) return false;
-  rc.hits++;
+  rc.hits++; mind(c, rc, e);
   hit(c, e, { ...p, by: 'card', crit: false, splash: 0, burst: null, shards: 0, ember: null, shower: null, line: 0, poison: 0, stun: 0, knock: 0, spread: 0 }, x, z, scale, false);
   return true;
 }
@@ -90,6 +94,7 @@ export function shotLanded(c, q, m, p) {
     const rc = memory(c), row = counters(rc, t.id), big = formOf(c, t, 'splitCone'), R = big || P.splitCone;
     if (++row.split % of(R.every, k.splitCone) === 0) {
       const list = nearest(c, m.tx, m.tz, R.r, R.pieces, e => e.id !== q.targetId && seen(e));
+      act(rc, 'splitCone');
       for (const e of list) echo(c, rc, e, p, R.of, m.tx, m.tz);
       if (list.length) cue(c, rc, 'splitCone', { x: m.tx, z: m.tz, r: R.r, towerId: t.id, ids: ids(list), ...(big && { form: true }) });
     }
@@ -144,6 +149,7 @@ export function towerHit(c, e, m, p) {
       if (n >= P.threeHits.families) {
         const rc = memory(c), families = Object.keys(BIT).filter(f => m.trio & BIT[f]);
         m.trio = 0; m.trioRest = now + ticks(P.threeHits.rest);
+        act(rc, 'threeHits');
         if (strike(c, rc, e, of(P.threeHits.share, k.threeHits), e.x, e.z, p.owner)) cue(c, rc, 'threeHits', { x: e.x, z: e.z, r: 0, towerId: p.owner, id: e.id, families });
       }
     }
@@ -154,8 +160,13 @@ export function towerHit(c, e, m, p) {
     const rc = memory(c), pool = m.pool, power = pool.dps * pool.stacks * pool.t * of(R.of, k.venomZap), stacks = pool.stacks;
     const list = nearest(c, e.x, e.z, R.r, R.most, o => o !== e && o.hp > 0);
     const pop = payload(c, pool.owner, 'hive', null, power, 'poison', true, 'card'), side = { ...pop, dmg: power * R.side };
-    if (e.hp > 0) { rc.hits++; hit(c, e, pop, e.x, e.z, 1, true); }
-    for (const o of list) if (rc.hits < P.hitsPerTick) { rc.hits++; hit(c, o, side, e.x, e.z, 1, true); }
+    act(rc, 'venomZap');
+    if (e.hp > 0) { rc.hits++; mind(c, rc, e); hit(c, e, pop, e.x, e.z, 1, true); }
+    for (const o of list) if (rc.hits < P.hitsPerTick) {
+      rc.hits++; mind(c, rc, o); hit(c, o, side, e.x, e.z, 1, true);
+      // (찌릿찌릿 번짐: what is left standing carries the venom on, for the next bolt.)
+      if (R.again && o.hp > 0) poison(c, o, stacks, pool.dps, pool.max, pool.shred, pool.owner, pool.melt);
+    }
     cue(c, rc, 'venomZap', { x: e.x, z: e.z, r: R.r, towerId: p.owner, id: e.id, ids: ids(list), stacks, ...(big && { form: true }) });
   }
   if (k.honeyFire && p.dtype === 'beam' && c.s.pools.length) lightHoney(c, e.x, e.z, 0);
@@ -178,7 +189,8 @@ export function danceRattle(c, t, p, near, ok) {
   p.knock = R.push;
   const list = near.filter(e => ok(e) && !e.flying).slice(0, 24);
   cue(c, rc, 'strawDance', { x: t.x, z: t.z, r: t.range, towerId: t.id, push: R.push, ids: ids(list), ...(big && { form: true }) });
-  for (const e of list) strike(c, rc, e, of(R.share, c.special.strawDance), t.x, t.z, t.id);
+  act(rc, 'strawDance');
+  for (const e of list) { strike(c, rc, e, of(R.share, c.special.strawDance), t.x, t.z, t.id); if (R.stun) halt(c, e, R.stun, 'stunned'); }
 }
 // ---- 물웅덩이: every n-th pulse or jet leaves one on the road ahead of the front animal ----
 export function leavePuddle(c, t, e) {
@@ -197,6 +209,8 @@ export function soak(c, f, e) {
   markFor(m, R.mark, 0.5);
   if (!e.wet) status(c, e, 'wet', true);
   e.wet = Math.max(e.wet, R.wet);
+  // 꽁꽁 웅덩이: the first step on it freezes, once a body a puddle.
+  if (R.freeze && !(f.iced ??= new Set()).has(e.id)) { f.iced.add(e.id); halt(c, e, R.freeze, 'frozen'); }
 }
 // ---- 덫 도미노 (combat.traps): the armed trap nearest a popped one that lies under an animal pops too. Returns it, marked with its place in the row. ----
 export function domino(c, q) {
@@ -221,6 +235,7 @@ export function dominoVictims(c, q, r) {
   // The share of its health is struck from a body once every `rest` s (all trap towers together): a road of carpets set off one another for ever and took
   // every animal, whatever its health, a fifth at a time. The trap's own hit and the toss land on everybody each time.
   const rest = ticks(R.rest), share = of(R.share, c.special.trapDomino);
+  act(rc, 'trapDomino');
   for (const e of list) { const m = c.mob.get(e); if (c.tick < (m.dominoRest ?? 0)) continue; m.dominoRest = c.tick + rest; strike(c, rc, e, share, q.x, q.z, q.owner); }
   return list;
 }
@@ -235,59 +250,81 @@ export function bowl(c, e, distance, p) {
   // One animal is bowled over once every `rest` s. Every shell of a mortar pushes its whole pack, so without a rest each shell took a share of everybody's health
   // ten times over: a board of mortars with this card was never touched again (a late stage's loss 65 with it, 1,600 without).
   const rest = ticks(P.bowling.rest), fresh = o => { const m = c.mob.get(o); if (c.tick < (m.bowlRest ?? 0)) return false; m.bowlRest = c.tick + rest; return true; };
+  act(rc, 'bowling');
   if (fresh(e)) strike(c, rc, e, share, e.x, e.z, owner);
   for (const o of list) if (fresh(o)) { strike(c, rc, o, share, e.x, e.z, owner); halt(c, o, P.bowling.stun, 'stunned'); }
   cue(c, rc, 'bowling', { x: e.x, z: e.z, r: P.bowling.r, towerId: owner, id: e.id, ids: ids(list) });
 }
 // ---- a body fell (economy.deaths; it is off the grid already) ----
+// A fall a tower made sets off every card that waits for one. 6.0.0 the link: a fall a card made (src, at depth 0) may set off ONE other card, never itself;
+// what that one fells sets off nothing. 아기벌 대가족 alone goes on from its own: a baby bee's kill sends bees once more.
 export function ruleKill(c, e, m) {
-  const k = c.special, rc = memory(c);
+  const k = c.special, rc = memory(c), card = m.lastBy === 'card';
   if (k.acornRain) rc.last = { x: e.x, z: e.z };
-  if (m.lastBy === 'card' && !linkOpen(c, e, m)) return;   // 6.0.0 the one link (sim/combine.js)
+  const src = card ? m.src : null, depth = card ? 1 : 0;
   const t = c.towerById.get(m.lastTower), owner = t?.id ?? null;
-  if (k.popcorn) {
+  const brood = card && src === 'babyBee' && !m.depth && k.babyBee && formOf(c, t, 'babyBee').again;
+  let left = !card ? 99 : linkOpen(c, e, m) ? 1 : 0;
+  if (!left && !brood) return;
+  // (-> id: the card that follows; the field says so now and then.)
+  const follow = id => {
+    if (!card) return;
+    left--;
+    if (c.tick - rc.linkAt < ticks(c.v6.combine.link.every)) return;
+    rc.linkAt = c.tick; c.emit('cardLink', { from: src, to: id, x: e.x, z: e.z });
+  };
+  if (k.popcorn && left && src !== 'popcorn') {
     const rows = rc.falls, span = ticks(P.popcorn.window);
     while (rows.length && (c.tick - rows[0].tick > span || rows.length > 80)) rows.shift();
-    rows.push({ tick: c.tick, x: e.x, z: e.z });
+    rows.push({ tick: c.tick, x: e.x, z: e.z, card });
     if (c.tick - rc.popAt >= ticks(P.popcorn.rest)) {
-      let n = 0, x = 0, z = 0;
-      for (const f of rows) if ((f.x - e.x) ** 2 + (f.z - e.z) ** 2 <= P.popcorn.near ** 2) { n++; x += f.x; z += f.z; }
+      let n = 0, x = 0, z = 0, fed = false;
+      for (const f of rows) if ((f.x - e.x) ** 2 + (f.z - e.z) ** 2 <= P.popcorn.near ** 2) { n++; x += f.x; z += f.z; fed ||= f.card; }
       if (n >= of(P.popcorn.count, k.popcorn)) {
         x /= n; z /= n; rc.popAt = c.tick; rows.length = 0;
         const list = nearest(c, x, z, P.popcorn.r, P.popcorn.most, seen);
+        act(rc, 'popcorn', fed ? 1 : 0);
         for (const o of list) strike(c, rc, o, of(P.popcorn.share, k.popcorn), x, z, owner);
         cue(c, rc, 'popcorn', { x, z, r: P.popcorn.r, towerId: owner, count: n, ids: ids(list) });
+        follow('popcorn');
       }
     }
   }
-  if (k.birdFall && (e.flying || e.grounded) && !e.boss) {
+  if (k.birdFall && left && src !== 'birdFall' && (e.flying || e.grounded) && !e.boss) {
     const big = formOf(c, t ?? null, 'birdFall'), R = big || P.birdFall, r = of(R.r, k.birdFall), list = nearest(c, e.x, e.z, r, R.most, ground);
-    for (const o of list) strike(c, rc, o, of(R.share, k.birdFall), e.x, e.z, owner);
+    act(rc, 'birdFall', depth);
+    for (const o of list) { strike(c, rc, o, of(R.share, k.birdFall), e.x, e.z, owner); if (R.stun) halt(c, o, R.stun, 'stunned'); }
     cue(c, rc, 'birdFall', { x: e.x, z: e.z, r, towerId: owner, enemy: e.type, ids: ids(list), ...(big && { form: true }) });
+    follow('birdFall');
   }
-  if (k.iceShards && !m.sharded && (e.frozen > 0 || c.tick - (m.frozeAt ?? -1e9) < ticks(P.iceShards.thaw))) {
+  if (k.iceShards && left && src !== 'iceShards' && !m.sharded && (e.frozen > 0 || c.tick - (m.frozeAt ?? -1e9) < ticks(P.iceShards.thaw))) {
     const list = nearest(c, e.x, e.z, P.iceShards.r, of(P.iceShards.bodies, k.iceShards), o => seen(o) && !o.boss && !o.frozen);
+    act(rc, 'iceShards', depth);
     for (const o of list) { strike(c, rc, o, P.iceShards.share, e.x, e.z, owner); if (halt(c, o, P.iceShards.time, 'frozen')) c.mob.get(o).sharded = true; }
-    if (list.length) cue(c, rc, 'iceShards', { x: e.x, z: e.z, r: P.iceShards.r, towerId: owner, ids: ids(list), time: P.iceShards.time });
+    if (list.length) { cue(c, rc, 'iceShards', { x: e.x, z: e.z, r: P.iceShards.r, towerId: owner, ids: ids(list), time: P.iceShards.time }); follow('iceShards'); }
   }
-  if (k.bigFall && huntable(e, HEAVY)) {
+  if (k.bigFall && left && src !== 'bigFall' && huntable(e, HEAVY)) {
     const r = of(P.bigFall.r, k.bigFall), time = of(P.bigFall.stun, k.bigFall), list = nearest(c, e.x, e.z, r, P.bigFall.most, ground);
+    act(rc, 'bigFall', depth);
     for (const o of list) { strike(c, rc, o, P.bigFall.share, e.x, e.z, owner); halt(c, o, time, 'stunned'); }
     cue(c, rc, 'bigFall', { x: e.x, z: e.z, r, towerId: owner, enemy: e.type, ids: ids(list), time });
+    follow('bigFall');
   }
   if (!t) return;
-  if (k.babyBee && t.type === 'hive') {
+  if (k.babyBee && t.type === 'hive' && (brood || (left && src !== 'babyBee'))) {
     const b = towerMemory(c, t).base, big = formOf(c, t, 'babyBee'), R = big || P.babyBee, list = nearest(c, e.x, e.z, R.r, of(R.bees, k.babyBee), seen);
+    act(rc, 'babyBee', depth);
     for (const o of list) {
       if (rc.hits >= P.hitsPerTick) break;
-      rc.hits++;
+      rc.hits++; mind(c, rc, o);
       const p = payload(c, t.id, 'hive', b.id, b.dmg * R.of, 'poison', true, 'card');
       p.poison = b.poison; p.poisonMax = b.poisonMax; p.shred = b.shred; p.melt = b.melt;
       hit(c, o, p, e.x, e.z); strike(c, rc, o, R.share, e.x, e.z, t.id);
-      cue(c, rc, 'babyBee', { x: e.x, z: e.z, r: 0, towerId: t.id, id: o.id, tx: o.x, tz: o.z, ...(big && { form: true }) });
+      cue(c, rc, 'babyBee', { x: e.x, z: e.z, r: 0, towerId: t.id, id: o.id, tx: o.x, tz: o.z, ...(big && { form: true }), ...(brood && { again: true }) });
     }
+    if (list.length && !brood) follow('babyBee');
   }
-  if (k.neighbor && rc.beside) for (const id of rc.beside.get(t.id) ?? NONE) {
+  if (!card && k.neighbor && rc.beside) for (const id of rc.beside.get(t.id) ?? NONE) {
     const o = c.towerById.get(id);
     if (!o || o.stunned || o.disabled) continue;
     const row = counters(rc, id), om = towerMemory(c, o);
@@ -296,6 +333,9 @@ export function ruleKill(c, e, m) {
     cue(c, rc, 'neighbor', { x: o.x, z: o.z, r: 0, towerId: id, otherId: t.id });
   }
 }
+// 합체 (combine.js say): tower t's next attack is the one that carries its card, so what was made shows at once.
+const CLOCK = { splitCone: 'split', rollNut: 'roll', strawDance: 'rattle', puddle: 'pulses' };
+export function prime(c, t, card) { if (CLOCK[card]) counters(memory(c), t.id)[CLOCK[card]] = of(P[card].every, c.special[card]) - 1; }
 const HEAVY = ['armored', 'tank'], NONE = [];
 // ---- 통나무 되돌이 (combat.logs): the row and the memory of the log's way back, or null ----
 export function logReturn(c, log, mem) {
@@ -307,12 +347,12 @@ export function logReturn(c, log, mem) {
 }
 // ---- what the board's seats mean for 외딴 초소, 이웃사촌 and 거울 빛줄 (s.cardMarks; the view draws it) ----
 function marks(c, rc) {
-  const k = c.special, list = c.s.towers, on = k.loner || k.neighbor || k.mirrorLink;
+  const k = c.special, list = c.s.towers, forms = formMarks(c), on = k.loner || k.neighbor || k.mirrorLink || forms.length;
   if (!on) { if (c.s.cardMarks) delete c.s.cardMarks; rc.alone = rc.beside = null; return; }
-  const key = list.map(t => t.id + t.type).join() + '/' + (k.mirrorLink ?? 0);
+  const key = list.map(t => t.id + t.type).join() + '/' + (k.mirrorLink ?? 0) + '/' + forms.join();
   if (rc.key === key && c.s.cardMarks) return;
   rc.key = key;
-  const out = c.s.cardMarks = { loners: [], pairs: [], links: [] };
+  const out = c.s.cardMarks = { loners: [], pairs: [], links: [], ...(forms.length && { forms }) };
   rc.alone = new Set(); rc.beside = new Map();
   if (k.loner) for (const t of list) if (!list.some(o => o !== t && dist2(o, t) < P.loner.alone ** 2)) { rc.alone.add(t.id); out.loners.push(t.id); }
   if (k.neighbor) for (const a of list) for (const b of list) if (a.id < b.id && a.type !== b.type && dist2(a, b) <= P.neighbor.near ** 2) {
@@ -330,7 +370,7 @@ function marks(c, rc) {
 export function rulesTick(c) {
   if (!c.ruled) { if (c.s.cardMarks) delete c.s.cardMarks; return; }
   const s = c.s, k = c.special, rc = memory(c), h = s.hero;
-  if (k.loner || k.neighbor || k.mirrorLink || s.cardMarks) marks(c, rc);
+  if (k.loner || k.neighbor || k.mirrorLink || s.cardMarks || (c.v6.combine?.forms && c.tick % 6 === 0)) marks(c, rc);
   if (k.mirrorLink && c.tick % ticks(P.mirrorLink.period) === 0) for (const link of s.cardMarks.links) linkTick(c, rc, link);
   if (rc.rollers.length) rollersTick(c, rc);
   if (k.highFive && h.speed > P.highFive.pace) for (const t of s.towers) {
@@ -380,12 +420,14 @@ function linkTick(c, rc, link) {
     if (seen(e) && along > 0 && along < len && Math.abs(ox * uz - oz * ux) <= R.width + e.size) list.push(e);
   }
   let n = 0;
-  for (const e of list) if (rc.hits < P.hitsPerTick) { rc.hits++; n++; hit(c, e, p, e.x - uz, e.z + ux, 1, true); }
+  act(rc, 'mirrorLink');
+  for (const e of list) if (rc.hits < P.hitsPerTick) { rc.hits++; n++; mind(c, rc, e); hit(c, e, p, e.x - uz, e.z + ux, 1, true); }
   if (n) cue(c, rc, 'mirrorLink', { x: link.x, z: link.z, r: 0, towerId: link.a, otherId: link.b, tx: link.tx, tz: link.tz, n, ...(big && { form: true }) });
 }
 const spot = {};
 function rollersTick(c, rc) {
   let keep = 0;
+  act(rc, 'rollNut');
   for (const q of rc.rollers) {
     q.d = Math.max(q.end, q.d - q.row.speed * DT);
     sampleRoute(q.route, q.d, spot);
@@ -406,7 +448,7 @@ function slip(c, rc) {
     for (const e of c.grid.near(q.x, q.z, P.slipAcorn.r, c.cardNear ??= [])) {
       const m = c.mob.get(e);
       if (!ground(e) || e.boss || e.hidden || c.tick < m.slipRest || !halt(c, e, time, 'stunned')) continue;
-      m.slipRest = c.tick + rest; strike(c, rc, e, of(P.slipAcorn.share, c.special.slipAcorn), q.x, q.z);
+      act(rc, 'slipAcorn'); m.slipRest = c.tick + rest; strike(c, rc, e, of(P.slipAcorn.share, c.special.slipAcorn), q.x, q.z);
       cue(c, rc, 'slipAcorn', { x: q.x, z: q.z, r: 0, id: e.id, time });
       break;
     }
@@ -419,6 +461,7 @@ function kick(c, rc) {
   if (!door) return;
   rc.kicks++;
   const list = c.s.enemies.filter(e => e.hp > 0 && !e.slick && !e.breach && left(e) <= P.barnKick.reach), b = c.s.barn;
+  act(rc, 'barnKick');
   for (const e of list) { shove(c, e, e.boss ? P.barnKick.bossPush : P.barnKick.push); strike(c, rc, e, P.barnKick.share, b.x, b.z); halt(c, e, P.barnKick.stun, 'stunned'); }
   cue(c, rc, 'barnKick', { x: b.x, z: b.z, r: P.barnKick.reach, ids: ids(list), push: P.barnKick.push, left: of(P.barnKick.times, c.special.barnKick) - rc.kicks });
 }

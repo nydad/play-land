@@ -1,5 +1,7 @@
 import { sampleRoute } from './camera.js';
 import { billboard, place } from './instances.js';
+import { FormFx } from './form-fx.js';
+import { cardCode, linkCode } from '../data/v6/combine.js';
 
 // 6.0.0 what a rule card does, seen on the field (sim event `cardEffect`, steady marks in s.cardMarks). Each card has a row in LOOKS: the thing that
 // flies (a small cone, a bee, an ice splinter, an acorn), the ring it leaves, its word. A card without a row still shows: a gold ring and stars.
@@ -33,6 +35,9 @@ export const LOOKS = Object.freeze({
   mirrorLink: { burst: ['star', 4, 0xffe9a0, 1.6] },
   rollNut: { roll: true, burst: ['dust', 6, 0xe2cba0, 2] },
 });
+// 6.0.0 a card at work is told apart by its beats: its first use of the run is big and says its name; after that one big one every so often (`gap` s and
+// `uses` uses since the last) with its word and its shake, and the rest are quiet: small, no word. Two cards never shout at once (`hush` s).
+export const BEAT = Object.freeze({ first: 1.7, big: 1.35, quiet: 0.66, gap: 9, uses: 8, hush: 1.3, form: 4 });
 const FALLBACK = { ring: [CARD_GOLD, 1], burst: ['star', 7, 0xffe27a, 2.4] };
 
 export class CardFx {
@@ -44,7 +49,8 @@ export class CardFx {
     this.links = new Map();   // mirror link -> the clock of its last flash
     this.rolls = [];
     this.spot = {};
-    this.scratch = new Set();
+    this.uses = new Map();    // card (with + in its big form) -> { n, at, since }
+    this.forms = new FormFx(this);
     this.reset();
   }
   reset() {
@@ -52,12 +58,23 @@ export class CardFx {
     this.flying.length = this.rolls.length = 0;
     this.glows.clear();
     this.links.clear();
+    this.uses.clear(); this.forms.reset();
+    this.loudAt = -9;
     this.clock = 0; this.wordAt = -9; this.angry = 0;
+  }
+  // 2: this use is the card's first, 1: one of the big ones, 0: a quiet one.
+  beat(card, clock, form) {
+    const key = form ? card + '+' : card, u = this.uses.get(key) ?? { n: 0, at: -99, since: 0 };
+    this.uses.set(key, u);
+    u.since++;
+    if (clock - this.loudAt < BEAT.hush || (u.n && (clock - u.at < (form ? BEAT.form : BEAT.gap) || u.since < (form ? 2 : BEAT.uses)))) return 0;
+    u.at = this.loudAt = clock; u.since = 0;
+    return ++u.n === 1 ? 2 : 1;
   }
   // How many of a card's pieces one event draws, by rung.
   most(n) { return Math.min(n, this.fx.crowded ? 2 : this.fx.economy ? 4 : 9); }
   throwPiece([kind, tint, size, time, arc], x, y, z, tx, ty, tz, delay = 0, wings = false) {
-    if (this.flying.length > 90) return;
+    if (this.flying.length > 130) return;
     const p = this.free.pop() ?? {};
     p.kind = kind; p.tint = tint; p.size = size; p.time = time; p.arc = arc; p.x = x; p.y = y; p.z = z; p.tx = tx; p.ty = ty; p.tz = tz;
     p.age = -delay; p.wings = wings; p.spin = rand() * 6;
@@ -66,17 +83,37 @@ export class CardFx {
   // shaft: seconds of a pillar of light over the tower as the glow starts (a tower waking).
   glow(id, seconds, tint, shaft = 0) { this.glows.set(id, { until: this.clock + seconds, from: this.clock, tint, shaft }); }
   // 6.0.0 the cards' three moments (docs/V6.md section 12): `sweepGift` (the offer opens over a swept road), `formMade` (합체), `cardLink` (이어졌다).
-  moment(e, s, clock) {}
+  moment(e, s, clock) {
+    this.clock = clock;
+    if (e.type === 'formMade') {
+      this.forms.made(e, s, clock);
+      // (The form has had its big moment: its first use need not say the name again.)
+      this.uses.set(e.card + '+', { n: 1, at: clock - BEAT.form + 0.8, since: 1 });
+    } else if (e.type === 'cardLink') this.forms.link(e, linkCode(e.from, e.to), clock);
+  }
   // size: how big this use is drawn (view/beats.js cardSize). e.form: the card is in its big form.
   event(e, s, clock, size = 1) {
     this.clock = clock;
     const look = LOOKS[e.card] ?? FALLBACK, fx = this.fx, g = this.terrain.height(e.x, e.z), r = e.r > 0 ? e.r : 1.6;
+    const beat = this.beat(e.card, clock, e.form), loud = beat > 0;
+    size = Math.max(size, beat === 2 ? BEAT.first : beat ? BEAT.big : BEAT.quiet);
+    if (beat === 2) {
+      const code = cardCode(e.card, e.form);
+      if (code >= 0) this.numbers.add('card' + e.card, code, e.x, g + 2.3, e.z, 'cardName');
+      fx.ring(e.x, e.z, Math.min(6, Math.max(2.4, r * 1.25)), CARD_GOLD, 0.6, 0.9, g + 0.074);
+      fx.burst('star', e.x, g + 1, e.z, 10, 0xffe27a, 3.6, true);
+    }
+    if (e.form && this.forms[e.card]) {
+      this.forms.attack(e, s, size, loud);
+      if (e.card === 'mirrorLink') this.links.set(linkKey(e.towerId, e.otherId), clock);
+      return;
+    }
     if (look.ring) fx.ring(e.x, e.z, size * Math.min(6, Math.max(1.8, r * look.ring[1])), look.ring[0], 0.5, 0.78, g + 0.072);
     if (look.burst) { const [kind, n, tint, speed] = look.burst; fx.burst(kind, e.x, g + 0.7, e.z, Math.ceil(n * 1.5 * size), tint, speed * 1.2, kind === 'star'); }
     if (look.sparks) fx.burst('star', e.x, g + 0.7, e.z, 6, look.sparks, 3.2);
-    if (look.bump) this.feel.bump(look.bump);
-    // One word at a time on the field: a card that fires all over the road says it at most three times a second.
-    if (look.word && clock - this.wordAt > 0.34 && this.numbers.add(e, 0, e.x, g + 1.5, e.z, look.word)) this.wordAt = clock;
+    if (look.bump && loud) this.feel.bump(look.bump);
+    // One word at a time on the field, and only from the uses that are meant to be seen (the kick of the barn always is).
+    if (look.word && (beat === 1 || look.word === 'kick') && clock - this.wordAt > 0.34 && this.numbers.add(e, 0, e.x, g + 1.5, e.z, look.word)) this.wordAt = clock;
     if (look.fly) {
       if (e.ids?.length) for (let i = 0, n = this.most(e.ids.length); i < n; i++) {
         const m = this.enemies.find(e.ids[i]);
@@ -119,7 +156,7 @@ export class CardFx {
       if (p.age < 0) { this.flying[keep++] = p; continue; }
       const u = p.age / p.time;
       if (u >= 1) {
-        if (p.kind !== 'note') fx.particle(p.kind === 'acorn' || p.kind === 'crown' ? 'star' : p.kind, p.tx, p.ty, p.tz, rand() - 0.5, 1.8, rand() - 0.5, p.kind === 'acorn' ? 0xffe27a : p.tint, 0.16, 0.3, 7);
+        if (p.kind !== 'note') fx.particle(p.kind === 'acorn' || p.kind === 'crown' || this.forms.big?.[p.kind] ? 'star' : p.kind, p.tx, p.ty, p.tz, rand() - 0.5, 1.8, rand() - 0.5, p.kind === 'acorn' ? 0xffe27a : p.tint, 0.16, 0.3, 7);
         this.free.push(p);
         continue;
       }
@@ -127,12 +164,17 @@ export class CardFx {
       if (p.kind === 'acorn') fx.flights.add(place(x, y, z, p.size, p.size, p.size, spin, spin));
       else if (p.kind === 'crown') { fx.facingStar(x, y, z, p.size, 0x87541b); fx.facingStar(x, y + 0.02, z + 0.01, p.size * 0.8, p.tint); }
       else if (p.kind === 'note') fx.pieces.note.add(billboard(fx.camera, x, y, z, p.size), p.tint);
-      else fx.pieces[p.kind].add(place(x, y, z, p.size, p.size * (p.wings ? 0.8 : 1), p.size, spin, spin), p.tint);
+      else if (this.forms.big?.[p.kind]) {
+        // (A model of its own: the bee faces where it flies and weaves, the cone and the bundle tumble.)
+        const bee = p.kind === 'bee', sway = bee ? 0.35 * Math.sin(p.age * 26 + p.spin) : 0;
+        this.forms.big[p.kind].add(place(x + sway, y, z, p.size, p.size, p.size, bee ? Math.atan2(p.tx - p.x, p.tz - p.z) : spin, bee ? 0.25 : spin), p.tint);
+      }
+      else (fx.pieces[p.kind] ?? fx.pieces.chip).add(place(x, y, z, p.size, p.size * (p.wings ? 0.8 : 1), p.size, spin, spin), p.tint);
       if (p.wings) { const f = 0.16 + 0.1 * Math.sin(clock * 60); fx.pieces.drop.add(place(x, y + 0.3, z, 0.42, f, 0.2, clock * 3), 0xffffff); fx.pieces.drop.add(place(x - 0.14, y, z, 0.1, 0.31, 0.31), 0x3a291f); }
       this.flying[keep++] = p;
     }
     this.flying.length = keep;
-    for (let i = this.rolls.length - 1; i >= 0; i--) this.roll(this.rolls[i], dt, routes) || this.rolls.splice(i, 1);
+    for (let i = this.rolls.length - 1; i >= 0; i--) (this.rolls[i].big ? this.forms.snowball(this.rolls[i], dt, routes) : this.roll(this.rolls[i], dt, routes)) || this.rolls.splice(i, 1);
     if (this.glows.size) for (const [id, w] of this.glows) {
       const t = s.towers.find(v => v.id === id), left = w.until - clock;
       if (!t || left <= 0) { this.glows.delete(id); continue; }
@@ -142,7 +184,8 @@ export class CardFx {
       const up = w.shaft ? 1 - (clock - w.from) / w.shaft : 0;
       if (up > 0 && this.feel.flash > 0) fx.glowShaft(t.x, lift, t.z, t.x, lift + 7, t.z, 0.34 * Math.sqrt(up) * this.feel.flash, w.tint);
     }
-    for (const f of fields) if (f.kind === 'puddle') this.puddle(f, clock);
+    for (const f of fields) if (f.kind === 'puddle') { if (f.form) this.forms.sheet(f, clock); else this.puddle(f, clock); }
+    this.forms.update(s, dt, clock);
     if (s.cardMarks) this.marks(s, clock);
   }
   // 데굴 밤송이: a chestnut rolls back up the road from d0 to d1 (the hits come on their own).
@@ -170,7 +213,9 @@ export class CardFx {
   marks(s, clock) {
     const m = s.cardMarks, fx = this.fx;
     if (m.links) for (const l of m.links) {
-      const flash = Math.max(0, 1 - (clock - (this.links.get(linkKey(l.a, l.b)) ?? -9)) / 0.3), w = 0.07 + 0.09 * flash + 0.012 * Math.sin(clock * 11);
+      const flash = Math.max(0, 1 - (clock - (this.links.get(linkKey(l.a, l.b)) ?? -9)) / 0.3);
+      if (m.forms?.some(([id, card]) => card === 'mirrorLink' && (id === l.a || id === l.b))) { this.forms.rainbow(l, flash, clock); continue; }
+      const w = 0.07 + 0.09 * flash + 0.012 * Math.sin(clock * 11);
       fx.lightBeam(l.x, 1.15, l.z, l.tx, 1.15, l.tz, w, 0xffd166);
     }
     if (m.loners) for (const id of m.loners) {

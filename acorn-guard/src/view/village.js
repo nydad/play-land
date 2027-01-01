@@ -147,7 +147,7 @@ export class Village {
     root.position.set(t.x, lift, t.z);
     // 3.1.5 gold trim of an awakened Lv5 tower (0 none, 1 각성, 2 각성 II). 6.0.0 and it stands a head taller at each (AWAKEN_GROW).
     const tier = t.level === 5 ? tierAt(t.starUps?.length ?? 0, this.awakenAt) : 0;
-    const motion = this.fx.feel.motion, grow = 1.2 * pop(t.buildT) * (1 + 0.07 * beat * motion) * (1 + AWAKEN_GROW * tier);
+    const motion = this.fx.feel.motion, grow = 1.2 * pop(t.buildT) * (1 + 0.07 * beat * motion) * (1 + AWAKEN_GROW * tier) * (1 + (rec.form ?? 0));   // rec.form: 합체 (view/card-fx.js)
     // 3.3.0 the kick of a shot (squat and widen) and the hop of a new star.
     const shotKick = !t.disabled && !t.stunned && t.fireT < KICK_TIME ? (1 - t.fireT / KICK_TIME) ** 2 * motion : 0;
     let hop = 0;

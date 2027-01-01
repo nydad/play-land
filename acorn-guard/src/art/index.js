@@ -3,6 +3,7 @@ export { makeHero } from './hero.js';
 export { makeEnemyGeometry,makeCrownGeometry,makePlateGeometry } from './enemies.js';
 export { makeBoss } from './bosses.js';
 export { makeTower } from './towers.js';
+export { makeForm } from './forms.js';
 export { makeBarn,makePad,makePlotBase,makeHillBase,makeCrate } from './village.js';
 export { makeProp } from './props.js';
 export { makeProjectileGeometry,makeLogGeometry,LOG } from './items.js';

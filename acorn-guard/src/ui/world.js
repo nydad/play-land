@@ -387,7 +387,7 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
         const next=info.level<5 ? info.branchPending ? 0 : info.nextCost-info.paid : info.starCost!=null && (joins(sim,t.id) || at.includes(info.starLevel+1) || v6.curve.bigStars.at[info.starLevel+1]) ? info.starDue : Infinity;
         if(!(next<=s.money)) continue;
       }
-      if(t && !suggested && s.hero.padPlotId!==p.id && shows(s,p.x,p.z,4.6)) continue;
+      if(!suggested && s.hero.padPlotId!==p.id && shows(s,p.x,p.z,4.6)) continue;
       const n=tagAt(near.length);
       // Lv5 pads are everywhere late in the game: a short tag, the full hint only right next to it.
       const close=distance<=16;

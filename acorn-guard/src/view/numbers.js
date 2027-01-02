@@ -214,11 +214,12 @@ export class Numbers {
   // wild: a toy of the forest has the stage round (x, z) for `time` s (asked again every frame it lasts): the towers' amounts stay away from it, and the sweep's count, which goes on counting,
   // comes in `later` s from now at the earliest.
   stage(x, z, r, time, later = 0) { const q = this.toy ??= {}; q.x = x; q.z = z; q.r = r; q.till = this.clock + time; q.later = Math.max(q.later ?? 0, this.clock + later); }
+  staged(x, z) { const q = this.toy; return !!q && this.clock < q.till && (x - q.x) ** 2 + (z - q.z) ** 2 < q.r * q.r; }
   // Returns whether the number shows (merged into one already up, or given a place): false when the budget had no room for it.
   add(id, value, x, y, z, style, blocked = false, maxHp = 0, blast = false, resist = false,
       boss = false, weight = maxHp > 0 ? Math.min(1, value / maxHp) : 0, syn = null) {
     const label = style === 'upgrade' || style === 'starUp', toy = this.toy;
-    if (toy && this.clock < toy.till && !label && !boss && !PINNED.has(style) && !LOUD.has(style) && !BITES.has(style) && (x - toy.x) ** 2 + (z - toy.z) ** 2 < toy.r * toy.r) return false;
+    if (toy && !label && !boss && !PINNED.has(style) && !LOUD.has(style) && !BITES.has(style) && this.staged(x, z)) return false;
     if (this.sweep.on && this.sweep.say && LOUD.has(style)) return false;   // (one big word while the whole field goes over)
     if (this.tidy && PASSING.has(style) && !String(id).startsWith('formName')) {
       // (A link's two names stand under its word or not at all.)

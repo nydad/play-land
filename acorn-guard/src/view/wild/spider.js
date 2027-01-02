@@ -42,7 +42,7 @@ export class SpiderFx {
     } else if (e.type === 'tangle') { this.wraps.set(e.id, SPIDER.drag.tangle); if (e.n % 4 === 1) K.fx.burst('feather', e.x, y + 0.4, e.z, 2, SILK, 1.1); }
     else if (e.type === 'threadEnd') {
       K.feel.bump(e.flung >= 8 ? 0.7 : 0.45); K.fx.ring(e.x, e.z, 2.6, 0xffe2a8, 0.4); K.fx.burst('smoke', e.x, y + 0.2, e.z, 7, 0xe9d8bf, 1.8);
-      K.say('thread', T.dizzy, e.x, 2.1, e.z, { size: 26, color: '#e6d8ff', life: 1.5 });
+      K.say('thread', T.dizzy, e.x, 3.2, e.z, { size: 26, color: '#e6d8ff', life: 1.5 });
       // (Everybody the throw has bowled over, the round and the flight.)
       if (e.flung >= 5) K.say('threadn', e.flung + T.count, s.hero.x, 3.4, s.hero.z, { size: 30 + Math.min(16, e.flung * 0.25), color: GOLD, life: 1.3 });
     } else if (e.type === 'threadWalk') K.say('thread', T.walk, e.x, 2.1, e.z, { size: 26, color: '#e6d8ff', life: 1.2 });

@@ -62,7 +62,7 @@ const spring = {
   3: { spots: [{ thing: 'tree', path: 'W', d: 17, waves: [4, 5] }], 4: row(['tree'], T.cherry, 1, [crows('W', 30, 14)]) },
   4: { 3: row(['plank'], T.plank, 0.6, [planks('S', 12)]) },
   5: { 3: row(['spider'], T.thread, 0.6, [thread('S', 10), ants('S', 110, 12)]) },
-  6: { 4: row(['tiger'], T.tiger, 0.65, [ants('S', 90, 13), tiger('S', 6)]) },
+  6: { 4: row(['tiger'], T.tiger, 0.65, [ants('S', 65, 13), tiger('S', 6)]) },
   7: { 3: row(['ball', 'plank'], T.train2, 0.65, [planks('W', 11), melon('W', 17, { share: 0.7 })]) },
   8: { 3: row(['fox'], T.fox, 0.6, [mimic('E', 8), mice('E', 90, 13)]) },
   9: { seat: { boar: 'tiger' } },

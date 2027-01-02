@@ -30,7 +30,7 @@ export const TIGER = Object.freeze({
   seat: { hp: 0.65 },             // as the last wave's leader: its health, times that of the boar whose seat it has
   // 곶감이다! It landed within `near` m of a persimmon tree with fruit on it: it runs `back` m home along its road, v m/s, over whoever is in its way (r m), and has lost hp of its health.
   scared: { near: 2.8, v: 7, back: 16, r: 1.6, hp: 0.12 },
-  text: Object.freeze({ name: '호랑이 대장', hello: '떡 하나 주면 안 잡아먹지!', tip: '호랑이는 대장만 쫓아와요. 개미 떼 속에 서 있다가 동그라미가 멈추면 비켜요!', caught: '도토리 내놔!', miss: '어디 갔지?', flat: '납작!', heap: '떼로 납작!', scared: '곶감이다!',
+  text: Object.freeze({ name: '호랑이 대장', hello: '떡 하나 주면 안 잡아먹지!', sniff: '킁킁!', tip: '호랑이는 대장만 쫓아와요. 개미 떼 속에 서 있다가 동그라미가 멈추면 비켜요!', caught: '도토리 내놔!', miss: '어디 갔지?', flat: '납작!', heap: '떼로 납작!', scared: '곶감이다!',
     icon: 'tiger',
     says: Object.freeze({ tigerSmell: ['호랑이가 냄새를 맡았어요!', '떼 속에 서 있다가 동그라미가 멈추면 비켜요', { priority: 7, kind: 'boss', duration: 3800 }],
       tigerScared: ['곶감이다!', '호랑이가 달아나요', { kind: 'boss' }] }),

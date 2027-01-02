@@ -29,8 +29,9 @@ export class TreeFx {
       K.fx.burst('dust', e.x, y + 0.5, e.z, 10, 0xd8c29a, 2.6, true);
       K.fx.burst('leaf', e.x, y + 2.8, e.z, 8 + Math.round(22 * big), FEATHER, 3.4, true);
       if (this.skin === 'cherry') K.fx.burst('leaf', e.x, y + 2.7, e.z, 24, PETAL, 3, true);
-      K.say('treeRam', T.ram, e.x, 1, e.z, { size: 34 + 14 * big, color: '#fff6cf', life: 0.5 });
-      if (e.birds || e.fruit) K.say('tree', e.birds >= 3 ? T.rain + ' ' + e.birds : T.rain, e.x, 3.5, e.z, { size: 30 + Math.min(20, e.birds * 0.7), color: '#ffe066', life: 1.4 });
+      // (On the tiger's head: that has its own word, view/wild/tiger.js.)
+      if (e.by !== 'tiger') K.say('treeRam', T.ram, e.x, 1, e.z, { size: 34 + 14 * big, color: '#fff6cf', life: 0.5 });
+      if (e.by !== 'tiger' && (e.birds || e.fruit)) K.say('tree', e.birds >= 3 ? T.rain + ' ' + e.birds : T.rain, e.x, 3.5, e.z, { size: 30 + Math.min(20, e.birds * 0.7), color: '#ffe066', life: 1.4 });
       e.drops.forEach(([x, z, s], i) => this.rain.push({ i, x, z, s, t: 0 }));
     } else if (e.type === 'treeDrop') K.fx.burst(e.fell ? 'leaf' : 'dust', e.x, K.ground(e.x, e.z) + 0.2, e.z, e.fell ? 4 : 3, e.fell ? FEATHER : 0xe2cba0, 1.8, true);
     else if (e.type === 'treeSplat') {

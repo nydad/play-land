@@ -17,7 +17,7 @@ export class TigerFx {
   say(id, text, life, size, color) { this.talk = { id, text, life, size, color, t: 0 }; }
   event(e, s) {
     const K = this.kit;
-    if (e.type === 'tigerSmell') { if (this.talk?.text !== T.hello || this.talk.t > 1) this.say(e.id, '킁킁!', 1, 26, '#fff6cf'); }
+    if (e.type === 'tigerSmell') { if (this.talk?.text !== T.hello || this.talk.t > 1) this.say(e.id, T.sniff, 1, 26, '#fff6cf'); }
     else if (e.type === 'tigerCrouch') this.talk = null;
     else if (e.type === 'tigerGive') this.say(e.id, T.miss, 1.5, 26, '#fff6cf');
     else if (e.type === 'tigerLeap') K.fx.burst('dust', e.x, K.ground(e.x, e.z) + 0.2, e.z, 4, DUST, 1.4);
@@ -36,7 +36,9 @@ export class TigerFx {
       if (e.amount > 0) K.say('tigerToll', '−' + e.amount, e.x, 0.9, e.z + 1.2, { size: 30, color: '#ff7a5c', life: 1.5 });
       K.fx.burst('coin', e.x, K.ground(e.x, e.z) + 0.6, e.z, 8, 0xffffff, 3.2, true);
     } else if (e.type === 'tigerScared') {
-      this.say(e.id, T.scared, 2.4, 40, '#ffe066');
+      this.say(e.id, T.scared, 2.4, 42, '#ffe066');
+      // (That is the word of the moment: what the landing said goes.)
+      K.words = K.words.filter(w => w.key !== 'tiger');
       const y = K.ground(e.x, e.z);
       K.fx.burst('drop', e.x, y + 2, e.z, 16, 0xff6a1f, 3, true);
       K.fx.burst('leaf', e.x, y + 2.4, e.z, 10, 0x8fae3c, 2.4);
@@ -75,7 +77,7 @@ export class TigerFx {
     if (w) {
       const e = s.enemies.find(o => o.id === w.id), u = (w.t += dt) / w.life;
       if (!e || u >= 1) this.talk = null;
-      else K.numbers.tag(w.text, e.x, K.ground(e.x, e.z) + e.y + 3.5, e.z, w.size * (K.calm ? 1 : w.t < 0.12 ? 0.6 + 3.6 * w.t : Math.max(1, 1.03 - (w.t - 0.12) * 0.3)), w.color, Math.min(1, (1 - u) * 5));
+      else K.numbers.tag(w.text, e.x, K.ground(e.x, e.z) + e.y + (w.text === T.scared ? 5.2 : 3.5), e.z, w.size * (K.calm ? 1 : w.t < 0.12 ? 0.6 + 3.6 * w.t : Math.max(1, 1.03 - (w.t - 0.12) * 0.3)), w.color, Math.min(1, (1 - u) * 5));
     }
   }
   // Its own big paws in the earth behind it, for a few seconds.

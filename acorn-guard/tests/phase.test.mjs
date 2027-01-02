@@ -347,7 +347,7 @@ test('3.7.0 no bars in the story, before endless wave 25, or on a leader of wave
   assert.equal(of(c, 'phaseBreak').length, 0);
   // The tick: after the damage of the tick (dots, fields) and before deaths pays the kills (6.0.0: the story leaders' stagger reads the same moment).
   const source = readFileSync(new URL('../src/sim/index.js', import.meta.url), 'utf8');
-  assert.match(source, /dots\(c\); fieldsTick\(c\);\n  barPhases\(c\);\n  staggers\(c\);\n  const killed=deaths\(c\);/);
+  assert.match(source, /dots\(c\); fieldsTick\(c\);\n  barPhases\(c\);\n  staggers\(c\);\n  if \(c\.v6\) finaleTick\(c\);\n  const killed=deaths\(c\);/);
   // And the real tick runs it: a bear of wave 48 in the forest has its bar after a few steps.
   let ctx = null;
   const sim = createSim({ seed: 1, mode: 'endless', practice: true }, x => { ctx = x; });

@@ -8,8 +8,9 @@ import { nearestOnRoute, routes, sampleRoute } from '../src/sim/world.js';
 
 const row = s => s.wild?.ice?.[0];
 // The ice on a quiet road of stage 1 with a crowd of so many ants, no towers. cracks: it starts with so many.
-function frozen({ ants = 0, cracks = 0, add = [], others = [], rule = {}, hp = 400 } = {}) {
-  const at = stageFor('ice', { spots: [{ thing: 'ice', path: 'N', d: 15.5, waves: [1], cracks }], add: [...(ants ? [LAY.ants('N', ants, 1, hp)] : []), ...add], others, rule });
+function frozen({ ants = 0, cracks = 0, add = [], others = [], rule = {}, hp = 400, late = 200 } = {}) {
+  // (The ice lies as long as its wave is on the field: one straggler who is not out of the burrow yet keeps it there.)
+  const at = stageFor('ice', { spots: [{ thing: 'ice', path: 'N', d: 15.5, waves: [1], cracks }], add: [...(ants ? [LAY.ants('N', ants, 1, hp)] : []), LAY.one('ant', 'N', late), ...add], others, rule });
   at.s.towers.length = 0;
   until(at.sim, 5, () => row(at.s));
   return { ...at, r: row(at.s) };
@@ -75,11 +76,45 @@ test('6.0.0 살얼음: everybody on it goes in: a third of their health, wet, an
   assert.ok(!s.enemies.some(e => e.trick === 'dunk'), 'they climb out again');
 });
 
-test('6.0.0 살얼음: what weighs more cracks it by walking, once each, and breaks it with itself on it', () => {
-  const at = frozen({ add: [LAY.one('badger', 'N', 1), LAY.one('badger', 'N', 6), LAY.one('badger', 'N', 11)] }), { sim, s, r } = at;
+test('6.0.0 살얼음: what weighs more cracks it by walking, once each and only if it is of the ice\'s own wave; the last crack is his', () => {
+  const at = frozen({ add: [LAY.one('badger', 'N', 1), LAY.one('badger', 'N', 6), LAY.one('badger', 'N', 11), LAY.one('badger', 'N', 16)] }), { sim, s, r } = at;
   away(s);
-  const seen = until(sim, 60, () => r.open);
-  assert.deepEqual(names(seen, 'iceCrack', 'iceBreak'), ['iceCrack:heavy1', 'iceCrack:heavy2', 'iceBreak:heavy1']);
+  let past = 0;
+  const seen = until(sim, 90, () => past >= 4, () => { past = s.enemies.filter(e => e.type === 'badger' && e.d > r.d + r.len).length; });
+  assert.deepEqual(names(seen, 'iceCrack', 'iceBreak'), ['iceCrack:heavy1', 'iceCrack:heavy2']);
+  assert.equal(r.open, false);
+  assert.deepEqual(names(over(at), 'iceCrack', 'iceBreak').map(n => n.replace(/\d+$/, '')), ['iceBreak:hero']);
+  // (Somebody of the wave before who walks over it: nothing.)
+  const old = frozen({ add: [LAY.one('badger', 'N', 1)] });
+  away(old.s);
+  const all = until(old.sim, 40, () => old.s.enemies.some(e => e.d > old.r.d + old.r.len), () => { for (const e of old.s.enemies) e.wave = 99; });
+  assert.deepEqual(names(all, 'iceCrack', 'iceBreak'), []);
+});
+
+test('6.0.0 살얼음: the next wave does not take it away from under a crowd; it melts when its own wave is off the field', () => {
+  const at = frozen({ ants: 30, late: 3 }), { sim, s, r } = at;
+  away(s);
+  until(sim, 60, () => s.wave.latest > r.wave);
+  assert.ok(s.wave.latest > r.wave && row(s) === r, 'still there');
+  for (const e of s.enemies) if (e.wave === r.wave) e.d = at.route.length;
+  until(sim, 30, () => !s.wave.running.some(w => w.globalIndex === r.wave));
+  until(sim, 0.1);
+  assert.equal(row(s), undefined);
+});
+
+test('6.0.0 살얼음: a wave whose row waits for a thing that is off has no ice either', () => {
+  const at = stageFor('ice', { spots: [{ thing: 'ice', path: 'N', d: 15.5, waves: [1] }], add: [LAY.ants('N', 10, 1)], needs: ['ice', 'ball'] });
+  until(at.sim, 4);
+  assert.ok(at.s.wave.latestIndex >= 0);
+  assert.equal(row(at.s), undefined);
+});
+
+test('6.0.0 살얼음: whoever he holds stands and pushes, he does not slide on the spot', () => {
+  const at = frozen({ ants: 50 }), { sim, s, r } = at, p = metre(at, r.d + r.len + 14);
+  s.hero.x = p.x; s.hero.z = p.z;
+  let most = 0;
+  until(sim, 40, () => most >= 10 && sim.hold?.n < most, () => { const h = sim.hold; if (h?.on) { most = Math.max(most, h.n); for (const e of h.held) assert.notEqual(e.trick, 'skate'); } });
+  assert.ok(most >= 10, 'held ' + most);
 });
 
 test('6.0.0 살얼음: whole, it is on their side: they slide past him over it and come to a stop a while behind it', () => {
@@ -112,7 +147,8 @@ test('6.0.0 살얼음: whole, it is on their side: they slide past him over it a
 test('6.0.0 살얼음: it goes under him when he stands on it, and he splashes about for a moment', () => {
   const at = frozen({ cracks: 2, add: [LAY.one('badger', 'N', 1)] }), { sim, s, r } = at, mid = metre(at, r.d + 4.5);
   s.hero.x = mid.x; s.hero.z = mid.z;
-  const seen = until(sim, 40, () => r.open), broke = seen.find(e => e.type === 'iceBreak');
+  s.wild.ball = [{ id: 1, state: 'roll', x: r.x, z: r.z, kicks: 1, r: 1, rolled: 0, yaw: 0, skin: 'snow' }];   // (only what rolls breaks it without him)
+  const seen = until(sim, 2, () => r.open), broke = seen.find(e => e.type === 'iceBreak');
   assert.ok(broke.hero);
   const x = s.hero.x, z = s.hero.z;
   sim.setMove(0, 1);

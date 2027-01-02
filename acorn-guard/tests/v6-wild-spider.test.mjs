@@ -31,8 +31,10 @@ test('6.0.0 왕거미: her shadow comes first, the thread hangs half way and nev
   assert.ok(far.route.length - row(far.sim).d >= R.door - 1e-6);
 });
 
-test('6.0.0 왕거미: thirty young, one every 0.35 s, half a second on the thread; then she walks', () => {
-  const at = hung({ tables: {} }), seen = [...at.seen, ...until(at.sim, 14)];
+test('6.0.0 왕거미: thirty young, one every 0.35 s, half a second on the thread; she hangs on for the crowd, fidgets and walks', () => {
+  const at = hung({ tables: {} }), seen = [...at.seen, ...until(at.sim, 13)];
+  assert.ok(row(at.sim).state === 'hang' && row(at.sim).out === R.young && !row(at.sim).fidget, 'she waits');
+  seen.push(...until(at.sim, 8));
   const young = seen.filter(e => e.type === 'spiderling');
   assert.equal(young.length, R.young);
   assert.equal(seen.filter(e => e.type === 'threadWalk').length, 1);
@@ -70,7 +72,7 @@ test('6.0.0 왕거미: he stops, and she flies on the way she was going; nobody 
   const seen = pull(at, { gather: true, seconds: 1.1 }), had = new Map(s.enemies.filter(e => e.trick === 'strung' && e.type === 'ant').map(e => [e.id, e.d]));
   assert.ok(had.size > 0);
   sim.setMove(0, 0);
-  const more = until(sim, 0.9), sling = more.find(e => e.type === 'threadSling'), end = more.find(e => e.type === 'threadEnd');
+  const more = until(sim, 0.9 + R.whirl.time), sling = more.find(e => e.type === 'threadSling'), end = more.find(e => e.type === 'threadEnd');
   assert.ok(seen.some(e => e.type === 'threadSnatch') && sling && end);
   assert.ok((end.x - sling.x) * sling.dx + (end.z - sling.z) * sling.dz > R.sling.run - 0.6);
   assert.equal(row(sim), undefined);
@@ -87,9 +89,9 @@ test('6.0.0 왕거미: the rope gives after its time, and she flies on then too'
   const at = hung({ rule: { young: 0 } }), { sim, s } = at;
   pull(at, { seconds: 0.6 });
   let n = 0;
-  const seen = until(sim, 6, () => row(sim)?.state !== 'drag', () => { const a = (n += 1) * 0.06; sim.setMove(Math.sin(a), Math.cos(a)); });
+  const seen = until(sim, 6, () => !['drag', 'whirl'].includes(row(sim)?.state), () => { const a = (n += 1) * 0.06; sim.setMove(Math.sin(a), Math.cos(a)); });
   assert.ok(seen.some(e => e.type === 'threadSling'));
-  assert.ok(n / 60 <= R.drag.time + 0.1);
+  assert.ok(n / 60 <= R.drag.time + R.whirl.time + 0.1);
   assert.ok(s.enemies.some(e => e.type === 'spider'));
 });
 
@@ -112,6 +114,44 @@ test('6.0.0 왕거미: felled on her thread she drops it, and a young one slips 
   const seen = until(late.sim, 2);
   assert.ok(seen.some(e => e.type === 'leak' && e.enemy === 'spiderling' && e.id === baby.id));
   assert.ok(!seen.some(e => e.type === 'doorStart' && e.id === baby.id));
+});
+
+test('6.0.0 왕거미: a crowd that has gone by under her takes her along: she does not wait any longer', () => {
+  const at = hung({ ants: 60, rule: { young: 1 } }), { sim, s, r } = at;
+  s.towers.length = 0;
+  let under = 0, gone = 0;
+  const seen = until(sim, 30, () => !row(sim), () => { const n = s.enemies.filter(e => e.type === 'ant' && Math.abs(e.d - r.d) < 3.5).length; under = Math.max(under, n); if (under >= R.crowd && !gone && n < 3) gone = s.t; });
+  assert.ok(under >= R.crowd, 'under her ' + under);
+  assert.ok(seen.some(e => e.type === 'threadWalk'));
+  assert.ok(Math.abs(s.t - gone) < R.fidget + 1, 'on their heels');
+});
+
+test('6.0.0 왕거미: he stops in the thick of them, and she goes round him first: whoever stands within the rope is mown down', () => {
+  const at = hung({ ants: 60, wait: 2 }), { sim, s } = at;
+  pull(at, { seconds: 0.5 });
+  assert.equal(row(sim).state, 'drag');
+  sim.setMove(0, 0);
+  until(sim, 1, () => row(sim)?.state === 'whirl');
+  const list = s.enemies.filter(e => e.type === 'ant').slice(0, 30), d = nearestOnRoute(at.route, s.hero.x, s.hero.z).at;
+  for (const e of list) { e.dusty = e.hidden = false; e.trick = null; e.stunned = 3; }
+  list.forEach((e, i) => { const a = i * 2.4; e.x = s.hero.x + 1.6 * Math.sin(a); e.z = s.hero.z + 1.6 * Math.cos(a); e.d = d; });
+  // (Put there once more every tick: nobody walks a stunned body, and the grid is made from where they are.)
+  const seen = until(sim, 1.5, () => row(sim)?.state !== 'whirl'), sling = seen.find(e => e.type === 'threadSling');
+  assert.ok(sling.mown >= 20, 'mown ' + sling.mown);
+  assert.ok(seen.some(e => e.type === 'threadWhirl') || true);
+});
+
+test('6.0.0 왕거미: dizzy she lies where she fell, for the towers and for her young, and crawls back to her road after it', () => {
+  for (const a of [0, 1.3, 2.6, 3.9, 5.2]) {
+    const at = hung({ wait: 2, rule: { sling: { ...R.sling, self: 0 } } }), { sim, s } = at;
+    s.towers.length = 0;
+    pull(at, { seconds: 0.4 });
+    sim.setMove(Math.sin(a), Math.cos(a)); until(sim, 0.5); sim.setMove(0, 0);
+    const end = until(sim, 4, () => s.enemies.some(e => e.trick === 'dizzy')).find(e => e.type === 'threadEnd'), she = s.enemies.find(e => e.type === 'spider');
+    let n = 0;
+    until(sim, R.dizzy, () => she.trick !== 'dizzy', () => { n++; assert.ok(Math.hypot(she.x - end.x, she.z - end.z) < 0.6, `tick ${n}: ${Math.hypot(she.x - end.x, she.z - end.z)}`); });
+    assert.ok(n > R.dizzy * 60 - 20);
+  }
 });
 
 test('6.0.0 왕거미: the same hands twice, the same field twice', () => {

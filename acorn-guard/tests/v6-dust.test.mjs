@@ -78,7 +78,7 @@ test('it runs as balls of about thirty, fast, and they open one after another at
   });
   assert.equal(most, 3, 'ninety ants are three balls');
   assert.deepEqual(opens.map(o => [o.by, o.n, o.k]), [['road', 30, 0], ['road', 30, 1], ['road', 30, 2]]);
-  assert.ok(Math.abs(opens[0].far - DUST.until) < 0.02, `the first opens at ${opens[0].far.toFixed(2)} of the road`);
+  assert.ok(Math.abs(opens[0].far - DUST.until[0]) < 0.02, `the first opens at ${opens[0].far.toFixed(2)} of the road`);
   const beat = [opens[1].t - opens[0].t, opens[2].t - opens[1].t];
   assert.ok(beat.every(b => b > 0.3 && b < 1.5), 'pop, pop, pop: ' + beat.map(b => b.toFixed(2)));
   assert.ok(opens[2].t - start < 10, `all out ${(opens[2].t - start).toFixed(1)} s after the first left the burrow`);
@@ -168,16 +168,18 @@ test('wave 5 from stage 2 on is another body than wave 3, and every one of them 
     const waves = tablesOf(V6, id, CAMPAIGNS[id].data).WAVES, met = new Set();
     waves.forEach((stage, i) => stage.forEach((wave, w) => {
       const masses = wave.groups.filter(g => g.horde);
-      // (A wave that one of the new animals or toys has taken, data/v6/wild/places.js, has its own bodies.)
+      for (const g of masses) assert.ok(met.has(g.enemy) || DUST.kinds.includes(g.enemy), `${id} ${i + 1}-${w + 1}: ${g.enemy} was met before`);
+      // (A wave that one of the new animals or toys has taken, data/v6/wild/places.js, has its own bodies; a late stage deals its masses in an order of its own, data/v6/waves.js ORDER.)
       const taken = V6.wild.places[id][i + 1]?.[w + 1];
-      if (w === 4 && i >= 1 && !taken?.needs.every(k => V6.wild[k].on)) {
+      if (w === 4 && i >= 1 && i < 5 && !taken?.needs.every(k => V6.wild[k].on)) {
         const heavy = masses.filter(g => !DUST.kinds.includes(g.enemy));
         assert.equal(heavy.length, 1, `${id} ${i + 1}-5 sends one heavy mass`);
         const g = heavy[0]; firsts.push(g.enemy);
         assert.ok(met.has(g.enemy), `${id} ${i + 1}-5: ${g.enemy} was met before`);
         assert.ok(wave.tip, `${id} ${i + 1}-5 has its line`);
-        if (i < 5) assert.ok(!stage[2].groups.some(x => x.horde && x.enemy === g.enemy));   // (a late stage may be all runners: that is its shape)
+        assert.ok(!stage[2].groups.some(x => x.horde && x.enemy === g.enemy));
       }
+      if (i >= 5) for (const g of masses) if (!DUST.kinds.includes(g.enemy)) firsts.push(g.enemy);
       for (const g of wave.groups) if (!g.horde) met.add(g.enemy);
     }));
   }

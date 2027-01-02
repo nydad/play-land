@@ -9,7 +9,8 @@ export const FOX = Object.freeze({
   intro: { mimicFox: '흉내쟁이 여우 · 초소로 둔갑해서 가까운 건 아무나 쏴요. 꼬리 달린 초소를 찾아 부딪혀요.' },
   beats: { mimicFox: ['sling', 'shroom'] },
   // Its place: beside the road, `side` m from the middle, at the metre of it where most of his towers' reach lies, `site` m and more from every site, `road` from every road.
-  side: 1.9, site: 2.3, road: 1.5, from: 0.16, to: 0.5,   // (from, to: shares of its road)
+  // front: no site stands so near before it, towards the camera (z), and so little to the side (x).
+  side: 1.9, site: 2.3, road: 1.5, from: 0.16, to: 0.5, front: { x: 1.8, z: 5 },   // (from, to: shares of its road)
   guard: 0.3,                     // what it takes of a hit on its way there: it is quick and hard to hit
   hop: 0.5, settle: 1, stay: 18,  // s it hops, s before the first shot, s it stays before it gets bored and runs for the door
   every: 1.3, twitch: 0.45, reach: 6,   // s from shot to shot; its ears twitch so long before one; m
@@ -22,6 +23,6 @@ export const FOX = Object.freeze({
   dizzy: 2.5, take: 1.6,
   text: Object.freeze({ tip: '어? 초소가 하나 늘었어요! 꼬리 달린 초소를 찾아서 부딪혀요.', pop: '들켰다!', bored: '에이, 심심해!', sneeze: '에취!', hold: '흡!',
     icon: 'mimicFox',
-    says: Object.freeze({ foxFake: ['초소가 하나 늘었어요?', '꼬리 달린 초소에 부딪혀요', { priority: 6 }] }),
+    says: Object.freeze({ foxFake: ['초소가 하나 늘었어요?', '꼬리 달린 초소를 찾아서 부딪혀 봐요', { priority: 6, ttl: 6000 }] }),
     buzz: Object.freeze({ foxOut: 35 }) }),
 });

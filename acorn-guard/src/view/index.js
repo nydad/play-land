@@ -45,6 +45,7 @@ import { DustFx } from './dust.js';
 import { HandsFx, HANDS_LOOK } from './hands.js';
 // feel
 import { BeatsFx } from './beats.js';
+import { FinaleFx } from './finale-fx.js';
 import { WildFx } from './wild/index.js';
 import { SceneryFade } from './scenery-fade.js';
 import { Ambient } from './ambient.js';
@@ -186,8 +187,12 @@ export function createView(canvas, options = {}) {
   const hands = new HandsFx(layer);
   // He holds a crowd now, or his pot or his step aside has just brought one down.
   const handsBusy = () => { const h = source?.hold; return !!h?.on && h.n >= 3 || clock - hands.busyAt < HANDS_LOOK.busy; };
+  cards.busy = handsBusy;
+  let lastCritStop = -9;
   // feel
   const beats = new BeatsFx(layer);
+  // late
+  const ending = new FinaleFx(layer, crowd);
   // wild: the new animals and the things of the forest (view/wild).
   const wild = new WildFx({ ...layer, scene: stage.scene, assets, batches, material: items.material });
   // 6.0.0 the thrown bodies' pops feed the acorn stream, a falling leader shakes the field; a spark and the count ask where things are drawn.
@@ -348,6 +353,8 @@ export function createView(canvas, options = {}) {
     hands.reset();
     // feel
     beats.reset();
+    // late
+    ending.reset();
     // wild
     wild.reset();
     locations.clear();
@@ -650,7 +657,8 @@ export function createView(canvas, options = {}) {
         if (e.ability === 'intro') {
           // 6.0.0: not while he holds a crowd in the road or a big pot has just landed: that is the picture then, and a leader is told by his panel, his sting
           // and his arrow at the edge (ui/pointers.js).
-          if (!(s.run?.v6 && handsBusy())) {
+          // (And not over a 합체 that has the screen.)
+          if (!(s.run?.v6 && (handsBusy() || cards.forms.making.some(m => m.seen)))) {
             camera.boss(e.id, e.x, e.z);
             feel.bossIntro();
           }
@@ -796,7 +804,8 @@ export function createView(canvas, options = {}) {
         if (e.crit && boss) {
           feel.hitStop();
         }
-        else if (e.crit && enemy?.elite) feel.hitStop(FEEL.bigCritStop);
+        // (6.0.0: one in a while. Late fields crit four times a second, and a picture that always stops is a judder, not a blow.)
+        else if (e.crit && enemy?.elite && !(source?.state?.run?.v6 && feel.clock - lastCritStop < FEEL.multiStopGap / 2)) { lastCritStop = feel.clock; feel.hitStop(FEEL.bigCritStop); }
         break;
       }
       case 'dot':
@@ -1024,6 +1033,12 @@ export function createView(canvas, options = {}) {
         if (mouth) { fx.burst('dust', mouth[0], terrain.height(mouth[0], mouth[1]) + 0.4, mouth[1], calm ? 4 : 10, 0xe2cba0, 2.4, true); fx.ring(mouth[0], mouth[1], 4.2, 0xffb45a, 0.8, 0.84, terrain.height(mouth[0], mouth[1]) + 0.08); }
         break;
       }
+      // late: the last leader calls his crowd, and takes the field down with him
+      case 'finaleCall':
+      case 'finaleFall':
+      case 'finaleEnd':
+        ending.event(e, s, routes);
+        break;
       // hands
       case 'rout':
       case 'holdStart':
@@ -1596,7 +1611,7 @@ export function createView(canvas, options = {}) {
     stage.lightAt();
     terrain.setOuterShadows(!stage.economy);
     terrain.update(s, dt, clock);
-    mood.update(s, realDt, camera.overview);
+    mood.update(s, realDt, camera.overview || !!camera.wide);
     // Scale the marker in world units to about 18 CSS pixels.
     const markerScale=18 * 2 * camera.distance * camera.halfFov / (camera.h * 1.35);
     roads.update(s, dt, clock, markerScale, enemies.frustum);
@@ -1651,6 +1666,8 @@ export function createView(canvas, options = {}) {
       hands.update(s, dt, routes, clock, source);
       // feel
       beats.update(s, dt, routes, clock, source);
+      // late
+      ending.update(s, dt);
       // wild
       wild.update(s, dt, routes, clock, source);
     }
@@ -1662,6 +1679,7 @@ export function createView(canvas, options = {}) {
     if (lookAt && !(camera.bossTime > 0 && camera.bossX === lookAt.x && camera.bossZ === lookAt.z)) lookAt = null;
     // 6.0.0 문 앞: whoever gnaws at the door stands behind the barn's roof on most roads, and it is the tensest moment there is: the roof gives way to them.
     const gnawAt = s.run?.v6 ? hands.gnawAt : null, bossAt = !gnawAt && root?.visible && root.position;
+    scenery.uniforms.doorOpen.value = Math.max(0, Math.min(0.94, scenery.uniforms.doorOpen.value + (gnawAt ? 1 : -1) * realDt * 4));
     scenery.focus(scenery.uniforms.bossFocus, camera.camera, gnawAt || bossAt || lookAt?.at,
       bossAt ? enemies.headHeight(enemies.find(boss.id)) * 0.5 : gnawAt || lookAt ? 0.6 : 0, realDt);
     const logs=logPlayback.frame(s.logs,dt>0?realDt:0,

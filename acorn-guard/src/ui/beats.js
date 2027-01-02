@@ -20,10 +20,14 @@ const QUIET = 1.7;                                  // s after the last fall of 
 const LOOK = 0.25;                                  // s between two looks at the piles and at the HUD
 
 export function makeBeats(hud) {
+  // (The window's size is asked once a resize: reading it after the HUD has written its styles makes the browser lay the page out again, every frame.)
+  const size = { w: globalThis.innerWidth ?? 0, h: globalThis.innerHeight ?? 0 };
+  globalThis.addEventListener?.('resize', () => { size.w = innerWidth; size.h = innerHeight; });
   const pins = [], keepOut = [], taken = [], spot = { x: 0, y: 0 }, at = {};
   let clock = 0, lookAt = 0, sweepAt = -9, piles = [], hush = false, lost = null, map = null, lanes = null, tag = null, run = null, thud = -1, falls = [], fallen = 0, fellAt = -9, counted = false, swap = null, mark = null;
   function pin(i) {
     if (pins[i]) return pins[i];
+    if (i && !pins[i - 1]) pin(i - 1);
     const n = el('div', 'ag-pointer ag-feel-pin');
     n.append(el('i'), el('span'));
     hud.world?.append(n);
@@ -45,7 +49,7 @@ export function makeBeats(hud) {
   const sameWay = (a, b) => { const w = Math.atan2(a.dy, a.dx) - Math.atan2(b.dy, b.dx); return Math.cos(w) > 0.75; };
   // An arrow on the free edge toward (x, z), if that place is off the screen or under the HUD's sheet. Returns whether it stands.
   function point(i, kind, x, z, words) {
-    const w = innerWidth, h = innerHeight, sheet = hud.tray && hud.sheet?.() || 0, box = { x0: 30, x1: w - 30, y0: 70, y1: h - Math.max(40, sheet + 26) };
+    const { w, h } = size, sheet = hud.tray && hud.sheet?.() || 0, box = { x0: 30, x1: w - 30, y0: 70, y1: h - Math.max(40, sheet + 26) };
     const p = hud.project(x, 0.5, z);
     if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return false;
     if (!p.behind && p.x > 8 && p.x < w - 8 && p.y > 60 && p.y < h - Math.max(10, sheet)) return false;
@@ -64,31 +68,34 @@ export function makeBeats(hud) {
     taken.push({ x: spot.x, y: spot.y, dx, dy });
     return true;
   }
-  // The tower the loss card said to change, while the retried wave waits and it still stands.
+  // The tower the loss card said to change, while the retried wave waits and it still stands. Returns it when it is off the screen (an arrow then says where).
   function swapTag(s, sim) {
     const t = swap && s.phase === 'countdown' && sim.retryWaits ? s.towers.find(o => o.plotId === swap.plotId && o.type === swap.from) : null;
-    if (!t) { if (mark) visible(mark, false); return; }
+    if (!t) { if (mark) visible(mark, false); return null; }
     if (!mark) { mark = el('div', 'ag-field-tag ag-lost-road ag-swap-here'); mark.append(el('b')); label(mark.firstChild, FEEL_TEXT.swap); hud.world?.append(mark); }
-    const p = hud.project(t.x, 2.6, t.z), seen = !p.behind && p.x > 0 && p.x < innerWidth && p.y > 120 && p.y < innerHeight - (hud.sheet?.() || 0);
+    const p = hud.project(t.x, 2.6, t.z), seen = !p.behind && p.x > 0 && p.x < size.w && p.y > 120 && p.y < size.h - (hud.sheet?.() || 0);
     visible(mark, seen);
-    if (seen) mark.style.translate = Math.round(Math.max(92, Math.min(innerWidth - 92, p.x))) + 'px ' + Math.round(p.y) + 'px';
+    if (seen) mark.style.translate = Math.round(Math.max(92, Math.min(size.w - 92, p.x))) + 'px ' + Math.round(p.y) + 'px';
+    return seen ? null : t;
   }
   // '여기로 33마리 왔어요': beside the road the barn lost most on, while the retried wave waits.
   function lostTag(s, sim) {
     const on = lost && s.phase === 'countdown' && sim.retryWaits;
-    swapTag(s, sim);
-    if (!on) { if (tag) visible(tag, false); return; }
+    const far = swapTag(s, sim);
+    if (!on) { if (tag) visible(tag, false); if (sim.retryWaits) { taken.length = 0; hide(far && point(1, 'road', far.x, far.z, FEEL_TEXT.swapFar) ? 2 : 0); if (pins[0]) visible(pins[0], false); } return; }
     if (map !== sim.map) { map = sim.map; lanes = routes(map); }
     const route = lanes?.get(lost.id);
     if (!route) return;
     if (!tag) { tag = el('div', 'ag-field-tag ag-lost-road'); tag.append(el('b')); hud.world?.append(tag); }
     sampleRoute(route, Math.max(2, route.length - 11), at);
-    const p = hud.project(at.x, 0.3, at.z), w = innerWidth, h = innerHeight - (hud.sheet?.() || 0), seen = !p.behind && p.x > 0 && p.x < w && p.y > 120 && p.y < h;
+    const p = hud.project(at.x, 0.3, at.z), w = size.w, h = size.h - (hud.sheet?.() || 0), seen = !p.behind && p.x > 0 && p.x < w && p.y > 120 && p.y < h;
     visible(tag, seen);
     label(tag.firstChild, FEEL_TEXT.road(lost.n));
     if (seen) tag.style.translate = Math.round(Math.max(92, Math.min(w - 92, p.x))) + 'px ' + Math.round(p.y - 12) + 'px';
     taken.length = 0;
-    if (seen || !point(0, 'road', at.x, at.z, number(lost.n) + '마리')) hide();
+    const here = !seen && point(0, 'road', at.x, at.z, number(lost.n) + '마리'), there = far && point(1, 'road', far.x, far.z, FEEL_TEXT.swapFar);
+    if (!here && pins[0]) visible(pins[0], false);
+    hide(there ? 2 : 1);
   }
   const calm = () => { if (hush) { hush = false; flag(hud.root, 'ag-ending', false); } };
   return {
@@ -113,10 +120,9 @@ export function makeBeats(hud) {
         case 'lost': lost = worstRoad(); if (lost?.n < LOST_LEAST) lost = null; swap = null; break;
         case 'kill': if (!e.boss && !e.decoy) felled++; break;
         case 'sweep': sweepAt = clock; break;
-        case 'hordeSwept': sweepAt = clock; break;
+        case 'hordeSwept': sweepAt = clock; if (e.blow) now.blows++; break;
         case 'doorSaved': now.saved++; break;
         case 'formMade': { const f = hud.sim?.()?.formInfo?.(e.card); if (f?.name) now.forms.push(f.name); break; }
-        case 'cardLink': now.links++; break;
         case 'callPrize':
           hud.enqueue(FEEL_TEXT.dared, FEEL_TEXT.paid(number(e.coins), live.chapter >= SKILL_CHAPTER.honey && e.pot >= 1 ? Math.round(e.pot) : 0, Math.round(100 * e.log)), 'coin', 'toast', { duration: 2000, ttl: 1500 });
           hud.haptic(24); break;
@@ -145,12 +151,14 @@ export function makeBeats(hud) {
       if (hush) hud.drop?.(n => OVER.has(n.kind) || n.id === 'crate');
       if (thud > 0 && (thud -= dt) <= 0) hud.haptic(70);
       const field = live.phase === 'wave' || live.phase === 'countdown';
-      if (!field || sim.retryWaits) { hide(sim.retryWaits && lost ? 1 : 0); lostTag(live, sim); return; }
+      if (!field || sim.retryWaits) { if (!sim.retryWaits) hide(); lostTag(live, sim); return; }
       if (clock >= lookAt) { lookAt = clock + LOOK; gather(live); measureKeepOut((hud.root ?? document).querySelectorAll(KEEP), keepOut); }
       taken.length = 0;
       // (While a sweep's count is up, the edge is its own: the acorns can wait to be pointed at.)
       const counting = clock - sweepAt < QUIET || fallen >= 8 && clock - fellAt < QUIET;
       let n = 0;
+      // Teeth in the door and the barn off the screen: that arrow first, whatever else is up.
+      if (live.enemies.some(e => e.gnaw !== undefined && e.hp > 0) && point(n, 'door', live.barn.x, live.barn.z, FEEL_TEXT.door)) n++;
       if (!counting) for (let i = 0, shown = 0; i < piles.length && shown < PILE.most; i++) if (point(n, 'acorns', piles[i].x, piles[i].z, number(piles[i].value))) { n++; shown++; }
       hide(n);
       lostTag(live, sim);
@@ -166,7 +174,9 @@ export function makeBeats(hud) {
     // The call button's two lines, from the HUD's own words; may return others (sim.callPrize, sim.retryWaits).
     callWords(live, sim, words) {
       if (sim.retryWaits) flag(hud.call, 'dare', false);
-      if (sim.retryWaits) return [FEEL_TEXT.ready, FEEL_TEXT.waits(!!sim.checkpoints?.wave?.retried && live.towers.length > 0)];
+      if (sim.retryWaits) return [FEEL_TEXT.ready, FEEL_TEXT.waits((sim.shopOpen || !!sim.checkpoints?.wave?.retried) && live.towers.length > 0)];
+      // (손보는 시간: a late stage opens, and until its first wave a tower sells for all it took.)
+      if (sim.shopOpen) return [FEEL_TEXT.ready, Math.ceil(live.wave.nextIn ?? live.phaseT) + '초 · ' + FEEL_TEXT.waits(live.towers.length > 0)];
       const p = sim.callPrize;
       flag(hud.call, 'dare', !!p);
       if (!p) return words;

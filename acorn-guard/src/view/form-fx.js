@@ -15,7 +15,7 @@ const LOOK = {
   puddle: [0xbfeaff, 0xffffff, 'snow', 9], birdFall: [0xfff4d2, 0xffdf8f, 'feather', 5], strawDance: [0xffd774, 0xff7a5c, 'straw', 4],
   babyBee: [0xffc34d, 0xffe27a, 'star', 5], venomZap: [0xa5de49, 0x8fd4ff, 'drop', 4], mirrorLink: [0xffe27a, 0xff9ad0, 'confetti', 8],
 };
-const FLY = 0.46, SWALLOW = 0.16, GROW = 0.16;   // seconds of the card's flight and of the squat; how much bigger the tower stands for good
+const FLY = 0.46, SWALLOW = 0.16, GROW = 0.06;   // seconds of the card's flight and of the squat; how much bigger the tower stands for good
 const ease = u => 1 - (1 - u) ** 3;
 // 0 -> 1 with a bounce past it.
 const spring = u => u >= 1 ? 1 : 1 + Math.exp(-5.5 * u) * -Math.cos(u * 11);
@@ -63,7 +63,11 @@ export class FormFx {
     this.sew(e.card);
     this.making.push({ id: t.id, card: e.card, x: t.x, z: t.z, hx: h.x, hz: h.z, from: clock, fly: FLY + Math.min(0.35, dist * 0.012), stage: 0 });
     if (this.calm) return;
-    this.fx.cameraFollow?.shot?.(t.x, t.z, 1.9);
+    // In a fight the picture stays with the thumb: the frame goes to the tower only when he stays in it, and never from a crowd he holds. The card's flight, the
+    // word and the boom say the rest. (seen: the moment has the screen, so a leader's entrance waits for it: view/index.js handsBusy.)
+    const quiet = s.phase !== 'wave' || !s.enemies.length, row = this.making.at(-1);
+    row.seen = quiet || Math.abs(t.x - h.x) < 6 && Math.abs(t.z - h.z) < 8 && !this.cards.busy?.();
+    if (row.seen) this.fx.cameraFollow?.shot?.(t.x, t.z, 1.9);
     this.fx.ring(h.x, h.z, 1.5, 0xffe27a, 0.35, 0.8, this.height(h.x, h.z) + 0.07);
   }
   make(m, s, dt) {
@@ -126,7 +130,7 @@ export class FormFx {
     if (old?.card === card) return old;
     if (old) this.off(old);
     const batches = this.village.batches, d = { card, born: fresh ? this.clock : -9, turn: t.id, kick: 0, rec: null };
-    if (batches?.attach) d.rec = batches.attach(this.village.assets.rig('makeForm', card, !batches.portable), 'form/' + card);
+    if (batches?.attach) d.rec = batches.attach(this.village.assets.rig('makeForm', card, !batches.portable), 'form/' + card, false);   // (no shadow of its own: the tower under it has one)
     this.dresses.set(t.id, d);
     return d;
   }

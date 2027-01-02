@@ -18,7 +18,7 @@ import {lossRows,lossTip} from './loss.js';
 // feel
 import {closeLine,lossLines,resultLine,resultTiles,resultTitle} from './result.js';
 // combine
-import {COMBINE_TEXT} from '../data/text.js';
+import {COMBINE_TEXT,FEEL_TEXT} from '../data/text.js';
 import {briefCounter,chapterBrief,counterLine,endlessBrief,hillRange,roadNames,siteLine,tierColor} from './briefing.js';
 import {PLAY_LAND} from '../site.js';
 import {giftWaiting} from '../sim/hunt.js';
@@ -398,7 +398,7 @@ export function makeScreens(overlay, game, api) {
       row.append(el('small','ag-traits',duration+' · 보유 '+c.stacks+'장'));
       // combine
       const form=api.formInfo?.(c.id);
-      if(form) row.append(el('small','ag-traits ag-form-'+form.state,form.state==='made' ? COMBINE_TEXT.made(form.name)+' · '+form.text : COMBINE_TEXT.wants(TOWERS[form.family].name,form.name)));
+      if(form) row.append(el('small','ag-traits ag-form-'+form.state,form.state==='made' ? COMBINE_TEXT.made(form.name)+' · '+form.text : form.pair ? COMBINE_TEXT.pair : COMBINE_TEXT.wants(TOWERS[form.family].name,form.name,form.need)));
       if(numbers) row.append(numbers);
       if(c.stacks>1 && c.effect && duration!=='즉시') row.append(el('small','ag-traits',c.effect));
       list.append(row);
@@ -684,7 +684,7 @@ export function makeScreens(overlay, game, api) {
       // combine: picking it would make a big form, or would once a tower of its family awakens (sim/combine.js formInfo).
       const form=api.formInfo?.(p.id);
       if(form) {
-        const [ribbon,say]=form.state==='ready' ? [COMBINE_TEXT.now,COMBINE_TEXT.into] : form.state==='made' ? [COMBINE_TEXT.again,COMBINE_TEXT.more] : [COMBINE_TEXT.maybe,COMBINE_TEXT.later];
+        const [ribbon,say]=form.state==='ready' ? [COMBINE_TEXT.now,COMBINE_TEXT.into] : form.state==='made' ? [COMBINE_TEXT.again,COMBINE_TEXT.more] : [form.pair ? COMBINE_TEXT.twin : COMBINE_TEXT.maybe(form.need),COMBINE_TEXT.later];
         const line=el('small','ag-form-line'),words=el('span'),[how,name]=say(form.name);
         words.append(el('i','',how),el('b','',name));line.append(art(form.family),words);
         card.classList.add('ag-form','ag-form-'+form.state);card.append(el('em','ag-form-ribbon',ribbon),line);
@@ -693,10 +693,10 @@ export function makeScreens(overlay, game, api) {
       if(stacks) card.append(el('small','ag-stacks',stacks));
       cards.append(card);
     });
-    const reroll=button('다시 뽑기 · 이번 스테이지 동안 '+s.perks.rerolls+'회',()=>{if(!early()) command({type:'reroll',offerId:offer.id});},'ag-secondary ag-reroll');
+    const reroll=button(offer.free ? COMBINE_TEXT.free : '다시 뽑기 · 이번 스테이지 동안 '+s.perks.rerolls+'회',()=>{if(!early()) command({type:'reroll',offerId:offer.id});},'ag-secondary ag-reroll');
     reroll.setAttribute('aria-keyshortcuts','R');
     reroll.append(el('kbd','','R'));
-    reroll.disabled=s.perks.rerolls<1;panel.append(cards,reroll);focus();
+    reroll.disabled=s.perks.rerolls<1 && !offer.free;panel.append(cards,reroll);focus();
   }
   let transitionClick=null;
   function startChapter(e) {
@@ -742,7 +742,8 @@ export function makeScreens(overlay, game, api) {
     // story cards). Storage blocked: never shown, as the story cards.
     // 4.0.0 봄 잔치: the last stage's card (SPRING_TEXT.final16) the same way, once.
     const act=spring && !review ? actOfStage(s.chapter) : 1,last=spring && !review && s.chapter===rulesOf(s).final;
-    const card=act>1 && ACT_FIRST[act]===s.chapter ? 'act'+act : last ? 'final16' : null,actCard=card ? SPRING_TEXT[card] : null;
+    const card=act>1 && ACT_FIRST[act]===s.chapter ? 'act'+act // (6.0.0: that stage's intro already says it, a line above.)
+      : last && !v6Of(s) ? 'final16' : null,actCard=card ? SPRING_TEXT[card] : null;
     if(actCard) {let seen=true;try {const key='acorn-guard-spring-'+card+'-v1';seen=localStorage.getItem(key)!==null;localStorage.setItem(key,'1');} catch {} if(!seen) tip('forest',actCard);}
     // 3.8.0: how this stage's board was dealt, and a resting tower of the player's (one line each, at most).
     if(brief.dealLine) tip('arrow',brief.dealLine);
@@ -759,6 +760,8 @@ export function makeScreens(overlay, game, api) {
     if(brief.growthLine) tip('branch',brief.growthLine);
     if(brief.lateLine && !v6Of(s)) tip('bear',brief.lateLine);
     if(brief.shape) tip(brief.shape.icon,brief.shape.text);
+    // 손보는 시간 (sim/feel.js): told once, when it opens for the first time.
+    if(!endless && v6Of(s)?.feel?.shop?.from===s.chapter) tip('coin',FEEL_TEXT.shop);
     if(brief.roadLine) tip('arrow',brief.roadLine);
     // 3.2.2 (audit D13): the supply and the twist are explained above the roads in the first late stage only; the rest of the winter's rules (and the
     // surprises that can come) wait in the details below, so the road list stays near the top of a phone's screen (briefing.js rulesSeen).
@@ -887,7 +890,7 @@ export function makeScreens(overlay, game, api) {
   function springAdvice(s,ch) {
     const line=SPRING_TEXT.advice[s.chapter];
     if(!line) return '';
-    return s.chapter===1 ? line(CROSSING_PLOT[dealOf(s.run.seed,1).heads.N]) : s.chapter===2 ? line(ch.gift ?? 0) : line();
+    return s.chapter===1 ? line(CROSSING_PLOT[dealOf(s.run.seed,1).heads.N]) : s.chapter===2 ? line(ch.gift ?? 0) : line(s);
   }
   function lost(s) {
     const bear=lossReason==='boss';
@@ -933,7 +936,7 @@ export function makeScreens(overlay, game, api) {
     // it; the wave checkpoint counts the retries so far.
     const retried=Math.min(WAVE.retryGiftSteps ?? 1,(api.checkpoints?.()?.wave?.retried ?? 0)+1);
     const gift=(WAVE.retryGift ? retryGiftFor(v6Of(s),s) : 0)*retried;
-    if(!endless) retryWave.append(el('small','',gift?'곳간을 절반까지 채우고 도토리 '+gift+'개도 드려요':'곳간을 절반까지 채워 드려요'));
+    if(!endless) retryWave.append(el('small','',gift?'곳간을 절반까지 채우고 도토리 '+number(gift)+'개도 드려요':'곳간을 절반까지 채워 드려요'));
     const afresh=button(endless?'처음부터 다시':'이 스테이지 처음부터',endless?()=>{
         open('restartEndless','끝없는 숲을 처음부터 다시 할까요?');
         panel.append(el('p','','웨이브 1부터 다시 시작해요.'),goButton('돌아가기',()=>lost(s)),
@@ -955,7 +958,7 @@ export function makeScreens(overlay, game, api) {
   function result(s,final) {
     const spring=campaignOf(s)==='spring',row=spring ? rulesOf(s).data.CHAPTERS[s.chapter-1] : null,gear=!final && row?.gear;
     // 4.0.0 봄 잔치: 2부's finale has its own words (SPRING_TEXT.finale), and a run that opened the endless forest says so on the title once.
-    const six=!!v6Of(s),ctx={final,detail:chapterDetail,mvp};
+    const six=!!v6Of(s),ctx={final,detail:chapterDetail,mvp,goal:six ? api.formGoal?.() ?? null : null};
     open(final?'victory':'chapterClear',final && spring ? SPRING_TEXT.finale[0] : (six && resultTitle(s,ctx)) || '스테이지 '+s.chapter+' 클리어!',actTitleOf(s));
     if(final && spring && !endlessWasOpen) openedNotice=true;
     panel.prepend(art(final?'hero':gear || 'barn'));
@@ -1099,7 +1102,7 @@ export function makeScreens(overlay, game, api) {
     if(screen==='perk') {
       const index=['Digit1','Digit2','Digit3'].indexOf(e.code),s=state();
       if(index>=0 && index<(s?.perks.offer?.cards.length||0)) {e.preventDefault();command({type:'pickPerk',offerId,index});return;}
-      if(e.code==='KeyR' && s.perks.rerolls>0) {e.preventDefault();command({type:'reroll',offerId});return;}
+      if(e.code==='KeyR' && (s.perks.rerolls>0 || s.perks.offer?.free)) {e.preventDefault();command({type:'reroll',offerId});return;}
     }
     // 초소 설명: H, P and Esc all close it; H also opens it from the pause menu.
     if(screen==='towers' && ['Escape','KeyP','KeyH'].includes(e.code)) {e.preventDefault();closeTowers();return;}

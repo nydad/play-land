@@ -19,11 +19,11 @@ export const SCENES = {
   ice: { spots: [{ thing: 'ice', path: 'N', d: 15.5, waves: [1] }], add: [LAY.ants('N', 60, 2)] },
 };
 // key: the thing (others: more of them switched on beside it). add, spots: another wave than SCENES. rule: changes of its table, tables: of other things ({ tree: {...} }).
-// quiet: nobody else in the wave (true). The barn never falls in a test: until() keeps it up.
-export function stageFor(key, { stage = 1, campaign = 'winter', seed = 5, others = [], add = SCENES[key].add, spots = SCENES[key].spots ?? [], rule = {}, tables = {}, quiet = true } = {}) {
+// quiet: nobody else in the wave (true). needs: what the wave's row waits for. The barn never falls in a test: until() keeps it up.
+export function stageFor(key, { stage = 1, campaign = 'winter', seed = 5, others = [], add = SCENES[key].add, spots = SCENES[key].spots ?? [], rule = {}, tables = {}, quiet = true, needs = [key] } = {}) {
   const on = [key, ...others], wild = { ...WILD };
   for (const k of THINGS) wild[k] = { ...WILD[k], on: on.includes(k), ...(k === key && rule), ...tables[k] };
-  wild.places = { winter: {}, spring: {}, [campaign]: { [stage]: { spots, 1: { needs: [key], tip: '', add, pin: true, ...(quiet && { replace: [] }) } } } };
+  wild.places = { winter: {}, spring: {}, [campaign]: { [stage]: { spots, 1: { needs, tip: '', add, pin: true, ...(quiet && { replace: [] }) } } } };
   const v6 = { ...V6, wild, overlay: { ...V6.overlay, [campaign]: { ...V6.overlay[campaign], [stage]: {} } } };
   const set = { seed, v6: true, holdIntro: false, manualUpgrade: true, campaign, data: { V6: v6 } }, sim = stage > 1 ? practiceSim(stage, set) : createSim(set);
   return { sim, s: sim.state, W: wild, route: routes(sim.map).get('N'), species: ENEMIES };

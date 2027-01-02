@@ -11,7 +11,8 @@ import { rows, rule } from './index.js';
 
 const FIGHT = new Set(['cannon', 'sling', 'shroom', 'hive', 'dandelion', 'mirror', 'trap', 'fountain']);
 const leave = (c, row) => { const list = c.s.wild.fox, i = list.indexOf(row); if (i >= 0) list.splice(i, 1); };
-// Beside its road, at the metre where most of his towers stand near: off every road, every site and every pad. null: no such place, and it runs on for the door.
+// Beside its road, at the metre where most of his towers stand near: off every road, every site and every pad, and with no site right in front of it, where the camera could not see its tail (the
+// camera looks from +z). null: no such place, and it runs on for the door.
 function seat(c, route) {
   const R = rule(c, 'fox'), roads = c.s.openPaths.map(id => c.paths.get(id)).filter(r => r && !r.air);
   let best = null, top = -1;
@@ -19,6 +20,7 @@ function seat(c, route) {
     const o = sampleRoute(route, d, {}), x = o.x + side * R.side * Math.cos(o.yaw), z = o.z - side * R.side * Math.sin(o.yaw);
     if (!c.s.plots.every(p => (p.x - x) ** 2 + (p.z - z) ** 2 >= R.site ** 2 && (p.padX === undefined || (p.padX - x) ** 2 + (p.padZ - z) ** 2 >= 1))) continue;
     if (!roads.every(r => nearestOnRoute(r, x, z).dist >= R.road)) continue;
+    if (c.s.plots.some(p => p.z - z > 0.6 && p.z - z < R.front.z && Math.abs(p.x - x) < R.front.x)) continue;
     let n = 0;
     for (const t of c.s.towers) { const q = Math.sqrt((t.x - x) ** 2 + (t.z - z) ** 2); if (q < R.reach) n += R.reach - q; }
     if (n > top) { top = n; best = { d, x, z, yaw: o.yaw, side }; }
@@ -49,6 +51,7 @@ function out(c, e, m, why, R) {
   position(e, m.route, m);
   // (Popped, it tumbles out where the tower stood and crawls back to the road once it has come round.)
   m.w.off = false; m.w.ox = pop ? row.x - e.x : 0; m.w.oz = pop ? row.z - e.z : 0;
+  e.x += m.w.ox; e.z += m.w.oz;
   c.emit('foxOut', { id: e.id, why, x: row.x, z: row.z, hit: row.hit, shots: row.shots });
   if (!pop) { leave(c, row); return; }
   for (const o of c.grid.near(row.x, row.z, R.smoke.r, [])) {
@@ -90,7 +93,8 @@ function shoot(c, e, row, R) {
     for (const t of c.s.towers) if (t !== best && !t.disabled && t.stunned < R.sneeze.time && dist2(t, best) <= R.sneeze.r ** 2) { t.stunned = R.sneeze.time; also.push(t.id); }
   } else {
     const list = c.grid.near(best.x, best.z, R.splash, []).filter(o => o !== e && o.hp > 0 && !o.flying && !o.slick).sort((a, b) => dist2(a, best) - dist2(b, best) || a.id - b.id).slice(0, R.most);
-    for (const o of list) { if (!o.boss) pays(c, c.mob.get(o), 1.5); blow(c, o, o.boss ? R.boss : isSmall(o) ? R.small : R.other, best.x, best.z); n++; }
+    // (Whoever he holds stays held: the shot is his, not a way past him.)
+    for (const o of list) { const om = c.mob.get(o), held = om.held === 1; if (!o.boss) pays(c, om, 1.5); if (held) om.held = 1; blow(c, o, o.boss ? R.boss : isSmall(o) ? R.small : R.other, best.x, best.z); n++; }
     row.hit += n;
   }
   c.emit('foxShot', { id: e.id, copy: row.copy.type, tower, ...(tower && { towerId: best.id, also }), n, x: best.x, z: best.z, fx: row.x, fz: row.z });
@@ -132,7 +136,8 @@ export const fox = {
   place(c, e, m) {
     const w = m.w;
     if (!w.off) {
-      if (w.ox || w.oz) { e.x += w.ox; e.z += w.oz; if (e.trick !== 'dizzy') { const k = Math.max(0, 1 - DT * 5 / Math.sqrt(w.ox * w.ox + w.oz * w.oz)); w.ox *= k; w.oz *= k; } }
+      // (Nobody walks a dizzy body, so its place is the last tick's: first its road, then what it lies beside it.)
+      if (w.ox || w.oz) { position(e, m.route, m); e.x += w.ox; e.z += w.oz; if (e.trick !== 'dizzy') { const k = Math.max(0, 1 - DT * 5 / Math.sqrt(w.ox * w.ox + w.oz * w.oz)); w.ox *= k; w.oz *= k; } }
       return;
     }
     const fake = w.row.state === 'fake';

@@ -6,7 +6,7 @@ import { cardWord, linkWord } from '../data/v6/combine.js';
 
 const STAR_SIZE = 16;
 // The word styles' words (3.6.0 '퐁!' is the rest): 3.7.0 솔숲's resin, 3.8.0 봄숲's shallows and the 수달 대장's failed dive.
-const WORDS = { resin: '송진', resinAim: '송진!', shallows: '여울', splash: '첨벙!', flower: '꽃', yum: '냠냠', thud: '콰당!',
+export const WORDS = { resin: '송진', resinAim: '송진!', shallows: '여울', splash: '첨벙!', flower: '꽃', yum: '냠냠', thud: '콰당!',
   // 6.0.0 a tower that wakes, and the words of the rule cards (view/card-fx.js).
   awaken: '각성!', stumble: '휘청!', fallen: '쿵!', stomp: '쿵!', kick: '뻥!', slip: '쭉~',
   // docs/V6.md section 12. An entry may be a function of the number it was added with.
@@ -46,9 +46,9 @@ export const PONG = Object.freeze({ gap: 0.2, alive: 3, cheap: 2 });
 // numbers stay its own. And one of these the others push more than CROWD.rise pixels up from its body is not shown at all.
 export const CROWD = Object.freeze({ r: 2.6, rise: 130 });
 // 6.0.0 the running count of a sweep (view/crowd.js): one big '×N!' that stays up and grows while the crowd falls, its word above it by tier.
-export const SWEEP_LOOK = Object.freeze({ words: ['퐁퐁!', '퐁퐁!', '와르르!', '싹쓸이!'], rgb: ['#fff082', '#ffe35c', '#ffc93d', '#ffb43a'], size: [38, 48, 58, 68], end: 0.55 });
+export const SWEEP_LOOK = Object.freeze({ words: ['퐁!', '퐁퐁!', '와르르!', '싹쓸이!'], rgb: ['#fff082', '#ffe35c', '#ffc93d', '#ffb43a'], size: [38, 48, 58, 68], end: 0.55, blow: '한 방 싹쓸이!' });
 // The words the field's tags step back for (ui/beats.js ag-loud), for a second each.
-const BIG = new Set(['topple', 'toppleBig', 'potBig', 'awaken', 'awaken2', 'formed', 'linked', 'bowled', 'saved', 'escort']);
+const BIG = new Set(['topple', 'toppleBig', 'potBig', 'awaken', 'awaken2', 'formed', 'linked', 'bowled', 'saved', 'escort', 'stumble', 'fallen']);
 // One loud word at a time: a card's or a link's word waits `gap` s after the last one and never stands beside a sweep's count, which says more.
 const TIDY = Object.freeze({ crowd: 120, gap: 0.8 }), PASSING = new Set(['linked', 'linkPair', 'cardName', 'chained', 'kick', 'tail']);
 const kindOf = style => style === 'crit' ? 2 : style === 'poison' ? 1 : style === 'burn' || BITES.has(style) ? 3 : 0;
@@ -84,6 +84,16 @@ export class Numbers {
   // 6.0.0 (x, y): the middle of a count `half` wide, from `up` over it to `down` under it; rects: what the HUD shows now ({ left, right, top, bottom } in CSS
   // pixels). The count steps clear of them: to the left of the one it would touch if there is room, else under it. Written into `out`.
   static clear(x, y, half, up, down, rects, w, low, out) {
+    // A wide screen has the HUD at both sides and a notice in the middle: the nearest free place beside or under one of them.
+    if (w > 480) {
+      const free = (cx, cy) => cx - half >= 6 && cx + half <= w - 6 && cy + down <= low &&
+        rects.every(r => cx + half <= r.left - 4 || cx - half >= r.right + 4 || cy + down <= r.top - 4 || cy - up >= r.bottom + 4);
+      let best = free(x, y) ? 0 : Infinity;
+      out.x = x; out.y = y;
+      const over = (cx, cy) => { const far = Math.hypot(cx - x, cy - y); if (far < best && free(cx, cy)) { best = far; out.x = cx; out.y = cy; } };
+      if (best) for (const r of rects) { over(r.left - 6 - half, y); over(r.right + 6 + half, y); over(x, r.bottom + 6 + up); over(r.right + 6 + half, r.bottom + 6 + up); }
+      if (best < Infinity) return out;
+    }
     for (let pass = 0; pass < 3; pass++) {
       let moved = false;
       for (const r of rects) {
@@ -205,6 +215,7 @@ export class Numbers {
   add(id, value, x, y, z, style, blocked = false, maxHp = 0, blast = false, resist = false,
       boss = false, weight = maxHp > 0 ? Math.min(1, value / maxHp) : 0, syn = null) {
     const label = style === 'upgrade' || style === 'starUp';
+    if (this.sweep.on && this.sweep.say && LOUD.has(style)) return false;   // (one big word while the whole field goes over)
     if (this.tidy && PASSING.has(style) && !String(id).startsWith('formName')) {
       // (A link's two names stand under its word or not at all.)
       if (style === 'linkPair') { if (this.lastLink !== this.clock) return false; } else {
@@ -378,11 +389,13 @@ export class Numbers {
     this.quads.put(mark.layout, mark.x, mark.y, STAR_SIZE / GLYPH.font, STAR_RGB[0], STAR_RGB[1], STAR_RGB[2], 1);
   }
   // 6.0.0 the sweep's count: shown while the crowd falls (view/crowd.js calls this at every change), then it lets go over SWEEP_LOOK.end s.
-  sweepAt(count, tier, x, y, z) {
+  // say: a word of its own over the count instead of the tier's (view/finale-fx.js).
+  sweepAt(count, tier, x, y, z, say = null) {
     const w = this.sweep;
-    if (!w.on || w.leaving !== undefined) { w.on = true; w.leaving = undefined; w.x = x; w.y = y; w.z = z; w.count = 0; w.tier = 0; w.born = this.clock; w.ax = undefined; }
+    if (!w.on || w.leaving !== undefined) { w.on = true; w.leaving = undefined; w.x = x; w.y = y; w.z = z; w.count = 0; w.tier = 0; w.say = null; w.born = this.clock; w.ax = undefined; }
     w.x += (x - w.x) * 0.25; w.y += (y - w.y) * 0.25; w.z += (z - w.z) * 0.25;
-    if (count === w.count && tier === w.tier) return;
+    if (count === w.count && tier === w.tier && say === w.say) return;
+    w.say = say;
     if (tier > w.tier) w.raised = this.clock;
     w.count = count; w.tier = tier; w.popped = this.clock; w.dirty = true;
   }
@@ -397,10 +410,14 @@ export class Numbers {
     if (!w.on) return 0;
     const gone = w.leaving === undefined ? 0 : (this.clock - w.leaving) / SWEEP_LOOK.end;
     if (gone >= 1) { w.on = false; return 0; }
+    // (A handful's count stays out from between 합체! and the name over it.)
+    if (!w.tier) for (const n of this.pool) if (n.active && n.style === 'formed') return 0;
     const v = this.camera.project(w.x, w.y, w.z, this.screen);
+    // (The last fall of a stage is the whole field: its count stands in the middle of the picture and points nowhere.)
+    if (w.say) { v.behind = false; v.x = this.w * 0.5; v.y = this.h * 0.36 + 46; }
     if (w.dirty || w.version !== this.atlas.version) {
       w.dirty = false; w.version = this.atlas.version;
-      w.text = '×' + w.count + '!'; w.word = SWEEP_LOOK.words[w.tier];
+      w.text = '×' + w.count + '!'; w.word = w.say ?? SWEEP_LOOK.words[w.tier];
       w.layout = this.atlas.layout(w.text); w.wordLayout = this.atlas.layout(w.word); w.rgb = rgbOf(SWEEP_LOOK.rgb[w.tier]);
       w.version = this.atlas.version;
     }
@@ -410,7 +427,7 @@ export class Numbers {
     const away = v.behind || v.x < 8 || v.x > this.w - 8 || v.y < 64 || v.y > this.h - 40, ax = (v.x - this.w / 2) * (v.behind ? -1 : 1), ay = (v.y - this.h / 2) * (v.behind ? -1 : 1);
     const arrow = !away ? '' : Math.abs(ax) * this.h > Math.abs(ay) * this.w ? ax < 0 ? '◀' : '▶' : ay < 0 ? '▲' : '▼', beside = arrow === '◀' || arrow === '▶';
     if (arrow && (w.arrow !== arrow || w.arrowVersion !== this.atlas.version)) { w.arrow = arrow; w.arrowVersion = this.atlas.version; w.arrowLayout = this.atlas.layout(arrow); }
-    const size = SWEEP_LOOK.size[w.tier] * small, unit = size / GLYPH.font * pop, half = w.layout.advance * unit * 0.5 + 4 + (beside ? 0.72 * size : 0);
+    const size = SWEEP_LOOK.size[w.tier] * small * (w.say ? 1.2 : 1), unit = size / GLYPH.font * pop, half = w.layout.advance * unit * 0.5 + 4 + (beside ? 0.72 * size : 0);
     const top = Math.min(0.42 * this.h, 275), low = Math.max(top + 40, this.h * 0.62);
     let x = Math.max(half + 6, Math.min(this.w - half - 6, v.behind ? this.w * 0.5 : v.x)), y = Math.max(top, Math.min(low, v.behind ? top : v.y - 46));
     if (this.boxes) {
@@ -468,9 +485,11 @@ export class Numbers {
         if (!v.onScreen) continue;
         if (n.dirty || n.version !== this.atlas.version) this.label(n);
         const popAge = n.popped === n.born ? k : (this.clock - n.popped) / FEEL.numberLife;
-        const scale = this.calm ? 1 : popAge < 0.12
+        // While a loud word stands the amounts step back: the word is the picture.
+        const hush = this.tidy && this.clock < (this.loudTill ?? 0) && !LOUD.has(n.style) && !PINNED.has(n.style) && !BIG.has(n.style) ? 0.62 : 1;
+        const scale = hush * (this.calm ? 1 : popAge < 0.12
           ? 0.78 + 0.45 * Math.sin((popAge / 0.12) * Math.PI * 0.68)
-          : 1 + 0.16 * Math.max(0, 1 - (popAge - 0.12) * 5);
+          : 1 + 0.16 * Math.max(0, 1 - (popAge - 0.12) * 5));
         let x = v.x + n.drift * k, y = v.y - 10 - (this.calm ? 14 : 39) * k;
         if (n.style === 'multi' && this.boxes) {
           // 6.0.0 the small count: the big one says it while it is up, and it too keeps on the screen and clear of the HUD.
@@ -497,6 +516,15 @@ export class Numbers {
           if (n.right < other.left || n.left > other.right) continue;
           if (center + half > other.top && center - half < other.bottom) center = other.top - half - 1;
         }
+        // (A loud word that the others would push out at the top steps under them instead.)
+        if (this.boxes && LOUD.has(n.style) && center < y && center - half < (this.rects.roof ?? 0) - 4) {
+          center = y;
+          for (let i = placed - 1; i >= 0; i--) {
+            const other = this.screenHits[i];
+            if (n.right < other.left || n.left > other.right) continue;
+            if (center + half > other.top && center - half < other.bottom) center = other.bottom + half + 1;
+          }
+        }
         n.lift = y - center;
         // 6.0.0: pushed too far up from its body to belong to it: let it go (its amount is in the swarm's next one).
         if (n.crowd && n.lift > CROWD.rise) { n.active = false; this.active--; continue; }
@@ -507,7 +535,7 @@ export class Numbers {
         for (let j = placed; j > at; j--) this.screenHits[j] = this.screenHits[j - 1];
         this.screenHits[at] = n;
         placed++;
-        n.cx = x; n.cy = center; n.alpha = Math.min(1, (1 - k) * 3.3);
+        n.cx = x; n.cy = center; n.alpha = Math.min(hush < 1 ? 0.7 : 1, (1 - k) * 3.3);
         quads.put(n.layout, x, center, n.unit * scale, n.rgb[0], n.rgb[1], n.rgb[2], n.alpha);
       }
     }
@@ -536,7 +564,8 @@ export class Numbers {
     for (const n of this.pool) n.active = false;
     this.active = this.clock = 0;
     this.lastPong = -Infinity;
-    this.sweep.on = false;
+    Object.assign(this.sweep, { on: false, raised: undefined, leaving: undefined, count: 0, tier: 0 });
+    this.loudTill = 0; this.lastWord = this.lastLink = undefined;
     this.tagCount = 0;
     this.quads.begin();
     this.quads.end();

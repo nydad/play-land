@@ -1,5 +1,5 @@
 // 6.0.0 살얼음: six metres of road that hold twice (data/v6/wild/ice.js; ANIMALS.md section 7). It lies on a straight stretch of its road.
-// Row (s.wild.ice): { spot, pathId, d (its near edge), len, x, z, yaw (its middle), cracks, of, open (the hole is there), n (bodies on it now), splash (s he still splashes about in it) }.
+// Row (s.wild.ice): { spot, wave (the one that laid it: it melts when that one is off the field), pathId, d (its near edge), len, x, z, yaw (its middle), cracks, of, open (the hole is there), n (bodies on it now), splash (s he still splashes about in it) }.
 // trick (a small body that nobody else moves): 'skate' (it slides over the ice and a while past it, on its bottom), 'dunk' (it is in the water), null.
 // Events: iceCrack { spot, n (cracks now), by: 'hero'|'heavy'|'ball', x, z (where: under him, or its middle) }, iceSlide { spot, x, z } (the first of a crowd slips),
 //   iceBreak { spot, n (who went in), by, hero (he is in it too), d, len, pathId, x, z }. Whoever is in the water carries e.wet.
@@ -48,18 +48,21 @@ function crossing(c, row, g, R) {
 }
 
 export const ice = {
-  spot(c, s) {
+  // It lies as long as anybody of its own wave walks.
+  stays: () => true,
+  spot(c, s, index) {
     const R = rule(c, 'ice'), route = c.paths.get(s.pathId), free = route && findPlace(c, route, s.d, { len: R.len, clear: R.clear });
     if (!free) return;
     const o = sampleRoute(route, free.d + R.len / 2, {});
-    const row = { spot: s.spot, pathId: s.pathId, d: free.d, len: R.len, x: o.x, z: o.z, yaw: o.yaw, cracks: s.cracks ?? 0, of: R.cracks, open: false, n: 0, splash: 0 };
+    const row = { spot: s.spot, wave: index, pathId: s.pathId, d: free.d, len: R.len, x: o.x, z: o.z, yaw: o.yaw, cracks: s.cracks ?? 0, of: R.cracks, open: false, n: 0, splash: 0 };
     rows(c, 'ice').push(row);
     book(c).set(row, { route, on: [], from: null, hard: new Set(), slid: 0, hx: 0, hz: 0 });
   },
   tick(c) {
     const R = rule(c, 'ice'), h = c.s.hero;
-    for (const row of c.s.wild.ice ?? []) {
+    for (const row of [...(c.s.wild.ice ?? [])]) {
       const g = book(c).get(row);
+      if (!c.s.wave.running.some(w => w.globalIndex === row.wave)) { c.s.wild.ice.splice(c.s.wild.ice.indexOf(row), 1); continue; }
       g.on.length = 0;
       for (const e of c.grid.near(row.x, row.z, R.len / 2 + 0.8, [])) {
         if (e.hp <= 0 || e.flying || e.airborne || e.slick) continue;
@@ -70,12 +73,12 @@ export const ice = {
         const m = c.mob.get(e);
         if (m.wild === undefined) { m.wild = 'ice'; m.w = { row, till: 0, free: false, was: undefined }; }
         if (m.wild === 'ice' && !row.open) m.w.till = c.tick + T(R.out.time);
-        if (!row.open && heavy(R, e) && !g.hard.has(e.id)) { g.hard.add(e.id); crack(c, row, g, R, 'heavy', e.x, e.z); }
+        if (!row.open && row.cracks < row.of && e.wave === row.wave && heavy(R, e) && !g.hard.has(e.id)) { g.hard.add(e.id); crack(c, row, g, R, 'heavy', e.x, e.z); }
       }
-      // A ball is as heavy as a badger: carried over it or rolled over it, it cracks the ice once each way it comes.
+      // A ball is as heavy as a badger: carried over it or rolled over it, it cracks the ice once each way it comes. (Carried it leaves the last crack to him.)
       if (!row.open) for (const b of c.s.wild.ball ?? []) {
         const key = b.id + b.state + b.kicks;
-        if ((b.state !== 'carried' && b.state !== 'roll') || g.hard.has(key) || dist2(b, row) > (row.len / 2) ** 2) continue;
+        if ((b.state !== 'carried' && b.state !== 'roll') || g.hard.has(key) || (b.state === 'carried' && row.cracks >= row.of) || dist2(b, row) > (row.len / 2) ** 2) continue;
         g.hard.add(key);
         crack(c, row, g, R, 'ball', b.x, b.z);
         if (row.open) break;
@@ -97,11 +100,12 @@ export const ice = {
     if (e.trick === 'dunk') { if (e.stunned > 0 && c.tick < w.till) return n; e.trick = null; }
     if (row.open && on) return n * R.water;
     if (!on && c.tick > w.till) { e.trick = null; m.wild = undefined; m.w = undefined; return n; }
-    if (!e.trick && isSmall(e) && !e.dusty && !e.hidden) e.trick = 'skate';
+    // (Held, it has to push like the rest and no longer slides.)
+    if (!e.trick && m.held !== 1 && isSmall(e) && !e.dusty && !e.hidden) e.trick = 'skate';
     // (sim/hands.js holdCap lets a body by that has had its turn: for this one step it has.)
     if (m.held !== 1 && c.tick <= w.till - T(R.out.time - R.past)) { w.free = true; w.was = m.held; m.held = 2; }
     return n * (on ? R.glide : R.out.mul);
   },
-  place(c, e, m) { if (m.w?.free) { m.held = m.w.was; m.w.free = false; } },
+  place(c, e, m) { if (m.w?.free) { m.held = m.w.was; m.w.free = false; } if (m.held === 1 && e.trick === 'skate') e.trick = null; },
   lost(c, e) { if (e.trick === 'skate' || e.trick === 'dunk') e.trick = null; },
 };

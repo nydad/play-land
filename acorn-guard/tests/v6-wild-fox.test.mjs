@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { FOX as R } from '../src/data/v6/wild/fox.js';
 import { LAY } from '../src/data/v6/wild/places.js';
 import { stageFor, until } from '../tools/wild/scene.mjs';
-import { nearestOnRoute, routes } from '../src/sim/world.js';
+import { nearestOnRoute, routes, sampleRoute } from '../src/sim/world.js';
 
 const row = sim => sim.state.wild?.fox?.[0];
 // A board with towers (a practice board of stage 3), the fox on it and in its disguise. ants: a crowd that comes with it; alone: no towers at all.
@@ -82,6 +82,37 @@ test('6.0.0 흉내쟁이 여우: nothing hurts it in its disguise; he runs into 
   assert.equal(row(sim), undefined);
   if (e.hp > 0) assert.ok(nearestOnRoute(at.route, e.x, e.z).dist < 0.7);
   assert.equal(r.state, 'dizzy');
+});
+
+test('6.0.0 흉내쟁이 여우: dizzy it lies where the tower stood, every moment of it', () => {
+  const at = masked({ ants: 10 }), { sim, s, r } = at, e = s.enemies.find(o => o.type === 'mimicFox');
+  const out = bump(at).find(q => q.type === 'foxOut');
+  sim.setMove(0, 0); s.towers.length = 0;
+  let n = 0;
+  until(sim, R.dizzy, () => e.trick !== 'dizzy', () => { n++; assert.ok(Math.hypot(e.x - out.x, e.z - out.z) < 0.6, 'tick ' + n); });
+  assert.ok(n > R.dizzy * 60 - 30);
+});
+
+test('6.0.0 흉내쟁이 여우: no site stands right in front of its seat, where the camera could not see the tail', () => {
+  for (const stage of [3, 8]) for (const path of ['N', 'E', 'W', 'S']) {
+    const at = stageFor('fox', { stage, add: [LAY.mimic(path, 1.5)] });
+    until(at.sim, 40, () => row(at.sim)?.state === 'fake');
+    const r = row(at.sim);
+    if (r?.state === 'fake') for (const p of at.s.plots) assert.ok(!(p.z - r.z > 0.6 && p.z - r.z < R.front.z && Math.abs(p.x - r.x) < R.front.x), stage + path + ' behind ' + p.id);
+  }
+});
+
+test('6.0.0 흉내쟁이 여우: whoever he holds for it stays held when it is shot', () => {
+  const at = stageFor('fox', { stage: 1, add: [LAY.mimic('N', 1.5), LAY.ants('N', 60, 6, 400)] }), { sim, s, route } = at;
+  s.hero.x = -30; s.hero.z = 20;
+  until(sim, 40, () => row(sim)?.state === 'fake');
+  const r = row(sim), where = nearestOnRoute(route, r.x, r.z).at, p = sampleRoute(route, where + 2.2, {});
+  s.hero.x = p.x; s.hero.z = p.z;
+  const past = new Set();
+  let held = 0;
+  until(sim, 30, () => row(sim)?.state !== 'fake', () => { const h = sim.hold; if (!h?.on) return; held = Math.max(held, h.n); for (const e of h.held) if (e.hp > 0 && e.d > where + 2.7) past.add(e.id); });
+  assert.ok(held >= 10 && r.hit >= 10, held + ' held, hit ' + r.hit);
+  assert.equal(past.size, 0);
 });
 
 test('6.0.0 흉내쟁이 여우: walking past does not pop it, a blow of the forest does', async () => {

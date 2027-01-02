@@ -36,7 +36,7 @@ export class DustFx {
   // `dustOpen` { id, by, n, k, x, z }: a ball bursts where the sim says, as big as the crowd that was in it.
   event(e, s, clock) {
     if (e.type !== 'dustOpen') return;
-    const horde = s.hordes?.find(h => h.id === e.id), key = horde && horde.wave + '/' + horde.pathId + '/' + (e.k + 1), ball = this.balls.get(key), fx = this.fx;
+    const horde = s.hordes?.find(h => h.id === e.id), key = horde && horde.wave + '/' + horde.pathId + '/' + horde.enemy + '/' + (e.k + 1), ball = this.balls.get(key), fx = this.fx;
     const y = this.terrain.height(e.x, e.z), k = Math.min(1, e.n / 30), wet = e.by === 'water', honey = e.by === 'pot';
     if (ball) { this.enemies.tumble(ball.ids); this.balls.delete(key); }
     const n = Math.round(DUST_FX.puffs[this.rung] * (0.5 + 0.5 * k)), L = ball ? ball.long / 2 + 0.5 : 1.4;
@@ -57,6 +57,7 @@ export class DustFx {
     fx.burst('chip', e.x, y + 0.4, e.z, 6 + Math.round(8 * k), 0x9c7048, 3.4, true);
     fx.burst('leaf', e.x, y + 0.6, e.z, 3 + Math.round(5 * k), 0xf0a244, 3);
     this.feel.bump(0.14 + 0.16 * k);
+    if (!e.k) this.feel.hitStop(0.05);   // the herd's first burst is a blow of its own
   }
   // A shot stopped by the dust (the hit event's `dust`): one pale puff where it went in, no number.
   stop(x, y, z) {
@@ -71,7 +72,8 @@ export class DustFx {
     this.stopped = 0;
     for (const b of this.balls.values()) { b.n = 0; b.ids.length = 0; b.lo = Infinity; b.hi = -Infinity; }
     for (const e of s.enemies) if (e.dusty) {
-      const key = e.wave + '/' + e.pathId + '/' + e.dusty;
+      // (By kind too: from stage 8 on the mice and the 전투개미 behind them run down one road, each in a cloud of its own.)
+      const key = e.wave + '/' + e.pathId + '/' + e.type + '/' + e.dusty;
       let b = this.balls.get(key);
       if (!b) this.balls.set(key, b = { n: 0, ids: [], lo: Infinity, hi: -Infinity, pathId: e.pathId, long: 0.5, age: 0, ux: 0, uz: 1, puff: 0 });
       b.n++; b.ids.push(e.id);

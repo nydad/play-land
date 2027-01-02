@@ -106,8 +106,8 @@ test('6.0.0 새 것들: words, shapes and sounds are there and small', () => {
   for (const name of Object.keys(WILD_PROPS)) { const g = makeWildGeometry(name); assert.ok(g.attributes.color && g.attributes.position.count <= 900, name + ' ' + g.attributes.position.count); }
   for (const name of Object.keys(WILD_LIMITS)) assert.equal(typeof WILD_EFFECTS[name], 'function', name);
   // Whatever is heard is an effect that exists.
-  const heard = [], e = { type: '', x: 0, z: 0, fx: 0, fz: 0, n: 20, k: 3, birds: 9, great: true, why: 'pop', hits: 3 };
-  for (const type of ['ballDrop', 'ballKick', 'ballBurst', 'ballRam', 'plankPush', 'plankFall', 'plankEnd', 'threadSnatch', 'tangle', 'threadSling', 'foxFake', 'foxShot', 'foxOut', 'tigerSmell', 'tigerLock', 'tigerLand', 'treeRam', 'iceCrack', 'iceBreak']) {
+  const heard = [], e = { type: '', x: 0, z: 0, fx: 0, fz: 0, n: 20, k: 3, birds: 9, great: true, why: 'pop', hits: 3, by: 'hero' };
+  for (const type of ['ballDrop', 'ballKick', 'ballBurst', 'ballRam', 'plankPush', 'plankFall', 'plankEnd', 'threadSnatch', 'tangle', 'threadWhirl', 'threadSling', 'foxFake', 'foxShot', 'foxOut', 'tigerSmell', 'tigerLock', 'tigerLand', 'treeRam', 'iceCrack', 'iceBreak']) {
     const before = heard.length; wildHeard({ ...e, type }, name => heard.push(name), {}); assert.ok(heard.length > before, type + ' is heard');
   }
   assert.ok(heard.every(name => WILD_EFFECTS[name]));

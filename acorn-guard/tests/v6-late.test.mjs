@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createSim } from '../src/sim/index.js';
 import { practiceSim } from '../src/game/practice.js';
 import { V6, tablesOf } from '../src/data/v6/index.js';
-import { SHAPE } from '../src/data/v6/waves.js';
+import { ENDING, SHAPE } from '../src/data/v6/waves.js';
 import { CAMPAIGNS } from '../src/data/campaigns.js';
 import { CARD_PLAY } from '../src/data/v6/cards.js';
 import { CHAPTERS } from '../src/data/chapters.js';
@@ -85,7 +85,7 @@ test('v6 late stars: past the second awakening a star costs less than it did and
   assert.ok(late.from > V6.awaken.at[1] && late.growth > V6.curve.starGrowth && late.step > late.growth, 'the price climbs faster than the damage');
   const sim = practiceSim(16, { seed: 5, skill: 'good', manualUpgrade: true }), s = sim.state, rows = s.towers.filter(t => t.starUps.length >= late.from - 1);
   assert.ok(rows.length > 8);
-  for (const t of rows) { const info = sim.towerInfo(t.id), n = t.starUps.length + 1; assert.equal(info.starCost, Math.round(sim.priceOf(t.type, 5) * late.price * late.step ** (n - late.from))); }
+  for (const t of rows) { const info = sim.towerInfo(t.id), n = t.starUps.length + 1; assert.equal(info.starCost, Math.round(sim.priceOf(t.type, 5, t.id) * late.price * late.step ** (n - late.from))); }
 });
 
 test('v6 late stages: six shapes, no two alike in a row, a mass behind every pair of leaders, three pushes at the end of an act, and every wave says what comes', () => {
@@ -100,6 +100,20 @@ test('v6 late stages: six shapes, no two alike in a row, a mass behind every pai
       if (st % 4 === 0) assert.ok(new Set(masses.map(g => Math.round(g.delay / 10))).size >= 3, name + ': three pushes');
       for (let w = 1; w < 5; w++) assert.ok(stage[w].tip, `${name} wave ${w + 1} has its line`);
     });
+  }
+});
+
+test('v6 late stages: a shape that comes back is not the same stage again, and no two neighbours end alike', () => {
+  const plan = wave => wave.groups.filter(g => g.horde || g.enemy && g.pack).map(g => g.enemy).join();
+  for (const campaign of ['winter', 'spring']) {
+    const waves = tablesOf(V6, campaign, CAMPAIGNS[campaign].data).WAVES, ends = ENDING[campaign], seen = {};
+    assert.equal(ends.length, SHAPE[campaign].length); assert.equal(new Set(ends).size, 6, campaign);
+    SHAPE[campaign].forEach((shape, i) => {
+      if (i) assert.notEqual(ends[i], ends[i - 1], `${campaign} ${i + 6}`);
+      assert.equal(ends[i] === 'push', (i + 6) % 4 === 0, `${campaign} ${i + 6}: the three pushes close an act and nothing else`);
+      const script = waves[i + 5].slice(1, 5).map(plan).join('|'); (seen[shape] ??= []).push(script);
+    });
+    for (const [shape, scripts] of Object.entries(seen)) assert.equal(new Set(scripts).size, scripts.length, `${campaign} ${shape}`);
   }
 });
 

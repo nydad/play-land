@@ -37,7 +37,7 @@ function pop(age) {
 // 3.3.0 a shot kicks the whole tower (it squats a little as it fires: KICK_TIME s); a star or a lucky star makes it hop (POP_TIME s).
 const KICK_TIME = 0.12, POP_TIME = 0.4;
 // 6.0.0 how much taller an awakened tower stands a tier, and the warm blush of the barn while a crowd is at its door.
-const AWAKEN_GROW = 0.13, BARN_ALARM = 0xffc4ae;
+const AWAKEN_GROW = 0.05, BARN_ALARM = 0xffc4ae, BARN_WHITE = 0.6;
 // 3.6.0 겨울 황금 두꺼비: the leader that catches a toad hops HERO_HOP[1] m in HERO_HOP[0] s with both arms up (hop()).
 const HERO_HOP = [0.42, 0.32];
 // 6.0.0 길막: seconds he rolls when the crowd bowls him over.
@@ -117,7 +117,8 @@ export class Village {
     this.awakenAt = awakenAt(v6Of(s));
     this.six = !!v6Of(s);
     this.alarm = 0;
-    this.barnHopAt = -9;
+    this.barnHopAt = this.barnWhite = -9;
+    this.barnHit = 99;
     this.hero = this.batches.attach(this.assets.rig('makeHero'), 'hero');
     this.barn = this.batches.attach(this.assets.rig('makeBarn'), 'barn');
     this.hero.rig.root.rotation.y = s.hero.yaw;
@@ -439,14 +440,20 @@ export class Village {
       this.fx.footstep(h.x, h.z, h.yaw, ground, p.winter, this.stepSide);
     }
     p.hpFrac = s.barn.hp / s.barn.maxHp;
-    p.hitT = s.phase === 'victory' || s.phase === 'perk' ? 99 : (s.barn.hitT ?? 99);
+    // (6.0.0: the bite that lost the run stops the clock, so its white flash stood behind the whole loss card.)
+    p.hitT = s.phase === 'victory' || s.phase === 'perk' || (s.phase === 'lost' && s.run.v6) ? 99 : (s.barn.hitT ?? 99);
     this.barn.rig.update(dt, p);
     // 6.0.0 the barn hops (a card's kick, view/card-fx.js) and its boards rattle while a crowd stands at its door (view/danger.js).
     const u = (time - this.barnHopAt) / 0.4, up = u >= 0 && u < 1 ? Math.sin(Math.PI * u) : 0, barn = this.barn.rig.root, still = this.fx.feel.motion;
     barn.position.y = 0.55 * up * still;
     barn.scale.set(1 - 0.05 * up * still, 1 + 0.09 * up * still, 1 - 0.05 * up * still);
     barn.rotation.z = still < 1 ? 0 : 0.016 * this.alarm * Math.sin(time * 34);
-    this.batches.sync(this.barn, this.alarm > 0 ? BARN_ALARM : 0xffffff, Math.max(0, 1 - p.hitT / FEEL.flash) * this.fx.feel.flash);
+    // 6.0.0 at the door the bites come one after another (up to seven a second): the whole barn goes white once in BARN_WHITE seconds, and a little
+    // for the bites between.
+    if (p.hitT < 0.05 && p.hitT <= this.barnHit && !(time - this.barnWhite < BARN_WHITE)) this.barnWhite = time;
+    this.barnHit = p.hitT;
+    const white = s.run.v6 && !(time - this.barnWhite < FEEL.flash) ? 0.25 : 1;
+    this.batches.sync(this.barn, this.alarm > 0 ? BARN_ALARM : 0xffffff, Math.max(0, 1 - p.hitT / FEEL.flash) * white * this.fx.feel.flash);
   }
   // 3.4.0 짚 허수아비: the seconds it fell for (the most straw seen since it last stood, for the countdown ring's arc), and its getting up:
   // when straw runs back to 0 (by itself, the hero beside it or the horn) a puff of straw and a small ring as it springs up.

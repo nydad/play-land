@@ -7,7 +7,7 @@ import { groupCount, firstGlobal } from './waves.js';
 import { supplyStage } from '../data/late.js';
 import { forestKeystones, giftWaiting, milestoneAt } from './hunt.js';
 import { retryWaits } from './feel.js';
-import { formCheck, formInfo, formSeed, giftHolds, giftOpens, giftTick } from './combine.js';
+import { formCheck, formInfo, formSeed, giftHolds, giftOpens, giftTick, giftWaits } from './combine.js';
 
 export const PERK_STATS = {
   towerStat: ['rate','dmg','range','splash','slow','bees','chains','rampSpeed','traps','crit','restraw'],
@@ -180,17 +180,39 @@ export function keystoneFits(towers, card) {
 // 3.8.0 봄숲: 2부's forest gift is the opening of the stages c.rules.gifts.stages names (5, 9, 13: none is built in 3.8.0).
 export const supplyOpening = c => c.rules?.gifts?.stages ? c.s.mode==='story' && c.rules.gifts.stages.includes(c.s.chapter) && c.s.wave.latestIndex<0 :
   supplyStage(c.s,c.data.CHAPTERS.length);
-function drawCards(c) {
+// 6.0.0 (data/v6/cards.js CARD_RULE): may the card be dealt at all now? 찌릿 독 pops a hive's venom, so without a hive it waits for the day its tower can make the big
+// form with it; what falls from the sky waits for the first stage with something up there.
+function dealable(c,p) {
+  const R=c.v6.cardRule;
+  if (p.id==='venomZap' && !c.s.towers.some(t=>t.type==='hive')) { const form=formInfo(c,p.id)?.state; if (form!=='ready' && form!=='made') return false; }
+  if (!R.flyers?.includes(p.id)) return true;
+  const first=firstFlyers(c), last=(c.s.suspended?.phase ?? c.s.phase)==='chapterClear';
+  return c.s.chapter>=first || (last && c.s.chapter===first-1);
+}
+const skies=new WeakMap();
+function firstFlyers(c) {
+  const waves=c.data.WAVES;
+  if (!skies.has(waves)) skies.set(waves,1+Math.max(0,waves.findIndex(stage=>stage.some(w=>w.groups.some(g=>ENEMIES[g.enemy]?.traits.includes('flying'))))));
+  return skies.get(waves);
+}
+// Does the card do nothing on this board as it stands?
+function asleep(c,p) {
+  const R=c.v6.cardRule, needs=R.needs?.[p.id] ?? (p.rule ? null : p.tags.filter(tag=>TOWER_ORDER.includes(tag)));
+  // (얼음 조각: the fountain's big jet never freezes anybody.)
+  return !!needs?.length && !c.s.towers.some(t=>needs.includes(t.type) && !(p.id==='iceShards' && t.branchId==='jet'));
+}
+function drawCards(c, golden=false) {
   const cards = [], pool = [], counts = { common: 0, rare: 0, epic: 0, keystone: 0 }, keystones = keystoneOpen(c);
   for (const p of c.data.PERKS) {
     if (p.id===BAG.id || c.s.chapter>p.lastOfferChapter) continue;
     if (p.keystone && !keystones) continue;
     if (!effectUnlocked(p.effect,c.s.chapter)) continue;
+    if (c.v6 && !dealable(c,p)) continue;
     const families = p.tags.filter(tag => TOWER_ORDER.includes(tag));
     if (families.some(f => !c.s.unlocked.includes(f))) continue;
     if ((c.s.perks.owned.find(o => o.id === p.id)?.stacks ?? 0) >= p.max) continue;
     const preferred = families.some(f => c.s.towers.some(t => t.type === f));
-    pool.push({ p, weight: preferred ? R.ownedWeight : 1 });
+    pool.push({ p, weight: (preferred ? R.ownedWeight : 1)*(c.v6 && asleep(c,p) ? c.v6.cardRule.sleepy ?? 1 : 1) });
     counts[groupOf(p)]++;
   }
   for (const row of pool) row.weight *= R.weights[groupOf(row.p)] / counts[groupOf(row.p)];
@@ -211,15 +233,23 @@ function drawCards(c) {
     take(pool.indexOf(rows[j]));
   }
   // 6.0.0 G5: a new run's hand may promise a card about a family on the board (data/v6/cards.js CARD_RULE.ownFamily), drawn by weight like the rest.
-  if (c.v6?.cardRule.ownFamily) {
+  const among = own => {
+    let roll = random(c) * own.reduce((sum, a) => sum + a.weight, 0), j = 0;
+    while (j+1 < own.length && (roll -= own[j].weight) >= 0) j++;
+    take(pool.indexOf(own[j]));
+  };
+  // 한 방 싹쓸이 (sim/combine.js): the golden hand holds a card whose big form its tower can make now, or else the one that is fewest stars away.
+  const rows = golden ? pool.filter(row => !c.special[row.p.id]).map(row => ({ row, form:formInfo(c,row.p.id) })).filter(r => r.form) : [];
+  if (rows.length) {
+    const far = r => r.form.left+Number(r.form.pair), least = Math.min(...rows.map(far));
+    among(rows.filter(r => far(r)===least).map(r => r.row));
+  } else if (c.v6?.cardRule.ownFamily) {
     const own = pool.filter(row => row.p.tags.some(tag => c.s.towers.some(t => t.type === tag)));
-    if (own.length) {
-      let roll = random(c) * own.reduce((sum, a) => sum + a.weight, 0), j = 0;
-      while (j+1 < own.length && (roll -= own[j].weight) >= 0) j++;
-      take(pool.indexOf(own[j]));
-    }
+    if (own.length) among(own);
   }
   while (pool.length && cards.length < R.cards) {
+    // (6.0.0: no more than CARD_RULE.asleep cards that do nothing on this board, while there are others.)
+    if (c.v6 && cards.filter(p => asleep(c,p)).length>=c.v6.cardRule.asleep && pool.some(row => !asleep(c,row.p))) for (let i=pool.length-1;i>=0;i--) if (asleep(c,pool[i].p)) pool.splice(i,1);
     let roll = random(c) * pool.reduce((sum, a) => sum + a.weight, 0);
     let i = 0;
     while (i+1 < pool.length && (roll -= pool[i].weight) >= 0) i++;
@@ -230,10 +260,10 @@ function drawCards(c) {
   if (guaranteed) for (let i=cards.length-1;i>0;i--) { const j=Math.floor(mix(seed,index,SUPPLY.saltShuffle+i)*(i+1)); [cards[i],cards[j]]=[cards[j],cards[i]]; }
   return cards;
 }
-function offer(c) {
+function offer(c, golden=false) {
   const saved = c.savedOffer;
   const eligible = saved?.cards.map(id=>c.cards.get(id)).filter(card=>effectUnlocked(card.effect,c.s.chapter));
-  const cards = eligible?.length ? eligible : drawCards(c);
+  const cards = eligible?.length ? eligible : drawCards(c, golden);
   const id = saved?.id ?? newId(c);
   // 3.6.0: a hand dealt while the forest's gift waits is the gift's (gift: its milestone wave; picking it ends the wait), and a saved hand keeps
   // what it was, so a hand dealt before the gift (a reload's, shown later) neither carries its keystone nor uses it up.
@@ -326,8 +356,9 @@ export function levels(c) {
 // The offer opens: the phase it leaves is kept in c.s.suspended (pick gives it back), the 'perk' phase starts and the hand is dealt.
 function openOffer(c) {
   c.s.suspended = { phase: c.s.phase, phaseT: c.s.phaseT };
-  c.phase('perk'); offer(c); c.cardsChanged=true;
-  if (c.v6) giftOpens(c);   // 6.0.0 싹쓸이 선물: this hand is the sweep's
+  const free = c.savedOffer?.free;   // (a golden hand that was open when the run was saved)
+  c.phase('perk'); offer(c, !!c.v6 && giftWaits(c)); c.cardsChanged=true;
+  if (c.v6) giftOpens(c, free);   // 6.0.0 한 방 싹쓸이: this hand is the sweep's
 }
 // 3.2.0 openPerks: from stage 7 on the waves never pause, so levels() finds no quiet phase and a card earned mid-stage would wait for the
 // clear. The command asks for the offer at once, in the wave phase: the same state levels() builds at a quiet phase (openOffer: the 'perk' phase,
@@ -347,8 +378,13 @@ export function pick(c, cmd) {
   if (cmd.offerId !== p.offer.id) return 'staleOffer';
   if (c.v6) formSeed(c);
   if (cmd.type === 'reroll') {
-    if (!p.rerolls) return 'noReroll';
-    p.rerolls--; offer(c); return;
+    if (!p.rerolls && !p.offer.free) return 'noReroll';
+    // (6.0.0 한 방 싹쓸이: a golden hand's first reroll is a gift, and what comes is golden too.)
+    const { sweep, free } = p.offer;
+    if (!free) p.rerolls--;
+    offer(c, !!sweep);
+    if (sweep) p.offer.sweep = true;
+    return;
   }
   if (!Number.isInteger(cmd.index) || cmd.index < 0 || cmd.index >= p.offer.cards.length) return 'badIndex';
   const id = p.offer.cards[cmd.index].id, card = c.cards.get(id);

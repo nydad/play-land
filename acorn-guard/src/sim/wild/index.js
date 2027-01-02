@@ -3,6 +3,7 @@
 //
 // A thing is one file that exports an object of hooks, each of them optional. W is c.wild, own(c, key) its private record, rows(c, key) its public list.
 //   spot(c, row, index)        a wave starts and this place of the stage is in it (data/v6/wild/places.js spots; row.pathId is the real road)
+//   stays(c, live, index)      another wave starts that does not lay it again: true if what the last one laid stays (then it goes when it likes, by its own tick)
 //   join(c, e, m, h)           a body of a horde of its `trick` left the burrow (h: its record in s.hordes)
 //   born(c, e, m)              a body of its species was made (row.wild of data/enemies.js), by the wave or by spawn()
 //   tick(c)                    every tick once everybody has walked, before the logs, the shots and the deaths; only while there is something of it on the field
@@ -74,13 +75,15 @@ export function findPlace(c, route, want, { len = 0, side = 0, on = 1, clear = 2
 export function wildReset(c) { c.wild = null; if (c.s.wild) delete c.s.wild; }
 // waves.js startWave, after the hordes' records: the stage's places that are in this wave (local 0..5). What stood in the wave before goes first.
 export function wildStart(c, index, local) {
-  const list = c.v6.wild?.places?.[c.s.run.campaign === 'spring' ? 'spring' : 'winter']?.[c.s.chapter]?.spots;
+  const stage = c.v6.wild?.places?.[c.s.run.campaign === 'spring' ? 'spring' : 'winter']?.[c.s.chapter], list = stage?.spots;
   if (!list) return;
+  // (A wave whose own row waits for a thing that is off is the wave it was: no place of it is laid either.)
+  const plays = !stage[local + 1]?.needs?.some(key => !wildOn(c.v6, key));
   list.forEach((row, i) => {
     if (!wildOn(c.v6, row.thing) || !HOOKS[row.thing].spot) return;
-    const live = c.s.wild?.[row.thing];
-    if (live) { const at = live.findIndex(o => o.spot === i); if (at >= 0) live.splice(at, 1); }
-    if (!row.waves || row.waves.includes(local + 1)) HOOKS[row.thing].spot(c, { ...row, spot: i, pathId: roadOf(c, row.path) }, index);
+    const live = c.s.wild?.[row.thing], lays = plays && (!row.waves || row.waves.includes(local + 1));
+    if (live) { const at = live.findIndex(o => o.spot === i); if (at >= 0 && (lays || !HOOKS[row.thing].stays?.(c, live[at], index))) live.splice(at, 1); }
+    if (lays) HOOKS[row.thing].spot(c, { ...row, spot: i, pathId: roadOf(c, row.path) }, index);
   });
 }
 // horde.js hordeSpawned: a body of a horde whose group has a trick.

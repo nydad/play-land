@@ -1,9 +1,9 @@
 // 6.0.0 왕거미와 새끼 거미: a thread over the road; run through it and she swings behind him on it (data/v6/wild/spider.js; ANIMALS.md section 3).
-// Row (s.wild.spider, the big one's while she is not walking): { id, pathId, d, x, z, yaw (where the thread hangs), state 'warn'|'hang'|'drag'|'sling', t (s in it), y (her height), out (young
-//   down so far), of, left 1..0 (the drag's time), hits (tangled), strung (how many of them hang on her rope), mx, mz (where she swings), v (how fast) }.
+// Row (s.wild.spider, the big one's while she is not walking): { id, pathId, d, x, z, yaw (where the thread hangs), state 'warn'|'hang'|'drag'|'whirl'|'sling', t (s in it), y (her height), out (young
+//   down so far), of, fidget (she is about to come down by herself), left 1..0 (the drag's time), hits (tangled), strung (how many of them hang on her rope), mx, mz (where she swings), v (how fast) }.
 // trick: 'thread' (she hangs on it), 'swing' (behind him), 'dizzy' (on her back); a young one 'slide' (on its way down), 'chase' (runs back to its mother), 'huddle' (beside her);
 // anybody 'strung' (on her rope), 'fling' (let go of it, on its way to the road); null.
-// Events: threadWarn { id, x, z, pathId } (the shadow), threadDown, spiderling { id, n, x, z }, threadSnatch { id, x, z, out }, tangle { id (the body), n, x, z }, threadSling { id, n, x, z, dx, dz },
+// Events: threadWarn { id, x, z, pathId } (the shadow), threadWhirl { id, n, x, z } (he stopped: once round him, x, z: where he stands), threadDown, spiderling { id, n, x, z }, threadSnatch { id, x, z, out }, tangle { id (the body), n, x, z }, threadSling { id, n, x, z, dx, dz, mown (by the whirl) },
 // threadEnd { id, n, flung, x, z }, threadUp (she is on her feet again), threadWalk (all her young are down: she walks), threadGone (shot down on her thread).
 import { DT } from '../../data/constants.js';
 import { dist2, nearestOnRoute, sampleRoute, position } from '../world.js';
@@ -88,28 +88,67 @@ function loose(c, g) {
 const FLING = 0.45;
 
 // ---- the throw ----
-function letFly(c, g) {
-  const { row, e } = g, v = row.v;
-  // The way she flies now; at a near standstill the way he ran.
-  if (v > 2) { g.ux = g.vx / v; g.uz = g.vz / v; }
-  row.state = 'sling'; row.t = 0;
-  g.run = 0; g.flung = new Set();
-  loose(c, g);
-  c.emit('threadSling', { id: e.id, n: row.hits, x: row.mx, z: row.mz, dx: g.ux, dz: g.uz });
-}
-function fly(c, g, R) {
-  const { row, e } = g, v = R.sling.v * DT;
-  row.mx += g.ux * v; row.mz += g.uz * v; row.v = R.sling.v;
-  g.run += v;
-  for (const o of c.grid.near(row.mx, row.mz, R.sling.r, [])) {
-    if (!meets(o, e) || g.flung.has(o.id)) continue;
+// Whoever her round or her flight meets at (x, z), once a throw.
+function mow(c, g, R, x, z, r) {
+  for (const o of c.grid.near(x, z, r, [])) {
+    if (!meets(o, g.e) || g.flung.has(o.id) || o.trick === 'strung') continue;
     if (o.dusty) settle(c, o, 'silk');
     g.flung.add(o.id);
     const m = c.mob.get(o);
     if (!o.boss) pays(c, m, 1);
-    blow(c, o, o.boss ? R.sling.boss : o.elite ? R.sling.share / 2 : R.sling.share, row.mx, row.mz);
+    blow(c, o, o.boss ? R.sling.boss : o.elite ? R.sling.share / 2 : R.sling.share, x, z);
     if (o.hp > 0) down(c, o, m, 1);
   }
+}
+// The way she is going (at a near standstill the way he ran), turned to the side where most of them stand in her way.
+function aimed(c, g, R) {
+  const { row, e } = g, h = c.s.hero, v = row.v;
+  if (v > 2) { g.ux = g.vx / v; g.uz = g.vz / v; }
+  const at = Math.atan2(g.ux, g.uz), near = c.grid.near(h.x, h.z, R.sling.run + 2, []).filter(o => meets(o, e) && o.trick !== 'strung');
+  let best = at, top = -1;
+  for (const turn of [0, 15, -15, 30, -30, 45, -45, 60, -60]) if (Math.abs(turn) <= R.sling.aim) {
+    const a = at + turn * Math.PI / 180, x = Math.sin(a), z = Math.cos(a);
+    let n = 0;
+    for (const o of near) { const dx = o.x - h.x, dz = o.z - h.z, on = dx * x + dz * z; if (on > 0 && Math.abs(dx * z - dz * x) < R.sling.r) n++; }
+    if (n > top) { top = n; best = a; }
+  }
+  g.ux = Math.sin(best); g.uz = Math.cos(best);
+}
+// He stops: the hammer thrower's turn. She leaves the rope where her way is the one she flies, and so the round is as long as it has to be (half a turn more or less).
+function whirl(c, g, R) {
+  const { row, e } = g, h = c.s.hero, TURN = 2 * Math.PI;
+  aimed(c, g, R);
+  const from = Math.atan2(row.mx - h.x, row.mz - h.z);
+  let way = 1, all = Infinity;
+  for (const s of [1, -1]) {
+    const end = Math.atan2(-s * g.uz, s * g.ux), turn = ((end - from) * s % TURN + TURN) % TURN, full = turn < Math.PI ? turn + TURN : turn;
+    if (Math.abs(full - TURN) < Math.abs(all - TURN) - 1e-9) { all = full; way = s; }
+  }
+  Object.assign(g, { from, way, all, flung: new Set(), run: 0 });
+  row.state = 'whirl'; row.t = 0; row.left = 0;
+  c.emit('threadWhirl', { id: e.id, n: row.hits, x: h.x, z: h.z });
+}
+function round(c, g, R) {
+  const { row } = g, h = c.s.hero, k = Math.min(1, row.t / R.whirl.time), a = g.from + g.way * g.all * k, L = R.drag.rope;
+  row.x = h.x; row.z = h.z;
+  row.mx = h.x + L * Math.sin(a); row.mz = h.z + L * Math.cos(a); row.v = g.all * L / R.whirl.time;
+  trail(row, g);
+  // (The rope mows too: her end of it and its middle.)
+  mow(c, g, R, row.mx, row.mz, R.whirl.r);
+  mow(c, g, R, h.x + 0.45 * L * Math.sin(a), h.z + 0.45 * L * Math.cos(a), R.whirl.r);
+  if (k >= 1) letFly(c, g);
+}
+function letFly(c, g) {
+  const { row, e } = g;
+  row.state = 'sling'; row.t = 0;
+  loose(c, g);
+  c.emit('threadSling', { id: e.id, n: row.hits, x: row.mx, z: row.mz, dx: g.ux, dz: g.uz, mown: g.flung.size });
+}
+function fly(c, g, R) {
+  const { row } = g, v = R.sling.v * DT;
+  row.mx += g.ux * v; row.mz += g.uz * v; row.v = R.sling.v;
+  g.run += v;
+  mow(c, g, R, row.mx, row.mz, R.sling.r);
   if (g.run >= R.sling.run) land(c, g, R);
 }
 function land(c, g, R) {
@@ -120,6 +159,7 @@ function land(c, g, R) {
   position(e, m.route, m);
   // (She lies where she fell and crawls back to her road once she is up.)
   m.w.ox = row.mx - e.x; m.w.oz = row.mz - e.z;
+  e.x = row.mx; e.z = row.mz;
   row.state = 'walk';
   m.w.off = false;
   e.trick = 'dizzy';
@@ -159,7 +199,16 @@ function hang(c, g, R) {
     row.out++;
     c.emit('spiderling', { id: e.id, n: row.out, x: row.x, z: row.z });
   }
-  if (row.out >= R.young && row.t > g.next + 0.5) walks(c, g);
+  if (row.out < R.young) return;
+  // All of them are down. She waits for the crowd, lets it by, and comes after it.
+  const since = row.t - g.next;
+  if (since % 0.1 < DT) {
+    let n = 0;
+    for (const o of c.grid.near(row.x, row.z, 4, [])) if (o.hp > 0 && isSmall(o) && o.type !== 'spiderling') n++;
+    g.most = Math.max(g.most, n);
+    if (!row.fidget && since > 0.5 && (since >= R.linger - R.fidget && (n < R.crowd || since >= R.linger + 4) || g.most >= R.crowd && n < g.most * 0.3)) { row.fidget = true; g.goes = row.t + R.fidget; }
+  }
+  if (row.fidget && row.t >= g.goes) walks(c, g);
 }
 function drag(c, g, R) {
   const { row } = g, h = c.s.hero;
@@ -169,8 +218,8 @@ function drag(c, g, R) {
   tangle(c, g, R);
   if (h.speed > 1) { g.ux = Math.sin(h.yaw); g.uz = Math.cos(h.yaw); }
   g.still = h.speed < 0.8 ? g.still + DT : 0;
-  // He stops dead, the silk is used up or the rope gives: she flies on the way she was going.
-  if (g.still > 0.1 && row.t > 0.4 || !row.left || g.hit.size >= R.drag.most) letFly(c, g);
+  // He stops dead, the silk is used up or the rope gives: round him she goes and away.
+  if (g.still > 0.1 && row.t > 0.4 || !row.left || g.hit.size >= R.drag.most) whirl(c, g, R);
 }
 
 // What all her young weigh together: a share of what the files of this wave weigh, as a horde does (sim/dust.js weigh), so that they are as much of a danger in stage 18 as in stage 4.
@@ -186,16 +235,16 @@ function brood(c, e, R) {
 }
 // ---- the young and their mother ----
 // She was snatched, or lies on her back: every one of them that is out runs back to her.
-const lost = g => g && g.e.hp > 0 && (g.row.state === 'drag' || g.row.state === 'sling' || g.e.trick === 'dizzy');
+const lost = g => g && g.e.hp > 0 && (g.row.state === 'drag' || g.row.state === 'whirl' || g.row.state === 'sling' || g.e.trick === 'dizzy');
 const motherAt = (c, g, m) => g.row.state === 'walk' ? g.e.d : nearestOnRoute(m.route, g.row.mx, g.row.mz).at;
 
 export const spider = {
   born(c, e, m) {
     if (e.type !== 'spider') { m.w = { slide: 0 }; return; }
     const R = rule(c, 'spider'), L = m.route.length, at = Math.max(4, Math.min(R.at * L, L - R.door)), o = sampleRoute(m.route, at, {});
-    const row = { id: e.id, pathId: e.pathId, d: at, x: o.x, z: o.z, yaw: o.yaw, state: 'warn', t: 0, out: 0, of: R.young, hits: 0, strung: 0, left: 0, mx: o.x, mz: o.z, v: 0, y: R.high + 6 };
+    const row = { id: e.id, pathId: e.pathId, d: at, x: o.x, z: o.z, yaw: o.yaw, state: 'warn', t: 0, out: 0, of: R.young, fidget: false, hits: 0, strung: 0, left: 0, mx: o.x, mz: o.z, v: 0, y: R.high + 6 };
     rows(c, 'spider').push(row);
-    m.w = { g: { row, e, m, next: 0.6, hit: new Set(), string: [], trail: [], vx: 0, vz: 0, ux: 0, uz: 1 }, off: true, take: 0, ox: 0, oz: 0 };
+    m.w = { g: { row, e, m, next: 0.6, hit: new Set(), string: [], trail: [], vx: 0, vz: 0, ux: 0, uz: 1, most: 0, goes: 0 }, off: true, take: 0, ox: 0, oz: 0 };
     e.d = at; e.hidden = true; e.flying = true; e.trick = 'thread';
     c.emit('threadWarn', { id: e.id, x: o.x, z: o.z, pathId: e.pathId });
   },
@@ -210,6 +259,7 @@ export const spider = {
         else if (row.t > R.warn) row.y = R.high + 6 * (1 - (row.t - R.warn) / R.fall);
       } else if (row.state === 'hang') hang(c, g, R);
       else if (row.state === 'drag') drag(c, g, R);
+      else if (row.state === 'whirl') round(c, g, R);
       else fly(c, g, R);
     }
   },
@@ -235,8 +285,8 @@ export const spider = {
     if (!w) return;
     if (g) {
       if (!w.off) {
-        // Back to her road, once she has come round.
-        if (w.ox || w.oz) { e.x += w.ox; e.z += w.oz; if (e.trick !== 'dizzy') { const k = Math.max(0, 1 - DT * 4 / Math.sqrt(w.ox * w.ox + w.oz * w.oz)); w.ox *= k; w.oz *= k; } }
+        // (Nobody walks a dizzy body, so its place is the last tick's: first its road, then what it lies beside it.) Back to her road, once she has come round.
+        if (w.ox || w.oz) { position(e, m.route, m); e.x += w.ox; e.z += w.oz; if (e.trick !== 'dizzy') { const k = Math.max(0, 1 - DT * 4 / Math.sqrt(w.ox * w.ox + w.oz * w.oz)); w.ox *= k; w.oz *= k; } }
         return;
       }
       const r = g.row, hung = r.state === 'hang' || r.state === 'warn';

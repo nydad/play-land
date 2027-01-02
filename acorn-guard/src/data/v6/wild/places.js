@@ -40,7 +40,7 @@ const T = {
 
 const winter = {
   1: { 5: row(['ball'], T.ball, 0.6, [ball('N', 14)]) },
-  2: { 3: row(['spider'], T.thread, 0.65, [thread('E', 13), heavy(ants('E', 90, 15), 0.75)]), 5: row(['plank'], T.plank, 0.75, [planks('N', 14)]) },
+  2: { 3: row(['spider'], T.thread, 0.65, [thread('E', 13), heavy(ants('E', 90, 15), 0.6)]), 5: row(['plank'], T.plank, 0.75, [planks('N', 14)]) },
   // (Wave 2 shows the tree with a file of crows, wave 5 fills it with a mass.)
   3: { spots: [{ thing: 'tree', path: 'W', d: 23, waves: [2, 5] }], 3: row(['ball'], T.ball, 0.65, [ball('E', 14)]), 5: row(['tree'], T.tree, 0.65, [crows('W', 45, 15)]) },
   4: { 3: row(['spider'], T.again, 0.9, [thread('N', 11), ants('N', 110, 13)]) },

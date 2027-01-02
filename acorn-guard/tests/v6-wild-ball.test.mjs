@@ -71,10 +71,21 @@ test('호박 멘 개미 떼: a plain kick goes the way he ran, hits so many and 
 test('호박 멘 개미 떼: kicked while it wobbles it goes through all of them, crew and all', () => {
   const at = marching();
   topple(at); wobble(at);
-  const n = at.crowd().length, seen = [...run(at, 2), ...until(at.sim, 5, () => at.b.state !== 'roll', () => away(at.s))];
+  const all = at.crowd(), n = all.length, seen = [...run(at, 2), ...until(at.sim, 5, () => at.b.state !== 'roll', () => away(at.s))], left = all.filter(e => e.hp > 0).length;
   assert.equal(of(seen, 'ballKick')[0].great, true);
   assert.ok(of(seen, 'ballStop')[0].n > R.roll.most, 'more than a plain one can: ' + of(seen, 'ballStop')[0].n);
-  assert.ok(at.crowd().length < n * 0.45, `${at.crowd().length} of ${n} are left`);
+  assert.ok(left < n * 0.45, `${left} of ${n} are left`);
+});
+
+test('호박 멘 개미 떼: kicked against the burrow it comes back out of it', () => {
+  const at = marching(); topple(at);
+  for (const e of at.crowd()) e.hp = 0;
+  const seen = [...run(at, 2.4)];
+  assert.equal(at.b.state, 'roll');
+  // (The road before it is short: 27 m and a great one.)
+  seen.push(...until(at.sim, 6, () => at.b.state !== 'roll', () => away(at.s)));
+  while (at.s.wild.ball.length && at.b.d > 3 && at.b.kicks < R.kicks) { seen.push(...run(at, 2.4), ...until(at.sim, 6, () => at.b.state !== 'roll', () => away(at.s))); }
+  assert.equal(of(seen, 'ballBounce').length, 1); assert.ok(at.b.d > 2, 'and it lies on the road: ' + at.b.d);
 });
 
 test('호박 멘 개미 떼: a hair before the ring is shut is the great one too, and it shakes acorns out of it', () => {

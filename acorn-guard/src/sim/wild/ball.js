@@ -4,7 +4,7 @@
 //   rolled (metres, for its turning), v (signed m/s along the road), kicks, hits (bodies this roll), great, lift 0..1 (how far they have their hands under it), held (he
 //   stands in their way) }.
 // trick: 'carry' (a carrier), 'bowled' (the ball went over it and it lives), null. Events: ballDrop { id, skin, x, z, by: 'crew'|'topple'|'pot'|'log' }, ballLift { id, x, z, time }
-// (it wobbles: the great kick's moment), ballUp { id, x, z }, ballKick { id, skin, great, up, x, z }, ballBounce { id, x, z } (off his own door), ballStop { id, n, great, prize (acorns shaken
+// (it wobbles: the great kick's moment), ballUp { id, x, z }, ballKick { id, skin, great, up, x, z }, ballBounce { id, x, z } (off his own door, or the burrow), ballStop { id, n, great, prize (acorns shaken
 //   out of it by a great one that went through more than a plain one can), x, z }, ballBurst { id, skin, x, z }, ballRam { id, skin, x, z, time } (the door stands open so long), ballRot { id, x, z } (nobody came back for it).
 import { strengthOf } from '../../data/campaigns.js';
 import { DT } from '../../data/constants.js';
@@ -82,14 +82,20 @@ function roll(c, g) {
     g.struck.clear();
     c.emit('ballBounce', { id: row.id, x: row.x, z: row.z });
   }
-  put(g, Math.max(0.5, to));
+  // (Off the burrow's rim as well, back into them.)
+  if (to <= 0.5 && row.v < 0) {
+    to = 0.5; row.v = -row.v;
+    g.left = Math.min(R.back.run, Math.max(g.left, R.back.near));
+    c.emit('ballBounce', { id: row.id, x: row.x, z: row.z });
+  }
+  put(g, to);
   // (One after another, the nearest first: a packed crowd goes over like a drum roll and not like a light switch.)
   const met = c.grid.near(row.x, row.z, K.hit * row.r / R.r, []).filter(e => e.hp > 0 && !e.flying && !e.airborne && !e.slick && !g.struck.has(e.id) && (!e.hidden || e.dusty));
   met.sort((a, b) => dist2(a, row) - dist2(b, row) || a.id - b.id).length = Math.min(met.length, K.tick, K.most - g.struck.size);
   for (const e of met) strike(c, g, e, K);
   // (So many bodies stop it: a plain kick gets stuck half way through the crowd, a great one goes out at its other end.)
   if (g.struck.size >= K.most) g.left = Math.min(g.left, R.stuck);
-  if (g.left > 1e-6 && g.d > 0.5) return;
+  if (g.left > 1e-6) return;
   const prize = row.great && row.hits > R.roll.most ? drop(c, row.x, row.z, R.prize.base + R.prize.stage * c.s.chapter, 0) : 0;
   c.emit('ballStop', { id: row.id, n: row.hits, great: row.great, x: row.x, z: row.z, ...(prize && { prize }) });
   if (row.kicks >= R.kicks) burst(c, g); else lies(g);

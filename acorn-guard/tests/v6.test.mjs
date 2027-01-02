@@ -156,3 +156,20 @@ test('6.0.0 the shipped tables are well formed', () => {
   assert.ok(V6.match.floor <= 1 && V6.match.cap >= 1);
   assert.equal(new Set(V6.cards.map(c => c.id)).size, V6.cards.length);
 });
+
+test('6.1.0 a save of an older build, written on other waves, is fitted to the ones of today and not refused', () => {
+  const sim = createSim({ seed: 3, holdIntro: false }), fresh = () => JSON.parse(JSON.stringify(sim.save())), need = sim.state.hero.xpNext;
+  for (let i = 0; i < 80 && !sim.save().checkpoints.wave; i++) { sim.step(0.5); sim.drainEvents(); }
+  const points = save => [save.checkpoints.wave, save.checkpoints.chapter].filter(Boolean);
+  // A level asked more on those waves; the named champions stood in groups that are gone.
+  const more = fresh(); for (const p of points(more)) { p.hero.xp = need + 3; p.wave.nextChampions = [[40, 0]]; }
+  const on = createSim({ save: more });
+  assert.equal(on.state.hero.level, 1); assert.equal(on.state.hero.xp, need - 1);
+  for (let i = 0; i < 20; i++) on.step(0.1);
+  assert.doesNotThrow(() => createSim({ save: JSON.parse(JSON.stringify(on.save())) }));
+  // Nonsense is still nonsense, and a run of the old rules, whose waves do not change, is judged as before.
+  const mad = fresh(); for (const p of points(mad)) p.hero.xp = need * 9;
+  assert.throws(() => createSim({ save: mad }), /badSave/);
+  const old = JSON.parse(JSON.stringify(createSim({ seed: 3, v6: false }).save())); for (const p of points(old)) p.hero.xp = 1e6;
+  assert.throws(() => createSim({ save: old }), /badSave/);
+});

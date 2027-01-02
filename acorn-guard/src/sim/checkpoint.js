@@ -159,6 +159,52 @@ export function boardWaveOf(c,cp) {
   }
   return 0;
 }
+// A wave's first global index, as the run counts them.
+const firstIndex=(c,cp)=>cp.mode==='endless'?ENDLESS.offset+1:1+c.data.WAVES.slice(0,cp.chapter-1).reduce((n,ch)=>n+ch.length,0);
+function championPlan(c,cp,first) {
+  const w=cp.wave, spring=!!c.rules?.deal;
+  // The champion plan (D6): at most maxChamps distinct, eligible spawn slots of the next story wave.
+  // undefined means not planned yet (a hand-made practice checkpoint); it is planned at the next preview.
+  if (w.nextChampions!==undefined) {
+    need(Array.isArray(w.nextChampions) && w.nextChampions.length<=WAVE.maxChamps);
+    if (w.nextChampions.length) {
+      const authored=cp.mode==='story' && w.next!==null ? c.data.WAVES[cp.chapter-1][w.next-first] : null;
+      need(championWave(c,w.next,authored,cp.mode,cp.chapter));
+      // 3.3.0 길 섞기: the wave is read as it will be played (the saved run's seed: c.s.run is only replaced after validation), so its surge lane and
+      // the file counts that follow are the shuffled layout's. A plan made by an older build names slots of the authored layout: a slot is valid
+      // in either, and the spawner leaves out a slot the played layout has no body for.
+      const shuffled=shuffledWave(c,authored,{mode:cp.mode,chapter:cp.chapter,seed:c.validatingSeed??c.s.run?.seed,index:w.next,local:w.next-first});
+      // 3.8.0 봄숲: and on 2부's dealt heads (waves.js waveSpec), with the save's own seed (4.0.0: the heads of that wave's board).
+      const at=w.next-first+1, wave=spring ? springGroups(c,cp.chapter,shuffled,at) : shuffled, written=spring ? springGroups(c,cp.chapter,authored,at) : authored;
+      const seen=new Set();
+      for (const slot of w.nextChampions) {
+        need(Array.isArray(slot) && slot.length===2 && whole(slot[0]) && whole(slot[1]) && slot[0]<wave.groups.length);
+        const g=wave.groups[slot[0]], key=slot.join(':');
+        const bodies=(spec)=>groupCount(c,spec.groups[slot[0]],w.nextMod,cp.chapter,w.nextMod==='surge'?surgeLane(c,w.next,spec.groups,c.validatingSeed):null);
+        need(championEligible(g) && slot[1]<Math.max(bodies(wave),bodies(written)) && !seen.has(key));
+        seen.add(key);
+      }
+    }
+  }
+}
+// What a checkpoint may hold of each crate's rain: crateMaxPurse of its stage, and of the one before while the stage opens.
+function rainPurse(c,cp) {
+  const w=cp.wave, purse=crateMaxPurse(c,w.latest,cp.chapter);
+  // A rain earned in the previous chapter's last wave can still be falling when the next chapter opens
+  // (it pauses on the clear card and lasts CRATE.rainTime s), so an opening allows that chapter's purse too.
+  return cp.mode==='story' && cp.cleared===undefined && w.latestIndex===-1 && cp.chapter>1 ? Math.max(purse,crateMaxPurse(c,w.latest,cp.chapter-1)) : purse;
+}
+// 6.1.0: an update may change the waves of the new rules (data/v6), and three things a save holds were measured on the waves it was written with: the
+// experience a level asks, the champions named for the next wave, and the rain of a crate. A save of an older build is fitted to today's waves before it is judged,
+// instead of being refused: the hero stands one point short of his next level, the plan is made anew at the next preview, and the rain is at most today's purse.
+function fitToWaves(c,cp) {
+  const next=xpNext(c,cp.hero.level), fit={...cp,wave:{...cp.wave}};
+  if (cp.hero.xp>=next && cp.hero.xp<next*2) fit.hero={...cp.hero,xp:next-1};
+  try { championPlan(c,cp,firstIndex(c,cp)); } catch { delete fit.wave.nextChampions; }
+  const purse=rainPurse(c,cp);
+  if (cp.rain && cp.rain.remaining>purse && cp.rain.remaining<=purse*2) fit.rain={...cp.rain,remaining:purse};
+  return fit;
+}
 function validateCheckpoint(c,cp,sites) {
   need(cp && (cp.mode==='story'||cp.mode==='endless') && whole(cp.chapter,1) && cp.chapter<=c.data.CHAPTERS.length);
   // 3.8.0 봄숲: a 2부 checkpoint is a story stage this version contains (readSave sorted a newer one out), on the board its seed deals. 4.0.0: on
@@ -189,8 +235,7 @@ function validateCheckpoint(c,cp,sites) {
   need(cp.slotPity===undefined || (cp.slotPity && typeof cp.slotPity==='object' && whole(cp.slotPity.jackpotIn) && cp.slotPity.jackpotIn<=SLOT.firstJackpotBy));
   need(num(cp.feverGrace) && cp.feverGrace<=FEVER.grace);
   need(validEndlessWave(cp.endless.wave) && whole(cp.perks.rerolls) && cp.perks.rerolls<=1 && whole(cp.perks.pending));
-  const first=cp.mode==='endless'?ENDLESS.offset+1:1+c.data.WAVES.slice(0,cp.chapter-1).reduce((n,ch)=>n+ch.length,0);
-  const w=cp.wave;
+  const first=firstIndex(c,cp), w=cp.wave;
   // 3.8.0: the late mods by the stage's strength (c.rules.strength: 2부 stage 3 plays 1부 stage 4's windows).
   for (const mod of [w.mod,w.nextMod]) need(mod===null || ((c.rules ? strengthAt(c.rules,cp.chapter) : cp.chapter)>=WAVE.surgeFrom ? WAVE.lateMods : WAVE.mods).includes(mod));
   need(!(w.mod && w.nextMod) && !(w.next===null && w.nextMod));
@@ -212,35 +257,8 @@ function validateCheckpoint(c,cp,sites) {
   const counting=w.next!==null && w.latestIndex>=0;
   const countdown=counting ? countdownBefore(c,cp.chapter,w.next,cp.mode) : 0, breather=counting ? breatherBefore(c,cp.chapter,w.next,cp.mode) : 0;
   need(num(cp.skippedCountdown) && cp.skippedCountdown<=Math.max(0,countdown-breather-WAVE.autoNext));
-  // A rain earned in the previous chapter's last wave can still be falling when the next chapter opens
-  // (it pauses on the clear card and lasts CRATE.rainTime s), so an opening allows that chapter's purse too.
-  let purse=crateMaxPurse(c,w.latest,cp.chapter);
-  if (cp.mode==='story' && cp.cleared===undefined && w.latestIndex===-1 && cp.chapter>1)
-    purse=Math.max(purse,crateMaxPurse(c,w.latest,cp.chapter-1));
-  need(validRain(cp.rain,purse));
-  // The champion plan (D6): at most maxChamps distinct, eligible spawn slots of the next story wave.
-  // undefined means not planned yet (a hand-made practice checkpoint); it is planned at the next preview.
-  if (w.nextChampions!==undefined) {
-    need(Array.isArray(w.nextChampions) && w.nextChampions.length<=WAVE.maxChamps);
-    if (w.nextChampions.length) {
-      const authored=cp.mode==='story' && w.next!==null ? c.data.WAVES[cp.chapter-1][w.next-first] : null;
-      need(championWave(c,w.next,authored,cp.mode,cp.chapter));
-      // 3.3.0 길 섞기: the wave is read as it will be played (the saved run's seed: c.s.run is only replaced after validation), so its surge lane and
-      // the file counts that follow are the shuffled layout's. A plan made by an older build names slots of the authored layout: a slot is valid
-      // in either, and the spawner leaves out a slot the played layout has no body for.
-      const shuffled=shuffledWave(c,authored,{mode:cp.mode,chapter:cp.chapter,seed:c.validatingSeed??c.s.run?.seed,index:w.next,local:w.next-first});
-      // 3.8.0 봄숲: and on 2부's dealt heads (waves.js waveSpec), with the save's own seed (4.0.0: the heads of that wave's board).
-      const at=w.next-first+1, wave=spring ? springGroups(c,cp.chapter,shuffled,at) : shuffled, written=spring ? springGroups(c,cp.chapter,authored,at) : authored;
-      const seen=new Set();
-      for (const slot of w.nextChampions) {
-        need(Array.isArray(slot) && slot.length===2 && whole(slot[0]) && whole(slot[1]) && slot[0]<wave.groups.length);
-        const g=wave.groups[slot[0]], key=slot.join(':');
-        const bodies=(spec)=>groupCount(c,spec.groups[slot[0]],w.nextMod,cp.chapter,w.nextMod==='surge'?surgeLane(c,w.next,spec.groups,c.validatingSeed):null);
-        need(championEligible(g) && slot[1]<Math.max(bodies(wave),bodies(written)) && !seen.has(key));
-        seen.add(key);
-      }
-    }
-  }
+  need(validRain(cp.rain,rainPurse(c,cp)));
+  championPlan(c,cp,first);
   if (cp.buildLeft!==undefined) need(cp.waveStart===null && w.next===first && num(cp.buildLeft) && cp.buildLeft<=buildTime);
   if (cp.waveStart===null) {
     if (cp.countdownLeft===undefined) need(cp.skippedCountdown===0);
@@ -432,7 +450,7 @@ export function readSave(c,save) {
     }
     need(typeof r.seenElite==='boolean');
     need(r.platedSeen===undefined || r.platedSeen===true);
-    const cp=save.checkpoints;
+    let cp=save.checkpoints;
     need(cp && (cp.wave||cp.chapter));
     // 3.8.0 봄숲 (data/campaigns.js): a run of 2부 says so (run.campaign), and plays on the board of its seed (createSim chose it). A 2부 save past
     // the stages this version contains is a later update's (newerSave: game/save.js keeps it and the title waits with it). run.waitFor: the
@@ -450,6 +468,7 @@ export function readSave(c,save) {
       need(r.waitFor===undefined || points.every(p=>p.cleared===r.waitFor-1));
     } else need(r.waitFor===undefined);
     c.validatingSeed=r.seed; c.validatingBest=r.endlessBest;
+    if (r.v6) cp={wave:cp.wave && fitToWaves(c,cp.wave),chapter:cp.chapter && fitToWaves(c,cp.chapter)};
     for (const value of [cp.wave,cp.chapter]) if (value!==null) validateCheckpoint(c,value,sites);
     if (cp.chapter && cp.wave) need(cp.chapter.mode===cp.wave.mode && cp.chapter.chapter===cp.wave.chapter && cp.chapter.cleared===cp.wave.cleared);
     const checkpoints=clone(cp), run=clone(r);

@@ -58,6 +58,11 @@ test('6.0.0 새 것들: the places', () => {
       }
     }
   }
+  // A thing that ships alone is met again and again: each of the herds has its own waves, whatever else is off.
+  for (const camp of ['winter', 'spring']) {
+    const mine = rowsOf(camp).filter(r => r.needs.every(k => k === 'ball' || k === 'plank')).map(r => r.stage).sort((a, b) => a - b), last = base(camp).WAVES.length;
+    for (let i = 0; i <= mine.length; i++) assert.ok((mine[i] ?? last) - (mine[i - 1] ?? 1) <= 4, `${camp}: no herd with a trick between ${mine[i - 1]} and ${mine[i]}`);
+  }
   for (const r of PLACED) {
     const name = `${r.camp} ${r.stage}-${r.wave}`, stage = tablesOf(ALL, r.camp, base(r.camp)).WAVES[r.stage - 1][r.wave - 1], before = tablesOf(OFF, r.camp, base(r.camp)).WAVES[r.stage - 1][r.wave - 1];
     assert.ok(r.needs.length && r.needs.every(k => THINGS.includes(k)), name);

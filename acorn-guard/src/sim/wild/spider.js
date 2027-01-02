@@ -236,7 +236,7 @@ export const spider = {
     if (g) {
       if (!w.off) {
         // Back to her road, once she has come round.
-        if (w.ox || w.oz) { e.x += w.ox; e.z += w.oz; if (e.trick !== 'dizzy') { const k = Math.max(0, 1 - DT * 4); w.ox = Math.abs(w.ox) < 0.02 ? 0 : w.ox * k; w.oz = Math.abs(w.oz) < 0.02 ? 0 : w.oz * k; } }
+        if (w.ox || w.oz) { e.x += w.ox; e.z += w.oz; if (e.trick !== 'dizzy') { const k = Math.max(0, 1 - DT * 4 / Math.sqrt(w.ox * w.ox + w.oz * w.oz)); w.ox *= k; w.oz *= k; } }
         return;
       }
       const r = g.row, hung = r.state === 'hang' || r.state === 'warn';

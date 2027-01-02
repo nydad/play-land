@@ -16,7 +16,7 @@ function hung({ ants = 0, rule = {}, tables = {}, wait = 0.2 } = {}) {
 // He runs from `from` metres before the thread through it and on, along the road; gather: every ant stands round the thread first.
 function pull(at, { from = -3, gather = false, seconds = 1.2 } = {}) {
   const { sim, s, route, r } = at, p = sampleRoute(route, r.d + from, {}), yaw = Math.atan2(r.x - p.x, r.z - p.z);
-  if (gather) for (const e of s.enemies) if (e.type === 'ant') e.d = r.d + 1.5 + (e.id % 30) * 0.12;
+  if (gather) for (const e of s.enemies) if (e.type === 'ant') e.d = r.d + 0.1 + (e.id % 30) * 0.1;
   s.hero.x = p.x; s.hero.z = p.z;
   sim.setMove(Math.sin(yaw), Math.cos(yaw));
   return until(sim, seconds);
@@ -66,8 +66,8 @@ test('6.0.0 왕거미: dragged, she keeps within her rope, tangles whom she meet
 });
 
 test('6.0.0 왕거미: he stops, and she flies on the way she was going; nobody let go lies nearer to the door than before', () => {
-  const at = hung({ ants: 60, wait: 2 }), { sim, s, route } = at;
-  const seen = pull(at, { gather: true, seconds: 0.9 }), had = new Map(s.enemies.filter(e => e.trick === 'strung' && e.type === 'ant').map(e => [e.id, e.d]));
+  const at = hung({ ants: 60, wait: 2, rule: { drag: { ...R.drag, string: 40 } } }), { sim, s, route } = at;
+  const seen = pull(at, { gather: true, seconds: 1.1 }), had = new Map(s.enemies.filter(e => e.trick === 'strung' && e.type === 'ant').map(e => [e.id, e.d]));
   assert.ok(had.size > 0);
   sim.setMove(0, 0);
   const more = until(sim, 0.9), sling = more.find(e => e.type === 'threadSling'), end = more.find(e => e.type === 'threadEnd');
@@ -77,9 +77,10 @@ test('6.0.0 왕거미: he stops, and she flies on the way she was going; nobody 
   for (const e of s.enemies) if (had.has(e.id)) assert.ok(e.d <= had.get(e.id) + 1e-6);
   // She lies dizzy, a walker again, and no nearer to the door than where she hung.
   const she = s.enemies.find(e => e.type === 'spider');
-  if (she) { assert.equal(she.flying, false); assert.ok(she.d <= at.r.d + 1e-6); assert.ok(nearestOnRoute(route, she.x, she.z).dist < 8); }
-  until(sim, 4);
+  if (she) { assert.equal(she.flying, false); assert.ok(she.d <= at.r.d + 1e-6); }
+  until(sim, 6);
   assert.ok(s.enemies.every(e => e.trick !== 'strung' && e.trick !== 'fling'));
+  if (she && she.hp > 0) assert.ok(nearestOnRoute(route, she.x, she.z).dist < 0.7, 'back on her road');
 });
 
 test('6.0.0 왕거미: the rope gives after its time, and she flies on then too', () => {

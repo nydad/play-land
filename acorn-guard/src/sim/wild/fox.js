@@ -1,203 +1,145 @@
-// 6.0.0 흉내쟁이 여우: a tower too many, with a tail; it shoots whatever is nearest (data/v6/wild/fox.js; ANIMALS.md section 4). The species is mimicFox.
-// Row (s.wild.fox): { id, pathId, x, z, yaw, state 'road'|'hop'|'fake'|'dizzy', t, left 1..0 (until it is bored), copy: { type, level, branch, stars, id } (the tower it copies),
-//   shots, shot: { x, z, t, tower }, hit (animals it has shot) }. trick: 'fake', 'dizzy', 'run', null.
-// Events: foxFake { id, x, z, copy, level }, foxShot { id, type, tower (true: at one of his), x, z, fx, fz }, foxOut { id, why: 'pop'|'bored', x, z, hit }.
-// The body below is the lead's first rough one: its rules and numbers are proven (tools/wild/run.mjs), its form is not. Whoever owns the thing rewrites it.
+// 6.0.0 흉내쟁이 여우: a tower too many, with a tail; it throws tufts of its own fur at whatever is nearest (data/v6/wild/fox.js; ANIMALS.md section 4). The species is mimicFox.
+// Row (s.wild.fox): { id, pathId, x, z, yaw (its road's heading there), side (1 or -1: on which side of it), state 'road'|'hop'|'fake'|'dizzy', t, left 1..0 (until it is bored),
+//   next (s to its next shot), aim { x, z } or null (whom it looks at), copy: { type, level, branch, stars, id } (the tower it copies), shots, hit (animals it has shot) }.
+// trick: 'hop', 'fake', 'dizzy', 'run', null.
+// Events: foxFake { id, x, z, copy, level }, foxShot { id, copy (the kind it copies), tower (true: at one of his), towerId, n (animals hit), x, z, fx, fz },
+//   foxOut { id, why: 'pop' (he ran into it)|'hit' (a blow of the forest's)|'bored', x, z, hit, shots }.
 import { DT } from '../../data/constants.js';
 import { dist2, nearestOnRoute, position, sampleRoute } from '../world.js';
-import { payload, hit } from '../combat.js';
-import { T, blow, down, isSmall } from './common.js';
+import { T, blow, down, isSmall, pays } from './common.js';
 import { rows, rule } from './index.js';
+
 const FIGHT = new Set(['cannon', 'sling', 'shroom', 'hive', 'dandelion', 'mirror', 'trap', 'fountain']);
+const leave = (c, row) => { const list = c.s.wild.fox, i = list.indexOf(row); if (i >= 0) list.splice(i, 1); };
+// Beside its road, at the metre where most of his towers stand near: off every road, every site and every pad. null: no such place, and it runs on for the door.
 function seat(c, route) {
-  const R = rule(c, 'fox');
-  let best = null,
-    top = -1;
-  for (let d = R.from * route.length; d <= R.to * route.length; d += 1)
-    for (const s of [1, -1]) {
-      const o = sampleRoute(route, d, {}),
-        x = o.x + s * R.side * Math.cos(o.yaw),
-        z = o.z - s * R.side * Math.sin(o.yaw);
-      let ok = true;
-      for (const p of c.s.plots) if ((p.x - x) ** 2 + (p.z - z) ** 2 < R.site ** 2 || (p.padX - x) ** 2 + (p.padZ - z) ** 2 < 1) ok = false;
-      for (const id of c.s.openPaths) {
-        const r = c.paths.get(id);
-        if (!r.air && nearestOnRoute(r, x, z).dist < 1.5) ok = false;
-      }
-      if (!ok) continue;
-      let n = 0;
-      for (const t of c.s.towers) {
-        const q = dist2(t, { x, z });
-        if (q < 36) n += 6 - Math.sqrt(q);
-      }
-      if (n > top) {
-        top = n;
-        best = { d, x, z, yaw: o.yaw };
-      }
-    }
+  const R = rule(c, 'fox'), roads = c.s.openPaths.map(id => c.paths.get(id)).filter(r => r && !r.air);
+  let best = null, top = -1;
+  for (let d = R.from * route.length; d <= R.to * route.length; d += 1) for (const side of [1, -1]) {
+    const o = sampleRoute(route, d, {}), x = o.x + side * R.side * Math.cos(o.yaw), z = o.z - side * R.side * Math.sin(o.yaw);
+    if (!c.s.plots.every(p => (p.x - x) ** 2 + (p.z - z) ** 2 >= R.site ** 2 && (p.padX === undefined || (p.padX - x) ** 2 + (p.padZ - z) ** 2 >= 1))) continue;
+    if (!roads.every(r => nearestOnRoute(r, x, z).dist >= R.road)) continue;
+    let n = 0;
+    for (const t of c.s.towers) { const q = Math.sqrt((t.x - x) ** 2 + (t.z - z) ** 2); if (q < R.reach) n += R.reach - q; }
+    if (n > top) { top = n; best = { d, x, z, yaw: o.yaw, side }; }
+  }
   return best;
 }
+// The tower it turns into: the best fighting one, the nearer of two equals; a small sling where there is none.
+function copyOf(c, e) {
+  let best = null, top = -Infinity;
+  for (const t of c.s.towers) if (FIGHT.has(t.type)) {
+    const v = t.level * 10 + t.starUps.length * 3 - Math.sqrt(dist2(t, e)) * 0.5;
+    if (v > top) { top = v; best = t; }
+  }
+  return best ? { type: best.type, level: best.level, branch: best.branch, stars: best.starUps.length, id: best.id } : { type: 'sling', level: 1, branch: null, stars: 0, id: null };
+}
+function change(c, e, w, R) {
+  const { row, seat: s } = w;
+  row.copy = copyOf(c, e);
+  row.state = 'fake'; row.t = 0; row.next = R.settle;
+  Object.assign(row, { x: s.x, z: s.z, yaw: s.yaw, side: s.side });
+  e.hidden = true; e.trick = 'fake';
+  c.emit('foxFake', { id: e.id, x: row.x, z: row.z, copy: row.copy.type, level: row.copy.level });
+}
+// It is a fox again, on its road.
+function out(c, e, m, why, R) {
+  const { row, seat: s } = m.w, pop = why !== 'bored';
+  e.hidden = false; e.trick = pop ? 'dizzy' : 'run'; e.d = s.d;
+  position(e, m.route, m);
+  // (Popped, it tumbles out where the tower stood and crawls back to the road once it has come round.)
+  m.w.off = false; m.w.ox = pop ? row.x - e.x : 0; m.w.oz = pop ? row.z - e.z : 0;
+  c.emit('foxOut', { id: e.id, why, x: row.x, z: row.z, hit: row.hit, shots: row.shots });
+  if (!pop) { leave(c, row); return; }
+  for (const o of c.grid.near(row.x, row.z, R.smoke.r, [])) {
+    if (o === e || o.hp <= 0 || o.boss || o.flying || o.hidden) continue;
+    const om = c.mob.get(o);
+    if (!om.firm && om.wild === undefined) o.d = Math.max(0, o.d - R.smoke.back);
+    down(c, o, om, R.smoke.down);
+  }
+  down(c, e, m, R.dizzy);
+  m.w.take = c.tick + T(R.dizzy);
+  row.state = 'dizzy'; row.t = 0;
+}
+// What rolls or flies into it knocks it over as well as he does: a ball, a spider on her rope's end.
+const rammed = (c, row) => c.s.wild.ball?.some(b => b.state === 'roll' && dist2(b, row) < 1.9 ** 2) || c.s.wild.spider?.some(q => q.state === 'sling' && (q.mx - row.x) ** 2 + (q.mz - row.z) ** 2 < 1.9 ** 2);
+// Whatever is nearest: a body (one at its feet counts as `lure` m nearer), or a tower of his that is awake.
+function aim(c, e, row, R) {
+  let best = null, near = R.reach, tower = false;
+  for (const o of c.grid.near(row.x, row.z, R.reach, [])) {
+    if (o === e || o.hp <= 0 || o.flying || o.slick || (o.hidden && !o.dusty)) continue;
+    const q = Math.sqrt(dist2(o, row)) - R.lure;
+    if (q < near) { near = q; best = o; }
+  }
+  for (const t of c.s.towers) {
+    const q = Math.sqrt(dist2(t, row));
+    if (!(t.stunned > 0.3) && !t.disabled && q < near) { near = q; best = t; tower = true; }
+  }
+  return best && { best, tower };
+}
+function shoot(c, e, row, R) {
+  const at = aim(c, e, row, R);
+  if (!at) return;
+  const { best, tower } = at;
+  row.shots++;
+  let n = 0;
+  if (tower) best.stunned = Math.max(best.stunned ?? 0, R.knock);
+  else {
+    const list = c.grid.near(best.x, best.z, R.splash, []).filter(o => o !== e && o.hp > 0 && !o.flying && !o.slick).sort((a, b) => dist2(a, best) - dist2(b, best) || a.id - b.id).slice(0, R.most);
+    for (const o of list) { if (!o.boss) pays(c, c.mob.get(o), 1.5); blow(c, o, o.boss ? R.boss : isSmall(o) ? R.small : R.other, best.x, best.z); n++; }
+    row.hit += n;
+  }
+  c.emit('foxShot', { id: e.id, copy: row.copy.type, tower, ...(tower && { towerId: best.id }), n, x: best.x, z: best.z, fx: row.x, fz: row.z });
+}
+
 export const fox = {
   born(c, e, m) {
-    const s = seat(c, m.route),
-      row = { id: e.id, pathId: e.pathId, x: 0, z: 0, yaw: 0, state: 'road', t: 0, left: 1, copy: null, shot: null, shots: 0, hit: 0 };
+    const row = { id: e.id, pathId: e.pathId, x: e.x, z: e.z, yaw: 0, side: 1, state: 'road', t: 0, left: 1, next: 0, aim: null, copy: null, shots: 0, hit: 0 };
     rows(c, 'fox').push(row);
-    m.w = { row, seat: s, cd: 0, take: 0, off: false, log: { tower: 0, animals: 0, kills: 0 } };
+    m.w = { row, seat: seat(c, m.route), take: 0, off: false, struck: false, x: 0, y: 0, z: 0, ox: 0, oz: 0 };
   },
   tick(c) {
-    const R = rule(c, 'fox'),
-      h = c.s.hero;
+    const R = rule(c, 'fox'), h = c.s.hero;
     for (const row of [...(c.s.wild.fox ?? [])]) {
-      const e = c.enemyById.get(row.id),
-        m = e && c.mob.get(e),
-        w = m?.w,
-        out = () => c.s.wild.fox.splice(c.s.wild.fox.indexOf(row), 1);
-      if (!e || e.hp <= 0) {
-        out();
-        continue;
-      }
+      const e = c.enemyById.get(row.id), m = e && c.mob.get(e), w = m?.w;
+      if (!w || e.hp <= 0) { leave(c, row); continue; }
       row.t += DT;
-      c.wild.own.foxLog = w.log;
       if (row.state === 'road') {
-        if (w.seat && e.d >= w.seat.d - 0.5) {
-          row.state = 'hop';
-          row.t = 0;
-          w.off = true;
-          w.fx = e.x;
-          w.fz = e.z;
-        }
-        continue;
-      }
-      if (row.state === 'hop') {
+        row.x = e.x; row.z = e.z;
+        if (w.seat && e.d >= w.seat.d - 0.5) { row.state = 'hop'; row.t = 0; w.off = true; w.fx = e.x; w.fz = e.z; e.trick = 'hop'; }
+      } else if (row.state === 'hop') {
         const k = Math.min(1, row.t / R.hop);
-        w.x = w.fx + (w.seat.x - w.fx) * k;
-        w.z = w.fz + (w.seat.z - w.fz) * k;
-        w.y = 1.4 * Math.sin(Math.PI * k);
-        if (k >= 1) {
-          let best = null,
-            top = -1;
-          for (const t of c.s.towers)
-            if (FIGHT.has(t.type)) {
-              const v = t.level * 10 + t.starUps.length * 3 - Math.sqrt(dist2(t, e)) * 0.5;
-              if (v > top) {
-                top = v;
-                best = t;
-              }
-            }
-          row.copy = best
-            ? { type: best.type, level: best.level, branch: best.branch, stars: best.starUps.length, id: best.id }
-            : { type: 'sling', level: 1, branch: null, stars: 0, id: null };
-          row.state = 'fake';
-          row.t = 0;
-          row.x = w.seat.x;
-          row.z = w.seat.z;
-          row.yaw = w.seat.yaw;
-          e.hidden = true;
-          e.trick = 'fake';
-          w.cd = R.settle;
-          c.emit('foxFake', { id: e.id, x: row.x, z: row.z, copy: row.copy.type, level: row.copy.level });
-        }
-        continue;
-      }
-      if (row.state !== 'fake') {
-        if (w.take <= c.tick) {
-          e.trick = null;
-          out();
-        }
-        continue;
-      }
-      row.left = 1 - row.t / R.stay;
-      const leave = why => {
-        e.hidden = false;
-        e.trick = why === 'pop' ? 'dizzy' : 'run';
-        e.d = w.seat.d;
-        w.off = false;
-        position(e, m.route, m);
-        c.emit('foxOut', { id: e.id, why, x: row.x, z: row.z, hit: row.hit });
-      };
-      if (h.speed >= R.bump.v && row.t > 0.3 && dist2(h, row) < R.bump.r ** 2) {
-        for (const o of c.grid.near(row.x, row.z, R.smoke.r, []))
-          if (o !== e && o.hp > 0 && !o.boss && !o.flying && !o.hidden) {
-            const om = c.mob.get(o);
-            if (!om.firm) o.d = Math.max(0, o.d - R.smoke.back);
-            down(c, o, om, R.smoke.down);
-          }
-        leave('pop');
-        down(c, e, m, R.dizzy);
-        w.take = c.tick + T(R.dizzy);
-        row.state = 'dizzy';
-        continue;
-      }
-      if (row.t >= R.stay) {
-        leave('bored');
-        out();
-        continue;
-      }
-      if ((w.cd -= DT) > 0) continue;
-      w.cd = R.every;
-      let best = null,
-        near = R.reach ** 2,
-        tower = false;
-      for (const o of c.grid.near(row.x, row.z, R.reach, []))
-        if (o !== e && o.hp > 0 && !o.flying && !o.slick && (!o.hidden || o.dusty)) {
-          const q = dist2(o, row);
-          if (q < near) {
-            near = q;
-            best = o;
-          }
-        }
-      for (const t of c.s.towers) {
-        const q = dist2(t, row);
-        if (!(t.stunned > 0.3) && !t.disabled && q < near) {
-          near = q;
-          best = t;
-          tower = true;
-        }
-      }
-      if (!best) continue;
-      row.shots++;
-      row.shot = { x: best.x, z: best.z, t: c.s.t, tower };
-      c.emit('foxShot', { id: e.id, type: row.copy.type, tower, x: best.x, z: best.z, fx: row.x, fz: row.z });
-      if (tower) {
-        w.log.tower++;
-        best.stunned = Math.max(best.stunned ?? 0, R.knock);
-        continue;
-      }
-      w.log.animals++;
-      const list = c.grid
-        .near(best.x, best.z, R.splash, [])
-        .filter(o => o !== e && o.hp > 0 && !o.flying)
-        .sort((a, b) => dist2(a, best) - dist2(b, best))
-        .slice(0, R.most);
-      for (const o of list) {
-        const om = c.mob.get(o);
-        if (!o.boss) {
-          om.held = 2;
-          om.holdPaid = Math.max(om.holdPaid ?? 0, c.tick + 90);
-        }
-        blow(c, o, o.boss ? R.boss : isSmall(o) ? R.small : R.other, best.x, best.z);
-        row.hit++;
-        if (o.hp <= 0) w.log.kills++;
+        w.x = w.fx + (w.seat.x - w.fx) * k; w.z = w.fz + (w.seat.z - w.fz) * k; w.y = 1.6 * Math.sin(Math.PI * k);
+        row.x = w.x; row.z = w.z;
+        if (k >= 1) change(c, e, w, R);
+      } else if (row.state === 'dizzy') {
+        if (w.take <= c.tick) { e.trick = 'run'; leave(c, row); }
+      } else {
+        row.left = Math.max(0, 1 - row.t / R.stay);
+        if (h.speed >= R.bump.v && row.t > 0.3 && dist2(h, row) < R.bump.r ** 2) out(c, e, m, 'pop', R);
+        else if (w.struck || rammed(c, row)) out(c, e, m, 'hit', R);
+        else if (!row.left) out(c, e, m, 'bored', R);
+        else if ((row.next -= DT) <= 0) { row.next = R.every; shoot(c, e, row, R); row.aim = null; }
+        else if (row.next < R.twitch && !row.aim) { const at = aim(c, e, row, R); row.aim = at ? { x: at.best.x, z: at.best.z } : null; }
       }
     }
   },
-  pace(c, e, m, route, n) {
-    return m.w.off ? 0 : n;
-  },
+  pace: (c, e, m, route, n) => m.w.off ? 0 : n,
   place(c, e, m) {
     const w = m.w;
-    if (!w.off) return;
-    if (w.row.state === 'fake') {
-      e.x = w.row.x;
-      e.z = w.row.z;
-      e.y = 0;
-    } else {
-      e.x = w.x ?? e.x;
-      e.z = w.z ?? e.z;
-      e.y = w.y ?? 0;
+    if (!w.off) {
+      if (w.ox || w.oz) { e.x += w.ox; e.z += w.oz; if (e.trick !== 'dizzy') { const k = Math.max(0, 1 - DT * 5 / Math.sqrt(w.ox * w.ox + w.oz * w.oz)); w.ox *= k; w.oz *= k; } }
+      return;
     }
+    const fake = w.row.state === 'fake';
+    e.x = fake ? w.row.x : w.x; e.z = fake ? w.row.z : w.z; e.y = fake ? 0 : w.y;
   },
-  take(c, e, m) {
-    return m.w.take > c.tick ? rule(c, 'fox').take : m.w.row.state === 'road' || m.w.row.state === 'hop' ? rule(c, 'fox').guard : 1;
+  // On its way it is quick and hard to hit; as a tower nothing hurts it, but a blow of the forest's knocks it out of its shape; dizzy it takes more.
+  take(c, e, m, p) {
+    const R = rule(c, 'fox'), w = m.w;
+    if (w.take > c.tick) return R.take;
+    if (w.row.state === 'fake') { if (p?.by === 'wild' || p?.by === 'log' || p?.by === 'ult') w.struck = true; return 0; }
+    return w.row.state === 'road' || w.row.state === 'hop' ? R.guard : 1;
   },
+  log(c, log) { for (const row of c.s.wild.fox ?? []) if (row.state === 'fake' && dist2(log, row) < 2.2 ** 2) c.mob.get(c.enemyById.get(row.id)).w.struck = true; },
 };

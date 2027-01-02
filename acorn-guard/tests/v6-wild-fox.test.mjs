@@ -1,13 +1,109 @@
-// 6.0.0 흉내쟁이 여우 (package 짐승; docs/V6.md section 20, ANIMALS.md section 4). Owned by whoever owns the thing: its rules, one test each (section 4, 검사).
+// 6.0.0 흉내쟁이 여우 (package 짐승; docs/V6.md section 20.3, ANIMALS.md section 4).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WILD } from '../src/data/v6/wild/index.js';
+import { FOX as R } from '../src/data/v6/wild/fox.js';
+import { LAY } from '../src/data/v6/wild/places.js';
 import { stageFor, until } from '../tools/wild/scene.mjs';
+import { nearestOnRoute, routes } from '../src/sim/world.js';
 
-test('6.0.0 흉내쟁이 여우: it comes on the field and is told of', () => {
-  const { sim } = stageFor('fox');
-  const seen = until(sim, 40, () => sim.state.wild?.fox?.length);
-  assert.ok(sim.state.wild?.fox?.length, 'fox is there');
-  assert.ok(seen.every(e => typeof e.type === 'string'));
-  assert.ok(WILD.fox.text.icon);
+const row = sim => sim.state.wild?.fox?.[0];
+// A board with towers (a practice board of stage 3), the fox on it and in its disguise. ants: a crowd that comes with it; alone: no towers at all.
+function masked({ ants = 0, alone = false, stage = 3, rule = {}, before } = {}) {
+  const at = stageFor('fox', { stage, add: [LAY.mimic('N', 1.5), ...(ants ? [LAY.ants('N', ants, 1, 400)] : [])], rule });
+  if (alone) at.s.towers.length = 0;
+  before?.(at);
+  const seen = until(at.sim, 40, () => row(at.sim)?.state === 'fake');
+  return { ...at, seen, r: row(at.sim) };
+}
+function bump(at) {
+  const { sim, s, r } = at;
+  s.hero.x = r.x - 2.2; s.hero.z = r.z; sim.setMove(1, 0);
+  return until(sim, 0.6, () => r.state !== 'fake');
+}
+
+test('6.0.0 흉내쟁이 여우: it takes its place off every road, every site and every pad', () => {
+  for (const stage of [2, 3, 6, 8]) {
+    const { sim, s, r } = masked({ stage });
+    assert.ok(r, 'stage ' + stage);
+    for (const p of s.plots) assert.ok(Math.hypot(p.x - r.x, p.z - r.z) >= R.site - 1e-9);
+    for (const id of s.openPaths) { const road = routes(sim.map).get(id); if (!road.air) assert.ok(nearestOnRoute(road, r.x, r.z).dist >= R.road - 1e-9); }
+  }
+});
+
+test('6.0.0 흉내쟁이 여우: it copies the best fighting tower, a small sling where there is none, and changes nothing of his', () => {
+  const at = masked(), { s, r, seen } = at, best = Math.max(...s.towers.filter(t => t.type !== 'scarecrow').map(t => t.level * 10 + t.starUps.length * 3));
+  const own = s.towers.find(t => t.id === r.copy.id);
+  assert.deepEqual([r.copy.type, r.copy.level, r.copy.stars], [own.type, own.level, own.starUps.length]);
+  assert.ok(own.level * 10 + own.starUps.length * 3 >= best - 3);
+  assert.equal(seen.filter(e => e.type === 'foxFake').length, 1);
+  const n = s.towers.length, levels = s.towers.map(t => t.level).join();
+  until(at.sim, 5);
+  assert.equal(s.towers.length, n);
+  assert.equal(s.towers.map(t => t.level).join(), levels);
+  const bare = masked({ stage: 1 });
+  assert.deepEqual([bare.r.copy.type, bare.r.copy.level, bare.r.copy.id], ['sling', 1, null]);
+});
+
+test('6.0.0 흉내쟁이 여우: a tower it hits sneezes and stands still, and he wakes it as he wakes any', () => {
+  const at = masked(), { sim, s } = at;
+  s.hero.x = at.r.x + 30;
+  const shot = until(sim, 4, () => s.towers.some(t => t.stunned > 0)).find(e => e.type === 'foxShot');
+  assert.ok(shot?.tower);
+  const t = s.towers.find(o => o.id === shot.towerId);
+  assert.ok(t.stunned > R.knock - 0.2 && t.stunned <= R.knock);
+  s.hero.x = t.x + 0.8; s.hero.z = t.z;
+  until(sim, 0.2);
+  assert.equal(t.stunned, 0);
+});
+
+test('6.0.0 흉내쟁이 여우: it throws at whatever is nearest: a crowd at its feet, one shot after another', () => {
+  const at = masked({ ants: 60 }), { sim, s, r, route } = at;
+  const where = nearestOnRoute(route, r.x, r.z).at, shots = [];
+  for (let i = 0; i < 5; i++) {
+    for (const e of s.enemies) if (e.type === 'ant') e.d = where - 0.4 + (e.id % 9) * 0.1;
+    shots.push(...until(sim, R.every).filter(e => e.type === 'foxShot'));
+  }
+  const mine = shots.filter(e => !e.tower);
+  assert.ok(mine.length >= 2, 'at animals ' + mine.length);
+  assert.ok(mine.every(e => e.n >= 1 && e.n <= R.most));
+  assert.ok(s.enemies.every(e => e.type !== 'mimicFox' || e.hp === e.maxHp || e.hp > 0));
+});
+
+test('6.0.0 흉내쟁이 여우: nothing hurts it in its disguise; he runs into it and it is a dizzy fox', () => {
+  const at = masked({ ants: 30 }), { sim, s, r } = at, e = s.enemies.find(o => o.type === 'mimicFox'), hp = e.hp;
+  until(sim, 2);
+  assert.equal(e.hp, hp);
+  const seen = bump(at), out = seen.find(q => q.type === 'foxOut');
+  assert.equal(out?.why, 'pop');
+  assert.ok(!e.hidden && e.trick === 'dizzy' && e.stunned > R.dizzy - 0.3);
+  sim.setMove(0, 0);
+  until(sim, R.dizzy + 2.5);
+  assert.equal(row(sim), undefined);
+  if (e.hp > 0) assert.ok(nearestOnRoute(at.route, e.x, e.z).dist < 0.7);
+  assert.equal(r.state, 'dizzy');
+});
+
+test('6.0.0 흉내쟁이 여우: walking past does not pop it, a blow of the forest does', async () => {
+  const at = masked(), { sim, s, r } = at;
+  s.hero.x = r.x; s.hero.z = r.z; sim.setMove(0, 0);
+  assert.ok(!until(sim, 0.8).some(e => e.type === 'foxOut'));
+  s.wild.ball = [{ id: 1, state: 'roll', x: r.x + 1, z: r.z, kicks: 0, r: 1, rolled: 0, yaw: 0, skin: 'pumpkin' }];
+  assert.equal(until(sim, 0.1).find(e => e.type === 'foxOut')?.why, 'hit');
+});
+
+test('6.0.0 흉내쟁이 여우: bored after its time it runs for the door by itself', () => {
+  const at = masked(), { sim, s } = at;
+  s.hero.x += 30;
+  const e = s.enemies.find(o => o.type === 'mimicFox'), from = s.t, seen = until(sim, R.stay + 2, () => !row(sim)), out = seen.find(q => q.type === 'foxOut');
+  assert.equal(out?.why, 'bored');
+  assert.ok(Math.abs(s.t - from - R.stay) < 0.2);
+  assert.ok(!e.hidden && e.trick === 'run');
+  const d = e.d;
+  until(sim, 0.5);
+  assert.ok(e.hp <= 0 || e.d > d);
+});
+
+test('6.0.0 흉내쟁이 여우: the same hands twice, the same field twice', () => {
+  const run = () => { const at = masked({ ants: 40 }); until(at.sim, 5); bump(at); until(at.sim, 3); return at.s.enemies.map(e => [e.id, e.type, e.d, e.hp, e.x]).join() + at.s.towers.map(t => t.stunned); };
+  assert.equal(run(), run());
 });

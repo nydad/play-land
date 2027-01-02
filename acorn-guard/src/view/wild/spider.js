@@ -110,8 +110,9 @@ export class SpiderFx {
         // Those on her rope, from one to the next.
         let ax = r.mx, ay = gy + 0.5, az = r.mz;
         if (r.strung) for (const e of s.enemies) if (e.trick === 'strung') { const by = K.ground(e.x, e.z) + 0.3; this.line(ax, ay, az, e.x, by, e.z, 0.035, SILK); K.prop('silk_wrap', e.x, by, e.z, 0.3, 0.26, 0.3, t * 6 + e.id, 0.6); ax = e.x; ay = by; az = e.z; }
-        if (r.hits >= 3) K.numbers.tag(r.hits + T.count, r.mx, gy + 3, r.mz, 24 + Math.min(20, r.hits * 0.5), GOLD, 1);
-        else if ((this.yell -= dt) > 0) K.numbers.tag(T.yell, r.mx, gy + 2.2, r.mz, 24, '#e6d8ff', 1);
+        // (His word has the stage first, then the count climbs.)
+        if (r.t > 0.75 && r.hits >= 3) K.numbers.tag(r.hits + T.count, r.mx, gy + 3, r.mz, 24 + Math.min(20, r.hits * 0.5), GOLD, 1);
+        else if (r.t > 0.35 && (this.yell -= dt) > 0) K.numbers.tag(T.yell, r.mx, gy + 2, r.mz, 24, '#e6d8ff', 1);
         if (r.v > 5 && clock > this.next) { this.next = clock + 0.07; K.fx.burst('smoke', r.mx, gy + 0.12, r.mz, 1, 0xe9d8bf, 0.5); }
       } else {
         this.ropes.delete(r.id);

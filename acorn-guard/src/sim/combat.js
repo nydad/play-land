@@ -202,8 +202,11 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   // v3.1.7: the ant king's ants and a curled hedgehog king take a share of every hit (enemies.guardOf).
   // v3.1.8 방벽: a steel-ringed elite takes AFFIXES.barrier.take of its first AFFIXES.barrier.hits hits (a venom tick is not a hit).
   const steel=m.barrier>0 && p.by!=='dot' ? (m.barrier--, AFFIXES.barrier.take) : 1;
+  // 6.0.0 a thing of data/v6/wild that nothing hurts just now (the fox as a tower, the spider on his rope's end): no hit, and no 0 over its head.
+  const wild=m.wild!==undefined ? wildTake(c,e,m,p,x,z) : 1;
+  if (!wild) return;
   const raw=base*(p.crit?STATUS.critMul:1)*(1+vuln)*affinity*prey*(m.pher>0 || m.curl || m.shell>0 || m.take>0 ? guardOf(m,p) : 1)*steel*
-    (e.staggerT>0 ? c.v6.stagger.take : 1)*(c.v6 && e.boss ? tiredTake(c,e,m,p) : 1)*(m.wild!==undefined ? wildTake(c,e,m,p,x,z) : 1);   // 6.0.0 a dazed leader (sim/stagger.js), a tired one (sim/feel.js)
+    (e.staggerT>0 ? c.v6.stagger.take : 1)*(c.v6 && e.boss ? tiredTake(c,e,m,p) : 1)*wild;   // 6.0.0 a dazed leader (sim/stagger.js), a tired one (sim/feel.js)
   // Third round: say it once per tower family and animal when the matchup leaves little.
   if (affinity<=STATUS.resistNote && p.by==='tower') {
     const seen=(c.resistSeen??={})[p.family]??=new Set();

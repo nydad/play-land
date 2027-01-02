@@ -15,6 +15,8 @@ export const percent = value => Math.round(value * 100);
 // Korean particles (은/는, 이/가, 과/와) depend on whether a word's last syllable has a final consonant. A last character that is not a Hangul
 // syllable has none, except a digit (3.8.0, '봄숲 5는'): read aloud, 0, 1, 3, 6, 7 and 8 end in a consonant (영 일 삼 육 칠 팔), 2, 4, 5 and 9 do not.
 const DIGIT_BATCHIM = '013678';
+// '새총으로', '대포로', '거울로': a final ㄹ takes 로 as no final does.
+export const ro = word => { const c = String(word).charCodeAt(String(word).length - 1) - 0xac00; return word + (batchim(word) && !(c >= 0 && c % 28 === 8) ? '으로' : '로'); };
 export function batchim(word) {
   const text = String(word), last = text.charCodeAt(text.length - 1);
   if (last >= 0x30 && last <= 0x39) return DIGIT_BATCHIM.includes(text.at(-1));

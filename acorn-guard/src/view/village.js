@@ -37,7 +37,7 @@ function pop(age) {
 // 3.3.0 a shot kicks the whole tower (it squats a little as it fires: KICK_TIME s); a star or a lucky star makes it hop (POP_TIME s).
 const KICK_TIME = 0.12, POP_TIME = 0.4;
 // 6.0.0 how much taller an awakened tower stands a tier, and the warm blush of the barn while a crowd is at its door.
-const AWAKEN_GROW = 0.13, BARN_ALARM = 0xffc4ae;
+const AWAKEN_GROW = 0.05, BARN_ALARM = 0xffc4ae;
 // 3.6.0 겨울 황금 두꺼비: the leader that catches a toad hops HERO_HOP[1] m in HERO_HOP[0] s with both arms up (hop()).
 const HERO_HOP = [0.42, 0.32];
 // 6.0.0 길막: seconds he rolls when the crowd bowls him over.

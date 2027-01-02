@@ -297,7 +297,8 @@ html, body {
 .ag-context[aria-expanded="true"] .ag-lesson { white-space: normal; }
 /* 6.0.0 the field's labels step back while a sweep's count is up (view/crowd.js), so the count is what is read. */
 .ag-world-tag, .ag-pin { transition: opacity .18s; }
-.ag-sweeping .ag-world-tag { opacity: 0; }
+/* (They dim, they do not go: a count is up two fifths of a wave, and the price under his feet is what he may be reading.) */
+.ag-sweeping .ag-world-tag:not(.near) { opacity: .4; }
 .ag-sweeping .ag-pin { opacity: .3; }
 /* 6.0.0 one line at a time: the rotating hint steps back while a notice shows in the band above it. */
 .ag-band.ag-has-event:not(.ag-hint-open) .ag-lesson { display: none; }
@@ -1801,8 +1802,7 @@ html, body {
 }
 /* feel */
 /* While a sweep's count of twenty and more is up, the tags of the sites step back behind it. */
-.ag-pan {transition:opacity .2s;}
-#ui.ag-loud .ag-pan {opacity:.25;}
+#ui.ag-loud .ag-world-tag:not(.near) {opacity:.25;}
 /* A new run's sheet: a press that moves walks (ui/input.js), so the sheet itself never pans; only the row of cards swipes its own way. It stands whole
    (nothing to scroll to), and in a fight it folds to one row. */
 .ag-tray.ag-walks, .ag-tray.ag-walks :is(.ag-tray-body,button,.ag-sell) {touch-action:none;}

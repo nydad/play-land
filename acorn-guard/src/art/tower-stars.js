@@ -39,9 +39,9 @@ export function starJoints(model,type,branch,r,second){
   const draw=UNIT[ID[type][branch==='B'?1:0]];
   STAR_UNITS.forEach((name,i)=>{
     // From the front round both sides, so the first star already stands where the camera sees it.
-    const a=[.35,-.35,.95,-.95,1.6,-1.6][i], g=joint(model,name,Math.sin(a)*r*1.24,0,Math.cos(a)*r*1.24);
+    const a=[.35,-.35,.95,-.95,1.6,-1.6][i], g=joint(model,name,Math.sin(a)*r*1.06,0,Math.cos(a)*r*1.06);
     cyl(g,P.stoneShade,0,.035,0,.17,.19,.07,8);
-    const unit=group(g,0,.07,0);unit.rotation.y=a;
+    const unit=group(g,0,.07,0);unit.rotation.y=a;unit.scale.setScalar(.85);
     draw(unit,i);
   });
   const high=type==='fountain'||type==='sling'||type==='shroom'?2.95:2.75;

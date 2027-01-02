@@ -6,7 +6,7 @@ import { cardWord, linkWord } from '../data/v6/combine.js';
 
 const STAR_SIZE = 16;
 // The word styles' words (3.6.0 '퐁!' is the rest): 3.7.0 솔숲's resin, 3.8.0 봄숲's shallows and the 수달 대장's failed dive.
-const WORDS = { resin: '송진', resinAim: '송진!', shallows: '여울', splash: '첨벙!', flower: '꽃', yum: '냠냠', thud: '콰당!',
+export const WORDS = { resin: '송진', resinAim: '송진!', shallows: '여울', splash: '첨벙!', flower: '꽃', yum: '냠냠', thud: '콰당!',
   // 6.0.0 a tower that wakes, and the words of the rule cards (view/card-fx.js).
   awaken: '각성!', stumble: '휘청!', fallen: '쿵!', stomp: '쿵!', kick: '뻥!', slip: '쭉~',
   // docs/V6.md section 12. An entry may be a function of the number it was added with.
@@ -46,9 +46,9 @@ export const PONG = Object.freeze({ gap: 0.2, alive: 3, cheap: 2 });
 // numbers stay its own. And one of these the others push more than CROWD.rise pixels up from its body is not shown at all.
 export const CROWD = Object.freeze({ r: 2.6, rise: 130 });
 // 6.0.0 the running count of a sweep (view/crowd.js): one big '×N!' that stays up and grows while the crowd falls, its word above it by tier.
-export const SWEEP_LOOK = Object.freeze({ words: ['퐁퐁!', '퐁퐁!', '와르르!', '싹쓸이!'], rgb: ['#fff082', '#ffe35c', '#ffc93d', '#ffb43a'], size: [38, 48, 58, 68], end: 0.55 });
+export const SWEEP_LOOK = Object.freeze({ words: ['퐁!', '퐁퐁!', '와르르!', '싹쓸이!'], rgb: ['#fff082', '#ffe35c', '#ffc93d', '#ffb43a'], size: [38, 48, 58, 68], end: 0.55 });
 // The words the field's tags step back for (ui/beats.js ag-loud), for a second each.
-const BIG = new Set(['topple', 'toppleBig', 'potBig', 'awaken', 'awaken2', 'formed', 'linked', 'bowled', 'saved', 'escort']);
+const BIG = new Set(['topple', 'toppleBig', 'potBig', 'awaken', 'awaken2', 'formed', 'linked', 'bowled', 'saved', 'escort', 'stumble', 'fallen']);
 // One loud word at a time: a card's or a link's word waits `gap` s after the last one and never stands beside a sweep's count, which says more.
 const TIDY = Object.freeze({ crowd: 120, gap: 0.8 }), PASSING = new Set(['linked', 'linkPair', 'cardName', 'chained', 'kick', 'tail']);
 const kindOf = style => style === 'crit' ? 2 : style === 'poison' ? 1 : style === 'burn' || BITES.has(style) ? 3 : 0;
@@ -468,9 +468,11 @@ export class Numbers {
         if (!v.onScreen) continue;
         if (n.dirty || n.version !== this.atlas.version) this.label(n);
         const popAge = n.popped === n.born ? k : (this.clock - n.popped) / FEEL.numberLife;
-        const scale = this.calm ? 1 : popAge < 0.12
+        // While a loud word stands the amounts step back: the word is the picture.
+        const hush = this.tidy && this.clock < (this.loudTill ?? 0) && !LOUD.has(n.style) && !PINNED.has(n.style) && !BIG.has(n.style) ? 0.62 : 1;
+        const scale = hush * (this.calm ? 1 : popAge < 0.12
           ? 0.78 + 0.45 * Math.sin((popAge / 0.12) * Math.PI * 0.68)
-          : 1 + 0.16 * Math.max(0, 1 - (popAge - 0.12) * 5);
+          : 1 + 0.16 * Math.max(0, 1 - (popAge - 0.12) * 5));
         let x = v.x + n.drift * k, y = v.y - 10 - (this.calm ? 14 : 39) * k;
         if (n.style === 'multi' && this.boxes) {
           // 6.0.0 the small count: the big one says it while it is up, and it too keeps on the screen and clear of the HUD.
@@ -507,7 +509,7 @@ export class Numbers {
         for (let j = placed; j > at; j--) this.screenHits[j] = this.screenHits[j - 1];
         this.screenHits[at] = n;
         placed++;
-        n.cx = x; n.cy = center; n.alpha = Math.min(1, (1 - k) * 3.3);
+        n.cx = x; n.cy = center; n.alpha = Math.min(hush < 1 ? 0.7 : 1, (1 - k) * 3.3);
         quads.put(n.layout, x, center, n.unit * scale, n.rgb[0], n.rgb[1], n.rgb[2], n.alpha);
       }
     }
@@ -536,7 +538,8 @@ export class Numbers {
     for (const n of this.pool) n.active = false;
     this.active = this.clock = 0;
     this.lastPong = -Infinity;
-    this.sweep.on = false;
+    Object.assign(this.sweep, { on: false, raised: undefined, leaving: undefined, count: 0, tier: 0 });
+    this.loudTill = 0; this.lastWord = this.lastLink = undefined;
     this.tagCount = 0;
     this.quads.begin();
     this.quads.end();

@@ -3,7 +3,7 @@ import { SKILL_CHAPTER, LOGROLL, LAST_STAND, ROAR, SUPPLY, PERK_RULE, TOAD } fro
 import { ABILITIES, AWAKEN_AT } from './abilities.js';
 import { AWAKEN } from './v6/awaken.js';
 import { OMENS, TILT, TILT_OMENS, TWIST, SURPRISE_FROM } from './omens.js';
-import { batchim, percent } from './units.js';
+import { batchim, percent, ro } from './units.js';
 import { ENDLESS_PAY } from './endless-pay.js';
 
 export const STORY = {
@@ -49,7 +49,8 @@ export const BOSS_GIMMICK = {
   moleking: a => `초소 ${a.bury}곳에 표시가 뜨고 ${a.warn}초 뒤 흙에 묻혀요. 체력이 절반이 되면 다른 길로 두더지 ${a.flankCount}마리가 와요`,
   crowking: a => `내려올 때마다 울어서 ${a.screechRadius}m 안 초소를 ${a.stun}초 멈추고, 도토리 더미를 낚아채요`,
   kingbeetle: a => `껍데기가 깨지면 ${a.shock}m 안 초소가 ${a.stun}초 멈춰요. 체력이 절반이 되면 날아올라요`,
-  bear: a => `발을 구르기 ${a.warn}초 전에 초소 ${a.slamCount}곳을 겨눠요. 크게 다치면 개미 떼를 불러요 · 곳간에 닿으면 져요`,
+  // (6.0.0 s: in a new run he bites by the health he has left, as every leader does.)
+  bear: (a, s) => `발을 구르기 ${a.warn}초 전에 초소 ${a.slamCount}곳을 겨눠요. 크게 다치면 개미 떼를 불러요 · ${s?.run?.v6 ? '많이 깎아 둘수록 덜 물어요' : '곳간에 닿으면 져요'}`,
   // 3.1.7 the four late leaders: what they do, then what they do at half health.
   antking: a => `${a.summonEvery}초마다 전투개미 ${a.count}마리를 낳고, ${a.aura}m 안 개미를 빠르고 단단하게 해요. 초소 ${a.acidCount}곳에 개미산을 뱉어요. 체력이 절반이 되면 굴마다 개미 ${a.callCount}마리가 와요`,
   frostfox: a => `서리 자국 앞으로 ${a.blinkDist}m를 뛰어넘고, 초소 ${a.bury}곳을 ${a.disable}초 얼려요. 체력이 절반이 되면 깜빡이는 분신 ${a.clones}마리가 함께 달려요`,
@@ -244,6 +245,9 @@ export const GUEST_RULES = {
   // 4.0.0 풍차 언덕: the first 거북 of a run that hides in its shell (sim/enemies.js turtleTick tells it as a guest's rule).
   turtle: ['거북이 껍데기에 숨었어요', '덫으로 뒤집어요'],
 };
+// 6.0.0 in a new run the mice come as a mass (data/v6/waves.js): a sling that fells them one by one is the wrong lesson there. counter: the friend book, the loss card
+// and the briefing (ui/briefing.js counterLine); intro: the first sighting; families: ENEMY_COUNTERS' order.
+export const MOUSE6 = Object.freeze({ counter: '떼로 와요 · 대포나 꿀단지로 한꺼번에 쓸어요', intro: '들쥐 · 떼로 몰려와요. 굽은 길에 대포를 세워 봐요.', families: Object.freeze(['cannon', 'fountain']) });
 export const GUEST_BREACH = bite => ['오소리가 곳간 밑을 뚫었어요!', '곳간 −' + bite + ' · 다음엔 삽 표시 자리를 막아요'];
 
 // Fourth round: the towers that do work when a tower barely hurts an animal (the resist notice).
@@ -388,7 +392,7 @@ export const SPRING_TEXT = Object.freeze({
     13: () => '거북이 숨으면 덫으로 뒤집어요 · 벌집 독은 그대로 아파요',
     14: () => '오소리는 삽 표시에서 땅굴을 파요 · 큰뿔 사슴이 둘러보러 와요',
     15: () => '돌진 예고가 뜨면 불 통나무를 던져요 · 꿀 위에선 미끄러져요',
-    16: () => '봄곰이 곳간에 닿으면 끝나요 · 모든 초소를 모아요' }),
+    16: s => s?.run?.v6 ? '봄곰은 남은 체력만큼 물어요 · 모든 초소를 모아요' : '봄곰이 곳간에 닿으면 끝나요 · 모든 초소를 모아요' }),
   masterRule: '대장 규칙 · 수달 대장은 막판에 달리지 않아요 · 대신 물속으로 숨어요',
   // 3.9.0: by the gear a stage row gives (row.gear, data/gear.js): the result's line and where it is first worn.
   gear: Object.freeze({ boots: '이번에 얻은 것 · 물장화', feather: '이번에 얻은 것 · 깃털 어깨받이', basket: '이번에 얻은 것 · 꽃 바구니',
@@ -443,9 +447,9 @@ export const HOWTO6 = {
   more: [
     { title: '대장 동물이 쓰러지면', body: '마지막 웨이브의 대장 동물은 곁이 비면 부하를 더 불러요. 대장 동물이 쓰러지면 남은 동물이 모두 놀라 넘어지니, 그때 한꺼번에 쓸어요.', icon: 'boar' },
     { title: '먼지 떼', body: '개미와 들쥐는 흙먼지를 일으키며 굴러와요. 먼지 속에선 잘 안 맞아요. 길을 막거나 꿀단지, 샘물로 먼지를 걷어 내면 한꺼번에 쓸 수 있어요.', icon: 'ant' },
-    { title: '길막', body: '길에 가만히 서면 작은 동물이 대장 앞에 쌓여요. 빙 둘러진 힘이 다하기 전에 비켜서면 모두 넘어지고 도토리도 두 배로 줘요. 너무 오래 버티면 떼에 밀려나고, 그 떼가 확 달려가요.', icon: 'move' },
+    { title: '길막', body: '길에 가만히 서면 작은 동물이 수비대장 앞에 쌓여요. 빙 둘러진 힘이 다하기 전에 비켜서면 모두 넘어지고 도토리도 두 배로 줘요. 너무 오래 버티면 떼에 밀려나고, 그 떼가 확 달려가요.', icon: 'move' },
     { title: '꿀범벅', body: '꿀단지로 20마리 넘게 덮으면 다음 꿀단지가 금방 돌아와요. 많이 덮을수록 더 빨라요. 대장 동물이 휘청일 때 맞히면 크게 아파해요.', icon: 'honey' },
-    { title: '문 앞에서 버티기', body: '문에 닿은 동물은 잠깐 문을 갉다가 도토리를 가져가요. 그 사이에 쓰러뜨리면 하나도 안 뺏겨요. 대장이 곁에 서 있으면 문이 더 오래 버텨요.', icon: 'barn' },
+    { title: '문 앞에서 버티기', body: '문에 닿은 동물은 잠깐 문을 갉다가 도토리를 가져가요. 그 사이에 쓰러뜨리면 하나도 안 뺏겨요. 수비대장이 곁에 서 있으면 문이 더 오래 버텨요.', icon: 'barn' },
     { title: '싹쓸이 선물과 합체', body: '떼를 거의 다 쓸면 그 자리에서 카드를 골라요. 카드와 잘 맞는 초소에 별을 주면 둘이 합체해서 훨씬 커져요. 카드에 합체라고 적혀 있어요.', icon: 'evolve' },
     { title: '꼬리 뛰기', body: '웨이브 끝에 남은 몇 마리는 문으로 냅다 뛰어요. 마지막까지 길을 봐 줘요.', icon: 'rush' },
     { title: '겹쳐 부르기', body: '동물이 남아 있을 때 다음 웨이브를 부르면 도토리를 바로 받고 꿀단지와 통나무도 빨리 차요. 많이 남았을수록 더 받아요.', icon: 'coin' },
@@ -521,7 +525,10 @@ export function starLine(bonus, refunds = 0) {
 }
 // 6.0.0 떼, 각성, 곳간 앞의 위험 (ui/index.js, ui/forecast.js). `road`: the road's name ('북쪽 길'), `who`: the animal's.
 export const HORDE_TEXT = {
-  warn: (road, who, count, left) => [who + ' 떼 ' + count + '마리!', road + ' · ' + left + '초 뒤에 우르르'],
+  // (No seconds: the notice may wait its turn and stands a while, and a number that does not count is a wrong one. The mouth itself shows how near they are.)
+  warn: (road, who, count) => [who + ' 떼 ' + count + '마리!', road + '에서 곧 우르르 몰려와요'],
+  // The first dust of a run: the road joins the title, for its own line teaches (DUST_TEXT.first).
+  first: (road, who, count) => road + ' · ' + who + ' 떼 ' + count + '마리!',
   line: (road, who, count) => road + '에 ' + who + ' 떼 ' + count + '마리',
   twin: '서로 다른 두 무리가 함께 와요',
   tag: count => '떼 ' + count,
@@ -534,18 +541,18 @@ export const HORDE_TEXT = {
 // 6.0.0 a new run's leader rules (data/v6/threat.js bossBite, the stagger), each told once a run as it first happens, and the card's own short line.
 export const LEADER6 = {
   rule: '곳간에 닿기 전에 많이 깎아요',
-  bite: ['대장은 남은 체력만큼 물어요', '많이 깎아 두면 곳간을 조금만 잃어요'],
-  roar: ['대장이 있는 무리는 더 빨라요', '대장부터 잡아요!'],
-  stagger: ['대장이 비틀! 지금 때려요', '체력이 4분의 1씩 줄 때마다 비틀거려요'],
-  dazed: '비틀비틀!',
-  escort: ['대장이 부하를 불러요!', '대장을 잡으면 그만 와요'],
-  rout: ['대장이 쓰러졌어요!', '놀란 동물들이 넘어졌어요 · 지금 쓸어요'],
+  bite: ['대장 동물은 남은 체력만큼 물어요', '많이 깎아 두면 곳간을 조금만 잃어요'],
+  roar: ['대장 동물이 있는 무리는 더 빨라요', '대장 동물부터 잡아요!'],
+  stagger: ['대장 동물이 휘청! 지금 때려요', '체력이 4분의 1씩 줄 때마다 휘청거려요'],
+  dazed: '휘청!',
+  escort: ['대장 동물이 부하를 불러요!', '대장 동물을 잡으면 그만 와요'],
+  rout: ['대장 동물이 쓰러졌어요!', '놀란 동물들이 넘어졌어요 · 지금 쓸어요'],
 };
 // 6.0.0 the late stages' six shapes (data/v6/waves.js SHAPE), one line on the stage's card.
 export const SHAPE_LINES = {
   hidden: { icon: 'snail', text: '껍데기 뒤에 숨은 떼 · 단단한 줄 뒤에 작은 동물이 잔뜩 따라와요' },
   rush: { icon: 'weasel', text: '내달리는 날 · 빠른 동물이 떼로 와요. 느리게 하는 초소를 믿어요' },
-  twins: { icon: 'boar', text: '대장이 둘씩 · 작은 대장 둘이 다른 길로 함께 와요' },
+  twins: { icon: 'boar', text: '대장이 여럿 · 작은 대장들이 저마다 다른 길로 와요' },
   night: { icon: 'crow', text: '땅속과 하늘 · 두더지 떼와 까마귀 떼가 번갈아 와요' },
   siege: { icon: 'beetle', text: '끝없는 껍데기 줄 · 갑옷을 깎는 초소가 제일 바빠요' },
   storm: { icon: 'warn', text: '폭풍 전 고요 · 네 번째 웨이브에 사방에서 몰려와요. 도토리를 모아 둬요' },
@@ -557,12 +564,12 @@ export const LOSS_TEXT = {
     left >= 99 ? '거의 안 다친 채로 왔어요 · 많이 깎아 둘수록 덜 물어요' : '체력이 ' + left + '% 남은 채로 왔어요 · 더 깎아 두면 덜 물어요',
   spare: n => '안 쓴 도토리가 ' + n + '개 남았어요. 초소를 더 세우고 키워요.',
   few: n => n ? '초소가 ' + n + '곳뿐이었어요. 길마다 나눠서 더 세워 봐요.' : '초소를 하나도 안 세웠어요. 길이 굽은 곳부터 세워 봐요.',
-  boss: '대장이 제일 많이 가져갔어요. 꿀단지로 붙잡고 여러 초소로 함께 때려요.',
+  boss: '대장 동물이 제일 많이 가져갔어요. 꿀단지로 붙잡고 여러 초소로 함께 때려요.',
   air: '하늘로 많이 빠져나갔어요. 하늘을 맞히는 초소를 늘려 봐요.',
   horde: '작은 동물 떼에 뚫렸어요. 한꺼번에 여럿 맞히는 초소를 굽은 길에 세워 봐요.',
   door: '문 앞까지 온 동물이 많았어요. 곳간 가까이에도 초소를 세워 봐요.',
   // Every site is taken: one of the towers by the barn that cannot answer what came gives its place to one that can (ui/loss.js lossSwap).
-  swap: (from, to) => '곳간 옆 ' + from + ' 하나를 ' + to + '로 바꿔 봐요. 지금은 제값에 팔 수 있어요.',
+  swap: (from, to) => '곳간 옆 ' + from + ' 하나를 ' + ro(to) + ' 바꿔 봐요. 지금은 제값에 팔 수 있어요.',
   grow: '곳간 가까운 초소부터 별을 줘 봐요. 꿀단지와 길막으로 시간을 벌어요.',
   stars: n => '별 강화 ' + n + '번을 마쳤어요',
   restart: '초소는 그대로 · 쓴 도토리는 다시 모아요',
@@ -572,7 +579,7 @@ export const LOSS_TEXT = {
 export const DUST_TEXT = {
   // The animals that run in dust (the small ones): their first warning of a run says the rule.
   runs: who => who === 'ant' || who === 'mouse',
-  first: '먼지 속에선 안 맞아요! 길을 막거나 꿀단지나 샘물로 먼지를 걷어요',
+  first: '먼지 속에선 거의 안 맞아요! 길막·꿀단지·샘물로 걷어요',
   horde: who => who + ' 떼',
   ball: '먼지 떼',
 };
@@ -603,9 +610,9 @@ export const COMBINE_TEXT = {
 export const FEEL_TEXT = {
   ready: '준비 끝!',
   waits: full => full ? '팔면 제값 그대로' : '천천히 준비해요',
-  swap: '이 초소를 바꿔 봐요',
+  swap: '이 초소를 바꿔 봐요', swapFar: '바꿀 초소', door: '문 앞',
   dare: coins => '지금 불러요 +' + coins,
-  prize: (field, secs, pot, log) => [field + '마리 남음', secs && secs + '초', pot ? '꿀단지 −' + pot + '초' : log && '통나무 +' + log + '%'].filter(Boolean).join(' · '),
+  prize: (field, secs, pot, log) => [field + '마리 남음', secs && secs + '초 뒤 시작', pot ? '꿀단지 −' + pot + '초' : log && '통나무 +' + log + '%'].filter(Boolean).join(' · '),
   dared: '겹쳐 불렀어요!',
   paid: (coins, pot, log) => ['도토리 +' + coins, pot && '꿀단지 −' + pot + '초', log && '통나무 +' + log + '%'].filter(Boolean).join(' · '),
   waveOver: (n, bonus) => n + '웨이브는 다 막았어요 · 도토리 +' + bonus,

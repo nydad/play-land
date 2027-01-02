@@ -6,7 +6,7 @@ import { roadColor, roadsInPlay, SHARED_TINT } from '../data/road-cues.js';
 import { burrowLevel } from '../data/burrows.js';
 import { routes as routesOf } from '../sim/world.js';
 import { icon,towerColors } from './icons.js';
-import { el,visible,flag,label } from './dom.js';
+import { el,visible,flag,label,number } from './dom.js';
 import { mapBackground, road } from './minimap-background.js';
 import { makePointers, measureKeepOut, edgeSpot } from './pointers.js';
 import { makePan } from './pan.js';
@@ -393,15 +393,18 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
       if(v6 && !t && s.openPaths.length>1) {const roads=coverWord(sim.siteCover?.(p.id));if(roads) tag+=' · '+roads;}
       // Up close show the next purchase. A distant mark shows the paid star count.
       // 3.1.5: the star that awakens the tower says so, and an awakened tower wears 각성 beside its stars.
-      if(info?.level===5 && info.starCost!=null) tag=close?'별 강화 ★'+(info.starLevel+1)+(joins(sim,t.id) ? ' '+COMBINE_TEXT.now : awakenNext(info.starLevel+1,at))+' · '+info.starDue:v6 && at.includes(info.starLevel+1)?'각성 '+info.starDue:v6?.curve.bigStars?.at[info.starLevel+1]?'큰 별 '+info.starDue:'★'+info.starLevel+awakenNow(info.starLevel,at);
+      // (6.0.0: a 큰 별 has one name near and far, and a five-digit price its comma.)
+      const big=v6?.curve.bigStars?.at[info?.starLevel+1],price=n=>v6 ? number(n) : n;
+      if(info?.level===5 && info.starCost!=null) tag=close?(big ? '큰 별 ★' : '별 강화 ★')+(info.starLevel+1)+(joins(sim,t.id) ? ' '+COMBINE_TEXT.now : awakenNext(info.starLevel+1,at))+' · '+price(info.starDue):v6 && at.includes(info.starLevel+1)?'각성 '+price(info.starDue):big?'큰 별 '+price(info.starDue):'★'+info.starLevel+awakenNow(info.starLevel,at);
       else if(info?.level===5) tag='최고 단계';
       else if(info?.branchPending) tag='갈래 선택';
       else if(info) {
         // "강화 240 · 1분 예상 피해 +56%" up close, "강화 240 · +56%" from afar (§20.12).
         const pct=Math.round((info.next?.dpsGain??0)*100);
-        tag='강화 '+Math.max(0,info.nextCost-info.paid)+(pct>0?(close?' · 1분 예상 피해 +':' · +')+pct+'%':'');
+        tag='강화 '+price(Math.max(0,info.nextCost-info.paid))+(pct>0?(close?' · 1분 예상 피해 +':' · +')+pct+'%':'');
       }
       label(n.children[1],tag);
+      flag(n,'near',close);   // (6.0.0: the one he stands at stays when the rest step back for a count: style)
       visible(n.children[1],!field || info?.level===5);
       flag(n,'star-pad',info?.level===5 && info.starCost!=null);
       visible(n.children[0],suggested);
@@ -490,7 +493,7 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
         if(target.near) {
           let bubble=alerts[warnings];
           if(!bubble) {
-            bubble=el('div','ag-world-tag');
+            bubble=el('div','ag-world-tag near');   // (a warning never steps back)
             bubble.append(el('span','ag-alert'));
             pan.append(bubble);alerts[warnings]=bubble;
           }

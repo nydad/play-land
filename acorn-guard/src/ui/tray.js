@@ -18,7 +18,7 @@ const modesOf=(sim,info)=>sim?.v6?.feel?.aim && (CROWDS.has(info.family) || info
 const TARGET_SHORT={first:'앞선 적',strong:'센 적',close:'가까운 적',last:'뒤쪽 적',crowd:'몰린 곳'};
 // Targeting ids stay; the words say what each one means (CONTRACT §20.13).
 // D19 renames "last": it ranks by route distance, so it is the enemy furthest from the barn.
-export const TARGETS={first:'곳간에 가까운 적',strong:'최대 체력이 높은 적',close:'초소에 가까운 적',last:'곳간에서 먼 적',crowd:'가장 많이 몰린 곳'};
+export const TARGETS={first:'곳간에 가까운 적',strong:'최대 체력이 높은 적',close:'초소에 가까운 적',last:'곳간에서 먼 적',crowd:'가장 몰린 곳'};
 const TARGET_TIPS={first:'곳간에 가장 가까운 적부터 쏴요',strong:'최대 체력이 높은 적부터 쏴요',
   close:'초소에 가장 가까운 적부터 쏴요',last:'곳간까지 길이 가장 많이 남은 적부터 쏴요',crowd:'동물이 가장 많이 몰린 곳을 쏴요'};
 const damageNames={phys:'물리',pierce:'관통',blast:'폭발',frost:'냉기',poison:'독',elec:'전기',beam:'햇살',spring:'튕김'};

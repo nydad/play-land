@@ -117,6 +117,8 @@ export class TigerFx {
       K.fx.mark(r.x, y, r.z, R, RED, 1, 0.87);
       K.fx.mark(r.x, y, r.z, R, RED, 0.16, 0);
       K.fx.mark(r.x, y + 0.005, r.z, R * u, RED, 0.34, 0);
+      // (Over his head, the price tag of his site and every tower: on a late board they stand in front of the ring.)
+      K.numbers.tag(T.dodge, h.x, K.ground(h.x, h.z) + 4.1, h.z, (K.calm ? 30 : 34 + 5 * Math.sin(u * 9)), '#ff5a3c', 1);
     }
     // How many it would come down on: the number he waits for (below the ring; over it the 길막 speaks).
     if (r.n >= 5 && r.state === 'crouch') K.numbers.tag('×' + r.n, r.x, y + 0.2, r.z + R + 0.5, 24 + Math.min(20, r.n * 0.35), r.n >= 30 ? '#ffe066' : '#fff6cf', 1);

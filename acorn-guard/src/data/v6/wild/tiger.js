@@ -35,7 +35,7 @@ export const TIGER = Object.freeze({
   // 곶감이다! It landed within `near` m of a persimmon tree with fruit on it: it runs `back` m home along its road, v m/s, over whoever is in its way (r m), and has lost hp of its health.
   scared: { near: 3.5, v: 7, back: 16, r: 1.6, hp: 0.12 },
   text: Object.freeze({ name: '호랑이 대장', hello: '떡 하나 주면 안 잡아먹지!', sniff: '킁킁!', tip: '호랑이는 나만 쫓아와요. 개미 떼 속에 서 있다가 동그라미가 멈추면 비켜요!', rule: '동그라미가 멈추면 비켜요!',
-    caught: '도토리 내놔!', loot: '곳간에 더 있지?', spit: '퉤!', fear: '…곶감?', miss: '어디 갔지?', flat: '납작!', heap: '떼로 납작!', scared: '곶감이다!',
+    caught: '도토리 내놔!', loot: '곳간에 더 있지?', spit: '퉤!', fear: '…곶감?', dodge: '비켜요!', miss: '어디 갔지?', flat: '납작!', heap: '떼로 납작!', scared: '곶감이다!',
     icon: 'tiger',
     // (The line that teaches it waits for its turn: another leader's may be on the screen.)
     says: Object.freeze({ tigerSmell: [['호랑이가 냄새를 맡았어요!', '감나무 앞으로 데려가면 깜짝 놀랄 거예요', { when: 'tree', priority: 7, kind: 'boss', duration: 3800, ttl: 12000 }],

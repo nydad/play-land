@@ -64,7 +64,7 @@ const STAR_RGB = rgbOf('#eae6ff');
 // 6.0.0 the HUD's boxes over the field that a sweep's count must not go under, in the canvas's own CSS pixels (only those that show).
 const BOXES = '.ag-map-control, .ag-streak > *, .ag-slot, .ag-star-reel, .ag-events, .ag-context';
 export function hudBoxes(canvas, list) {
-  list.length = 0; list.roof = 0;
+  list.length = 0; delete list.roof;
   const doc = canvas?.ownerDocument;
   if (!doc?.querySelectorAll) return list;
   const home = canvas.getBoundingClientRect();
@@ -73,7 +73,7 @@ export function hudBoxes(canvas, list) {
     if (r.width > 4 && r.height > 4) list.push({ left: r.left - home.left, right: r.right - home.left, top: r.top - home.top, bottom: r.bottom - home.top });
   }
   // (The bar at the top is a roof: words come up from below it, so nothing steps round it.)
-  const bar = doc.querySelector('.ag-barn-pill')?.getBoundingClientRect();
+  const bar = doc.querySelector?.('.ag-barn-pill')?.getBoundingClientRect();
   if (bar?.height > 4) list.roof = bar.bottom - home.top;
   return list;
 }

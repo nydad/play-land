@@ -931,15 +931,15 @@ export function makeScreens(overlay, game, api) {
     const retried=Math.min(WAVE.retryGiftSteps ?? 1,(api.checkpoints?.()?.wave?.retried ?? 0)+1);
     const gift=(WAVE.retryGift ? retryGiftFor(v6Of(s),s) : 0)*retried;
     if(!endless) retryWave.append(el('small','',gift?'곳간을 절반까지 채우고 도토리 '+gift+'개도 드려요':'곳간을 절반까지 채워 드려요'));
-    panel.append(retryWave,
-      button(endless?'처음부터 다시':'이 스테이지 처음부터',endless?()=>{
+    const afresh=button(endless?'처음부터 다시':'이 스테이지 처음부터',endless?()=>{
         open('restartEndless','끝없는 숲을 처음부터 다시 할까요?');
         panel.append(el('p','','웨이브 1부터 다시 시작해요.'),goButton('돌아가기',()=>lost(s)),
           button('처음부터 다시',restart,'ag-danger-btn'));
         focus();
-      }:restart),button('제목 화면',()=>menu({action:'title'}),'ag-secondary'));
+      }:restart);
+    if(six) afresh.append(el('small','',LOSS_TEXT.restart));
+    panel.append(retryWave,afresh,button('제목 화면',()=>menu({action:'title'}),'ag-secondary'));
     if(six && starred) panel.append(el('p','ag-star-result',LOSS_TEXT.stars(starred)));
-    if(six) [...panel.querySelectorAll('button')].find(b=>b.textContent==='이 스테이지 처음부터')?.append(el('small','',LOSS_TEXT.restart));
     focus();
   }
   function share() {

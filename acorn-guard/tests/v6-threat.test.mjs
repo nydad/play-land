@@ -84,7 +84,7 @@ test('G2 from stage 2 on a wave sends two different threats down two roads at on
 });
 
 test('G3 a horde is announced, leaves its burrow as one crowd and never fills the field past its limit', () => {
-  const sim = field([horde('ant', 'N', 150, { span: 3, delay: 6 })]);
+  const sim = field([horde('ant', 'N', 150, { span: 3, delay: 8 })]);
   sim.cmd({ type: 'skipIntro' });
   let most = 0, out = null, all = null;
   const seen = [];

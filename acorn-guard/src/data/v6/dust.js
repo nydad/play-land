@@ -1,7 +1,7 @@
 // 6.0.0 흙먼지 떼 (owner: THREAT; docs/V6.md section 13). The numbers of the dust ball, the hush before it and the weight of a crowd. null: no dust at all, the
 // game plays as it did before. sim/dust.js reads it as c.v6.dust (a test hands in its own by data.V6.dust), view/dust.js through v6Of(s).
 export const DUST = {
-  hush: 4,            // seconds before a horde in which nobody else leaves a burrow (HORDE.warn: the warning and the silence begin together)
+  hush: 4,            // seconds before a horde in which nobody else leaves a burrow (the warning, HORDE.warn, comes two seconds and a half sooner)
   kinds: ['ant', 'mouse', 'soldierAnt'],   // who runs in dust (the armoured ones with the small); every other horde walks in bare
   until: 0.4,         // the share of its road at which the dust falls off: before every road joins the trunk, in front of the boards and not on one seat
   mul: 3, cap: 5.5,   // how much faster than its own pace the ball runs, and the most metres a second

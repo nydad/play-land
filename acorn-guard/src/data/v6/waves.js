@@ -11,7 +11,7 @@
 // not touch it), it teaches XP without raising the hero's prices, the spawner warns HORDE.warn s ahead (event hordeWarn) and s.hordes follows it.
 // Groups marked twin:true are ordinary groups of a two-road wave; the mark only reaches the forecast (preview row `twin`).
 export const HORDE = {
-  warn: 4,            // seconds of notice before the first body
+  warn: 6.5,          // seconds of notice before the first body (time to walk to that road; the hush begins 4 s before it)
   sweepShare: 0.9,    // the share of a horde that must fall (not leak) for 'hordeSwept' to say clean:true
   sweepWindow: 1.5,   // seconds: the kills inside this window are one sweep (s.sweep.best, the gate's "largest single sweep")
   tiers: [20, 40, 80],// sweep sizes that emit 'sweep' (each once per sweep)

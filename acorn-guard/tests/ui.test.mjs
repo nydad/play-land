@@ -1029,7 +1029,7 @@ test('3.6.0 on a phone held upright the slot is the compact card (reels and one 
   // The wiring: the upright phone's media query (max-width 600 px) is the one the HUD's phone layout uses; the card's rules (style.css).
   const index=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8'), css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
   assert.match(index,/const upright=matchMedia\('\(max-width: 600px\) and \(min-height: 501px\), \(max-width: 600px\) and \(orientation: portrait\)'\)/);
-  assert.match(index,/makeSlot\(\{reduced,covered,compact:upright,/);
+  assert.match(index,/makeSlot\(\{reduced,covered,(?:wait:[^,]*,)?compact:upright,/);
   assert.match(css,/\.ag-slot\.compact \.ag-slot-detail \{display:none;\}/);
   // Its height, from the declarations the card is drawn with (a rule's later declaration wins, as in the browser): the card's borders and padding,
   // the reels' strip (its padding and a reel of 1em at its font size), the row gap and the line under it (the taller of the badge, with its
@@ -1134,7 +1134,7 @@ test('3.6.0 the 777 show runs on the jackpot tier only: its own gold flash, the 
   assert.match(index,/if \(roll\.tier==='jackpot'\) haptic\(60\);\n\s*else if \(roll\.tier==='big' && !reduced\.matches\) \{luck\.jackpot\(\);haptic\(36\);\}/);
   assert.match(index,/noFlash:\(\)=>root\.classList\.contains\('ag-no-flash'\)/);
   assert.match(index,/const handheld=matchMedia\('\(pointer: coarse\), \(max-width: 600px\), \(max-height: 600px\)'\);/);
-  assert.match(index,/makeSlot\(\{reduced,covered,compact:upright,phone:handheld,/);
+  assert.match(index,/makeSlot\(\{reduced,covered,(?:wait:[^,]*,)?compact:upright,phone:handheld,/);
   // The renderer's own test of a phone is the same one; it marks the crowded rung on the page as it does the lean look.
   const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8'), renderer=readFileSync(new URL('../src/view/renderer.js',import.meta.url),'utf8');
   assert.match(main,/mobile: matchMedia\('\(pointer: coarse\)'\)\.matches \|\| Math\.min\(innerWidth, innerHeight\) <= 600/);
@@ -3392,7 +3392,7 @@ test('3.6.0 the golden toad\'s notices: the plain, slick, first-slick and king s
   assert.match(index, /case 'toad': \{\n\s*const first=e\.slick && told\(surprisesSaid,'slickToad'\), \[title,desc\]=toadNotice\(e,first\);\n\s*enqueue\(title,again\('toad'\) && !first \? '' : desc,'toad',first\?'intro':undefined,first\?TOAD_RULE_NOTICE:undefined\);break;/);
   assert.match(index, /case 'status':if\(e\.toad && e\.status==='leap' && told\(surprisesSaid,'toadLeap'\)\) enqueue\(TOAD_TEXT\.leap,'','toad','toast',\{duration:2000,ttl:3000\}\);break;/);
   assert.match(index, /case 'toadCatch': \{\n\s*const \[title,desc\]=TOAD_TEXT\.caught\(number\(e\.amount\),e\.king\);\n\s*toadGone\(e\);luck\.jackpot\(\);enqueue\(title,desc,'toad','jackpot',\{duration:2600,ttl:5000\}\);haptic\(40\);break;/);
-  assert.match(index, /case 'toadEscape':toadGone\(e\);enqueue\(TOAD_TEXT\.escape,'','toad','toast',\{duration:2200,ttl:6000\}\);break;/);
+  assert.match(index, /case 'toadEscape':toadGone\(e\);enqueue\(e\.plain \? TOAD_TEXT\.home : TOAD_TEXT\.escape,'','toad','toast',\{duration:2200,ttl:6000\}\);break;/);
   // A toad caught or gone home takes back its stale lines unless another slick toad is still out; the first toad of a run that is already slick is
   // not introduced twice (the encyclopedia line and the rule in the same tick).
   assert.match(index, /function toadGone\(e\) \{\n\s*if\(!state\(\)\?\.enemies\.some\(o=>o\.slick===true && o\.hp>0 && o\.id!==e\.id\)\) notices\.drop\(n=>n\.id==='toad' && toadStale\(n\.title\)\);/);
@@ -3994,7 +3994,7 @@ test('3.8.0 the boots\' toast waits for the share beat inside the clear\'s celeb
   assert.match(screensSrc,/\?\.gear \? 3 : 1\.2/);
   assert.ok(3-left>=wait+flight-1e-9,`the toast at ${3-left} s, the beat done by ${wait+flight} s`);
   const screens={celebrating:0,blocked:()=>true,screen:'celebration'};
-  const allowed=new Function('gearNotice','boss','slot','screens',body+'return noticeAllowed;')(gearNotice,{hidden:true},{holds:()=>false},screens);
+  const allowed=new Function('gearNotice','boss','slot','screens','v6Of','state',body+'return noticeAllowed;')(gearNotice,{hidden:true},{holds:()=>false},screens,()=>null,()=>({}));
   const boots={title:'물장화를 신었어요!',kind:'evolve',overModal:true},level={title:'대장 Lv.9',kind:'evolve',overModal:true};
   for(const [celebrating,shows] of [[3,false],[1.2,false],[0.61,false],[0.6,true],[0,true]]) {
     screens.celebrating=celebrating;

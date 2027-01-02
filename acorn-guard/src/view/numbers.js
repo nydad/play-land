@@ -84,6 +84,16 @@ export class Numbers {
   // 6.0.0 (x, y): the middle of a count `half` wide, from `up` over it to `down` under it; rects: what the HUD shows now ({ left, right, top, bottom } in CSS
   // pixels). The count steps clear of them: to the left of the one it would touch if there is room, else under it. Written into `out`.
   static clear(x, y, half, up, down, rects, w, low, out) {
+    // A wide screen has the HUD at both sides and a notice in the middle: the nearest free place beside or under one of them.
+    if (w > 480) {
+      const free = (cx, cy) => cx - half >= 6 && cx + half <= w - 6 && cy + down <= low &&
+        rects.every(r => cx + half <= r.left - 4 || cx - half >= r.right + 4 || cy + down <= r.top - 4 || cy - up >= r.bottom + 4);
+      let best = free(x, y) ? 0 : Infinity;
+      out.x = x; out.y = y;
+      const over = (cx, cy) => { const far = Math.hypot(cx - x, cy - y); if (far < best && free(cx, cy)) { best = far; out.x = cx; out.y = cy; } };
+      if (best) for (const r of rects) { over(r.left - 6 - half, y); over(r.right + 6 + half, y); over(x, r.bottom + 6 + up); over(r.right + 6 + half, r.bottom + 6 + up); }
+      if (best < Infinity) return out;
+    }
     for (let pass = 0; pass < 3; pass++) {
       let moved = false;
       for (const r of rects) {
@@ -397,6 +407,8 @@ export class Numbers {
     if (!w.on) return 0;
     const gone = w.leaving === undefined ? 0 : (this.clock - w.leaving) / SWEEP_LOOK.end;
     if (gone >= 1) { w.on = false; return 0; }
+    // (A handful's count stays out from between 합체! and the name over it.)
+    if (!w.tier) for (const n of this.pool) if (n.active && n.style === 'formed') return 0;
     const v = this.camera.project(w.x, w.y, w.z, this.screen);
     if (w.dirty || w.version !== this.atlas.version) {
       w.dirty = false; w.version = this.atlas.version;
@@ -498,6 +510,15 @@ export class Numbers {
           if (other === this.sweep && PINNED.has(n.style)) continue;
           if (n.right < other.left || n.left > other.right) continue;
           if (center + half > other.top && center - half < other.bottom) center = other.top - half - 1;
+        }
+        // (A loud word that the others would push out at the top steps under them instead.)
+        if (this.boxes && LOUD.has(n.style) && center < y && center - half < (this.rects.roof ?? 0) - 4) {
+          center = y;
+          for (let i = placed - 1; i >= 0; i--) {
+            const other = this.screenHits[i];
+            if (n.right < other.left || n.left > other.right) continue;
+            if (center + half > other.top && center - half < other.bottom) center = other.bottom + half + 1;
+          }
         }
         n.lift = y - center;
         // 6.0.0: pushed too far up from its body to belong to it: let it go (its amount is in the swarm's next one).

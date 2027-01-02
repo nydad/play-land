@@ -110,3 +110,21 @@ test('6.0.0 no stage card of a new run ends in a road and a name alone', () => {
     assert.doesNotMatch(line?.text ?? '', /추천/);
   }
 });
+
+test('6.0.0 on a wide low screen a loud word keeps whole: clear of the chips at the left, the notice in the middle and the map, and under the bar', () => {
+  const rects = [{ left: 16, right: 136, top: 108, bottom: 158 }, { left: 16, right: 98, top: 164, bottom: 188 }, { left: 16, right: 92, top: 194, bottom: 226 },
+    { left: 270, right: 500, top: 70, bottom: 104 }, { left: 628, right: 724, top: 68, bottom: 188 }], out = {};
+  for (let x = 90; x <= 660; x += 30) for (let y = 80; y <= 280; y += 20) {
+    Numbers.clear(x, y, 80, 30, 30, rects, 740, 288, out);
+    for (const r of rects) assert.ok(out.x + 80 <= r.left || out.x - 80 >= r.right || out.y + 30 <= r.top || out.y - 30 >= r.bottom, x + ',' + y + ' ends under a box');
+    assert.ok(out.x >= 80 && out.x <= 660 && out.y + 30 <= 288);
+  }
+  const n = new Numbers(null, { project: (x, y, z, o) => Object.assign(o, { x: 380, y: 90, onScreen: true, behind: false }) }, false, () => ({ getContext: () => pen }));
+  n.resize(740, 360);
+  n.boxes = list => { list.length = 0; list.roof = 62; };
+  for (const style of ['awaken', 'formed', 'topple']) n.add(style, 0, 0, 0, 0, style);
+  for (let i = 0; i < 12; i++) { n.update(1 / 60); n.draw(); }
+  const words = n.pool.filter(q => q.active);
+  assert.ok(words.length > 1);
+  for (const w of words) assert.ok(w.top >= 50 && w.bottom <= 360, w.style + ' stands from ' + w.top + ' to ' + w.bottom);
+});

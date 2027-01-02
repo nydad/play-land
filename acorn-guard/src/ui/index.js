@@ -1056,7 +1056,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     // slot already holds that roll, so a fever a crate pays waits for its reels (one told at its own event lit the gauge before the 777 landed).
     if(feverSeen) luck.sync(live.fever,slot.holds('fever'));
     if (events.some(e=>e.type==='starRoll' || e.type==='reset')) {
-      for (const receipt of [...(live.run.starReceipts??[])]) starReels.push(v6Of(live) && receipt.awaken ? {...receipt,awaken:null,after:1.6} : receipt);
+      // (A star that made a 합체 has the longer moment of the two: the word and the name are read before its strip opens over them.)
+      const formed=events.some(e=>e.type==='formMade');
+      for (const receipt of [...(live.run.starReceipts??[])]) starReels.push(v6Of(live) && (receipt.awaken || formed) ? {...receipt,awaken:null,after:formed ? 2.3 : 1.6} : receipt);
     }
     if(six) beats.handle(events,live,ending);
     // Enter frozen phases even when the same batch also includes a wave or a reset.

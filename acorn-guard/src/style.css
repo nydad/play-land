@@ -1838,6 +1838,15 @@ html, body {
 .ag-slim-pick > small {grid-area:2/2;font-size:11px;line-height:1.15;color:#604937;}
 .ag-slim-pick > i {grid-area:2/1;justify-self:center;font-style:normal;font-size:13px;font-weight:700;color:#7e4a24;}
 #ui .ag-slim-pick.poor {background:#ebe6da;color:#665647;}
+/* (A 320 px screen: the price has to be read whole.) */
+@media (max-width:345px) {
+  #ui .ag-slim-row > button {padding-left:4px;padding-right:4px;}
+  #ui .ag-slim-row > .ag-slim-look {padding-right:18px;gap:2px;}
+  .ag-slim-look .ag-art {width:30px;height:30px;}
+  #ui .ag-slim-aim {flex-basis:70px;}
+  .ag-slim-up > b {font-size:14px;}
+  .ag-slim-up > small {font-size:12px;}
+}
 @media (max-height:500px) and (orientation:landscape) {
   .ag-tray.ag-walks .ag-tray-body, .ag-tray.ag-walks .ag-tray-body:is(.ag-has-summary,.ag-has-branches,.ag-has-builds) {max-height:none;}
   .ag-tray.ag-walks .ag-tray-body, .ag-tray.ag-walks .ag-build-list, #ui .ag-tray.ag-walks .ag-build-card {touch-action:pan-y;}

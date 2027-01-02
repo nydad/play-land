@@ -169,6 +169,7 @@ export class GlyphAtlas {
       pen += c.advance;
     }
     found = { advance: pen, count: list.length / 5, data: Float32Array.from(list) };
+    if (this.layouts.size >= 4000) this.layouts.clear();   // (an endless night shows numbers without end)
     this.layouts.set(text, found);
     return found;
   }

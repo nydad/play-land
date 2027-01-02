@@ -10,7 +10,7 @@ export const BALL = Object.freeze({
   train: 1.6,                     // behind a file of boards (plank.js) on the same road it waits so many m behind the last one
   relay: 0.4, reach: 3,           // every `relay` s one free place at the ball is taken by an ant from behind, `reach` m away at most
   drop: 8, more: 2, most: 14,     // places empty (or lying toppled) at one moment: it falls; `more` a time they have lifted it again, `most` at most
-  // From stage `from` on towers mow: a place whose ant is dead (not toppled) counts `dead` of one, is taken `relay` of the time sooner by the next, and the ball falls by itself
+  // From stage `from` on (2부: of that strength) towers mow: a place whose ant is dead (not toppled) counts `dead` of one, is taken `relay` of the time sooner by the next, and the ball falls by itself
   // only when no more than `left` of them still carry.
   sturdy: { from: 5, dead: 0.5, relay: 0.5, left: 2 },
   // What a carrier takes of any hit, and what the crowd behind a carried ball takes of a shot from in front of it.

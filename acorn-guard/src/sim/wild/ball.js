@@ -6,6 +6,7 @@
 // trick: 'carry' (a carrier), 'bowled' (the ball went over it and it lives), null. Events: ballDrop { id, skin, x, z, by: 'crew'|'topple'|'pot'|'log' }, ballLift { id, x, z, time }
 // (it wobbles: the great kick's moment), ballUp { id, x, z }, ballKick { id, skin, great, up, x, z }, ballBounce { id, x, z } (off his own door), ballStop { id, n, great, prize (acorns shaken
 //   out of it by a great one that went through more than a plain one can), x, z }, ballBurst { id, skin, x, z }, ballRam { id, skin, x, z, time } (the door stands open so long), ballRot { id, x, z } (nobody came back for it).
+import { strengthOf } from '../../data/campaigns.js';
 import { DT } from '../../data/constants.js';
 import { dist2, newId, sampleRoute } from '../world.js';
 import { settle } from '../dust.js';
@@ -109,7 +110,7 @@ function burst(c, g) {
 function carried(c, g) {
   const R = rule(c, 'ball'), row = g.row, P = g.places;
   for (let i = 0; i < P.length; i++) if (P[i] && P[i].hp <= 0) P[i] = null;
-  const up = P.filter(standing).length, dead = P.filter(e => !e).length, late = c.s.chapter >= R.sturdy.from;
+  const up = P.filter(standing).length, dead = P.filter(e => !e).length, late = strengthOf(c.s) >= R.sturdy.from;
   row.crew = up;
   if (!g.full || dusty(g)) {
     // (In the dust it goes with the middle one of them.)

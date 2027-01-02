@@ -14,7 +14,7 @@ const MELT = { span: 3.2, hpScale: 1 };
 // The two hordes with a trick. share: what the horde weighs, as a share of the wave's own health (sim/dust.js): more than an ordinary mass, for it has to live to show its trick.
 const ball = (path, delay, { n = BALL.count, share = 0.9, skin = 'pumpkin' } = {}) => ({ ...horde('ant', path, n, { ...MELT, delay }), trick: 'ball', share, skin });
 const snowball = (path, delay, more) => ball(path, delay, { ...more, skin: 'snow' }), melon = (path, delay, more) => ball(path, delay, { ...more, skin: 'melon' });
-const planks = (path, delay, { n = PLANK.count, share = 0.8 } = {}) => ({ ...horde('mouse', path, n, { ...MELT, span: 3.4, delay }), trick: 'plank', share });
+const planks = (path, delay, { n = PLANK.count, share = 1 } = {}) => ({ ...horde('mouse', path, n, { ...MELT, span: 3.4, delay }), trick: 'plank', share });
 // An animal that comes alone. Its number is literal (`solo`: the stage's count does not double it).
 const one = (enemy, path, delay, more) => ({ enemy, path, count: 1, interval: 0, delay, elite: false, solo: true, ...more });
 const thread = (path, delay) => one('spider', path, delay), mimic = (path, delay) => one('mimicFox', path, delay), tiger = (path, delay) => ({ enemy: 'tiger', path, count: 1, interval: 0, delay, elite: false });
@@ -38,7 +38,7 @@ const T = {
 
 const winter = {
   1: { 5: row(['ball'], T.ball, 0.6, [ball('N', 14)]) },
-  2: { 5: row(['plank'], T.plank, 0.6, [planks('N', 14)]) },
+  2: { 5: row(['plank'], T.plank, 0.75, [planks('N', 14)]) },
   // (Wave 2 shows the tree with a file of crows, wave 5 fills it with a mass.)
   3: { spots: [{ thing: 'tree', path: 'W', d: 23, waves: [2, 5] }], 3: row(['ball'], T.ball, 0.65, [ball('E', 14)]), 5: row(['tree'], T.tree, 0.65, [crows('W', 45, 15)]) },
   4: { 3: row(['spider'], T.thread, 0.65, [thread('N', 11), ants('N', 110, 13)]) },

@@ -15,6 +15,8 @@ const AT = {};
 function begin(c, g, e, dir, by) {
   g.fall = { dir, at: e.d, next: c.tick, n: 0, felled: 0, x: e.x, z: e.z };
   g.row.chain = 0; g.row.dir = dir;
+  // (From in front it works once: then the whole file knows him, whoever of them went down.)
+  if (dir < 0) g.brace = c.tick + T(rule(c, 'plank').down + rule(c, 'plank').brace);
   c.emit('plankPush', { id: g.row.id, dir, by, x: e.x, z: e.z });
 }
 // A ball that rolls into a board starts the chain the way it rolls (ball.js): a braced front is no match for it.
@@ -29,7 +31,7 @@ function pushed(c, g, list) {
   for (const e of list) {
     if (!up(e) || dist2(e, h) > P.r ** 2) continue;
     const dir = Math.sin(h.yaw) * Math.sin(e.yaw) + Math.cos(h.yaw) * Math.cos(e.yaw) >= P.behind ? 1 : -1;
-    if (dir > 0 || c.mob.get(e).w.brace <= c.tick) { begin(c, g, e, dir, 'hero'); return; }
+    if (dir > 0 || Math.max(g.brace, c.mob.get(e).w.brace) <= c.tick) { begin(c, g, e, dir, 'hero'); return; }
     if (c.tick - g.told > 30) { g.told = c.tick; c.emit('plankBrace', { id: g.row.id, x: e.x, z: e.z }); }
   }
 }
@@ -66,7 +68,7 @@ export const plank = {
     if (!g) {
       const row = { id: h.id, pathId: h.pathId, n: 0, of: h.count, chain: 0, dir: 0, best: 0, d: 0, x: e.x, z: e.z, yaw: e.yaw, out: false, back: { d: 0, x: e.x, z: e.z, yaw: e.yaw } };
       rows(c, 'plank').push(row);
-      g = own(c, 'plank')[h.id] = { row, h, route: m.route, list: [], d: 0, pace: 1.4, fall: null, told: -99 };
+      g = own(c, 'plank')[h.id] = { row, h, route: m.route, list: [], d: 0, pace: 1.4, fall: null, brace: 0, told: -99 };
     }
     m.w = { g, rank: g.list.push(e) - 1, bare: false, brace: 0, open: 0, fell: null };
     e.trick = 'plank';

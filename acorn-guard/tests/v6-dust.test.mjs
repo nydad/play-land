@@ -170,6 +170,8 @@ test('wave 5 from stage 2 on is another body than wave 3, and every one of them 
       const masses = wave.groups.filter(g => g.horde);
       for (const g of masses) assert.ok(met.has(g.enemy) || DUST.kinds.includes(g.enemy), `${id} ${i + 1}-${w + 1}: ${g.enemy} was met before`);
       if (w === 4 && i >= 1 && i < 5) {   // (a late stage deals its masses in an order of its own: data/v6/waves.js ORDER)
+        // (One of the new herds there is its own body: data/v6/wild/places.js. It has its line, and that is all it owes.)
+        if (masses.some(g => g.trick)) { assert.ok(wave.tip, `${id} ${i + 1}-5 has its line`); for (const g of wave.groups) if (!g.horde) met.add(g.enemy); return; }
         const heavy = masses.filter(g => !DUST.kinds.includes(g.enemy));
         assert.equal(heavy.length, 1, `${id} ${i + 1}-5 sends one heavy mass`);
         const g = heavy[0]; firsts.push(g.enemy);

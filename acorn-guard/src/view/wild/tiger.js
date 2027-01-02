@@ -20,6 +20,13 @@ export class TigerFx {
     if (e.type === 'tigerSmell') { if (this.talk?.text !== T.hello || this.talk.t > 1) this.say(e.id, T.sniff, 1, 26, '#fff6cf'); }
     else if (e.type === 'tigerCrouch') this.talk = null;
     else if (e.type === 'tigerGive') this.say(e.id, T.miss, 1.5, 26, '#fff6cf');
+    else if (e.type === 'tigerLoot') this.say(e.id, T.loot, 2.2, 28, '#ffb27a');
+    else if (e.type === 'tigerSpit') {
+      // His acorns fall out of its mouth, and back they are.
+      const y = K.ground(e.x, e.z);
+      K.say('tigerToll', T.spit + ' +' + e.amount, e.x - 1.2, 0.6, e.z + 1.6, { size: 30, color: '#ffe066', life: 1.5 });
+      K.fx.burst('coin', e.x, y + 0.7, e.z, 16, 0xffffff, 4, true);
+    }
     else if (e.type === 'tigerLeap') K.fx.burst('dust', e.x, K.ground(e.x, e.z) + 0.2, e.z, 4, DUST, 1.4);
     else if (e.type === 'tigerLand') {
       const y = K.ground(e.x, e.z), k = Math.min(1, e.n / 40);
@@ -69,6 +76,7 @@ export class TigerFx {
         }
       }
       this.prints(r, e, dt);
+      if (r.state === 'sniff' && this.fears(s, e)) K.numbers.tag(T.fear, e.x, K.ground(e.x, e.z) + e.y + 3.5, e.z, 26, '#ffd0a0', 1);
       if (r.ring) this.ring(r, h);
       this.body(r, e, dt, s);
     }
@@ -81,6 +89,8 @@ export class TigerFx {
       else K.numbers.tag(w.text, e.x, K.ground(e.x, e.z) + (w.text === T.scared ? 0.3 : e.y + 3.5), e.z + (w.text === T.scared ? 2.7 : 0), w.size * (K.calm ? 1 : w.t < 0.12 ? 0.6 + 3.6 * w.t : Math.max(1, 1.03 - (w.t - 0.12) * 0.3)), w.color, Math.min(1, (1 - u) * 5));
     }
   }
+  // A persimmon tree with fruit on it stands near: it has seen it, and it says so.
+  fears(s, e) { return !this.talk && !!s.wild?.tree?.some(o => !o.shaken && o.fruit > 0 && o.skin === 'persimmon' && Math.hypot(o.x - e.x, o.z - e.z) < 12); }
   // Its own big paws in the earth behind it, for a few seconds.
   prints(r, e, dt) {
     const K = this.kit;
@@ -114,9 +124,12 @@ export class TigerFx {
   body(r, e, dt) {
     const K = this.kit, y = K.ground(e.x, e.z), tick = (this.puff += dt) > 0.07;
     if (tick) this.puff = 0;
+    // A warm light goes with it: it is the one to watch, by night too.
+    if (r.state !== 'leap') { K.fx.mark(e.x, y + 0.05, e.z, 2.1, 0xffe0a0, 0.34, 0); K.fx.mark(e.x, y + 0.052, e.z, 2.15, 0xffc46a, 0.5, 0.9); }
     if (r.state === 'leap') K.fx.mark(e.x, y + 0.06, e.z, 1.5 - 0.25 * e.y, 0x3a2a1c, 0.34, 0);
     if (dt <= 0) return;
     if (r.state === 'slide' && tick) { K.fx.burst('dust', e.x + Math.sin(e.yaw), y + 0.2, e.z + Math.cos(e.yaw), 5, DUST, 2, true); K.fx.burst('chip', e.x + Math.sin(e.yaw), y + 0.2, e.z + Math.cos(e.yaw), 2, SOIL, 2.4); }
+    else if (r.loot > 0 && tick) { K.fx.burst('dust', e.x, y + 0.2, e.z, 2, DUST, 1.3); K.fx.burst('coin', e.x, y + 1.6, e.z, 1, 0xffffff, 1.4); }
     else if (r.state === 'scared' && tick) { K.fx.burst('dust', e.x, y + 0.2, e.z, 3, DUST, 1.5); K.fx.burst('drop', e.x, y + 2.2, e.z, 1, 0x9fdcff, 1.6); }
     else if (r.state === 'sit' && tick && Math.random() < 0.5) K.fx.burst('chip', e.x + 0.9 * Math.sin(e.yaw), y + 1.3, e.z + 0.9 * Math.cos(e.yaw), 1, 0xb5793c, 1.5);
     if (r.state === 'lie') K.enemies.birds(e.x + 1.1 * Math.sin(e.yaw), y + 1.9, e.z + 1.1 * Math.cos(e.yaw), 1.1, Math.min(1, r.t * 5), this.now);

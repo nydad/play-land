@@ -1,10 +1,12 @@
 // 6.0.0 호랑이 대장: it leaves the road for HIM, follows his footprints and leaps where he stood (data/v6/wild/tiger.js; docs/V6.md section 20.4).
 // Row (s.wild.tiger): { id, state, t (s in it), x, z (the ring's middle), ring 0|1 (it follows him)|2 (it stays: step off now), n (small ones in the ring now),
-//   at (the time of the footprint it has come to), leaps, flat (small ones it has flattened), visit (a guest) }.
+//   at (the time of the footprint it has come to), leaps, flat (small ones it has flattened), visit (a guest), loot (s it still runs for the barn with his acorns in its mouth) }.
 // state: 'road' → 'sniff' (in his footprints) → 'crouch' → 'leap' → 'slide' → 'lie' (on its chin) or 'sit' (on his bag) → 'home' → 'road'; 'scared' (곶감) → 'road'.
+// It has caught him: the towers round it hold their breath while it eats, then it runs for the barn with what it took, and every time it takes more. What it took falls out of its
+// mouth when it next lies on its chin, when it reels (휘청) and when it falls.
 // e.trick: the same word, null on the road. On small ones 'hush' (the ring has stopped over it: stiff with fright until it is down) and 'flat' (it came down on it; it pops a moment later).
-// Events: tigerSmell, tigerGive (it gives up), tigerCrouch { id, x, z }, tigerLock { id, n, x, z }, tigerLeap { id, x, z }, tigerCaught { id, amount, x, z } (it sits on his bag),
-// tigerLand { id, n, big, caught, x, z, left }, tigerLie { id, n, time, x, z }, tigerUp, tigerScared { id, x, z } (곶감: the persimmon tree), stun { towerIds, dur, by } as from any leader.
+// Events: tigerSmell { id, x, z, tree (a persimmon tree stands near) }, tigerGive (it gives up), tigerCrouch { id, x, z }, tigerLock { id, n, x, z }, tigerLeap { id, x, z }, tigerCaught { id, amount, x, z } (it sits on his bag),
+// tigerLand { id, n, big, caught, x, z, left }, tigerLie { id, n, time, x, z }, tigerUp, tigerLoot { id, x, z } (it runs for the barn), tigerSpit { id, amount, x, z } (his acorns are back), tigerScared { id, x, z } (곶감: the persimmon tree), stun { towerIds, dur, by } as from any leader.
 import { DT } from '../../data/constants.js';
 import { visitingBoss } from '../enemies.js';
 import { dist2, nearestOnRoute, position, sampleRoute, walkable } from '../world.js';
@@ -14,9 +16,10 @@ import { footprints, own, rows, rule } from './index.js';
 import { tigerRam } from './tree.js';
 
 // Its private record, m.w: off (it has left its road and stands at x, z, y up), yaw, rest, from (the metre it left the road at), at (its footprint's time), hit (whom this leap has met),
-// n, big, sx, sz (where it leapt from), ux, uz (which way), slid, lie, to (the metre it goes home to), run.
+// n, big, sx, sz (where it leapt from), ux, uz (which way), slid, lie, to (the metre it goes home to), run, fed (how often it has caught him), ate (the acorns in its mouth), gives (how
+// often in a row he has got away).
 const STEADY = new Set(['crouch', 'leap', 'slide', 'scared']);   // nothing stops it now: a quarter of its health breaks when it has come down (sim/stagger.js)
-const OPEN = new Set(['slide', 'lie', 'sit']);
+const OPEN = new Set(['slide', 'lie']), DOWN = new Set(['slide', 'lie', 'sit']);   // its guard is down; it is off its feet
 
 const go = (row, e, state) => { row.state = state; row.t = 0; e.trick = state === 'road' ? null : state; };
 const stand = (w, e) => { e.x = w.x; e.z = w.z; };
@@ -79,8 +82,10 @@ function small(c) {
   list.length = n;
 }
 function goHome(c, w, e, m, row, R) {
-  const back = R.back[Math.min(row.leaps, R.back.length - 1)], at = nearestOnRoute(m.route, e.x, e.z);
-  const d = Math.min(w.from + R.ahead, Math.max(w.from - back, at.at, 0)), p = sampleRoute(m.route, d, {});
+  // (With his acorns, or when he only runs away from it, it loses no road.)
+  const fed = row.state === 'sit', back = fed || w.gives ? 0 : R.back[Math.min(row.leaps, R.back.length - 1)], at = nearestOnRoute(m.route, e.x, e.z);
+  const d = Math.min(w.from + (fed ? R.loot.ahead : R.ahead), Math.max(w.from - back, at.at, 0), Math.max(w.from, m.route.length - R.door)), p = sampleRoute(m.route, d, {});
+  w.looting = fed;
   w.to = { x: p.x, z: p.z, d };
   w.y = 0;
   row.ring = row.n = 0;
@@ -89,10 +94,21 @@ function goHome(c, w, e, m, row, R) {
 function onRoad(c, w, e, m, row, d) {
   w.off = false;
   w.y = 0;
-  w.rest = row.visit ? rule(c, 'tiger').visit.rest : rule(c, 'tiger').rest;
+  const R = rule(c, 'tiger');
+  w.rest = row.visit ? R.visit.rest : R.rest;
+  if (w.gives >= R.bold.n) { w.gives = 0; w.rest = R.bold.time; }
   e.d = d;
   go(row, e, 'road');
   position(e, m.route, m);
+  if (w.looting) { w.looting = false; row.loot = R.loot.time; c.emit('tigerLoot', { id: e.id, x: e.x, z: e.z }); }
+}
+// What it took from him falls out of its mouth.
+function spit(c, w, e, row) {
+  row.loot = 0;
+  if (!w.ate) return;
+  c.s.money += w.ate;
+  c.emit('tigerSpit', { id: e.id, amount: w.ate, x: e.x, z: e.z });
+  w.ate = 0;
 }
 // It has come down where he stood.
 function land(c, w, e, m, row, R) {
@@ -106,12 +122,13 @@ function land(c, w, e, m, row, R) {
   const caught = w.caught = dist2(h, e) < R.hero ** 2;
   crush(c, w, e, R.ring, R, caught);
   w.pool = c.s.pools.some(p => dist2(p, e) <= p.r ** 2);
-  const towerIds = [];
-  for (const t of c.s.towers) if (dist2(t, e) < R.tower.r ** 2) { t.stunned = Math.max(t.stunned ?? 0, R.tower.stun); towerIds.push(t.id); }
-  if (towerIds.length) c.emit('stun', { towerIds, dur: R.tower.stun, by: e.id });
+  const towerIds = [], { r, stun } = caught ? R.hush : R.tower;
+  for (const t of c.s.towers) if (dist2(t, e) < r ** 2) { t.stunned = Math.max(t.stunned ?? 0, stun); towerIds.push(t.id); }
+  if (towerIds.length) c.emit('stun', { towerIds, dur: stun, by: e.id });
   if (caught) {
-    const amount = Math.round(c.s.money * R.toll);
+    const amount = Math.round(c.s.money * R.toll[Math.min(w.fed++, R.toll.length - 1)]);
     c.s.money -= amount;
+    w.ate += amount;
     c.emit('tigerCaught', { id: e.id, amount, x: e.x, z: e.z });
   }
   go(row, e, 'slide');
@@ -122,6 +139,8 @@ function land(c, w, e, m, row, R) {
 // He stands before a crowd and holds it (sim/hands.js): the one thing it cannot resist.
 const tempting = (c, R) => c.hold?.on === true && c.hold.held.length >= R.hold.n;
 
+// A persimmon tree with fruit on it, within r m.
+const fears = (c, e, r) => !!c.s.wild.tree?.some(o => !o.shaken && o.fruit > 0 && o.skin === 'persimmon' && dist2(o, e) < r * r);
 // Its nose finds the nearest of his last footprints; with none of them fresh it goes straight to him.
 function sniffs(c, e, w, row) {
   let best = Infinity;
@@ -129,11 +148,13 @@ function sniffs(c, e, w, row) {
   for (const p of footprints(c)) { const q = dist2(p, e); if (c.s.t - p.t < 8 && q < best) { best = q; w.at = p.t - 1e-6; } }
   row.at = w.at;
   go(row, e, 'sniff');
-  c.emit('tigerSmell', { id: e.id, x: e.x, z: e.z });
+  c.emit('tigerSmell', { id: e.id, x: e.x, z: e.z, tree: fears(c, e, 18) });
 }
 
 const DO = {
   road(c, w, e, m, row, R, far) {
+    // (With its mouth full it smells nothing.)
+    if (row.loot > 0) { row.loot = Math.max(0, row.loot - DT); return; }
     w.rest = Math.max(0, w.rest - DT);
     const now = tempting(c, R);
     if (w.rest > 0 && !(now && row.t > 0.8) || far > (now ? R.hold.smell : R.smell) || e.d > m.route.length - R.door) return;
@@ -154,9 +175,11 @@ const DO = {
     if (far < R.near) {
       row.x = c.s.hero.x; row.z = c.s.hero.z;
       row.ring = 1;
+      w.gives = 0;
       go(row, e, 'crouch');
       c.emit('tigerCrouch', { id: e.id, x: row.x, z: row.z });
     } else if (row.t > R.give || far > Math.max(R.far, R.hold.smell)) {
+      w.gives++;
       c.emit('tigerGive', { id: e.id, x: e.x, z: e.z });
       goHome(c, w, e, m, row, R);
     }
@@ -196,12 +219,14 @@ const DO = {
       w.n = 0;
       go(row, e, 'scared');
       c.emit('tigerScared', { id: e.id, x: e.x, z: e.z });
+      spit(c, w, e, row);
       blow(c, e, R.scared.hp, e.x, e.z);
       return;
     }
     w.lie = w.caught ? R.eat : (w.pool ? R.stuck : R.lie) + Math.min(R.heap.most, R.heap.each * w.n);
     go(row, e, w.caught ? 'sit' : 'lie');
     c.emit('tigerLie', { id: e.id, n: w.n, time: w.lie, x: e.x, z: e.z });
+    if (!w.caught) spit(c, w, e, row);
   },
   lie(c, w, e, m, row, R) {
     if (row.t < w.lie) return;
@@ -230,7 +255,7 @@ DO.sit = DO.lie;
 
 export const tiger = {
   born(c, e, m) {
-    const R = rule(c, 'tiger'), visit = visitingBoss(c, e.wave), row = { id: e.id, state: 'road', t: 0, x: 0, z: 0, ring: 0, n: 0, at: 0, leaps: 0, flat: 0, visit };
+    const R = rule(c, 'tiger'), visit = visitingBoss(c, e.wave), row = { id: e.id, state: 'road', t: 0, x: 0, z: 0, ring: 0, n: 0, at: 0, leaps: 0, flat: 0, visit, loot: 0 };
     rows(c, 'tiger').push(row);
     own(c, 'tiger').small ??= [];
     if (visit) {
@@ -238,7 +263,7 @@ export const tiger = {
       if (m.staggers !== undefined) m.staggers = Math.max(m.staggers, (c.v6.stagger?.lines.length ?? 0) - R.visit.lines);
     }
     else e.hp = e.maxHp *= R.seat.hp;
-    m.w = { row, off: false, x: 0, z: 0, y: 0, rest: 1.5, at: 0, hit: new Set(), n: 0, big: 0, slid: 0, lie: 0 };
+    m.w = { row, off: false, x: 0, z: 0, y: 0, rest: 1.5, at: 0, hit: new Set(), n: 0, big: 0, slid: 0, lie: 0, fed: 0, ate: 0, gives: 0 };
   },
   tick(c) {
     const R = rule(c, 'tiger'), list = c.s.wild.tiger;
@@ -249,7 +274,8 @@ export const tiger = {
       if (STEADY.has(row.state)) m.staggerGap = Math.max(m.staggerGap ?? 0, 2.5 * DT);
       else if (e.staggerT > 0) {
         // 휘청: on its chin it stays down for as long as that lasts; whatever else it was about is forgotten.
-        if (OPEN.has(row.state)) row.t = Math.max(row.t, w.lie); else if (row.state === 'sniff') goHome(c, w, e, m, row, R);
+        if (DOWN.has(row.state)) row.t = Math.max(row.t, w.lie); else if (row.state === 'sniff') goHome(c, w, e, m, row, R);
+        spit(c, w, e, row);
         continue;
       } else if (e.frozen || e.stunned) continue;
       row.t += DT;
@@ -258,8 +284,8 @@ export const tiger = {
   },
   pace(c, e, m, route, n) {
     if (m.w.small || m.w.off) return 0;
-    const R = rule(c, 'tiger').visit;
-    return m.w.row.visit ? n * R.v / (m.species.speed * m.bossPace) : n;
+    const R = rule(c, 'tiger'), v = m.w.row.loot > 0 ? R.loot.v : m.w.row.visit ? R.visit.v : 0;
+    return v ? n * v / (m.species.speed * m.bossPace) : n;
   },
   place(c, e, m) {
     const w = m.w;
@@ -271,7 +297,8 @@ export const tiger = {
   },
   take(c, e, m) {
     if (m.w.small) return 1;
-    const R = rule(c, 'tiger');
-    return OPEN.has(m.w.row.state) ? R.open : e.staggerT > 0 ? 1 : R.hide;
+    const R = rule(c, 'tiger'), row = m.w.row;
+    return OPEN.has(row.state) ? R.open : e.staggerT > 0 ? 1 : row.loot > 0 ? R.loot.hide : R.hide;
   },
+  lost(c, e, m, fell) { if (fell && !m.w.small) spit(c, m.w, e, m.w.row); },
 };

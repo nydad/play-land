@@ -77,7 +77,7 @@ export function wildStart(c, index, local) {
   const list = c.v6.wild?.places?.[c.s.run.campaign === 'spring' ? 'spring' : 'winter']?.[c.s.chapter]?.spots;
   if (!list) return;
   list.forEach((row, i) => {
-    if (!wildOn(c.v6, row.thing) || !HOOKS[row.thing].spot) return;
+    if (!wildOn(c.v6, row.thing) || !HOOKS[row.thing].spot || row.needs?.some(key => !wildOn(c.v6, key))) return;
     const live = c.s.wild?.[row.thing];
     if (live) { const at = live.findIndex(o => o.spot === i); if (at >= 0) live.splice(at, 1); }
     if (!row.waves || row.waves.includes(local + 1)) HOOKS[row.thing].spot(c, { ...row, spot: i, pathId: roadOf(c, row.path) }, index);

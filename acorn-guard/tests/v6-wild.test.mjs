@@ -95,7 +95,7 @@ test('6.0.0 새 것들: every thing plays its first place, twice the same, and l
 test('6.0.0 새 것들: words, shapes and sounds are there and small', () => {
   for (const key of THINGS) {
     const text = WILD[key].text, lines = [];
-    (function walk(o) { for (const v of Object.values(o)) if (typeof v === 'string') lines.push(v); else if (v && typeof v === 'object') walk(v); })({ ...text, says: Object.values(text.says ?? {}).map(l => l.slice(0, 2)), icon: undefined });
+    (function walk(o) { for (const v of Object.values(o)) if (typeof v === 'string') lines.push(v); else if (v && typeof v === 'object') walk(v); })({ ...text, says: Object.values(text.says ?? {}).flatMap(l => Array.isArray(l[0]) ? l : [l]).map(l => l.slice(0, 2)), icon: undefined });
     for (const line of lines) { assert.ok(line.length <= 48, line); assert.doesNotMatch(line, /[A-Za-z]|습니다|십시오/, line); }
     assert.ok(text.icon && Object.keys(text.says).length, key + ' says something once');
     assert.equal(typeof WILD[key].on, 'boolean');

@@ -425,6 +425,8 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
     for(let i=fields.length;i<fieldCount;i++) visible(fieldTags[i],false);
     fieldCount=fields.length;
     for(const e of s.enemies) if(e.type==='toad') targets.push({obj:e,art:e.type,y:1.5});
+    // 6.0.0 a tree birds are sitting in (sim/wild/tree.js): off the screen its pin points the way, like a crate's.
+    for(const r of s.wild?.tree ?? []) if(!r.shaken && r.birds>=3 && !overview) targets.push({obj:r,art:'crow',y:3.4});
     // A leader's pointer: a body found by the HUD record's id (a look-alike has no record, so no pointer). The overview shows the whole forest: no pointer.
     const pointed=leaderPointers(s.enemies,leaders,overview,leaderTargets);
     for(let i=0;i<pointed;i++) targets.push(leaderTargets[i]);

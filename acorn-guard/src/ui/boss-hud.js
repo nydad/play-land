@@ -1,6 +1,7 @@
 import {ENEMIES} from '../data/enemies.js';
 import {STORY,LEADER_RULES,LEADER6,HUNT,bearRule,enemyName} from '../data/text.js';
 import {v6Of} from '../data/v6/index.js';
+import {leaderRule} from './wild.js';
 import {el,flag,label,number,visible} from './dom.js';
 import {icon} from './icons.js';
 import {DISABLE_LOOK,leaderLook,lookOf} from '../view/disable-looks.js';
@@ -309,7 +310,7 @@ export function makeBossHud(banner,pill,list) {
     // 3.6.0 빠른 사냥: a leader that leaves marks comes in saying the quick rule (QUICK_RULE) over the bar that shows its gold notch, while the
     // chance is open; the bear keeps its own rule, and the leak rule stays in the to-do lines (ui/index.js shows the line the card does not).
     if(prominent) label(rule,warning ? (lead.straw?'허수아비가 대신 맞아요':sting?'표시된 '+look.name+' 초소가 '+look.verb+'!':burying?'표시된 '+look.name+' 초소 곁으로!':look.name+' 원 안의 초소가 '+look.verb+'!')+' · '+Math.max(1,Math.ceil(warning.remaining-1e-9))+'초 남았어요' :
-      lead.type==='bear'?bearRule(s.mode,s):quickOpen(lead.hunt,lead.road)?QUICK_RULE:v6Of(s)?LEADER6.rule:STORY.bossRule);
+      lead.type==='bear'?bearRule(s.mode,s):quickOpen(lead.hunt,lead.road)?QUICK_RULE:v6Of(s)?leaderRule(lead.type) || LEADER6.rule:STORY.bossRule);
     // 3.2.0: the pill says what the leader is doing in its last stand ("준비!" while it braces, "질주!" while it runs) in place of the count.
     const stand=lead.stand>0,total=alive.length;
     // (6.0.0 a dazed leader's word stands in the name's place: the pill is short, and the bar is what shines.)

@@ -172,7 +172,10 @@ export class HandsFx {
     if (u.fill > 0.02) fx.mark(u.x, y - 0.003, u.z, r, L.honey, (0.12 + 0.07 * beat) * u.fill * u.on, 0.001);
     if (some && !fx.crowded) fx.dashed(u.x, y - 0.002, u.z, r * 1.018, L.honeyEdge, alpha * 0.75, 0.925, 22);
     fx.dashed(u.x, y, u.z, r, u.fill > 0.5 ? 0xffe08a : L.honey, alpha, 0.945, 22);
-    if (u.n >= L.count && !(held && (u.x - held.x) ** 2 + (u.z - held.z) ** 2 < 25)) this.numbers.tag('×' + u.n, u.x, y + 0.3, u.z - r * 0.98, (19 + 13 * load) * (1 + 0.3 * u.pop), load < 1 ? '#fff0c4' : '#ffc93d', u.on);
+    // (own: a place of the new things that counts for itself, view/wild/tree.js. It is said anew every frame.)
+    const own = this.numbers.own, mine = own && (u.x - own.x) ** 2 + (u.z - own.z) ** 2 < own.r ** 2;
+    this.numbers.own = null;
+    if (u.n >= L.count && !mine && !(held && (u.x - held.x) ** 2 + (u.z - held.z) ** 2 < 25)) this.numbers.tag('×' + u.n, u.x, y + 0.3, u.z - r * 0.98, (19 + 13 * load) * (1 + 0.3 * u.pop), load < 1 ? '#fff0c4' : '#ffc93d', u.on);
   }
   // ---- 문 앞 ----
   doorFrame(s, dt, clock, routes) {

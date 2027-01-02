@@ -28,6 +28,7 @@ export const TREE = Object.freeze({
     cherry: Object.freeze({ name: '앵두나무', tip: '새들이 앵두 먹으러 앉아요. 잔뜩 앉으면 나무를 쿵 들이받아요!' }),
     hint: '지금 들이받아요!', ram: '쿵!', rain: '우수수!', rustle: '바스락', gone: '다 먹었다!',
     icon: 'crow',
-    says: Object.freeze({ treeSit: ['새들이 나무에 앉아요!', '새까매지면 나무를 들이받아요'] }),
+    says: Object.freeze({ treeSit: [['{길} 앵두나무에 새들이 앉아요!', '잔뜩 앉으면 달려가서 쿵 들이받아요', { when: 'cherry', duration: 3600, ttl: 8000 }],
+      ['{길} 감나무에 새들이 앉아요!', '새까매지면 달려가서 쿵 들이받아요', { duration: 3600, ttl: 8000 }]] }),
     buzz: Object.freeze({ treeRam: 45 }) }),
 });

@@ -2,7 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WILD } from '../src/data/v6/wild/index.js';
-import { LAY } from '../src/data/v6/wild/places.js';
+import { LAY, PLACES } from '../src/data/v6/wild/places.js';
+import { V6, introFor, tablesOf } from '../src/data/v6/index.js';
+import { CAMPAIGNS } from '../src/data/campaigns.js';
+import { ENEMIES } from '../src/data/enemies.js';
 import { nearestOnRoute, sampleRoute } from '../src/sim/world.js';
 import { stageFor, until } from '../tools/wild/scene.mjs';
 
@@ -81,13 +84,67 @@ test('6.0.0 호랑이 대장: whoever stays in the ring pays acorns and nobody d
   const at = out(), { sim, s, e, row } = at, p = at.spot(6);
   s.money = 1000;
   const seen = bait(at, p, { aside: 0 }), toll = of(seen, 'tigerCaught')[0];
-  assert.ok(toll && Math.abs(toll.amount - 1000 * R.toll) < 12, JSON.stringify(toll));
+  assert.ok(toll && Math.abs(toll.amount - 1000 * R.toll[0]) < 12, JSON.stringify(toll));
   until(sim, 1, () => row.state === 'sit', () => put(s, p));
   assert.equal(row.state, 'sit');
   const t0 = s.t;
   until(sim, 6, () => row.state !== 'sit', () => { at.far(); e.hp = e.maxHp; });
   assert.ok(Math.abs(s.t - t0 - R.eat) < 0.15);
   assert.ok(s.barn.hp > 0 && s.phase === 'wave');
+});
+test('6.0.0 호랑이 대장: fed, it stops the towers round it and runs for the barn; each time it takes more, and it all falls out when it lies on its chin', () => {
+  const at = out(), { sim, s, e, row } = at, p = at.spot(6), from = e.d;
+  s.money = 1000;
+  const site = s.plots.find(q => q.open && !q.towerId);
+  until(sim, 0.5, () => false, () => { put(s, { x: site.padX, z: site.padZ }); s.money = 1000; });
+  assert.deepEqual(sim.cmd({ type: 'build', plotId: site.id, family: 'dandelion' }), { ok: true });
+  const tower = s.towers.at(-1);
+  tower.x = p.x + 3; tower.z = p.z; s.money = 1000;
+  const first = of(bait(at, p, { aside: 0 }), 'tigerCaught')[0].amount;
+  assert.ok(tower.stunned >= R.hush.stun - 0.1, 'the tower holds its breath: ' + tower.stunned);
+  const ran = until(sim, 12, () => row.loot > 0, () => { at.far(); e.hp = e.maxHp; });
+  assert.equal(of(ran, 'tigerLoot').length, 1);
+  const d = e.d, t = s.t;
+  assert.ok(d >= from, 'it lost no road');
+  const smelt = until(sim, 2, () => false, () => { put(s, at.spot(-3)); e.hp = e.maxHp; });
+  assert.ok((e.d - d) / (s.t - t) > R.visit.v * 1.3, 'it runs: ' + (e.d - d) / (s.t - t));
+  assert.equal(of(smelt, 'tigerSmell').length, 0, 'with its mouth full it smells nothing');
+  e.d = 14; s.money = 1000; row.loot = 0.01;
+  const q = at.spot(6), again = of(bait(at, q, { aside: 0 }), 'tigerCaught')[0].amount;
+  assert.ok(again > first * 1.4, first + ' ' + again);
+  e.d = 14;
+  until(sim, 8, () => row.state === 'road', () => { at.far(); e.hp = e.maxHp; });
+  e.d = 14; row.loot = 0.01;
+  const purse = s.money, w = at.spot(6), seen = [...bait(at, w), ...until(sim, 2, () => row.state === 'lie', at.far)], spit = of(seen, 'tigerSpit');
+  assert.equal(spit.length, 1); assert.equal(spit[0].amount, first + again);
+  assert.ok(s.money >= purse + first + again);
+});
+test('6.0.0 호랑이 대장: who only runs away from it twice sees it trot on for the barn', () => {
+  const at = out(), { sim, s, e, row } = at, gives = [];
+  // He shows himself until it has smelt him, then he is gone.
+  for (let i = 0; i < R.bold.n; i++) {
+    until(sim, 20, () => row.state === 'sniff', () => { e.hp = e.maxHp; e.d = Math.min(e.d, 20); put(s, at.spot(8)); });
+    gives.push(...of(until(sim, 20, () => row.state === 'road', () => { e.hp = e.maxHp; at.far(); }), 'tigerGive'));
+  }
+  assert.equal(gives.length, R.bold.n);
+  const on = until(sim, R.bold.time - 1, () => false, () => { e.hp = e.maxHp; e.d = Math.min(e.d, 30); put(s, at.spot(4)); });
+  assert.equal(of(on, 'tigerSmell').length, 0, 'it trots on');
+  assert.ok(of(until(sim, 4, () => row.state === 'sniff', () => { e.hp = e.maxHp; e.d = Math.min(e.d, 30); put(s, at.spot(4)); }), 'tigerSmell').length, 'and then it has his smell again');
+});
+test('6.0.0 호랑이 대장: where it leads the last wave a crowd of that wave walks its road behind it, nobody is added, and the stage\'s story names it', () => {
+  const off = { ...V6, wild: { ...WILD, tiger: { ...WILD.tiger, on: false } } }, on = { ...V6, wild: { ...WILD, tiger: { ...WILD.tiger, on: true } } };
+  let seats = 0;
+  for (const camp of ['winter', 'spring']) for (const [stage, row] of Object.entries(PLACES[camp])) if (row.seat) {
+    seats++;
+    const last = v6 => tablesOf(v6, camp, CAMPAIGNS[camp].data).WAVES[stage - 1].at(-1).groups, with_ = last(on), before = last(off), lead = with_.find(g => g.enemy === 'tiger'), name = camp + ' ' + stage;
+    assert.ok(with_.some(g => g.horde && g.path === lead.path && ['ant', 'mouse'].includes(g.enemy) && g.delay - lead.delay === R.seat.before), name + ' has its crowd');
+    assert.equal(with_.reduce((n, g) => n + g.count, 0), before.reduce((n, g) => n + g.count, 0), name);
+  }
+  assert.ok(seats >= 3);
+  const s = { mode: 'story', chapter: 9, run: { v6: true, campaign: 'winter' } }, line = '개미왕이 멧돼지 대장과 함께 와요.';
+  assert.equal(introFor(s, line), WILD.tiger.on && PLACES.winter[9].seat ? line.replace('멧돼지 대장', '호랑이 대장') : line);
+  assert.equal(introFor({ ...s, run: {} }, line), line, 'an old run keeps its words');
+  assert.equal(introFor({ ...s, chapter: 1 }, line), line);
 });
 test('6.0.0 호랑이 대장: honey where it lands keeps it down twice as long', () => {
   const at = out(), { s } = at, p = at.spot(6);

@@ -781,6 +781,8 @@ export function createView(canvas, options = {}) {
         // A crit that a pairing strengthened keeps the pairing's word beside "치명!" (number-style.js).
         const style = hitStyle(e), syn = synOf(e);
         const boss = enemy?.boss || bossIds.has(e.id);
+        // wild: while the tiger crouches and leaps its ring speaks, not the numbers on its back.
+        if (enemy?.type === 'tiger' && (enemy.trick === 'crouch' || enemy.trick === 'leap')) { enemies.hit(e.id); break; }
         // 3.5.0 a worm's 둘로! and a snowball's ❄ number stand on their own, never folded into a blast's total.
         if (group && !boss && style !== 'split' && style !== 'ball') numbers.addBlast(group, e.dmg, y, style, e.blocked, maxHp, !!e.resist, syn);
         else numbers.add(e.id, e.dmg, hx, y, hz, style, e.blocked, maxHp, false, !!e.resist, boss, undefined, syn);

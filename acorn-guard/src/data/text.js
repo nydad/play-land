@@ -66,7 +66,7 @@ export const BOSS_GIMMICK = {
   // 4.0.0 풍차 언덕's master (data/enemies.js stag): its charge and the log's answer (first words: track (a) owns them).
   stag: a => `${a.charge.every[0]}초마다 뿔을 낮추고 ${a.charge.run}m 돌진해요 · 예고에 불 통나무를 던지면 넘어져요`,
   // 6.0.0 (data/v6/wild/tiger.js).
-  tiger: () => '대장 발자국을 따라와서 덮쳐요. 동물 떼 속에 서 있다가 동그라미가 멈추면 비켜요',
+  tiger: () => '내 발자국을 따라와서 덮쳐요. 동물 떼 속에 서 있다가 동그라미가 멈추면 비켜요',
 };
 // 3.9.0 꽃밭 (sim/enemies.js mantis, the bushes): the 꽃사마귀 여왕's first stop, landing mark and honey hold in a fight (ui/index.js bossAbility,
 // [title, line] from its ability row; not BOSS_PHASE rows, whose names are the 1부 leaders'), its exit at the stage-12 clear, the word over a bush

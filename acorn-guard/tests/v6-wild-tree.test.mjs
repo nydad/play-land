@@ -24,7 +24,7 @@ function ram({ sim, s, t }, seconds = 2) {
 
 test('6.0.0 까치밥 감나무: it stands beside a road of either board, never on a site, a pad or a road, and is told of', () => {
   for (const campaign of ['winter', 'spring']) for (const [stage, row] of Object.entries(PLACES[campaign])) for (const spot of (row.spots ?? []).filter(o => o.thing === 'tree')) {
-    const { sim, s } = stageFor('tree', { campaign, stage: +stage, spots: [{ ...spot, waves: [1] }], add: [] });
+    const { sim, s } = stageFor('tree', { campaign, stage: +stage, spots: [{ ...spot, waves: [1], needs: undefined }], add: [] });
     until(sim, 30, () => s.wild?.tree, () => card(sim));
     const t = s.wild?.tree?.[0], where = campaign + ' ' + stage;
     assert.ok(t, where + ' has one');
@@ -112,6 +112,28 @@ test('6.0.0 까치밥 감나무: it stays into the next wave with new fruit, and
   until(sim, 0.1);
   assert.ok(at.t.birds >= 8, at.t.birds + ' sit there');
   assert.ok(of(ram(at, 1.2), 'treeDrop').length >= 8);
+});
+test('6.0.0 까치밥 감나무: where the next wave has no tree nobody is left hanging in the air or stiff on his way down', () => {
+  const one = { spots: [{ thing: 'tree', path: 'N', d: 17, waves: [1] }] }, next = ({ sim, s }) => until(sim, 1, () => s.wave.latestIndex >= 1, () => { away(s); sim.cmd({ type: 'callWave' }); });
+  // They sit: they fly on.
+  const at = seated(12, one), sat = at.s.enemies.filter(e => e.trick === 'perch');
+  next(at);
+  assert.ok(!at.s.wild.tree.length, 'the tree is gone');
+  until(at.sim, 0.5);
+  assert.ok(sat.every(e => e.hp <= 0 || e.trick !== 'perch'), 'nobody sits on air');
+  // They fall: they come down, and get up again.
+  const fell = seated(12, { ...one, rule: { drop: { ...R.drop, share: 0, each: 0 } } }), down = fell.s.enemies.filter(e => e.trick === 'perch');
+  ram(fell, 0.12); next(fell);
+  assert.ok(down.some(e => e.trick === 'fall'), 'some are in the air yet');
+  until(fell.sim, 9, () => false, () => away(fell.s));
+  assert.ok(down.every(e => e.hp <= 0 || e.trick === null), 'and none for good');
+});
+test('6.0.0 까치밥 감나무: at its first meeting, 3-2, it does turn black', () => {
+  const row = PLACES.winter[3], at = stageFor('tree', { stage: 3, spots: row.spots.map(q => ({ ...q, waves: [1] })), add: row[2].add }), { sim, s } = at;
+  let most = 0;
+  const seen = until(sim, 45, () => false, () => { card(sim); away(s); most = Math.max(most, s.wild?.tree?.[0]?.birds ?? 0); });
+  assert.ok(most >= 13, most + ' at once');
+  assert.ok(of(seen, 'treeSit').every(e => e.pathId && e.cherry === false), 'and the line says on which road');
 });
 test('6.0.0 까치밥 감나무: the same seed does the same twice', () => {
   const run = () => { const at = seated(12), seen = ram(at, 4); return JSON.stringify([seen.filter(e => e.type.startsWith('tree')), at.s.enemies.map(e => [e.id, e.x, e.y, e.z, e.hp])]); };

@@ -35,7 +35,7 @@ export class TreeFx {
       if (this.skin === 'cherry') K.fx.burst('leaf', e.x, y + 2.7, e.z, 24, PETAL, 3, true);
       // (On the tiger's head: that has its own word, view/wild/tiger.js.)
       if (e.by !== 'tiger') K.say('treeRam', T.ram, e.x, 1, e.z, { size: 34 + 14 * big, color: '#fff6cf', life: 0.5 });
-      if (e.by !== 'tiger' && (e.birds || e.fruit)) K.say('tree', e.birds >= 3 ? T.rain + ' ' + e.birds : T.rain, e.x, 3.5, e.z, { size: 30 + Math.min(20, e.birds * 0.7), color: '#ffe066', life: 1.4 });
+      if (e.by !== 'tiger' && (e.birds || e.fruit)) K.say('tree', e.birds >= 3 ? T.rain + ' ' + e.birds : T.rain, e.x, 4.6, e.z, { size: 30 + Math.min(20, e.birds * 0.7), color: '#ffe066', life: 1.4 });
       e.drops.forEach(([x, z, s], i) => this.rain.push({ i, x, z, s, t: 0 }));
     } else if (e.type === 'treeDrop') K.fx.burst(e.fell ? 'leaf' : 'dust', e.x, K.ground(e.x, e.z) + 0.2, e.z, e.fell ? 4 : 3, e.fell ? FEATHER : 0xe2cba0, 1.8, true);
     else if (e.type === 'treeSplat') {
@@ -60,8 +60,9 @@ export class TreeFx {
       this.draw(g, 1 + 2.7 * (g.t - 1) ** 3 + 1.7 * (g.t - 1) ** 2);
       if (!r.shaken && r.birds >= TREE.least) {
         const full = r.birds >= 12, y = K.ground(r.x, r.z);
-        K.numbers.tag('×' + r.birds, r.x, y + 4.35, r.z, (22 + Math.min(18, r.birds * 0.6)) * (1 + 0.16 * g.pop), full ? '#ffe066' : '#fff6cf', 1);
-        if (full) K.numbers.tag(T.hint, r.x, y + 5.75, r.z, 20 + 1.5 * Math.sin(K.clock * 9), '#fff6cf', 1);
+        // (One tag, clear of the boughs: how many, and from a dozen up what to do about it.)
+        K.numbers.tag('×' + r.birds + (full ? ' ' + T.hint : ''), r.x, y + (full ? 5.9 : 4.5), r.z, full ? 26 + 1.5 * Math.sin(K.clock * 9) + 3 * g.pop : (22 + Math.min(8, r.birds * 0.6)) * (1 + 0.16 * g.pop), full ? '#ffe066' : '#fff6cf', 1);
+        K.numbers.own = { x: r.x, z: r.z, r: 6 };
       }
     }
     // One whose wave is over goes the way it came.

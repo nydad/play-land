@@ -1,7 +1,7 @@
 // 6.0.0 까치밥 감나무 (2부 앵두나무): birds sit down to eat; he runs into the trunk (data/v6/wild/tree.js; docs/V6.md section 20.4).
 // Row (s.wild.tree): { spot, pathId, d, rx, rz (its metre of the road), yaw (the road's), x, z (the trunk), face (it looks at the road), skin 'persimmon'|'cherry', fruit (left), birds
 // (sitting now), shaken }. trick: 'perch' (a bird that sits in it), 'fall' (on its way down).
-// Events: treeSit { id (the bird), n, x, z }, treeLeave { id, n, fruit, x, z } (it has eaten and flies on; the fruit that is left), treeRustle { x, z } (he bumped it with too few in it: nothing is used up),
+// Events: treeSit { id (the bird), n, x, z, pathId, cherry }, treeLeave { id, n, fruit, x, z } (it has eaten and flies on; the fruit that is left), treeRustle { x, z } (he bumped it with too few in it: nothing is used up),
 // treeRam { x, z, by: 'hero'|'log'|'tiger', fx, fz (from where), birds, fruit, honey, drops: [[x, z, s]] (where each fruit comes down, and when) }, treeDrop { id, x, z, fell } (a bird has
 // come down), treeSplat { x, z, n } (a fruit has, on n of them).
 import { DT } from '../../data/constants.js';
@@ -36,6 +36,14 @@ export const tree = {
   },
   tick(c) {
     const R = rule(c, 'tree'), h = c.s.hero;
+    for (const [row, g] of book(c)) if (!c.s.wild.tree?.includes(row)) {
+      // The wave that had it is over: whoever sat flies on, whoever falls comes down.
+      for (const e of g.sit) { const w = c.mob.get(e).w; if (e.hp > 0 && w?.row === row && w.eat > 0) w.eat = Math.min(w.eat, DT); }
+      g.sit = [];
+      if (g.fall.length) falls(c, row, g, R);
+      if (g.rain.length) splats(c, g, R);
+      if (!g.fall.length && !g.rain.length) book(c).delete(row);
+    }
     for (const row of c.s.wild.tree ?? []) {
       const g = book(c).get(row);
       g.sit = g.sit.filter(e => e.hp > 0 && c.mob.get(e).w?.row === row && c.mob.get(e).w.eat > 0);
@@ -97,7 +105,7 @@ function seat(c, row, g, R) {
     e.flying = false;
     e.trick = 'perch';
     g.sit.push(e);
-    c.emit('treeSit', { id: e.id, n: g.sit.length, x: row.x, z: row.z });
+    c.emit('treeSit', { id: e.id, n: g.sit.length, x: row.x, z: row.z, pathId: row.pathId, cherry: row.skin === 'cherry' });
   }
 }
 // The tiger came down on the trunk (tiger.js): the whole tree comes down on its head. True if it was a persimmon with fruit on it.

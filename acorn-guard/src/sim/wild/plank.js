@@ -1,21 +1,20 @@
-// 6.0.0 판자 든 들쥐 떼: two files behind boards taller than they are; push the last one and the whole file goes over (data/v6/wild/plank.js; ANIMALS.md section 2).
-// Row (s.wild.plank): { id (the horde's), pathId, n (files still behind a board), of, chain (bodies over in the running chain), dir 1|-1, best, x, z, yaw (the first one),
-//   back: { x, z, yaw } (the last one) }. trick: 'plank' (behind its board), 'under' (pushed from in front: it lies under its board), 'brace' (up again, braced against
-// that), 'bare' (pushed from behind: its board is gone, it lies or runs bare), null. Events: plankPush { id, dir, by: 'hero'|'log'|'ball', x, z }, plankFall { id, body, k, dir, x, z }
-// one a body, plankEnd { id, n, dir, felled, x, z }, plankBrace { id, x, z } (he ran against a braced front: nothing).
-// The body below is the lead's first rough one: its rules and numbers are proven (tools/wild/run.mjs), its form is not. Whoever owns the thing rewrites it.
+// 6.0.0 판자 든 들쥐 떼: a file two abreast, each under a board taller than itself; push the last one and the whole file goes over (data/v6/wild/plank.js; ANIMALS.md section 2).
+// Row (s.wild.plank): { id (the horde's), pathId, n (how many still have a board), of, chain (bodies over in the running chain, 0: none), dir 1|-1, best, d, x, z, yaw (the first
+//   one), out (everybody has left the burrow), back: { d, x, z, yaw } (the last one) }. trick: 'plank' (behind its board), 'under' (pushed from in front: it lies under its board),
+// 'brace' (up again, braced against that), 'bare' (pushed from behind: its board is gone, it lies there), null. Events: plankPush { id, dir, by: 'hero'|'log'|'ball', x, z },
+// plankFall { id, body, k, dir, felled, x, z, yaw } one a body, plankEnd { id, n, dir, felled, x, z }, plankBrace { id, x, z } (he ran against a braced front: nothing).
 import { DT } from '../../data/constants.js';
-import { dist2 } from '../world.js';
+import { dist2, sampleRoute } from '../world.js';
 import { T, blow, down, pays } from './common.js';
-import { rows, rule } from './index.js';
-const say = (g, k, n = 1) => {
-  g.log[k] = (g.log[k] ?? 0) + n;
-};
+import { own, rows, rule } from './index.js';
+
+const files = c => Object.values(own(c, 'plank'));
 const up = e => e.hp > 0 && !e.stunned && !e.frozen && !e.dusty;
+const AT = {};
+// The chain begins at body e. dir: 1 down the road (from behind), -1 up it.
 function begin(c, g, e, dir, by) {
-  g.fall = { dir, at: e.d, next: c.tick, n: 0, last: null };
-  g.row.chain = 0;
-  g.row.dir = dir;
+  g.fall = { dir, at: e.d, next: c.tick, n: 0, felled: 0, x: e.x, z: e.z };
+  g.row.chain = 0; g.row.dir = dir;
   c.emit('plankPush', { id: g.row.id, dir, by, x: e.x, z: e.z });
 }
 // A ball that rolls into a board starts the chain the way it rolls (ball.js): a braced front is no match for it.
@@ -23,163 +22,110 @@ export function ballPush(c, e, dir) {
   const g = c.mob.get(e)?.w?.g;
   if (g && !g.fall && up(e) && (e.trick === 'plank' || e.trick === 'brace')) begin(c, g, e, dir, 'ball');
 }
+// He runs into one: which way does it go over? From behind is from behind: along the road, not across it.
+function pushed(c, g, list) {
+  const P = rule(c, 'plank').push, h = c.s.hero;
+  if (h.speed < P.v) return;
+  for (const e of list) {
+    if (!up(e) || dist2(e, h) > P.r ** 2) continue;
+    const dir = Math.sin(h.yaw) * Math.sin(e.yaw) + Math.cos(h.yaw) * Math.cos(e.yaw) >= P.behind ? 1 : -1;
+    if (dir > 0 || c.mob.get(e).w.brace <= c.tick) { begin(c, g, e, dir, 'hero'); return; }
+    if (c.tick - g.told > 30) { g.told = c.tick; c.emit('plankBrace', { id: g.row.id, x: e.x, z: e.z }); }
+  }
+}
+// The next one within reach goes over, and the next, faster and faster, until there is a gap. (Its own way only: `-0.12` is the other one of the pair.)
+function topple(c, g, list) {
+  const R = rule(c, 'plank'), f = g.fall, row = g.row;
+  while (f.next <= c.tick) {
+    let e = null, near = Infinity;
+    for (const o of list) {
+      const q = (o.d - f.at) * f.dir;
+      if (o.hp > 0 && c.mob.get(o).w.fell !== f && q >= -0.12 && q < near) { near = q; e = o; }
+    }
+    if (!e || near > R.next) {
+      row.best = Math.max(row.best, f.n); row.chain = 0; g.fall = null;
+      c.emit('plankEnd', { id: row.id, n: f.n, dir: f.dir, felled: f.felled, x: f.x, z: f.z });
+      return;
+    }
+    const m = c.mob.get(e), w = m.w;
+    w.fell = f; f.at = e.d; f.x = e.x; f.z = e.z; row.chain = ++f.n;
+    f.next += Math.max(1, T(Math.max(R.step.least, R.step.first - R.step.less * f.n)));
+    if (f.dir > 0) {
+      // His board goes, he lies on it, and everybody behind him has hit him in the back.
+      w.bare = true; w.open = c.tick + T(R.down); e.trick = 'bare';
+      pays(c, m, R.down);
+      blow(c, e, Math.min(R.chain.most, R.chain.base + R.chain.more * f.n) / R.open2, e.x - Math.sin(e.yaw), e.z - Math.cos(e.yaw));
+      if (e.hp > 0) down(c, e, m, R.down); else f.felled++;
+    } else { e.trick = 'under'; down(c, e, m, R.down); }
+    c.emit('plankFall', { id: row.id, body: e.id, k: f.n, dir: f.dir, felled: e.hp <= 0, x: e.x, z: e.z, yaw: e.yaw });
+  }
+}
 export const plank = {
   join(c, e, m, h) {
-    const all = (rows(c, 'plank'), (c.wild.own.plank ??= {}));
-    let g = all[h.id];
+    let g = own(c, 'plank')[h.id];
     if (!g) {
-      const row = { id: h.id, pathId: h.pathId, n: 0, of: h.count, chain: 0, dir: 0, best: 0, x: e.x, z: e.z, yaw: 0, back: { x: e.x, z: e.z } };
+      const row = { id: h.id, pathId: h.pathId, n: 0, of: h.count, chain: 0, dir: 0, best: 0, d: 0, x: e.x, z: e.z, yaw: e.yaw, out: false, back: { d: 0, x: e.x, z: e.z, yaw: e.yaw } };
       rows(c, 'plank').push(row);
-      g = all[h.id] = { row, h, route: m.route, list: [], d: 0, fall: null, log: {} };
+      g = own(c, 'plank')[h.id] = { row, h, route: m.route, list: [], d: 0, pace: 1.4, fall: null, told: -99 };
     }
-    g.list.push(e);
-    m.w = { g, rank: g.list.length - 1, side: g.list.length % 2 ? 1 : -1, bare: false, brace: 0, open: 0, under: 0 };
+    m.w = { g, rank: g.list.push(e) - 1, bare: false, brace: 0, open: 0, fell: null };
     e.trick = 'plank';
   },
   tick(c) {
-    const R = rule(c, 'plank'),
-      h = c.s.hero;
-    for (const g of Object.values(c.wild.own.plank ?? {})) {
+    for (const g of files(c)) {
+      const row = g.row, live = c.s.wild.plank;
       g.list = g.list.filter(e => e.hp > 0);
-      if (!g.list.length) {
-        const l = c.s.wild.plank,
-          i = l.indexOf(g.row);
-        if (i >= 0 && g.h.spawned >= g.h.count) l.splice(i, 1);
-        continue;
-      }
-      const files = g.list.filter(e => !c.mob.get(e).w.bare);
-      if (c.tick % 15 === 0) {
-        files.sort((a, b) => b.d - a.d || a.id - b.id);
-        files.forEach((e, i) => {
-          const w = c.mob.get(e).w;
-          w.rank = i;
-        });
-      }
       for (const e of g.list) {
         const w = c.mob.get(e).w;
         if (e.trick === 'bare' && !e.stunned) e.trick = null;
-        if (e.trick === 'under' && !e.stunned) {
-          e.trick = 'brace';
-          w.brace = c.tick + T(R.brace);
-        }
-        if (e.trick === 'brace' && c.tick >= w.brace) e.trick = 'plank';
+        else if (e.trick === 'under' && !e.stunned) { e.trick = 'brace'; w.brace = c.tick + T(rule(c, 'plank').brace); }
+        else if (e.trick === 'brace' && c.tick >= w.brace) e.trick = 'plank';
       }
-      g.row.n = files.length;
-      if (!files.length) continue;
-      let front = files[0],
-        last = files[0];
-      for (const e of files) {
-        if (e.d > front.d) front = e;
-        if (e.d < last.d) last = e;
+      const list = g.list.filter(e => !c.mob.get(e).w.bare);
+      row.n = list.length; row.out = g.h.spawned >= g.h.count;
+      if (!list.length) {
+        if (g.fall) topple(c, g, list);
+        // (Nobody has a board any more: no file to push.)
+        if (row.out && live.includes(row)) live.splice(live.indexOf(row), 1);
+        continue;
       }
-      g.row.x = front.x;
-      g.row.z = front.z;
-      g.row.yaw = front.yaw;
-      g.row.back.x = last.x;
-      g.row.back.z = last.z;
-      g.row.back.yaw = last.yaw;
-      if (front.dusty) g.d = front.d;
-      else if (up(front) && c.mob.get(front).held !== 1) g.d = Math.min(front.d + 0.4, Math.max(g.d, front.d) + DT * (g.nominal ?? 1.4) * R.pace);
-      else g.d = front.d;
-      if (!g.fall && h.speed >= R.push.v)
-        for (const e of files) {
-          const w = c.mob.get(e).w;
-          if (!up(e) || dist2(e, h) > R.push.r ** 2) continue;
-          const dir = Math.sin(h.yaw) * Math.sin(e.yaw) + Math.cos(h.yaw) * Math.cos(e.yaw) >= 0 ? 1 : -1;
-          if (dir < 0 && w.brace > c.tick) {
-            if (c.tick - (g.told ?? -99) > 30) {
-              g.told = c.tick;
-              c.emit('plankBrace', { id: g.row.id, x: e.x, z: e.z });
-            }
-            continue;
-          }
-          begin(c, g, e, dir, 'hero');
-          break;
-        }
-      const f = g.fall;
-      if (!f) continue;
-      while (f.next <= c.tick) {
-        let best = null,
-          bd = Infinity;
-        for (const e of files) {
-          if (e.hp <= 0 || c.mob.get(e).w.fell === f) continue;
-          const q = (e.d - f.at) * f.dir;
-          if (q >= -0.35 && q < bd) {
-            bd = q;
-            best = e;
-          }
-        }
-        if (!best || bd > R.next) {
-          say(g, f.dir > 0 ? 'fwd' : 'back', f.n);
-          (g.runs ??= []).push(f.dir * f.n);
-          g.row.best = Math.max(g.row.best, f.n);
-          c.emit('plankEnd', { id: g.row.id, n: f.n, dir: f.dir, felled: f.felled ?? 0, x: f.last?.x ?? 0, z: f.last?.z ?? 0 });
-          g.fall = null;
-          break;
-        }
-        const m = c.mob.get(best),
-          w = m.w;
-        w.fell = f;
-        f.n++;
-        f.at = best.d;
-        f.last = best;
-        f.next += T(R.step);
-        g.row.chain = f.n;
-        c.emit('plankFall', { id: g.row.id, body: best.id, k: f.n, dir: f.dir, x: best.x, z: best.z });
-        if (f.dir > 0) {
-          w.bare = true;
-          best.trick = 'bare';
-          w.open = c.tick + T(R.down);
-          pays(c, m, R.down);
-          blow(c, best, Math.min(R.chain.most, R.chain.base + R.chain.more * f.n) / R.open2, best.x - Math.sin(best.yaw), best.z - Math.cos(best.yaw));
-          if (best.hp > 0) down(c, best, m, R.down);
-          else f.felled = (f.felled ?? 0) + 1;
-        } else {
-          best.trick = 'under';
-          down(c, best, m, R.down);
-        }
-      }
+      // Who walks where, four times a second: by pairs, from the front.
+      if (c.tick % 15 === 0) { list.sort((a, b) => b.d - a.d || a.id - b.id); list.forEach((e, i) => { c.mob.get(e).w.rank = i; }); }
+      let front = list[0], last = list[0];
+      for (const e of list) { if (e.d > front.d) front = e; if (e.d < last.d) last = e; }
+      row.d = front.d; row.x = front.x; row.z = front.z; row.yaw = front.yaw;
+      Object.assign(row.back, { d: last.d, x: last.x, z: last.z, yaw: last.yaw });
+      // The head of the file goes at its own pace; the others keep their distance behind it.
+      g.d = up(front) && c.mob.get(front).held !== 1 ? Math.min(front.d + 0.4, Math.max(g.d, front.d) + DT * g.pace * rule(c, 'plank').pace) : front.d;
+      if (g.fall) topple(c, g, list); else pushed(c, g, list);
     }
   },
   pace(c, e, m, route, n) {
-    const w = m.w,
-      g = w.g,
-      R = rule(c, 'plank');
-    if (e.dusty || w.bare || m.holdRun > c.tick) return n;
-    g.nominal = n;
-    const want = g.d - R.gap * (w.rank >> 1);
-    return Math.max(0, Math.min(n * 1.8, (want - e.d) / DT));
+    const { g, rank, bare } = m.w;
+    if (e.dusty || bare || m.holdRun > c.tick) return n;
+    g.pace = n;
+    return Math.max(0, Math.min(n * 1.8, (g.d - rule(c, 'plank').gap * (rank >> 1) - e.d) / DT));
   },
+  // Two abreast. (From the road's middle: one that lies is not put on its road again this tick.)
   place(c, e, m) {
     if (e.dusty || m.w.bare) return;
-    const s = (m.w.rank % 2 ? 1 : -1) * 0.5;
-    e.x += s * Math.cos(e.yaw);
-    e.z -= s * Math.sin(e.yaw);
+    const o = sampleRoute(m.route, e.d, AT), side = (m.w.rank % 2 ? 1 : -1) * rule(c, 'plank').side;
+    e.x = o.x + side * Math.cos(o.yaw); e.z = o.z - side * Math.sin(o.yaw);
   },
   take(c, e, m, p) {
-    const w = m.w,
-      R = rule(c, 'plank');
+    const w = m.w, R = rule(c, 'plank');
     if (w.open > c.tick) return R.open2;
     if (w.bare || e.dusty || p.by === 'dot' || p.by === 'fire') return 1;
     if (e.trick === 'under') return R.guard;
     const t = c.towerById.get(p.owner) ?? (p.owner === 'hero' ? c.s.hero : null);
     if (!t) return 1;
-    const dx = t.x - e.x,
-      dz = t.z - e.z,
-      n = Math.hypot(dx, dz) || 1,
-      fr = (Math.sin(e.yaw) * dx + Math.cos(e.yaw) * dz) / n;
-    const k = fr > R.front;
-    say(w.g, k ? 'front' : 'side');
-    return k ? R.guard : 1;
+    const dx = t.x - e.x, dz = t.z - e.z;
+    return (Math.sin(e.yaw) * dx + Math.cos(e.yaw) * dz) / (Math.hypot(dx, dz) || 1) > R.front ? R.guard : 1;
   },
   log(c, log) {
-    for (const g of Object.values(c.wild.own.plank ?? {}))
-      if (!g.fall)
-        for (const e of g.list)
-          if (up(e) && !c.mob.get(e).w.bare && dist2(e, log) < 1.2) {
-            begin(c, g, e, log.dir, 'log');
-            break;
-          }
+    for (const g of files(c)) if (!g.fall) {
+      const e = g.list.find(e => up(e) && !c.mob.get(e).w.bare && dist2(e, log) < 1.44);
+      if (e) begin(c, g, e, log.dir, 'log');
+    }
   },
-  lost() {},
 };

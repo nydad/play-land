@@ -107,6 +107,18 @@ test('호박 멘 개미 떼: from stage 5 on it does not fall for shots alone wh
   assert.deepEqual(of(topple(at), 'ballDrop').map(e => e.by), ['topple']);
 });
 
+test('호박 멘 개미 떼: frozen they stand there with it on their heads; too few to lift it, they leave it lying and walk on', () => {
+  const at = marching(), d = at.b.d;
+  for (const e of at.crew()) e.frozen = 1;
+  const seen = until(at.sim, 0.8, () => false, () => away(at.s));
+  assert.equal(of(seen, 'ballDrop').length, 0); assert.ok(at.b.state === 'carried' && at.b.d < d + 0.2, 'and it does not go on without them');
+  topple(at);
+  const left = at.crowd().sort((a, b) => b.d - a.d).slice(0, R.lift - 1);
+  for (const e of at.crowd()) if (!left.includes(e)) e.hp = 0;
+  until(at.sim, 20, () => left.every(e => e.hp <= 0 || e.d > at.b.d + 2), () => away(at.s));
+  assert.ok(left.every(e => e.hp <= 0 || e.d > at.b.d + 2), 'nobody waits behind it for ever: ' + left.map(e => e.d.toFixed(0)) + ' ball ' + at.b.d.toFixed(0));
+});
+
 test('호박 멘 개미 떼: shot down at the burrow before they were all there, they leave it lying', () => {
   const at = stageFor('ball'), { sim, s } = at;
   s.towers.length = 0;

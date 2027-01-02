@@ -25,11 +25,11 @@ function put(g, d) {
   g.d = row.d = d; row.x = o.x; row.z = o.z; row.yaw = o.yaw;
 }
 // A game: one horde and its ball. places: who carries at each of the `crew` places; list: everybody of the horde, back: those who walk behind, the front one first;
-// joined: how many have left the burrow, full: the crew's places have all been taken once; hands, lie, wob, alone: seconds; left: metres this roll still has; struck: whom it has hit.
+// joined: how many have left the burrow, full: the crew's places have all been taken once, few: not enough of them are left to lift it; hands, lie, wob, alone: seconds; left: metres this roll still has; struck: whom it has hit.
 function make(c, e, m, h) {
   const R = rule(c, 'ball');
   const row = { id: h.id, pathId: h.pathId, skin: h.skin ?? 'pumpkin', d: 0, x: e.x, z: e.z, yaw: e.yaw, r: R.r, state: 'carried', crew: 0, of: R.crew, rolled: 0, v: 0, kicks: 0, hits: 0, great: false, lift: 0, held: false };
-  const g = { row, h, route: m.route, d: 0, places: Array(R.crew).fill(null), list: [], back: [], joined: 0, full: false, lifted: 0, relay: 0, hands: 0, wob: 0, alone: 0, left: 0, struck: new Set(), pace: 1.5 };
+  const g = { row, h, route: m.route, d: 0, places: Array(R.crew).fill(null), list: [], back: [], joined: 0, full: false, few: false, lifted: 0, relay: 0, hands: 0, wob: 0, alone: 0, left: 0, struck: new Set(), pace: 1.5 };
   rows(c, 'ball').push(row);
   return own(c, 'ball')[h.id] = g;
 }
@@ -110,7 +110,8 @@ function burst(c, g) {
 function carried(c, g) {
   const R = rule(c, 'ball'), row = g.row, P = g.places;
   for (let i = 0; i < P.length; i++) if (P[i] && P[i].hp <= 0) P[i] = null;
-  const up = P.filter(standing).length, dead = P.filter(e => !e).length, late = strengthOf(c.s) >= R.sturdy.from;
+  // (A frozen one stands there with it on his head.)
+  const walk = P.filter(standing).length, up = P.filter(e => e && !e.stunned).length, dead = P.filter(e => !e).length, late = strengthOf(c.s) >= R.sturdy.from;
   row.crew = up;
   if (!g.full || dusty(g)) {
     // (In the dust it goes with the middle one of them.)
@@ -126,7 +127,7 @@ function carried(c, g) {
   }
   // Somebody stands in their way: it waits on their shoulders.
   row.held = P.some(e => e && c.mob.get(e).held === 1);
-  if (!row.held) put(g, Math.min(Math.max(g.d, g.end), g.d + DT * g.pace * R.pace * (R.tired + (1 - R.tired) * up / R.crew)));
+  if (!row.held && walk) put(g, Math.min(Math.max(g.d, g.end), g.d + DT * g.pace * R.pace * (R.tired + (1 - R.tired) * walk / R.crew)));
   if (g.d < g.route.length - 0.8) return;
   openDoor(c, R.ram);
   c.emit('ballRam', { id: row.id, skin: row.skin, x: row.x, z: row.z, time: R.ram });
@@ -143,10 +144,11 @@ function kicked(c, g) {
   return true;
 }
 function lying(c, g) {
-  const R = rule(c, 'ball'), row = g.row, by = under(c, g);
-  g.hands = by.length >= R.lift ? g.hands + DT : Math.max(0, g.hands - 2 * DT);
+  const R = rule(c, 'ball'), row = g.row, by = under(c, g), need = strengthOf(c.s) >= R.sturdy.from ? R.sturdy.lift : R.lift;
+  g.few = g.h.spawned >= g.h.count && g.list.filter(e => e.hp > 0).length < need;
+  g.hands = by.length >= need ? g.hands + DT : Math.max(0, g.hands - 2 * DT);
   row.lift = Math.min(1, g.hands / R.wait);
-  if (by.length) g.alone = 0;
+  if (by.length && !g.few) g.alone = 0;
   else if ((g.alone += DT) > R.rot) { c.emit('ballRot', { id: row.id, x: row.x, z: row.z }); gone(c, g); return; }
   if (g.hands < R.wait) return;
   row.state = 'wobble'; g.wob = 0;
@@ -187,7 +189,8 @@ export const ball = {
   },
   pace(c, e, m, route, n) {
     const { g, rank } = m.w, R = rule(c, 'ball');
-    if (m.holdRun > c.tick || g.row.state === 'gone') return n;
+    // (Too few to lift it again: they leave it where it lies.)
+    if (m.holdRun > c.tick || g.row.state === 'gone' || g.few) return n;
     if (e.dusty) return g.end < g.route.length ? Math.max(0, Math.min(n, (g.end - e.d) / DT)) : n;
     g.pace = n;
     // (Somebody stands in their way: they all press up against him, sim/hands.js holdCap stops each of them.)
@@ -205,7 +208,7 @@ export const ball = {
   },
   take(c, e, m, p) {
     const { g } = m.w, R = rule(c, 'ball');
-    if (e.trick === 'carry') return R.under;
+    if (e.trick === 'carry') return strengthOf(c.s) >= R.sturdy.from ? R.sturdy.under : R.under;
     if (g.row.state !== 'carried' || e.d > g.d || p.by === 'dot') return 1;
     const t = c.towerById.get(p.owner) ?? (p.owner === 'hero' ? c.s.hero : null);
     return t && Math.sin(e.yaw) * (t.x - e.x) + Math.cos(e.yaw) * (t.z - e.z) > 0 ? R.shield : 1;

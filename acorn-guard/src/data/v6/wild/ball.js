@@ -11,8 +11,9 @@ export const BALL = Object.freeze({
   relay: 0.4, reach: 3,           // every `relay` s one free place at the ball is taken by an ant from behind, `reach` m away at most
   drop: 8, more: 2, most: 14,     // places empty (or lying toppled) at one moment: it falls; `more` a time they have lifted it again, `most` at most
   // From stage `from` on (2부: of that strength) towers mow: a place whose ant is dead (not toppled) counts `dead` of one, is taken `relay` of the time sooner by the next, and the ball falls by itself
-  // only when no more than `left` of them still carry.
-  sturdy: { from: 5, dead: 0.5, relay: 0.5, left: 2 },
+  // only when no more than `left` of them still carry; it takes `lift` of them to get it up again, and a carrier takes
+  // `under` of a hit.
+  sturdy: { from: 5, dead: 0.5, relay: 0.5, left: 2, lift: 10, under: 0.12 },
   // What a carrier takes of any hit, and what the crowd behind a carried ball takes of a shot from in front of it.
   under: 0.3, shield: 0.35,
   // (hit: m it reaches, most: bodies in one roll, tick: bodies a tick, share: of their full health, down: s they lie)

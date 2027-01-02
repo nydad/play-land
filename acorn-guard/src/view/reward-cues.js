@@ -27,15 +27,15 @@ export function upgradeDiscount(state) {
 }
 
 export function jackpotFundsPurchase(state, amount) {
-  const v6 = v6Of(state);
+  const v6 = v6Of(state), alike = family => state.towers.reduce((n, t) => n + (t.type === family), 0);
   if (state.plots.some(plot => plot.open && plot.towerId == null)) {
-    for (const family of state.unlocked) if (amount >= priceOf(v6, family, 1, state.towers.length)) return true;
+    for (const family of state.unlocked) if (amount >= priceOf(v6, family, 1, state.towers.length, alike(family) + 1)) return true;
   }
   const discount = upgradeDiscount(state);
   return state.towers.some(t => {
     if (t.level >= 5) return false;
     const plot = state.plots.find(p => p.id === t.plotId);
-    return !!plot?.open && amount >= Math.round(priceOf(v6, t.type, t.level + 1) * discount) - plot.paid;
+    return !!plot?.open && amount >= Math.round(priceOf(v6, t.type, t.level + 1, 0, alike(t.type)) * discount) - plot.paid;
   });
 }
 

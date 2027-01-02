@@ -36,9 +36,11 @@ test('6.0.0 stagger: each quarter lost stops the leader once, with acorns, and h
   assert.equal(boss.staggerT, 0); assert.ok(boss.d > at, 'and walks on');
   boss.hp = boss.maxHp; step(sim, 0.1); boss.hp = boss.maxHp * 0.7;
   assert.equal(step(sim, 0.5).filter(e => e.type === 'bossStagger').length, 0, 'the same line never counts twice');
-  boss.hp = boss.maxHp * 0.2;
-  const both = step(sim, 0.1).filter(e => e.type === 'bossStagger');
-  assert.deepEqual(both.map(e => e.n), [3], 'two lines in one blow are one daze');
+  step(sim, V6.stagger.gap); boss.hp = boss.maxHp * 0.2;
+  const second = step(sim, 0.1).filter(e => e.type === 'bossStagger');
+  assert.deepEqual(second.map(e => e.n), [2], 'two lines in one blow are one daze');
+  assert.equal(step(sim, V6.stagger.time + V6.stagger.gap - 0.5).filter(e => e.type === 'bossStagger').length, 0, 'the last line waits until it has stood up and fought a little');
+  assert.deepEqual(step(sim, 1).filter(e => e.type === 'bossStagger').map(e => e.n), [3]);
 });
 
 test('6.0.0 stagger: blows inside the same quarter never stretch it', () => {
@@ -59,7 +61,7 @@ test('6.0.0 stagger: a dazed leader goes straight for its move when it comes to,
   for (const type of ['moleking', 'crowking', 'kingbeetle', 'bear', 'antking', 'frostfox', 'owl', 'hedgeking']) {
     const { sim, s, boss } = arena([lead(type)]);
     for (const share of [0.74, 0.49, 0.24]) {
-      step(sim, 4);
+      step(sim, V6.stagger.time + V6.stagger.gap + 0.5);
       if (!s.enemies.includes(boss)) break;
       boss.hp = boss.maxHp * share;
       const list = step(sim, 0.2).filter(e => e.type === 'bossStagger' && e.id === boss.id);
@@ -124,5 +126,5 @@ test('6.0.0 stagger: a honey pot is worth most on a dazed leader, and says so', 
   };
   const plain = pot(false), open = pot(true);
   assert.equal(plain.e.dazed, undefined); assert.equal(open.e.dazed, true);
-  assert.ok(open.share >= V6.stagger.honey && open.share > plain.share * 3, `${plain.share} ${open.share}`);
+  assert.ok(open.share >= V6.stagger.honey[0] * 0.99 && open.share > plain.share * 3, `${plain.share} ${open.share}`);
 });

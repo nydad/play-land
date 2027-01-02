@@ -376,7 +376,9 @@ function boot() {
           } while (remaining > 1e-9);
         }
         const events=deliver();
-        const still=paused || screen()==='perk' || (briefing && !view.introAnimating());
+        // (The level-up's 0.3 s burst hides the card sheet until it has played, view/level-up.css: it goes on behind a sheet that opened meanwhile, or the
+        // sheet would stay hidden with the game held still behind it, and nothing left to press.)
+        const still=paused || (screen()==='perk' && !view.levelBursting()) || (briefing && !view.introAnimating());
         // (6.0.0: a rerolled hand marks other towers on the held field, view/form-fx.js promise.)
         const hand=sim.state.perks?.offer?.id ?? null;
         const draw=!still || !held || redraw || events || hand!==handDrawn;

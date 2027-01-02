@@ -173,7 +173,7 @@ const BADGE_STILL=[{opacity:1},{opacity:1,offset:0.84},{opacity:0}];
 // one line, the detail left out); onOpen(roll) tells when the card comes up (ui/index.js places a compact card under the band); onStop(i, roll)
 // tells each reel's stop (a 777's sevens lock with a gold glow, .lock); a 777 plays the show (`show`, a layer over the field: SHOW). The show
 // runs on its own clock and never holds the queue. phone: the media query of a phone (more coins on a desktop); noFlash: the flash setting is off.
-export function makeSlot({reduced,covered,totals,onSpin,onLand,onStop,onOpen,compact,phone,noFlash}) {
+export function makeSlot({reduced,covered,totals,onSpin,onLand,onStop,onOpen,compact,phone,noFlash,wait=null}) {
   const node=el('div','ag-slot'), badge=el('b','ag-slot-badge'), row=el('div','ag-slot-reels');
   const text=el('div','ag-slot-text'), caption=el('strong','ag-slot-caption'), detail=el('span','ag-slot-detail');
   node.setAttribute('role','status'); node.setAttribute('aria-atomic','true');
@@ -253,7 +253,7 @@ export function makeSlot({reduced,covered,totals,onSpin,onLand,onStop,onOpen,com
     onLand?.(current);
   }
   function next() {
-    if (current || !queue.length || covered()) return;
+    if (current || !queue.length || covered() || wait?.()) return;
     current=queue.shift(); phase='spin'; elapsed=0;
     order=current.reel;
     const stop=Math.max(0,order.indexOf(current.result));

@@ -129,6 +129,9 @@ const PLATE_FIT = {
 };
 // A stable lane for each ant at both life and death. Successive ids sample
 // separate sides of the path even when several spawn on the same sim tick.
+// 6.0.0 a flock has width: each bird of a new run keeps a place to the side of its road's line (picture only), so a file of crows is a flock and not one bird.
+const FLASH_GAP = 0.4, FLOCK = 2.6;
+const flockLane = e => e.flying && !e.boss && !e.elite ? Math.min(1, e.d / 4) * ((e.id * 0.61803398875 % 1) - 0.5) * FLOCK : 0;
 function antLane(id) {
   return ((id * 0.61803398875 % 1) - 0.5) * 1.72;
 }
@@ -350,6 +353,8 @@ export class Enemies {
     return march ? march.art * sizeOf(type, id) : artScale(type, boss);
   }
   hit(id) {
+    // (6.0.0: one flash a body every 0.4 s, or a crowd under twenty towers is a white flicker nobody can look at.)
+    if (this.marching && this.hitClock - (this.hits.get(id) ?? -9) < FLASH_GAP) return;
     this.hits.set(id, this.hitClock);
   }
   // v2.1: a leaf trap popped under these animals. View-only: the hop plays even when control recovery (D3)
@@ -768,7 +773,7 @@ export class Enemies {
       const offset = size * k * THREE.MathUtils.clamp(e.size * FEEL.hitOffsetRadius, FEEL.hitOffsetMin, FEEL.hitOffsetMax);
       const norm = Math.hypot(e.hitX, e.hitZ) || 1;
       const ant = antLike(e.type), emergence = Math.min(1,e.d);
-      const lateral = ant ? emergence*antLane(e.id) : mergeLane(e, this.ownEnds);
+      const lateral = (ant ? emergence*antLane(e.id) : mergeLane(e, this.ownEnds)) + (this.marching ? flockLane(e) : 0);
       const along = ant ? emergence * .13 * Math.sin(e.id * 17.17) : 0;
       const push = (this.pushed.size ? this.pushed.get(e.id) ?? 0 : 0) + (this.shove.size ? this.shove.get(e.id) ?? 0 : 0);
       // 6.0.0 a small animal of a new run has its own place across the road (view/crowd-lanes.js) and wheels round the corners.

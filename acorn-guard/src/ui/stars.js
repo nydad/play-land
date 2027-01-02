@@ -17,7 +17,11 @@ const stats={
   // 3.4.0: the dandelion's trait and the scarecrow's (the towers it shelters; its growth line is its rattle's 공격력).
   fluffRadius:['홀씨 터지는 반경','m'],strawCover:['지키는 초소','곳'],
 };
-const statNumber=decimal(2);
+// (Big numbers need no cents: 414 → 439 reads, 413.97 → 438.81 does not.)
+const fine=decimal(2), short=decimal(1);
+const statNumber=n=>n>=100 ? number(Math.round(n)) : n>=20 ? short(n) : fine(n);
+export const statName=key=>stats[key][0];
+export const changeShort=({key,before,after})=>statNumber(before)+' → '+statNumber(after)+stats[key][1];
 function changeText({key,before,after}) {
   const [stat,unit]=stats[key];
   return stat+' '+statNumber(before)+' → '+statNumber(after)+unit;
@@ -80,7 +84,7 @@ export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
     flag(node,'jackpot',current.jackpot);
     flag(node,'awaken',!!current.awaken);
     flag(node,'tall',!!current.awaken && !big);
-    const kind=current.awaken ? awakenWord(current) : current.jackpot ? '대박!' : isStarTrait(current.result) ? '계열 특성' : '강화';
+    const kind=current.awaken ? awakenWord(current) : current.jackpot ? '대박!' : current.big ? '큰 별!' : isStarTrait(current.result) ? '계열 특성' : '강화';
     label(title,big ? current.name+' · '+milestone(current)+' '+kind : milestone(current)+' '+kind);
     label(caption,starCaption(current));
     label(detail,[awakenText(current),starDetail(current)].filter(Boolean).join(' · '));
@@ -162,15 +166,18 @@ export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
       if (e.receipt && (current?.receipt===e.receipt || queue.some(row=>row.receipt===e.receipt))) return;
       queue.push(e); next();
     },
-    finishOn(panel) {
-      if (document.hidden) return;
+    // fold: how many there were is all that is asked (the loss card of a new run says one line for them).
+    finishOn(panel,fold=false) {
+      if (document.hidden) return 0;
       const outstanding=[...(current && phase==='spin' ? [current] : []),...queue];
       queue.length=0; finish();
-      for (const e of outstanding) {
-        const title=e.name+' · '+milestone(e)+(e.jackpot ? ' 대박!' : '')+(e.awaken ? ' '+awakenWord(e) : '');
+      for (const e of fold ? outstanding : []) onLand?.(e);
+      for (const e of fold ? [] : outstanding) {
+        const title=e.name+' · '+milestone(e)+(e.jackpot ? ' 대박!' : e.big ? ' 큰 별!' : '')+(e.awaken ? ' '+awakenWord(e) : '');
         panel.append(el('p','ag-star-result',[title,starCaption(e),starDetail(e),awakenText(e)].filter(Boolean).join(' · ')));
         onLand?.(e);
       }
+      return outstanding.length;
     },
     pending(id) {return queue.filter(e=>e.towerId===id).length+Number(current?.towerId===id && phase==='spin');},
     reset() {queue.length=0;finish();},

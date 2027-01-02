@@ -1,6 +1,7 @@
 import { CHAPTERS } from './chapters.js';
 import { SKILL_CHAPTER, LOGROLL, LAST_STAND, ROAR, SUPPLY, PERK_RULE, TOAD } from './constants.js';
 import { ABILITIES, AWAKEN_AT } from './abilities.js';
+import { AWAKEN } from './v6/awaken.js';
 import { OMENS, TILT, TILT_OMENS, TWIST, SURPRISE_FROM } from './omens.js';
 import { batchim, percent } from './units.js';
 import { ENDLESS_PAY } from './endless-pay.js';
@@ -144,6 +145,7 @@ export const TOAD_TEXT = {
   leap: '폴짝! 앞질러 가서 잡아요',
   caught: (amount, king) => [king ? '왕두꺼비를 잡았어요!' : '개굴! 두꺼비를 잡았어요', '도토리 +' + amount],
   escape: '두꺼비가 집으로 갔어요 · 다음엔 먼저 달려가요',
+  home: '황금 두꺼비를 놓쳤어요 · 도토리가 한가득이었는데!',
 };
 // The toad spawn event's lines: the rule the first time a run meets a slick toad, then the king's or the slick one's.
 export const toadNotice = (e, first) => !e.slick ? TOAD_TEXT.spawn : first ? TOAD_TEXT.firstSlick : e.king ? TOAD_TEXT.king : TOAD_TEXT.slick;
@@ -431,6 +433,26 @@ export const HOWTO = [
   { title: '응원·꿀단지·불 통나무', body: `대장이 곁에 있으면 초소가 빨라져요. 꿀단지(F)로 무리를 늦추고, 스테이지 ${SKILL_CHAPTER.ult}부터 힘이 차면 가까운 무리에 불 통나무(Space)를 던져요. 응원 나팔은 버튼이 없고, 힘이 차면 저절로 울려요.`, icon: 'fireLog' },
 ];
 
+// 6.0.0 the same page for a new run: what the new rules changed, in the order a player meets it. An old save and the endless forest read HOWTO. The screens lay
+// it over HOWTO by title (`instead`) and add the rest behind.
+export const HOWTO6 = {
+  instead: {
+    '초소 세우기·키우기': '빈 터 옆에 서서 초소 카드를 누르면 바로 지어져요. 네 번째 초소부터는 지을 때마다 새 초소 값이 올라요. 같은 초소가 둘을 넘으면 그 초소는 키우는 값도 같이 올라서, 골고루 섞는 편이 이득이에요. 하나 더 지을지, 있는 걸 키울지 골라 봐요.',
+    '갈래 고르기': `세 단계까지 키우면 갈래를 골라요. 첫 별은 아주 싸고, 별 ${AWAKEN.at[0]}개면 초소가 깨어나 새 힘을 써요. 별 ${AWAKEN.at[1]}개면 한 번 더 깨어나요. 7번째와 10번째는 둘 중 하나를 고르는 큰 별이에요.`,
+  },
+  more: [
+    { title: '대장 동물이 쓰러지면', body: '마지막 웨이브의 대장 동물은 곁이 비면 부하를 더 불러요. 대장 동물이 쓰러지면 남은 동물이 모두 놀라 넘어지니, 그때 한꺼번에 쓸어요.', icon: 'boar' },
+    { title: '먼지 떼', body: '개미와 들쥐는 흙먼지를 일으키며 굴러와요. 먼지 속에선 잘 안 맞아요. 길을 막거나 꿀단지, 샘물로 먼지를 걷어 내면 한꺼번에 쓸 수 있어요.', icon: 'ant' },
+    { title: '길막', body: '길에 가만히 서면 작은 동물이 대장 앞에 쌓여요. 빙 둘러진 힘이 다하기 전에 비켜서면 모두 넘어지고 도토리도 두 배로 줘요. 너무 오래 버티면 떼에 밀려나고, 그 떼가 확 달려가요.', icon: 'move' },
+    { title: '꿀범벅', body: '꿀단지로 20마리 넘게 덮으면 다음 꿀단지가 금방 돌아와요. 많이 덮을수록 더 빨라요. 대장 동물이 휘청일 때 맞히면 크게 아파해요.', icon: 'honey' },
+    { title: '문 앞에서 버티기', body: '문에 닿은 동물은 잠깐 문을 갉다가 도토리를 가져가요. 그 사이에 쓰러뜨리면 하나도 안 뺏겨요. 대장이 곁에 서 있으면 문이 더 오래 버텨요.', icon: 'barn' },
+    { title: '싹쓸이 선물과 합체', body: '떼를 거의 다 쓸면 그 자리에서 카드를 골라요. 카드와 잘 맞는 초소에 별을 주면 둘이 합체해서 훨씬 커져요. 카드에 합체라고 적혀 있어요.', icon: 'evolve' },
+    { title: '꼬리 뛰기', body: '웨이브 끝에 남은 몇 마리는 문으로 냅다 뛰어요. 마지막까지 길을 봐 줘요.', icon: 'rush' },
+    { title: '겹쳐 부르기', body: '동물이 남아 있을 때 다음 웨이브를 부르면 도토리를 바로 받고 꿀단지와 통나무도 빨리 차요. 많이 남았을수록 더 받아요.', icon: 'coin' },
+  ],
+  aim: '겨냥 버튼을 누를 때마다 가장 몰린 곳, 곳간에 가까운 적, 최대 체력이 높은 적, 초소에 가까운 적, 곳간에서 먼 적 순서로 바뀌어요. 가장 몰린 곳은 여럿을 한꺼번에 때리는 초소에만 있어요.',
+};
+
 // 3.2.2 (audit D14) the 안내서's 겨울 규칙 page: what the winter and the late stages add, one entry each, written from the data so the words follow the numbers
 // (ABILITIES.mortar, ROAR, LAST_STAND, TWIST, TILT, SUPPLY, PERK_RULE). { title, body, icon }; the page lists them in this order.
 const ember = ABILITIES.mortar;
@@ -514,8 +536,19 @@ export const LEADER6 = {
   rule: '곳간에 닿기 전에 많이 깎아요',
   bite: ['대장은 남은 체력만큼 물어요', '많이 깎아 두면 곳간을 조금만 잃어요'],
   roar: ['대장이 있는 무리는 더 빨라요', '대장부터 잡아요!'],
-  stagger: ['대장이 비틀거려요! 지금 더 아파요', '체력이 4분의 1씩 줄 때마다 비틀거려요'],
+  stagger: ['대장이 비틀! 지금 때려요', '체력이 4분의 1씩 줄 때마다 비틀거려요'],
   dazed: '비틀비틀!',
+  escort: ['대장이 부하를 불러요!', '대장을 잡으면 그만 와요'],
+  rout: ['대장이 쓰러졌어요!', '놀란 동물들이 넘어졌어요 · 지금 쓸어요'],
+};
+// 6.0.0 the late stages' six shapes (data/v6/waves.js SHAPE), one line on the stage's card.
+export const SHAPE_LINES = {
+  hidden: { icon: 'snail', text: '껍데기 뒤에 숨은 떼 · 단단한 줄 뒤에 작은 동물이 잔뜩 따라와요' },
+  rush: { icon: 'weasel', text: '내달리는 날 · 빠른 동물이 떼로 와요. 느리게 하는 초소를 믿어요' },
+  twins: { icon: 'boar', text: '대장이 둘씩 · 작은 대장 둘이 다른 길로 함께 와요' },
+  night: { icon: 'crow', text: '땅속과 하늘 · 두더지 떼와 까마귀 떼가 번갈아 와요' },
+  siege: { icon: 'beetle', text: '끝없는 껍데기 줄 · 갑옷을 깎는 초소가 제일 바빠요' },
+  storm: { icon: 'warn', text: '폭풍 전 고요 · 네 번째 웨이브에 사방에서 몰려와요. 도토리를 모아 둬요' },
 };
 // 6.0.0 the loss screen (ui/loss.js): a leader's reason and the one tip.
 export const LOSS_TEXT = {
@@ -528,6 +561,11 @@ export const LOSS_TEXT = {
   air: '하늘로 많이 빠져나갔어요. 하늘을 맞히는 초소를 늘려 봐요.',
   horde: '작은 동물 떼에 뚫렸어요. 한꺼번에 여럿 맞히는 초소를 굽은 길에 세워 봐요.',
   door: '문 앞까지 온 동물이 많았어요. 곳간 가까이에도 초소를 세워 봐요.',
+  // Every site is taken: one of the towers by the barn that cannot answer what came gives its place to one that can (ui/loss.js lossSwap).
+  swap: (from, to) => '곳간 옆 ' + from + ' 하나를 ' + to + '로 바꿔 봐요. 지금은 제값에 팔 수 있어요.',
+  grow: '곳간 가까운 초소부터 별을 줘 봐요. 꿀단지와 길막으로 시간을 벌어요.',
+  stars: n => '별 강화 ' + n + '번을 마쳤어요',
+  restart: '초소는 그대로 · 쓴 도토리는 다시 모아요',
 };
 // 6.0.0 the four features of docs/V6.md section 12: a block a worker.
 // dust
@@ -564,13 +602,15 @@ export const COMBINE_TEXT = {
 // feel
 export const FEEL_TEXT = {
   ready: '준비 끝!',
-  waits: full => full ? '천천히 준비해요 · 팔면 제값 그대로' : '천천히 준비해요',
-  dare: field => field + '마리 남기고 불러요',
-  prize: (secs, coins, pot, log) => [secs && secs + '초', '도토리 +' + coins, pot && '꿀단지 −' + pot + '초', log && '통나무 +' + log + '%'].filter(Boolean).join(' · '),
+  waits: full => full ? '팔면 제값 그대로' : '천천히 준비해요',
+  swap: '이 초소를 바꿔 봐요',
+  dare: coins => '지금 불러요 +' + coins,
+  prize: (field, secs, pot, log) => [field + '마리 남음', secs && secs + '초', pot ? '꿀단지 −' + pot + '초' : log && '통나무 +' + log + '%'].filter(Boolean).join(' · '),
   dared: '겹쳐 불렀어요!',
   paid: (coins, pot, log) => ['도토리 +' + coins, pot && '꿀단지 −' + pot + '초', log && '통나무 +' + log + '%'].filter(Boolean).join(' · '),
+  waveOver: (n, bonus) => n + '웨이브는 다 막았어요 · 도토리 +' + bonus,
   road: n => '여기로 ' + n + '마리 왔어요',
-  lostRoad: (road, n) => '이번 웨이브는 ' + road + '길로 ' + n + '마리가 들어왔어요. 다시 하면 그 길을 짚어 드려요',
+  lostRoad: (road, n) => road + '로 ' + n + '마리가 들어왔어요. 다시 할 때 그 길을 표시해 줄게요',
   close: '아슬아슬했어요',
   left: (name, pct) => pct <= 40 ? name + ', 체력이 ' + pct + '%밖에 안 남았었어요' : name + ' · 남은 체력 ' + pct + '%',
   biggest: '한 번에 가장 많이',

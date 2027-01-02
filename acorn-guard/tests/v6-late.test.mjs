@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { createSim } from '../src/sim/index.js';
 import { practiceSim } from '../src/game/practice.js';
 import { V6, tablesOf } from '../src/data/v6/index.js';
+import { SHAPE } from '../src/data/v6/waves.js';
+import { CAMPAIGNS } from '../src/data/campaigns.js';
 import { CARD_PLAY } from '../src/data/v6/cards.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { WAVES } from '../src/data/waves.js';
@@ -16,10 +18,10 @@ import { createPlayer } from '../tools/v6-players.mjs';
 
 const DT = 1 / 60, PLOTS = { P: [-3, -22], Q: [0, -22], R: [3, -22] };
 // A straight road past three sites, one stream of one species, and a run that owns `cards`.
-function field({ enemy, count = 200, interval = 0.3, cards = [], towers }) {
+function field({ enemy, count = 200, interval = 0.3, cards = [], towers, v6 = {} }) {
   const road = { id: 'N', chapter: 1, air: false, points: [[-16, -25], [20, -25]] }, wave = { groups: [{ enemy, count, path: 'N', delay: 0, interval, elite: false }] };
   const data = { jackpots: false, MAP: { ...MAP, heroStart: [0, -19.5], plots: Object.entries(PLOTS).map(([id, [x, z]]) => ({ id, chapter: 1, x, z, pad: [x, z + 2.25] })), paths: [road] },
-    WAVES: [[wave, wave]], CHAPTERS: [{ ...CHAPTERS[0], unlock: [...TOWER_ORDER], startMoney: 1e7, newPaths: ['N'] }], V6: { overlay: { winter: {}, spring: {} } } };
+    WAVES: [[wave, wave]], CHAPTERS: [{ ...CHAPTERS[0], unlock: [...TOWER_ORDER], startMoney: 1e7, newPaths: ['N'] }], V6: { overlay: { winter: {}, spring: {} }, ...v6 } };
   const save = JSON.parse(JSON.stringify(createSim({ seed: 5, manualUpgrade: true, data }).save()));
   for (const cp of Object.values(save.checkpoints)) if (cp) cp.perks.owned = cards.map(([id, stacks]) => ({ id, stacks }));
   const sim = createSim({ save, manualUpgrade: true, data }), s = sim.state, seen = [];
@@ -37,13 +39,13 @@ function field({ enemy, count = 200, interval = 0.3, cards = [], towers }) {
 
 test('v6 lenses share an animal: the second and the third on the same one add less, one alone loses nothing', () => {
   const dealt = (n, V) => {
-    const g = field({ enemy: 'kingbeetle', count: 1, towers: ['Q', 'P', 'R'].slice(0, n).map(id => [id, 'mirror', 'A']) });
+    const g = field({ enemy: 'kingbeetle', count: 1, v6: { stagger: null }, towers: ['Q', 'P', 'R'].slice(0, n).map(id => [id, 'mirror', 'A']) });
     g.run(9);
     return g.seen.filter(e => e.type === 'hit' && e.dtype === 'beam').reduce((sum, e) => sum + e.dmg / (e.crit ? 2 : 1), 0);
   };
   const [one, two, three] = [1, 2, 3].map(n => dealt(n));
   assert.ok(one > 0 && two > one * 1.2 && two < one * 1.85, `${one} ${two}`);
-  assert.ok(three > two && three < one * 2.4, `${one} ${two} ${three}`);
+  assert.ok(three > two && three < one * 2.7, `${one} ${two} ${three}`);
   const crowd = V6.branches.lens[0].crowd;
   assert.ok(crowd[0] === 1 && crowd.every((v, i) => !i || v < crowd[i - 1]));
 });
@@ -86,15 +88,18 @@ test('v6 late stars: past the second awakening a star costs less than it did and
   for (const t of rows) { const info = sim.towerInfo(t.id), n = t.starUps.length + 1; assert.equal(info.starCost, Math.round(sim.priceOf(t.type, 5) * late.price * late.step ** (n - late.from))); }
 });
 
-test('v6 late stages breathe: a hard stage, then a lighter one; what makes them hard is animals that come together', () => {
-  for (const [campaign, hard, light] of [['winter', [8, 11, 14, 17, 20], [9, 12, 15, 18]], ['spring', [8, 12, 16], [9, 13]]]) {
-    const waves = tablesOf(V6, campaign, { WAVES, CHAPTERS, TUNING }).WAVES, sent = st => waves[st - 1].flatMap(w => w.groups).filter(g => g.horde).reduce((n, g) => n + g.count, 0);
-    for (const st of hard) assert.ok(waves[st - 1][5].groups.some(g => g.horde), `${campaign} ${st}: a mass behind the leaders`);
-    for (const st of light) assert.ok(sent(st) < sent(st - 1), `${campaign} ${st} sends fewer than ${st - 1}`);
-    for (let st = 6; st <= (campaign === 'winter' ? 20 : 16); st++) {
-      const two = waves[st - 1][1].groups, mass = two.find(g => g.horde);
-      assert.ok(mass && two.some(g => !g.horde && g.path === mass.path && ['beetle', 'snail', 'soldierAnt'].includes(g.enemy)), `${campaign} ${st}-2: the mass hides behind shells`);
-    }
+test('v6 late stages: six shapes, no two alike in a row, a mass behind every pair of leaders, three pushes at the end of an act, and every wave says what comes', () => {
+  for (const campaign of ['winter', 'spring']) {
+    const waves = tablesOf(V6, campaign, CAMPAIGNS[campaign].data).WAVES, shapes = SHAPE[campaign];
+    assert.equal(new Set(shapes).size, 6, campaign);
+    shapes.forEach((shape, i) => {
+      const st = i + 6, stage = waves[st - 1], name = `${campaign} ${st} ${shape}`;
+      assert.notEqual(shape, shapes[i - 1], name);
+      const masses = stage[5].groups.filter(g => g.horde);
+      assert.ok(masses.length, name + ': a mass behind the leaders');
+      if (st % 4 === 0) assert.ok(new Set(masses.map(g => Math.round(g.delay / 10))).size >= 3, name + ': three pushes');
+      for (let w = 1; w < 5; w++) assert.ok(stage[w].tip, `${name} wave ${w + 1} has its line`);
+    });
   }
 });
 

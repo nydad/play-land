@@ -379,6 +379,11 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
       if(!p.open || (!suggested && (overview ? s.hero.padPlotId!==p.id : distance>196))) continue;
       const t=towerMap.get(p.towerId);
       const info=t ? sim.towerTag(t.id) : null;
+      // 6.0.0 a tower that has nothing to say wears no tag from afar: only what the purse can buy now and that is worth the walk (a level, a star that wakes it, a 큰 별).
+      if(v6 && info && !overview && !suggested && distance>16) {
+        const next=info.level<5 ? info.branchPending ? 0 : info.nextCost-info.paid : info.starCost!=null && (at.includes(info.starLevel+1) || v6.curve.bigStars.at[info.starLevel+1]) ? info.starDue : Infinity;
+        if(!(next<=s.money)) continue;
+      }
       const n=tagAt(near.length);
       // Lv5 pads are everywhere late in the game: a short tag, the full hint only right next to it.
       const close=distance<=16;
@@ -388,7 +393,7 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
       if(v6 && !t && s.openPaths.length>1) {const roads=coverWord(sim.siteCover?.(p.id));if(roads) tag+=' · '+roads;}
       // Up close show the next purchase. A distant mark shows the paid star count.
       // 3.1.5: the star that awakens the tower says so, and an awakened tower wears 각성 beside its stars.
-      if(info?.level===5 && info.starCost!=null) tag=close?'별 강화 ★'+(info.starLevel+1)+(joins(sim,t.id) ? ' '+COMBINE_TEXT.now : awakenNext(info.starLevel+1,at))+' · '+info.starDue:'★'+info.starLevel+awakenNow(info.starLevel,at);
+      if(info?.level===5 && info.starCost!=null) tag=close?'별 강화 ★'+(info.starLevel+1)+(joins(sim,t.id) ? ' '+COMBINE_TEXT.now : awakenNext(info.starLevel+1,at))+' · '+info.starDue:v6 && at.includes(info.starLevel+1)?'각성 '+info.starDue:v6?.curve.bigStars?.at[info.starLevel+1]?'큰 별 '+info.starDue:'★'+info.starLevel+awakenNow(info.starLevel,at);
       else if(info?.level===5) tag='최고 단계';
       else if(info?.branchPending) tag='갈래 선택';
       else if(info) {

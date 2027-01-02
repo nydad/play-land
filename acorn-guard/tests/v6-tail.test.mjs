@@ -39,7 +39,7 @@ test('6.0.0 꼬리 뛰기: two waves with stragglers at once each say it once, n
 test('6.0.0 꼬리 뛰기: not beside a leader, never in an old run or the endless forest', () => {
   const seen = [];
   play(field([snails(3), { enemy: 'boar', count: 1, path: 'N', delay: 0, interval: 1, elite: false }]), 15, e => seen.push(e.type));
-  assert.ok(!seen.includes('tailRun'));
+  assert.ok(!seen.includes('tailRun') && seen.includes('escortCall'), 'a leader alone calls for more, and who he calls strolls');
   for (const top of [{ v6: false }, { mode: 'endless' }]) play(createSim({ seed: 7, ...top }), 60, e => assert.notEqual(e.type, 'tailRun'));
 });
 

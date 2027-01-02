@@ -15,7 +15,8 @@ import { BUFF_KEYS, addBuff, buffRoom, killFever, rollSlot, slotRule, startFever
 import { markBonus, marking } from './hunt.js';
 import { atStage } from '../data/v6/index.js';
 import { strengthOf } from '../data/campaigns.js';
-import { hordeLost, sweepKills } from './horde.js';
+import { hordeLost, rout, sweepKills } from './horde.js';
+import { firstGlobal } from './waves.js';
 import { doorHolds, doorSaved, holdPay } from './hands.js';
 
 export function drop(c,x,z,amount,goldChance,loot=false,lucky=false,height=0.25) {
@@ -33,7 +34,12 @@ export function drop(c,x,z,amount,goldChance,loot=false,lucky=false,height=0.25)
   c.emit('coinSpawn',{ids,x,z,value}); return value;
 }
 export function clearBonus(c,index) {
-  return Math.floor((COIN.waveBase+COIN.waveStep*Math.min(index,ENDLESS.maxRewardIndex))*(c.v6?.curve.clearBonus ?? 1)*stat(c,'eco','waveBonus',1)+1e-9);
+  return Math.floor((COIN.waveBase+COIN.waveStep*Math.min(index,ENDLESS.maxRewardIndex))*(c.v6?.curve.clearBonus ?? 1)*stat(c,'eco','waveBonus',1)+1e-9)+(c.v6 ? giftPart(c,index) : 0);
+}
+// 6.0.0 the part of the stage's gift that the wave `index` brings when it is cleared (data/v6/curve.js giftSpread).
+function giftPart(c,index) {
+  const spread=c.v6.curve.giftSpread, first=firstGlobal(c);
+  return spread && c.s.mode==='story' ? Math.round((c.data.CHAPTERS[c.s.chapter-1].gift ?? 0)*(spread[index-first+1] ?? 0)) : 0;
 }
 const multiKillTicks=Math.round(WAVE.multiKillTime/DT);
 function recordKills(c,count,x,z) {
@@ -129,6 +135,7 @@ export function deaths(c) {
     if (e.wanted===true) wantedPayout(c,e);
     if (e.boss && s.mode==='endless' && s.barn.hp>0) s.barn.hp=Math.min(s.barn.maxHp,s.barn.hp+ENDLESS.heal);
     // 3.6.0 대장 사냥 표식: from endless wave 25 a felled leader (a look-alike went above) also leaves its mark (sim/hunt.js).
+    if (e.boss && c.v6) rout(c,e);
     if (e.boss && marking(s,e.wave)) markLeader(c,e,m);
     if (e.poison && m.pool.lethal!==null) lethalVenom(c,e,m);
     if (c.special.plague && e.poison) {
@@ -251,6 +258,7 @@ export function leaks(c) {
       // 3.5.0 review: the breakout is said here, where it bites (guests.guestMove): a badger felled in its breakout tick is a kill, not a breach.
       if (e.breach) c.emit('breach',{id:e.id,x:e.x,z:e.z,pathId:e.pathId});
       const bite=biteOf(c,e);
+      if (c.v6 && e.type==='toad' && !bite) c.emit('toadEscape',{id:e.id,x:e.x,z:e.z,plain:true});   // 6.0.0: the purse that got away is said
       if (bite || e.boss) { bump(s.stats,'leaks'); bump(s.stats.chapterStats,'leaks'); }
       if (bite) {
         const before=s.barn.hp;
@@ -389,7 +397,7 @@ const rainTicks=Math.round(CRATE.rainTime/DT), rainPeriod=Math.round(CRATE.rainI
 // keeps pace with what a wave pays (see CRATE). The most a crate can ever pay at once is the big purse.
 export function cratePurse(c,wave,chapter=c.s.chapter) {
   const mul=c.data.TUNING.coinMul, scale=mul?.[Math.min(mul.length,chapter)-1]??1;
-  return Math.max(1,Math.round(CRATE.purse*Math.max(1,Math.min(wave,ENDLESS.maxRewardIndex))*scale));
+  return Math.max(1,Math.round(CRATE.purse*Math.max(1,Math.min(wave,ENDLESS.maxRewardIndex))*scale*(c.v6?.curve.crate ?? 1)));
 }
 // 3.6.0: a 777 with every buff at its cap pours SLOT.jackpotPurse plus SLOT.cappedPurse for each of the four (openCrate), the most a crate pays.
 export const crateMaxPurse=(c,wave,chapter)=>cratePurse(c,wave,chapter)*Math.max(CRATE.bigMul,SLOT.jackpotPurse+BUFF_KEYS.length*SLOT.cappedPurse);
@@ -481,7 +489,8 @@ export function crates(c) {
   if (c.rain && s.phase!=='chapterClear' && !c.replayCountdown) tickRain(c);
   if (s.wave.running.length && !(c.crateT=dec(c.crateT,DT))) {
     c.crateT=crateInterval(c);
-    const spots=c.data.MAP.crateSpots.filter(p=>p.chapter<=s.chapter && dist2(p,s.barn)<=CRATE.range**2 && walkable(c,p.x,p.z));
+    // (6.0.0: never so near the barn that its roof hides it.)
+    const spots=c.data.MAP.crateSpots.filter(p=>p.chapter<=s.chapter && dist2(p,s.barn)<=CRATE.range**2 && (!c.v6?.curve.crateClear || dist2(p,s.barn)>=c.v6.curve.crateClear**2) && walkable(c,p.x,p.z));
     if (spots.length) {
       const spot=spots[Math.floor(random(c)*spots.length)], q={id:newId(c),x:spot.x,y:6,z:spot.z,ttl:CRATE.ttl,landed:false};
       s.crates.push(q); c.emit('crateDrop',{id:q.id,x:q.x,z:q.z,ttl:q.ttl});

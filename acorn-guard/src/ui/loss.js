@@ -4,6 +4,8 @@ import {ENEMIES,tierName} from '../data/enemies.js';
 import {DUST_TEXT, LOSS_TEXT,enemyName} from '../data/text.js';
 import {strengthOf} from '../data/campaigns.js';
 import {counterLine} from './briefing.js';
+import {TOWERS} from '../data/towers.js';
+import {roles} from './counters.js';
 
 // A bite in the words a player reads: whole points, at least 1 (the rules keep the exact value).
 export const wholeBite=bite=>Math.max(1,Math.round(bite || 0));
@@ -21,16 +23,35 @@ export function lossRows(leaks,s,most=3) {
       line:boss ? LOSS_TEXT.leader(r.left==null ? null : Math.max(1,Math.round(100*r.left))) : counterLine(id,s)};
   });
 }
+// Every open site is taken and the lost wave came mostly one way: the tower nearest the barn that is no answer to it, and the family that is the plainest one.
+// { plotId, from, to } (family ids) or null.
+const ANSWER={flying:'sling',swarm:'cannon',armored:'shroom',fast:'sling',hidden:'trap',tank:'mirror'};
+const meets=(t,tag)=>tag==='flying' ? !!(TOWERS[t.type].branches[t.branch]?.air ?? TOWERS[t.type].air) : roles(t.type,t,t.branchId).strong.includes(tag);
+export function lossSwap(leaks,s) {
+  const open=s.plots?.filter(p=>p.open) ?? [];
+  if(s.mode==='endless' || !open.length || open.some(p=>!p.towerId)) return null;
+  const by=new Map();
+  for(const [id,r] of leaks) for(const tag of Object.keys(ANSWER)) if(ENEMIES[id]?.traits.includes(tag)) by.set(tag,(by.get(tag) ?? 0)+r.bite);
+  const [tag]=[...by].sort((a,b)=>b[1]-a[1])[0] ?? [];
+  if(!tag) return null;
+  const near=s.towers.filter(t=>!meets(t,tag) && t.type!==ANSWER[tag]).sort((a,b)=>Math.hypot(a.x-s.barn.x,a.z-s.barn.z)-Math.hypot(b.x-s.barn.x,b.z-s.barn.z));
+  // (Of the three nearest, the family the board has most of: it is missed least.)
+  const n=type=>s.towers.filter(t=>t.type===type).length,pick=near.slice(0,3).sort((a,b)=>n(b.type)-n(a.type))[0];
+  return pick ? {plotId:pick.plotId,from:pick.type,to:ANSWER[tag]} : null;
+}
 export function lossTip(leaks,s) {
   const spent=s.towers.reduce((n,t)=>n+(t.invested || 0),0),spare=Math.floor(s.money || 0);
   if(spare>=Math.max(SPARE.least,SPARE.share*spent)) return LOSS_TEXT.spare(spare.toLocaleString('ko-KR'));
+  const swap=lossSwap(leaks,s);
+  if(swap) return LOSS_TEXT.swap(TOWERS[swap.from].name,TOWERS[swap.to].name);
+  if(s.plots?.length && !s.plots.some(p=>p.open && !p.towerId)) return LOSS_TEXT.grow;
   if(s.towers.length<WANTED(s.chapter)) return LOSS_TEXT.few(s.towers.length);
   let all=0,boss=0,air=0,small=0;
   for(const [id,r] of leaks) {
     const e=ENEMIES[id];
     if(!e) continue;
     all+=r.bite;
-    if(e.boss) boss+=r.bite;else if(e.traits.includes('flying')) air+=r.bite;else if(r.count>=20) small+=r.bite;
+    if(e.boss) boss+=r.bite;else if(e.traits.includes('flying')) air+=r.bite;else if(r.horde>0.5*r.count || ['ant','mouse'].includes(id)) small+=r.bite;
   }
   if(boss>=0.5*all) return LOSS_TEXT.boss;
   if(air>=0.4*all) return LOSS_TEXT.air;

@@ -48,9 +48,11 @@ export const resultTitle = (s, ctx) => !ctx.final && ctx.detail?.leader === 'wal
 // How little was missing of the leader that walked in, under the word on the field; '' for any other clear.
 export const closeLine = (s, ctx) => resultTitle(s, ctx) && FEEL_TEXT.left(nameOf(ctx.detail.enemy), Math.max(1, Math.round(100 * ctx.detail.left)));
 // The loss sheet, under its rows: lines of text. leaks: the sheet's Map (species -> { count, bite, left, horde }).
+// A road is worth pointing at when this many came down it.
+export const LOST_LEAST = 5;
 export function lossLines(leaks, s) {
   const worst = worstRoad();
-  return worst && worst.n >= 3 && s.mode === 'story' ? [FEEL_TEXT.lostRoad(road(worst.id).short, worst.n)] : [];
+  return worst && worst.n >= LOST_LEAST && s.mode === 'story' ? [FEEL_TEXT.lostRoad(road(worst.id).name, worst.n)] : [];
 }
 export function worstRoad() {
   let id = null, n = 0;

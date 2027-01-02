@@ -13,7 +13,7 @@ const WORDS = { resin: '송진', resinAim: '송진!', shallows: '여울', splash
   // hands
   topple: '우당탕!', toppleBig: '우당탕탕!', bowled: '데굴!', potBig: n => '꿀범벅 ×' + n + '!', saved: n => '지켰어요! +' + n,
   // dust
-  tail: '후다닥!',
+  tail: '후다닥!', escort: '얘들아!',
   // combine
   linked: '이어졌다!', linkPair: linkWord, formed: '합체!', cardName: n => cardWord(n) + '!', chained: n => '팡! ×' + n,
   // feel
@@ -29,7 +29,7 @@ const PINNED = new Set(['stumble', 'fallen',
   // combine
   'formed',
 ]);
-const LOUD = new Set(['pongBig', 'tail', 'awaken', 'kick', 'stumble', 'fallen',
+const LOUD = new Set(['pongBig', 'tail', 'escort', 'awaken', 'kick', 'stumble', 'fallen',
   // hands
   'topple', 'toppleBig', 'bowled', 'potBig', 'saved',
   // combine
@@ -47,6 +47,10 @@ export const PONG = Object.freeze({ gap: 0.2, alive: 3, cheap: 2 });
 export const CROWD = Object.freeze({ r: 2.6, rise: 130 });
 // 6.0.0 the running count of a sweep (view/crowd.js): one big '×N!' that stays up and grows while the crowd falls, its word above it by tier.
 export const SWEEP_LOOK = Object.freeze({ words: ['퐁퐁!', '퐁퐁!', '와르르!', '싹쓸이!'], rgb: ['#fff082', '#ffe35c', '#ffc93d', '#ffb43a'], size: [38, 48, 58, 68], end: 0.55 });
+// The words the field's tags step back for (ui/beats.js ag-loud), for a second each.
+const BIG = new Set(['topple', 'toppleBig', 'potBig', 'awaken', 'awaken2', 'formed', 'linked', 'bowled', 'saved', 'escort']);
+// One loud word at a time: a card's or a link's word waits `gap` s after the last one and never stands beside a sweep's count, which says more.
+const TIDY = Object.freeze({ crowd: 120, gap: 0.8 }), PASSING = new Set(['linked', 'linkPair', 'cardName', 'chained', 'kick', 'tail']);
 const kindOf = style => style === 'crit' ? 2 : style === 'poison' ? 1 : style === 'burn' || BITES.has(style) ? 3 : 0;
 const rgbs = new Map();
 // A CSS hex colour as sRGB floats: the label shader writes them to the canvas as they are, as the 2D canvas did.
@@ -58,9 +62,9 @@ function rgbOf(hex) {
 
 const STAR_RGB = rgbOf('#eae6ff');
 // 6.0.0 the HUD's boxes over the field that a sweep's count must not go under, in the canvas's own CSS pixels (only those that show).
-const BOXES = '.ag-map-control, .ag-streak > *, .ag-slot, .ag-events, .ag-context';
+const BOXES = '.ag-map-control, .ag-streak > *, .ag-slot, .ag-star-reel, .ag-events, .ag-context';
 export function hudBoxes(canvas, list) {
-  list.length = 0;
+  list.length = 0; delete list.roof;
   const doc = canvas?.ownerDocument;
   if (!doc?.querySelectorAll) return list;
   const home = canvas.getBoundingClientRect();
@@ -68,6 +72,9 @@ export function hudBoxes(canvas, list) {
     const r = node.getBoundingClientRect();
     if (r.width > 4 && r.height > 4) list.push({ left: r.left - home.left, right: r.right - home.left, top: r.top - home.top, bottom: r.bottom - home.top });
   }
+  // (The bar at the top is a roof: words come up from below it, so nothing steps round it.)
+  const bar = doc.querySelector?.('.ag-barn-pill')?.getBoundingClientRect();
+  if (bar?.height > 4) list.roof = bar.bottom - home.top;
   return list;
 }
 // Damage numbers and the "★N" labels over towers. Their text is laid out here in CSS pixels, as it always was; the
@@ -125,6 +132,9 @@ export class Numbers {
   get overlay() { return this.quads.scene; }
   get overlayCamera() { return this.quads.camera; }
   get glyphs() { return this.quads.count; }
+  // 6.0.0 how many animals a new run has on the field (0: an older run). Above TIDY.crowd of them an ordinary hit may join a number that is up, but opens none of
+  // its own: crits, leaders, blasts and words are what is left to read.
+  calmCrowd(n) { this.tidy = n > 0; this.packed = n > TIDY.crowd; }
   setBudget(economy, crowded = false) {
     this.cheap = !!(economy || crowded);
     const limit = crowded ? 8 : economy ? 16 : FEEL.numberLimit;
@@ -195,6 +205,15 @@ export class Numbers {
   add(id, value, x, y, z, style, blocked = false, maxHp = 0, blast = false, resist = false,
       boss = false, weight = maxHp > 0 ? Math.min(1, value / maxHp) : 0, syn = null) {
     const label = style === 'upgrade' || style === 'starUp';
+    if (this.tidy && PASSING.has(style) && !String(id).startsWith('formName')) {
+      // (A link's two names stand under its word or not at all.)
+      if (style === 'linkPair') { if (this.lastLink !== this.clock) return false; } else {
+        if (this.sweep.on && style !== 'chained' || this.clock - (this.lastWord ?? -9) < TIDY.gap) return false;
+        this.lastWord = this.clock;
+        if (style === 'linked') this.lastLink = this.clock;
+      }
+    }
+    if (this.tidy && BIG.has(style)) this.loudTill = this.clock + 1;
     // 3.5.0 a worm's 둘로! is a word, not an amount: it never merges into the damage of the hits around it.
     // 3.6.0 '퐁!' is a word too, and 3.7.0 솔숲's '송진' and '송진!', and 3.8.0's '여울' and '첨벙!'.
     const pong = WORDY.has(style);
@@ -246,6 +265,7 @@ export class Numbers {
       if (n.priority <= priority && (!oldest || n.priority < oldest.priority ||
           (n.priority === oldest.priority && n.born < oldest.born))) oldest = n;
     }
+    if (this.packed && crowd && style !== 'crit') return false;
     // Let a player read a new ordinary number before another target displaces it.
     if (!chosen && (!oldest || (!priority && this.clock - oldest.born < FEEL.numberWindow))) return false;
     const n = chosen || oldest;
@@ -461,6 +481,7 @@ export class Numbers {
         } else if (this.boxes && LOUD.has(n.style)) {
           // 6.0.0 a word is read whole: inside the picture and clear of the HUD, as the count is.
           this.readBoxes();
+          y = Math.max(y, (this.rects.roof ?? 0) + n.height * 0.62 * scale);
           const half = n.width * 0.58, at = Numbers.clear(Math.max(half + 4, Math.min(this.w - half - 4, x)), y, half, n.height * 0.6, n.height * 0.6, this.rects, this.w, this.h * 0.8, this.spot);
           x = at.x; y = at.y;
         }

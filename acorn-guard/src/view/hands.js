@@ -14,7 +14,8 @@ export const HANDS_LOOK = Object.freeze({
   domino: 0.011, dominoMost: 0.5,   // s between two bodies going over, and for the whole queue
   count: 5, full: 20, splash: 40,   // a pot's ring: says its number, fills with honey, stops the picture as it lands
   save: 0.28, saveMost: 1,          // saves this close together are one line
-  saved: 3,                         // points under which a save goes without a word
+  saved: 3, savedNear: 1, by: 7,    // points under which a save goes without a word, and with him so near the door (m)
+  busy: 1.6,                        // s after a big pot or a topple in which the picture stays his (view/index.js handsBusy)
 });
 const TAU = Math.PI * 2, rand = Math.random, LEARNED = 'ag.v6.topple';
 const ease = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt));
@@ -34,7 +35,7 @@ export class HandsFx {
     this.village.brace = 0; this.village.face = null; this.village.tumble = null;
     this.spare.push(...this.falls); this.falls.length = 0;
     this.brace = 0; this.alarm = 0; this.dust = 0; this.chip = 0; this.dial = 0; this.door = 0; this.shown = 0;
-    this.saves = null;
+    this.saves = null; this.gnawAt = null; this.busyAt = -9;
     this.ring.on = 0; this.ring.n = 0; this.ring.fill = 0;
     this.enemies.shove.clear();
   }
@@ -44,6 +45,7 @@ export class HandsFx {
   // `holdStart`, `holdEnd`, `doorStart`, `doorSaved`, and `honey` of a new run (after the pot's own splash).
   event(e, s, clock) {
     if (e.type === 'holdEnd') { if (e.over) this.bowled(e, s); else this.topple(e, s, clock); }
+    else if (e.type === 'rout') this.topple({ ...e, late: 1, rout: true }, s, clock);
     else if (e.type === 'honey') this.pot(e);
     else if (e.type === 'doorStart') { if (e.boss) this.feel.bump(0.3); }
     else if (e.type === 'doorSaved') {
@@ -54,8 +56,9 @@ export class HandsFx {
   // ---- 길막 ----
   // He stepped away in time: 우당탕! The row goes over from the front to the back.
   topple(e, s, clock) {
-    if (this.learned < 2) { this.learned++; try { localStorage.setItem(LEARNED, String(this.learned)); } catch { /* blocked: told again next time */ } }
+    if (this.learned < 2 && !e.rout) { this.learned++; try { localStorage.setItem(LEARNED, String(this.learned)); } catch { /* blocked: told again next time */ } }
     if (!e.n) return;
+    this.busyAt = clock;
     const list = s.enemies, step = Math.min(HANDS_LOOK.domino, HANDS_LOOK.dominoMost / e.n), fx = this.fx;
     let fx0 = 0, fz0 = 0, n = 0;
     e.ids.forEach((id, i) => {
@@ -138,6 +141,7 @@ export class HandsFx {
   pot(e) {
     this.ring.on = 0;
     if (!(e.n >= HANDS_LOOK.full)) return;
+    this.busyAt = this.clock;
     const fx = this.fx, y = this.ground(e.x, e.z), k = Math.min(1, e.n / 80);
     this.numbers.add('pot', e.n, e.x, y + 1.9, e.z, 'potBig');
     fx.transient('wave', e.x, y + 0.085, e.z, e.r * (1.2 + 0.4 * k), 0xffd778, 0.5, 0.7);
@@ -170,11 +174,11 @@ export class HandsFx {
   }
   // ---- 문 앞 ----
   doorFrame(s, dt, clock, routes) {
-    const fx = this.fx, L = HANDS_LOOK, shove = this.enemies.shove, motion = this.feel.motion;
-    let near = null, n = 0, boss = false;
+    const fx = this.fx, L = HANDS_LOOK, shove = this.enemies.shove, motion = this.feel.motion, mid = this.mid ??= { x: 0, y: 0, z: 0 };
+    let near = null, n = 0, boss = false, sx = 0, sz = 0;
     for (const e of s.enemies) {
       if (e.gnaw === undefined || !(e.hp > 0)) continue;
-      n++; boss ||= e.boss;
+      n++; boss ||= e.boss; sx += e.x; sz += e.z;
       if (!near || e.gnaw < near.gnaw) near = e;
       const held = e.frozen > 0 || e.stunned > 0 || e.staggerT > 0, hurry = e.gnaw < 0.4 ? 1.5 : 1;
       // Each bites on its own beat, six times a second; they stand a little apart from one another.
@@ -183,6 +187,9 @@ export class HandsFx {
     this.alarm = ease(this.alarm, n ? Math.min(1, 0.45 + 0.08 * n + (boss ? 0.3 : 0)) : 0, 9, dt);
     if (this.alarm < 0.01) this.alarm = 0;
     this.door = ease(this.door, near ? 1 : 0, 14, dt);
+    // (Where the roof has to give way: view/index.js, the scenery's second focus.)
+    if (n) { mid.x = sx / n; mid.z = sz / n; mid.y = this.ground(mid.x, mid.z); }
+    this.gnawAt = n ? mid : null;
     if (near) {
       const x = near.x, z = near.z, y = this.ground(x, z), fast = near.gnaw < 0.4;
       this.chip -= dt * (boss ? 20 : 7 + n) * (fx.crowded ? 0.4 : 1) * (fast ? 1.5 : 1);
@@ -202,8 +209,9 @@ export class HandsFx {
     const a = this.saves;
     if (a && (clock - a.last > L.save || clock - a.first > L.saveMost)) {
       this.saves = null;
-      if (a.points >= L.saved || a.boss) {
-        const b = s.barn, y = this.ground(b.x, b.z), k = Math.min(1, a.points / 20);
+      const b = s.barn, by = (s.hero.x - b.x) ** 2 + (s.hero.z - b.z) ** 2 <= L.by ** 2;
+      if (a.points >= (by ? L.savedNear : L.saved) || a.boss) {
+        const y = this.ground(b.x, b.z), k = Math.min(1, a.points / 20);
         this.numbers.add('saved', Math.max(1, Math.round(a.points)), b.x, y + 3.9, b.z, 'saved');
         fx.ring(b.x, b.z, this.terrain.map.barn.r + 1.4, L.green, 0.55, 0.84, y + 0.07);
         fx.burst('star', b.x, y + 3, b.z, 8 + Math.round(10 * k), 0xc9ffd2, 2.6, true);
@@ -214,7 +222,8 @@ export class HandsFx {
   }
   update(s, dt, routes, clock, source) {
     const table = v6Of(s)?.hands;
-    if (!table) return;
+    this.clock = clock;
+    if (!table) { this.gnawAt = null; return; }
     this.enemies.shove.clear();
     const live = s.phase === 'wave' || s.phase === 'countdown';
     this.holdFrame(s, dt, clock, live ? source?.hold : null);

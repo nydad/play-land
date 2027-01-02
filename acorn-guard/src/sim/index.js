@@ -6,13 +6,13 @@ import { WAVES } from '../data/waves.js';
 import { CHAPTERS } from '../data/chapters.js';
 import { PERKS } from '../data/perks.js';
 import { TUNING } from '../data/tuning.js';
-import { V6, tablesOf, priceOf } from '../data/v6/index.js';
+import { V6, tablesOf } from '../data/v6/index.js';
 import { endlessStage } from '../data/late.js';
 import { DT, HERO, HONEY, DIFFICULTY, ENDLESS, WAVE, PERK_RULE, SKILL_CHAPTER, RALLY, ADMIN } from '../data/constants.js';
 import { initWorld, dec, clone, enemyMemory, towerMemory, shotMemory, coinMemory, addMoney } from './world.js';
 import { refresh, levels, pick, openPerks, xpNext, perkCatalog, ownedEffects } from './perks.js';
 import { capture, rememberCards, settleBoard, restore, readSave, validRunId, MAX_COUNTER, RULES_VERSION } from './checkpoint.js';
-import { prepareCoverage, padCommand, pads, wake, moveHero, auras, reconcilePrices, recommend, info, towerTag, buildPerHundred, options, towerNeeds, siteCover } from './towers.js';
+import { prepareCoverage, padCommand, pads, wake, moveHero, auras, reconcilePrices, recommend, info, costOf, towerTag, buildPerHundred, options, towerNeeds, siteCover } from './towers.js';
 import { act, projectiles, traps, dots, startUlt, finishCast, startHoney, honeyPools, honeyCooldown, autoRally, rallyCooldown, previewLog, logs } from './combat.js';
 import { fieldsTick } from './awaken.js';
 import { rulesTick } from './rulecards.js';
@@ -68,7 +68,8 @@ function command(c,cmd) {
   if (cmd.type==='holdSell' && cmd.on===false) { c.sellHold=null; return; }
   // 3.2.3: the horn sounds by itself and the log joined the bombardment: the old buttons are refused, politely.
   if (Object.hasOwn(retired,cmd.type)) return retired[cmd.type];
-  if (!phases[cmd.type].includes(c.s.phase)) return 'phase';
+  // (6.0.0: a card owed can be chosen while a lost wave waits for the player.)
+  if (!phases[cmd.type].includes(c.s.phase) && !(cmd.type==='openPerks' && c.v6 && c.s.phase==='countdown' && retryWaits(c))) return 'phase';
   if (Object.hasOwn(SKILL_CHAPTER,cmd.type) && c.s.chapter<SKILL_CHAPTER[cmd.type]) return 'skillLocked';
   switch (cmd.type) {
     // The practice dock can hand the same run between a player and a scripted bot.
@@ -300,7 +301,7 @@ export function createSim({seed=1,runId,mode='story',campaign='winter',difficult
     // there, and the largest sweep of the run so far on this page.
     get v6() { return c.v6; },
     get cards() { return c.cards; },
-    priceOf:(family,level)=>priceOf(c.v6,family,level,s.towers.length),
+    priceOf:(family,level)=>costOf(c,family,level),
     get guided() { return !c.v6 || s.towers.length<2; },
     siteCover:id=>siteCover(c,id),
     get sweepBest() { return c.sweep?.best ?? 0; },

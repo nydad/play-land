@@ -27,7 +27,7 @@ const sim={state:{phase:'wave',mode:'story',run:{}},cmd:noop,setMove:noop,step:d
   drainEvents:()=>initial?(initial=false,[{type:'reset'}]):[]};
 const view={resize:noop,setSettings:noop,timeScale:()=>1,setRecommend:noop,paceHz:()=>paceHz,
   init:()=>order.push('init'),warmup:async()=>{assert.equal(cover.hidden,false);order.push('warm');},
-  handle:()=>order.push('events'),introAnimating:()=>false,render:()=>{nDraw++;},update:(s,dt,real,perf)=>samples.push(perf)};
+  handle:()=>order.push('events'),introAnimating:()=>false,levelBursting:()=>false,render:()=>{nDraw++;},update:(s,dt,real,perf)=>samples.push(perf)};
 const ui={setLogo:noop,setPaused:noop,showTitle:noop,hideTitle:noop,handle:noop,update:noop,move:{x:0,z:0}};
 const modules={
   './data/chapters.js':{CHAPTERS:[1]}, './data/constants.js':{ENDLESS:{},DT:1/60}, './data/campaigns.js':{rulesOf:()=>({built:1})},

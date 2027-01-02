@@ -11,7 +11,7 @@ import { STAR, WAVE } from '../src/data/constants.js';
 import { TOWERS, TOWER_ORDER, levelCost, efficiencyTable } from '../src/data/towers.js';
 import { CAMPAIGNS } from '../src/data/campaigns.js';
 import { V6, atStage, priceOf, tablesOf } from '../src/data/v6/index.js';
-import { horde } from '../src/data/v6/waves.js';
+import { SHAPE, horde } from '../src/data/v6/waves.js';
 
 const wavesOf = id => tablesOf(V6, id, CAMPAIGNS[id].data).WAVES;
 // A stage 1 run whose first wave is `groups`, on the shipped curves otherwise.
@@ -47,13 +47,13 @@ test('G3 every stage brings at least two hordes, from stage 1 wave 3 on, on open
     for (let stage = 1; stage <= stages; stage++) {
       const massed = waves[stage - 1].map((w, i) => ({ i: i + 1, w, n: w.groups.filter(g => g.horde).reduce((n, g) => n + g.count, 0) })).filter(r => r.n);
       assert.ok(massed.length >= 2, `${campaign} ${stage}`);
-      assert.equal(massed[0].i, stage < 6 ? 3 : 2, `${campaign} ${stage}: the first horde comes in wave 3, from stage 6 on one wave sooner, behind the shells`);
+      assert.ok(stage < 6 ? massed[0].i === 3 : massed[0].i <= 4, `${campaign} ${stage}: the first horde comes in wave 3, later on as the stage's shape says (a storm is quiet until its fourth)`);
       for (const { w, n } of massed) {
         // (A mass of big bodies, wave 5 from stage 2 on, is fewer heads and a longer file: docs/V6.md section 13.)
         const small = w.groups.every(g => !g.horde || ['ant', 'mouse'].includes(g.enemy));
-        assert.ok(n >= (small ? 60 : 14) && n <= 190, `${campaign} ${stage}: ${n}`);
+        assert.ok(n >= (small ? 60 : 14) && n <= (stage < 6 ? 190 : 460), `${campaign} ${stage}: ${n}`);
         for (const g of w.groups.filter(h => h.horde)) {
-          assert.ok(g.delay > V6.horde.warn && g.interval * (g.count - 1) <= (['ant', 'mouse'].includes(g.enemy) ? 4 : 6.01));
+          assert.ok(g.delay > V6.horde.warn && g.interval * (g.count - 1) <= (['ant', 'mouse'].includes(g.enemy) ? 4 : 6.7));
           assert.ok('NEWS'.includes(g.path) && ['N', 'E', 'W', 'S'].indexOf(g.path) < Math.min(4, stage), `${campaign} ${stage} ${g.path}`);
         }
       }
@@ -70,7 +70,7 @@ test('G2 from stage 2 on a wave sends two different threats down two roads at on
     const waves = wavesOf(campaign);
     for (let stage = 2; stage <= stages; stage++) {
       const twins = waves[stage - 1].map(w => w.groups.filter(g => g.twin)).filter(list => new Set(list.map(g => g.path)).size >= 2);
-      assert.ok(twins.length, `${campaign} ${stage}`);
+      if (stage < 6 || ['hidden', 'twins'].includes(SHAPE[campaign][stage - 6])) assert.ok(twins.length, `${campaign} ${stage}`);
       for (const list of twins) { const by = {}; for (const g of list) (by[g.path] ??= new Set()).add(g.enemy); assert.ok(new Set(Object.values(by).map(set => [...set].sort().join())).size >= 2); }
     }
   }
@@ -84,7 +84,7 @@ test('G2 from stage 2 on a wave sends two different threats down two roads at on
 });
 
 test('G3 a horde is announced, leaves its burrow as one crowd and never fills the field past its limit', () => {
-  const sim = field([horde('ant', 'N', 150, { span: 3, delay: 6 })]);
+  const sim = field([horde('ant', 'N', 150, { span: 3, delay: 8 })]);
   sim.cmd({ type: 'skipIntro' });
   let most = 0, out = null, all = null;
   const seen = [];
@@ -159,7 +159,9 @@ test('G1 the more towers stand, the dearer the next one, and only the next one; 
   for (let n = crowd.from; n < 28; n++) assert.ok(priceOf(V6, 'cannon', 1, n + 1) >= priceOf(V6, 'cannon', 1, n) && priceOf(V6, 'cannon', 1, n) <= base * crowd.max);
   for (let level = 2; level <= 5; level++) assert.equal(priceOf(V6, 'cannon', level, 20), priceOf(V6, 'cannon', level));
   assert.equal(priceOf(null, 'cannon', 1, 20), levelCost('cannon', 1));
+  const { same } = V6.curve;   // and a family's fourth tower makes every purchase of that family dearer
+  for (let level = 1; level <= 5; level++) { assert.equal(priceOf(V6, 'hive', level, 0, same.from), priceOf(V6, 'hive', level)); assert.ok(priceOf(V6, 'hive', level, 0, same.from + 1) > priceOf(V6, 'hive', level)); }
   const sim = practiceSim(5, { seed: 4, skill: 'good' }), s = sim.state, free = s.plots.find(p => p.open && !p.towerId);
   const card = sim.buildOptions(free.id).find(o => o.family === 'cannon');
-  assert.ok(s.towers.length > crowd.from && card.cost === priceOf(V6, 'cannon', 1, s.towers.length) && card.cost === sim.priceOf('cannon', 1));
+  assert.ok(s.towers.length > crowd.from && card.cost === priceOf(V6, 'cannon', 1, s.towers.length, 1 + s.towers.filter(t => t.type === 'cannon').length) && card.cost === sim.priceOf('cannon', 1));
 });

@@ -18,14 +18,22 @@ export function staggers(c) {
     const e = c.enemyById.get(hud.id);
     if (!e || !(e.hp > 0) || e.staggerT === undefined) continue;
     const m = c.mob.get(e);
+    if (m.staggerGap > 0) m.staggerGap = dec(m.staggerGap, DT);
     if (e.staggerT && !(e.staggerT = dec(e.staggerT, DT))) {
+      m.staggerGap = row.gap ?? 0;
       const at = row.wake[e.type];
       if (at !== undefined) m.timer = e.type === 'moleking' ? Math.min(m.timer, at) : Math.max(m.timer, at);
     }
-    const from = m.staggers;
-    while (m.staggers < row.lines.length && e.hp <= e.maxHp * row.lines[m.staggers]) m.staggers++;
-    if (m.staggers > from) daze(c, e, m, hud, row, m.staggers - from);
+    // One line at a time: the next one waits until it has stood up and fought a little (staggerFloor holds its health there).
+    if (!(e.staggerT > 0) && !(m.staggerGap > 0) && m.staggers < row.lines.length && e.hp <= e.maxHp * row.lines[m.staggers]) { m.staggers++; daze(c, e, m, hud, row, 1); }
   }
+}
+// combat.js hit: the least health a hit may leave a leader that can still stagger. Nothing skips a line, and while it is dazed or has only just come to, the next
+// one stands. 0 for everybody else and in the last quarter.
+export function staggerFloor(c, e, m) {
+  const lines = c.v6?.stagger?.lines;
+  if (!lines || e.staggerT === undefined || !c.v6.stagger.gap) return 0;
+  return m.staggers < lines.length ? e.maxHp * lines[m.staggers] : 0;
 }
 function daze(c, e, m, hud, row, lines) {
   e.staggerT = row.time;

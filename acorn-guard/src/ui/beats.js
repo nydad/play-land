@@ -8,7 +8,8 @@ import { tierAt } from '../data/abilities.js';
 import { routes, sampleRoute } from '../sim/world.js';
 import { art, el, flag, label, number, visible } from './dom.js';
 import { edgeSpot, measureKeepOut } from './pointers.js';
-import { moments, newRun, newStage, worstRoad } from './result.js';
+import { LOST_LEAST, moments, newRun, newStage, worstRoad } from './result.js';
+import { lossSwap } from './loss.js';
 
 // The HUD an arrow keeps clear of (ui/world.js asks the same of its own pins), and the arrows that already stand.
 const KEEP = '.ag-wallet,.ag-level,.ag-barn-pill,.ag-tools > button,.ag-skills > button,.ag-map-control,.ag-streak > *,.ag-wave-row > *,.ag-notice-slot > *,.ag-boss,.ag-pointer:not(.ag-feel-pin) > span';
@@ -20,7 +21,7 @@ const LOOK = 0.25;                                  // s between two looks at th
 
 export function makeBeats(hud) {
   const pins = [], keepOut = [], taken = [], spot = { x: 0, y: 0 }, at = {};
-  let clock = 0, lookAt = 0, sweepAt = -9, piles = [], hush = false, lost = null, map = null, lanes = null, tag = null, run = null, thud = -1, falls = [], fallen = 0, fellAt = -9;
+  let clock = 0, lookAt = 0, sweepAt = -9, piles = [], hush = false, lost = null, map = null, lanes = null, tag = null, run = null, thud = -1, falls = [], fallen = 0, fellAt = -9, counted = false, swap = null, mark = null;
   function pin(i) {
     if (pins[i]) return pins[i];
     const n = el('div', 'ag-pointer ag-feel-pin');
@@ -54,7 +55,7 @@ export function makeBeats(hud) {
     visible(node, true);
     if (node._agKind !== kind) {
       node._agKind = kind;
-      flag(node, 'acorns', kind === 'acorns'); flag(node, 'lost', kind === 'road');
+      flag(node, 'acorns', kind === 'acorns'); flag(node, 'lost', kind !== 'acorns');
       node.lastChild.replaceChildren(...(kind === 'acorns' ? [art('acorn'), el('b')] : [el('b')]));
     }
     label(node.lastChild.lastChild, words);
@@ -63,9 +64,19 @@ export function makeBeats(hud) {
     taken.push({ x: spot.x, y: spot.y, dx, dy });
     return true;
   }
+  // The tower the loss card said to change, while the retried wave waits and it still stands.
+  function swapTag(s, sim) {
+    const t = swap && s.phase === 'countdown' && sim.retryWaits ? s.towers.find(o => o.plotId === swap.plotId && o.type === swap.from) : null;
+    if (!t) { if (mark) visible(mark, false); return; }
+    if (!mark) { mark = el('div', 'ag-field-tag ag-lost-road ag-swap-here'); mark.append(el('b')); label(mark.firstChild, FEEL_TEXT.swap); hud.world?.append(mark); }
+    const p = hud.project(t.x, 2.6, t.z), seen = !p.behind && p.x > 0 && p.x < innerWidth && p.y > 120 && p.y < innerHeight - (hud.sheet?.() || 0);
+    visible(mark, seen);
+    if (seen) mark.style.translate = Math.round(Math.max(92, Math.min(innerWidth - 92, p.x))) + 'px ' + Math.round(p.y) + 'px';
+  }
   // '여기로 33마리 왔어요': beside the road the barn lost most on, while the retried wave waits.
   function lostTag(s, sim) {
     const on = lost && s.phase === 'countdown' && sim.retryWaits;
+    swapTag(s, sim);
     if (!on) { if (tag) visible(tag, false); return; }
     if (map !== sim.map) { map = sim.map; lanes = routes(map); }
     const route = lanes?.get(lost.id);
@@ -84,7 +95,9 @@ export function makeBeats(hud) {
     reset() {
       calm();
       const s = hud.state?.(), same = run !== null && run === s?.run?.seed && s?.chapter === moments.now.stage;
-      // A retry of a wave keeps the stage's moments and the road that was lost; another stage or run starts clean.
+      // A retry of a wave keeps the stage's moments and the road that was lost; the stage from its beginning keeps the road alone, for its feats are made
+      // again; another stage or run starts clean.
+      if (same && s.wave.latestIndex < 0) newStage(s.chapter);
       if (!same) { run = s?.run?.seed ?? null; lost = null; newRun(); newStage(s?.chapter ?? 0); }
       sweepAt = fellAt = -9; piles = []; thud = -1; falls = []; fallen = 0;
       hide(); if (tag) visible(tag, false);
@@ -97,9 +110,9 @@ export function makeBeats(hud) {
         case 'chapterStart': if (now.stage !== live.chapter) { newStage(live.chapter); lost = null; } break;
         case 'waveStart': lost = null; moments.now.roads.clear(); break;
         case 'leak': if (e.pathId) moments.now.roads.set(e.pathId, (moments.now.roads.get(e.pathId) ?? 0) + 1); break;
-        case 'lost': lost = worstRoad(); break;
+        case 'lost': lost = worstRoad(); if (lost?.n < LOST_LEAST) lost = null; swap = null; break;
         case 'kill': if (!e.boss && !e.decoy) felled++; break;
-        case 'sweep': sweepAt = clock; now.sweep = Math.max(now.sweep, e.count); break;
+        case 'sweep': sweepAt = clock; break;
         case 'hordeSwept': sweepAt = clock; break;
         case 'doorSaved': now.saved++; break;
         case 'formMade': { const f = hud.sim?.()?.formInfo?.(e.card); if (f?.name) now.forms.push(f.name); break; }
@@ -114,18 +127,21 @@ export function makeBeats(hud) {
           break;
         case 'chapterClear': case 'victory': case 'lost': calm(); break;
       }
-      // The stage's fullest sweep, counted as the sim counts one (data/v6/waves.js HORDE.sweepWindow).
+      // The stage's fullest sweep by the sim's own count (data/v6/waves.js HORDE.sweepWindow), when no view says the number (update).
       if (!felled) return;
       fellAt = clock;
       const span = v6Of(live)?.horde?.sweepWindow ?? 1.5;
       if (falls.length && falls[0].t > live.t) { falls = []; fallen = 0; }
       falls.push({ t: live.t, n: felled }); fallen += felled;
       while (falls[0].t < live.t - span) fallen -= falls.shift().n;
-      moments.now.sweep = Math.max(moments.now.sweep, Math.min(fallen, hud.sim?.()?.sweepBest ?? fallen));
+      if (!counted) moments.now.sweep = Math.max(moments.now.sweep, Math.min(fallen, hud.sim?.()?.sweepBest ?? fallen));
     },
-    // Every frame the HUD steps.
-    update(live, sim, dt) {
+    // Every frame the HUD steps. word: what the big ×N on the field says now (view/crowd.js; null without a view): the card keeps the biggest the player saw.
+    update(live, sim, dt, word = null, loud = false) {
       clock += dt;
+      counted = word !== null;
+      if (word > moments.now.sweep) moments.now.sweep = word;
+      flag(hud.root, 'ag-loud', loud);   // (the field's tags step back while the big count or a loud word is up: style)
       if (hush) hud.drop?.(n => OVER.has(n.kind) || n.id === 'crate');
       if (thud > 0 && (thud -= dt) <= 0) hud.haptic(70);
       const field = live.phase === 'wave' || live.phase === 'countdown';
@@ -139,6 +155,8 @@ export function makeBeats(hud) {
       hide(n);
       lostTag(live, sim);
     },
+    // ui/screens.js: the loss card is being made; what it advises is marked on the field when the wave is played again.
+    advise(leaks, s) { swap = lossSwap(leaks, s); },
     // Is this awakening the first of its family in the run (the full banner), or one more (the light at the tower says it)?
     wakes(e, live) {
       if (e.tier > 1) return false;
@@ -154,7 +172,7 @@ export function makeBeats(hud) {
       if (!p) return words;
       const w = live.wave, secs = w.nextIn == null ? 0 : Math.ceil(w.nextIn), h = live.hero;
       const pot = live.chapter >= SKILL_CHAPTER.honey ? Math.round(Math.min(h.honeyCd, p.pot)) : 0, log = h.ultReady ? 0 : Math.round(100 * p.log);
-      return [FEEL_TEXT.dare(p.field), FEEL_TEXT.prize(secs, number(w.callBonus + p.coins), pot, log)];
+      return [FEEL_TEXT.dare(number(w.callBonus + p.coins)), FEEL_TEXT.prize(p.field, secs, pot, log)];
     },
     // Hold the waiting card's button back for now? (a sweep under way)
     holdsCard(live) { return hush || clock - sweepAt < CARD_WAIT; },

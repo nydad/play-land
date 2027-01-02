@@ -15,7 +15,7 @@ import {makeStarReels} from './stars.js';
 import {makeClock} from './clock.js';
 import {feverCues,jackpotCue,multiShows,multiBig} from '../view/reward-cues.js';
 import {makeWaveHints} from './wave-hints.js';
-import {makeNoticeQueue,leaderLines,shortIntro,TWIST_NOTICE,REPLAY_NOTICE,REPLAY_LINE,GUEST_INTRO_NOTICE,GUEST_RULE_NOTICE,TOAD_RULE_NOTICE} from './notices.js';
+import {makeNoticeQueue,leaderLines,shortIntro,TWIST_NOTICE,REPLAY_NOTICE,REPLAY_LINE,REPLAY_LINE6,GUEST_INTRO_NOTICE,GUEST_RULE_NOTICE,TOAD_RULE_NOTICE} from './notices.js';
 import {makeMap,makeWorld} from './world.js';
 import {makeTray,traySite,trayShift} from './tray.js';
 import {makeScreens,stageProgress,currentEndless,eliteIntro,cardWaitLine} from './screens.js';
@@ -203,10 +203,26 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const upright=matchMedia('(max-width: 600px) and (min-height: 501px), (max-width: 600px) and (orientation: portrait)');
   const smallMap=matchMedia('(pointer:coarse), (max-width:600px), (max-height:500px)');
   let sheetH=0;
+  // 6.0.0 the sheet opens as he walks past a tower in a fight and the row glides up: a thumb already on its way to the pot still gets the pot. A press that
+  // starts within AIM ms of the move, where a button just was, is that button's (the sheet under it takes no press so soon either: tray.js SETTLE).
+  const AIM=600,moved={spots:[],to:null};   // spots: [button, where it was, when it left]
+  window.addEventListener('pointerdown',e=>{
+    moved.to=null;
+    if(game.inert || game.hidden || !v6Of(state())) return;
+    const now=performance.now(),spot=moved.spots.find(([b,r,at])=>now-at<=AIM && !b.hidden && e.clientX>=r.left && e.clientX<=r.right && e.clientY>=r.top && e.clientY<=r.bottom);
+    if(spot && !e.target.closest?.('.ag-skills')) moved.to=spot[0];
+  },true);
+  window.addEventListener('click',e=>{
+    const b=moved.to;moved.to=null;
+    if(!b || !e.detail || game.inert) return;
+    e.preventDefault();e.stopPropagation();b.click();
+  },true);
   function moveSkills(change) {
     if(game.hidden || game.inert || reduced.matches || !upright.matches) {change();return;}
     const buttons=[...skills.children].filter(b=>!b.hidden),from=buttons.map(b=>b.getBoundingClientRect());
     for(const b of buttons) b._agGlide?.cancel();
+    // (The sheet settles in two or three steps: every place a button has left counts until its own time is up.)
+    if(v6Of(state())) {const now=performance.now();moved.spots=[...moved.spots.filter(([,,at])=>now-at<=AIM),...buttons.map((b,i)=>[b,from[i],now])];}
     change();
     requestAnimationFrame(()=>{
       if(game.hidden || game.inert || reduced.matches) return;
@@ -253,7 +269,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   // `mobile`). The field's tier burst waits for the landing too (onSlotLand: view.slotLanded), as the fever's gauge, edge and notice do
   // (slot.holds), so the reels tell the prize first.
   const handheld=matchMedia('(pointer: coarse), (max-width: 600px), (max-height: 600px)');
-  const slot=makeSlot({reduced,covered,compact:upright,phone:handheld,noFlash:()=>root.classList.contains('ag-no-flash'),
+  // 6.0.0 a tower that wakes has the field to itself: the supply slot waits two seconds.
+  let wakeAt=-1e9;
+  const slot=makeSlot({reduced,covered,wait:()=>performance.now()-wakeAt<2000,compact:upright,phone:handheld,noFlash:()=>root.classList.contains('ag-no-flash'),
     totals:()=>state()?.buffs,onSpin:()=>onCrateResult?.('starSpin'),onStop:(i,roll)=>onCrateResult?.(roll.tier==='jackpot' ? 'reelLock' : 'reelStop'),onOpen:()=>placeSlot(true),
     onLand:roll=>{
       onCrateResult?.(roll.tier==='jackpot' ? 'slotJackpot' : roll.tier==='big' ? 'rain' : roll.result==='ult' ? 'ult' : roll.result==='fever' ? 'fever' : roll.result==='acorns' ? 'shower' : 'xp');
@@ -447,7 +465,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     onMenu(m);
   }
   const tray=makeTray(trayNode,state,command,onBuildPreview,text=>enqueue(text,'','target','toast',{duration:2200}),starReels,()=>getSim());
-  const screens=makeScreens(find('overlay'),game,{state,settings,command,menu,setting,mvp,getEndlessSave,finishStars:panel=>starReels.finishOn(panel),clear:()=>{input.clear();tray.close();},toast,
+  const screens=makeScreens(find('overlay'),game,{state,settings,command,menu,setting,mvp,getEndlessSave,finishStars:(panel,fold)=>starReels.finishOn(panel,fold),adviseSwap:(leaks,s)=>beats.advise(leaks,s),clear:()=>{input.clear();tray.close();},toast,
     checkpoints:()=>getSim()?.checkpoints,formInfo:card=>getSim()?.formInfo?.(card) ?? null,endlessRecord:()=>record});
   // feel: the HUD's side of docs/V6.md section 12 (ui/beats.js). Asked in a new run only.
   const beats=makeBeats({enqueue:(...args)=>enqueue(...args),toast,haptic,pulse,told:key=>told(surprisesSaid,key),state,sim:getSim,call,cardWait,tray,screens,reduced,settings,
@@ -540,6 +558,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     // 6.0.0 one thing at a time: while the slot machine or a jackpot star's card plays on the field, the band keeps its everyday lines back (a
     // warning, a bite and a leader's line still come).
     if(n.priority<6 && (!slot.node.hidden || starReels.bigShown())) return false;
+    // 6.0.0 a menu the player opened himself keeps the field's talk out (what he did there himself is still answered).
+    if(screens.blocked() && v6Of(state()) && n.kind!=='toast' && ['pause','guide','towers','settings','brief'].includes(screens.screen)) return false;
     if(screens.blocked()) return (n.overModal || n.kind==='boss') && screens.screen!=='intro';
     return true;
   }
@@ -661,7 +681,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         if(yearNoticeDue(live,e.reason) && !storedFlag(YEAR_NOTICE_KEY)) {storeFlag(YEAR_NOTICE_KEY);const [title,line]=yearNotice();enqueue(title,line,'forest','banner',YEAR_NOTICE);}
         // 3.2.2: 이어가기 or a retry in the middle of a wave starts that wave over, with the acorns it started with: a wallet smaller than the one
         // at quit time is explained, not found out.
-        if(e.replay) enqueue(REPLAY_LINE,'',null,'toast',REPLAY_NOTICE);
+        if(e.replay) enqueue(v6Of(live) ? REPLAY_LINE6 : REPLAY_LINE,'',null,'toast',REPLAY_NOTICE);
         break;
       case 'sell':mvp.sale(e.plotId);break;
       case 'checkpoint':if(live.mode==='story') mvp.checkpoint(getSim().checkpoints);break;
@@ -699,7 +719,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         const tough=adaptNote(start);
         enqueue(title,(e.lane && ROAD_SIDES[e.lane] ? ROAD_SIDES[e.lane]+' 길로 몰려와요! 그 길 초소를 키워요' : desc+(way?' · '+way:''))+(tough?' · '+tough:''),id,'modifier');break;
       }
-      case 'waveClear':if(!ending) enqueue('웨이브 클리어! · 도토리 +'+e.bonus,'',null,'toast');break;
+      case 'waveClear':
+        // 6.0.0: the waves overlap, so a wave's last animal often falls while the next wave is at the door: 'clear' is only said of a field that is.
+        if(!ending) enqueue(six && live.wave.running.length && fieldCount(live)>3 ? FEEL_TEXT.waveOver(e.globalIndex-live.wave.latest+live.wave.latestIndex+1,e.bonus) : '웨이브 클리어! · 도토리 +'+e.bonus,'',null,'toast');
+        break;
       // 3.6.0 review: a run whose first toad is already slick (a practice board or a resumed save from stage 9) is told its rule once, by the toad's
       // own notice below (TOAD_RULE_NOTICE), not by the encyclopedia line as well in the same tick.
       case 'newEnemy':if(!ENEMIES[e.enemy]?.boss && !(e.enemy==='toad' && events.some(o=>o.type==='toad' && (six || o.slick))) && !(six && e.enemy==='mouse')) enemyNotice(e.enemy);break;
@@ -833,7 +856,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         const [title,desc]=TOAD_TEXT.caught(number(e.amount),e.king);
         toadGone(e);luck.jackpot();enqueue(title,desc,'toad','jackpot',{duration:2600,ttl:5000});haptic(40);break;
       }
-      case 'toadEscape':toadGone(e);enqueue(TOAD_TEXT.escape,'','toad','toast',{duration:2200,ttl:6000});break;
+      case 'toadEscape':toadGone(e);enqueue(e.plain ? TOAD_TEXT.home : TOAD_TEXT.escape,'','toad','toast',{duration:2200,ttl:6000});break;
       // 3.8.0 봄숲 아기 다람쥐 (sim/events.js): the edge pin, the minimap blink and its ground ring say where; once it is home or gone, its call is
       // stale and leaves the queue.
       case 'eventStart':enqueue(...EVENT_TEXT.start,'squirrel','jackpot',{duration:2600,ttl:6000});haptic(30);break;
@@ -940,6 +963,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         const ball=v6Of(live)?.dust && DUST_TEXT.runs(e.enemy) && told(surprisesSaid,'dust');
         enqueue(title,ball ? DUST_TEXT.first : desc,e.enemy,'ambush',{duration:ball ? 4000 : 3200,ttl:3000});haptic(60);break;
       }
+      case 'rout':if(e.n>=8 && told(surprisesSaid,'rout')) enqueue(LEADER6.rout[0],LEADER6.rout[1],e.enemy,'boss',{duration:2600,ttl:2500});break;
+      case 'escortCall':if(told(surprisesSaid,'escort')) enqueue(LEADER6.escort[0],LEADER6.escort[1],e.enemy,'boss',{duration:2600,ttl:2500});break;
       // dust
       case 'dustOpen':break;
       // hands
@@ -961,7 +986,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       }
       case 'cardLink':break;
       case 'sweep':haptic(20+10*e.tier);break;
-      case 'awakening':// (The band takes the ability's first clause: the tower's own sheet has the whole sentence.)
+      case 'awakening':if(six) wakeAt=performance.now();// (The band takes the ability's first clause: the tower's own sheet has the whole sentence.)
         if(e.form) break;
         // feel: the first of a family in this run has the band; the others are the light over their tower (view/beats.js wake).
         if(!beats.wakes(e,live)) {haptic(40);break;}
@@ -1240,7 +1265,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     label(levelText,'Lv.'+h.level);bar(xpBar,h.xp/h.xpNext);
     // 3.2.0: from stage 7 on the waves never pause, so the waiting card is a button while a wave runs: a tap opens the pick at once
     // (the openPerks command; the field waits behind the sheet). At a quiet phase the offer comes by itself and the chip only waits.
-    const wait=cardWaitLine(live);
+    const wait=cardWaitLine(live,!!sim.retryWaits);
     visible(cardWait,!!wait && !(v6Of(live) && beats.holdsCard(live)));
     if(wait) {
       label(cardWait,wait.text);
@@ -1345,7 +1370,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       owedNote._agValue=owed;owedNote.hidden=!owed;root.classList.toggle('ag-owing',!!owed);
       if(owed) label(owedNote,'다시 모으는 중 '+(owed>=100000 ? compact(owed,number) : number(owed)));
     }
-    if(v6Of(live)) {handsUpdate(live,sim);beats.update(live,sim,dt);}
+    if(v6Of(live)) {handsUpdate(live,sim);beats.update(live,sim,dt,near?.word ?? null,!!near?.loud);}
     if(refresh) {
       recommended=advised(sim) ? sim.recommendPlotId() : null;onRecommend?.(recommended);
       hud(live,sim);mvp.track(live);

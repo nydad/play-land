@@ -1800,6 +1800,9 @@ html, body {
   #ui .ag-perk-card > .ag-form-line > .ag-art {width:20px;height:20px;}
 }
 /* feel */
+/* While a sweep's count of twenty and more is up, the tags of the sites step back behind it. */
+.ag-pan {transition:opacity .2s;}
+#ui.ag-loud .ag-pan {opacity:.25;}
 /* A new run's sheet: a press that moves walks (ui/input.js), so the sheet itself never pans; only the row of cards swipes its own way. It stands whole
    (nothing to scroll to), and in a fight it folds to one row. */
 .ag-tray.ag-walks, .ag-tray.ag-walks :is(.ag-tray-body,button,.ag-sell) {touch-action:none;}

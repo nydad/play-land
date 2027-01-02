@@ -15,7 +15,8 @@ import { PERKS } from '../src/data/perks.js';
 // 4.0.0's numbers in the v6 shape, whatever the shipped tables have become since: the hooks must play 4.0.0 with them.
 const flat = { count: [1], hp: [1], speed: [1], bossHp: [1] };
 const NEUTRAL = { curve: { ...CURVE, levelCost: [1, 1, 1, 1, 1], levelPower: [1, 1, 1, 1, 1], starCost: [1], starGrowth: 1.12, starRoll: 1, coin: { winter: [1], spring: [1] },
-  gift: { winter: [1], spring: [1] }, startMoney: { winter: 1, spring: 1 }, clearBonus: 1, adapt: null, rehearse: null, garrisons: null, crowd: null, retryGift: null },
+  gift: { winter: [1], spring: [1] }, startMoney: { winter: 1, spring: 1 }, clearBonus: 1, adapt: null, rehearse: null, garrisons: null, crowd: null, same: null, retryGift: null,
+  giftSpread: null, crate: 1, crateClear: 0, lateStars: null, bigStars: null },
 threat: { winter: flat, spring: flat, ramp: { winter: null, spring: null }, bossBite: null }, horde: HORDE, overlay: { winter: {}, spring: {} }, branches: {}, roles: {},
 match: { rows: MATCHUP, floor: 0, cap: Infinity }, airShare: {}, push: null, awaken: { at: [5, 8], table: null }, stagger: null, cards: PERKS, cardRule: { ownFamily: false },
   dust: null, hands: null, combine: null, feel: null };
@@ -29,7 +30,7 @@ function play(sim, seconds, skill = 'good') {
   for (let i = 0; i < seconds * 10; i++) {
     if (sim.state.phase === 'lost') sim.cmd({ type: 'retry', from: 'wave' });
     bot.tick(0.1); sim.step(0.1);
-    for (const e of sim.drainEvents()) if (!ONLY_V6.has(e.type)) digest.push(JSON.stringify(e));
+    for (const e of sim.drainEvents()) if (!ONLY_V6.has(e.type) && !e.plain) digest.push(JSON.stringify(e));
     if (i % 100 === 0) { const { v6, ...run } = sim.state.run; digest.push(JSON.stringify({ ...sim.state, run })); }
   }
   return digest;

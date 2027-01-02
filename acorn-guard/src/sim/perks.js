@@ -6,7 +6,8 @@ import { newId, addMoney, bump, clamp, random, mix } from './world.js';
 import { groupCount, firstGlobal } from './waves.js';
 import { supplyStage } from '../data/late.js';
 import { forestKeystones, giftWaiting, milestoneAt } from './hunt.js';
-import { formCheck, formInfo, giftHolds, giftOpens, giftTick } from './combine.js';
+import { retryWaits } from './feel.js';
+import { formCheck, formInfo, formSeed, giftHolds, giftOpens, giftTick } from './combine.js';
 
 export const PERK_STATS = {
   towerStat: ['rate','dmg','range','splash','slow','bees','chains','rampSpeed','traps','crit','restraw'],
@@ -312,6 +313,8 @@ export function levels(c) {
   const s=c.s;
   if (c.deferOpeningOffer || (c.replayCountdown && !c.savedOffer) || s.phase==='lost') return;
   const opening=s.phase==='wave' && s.wave.running.length && s.wave.running.every(w=>w.hold);
+  // (6.0.0: after the campaign's last stage there is nothing left to play a card in: the ending is not kept waiting for one.)
+  if (c.v6 && s.phase==='chapterClear' && s.chapter===c.rules.final) return;
   const quiet=['countdown','build','chapterClear'].includes(s.phase) || opening;
   const boundary=opening ? 0 : s.wave.latest;
   const final=s.phase==='chapterClear' && s.chapter===c.data.CHAPTERS.length;
@@ -334,7 +337,7 @@ function openOffer(c) {
 // The offer is remembered by the caller (index.js saveEarnedCards -> rememberCards) like any other, so a reload keeps the same hand.
 export function openPerks(c) {
   const s = c.s, p = s.perks;
-  if (s.phase !== 'wave' || p.offer) return 'phase';
+  if ((s.phase !== 'wave' && !(c.v6 && s.phase === 'countdown' && retryWaits(c))) || p.offer) return 'phase';
   if (!p.pending) return 'noPick';
   p.nextBoundary = s.wave.latest;
   openOffer(c);
@@ -342,6 +345,7 @@ export function openPerks(c) {
 export function pick(c, cmd) {
   const p = c.s.perks;
   if (cmd.offerId !== p.offer.id) return 'staleOffer';
+  if (c.v6) formSeed(c);
   if (cmd.type === 'reroll') {
     if (!p.rerolls) return 'noReroll';
     p.rerolls--; offer(c); return;

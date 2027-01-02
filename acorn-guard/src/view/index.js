@@ -42,7 +42,7 @@ import { CardFx } from './card-fx.js';
 // dust
 import { DustFx } from './dust.js';
 // hands
-import { HandsFx } from './hands.js';
+import { HandsFx, HANDS_LOOK } from './hands.js';
 // feel
 import { BeatsFx } from './beats.js';
 import { SceneryFade } from './scenery-fade.js';
@@ -183,6 +183,8 @@ export function createView(canvas, options = {}) {
   const dust = new DustFx(layer);
   // hands
   const hands = new HandsFx(layer);
+  // He holds a crowd now, or his pot or his step aside has just brought one down.
+  const handsBusy = () => { const h = source?.hold; return !!h?.on && h.n >= 3 || clock - hands.busyAt < HANDS_LOOK.busy; };
   // feel
   const beats = new BeatsFx(layer);
   // 6.0.0 the thrown bodies' pops feed the acorn stream, a falling leader shakes the field; a spark and the count ask where things are drawn.
@@ -641,8 +643,12 @@ export function createView(canvas, options = {}) {
         break;
       case 'bossAbility':
         if (e.ability === 'intro') {
-          camera.boss(e.id, e.x, e.z);
-          feel.bossIntro();
+          // 6.0.0: not while he holds a crowd in the road or a big pot has just landed: that is the picture then, and a leader is told by his panel, his sting
+          // and his arrow at the edge (ui/pointers.js).
+          if (!(s.run?.v6 && handsBusy())) {
+            camera.boss(e.id, e.x, e.z);
+            feel.bossIntro();
+          }
         } else {
           if (SHAKING_ABILITIES.has(e.ability)) {
             feel.bump(FEEL.bossAbility);
@@ -1005,7 +1011,16 @@ export function createView(canvas, options = {}) {
         numbers.add('tail', 0, e.x, terrain.height(e.x, e.z) + 2.1, e.z, 'tail');
         break;
       }
+      // a finale's leader calls for more: his word, and the burrow they come from smokes.
+      case 'escortCall': {
+        const mouth = routes.get(e.pathId)?.points[0];
+        numbers.add('escort', 0, e.x, terrain.height(e.x, e.z) + 4.2, e.z, 'escort');
+        fx.ring(e.x, e.z, 4.6, 0xffb45a, 0.7, 0.84, terrain.height(e.x, e.z) + 0.1);
+        if (mouth) { fx.burst('dust', mouth[0], terrain.height(mouth[0], mouth[1]) + 0.4, mouth[1], calm ? 4 : 10, 0xe2cba0, 2.4, true); fx.ring(mouth[0], mouth[1], 4.2, 0xffb45a, 0.8, 0.84, terrain.height(mouth[0], mouth[1]) + 0.08); }
+        break;
+      }
       // hands
+      case 'rout':
       case 'holdStart':
       case 'holdEnd':
       case 'doorStart':
@@ -1553,6 +1568,7 @@ export function createView(canvas, options = {}) {
     fx.beginFrame(stage.economy, stage.crowded);
     numbers.tagCount = 0;   // hands: per-frame labels (numbers.tag), also when a frame was not drawn
     numbers.setBudget(stage.economy, stage.crowded);
+    numbers.calmCrowd(v6Of(s) ? s.enemies.length : 0);
     // Which bodies stand in an ember patch, before the events (their ticks) and the bodies are handled. 3.6.0: not in the fire of a log in the air.
     if (hold.waiting) awaken.holdFire(fields, hold.x, hold.z);
     awaken.mark(fields, s.enemies);
@@ -1637,9 +1653,10 @@ export function createView(canvas, options = {}) {
     scenery.focus(scenery.uniforms.heroFocus, camera.camera, village.hero.rig.root.position, 0.85, realDt);
     const boss = s.bosses[0], root = boss && enemies.bosses.get(boss.id)?.rig.root;
     if (lookAt && !(camera.bossTime > 0 && camera.bossX === lookAt.x && camera.bossZ === lookAt.z)) lookAt = null;
-    const bossAt = root?.visible && root.position;
-    scenery.focus(scenery.uniforms.bossFocus, camera.camera, bossAt || lookAt?.at,
-      bossAt ? enemies.headHeight(enemies.find(boss.id)) * 0.5 : lookAt ? 0.6 : 0, realDt);
+    // 6.0.0 문 앞: whoever gnaws at the door stands behind the barn's roof on most roads, and it is the tensest moment there is: the roof gives way to them.
+    const gnawAt = s.run?.v6 ? hands.gnawAt : null, bossAt = !gnawAt && root?.visible && root.position;
+    scenery.focus(scenery.uniforms.bossFocus, camera.camera, gnawAt || bossAt || lookAt?.at,
+      bossAt ? enemies.headHeight(enemies.find(boss.id)) * 0.5 : gnawAt || lookAt ? 0.6 : 0, realDt);
     const logs=logPlayback.frame(s.logs,dt>0?realDt:0,
       log=>sampleRoute(routes.get(log.pathId),log.d,log),
       log=>fx.logBreak(log,terrain.height(log.x,log.z)),e=>event(e,s,-1));
@@ -1699,6 +1716,8 @@ export function createView(canvas, options = {}) {
     update,
     resize,
     introAnimating() { return !!camera.tour || terrain.opening.size > 0; },
+    // The 0.3 s burst of a level-up is playing (main.js lets it run behind a card sheet, which it hides: view/level-up.css).
+    levelBursting() { return canvas.hasAttribute('data-level-burst'); },
     replayFinale() {
       if (fx.finale && !needsReset && !disposed) startFinale();
     },

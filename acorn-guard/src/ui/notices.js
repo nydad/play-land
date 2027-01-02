@@ -11,6 +11,7 @@ export const TWIST_NOTICE=Object.freeze({overModal:true,priority:5,duration:3600
 // resume, when the strip is busiest (the leader rules, the hints), so it gets the twist's priority and may wait as long as the first of them takes.
 export const REPLAY_NOTICE=Object.freeze({overModal:true,priority:5,duration:3600,ttl:12000});
 export const REPLAY_LINE='웨이브를 처음부터 다시 해요 · 도토리도 그때부터';
+export const REPLAY_LINE6='이 웨이브를 처음부터 다시 해요. 도토리도 그때로 돌아가요';
 
 // 3.5.0 review: a guest's first sighting (its ENEMY_INTRO, an 'intro' of priority 1 that waited 3 s at most) and the toast of its rule (sim/guests.js
 // tell, a resist notice that waited 8 s) came in the crowded late waves among resist, plated and elite notices that wait for ever and the fever: on

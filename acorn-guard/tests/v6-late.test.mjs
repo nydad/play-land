@@ -65,7 +65,7 @@ test('v6 덫 도미노 and 동물 볼링 let an animal rest: nobody is worn down
 });
 
 test('v6 2부 late waves: what walks is heavy, what flies keeps its own weight (waves.js air)', () => {
-  const { WAVES: waves } = tablesOf(V6, 'spring', { WAVES, CHAPTERS, TUNING }), plain = tablesOf({ ...V6, overlay: { winter: {}, spring: {} } }, 'spring', { WAVES, CHAPTERS, TUNING }).WAVES;
+  const { WAVES: waves } = tablesOf(V6, 'spring', { WAVES, CHAPTERS, TUNING }), plain = tablesOf({ ...V6, overlay: { winter: {}, spring: {} }, wild: { ...V6.wild, places: {} } }, 'spring', { WAVES, CHAPTERS, TUNING }).WAVES;
   let flew = 0;
   for (const st of [6, 9, 12, 16]) waves[st - 1].forEach((wave, w) => plain[st - 1][w].groups.forEach((g, i) => {
     const e = ENEMIES[g.enemy]; if (e.boss || g.pack || g.guard) return;

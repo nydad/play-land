@@ -17,7 +17,7 @@ export const SPIDER = Object.freeze({
   // One of the young every so many s, `slide` s on the thread, so many at most; then she comes down herself and walks. The door does not hold them: they slip in
   // under it (sim/hands.js doorHolds) and each of them takes its bite.
   // share: what all of them weigh, of the wave's own health (a horde is weighed so too); tough: times their own health on a wave with nobody else. chase: they run back to a mother who was snatched, at so many times their pace.
-  every: 0.35, slide: 0.5, young: 30, share: 0.8, tough: 5, chase: 1.8,
+  every: 0.35, slide: 0.5, young: 30, share: 0.5, tough: 5, chase: 1.8,
   snatch: { r: 0.9, v: 3 },       // he runs through the thread
   // She swings so long, `rope` m from his hand, a weight that keeps its way (grip: what the ground takes of it a second; top: m/s at most). Whom she touches within r is tangled, so many at
   // most; a big one trips and loses `big`. The first `string` small ones come along on the rope.

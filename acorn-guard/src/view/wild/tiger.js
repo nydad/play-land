@@ -77,7 +77,8 @@ export class TigerFx {
     if (w) {
       const e = s.enemies.find(o => o.id === w.id), u = (w.t += dt) / w.life;
       if (!e || u >= 1) this.talk = null;
-      else K.numbers.tag(w.text, e.x, K.ground(e.x, e.z) + e.y + (w.text === T.scared ? 5.2 : 3.5), e.z, w.size * (K.calm ? 1 : w.t < 0.12 ? 0.6 + 3.6 * w.t : Math.max(1, 1.03 - (w.t - 0.12) * 0.3)), w.color, Math.min(1, (1 - u) * 5));
+      // (곶감이다! under it: over it the sweep counts.)
+      else K.numbers.tag(w.text, e.x, K.ground(e.x, e.z) + (w.text === T.scared ? 0.3 : e.y + 3.5), e.z + (w.text === T.scared ? 2.7 : 0), w.size * (K.calm ? 1 : w.t < 0.12 ? 0.6 + 3.6 * w.t : Math.max(1, 1.03 - (w.t - 0.12) * 0.3)), w.color, Math.min(1, (1 - u) * 5));
     }
   }
   // Its own big paws in the earth behind it, for a few seconds.

@@ -11,7 +11,7 @@ export const CURVE = {
   crowd: { from: 3, step: 0.1, max: 2 },
   // A tower that is the third, fourth ... of its family (by the order they were built) costs `step`, 2 x `step` ... more, for itself, its levels and its stars, `max`
   // times at most: the third cannon is no longer worth what the first hive is. Two families alone cleared the first five stages as often as all nine before this.
-  same: { from: 2, step: 0.45, max: 3 },
+  same: { from: 2, step: 0.55, max: 3 },
   // price of the 1st, 2nd, ... bought star (the last entry repeats).
   starCost: [0.18, 1.03, 2.75, 3.6, 3.4],
   // ABSOLUTE: what one paid star multiplies the damage by (4.0.0: STAR.growth 1.12), and how much of a star's rolled damage and speed counts (1 = all).

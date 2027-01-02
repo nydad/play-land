@@ -179,7 +179,7 @@ function doorTick(c) {
     const m = c.mob.get(e);
     // Felled, or knocked back from the door: its place is free, and it keeps the time it has used.
     if (e.hp > 0 && !m.dead && e.d >= m.route.length) c.door[keep++] = e;
-    else { m.doorOn = false; if (!m.dead) delete e.gnaw; }   // (a felled one keeps its mark for the picture of its fall)
+    else { m.doorOn = false; if (!m.dead) e.gnaw = undefined; }   // (a felled one keeps its mark for the picture of its fall)
   }
   c.door.length = keep;
 }

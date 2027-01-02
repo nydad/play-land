@@ -576,6 +576,7 @@ export function spawner(c) {
     }
   }
   const escortLimit=WAVE.fieldLimit-(c.reservedBosses??0);
+  const heap=c.v6?.dust?.ball ?? 0;
   for (const row of w.running) {
     if (c.v6 && s.bosses.length) escorts(c,row);
     if (row.reinforcements?.size && s.enemies.length<escortLimit) releaseReinforcements(c,row,occupied,escortLimit);
@@ -599,9 +600,16 @@ export function spawner(c) {
       if (mouth.runner && c.burrowTick<(c.runnerRelease.get(path)??0)) continue;
       // Physical burrows admit one animal per tick, including overlapping waves.
       // Bare lanes on injected combat fields keep their authored simultaneous groups.
+      // 6.0.0 on a full field the queue grows: a leader whose time has come goes to its head.
+      if (c.v6 && mouth.next<mouth.slots.length && mouth.slots[mouth.next].at<elapsed-0.5) {
+        const k=mouth.slots.findIndex((q,i)=>i>mouth.next && q.at<=elapsed && ENEMIES[q.enemy].boss);
+        if (k>0) mouth.slots.splice(mouth.next,0,...mouth.slots.splice(k,1));
+      }
       while (mouth.next<mouth.slots.length && !occupied.has(path) && s.enemies.length<escortLimit) {
         const g=mouth.slots[mouth.next];
         if (g.at>elapsed+1e-9) break;
+        // 6.0.0 on a full field a horde's next heap waits in the burrow until the whole of it fits, and then bursts out: one by one it would be no horde.
+        if (g.horde && heap && g.j%heap===0 && escortLimit-s.enemies.length<Math.min(heap,m.groups[g.g].count-g.j)) break;
         const body=spawn(c,g.enemy,path,row.globalIndex,g.elite,0,0,g.origin,null,g.hpScale,g.plated,g.armor,g.pace,false,g.affix,g.wanted,g.seat);
         if (g.horde) hordeSpawned(c,row.globalIndex,g.g,body);
         mouth.next++; row.cursor++; row.pendingSpawns--;

@@ -55,7 +55,7 @@ export function planAmbush(c,index,groups,mod,schedule) {
     const hp=price(slot), g=groups[slot.g];
     total+=hp; span=Math.max(span,slot.at);
     byRoad.set(slot.path,(byRoad.get(slot.path)??0)+hp);
-    if (slot.elite || slot.plated || slot.enemy==='weasel' || ENEMIES[slot.enemy].boss || flies(slot.enemy) || c.paths.get(slot.path).air ||
+    if (slot.horde || slot.elite || slot.plated || slot.enemy==='weasel' || ENEMIES[slot.enemy].boss || flies(slot.enemy) || c.paths.get(slot.path).air ||
         g?.pack || g?.escort) continue;
     const row=species.get(slot.enemy) ?? species.set(slot.enemy,{type:slot.enemy,hp:0,slots:[]}).get(slot.enemy);
     row.hp+=hp; row.slots.push(slot);

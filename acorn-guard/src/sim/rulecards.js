@@ -362,7 +362,9 @@ export function logReturn(c, log, mem) {
 function marks(c, rc) {
   const k = c.special, list = c.s.towers, forms = formMarks(c), on = k.loner || k.neighbor || k.mirrorLink || forms.length;
   if (!on) { if (c.s.cardMarks) delete c.s.cardMarks; rc.alone = rc.beside = null; return; }
-  const key = list.map(t => t.id + t.type).join() + '/' + (k.mirrorLink ?? 0) + '/' + forms.join();
+  let key = (k.mirrorLink ?? 0) + 1;
+  for (const t of list) key = Math.imul(key, 31) + t.id | 0;
+  for (const [id, card] of forms) key = Math.imul(key, 31) + id * 7 + card.length * 131 + card.charCodeAt(0) | 0;
   if (rc.key === key && c.s.cardMarks) return;
   rc.key = key;
   const out = c.s.cardMarks = { loners: [], pairs: [], links: [], ...(forms.length && { forms }) };
@@ -403,7 +405,7 @@ export function rulesTick(c) {
   if (k.iceShards) for (const e of s.enemies) if (e.frozen > 0) c.mob.get(e).frozeAt = c.tick;
   if (k.slipAcorn) slip(c, rc);
   if (k.barnKick && rc.kicks < of(P.barnKick.times, k.barnKick) && c.tick % 3 === 0) kick(c, rc);
-  if (k.acornRain && !rc.rained && c.sweep && c.sweep.n >= of(P.acornRain.count, k.acornRain)) {
+  if (k.acornRain && !rc.rained && c.sweep?.rows.at(-1)?.tick === c.tick - 1 && c.sweep.n >= of(P.acornRain.count, k.acornRain)) {
     rc.rained = true;
     const { x, z } = rc.last ?? h, value = Math.round(cratePurse(c, s.wave.latest) * P.acornRain.purse);
     drop(c, x, z, value, 0, false, true);

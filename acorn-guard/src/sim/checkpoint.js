@@ -11,7 +11,7 @@ import { MAX_ID, MAX_MONEY, MAX_COUNTER, clone, startPoint } from './world.js';
 import { levels, refresh, xpNext, stageFor } from './perks.js';
 import { auras, towerMemory, GROWTH_KEYS } from './towers.js';
 import { countdownBefore, breatherBefore } from './omen.js';
-import { validRain, crateMaxPurse } from './economy.js';
+import { validRain, crateMaxPurse, giftOwed } from './economy.js';
 import { honeyCooldown, rallyCooldown } from './combat.js';
 import { starPool, starUps, BUFF_KEYS, noBuffs } from './luck.js';
 import { growing, resetForest, springBoard, springGroups } from './forest.js';
@@ -101,11 +101,11 @@ export function settleBoard(c) {
   for (const key of ['wave','chapter']) if (c.cp[key]) c.cp[key]=Object.freeze({...c.cp[key],...update});
 }
 export function capture(c,next,chapterStart=false) {
-  const s=c.s,w=s.wave,phase=s.suspended??s;
+  const s=c.s,w=s.wave,phase=s.suspended??s,owed=c.v6 ? giftOwed(c) : 0;
   const cp=freeze({
     ...(next===null ? {cleared:s.chapter} : {}),
     gen:s.gen,t:s.t,tick:c.tick,chapterTick:c.chapterTick,rng:c.rng,nextId:c.nextId,chapter:s.chapter,mode:s.mode,difficulty:s.difficulty,
-    money:s.money,income:c.income??0,prepaidIncome:c.prepaidIncome??0,barn:{hp:s.barn.hp,maxHp:s.barn.maxHp},
+    money:Math.min(MAX_MONEY,s.money+owed),income:(c.income??0)+owed,prepaidIncome:c.prepaidIncome??0,barn:{hp:s.barn.hp,maxHp:s.barn.maxHp},
     fever:{...s.fever},buffs:{...noBuffs(),...s.buffs},...slotPityOf(s),feverGrace:c.feverGrace,rain:clone(c.rain),skippedCountdown:c.skippedCountdown,
     hero:{level:s.hero.level,xp:s.hero.xp,ult:Math.min(1,s.hero.ult+(c.cast?.crateCharge??0)),stage:s.hero.stage,honeyCd:s.hero.honeyCd,rallyCd:s.hero.rallyCd,logCd:s.hero.logCd},
     ...savedBoard(c),

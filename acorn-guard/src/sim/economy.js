@@ -41,6 +41,8 @@ function giftPart(c,index) {
   const spread=c.v6.curve.giftSpread, first=firstGlobal(c);
   return spread && c.s.mode==='story' ? Math.round((c.data.CHAPTERS[c.s.chapter-1].gift ?? 0)*(spread[index-first+1] ?? 0)) : 0;
 }
+// The gift's parts that the waves still walking have yet to bring (checkpoint.js capture: a retry of the next wave would never see them).
+export const giftOwed=c=>c.s.wave.running.reduce((n,row)=>n+giftPart(c,row.globalIndex),0);
 const multiKillTicks=Math.round(WAVE.multiKillTime/DT);
 function recordKills(c,count,x,z) {
   const recent=c.killWindow;

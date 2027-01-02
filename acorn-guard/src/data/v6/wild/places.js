@@ -16,11 +16,13 @@ const MELT = { span: 3.2, hpScale: 1 };
 // The two hordes with a trick. share: what the horde weighs, as a share of the wave's own health (sim/dust.js): more than an ordinary mass, for it has to live to show its trick.
 const ball = (path, delay, { n = BALL.count, share = 0.9, skin = 'pumpkin' } = {}) => ({ ...horde('ant', path, n, { ...MELT, delay }), trick: 'ball', share, skin });
 const snowball = (path, delay, more) => ball(path, delay, { ...more, skin: 'snow' }), melon = (path, delay, more) => ball(path, delay, { ...more, skin: 'melon' });
-const planks = (path, delay, { n = PLANK.count, share = 0.6 } = {}) => ({ ...horde('mouse', path, n, { ...MELT, span: 3.4, delay }), trick: 'plank', share });
+const planks = (path, delay, { n = PLANK.count, share = 1 } = {}) => ({ ...horde('mouse', path, n, { ...MELT, span: 3.4, delay }), trick: 'plank', share });
 // An animal that comes alone. Its number is literal (`solo`: the stage's count does not double it).
 const one = (enemy, path, delay, more) => ({ enemy, path, count: 1, interval: 0, delay, elite: false, solo: true, ...more });
 const thread = (path, delay) => one('spider', path, delay), mimic = (path, delay) => one('mimicFox', path, delay), tiger = (path, delay) => ({ enemy: 'tiger', path, count: 1, interval: 0, delay, elite: false });
 const ants = (path, n, delay, hpScale = 1.2) => horde('ant', path, n, { ...MELT, delay, hpScale }), mice = (path, n, delay, hpScale = 1.2) => horde('mouse', path, n, { ...MELT, delay, hpScale });
+// The heavy mass the wave had beside its small ones (waves.js TURNS): it stays, and what comes with it is new.
+const exam = (enemy, path, delay) => horde(enemy, path, { hedgehog: 32, snail: 30, mole: 36 }[enemy], { span: 5.5, delay });
 const crows = (path, n, delay) => horde('crow', path, n, { span: 6, delay });
 // (For the scenes of the tests and the films: tools/wild/scene.mjs.)
 export const LAY = Object.freeze({ ball, snowball, melon, planks, one, thread, mimic, tiger, ants, mice, crows });
@@ -32,6 +34,7 @@ const T = {
   first: '서쪽 길 감나무에 까마귀가 앉아요. 새까매지면 쿵 들이받아요!', fox: '초소가 하나 늘었다고요? 꼬리 달린 초소를 찾아요.',
   ice: '길에 살얼음이 얼었어요. 두 번 뛰어 금을 내고, 떼가 올라오면 한 번 더!', ice1: '살얼음에 벌써 금이 갔어요. 떼가 올라오면 뛰어서 건너요!',
   train: '판자 든 들쥐 뒤로 호박이 와요! 호박을 차면 어디로 굴러갈까요?', train2: '판자 든 들쥐 뒤로 수박이 와요! 수박을 차면 어디로 굴러갈까요?', threads: '줄이 두 가닥 내려와요! 어느 떼부터 묶을까요?', balls: '호박이 두 길로 와요! 떼가 다 넘어질 만큼 세게 차 봐요.', balls2: '수박이 두 길로 와요! 떼가 다 넘어질 만큼 세게 차 봐요.',
+  both: '한 길엔 눈덩이, 다른 길엔 판자가 와요! 어디부터 갈까요?', both2: '한 길엔 수박, 다른 길엔 판자가 와요! 어디부터 갈까요?',
   persimmon: '호랑이가 세상에서 제일 무서워하는 게 뭘까요? 감나무로 데려가 봐요.', iceBall: '눈덩이가 살얼음 위로 와요! 둘 다 깨 봐요.', tigerFox: '가짜 초소 곁으로 호랑이를 데려가면 어떻게 될까요?',
   all: '오늘은 다 같이 왔어요! 하나로 다른 하나를 막아 봐요.',
 };
@@ -40,12 +43,12 @@ const T = {
 const led = { needs: ['tiger'], tip: T.lead };
 const winter = {
   1: { 5: row(['ball'], T.ball, 0.6, [ball('N', 14)]) },
-  2: { 5: row(['plank'], T.plank, 0.6, [planks('N', 14)]) },
+  2: { 5: row(['plank'], T.plank, 0.75, [planks('N', 14)]) },
   // (Wave 2 shows the tree: its last crows come as one flock that turns it black. Wave 5 fills it with a mass.)
   3: { spots: [{ thing: 'tree', path: 'W', d: 23, waves: [2, 5] }], 2: { needs: ['tree'], tip: T.first, pin: true, replace: OVERLAY.winter[3][2].replace.filter(g => g.enemy !== 'crow' || g.delay < 8),
-    add: [horde('crow', 'W', 17, { span: 1.6, delay: 13 })] }, 5: row(['tree'], T.tree, 0.65, [crows('W', 45, 15)]) },
+    add: [horde('crow', 'W', 17, { span: 1.6, delay: 13 })] }, 3: row(['ball'], T.ball, 0.65, [ball('E', 14)]), 5: row(['tree'], T.tree, 0.65, [crows('W', 45, 15)]) },
   4: { 3: row(['spider'], T.thread, 0.65, [thread('N', 11), ants('N', 110, 13)]) },
-  5: { 3: row(['ball', 'plank'], T.train, 0.6, [planks('S', 11), ball('S', 17, { share: 0.7 })]) },
+  5: { 3: row(['ball', 'plank'], T.train, 0.6, [planks('S', 11), ball('S', 17, { share: 0.5 })]) },
   6: { 3: row(['spider'], T.threads, 0.65, [thread('W', 10), ants('W', 75, 12), thread('N', 10.5), ants('N', 75, 12.5)]) },
   7: { 4: row(['tiger'], T.tiger, 0.65, [ants('N', 110, 9), tiger('N', 9)]) },
   8: { 4: row(['ball'], T.balls, 0.65, [ball('E', 12, { share: 0.6 }), ball('S', 12.5, { share: 0.6 })]) },
@@ -54,15 +57,15 @@ const winter = {
   11: { 4: row(['ball'], T.snow, 0.7, [snowball('S', 10, { share: 0.7 }), mice('N', 113, 17), ants('E', 113, 24)]) },
   // (From here on the waves of a shape change places with every visit: waves.js ORDER. A thing stands in the wave whose own mass it takes the place of. In 15 the crows of wave 3
   // sit down in the tree first.)
-  12: { spots: [{ thing: 'ice', path: 'W', d: 15.5, waves: [4] }], 4: row(['ice'], T.ice, 0.65, [ants('W', 120, 13)]) },
+  12: { spots: [{ thing: 'ice', path: 'W', d: 15.5, waves: [4] }], 2: row(['ball', 'plank'], T.both, 0.7, [snowball('E', 11, { share: 0.6 }), planks('S', 13, { share: 0.9 })]), 4: row(['ice'], T.ice, 0.65, [ants('W', 120, 13)]) },
   13: { spots: [{ thing: 'ice', path: 'N', d: 20, waves: [3] }], 3: row(['ice', 'ball'], T.iceBall, 0.65, [snowball('N', 12)]) },
   14: { seat: { boar: 'tiger' }, 6: led, 4: row(['fox', 'plank'], T.fox, 0.7, [mimic('S', 8), planks('S', 13)]) },
-  15: { spots: [{ thing: 'tree', path: 'S', d: 27, waves: [3, 4, 5] }], 3: { needs: ['tree'], tip: T.tree, pin: true }, 4: row(['tiger', 'tree'], T.persimmon, 0.7, [ants('S', 110, 11), tiger('S', 13)]) },
+  15: { spots: [{ thing: 'tree', path: 'S', d: 27, waves: [3, 4, 5] }], 2: row(['plank'], T.plank, 0.7, [planks('S', 12), exam('hedgehog', 'E', 14)]), 3: { needs: ['tree'], tip: T.tree, pin: true }, 4: row(['tiger', 'tree'], T.persimmon, 0.7, [ants('S', 110, 11), tiger('S', 13)]) },
   16: { 5: row(['spider', 'plank'], T.threads, 0.7, [thread('E', 9), planks('E', 11), ants('N', 120, 18), thread('W', 24), mice('W', 120, 26)]) },
-  17: { spots: [{ thing: 'ice', path: 'E', d: 9, waves: [3] }], 3: row(['ice', 'fox'], T.ice, 0.65, [mimic('N', 9), ants('E', 130, 14)]) },
-  18: { seat: { boar: 'tiger' }, 6: led, 3: row(['ball', 'spider'], T.snow, 0.65, [thread('N', 11), snowball('N', 12)]) },
-  19: { spots: [{ thing: 'tree', path: 'W', d: 17, waves: [2, 3], needs: ['fox'] }], 2: row(['tree', 'fox'], T.fox, 0.7, [mimic('W', 8), crows('W', 43, 12)]) },
-  20: { spots: [{ thing: 'ice', path: 'W', d: 15.5, waves: [3] }], 3: row(['ball', 'plank', 'spider', 'ice'], T.all, 0.7, [snowball('N', 10, { share: 0.6 }), planks('E', 17, { share: 0.5 }), thread('S', 22), ants('W', 120, 24)]) },
+  17: { spots: [{ thing: 'ice', path: 'E', d: 9, waves: [3] }], 2: row(['ball'], T.snow, 0.7, [snowball('N', 11), exam('snail', 'N', 16)]), 3: row(['ice', 'fox'], T.ice, 0.65, [mimic('N', 9), ants('E', 130, 14)]) },
+  18: { seat: { boar: 'tiger' }, 6: led, 3: row(['ball', 'spider'], T.snow, 0.65, [thread('N', 11), snowball('N', 12)]), 5: row(['ball', 'plank'], T.train, 0.65, [planks('W', 11), snowball('W', 17, { share: 0.55 })]) },
+  19: { spots: [{ thing: 'tree', path: 'W', d: 17, waves: [2, 3], needs: ['fox'] }], 2: row(['tree', 'fox'], T.fox, 0.7, [mimic('W', 8), crows('W', 43, 12)]), 5: row(['plank'], T.plank, 0.7, [planks('W', 12), exam('mole', 'N', 14)]) },
+  20: { spots: [{ thing: 'ice', path: 'W', d: 15.5, waves: [3] }], 3: row(['ball', 'plank', 'spider', 'ice'], T.all, 0.7, [snowball('N', 10, { share: 0.6 }), planks('E', 17, { share: 0.5 }), thread('S', 22), ants('W', 120, 24)]), 5: row(['ball'], T.snow, 0.7, [snowball('S', 13), exam('snail', 'E', 11)]) },
 };
 const spring = {
   1: { spots: [{ thing: 'ice', path: 'N', d: 14, waves: [3], cracks: 1 }], 3: row(['ice'], T.ice1, 0.75, [ants('N', 90, 17, 1)]) },
@@ -72,15 +75,15 @@ const spring = {
   4: { 3: row(['plank'], T.plank, 0.6, [planks('S', 12)]) },
   5: { 3: row(['spider'], T.thread, 0.6, [thread('S', 10), ants('S', 110, 12)]) },
   6: { 4: row(['tiger'], T.tiger, 0.65, [ants('S', 80, 9), tiger('S', 9)]) },
-  7: { 3: row(['ball', 'plank'], T.train2, 0.65, [planks('W', 11), melon('W', 17, { share: 0.7 })]) },
+  7: { 3: row(['ball', 'plank'], T.train2, 0.65, [planks('W', 11), melon('W', 17, { share: 0.55 })]) },
   8: { 3: row(['fox'], T.fox, 0.6, [mimic('E', 8), mice('E', 90, 13)]) },
   9: { seat: { boar: 'tiger' }, 6: led },
   10: { 4: row(['ball'], T.balls2, 0.7, [melon('W', 10, { share: 0.6 }), melon('S', 11, { share: 0.6 }), ants('N', 109, 24)]) },
   11: { 5: row(['spider', 'plank'], T.threads, 0.65, [thread('N', 10), planks('N', 12), mice('E', 80, 16)]) },
-  12: { spots: [{ thing: 'tree', path: 'N', d: 17, waves: [3], needs: ['fox'] }], 3: row(['tree', 'fox'], T.fox, 0.7, [mimic('N', 8), crows('N', 43, 12)]) },
+  12: { spots: [{ thing: 'tree', path: 'N', d: 17, waves: [3], needs: ['fox'] }], 2: row(['plank'], T.plank, 0.7, [planks('N', 12), exam('hedgehog', 'W', 14)]), 3: row(['tree', 'fox'], T.fox, 0.7, [mimic('N', 8), crows('N', 43, 12)]) },
   13: { 4: row(['spider', 'ball'], T.melon, 0.65, [thread('E', 11), melon('E', 12)]) },
-  14: { 3: row(['fox', 'plank'], T.fox, 0.7, [mimic('S', 8), planks('S', 13)]) },
+  14: { 2: row(['ball'], T.melon, 0.7, [melon('E', 14), exam('snail', 'E', 10)]), 3: row(['fox', 'plank'], T.fox, 0.7, [mimic('S', 8), planks('S', 13)]) },
   15: { 5: row(['ball', 'plank', 'spider'], T.all, 0.7, [melon('S', 10, { share: 0.6 }), planks('N', 17, { share: 0.5 }), thread('E', 22), ants('E', 128, 24)]) },
-  16: { 2: row(['tiger', 'fox'], T.tigerFox, 0.65, [mimic('E', 8), tiger('E', 10), mice('E', 119, 16)]) },
+  16: { 2: row(['tiger', 'fox'], T.tigerFox, 0.65, [mimic('E', 8), tiger('E', 10), mice('E', 119, 16)]), 5: row(['ball', 'plank'], T.both2, 0.7, [planks('W', 11, { share: 0.9 }), melon('N', 13, { share: 0.6 })]) },
 };
 export const PLACES = { winter, spring };

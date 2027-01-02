@@ -50,7 +50,7 @@ for (const mode of modes) for (const seed of seeds) {
       const t = (s.t - t0).toFixed(0);
       if (e.type === 'hordeStart') hordeT ??= s.t;
       if (e.type === 'sweep') sweep = Math.max(sweep, e.n ?? e.count ?? 0);
-      if (WORD.test(e.type) && !['plankFall', 'foxShot', 'treeSit', 'treeRustle'].includes(e.type)) log.push(t + e.type + (e.n !== undefined ? '=' + e.n : '') + (e.great ? '!' : '') + (e.birds !== undefined ? '=' + e.birds + '/' + e.hits : '') + (e.felled ? 'x' + e.felled : '') + (e.flung ? '>' + e.flung : ''));
+      if (WORD.test(e.type) && !['plankFall', 'foxShot', 'treeSit', 'treeRustle'].includes(e.type)) log.push(t + e.type + (e.n !== undefined ? '=' + e.n : '') + (e.great ? '!' : '') + (e.type === 'ballDrop' ? ':' + e.by : '') + (e.birds !== undefined ? '=' + e.birds + '/' + e.hits : '') + (e.felled ? 'x' + e.felled : '') + (e.flung ? '>' + e.flung : ''));
       if (e.type === 'foxShot') (out ??= { towers: 0, animals: 0 })[e.tower ? 'towers' : 'animals']++;
       if (e.type === 'hordeSwept') log.push('[' + e.enemy + ' ' + e.killed + '/' + e.count + ' far ' + e.far.toFixed(2) + ' burst ' + e.burst + ']');
     }

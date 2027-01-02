@@ -940,7 +940,8 @@ export class Enemies {
         this.marks.elite(e, x, z, ground, top, scale, t, e.wanted === true ? this.escapeLeft(e) : 0);
       // Champions always show their (thicker) bar so the threat reads before the first hit.
       const barY = top + (e.elite ? 0.42 * scale + 0.06 : 0.24);
-      if ((hp < 1 || e.elite) && !e.dusty) this.bar(x, barY, z, Math.max(0.86, e.size * size * 1.35) * (e.elite ? 1.18 : 1), hp, e.elite, march ? 0.7 : 1.7);
+      // (Not over a board: sixty bars on sixty boards are a ladder. data/v6/wild/plank.js)
+      if ((hp < 1 || e.elite) && !e.dusty && e.trick !== 'plank' && e.trick !== 'brace' && e.trick !== 'under') this.bar(x, barY, z, Math.max(0.86, e.size * size * 1.35) * (e.elite ? 1.18 : 1), hp, e.elite, march ? 0.7 : 1.7);
       const visibleBody = !under || e.revealed;
       // Bosses never rush (they returned above). A long leaking column shows a capped number of marks.
       // The sim flags the telegraph (`rushWarn`, D5); the route distance is the fallback.

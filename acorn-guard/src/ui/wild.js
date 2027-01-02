@@ -2,6 +2,7 @@
 //   text.name   what it is called in a horde's warning ('호박 멘 개미 떼', without its count)        text.icon   the icon of its lines
 //   text.says   { eventType: [title, line, { once (the default: true, once a run), duration, ttl, priority, kind, when }] }, one line on the screen as it happens. {길} in it is
 //               the road of the event ('서쪽 길'). when: 'word' = only if the event has that field; a list of such lines: the first that fits is said
+//               (text[skin].says: a skin's own)
 //   text.rule   a leader's own line on its card, in the place of every leader's (ui/boss-hud.js)
 //   text.buzz   { eventType: ms, or { n, ms }: only from n bodies up }, what the hand feels
 import { WILD, wildOn } from '../data/v6/wild/index.js';
@@ -23,7 +24,7 @@ export function wildSays(e, s, tell) {
   const v6 = v6Of(s);
   for (const [key, row] of LINES) {
     if (!wildOn(v6, key)) continue;
-    const buzz = row.text.buzz?.[e.type], lines = row.text.says?.[e.type], line = Array.isArray(lines?.[0]) ? lines.find(l => !l[2]?.when || e[l[2].when]) : lines;
+    const buzz = row.text.buzz?.[e.type], lines = (row.text[e.skin]?.says ?? row.text.says)?.[e.type], line = Array.isArray(lines?.[0]) ? lines.find(l => !l[2]?.when || e[l[2].when]) : lines;
     if (buzz && (buzz.n ?? 0) <= (e.n ?? 0)) tell.haptic(buzz.ms ?? buzz);
     if (!line) continue;
     const [title, desc, more = {}] = line, { once = true, kind = 'ambush', when = '', ...how } = more, put = text => text.replace('{길}', e.pathId ? road(e.pathId).name : '길가');

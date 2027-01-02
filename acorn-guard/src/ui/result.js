@@ -6,7 +6,7 @@ import { FEEL_TEXT } from '../data/text.js';
 import { road } from './briefing.js';
 
 const KEY = 'acorn-guard-moments6-v1';
-const fresh = () => ({ stage: 0, sweep: 0, wave: 0, saved: 0, forms: [], links: 0, roads: new Map(), shown: null });
+const fresh = () => ({ stage: 0, sweep: 0, wave: 0, saved: 0, forms: [], blows: 0, roads: new Map(), shown: null });
 export const moments = { now: fresh(), run: 0 };
 export function newStage(stage) { moments.run = Math.max(moments.run, moments.now.sweep); moments.now = { ...fresh(), stage }; }
 export function newRun() { moments.now = fresh(); moments.run = 0; }
@@ -29,7 +29,7 @@ function memory(s, ctx) {
 export function resultTiles(tiles, s, ctx) {
   const m = moments.now, seen = memory(s, ctx), out = tiles.map(t => ({ ...t }));
   if (seen.sweep >= 10) out[0] = { key: FEEL_TEXT.biggest, value: FEEL_TEXT.times(seen.sweep), tag: seen.record ? FEEL_TEXT.record : '' };
-  const moment = m.saved ? FEEL_TEXT.saved(m.saved) : m.forms.length ? FEEL_TEXT.formed(m.forms.at(-1)) : m.links ? FEEL_TEXT.linked : '';
+  const moment = m.saved ? FEEL_TEXT.saved(m.saved) : m.forms.length ? FEEL_TEXT.formed(m.forms.at(-1)) : m.blows ? FEEL_TEXT.blown(m.blows) : '';
   if (moment && out.length > 2) out[2] = { key: FEEL_TEXT.moment, value: moment };
   return out;
 }

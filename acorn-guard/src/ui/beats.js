@@ -113,10 +113,9 @@ export function makeBeats(hud) {
         case 'lost': lost = worstRoad(); if (lost?.n < LOST_LEAST) lost = null; swap = null; break;
         case 'kill': if (!e.boss && !e.decoy) felled++; break;
         case 'sweep': sweepAt = clock; break;
-        case 'hordeSwept': sweepAt = clock; break;
+        case 'hordeSwept': sweepAt = clock; if (e.blow) now.blows++; break;
         case 'doorSaved': now.saved++; break;
         case 'formMade': { const f = hud.sim?.()?.formInfo?.(e.card); if (f?.name) now.forms.push(f.name); break; }
-        case 'cardLink': now.links++; break;
         case 'callPrize':
           hud.enqueue(FEEL_TEXT.dared, FEEL_TEXT.paid(number(e.coins), live.chapter >= SKILL_CHAPTER.honey && e.pot >= 1 ? Math.round(e.pot) : 0, Math.round(100 * e.log)), 'coin', 'toast', { duration: 2000, ttl: 1500 });
           hud.haptic(24); break;

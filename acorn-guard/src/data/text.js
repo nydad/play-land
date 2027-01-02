@@ -626,7 +626,7 @@ export const FEEL_TEXT = {
   moment: '최고의 순간',
   saved: n => n > 1 ? '문 앞에서 ' + n + '번 막았어요' : '문 앞에서 막았어요',
   formed: name => '합체 · ' + name,
-  linked: '카드가 이어졌어요',
+  blown: n => n > 1 ? '한 방 싹쓸이 ' + n + '번' : '한 방에 싹 쓸었어요',
   next: '다음 목표',
   goals: {
     leader: name => '다음 목표 · 문 앞에서 ' + name + ' 쓰러뜨리기',

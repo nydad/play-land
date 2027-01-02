@@ -576,7 +576,7 @@ function describe(c,t,b) {
   const parts = [];
   if (t.type === 'trap') {
     if (b.bare) parts.push('큰 적 발밑에 깔아요 · 뒤집히면 '+b.bare+'초 동안 갑옷이 안 통해요');
-    else if (b.pop) parts.push('덫 '+b.traps+'개까지 · 한 번에 '+b.pop+'m 안을 모두 튕겨요');
+    else if (b.pop) parts.push('덫 '+b.traps+'개까지 · 한 번에 '+Math.round(b.pop*10)/10+'m 안을 모두 튕겨요');
     else parts.push('덫 '+b.traps+'개까지 · 퐁 '+b.stun+'초');
     if (b === m.base) parts.push('길에 깔린 덫 '+c.s.traps.filter(q=>q.owner===t.id).length+'개');
   }

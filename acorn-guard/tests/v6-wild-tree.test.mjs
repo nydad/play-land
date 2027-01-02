@@ -12,6 +12,8 @@ function seated(n, set) {
   const at = stageFor('tree', set), { sim, s } = at, seen = until(sim, 40, () => s.wild?.tree?.[0]?.birds >= n, () => away(s));
   return { ...at, seen, t: s.wild.tree[0] };
 }
+// A later stage opens with a card.
+const card = sim => { if (sim.state.phase === 'perk') sim.cmd({ type: 'pickPerk', offerId: sim.state.perks.offer.id, index: 0 }); };
 // He runs at the trunk from the road; once it has been shaken he stands far off.
 const away = s => { s.hero.x = 0; s.hero.z = 18; };
 function ram({ sim, s, t }, seconds = 2) {
@@ -23,7 +25,7 @@ function ram({ sim, s, t }, seconds = 2) {
 test('6.0.0 까치밥 감나무: it stands beside a road of either board, never on a site, a pad or a road, and is told of', () => {
   for (const campaign of ['winter', 'spring']) for (const [stage, row] of Object.entries(PLACES[campaign])) for (const spot of (row.spots ?? []).filter(o => o.thing === 'tree')) {
     const { sim, s } = stageFor('tree', { campaign, stage: +stage, spots: [{ ...spot, waves: [1] }], add: [] });
-    until(sim, 30, () => s.wild?.tree, () => { if (s.phase === 'perk') sim.cmd({ type: 'pickPerk', offerId: s.perks.offer.id, index: 0 }); });
+    until(sim, 30, () => s.wild?.tree, () => card(sim));
     const t = s.wild?.tree?.[0], where = campaign + ' ' + stage;
     assert.ok(t, where + ' has one');
     assert.ok(Math.abs(Math.hypot(t.x - t.rx, t.z - t.rz) - R.side) < 0.05, where);
@@ -96,8 +98,8 @@ test('6.0.0 까치밥 감나무: a log that rolls past it does the same, and hon
   };
   const plain = grounded(false), sap = grounded(true);
   assert.ok(!plain || !sap || sap > plain + 2, plain + ' ' + sap);
-  const { sim, s } = stageFor('tree', { add: [LAY.ants('N', 60, 1.5)] }), near = () => s.enemies.filter(e => e.hp > 0 && !e.dusty && Math.hypot(e.x - s.wild.tree[0].rx, e.z - s.wild.tree[0].rz) < 3).length;
-  until(sim, 40, () => s.wild?.tree && near() >= 5, () => away(s));
+  const { sim, s } = stageFor('tree', { stage: 3, spots: [{ thing: 'tree', path: 'W', d: 23, waves: [1] }], add: [LAY.ants('W', 60, 1.5)] }), near = () => s.enemies.filter(e => e.hp > 0 && Math.hypot(e.x - s.wild.tree[0].rx, e.z - s.wild.tree[0].rz) < 3).length;
+  until(sim, 40, () => s.wild?.tree && near() >= 5, () => { away(s); card(sim); });
   const seen = until(sim, 6, () => s.wild.tree[0].shaken, () => { const t = s.wild.tree[0]; s.hero.x = t.rx; s.hero.z = t.rz; s.hero.ult = 100; s.hero.ultReady = true; sim.cmd({ type: 'ult' }); });
   assert.equal(of(seen, 'treeRam')[0]?.by, 'log');
 });

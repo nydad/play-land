@@ -352,7 +352,7 @@ export function createAudio() {
         case 'bossLeak':
           // 6.0.0 the barn's own cry, by how much it lost.
           play('barnBite', null, 7, biteSize(e.bite ?? 0));
-          if (biteSize(e.bite ?? 0)) play('roar', e, 6);
+          if (!six || biteSize(e.bite ?? 0)) play('roar', e, 6);
           break;
         case 'chapterStart':
           airborne.clear();
@@ -636,7 +636,7 @@ export function createAudio() {
       }
       // dust
       if (dusty) play('dustRun', at, 4, Math.min(1, dusty / 60));
-      if (mass > 2) play('massStep', near, 1, Math.min(1, mass / 20));
+      if (mass > 2) play('massStep', near, 3, Math.min(1, mass / 20));
       // hands
       if (gnaw) play('gnaw', gnaw, 4, 1 - gnaw.gnaw);
     }

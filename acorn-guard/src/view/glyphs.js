@@ -19,7 +19,7 @@ const FACE = '"Jua", "Malgun Gothic", sans-serif';
 // 3.5.0: 둘로 (a worm's split) and ❄ (a hit the beetle's snowball took) join them. 3.6.0: 퐁 (the hero's falls and a leader's). 3.7.0: 송진 (솔숲).
 export const PRELOAD = '0123456789.+-×−!: Lv치명감전깨짐방어↓약점곳간불씨★⊘\u{1F6E1}만억조둘로❄퐁송진각성와르싹쓸이쿵뻥쭉~휘청합체이어졌다→팡' +
   // 6.0.0 every sign the field's words, the cards' names and the forms' names use: painted on the first use, each of them sent the whole atlas again in mid-fight.
-  '여울첨벙꽃냠콰당우탕데굴꿀범벅지켰요후닥얘들아I쪼개는솔밤덫도미노물웅덩추락허수비춤기벌하파브토리끄럼화난떼팝콘찌릿독얼음동볼링셋서외딴초소웃사촌거빛줄뒷발차통나무되돌잔부채눈꽁으라대가족번';
+  '여울첨벙꽃냠콰당우탕데굴꿀범벅지켰요후닥얘들아I쪼개는솔밤덫도미노물웅덩추락허수비춤기벌하파브토리끄럼화난떼팝콘찌릿독얼음동볼링셋서외딴초소웃사촌거빛줄뒷발차통나무되돌잔부채눈꽁으라대가족번한';
 // Shapes are drawn as paths, not text: they look the same on every device and never depend on an emoji font.
 export const SHAPES = { '★': 0.9, '⊘': 0.82, '\u{1F6E1}': 0.78, '❄': 0.86 };
 const SKIP = '︎️';

@@ -58,7 +58,7 @@ const winter = {
     6: { tip: '멧돼지 대장이 휘청이면 꿀단지를 던져요! 포효에 멈춘 초소는 곁에 가서 깨워요.' },
   },
   2: {
-    1: { tip: '초소가 늘수록 새 초소는 비싸져요. 하나 더 지을까요, 있는 걸 키울까요?' },
+    1: { tip: '같은 초소가 셋을 넘으면 값이 점점 올라요. 여러 초소를 골고루 섞어 봐요!' },
     // (The second road has just opened: its first two attacks are a little softer than the curve, so a thin board is pressed, not run over.)
     2: { hp: 0.85, tip: '북쪽엔 단단한 달팽이, 동쪽엔 빠른 족제비가 같이 와요.', replace: [
       ...twin([...files('snail', 'N', 16, { every: 7 }), ...pack('ant', 'N', 57, { first: 3 })]), ...twin([...run('E', 32), ...pack('mouse', 'E', 57, { first: 5 })])] },
@@ -96,32 +96,78 @@ const winter = {
     6: mass(undefined, 0.85, horde('ant', 'S', 110, { span: 3, delay: 18 })),
   },
 };
-// Stages 6-20 of 1부 (and 6-16 of 2부): one rule, and it breathes. Each act climbs (`step` 0, 1, 2) and the next one opens a little lower, so a hard stage is
-// followed by a lighter one (THREAT.hp follows the same steps). What makes a stage hard is what the animals do together:
-//   wave 2  shells down one road with an ant mass hidden behind them, runners and flyers down another
-//   wave 3  the ant mass (two burrows from stage 9 on), and from step 1 crows over its road: what mows ants does not reach them
-//   wave 4  shells and runners apart again, from step 1 crows over the shells and moles under the runners
-//   wave 5  the body of the turn in a mass (and a mouse mass from a second burrow from stage 9 on), at step 2 a file of weasels through a third burrow
-//   wave 6  the leaders; at step 2 one more mass behind them
-// The roads rotate, and the tip names none of them: the run may deal the roads of a late wave anew (sim/roads.js), and the forecast says where it comes.
+// Stages 6-20 of 1부 (and 6-16 of 2부): six shapes, dealt so that no stage is like the one before it. They used to be one rule with the roads turned, and from stage
+// 8 on nobody read the card any more. Each act still climbs (`step` 0, 1, 2) and the next one opens a little lower (THREAT.hp follows the same steps).
+//   hidden  shells down one road with an ant mass behind them; what mows ants does not reach the crows over them
+//   rush    everything runs: weasels down two roads, a mouse mass, a weasel mass
+//   night   moles under one road and crows over another, a mole mass, a crow mass
+//   siege   no mass at first: one line of hard bodies that does not end, then masses behind beetles
+//   twins   two small leaders at once in wave 3, each down a road of its own
+//   storm   three quiet waves, and the fourth comes from everywhere
+// The last stage of an act ends in three pushes with a breath between them. The roads rotate, and the tip names none of them: the run may deal the roads
+// of a late wave anew (sim/roads.js), and the forecast says where it comes.
 const ROADS = ['N', 'E', 'W', 'S'];
-function late(stage, step, turn) {
-  const n = Math.min(170, 125 + 5 * (stage - 6)), road = k => ROADS[(stage + k) % 4], two = stage >= 9, hpScale = 1.2 + 0.04 * (stage - 6);
-  const crowd = (enemy, from, delay) => two ? [0, 2].map(k => horde(enemy, road(from + k), Math.round(n * 0.55), { span: 2.8, delay: delay + k / 2, hpScale })) : [horde(enemy, road(from), n, { span: 3.4, delay, hpScale })];
-  const body = TURN[turn % TURN.length];
-  // Shells down one road while runners and flyers take another.
-  const shells = road(2), swift = road(3);
-  const split = { beetle: shells, snail: shells, soldierAnt: shells, hedgehog: swift, weasel: swift, crow: swift };
-  const crows = (path, total, first) => total ? files('crow', path, total, { first, every: 4 }) : [];
-  return {
-    2: { tip: '단단한 껍데기들 뒤에 개미 떼가 숨어서 와요!', split, add: [horde('ant', shells, 70 + 15 * step, { span: 2.6, delay: 16, hpScale })] },
-    3: mass((two ? '개미 떼가 두 굴에서 한꺼번에 몰려와요!' : '개미 떼가 한 덩어리로 몰려와요!') + (step ? ' 그 위로 까마귀도 날아와요.' : ''), 0.65, ...crowd('ant', 0, 12), ...crows(road(0), 8 * step, 9)),
-    4: { split, ...(step && { tip: '껍데기 줄 위로는 까마귀가, 달리는 동물 밑으로는 두더지가 같이 와요.', add: [...crows(shells, 8 * step, 6), ...files('mole', swift, 6 * step, { first: 4, every: 6 })] }) },
-    5: mass(LATE_TIP[body], 0.65, horde(body, road(1), TURNS[body], { span: 5.5, delay: 11 }), ...(two ? crowd('mouse', 1, 11).slice(1) : []), ...(step > 1 ? run(road(2), 16, { first: 8 }) : [])),
-    // The finale is a wall already (every site stands by stage 7): a little lower, so the hordes before it are the stage's heart.
-    6: { hp: 0.88, ...(step > 1 && { add: [horde('ant', road(3), 90, { span: 3, delay: 22, hpScale })] }) } };
+const LEADS = [['boar', 'moleking'], ['crowking', 'boar'], ['kingbeetle', 'moleking'], ['moleking', 'boar']];
+// carry: armoured ants run in the same dust; no hand stops them and no cone does much to them (data/v6/hands.js, dust.js).
+function shaper(stage, step) {
+  const n = Math.min(170, 125 + 5 * (stage - 6)), road = k => ROADS[(stage + k) % 4], hpScale = 1.2 + 0.04 * (stage - 6), armed = stage >= 8;
+  const small = (kind, k, delay, part = 1) => [horde(kind, road(k), Math.round(n * part), { span: 3.4 * part, delay, hpScale }), ...(armed ? [horde('soldierAnt', road(k), 5 + 2 * step, { span: 2, delay: delay + 0.8 })] : [])];
+  const big = (kind, k, delay, part = 1) => horde(kind, road(k), Math.round(TURNS[kind] * part), { span: 5.5 * part, delay });
+  return { n, road, small, big, step };
 }
-for (let stage = 6; stage <= 20; stage++) winter[stage] = late(stage, (stage - 6) % 3, stage - 6);   // 6-8, 9-11, 12-14, 15-17, 18-20
+const SHAPES = {
+  hidden: ({ road, small, big, step }) => ({
+    2: { tip: '단단한 껍데기들 뒤에 개미 떼가 숨어서 와요!', split: { beetle: road(2), snail: road(2), soldierAnt: road(2), hedgehog: road(3), weasel: road(3), crow: road(3) }, add: small('ant', 2, 16, 0.6) },
+    3: mass('개미 떼가 두 굴에서 한꺼번에 몰려와요!', 0.65, ...small('ant', 0, 12, 0.6), ...small('ant', 2, 12.5, 0.6)),
+    4: { split: { beetle: road(2), snail: road(2), weasel: road(3), hedgehog: road(3) }, tip: '껍데기 줄 위로는 까마귀가, 달리는 동물 밑으로는 두더지가 같이 와요.', add: [...files('crow', road(2), 10 + 4 * step, { first: 6, every: 4 }), ...files('mole', road(3), 8 + 6 * step, { first: 4, every: 6 })] },
+    5: mass(LATE_TIP.beetle, 0.65, big('beetle', 1, 11), ...small('mouse', 3, 13, 0.7)),
+  }),
+  rush: ({ road, small, big }) => ({
+    2: { tip: '빠른 족제비들이 두 길로 달려와요. 느리게 하는 초소가 좋아요.', count: 0.85, add: [...run(road(3), 32), ...run(road(1), 16, { first: 5 })] },
+    3: mass('들쥐 떼가 지나가면 족제비 떼가 바로 따라와요!', 0.65, ...small('mouse', 0, 12), big('weasel', 2, 19, 0.6)),
+    4: mass(LATE_TIP.hedgehog, 0.75, big('hedgehog', 1, 12), ...run(road(3), 24, { first: 4 })),
+    5: mass(LATE_TIP.weasel, 0.65, big('weasel', 0, 11, 1.2), ...small('ant', 2, 13, 0.7)),
+  }),
+  night: ({ road, small, big }) => ({
+    2: { tip: '땅속으로는 두더지, 하늘로는 까마귀가 와요.', count: 0.85, split: { mole: road(0), crow: road(2) }, add: [...files('mole', road(0), 24, { every: 5 }), ...files('crow', road(2), 20, { first: 4, every: 5 })] },
+    3: mass('두더지 떼가 땅속으로 와요! 다른 길에선 들쥐 떼가 달려와요.', 0.65, big('mole', 1, 11), ...small('mouse', 3, 14, 0.8)),
+    4: mass('까마귀 떼가 하늘을 덮어요! 땅은 두더지가 맡았대요.', 0.7, big('crow', 0, 12, 0.85), ...files('mole', road(2), 16, { first: 5, every: 5 })),
+    5: mass(LATE_TIP.hedgehog, 0.65, big('hedgehog', 2, 11), ...small('ant', 0, 13, 0.7)),
+  }),
+  siege: ({ road, small, big, step }) => ({
+    2: { tip: '단단한 동물이 끊이지 않고 줄지어 와요. 갑옷을 깎는 초소가 좋아요.', count: 0.8, add: [...files('snail', road(0), 26, { size: 2, every: 2.2, gap: 0.6 }), ...files('beetle', road(2), 12 + 2 * step, { size: 1, every: 3 })] },
+    3: mass('장수풍뎅이 떼가 길을 열면 족제비가 뒤따라요!', 0.7, big('beetle', 1, 10), ...files('weasel', road(1), 24, { first: 15, size: 3, every: 2.4, gap: 0.5 })),
+    4: mass('개미 떼와 들쥐 떼가 양쪽에서 조여 와요!', 0.65, ...small('ant', 0, 12, 0.7), ...small('mouse', 2, 15, 0.7)),
+    5: mass(LATE_TIP.snail, 0.65, big('snail', 3, 10), ...small('ant', 3, 15, 0.8)),
+  }),
+  twins: ({ road, small, big }, stage) => ({
+    2: { tip: '단단한 껍데기와 달리는 동물이 다른 길로 같이 와요.', split: { beetle: road(1), snail: road(1), weasel: road(3), hedgehog: road(3) }, add: small('mouse', 3, 15, 0.5) },
+    3: mass('작은 대장 둘이 다른 길로 함께 와요!', 0.65, lead(LEADS[stage % 4][0], road(0), 9), lead(LEADS[stage % 4][1], road(2), 21), ...small('mouse', 1, 16, 0.7)),
+    4: mass('개미 떼가 두 굴에서 한꺼번에 몰려와요!', 0.65, ...small('ant', 1, 12, 0.6), ...small('ant', 3, 12.5, 0.6)),
+    5: mass(LATE_TIP.mole, 0.65, big('mole', 2, 11), ...small('mouse', 0, 13, 0.7)),
+  }),
+  storm: ({ road, small, big }) => ({
+    1: { count: 0.75 },
+    2: { count: 0.7, tip: '오늘은 숲이 이상하게 조용해요. 네 번째 웨이브를 조심해요.' },
+    3: { count: 0.75, tip: '아직도 조용해요. 다음에 큰 떼가 와요! 도토리를 아끼지 말고 준비해요.' },
+    4: mass('사방에서 떼가 차례로 몰려와요!', 0.7, ...small('ant', 0, 10, 0.75), ...small('mouse', 1, 17, 0.75), ...small('ant', 2, 24, 0.75), big('weasel', 3, 31, 0.7)),
+    5: mass(LATE_TIP.snail, 0.65, big('snail', 1, 11), ...small('mouse', 3, 14, 0.7)),
+  }),
+};
+function late(stage, step, shape, last) {
+  const k = shaper(stage, step), { small, big } = k;
+  // The finale is a wall already (every site stands by stage 7): a little lower, so the hordes before it are the stage's heart.
+  const end = { hp: 0.88, add: last ? [...small('ant', 3, 20, 0.6), big('weasel', 1, 42, 0.7), ...small('mouse', 2, 64, 0.8)] : small(step ? 'ant' : 'mouse', 3, 22, 0.6) };
+  return { ...SHAPES[shape](k, stage), 6: end };
+}
+// The shape of every late stage, from stage 6 on.
+export const SHAPE = {
+  winter: ['hidden', 'rush', 'twins', 'night', 'siege', 'storm', 'twins', 'hidden', 'rush', 'night', 'storm', 'siege', 'hidden', 'night', 'storm'],
+  spring: ['rush', 'night', 'siege', 'hidden', 'storm', 'twins', 'night', 'rush', 'siege', 'storm', 'twins'],
+};
+for (let stage = 6; stage <= 20; stage++) winter[stage] = late(stage, (stage - 6) % 3, SHAPE.winter[stage - 6], stage % 4 === 0);   // acts: 6-8, 9-11, 12-14, 15-17, 18-20
+// The crows killed one run in two of the late winter by themselves: out of their own night they are half as heavy.
+for (let stage = 6; stage <= 20; stage++) for (let wave = 1; wave <= 6; wave++) (winter[stage][wave] ??= {}).air = SHAPE.winter[stage - 6] === 'night' ? 0.85 : 0.6;
 // The crows of stages 4 and 5 come from every side at once: as heavy as the rest they took the barn of a good board by themselves (data/v6/index.js air).
 for (const [stage, list] of [[4, [1, 0.85, 0.8, 1, 1, 0.85]], [5, [1, 0.85, 0.68, 1, 0.85, 0.8]]]) list.forEach((air, i) => { if (air !== 1) (winter[stage][i + 1] ??= {}).air = air; });
 // 2부 by hand (its stage 1 plays five waves, its stage 2 opens as strong as 1부's stage 3). The roads are opening slots: no tip names one.
@@ -134,7 +180,7 @@ const spring = {
     5: { tip: '멧돼지 대장이 휘청이면 꿀단지를 던져요! 포효에 멈춘 초소는 곁에 가서 깨워요.' },
   },
   2: {
-    1: { count: 0.85, split: { crow: 'N', snail: 'E', mole: 'E' }, tip: '초소가 늘수록 새 초소는 비싸져요. 하나 더 지을까요, 있는 걸 키울까요?' },
+    1: { count: 0.85, split: { crow: 'N', snail: 'E', mole: 'E' }, tip: '같은 초소가 셋을 넘으면 값이 점점 올라요. 여러 초소를 골고루 섞어 봐요!' },
     2: { split: { crow: 'N', caterpillar: 'N', mole: 'E' }, hp: 0.85 },
     3: { ...mass('개미 떼가 한 덩어리로 몰려와요! 다른 길 하늘의 까마귀도 살펴요.', 0.65, horde('ant', 'E', 110, { span: 3.2, delay: 16, pace: 0.65 })), hp: 0.85 },
     5: mass(EXAM.weasel[2], 0.65, exam('weasel', 'N', 15)),
@@ -162,7 +208,7 @@ const spring = {
     6: mass(undefined, 0.8, horde('ant', 'E', 110, { span: 3, delay: 18 })),
   },
 };
-for (let stage = 6; stage <= 16; stage++) spring[stage] = late(stage, [0, 1, 1, 2][(stage - 5) % 4], stage - 5);   // 2부's acts are four stages: 5-8, 9-12, 13-16
+for (let stage = 6; stage <= 16; stage++) spring[stage] = late(stage, [0, 1, 1, 2][(stage - 5) % 4], SHAPE.spring[stage - 6], stage % 4 === 0);   // 2부's acts are four stages: 5-8, 9-12, 13-16
 // 2부's own waves are half flyers, and whether a board has slings enough decided its late stages alone: two boards in three stood a whole stage with nobody at
 // the keys, the third lost the barn to swallows with a careful hand. So what walks got much heavier there (threat.js LATE) and what flies keeps its old weight.
 for (let stage = 6; stage <= 16; stage++) for (let wave = 1; wave <= 6; wave++) (spring[stage][wave] ??= {}).air = stage < 11 ? 0.24 : 0.28;

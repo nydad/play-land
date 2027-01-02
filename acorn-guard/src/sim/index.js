@@ -6,13 +6,13 @@ import { WAVES } from '../data/waves.js';
 import { CHAPTERS } from '../data/chapters.js';
 import { PERKS } from '../data/perks.js';
 import { TUNING } from '../data/tuning.js';
-import { V6, tablesOf, priceOf } from '../data/v6/index.js';
+import { V6, tablesOf } from '../data/v6/index.js';
 import { endlessStage } from '../data/late.js';
 import { DT, HERO, HONEY, DIFFICULTY, ENDLESS, WAVE, PERK_RULE, SKILL_CHAPTER, RALLY, ADMIN } from '../data/constants.js';
 import { initWorld, dec, clone, enemyMemory, towerMemory, shotMemory, coinMemory, addMoney } from './world.js';
 import { refresh, levels, pick, openPerks, xpNext, perkCatalog, ownedEffects } from './perks.js';
 import { capture, rememberCards, settleBoard, restore, readSave, validRunId, MAX_COUNTER, RULES_VERSION } from './checkpoint.js';
-import { prepareCoverage, padCommand, pads, wake, moveHero, auras, reconcilePrices, recommend, info, towerTag, buildPerHundred, options, towerNeeds, siteCover } from './towers.js';
+import { prepareCoverage, padCommand, pads, wake, moveHero, auras, reconcilePrices, recommend, info, costOf, towerTag, buildPerHundred, options, towerNeeds, siteCover } from './towers.js';
 import { act, projectiles, traps, dots, startUlt, finishCast, startHoney, honeyPools, honeyCooldown, autoRally, rallyCooldown, previewLog, logs } from './combat.js';
 import { fieldsTick } from './awaken.js';
 import { rulesTick } from './rulecards.js';
@@ -301,7 +301,7 @@ export function createSim({seed=1,runId,mode='story',campaign='winter',difficult
     // there, and the largest sweep of the run so far on this page.
     get v6() { return c.v6; },
     get cards() { return c.cards; },
-    priceOf:(family,level)=>priceOf(c.v6,family,level,s.towers.length),
+    priceOf:(family,level)=>costOf(c,family,level),
     get guided() { return !c.v6 || s.towers.length<2; },
     siteCover:id=>siteCover(c,id),
     get sweepBest() { return c.sweep?.best ?? 0; },

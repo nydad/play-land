@@ -203,10 +203,25 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const upright=matchMedia('(max-width: 600px) and (min-height: 501px), (max-width: 600px) and (orientation: portrait)');
   const smallMap=matchMedia('(pointer:coarse), (max-width:600px), (max-height:500px)');
   let sheetH=0;
+  // 6.0.0 the sheet opens as he walks past a tower in a fight and the row glides up: a thumb already on its way to the pot still gets the pot. A press that
+  // starts within AIM ms of the move, where a button just was, is that button's (the sheet under it takes no press so soon either: tray.js SETTLE).
+  const AIM=600,moved={at:-1e9,spots:[],to:null};
+  window.addEventListener('pointerdown',e=>{
+    moved.to=null;
+    if(performance.now()-moved.at>AIM || game.inert || game.hidden || !v6Of(state())) return;
+    const spot=moved.spots.find(([b,r])=>!b.hidden && e.clientX>=r.left && e.clientX<=r.right && e.clientY>=r.top && e.clientY<=r.bottom);
+    if(spot && !e.target.closest?.('.ag-skills')) moved.to=spot[0];
+  },true);
+  window.addEventListener('click',e=>{
+    const b=moved.to;moved.to=null;
+    if(!b || !e.detail || game.inert) return;
+    e.preventDefault();e.stopPropagation();b.click();
+  },true);
   function moveSkills(change) {
     if(game.hidden || game.inert || reduced.matches || !upright.matches) {change();return;}
     const buttons=[...skills.children].filter(b=>!b.hidden),from=buttons.map(b=>b.getBoundingClientRect());
     for(const b of buttons) b._agGlide?.cancel();
+    if(v6Of(state())) {moved.at=performance.now();moved.spots=buttons.map((b,i)=>[b,from[i]]);}
     change();
     requestAnimationFrame(()=>{
       if(game.hidden || game.inert || reduced.matches) return;
@@ -945,6 +960,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         const ball=v6Of(live)?.dust && DUST_TEXT.runs(e.enemy) && told(surprisesSaid,'dust');
         enqueue(title,ball ? DUST_TEXT.first : desc,e.enemy,'ambush',{duration:ball ? 4000 : 3200,ttl:3000});haptic(60);break;
       }
+      case 'escortCall':if(told(surprisesSaid,'escort')) enqueue(LEADER6.escort[0],LEADER6.escort[1],e.enemy,'boss',{duration:2600,ttl:2500});break;
       // dust
       case 'dustOpen':break;
       // hands

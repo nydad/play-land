@@ -2,7 +2,7 @@
 // game plays as it did before. sim/dust.js reads it as c.v6.dust (a test hands in its own by data.V6.dust), view/dust.js through v6Of(s).
 export const DUST = {
   hush: 4,            // seconds before a horde in which nobody else leaves a burrow (HORDE.warn: the warning and the silence begin together)
-  kinds: ['ant', 'mouse'],   // who runs in dust; every other horde walks in bare
+  kinds: ['ant', 'mouse', 'soldierAnt'],   // who runs in dust (the armoured ones with the small); every other horde walks in bare
   until: 0.4,         // the share of its road at which the dust falls off: before every road joins the trunk, in front of the boards and not on one seat
   mul: 3, cap: 5.5,   // how much faster than its own pace the ball runs, and the most metres a second
   // A horde rolls as a few balls of about `ball` animals, one behind another, and each opens on its own beat: 팡, 팡, 팡. One ball is one good blast; the three
@@ -13,5 +13,5 @@ export const DUST = {
   water: true,        // a fountain's water settles the dust
   // A horde's health as a share of everything ordinary in its wave, from stage `from` on (stage 1 first, the last entry repeats). Small ones are only ever
   // made heavier by it, each crowd by itself; two heavy hordes of a wave share theirs.
-  weight: { from: 2, kinds: ['ant', 'mouse'], small: [0, 0.1, 0.1, 0.1, 0.1, 0.06], big: [0, 0.42, 0.4, 0.4, 0.42, 0.3] },
+  weight: { from: 2, kinds: ['ant', 'mouse', 'soldierAnt'], small: [0, 0.1, 0.1, 0.1, 0.1, 0.06], big: [0, 0.42, 0.4, 0.4, 0.42, 0.3] },
 };

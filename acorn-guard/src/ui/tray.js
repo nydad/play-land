@@ -66,6 +66,7 @@ export const siteOpensAt=id=>{const p=ENDLESS_SITE.get(id);return p ? plotFrom(p
 function hintLine(money,info,{due,paying,starNext,picking}) {
   const short=()=>'도토리 '+number(due-money)+'개 더 필요해요';
   if(picking && money<due) return short();
+  if(info.bigStar) return money>=info.starDue ? '' : '도토리 '+number(info.starDue-money)+'개 더 필요해요';
   if(starNext) return '대박이면 강화비를 돌려받아요'+(money>=info.starDue ? ' · 별 강화'+keyHint('U') : ' · 도토리 '+number(info.starDue-money)+'개 더');
   if(!paying) return '';
   if(info.level===4) return 'Lv5에 강화 룰렛이 돌아요'+(money<due ? ' · '+short() : '');
@@ -543,6 +544,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     if(choice?.length) description=selected ? selected.name+' · '+selected.desc : '4단계 갈래를 골라요';
     else if(info.nextCost>0) description=upgradeText(info,next);
     // 3.4.0: a star grows what applySpin grows for the kind (the scarecrow, a 'guard' support, stands up sooner).
+    else if(info.bigStar) description='큰 별 · 둘 중 하나를 골라요';
     else if(starNext) description='룰렛 · '+(info.kind!=='support' ? '공격력' : info.support==='guard' ? '일어나는 빠르기' : '젖음·감속 시간')+' +'+starPercent(info)+'%';
     else if(upgrades && top) description='별 '+info.starMax+'개 · '+STAR_TOP+'예요';
     label(preview,description);

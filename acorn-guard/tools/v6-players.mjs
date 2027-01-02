@@ -159,13 +159,27 @@ export function createPlayer(sim, { kind = 'careful', seed = 1, plan = {}, rando
       const front = r.list[k];
       // He has chosen his place: he waits there until they come.
       if (goal?.road === id && front.d < goal.d + 1) return goal;
-      for (let d = Math.max(5, front.d + 2); d < Math.min(route.length - 3, front.d + 22); d += 1.5) {
+      for (let d = Math.max(5, front.d + 2); d < Math.min(route.length - 3, front.d + 24); d += 1.5) {
         const p = sampleRoute(route, d, {}), time = far(h, p) / HERO.speed + 0.7;
         if (time > (d - front.d) / 1.9) continue;
         let cover = 0;
         for (const t of s.towers) if (canHit(t, front) && far(t, p) < 6) cover += t.level;
         const worth = (cover + 1) * (1 - 0.02 * time);
         if (worth > top) { top = worth; best = { x: p.x, z: p.z, r: 0.3, key: 'block' + id + Math.round(d), direct: true, road: id, d }; }
+      }
+    }
+    // The warning names the road seconds before they come: he goes to where their dust falls off, under his towers.
+    if (!best) for (const row of s.hordes ?? []) {
+      if ((row.enemy !== 'ant' && row.enemy !== 'mouse') || row.count < 20 || (row.state !== 'warned' && !(row.state === 'out' && !roads.get(row.pathId)?.list.some(e => e.d > 8)))) continue;
+      const route = paths.get(row.pathId);
+      if (goal?.road === row.pathId) return goal;
+      for (let d = 6; d < route.length * 0.55; d += 1.5) {
+        const p = sampleRoute(route, d, {}), time = far(h, p) / HERO.speed + 0.7;
+        if (time > row.in + d / 5) continue;
+        let cover = 0;
+        for (const t of s.towers) if (!t.disabled && !t.stunned && far(t, p) < 6) cover += t.level;
+        const worth = (cover + 1) * (1 - 0.02 * time);
+        if (worth > top) { top = worth; best = { x: p.x, z: p.z, r: 0.3, key: 'block' + row.pathId + Math.round(d), direct: true, road: row.pathId, d }; }
       }
     }
     return best;

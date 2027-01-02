@@ -14,6 +14,8 @@ import { ringStopped, chime } from './ward.js';
 import { shotLanded, towerHit, lonerShot, danceRattle, leavePuddle, domino, dominoVictims, bowl, logReturn } from './rulecards.js';
 import { CARD_PLAY } from '../data/v6/cards.js';
 import { dustGuard, settle } from './dust.js';
+import { staggerFloor } from './stagger.js';
+import { atStage } from '../data/v6/index.js';
 import { heroSilent, potRefund, potRefuses, potTarget } from './hands.js';
 import { crowdScore, tiredTake } from './feel.js';
 import { formOf } from './combine.js';
@@ -225,6 +227,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     const cap=Math.floor(e.maxHp*(e.boss?LOGROLL.bossCap:LOGROLL.hitCap)*10+1e-6)/10;
     dmg=Math.min(dmg,cap);
   }
+  if (c.v6 && e.boss) { const floor=staggerFloor(c,e,m); if (floor>0) dmg=Math.min(dmg,Math.max(0,Math.ceil((hp+ball-floor)*10)/10)); }   // 6.0.0 no hit skips a stagger (sim/stagger.js)
   // 3.5.0 쇠똥구리: the snowball takes the hit first and the rest spills into the body (sim/guests.js soak); the log and fire melt it and land on the
   // body. `dmg` stays the whole hit (the tower's credit, the gauge), white snow numbers where the ball took a share (`ball`).
   const soaked=ball>0 ? soak(c,e,m,p,dmg) : 0;
@@ -371,7 +374,10 @@ export function areaHit(c,x,z,p,kind,all=false) {
   // 3.4.0: a puff that bursts in the air (p.airBurst, the dandelion) reaches flyers and the owl's high hunt too, as the towers that aim at
   // the sky do (combat.js targetScore); every other splash stays on the ground.
   const sky=!!p.airBurst;
-  for (const e of c.grid.near(x,z,p.splash,c.area)) if ((all||sky||!e.flying||p.airShare) && (sky||!e.high)) hit(c,e,p,x,z);
+  // 6.0.0 a ground shell spends itself on the first bodies it meets (data/v6/branches.js MATCH.shell): those behind them take a share.
+  const shell=p.family==='cannon' && p.by==='tower' ? c.v6?.match.shell : null;
+  let met=0;
+  for (const e of c.grid.near(x,z,p.splash,c.area)) if ((all||sky||!e.flying||p.airShare) && (sky||!e.high)) hit(c,e,p,x,z,shell && met++>=shell.full ? shell.rest : 1);
 }
 function shards(c,q,m,p,count,dmg,r,impactKind) {
   const phase=random(c)*Math.PI*2;
@@ -1137,7 +1143,7 @@ export function startHoney(c,cmd) {
     // 6.0.0 a pot on a dazed leader (sim/stagger.js) cracks its helmet: a share of its health, on top of the daze's own factor.
     const open=e.staggerT>0;
     dazed||=open;
-    hit(c,e,open ? payload(c,'hero','hero',null,e.maxHp*c.v6.stagger.honey,'crush',false,'hero') : p,x,z,1,true);
+    hit(c,e,open ? payload(c,'hero','hero',null,e.maxHp*atStage(c.v6.stagger.honey,c.s.chapter),'crush',false,'hero') : p,x,z,1,true);
   }
   c.s.pools.push({id:newId(c),x,z,r,t:time,dur:time});
   h.honeyCd=h.honeyCdMax=honeyCooldown(c);

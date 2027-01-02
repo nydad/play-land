@@ -1011,6 +1011,14 @@ export function createView(canvas, options = {}) {
         numbers.add('tail', 0, e.x, terrain.height(e.x, e.z) + 2.1, e.z, 'tail');
         break;
       }
+      // a finale's leader calls for more: his word, and the burrow they come from smokes.
+      case 'escortCall': {
+        const mouth = routes.get(e.pathId)?.points[0];
+        numbers.add('escort', 0, e.x, terrain.height(e.x, e.z) + 4.2, e.z, 'escort');
+        fx.ring(e.x, e.z, 4.6, 0xffb45a, 0.7, 0.84, terrain.height(e.x, e.z) + 0.1);
+        if (mouth) { fx.burst('dust', mouth[0], terrain.height(mouth[0], mouth[1]) + 0.4, mouth[1], calm ? 4 : 10, 0xe2cba0, 2.4, true); fx.ring(mouth[0], mouth[1], 4.2, 0xffb45a, 0.8, 0.84, terrain.height(mouth[0], mouth[1]) + 0.08); }
+        break;
+      }
       // hands
       case 'holdStart':
       case 'holdEnd':
@@ -1559,6 +1567,7 @@ export function createView(canvas, options = {}) {
     fx.beginFrame(stage.economy, stage.crowded);
     numbers.tagCount = 0;   // hands: per-frame labels (numbers.tag), also when a frame was not drawn
     numbers.setBudget(stage.economy, stage.crowded);
+    numbers.calmCrowd(v6Of(s) ? s.enemies.length : 0);
     // Which bodies stand in an ember patch, before the events (their ticks) and the bodies are handled. 3.6.0: not in the fire of a log in the air.
     if (hold.waiting) awaken.holdFire(fields, hold.x, hold.z);
     awaken.mark(fields, s.enemies);

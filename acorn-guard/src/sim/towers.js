@@ -25,7 +25,9 @@ import { formCheck } from './combine.js';
 const abilityTable=c=>c.data.ABILITIES ?? c.v6?.awaken.table ?? ABILITIES;
 // 6.0.0 (docs/V6.md): prices, role tags and awakening stars by the run's rules (4.0.0's without c.v6).
 // A new tower's price counts the towers that stand (6.0.0 curve.js crowd); one raised in another's place does not count that one.
-export const costOf=(c,family,level,replaced=false)=>priceOf(c.v6,family,level,level===1 ? c.s.towers.length-Number(replaced) : 0);
+// (curve.js same: and every purchase of a family counts its own towers, the new one among them.)
+const alike=(c,family,level)=>{ let n=level===1 ? 1 : 0; for (const t of c.s.towers) if (t.type===family) n++; return n; };
+export const costOf=(c,family,level,replaced=false)=>priceOf(c.v6,family,level,level===1 ? c.s.towers.length-Number(replaced) : 0,c.v6?.curve.same ? alike(c,family,level) : 0);
 const rolesOf=(c,family,level,key)=>rolesFor(c.v6,family,level,key,level>=4 && key ? TOWERS[family].branches[key].id : null);
 
 export function price(c,t) { return t.level < 5 ? Math.round(costOf(c,t.type,t.level+1)*c.discount) : 0; }

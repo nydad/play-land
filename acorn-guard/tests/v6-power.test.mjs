@@ -60,7 +60,8 @@ test('v6 cards: about twenty rule cards, each one 해요체 sentence, none a per
     assert.ok(c.tags.every(t => TOWER_ORDER.includes(t)) && c.max === 2);
   }
   for (const f of TOWER_ORDER) assert.ok(RULES.some(c => c.tags.includes(f)), f + ' has a card');
-  assert.ok(CARDS.every(c => c.rule || c.keystone || c.fallback), 'no plain percentage card is left');
+  assert.ok(CARDS.every(c => c.rule || c.keystone || c.fallback || c.effect.from === 9), 'no plain percentage card is left before stage 9');
+  assert.ok(CARDS.filter(c => c.effect.from === 9 && !c.keystone).length >= 12, 'and the late stages have something new to choose');
   const [row] = ownedEffects([{ id: 'popcorn', stacks: 2 }], CARDS);
   assert.equal(row.summary, RULES.find(c => c.id === 'popcorn').more);
 });
@@ -228,7 +229,7 @@ const best = (scenario, rows, stars = 0) => {
 };
 test('v6 branches: each column of the duel has its own master', () => {
   best('elite', ['lens']); best('weasel', ['rapid']); best('hedgehog', ['storm']); best('bats', ['fluff']); best('mole', ['carpet']);
-  best('healer', ['coil']); best('swarm', ['burst']); best('beetle', ['flip', 'mortar', 'queen']); best('snail', ['mortar']); best('boss', ['sniper'], 2);
+  best('healer', ['coil']); best('swarm', ['burst']); best('beetle', ['flip', 'mortar', 'queen']); best('snail', ['mortar', 'carpet']); best('boss', ['sniper'], 2);
 });
 test('v6 branches: the helpers help (melt, shred, hold, drop, cheer)', () => {
   const gain = (scenario, tower, partner, stars = 0) => {

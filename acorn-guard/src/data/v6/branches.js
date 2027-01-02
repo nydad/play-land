@@ -31,27 +31,27 @@ const hunt = (mul, tags, boss) => ({ hunt: { mul, tags, ...(boss !== undefined &
 export const BRANCHES = {
   // The starter's edge on runners and flyers was so wide that it led the sky tower on crows (28 against 10 a hundred acorns).
   sling: grow('sling', [1.05, 1.05, 1.05], hunt(1.6, ['runner', 'flying'], 1)),
-  cannon: grow('cannon', []), trap: grow('trap', []), hive: grow('hive', []), shroom: grow('shroom', []), mirror: grow('mirror', []),
+  cannon: grow('cannon', []), trap: grow('trap', [1.3, 1.3, 1.3]), hive: grow('hive', [1.25, 1.25, 1.25]), shroom: grow('shroom', [1.25, 1.25, 1.25]), mirror: grow('mirror', [1.1, 1.1, 1.1]),
   sniper: grow('sniper', [0.97, 0.94], hunt(3.9, ['armored', 'tank'], 3)),
   rapid: grow('rapid', [1.17, 1.22], hunt(2.2, ['runner', 'flying'], 1.5)),
   mortar: grow('mortar', [1.07, 1.07]),
   burst: grow('burst', [1.06, 1.06]),
-  flip: grow('flip', [1.06, 1.1]),
-  carpet: grow('carpet', [0.9, 0.85], hunt(2.2, ['hidden'], 1)),
-  fountain: grow('fountain', [1.5, 1.3, 1]),
+  flip: grow('flip', [1.3, 1.35]),
+  carpet: grow('carpet', [1.12, 1.12], hunt(2.2, ['hidden'], 1)),
+  fountain: grow('fountain', [1.9, 1.7, 1.5]),
   // (4.0.0's ice spring out-hit the cannon on a swarm: it is the one that holds them, not the one that mows them.)
   // Its slow, its freeze and the awakened ice lay over one another: a single spring at a crossing kept the whole stream standing under the mortars, whatever its
   // health (a 2부 stage 10 board lost 20 with it and 920 without it, with nobody at the keys). So it freezes them less often and the ice melts sooner; the slow is its own job and stays whole.
-  freeze: grow('freeze', [0.66, 0.6], [{ freezeEvery: 5, freezeDur: 0.7 }, { freezeEvery: 5, freezeDur: 0.8 }]),
+  freeze: grow('freeze', [1.1, 1.1], [{ freezeEvery: 5, freezeDur: 0.7 }, { freezeEvery: 5, freezeDur: 0.8 }]),
   jet: grow('jet', [2.4, 2.4], [{ knock: 2.2, rate: 1.4 }, { knock: 2.8, rate: 1.6 }]),
-  queen: grow('queen', [0.95, 0.82], [{ shred: 2.2 }, { shred: 2.5 }]),
-  hornet: grow('hornet', [0.8, 0.8], [{ shred: 1, melt: 0.3 }, { shred: 1, melt: 0.5 }]),
-  storm: grow('storm', [0.96, 0.99]),
-  coil: grow('coil', [0.88, 0.88]),
+  queen: grow('queen', [1.2, 1.1], [{ shred: 2.2 }, { shred: 2.5 }]),
+  hornet: grow('hornet', [1.05, 1.05], [{ shred: 1, melt: 0.3 }, { shred: 1, melt: 0.5 }]),
+  storm: grow('storm', [0.94, 1.02]),
+  coil: grow('coil', [1.25, 1.25]),
   // crowd: what the first, second, third ... lens on ONE animal at the same moment is worth (the last entry repeats). Six lenses melted any leader before it had
   // walked ten metres, so mirrors and one partner played as well as a whole board; spread over several animals or roads they lose nothing.
   lens: grow('lens', [1, 0.95], { crowd: [1, 0.6, 0.35] }),
-  prism: grow('prism', [0.74, 0.81]),
+  prism: grow('prism', [0.95, 1.05]),
   dandelion: grow('dandelion', [1.45, 1.35, 1.25], hunt(1.9, ['flying'], 1)),
   fluff: grow('fluff', [1.08, 1.08]),
   seednet: grow('seednet', [1.25, 1.25], [{ ground: 2.2 }, { ground: 3 }]),
@@ -72,7 +72,10 @@ export const ROLES = {};
 export const PUSH = { cap: 5, window: 10 };
 // Damage type × animal class. rows: 4.0.0's MATCHUP with its one dead corner opened (a shell on a runner). floor / cap: the product (class rows × the
 // branch's hunt) is held between them.
-export const MATCH = { rows: { ...MATCHUP, fast: { ...MATCHUP.fast, blast: 0.45 }, armored: { ...MATCHUP.armored, pierce: 0.45, elec: 0.65 }, swarm: { ...MATCHUP.swarm, pierce: 0.4, beam: 0.65 } }, floor: 0.35, cap: 2.2 };
+export const MATCH = { rows: { ...MATCHUP, fast: { ...MATCHUP.fast, blast: 0.45 }, armored: { ...MATCHUP.armored, blast: 0.6, pierce: 0.45, elec: 0.8 }, swarm: { ...MATCHUP.swarm, pierce: 0.4, beam: 0.65 } }, floor: 0.35, cap: 2.2,
+  // A shell of the cannon does its whole damage to the first `full` bodies it meets and `rest` of it to everybody else. Alone it did two thirds of all the damage of every
+  // good board, and a board without one was lost by stage 5: a heap of ants is still its dish, but somebody has to hold them, and it eats them in three bites.
+  shell: { full: 9, rest: 0.4 } };
 // The share of its damage a ground-only family or branch does to flyers (by family or branch id). Absent = 4.0.0: it cannot touch them. Never under MATCH.floor,
 // but for the one trap that throws a single animal off the road it stands on (flip).
 export const AIR_SHARE = { cannon: 0.35, shroom: 0.35, fountain: 0.4, trap: 0.35, flip: 0.2 };

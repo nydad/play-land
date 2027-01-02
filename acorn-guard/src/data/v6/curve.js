@@ -9,6 +9,9 @@ export const CURVE = {
   // Lv1 tower gave two to three times the damage an acorn buys in a level or a star, all the way to stage 5: covering every site was the answer to every
   // question, and the careless player who did it beat the careful one. With this the next tower and the next level are about even from the sixth on.
   crowd: { from: 3, step: 0.1, max: 2 },
+  // Every purchase of a family (the tower, its levels, its stars) costs `step` more for each of its towers past the first `from`, `max` times at most: the fourth
+  // cannon is no longer worth what the first hive is. Two families alone cleared the first five stages as often as all nine before this.
+  same: { from: 3, step: 0.1, max: 2 },
   // price of the 1st, 2nd, ... bought star (the last entry repeats).
   starCost: [0.18, 1.03, 2.75, 3.6, 3.4],
   // ABSOLUTE: what one paid star multiplies the damage by (4.0.0: STAR.growth 1.12), and how much of a star's rolled damage and speed counts (1 = all).
@@ -16,12 +19,19 @@ export const CURVE = {
   starRoll: 0.5,
   // acorns in: kills and crates (TUNING.coinMul), the stage gift, the opening purse, and the bonus for a cleared wave.
   coin: { winter: [1.62, 1.55, 1.5, 1.45, 1.4], spring: [1.55, 1.4, 1.4, 1.4, 1.4] },
+  // giftSpread: the share of the stage's gift that lies there when it opens, and what the bonuses of its first waves bring of the rest. (All of it at once built a
+  // board before the first wave that the last one could not touch.)  crate: a crate's purse, times 4.0.0's.
+  giftSpread: [0.4, 0.2, 0.2, 0.2],
+  crate: 0.45,
+  // m from the barn inside which no crate lands (its roof hid them).
+  crateClear: 4.6,
   gift: { winter: [1, 1.6, 5, 6, 5, 1], spring: [1, 1, 1.2, 1.3, 1.5, 1] },
   startMoney: { winter: 1.3, spring: 1.3 },
   clearBonus: 1,
   // the supply of a lost wave's first retry (WAVE.retryGift 40 70 110 170 240 ... a stage; the 2nd brings twice, every later one three times as much): about a
   // wave's wages, so somebody who is stuck can build what was missing.
-  retryGift: { winter: [3, 6, 5, 4, 3, 2], spring: [5, 7, 6, 5, 4, 2] },
+  // (4.0.0's list stops at stage 8 while a wave's wages grow eightfold: without the later entries a retry of stage 15 was paid a twentieth of one star.)
+  retryGift: { winter: [3, 6, 5, 4, 3, 6, 7, 8, 8, 9, 10, 10, 12, 13, 12, 13, 15, 17, 19, 22], spring: [5, 7, 6, 5, 4, 5, 6, 7, 7, 8, 8, 9, 10, 11, 11, 12] },
   // The story's acorn factor (data/story-adapt.js) for these rules: null = 4.0.0's table, or { from, alpha, cap, expected:[...] } measured again.
   // Measured on these practice boards (median of seeds 1-3 at each stage's opening; [21] closes stage 20). A careful run holds about a tenth more.
   adapt: { from: 6, alpha: 0.8, cap: 2.5, expected: [0, 0, 7600, 16200, 26500, 38600, 53200, 75300, 98200, 126100, 159100, 191300, 226000, 261100, 306600, 356500,

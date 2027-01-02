@@ -177,6 +177,7 @@ export const NUMBER_STYLE = {
   saved: ['#a5f0b5', 42],
   // dust
   tail: ['#ffe2b0', 34],
+  escort: ['#ffb45a', 36],
   // combine
   linked: ['#ffe9a0', 34],
   linkPair: ['#fff3c4', 20],

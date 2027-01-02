@@ -141,6 +141,7 @@ export function makeBeats(hud) {
       clock += dt;
       counted = word !== null;
       if (word > moments.now.sweep) moments.now.sweep = word;
+      flag(hud.root, 'ag-loud', word >= 20);   // (the field's tags step back while the big count is up: style)
       if (hush) hud.drop?.(n => OVER.has(n.kind) || n.id === 'crate');
       if (thud > 0 && (thud -= dt) <= 0) hud.haptic(70);
       const field = live.phase === 'wave' || live.phase === 'countdown';
@@ -150,8 +151,6 @@ export function makeBeats(hud) {
       // (While a sweep's count is up, the edge is its own: the acorns can wait to be pointed at.)
       const counting = clock - sweepAt < QUIET || fallen >= 8 && clock - fellAt < QUIET;
       let n = 0;
-      // The leader has the first arrow of all: where he is, whatever else is going on.
-      for (const b of live.bosses) { const e = live.enemies.find(o => o.id === b.id); if (e?.hp > 0 && n < 2 && point(n, 'leader', e.x, e.z, FEEL_TEXT.leader)) n++; }
       if (!counting) for (let i = 0, shown = 0; i < piles.length && shown < PILE.most; i++) if (point(n, 'acorns', piles[i].x, piles[i].z, number(piles[i].value))) { n++; shown++; }
       hide(n);
       lostTag(live, sim);
@@ -173,7 +172,7 @@ export function makeBeats(hud) {
       if (!p) return words;
       const w = live.wave, secs = w.nextIn == null ? 0 : Math.ceil(w.nextIn), h = live.hero;
       const pot = live.chapter >= SKILL_CHAPTER.honey ? Math.round(Math.min(h.honeyCd, p.pot)) : 0, log = h.ultReady ? 0 : Math.round(100 * p.log);
-      return [FEEL_TEXT.dare(p.field), FEEL_TEXT.prize(secs, number(w.callBonus + p.coins), pot, log)];
+      return [FEEL_TEXT.dare(number(w.callBonus + p.coins)), FEEL_TEXT.prize(p.field, secs, pot, log)];
     },
     // Hold the waiting card's button back for now? (a sweep under way)
     holdsCard(live) { return hush || clock - sweepAt < CARD_WAIT; },

@@ -7,7 +7,7 @@ import { groupCount, firstGlobal } from './waves.js';
 import { supplyStage } from '../data/late.js';
 import { forestKeystones, giftWaiting, milestoneAt } from './hunt.js';
 import { retryWaits } from './feel.js';
-import { formCheck, formInfo, giftHolds, giftOpens, giftTick } from './combine.js';
+import { formCheck, formInfo, formSeed, giftHolds, giftOpens, giftTick } from './combine.js';
 
 export const PERK_STATS = {
   towerStat: ['rate','dmg','range','splash','slow','bees','chains','rampSpeed','traps','crit','restraw'],
@@ -345,6 +345,7 @@ export function openPerks(c) {
 export function pick(c, cmd) {
   const p = c.s.perks;
   if (cmd.offerId !== p.offer.id) return 'staleOffer';
+  if (c.v6) formSeed(c);
   if (cmd.type === 'reroll') {
     if (!p.rerolls) return 'noReroll';
     p.rerolls--; offer(c); return;

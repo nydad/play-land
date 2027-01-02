@@ -33,8 +33,25 @@ const RULES = [
   rule('epic', 'logBack', '통나무 되돌이', [], '불 통나무가 끝까지 굴러간 뒤 한 번 더 되굴러 와요.', '이제 되굴러 올 때 더 세요.', SKILL_CHAPTER.ult),
   rule('epic', 'acornRain', '싹쓸이 잔치', [], '한 번에 서른 마리를 잡으면 웨이브마다 한 번 도토리가 쏟아져요.', '이제 스무 마리만 잡아도 쏟아져요.'),
 ];
+// From stage `from` on, when most of the rule cards are owned, the plainer cards of 4.0.0 that still change a fight join them, and five more 결단 cards, so no late
+// level-up is an empty one.
+const LATE_FROM = 9, LATE = ['wetShock', 'shatter', 'plague', 'shrapnel', 'mark', 'crit', 'chainPop', 'bossHunter', 'doubleShot', 'cheer', 'heroDmg', 'honeyWide', 'honeyQuick', 'ultCharge', 'acornValue'];
+const tower = (family, stat, change) => ({ kind: 'towerStat', family, stat, ...change }), hero = (stat, change) => ({ kind: 'heroStat', stat, ...change });
+const resolve = (id, name, up, down, tags, effects) => ({ id, name, desc: up + ' ' + down, up, down, rarity: 'epic', max: 1, tags, keystone: true, effect: { kind: 'multi', effects } });
+const RESOLVES = [
+  resolve('slingCamp', '새총 훈련소', '새총이 25% 더 아프고 10% 더 멀리 닿아요.', '대신 대포가 10% 느리게 쏴요.', ['sling'],
+    [tower('sling', 'dmg', { mul: 1.25 }), tower('sling', 'range', { mul: 1.1 }), tower('cannon', 'rate', { mul: 0.9 })]),
+  resolve('sunGarden', '햇살 마당', '거울 빛이 30% 더 아프고 빨리 뜨거워져요.', '대신 벌집 피해가 10% 줄어요.', ['mirror'],
+    [tower('mirror', 'dmg', { mul: 1.3 }), tower('mirror', 'rampSpeed', { mul: 1.25 }), tower('hive', 'dmg', { mul: 0.9 })]),
+  resolve('puffField', '홀씨 들판', '민들레 홀씨가 30% 더 아프고 20% 더 넓게 터져요.', '대신 번개 버섯 피해가 10% 줄어요.', ['dandelion'],
+    [tower('dandelion', 'dmg', { mul: 1.3 }), tower('dandelion', 'splash', { mul: 1.2 }), tower('shroom', 'dmg', { mul: 0.9 })]),
+  resolve('honeyHands', '꿀 바른 손', '꿀단지가 30% 더 넓고 25% 더 빨리 돌아와요.', '대신 모든 초소 피해가 4% 줄어요.', [],
+    [hero('honeyR', { mul: 1.3 }), hero('honeyCd', { mul: 0.75 }), tower('all', 'dmg', { mul: 0.96 })]),
+  resolve('logCamp', '장작 창고', '불 통나무의 힘이 40% 더 빨리 차요.', '대신 모든 초소 사거리가 4% 줄어요.', [],
+    [hero('ultCharge', { mul: 1.4 }), tower('all', 'range', { mul: 0.96 })]),
+];
 // The late stages' keystones (결단) and the fallback bag stay 4.0.0's own.
-export const CARDS = [...RULES, ...PERKS.filter(p => p.keystone || p.fallback)];
+export const CARDS = [...RULES, ...PERKS.filter(p => LATE.includes(p.id)).map(p => ({ ...p, effect: { ...p.effect, from: LATE_FROM } })), ...PERKS.filter(p => p.keystone), ...RESOLVES, ...PERKS.filter(p => p.fallback)];
 // ownFamily: an offer always holds at least one card about a family on the board (false = 4.0.0's weighted draw).
 export const CARD_RULE = { ownFamily: true };
 

@@ -31,6 +31,7 @@ function calm(c, G) {
 // The top of perks.js levels(). true: it opened the offer.
 export function giftTick(c) {
   const C = table(c);
+  if (C?.forms && c.formGen !== c.s.gen) formSeed(c);
   if (C?.forms && c.tick % 30 === 0) lateForm(c, C);
   const g = c.gift;
   if (!g) return false;
@@ -103,14 +104,21 @@ export function formCheck(c, t = null) {
   }
   return false;
 }
+// What the board wore before this moment (a save, a retry, a rehearsed board) is no news: it is noted without a word, once a restore. Before the first pick too
+// (perks.js pick): a hand may be open when the run is loaded, and its card used to announce every form the board already had.
+export function formSeed(c) {
+  const C = table(c);
+  if (!C?.forms || c.formGen === c.s.gen) return;
+  c.formGen = c.s.gen;
+  for (const [card, f] of Object.entries(C.forms)) if (c.special[card] && !c.forms?.has(card) && carrier(c, card, f.family)) (c.forms ??= new Set()).add(card);
+}
 // 무지개 빛줄 may wait for the second mirror, which is neither a pick nor an awakening.
 function lateForm(c, C) {
-  const f = C.forms.mirrorLink, before = c.formGen !== c.s.gen;
-  c.formGen = c.s.gen;
+  const f = C.forms.mirrorLink;
   if (!f || !c.special.mirrorLink || c.forms?.has('mirrorLink')) return;
   const t = carrier(c, 'mirrorLink', f.family);
   if (!t) return;
-  if (before) (c.forms ??= new Set()).add('mirrorLink'); else say(c, 'mirrorLink', f, t);   // (before: a reloaded board already had it)
+  say(c, 'mirrorLink', f, t);
 }
 // Which towers wear which form now: [[towerId, card]] (s.cardMarks.forms, rulecards.js marks; the view dresses them).
 export function formMarks(c) {

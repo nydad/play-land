@@ -204,7 +204,7 @@ test('6.0.0 일찍 부르기: the button says how many are still out and what th
   const call = { classList: { contains: () => false, toggle() {} } }, beats = makeBeats({ call });
   const live = { chapter: 3, wave: { nextIn: 5, callBonus: 20 }, hero: { honeyCd: 30, ultReady: false }, towers: [1] };
   const [title, line] = beats.callWords(live, { callPrize: { field: 31, pot: 10, log: 0.25, coins: 80 } }, ['준비 끝!', '']);
-  assert.match(title, /31마리/); for (const part of ['5초', '+100', '−10초', '+25%']) assert.ok(line.includes(part), part + ' in ' + line);
+  assert.match(title, /\+100/); for (const part of ['31마리', '5초', '−10초', '+25%']) assert.ok(line.includes(part), part + ' in ' + line);
   const words = ['준비 끝!', '12초']; assert.equal(beats.callWords(live, { callPrize: null }, words), words, 'an empty field: 4.0.0\'s words');
   assert.match(beats.callWords(live, { retryWaits: true, checkpoints: { wave: { retried: true } } }, words)[1], /제값/);
 });

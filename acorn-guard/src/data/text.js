@@ -437,10 +437,11 @@ export const HOWTO = [
 // it over HOWTO by title (`instead`) and add the rest behind.
 export const HOWTO6 = {
   instead: {
-    '초소 세우기·키우기': '빈 터 옆에 서서 초소 카드를 누르면 바로 지어져요. 네 번째 초소부터는 지을 때마다 새 초소 값이 올라요. 하나 더 지을지, 있는 걸 키울지 골라 봐요.',
+    '초소 세우기·키우기': '빈 터 옆에 서서 초소 카드를 누르면 바로 지어져요. 네 번째 초소부터는 지을 때마다 새 초소 값이 올라요. 같은 초소가 셋을 넘으면 그 초소는 키우는 값도 같이 올라서, 골고루 섞는 편이 이득이에요. 하나 더 지을지, 있는 걸 키울지 골라 봐요.',
     '갈래 고르기': `세 단계까지 키우면 갈래를 골라요. 첫 별은 아주 싸고, 별 ${AWAKEN.at[0]}개면 초소가 깨어나 새 힘을 써요. 별 ${AWAKEN.at[1]}개면 한 번 더 깨어나요. 7번째와 10번째는 둘 중 하나를 고르는 큰 별이에요.`,
   },
   more: [
+    { title: '부하 부르기', body: '마지막 대장은 혼자 남으면 부하를 더 불러요. 대장을 잡으면 그만 와요.', icon: 'boar' },
     { title: '먼지 떼', body: '개미와 들쥐는 흙먼지를 일으키며 굴러와요. 먼지 속에선 잘 안 맞아요. 길을 막거나 꿀단지, 샘물로 먼지를 걷어 내면 한꺼번에 쓸 수 있어요.', icon: 'ant' },
     { title: '길막', body: '길에 가만히 서면 작은 동물이 대장 앞에 쌓여요. 빙 둘러진 힘이 다하기 전에 비켜서면 모두 넘어지고 도토리도 두 배로 줘요. 너무 오래 버티면 떼에 밀려나고, 그 떼가 확 달려가요.', icon: 'move' },
     { title: '꿀범벅', body: '꿀단지로 20마리 넘게 덮으면 다음 꿀단지가 금방 돌아와요. 많이 덮을수록 더 빨라요. 대장 동물이 휘청일 때 맞히면 크게 아파해요.', icon: 'honey' },
@@ -537,6 +538,7 @@ export const LEADER6 = {
   roar: ['대장이 있는 무리는 더 빨라요', '대장부터 잡아요!'],
   stagger: ['대장이 비틀거려요! 지금 더 아파요', '체력이 4분의 1씩 줄 때마다 비틀거려요'],
   dazed: '비틀비틀!',
+  escort: ['대장이 부하를 불러요!', '대장을 잡으면 그만 와요'],
 };
 // 6.0.0 the loss screen (ui/loss.js): a leader's reason and the one tip.
 export const LOSS_TEXT = {
@@ -591,10 +593,9 @@ export const COMBINE_TEXT = {
 export const FEEL_TEXT = {
   ready: '준비 끝!',
   waits: full => full ? '팔면 제값 그대로' : '천천히 준비해요',
-  leader: '대장',
   swap: '이 초소를 바꿔 봐요',
-  dare: field => field + '마리 남기고 불러요',
-  prize: (secs, coins, pot, log) => [secs && secs + '초', '도토리 +' + coins, pot && '꿀단지 −' + pot + '초', log && '통나무 +' + log + '%'].filter(Boolean).join(' · '),
+  dare: coins => '지금 불러요 +' + coins,
+  prize: (field, secs, pot, log) => [field + '마리 남음', secs && secs + '초', pot && '꿀단지 −' + pot + '초', log && '통나무 +' + log + '%'].filter(Boolean).join(' · '),
   dared: '겹쳐 불렀어요!',
   paid: (coins, pot, log) => ['도토리 +' + coins, pot && '꿀단지 −' + pot + '초', log && '통나무 +' + log + '%'].filter(Boolean).join(' · '),
   waveOver: (n, bonus) => n + '웨이브는 다 막았어요 · 도토리 +' + bonus,

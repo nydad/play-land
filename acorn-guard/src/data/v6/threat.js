@@ -1,7 +1,7 @@
 // 6.0.0 how dangerous the animals are (G2 THREAT, G3). Owner: THREAT. Read only under s.run.v6. Multipliers on 4.0.0's TUNING by stage (the last entry
 // repeats), so the forecast, the minimap, the wave plan and the live wave all read the same numbers.
 export const THREAT = {
-  winter: { count: [1, 1, 1, 0.64, 0.95, 1], hp: [2.5, 1.95, 4.95, 6.2, 4.3], speed: [1], bossHp: [0.96, 0.45, 0.53, 3.1, 0.18], visitHp: [0.5, 0.3, 0.22, 0.16, 0.3] },
+  winter: { count: [1, 1, 1, 0.64, 0.95, 1], hp: [2.45, 1.85, 3.85, 4.9, 3.9], speed: [1], bossHp: [0.56, 0.33, 0.36, 2.2, 0.14], visitHp: [0.5, 0.3, 0.22, 0.16, 0.3] },
   spring: { count: [1, 1, 0.81, 0.75, 0.85, 1], hp: [2.55, 1.62, 2.72, 3.6, 3], speed: [1], bossHp: [0.68, 0.3, 0.58, 0.64, 1.15] },
   // The same by the wave's place in its stage (1..6): { count:[6], hp:[6], pace:[6] }, or null. Ordinary animals only (never a leader, a crowned pack or a horde).
   ramp: { winter: { count: [1, 1, 1, 1, 1, 1], hp: [1, 1.2, 1.45, 1.5, 1.6, 1.15], pace: [1, 1, 1, 1, 1, 1] }, spring: { count: [1, 1, 1, 1, 1, 1], hp: [1, 1.2, 1.35, 1.4, 1.5, 1.15], pace: [1, 1, 1, 1, 1, 1] } },
@@ -11,6 +11,15 @@ export const THREAT = {
   // The last `left` ordinary animals of a wave that has sent everybody, or whoever is still about `late` s after that, walk `pace` times as fast and no
   // shove takes them back (sim/horde.js tailPace). null: they stroll as 4.0.0's do.
   tail: { left: 6, pace: 2, late: 45 },
+  // 불러오기: a leader that still walks when its wave has sent everybody, with fewer than `under` animals left around it, calls for more every `every` s, `most` times
+  // at most: `calls` by the stage they start at, a small mass and a few that do not die with it. They come out of the other burrows, one after another.
+  escort: { every: 13, under: 22, most: 12, calls: [
+    [1, [['mouse', 14]]],
+    [3, [['ant', 16], ['weasel', 3]]],
+    [5, [['mouse', 18], ['hedgehog', 3]]],
+    [9, [['ant', 22], ['soldierAnt', 5]]],
+    [13, [['mouse', 24], ['weasel', 5], ['soldierAnt', 4]]],
+  ] },
   // What one ordinary animal's bite is worth here (stage 1 first, the last entry repeats): a leak should be felt often and cost little, so a wave half won is a
   // scratch and not the end, and the health above can be high enough that a careful board is never quite safe.
   bite: { winter: [0.9, 0.55, 0.65, 0.4, 0.43, 1], spring: [0.9, 0.6, 0.8, 0.48, 0.52, 1] },
@@ -21,7 +30,7 @@ export const THREAT = {
 // with a careful hand (tools/v6-gates.mjs --only=late): hands off must fall, and it is the animals of the stage that fell it, not its leader.
 const LATE = {
   winter: { hp: [2.02, 2.45, 2.78, 1.6, 1.63, 1.92, 1.36, 1.18, 1.38, 0.81, 1, 1.28, 1.38, 1.02, 1.25], bossHp: [0.14, 0.19] },
-  spring: { hp: [8, 6.4, 7.6, 4.6, 4, 3.6, 2.8, 2.95, 2.5, 3.2, 3.05], bossHp: [0.6, 0.7, 0.7, 0.5, 0.7] },
+  spring: { hp: [8, 6.4, 7.6, 4.6, 4, 3.6, 2.8, 2.95, 2.5, 3.2, 3.05], bossHp: [0.6, 0.7, 0.55, 0.5, 0.7, 0.7, 0.32, 0.6, 0.6, 0.3, 0.7] },
 };
 for (const [campaign, rows] of Object.entries(LATE)) for (const [key, list] of Object.entries(rows)) {
   const early = THREAT[campaign][key];

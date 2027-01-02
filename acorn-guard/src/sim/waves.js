@@ -25,7 +25,7 @@ import { digSpot } from './guests.js';
 import { forestAhead } from '../data/endless-forest.js';
 import { isSeat, lapLineup, seated, withMasters } from '../data/endless-leaders.js';
 import { STORY_ADAPT } from '../data/story-adapt.js';
-import { hordesStart, hordesReset, hordesTick, hordeSpawned } from './horde.js';
+import { escorts, hordesStart, hordesReset, hordesTick, hordeSpawned } from './horde.js';
 import { dustSchedule, dustReset } from './dust.js';
 import { handsReset } from './hands.js';
 import { combineReset } from './combine.js';
@@ -326,7 +326,7 @@ export function resetBurrows(c) {
 }
 export function chapter(c,initial,nextMod,nextChampions) {
   const s=c.s,ch=c.data.CHAPTERS[s.chapter-1],endless=s.mode==='endless';
-  const gift=initial?0:(ch.gift??0);
+  const gift=initial?0:Math.round((ch.gift??0)*(c.v6?.curve.giftSpread?.[0] ?? 1));
   if (!initial) {
     c.killWindow.length=0; c.lastMultiKillTick=null;
     s.stats.chapterStats=chapterStats(); addMoney(s, gift); s.barn.hp=s.barn.maxHp; s.barn.hitT=null;
@@ -577,6 +577,7 @@ export function spawner(c) {
   }
   const escortLimit=WAVE.fieldLimit-(c.reservedBosses??0);
   for (const row of w.running) {
+    if (c.v6 && s.bosses.length) escorts(c,row);
     if (row.reinforcements?.size && s.enemies.length<escortLimit) releaseReinforcements(c,row,occupied,escortLimit);
     if (!row.spawning) continue;
     if (row.hold) { if (s.phase==='chapterIntro') continue; row.hold=false; }

@@ -205,11 +205,13 @@ function volley(c,plot,family,b,bodies) {
   };
   if (family==='cannon') {
     const flight=first.distance/FLIGHT.speed[b.id==='mortar'?'mortar':'chestnut'];
+    const shell=c.v6?.match.shell;
+    let met=0;
     for (const e of bodies) if (!e.flying || b.airShare) {
       // Ballistic shells land where the front animal stood at launch.
       const at=sampleRoute(e.group.route,Math.min(e.group.route.length,e.group.digAt,e.group.route.length-e.left+flight*e.speed),{});
       const offset=Math.sqrt(dist2(at,first));
-      if (offset<=b.splash+e.size) deal(e,b.dmg);
+      if (offset<=b.splash+e.size) deal(e,shell && met++>=shell.full ? b.dmg*shell.rest : b.dmg);
       if (b.burst && e.hp>0) {
         const chance=shardChance(offset,b.burst.splash+e.size,b.splash);
         for (let i=0;i<b.burst.count;i++) deal(e,b.burst.dmg,chance);

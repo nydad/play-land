@@ -205,11 +205,11 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   let sheetH=0;
   // 6.0.0 the sheet opens as he walks past a tower in a fight and the row glides up: a thumb already on its way to the pot still gets the pot. A press that
   // starts within AIM ms of the move, where a button just was, is that button's (the sheet under it takes no press so soon either: tray.js SETTLE).
-  const AIM=600,moved={at:-1e9,spots:[],to:null};
+  const AIM=600,moved={spots:[],to:null};   // spots: [button, where it was, when it left]
   window.addEventListener('pointerdown',e=>{
     moved.to=null;
-    if(performance.now()-moved.at>AIM || game.inert || game.hidden || !v6Of(state())) return;
-    const spot=moved.spots.find(([b,r])=>!b.hidden && e.clientX>=r.left && e.clientX<=r.right && e.clientY>=r.top && e.clientY<=r.bottom);
+    if(game.inert || game.hidden || !v6Of(state())) return;
+    const now=performance.now(),spot=moved.spots.find(([b,r,at])=>now-at<=AIM && !b.hidden && e.clientX>=r.left && e.clientX<=r.right && e.clientY>=r.top && e.clientY<=r.bottom);
     if(spot && !e.target.closest?.('.ag-skills')) moved.to=spot[0];
   },true);
   window.addEventListener('click',e=>{
@@ -221,7 +221,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(game.hidden || game.inert || reduced.matches || !upright.matches) {change();return;}
     const buttons=[...skills.children].filter(b=>!b.hidden),from=buttons.map(b=>b.getBoundingClientRect());
     for(const b of buttons) b._agGlide?.cancel();
-    if(v6Of(state())) {moved.at=performance.now();moved.spots=buttons.map((b,i)=>[b,from[i]]);}
+    // (The sheet settles in two or three steps: every place a button has left counts until its own time is up.)
+    if(v6Of(state())) {const now=performance.now();moved.spots=[...moved.spots.filter(([,,at])=>now-at<=AIM),...buttons.map((b,i)=>[b,from[i],now])];}
     change();
     requestAnimationFrame(()=>{
       if(game.hidden || game.inert || reduced.matches) return;

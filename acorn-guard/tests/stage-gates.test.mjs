@@ -75,6 +75,8 @@ export const ALLOWED = [
   ['src/view/index.js', 'if (campaignOf(s) === \'spring\' && e.chapter === GEAR.feather.storyAfter) village.featherHeld = true;'],
   // SKILL_CHAPTER: stage (6.0.0 the early call fills the log's gauge)
   ['src/sim/feel.js', 'return { field, pot: seconds * call.pot * brave, log: s.chapter >= SKILL_CHAPTER.ult ? seconds * call.log * brave : 0,'],
+  // FEEL6.shop.from: stage (6.0.0 손보는 시간: the board's own seventh stage in either campaign, when its sites stand full)
+  ['src/sim/feel.js', 'const shopAt = (c, stage, mode) => { const S = row(c, \'shop\'); return S && mode === \'story\' && stage >= S.from ? S : null; };'],
   // SKILL_CHAPTER: stage (6.0.0 what the early call paid)
   ['src/ui/beats.js', 'hud.enqueue(FEEL_TEXT.dared, FEEL_TEXT.paid(number(e.coins), live.chapter >= SKILL_CHAPTER.honey && e.pot >= 1 ? Math.round(e.pot) : 0, Math.round(100 * e.log)), \'coin\', \'toast\', { duration: 2000, ttl: 1500 });'],
   // SKILL_CHAPTER: stage (6.0.0 what the early call would pay)

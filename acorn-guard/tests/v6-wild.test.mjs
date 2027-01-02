@@ -8,6 +8,7 @@ import { CAMPAIGNS } from '../src/data/campaigns.js';
 import { ENEMY_INTRO, ENEMY_COUNTERS } from '../src/data/text.js';
 import { TOWERS } from '../src/data/towers.js';
 import { V6, tablesOf } from '../src/data/v6/index.js';
+import { xpNext } from '../src/sim/perks.js';
 import { THINGS, WILD, wildOn } from '../src/data/v6/wild/index.js';
 import { WILD_SPECIES } from '../src/data/v6/wild/species.js';
 import { WILD_EFFECTS, WILD_LIMITS, wildHeard } from '../src/audio/wild/index.js';
@@ -66,6 +67,13 @@ test('6.0.0 새 것들: the places', () => {
     const n = list => list.groups.reduce((sum, g) => sum + g.count, 0);
     assert.ok(n(stage) <= n(before) * 1.12 + 8, `${name}: ${n(stage)} bodies, it had ${n(before)}`);
     assert.ok(stage.groups.filter(g => g.trick || ENEMIES[g.enemy].wild).every(g => 'NEWS'.includes(g.path)), name);
+  }
+});
+
+test('6.0.0 새 것들: the hero\'s levels cost what they cost without them', () => {
+  for (const campaign of ['winter', 'spring']) {
+    const prices = V => { const c = { data: { ...base(campaign), ...tablesOf(V, campaign, base(campaign)) } }; return Array.from({ length: 50 }, (_, i) => xpNext(c, i + 1)); };
+    assert.deepEqual(prices(ALL), prices(OFF), campaign);
   }
 });
 

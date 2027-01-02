@@ -133,8 +133,14 @@ const overs = new WeakMap(), laid = (v6, campaign) => { let row = overs.get(v6);
 export const tablesFor = (s, base) => { const v6 = v6Of(s); return v6 ? { ...base, ...tablesOf(v6, s.run.campaign === 'spring' ? 'spring' : 'winter', base) } : base; };
 // The line the new rules give the wave (1..) of a stage, '' when they leave 4.0.0's own.
 export const waveTipOf = (s, stage, wave) => { const v6 = v6Of(s); return v6 ? laid(v6, s.run.campaign === 'spring' ? 'spring' : 'winter')[stage]?.[wave]?.tip ?? '' : ''; };
+// wild: the waves as they were before the new things came. The prices of the hero's levels are written from these (sim/perks.js): a thing in stage 7 makes no level of stage 2 cheaper.
+const plain = new WeakMap();
+export const plainWaves = waves => plain.get(waves) ?? waves;
 export function tablesOf(v6, campaign, base) {
   let rows = made.get(v6);
   if (!rows) made.set(v6, rows = {});
-  return rows[campaign] ??= { WAVES: wavesOf(base.WAVES, v6, campaign), CHAPTERS: chaptersOf(base.CHAPTERS, v6, campaign), TUNING: tuningOf(base.TUNING, v6, campaign), PERKS: v6.cards };
+  if (rows[campaign]) return rows[campaign];
+  const WAVES = wavesOf(base.WAVES, v6, campaign);
+  if (v6.wild) plain.set(WAVES, wavesOf(base.WAVES, { ...v6, wild: null }, campaign));
+  return rows[campaign] = { WAVES, CHAPTERS: chaptersOf(base.CHAPTERS, v6, campaign), TUNING: tuningOf(base.TUNING, v6, campaign), PERKS: v6.cards };
 }

@@ -1,7 +1,7 @@
 // 6.0.0 판자 든 들쥐 떼 (package 떼; ANIMALS.md section 2). Sixty mice in ranks of two, each behind a board taller than itself: whatever comes from in front glances off. Run
 // round and push the last one, and they all go over, one after another. src/sim/wild/plank.js reads c.v6.wild.plank.
 export const PLANK = Object.freeze({
-  on: false,
+  on: true,
   count: 60, gap: 0.62, side: 0.5, open: 0.22,   // two abreast, each side m from the road's middle, gap m from pair to pair; open: the share of the road the dust lasts
   pace: 0.55,                     // (Careful steps: a board is heavy, and nobody sees much. He has time to go round them.)
   guard: 0.15, front: -0.35,      // a board's share of a hit from in front and from beside (front: the cosine from which it is not behind); venom and fire go round it

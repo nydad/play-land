@@ -1,7 +1,7 @@
 // 6.0.0 호박 멘 개미 떼 (package 떼; ANIMALS.md section 1). Sixteen ants carry a ball bigger than the hero; the crowd walks packed behind it. Make them drop it, run into
 // it, and it rolls back up the road through their own file. src/sim/wild/ball.js reads c.v6.wild.ball. Metres, seconds and shares of a body's full health.
 export const BALL = Object.freeze({
-  on: false,
+  on: true,
   // The horde: count bodies, the first `crew` of them carry, the rest walk `each` m apart, `behind` m after the ball. open: the share of the road the dust lasts.
   count: 90, crew: 16, each: 0.07, behind: 1.1, open: 0.3, r: 1.05,
   pace: 0.85, tired: 0.45,        // the ball's pace as a share of an ant's, with a full crew and with an empty one

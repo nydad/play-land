@@ -14,7 +14,8 @@ import * as V6fn from '../src/data/v6/index.js';
 import { chapterBrief } from '../src/ui/briefing.js';
 
 const DT = 1 / 60, { bigStars, giftSpread, lateStars } = V6.curve, [L, R] = [1.14, 1.06];
-const rich = (stage, seed = 3) => { const sim = practiceSim(stage, { seed, skill: 'good' }); sim.cmd({ type: 'skipIntro' }); sim.state.money = 1e9; sim.step(DT); sim.drainEvents(); return sim; };
+// (The practice board is bought with what the waves before pay, so it is pinned to 6.0.0's own waves: a new animal in them rolls other stars.)
+const rich = (stage, seed = 3) => { const sim = practiceSim(stage, { seed, skill: 'good', data: { V6: { ...V6, wild: undefined } } }); sim.cmd({ type: 'skipIntro' }); sim.state.money = 1e9; sim.step(DT); sim.drainEvents(); return sim; };
 // (He stands beside the tower for it: the sheet is open.)
 const star = (sim, t, choice = null) => { const s = sim.state, q = s.plots.find(p => p.id === t.plotId), dx = q.padX - q.x, dz = q.padZ - q.z, d = Math.hypot(dx, dz);
   Object.assign(s.hero, { x: q.x + dx / d * 1.5, z: q.z + dz / d * 1.5 }); sim.setMove(0, 0); for (let i = 0; i < 40 && s.hero.padPlotId !== q.id; i++) sim.step(DT);

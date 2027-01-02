@@ -11,7 +11,7 @@ import {ADMIN,CRATE,ENDLESS,LOGROLL,RALLY,SKILL_CHAPTER,WAVE} from '../data/cons
 import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,roleSpans,threatExamples} from './counters.js';
 import {ALL_CARDS,ownedCards,perkById,perkCopy} from './perk-effects.js';
 import {hasIcon} from './icons.js';
-import {retryGiftFor,tablesFor,V6,v6Of} from '../data/v6/index.js';
+import {introFor,retryGiftFor,tablesFor,V6,v6Of} from '../data/v6/index.js';
 import {wildOn} from '../data/v6/wild/index.js';
 import {feverNotice,feverFill} from './luck.js';
 import {lossRows,lossTip} from './loss.js';
@@ -737,7 +737,7 @@ export function makeScreens(overlay, game, api) {
     }
     const tip=(id,text)=>{const n=el('p','ag-brief-tip');n.append(art(id),text);part(n);return n;};
     // 3.4.0 자라는 끝없는 숲: the endless forest is no longer one map with every road open; it grows and its burrows move, and the first tip says when.
-    body.append(el('p','',endless?ENDLESS_INTRO:spring?ch.intro:STORY.chapters[s.chapter-1].intro),parts);
+    body.append(el('p','',endless?ENDLESS_INTRO:introFor(s,spring?ch.intro:STORY.chapters[s.chapter-1].intro)),parts);
     // 3.9.0 솔숲: a later act's start card (SPRING_TEXT.act2, .act3 …) leads its first stage's briefing, once on this device (act 1's closes the
     // story cards). Storage blocked: never shown, as the story cards.
     // 4.0.0 봄 잔치: the last stage's card (SPRING_TEXT.final16) the same way, once.

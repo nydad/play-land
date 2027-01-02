@@ -34,7 +34,7 @@ import {BARS} from '../data/bars.js';
 import {slotOnStage} from '../data/spring/layout.js';
 import {leavesGear} from '../data/bars.js';
 import {v6Of,waveTipOf} from '../data/v6/index.js';
-import {hordeName,wildSays} from './wild.js';
+import {hordeName,leaderRule,wildHush,wildSays} from './wild.js';
 import {spentSoon} from '../view/danger.js';
 import {HORDE_TEXT,LEADER6,MOUSE6} from '../data/text.js';
 // dust
@@ -753,14 +753,16 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
           bossHud.start(e.id);clock.lap('boss');clock.force('hud');
           // v3.2.0 대장의 함성: said the first time a leader comes in a run (surprisesSaid is cleared with the run, and not saved).
           // 6.0.0 a new run's first leader says how it bites (by the health it has left); the roar waits for the second.
-          if(six && told(surprisesSaid,'bossBite')) enqueue(LEADER6.bite[0],LEADER6.bite[1],id,'boss',{duration:3400,ttl:12000});
+          // (A leader of the new things says its own rule as it uses it.)
+          if(leaderRule(id)) {} else if(six && told(surprisesSaid,'bossBite')) enqueue(LEADER6.bite[0],LEADER6.bite[1],id,'boss',{duration:3400,ttl:12000});
           else if(told(surprisesSaid,'roar')) enqueue(six ? LEADER6.roar[0] : LEADER_RULES.roarToast,six ? LEADER6.roar[1] : '',id,'boss',{duration:2800,ttl:9000});
           // 4.0.0 풍차 언덕: the 큰뿔 사슴's visit (stage 14: its row's `visit`) says it goes home at its first break, once a run.
           if(id==='stag' && live.mode==='story' && rulesOf(live).data.CHAPTERS[live.chapter-1]?.visit && told(surprisesSaid,'stagVisit')) bossToast(...STAG_TEXT.visit,id);
         } else if(e.ability==='brace') {
           // v3.2.0 마지막 질주: said the first time a leader braces in a run; the bar and the dash's marks say it every time.
           // 3.6.0: its fall takes the line (said again at the next brace when it was dropped unseen: the kill case).
-          if(told(surprisesSaid,'lastStand')) enqueue(LEADER_RULES.standToast(live.chapter),'',id,'boss',{duration:2800,ttl:8000,leader:id,once:'lastStand'});
+          // (A leader of the new things may be off its road, hunting: its own rule is on its card.)
+          if(!leaderRule(id) && told(surprisesSaid,'lastStand')) enqueue(LEADER_RULES.standToast(live.chapter),'',id,'boss',{duration:2800,ttl:8000,leader:id,once:'lastStand'});
         } else if((e.ability==='roar' || e.ability==='acid' || e.ability==='thorns') && stunBoss(id) && firstTime(e.id,'roar')) {
           // v2.1: the crow king's screech and the king beetle's shock stop the towers near them. v3.1.2: so does the bear's roar. v3.1.7: the ant king's acid and the hedgehog king's thorns.
           bossToast(...stunLine(id,live.chapter),id);
@@ -1333,7 +1335,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   let near=null;
   function update(live,dt,sceneChanged=true,danger=null) {
     near=danger;
-    flag(game,'ag-sweeping',!!danger?.sweep);
+    flag(game,'ag-sweeping',!!danger?.sweep || wildHush(live));
     step(live,dt,sceneChanged);
     relate();
   }

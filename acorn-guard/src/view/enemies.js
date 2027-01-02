@@ -517,6 +517,7 @@ export class Enemies {
   }
   // Amber while honey holds an enemy: the sim's own timer if it reports one, else being in a pool.
   honeyed(e) {
+    if (e.trick === 'perch') return false;   // (wild: in the tree, over the honey)
     const own = e.honey ?? e.honeyT ?? e.sticky;
     if (typeof own === 'number') return own > 0;
     if (typeof own === 'boolean') return own;
@@ -698,7 +699,9 @@ export class Enemies {
       else if (blink < 0.25) shimmer = 0.55 * (1 - blink / 0.25);
     }
     const burning = this.burning(e);
-    this.batches.sync(rec, sticky ? 0xffc56a : burning ? 0xffb066 : 0xffffff, Math.max(0, 1 - hitAge / FEEL.flash, shimmer) * this.feel.flash);
+    // (wild: a tiger under twenty towers was a white shape through its very tell: it keeps its stripes, and while it crouches and leaps nothing flashes.)
+    const hurt = Math.max(0, 1 - hitAge / FEEL.flash) * (e.type !== 'tiger' ? 1 : e.trick === 'crouch' || e.trick === 'leap' ? 0 : 0.3);
+    this.batches.sync(rec, sticky ? 0xffc56a : burning ? 0xffb066 : 0xffffff, Math.max(hurt, shimmer) * this.feel.flash);
     // 3.8.0 a diving 수달 대장 leaves no molehill: drops rise where it swims (view/zones.js drew the stretch before it went under).
     if (e.diving) { if (dt > 0 && Math.random() < 0.3) this.fx.burst('drop', x, ground + 0.1, z, 1, EXIT.water, 0.7); }
     else if (e.hidden) this.body(this.model('mound'), place(e.x, ground, e.z, 2.3, 1.4, 2.3, e.yaw));

@@ -69,6 +69,11 @@ function tuningOf(base, v6, campaign) {
 // wild: the leaders' seats a stage gives to another (data/v6/wild/places.js `seat`, { boar: 'tiger' }): { stage: seat }, only those whose new leader is on.
 const seatsOf = (v6, campaign) => Object.fromEntries(Object.entries(v6.wild?.places?.[campaign] ?? {})
   .filter(([, row]) => row.seat && Object.values(row.seat).every(id => wildOn(v6, ENEMIES[id].wild))).map(([stage, row]) => [stage, row.seat]));
+// A stage's story line names the leaders who really come (the briefing).
+export function introFor(s, text) {
+  const v6 = v6Of(s), seat = v6 && seatsOf(v6, s.run.campaign === 'spring' ? 'spring' : 'winter')[s.chapter];
+  return Object.entries(seat ?? {}).reduce((line, [was, now]) => line.replaceAll(ENEMIES[was].name, ENEMIES[now].name), text);
+}
 function chaptersOf(base, v6, campaign) {
   const gift = v6.curve.gift[campaign], start = v6.curve.startMoney[campaign], seats = seatsOf(v6, campaign);
   if (start === 1 && gift.every(k => k === 1) && !Object.keys(seats).length) return base;
@@ -104,10 +109,21 @@ export function overlayOf(v6, campaign) {
   }
   return next;
 }
+// wild: a leader in another's seat that wants a crowd round it (`seat.before` of its thing's table, the tiger): the wave's own mass of small ones takes its road, unless one walks there
+// already, and it comes in so many seconds ahead of them. Nobody is added.
+function company(v6, groups, ids) {
+  let list = groups;
+  for (const id of ids) {
+    const before = v6.wild[ENEMIES[id].wild]?.seat?.before, lead = list.find(g => g.enemy === id), small = g => g.horde && (g.enemy === 'ant' || g.enemy === 'mouse');
+    const mass = before === undefined ? null : list.find(g => small(g) && g.path === lead.path) ?? list.find(small);
+    if (mass) list = list.map(g => g === lead ? { ...g, delay: Math.max(0, mass.delay - before) } : g.horde && g.path === mass.path && Math.abs(g.delay - mass.delay) < 2 ? { ...g, path: lead.path } : g);
+  }
+  return list;
+}
 function wavesOf(base, v6, campaign) {
   const over = overlayOf(v6, campaign), ramp = v6.threat.ramp[campaign], seats = seatsOf(v6, campaign);
   if (!ramp && !Object.keys(over).length && !Object.keys(seats).length) return base;
-  const sit = (wave, seat) => seat && wave.groups.some(g => seat[g.enemy]) ? { ...wave, groups: wave.groups.map(g => seat[g.enemy] ? { ...g, enemy: seat[g.enemy] } : g) } : wave;
+  const sit = (wave, seat) => seat && wave.groups.some(g => seat[g.enemy]) ? { ...wave, groups: company(v6, wave.groups.map(g => seat[g.enemy] ? { ...g, enemy: seat[g.enemy] } : g), Object.values(seat)) } : wave;
   return base.map((stage, i) => stage.map((wave, local) => sit(waveOf(wave, over[i + 1]?.[local + 1], ramp, local), seats[i + 1])));
 }
 // The data a flagged run plays (createSim lays a test's injected `data` over it). Made once per rule set and campaign: waves are known by identity.
@@ -117,8 +133,14 @@ const overs = new WeakMap(), laid = (v6, campaign) => { let row = overs.get(v6);
 export const tablesFor = (s, base) => { const v6 = v6Of(s); return v6 ? { ...base, ...tablesOf(v6, s.run.campaign === 'spring' ? 'spring' : 'winter', base) } : base; };
 // The line the new rules give the wave (1..) of a stage, '' when they leave 4.0.0's own.
 export const waveTipOf = (s, stage, wave) => { const v6 = v6Of(s); return v6 ? laid(v6, s.run.campaign === 'spring' ? 'spring' : 'winter')[stage]?.[wave]?.tip ?? '' : ''; };
+// wild: the waves as they were before the new things came. The prices of the hero's levels are written from these (sim/perks.js): a thing in stage 7 makes no level of stage 2 cheaper.
+const plain = new WeakMap();
+export const plainWaves = waves => plain.get(waves) ?? waves;
 export function tablesOf(v6, campaign, base) {
   let rows = made.get(v6);
   if (!rows) made.set(v6, rows = {});
-  return rows[campaign] ??= { WAVES: wavesOf(base.WAVES, v6, campaign), CHAPTERS: chaptersOf(base.CHAPTERS, v6, campaign), TUNING: tuningOf(base.TUNING, v6, campaign), PERKS: v6.cards };
+  if (rows[campaign]) return rows[campaign];
+  const WAVES = wavesOf(base.WAVES, v6, campaign);
+  if (v6.wild) plain.set(WAVES, wavesOf(base.WAVES, { ...v6, wild: null }, campaign));
+  return rows[campaign] = { WAVES, CHAPTERS: chaptersOf(base.CHAPTERS, v6, campaign), TUNING: tuningOf(base.TUNING, v6, campaign), PERKS: v6.cards };
 }

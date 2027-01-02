@@ -2,6 +2,7 @@ import { HERO, HONEY, COIN, STATUS, PERK_RULE as R, SKILL_CHAPTER, SLOT, SUPPLY,
 import { ENDLESS_PAY } from '../data/endless-pay.js';
 import { ENEMIES, TRANSFORMS } from '../data/enemies.js';
 import { TOWER_ORDER } from '../data/towers.js';
+import { plainWaves } from '../data/v6/index.js';
 import { newId, addMoney, bump, clamp, random, mix } from './world.js';
 import { groupCount, firstGlobal } from './waves.js';
 import { supplyStage } from '../data/late.js';
@@ -30,8 +31,8 @@ export function perkCatalog(cards) {
   if (!catalog.has(BAG.id)) catalog.set(BAG.id,BAG);
   return catalog;
 }
-function authoredXp(c,includeBonus=true) {
-  return c.data.WAVES.map((stage,i)=>stage.map(w=>w.groups.reduce((sum,g)=>{
+function authoredXp(c,includeBonus=true,all=c.data.WAVES) {
+  return all.map((stage,i)=>stage.map(w=>w.groups.reduce((sum,g)=>{
     if (g.bonusXp && !includeBonus) return sum;
     const enemy=ENEMIES[g.enemy];
     const children=TRANSFORMS[g.enemy] ? enemy.ability.children*ENEMIES[TRANSFORMS[g.enemy]].xp : 0;
@@ -44,7 +45,7 @@ const NO_PINS=Object.freeze([]);
 // change no price after them either. They carry the opening adjustment, so it is not made again.
 function evolutionPrices(c, stages, growth, pins=NO_PINS) {
   // Bonus arrivals pay kill XP without raising earlier stages' evolution thresholds.
-  const waves=authoredXp(c,false);
+  const waves=authoredXp(c,false,plainWaves(c.data.WAVES));
   const prices=[];
   let earned=0, spent=0;
   for (let stage=1;stage<=stages.at(-1);stage++) {

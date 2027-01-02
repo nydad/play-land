@@ -8,6 +8,7 @@ import { CAMPAIGNS } from '../src/data/campaigns.js';
 import { ENEMY_INTRO, ENEMY_COUNTERS } from '../src/data/text.js';
 import { TOWERS } from '../src/data/towers.js';
 import { V6, tablesOf } from '../src/data/v6/index.js';
+import { xpNext } from '../src/sim/perks.js';
 import { THINGS, WILD, wildOn } from '../src/data/v6/wild/index.js';
 import { WILD_SPECIES } from '../src/data/v6/wild/species.js';
 import { WILD_EFFECTS, WILD_LIMITS, wildHeard } from '../src/audio/wild/index.js';
@@ -74,6 +75,13 @@ test('6.0.0 새 것들: the places', () => {
   }
 });
 
+test('6.0.0 새 것들: the hero\'s levels cost what they cost without them', () => {
+  for (const campaign of ['winter', 'spring']) {
+    const prices = V => { const c = { data: { ...base(campaign), ...tablesOf(V, campaign, base(campaign)) } }; return Array.from({ length: 50 }, (_, i) => xpNext(c, i + 1)); };
+    assert.deepEqual(prices(ALL), prices(OFF), campaign);
+  }
+});
+
 test('6.0.0 새 것들: every thing plays its first place, twice the same, and leaves nothing behind', () => {
   for (const key of THINGS) {
     const at = PLACED.find(r => r.needs.length === 1 && r.needs[0] === key);
@@ -100,7 +108,7 @@ test('6.0.0 새 것들: every thing plays its first place, twice the same, and l
 test('6.0.0 새 것들: words, shapes and sounds are there and small', () => {
   for (const key of THINGS) {
     const text = WILD[key].text, lines = [];
-    (function walk(o) { for (const [k, v] of Object.entries(o)) if (k === 'kind') continue; else if (typeof v === 'string') lines.push(v); else if (v && typeof v === 'object') walk(v); })({ ...text, says: Object.values(text.says ?? {}).map(l => l.slice(0, 2)), icon: undefined });
+    (function walk(o) { for (const [k, v] of Object.entries(o)) if (k === 'kind') continue; else if (typeof v === 'string') lines.push(v); else if (v && typeof v === 'object') walk(v); })({ ...text, says: Object.values(text.says ?? {}).flatMap(l => Array.isArray(l[0]) ? l : [l]).map(l => l.slice(0, 2)), icon: undefined });
     for (const line of lines) { assert.ok(line.length <= 48, line); assert.doesNotMatch(line, /[A-Za-z]|습니다|십시오/, line); }
     assert.ok(text.icon && Object.keys(text.says).length, key + ' says something once');
     assert.equal(typeof WILD[key].on, 'boolean');

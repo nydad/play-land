@@ -80,7 +80,7 @@ export function wildStart(c, index, local) {
   // (A wave whose own row waits for a thing that is off is the wave it was: no place of it is laid either.)
   const plays = !stage[local + 1]?.needs?.some(key => !wildOn(c.v6, key));
   list.forEach((row, i) => {
-    if (!wildOn(c.v6, row.thing) || !HOOKS[row.thing].spot) return;
+    if (!wildOn(c.v6, row.thing) || !HOOKS[row.thing].spot || row.needs?.some(key => !wildOn(c.v6, key))) return;
     const live = c.s.wild?.[row.thing], lays = plays && (!row.waves || row.waves.includes(local + 1));
     if (live) { const at = live.findIndex(o => o.spot === i); if (at >= 0 && (lays || !HOOKS[row.thing].stays?.(c, live[at], index))) live.splice(at, 1); }
     if (lays) HOOKS[row.thing].spot(c, { ...row, spot: i, pathId: roadOf(c, row.path) }, index);

@@ -691,7 +691,7 @@ export function moveEnemies(c) {
       nominal=dustPace(c,e,m,route,nominal);
       if (m.held) nominal=holdPace(c,e,m,nominal);
       if (m.wild!==undefined) nominal=wildPace(c,e,m,route,nominal);   // wild
-      m.firm=tail>1 && !e.boss && !e.slick;   // 꼬리 뛰기: twice the pace, and no shove takes it back
+      m.firm=(tail>1 || m.w?.firm===true) && !e.boss && !e.slick;   // 꼬리 뛰기: twice the pace, and no shove takes it back (nor one of a file of boards, sim/wild/plank.js)
       if (e.boss) nominal=bossTires(c,e,m,route,nominal); else if (m.firm) nominal*=tail;
     }
     if (!e.frozen && !e.stunned) {

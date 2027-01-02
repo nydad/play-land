@@ -121,6 +121,15 @@ test('판자 든 들쥐 떼: they come out of one cloud closed up, and from the 
   until(two.sim, 0.3, () => false, away); assert.equal(two.r.ready, false);
 });
 
+test('판자 든 들쥐 떼: shoulder to shoulder: what shoves single animals back takes nobody out of the file, and the towers of a real board do not tear it', () => {
+  const at = stageFor('plank', { stage: 2, add: [LAY.planks('N', 1.5)] }), { sim, s } = at, away = () => Object.assign(s.hero, { x: 30, z: 30 }), knocked = [];
+  assert.ok(s.towers.length >= 2, 'somebody shoots');
+  until(sim, 40, () => s.wild?.plank?.[0]?.ready, away);
+  let n = 0, whole = 0;
+  for (const e of until(sim, 6, () => false, () => { away(); n++; whole += s.wild.plank[0]?.ready ? 1 : 0; })) if (e.type === 'knock' && s.enemies.find(b => b.id === e.id)?.trick === 'plank') knocked.push(e);
+  assert.deepEqual(knocked, []); assert.ok(whole > 0.9 * n, `${whole} of ${n}`);
+});
+
 test('판자 든 들쥐 떼: off, a run knows nothing of them', () => {
   const { sim, s } = stageFor('plank', { rule: { on: false }, quiet: false });
   until(sim, 12);

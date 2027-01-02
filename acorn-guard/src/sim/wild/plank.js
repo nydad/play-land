@@ -64,7 +64,7 @@ function topple(c, g, list) {
     f.next += Math.max(1, T(Math.max(R.step.least, R.step.first - R.step.less * f.n)));
     if (f.dir > 0) {
       // His board goes, he lies on it, and everybody behind him has hit him in the back.
-      w.bare = true; w.open = c.tick + T(R.down); e.trick = 'bare';
+      w.bare = true; w.firm = false; w.open = c.tick + T(R.down); e.trick = 'bare';
       pays(c, m, R.down);
       blow(c, e, Math.min(R.chain.most, R.chain.base + R.chain.more * f.n) / R.open2, e.x - Math.sin(e.yaw), e.z - Math.cos(e.yaw));
       if (e.hp > 0) down(c, e, m, R.down); else f.felled++;
@@ -80,7 +80,8 @@ export const plank = {
       rows(c, 'plank').push(row);
       g = own(c, 'plank')[h.id] = { row, h, route: m.route, list: [], d: 0, pace: 1.4, fall: null, brace: 0, told: -99 };
     }
-    m.w = { g, rank: g.list.push(e) - 1, bare: false, brace: 0, open: 0, fell: null };
+    // (firm: shoulder to shoulder, no shove takes one of them out of the file. enemies.js m.firm)
+    m.w = { g, rank: g.list.push(e) - 1, firm: true, bare: false, brace: 0, open: 0, fell: null };
     e.trick = 'plank';
   },
   tick(c) {

@@ -125,8 +125,8 @@ export function deaths(c) {
     if (c.v6 && e.gnaw!==undefined) doorSaved(c,e,m);
     if (tier) c.emit('jackpot',{x:e.x,z:e.z,amount,tier});
     if (e.type==='toad') c.emit('jackpot',{x:e.x,z:e.z,amount,tier:'toad'});
-    killFever(c,piece);
-    if (c.ruled) ruleKill(c,e,m);   // 6.0.0 the rule cards (sim/rulecards.js)
+    if (!m.routed) killFever(c,piece);   // (6.0.0 routed: the last leader took it with him, sim/finale.js)
+    if (c.ruled && !m.routed) ruleKill(c,e,m);   // 6.0.0 the rule cards (sim/rulecards.js)
     count++; x+=e.x; z+=e.z;
     if (TRANSFORMS[e.type]) {
       spawn(c,TRANSFORMS[e.type],e.pathId,e.wave,false,e.d,m.lateral,'transform',e.id);
@@ -147,7 +147,7 @@ export function deaths(c) {
         poison(c,other,R.plagueStacks*c.special.plague,pool.dps,pool.max,pool.shred,pool.owner,pool.melt,STATUS.poisonTime);
       }
     }
-    if (c.special.chainPop && random(c)<Math.min(1,R.popChance*c.special.chainPop)*piece) {
+    if (c.special.chainPop && !m.routed && random(c)<Math.min(1,R.popChance*c.special.chainPop)*piece) {
       const p=payload(c,m.lastTower??(m.lastBy==='hero'?'hero':null),null,null,R.popDmg*waveHp(c,e.wave)*waveAdapt(c,e.wave),'blast',true,'pop');
       p.splash=R.popR; areaHit(c,e.x,e.z,p,'pop',true);
     }
@@ -248,7 +248,7 @@ export function leaks(c) {
   for (const e of s.enemies) {
     if (e.hp<=0) continue;
     // 3.6.0 a slick golden toad's walk ends where it turns home (sim/enemies.js spawn, m.home), before the trunk to the barn.
-    if (!fatalBoss && (s.barn.hp>0 || e.type==='bear') && e.d>=(e.slick ? c.mob.get(e).home : c.paths.get(e.pathId).length)) {
+    if (!c.finale && !fatalBoss && (s.barn.hp>0 || e.type==='bear') && e.d>=(e.slick ? c.mob.get(e).home : c.paths.get(e.pathId).length)) {
       const mob=c.mob.get(e);
       if (c.v6 && doorHolds(c,e,mob)) { s.enemies[keep++]=e; continue; }   // 6.0.0 문 앞 3초: it gnaws first (sim/hands.js)
       removeEnemy(c,e);

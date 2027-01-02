@@ -539,6 +539,9 @@ export const LEADER6 = {
   stagger: ['대장이 비틀! 지금 때려요', '체력이 4분의 1씩 줄 때마다 비틀거려요'],
   dazed: '비틀비틀!',
   escort: ['대장이 부하를 불러요!', '대장을 잡으면 그만 와요'],
+  // 와르르 마무리 (sim/finale.js): he calls his crowd; the first time the field goes with him.
+  call: ['대장이 떼를 불러요!', '대장을 쓰러뜨리면 모두 와르르 넘어져요'],
+  fall: ['대장이 쓰러지니 모두 와르르!', '굴에 남은 동물은 집으로 돌아갔어요'],
   rout: ['대장이 쓰러졌어요!', '놀란 동물들이 넘어졌어요 · 지금 쓸어요'],
 };
 // 6.0.0 the late stages' six shapes (data/v6/waves.js SHAPE), one line on the stage's card.

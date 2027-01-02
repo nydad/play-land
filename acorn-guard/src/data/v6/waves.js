@@ -5,11 +5,13 @@
 //   split:   { species: road, ... } the wave's ordinary files of that species all leave this burrow, marked twin (two threats, two roads, one moment)
 //   count, hp, pace: multipliers on this wave's ordinary groups (on top of THREAT.ramp)
 //   air: one more health multiplier, on this wave's ordinary flyers only
+//   lead:    the wave's last leader (and only he) leaves his burrow so many seconds into it
 //   tip, crunch:     replace the wave's notice line / its set-piece mark }
 // A group: { enemy, path, count, interval, delay, elite?, hpScale?, pace? }. path: 1부 a road (N E W S), 2부 an opening slot (N E W S too: the deal turns it).
 // A group made with horde() is a mass: its count, interval and delay are literal (seconds after the wave starts; the stage's count and tempo do
 // not touch it), it teaches XP without raising the hero's prices, the spawner warns HORDE.warn s ahead (event hordeWarn) and s.hordes follows it.
 // Groups marked twin:true are ordinary groups of a two-road wave; the mark only reaches the forecast (preview row `twin`).
+import { THREAT } from './threat.js';
 export const HORDE = {
   warn: 6.5,          // seconds of notice before the first body (time to walk to that road; the hush begins 4 s before it)
   sweepShare: 0.9,    // the share of a horde that must fall (not leak) for 'hordeSwept' to say clean:true
@@ -158,6 +160,7 @@ function late(stage, step, shape, last) {
   const k = shaper(stage, step), { small, big } = k;
   // The finale is a wall already (every site stands by stage 7): a little lower, so the hordes before it are the stage's heart.
   const end = { hp: 0.88, add: last ? [...small('ant', 3, 20, 0.6), big('weasel', 1, 42, 0.7), ...small('mouse', 2, 64, 0.8)] : small(step ? 'ant' : 'mouse', 3, 22, 0.6) };
+  if (last) end.lead = THREAT.finale.lead;
   return { ...SHAPES[shape](k, stage), 6: end };
 }
 // The shape of every late stage, from stage 6 on.

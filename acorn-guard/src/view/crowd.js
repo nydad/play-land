@@ -20,6 +20,7 @@ export class CrowdFx {
     this.acorns = [];
     this.freeAcorns = [];
     this.near = { on: false };
+    this.final = null;   // 6.0.0 the stage's last leader took the field with him (view/finale-fx.js): { x, y, z, n } while his count runs
     this.first = { x: 0, z: 0, t: -1, n: 0 };   // the first fall of a frame: the chain runs out from it
     this.blow = { from: null, many: false };    // what threw the last body (view/enemies.js kill)
     this.source = { x: 0, z: 0, r: 0 };
@@ -78,6 +79,8 @@ export class CrowdFx {
       if (!blast && from.n > 3) { src.x = from.x; src.z = from.z; src.r = 2.6; blow.from = src; }
     }
     if (blast) { src.x = blast.x; src.z = blast.z; src.r = blast.r; blow.from = src; }
+    // (The ring that runs out from a fallen leader is the blast: they go over outwards, each as it gets there.)
+    if (this.final) { this.final.n++; src.x = this.final.x; src.z = this.final.z; src.r = 60; blow.from = src; blow.many = true; return this.calm ? 0 : 0.07 * rand(); }
     if (this.calm || from.n === 1) return 0;
     return Math.min(CROWD_FX.most, CROWD_FX.ripple * Math.hypot(x - from.x, z - from.z) * (0.7 + 0.6 * rand()));
   }
@@ -144,6 +147,7 @@ export class CrowdFx {
   }
   // The sim's own count passed a tier (event `sweep`): the field rings, the camera leans in, acorns fly.
   sweep(e, hero) {
+    if (this.final) return;
     const k = Math.min(3, e.tier) - 1, y = this.ground(e.x, e.z), fx = this.fx;
     fx.ring(e.x, e.z, 3.4 + 1.5 * k, GOLD, 0.6, 0.8, y + 0.08);
     fx.ring(e.x, e.z, 2.1 + k, CREAM, 0.42, 0.7, y + 0.082);
@@ -153,7 +157,7 @@ export class CrowdFx {
   }
   // A horde is gone. Swept clean: the best moment of a wave. Otherwise only its dust settles.
   swept(e, hero) {
-    if (!e.clean || e.count < 20) return;
+    if (!e.clean || e.count < 20 || this.final) return;
     const y = this.ground(e.x, e.z), fx = this.fx;
     for (let i = 0; i < 3; i++) fx.ring(e.x, e.z, 3 + 1.9 * i, i % 2 ? CREAM : GOLD, 0.5 + 0.16 * i, 0.8, y + 0.08 + 0.002 * i);
     fx.burst('confetti', e.x, y + 1.2, e.z, 20, 0xffc368, 3.4, true);
@@ -218,7 +222,7 @@ export class CrowdFx {
     this.hero = s.hero ?? null;
     // Many went in one frame: the blast's front runs out over the grass ahead of the thrown bodies.
     const first = this.first;
-    if (first.n >= CROWD_FX.burst && s.run?.v6) {
+    if (first.n >= CROWD_FX.burst && s.run?.v6 && !this.final) {
       const k = Math.min(1, first.n / 40), y = this.ground(first.x, first.z);
       fx.transient('wave', first.x, y + 0.086, first.z, 4.2 + 3.4 * k, 0xffedc0, FEEL.blastRingTime, 0.74);
       fx.ring(first.x, first.z, 3 + 2.6 * k, CREAM, 0.42, 0.84, y + 0.085);
@@ -286,12 +290,18 @@ export class CrowdFx {
   // The falls of the last window, as the sim counts a sweep: the number climbs to the window's fullest and stays there, never down.
   count(s) {
     while (this.falls.length && this.t - this.falls[0].t > CROWD_FX.window) { const r = this.falls.shift(); this.n -= r.n; this.free.push(r); }
-    if (this.n > this.peak && this.n >= (s.mode === 'endless' ? CROWD_FX.endless : CROWD_FX.show) && !this.spent) {
+    if (!this.final && this.n > this.peak && this.n >= (s.mode === 'endless' ? CROWD_FX.endless : CROWD_FX.show) && !this.spent) {
       this.peak = this.n; this.lastRise = this.t; this.word = Math.max(this.word, this.n);
       const p = this.spots[(this.spotAt + this.spots.length - 1) % this.spots.length];
       this.tier = 0;
       for (const at of CROWD_FX.tiers) if (this.peak >= at) this.tier++;
       this.numbers.sweepAt(this.peak, this.tier, p.x, this.ground(p.x, p.z) + 1.6, p.z);
+    }
+    const f = this.final;
+    if (f) {
+      if (f.n > 0 && f.n !== this.peak) { this.peak = f.n; this.tier = f.n >= 20 ? 3 : f.n >= 8 ? 2 : 1; this.word = Math.max(this.word, f.n); this.numbers.sweepAt(f.n, this.tier, f.x, f.y + 2.4, f.z, '와르르!'); }
+      this.lastRise = this.t; this.spent = true;
+      return;
     }
     // (The sim's clock stands still at the victory: the last count lets go there, and the party has the picture.)
     if (this.peak && (this.t - this.lastRise > CROWD_FX.hold || s.phase === 'victory')) { this.numbers.sweepEnd(); this.word = 0; this.peak = 0; this.tier = 0; this.spent = true; this.low = this.n; }

@@ -25,12 +25,22 @@ export function dustSchedule(c, groups, schedule, local, mod = null, lane = null
     slot.at = end + (slot.at - (g.delay - rule.hush));
   }
 }
+// The health of everything ordinary in a wave.
+function ordinary(c, groups, index, mod, lane) {
+  let wave = 0;
+  for (const g of groups) if (!g.horde && !g.visitor && ENEMIES[g.enemy] && !ENEMIES[g.enemy].boss)
+    wave += platedWeight(g, groupCount(c, g, mod, c.s.chapter, lane)) * enemyHp(c, g.enemy, g.path, index, g.elite, mod, g.hpScale);
+  return wave;
+}
+// finale.js: how many times its own health each of `count` bodies called out in the middle of wave `index` has, so that all of them are `share` of it.
+export const crowdScale = (c, groups, index, type, path, count, share) => {
+  const mod = c.waveById.get(index)?.mod ?? null;
+  return Math.max(1, share * ordinary(c, groups, index, mod, c.s.wave.surge) / (count * enemyHp(c, type, path, index, false, mod, 1)));
+};
 function weigh(c, w, groups, schedule, rows, index, mod, lane) {
   const stage = c.s.chapter;
   if (!w || stage < w.from) return;
-  let wave = 0;
-  for (const g of groups) if (!g.horde && !g.visitor && ENEMIES[g.enemy] && !ENEMIES[g.enemy].boss)
-    wave += platedWeight(g, groupCount(c, g, mod, stage, lane)) * enemyHp(c, g.enemy, g.path, index, g.elite, mod, g.hpScale);
+  const wave = ordinary(c, groups, index, mod, lane);
   if (!(wave > 0)) return;
   const heavy = rows.filter(g => !small(w, g.enemy)).length;
   for (const g of rows) {

@@ -23,7 +23,7 @@ function dropGift(c) { c.gift = null; if (c.s.sweepGift) delete c.s.sweepGift; }
 // May the field stop for a card now? No leader alive, nobody held, no horde coming or out, nobody near the door, no log thrown or rolling.
 function calm(c, G) {
   const s = c.s;
-  if (holding(c) || s.logs.length || s.hero.casting || c.cast) return false;
+  if (c.finale || holding(c) || s.logs.length || s.hero.casting || c.cast) return false;
   if (s.hordes?.some(h => h.state === 'warned' || h.state === 'out')) return false;
   for (const e of s.enemies) if (e.hp > 0 && !e.decoy && (e.boss || c.paths.get(e.pathId).length - e.d < G.door)) return false;
   return true;

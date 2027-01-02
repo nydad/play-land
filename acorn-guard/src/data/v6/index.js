@@ -73,6 +73,10 @@ function waveOf(wave, over, ramp, local) {
   const lane = g => over?.split?.[g.enemy] && ordinary(g) && !g.escort ? { ...g, path: over.split[g.enemy], twin: true } : g;
   const groups = (plain ? base : base.map(g => !ordinary(g) ? g : { ...g, ...(count !== 1 && { count: Math.max(1, Math.round(g.count * count)) }),
     ...(hpOf(g) !== 1 && { hpScale: (g.hpScale ?? 1) * hpOf(g) }), ...(pace !== 1 && { pace: (g.pace ?? 1) * pace }) })).map(lane).concat(over?.add ?? []);
+  if (over?.lead !== undefined) {
+    const last = groups.reduce((best, g, i) => ENEMIES[g.enemy].boss && !(groups[best]?.delay > g.delay) ? i : best, -1);
+    if (last >= 0) groups[last] = { ...groups[last], delay: over.lead, lead: true };
+  }
   return { ...wave, groups, ...(over?.tip !== undefined && { tip: over.tip }), ...(over?.crunch !== undefined && { crunch: over.crunch }) };
 }
 function wavesOf(base, v6, campaign) {

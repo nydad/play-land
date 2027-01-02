@@ -58,6 +58,8 @@ const LIMITS = {
   giftOpen: [1, 1], combine: [1, 0.6], cardLink: [1, 0.5], cardBig: [2, 0.4],
   // feel
   lastThud: [1, 0.5], acornRain: [1, 0.5], lastSigh: [1, 0.5], dare: [1, 0.3],
+  // late
+  finaleCall: [1, 1], finaleRoll: [1, 1], finaleEnd: [1, 1],
 };
 // 6.0.0 the sweep heard: a step of the scale every STEP falls once SWEEP.from fell within SWEEP.window s (view/crowd.js counts the same way).
 const SWEEP = { window: 1.5, from: 8, step: 3, endless: 16 };
@@ -80,7 +82,7 @@ const REWARDS = ['shower', 'ult', 'fever', 'xp', 'rain', 'starSpin', 'starUp', '
 const MELODIC = new Set([
   'gold', 'coin', 'pay', 'upgrade', 'sell', 'level', 'pick', 'ready', 'toad', 'toadCatch',
   'horn', 'rally', 'waveClear', 'call', 'alarm', 'bossDefeat', 'sting', 'chapterClear', 'victory', 'lost', 'chapter', 'combo',
-  'dustOpen', 'sweepStep', 'sweepTier', 'sweptClean', 'topple', 'potBig', 'doorSaved', 'awakening', 'goldDrop', 'jackpot', 'luckyStar', 'feverStart', 'feverChime', ...REWARDS, 'evolve', 'leak', 'honeyReady',
+  'dustOpen', 'sweepStep', 'sweepTier', 'sweptClean', 'finaleCall', 'finaleRoll', 'finaleEnd', 'topple', 'potBig', 'doorSaved', 'awakening', 'goldDrop', 'jackpot', 'luckyStar', 'feverStart', 'feverChime', ...REWARDS, 'evolve', 'leak', 'honeyReady',
 ]);
 const UI = new Set(['click', 'open', 'close', 'error', ...REWARDS]);
 const SHOTS = {
@@ -487,6 +489,10 @@ export function createAudio() {
         case 'leak': play('leak', null, 6); break;
         case 'tailRun': play('rush', e, 3); break;
         case 'escortCall': play('roar', e, 4); break;
+        // late
+        case 'finaleCall': play('finaleCall', null, 7); break;
+        case 'finaleFall': if (e.n) { if (music) score.duck(); play('finaleRoll', null, 8, e.time); } break;
+        case 'finaleEnd': if (e.n >= 8) play('finaleEnd', null, 8, e.n); break;
         case 'rout': if (e.n >= 5) play('topple', e, 6, 1); break;
         case 'rush': play('rush', state.enemies?.find(enemy => enemy.id === e.id), 3); break;
         case 'honey': play('honey', e, 5); if (e.refund) play('potBig', e, 6, e.hits); break;

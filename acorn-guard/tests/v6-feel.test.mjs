@@ -196,7 +196,7 @@ test('6.0.0 the screens read the rows a new run really plays: the briefing, the 
   const kinds = s => new Set(chapterBrief(at(s, 2)).animals.map(a => a.id));
   const played = new Set(tablesFor(fresh, { WAVES, CHAPTERS, TUNING }).WAVES[1].flatMap(w => w.groups.map(g => g.enemy)));
   for (const id of kinds(fresh)) assert.ok(played.has(id), id);
-  assert.equal(waveTipOf(fresh, 2, 3), V6.overlay.winter[2][3].tip); assert.equal(waveTipOf(old, 2, 3), '');
+  assert.equal(waveTipOf(fresh, 3, 2), V6.overlay.winter[3][2].tip); assert.equal(waveTipOf(old, 3, 2), '');
   assert.match(bearRule('story', fresh), /왕창 털려요/); assert.match(bearRule('story', old), /져요/);
   assert.match(counterLine('crow', fresh), /는 잘 못 맞혀요/); assert.doesNotMatch(counterLine('crow', old), /잘 못/);
 });

@@ -71,6 +71,7 @@ export class FoxFx {
       const size = TAIL * f.grow * pop, ears = EARS * f.grow, out = 0.8 * f.grow;
       K.prop('fox_tail', r.x + f.dx * out, y, r.z + f.dz * out, size, size * (1 + 0.12 * f.held), size, Math.atan2(-f.dx, -f.dz) + wag, 0, wag * 0.7);
       K.prop('fox_ears', r.x, y + f.top * pop * (1 + 0.05 * puff) - 0.1, r.z + 0.1, ears, ears * (1 - 0.35 * f.held), ears, 0, 0.1 - 0.5 * f.held, twitch);
+      K.numbers.stage(r.x + f.dx * out, r.z + f.dz * out, 2.6, 0.15);   // (no amount over the tail: it is what is looked for)
       K.fx.mark(r.x + f.dx * out * 1.25, y + 0.04, r.z + f.dz * out * 1.25, 0.55 * f.grow, 0x33213c, 0.35, 0);
     } else if (r.state === 'hop' && clock > (this.puffAt ?? 0)) { this.puffAt = clock + 0.06; K.fx.burst('smoke', r.x, K.ground(r.x, r.z) + 0.4, r.z, 1, SMOKE, 0.5); }
     for (const [id, f] of this.fakes) {

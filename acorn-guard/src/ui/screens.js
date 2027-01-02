@@ -1,7 +1,9 @@
 import {CHAPTERS} from '../data/chapters.js';
 import {TOWERS,TOWER_ORDER} from '../data/towers.js';
 import {ENEMIES,tierName} from '../data/enemies.js';
-import {HOWTO,HUNT,STORY,ENEMY_INTRO,LEADER_RULES,LOSS_TEXT,SPRING_TEXT,TOWER_BOOK,WINTER_BOOK,enemyName} from '../data/text.js';
+import {AWAKEN_AT} from '../data/abilities.js';
+import {AWAKEN} from '../data/v6/awaken.js';
+import {HOWTO,HOWTO6,HUNT,STORY,ENEMY_INTRO,LEADER_RULES,LOSS_TEXT,SPRING_TEXT,TOWER_BOOK,WINTER_BOOK,enemyName} from '../data/text.js';
 import {art,button,el,keepTogether,number} from './dom.js';
 import {PACES,checkAdminPassword,clock,firstSplitStage,records,receivedRecord,runRecord,shareRecord,springRecords} from './share.js';
 import {SYNERGIES} from '../data/synergies.js';
@@ -40,10 +42,11 @@ export const supplyOffer=s=>rulesOf(s).gifts?.stages ? s.mode==='story' && rules
 // 3.2.0: the HUD's waiting-card chip (null: nothing waits or the offer is up). While a wave runs it is a button (pickable): a tap sends
 // openPerks. At a quiet phase the offer comes by itself and the chip only says it waits. 3.6.0: the endless forest's gift (sim/hunt.js) says so.
 // 3.9.0 솔숲: 2부's forest gift (stages 5 and 9) says its own name, not 1부's winter supply.
-export function cardWaitLine(s) {
+// waits (6.0.0 sim.retryWaits): a lost wave waits for 준비 끝! with no clock: the quietest moment there is to choose a card.
+export function cardWaitLine(s,waits=false) {
   const pending=s.perks.pending;
   if(!(pending>0) || s.perks.offer) return null;
-  const pickable=s.phase==='wave';
+  const pickable=s.phase==='wave' || waits && s.phase==='countdown';
   return {pickable,text:(supplyOffer(s) ? (rulesOf(s).gifts?.stages ? '숲 선물' : '겨울 보급') : giftWaiting(s) ? HUNT.chip : '카드 '+pending+'장')+(pickable ? ' 고르기' : ' 대기')};
 }
 
@@ -504,12 +507,13 @@ export function makeScreens(overlay, game, api) {
     }
     panel.append(tabs);
     const list=el('div','ag-book-list');
+    const six=!state() || !!v6Of(state());
     if(which==='how') {
-      for(const h of [...HOWTO,SPRING_TEXT.shallows]) list.append(entry(h.icon,h.title,h.body));
+      for(const h of [...HOWTO,...(six ? HOWTO6.more : []),SPRING_TEXT.shallows]) list.append(entry(h.icon,h.title,six && HOWTO6.instead[h.title] || h.body));
       list.append(entry('honey','끈끈이 꿀단지',SKILL_CHAPTER.honey+'스테이지부터 꿀단지 버튼이나 F를 눌러요. 꿀이 묻으면 나는 적도 느려져요.'),
         entry('rally','응원 나팔',SKILL_CHAPTER.rally+'스테이지부터 나팔 게이지가 차올라요(피버처럼 버튼이 없어요). 가득 차면 웨이브 중 적이 대장 곁 '+RALLY.reach+'m 안에 모일 때 저절로 울려요. 모든 초소가 '+RALLY.time+'초 동안 더 빨리 쏘고, 멈춘 초소가 바로 깨어나요.'),
         entry('fireLog','불 통나무',SKILL_CHAPTER.ult+'스테이지부터 힘이 차면 불 통나무 버튼이나 Space를 눌러요. 대장이 '+LOGROLL.throwReach+'m 안의 가장 가까운 보스(없으면 가장 많이 모인 무리) 앞 길에 불붙은 통나무를 던져요. 떨어진 자리에서 불길이 터지고, 통나무는 그 무리를 거슬러 굴 쪽으로 굴러가며 닿은 적의 최대 체력 '+Math.round(LOGROLL.pctHp*100)+'%(보스는 '+Math.round(LOGROLL.bossPct*100)+'%)를 깎고 밀어내요. 지나온 길에는 불이 남아 서 있는 적을 태워요. 버튼이 불꽃으로 빛나면 던질 적이 가까이 있다는 뜻이에요. 나는 적은 터지는 불길만 닿아요.'),
-        entry('target','겨냥 바꾸기','겨냥 버튼(T)을 누를 때마다 곳간에 가까운 적, 최대 체력이 높은 적, 초소에 가까운 적, 곳간에서 먼 적 순서로 바뀌어요.'),
+        entry('target','겨냥 바꾸기',six ? HOWTO6.aim : '겨냥 버튼(T)을 누를 때마다 곳간에 가까운 적, 최대 체력이 높은 적, 초소에 가까운 적, 곳간에서 먼 적 순서로 바뀌어요.'),
         entry('evolve','수비 카드','카드마다 효과와 지속 시간이 적혀 있어요. 일시정지 메뉴의 내 카드에서 다시 볼 수 있어요.'),
         entry('fever','피버',feverFill+'. '+feverNotice()+'.'),
         entry('crate','보급 슬롯',CRATE.minTime+'~'+CRATE.maxTime+'초마다 보급이 떨어져요. 빛기둥으로 달려가 닿으면 슬롯이 돌아요. 모든 초소 공격력·공격 속도·사거리, 강화 할인, 도토리, 피버가 나오고 대박은 두 배, 잭팟 777은 전부예요. 버프는 이번 판 내내 가고 위쪽 칩에서 볼 수 있어요.'),
@@ -518,7 +522,7 @@ export function makeScreens(overlay, game, api) {
     } else if(which==='winter') {
       // 3.2.2: the rules the late stages and the winter added, from the data (data/text.js WINTER_BOOK).
       list.append(el('p','ag-tg-note','스테이지 9부터 겨울이 깊어져요. 이 규칙들은 처음 나올 때 알림으로도 알려 줘요.'));
-      for(const w of WINTER_BOOK) list.append(entry(w.icon,w.title,w.body));
+      for(const w of WINTER_BOOK) list.append(entry(w.icon,w.title,six ? w.body.replace(`별 ${AWAKEN_AT[0]}개를`,`별 ${AWAKEN.at[0]}개를`).replace(`별 ${AWAKEN_AT[1]}개(`,`별 ${AWAKEN.at[1]}개(`) : w.body));
     } else if(which==='counter') counterChart(list);
     else if(which==='tower') towerBook(list);
     else {
@@ -750,7 +754,7 @@ export function makeScreens(overlay, game, api) {
     const sites=endless ? '' : siteLine(s);
     if(sites) tip('sling',sites);
     if(brief.growthLine) tip('branch',brief.growthLine);
-    if(brief.lateLine) tip('bear',brief.lateLine);
+    if(brief.lateLine && !v6Of(s)) tip('bear',brief.lateLine);
     if(brief.roadLine) tip('arrow',brief.roadLine);
     // 3.2.2 (audit D13): the supply and the twist are explained above the roads in the first late stage only; the rest of the winter's rules (and the
     // surprises that can come) wait in the details below, so the road list stays near the top of a phone's screen (briefing.js rulesSeen).
@@ -794,10 +798,11 @@ export function makeScreens(overlay, game, api) {
     // The advice names sites by id; it is left out while one of them is not open in this run (the sim's own plots).
     // Stages 9-20 have no site to name (all 23 have been open since stage 4): they say what to do with what is left.
     // 3.8.0: 2부 has its own advice (springAdvice), naming sites of the dealt board.
+    const bare=text=>v6Of(s) ? text.replace(/\([A-Z]\d(·[A-Z]\d)*\)/g,'') : text;
     const spoken=rulesOf(s).deal ? springAdvice(s,ch) : advice[s.chapter-1] ?? (s.chapter>AUTHORED_STAGES ? '빈 터가 있으면 초소를 먼저 채우고, 남는 도토리로 별을 올려요.' : ''),named=[...spoken.matchAll(/\b([A-Z]\d)\b/g)];
     // 6.0.0 a new run's briefing names the sites and the tower to build in its first stage only.
     const advise=!v6Of(s) || s.chapter===1;
-    if(!endless && advise && spoken && named.every(m=>s.plots?.find(p=>p.id===m[1])?.open ?? true)) tip('arrow',spoken);
+    if(!endless && advise && spoken && named.every(m=>s.plots?.find(p=>p.id===m[1])?.open ?? true)) tip('arrow',bare(spoken));
     const counter=briefCounter(brief,s.unlocked,advise,s);
     if(counter) tip(counter.family,counter.text);
     const details=el('details','ag-brief-details');
@@ -885,9 +890,9 @@ export function makeScreens(overlay, game, api) {
     const who=bear ? enemyName('bear',s,'곰') : '';
     open('lost',bear?who+(batchim(who)?'이':'가')+' 곳간에 닿았어요':'곳간이 비었어요');
     panel.prepend(art(bear?'bear':'barn'));
-    api.finishStars?.(panel);
+    const six=!!v6Of(s),starred=api.finishStars?.(panel,six) ?? 0;
+    if(six) api.adviseSwap?.(leaks,s);
     // 6.0.0 a new run says what emptied the barn, by the points it took, and one tip for how it was lost (ui/loss.js).
-    const six=!!v6Of(s);
     panel.append(el('p',six ? 'ag-loss-tip' : '',six && leaks.size ? keepTogether(lossTip(leaks,s)) : '괜찮아요, 다시 지켜 봐요!'));
     const endless=s.mode==='endless';
     if(endless) {
@@ -931,7 +936,10 @@ export function makeScreens(overlay, game, api) {
         panel.append(el('p','','웨이브 1부터 다시 시작해요.'),goButton('돌아가기',()=>lost(s)),
           button('처음부터 다시',restart,'ag-danger-btn'));
         focus();
-      }:restart),button('제목 화면',()=>menu({action:'title'}),'ag-secondary'));focus();
+      }:restart),button('제목 화면',()=>menu({action:'title'}),'ag-secondary'));
+    if(six && starred) panel.append(el('p','ag-star-result',LOSS_TEXT.stars(starred)));
+    if(six) [...panel.querySelectorAll('button')].find(b=>b.textContent==='이 스테이지 처음부터')?.append(el('small','',LOSS_TEXT.restart));
+    focus();
   }
   function share() {
     const r=runRecord(state(),settings.nick);

@@ -42,7 +42,7 @@ import { CardFx } from './card-fx.js';
 // dust
 import { DustFx } from './dust.js';
 // hands
-import { HandsFx } from './hands.js';
+import { HandsFx, HANDS_LOOK } from './hands.js';
 // feel
 import { BeatsFx } from './beats.js';
 import { SceneryFade } from './scenery-fade.js';
@@ -183,6 +183,8 @@ export function createView(canvas, options = {}) {
   const dust = new DustFx(layer);
   // hands
   const hands = new HandsFx(layer);
+  // He holds a crowd now, or his pot or his step aside has just brought one down.
+  const handsBusy = () => { const h = source?.hold; return !!h?.on && h.n >= 3 || clock - hands.busyAt < HANDS_LOOK.busy; };
   // feel
   const beats = new BeatsFx(layer);
   // 6.0.0 the thrown bodies' pops feed the acorn stream, a falling leader shakes the field; a spark and the count ask where things are drawn.
@@ -641,8 +643,12 @@ export function createView(canvas, options = {}) {
         break;
       case 'bossAbility':
         if (e.ability === 'intro') {
-          camera.boss(e.id, e.x, e.z);
-          feel.bossIntro();
+          // 6.0.0: not while he holds a crowd in the road or a big pot has just landed: that is the picture then, and a leader is told by his panel, his sting
+          // and his arrow at the edge (ui/pointers.js).
+          if (!(s.run?.v6 && handsBusy())) {
+            camera.boss(e.id, e.x, e.z);
+            feel.bossIntro();
+          }
         } else {
           if (SHAKING_ABILITIES.has(e.ability)) {
             feel.bump(FEEL.bossAbility);
@@ -1637,9 +1643,10 @@ export function createView(canvas, options = {}) {
     scenery.focus(scenery.uniforms.heroFocus, camera.camera, village.hero.rig.root.position, 0.85, realDt);
     const boss = s.bosses[0], root = boss && enemies.bosses.get(boss.id)?.rig.root;
     if (lookAt && !(camera.bossTime > 0 && camera.bossX === lookAt.x && camera.bossZ === lookAt.z)) lookAt = null;
-    const bossAt = root?.visible && root.position;
-    scenery.focus(scenery.uniforms.bossFocus, camera.camera, bossAt || lookAt?.at,
-      bossAt ? enemies.headHeight(enemies.find(boss.id)) * 0.5 : lookAt ? 0.6 : 0, realDt);
+    // 6.0.0 문 앞: whoever gnaws at the door stands behind the barn's roof on most roads, and it is the tensest moment there is: the roof gives way to them.
+    const gnawAt = s.run?.v6 ? hands.gnawAt : null, bossAt = !gnawAt && root?.visible && root.position;
+    scenery.focus(scenery.uniforms.bossFocus, camera.camera, gnawAt || bossAt || lookAt?.at,
+      bossAt ? enemies.headHeight(enemies.find(boss.id)) * 0.5 : gnawAt || lookAt ? 0.6 : 0, realDt);
     const logs=logPlayback.frame(s.logs,dt>0?realDt:0,
       log=>sampleRoute(routes.get(log.pathId),log.d,log),
       log=>fx.logBreak(log,terrain.height(log.x,log.z)),e=>event(e,s,-1));
@@ -1699,6 +1706,8 @@ export function createView(canvas, options = {}) {
     update,
     resize,
     introAnimating() { return !!camera.tour || terrain.opening.size > 0; },
+    // The 0.3 s burst of a level-up is playing (main.js lets it run behind a card sheet, which it hides: view/level-up.css).
+    levelBursting() { return canvas.hasAttribute('data-level-burst'); },
     replayFinale() {
       if (fx.finale && !needsReset && !disposed) startFinale();
     },

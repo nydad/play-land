@@ -28,7 +28,7 @@ const TABLE = Object.freeze({
   hornet: entry('lethal', '번지는 독', [{ r: 3.2, time: 4, bodies: 3 }, { r: 3.6, time: 4.5, bodies: 5 }],
     a => `독에 녹은 적이 쓰러지면 가까운 적 ${a.bodies}마리도 ${second(a.time)} 녹아요`),
   storm: entry('bolt', '번개 쾅', [{ timed: true, every: 5, mul: 4, reach: 2 }, { timed: true, every: 3, mul: 7, reach: 2 }],
-    a => `${second(a.every)}마다 사거리 ${a.reach}배 안 가장 튼튼한 적에게 벼락 (${num(a.mul)}배)`),
+    a => `${second(a.every)}마다 멀리 있는 가장 튼튼한 적에게 벼락을 쳐요 (${num(a.mul)}배)`),
   coil: entry('overcharge', '찌릿 나눔', [{ chains: 2, boss: 0.5, falloff: 0.3 }, { chains: 4, boss: 0.5, falloff: 0.55 }],
     a => `큰 번개와 기절이 ${a.chains}마리 더 튀어요 · 보스도 ${num(a.boss)}초 기절`),
   lens: entry('focus', '햇살 꿰뚫기', [{ keep: 0.35, pierce: 6, share: 0.35, heat: 1.4 }, { keep: 0.5, pierce: 8, share: 0.5, heat: 3.4 }],

@@ -10,7 +10,7 @@ export const CURVE = {
   // question, and the careless player who did it beat the careful one. With this the next tower and the next level are about even from the sixth on.
   crowd: { from: 3, step: 0.1, max: 2 },
   // price of the 1st, 2nd, ... bought star (the last entry repeats).
-  starCost: [0.18, 1.03, 2.75, 3.9, 4.6],
+  starCost: [0.18, 1.03, 2.75, 3.6, 3.4],
   // ABSOLUTE: what one paid star multiplies the damage by (4.0.0: STAR.growth 1.12), and how much of a star's rolled damage and speed counts (1 = all).
   starGrowth: 1.06,
   starRoll: 0.5,
@@ -41,5 +41,8 @@ export const CURVE = {
   ],
   // From stage 9 on every tower is awake twice and a star at the price above bought 6% of one tower in 23: nothing worth a walk, so a board that bought
   // nothing did as well. From bought star `from` on a star costs `price` x the level 5 price (each further one x `step`) and multiplies the damage by `growth`.
-  lateStars: { from: 6, price: 8, step: 1.2, growth: 1.14 },
+  lateStars: { from: 6, price: 8.4, step: 1.2, growth: 1.14 },
+  // 큰 별: at these bought stars the reel does not turn. The button shows two results side by side and the player takes the one he wants (one tap, as a branch),
+  // each as strong as a jackpot roll ('trait' is the family's own symbol; `support` replaces a list for what slows). Nothing new is saved: it is a roll.
+  bigStars: { at: { 7: ['trait', 'rate'], 10: ['dmg', 'range'] }, support: { 10: ['slow', 'range'] } },
 };

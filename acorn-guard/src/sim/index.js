@@ -68,7 +68,8 @@ function command(c,cmd) {
   if (cmd.type==='holdSell' && cmd.on===false) { c.sellHold=null; return; }
   // 3.2.3: the horn sounds by itself and the log joined the bombardment: the old buttons are refused, politely.
   if (Object.hasOwn(retired,cmd.type)) return retired[cmd.type];
-  if (!phases[cmd.type].includes(c.s.phase)) return 'phase';
+  // (6.0.0: a card owed can be chosen while a lost wave waits for the player.)
+  if (!phases[cmd.type].includes(c.s.phase) && !(cmd.type==='openPerks' && c.v6 && c.s.phase==='countdown' && retryWaits(c))) return 'phase';
   if (Object.hasOwn(SKILL_CHAPTER,cmd.type) && c.s.chapter<SKILL_CHAPTER[cmd.type]) return 'skillLocked';
   switch (cmd.type) {
     // The practice dock can hand the same run between a player and a scripted bot.

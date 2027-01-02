@@ -658,7 +658,7 @@ export function complete(c) {
 }
 export function finishVictory(c) {
   const s=c.s;
-  if (s.phase==='chapterClear' && s.chapter===c.rules.final && !s.perks.pending) {
+  if (s.phase==='chapterClear' && s.chapter===c.rules.final && (!s.perks.pending || c.v6)) {
     c.phase('victory'); c.emit('victory',{stats:clone(s.stats)});
   }
 }

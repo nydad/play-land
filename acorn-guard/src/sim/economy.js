@@ -251,6 +251,7 @@ export function leaks(c) {
       // 3.5.0 review: the breakout is said here, where it bites (guests.guestMove): a badger felled in its breakout tick is a kill, not a breach.
       if (e.breach) c.emit('breach',{id:e.id,x:e.x,z:e.z,pathId:e.pathId});
       const bite=biteOf(c,e);
+      if (c.v6 && e.type==='toad' && !bite) c.emit('toadEscape',{id:e.id,x:e.x,z:e.z,plain:true});   // 6.0.0: the purse that got away is said
       if (bite || e.boss) { bump(s.stats,'leaks'); bump(s.stats.chapterStats,'leaks'); }
       if (bite) {
         const before=s.barn.hp;

@@ -1,4 +1,5 @@
-import {art,button,el,flag,label,visible,number,big,meter,bar,keepTogether} from './dom.js';
+import {art,button,el,flag,label,visible,number,big,meter,bar,keepTogether,keyHint} from './dom.js';
+import {STAR_ICONS,changeShort,statName} from './stars.js';
 import {FOOTPRINT,LUCK,STAR} from '../data/constants.js';
 import {starBonus,symbolOf} from '../sim/luck.js';
 import {isStarTrait,starLine,STAR_RESULT} from '../data/text.js';
@@ -65,10 +66,10 @@ export const siteOpensAt=id=>{const p=ENDLESS_SITE.get(id);return p ? plotFrom(p
 function hintLine(money,info,{due,paying,starNext,picking}) {
   const short=()=>'도토리 '+number(due-money)+'개 더 필요해요';
   if(picking && money<due) return short();
-  if(starNext) return '대박이면 강화비를 돌려받아요'+(money>=info.starDue ? ' · 별 강화(U)' : ' · 도토리 '+number(info.starDue-money)+'개 더');
+  if(starNext) return '대박이면 강화비를 돌려받아요'+(money>=info.starDue ? ' · 별 강화'+keyHint('U') : ' · 도토리 '+number(info.starDue-money)+'개 더');
   if(!paying) return '';
   if(info.level===4) return 'Lv5에 강화 룰렛이 돌아요'+(money<due ? ' · '+short() : '');
-  let note=(money>=due ? '강화 버튼(U)을 눌러요' : '도토리 '+number(due-money)+'개 더 모아요')+' · '+info.paid+'/'+info.nextCost;
+  let note=(money>=due ? '강화 버튼'+keyHint('U')+'을 눌러요' : '도토리 '+number(due-money)+'개 더 모아요')+' · '+info.paid+'/'+info.nextCost;
   if(info.nextPreview?.desc && !info.dps) note+=' · '+info.nextPreview.desc;
   return note;
 }
@@ -105,6 +106,15 @@ function showRecord(info,stageTotals,runTotals) {
   label(stageTotals,'이번 스테이지 깎은 체력 '+big(info.chapterDamage)+' · 처치 '+(info.chapterKills==null?'기록 없음':number(info.chapterKills)));
   label(runTotals,'이번 판 전체 · 깎은 체력 '+big(info.dmgDealt)+' · 처치 '+number(info.kills));
   visible(runTotals,(Math.round(info.chapterDamage)!==Math.round(info.dmgDealt) || info.chapterKills!==info.kills));
+}
+// What the next star's own step is worth, in percent: the sim's own number in a new run (starGain), 4.0.0's in an older one.
+const starPercent=info=>Math.round(((info.starGain ?? STAR.growth)-1)*100);
+// 6.0.0 큰 별: one of its two cards on the full sheet.
+function bigStarCard(c,choose) {
+  const b=button('',choose,'ag-branch');
+  b.setAttribute('aria-keyshortcuts',c.key==='A'?'Q':'E');b.dataset.branch=c.key;
+  b.append(art(STAR_ICONS[c.star]),el('b','',statName(c.star)),el('small','ag-branch-desc',changeShort({...c,key:c.star})),el('span','ag-branch-price','도토리 '+number(c.cost)+'개'));
+  return b;
 }
 function branchCard(c,choose,family,wave,advise=true) {
   const b=button('',choose,'ag-branch');
@@ -235,8 +245,13 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     }
   }
   function branch(key) {
-    const choice=info?.branchChoice?.find(c=>c.key===key);
+    const big=info?.bigStar?.find(c=>c.key===key),choice=big ?? info?.branchChoice?.find(c=>c.key===key);
     if(currentPlot()?.towerId!==towerId || !choice) return;
+    if(big) {
+      const missing=info.starDue-getState().money;
+      if(missing>0) notify?.('도토리 '+number(missing)+'개 더 필요해요');else command({type:'branch',plotId,branch:key});
+      return;
+    }
     previewKey=key;
     // 3.4.0: the family, level and branch let the view draw a scarecrow's guard and chime ring beside its reach.
     onBuildPreview?.(plotId,choice.range,info.family,4,key);
@@ -528,7 +543,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     if(choice?.length) description=selected ? selected.name+' · '+selected.desc : '4단계 갈래를 골라요';
     else if(info.nextCost>0) description=upgradeText(info,next);
     // 3.4.0: a star grows what applySpin grows for the kind (the scarecrow, a 'guard' support, stands up sooner).
-    else if(starNext) description='룰렛 · '+(info.kind!=='support' ? '공격력' : info.support==='guard' ? '일어나는 빠르기' : '젖음·감속 시간')+' +'+Math.round((STAR.growth-1)*100)+'%';
+    else if(starNext) description='룰렛 · '+(info.kind!=='support' ? '공격력' : info.support==='guard' ? '일어나는 빠르기' : '젖음·감속 시간')+' +'+starPercent(info)+'%';
     else if(upgrades && top) description='별 '+info.starMax+'개 · '+STAR_TOP+'예요';
     label(preview,description);
     if(starRow) {
@@ -562,7 +577,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     const versus=resting ? '' : compareText(sim,info,paying?next:null);
     // (keepTogether: at 740×360 this line broke inside '(새로 짓기 20)' and started a line with '· 밟을 때'.)
     label(compare,keepTogether(versus)); visible(compare,!!versus);
-    const stamp=choice?.length ? wave+JSON.stringify(choice) : '';
+    const stars2=info.bigStar,stamp=choice?.length ? wave+JSON.stringify(choice) : stars2 ? JSON.stringify(stars2) : '';
     visible(branches,!!stamp);
     if(stamp!==branchId) {
       // A branch is picked: the sheet shows the new level from its top. On a 320×568 phone the cards sit below the
@@ -570,6 +585,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
       if(branchId && !stamp) {body.scrollTop=0;previewKey=null;onBuildPreview?.(null,0);}
       branchId=stamp;
       branches.replaceChildren();
+      for(const c of stars2 || []) branches.append(bigStarCard(c,()=>branch(c.key)));
       for(const c of choice || []) branches.append(branchCard(c,()=>branch(c.key),info.family,wave,sim.guided!==false));
     }
     for(const card of branches.children) {
@@ -584,7 +600,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     label(sellBtn.firstChild,(resting ? IDLE.sell : '꾹 눌러 팔기 · ')+number(info.sellValue));
     flag(sellBtn,'full',resting);
     const cost=starNext ? info.starDue : due, capped=upgrades && top;
-    visible(upgradeBtn,info.level<5 || starNext || capped);
+    visible(upgradeBtn,(info.level<5 || starNext || capped) && !stars2);
     label(upgradeBtn,capped ? STAR_TOP : '강화 · '+number(cost));
     flag(upgradeBtn,'star',starNext || capped);
     upgradeBtn.disabled=capped || s.money<cost;
@@ -605,7 +621,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     if(info.level===5) {
       const aw=info.awaken;
       if(aw?.next!=null && info.starLevel+1>=aw.next) return '별을 주면 '+AWAKEN_NAME[(aw.tier || 0)+1]+'!';
-      return (info.kind!=='support' ? '공격력' : info.support==='guard' ? '더 빨리 일어나요' : '효과 시간')+(info.support==='guard' ? '' : ' +'+Math.round((STAR.growth-1)*100)+'%');
+      return (info.kind!=='support' ? '공격력' : info.support==='guard' ? '더 빨리 일어나요' : '효과 시간')+(info.support==='guard' ? '' : ' +'+starPercent(info)+'%');
     }
     if(info.expectedDps>0 && finite(nextDps)) {
       const pct=Math.round((finite(next?.dpsGain) ? next.dpsGain : nextDps/info.expectedDps-1)*100);
@@ -620,17 +636,18 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     const face=info.branchId || info.family;
     if(face!==slimFace) {slimArt.replaceChildren(art(face));slimFace=face;}
     label(slimLevel,info.level===5 && Number.isFinite(info.starLevel) && info.starLevel ? '★'+info.starLevel : info.level+'단계');
-    const choice=info.branchChoice?.length ? info.branchChoice : null, starNext=info.level===5 && info.starCost!=null, top=info.level===5 && !starNext;
+    const choice=info.branchChoice?.length ? info.branchChoice : info.bigStar ?? null, starNext=info.level===5 && info.starCost!=null, top=info.level===5 && !starNext;
     const cost=starNext ? info.starDue : Math.max(0,info.nextCost-info.paid), short=cost-s.money;
     flag(slimRow,'picking',!!choice);visible(slimUp,!choice);visible(slimPicks,!!choice);visible(slimAim,!choice && aims(info));
     if(choice) {
       previewKey=choice.find(c=>c.key===previewKey)?.key ?? choice[0].key;
-      const stamp=info.family+choice.map(c=>c.id+c.cost).join();
+      const stamp=info.family+choice.map(c=>(c.id ?? c.star+c.after)+c.cost).join();
       if(stamp!==slimStamp) {
         slimStamp=stamp;
         slimPicks.replaceChildren(...choice.map(c=>{
           const b=button('',()=>branch(c.key),'ag-slim-pick');b.dataset.branch=c.key;b.setAttribute('aria-keyshortcuts',c.key==='A'?'Q':'E');
-          b.append(art(c.id),el('b','',c.name),el('small','',keepTogether(c.dps>0 && !c.guard ? attackRole(info.family,c) : c.role || c.desc)),el('i','',number(c.cost)));
+          if(c.star) b.append(art(STAR_ICONS[c.star]),el('b','',statName(c.star)),el('small','',changeShort({...c,key:c.star})),el('i','',number(c.cost)));
+          else b.append(art(c.id),el('b','',c.name),el('small','',keepTogether(c.dps>0 && !c.guard ? attackRole(info.family,c) : c.role || c.desc)),el('i','',number(c.cost)));
           return b;
         }));
       }
@@ -661,7 +678,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
   }
   function buyUpgrade() {
     if(currentPlot()?.towerId!==towerId || !info) return;
-    if(info.branchChoice?.length) branch(previewKey);
+    if(info.branchChoice?.length || info.bigStar) branch(previewKey ?? 'A');
     else command({type:'upgrade',plotId});
   }
   root.inert=true;

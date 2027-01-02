@@ -57,6 +57,8 @@ export function meter() {
 }
 export const decimal = digits=>Intl.NumberFormat('ko-KR',{maximumFractionDigits:digits}).format;
 export const number = decimal(0);
+// The key that does the same as a button, in brackets; nothing on a screen without one.
+export const keyHint = key=>globalThis.matchMedia?.('(hover:none)').matches ? '' : '('+key+')';
 // A count of health or damage: 10,000 and more in Korean units ('1.2만', '15억'), less as the sheet writes it ('9,999'). Acorn amounts use `number`.
 export const big = value=>compact(value,number);
 // A line of joined phrases ('1분 예상 피해 25.4 · 덫 3개까지 · 퐁 0.6초') never breaks before ' · ' or a number, nor inside

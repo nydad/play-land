@@ -143,6 +143,12 @@ const skillsOf=chapter=>[
 // 3.8.0 봄숲: chapterBrief takes the state (campaign, seed, stage) or, as before, a 1부 stage number. A 2부 stage reads its own rows and walks its
 // groups onto the dealt heads (dealOf), so the roads, what is new and the merges name the real ones; its tiers read the stage's strength.
 // 4.0.0 풍차 언덕: the board the state shows (layout.js boardOfPaths: the deal before wave 1, a moved burrow's board after its move).
+// 6.0.0 a new run's card names two bodies, the ones this stage weighs most in (heads x health), not every animal it has.
+const hurting=(seen,waves,strength,fresh)=>{
+  const weight=new Map();
+  for(const wave of waves) for(const g of wave.groups) if(ENEMIES[g.enemy] && !ENEMIES[g.enemy].boss) weight.set(g.enemy,(weight.get(g.enemy) ?? 0)+g.count*ENEMIES[g.enemy].hp*(g.hpScale ?? 1)*(g.elite ? 4 : 1));
+  return strength<2 ? seen : [...new Set([...fresh.filter(id=>seen.includes(id)),...seen.filter(id=>weight.has(id)).sort((a,b)=>weight.get(b)-weight.get(a)).slice(0,2)])].slice(0,3);
+};
 export function chapterBrief(arg) {
   const s=typeof arg==='number' ? {mode:'story',chapter:arg,run:{}} : arg,chapter=s.chapter,rules=rulesOf(s);
   const spring=campaignOf(s)==='spring',strength=strengthOf(s),deal=spring ? boardOfPaths(s.run.seed,chapter,s.openPaths) : null;
@@ -195,7 +201,7 @@ export function chapterBrief(arg) {
     surprises:spring ? springSurprises(chapter,rules) : surpriseLines(chapter),
     guest:spring ? null : guestLine(chapter),
     roads:list.map(({ids,count,...r})=>({...r,level:levelOf(r.id),animals:ids.map(face)})),
-    animals:seen.map(id=>({...face(id),road:firstRoad.get(id),...matchup(id,unlocked,s)})),
+    animals:(v6Of(s) ? hurting(seen,waves,strength,ch.newEnemies) : seen).map(id=>({...face(id),road:firstRoad.get(id),...matchup(id,unlocked,s)})),
     tiers:[...tiersOf(seen,strength),...platedOf(seen,strength)],
     boss,finales:bosses.filter(b=>b.last),returning:bosses.filter(b=>!b.last),
     hills:spring ? hillsOf(chapter,boardOf(s),deal.openPaths) : hillsOf(chapter),skills:skillsOf(chapter),

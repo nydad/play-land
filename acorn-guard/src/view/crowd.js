@@ -35,7 +35,7 @@ export class CrowdFx {
     this.n = this.peak = this.tier = 0;
     this.spotAt = 0; this.spotCount = 0;
     this.carry = 0; this.shakeT = 0; this.beat = 0; this.t = 0; this.lastRise = -9; this.lastStop = -9;
-    this.spent = false; this.low = 0;
+    this.spent = false; this.low = 0; this.word = 0;
     this.first.t = -1; this.first.n = 0;
     this.hero = null; this.popped = 0;
     this.near.on = false;
@@ -159,6 +159,7 @@ export class CrowdFx {
     fx.burst('confetti', e.x, y + 1.2, e.z, 20, 0xffc368, 3.4, true);
     fx.burst('star', e.x, y + 1, e.z, 14, 0xffe27a, 3.2, true);
     this.numbers.sweepAt(e.killed, 3, e.x, y + 1.6, e.z);
+    this.word = Math.max(this.word, e.killed);
     this.peak = Math.max(1, this.peak); this.lastRise = this.t; this.spent = true; this.tier = 3;
     this.hitch(2, e);
     this.shower(3, hero, e);
@@ -247,6 +248,7 @@ export class CrowdFx {
     const d = barnDanger(s, routes, this.near);
     // (The HUD lets its site labels step back while the count is up: ui/index.js .ag-sweeping.)
     d.sweep = this.peak > 0;
+    d.word = this.word;   // the number the big word on the field says now: the result card keeps the biggest (ui/beats.js)
     if (!d.on) { this.beat = 0; return; }
     // An ordinary crowd at the door: the ground round the barn beats red, harder the more of them there are, and its boards rattle.
     const b = s.barn, y = this.ground(b.x, b.z) + 0.066, r = this.terrain.map.barn.r + 1.2, load = Math.min(1, d.bite / 14);
@@ -284,13 +286,13 @@ export class CrowdFx {
   count(s) {
     while (this.falls.length && this.t - this.falls[0].t > CROWD_FX.window) { const r = this.falls.shift(); this.n -= r.n; this.free.push(r); }
     if (this.n > this.peak && this.n >= (s.mode === 'endless' ? CROWD_FX.endless : CROWD_FX.show) && !this.spent) {
-      this.peak = this.n; this.lastRise = this.t;
+      this.peak = this.n; this.lastRise = this.t; this.word = Math.max(this.word, this.n);
       const p = this.spots[(this.spotAt + this.spots.length - 1) % this.spots.length];
       this.tier = 0;
       for (const at of CROWD_FX.tiers) if (this.peak >= at) this.tier++;
       this.numbers.sweepAt(this.peak, this.tier, p.x, this.ground(p.x, p.z) + 1.6, p.z);
     }
-    if (this.peak && this.t - this.lastRise > CROWD_FX.hold) { this.numbers.sweepEnd(); this.peak = 0; this.tier = 0; this.spent = true; this.low = this.n; }
+    if (this.peak && this.t - this.lastRise > CROWD_FX.hold) { this.numbers.sweepEnd(); this.word = 0; this.peak = 0; this.tier = 0; this.spent = true; this.low = this.n; }
     // A new count waits until the field has been quiet for a moment, so a long stream is not one count after another.
     // (Or until a fresh burst stands out of the stream by as many again: under a board that never rests the second horde had no count at all.)
     if (this.spent && !this.peak) { this.low = Math.min(this.low, this.n); if (this.n < CROWD_FX.show || this.n >= this.low + CROWD_FX.show) this.spent = false; }

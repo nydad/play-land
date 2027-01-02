@@ -15,7 +15,7 @@ import {makeStarReels} from './stars.js';
 import {makeClock} from './clock.js';
 import {feverCues,jackpotCue,multiShows,multiBig} from '../view/reward-cues.js';
 import {makeWaveHints} from './wave-hints.js';
-import {makeNoticeQueue,leaderLines,shortIntro,TWIST_NOTICE,REPLAY_NOTICE,REPLAY_LINE,GUEST_INTRO_NOTICE,GUEST_RULE_NOTICE,TOAD_RULE_NOTICE} from './notices.js';
+import {makeNoticeQueue,leaderLines,shortIntro,TWIST_NOTICE,REPLAY_NOTICE,REPLAY_LINE,REPLAY_LINE6,GUEST_INTRO_NOTICE,GUEST_RULE_NOTICE,TOAD_RULE_NOTICE} from './notices.js';
 import {makeMap,makeWorld} from './world.js';
 import {makeTray,traySite,trayShift} from './tray.js';
 import {makeScreens,stageProgress,currentEndless,eliteIntro,cardWaitLine} from './screens.js';
@@ -447,7 +447,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     onMenu(m);
   }
   const tray=makeTray(trayNode,state,command,onBuildPreview,text=>enqueue(text,'','target','toast',{duration:2200}),starReels,()=>getSim());
-  const screens=makeScreens(find('overlay'),game,{state,settings,command,menu,setting,mvp,getEndlessSave,finishStars:panel=>starReels.finishOn(panel),clear:()=>{input.clear();tray.close();},toast,
+  const screens=makeScreens(find('overlay'),game,{state,settings,command,menu,setting,mvp,getEndlessSave,finishStars:(panel,fold)=>starReels.finishOn(panel,fold),adviseSwap:(leaks,s)=>beats.advise(leaks,s),clear:()=>{input.clear();tray.close();},toast,
     checkpoints:()=>getSim()?.checkpoints,formInfo:card=>getSim()?.formInfo?.(card) ?? null,endlessRecord:()=>record});
   // feel: the HUD's side of docs/V6.md section 12 (ui/beats.js). Asked in a new run only.
   const beats=makeBeats({enqueue:(...args)=>enqueue(...args),toast,haptic,pulse,told:key=>told(surprisesSaid,key),state,sim:getSim,call,cardWait,tray,screens,reduced,settings,
@@ -540,6 +540,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     // 6.0.0 one thing at a time: while the slot machine or a jackpot star's card plays on the field, the band keeps its everyday lines back (a
     // warning, a bite and a leader's line still come).
     if(n.priority<6 && (!slot.node.hidden || starReels.bigShown())) return false;
+    // 6.0.0 a menu the player opened himself keeps the field's talk out (what he did there himself is still answered).
+    if(screens.blocked() && v6Of(state()) && n.kind!=='toast' && ['pause','guide','towers','settings','brief'].includes(screens.screen)) return false;
     if(screens.blocked()) return (n.overModal || n.kind==='boss') && screens.screen!=='intro';
     return true;
   }
@@ -661,7 +663,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         if(yearNoticeDue(live,e.reason) && !storedFlag(YEAR_NOTICE_KEY)) {storeFlag(YEAR_NOTICE_KEY);const [title,line]=yearNotice();enqueue(title,line,'forest','banner',YEAR_NOTICE);}
         // 3.2.2: 이어가기 or a retry in the middle of a wave starts that wave over, with the acorns it started with: a wallet smaller than the one
         // at quit time is explained, not found out.
-        if(e.replay) enqueue(REPLAY_LINE,'',null,'toast',REPLAY_NOTICE);
+        if(e.replay) enqueue(v6Of(live) ? REPLAY_LINE6 : REPLAY_LINE,'',null,'toast',REPLAY_NOTICE);
         break;
       case 'sell':mvp.sale(e.plotId);break;
       case 'checkpoint':if(live.mode==='story') mvp.checkpoint(getSim().checkpoints);break;
@@ -699,7 +701,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         const tough=adaptNote(start);
         enqueue(title,(e.lane && ROAD_SIDES[e.lane] ? ROAD_SIDES[e.lane]+' 길로 몰려와요! 그 길 초소를 키워요' : desc+(way?' · '+way:''))+(tough?' · '+tough:''),id,'modifier');break;
       }
-      case 'waveClear':if(!ending) enqueue('웨이브 클리어! · 도토리 +'+e.bonus,'',null,'toast');break;
+      case 'waveClear':
+        // 6.0.0: the waves overlap, so a wave's last animal often falls while the next wave is at the door: 'clear' is only said of a field that is.
+        if(!ending) enqueue(six && live.wave.running.length && fieldCount(live)>3 ? FEEL_TEXT.waveOver(e.globalIndex-live.wave.latest+live.wave.latestIndex+1,e.bonus) : '웨이브 클리어! · 도토리 +'+e.bonus,'',null,'toast');
+        break;
       // 3.6.0 review: a run whose first toad is already slick (a practice board or a resumed save from stage 9) is told its rule once, by the toad's
       // own notice below (TOAD_RULE_NOTICE), not by the encyclopedia line as well in the same tick.
       case 'newEnemy':if(!ENEMIES[e.enemy]?.boss && !(e.enemy==='toad' && events.some(o=>o.type==='toad' && (six || o.slick))) && !(six && e.enemy==='mouse')) enemyNotice(e.enemy);break;
@@ -833,7 +838,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         const [title,desc]=TOAD_TEXT.caught(number(e.amount),e.king);
         toadGone(e);luck.jackpot();enqueue(title,desc,'toad','jackpot',{duration:2600,ttl:5000});haptic(40);break;
       }
-      case 'toadEscape':toadGone(e);enqueue(TOAD_TEXT.escape,'','toad','toast',{duration:2200,ttl:6000});break;
+      case 'toadEscape':toadGone(e);enqueue(e.plain ? TOAD_TEXT.home : TOAD_TEXT.escape,'','toad','toast',{duration:2200,ttl:6000});break;
       // 3.8.0 봄숲 아기 다람쥐 (sim/events.js): the edge pin, the minimap blink and its ground ring say where; once it is home or gone, its call is
       // stale and leaves the queue.
       case 'eventStart':enqueue(...EVENT_TEXT.start,'squirrel','jackpot',{duration:2600,ttl:6000});haptic(30);break;
@@ -1240,7 +1245,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     label(levelText,'Lv.'+h.level);bar(xpBar,h.xp/h.xpNext);
     // 3.2.0: from stage 7 on the waves never pause, so the waiting card is a button while a wave runs: a tap opens the pick at once
     // (the openPerks command; the field waits behind the sheet). At a quiet phase the offer comes by itself and the chip only waits.
-    const wait=cardWaitLine(live);
+    const wait=cardWaitLine(live,!!sim.retryWaits);
     visible(cardWait,!!wait && !(v6Of(live) && beats.holdsCard(live)));
     if(wait) {
       label(cardWait,wait.text);
@@ -1345,7 +1350,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       owedNote._agValue=owed;owedNote.hidden=!owed;root.classList.toggle('ag-owing',!!owed);
       if(owed) label(owedNote,'다시 모으는 중 '+(owed>=100000 ? compact(owed,number) : number(owed)));
     }
-    if(v6Of(live)) {handsUpdate(live,sim);beats.update(live,sim,dt);}
+    if(v6Of(live)) {handsUpdate(live,sim);beats.update(live,sim,dt,near?.word ?? null);}
     if(refresh) {
       recommended=advised(sim) ? sim.recommendPlotId() : null;onRecommend?.(recommended);
       hud(live,sim);mvp.track(live);

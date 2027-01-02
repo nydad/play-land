@@ -274,7 +274,14 @@ function upgrade(c,t,p,cost) {
   if (t.level===5) applySpin(c,t,p,cost,true);
   else bump(t,'invested',cost);
 }
-function star(c,t,p,cost) {
+// 6.0.0 큰 별 (data/v6/curve.js bigStars): the two results the next bought star offers, or null.
+export function bigStar(c,t) {
+  const rule=c.v6?.curve.bigStars, n=starUps(t).length+1, pair=t.level===5 ? rule?.at[n] : null;
+  if (!pair) return null;
+  const f=TOWERS[t.type];
+  return ((f.kind==='support' && f.support!=='guard' && rule.support?.[n]) || pair).map(key=>key==='trait' ? STAR.traits[t.type] : key);
+}
+function star(c,t,p,cost,key='A') {
   addMoney(c.s,p.paid-cost);
   p.paid=p.payCarry=0;
   spendCheap(c);
@@ -283,7 +290,7 @@ function star(c,t,p,cost) {
   c.everUpgrade=true;
   // 3.4.0: a bought star (별 강화) rolls for a lucky star too, like a level-up (the roll always happens, so replays stay aligned).
   if (random(c)<LUCK.starChance && canStar(c,t,towerMemory(c,t).base)) giveStar(c,t);
-  applySpin(c,t,p,cost,false);
+  applySpin(c,t,p,cost,false,bigStar(c,t)?.[key==='B' ? 1 : 0]);
 }
 
 function statValue(c,b,key) {
@@ -307,8 +314,8 @@ function statValue(c,b,key) {
 // receipt's growth line by GROWTH_KEYS, so a kind added here loads as well as it saves.
 export const growthKey=family=>family.kind==='attack' || family.support==='guard' ? 'dmg' : 'wetTime';
 export const GROWTH_KEYS=new Set(Object.values(TOWERS).map(growthKey));
-function applySpin(c,t,p,cost,levelUp) {
-  const before=towerMemory(c,t).base, roll=spinStar(c,t.type,t,before), {result,jackpot}=roll;
+function applySpin(c,t,p,cost,levelUp,chosen=null) {
+  const before=towerMemory(c,t).base, roll=chosen ? {result:chosen,jackpot:true} : spinStar(c,t.type,t,before), {result}=roll, jackpot=!chosen && roll.jackpot;
   if (levelUp) t.levelRoll=roll;
   else t.starUps=[...starUps(t),roll];
   const after=towerMemory(c,t).base;
@@ -322,7 +329,7 @@ function applySpin(c,t,p,cost,levelUp) {
   const pending=c.s.run.starReceipts??=[];
   const sequence=(c.s.run.starSequence??0)+1; c.s.run.starSequence=sequence;
   const receipt={receipt:sequence,towerId:t.id,plotId:p.id,name:family.branches[t.branch].name,x:t.x,z:t.z,
-    star:starUps(t).length,result,jackpot,reel:starPool(t.type),cost,refund,growth,
+    star:starUps(t).length,result,jackpot,...(chosen && {big:true}),reel:chosen && !starPool(t.type).includes(chosen) ? [...starPool(t.type),chosen] : starPool(t.type),cost,refund,growth,
     effect:result==='refund' ? null : change(result),amount:result==='refund' ? refund : strengthOf(roll)*STAR.bonus[result]};
   // 3.1.5: the star that awakens the tower (★5, ★8) says so on its card.
   if (after.ability && after.ability.tier!==before.ability?.tier) {
@@ -540,6 +547,13 @@ export function padCommand(c,cmd) {
     t.targetMode = cmd.mode; c.emit('targetMode',{towerId:t.id,mode:cmd.mode}); return;
   }
   if (cmd.branch !== 'A' && cmd.branch !== 'B') return 'badArg';
+  if (t.level===5 && bigStar(c,t)) {
+    const cost=starPrice(c,t), due=Math.max(0,cost-p.paid);
+    if (!cost) return 'maxed';
+    if (c.s.money<due) return 'money';
+    c.s.money-=due; p.paid+=due; c.emit('pay',{plotId:p.id,amount:due,progress:1});
+    star(c,t,p,cost,cmd.branch); return;
+  }
   if (t.level !== 3) return 'notLv3';
   if (t.branch) return 'hasBranch';
   const cost=price(c,t), remaining=Math.max(0,cost-p.paid);
@@ -762,7 +776,12 @@ export function info(c,id) {
 // ('공격 +40% · 속도 +15% · 돌려받기 1번'; '' before the first star).
 function starInfo(c,t,p) {
   const ups=starUps(t), cost=starPrice(c,t), rolls=towerRolls(t), bonus=starBonus(rolls);
-  return { starLevel:ups.length,starMax:starCap(t),starCost:cost||null,starDue:cost ? Math.max(0,cost-p.paid) : null,
+  // 6.0.0 starGain: what the next star's own step is worth (1.06: +6%), and the two cards of a 큰 별.
+  const now=c.v6 && cost ? towerMemory(c,t).base : null, next=now && model(c,t.type,t.level,t.branch,t.stars,plotReach(c,t.plotId),rolls,1,ups.length+1), pair=now && bigStar(c,t);
+  const key=growthKey(TOWERS[t.type]), before=now && statValue(c,now,key), grow=next && before>0 ? statValue(c,next,key)/before : null;
+  const big=pair?.map((stat,i)=>{ const m=model(c,t.type,t.level,t.branch,t.stars,plotReach(c,t.plotId),[...rolls,{result:stat,jackpot:true}],0,ups.length+1);
+    return {key:'AB'[i],star:stat,cost,before:statValue(c,now,stat),after:statValue(c,m,stat)}; }) ?? null;
+  return { starLevel:ups.length,starMax:starCap(t),starCost:cost||null,starDue:cost ? Math.max(0,cost-p.paid) : null,...(c.v6 && {starGain:grow,bigStar:big}),
     starPool:t.level===5 ? [...starPool(t.type)] : null,starRolls:[...rolls],starBonus:bonus,
     starLine:starLine(bonus,rolls.filter(roll=>symbolOf(roll)==='refund').length),
     // 3.1.5 awakening: { id, name, tier (0: not yet), text, next (the star count that unlocks the next tier), nextName, nextText } for a

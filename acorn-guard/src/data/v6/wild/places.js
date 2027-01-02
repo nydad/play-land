@@ -52,7 +52,7 @@ const winter = {
   10: { 2: row(['fox'], T.fox, 0.55, [mimic('W', 8), ants('W', 80, 13)]) },
   11: { 4: row(['ball'], T.snow, 0.7, [snowball('S', 10, { share: 0.7 }), mice('N', 113, 17), ants('E', 113, 24)]) },
   // (From here on the waves of a shape change places with every visit: waves.js ORDER. A thing stands in the wave whose own mass it takes the place of.)
-  12: { spots: [{ thing: 'ice', path: 'W', d: 15.5, waves: [4] }], 2: row(['ball', 'plank'], T.both, 0.7, [snowball('E', 11, { share: 0.6 }), planks('S', 13, { share: 0.5 })]), 4: row(['ice'], T.ice, 0.85, [ants('W', 120, 13)]) },
+  12: { spots: [{ thing: 'ice', path: 'W', d: 15.5, waves: [4] }], 2: row(['ball', 'plank'], T.both, 0.7, [snowball('E', 11, { share: 0.6 }), planks('S', 13, { share: 0.5 })]), 4: row(['ice'], T.ice, 0.75, [ants('W', 120, 13)]) },
   13: { spots: [{ thing: 'ice', path: 'N', d: 20, waves: [3] }], 3: row(['ice', 'ball'], T.iceBall, 0.65, [snowball('N', 12)]) },
   14: { seat: { boar: 'tiger' }, 4: row(['fox', 'plank'], T.fox, 0.7, [mimic('S', 8), planks('S', 13)]) },
   15: { spots: [{ thing: 'tree', path: 'S', d: 8, waves: [3] }], 2: row(['plank'], T.plank, 0.7, [planks('S', 12), exam('hedgehog', 'E', 14)]), 3: row(['tiger', 'tree'], T.persimmon, 0.7, [tiger('S', 9), crows('S', 43, 12)]) },

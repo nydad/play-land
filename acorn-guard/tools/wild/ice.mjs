@@ -20,7 +20,7 @@ export const hand = {
     if (t.cracks < t.of) return cross(k, r, t);
     // (His own work until the first of them are near, and again when they are all past it.)
     const them = s.enemies.filter(e => e.hp > 0 && e.pathId === t.pathId && e.type === h.enemy), n = them.filter(e => e.d >= t.d && e.d <= t.d + t.len).length;
-    if (!mem.go && !them.some(e => e.d > t.d - 6 && e.d < t.d + t.len)) return false;
+    if (!mem.go && !them.some(e => e.d < t.d + t.len)) return false;
     const go = greedy ? n >= 45 || ((mem.top ?? 0) >= 8 && mem.top > n + 3) : n >= 10;
     mem.top = Math.max(mem.top ?? 0, n);
     if (go || mem.go) { mem.go = k.me(r).at >= t.d - 1; const p = k.at(r, t.d - 2); return k.go(p.x, p.z, k.dist(H, p) < 12); }

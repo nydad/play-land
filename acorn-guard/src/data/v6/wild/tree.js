@@ -10,7 +10,7 @@ export const BOUGHS = Object.freeze(Array.from({ length: 7 }, (_, i) => {
 const along = (b, f) => { const k = Math.min(2, Math.floor(f * 3)), u = f * 3 - k; return b[k].map((v, j) => v + (b[k + 1][j] - v) * u); };
 export const PERCHES = Object.freeze([0.97, 0.78, 0.6, 0.44, 0.88].flatMap((f, r) => BOUGHS.map((b, i) => along(b, f - 0.03 * part(i + r, 0.7)))).concat([[0.05, 3.65, -0.1]]));
 export const TREE = Object.freeze({
-  on: false,
+  on: true,
   clear: 2.3,                     // m from the trunk to the nearest site
   side: 2.1, trunk: 0.95,         // m from the road's middle to the trunk; he bumps it nearer than this
   solid: 0.55,                    // the trunk itself: he slides round it

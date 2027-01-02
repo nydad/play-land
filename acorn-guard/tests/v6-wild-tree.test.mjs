@@ -103,6 +103,16 @@ test('6.0.0 까치밥 감나무: a log that rolls past it does the same, and hon
   const seen = until(sim, 6, () => s.wild.tree[0].shaken, () => { const t = s.wild.tree[0]; s.hero.x = t.rx; s.hero.z = t.rz; s.hero.ult = 100; s.hero.ultReady = true; sim.cmd({ type: 'ult' }); });
   assert.equal(of(seen, 'treeRam')[0]?.by, 'log');
 });
+test('6.0.0 까치밥 감나무: it stays into the next wave with new fruit, and whoever sits in it stays there', () => {
+  const at = seated(8, { spots: [{ thing: 'tree', path: 'N', d: 17, waves: [1, 2] }], rule: { eat: 30 } }), { sim, s } = at, old = s.wild.tree[0];
+  until(sim, 30, () => s.wave.latestIndex >= 1, () => { away(s); sim.cmd({ type: 'callWave' }); });
+  assert.equal(s.wild.tree.length, 1);
+  at.t = s.wild.tree[0];
+  assert.ok(at.t !== old && at.t.x === old.x && at.t.fruit > 11.9);
+  until(sim, 0.1);
+  assert.ok(at.t.birds >= 8, at.t.birds + ' sit there');
+  assert.ok(of(ram(at, 1.2), 'treeDrop').length >= 8);
+});
 test('6.0.0 까치밥 감나무: the same seed does the same twice', () => {
   const run = () => { const at = seated(12), seen = ram(at, 4); return JSON.stringify([seen.filter(e => e.type.startsWith('tree')), at.s.enemies.map(e => [e.id, e.x, e.y, e.z, e.hp])]); };
   assert.equal(run(), run());

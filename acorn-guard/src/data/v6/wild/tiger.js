@@ -5,7 +5,7 @@ const rows = {
     counter: '개미 떼 속에서 기다리다 비켜요 · 엎어져 있을 때 몰아쳐요', ability: {}, boss: true, wild: 'tiger' },
 };
 export const TIGER = Object.freeze({
-  on: false, rows,
+  on: true, rows,
   intro: { tiger: '호랑이 대장 · 대장만 쫓아와서 덮쳐요. 개미 떼 속에서 기다리다 비키면 떼가 납작해져요.' },
   beats: { tiger: ['sling', 'cannon', 'mirror'] },
   // Its line in the briefing is data/text.js BOSS_GIMMICK, the look of a tower it landed by view/disable-looks.js.

@@ -404,16 +404,17 @@ export function rulesTick(c) {
     cue(c, rc, 'angryBarn', { x: s.barn.x, z: s.barn.z, r: 0, time: P.angryBarn.time });
   }
   rc.barn = s.barn.hp;
-  if (!s.enemies.length) return;
-  if (k.iceShards) for (const e of s.enemies) if (e.frozen > 0) c.mob.get(e).frozeAt = c.tick;
-  if (k.slipAcorn) slip(c, rc);
-  if (k.barnKick && rc.kicks < of(P.barnKick.times, k.barnKick) && c.tick % 3 === 0) kick(c, rc);
+  // (Before the empty field's return: the sweep that leaves nobody standing is the one that earns it.)
   if (k.acornRain && !rc.rained && c.sweep?.rows.at(-1)?.tick === c.tick - 1 && c.sweep.n >= of(P.acornRain.count, k.acornRain)) {
     rc.rained = true;
     const { x, z } = rc.last ?? h, value = Math.round(cratePurse(c, s.wave.latest) * P.acornRain.purse);
     drop(c, x, z, value, 0, false, true);
     cue(c, rc, 'acornRain', { x, z, r: 2.5, count: c.sweep.n, value });
   }
+  if (!s.enemies.length) return;
+  if (k.iceShards) for (const e of s.enemies) if (e.frozen > 0) c.mob.get(e).frozeAt = c.tick;
+  if (k.slipAcorn) slip(c, rc);
+  if (k.barnKick && rc.kicks < of(P.barnKick.times, k.barnKick) && c.tick % 3 === 0) kick(c, rc);
 }
 // The faster of two hurries wins (종소리 응원 uses the same two fields, awaken.bellCheer).
 function hurry(c, t, mul, time) {

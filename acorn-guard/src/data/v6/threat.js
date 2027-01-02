@@ -1,7 +1,7 @@
 // 6.0.0 how dangerous the animals are (G2 THREAT, G3). Owner: THREAT. Read only under s.run.v6. Multipliers on 4.0.0's TUNING by stage (the last entry
 // repeats), so the forecast, the minimap, the wave plan and the live wave all read the same numbers.
 export const THREAT = {
-  winter: { count: [1, 1, 1, 0.64, 0.95, 1], hp: [2.45, 1.78, 3.7, 4.7, 3.75], speed: [1], bossHp: [0.6, 0.33, 0.41, 2.4, 0.15], visitHp: [0.5, 0.3, 0.22, 0.16, 0.3] },
+  winter: { count: [1, 1, 1, 0.64, 0.95, 1], hp: [2.53, 1.78, 3.7, 4.7, 3.75], speed: [1], bossHp: [0.6, 0.33, 0.41, 2.4, 0.15], visitHp: [0.5, 0.3, 0.22, 0.16, 0.3] },
   spring: { count: [1, 1, 0.81, 0.75, 0.85, 1], hp: [2.73, 1.6, 2.15, 3.1, 2.7], speed: [1], bossHp: [0.68, 0.3, 0.58, 0.64, 1.15] },
   // The same by the wave's place in its stage (1..6): { count:[6], hp:[6], pace:[6] }, or null. Ordinary animals only (never a leader, a crowned pack or a horde).
   ramp: { winter: { count: [1, 1, 1, 1, 1, 1], hp: [1, 1.2, 1.45, 1.5, 1.6, 1.15], pace: [1, 1, 1, 1, 1, 1] }, spring: { count: [1, 1, 1, 1, 1, 1], hp: [1, 1.2, 1.35, 1.4, 1.5, 1.15], pace: [1, 1, 1, 1, 1, 1] } },
@@ -32,7 +32,7 @@ export const THREAT = {
 // with a careful hand (tools/v6-gates.mjs --only=late): hands off must fall, and it is the animals of the stage that fell it, not its leader.
 const LATE = {
   winter: { hp: [3.85, 3.55, 4, 2.15, 2.45, 2.7, 2.45, 1.7, 1.93, 1.05, 1.35, 1.85, 2.2, 1.38, 1.7], bossHp: [0.15, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.18] },
-  spring: { hp: [10.8, 6.6, 11.4, 5, 4.6, 3.8, 2.85, 3.6, 2.9, 4.8, 3.4], bossHp: [1, 1.1, 1, 0.65, 1.1, 1.1, 0.6, 1.1, 1, 0.6, 0.85] },
+  spring: { hp: [12, 6.4, 12.8, 5.1, 4.9, 3.9, 2.9, 4, 3.15, 5.6, 3.8], bossHp: [1.2, 1.2, 1.2, 0.65, 1.3, 1.3, 0.75, 1.3, 1.2, 0.75, 1] },
 };
 for (const [campaign, rows] of Object.entries(LATE)) for (const [key, list] of Object.entries(rows)) {
   const early = THREAT[campaign][key];

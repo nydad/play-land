@@ -19,7 +19,7 @@ export const TREE = Object.freeze({
   birds: ['crow', 'swallow', 'bat', 'butterfly'],
   bump: 2.5,                      // m/s
   least: 3, under: 6,             // fewer birds than `least` only flutter up (the tree is not used up); unless `under` animals stand under it on the road
-  drop: { share: 0.15, each: 0.012, most: 0.55, down: 1.6, ground: 4.5, over: 0.3, hop: 3, fall: 30 },   // the birds that sat hop up (m/s) and come down (m/s²), all of them under way within `over` s: health lost (share + each × birds, `most` at most), s dizzy, s they cannot fly
+  drop: { share: 0.15, each: 0.012, most: 0.55, down: 1.6, ground: 4.5, over: 0.2, hop: 3, fall: 30 },   // the birds that sat hop up (m/s) and come down (m/s²), all of them under way within `over` s: health lost (share + each × birds, `most` at most), s dizzy, s they cannot fly
   rain: { span: 5, r: 1.2, share: 0.18, daze: 1.2 },  // what is left of the fruit falls on the road: m of it, m round each, health lost, s dizzy
   sap: { time: 3, lie: 1.4 },     // 꿀: a pot lying under the tree holds whoever fell into it: so much longer on the ground, and dizzy
   skin: { winter: 'persimmon', spring: 'cherry' },

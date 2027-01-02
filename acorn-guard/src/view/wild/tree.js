@@ -56,7 +56,7 @@ export class TreeFx {
       if (!r.shaken && r.birds >= TREE.least) {
         const full = r.birds >= 12, y = K.ground(r.x, r.z);
         K.numbers.tag('×' + r.birds, r.x, y + 4.35, r.z, (22 + Math.min(18, r.birds * 0.6)) * (1 + 0.16 * g.pop), full ? '#ffe066' : '#fff6cf', 1);
-        if (full) K.numbers.tag(T.hint, r.x, y + 5.2, r.z, 20 + 1.5 * Math.sin(K.clock * 9), '#fff6cf', 1);
+        if (full) K.numbers.tag(T.hint, r.x, y + 5.75, r.z, 20 + 1.5 * Math.sin(K.clock * 9), '#fff6cf', 1);
       }
     }
     // One whose wave is over goes the way it came.

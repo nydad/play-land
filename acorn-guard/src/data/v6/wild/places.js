@@ -41,7 +41,7 @@ const winter = {
   4: { 3: row(['spider'], T.thread, 0.65, [thread('N', 11), ants('N', 110, 13)]) },
   5: { 3: row(['ball', 'plank'], T.train, 0.6, [planks('S', 11), ball('S', 17, { share: 0.7 })]) },
   6: { 3: row(['spider'], T.threads, 0.65, [thread('W', 10), ants('W', 75, 12), thread('N', 10.5), ants('N', 75, 12.5)]) },
-  7: { 4: row(['tiger'], T.tiger, 0.65, [ants('N', 110, 11), tiger('N', 13.5)]) },
+  7: { 4: row(['tiger'], T.tiger, 0.65, [ants('N', 110, 13), tiger('N', 6)]) },
   8: { 4: row(['ball'], T.balls, 0.65, [ball('E', 12, { share: 0.6 }), ball('S', 12.5, { share: 0.6 })]) },
   9: { seat: { boar: 'tiger' }, spots: [{ thing: 'tree', path: 'E', d: 14, waves: [4] }], 4: row(['tree'], T.tree, 0.7, [crows('E', 43, 12)]) },
   10: { 2: row(['fox'], T.fox, 0.55, [mimic('W', 8), ants('W', 80, 13)]) },

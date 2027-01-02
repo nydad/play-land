@@ -56,8 +56,8 @@ export const BRANCHES = {
   fluff: grow('fluff', [1.08, 1.08]),
   seednet: grow('seednet', [1.25, 1.25], [{ ground: 2.2 }, { ground: 3 }]),
   scarecrow: grow('scarecrow', [2.4, 2, 1.7]),
-  decoy: grow('decoy', [1.6, 1.6]),
-  chime: grow('chime', [1.3, 1.3]),
+  decoy: grow('decoy', [1.28, 1.28]),
+  chime: grow('chime', [1.04, 1.04]),
 };
 // The card's sentence where 4.0.0's names a number these rules changed.
 for (const [id, desc] of Object.entries({

@@ -23,5 +23,8 @@ export function barnDanger(s, routes, out = { on: false }) {
   out.x = count ? x / count : s.barn.x; out.z = count ? z / count : s.barn.z;
   return out;
 }
+// 길막: is his strength about to go (row: data/v6/hands.js hold; left: 0..1; n: bodies he holds)? In the last quarter of it, and a second before the end of a big
+// crowd's press, which takes it faster. The dial, the ticks and the hand turn there together.
+export const spentSoon = (row, left, n) => left < Math.max(0.25, row.base + row.each * n);
 // A leader's bite by size: 0 a nibble, 1 a mouthful, 2 a disaster (of a barn of 100). The size of its number, its shake, its words and its sound.
 export const biteSize = bite => bite >= 20 ? 2 : bite >= 8 ? 1 : 0;

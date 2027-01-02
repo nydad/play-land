@@ -106,8 +106,9 @@ export class RigBatches {
         skins.push(drawPart(this.scene, node, shadow, key === 'hero', decor && this.scenery, this.scenery?.wind));
         return;
       }
-      const m = node.material,
-        cast = shadow && !m.transparent;
+      const m = node.material;
+      let cast = shadow && !m.transparent;
+      for (let o = node; cast && o; o = o.parent) if (o.userData.light) cast = false;
       const geo = node.geometry;
       const layout = Object.keys(geo.attributes)
         .sort()

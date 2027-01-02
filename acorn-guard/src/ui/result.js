@@ -6,7 +6,7 @@ import { FEEL_TEXT } from '../data/text.js';
 import { road } from './briefing.js';
 
 const KEY = 'acorn-guard-moments6-v1';
-const fresh = () => ({ stage: 0, sweep: 0, wave: 0, saved: 0, forms: [], links: 0, roads: new Map(), shown: null });
+const fresh = () => ({ stage: 0, sweep: 0, wave: 0, saved: 0, forms: [], blows: 0, roads: new Map(), shown: null });
 export const moments = { now: fresh(), run: 0 };
 export function newStage(stage) { moments.run = Math.max(moments.run, moments.now.sweep); moments.now = { ...fresh(), stage }; }
 export function newRun() { moments.now = fresh(); moments.run = 0; }
@@ -29,17 +29,20 @@ function memory(s, ctx) {
 export function resultTiles(tiles, s, ctx) {
   const m = moments.now, seen = memory(s, ctx), out = tiles.map(t => ({ ...t }));
   if (seen.sweep >= 10) out[0] = { key: FEEL_TEXT.biggest, value: FEEL_TEXT.times(seen.sweep), tag: seen.record ? FEEL_TEXT.record : '' };
-  const moment = m.saved ? FEEL_TEXT.saved(m.saved) : m.forms.length ? FEEL_TEXT.formed(m.forms.at(-1)) : m.links ? FEEL_TEXT.linked : '';
+  const moment = m.saved ? FEEL_TEXT.saved(m.saved) : m.forms.length ? FEEL_TEXT.formed(m.forms.at(-1)) : m.blows ? FEEL_TEXT.blown(m.blows) : '';
   if (moment && out.length > 2) out[2] = { key: FEEL_TEXT.moment, value: moment };
   return out;
 }
-// One line under the cells: how little was missing of a leader that got in, then one small thing to beat next time.
+// One line under the cells: how little was missing of a leader that got in, then one small thing to beat next time: the form whose card waits for its stars first
+// (ctx.goal: sim.formGoal), which is what the next stage's acorns are for.
 export function resultLine(s, ctx) {
-  const e = ctx.detail, seen = memory(s, ctx), leaks = e?.stats?.leaks ?? 0;
+  const e = ctx.detail, seen = memory(s, ctx), leaks = e?.stats?.leaks ?? 0, form = ctx.goal;
   if (ctx.final) return '';
   if (e?.leader === 'walked') return FEEL_TEXT.left(nameOf(e.enemy), Math.max(1, Math.round(100 * e.left))) + '\n' + FEEL_TEXT.goals.leader(nameOf(e.enemy));
+  if (form?.name) return FEEL_TEXT.goals.form(form);
   if (leaks > 0 && leaks <= 12) return FEEL_TEXT.goals.clean(leaks);
   if (leaks > 60) return FEEL_TEXT.goals.fewer(Math.floor(leaks * 0.6 / 10) * 10);
+  if (form && form.made < form.of) return FEEL_TEXT.goals.forms(form);
   const best = Math.max(seen.before, seen.sweep);
   return best >= 10 ? FEEL_TEXT.goals.sweep(Math.ceil((best + 5) / 10) * 10) : '';
 }

@@ -378,7 +378,13 @@ export function areaHit(c,x,z,p,kind,all=false) {
   // 6.0.0 a ground shell spends itself on the first bodies it meets (data/v6/branches.js MATCH.shell): those behind them take a share.
   const shell=p.family==='cannon' && p.by==='tower' ? c.v6?.match.shell : null;
   let met=0;
-  for (const e of c.grid.near(x,z,p.splash,c.area)) if ((all||sky||!e.flying||p.airShare) && (sky||!e.high)) hit(c,e,p,x,z,shell && met++>=shell.full ? shell.rest : 1);
+  const list=c.grid.near(x,z,p.splash,c.area);
+  if (shell && list.length>shell.full) list.sort((a,b)=>(a.x-x)**2+(a.z-z)**2-(b.x-x)**2-(b.z-z)**2 || a.id-b.id);   // (the nearest first: the grid's own order is its cells')
+  for (const e of list) if ((all||sky||!e.flying||p.airShare) && (sky||!e.high)) {
+    const part=shell && met>=shell.full ? shell.rest : 1;
+    if (e.hp>0 && !e.dusty) met++;   // (a dead or a dusty body takes nobody's place)
+    hit(c,e,p,x,z,part);
+  }
 }
 function shards(c,q,m,p,count,dmg,r,impactKind) {
   const phase=random(c)*Math.PI*2;

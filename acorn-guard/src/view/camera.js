@@ -63,6 +63,7 @@ export class CameraFollow {
     this.tour = null;
     this.tourSeconds = null;
     this.hold = null;
+    this.wide = null;
     this.overview = false;
   }
   // The intro sweep (§20.19): CHAPTERS[].tour { paths, seconds } lists the lanes to follow from
@@ -206,6 +207,9 @@ export class CameraFollow {
       z = b?.z ?? this.bossZ;
       distance *= 0.71;
     }
+    // 6.0.0 the last leader falls and the whole field with him: the frame steps back to see it (view/finale-fx.js moves `k`).
+    const wide = mode === 'follow' ? this.wide : null;
+    if (wide) { x += (wide.x - x) * wide.k; z += (wide.z - z) * wide.k; distance += Math.max(0, wide.distance - distance) * wide.k; }
     // 3.2.0 flow: a short landscape screen's tray is a side panel at the left (ui/index.js syncSide). The hero is carried to the middle of
     // what it leaves: the camera aims that many pixels (of the ground at its target's depth) to his left. Not in the overview, the victory
     // frame or the barrage's framing, which place the picture themselves; it eases in and out with the camera's own follow.

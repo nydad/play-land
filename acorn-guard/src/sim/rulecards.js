@@ -154,8 +154,10 @@ export function towerHit(c, e, m, p) {
       }
     }
   }
-  if (k.venomZap && p.dtype === 'elec' && e.poison && !(c.tick < m.zapRest)) {
+  if (k.venomZap && p.dtype === 'elec' && !(c.tick < m.zapRest)) {
     const big = formOf(c, c.towerById.get(p.owner) ?? null, 'venomZap'), R = big || P.venomZap;
+    // (찌릿찌릿 번짐: a bolt stings by itself, and the next one pops what it left.)
+    if (!e.poison) { if (big && e.hp > 0) poison(c, e, 1, p.dmg * R.sting, R.max, 0, p.owner); return zapped(c, e, k, p); }
     m.zapRest = c.tick + ticks(R.rest);
     const rc = memory(c), pool = m.pool, power = pool.dps * pool.stacks * pool.t * of(R.of, k.venomZap), stacks = pool.stacks;
     const list = nearest(c, e.x, e.z, R.r, R.most, o => o !== e && o.hp > 0 && !(c.tick < c.mob.get(o).splashRest));
@@ -172,8 +174,9 @@ export function towerHit(c, e, m, p) {
     }
     cue(c, rc, 'venomZap', { x: e.x, z: e.z, r: R.r, towerId: p.owner, id: e.id, ids: ids(list), stacks, ...(big && { form: true }) });
   }
-  if (k.honeyFire && p.dtype === 'beam' && c.s.pools.length) lightHoney(c, e.x, e.z, 0);
+  zapped(c, e, k, p);
 }
+function zapped(c, e, k, p) { if (k.honeyFire && p.dtype === 'beam' && c.s.pools.length) lightHoney(c, e.x, e.z, 0); }
 // ---- a tower's attack is made (combat.towerPayload): 외딴 초소 ----
 export function lonerShot(c, t, p) {
   const rc = memory(c);
@@ -362,7 +365,9 @@ export function logReturn(c, log, mem) {
 function marks(c, rc) {
   const k = c.special, list = c.s.towers, forms = formMarks(c), on = k.loner || k.neighbor || k.mirrorLink || forms.length;
   if (!on) { if (c.s.cardMarks) delete c.s.cardMarks; rc.alone = rc.beside = null; return; }
-  const key = list.map(t => t.id + t.type).join() + '/' + (k.mirrorLink ?? 0) + '/' + forms.join();
+  let key = (k.mirrorLink ?? 0) + 1;
+  for (const t of list) key = Math.imul(key, 31) + t.id | 0;
+  for (const [id, card] of forms) key = Math.imul(key, 31) + id * 7 + card.length * 131 + card.charCodeAt(0) | 0;
   if (rc.key === key && c.s.cardMarks) return;
   rc.key = key;
   const out = c.s.cardMarks = { loners: [], pairs: [], links: [], ...(forms.length && { forms }) };
@@ -399,16 +404,17 @@ export function rulesTick(c) {
     cue(c, rc, 'angryBarn', { x: s.barn.x, z: s.barn.z, r: 0, time: P.angryBarn.time });
   }
   rc.barn = s.barn.hp;
-  if (!s.enemies.length) return;
-  if (k.iceShards) for (const e of s.enemies) if (e.frozen > 0) c.mob.get(e).frozeAt = c.tick;
-  if (k.slipAcorn) slip(c, rc);
-  if (k.barnKick && rc.kicks < of(P.barnKick.times, k.barnKick) && c.tick % 3 === 0) kick(c, rc);
-  if (k.acornRain && !rc.rained && c.sweep && c.sweep.n >= of(P.acornRain.count, k.acornRain)) {
+  // (Before the empty field's return: the sweep that leaves nobody standing is the one that earns it.)
+  if (k.acornRain && !rc.rained && c.sweep?.rows.at(-1)?.tick === c.tick - 1 && c.sweep.n >= of(P.acornRain.count, k.acornRain)) {
     rc.rained = true;
     const { x, z } = rc.last ?? h, value = Math.round(cratePurse(c, s.wave.latest) * P.acornRain.purse);
     drop(c, x, z, value, 0, false, true);
     cue(c, rc, 'acornRain', { x, z, r: 2.5, count: c.sweep.n, value });
   }
+  if (!s.enemies.length) return;
+  if (k.iceShards) for (const e of s.enemies) if (e.frozen > 0) c.mob.get(e).frozeAt = c.tick;
+  if (k.slipAcorn) slip(c, rc);
+  if (k.barnKick && rc.kicks < of(P.barnKick.times, k.barnKick) && c.tick % 3 === 0) kick(c, rc);
 }
 // The faster of two hurries wins (종소리 응원 uses the same two fields, awaken.bellCheer).
 function hurry(c, t, mul, time) {

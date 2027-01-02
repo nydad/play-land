@@ -1,8 +1,8 @@
 // 6.0.0 how dangerous the animals are (G2 THREAT, G3). Owner: THREAT. Read only under s.run.v6. Multipliers on 4.0.0's TUNING by stage (the last entry
 // repeats), so the forecast, the minimap, the wave plan and the live wave all read the same numbers.
 export const THREAT = {
-  winter: { count: [1, 1, 1, 0.64, 0.95, 1], hp: [2.45, 1.85, 3.7, 4.7, 3.75], speed: [1], bossHp: [0.6, 0.33, 0.41, 2.4, 0.15], visitHp: [0.5, 0.3, 0.22, 0.16, 0.3] },
-  spring: { count: [1, 1, 0.81, 0.75, 0.85, 1], hp: [2.65, 1.6, 2.15, 3.1, 2.7], speed: [1], bossHp: [0.68, 0.3, 0.58, 0.64, 1.15] },
+  winter: { count: [1, 1, 1, 0.64, 0.95, 1], hp: [2.45, 1.78, 3.7, 4.7, 3.75], speed: [1], bossHp: [0.6, 0.33, 0.41, 2.4, 0.15], visitHp: [0.5, 0.3, 0.22, 0.16, 0.3] },
+  spring: { count: [1, 1, 0.81, 0.75, 0.85, 1], hp: [2.73, 1.6, 2.15, 3.1, 2.7], speed: [1], bossHp: [0.68, 0.3, 0.58, 0.64, 1.15] },
   // The same by the wave's place in its stage (1..6): { count:[6], hp:[6], pace:[6] }, or null. Ordinary animals only (never a leader, a crowned pack or a horde).
   ramp: { winter: { count: [1, 1, 1, 1, 1, 1], hp: [1, 1.2, 1.45, 1.5, 1.6, 1.15], pace: [1, 1, 1, 1, 1, 1] }, spring: { count: [1, 1, 1, 1, 1, 1], hp: [1, 1.2, 1.35, 1.4, 1.5, 1.15], pace: [1, 1, 1, 1, 1, 1] } },
   // visitHp: a leader that visits mid-stage (absent: bossHp). A leader at the door bites base × (min + (max − min) × (health left / full health) ^ power),
@@ -31,8 +31,8 @@ export const THREAT = {
 // the waves do (data/v6/waves.js late); the numbers fall along the story because 4.0.0's own health already rises. Measured with nobody at the keys as well as
 // with a careful hand (tools/v6-gates.mjs --only=late): hands off must fall, and it is the animals of the stage that fell it, not its leader.
 const LATE = {
-  winter: { hp: [2.02, 2.45, 2.78, 1.6, 1.63, 1.92, 1.36, 1.18, 1.38, 0.81, 1, 1.28, 1.38, 1.02, 1.25], bossHp: [0.14, 0.19] },
-  spring: { hp: [8, 6.4, 7.6, 4.6, 4, 3.6, 2.8, 2.95, 2.5, 3.2, 3.05], bossHp: [0.6, 0.7, 0.55, 0.5, 0.7, 0.7, 0.32, 0.6, 0.6, 0.3, 0.7] },
+  winter: { hp: [3.85, 3.55, 4, 2.15, 2.45, 2.7, 2.45, 1.7, 1.93, 1.05, 1.35, 1.85, 2.2, 1.38, 1.7], bossHp: [0.15, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.18] },
+  spring: { hp: [10.8, 6.6, 11.4, 5, 4.6, 3.8, 2.85, 3.6, 2.9, 4.8, 3.4], bossHp: [1, 1.1, 1, 0.65, 1.1, 1.1, 0.6, 1.1, 1, 0.6, 0.85] },
 };
 for (const [campaign, rows] of Object.entries(LATE)) for (const [key, list] of Object.entries(rows)) {
   const early = THREAT[campaign][key];

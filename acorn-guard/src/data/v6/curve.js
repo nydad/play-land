@@ -31,7 +31,7 @@ export const CURVE = {
   // the supply of a lost wave's first retry (WAVE.retryGift 40 70 110 170 240 ... a stage; the 2nd brings twice, every later one three times as much): about a
   // wave's wages, so somebody who is stuck can build what was missing.
   // (4.0.0's list stops at stage 8 while a wave's wages grow eightfold: without the later entries a retry of stage 15 was paid a twentieth of one star.)
-  retryGift: { winter: [3, 6, 5, 4, 3, 6, 7, 8, 8, 9, 10, 10, 12, 13, 12, 13, 15, 17, 19, 22], spring: [5, 7, 6, 5, 4, 5, 6, 7, 7, 8, 8, 9, 10, 11, 11, 12] },
+  retryGift: { winter: [3, 6, 5, 4, 3, 5, 5, 6, 6, 6, 7, 7, 8, 9, 8, 9, 10, 12, 13, 15], spring: [5, 7, 6, 5, 4, 4, 5, 5, 5, 6, 6, 6, 7, 8, 8, 8] },
   // The story's acorn factor (data/story-adapt.js) for these rules: null = 4.0.0's table, or { from, alpha, cap, expected:[...] } measured again.
   // Measured on these practice boards (median of seeds 1-3 at each stage's opening; [21] closes stage 20). A careful run holds the same (4판 31,700 · 6판 60,300 · 7판 89,300, four seeds).
   adapt: { from: 6, alpha: 0.8, cap: 2.5, expected: [0, 0, 9100, 19100, 30700, 41500, 59600, 86500, 114500, 150400, 194500, 232600, 272800, 320900, 377500, 439100, 497800,

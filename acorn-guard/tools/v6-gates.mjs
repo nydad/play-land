@@ -201,7 +201,7 @@ if (!isMainThread) {
       const spring = common.campaign === 'spring', stages = opts.stages ? String(opts.stages).split(',').map(Number) : spring ? [8, 10, 12, 14, 16] : [10, 12, 14, 16, 18, 20];
       const rows = await batch(stages.flatMap(st => seeds(N || 4).map((seed, k) => ({ kind: 'careless', seed, label: '' + st, from: st, last: st, retries: 2, ...(spring && { board: k, boards: opts.boards ?? '' }) }))));
       const fell = rows.filter(r => r.cleared < r.stages[0].stage);
-      say(fell.length / rows.length >= 0.35 && fell.length / rows.length <= 0.7, `careless falls in the late stages: ${pct(fell.length, rows.length)} (want 35-70%)`);
+      say(fell.length / rows.length >= 0.35 && fell.length / rows.length <= 0.7, `careless falls in the late stages: ${pct(fell.length, rows.length)} (want 35-70%), lost waves a stage ${(rows.reduce((n, r) => n + r.stages[0].lost, 0) / rows.length).toFixed(2)}`);
       for (const st of stages) say(null, `stage ${st}: falls ${fell.filter(r => r.label === '' + st).length}/${N || 4}, lost waves ${rows.filter(r => r.label === '' + st).map(r => r.stages[0].lost).join(' ')}`);
       return rows;
     },
@@ -300,7 +300,7 @@ if (!isMainThread) {
       say(fell / off.length >= 0.9, `hands off fails stages ${stages[0]}-${stages.at(-1)}: ${pct(fell, off.length)} of ${off.length} (want at least 90%)`);
       say(clears.length / played.length >= 0.75, `careful clears them: ${pct(clears.length, played.length)} of ${played.length} (want 75-90%; above is fine only with lost waves on the way)`);
       say(barn >= 35 && barn <= 85, `careful median barn at a clear: ${barn} (want 35-85)`);
-      say(null, shares(played)); say(null, finales(played));
+      say(null, shares(played)); say(null, finales(played)); say(null, `careful lost waves a stage: ${(played.reduce((n, r) => n + r.stages[0].lost, 0) / played.length).toFixed(2)}`);
       for (const st of stages) {
         const mine = played.filter(r => r.label === 'careful ' + st), ok = mine.filter(won), idle = off.filter(r => r.label === 'off ' + st);
         say(ok.length > 0 ? null : false, `stage ${st}: careful ${ok.length}/${mine.length}, barn ${ok.map(r => r.stages[0].barn).join(' ') || '-'}, lost waves ${mine.map(r => r.stages[0].lost).join(' ')}, ordinary bites ${mine.map(r => Math.round(r.stages[0].ordinary)).join(' ')}, `+

@@ -67,7 +67,8 @@ const winter = {
 const spring = {
   1: { spots: [{ thing: 'ice', path: 'N', d: 14, waves: [3], cracks: 1 }], 3: row(['ice'], T.ice1, 0.75, [ants('N', 90, 17, 1)]) },
   2: { 3: row(['ball'], T.melon, 0.65, [melon('E', 15)], { hp: 0.85 }) },
-  3: { spots: [{ thing: 'tree', path: 'W', d: 17, waves: [4, 5] }], 4: row(['tree'], T.cherry, 1, [crows('W', 30, 14)]) },
+  // (One close flock that turns the tree black: whoever rams it keeps most of them off the barn. Thirty in a long file were a wall so early.)
+  3: { spots: [{ thing: 'tree', path: 'W', d: 17, waves: [4, 5] }], 4: row(['tree'], T.cherry, 1, [horde('crow', 'W', 16, { span: 1.6, delay: 14 })]) },
   4: { 3: row(['plank'], T.plank, 0.6, [planks('S', 12)]) },
   5: { 3: row(['spider'], T.thread, 0.6, [thread('S', 10), ants('S', 110, 12)]) },
   6: { 4: row(['tiger'], T.tiger, 0.65, [ants('S', 80, 9), tiger('S', 9)]) },

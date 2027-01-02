@@ -21,7 +21,7 @@ import { retryGiftFor } from '../data/v6/index.js';
 import { COMBINE } from '../data/v6/combine.js';
 import { milestoneAt } from './hunt.js';
 import { hordesReset } from './horde.js';
-import { aimAllowed, retryIn } from './feel.js';
+import { aimAllowed, openingTime, retryIn } from './feel.js';
 
 // 9 (v1.2): hero stage and honey cooldown, previewed champions, per-chapter fever, new bites and level data.
 // 10 (v2.0): surge modifier, retries re-roll luck, overlap call premium, lane-identity waves and retuned data.
@@ -205,7 +205,7 @@ function validateCheckpoint(c,cp,sites) {
     need(repeated || w.latest===w.next-1 || (w.latest===0 && w.latestIndex===-1));
   }
   const ch=c.data.CHAPTERS[cp.chapter-1];
-  const buildTime=cp.mode==='endless'?ENDLESS.buildTime:(ch.buildTime??WAVE.build);
+  const ownTime=cp.mode==='endless'?ENDLESS.buildTime:(ch.buildTime??WAVE.build), buildTime=c.v6 ? openingTime(c,cp.chapter,cp.mode,ownTime) : ownTime;
   // 3.2.0 눈보라: the countdown before a late stage's twist wave is the chapter's own plus the breather (sim/omen.js), and the clear-the-field trim
   // leaves the breather alone, so the bounds below are the old ones plus the breather. A save from before (a countdown of at most the chapter's own)
   // is inside them: the new countdown is longer, never shorter.

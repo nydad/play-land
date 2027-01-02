@@ -226,14 +226,14 @@ test('6.0.0 한 방 싹쓸이: most of a big horde in one blow brings the bundle
   assert.deepEqual(g.sim.cmd({ type: 'reroll', offerId: g.s.perks.offer.id }), { ok: true });
   assert.equal(g.s.perks.rerolls, left - 1);
 });
-test('6.0.0 한 방 싹쓸이: with no card owed every animal of the blow pays again, once; a horde that falls bit by bit brings nothing', () => {
+test('6.0.0 한 방 싹쓸이: with no card owed the bundle is full of acorns, once; a horde that falls bit by bit brings nothing', () => {
   const g = armed(); g.s.perks.pending = 0;
   const e = blown(g), from = g.seen.length;
   assert.ok(e.blow); g.run(4);
   const paid = g.seen.slice(from).filter(v => v.type === 'sweepPay');
   assert.equal(paid.length, 1); assert.ok(!g.s.sweepGift); assert.equal(g.s.phase, 'wave');
-  const each = g.seen.filter(v => v.type === 'kill' && v.enemy === 'ant').reduce((n, v) => n + v.value, 0);
-  assert.ok(paid[0].value > 0 && paid[0].value <= each * 1.3, paid[0].value + ' of ' + each);
+  const spilt = g.seen.slice(from).filter(v => v.type === 'coinSpawn' && Math.hypot(v.x - paid[0].x, v.z - paid[0].z) < 1e-6).reduce((n, v) => n + v.value, 0);
+  assert.ok(paid[0].value > 10 && spilt === paid[0].value, paid[0].value + ' of ' + spilt);
   const small = gift(); small.s.hero.xpNext = 1e9; small.s.perks.pending = 0;
   const s = sweep(small); small.run(4);
   assert.ok(s.clean && !s.blow); assert.ok(!small.seen.some(v => v.type === 'sweepPay')); assert.ok(!small.s.sweepGift);

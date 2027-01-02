@@ -437,7 +437,7 @@ export const HOWTO = [
 // it over HOWTO by title (`instead`) and add the rest behind.
 export const HOWTO6 = {
   instead: {
-    '초소 세우기·키우기': '빈 터 옆에 서서 초소 카드를 누르면 바로 지어져요. 네 번째 초소부터는 지을 때마다 새 초소 값이 올라요. 같은 초소가 둘을 넘으면 그 초소는 키우는 값도 같이 올라서, 골고루 섞는 편이 이득이에요. 하나 더 지을지, 있는 걸 키울지 골라 봐요.',
+    '초소 세우기·키우기': '빈 터 옆에 서서 초소 카드를 누르면 바로 지어져요. 네 번째 초소부터는 지을 때마다 새 초소 값이 올라요. 같은 초소는 셋째부터 짓는 값도 키우는 값도 비싸져서, 골고루 섞는 편이 이득이에요. 하나 더 지을지, 있는 걸 키울지 골라 봐요.',
     '갈래 고르기': `세 단계까지 키우면 갈래를 골라요. 첫 별은 아주 싸고, 별 ${AWAKEN.at[0]}개면 초소가 깨어나 새 힘을 써요. 별 ${AWAKEN.at[1]}개면 한 번 더 깨어나요. 7번째와 10번째는 둘 중 하나를 고르는 큰 별이에요.`,
   },
   more: [
@@ -589,7 +589,7 @@ export const COMBINE_TEXT = {
   gift: '한 방 싹쓸이 선물!',
   free: '공짜로 한 번 다시 뽑기',
   blow: '한 방 싹쓸이!',
-  paid: coins => '쓰러뜨린 만큼 한 번 더! 도토리 +' + coins,
+  paid: coins => '꾸러미에서 도토리 +' + coins,
   now: '합체!',
   maybe: n => '별 ' + n + '개면 합체',
   twin: '거울 둘이면 합체',
@@ -610,6 +610,7 @@ export const FEEL_TEXT = {
   ready: '준비 끝!',
   waits: full => full ? '팔면 제값 그대로' : '천천히 준비해요',
   swap: '이 초소를 바꿔 봐요',
+  shop: '이제부터 첫 웨이브 전에는 초소를 제값 그대로 팔 수 있어요. 하나라도 팔면 시계가 멈추니, 이번 동물들에 맞게 바꿔 봐요.',
   dare: coins => '지금 불러요 +' + coins,
   prize: (field, secs, pot, log) => [field + '마리 남음', secs && secs + '초', pot ? '꿀단지 −' + pot + '초' : log && '통나무 +' + log + '%'].filter(Boolean).join(' · '),
   dared: '겹쳐 불렀어요!',

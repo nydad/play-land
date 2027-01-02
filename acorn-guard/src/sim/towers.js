@@ -18,26 +18,28 @@ import { idleAt, mayRest, forestWave } from './forest.js';
 import { builtZoneAt, REFUND } from '../data/forest-year.js';
 import { GEAR, gearAt } from '../data/gear.js';
 import { wakeSurge } from './awaken.js';
-import { aimAllowed, branchAim, defaultAim, fullRefund } from './feel.js';
+import { aimAllowed, branchAim, defaultAim, fullRefund, soldInShop } from './feel.js';
 import { formCheck } from './combine.js';
 
 // A fixture's own ability table wins over the shipped one.
 const abilityTable=c=>c.data.ABILITIES ?? c.v6?.awaken.table ?? ABILITIES;
 // 6.0.0 (docs/V6.md): prices, role tags and awakening stars by the run's rules (4.0.0's without c.v6).
 // A new tower's price counts the towers that stand (6.0.0 curve.js crowd); one raised in another's place does not count that one.
-// (curve.js same: and every purchase of a family counts its own towers, the new one among them.)
-const alike=(c,family,level)=>{ let n=level===1 ? 1 : 0; for (const t of c.s.towers) if (t.type===family) n++; return n; };
-export const costOf=(c,family,level,replaced=false)=>priceOf(c.v6,family,level,level===1 ? c.s.towers.length-Number(replaced) : 0,c.v6?.curve.same ? alike(c,family,level) : 0);
+// (curve.js same: and every purchase of a tower counts its place in its family, t the how-manyth that was built; a new one comes last. By the place and not by how many
+// stand: the same board then costs the same in whatever order it is bought. Counting them all made selling four cannons, raising two and building the four again a
+// quarter cheaper than raising six where they stood.)
+const alike=(c,family,t)=>{ let n=t ? 0 : 1; for (const o of c.s.towers) if (o.type===family && (!t || o.id<=t.id)) n++; return n; };
+export const costOf=(c,family,level,replaced=false,t=null)=>priceOf(c.v6,family,level,level===1 ? c.s.towers.length-Number(replaced) : 0,c.v6?.curve.same ? alike(c,family,t) : 0);
 const rolesOf=(c,family,level,key)=>rolesFor(c.v6,family,level,key,level>=4 && key ? TOWERS[family].branches[key].id : null);
 
-export function price(c,t) { return t.level < 5 ? Math.round(costOf(c,t.type,t.level+1)*c.discount) : 0; }
+export function price(c,t) { return t.level < 5 ? Math.round(costOf(c,t.type,t.level+1,false,t)*c.discount) : 0; }
 // What the next level still costs after the pad payment (0 at Lv5).
 export const due=(c,t)=>Math.max(0,price(c,t)-c.plotById.get(t.plotId).paid);
 // Prices after the fifth use the previous whole-acorn purchase price. 0: no star to buy (below Lv5, or at the cap).
 function starPrice(c,t) {
   const n=starUps(t).length;
   if (t.level!==5 || n>=STAR.saveMax) return 0;
-  let cost=Math.round(costOf(c,t.type,5)*STAR.priceMul[Math.min(n,STAR.max-1)]*c.discount);
+  let cost=Math.round(costOf(c,t.type,5,false,t)*STAR.priceMul[Math.min(n,STAR.max-1)]*c.discount);
   // 3.2.5 the endless forest prices a star past ★5 by a star's own power, so acorns that follow its growth keep buying; 3.4.0 ×1.09 a star
   // (ENDLESS_PAY.starPrice) now that a kill pays only half the growth after endless wave 31; 3.4.2 ×1.12 again, a star's own damage step, so
   // piling stars on one tower no longer buys more damage per acorn with every star (owner, endless wave 65: four ★30 towers).
@@ -45,7 +47,7 @@ function starPrice(c,t) {
   const endless=c.s.mode==='endless';
   // 6.0.0 lateStars (data/v6/curve.js): from that star on a price of its own, so a full board still has something worth the walk.
   const late=c.v6?.curve.lateStars;
-  if (late && n+1>=late.from) return Math.round(costOf(c,t.type,5)*c.discount*late.price*late.step**(n+1-late.from));
+  if (late && n+1>=late.from) return Math.round(costOf(c,t.type,5,false,t)*c.discount*late.price*late.step**(n+1-late.from));
   if (c.v6) cost=Math.round(cost*atStage(c.v6.curve.starCost,n+1));
   for (let i=STAR.max;i<=n;i++) cost=Math.round(cost*(endless ? ENDLESS_PAY.starPrice : i>=STAR.lateFrom ? STAR.latePrice : STAR.laterPrice));
   return cost;
@@ -536,6 +538,7 @@ export function padCommand(c,cmd) {
     // 3.7.0: a sale the zone's window paid in full counts against it (a resting tower's never does: it always sells whole).
     if (!towerIdle(c,t) && zoneWindow(c)) c.zoneSells={at:w.next,gen:c.s.gen,n:(c.zoneSells?.at===w.next && c.zoneSells.gen===c.s.gen ? c.zoneSells.n : 0)+1};
     addMoney(c.s,refund); removeTower(c,p,t,refund); auras(c);
+    if (c.v6) soldInShop(c);   // 손보는 시간 (sim/feel.js)
     c.s.hero.soldHere=true; return;
   }
   if (cmd.type === 'upgrade') {

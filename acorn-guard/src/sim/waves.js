@@ -29,7 +29,7 @@ import { escorts, hordesStart, hordesReset, hordesTick, hordeSpawned } from './h
 import { dustSchedule, dustReset } from './dust.js';
 import { handsReset } from './hands.js';
 import { combineReset } from './combine.js';
-import { callPrize, clearWaits, feelReset, leaderEnd, retryWaits } from './feel.js';
+import { callPrize, clearWaits, feelReset, leaderEnd, openingTime, retryWaits, shopHeld } from './feel.js';
 
 const POOL=['mouse','weasel','ant','snail','raccoon','mole','crow','caterpillar','beetle','hedgehog','ladybug','glider'];
 // v2 endless: wave k replays the corresponding wave in the story cycle with its own chapter's counts and spacing
@@ -306,7 +306,8 @@ export function callState(c) {
   let field=0;
   for (let i=0;i<s.enemies.length;i++) if (s.enemies[i].hp>0 && s.enemies[i].type!=='toad') field++;
   w.callField=field;
-  const base=earlyBonus(w,(s.phase==='build'?s.phaseT:w.nextIn)+c.skippedCountdown);
+  // (6.0.0 손보는 시간: the seconds added for changing the board pay nothing.)
+  const base=earlyBonus(w,(s.phase==='build' ? c.v6 && s.mode==='story' ? Math.min(s.phaseT,c.data.CHAPTERS[s.chapter-1].buildTime??WAVE.build) : s.phaseT : w.nextIn)+c.skippedCountdown);
   w.callBonus=c.waveStart?.bonus ?? Math.floor(base*(field ? COIN.overlapMul : 1));
 }
 export function chapterStats() { return { kills:0,leaks:0,collected:0,dmgDealt:0,picks:[],mvp:null }; }
@@ -374,7 +375,7 @@ export function finishIntro(c) {
   const s=c.s;
   if (s.wave.latestIndex>=0) c.phase(s.wave.running.length?'wave':'countdown');
   else {
-    const duration=s.mode==='endless'?ENDLESS.buildTime:(c.data.CHAPTERS[s.chapter-1].buildTime??WAVE.build);
+    const own=s.mode==='endless'?ENDLESS.buildTime:(c.data.CHAPTERS[s.chapter-1].buildTime??WAVE.build), duration=c.v6 ? openingTime(c,s.chapter,s.mode,own) : own;
     c.phase('build',duration); s.wave.nextIn=s.phaseT;
   }
   // A restored clear can carry a card into the briefing. Give control back on confirm
@@ -546,6 +547,7 @@ export function startWave(c,called,intro=false) {
   resetAbilities(c);
   preview(c); callState(c);
 }
+const HEAP_WAIT=15;
 export function spawner(c) {
   const s=c.s,w=s.wave;
   if (s.phase==='chapterClear') return;
@@ -554,6 +556,7 @@ export function spawner(c) {
     // holdIntro (a play setting): the chapter briefing waits for skipIntro instead of timing out.
     if (!c.holdIntro && !(s.phaseT=dec(s.phaseT,DT))) finishIntro(c);
   }
+  else if (s.phase==='build' && c.v6 && shopHeld(c)) w.nextIn=null;   // 6.0.0 손보는 시간 (sim/feel.js)
   else if (s.phase==='build') {
     s.phaseT=dec(s.phaseT,DT); w.nextIn=s.phaseT; if (!s.phaseT) startWave(c,false);
   } else if (w.nextIn!==null && !(w.nextIn=dec(w.nextIn,DT))) startWave(c,false);
@@ -609,10 +612,11 @@ export function spawner(c) {
         const g=mouth.slots[mouth.next];
         if (g.at>elapsed+1e-9) break;
         // 6.0.0 on a full field a horde's next heap waits in the burrow until the whole of it fits, and then bursts out: one by one it would be no horde.
-        if (g.horde && heap && g.j%heap===0 && escortLimit-s.enemies.length<Math.min(heap,m.groups[g.g].count-g.j)) break;
+        // (HEAP_WAIT s at most since its time or its last body: a field nobody clears would keep it in for three quarters of a minute.)
+        if (g.horde && heap && g.j%heap===0 && escortLimit-s.enemies.length<Math.min(heap,m.groups[g.g].count-g.j) && elapsed-Math.max(g.at,mouth.out ?? 0)<HEAP_WAIT) break;
         const body=spawn(c,g.enemy,path,row.globalIndex,g.elite,0,0,g.origin,null,g.hpScale,g.plated,g.armor,g.pace,false,g.affix,g.wanted,g.seat);
         if (g.horde) hordeSpawned(c,row.globalIndex,g.g,body);
-        mouth.next++; row.cursor++; row.pendingSpawns--;
+        mouth.next++; mouth.out=elapsed; row.cursor++; row.pendingSpawns--;
         if (c.mouthIds.has(path)) occupied.add(path);
         if (mouth.runner) { c.runnerRelease.set(path,c.burrowTick+g.spacing); break; }
       }

@@ -85,7 +85,7 @@ test('v6 late stars: past the second awakening a star costs less than it did and
   assert.ok(late.from > V6.awaken.at[1] && late.growth > V6.curve.starGrowth && late.step > late.growth, 'the price climbs faster than the damage');
   const sim = practiceSim(16, { seed: 5, skill: 'good', manualUpgrade: true }), s = sim.state, rows = s.towers.filter(t => t.starUps.length >= late.from - 1);
   assert.ok(rows.length > 8);
-  for (const t of rows) { const info = sim.towerInfo(t.id), n = t.starUps.length + 1; assert.equal(info.starCost, Math.round(sim.priceOf(t.type, 5) * late.price * late.step ** (n - late.from))); }
+  for (const t of rows) { const info = sim.towerInfo(t.id), n = t.starUps.length + 1; assert.equal(info.starCost, Math.round(sim.priceOf(t.type, 5, t.id) * late.price * late.step ** (n - late.from))); }
 });
 
 test('v6 late stages: six shapes, no two alike in a row, a mass behind every pair of leaders, three pushes at the end of an act, and every wave says what comes', () => {

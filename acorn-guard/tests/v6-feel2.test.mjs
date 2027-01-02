@@ -3,7 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSim } from '../src/sim/index.js';
 import { TOWERS } from '../src/data/towers.js';
-import { WAVE } from '../src/data/constants.js';
+import { COIN, WAVE } from '../src/data/constants.js';
+import { practiceSim } from '../src/game/practice.js';
+import { FEEL6 } from '../src/data/v6/feel.js';
+import { FEEL_TEXT } from '../src/data/text.js';
 import { V6 } from '../src/data/v6/index.js';
 import { clearWaits, crowdScore, feelReset, showShots } from '../src/sim/feel.js';
 
@@ -207,4 +210,33 @@ test('6.0.0 일찍 부르기: the button says how many are still out and what th
   assert.match(title, /\+100/); for (const part of ['31마리', '5초', '−10초']) assert.ok(line.includes(part), part + ' in ' + line);
   const words = ['준비 끝!', '12초']; assert.equal(beats.callWords(live, { callPrize: null }, words), words, 'an empty field: 4.0.0\'s words');
   assert.match(beats.callWords(live, { retryWaits: true, checkpoints: { wave: { retried: true } } }, words)[1], /제값/);
+});
+
+// ---- 손보는 시간 ----
+test('6.0.0 손보는 시간: from stage 7 on a tower sells whole until the first wave, a sale stops the clock, and who sells nothing waits for nothing', () => {
+  const open = (chapter, options = {}) => { const sim = practiceSim(chapter, { seed: 9, skill: 'good', manualUpgrade: true, ...options }); sim.cmd({ type: 'skipIntro' }); for (let i = 0; i < 20 && sim.state.phase === 'perk'; i++) { sim.cmd({ type: 'pickPerk', offerId: sim.state.perks.offer.id, index: 0 }); } sim.step(1 / 60); return sim; };
+  const early = open(6); assert.equal(early.state.phase, 'build'); assert.equal(early.shopOpen, false);
+  assert.ok(early.towerInfo(early.state.towers[0].id).sellValue < early.state.towers[0].invested);
+  const sim = open(8), s = sim.state, from = FEEL6.shop.time;
+  assert.equal(s.phase, 'build'); assert.equal(sim.shopOpen, true); assert.equal(sim.retryWaits, false);
+  assert.ok(s.wave.nextIn <= from && s.wave.nextIn > from - 2, String(s.wave.nextIn));
+  // The seconds added pay nothing for the call.
+  assert.ok(s.wave.callBonus <= Math.floor(6 * (COIN.callBase + COIN.callStep * s.wave.next) + 1), String(s.wave.callBonus));
+  const t = s.towers.find(o => o.level === 5), p = s.plots.find(q => q.id === t.plotId), purse = s.money;
+  assert.equal(sim.towerInfo(t.id).sellValue, t.invested);
+  Object.assign(s.hero, { x: p.padX, z: p.padZ }); sim.setMove(0, 0); for (let i = 0; i < 40; i++) sim.step(1 / 60);
+  assert.deepEqual(sim.cmd({ type: 'sell', plotId: p.id }), { ok: true });
+  assert.equal(s.money, purse + t.invested);
+  for (let i = 0; i < 60 * 30; i++) sim.step(1 / 60);
+  assert.equal(s.phase, 'build'); assert.equal(sim.retryWaits, true); assert.equal(s.wave.canCall, true); assert.equal(s.wave.nextIn, null);
+  // A reload in the middle of it keeps the sale and the full price; its seconds run again.
+  const back = createSim({ save: JSON.parse(JSON.stringify(sim.save())), manualUpgrade: true, nearTowers: true });
+  assert.equal(back.state.phase, 'build'); assert.equal(back.shopOpen, true); assert.equal(back.state.towers.length, s.towers.length);
+  assert.deepEqual(sim.cmd({ type: 'ready' }), { ok: true });
+  assert.equal(s.phase, 'wave'); assert.equal(sim.shopOpen, false);
+  assert.ok(sim.towerInfo(s.towers[0].id).sellValue < s.towers[0].invested);
+  // Who sells nothing: the wave comes by itself.
+  const idle = open(8); for (let i = 0; i < 60 * (from + 1) && idle.state.phase === 'build'; i++) idle.step(1 / 60);
+  assert.equal(idle.state.phase, 'wave');
+  assert.match(FEEL_TEXT.waits(true), /제값/);
 });

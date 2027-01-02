@@ -9,8 +9,9 @@ export const COMBINE = Object.freeze({
   // A swept horde opens the card that is owed: `wait` ticks after its last fall, while nothing presses, `window` ticks at most; `door`: no animal nearer
   // than this to the barn along its road (m).
   // blow: 한 방 싹쓸이. Of a horde of at least `least`, `share` fell inside one sweep (HORDE.sweepWindow s): the card that is owed comes as a golden hand (one card of
-  // it makes a big form or comes nearest to one, and its first reroll is free); with no card owed every animal of that blow pays a second time.
-  gift: Object.freeze({ wait: 72, window: 600, door: 14, blow: Object.freeze({ least: 60, share: 0.6 }) }),
+  // it makes a big form or comes nearest to one, and its first reroll is free); with no card owed it is full of
+  // acorns: a supply crate's purse for every `per` animals of that blow, `most` purses at most (so it is worth about the same at every stage).
+  gift: Object.freeze({ wait: 72, window: 600, door: 14, blow: Object.freeze({ least: 60, share: 0.6, per: 60, most: 2.5 }) }),
   // 합체 사다리: how many bought stars the 1st, 2nd, ... form of a run asks of its tower. The first two belong to the first minutes; the rest are what the stars of the
   // long middle are for (23 sites stand finished after stage 6: until this list all nine forms were made on the first evening, each for the cheapest star there is).
   // 2부 has half as many sites again to spread its stars over and four stages fewer.

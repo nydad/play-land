@@ -4,8 +4,6 @@
 // Events: hordeWarn, hordeStart, hordeSwept, sweep (docs/V6.md has the fields).
 import { DT } from '../data/constants.js';
 import { dustSpawn } from './dust.js';
-import { baseBounty } from './economy.js';
-import { stat } from './perks.js';
 import { groundRoads, queueReinforcements, status } from './enemies.js';
 import { oneBlow, sweptClean } from './combine.js';
 
@@ -18,7 +16,7 @@ export function hordesStart(c,wave,groups) {
 }
 export function hordesReset(c) { if (c.s.hordes) c.s.hordes.length=0; c.sweep=null; c.hordeMem=null; c.sentAt=null; c.escorts=null; }
 // What only `hordeSwept` tells, kept off the live list: how far along its road the horde came (`far`, 0-1) and its falls of the last sweepWindow s.
-const memoryOf=(c,h)=>{ const all=c.hordeMem??=new Map(); let row=all.get(h.id); if (!row) all.set(h.id,row={far:0,rows:[],n:0,burst:0,value:0,pay:0}); return row; };
+const memoryOf=(c,h)=>{ const all=c.hordeMem??=new Map(); let row=all.get(h.id); if (!row) all.set(h.id,row={far:0,rows:[],n:0,burst:0}); return row; };
 // Every spawner tick of a wave that is sending animals: the clock to the first body and the warning.
 export function hordesTick(c,wave,elapsed,groups) {
   for (const h of c.s.hordes) {
@@ -44,19 +42,18 @@ export function hordeLost(c,e,m,fell) {
   mem.far=Math.max(mem.far,fell ? Math.min(1,e.d/m.route.length) : 1);
   if (fell) {
     h.killed++; h.firstT??=c.s.t;
-    // (value: its plain bounty. 한 방 싹쓸이, sim/combine.js: what the animals of the fullest blow are worth is paid again.)
-    const span=Math.round(c.v6.horde.sweepWindow/DT), last=mem.rows.at(-1), value=baseBounty(c,e.type,e.wave,e.elite,stat(c,'eco','coinValue',1),e.tier??0)*(m.coinScale??1);
-    if (last?.tick===c.tick) { last.n++; last.value+=value; } else mem.rows.push({tick:c.tick,n:1,value});
-    mem.n++; mem.value+=value;
-    while (c.tick-mem.rows[0].tick>span) { const row=mem.rows.shift(); mem.n-=row.n; mem.value-=row.value; }
-    if (mem.n>=mem.burst) { mem.burst=mem.n; mem.pay=mem.value; }
+    const span=Math.round(c.v6.horde.sweepWindow/DT), last=mem.rows.at(-1);
+    if (last?.tick===c.tick) last.n++; else mem.rows.push({tick:c.tick,n:1});
+    mem.n++;
+    while (c.tick-mem.rows[0].tick>span) mem.n-=mem.rows.shift().n;
+    mem.burst=Math.max(mem.burst,mem.n);
   } else h.leaked++;
   if (h.alive || h.spawned<h.count) return;
   h.state='over';
   const clean=h.killed>=h.count*c.v6.horde.sweepShare, blow=clean && oneBlow(c,mem.burst,h.count);
   c.emit('hordeSwept',{id:h.id,wave:h.wave,pathId:h.pathId,enemy:h.enemy,count:h.count,killed:h.killed,leaked:h.leaked,
     time:h.firstT===undefined ? 0 : c.s.t-h.firstT,far:mem.far,burst:mem.burst,clean,...(blow && {blow}),x:e.x,z:e.z});
-  if (clean) sweptClean(c,h,blow,mem.pay);
+  if (clean) sweptClean(c,h,blow ? mem.burst : 0);
 }
 // 꼬리 뛰기 (data/v6/threat.js THREAT.tail): a wave that has sent everybody and has only a few ordinary animals left, or whose stragglers have been about for
 // `late` s. They bolt for the door and nothing shoves them back (enemies.moveEnemies: m.firm), so a fight that is won ends in a chase and not in a minute of

@@ -54,9 +54,10 @@ const RESOLVES = [
 export const CARDS = [...RULES, ...PERKS.filter(p => LATE.includes(p.id)).map(p => ({ ...p, effect: { ...p.effect, from: LATE_FROM } })), ...PERKS.filter(p => p.keystone), ...RESOLVES, ...PERKS.filter(p => p.fallback)];
 // ownFamily: an offer always holds at least one card about a family on the board (false = 4.0.0's weighted draw).
 // needs: a rule card does nothing until one of these families stands (a card that is not named works on any board, a card that is not a rule card needs one of its own
-// tags). A hand holds at most `asleep` of the cards that do nothing yet: one is a reason to build that tower, two are an empty hand.
+// tags). A hand holds at most `asleep` of the cards that do nothing yet (and they come `sleepy` times as often): one
+// is a reason to build that tower, two are an empty hand.
 // flyers: 쿵 추락 is dealt from the last hand before the first stage in which something flies on.
-export const CARD_RULE = { ownFamily: true, asleep: 1, flyers: ['birdFall'],
+export const CARD_RULE = { ownFamily: true, asleep: 1, sleepy: 0.5, flyers: ['birdFall'],
   needs: { splitCone: ['sling'], rollNut: ['cannon'], trapDomino: ['trap'], puddle: ['fountain'], strawDance: ['scarecrow'], babyBee: ['hive'], honeyFire: ['cannon', 'mirror'],
     venomZap: ['shroom'], iceShards: ['fountain'], bowling: ['fountain', 'cannon', 'scarecrow'], mirrorLink: ['mirror'] } };
 

@@ -212,7 +212,7 @@ function drawCards(c, golden=false) {
     if (families.some(f => !c.s.unlocked.includes(f))) continue;
     if ((c.s.perks.owned.find(o => o.id === p.id)?.stacks ?? 0) >= p.max) continue;
     const preferred = families.some(f => c.s.towers.some(t => t.type === f));
-    pool.push({ p, weight: preferred ? R.ownedWeight : 1 });
+    pool.push({ p, weight: (preferred ? R.ownedWeight : 1)*(c.v6 && asleep(c,p) ? c.v6.cardRule.sleepy ?? 1 : 1) });
     counts[groupOf(p)]++;
   }
   for (const row of pool) row.weight *= R.weights[groupOf(row.p)] / counts[groupOf(row.p)];

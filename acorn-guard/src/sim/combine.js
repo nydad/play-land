@@ -3,7 +3,7 @@
 // the order they were made (absent before the first). A made form is paid for: it lives on every awakened tower of its family, and a sale does not take it away.
 import { CARD_PLAY } from '../data/v6/cards.js';
 import { COMBINE_TEXT } from '../data/text.js';
-import { drop } from './economy.js';
+import { cratePurse, drop } from './economy.js';
 import { holding } from './hands.js';
 import { openPerks } from './perks.js';
 import { prime } from './rulecards.js';
@@ -11,25 +11,25 @@ import { towerMemory } from './towers.js';
 
 const table = c => c.v6?.combine ?? null, PILES = 8;
 
-// ---- the gift: c.gift { id, at, until, x, z, blow, coins }; s.sweepGift { id, x, z }: the bundle at the hero's feet, only for 한 방 싹쓸이 ----
+// ---- the gift: c.gift { id, at, until, x, z, blow (how many fell in the one blow, 0: no bundle) }; s.sweepGift { id, x, z }: the bundle at the hero's feet, only for 한 방 싹쓸이 ----
 // horde.js hordeLost: did `n` of a horde of `count` in one blow make it a 한 방 싹쓸이?
 export const oneBlow = (c, n, count) => { const B = table(c)?.gift?.blow; return !!B && count >= B.least && n >= B.share * count; };
-// horde.js hordeLost: horde h (its s.hordes row) has just ended clean. blow: in one blow; coins: what the animals of that blow paid.
-export function sweptClean(c, h, blow = false, coins = 0) {
+// horde.js hordeLost: horde h (its s.hordes row) has just ended clean. blow: how many of it went in one blow, if that was most of it.
+export function sweptClean(c, h, blow = 0) {
   const G = table(c)?.gift;
   // (The fall that ended the horde may pay for the card in this very tick, so whether one is owed is asked later, in giftTick.)
-  // (Two hordes in a few seconds: a bundle does not give way to a plain one, and a second bundle adds its acorns to the first.)
+  // (Two hordes in a few seconds: a bundle does not give way to a plain one, and a second blow joins the first.)
   if (!G || (c.gift && !blow)) return;
-  if (c.gift?.blow) { c.gift.coins += coins; return; }
+  if (c.gift?.blow) { c.gift.blow += blow; return; }
   const { x, z } = c.events.at(-1);   // (hordeSwept, just said: where the last one fell)
-  c.gift = { id: h.id, at: c.tick + G.wait, until: c.tick + G.window, x, z, blow, coins };
+  c.gift = { id: h.id, at: c.tick + G.wait, until: c.tick + G.window, x, z, blow };
   if (blow) c.s.sweepGift = { id: h.id, x, z };
 }
-// No card for the bundle: it bursts into acorns at his feet, as much as the animals of the blow paid.
+// No card for the bundle: it bursts into acorns at his feet.
 function giftPays(c, g) {
   dropGift(c);
-  const h = c.s.hero, value = Math.floor(g.coins);
-  if (!g.blow || value <= 0) return;
+  if (!g.blow) return;
+  const B = table(c).gift.blow, h = c.s.hero, value = Math.round(cratePurse(c, c.s.wave.latest) * Math.min(B.most, g.blow / B.per));
   let left = value;
   for (let i = PILES; i > 0; i--) { const part = Math.round(left / i); left -= part; drop(c, h.x, h.z, part, 0, false, true, 0.8); }
   c.emit('sweepPay', { id: g.id, x: h.x, z: h.z, value });

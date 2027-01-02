@@ -17,7 +17,7 @@ import {lossRows,lossTip} from './loss.js';
 // feel
 import {closeLine,lossLines,resultLine,resultTiles,resultTitle} from './result.js';
 // combine
-import {COMBINE_TEXT} from '../data/text.js';
+import {COMBINE_TEXT,FEEL_TEXT} from '../data/text.js';
 import {briefCounter,chapterBrief,counterLine,endlessBrief,hillRange,roadNames,siteLine,tierColor} from './briefing.js';
 import {PLAY_LAND} from '../site.js';
 import {giftWaiting} from '../sim/hunt.js';
@@ -756,6 +756,8 @@ export function makeScreens(overlay, game, api) {
     if(brief.growthLine) tip('branch',brief.growthLine);
     if(brief.lateLine && !v6Of(s)) tip('bear',brief.lateLine);
     if(brief.shape) tip(brief.shape.icon,brief.shape.text);
+    // 손보는 시간 (sim/feel.js): told once, when it opens for the first time.
+    if(!endless && v6Of(s)?.feel?.shop?.from===s.chapter) tip('coin',FEEL_TEXT.shop);
     if(brief.roadLine) tip('arrow',brief.roadLine);
     // 3.2.2 (audit D13): the supply and the twist are explained above the roads in the first late stage only; the rest of the winter's rules (and the
     // surprises that can come) wait in the details below, so the road list stays near the top of a phone's screen (briefing.js rulesSeen).

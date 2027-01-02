@@ -166,7 +166,9 @@ export function makeBeats(hud) {
     // The call button's two lines, from the HUD's own words; may return others (sim.callPrize, sim.retryWaits).
     callWords(live, sim, words) {
       if (sim.retryWaits) flag(hud.call, 'dare', false);
-      if (sim.retryWaits) return [FEEL_TEXT.ready, FEEL_TEXT.waits(!!sim.checkpoints?.wave?.retried && live.towers.length > 0)];
+      if (sim.retryWaits) return [FEEL_TEXT.ready, FEEL_TEXT.waits((sim.shopOpen || !!sim.checkpoints?.wave?.retried) && live.towers.length > 0)];
+      // (손보는 시간: a late stage opens, and until its first wave a tower sells for all it took.)
+      if (sim.shopOpen) return [FEEL_TEXT.ready, Math.ceil(live.wave.nextIn ?? live.phaseT) + '초 · ' + FEEL_TEXT.waits(live.towers.length > 0)];
       const p = sim.callPrize;
       flag(hud.call, 'dare', !!p);
       if (!p) return words;

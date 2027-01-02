@@ -293,7 +293,8 @@ export class CrowdFx {
       for (const at of CROWD_FX.tiers) if (this.peak >= at) this.tier++;
       this.numbers.sweepAt(this.peak, this.tier, p.x, this.ground(p.x, p.z) + 1.6, p.z);
     }
-    if (this.peak && this.t - this.lastRise > CROWD_FX.hold) { this.numbers.sweepEnd(); this.word = 0; this.peak = 0; this.tier = 0; this.spent = true; this.low = this.n; }
+    // (The sim's clock stands still at the victory: the last count lets go there, and the party has the picture.)
+    if (this.peak && (this.t - this.lastRise > CROWD_FX.hold || s.phase === 'victory')) { this.numbers.sweepEnd(); this.word = 0; this.peak = 0; this.tier = 0; this.spent = true; this.low = this.n; }
     // A new count waits until the field has been quiet for a moment, so a long stream is not one count after another.
     // (Or until a fresh burst stands out of the stream by as many again: under a board that never rests the second horde had no count at all.)
     if (this.spent && !this.peak) { this.low = Math.min(this.low, this.n); if (this.n < CROWD_FX.show || this.n >= this.low + CROWD_FX.show) this.spent = false; }

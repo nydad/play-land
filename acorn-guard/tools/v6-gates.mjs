@@ -5,7 +5,7 @@
 //   --seed0=N       the first seed of the block (default 1). 1-8999 are for tuning; 9000 and up are the fresh seeds of a final report: never tune on them
 //   --runs=N        runs (careless, careful) or runs per row (two, mono, boards, cards, late) instead of the gate's own number
 //   --last=N        the careful gate stops after stage N (default 5)
-//   --workers=N     worker threads (default 2; AG_WORKERS too)
+//   --workers=N     worker threads (default 2; AG_WORKERS too). Runs are remembered and take turns with every other gate tool on the machine: tools/sim-pool.mjs
 //   --branches=sling:A,hive:B   only these boards in the mono gate
 //   --cards=a,b     only these cards in the cards gate (the whole list of 33 takes several minutes)
 //   --hoard         the careless player of the first 6.0.0 gates, who shrugs at a full purse one time in three
@@ -25,6 +25,7 @@ import { TOWER_ORDER } from '../src/data/towers.js';
 import { V6 } from '../src/data/v6/index.js';
 import { horde } from '../src/data/v6/waves.js';
 import { createPlayer } from './v6-players.mjs';
+import { everyTurn, memory, turn } from './sim-pool.mjs';
 
 // Fair boards of 2부 (practiceSim rehearses 1부 only): each stage's opening save of a careful run whose barn never falls. Written by the gate `springboards`.
 const BOARDS = new URL('./v6-spring-boards.json.gz', import.meta.url);
@@ -135,16 +136,27 @@ if (!isMainThread) {
   const opts = Object.fromEntries(process.argv.slice(2).map(a => { const [k, ...v] = a.replace(/^--/, '').split('='); return [k, v.length ? v.join('=') : true]; }));
   const workers = Math.max(1, Number(opts.workers ?? process.env.AG_WORKERS ?? 2)), seed0 = Number(opts.seed0 ?? 1), N = Number(opts.runs) || 0;
   const common = { campaign: opts.campaign ?? 'winter', ...(opts.hoard && { hoard: true }), ...(opts.block && { block: true }), ...(opts.v4 && { v4: true }), ...(opts.tables && { tables: opts.tables }) };
+  // What was played before on these very rules is not played again, and a run waits for its turn on the machine (tools/sim-pool.mjs).
+  const seen = memory(play.toString(), opts.tables ? [opts.tables] : []);
   async function batch(jobs, pool = workers) {
-    const rows = new Array(jobs.length); let next = 0, left = jobs.length;
-    await new Promise((resolve, reject) => {
-      for (let w = 0; w < Math.min(pool, jobs.length); w++) {
-        const worker = new Worker(new URL(import.meta.url), { workerData });
-        const feed = () => next < jobs.length ? worker.postMessage({ ...common, ...jobs[next], i: next++ }) : worker.terminate();
-        worker.on('message', m => { if (m.error) { reject(Error(m.error)); return; } rows[m.i] = m.row; feed(); if (!--left) resolve(); });
-        worker.on('error', reject); feed();
-      }
-    });
+    const rows = new Array(jobs.length), todo = [];
+    jobs.forEach((job, i) => { const full = { ...common, ...job, i }, row = job.load || job.keep || job.boards ? null : seen.get(full); if (row) rows[i] = row; else todo.push(full); });
+    if (todo.length < jobs.length) console.log(`  (${jobs.length - todo.length} of ${jobs.length} runs remembered)`);
+    let next = 0;
+    await Promise.all(Array.from({ length: Math.min(pool, todo.length) }, async () => {
+      const worker = new Worker(new URL(import.meta.url), { workerData });
+      try {
+        while (next < todo.length) {
+          const give = await (todo[next]?.load ? everyTurn : turn)(), job = todo[next++];
+          try {
+            if (!job) break;
+            const m = await new Promise((resolve, reject) => { worker.once('message', resolve); worker.once('error', reject); worker.postMessage(job); });
+            if (m.error) throw Error(m.error);
+            rows[job.i] = m.row; if (!job.load && !job.keep && !job.boards) seen.set(job, m.row);
+          } finally { give(); }
+        }
+      } finally { worker.terminate(); }
+    }));
     return rows;
   }
   const seeds = n => Array.from({ length: n }, (_, i) => seed0 + i), median = list => { const v = [...list].sort((a, b) => a - b); return v.length ? v[Math.floor((v.length - 1) / 2)] : NaN; };

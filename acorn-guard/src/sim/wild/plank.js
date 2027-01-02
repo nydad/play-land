@@ -37,10 +37,10 @@ function pushed(c, g, list) {
     if (c.tick - g.told > 30) { g.told = c.tick; c.emit('plankBrace', { id: g.row.id, x: e.x, z: e.z }); }
   }
 }
-// Is the file closed up? `list` stands by metres, the first one first: how many would go over if the last one were pushed now.
+// Is the file closed up, and its last one on his feet? `list` stands by metres, the first one first: how many would go over if he were pushed now.
 function readyNow(c, g, list) {
   const R = rule(c, 'plank');
-  if (!g.row.out || list.some(e => e.dusty)) return false;
+  if (!g.row.out || !up(list.at(-1)) || list.some(e => e.dusty)) return false;
   let n = 1;
   while (n < list.length && list[list.length - n - 1].d - list[list.length - n].d <= R.next) n++;
   return n >= R.ready * list.length;

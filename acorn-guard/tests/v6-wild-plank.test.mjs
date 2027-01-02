@@ -85,9 +85,9 @@ test('판자 든 들쥐 떼: a gap stops it', () => {
 });
 
 test('판자 든 들쥐 떼: from in front they fall under their boards, lose nothing, get up braced, and the second time nothing moves', () => {
-  const at = marching(), first = at.file()[0], hp = at.file().reduce((n, e) => n + e.hp, 0), seen = push(at, first, -1, 3.2), end = of(seen, 'plankEnd')[0];
+  const at = marching(), first = at.file()[0], ready = at.r.ready, hp = at.file().reduce((n, e) => n + e.hp, 0), seen = push(at, first, -1, 3.2), end = of(seen, 'plankEnd')[0];
   assert.equal(of(seen, 'plankPush')[0].dir, -1);
-  assert.ok(end.n >= 50 && end.felled === 0); assert.ok(at.file().some(e => e.trick === 'under'));
+  assert.ok(end.n >= 50 && end.felled === 0); assert.ok(at.file().some(e => e.trick === 'under')); assert.deepEqual([ready, at.r.ready], [true, false], 'nobody is asked to push who lies');
   assert.ok(at.file().reduce((n, e) => n + e.hp, 0) > hp * 0.97, 'nobody is hurt by it');
   Object.assign(at.s.hero, { x: 20, z: 20 });
   until(at.sim, 4, () => at.file().every(e => e.trick === 'brace'));

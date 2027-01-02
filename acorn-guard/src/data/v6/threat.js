@@ -2,7 +2,7 @@
 // repeats), so the forecast, the minimap, the wave plan and the live wave all read the same numbers.
 export const THREAT = {
   winter: { count: [1, 1, 1, 0.64, 0.95, 1], hp: [2.53, 1.78, 3.7, 4.7, 3.95], speed: [1], bossHp: [0.6, 0.33, 0.41, 2.4, 0.15], visitHp: [0.5, 0.3, 0.22, 0.16, 0.3] },
-  spring: { count: [1, 1, 0.81, 0.75, 0.85, 1], hp: [2.73, 1.6, 2.06, 3.1, 2.55], speed: [1], bossHp: [0.65, 0.27, 0.56, 0.64, 1.1] },
+  spring: { count: [1, 1, 0.81, 0.75, 0.85, 1], hp: [2.85, 1.6, 2.06, 3.1, 2.55], speed: [1], bossHp: [0.65, 0.27, 0.56, 0.64, 1.1] },
   // The same by the wave's place in its stage (1..6): { count:[6], hp:[6], pace:[6] }, or null. Ordinary animals only (never a leader, a crowned pack or a horde).
   ramp: { winter: { count: [1, 1, 1, 1, 1, 1], hp: [1, 1.2, 1.45, 1.5, 1.6, 1.15], pace: [1, 1, 1, 1, 1, 1] }, spring: { count: [1, 1, 1, 1, 1, 1], hp: [1, 1.2, 1.35, 1.4, 1.5, 1.15], pace: [1, 1, 1, 1, 1, 1] } },
   // visitHp: a leader that visits mid-stage (absent: bossHp). A leader at the door bites base × (min + (max − min) × (health left / full health) ^ power),

@@ -52,8 +52,8 @@ export class IceFx {
     } else if (e.type === 'iceSlide') K.say('iceslide', T.slide, e.x, 2.2, e.z, { size: 22, color: PALE, life: 1.1 });
     else if (e.type === 'iceBreak') {
       if (g) g.broke = clock;
-      K.say('ice', T.out, e.x, 3, e.z, { size: 44 + Math.min(20, e.n * 0.4), color: '#bfeaff', life: 1.3 });
-      if (e.n >= 5) K.say('icen', e.n + T.count, e.x, 1.9, e.z, { size: 30, color: GOLD, life: 1.5 });
+      K.say('ice', T.out, e.x, 4.3, e.z, { size: 44 + Math.min(20, e.n * 0.4), color: '#bfeaff', life: 1.3 });
+      if (e.n >= 5) K.say('icen', e.n + T.count, e.x, 1.7, e.z + 0.6, { size: 30, color: GOLD, life: 1.5 });
       if (e.hero) K.say('iceself', T.self, s.hero.x, 1.9, s.hero.z + 0.4, { size: 24, color: PALE, life: 1.3 });
       K.feel.hitStop(0.06); K.feel.bump(Math.min(0.9, 0.5 + e.n * 0.012));
       for (let i = 0; i < 5; i++) { const a = (i / 4 - 0.5) * (r?.len ?? 6) * 0.8, x = e.x + a * Math.sin(r?.yaw ?? 0), z = e.z + a * Math.cos(r?.yaw ?? 0); K.fx.burst('drop', x, y + 0.3, z, 9, DROP, 2.7); K.fx.ripples(x, z, 1.5, y + 0.09); }
@@ -81,7 +81,7 @@ export class IceFx {
         K.prop('ice_fish', qx, y + 0.075, qz, 1.25, 0.12, 1.25, r.yaw + e.yaw + 0.22 * Math.sin(t * 9) * k, 0, 0, 0xc4d8e0);
         for (const c of g.lines) { const u = Math.min(1, (clock - c.t) / 0.1); if (u > 0) { const [x, z] = at(c.x, c.z); K.prop('ice_crack', x, y + 0.085 + jig, z, c.w * (last ? 1.35 : 1), 1, c.l * u, r.yaw + c.a); } }
         if (over && h.speed > 1) { const p = g.path.at(-1); if (!p || Math.hypot(p.x - px, p.z - pz) > 0.7) g.path.push({ x: px, z: pz }); } else if (!over) g.path.length = 0;
-        if (r.n >= 8) K.numbers.tag(r.n + ICE.text.count, r.x, y + 2, r.z, 20 + Math.min(18, r.n * 0.35), last ? GOLD : PALE);
+        if (r.n >= 8 && clock - g.shake > 1) K.numbers.tag(r.n + ICE.text.count, r.x, y + 2, r.z, 20 + Math.min(18, r.n * 0.35), last ? GOLD : PALE);
       } else {
         const u = clock - (g.broke ?? -9), d = Math.max(0, 1 - u / 0.55);
         K.prop('ice_water', r.x, y + 0.012 * Math.sin(t * 2.4) * k, r.z, 1, 1, sz, r.yaw);

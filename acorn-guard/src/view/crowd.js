@@ -36,7 +36,7 @@ export class CrowdFx {
     this.acorns.length = 0;
     this.n = this.peak = this.tier = 0;
     this.spotAt = 0; this.spotCount = 0;
-    this.carry = 0; this.shakeT = 0; this.beat = 0; this.t = 0; this.lastRise = -9; this.lastStop = -9;
+    this.carry = 0; this.shakeT = 0; this.beat = 0; this.t = 0; this.lastRise = -9; this.lastStop = -9; this.lastK = -1;
     this.spent = false; this.low = 0; this.word = 0;
     this.first.t = -1; this.first.n = 0;
     this.hero = null; this.popped = 0;
@@ -172,8 +172,10 @@ export class CrowdFx {
   }
   hitch(k, at) {
     this.feel.bump(CROWD_FX.bump[k]);
-    if (this.calm || this.feel.clock - this.lastStop < FEEL.multiStopGap) return;
-    this.lastStop = this.feel.clock;
+    // (A bigger one goes through: the tiers of one sweep come close together, the smallest first.)
+    const fresh = this.feel.clock - this.lastStop >= FEEL.multiStopGap;
+    if (this.calm || !fresh && k <= this.lastK) return;
+    this.lastStop = this.feel.clock; this.lastK = k;
     this.feel.hitStop(CROWD_FX.stop[k]);
     if (k) this.camera.kick(at.x, at.z, 0.55 * k * this.feel.shake);
   }

@@ -8,6 +8,7 @@ const fragment = /* glsl */ `
 varying vec4 vScenery; // clip xy, view depth, world height
 uniform vec4 heroFocus, bossFocus; // screen xy, view depth, radius fraction
 uniform vec2 inverseRadii;
+uniform float doorOpen;
 float cover(vec4 focus, vec2 screen) {
   if (focus.w <= 0.0 || vScenery.z >= focus.z) return 0.0;
   vec2 delta = (screen - focus.xy) * inverseRadii;
@@ -23,6 +24,7 @@ export class SceneryFade {
       heroFocus: { value: new THREE.Vector4(0, 0, 0, 0) },
       bossFocus: { value: new THREE.Vector4(0, 0, 0, 0) },
       inverseRadii: { value: new THREE.Vector2() },
+      doorOpen: { value: 0 },
     };
     this.projected = new THREE.Vector3();
     this.materials = new Map();
@@ -31,7 +33,7 @@ export class SceneryFade {
     this.windDepth = windMaterial(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), this.wind);
   }
   reset() {
-    this.uniforms.heroFocus.value.w = this.uniforms.bossFocus.value.w = 0;
+    this.uniforms.heroFocus.value.w = this.uniforms.bossFocus.value.w = this.uniforms.doorOpen.value = 0;
   }
   resize(width, height) {
     const scale = Math.min(width, height) / 390;
@@ -71,7 +73,7 @@ export class SceneryFade {
           vec2 screen = vScenery.xy * gl_FragCoord.w;
           float faded = max(cover(heroFocus, screen), cover(bossFocus, screen));
           ivec2 cell = ivec2(gl_FragCoord.xy) & 3;
-          if (float(bayer[cell.y * 4 + cell.x]) + 0.5 < 16.0 * 0.65 * faded) discard;
+          if (float(bayer[cell.y * 4 + cell.x]) + 0.5 < 16.0 * max(0.65 * faded, doorOpen * cover(bossFocus, screen))) discard;
         }`,
       );
     };

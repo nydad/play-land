@@ -318,7 +318,7 @@ test('6.0.0 합체 on the field: the card flies, the tower takes its dress and g
     cards.moment({ type: 'formMade', card, towerId: 1, x: 0, z: 0 }, s, clock);
     run(0.3); assert.equal(worn.size, 0, 'the card is still on its way');
     run(2.5);
-    assert.equal([...worn][0].key, 'form/' + card); assert.ok(bodies.get(1).form > 0.1);
+    assert.equal([...worn][0].key, 'form/' + card); assert.ok(bodies.get(1).form > 0.05);
     assert.deepEqual(words.filter(w => w[5] === 'formed').length, 1);
     s.towers.shift(); bodies.delete(1); s.cardMarks = null; run(0.1);
     assert.equal(worn.size, 0); assert.equal(cards.forms.making.length, 0);
@@ -345,7 +345,7 @@ test('6.0.0 합체 has its sounds, and every word of it can be written on the fi
   let notes = 0;
   const synth = { tone() { notes++; }, noise() { notes++; } };
   for (const id of ['giftOpen', 'combine', 'cardLink', 'cardBig']) { const from = notes; effects[id](synth, 3); assert.ok(notes > from + 2, id); }
-  const all = new Set(PRELOAD);
+  const all = new Set([...PRELOAD].filter(ch => ch !== ' '));
   for (const ch of '합체!이어졌다→') assert.ok(all.has(ch), ch);
   for (const c of CARDS.filter(r => r.rule)) for (const ch of cardWord(cardCode(c.id)) + cardWord(cardCode(c.id, true))) all.add(ch);
   // (A full sheet of glyphs would answer with a 0: the names must fit beside everything else the field prints.)

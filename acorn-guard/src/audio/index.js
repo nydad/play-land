@@ -6,7 +6,8 @@ import { feverCues, jackpotCue, multiShows } from '../view/reward-cues.js';
 import { ENDLESS_MAP } from '../data/endless-forest.js';
 import { builtZoneAt } from '../data/forest-year.js';
 import { TOWER_ORDER } from '../data/towers.js';
-import { DANGER, biteSize } from '../view/danger.js';
+import { DANGER, biteSize, spentSoon } from '../view/danger.js';
+import { v6Of } from '../data/v6/index.js';
 import { cardCode } from '../data/v6/combine.js';
 
 // 3.4.0: where each burrow site of the endless forest is (a forest change sounds from its new mouth).
@@ -17,18 +18,18 @@ const BEHIND = new Set(['perk', 'chapterIntro', 'chapterClear']);
 // [maximum starts, rolling window in seconds]. Simultaneous copies share an
 // attack. Their gain rises at most 26%, even if an entire swarm is struck.
 const LIMITS = {
-  hit: [3, 0.06], pop: [4, 0.08], bigPop: [2, 0.12], sling: [3, 0.1],
+  hit: [3, 0.06], popRun: [2, 0.25], pop: [4, 0.08], bigPop: [2, 0.12], sling: [3, 0.1],
   rapid: [1, 0.13], boomerang: [2, 0.2], sniper: [2, 0.10], bee: [2, 0.14], hornet: [2, 0.16],
   armor: [2, 0.10], crit: [1, 0.16], multiKill: [1, 0.45], spike: [1, 0.09], coin: [3, 0.11],
   pay: [1, 0.072], auto: [1, 0.28], gold: [2, 0.19], seeds: [1, 0.23],
   rustle: [1, 0.35], hop: [2, 0.2], musk: [1, 0.4], flutter: [1, 0.2], heal: [1, 0.8], drip: [1, 0.32], crackle: [1, 0.5], freeze: [1, 0.18],
-  lightning: [2, 0.12], splash: [1, 0.13], roar: [1, 0.75], slam: [1, 0.38],
+  lightning: [2, 0.12], splash: [1, 0.13], roar: [1, 0.75], grr: [1, 0.5], slam: [1, 0.38],
   falling: [1, 0.15], alarm: [1, 5.8], shell: [1, 0.20], land: [1, 0.14], sting: [1, 1.5], champion: [1, 0.6],
   goldDrop: [1, 1.5],
   // v2.1 leaf trap: a carpet row may pop several traps a tick; a whole mole column peeks on one beat.
   trapPop: [3, 0.1], trapLay: [2, 0.12], flipOver: [1, 0.2], peek: [1, 0.3],
   // 3.1.5 an awakened tower's ability: one bright chime per cue, at most two a tick and rarely louder than a hit.
-  awaken: [2, 0.2],
+  awaken: [2, 0.2], awakenCue: [1, 0.35],
   // A leaking column is one clear alarm per beat, not a machine gun; rush sniffs are sparse.
   leak: [1, 0.22], rush: [1, 0.7], honey: [1, 0.3], honeyReady: [1, 1], evolve: [1, 1],
   // 3.4.0 the dandelion: at most three puffs at once in a dense wave (as the rapid sling is capped), their bursts and the birds coming down;
@@ -53,7 +54,7 @@ const LIMITS = {
   // dust
   dustRun: [1, 0.3], dustOpen: [3, 0.4], massStep: [1, 0.5],
   // hands
-  holdOn: [1, 0.1], topple: [1, 0.4], bowledOver: [1, 0.5], potBig: [1, 0.4], gnaw: [1, 0.21], doorSaved: [1, 0.5],
+  holdOn: [1, 0.1], topple: [1, 0.4], bowledOver: [1, 0.5], potBig: [1, 0.4], gnaw: [1, 0.21], doorStart: [1, 0.6], doorSaved: [1, 0.5],
   // combine
   giftOpen: [1, 1], combine: [1, 0.6], cardLink: [1, 0.5], cardBig: [2, 0.4],
   // feel
@@ -62,8 +63,11 @@ const LIMITS = {
   finaleCall: [1, 1], finaleRoll: [1, 1], finaleEnd: [1, 1],
 };
 // 6.0.0 the sweep heard: a step of the scale every STEP falls once SWEEP.from fell within SWEEP.window s (view/crowd.js counts the same way).
-const SWEEP = { window: 1.5, from: 8, step: 3, endless: 16 };
+const SWEEP = { window: 1.5, from: 8, step: 6, endless: 16 };
 const CARD_VOICES = { birdFall: 'cardThump', bigFall: 'cardThump', threeHits: 'cardThump', bowling: 'cardThump', barnKick: 'cardKick', angryBarn: 'cardThump' };
+// A big moment asks the everyday sounds to step back: [their share, seconds].
+const SPEAK = { dustOpen: [0.45, 0.35], sweepTier: [0.4, 0.5], sweptClean: [0.3, 0.9], topple: [0.35, 0.7], bowledOver: [0.35, 0.6], potBig: [0.45, 0.5], awakening: [0.3, 0.9],
+  combine: [0.25, 1.5], bossStagger: [0.3, 0.8], sting: [0.35, 0.9], bossDefeat: [0.25, 1], finaleCall: [0.3, 1], finaleRoll: [0.3, 1.6], bossThud: [0.2, 0.7], barnBite: [0.3, 0.8], lost: [0.1, 2.4], leak: [0.45, 0.5], doorStart: [0.45, 0.45], gnaw: [0.6, 0.24] };
 // 3.5.0 오소리: one scratch every DIG_BEAT s of sim time from each digging badger, at most DIG_VOICES of them.
 const DIG_BEAT = 0.6, DIG_VOICES = 2;
 const DEFAULT_LIMIT = [2, 0.12];
@@ -82,7 +86,7 @@ const REWARDS = ['shower', 'ult', 'fever', 'xp', 'rain', 'starSpin', 'starUp', '
 const MELODIC = new Set([
   'gold', 'coin', 'pay', 'upgrade', 'sell', 'level', 'pick', 'ready', 'toad', 'toadCatch',
   'horn', 'rally', 'waveClear', 'call', 'alarm', 'bossDefeat', 'sting', 'chapterClear', 'victory', 'lost', 'chapter', 'combo',
-  'dustOpen', 'sweepStep', 'sweepTier', 'sweptClean', 'finaleCall', 'finaleRoll', 'finaleEnd', 'topple', 'potBig', 'doorSaved', 'awakening', 'goldDrop', 'jackpot', 'luckyStar', 'feverStart', 'feverChime', ...REWARDS, 'evolve', 'leak', 'honeyReady',
+  'holdOn', 'combine', 'giftOpen', 'cardLink', 'cardBig', 'card', 'cardKick', 'dare', 'hordeStart', 'dustOpen', 'sweepStep', 'sweepTier', 'sweptClean', 'finaleCall', 'finaleRoll', 'finaleEnd', 'topple', 'potBig', 'doorSaved', 'awakening', 'goldDrop', 'jackpot', 'luckyStar', 'feverStart', 'feverChime', ...REWARDS, 'evolve', 'leak', 'honeyReady',
 ]);
 const UI = new Set(['click', 'open', 'close', 'error', ...REWARDS]);
 const SHOTS = {
@@ -109,7 +113,7 @@ const BOSS = {
   // 3.2.0 마지막 질주: the shout as the leader braces and the charge as it sets off.
   brace: 'roar', sprint: 'charge',
   // 3.8.0 봄숲: the 수달 대장's failed dive (wet).
-  splash: 'splash',
+  splash: 'plunge',
   // 3.9.0 꽃밭: the 꽃사마귀 여왕's stop, the petals where it will land, its leap and its hold in honey.
   stop: 'slam', petals: 'rustle', leap: 'swoop', stuck: 'drip',
   // 4.0.0 풍차 언덕: the 큰뿔 사슴's charge, its fall ('콰당'), its slip in honey; the 봄곰's howl.
@@ -163,6 +167,10 @@ export function createAudio() {
   // 6.0.0 the falls of the running sweep ([time, count] rows in a ring), the steps it has sounded, the horde warnings still counting, the next
   // beat of the alarm at the barn's door.
   const falls = [], warns = [];
+  let six = false;  // 6.0.0 a new run: its big moments have room (SPEAK), an older run and the endless forest keep 4.0.0's mix
+  let thin = 1;     // 6.0.0 how much longer the everyday sounds' windows are on a crowded field (update())
+  let chordAt = -9; // when the last sweep's chord began: the clean sweep's call waits for it
+  let hushed = 0;   // the audio clock until which a horde's hush holds the bed down
   let swept = 0, sweepSteps = 0, nextNear = -Infinity, cardCues = 0;
   function sweepHeard(n, state) {
     const t = state.t ?? 0;
@@ -264,7 +272,8 @@ export function createAudio() {
       gates.set(name, gate);
     }
     const [limit, window] = LIMITS[name] || DEFAULT_LIMIT;
-    while (gate.starts.length && gate.starts[0] <= now - window) gate.starts.shift();
+    const span = priority < 4 ? window * thin : window;
+    while (gate.starts.length && gate.starts[0] <= now - span) gate.starts.shift();
     if (gate.starts.length >= limit || now - (gate.starts.at(-1) ?? -Infinity) < 0.009) {
       gate.boost?.();
       return;
@@ -274,6 +283,8 @@ export function createAudio() {
     const dz = (event?.z ?? heroZ) - heroZ;
     const distance = Math.hypot(dx, dz);
     const volume = 1 - (priority >= 5 ? 0.24 : 0.64) * clamp((distance - 4) / 30, 0, 1);
+    const speak = SPEAK[name];
+    if (speak && six && !(now < hushed)) synth.bed(speak[0], speak[1]);
     gate.boost = synth.effect(dx, volume, priority, MELODIC.has(name), s => effects[name](s, arg));
   }
   function ui(name) {
@@ -304,6 +315,7 @@ export function createAudio() {
     const feverStarts = feverCues(events, state);
     if (!live()) { pops.clear(); return; }
     for (const name of SWARM_SOUNDS) batchSounds[name] = 0;
+    six = !!state.run?.v6;
     heroX = state.hero?.x ?? 0;
     heroZ = state.hero?.z ?? 0;
     // A chapter-ending hit can close the wave, chapter and story in one drain.
@@ -315,18 +327,23 @@ export function createAudio() {
     // (view/hand-feel.js) and hands them here then (main.js), so the boom comes as the log is seen to land, on the view's clock whatever slows it.
     // The burst's hits (by 'ult', after their 'ult') are the boom, not thuds of their own.
     let burst = false, felled = 0;
-    for (const e of events) if (e.type === 'kill' && !e.boss && !e.decoy && !e.caught) felled++;
+    let tier = 0;
+    for (const e of events) if (e.type === 'kill' && !e.boss && !e.decoy && !e.caught) felled++; else if (e.type === 'sweep') tier = Math.max(tier, e.tier);
     const sweeping = sound && !ending && sweepHeard(felled, state);
+    if (sound && felled >= 8 && state.run?.v6) play('popRun', null, 4, felled);
     for (const e of events) {
       if (music && (e.type === 'ult' || e.type === 'chapterClear' ||
           (e.type === 'spawn' && e.boss) ||
           (e.type === 'bossAbility' && (e.ability === 'roar' || e.ability === 'enrage')))) score.duck();
       // dust: the music holds its breath in the seconds before a horde.
-      if (music && e.type === 'hordeWarn' && e.in > 1 && state.run?.v6) score.duck(0.55, e.in);
+      if (e.type === 'hordeWarn' && e.in > 1 && state.run?.v6) { if (music) score.duck(0.5, e.in); synth.bed(0.5, e.in, 0.3); }
+      if (e.type === 'hordeStart' && e.dust) { if (music) score.duck(0.4, 12); synth.bed(0.45, 12, 0.3); hushed = synth.ctx.currentTime + 12; }
+      if (e.type === 'dustOpen' && hushed > synth.ctx.currentTime) { hushed = 0; if (music) score.duck(1, 0); }
       if (!sound) continue;
       switch (e.type) {
         case 'reset':
           quiet();
+          hushed = 0; synth.bed(1, 0);
           for (const name of SWARM_SOUNDS) batchSounds[name] = 0;
           // Drop the old run's music tails; syncClock restarts the score from the restored state.
           score.run(false);
@@ -337,7 +354,7 @@ export function createAudio() {
         case 'bossLeak':
           // 6.0.0 the barn's own cry, by how much it lost.
           play('barnBite', null, 7, biteSize(e.bite ?? 0));
-          play('roar', e, 6);
+          if (!six || biteSize(e.bite ?? 0)) play('roar', e, 6);
           break;
         case 'chapterStart':
           airborne.clear();
@@ -395,7 +412,7 @@ export function createAudio() {
           if (!e.on || !STATUS[e.status]) break;
           // Moles bob up and down on one beat: a squeak, not the mole king's rumble.
           const dig = (e.status === 'burrow' || e.status === 'surface') && !state.bosses?.some(b => b.id === e.id);
-          play(dig ? 'peek' : STATUS[e.status], e, 1);
+          play(dig ? 'peek' : e.status === 'enrage' && !state.bosses?.some(b => b.id === e.id) ? 'grr' : STATUS[e.status], e, 1);
           break;
         }
         case 'trapLay': play('trapLay', e, 1); break;
@@ -408,6 +425,8 @@ export function createAudio() {
         case 'breach': play('breach', e, 5); break;
         case 'tint': play('croak', state.enemies?.find(enemy => enemy.id === e.id), 2, TOWER_ORDER.indexOf(e.family)); break;
         case 'ability':
+          // (6.0.0: an awakened tower's own stroke is heard: once in a while and plainly, not ten whispers a second.)
+          if (six && !ABILITY_VOICES[e.id]) { play('awakenCue', e, 4, e.id === 'bolt' || e.id === 'tsunami' ? 1 : 0); break; }
           play(ABILITY_VOICES[e.id] ?? 'awaken', e, 1, ABILITY_VOICES[e.id] ? bursts++ : e.id === 'bolt' || e.id === 'tsunami' ? 1 : 0);
           // 3.4.0 짚 분신: the second straw figure falls in the scarecrow's place.
           if (e.id === 'strawTwin') play('fall', e, 6);
@@ -462,10 +481,13 @@ export function createAudio() {
         // 3.6.0 the common pops are quieter: the chime goes with the ×N pill (reward-cues.js multiShows), not with every sweep of four.
         case 'multiKill': if (!sweeping && multiShows(state, e.count)) play('multiKill', e, 4); break;
         // 6.0.0 the horde (docs/V6.md section 4), a tower waking, the rule cards.
-        case 'hordeWarn': warns.push({ at: (state.t ?? 0) + e.in, n: 0, next: state.t ?? 0, x: state.barn?.x, z: state.barn?.z }); break;
+        case 'hordeWarn':
+          // (Two masses that leave together are one rumble, as they are one warning.)
+          if (!warns.some(w => Math.abs(w.at - (state.t ?? 0) - e.in) <= 2)) warns.push({ at: (state.t ?? 0) + e.in, n: 0, next: state.t ?? 0, x: state.barn?.x, z: state.barn?.z });
+          break;
         case 'hordeStart': play('hordeStart', e, 6); break;
-        case 'sweep': play('sweepTier', null, 6, e.tier); break;
-        case 'hordeSwept': if (e.clean && e.count >= 20 && !ending) play('sweptClean', null, 6); break;
+        case 'sweep': if (e.tier === tier) { chordAt = synth.ctx.currentTime; play('sweepTier', null, 6, e.tier); } break;
+        case 'hordeSwept': if (e.clean && e.count >= 20 && !ending) play('sweptClean', null, 6, tier || synth.ctx.currentTime - chordAt < 0.4 ? 0.45 : 0); break;
         case 'bossStagger': play('bossStagger', null, 7, e.n ?? 1); break;
         case 'bossThud': play('bossThud', null, 6); break;
         case 'awakening': if (!e.form) play('awakening', null, 7, e.tier); break;
@@ -473,12 +495,13 @@ export function createAudio() {
         case 'dustOpen': play('dustOpen', e, 5, Math.min(3, e.k ?? 0)); break;
         // hands
         case 'holdStart': play('holdOn', e, 5, 0); break;
-        case 'holdBeat': play('holdOn', e, 5, e.left < 0.25 ? -1 : e.n); break;
-        case 'holdEnd': if (e.n) play(e.over ? 'bowledOver' : 'topple', e, 6, e.late ?? 0); break;
+        case 'holdBeat': play('holdOn', e, 5, spentSoon(v6Of(state).hands.hold, e.left, e.n) ? -1 : e.n); break;
+        case 'holdEnd': if (e.n) play(e.over ? 'bowledOver' : 'topple', e, 6, e.over ? e.late ?? 0 : Math.max(e.late ?? 0, Math.min(1, e.n / 80))); break;
+        case 'doorStart': play('doorStart', e, 5); break;
         case 'doorSaved': if (e.boss || e.points >= 3) play('doorSaved', e, 5); break;
         // combine
         case 'sweepGift': case 'sweepPay': play('giftOpen', null, 6); break;
-        case 'formMade': play('combine', null, 7); break;
+        case 'formMade': play('combine', null, 7, Math.min(0.35, 0.012 * Math.hypot((e.x ?? heroX) - heroX, (e.z ?? heroZ) - heroZ))); break;
         case 'cardLink': play('cardLink', e, 4); break;
         // feel: the beat after a stage's last animal (view/beats.js draws it), a wave dared early, a tower bought.
         case 'stageEnd': if (music && e.how !== 'plain') score.duck(); if (e.how === 'felled') { play('lastThud', e, 7); play('acornRain', null, 6); } else if (e.how === 'walked') play('lastSigh', null, 6); break;
@@ -486,7 +509,7 @@ export function createAudio() {
         // (combine: a card in its big form has its own two notes, a pair a card.)
         case 'cardEffect': if (e.form) { play('cardBig', e, 3, cardCode(e.card)); break; } play(CARD_VOICES[e.card] ?? 'card', e, 2, cardCues++); break;
         case 'transform': play('transform', e, 3); break;
-        case 'leak': play('leak', null, 6); break;
+        case 'leak': play('leak', null, 6, six ? clamp((state.barn?.hp ?? 100) / (state.barn?.maxHp || 100), 0, 1) : 1); break;
         case 'tailRun': play('rush', e, 3); break;
         case 'escortCall': play('roar', e, 4); break;
         // late
@@ -542,7 +565,7 @@ export function createAudio() {
         case 'wantedKill': play('jackpot', e, 6, 'gold'); break;
         case 'chapterClear': if (!victory) play(e.leader === 'walked' ? 'waveClear' : 'chapterClear', null, 8); break;   // feel: quiet when he got in
         case 'victory': play('victory', null, 9); break;
-        case 'lost': play('lost', null, 8); break;
+        case 'lost': play('lost', null, 8, events.some(o => o.type === 'bossLeak' || o.type === 'leak') ? 0.95 : 0); break;
         case 'barnLow': if (!ending) alarm(state); break;
         case 'combo': if (e.count >= 50) play('combo', null, 4, e.count); break;
       }
@@ -564,6 +587,7 @@ export function createAudio() {
     score.setMode(mode, fever, chapter, zone, spring);
     syncClock();
     if (!live() || !sound) { forestCue = null; return; }
+    thin = state.run?.v6 ? 1 + 1.5 * clamp(((state.enemies?.length ?? 0) - 40) / 60, 0, 1) : 1;
     if (state.t < previousSimTime) {
       nextAlarm = -Infinity;
       airborne.clear();
@@ -617,8 +641,8 @@ export function createAudio() {
         if (e.gnaw !== undefined && !(gnaw && gnaw.gnaw <= e.gnaw)) gnaw = e;
       }
       // dust
-      if (dusty) play('dustRun', at, 2, Math.min(1, dusty / 60));
-      if (mass > 2) play('massStep', near, 1, Math.min(1, mass / 20));
+      if (dusty) play('dustRun', at, 4, Math.min(1, dusty / 60));
+      if (mass > 2) play('massStep', near, 3, Math.min(1, mass / 20));
       // hands
       if (gnaw) play('gnaw', gnaw, 4, 1 - gnaw.gnaw);
     }

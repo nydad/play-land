@@ -34,7 +34,8 @@ import {BARS} from '../data/bars.js';
 import {slotOnStage} from '../data/spring/layout.js';
 import {leavesGear} from '../data/bars.js';
 import {v6Of,waveTipOf} from '../data/v6/index.js';
-import {HORDE_TEXT,LEADER6} from '../data/text.js';
+import {spentSoon} from '../view/danger.js';
+import {HORDE_TEXT,LEADER6,MOUSE6} from '../data/text.js';
 // dust
 import {DUST_TEXT} from '../data/text.js';
 // hands
@@ -586,7 +587,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       answer ? answer+(batchim(answer)?'이':'가')+' 좋아요' : ''];
   }
   function enemyNotice(id,who) {
-    let message=id==='elite'?eliteIntro():ENEMY_INTRO[id] || ENEMIES[id]?.name;
+    let message=id==='elite'?eliteIntro():(id==='mouse' && v6Of(state()) ? MOUSE6.intro : ENEMY_INTRO[id]) || ENEMIES[id]?.name;
     // A species first met in a later chapter (an endless run, a practice board) already wears its tier.
     const plain=ENEMIES[id]?.name, named=id!=='elite' && nameOf(id);
     if(message && plain && named && named!==plain && message.startsWith(plain)) message=named+message.slice(plain.length);
@@ -658,11 +659,13 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   function pulse(node) {
     if(!reduced.matches && settings.flash) node.animate?.([{scale:1},{scale:1.16},{scale:1}],{duration:320});
   }
-  function haptic(ms) {
+  // (navigator.vibrate replaces the running one. small: the blasts of a busy field, one in a while, so a moment worth feeling is never the one dropped.)
+  let lastMs=0;
+  function haptic(ms,small=false) {
     const now=performance.now();
     // Before the first touch the browser refuses to vibrate (a bot run, a skill the bot used).
-    if(!settings.vibrate || now-lastHaptic<100 || document.hidden || navigator.userActivation?.hasBeenActive===false) return;
-    lastHaptic=now;
+    if(!settings.vibrate || (small ? now-lastHaptic<700 : now-lastHaptic<100 && ms<=lastMs) || document.hidden || navigator.userActivation?.hasBeenActive===false) return;
+    lastHaptic=now;lastMs=ms;
     try {navigator.vibrate?.(reduced.matches ? Math.ceil(ms/2) : ms);} catch {}
   }
   function handle(events) {
@@ -947,7 +950,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         else enqueue('대장 Lv.'+e.level,gain,'evolve','evolve',{overModal:true,duration:2200,ttl:Infinity});
         haptic(30);clock.force('hud');break;
       }
-      case 'lost':clearNotices();screens.recordLoss(e.reason);break;
+      case 'lost':clearNotices();if(six) haptic(120);screens.recordLoss(e.reason);break;
       case 'combo':if(shouts[e.count] && !(six && (e.count<100 || again('combo:'+e.count)))) enqueue(e.count+' 연속!',shouts[e.count],'star');break;
       // 6.0.0 from ×10 on the field's own running count says it (view/crowd.js), once.
       case 'multiKill':if(multiShows(live,e.count) && !v6Of(live) && e.count<CROWD_COUNT) multiPop(e.count);break;
@@ -955,13 +958,14 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       // sweep itself is the field's.
       case 'hordeWarn': {
         // Two masses of one wave that leave their burrows together are one warning: both roads, the whole count.
-        const pair=(live.hordes ?? []).filter(h=>h.wave===e.wave && h.enemy===e.enemy && (h.state==='waiting' || h.state==='warned') && Math.abs(h.in-e.in)<=2);
+        // (And so are two kinds down one road: the handful of 전투개미 in the mice's dust. The warning names the larger one, with the sum.)
+        const pair=(live.hordes ?? []).filter(h=>h.wave===e.wave && (h.enemy===e.enemy || h.pathId===e.pathId) && (h.state==='waiting' || h.state==='warned') && Math.abs(h.in-e.in)<=2);
         if(pair.some(h=>h.id!==e.id && h.in<e.in)) break;
-        const both=pair.length>1,where=both ? roadNames(pair.map(h=>h.pathId))+' 길' : road(e.pathId).name,count=both ? pair.reduce((n,h)=>n+h.count,0) : e.count;
-        const [title,desc]=HORDE_TEXT.warn(where,nameOf(e.enemy),count,Math.max(1,Math.round(e.in)));
-        // dust: the first ball of a run says its rule in the second line's place.
-        const ball=v6Of(live)?.dust && DUST_TEXT.runs(e.enemy) && told(surprisesSaid,'dust');
-        enqueue(title,ball ? DUST_TEXT.first : desc,e.enemy,'ambush',{duration:ball ? 4000 : 3200,ttl:3000});haptic(60);break;
+        const most=pair.reduce((a,h)=>h.count>a.count ? h : a,e),where=pair.length>1 ? roadNames(pair.map(h=>h.pathId))+' 길' : road(e.pathId).name,count=pair.length>1 ? pair.reduce((n,h)=>n+h.count,0) : e.count;
+        const [title,desc]=HORDE_TEXT.warn(where,nameOf(most.enemy),count);
+        // dust: the first ball of a run says its rule in the second line's place, and the road goes up into the title.
+        const ball=v6Of(live)?.dust && DUST_TEXT.runs(most.enemy) && told(surprisesSaid,'dust');
+        enqueue(ball ? HORDE_TEXT.first(where,nameOf(most.enemy),count) : title,ball ? DUST_TEXT.first : desc,most.enemy,'ambush',{duration:ball ? 4000 : 3200,ttl:3000});haptic(60);break;
       }
       case 'rout':if(e.n>=8 && told(surprisesSaid,'rout')) enqueue(LEADER6.rout[0],LEADER6.rout[1],e.enemy,'boss',{duration:2600,ttl:2500});break;
       // late
@@ -970,11 +974,11 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'finaleEnd':if(e.n>=8) haptic(90);break;
       case 'escortCall':if(told(surprisesSaid,'escort')) enqueue(LEADER6.escort[0],LEADER6.escort[1],e.enemy,'boss',{duration:2600,ttl:2500});break;
       // dust
-      case 'dustOpen':break;
+      case 'dustOpen':if(!e.k) haptic(40);break;
       // hands
       // (A card's worth of words would only hide him: the field says it, the hand feels it.)
       case 'holdStart':heldOnce=true;break;
-      case 'holdBeat':if(e.left<0.25) haptic(12);break;
+      case 'holdBeat':if(spentSoon(v6Of(live).hands.hold,e.left,e.n)) haptic(12);break;
       case 'holdEnd':if(e.n) haptic(e.over ? 45 : 30);break;
       case 'honey':if(e.refund) {pulse(honey);haptic(e.n>=40 ? 40 : 25);clock.force('hud');}break;
       case 'doorStart':if(told(surprisesSaid,'door')) enqueue(HANDS_TEXT.door[0],HANDS_TEXT.door[1],e.enemy,'bite',{duration:2600,ttl:2500});break;
@@ -999,7 +1003,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         enqueue(HORDE_TEXT.awakening(e.name),again('awakening') ? '' : (e.text ?? '').split(' · ')[0].replace(/ \([^)]*\)$/,''),e.branchId ?? e.family,'evolve',
           {priority:6,duration:e.first ? 3000 : 1700,ttl:4000,tag:'awaken'});haptic(45);break;
       case 'ultReady':if(live.chapter>=K.SKILL_CHAPTER.ult) toast('불 통나무를 쓸 수 있어요');break;
-      case 'explode':if(e.power>=.6) haptic(18);break;
+      case 'explode':if(e.power>=.6) haptic(18,six);break;
       case 'reject':
         // A pad exit or frozen phase already releases a hold in the simulation.
         if(e.reason==='skillLocked') toast('스테이지 '+K.SKILL_CHAPTER[e.cmd]+'에서 배우는 기술이에요');
@@ -1057,7 +1061,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     // slot already holds that roll, so a fever a crate pays waits for its reels (one told at its own event lit the gauge before the 777 landed).
     if(feverSeen) luck.sync(live.fever,slot.holds('fever'));
     if (events.some(e=>e.type==='starRoll' || e.type==='reset')) {
-      for (const receipt of [...(live.run.starReceipts??[])]) starReels.push(v6Of(live) && receipt.awaken ? {...receipt,awaken:null,after:1.6} : receipt);
+      // (A star that made a 합체 has the longer moment of the two: the word and the name are read before its strip opens over them.)
+      const formed=events.some(e=>e.type==='formMade');
+      for (const receipt of [...(live.run.starReceipts??[])]) starReels.push(v6Of(live) && (receipt.awaken || formed) ? {...receipt,awaken:null,after:formed ? 2.3 : 1.6} : receipt);
     }
     if(six) beats.handle(events,live,ending);
     // Enter frozen phases even when the same batch also includes a wave or a reset.

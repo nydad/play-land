@@ -6,11 +6,12 @@
 //   문 앞   whoever gnaws jerks at the door and the chips fly; one dial over the door says how long until the nearest bite; a save is counted.
 import { HANDS_TEXT } from '../data/text.js';
 import { v6Of } from '../data/v6/index.js';
+import { spentSoon } from './danger.js';
 
 export const HANDS_LOOK = Object.freeze({
   cream: 0xfff0b8, warn: 0xff8a5c, edge: 0x3b2412, honey: 0xf7b733, honeyEdge: 0xc97a12, green: 0xa5f0b5,
   show: 3,          // bodies held before the dial and the count come up
-  last: 0.25,       // the last quarter of his strength: warning colour, shaking
+  last: 0.25,       // stepping away with less than this left is the big topple (spentSoon says when the dial turns)
   domino: 0.011, dominoMost: 0.5,   // s between two bodies going over, and for the whole queue
   count: 5, full: 20, splash: 40,   // a pot's ring: says its number, fills with honey, stops the picture as it lands
   save: 0.28, saveMost: 1,          // saves this close together are one line
@@ -111,7 +112,7 @@ export class HandsFx {
       const e = hold.held[i];
       shove.set(e.id, (i < 14 ? 0.2 * Math.max(0, Math.sin(clock * 11 + e.id * 2.4)) : 0.07 * Math.sin(clock * 6 - i * 0.35)) * motion);
     }
-    const y = this.ground(h.x, h.z), last = n && hold.left < L.last;
+    const row = v6Of(s).hands.hold, y = this.ground(h.x, h.z), last = n && spentSoon(row, hold.left, n);
     if (n) {
       this.dust -= dt * (4 + Math.min(14, n * 0.2)) * motion * (fx.crowded ? 0.4 : 1);
       while (this.dust < 0) {
@@ -134,7 +135,8 @@ export class HandsFx {
       fx.dial(x, top, h.z, r * 1.1, L.edge, 0.8, 0.6);
       fx.dial(x, top + 0.004, h.z + 0.004, r, tint, 1, 0.7, hold.left);
       this.numbers.tag(String(n), x, top, h.z, 17 + Math.min(8, n * 0.1), last ? '#ffb08a' : '#fff6cf', this.dial);
-      if (this.learned < 2 && hold.left < 0.42) this.numbers.tag(HANDS_TEXT.step, x, top + 1.7, h.z, 23 * beat, '#ffe066', 1);
+      // (By time, not by share: the bigger the crowd the faster it goes, and that is when the word is wanted.)
+      if (this.learned < 2 && hold.left < Math.max(0.42, 1.5 * (row.base + row.each * n))) this.numbers.tag(HANDS_TEXT.step, x, top + 1.7, h.z, 23 * beat, '#ffe066', 1);
     }
   }
   // ---- 꿀범벅 ----

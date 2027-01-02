@@ -186,6 +186,8 @@ export function createView(canvas, options = {}) {
   const hands = new HandsFx(layer);
   // He holds a crowd now, or his pot or his step aside has just brought one down.
   const handsBusy = () => { const h = source?.hold; return !!h?.on && h.n >= 3 || clock - hands.busyAt < HANDS_LOOK.busy; };
+  cards.busy = handsBusy;
+  let lastCritStop = -9;
   // feel
   const beats = new BeatsFx(layer);
   // late
@@ -650,7 +652,8 @@ export function createView(canvas, options = {}) {
         if (e.ability === 'intro') {
           // 6.0.0: not while he holds a crowd in the road or a big pot has just landed: that is the picture then, and a leader is told by his panel, his sting
           // and his arrow at the edge (ui/pointers.js).
-          if (!(s.run?.v6 && handsBusy())) {
+          // (And not over a 합체 that has the screen.)
+          if (!(s.run?.v6 && (handsBusy() || cards.forms.making.some(m => m.seen)))) {
             camera.boss(e.id, e.x, e.z);
             feel.bossIntro();
           }
@@ -796,7 +799,8 @@ export function createView(canvas, options = {}) {
         if (e.crit && boss) {
           feel.hitStop();
         }
-        else if (e.crit && enemy?.elite) feel.hitStop(FEEL.bigCritStop);
+        // (6.0.0: one in a while. Late fields crit four times a second, and a picture that always stops is a judder, not a blow.)
+        else if (e.crit && enemy?.elite && !(source?.state?.run?.v6 && feel.clock - lastCritStop < FEEL.multiStopGap / 2)) { lastCritStop = feel.clock; feel.hitStop(FEEL.bigCritStop); }
         break;
       }
       case 'dot':
@@ -1668,6 +1672,7 @@ export function createView(canvas, options = {}) {
     if (lookAt && !(camera.bossTime > 0 && camera.bossX === lookAt.x && camera.bossZ === lookAt.z)) lookAt = null;
     // 6.0.0 문 앞: whoever gnaws at the door stands behind the barn's roof on most roads, and it is the tensest moment there is: the roof gives way to them.
     const gnawAt = s.run?.v6 ? hands.gnawAt : null, bossAt = !gnawAt && root?.visible && root.position;
+    scenery.uniforms.doorOpen.value = Math.max(0, Math.min(0.94, scenery.uniforms.doorOpen.value + (gnawAt ? 1 : -1) * realDt * 4));
     scenery.focus(scenery.uniforms.bossFocus, camera.camera, gnawAt || bossAt || lookAt?.at,
       bossAt ? enemies.headHeight(enemies.find(boss.id)) * 0.5 : gnawAt || lookAt ? 0.6 : 0, realDt);
     const logs=logPlayback.frame(s.logs,dt>0?realDt:0,

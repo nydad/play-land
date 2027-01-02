@@ -739,7 +739,8 @@ export function makeScreens(overlay, game, api) {
     // story cards). Storage blocked: never shown, as the story cards.
     // 4.0.0 봄 잔치: the last stage's card (SPRING_TEXT.final16) the same way, once.
     const act=spring && !review ? actOfStage(s.chapter) : 1,last=spring && !review && s.chapter===rulesOf(s).final;
-    const card=act>1 && ACT_FIRST[act]===s.chapter ? 'act'+act : last ? 'final16' : null,actCard=card ? SPRING_TEXT[card] : null;
+    const card=act>1 && ACT_FIRST[act]===s.chapter ? 'act'+act // (6.0.0: that stage's intro already says it, a line above.)
+      : last && !v6Of(s) ? 'final16' : null,actCard=card ? SPRING_TEXT[card] : null;
     if(actCard) {let seen=true;try {const key='acorn-guard-spring-'+card+'-v1';seen=localStorage.getItem(key)!==null;localStorage.setItem(key,'1');} catch {} if(!seen) tip('forest',actCard);}
     // 3.8.0: how this stage's board was dealt, and a resting tower of the player's (one line each, at most).
     if(brief.dealLine) tip('arrow',brief.dealLine);
@@ -886,7 +887,7 @@ export function makeScreens(overlay, game, api) {
   function springAdvice(s,ch) {
     const line=SPRING_TEXT.advice[s.chapter];
     if(!line) return '';
-    return s.chapter===1 ? line(CROSSING_PLOT[dealOf(s.run.seed,1).heads.N]) : s.chapter===2 ? line(ch.gift ?? 0) : line();
+    return s.chapter===1 ? line(CROSSING_PLOT[dealOf(s.run.seed,1).heads.N]) : s.chapter===2 ? line(ch.gift ?? 0) : line(s);
   }
   function lost(s) {
     const bear=lossReason==='boss';
@@ -932,7 +933,7 @@ export function makeScreens(overlay, game, api) {
     // it; the wave checkpoint counts the retries so far.
     const retried=Math.min(WAVE.retryGiftSteps ?? 1,(api.checkpoints?.()?.wave?.retried ?? 0)+1);
     const gift=(WAVE.retryGift ? retryGiftFor(v6Of(s),s) : 0)*retried;
-    if(!endless) retryWave.append(el('small','',gift?'곳간을 절반까지 채우고 도토리 '+gift+'개도 드려요':'곳간을 절반까지 채워 드려요'));
+    if(!endless) retryWave.append(el('small','',gift?'곳간을 절반까지 채우고 도토리 '+number(gift)+'개도 드려요':'곳간을 절반까지 채워 드려요'));
     const afresh=button(endless?'처음부터 다시':'이 스테이지 처음부터',endless?()=>{
         open('restartEndless','끝없는 숲을 처음부터 다시 할까요?');
         panel.append(el('p','','웨이브 1부터 다시 시작해요.'),goButton('돌아가기',()=>lost(s)),

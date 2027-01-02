@@ -6,7 +6,7 @@ import {ENEMIES,PLATED,TIERS,TRANSFORMS,platedShare,tierOf,tierName,withTransfor
 import {MAP} from '../data/map.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
 import {CLEARINGS,FOREST,LOGICAL,SITE_BASE} from '../data/endless-forest.js';
-import {BOSS_GIMMICK,ENEMY_COUNTERS,SKILL_BRIEF,SPRING_TEXT,SURPRISE,VISITOR_HINTS,enemyName} from '../data/text.js';
+import {BOSS_GIMMICK,ENEMY_COUNTERS,LEADER6,MOUSE6,SKILL_BRIEF,SPRING_TEXT,SURPRISE,VISITOR_HINTS,enemyName} from '../data/text.js';
 import {AFFIX,AFFIXES,AMBUSH,SURPRISE_FROM,TWIST,WANTED,omenOfStage,twistOfStage} from '../data/omens.js';
 import {TOWERS} from '../data/towers.js';
 import {VISITORS,debutIn} from '../data/visitors.js';
@@ -50,10 +50,10 @@ export const roadNames=ids=>[...new Set([...ids].sort(byRoad).map(id=>{const sid
 export const tierColor=tier=>'#'+TIERS[tier].tint.toString(16).padStart(6,'0');
 // ENEMIES[].counter reads "what fails · what works" for an animal that shrugs a tower off.
 // 6.0.0 (docs/V6.md): on a new run the ground towers scratch a flyer, so its line says they hit it poorly.
-export const counterLine=(id,s=null)=>{const line=ENEMIES[id].counter;return line && v6Of(s) ? line.replace('는 못 맞혀요','는 잘 못 맞혀요').replace('번개가 닿지 않아요','번개가 잘 닿지 않아요') : line;};
+export const counterLine=(id,s=null)=>{const line=ENEMIES[id].counter;return v6Of(s) && id==='mouse' ? MOUSE6.counter : line && v6Of(s) ? line.replace('는 못 맞혀요','는 잘 못 맞혀요').replace('번개가 닿지 않아요','번개가 잘 닿지 않아요') : line;};
 export function matchup(id,unlocked=Object.keys(TOWERS),s=null) {
   const e=ENEMIES[id],parts=counterLine(id,s).split(' · ');
-  const family=ENEMY_COUNTERS[id]?.find(f=>unlocked.includes(f));
+  const family=(id==='mouse' && v6Of(s) ? MOUSE6.families : ENEMY_COUNTERS[id])?.find(f=>unlocked.includes(f));
   return {family,good:TOWERS[family]?.name,bad:parts.length>1?parts[0]:'',tip:parts.length>1?'':e.desc};
 }
 // `advise`: whether the line ends in the tower to build (6.0.0: a new run leaves that to the player).
@@ -64,10 +64,12 @@ export function briefCounter(brief,unlocked,advise=true,s=null) {
   const lane=animal.road ?? (brief.roads.find(r=>r.isNew && r.animals.some(a=>a.id===animal.id))
     ?? brief.roads.find(r=>r.animals.some(a=>a.id===animal.id)))?.name;
   const {family,good,bad}=matchup(animal.id,unlocked,s);
-  return family && {family,text:[lane,animal.name,bad,advise && good+' 추천'].filter(Boolean).join(' · ')};
+  // (A new run that names no tower still says something worth knowing: a leader's rule, or what this animal is like.)
+  const hint=advise ? good+' 추천' : bad ? '' : ENEMIES[animal.id].boss ? LEADER6.rule : ENEMIES[animal.id].desc;
+  return family && {family,text:[lane,animal.name,bad,hint].filter(Boolean).join(' · ')};
 }
 // What a boss does to the defence, in one sentence (text.js, numbers from ENEMIES[].ability).
-const bossGimmick=id=>BOSS_GIMMICK[id]?.(ENEMIES[id]?.ability ?? {}) ?? '';
+const bossGimmick=(id,s)=>BOSS_GIMMICK[id]?.(ENEMIES[id]?.ability ?? {},s) ?? '';
 // v2.1 colour tiers among some animals: [{tier,prefix,color,note,ids,names}] from the mildest. A caterpillar
 // brings its butterflies, which wear the same chapter's tier.
 function tiersOf(ids,chapter) {
@@ -172,7 +174,7 @@ export function chapterBrief(arg) {
       if(e.boss) {
         if(!r.ids.includes(g.enemy)) r.ids.push(g.enemy);
         // 4.0.0 봄 잔치: a leader's 2부 name where it has one (text.js SPRING_NAMES: the 봄곰).
-        bosses.push({id:g.enemy,name:enemyName(g.enemy,s,e.name),road:r.name,wave:i+1,last:i===waves.length-1,tip:e.counter || '',gimmick:bossGimmick(g.enemy)});
+        bosses.push({id:g.enemy,name:enemyName(g.enemy,s,e.name),road:r.name,wave:i+1,last:i===waves.length-1,tip:e.counter || '',gimmick:bossGimmick(g.enemy,s)});
         continue;
       }
       r.count+=g.count;
@@ -218,7 +220,8 @@ export function chapterBrief(arg) {
     merges:spring ? mergesOf(chapter,boardOf(s),newPaths,deal.openPaths) : mergesOf(chapter),
     ...(spring && {dealLine:dealLine(s,ch,deal),restLine:restLine(s,deal),moveLine:MOVES[chapter] && !MOVES[chapter-1] ? SPRING_TEXT.moveRule : '',
       // 4.0.0 봄 잔치 전날: the gathering ground's rule line (sim/zones.js storyGathering).
-      groundLine:ch.zone==='gathering' ? SPRING_TEXT.gathering : ''}),
+      // (6.0.0: the stage's own intro has just said the first half.)
+      groundLine:ch.zone==='gathering' ? v6Of(s) ? SPRING_TEXT.gathering.split(' · ')[1] : SPRING_TEXT.gathering : ''}),
   };
 }
 // 3.8.0 봄숲: at most one line on how this stage's board was dealt (from stage 2: stage 1 always opens the north road at home). The stage's new

@@ -61,6 +61,7 @@ export function makeInput(joy, blocked, action, modalKey, cancelSell, sheet=null
   });
   window.addEventListener('pointermove',e=>{
     if (pending?.id === e.pointerId) {
+      if (pointer != null) { pending = null; return; }   // (another finger walks: this one only rests on the sheet)
       const dx=Math.abs(e.clientX-pending.x), dy=Math.abs(e.clientY-pending.y);
       if (Math.hypot(dx,dy) <= WALK_PX) return;
       const {x,y,swipe} = pending;

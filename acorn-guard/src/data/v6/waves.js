@@ -192,7 +192,7 @@ export const ENDING = {
 const turnOf = (list, i) => list.slice(0, i).filter(shape => shape === list[i]).length;
 for (let stage = 6; stage <= 20; stage++) { const i = stage - 6; winter[stage] = late(stage, i % 3, SHAPE.winter[i], turnOf(SHAPE.winter, i), ENDING.winter[i]); }   // acts: 6-8, 9-11, 12-14, 15-17, 18-20
 // The crows killed one run in two of the late winter by themselves: out of their own night they are half as heavy.
-for (let stage = 6; stage <= 20; stage++) for (let wave = 1; wave <= 6; wave++) (winter[stage][wave] ??= {}).air = SHAPE.winter[stage - 6] === 'night' ? 0.85 : 0.6;
+for (let stage = 6; stage <= 20; stage++) for (let wave = 1; wave <= 6; wave++) (winter[stage][wave] ??= {}).air = SHAPE.winter[stage - 6] === 'night' ? 0.75 : 0.5;
 // The crows of stages 4 and 5 come from every side at once: as heavy as the rest they took the barn of a good board by themselves (data/v6/index.js air).
 for (const [stage, list] of [[4, [1, 0.85, 0.8, 1, 1, 0.85]], [5, [1, 0.85, 0.68, 1, 0.85, 0.8]]]) list.forEach((air, i) => { if (air !== 1) (winter[stage][i + 1] ??= {}).air = air; });
 // 2부 by hand (its stage 1 plays five waves, its stage 2 opens as strong as 1부's stage 3). The roads are opening slots: no tip names one.

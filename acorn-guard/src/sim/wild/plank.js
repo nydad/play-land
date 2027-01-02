@@ -1,6 +1,6 @@
 // 6.0.0 판자 든 들쥐 떼: a file two abreast, each under a board taller than itself; push the last one and the whole file goes over (data/v6/wild/plank.js; ANIMALS.md section 2).
 // Row (s.wild.plank): { id (the horde's), pathId, n (how many still have a board), of, chain (bodies over in the running chain, 0: none), dir 1|-1, best, d, x, z, yaw (the first
-//   one), out (everybody has left the burrow), back: { d, x, z, yaw } (the last one) }. trick: 'plank' (behind its board), 'under' (pushed from in front: it lies under its board),
+//   one), out (everybody has left the burrow), ready (out of the dust and closed up: a push at the back would run down most of the file), back: { d, x, z, yaw } (the last one) }. trick: 'plank' (behind its board), 'under' (pushed from in front: it lies under its board),
 // 'brace' (up again, braced against that), 'bare' (pushed from behind: its board is gone, it lies there), null. Events: plankPush { id, dir, by: 'hero'|'log'|'ball', x, z },
 // plankFall { id, body, k, dir, felled, x, z, yaw } one a body, plankEnd { id, n, dir, felled, x, z }, plankBrace { id, x, z } (he ran against a braced front: nothing).
 import { DT } from '../../data/constants.js';
@@ -24,16 +24,26 @@ export function ballPush(c, e, dir) {
   const g = c.mob.get(e)?.w?.g;
   if (g && !g.fall && up(e) && (e.trick === 'plank' || e.trick === 'brace')) begin(c, g, e, dir, 'ball');
 }
-// He runs into one: which way does it go over? From behind is from behind: along the road, not across it.
+// He runs into one: which way does it go over? From behind is from behind: along the road, not across it. From in front only the head of the file goes over: whoever runs back along
+// it to get behind them brushes past their boards and nothing more.
 function pushed(c, g, list) {
   const P = rule(c, 'plank').push, h = c.s.hero;
   if (h.speed < P.v) return;
   for (const e of list) {
     if (!up(e) || dist2(e, h) > P.r ** 2) continue;
-    const dir = Math.sin(h.yaw) * Math.sin(e.yaw) + Math.cos(h.yaw) * Math.cos(e.yaw) >= P.behind ? 1 : -1;
+    const way = Math.sin(h.yaw) * Math.sin(e.yaw) + Math.cos(h.yaw) * Math.cos(e.yaw), dir = way >= P.behind ? 1 : way <= -P.behind && g.row.d - e.d <= P.head ? -1 : 0;
+    if (!dir) continue;
     if (dir > 0 || Math.max(g.brace, c.mob.get(e).w.brace) <= c.tick) { begin(c, g, e, dir, 'hero'); return; }
     if (c.tick - g.told > 30) { g.told = c.tick; c.emit('plankBrace', { id: g.row.id, x: e.x, z: e.z }); }
   }
+}
+// Is the file closed up? `list` stands by metres, the first one first: how many would go over if the last one were pushed now.
+function readyNow(c, g, list) {
+  const R = rule(c, 'plank');
+  if (!g.row.out || list.some(e => e.dusty)) return false;
+  let n = 1;
+  while (n < list.length && list[list.length - n - 1].d - list[list.length - n].d <= R.next) n++;
+  return n >= R.ready * list.length;
 }
 // The next one within reach goes over, and the next, faster and faster, until there is a gap. (Its own way only: `-0.12` is the other one of the pair.)
 function topple(c, g, list) {
@@ -66,7 +76,7 @@ export const plank = {
   join(c, e, m, h) {
     let g = own(c, 'plank')[h.id];
     if (!g) {
-      const row = { id: h.id, pathId: h.pathId, n: 0, of: h.count, chain: 0, dir: 0, best: 0, d: 0, x: e.x, z: e.z, yaw: e.yaw, out: false, back: { d: 0, x: e.x, z: e.z, yaw: e.yaw } };
+      const row = { id: h.id, pathId: h.pathId, n: 0, of: h.count, chain: 0, dir: 0, best: 0, d: 0, x: e.x, z: e.z, yaw: e.yaw, out: false, ready: false, back: { d: 0, x: e.x, z: e.z, yaw: e.yaw } };
       rows(c, 'plank').push(row);
       g = own(c, 'plank')[h.id] = { row, h, route: m.route, list: [], d: 0, pace: 1.4, fall: null, brace: 0, told: -99 };
     }
@@ -92,7 +102,7 @@ export const plank = {
         continue;
       }
       // Who walks where, four times a second: by pairs, from the front.
-      if (c.tick % 15 === 0) { list.sort((a, b) => b.d - a.d || a.id - b.id); list.forEach((e, i) => { c.mob.get(e).w.rank = i; }); }
+      if (c.tick % 15 === 0) { list.sort((a, b) => b.d - a.d || a.id - b.id); list.forEach((e, i) => { c.mob.get(e).w.rank = i; }); row.ready = readyNow(c, g, list); }
       let front = list[0], last = list[0];
       for (const e of list) { if (e.d > front.d) front = e; if (e.d < last.d) last = e; }
       row.d = front.d; row.x = front.x; row.z = front.z; row.yaw = front.yaw;

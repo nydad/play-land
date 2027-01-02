@@ -151,8 +151,8 @@ export class BallFx {
   }
   // Whoever it meets goes up and aside: the fallen (view/enemies.js has them in the air already: farther and higher), and those who live through it (the pose).
   bowl(rows, s, dt) {
-    const K = this.kit, b = rows.find(b => b.state === 'roll' || b.hits), pool = K.enemies?.dead ?? [];
-    if (b) for (const d of pool) {
+    const K = this.kit, pool = K.enemies?.dead ?? [], rolls = rows.filter(b => { const g = this.seen.get(b.id); g.just = b.state === 'roll' ? 0.1 : (g.just ?? 0) - dt; return g.just > 0; });
+    for (const b of rolls) for (const d of pool) {
       if (d.boss || !d.fly || d.age > 0.1 || this.flung.get(d) === d.id || !near(d, b, 2.4 + b.r)) continue;
       const fx = Math.sin(b.yaw) * Math.sign(b.v || -1), fz = Math.cos(b.yaw) * Math.sign(b.v || -1), side = ((d.x - b.x) * fz - (d.z - b.z) * fx) + 0.3 * (rand() - 0.5) >= 0 ? 1 : -1;
       const out = (1.2 + 2.2 * rand()) * side, on = (b.great ? 1.6 : 0.8) + 1.4 * rand(), q = K.calm ? 0.4 : 1;
@@ -162,9 +162,9 @@ export class BallFx {
     }
     for (const [d, id] of this.flung) if (d.id !== id || !pool.includes(d)) this.flung.delete(d);
     for (const v of over.values()) v.live = false;
-    if (b || over.size) for (const e of s.enemies) if (e.trick === 'bowled') {
+    if (rolls.length || over.size) for (const e of s.enemies) if (e.trick === 'bowled') {
       const v = over.get(e.id);
-      if (v) { v.live = true; v.t += dt; } else over.set(e.id, { t: 0, live: true, side: e.id % 2 ? 1 : -1, far: 0.55 + 1.1 * rand(), high: (b?.great ? 1.5 : 1) * (0.6 + 0.6 * rand()), turns: 1 + (rand() * 2 | 0) });
+      if (v) { v.live = true; v.t += dt; } else over.set(e.id, { t: 0, live: true, side: e.id % 2 ? 1 : -1, far: 0.55 + 1.1 * rand(), high: (rolls.some(b => b.great && near(e, b, 4)) ? 1.5 : 1) * (0.6 + 0.6 * rand()), turns: 1 + (rand() * 2 | 0) });
     }
     for (const [id, v] of over) if (!v.live) over.delete(id);
   }

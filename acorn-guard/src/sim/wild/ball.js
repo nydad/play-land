@@ -4,8 +4,8 @@
 //   rolled (metres, for its turning), v (signed m/s along the road), kicks, hits (bodies this roll), great, lift 0..1 (how far they have their hands under it), held (he
 //   stands in their way) }.
 // trick: 'carry' (a carrier), 'bowled' (the ball went over it and it lives), null. Events: ballDrop { id, skin, x, z, by: 'crew'|'topple'|'pot'|'log' }, ballLift { id, x, z, time }
-// (it wobbles: the great kick's moment), ballUp { id, x, z }, ballKick { id, skin, great, up, x, z }, ballBounce { id, x, z } (off his own door), ballStop { id, n, great, x, z },
-// ballBurst { id, skin, x, z }, ballRam { id, skin, x, z, time } (the door stands open so long), ballRot { id, x, z } (nobody came back for it).
+// (it wobbles: the great kick's moment), ballUp { id, x, z }, ballKick { id, skin, great, up, x, z }, ballBounce { id, x, z } (off his own door), ballStop { id, n, great, prize (acorns shaken
+//   out of it by a great one that went through more than a plain one can), x, z }, ballBurst { id, skin, x, z }, ballRam { id, skin, x, z, time } (the door stands open so long), ballRot { id, x, z } (nobody came back for it).
 import { DT } from '../../data/constants.js';
 import { dist2, newId, sampleRoute } from '../world.js';
 import { settle } from '../dust.js';
@@ -24,11 +24,11 @@ function put(g, d) {
   g.d = row.d = d; row.x = o.x; row.z = o.z; row.yaw = o.yaw;
 }
 // A game: one horde and its ball. places: who carries at each of the `crew` places; list: everybody of the horde, back: those who walk behind, the front one first;
-// hands, lie, wob, alone: seconds; left: metres this roll still has; struck: whom it has hit.
+// joined: how many have left the burrow, full: the crew's places have all been taken once; hands, lie, wob, alone: seconds; left: metres this roll still has; struck: whom it has hit.
 function make(c, e, m, h) {
   const R = rule(c, 'ball');
   const row = { id: h.id, pathId: h.pathId, skin: h.skin ?? 'pumpkin', d: 0, x: e.x, z: e.z, yaw: e.yaw, r: R.r, state: 'carried', crew: 0, of: R.crew, rolled: 0, v: 0, kicks: 0, hits: 0, great: false, lift: 0, held: false };
-  const g = { row, h, route: m.route, d: 0, places: Array(R.crew).fill(null), list: [], back: [], full: false, lifted: 0, relay: 0, hands: 0, wob: 0, alone: 0, left: 0, struck: new Set(), pace: 1.5 };
+  const g = { row, h, route: m.route, d: 0, places: Array(R.crew).fill(null), list: [], back: [], joined: 0, full: false, lifted: 0, relay: 0, hands: 0, wob: 0, alone: 0, left: 0, struck: new Set(), pace: 1.5 };
   rows(c, 'ball').push(row);
   return own(c, 'ball')[h.id] = g;
 }
@@ -44,11 +44,13 @@ function gone(c, g) {
   const list = c.s.wild.ball;
   list.splice(list.indexOf(g.row), 1);
 }
-// dir: 1 down the road, -1 back up it.
-function kick(c, g, dir, great = g.row.state === 'wobble') {
+// Who can get his hands under a lying ball.
+const under = (c, g) => g.list.filter(e => standing(e) && !e.dusty && dist2(e, g.row) < rule(c, 'ball').hands ** 2);
+// dir: 1 down the road, -1 back up it. The ring has closed (or is a hair from it): the great one.
+function kick(c, g, dir, great = g.row.lift >= rule(c, 'ball').early) {
   const R = rule(c, 'ball'), K = great ? R.great : R.roll, row = g.row;
-  // (The great one goes out from under their hands: the crew goes down with it.)
-  if (great) for (const e of g.places) if (standing(e)) { down(c, e, c.mob.get(e), K.down); e.trick = 'bowled'; }
+  // (The great one goes out from under their hands: whoever had them there goes down with it.)
+  if (great) for (const e of row.state === 'lying' ? under(c, g) : g.places) if (standing(e)) { down(c, e, c.mob.get(e), K.down); e.trick = 'bowled'; }
   letGo(g);
   row.state = 'roll'; row.great = great; row.v = K.v * dir; row.hits = 0; row.lift = 0; row.kicks++;
   g.left = K.run * (row.skin === 'snow' ? 1.15 : 1);
@@ -87,7 +89,8 @@ function roll(c, g) {
   // (So many bodies stop it: a plain kick gets stuck half way through the crowd, a great one goes out at its other end.)
   if (g.struck.size >= K.most) g.left = Math.min(g.left, R.stuck);
   if (g.left > 1e-6 && g.d > 0.5) return;
-  c.emit('ballStop', { id: row.id, n: row.hits, great: row.great, x: row.x, z: row.z });
+  const prize = row.great && row.hits > R.roll.most ? drop(c, row.x, row.z, R.prize.base + R.prize.stage * c.s.chapter, 0) : 0;
+  c.emit('ballStop', { id: row.id, n: row.hits, great: row.great, x: row.x, z: row.z, ...(prize && { prize }) });
   if (row.kicks >= R.kicks) burst(c, g); else lies(g);
 }
 function burst(c, g) {
@@ -106,7 +109,7 @@ function burst(c, g) {
 function carried(c, g) {
   const R = rule(c, 'ball'), row = g.row, P = g.places;
   for (let i = 0; i < P.length; i++) if (P[i] && P[i].hp <= 0) P[i] = null;
-  const up = P.filter(standing).length;
+  const up = P.filter(standing).length, dead = P.filter(e => !e).length, late = c.s.chapter >= R.sturdy.from;
   row.crew = up;
   if (!g.full || dusty(g)) {
     // (In the dust it goes with the middle one of them.)
@@ -114,10 +117,11 @@ function carried(c, g) {
     if (at.length) put(g, Math.max(g.d, at[at.length >> 1]));
     return;
   }
-  if (P.length - up >= Math.min(R.drop + R.more * g.lifted, R.most)) { fall(c, g, P.some(e => e?.stunned) ? 'topple' : 'crew'); return; }
+  // (Later on a place somebody was shot out of counts for less than one that lies toppled: the ball comes down by his hand, not ten times by the towers'.)
+  if (P.length - up - (late ? dead * (1 - R.sturdy.dead) : 0) >= Math.min(R.drop + R.more * g.lifted, R.most) || up <= (late ? R.sturdy.left : 0)) { fall(c, g, P.some(e => e?.stunned) ? 'topple' : 'crew'); return; }
   if ((g.relay += DT) >= R.relay) {
     const i = P.indexOf(null), next = i < 0 ? null : g.back.find(e => standing(e) && !e.dusty && e.trick === null && g.d - e.d < R.reach && c.mob.get(e).held !== 1);
-    if (next) { g.relay = 0; P[i] = next; next.trick = 'carry'; } else g.relay = R.relay;
+    if (next) { g.relay = late ? R.relay * (1 - R.sturdy.relay) : 0; P[i] = next; next.trick = 'carry'; } else g.relay = R.relay;
   }
   // Somebody stands in their way: it waits on their shoulders.
   row.held = P.some(e => e && c.mob.get(e).held === 1);
@@ -132,13 +136,13 @@ function kicked(c, g) {
   const K = rule(c, 'ball').kick, h = c.s.hero, row = g.row, far = Math.sqrt(dist2(h, row));
   if (h.speed < K.v || far >= K.r) return false;
   const fx = Math.sin(row.yaw), fz = Math.cos(row.yaw), ran = Math.sin(h.yaw) * fx + Math.cos(h.yaw) * fz, from = ((row.x - h.x) * fx + (row.z - h.z) * fz) / (far || 1);
-  // (Past it already and running on: that is no kick.)
-  if (Math.sin(h.yaw) * (row.x - h.x) + Math.cos(h.yaw) * (row.z - h.z) < 0) return false;
+  // (He runs at it, not past it: whoever goes round it to its other side brushes it and nothing more.)
+  if (Math.sin(h.yaw) * (row.x - h.x) + Math.cos(h.yaw) * (row.z - h.z) < K.aim * far) return false;
   kick(c, g, ran + from >= 0 ? 1 : -1);
   return true;
 }
 function lying(c, g) {
-  const R = rule(c, 'ball'), row = g.row, by = g.list.filter(e => standing(e) && !e.dusty && dist2(e, row) < R.hands ** 2);
+  const R = rule(c, 'ball'), row = g.row, by = under(c, g);
   g.hands = by.length >= R.lift ? g.hands + DT : Math.max(0, g.hands - 2 * DT);
   row.lift = Math.min(1, g.hands / R.wait);
   if (by.length) g.alone = 0;
@@ -154,7 +158,7 @@ export const ball = {
     g.list.push(e);
     m.w = { g, rank: 0 };
     if (i >= 0 && g.row.state === 'carried') { g.places[i] = e; e.trick = 'carry'; }
-    if (g.list.length >= Math.min(h.count, rule(c, 'ball').crew)) g.full = true;
+    if (++g.joined >= Math.min(h.count, rule(c, 'ball').crew)) g.full = true;
   },
   tick(c) {
     for (const g of games(c)) {

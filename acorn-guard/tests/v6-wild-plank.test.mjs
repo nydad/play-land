@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WILD } from '../src/data/v6/wild/index.js';
 import { LAY } from '../src/data/v6/wild/places.js';
-import { sampleRoute } from '../src/sim/world.js';
+import { nearestOnRoute, sampleRoute } from '../src/sim/world.js';
 import { stageFor, until } from '../tools/wild/scene.mjs';
 import { plank } from '../src/sim/wild/plank.js';
 
@@ -94,6 +94,31 @@ test('판자 든 들쥐 떼: from in front they fall under their boards, lose no
   assert.ok(at.file().every(e => e.trick === 'brace'));
   const again = push(at, at.file()[0], -1, 0.3);
   assert.equal(of(again, 'plankPush').length, 0); assert.ok(of(again, 'plankBrace').length >= 1);
+});
+
+test('판자 든 들쥐 떼: he runs back along them from the head to the tail and brushes past every board: nothing goes over, and behind them the push is still his', () => {
+  for (const side of [0.9, 0.3, -0.3]) {
+    const at = marching(), { sim, s, r, route } = at, beside = d => { const o = sampleRoute(route, d, {}); return { x: o.x + side * Math.cos(o.yaw), z: o.z - side * Math.sin(o.yaw) }; };
+    let d = r.d - 2.5;
+    Object.assign(s.hero, beside(d));
+    const to = r.back.d - 1.5, seen = until(sim, 6, () => d < to, () => { d = nearestOnRoute(route, s.hero.x, s.hero.z).at; const p = beside(d - 1.2), n = Math.hypot(p.x - s.hero.x, p.z - s.hero.z) || 1; sim.setMove((p.x - s.hero.x) / n, (p.z - s.hero.z) / n); });
+    sim.setMove(0, 0);
+    assert.ok(d < to, 'he got there'); assert.deepEqual(of(seen, 'plankPush'), [], 'no push at ' + side); assert.equal(of(seen, 'plankBrace').length, 0);
+    assert.ok(at.file().every(e => e.trick === 'plank'));
+    assert.ok(of(push(at, at.file().at(-1), 1), 'plankEnd')[0].n >= 50);
+  }
+});
+
+test('판자 든 들쥐 떼: they come out of one cloud closed up, and from the moment the hint stands behind them a push runs down the file', () => {
+  const at = stageFor('plank', { add: [LAY.planks('N', 1.5)] }), { sim, s } = at, away = () => { s.towers.length = 0; Object.assign(s.hero, { x: 20, z: 20 }); };
+  const seen = until(sim, 40, () => s.wild?.plank?.[0]?.ready, () => { away(); assert.ok(!s.wild?.plank?.[0]?.ready || !s.enemies.some(e => e.dusty)); });
+  assert.equal(of(seen, 'dustOpen').length, 1); assert.ok(s.wild.plank[0].out && !s.enemies.some(e => e.trick === 'plank' && e.dusty));
+  const file = s.enemies.filter(e => e.trick === 'plank').sort((a, b) => a.d - b.d), end = of(push({ sim, s }, file[0], 1), 'plankEnd')[0];
+  assert.ok(end.n >= 55 && end.dir === 1, 'over at once: ' + end.n);
+  // With a hole in it the hint goes: a push would end there.
+  const two = marching(), f = two.file();
+  for (const e of f.slice(20, 50)) e.hp = 0;
+  until(two.sim, 0.3, () => false, away); assert.equal(two.r.ready, false);
 });
 
 test('판자 든 들쥐 떼: off, a run knows nothing of them', () => {

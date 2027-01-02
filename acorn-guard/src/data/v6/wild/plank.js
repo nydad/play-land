@@ -4,8 +4,12 @@ export const PLANK = Object.freeze({
   on: true,
   count: 60, gap: 0.62, side: 0.5, open: 0.22,   // two abreast, each side m from the road's middle, gap m from pair to pair; open: the share of the road the dust lasts
   pace: 0.55,                     // (Careful steps: a board is heavy, and nobody sees much. He has time to go round them.)
+  oneBall: true,                  // (They run in one cloud: two would come out with a gap between them, and a push would end at it.)
   guard: 0.15, front: -0.35,      // a board's share of a hit from in front and from beside (front: the cosine from which it is not behind); venom and fire go round it
-  push: { r: 0.95, v: 3, behind: 0.3 },   // he touches one at a run: nearer than r m, v m/s and more; behind: the cosine of his way with the road's from which it is a push in the back
+  // He touches one at a run: nearer than r m, v m/s and more. behind: the cosine of his way with the road's from which it is a push in the back; against them (as steep) it counts
+  // within `head` m of the first one only.
+  push: { r: 0.95, v: 3, behind: 0.3, head: 1.5 },
+  ready: 0.7,                     // the hint stands behind them once a push would run through this share of the file
   wait: 1.2,                      // m the last one may fall behind his place: then the whole file waits for him
   next: 1.9,                     // the next one within `next` m goes over too, after
   step: { first: 0.08, less: 0.0011, least: 0.028 },   // s: faster and faster as the chain runs

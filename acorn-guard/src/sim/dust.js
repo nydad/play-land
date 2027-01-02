@@ -74,7 +74,7 @@ export function dustSpawn(c, e) {
   if (!rule.kinds.includes(e.type)) return false;
   const m = c.mob.get(e), h = m.horde, all = c.dust ??= Object.assign(new Map(), { live: 0 });
   let own = all.get(h.id);
-  if (!own) all.set(h.id, own = { size: sizeOf(rule, h.count), balls: [] });
+  if (!own) all.set(h.id, own = { size: h.trick && wildOn(c.v6, h.trick) && c.v6.wild[h.trick].oneBall ? h.count : sizeOf(rule, h.count), balls: [] });
   let ball = own.balls.at(-1);
   if (!ball || ball.n >= own.size) { all.live++; own.balls.push(ball = { at: 0, tick: c.tick, n: 0, bodies: [], open: false }); }
   // Its place behind the head, metres: the first one out of a ball runs at its front.

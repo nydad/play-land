@@ -658,7 +658,8 @@ export function createView(canvas, options = {}) {
           // 6.0.0: not while he holds a crowd in the road or a big pot has just landed: that is the picture then, and a leader is told by his panel, his sting
           // and his arrow at the edge (ui/pointers.js).
           // (And not over a 합체 that has the screen.)
-          if (!(s.run?.v6 && (handsBusy() || cards.forms.making.some(m => m.seen)))) {
+          // (Nor over a herd that is going over: a file of boards, a rolling ball.)
+          if (!(s.run?.v6 && (handsBusy() || cards.forms.making.some(m => m.seen) || s.wild?.plank?.some(r => r.chain > 0) || s.wild?.ball?.some(b => b.state === 'roll')))) {
             camera.boss(e.id, e.x, e.z);
             feel.bossIntro();
           }

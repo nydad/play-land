@@ -73,7 +73,9 @@ export function visitOf(c, index, wave = waveSpec(c, index), mod = null, lane = 
   if (!forced && !(mix(seed, index, VISIT_SALT.wave) < (season ? SEASON_CHANCE : endless ? VISITORS.endlessChance : VISITORS.chance))) return null;
   // 3.5.0 balance: a debut stage's squads are all its newcomer's (spec §7 asks for it in at least a quarter of the stage's other eligible waves; with
   // eight species a fresh weight of 3 brought the late newcomers to 7-18% of them). The fresh weight counts in the two stages after it.
-  const pool = endless ? (guest ? [...visitorsInForest(k), guest.species] : visitorsInForest(k)) : debut ? [debut] : visitorsIn(stage);
+  // (6.0.0: no second kind of snowball in a wave whose ants carry one, data/v6/wild/places.js.)
+  const all = endless ? (guest ? [...visitorsInForest(k), guest.species] : visitorsInForest(k)) : debut ? [debut] : visitorsIn(stage);
+  const pool = wave.groups.some(g => g.skin === 'snow') ? all.filter(id => id !== 'dungBeetle') : all;
   const roads = (endless ? forestLayout(seed, k).open.filter(id => !c.paths.get(id)?.air) : groundRoads(c)).filter(id => c.mouthIds.has(id)).sort();
   if (!pool.length || !roads.length) return null;
   const weight = endless ? id => guest && id === guest.species ? guest.weight : forestFresh(id, k) : id => freshness(id, stage);

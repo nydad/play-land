@@ -77,6 +77,43 @@ test('호박 멘 개미 떼: kicked while it wobbles it goes through all of them
   assert.ok(at.crowd().length < n * 0.45, `${at.crowd().length} of ${n} are left`);
 });
 
+test('호박 멘 개미 떼: a hair before the ring is shut is the great one too, and it shakes acorns out of it', () => {
+  for (const [lift, great] of [[0.8, false], [R.early, true]]) {
+    const at = marching();
+    topple(at); until(at.sim, 6, () => at.b.lift >= lift, () => away(at.s));
+    assert.equal(at.b.state, 'lying');
+    Object.assign(at.s.hero, sampleRoute(at.route, at.b.d + 1.3, {}), { yaw: at.b.yaw + Math.PI, speed: 7 });
+    const seen = [...until(at.sim, 0.1, () => at.b.state === 'roll', () => at.sim.setMove(-Math.sin(at.b.yaw), -Math.cos(at.b.yaw))), ...until(at.sim, 5, () => at.b.state !== 'roll', () => away(at.s))];
+    assert.equal(of(seen, 'ballKick')[0].great, great, 'at ' + lift);
+    assert.equal(of(seen, 'ballStop')[0].prize, great ? R.prize.base + R.prize.stage * at.s.chapter : undefined);
+  }
+});
+
+test('호박 멘 개미 떼: whoever runs past a lying ball does not kick it', () => {
+  for (const side of [1.25, -1.35]) {
+    const at = marching(), { sim, s, b } = at; topple(at);
+    const o = sampleRoute(at.route, b.d + 3, {}), dx = -Math.sin(b.yaw), dz = -Math.cos(b.yaw);
+    Object.assign(s.hero, { x: o.x + side * Math.cos(o.yaw), z: o.z - side * Math.sin(o.yaw) });
+    const seen = until(sim, 1.2, () => (s.hero.x - b.x) * dx + (s.hero.z - b.z) * dz > 2, () => sim.setMove(dx, dz));
+    assert.equal(of(seen, 'ballKick').length, 0, 'beside it by ' + side);
+  }
+});
+
+test('호박 멘 개미 떼: from stage 5 on it does not fall for shots alone while they still have hands for it, and toppled they drop it as ever', () => {
+  const at = marching({ stage: 5 }), crew = at.crew();
+  for (const e of crew.slice(0, R.drop + 1)) e.hp = 0;
+  assert.equal(of(until(at.sim, 1, () => false, () => away(at.s)), 'ballDrop').length, 0, 'they hold on');
+  until(at.sim, 4, () => at.b.crew === R.crew, () => away(at.s));
+  assert.deepEqual(of(topple(at), 'ballDrop').map(e => e.by), ['topple']);
+});
+
+test('호박 멘 개미 떼: shot down at the burrow before they were all there, they leave it lying', () => {
+  const at = stageFor('ball'), { sim, s } = at;
+  s.towers.length = 0;
+  const seen = until(sim, 45, () => s.wild?.ball && !s.wild.ball.length, () => { away(s); for (const e of s.enemies) if (e.type === 'ant') e.hp = 0; });
+  assert.ok(of(seen, 'ballRot').length === 1 || s.phase !== 'wave', 'and it rolls into the grass');
+});
+
 test('호박 멘 개미 떼: too late, and it is up again; standing beside it is no kick', () => {
   const at = marching();
   topple(at); wobble(at);

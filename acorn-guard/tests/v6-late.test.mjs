@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createSim } from '../src/sim/index.js';
 import { practiceSim } from '../src/game/practice.js';
 import { V6, tablesOf } from '../src/data/v6/index.js';
-import { SHAPE } from '../src/data/v6/waves.js';
+import { ENDING, SHAPE } from '../src/data/v6/waves.js';
 import { CAMPAIGNS } from '../src/data/campaigns.js';
 import { CARD_PLAY } from '../src/data/v6/cards.js';
 import { CHAPTERS } from '../src/data/chapters.js';
@@ -100,6 +100,20 @@ test('v6 late stages: six shapes, no two alike in a row, a mass behind every pai
       if (st % 4 === 0) assert.ok(new Set(masses.map(g => Math.round(g.delay / 10))).size >= 3, name + ': three pushes');
       for (let w = 1; w < 5; w++) assert.ok(stage[w].tip, `${name} wave ${w + 1} has its line`);
     });
+  }
+});
+
+test('v6 late stages: a shape that comes back is not the same stage again, and no two neighbours end alike', () => {
+  const plan = wave => wave.groups.filter(g => g.horde || g.enemy && g.pack).map(g => g.enemy).join();
+  for (const campaign of ['winter', 'spring']) {
+    const waves = tablesOf(V6, campaign, CAMPAIGNS[campaign].data).WAVES, ends = ENDING[campaign], seen = {};
+    assert.equal(ends.length, SHAPE[campaign].length); assert.equal(new Set(ends).size, 6, campaign);
+    SHAPE[campaign].forEach((shape, i) => {
+      if (i) assert.notEqual(ends[i], ends[i - 1], `${campaign} ${i + 6}`);
+      assert.equal(ends[i] === 'push', (i + 6) % 4 === 0, `${campaign} ${i + 6}: the three pushes close an act and nothing else`);
+      const script = waves[i + 5].slice(1, 5).map(plan).join('|'); (seen[shape] ??= []).push(script);
+    });
+    for (const [shape, scripts] of Object.entries(seen)) assert.equal(new Set(scripts).size, scripts.length, `${campaign} ${shape}`);
   }
 });
 

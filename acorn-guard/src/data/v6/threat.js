@@ -29,9 +29,9 @@ export const THREAT = {
   // crowd once, at his stagger number `line`, `wait` s after it: base + step x (stage - 1) small ones, max at most, one every `every` ticks,
   // as heavy together as `weight` of everything ordinary in that wave (stage 1 first). lead: the last
   // leader of an act's finale (stages 8, 12, 16, 20) walks in so many seconds into the wave, with its third push (data/v6/waves.js late). hp: what the last
-  // wave's leaders carry on top of `bossHp`, because the crowd around them falls with them now.
+  // wave's leaders carry on top of `bossHp` (stage 1 first), because the crowd around them falls with them now.
   finale: { speed: 30, most: 1.7, bags: 10, lead: 60, call: { line: 2, wait: 1, base: 60, step: 4, max: 120, every: 2, weight: [0.08, 0.1, 0.1, 0.1, 0.1, 0.12] },
-    hp: { winter: 1.4, spring: 1.1 } },
+    hp: { winter: [1, 1.2, 1.25, 1.1, 1.2, 1.4], spring: [1, 1.1] } },
   // What one ordinary animal's bite is worth here (stage 1 first, the last entry repeats): a leak should be felt often and cost little, so a wave half won is a
   // scratch and not the end, and the health above can be high enough that a careful board is never quite safe.
   bite: { winter: [0.9, 0.55, 0.65, 0.4, 0.43, 1], spring: [0.9, 0.6, 0.62, 0.42, 0.4, 1] },
@@ -52,5 +52,5 @@ for (const [campaign, rows] of Object.entries(LATE)) for (const [key, list] of O
 for (const campaign of ['winter', 'spring']) {
   const row = THREAT[campaign];
   row.visitHp ??= row.bossHp;
-  row.bossHp = row.bossHp.map(k => +(k * THREAT.finale.hp[campaign]).toFixed(3));
+  row.bossHp = row.bossHp.map((k, i) => +(k * (THREAT.finale.hp[campaign][i] ?? THREAT.finale.hp[campaign].at(-1))).toFixed(3));
 }

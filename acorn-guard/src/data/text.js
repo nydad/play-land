@@ -551,7 +551,7 @@ export const SHAPE_LINES = {
   twins: { icon: 'boar', text: '대장이 둘씩 · 작은 대장 둘이 다른 길로 함께 와요' },
   night: { icon: 'crow', text: '땅속과 하늘 · 두더지 떼와 까마귀 떼가 번갈아 와요' },
   siege: { icon: 'beetle', text: '끝없는 껍데기 줄 · 갑옷을 깎는 초소가 제일 바빠요' },
-  storm: { icon: 'warn', text: '폭풍 전 고요 · 네 번째 웨이브에 사방에서 몰려와요. 도토리를 모아 둬요' },
+  storm: { icon: 'warn', text: '폭풍 전 고요 · 조용하다가 갑자기 사방에서 몰려와요. 도토리를 모아 둬요' },
 };
 // 6.0.0 the loss screen (ui/loss.js): a leader's reason and the one tip.
 export const LOSS_TEXT = {

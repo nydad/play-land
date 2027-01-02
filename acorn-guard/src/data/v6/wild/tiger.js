@@ -26,7 +26,7 @@ export const TIGER = Object.freeze({
   rest: 3.2,                      // s on its road before it smells him again
   // A guest of the middle of a stage: m/s on its road (it trots with the crowd it came with), its health as a share of what such a guest has, by the stage ({ stage: times }),
   // and how many quarters of it 휘청 still guards.
-  visit: { v: 2.3, rest: 2.2, hp: { winter: { 7: 28, 15: 10 }, spring: { 6: 1, 16: 1.5 } }, lines: 2 },
+  visit: { v: 2.3, rest: 2.2, hp: { winter: { 7: 36, 15: 10 }, spring: { 6: 1, 16: 1.5 } }, lines: 2 },
   seat: { hp: 0.65 },             // as the last wave's leader: its health, times that of the boar whose seat it has
   // 곶감이다! It landed within `near` m of a persimmon tree with fruit on it: it runs `back` m home along its road, v m/s, over whoever is in its way (r m), and has lost hp of its health.
   scared: { near: 2.8, v: 7, back: 16, r: 1.6, hp: 0.12 },

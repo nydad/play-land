@@ -29,6 +29,7 @@ import { escorts, hordesStart, hordesReset, hordesTick, hordeSpawned } from './h
 import { dustSchedule, dustReset } from './dust.js';
 import { handsReset } from './hands.js';
 import { combineReset } from './combine.js';
+import { finaleDone, finaleReset } from './finale.js';
 import { callPrize, clearWaits, feelReset, leaderEnd, openingTime, retryWaits, shopHeld } from './feel.js';
 
 const POOL=['mouse','weasel','ant','snail','raccoon','mole','crow','caterpillar','beetle','hedgehog','ladybug','glider'];
@@ -317,7 +318,7 @@ export function nextChapter(c) {
 }
 // 6.0.0 what the four features of docs/V6.md section 12 keep for a wave: gone at a restore, a stage's start and a wave that starts on an empty field (a wave
 // called early joins the one that runs, and its crowds, its hold and its gift go on).
-export function featuresReset(c) { dustReset(c); handsReset(c); combineReset(c); feelReset(c); }
+export function featuresReset(c) { dustReset(c); handsReset(c); combineReset(c); feelReset(c); finaleReset(c); }
 export function resetBurrows(c) {
   const s=c.s, bosses=s.mode==='story' ? c.data.WAVES[s.chapter-1].at(-1).groups.filter(g=>ENEMIES[g.enemy].boss) : [];
   c.reservedBosses=bosses.length>1 ? bosses.reduce((sum,g)=>sum+g.count,0) : 0;
@@ -410,7 +411,7 @@ export function scheduledGroups(c,authored,local,mod,lane,plan) {
     const count=groupCount(c,g,mod,s.chapter,lane);
     // minInterval keeps fast runners apart however densely the chapter packs its columns.
     const gap=groupInterval(c,g);
-    const startAt=(staggered && ENEMIES[g.enemy].boss) || g.horde ? g.delay : g.delay*tempo;
+    const startAt=(staggered && ENEMIES[g.enemy].boss) || g.horde || g.lead ? g.delay : g.delay*tempo;
     const plated=platedCount(g,count);
     // 3.6.0: a winter leader in an endless seat carries the seat's species (data/endless-leaders.js), for its bounty.
     for (let i=0;i<count;i++) schedule.push({enemy:g.enemy,path:g.path,elite:!!g.elite,at:startAt+i*gap,
@@ -627,6 +628,11 @@ export function spawner(c) {
       if (row.globalIndex===w.latest && !m.collectAfter && w.next!==null && !holdForest(c)) w.nextIn=countdownBefore(c,s.chapter,w.next);
     }
   }
+  // 6.0.0 the wave of stages 3-6 that 4.0.0 waits out to its last animal (collectAfter): with only a few stragglers left the clock starts, and with it the early
+  // call (data/v6/threat.js lull). The pause after the stage's first great horde is a breath and not half a minute of bare ground.
+  const lull=c.v6?.threat.lull, last=lull && w.next!==null && w.nextIn===null && s.phase==='wave' ? w.running.at(-1) : null;
+  if (last && last.globalIndex===w.latest && !last.spawning && !last.reinforcements?.size && last.alive<=lull && c.schedules.get(last)?.collectAfter)
+    w.nextIn=Math.min(WAVE.autoNext,countdownBefore(c,s.chapter,w.next));
 }
 export function complete(c) {
   const s=c.s,w=s.wave;
@@ -656,6 +662,7 @@ export function complete(c) {
     if (s.phase!=='chapterIntro') c.phase('countdown');
     callState(c); return;
   }
+  if (c.v6) finaleDone(c);
   if (c.v6 && clearWaits(c)) return;
   const vacuumed=vacuum(c), time=(c.tick-c.chapterTick)*DT;
   s.stats.chapterTimes.push(time);

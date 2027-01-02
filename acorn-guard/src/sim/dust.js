@@ -25,12 +25,22 @@ export function dustSchedule(c, groups, schedule, local, mod = null, lane = null
     slot.at = end + (slot.at - (g.delay - rule.hush));
   }
 }
+// The health of everything ordinary in a wave.
+function ordinary(c, groups, index, mod, lane) {
+  let wave = 0;
+  for (const g of groups) if (!g.horde && !g.visitor && ENEMIES[g.enemy] && !ENEMIES[g.enemy].boss)
+    wave += platedWeight(g, groupCount(c, g, mod, c.s.chapter, lane)) * enemyHp(c, g.enemy, g.path, index, g.elite, mod, g.hpScale);
+  return wave;
+}
+// finale.js: how many times its own health each of `count` bodies called out in the middle of wave `index` has, so that all of them are `share` of it.
+export const crowdScale = (c, groups, index, type, path, count, share) => {
+  const mod = c.waveById.get(index)?.mod ?? null;
+  return Math.max(1, share * ordinary(c, groups, index, mod, c.s.wave.surge) / (count * enemyHp(c, type, path, index, false, mod, 1)));
+};
 function weigh(c, w, groups, schedule, rows, index, mod, lane) {
   const stage = c.s.chapter;
   if (!w || stage < w.from) return;
-  let wave = 0;
-  for (const g of groups) if (!g.horde && !g.visitor && ENEMIES[g.enemy] && !ENEMIES[g.enemy].boss)
-    wave += platedWeight(g, groupCount(c, g, mod, stage, lane)) * enemyHp(c, g.enemy, g.path, index, g.elite, mod, g.hpScale);
+  const wave = ordinary(c, groups, index, mod, lane);
   if (!(wave > 0)) return;
   const heavy = rows.filter(g => !small(w, g.enemy)).length;
   for (const g of rows) {
@@ -42,11 +52,11 @@ function weigh(c, w, groups, schedule, rows, index, mod, lane) {
 }
 const ballsOf = (rule, n) => Math.max(1, Math.round(n / rule.ball)), sizeOf = (rule, n) => Math.ceil(n / ballsOf(rule, n));
 // Where ball k of a horde opens, metres of its road: the share of the road (data until), each ball a step before the one ahead of it.
-const opensAt = (rule, route, k) => Math.max(0, rule.until * route.length - k * rule.step);
+const opensAt = (c, route, k) => Math.max(0, at(c.v6.dust.until, c.s.chapter) * route.length - k * c.v6.dust.step);
 // damage-forecast.js: the metres of this road a file of group g walks before anything can hurt it.
 export const dustFrom = (c, g, route) => {
   const rule = c.v6.dust;
-  return rule && rule.kinds.includes(g.enemy) ? opensAt(rule, route, (ballsOf(rule, g.count) - 1) / 2) : 0;
+  return rule && rule.kinds.includes(g.enemy) ? opensAt(c, route, (ballsOf(rule, g.count) - 1) / 2) : 0;
 };
 // horde.js hordeSpawned, each body of a horde as it leaves the burrow (c.mob.get(e).horde is set). Sets e.mass, and e.hidden and e.dusty on a dusty one.
 // true: it runs in dust, and the horde's `hordeStart` says dust: true.
@@ -76,7 +86,7 @@ export function dustPace(c, e, m, route, nominal) {
   if (rule.water && (e.wet > 0 || e.frozen)) { settle(c, e, 'water'); return nominal; }
   const pools = c.s.pools;
   for (let i = 0; i < pools.length; i++) if (dist2(e, pools[i]) <= pools[i].r ** 2) { settle(c, e, 'pot'); return nominal; }
-  const open = opensAt(rule, route, m.ballK);
+  const open = opensAt(c, route, m.ballK);
   if (e.d >= open - m.inBall - 1e-6) { settle(c, e, 'road'); return nominal; }
   // The head of the ball moves once a tick, by the pace of the first of its bodies that is asked.
   const run = Math.min(rule.cap, nominal * rule.mul);

@@ -45,6 +45,7 @@ import { DustFx } from './dust.js';
 import { HandsFx, HANDS_LOOK } from './hands.js';
 // feel
 import { BeatsFx } from './beats.js';
+import { FinaleFx } from './finale-fx.js';
 import { SceneryFade } from './scenery-fade.js';
 import { Ambient } from './ambient.js';
 import { Mood } from './mood.js';
@@ -187,6 +188,8 @@ export function createView(canvas, options = {}) {
   const handsBusy = () => { const h = source?.hold; return !!h?.on && h.n >= 3 || clock - hands.busyAt < HANDS_LOOK.busy; };
   // feel
   const beats = new BeatsFx(layer);
+  // late
+  const ending = new FinaleFx(layer, crowd);
   // 6.0.0 the thrown bodies' pops feed the acorn stream, a falling leader shakes the field; a spark and the count ask where things are drawn.
   enemies.onPop = (x, y, z) => crowd.pop(x, y, z);
   enemies.onThud = (x, y, z, size) => { crowd.thud(x, y, z, size); options.onThud?.(); };
@@ -345,6 +348,8 @@ export function createView(canvas, options = {}) {
     hands.reset();
     // feel
     beats.reset();
+    // late
+    ending.reset();
     locations.clear();
     bossIds.clear();
     if (s.phase === 'victory') startFinale();
@@ -1019,6 +1024,12 @@ export function createView(canvas, options = {}) {
         if (mouth) { fx.burst('dust', mouth[0], terrain.height(mouth[0], mouth[1]) + 0.4, mouth[1], calm ? 4 : 10, 0xe2cba0, 2.4, true); fx.ring(mouth[0], mouth[1], 4.2, 0xffb45a, 0.8, 0.84, terrain.height(mouth[0], mouth[1]) + 0.08); }
         break;
       }
+      // late: the last leader calls his crowd, and takes the field down with him
+      case 'finaleCall':
+      case 'finaleFall':
+      case 'finaleEnd':
+        ending.event(e, s, routes);
+        break;
       // hands
       case 'rout':
       case 'holdStart':
@@ -1591,7 +1602,7 @@ export function createView(canvas, options = {}) {
     stage.lightAt();
     terrain.setOuterShadows(!stage.economy);
     terrain.update(s, dt, clock);
-    mood.update(s, realDt, camera.overview);
+    mood.update(s, realDt, camera.overview || !!camera.wide);
     // Scale the marker in world units to about 18 CSS pixels.
     const markerScale=18 * 2 * camera.distance * camera.halfFov / (camera.h * 1.35);
     roads.update(s, dt, clock, markerScale, enemies.frustum);
@@ -1646,6 +1657,8 @@ export function createView(canvas, options = {}) {
       hands.update(s, dt, routes, clock, source);
       // feel
       beats.update(s, dt, routes, clock, source);
+      // late
+      ending.update(s, dt);
     }
     village.alarm = Math.max(crowd.near.on ? Math.min(1, crowd.near.bite / 14) : 0, hands.alarm);
     fx.runner(s.hero, village.hero.rig.root.position.y, s.fever.t > 0, Math.max(0, s.t - lastSimTime));

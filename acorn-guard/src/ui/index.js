@@ -964,6 +964,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         enqueue(title,ball ? DUST_TEXT.first : desc,e.enemy,'ambush',{duration:ball ? 4000 : 3200,ttl:3000});haptic(60);break;
       }
       case 'rout':if(e.n>=8 && told(surprisesSaid,'rout')) enqueue(LEADER6.rout[0],LEADER6.rout[1],e.enemy,'boss',{duration:2600,ttl:2500});break;
+      // late
+      case 'finaleCall':haptic(90);if(told(surprisesSaid,'finale')) enqueue(LEADER6.call[0],LEADER6.call[1],e.enemy,'boss',{duration:3600,ttl:4000});break;
+      case 'finaleFall':if(e.n) haptic(60);break;
+      case 'finaleEnd':if(e.n>=8) haptic(90);break;
       case 'escortCall':if(told(surprisesSaid,'escort')) enqueue(LEADER6.escort[0],LEADER6.escort[1],e.enemy,'boss',{duration:2600,ttl:2500});break;
       // dust
       case 'dustOpen':break;

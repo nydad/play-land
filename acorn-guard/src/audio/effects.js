@@ -168,6 +168,21 @@ export const effects = {
   lastThud(s) { s.tone(74, 0.5, 0.34, { to: 30, wave: 'sine', at: 1.0 }); s.noise(160, 0.35, 0.22, { to: 60, filter: 'lowpass', at: 1.0 }); },
   acornRain(s) { for (let i = 0; i < 16; i++) s.tone(1180 + 190 * ((i * 7) % 5), 0.07, 0.045, { to: 820, wave: 'triangle', at: 1.18 + 0.078 * i + 0.02 * ((i * 3) % 4) }); },
   lastSigh(s) { s.noise(520, 0.9, 0.07, { to: 180, filter: 'lowpass', attack: 0.25, at: 0.15 }); s.tone(330, 0.5, 0.05, { to: 247, wave: 'triangle', at: 0.2 }); },
+  // late: the last leader calls (a horn of his own, low and then up, and a stamp); he falls and the field goes over after him for `time` s (wooden blocks that
+  // tumble faster and higher, over a roll that swells); the last one is down: the chord everybody knows from the sweep, twice as wide, and acorn bells.
+  finaleCall(s) { brass(s, 45, 0, 0.3, 0.12); brass(s, 50, 0.26, 0.2, 0.11); brass(s, 57, 0.44, 0.6, 0.12); boom(s, 1, 0.44); s.noise(300, 0.7, 0.13, { to: 130, filter: 'lowpass', attack: 0.08, hold: 0.4, at: 0.44 }); },
+  finaleRoll(s, time = 1) {
+    boom(s, 1.3); s.tone(62, 0.6, 0.22, { to: 32 });
+    s.noise(240, time + 0.25, 0.17, { to: 1500, filter: 'lowpass', attack: 0.7 * time, hold: 0.2, at: 0.05 });
+    const n = Math.round(9 + 8 * time);
+    for (let i = 0; i < n; i++) { const u = i / n, at = 0.08 + time * (1 - (1 - u) ** 1.5); s.tone(hz(climb(Math.floor(u * 11)) - 12), 0.1, 0.05 + 0.03 * u, { wave: 'triangle', at }); s.noise(900 + 1100 * u, 0.035, 0.07 + 0.05 * u, { q: 1.6, at }); }
+  },
+  finaleEnd(s, n = 30) {
+    const k = Math.min(1, n / 90);
+    boom(s, 0.9 + 0.5 * k); knock(s, 0.02, 0.15);
+    [62, 69, 74, 78, 81].forEach((m, i) => brass(s, m, 0.015 * i, 0.55 + 0.3 * k, 0.07));
+    [86, 90, 93, 98, 102].slice(0, 3 + Math.round(2 * k)).forEach((m, i) => bell(s, hz(m), 0.06 + 0.06 * i, 0.07, 0.7));
+  },
   dare(s) { for (let i = 0; i < 4; i++) s.tone([392, 494, 587, 784][i], 0.11, 0.085, { wave: 'triangle', at: i * 0.055 }); },
   // ---- 6.0.0 떼 ----
   // The burrow rumbles before a horde (a beat of low drums that quickens: n 0..), the horde breaks out.

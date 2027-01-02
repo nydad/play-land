@@ -1,7 +1,7 @@
 // 6.0.0 까치밥 감나무 (2부 앵두나무): birds sit down to eat; he runs into the trunk (data/v6/wild/tree.js; docs/V6.md section 20.4).
 // Row (s.wild.tree): { spot, pathId, d, rx, rz (its metre of the road), yaw (the road's), x, z (the trunk), face (it looks at the road), skin 'persimmon'|'cherry', fruit (left), birds
 // (sitting now), shaken }. trick: 'perch' (a bird that sits in it), 'fall' (on its way down).
-// Events: treeSit { id (the bird), n, x, z }, treeLeave { id, n, x, z } (it has eaten and flies on), treeRustle { x, z } (he bumped it with too few in it: nothing is used up),
+// Events: treeSit { id (the bird), n, x, z }, treeLeave { id, n, fruit, x, z } (it has eaten and flies on; the fruit that is left), treeRustle { x, z } (he bumped it with too few in it: nothing is used up),
 // treeRam { x, z, by: 'hero'|'log'|'tiger', fx, fz (from where), birds, fruit, honey, drops: [[x, z, s]] (where each fruit comes down, and when) }, treeDrop { id, x, z, fell } (a bird has
 // come down), treeSplat { x, z, n } (a fruit has, on n of them).
 import { DT } from '../../data/constants.js';
@@ -62,7 +62,7 @@ export const tree = {
         w.row.fruit = Math.max(0, w.row.fruit - 1 / rule(c, 'tree').per);
         e.flying = true;
         e.trick = null;
-        c.emit('treeLeave', { id: e.id, n: w.row.birds - 1, x: w.row.x, z: w.row.z });
+        c.emit('treeLeave', { id: e.id, n: w.row.birds - 1, fruit: w.row.fruit, x: w.row.x, z: w.row.z });
       }
       return 0;
     }
@@ -113,10 +113,10 @@ function ram(c, row, g, R, by, from) {
     return { d, x: o.x + s * Math.cos(o.yaw), z: o.z - s * Math.sin(o.yaw) };
   };
   birds.forEach((e, i) => {
-    const w = c.mob.get(e).w, to = spot(i), wait = 0.05 + R.drop.over * part(i + 1, 0.4142);
+    const w = c.mob.get(e).w, to = spot(i), { hop, fall, over } = R.drop, y = Math.max(0.5, e.y);
     w.eat = 0;
-    w.at = c.tick + T(wait);
-    w.land = w.at + T(Math.sqrt(Math.max(0.5, e.y) / 11));
+    w.at = c.tick + T(0.02 + over * part(i + 1, 0.4142));
+    w.land = w.at + T((hop + Math.sqrt(hop * hop + 2 * fall * y)) / fall);
     w.from = { x: e.x, y: e.y, z: e.z };
     w.to = to;
     w.honey = honey;
@@ -158,10 +158,10 @@ function falls(c, row, g, R) {
 // Where a bird is that has been shaken out: still on its bough, in the air, on the ground where it fell, and back on its way.
 function settleDown(c, e, m, w) {
   if (c.tick < w.land || e.trick === 'fall') {
-    const k = Math.max(0, Math.min(1, (c.tick - w.at) / (w.land - w.at)));
+    const { hop, fall } = rule(c, 'tree').drop, k = Math.max(0, Math.min(1, (c.tick - w.at) / (w.land - w.at))), t = k * (w.land - w.at) * DT;
     e.x = w.from.x + (w.to.x - w.from.x) * k;
     e.z = w.from.z + (w.to.z - w.from.z) * k;
-    e.y = Math.max(0, w.from.y * (1 - k * k));
+    e.y = Math.max(0, w.from.y + hop * t - 0.5 * fall * t * t);
     return;
   }
   if (!e.stunned) w.up += DT / 0.5;

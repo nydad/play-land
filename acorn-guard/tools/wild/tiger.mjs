@@ -18,6 +18,9 @@ export const hand = {
       }
       return sim.setMove(Math.cos(k.mem.way), Math.sin(k.mem.way));
     }
+    // A persimmon tree near it: he waits at the trunk, and it comes down on that.
+    const tree = greedy && e && s.wild?.tree?.find(o => !o.shaken && o.fruit > 0 && o.skin === 'persimmon' && o.pathId === e.pathId && Math.hypot(o.x - e.x, o.z - e.z) < 20);
+    if (tree) { const a = tree.face + 0.6; return k.wait({ x: tree.x + 1.25 * Math.sin(a), z: tree.z + 1.25 * Math.cos(a) }, 0.25); }
     const horde = greedy && s.hordes?.find(h => (h.state === 'out' || h.state === 'warned') && SMALL.has(h.enemy) && (!e || h.pathId === e.pathId));
     if (horde) {
       const r = k.road(horde.pathId), list = s.enemies.filter(o => o.hp > 0 && o.pathId === horde.pathId && SMALL.has(o.type) && o.trick !== 'flat');

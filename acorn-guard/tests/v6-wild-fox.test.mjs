@@ -93,6 +93,17 @@ test('6.0.0 흉내쟁이 여우: dizzy it lies where the tower stood, every mome
   assert.ok(n > R.dizzy * 60 - 30);
 });
 
+test('6.0.0 흉내쟁이 여우: found out, every tower it made sneeze is awake at once', () => {
+  const at = masked(), { sim, s } = at;
+  s.hero.x = at.r.x + 30;
+  until(sim, 4, () => s.towers.some(t => t.stunned > 0));
+  const asleep = s.towers.filter(t => t.stunned > 0).length, seen = bump(at);
+  assert.ok(asleep >= 1);
+  assert.ok(seen.some(e => e.type === 'foxOut'));
+  assert.ok(seen.filter(e => e.type === 'wake').length >= 1);
+  assert.ok(s.towers.every(t => !(t.stunned > 0)));
+});
+
 test('6.0.0 흉내쟁이 여우: no site stands right in front of its seat, where the camera could not see the tail', () => {
   for (const stage of [3, 8]) for (const path of ['N', 'E', 'W', 'S']) {
     const at = stageFor('fox', { stage, add: [LAY.mimic(path, 1.5)] });

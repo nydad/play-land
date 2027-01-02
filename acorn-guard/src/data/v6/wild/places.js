@@ -27,7 +27,7 @@ export const LAY = Object.freeze({ ball, snowball, melon, planks, one, thread, m
 const row = (needs, tip, count, add, more) => ({ needs, tip, count, add, pin: true, ...more });
 const T = {
   ball: BALL.text.pumpkin.tip, snow: BALL.text.snow.tip, melon: BALL.text.melon.tip, plank: PLANK.text.tip,
-  thread: '길 한가운데로 줄이 내려와요! 낚아채서 떼 사이로 끌고 달려요.', tree: '까마귀가 감나무에 앉아요. 새까매지면 쿵 들이받아요!', cherry: '새들이 앵두나무에 앉아요. 잔뜩 앉으면 쿵 들이받아요!',
+  thread: '길 한가운데로 줄이 내려와요! 낚아채서 떼 사이로 끌고 달려요.', again: '왕거미가 또 와요! 이번엔 떼가 줄 밑에 다 모이면 낚아채 봐요.', tree: '까마귀가 감나무에 앉아요. 새까매지면 쿵 들이받아요!', cherry: '새들이 앵두나무에 앉아요. 잔뜩 앉으면 쿵 들이받아요!',
   tiger: '호랑이 대장이 대장을 쫓아와요! 떼 속에 서 있다가 동그라미가 멈추면 비켜요.', fox: '초소가 하나 늘었다고요? 꼬리 달린 초소를 찾아요.',
   ice: '길에 살얼음이 얼었어요. 두 번 뛰어 금을 내고, 떼가 올라오면 한 번 더!', ice1: '살얼음에 벌써 금이 갔어요. 떼가 올라오면 뛰어서 건너요!',
   train: '판자 든 들쥐 뒤로 호박이 와요! 호박을 차면 어디로 굴러갈까요?', train2: '판자 든 들쥐 뒤로 수박이 와요! 수박을 차면 어디로 굴러갈까요?', threads: '줄이 두 가닥 내려와요! 어느 떼부터 묶을까요?', balls: '호박이 두 길로 와요! 떼가 다 넘어질 만큼 세게 차 봐요.', balls2: '수박이 두 길로 와요! 떼가 다 넘어질 만큼 세게 차 봐요.',
@@ -38,14 +38,14 @@ const T = {
 
 const winter = {
   1: { 5: row(['ball'], T.ball, 0.6, [ball('N', 14)]) },
-  2: { 5: row(['plank'], T.plank, 0.75, [planks('N', 14)]) },
+  2: { 3: row(['spider'], T.thread, 0.65, [thread('E', 13), ants('E', 90, 15)]), 5: row(['plank'], T.plank, 0.75, [planks('N', 14)]) },
   // (Wave 2 shows the tree with a file of crows, wave 5 fills it with a mass.)
   3: { spots: [{ thing: 'tree', path: 'W', d: 23, waves: [2, 5] }], 3: row(['ball'], T.ball, 0.65, [ball('E', 14)]), 5: row(['tree'], T.tree, 0.65, [crows('W', 45, 15)]) },
-  4: { 3: row(['spider'], T.thread, 0.65, [thread('N', 11), ants('N', 110, 13)]) },
+  4: { 3: row(['spider'], T.again, 0.9, [thread('N', 11), ants('N', 110, 13)]) },
   5: { 3: row(['ball', 'plank'], T.train, 0.6, [planks('S', 11), ball('S', 17, { share: 0.7 })]) },
-  6: { 3: row(['spider'], T.threads, 0.65, [thread('W', 10), ants('W', 75, 12), thread('N', 10.5), ants('N', 75, 12.5)]) },
+  6: { 3: row(['spider'], T.threads, 0.65, [thread('W', 10), ants('W', 75, 12), thread('N', 23), ants('N', 75, 25)]) },
   7: { 4: row(['tiger'], T.tiger, 0.65, [tiger('N', 11), ants('N', 110, 14)]) },
-  8: { 4: row(['ball'], T.balls, 0.65, [ball('E', 12, { share: 0.6 }), ball('S', 12.5, { share: 0.6 })]) },
+  8: { 3: row(['spider'], T.again, 0.7, [thread('E', 13), mice('E', 95, 15)]), 4: row(['ball'], T.balls, 0.65, [ball('E', 12, { share: 0.6 }), ball('S', 12.5, { share: 0.6 })]) },
   9: { seat: { boar: 'tiger' }, spots: [{ thing: 'tree', path: 'E', d: 14, waves: [4] }], 4: row(['tree'], T.tree, 0.7, [crows('E', 43, 12)]) },
   10: { 2: row(['fox'], T.fox, 0.55, [mimic('W', 8), ants('W', 80, 13)]) },
   11: { 4: row(['ball'], T.snow, 0.7, [snowball('S', 10, { share: 0.7 }), mice('N', 113, 17), ants('E', 113, 24)]) },
@@ -65,7 +65,7 @@ const spring = {
   2: { 3: row(['ball'], T.melon, 0.65, [melon('E', 15)], { hp: 0.85 }) },
   3: { spots: [{ thing: 'tree', path: 'W', d: 17, waves: [4] }], 4: row(['tree'], T.cherry, 1, [crows('W', 30, 14)]) },
   4: { 3: row(['plank'], T.plank, 0.6, [planks('S', 12)]) },
-  5: { 3: row(['spider'], T.thread, 0.6, [thread('S', 10), ants('S', 110, 12)]) },
+  5: { 3: row(['spider'], T.thread, 0.5, [thread('S', 12), ants('S', 110, 13)]) },
   6: { 4: row(['tiger'], T.tiger, 0.75, [tiger('S', 11), ants('S', 100, 14)]) },
   7: { 3: row(['ball', 'plank'], T.train2, 0.65, [planks('W', 11), melon('W', 17, { share: 0.7 })]) },
   8: { 3: row(['fox'], T.fox, 0.6, [mimic('E', 8), mice('E', 90, 13)]) },

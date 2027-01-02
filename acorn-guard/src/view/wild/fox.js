@@ -5,7 +5,8 @@ import { FOX } from '../../data/v6/wild/fox.js';
 import { tierAt } from '../../data/abilities.js';
 import { awakenAt, v6Of } from '../../data/v6/index.js';
 
-const TAIL = 1.6, EARS = 2, FLIGHT = 0.2, FLAT = 0.24, NEAR = 4, ORANGE = 0xf58232, SMOKE = 0xfff1dc, GOLD = '#ffe066', CREAM = '#fff6cf';
+const TAIL = 1.45, EARS = 1.35,   // (times the tower's own size, so that a grown one cannot hide them)
+   FLIGHT = 0.2, FLAT = 0.24, NEAR = 4, ORANGE = 0xf58232, SMOKE = 0xfff1dc, GOLD = '#ffe066', CREAM = '#fff6cf';
 // (view/village.js: a tower is drawn 1.2 times its model, and a head taller at each awakening.)
 const SIZE = 1.2, GROW = 0.13;
 const box = new Box3();
@@ -67,9 +68,10 @@ export class FoxFx {
       K.batches.sync(f.rec);
       // Far off it cannot keep the tail still; near him it stands up like a broom.
       const wag = (0.42 * Math.sin(t * 5.2) * (1 - f.held) + 0.05 * Math.sin(t * 40) * f.held) * k, twitch = r.next < FOX.twitch ? Math.sin(t * 46) * 0.3 * k : 0;
-      K.prop('fox_tail', r.x + f.dx * 0.95, y, r.z + f.dz * 0.95, TAIL * pop, TAIL * pop * (1 + 0.12 * f.held), TAIL * pop, Math.atan2(-f.dx, -f.dz) + wag, 0, wag * 0.7);
-      K.prop('fox_ears', r.x, y + f.top * pop * (1 + 0.05 * puff) - 0.1, r.z + 0.1, EARS, EARS * (1 - 0.35 * f.held), EARS, 0, 0.1 - 0.5 * f.held, twitch);
-      K.fx.mark(r.x + f.dx * 1.2, y + 0.04, r.z + f.dz * 1.2, 0.7, 0x33213c, 0.35, 0);
+      const size = TAIL * f.grow * pop, ears = EARS * f.grow, out = 0.8 * f.grow;
+      K.prop('fox_tail', r.x + f.dx * out, y, r.z + f.dz * out, size, size * (1 + 0.12 * f.held), size, Math.atan2(-f.dx, -f.dz) + wag, 0, wag * 0.7);
+      K.prop('fox_ears', r.x, y + f.top * pop * (1 + 0.05 * puff) - 0.1, r.z + 0.1, ears, ears * (1 - 0.35 * f.held), ears, 0, 0.1 - 0.5 * f.held, twitch);
+      K.fx.mark(r.x + f.dx * out * 1.25, y + 0.04, r.z + f.dz * out * 1.25, 0.55 * f.grow, 0x33213c, 0.35, 0);
     } else if (r.state === 'hop' && clock > (this.puffAt ?? 0)) { this.puffAt = clock + 0.06; K.fx.burst('smoke', r.x, K.ground(r.x, r.z) + 0.4, r.z, 1, SMOKE, 0.5); }
     for (const [id, f] of this.fakes) {
       if (rows.some(r => r.id === id && r.state === 'fake')) continue;

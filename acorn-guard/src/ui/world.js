@@ -345,6 +345,8 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
     pan.append(n); return fieldTags[i]=n;
   }
   // leaders: the boss HUD's order of the leaders alive (ui/boss-hud.js), the pointers' choice and order.
+  // wild: the tags stand back where one of the new things has something to show (a tower too many, a thread over the road): its tail and its line are to be seen.
+  const shows=(s,x,z,r)=>!!s.wild && ((s.wild.fox?.some(f=>f.state==='fake' && (f.x-x)**2+(f.z-z)**2<r*r) ?? false) || (s.wild.spider?.some(q=>q.state!=='sling' && (q.x-x)**2+(q.z-z)**2<r*r) ?? false));
   function refresh(s,sim,recommended,overview,leaders) {
     near.length=targets.length=fields.length=0;
     towerMap.clear();
@@ -361,7 +363,7 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
       } else if(t.stunned>0 || t.disabled>0) {
         // v3.1.2: the bubble over a stopped tower is its boss's colour and says what to do.
         const look=book.stateOf(t);
-        targets.push({obj:t,art:'warn',y:3,near:(t.x-s.hero.x)**2+(t.z-s.hero.z)**2<=196,look,caption:look.fix});
+        if(!shows(s,t.x,t.z,3.6)) targets.push({obj:t,art:'warn',y:3,near:(t.x-s.hero.x)**2+(t.z-s.hero.z)**2<=196,look,caption:look.fix});
       } else if(t.type!=='trap') {
         // v3.1.7 the owl's dark circle: the tower works, at half its reach, until the dark lifts by itself.
         const dark=towerDark(s.bosses,t);
@@ -384,6 +386,7 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
         const next=info.level<5 ? info.branchPending ? 0 : info.nextCost-info.paid : info.starCost!=null && (joins(sim,t.id) || at.includes(info.starLevel+1) || v6.curve.bigStars.at[info.starLevel+1]) ? info.starDue : Infinity;
         if(!(next<=s.money)) continue;
       }
+      if(t && !suggested && s.hero.padPlotId!==p.id && shows(s,p.x,p.z,4.6)) continue;
       const n=tagAt(near.length);
       // Lv5 pads are everywhere late in the game: a short tag, the full hint only right next to it.
       const close=distance<=16;
@@ -425,6 +428,11 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
     for(let i=fields.length;i<fieldCount;i++) visible(fieldTags[i],false);
     fieldCount=fields.length;
     for(const e of s.enemies) if(e.type==='toad') targets.push({obj:e,art:e.type,y:1.5});
+    // wild: off the screen a thread over a road and a tower too many point the way as the toad does.
+    if(s.wild && !overview) {
+      for(const q of s.wild.spider ?? []) if(q.state==='warn' || q.state==='hang') targets.push({obj:q,art:'spider',y:2});
+      for(const f of s.wild.fox ?? []) if(f.state==='fake') targets.push({obj:f,art:'mimicFox',y:1});
+    }
     // A leader's pointer: a body found by the HUD record's id (a look-alike has no record, so no pointer). The overview shows the whole forest: no pointer.
     const pointed=leaderPointers(s.enemies,leaders,overview,leaderTargets);
     for(let i=0;i<pointed;i++) targets.push(leaderTargets[i]);

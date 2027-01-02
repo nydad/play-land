@@ -55,13 +55,19 @@ export class IceFx {
       K.say('ice', T.out, e.x, 4.3, e.z, { size: 44 + Math.min(20, e.n * 0.4), color: '#bfeaff', life: 1.3 });
       if (e.n >= 5) K.say('icen', e.n + T.count, e.x, 1.7, e.z + 0.6, { size: 30, color: GOLD, life: 1.5 });
       if (e.hero) K.say('iceself', T.self, s.hero.x, 1.9, s.hero.z + 0.4, { size: 24, color: PALE, life: 1.3 });
-      K.feel.hitStop(0.06); K.feel.bump(Math.min(0.9, 0.5 + e.n * 0.012));
+      K.feel.hitStop(0.06); K.feel.bump(Math.min(0.9, 0.5 + e.n * 0.012)); K.numbers.stage(e.x, e.z, 5, 1, e.n >= 5 ? 1.1 : 0);
       for (let i = 0; i < 5; i++) { const a = (i / 4 - 0.5) * (r?.len ?? 6) * 0.8, x = e.x + a * Math.sin(r?.yaw ?? 0), z = e.z + a * Math.cos(r?.yaw ?? 0); K.fx.burst('drop', x, y + 0.3, z, 9, DROP, 2.7); K.fx.ripples(x, z, 1.5, y + 0.09); }
       K.fx.burst('smoke', e.x, y + 0.3, e.z, 8, 0xeaf8ff, 2);
     }
   }
   update(rows, s, dt, routes, clock) {
     const K = this.kit, t = K.clock, k = K.calm ? 0.4 : 1, h = s.hero;
+    // Its wave is off the field: it melts where it lies.
+    for (const [spot, g] of this.seen) if (!rows.includes(g.row)) {
+      const r = g.row, u = 1 - (clock - (g.gone ??= clock)) / 0.9;
+      if (u <= 0 || u > 1) { this.seen.delete(spot); continue; }
+      K.prop('ice_rim', r.x, K.ground(r.x, r.z) - 0.03 * (1 - u), r.z, u, 1, r.len / 6 * u, r.yaw); K.prop(r.open ? 'ice_water' : 'ice_sheet', r.x, K.ground(r.x, r.z) - 0.02 * (1 - u), r.z, u, 1, r.len / 6 * u, r.yaw);
+    }
     for (const r of rows) {
       const g = this.of(r), sin = Math.sin(r.yaw), cos = Math.cos(r.yaw), y = K.ground(r.x, r.z), sz = r.len / 6;
       // Its frame: x across the road, z along it.

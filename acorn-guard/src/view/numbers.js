@@ -211,10 +211,14 @@ export class Numbers {
     if (!big) this.lastPong = this.clock;
     return true;
   }
+  // wild: a toy of the forest has the stage round (x, z) for `time` s (asked again every frame it lasts): the towers' amounts stay away from it, and the sweep's count, which goes on counting,
+  // comes in `later` s from now at the earliest.
+  stage(x, z, r, time, later = 0) { const q = this.toy ??= {}; q.x = x; q.z = z; q.r = r; q.till = this.clock + time; q.later = Math.max(q.later ?? 0, this.clock + later); }
   // Returns whether the number shows (merged into one already up, or given a place): false when the budget had no room for it.
   add(id, value, x, y, z, style, blocked = false, maxHp = 0, blast = false, resist = false,
       boss = false, weight = maxHp > 0 ? Math.min(1, value / maxHp) : 0, syn = null) {
-    const label = style === 'upgrade' || style === 'starUp';
+    const label = style === 'upgrade' || style === 'starUp', toy = this.toy;
+    if (toy && this.clock < toy.till && !label && !boss && !PINNED.has(style) && !LOUD.has(style) && !BITES.has(style) && (x - toy.x) ** 2 + (z - toy.z) ** 2 < toy.r * toy.r) return false;
     if (this.sweep.on && this.sweep.say && LOUD.has(style)) return false;   // (one big word while the whole field goes over)
     if (this.tidy && PASSING.has(style) && !String(id).startsWith('formName')) {
       // (A link's two names stand under its word or not at all.)
@@ -354,10 +358,13 @@ export class Numbers {
       const t = this.tags[i], v = this.camera.project(t.x, t.y, t.z, this.screen);
       if (!v.onScreen) continue;
       if (t.last !== t.text || t.version !== this.atlas.version) { t.last = t.text; t.version = this.atlas.version; t.layout = this.atlas.layout(t.text); }
-      const unit = t.size / GLYPH.font, half = t.layout.advance * unit * 0.5, x = Math.max(half + 6, Math.min(this.w - half - 6, v.x + t.dx)), w = this.sweep;
+      const unit = t.size / GLYPH.font, half = t.layout.advance * unit * 0.5, w = this.sweep;
+      let x = Math.max(half + 6, Math.min(this.w - half - 6, v.x + t.dx));
       // (the pot's own count steps below the sweep's while that stands over the same crowd: two '×N' in one place read as neither)
       const under = placed && this.screenHits[0] === w && x + half > w.left && x - half < w.right && v.y + t.size > w.top && v.y - t.size < w.bottom;
-      const y = under ? w.bottom + t.size * 0.6 : v.y;
+      let y = under ? w.bottom + t.size * 0.6 : v.y;
+      // (A big word of a toy keeps clear of the HUD as the sweep's count does.)
+      if (t.size >= 36 && this.boxes) { this.readBoxes(); const at = Numbers.clear(x, y, half, t.size * 0.6, t.size * 0.6, this.rects, this.w, this.h * 0.72, this.spot); x = at.x; y = at.y; }
       this.quads.put(t.layout, x, y, unit, t.rgb[0], t.rgb[1], t.rgb[2], t.alpha);
       t.cx = x; t.cy = y; t.left = x - half; t.right = x + half; t.top = y - t.size * 0.55; t.bottom = y + t.size * 0.55;
       let at = placed;
@@ -410,6 +417,7 @@ export class Numbers {
     if (!w.on) return 0;
     const gone = w.leaving === undefined ? 0 : (this.clock - w.leaving) / SWEEP_LOOK.end;
     if (gone >= 1) { w.on = false; return 0; }
+    if (this.toy && this.clock < this.toy.later && !w.say) return 0;
     // (A handful's count stays out from between 합체! and the name over it.)
     if (!w.tier) for (const n of this.pool) if (n.active && n.style === 'formed') return 0;
     const v = this.camera.project(w.x, w.y, w.z, this.screen);
@@ -565,6 +573,7 @@ export class Numbers {
     this.active = this.clock = 0;
     this.lastPong = -Infinity;
     Object.assign(this.sweep, { on: false, raised: undefined, leaving: undefined, count: 0, tier: 0 });
+    this.toy = undefined;
     this.loudTill = 0; this.lastWord = this.lastLink = undefined;
     this.tagCount = 0;
     this.quads.begin();

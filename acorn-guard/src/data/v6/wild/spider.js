@@ -28,7 +28,7 @@ export const SPIDER = Object.freeze({
   whirl: { time: 0.5, r: 1.1 },
   sling: { run: 7, v: 15, r: 1.3, share: 0.35, boss: 0.03, self: 0.3, aim: 60 },
   dizzy: 2.5, take: 1.6,          // she lies dizzy after it and takes so many times a hit
-  text: Object.freeze({ tip: '거미줄이 내려와요! 달려가서 낚아채 끌고 다녀 봐요.', hint: '줄을 낚아채요!', snatch: '잡았다!', whirl: '빙그르르~', sling: '휘잉!', mom: '엄마!', dizzy: '어질어질~', walk: '나도 간다!', count: '마리!',
+  text: Object.freeze({ tip: '거미줄이 내려와요! 달려가서 낚아채 끌고 다녀 봐요.', hint: '줄을 낚아채요!', snatch: '잡았다!', sling: '휘잉!', mom: '엄마!', dizzy: '어질어질~', walk: '나도 간다!', count: '마리!',
     icon: 'spider',
     says: Object.freeze({ threadWarn: ['줄이 내려와요!', '달려가서 낚아채고 끌고 다녀 봐요', { priority: 6, ttl: 9000 }] }),
     buzz: Object.freeze({ threadSnatch: 35, threadWhirl: 30, threadSling: 30, threadEnd: { n: 20, ms: 40 } }) }),

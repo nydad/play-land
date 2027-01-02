@@ -54,6 +54,8 @@ function out(c, e, m, why, R) {
   e.x += m.w.ox; e.z += m.w.oz;
   c.emit('foxOut', { id: e.id, why, x: row.x, z: row.z, hit: row.hit, shots: row.shots });
   if (!pop) { leave(c, row); return; }
+  // Found out, it has lost its joke: every tower it made sneeze is awake again at once.
+  for (const t of c.s.towers) if (t.stunned > 0 && m.w.sneezed.has(t.id)) { t.stunned = 0; c.emit('wake', { towerId: t.id, what: 'fox' }); }
   for (const o of c.grid.near(row.x, row.z, R.smoke.r, [])) {
     if (o === e || o.hp <= 0 || o.boss || o.flying || o.hidden) continue;
     const om = c.mob.get(o);
@@ -91,6 +93,7 @@ function shoot(c, e, row, R) {
   if (tower) {
     best.stunned = Math.max(best.stunned ?? 0, R.knock);
     for (const t of c.s.towers) if (t !== best && !t.disabled && t.stunned < R.sneeze.time && dist2(t, best) <= R.sneeze.r ** 2) { t.stunned = R.sneeze.time; also.push(t.id); }
+    for (const id of [best.id, ...also]) c.mob.get(e).w.sneezed.add(id);
   } else {
     const list = c.grid.near(best.x, best.z, R.splash, []).filter(o => o !== e && o.hp > 0 && !o.flying && !o.slick).sort((a, b) => dist2(a, best) - dist2(b, best) || a.id - b.id).slice(0, R.most);
     // (Whoever he holds stays held: the shot is his, not a way past him.)
@@ -104,7 +107,7 @@ export const fox = {
   born(c, e, m) {
     const row = { id: e.id, pathId: e.pathId, x: e.x, z: e.z, yaw: 0, side: 1, state: 'road', t: 0, left: 1, next: 0, aim: null, copy: null, shots: 0, hit: 0 };
     rows(c, 'fox').push(row);
-    m.w = { row, seat: seat(c, m.route), take: 0, off: false, struck: false, x: 0, y: 0, z: 0, ox: 0, oz: 0 };
+    m.w = { row, seat: seat(c, m.route), take: 0, off: false, struck: false, sneezed: new Set(), x: 0, y: 0, z: 0, ox: 0, oz: 0 };
   },
   tick(c) {
     const R = rule(c, 'fox'), h = c.s.hero;

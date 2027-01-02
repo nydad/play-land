@@ -3,10 +3,11 @@
 export const PLANK = Object.freeze({
   on: false,
   count: 60, gap: 0.62, side: 0.5, open: 0.22,   // two abreast, each side m from the road's middle, gap m from pair to pair; open: the share of the road the dust lasts
-  pace: 0.8,
-  guard: 0.2, front: 0.1,         // a board's share of a hit from in front (front: the cosine from which it is in front); venom and fire go round it
+  pace: 0.55,                     // (Careful steps: a board is heavy, and nobody sees much. He has time to go round them.)
+  guard: 0.15, front: -0.35,      // a board's share of a hit from in front and from beside (front: the cosine from which it is not behind); venom and fire go round it
   push: { r: 0.95, v: 3, behind: 0.3 },   // he touches one at a run: nearer than r m, v m/s and more; behind: the cosine of his way with the road's from which it is a push in the back
-  next: 1.15,                     // the next one within `next` m goes over too, after
+  wait: 1.2,                      // m the last one may fall behind his place: then the whole file waits for him
+  next: 1.9,                     // the next one within `next` m goes over too, after
   step: { first: 0.08, less: 0.0011, least: 0.028 },   // s: faster and faster as the chain runs
   down: 2.6, open2: 2,            // s they lie; pushed from behind they lie bare: what they take then
   brace: 8,                       // pushed from in front they fall under their boards, and stand braced against it for so long after

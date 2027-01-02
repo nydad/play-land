@@ -121,7 +121,7 @@ function carried(c, g) {
   }
   // Somebody stands in their way: it waits on their shoulders.
   row.held = P.some(e => e && c.mob.get(e).held === 1);
-  if (!row.held) put(g, Math.min(g.route.length, g.d + DT * g.pace * R.pace * (R.tired + (1 - R.tired) * up / R.crew)));
+  if (!row.held) put(g, Math.min(Math.max(g.d, g.end), g.d + DT * g.pace * R.pace * (R.tired + (1 - R.tired) * up / R.crew)));
   if (g.d < g.route.length - 0.8) return;
   openDoor(c, R.ram);
   c.emit('ballRam', { id: row.id, skin: row.skin, x: row.x, z: row.z, time: R.ram });
@@ -161,6 +161,9 @@ export const ball = {
       const row = g.row;
       for (const e of g.list) if (e.trick === 'bowled' && !e.stunned) e.trick = null;
       if (row.state === 'gone') continue;
+      // (A file of boards before them on the same road, sim/wild/plank.js: nobody gets past it.)
+      g.end = g.route.length;
+      for (const q of c.s.wild.plank ?? []) if (q.pathId === row.pathId && q.back.d > g.d) g.end = Math.min(g.end, q.back.d - rule(c, 'ball').train);
       // The ones behind, in the order they walk in, four times a second.
       if (c.tick % 15 === 0) {
         g.list = g.list.filter(e => e.hp > 0);
@@ -179,7 +182,8 @@ export const ball = {
   },
   pace(c, e, m, route, n) {
     const { g, rank } = m.w, R = rule(c, 'ball');
-    if (e.dusty || m.holdRun > c.tick || g.row.state === 'gone') return n;
+    if (m.holdRun > c.tick || g.row.state === 'gone') return n;
+    if (e.dusty) return g.end < g.route.length ? Math.max(0, Math.min(n, (g.end - e.d) / DT)) : n;
     g.pace = n;
     // (Somebody stands in their way: they all press up against him, sim/hands.js holdCap stops each of them.)
     if (g.row.held) return n;

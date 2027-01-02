@@ -95,8 +95,9 @@ export const plank = {
       for (const e of list) { if (e.d > front.d) front = e; if (e.d < last.d) last = e; }
       row.d = front.d; row.x = front.x; row.z = front.z; row.yaw = front.yaw;
       Object.assign(row.back, { d: last.d, x: last.x, z: last.z, yaw: last.yaw });
-      // The head of the file goes at its own pace; the others keep their distance behind it.
-      g.d = up(front) && c.mob.get(front).held !== 1 ? Math.min(front.d + 0.4, Math.max(g.d, front.d) + DT * g.pace * rule(c, 'plank').pace) : front.d;
+      // The head of the file goes at its own pace; the others keep their distance behind it, and nobody is left behind: it waits for them.
+      const late = row.out && g.d - rule(c, 'plank').gap * (c.mob.get(last).w.rank >> 1) - last.d > rule(c, 'plank').wait;
+      g.d = late ? Math.max(g.d, front.d) : up(front) && c.mob.get(front).held !== 1 ? Math.min(front.d + 0.4, Math.max(g.d, front.d) + DT * g.pace * rule(c, 'plank').pace) : front.d;
       if (g.fall) topple(c, g, list); else pushed(c, g, list);
     }
   },

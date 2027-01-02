@@ -16,19 +16,19 @@ test('6.0.0 판자 든 들쥐 떼: it comes on the field and is told of', () => 
 });
 
 test('6.0.0 판자 든 들쥐 떼: a ball kicked into their backs sends the chain down the road', () => {
-  const { sim, s, route } = stageFor('plank', { others: ['ball'], add: [LAY.planks('N', 1.5), LAY.ball('N', 6)], rule: { push: { r: 0, v: 99 } } }), run = sec => until(sim, sec);
+  const { sim, s, route } = stageFor('plank', { others: ['ball'], add: [LAY.planks('N', 1.5), LAY.ball('N', 9)], rule: { push: { r: 0, v: 99 } } }), run = sec => until(sim, sec);
   // (He can not push one himself here. Once the dust is gone from the ball.)
   until(sim, 40, () => s.wild?.ball?.[0]?.crew >= 12 && !s.enemies.some(e => e.trick === 'carry' && e.dusty));
   const b = s.wild.ball[0];
   for (const e of s.enemies) if (e.trick === 'carry') e.stunned = 9;
   until(sim, 2, () => b.state === 'lying');
-  assert.equal(b.state, 'lying', 'its crew is down');
+  assert.equal(b.state, 'lying', 'its crew is down'); assert.ok(b.d < s.wild.plank[0].back.d, 'and it is behind the file');
   Object.assign(s.hero, sampleRoute(route, b.d - 2.5, {}));
-  const seen = until(sim, 2, () => b.state === 'roll', () => sim.setMove(Math.sin(b.yaw), Math.cos(b.yaw)));
+  const seen = until(sim, 2, () => b.state === 'roll', () => { const n = Math.hypot(b.x - s.hero.x, b.z - s.hero.z) || 1; sim.setMove((b.x - s.hero.x) / n, (b.z - s.hero.z) / n); });
   sim.setMove(0, 0); seen.push(...run(4));
   assert.ok(seen.some(e => e.type === 'ballKick' && !e.up), 'the way he ran');
   assert.ok(seen.some(e => e.type === 'plankPush' && e.by === 'ball' && e.dir === 1));
-  assert.ok(seen.find(e => e.type === 'plankEnd').n >= 5, 'more than the ball itself has touched');
+  assert.ok(Math.max(...seen.filter(e => e.type === 'plankEnd').map(e => e.n)) >= 12, 'more than the ball itself has touched: ' + seen.filter(e => e.type === 'plankEnd').map(e => e.n));
 });
 
 // ---- a file on the open road, nobody shooting, and he can be put where a case wants him ----
@@ -63,7 +63,7 @@ test('판자 든 들쥐 떼: two abreast behind their boards, each at its distan
 test('판자 든 들쥐 떼: a board takes what comes from in front, nothing from behind, and venom goes round it', () => {
   const e = { x: 0, z: 0, yaw: 0, trick: 'plank' }, m = { w: { bare: false, open: 0 } }, by = new Map([[1, { x: 0, z: 5 }], [2, { x: 0, z: -5 }], [3, { x: 5, z: 0 }]]);
   const c = { tick: 9, v6: { wild: { plank: P } }, towerById: by, s: { hero: { x: 0, z: 2 } } }, take = (owner, kind = 'shot') => plank.take(c, e, m, { owner, by: kind });
-  assert.deepEqual([take(1), take(2), take(3), take('hero')], [P.guard, 1, 1, P.guard], 'front, back, side, his own hand');
+  assert.deepEqual([take(1), take(2), take(3), take('hero')], [P.guard, 1, P.guard, P.guard], 'front, back, side, his own hand');
   assert.deepEqual([take(1, 'dot'), take(1, 'fire')], [1, 1]);
   e.trick = 'under'; assert.deepEqual([take(1), take(2), take(2, 'dot')], [P.guard, P.guard, 1], 'the board lies on him');
   e.trick = 'bare'; m.w = { bare: true, open: 99 }; assert.equal(take(1), P.open2); m.w.open = 0; assert.equal(take(1), 1, 'and he never gets another board');
@@ -78,10 +78,10 @@ test('판자 든 들쥐 떼: the last one is pushed and the chain runs down the 
 });
 
 test('판자 든 들쥐 떼: a gap stops it', () => {
-  const at = marching(), f = at.file(), gone = new Set(f.slice(20, 40).map(e => e.id));
+  const at = marching(), f = at.file(), gone = new Set(f.slice(10, 44).map(e => e.id));
   for (const e of at.s.enemies) if (gone.has(e.id)) e.hp = 0;
   const seen = push(at, f.at(-1), 1), end = of(seen, 'plankEnd')[0];
-  assert.ok(end.n <= f.length - 40 && end.n >= 15, 'stopped at the gap: ' + end.n);
+  assert.ok(end.n <= f.length - 44 && end.n >= 10, 'stopped at the gap: ' + end.n);
 });
 
 test('판자 든 들쥐 떼: from in front they fall under their boards, lose nothing, get up braced, and the second time nothing moves', () => {

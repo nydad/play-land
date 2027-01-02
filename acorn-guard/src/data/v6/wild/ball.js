@@ -5,6 +5,7 @@ export const BALL = Object.freeze({
   // The horde: count bodies, the first `crew` of them carry, the rest walk `each` m apart, `behind` m after the ball. open: the share of the road the dust lasts.
   count: 90, crew: 16, each: 0.07, behind: 1.1, open: 0.3, r: 1.05,
   pace: 0.85, tired: 0.45,        // the ball's pace as a share of an ant's, with a full crew and with an empty one
+  train: 1.6,                     // behind a file of boards (plank.js) on the same road it waits so many m behind the last one
   relay: 0.4, reach: 3,           // every `relay` s one free place at the ball is taken by an ant from behind, `reach` m away at most
   drop: 8, more: 2, most: 14,     // places empty (or lying toppled) at one moment: it falls; `more` a time they have lifted it again, `most` at most
   // What a carrier takes of any hit, and what the crowd behind a carried ball takes of a shot from in front of it.

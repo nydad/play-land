@@ -441,7 +441,7 @@ export const HOWTO6 = {
     '갈래 고르기': `세 단계까지 키우면 갈래를 골라요. 첫 별은 아주 싸고, 별 ${AWAKEN.at[0]}개면 초소가 깨어나 새 힘을 써요. 별 ${AWAKEN.at[1]}개면 한 번 더 깨어나요. 7번째와 10번째는 둘 중 하나를 고르는 큰 별이에요.`,
   },
   more: [
-    { title: '대장이 쓰러지면', body: '마지막 대장은 곁이 비면 부하를 더 불러요. 대장이 쓰러지면 남은 동물이 모두 놀라 넘어지니, 그때 한꺼번에 쓸어요.', icon: 'boar' },
+    { title: '대장 동물이 쓰러지면', body: '마지막 웨이브의 대장 동물은 곁이 비면 부하를 더 불러요. 대장 동물이 쓰러지면 남은 동물이 모두 놀라 넘어지니, 그때 한꺼번에 쓸어요.', icon: 'boar' },
     { title: '먼지 떼', body: '개미와 들쥐는 흙먼지를 일으키며 굴러와요. 먼지 속에선 잘 안 맞아요. 길을 막거나 꿀단지, 샘물로 먼지를 걷어 내면 한꺼번에 쓸 수 있어요.', icon: 'ant' },
     { title: '길막', body: '길에 가만히 서면 작은 동물이 대장 앞에 쌓여요. 빙 둘러진 힘이 다하기 전에 비켜서면 모두 넘어지고 도토리도 두 배로 줘요. 너무 오래 버티면 떼에 밀려나고, 그 떼가 확 달려가요.', icon: 'move' },
     { title: '꿀범벅', body: '꿀단지로 20마리 넘게 덮으면 다음 꿀단지가 금방 돌아와요. 많이 덮을수록 더 빨라요. 대장 동물이 휘청일 때 맞히면 크게 아파해요.', icon: 'honey' },
@@ -605,7 +605,7 @@ export const FEEL_TEXT = {
   waits: full => full ? '팔면 제값 그대로' : '천천히 준비해요',
   swap: '이 초소를 바꿔 봐요',
   dare: coins => '지금 불러요 +' + coins,
-  prize: (field, secs, pot, log) => [field + '마리 남음', secs && secs + '초', pot && '꿀단지 −' + pot + '초', log && '통나무 +' + log + '%'].filter(Boolean).join(' · '),
+  prize: (field, secs, pot, log) => [field + '마리 남음', secs && secs + '초', pot ? '꿀단지 −' + pot + '초' : log && '통나무 +' + log + '%'].filter(Boolean).join(' · '),
   dared: '겹쳐 불렀어요!',
   paid: (coins, pot, log) => ['도토리 +' + coins, pot && '꿀단지 −' + pot + '초', log && '통나무 +' + log + '%'].filter(Boolean).join(' · '),
   waveOver: (n, bonus) => n + '웨이브는 다 막았어요 · 도토리 +' + bonus,

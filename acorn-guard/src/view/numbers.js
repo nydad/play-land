@@ -62,9 +62,9 @@ function rgbOf(hex) {
 
 const STAR_RGB = rgbOf('#eae6ff');
 // 6.0.0 the HUD's boxes over the field that a sweep's count must not go under, in the canvas's own CSS pixels (only those that show).
-const BOXES = '.ag-map-control, .ag-streak > *, .ag-slot, .ag-events, .ag-context';
+const BOXES = '.ag-map-control, .ag-streak > *, .ag-slot, .ag-star-reel, .ag-events, .ag-context';
 export function hudBoxes(canvas, list) {
-  list.length = 0;
+  list.length = 0; list.roof = 0;
   const doc = canvas?.ownerDocument;
   if (!doc?.querySelectorAll) return list;
   const home = canvas.getBoundingClientRect();
@@ -72,6 +72,9 @@ export function hudBoxes(canvas, list) {
     const r = node.getBoundingClientRect();
     if (r.width > 4 && r.height > 4) list.push({ left: r.left - home.left, right: r.right - home.left, top: r.top - home.top, bottom: r.bottom - home.top });
   }
+  // (The bar at the top is a roof: words come up from below it, so nothing steps round it.)
+  const bar = doc.querySelector('.ag-barn-pill')?.getBoundingClientRect();
+  if (bar?.height > 4) list.roof = bar.bottom - home.top;
   return list;
 }
 // Damage numbers and the "★N" labels over towers. Their text is laid out here in CSS pixels, as it always was; the
@@ -478,6 +481,7 @@ export class Numbers {
         } else if (this.boxes && LOUD.has(n.style)) {
           // 6.0.0 a word is read whole: inside the picture and clear of the HUD, as the count is.
           this.readBoxes();
+          y = Math.max(y, (this.rects.roof ?? 0) + n.height * 0.62 * scale);
           const half = n.width * 0.58, at = Numbers.clear(Math.max(half + 4, Math.min(this.w - half - 4, x)), y, half, n.height * 0.6, n.height * 0.6, this.rects, this.w, this.h * 0.8, this.spot);
           x = at.x; y = at.y;
         }

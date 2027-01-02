@@ -33,12 +33,12 @@ export const CURVE = {
   // (4.0.0's list stops at stage 8 while a wave's wages grow eightfold: without the later entries a retry of stage 15 was paid a twentieth of one star.)
   retryGift: { winter: [3, 6, 5, 4, 3, 6, 7, 8, 8, 9, 10, 10, 12, 13, 12, 13, 15, 17, 19, 22], spring: [5, 7, 6, 5, 4, 5, 6, 7, 7, 8, 8, 9, 10, 11, 11, 12] },
   // The story's acorn factor (data/story-adapt.js) for these rules: null = 4.0.0's table, or { from, alpha, cap, expected:[...] } measured again.
-  // Measured on these practice boards (median of seeds 1-3 at each stage's opening; [21] closes stage 20). A careful run holds about a tenth more.
-  adapt: { from: 6, alpha: 0.8, cap: 2.5, expected: [0, 0, 7600, 16200, 26500, 38600, 53200, 75300, 98200, 126100, 159100, 191300, 226000, 261100, 306600, 356500,
-    399600, 449000, 510000, 576400, 655500, 747300.0] },
+  // Measured on these practice boards (median of seeds 1-3 at each stage's opening; [21] closes stage 20). A careful run holds the same (4판 31,700 · 6판 60,300 · 7판 89,300, four seeds).
+  adapt: { from: 6, alpha: 0.8, cap: 2.5, expected: [0, 0, 9100, 19100, 30700, 41500, 59600, 86500, 114500, 150400, 194500, 232600, 272800, 320900, 377500, 439100, 497800,
+    565200, 638200, 716900, 816600, 921000] },
   // The practice boards (practiceSim: ?chapter=N, the admin jump): null = 4.0.0's recorded kill receipts, or the share of everything a wave
   // schedules that the rehearsal is paid for (above 1: crates, calls and jackpots, which it does not play). garrisons: null = data/garrisons.js, or [{orders:[[site, family, branch], ...]}, ...] per stage.
-  rehearse: 1.1,
+  rehearse: 1.25,
   // About as many sites as a careful run holds: four a stage to stage 4, every site by stage 7.
   garrisons: [
     { orders: [['N3', 'sling', 'B'], ['F1', 'cannon', 'A'], ['N2', 'dandelion', 'A'], ['F4', 'cannon', 'B']] },

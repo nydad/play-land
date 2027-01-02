@@ -4,7 +4,7 @@ import {ENEMIES,tierName} from '../data/enemies.js';
 import {AWAKEN_AT} from '../data/abilities.js';
 import {AWAKEN} from '../data/v6/awaken.js';
 import {HOWTO,HOWTO6,HUNT,STORY,ENEMY_INTRO,LEADER_RULES,LOSS_TEXT,SPRING_TEXT,TOWER_BOOK,WINTER_BOOK,enemyName} from '../data/text.js';
-import {art,button,el,keepTogether,number} from './dom.js';
+import {art,button,el,keepTogether,keyHint,number} from './dom.js';
 import {PACES,checkAdminPassword,clock,firstSplitStage,records,receivedRecord,runRecord,shareRecord,springRecords} from './share.js';
 import {SYNERGIES} from '../data/synergies.js';
 import {ADMIN,CRATE,ENDLESS,LOGROLL,RALLY,SKILL_CHAPTER,WAVE} from '../data/constants.js';
@@ -509,7 +509,7 @@ export function makeScreens(overlay, game, api) {
     const list=el('div','ag-book-list');
     const six=!state() || !!v6Of(state());
     if(which==='how') {
-      for(const h of [...HOWTO,...(six ? HOWTO6.more : []),SPRING_TEXT.shallows]) list.append(entry(h.icon,h.title,six && HOWTO6.instead[h.title] || h.body));
+      for(const h of [...HOWTO,...(six ? HOWTO6.more : []),SPRING_TEXT.shallows]) {const body=six && HOWTO6.instead[h.title] || h.body;list.append(entry(h.icon,h.title,six && keyHint('x')==='' ? body.replace(/\((?:F|Space|U|T)\)/g,'') : body));}
       list.append(entry('honey','끈끈이 꿀단지',SKILL_CHAPTER.honey+'스테이지부터 꿀단지 버튼이나 F를 눌러요. 꿀이 묻으면 나는 적도 느려져요.'),
         entry('rally','응원 나팔',SKILL_CHAPTER.rally+'스테이지부터 나팔 게이지가 차올라요(피버처럼 버튼이 없어요). 가득 차면 웨이브 중 적이 대장 곁 '+RALLY.reach+'m 안에 모일 때 저절로 울려요. 모든 초소가 '+RALLY.time+'초 동안 더 빨리 쏘고, 멈춘 초소가 바로 깨어나요.'),
         entry('fireLog','불 통나무',SKILL_CHAPTER.ult+'스테이지부터 힘이 차면 불 통나무 버튼이나 Space를 눌러요. 대장이 '+LOGROLL.throwReach+'m 안의 가장 가까운 보스(없으면 가장 많이 모인 무리) 앞 길에 불붙은 통나무를 던져요. 떨어진 자리에서 불길이 터지고, 통나무는 그 무리를 거슬러 굴 쪽으로 굴러가며 닿은 적의 최대 체력 '+Math.round(LOGROLL.pctHp*100)+'%(보스는 '+Math.round(LOGROLL.bossPct*100)+'%)를 깎고 밀어내요. 지나온 길에는 불이 남아 서 있는 적을 태워요. 버튼이 불꽃으로 빛나면 던질 적이 가까이 있다는 뜻이에요. 나는 적은 터지는 불길만 닿아요.'),

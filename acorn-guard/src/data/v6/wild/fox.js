@@ -5,7 +5,7 @@ const rows = {
     counter: '꼬리 달린 초소를 찾아서 부딪혀요 · 떼를 그 앞에 세워 두면 대신 쏴 줘요', ability: {}, wild: 'fox' },
 };
 export const FOX = Object.freeze({
-  on: false, rows,
+  on: true, rows,
   intro: { mimicFox: '흉내쟁이 여우 · 초소로 둔갑해서 가까운 건 아무나 쏴요. 꼬리 달린 초소를 찾아 부딪혀요.' },
   beats: { mimicFox: ['sling', 'shroom'] },
   // Its place: beside the road, `side` m from the middle, at the metre of it where most of his towers' reach lies, `site` m and more from every site, `road` from every road.

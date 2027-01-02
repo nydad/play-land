@@ -39,7 +39,7 @@ function young(p) {
 function wrap(p) {
   for (let k = 0; k < 4; k++) {
     const g = group(p); g.rotation.set(k * .8, k * 1.1, 0);
-    for (let i = 0; i < 9; i++) { const a = i / 9 * TAU, b = (i + 1) / 9 * TAU; rod(g, SILK, [Math.sin(a), 0, Math.cos(a)], [Math.sin(b), 0, Math.cos(b)], .065, .065, 4); }
+    for (let i = 0; i < 7; i++) { const a = i / 7 * TAU, b = (i + 1) / 7 * TAU; rod(g, SILK, [Math.sin(a), 0, Math.cos(a)], [Math.sin(b), 0, Math.cos(b)], .065, .065, 4); }
   }
 }
 // One metre of thread about its middle, along y; its loose end: a little knot.

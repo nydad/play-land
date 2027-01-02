@@ -16,7 +16,7 @@ function pool(p, color, y, w, l, n = 30) {
 // Snow about its edge, soft lumps of all sizes.
 function rim(p) {
   pool(p, '#eef8fd', .03, 1.62, 3.28);
-  for (let i = 0; i < 26; i++) { const a = i / 26 * TAU, [x, z] = edge(a, 1.52, 3.14), r = .17 + .09 * Math.sin(i * 2.4); oval(p, i % 3 ? '#ffffff' : '#e3f3fb', x, .03, z, r, r * .55, r * 1.2, 7, 4); }
+  for (let i = 0; i < 26; i++) { const a = i / 26 * TAU, [x, z] = edge(a, 1.52, 3.14), r = .17 + .09 * Math.sin(i * 2.4); oval(p, i % 3 ? '#ffffff' : '#e3f3fb', x, .03, z, r, r * .55, r * 1.2, 7, 3); }
 }
 function sheet(p) {
   pool(p, '#a8ddf2', .05, 1.44, 3.04);

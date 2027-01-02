@@ -1,7 +1,7 @@
 // 6.0.0 살얼음 (package 짐승; ANIMALS.md section 7). Six metres of a road are thin ice. Every time he runs across it, it cracks; the third time it goes, with everybody on it.
 // src/sim/wild/ice.js reads c.v6.wild.ice; where it lies: data/v6/wild/places.js spots.
 export const ICE = Object.freeze({
-  on: false,
+  on: true,
   len: 6, half: 1.35, clear: 1.9, // m of road, half its width, m from its middle line to the nearest site
   cracks: 2,                      // it holds with so many; the next one breaks it. A spot may start with some (spots: cracks).
   run: 3, cross: 4.2,             // a crossing: at a run, so many metres of it

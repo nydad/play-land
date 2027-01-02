@@ -168,7 +168,9 @@ test('wave 5 from stage 2 on is another body than wave 3, and every one of them 
     const waves = tablesOf(V6, id, CAMPAIGNS[id].data).WAVES, met = new Set();
     waves.forEach((stage, i) => stage.forEach((wave, w) => {
       const masses = wave.groups.filter(g => g.horde);
-      if (w === 4 && i >= 1) {
+      // (A wave that one of the new animals or toys has taken, data/v6/wild/places.js, has its own bodies.)
+      const taken = V6.wild.places[id][i + 1]?.[w + 1];
+      if (w === 4 && i >= 1 && !taken?.needs.every(k => V6.wild[k].on)) {
         const heavy = masses.filter(g => !DUST.kinds.includes(g.enemy));
         assert.equal(heavy.length, 1, `${id} ${i + 1}-5 sends one heavy mass`);
         const g = heavy[0]; firsts.push(g.enemy);

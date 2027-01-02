@@ -50,6 +50,7 @@ test('6.0.0 흉내쟁이 여우: a tower it hits sneezes and stands still, and h
   const shot = until(sim, 4, () => s.towers.some(t => t.stunned > 0)).find(e => e.type === 'foxShot');
   assert.ok(shot?.tower);
   const t = s.towers.find(o => o.id === shot.towerId);
+  for (const o of s.towers) if (o !== t) assert.equal(o.stunned > 0, Math.hypot(o.x - t.x, o.z - t.z) <= R.sneeze.r, 'a sneeze is catching, so far and no further');
   assert.ok(t.stunned > R.knock - 0.2 && t.stunned <= R.knock);
   s.hero.x = t.x + 0.8; s.hero.z = t.z;
   until(sim, 0.2);

@@ -1,7 +1,7 @@
 // 6.0.0 흉내쟁이 여우, heard (ANIMALS.md section 4, 소리): 뿅 at the change; its shots are the copied tower's own thump a third too high, with a breath of fur in it; a tower sneezes; a yelp at the pop.
 const KICK = { cannon: 130, sling: 420, trap: 300, shroom: 210, hive: 520, dandelion: 480, mirror: 620, fountain: 340 };
 export const FOX_SOUND = {
-  limits: { foxFake: [1, 0.4], foxShot: [1, 0.2], foxSneeze: [1, 0.3], foxPop: [1, 0.4], foxBored: [1, 0.5], foxHop: [1, 0.4] },
+  limits: { foxFake: [1, 0.4], foxShot: [1, 0.2], foxSneeze: [1, 0.3], foxPop: [1, 0.4], foxBored: [1, 0.5] },
   effects: {
     foxFake(s) { s.tone(380, 0.1, 0.09, { to: 1400, wave: 'triangle' }); s.tone(1400, 0.16, 0.06, { at: 0.09, to: 760, wave: 'triangle' }); s.noise(1600, 0.24, 0.1, { at: 0.02, to: 500 }); },
     foxShot(s, type) { const f = 1.26 * (KICK[type] ?? 300); s.tone(f, 0.13, 0.13, { to: f * 0.5, wave: 'triangle' }); s.noise(700, 0.09, 0.08, { to: 1800, attack: 0.03 }); },

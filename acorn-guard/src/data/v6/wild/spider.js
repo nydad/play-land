@@ -7,7 +7,7 @@ const rows = {
     counter: '줄을 끊으면 더 안 내려와요 · 길을 막고 서도 멈춰요', ability: {}, wild: 'spider' },
 };
 export const SPIDER = Object.freeze({
-  on: false, rows,
+  on: true, rows,
   // What ui/briefing.js and the guide say of them (data/text.js ENEMY_INTRO), and the towers that answer them, the best first (ENEMY_COUNTERS).
   intro: { spider: '왕거미 · 줄을 타고 길 한가운데로 내려와요. 달려가서 줄을 낚아채면 끌고 다닐 수 있어요.', spiderling: '새끼 거미 · 줄을 타고 쪼르르 내려와 문 밑으로 쏙 들어가요.' },
   beats: { spider: ['sling', 'hive'], spiderling: ['cannon', 'shroom'] },

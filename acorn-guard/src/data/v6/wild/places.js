@@ -63,7 +63,7 @@ const winter = {
   20: { spots: [{ thing: 'ice', path: 'W', d: 15.5, waves: [3] }], 3: row(['ball', 'plank', 'spider', 'ice'], T.all, 0.7, [snowball('N', 10, { share: 0.6 }), planks('E', 17, { share: 0.5 }), thread('S', 22), ants('W', 120, 24)]), 5: row(['ball'], T.snow, 0.7, [snowball('S', 13), exam('snail', 'E', 11)]) },
 };
 const spring = {
-  1: { spots: [{ thing: 'ice', path: 'N', d: 14, waves: [3], cracks: 1 }], 3: row(['ice'], T.ice1, 0.75, [heavy(ants('N', 90, 17, 1), 0.95)]) },
+  1: { spots: [{ thing: 'ice', path: 'N', d: 14, waves: [3], cracks: 1 }], 3: row(['ice'], T.ice1, 0.75, [heavy(ants('N', 90, 17, 1), 0.80)]) },
   2: { 3: row(['ball'], T.melon, 0.65, [melon('E', 15)], { hp: 0.85 }) },
   3: { spots: [{ thing: 'tree', path: 'W', d: 17, waves: [4] }], 4: row(['tree'], T.cherry, 1, [crows('W', 30, 14)]) },
   4: { 3: row(['plank'], T.plank, 0.6, [planks('S', 12)]) },

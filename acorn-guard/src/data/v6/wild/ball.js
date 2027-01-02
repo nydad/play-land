@@ -5,26 +5,29 @@ export const BALL = Object.freeze({
   // The horde: count bodies, the first `crew` of them carry, the rest walk `each` m apart, `behind` m after the ball. open: the share of the road the dust lasts.
   count: 90, crew: 16, each: 0.07, behind: 1.1, open: 0.3, r: 1.05,
   pace: 0.85, tired: 0.45,        // the ball's pace as a share of an ant's, with a full crew and with an empty one
-  relay: 0.3, reach: 3,           // every `relay` s one free place at the ball is taken by an ant from behind, `reach` m away at most
+  relay: 0.4, reach: 3,           // every `relay` s one free place at the ball is taken by an ant from behind, `reach` m away at most
   drop: 8, more: 2, most: 14,     // places empty (or lying toppled) at one moment: it falls; `more` a time they have lifted it again, `most` at most
   // What a carrier takes of any hit, and what the crowd behind a carried ball takes of a shot from in front of it.
-  under: 0.25, shield: 0.35,
+  under: 0.3, shield: 0.35,
   // Lying: `lift` ants on their feet within `hands` m get their hands under it for `wait` s, then it wobbles on their shoulders for `wobble` s (a kick in that
   // moment is the great one), then they carry it again. Nobody near for `rot` s: it rolls into the grass and is gone.
-  lift: 6, hands: 2.4, wait: 2.4, wobble: 0.7, rot: 14,
+  lift: 5, hands: 2.4, wait: 2, wobble: 0.8, rot: 14,
   kick: { r: 1.45, v: 3 },        // he runs into it: nearer than r m, v m/s and more
   roll: { v: 9, run: 18, hit: 1.25, most: 45, share: 0.75, elite: 0.3, boss: 0.03, down: 0.9 },
   great: { v: 13, run: 30, hit: 1.5, most: 90, share: 1, elite: 0.45, boss: 0.06, down: 1.4 },
+  stuck: 0.8,                     // m it still rolls once it has hit as many as it can
   kicks: 3,                       // after so many it bursts where it stops
   back: { near: 4, run: 8 },      // kicked at his own door it bounces off it and comes back this far
+  // What is in it: acorns (base + stage × the stage), a blow of snow, a puddle that slows like honey.
+  burst: { pumpkin: { base: 12, stage: 4 }, snow: { r: 3, share: 0.4, boss: 0.03, down: 1.2 }, melon: { r: 2.2, time: 4 } },
   ram: 4,                         // s the door stands open when they get it there: nobody gnaws, whoever arrives bites
-  pay: 2,                         // what it fells pays so many times its acorns
   skin: { winter: 'pumpkin', snow: 'snow', spring: 'melon' },
   text: Object.freeze({
     pumpkin: Object.freeze({ name: '호박 멘 개미 떼', tip: '개미들이 커다란 호박을 메고 와요! 떨어지면 달려가서 뻥 차요.' }),
     snow: Object.freeze({ name: '눈덩이 멘 개미 떼', tip: '개미들이 눈덩이를 메고 와요! 떨어지면 뻥, 구를수록 커져요.' }),
     melon: Object.freeze({ name: '수박 멘 개미 떼', tip: '개미들이 커다란 수박을 메고 와요! 떨어지면 달려가서 뻥 차요.' }),
-    drop: '쿵!', kick: '뻥!', great: '뻐엉!', burst: '퍽!', ram: '문이 활짝 열렸어요!', hint: '달려가서 차요!',
+    // (heave: what they say while they get under it. fell: over a plain kick's count, '콰당! ×45'.)
+    drop: '쿵!', kick: '뻥!', great: '뻐엉!', burst: '퍽!', fell: '콰당!', heave: '영차, 영차', now: '지금!', ram: '문이 활짝 열렸어요!', hint: '달려가서 차요!',
     icon: 'ant',
     says: Object.freeze({ ballDrop: ['공이 떨어졌어요!', '달려가서 부딪히면 뻥!', { priority: 6 }], ballRam: ['문이 활짝 열렸어요!', '공을 문까지 오게 두면 안 돼요', { kind: 'bite' }] }),
     buzz: Object.freeze({ ballDrop: 25, ballKick: 35, ballBounce: 20, ballBurst: 35, ballRam: 60 }),

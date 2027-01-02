@@ -35,6 +35,8 @@ export const THREAT = {
   // What one ordinary animal's bite is worth here (stage 1 first, the last entry repeats): a leak should be felt often and cost little, so a wave half won is a
   // scratch and not the end, and the health above can be high enough that a careful board is never quite safe.
   bite: { winter: [0.9, 0.55, 0.65, 0.4, 0.43, 1], spring: [0.9, 0.6, 0.62, 0.42, 0.4, 1] },
+  // ... and of one kind, from stage `from` on: the crows, whom few towers reach, took more of a late barn than everybody else together.
+  biteKind: { from: 6, of: { crow: 0.6 } },
   bossBite: { min: 0.15, max: 1.7, power: 1.5, bear: 65 },
 };
 // Stages 6 and later (1부 6-20, 2부 6-16), laid over the lists above from stage 6 on. They climb inside an act and drop a little where the next one opens, as

@@ -205,6 +205,7 @@ export class Numbers {
   add(id, value, x, y, z, style, blocked = false, maxHp = 0, blast = false, resist = false,
       boss = false, weight = maxHp > 0 ? Math.min(1, value / maxHp) : 0, syn = null) {
     const label = style === 'upgrade' || style === 'starUp';
+    if (this.sweep.on && this.sweep.say && LOUD.has(style)) return false;   // (one big word while the whole field goes over)
     if (this.tidy && PASSING.has(style) && !String(id).startsWith('formName')) {
       // (A link's two names stand under its word or not at all.)
       if (style === 'linkPair') { if (this.lastLink !== this.clock) return false; } else {
@@ -400,6 +401,8 @@ export class Numbers {
     const gone = w.leaving === undefined ? 0 : (this.clock - w.leaving) / SWEEP_LOOK.end;
     if (gone >= 1) { w.on = false; return 0; }
     const v = this.camera.project(w.x, w.y, w.z, this.screen);
+    // (The last fall of a stage is the whole field: its count stands in the middle of the picture and points nowhere.)
+    if (w.say) { v.behind = false; v.x = this.w * 0.5; v.y = this.h * 0.36 + 46; }
     if (w.dirty || w.version !== this.atlas.version) {
       w.dirty = false; w.version = this.atlas.version;
       w.text = '×' + w.count + '!'; w.word = w.say ?? SWEEP_LOOK.words[w.tier];
@@ -412,7 +415,7 @@ export class Numbers {
     const away = v.behind || v.x < 8 || v.x > this.w - 8 || v.y < 64 || v.y > this.h - 40, ax = (v.x - this.w / 2) * (v.behind ? -1 : 1), ay = (v.y - this.h / 2) * (v.behind ? -1 : 1);
     const arrow = !away ? '' : Math.abs(ax) * this.h > Math.abs(ay) * this.w ? ax < 0 ? '◀' : '▶' : ay < 0 ? '▲' : '▼', beside = arrow === '◀' || arrow === '▶';
     if (arrow && (w.arrow !== arrow || w.arrowVersion !== this.atlas.version)) { w.arrow = arrow; w.arrowVersion = this.atlas.version; w.arrowLayout = this.atlas.layout(arrow); }
-    const size = SWEEP_LOOK.size[w.tier] * small, unit = size / GLYPH.font * pop, half = w.layout.advance * unit * 0.5 + 4 + (beside ? 0.72 * size : 0);
+    const size = SWEEP_LOOK.size[w.tier] * small * (w.say ? 1.2 : 1), unit = size / GLYPH.font * pop, half = w.layout.advance * unit * 0.5 + 4 + (beside ? 0.72 * size : 0);
     const top = Math.min(0.42 * this.h, 275), low = Math.max(top + 40, this.h * 0.62);
     let x = Math.max(half + 6, Math.min(this.w - half - 6, v.behind ? this.w * 0.5 : v.x)), y = Math.max(top, Math.min(low, v.behind ? top : v.y - 46));
     if (this.boxes) {

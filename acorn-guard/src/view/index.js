@@ -1602,7 +1602,7 @@ export function createView(canvas, options = {}) {
     stage.lightAt();
     terrain.setOuterShadows(!stage.economy);
     terrain.update(s, dt, clock);
-    mood.update(s, realDt, camera.overview);
+    mood.update(s, realDt, camera.overview || !!camera.wide);
     // Scale the marker in world units to about 18 CSS pixels.
     const markerScale=18 * 2 * camera.distance * camera.halfFov / (camera.h * 1.35);
     roads.update(s, dt, clock, markerScale, enemies.frustum);

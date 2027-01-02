@@ -46,7 +46,7 @@ export const PONG = Object.freeze({ gap: 0.2, alive: 3, cheap: 2 });
 // numbers stay its own. And one of these the others push more than CROWD.rise pixels up from its body is not shown at all.
 export const CROWD = Object.freeze({ r: 2.6, rise: 130 });
 // 6.0.0 the running count of a sweep (view/crowd.js): one big '×N!' that stays up and grows while the crowd falls, its word above it by tier.
-export const SWEEP_LOOK = Object.freeze({ words: ['퐁퐁!', '퐁퐁!', '와르르!', '싹쓸이!'], rgb: ['#fff082', '#ffe35c', '#ffc93d', '#ffb43a'], size: [38, 48, 58, 68], end: 0.55 });
+export const SWEEP_LOOK = Object.freeze({ words: ['퐁퐁!', '퐁퐁!', '와르르!', '싹쓸이!'], rgb: ['#fff082', '#ffe35c', '#ffc93d', '#ffb43a'], size: [38, 48, 58, 68], end: 0.55, blow: '한 방 싹쓸이!' });
 // The words the field's tags step back for (ui/beats.js ag-loud), for a second each.
 const BIG = new Set(['topple', 'toppleBig', 'potBig', 'awaken', 'awaken2', 'formed', 'linked', 'bowled', 'saved', 'escort']);
 // One loud word at a time: a card's or a link's word waits `gap` s after the last one and never stands beside a sweep's count, which says more.
@@ -378,13 +378,14 @@ export class Numbers {
     this.quads.put(mark.layout, mark.x, mark.y, STAR_SIZE / GLYPH.font, STAR_RGB[0], STAR_RGB[1], STAR_RGB[2], 1);
   }
   // 6.0.0 the sweep's count: shown while the crowd falls (view/crowd.js calls this at every change), then it lets go over SWEEP_LOOK.end s.
-  sweepAt(count, tier, x, y, z) {
+  // blow: most of a big horde went at once (sim/combine.js 한 방 싹쓸이): its word.
+  sweepAt(count, tier, x, y, z, blow = false) {
     const w = this.sweep;
-    if (!w.on || w.leaving !== undefined) { w.on = true; w.leaving = undefined; w.x = x; w.y = y; w.z = z; w.count = 0; w.tier = 0; w.born = this.clock; w.ax = undefined; }
+    if (!w.on || w.leaving !== undefined) { w.on = true; w.leaving = undefined; w.x = x; w.y = y; w.z = z; w.count = 0; w.tier = 0; w.blow = false; w.born = this.clock; w.ax = undefined; }
     w.x += (x - w.x) * 0.25; w.y += (y - w.y) * 0.25; w.z += (z - w.z) * 0.25;
     if (count === w.count && tier === w.tier) return;
     if (tier > w.tier) w.raised = this.clock;
-    w.count = count; w.tier = tier; w.popped = this.clock; w.dirty = true;
+    w.count = count; w.tier = tier; w.blow ||= blow; w.popped = this.clock; w.dirty = true;
   }
   sweepEnd() {
     const w = this.sweep;
@@ -400,7 +401,7 @@ export class Numbers {
     const v = this.camera.project(w.x, w.y, w.z, this.screen);
     if (w.dirty || w.version !== this.atlas.version) {
       w.dirty = false; w.version = this.atlas.version;
-      w.text = '×' + w.count + '!'; w.word = SWEEP_LOOK.words[w.tier];
+      w.text = '×' + w.count + '!'; w.word = w.blow ? SWEEP_LOOK.blow : SWEEP_LOOK.words[w.tier];
       w.layout = this.atlas.layout(w.text); w.wordLayout = this.atlas.layout(w.word); w.rgb = rgbOf(SWEEP_LOOK.rgb[w.tier]);
       w.version = this.atlas.version;
     }

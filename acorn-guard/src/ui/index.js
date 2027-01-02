@@ -977,6 +977,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'doorSaved':break;
       // combine: one banner for the two halves that met, in the place of the awakening's (its event says form: true).
       case 'sweepGift':break;
+      case 'sweepPay':enqueue(COMBINE_TEXT.blow,COMBINE_TEXT.paid(number(e.value)),'coin','toast',{duration:2000,ttl:2500});haptic(30);break;
       case 'formMade':{
         // (The sites' tags lie over the field: they step aside for the word 합체! on it.)
         flag(game,'ag-merging',true);clearTimeout(mergeT);mergeT=setTimeout(()=>flag(game,'ag-merging',false),1700);

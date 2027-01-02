@@ -475,7 +475,7 @@ export function createAudio() {
         case 'holdEnd': if (e.n) play(e.over ? 'bowledOver' : 'topple', e, 6, e.late ?? 0); break;
         case 'doorSaved': if (e.boss || e.points >= 3) play('doorSaved', e, 5); break;
         // combine
-        case 'sweepGift': play('giftOpen', null, 6); break;
+        case 'sweepGift': case 'sweepPay': play('giftOpen', null, 6); break;
         case 'formMade': play('combine', null, 7); break;
         case 'cardLink': play('cardLink', e, 4); break;
         // feel: the beat after a stage's last animal (view/beats.js draws it), a wave dared early, a tower bought.

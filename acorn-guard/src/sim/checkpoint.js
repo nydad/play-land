@@ -61,7 +61,7 @@ function freeze(value) {
 function savedPerks(c) {
   const {offer, ...rest}=c.s.perks;
   // 3.6.0: the forest's gift's hand says so (gift: its milestone wave), so a reload shows it as the gift's.
-  const hand=offer ? {id:offer.id,cards:offer.cards.map(card=>card.id),...(offer.gift && {gift:offer.gift})} : c.savedOffer;
+  const hand=offer ? {id:offer.id,cards:offer.cards.map(card=>card.id),...(offer.gift && {gift:offer.gift}),...(offer.free && {free:true})} : c.savedOffer;
   return {...clone(rest),...(hand && {offer:hand})};
 }
 
@@ -322,6 +322,7 @@ function validateCheckpoint(c,cp,sites) {
     need(cp.perks.offer.gift===undefined || cp.perks.offer.gift===gift);
     uniqueStrings(cards,key=>c.cards.has(key));
     need(cards.length>0 && cards.length<=PERK_RULE.cards);
+    need(cp.perks.offer.free===undefined || (cp.perks.offer.free===true && !!c.v6));
   }
   const stats=cp.stats;
   for (const k of statCounters) need(whole(stats[k]));

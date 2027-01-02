@@ -6,7 +6,7 @@ import { practiceSim } from '../src/game/practice.js';
 import { createBot } from '../src/sim/bot.js';
 import { horde } from '../src/data/v6/waves.js';
 import { COMBINE, cardCode, cardWord, linkCode, linkWord } from '../src/data/v6/combine.js';
-import { CARDS, CARD_PLAY } from '../src/data/v6/cards.js';
+import { CARDS, CARD_PLAY, CARD_RULE } from '../src/data/v6/cards.js';
 import { COMBINE_TEXT } from '../src/data/text.js';
 import { linkOpen } from '../src/sim/combine.js';
 import { resultLine } from '../src/ui/result.js';
@@ -31,7 +31,7 @@ test('6.0.0 합체: nine forms, one a family, each a card of that family with a 
   for (const [id, f] of FORMS) {
     assert.ok(CARDS.find(c => c.id === id)?.rule, id);
     assert.match(f.text, /요\.$/); assert.ok(f.name.length <= 9, f.name);
-    for (const key of Object.keys(f.row)) assert.ok(Object.hasOwn(CARD_PLAY[id], key) || ['stun', 'freeze', 'again', 'hits', 'most', 'push'].includes(key), id + ' ' + key);
+    for (const key of Object.keys(f.row)) assert.ok(Object.hasOwn(CARD_PLAY[id], key) || ['stun', 'freeze', 'again', 'hits', 'most', 'push', 'sting', 'max'].includes(key), id + ' ' + key);
     assert.equal(cardWord(cardCode(id, true)), f.name);
     assert.equal(cardWord(cardCode(id)), CARDS.find(c => c.id === id).name);
   }
@@ -134,6 +134,40 @@ test('6.0.0 합체 사다리: the result card asks for the form whose card waits
   assert.doesNotMatch(resultLine(s, { ...ctx({ made: 9, of: 9 }), detail: { stats: { leaks: 0 } } }), /9\/9/);
 });
 
+// ---- every card that is offered works ----
+test('6.0.0 찌릿찌릿 번짐 needs no hive: a bolt stings by itself and the next one pops it; the plain card does nothing there', () => {
+  const made = stars => { const g = field({ enemy: 'snail', count: 290, interval: 0.1, cards: [['venomZap', 1]] }); g.build('P', 'shroom', 5, 'A', stars); g.go(); g.run(25); return g.seen.filter(fx('venomZap')); };
+  assert.equal(made(0).length, 0);
+  const pops = made(1); assert.ok(pops.length > 5 && pops.every(e => e.form), String(pops.length));
+});
+test('6.0.0 the hand: at most one card that does nothing on this board, 쿵 추락 from the last hand before the first flyers, 찌릿 독 with a hive or with its form in reach', () => {
+  const needs = CARD_RULE.needs, hands = (chapter, families, phase = 'chapterClear', golden = false) => {
+    const out = [];
+    for (let seed = 1; seed <= 60; seed++) {
+      const sim = practiceSim(chapter, { seed, skill: 'good' }), s = sim.state;
+      sim.cmd({ type: 'skipIntro' });
+      s.towers.splice(0, s.towers.length, ...s.towers.filter(t => families.includes(t.type)));
+      s.perks.owned.length = 0; s.perks.offer = null; s.perks.pending = 1; s.perks.nextBoundary = 0; s.suspended = null; s.phase = 'countdown';
+      sim.step(0.1);
+      if (s.perks.offer) out.push({ s, cards: s.perks.offer.cards.map(c => c.id) });
+    }
+    return out;
+  };
+  for (const families of [['sling', 'cannon'], ['hive', 'trap', 'mirror'], ['shroom', 'fountain']]) {
+    const all = hands(3, families);
+    assert.ok(all.length > 50, String(all.length));
+    for (const { cards } of all) {
+      assert.equal(cards.length, 3);
+      assert.ok(cards.filter(id => needs[id] && !needs[id].some(f => families.includes(f))).length <= 1, families + ': ' + cards);
+      if (!families.includes('hive')) assert.ok(!cards.includes('venomZap') || families.includes('shroom'), String(cards));
+    }
+  }
+  assert.ok(!hands(3, ['sling', 'cannon']).some(h => h.cards.includes('venomZap')));
+  // 1부 meets its first flyers in stage 3, 2부 in stage 2.
+  assert.ok(!hands(2, ['dandelion', 'sling']).some(h => h.cards.includes('birdFall')), 'nothing flies in stage 2');
+  assert.ok(hands(3, ['dandelion', 'sling']).some(h => h.cards.includes('birdFall')));
+});
+
 // ---- 이어졌다! ----
 test('6.0.0 the link: one card deep, never itself, said at most every few seconds, and the tick budget holds with every card out', () => {
   const c = { v6: { combine: COMBINE } };
@@ -161,19 +195,61 @@ const gift = (extra = {}) => {
   return g;
 };
 const sweep = g => { for (const e of g.s.enemies) e.hp = Math.min(e.hp, 0.001); g.s.hero.x = -8; g.s.hero.z = -24; for (let i = 0; i < 900 && !g.seen.some(e => e.type === 'hordeSwept'); i++) { for (const e of g.s.enemies) e.hp = 0.001; g.s.hero.x = g.s.enemies[0]?.x ?? 0; g.s.hero.z = -23.5; g.run(DT); } return g.seen.find(e => e.type === 'hordeSwept'); };
-test('6.0.0 싹쓸이 선물: a swept horde opens the card that is owed, once, a breath later, with the bundle on the field before it', () => {
+// A big horde under three cannons: kept whole until everybody is out, then all of it goes at once.
+const blown = g => {
+  const h = g.s.hordes[0];
+  for (let i = 0; i < 60 / DT && h.state !== 'over'; i++) {
+    for (const e of g.s.enemies) if (e.type === 'ant' && e.hp > 0) e.hp = h.spawned >= h.count ? 0.001 : e.maxHp;
+    g.run(DT);
+  }
+  return g.seen.findLast(e => e.type === 'hordeSwept');
+};
+const heavy = { more: [{ ...horde('ant', 'N', 70, { span: 1, delay: 5 }) }, { enemy: 'snail', count: 40, path: 'N', delay: 20, interval: 2, elite: false }] };
+const armed = (extra = {}) => { const g = field({ enemy: 'ant', count: 1, interval: 1, ...heavy, ...extra }); g.build('P', 'cannon', 5, 'B'); g.build('Q', 'cannon', 5, 'B'); g.build('S', 'cannon', 5, 'B'); g.s.hero.xpNext = 1e9; g.go(); g.until(e => e.type === 'hordeStart'); return g; };
+test('6.0.0 한 방 싹쓸이: most of a big horde in one blow brings the bundle: a golden hand when a card is owed, and its first reroll is free', () => {
+  const g = armed(); g.s.perks.pending = 1;
+  const e = blown(g);
+  assert.ok(e.burst >= 42 && e.blow === true, JSON.stringify(e));
+  g.run(DT); assert.ok(g.s.sweepGift, 'the bundle hops'); assert.equal(g.s.phase, 'wave');
+  const t = g.s.t; g.run(3);
+  assert.equal(g.s.phase, 'perk'); assert.equal(g.s.perks.offer.sweep, true); assert.equal(g.s.perks.offer.free, true); assert.ok(!g.s.sweepGift);
+  assert.ok(g.s.t - t >= COMBINE.gift.wait * DT - 0.05 && g.s.t - t < 2.2, String(g.s.t - t));
+  assert.equal(g.seen.filter(v => v.type === 'sweepGift').length, 1); assert.ok(!g.seen.some(v => v.type === 'sweepPay'));
+  // The cannons sleep without a star: 데굴 밤송이 is the card whose form is nearest.
+  const near = () => g.s.perks.offer.cards.some(c => c.id === 'rollNut');
+  assert.ok(near());
+  const back = createSim({ save: JSON.parse(JSON.stringify(g.sim.save())), manualUpgrade: true, data: g.data });
+  assert.equal(back.state.perks.offer?.free ?? back.save().checkpoints.wave.perks.offer.free, true, 'a reload keeps the golden hand');
+  const left = g.s.perks.rerolls;
+  assert.deepEqual(g.sim.cmd({ type: 'reroll', offerId: g.s.perks.offer.id }), { ok: true });
+  assert.equal(g.s.perks.rerolls, left); assert.equal(g.s.perks.offer.sweep, true); assert.ok(!g.s.perks.offer.free); assert.ok(near(), 'golden again');
+  assert.deepEqual(g.sim.cmd({ type: 'reroll', offerId: g.s.perks.offer.id }), { ok: true });
+  assert.equal(g.s.perks.rerolls, left - 1);
+});
+test('6.0.0 한 방 싹쓸이: with no card owed every animal of the blow pays again, once; a horde that falls bit by bit brings nothing', () => {
+  const g = armed(); g.s.perks.pending = 0;
+  const e = blown(g), from = g.seen.length;
+  assert.ok(e.blow); g.run(4);
+  const paid = g.seen.slice(from).filter(v => v.type === 'sweepPay');
+  assert.equal(paid.length, 1); assert.ok(!g.s.sweepGift); assert.equal(g.s.phase, 'wave');
+  const each = g.seen.filter(v => v.type === 'kill' && v.enemy === 'ant').reduce((n, v) => n + v.value, 0);
+  assert.ok(paid[0].value > 0 && paid[0].value <= each * 1.3, paid[0].value + ' of ' + each);
+  const small = gift(); small.s.hero.xpNext = 1e9; small.s.perks.pending = 0;
+  const s = sweep(small); small.run(4);
+  assert.ok(s.clean && !s.blow); assert.ok(!small.seen.some(v => v.type === 'sweepPay')); assert.ok(!small.s.sweepGift);
+});
+test('6.0.0 싹쓸이 선물: a swept horde opens the card that is owed, once, a breath later', () => {
   const g = gift(); g.s.perks.pending = 1;
   assert.ok(sweep(g)?.clean); g.run(DT);
-  assert.ok(g.s.sweepGift, 'the bundle hops'); assert.equal(g.s.phase, 'wave');
+  assert.ok(!g.s.sweepGift, 'no bundle for thirty'); assert.equal(g.s.phase, 'wave');
   const t = g.s.t; g.run(3);
-  assert.equal(g.s.phase, 'perk'); assert.equal(g.s.perks.offer.sweep, true); assert.ok(!g.s.sweepGift);
+  assert.equal(g.s.phase, 'perk'); assert.ok(!g.s.perks.offer.sweep && !g.s.perks.offer.free);
   assert.ok(g.s.t - t >= COMBINE.gift.wait * DT - 0.05 && g.s.t - t < 2.2, String(g.s.t - t));
-  assert.equal(g.seen.filter(e => e.type === 'sweepGift').length, 1);
   const save = JSON.parse(JSON.stringify(g.sim.save()));
   assert.ok(!JSON.stringify(save).includes('sweep'), 'nothing of it is saved');
   assert.deepEqual(g.sim.cmd({ type: 'pickPerk', offerId: g.s.perks.offer.id, index: 1 }), { ok: true });
   const owned = JSON.stringify(g.s.perks.owned);
-  g.run(5); assert.equal(g.s.phase, 'wave'); assert.equal(g.seen.filter(e => e.type === 'sweepGift').length, 1);
+  g.run(5); assert.equal(g.s.phase, 'wave');
   assert.equal(JSON.stringify(g.s.perks.owned), owned);
 });
 test('6.0.0 싹쓸이 선물: nothing owed, nothing opens; while something presses it waits, and past its window it is gone', () => {
@@ -189,7 +265,7 @@ test('6.0.0 싹쓸이 선물: nothing owed, nothing opens; while something press
   const snails = () => fresh.s.enemies.filter(e => e.type === 'snail');
   for (let i = 0; i < 900 && !fresh.seen.some(e => e.type === 'hordeSwept'); i++) { for (const e of fresh.s.enemies) { if (e.type === 'snail') { e.hp = e.maxHp; e.d = 30; } else e.hp = 0.001; } const a = fresh.s.enemies.find(e => e.type === 'ant'); if (a) { fresh.s.hero.x = a.x; fresh.s.hero.z = -23.5; } fresh.run(DT); }
   assert.ok(fresh.seen.some(e => e.type === 'hordeSwept'));
-  for (let i = 0; i < 11 / DT; i++) { for (const e of snails()) { e.hp = e.maxHp; e.d = 30; } fresh.run(DT); assert.equal(fresh.s.phase, 'wave'); if (i < 9 / DT) assert.ok(fresh.s.sweepGift); }
+  for (let i = 0; i < 11 / DT; i++) { for (const e of snails()) { e.hp = e.maxHp; e.d = 30; } fresh.run(DT); assert.equal(fresh.s.phase, 'wave'); }
   assert.ok(!fresh.s.sweepGift); assert.equal(fresh.s.perks.pending, 1, 'the card is still owed');
 });
 test('6.0.0 싹쓸이 선물: a retry of the wave does not bring the same gift again, and the picked card is kept as from any hand', () => {

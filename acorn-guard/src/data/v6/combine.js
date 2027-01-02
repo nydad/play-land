@@ -8,7 +8,9 @@ const form = (family, name, text, row) => Object.freeze({ family, name, text, ro
 export const COMBINE = Object.freeze({
   // A swept horde opens the card that is owed: `wait` ticks after its last fall, while nothing presses, `window` ticks at most; `door`: no animal nearer
   // than this to the barn along its road (m).
-  gift: Object.freeze({ wait: 72, window: 600, door: 14 }),
+  // blow: 한 방 싹쓸이. Of a horde of at least `least`, `share` fell inside one sweep (HORDE.sweepWindow s): the card that is owed comes as a golden hand (one card of
+  // it makes a big form or comes nearest to one, and its first reroll is free); with no card owed every animal of that blow pays a second time.
+  gift: Object.freeze({ wait: 72, window: 600, door: 14, blow: Object.freeze({ least: 60, share: 0.6 }) }),
   // 합체 사다리: how many bought stars the 1st, 2nd, ... form of a run asks of its tower. The first two belong to the first minutes; the rest are what the stars of the
   // long middle are for (23 sites stand finished after stage 6: until this list all nine forms were made on the first evening, each for the cheapest star there is).
   // 2부 has half as many sites again to spread its stars over and four stages fewer.
@@ -21,7 +23,8 @@ export const COMBINE = Object.freeze({
     birdFall: form('dandelion', '쿵쿵 소나기', '떨어진 새가 쿵! 넓게 울려 다 넘어져요.', { r: times(P.birdFall.r, 1.8), most: 20, stun: 0.9 }),
     strawDance: form('scarecrow', '으라차차 춤', '춤추면 둘레 동물이 밀리고 넘어져요.', { stun: 0.8 }),
     babyBee: form('hive', '아기벌 대가족', '아기벌이 잡으면 아기벌이 또 나와요.', { bees: [4, 6], again: true }),
-    venomZap: form('shroom', '찌릿찌릿 번짐', '독이 크게 터지고 둘레로 옮아요.', { r: 3.2, most: 14, own: 0.22, cap: 0.1, again: 1 }),
+    // (sting: what a bolt leaves on a body without venom, a second, as a share of the bolt: the form needs no hive beside it.)
+    venomZap: form('shroom', '찌릿찌릿 번짐', '번개가 독도 묻혀요. 그 독이 크게 터져 옮아요.', { r: 3.2, most: 14, own: 0.22, cap: 0.1, again: 1, sting: 0.25, max: 5 }),
     mirrorLink: form('mirror', '무지개 빛줄', '빛줄이 두꺼운 무지개가 돼요.', { of: times(P.mirrorLink.of, 1.35), width: 1.5, most: 30 }),
   }),
   // One card's fall may set off one other card, once; said on the field at most every `every` s.

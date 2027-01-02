@@ -690,10 +690,10 @@ export function makeScreens(overlay, game, api) {
       if(stacks) card.append(el('small','ag-stacks',stacks));
       cards.append(card);
     });
-    const reroll=button('다시 뽑기 · 이번 스테이지 동안 '+s.perks.rerolls+'회',()=>{if(!early()) command({type:'reroll',offerId:offer.id});},'ag-secondary ag-reroll');
+    const reroll=button(offer.free ? COMBINE_TEXT.free : '다시 뽑기 · 이번 스테이지 동안 '+s.perks.rerolls+'회',()=>{if(!early()) command({type:'reroll',offerId:offer.id});},'ag-secondary ag-reroll');
     reroll.setAttribute('aria-keyshortcuts','R');
     reroll.append(el('kbd','','R'));
-    reroll.disabled=s.perks.rerolls<1;panel.append(cards,reroll);focus();
+    reroll.disabled=s.perks.rerolls<1 && !offer.free;panel.append(cards,reroll);focus();
   }
   let transitionClick=null;
   function startChapter(e) {
@@ -1096,7 +1096,7 @@ export function makeScreens(overlay, game, api) {
     if(screen==='perk') {
       const index=['Digit1','Digit2','Digit3'].indexOf(e.code),s=state();
       if(index>=0 && index<(s?.perks.offer?.cards.length||0)) {e.preventDefault();command({type:'pickPerk',offerId,index});return;}
-      if(e.code==='KeyR' && s.perks.rerolls>0) {e.preventDefault();command({type:'reroll',offerId});return;}
+      if(e.code==='KeyR' && (s.perks.rerolls>0 || s.perks.offer?.free)) {e.preventDefault();command({type:'reroll',offerId});return;}
     }
     // 초소 설명: H, P and Esc all close it; H also opens it from the pause menu.
     if(screen==='towers' && ['Escape','KeyP','KeyH'].includes(e.code)) {e.preventDefault();closeTowers();return;}

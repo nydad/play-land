@@ -154,8 +154,10 @@ export function towerHit(c, e, m, p) {
       }
     }
   }
-  if (k.venomZap && p.dtype === 'elec' && e.poison && !(c.tick < m.zapRest)) {
+  if (k.venomZap && p.dtype === 'elec' && !(c.tick < m.zapRest)) {
     const big = formOf(c, c.towerById.get(p.owner) ?? null, 'venomZap'), R = big || P.venomZap;
+    // (찌릿찌릿 번짐: a bolt stings by itself, and the next one pops what it left.)
+    if (!e.poison) { if (big && e.hp > 0) poison(c, e, 1, p.dmg * R.sting, R.max, 0, p.owner); return zapped(c, e, k, p); }
     m.zapRest = c.tick + ticks(R.rest);
     const rc = memory(c), pool = m.pool, power = pool.dps * pool.stacks * pool.t * of(R.of, k.venomZap), stacks = pool.stacks;
     const list = nearest(c, e.x, e.z, R.r, R.most, o => o !== e && o.hp > 0 && !(c.tick < c.mob.get(o).splashRest));
@@ -172,8 +174,9 @@ export function towerHit(c, e, m, p) {
     }
     cue(c, rc, 'venomZap', { x: e.x, z: e.z, r: R.r, towerId: p.owner, id: e.id, ids: ids(list), stacks, ...(big && { form: true }) });
   }
-  if (k.honeyFire && p.dtype === 'beam' && c.s.pools.length) lightHoney(c, e.x, e.z, 0);
+  zapped(c, e, k, p);
 }
+function zapped(c, e, k, p) { if (k.honeyFire && p.dtype === 'beam' && c.s.pools.length) lightHoney(c, e.x, e.z, 0); }
 // ---- a tower's attack is made (combat.towerPayload): 외딴 초소 ----
 export function lonerShot(c, t, p) {
   const rc = memory(c);

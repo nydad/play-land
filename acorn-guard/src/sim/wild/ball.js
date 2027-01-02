@@ -80,11 +80,10 @@ function roll(c, g) {
     c.emit('ballBounce', { id: row.id, x: row.x, z: row.z });
   }
   put(g, Math.max(0.5, to));
-  for (const e of c.grid.near(row.x, row.z, K.hit * row.r / R.r, [])) {
-    if (g.struck.size >= K.most) break;
-    if (e.hp <= 0 || e.flying || e.airborne || e.slick || g.struck.has(e.id) || (e.hidden && !e.dusty)) continue;
-    strike(c, g, e, K);
-  }
+  // (One after another, the nearest first: a packed crowd goes over like a drum roll and not like a light switch.)
+  const met = c.grid.near(row.x, row.z, K.hit * row.r / R.r, []).filter(e => e.hp > 0 && !e.flying && !e.airborne && !e.slick && !g.struck.has(e.id) && (!e.hidden || e.dusty));
+  met.sort((a, b) => dist2(a, row) - dist2(b, row) || a.id - b.id).length = Math.min(met.length, K.tick, K.most - g.struck.size);
+  for (const e of met) strike(c, g, e, K);
   // (So many bodies stop it: a plain kick gets stuck half way through the crowd, a great one goes out at its other end.)
   if (g.struck.size >= K.most) g.left = Math.min(g.left, R.stuck);
   if (g.left > 1e-6 && g.d > 0.5) return;
@@ -182,6 +181,8 @@ export const ball = {
     const { g, rank } = m.w, R = rule(c, 'ball');
     if (e.dusty || m.holdRun > c.tick || g.row.state === 'gone') return n;
     g.pace = n;
+    // (Somebody stands in their way: they all press up against him, sim/hands.js holdCap stops each of them.)
+    if (g.row.held) return n;
     if (e.trick === 'carry') return Math.max(0, Math.min(n * 2.5, (g.d + 0.85 * Math.cos((g.places.indexOf(e) + 0.5) / R.crew * Math.PI * 2) - e.d) / DT));
     if (e.d > g.d) return n;
     // (A ball on its way up the road pushes nobody forward: who is behind it stands and stares.)

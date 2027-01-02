@@ -18,8 +18,8 @@ function play(k, greedy) {
     return m.dist < 0.9 && m.at > b.d + 1.2 && m.at < b.d + 3.2 ? k.stay() : k.wait(k.at(r, Math.max(9, b.d + 2.5)));
   }
   // It lies, or wobbles on their shoulders: greedy waits for the wobble.
-  const hands = s.enemies.filter(e => e.hp > 0 && !e.stunned && !e.dusty && k.dist(e, b) < 2.4).length;
-  const waits = greedy && b.state !== 'wobble' && (hands >= 3 || b.lift > 0) && mem.wait < 60;
+  const hands = s.enemies.filter(e => e.hp > 0 && !e.dusty && k.dist(e, b) < 2.4).length;
+  const waits = greedy && b.state !== 'wobble' && (hands >= 5 || b.lift > 0) && mem.wait < 60;
   mem.wait = b.state === 'lying' ? (mem.wait ?? 0) + 1 : 0;
   if (greedy && b.state === 'lying') k.pot(30);
   const p = k.at(r, b.d + 2);

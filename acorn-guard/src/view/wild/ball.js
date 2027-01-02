@@ -4,7 +4,7 @@ import { BALL } from '../../data/v6/wild/ball.js';
 
 const TAU = Math.PI * 2, rand = Math.random, m = new Matrix4(), one = new Quaternion(), turn = new Quaternion(), axis = new Vector3(), at = new Vector3(), size = new Vector3();
 // step: how fast they march under it (radians a second; a whole step is a PI). ride: how high on their heads it lies. tries: so often the hint hangs over it.
-const LOOK = { step: 7.4, ride: 0.44, tries: 2, air: 0.5, ring: 3.3, tint: { pumpkin: [0xff9a2e, 0xfff1c4], snow: [0xffffff, 0xcfe2f4], melon: [0xff5d5d, 0x3f9b4a] } };
+const LOOK = { step: 7.4, ride: 0.44, tries: 2, caller: 1.5, air: 0.5, ring: 3.3, tint: { pumpkin: [0xff9a2e, 0xfff1c4], snow: [0xffffff, 0xcfe2f4], melon: [0xff5d5d, 0x3f9b4a] } };
 const near = (a, b, r) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 < r * r;
 
 // Whom it bowled over and how: id -> { t (s since), side, far, high, turns }. The pose below reads it, the layer keeps it.
@@ -37,7 +37,8 @@ export class BallFx {
       if (g) { g.squash = 1; this.toss(g, e.x - 1.9 * Math.sin(g.yaw), e.z - 1.9 * Math.cos(g.yaw), 1.3, 0.5); }
     } else if (e.type === 'ballKick') {
       this.kicked++;
-      K.say('ball', e.great ? T.great : T.kick, e.x, 3, e.z, { size: e.great ? 58 : 38, color: '#ffe066', life: e.great ? 0.95 : 0.6 });
+      // (Under the ball, toward the eye: the count of the fallen stands over it.)
+      K.say('ball', e.great ? T.great : T.kick, e.x, 0.3, e.z + 2.3, { size: e.great ? 58 : 38, color: '#ffe066', life: e.great ? 0.95 : 0.6 });
       K.feel.bump(e.great ? 0.85 : 0.45); K.feel.hitStop(e.great ? 0.09 : 0.04);
       K.fx.transient('flash', e.x, y + 1, e.z, e.great ? 2.8 : 1.7, 0xfff6d8, 0.14);
       K.fx.burst('star', e.x, y + 1, e.z, e.great ? 16 : 7, 0xffe27a, e.great ? 4 : 2.6, true); K.fx.burst('dust', e.x, y + 0.2, e.z, e.great ? 16 : 8, 0xe2cba0, 3, true);
@@ -56,9 +57,10 @@ export class BallFx {
       K.say('ball', T.ram, e.x, 3.2, e.z, { size: 30, color: '#ff8a5c', life: 1.7 });
       K.feel.bump(1); if (!K.calm) K.camera.kick(e.x, e.z, K.feel.shake);
       this.shatter(e, 7); K.fx.burst('plank', e.x, y + 1, e.z, 10, 0xa8703f, 3.6, true); K.fx.ring(e.x, e.z, 3.4, 0xff8a5c, 0.5);
-    } else if (e.type === 'ballRot' && g) this.bits.push({ name: 'ball_' + g.skin, x: e.x, y: y + g.r, z: e.z, vx: 2.6 * Math.cos(g.yaw) * g.side, vy: 0, vz: -2.6 * Math.sin(g.yaw) * g.side, g: 0, k: g.r, spin: 2, t: 0, life: 1.1, yaw: g.yaw });
+    } else if (e.type === 'ballRot' && g) this.bits.push(this.off(g));
     if (g && (e.type === 'ballBurst' || e.type === 'ballRam' || e.type === 'ballRot')) { g.left = 1.4; this.toss(g, e.x + 1.8 * Math.cos(g.yaw) * g.side, e.z - 1.8 * Math.sin(g.yaw) * g.side, 2, 0.6); }
   }
+  off(g) { return { name: 'ball_' + g.skin, x: g.x, y: this.kit.ground(g.x, g.z) + g.r, z: g.z, vx: 2.6 * Math.cos(g.yaw) * g.side, vy: 0, vz: -2.6 * Math.sin(g.yaw) * g.side, g: 0, k: g.r, spin: 2, t: 0, life: 1.1, yaw: g.yaw + Math.PI / 2 * g.side }; }
   // The caller goes through the air to (x, z), or on top of the ball (null), up m high, in `time` s.
   toss(g, x, z, up, time) { const c = g.caller; c.air = { fx: c.x, fy: c.y, fz: c.z, x, z, up, t: 0, time }; c.on = x === null; }
   shatter(e, n) {
@@ -71,7 +73,10 @@ export class BallFx {
     const K = this.kit, live = dt > 0;
     march = clock * LOOK.step;
     for (const b of rows) this.ball(b, s, dt, clock);
-    for (const [id, g] of this.seen) if (!rows.some(b => b.id === id)) { g.left = (g.left ?? 1.4) - dt; this.caller(g, null, dt, clock); if (g.left <= 0) { K.fx.burst('dust', g.caller.x, g.caller.y + 0.2, g.caller.z, 4, 0xe2cba0, 1.2); this.seen.delete(id); } }
+    for (const [id, g] of this.seen) if (!rows.some(b => b.id === id)) {
+      // (Its wave is over and nobody said anything: it rolls off into the grass by itself.)
+      if (g.left === undefined) { this.bits.push(this.off(g)); this.toss(g, g.x + 2.4 * Math.cos(g.yaw) * g.side, g.z - 2.4 * Math.sin(g.yaw) * g.side, 1.4, 0.5); }
+      g.left = (g.left ?? 1.4) - dt; this.caller(g, null, dt, clock); if (g.left <= 0) { K.fx.burst('dust', g.caller.x, g.caller.y + 0.2, g.caller.z, 4, 0xe2cba0, 1.2); this.seen.delete(id); } }
     if (live) this.bowl(rows, s, dt);
     for (let i = this.bits.length - 1; i >= 0; i--) {
       const o = this.bits[i], left = o.life - (o.t += dt);
@@ -87,7 +92,7 @@ export class BallFx {
     const K = this.kit, T = BALL.text, calm = K.feel.motion, ground = K.ground(b.x, b.z);
     let g = this.seen.get(b.id);
     if (!g) this.seen.set(b.id, g = { spin: new Quaternion(), rolled: b.rolled, y: b.r + LOOK.ride, vy: 0, squash: 0, side: b.id % 2 ? 1 : -1, caller: { x: b.x, y: ground + 2.4, z: b.z, yaw: b.yaw, on: true, air: null } });
-    g.yaw = b.yaw; g.skin = b.skin; g.r = b.r;
+    g.yaw = b.yaw; g.skin = b.skin; g.r = b.r; g.x = b.x; g.z = b.z; g.lay = b.state === 'lying' ? (g.lay ?? 0) + dt : 0;
     const up = b.state === 'carried' || b.state === 'wobble', tired = 1 - b.crew / b.of;
     // Up it is heaved (slowly); down it falls.
     const want = b.r + (up ? LOOK.ride : b.state === 'lying' ? 0.16 * b.lift : 0);
@@ -118,18 +123,18 @@ export class BallFx {
     m.setPosition(b.x, y, b.z);
     K.matrix('ball_' + b.skin, m);
     K.fx.mark(b.x, ground + 0.045, b.z, b.r * (1.18 - 0.3 * hop), 0x33213c, 0.5 - 0.3 * hop, 0);
-    this.ready(b, ground, clock);
+    this.ready(b, g, ground, clock);
     this.caller(g, { b, top: y + b.r * sy * 0.96, tilt }, dt, clock);
   }
   // Where a kick is waiting: a ring that closes in on the ball while they get under it, gold the moment it shakes.
-  ready(b, ground, clock) {
+  ready(b, g, ground, clock) {
     const K = this.kit, T = BALL.text, y = ground + 0.06, high = ground + b.r * 2;
     if (b.state === 'lying') {
       const r = b.r * (LOOK.ring - (LOOK.ring - 1.5) * b.lift);
       if (b.lift > 0.02) { K.fx.mark(b.x, y, b.z, r, 0xfff6cf, 0.35 + 0.5 * b.lift, 0.9); K.fx.mark(b.x, y, b.z, b.r * 1.5, 0xffe066, 0.55, 0.9); }
       else K.fx.mark(b.x, y, b.z, b.r * (1.5 + 0.08 * Math.sin(clock * 6)), 0xfff6cf, 0.65, 0.86);
       if (b.lift > 0.25) K.numbers.tag(T.heave, b.x, high + 0.75 + 0.06 * Math.sin(clock * 14), b.z, 20, '#fff6cf', 0.95);
-      else if (this.kicked < LOOK.tries) K.numbers.tag(T.hint, b.x, high + 0.75, b.z, 22, '#ffe066', 1);
+      else if (this.kicked < LOOK.tries && g.lay > 0.55) K.numbers.tag(T.hint, b.x, high + 0.75, b.z, 22, '#ffe066', 1);
     } else if (b.state === 'wobble') {
       const p = 1 + 0.07 * Math.sin(clock * 26);
       K.fx.mark(b.x, y, b.z, b.r * 1.62 * p, 0xffd23f, 0.95, 0.74); K.fx.glow(b.x, ground + b.r * 1.3, b.z, 2.3 * p, 0xffc94a, 0.5 * K.feel.flash);
@@ -185,7 +190,7 @@ export class BallFx {
       y = K.ground(c.x, c.z) + (runs ? 0.12 : 0.34) * hop; sy = 0.9 + 0.2 * hop; rz = 0.16 * Math.sin(clock * 15);
     }
     c.y = y; c.yaw = yaw;
-    K.prop('ball_caller', c.x, y, c.z, 1, sy, 1, yaw, rx, rz);
-    if (!c.on) K.fx.mark(c.x, K.ground(c.x, c.z) + 0.04, c.z, 0.3, 0x33213c, 0.4, 0);
+    K.prop('ball_caller', c.x, y, c.z, LOOK.caller, LOOK.caller * sy, LOOK.caller, yaw, rx, rz);
+    if (!c.on) K.fx.mark(c.x, K.ground(c.x, c.z) + 0.04, c.z, 0.42, 0x33213c, 0.4, 0);
   }
 }

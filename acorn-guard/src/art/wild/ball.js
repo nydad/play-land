@@ -48,7 +48,9 @@ function caller(p) {
     rod(head, D, [s * .08, .18, .02], [s * .2, .4, .08], .022, .018, 4); oval(head, D, s * .2, .41, .08, .04, .04, .04, 5, 4);
   }
   oval(head, '#4a1214', 0, -.08, .2, .055, .05, .03, 6, 4);
-  leaf(p, '#8fc04f', .36, .7, .1, .42, .15, -.35);
+  // (From above his cap is what is seen of him.)
+  oval(head, '#6fae3c', 0, .15, -.03, .3, .1, .28, 10, 5); leaf(head, '#9ad153', 0, .2, -.05, .5, .17, -.5); leaf(head, '#7fbf45', 0, .2, -.05, .5, .17, .6);
+  leaf(p, '#ffd95a', .38, .66, .12, .62, .2, -.3);
 }
 export const BALL_PROPS = {
   ball_pumpkin: pumpkin, ball_snow: snow, ball_melon: melon, ball_caller: caller,

@@ -9,11 +9,24 @@
 //             something at its next glance (whatever is near), at the same slow pace.
 // `trace(list, best)` hears every choice the careful one weighs ({ id, family | level | star, price, raw: the panel's damage a hundred acorns, plain: worth before the misjudgement }).
 // `block`: a player who knows the 길막 (docs/V6.md section 14) and wants it every time: plants himself before every horde he can reach in time, steps off at the last moment.
+// `wild`: what he does about the new things on the field (data/v6/wild, tools/wild/<thing>.mjs): 'plain' (the careful one's own way: their trigger, as soon as he can), 'greedy'
+// (waits for the better moment), 'none' (the careless one's: he never notices). Asked only while one of them is there, so a run without them plays as it did.
 // Limits (`plan`): families [id or 'id:A'], sites [id], maxTowers, once (one tower of each family). A family without a branch letter lets the player choose.
 import { navigator } from '../src/sim/bot-nav.js';
 import { routes, sampleRoute } from '../src/sim/world.js';
 import { HERO, HONEY, SKILL_CHAPTER } from '../src/data/constants.js';
 import { TOWERS } from '../src/data/towers.js';
+import { WILD } from '../src/data/v6/wild/index.js';
+import { kitFor } from './wild/kit.mjs';
+import { hand as ball } from './wild/ball.mjs';
+import { hand as plank } from './wild/plank.mjs';
+import { hand as spider } from './wild/spider.mjs';
+import { hand as fox } from './wild/fox.mjs';
+import { hand as tiger } from './wild/tiger.mjs';
+import { hand as tree } from './wild/tree.mjs';
+import { hand as ice } from './wild/ice.mjs';
+
+const HANDS = { ball, plank, spider, fox, tiger, tree, ice };
 
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const BESIDE = 1.55;
@@ -24,7 +37,7 @@ const REACH = [1.15, 1.3, 1.7, 1.5];
 const DUEL = new Set(['sling', 'mirror', 'shroom', 'trap', 'hive']);
 const beside = p => { const dx = p.padX - p.x, dz = p.padZ - p.z, d = Math.hypot(dx, dz); return { x: p.x + dx / d * BESIDE, z: p.z + dz / d * BESIDE, r: 0.18, key: p.id, direct: true }; };
 
-export function createPlayer(sim, { kind = 'careful', seed = 1, plan = {}, randomCards = false, hoard = false, trace = null, block = false } = {}) {
+export function createPlayer(sim, { kind = 'careful', seed = 1, plan = {}, randomCards = false, hoard = false, trace = null, block = false, wild = kind === 'careful' ? 'plain' : 'none' } = {}) {
   const s = sim.state, careful = kind === 'careful', nav = navigator(s, sim.map, sim), paths = routes(sim.map), plots = new Map(s.plots.map(p => [p.id, p]));
   let rng = (Math.imul(seed + 17, 2654435761) ^ (careful ? 0x51ab : 0x93c1)) >>> 0;
   const rnd = () => { rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0; return rng / 4294967296; };
@@ -196,6 +209,17 @@ export function createPlayer(sim, { kind = 'careful', seed = 1, plan = {}, rando
     blocking = { x: -dz / n, z: dx / n }; aside = 0.5; rest = 5.3; leaveAt = 0.06 + 0.1 * rnd(); goal = null;
     return true;
   }
+  // ---- the new things ----
+  // His thumb in steps of 0.1 s, as in tools/wild/run.mjs. Nobody leaves a leader at the door or a door full of teeth for a toy.
+  let kit = null, handT = 0, handOn = false;
+  function wildTick(dt) {
+    if ((handT -= dt) > 1e-9) return handOn;
+    handT = 0.1; handOn = false;
+    if (s.phase !== 'wave' || s.enemies.some(e => !e.flying && left(e) < (e.boss ? 14 : 1.5))) return false;
+    kit ??= kitFor(sim, WILD);
+    for (const key of Object.keys(s.wild)) if (s.wild[key].length && HANDS[key].play(kit, wild === 'greedy') !== false) { goal = null; replan = 0; return handOn = true; }
+    return false;
+  }
   // ---- where to stand ----
   function heap() {
     const piles = new Map();
@@ -262,6 +286,7 @@ export function createPlayer(sim, { kind = 'careful', seed = 1, plan = {}, rando
       act = null;
     }
     if (block && blockTick(dt)) return;
+    if (wild !== 'none' && s.wild && wildTick(dt)) return;
     const h = s.hero;
     if (!goal || far(h, goal) <= goal.r) { sim.setMove(0, 0); stuck = 0; return; }
     if (!anchor || far(h, anchor) > 0.35) { anchor = { x: h.x, z: h.z }; stuck = 0; } else stuck += dt;

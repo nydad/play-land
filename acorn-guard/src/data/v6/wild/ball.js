@@ -9,12 +9,13 @@ export const BALL = Object.freeze({
   drop: 8, more: 2, most: 14,     // places empty (or lying toppled) at one moment: it falls; `more` a time they have lifted it again, `most` at most
   // What a carrier takes of any hit, and what the crowd behind a carried ball takes of a shot from in front of it.
   under: 0.3, shield: 0.35,
+  // (hit: m it reaches, most: bodies in one roll, tick: bodies a tick, share: of their full health, down: s they lie)
   // Lying: `lift` ants on their feet within `hands` m get their hands under it for `wait` s, then it wobbles on their shoulders for `wobble` s (a kick in that
   // moment is the great one), then they carry it again. Nobody near for `rot` s: it rolls into the grass and is gone.
   lift: 5, hands: 2.4, wait: 2, wobble: 0.8, rot: 14,
   kick: { r: 1.45, v: 3 },        // he runs into it: nearer than r m, v m/s and more
-  roll: { v: 9, run: 18, hit: 1.25, most: 45, share: 0.75, elite: 0.3, boss: 0.03, down: 0.9 },
-  great: { v: 13, run: 30, hit: 1.5, most: 90, share: 1, elite: 0.45, boss: 0.06, down: 1.4 },
+  roll: { v: 9, run: 18, hit: 1.25, most: 45, tick: 3, share: 0.75, elite: 0.3, boss: 0.03, down: 0.9 },
+  great: { v: 13, run: 30, hit: 1.5, most: 90, tick: 6, share: 1, elite: 0.45, boss: 0.06, down: 1.4 },
   stuck: 0.8,                     // m it still rolls once it has hit as many as it can
   kicks: 3,                       // after so many it bursts where it stops
   back: { near: 4, run: 8 },      // kicked at his own door it bounces off it and comes back this far

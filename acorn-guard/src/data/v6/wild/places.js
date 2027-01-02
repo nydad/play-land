@@ -44,7 +44,7 @@ const winter = {
   // (Wave 2 shows the tree with a file of crows, wave 5 fills it with a mass.)
   3: { spots: [{ thing: 'tree', path: 'W', d: 23, waves: [2, 5] }], 3: row(['ball'], T.ball, 0.65, [ball('E', 14)]), 5: row(['tree'], T.tree, 0.65, [crows('W', 45, 15)]) },
   4: { 3: row(['spider'], T.again, 0.9, [thread('N', 11), ants('N', 110, 13)]) },
-  5: { 3: row(['ball', 'plank'], T.train, 0.6, [planks('S', 11), ball('S', 17, { share: 0.7 })]) },
+  5: { 3: row(['ball', 'plank'], T.train, 0.6, [planks('S', 11), ball('S', 17, { share: 0.5 })]) },
   6: { 3: row(['spider'], T.threads, 0.65, [thread('W', 10), ants('W', 75, 12), thread('N', 23), ants('N', 75, 25)]) },
   7: { 4: row(['tiger'], T.tiger, 0.65, [tiger('N', 11), ants('N', 110, 14)]) },
   8: { 3: row(['spider'], T.again, 0.7, [thread('E', 13), mice('E', 95, 15)]), 4: row(['ball'], T.balls, 0.65, [ball('E', 12, { share: 0.6 }), ball('S', 12.5, { share: 0.6 })]) },
@@ -52,13 +52,13 @@ const winter = {
   10: { 2: row(['fox'], T.fox, 0.55, [mimic('W', 8), ants('W', 80, 13)]) },
   11: { 4: row(['ball'], T.snow, 0.7, [snowball('S', 10, { share: 0.7 }), mice('N', 113, 17), ants('E', 113, 24)]) },
   // (From here on the waves of a shape change places with every visit: waves.js ORDER. A thing stands in the wave whose own mass it takes the place of.)
-  12: { spots: [{ thing: 'ice', path: 'W', d: 15.5, waves: [4] }], 2: row(['ball', 'plank'], T.both, 0.7, [snowball('E', 11, { share: 0.6 }), planks('S', 13, { share: 0.5 })]), 4: row(['ice'], T.ice, 0.75, [ants('W', 120, 13)]) },
+  12: { spots: [{ thing: 'ice', path: 'W', d: 15.5, waves: [4] }], 2: row(['ball', 'plank'], T.both, 0.7, [snowball('E', 11, { share: 0.6 }), planks('S', 13, { share: 0.9 })]), 4: row(['ice'], T.ice, 0.75, [ants('W', 120, 13)]) },
   13: { spots: [{ thing: 'ice', path: 'N', d: 20, waves: [3] }], 3: row(['ice', 'ball'], T.iceBall, 0.65, [snowball('N', 12)]) },
   14: { seat: { boar: 'tiger' }, 4: row(['fox', 'plank'], T.fox, 0.7, [mimic('S', 8), planks('S', 13)]) },
   15: { spots: [{ thing: 'tree', path: 'S', d: 8, waves: [3] }], 2: row(['plank'], T.plank, 0.7, [planks('S', 12), exam('hedgehog', 'E', 14)]), 3: row(['tiger', 'tree'], T.persimmon, 0.7, [tiger('S', 9), crows('S', 43, 12)]) },
   16: { 5: row(['spider', 'plank'], T.threads, 0.7, [thread('E', 9), planks('E', 11), ants('N', 120, 18), thread('W', 24), mice('W', 120, 26)]) },
   17: { spots: [{ thing: 'ice', path: 'E', d: 9, waves: [3] }], 2: row(['ball'], T.snow, 0.7, [snowball('N', 11), exam('snail', 'N', 16)]), 3: row(['ice', 'fox'], T.ice, 0.65, [mimic('N', 9), ants('E', 130, 14)]) },
-  18: { seat: { boar: 'tiger' }, 3: row(['ball', 'spider'], T.snow, 0.65, [thread('N', 11), snowball('N', 12)]), 5: row(['ball', 'plank'], T.train, 0.65, [planks('W', 11), snowball('W', 17, { share: 0.7 })]) },
+  18: { seat: { boar: 'tiger' }, 3: row(['ball', 'spider'], T.snow, 0.65, [thread('N', 11), snowball('N', 12)]), 5: row(['ball', 'plank'], T.train, 0.65, [planks('W', 11), snowball('W', 17, { share: 0.55 })]) },
   19: { spots: [{ thing: 'tree', path: 'W', d: 17, waves: [2] }], 2: row(['tree', 'fox'], T.fox, 0.7, [mimic('W', 8), crows('W', 43, 12)]), 5: row(['plank'], T.plank, 0.7, [planks('W', 12), exam('mole', 'N', 14)]) },
   20: { spots: [{ thing: 'ice', path: 'W', d: 15.5, waves: [3] }], 3: row(['ball', 'plank', 'spider', 'ice'], T.all, 0.7, [snowball('N', 10, { share: 0.6 }), planks('E', 17, { share: 0.5 }), thread('S', 22), ants('W', 120, 24)]), 5: row(['ball'], T.snow, 0.7, [snowball('S', 13), exam('snail', 'E', 11)]) },
 };
@@ -69,7 +69,7 @@ const spring = {
   4: { 3: row(['plank'], T.plank, 0.6, [planks('S', 12)]) },
   5: { 3: row(['spider'], T.thread, 0.5, [thread('S', 12), ants('S', 110, 13)]) },
   6: { 4: row(['tiger'], T.tiger, 0.75, [tiger('S', 11), ants('S', 100, 14)]) },
-  7: { 3: row(['ball', 'plank'], T.train2, 0.65, [planks('W', 11), melon('W', 17, { share: 0.7 })]) },
+  7: { 3: row(['ball', 'plank'], T.train2, 0.65, [planks('W', 11), melon('W', 17, { share: 0.55 })]) },
   8: { 3: row(['fox'], T.fox, 0.6, [mimic('E', 8), mice('E', 90, 13)]) },
   9: { seat: { boar: 'tiger' } },
   10: { 4: row(['ball'], T.balls2, 0.7, [melon('W', 10, { share: 0.6 }), melon('S', 11, { share: 0.6 }), ants('N', 109, 24)]) },
@@ -78,6 +78,6 @@ const spring = {
   13: { 4: row(['spider', 'ball'], T.melon, 0.65, [thread('E', 11), melon('E', 12)]) },
   14: { 2: row(['ball'], T.melon, 0.7, [melon('E', 14), exam('snail', 'E', 10)]), 3: row(['fox', 'plank'], T.fox, 0.7, [mimic('S', 8), planks('S', 13)]) },
   15: { 5: row(['ball', 'plank', 'spider'], T.all, 0.7, [melon('S', 10, { share: 0.6 }), planks('N', 17, { share: 0.5 }), thread('E', 22), ants('E', 128, 24)]) },
-  16: { 2: row(['tiger', 'fox'], T.tigerFox, 0.65, [mimic('E', 8), tiger('E', 10), mice('E', 119, 16)]), 5: row(['ball', 'plank'], T.both2, 0.7, [planks('W', 11, { share: 0.5 }), melon('N', 13, { share: 0.6 })]) },
+  16: { 2: row(['tiger', 'fox'], T.tigerFox, 0.65, [mimic('E', 8), tiger('E', 10), mice('E', 119, 16)]), 5: row(['ball', 'plank'], T.both2, 0.7, [planks('W', 11, { share: 0.9 }), melon('N', 13, { share: 0.6 })]) },
 };
 export const PLACES = { winter, spring };

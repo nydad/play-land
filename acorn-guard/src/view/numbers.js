@@ -378,14 +378,15 @@ export class Numbers {
     this.quads.put(mark.layout, mark.x, mark.y, STAR_SIZE / GLYPH.font, STAR_RGB[0], STAR_RGB[1], STAR_RGB[2], 1);
   }
   // 6.0.0 the sweep's count: shown while the crowd falls (view/crowd.js calls this at every change), then it lets go over SWEEP_LOOK.end s.
-  // blow: most of a big horde went at once (sim/combine.js 한 방 싹쓸이): its word.
-  sweepAt(count, tier, x, y, z, blow = false) {
+  // say: a word of its own over the count instead of the tier's (view/finale-fx.js).
+  sweepAt(count, tier, x, y, z, say = null) {
     const w = this.sweep;
-    if (!w.on || w.leaving !== undefined) { w.on = true; w.leaving = undefined; w.x = x; w.y = y; w.z = z; w.count = 0; w.tier = 0; w.blow = false; w.born = this.clock; w.ax = undefined; }
+    if (!w.on || w.leaving !== undefined) { w.on = true; w.leaving = undefined; w.x = x; w.y = y; w.z = z; w.count = 0; w.tier = 0; w.say = null; w.born = this.clock; w.ax = undefined; }
     w.x += (x - w.x) * 0.25; w.y += (y - w.y) * 0.25; w.z += (z - w.z) * 0.25;
-    if (count === w.count && tier === w.tier) return;
+    if (count === w.count && tier === w.tier && say === w.say) return;
+    w.say = say;
     if (tier > w.tier) w.raised = this.clock;
-    w.count = count; w.tier = tier; w.blow ||= blow; w.popped = this.clock; w.dirty = true;
+    w.count = count; w.tier = tier; w.popped = this.clock; w.dirty = true;
   }
   sweepEnd() {
     const w = this.sweep;
@@ -401,7 +402,7 @@ export class Numbers {
     const v = this.camera.project(w.x, w.y, w.z, this.screen);
     if (w.dirty || w.version !== this.atlas.version) {
       w.dirty = false; w.version = this.atlas.version;
-      w.text = '×' + w.count + '!'; w.word = w.blow ? SWEEP_LOOK.blow : SWEEP_LOOK.words[w.tier];
+      w.text = '×' + w.count + '!'; w.word = w.say ?? SWEEP_LOOK.words[w.tier];
       w.layout = this.atlas.layout(w.text); w.wordLayout = this.atlas.layout(w.word); w.rgb = rgbOf(SWEEP_LOOK.rgb[w.tier]);
       w.version = this.atlas.version;
     }

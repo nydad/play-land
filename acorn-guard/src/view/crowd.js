@@ -2,6 +2,7 @@ import { place } from './instances.js';
 import { CROWD_FX } from './crowd-look.js';
 import { DANGER, barnDanger, biteSize } from './danger.js';
 import { FEEL } from './feel.js';
+import { SWEEP_LOOK } from './numbers.js';
 
 // 6.0.0 대량 몬스터를 죽이는 재미 (the owner): what a mass looks like from the far end of its road to the last pop, in 4.0.0's own bright toy pieces:
 //   the burrow rumbles and smokes before it, the crowd walks in its own dust, the falls ripple out from the blast, one '×N!' counts them (view/numbers.js),
@@ -158,7 +159,7 @@ export class CrowdFx {
     for (let i = 0; i < 3; i++) fx.ring(e.x, e.z, 3 + 1.9 * i, i % 2 ? CREAM : GOLD, 0.5 + 0.16 * i, 0.8, y + 0.08 + 0.002 * i);
     fx.burst('confetti', e.x, y + 1.2, e.z, 20, 0xffc368, 3.4, true);
     fx.burst('star', e.x, y + 1, e.z, 14, 0xffe27a, 3.2, true);
-    this.numbers.sweepAt(e.killed, 3, e.x, y + 1.6, e.z, !!e.blow);
+    this.numbers.sweepAt(e.killed, 3, e.x, y + 1.6, e.z, e.blow ? SWEEP_LOOK.blow : null);
     this.word = Math.max(this.word, e.killed);
     this.peak = Math.max(1, this.peak); this.lastRise = this.t; this.spent = true; this.tier = 3;
     this.hitch(2, e);

@@ -198,6 +198,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
   let slots=[],portrait,details,stageTotals,runTotals,lanesLine,roleLine,starRow,preview,hint,compare,progress,branches,sellBtn,targetBtn,upgradeBtn;
   let buildRow=null,towerNodes=null;
   // 6.0.0 feel: in a fight the sheet of a new run is one slim row; `look` is the player's second look (the whole sheet), until he walks off.
+  const low568=globalThis.matchMedia?.('(max-height:600px) and (orientation:portrait)') ?? {matches:false};
   let slim=false,look=false,slimRow=null,slimArt,slimLevel,slimUp,slimAim,slimPicks,slimFace='',slimStamp='',downAt=0,movedAt=-1e9;
   root.addEventListener('pointerdown',()=>{downAt=performance.now();},true);
   root.addEventListener('click',e=>{
@@ -419,9 +420,11 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     if(sim.v6) {
       const fight=s.phase==='wave' || (s.phase==='countdown' && s.enemies.length>0), opened=plotId!==p.id, was=slim;
       if(opened) look=false;
-      slim=!look && (fight || (slim && !opened && s.phase==='countdown'));
+      // (On a screen too low for both, the whole sheet lifts the skills onto the buttons above them: it opens folded there at any time.)
+      const low=low568.matches;
+      slim=!look && (fight || low || (slim && !opened && s.phase==='countdown'));
       if(opened || slim!==was) movedAt=performance.now();
-      visible(moreBtn,(fight || look) && !(slim && nextMode==='tower'));
+      visible(moreBtn,(fight || low || look) && !(slim && nextMode==='tower'));
       label(moreBtn,look ? '접기' : '자세히');
     } else {slim=look=false;visible(moreBtn,false);}
     if(changed) {

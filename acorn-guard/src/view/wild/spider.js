@@ -2,6 +2,7 @@
 import { SPIDER } from '../../data/v6/wild/spider.js';
 import { Matrix4 } from 'three';
 import { between, place } from '../instances.js';
+import { ICE_POSES } from './ice.js';
 
 const body = new Matrix4(), leg = new Matrix4();
 const SIZE = 1.5, NODES = 9, GOLD = '#ffe066', CREAM = '#fff6cf', SILK = 0xfffdf4, TIGHT = 0xff9a7a;
@@ -19,6 +20,7 @@ export const SPIDER_POSES = {
   huddle(e, p, t, k) { p.yaw = e.id * 2.39996 + Math.PI; p.y += 0.3 * Math.abs(Math.sin(t * 8 + e.id * 1.7)) * k; },
   strung(e, p, t, k) { little(e, p); p.y += 0.16; p.rz = Math.PI / 2 + 0.5 * Math.sin(t * 13 + e.id * 1.9) * k; p.rx = 0.5 * Math.sin(t * 9 + e.id) * k; },
   fling(e, p, t, k) { little(e, p); p.rx = (t * 12 + e.id) % 6.283 * k; },
+  ...ICE_POSES,   // (view/wild/poses.js has no door of its own for the ice: the two live in one package)
 };
 export class SpiderFx {
   constructor(kit) { this.kit = kit; this.reset(); }

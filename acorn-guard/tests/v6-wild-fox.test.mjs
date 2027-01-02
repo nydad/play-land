@@ -56,15 +56,15 @@ test('6.0.0 흉내쟁이 여우: a tower it hits sneezes and stands still, and h
   assert.equal(t.stunned, 0);
 });
 
-test('6.0.0 흉내쟁이 여우: it throws at whatever is nearest: a crowd at its feet, one shot after another', () => {
+test('6.0.0 흉내쟁이 여우: a crowd that stands at its feet is what it throws at, one that walks by hardly ever', () => {
   const at = masked({ ants: 60 }), { sim, s, r, route } = at;
   const where = nearestOnRoute(route, r.x, r.z).at, shots = [];
   for (let i = 0; i < 5; i++) {
-    for (const e of s.enemies) if (e.type === 'ant') e.d = where - 0.4 + (e.id % 9) * 0.1;
+    for (const e of s.enemies) if (e.type === 'ant') { e.d = where - 0.4 + (e.id % 9) * 0.1; e.stunned = 3; }
     shots.push(...until(sim, R.every).filter(e => e.type === 'foxShot'));
   }
   const mine = shots.filter(e => !e.tower);
-  assert.ok(mine.length >= 2, 'at animals ' + mine.length);
+  assert.ok(mine.length >= 4, 'at animals ' + mine.length);
   assert.ok(mine.every(e => e.n >= 1 && e.n <= R.most));
   assert.ok(s.enemies.every(e => e.type !== 'mimicFox' || e.hp === e.maxHp || e.hp > 0));
 });

@@ -2,7 +2,7 @@
 // Row (s.wild.fox): { id, pathId, x, z, yaw (its road's heading there), side (1 or -1: on which side of it), state 'road'|'hop'|'fake'|'dizzy', t, left 1..0 (until it is bored),
 //   next (s to its next shot), aim { x, z } or null (whom it looks at), copy: { type, level, branch, stars, id } (the tower it copies), shots, hit (animals it has shot) }.
 // trick: 'hop', 'fake', 'dizzy', 'run', null.
-// Events: foxFake { id, x, z, copy, level }, foxShot { id, copy (the kind it copies), tower (true: at one of his), towerId, n (animals hit), x, z, fx, fz },
+// Events: foxFake { id, x, z, copy, level }, foxShot { id, copy (the kind it copies), tower (true: at one of his), towerId, also (the towers that caught the sneeze), n (animals hit), x, z, fx, fz },
 //   foxOut { id, why: 'pop' (he ran into it)|'hit' (a blow of the forest's)|'bored', x, z, hit, shots }.
 import { DT } from '../../data/constants.js';
 import { dist2, nearestOnRoute, position, sampleRoute } from '../world.js';
@@ -63,12 +63,13 @@ function out(c, e, m, why, R) {
 }
 // What rolls or flies into it knocks it over as well as he does: a ball, a spider on her rope's end.
 const rammed = (c, row) => c.s.wild.ball?.some(b => b.state === 'roll' && dist2(b, row) < 1.9 ** 2) || c.s.wild.spider?.some(q => q.state === 'sling' && (q.mx - row.x) ** 2 + (q.mz - row.z) ** 2 < 1.9 ** 2);
-// Whatever is nearest: a body (one at its feet counts as `lure` m nearer), or a tower of his that is awake.
+// Whatever is nearest: a body (one that stands still draws its eye, one that walks by hardly), or a tower of his that is awake.
+const stands = (c, o) => o.stunned > 0 || o.frozen > 0 || o.slow >= 0.4 || c.mob.get(o).held === 1;
 function aim(c, e, row, R) {
   let best = null, near = R.reach, tower = false;
   for (const o of c.grid.near(row.x, row.z, R.reach, [])) {
     if (o === e || o.hp <= 0 || o.flying || o.slick || (o.hidden && !o.dusty)) continue;
-    const q = Math.sqrt(dist2(o, row)) - R.lure;
+    const q = Math.sqrt(dist2(o, row)) + (stands(c, o) ? -R.stands : R.passes);
     if (q < near) { near = q; best = o; }
   }
   for (const t of c.s.towers) {
@@ -83,13 +84,16 @@ function shoot(c, e, row, R) {
   const { best, tower } = at;
   row.shots++;
   let n = 0;
-  if (tower) best.stunned = Math.max(best.stunned ?? 0, R.knock);
-  else {
+  const also = [];
+  if (tower) {
+    best.stunned = Math.max(best.stunned ?? 0, R.knock);
+    for (const t of c.s.towers) if (t !== best && !t.disabled && t.stunned < R.sneeze.time && dist2(t, best) <= R.sneeze.r ** 2) { t.stunned = R.sneeze.time; also.push(t.id); }
+  } else {
     const list = c.grid.near(best.x, best.z, R.splash, []).filter(o => o !== e && o.hp > 0 && !o.flying && !o.slick).sort((a, b) => dist2(a, best) - dist2(b, best) || a.id - b.id).slice(0, R.most);
     for (const o of list) { if (!o.boss) pays(c, c.mob.get(o), 1.5); blow(c, o, o.boss ? R.boss : isSmall(o) ? R.small : R.other, best.x, best.z); n++; }
     row.hit += n;
   }
-  c.emit('foxShot', { id: e.id, copy: row.copy.type, tower, ...(tower && { towerId: best.id }), n, x: best.x, z: best.z, fx: row.x, fz: row.z });
+  c.emit('foxShot', { id: e.id, copy: row.copy.type, tower, ...(tower && { towerId: best.id, also }), n, x: best.x, z: best.z, fx: row.x, fz: row.z });
 }
 
 export const fox = {

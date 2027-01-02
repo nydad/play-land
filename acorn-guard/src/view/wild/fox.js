@@ -5,7 +5,7 @@ import { FOX } from '../../data/v6/wild/fox.js';
 import { tierAt } from '../../data/abilities.js';
 import { awakenAt, v6Of } from '../../data/v6/index.js';
 
-const TAIL = 1.6, EARS = 1.55, FLIGHT = 0.2, FLAT = 0.24, NEAR = 4, ORANGE = 0xf58232, SMOKE = 0xfff1dc, GOLD = '#ffe066', CREAM = '#fff6cf';
+const TAIL = 1.6, EARS = 2, FLIGHT = 0.2, FLAT = 0.24, NEAR = 4, ORANGE = 0xf58232, SMOKE = 0xfff1dc, GOLD = '#ffe066', CREAM = '#fff6cf';
 // (view/village.js: a tower is drawn 1.2 times its model, and a head taller at each awakening.)
 const SIZE = 1.2, GROW = 0.13;
 const box = new Box3();
@@ -16,15 +16,15 @@ export const FOX_POSES = {
   run(e, p, t, k) { p.y += 0.16 * Math.abs(Math.sin(t * 14)) * k; p.rx = 0.16 * Math.sin(t * 14) * k; },
 };
 export class FoxFx {
-  constructor(kit) { this.kit = kit; this.fakes = new Map(); this.tufts = []; this.caught = new Map(); }
-  reset() { for (const f of this.fakes.values()) this.kit.batches.remove(f.rec); this.fakes.clear(); this.tufts.length = 0; this.caught.clear(); }
+  constructor(kit) { this.kit = kit; this.fakes = new Map(); this.tufts = []; this.caught = new Map(); this.later = []; }
+  reset() { for (const f of this.fakes.values()) this.kit.batches.remove(f.rec); this.fakes.clear(); this.tufts.length = this.later.length = 0; this.caught.clear(); }
   event(e, s, clock) {
     const T = FOX.text, K = this.kit, y = K.ground(e.x, e.z);
     if (e.type === 'foxFake') { K.fx.burst('smoke', e.x, y + 0.9, e.z, 14, SMOKE, 1.7); K.fx.ring(e.x, e.z, 1.8, SMOKE, 0.35); }
     else if (e.type === 'foxShot') {
       const f = this.fakes.get(e.id);
       if (f) f.fired = clock;
-      this.tufts.push({ ax: e.fx, ay: y + 1.9, az: e.fz, bx: e.x, by: y + (e.tower ? 1.9 : 0.4), bz: e.z, t: 0, tower: e.towerId, n: e.n });
+      this.tufts.push({ ax: e.fx, ay: y + 1.9, az: e.fz, bx: e.x, by: y + (e.tower ? 1.9 : 0.4), bz: e.z, t: 0, tower: e.towerId, also: e.also });
     } else if (e.type === 'foxOut') {
       const f = this.fakes.get(e.id);
       if (f) f.end = clock;
@@ -86,7 +86,16 @@ export class FoxFx {
       K.fx.burst('feather', q.bx, q.by + 0.2, q.bz, 6, ORANGE, 1.8);
       if (q.tower === undefined) { K.fx.ring(q.bx, q.bz, FOX.splash, 0xffe2a8, 0.3); continue; }
       this.caught.set(q.tower, 1);
-      K.say('sneeze' + q.tower, FOX.text.sneeze, q.bx, 3.1, q.bz, { size: 28, color: '#ffd9b0', life: 1 });
+      K.say('sneeze' + q.tower, FOX.text.sneeze, q.bx, 3.1, q.bz, { size: 30, color: '#ffd9b0', life: 1 });
+      q.also.forEach((id, i) => this.later.push({ id, t: 0.18 + 0.13 * i }));
+    }
+    // A sneeze is catching: one tower after the other.
+    for (let i = this.later.length - 1; i >= 0; i--) {
+      const q = this.later[i];
+      if ((q.t -= dt) > 0) continue;
+      this.later.splice(i, 1);
+      const w = s.towers.find(o => o.id === q.id);
+      if (w && w.stunned > 0) { K.say('sneeze' + q.id, FOX.text.sneeze, w.x, 3, w.z, { size: 22, color: '#ffd9b0', life: 0.8 }); K.fx.burst('feather', w.x, K.ground(w.x, w.z) + 2.2, w.z, 4, ORANGE, 1.6); }
     }
     // The tuft sits on a sneezing tower until it is awake again.
     for (const id of this.caught.keys()) {

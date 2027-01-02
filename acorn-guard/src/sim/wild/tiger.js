@@ -16,7 +16,7 @@ import { footprints, own, rows, rule } from './index.js';
 import { tigerRam } from './tree.js';
 
 // Its private record, m.w: off (it has left its road and stands at x, z, y up), yaw, rest, from (the metre it left the road at), at (its footprint's time), hit (whom this leap has met),
-// n, big, sx, sz (where it leapt from), ux, uz (which way), slid, lie, to (the metre it goes home to), run, fed (how often it has caught him), ate (the acorns in its mouth), gives (how
+// n, big, sx, sz (where it leapt from), ux, uz (which way), slid, lie, to (the metre it goes home to), run, fed (how often it has caught him), ate (the acorns in its mouth), full (they are there), looting (it runs for the barn once it is back on its road), gives (how
 // often in a row he has got away).
 const STEADY = new Set(['crouch', 'leap', 'slide', 'scared']);   // nothing stops it now: a quarter of its health breaks when it has come down (sim/stagger.js)
 const OPEN = new Set(['slide', 'lie']), DOWN = new Set(['slide', 'lie', 'sit']);   // its guard is down; it is off its feet
@@ -83,7 +83,7 @@ function small(c) {
 }
 function goHome(c, w, e, m, row, R) {
   // (With his acorns, or when he only runs away from it, it loses no road.)
-  const fed = row.state === 'sit', back = fed || w.gives ? 0 : R.back[Math.min(row.leaps, R.back.length - 1)], at = nearestOnRoute(m.route, e.x, e.z);
+  const fed = row.state === 'sit' && w.full, back = fed || w.gives ? 0 : R.back[Math.min(row.leaps, R.back.length - 1)], at = nearestOnRoute(m.route, e.x, e.z);
   const d = Math.min(w.from + (fed ? R.loot.ahead : R.ahead), Math.max(w.from - back, at.at, 0), Math.max(w.from, m.route.length - R.door)), p = sampleRoute(m.route, d, {});
   w.looting = fed;
   w.to = { x: p.x, z: p.z, d };
@@ -105,6 +105,7 @@ function onRoad(c, w, e, m, row, d) {
 // What it took from him falls out of its mouth.
 function spit(c, w, e, row) {
   row.loot = 0;
+  w.full = w.looting = false;
   if (!w.ate) return;
   c.s.money += w.ate;
   c.emit('tigerSpit', { id: e.id, amount: w.ate, x: e.x, z: e.z });
@@ -129,6 +130,7 @@ function land(c, w, e, m, row, R) {
     const amount = Math.round(c.s.money * R.toll[Math.min(w.fed++, R.toll.length - 1)]);
     c.s.money -= amount;
     w.ate += amount;
+    w.full = true;
     c.emit('tigerCaught', { id: e.id, amount, x: e.x, z: e.z });
   }
   go(row, e, 'slide');

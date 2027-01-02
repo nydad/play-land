@@ -1677,7 +1677,8 @@ export function createView(canvas, options = {}) {
     fx.runner(s.hero, village.hero.rig.root.position.y, s.fever.t > 0, Math.max(0, s.t - lastSimTime));
     lastSimTime = s.t;
     scenery.focus(scenery.uniforms.heroFocus, camera.camera, village.hero.rig.root.position, 0.85, realDt);
-    const boss = s.bosses[0], root = boss && enemies.bosses.get(boss.id)?.rig.root;
+    // (wild: a tiger that hunts him is the one to see, whoever else leads the wave.)
+    const hunter = s.wild?.tiger?.find(r => r.state !== 'road'), boss = hunter && s.bosses.find(b => b.id === hunter.id) || s.bosses[0], root = boss && enemies.bosses.get(boss.id)?.rig.root;
     if (lookAt && !(camera.bossTime > 0 && camera.bossX === lookAt.x && camera.bossZ === lookAt.z)) lookAt = null;
     // 6.0.0 문 앞: whoever gnaws at the door stands behind the barn's roof on most roads, and it is the tensest moment there is: the roof gives way to them.
     const gnawAt = s.run?.v6 ? hands.gnawAt : null, bossAt = !gnawAt && root?.visible && root.position;

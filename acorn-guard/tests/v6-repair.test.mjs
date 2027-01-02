@@ -30,8 +30,8 @@ test('6.0.0 a star\'s button tells the truth: the percent is the damage the star
       assert.ok(info.starCost > last, `${family} ★${info.starLevel + 1}: ${info.starCost} after ${last}`); last = info.starCost;
       assert.deepEqual(star(sim, t, big ? 'B' : null), { ok: true });
       const roll = t.starUps.at(-1), after = sim.towerInfo(t.id), grown = after.dps / before;
-      // (A wider shell scatters its shards wider: the panel's number is for ONE body, and there it gains a little less.)
-      if (Number.isFinite(grown)) assert.ok(grown > info.starGain - (roll.result === 'blastRadius' ? 0.1 : 0.011) && (big || !['range', 'refund'].includes(roll.result) || grown < info.starGain + 0.011), `${family} ★${after.starLevel}: says ${info.starGain}, gives ${grown}`);
+      // (An awakening star brings its awakening on top, which the button names. A wider shell scatters its shards wider: the panel's number is for ONE body, and there it gains a little less.)
+      if (Number.isFinite(grown)) assert.ok(grown > info.starGain - (roll.result === 'blastRadius' ? 0.1 : 0.011) && (big || V6.awaken.at.includes(after.starLevel) || !['range', 'refund'].includes(roll.result) || grown < info.starGain + 0.011), `${family} ★${after.starLevel}: says ${info.starGain}, gives ${grown}`);
       const n = after.starLevel; assert.ok(Math.abs(info.starGain - (n >= lateStars.from ? L : R)) < 0.011, `${family} ★${n} ${info.starGain}`);
     }
   }

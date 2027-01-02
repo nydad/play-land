@@ -2,7 +2,7 @@
 // repeats), so the forecast, the minimap, the wave plan and the live wave all read the same numbers.
 export const THREAT = {
   winter: { count: [1, 1, 1, 0.64, 0.95, 1], hp: [2.53, 1.78, 3.7, 4.7, 3.95], speed: [1], bossHp: [0.6, 0.33, 0.41, 2.4, 0.15], visitHp: [0.5, 0.3, 0.22, 0.16, 0.3] },
-  spring: { count: [1, 1, 0.81, 0.75, 0.85, 1], hp: [2.73, 1.6, 2.15, 3.1, 2.7], speed: [1], bossHp: [0.68, 0.3, 0.58, 0.64, 1.15] },
+  spring: { count: [1, 1, 0.81, 0.75, 0.85, 1], hp: [2.73, 1.6, 2.06, 3.1, 2.55], speed: [1], bossHp: [0.65, 0.27, 0.56, 0.64, 1.1] },
   // The same by the wave's place in its stage (1..6): { count:[6], hp:[6], pace:[6] }, or null. Ordinary animals only (never a leader, a crowned pack or a horde).
   ramp: { winter: { count: [1, 1, 1, 1, 1, 1], hp: [1, 1.2, 1.45, 1.5, 1.6, 1.15], pace: [1, 1, 1, 1, 1, 1] }, spring: { count: [1, 1, 1, 1, 1, 1], hp: [1, 1.2, 1.35, 1.4, 1.5, 1.15], pace: [1, 1, 1, 1, 1, 1] } },
   // visitHp: a leader that visits mid-stage (absent: bossHp). A leader at the door bites base × (min + (max − min) × (health left / full health) ^ power),
@@ -24,7 +24,7 @@ export const THREAT = {
   rout: 2.2,
   // What one ordinary animal's bite is worth here (stage 1 first, the last entry repeats): a leak should be felt often and cost little, so a wave half won is a
   // scratch and not the end, and the health above can be high enough that a careful board is never quite safe.
-  bite: { winter: [0.9, 0.55, 0.65, 0.4, 0.43, 1], spring: [0.9, 0.6, 0.68, 0.43, 0.45, 1] },
+  bite: { winter: [0.9, 0.55, 0.65, 0.4, 0.43, 1], spring: [0.9, 0.6, 0.62, 0.42, 0.4, 1] },
   bossBite: { min: 0.15, max: 1.7, power: 1.5, bear: 65 },
 };
 // Stages 6 and later (1부 6-20, 2부 6-16), laid over the lists above from stage 6 on. They climb inside an act and drop a little where the next one opens, as

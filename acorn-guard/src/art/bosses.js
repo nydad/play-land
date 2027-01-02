@@ -3,6 +3,7 @@ import { PAL as P } from './palette.js';
 import { group,joint,oval,rod,cyl,profile,hoop,eyes,sweep,sides,TAU,bake,MAT } from './geo.js';
 import { ear,stamp,cutout,crown,sack,acorn } from './details.js';
 import { crowWing,horn } from './enemies.js';
+import { tiger } from './wild/index.js';
 
 function legs(body,parts,x,y,zs,r,c,paw) {
   zs.forEach((z,index)=>{
@@ -431,7 +432,8 @@ function stag(body,parts) {
   sweep(body,pale,[[0,1.46,-.92,.08,.06],[0,1.36,-1.06,.05,.04]],6);
   parts.head=head;
 }
-const builders={boar,moleking,crowking,kingbeetle,bear,antking,frostfox,owl,hedgeking,eagle,otterking,mantis,stag};
+const builders={boar,moleking,crowking,kingbeetle,bear,antking,frostfox,owl,hedgeking,eagle,otterking,mantis,stag,
+  tiger:(body,parts)=>tiger(body,parts,{legs,jaw})};   // (its file takes the shared helpers: art/wild/tiger.js)
 function buildBoss(type) {
   if (!Object.hasOwn(builders,type)) throw new RangeError('Unknown boss '+type);
   const root=group(),body=joint(root,'body'),parts={body};
@@ -473,14 +475,14 @@ export function makeBoss(type) {
     clock=t??clock+dt;
     slamTime=ability==='slam'?slamTime+dt:0;
     // 4.0.0 the 큰뿔 사슴 runs its charge in the charge pose, head and antlers low from the warning ('horns'), and lies on its side when put down.
-    const charge=ability==='charge'||ability==='horns', dig=ability==='burrow'||ability==='dig', down=type==='stag' && ability==='down';
+    const charge=ability==='charge'||ability==='horns'||(type==='tiger' && (ability==='sniff'||ability==='home'||ability==='leap')), dig=ability==='burrow'||ability==='dig', down=type==='stag' && ability==='down', flat=type==='tiger' && (ability==='lie'||ability==='slide');
     const rear=ability==='roar' || REAR.has(ability) || (ability==='summon' && (type==='antking' || type==='owl'));
     // 3.9.0 the 꽃사마귀 여왕 crouches as the fox does while its petals show where it will land.
-    const curl=type==='hedgeking' && ability==='curl', crouch=(type==='frostfox' && ability==='crouch') || (type==='mantis' && ability==='petals'), hunt=type==='owl' && ability==='hunt';
+    const curl=type==='hedgeking' && ability==='curl', crouch=(type==='frostfox' && ability==='crouch') || (type==='mantis' && ability==='petals') || (type==='tiger' && ability==='crouch'), hunt=type==='owl' && ability==='hunt';
     curlK+=((curl?1:0)-curlK)*Math.min(1,dt*9);
     crouchK+=((crouch?1:0)-crouchK)*Math.min(1,dt*12);
     const sit=type==='bear' && hpFrac<=0, sitUp=type==='otterking' && ability==='sit';
-    const intensity=sit||down?0:Math.min(1,Math.max(speed*.8,charge||curl?1:0));
+    const intensity=sit||down||flat?0:Math.min(1,Math.max(speed*.8,charge||curl?1:0));
     phase+=dt*(charge?18:curl?16:6+intensity*2);
     const stride=Math.sin(phase)*intensity;
     const idle=Math.sin(clock*2.6);
@@ -534,6 +536,8 @@ export function makeBoss(type) {
       for(const arm of [parts.armR,parts.armL]) if(arm) arm.rotation.x+=(-.3-arm.rotation.x)*k;
       for(const [wing,s] of [[parts.wingL,1],[parts.wingR,-1]]) if(wing) wing.rotation.z+=(-s*.42-wing.rotation.z)*k;
     }
+    // 6.0.0 호랑이 (art/wild/tiger.js): after a leap it lies on its chin, legs out to all four sides.
+    if(flat){ body.position.y=-.62; body.rotation.x=.06; parts.head.rotation.x=-.12; legs.forEach((leg,i)=>{ leg.rotation.x=i<2?-1.35:1.35; }); }
     parts.head.rotation.z=headRoll+(daze>0?.3*Math.sin(clock*4.6-.7)*daze:0);
   }};
 }

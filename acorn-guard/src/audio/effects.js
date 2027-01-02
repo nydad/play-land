@@ -1,7 +1,8 @@
 import { clamp, hz } from './synth.js';
+import { WILD_EFFECTS } from './wild/index.js';
 
 // Root note (midi) of each leader's entrance sting; a leader with no entry (a new one) takes 51.
-const STING_ROOT = { boar: 46, moleking: 47, crowking: 52, kingbeetle: 45, bear: 43, antking: 48, frostfox: 55, owl: 53, hedgeking: 49 };
+const STING_ROOT = { boar: 46, moleking: 47, crowking: 52, kingbeetle: 45, bear: 43, antking: 48, frostfox: 55, owl: 53, hedgeking: 49, tiger: 41 };
 function tune(s, notes, step, { at = 0, gain = 0.10, dur = 0.26, wave = 'triangle' } = {}) {
   notes.forEach((m, i) => {
     if (m != null) s.tone(hz(m), dur, gain, { at: at + i * step, wave, lp: 2100 });
@@ -596,4 +597,6 @@ export const effects = {
   transform(s) { wing(s); tune(s, [74, 78], 0.078, { gain: 0.064 }); },
   steal: s => tune(s, [78, 72], 0.05, { dur: 0.11, gain: 0.064 }),
   seeds: s => { knock(s, 0, 0.04); knock(s, 0.047, 0.029); },
+  // wild: the new things (audio/wild).
+  ...WILD_EFFECTS,
 };

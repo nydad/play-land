@@ -29,6 +29,7 @@ import { staggers } from './stagger.js';
 import { events } from './events.js';
 // hands
 import { holdState, potAim, potTick } from './hands.js';
+import { wildTick } from './wild/index.js';
 // combine
 import { formHint, formInfo } from './combine.js';
 // feel
@@ -157,6 +158,7 @@ function tick(c) {
   const needsSweep=moveEnemies(c);
   // 3.6.0 겨울 황금 두꺼비: the hero catches a slick toad he reaches (paid in deaths below).
   catchToads(c);
+  if (c.v6) wildTick(c);   // wild
   // 3.8.0 봄숲 아기 다람쥐: the hero who reaches a waiting squirrel brings it home (sim/events.js).
   events(c);
   logs(c); abilities(c);

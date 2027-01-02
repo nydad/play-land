@@ -34,6 +34,7 @@ import {BARS} from '../data/bars.js';
 import {slotOnStage} from '../data/spring/layout.js';
 import {leavesGear} from '../data/bars.js';
 import {v6Of,waveTipOf} from '../data/v6/index.js';
+import {hordeName,wildSays} from './wild.js';
 import {HORDE_TEXT,LEADER6} from '../data/text.js';
 // dust
 import {DUST_TEXT} from '../data/text.js';
@@ -674,6 +675,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const feverStarts=feverCues(events,live);
     const ending=events.some(e=>e.type==='chapterClear' || e.type==='victory');
     let strongestBite=null,feverSeen=false;
+    if(six) for(const e of events) wildSays(e,live,{enqueue,haptic,told:key=>told(surprisesSaid,key)});// wild
     for(const e of events) switch(e.type) {
       case 'reset':
         strongestBite=null;reset(live,e.reason);
@@ -958,9 +960,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         const pair=(live.hordes ?? []).filter(h=>h.wave===e.wave && h.enemy===e.enemy && (h.state==='waiting' || h.state==='warned') && Math.abs(h.in-e.in)<=2);
         if(pair.some(h=>h.id!==e.id && h.in<e.in)) break;
         const both=pair.length>1,where=both ? roadNames(pair.map(h=>h.pathId))+' 길' : road(e.pathId).name,count=both ? pair.reduce((n,h)=>n+h.count,0) : e.count;
-        const [title,desc]=HORDE_TEXT.warn(where,nameOf(e.enemy),count,Math.max(1,Math.round(e.in)));
+        const [plain,desc]=HORDE_TEXT.warn(where,nameOf(e.enemy),count,Math.max(1,Math.round(e.in))),title=hordeName(e) ? hordeName(e)+'!' : plain;
         // dust: the first ball of a run says its rule in the second line's place.
-        const ball=v6Of(live)?.dust && DUST_TEXT.runs(e.enemy) && told(surprisesSaid,'dust');
+        const ball=!hordeName(e) && v6Of(live)?.dust && DUST_TEXT.runs(e.enemy) && told(surprisesSaid,'dust');
         enqueue(title,ball ? DUST_TEXT.first : desc,e.enemy,'ambush',{duration:ball ? 4000 : 3200,ttl:3000});haptic(60);break;
       }
       case 'rout':if(e.n>=8 && told(surprisesSaid,'rout')) enqueue(LEADER6.rout[0],LEADER6.rout[1],e.enemy,'boss',{duration:2600,ttl:2500});break;

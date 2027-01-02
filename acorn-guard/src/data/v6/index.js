@@ -15,6 +15,8 @@ import { HANDS } from './hands.js';
 import { COMBINE } from './combine.js';
 // feel
 import { FEEL6 } from './feel.js';
+// wild
+import { WILD, wildOn } from './wild/index.js';
 import { ENEMIES } from '../enemies.js';
 import { levelCost, towerRoles } from '../towers.js';
 import { AWAKEN_AT } from '../abilities.js';
@@ -30,6 +32,8 @@ export const V6 = Object.freeze({ curve: CURVE, threat: THREAT, horde: HORDE, ov
   combine: COMBINE,
   // feel
   feel: FEEL6,
+  // wild
+  wild: WILD,
 });
 export const v6Of = s => s?.run?.v6 === true && s.mode === 'story' ? V6 : null;
 // A stage's entry of a per-stage list (stage 1 first, the last entry repeats).
@@ -54,12 +58,22 @@ const scaled = (list, by) => by.every(k => k === 1) ? list : list.map((v, i) => 
 function tuningOf(base, v6, campaign) {
   const t = v6.threat[campaign], next = { countMul: scaled(base.countMul, t.count), chapterHpMul: scaled(base.chapterHpMul, t.hp), speedMul: scaled(base.speedMul, t.speed),
     bossHpMul: scaled(base.bossHpMul, t.bossHp), returnBossHp: scaled(base.returnBossHp, t.visitHp ?? t.bossHp), coinMul: scaled(base.coinMul, v6.curve.coin[campaign]) };
+  for (const [stage, seat] of Object.entries(seatsOf(v6, campaign))) for (const key of ['finaleHpByBoss', 'finaleBossSpeed']) {
+    const row = base[key]?.[stage] ?? {}, moved = { ...row };
+    // (The seat keeps its weight: the same health whoever sits in it, a pace of the species' own.)
+    for (const [was, now] of Object.entries(seat)) { delete moved[was]; moved[now] = key === 'finaleHpByBoss' ? (row[was] ?? 1) * ENEMIES[was].hp / ENEMIES[now].hp : row[was] ?? 1; }
+    next[key] = { ...(next[key] ?? base[key]), [stage]: moved };
+  }
   return Object.keys(next).every(key => next[key] === base[key]) ? base : { ...base, ...next };
 }
+// wild: the leaders' seats a stage gives to another (data/v6/wild/places.js `seat`, { boar: 'tiger' }): { stage: seat }, only those whose new leader is on.
+const seatsOf = (v6, campaign) => Object.fromEntries(Object.entries(v6.wild?.places?.[campaign] ?? {})
+  .filter(([, row]) => row.seat && Object.values(row.seat).every(id => wildOn(v6, ENEMIES[id].wild))).map(([stage, row]) => [stage, row.seat]));
 function chaptersOf(base, v6, campaign) {
-  const gift = v6.curve.gift[campaign], start = v6.curve.startMoney[campaign];
-  if (start === 1 && gift.every(k => k === 1)) return base;
-  return base.map((ch, i) => ({ ...ch, ...(ch.gift && { gift: Math.round(ch.gift * atStage(gift, i + 1)) }), ...(ch.startMoney && { startMoney: Math.round(ch.startMoney * start) }) }));
+  const gift = v6.curve.gift[campaign], start = v6.curve.startMoney[campaign], seats = seatsOf(v6, campaign);
+  if (start === 1 && gift.every(k => k === 1) && !Object.keys(seats).length) return base;
+  const sits = (id, i) => seats[i + 1]?.[id] ?? id;
+  return base.map((ch, i) => ({ ...ch, ...(seats[i + 1] && { boss: sits(ch.boss, i), bosses: ch.bosses.map(id => sits(id, i)) }), ...(ch.gift && { gift: Math.round(ch.gift * atStage(gift, i + 1)) }), ...(ch.startMoney && { startMoney: Math.round(ch.startMoney * start) }) }));
 }
 // An ordinary group takes the wave's multipliers; a leader, a crowned pack, a guard and a horde keep their own numbers.
 const ordinary = g => !ENEMIES[g.enemy]?.boss && !g.pack && !g.guard && !g.horde;
@@ -73,19 +87,32 @@ function waveOf(wave, over, ramp, local) {
   const lane = g => over?.split?.[g.enemy] && ordinary(g) && !g.escort ? { ...g, path: over.split[g.enemy], twin: true } : g;
   const groups = (plain ? base : base.map(g => !ordinary(g) ? g : { ...g, ...(count !== 1 && { count: Math.max(1, Math.round(g.count * count)) }),
     ...(hpOf(g) !== 1 && { hpScale: (g.hpScale ?? 1) * hpOf(g) }), ...(pace !== 1 && { pace: (g.pace ?? 1) * pace }) })).map(lane).concat(over?.add ?? []);
-  return { ...wave, groups, ...(over?.tip !== undefined && { tip: over.tip }), ...(over?.crunch !== undefined && { crunch: over.crunch }) };
+  return { ...wave, groups, ...(over?.tip !== undefined && { tip: over.tip }), ...(over?.crunch !== undefined && { crunch: over.crunch }), ...(over?.pin && { pin: true }) };
+}
+// wild: a place of a new thing (data/v6/wild/places.js) lays its fields over the wave's own overlay, once everything it needs is on. Nothing on: the overlay itself.
+export function overlayOf(v6, campaign) {
+  const over = v6.overlay[campaign], places = v6.wild?.places?.[campaign] ?? {};
+  let next = over;
+  for (const [stage, list] of Object.entries(places)) for (const [wave, { needs = [], ...row }] of Object.entries(list)) {
+    if (wave === 'spots' || wave === 'seat' || !needs.every(key => wildOn(v6, key))) continue;
+    if (next === over) next = { ...over };
+    next[stage] = { ...next[stage], [wave]: { ...next[stage]?.[wave], ...row } };
+  }
+  return next;
 }
 function wavesOf(base, v6, campaign) {
-  const over = v6.overlay[campaign], ramp = v6.threat.ramp[campaign];
-  if (!ramp && !Object.keys(over).length) return base;
-  return base.map((stage, i) => stage.map((wave, local) => waveOf(wave, over[i + 1]?.[local + 1], ramp, local)));
+  const over = overlayOf(v6, campaign), ramp = v6.threat.ramp[campaign], seats = seatsOf(v6, campaign);
+  if (!ramp && !Object.keys(over).length && !Object.keys(seats).length) return base;
+  const sit = (wave, seat) => seat && wave.groups.some(g => seat[g.enemy]) ? { ...wave, groups: wave.groups.map(g => seat[g.enemy] ? { ...g, enemy: seat[g.enemy] } : g) } : wave;
+  return base.map((stage, i) => stage.map((wave, local) => sit(waveOf(wave, over[i + 1]?.[local + 1], ramp, local), seats[i + 1])));
 }
 // The data a flagged run plays (createSim lays a test's injected `data` over it). Made once per rule set and campaign: waves are known by identity.
 const made = new WeakMap();
+const overs = new WeakMap(), laid = (v6, campaign) => { let row = overs.get(v6); if (!row) overs.set(v6, row = {}); return row[campaign] ??= overlayOf(v6, campaign); };
 // The campaign tables a run really plays, for the screens that read a stage's rows outside the sim (the briefing, the lessons): `base` itself on an old run.
 export const tablesFor = (s, base) => { const v6 = v6Of(s); return v6 ? { ...base, ...tablesOf(v6, s.run.campaign === 'spring' ? 'spring' : 'winter', base) } : base; };
 // The line the new rules give the wave (1..) of a stage, '' when they leave 4.0.0's own.
-export const waveTipOf = (s, stage, wave) => v6Of(s)?.overlay[s.run.campaign === 'spring' ? 'spring' : 'winter'][stage]?.[wave]?.tip ?? '';
+export const waveTipOf = (s, stage, wave) => { const v6 = v6Of(s); return v6 ? laid(v6, s.run.campaign === 'spring' ? 'spring' : 'winter')[stage]?.[wave]?.tip ?? '' : ''; };
 export function tablesOf(v6, campaign, base) {
   let rows = made.get(v6);
   if (!rows) made.set(v6, rows = {});

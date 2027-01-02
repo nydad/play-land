@@ -29,6 +29,7 @@ import { escorts, hordesStart, hordesReset, hordesTick, hordeSpawned } from './h
 import { dustSchedule, dustReset } from './dust.js';
 import { handsReset } from './hands.js';
 import { combineReset } from './combine.js';
+import { wildReset, wildStart } from './wild/index.js';
 import { callPrize, clearWaits, feelReset, leaderEnd, retryWaits } from './feel.js';
 
 const POOL=['mouse','weasel','ant','snail','raccoon','mole','crow','caterpillar','beetle','hedgehog','ladybug','glider'];
@@ -163,7 +164,7 @@ export function surgeLane(c,index,groups,seed=c.s.run.seed) {
 const surgeFodder=g=>!g.elite && FODDER.includes(g.enemy);
 // Expanded spawn count of a group (bosses and crowned packs keep their authored count). `lane` is the surge lane.
 export function groupCount(c,g,mod,chapter=c.s.chapter,lane=null) {
-  if (ENEMIES[g.enemy].boss || g.pack || g.guard || g.horde) return g.count;
+  if (ENEMIES[g.enemy].boss || g.pack || g.guard || g.horde || g.solo) return g.count;
   let mul=mod==='swarm'?1.5:1;
   if (mod==='surge' && lane && (c.s?.mode==='endless' || surgeFodder(g)) && !c.paths.get(g.path)?.air) mul=g.path===lane?WAVE.surgeMul:WAVE.surgeRest;
   return Math.max(1,Math.round(g.count*c.data.TUNING.countMul[chapter-1]*mul));
@@ -258,7 +259,7 @@ export function preview(c) {
     if (!row.enemies.includes(g.enemy)) row.enemies.push(g.enemy);
     if (c.v6) row.count+=groupCount(c,g,w.nextMod,c.s.chapter,w.nextSurge);
     // 6.0.0: a mass that comes down this road (`horde` {enemy, count, at}), and a road of a two-threat wave (`twin`).
-    if (g.horde) (row.hordes??=[]).push({enemy:g.enemy,count:g.count,at:g.delay});
+    if (g.horde) (row.hordes??=[]).push({enemy:g.enemy,count:g.count,at:g.delay,...(g.trick && {trick:g.trick,...(g.skin && {skin:g.skin})})});
     if (g.twin) row.twin=true;
     // 3.3.0 손님: the squad's species and how many of them come down this road, set only on the road that has them. 3.5.0 오소리: and where a
     // badger squad will dig (guests.digSpot {d,x,z}, on the board of the wave: the 삽 pin of the field, the minimap and the forecast).
@@ -316,7 +317,7 @@ export function nextChapter(c) {
 }
 // 6.0.0 what the four features of docs/V6.md section 12 keep for a wave: gone at a restore, a stage's start and a wave that starts on an empty field (a wave
 // called early joins the one that runs, and its crowds, its hold and its gift go on).
-export function featuresReset(c) { dustReset(c); handsReset(c); combineReset(c); feelReset(c); }
+export function featuresReset(c) { dustReset(c); handsReset(c); combineReset(c); feelReset(c); wildReset(c); }
 export function resetBurrows(c) {
   const s=c.s, bosses=s.mode==='story' ? c.data.WAVES[s.chapter-1].at(-1).groups.filter(g=>ENEMIES[g.enemy].boss) : [];
   c.reservedBosses=bosses.length>1 ? bosses.reduce((sum,g)=>sum+g.count,0) : 0;
@@ -515,7 +516,7 @@ export function startWave(c,called,intro=false) {
   // 3.9.0 봄숲: 2부 grows its burrows by opening slot (the wave data's), so the twin lanes are the dealt heads of the grown slots.
   else if (c.rules?.deal) { const heads=springBoard(c,s.chapter).heads; for (const slot in heads) if (grownAt(slot,s.chapter)) lanes.set(heads[slot],-BURROW_GROWTH.laneOffset); }
   else for (const path of c.mouthIds) if (grownAt(path,s.chapter)) lanes.set(path,-BURROW_GROWTH.laneOffset);
-  c.schedules.set(row,{mouths,ticks:0,leaders,lanes,collectAfter:wave.collectAfter,...(ambush && {ambush}),...(c.v6 && {groups})}); hordesStart(c,index,groups); w.running.push(row); c.waveById.set(index,row);
+  c.schedules.set(row,{mouths,ticks:0,leaders,lanes,collectAfter:wave.collectAfter,...(ambush && {ambush}),...(c.v6 && {groups})}); hordesStart(c,index,groups); if (c.v6) wildStart(c,index,local); w.running.push(row); c.waveById.set(index,row);
   c.currentChampions=plan;
   w.latest=index; w.latestIndex=local; w.mod=mod; w.surge=lane; w.hpMul=waveHp(c,index)*adapt;
   w.next=w.total===null ? Math.min(MAX_COUNTER,index+1) : local+1<w.total ? index+1 : null; w.nextIn=null; w.nextMod=undefined; w.nextChampions=undefined;

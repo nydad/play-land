@@ -18,7 +18,8 @@ export const MARCH = Object.freeze({
   beetle: Object.freeze({ half: 0.7, ahead: 0.35, art: 1.35, size: 0.04, hop: 0, mass: true }),
 });
 // How body e marches, or undefined: one of the small kinds, or a heavy one that came in a mass.
-export const marchOf = e => { const m = MARCH[e.type]; return m && (!m.mass || e.mass) ? m : undefined; };
+// (wild: a body one of the new things places, e.trick, stands where the sim has it.)
+export const marchOf = e => { const m = e.trick ? undefined : MARCH[e.type]; return m && (!m.mass || e.mass) ? m : undefined; };
 // Out of the burrow's mouth over EASE m; round a corner over TURN m to each side of it; through the barn's door over DOOR m.
 export const EASE = 2.2, TURN = 1, DOOR = 2;
 // The golden sequence (and two more like it): successive ids sit far from each other across the road, so a horde spreads evenly and not by chance.

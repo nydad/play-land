@@ -19,7 +19,7 @@ const NEUTRAL = { curve: { ...CURVE, levelCost: [1, 1, 1, 1, 1], levelPower: [1,
   giftSpread: null, crate: 1, crateClear: 0, lateStars: null, bigStars: null },
 threat: { winter: flat, spring: flat, ramp: { winter: null, spring: null }, bossBite: null }, horde: HORDE, overlay: { winter: {}, spring: {} }, branches: {}, roles: {},
 match: { rows: MATCHUP, floor: 0, cap: Infinity }, airShare: {}, push: null, awaken: { at: [5, 8], table: null }, stagger: null, cards: PERKS, cardRule: { ownFamily: false },
-  dust: null, hands: null, combine: null, feel: null };
+  dust: null, hands: null, combine: null, feel: null, wild: null };
 const ONLY_V6 = new Set(['hordeWarn', 'hordeStart', 'hordeSwept', 'sweep', 'awakening', 'cardEffect',
   'dustOpen', 'holdStart', 'holdBeat', 'holdEnd', 'doorStart', 'doorSaved', 'sweepGift', 'formMade', 'cardLink']);
 

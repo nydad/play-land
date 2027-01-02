@@ -1,5 +1,6 @@
 import { STORY_STAGES } from './late.js';
 import { VISITORS } from './visitors.js';
+import { WILD_SPECIES } from './v6/wild/species.js';
 
 function animal(name, hp, speed, bite, coin, xp, armor, size, traits, desc, counter, ability = {}) {
   return { name, hp, speed, bite, coin, xp, armor, size, traits, desc, counter, ability };
@@ -173,6 +174,8 @@ export const ENEMIES = {
   stag: { ...boss('큰뿔 사슴', 12000, 1.1, 40, 700, 90, 6, 1.5, [], '뿔을 낮추면 곧 돌진해요 · 꿀 위에선 미끄러져요',
     '돌진 예고에 불 통나무를 던져요 · 콰당 넘어져요',
     { charge: { every: [10, 8, 6], warn: 1, run: 6, pace: 3 }, down: { time: 2, take: 1.5 }, slip: { time: 1.5, take: 1.3 } }), master: true, spring: true },
+  // 6.0.0 the new animals of a flagged run (data/v6/wild): only their own rules and waves bring them.
+  ...WILD_SPECIES,
 };
 // 3.5.0 the five guests whose rule lives in sim/guests.js (a spawned body of one carries m.guest), in debut order.
 export const GUESTS = Object.freeze(['dungBeetle', 'worm', 'waterDeer', 'badger', 'treeFrog']);

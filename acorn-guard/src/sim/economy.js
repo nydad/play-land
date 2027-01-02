@@ -18,6 +18,7 @@ import { strengthOf } from '../data/campaigns.js';
 import { hordeLost, rout, sweepKills } from './horde.js';
 import { firstGlobal } from './waves.js';
 import { doorHolds, doorSaved, holdPay } from './hands.js';
+import { wildLost } from './wild/index.js';
 
 export function drop(c,x,z,amount,goldChance,loot=false,lucky=false,height=0.25) {
   if (amount<=0) return 0;
@@ -76,6 +77,7 @@ export function deaths(c) {
     if (m.dead) continue;
     removeEnemy(c,e);
     if (m.horde) hordeLost(c,e,m,true);
+    if (m.wild!==undefined) wildLost(c,e,m,true);   // wild
     // v3.1.7 a frost fox's look-alike pays nothing and is no kill: it only vanishes (no random draw, no stats, no fever).
     if (e.decoy) { c.emit('kill',{id:e.id,enemy:e.type,x:e.x,y:e.y,z:e.z,elite:false,boss:false,decoy:true,value:0,by:m.lastBy,towerId:null}); continue; }
     const mod=c.waveById.get(e.wave).mod;
@@ -251,6 +253,7 @@ export function leaks(c) {
       if (c.v6 && doorHolds(c,e,mob)) { s.enemies[keep++]=e; continue; }   // 6.0.0 문 앞 3초: it gnaws first (sim/hands.js)
       removeEnemy(c,e);
       if (mob.horde) hordeLost(c,e,mob,false);
+      if (mob.wild!==undefined) wildLost(c,e,mob,false);   // wild
       // v3.1.7 a look-alike has no bite: it reaches the door and is gone.
       if (e.decoy) { c.emit('decoyGone',{id:e.id,x:e.x,z:e.z}); continue; }
       // 3.6.0 a slick golden toad the hero did not catch hops home from where it turned: no bite, no leak counted (as the old toad's bite 0).

@@ -1,5 +1,6 @@
 import { clamp, createBeam, createSynth } from './synth.js';
 import { effects } from './effects.js';
+import { WILD_LIMITS, wildHeard, wildLoops } from './wild/index.js';
 import { createScore } from './music.js';
 import { campaignOf, rulesOf } from '../data/campaigns.js';
 import { feverCues, jackpotCue, multiShows } from '../view/reward-cues.js';
@@ -58,6 +59,8 @@ const LIMITS = {
   giftOpen: [1, 1], combine: [1, 0.6], cardLink: [1, 0.5], cardBig: [2, 0.4],
   // feel
   lastThud: [1, 0.5], acornRain: [1, 0.5], lastSigh: [1, 0.5], dare: [1, 0.3],
+  // wild
+  ...WILD_LIMITS,
 };
 // 6.0.0 the sweep heard: a step of the scale every STEP falls once SWEEP.from fell within SWEEP.window s (view/crowd.js counts the same way).
 const SWEEP = { window: 1.5, from: 8, step: 3, endless: 16 };
@@ -322,6 +325,7 @@ export function createAudio() {
       // dust: the music holds its breath in the seconds before a horde.
       if (music && e.type === 'hordeWarn' && e.in > 1 && state.run?.v6) score.duck(0.55, e.in);
       if (!sound) continue;
+      if (state.run?.v6) wildHeard(e, play, state);   // wild
       switch (e.type) {
         case 'reset':
           quiet();
@@ -615,6 +619,8 @@ export function createAudio() {
       if (mass > 2) play('massStep', near, 1, Math.min(1, mass / 20));
       // hands
       if (gnaw) play('gnaw', gnaw, 4, 1 - gnaw.gnaw);
+      // wild
+      if (state.wild && dt !== 0) wildLoops(play, state);
     }
     // 6.0.0 the burrow rumbles quicker and quicker until its horde is out.
     for (let i = warns.length - 1; i >= 0; i--) {

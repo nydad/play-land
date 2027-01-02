@@ -11,6 +11,7 @@ import { LeakRunners } from './leak-runners.js';
 import { mergeAt } from '../sim/world.js';
 import { SOIL, SNOW, sacColor } from './guest-looks.js';
 import { glance, marchAt, marchOf, shadeOf, sizeOf, throwOf } from './crowd-lanes.js';
+import { trickPlace } from './wild/poses.js';
 // 3.6.0 겨울 황금 두꺼비: a slick toad's gold ground ring (m) and the period of the glint on its back (s).
 const SLICK_RING = 0.9, SLICK_GLINT = 0.6;
 
@@ -652,7 +653,8 @@ export class Enemies {
     // The owl's night hunt (e.high) is a pose of its own while it lasts.
     // 3.2.0: a leader in its last stand's run (hud.stand 2) runs in the charge pose for all six seconds, not only the 1.2 s its event shows.
     // 4.0.0 the 큰뿔 사슴: horns low through the warning and the run, on its side while it is down.
-    p.ability = e.high ? 'hunt' : this.sprinting ? 'charge' : e.down ? 'down' : e.horns || e.charging ? 'charge' : e.ability;
+    // (wild: a word of its own rules, e.trick, comes first.)
+    p.ability = e.trick ? e.trick : e.high ? 'hunt' : this.sprinting ? 'charge' : e.down ? 'down' : e.horns || e.charging ? 'charge' : e.ability;
     p.abilityT = e.abilityT;
     p.hpFrac = hp;
     // 6.0.0 휘청!: a quarter of its health broke (event bossStagger, `staggerT` while it lasts): it stumbles back, sits down and sways.
@@ -764,6 +766,7 @@ export class Enemies {
       if (!boss && !this.frustum.intersectsSphere(this.sphere)) continue;
       // 6.0.0 a ball of dust (view/dust.js): one in four shows, close to the road's middle, smaller and bobbing half out of the cloud: ears and tails say who is coming.
       if (e.dusty && e.id % 4) continue;
+      if (e.trick && e.hidden) continue;   // wild: its own layer draws it (view/wild)
       const ground = this.terrain.height(e.x, e.z),
         hp = e.hp / e.maxHp;
       const size = this.art(e.type, boss, e.id, e.mass) * (e.dusty ? 0.8 : 1), march = this.marching && !boss ? marchOf(e) : undefined;
@@ -773,8 +776,8 @@ export class Enemies {
       const offset = size * k * THREE.MathUtils.clamp(e.size * FEEL.hitOffsetRadius, FEEL.hitOffsetMin, FEEL.hitOffsetMax);
       const norm = Math.hypot(e.hitX, e.hitZ) || 1;
       const ant = antLike(e.type), emergence = Math.min(1,e.d);
-      const lateral = (ant ? emergence*antLane(e.id) : mergeLane(e, this.ownEnds)) + (this.marching ? flockLane(e) : 0);
-      const along = ant ? emergence * .13 * Math.sin(e.id * 17.17) : 0;
+      const lateral = e.trick ? 0 : (ant ? emergence*antLane(e.id) : mergeLane(e, this.ownEnds)) + (this.marching ? flockLane(e) : 0);
+      const along = ant && !e.trick ? emergence * .13 * Math.sin(e.id * 17.17) : 0;
       const push = (this.pushed.size ? this.pushed.get(e.id) ?? 0 : 0) + (this.shove.size ? this.shove.get(e.id) ?? 0 : 0);
       // 6.0.0 a small animal of a new run has its own place across the road (view/crowd-lanes.js) and wheels round the corners.
       const at = march ? marchAt(e, this.routes?.get(e.pathId), this.at) : null, heading = at ? at.yaw : e.yaw, yaw = at ? heading + glance(e.id, heading, t) * this.feel.motion : e.yaw;
@@ -814,9 +817,9 @@ export class Enemies {
       // 3.7.0 제비: a dipping swallow by the same eased e.y (not glued: it keeps its wings spread).
       const lift = e.type === 'swallow' && e.grounded !== true ? dipLift(e) : groundedLift(e);
       const base = lift >= 0 ? ground + GROUNDED.y + (flyingHeight(FLIGHT.height, e.id, t) - GROUNDED.y) * lift :
-        gliding || hare ? ground + e.y : fly ? ground + Math.min(1,e.spawnT / .45) * flyingHeight(e.y, e.id, t) - (sticky ? 0.25 : 0) :
+        gliding || hare || e.trick && fly ? ground + e.y : fly ? ground + Math.min(1,e.spawnT / .45) * flyingHeight(e.y, e.id, t) - (sticky ? 0.25 : 0) :
         // 3.6.0 a slick toad's leap is the sim's arc (e.y), without the walking hop.
-        e.slick === true && e.y > 0 ? ground + e.y : ground + (e.dusty ? 0.25 : 0) + Math.abs(walk) * hop * (sticky ? 0.35 : 1);
+        (e.slick === true || e.trick) && e.y > 0 ? ground + e.y : ground + (e.dusty ? 0.25 : 0) + Math.abs(walk) * hop * (sticky ? 0.35 : 1);
       // v2.1 enrage (붉은): a hurt red animal runs faster, wears the rush red and throbs.
       const angry = e.angry === true;
       // v3.1.6 그림자: a blurred body shimmers pale violet (tint 8) and cannot be aimed at.
@@ -904,7 +907,9 @@ export class Enemies {
       // The model stands on its feet: lift it while it turns so it never dips into the ground.
       if (e.rolling || toss !== null || belly) y += layer.height * scale * 0.5 * (1 - Math.cos(rx));
       if (!fly) this.bareMark(e, x, z, ground);
-      const drawn = place(x, y, z, sx, sy, sz, (held ? yaw + held.yaw : yaw) + turn, rx, rz);
+      const facing = (held ? yaw + held.yaw : yaw) + turn;
+      // wild: a word of the new things' rules on this body sets its pose last (view/wild).
+      const drawn = e.trick ? trickPlace(e, t, motion, x, y, z, sx, sy, sz, facing, rx, rz) : place(x, y, z, sx, sy, sz, facing, rx, rz);
       // 청개구리: the sac rides the body's own pose (its hop, squash and lean), so keep that pose.
       if (e.tint !== undefined) this.frame.copy(drawn);
       const under = e.hidden && !e.dusty;   // (6.0.0 a body in its dust runs over the ground)

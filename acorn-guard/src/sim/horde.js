@@ -6,12 +6,13 @@ import { DT } from '../data/constants.js';
 import { dustSpawn } from './dust.js';
 import { groundRoads, queueReinforcements, status } from './enemies.js';
 import { sweptClean } from './combine.js';
+import { wildJoin } from './wild/index.js';
 
 // startWave: one record a horde group. `groups` are the groups the schedule was made from (a slot's g is an index into them).
 export function hordesStart(c,wave,groups) {
   if (!c.v6) return;
   groups.forEach((g,i)=>{
-    if (g.horde) (c.s.hordes??=[]).push({id:wave+':'+i,wave,pathId:g.path,enemy:g.enemy,count:g.count,in:g.delay,state:'waiting',spawned:0,alive:0,killed:0,leaked:0});
+    if (g.horde) (c.s.hordes??=[]).push({id:wave+':'+i,wave,pathId:g.path,enemy:g.enemy,count:g.count,in:g.delay,state:'waiting',spawned:0,alive:0,killed:0,leaked:0,...(g.trick && {trick:g.trick,...(g.skin && {skin:g.skin})})});
   });
 }
 export function hordesReset(c) { if (c.s.hordes) c.s.hordes.length=0; c.sweep=null; c.hordeMem=null; c.sentAt=null; c.escorts=null; }
@@ -22,7 +23,7 @@ export function hordesTick(c,wave,elapsed,groups) {
   for (const h of c.s.hordes) {
     if (h.wave!==wave || (h.state!=='waiting' && h.state!=='warned')) continue;
     h.in=Math.max(0,groups[Number(h.id.slice(h.id.indexOf(':')+1))].delay-elapsed);
-    if (h.state==='waiting' && h.in<=c.v6.horde.warn) { h.state='warned'; c.emit('hordeWarn',{id:h.id,wave,pathId:h.pathId,enemy:h.enemy,count:h.count,in:h.in}); }
+    if (h.state==='waiting' && h.in<=c.v6.horde.warn) { h.state='warned'; c.emit('hordeWarn',{id:h.id,wave,pathId:h.pathId,enemy:h.enemy,count:h.count,in:h.in,...(h.trick && {trick:h.trick,...(h.skin && {skin:h.skin})})}); }
   }
 }
 export function hordeSpawned(c,wave,group,e) {
@@ -30,7 +31,8 @@ export function hordeSpawned(c,wave,group,e) {
   if (!h) return;
   c.mob.get(e).horde=h;
   const dust=dustSpawn(c,e);
-  if (!h.spawned) { h.state='out'; h.in=0; c.emit('hordeStart',{id:h.id,wave,pathId:h.pathId,enemy:h.enemy,count:h.count,x:e.x,z:e.z,...(dust && {dust:true})}); }
+  if (h.trick) wildJoin(c,e,c.mob.get(e),h);   // wild
+  if (!h.spawned) { h.state='out'; h.in=0; c.emit('hordeStart',{id:h.id,wave,pathId:h.pathId,enemy:h.enemy,count:h.count,x:e.x,z:e.z,...(dust && {dust:true}),...(h.trick && {trick:h.trick})}); }
   h.spawned++; h.alive++;
 }
 // A body of a horde left the field: felled (fell) or through the barn's door.

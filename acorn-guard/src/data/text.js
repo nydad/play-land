@@ -5,6 +5,7 @@ import { AWAKEN } from './v6/awaken.js';
 import { OMENS, TILT, TILT_OMENS, TWIST, SURPRISE_FROM } from './omens.js';
 import { batchim, percent } from './units.js';
 import { ENDLESS_PAY } from './endless-pay.js';
+import { WILD } from './v6/wild/index.js';
 
 export const STORY = {
   tagline: '첫눈이 올 때까지, 다람쥐 마을의 도토리를 지켜요!',
@@ -63,6 +64,8 @@ export const BOSS_GIMMICK = {
   mantis: a => `곁의 초소 ${a.stop.towers}곳을 ${a.stop.time}초 멈춰요 · 칸이 깨지면 ${a.leap.metres}m 앞으로 뛰어요`,
   // 4.0.0 풍차 언덕's master (data/enemies.js stag): its charge and the log's answer (first words: track (a) owns them).
   stag: a => `${a.charge.every[0]}초마다 뿔을 낮추고 ${a.charge.run}m 돌진해요 · 예고에 불 통나무를 던지면 넘어져요`,
+  // 6.0.0 (data/v6/wild/tiger.js).
+  tiger: () => '대장 발자국을 따라와서 덮쳐요. 동물 떼 속에 서 있다가 동그라미가 멈추면 비켜요',
 };
 // 3.9.0 꽃밭 (sim/enemies.js mantis, the bushes): the 꽃사마귀 여왕's first stop, landing mark and honey hold in a fight (ui/index.js bossAbility,
 // [title, line] from its ability row; not BOSS_PHASE rows, whose names are the 1부 leaders'), its exit at the stage-12 clear, the word over a bush
@@ -208,6 +211,8 @@ export const ENEMY_INTRO = {
   // 4.0.0 풍차 언덕 (2부 act 4): the turtle and its leader, from their rows' description and counter lines (first words: track (a) owns them).
   turtle: '거북 · 놀라면 껍데기에 숨어요 · 덫으로 뒤집어요',
   stag: '큰뿔 사슴 · 뿔을 낮추면 곧 돌진해요 · 돌진 예고에 불 통나무를 던져요',
+  // 6.0.0 the new animals: their words stand with their rules (data/v6/wild).
+  ...WILD.spider.intro, ...WILD.fox.intro, ...WILD.tiger.intro,
 };
 
 // 3.4.0 (owner: "초소 2종류 발굴해봐"): the 초소 설명 says a little more about the two new families than their card line, because what
@@ -271,6 +276,7 @@ export const ENEMY_COUNTERS = {
   salamander:['fountain','cannon','trap'], mantis:['sling','cannon','hive','scarecrow'],
   // 4.0.0 풍차 언덕: the hive's poison and the mirror pass a shelled turtle and the trap flips it; the stag stops no tower (first values: track (a)'s).
   turtle:['hive','mirror','trap'], stag:['sling','cannon','hive','mirror'],
+  ...WILD.spider.beats, ...WILD.fox.beats, ...WILD.tiger.beats,
 };
 
 // 3.8.0 봄숲 1막 · 버섯 개울 (M2-build §3.a.2-3): the 수달 대장's words. A failed dive (sim/enemies.js otterking: the floating '첨벙!' and the

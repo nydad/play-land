@@ -33,8 +33,9 @@ import { checkXpPins, pinTable, reportXpPins, writeXpPins } from './spring-xp.mj
 // Only the snapshot gate reconstructs opening boards; it never advances combat.
 // Animals no wave places: the gold toad, what a transforming animal leaves behind and the visitors (3.3.0: sim/visitors.js brings each in as a squad
 // appended after a wave's own groups, so no authored group may hold one: a saved crown plan names the groups by index).
-// 3.7.0: and the endless forest's own natives (`spring` rows: the 솔숲 swallow and eagle), which no story wave may hold.
-const UNPLACED = ['toad', ...Object.values(TRANSFORMS), ...Object.keys(VISITORS.species), ...Object.keys(ENEMIES).filter(id => ENEMIES[id].spring)];
+// 3.7.0: and the endless forest's own natives (`spring` rows: the 솔숲 swallow and eagle), which no story wave may hold. 6.0.0: and the new animals (`wild` rows), which
+// come only by the places of a flagged run (data/v6/wild/places.js).
+const UNPLACED = ['toad', ...Object.values(TRANSFORMS), ...Object.keys(VISITORS.species), ...Object.keys(ENEMIES).filter(id => ENEMIES[id].spring || ENEMIES[id].wild)];
 const ROLE_TAGS = ['swarm','fast','armored','flying','hidden','tank'];
 
 // The ordinary animals every stage list must introduce (the leaders and the toad are told apart).

@@ -74,6 +74,11 @@ const symbols = {
   turtle: oval(31,27,5,4.5,'#9fc77a')+path('M4 30q1-18 16-19 15 1 16 19z','#5f9a46')+path('M13 30l2-8h10l2 8m-12-8 5-6 5 6','none','#3d6a2e',1.6)+
     oval(10,33,4,2.4,'#9fc77a')+oval(30,33,4,2.4,'#9fc77a')+dot(33,26,1.3,ink),
   stag: path('M13 12 9 3m-1 5-5-2m6 1L4 1m23 11 4-9m1 5 5-2m-6 1 5-6','none','#8a5a32',2.4)+face('#c08a58',oval(8,14,5,3,'#c08a58')+oval(32,14,5,3,'#c08a58'))+crown,
+  // 6.0.0 the new animals: the big spider on her thread, one of her young, the fox with its white-tipped tail, the tiger (his stripes, under the crown).
+  spider: path('M20 2v9','none','#fffdf4',2.4)+path('M12 20 3 13m8 11-9 1m10 3-7 7m23-15 9-7m-8 11 9 1m-10 3 7 7','none','#4c3580',2.8)+oval(20,23,12,11,'#7c5ab8')+dot(20,15.5,2.4,'#ffd95e')+dot(13.5,18,1.7,'#ffd95e')+dot(26.5,18,1.7,'#ffd95e')+eyes(25,4.6),
+  spiderling: path('M14 24 6 20m7 8-7 4m20-8 8-4m-7 8 7 4','none','#4c3580',2.4)+oval(20,25,8.5,8,'#9a7ad0')+dot(20,19.5,1.8,'#ffd95e')+eyes(26,3.4),
+  mimicFox: path('M27 36q12-2 11-17-1-10-8-13-2 8-3 12z','#f0762b')+path('M30 6q-2 6-2.4 9l7.6-2q-2-5-5.2-7z','#fff3e0')+face('#f0762b',pointed('#d95f1c')),
+  tiger: face('#f08a2c',roundEars('#f08a2c'),path('M15 14.5h10M16.5 18h7M20 13v6M7 22l4 1m-4 4 4-.6M33 22l-4 1m4 4-4-.6','none',ink,2.2))+crown,
   mantis: path('M15 13 9 4m16 9 6-9','none','#4f9a36',1.8)+path('M5 16q15-6 30 0-5 15-15 21Q10 31 5 16z','#7fcf5a')+oval(9,18,5,6,'#6cc24a')+oval(31,18,5,6,'#6cc24a')+
     dot(9,18,2,ink)+dot(31,18,2,ink)+oval(13,27,3,2,'#ff9fcf','none')+oval(27,27,3,2,'#ff9fcf','none')+crown,
   glider: path('M2 11l9 5h18l9-5-4 15 2 8-16-5-16 5 2-8z','#eab98a')+

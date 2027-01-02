@@ -22,6 +22,8 @@ const suites = [
   'tests/v6-feel.test.mjs', 'tests/v6-field.test.mjs', 'tests/v6-hud.test.mjs', 'tests/v6-dust.test.mjs',
   'tests/v6-hands.test.mjs', 'tests/v6-tail.test.mjs', 'tests/sim-pool.test.mjs', 'tests/v6-combine.test.mjs', 'tests/v6-feel2.test.mjs',
   'tests/v6-repair.test.mjs',
+  'tests/v6-wild.test.mjs', 'tests/v6-wild-ball.test.mjs', 'tests/v6-wild-plank.test.mjs', 'tests/v6-wild-spider.test.mjs', 'tests/v6-wild-fox.test.mjs',
+  'tests/v6-wild-tiger.test.mjs', 'tests/v6-wild-tree.test.mjs', 'tests/v6-wild-ice.test.mjs',
 ];
 // --part=i/n: every n-th suite from the i-th, one process at a time. n of them started together share the work and say sooner which part failed.
 const part = process.argv.find(a => a.startsWith('--part='))?.slice(7).split('/').map(Number);

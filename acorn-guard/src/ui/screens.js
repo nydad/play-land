@@ -11,7 +11,8 @@ import {ADMIN,CRATE,ENDLESS,LOGROLL,RALLY,SKILL_CHAPTER,WAVE} from '../data/cons
 import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,roleSpans,threatExamples} from './counters.js';
 import {ALL_CARDS,ownedCards,perkById,perkCopy} from './perk-effects.js';
 import {hasIcon} from './icons.js';
-import {retryGiftFor,tablesFor,v6Of} from '../data/v6/index.js';
+import {retryGiftFor,tablesFor,V6,v6Of} from '../data/v6/index.js';
+import {wildOn} from '../data/v6/wild/index.js';
 import {feverNotice,feverFill} from './luck.js';
 import {lossRows,lossTip} from './loss.js';
 // feel
@@ -527,6 +528,8 @@ export function makeScreens(overlay, game, api) {
     else if(which==='tower') towerBook(list);
     else {
       for(const [id,e] of Object.entries(ENEMIES)) {
+        // 6.0.0 새 동물 (data/v6/wild): only where they are met, a flagged run or the title, and only once their thing is on.
+        if(e.wild && !(six && wildOn(V6,e.wild))) continue;
         const row=entry(id,e.name,e.desc);
         const tags=e.traits.map(t=>traits[t]).filter(Boolean);
         if(tags.length) row.append(el('small','ag-traits',tags.join(' · ')));

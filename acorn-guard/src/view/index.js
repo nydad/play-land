@@ -45,6 +45,7 @@ import { DustFx } from './dust.js';
 import { HandsFx, HANDS_LOOK } from './hands.js';
 // feel
 import { BeatsFx } from './beats.js';
+import { WildFx } from './wild/index.js';
 import { SceneryFade } from './scenery-fade.js';
 import { Ambient } from './ambient.js';
 import { Mood } from './mood.js';
@@ -187,6 +188,8 @@ export function createView(canvas, options = {}) {
   const handsBusy = () => { const h = source?.hold; return !!h?.on && h.n >= 3 || clock - hands.busyAt < HANDS_LOOK.busy; };
   // feel
   const beats = new BeatsFx(layer);
+  // wild: the new animals and the things of the forest (view/wild).
+  const wild = new WildFx({ ...layer, scene: stage.scene, assets, batches, material: items.material });
   // 6.0.0 the thrown bodies' pops feed the acorn stream, a falling leader shakes the field; a spark and the count ask where things are drawn.
   enemies.onPop = (x, y, z) => crowd.pop(x, y, z);
   enemies.onThud = (x, y, z, size) => { crowd.thud(x, y, z, size); options.onThud?.(); };
@@ -345,6 +348,8 @@ export function createView(canvas, options = {}) {
     hands.reset();
     // feel
     beats.reset();
+    // wild
+    wild.reset();
     locations.clear();
     bossIds.clear();
     if (s.phase === 'victory') startFinale();
@@ -590,7 +595,7 @@ export function createView(canvas, options = {}) {
   }
   function event(e, s, index) {
     const h = s.hero, six = !!s.run?.v6;
-    if (six) beats.event(e, s, clock);
+    if (six) { beats.event(e, s, clock); wild.event(e, s, clock); }
     switch (e.type) {
       case 'waveStart':
         latestWave = e.globalIndex;
@@ -1646,6 +1651,8 @@ export function createView(canvas, options = {}) {
       hands.update(s, dt, routes, clock, source);
       // feel
       beats.update(s, dt, routes, clock, source);
+      // wild
+      wild.update(s, dt, routes, clock, source);
     }
     village.alarm = Math.max(crowd.near.on ? Math.min(1, crowd.near.bite / 14) : 0, hands.alarm);
     fx.runner(s.hero, village.hero.rig.root.position.y, s.fever.t > 0, Math.max(0, s.t - lastSimTime));
@@ -1786,6 +1793,7 @@ export function createView(canvas, options = {}) {
       barnSign.dispose();
       items.dispose();
       zones.dispose();
+      wild.dispose();
       roads.dispose();
       enemies.dispose();
       ambient.dispose();

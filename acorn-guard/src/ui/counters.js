@@ -97,7 +97,7 @@ export function previewThreats(wave) {
 export function threatExamples(threat) {
   const names=[];
   // 3.7.0: the endless forest's own natives (`spring` rows) are not story examples.
-  for(const [id,e] of Object.entries(ENEMIES)) if(!e.boss && !e.spring && !e.traits.includes('event') && enemyThreats(id).includes(threat)) names.push(e.name);
+  for(const [id,e] of Object.entries(ENEMIES)) if(!e.boss && !e.spring && !e.wild && !e.traits.includes('event') && enemyThreats(id).includes(threat)) names.push(e.name);
   if(threat==='armored') names.push('대왕 풍뎅이','대왕 곰');
   if(threat==='tank') names.push('왕관 쓴 정예','보스');
   return names;

@@ -47,6 +47,7 @@ export function roadSwaps(wave, chapter, local) {
 const cache = new WeakMap();
 export function shuffledWave(c, wave, { mode = 'story', chapter, seed, index, local }) {
   if (!wave || mode !== 'story' || chapter < ROAD_SHUFFLE.from || namesRoad(wave.tip)) return wave;
+  if (wave.pin) return wave;   // (6.0.0: one of the new things stands on a road of this wave, data/v6/wild/places.js)
   const key = (seed >>> 0) + index * 4294967296;   // one wave object is played at one index (a number key: nothing is allocated per read)
   let rows = cache.get(wave);
   if (!rows) cache.set(wave, rows = new Map());

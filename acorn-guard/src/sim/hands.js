@@ -7,6 +7,7 @@ import { status } from './enemies.js';
 import { honeyRadius } from './combat.js';
 import { biteOf } from './economy.js';
 import { settle } from './dust.js';
+import { doorOpen } from './wild/index.js';
 
 const ticks = s => Math.round(s / DT);
 
@@ -14,7 +15,7 @@ const ticks = s => Math.round(s / DT);
 // c.hold (made by holdTick): on: his feet are planted in the road; held: the bodies he stops, the front one first; left: his strength, 1 to 0; stop: road id ->
 // the metre of that road he stands at; ax, az: where he planted them; still, rest: clocks. A body's m.held is absent or 0, 1 (held now) or 2 (had its turn,
 // never again), m.holdSlot its place in the queue, m.holdPaid and m.holdRun the ticks until which it pays double and runs.
-const small = e => (e.type === 'ant' || e.type === 'mouse') && !e.flying && !e.decoy;
+const small = e => (e.type === 'ant' || e.type === 'mouse' || e.type === 'spiderling') && !e.flying && !e.decoy;
 // The top of enemies.js moveEnemies.
 export function holdTick(c) {
   if (c.door?.length) doorTick(c);
@@ -186,7 +187,8 @@ function doorTick(c) {
 // economy.js leaks, a body at its road's end, before anything else is done with it. true: it gnaws (e.gnaw) and stays on the field this tick.
 export function doorHolds(c, e, m) {
   const D = c.v6.hands?.door;
-  if (!D || e.decoy || e.slick || e.breach || e.type === 'toad') return false;
+  // (wild: a door a ball has knocked open holds nobody; a baby spider slips in under it.)
+  if (!D || doorOpen(c) || e.type === 'spiderling' || e.decoy || e.slick || e.breach || e.type === 'toad') return false;
   const time = e.boss ? D.boss : D.time, list = c.door ??= [];
   if (!m.doorOn) {
     if (!e.boss) {

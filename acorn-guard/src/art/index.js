@@ -2,6 +2,7 @@ export { PAL,H } from './palette.js';
 export { makeHero } from './hero.js';
 export { makeEnemyGeometry,makeCrownGeometry,makePlateGeometry } from './enemies.js';
 export { makeBoss } from './bosses.js';
+export { makeWildGeometry } from './wild/index.js';
 export { makeTower } from './towers.js';
 export { makeForm } from './forms.js';
 export { makeBarn,makePad,makePlotBase,makeHillBase,makeCrate } from './village.js';

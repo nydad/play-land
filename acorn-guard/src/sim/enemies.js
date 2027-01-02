@@ -18,6 +18,7 @@ import { dustPace } from './dust.js';
 import { tailPace } from './horde.js';
 import { holdCap, holdPace, holdTick } from './hands.js';
 import { bossTires } from './feel.js';
+import { wildBorn, wildPace, wildPlace } from './wild/index.js';
 
 // v3.1.7 the ant king's pheromone and the hedgehog king's curl read these numbers from the species' own ability rows (data/enemies.js).
 const PHER=ENEMIES.antking.ability, PHER_TIME=0.25, CURL=ENEMIES.hedgeking.ability;
@@ -156,6 +157,8 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     ...(type==='dungBeetle' && { ball:a.ability.start }),...(type==='worm' && { gen:0 }),...(type==='waterDeer' && { winded:false }),
     // 6.0.0 the seconds a leader of a flagged run stays dazed (sim/stagger.js).
     ...(boss && !decoy && c.v6?.stagger && { staggerT:0 }),
+    // 6.0.0 what the view reads of a body that one of the new things moves (sim/wild).
+    ...(c.v6?.wild && { trick:null }),
     ...(type==='badger' && { digging:false, dig:0 }),...(type==='treeFrog' && { tint:null }) };
   const m = { segment:0, lateral, bossPace:boss ? leaderPace(c,type,wave) : 1, pace, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
     reveal:0, surfaceT:0, slows:[], knock:0, mark:0, markValue:0, under:0, underValue:0, heal:0, healSum:0, controlImmune:0, sheetStop:false, stopT:0, flinch:0, knockLog:[],
@@ -180,7 +183,8 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     // shape: a horde of three hundred bodies in twenty shapes made every read of them slow.
     firm:undefined, horde:undefined, inBall:undefined, dustBall:undefined, ballK:undefined, held:undefined, holdSlot:undefined, holdPaid:undefined, holdRun:undefined,
     door:undefined, doorOn:undefined, doorAge:undefined, doorBite:undefined, src:undefined, depth:undefined, pct:undefined, poolSeen:undefined,
-    zapRest:undefined, dominoRest:undefined, bowlRest:undefined, danceRest:undefined, slipRest:undefined, burnAt:undefined };
+    zapRest:undefined, dominoRest:undefined, bowlRest:undefined, danceRest:undefined, slipRest:undefined, burnAt:undefined,
+    wild:undefined, w:undefined };   // (sim/wild: the thing that moves it, and that thing's record of it)
   if (affix) {
     if (affix==='dash') m.pace*=AFFIXES.dash.speed;
     else if (affix==='barrier') m.barrier=AFFIXES.barrier.hits;
@@ -201,6 +205,7 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
   c.mob.set(e,m); c.enemyById.set(e.id,e); c.s.enemies.push(e);
   if (e.slick) c.toads.push(e); else c.grid.add(e);
   row.alive++;
+  if (c.v6 && a.wild) wildBorn(c,e,m);   // wild
   if (!c.seen.has(type)) { c.seen.add(type); c.emit('newEnemy',{enemy:type}); }
   // Told once per run like the first elite: the flag is written only when set and saved with the run record (a reload does not tell it again).
   if (plated && !c.s.run.platedSeen) { c.s.run.platedSeen=true; c.emit('newPlated',{enemy:type}); }
@@ -678,6 +683,7 @@ export function moveEnemies(c) {
     if (c.v6) {
       nominal=dustPace(c,e,m,route,nominal);
       if (m.held) nominal=holdPace(c,e,m,nominal);
+      if (m.wild!==undefined) nominal=wildPace(c,e,m,route,nominal);   // wild
       m.firm=tail>1 && !e.boss && !e.slick;   // 꼬리 뛰기: twice the pace, and no shove takes it back
       if (e.boss) nominal=bossTires(c,e,m,route,nominal); else if (m.firm) nominal*=tail;
     }
@@ -695,6 +701,7 @@ export function moveEnemies(c) {
       if (a.ability.amp) weave(e,a.ability);
       if (a.ability.slime) dropSlime(c,e,m);
     }
+    if (m.wild!==undefined) wildPlace(c,e,m);   // wild
     if (m.hud) m.hud.road=1-e.d/route.length;
     // v3.1.8 현상수배: past its escape distance the ring goes out (told once); the bounty is only paid before it.
     if (m.wanted>0 && e.d>=m.wanted) { m.wanted=0; e.wanted=false; c.emit('wantedLost',{id:e.id,x:e.x,z:e.z}); }

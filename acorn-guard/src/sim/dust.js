@@ -8,6 +8,7 @@ import { ENEMIES, platedWeight } from '../data/enemies.js';
 import { enemyHp } from './enemies.js';
 import { groupCount, firstGlobal } from './waves.js';
 import { dist2 } from './world.js';
+import { wildOn } from '../data/v6/wild/index.js';
 
 const at = (list, stage) => list[Math.min(list.length, Math.max(1, stage)) - 1];
 const small = (w, type) => w.kinds.includes(type);
@@ -27,14 +28,18 @@ export function dustSchedule(c, groups, schedule, local, mod = null, lane = null
 }
 function weigh(c, w, groups, schedule, rows, index, mod, lane) {
   const stage = c.s.chapter;
-  if (!w || stage < w.from) return;
+  // wild: a horde with a trick of its own weighs what its group says (`share`), from the first stage on: its trick is the danger, so it has to live to show it.
+  const own = rows.filter(g => g.share > 0);
+  if (!w || (stage < w.from && !own.length)) return;
   let wave = 0;
   for (const g of groups) if (!g.horde && !g.visitor && ENEMIES[g.enemy] && !ENEMIES[g.enemy].boss)
     wave += platedWeight(g, groupCount(c, g, mod, stage, lane)) * enemyHp(c, g.enemy, g.path, index, g.elite, mod, g.hpScale);
   if (!(wave > 0)) return;
   const heavy = rows.filter(g => !small(w, g.enemy)).length;
   for (const g of rows) {
-    const little = small(w, g.enemy), share = at(little ? w.small : w.big, stage) / (little ? 1 : heavy);
+    const little = small(w, g.enemy);
+    if (stage < w.from && !(g.share > 0)) continue;
+    const share = g.share > 0 ? g.share : at(little ? w.small : w.big, stage) / (little ? 1 : heavy);
     const want = share * wave / (g.count * enemyHp(c, g.enemy, g.path, index, false, mod, 1)), scale = little ? Math.max(g.hpScale ?? 1, want) : want || (g.hpScale ?? 1);
     const gi = groups.indexOf(g);
     for (const slot of schedule) if (slot.g === gi) slot.hpScale = scale;
@@ -42,11 +47,13 @@ function weigh(c, w, groups, schedule, rows, index, mod, lane) {
 }
 const ballsOf = (rule, n) => Math.max(1, Math.round(n / rule.ball)), sizeOf = (rule, n) => Math.ceil(n / ballsOf(rule, n));
 // Where ball k of a horde opens, metres of its road: the share of the road (data until), each ball a step before the one ahead of it.
-const opensAt = (rule, route, k) => Math.max(0, rule.until * route.length - k * rule.step);
+// wild: a horde with a trick shows it early: the dust of all its balls falls `open` metres from the burrow (data/v6/wild).
+const opensAt = (rule, route, k, open) => open > 0 ? open * route.length : Math.max(0, rule.until * route.length - k * rule.step);
+const trickOpen = (c, trick) => trick && wildOn(c.v6, trick) ? c.v6.wild[trick].open : 0;
 // damage-forecast.js: the metres of this road a file of group g walks before anything can hurt it.
 export const dustFrom = (c, g, route) => {
   const rule = c.v6.dust;
-  return rule && rule.kinds.includes(g.enemy) ? opensAt(rule, route, (ballsOf(rule, g.count) - 1) / 2) : 0;
+  return rule && rule.kinds.includes(g.enemy) ? opensAt(rule, route, (ballsOf(rule, g.count) - 1) / 2, trickOpen(c, g.trick)) : 0;
 };
 // horde.js hordeSpawned, each body of a horde as it leaves the burrow (c.mob.get(e).horde is set). Sets e.mass, and e.hidden and e.dusty on a dusty one.
 // true: it runs in dust, and the horde's `hordeStart` says dust: true.
@@ -76,7 +83,7 @@ export function dustPace(c, e, m, route, nominal) {
   if (rule.water && (e.wet > 0 || e.frozen)) { settle(c, e, 'water'); return nominal; }
   const pools = c.s.pools;
   for (let i = 0; i < pools.length; i++) if (dist2(e, pools[i]) <= pools[i].r ** 2) { settle(c, e, 'pot'); return nominal; }
-  const open = opensAt(rule, route, m.ballK);
+  const open = opensAt(rule, route, m.ballK, trickOpen(c, h.trick));
   if (e.d >= open - m.inBall - 1e-6) { settle(c, e, 'road'); return nominal; }
   // The head of the ball moves once a tick, by the pace of the first of its bodies that is asked.
   const run = Math.min(rule.cap, nominal * rule.mul);

@@ -56,6 +56,8 @@ export const DISABLE_LOOK = {
   mantis: { stun: look(0x3ccf6e, 'burst', '낫 멈춤', '풀빛', '손길로 깨워요', { title: '꽃사마귀 여왕이 초소를 붙잡았어요!', verb: '붙잡혀요' }) },
   // 4.0.0 풍차 언덕 큰뿔 사슴: it stops no tower (it charges); the plumbing's first row is the antler's tan (hue 40), track (a)'s to finish.
   stag: { stun: look(0xd8b46a, 'star', '돌진', '황토색', '불 통나무로 넘어뜨려요', { title: '큰뿔 사슴이 뿔을 낮췄어요!', verb: '밀려요' }) },
+  // 6.0.0 호랑이 대장 (data/v6/wild/tiger.js): a tower it lands beside stands still for a moment.
+  tiger: { stun: look(0xff7a1f, 'star', '쿵 울림', '귤색', '손길로 깨워요', { title: '호랑이가 쿵 내려앉았어요!' }) },
 };
 // A boss with no row (a mod, an old save's unknown id, a state forced by hand) stops towers the way the boar always did.
 const FALLBACK = {

@@ -14,6 +14,7 @@ import { ringStopped, chime } from './ward.js';
 import { shotLanded, towerHit, lonerShot, danceRattle, leavePuddle, domino, dominoVictims, bowl, logReturn } from './rulecards.js';
 import { CARD_PLAY } from '../data/v6/cards.js';
 import { dustGuard, settle } from './dust.js';
+import { wildLog, wildPot, wildTake } from './wild/index.js';
 import { staggerFloor } from './stagger.js';
 import { atStage } from '../data/v6/index.js';
 import { heroSilent, potRefund, potRefuses, potTarget } from './hands.js';
@@ -202,7 +203,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   // v3.1.8 방벽: a steel-ringed elite takes AFFIXES.barrier.take of its first AFFIXES.barrier.hits hits (a venom tick is not a hit).
   const steel=m.barrier>0 && p.by!=='dot' ? (m.barrier--, AFFIXES.barrier.take) : 1;
   const raw=base*(p.crit?STATUS.critMul:1)*(1+vuln)*affinity*prey*(m.pher>0 || m.curl || m.shell>0 || m.take>0 ? guardOf(m,p) : 1)*steel*
-    (e.staggerT>0 ? c.v6.stagger.take : 1)*(c.v6 && e.boss ? tiredTake(c,e,m,p) : 1);   // 6.0.0 a dazed leader (sim/stagger.js), a tired one (sim/feel.js)
+    (e.staggerT>0 ? c.v6.stagger.take : 1)*(c.v6 && e.boss ? tiredTake(c,e,m,p) : 1)*(m.wild!==undefined ? wildTake(c,e,m,p,x,z) : 1);   // 6.0.0 a dazed leader (sim/stagger.js), a tired one (sim/feel.js)
   // Third round: say it once per tower family and animal when the matchup leaves little.
   if (affinity<=STATUS.resistNote && p.by==='tower') {
     const seen=(c.resistSeen??={})[p.family]??=new Set();
@@ -1071,6 +1072,7 @@ export function logs(c) {
     log.d=log.dir<0 ? Math.max(log.end,log.d-LOGROLL.speed*DT) : Math.min(log.end,log.d+LOGROLL.speed*DT);
     position(log,mem.road.route,mem);
     const lo=Math.min(from,log.d)-mem.width, hi=Math.max(from,log.d)+mem.width;
+    if (c.wild) wildLog(c,log,lo,hi);
     for (const e of c.s.enemies) {
       if (mem.hit.size>=mem.hits) break;
       // 3.6.0 the log rolls past a slick golden toad (hit would turn it away; skipping it keeps the log's hits for the others).
@@ -1146,6 +1148,7 @@ export function startHoney(c,cmd) {
     hit(c,e,open ? payload(c,'hero','hero',null,e.maxHp*atStage(c.v6.stagger.honey,c.s.chapter),'crush',false,'hero') : p,x,z,1,true);
   }
   c.s.pools.push({id:newId(c),x,z,r,t:time,dur:time});
+  if (c.wild) wildPot(c,c.s.pools.at(-1));
   h.honeyCd=h.honeyCdMax=honeyCooldown(c);
   const refund=c.v6 ? potRefund(c,victims.length) : 0;
   if (refund>0) h.honeyCd=Math.min(h.honeyCd,refund);

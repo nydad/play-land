@@ -131,6 +131,8 @@ test('every boss has its signature colour, icon and way out (the spec table), ni
     mantis: { stun: [0x3ccf6e, 'burst'] },
     // 4.0.0 풍차 언덕's 큰뿔 사슴: the antler's tan (it stops no tower).
     stag: { stun: [0xd8b46a, 'star'] },
+    // 6.0.0 the tiger: a tower it lands beside stands still (data/v6/wild/tiger.js).
+    tiger: { stun: [0xff7a1f, 'star'] },
   };
   assert.deepEqual(Object.keys(DISABLE_LOOK).sort(), Object.keys(spec).sort());
   for (const [boss, rows] of Object.entries(spec)) {

@@ -9,6 +9,7 @@ import { COMBINE, cardCode, cardWord, linkCode, linkWord } from '../src/data/v6/
 import { CARDS, CARD_PLAY } from '../src/data/v6/cards.js';
 import { COMBINE_TEXT } from '../src/data/text.js';
 import { linkOpen } from '../src/sim/combine.js';
+import { resultLine } from '../src/ui/result.js';
 import { FORM_DRESSES } from '../src/art/forms.js';
 import { CardFx, BEAT } from '../src/view/card-fx.js';
 import { makeForm } from '../src/art/index.js';
@@ -78,6 +79,59 @@ test('6.0.0 합체: the card may be the second half; picking it says so, and the
   assert.deepEqual(g.sim.cmd({ type: 'pickPerk', offerId: g.s.perks.offer.id, index: 0 }), { ok: true });
   const made = g.sim.drainEvents().find(e => e.type === 'formMade');
   assert.equal(made.card, 'splitCone'); assert.equal(made.towerId, t.id);
+});
+
+// ---- 합체 사다리 ----
+test('6.0.0 합체 사다리: each form asks more stars than the one before; the words count them down; made once, it lives on a one-star tower and after a sale and a reload', () => {
+  const need = COMBINE.need.winter;
+  assert.equal(need.length, FORMS.length); assert.equal(COMBINE.need.spring.length, FORMS.length);
+  for (const list of Object.values(COMBINE.need)) { assert.deepEqual([...list].sort((a, b) => a - b), [...list]); assert.deepEqual(list.slice(0, 2), [1, 1]); }
+  const g = field({ cards: [['rollNut', 1], ['splitCone', 1], ['babyBee', 1]] });
+  assert.equal(g.s.run.forms, undefined, 'nothing is written before the first'); assert.equal(g.sim.formGoal, null);
+  g.build('P', 'cannon', 5, 'B', 1); g.build('Q', 'sling', 5, 'B', 1);
+  assert.deepEqual(g.s.run.forms, ['rollNut', 'splitCone']);
+  // The third asks for two stars on one tower: the first one wakes it and nothing more.
+  const hive = g.build('R', 'hive', 5, 'A');
+  assert.deepEqual([g.sim.formInfo('babyBee').state, g.sim.formInfo('babyBee').need, g.sim.formInfo('babyBee').left, g.sim.formLeft(hive.id)], ['asleep', 2, 2, 2]);
+  assert.equal(g.sim.formHint(hive.id), COMBINE_TEXT.left('아기벌 대가족', 2));
+  assert.deepEqual(g.sim.formGoal, { name: '아기벌 대가족', left: 2, pair: false });
+  g.sim.cmd({ type: 'upgrade', plotId: 'R' }); g.run(0.5);
+  assert.equal(g.s.run.forms.length, 2); assert.equal(g.sim.formLeft(hive.id), 1); assert.ok(g.sim.formHint(hive.id).startsWith(COMBINE_TEXT.star));
+  assert.ok(!g.s.cardMarks.forms.some(([, id]) => id === 'babyBee'), 'no dress yet');
+  g.sim.cmd({ type: 'upgrade', plotId: 'R' }); g.run(0.5);
+  assert.deepEqual(g.s.run.forms, ['rollNut', 'splitCone', 'babyBee']);
+  assert.deepEqual(g.seen.filter(e => e.type === 'formMade').map(e => [e.card, e.first]), [['rollNut', true], ['splitCone', false], ['babyBee', false]]);
+  assert.deepEqual(g.sim.formGoal, { made: 3, of: 9 });
+  // Sold and built again with one star: the form is there at once and nobody shouts.
+  g.at('R'); g.sim.cmd({ type: 'sell', plotId: 'R' }); g.run(0.2);
+  const again = g.build('R', 'hive', 5, 'A'); assert.equal(g.sim.formLeft(again.id), 1);
+  g.sim.cmd({ type: 'upgrade', plotId: 'R' }); g.run(0.5);
+  assert.equal(g.sim.formInfo('babyBee').state, 'made'); assert.ok(g.s.cardMarks.forms.some(([id]) => id === again.id));
+  assert.equal(g.seen.filter(e => e.type === 'formMade').length, 3);
+  const save = JSON.parse(JSON.stringify(g.sim.save())), back = createSim({ save, manualUpgrade: true, data: g.data });
+  assert.deepEqual(back.state.run.forms, ['rollNut', 'splitCone', 'babyBee']); assert.equal(back.formInfo('babyBee').state, 'made');
+  // Only a list of real forms of a flagged run is a save.
+  for (const forms of [['nothing'], ['babyBee', 'babyBee'], 'babyBee']) assert.throws(() => createSim({ save: { ...save, run: { ...save.run, forms } }, manualUpgrade: true, data: g.data }), /badSave/);
+  const old = JSON.parse(JSON.stringify(createSim({ seed: 3, v6: false }).save()));
+  assert.ok(!('forms' in old.run)); assert.throws(() => createSim({ save: { ...old, run: { ...old.run, forms: [] } } }), /badSave/);
+});
+test('6.0.0 합체 사다리: a card picked when its tower has the stars makes the form at once; a mirror with the stars says it lacks a partner', () => {
+  const g = field({ cards: [['mirrorLink', 1]] }), t = g.build('P', 'mirror', 5, 'B', 1);
+  assert.equal(g.sim.formInfo('mirrorLink').pair, true); assert.equal(g.sim.formHint(t.id), COMBINE_TEXT.pair); assert.equal(g.s.run.forms, undefined);
+  g.build('R', 'mirror', 1); g.run(1);
+  assert.deepEqual(g.s.run.forms, ['mirrorLink']);
+  // A rehearsed board writes its list down by itself and is not applauded for it.
+  const sim = practiceSim(8, { seed: 11, skill: 'good' }), seen = [];
+  sim.cmd({ type: 'skipIntro' }); for (let i = 0; i < 30; i++) { sim.step(0.1); seen.push(...sim.drainEvents()); }
+  assert.ok(!seen.some(e => e.type === 'formMade'));
+  for (const [id] of FORMS) assert.ok(!sim.formInfo(id) || sim.formInfo(id).state !== 'ready' || !sim.state.perks.owned.some(o => o.id === id), id);
+});
+test('6.0.0 합체 사다리: the result card asks for the form whose card waits, then counts them', () => {
+  const s = { chapter: 7, run: {}, stats: { chapterStats: {} } }, ctx = (goal, detail = {}) => ({ final: false, goal, detail: { stats: { leaks: 3 }, ...detail } });
+  assert.match(resultLine(s, ctx({ name: '솔방울 부채', left: 2 })), /솔방울 부채까지 별 2개/);
+  assert.match(resultLine(s, ctx({ name: '솔방울 부채', left: 2 }, { leader: 'walked', enemy: 'bear', left: 0.3 })), /쓰러뜨리기/);
+  assert.match(resultLine(s, { ...ctx({ made: 6, of: 9 }), detail: { stats: { leaks: 0 } } }), /6\/9/);
+  assert.doesNotMatch(resultLine(s, { ...ctx({ made: 9, of: 9 }), detail: { stats: { leaks: 0 } } }), /9\/9/);
 });
 
 // ---- 이어졌다! ----

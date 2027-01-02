@@ -342,6 +342,8 @@ function applySpin(c,t,p,cost,levelUp,chosen=null) {
     if (c.v6) c.emit('awakening',{...wave,towerId:t.id,plotId:p.id,family:t.type,branchId:t.branchId,tier:info.tier,id:info.id,name:info.name,text:info.text,x:t.x,z:t.z,
       first:!c.s.towers.some(o=>o!==t && towerMemory(c,o).base.ability),...(form && {form:true})});
   }
+  // 합체 사다리: a later form asks for more stars than the awakening does, so any star may complete one.
+  if (c.v6 && !receipt.awaken) formCheck(c,t);
   pending.push(receipt); c.settleBoard();
   c.emit('starRoll',receipt);
 }

@@ -18,6 +18,7 @@ import { growing, resetForest, springBoard, springGroups } from './forest.js';
 import { strengthAt } from '../data/campaigns.js';
 import { ENDLESS_PAY } from '../data/endless-pay.js';
 import { retryGiftFor } from '../data/v6/index.js';
+import { COMBINE } from '../data/v6/combine.js';
 import { milestoneAt } from './hunt.js';
 import { hordesReset } from './horde.js';
 import { aimAllowed, retryIn } from './feel.js';
@@ -437,6 +438,8 @@ export function readSave(c,save) {
     // stage the cleared run waits for, one past its clear.
     // 6.0.0: the new rules' flag is true or absent, and only a story run has it.
     need(r.v6===undefined || (r.v6===true && points6(cp)));
+    // 합체 사다리 (sim/combine.js): the cards whose big form the run has made, in order; only a flagged run has the list.
+    if (r.forms!==undefined) { need(r.v6===true); uniqueStrings(r.forms,id=>has(COMBINE.forms,id)); }
     need(r.campaign===undefined || r.campaign==='spring');
     need((r.campaign==='spring')===!!c.rules?.deal);
     if (r.campaign==='spring') {

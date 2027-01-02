@@ -446,7 +446,7 @@ export const HOWTO6 = {
     { title: '길막', body: '길에 가만히 서면 작은 동물이 대장 앞에 쌓여요. 빙 둘러진 힘이 다하기 전에 비켜서면 모두 넘어지고 도토리도 두 배로 줘요. 너무 오래 버티면 떼에 밀려나고, 그 떼가 확 달려가요.', icon: 'move' },
     { title: '꿀범벅', body: '꿀단지로 20마리 넘게 덮으면 다음 꿀단지가 금방 돌아와요. 많이 덮을수록 더 빨라요. 대장 동물이 휘청일 때 맞히면 크게 아파해요.', icon: 'honey' },
     { title: '문 앞에서 버티기', body: '문에 닿은 동물은 잠깐 문을 갉다가 도토리를 가져가요. 그 사이에 쓰러뜨리면 하나도 안 뺏겨요. 대장이 곁에 서 있으면 문이 더 오래 버텨요.', icon: 'barn' },
-    { title: '싹쓸이 선물과 합체', body: '떼를 거의 다 쓸면 그 자리에서 카드를 골라요. 카드와 잘 맞는 초소에 별을 주면 둘이 합체해서 훨씬 커져요. 카드에 합체라고 적혀 있어요.', icon: 'evolve' },
+    { title: '싹쓸이 선물과 합체', body: '떼를 거의 다 쓸면 그 자리에서 카드를 골라요. 카드와 잘 맞는 초소에 별을 주면 둘이 합체해서 훨씬 커져요. 합체할 때마다 다음 합체에는 별이 더 들어요.', icon: 'evolve' },
     { title: '꼬리 뛰기', body: '웨이브 끝에 남은 몇 마리는 문으로 냅다 뛰어요. 마지막까지 길을 봐 줘요.', icon: 'rush' },
     { title: '겹쳐 부르기', body: '동물이 남아 있을 때 다음 웨이브를 부르면 도토리를 바로 받고 꿀단지와 통나무도 빨리 차요. 많이 남았을수록 더 받아요.', icon: 'coin' },
   ],
@@ -588,14 +588,17 @@ export const HANDS_TEXT = {
 export const COMBINE_TEXT = {
   gift: '싹쓸이 선물!',
   now: '합체!',
-  maybe: '합체?',
+  maybe: n => '별 ' + n + '개면 합체',
+  twin: '거울 둘이면 합체',
   again: '합체 중',
   // The offer's line under the card, beside the tower's picture: [a word, what the two become]. And 내 카드's, while the tower still sleeps.
   into: name => ['이 초소와', name],
   later: name => ['별을 주면', name],
   more: name => ['더 세져요', name],
-  wants: (tower, name) => tower + '에 별을 주면 ' + name,
+  wants: (tower, name, need) => tower + ' 별 ' + need + '개면 ' + name,
   star: '별을 주면 합체!',
+  left: (name, n) => name + '까지 별 ' + n + '개',
+  pair: '가까이 거울이 하나 더 있으면 합체!',
   made: name => '합체! ' + name,
   link: (from, to) => '이어졌다! ' + from + ' → ' + to,
 };
@@ -623,6 +626,8 @@ export const FEEL_TEXT = {
   next: '다음 목표',
   goals: {
     leader: name => '다음 목표 · 문 앞에서 ' + name + ' 쓰러뜨리기',
+    form: ({ name, left, pair }) => '다음 목표 · ' + name + (pair ? ' (거울 하나 더!)' : left ? '까지 별 ' + left + '개' : ' 만들기'),
+    forms: ({ made, of }) => '다음 목표 · 합체 모으기 ' + made + '/' + of,
     clean: n => '다음 목표 · 한 마리도 놓치지 않기 (이번엔 ' + n + '마리)',
     fewer: n => '다음 목표 · 놓친 친구 ' + n + '마리 아래로',
     sweep: n => '다음 목표 · 한 번에 ' + n + '마리 쓸기',

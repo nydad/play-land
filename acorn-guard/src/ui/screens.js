@@ -397,7 +397,7 @@ export function makeScreens(overlay, game, api) {
       row.append(el('small','ag-traits',duration+' · 보유 '+c.stacks+'장'));
       // combine
       const form=api.formInfo?.(c.id);
-      if(form) row.append(el('small','ag-traits ag-form-'+form.state,form.state==='made' ? COMBINE_TEXT.made(form.name)+' · '+form.text : COMBINE_TEXT.wants(TOWERS[form.family].name,form.name)));
+      if(form) row.append(el('small','ag-traits ag-form-'+form.state,form.state==='made' ? COMBINE_TEXT.made(form.name)+' · '+form.text : form.pair ? COMBINE_TEXT.pair : COMBINE_TEXT.wants(TOWERS[form.family].name,form.name,form.need)));
       if(numbers) row.append(numbers);
       if(c.stacks>1 && c.effect && duration!=='즉시') row.append(el('small','ag-traits',c.effect));
       list.append(row);
@@ -681,7 +681,7 @@ export function makeScreens(overlay, game, api) {
       // combine: picking it would make a big form, or would once a tower of its family awakens (sim/combine.js formInfo).
       const form=api.formInfo?.(p.id);
       if(form) {
-        const [ribbon,say]=form.state==='ready' ? [COMBINE_TEXT.now,COMBINE_TEXT.into] : form.state==='made' ? [COMBINE_TEXT.again,COMBINE_TEXT.more] : [COMBINE_TEXT.maybe,COMBINE_TEXT.later];
+        const [ribbon,say]=form.state==='ready' ? [COMBINE_TEXT.now,COMBINE_TEXT.into] : form.state==='made' ? [COMBINE_TEXT.again,COMBINE_TEXT.more] : [form.pair ? COMBINE_TEXT.twin : COMBINE_TEXT.maybe(form.need),COMBINE_TEXT.later];
         const line=el('small','ag-form-line'),words=el('span'),[how,name]=say(form.name);
         words.append(el('i','',how),el('b','',name));line.append(art(form.family),words);
         card.classList.add('ag-form','ag-form-'+form.state);card.append(el('em','ag-form-ribbon',ribbon),line);
@@ -952,7 +952,7 @@ export function makeScreens(overlay, game, api) {
   function result(s,final) {
     const spring=campaignOf(s)==='spring',row=spring ? rulesOf(s).data.CHAPTERS[s.chapter-1] : null,gear=!final && row?.gear;
     // 4.0.0 봄 잔치: 2부's finale has its own words (SPRING_TEXT.finale), and a run that opened the endless forest says so on the title once.
-    const six=!!v6Of(s),ctx={final,detail:chapterDetail,mvp};
+    const six=!!v6Of(s),ctx={final,detail:chapterDetail,mvp,goal:six ? api.formGoal?.() ?? null : null};
     open(final?'victory':'chapterClear',final && spring ? SPRING_TEXT.finale[0] : (six && resultTitle(s,ctx)) || '스테이지 '+s.chapter+' 클리어!',actTitleOf(s));
     if(final && spring && !endlessWasOpen) openedNotice=true;
     panel.prepend(art(final?'hero':gear || 'barn'));

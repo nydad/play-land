@@ -466,7 +466,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   }
   const tray=makeTray(trayNode,state,command,onBuildPreview,text=>enqueue(text,'','target','toast',{duration:2200}),starReels,()=>getSim());
   const screens=makeScreens(find('overlay'),game,{state,settings,command,menu,setting,mvp,getEndlessSave,finishStars:(panel,fold)=>starReels.finishOn(panel,fold),adviseSwap:(leaks,s)=>beats.advise(leaks,s),clear:()=>{input.clear();tray.close();},toast,
-    checkpoints:()=>getSim()?.checkpoints,formInfo:card=>getSim()?.formInfo?.(card) ?? null,endlessRecord:()=>record});
+    checkpoints:()=>getSim()?.checkpoints,formInfo:card=>getSim()?.formInfo?.(card) ?? null,formGoal:()=>getSim()?.formGoal ?? null,endlessRecord:()=>record});
   // feel: the HUD's side of docs/V6.md section 12 (ui/beats.js). Asked in a new run only.
   const beats=makeBeats({enqueue:(...args)=>enqueue(...args),toast,haptic,pulse,told:key=>told(surprisesSaid,key),state,sim:getSim,call,cardWait,tray,screens,reduced,settings,
     project:worldToScreen,world:find('world'),root,drop:fn=>notices.drop(fn),sheet:()=>trayNode.classList.contains('open') && !sideW ? sheetH : 0});

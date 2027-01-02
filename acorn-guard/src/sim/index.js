@@ -30,7 +30,7 @@ import { events } from './events.js';
 // hands
 import { holdState, potAim, potTick } from './hands.js';
 // combine
-import { formHint, formInfo } from './combine.js';
+import { formGoal, formHint, formInfo, formLeft } from './combine.js';
 // feel
 import { callOffer, retryWaits, showShots } from './feel.js';
 export { RULES_VERSION };
@@ -312,6 +312,8 @@ export function createSim({seed=1,runId,mode='story',campaign='winter',difficult
     // combine
     formInfo:card=>c.v6 ? formInfo(c,card) : null,
     formHint:towerId=>{ const t=c.v6 ? c.towerById.get(towerId) : null; return t ? formHint(c,t) : null; },
+    formLeft:towerId=>{ const t=c.v6 ? c.towerById.get(towerId) : null; return t ? formLeft(c,t) : 0; },
+    get formGoal() { return c.v6 ? formGoal(c) : null; },
     // feel
     get callPrize() { return c.v6 ? callOffer(c) : null; },
     get retryWaits() { return !!c.v6 && retryWaits(c); },

@@ -117,3 +117,17 @@ test('6.0.0 까치밥 감나무: the same seed does the same twice', () => {
   const run = () => { const at = seated(12), seen = ram(at, 4); return JSON.stringify([seen.filter(e => e.type.startsWith('tree')), at.s.enemies.map(e => [e.id, e.x, e.y, e.z, e.hp])]); };
   assert.equal(run(), run());
 });
+test('6.0.0 까치밥 감나무, the picture: the forest\'s own trees step aside, and only those of the stage come back', async () => {
+  const { TreeFx } = await import('../src/view/wild/tree.js');
+  const prop = (x, until) => ({ d: { kind: 'maple', x, z: 0, until }, record: { rig: { root: { visible: true } } }, sink: 0 }), near = prop(1), gone = prop(-1, 4), far = prop(9), seen = p => p.record.rig.root.visible;
+  const terrain = { chapter: 3, props: [near, gone, far], stagesOf: d => d, animate: (p, how) => { p.record.rig.root.visible = how === 'born'; }, place: (p, on) => { p.record.rig.root.visible = on; } }, none = () => {};
+  const fx = new TreeFx({ terrain, clock: 0, ground: () => 0, prop: none, say: none, numbers: { tag: none }, feel: { bump: none, hitStop: none }, fx: { ring: none, burst: none } });
+  const row = { spot: 0, x: 0, z: 0, rx: 0, rz: 2, face: 0, skin: 'persimmon', fruit: 12, birds: 20, shaken: false }, run = (rows, n = 60) => { for (let i = 0; i < n; i++) fx.update(rows, {}, 1 / 30); };
+  run([row]);
+  assert.deepEqual([near, gone, far].map(seen), [false, false, true]);
+  fx.event({ type: 'treeRam', by: 'hero', x: 0, z: 0, fx: 0, fz: 1, birds: 20, fruit: 2, honey: false, drops: [[0, 2, 0.4], [1, 2, 0.5]] });
+  fx.event({ type: 'treeSplat', x: 0, z: 2, n: 1 });
+  terrain.chapter = 4;   // the next stage has opened the clearing one of them stood in
+  run([]);
+  assert.deepEqual([near, gone, far].map(seen), [true, false, true]);
+});

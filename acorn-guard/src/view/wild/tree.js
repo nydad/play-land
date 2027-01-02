@@ -12,17 +12,21 @@ export const TREE_POSES = {
   fall(e, p, t, k) { p.rx = t * (9 + (e.id % 5)) * k; p.rz = 0.6 * Math.sin(t * 13 + e.id) * k; p.sx *= 1 + 0.35 * k; },
 };
 export class TreeFx {
-  constructor(kit) { this.kit = kit; this.away = []; this.reset(); }
-  reset() { this.bend = null; this.rustle = 0; this.rain = []; this.splats = []; this.stood = new Map(); this.back(); }
-  // The forest's trees and bushes that stood in its way come back.
-  back() { for (const p of this.away) this.kit.terrain.animate(p, 'born'); this.away = []; }
+  constructor(kit) { this.kit = kit; this.reset(); }
+  reset() { this.bend = null; this.rustle = 0; this.rain = []; this.splats = []; this.stood = new Map(); this.away = []; }
+  // The forest's trees and bushes that stood in its way come back: those that stand on this board in this stage. (After a reset the terrain has put them all back itself.)
+  back() {
+    const { terrain } = this.kit, ch = terrain.chapter;
+    for (const p of this.away) { const d = terrain.stagesOf(p.d); if (terrain.props.includes(p) && (d.chapter ?? 1) <= ch && !(d.until <= ch)) terrain.animate(p, 'born'); }
+    this.away = [];
+  }
   event(e) {
     const K = this.kit;
     if (e.type === 'treeRustle') { this.rustle = 1; K.say('tree', T.rustle, e.x, 3.3, e.z, { size: 24, life: 0.7 }); }
     else if (e.type === 'treeLeave' && e.n <= 0 && e.fruit < 0.01) K.say('tree', T.gone, e.x, 3.6, e.z, { size: 26, color: '#ffb27a', life: 1.3 });
     else if (e.type === 'treeRam') {
       const dx = e.x - e.fx, dz = e.z - e.fz, l = Math.hypot(dx, dz) || 1, big = Math.min(1, e.birds / 24), y = K.ground(e.x, e.z);
-      this.bend = { x: dx / l, z: dz / l, t: 0, k: 0.24 + 0.14 * big };
+      this.bend = { x: dx / l, z: dz / l, t: 0, k: (0.24 + 0.14 * big) * (K.calm ? 0.3 : 1) };
       K.feel.bump(0.5 + 0.5 * big);
       if (e.birds >= 8) K.feel.hitStop(0.05 + 0.06 * big);
       K.fx.ring(e.x, e.z, 2 + 2 * big, 0xfff0c0, 0.4, 0.8, y + 0.08);

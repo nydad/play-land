@@ -781,10 +781,10 @@ export class Enemies {
       const push = (this.pushed.size ? this.pushed.get(e.id) ?? 0 : 0) + (this.shove.size ? this.shove.get(e.id) ?? 0 : 0);
       // 6.0.0 a small animal of a new run has its own place across the road (view/crowd-lanes.js) and wheels round the corners.
       const at = march ? marchAt(e, this.routes?.get(e.pathId), this.at) : null, heading = at ? at.yaw : e.yaw, yaw = at ? heading + glance(e.id, heading, t) * this.feel.motion : e.yaw;
-      const x = at ? at.x + offset * e.hitX / norm + push*Math.sin(heading) : e.x + offset * e.hitX / norm + lateral*Math.cos(e.yaw) + (along + push)*Math.sin(e.yaw);
-      const z = at ? at.z + offset * e.hitZ / norm + push*Math.cos(heading) : e.z + offset * e.hitZ / norm - lateral*Math.sin(e.yaw) + (along + push)*Math.cos(e.yaw);
       if (at && !e.dusty && this.tumbles.size) { const k = this.tumbled(e.id); at.x = e.x + k * (at.x - e.x); at.z = e.z + k * (at.z - e.z); }
       if (e.dusty && at) { at.x = e.x + 0.62 * (at.x - e.x); at.z = e.z + 0.62 * (at.z - e.z); }
+      const x = at ? at.x + offset * e.hitX / norm + push*Math.sin(heading) : e.x + offset * e.hitX / norm + lateral*Math.cos(e.yaw) + (along + push)*Math.sin(e.yaw);
+      const z = at ? at.z + offset * e.hitZ / norm + push*Math.cos(heading) : e.z + offset * e.hitZ / norm - lateral*Math.sin(e.yaw) + (along + push)*Math.cos(e.yaw);
       // (The shadows of a crowd lay over each other into one dark pool: a marcher's is small and light.)
       if (!e.dusty) this.fx.mark(x, ground + 0.037, z, e.size * size * (march ? 0.86 : 1.2), 0x33213c, e.flying ? 0.31 : march ? 0.36 : 0.53, 0);
       // 3.7.0 제비: the shadow darkens and grows through the warning, so a player sees where the bird will skim the road.

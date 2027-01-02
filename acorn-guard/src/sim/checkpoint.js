@@ -11,16 +11,17 @@ import { MAX_ID, MAX_MONEY, MAX_COUNTER, clone, startPoint } from './world.js';
 import { levels, refresh, xpNext, stageFor } from './perks.js';
 import { auras, towerMemory, GROWTH_KEYS } from './towers.js';
 import { countdownBefore, breatherBefore } from './omen.js';
-import { validRain, crateMaxPurse } from './economy.js';
+import { validRain, crateMaxPurse, giftOwed } from './economy.js';
 import { honeyCooldown, rallyCooldown } from './combat.js';
 import { starPool, starUps, BUFF_KEYS, noBuffs } from './luck.js';
 import { growing, resetForest, springBoard, springGroups } from './forest.js';
 import { strengthAt } from '../data/campaigns.js';
 import { ENDLESS_PAY } from '../data/endless-pay.js';
 import { retryGiftFor } from '../data/v6/index.js';
+import { COMBINE } from '../data/v6/combine.js';
 import { milestoneAt } from './hunt.js';
 import { hordesReset } from './horde.js';
-import { aimAllowed, retryIn } from './feel.js';
+import { aimAllowed, openingTime, retryIn } from './feel.js';
 
 // 9 (v1.2): hero stage and honey cooldown, previewed champions, per-chapter fever, new bites and level data.
 // 10 (v2.0): surge modifier, retries re-roll luck, overlap call premium, lane-identity waves and retuned data.
@@ -60,7 +61,7 @@ function freeze(value) {
 function savedPerks(c) {
   const {offer, ...rest}=c.s.perks;
   // 3.6.0: the forest's gift's hand says so (gift: its milestone wave), so a reload shows it as the gift's.
-  const hand=offer ? {id:offer.id,cards:offer.cards.map(card=>card.id),...(offer.gift && {gift:offer.gift})} : c.savedOffer;
+  const hand=offer ? {id:offer.id,cards:offer.cards.map(card=>card.id),...(offer.gift && {gift:offer.gift}),...(offer.free && {free:true})} : c.savedOffer;
   return {...clone(rest),...(hand && {offer:hand})};
 }
 
@@ -101,11 +102,11 @@ export function settleBoard(c) {
   for (const key of ['wave','chapter']) if (c.cp[key]) c.cp[key]=Object.freeze({...c.cp[key],...update});
 }
 export function capture(c,next,chapterStart=false) {
-  const s=c.s,w=s.wave,phase=s.suspended??s;
+  const s=c.s,w=s.wave,phase=s.suspended??s,owed=c.v6 ? giftOwed(c) : 0;
   const cp=freeze({
     ...(next===null ? {cleared:s.chapter} : {}),
     gen:s.gen,t:s.t,tick:c.tick,chapterTick:c.chapterTick,rng:c.rng,nextId:c.nextId,chapter:s.chapter,mode:s.mode,difficulty:s.difficulty,
-    money:s.money,income:c.income??0,prepaidIncome:c.prepaidIncome??0,barn:{hp:s.barn.hp,maxHp:s.barn.maxHp},
+    money:Math.min(MAX_MONEY,s.money+owed),income:(c.income??0)+owed,prepaidIncome:c.prepaidIncome??0,barn:{hp:s.barn.hp,maxHp:s.barn.maxHp},
     fever:{...s.fever},buffs:{...noBuffs(),...s.buffs},...slotPityOf(s),feverGrace:c.feverGrace,rain:clone(c.rain),skippedCountdown:c.skippedCountdown,
     hero:{level:s.hero.level,xp:s.hero.xp,ult:Math.min(1,s.hero.ult+(c.cast?.crateCharge??0)),stage:s.hero.stage,honeyCd:s.hero.honeyCd,rallyCd:s.hero.rallyCd,logCd:s.hero.logCd},
     ...savedBoard(c),
@@ -204,7 +205,7 @@ function validateCheckpoint(c,cp,sites) {
     need(repeated || w.latest===w.next-1 || (w.latest===0 && w.latestIndex===-1));
   }
   const ch=c.data.CHAPTERS[cp.chapter-1];
-  const buildTime=cp.mode==='endless'?ENDLESS.buildTime:(ch.buildTime??WAVE.build);
+  const ownTime=cp.mode==='endless'?ENDLESS.buildTime:(ch.buildTime??WAVE.build), buildTime=c.v6 ? openingTime(c,cp.chapter,cp.mode,ownTime) : ownTime;
   // 3.2.0 눈보라: the countdown before a late stage's twist wave is the chapter's own plus the breather (sim/omen.js), and the clear-the-field trim
   // leaves the breather alone, so the bounds below are the old ones plus the breather. A save from before (a countdown of at most the chapter's own)
   // is inside them: the new countdown is longer, never shorter.
@@ -321,6 +322,7 @@ function validateCheckpoint(c,cp,sites) {
     need(cp.perks.offer.gift===undefined || cp.perks.offer.gift===gift);
     uniqueStrings(cards,key=>c.cards.has(key));
     need(cards.length>0 && cards.length<=PERK_RULE.cards);
+    need(cp.perks.offer.free===undefined || (cp.perks.offer.free===true && !!c.v6));
   }
   const stats=cp.stats;
   for (const k of statCounters) need(whole(stats[k]));
@@ -437,6 +439,8 @@ export function readSave(c,save) {
     // stage the cleared run waits for, one past its clear.
     // 6.0.0: the new rules' flag is true or absent, and only a story run has it.
     need(r.v6===undefined || (r.v6===true && points6(cp)));
+    // 합체 사다리 (sim/combine.js): the cards whose big form the run has made, in order; only a flagged run has the list.
+    if (r.forms!==undefined) { need(r.v6===true); uniqueStrings(r.forms,id=>has(COMBINE.forms,id)); }
     need(r.campaign===undefined || r.campaign==='spring');
     need((r.campaign==='spring')===!!c.rules?.deal);
     if (r.campaign==='spring') {

@@ -79,6 +79,8 @@ export class ThrowHold {
     let held = false;
     switch (e.type) {
       case 'ult': case 'multiKill': held = true; break;
+      // (6.0.0: and the chord of the sweep the log itself has just made.)
+      case 'sweep': case 'hordeSwept': held = this.fell !== null; break;
       case 'hit': held = e.by === 'ult' || e.by === 'log'; break;
       case 'knock': case 'shieldBreak': held = e.logId != null || this.run; break;
       case 'kill': held = felledByThrow(e); this.fell = held ? e : null; break;

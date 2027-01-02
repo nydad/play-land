@@ -30,8 +30,8 @@ test('6.0.0 a star\'s button tells the truth: the percent is the damage the star
       assert.ok(info.starCost > last, `${family} ★${info.starLevel + 1}: ${info.starCost} after ${last}`); last = info.starCost;
       assert.deepEqual(star(sim, t, big ? 'B' : null), { ok: true });
       const roll = t.starUps.at(-1), after = sim.towerInfo(t.id), grown = after.dps / before;
-      // (A wider shell scatters its shards wider: the panel's number is for ONE body, and there it gains a little less.)
-      if (Number.isFinite(grown)) assert.ok(grown > info.starGain - (roll.result === 'blastRadius' ? 0.1 : 0.011) && (big || !['range', 'refund'].includes(roll.result) || grown < info.starGain + 0.011), `${family} ★${after.starLevel}: says ${info.starGain}, gives ${grown}`);
+      // (An awakening star brings its awakening on top, which the button names. A wider shell scatters its shards wider: the panel's number is for ONE body, and there it gains a little less.)
+      if (Number.isFinite(grown)) assert.ok(grown > info.starGain - (roll.result === 'blastRadius' ? 0.1 : 0.011) && (big || V6.awaken.at.includes(after.starLevel) || !['range', 'refund'].includes(roll.result) || grown < info.starGain + 0.011), `${family} ★${after.starLevel}: says ${info.starGain}, gives ${grown}`);
       const n = after.starLevel; assert.ok(Math.abs(info.starGain - (n >= lateStars.from ? L : R)) < 0.011, `${family} ★${n} ${info.starGain}`);
     }
   }
@@ -137,12 +137,19 @@ test('6.0.0 the leader falls and its wave goes over: every small body left is st
   assert.ok(down.length && down.every(o => o.stunned > time - 0.5), 'they lie for a while');
 });
 
-test('6.0.0 a family gets dearer with every own tower past the second; the others keep their price', () => {
+test('6.0.0 the third tower of a family costs more, for itself and for its levels, the fourth more again; the first two keep their price, in whatever order they are bought', () => {
   const sim = rich(8), { same } = V6.curve, all = id => sim.state.towers.filter(t => t.type === id).length, { priceOf, alikeOf } = V6fn;
   for (const [n, k] of [[0, 1], [2, 1], [3, 1 + same.step], [5, 1 + 3 * same.step], [99, same.max]]) assert.ok(Math.abs(alikeOf(V6, n) - k) < 1e-9);
   const family = TOWER_ORDER.find(f => all(f) > same.from), t = sim.state.towers.find(o => o.type === family && o.level < 5);
   assert.ok(family, 'the practice board has a crowd of one family');
-  if (t) assert.equal(sim.towerInfo(t.id).nextCost, priceOf(V6, family, t.level + 1, 0, all(family)));
+  const own = sim.state.towers.filter(o => o.type === family).sort((a, b) => a.id - b.id), place = o => 1 + own.indexOf(o);
+  if (t) assert.equal(sim.towerInfo(t.id).nextCost, priceOf(V6, family, t.level + 1, 0, place(t)));
+  own.forEach((o, i) => assert.equal(sim.priceOf(family, 5, o.id), priceOf(V6, family, 5, 0, i + 1)));
+  assert.equal(sim.priceOf(family, 1), priceOf(V6, family, 1, sim.state.towers.length, own.length + 1));
+  // Six, bought side by side or two to the top first: each costs by its own place, so the sum is one.
+  const climb = (from, to, n) => { let sum = 0; for (let l = from; l <= to; l++) sum += priceOf(V6, 'cannon', l, 0, n); return sum; };
+  const wide = [1, 2, 3, 4, 5, 6].reduce((n, k) => n + climb(2, 3, k), 0) + [1, 2, 3, 4, 5, 6].reduce((n, k) => n + climb(4, 5, k), 0), tall = [1, 2, 3, 4, 5, 6].reduce((n, k) => n + climb(2, 5, k), 0);
+  assert.equal(wide, tall);
   assert.equal(alikeOf(null, 9), 1);
 });
 

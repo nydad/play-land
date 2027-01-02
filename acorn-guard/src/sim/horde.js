@@ -5,7 +5,8 @@
 import { DT } from '../data/constants.js';
 import { dustSpawn } from './dust.js';
 import { groundRoads, queueReinforcements, status } from './enemies.js';
-import { sweptClean } from './combine.js';
+import { oneBlow, sweptClean } from './combine.js';
+import { finaleFall } from './finale.js';
 import { wildJoin } from './wild/index.js';
 
 // startWave: one record a horde group. `groups` are the groups the schedule was made from (a slot's g is an index into them).
@@ -21,7 +22,7 @@ const memoryOf=(c,h)=>{ const all=c.hordeMem??=new Map(); let row=all.get(h.id);
 // Every spawner tick of a wave that is sending animals: the clock to the first body and the warning.
 export function hordesTick(c,wave,elapsed,groups) {
   for (const h of c.s.hordes) {
-    if (h.wave!==wave || (h.state!=='waiting' && h.state!=='warned')) continue;
+    if (h.wave!==wave || h.called || (h.state!=='waiting' && h.state!=='warned')) continue;
     h.in=Math.max(0,groups[Number(h.id.slice(h.id.indexOf(':')+1))].delay-elapsed);
     if (h.state==='waiting' && h.in<=c.v6.horde.warn) { h.state='warned'; c.emit('hordeWarn',{id:h.id,wave,pathId:h.pathId,enemy:h.enemy,count:h.count,in:h.in,...(h.trick && {trick:h.trick,...(h.skin && {skin:h.skin})})}); }
   }
@@ -52,10 +53,10 @@ export function hordeLost(c,e,m,fell) {
   } else h.leaked++;
   if (h.alive || h.spawned<h.count) return;
   h.state='over';
-  const clean=h.killed>=h.count*c.v6.horde.sweepShare;
+  const clean=h.killed>=h.count*c.v6.horde.sweepShare, blow=clean && oneBlow(c,mem.burst,h.count);
   c.emit('hordeSwept',{id:h.id,wave:h.wave,pathId:h.pathId,enemy:h.enemy,count:h.count,killed:h.killed,leaked:h.leaked,
-    time:h.firstT===undefined ? 0 : c.s.t-h.firstT,far:mem.far,burst:mem.burst,clean,x:e.x,z:e.z});
-  if (clean) sweptClean(c,h);
+    time:h.firstT===undefined ? 0 : c.s.t-h.firstT,far:mem.far,burst:mem.burst,clean,...(blow && {blow}),x:e.x,z:e.z});
+  if (clean) sweptClean(c,h,blow ? mem.burst : 0);
 }
 // 꼬리 뛰기 (data/v6/threat.js THREAT.tail): a wave that has sent everybody and has only a few ordinary animals left, or whose stragglers have been about for
 // `late` s. They bolt for the door and nothing shoves them back (enemies.moveEnemies: m.firm), so a fight that is won ends in a chase and not in a minute of
@@ -63,7 +64,7 @@ export function hordeLost(c,e,m,fell) {
 // 불러오기 (THREAT.escort): a finale never empties around its leader. Asked once a tick a running wave (sim/waves.js), before its called ones are let out.
 export function escorts(c,row) {
   const E=c.v6.threat.escort;
-  if (!E || row.spawning || row.reinforcements?.size || !c.s.bosses.length) return;
+  if (!E || c.finale || c.finaleCall?.left || row.spawning || row.reinforcements?.size || !c.s.bosses.length) return;
   let leader=null, n=0;
   for (const e of c.s.enemies) if (e.hp>0 && !e.decoy) { if (!e.boss) n++; else if (e.wave===row.globalIndex && !e.visit) leader=e; }
   if (!leader) return;
@@ -81,6 +82,7 @@ export function escorts(c,row) {
 // stage's big moment: the mass behind it lies there for the taking instead of walking on as if nothing had happened.
 export function rout(c,leader) {
   const time=c.v6?.threat.rout;
+  if (!leader.decoy && finaleFall(c,leader)) return;   // (the stage's last one: they do not get up again)
   if (!time || leader.decoy || c.s.enemies.some(e=>e.boss && e.hp>0 && e!==leader && !e.decoy && e.wave===leader.wave)) return;
   const far=e=>(e.x-leader.x)**2+(e.z-leader.z)**2, hit=[];
   for (const e of c.s.enemies) if (e.wave===leader.wave && e.hp>0 && !e.boss && !e.decoy && !e.hidden && e.type!=='toad') { if (!e.stunned) status(c,e,'stun',true); e.stunned=Math.max(e.stunned,time); hit.push(e); }
@@ -95,7 +97,8 @@ export function tailPace(c,wave) {
   if (!own) sent.set(wave,own={at:c.tick,said:false});
   // (A leader that still calls for more, or is about to, keeps the stage: nobody bolts beside it.)
   if (c.v6.threat.escort && c.s.bosses.length && c.s.enemies.some(e=>e.boss && e.hp>0 && !e.decoy && !e.visit && e.wave===wave)) return 1;
-  if (row.alive>T.left && (c.tick-own.at)*DT<T.late) return 1;
+  // (A burrow of 2부 that is about to move waits for an empty field: there more of them run.)
+  if (row.alive>(c.forestHoldAt!=null ? T.hold ?? T.left : T.left) && (c.tick-own.at)*DT<T.late) return 1;
   let front=null;
   for (const e of c.s.enemies) if (e.wave===wave && e.hp>0 && !e.boss && e.type!=='toad' && !e.decoy && (!front || e.d>front.d)) front=e;
   if (!front) return 1;

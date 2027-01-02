@@ -82,9 +82,19 @@ export function callOffer(c) {
 // checkpoint.js restore: the seconds before the restored wave starts by itself; null: it waits for the call (then retryWaits must be true).
 export const retryIn = c => row(c, 'retry')?.wait && c.s.mode === 'story' && c.replayCountdown ? null : WAVE.retry;
 // Does a retried wave wait for the player? (waves.js callState: it can be called although no clock runs.) Read off the state: no clock on a replayed start.
-export const retryWaits = c => !!row(c, 'retry')?.wait && c.replayCountdown && c.s.wave.nextIn === null && c.s.wave.next !== null;
-// towers.js refundFor: a sale pays all the tower took. Only on a retry (the checkpoint counts them), until the wave is called.
-export const fullRefund = (c, t) => !!row(c, 'retry')?.refund && !!c.cp.wave?.retried && retryWaits(c);
+export const retryWaits = c => shopHeld(c) || (!!row(c, 'retry')?.wait && c.replayCountdown && c.s.wave.nextIn === null && c.s.wave.next !== null);
+// towers.js refundFor: a sale pays all the tower took. On a retry (the checkpoint counts them) until the wave is called, and while a late stage opens (shop).
+export const fullRefund = (c, t) => shopOpen(c) || (!!row(c, 'retry')?.refund && !!c.cp.wave?.retried && retryWaits(c));
+
+// ---- 손보는 시간 (FEEL6.shop): the opening of a late stage ----
+const shopAt = (c, stage, mode) => { const S = row(c, 'shop'); return S && mode === 'story' && stage >= S.from ? S : null; };
+// The seconds before a stage's first wave: the chapter's own (`own`), or the shop's.
+export const openingTime = (c, stage, mode, own) => Math.max(own, shopAt(c, stage, mode)?.time ?? 0);
+// Is the board being changed now? (The stage's first wave has not been called; a card on the table hides the field, and nothing is sold then.)
+export const shopOpen = c => c.s.phase === 'build' && c.s.wave.latestIndex < 0 && !!shopAt(c, c.s.chapter, c.s.mode);
+// A sale has stopped its clock (c.shopHeld; nothing of it is saved: a reload starts the seconds that were left again).
+export const shopHeld = c => !!c.shopHeld && shopOpen(c);
+export function soldInShop(c) { if (shopOpen(c)) { c.shopHeld = true; c.s.wave.nextIn = null; } }
 
 // ---- a leader's end ----
 // enemies.js moveEnemies, a leader's pace this tick, after dustPace and holdPace. (Its stop is the door's: sim/hands.js gives a leader three seconds to gnaw,
@@ -125,4 +135,4 @@ export function showShots(c) {
 }
 
 // A restore, a stage's start and a wave that starts on an empty field (docs/V6.md section 12, 비우기).
-export function feelReset(c) { c.lastLeader = null; c.clearT = null; }
+export function feelReset(c) { c.lastLeader = null; c.clearT = null; c.shopHeld = false; }

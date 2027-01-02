@@ -69,7 +69,8 @@ export function createPlayer(sim, { kind = 'careful', seed = 1, plan = {}, rando
         list.push({ id: t.plotId, level: t.level, price: info.due, raw: gain, plain, worth: plain * blur() });
       } else if (info.starCost) {
         // The tray says how many stars the awakening is away: the nearer, the more he wants the next one.
-        const need = info.awaken?.next ? info.awaken.next - info.starLevel : Infinity, wish = need <= 3 ? 1 + 3 / need : 1;
+        // (합체 사다리: and how many its card's big form is away.)
+        const need = Math.min(info.awaken?.next ? info.awaken.next - info.starLevel : Infinity, sim.formLeft?.(t.id) || Infinity), wish = need <= 3 ? 1 + 3 / need : 1;
         const plain = Math.max(1, info.expectedDps * 0.2 / info.starCost * 100) * wish;
         list.push({ id: t.plotId, star: info.starLevel, price: info.starDue, raw: info.expectedDps * 0.2 / info.starCost * 100, plain, worth: plain * blur() });
       }

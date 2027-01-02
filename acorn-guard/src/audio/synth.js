@@ -24,6 +24,8 @@ export function createSynth(ctx) {
     return node;
   }
   const sfx = bus(master);
+  // The everyday sounds (priority 0 to 3) share a bed that steps back for a moment when something big speaks (bed()).
+  const low = bus(sfx);
   const music = bus(master, 0.62);
   const duck = bus(music);
   const sources = { sfx: new Set(), music: new Set() };
@@ -33,13 +35,20 @@ export function createSynth(ctx) {
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
 
   // A few fixed stereo positions avoid allocating a panner on every pellet.
-  const positions = Array.from({ length: 7 }, (_, i) => {
-    if (!ctx.createStereoPanner || i === 3) return sfx;
+  const lane = to => Array.from({ length: 7 }, (_, i) => {
+    if (!ctx.createStereoPanner || i === 3) return to;
     const pan = ctx.createStereoPanner();
     pan.pan.value = (i - 3) * 0.22;
-    pan.connect(sfx);
+    pan.connect(to);
     return pan;
   });
+  const positions = lane(sfx), everyday = lane(low);
+  function bed(level, hold, back = 0.12) {
+    const t = ctx.currentTime, g = low.gain;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(level, t, 0.02);
+    g.setTargetAtTime(1, t + hold, back);
+  }
 
   function release(v) {
     if (!v.pool.delete(v)) return;
@@ -171,7 +180,7 @@ export function createSynth(ctx) {
   }
 
   function effect(dx, volume, priority, pitched, recipe) {
-    const dest = positions[3 + Math.round(clamp(dx / 16, -1, 1) * 3)];
+    const dest = (priority < 4 ? everyday : positions)[3 + Math.round(clamp(dx / 16, -1, 1) * 3)];
     let gain;
     // Include the recipe itself as a reference while it schedules its layers.
     let refs = 1;
@@ -197,7 +206,7 @@ export function createSynth(ctx) {
   function clear(channel) {
     for (const v of sources[channel]) cut(v);
   }
-  return { ctx, sfx, music, duck, bus, instrument, effect, clear };
+  return { ctx, sfx, music, duck, bus, instrument, effect, bed, clear };
 }
 
 export function createBeam(synth) {

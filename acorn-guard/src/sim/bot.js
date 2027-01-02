@@ -218,7 +218,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       if (merit>plan) { plan=merit; reserve=Math.max(0,info.nextCost-p.paid); }
       // 3.8.0 봄숲: a 2부 stage opens on a gift of thousands, which 1부's purses never held, so the stars wait until every tower is Lv5 (the good
       // bot put stage 2's gift into four sling stars in wave 1 and lost the stage with its cannon and hive at Lv2).
-      if (spring) { every+=Math.max(0,info.nextCost-p.paid); for (let l=t.level+2;l<=5;l++) every+=costOf(t.type,l); }
+      if (spring) { every+=Math.max(0,info.nextCost-p.paid); for (let l=t.level+2;l<=5;l++) every+=costOf(t.type,l,t.id); }
     }
     if (spring) reserve=every;
     let best=null, score=-Infinity;

@@ -38,9 +38,9 @@ function zap(s, power) {
     { wave: 'square', to: 165 / power, lp: 2400, wobble: [58, 105] });
 }
 
-function pop(s, f, gain = 0.12) {
-  s.tone(f, 0.115, gain, { to: f * 0.37 });
-  s.tone(f * 1.45, 0.035, gain * 0.44, { to: f * 1.85, wave: 'triangle' });
+function pop(s, f, gain = 0.12, { at = 0, priority = 0 } = {}) {
+  s.tone(f, 0.115, gain, { to: f * 0.37, at, priority });
+  s.tone(f * 1.45, 0.035, gain * 0.44, { to: f * 1.85, wave: 'triangle', at, priority: priority - 1 });
 }
 
 function wing(s, f = 1250) {
@@ -83,25 +83,25 @@ export const effects = {
   // dust: the balls roll (a beat each call, every .3 s; k 0..1: how many of them): a soft tumbling drum and the scurry over the dirt.
   dustRun(s, k = 0) {
     for (let i = 0; i < 3; i++) s.tone(118 - 14 * i, 0.09, 0.03 + 0.045 * k, { to: 62, wave: 'triangle', at: i * 0.1 });
-    s.noise(520, 0.28, 0.04 + 0.06 * k, { to: 300, filter: 'lowpass', attack: 0.05, hold: 0.4 });
-    s.noise(3100, 0.05, 0.012 + 0.014 * k, { q: 1.4, at: 0.06 }); s.noise(2600, 0.05, 0.012 + 0.014 * k, { q: 1.4, at: 0.19 });
+    s.noise(900, 0.3, 0.10 + 0.10 * k, { to: 600, q: 0.8, attack: 0.05, hold: 0.4 });
+    s.noise(3100, 0.05, 0.03 + 0.03 * k, { q: 1.4, at: 0.06 }); s.noise(2600, 0.05, 0.03 + 0.03 * k, { q: 1.4, at: 0.19 });
   },
   // A ball bursts (k: which of its horde, 0 the first): each one a step higher than the one before, so a horde goes pop, pop, pop up the scale.
   dustOpen(s, k = 0) {
     const f = hz(62 + PENTA[Math.min(4, k + (k > 1 ? 1 : 0))]);
-    boom(s, 0.35); s.tone(f * 1.6, 0.2, 0.2, { to: f * 0.5 }); pop(s, f * 2, 0.11);
-    s.noise(1700 + 260 * k, 0.24, 0.2, { to: 420, attack: 0.004 });
+    boom(s, 0.5); s.tone(f * 1.6, 0.2, 0.28, { to: f * 0.5 }); pop(s, f * 2, 0.155);
+    s.noise(1700 + 260 * k, 0.24, 0.28, { to: 420, attack: 0.004 });
     s.noise(4200, 0.16, 0.045, { to: 1500, at: 0.05, q: 0.8 });
     bell(s, f * 4, 0.02, 0.035, 0.18);
   },
   // A mass of heavy bodies walks: one thud a beat (k 0..1: how many).
-  massStep(s, k = 0) { s.tone(84, 0.16, 0.08 + 0.1 * k, { to: 44, wave: 'triangle' }); s.noise(190, 0.14, 0.08 + 0.08 * k, { to: 110, filter: 'lowpass' }); },
+  massStep(s, k = 0) { s.tone(84, 0.16, 0.08 + 0.1 * k, { to: 44, wave: 'triangle' }); s.noise(190, 0.14, 0.08 + 0.08 * k, { to: 110, filter: 'lowpass' }); s.noise(700, 0.05, 0.1 + 0.1 * k, { to: 380, q: 1.2 }); },
   // hands: the crowd knocks against him (n: how many he holds, the knock climbs with them; -1: his strength is going, two quick ticks), the whole row goes over
   // (k 0..1: the strength he had used: the longer he dared, the more bells), they bowl him over, a pot on n animals, teeth in the door (k 0..1: how near the
   // bite), the bite that did not come.
   holdOn(s, n = 0) {
     if (n < 0) { [0, 0.075].forEach(at => { s.tone(1180, 0.045, 0.085, { to: 940, wave: 'triangle', at }); s.noise(2400, 0.02, 0.06, { at, q: 2 }); }); return; }
-    const k = Math.min(1, n / 80), f = 250 + 260 * k;
+    const k = Math.min(1, n / 80), f = hz(59 + PENTA[Math.floor(n / 12) % 5] + 12 * Math.floor(Math.floor(n / 12) / 5));
     s.tone(f, 0.075, 0.2 + 0.05 * k, { wave: 'triangle', to: f * 0.52 });
     s.noise(820 + 500 * k, 0.035, 0.17, { q: 1.7 });
     if (k > 0.25) s.tone(f * 1.34, 0.06, 0.1, { wave: 'triangle', to: f * 0.7, at: 0.045 });
@@ -126,13 +126,15 @@ export const effects = {
     pop(s, 390 + 90 * k, 0.15);
     s.tone(390, 0.34, 0.13, { to: 138, wobble: [11, 140], at: 0.03 });
     s.noise(780, 0.3, 0.16, { to: 240, filter: 'lowpass', at: 0.05 });
-    [74, 81, 86].slice(0, 2 + Math.round(k)).forEach((m, i) => bell(s, hz(m), 0.16 + 0.075 * i, 0.06 + 0.02 * k, 0.4));
+    if (k > 0.3) boom(s, 0.9 * k, 0.02);
+    [74, 78, 81, 86, 90, 93].slice(0, 2 + Math.round(4 * k)).forEach((m, i) => bell(s, hz(m), 0.16 + 0.06 * i, 0.06 + 0.03 * k, 0.4));
   },
   gnaw(s, k = 0) {
     const n = k > 0.55 ? 3 : 2, gap = k > 0.55 ? 0.066 : 0.1;
-    for (let i = 0; i < n; i++) s.noise(2500 - 420 * (i % 2) + 500 * k, 0.05, 0.16 + 0.09 * k, { to: 1250, at: i * gap, q: 1.9 });
-    s.tone(190, 0.05, 0.05 + 0.05 * k, { wave: 'triangle', to: 120 });
+    for (let i = 0; i < n; i++) s.noise(2500 - 420 * (i % 2) + 500 * k, 0.05, 0.55 + 0.25 * k, { to: 1250, at: i * gap, q: 1.9 });
+    knock(s, 0, 0.09 + 0.07 * k);
   },
+  doorStart(s) { [0, 0.12].forEach(at => knock(s, at, 0.2)); s.noise(1900, 0.09, 0.16, { to: 900, at: 0.02, q: 1.6 }); },
   doorSaved(s) {
     knock(s, 0, 0.1);
     [74, 78, 81].forEach((m, i) => brass(s, m, 0.05 + i * 0.07, i === 2 ? 0.26 : 0.065, 0.06));
@@ -147,11 +149,11 @@ export const effects = {
   },
   // The card's high note falls and the tower's low one climbs while the card flies (0.46 s and the squat); they meet with a boom in a third note, a wide
   // bright chord over it. As long as the moment: view/form-fx.js.
-  combine(s) {
-    s.tone(hz(93), 0.56, 0.085, { to: hz(81), wave: 'triangle', attack: 0.02, hold: 0.4 });
-    s.tone(hz(57), 0.56, 0.12, { to: hz(69), wave: 'triangle', attack: 0.05, hold: 0.45 });
-    s.noise(700, 0.56, 0.09, { to: 4200, attack: 0.5 });
-    const at = 0.62;
+  combine(s, late = 0) {
+    s.tone(hz(93), 0.56 + late, 0.085, { to: hz(81), wave: 'triangle', attack: 0.02, hold: 0.4 });
+    s.tone(hz(57), 0.56 + late, 0.12, { to: hz(69), wave: 'triangle', attack: 0.05, hold: 0.45 });
+    s.noise(700, 0.56 + late, 0.09, { to: 4200, attack: 0.5 + late });
+    const at = 0.62 + late;
     boom(s, 1.25, at); knock(s, at + 0.03, 0.16);
     [62, 69, 74, 78].forEach((n, i) => brass(s, n, at + 0.02 * i, 0.5, 0.072));
     [86, 90, 93, 98].forEach((n, i) => bell(s, hz(n), at + 0.07 + 0.06 * i, 0.075, 0.75));
@@ -169,12 +171,28 @@ export const effects = {
   lastThud(s) { s.tone(74, 0.5, 0.34, { to: 30, wave: 'sine', at: 1.0 }); s.noise(160, 0.35, 0.22, { to: 60, filter: 'lowpass', at: 1.0 }); },
   acornRain(s) { for (let i = 0; i < 16; i++) s.tone(1180 + 190 * ((i * 7) % 5), 0.07, 0.045, { to: 820, wave: 'triangle', at: 1.18 + 0.078 * i + 0.02 * ((i * 3) % 4) }); },
   lastSigh(s) { s.noise(520, 0.9, 0.07, { to: 180, filter: 'lowpass', attack: 0.25, at: 0.15 }); s.tone(330, 0.5, 0.05, { to: 247, wave: 'triangle', at: 0.2 }); },
+  // late: the last leader calls (a horn of his own, low and then up, and a stamp); he falls and the field goes over after him for `time` s (wooden blocks that
+  // tumble faster and higher, over a roll that swells); the last one is down: the chord everybody knows from the sweep, twice as wide, and acorn bells.
+  finaleCall(s) { brass(s, 45, 0, 0.3, 0.12); brass(s, 50, 0.26, 0.2, 0.11); brass(s, 57, 0.44, 0.6, 0.12); boom(s, 1, 0.44); s.noise(300, 0.7, 0.13, { to: 130, filter: 'lowpass', attack: 0.08, hold: 0.4, at: 0.44 }); },
+  finaleRoll(s, time = 1) {
+    boom(s, 1.3); s.tone(62, 0.6, 0.22, { to: 32 });
+    s.noise(240, time + 0.25, 0.17, { to: 1500, filter: 'lowpass', attack: 0.7 * time, hold: 0.2, at: 0.05 });
+    const n = Math.round(9 + 8 * time);
+    for (let i = 0; i < n; i++) { const u = i / n, at = 0.08 + time * (1 - (1 - u) ** 1.5); s.tone(hz(climb(Math.floor(u * 11)) - 12), 0.1, 0.05 + 0.03 * u, { wave: 'triangle', at }); s.noise(900 + 1100 * u, 0.035, 0.07 + 0.05 * u, { q: 1.6, at }); }
+  },
+  finaleEnd(s, n = 30) {
+    const k = Math.min(1, n / 90);
+    boom(s, 0.9 + 0.5 * k); knock(s, 0.02, 0.15);
+    [62, 69, 74, 78, 81].forEach((m, i) => brass(s, m, 0.015 * i, 0.55 + 0.3 * k, 0.07));
+    [86, 90, 93, 98, 102].slice(0, 3 + Math.round(2 * k)).forEach((m, i) => bell(s, hz(m), 0.06 + 0.06 * i, 0.07, 0.7));
+  },
   dare(s) { for (let i = 0; i < 4; i++) s.tone([392, 494, 587, 784][i], 0.11, 0.085, { wave: 'triangle', at: i * 0.055 }); },
   // ---- 6.0.0 떼 ----
   // The burrow rumbles before a horde (a beat of low drums that quickens: n 0..), the horde breaks out.
   hordeRumble(s, n = 0) {
     for (let i = 0; i < 3 + n; i++) s.tone(92 - 4 * (i % 2), 0.13, 0.075 + 0.02 * n, { to: 48, wave: 'triangle', at: i * (0.17 - 0.025 * n) });
     s.noise(210, 0.5, 0.11 + 0.03 * n, { to: 120, filter: 'lowpass', attack: 0.06, hold: 0.3 });
+    for (let i = 0; i < 3 + n; i++) s.noise(620, 0.07, 0.13 + 0.03 * n, { to: 360, q: 1.1, at: i * (0.17 - 0.025 * n) });
   },
   hordeStart(s) {
     boom(s, 0.7);
@@ -194,9 +212,10 @@ export const effects = {
     if (tier > 1) bell(s, hz(93), 0.16, 0.055, 0.5);
   },
   // Swept clean: a short rising call and a shower of acorn bells.
-  sweptClean(s) {
-    [69, 74, 78, 81].forEach((n, i) => brass(s, n, i * 0.07, i === 3 ? 0.42 : 0.07, 0.078));
-    SLOT_COINS.slice(0, 7).forEach((n, i) => bell(s, hz(n), 0.24 + i * 0.05, 0.045, 0.24));
+  // (late: after the chord of its own last tier.)
+  sweptClean(s, late = 0) {
+    [69, 74, 78, 81].forEach((n, i) => brass(s, n, late + i * 0.07, i === 3 ? 0.42 : 0.07, 0.078));
+    SLOT_COINS.slice(0, 7).forEach((n, i) => bell(s, hz(n), late + 0.24 + i * 0.05, 0.045, 0.24));
   },
   // 휘청!: a dry crack, a heavy thud under it, three acorn bells flying out, then the head going round (two slow wobbles, lower the more quarters are gone).
   bossStagger(s, n = 1) {
@@ -225,7 +244,7 @@ export const effects = {
     s.tone(hz(66), 0.14, 0.055 + 0.03 * k, { to: hz(64), wave: 'triangle', at: 0.2 });
   },
   // A leader bit the barn, by the size of its bite (0 to 2, view/danger.js).
-  barnBite(s, k = 0) { boom(s, 0.6 + 0.5 * k); effects.leak(s); if (k > 1) { brass(s, 50, 0.3, 0.3, 0.1); brass(s, 46, 0.58, 0.5, 0.11); } },
+  barnBite(s, k = 0) { if (k) boom(s, 0.6 + 0.5 * k); else knock(s, 0, 0.16); effects.leak(s); if (k > 1) { brass(s, 50, 0.3, 0.3, 0.1); brass(s, 46, 0.58, 0.5, 0.11); } },
   // A rule card did its thing: a small cheerful plink. And the cards that knock somebody over, and the barn's kick.
   card(s, n = 0) { pop(s, 760, 0.05); pentaBell(s, 79, n, 0, 0.02, 0.045, 0.2); },
   cardThump(s) { thump(s, 0, 0.13); s.noise(500, 0.14, 0.1, { to: 170, filter: 'lowpass' }); },
@@ -380,6 +399,11 @@ export const effects = {
     s.tone(1320, 0.08, 0.035, { at: 0.05, wave: 'triangle' });
     if (step) s.noise(420, 0.16, 0.1, { to: 140 });
   },
+  awakenCue(s, step = 0) {
+    s.tone(660, 0.14, 0.14, { to: 990, wave: 'triangle' });
+    s.tone(1320, 0.1, 0.07, { at: 0.05, wave: 'triangle' });
+    if (step) s.noise(420, 0.16, 0.16, { to: 140 });
+  },
   flipOver(s) { knock(s, 0, 0.10); s.tone(120, 0.12, 0.09, { to: 80, at: 0.03 }); },
   peek(s) { s.tone(880, 0.05, 0.03, { to: 1180, wave: 'square', lp: 2400 }); },
   hit(s, weight) {
@@ -389,6 +413,11 @@ export const effects = {
   armor: s => bell(s, 1180, 0, 0.065, 0.105),
   crit(s) { bell(s, 1320, 0, 0.10, 0.17); s.tone(690, 0.06, 0.076, { to: 995 }); },
   pop: (s, pitch) => pop(s, pitch),
+  // n bodies of one blow: a run of pops up the scale as long as the picture's ripple (view/crowd-look.js most), one for every four.
+  popRun(s, n) {
+    const m = Math.min(9, 2 + Math.floor(n / 5));
+    for (let i = 0; i < m; i++) pop(s, hz(67 + PENTA[i % 5] + 12 * Math.floor(i / 5)), 0.10 + 0.012 * Math.min(5, n / 10), { at: i * Math.min(0.045, 0.36 / m), priority: i < 3 ? 2 : 0 });
+  },
   multiKill(s) {
     pop(s, hz(69), 0.10);
     tune(s, [74, 78, 81], 0.014, { dur: 0.15, gain: 0.052 });
@@ -497,11 +526,13 @@ export const effects = {
   waveClear: s => tune(s, [69, 73, 74, null, 78], 0.094),
   call(s) { bell(s, 880); bell(s, 1320, 0.075); },
   // '와삭' + a falling two-note '뿌-우' and a low thud: a leak must be heard over a busy fight.
-  leak(s) {
+  // (left: the barn's health, 0..1: a run of bites sinks, so it says by itself how near the end is.)
+  leak(s, left = 1) {
+    const low = 2 ** (-7 * (1 - left) / 12);
     [0, 0.03, 0.068, 0.1].forEach((at, i) => s.noise(2300 - i * 260, 0.05, 0.24, { to: 520, at, q: 1.4 }));
-    s.tone(118, 0.2, 0.17, { to: 58, at: 0.02 });
-    s.tone(hz(72), 0.17, 0.12, { wave: 'square', lp: 1500, at: 0.12, to: hz(71) });
-    s.tone(hz(66), 0.34, 0.13, { wave: 'square', lp: 1300, at: 0.29, to: hz(62), hold: 0.3 });
+    s.tone(118 * low, 0.2, 0.17, { to: 58 * low, at: 0.02 });
+    s.tone(hz(72) * low, 0.17, 0.12, { wave: 'square', lp: 1500, at: 0.12, to: hz(71) * low });
+    s.tone(hz(66) * low, 0.34, 0.13, { wave: 'square', lp: 1300, at: 0.29, to: hz(62) * low, hold: 0.3 });
   },
   // A sniff and a quick scuffle when an animal smells the barn and starts to run.
   rush(s) {
@@ -531,6 +562,7 @@ export const effects = {
     s.noise(880, 0.69, 0.33, { to: 260, filter: 'lowpass', attack: 0.065, hold: 0.31 });
     s.tone(154, 0.67, 0.17, { to: 62, wave: 'sawtooth', lp: 620, wobble: [19, 84], attack: 0.05, hold: 0.36 });
   },
+  grr: s => s.tone(310, 0.16, 0.05, { to: 190, wave: 'sawtooth', lp: 1400, wobble: [26, 70], attack: 0.02 }),
   charge(s) { [0, 0.145, 0.245].forEach(at => boom(s, 0.33, at)); },
   burrow(s) {
     s.noise(510, 0.52, 0.31, { to: 145, filter: 'lowpass', hold: 0.3 });
@@ -560,7 +592,7 @@ export const effects = {
     salute(s, [62, 66, 69, 74, null, 78, 76, 74, 81, null, 86], 0.15);
     [54, 57, 62].forEach((n, i) => brass(s, n, 0.75 + 0.3 * i, 0.29, 0.065));
   },
-  lost: s => tune(s, [74, 71, 69, null, 66, 62], 0.225, { gain: 0.09, wave: 'sine', dur: 0.46 }),
+  lost: (s, late = 0) => tune(s, [74, 71, 69, null, 66, 62], 0.225, { gain: 0.15, wave: 'triangle', dur: 0.46, at: late }),
   chapter: s => tune(s, [62, 69, 78], 0.15, { gain: 0.096, dur: 0.4 }),
   combo: (s, count) => tune(s, count >= 50 ? [74, 78, 81, 86] : [74, 78], 0.065, { gain: 0.075 }),
   click: s => s.tone(650, 0.065, 0.095, { to: 445, wave: 'triangle' }),
@@ -570,7 +602,7 @@ export const effects = {
   rustle: s => s.noise(1150, 0.09, 0.055, { to: 460, attack: 0.019 }),
   drip: s => s.tone(420, 0.07, 0.033, { to: 640 }),
   // 3.8.0 봄숲 '첨벙': the 수달 대장's dive that failed (it is wet): a soft slap of water and one low bloop, quiet. Its dive and surfacing: a lower bloop.
-  splash(s) {
+  plunge(s) {
     s.noise(1300, 0.12, 0.05, { to: 420, filter: 'lowpass', attack: 0.005 });
     s.tone(300, 0.09, 0.04, { at: 0.03, to: 170, wave: 'sine' });
   },

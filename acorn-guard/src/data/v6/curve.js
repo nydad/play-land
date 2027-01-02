@@ -9,9 +9,9 @@ export const CURVE = {
   // Lv1 tower gave two to three times the damage an acorn buys in a level or a star, all the way to stage 5: covering every site was the answer to every
   // question, and the careless player who did it beat the careful one. With this the next tower and the next level are about even from the sixth on.
   crowd: { from: 3, step: 0.1, max: 2 },
-  // Every purchase of a family (the tower, its levels, its stars) costs `step` more for each of its towers past the first `from`, `max` times at most: the third
-  // cannon is no longer worth what the first hive is. Two families alone cleared the first five stages as often as all nine before this.
-  same: { from: 2, step: 0.22, max: 3 },
+  // A tower that is the third, fourth ... of its family (by the order they were built) costs `step`, 2 x `step` ... more, for itself, its levels and its stars, `max`
+  // times at most: the third cannon is no longer worth what the first hive is. Two families alone cleared the first five stages as often as all nine before this.
+  same: { from: 2, step: 0.55, max: 3 },
   // price of the 1st, 2nd, ... bought star (the last entry repeats).
   starCost: [0.18, 1.03, 2.75, 3.6, 3.4],
   // ABSOLUTE: what one paid star multiplies the damage by (4.0.0: STAR.growth 1.12), and how much of a star's rolled damage and speed counts (1 = all).

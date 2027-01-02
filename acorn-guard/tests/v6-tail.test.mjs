@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createSim } from '../src/sim/index.js';
 import { V6, atStage } from '../src/data/v6/index.js';
 import { ENEMIES } from '../src/data/enemies.js';
+import { practiceSim } from '../src/game/practice.js';
 
 const TAIL = V6.threat.tail;
 const field = (groups, v6 = {}, top = {}) => createSim({ seed: 7, holdIntro: false, manualUpgrade: true, ...top, data: { V6: { overlay: { winter: { 1: { 1: { replace: groups } } }, spring: {} }, ...v6 } } });
@@ -61,4 +62,23 @@ test('6.0.0: an ordinary bite is worth its stage\'s share, a leader\'s is not to
   const whole = first(null), half = first({ winter: [0.5], spring: [0.5] });
   assert.equal(whole, ENEMIES.snail.bite); assert.ok(Math.abs(half - whole / 2) < 1e-9);
   for (const c of ['winter', 'spring']) { const list = V6.threat.bite[c]; assert.ok(list.every(v => v > 0 && v <= 1) && atStage(list, 6) === 1 && atStage(list, 20) === 1); }
+});
+
+test('6.0.0 짧은 숨: a wave the game used to wait out (collectAfter) lets the next one come when next to nobody is left', () => {
+  const gap = lull => {
+    const sim = practiceSim(3, { seed: 7, skill: 'good', data: { V6: { threat: { ...V6.threat, lull } } } }), s = sim.state; sim.cmd({ type: 'skipIntro' });
+    let thin = null, fourth = null, all = false, called = 0;
+    play(sim, 160, e => { if (e.type === 'waveSpawned' && s.wave.latestIndex % 6 === 2) all = true; if (e.type === 'waveStart' && s.wave.latestIndex % 6 === 3) fourth ??= s.t; }, t => {
+      if (s.phase === 'perk') sim.cmd({ type: 'pickPerk', offerId: s.perks.offer.id, index: 0 });
+      if (s.wave.latestIndex % 6 < 2 && t > called + 2) { called = t; sim.cmd({ type: 'callWave' }); }   // straight to the third
+      if (all && s.wave.running.length) {   // the crowd is cut down to a handful, and the handful holds out at its burrow
+        const few = s.wave.running.at(-1).alive <= 12; if (few) thin ??= s.t;
+        for (const m of s.enemies) if (few) { m.hp = m.maxHp; m.d = Math.min(m.d, 20); } else m.hp = Math.min(m.hp, 1);
+      }
+      return fourth !== null;
+    });
+    assert.ok(thin !== null, 'the third wave thinned out'); return (fourth ?? Infinity) - thin;
+  };
+  const now = gap(V6.threat.lull), before = gap(null);
+  assert.ok(now <= 13, `${now.toFixed(1)} s`); assert.ok(before > now + 8, `${before} ${now}`);
 });

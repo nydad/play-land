@@ -10,6 +10,9 @@ export const FEEL6 = Object.freeze({
   call: { pot: 1, log: 0.025, full: 30, brave: 2, coin: 0.35, cap: 40 },
   // A retried wave runs no clock: it waits for 준비 끝!, and until then a tower sells for every acorn it took.
   retry: { wait: true, refund: true },
+  // 손보는 시간: from stage `from` on, when every site stands full, the seconds before a stage's first wave (`time`) are for changing the board to what the stage asks: a
+  // tower sells for every acorn it took, and the first sale stops the clock until 준비 끝!. Who changes nothing taps nothing.
+  shop: { from: 7, time: 15 },
   // Seconds the field keeps after the stage's last animal, before its clear: a leader felled, a leader that walked in, nobody of note.
   clear: { felled: 2.6, walked: 1.6, plain: 0.5 },
   // Every level and star shows on the tower; the first shot after a purchase comes `show` s later.

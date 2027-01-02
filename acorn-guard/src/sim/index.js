@@ -26,14 +26,15 @@ import { tickFever, noBuffs } from './luck.js';
 // 3.7.0 the leaders' bars (named apart from the command table `phases` below).
 import { phases as barPhases } from './phase.js';
 import { staggers } from './stagger.js';
+import { finaleTick } from './finale.js';
 import { events } from './events.js';
 // hands
 import { holdState, potAim, potTick } from './hands.js';
 import { wildTick } from './wild/index.js';
 // combine
-import { formHint, formInfo } from './combine.js';
+import { formGoal, formHint, formInfo, formLeft } from './combine.js';
 // feel
-import { callOffer, retryWaits, showShots } from './feel.js';
+import { callOffer, retryWaits, shopOpen, showShots } from './feel.js';
 export { RULES_VERSION };
 export { PERK_STATS, ownedEffects, stageFor } from './perks.js';
 export { ROLE_TAGS, threatsOf, matchup } from './roles.js';
@@ -169,6 +170,7 @@ function tick(c) {
   autoRally(c); act(c); projectiles(c); traps(c); dots(c); fieldsTick(c);
   barPhases(c);
   staggers(c);
+  if (c.v6) finaleTick(c);
   const killed=deaths(c);
   if ((needsSweep || killed || s.barn.hp<=0) && leaks(c)) { levels(c); saveEarnedCards(c); callState(c); return; }
   coins(c); crates(c);
@@ -303,7 +305,7 @@ export function createSim({seed=1,runId,mode='story',campaign='winter',difficult
     // there, and the largest sweep of the run so far on this page.
     get v6() { return c.v6; },
     get cards() { return c.cards; },
-    priceOf:(family,level)=>costOf(c,family,level),
+    priceOf:(family,level,towerId=null)=>costOf(c,family,level,false,c.towerById.get(towerId) ?? null),
     get guided() { return !c.v6 || s.towers.length<2; },
     siteCover:id=>siteCover(c,id),
     get sweepBest() { return c.sweep?.best ?? 0; },
@@ -314,9 +316,12 @@ export function createSim({seed=1,runId,mode='story',campaign='winter',difficult
     // combine
     formInfo:card=>c.v6 ? formInfo(c,card) : null,
     formHint:towerId=>{ const t=c.v6 ? c.towerById.get(towerId) : null; return t ? formHint(c,t) : null; },
+    formLeft:towerId=>{ const t=c.v6 ? c.towerById.get(towerId) : null; return t ? formLeft(c,t) : 0; },
+    get formGoal() { return c.v6 ? formGoal(c) : null; },
     // feel
     get callPrize() { return c.v6 ? callOffer(c) : null; },
     get retryWaits() { return !!c.v6 && retryWaits(c); },
+    get shopOpen() { return !!c.v6 && shopOpen(c); },
     save() { return clone({v:1,rules:RULES_VERSION,run:s.run,checkpoints:c.cp}); },
     setMove(x,z) {
       if (!Number.isFinite(x)||!Number.isFinite(z)) { c.mx=c.mz=0; return; }

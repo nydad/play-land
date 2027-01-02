@@ -8,7 +8,7 @@ import * as THREE from 'three';
 // The atlas is an RGBA texture whose red channel is a glyph's fill coverage and whose green channel is the fill with its
 // dark outline around it. A label draws every glyph's outline first, then every glyph's fill, so a neighbour's outline
 // never cuts into a glyph. The label colour is a per-instance value, so one atlas serves every style.
-export const GLYPH = { font: 64, cell: 92, stroke: 11, columns: 12, rows: 14 };   // (6.0.0: the rule cards' names are written on the field, some 150 glyphs in all)
+export const GLYPH = { font: 64, cell: 92, stroke: 11, columns: 12, rows: 15 };   // (6.0.0: the rule cards' names are written on the field, some 160 glyphs in all)
 const OUTLINE_COLOR = [0x33 / 255, 0x23 / 255, 0x33 / 255];
 const FACE = '"Jua", "Malgun Gothic", sans-serif';
 // Everything the game prints in a number label. Glyphs outside this list are added the first time they are seen.
@@ -17,7 +17,9 @@ const FACE = '"Jua", "Malgun Gothic", sans-serif';
 // The canvas's font stack ends in the system fonts, not in the lazy full face, so every one of them must be in the HUD's Jua subset (ui/jua-hud.woff2,
 // scripts/subset-font.py): a glyph missing there was drawn wider, in another font (3.2.0 round 2: 억).
 // 3.5.0: 둘로 (a worm's split) and ❄ (a hit the beetle's snowball took) join them. 3.6.0: 퐁 (the hero's falls and a leader's). 3.7.0: 송진 (솔숲).
-export const PRELOAD = '0123456789.+-×−!: Lv치명감전깨짐방어↓약점곳간불씨★⊘\u{1F6E1}만억조둘로❄퐁송진각성와르싹쓸이쿵뻥쭉~휘청합체이어졌다→팡';
+export const PRELOAD = '0123456789.+-×−!: Lv치명감전깨짐방어↓약점곳간불씨★⊘\u{1F6E1}만억조둘로❄퐁송진각성와르싹쓸이쿵뻥쭉~휘청합체이어졌다→팡' +
+  // 6.0.0 every sign the field's words, the cards' names and the forms' names use: painted on the first use, each of them sent the whole atlas again in mid-fight.
+  '여울첨벙꽃냠콰당우탕데굴꿀범벅지켰요후닥얘들아I쪼개는솔밤덫도미노물웅덩추락허수비춤기벌하파브토리끄럼화난떼팝콘찌릿독얼음동볼링셋서외딴초소웃사촌거빛줄뒷발차통나무되돌잔부채눈꽁으라대가족번한';
 // Shapes are drawn as paths, not text: they look the same on every device and never depend on an emoji font.
 export const SHAPES = { '★': 0.9, '⊘': 0.82, '\u{1F6E1}': 0.78, '❄': 0.86 };
 const SKIP = '︎️';
@@ -167,6 +169,7 @@ export class GlyphAtlas {
       pen += c.advance;
     }
     found = { advance: pen, count: list.length / 5, data: Float32Array.from(list) };
+    if (this.layouts.size >= 4000) this.layouts.clear();   // (an endless night shows numbers without end)
     this.layouts.set(text, found);
     return found;
   }

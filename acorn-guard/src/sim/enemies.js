@@ -159,7 +159,10 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     ...(boss && !decoy && c.v6?.stagger && { staggerT:0 }),
     // 6.0.0 what the view reads of a body that one of the new things moves (sim/wild).
     ...(c.v6?.wild && { trick:null }),
-    ...(type==='badger' && { digging:false, dig:0 }),...(type==='treeFrog' && { tint:null }) };
+    ...(type==='badger' && { digging:false, dig:0 }),...(type==='treeFrog' && { tint:null }),
+    // 6.0.0 what an animal may be given later, named at once like the private record below (undefined reads as absent).
+    slick:undefined, king:undefined, grounded:undefined, shelled:undefined, flipped:undefined, shred:undefined };
+  if (c.v6) e.mass=e.dusty=e.gnaw=undefined;   // (an old run's animals have none of these)
   const m = { segment:0, lateral, bossPace:boss ? leaderPace(c,type,wave) : 1, pace, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
     reveal:0, surfaceT:0, slows:[], knock:0, mark:0, markValue:0, under:0, underValue:0, heal:0, healSum:0, controlImmune:0, sheetStop:false, stopT:0, flinch:0, knockLog:[],
     pool:{stacks:0,dps:0,shred:0,melt:0,t:0,max:0,owner:null,lethal:null,clock:0,cut:0}, lastBy:'hero',lastTower:null, dead:false,
@@ -168,7 +171,7 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     // v3.2.0 stand: the last stand (0 waiting, 1 bracing, 2 running, 3 spent); the seconds left of the brace or the run are the HUD record's standT.
     pher:0, hold:0, curl:false, stand:0, seat, staggers:0,
     // 3.8.0 봄숲: the bounty's head factor (economy.deaths), on 2부 boards only.
-    ...(c.rules?.deal && { coinScale:headScale(c,pathId) }),
+    coinScale:c.rules?.deal ? headScale(c,pathId) : undefined,
     // v3.1.8: the elite affix (null: none), a barrier's hits left, a burrower's dig beat (or null) and the road distance a wanted body must
     // not pass (0: none).
     affix, barrier:0, dig:null, wanted:0,
@@ -184,6 +187,10 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     firm:undefined, horde:undefined, inBall:undefined, dustBall:undefined, ballK:undefined, held:undefined, holdSlot:undefined, holdPaid:undefined, holdRun:undefined,
     door:undefined, doorOn:undefined, doorAge:undefined, doorBite:undefined, src:undefined, depth:undefined, pct:undefined, poolSeen:undefined,
     zapRest:undefined, dominoRest:undefined, bowlRest:undefined, danceRest:undefined, slipRest:undefined, burnAt:undefined,
+    splashRest:undefined, frozeAt:undefined, lenses:undefined, sharded:undefined, staggerGap:undefined, upImmune:undefined, trio:undefined, trioAt:undefined, trioRest:undefined,
+    // (2부: the bushes, the gust, the slime, the turtle's shell)
+    bushWait:undefined, bushSeen:undefined, bushCut:undefined, bushKey:undefined, bushX:undefined, bushZ:undefined, windT:undefined, slimeT:undefined,
+    shell:undefined, shellRest:undefined, lastHp:undefined, lossNow:undefined, lossT:undefined, lossPast:undefined, take:undefined, takeMul:undefined, flipT:undefined,
     wild:undefined, w:undefined };   // (sim/wild: the thing that moves it, and that thing's record of it)
   if (affix) {
     if (affix==='dash') m.pace*=AFFIXES.dash.speed;

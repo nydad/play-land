@@ -346,7 +346,7 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
   }
   // leaders: the boss HUD's order of the leaders alive (ui/boss-hud.js), the pointers' choice and order.
   // wild: the tags stand back where one of the new things has something to show (a tower too many, a thread over the road): its tail and its line are to be seen.
-  const shows=(s,x,z,r)=>!!s.wild && ((s.wild.fox?.some(f=>f.state==='fake' && (f.x-x)**2+(f.z-z)**2<r*r) ?? false) || (s.wild.spider?.some(q=>q.state!=='sling' && (q.x-x)**2+(q.z-z)**2<r*r) ?? false)
+  const shows=(s,x,z,r)=>!!s.wild && ((s.wild.fox?.some(f=>(f.state==='fake' || f.state==='dizzy') && (f.x-x)**2+(f.z-z)**2<r*r) ?? false) || (s.wild.spider?.some(q=>q.state!=='sling' && (q.x-x)**2+(q.z-z)**2<r*r) ?? false)
     || (s.wild.ice?.some(q=>q.n>=6 && (q.x-x)**2+(q.z-z)**2<r*r) ?? false));
   function refresh(s,sim,recommended,overview,leaders) {
     near.length=targets.length=fields.length=0;

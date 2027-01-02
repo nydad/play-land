@@ -889,7 +889,8 @@ export class Enemies {
       }
       // 9 (3.2.0): standing in an ember patch, a warm amber glow under the poison and wet tints' place.
       const burning = this.burning(e);
-      const tint = e.frozen ? 1 : e.stunned ? 4 : blur ? 8 : sticky ? 6 : rushing || angry ? 7 : burning ? 9 : e.poison ? 2 : e.wet ? 3 : 0;
+      // (A dizzy fox or spider keeps its own colours: that is who was caught.)
+      const tint = e.frozen ? 1 : e.stunned ? (e.trick === 'dizzy' ? 0 : 4) : blur ? 8 : sticky ? 6 : rushing || angry ? 7 : burning ? 9 : e.poison ? 2 : e.wet ? 3 : 0;
       let y = base + bound + (struck ? struck.hop * motion * (fly ? 0.4 : 1) : 0) + (held ? held.hop * layer.height * scale : 0),
         rx = e.rolling ? phase * 1.4 : pitch,
         rz = roll + (held ? held.rz : 0) + (glued ? 0.14 * Math.sin(t * 7 + e.id) * motion : 0);

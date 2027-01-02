@@ -13,7 +13,7 @@ const box = new Box3();
 export const FOX_POSES = {
   hop(e, p, t, k) { p.yaw += t * 16 * k; p.rx = 0.3; },
   // On its bottom, head rolling.
-  dizzy(e, p, t, k) { p.rx = -0.35 + 0.12 * Math.sin(t * 5) * k; p.rz += 0.3 * Math.sin(t * 7 + e.id) * k; p.yaw = 0.6 * Math.sin(t * 2.6) * k; },
+  dizzy(e, p, t, k) { p.sx *= 1.35; p.sy *= 1.35; p.sz *= 1.35; p.rx = -0.35 + 0.12 * Math.sin(t * 5) * k; p.rz += 0.3 * Math.sin(t * 7 + e.id) * k; p.yaw = 0.6 * Math.sin(t * 2.6) * k; },
   run(e, p, t, k) { p.y += 0.16 * Math.abs(Math.sin(t * 14)) * k; p.rx = 0.16 * Math.sin(t * 14) * k; },
 };
 export class FoxFx {
@@ -32,7 +32,7 @@ export class FoxFx {
       K.fx.burst('smoke', e.x, y + 0.8, e.z, 20, SMOKE, 2.4); K.fx.ring(e.x, e.z, FOX.smoke.r, SMOKE, 0.45);
       K.fx.burst('leaf', e.x, y + 1, e.z, 8, ORANGE, 2.2);
       if (e.why === 'bored') K.say('fox', T.bored, e.x, 2.8, e.z, { size: 30, color: GOLD, life: 1.4 });
-      else { K.say('fox', T.pop, e.x, 3, e.z, { size: 44, color: GOLD, life: 1.2 }); K.feel.hitStop(0.06); K.feel.bump(0.55); }
+      else { K.say('fox', T.pop, e.x, 3.6, e.z, { size: 44, color: GOLD, life: 1.2 }); K.feel.hitStop(0.06); K.feel.bump(0.55); }
     }
   }
   make(r, tier) {

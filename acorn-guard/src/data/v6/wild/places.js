@@ -24,6 +24,8 @@ const exam = (enemy, path, delay) => horde(enemy, path, { hedgehog: 32, snail: 3
 const crows = (path, n, delay) => horde('crow', path, n, { span: 6, delay });
 // (For the scenes of the tests and the films: tools/wild/scene.mjs.)
 export const LAY = Object.freeze({ ball, snowball, melon, planks, one, thread, mimic, tiger, ants, mice, crows });
+// (Small ones that have to live until they come to the place where their trick is.)
+const heavy = (group, share) => ({ ...group, share });
 const row = (needs, tip, count, add, more) => ({ needs, tip, count, add, pin: true, ...more });
 const T = {
   ball: BALL.text.pumpkin.tip, snow: BALL.text.snow.tip, melon: BALL.text.melon.tip, plank: PLANK.text.tip,
@@ -50,7 +52,7 @@ const winter = {
   10: { 2: row(['fox'], T.fox, 0.55, [mimic('W', 8), ants('W', 80, 13)]) },
   11: { 4: row(['ball'], T.snow, 0.7, [snowball('S', 10, { share: 0.7 }), mice('N', 113, 17), ants('E', 113, 24)]) },
   // (From here on the waves of a shape change places with every visit: waves.js ORDER. A thing stands in the wave whose own mass it takes the place of.)
-  12: { spots: [{ thing: 'ice', path: 'W', d: 15.5, waves: [4] }], 2: row(['ball', 'plank'], T.both, 0.7, [snowball('E', 11, { share: 0.6 }), planks('S', 13, { share: 0.5 })]), 4: row(['ice'], T.ice, 0.65, [ants('W', 120, 13)]) },
+  12: { spots: [{ thing: 'ice', path: 'W', d: 15.5, waves: [4] }], 2: row(['ball', 'plank'], T.both, 0.7, [snowball('E', 11, { share: 0.6 }), planks('S', 13, { share: 0.5 })]), 4: row(['ice'], T.ice, 0.85, [ants('W', 120, 13)]) },
   13: { spots: [{ thing: 'ice', path: 'N', d: 20, waves: [3] }], 3: row(['ice', 'ball'], T.iceBall, 0.65, [snowball('N', 12)]) },
   14: { seat: { boar: 'tiger' }, 4: row(['fox', 'plank'], T.fox, 0.7, [mimic('S', 8), planks('S', 13)]) },
   15: { spots: [{ thing: 'tree', path: 'S', d: 8, waves: [3] }], 2: row(['plank'], T.plank, 0.7, [planks('S', 12), exam('hedgehog', 'E', 14)]), 3: row(['tiger', 'tree'], T.persimmon, 0.7, [tiger('S', 9), crows('S', 43, 12)]) },
@@ -61,7 +63,7 @@ const winter = {
   20: { spots: [{ thing: 'ice', path: 'W', d: 15.5, waves: [3] }], 3: row(['ball', 'plank', 'spider', 'ice'], T.all, 0.7, [snowball('N', 10, { share: 0.6 }), planks('E', 17, { share: 0.5 }), thread('S', 22), ants('W', 120, 24)]), 5: row(['ball'], T.snow, 0.7, [snowball('S', 13), exam('snail', 'E', 11)]) },
 };
 const spring = {
-  1: { spots: [{ thing: 'ice', path: 'N', d: 14, waves: [3], cracks: 1 }], 3: row(['ice'], T.ice1, 0.75, [ants('N', 90, 17, 1)]) },
+  1: { spots: [{ thing: 'ice', path: 'N', d: 14, waves: [3], cracks: 1 }], 3: row(['ice'], T.ice1, 0.75, [heavy(ants('N', 90, 17, 1), 0.95)]) },
   2: { 3: row(['ball'], T.melon, 0.65, [melon('E', 15)], { hp: 0.85 }) },
   3: { spots: [{ thing: 'tree', path: 'W', d: 17, waves: [4] }], 4: row(['tree'], T.cherry, 1, [crows('W', 30, 14)]) },
   4: { 3: row(['plank'], T.plank, 0.6, [planks('S', 12)]) },

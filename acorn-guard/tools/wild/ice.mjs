@@ -18,8 +18,11 @@ export const hand = {
     const r = k.road(t.pathId), h = s.hordes?.find(q => q.pathId === t.pathId && q.enemy === 'ant');
     if (!h || h.state === 'waiting' || h.state === 'over') return t.cracks < t.of && !s.enemies.some(e => r.length - e.d < 15) ? cross(k, r, t) : false;
     if (t.cracks < t.of) return cross(k, r, t);
-    const go = greedy ? t.n >= 45 || (mem.top ?? 0) > t.n + 3 : t.n >= 10;
-    mem.top = Math.max(mem.top ?? 0, t.n);
+    // (His own work until the first of them are near, and again when they are all past it.)
+    const them = s.enemies.filter(e => e.hp > 0 && e.pathId === t.pathId && e.type === h.enemy), n = them.filter(e => e.d >= t.d && e.d <= t.d + t.len).length;
+    if (!mem.go && !them.some(e => e.d > t.d - 6 && e.d < t.d + t.len)) return false;
+    const go = greedy ? n >= 45 || ((mem.top ?? 0) >= 8 && mem.top > n + 3) : n >= 10;
+    mem.top = Math.max(mem.top ?? 0, n);
     if (go || mem.go) { mem.go = k.me(r).at >= t.d - 1; const p = k.at(r, t.d - 2); return k.go(p.x, p.z, k.dist(H, p) < 12); }
     return k.wait(k.at(r, t.d + t.len + 1.3), 0.4);
   },

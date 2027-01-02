@@ -268,7 +268,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   // `mobile`). The field's tier burst waits for the landing too (onSlotLand: view.slotLanded), as the fever's gauge, edge and notice do
   // (slot.holds), so the reels tell the prize first.
   const handheld=matchMedia('(pointer: coarse), (max-width: 600px), (max-height: 600px)');
-  const slot=makeSlot({reduced,covered,compact:upright,phone:handheld,noFlash:()=>root.classList.contains('ag-no-flash'),
+  // 6.0.0 a tower that wakes has the field to itself: the supply slot waits two seconds.
+  let wakeAt=-1e9;
+  const slot=makeSlot({reduced,covered,wait:()=>performance.now()-wakeAt<2000,compact:upright,phone:handheld,noFlash:()=>root.classList.contains('ag-no-flash'),
     totals:()=>state()?.buffs,onSpin:()=>onCrateResult?.('starSpin'),onStop:(i,roll)=>onCrateResult?.(roll.tier==='jackpot' ? 'reelLock' : 'reelStop'),onOpen:()=>placeSlot(true),
     onLand:roll=>{
       onCrateResult?.(roll.tier==='jackpot' ? 'slotJackpot' : roll.tier==='big' ? 'rain' : roll.result==='ult' ? 'ult' : roll.result==='fever' ? 'fever' : roll.result==='acorns' ? 'shower' : 'xp');
@@ -960,6 +962,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         const ball=v6Of(live)?.dust && DUST_TEXT.runs(e.enemy) && told(surprisesSaid,'dust');
         enqueue(title,ball ? DUST_TEXT.first : desc,e.enemy,'ambush',{duration:ball ? 4000 : 3200,ttl:3000});haptic(60);break;
       }
+      case 'rout':if(e.n>=8 && told(surprisesSaid,'rout')) enqueue(LEADER6.rout[0],LEADER6.rout[1],e.enemy,'boss',{duration:2600,ttl:2500});break;
       case 'escortCall':if(told(surprisesSaid,'escort')) enqueue(LEADER6.escort[0],LEADER6.escort[1],e.enemy,'boss',{duration:2600,ttl:2500});break;
       // dust
       case 'dustOpen':break;
@@ -982,7 +985,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       }
       case 'cardLink':break;
       case 'sweep':haptic(20+10*e.tier);break;
-      case 'awakening':// (The band takes the ability's first clause: the tower's own sheet has the whole sentence.)
+      case 'awakening':if(six) wakeAt=performance.now();// (The band takes the ability's first clause: the tower's own sheet has the whole sentence.)
         if(e.form) break;
         // feel: the first of a family in this run has the band; the others are the light over their tower (view/beats.js wake).
         if(!beats.wakes(e,live)) {haptic(40);break;}
@@ -1366,7 +1369,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       owedNote._agValue=owed;owedNote.hidden=!owed;root.classList.toggle('ag-owing',!!owed);
       if(owed) label(owedNote,'다시 모으는 중 '+(owed>=100000 ? compact(owed,number) : number(owed)));
     }
-    if(v6Of(live)) {handsUpdate(live,sim);beats.update(live,sim,dt,near?.word ?? null);}
+    if(v6Of(live)) {handsUpdate(live,sim);beats.update(live,sim,dt,near?.word ?? null,!!near?.loud);}
     if(refresh) {
       recommended=advised(sim) ? sim.recommendPlotId() : null;onRecommend?.(recommended);
       hud(live,sim);mvp.track(live);

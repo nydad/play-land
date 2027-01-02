@@ -15,7 +15,7 @@ import { BUFF_KEYS, addBuff, buffRoom, killFever, rollSlot, slotRule, startFever
 import { markBonus, marking } from './hunt.js';
 import { atStage } from '../data/v6/index.js';
 import { strengthOf } from '../data/campaigns.js';
-import { hordeLost, sweepKills } from './horde.js';
+import { hordeLost, rout, sweepKills } from './horde.js';
 import { firstGlobal } from './waves.js';
 import { doorHolds, doorSaved, holdPay } from './hands.js';
 
@@ -135,6 +135,7 @@ export function deaths(c) {
     if (e.wanted===true) wantedPayout(c,e);
     if (e.boss && s.mode==='endless' && s.barn.hp>0) s.barn.hp=Math.min(s.barn.maxHp,s.barn.hp+ENDLESS.heal);
     // 3.6.0 대장 사냥 표식: from endless wave 25 a felled leader (a look-alike went above) also leaves its mark (sim/hunt.js).
+    if (e.boss && c.v6) rout(c,e);
     if (e.boss && marking(s,e.wave)) markLeader(c,e,m);
     if (e.poison && m.pool.lethal!==null) lethalVenom(c,e,m);
     if (c.special.plague && e.poison) {

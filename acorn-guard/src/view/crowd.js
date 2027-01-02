@@ -248,6 +248,7 @@ export class CrowdFx {
     const d = barnDanger(s, routes, this.near);
     // (The HUD lets its site labels step back while the count is up: ui/index.js .ag-sweeping.)
     d.sweep = this.peak > 0;
+    d.loud = this.word >= 20 || this.numbers.clock < (this.numbers.loudTill ?? 0);   // the field's tags step back (ui/beats.js)
     d.word = this.word;   // the number the big word on the field says now: the result card keeps the biggest (ui/beats.js)
     if (!d.on) { this.beat = 0; return; }
     // An ordinary crowd at the door: the ground round the barn beats red, harder the more of them there are, and its boards rattle.

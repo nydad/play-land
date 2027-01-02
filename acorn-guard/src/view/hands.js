@@ -45,6 +45,7 @@ export class HandsFx {
   // `holdStart`, `holdEnd`, `doorStart`, `doorSaved`, and `honey` of a new run (after the pot's own splash).
   event(e, s, clock) {
     if (e.type === 'holdEnd') { if (e.over) this.bowled(e, s); else this.topple(e, s, clock); }
+    else if (e.type === 'rout') this.topple({ ...e, late: 1, rout: true }, s, clock);
     else if (e.type === 'honey') this.pot(e);
     else if (e.type === 'doorStart') { if (e.boss) this.feel.bump(0.3); }
     else if (e.type === 'doorSaved') {
@@ -55,7 +56,7 @@ export class HandsFx {
   // ---- 길막 ----
   // He stepped away in time: 우당탕! The row goes over from the front to the back.
   topple(e, s, clock) {
-    if (this.learned < 2) { this.learned++; try { localStorage.setItem(LEARNED, String(this.learned)); } catch { /* blocked: told again next time */ } }
+    if (this.learned < 2 && !e.rout) { this.learned++; try { localStorage.setItem(LEARNED, String(this.learned)); } catch { /* blocked: told again next time */ } }
     if (!e.n) return;
     this.busyAt = clock;
     const list = s.enemies, step = Math.min(HANDS_LOOK.domino, HANDS_LOOK.dominoMost / e.n), fx = this.fx;

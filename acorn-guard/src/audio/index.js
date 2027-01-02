@@ -487,6 +487,7 @@ export function createAudio() {
         case 'leak': play('leak', null, 6); break;
         case 'tailRun': play('rush', e, 3); break;
         case 'escortCall': play('roar', e, 4); break;
+        case 'rout': if (e.n >= 5) play('topple', e, 6, 1); break;
         case 'rush': play('rush', state.enemies?.find(enemy => enemy.id === e.id), 3); break;
         case 'honey': play('honey', e, 5); if (e.refund) play('potBig', e, 6, e.hits); break;
         case 'rally': play('rally', null, 5); break;

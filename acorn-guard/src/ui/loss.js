@@ -51,7 +51,7 @@ export function lossTip(leaks,s) {
     const e=ENEMIES[id];
     if(!e) continue;
     all+=r.bite;
-    if(e.boss) boss+=r.bite;else if(e.traits.includes('flying')) air+=r.bite;else if(r.count>=20) small+=r.bite;
+    if(e.boss) boss+=r.bite;else if(e.traits.includes('flying')) air+=r.bite;else if(r.horde>0.5*r.count || ['ant','mouse'].includes(id)) small+=r.bite;
   }
   if(boss>=0.5*all) return LOSS_TEXT.boss;
   if(air>=0.4*all) return LOSS_TEXT.air;

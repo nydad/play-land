@@ -2,7 +2,7 @@
 // repeats), so the forecast, the minimap, the wave plan and the live wave all read the same numbers.
 export const THREAT = {
   winter: { count: [1, 1, 1, 0.64, 0.95, 1], hp: [2.45, 1.85, 3.85, 4.9, 3.9], speed: [1], bossHp: [0.56, 0.33, 0.36, 2.2, 0.14], visitHp: [0.5, 0.3, 0.22, 0.16, 0.3] },
-  spring: { count: [1, 1, 0.81, 0.75, 0.85, 1], hp: [2.55, 1.62, 2.72, 3.6, 3], speed: [1], bossHp: [0.68, 0.3, 0.58, 0.64, 1.15] },
+  spring: { count: [1, 1, 0.81, 0.75, 0.85, 1], hp: [2.65, 1.6, 2.35, 3.3, 3], speed: [1], bossHp: [0.68, 0.3, 0.58, 0.64, 1.15] },
   // The same by the wave's place in its stage (1..6): { count:[6], hp:[6], pace:[6] }, or null. Ordinary animals only (never a leader, a crowned pack or a horde).
   ramp: { winter: { count: [1, 1, 1, 1, 1, 1], hp: [1, 1.2, 1.45, 1.5, 1.6, 1.15], pace: [1, 1, 1, 1, 1, 1] }, spring: { count: [1, 1, 1, 1, 1, 1], hp: [1, 1.2, 1.35, 1.4, 1.5, 1.15], pace: [1, 1, 1, 1, 1, 1] } },
   // visitHp: a leader that visits mid-stage (absent: bossHp). A leader at the door bites base × (min + (max − min) × (health left / full health) ^ power),
@@ -20,6 +20,8 @@ export const THREAT = {
     [9, [['ant', 22], ['soldierAnt', 5]]],
     [13, [['mouse', 24], ['weasel', 5], ['soldierAnt', 4]]],
   ] },
+  // The last leader of a wave falls: the ordinary animals of its wave lie toppled this many seconds (sim/horde.js rout). null: they walk on.
+  rout: 2.2,
   // What one ordinary animal's bite is worth here (stage 1 first, the last entry repeats): a leak should be felt often and cost little, so a wave half won is a
   // scratch and not the end, and the health above can be high enough that a careful board is never quite safe.
   bite: { winter: [0.9, 0.55, 0.65, 0.4, 0.43, 1], spring: [0.9, 0.6, 0.8, 0.48, 0.52, 1] },

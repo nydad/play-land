@@ -1020,6 +1020,7 @@ export function createView(canvas, options = {}) {
         break;
       }
       // hands
+      case 'rout':
       case 'holdStart':
       case 'holdEnd':
       case 'doorStart':

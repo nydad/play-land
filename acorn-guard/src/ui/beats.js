@@ -137,11 +137,11 @@ export function makeBeats(hud) {
       if (!counted) moments.now.sweep = Math.max(moments.now.sweep, Math.min(fallen, hud.sim?.()?.sweepBest ?? fallen));
     },
     // Every frame the HUD steps. word: what the big ×N on the field says now (view/crowd.js; null without a view): the card keeps the biggest the player saw.
-    update(live, sim, dt, word = null) {
+    update(live, sim, dt, word = null, loud = false) {
       clock += dt;
       counted = word !== null;
       if (word > moments.now.sweep) moments.now.sweep = word;
-      flag(hud.root, 'ag-loud', word >= 20);   // (the field's tags step back while the big count is up: style)
+      flag(hud.root, 'ag-loud', loud);   // (the field's tags step back while the big count or a loud word is up: style)
       if (hush) hud.drop?.(n => OVER.has(n.kind) || n.id === 'crate');
       if (thud > 0 && (thud -= dt) <= 0) hud.haptic(70);
       const field = live.phase === 'wave' || live.phase === 'countdown';

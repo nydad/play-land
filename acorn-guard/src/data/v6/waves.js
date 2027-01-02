@@ -58,7 +58,7 @@ const winter = {
     6: { tip: '멧돼지 대장이 휘청이면 꿀단지를 던져요! 포효에 멈춘 초소는 곁에 가서 깨워요.' },
   },
   2: {
-    1: { tip: '같은 초소가 셋을 넘으면 값이 점점 올라요. 여러 초소를 골고루 섞어 봐요!' },
+    1: { tip: '같은 초소가 둘을 넘으면 값이 점점 올라요. 여러 초소를 골고루 섞어 봐요!' },
     // (The second road has just opened: its first two attacks are a little softer than the curve, so a thin board is pressed, not run over.)
     2: { hp: 0.85, tip: '북쪽엔 단단한 달팽이, 동쪽엔 빠른 족제비가 같이 와요.', replace: [
       ...twin([...files('snail', 'N', 16, { every: 7 }), ...pack('ant', 'N', 57, { first: 3 })]), ...twin([...run('E', 32), ...pack('mouse', 'E', 57, { first: 5 })])] },
@@ -180,7 +180,7 @@ const spring = {
     5: { tip: '멧돼지 대장이 휘청이면 꿀단지를 던져요! 포효에 멈춘 초소는 곁에 가서 깨워요.' },
   },
   2: {
-    1: { count: 0.85, split: { crow: 'N', snail: 'E', mole: 'E' }, tip: '같은 초소가 셋을 넘으면 값이 점점 올라요. 여러 초소를 골고루 섞어 봐요!' },
+    1: { count: 0.85, split: { crow: 'N', snail: 'E', mole: 'E' }, tip: '같은 초소가 둘을 넘으면 값이 점점 올라요. 여러 초소를 골고루 섞어 봐요!' },
     2: { split: { crow: 'N', caterpillar: 'N', mole: 'E' }, hp: 0.85 },
     3: { ...mass('개미 떼가 한 덩어리로 몰려와요! 다른 길 하늘의 까마귀도 살펴요.', 0.65, horde('ant', 'E', 110, { span: 3.2, delay: 16, pace: 0.65 })), hp: 0.85 },
     5: mass(EXAM.weasel[2], 0.65, exam('weasel', 'N', 15)),

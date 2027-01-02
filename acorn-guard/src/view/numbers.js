@@ -47,6 +47,8 @@ export const PONG = Object.freeze({ gap: 0.2, alive: 3, cheap: 2 });
 export const CROWD = Object.freeze({ r: 2.6, rise: 130 });
 // 6.0.0 the running count of a sweep (view/crowd.js): one big '×N!' that stays up and grows while the crowd falls, its word above it by tier.
 export const SWEEP_LOOK = Object.freeze({ words: ['퐁퐁!', '퐁퐁!', '와르르!', '싹쓸이!'], rgb: ['#fff082', '#ffe35c', '#ffc93d', '#ffb43a'], size: [38, 48, 58, 68], end: 0.55 });
+// The words the field's tags step back for (ui/beats.js ag-loud), for a second each.
+const BIG = new Set(['topple', 'toppleBig', 'potBig', 'awaken', 'awaken2', 'formed', 'linked', 'bowled', 'saved', 'escort']);
 // One loud word at a time: a card's or a link's word waits `gap` s after the last one and never stands beside a sweep's count, which says more.
 const TIDY = Object.freeze({ crowd: 120, gap: 0.8 }), PASSING = new Set(['linked', 'linkPair', 'cardName', 'chained', 'kick', 'tail']);
 const kindOf = style => style === 'crit' ? 2 : style === 'poison' ? 1 : style === 'burn' || BITES.has(style) ? 3 : 0;
@@ -208,6 +210,7 @@ export class Numbers {
         if (style === 'linked') this.lastLink = this.clock;
       }
     }
+    if (this.tidy && BIG.has(style)) this.loudTill = this.clock + 1;
     // 3.5.0 a worm's 둘로! is a word, not an amount: it never merges into the damage of the hits around it.
     // 3.6.0 '퐁!' is a word too, and 3.7.0 솔숲's '송진' and '송진!', and 3.8.0's '여울' and '첨벙!'.
     const pong = WORDY.has(style);

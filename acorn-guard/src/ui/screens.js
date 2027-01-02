@@ -755,6 +755,7 @@ export function makeScreens(overlay, game, api) {
     if(sites) tip('sling',sites);
     if(brief.growthLine) tip('branch',brief.growthLine);
     if(brief.lateLine && !v6Of(s)) tip('bear',brief.lateLine);
+    if(brief.shape) tip(brief.shape.icon,brief.shape.text);
     if(brief.roadLine) tip('arrow',brief.roadLine);
     // 3.2.2 (audit D13): the supply and the twist are explained above the roads in the first late stage only; the rest of the winter's rules (and the
     // surprises that can come) wait in the details below, so the road list stays near the top of a phone's screen (briefing.js rulesSeen).

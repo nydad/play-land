@@ -16,6 +16,8 @@ import {ROAD_SHUFFLE} from '../data/roads.js';
 import {routes,mergeAt,nearestOnRoute} from '../sim/world.js';
 import {boardOf,campaignOf,rulesOf,strengthOf} from '../data/campaigns.js';
 import {tablesFor,v6Of} from '../data/v6/index.js';
+import {SHAPE} from '../data/v6/waves.js';
+import {SHAPE_LINES} from '../data/text.js';
 import {HEAD_WORD,MOVES,boardOfPaths,dealtWave,lastBoard,slotOnStage} from '../data/spring/layout.js';
 
 // Chapter briefing rows, read from the wave table: which animals use which road, what works on them
@@ -144,6 +146,11 @@ const skillsOf=chapter=>[
 // groups onto the dealt heads (dealOf), so the roads, what is new and the merges name the real ones; its tiers read the stage's strength.
 // 4.0.0 풍차 언덕: the board the state shows (layout.js boardOfPaths: the deal before wave 1, a moved burrow's board after its move).
 // 6.0.0 a new run's card names two bodies, the ones this stage weighs most in (heads x health), not every animal it has.
+// And a road's row its leaders, its newcomers and its heaviest, three faces in all: eight names a row were four rows nobody read.
+const few=(ids,heavy,fresh,most=3)=>{
+  const first=ids.filter(id=>ENEMIES[id].boss || fresh.includes(id)),rest=ids.filter(id=>!first.includes(id)).sort((a,b)=>(heavy.get(b) ?? 0)-(heavy.get(a) ?? 0));
+  return [...first,...rest].slice(0,Math.max(most,Math.min(4,first.length)));
+};
 const hurting=(seen,waves,strength,fresh)=>{
   const weight=new Map();
   for(const wave of waves) for(const g of wave.groups) if(ENEMIES[g.enemy] && !ENEMIES[g.enemy].boss) weight.set(g.enemy,(weight.get(g.enemy) ?? 0)+g.count*ENEMIES[g.enemy].hp*(g.hpScale ?? 1)*(g.elite ? 4 : 1));
@@ -161,7 +168,7 @@ export function chapterBrief(arg) {
       const e=ENEMIES[g.enemy];
       if(!e) continue;
       let r=roads.get(g.path);
-      if(!r) roads.set(g.path,r={...road(g.path),isNew:newPaths.includes(g.path),busiest:false,ids:[],count:0});
+      if(!r) roads.set(g.path,r={...road(g.path),isNew:newPaths.includes(g.path),busiest:false,ids:[],count:0,heavy:new Map()});
       if(e.boss) {
         if(!r.ids.includes(g.enemy)) r.ids.push(g.enemy);
         // 4.0.0 봄 잔치: a leader's 2부 name where it has one (text.js SPRING_NAMES: the 봄곰).
@@ -169,6 +176,7 @@ export function chapterBrief(arg) {
         continue;
       }
       r.count+=g.count;
+      r.heavy.set(g.enemy,(r.heavy.get(g.enemy) ?? 0)+g.count*e.hp);
       for(const id of withTransform(g.enemy)) {
         if(!r.ids.includes(id)) r.ids.push(id);
         if(!firstRoad.has(id)) {seen.push(id);firstRoad.set(id,r.name);}
@@ -194,13 +202,15 @@ export function chapterBrief(arg) {
     growthLine:levelUp>=3 ? LEVEL_LINES[levelUp] : grown ? ROAD_SIDES[sideOf(grown)]+' 굴이 커졌어요! 양쪽 구멍에서 땅과 하늘 동물이 더 몰려와요.' : '',
     lateLine:spring ? '' : lateLine(chapter),
     roadLine:roadLine(chapter),
+    // 6.0.0 what kind of stage this is (data/v6/waves.js SHAPE): { icon, text }, from stage 6 on.
+    shape:v6Of(s) ? SHAPE_LINES[SHAPE[spring ? 'spring' : 'winter'][chapter-6]] ?? null : null,
     supplyLine:spring ? forestGiftLine(chapter,rules) : supplyLine(chapter),
     rulesSeen:rulesSeen(chapter,rules),
     omen:spring ? null : omenOfStage(chapter),
     twist:spring ? null : twistLine(chapter),
     surprises:spring ? springSurprises(chapter,rules) : surpriseLines(chapter),
     guest:spring ? null : guestLine(chapter),
-    roads:list.map(({ids,count,...r})=>({...r,level:levelOf(r.id),animals:ids.map(face)})),
+    roads:list.map(({ids,count,heavy,...r})=>({...r,level:levelOf(r.id),animals:(v6Of(s) && chapter>1 ? few(ids,heavy,ch.newEnemies,chapter<6 ? 3 : 2) : ids).map(face)})),
     animals:(v6Of(s) ? hurting(seen,waves,strength,ch.newEnemies) : seen).map(id=>({...face(id),road:firstRoad.get(id),...matchup(id,unlocked,s)})),
     tiers:[...tiersOf(seen,strength),...platedOf(seen,strength)],
     boss,finales:bosses.filter(b=>b.last),returning:bosses.filter(b=>!b.last),

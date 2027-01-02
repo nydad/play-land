@@ -4,7 +4,7 @@
 // Events: hordeWarn, hordeStart, hordeSwept, sweep (docs/V6.md has the fields).
 import { DT } from '../data/constants.js';
 import { dustSpawn } from './dust.js';
-import { groundRoads, queueReinforcements } from './enemies.js';
+import { groundRoads, queueReinforcements, status } from './enemies.js';
 import { sweptClean } from './combine.js';
 
 // startWave: one record a horde group. `groups` are the groups the schedule was made from (a slot's g is an index into them).
@@ -75,9 +75,19 @@ export function escorts(c,row) {
   own.k++; own.at=c.tick+Math.round(E.every/DT);
   c.emit('escortCall',{id:leader.id,enemy:leader.type,pathId:path,count:call.reduce((s,[,k])=>s+k,0),x:leader.x,z:leader.z});
 }
+// 대장이 쓰러지면 (THREAT.rout): everybody ordinary of its wave topples where he stands for `time` s, as a crowd he lets go does. The blow that fells a leader is the
+// stage's big moment: the mass behind it lies there for the taking instead of walking on as if nothing had happened.
+export function rout(c,leader) {
+  const time=c.v6?.threat.rout;
+  if (!time || leader.decoy || c.s.enemies.some(e=>e.boss && e.hp>0 && e!==leader && !e.decoy && e.wave===leader.wave)) return;
+  const far=e=>(e.x-leader.x)**2+(e.z-leader.z)**2, hit=[];
+  for (const e of c.s.enemies) if (e.wave===leader.wave && e.hp>0 && !e.boss && !e.decoy && !e.hidden && e.type!=='toad') { if (!e.stunned) status(c,e,'stun',true); e.stunned=Math.max(e.stunned,time); hit.push(e); }
+  // (From the leader outward: the field goes over like a ring on water.)
+  if (hit.length) c.emit('rout',{id:leader.id,enemy:leader.type,n:hit.length,ids:hit.sort((a,b)=>far(a)-far(b) || a.id-b.id).map(e=>e.id),x:leader.x,z:leader.z});
+}
 export function tailPace(c,wave) {
   const T=c.v6.threat.tail, row=c.waveById.get(wave);
-  if (!T || !row || row.spawning || !row.alive || row.reinforcements?.size || c.escorts?.has(wave)) return 1;
+  if (!T || !row || row.spawning || !row.alive || row.reinforcements?.size) return 1;
   const sent=c.sentAt??=new Map();
   let own=sent.get(wave);
   if (!own) sent.set(wave,own={at:c.tick,said:false});

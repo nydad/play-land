@@ -28,8 +28,11 @@ export const tree = {
     const o = sampleRoute(route, free.d, {}), side = free.on, x = o.x + side * R.side * Math.cos(o.yaw), z = o.z - side * R.side * Math.sin(o.yaw);
     const row = { spot: s.spot, pathId: s.pathId, d: free.d, rx: o.x, rz: o.z, yaw: o.yaw, x, z, face: Math.atan2(o.x - x, o.z - z), fruit: R.fruit, birds: 0, shaken: false,
       skin: R.skin[c.s.run.campaign] ?? 'persimmon' };
+    // (The same tree in the next wave, with new fruit: whoever sits in it stays there.)
+    const g = { n: 0, sit: [], fall: [], rain: [], rest: 0 };
+    for (const [old, b] of book(c)) if (old.spot === row.spot) { Object.assign(g, b); for (const e of b.sit) c.mob.get(e).w.row = row; book(c).delete(old); }
     rows(c, 'tree').push(row);
-    book(c).set(row, { n: 0, sit: [], fall: [], rain: [], rest: 0 });
+    book(c).set(row, g);
   },
   tick(c) {
     const R = rule(c, 'tree'), h = c.s.hero;
